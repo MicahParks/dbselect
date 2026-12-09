@@ -1,0 +1,1902 @@
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+
+import { expect, type Locator, type Page, test } from "@playwright/test";
+
+import {
+  clickhouseHTTP,
+  clickhouseURL,
+  cockroachdbURL,
+  elasticsearchURL,
+  engineOf,
+  firebirdURL,
+  mariadbURL,
+  mariadbVersions,
+  mongodbURL,
+  mysqlURL,
+  mysqlVersions,
+  type OlderVersion,
+  opensearchURL,
+  oracleVersions,
+  databaseURL,
+  dynamodbURL,
+  oracleTNS,
+  oracleURL,
+  poolers,
+  postgresVersions,
+  savedClickHouseName,
+  savedCockroachDBName,
+  savedDynamoDBName,
+  savedElasticsearchName,
+  savedFirebirdName,
+  savedMariaDBName,
+  savedMongoDBName,
+  savedMySQLName,
+  savedOpenSearchName,
+  savedOracleName,
+  savedSQLiteName,
+  savedSQLServerName,
+  sqlserverURL,
+  sqlserverVersions,
+  savedTrinoName,
+  sqliteFile,
+  tlsDir,
+  savedRedisName,
+  savedValkeyName,
+  redisURL,
+  trinoURL,
+  valkeyURL,
+} from "../playwright.config";
+import {
+  browseCustomers,
+  cascadeRoundTrip,
+  chooseEngine,
+  connectOnce,
+  connectSaved,
+  deleteGamma,
+  discardPending,
+  dropTable,
+  editRoundTrip,
+  filterLastTwo,
+  flip,
+  importRoundTrip,
+  inConnectionMenu,
+  insertRoundTrip,
+  moreOptions,
+  openTable,
+  pendingBar,
+  runQuery,
+  searchPalette,
+  serverActivity,
+  type Structure,
+  stageEdit,
+  stageInsert,
+  statusLine,
+  structureBar,
+  structureMenu,
+  structureRoundTrip,
+  toast,
+  toastGone,
+  typeSql,
+} from "./helpers";
+
+const limited = "SELECT id, name FROM e2e_customers ORDER BY id LIMIT 3";
+
+const mysqlWords = {
+  schema: "dbselect",
+  definition: "CREATE TABLE `e2e_customers`",
+  query: limited,
+  syntaxError: /SQL syntax/,
+  errorCode: "42000",
+  bytes: "WHERE `id` = UNHEX(SUBSTRING_INDEX('\\x",
+};
+
+// A schema change is committed a statement at a time, and a column, a key, and a trigger can change on a table that
+// exists.
+const mysqlShapes = {
+  shapes: { type: "varchar(20)", rollsBack: false, alters: true },
+  triggers: {},
+};
+
+/**
+ * Triggers is a table's triggers changed in the Structure tab, for triggerRoundTrip: uncompiled is a trigger whose
+ * body does not compile, which the database makes invalid and the app refuses, where it is set.
+ */
+type Triggers = { uncompiled?: string };
+
+// A statement that runs until it is stopped, named by marker in the server's activity, where the engine has one.
+// unprivileged is a test login that sees every session and may end or cancel none: its query tab stops its own
+// statement. terminates ends a session, where it is not false.
+type Activity = {
+  sleep?: (marker: string) => string;
+  cancels: boolean;
+  unprivileged?: boolean;
+  terminates?: boolean;
+};
+const mysqlActivity: Activity = { sleep: (m) => `SELECT SLEEP(30) AS ${m}`, cancels: true };
+
+/** mysqlKin is MySQL's or MariaDB's entry on one of its older servers. */
+const mysqlKin =
+  (engine: string) =>
+  ({ version, saved }: OlderVersion) => ({
+    name: `${engine} ${version}`,
+    saved,
+    version: new RegExp(`${engine} ${version.replaceAll(".", "\\.")}\\.`),
+    ...mysqlWords,
+    ...mysqlShapes,
+    activity: mysqlActivity,
+  });
+
+const sqlserver = {
+  name: "SQL Server",
+  saved: savedSQLServerName,
+  version: /SQL Server 2025/,
+  schema: "dbo",
+  // A table has no text of its own: its primary key's index is shown.
+  definition: "PRIMARY KEY CLUSTERED ([id])",
+  // It ends in a number, as the others do, so no completion is left open over the editor.
+  query: "SELECT TOP 3 id, name FROM e2e_customers WHERE id < 4",
+  // A word alone at a batch's start is a procedure to run.
+  syntaxError: /Could not find stored procedure 'SELEC'/,
+  errorCode: "2812",
+  bytes: "WHERE [id] = CONVERT(VARBINARY(MAX), REPLACE('\\x",
+  // A schema change is taken back whole, and a column and a key change on a table that exists.
+  shapes: {
+    type: "nvarchar(20)",
+    rollsBack: true,
+    alters: true,
+    statements: ["DROP COLUMN", "EXEC sp_rename", "ADD [note]", "CREATE INDEX"],
+  },
+  triggers: {},
+  // KILL ends a session; nothing cancels its statement alone.
+  activity: { sleep: (m: string) => `/* ${m} */ WAITFOR DELAY '00:00:30'`, cancels: false },
+};
+
+/** postgres is PostgreSQL's entry for its older versions, whose tables are in schema e2e: the newest runs every spec. */
+const postgres = {
+  schema: "e2e",
+  definition: 'CREATE TABLE "e2e"."e2e_customers"',
+  query: "SELECT id, name FROM e2e.e2e_customers ORDER BY id LIMIT 3",
+  syntaxError: /syntax error at or near "SELEC"/,
+  errorCode: "42601",
+  // A schema change is taken back whole, and a column and a key change on a table that exists.
+  shapes: { type: "text", rollsBack: true, alters: true },
+  activity: { sleep: (m: string) => `SELECT pg_sleep(30) AS ${m}`, cancels: true },
+};
+
+/** oracle is Oracle's entry, on 26ai and its older versions' Express Editions. */
+const oracle = {
+  name: "Oracle",
+  saved: savedOracleName,
+  version: /Oracle 26ai/,
+  schema: "DBSELECT",
+  // Oracle Free runs on two CPU threads, and a table's first description parses its dictionary queries cold:
+  // six tests opening tables at once took 12 to 25 seconds each, and one past an expect.
+  inOrder: true,
+  // The seed quotes its names in lower case, so its SQL does too.
+  definition: 'CREATE TABLE "DBSELECT"."e2e_customers"',
+  where: '"id" > 118',
+  query: 'SELECT "id", "name" FROM "e2e_customers" WHERE "id" < 4 ORDER BY 1',
+  syntaxError: /invalid SQL statement/i,
+  errorCode: "ORA-00900",
+  bytes: `WHERE "id" = HEXTORAW(REPLACE('\\x`,
+  // Oracle commits each DDL statement, and a column and a key change on a table that exists.
+  shapes: {
+    type: "VARCHAR2(20)",
+    rollsBack: false,
+    alters: true,
+    statements: ["DROP COLUMN", "RENAME COLUMN", 'ADD "note"', "CREATE INDEX"],
+  },
+  triggers: {
+    uncompiled:
+      'CREATE TRIGGER e2e_uncompiled AFTER INSERT ON "e2e_triggered" FOR EACH ROW BEGIN no_such_call; END;',
+  },
+  activity: {
+    sleep: (m: string) =>
+      `SELECT /* ${m} */ COUNT(*) FROM all_objects a, all_objects b, all_objects c`,
+    cancels: true,
+    unprivileged: true,
+  },
+};
+
+// The engines beside PostgreSQL, and its older versions, get the core: the same screens, less what a connection's
+// capabilities leave out.
+// edits are a table's rows changed by row key, and their cascade, where it is not false. refused is a CSV file
+// whose third row the table refuses, where a unique key does not; imports is false where the engine imports
+// nothing.
+const engines: {
+  name: string;
+  saved: string;
+  version: RegExp;
+  schema: string;
+  definition: string;
+  where?: string;
+  /** sorts pages a table sorted, where its rows have no order of their own from page to page. */
+  sorts?: boolean;
+  query: string;
+  syntaxError: RegExp;
+  errorCode: string;
+  shapes: Structure | null;
+  activity: Activity | null;
+  /** edits is false for an engine that changes no row; inserts is true where it still takes new ones. */
+  edits?: boolean;
+  inserts?: boolean;
+  /** analyzes is false for an engine whose EXPLAIN runs nothing. */
+  analyzes?: boolean;
+  imports?: boolean;
+  refused?: string;
+  /** inOrder runs the engine's tests one at a time, for a server several tests at once slow past an expect. */
+  inOrder?: boolean;
+  /** bytes begins the commit's match of e2e_uuids' key, 16 bytes the grid shows as \x and their hex. */
+  bytes?: string;
+  /** triggers changes a table's triggers, where it is set. */
+  triggers?: Triggers;
+}[] = [
+  // First, so a worker takes each one's tests, which run in order, before the rest.
+  oracle,
+  ...oracleVersions.map(({ version, saved }) => ({
+    ...oracle,
+    name: `Oracle ${version}`,
+    saved,
+    version: new RegExp(`Oracle ${version} `),
+  })),
+  ...postgresVersions.map(({ version, saved }) => ({
+    ...postgres,
+    name: `PostgreSQL ${version}`,
+    saved,
+    version: new RegExp(`PostgreSQL ${version}\\.`),
+  })),
+  // PostgreSQL 19 through each pooler in transaction mode, saved through a pooler.
+  ...poolers.map(({ name, saved }) => ({
+    ...postgres,
+    name: `PostgreSQL 19 through ${name}`,
+    saved,
+    version: /PostgreSQL 19\./,
+  })),
+  {
+    name: "MySQL",
+    saved: savedMySQLName,
+    version: /MySQL 8\.\d/,
+    ...mysqlWords,
+    ...mysqlShapes,
+    activity: mysqlActivity,
+  },
+  {
+    name: "MariaDB",
+    saved: savedMariaDBName,
+    version: /MariaDB 11\.\d/,
+    ...mysqlWords,
+    ...mysqlShapes,
+    activity: mysqlActivity,
+  },
+  ...mysqlVersions.map(mysqlKin("MySQL")),
+  ...mariadbVersions.map(mysqlKin("MariaDB")),
+  {
+    name: "CockroachDB",
+    saved: savedCockroachDBName,
+    version: /CockroachDB 26\.4/,
+    schema: "e2e",
+    definition: "CREATE TABLE e2e.e2e_customers",
+    // The e2e tables are in a schema of their own, off the search path.
+    query: "SELECT id, name FROM e2e.e2e_customers ORDER BY id LIMIT 3",
+    syntaxError: /at or near "selec": syntax error/,
+    errorCode: "42601",
+    // Each statement is applied as it runs, and a column and a key change on a table that exists.
+    shapes: { type: "STRING", rollsBack: false, alters: true },
+    activity: { sleep: (m) => `SELECT pg_sleep(30) AS ${m}`, cancels: true },
+  },
+  {
+    name: "SQLite",
+    saved: savedSQLiteName,
+    version: /SQLite 3\.\d+/,
+    schema: "main",
+    definition: "CREATE TABLE e2e_customers",
+    query: limited,
+    syntaxError: /near "SELEC": syntax error/,
+    errorCode: "SQLITE_ERROR",
+    bytes: `WHERE "id" = unhex(replace('\\x`,
+    // A schema change is taken back whole, and a column's type and a key change by making the table again.
+    shapes: { type: "TEXT", rollsBack: true, alters: true },
+    triggers: {},
+    activity: null,
+  },
+  sqlserver,
+  // The older versions most servers run, each its own describe.
+  ...sqlserverVersions.map(({ version, saved }) => ({
+    ...sqlserver,
+    name: `SQL Server ${version}`,
+    saved,
+    version: new RegExp(`SQL Server ${version} `),
+  })),
+  {
+    name: "ClickHouse",
+    saved: savedClickHouseName,
+    version: /ClickHouse 26\.8/,
+    schema: "dbselect",
+    definition: "CREATE TABLE dbselect.e2e_customers",
+    query: limited,
+    syntaxError: /Syntax error: failed at position 1/,
+    errorCode: "62",
+    // Each statement is applied as it runs; a column changes in place, and a table takes checks alone.
+    shapes: {
+      type: "String",
+      rollsBack: false,
+      alters: true,
+      checks: true,
+      indexes: false,
+      statements: ["DROP COLUMN", "RENAME COLUMN", "ADD COLUMN"],
+      retyped: { type: "LowCardinality(String)", shown: /LowCardinality\(Nullable\(String\)\)/ },
+    },
+    // KILL QUERY stops a statement; nothing ends a connection.
+    activity: {
+      sleep: (m: string) =>
+        `SELECT sleepEachRow(0.5) AS ${m} FROM numbers(60) SETTINGS max_block_size = 1`,
+      cancels: true,
+      terminates: false,
+    },
+    edits: false,
+    inserts: true,
+    refused: "label;qty\nrefused-1;1\nrefused-2;2\nrefused-3;three\n",
+  },
+  {
+    name: "Trino",
+    saved: savedTrinoName,
+    version: /Trino 484/,
+    schema: "e2e",
+    definition: "CREATE TABLE hive.e2e.e2e_customers",
+    sorts: true,
+    query: limited,
+    syntaxError: /mismatched input 'SELEC'/,
+    errorCode: "SYNTAX_ERROR",
+    // Each statement is applied as it runs. The Hive catalog adds, renames, and drops a column, and changes no
+    // column's type; Trino has no keys, checks, or indexes.
+    shapes: {
+      type: "varchar",
+      rollsBack: false,
+      alters: false,
+      retypes: true,
+      indexes: false,
+      statements: ["DROP COLUMN", "RENAME COLUMN", "ADD COLUMN"],
+    },
+    // Killing a query stops it; Trino holds no connection to end. Its statement scans rows tpch makes as it reads.
+    activity: {
+      sleep: (m: string) =>
+        `SELECT count(*) AS ${m} FROM tpch.sf100.lineitem WHERE comment LIKE '%${m}%'`,
+      cancels: true,
+      terminates: false,
+    },
+    edits: false,
+    imports: false,
+  },
+  {
+    name: "Elasticsearch",
+    saved: savedElasticsearchName,
+    version: /Elasticsearch 9\.\d+/,
+    schema: "docker-cluster",
+    definition: "PUT /e2e_customers",
+    sorts: true,
+    query: limited,
+    syntaxError: /mismatched input 'SELEC'/,
+    errorCode: "parsing_exception",
+    // Its SQL cannot write: documents are the REST API's.
+    shapes: null,
+    // A sum of a runtime field that loops before each value runs long enough to list and cancel its task.
+    activity: {
+      sleep: (m: string) => `SELECT SUM(slow) AS ${m} FROM e2e_slow`,
+      cancels: true,
+      terminates: false,
+    },
+    edits: false,
+    imports: false,
+    analyzes: false,
+  },
+  {
+    name: "OpenSearch",
+    saved: savedOpenSearchName,
+    version: /OpenSearch 3\.\d+/,
+    schema: "docker-cluster",
+    definition: "PUT /e2e_customers",
+    sorts: true,
+    query: limited,
+    syntaxError: /Query must start with SELECT/,
+    errorCode: "SQLFeatureNotSupportedException",
+    shapes: null,
+    // The task API lists its SQL's searches: a backreference its plugin's regular expression evaluates for each
+    // document, backtracking through every split of fifteen a's, runs long enough to list and cancel.
+    activity: {
+      sleep: (m: string) =>
+        `SELECT COUNT(*) AS ${m} FROM e2e_slow WHERE (CONCAT('aaaaaaaaaaaaaaa', CAST(n AS STRING)) REGEXP '(a*)*\\1b') = 1`,
+      cancels: true,
+      terminates: false,
+    },
+    edits: false,
+    imports: false,
+    analyzes: false,
+  },
+  {
+    name: "Firebird",
+    saved: savedFirebirdName,
+    version: /Firebird 5\.0/,
+    schema: "PUBLIC",
+    // The seed quotes its names in lower case, so its SQL does too.
+    definition: 'CREATE TABLE "e2e_customers"',
+    where: '"id" > 118',
+    query: 'SELECT FIRST 3 "id", "name" FROM "e2e_customers" WHERE "id" < 4 ORDER BY 1',
+    syntaxError: /Token unknown - line 1, column 1: SELEC/,
+    errorCode: "42000",
+    bytes: `WHERE "id" = HEX_DECODE(TRIM(LEADING '\\x' FROM CAST('\\x`,
+    // A schema change is taken back whole, and a column and a key change on a table that exists; Firebird
+    // renames no table, so Rename table is not drawn.
+    shapes: {
+      type: "varchar(20)",
+      rollsBack: true,
+      alters: true,
+      statements: [
+        'DROP "legacy"',
+        'ALTER COLUMN "qty" TO "quantity"',
+        'ADD "note"',
+        "CREATE INDEX",
+      ],
+      renames: false,
+    },
+    activity: {
+      sleep: (m: string) =>
+        `EXECUTE BLOCK AS DECLARE i BIGINT = 0; BEGIN /* ${m} */ WHILE (i < 3000000000) DO i = i + 1; END`,
+      cancels: true,
+    },
+  },
+];
+
+/**
+ * triggerRoundTrip adds Add trigger's template to e2e_triggered as it stands, then edits the statement the database
+ * gives back for it in the SQL drawer, to fire after an update, and applies that. uncompiled, where it is set, is
+ * added after and refused in the bar, the database keeping none of it.
+ */
+async function triggerRoundTrip(page: Page, schema: string, uncompiled?: string) {
+  await openTable(page, schema, "e2e_triggered");
+  await page.getByRole("tab", { name: "Structure" }).click();
+  const bar = structureBar(page);
+  const drawer = page.locator("wa-drawer[open]");
+  const editor = drawer.locator(".cm-content");
+  const triggers = page.getByRole("grid", { name: "Triggers" });
+  const applied = toast(page, "Applied 1 structure change");
+  const apply = () => bar.getByRole("button", { name: "Apply", exact: true }).click();
+
+  await page.getByRole("button", { name: "Add trigger" }).click();
+  await expect(drawer).toHaveAttribute("label", `New trigger on ${schema}.e2e_triggered`);
+  await expect(editor).toContainText("AFTER INSERT");
+  await drawer.getByRole("button", { name: "Add trigger" }).click();
+  await expect(drawer).not.toBeVisible();
+  await apply();
+  await expect(applied).toBeVisible();
+  await expect(bar).not.toBeVisible();
+
+  // Its statement as the database gives it back, its event changed.
+  await page.getByRole("button", { name: "Edit trigger new_trigger" }).click();
+  await expect(drawer).toHaveAttribute("label", /^Trigger new_trigger on \w+\.e2e_triggered$/i);
+  await expect(editor).toContainText("AFTER INSERT");
+  const read = await editor.innerText();
+  await typeSql(page, drawer, read.replace("AFTER INSERT", "AFTER UPDATE"));
+  await drawer.getByRole("button", { name: "Save trigger" }).click();
+  await expect(drawer).not.toBeVisible();
+  await bar.getByRole("button", { name: "SQL" }).click();
+  const statements = bar.getByLabel("Statements of the pending structure changes");
+  await expect(statements).toContainText("AFTER UPDATE");
+  // A PL/SQL block's END; is its statement's end.
+  await expect(statements).not.toContainText(";;");
+  await toastGone(page, "Applied 1 structure change");
+  await apply();
+  await expect(applied).toBeVisible();
+  await expect(bar).not.toBeVisible();
+  await expect(triggers.getByText(/AFTER UPDATE/)).toBeVisible();
+  await expect(triggers.getByText(/AFTER INSERT/)).toHaveCount(0);
+  if (!uncompiled) {
+    return;
+  }
+
+  await page.getByRole("button", { name: "Add trigger" }).click();
+  await typeSql(page, drawer, uncompiled);
+  await drawer.getByRole("button", { name: "Add trigger" }).click();
+  await expect(drawer).not.toBeVisible();
+  await apply();
+  await expect(bar.getByText("0 of 1 changes were applied and stay.")).toBeVisible();
+  await expect(
+    bar.getByText(/The trigger did not compile, so it was dropped: line \d+/),
+  ).toBeVisible();
+  await discardPending(page, bar);
+  await expect(triggers.getByText(/e2e_uncompiled/i)).toHaveCount(0);
+}
+
+/**
+ * cancelListed cancels a running statement from its session's row in the server activity, then sees in its query
+ * tab that it stopped.
+ */
+async function cancelListed(page: Page, session: Locator) {
+  await session.getByRole("button", { name: "Cancel" }).click();
+  await page.locator("wa-dialog[open]").getByRole("button", { name: "Cancel the query" }).click();
+  await page.getByRole("link", { name: /Query \d+/ }).click();
+  await expect(page.getByText("running…", { exact: true })).toHaveCount(0);
+}
+
+// `just e2e-engines <engine>` runs an engine's tests by the words their titles begin with, so a test that names no
+// engine first would run in no engine's run.
+test.beforeEach(({}, info) => {
+  expect(
+    engineOf(info.titlePath[1] ?? ""),
+    "a test here begins with its database's name",
+  ).toBeDefined();
+});
+
+for (const engine of engines) {
+  test.describe(engine.name, () => {
+    if (engine.inOrder) {
+      test.describe.configure({ mode: "default" });
+    }
+    test.beforeEach(async ({ page }) => {
+      await connectSaved(page, engine.saved);
+    });
+
+    test("names the engine and hides what it does not do", async ({ page }) => {
+      await expect(statusLine(page).getByText(engine.version)).toBeVisible();
+      await expect(page.getByRole("button", { name: "Run", exact: true })).toBeVisible();
+      expect(await inConnectionMenu(page, "Server activity")).toBe(engine.activity ? 1 : 0);
+    });
+
+    test("explains a statement as a plan tree", async ({ page }) => {
+      await runQuery(page, engine.query);
+      await page.getByRole("button", { name: "Explain" }).click();
+      const plan = page.locator(".plan-view");
+      if (engine.analyzes === false) {
+        // Explain plans at once, with no Explain analyze offered on the toolbar or in the palette.
+        await expect(plan.getByText(/e2e_customers/).first()).toBeVisible();
+        await searchPalette(page, "explain");
+        await expect(page.getByRole("option", { name: /^Explain\sthe plan/ })).toBeVisible();
+        await expect(page.getByRole("option", { name: /^Explain analyze/ })).toHaveCount(0);
+        return;
+      }
+      await page.getByRole("menuitem", { name: "Explain analyze" }).click();
+      await expect(plan.getByText(/execution [\d.]+ ms/)).toBeVisible();
+      await expect(plan.getByText(/e2e_customers/).first()).toBeVisible();
+    });
+
+    test("lists a running statement in the server activity", async ({ page }) => {
+      const activity = engine.activity;
+      test.skip(activity === null, "a file has no server");
+      test.skip(!activity?.sleep, "no statement of the engine's runs long enough to list");
+      if (!activity?.sleep) {
+        return;
+      }
+      const marker = `e2e_activity_${test.info().workerIndex}_${Date.now()}`;
+      await runQuery(page, activity.sleep(marker));
+      await expect(page.getByText("running…", { exact: true })).toBeVisible();
+
+      await serverActivity(page);
+      await flip(page, "Active only");
+      const session = page.getByRole("row").filter({ hasText: marker });
+      // A Trino query is queued or planning before it runs, which Active only hides until a refresh.
+      await expect(session).toContainText("active", { timeout: 15_000 });
+      await expect(session.getByRole("button", { name: "Terminate" })).toHaveCount(
+        activity.terminates === false ? 0 : 1,
+      );
+      if (!activity.cancels) {
+        await expect(session.getByRole("button", { name: "Cancel" })).toHaveCount(0);
+        return;
+      }
+      if (activity.unprivileged) {
+        await expect(session.getByRole("button", { name: "Cancel" })).toBeVisible();
+        await page.getByRole("link", { name: /Query \d+/ }).click();
+        await page.locator(".query-toolbar").getByRole("button", { name: "Cancel" }).click();
+        await expect(page.getByText("running…", { exact: true })).toHaveCount(0);
+        return;
+      }
+      await cancelListed(page, session);
+    });
+
+    test("browses a table with paging, a WHERE box, and its structure", async ({ page }) => {
+      await browseCustomers(page, engine.schema, "e2e_customers", engine.where, engine.sorts);
+
+      await page.getByRole("tab", { name: "Structure" }).click();
+      await expect(page.getByRole("heading", { name: /Columns/ })).toBeVisible();
+      await expect(page.getByText(engine.definition)).toBeVisible();
+    });
+
+    test("stages edits, a new row, and a deletion, and commits them", async ({ page }) => {
+      if (engine.edits === false && engine.inserts) {
+        await insertRoundTrip(page, engine.schema, "e2e_appended");
+        return;
+      }
+      if (engine.edits === false) {
+        await openTable(page, engine.schema, "e2e_customers");
+        await expect(page.getByRole("button", { name: "Insert", exact: true })).toBeDisabled();
+        return;
+      }
+      await editRoundTrip(page, engine.schema, "e2e_editable");
+    });
+
+    test("edits a table without a primary key", async ({ page }) => {
+      test.skip(engine.edits === false, "the engine edits no row");
+      await editRoundTrip(page, engine.schema, "e2e_keyless");
+    });
+
+    test("deletes a referenced row with the rows that reference it", async ({ page }) => {
+      test.skip(engine.edits === false, "the engine edits no row");
+      await cascadeRoundTrip(page, engine.schema, "e2e_owners", "e2e_owned", 3);
+    });
+
+    test("edits and deletes rows keyed by bytes, shown as \\x and their hex", async ({ page }) => {
+      const bytes = engine.bytes;
+      test.skip(!bytes, "the seed keys no table by bytes");
+      if (!bytes) {
+        return;
+      }
+      await openTable(page, engine.schema, "e2e_uuids");
+      await stageEdit(page, "alpha", "alpha-edited");
+      const bar = pendingBar(page);
+      await bar.getByRole("button", { name: "SQL" }).click();
+      await expect(bar.getByLabel("Statements of the pending changes")).toContainText(bytes);
+      await bar.getByRole("button", { name: "Commit", exact: true }).click();
+      await expect(toast(page, "Committed 1 pending change")).toBeVisible();
+      await expect(page.getByText("alpha-edited", { exact: true })).toBeVisible();
+      await cascadeRoundTrip(page, engine.schema, "e2e_uuids", "e2e_uuid_kids", 3);
+    });
+
+    test("imports a CSV file, and keeps nothing of one the database refuses", async ({ page }) => {
+      if (engine.imports === false) {
+        await openTable(page, engine.schema, "e2e_customers");
+        await expect(
+          page.getByRole("button", { name: "Import", exact: true }).first(),
+        ).toBeDisabled();
+        return;
+      }
+      await importRoundTrip(page, engine.schema, "e2e_imports", engine.refused);
+    });
+
+    test("changes a table's structure, renames it, and drops it", async ({ page }) => {
+      if (engine.shapes === null) {
+        await openTable(page, engine.schema, "e2e_customers");
+        await page.getByRole("tab", { name: "Structure" }).click();
+        await expect(page.getByRole("button", { name: "Add column" })).toBeDisabled();
+        return;
+      }
+      await structureRoundTrip(page, engine.schema, "e2e_shaped", engine.shapes);
+    });
+
+    test("edits a trigger's statement read back into the SQL drawer, and applies it", async ({
+      page,
+    }) => {
+      test.skip(!engine.triggers, "the engine changes no trigger");
+      await triggerRoundTrip(page, engine.schema, engine.triggers?.uncompiled);
+    });
+
+    test("runs statements and shows the database's error with its code", async ({ page }) => {
+      await runQuery(page, engine.query);
+      await expect(page.getByText("customer_001")).toBeVisible();
+      await expect(page.getByText("SELECT 3")).toBeVisible();
+
+      await runQuery(page, "SELEC oops");
+      await expect(page.getByText(engine.syntaxError)).toBeVisible();
+      await expect(page.getByText(engine.errorCode)).toBeVisible();
+    });
+  });
+}
+
+// Redis and Valkey hold keys, not tables: each logical database is a schema of one table, keys, a row a key, and the
+// query editor takes Redis's commands. The specs read logical database 1, which global-setup.ts fills with the same
+// keys on both; Valkey's spec connects and browses alone, since its edits are Redis's.
+const redisFamily = [
+  { name: "Redis", saved: savedRedisName, version: /Redis 8\.12/ },
+  { name: "Valkey", saved: savedValkeyName, version: /Valkey 9\.2/ },
+];
+
+/** keyRow is the row of the open keys table whose key is key. */
+function keyRow(page: Page, key: string) {
+  return page
+    .getByRole("row")
+    .filter({ has: page.getByRole("gridcell", { name: key, exact: true }) });
+}
+
+/** findKeys applies a pattern to the condition box over the rows, which takes one as SCAN's MATCH does. */
+async function findKeys(page: Page, pattern: string) {
+  await page.getByRole("textbox", { name: /^Key pattern/ }).fill(pattern);
+  await page.getByRole("button", { name: "Apply" }).click();
+}
+
+for (const engine of redisFamily) {
+  test.describe(engine.name, () => {
+    test.beforeEach(async ({ page }) => {
+      await connectSaved(page, engine.saved);
+    });
+
+    test("names the engine and hides what it does not do", async ({ page }) => {
+      await expect(statusLine(page).getByText(engine.version)).toBeVisible();
+      expect(await inConnectionMenu(page, "Server activity")).toBe(1);
+      await expect(page.getByRole("button", { name: "Run", exact: true })).toBeVisible();
+      // Redis plans no command and its commands have no layout to format, and a logical database's one table is
+      // made by none.
+      await expect(page.getByRole("button", { name: "Explain" })).toHaveCount(0);
+      await expect(page.getByRole("button", { name: "Format" })).toHaveCount(0);
+      await expect(page.getByRole("button", { name: "New table" })).toBeDisabled();
+    });
+
+    test("browses a logical database's keys, a row a key, and finds them by a pattern", async ({
+      page,
+    }) => {
+      await openTable(page, "1", "keys");
+      // The seed's twelve keys: Redis's edit test commits a new key and a deleted one in one MULTI/EXEC, so the
+      // count holds while it runs beside this one.
+      await expect(page.getByText("12 rows").first()).toBeVisible();
+      for (const header of ["key", "type", "ttl", "size", "value"]) {
+        await expect(
+          page.getByRole("columnheader", { name: new RegExp(`^${header}`) }),
+        ).toBeVisible();
+      }
+      const shown: [string, string, string][] = [
+        ["note:1", "string", "hello"],
+        ["customer:1", "hash", '{"email":"ada@example.com","name":"Ada"}'],
+        ["queue", "list", '["first","second","third"]'],
+        ["tags", "set", '["blue","green","red"]'],
+        ["scores", "zset", '{"alice":1,"bob":2,"carol":3}'],
+      ];
+      for (const [key, type, value] of shown) {
+        const row = keyRow(page, key);
+        await expect(row.getByRole("gridcell", { name: type, exact: true })).toBeVisible();
+        await expect(row.getByRole("gridcell", { name: value, exact: true })).toBeVisible();
+      }
+      await expect(
+        keyRow(page, "queue").getByRole("gridcell", { name: "3", exact: true }),
+      ).toBeVisible();
+      await expect(
+        keyRow(page, "session:1").getByRole("gridcell", { name: /^[23],\d\d\d$/ }),
+      ).toBeVisible();
+      await expect(
+        keyRow(page, "note:1").getByRole("gridcell", { name: "NULL", exact: true }),
+      ).toBeVisible();
+
+      await findKeys(page, "customer:*");
+      await expect(page.getByText("3 rows").first()).toBeVisible();
+      for (const key of ["customer:1", "customer:2", "customer:3"]) {
+        await expect(keyRow(page, key)).toBeVisible();
+      }
+      await expect(keyRow(page, "note:1")).toHaveCount(0);
+    });
+  });
+}
+
+/** typeOut replaces what an editor holds with text typed a key at a time, as a hand does: completion opens on it. */
+async function typeOut(page: Page, editor: Locator, text: string) {
+  await editor.click();
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.press("Delete");
+  await page.keyboard.type(text);
+}
+
+test.describe("Redis edits and commands", () => {
+  test.beforeEach(async ({ page }) => {
+    await connectSaved(page, savedRedisName);
+  });
+
+  test("imports nothing and changes no table's structure: a database's keys are its one table", async ({
+    page,
+  }) => {
+    await openTable(page, "1", "keys");
+    await expect(page.getByRole("button", { name: "Import", exact: true }).first()).toBeDisabled();
+    await page.getByRole("tab", { name: "Structure" }).click();
+    await expect(page.getByRole("button", { name: "Add column" })).toBeDisabled();
+    await structureMenu(page);
+    await expect(page.getByRole("menuitem", { name: "Rename table" })).toHaveCount(0);
+    await expect(page.getByRole("menuitem", { name: "Drop table" })).toBeDisabled();
+  });
+
+  test("commits a string's value, a hash's JSON, a TTL, a new key, and a deletion as commands", async ({
+    page,
+  }) => {
+    await openTable(page, "1", "keys");
+    // The edit: keys are this test's alone.
+    await findKeys(page, "edit:*");
+    await expect(page.getByText("4 rows").first()).toBeVisible();
+    const bar = pendingBar(page);
+    const drawer = page.locator("wa-drawer.cell-viewer");
+
+    await stageEdit(page, "before", "after");
+
+    // A collection's value opens in the JSON editor, its fields read back as text.
+    await page
+      .getByRole("gridcell", { name: '{"plan":"free","seats":"1"}', exact: true })
+      .click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Edit value…" }).click();
+    await drawer.getByRole("textbox", { name: "value" }).click();
+    await page.keyboard.press("ControlOrMeta+a");
+    await page.keyboard.insertText('{"plan": "team", "seats": 10}');
+    await drawer.getByRole("button", { name: "Save" }).click();
+
+    // A TTL from none: the cell starts as NULL.
+    await keyRow(page, "edit:ttl")
+      .getByRole("gridcell", { name: "NULL", exact: true })
+      .click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Edit value…" }).click();
+    await drawer.getByRole("switch", { name: "NULL" }).press("Space");
+    await drawer.getByRole("textbox").fill("600");
+    await drawer.getByRole("button", { name: "Save" }).click();
+
+    // A new key: its name, its type, its value as JSON, and a TTL.
+    await page.getByRole("button", { name: "Insert", exact: true }).click();
+    const insert = page.locator("wa-drawer").filter({ hasText: "Insert into 1.keys" });
+    const text = insert.locator("wa-textarea");
+    await text.nth(0).getByRole("textbox").fill("edit:new");
+    // Each select's menu is let close before the next opens: one still closing shows its options too. A type
+    // starts at its default, string.
+    const valueOption = page.getByRole("option", { name: "Value", exact: true });
+    for (const column of ["type", "value", "ttl"]) {
+      await insert.getByRole("combobox", { name: `How ${column} is filled` }).click();
+      await valueOption.click();
+      await expect(valueOption).toHaveCount(0);
+    }
+    await text.nth(1).getByRole("textbox").fill("list");
+    await text.nth(2).getByRole("textbox").fill('["one","two"]');
+    await insert.locator("wa-input").getByRole("textbox").fill("300");
+    await insert.getByRole("button", { name: "Insert row" }).click();
+
+    await keyRow(page, "edit:doomed").locator("wa-checkbox").click();
+    await page.getByRole("button", { name: /Delete 1/ }).click();
+    await expect(bar.getByText("5 pending changes", { exact: true })).toBeVisible();
+
+    // The commands run in one MULTI/EXEC after a SELECT of the logical database.
+    await bar.getByRole("button", { name: "Commands" }).click();
+    const commands = bar.getByLabel("Statements of the pending changes");
+    for (const command of [
+      "SELECT 1",
+      "DEL edit:doomed",
+      "SET edit:string after KEEPTTL",
+      "DEL edit:hash",
+      "HSET edit:hash plan team seats 10",
+      "EXPIRE edit:ttl 600",
+      "RPUSH edit:new one two",
+      "EXPIRE edit:new 300",
+    ]) {
+      await expect(commands).toContainText(command);
+    }
+    await bar.getByRole("button", { name: "Commit", exact: true }).click();
+    await expect(toast(page, "Committed 5 pending changes")).toBeVisible();
+    await expect(bar).not.toBeVisible();
+
+    await expect(page.getByText("4 rows").first()).toBeVisible();
+    await expect(
+      keyRow(page, "edit:string").getByRole("gridcell", { name: "after", exact: true }),
+    ).toBeVisible();
+    await expect(
+      keyRow(page, "edit:hash").getByRole("gridcell", {
+        name: '{"plan":"team","seats":"10"}',
+        exact: true,
+      }),
+    ).toBeVisible();
+    await expect(
+      keyRow(page, "edit:ttl").getByRole("gridcell", { name: /^(59\d|600)$/ }),
+    ).toBeVisible();
+    const made = keyRow(page, "edit:new");
+    await expect(made.getByRole("gridcell", { name: "list", exact: true })).toBeVisible();
+    await expect(made.getByRole("gridcell", { name: '["one","two"]', exact: true })).toBeVisible();
+    await expect(made.getByRole("gridcell", { name: /^(29\d|300)$/ })).toBeVisible();
+    await expect(keyRow(page, "edit:doomed")).toHaveCount(0);
+  });
+
+  test("runs a command a line in a query tab, each reply a table, and shows Redis's error with its code", async ({
+    page,
+  }) => {
+    // A query tab starts on the connection's logical database.
+    await runQuery(page, "HGETALL customer:1");
+    await expect(page.getByText("2 rows").first()).toBeVisible();
+    await expect(page.getByRole("columnheader", { name: /^field/ })).toBeVisible();
+    await expect(page.getByRole("columnheader", { name: /^value/ })).toBeVisible();
+    await expect(page.getByRole("gridcell", { name: "Ada", exact: true })).toBeVisible();
+    await expect(
+      page.getByRole("gridcell", { name: "ada@example.com", exact: true }),
+    ).toBeVisible();
+
+    await runQuery(page, "GET note:1");
+    await expect(page.getByRole("gridcell", { name: "hello", exact: true })).toBeVisible();
+
+    await runQuery(page, "HGETALL note:1");
+    await expect(
+      page.getByText(/Operation against a key holding the wrong kind of value/),
+    ).toBeVisible();
+    await expect(page.getByText("WRONGTYPE", { exact: true })).toBeVisible();
+  });
+
+  test("highlights its commands and completes a command, a key after GET, and a database after SELECT", async ({
+    page,
+  }) => {
+    const editor = page.getByRole("textbox", { name: "Command editor" });
+    const list = page.locator(".cm-tooltip-autocomplete");
+    const labels = list.locator(".cm-completionLabel");
+    const retype = (text: string) => typeOut(page, editor, text);
+
+    // A command and a container's subcommand are keywords, a quoted word a string, and a line whose first word
+    // begins with # a comment, each in a color of its own.
+    await editor.click();
+    await page.keyboard.insertText(
+      '# the seed\nCLIENT LIST\nHSET customer:9 name "Ada Lovelace" visits 3',
+    );
+    await page.keyboard.press("Escape");
+    await expect(editor.locator(".tok-keyword")).toHaveText(["CLIENT", "LIST", "HSET"]);
+    await expect(editor.locator(".tok-comment")).toHaveText(["# the seed"]);
+    await expect(editor.locator(".tok-string")).toHaveText(['"Ada Lovelace"']);
+    await expect(editor.locator(".tok-number")).toHaveText(["3"]);
+    const colors = await Promise.all(
+      [".tok-keyword", ".tok-string", ".tok-number", ".cm-line:last-child"].map((s) =>
+        editor
+          .locator(s)
+          .first()
+          .evaluate((el) => getComputedStyle(el).color),
+      ),
+    );
+    expect(new Set(colors).size).toBe(4);
+
+    // A command by its first letters, with its summary, and a container's subcommand after it.
+    await retype("HGETA");
+    await expect(labels.first()).toHaveText("HGETALL");
+    await expect(list.getByRole("option").first()).toContainText(
+      "Returns every field and value of a hash",
+    );
+    await retype("CLIENT LI");
+    await expect(labels).toContainText(["LIST"]);
+
+    // The keys a prefix begins, looked up on the connection's logical database, each with its type.
+    await retype("GET cu");
+    await expect(labels).toHaveText(["customer:1", "customer:2", "customer:3"]);
+    await expect(list.getByRole("option").first()).toContainText("hash");
+    await retype("GET no");
+    await expect(labels).toHaveText(["note:1"]);
+    await page.keyboard.press("Enter");
+    await expect(editor).toHaveText("GET note:1");
+    await page.keyboard.press("ControlOrMeta+Enter");
+    await expect(page.getByRole("gridcell", { name: "hello", exact: true })).toBeVisible();
+
+    // The server's logical databases, which SELECT takes, in its order, asked for with nothing typed.
+    await retype("SELECT ");
+    await page.keyboard.press("Control+Space");
+    await expect(labels).toHaveText(Array.from({ length: 16 }, (_, i) => String(i)));
+    await page.keyboard.type("1");
+    await expect(labels).toHaveText(["1", "10", "11", "12", "13", "14", "15"]);
+  });
+});
+
+/**
+ * redisForm opens the form on Redis's choice, sees its port, and fills it in for the server url names and its
+ * logical database.
+ */
+async function redisForm(page: Page, url: string) {
+  await page.goto("/connect/new");
+  await chooseEngine(page, "Redis");
+  const fields = page.getByRole("tabpanel", { name: "Fields" });
+  const port = fields.getByRole("spinbutton", { name: "Port" });
+  await expect(port).toHaveValue("6379");
+  const u = new URL(url);
+  await fields.getByRole("textbox", { name: "Host" }).fill(u.hostname);
+  await port.fill(u.port);
+  await fields.getByRole("textbox", { name: "Database" }).fill(u.pathname.slice(1));
+  await fields.getByRole("textbox", { name: "Username" }).fill(decodeURIComponent(u.username));
+  await fields.getByRole("textbox", { name: "Password" }).fill(decodeURIComponent(u.password));
+  return { fields, port };
+}
+
+test("Redis's form: its port, its TLS, no read-only session, and a logical database over TLS", async ({
+  page,
+}) => {
+  const { fields, port } = await redisForm(page, redisURL);
+  await moreOptions(page);
+  await expect(page.getByRole("switch", { name: "Read-only" })).toBeDisabled();
+  // The compose Redis's TLS port, on the test CA's certificate, which require does not verify.
+  await fields.getByRole("combobox", { name: /^TLS/ }).click();
+  await page.getByRole("option", { name: "require" }).click();
+  await port.fill("6390");
+  await connectOnce(page);
+  await expect(statusLine(page).getByText(/Redis 8\.12/)).toBeVisible();
+  await openTable(page, "1", "keys");
+  await expect(keyRow(page, "note:1")).toBeVisible();
+});
+
+test("Valkey reached by Redis's choice is detected as Valkey", async ({ page }) => {
+  await redisForm(page, valkeyURL);
+  await connectOnce(page);
+  await expect(statusLine(page).getByText(/Valkey 9\.2/)).toBeVisible();
+});
+
+/** fillLocalhost fills the form's fields for a compose server on localhost by its port: dbselect signs in to dbselect. */
+async function fillLocalhost(fields: Locator, port: string) {
+  await fields.getByRole("textbox", { name: "Host" }).fill("localhost");
+  await fields.getByRole("spinbutton", { name: "Port" }).fill(port);
+  await fields.getByRole("textbox", { name: "Database" }).fill("dbselect");
+  await fields.getByRole("textbox", { name: "Username" }).fill("dbselect");
+  await fields.getByRole("textbox", { name: "Password" }).fill("dbselect");
+}
+
+/**
+ * urlTabs are each engine's URL tab: the choice that shows it, the example it shows, and a URL of that kind for the
+ * compose server, named by the status line once it connects. An http:// or https:// URL names no engine, so it
+ * connects as the choice; a scheme that names one connects as that engine, as MariaDB's does under MySQL's choice.
+ */
+const urlTabs: { name: string; choice?: string; example: string; url: string; version: RegExp }[] =
+  [
+    {
+      name: "PostgreSQL",
+      example: "postgres://user:password@localhost:5432/database",
+      url: databaseURL,
+      version: /PostgreSQL 19\./,
+    },
+    {
+      name: "MySQL",
+      choice: "MySQL or MariaDB",
+      example: "mysql://user:password@localhost:3306/database",
+      url: mysqlURL,
+      version: /MySQL 8\.\d/,
+    },
+    {
+      name: "MariaDB",
+      choice: "MySQL or MariaDB",
+      example: "mysql://user:password@localhost:3306/database",
+      url: mariadbURL,
+      version: /MariaDB 11\.\d/,
+    },
+    {
+      name: "SQL Server",
+      example: "sqlserver://user:password@localhost:1433?database=name",
+      url: sqlserverURL,
+      version: /SQL Server 2025/,
+    },
+    {
+      name: "Oracle",
+      example: "oracle://user:password@localhost:1521/FREEPDB1",
+      url: oracleURL,
+      version: /Oracle 26ai/,
+    },
+    {
+      name: "ClickHouse",
+      example: "clickhouse://user:password@localhost:9000/default",
+      url: clickhouseURL,
+      version: /ClickHouse 26\.8/,
+    },
+    {
+      name: "Trino",
+      example: "trino://user@localhost:8080/catalog/schema",
+      url: trinoURL,
+      version: /Trino 484/,
+    },
+    {
+      name: "Firebird",
+      example: "firebird://user:password@localhost:3050/var/lib/firebird/data/employee.fdb",
+      url: firebirdURL,
+      version: /Firebird 5\.0/,
+    },
+    {
+      name: "CockroachDB",
+      example: "cockroachdb://user:password@localhost:26257/defaultdb",
+      url: cockroachdbURL.replace(/^postgres(ql)?:/, "cockroachdb:"),
+      version: /CockroachDB 26\.4/,
+    },
+    {
+      name: "DynamoDB",
+      example: "dynamodb://AKIA…:secret@?region=us-east-1",
+      url: dynamodbURL,
+      version: /API 2012-08-10/,
+    },
+    {
+      name: "MongoDB",
+      example: "mongodb://user:password@localhost:27017/database?authSource=admin",
+      url: mongodbURL,
+      version: /MongoDB 9\.\d/,
+    },
+    {
+      name: "Redis",
+      example: "redis://user:password@localhost:6379/0",
+      url: redisURL,
+      version: /Redis 8\.12/,
+    },
+    {
+      name: "Valkey",
+      example: "valkey://user:password@localhost:6379/0",
+      url: valkeyURL,
+      version: /Valkey 9\.2/,
+    },
+    {
+      name: "Elasticsearch",
+      example: "https://elastic:password@localhost:9200",
+      url: elasticsearchURL,
+      version: /Elasticsearch 9\.\d+/,
+    },
+    {
+      name: "OpenSearch",
+      example: "https://admin:password@localhost:9200",
+      url: opensearchURL,
+      version: /OpenSearch 3\.\d+/,
+    },
+  ];
+
+for (const tab of urlTabs) {
+  test(`${tab.name} by the URL tab: its choice's example, and a URL of that kind connects`, async ({
+    page,
+  }) => {
+    await page.goto("/connect/new");
+    await chooseEngine(page, tab.choice ?? tab.name);
+    await page.getByRole("tab", { name: "URL" }).click();
+    const url = page.getByRole("textbox", { name: "Connection URL" });
+    await expect(url).toHaveAttribute("placeholder", tab.example);
+    await url.fill(tab.url);
+    await connectOnce(page);
+    await expect(statusLine(page).getByText(tab.version)).toBeVisible();
+  });
+}
+
+test("MySQL picked in the engine picker changes the form, and connects by fields", async ({
+  page,
+}) => {
+  await page.goto("/connect/new");
+  const fields = page.getByRole("tabpanel", { name: "Fields" });
+  await expect(fields.getByRole("spinbutton", { name: "Port" })).toHaveValue("5432");
+  await expect(fields.getByRole("combobox", { name: "SSL mode" })).toBeVisible();
+
+  await chooseEngine(page, "MySQL or MariaDB");
+  await expect(fields.getByRole("spinbutton", { name: "Port" })).toHaveValue("3306");
+  await expect(fields.getByRole("combobox", { name: "TLS mode" })).toBeVisible();
+
+  await fillLocalhost(fields, "3307");
+  await connectOnce(page);
+  await expect(statusLine(page).getByText(/MySQL 8\.\d/)).toBeVisible();
+});
+
+/** chooseKerberos picks Kerberos under Sign in with, on an engine whose traits take it. */
+async function chooseKerberos(page: Page, fields: Locator) {
+  await fields.getByRole("combobox", { name: "Sign in with" }).click();
+  await page.getByRole("option", { name: "Kerberos" }).click();
+}
+
+/**
+ * kerberosPassword signs in by the principal's password, in place of kinit's cache, the default: the compose KDC's
+ * principal unless another realm's is named. Both realms' passwords are dbselect.
+ */
+async function kerberosPassword(
+  page: Page,
+  fields: Locator,
+  principal = "dbselect@DBSELECT.TEST",
+  kdc = "localhost:1088",
+) {
+  await fields.getByRole("combobox", { name: "Credentials" }).click();
+  await page.getByRole("option", { name: "The principal's password" }).click();
+  await fields.getByRole("textbox", { name: "Principal", exact: true }).fill(principal);
+  await fields.getByRole("textbox", { name: "KDC" }).fill(kdc);
+  await fields.getByRole("textbox", { name: "Kerberos password" }).fill("dbselect");
+}
+
+test("PostgreSQL signs in with Kerberos from the form, as the role it names", async ({ page }) => {
+  await page.goto("/connect/new");
+  await chooseEngine(page, "PostgreSQL");
+  const fields = page.getByRole("tabpanel", { name: "Fields" });
+  const pg = new URL(databaseURL);
+  await fields.getByRole("textbox", { name: "Host" }).fill(pg.hostname);
+  await fields.getByRole("spinbutton", { name: "Port" }).fill(pg.port);
+  // The compose pg_hba.conf signs in to this database by Kerberos alone.
+  await fields.getByRole("textbox", { name: "Database" }).fill("kerberos");
+  await chooseKerberos(page, fields);
+  await kerberosPassword(page, fields);
+  const username = fields.getByRole("textbox", { name: "Username" });
+  await expect(username).toHaveAttribute("placeholder", "dbselect");
+  await expect(fields.getByRole("textbox", { name: "Server principal" })).toHaveAttribute(
+    "placeholder",
+    `postgres/${pg.hostname}`,
+  );
+  // pg_ident.conf maps the principal to this role too.
+  await username.fill("kerberos_reader");
+  await connectOnce(page);
+  await runQuery(page, "SELECT current_user AS signed_in");
+  await expect(page.getByText("kerberos_reader", { exact: true })).toBeVisible();
+});
+
+test("PostgreSQL through PgBouncer from the form: the pooler's switch on by its host, and a SET refused", async ({
+  page,
+}) => {
+  const pgbouncer = poolers.find((p) => p.name === "PgBouncer");
+  test.skip(!pgbouncer, "DBSELECT_TEST_PGBOUNCER_URL is not set");
+  const pooler = new URL(pgbouncer?.url ?? "");
+  await page.goto("/connect/new");
+  await chooseEngine(page, "PostgreSQL");
+  const fields = page.getByRole("tabpanel", { name: "Fields" });
+  await moreOptions(page);
+  await flip(page, "Read-only");
+  // Supabase's shared pooler on 6543 is in transaction mode: the switch turns on, and the read-only session off.
+  await fields.getByRole("spinbutton", { name: "Port" }).fill("6543");
+  await fields.getByRole("textbox", { name: "Host" }).fill("aws-0-us-east-1.pooler.supabase.com");
+  const switched = page.getByRole("switch", { name: /^Through a connection pooler/ });
+  await expect(switched).toBeChecked();
+  await expect(page.getByText("On: the host is Supabase's pooler on port 6543")).toBeVisible();
+  await expect(page.getByRole("switch", { name: "Read-only" })).not.toBeChecked();
+  await expect(page.getByRole("switch", { name: "Read-only" })).toBeDisabled();
+  await fields.getByRole("textbox", { name: "Host" }).fill(pooler.hostname);
+  await fields.getByRole("spinbutton", { name: "Port" }).fill(pooler.port);
+  await fields.getByRole("textbox", { name: "Database" }).fill(pooler.pathname.slice(1));
+  await fields.getByRole("textbox", { name: "Username" }).fill(pooler.username);
+  await fields.getByRole("textbox", { name: "Password" }).fill(pooler.password);
+  await expect(switched).toBeChecked();
+  await connectOnce(page);
+  await runQuery(page, "SET search_path = pg_catalog");
+  await expect(page.getByText(/through a connection pooler, SET changes/)).toBeVisible();
+  await expect(page.getByText("Use SET LOCAL inside a transaction")).toBeVisible();
+});
+
+test("ClickHouse signs in with Kerberos over HTTP from the form, and offers none natively", async ({
+  page,
+}) => {
+  await page.goto("/connect/new");
+  await chooseEngine(page, "ClickHouse");
+  const fields = page.getByRole("tabpanel", { name: "Fields" });
+  await expect(fields.getByRole("combobox", { name: "Sign in with" })).toHaveCount(0);
+  await fields.getByRole("combobox", { name: "Protocol" }).click();
+  await page.getByRole("option", { name: "HTTP" }).click();
+  await fields.getByRole("textbox", { name: "Host" }).fill("localhost");
+  await fields.getByRole("spinbutton", { name: "Port" }).fill(new URL(clickhouseHTTP).port);
+  await fields.getByRole("textbox", { name: "Database" }).fill("dbselect");
+  await chooseKerberos(page, fields);
+  await expect(fields.getByRole("textbox", { name: "Username" })).toHaveCount(0);
+  await expect(fields.getByRole("textbox", { name: "Server principal" })).toHaveAttribute(
+    "placeholder",
+    "HTTP/localhost",
+  );
+  await kerberosPassword(page, fields);
+  await connectOnce(page);
+  await expect(statusLine(page).getByText(/ClickHouse 26\.8/)).toBeVisible();
+  await runQuery(page, "SELECT concat('signed in as ', currentUser()) AS signed_in");
+  await expect(page.getByText("signed in as dbselect", { exact: true })).toBeVisible();
+});
+
+test("SQL Server signs in with Kerberos from the form, to the server principal named", async ({
+  page,
+}) => {
+  await page.goto("/connect/new");
+  await chooseEngine(page, "SQL Server");
+  const fields = page.getByRole("tabpanel", { name: "Fields" });
+  // The compose's sqlserver-ad, in the AD realm; its SPN names its host, not this address.
+  await fields.getByRole("textbox", { name: "Host" }).fill("127.0.0.1");
+  await fields.getByRole("spinbutton", { name: "Port" }).fill("1435");
+  await chooseKerberos(page, fields);
+  await expect(fields.getByRole("textbox", { name: "Username" })).toHaveCount(0);
+  const server = fields.getByRole("textbox", { name: "Server principal" });
+  await expect(server).toHaveAttribute("placeholder", "MSSQLSvc/127.0.0.1:1435");
+  await server.fill("MSSQLSvc/sqlserver-ad.ad.dbselect.test:1433");
+  await kerberosPassword(page, fields, "alice@AD.DBSELECT.TEST", "localhost:1089");
+  await connectOnce(page);
+  await runQuery(page, "SELECT SUSER_SNAME() AS signed_in");
+  await expect(page.getByText("DBSELECT\\alice", { exact: true })).toBeVisible();
+});
+
+/** switchDatabase opens a saved connection and switches it to another database of its server from its menu. */
+async function switchDatabase(page: Page, saved: string, database: string) {
+  await connectSaved(page, saved);
+  await page.getByRole("button", { name: saved }).click();
+  await page.getByRole("menuitem", { name: "Switch database" }).hover();
+  await page.getByRole("menuitem", { name: new RegExp(`^${database}\\b`) }).click();
+  await expect(
+    page.getByRole("button", { name: new RegExp(`^${database} @ localhost`) }),
+  ).toBeVisible();
+}
+
+test("SQL Server switches to another database on the same server", async ({ page }) => {
+  await switchDatabase(page, savedSQLServerName, "master");
+});
+
+test("SQL Server shows each result set of a batch in a tab of its own", async ({ page }) => {
+  await connectSaved(page, savedSQLServerName);
+  await runQuery(
+    page,
+    "SELECT 'first' AS a\nSELECT 'second' AS b UNION ALL SELECT 'third'\nGO\nSELECT 4 AS c",
+  );
+  await expect(page.getByRole("tab", { name: /^1\.1 1 row$/ })).toBeVisible();
+  const second = page.getByRole("tab", { name: /^1\.2 2 rows$/ });
+  await expect(second).toBeVisible();
+  await expect(page.getByRole("tab", { name: /^2 SELECT 1$/ })).toBeVisible();
+  await second.click();
+  await expect(page.getByRole("grid", { name: "Result 2 of statement 1" })).toContainText("third");
+  await page.getByRole("radio", { name: "Chart" }).click();
+  await expect(
+    page.getByText(
+      "A saved chart draws a statement of one result set, and this one returns several.",
+    ),
+  ).toBeVisible();
+});
+
+test("SQL Server's form: its port, its encryption, and no read-only session", async ({ page }) => {
+  await page.goto("/connect/new");
+  await chooseEngine(page, "SQL Server");
+  const fields = page.getByRole("tabpanel", { name: "Fields" });
+  await expect(fields.getByRole("spinbutton", { name: "Port" })).toHaveValue("1433");
+  await expect(fields.getByRole("combobox", { name: "Encryption" })).toBeVisible();
+  await moreOptions(page);
+  await expect(page.getByRole("switch", { name: "Read-only" })).toBeDisabled();
+  await expect(page.getByText("SQL Server cannot hold a session read-only")).toBeVisible();
+});
+
+test("Oracle's form: its port, its service name, its TLS, and a read-only session", async ({
+  page,
+}) => {
+  await page.goto("/connect/new");
+  await chooseEngine(page, "Oracle");
+  const fields = page.getByRole("tabpanel", { name: "Fields" });
+  await expect(fields.getByRole("spinbutton", { name: "Port" })).toHaveValue("1521");
+  await expect(fields.getByRole("textbox", { name: "Service name" })).toBeVisible();
+  // The form opened on PostgreSQL, whose default is prefer.
+  await expect(fields.getByRole("combobox", { name: "TLS" })).toHaveValue("default (disable)");
+  await moreOptions(page);
+  await expect(page.getByRole("switch", { name: "Read-only" })).toBeEnabled();
+});
+
+test("Oracle signs in with Kerberos from the form", async ({ page }) => {
+  await page.goto("/connect/new");
+  await chooseEngine(page, "Oracle");
+  const fields = page.getByRole("tabpanel", { name: "Fields" });
+  const oracle = new URL(oracleURL);
+  await fields.getByRole("textbox", { name: "Host" }).fill(oracle.hostname);
+  await fields.getByRole("spinbutton", { name: "Port" }).fill(oracle.port);
+  await fields.getByRole("textbox", { name: "Service name" }).fill(oracle.pathname.slice(1));
+  await chooseKerberos(page, fields);
+  await expect(fields.getByRole("textbox", { name: "Username" })).toHaveCount(0);
+  await kerberosPassword(page, fields);
+  await connectOnce(page);
+  await expect(statusLine(page).getByText(/Oracle 26ai/)).toBeVisible();
+  await runQuery(page, "SELECT USER AS signed_in FROM dual");
+  await expect(
+    page.getByRole("gridcell", { name: "DBSELECT_KERBEROS", exact: true }),
+  ).toBeVisible();
+});
+
+test("Oracle connects by a TNS alias over TCPS with its wallet, from the form", async ({
+  page,
+}) => {
+  await page.goto("/connect/new");
+  await chooseEngine(page, "Oracle");
+  const fields = page.getByRole("tabpanel", { name: "Fields" });
+  await fields.getByRole("combobox", { name: "Connect by" }).click();
+  await page.getByRole("option", { name: "A TNS alias" }).click();
+  await expect(fields.getByRole("textbox", { name: "Host" })).toHaveCount(0);
+  await fields.getByRole("textbox", { name: "Wallet directory" }).fill(oracleTNS);
+  await expect(fields.getByText(`Read from ${oracleTNS}/tnsnames.ora.`)).toBeVisible();
+  await fields.getByRole("combobox", { name: "Alias" }).click();
+  await page.getByRole("option", { name: /dbselect_tcps/ }).click();
+  await expect(fields.getByRole("combobox", { name: "TLS" })).toHaveValue("verify");
+  await fields.getByRole("textbox", { name: "Username" }).fill("dbselect");
+  await fields.getByRole("textbox", { name: "Password" }).fill("dbselect");
+  await connectOnce(page);
+  await expect(statusLine(page).getByText(/Oracle 26ai/)).toBeVisible();
+  await runQuery(page, "SELECT SYS_CONTEXT('USERENV', 'NETWORK_PROTOCOL') AS protocol FROM dual");
+  await expect(page.getByText("tcps", { exact: true })).toBeVisible();
+});
+
+test("ClickHouse's form: its protocols' ports, its TLS, a read-only session, and HTTP connecting", async ({
+  page,
+}) => {
+  await page.goto("/connect/new");
+  await chooseEngine(page, "ClickHouse");
+  const fields = page.getByRole("tabpanel", { name: "Fields" });
+  const port = fields.getByRole("spinbutton", { name: "Port" });
+  await expect(port).toHaveValue("9000");
+  await expect(fields.getByRole("combobox", { name: "TLS" })).toBeVisible();
+  await moreOptions(page);
+  await expect(page.getByRole("switch", { name: "Read-only" })).toBeEnabled();
+
+  // A port left at its default follows the TLS mode, then the protocol. Each select opens once: one opened
+  // again could wait out the test's timeout for its option to settle.
+  await fields.getByRole("combobox", { name: "TLS" }).click();
+  await page.getByRole("option", { name: "verify" }).click();
+  await expect(port).toHaveValue("9440");
+  await fields.getByRole("combobox", { name: "Protocol" }).click();
+  await page.getByRole("option", { name: "HTTP" }).click();
+  await expect(port).toHaveValue("8443");
+
+  await page.goto("/connect/new");
+  await chooseEngine(page, "ClickHouse");
+  await fields.getByRole("combobox", { name: "Protocol" }).click();
+  await page.getByRole("option", { name: "HTTP" }).click();
+  await expect(port).toHaveValue("8123");
+  await fillLocalhost(fields, new URL(clickhouseHTTP).port);
+  await connectOnce(page);
+  await expect(statusLine(page).getByText(/ClickHouse 26\.8/)).toBeVisible();
+});
+
+test("Firebird's form: its port, its database's path, its wire encryption, and no read-only session", async ({
+  page,
+}) => {
+  await page.goto("/connect/new");
+  await chooseEngine(page, "Firebird");
+  const fields = page.getByRole("tabpanel", { name: "Fields" });
+  await expect(fields.getByRole("spinbutton", { name: "Port" })).toHaveValue("3050");
+  await expect(fields.getByRole("textbox", { name: "Database path or alias" })).toBeVisible();
+  await expect(fields.getByRole("combobox", { name: "Wire encryption" })).toBeVisible();
+  await moreOptions(page);
+  await expect(page.getByRole("switch", { name: "Read-only" })).toBeDisabled();
+});
+
+test("Trino's form: its port under TLS, its catalog, and a read-only session", async ({ page }) => {
+  await page.goto("/connect/new");
+  await chooseEngine(page, "Trino");
+  const fields = page.getByRole("tabpanel", { name: "Fields" });
+  const port = fields.getByRole("spinbutton", { name: "Port" });
+  await expect(port).toHaveValue("8080");
+  await expect(fields.getByRole("textbox", { name: "Catalog" })).toBeVisible();
+  await moreOptions(page);
+  await expect(page.getByRole("switch", { name: "Read-only" })).toBeEnabled();
+
+  // A port left at its default follows the TLS mode; a port typed stays. The select opens once a page, as on
+  // ClickHouse's form.
+  await fields.getByRole("combobox", { name: "TLS" }).click();
+  await page.getByRole("option", { name: "verify", exact: true }).click();
+  await expect(port).toHaveValue("8443");
+
+  await page.goto("/connect/new");
+  await chooseEngine(page, "Trino");
+  await port.fill("8099");
+  await fields.getByRole("combobox", { name: "TLS" }).click();
+  await page.getByRole("option", { name: "verify", exact: true }).click();
+  await expect(port).toHaveValue("8099");
+});
+
+test("Elasticsearch's form: no database, an API key, a Cloud ID, and the cluster opened", async ({
+  page,
+}) => {
+  await page.goto("/connect/new");
+  await chooseEngine(page, "Elasticsearch");
+  const fields = page.getByRole("tabpanel", { name: "Fields" });
+  await expect(fields.getByRole("spinbutton", { name: "Port" })).toHaveValue("9200");
+  await expect(fields.getByRole("textbox", { name: "Database" })).toHaveCount(0);
+  await moreOptions(page);
+  await expect(page.getByRole("switch", { name: "Read-only" })).toBeEnabled();
+
+  await fields.getByRole("combobox", { name: "Sign in with" }).click();
+  await page.getByRole("option", { name: "An API key" }).click();
+  await expect(fields.getByRole("textbox", { name: "Username" })).toHaveCount(0);
+  await expect(fields.getByLabel("API key")).toBeVisible();
+
+  // A Cloud ID names the deployment's Elasticsearch under its domain, over HTTPS.
+  const cloudID = `prod:${Buffer.from("us-east-1.aws.found.io$abc123$def456").toString("base64")}`;
+  await fields.getByRole("textbox", { name: "Host" }).fill(cloudID);
+  await expect(fields.getByRole("textbox", { name: "Host" })).toHaveValue(
+    "abc123.us-east-1.aws.found.io",
+  );
+  await expect(fields.getByRole("spinbutton", { name: "Port" })).toHaveValue("443");
+  await expect(fields.getByRole("combobox", { name: "TLS" })).toHaveValue("verify");
+
+  await fields.getByRole("combobox", { name: "Sign in with" }).click();
+  await page.getByRole("option", { name: "A user and a password" }).click();
+  await fields.getByRole("textbox", { name: "Host" }).fill("localhost");
+  await fields.getByRole("spinbutton", { name: "Port" }).fill("9201");
+  await fields.getByRole("textbox", { name: "Username" }).fill("elastic");
+  await fields.getByLabel("Password", { exact: true }).fill("dbselect");
+  await connectOnce(page);
+  await expect(statusLine(page).getByText(/Elasticsearch 9\.\d+/)).toBeVisible();
+});
+
+/**
+ * newTable opens New table on a saved connection and fills in e2e_made, with a second column beside the dialog's id
+ * key, in the schema given where the login sees more than one: the dialog asks for none where it sees one.
+ */
+async function newTable(page: Page, saved: string, column: string, type: string, schema?: string) {
+  await connectSaved(page, saved);
+  await page.getByRole("button", { name: "New table" }).click();
+  const dialog = page.locator("wa-dialog[open]");
+  if (schema !== undefined) {
+    await dialog.getByRole("combobox", { name: "Schema" }).click();
+    await page.getByRole("option", { name: schema, exact: true }).click();
+  }
+  await dialog.getByRole("textbox", { name: "Table name" }).fill("e2e_made");
+  await dialog.getByRole("button", { name: "Add column" }).click();
+  await dialog.getByRole("textbox", { name: "Name of column 2" }).fill(column);
+  await dialog.getByRole("textbox", { name: "Type of column 2" }).fill(type);
+  return { dialog, statement: dialog.getByLabel("Statement") };
+}
+
+/** trinoHTTPS fills Trino's form for the compose Trino's HTTPS, on the test CA's certificate, unverified. */
+async function trinoHTTPS(page: Page): Promise<Locator> {
+  await page.goto("/connect/new");
+  await chooseEngine(page, "Trino");
+  const fields = page.getByRole("tabpanel", { name: "Fields" });
+  await fields.getByRole("combobox", { name: "TLS" }).click();
+  await page.getByRole("option", { name: "require" }).click();
+  await fields.getByRole("textbox", { name: "Host" }).fill("localhost");
+  await fields.getByRole("spinbutton", { name: "Port" }).fill("8099");
+  await fields.getByRole("textbox", { name: "Catalog" }).fill("tpch.tiny");
+  return fields;
+}
+
+/** signedInToTrino connects once with the form as filled, and sees Trino take the login as dbselect. */
+async function signedInToTrino(page: Page) {
+  await connectOnce(page);
+  await expect(statusLine(page).getByText(/Trino 484/)).toBeVisible();
+  await runQuery(page, "SELECT concat('as ', current_user) AS signed_in");
+  await expect(page.getByText("as dbselect", { exact: true })).toBeVisible();
+}
+
+test("Trino signs in with Kerberos from the form, over HTTPS", async ({ page }) => {
+  // The compose Trino's HTTPS takes Kerberos as trino/localhost.
+  const fields = await trinoHTTPS(page);
+  await chooseKerberos(page, fields);
+  await expect(fields.getByRole("textbox", { name: "Username" })).toHaveCount(0);
+  await expect(fields.getByRole("textbox", { name: "Server principal" })).toHaveAttribute(
+    "placeholder",
+    "trino/localhost",
+  );
+  await kerberosPassword(page, fields);
+  await connectOnce(page);
+  await expect(statusLine(page).getByText(/Trino 484/)).toBeVisible();
+  await runQuery(page, "SELECT current_user AS signed_in");
+  await expect(page.getByText("dbselect@DBSELECT.TEST", { exact: true })).toBeVisible();
+});
+
+test("Trino signs in with a JWT from the form, as the token's subject", async ({ page }) => {
+  const fields = await trinoHTTPS(page);
+  await fields.getByRole("combobox", { name: "Sign in with" }).click();
+  await page.getByRole("option", { name: "A JWT" }).click();
+  await expect(fields.getByRole("textbox", { name: "Username" })).toHaveAttribute(
+    "placeholder",
+    "the token's subject",
+  );
+  const token = readFileSync(join(tlsDir, "trino.jwt"), "utf8").trim();
+  await fields.getByRole("textbox", { name: "JWT" }).fill(token);
+  await signedInToTrino(page);
+});
+
+test("Trino signs in with a client certificate alone from the form", async ({ page }) => {
+  const fields = await trinoHTTPS(page);
+  await fields
+    .getByRole("textbox", { name: "Client certificate" })
+    .fill(join(tlsDir, "client.pem"));
+  await fields.getByRole("textbox", { name: "Client key" }).fill(join(tlsDir, "client.key"));
+  await signedInToTrino(page);
+});
+
+test("Trino switches to another catalog of the same server", async ({ page }) => {
+  await switchDatabase(page, savedTrinoName, "tpch");
+});
+
+/**
+ * expectMergedByMonth sees the open Structure tab's Overview name a ReplacingMergeTree partitioned by day's month,
+ * and is the tab's panel: New table's dialog, closed, still holds the engines it suggests.
+ */
+async function expectMergedByMonth(page: Page) {
+  const structure = page.getByRole("tabpanel", { name: "Structure" });
+  // The Overview's fact: the definition names the engine too.
+  await expect(
+    structure.getByRole("definition").filter({ hasText: /^ReplacingMergeTree$/ }),
+  ).toBeVisible();
+  await expect(structure.getByText("toYYYYMM(day)", { exact: true })).toBeVisible();
+  return structure;
+}
+
+test("ClickHouse reads a merging table's rows with FINAL, and lists its partitions", async ({
+  page,
+}) => {
+  await connectSaved(page, savedClickHouseName);
+  await openTable(page, "dbselect", "e2e_replaced");
+  const rows = page.getByRole("grid", { name: "Rows of dbselect.e2e_replaced" });
+  await expect(rows.getByText("old", { exact: true })).toBeVisible();
+  await expect(rows.getByText("new", { exact: true })).toBeVisible();
+  await flip(page, "FINAL");
+  await expect(rows.getByText("old", { exact: true })).toHaveCount(0);
+  await expect(rows.getByText("new", { exact: true })).toBeVisible();
+  await expect(rows.getByText("other", { exact: true })).toBeVisible();
+
+  await page.getByRole("tab", { name: "Structure" }).click();
+  await expect(page.getByRole("heading", { name: /Partitions/ })).toBeVisible();
+  const partitions = page.getByRole("grid", { name: "Partitions" });
+  await expect(partitions.getByText("202610", { exact: true })).toBeVisible();
+  await expect(partitions.getByText("202611", { exact: true })).toBeVisible();
+  await expectMergedByMonth(page);
+});
+
+test("ClickHouse's New table takes an engine, an Order by, and a Partition by", async ({
+  page,
+}) => {
+  const { dialog, statement } = await newTable(page, savedClickHouseName, "day", "Date");
+  // A type with a comma inside its parentheses is one suggestion.
+  const types = dialog.getByRole("group", { name: /^Types for / });
+  await expect(types.getByRole("button", { name: "Decimal(10, 2)", exact: true })).toBeVisible();
+  // ClickHouse partitions by no column that takes NULL.
+  await dialog.locator("wa-checkbox", { hasText: "NULL" }).nth(1).click();
+  await expect(statement).toContainText("`day` Date NOT NULL");
+  // A MergeTree sorted by its primary key is the default.
+  await expect(statement).toContainText("ENGINE = MergeTree");
+  await expect(statement).toContainText("ORDER BY `id`");
+
+  // The engine's own options are folded under the columns, and say what they hold while shut.
+  await dialog.getByText("Create options", { exact: true }).click();
+  // Log takes no key, which the dialog's id column is.
+  const tableEngine = dialog.getByRole("combobox", { name: "Engine" });
+  await tableEngine.fill("Log");
+  await expect(
+    dialog.getByText(
+      "the Log engine takes no primary key, which only the MergeTree family's engines take",
+    ),
+  ).toBeVisible();
+
+  // A suggestion picked counts as typed.
+  await tableEngine.fill("Replacing");
+  await page.getByRole("option", { name: "ReplacingMergeTree", exact: true }).click();
+  await expect(statement).toContainText("ENGINE = ReplacingMergeTree");
+  await dialog.getByRole("textbox", { name: "Partition by" }).fill("toYYYYMM(day)");
+  await expect(statement).toContainText("PARTITION BY toYYYYMM(day)");
+  await dialog.getByRole("textbox", { name: "Order by" }).fill("(id, day)");
+  await expect(statement).toContainText("PRIMARY KEY `id`");
+  await expect(statement).toContainText("ORDER BY (id, day)");
+  await dialog.getByRole("button", { name: "Create table" }).click();
+  await expect(toast(page, "Created dbselect.e2e_made")).toBeVisible();
+
+  await page.getByRole("tab", { name: "Structure" }).click();
+  const structure = await expectMergedByMonth(page);
+  await expect(structure.getByText("id, day", { exact: true })).toBeVisible();
+  await dropTable(page, "dbselect", "e2e_made");
+});
+
+test.describe("a SQLite file", () => {
+  const chooseSQLite = async (page: Page) => {
+    await page.goto("/connect/new");
+    await chooseEngine(page, "SQLite");
+    return page.locator("form.connection-form");
+  };
+
+  test("opens by its path, and shows a value as the file holds it", async ({ page }) => {
+    const form = await chooseSQLite(page);
+    await expect(page.getByRole("tab", { name: "URL" })).toHaveCount(0);
+    await expect(form.getByRole("textbox", { name: "Host" })).toHaveCount(0);
+    // The OS file dialog is the desktop shell's: a browser cannot hand the server a path.
+    await expect(form.getByRole("button", { name: "Browse…" })).toHaveCount(0);
+
+    await form.getByRole("textbox", { name: "Database file" }).fill(sqliteFile);
+    await connectOnce(page);
+    await expect(statusLine(page).getByText(/SQLite 3\.\d+/)).toBeVisible();
+    await expect(statusLine(page).getByText(sqliteFile)).toBeVisible();
+
+    await openTable(page, "main", "e2e_customers");
+    await expect(page.getByText("2024-01-15 10:30:00").first()).toBeVisible();
+    await expect(page.getByText("120 rows").first()).toBeVisible();
+  });
+
+  test("refuses a path with no file, and makes none", async ({ page }) => {
+    const form = await chooseSQLite(page);
+    await form.getByRole("textbox", { name: "Database file" }).fill(`${sqliteFile}.typo`);
+    await page.getByRole("button", { name: "Connect once" }).click();
+    await expect(page.getByText(`there is no file at ${sqliteFile}.typo`)).toBeVisible();
+    expect(existsSync(`${sqliteFile}.typo`)).toBe(false);
+  });
+});
+
+// DynamoDB has no SQL schema: a region's tables, browsed by pages that follow one another, edited by their key in
+// one transaction, and queried in PartiQL. The seed writes the customers into one partition, so a scan reads them
+// in their sort key's order.
+test.describe("DynamoDB", () => {
+  const region = "us-east-1";
+  test.beforeEach(async ({ page }) => {
+    await connectSaved(page, savedDynamoDBName);
+  });
+
+  test("names the engine and hides what it does not do", async ({ page }) => {
+    await expect(statusLine(page).getByText(/API 2012-08-10/)).toBeVisible();
+    expect(await inConnectionMenu(page, "Server activity")).toBe(0);
+    await expect(page.getByRole("button", { name: "Explain" })).toHaveCount(0);
+    await openTable(page, region, "e2e_customers");
+    await expect(page.getByRole("button", { name: "Import", exact: true }).first()).toBeDisabled();
+  });
+
+  test("browses a table page after page, a WHERE box, and its structure", async ({ page }) => {
+    await openTable(page, region, "e2e_customers");
+    await expect(page.getByText("customer_001")).toBeVisible();
+    // Every tenth customer has no note, which is no NULL.
+    await expect(page.getByText("absent", { exact: true }).first()).toBeVisible();
+    await page.getByRole("button", { name: "Next page" }).click();
+    await expect(page.getByText("customer_026")).toBeVisible();
+    await page.getByRole("button", { name: "Next page" }).click();
+    await expect(page.getByText("customer_051")).toBeVisible();
+
+    await filterLastTwo(page, "column_name = 'example'", '"id" > 118');
+    await expect(page.getByText('"TableName": "e2e_customers"')).toBeVisible();
+  });
+
+  test("stages an edit, a new item, and a deletion, and commits them", async ({ page }) => {
+    await openTable(page, region, "e2e_editable");
+    const bar = pendingBar(page);
+    await stageEdit(page, "alpha", "alpha-edited");
+
+    await page.getByRole("button", { name: "Insert", exact: true }).click();
+    const insert = page
+      .locator("wa-drawer")
+      .filter({ hasText: `Insert into ${region}.e2e_editable` });
+    for (const [column, value] of [
+      ["id", "c"],
+      ["label", "gamma"],
+      ["qty", "7"],
+    ] as const) {
+      const field = insert
+        .locator(".insert-field")
+        .filter({ has: page.getByText(column, { exact: true }) });
+      await field.getByRole("combobox", { name: `How ${column} is filled` }).click();
+      await page.getByRole("option", { name: "Value", exact: true }).click();
+      await field.getByRole("textbox").fill(value);
+    }
+    await insert.getByRole("button", { name: "Insert row" }).click();
+    await expect(bar.getByText("2 pending changes", { exact: true })).toBeVisible();
+
+    await bar.getByRole("button", { name: "SQL" }).click();
+    const sql = bar.getByLabel("Statements of the pending changes");
+    await expect(sql).toContainText(`SET "label" = 'alpha-edited' WHERE "id" = 'a'`);
+    await expect(sql).toContainText(`VALUE {'id': 'c', 'label': 'gamma', 'qty': 7}`);
+    await bar.getByRole("button", { name: "Commit", exact: true }).click();
+    await expect(toast(page, "Committed 2 pending changes")).toBeVisible();
+    await expect(page.getByText("alpha-edited")).toBeVisible();
+    await expect(page.getByText("gamma")).toBeVisible();
+
+    await deleteGamma(page);
+
+    // An attribute an item holds can be taken off it.
+    await page
+      .getByRole("row")
+      .filter({ hasText: "beta" })
+      .getByText("2", { exact: true })
+      .click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Unset field" }).click();
+    await toastGone(page, "Committed 1 pending change");
+    await page.keyboard.press("ControlOrMeta+s");
+    await expect(toast(page, "Committed 1 pending change")).toBeVisible();
+    await expect(
+      page.getByRole("row").filter({ hasText: "beta" }).getByText("absent"),
+    ).toBeVisible();
+  });
+
+  test("runs PartiQL and shows DynamoDB's error with its code", async ({ page }) => {
+    await runQuery(
+      page,
+      `SELECT "id", "name" FROM "e2e_customers" WHERE "group" = 'all' AND "id" < 4`,
+    );
+    await expect(page.getByText("customer_001")).toBeVisible();
+    await expect(page.getByText("SELECT 3")).toBeVisible();
+
+    await runQuery(page, "SELEC oops");
+    await expect(page.getByText(/wasn't well formed/)).toBeVisible();
+    await expect(page.getByText("ValidationException")).toBeVisible();
+  });
+});
+
+test("DynamoDB's form: a profile signs in with no key and no password", async ({ page }) => {
+  await page.goto("/connect/new");
+  await chooseEngine(page, "DynamoDB");
+  const fields = page.getByRole("tabpanel", { name: "Fields" });
+  await expect(fields.getByRole("textbox", { name: "Username" })).toHaveCount(0);
+  await expect(fields.getByRole("spinbutton", { name: "Port" })).toBeDisabled();
+  await moreOptions(page);
+  await expect(page.getByRole("switch", { name: "Read-only" })).toBeDisabled();
+  await expect(page.getByRole("combobox", { name: "Store password in" })).toBeVisible();
+
+  await fields.getByRole("combobox", { name: "Sign in with" }).click();
+  await page.getByRole("option", { name: "A profile of the AWS CLI" }).click();
+  await expect(fields.getByRole("textbox", { name: "Profile" })).toBeVisible();
+  await expect(fields.getByRole("textbox", { name: "Access key ID" })).toHaveCount(0);
+  await expect(page.getByRole("combobox", { name: "Store password in" })).toHaveCount(0);
+});
+
+test("DynamoDB's form: an access key and DynamoDB Local's endpoint connect once", async ({
+  page,
+}) => {
+  await page.goto("/connect/new");
+  await chooseEngine(page, "DynamoDB");
+  const fields = page.getByRole("tabpanel", { name: "Fields" });
+  const local = new URL(dynamodbURL);
+  await fields.getByRole("textbox", { name: "Region" }).fill("us-east-1");
+  await fields.getByRole("textbox", { name: "Access key ID" }).fill("dbselect");
+  await fields.getByLabel("Secret access key").fill("dbselect");
+  await fields.getByRole("textbox", { name: "Endpoint host" }).fill(local.hostname);
+  await fields.getByRole("spinbutton", { name: "Port" }).fill(local.port);
+  await fields.getByRole("combobox", { name: "TLS" }).click();
+  await page.getByRole("option", { name: "disable", exact: true }).click();
+  await connectOnce(page);
+  await openTable(page, "us-east-1", "e2e_customers");
+  await expect(page.getByText("customer_001")).toBeVisible();
+});
+
+// MongoDB's documents are rows, its console its own language: the same screens, read and written its way.
+test.describe("MongoDB", () => {
+  const schema = "dbselect_e2e";
+  test.beforeEach(async ({ page }) => {
+    await connectSaved(page, savedMongoDBName);
+  });
+
+  test("names the engine and browses a collection by a filter document", async ({ page }) => {
+    await expect(statusLine(page).getByText(/MongoDB 9\.\d/)).toBeVisible();
+    await openTable(page, schema, "e2e_customers");
+    await expect(page.getByText("120 rows").first()).toBeVisible();
+    await expect(page.getByText("customer_001")).toBeVisible();
+    // Every tenth customer has no note, which is absent rather than null.
+    await expect(page.getByText("absent", { exact: true }).first()).toBeVisible();
+    await page.getByRole("button", { name: "Next page" }).click();
+    await expect(page.getByText("customer_026")).toBeVisible();
+
+    await filterLastTwo(page, '{status: "shipped"}', "{_id: {$gt: 118}}");
+    await expect(page.getByText('db.createCollection("e2e_customers")')).toBeVisible();
+    await expect(page.getByText("in 108 of 120 documents sampled")).toBeVisible();
+  });
+
+  test("runs its commands, completes a collection, and marks what it cannot read", async ({
+    page,
+  }) => {
+    await runQuery(page, "db.e2e_customers.find({_id: {$lte: 3}}).sort({_id: -1})");
+    await expect(page.getByText("customer_003")).toBeVisible();
+    await expect(page.getByText("FIND 3").first()).toBeVisible();
+
+    await runQuery(page, `db.e2e_customers.find({name: customer})`);
+    await expect(page.getByText(/customer is not a value/)).toBeVisible();
+
+    await typeOut(page, page.locator(".cm-content"), "db.e2e_c");
+    await expect(page.locator(".cm-tooltip-autocomplete")).toContainText("e2e_customers");
+  });
+
+  test("explains a find as a plan tree", async ({ page }) => {
+    await runQuery(page, `db.e2e_customers.find({name: "customer_005"})`);
+    await page.getByRole("button", { name: "Explain" }).click();
+    await page.getByRole("menuitem", { name: "Explain analyze" }).click();
+    const plan = page.locator(".plan-view");
+    await expect(plan.getByText(/execution [\d.]+ ms/)).toBeVisible();
+    await expect(plan.getByText(/e2e_customers/).first()).toBeVisible();
+  });
+
+  test("stages an edit, a new document, an unset field, and a deletion, and commits them", async ({
+    page,
+  }) => {
+    await openTable(page, schema, "e2e_editable");
+    await expect(page.getByText("alpha")).toBeVisible();
+    const bar = pendingBar(page);
+    await stageEdit(page, "alpha", "alpha-edited");
+    await stageInsert(page, schema, "e2e_editable");
+    await expect(bar.getByText("2 pending changes", { exact: true })).toBeVisible();
+    await bar.getByRole("button", { name: "Commands" }).click();
+    const commands = bar.getByLabel("Statements of the pending changes");
+    await expect(commands).toContainText(
+      'db.e2e_editable.updateOne({_id: 1}, {$set: {label: "alpha-edited"}})',
+    );
+    await expect(commands).toContainText('db.e2e_editable.insertOne({label: "gamma", qty: 7})');
+    await bar.getByRole("button", { name: "Commit", exact: true }).click();
+    await expect(toast(page, "Committed 2 pending changes")).toBeVisible();
+    await expect(page.getByText("gamma")).toBeVisible();
+
+    await page.getByText("beta", { exact: true }).click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Unset field" }).click();
+    await expect(bar.getByText("1 pending change", { exact: true })).toBeVisible();
+    await page.keyboard.press("ControlOrMeta+s");
+    await expect(toast(page, "Committed 1 pending change")).toBeVisible();
+    await expect(page.getByText("beta", { exact: true })).not.toBeVisible();
+    await expect(page.getByText("absent", { exact: true })).toBeVisible();
+
+    await deleteGamma(page);
+  });
+
+  test("imports a CSV file, and keeps nothing of one the database refuses", async ({ page }) => {
+    await importRoundTrip(page, schema, "e2e_imports");
+  });
+
+  test("lists a running command in the server activity and cancels it", async ({ page }) => {
+    const marker = `e2e_activity_${test.info().workerIndex}_${Date.now()}`;
+    await runQuery(
+      page,
+      `db.e2e_customers.find({name: {$ne: "${marker}"}, $where: "sleep(250) || true"})`,
+    );
+    await expect(page.getByText("running…", { exact: true })).toBeVisible();
+    await serverActivity(page);
+    const session = page.getByRole("row").filter({ hasText: marker });
+    await expect(session).toContainText("active", { timeout: 15_000 });
+    await expect(session.getByRole("button", { name: "Terminate" })).toHaveCount(0);
+    await cancelListed(page, session);
+  });
+});
+
+test("MongoDB's form: its port, an optional login, its TLS, and no read-only session", async ({
+  page,
+}) => {
+  await page.goto("/connect/new");
+  await chooseEngine(page, "MongoDB");
+  const fields = page.getByRole("tabpanel", { name: "Fields" });
+  await expect(fields.getByRole("spinbutton", { name: "Port" })).toHaveValue("27017");
+  await expect(fields.getByText("Empty connects without signing in")).toBeVisible();
+  await expect(fields.getByRole("combobox", { name: "TLS" })).toBeVisible();
+  await moreOptions(page);
+  await expect(page.getByRole("switch", { name: "Read-only" })).toBeDisabled();
+});

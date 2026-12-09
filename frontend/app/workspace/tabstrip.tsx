@@ -1,0 +1,267 @@
+import "@awesome.me/webawesome-pro/dist/components/button/button.js";
+import "@awesome.me/webawesome-pro/dist/components/divider/divider.js";
+import "@awesome.me/webawesome-pro/dist/components/dropdown-item/dropdown-item.js";
+import "@awesome.me/webawesome-pro/dist/components/dropdown/dropdown.js";
+import "@awesome.me/webawesome-pro/dist/components/tooltip/tooltip.js";
+import { faChevronDown } from "@fortawesome/sharp-solid-svg-icons/faChevronDown";
+import { faCodeCompare } from "@fortawesome/sharp-solid-svg-icons/faCodeCompare";
+import { faDiagramProject } from "@fortawesome/sharp-solid-svg-icons/faDiagramProject";
+import { faHeartPulse } from "@fortawesome/sharp-solid-svg-icons/faHeartPulse";
+import { faListOl } from "@fortawesome/sharp-solid-svg-icons/faListOl";
+import { faPlus } from "@fortawesome/sharp-solid-svg-icons/faPlus";
+import { faTable } from "@fortawesome/sharp-solid-svg-icons/faTable";
+import { faTerminal } from "@fortawesome/sharp-solid-svg-icons/faTerminal";
+import { faXmark } from "@fortawesome/sharp-solid-svg-icons/faXmark";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { useQuery } from "@tanstack/react-query";
+import { useEffect, useRef, useState } from "react";
+import { Link, useLocation, useNavigate } from "react-router";
+
+import { ConfirmDialog } from "~/components/confirm-dialog";
+import { notify } from "~/components/toast";
+import { ChartType } from "~/gen/dbselect/v1/chart_pb";
+import { TransactionState } from "~/gen/dbselect/v1/result_pb";
+import { selectedValue } from "~/lib/events";
+import { savedQueriesQuery } from "~/lib/saved-queries";
+import { changesLabel, tableId, useChangedTables } from "~/table/store";
+import { closeConsole, isOpen, useTransactions } from "./consoles";
+import { chartIcons, dashboardIcon } from "./chart-list";
+import { useWorkspace } from "./context";
+import { hrefAfter, type Tab, tabHref, tabShown, tabTitle, useTabs } from "./store";
+
+const icons = {
+  query: faTerminal,
+  table: faTable,
+  sequence: faListOl,
+  activity: faHeartPulse,
+  diagram: faDiagramProject,
+  compare: faCodeCompare,
+  chart: chartIcons[ChartType.UNSPECIFIED],
+  dashboard: dashboardIcon,
+};
+
+export function TabStrip() {
+  const { connection, store, pending, structure } = useWorkspace();
+  const tabs = useTabs(store);
+  // Read so the strip is drawn again when either changes.
+  useChangedTables(pending);
+  useChangedTables(structure);
+  const transactions = useTransactions(connection.id);
+  const navigate = useNavigate();
+  const location = useLocation();
+  const [closing, setClosing] = useState<Tab | null>(null);
+  const savedSql = new Map(
+    useQuery(savedQueriesQuery).data?.savedQueries.map((q) => [q.id, q.sql]) ?? [],
+  );
+  // A tab linked to a saved query is marked while its text is not what Save last kept.
+  const edited = (tab: Tab) =>
+    tab.kind === "query" &&
+    tab.savedId !== undefined &&
+    savedSql.has(tab.savedId) &&
+    savedSql.get(tab.savedId) !== tab.sql;
+
+  const pendingOf = (tab: Tab) => {
+    if (tab.kind !== "table" && tab.kind !== "sequence") {
+      return 0;
+    }
+    const table = tableId(tab.schema, tab.name);
+    return pending.count(table) + structure.count(table);
+  };
+
+  const drop = (tab: Tab) => {
+    const next = store.close(tab.id);
+    if (tab.kind === "query") {
+      closeConsole(connection.id, tab.id);
+    }
+    return next;
+  };
+  const visit = (tab: Tab | undefined) =>
+    void navigate(hrefAfter(connection.id, tab), { replace: true });
+  const closeNow = (tab: Tab) => {
+    const active = tabShown(connection.id, tab, location);
+    const next = drop(tab);
+    if (active) {
+      visit(next);
+    }
+  };
+  const shown = tabs.find((tab) => tabShown(connection.id, tab, location));
+  const holds = (tab: Tab) => pendingOf(tab) > 0 || isOpen(transactions.get(tab.id));
+  const close = (tab: Tab) => {
+    if (holds(tab)) {
+      setClosing(tab);
+    } else {
+      closeNow(tab);
+    }
+  };
+  // Closing many at once never asks and never loses work: a tab that holds some stays, and is counted.
+  const closeMany = (keep: (tab: Tab) => boolean) => {
+    const going = tabs.filter((tab) => !keep(tab));
+    const kept = going.filter(holds);
+    for (const tab of going) {
+      if (!holds(tab)) {
+        drop(tab);
+      }
+    }
+    const left = store.snapshot();
+    if (!shown || !left.includes(shown)) {
+      visit(left[0]);
+    }
+    if (kept.length > 0) {
+      notify(
+        `${kept.length === 1 ? "1 tab stays" : `${kept.length} tabs stay`}: pending changes or an open transaction.`,
+        "warning",
+        5000,
+      );
+    }
+  };
+
+  // The tab shown is kept in sight, and a wheel moves the strip sideways.
+  const strip = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    strip.current
+      ?.querySelector(".tab-link.active")
+      ?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [shown?.id, tabs.length]);
+  useEffect(() => {
+    const el = strip.current;
+    if (!el) {
+      return;
+    }
+    const onWheel = (event: WheelEvent) => {
+      if (event.deltaY !== 0 && event.deltaX === 0 && el.scrollWidth > el.clientWidth) {
+        event.preventDefault();
+        el.scrollLeft += event.deltaY;
+      }
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => el.removeEventListener("wheel", onWheel);
+  }, []);
+
+  return (
+    <nav className="tabstrip" aria-label="Open tabs">
+      <div ref={strip} className="tabstrip-scroll">
+        {tabs.map((tab) => (
+          <div
+            key={tab.id}
+            className="tab"
+            onAuxClick={(e) => {
+              if (e.button === 1) {
+                e.preventDefault();
+                close(tab);
+              }
+            }}
+          >
+            <Link
+              to={tabHref(connection.id, tab)}
+              className={tab === shown ? "tab-link active" : "tab-link"}
+              aria-current={tab === shown ? "page" : undefined}
+            >
+              <FontAwesomeIcon icon={icons[tab.kind]} className="tab-icon" fixedWidth />
+              <span className="tab-title truncate">{tabTitle(tab)}</span>
+              {pendingOf(tab) > 0 && (
+                <span className="tab-pending">
+                  <span className="wa-visually-hidden">{changesLabel(pendingOf(tab))}</span>
+                </span>
+              )}
+              {edited(tab) && (
+                <span className="tab-pending">
+                  <span className="wa-visually-hidden">Unsaved changes</span>
+                </span>
+              )}
+              {isOpen(transactions.get(tab.id)) && (
+                <TransactionMark failed={transactions.get(tab.id) === TransactionState.FAILED} />
+              )}
+            </Link>
+            <button
+              type="button"
+              className="tab-close"
+              aria-label={`Close ${tabTitle(tab)}`}
+              onClick={() => close(tab)}
+            >
+              <FontAwesomeIcon icon={faXmark} />
+            </button>
+          </div>
+        ))}
+      </div>
+      <wa-button
+        id="new-query-tab"
+        appearance="plain"
+        size="s"
+        className="tabstrip-new"
+        onClick={() => void navigate(tabHref(connection.id, store.newQueryTab()))}
+      >
+        <FontAwesomeIcon icon={faPlus} />
+        <span className="wa-visually-hidden">New query</span>
+      </wa-button>
+      <wa-tooltip for="new-query-tab">New query tab</wa-tooltip>
+      {tabs.length > 1 && (
+        <wa-dropdown
+          className="tabstrip-all"
+          placement="bottom-end"
+          onwa-select={(e) => {
+            const value = selectedValue(e);
+            if (value === "close-others") {
+              closeMany((tab) => tab === shown);
+            } else if (value === "close-all") {
+              closeMany(() => false);
+            } else {
+              const tab = store.tab(value);
+              if (tab) {
+                void navigate(tabHref(connection.id, tab));
+              }
+            }
+          }}
+        >
+          <wa-button slot="trigger" id="all-tabs" appearance="plain" size="s">
+            <FontAwesomeIcon icon={faChevronDown} />
+            <span className="wa-visually-hidden">All tabs</span>
+          </wa-button>
+          <span className="eyebrow menu-label">{tabs.length} open tabs</span>
+          {tabs.map((tab) => (
+            <wa-dropdown-item key={tab.id} value={tab.id} type="checkbox" checked={tab === shown}>
+              <FontAwesomeIcon slot="icon" icon={icons[tab.kind]} fixedWidth />
+              {tabTitle(tab)}
+            </wa-dropdown-item>
+          ))}
+          <wa-divider></wa-divider>
+          <wa-dropdown-item value="close-others" disabled={!shown}>
+            Close the other tabs
+          </wa-dropdown-item>
+          <wa-dropdown-item value="close-all">Close every tab</wa-dropdown-item>
+        </wa-dropdown>
+      )}
+      <ConfirmDialog
+        open={closing !== null}
+        title={closing ? `Close ${tabTitle(closing)}` : "Close"}
+        confirmLabel={closing?.kind === "query" ? "Roll back and close" : "Discard and close"}
+        onConfirm={() => {
+          if (closing?.kind === "table" || closing?.kind === "sequence") {
+            pending.discard(tableId(closing.schema, closing.name));
+            structure.discard(tableId(closing.schema, closing.name));
+          }
+          if (closing) {
+            closeNow(closing);
+          }
+          setClosing(null);
+        }}
+        onCancel={() => setClosing(null)}
+      >
+        <p style={{ margin: 0 }}>
+          {closing?.kind === "query"
+            ? "This tab's open transaction will be rolled back: what it changed is not kept."
+            : `${closing ? changesLabel(pendingOf(closing)) : "Pending changes"} of this ${closing?.kind === "sequence" ? "sequence" : "table"} will be lost. The database is not changed.`}
+        </p>
+      </ConfirmDialog>
+    </nav>
+  );
+}
+
+function TransactionMark({ failed }: { failed: boolean }) {
+  return (
+    <span className={failed ? "tab-pending failed" : "tab-pending"}>
+      <span className="wa-visually-hidden">
+        {failed ? "Transaction failed" : "Transaction open"}
+      </span>
+    </span>
+  );
+}

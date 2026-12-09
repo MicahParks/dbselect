@@ -1,0 +1,426 @@
+package sqlsplit
+
+import (
+	"errors"
+	"reflect"
+	"slices"
+	"testing"
+)
+
+func TestSplit(t *testing.T) {
+	cases := map[string]struct {
+		syntax  Syntax
+		sql     string
+		want    []Statement
+		wantErr error
+	}{
+		"empty":            {sql: ""},
+		"whitespace only":  {sql: " \n\t"},
+		"comment only":     {sql: "-- nothing\n/* here */"},
+		"single statement": {sql: "SELECT 1", want: []Statement{{"SELECT 1", 0, 8}}},
+		"trailing semicolon and whitespace": {
+			sql:  "SELECT 1 ;  \n",
+			want: []Statement{{"SELECT 1", 0, 8}},
+		},
+		"two statements": {
+			sql:  "SELECT 1;\nSELECT 2;",
+			want: []Statement{{"SELECT 1", 0, 8}, {"SELECT 2", 10, 8}},
+		},
+		"semicolon inside quotes": {
+			sql:  `SELECT 'a;b', "c;d"; SELECT 2`,
+			want: []Statement{{`SELECT 'a;b', "c;d"`, 0, 19}, {"SELECT 2", 21, 8}},
+		},
+		"doubled quote stays inside the string": {
+			sql:  `SELECT 'it''s; fine'; SELECT 2`,
+			want: []Statement{{`SELECT 'it''s; fine'`, 0, 20}, {"SELECT 2", 22, 8}},
+		},
+		"escape string with backslash quote": {
+			sql:  `SELECT E'a\'b;c'; SELECT 2`,
+			want: []Statement{{`SELECT E'a\'b;c'`, 0, 16}, {"SELECT 2", 18, 8}},
+		},
+		"identifier ending in e is not an escape prefix": {
+			sql:  "SELECT name'x';SELECT 2",
+			want: []Statement{{"SELECT name'x'", 0, 14}, {"SELECT 2", 15, 8}},
+		},
+		"dollar quoted body with semicolons": {
+			sql: "CREATE FUNCTION f() RETURNS void AS $$ BEGIN PERFORM 1; END; $$ LANGUAGE plpgsql; SELECT 2",
+			want: []Statement{
+				{"CREATE FUNCTION f() RETURNS void AS $$ BEGIN PERFORM 1; END; $$ LANGUAGE plpgsql", 0, 80},
+				{"SELECT 2", 82, 8},
+			},
+		},
+		"tagged dollar quote": {
+			sql:  "SELECT $tag$a;$$b$tag$; SELECT 2",
+			want: []Statement{{"SELECT $tag$a;$$b$tag$", 0, 22}, {"SELECT 2", 24, 8}},
+		},
+		"positional parameter is not a dollar quote": {
+			sql:  "SELECT $1; SELECT 2",
+			want: []Statement{{"SELECT $1", 0, 9}, {"SELECT 2", 11, 8}},
+		},
+		"line comment hides a semicolon": {
+			sql:  "SELECT 1 -- ; not here\n; SELECT 2",
+			want: []Statement{{"SELECT 1 -- ; not here", 0, 22}, {"SELECT 2", 25, 8}},
+		},
+		"nested block comment": {
+			sql:  "SELECT /* a /* b; */ c; */ 1; SELECT 2",
+			want: []Statement{{"SELECT /* a /* b; */ c; */ 1", 0, 28}, {"SELECT 2", 30, 8}},
+		},
+		"leading comment belongs to the statement": {
+			sql:  "-- note\nSELECT 1",
+			want: []Statement{{"-- note\nSELECT 1", 0, 16}},
+		},
+		"offsets count characters not bytes": {
+			sql:  "SELECT 'é';  SELECT 2",
+			want: []Statement{{"SELECT 'é'", 0, 10}, {"SELECT 2", 13, 8}},
+		},
+		"empty statements are dropped": {
+			sql:  ";; SELECT 1;;",
+			want: []Statement{{"SELECT 1", 3, 8}},
+		},
+		"unterminated string runs to the end": {
+			sql:  "SELECT 'abc",
+			want: []Statement{{"SELECT 'abc", 0, 11}},
+		},
+		"MySQL: a backslash escapes a quote": {
+			syntax: MySQL,
+			sql:    `SELECT 'a\'b;c'; SELECT 2`,
+			want:   []Statement{{`SELECT 'a\'b;c'`, 0, 15}, {"SELECT 2", 17, 8}},
+		},
+		"MySQL: backticks and a hash comment hide semicolons": {
+			syntax: MySQL,
+			sql:    "SELECT `a;b` # not; here\n; SELECT 2",
+			want:   []Statement{{"SELECT `a;b` # not; here", 0, 24}, {"SELECT 2", 27, 8}},
+		},
+		"MySQL: a dollar sign is no quote and a backslash no meta-command": {
+			syntax: MySQL,
+			sql:    "SELECT $$; \\d",
+			want:   []Statement{{"SELECT $$", 0, 9}, {"\\d", 11, 2}},
+		},
+		"MySQL: a block comment does not nest": {
+			syntax: MySQL,
+			sql:    "SELECT /* a /* b */ 1; SELECT 2",
+			want:   []Statement{{"SELECT /* a /* b */ 1", 0, 21}, {"SELECT 2", 23, 8}},
+		},
+		"MySQL: a procedure keeps the semicolons of its body": {
+			syntax: MySQL,
+			sql:    "CREATE PROCEDURE p() BEGIN IF 1 THEN SELECT 1; END IF; SELECT CASE WHEN 1 THEN 2 END; END; SELECT 2",
+			want: []Statement{
+				{"CREATE PROCEDURE p() BEGIN IF 1 THEN SELECT 1; END IF; SELECT CASE WHEN 1 THEN 2 END; END", 0, 89},
+				{"SELECT 2", 91, 8},
+			},
+		},
+		"MySQL: a one-statement trigger ends at its semicolon": {
+			syntax: MySQL,
+			sql:    "CREATE TRIGGER t BEFORE INSERT ON x FOR EACH ROW SET NEW.a = 1; SELECT 2",
+			want: []Statement{
+				{"CREATE TRIGGER t BEFORE INSERT ON x FOR EACH ROW SET NEW.a = 1", 0, 62},
+				{"SELECT 2", 64, 8},
+			},
+		},
+		"MySQL: BEGIN as a transaction is a statement": {
+			syntax: MySQL,
+			sql:    "BEGIN; SELECT 1; COMMIT",
+			want:   []Statement{{"BEGIN", 0, 5}, {"SELECT 1", 7, 8}, {"COMMIT", 17, 6}},
+		},
+		"MySQL: a column named like a program does not open a block": {
+			syntax: MySQL,
+			sql:    "CREATE TABLE t (`event` INT, begin INT); SELECT 2",
+			want:   []Statement{{"CREATE TABLE t (`event` INT, begin INT)", 0, 39}, {"SELECT 2", 41, 8}},
+		},
+		"SQLite: a trigger keeps the semicolons of its body": {
+			syntax: SQLite,
+			sql:    "CREATE TRIGGER t AFTER INSERT ON x BEGIN UPDATE y SET n = n + 1; DELETE FROM z; END; SELECT 2",
+			want: []Statement{
+				{"CREATE TRIGGER t AFTER INSERT ON x BEGIN UPDATE y SET n = n + 1; DELETE FROM z; END", 0, 83},
+				{"SELECT 2", 85, 8},
+			},
+		},
+		"SQLite: brackets quote an identifier": {
+			syntax: SQLite,
+			sql:    "SELECT [a;b] FROM t; SELECT 2",
+			want:   []Statement{{"SELECT [a;b] FROM t", 0, 19}, {"SELECT 2", 21, 8}},
+		},
+		"meta command": {sql: "\\d users", wantErr: ErrMetaCommand},
+		"meta command after a statement": {
+			sql:     "SELECT 1;\n\\x\nSELECT 2",
+			wantErr: ErrMetaCommand,
+		},
+		"T-SQL: a GO line ends a statement": {
+			syntax: TSQL,
+			sql:    "SELECT 1\nGO\nSELECT 2\n  go  -- done\n",
+			want:   []Statement{{"SELECT 1", 0, 8}, {"SELECT 2", 12, 8}},
+		},
+		"T-SQL: semicolons end statements in a batch": {
+			syntax: TSQL,
+			sql:    "SELECT 1; SELECT 2\nGO",
+			want:   []Statement{{"SELECT 1", 0, 8}, {"SELECT 2", 10, 8}},
+		},
+		"T-SQL: GO inside a line, a string, a name, or a comment is not one": {
+			syntax: TSQL,
+			sql:    "SELECT 'x\nGO\n' AS go, [\nGO\n] /*\nGO\n*/ FROM t GO",
+			want:   []Statement{{"SELECT 'x\nGO\n' AS go, [\nGO\n] /*\nGO\n*/ FROM t GO", 0, 47}},
+		},
+		"T-SQL: GO with a count reaches the server": {
+			syntax: TSQL,
+			sql:    "SELECT 1\nGO 5",
+			want:   []Statement{{"SELECT 1\nGO 5", 0, 13}},
+		},
+		"T-SQL: a procedure runs to its batch's end": {
+			syntax: TSQL,
+			sql:    "CREATE OR ALTER PROCEDURE p AS\nBEGIN\n  BEGIN TRAN; SELECT 1; COMMIT;\nEND;\nGO\nEXEC p;",
+			want: []Statement{
+				{"CREATE OR ALTER PROCEDURE p AS\nBEGIN\n  BEGIN TRAN; SELECT 1; COMMIT;\nEND;", 0, 73},
+				{"EXEC p", 77, 6},
+			},
+		},
+		"T-SQL: CREATE PROC and ALTER TRIGGER are programs": {
+			syntax: TSQL,
+			sql:    "CREATE PROC p AS SELECT 1; SELECT 2\nGO\nALTER TRIGGER t ON x AFTER INSERT AS SELECT 1; SELECT 2",
+			want: []Statement{
+				{"CREATE PROC p AS SELECT 1; SELECT 2", 0, 35},
+				{"ALTER TRIGGER t ON x AFTER INSERT AS SELECT 1; SELECT 2", 39, 55},
+			},
+		},
+		"T-SQL: a trigger named later in a statement is not a program": {
+			syntax: TSQL,
+			sql:    "ALTER TABLE x ENABLE TRIGGER t; SELECT 2",
+			want:   []Statement{{"ALTER TABLE x ENABLE TRIGGER t", 0, 30}, {"SELECT 2", 32, 8}},
+		},
+		"T-SQL: comments nest": {
+			syntax: TSQL,
+			sql:    "SELECT /* a /* b; */ c; */ 1; SELECT 2",
+			want:   []Statement{{"SELECT /* a /* b; */ c; */ 1", 0, 28}, {"SELECT 2", 30, 8}},
+		},
+		"ClickHouse: heredocs, nested comments, and hash comments hold semicolons": {
+			syntax: ClickHouse,
+			sql:    "SELECT $$a;b$$, $t$c;d$t$ /* e /* f; */ g; */ # h;\n; SELECT 2",
+			want:   []Statement{{"SELECT $$a;b$$, $t$c;d$t$ /* e /* f; */ g; */ # h;", 0, 50}, {"SELECT 2", 53, 8}},
+		},
+		"ClickHouse: a backslash escapes in a string and in a name": {
+			syntax: ClickHouse,
+			sql:    "SELECT 'a\\';b', 1 AS `c\\`;d`; SELECT 2",
+			want:   []Statement{{"SELECT 'a\\';b', 1 AS `c\\`;d`", 0, 28}, {"SELECT 2", 30, 8}},
+		},
+		"Trino: a function's body keeps its semicolons": {
+			syntax: Trino,
+			sql:    "CREATE FUNCTION f(x bigint) RETURNS bigint BEGIN IF x > 0 THEN RETURN x; END IF; RETURN 0; END; SELECT 'a;b' AS \"c;d\" -- e;\n; SELECT 2",
+			want: []Statement{
+				{"CREATE FUNCTION f(x bigint) RETURNS bigint BEGIN IF x > 0 THEN RETURN x; END IF; RETURN 0; END", 0, 94},
+				{"SELECT 'a;b' AS \"c;d\" -- e;", 96, 27},
+				{"SELECT 2", 126, 8},
+			},
+		},
+		"Trino: a backslash escapes nothing, and a comment does not nest": {
+			syntax: Trino,
+			sql:    "SELECT 'a\\'; SELECT /* b /* c */ 2",
+			want:   []Statement{{"SELECT 'a\\'", 0, 11}, {"SELECT /* b /* c */ 2", 13, 21}},
+		},
+		"MySQL: DO is a statement and END FOR closes a block": {
+			syntax: MySQL,
+			sql:    "DO 0; CREATE PROCEDURE p() BEGIN SELECT 1; END FOR; SELECT 2",
+			want:   []Statement{{"DO 0", 0, 4}, {"CREATE PROCEDURE p() BEGIN SELECT 1; END FOR", 6, 44}, {"SELECT 2", 52, 8}},
+		},
+		"Oracle: a block runs to a lone slash and keeps its END;": {
+			syntax: Oracle,
+			sql:    "BEGIN\n  NULL;\nEND;\n/\nSELECT 1 FROM dual;",
+			want:   []Statement{{"BEGIN\n  NULL;\nEND;", 0, 18}, {"SELECT 1 FROM dual", 21, 18}},
+		},
+		"Oracle: a unit without a slash runs to the end": {
+			syntax: Oracle,
+			sql:    "CREATE OR REPLACE PROCEDURE p IS\nBEGIN\n  NULL;\nEND;\nSELECT 1 FROM dual",
+			want:   []Statement{{"CREATE OR REPLACE PROCEDURE p IS\nBEGIN\n  NULL;\nEND;\nSELECT 1 FROM dual", 0, 70}},
+		},
+		"Oracle: a slash ends a statement, and alone it is none": {
+			syntax: Oracle,
+			sql:    "SELECT 1 FROM dual\n/\nSELECT 2 FROM dual;\n/\n",
+			want:   []Statement{{"SELECT 1 FROM dual", 0, 18}, {"SELECT 2 FROM dual", 21, 18}},
+		},
+		"Oracle: a slash inside a line divides": {
+			syntax: Oracle,
+			sql:    "SELECT 4 / 2 FROM dual; SELECT 2",
+			want:   []Statement{{"SELECT 4 / 2 FROM dual", 0, 22}, {"SELECT 2", 24, 8}},
+		},
+		"Oracle: q-quotes hold semicolons and quotes": {
+			syntax: Oracle,
+			sql:    "SELECT q'[it's; ok]', nq'{a;b}' FROM dual; SELECT 2",
+			want:   []Statement{{"SELECT q'[it's; ok]', nq'{a;b}' FROM dual", 0, 41}, {"SELECT 2", 43, 8}},
+		},
+		"Oracle: a view that selects a column named type is no unit": {
+			syntax: Oracle,
+			sql:    "CREATE VIEW v AS SELECT type FROM t; SELECT 2",
+			want:   []Statement{{"CREATE VIEW v AS SELECT type FROM t", 0, 35}, {"SELECT 2", 37, 8}},
+		},
+		"Oracle: a type and a query's WITH FUNCTION are units": {
+			syntax: Oracle,
+			sql:    "CREATE TYPE pt AS OBJECT (x NUMBER);\n/\nWITH FUNCTION f RETURN NUMBER IS BEGIN RETURN 1; END;\nSELECT f FROM dual\n/",
+			want: []Statement{
+				{"CREATE TYPE pt AS OBJECT (x NUMBER);", 0, 36},
+				{"WITH FUNCTION f RETURN NUMBER IS BEGIN RETURN 1; END;\nSELECT f FROM dual", 39, 72},
+			},
+		},
+		"Oracle: a slash in a string or a comment is no end": {
+			syntax: Oracle,
+			sql:    "SELECT '\n/\n' FROM dual /*\n/\n*/; SELECT 2",
+			want:   []Statement{{"SELECT '\n/\n' FROM dual /*\n/\n*/", 0, 30}, {"SELECT 2", 32, 8}},
+		},
+		"Firebird: a procedure keeps its declarations' and body's semicolons": {
+			syntax: Firebird,
+			sql:    "CREATE PROCEDURE p AS DECLARE v INTEGER; BEGIN v = 1; END; SELECT 2 FROM RDB$DATABASE",
+			want: []Statement{
+				{"CREATE PROCEDURE p AS DECLARE v INTEGER; BEGIN v = 1; END", 0, 57},
+				{"SELECT 2 FROM RDB$DATABASE", 59, 26},
+			},
+		},
+		"Firebird: an execute block's subroutine and CASE end no statement": {
+			syntax: Firebird,
+			sql:    "EXECUTE BLOCK RETURNS (o INTEGER) AS DECLARE PROCEDURE s AS BEGIN EXIT; END DECLARE v INTEGER; BEGIN o = CASE WHEN 1 = 1 THEN 1 END; SUSPEND; END; SELECT 2",
+			want: []Statement{
+				{"EXECUTE BLOCK RETURNS (o INTEGER) AS DECLARE PROCEDURE s AS BEGIN EXIT; END DECLARE v INTEGER; BEGIN o = CASE WHEN 1 = 1 THEN 1 END; SUSPEND; END", 0, 145},
+				{"SELECT 2", 147, 8},
+			},
+		},
+		"Firebird: a module without a body, and EXECUTE PROCEDURE, end at their semicolon": {
+			syntax: Firebird,
+			sql:    "ALTER TRIGGER t INACTIVE; EXECUTE PROCEDURE p; CREATE VIEW v AS SELECT 1 AS a FROM RDB$DATABASE; SELECT 2",
+			want: []Statement{
+				{"ALTER TRIGGER t INACTIVE", 0, 24},
+				{"EXECUTE PROCEDURE p", 26, 19},
+				{"CREATE VIEW v AS SELECT 1 AS a FROM RDB$DATABASE", 47, 48},
+				{"SELECT 2", 97, 8},
+			},
+		},
+		"Firebird: a package body's routines run to its last END": {
+			syntax: Firebird,
+			sql:    "CREATE OR ALTER PACKAGE BODY k AS BEGIN PROCEDURE a AS BEGIN EXIT; END FUNCTION b RETURNS INT AS BEGIN RETURN 1; END END; SELECT 2",
+			want: []Statement{
+				{"CREATE OR ALTER PACKAGE BODY k AS BEGIN PROCEDURE a AS BEGIN EXIT; END FUNCTION b RETURNS INT AS BEGIN RETURN 1; END END", 0, 120},
+				{"SELECT 2", 122, 8},
+			},
+		},
+		"Firebird: SET TERM sets the terminator and is no statement": {
+			syntax: Firebird,
+			sql:    "SET TERM ^ ;\nCREATE TRIGGER t FOR x AS BEGIN NEW.a = 1; END^\nSET TERM ; ^\nSELECT 'a^b' FROM RDB$DATABASE; SELECT 2",
+			want: []Statement{
+				{"CREATE TRIGGER t FOR x AS BEGIN NEW.a = 1; END", 13, 46},
+				{"SELECT 'a^b' FROM RDB$DATABASE", 74, 30},
+				{"SELECT 2", 106, 8},
+			},
+		},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			syntax := tc.syntax
+			if syntax == (Syntax{}) {
+				syntax = PostgreSQL
+			}
+			got, err := Split(tc.sql, syntax)
+			if tc.wantErr != nil {
+				if !errors.Is(err, tc.wantErr) {
+					t.Fatalf("error = %v, want %v", err, tc.wantErr)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !reflect.DeepEqual(got, tc.want) {
+				t.Fatalf("got %#v\nwant %#v", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestHasWord(t *testing.T) {
+	cases := map[string]struct {
+		sql  string
+		want bool
+	}{
+		"a clause":              {sql: "INSERT INTO t (a) VALUES (1) returning a", want: true},
+		"in a string":           {sql: "INSERT INTO t (a) VALUES ('RETURNING')"},
+		"a quoted name":         {sql: `UPDATE t SET "RETURNING" = 1`},
+		"in a comment":          {sql: "DELETE FROM t -- RETURNING\n/* RETURNING */"},
+		"part of a longer word": {sql: "UPDATE returning_log SET a = 1"},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			if got := HasWord(tc.sql, Firebird, "RETURNING"); got != tc.want {
+				t.Fatalf("HasWord = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestAt(t *testing.T) {
+	sql := "-- one\nSELECT 1;\n\nSELECT 'é';  \nSELECT 3"
+	stmts, err := Split(sql, PostgreSQL)
+	if err != nil || len(stmts) != 3 {
+		t.Fatalf("Split = %v, %v", stmts, err)
+	}
+	cases := map[string]struct {
+		cursor int
+		want   string
+	}{
+		"before everything":                {cursor: 0, want: "-- one\nSELECT 1"},
+		"inside the first":                 {cursor: 10, want: "-- one\nSELECT 1"},
+		"after a semicolon":                {cursor: 16, want: "-- one\nSELECT 1"},
+		"on the blank line between":        {cursor: 17, want: "-- one\nSELECT 1"},
+		"at a statement's first character": {cursor: 18, want: "SELECT 'é'"},
+		"after a character of two bytes":   {cursor: 27, want: "SELECT 'é'"},
+		"in the trailing white space":      {cursor: 31, want: "SELECT 'é'"},
+		"at the end":                       {cursor: len([]rune(sql)), want: "SELECT 3"},
+		"past the end":                     {cursor: 1000, want: "SELECT 3"},
+	}
+	for name, tt := range cases {
+		t.Run(name, func(t *testing.T) {
+			if got := At(stmts, tt.cursor).SQL; got != tt.want {
+				t.Errorf("At(%d) = %q, want %q", tt.cursor, got, tt.want)
+			}
+		})
+	}
+}
+
+func TestNames(t *testing.T) {
+	cases := map[string]struct {
+		sql    string
+		syntax Syntax
+		want   []Name
+	}{
+		"bare words and a call": {
+			sql:    "ifNull(score, 0) >= 0 AND kind IN ('cat')",
+			syntax: ClickHouse,
+			want:   []Name{{Text: "ifNull", Called: true}, {Text: "score"}, {Text: "AND"}, {Text: "kind"}, {Text: "IN", Called: true}},
+		},
+		"names in backticks and double quotes, escaped": {
+			sql:    "`a``b` > 0 AND \"c\\\"d\" < `e\\`f`",
+			syntax: ClickHouse,
+			want:   []Name{{Text: "a`b", Quoted: true}, {Text: "AND"}, {Text: `c"d`, Quoted: true}, {Text: "e`f", Quoted: true}},
+		},
+		"a double-quoted string": {
+			sql:    "(`score` >= 0) and \"score\" <> `kind`",
+			syntax: MySQL,
+			want:   []Name{{Text: "score", Quoted: true}, {Text: "and"}, {Text: "kind", Quoted: true}},
+		},
+		"a name in brackets": {
+			sql:    "([qty]>(0) AND [a]]b]<>'[c]')",
+			syntax: TSQL,
+			want:   []Name{{Text: "qty", Quoted: true}, {Text: "AND"}, {Text: "a]b", Quoted: true}},
+		},
+		"comments and numbers": {
+			sql:    "x > 1e5 -- y\n/* z */ AND 0x1F < w",
+			syntax: Firebird,
+			want:   []Name{{Text: "x"}, {Text: "AND"}, {Text: "w"}},
+		},
+		"a call after white space": {
+			sql:    "UPPER (name) = name",
+			syntax: Trino,
+			want:   []Name{{Text: "UPPER", Called: true}, {Text: "name"}, {Text: "name"}},
+		},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			if got := Names(tc.sql, tc.syntax); !slices.Equal(got, tc.want) {
+				t.Fatalf("Names = %+v, want %+v", got, tc.want)
+			}
+		})
+	}
+}

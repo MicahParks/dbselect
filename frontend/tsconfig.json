@@ -1,0 +1,44 @@
+{
+  "include": [
+    "**/*",
+    "**/.server/**/*",
+    "**/.client/**/*",
+    ".react-router/types/**/*",
+    "../docs/**/*"
+  ],
+  "compilerOptions": {
+    "lib": ["DOM", "DOM.Iterable", "ES2023"],
+    "types": ["node", "vite/client"],
+    "target": "ES2023",
+    "module": "ES2022",
+    "moduleResolution": "bundler",
+    "jsx": "react-jsx",
+    "rootDirs": [".", "./.react-router/types"],
+    "paths": {
+      "~/*": ["./app/*"],
+      "react": ["./node_modules/@types/react"],
+      "react/*": ["./node_modules/@types/react/*"],
+      "react-router": ["./node_modules/react-router/dist/production/index.d.ts"],
+      "minisearch": ["./node_modules/minisearch"],
+      "@fortawesome/sharp-solid-svg-icons": ["./node_modules/@fortawesome/sharp-solid-svg-icons"],
+      "@fortawesome/sharp-solid-svg-icons/*": [
+        "./node_modules/@fortawesome/sharp-solid-svg-icons/*"
+      ],
+      "@awesome.me/webawesome-pro/*": ["./node_modules/@awesome.me/webawesome-pro/*"],
+      "vite": ["./node_modules/vite/dist/node/index.d.ts"],
+      "@mdx-js/mdx": ["./node_modules/@mdx-js/mdx"],
+      "@mdx-js/rollup": ["./node_modules/@mdx-js/rollup"],
+      "remark-gfm": ["./node_modules/remark-gfm"]
+    },
+    "esModuleInterop": true,
+    "verbatimModuleSyntax": true,
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "resolveJsonModule": true,
+    "skipLibCheck": true,
+    "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noUncheckedIndexedAccess": true
+  }
+}

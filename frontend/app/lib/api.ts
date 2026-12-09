@@ -1,0 +1,59 @@
+import { ConnectError, createClient } from "@connectrpc/connect";
+import { createConnectTransport } from "@connectrpc/connect-web";
+import { QueryClient } from "@tanstack/react-query";
+
+import { ChartService } from "~/gen/dbselect/v1/chart_service_pb";
+import { ConfigService } from "~/gen/dbselect/v1/config_service_pb";
+import { DashboardService } from "~/gen/dbselect/v1/dashboard_service_pb";
+import { DbSelectService } from "~/gen/dbselect/v1/dbselect_service_pb";
+import { LicenseService } from "~/gen/dbselect/v1/license_service_pb";
+import { ReportingService } from "~/gen/dbselect/v1/reporting_service_pb";
+import { QueryErrorSchema, type QueryError } from "~/gen/dbselect/v1/result_pb";
+import { SavedQueryService } from "~/gen/dbselect/v1/saved_query_service_pb";
+import { UpdateService } from "~/gen/dbselect/v1/update_service_pb";
+
+// The session rides an HttpOnly same-origin cookie, so the transport needs no auth plumbing.
+const transport = createConnectTransport({ baseUrl: "/", useHttpGet: true });
+
+export const client = createClient(DbSelectService, transport);
+
+export const licenseClient = createClient(LicenseService, transport);
+
+export const configClient = createClient(ConfigService, transport);
+
+export const chartClient = createClient(ChartService, transport);
+
+export const dashboardClient = createClient(DashboardService, transport);
+
+export const savedQueryClient = createClient(SavedQueryService, transport);
+
+export const reportingClient = createClient(ReportingService, transport);
+
+export const updateClient = createClient(UpdateService, transport);
+
+export const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      retry: false,
+      staleTime: 30_000,
+    },
+  },
+});
+
+export function errorMessage(error: unknown): string {
+  if (error instanceof ConnectError) {
+    return error.rawMessage;
+  }
+  if (error instanceof Error) {
+    return error.message;
+  }
+  return String(error);
+}
+
+/** queryErrorOf returns the database's structured error when the server attached one. */
+export function queryErrorOf(error: unknown): QueryError | undefined {
+  if (!(error instanceof ConnectError)) {
+    return undefined;
+  }
+  return error.findDetails(QueryErrorSchema)[0];
+}

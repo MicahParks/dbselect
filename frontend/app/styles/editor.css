@@ -1,0 +1,88 @@
+/*
+ * The editors, CodeMirror's: the SQL editor of a query tab and of the structure's drawer, and the JSON editor of
+ * a cell. Their frame, gutter, popups, and search panel are inked in editor/theme.ts; here are the syntax colors
+ * and the tints both schemes need.
+ */
+
+/* An editor's host: the editor fills it, and scrolls inside it. */
+.sql-editor {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.sql-editor .cm-editor {
+  height: 100%;
+}
+
+/* Tints lie over the selection's layer, so each is part clear: the line the cursor is on, a match, a failure. */
+.cm-editor {
+  --editor-active-line: color-mix(in oklab, var(--wa-color-neutral-fill-quiet) 55%, transparent);
+  --editor-match: color-mix(in oklab, var(--db-color-highlight-mark) 55%, transparent);
+  --editor-match-current: var(--db-color-highlight-mark);
+  --editor-match-ring: var(--wa-color-surface-border);
+  --editor-error-line: color-mix(in oklab, var(--wa-color-danger-fill-quiet) 65%, transparent);
+}
+
+/* On ink the yellow stays thin under the syntax colors, and the match the cursor is on is ringed in it. */
+.wa-dark .cm-editor {
+  --editor-match: color-mix(in oklab, var(--db-color-highlight-mark) 15%, transparent);
+  --editor-match-current: color-mix(in oklab, var(--db-color-highlight-mark) 15%, transparent);
+  --editor-match-ring: var(--db-color-highlight-mark);
+}
+
+/* Syntax colors: the brand's blue for the language's own words, then tint 40 on white and 70 on ink, 7:1 each. */
+.tok-keyword {
+  color: var(--wa-color-brand-on-quiet);
+  font-weight: var(--wa-font-weight-semibold);
+}
+
+.tok-string {
+  color: var(--wa-color-green-40);
+}
+
+.tok-number {
+  color: var(--wa-color-orange-40);
+}
+
+.tok-comment {
+  color: var(--wa-color-text-quiet);
+  font-style: italic;
+}
+
+.tok-function {
+  color: var(--wa-color-purple-40);
+}
+
+.tok-type {
+  color: var(--wa-color-cyan-40);
+}
+
+.tok-operator {
+  color: var(--wa-color-text-quiet);
+}
+
+.tok-name {
+  color: var(--wa-color-text-normal);
+}
+
+.tok-property {
+  color: var(--wa-color-brand-on-quiet);
+}
+
+.wa-dark .tok-string {
+  color: var(--wa-color-green-70);
+}
+
+.wa-dark .tok-number {
+  color: var(--wa-color-orange-70);
+}
+
+.wa-dark .tok-function {
+  color: var(--wa-color-purple-70);
+}
+
+.wa-dark .tok-type {
+  color: var(--wa-color-cyan-70);
+}

@@ -1,0 +1,328 @@
+import "@awesome.me/webawesome-pro/dist/components/button/button.js";
+import "@awesome.me/webawesome-pro/dist/components/divider/divider.js";
+import "@awesome.me/webawesome-pro/dist/components/dropdown-item/dropdown-item.js";
+import "@awesome.me/webawesome-pro/dist/components/dropdown/dropdown.js";
+import "@awesome.me/webawesome-pro/dist/components/skeleton/skeleton.js";
+import "@awesome.me/webawesome-pro/dist/components/tooltip/tooltip.js";
+import type { IconDefinition } from "@fortawesome/fontawesome-svg-core";
+import { faCopy } from "@fortawesome/sharp-solid-svg-icons/faCopy";
+import { faDiagramProject } from "@fortawesome/sharp-solid-svg-icons/faDiagramProject";
+import { faEllipsisVertical } from "@fortawesome/sharp-solid-svg-icons/faEllipsisVertical";
+import { faFileArrowDown } from "@fortawesome/sharp-solid-svg-icons/faFileArrowDown";
+import { faTable } from "@fortawesome/sharp-solid-svg-icons/faTable";
+import { faTableList } from "@fortawesome/sharp-solid-svg-icons/faTableList";
+import { faTableRows } from "@fortawesome/sharp-solid-svg-icons/faTableRows";
+import { faTerminal } from "@fortawesome/sharp-solid-svg-icons/faTerminal";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { useQuery } from "@tanstack/react-query";
+import { useEffect, useId, useState, type ReactNode } from "react";
+import { useNavigate } from "react-router";
+
+import { Busy } from "~/components/feedback";
+import { type Command, useCommands } from "~/components/palette";
+import { TabPanel, Tabs } from "~/components/tabs";
+import { notify } from "~/components/toast";
+import { RelationKind, type RelationDetails } from "~/gen/dbselect/v1/catalog_pb";
+import { Capability } from "~/gen/dbselect/v1/connection_pb";
+import { can, speaksSql } from "~/lib/engine";
+import { selectedValue } from "~/lib/events";
+import { relationQuery } from "~/lib/session";
+import { qualify } from "~/lib/syntax";
+import { formatBytes, formatCount } from "~/lib/text";
+import { pendingCount } from "~/table/pending";
+import { ReadFailure } from "~/table/read-failure";
+import { RowsPanel } from "~/table/rows-panel";
+import { tableId, useChanges } from "~/table/store";
+import { structureCount } from "~/table/structure";
+import { StructurePanel } from "~/table/structure-panel";
+import { openDump } from "~/tools/open";
+import { relationIcons } from "~/workspace/catalog";
+import { useWorkspace } from "~/workspace/context";
+import { diagramHref, tabHref } from "~/workspace/store";
+import type { Route } from "./+types/table";
+
+export default function TableTab({ params }: Route.ComponentProps) {
+  const { store } = useWorkspace();
+  useEffect(() => {
+    store.openTable(params.schema, params.name);
+  }, [store, params.schema, params.name]);
+  return (
+    <TableView key={`${params.schema}.${params.name}`} schema={params.schema} name={params.name} />
+  );
+}
+
+const kindLabels: Record<RelationKind, string> = {
+  [RelationKind.UNSPECIFIED]: "relation",
+  [RelationKind.TABLE]: "table",
+  [RelationKind.PARTITIONED_TABLE]: "partitioned table",
+  [RelationKind.VIEW]: "view",
+  [RelationKind.MATERIALIZED_VIEW]: "materialized view",
+  [RelationKind.FOREIGN_TABLE]: "foreign table",
+};
+
+type View = "rows" | "structure";
+
+function TableView({ schema, name }: { schema: string; name: string }) {
+  const { connection } = useWorkspace();
+  const relation = useQuery(relationQuery(connection.id, schema, name));
+
+  if (relation.isPending) {
+    return (
+      <div className="tab-pane table-pane" data-busy="true" aria-busy="true">
+        <TableHead schema={schema} name={name}>
+          <Busy>Reading the table…</Busy>
+        </TableHead>
+        <div className="table-skeleton" aria-hidden="true">
+          <wa-skeleton effect="sheen" className="table-skeleton-bar"></wa-skeleton>
+          {Array.from({ length: 8 }, (_, i) => (
+            <wa-skeleton key={i} effect="sheen"></wa-skeleton>
+          ))}
+        </div>
+      </div>
+    );
+  }
+  if (relation.error || !relation.data.relation) {
+    return (
+      <div className="tab-pane table-pane">
+        <TableHead schema={schema} name={name} />
+        <ReadFailure
+          title={`${schema}.${name} could not be described`}
+          query={relation}
+          gone="The database has no table or view of this name now."
+        />
+      </div>
+    );
+  }
+  return <Described relation={relation.data.relation} />;
+}
+
+/** TableHead is the first row of a table's tab: what it is, and whatever the tab puts beside its name. */
+function TableHead({
+  schema,
+  name,
+  icon = faTable,
+  children,
+}: {
+  schema: string;
+  name: string;
+  icon?: IconDefinition;
+  children?: ReactNode;
+}) {
+  return (
+    <header className="pane-head table-head">
+      <FontAwesomeIcon icon={icon} className="table-head-icon" fixedWidth />
+      <h1 className="pane-title table-title mono" title={`${schema}.${name}`}>
+        <span className="truncate">
+          <span className="table-title-schema">{schema}.</span>
+          {name}
+        </span>
+      </h1>
+      {children}
+    </header>
+  );
+}
+
+/**
+ * Described is a table's tab once the database has described it: one row that says what it is and switches
+ * between its rows and its structure, then whichever of the two is shown. The one not shown stays drawn, so a
+ * page, a filter, and a selection are kept.
+ */
+function Described({ relation: r }: { relation: RelationDetails }) {
+  const { connection, traits, store, pending, structure } = useWorkspace();
+  const navigate = useNavigate();
+  const { schema, name } = r;
+  const base = useId();
+  const menu = useId();
+  const [view, setView] = useState<View>("rows");
+  const [structureShown, setStructureShown] = useState(false);
+  const show = (next: View) => {
+    setView(next);
+    if (next === "structure") {
+      setStructureShown(true);
+    }
+  };
+
+  const table = tableId(schema, name);
+  const rowChanges = pendingCount(useChanges(pending, table));
+  const structureChanges = structureCount(useChanges(structure, table));
+
+  const qualified = qualify(connection.engine, schema, name);
+  const diagrams = can(connection, Capability.ER_DIAGRAM) && r.kind !== RelationKind.VIEW;
+  const queries = speaksSql(connection.engine);
+  const openDiagram = () => void navigate(diagramHref(connection.id, schema, name));
+  const openQuery = () =>
+    void navigate(tabHref(connection.id, store.newQueryTab(`SELECT * FROM ${qualified}`)));
+  const copyName = () =>
+    void navigator.clipboard.writeText(qualified).then(() => notify(`Copied ${qualified}`));
+  // The database's own tool dumps one table where it can, on a saved connection alone.
+  const dumps = can(connection, Capability.DUMP_RESTORE) && traits?.dump?.tables === true;
+  const dumpWhy = connection.savedName === "" ? "save the connection to dump it" : "";
+  const dumpTable = () => openDump([{ schema, name }]);
+
+  const actions: Record<string, () => void> = {
+    query: openQuery,
+    diagram: openDiagram,
+    dump: dumpTable,
+    copy: copyName,
+  };
+
+  useCommands((): Command[] => {
+    const group = "This table";
+    const detail = `${schema}.${name}`;
+    return [
+      {
+        id: "table:view",
+        group,
+        label: view === "rows" ? "Show the structure" : "Show the rows",
+        detail,
+        icon: view === "rows" ? faTableList : faTableRows,
+        keywords: "columns keys indexes definition rows data",
+        run: () => show(view === "rows" ? "structure" : "rows"),
+      },
+      ...(queries
+        ? [
+            {
+              id: "table:query",
+              group,
+              label: "Query this table",
+              detail,
+              icon: faTerminal,
+              keywords: "select sql new query tab",
+              run: openQuery,
+            },
+          ]
+        : []),
+      ...(diagrams
+        ? [
+            {
+              id: "table:diagram",
+              group,
+              label: "ER diagram of this table",
+              detail,
+              icon: faDiagramProject,
+              keywords: "entity relationship foreign keys",
+              run: openDiagram,
+            },
+          ]
+        : []),
+      ...(dumps && dumpWhy === ""
+        ? [
+            {
+              id: "table:dump",
+              group,
+              label: "Dump…",
+              detail,
+              icon: faFileArrowDown,
+              keywords: "backup export pg_dump mysqldump file",
+              run: dumpTable,
+            },
+          ]
+        : []),
+      {
+        id: "table:copy-name",
+        group,
+        label: "Copy name",
+        detail: qualified,
+        icon: faCopy,
+        run: copyName,
+      },
+    ];
+  });
+
+  return (
+    <div className="tab-pane table-pane">
+      <TableHead schema={schema} name={name} icon={relationIcons[r.kind]}>
+        <span className="chip table-kind">{kindLabels[r.kind]}</span>
+        <Tabs
+          label="Rows or structure"
+          base={base}
+          className="table-views"
+          active={view}
+          onChange={show}
+          tabs={[
+            {
+              name: "rows",
+              label: "Rows",
+              icon: faTableRows,
+              count: rowChanges > 0 ? rowChanges : undefined,
+            },
+            {
+              name: "structure",
+              label: "Structure",
+              icon: faTableList,
+              count: structureChanges > 0 ? structureChanges : undefined,
+            },
+          ]}
+        />
+        {r.comment && (
+          <span className="table-comment truncate" title={r.comment}>
+            {r.comment}
+          </span>
+        )}
+        <div className="pane-facts table-facts">
+          {r.estimatedRows >= 0 && (
+            <span title="The planner's estimate">
+              ~{formatCount(Math.round(r.estimatedRows))} rows
+            </span>
+          )}
+          {r.totalSizeBytes > 0n && (
+            <span title="The table and its indexes on disk">{formatBytes(r.totalSizeBytes)}</span>
+          )}
+          {r.owner !== "" && <span title="Owner">{r.owner}</span>}
+        </div>
+        <wa-dropdown
+          className="table-menu"
+          placement="bottom-end"
+          onwa-select={(e) => actions[selectedValue(e)]?.()}
+        >
+          <wa-button slot="trigger" id={menu} appearance="plain" size="s">
+            <FontAwesomeIcon icon={faEllipsisVertical} />
+            <span className="wa-visually-hidden">Table actions</span>
+          </wa-button>
+          {queries && (
+            <wa-dropdown-item value="query">
+              <FontAwesomeIcon slot="icon" icon={faTerminal} fixedWidth />
+              Query this table
+              <span slot="details" className="text-quiet">
+                a SELECT in a new tab
+              </span>
+            </wa-dropdown-item>
+          )}
+          {diagrams && (
+            <wa-dropdown-item value="diagram">
+              <FontAwesomeIcon slot="icon" icon={faDiagramProject} fixedWidth />
+              ER diagram
+              <span slot="details" className="text-quiet">
+                centred on this table
+              </span>
+            </wa-dropdown-item>
+          )}
+          {dumps && (
+            <wa-dropdown-item value="dump" disabled={dumpWhy !== ""}>
+              <FontAwesomeIcon slot="icon" icon={faFileArrowDown} fixedWidth />
+              Dump…
+              <span slot="details" className="text-quiet">
+                {dumpWhy || "with the database's own tool"}
+              </span>
+            </wa-dropdown-item>
+          )}
+          {(queries || diagrams || dumps) && <wa-divider></wa-divider>}
+          <wa-dropdown-item value="copy">
+            <FontAwesomeIcon slot="icon" icon={faCopy} fixedWidth />
+            Copy name
+            <span slot="details" className="text-quiet mono">
+              {qualified}
+            </span>
+          </wa-dropdown-item>
+        </wa-dropdown>
+        <wa-tooltip for={menu}>Table actions</wa-tooltip>
+      </TableHead>
+      <TabPanel base={base} name="rows" active={view === "rows"} className="table-panel">
+        <RowsPanel relation={r} active={view === "rows"} />
+      </TabPanel>
+      <TabPanel base={base} name="structure" active={view === "structure"} className="table-panel">
+        <StructurePanel relation={r} shown={structureShown} />
+      </TabPanel>
+    </div>
+  );
+}

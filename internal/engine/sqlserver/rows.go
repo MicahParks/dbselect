@@ -1,0 +1,118 @@
+package sqlserver
+
+import (
+	"context"
+	"database/sql"
+	"fmt"
+
+	"google.golang.org/protobuf/proto"
+
+	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
+	"github.com/MicahParks/dbselect/internal/engine"
+	"github.com/MicahParks/dbselect/internal/engine/sqldb"
+)
+
+const estimateSQL = `SELECT SUM(rows) FROM sys.partitions WHERE object_id = OBJECT_ID(@p1) AND index_id IN (0, 1)`
+
+// columnTypesSQL names a relation's columns and their system types: SQL Server 2025's json, which the server sends
+// go-mssqldb as nvarchar, since the driver does not say it reads the type, and bytes, which the dialect reads from
+// their hex.
+const columnTypesSQL = `SELECT name, TYPE_NAME(system_type_id) FROM sys.columns WHERE object_id = OBJECT_ID(@p1)`
+
+func (d *DB) Rows(ctx context.Context, p engine.RowsParams) (*dbselectv1.ResultSet, *dbselectv1.RowCount, error) {
+	rel := quote(p.Schema, p.Name)
+	types, err := d.columnTypes(ctx, rel)
+	if err != nil {
+		return nil, nil, err
+	}
+	where, params, err := typedFor(types).Predicate(p.Filters, p.Where)
+	if err != nil {
+		return nil, nil, err
+	}
+	args := sqldb.TextArgs(params)
+	// OFFSET needs an order, and a table has none of its own.
+	order := dialect.OrderBy(p.Sort)
+	if order == "" {
+		order = " ORDER BY (SELECT NULL)"
+	}
+	query := "SELECT * FROM " + rel + where + order + fmt.Sprintf(" OFFSET %d ROWS FETCH NEXT %d ROWS ONLY", p.Offset, p.Limit)
+	result, err := d.ReadAll(ctx, d.db, query, args...)
+	if err != nil {
+		return nil, nil, err
+	}
+	typeJSON(types, result)
+	// The partitions' count is the table's; a filtered browse is counted.
+	if where == "" {
+		var estimate *int64
+		if err := d.db.QueryRowContext(ctx, estimateSQL, rel).Scan(&estimate); err == nil && estimate != nil && *estimate > int64(p.ExactCountThreshold) {
+			return result, dbselectv1.RowCount_builder{Value: proto.Uint64(uint64(*estimate)), Exact: proto.Bool(false)}.Build(), nil
+		}
+	}
+	exact, err := d.countExact(ctx, rel, where, args)
+	if err != nil {
+		return nil, nil, err
+	}
+	return result, dbselectv1.RowCount_builder{Value: proto.Uint64(exact), Exact: proto.Bool(true)}.Build(), nil
+}
+
+// columnTypes are the system types of rel's columns, by name.
+func (d *DB) columnTypes(ctx context.Context, rel string) (map[string]string, error) {
+	types := map[string]string{}
+	err := sqldb.Each(ctx, d.db, columnTypesSQL, []any{rel}, func(rows *sql.Rows) error {
+		var name, typeName string
+		if err := rows.Scan(&name, &typeName); err != nil {
+			return err
+		}
+		types[name] = typeName
+		return nil
+	})
+	if err != nil {
+		return nil, fmt.Errorf("failed to read the table's column types: %w", err)
+	}
+	return types, nil
+}
+
+// typeJSON marks result's columns of the json type as JSON, so the JSON editor opens on their values.
+func typeJSON(types map[string]string, result *dbselectv1.ResultSet) {
+	for _, c := range result.GetColumns() {
+		if types[c.GetName()] == "json" {
+			c.SetDataType("json")
+			c.SetCategory(dbselectv1.TypeCategory_TYPE_CATEGORY_JSON)
+		}
+	}
+}
+
+func (d *DB) countExact(ctx context.Context, rel, where string, args []any) (uint64, error) {
+	var n int64
+	err := d.db.QueryRowContext(ctx, "SELECT COUNT_BIG(*) FROM "+rel+where, args...).Scan(&n)
+	return uint64(n), err
+}
+
+func (d *DB) Count(ctx context.Context, schema, name string, filters []*dbselectv1.ColumnFilter, rawWhere string) (uint64, error) {
+	typed, err := d.Filtered(ctx, schema, name, filters)
+	if err != nil {
+		return 0, err
+	}
+	where, params, err := typed.Predicate(filters, rawWhere)
+	if err != nil {
+		return 0, err
+	}
+	return d.countExact(ctx, quote(schema, name), where, sqldb.TextArgs(params))
+}
+
+// DistinctValues groups by the value as text: a long text type cannot be grouped, so it is cut to 4,000 characters.
+func (d *DB) DistinctValues(ctx context.Context, schema, name, column string, limit uint32) ([]*dbselectv1.DistinctValue, bool, error) {
+	value := "CAST(" + quote(column) + " AS NVARCHAR(4000))"
+	query := fmt.Sprintf("SELECT TOP (%d) v, n FROM (SELECT %s AS v, COUNT_BIG(*) AS n FROM %s GROUP BY %s) d ORDER BY n DESC, v",
+		limit+1, value, quote(schema, name), value)
+	result, err := d.ReadAll(ctx, d.db, query)
+	if err != nil {
+		return nil, false, err
+	}
+	values, truncated := engine.Distinct(result, limit)
+	return values, truncated, nil
+}
+
+func (d *DB) BeginImport(ctx context.Context, schema, name string, columns []string) (engine.Import, error) {
+	return d.Import(ctx, schema, name, columns)
+}

@@ -1,0 +1,18 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.28.0.schema.json
+
+PackageIdentifier: Hypoxia.dbSelect
+PackageVersion: "{{version}}"
+InstallerType: nullsoft
+Scope: user
+UpgradeBehavior: install
+ProductCode: 9ebeab99-4688-55e1-9098-5ec30d18723f
+ReleaseDate: "{{releaseDate}}"
+Installers:
+  - Architecture: x64
+    InstallerUrl: "{{winX64Url}}"
+    InstallerSha256: "{{winX64Sha256Upper}}"
+  - Architecture: arm64
+    InstallerUrl: "{{winArm64Url}}"
+    InstallerSha256: "{{winArm64Sha256Upper}}"
+ManifestType: installer
+ManifestVersion: 1.28.0

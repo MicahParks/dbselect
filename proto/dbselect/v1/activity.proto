@@ -1,0 +1,34 @@
+edition = "2024";
+
+package dbselect.v1;
+
+import "google/protobuf/timestamp.proto";
+
+// BackendActivity is one session on the server: a PostgreSQL backend, a MySQL or MariaDB thread, a SQL Server or an
+// Oracle session, or a ClickHouse query.
+message BackendActivity {
+  // pid is the session's id on its server: Oracle's SID, which serial makes one session.
+  int64 pid = 1;
+  // serial is Oracle's SERIAL#, so a SID taken by a later session is never ended for this one; zero elsewhere.
+  int64 serial = 2;
+  // query_id is ClickHouse's running query, which it lists in place of a session; empty elsewhere.
+  string query_id = 3;
+  string database = 4;
+  string username = 5;
+  string application_name = 6;
+  string client_address = 7;
+  // backend_type is the engine's own word for what the session is.
+  string backend_type = 8;
+  // client is a client's session, which may be cancelled and ended; not one of the server's own processes.
+  bool client = 9;
+  // is_self is one of this connection's own sessions.
+  bool is_self = 10;
+  string query = 11;
+  // state is "active" while a statement runs, "idle", "idle in transaction", or the engine's own word.
+  string state = 12;
+  string wait_event_type = 13;
+  string wait_event = 14;
+  google.protobuf.Timestamp backend_start_time = 15;
+  google.protobuf.Timestamp query_start_time = 16;
+  google.protobuf.Timestamp state_change_time = 17;
+}

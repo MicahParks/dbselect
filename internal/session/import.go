@@ -1,0 +1,139 @@
+package session
+
+import (
+	"context"
+	"errors"
+	"sync"
+	"time"
+
+	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
+	"github.com/MicahParks/dbselect/internal/engine"
+)
+
+var (
+	ErrImportOpen = errors.New("this connection already has an import running")
+	ErrNoImport   = errors.New("no such import: it was cancelled, refused, or left too long without a request")
+)
+
+// openImport is a connection's import between its first request and its end.
+type openImport struct {
+	id string
+
+	// mu lets one request at a time use the import, and none once it has ended.
+	mu       sync.Mutex
+	imp      engine.Import
+	rows     uint64
+	lastUsed time.Time
+	ended    bool
+}
+
+// BeginImport opens the connection's one import with begin and returns its id.
+func (c *Conn) BeginImport(begin func() (engine.Import, error)) (string, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.imp != nil {
+		return "", ErrImportOpen
+	}
+	imp, err := begin()
+	if err != nil {
+		return "", err
+	}
+	c.imp = &openImport{id: NewID(), imp: imp, lastUsed: time.Now()}
+	return c.imp.id, nil
+}
+
+// ImportRows inserts the import's next rows and returns how many it holds. An error has ended the import.
+func (c *Conn) ImportRows(ctx context.Context, id string, rows []*dbselectv1.Row) (uint64, error) {
+	return c.useImport(id, func(o *openImport) error {
+		if err := o.imp.Insert(ctx, rows); err != nil {
+			o.ended = true
+			return err
+		}
+		o.rows += uint64(len(rows))
+		o.lastUsed = time.Now()
+		return nil
+	})
+}
+
+// CommitImport keeps the import's rows and returns how many.
+func (c *Conn) CommitImport(ctx context.Context, id string) (uint64, error) {
+	return c.useImport(id, func(o *openImport) error {
+		o.ended = true
+		return o.imp.Commit(ctx)
+	})
+}
+
+// CancelImport keeps none of the import's rows. An import that has ended is left alone.
+func (c *Conn) CancelImport(id string) {
+	_, _ = c.useImport(id, func(o *openImport) error {
+		o.rollback()
+		return nil
+	})
+}
+
+func (c *Conn) useImport(id string, use func(o *openImport) error) (uint64, error) {
+	o := c.openImport()
+	if o == nil || o.id != id {
+		return 0, ErrNoImport
+	}
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	if o.ended {
+		return 0, ErrNoImport
+	}
+	err := use(o)
+	if o.ended {
+		c.forgetImport(o)
+	}
+	return o.rows, err
+}
+
+// sweepImport rolls back an import that has had no request for idle. One in use is left for the next sweep.
+func (c *Conn) sweepImport(now time.Time, idle time.Duration) bool {
+	o := c.openImport()
+	if o == nil || !o.mu.TryLock() {
+		return false
+	}
+	defer o.mu.Unlock()
+	if o.ended || now.Sub(o.lastUsed) <= idle {
+		return false
+	}
+	o.rollback()
+	c.forgetImport(o)
+	return true
+}
+
+// Close stops the connection's dump or restore, ends its import and closes its consoles, keeping nothing, and
+// closes its database.
+func (c *Conn) Close() {
+	c.stopToolRun()
+	c.closeConsoles()
+	if o := c.openImport(); o != nil {
+		o.mu.Lock()
+		o.rollback()
+		o.mu.Unlock()
+		c.forgetImport(o)
+	}
+	c.DB.Close()
+}
+
+func (o *openImport) rollback() {
+	if !o.ended {
+		o.ended = true
+		o.imp.Rollback()
+	}
+}
+
+func (c *Conn) openImport() *openImport {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.imp
+}
+
+func (c *Conn) forgetImport(o *openImport) {
+	c.mu.Lock()
+	if c.imp == o {
+		c.imp = nil
+	}
+	c.mu.Unlock()
+}

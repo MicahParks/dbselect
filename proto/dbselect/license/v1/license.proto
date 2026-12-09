@@ -1,0 +1,29 @@
+edition = "2024";
+
+package dbselect.license.v1;
+
+import "google/protobuf/timestamp.proto";
+
+// License is what a license key signs: the site issues it, the app verifies it with no network. The app owns this
+// package and the site copies it. Additive from launch: a build reads every key issued later.
+message License {
+  // id is a UUIDv7.
+  string id = 1;
+  Kind kind = 2;
+  // licensee is the person or organization the license names.
+  string licensee = 3;
+  // seats are floating: how many people may use the app at the same time. Not enforced.
+  int32 seats = 4;
+  // issue_time is when the license was first issued: a key reissued for added seats keeps it.
+  google.protobuf.Timestamp issue_time = 5;
+  // update_end_time is 00:00 UTC on the day updates end: the license covers versions released before that day.
+  // Required.
+  google.protobuf.Timestamp update_end_time = 6;
+}
+
+// Kind is who a license covers: one person, or an organization's floating seats.
+enum Kind {
+  KIND_UNSPECIFIED = 0;
+  KIND_INDIVIDUAL = 1;
+  KIND_ORGANIZATION = 2;
+}

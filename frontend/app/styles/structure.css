@@ -1,0 +1,800 @@
+/*
+ * The schema editor: a table's Structure tab, the forms that stage a change to it, New table, a sequence's tab.
+ * Reading a structure is calm: paper, hairlines, one frame a listing. What waits is yellow, and what cannot be
+ * taken back is red before it is pressed.
+ */
+
+/* SQL as the database wrote it or will be sent it, to read: a definition, a statement that will run. */
+.ddl {
+  margin: 0;
+  padding: var(--wa-space-s) var(--wa-space-m);
+  border: var(--db-frame);
+  background-color: var(--wa-color-surface-lowered);
+  font-family: var(--wa-font-family-code);
+  font-size: var(--db-font-size-data);
+  line-height: 1.6;
+  overflow: auto;
+  scrollbar-width: thin;
+  white-space: pre;
+  tab-size: 2;
+}
+
+/* A definition still being read, in the shape of what comes. */
+.ddl-reading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-xs);
+}
+
+.ddl:focus-visible {
+  outline-offset: calc(-1 * var(--wa-focus-ring-width));
+}
+
+/* The Structure tab, and a sequence's: a bar of what can be done, what scrolls, and the bar of what waits. */
+.structure-tab {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+}
+
+.structure-scroll {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-xl);
+  scroll-padding-block-start: var(--wa-space-m);
+}
+
+.structure-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-xs);
+  min-width: 0;
+  scroll-margin-block-start: var(--wa-space-m);
+}
+
+/* A section's name anchors the eye down a long pane: the eyebrow, in ink. */
+.structure-section .section-head > h2 {
+  color: var(--wa-color-text-normal);
+}
+
+.structure-section .section-head > h2:focus-visible {
+  outline-offset: var(--wa-space-3xs);
+}
+
+/* How many a section lists, beside its name. */
+.section-count {
+  margin-inline-start: var(--wa-space-2xs);
+  padding: 0 0.45em;
+  background-color: var(--wa-color-neutral-fill-quiet);
+  color: var(--wa-color-text-normal);
+  letter-spacing: 0;
+}
+
+/* A fact said beside a section's name: the primary key's columns. */
+.section-fact {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--wa-space-2xs);
+  min-width: 0;
+  color: var(--wa-color-text-quiet);
+  font-family: var(--wa-font-family-code);
+  font-size: var(--wa-font-size-xs);
+  overflow-wrap: anywhere;
+}
+
+/* Why a section offers nothing to press. */
+.section-why {
+  margin: 0;
+  margin-inline-start: auto;
+  color: var(--wa-color-text-quiet);
+  font-size: var(--wa-font-size-s);
+}
+
+/* A section with nothing in it: one quiet line, and what would put something there. */
+.section-empty {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wa-space-xs) var(--wa-space-m);
+  margin: 0;
+  padding: var(--wa-space-s) var(--wa-space-m);
+  border: var(--db-rule-width) dashed var(--wa-color-surface-border);
+  color: var(--wa-color-text-quiet);
+  font-size: var(--wa-font-size-s);
+}
+
+.section-note {
+  margin: 0;
+  color: var(--wa-color-text-quiet);
+  font-size: var(--wa-font-size-s);
+}
+
+/* The bar's way to each section: its name and how many it lists. The one in sight is underlined in ink. */
+.structure-jump {
+  display: flex;
+  align-items: stretch;
+  gap: var(--wa-space-3xs);
+  min-width: 0;
+  padding-inline-end: var(--wa-space-m);
+  overflow-x: auto;
+  scrollbar-width: none;
+  /* What runs past the bar's end fades out, so it reads as more to scroll to. */
+  mask-image: linear-gradient(
+    to right,
+    var(--db-color-ink) calc(100% - var(--wa-space-m)),
+    transparent
+  );
+}
+
+.structure-jump-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--wa-space-2xs);
+  flex: none;
+  min-height: 1.75rem;
+  padding: 0 var(--wa-space-xs);
+  border: 0;
+  border-block-end: var(--wa-border-width-s) solid transparent;
+  background: transparent;
+  color: var(--wa-color-text-quiet);
+  font: inherit;
+  font-size: var(--wa-font-size-s);
+  font-weight: var(--wa-font-weight-semibold);
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    color var(--wa-transition-fast),
+    border-color var(--wa-transition-fast),
+    background-color var(--wa-transition-fast);
+}
+
+.structure-jump-link:hover {
+  background-color: var(--wa-color-neutral-fill-quiet);
+  color: var(--wa-color-text-normal);
+}
+
+.structure-jump-link[aria-current="true"] {
+  border-block-end-color: var(--wa-color-surface-border);
+  color: var(--wa-color-text-normal);
+}
+
+.structure-jump-link:focus-visible {
+  outline-offset: calc(-1 * var(--wa-focus-ring-width));
+}
+
+.structure-jump-count {
+  color: var(--wa-color-text-quiet);
+  font-family: var(--wa-font-family-code);
+  font-size: var(--wa-font-size-2xs);
+  font-weight: var(--wa-font-weight-bold);
+}
+
+/* A section that holds a pending change is marked as a tab with one is. */
+.structure-jump-pending {
+  flex: none;
+  width: 0.4375rem;
+  height: 0.4375rem;
+  border: var(--db-rule-width) solid var(--wa-color-surface-border);
+  background-color: var(--db-color-highlight-mark);
+  animation: db-pop var(--wa-transition-normal) var(--db-ease-pop) both;
+}
+
+@media (pointer: coarse) {
+  .structure-jump-link {
+    min-height: 2.25rem;
+    padding-inline: var(--wa-space-s);
+  }
+}
+
+/* What a table is said to be: its comment, in the customer's own words. */
+.structure-comment {
+  margin: 0;
+  max-width: 70ch;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+/* A change to something that is not a row of a listing: a comment, a name, a view's query. */
+.pending-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--wa-space-2xs) var(--wa-space-xs);
+  margin: 0;
+  padding: var(--wa-space-2xs) var(--wa-space-s);
+  border-inline-start: var(--wa-space-2xs) solid var(--wa-color-warning-border-loud);
+  background-color: var(--db-color-highlight);
+  color: var(--db-color-on-highlight);
+  font-size: var(--wa-font-size-s);
+  overflow-wrap: anywhere;
+  animation: db-enter var(--wa-transition-normal) var(--wa-transition-easing) both;
+}
+
+.pending-note q {
+  font-style: italic;
+}
+
+.pending-note-undo {
+  margin-inline-start: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: var(--wa-font-weight-semibold);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* What waits to replace a definition. */
+.pending-ddl {
+  border-color: var(--wa-color-warning-border-loud);
+  box-shadow: inset var(--wa-space-2xs) 0 0 var(--db-color-highlight-mark);
+}
+
+/* Facts as tiles: a name in small capitals over its value, as many across as fit. */
+.fact-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 10.5rem), 1fr));
+  margin: 0;
+  border: var(--db-frame);
+  background-color: var(--wa-color-surface-default);
+  overflow: hidden;
+}
+
+.fact-tile {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-3xs);
+  min-width: 0;
+  padding: var(--wa-space-xs) var(--wa-space-s);
+  box-shadow:
+    var(--db-rule-width) 0 0 var(--db-color-rule),
+    0 var(--db-rule-width) 0 var(--db-color-rule);
+}
+
+.fact-tile dd {
+  margin: 0;
+  min-width: 0;
+  font-size: var(--wa-font-size-s);
+  font-weight: var(--wa-font-weight-semibold);
+  overflow-wrap: anywhere;
+}
+
+/* A value that waits, after the one the database has. */
+.pending-value {
+  padding: 0 0.3em;
+  background-color: var(--db-color-highlight);
+  color: var(--db-color-on-highlight);
+  animation: db-flash var(--wa-transition-slow) linear;
+}
+
+.fact-was {
+  color: var(--wa-color-text-quiet);
+  text-decoration: line-through;
+}
+
+/* A listing of a structure: read a row at a time, so each row grows to its text. One ink frame, hairlines within. */
+.meta-grid {
+  border: var(--db-frame);
+  font-size: var(--db-font-size-data);
+  --border-radius: 0;
+  --border-width: var(--db-rule-width);
+  --border-color: var(--db-color-rule);
+  --row-height: 2.25rem;
+  --header-row-height: 2rem;
+  --cell-padding: var(--wa-space-s);
+  --row-hover-background: var(--wa-color-neutral-fill-quiet);
+  --header-background: var(--wa-color-surface-lowered);
+}
+
+.meta-grid::part(header) {
+  box-shadow: 0 var(--db-rule-width) 0 var(--wa-color-surface-border);
+}
+
+.meta-grid::part(cell),
+.meta-grid::part(header-cell) {
+  font-size: var(--db-font-size-data);
+}
+
+.meta-grid::part(header-cell) {
+  color: var(--wa-color-text-quiet);
+  font-family: var(--wa-font-family-code);
+  font-size: var(--wa-font-size-2xs);
+  font-weight: var(--wa-font-weight-bold);
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+
+/* Suggestions under a field that is typed: a type, a column. A press writes one into the field. */
+.suggest {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wa-space-2xs);
+  max-height: 6.5rem;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.suggest-label {
+  flex: none;
+  color: var(--wa-color-text-quiet);
+  font-size: var(--wa-font-size-s);
+}
+
+.suggest-chip {
+  padding: 0 var(--wa-space-xs);
+  border: var(--db-rule-width) solid var(--wa-color-surface-border);
+  background-color: var(--wa-color-surface-default);
+  color: var(--wa-color-text-normal);
+  font-family: var(--wa-font-family-code);
+  font-size: var(--wa-font-size-xs);
+  line-height: 1.7;
+  cursor: pointer;
+  transition:
+    translate var(--wa-transition-fast),
+    box-shadow var(--wa-transition-fast),
+    background-color var(--wa-transition-fast);
+}
+
+.suggest-chip:hover:not(:disabled) {
+  translate: var(--db-lift) var(--db-lift);
+  box-shadow: var(--wa-shadow-s);
+}
+
+.suggest-chip:active:not(:disabled) {
+  translate: 0 0;
+  box-shadow: none;
+}
+
+.suggest-chip[aria-pressed="true"] {
+  border-color: var(--db-color-block);
+  background-color: var(--db-color-block);
+  color: var(--db-color-on-block);
+}
+
+.suggest-chip:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+@media (pointer: coarse) {
+  .suggest-chip {
+    padding: var(--wa-space-2xs) var(--wa-space-s);
+  }
+}
+
+/* A field with what suggests its value, and what is wrong with it, under it. */
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-2xs);
+  min-width: 0;
+}
+
+/* A field's name where the field is not one of Web Awesome's, drawn as theirs are. */
+.field-label {
+  color: var(--wa-form-control-label-color);
+  font-weight: var(--wa-form-control-label-font-weight);
+  line-height: var(--wa-form-control-label-line-height);
+}
+
+/* What is likely wrong with a field, which the form still takes. */
+.field-warning {
+  margin: 0;
+  color: var(--wa-color-warning-on-quiet);
+  font-size: var(--wa-font-size-s);
+}
+
+/* One of a few kinds to pick: its name over what it is, in a frame the pick fills with ink. */
+.kind-tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--wa-space-xs);
+  min-width: 0;
+}
+
+.kind-tile:only-child {
+  grid-column: 1 / -1;
+}
+
+.kind-tile {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-3xs);
+  padding: var(--wa-space-xs) var(--wa-space-s);
+  border: var(--db-frame);
+  background-color: var(--wa-color-surface-default);
+  line-height: var(--wa-line-height-condensed);
+  cursor: pointer;
+  transition:
+    translate var(--wa-transition-fast),
+    box-shadow var(--wa-transition-fast),
+    background-color var(--wa-transition-fast);
+}
+
+.kind-tile:hover {
+  translate: var(--db-lift) var(--db-lift);
+  box-shadow: var(--wa-shadow-s);
+}
+
+.kind-tile:has(input:checked) {
+  background-color: var(--db-color-block);
+  color: var(--db-color-on-block);
+  box-shadow: var(--wa-shadow-s);
+}
+
+.kind-tile:has(input:focus-visible) {
+  outline: var(--wa-focus-ring);
+  outline-offset: var(--wa-focus-ring-offset);
+}
+
+.kind-tile-name {
+  font-size: var(--wa-font-size-s);
+  font-weight: var(--wa-font-weight-semibold);
+}
+
+.kind-tile-detail {
+  font-size: var(--wa-font-size-xs);
+  opacity: 0.8;
+}
+
+/* A dialog for what cannot be taken back: its head is red before anything is pressed. */
+.danger-dialog::part(header) {
+  background-color: var(--wa-color-danger-fill-loud);
+  color: var(--wa-color-danger-on-loud);
+}
+
+.danger-dialog::part(close-button__button) {
+  color: var(--wa-color-danger-on-loud);
+}
+
+.danger-dialog::part(dialog) {
+  border-color: var(--wa-color-danger-border-loud);
+}
+
+.danger-lead {
+  display: flex;
+  gap: var(--wa-space-s);
+  margin: 0;
+  font-weight: var(--wa-font-weight-semibold);
+}
+
+.danger-lead > svg {
+  flex: none;
+  margin-block-start: 0.2em;
+  color: var(--wa-color-danger-on-quiet);
+  font-size: var(--wa-font-size-l);
+}
+
+/* What goes with it, counted: rows, bytes, indexes. */
+.danger-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--wa-space-2xs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* The SQL drawer: a hint, then an editor that takes the drawer's height. */
+.sql-drawer {
+  --size: min(48rem, 100vw);
+}
+
+.sql-drawer::part(body) {
+  display: flex;
+  flex-direction: column;
+}
+
+.sql-drawer-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-s);
+  min-height: 0;
+}
+
+.sql-drawer-hint {
+  margin: 0;
+  color: var(--wa-color-text-quiet);
+  font-size: var(--wa-font-size-s);
+}
+
+.sql-drawer-editor {
+  flex: 1;
+  min-height: 12rem;
+  border: var(--db-frame);
+  overflow: hidden;
+}
+
+.sql-drawer-editor:has(.cm-focused) {
+  outline: var(--wa-focus-ring);
+  outline-offset: var(--wa-focus-ring-offset);
+}
+
+.sql-drawer-editor .cm-editor {
+  height: 100%;
+}
+
+.sql-drawer-keys {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wa-space-xs) var(--wa-space-m);
+  color: var(--wa-color-text-quiet);
+  font-size: var(--wa-font-size-xs);
+}
+
+.sql-drawer-keys > wa-button {
+  margin-inline-start: auto;
+}
+
+/* A drawer's or a dialog's form: one column, each field over its hint, its suggestions, and its problem. */
+.stage-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-m);
+  min-width: 0;
+}
+
+.stage-note {
+  margin: 0;
+  color: var(--wa-color-text-quiet);
+  font-size: var(--wa-font-size-s);
+}
+
+/* New table: the form, and under it the statement it writes, which stays in sight. */
+.new-table {
+  --width: min(60rem, calc(100vw - 2 * var(--wa-space-s)));
+}
+
+.new-table::part(body) {
+  padding-block-end: 0;
+}
+
+.new-table-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-l);
+  min-width: 0;
+  container: newtable / inline-size;
+}
+
+.new-table-name {
+  display: grid;
+  grid-template-columns: minmax(10rem, 14rem) minmax(0, 1fr);
+  gap: var(--wa-space-m);
+  align-items: start;
+}
+
+.new-table-name:has(> :only-child) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.new-table-part {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-xs);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.new-table-part > legend {
+  padding: 0;
+  margin-block-end: var(--wa-space-xs);
+}
+
+/* A column of a table being made: its name, type, and default, whether it takes NULL, whether it is the key. */
+.new-columns {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-xs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.new-column {
+  display: grid;
+  grid-template-columns:
+    1.5rem minmax(7rem, 1fr) minmax(9rem, 1.8fr) minmax(6rem, 0.9fr)
+    auto auto auto;
+  align-items: end;
+  gap: var(--wa-space-xs) var(--wa-space-s);
+  padding-inline-start: var(--wa-space-2xs);
+  border-inline-start: var(--wa-space-3xs) solid transparent;
+  animation: db-enter var(--wa-transition-normal) var(--wa-transition-easing) both;
+}
+
+/* The column a suggested type is written to. */
+.new-column[data-active="true"] {
+  border-inline-start-color: var(--wa-color-brand-fill-loud);
+}
+
+.new-column-number {
+  align-self: end;
+  padding-block-end: 0.55em;
+  color: var(--wa-color-text-quiet);
+  font-family: var(--wa-font-family-code);
+  font-size: var(--wa-font-size-xs);
+  font-weight: var(--wa-font-weight-bold);
+  text-align: end;
+}
+
+.new-column-flags {
+  display: contents;
+}
+
+.new-column-flags > wa-checkbox,
+.new-column-flags > wa-button {
+  align-self: end;
+  padding-block-end: 0.3em;
+}
+
+.new-column-flags > wa-button {
+  padding-block-end: 0;
+}
+
+.new-table-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wa-space-xs) var(--wa-space-m);
+}
+
+/* The options an engine declares for a table being made, folded, saying what is set while shut. */
+.create-fold::part(header) {
+  background-color: var(--wa-color-surface-default);
+}
+
+.create-fold-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wa-space-xs) var(--wa-space-m);
+}
+
+.create-fold-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--wa-space-2xs);
+}
+
+.create-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
+  align-items: start;
+  gap: var(--wa-space-m);
+}
+
+.create-choice {
+  display: flex;
+  flex-direction: column;
+}
+
+.create-choice-detail {
+  font-size: var(--wa-font-size-s);
+  white-space: normal;
+}
+
+/* The statement a form will run, shown as it is typed and kept in sight under the form. */
+.statement-panel {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-2xs);
+  margin-inline: calc(-1 * var(--wa-space-l));
+  padding: var(--wa-space-s) var(--wa-space-l) var(--wa-space-m);
+  border-block-start: var(--db-frame);
+  background-color: var(--wa-color-surface-lowered);
+}
+
+.statement-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--wa-space-s);
+  min-height: 1.75rem;
+}
+
+.statement-panel .ddl {
+  max-height: 11rem;
+  background-color: var(--wa-color-surface-default);
+}
+
+.statement-waits {
+  margin: 0;
+  padding: var(--wa-space-s) var(--wa-space-m);
+  border: var(--db-rule-width) dashed var(--wa-color-surface-border);
+  color: var(--wa-color-text-quiet);
+  font-size: var(--wa-font-size-s);
+}
+
+.statement-waits ul {
+  margin: var(--wa-space-2xs) 0 0;
+  padding-inline-start: var(--wa-space-l);
+}
+
+@container newtable (width < 40rem) {
+  .new-table-name {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .new-column {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    padding: var(--wa-space-s);
+    border: var(--db-rule-width) solid var(--wa-color-surface-border);
+    border-inline-start-width: var(--wa-space-3xs);
+  }
+
+  .new-column[data-active="true"] {
+    border-color: var(--wa-color-surface-border);
+    border-inline-start-color: var(--wa-color-brand-fill-loud);
+  }
+
+  .new-column > wa-input {
+    grid-column: 1 / -1;
+  }
+
+  .new-column-number {
+    grid-column: 1 / -1;
+    padding: 0;
+    text-align: start;
+  }
+
+  .new-column-number::before {
+    content: "Column ";
+  }
+
+  .new-column-flags {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    gap: var(--wa-space-m);
+  }
+
+  .new-column-flags > wa-checkbox,
+  .new-column-flags > wa-button {
+    padding-block-end: 0;
+  }
+
+  .new-column-flags > wa-button {
+    margin-inline-start: auto;
+  }
+
+  .statement-panel .ddl {
+    max-height: 6.5rem;
+  }
+
+  /* Stacked, every field says what it is. */
+  .new-column .label-hidden::part(form-control-label) {
+    position: static;
+    width: auto;
+    height: auto;
+    clip-path: none;
+  }
+}
+
+/* A short window has no room to keep the statement in sight over the form. */
+@media (height < 36rem) {
+  .statement-panel {
+    position: static;
+  }
+}
+
+@media (width < 40rem) {
+  .statement-panel {
+    margin-inline: calc(-1 * var(--wa-space-m));
+    padding-inline: var(--wa-space-m);
+  }
+}

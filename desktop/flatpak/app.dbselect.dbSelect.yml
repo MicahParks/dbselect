@@ -1,0 +1,64 @@
+id: app.dbselect.dbSelect
+runtime: org.freedesktop.Platform
+runtime-version: "26.08"
+sdk: org.freedesktop.Sdk
+base: org.electronjs.Electron2.BaseApp
+base-version: "26.08"
+command: dbselect-desktop
+separate-locales: false
+build-options:
+  no-debuginfo: true
+finish-args:
+  - --share=ipc
+  # Databases, SSH hosts, the MCP server on loopback for AI clients, and the reports the customer allows.
+  - --share=network
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --device=dri
+  # SSH tunnels sign in with the keys of the customer's SSH agent.
+  - --socket=ssh-auth
+  # SQLite files, SSH keys and ~/.ssh/config, client certificates, Oracle wallets and tnsnames.ora, Kerberos
+  # keytabs, and dump files, each named by a path the customer types.
+  - --filesystem=home
+  # PostgreSQL's local socket.
+  - --filesystem=/run/postgresql:ro
+  # A saved connection's password is kept in the keyring through the Secret Service.
+  - --talk-name=org.freedesktop.secrets
+  # flatpak-spawn --host: a dump and a restore run the database's own tools (pg_dump, mysqldump, sqlpackage,
+  # mongodump, gbak), a password command its password manager's CLI (op, pass), and an SSH ProxyCommand its
+  # program (cloudflared, aws), each installed on the host.
+  - --talk-name=org.freedesktop.Flatpak
+modules:
+  - name: dbselect
+    buildsystem: simple
+    build-commands:
+      - mkdir deb
+      - bsdtar -xOf dbselect.deb 'data.tar.*' | bsdtar -xf - -C deb
+      - mv deb/opt/dbSelect /app/dbSelect
+      - install -Dm755 dbselect-desktop.sh /app/bin/dbselect-desktop
+      - ln -s /app/dbSelect/resources/dbselect /app/bin/dbselect
+      - |
+        for size in 16 24 32 48 64 128 256 512; do
+          install -Dm644 icons/${size}x${size}.png \
+            /app/share/icons/hicolor/${size}x${size}/apps/app.dbselect.dbSelect.png
+        done
+      - install -Dm644 app.dbselect.dbSelect.desktop /app/share/applications/app.dbselect.dbSelect.desktop
+      - install -Dm644 app.dbselect.dbSelect.metainfo.xml /app/share/metainfo/app.dbselect.dbSelect.metainfo.xml
+    sources:
+      - type: file
+        path: dbselect-x86_64.deb
+        dest-filename: dbselect.deb
+        only-arches: [x86_64]
+      - type: file
+        path: dbselect-aarch64.deb
+        dest-filename: dbselect.deb
+        only-arches: [aarch64]
+      - type: file
+        path: dbselect-desktop.sh
+      - type: file
+        path: app.dbselect.dbSelect.desktop
+      - type: file
+        path: app.dbselect.dbSelect.metainfo.xml
+      - type: dir
+        path: icons
+        dest: icons

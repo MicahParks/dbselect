@@ -1,0 +1,1360 @@
+/* The docs in both programs, from Web Awesome's tokens alone. The site's layer order puts components above its
+   narrowed preflight and below its utilities; in the app it sits above the theme's own layers. */
+
+/* The bar's height is a length once, where it is set, and not in each place that reads it: it is made of a
+   control's height, which is in em, and a heading and the capability table's head are set in sizes of their own.
+   Outside the docs it is none. */
+@property --docs-bar {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
+@layer components {
+  /* The docs' measures and their rule: a host changes one with a rule of its own on .docs. Where the page's
+     sticky parts start, --docs-top, is the host's alone, set on anything around the docs. */
+  .docs {
+    --docs-width: 84rem;
+    --docs-gutter: var(--wa-space-l);
+    --docs-sidebar: 15rem;
+    --docs-toc: 13rem;
+    --docs-measure: 46rem;
+    /* The narrow window's bar: a control, the room over and under it, and its rule. */
+    --docs-bar: calc(
+      var(--wa-form-control-height) + 2 * var(--wa-space-s) + var(--wa-panel-border-width)
+    );
+    /* A database's column of the capability table: as wide as its name and versions. */
+    --docs-cap-column: auto;
+    --docs-rule: var(--wa-panel-border-width) var(--wa-panel-border-style)
+      var(--wa-color-surface-border);
+    /* A pin on a picture, and its number: the same in both schemes, since it lies on a picture and not on the page. */
+    --docs-pin: var(--wa-color-pink-70);
+    --docs-on-pin: var(--wa-color-gray-10);
+
+    display: grid;
+    grid-template-columns: var(--docs-sidebar) minmax(0, 1fr) var(--docs-toc);
+    gap: var(--wa-space-2xl);
+    max-width: var(--docs-width);
+    margin-inline: auto;
+    padding-inline: var(--docs-gutter);
+    color: var(--wa-color-text-normal);
+  }
+
+  /* The drawer and the search dialog draw above the page and take no column of it. */
+  .docs > wa-drawer,
+  .docs > wa-dialog {
+    position: absolute;
+  }
+
+  /* The keyboard's way past the page list: out of sight until it has the focus. */
+  .docs-skip {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .docs-skip:focus {
+    position: fixed;
+    top: calc(var(--docs-top, 0px) + var(--wa-space-s));
+    inset-inline-start: var(--wa-space-s);
+    z-index: 6;
+    width: auto;
+    height: auto;
+    padding: var(--wa-space-xs) var(--wa-space-m);
+    overflow: visible;
+    clip-path: none;
+    border: var(--wa-border-width-s) var(--wa-border-style) var(--wa-color-neutral-border-loud);
+    background-color: var(--wa-color-surface-default);
+    color: var(--wa-color-text-normal);
+    font-weight: var(--wa-font-weight-action);
+    text-decoration: none;
+    outline: var(--wa-focus-ring);
+    outline-offset: var(--wa-focus-ring-offset);
+  }
+
+  .docs-icon {
+    display: inline-block;
+    box-sizing: content-box;
+    width: 1.25em;
+    height: 1em;
+    overflow: visible;
+    vertical-align: -0.125em;
+  }
+
+  .docs-sidebar,
+  .docs-toc {
+    position: sticky;
+    top: var(--docs-top, 0px);
+    align-self: start;
+    max-height: calc(100dvh - var(--docs-top, 0px));
+    overflow-y: auto;
+    padding-block: var(--wa-space-xl);
+  }
+
+  .docs-main {
+    min-width: 0;
+    padding-block: var(--wa-space-xl) var(--wa-space-3xl);
+  }
+
+  .docs-bar {
+    display: none;
+  }
+
+  /* The page list and the headings */
+
+  .docs-nav {
+    display: flex;
+    flex-direction: column;
+    gap: var(--wa-space-l);
+    margin-top: var(--wa-space-l);
+  }
+
+  .docs-nav ul,
+  .docs-toc ul {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .docs-nav-group {
+    margin: 0 0 var(--wa-space-xs);
+    color: var(--wa-color-text-quiet);
+    font-size: var(--wa-font-size-xs);
+    font-weight: var(--wa-font-weight-bold);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .docs-nav-link,
+  .docs-toc-link {
+    display: flex;
+    align-items: center;
+    box-sizing: border-box;
+    padding: var(--wa-space-2xs) var(--wa-space-s);
+    border-inline-start: var(--wa-border-width-m) var(--wa-border-style) transparent;
+    color: var(--wa-color-text-normal);
+    font-size: var(--wa-font-size-s);
+    line-height: var(--wa-line-height-condensed);
+    text-decoration: none;
+  }
+
+  .docs-nav-link:hover,
+  .docs-toc-link:hover {
+    background-color: color-mix(
+      in oklab,
+      var(--wa-color-surface-default),
+      var(--wa-color-mix-hover)
+    );
+  }
+
+  .docs-nav-link[aria-current="page"] {
+    border-color: var(--wa-color-brand-fill-loud);
+    background-color: var(--wa-color-brand-fill-quiet);
+    color: var(--wa-color-brand-on-quiet);
+    font-weight: var(--wa-font-weight-bold);
+  }
+
+  .docs-toc-link {
+    color: var(--wa-color-text-quiet);
+  }
+
+  .docs-toc-sub .docs-toc-link {
+    padding-inline-start: var(--wa-space-l);
+  }
+
+  .docs-toc-link[aria-current="location"] {
+    border-color: var(--wa-color-brand-fill-loud);
+    color: var(--wa-color-brand-on-quiet);
+  }
+
+  /* Buttons */
+
+  /* A control drawn as the theme's: the docs' buttons and the capability table's fields. */
+  .docs-button,
+  .cap-field input,
+  .cap-field select {
+    min-height: var(--wa-form-control-height);
+    padding-inline: var(--wa-space-m);
+    border: var(--wa-border-width-s) var(--wa-border-style) var(--wa-color-neutral-border-loud);
+    border-radius: var(--wa-border-radius-m);
+    background-color: var(--wa-color-surface-default);
+    color: var(--wa-color-text-normal);
+    font: inherit;
+  }
+
+  .docs-button {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--wa-space-xs);
+    font-weight: var(--wa-font-weight-action);
+    cursor: pointer;
+  }
+
+  .docs-button:hover {
+    background-color: color-mix(
+      in oklab,
+      var(--wa-color-surface-default),
+      var(--wa-color-mix-hover)
+    );
+  }
+
+  .docs-search-button {
+    width: 100%;
+    color: var(--wa-color-text-quiet);
+    font-weight: var(--wa-font-weight-normal);
+  }
+
+  .docs-search-button .docs-kbd {
+    margin-inline-start: auto;
+  }
+
+  .docs-kbd {
+    display: inline-block;
+    padding: 0.05em 0.4em;
+    border: var(--wa-border-width-s) var(--wa-border-style) var(--wa-color-neutral-border-quiet);
+    border-bottom-width: var(--wa-border-width-m);
+    border-radius: var(--wa-border-radius-s);
+    background-color: var(--wa-color-surface-raised);
+    color: var(--wa-color-text-normal);
+    font-family: var(--wa-font-family-code);
+    font-size: 0.8em;
+    line-height: var(--wa-line-height-condensed);
+    white-space: nowrap;
+  }
+
+  /* The page */
+
+  .docs-header {
+    max-width: var(--docs-measure);
+    margin-bottom: var(--wa-space-2xl);
+    padding-bottom: var(--wa-space-l);
+    border-bottom: var(--docs-rule);
+  }
+
+  /* "On this page" under the page's head, where the window has no room for its column. */
+  .docs-fold {
+    display: none;
+    box-sizing: border-box;
+    max-width: var(--docs-measure);
+    margin-block: calc(-1 * var(--wa-space-l)) var(--wa-space-xl);
+    border: var(--docs-rule);
+    background-color: var(--wa-color-surface-raised);
+  }
+
+  .docs-fold summary {
+    display: flex;
+    align-items: center;
+    gap: var(--wa-space-xs);
+    padding: var(--wa-space-s) var(--wa-space-m);
+    font-weight: var(--wa-font-weight-bold);
+    list-style: none;
+    cursor: pointer;
+  }
+
+  .docs-fold summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .docs-fold summary:focus-visible {
+    outline: var(--wa-focus-ring);
+    outline-offset: var(--wa-focus-ring-offset);
+  }
+
+  .docs-fold summary .docs-icon {
+    transition: rotate var(--wa-transition-fast) var(--wa-transition-easing);
+  }
+
+  .docs-fold[open] summary .docs-icon {
+    rotate: 90deg;
+  }
+
+  .docs-fold ul {
+    margin: 0;
+    padding: 0 var(--wa-space-s) var(--wa-space-s);
+    list-style: none;
+  }
+
+  .docs-fold .docs-toc-link {
+    color: var(--wa-color-text-normal);
+  }
+
+  /* From here the fold starts open, in two columns. The page is drawn before the browser can open it, so until
+     then the closed fold's list is shown as if it were open, and nothing moves when it is. */
+  @media (min-width: 40rem) {
+    .docs-fold ul {
+      columns: 2;
+      column-gap: var(--wa-space-l);
+    }
+
+    .docs-fold li {
+      break-inside: avoid;
+    }
+
+    .docs-fold[data-auto]::details-content {
+      content-visibility: visible;
+    }
+
+    .docs-fold[data-auto] summary .docs-icon {
+      rotate: 90deg;
+    }
+  }
+
+  .docs-eyebrow {
+    margin: 0 0 var(--wa-space-xs);
+    color: var(--wa-color-brand-on-quiet);
+    font-size: var(--wa-font-size-xs);
+    font-weight: var(--wa-font-weight-bold);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .docs-header h1 {
+    margin: 0;
+    font-family: var(--wa-font-family-heading);
+    font-size: var(--wa-font-size-3xl);
+    font-weight: var(--wa-font-weight-bold);
+    letter-spacing: -0.02em;
+    line-height: var(--wa-line-height-condensed);
+  }
+
+  .docs-lead {
+    margin: var(--wa-space-s) 0 0;
+    color: var(--wa-color-text-quiet);
+    font-size: var(--wa-font-size-l);
+    line-height: var(--wa-line-height-normal);
+  }
+
+  .docs-prose {
+    line-height: var(--wa-line-height-normal);
+  }
+
+  /* Everything in the page ends at the measure, its own padding and frame included. */
+  .docs-prose > * {
+    box-sizing: border-box;
+    max-width: var(--docs-measure);
+  }
+
+  .docs-prose > .cap {
+    max-width: none;
+  }
+
+  .docs-prose > * + * {
+    margin-top: var(--wa-space-m);
+  }
+
+  .docs-prose p,
+  .docs-prose ul,
+  .docs-prose ol,
+  .docs-prose pre {
+    margin-block: 0;
+  }
+
+  .docs-prose * + p,
+  .docs-prose * + ul,
+  .docs-prose * + ol,
+  .docs-prose * + .docs-pre,
+  .docs-prose * + .docs-table,
+  .docs-prose * + .docs-note {
+    margin-top: var(--wa-space-m);
+  }
+
+  .docs-prose h2,
+  .docs-prose h3 {
+    scroll-margin-top: var(--wa-space-xl);
+    font-family: var(--wa-font-family-heading);
+    font-weight: var(--wa-font-weight-bold);
+    line-height: var(--wa-line-height-condensed);
+  }
+
+  .docs-prose h2 {
+    margin: var(--wa-space-3xl) 0 var(--wa-space-m);
+    font-size: var(--wa-font-size-2xl);
+    letter-spacing: -0.01em;
+  }
+
+  .docs-prose h3 {
+    margin: var(--wa-space-2xl) 0 var(--wa-space-s);
+    font-size: var(--wa-font-size-l);
+  }
+
+  .docs-prose > :first-child {
+    margin-top: 0;
+  }
+
+  .docs-anchor {
+    margin-inline-start: 0.35em;
+    color: var(--wa-color-text-quiet);
+    text-decoration: none;
+    opacity: 0;
+  }
+
+  .docs-prose h2:hover .docs-anchor,
+  .docs-prose h3:hover .docs-anchor,
+  .docs-anchor:focus-visible {
+    opacity: 1;
+  }
+
+  .docs-prose a:not(.docs-anchor) {
+    color: var(--wa-color-text-link);
+    text-decoration: var(--wa-link-decoration-default);
+    text-underline-offset: 0.15em;
+  }
+
+  .docs-prose a:not(.docs-anchor):hover {
+    text-decoration: var(--wa-link-decoration-hover);
+  }
+
+  .docs-prose ul,
+  .docs-prose ol {
+    padding-inline-start: 1.5em;
+  }
+
+  .docs-prose ul {
+    list-style: square;
+  }
+
+  .docs-prose li + li,
+  .docs-prose li > ul,
+  .docs-prose li > ol {
+    margin-top: var(--wa-space-xs);
+  }
+
+  /* A numbered list is a procedure: each step's number in a block of ink, as the app numbers its own steps. The
+     marker is an empty string and not none, which would take the list's role from a screen reader. */
+  .docs-prose ol {
+    padding-inline-start: 0;
+    list-style-type: "";
+  }
+
+  .docs-prose ol > li {
+    position: relative;
+    min-height: 1.75rem;
+    padding-inline-start: 2.5rem;
+  }
+
+  .docs-prose ol > li + li {
+    margin-top: var(--wa-space-s);
+  }
+
+  .docs-prose ol > li::before {
+    content: counter(list-item);
+    position: absolute;
+    top: 0;
+    inset-inline-start: 0;
+    display: grid;
+    place-items: center;
+    box-sizing: border-box;
+    width: 1.75rem;
+    height: 1.75rem;
+    background-color: var(--wa-color-text-normal);
+    color: var(--wa-color-surface-default);
+    font-family: var(--wa-font-family-code);
+    font-size: var(--wa-font-size-s);
+    font-weight: var(--wa-font-weight-bold);
+    line-height: 1;
+  }
+
+  .docs-prose li::marker {
+    color: var(--wa-color-brand-on-quiet);
+  }
+
+  .docs-prose strong {
+    font-weight: var(--wa-font-weight-bold);
+  }
+
+  .docs-prose code {
+    padding: 0.1em 0.3em;
+    background-color: var(--wa-color-neutral-fill-quiet);
+    font-family: var(--wa-font-family-code);
+    font-size: 0.875em;
+    overflow-wrap: anywhere;
+  }
+
+  /* What a reader must type is drawn as it is typed: a ligature turns two dashes into one long one. */
+  .docs-prose code,
+  .docs-prose pre,
+  .docs-kbd {
+    font-variant-ligatures: none;
+  }
+
+  /* The docs are read on paper, the lowered surface: a code block is white in a frame, as the app's editor is,
+     and a table is a raised box whose head sits on paper over a frame, as the capability table's groups do.
+     Lowered themselves, a code block and a table's head were the page's own color. The frame holds the code,
+     which scrolls, and beside it the button that copies it, which the code never runs under. */
+  .docs-pre {
+    display: flex;
+    align-items: start;
+    border: var(--docs-rule);
+    border-inline-start: var(--wa-border-width-l) var(--wa-border-style)
+      var(--wa-color-brand-border-loud);
+    background-color: var(--wa-color-surface-default);
+  }
+
+  .docs-prose pre {
+    flex: 1;
+    min-width: 0;
+    overflow-x: auto;
+    padding: var(--wa-space-m);
+    font-size: var(--wa-font-size-s);
+    line-height: var(--wa-line-height-normal);
+  }
+
+  /* A box that scrolls is reached by the keyboard, and rings inside its own frame. */
+  .docs-prose pre:focus-visible,
+  .docs-table:focus-visible,
+  .cap-inline:focus-visible {
+    outline: var(--wa-focus-ring);
+    outline-offset: calc(-1 * var(--wa-focus-ring-width));
+  }
+
+  .docs-pre wa-copy-button {
+    flex: none;
+    margin: var(--wa-space-xs);
+    color: var(--wa-color-text-quiet);
+    font-size: var(--wa-font-size-m);
+  }
+
+  .docs-pre wa-copy-button:hover {
+    color: var(--wa-color-text-normal);
+  }
+
+  .docs-prose pre code {
+    padding: 0;
+    background: none;
+    font-size: inherit;
+    overflow-wrap: normal;
+  }
+
+  /* A shell command is read, and copied, whole: its lines wrap, between its words, and inside a word only
+     when the word is longer than the line. Any other block keeps its lines and scrolls. */
+  .docs-prose pre:has(> .language-sh) {
+    white-space: pre-wrap;
+  }
+
+  .docs-prose pre > .language-sh {
+    overflow-wrap: anywhere;
+  }
+
+  .docs-word {
+    display: inline-block;
+    max-width: 100%;
+  }
+
+  .docs-table {
+    overflow-x: auto;
+    border: var(--docs-rule);
+    background-color: var(--wa-color-surface-raised);
+    box-shadow: var(--wa-shadow-s);
+  }
+
+  .docs-table table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--wa-font-size-s);
+  }
+
+  .docs-table th,
+  .docs-table td {
+    padding: var(--wa-space-xs) var(--wa-space-s);
+    border-bottom: calc(var(--wa-border-width-s) / 2) var(--wa-border-style)
+      var(--wa-color-surface-border);
+    text-align: start;
+    vertical-align: top;
+  }
+
+  .docs-table thead th {
+    border-bottom: var(--docs-rule);
+    background-color: var(--wa-color-surface-lowered);
+    font-weight: var(--wa-font-weight-bold);
+  }
+
+  .docs-table tbody tr:last-child td {
+    border-bottom: 0;
+  }
+
+  /* In a cell, code breaks only where it would otherwise leave the cell: breaking anywhere let a column shrink
+     under its own words. */
+  .docs-table code {
+    overflow-wrap: break-word;
+  }
+
+  /* A note's edge, tint, and icon carry its kind; its text is the page's ink, so a link in it reads as one. */
+  .docs-note {
+    display: flex;
+    gap: var(--wa-space-s);
+    padding: var(--wa-space-s) var(--wa-space-m);
+    border-inline-start: var(--wa-border-width-l) var(--wa-border-style)
+      var(--wa-color-brand-border-loud);
+    background-color: var(--wa-color-brand-fill-quiet);
+  }
+
+  .docs-note > .docs-icon {
+    flex: none;
+    margin-top: 0.25em;
+    color: var(--wa-color-brand-on-quiet);
+  }
+
+  .docs-warning {
+    border-inline-start-color: var(--wa-color-warning-border-loud);
+    background-color: var(--wa-color-warning-fill-quiet);
+  }
+
+  .docs-warning > .docs-icon {
+    color: var(--wa-color-warning-on-quiet);
+  }
+
+  .docs-note > div > * + * {
+    margin-top: var(--wa-space-xs);
+  }
+
+  /* A figure: a picture of the app in the frame a table has, at the size it was taken or smaller, never larger. */
+  .docs-prose .docs-shot {
+    margin: var(--wa-space-l) 0;
+  }
+
+  .docs-shot-frame {
+    position: relative;
+    box-sizing: border-box;
+    width: fit-content;
+    max-width: 100%;
+    border: var(--docs-rule);
+    background-color: var(--wa-color-surface-default);
+    box-shadow: var(--wa-shadow-s);
+  }
+
+  /* The picture keeps its room before the script that enlarges it has loaded, and before the picture has. */
+  .docs-shot wa-lightbox,
+  .docs-shot wa-lightbox-item,
+  .docs-shot picture {
+    display: block;
+  }
+
+  .docs-shot img {
+    display: block;
+    max-width: 100%;
+    height: auto;
+  }
+
+  .docs-shot-missing {
+    display: grid;
+    gap: var(--wa-space-xs);
+    place-items: center;
+    width: auto;
+    min-height: 8rem;
+    padding: var(--wa-space-l);
+    border-style: dashed;
+    box-shadow: none;
+    color: var(--wa-color-text-quiet);
+    font-size: var(--wa-font-size-s);
+    text-align: center;
+  }
+
+  .docs-shot-zoom {
+    position: absolute;
+    inset-inline-end: var(--wa-space-xs);
+    bottom: var(--wa-space-xs);
+    z-index: 1;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--wa-space-2xs);
+    padding: var(--wa-space-3xs) var(--wa-space-xs);
+    border: var(--wa-border-width-s) var(--wa-border-style) var(--wa-color-neutral-border-loud);
+    background-color: var(--wa-color-surface-default);
+    color: var(--wa-color-text-normal);
+    font-size: var(--wa-font-size-xs);
+    font-weight: var(--wa-font-weight-bold);
+    line-height: var(--wa-line-height-condensed);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--wa-transition-fast) var(--wa-transition-easing);
+  }
+
+  /* Enlarge shows once a click would enlarge: under the pointer or the focus, and always where there is no
+     pointer to hover with or the picture is drawn small. */
+  .docs-shot-frame:hover > wa-lightbox:defined ~ .docs-shot-zoom,
+  .docs-shot-frame:focus-within > wa-lightbox:defined ~ .docs-shot-zoom {
+    opacity: 1;
+  }
+
+  @media (pointer: coarse), (max-width: 60rem) {
+    wa-lightbox:defined ~ .docs-shot-zoom {
+      opacity: 1;
+    }
+  }
+
+  /* A pin, on the picture and in the legend under it: a numbered square, the picture's by percent. */
+  .docs-pin,
+  .docs-prose .docs-shot figcaption ol > li::before {
+    display: grid;
+    place-items: center;
+    box-sizing: border-box;
+    width: 1.5rem;
+    height: 1.5rem;
+    border: var(--wa-border-width-s) var(--wa-border-style) var(--docs-on-pin);
+    background-color: var(--docs-pin);
+    color: var(--docs-on-pin);
+    box-shadow: var(--wa-border-width-s) var(--wa-border-width-s) 0 var(--docs-on-pin);
+    font-family: var(--wa-font-family-code);
+    font-size: var(--wa-font-size-xs);
+    font-weight: var(--wa-font-weight-bold);
+    line-height: 1;
+  }
+
+  /* Centred on its element's top-left corner, so it sits on the edge and leaves the label in sight; one at the
+     picture's edge is pulled inside it. */
+  .docs-pin {
+    position: absolute;
+    z-index: 1;
+    top: clamp(0.75rem, var(--pin-y), calc(100% - 0.75rem));
+    left: clamp(0.75rem, var(--pin-x), calc(100% - 0.75rem));
+    translate: -50% -50%;
+    pointer-events: none;
+  }
+
+  .docs-shot figcaption {
+    margin-top: var(--wa-space-s);
+    color: var(--wa-color-text-quiet);
+    font-size: var(--wa-font-size-s);
+  }
+
+  .docs-shot figcaption strong {
+    color: var(--wa-color-text-normal);
+  }
+
+  /* The legend: the caption's ordered list, each number drawn as its pin. */
+  .docs-prose .docs-shot figcaption ol {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--wa-space-xs) var(--wa-space-l);
+    color: var(--wa-color-text-normal);
+  }
+
+  .docs-prose .docs-shot figcaption ol > li {
+    min-height: 1.5rem;
+    margin-top: 0;
+    padding-inline-start: 2.25rem;
+  }
+
+  @media (max-width: 40rem) {
+    .docs-pin {
+      width: 1.125rem;
+      height: 1.125rem;
+      font-size: 0.625rem;
+    }
+
+    .docs-prose .docs-shot figcaption ol {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  /* The docs' way in: a card a task. */
+  .docs-prose .docs-cards {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--wa-space-m);
+    margin-top: var(--wa-space-l);
+    padding: 0;
+    list-style: none;
+  }
+
+  .docs-prose .docs-cards > li,
+  .docs-prose .docs-databases > li {
+    margin: 0;
+  }
+
+  .docs-prose a.docs-card {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: var(--wa-space-3xs) var(--wa-space-s);
+    box-sizing: border-box;
+    height: 100%;
+    padding: var(--wa-space-m);
+    border: var(--docs-rule);
+    background-color: var(--wa-color-surface-raised);
+    box-shadow: var(--wa-shadow-s);
+    color: var(--wa-color-text-normal);
+    text-decoration: none;
+  }
+
+  .docs-prose a.docs-card:hover,
+  .docs-prose .docs-databases a:hover {
+    border-color: var(--wa-color-brand-border-loud);
+    text-decoration: none;
+  }
+
+  .docs-card .docs-icon {
+    grid-row: span 2;
+    margin-top: 0.2em;
+    color: var(--wa-color-brand-on-quiet);
+    font-size: var(--wa-font-size-l);
+  }
+
+  .docs-card-title {
+    font-weight: var(--wa-font-weight-bold);
+    line-height: var(--wa-line-height-condensed);
+  }
+
+  .docs-card-text {
+    grid-column: 2;
+    color: var(--wa-color-text-quiet);
+    font-size: var(--wa-font-size-s);
+    line-height: var(--wa-line-height-condensed);
+  }
+
+  /* Every database's page, as a row of links. */
+  .docs-prose .docs-databases {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--wa-space-xs);
+    padding: 0;
+    list-style: none;
+  }
+
+  .docs-prose .docs-databases a {
+    display: flex;
+    align-items: center;
+    box-sizing: border-box;
+    padding: var(--wa-space-2xs) var(--wa-space-s);
+    border: var(--docs-rule);
+    background-color: var(--wa-color-surface-default);
+    color: var(--wa-color-text-normal);
+    font-size: var(--wa-font-size-s);
+    text-decoration: none;
+  }
+
+  @media (max-width: 40rem) {
+    .docs-prose .docs-cards {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  /* A finger's target, in the drawer and wherever else a list of links is touched. */
+  @media (pointer: coarse) {
+    .docs-nav-link,
+    .docs-toc-link,
+    .docs-prose .docs-databases a {
+      min-height: 2.75rem;
+    }
+  }
+
+  .docs-pager {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--wa-space-m);
+    max-width: var(--docs-measure);
+    margin-top: var(--wa-space-3xl);
+  }
+
+  .docs-pager-link {
+    display: flex;
+    flex-direction: column;
+    gap: var(--wa-space-2xs);
+    padding: var(--wa-space-m);
+    border: var(--docs-rule);
+    background-color: var(--wa-color-surface-raised);
+    box-shadow: var(--wa-shadow-s);
+    color: var(--wa-color-text-normal);
+    font-weight: var(--wa-font-weight-bold);
+    text-decoration: none;
+  }
+
+  .docs-pager-link:hover {
+    border-color: var(--wa-color-brand-border-loud);
+  }
+
+  .docs-pager-next {
+    grid-column: 2;
+    text-align: end;
+  }
+
+  .docs-pager-label {
+    color: var(--wa-color-text-quiet);
+    font-size: var(--wa-font-size-xs);
+    font-weight: var(--wa-font-weight-normal);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  /* Search */
+
+  .docs-search {
+    --width: min(40rem, calc(100vw - 2rem));
+  }
+
+  /* The dialog hangs from a fixed height and grows downward: centered, its field jumped as the results came. */
+  .docs-search::part(dialog) {
+    max-height: calc(100% - 12vh - var(--wa-space-l));
+    margin-top: 12vh;
+  }
+
+  .docs-search-input {
+    box-sizing: border-box;
+    width: 100%;
+    min-height: var(--wa-form-control-height);
+    padding-inline: var(--wa-space-m);
+    border: var(--wa-border-width-m) var(--wa-border-style) var(--wa-color-neutral-border-loud);
+    border-radius: var(--wa-border-radius-m);
+    background-color: var(--wa-color-surface-default);
+    color: var(--wa-color-text-normal);
+    font: inherit;
+    font-size: var(--wa-font-size-l);
+  }
+
+  .docs-search-input:focus-visible {
+    outline: var(--wa-focus-ring);
+    outline-offset: var(--wa-focus-ring-offset);
+  }
+
+  .docs-hits {
+    margin: var(--wa-space-s) 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .docs-hit {
+    display: flex;
+    flex-direction: column;
+    gap: var(--wa-space-2xs);
+    padding: var(--wa-space-s) var(--wa-space-m);
+    border-inline-start: var(--wa-border-width-m) var(--wa-border-style) transparent;
+    cursor: pointer;
+  }
+
+  .docs-hit[aria-selected="true"] {
+    border-color: var(--wa-color-brand-fill-loud);
+    background-color: var(--wa-color-brand-fill-quiet);
+  }
+
+  .docs-hit-where {
+    font-weight: var(--wa-font-weight-bold);
+  }
+
+  .docs-hit-text {
+    color: var(--wa-color-text-quiet);
+    font-size: var(--wa-font-size-s);
+  }
+
+  .docs-hit[aria-selected="true"] .docs-hit-text {
+    color: var(--wa-color-brand-on-quiet);
+  }
+
+  .docs-hit mark {
+    background-color: var(--wa-color-warning-fill-quiet);
+    color: var(--wa-color-warning-on-quiet);
+  }
+
+  .docs-search-status {
+    margin: var(--wa-space-s) 0 0;
+    color: var(--wa-color-text-quiet);
+    font-size: var(--wa-font-size-s);
+  }
+
+  .docs-search-status:empty {
+    display: none;
+  }
+
+  /* The capability table */
+
+  /* The table's frame and the rule under its head are the docs' rule, drawn heavier: the loud border they had
+     is near white in the dark scheme, a ring around the widest thing on the page. */
+  .cap {
+    container-type: inline-size;
+    border: var(--docs-rule);
+    border-width: var(--wa-border-width-m);
+    background-color: var(--wa-color-surface-raised);
+    box-shadow: var(--wa-shadow-l);
+  }
+
+  .cap-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: var(--wa-space-m) var(--wa-space-l);
+    padding: var(--wa-space-m);
+    border-bottom: var(--docs-rule);
+    background-color: var(--wa-color-surface-lowered);
+  }
+
+  .cap-compared {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--wa-space-xs);
+    flex-basis: 100%;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .cap-compared legend,
+  .cap-field > span {
+    display: block;
+    margin-bottom: var(--wa-space-2xs);
+    padding: 0;
+    color: var(--wa-color-text-quiet);
+    font-size: var(--wa-font-size-xs);
+    font-weight: var(--wa-font-weight-bold);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .cap-chip {
+    padding: var(--wa-space-2xs) var(--wa-space-s);
+    border: var(--wa-border-width-s) var(--wa-border-style) var(--wa-color-neutral-border-loud);
+    background-color: var(--wa-color-surface-default);
+    color: var(--wa-color-text-quiet);
+    font: inherit;
+    font-size: var(--wa-font-size-s);
+    cursor: pointer;
+  }
+
+  .cap-chip[aria-pressed="true"] {
+    border-color: var(--wa-color-brand-fill-loud);
+    background-color: var(--wa-color-brand-fill-loud);
+    color: var(--wa-color-brand-on-loud);
+    font-weight: var(--wa-font-weight-bold);
+  }
+
+  .cap-field {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .cap-check {
+    display: flex;
+    align-items: center;
+    gap: var(--wa-space-xs);
+    min-height: var(--wa-form-control-height);
+    cursor: pointer;
+  }
+
+  .cap-check input {
+    width: 1.1em;
+    height: 1.1em;
+    accent-color: var(--wa-color-brand-fill-loud);
+  }
+
+  .cap-chip:focus-visible,
+  .cap-field input:focus-visible,
+  .cap-field select:focus-visible,
+  .cap-check input:focus-visible,
+  .cap-noted:focus-visible {
+    outline: var(--wa-focus-ring);
+    outline-offset: var(--wa-focus-ring-offset);
+  }
+
+  .cap-phone {
+    display: none;
+  }
+
+  .cap-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--wa-space-xs) var(--wa-space-l);
+    margin: 0;
+    padding: var(--wa-space-s) var(--wa-space-m);
+    border-bottom: var(--docs-rule);
+    font-size: var(--wa-font-size-s);
+  }
+
+  .cap-legend .cap-mark {
+    gap: var(--wa-space-2xs);
+    color: var(--wa-color-text-normal);
+  }
+
+  .cap-legend .cap-mark .docs-icon {
+    color: var(--cap-color);
+  }
+
+  .cap-legend-note {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--wa-space-xs);
+    color: var(--wa-color-text-quiet);
+  }
+
+  .cap-scroll {
+    overflow: auto;
+    max-height: min(80vh, 60rem);
+  }
+
+  .cap-table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    font-size: var(--wa-font-size-s);
+  }
+
+  .cap-table th,
+  .cap-table td {
+    padding: var(--wa-space-xs) var(--wa-space-s);
+    border-bottom: calc(var(--wa-border-width-s) / 2) var(--wa-border-style)
+      var(--wa-color-surface-border);
+    background-color: var(--wa-color-surface-raised);
+  }
+
+  .cap-table thead th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    border-bottom: var(--docs-rule);
+    border-bottom-width: var(--wa-border-width-m);
+    vertical-align: bottom;
+    text-align: center;
+  }
+
+  .cap-table thead th.cap-feature {
+    z-index: 3;
+    text-align: start;
+  }
+
+  .cap-table .cap-feature {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    min-width: 10rem;
+    font-weight: var(--wa-font-weight-normal);
+    text-align: start;
+  }
+
+  /* A database's column, padding and all, where a host gives it a width: the feature column has the rest, and
+     the box scrolls sideways once they pass it. A page that draws the table outside .docs sets it around the
+     table. A column that writes its notes out keeps its own width. */
+  .cap-scroll:not(.cap-inline) thead th:not(.cap-feature) {
+    box-sizing: border-box;
+    width: var(--docs-cap-column, auto);
+    min-width: var(--docs-cap-column, auto);
+  }
+
+  .cap-engine {
+    display: block;
+    font-weight: var(--wa-font-weight-bold);
+    white-space: nowrap;
+  }
+
+  .cap-version {
+    display: block;
+    color: var(--wa-color-text-quiet);
+    font-family: var(--wa-font-family-code);
+    font-size: var(--wa-font-size-xs);
+    font-weight: var(--wa-font-weight-normal);
+  }
+
+  .cap-group th {
+    position: sticky;
+    left: 0;
+    padding-top: var(--wa-space-m);
+    background-color: var(--wa-color-surface-lowered);
+    color: var(--wa-color-brand-on-quiet);
+    font-size: var(--wa-font-size-xs);
+    font-weight: var(--wa-font-weight-bold);
+    letter-spacing: 0.08em;
+    text-align: start;
+    text-transform: uppercase;
+  }
+
+  .cap-table tbody tr:not(.cap-group):hover > * {
+    background-color: var(--wa-color-brand-fill-quiet);
+  }
+
+  .cap-table td {
+    text-align: center;
+  }
+
+  .cap-empty {
+    color: var(--wa-color-text-quiet);
+  }
+
+  .cap-mark {
+    --cap-color: var(--wa-color-text-quiet);
+
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    color: var(--cap-color);
+    font-size: var(--wa-font-size-m);
+  }
+
+  .cap-full {
+    --cap-color: var(--wa-color-success-on-quiet);
+  }
+
+  .cap-partial {
+    --cap-color: var(--wa-color-warning-on-quiet);
+  }
+
+  .cap-none {
+    --cap-color: var(--wa-color-danger-on-quiet);
+  }
+
+  .cap-not_applicable {
+    --cap-color: color-mix(in oklab, var(--wa-color-text-quiet), transparent 40%);
+  }
+
+  .cap-noted {
+    padding: var(--wa-space-2xs) var(--wa-space-2xs) 0.15em;
+    border: 0;
+    border-bottom: var(--wa-border-width-m) dotted var(--cap-color);
+    background: none;
+    font: inherit;
+    cursor: help;
+  }
+
+  .cap-noted[aria-expanded="true"] {
+    border-bottom-style: solid;
+    background-color: var(--wa-color-brand-fill-quiet);
+  }
+
+  .cap-inline td,
+  .cap-inline thead th {
+    text-align: start;
+    vertical-align: top;
+  }
+
+  .cap-inline .cap-mark {
+    align-items: start;
+    gap: var(--wa-space-xs);
+  }
+
+  .cap-note {
+    color: var(--wa-color-text-quiet);
+    font-size: var(--wa-font-size-s);
+  }
+
+  .cap-inline {
+    max-height: none;
+  }
+
+  @container (min-width: 40rem) {
+    .cap-off-wide {
+      display: none;
+    }
+  }
+
+  @container (max-width: 40rem) {
+    .cap-off-phone,
+    .cap-compared {
+      display: none;
+    }
+
+    .cap-phone {
+      display: flex;
+    }
+
+    .cap-scroll {
+      overflow: visible;
+      max-height: none;
+    }
+
+    /* The page scrolls the table now, so its head sticks where the page's sticky parts start. */
+    .cap-table thead th {
+      top: var(--docs-top, 0px);
+    }
+
+    .cap-table .cap-feature {
+      min-width: 0;
+    }
+  }
+
+  /* Narrower screens */
+
+  /* The page that holds the whole capability table gives it the headings' column too: six databases did not fit
+     beside it. Its headings go under its head, as in a narrower window. */
+  @media (min-width: 75rem) {
+    .docs:has(.docs-prose > .cap) {
+      grid-template-columns: var(--docs-sidebar) minmax(0, 1fr);
+    }
+
+    .docs:has(.docs-prose > .cap) .docs-toc {
+      display: none;
+    }
+
+    .docs:has(.docs-prose > .cap) .docs-fold {
+      display: block;
+    }
+  }
+
+  @media (max-width: 75rem) {
+    .docs {
+      grid-template-columns: var(--docs-sidebar) minmax(0, 1fr);
+    }
+
+    .docs-toc {
+      display: none;
+    }
+
+    .docs-fold {
+      display: block;
+    }
+  }
+
+  @media (max-width: 60rem) {
+    .docs {
+      --docs-gutter: var(--wa-space-m);
+
+      grid-template-columns: minmax(0, 1fr);
+      gap: 0;
+    }
+
+    .docs-sidebar {
+      display: none;
+    }
+
+    .docs-main {
+      padding-top: 0;
+    }
+
+    .docs-bar {
+      position: sticky;
+      top: var(--docs-top, 0px);
+      z-index: 4;
+      display: flex;
+      align-items: center;
+      gap: var(--wa-space-s);
+      box-sizing: border-box;
+      height: var(--docs-bar);
+      margin-inline: calc(-1 * var(--docs-gutter));
+      margin-bottom: var(--wa-space-l);
+      padding-inline: var(--docs-gutter);
+      border-bottom: var(--docs-rule);
+      background-color: var(--wa-color-surface-default);
+    }
+
+    /* What the page sticks or lands under the bar starts the bar's height further down: a heading followed
+       to, and the capability table's head where the page scrolls it. Both were behind the bar. */
+    .docs-prose h2,
+    .docs-prose h3 {
+      scroll-margin-top: calc(var(--docs-bar) + var(--wa-space-xl));
+    }
+
+    .docs-article {
+      scroll-margin-top: var(--docs-bar);
+    }
+
+    @container (max-width: 40rem) {
+      .docs .cap-table thead th {
+        top: calc(var(--docs-top, 0px) + var(--docs-bar));
+      }
+    }
+
+    .docs-bar .docs-search-button {
+      flex: 1;
+    }
+
+    .docs-header h1 {
+      font-size: var(--wa-font-size-2xl);
+    }
+
+    .docs-pager {
+      grid-template-columns: 1fr;
+    }
+
+    .docs-pager-next {
+      grid-column: 1;
+    }
+  }
+}

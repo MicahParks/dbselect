@@ -1,0 +1,233 @@
+The SQL editor runs anything your database understands, in its own dialect, and shows each statement's result as it arrives.
+
+Some databases speak a language of their own, which the editor takes instead:
+
+- [MongoDB®](/docs/mongodb): commands as `mongosh` writes them
+- [Redis®](/docs/redis) and [Valkey®](/docs/valkey): Redis® commands
+- [DynamoDB](/docs/dynamodb): PartiQL
+
+## Run a statement
+
+Open a query tab with **New query tab** (+), at the end of the tab strip, then type a statement and run it.
+
+<Shot
+  name="query-tab"
+  pins="run more editor switch result status"
+  alt="A query tab on acme-prod: a SELECT joining four tables in the editor, the toolbar above it, and 202 rows in the grid below."
+>
+
+1. **Run**: the statement at the cursor.
+2. **More** (⋯): what the toolbar can't fit.
+3. **Editor**: your statements.
+4. **Grid** and **Chart**: two views of a result.
+5. **Result**: rows as they arrive.
+6. **Status bar**: the server and the login.
+
+</Shot>
+
+| To run                                             | Press                                             | Or choose   |
+| -------------------------------------------------- | ------------------------------------------------- | ----------- |
+| The selection, or else the statement at the cursor | <Kbd>Ctrl</Kbd>+<Kbd>Enter</Kbd>                  | **Run**     |
+| Every statement in the editor                      | <Kbd>Ctrl</Kbd>+<Kbd>Shift</Kbd>+<Kbd>Enter</Kbd> | **Run all** |
+
+The keys work anywhere in the query tab. With the cursor between two statements, the one before it runs. In a narrow window, what the toolbar can't fit moves under **More** (⋯), with **Keyboard shortcuts**.
+
+dbSelect splits statements the way your database does, so a semicolon inside a string, a comment, or a function's body doesn't end one. Some databases have rules of their own:
+
+| Database                                      | Where a statement ends                                                    |
+| --------------------------------------------- | ------------------------------------------------------------------------- |
+| [SQL Server](/docs/sql-server)                | Also at a line that holds only `GO`.                                      |
+| [Oracle®](/docs/oracle)                       | A PL/SQL unit runs to a line that holds only `/`.                         |
+| [ClickHouse®](/docs/clickhouse)               | Not inside a heredoc, and a backslash escapes the character after it.     |
+| [Firebird](/docs/firebird)                    | A PSQL module runs to the `END` that closes it, and `SET TERM` works too. |
+| [MongoDB](/docs/mongodb)                      | At a semicolon, or at the end of a line where the command is whole.       |
+| [Redis®](/docs/redis), [Valkey](/docs/valkey) | At the end of the line: one command a line.                               |
+
+### Stop a statement
+
+While a statement runs, the end of the toolbar counts its seconds and offers **Cancel**, which stops it. Cancelling doesn't end the tab's transaction. A statement you cancelled shows **Cancelled**, not an error.
+
+### Fix a failed statement
+
+A failed statement's result shows the database's error with its code, detail, and hint. A button beside it copies it all.
+
+<Shot
+  name="editor-error"
+  alt="A failed statement's result: the database's error with its code and hint, the spot marked in the editor, and Go to line."
+/>
+
+If the database says where the error is, the editor marks the spot, and a button such as **Go to line 3, column 8** takes the cursor there. When one statement of several fails, its result is the one shown.
+
+## Write with completion
+
+The editor completes keywords in upper case and the open database's names: its schemas, tables, views, and columns.
+
+Press <Kbd>Ctrl</Kbd>+<Kbd>Space</Kbd> to ask for completion at any point. Tables in the connection's default schema complete without their schema's name.
+
+Completion reads the catalog the sidebar shows. After you create a table, choose **Refresh** under the sidebar's **Catalog options**.
+
+## Find and replace
+
+Press <Kbd>Ctrl</Kbd>+<Kbd>F</Kbd> to find and replace along the top of the editor, by plain text, whole word, or regular expression.
+
+To comment out the selected lines, press <Kbd>Ctrl</Kbd>+<Kbd>/</Kbd>. Press it again to uncomment them.
+
+## Format SQL
+
+**Format**, or <Kbd>Shift</Kbd>+<Kbd>Alt</Kbd>+<Kbd>F</Kbd>, lays out the selection in the database's dialect, or the whole editor when nothing is selected.
+
+Keywords go to upper case, and the rest stays as you typed it. One undo puts the text back. Where dbSelect has no formatter for the database's language, **Format** is off or missing ([Capabilities](/docs/capabilities)).
+
+## Read the results
+
+Each statement that runs gets its own result, and its rows appear as the database sends them.
+
+A run of several statements shows a tab for each, labeled with its number and what the statement did, or **failed**. Above each result are its row count, or the rows it changed, and how long it took. A query that finds nothing shows **No rows**.
+
+The grid sorts by any column and opens a cell in a drawer when you click it. Right-click a cell for the same menu a table has ([Look at a value](/docs/tables#look-at-a-value)).
+
+| Setting ([General](/docs/settings#general)) | Default | What it controls                           |
+| ------------------------------------------- | ------- | ------------------------------------------ |
+| **Rows kept from a query**                  | 10,000  | the most rows dbSelect keeps of one result |
+
+A result with more shows the first ones, marked "first 10,000 shown". To draw a result as a chart, switch it from **Grid** to **Chart** ([Charts](/docs/charts#draw-a-result-as-a-chart)).
+
+In a short, wide window, such as a phone on its side, the results sit beside the editor instead of under it.
+
+### Several results from one statement
+
+Some statements return more than one result:
+
+- a SQL Server batch of two `SELECT`s, or a procedure that selects twice
+- a MySQL or MariaDB® `CALL`
+- an Oracle block that returns cursors with `DBMS_SQL.RETURN_RESULT`
+
+Each result gets its own tab, numbered by the statement and then the result, such as `2.1` and `2.2`. A statement that fails partway keeps the results it finished, and shows its error in the next tab.
+
+## Use transactions
+
+Each query tab has its own database connection, held from its first run until you close it, so a transaction belongs only to its tab.
+
+What a run leaves behind stays for the tab's next run and reaches no other tab: an open transaction, a `SET` or `USE`, a lock, a temporary table. Two tabs on one database are two sessions.
+
+1. Run `BEGIN`, or your database's own statement that starts a transaction.
+2. Run your statements, one at a time or together.
+3. Choose **Commit** or **Rollback** on the toolbar, or run `COMMIT` or `ROLLBACK`.
+
+While the transaction is open, the toolbar shows **Transaction open** with **Commit** and **Rollback**, and the tab is marked in the tab strip.
+
+<Shot
+  name="query-transaction"
+  alt="A query tab with Transaction open, Commit, and Rollback on its toolbar, and a result of 11 rows affected."
+/>
+
+If a failed statement leaves the database taking nothing but a rollback, as PostgreSQL® does, the toolbar shows **Transaction failed** with **Rollback** only. A refused commit or rollback shows the reason above the results.
+
+An idle transaction is rolled back, so a forgotten tab doesn't hold locks:
+
+| Setting ([General](/docs/settings#general)) | Default    | What it controls                                                    |
+| ------------------------------------------- | ---------- | ------------------------------------------------------------------- |
+| **Idle transaction timeout**                | 15 minutes | how long a transaction waits without a run, a commit, or a rollback |
+
+The tab's next run is then refused once, saying the transaction was rolled back. Run again to go on.
+
+Closing a tab with an open transaction asks first, then rolls it back (**Roll back and close**). Disconnecting asks, then rolls back every open transaction of the database. Reloading the window keeps them.
+
+| Database                   | Differs                                                                                  |
+| -------------------------- | ---------------------------------------------------------------------------------------- |
+| [Oracle](/docs/oracle)     | A write opens a transaction that waits for **Commit**, as in Oracle's own tools.         |
+| [Firebird](/docs/firebird) | `SET TRANSACTION`, Firebird's own statement, begins one. `COMMIT` or `ROLLBACK` ends it. |
+
+On a database that holds no transaction across statements, the toolbar never shows **Commit** or **Rollback** ([Capabilities](/docs/capabilities)).
+
+## See a query's plan
+
+**Explain** shows how the database will run a statement, and **Explain analyze** adds what each step actually did.
+
+**Explain**, on the toolbar, is a menu of the two, there only where the database can explain a statement. **Explain** plans the statement **Run** would run, without running it. **Explain analyze** runs it, then rolls it back, and draws what each step did.
+
+<Shot
+  name="query-plan"
+  alt="A plan tree after Explain analyze, each step with its rows, loops, and time, and a bar for the time spent in it."
+/>
+
+The plan is a tree, each step indented under the step it feeds, with its estimated rows and cost. After **Explain analyze** a step also shows its actual rows, loops, and time, with a bar and a percentage for the time spent in that step itself.
+
+A step more than ten times off its estimated rows is marked in yellow. Above the tree are the planning and execution times and the number of steps.
+
+Switch on **Raw plan** to see the plan as the database printed it, and copy it with the button beside the switch. SQLite's plan has its steps without estimates or costs, which [SQLite](/docs/sqlite) doesn't keep.
+
+Elasticsearch and OpenSearch plan a statement without running it. There **Explain** shows the plan at once, with no **Explain analyze**.
+
+## See what is running on the server
+
+Open **Server activity** from the connection menu, under the connection's name at the top left, to list the server's sessions and stop one.
+
+<Shot
+  name="server-activity"
+  alt="Server activity filtered on invoices: two sessions running, one idle in a transaction in yellow, and Cancel and Terminate."
+/>
+
+**Server activity** appears only where the database has sessions to list. Running sessions come first, each with its run time, who and where it's from, and its statement. Your own are marked **yours**, and one idle in an open transaction is yellow.
+
+The list is read again every 5 seconds: **Pause auto-refresh** holds it still, and **Refresh** reads it now. The filter finds a session by its user, database, application, or query. **Active only** hides the idle ones, and a narrow window shows each session as a card.
+
+**Cancel** stops a session's statement, and **Terminate** ends the session, where the database can do each. Either asks first and names the session's user, application, running time, and statement.
+
+Each database's page says where its list comes from and what a login needs to see and stop other sessions.
+
+## Go back to an earlier query
+
+**History** lists the statements run on this database, newest first, so you can run one again.
+
+<Shot
+  name="editor-history"
+  alt="The History drawer: statements newest first, each with when it ran and how long it took, and Open in a new query tab."
+/>
+
+Each entry shows whether it worked, when it ran, and how long it took. In the search, <Kbd>Enter</Kbd> takes the first match. Click a statement to replace the editor's text with it, or choose **Open in a new query tab**.
+
+History keeps the latest 200 statements of each database, on this machine, until **Clear history**. Query tabs are kept too: open the database again, and its tabs come back with their SQL.
+
+## Save a query
+
+Save a query to keep its SQL under a name in dbSelect's config file, ready to open again.
+
+1. Choose **Save** on the query toolbar, or press <Kbd>Ctrl</Kbd>+<Kbd>S</Kbd>.
+2. Type a **Name**. The dialog shows the start of what it saves.
+3. Turn on **Every connection** to offer the query on every connection.
+4. Choose **Save**.
+
+Without **Every connection**, a saved query belongs to the connection it was saved from and is listed only there. A query saved from a connection opened with **Connect once** is offered on every connection.
+
+### Open a saved query
+
+Saved queries are listed under **Queries** in the sidebar's **Saved** view, by name. A query offered on every connection is marked **all**.
+
+<Shot
+  name="saved-query"
+  alt="The sidebar's Saved view listing queries, dashboards, and charts, with a saved query open in its own tab."
+/>
+
+Click a query to open it in its own tab, named after it and linked to it. The tab is marked while its SQL differs from what was saved, and **Save** overwrites the query.
+
+**Save as…**, under **More**, saves the tab's SQL as another query and links the tab to that one.
+
+A query's menu in the sidebar has **Rename…** and **Delete…**. A tab the query was open in keeps its SQL.
+
+Renaming a connection keeps its saved queries with it, and deleting a connection deletes them. AI clients can read the saved queries of the connections turned on for them ([What the AI client can do](/docs/ai-clients#what-the-ai-client-can-do)).
+
+## Export a result
+
+**Export**, above a result, saves its rows as a file or copies them to the clipboard.
+
+- **Download CSV** or **Download JSON**.
+- **Download Excel**: an `.xlsx` workbook with one sheet.
+  - Numbers and dates are typed cells, so Excel can sort them and add them up.
+  - A number Excel can't hold exactly, such as a 64-bit ID, stays text, as dbSelect shows it. So does a timestamp with a time zone, and a date before March 1, 1900, which Excel and LibreOffice Calc count differently.
+  - Each column is as wide as its longest value, up to 50 characters.
+  - Excel holds at most 32,767 characters in a cell. A longer value is cut, and dbSelect says how many cells were cut.
+- **Download SQL**: the rows as `INSERT` statements into a table named `table`, since a result doesn't name its table. Replace it with the name you want. MongoDB, Redis®, and Valkey don't offer it.
+- **Copy as TSV** or **Copy as Markdown**: the selected rows, or all of them.
+
+A file is named after its statement's number, such as `statement-1.csv`.

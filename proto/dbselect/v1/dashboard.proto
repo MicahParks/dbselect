@@ -1,0 +1,51 @@
+edition = "2024";
+
+package dbselect.v1;
+
+import "google/protobuf/timestamp.proto";
+
+// TileSize is a tile's place in a dashboard's four columns.
+enum TileSize {
+  // One column, one row.
+  TILE_SIZE_UNSPECIFIED = 0;
+  // Two columns, one row.
+  TILE_SIZE_WIDE = 1;
+  // One column, two rows.
+  TILE_SIZE_TALL = 2;
+  // Two columns, two rows.
+  TILE_SIZE_LARGE = 3;
+}
+
+// DashboardRefresh is how often a dashboard runs its charts again while it is shown.
+enum DashboardRefresh {
+  // Never: Run again alone.
+  DASHBOARD_REFRESH_UNSPECIFIED = 0;
+  DASHBOARD_REFRESH_THIRTY_SECONDS = 1;
+  DASHBOARD_REFRESH_ONE_MINUTE = 2;
+  DASHBOARD_REFRESH_FIVE_MINUTES = 3;
+  DASHBOARD_REFRESH_FIFTEEN_MINUTES = 4;
+  DASHBOARD_REFRESH_ONE_HOUR = 5;
+}
+
+// Tile is one chart on a dashboard.
+message Tile {
+  string chart_id = 1;
+  TileSize size = 2;
+}
+
+// Dashboard is charts of one saved connection on one screen, in order.
+message Dashboard {
+  // id is given by the server. Output only.
+  string id = 1;
+  string title = 2;
+  // connection names the saved connection whose charts it holds.
+  string connection = 3;
+  // tiles each hold a chart of the connection, once.
+  repeated Tile tiles = 4;
+  DashboardRefresh refresh = 5;
+  // saved dashboards are in the config file, and hold saved charts alone. The others live until the server
+  // stops.
+  bool saved = 6;
+  // Output only.
+  google.protobuf.Timestamp create_time = 7;
+}

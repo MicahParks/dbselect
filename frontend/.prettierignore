@@ -1,0 +1,5 @@
+app/gen
+build
+.react-router
+.vite
+package-lock.json

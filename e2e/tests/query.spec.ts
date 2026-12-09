@@ -1,0 +1,305 @@
+import { readFileSync } from "node:fs";
+
+import { expect, test } from "@playwright/test";
+import { strFromU8, unzipSync } from "fflate";
+
+import { connect, runQuery, toast } from "./helpers";
+
+test.beforeEach(async ({ page }) => {
+  await connect(page);
+});
+
+test("runs a SELECT and shows typed results", async ({ page }) => {
+  await runQuery(page, "SELECT id, name, active FROM e2e.customers ORDER BY id LIMIT 3");
+  await expect(page.getByText("3 rows", { exact: false })).toBeVisible();
+  await expect(page.getByText("customer_001")).toBeVisible();
+  await expect(page.getByText("SELECT 3")).toBeVisible();
+});
+
+test("shows command tags for writes", async ({ page }) => {
+  await runQuery(page, "INSERT INTO e2e.scratch VALUES (1), (2)");
+  await expect(page.getByText("INSERT 0 2")).toBeVisible();
+  await expect(page.getByText("2 rows affected")).toBeVisible();
+});
+
+test("runs multiple statements into result tabs", async ({ page }) => {
+  await runQuery(page, "SELECT 1 AS a; SELECT 2 AS b;");
+  await expect(page.getByRole("tab", { name: /SELECT 1/ })).toHaveCount(2);
+  await expect(page.getByText("2 statements in")).toBeVisible();
+});
+
+test("runs the statement at the cursor, and every statement with Run all", async ({ page }) => {
+  const editor = page.getByRole("textbox", { name: "SQL editor" });
+  await editor.click();
+  await page.keyboard.insertText(
+    "SELECT 1 AS first;\nSELECT 'cursor' AS second;\n\nSELECT 3 AS third;",
+  );
+  await page.keyboard.press("ControlOrMeta+Home");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ControlOrMeta+Enter");
+  await expect(page.getByRole("gridcell", { name: "cursor" })).toBeVisible();
+  await expect(page.getByRole("columnheader", { name: /^first/ })).toHaveCount(0);
+  await expect(page.locator(".query-status")).not.toContainText("statements");
+
+  await page.keyboard.press("ArrowDown");
+  await page.getByRole("button", { name: "Run", exact: true }).click();
+  await expect(page.getByRole("gridcell", { name: "cursor" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Run all" }).click();
+  await expect(page.getByText("3 statements in")).toBeVisible();
+});
+
+test("surfaces PostgreSQL errors with the code", async ({ page }) => {
+  await runQuery(page, "SELEC oops");
+  await expect(page.getByText(/syntax error/)).toBeVisible();
+  await expect(page.getByText("42601")).toBeVisible();
+  await expect(page.locator(".cm-error-mark")).toBeVisible();
+});
+
+test("says where a statement failed, and goes back there", async ({ page }) => {
+  await runQuery(page, "SELECT 1;\nSELECT id,\n       nam\nFROM e2e.customers;");
+  // The run stops at the statement that failed, whose tab is the one shown.
+  await expect(page.getByRole("tab", { name: "2 failed" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await expect(page.getByText("Statement 2 failed")).toBeVisible();
+  await expect(page.locator(".cm-error-mark")).toHaveText("nam");
+  const editor = page.getByRole("textbox", { name: "SQL editor" });
+  await editor.click();
+  await page.keyboard.press("ControlOrMeta+Home");
+  await page.getByRole("button", { name: "Go to line 3, column 8" }).click();
+  await expect(editor).toBeFocused();
+  await page.keyboard.insertText("e");
+  await expect(editor.locator(".cm-line").nth(2)).toHaveText("       enam");
+});
+
+test("formats the SQL from the button and the keyboard, as one step to undo", async ({ page }) => {
+  const editor = page.getByRole("textbox", { name: "SQL editor" });
+  const lines = editor.locator(".cm-line");
+  await editor.click();
+  await page.keyboard.insertText("select id, name from e2e.customers where id = 1");
+  await page.getByRole("button", { name: "Format" }).click();
+  await expect(lines).toHaveText([
+    "SELECT",
+    "id,",
+    "name",
+    "FROM",
+    "e2e.customers",
+    "WHERE",
+    "id = 1",
+  ]);
+  await expect(editor).toBeFocused();
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(lines).toHaveText(["select id, name from e2e.customers where id = 1"]);
+
+  // A selection is formatted alone.
+  await page.keyboard.press("ControlOrMeta+End");
+  await page.keyboard.insertText(";\nselect 2");
+  await page.keyboard.press("Shift+Home");
+  await page.keyboard.press("Shift+Alt+f");
+  await expect(lines).toHaveText([
+    "select id, name from e2e.customers where id = 1;",
+    "SELECT",
+    "2",
+  ]);
+
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.insertText("select 'unterminated");
+  await page.keyboard.press("Shift+Alt+f");
+  await expect(toast(page, "Not formatted. Parse error")).toBeVisible();
+  await expect(lines).toHaveText(["select 'unterminated"]);
+});
+
+test("keeps query history across reloads", async ({ page }) => {
+  const query = "SELECT 'history-marker'";
+  await runQuery(page, query);
+  await expect(page.getByText("history-marker").first()).toBeVisible();
+
+  // The tab's text comes back with the page too, so it is replaced before the history gives the statement back.
+  await page.reload();
+  const editor = page.getByRole("textbox", { name: "SQL editor" });
+  await editor.click();
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.insertText("SELECT 2");
+  await page.keyboard.press("Escape");
+  await expect(editor).not.toContainText("history-marker");
+  await page.locator(".query-toolbar").getByRole("button", { name: "History" }).click();
+  const history = page.locator('wa-drawer[open][label="Query history"]');
+  await expect(history.getByRole("searchbox", { name: "Search history" })).toBeFocused();
+  await history.getByText(query).click();
+  await expect(editor).toContainText("history-marker");
+  await expect(history).toHaveCount(0);
+});
+
+test("opens a cell in the viewer and copies rows", async ({ page }) => {
+  await runQuery(page, "SELECT id, note FROM e2e.customers ORDER BY id LIMIT 2");
+  await expect(page.getByText("2 rows", { exact: false })).toBeVisible();
+  await page.getByText("note 1", { exact: true }).click();
+  const drawer = page.locator("wa-drawer.cell-viewer");
+  await expect(drawer).toHaveAttribute("open", "");
+  await expect(drawer.getByText("Row 1 of 2")).toBeVisible();
+  await expect(drawer.locator("pre")).toHaveText("note 1");
+});
+
+test("shows a result's JSON value in the editor, to read and fold and not to change", async ({
+  page,
+}) => {
+  await runQuery(page, "SELECT doc FROM e2e.documents WHERE label = 'to-read'");
+  await page.getByRole("gridcell").filter({ hasText: "9007199254740993" }).click();
+  const drawer = page.locator("wa-drawer.cell-viewer");
+  const value = drawer.getByRole("textbox", { name: "doc" });
+  await expect(value).toHaveAttribute("aria-readonly", "true");
+  await expect(value).toContainText('"id": 9007199254740993,');
+  await expect(drawer.getByRole("button", { name: "Edit" })).toHaveCount(0);
+
+  await drawer.getByTitle("Fold line").last().click();
+  await expect(drawer.locator(".cm-foldPlaceholder")).toBeVisible();
+  await expect(drawer.locator(".cm-line")).toHaveCount(4);
+
+  await drawer.getByRole("button", { name: "Compact" }).click();
+  await expect(value).toHaveText('{"id":9007199254740993,"tags":["a","b"]}');
+  await value.click();
+  await page.keyboard.insertText("typed");
+  await page.keyboard.press("Backspace");
+  await expect(value).toHaveText('{"id":9007199254740993,"tags":["a","b"]}');
+});
+
+test("exports a result as CSV", async ({ page }) => {
+  await runQuery(page, "SELECT id, name FROM e2e.customers ORDER BY id LIMIT 2");
+  await expect(page.getByText("2 rows", { exact: false })).toBeVisible();
+  await page.getByRole("button", { name: "Export" }).click();
+  const downloadPromise = page.waitForEvent("download");
+  await page.getByRole("menuitem", { name: "Download CSV" }).click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toBe("statement-1.csv");
+});
+
+test("exports a result as an Excel workbook, its numbers and dates typed", async ({ page }) => {
+  await runQuery(
+    page,
+    "SELECT 7 AS n, 'x' AS t, DATE '2000-01-01' AS d, TIMESTAMP '2000-01-01 12:00:00' AS ts, NULL::text AS z",
+  );
+  await expect(page.getByText("1 row", { exact: false })).toBeVisible();
+  await page.getByRole("button", { name: "Export" }).click();
+  const downloaded = page.waitForEvent("download");
+  await page.getByRole("menuitem", { name: "Download Excel" }).click();
+  const download = await downloaded;
+  expect(download.suggestedFilename()).toBe("statement-1.xlsx");
+  const sheet = strFromU8(
+    unzipSync(readFileSync(await download.path()))["xl/worksheets/sheet1.xml"]!,
+  );
+  expect(sheet).toContain(
+    '<row r="2"><c r="A2"><v>7</v></c>' +
+      '<c r="B2" t="inlineStr"><is><t xml:space="preserve">x</t></is></c>' +
+      '<c r="C2" s="2"><v>36526</v></c><c r="D2" s="3"><v>36526.5</v></c></row>',
+  );
+});
+
+test("exports a result as INSERT statements and copies it as Markdown", async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await runQuery(page, "SELECT id, name FROM e2e.customers ORDER BY id LIMIT 2");
+  await expect(page.getByText("2 rows", { exact: false })).toBeVisible();
+  const exportMenu = page.getByRole("button", { name: "Export" });
+
+  await exportMenu.click();
+  const downloaded = page.waitForEvent("download");
+  await page.getByRole("menuitem", { name: /^Download SQL/ }).click();
+  const download = await downloaded;
+  expect(download.suggestedFilename()).toBe("statement-1.sql");
+  expect(readFileSync(await download.path(), "utf8")).toBe(
+    `INSERT INTO table ("id", "name") VALUES ('1', 'customer_001');\n` +
+      `INSERT INTO table ("id", "name") VALUES ('2', 'customer_002');\n`,
+  );
+
+  await exportMenu.click();
+  await page.getByRole("menuitem", { name: /^Copy as Markdown/ }).click();
+  await expect(toast(page, "Copied 2 rows as Markdown")).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+    "| id | name |\n| --- | --- |\n| 1 | customer_001 |\n| 2 | customer_002 |\n",
+  );
+});
+
+test("holds a tab's transaction across runs, apart from other tabs, until it ends", async ({
+  page,
+}) => {
+  const toolbar = page.locator(".query-toolbar");
+  const first = page.getByRole("link", { name: /Query \d+/ }).first();
+  await runQuery(page, "BEGIN");
+  await expect(toolbar.getByText("Transaction open")).toBeVisible();
+  await expect(first).toContainText("Transaction open");
+  await runQuery(page, "INSERT INTO e2e.scratch VALUES (41)");
+  await expect(page.getByText("INSERT 0 1")).toBeVisible();
+
+  // Another tab runs on a connection of its own, which does not see the uncommitted row.
+  await page.getByRole("button", { name: "New query" }).click();
+  await runQuery(page, "SELECT id FROM e2e.scratch WHERE id = 41");
+  await expect(page.getByText("SELECT 0")).toBeVisible();
+  await expect(toolbar.getByText("Transaction open")).toBeHidden();
+
+  await first.click();
+  await toolbar.getByRole("button", { name: "Commit" }).click();
+  await expect(toolbar.getByText("Transaction open")).toBeHidden();
+  await runQuery(page, "SELECT id FROM e2e.scratch WHERE id = 41");
+  await expect(page.getByText("SELECT 1")).toBeVisible();
+
+  // Rolled back, the delete is not kept.
+  await runQuery(page, "BEGIN; DELETE FROM e2e.scratch WHERE id = 41");
+  await expect(page.getByText("DELETE 1").first()).toBeVisible();
+  await toolbar.getByRole("button", { name: "Rollback" }).click();
+  await expect(toolbar.getByText("Transaction open")).toBeHidden();
+  await runQuery(page, "SELECT id FROM e2e.scratch WHERE id = 41");
+  await expect(page.getByText("SELECT 1")).toBeVisible();
+});
+
+test("a failed transaction is only rolled back, and closing its tab asks first", async ({
+  page,
+}) => {
+  const toolbar = page.locator(".query-toolbar");
+  await runQuery(page, "BEGIN; SELEC oops");
+  await expect(toolbar.getByText("Transaction failed")).toBeVisible();
+  await expect(toolbar.getByRole("button", { name: "Commit" })).toHaveCount(0);
+
+  const title = (await page.locator(".tab-title").first().textContent()) ?? "";
+  await page.getByRole("button", { name: `Close ${title}` }).click();
+  await expect(page.getByText("This tab's open transaction will be rolled back")).toBeVisible();
+  await page.getByRole("button", { name: "Roll back and close" }).click();
+  await expect(page.getByRole("link", { name: new RegExp(`^${title}\\b`) })).toHaveCount(0);
+  await expect(toolbar.getByText("Transaction failed")).toBeHidden();
+});
+
+test("cancels a running query", async ({ page }) => {
+  const toolbar = page.locator(".query-toolbar");
+  await runQuery(page, "SELECT pg_sleep(30)");
+  await expect(page.getByText("running…", { exact: true })).toBeVisible();
+  // While it runs the results say that they wait, and Run cannot start another.
+  await expect(page.getByRole("region", { name: "Results" })).toHaveAttribute("aria-busy", "true");
+  await toolbar.getByRole("button", { name: "Cancel" }).click();
+  await expect(page.getByText(/cancelled after/)).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Cancelled" })).toBeVisible();
+  await expect(toolbar.getByRole("button", { name: "Cancel" })).toHaveCount(0);
+});
+
+test("explains a statement as a plan tree", async ({ page }) => {
+  // Narrow enough that the tree's columns once ran past the pane.
+  await page.setViewportSize({ width: 1120, height: 800 });
+  const split = page.locator("wa-split-panel.query-split");
+  const position = await split.getAttribute("position");
+  await runQuery(page, "SELECT * FROM e2e.customers WHERE id < 10");
+  await page.getByRole("button", { name: "Explain" }).click();
+  await page.getByRole("menuitem", { name: "Explain analyze" }).click();
+  await expect(page.getByText(/execution [\d.]+ ms/)).toBeVisible();
+  await expect(
+    page
+      .getByText("Seq Scan")
+      .or(page.getByText("Index Scan"))
+      .or(page.getByText("Bitmap Heap Scan"))
+      .first(),
+  ).toBeVisible();
+  await expect(page.getByText("own time", { exact: true })).toBeInViewport({ ratio: 1 });
+  // The Explain menu's popup repositions itself inside the panel: the divider stays.
+  await expect(split).toHaveAttribute("position", position ?? "");
+});

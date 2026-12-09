@@ -1,0 +1,6 @@
+[Flatpak Repo]
+Title=dbSelect
+Url=https://dl.dbselect.app/flatpak/
+Homepage=https://dbselect.app
+Comment=Database client with an MCP server
+GPGKey={{gpgKey}}

@@ -1,0 +1,581 @@
+edition = "2024";
+
+package dbselect.v1;
+
+import "dbselect/v1/activity.proto";
+import "dbselect/v1/catalog.proto";
+import "dbselect/v1/connection.proto";
+import "dbselect/v1/database_tools.proto";
+import "dbselect/v1/diagram.proto";
+import "dbselect/v1/result.proto";
+import "dbselect/v1/schema_compare.proto";
+import "dbselect/v1/table_change.proto";
+import "google/protobuf/timestamp.proto";
+
+// DbSelectService is the web UI's API. A cookie names the browser session, which holds database connections
+// addressed by connection_id.
+service DbSelectService {
+  // GetSession lists the session's open connections.
+  rpc GetSession(GetSessionRequest) returns (GetSessionResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // ListEngines reports the engines this build can connect to: what each one's connect form takes and what it supports.
+  rpc ListEngines(ListEnginesRequest) returns (ListEnginesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc Connect(ConnectRequest) returns (ConnectResponse);
+  rpc Disconnect(DisconnectRequest) returns (DisconnectResponse);
+  rpc ListDatabases(ListDatabasesRequest) returns (ListDatabasesResponse);
+  rpc GetCatalog(GetCatalogRequest) returns (GetCatalogResponse);
+  rpc GetRelation(GetRelationRequest) returns (GetRelationResponse);
+  // GetRelationDefinition reads a relation's definition, which GetRelation leaves out where definition_deferred.
+  rpc GetRelationDefinition(GetRelationDefinitionRequest) returns (GetRelationDefinitionResponse);
+  // GetSchemaDiagram reads a schema's tables, their columns, and their foreign keys (AIP-131).
+  rpc GetSchemaDiagram(GetSchemaDiagramRequest) returns (GetSchemaDiagramResponse);
+  // ExportSchemaDiagram writes a schema's ER diagram as text: its tables with every column, and their foreign keys
+  // (AIP-136).
+  rpc ExportSchemaDiagram(ExportSchemaDiagramRequest) returns (ExportSchemaDiagramResponse);
+  rpc GetRows(GetRowsRequest) returns (GetRowsResponse);
+  rpc CountRows(CountRowsRequest) returns (CountRowsResponse);
+  rpc ListDistinctValues(ListDistinctValuesRequest) returns (ListDistinctValuesResponse);
+  // CommitChanges runs one table's pending changes in one transaction: the deletes, the updates, then the inserts.
+  rpc CommitChanges(CommitChangesRequest) returns (CommitChangesResponse);
+  // PreviewDelete reports every row that referencing foreign keys would require deleting alongside the given rows.
+  rpc PreviewDelete(PreviewDeleteRequest) returns (PreviewDeleteResponse);
+  // BeginImport opens the transaction a file's rows are inserted in. A connection has one import at a time.
+  rpc BeginImport(BeginImportRequest) returns (BeginImportResponse);
+  // ImportRows inserts the next rows. A row the database refuses ends the import: nothing is kept.
+  rpc ImportRows(ImportRowsRequest) returns (ImportRowsResponse);
+  // CommitImport keeps every row. An import left without a request for the query timeout is rolled back.
+  rpc CommitImport(CommitImportRequest) returns (CommitImportResponse);
+  // CancelImport keeps none. It succeeds on an import that has already ended.
+  rpc CancelImport(CancelImportRequest) returns (CancelImportResponse);
+  // AlterTable runs one table's or view's pending structure changes in the order given: in one transaction where
+  // the engine's DDL can be rolled back, and otherwise up to the first statement the database refuses.
+  rpc AlterTable(AlterTableRequest) returns (AlterTableResponse);
+  rpc CreateTable(CreateTableRequest) returns (CreateTableResponse);
+  rpc DropTable(DropTableRequest) returns (DropTableResponse);
+  rpc GetSequence(GetSequenceRequest) returns (GetSequenceResponse);
+  // AlterSequence changes a sequence's settings in one statement where the engine takes them so.
+  rpc AlterSequence(AlterSequenceRequest) returns (AlterSequenceResponse);
+  // CompareSchemas lists what the target schema lacks or has otherwise than the source, in the order to apply it.
+  rpc CompareSchemas(CompareSchemasRequest) returns (CompareSchemasResponse);
+  // ApplySchemaChanges runs the changes on the target in dependency order, in one transaction where DDL rolls back.
+  rpc ApplySchemaChanges(ApplySchemaChangesRequest) returns (ApplySchemaChangesResponse);
+  // ListDatabaseTools finds the tools a dump and a restore run: a connection's, or every engine's.
+  rpc ListDatabaseTools(ListDatabaseToolsRequest) returns (ListDatabaseToolsResponse);
+  // DumpDatabase runs the engine's own dump tool on a saved connection, streaming its progress.
+  rpc DumpDatabase(DumpDatabaseRequest) returns (stream DumpDatabaseResponse);
+  rpc RestoreDatabase(RestoreDatabaseRequest) returns (stream RestoreDatabaseResponse);
+  // CancelToolRun stops a dump or a restore.
+  rpc CancelToolRun(CancelToolRunRequest) returns (CancelToolRunResponse);
+  // ExecuteQuery runs SQL on a query tab's console, which holds what a run leaves open for the tab's next run.
+  rpc ExecuteQuery(ExecuteQueryRequest) returns (stream ExecuteQueryResponse);
+  rpc CancelQuery(CancelQueryRequest) returns (CancelQueryResponse);
+  rpc ListConsoles(ListConsolesRequest) returns (ListConsolesResponse);
+  rpc CommitTransaction(CommitTransactionRequest) returns (CommitTransactionResponse);
+  rpc RollbackTransaction(RollbackTransactionRequest) returns (RollbackTransactionResponse);
+  // CloseConsole rolls back what is open and closes the console's connection. It succeeds on one that is not open.
+  rpc CloseConsole(CloseConsoleRequest) returns (CloseConsoleResponse);
+  rpc ListActivity(ListActivityRequest) returns (ListActivityResponse);
+  rpc CancelBackend(CancelBackendRequest) returns (CancelBackendResponse);
+  // GenerateReadOnlyLoginScript writes the SQL that makes a login able to read the open connection's database and
+  // nothing else, for the customer to run (AIP-136): a POST, since it carries the password.
+  rpc GenerateReadOnlyLoginScript(GenerateReadOnlyLoginScriptRequest) returns (GenerateReadOnlyLoginScriptResponse);
+  // ListTnsAliases reads the aliases of a tnsnames.ora on the app's machine, for Oracle's form: a POST, since it
+  // names a path.
+  rpc ListTnsAliases(ListTnsAliasesRequest) returns (ListTnsAliasesResponse);
+}
+
+message GetSessionRequest {}
+
+message GetSessionResponse {
+  repeated Connection connections = 1;
+}
+
+message ListEnginesRequest {}
+
+message ListEnginesResponse {
+  repeated EngineTraits engines = 1;
+}
+
+message ConnectRequest {
+  oneof source {
+    string saved_name = 1;
+    string url = 2;
+    ConnectionFields fields = 3;
+    CloneSource clone = 4;
+  }
+  // ssh applies to url and fields sources only.
+  SshTunnel ssh = 5;
+  // pooler reaches a url's or fields' server through a connection pooler in transaction mode, as
+  // SavedConnection.pooler does a saved one's.
+  bool pooler = 6;
+  // read_only opens a session that refuses writes; a saved read-only connection stays so.
+  bool read_only = 7;
+  // engine is a url's engine where its scheme names none, as an http:// or https:// one: the connect screen's
+  // choice.
+  Engine engine = 8;
+}
+
+message ConnectResponse {
+  Connection connection = 1;
+}
+
+message DisconnectRequest {
+  string connection_id = 1;
+}
+
+message DisconnectResponse {}
+
+message ListDatabasesRequest {
+  string connection_id = 1;
+}
+
+message ListDatabasesResponse {
+  repeated Database databases = 1;
+}
+
+message GetCatalogRequest {
+  string connection_id = 1;
+  bool include_system = 2;
+}
+
+message GetCatalogResponse {
+  repeated Schema schemas = 1;
+}
+
+message GetRelationRequest {
+  string connection_id = 1;
+  string schema = 2;
+  string name = 3;
+}
+
+message GetRelationResponse {
+  RelationDetails relation = 1;
+}
+
+message GetRelationDefinitionRequest {
+  string connection_id = 1;
+  string schema = 2;
+  string name = 3;
+}
+
+message GetRelationDefinitionResponse {
+  string definition = 1;
+}
+
+message GetSchemaDiagramRequest {
+  string connection_id = 1;
+  string schema = 2;
+}
+
+message GetSchemaDiagramResponse {
+  SchemaDiagram diagram = 1;
+}
+
+message ExportSchemaDiagramRequest {
+  string connection_id = 1;
+  string schema = 2;
+  DiagramFormat format = 3;
+  // tables are the schema's tables written, every one where empty. A key to a table of the schema not written is left
+  // out.
+  repeated string tables = 4;
+}
+
+message ExportSchemaDiagramResponse {
+  string text = 1;
+  // truncated is a diagram of the schema's first tables by name alone, as SchemaDiagram's.
+  bool truncated = 2;
+}
+
+message GetRowsRequest {
+  string connection_id = 1;
+  string schema = 2;
+  string name = 3;
+  repeated SortKey sort = 4;
+  repeated ColumnFilter filters = 5;
+  // where is appended verbatim as an extra condition.
+  string where = 6;
+  // merged reads the rows as the table's engine merges them, ClickHouse's FINAL; only where
+  // RelationDetails.merges_rows.
+  bool merged = 7;
+  // page_size is the rows a page holds (AIP-158): zero is Settings.default_page_size, and Settings.max_page_size
+  // caps it.
+  uint32 page_size = 8;
+  uint64 offset = 9;
+  // page_token is the previous page's next_page_token (AIP-158), offset still this page's own. An engine that pages
+  // by token reads from the start and skips offset rows without one, or with one it can no longer read.
+  string page_token = 10;
+}
+
+message GetRowsResponse {
+  ResultSet result = 1;
+  RowCount total = 2;
+  // next_page_token reads the page after this one; empty at the end, and on an engine that pages by offset.
+  string next_page_token = 3;
+}
+
+message CountRowsRequest {
+  string connection_id = 1;
+  string schema = 2;
+  string name = 3;
+  repeated ColumnFilter filters = 4;
+  string where = 5;
+  // merged counts the rows as GetRowsRequest's does.
+  bool merged = 6;
+}
+
+message CountRowsResponse {
+  uint64 count = 1;
+}
+
+message ListDistinctValuesRequest {
+  string connection_id = 1;
+  string schema = 2;
+  string name = 3;
+  string column = 4;
+  uint32 limit = 5;
+}
+
+message ListDistinctValuesResponse {
+  repeated DistinctValue values = 1;
+  bool truncated = 2;
+}
+
+message CommitChangesRequest {
+  string connection_id = 1;
+  string schema = 2;
+  string name = 3;
+  // deletes, updates, and inserts each change exactly one row, or nothing is changed.
+  repeated RowKey deletes = 4;
+  repeated RowUpdate updates = 5;
+  repeated NewRow inserts = 6;
+  // cascade also deletes, in the same transaction, every row that references the deleted rows through foreign keys.
+  bool cascade = 7;
+  // validate_only returns the statements and runs nothing (AIP-163). It cannot be set with cascade.
+  bool validate_only = 8;
+}
+
+message CommitChangesResponse {
+  // statements are the statements in the order run, with their values inlined.
+  repeated string statements = 1;
+  // rows_affected is zero when validate_only is set.
+  uint64 rows_affected = 2;
+  // dependents lists the tables a cascade touched with the rows actually deleted from each.
+  repeated DependentRows dependents = 3;
+}
+
+message PreviewDeleteRequest {
+  string connection_id = 1;
+  string schema = 2;
+  string name = 3;
+  repeated RowKey keys = 4;
+}
+
+message PreviewDeleteResponse {
+  repeated DependentRows dependents = 1;
+  uint64 total_rows = 2;
+}
+
+message BeginImportRequest {
+  string connection_id = 1;
+  string schema = 2;
+  string name = 3;
+  // columns names the table column each value of a row is for; the rest take their defaults.
+  repeated string columns = 4;
+}
+
+message BeginImportResponse {
+  string import_id = 1;
+}
+
+message ImportRowsRequest {
+  string connection_id = 1;
+  string import_id = 2;
+  // rows each hold one cell per column of the import.
+  repeated Row rows = 3;
+}
+
+message ImportRowsResponse {
+  // rows_inserted counts the import's rows so far.
+  uint64 rows_inserted = 1;
+}
+
+message CommitImportRequest {
+  string connection_id = 1;
+  string import_id = 2;
+}
+
+message CommitImportResponse {
+  uint64 rows_inserted = 1;
+}
+
+message CancelImportRequest {
+  string connection_id = 1;
+  string import_id = 2;
+}
+
+message CancelImportResponse {}
+
+message AlterTableRequest {
+  string connection_id = 1;
+  string schema = 2;
+  string name = 3;
+  repeated TableChange changes = 4;
+  // validate_only returns the statements and runs nothing (AIP-163).
+  bool validate_only = 5;
+}
+
+message AlterTableResponse {
+  // statements are the statements in the order run.
+  repeated string statements = 1;
+}
+
+message GetSequenceRequest {
+  string connection_id = 1;
+  string schema = 2;
+  string name = 3;
+}
+
+message GetSequenceResponse {
+  SequenceDetails sequence = 1;
+}
+
+message AlterSequenceRequest {
+  string connection_id = 1;
+  string schema = 2;
+  string name = 3;
+  SequenceChange change = 4;
+  // validate_only returns the statements and runs nothing (AIP-163).
+  bool validate_only = 5;
+}
+
+message AlterSequenceResponse {
+  repeated string statements = 1;
+}
+
+message CreateTableRequest {
+  string connection_id = 1;
+  string schema = 2;
+  string name = 3;
+  TableSpec table = 4;
+  // validate_only returns the statements and runs nothing (AIP-163).
+  bool validate_only = 5;
+}
+
+message CreateTableResponse {
+  repeated string statements = 1;
+}
+
+message DropTableRequest {
+  string connection_id = 1;
+  string schema = 2;
+  string name = 3;
+}
+
+message DropTableResponse {
+  repeated string statements = 1;
+}
+
+message CompareSchemasRequest {
+  SchemaRef source = 1;
+  SchemaRef target = 2;
+}
+
+message CompareSchemasResponse {
+  repeated SchemaDifference differences = 1;
+}
+
+message ApplySchemaChangesRequest {
+  SchemaRef target = 1;
+  repeated SchemaChange changes = 2;
+  // validate_only returns the statements and runs nothing (AIP-163).
+  bool validate_only = 3;
+}
+
+message ApplySchemaChangesResponse {
+  repeated string statements = 1;
+}
+
+message ListDatabaseToolsRequest {
+  // connection_id lists that connection's tools, fitted to its server; empty lists every engine's.
+  string connection_id = 1;
+}
+
+message ListDatabaseToolsResponse {
+  repeated DatabaseTool tools = 1;
+}
+
+message DumpDatabaseRequest {
+  string connection_id = 1;
+  // run_id is the client's, so CancelToolRun can name the run.
+  string run_id = 2;
+  string path = 3;
+  // overwrite replaces a file at path, which the OS save dialog has asked about.
+  bool overwrite = 4;
+  // schemas and tables narrow the dump; neither is the whole database.
+  repeated string schemas = 5;
+  repeated TableName tables = 6;
+  DumpContent content = 7;
+  // format is a DumpFormat.id, switches DumpSwitch ids turned on.
+  string format = 8;
+  repeated string switches = 9;
+  // extra_arguments are split as a shell splits words and run with no shell.
+  string extra_arguments = 10;
+}
+
+message DumpDatabaseResponse {
+  ToolRunEvent event = 1;
+}
+
+message RestoreDatabaseRequest {
+  string connection_id = 1;
+  string run_id = 2;
+  string path = 3;
+  // target_database is the new database's path or alias on the server, where DumpTraits.restore_new_database.
+  string target_database = 4;
+  string format = 5;
+  repeated string switches = 6;
+  string extra_arguments = 7;
+}
+
+message RestoreDatabaseResponse {
+  ToolRunEvent event = 1;
+}
+
+message CancelToolRunRequest {
+  string connection_id = 1;
+  string run_id = 2;
+}
+
+message CancelToolRunResponse {}
+
+message GenerateReadOnlyLoginScriptRequest {
+  string connection_id = 1;
+  string username = 2;
+  string password = 3;
+}
+
+message GenerateReadOnlyLoginScriptResponse {
+  string sql = 1;
+}
+
+// ListTnsAliasesRequest names the tnsnames.ora's directory as OracleTarget does.
+message ListTnsAliasesRequest {
+  string tns_admin = 1;
+  string wallet = 2;
+}
+
+message ListTnsAliasesResponse {
+  // path is the tnsnames.ora read.
+  string path = 1;
+  repeated TnsAlias aliases = 2;
+}
+
+enum ExplainMode {
+  EXPLAIN_MODE_UNSPECIFIED = 0;
+  EXPLAIN_MODE_PLAN = 1;
+  // EXPLAIN_MODE_ANALYZE executes the statement inside a transaction that is rolled back.
+  EXPLAIN_MODE_ANALYZE = 2;
+}
+
+message ExecuteQueryRequest {
+  string connection_id = 1;
+  // console_id names the query tab's console, opened on its first run.
+  string console_id = 2;
+  // query_id is chosen by the client so the query can be cancelled while it streams.
+  string query_id = 3;
+  string sql = 4;
+  // cursor runs only the statement at this character offset of sql, or the one before it; unset runs every statement.
+  uint32 cursor = 5;
+  ExplainMode explain = 6;
+  // max_rows caps each result set's returned rows: zero is Settings.max_query_rows, which caps it too.
+  uint32 max_rows = 7;
+}
+
+message ExecuteQueryResponse {
+  oneof event {
+    StatementStarted started = 1;
+    ResultColumns columns = 2;
+    RowBatch rows = 3;
+    StatementDone done = 4;
+    StatementFailed failed = 5;
+    QueryDone finished = 6;
+    ResultDone result_done = 7;
+  }
+}
+
+message CancelQueryRequest {
+  string connection_id = 1;
+  string query_id = 2;
+}
+
+message CancelQueryResponse {}
+
+// Console is one database connection a query tab holds from its first run until it closes.
+message Console {
+  // id is the query tab's, chosen by the client.
+  string id = 1;
+  TransactionState transaction = 2;
+}
+
+message ListConsolesRequest {
+  string connection_id = 1;
+}
+
+message ListConsolesResponse {
+  repeated Console consoles = 1;
+}
+
+message CommitTransactionRequest {
+  string connection_id = 1;
+  string console_id = 2;
+}
+
+message CommitTransactionResponse {
+  TransactionState transaction = 1;
+}
+
+message RollbackTransactionRequest {
+  string connection_id = 1;
+  string console_id = 2;
+}
+
+message RollbackTransactionResponse {
+  TransactionState transaction = 1;
+}
+
+message CloseConsoleRequest {
+  string connection_id = 1;
+  string console_id = 2;
+}
+
+message CloseConsoleResponse {}
+
+message ListActivityRequest {
+  string connection_id = 1;
+}
+
+message ListActivityResponse {
+  repeated BackendActivity backends = 1;
+  // read_time is when the sessions were read, on the clock their times are on: unset where the engine reads none.
+  google.protobuf.Timestamp read_time = 2;
+}
+
+message CancelBackendRequest {
+  string connection_id = 1;
+  int64 pid = 2;
+  // serial is the session's BackendActivity.serial.
+  int64 serial = 3;
+  // query_id is the session's BackendActivity.query_id.
+  string query_id = 4;
+  // state_change_time is the session's BackendActivity.state_change_time, on PostgreSQL: a session whose state
+  // changed since is not signalled, since through a pooler its server connection may by then serve another client.
+  google.protobuf.Timestamp state_change_time = 5;
+  // terminate ends the session, which CAPABILITY_TERMINATE_SESSION needs; otherwise its statement is cancelled,
+  // which CAPABILITY_CANCEL_QUERY needs.
+  bool terminate = 6;
+}
+
+message CancelBackendResponse {}

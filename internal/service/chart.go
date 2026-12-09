@@ -1,0 +1,147 @@
+package service
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+
+	"connectrpc.com/connect/v2"
+	"google.golang.org/protobuf/proto"
+
+	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
+	"github.com/MicahParks/dbselect/gen/dbselect/v1/dbselectv1connect"
+	"github.com/MicahParks/dbselect/internal/chart"
+	"github.com/MicahParks/dbselect/internal/config"
+	"github.com/MicahParks/dbselect/internal/engine"
+)
+
+// ChartService keeps charts, saved and not, and runs one for a browser to draw.
+type ChartService struct {
+	store  *config.Store
+	charts *chart.Store
+	l      *slog.Logger
+}
+
+var _ dbselectv1connect.ChartServiceHandler = (*ChartService)(nil)
+
+func NewChart(store *config.Store, charts *chart.Store, l *slog.Logger) *ChartService {
+	return &ChartService{store: store, charts: charts, l: l}
+}
+
+func (s *ChartService) ListCharts(_ context.Context, _ *dbselectv1.ListChartsRequest) (*dbselectv1.ListChartsResponse, error) {
+	charts := s.charts.List()
+	out := make([]*dbselectv1.Chart, len(charts))
+	for i, c := range charts {
+		out[i] = chartProto(c)
+	}
+	return dbselectv1.ListChartsResponse_builder{Charts: out}.Build(), nil
+}
+
+func (s *ChartService) GetChart(_ context.Context, req *dbselectv1.GetChartRequest) (*dbselectv1.GetChartResponse, error) {
+	c, ok := s.charts.Get(req.GetId())
+	if !ok {
+		return nil, errNoChart()
+	}
+	return dbselectv1.GetChartResponse_builder{Chart: chartProto(c)}.Build(), nil
+}
+
+func (s *ChartService) CreateChart(ctx context.Context, req *dbselectv1.CreateChartRequest) (*dbselectv1.CreateChartResponse, error) {
+	c, err := s.charts.Create(chartConfig(req.GetChart()), req.GetChart().GetSaved())
+	if err != nil {
+		return nil, saveError(ctx, s.l, s.store, err)
+	}
+	s.l.InfoContext(ctx, "chart created",
+		"chart", c.ID,
+		"connection", c.Connection,
+		"saved", c.Saved,
+	)
+	return dbselectv1.CreateChartResponse_builder{Chart: chartProto(c)}.Build(), nil
+}
+
+func (s *ChartService) UpdateChart(ctx context.Context, req *dbselectv1.UpdateChartRequest) (*dbselectv1.UpdateChartResponse, error) {
+	c, err := s.charts.Update(chartConfig(req.GetChart()), req.GetChart().GetSaved())
+	if errors.Is(err, chart.ErrNotFound) {
+		return nil, errNoChart()
+	}
+	if err != nil {
+		return nil, saveError(ctx, s.l, s.store, err)
+	}
+	s.l.InfoContext(ctx, "chart updated",
+		"chart", c.ID,
+		"saved", c.Saved,
+	)
+	return dbselectv1.UpdateChartResponse_builder{Chart: chartProto(c)}.Build(), nil
+}
+
+func (s *ChartService) DeleteChart(ctx context.Context, req *dbselectv1.DeleteChartRequest) (*dbselectv1.DeleteChartResponse, error) {
+	err := s.charts.Delete(req.GetId())
+	if errors.Is(err, chart.ErrNotFound) {
+		return nil, errNoChart()
+	}
+	if err != nil {
+		return nil, saveError(ctx, s.l, s.store, err)
+	}
+	s.l.InfoContext(ctx, "chart deleted",
+		"chart", req.GetId(),
+	)
+	return &dbselectv1.DeleteChartResponse{}, nil
+}
+
+// RunChart runs a chart's statement as a read-only query. An AI client may have written it, and it runs on the
+// customer's own connection, which may write: the engine's refusal is what stands between the two.
+func (s *ChartService) RunChart(ctx context.Context, req *dbselectv1.RunChartRequest) (*dbselectv1.RunChartResponse, error) {
+	conn, err := openConn(ctx, req.GetConnectionId())
+	if err != nil {
+		return nil, err
+	}
+	c, ok := s.charts.Get(req.GetId())
+	if !ok {
+		return nil, errNoChart()
+	}
+	if conn.SavedName != c.Connection {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Sprintf("the chart is of the saved connection %q, which this connection was not opened from", c.Connection))
+	}
+	ctx, cancel := queryContext(ctx, s.store)
+	defer cancel()
+
+	result := &dbselectv1.ResultSet{}
+	b := dbselectv1.RunChartResponse_builder{Result: result}
+	var refused *dbselectv1.QueryError
+	err = engine.Run(ctx, conn.DB, engine.ChartParams(conn.DB, c.SQL, s.store.Config().MaxQueryRows), func(event *dbselectv1.ExecuteQueryResponse) error {
+		switch {
+		case event.HasColumns():
+			if event.GetColumns().GetResult() > 0 {
+				return engine.ErrManyResultSets
+			}
+			result.SetColumns(event.GetColumns().GetColumns())
+		case event.HasRows():
+			result.SetRows(append(result.GetRows(), event.GetRows().GetRows()...))
+		case event.HasDone():
+			done := event.GetDone()
+			b.RowCount = proto.Uint64(done.GetRowCount())
+			b.Truncated = proto.Bool(done.GetTruncated())
+			b.DurationMs = proto.Uint64(done.GetDurationMillis())
+		case event.HasFailed():
+			refused = event.GetFailed().GetError()
+		}
+		return nil
+	})
+	switch {
+	case errors.Is(err, engine.ErrManyStatements):
+		return nil, connect.NewError(connect.CodeInvalidArgument, "a chart draws the result of one statement, and its SQL holds more")
+	case errors.Is(err, engine.ErrManyResultSets):
+		return nil, connect.NewError(connect.CodeInvalidArgument, err.Error())
+	case err != nil:
+		return nil, rpcError(conn.DB, err)
+	case errors.Is(ctx.Err(), context.DeadlineExceeded):
+		return nil, connect.NewError(connect.CodeDeadlineExceeded, "the chart's statement ran past the query timeout")
+	case refused != nil:
+		return nil, refusedError(refused)
+	}
+	return b.Build(), nil
+}
+
+func errNoChart() *connect.Error {
+	return connect.NewError(connect.CodeNotFound, "no such chart: it may have been deleted, or made before dbSelect last started and never saved")
+}

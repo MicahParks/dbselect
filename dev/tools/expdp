@@ -1,0 +1,2 @@
+#!/usr/bin/env bash
+exec "$(dirname "$0")/.shim" gvenzl/oracle-free:23-full-faststart /opt/oracle/product/26ai/dbhomeFree/bin/expdp "$@"

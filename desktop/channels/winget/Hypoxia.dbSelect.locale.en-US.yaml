@@ -1,0 +1,33 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.28.0.schema.json
+
+PackageIdentifier: Hypoxia.dbSelect
+PackageVersion: "{{version}}"
+PackageLocale: en-US
+Publisher: Hypoxia, LLC
+PublisherUrl: https://dbselect.app
+PublisherSupportUrl: https://dbselect.app/support
+PrivacyUrl: https://dbselect.app/privacy
+Author: Hypoxia, LLC
+PackageName: dbSelect
+PackageUrl: https://dbselect.app
+License: (PolyForm-Noncommercial-1.0.0 OR LicenseRef-PolyForm-Free-Trial-1.0.0 OR LicenseRef-Hypoxia-Commercial-1.0.0) AND LicenseRef-Hypoxia-Builds-1.0.0
+LicenseUrl: https://dbselect.app/docs/license
+Copyright: Copyright Hypoxia, LLC
+ShortDescription: A database client with charts, dashboards, and an MCP server for AI clients.
+Description: dbSelect is a desktop database client for PostgreSQL, MySQL, MariaDB, SQLite, SQL Server, Oracle, and more, with charts, dashboards, and an MCP server that lets AI clients query the connections you allow.
+Moniker: dbselect
+Tags:
+  - database
+  - database-client
+  - sql
+  - postgresql
+  - mysql
+  - mariadb
+  - sqlite
+  - sql-server
+  - oracle
+  - mongodb
+  - redis
+  - mcp
+ManifestType: defaultLocale
+ManifestVersion: 1.28.0

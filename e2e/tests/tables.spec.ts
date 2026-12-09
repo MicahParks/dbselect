@@ -1,0 +1,385 @@
+import { expect, test, type Page } from "@playwright/test";
+
+import {
+  browseCustomers,
+  cascadeRoundTrip,
+  connect,
+  discardPending,
+  dropTable,
+  editRoundTrip,
+  importRoundTrip,
+  insertRoundTrip,
+  openTable,
+  pendingBar,
+  stageEdit,
+  structureRoundTrip,
+  toast,
+} from "./helpers";
+
+test.beforeEach(async ({ page }) => {
+  await connect(page);
+});
+
+test("browses table rows with paging and a WHERE box", async ({ page }) => {
+  await browseCustomers(page, "e2e", "customers");
+});
+
+test("inserts into a table without a key, and changes and deletes none of its rows", async ({
+  page,
+}) => {
+  await insertRoundTrip(page, "e2e", "unkeyed");
+});
+
+test("keeps the rows toolbar's controls apart: the condition box in the bar, on a row of its own in a narrower window, and what a phone has no room for under More", async ({
+  page,
+}) => {
+  await openTable(page, "e2e", "customers");
+  const bar = page.getByRole("toolbar", { name: "Rows" });
+  const where = page.getByRole("textbox", { name: "WHERE clause" });
+  const controls = [
+    where,
+    ...["Apply", "Refresh rows", "Export", "Import", "Insert", "Delete"].map((name) =>
+      page.getByRole("button", { name, exact: true }),
+    ),
+  ];
+  for (const width of [1280, 1056]) {
+    await page.setViewportSize({ width, height: 800 });
+    // The bar is fitted after the window is: the box is in it only where the pane holds both in one row.
+    await expect(bar.getByRole("textbox", { name: "WHERE clause" })).toHaveCount(
+      width === 1280 ? 1 : 0,
+    );
+    await expect(where).toBeVisible();
+    const boxes = [];
+    for (const control of controls) {
+      const box = await control.boundingBox();
+      expect(box).not.toBeNull();
+      boxes.push(box!);
+    }
+    for (const [i, a] of boxes.entries()) {
+      expect(a.x + a.width, `control ${i} at ${width}`).toBeLessThanOrEqual(width);
+      for (const b of boxes.slice(i + 1)) {
+        const apart =
+          a.x + a.width <= b.x ||
+          b.x + b.width <= a.x ||
+          a.y + a.height <= b.y ||
+          b.y + b.height <= a.y;
+        expect(apart, `control ${i} at ${width}`).toBe(true);
+      }
+    }
+  }
+
+  // A phone keeps the condition box, Insert, and Delete in sight, and the rest one tap away.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.getByRole("button", { name: "Import", exact: true })).toHaveCount(0);
+  await expect(where).toBeVisible();
+  for (const name of ["Insert", "Delete"]) {
+    await expect(bar.getByRole("button", { name, exact: true })).toBeVisible();
+  }
+  await bar.getByRole("button", { name: "More" }).click();
+  for (const name of ["Refresh rows", "Export", "Import"]) {
+    await expect(page.getByRole("menuitem", { name })).toBeVisible();
+  }
+});
+
+test("says that a filter matches nothing, and that a condition was refused, each with its way back", async ({
+  page,
+}) => {
+  await openTable(page, "e2e", "customers");
+  const where = page.getByRole("textbox", { name: "WHERE clause" });
+  await where.fill("id < 0");
+  await where.press("Enter");
+  await expect(page.getByRole("heading", { name: "No rows match" })).toBeVisible();
+
+  // The database's own words, where the rows would be, and the way back to them.
+  await where.fill("no_such_column = 1");
+  await where.press("Enter");
+  const failure = page.getByRole("alert").filter({ hasText: "Rows could not be loaded" });
+  await expect(failure).toContainText("no_such_column");
+  await failure.getByRole("button", { name: "Clear filters" }).click();
+  await expect(page.getByText("customer_001")).toBeVisible();
+  await expect(where).toHaveValue("");
+});
+
+// Nothing here is committed, so the customers the other tests read stay as they are.
+test("reads a row a column a line in the cell viewer, and reaches the row's menu from it", async ({
+  page,
+}) => {
+  await openTable(page, "e2e", "customers");
+  await page.getByText("customer_001", { exact: true }).click();
+  const drawer = page.locator("wa-drawer.cell-viewer");
+  const row = drawer.getByRole("listbox", { name: "This row" });
+  await expect(row.getByRole("option", { selected: true })).toContainText("customer_001");
+  await row.getByRole("option", { name: /^id\b/ }).click();
+  await expect(drawer.locator("pre")).toHaveText("1");
+
+  // What a right click offers is here too, for a hand that has none.
+  await drawer.getByRole("button", { name: "More" }).click();
+  await page.getByRole("menuitem", { name: "Delete row" }).click();
+  await expect(drawer).not.toBeVisible();
+  const bar = pendingBar(page);
+  await expect(bar.getByText("1 row deleted")).toBeVisible();
+  await discardPending(page, bar);
+});
+
+test("opens a query on a table from its menu", async ({ page }) => {
+  await openTable(page, "e2e", "customers");
+  await page.getByRole("button", { name: "Table actions" }).click();
+  await page.getByRole("menuitem", { name: "Query this table" }).click();
+  await expect(page.getByRole("textbox", { name: "SQL editor" })).toHaveText(
+    'SELECT * FROM "e2e"."customers"',
+  );
+});
+
+test("sorts by a column header", async ({ page }) => {
+  await openTable(page, "e2e", "customers");
+  await expect(page.getByText("customer_001")).toBeVisible();
+  const header = page.getByRole("columnheader", { name: /^name/ });
+  await header.click();
+  await expect(page.getByText("customer_001")).toBeVisible();
+  await header.click();
+  await expect(page.getByText("customer_120")).toBeVisible();
+  await expect(page.getByText("customer_001")).not.toBeVisible();
+});
+
+/** clippedCells are the structure grids' cells whose box cuts their text, each by its grid's label and its text. */
+const clippedCells = (page: Page) =>
+  page
+    .locator("wa-data-grid.meta-grid")
+    .evaluateAll((grids) =>
+      grids.flatMap((grid) =>
+        [...(grid.shadowRoot?.querySelectorAll<HTMLElement>('[part~="cell"]') ?? [])]
+          .filter(
+            (cell) =>
+              cell.scrollHeight > cell.clientHeight + 1 || cell.scrollWidth > cell.clientWidth + 1,
+          )
+          .map((cell) => `${(grid as HTMLElement & { label: string }).label}: ${cell.textContent}`),
+      ),
+    );
+
+test("shows the structure tab", async ({ page }) => {
+  await openTable(page, "e2e", "customers");
+  await page.getByRole("tab", { name: "Structure" }).click();
+  await expect(page.getByRole("heading", { name: /Columns/ })).toBeVisible();
+  // The definition holds the default too: the listing's cell is the one meant.
+  await expect(
+    page
+      .getByRole("grid", { name: "Columns" })
+      .getByText("nextval('e2e.customers_id_seq'::regclass)"),
+  ).toBeVisible();
+  await expect(page.getByText("customers_pkey").first()).toBeVisible();
+  await expect(page.getByText("primary key", { exact: true })).toBeVisible();
+  await expect(page.getByText(/CREATE TABLE "e2e"."customers"/)).toBeVisible();
+
+  // A row grows to its wrapped text, so a long definition reads whole.
+  const indexes = page.getByRole("grid", { name: "Indexes" });
+  for (const width of [1600, 900]) {
+    await page.setViewportSize({ width, height: 800 });
+    await expect.poll(() => clippedCells(page), { message: `at ${width}` }).toEqual([]);
+  }
+  const line = await indexes.getByRole("row").first().boundingBox();
+  const wrapped = await indexes
+    .getByRole("row")
+    .filter({ hasText: "customers_pkey" })
+    .boundingBox();
+  expect(wrapped!.height).toBeGreaterThan(line!.height * 1.5);
+});
+
+test("filters the catalog", async ({ page }) => {
+  const nav = page.getByRole("navigation", { name: "Database catalog" });
+  await expect(nav.getByText("e2e", { exact: true })).toBeVisible();
+  // The query tab's editor takes focus as it mounts: text typed before then lands in it.
+  await expect(page.getByRole("textbox", { name: "SQL editor" })).toBeFocused();
+  const filter = page.getByPlaceholder("Filter…");
+  await filter.fill("cust");
+  await expect(nav.getByText("customers", { exact: true }).first()).toBeVisible();
+  await expect(nav.getByText("scratch", { exact: true })).not.toBeVisible();
+  await filter.fill("no-such-table");
+  await expect(nav.getByText("Nothing matches.")).toBeVisible();
+});
+
+test("stages edits, a new row, and a deletion, and commits them", async ({ page }) => {
+  await editRoundTrip(page, "e2e", "editable");
+});
+
+// Nothing here is committed, so the customers the other tests read stay as they are.
+test("keeps pending changes across tabs, and takes them back", async ({ page }) => {
+  await openTable(page, "e2e", "customers");
+  const bar = pendingBar(page);
+  await stageEdit(page, "customer_001", "renamed");
+  await page.getByText("customer_002", { exact: true }).click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Delete row" }).click();
+  await expect(bar.getByText("2 pending changes", { exact: true })).toBeVisible();
+  await expect(bar.getByText("1 row edited · 1 row deleted")).toBeVisible();
+
+  const tabs = page.getByRole("navigation", { name: "Open tabs" });
+  await openTable(page, "e2e", "editable");
+  await expect(bar).not.toBeVisible();
+  await tabs.getByRole("link", { name: "e2e.customers 2 pending changes" }).click();
+  await expect(page.getByText("renamed", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Next page" }).click();
+  await expect(page.getByText("customer_026")).toBeVisible();
+  await expect(bar.getByText("2 pending changes", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Previous page" }).click();
+
+  await page.getByText("customer_002", { exact: true }).click({ button: "right" });
+  await expect(page.getByRole("menuitem", { name: "Edit value…" })).not.toBeVisible();
+  await page.getByRole("menuitem", { name: "Keep row" }).click();
+  await expect(bar.getByText("1 pending change", { exact: true })).toBeVisible();
+
+  await tabs.getByRole("button", { name: "Close e2e.customers" }).click();
+  const dialog = page.locator("wa-dialog[open]");
+  await expect(dialog.getByText("1 pending change of this table will be lost.")).toBeVisible();
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+
+  await discardPending(page, bar);
+  await expect(page.getByText("customer_001", { exact: true })).toBeVisible();
+  await expect(tabs.getByRole("link", { name: "e2e.customers", exact: true })).toBeVisible();
+});
+
+test("commits the deletion of a referenced row with its dependents after a preview", async ({
+  page,
+}) => {
+  await cascadeRoundTrip(page, "e2e", "editable", "dependents", 3);
+  await expect(toast(page, "Committed 1 pending change: 3 rows across 2 tables")).toBeVisible();
+});
+
+test("imports a CSV file, and keeps nothing of one the database refuses", async ({ page }) => {
+  await importRoundTrip(page, "e2e", "imports");
+});
+
+test("imports JSON, an object per line, with a column chosen by hand", async ({ page }) => {
+  await openTable(page, "e2e", "imports");
+  await page.getByRole("button", { name: "Import", exact: true }).click();
+  const dialog = page.locator("wa-dialog[open]");
+  await dialog.locator("wa-file-input input[type=file]").setInputFiles({
+    name: "rows.jsonl",
+    mimeType: "application/json",
+    buffer: Buffer.from('{"name": "json-a", "qty": 7}\n{"name": "json-b", "qty": null}\n'),
+  });
+  // Nothing of the table is named name: the import waits for a column.
+  await expect(dialog.getByRole("button", { name: "Import", exact: true })).toBeEnabled();
+  const target = dialog.getByRole("combobox", { name: "name", exact: true });
+  await expect(target).toHaveValue("Leave out");
+  await target.click();
+  await page.getByRole("option", { name: "label", exact: true }).click();
+  await expect(dialog.getByRole("cell", { name: "json-a" }).last()).toBeVisible();
+  await dialog.getByRole("button", { name: "Import", exact: true }).click();
+  await expect(toast(page, "Imported 2 rows")).toBeVisible();
+  await expect(page.getByText("json-a")).toBeVisible();
+});
+
+test("edits a JSON value in the editor, which refuses what is not JSON", async ({ page }) => {
+  await openTable(page, "e2e", "documents");
+  const row = page.getByRole("row").filter({ hasText: "to-edit" });
+  await row.getByText("9007199254740993").click();
+  const drawer = page.locator("wa-drawer.cell-viewer");
+  const value = drawer.getByRole("textbox", { name: "doc" });
+  // Read, the value is laid out, and its id keeps the digits a double would round.
+  await expect(value).toHaveAttribute("aria-readonly", "true");
+  await expect(drawer.locator(".cm-line")).toHaveCount(7);
+  await expect(value).toContainText('"id": 9007199254740993,');
+
+  // An edit starts from the text as the database holds it.
+  await drawer.getByRole("button", { name: "Edit" }).click();
+  await expect(value).toHaveText('{"id": 9007199254740993, "tags": ["a", "b"]}');
+  const save = drawer.getByRole("button", { name: "Save" });
+  await value.click();
+  await page.keyboard.press("ControlOrMeta+End");
+  await page.keyboard.press("Backspace");
+  await expect(drawer.getByText('Line 1, column 44: Expected "," or "}".')).toBeVisible();
+  await expect(drawer.locator(".cm-error-mark")).toBeVisible();
+  await expect(save).toBeDisabled();
+  await expect(drawer.getByRole("button", { name: "Format" })).toBeDisabled();
+
+  await page.keyboard.insertText(', "price": 1.10}');
+  await expect(drawer.getByText(/^Line \d+, column/)).toHaveCount(0);
+  await drawer.getByRole("button", { name: "Format" }).click();
+  await expect(drawer.locator(".cm-line")).toHaveCount(8);
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(drawer.locator(".cm-line")).toHaveCount(1);
+  await drawer.getByRole("button", { name: "Compact" }).click();
+  await expect(value).toHaveText('{"id":9007199254740993,"tags":["a","b"],"price":1.10}');
+  await save.click();
+
+  const bar = pendingBar(page);
+  await bar.getByRole("button", { name: "SQL" }).click();
+  await expect(bar.getByLabel("Statements of the pending changes")).toContainText(
+    `'{"id":9007199254740993,"tags":["a","b"],"price":1.10}'`,
+  );
+  await bar.getByRole("button", { name: "Commit", exact: true }).click();
+  await expect(toast(page, "Committed 1 pending change")).toBeVisible();
+  await expect(
+    row.getByText('{"id": 9007199254740993, "tags": ["a", "b"], "price": 1.10}'),
+  ).toBeVisible();
+});
+
+// Nothing here is committed: the row is the one the other specs read.
+test("offers a text column's JSON in the editor, and a new row's", async ({ page }) => {
+  await openTable(page, "e2e", "documents");
+  await page.getByText('{"kind":"note","n":[1,2]}', { exact: true }).click();
+  const drawer = page.locator("wa-drawer.cell-viewer");
+  const json = drawer.getByRole("switch", { name: "JSON" });
+  await expect(json).toBeChecked();
+  await expect(drawer.getByRole("textbox", { name: "body" })).toContainText('"kind": "note",');
+  await json.press("Space");
+  await expect(drawer.locator("pre")).toHaveText('{"kind":"note","n":[1,2]}');
+  await expect(drawer.getByRole("button", { name: "Format" })).toHaveCount(0);
+
+  // Another cell starts from what its own value holds: words are no JSON.
+  await drawer.getByRole("button", { name: "Previous row" }).click();
+  await expect(drawer.locator("pre")).toHaveText("plain words");
+  await expect(json).not.toBeChecked();
+  await drawer.getByRole("button", { name: "Next row" }).click();
+  await expect(json).toBeChecked();
+  await page.keyboard.press("Escape");
+
+  await page.getByRole("button", { name: "Insert", exact: true }).click();
+  const insert = page.locator("wa-drawer").filter({ hasText: "Insert into e2e.documents" });
+  await insert.locator("wa-textarea").first().getByRole("textbox").fill("made");
+  await insert.getByRole("combobox", { name: "How doc is filled" }).click();
+  await page.getByRole("option", { name: "Value", exact: true }).click();
+  const add = insert.getByRole("button", { name: "Insert row" });
+  await expect(insert.getByText("Line 1, column 1: Expected a value.")).toBeVisible();
+  await expect(add).toBeDisabled();
+  await insert.getByRole("textbox", { name: "doc value" }).click();
+  await page.keyboard.insertText('{"n": [1, 2');
+  await expect(insert.getByText('Line 1, column 12: Expected "," or "]".')).toBeVisible();
+  await page.keyboard.insertText("]}");
+  await add.click();
+  const bar = pendingBar(page);
+  await bar.getByRole("button", { name: "SQL" }).click();
+  await expect(bar.getByLabel("Statements of the pending changes")).toContainText(
+    `VALUES ('made', '{"n": [1, 2]}', NULL)`,
+  );
+});
+
+test("changes a table's structure, renames it, and drops it", async ({ page }) => {
+  await structureRoundTrip(page, "e2e", "shaped", { type: "text", rollsBack: true, alters: true });
+});
+
+test("creates a table from the catalog, with its statement shown", async ({ page }) => {
+  await page.getByRole("button", { name: "New table" }).click();
+  const dialog = page.locator("wa-dialog[open]");
+  const create = dialog.getByRole("button", { name: "Create table" });
+  await expect(create).toBeDisabled();
+  await dialog.getByRole("combobox", { name: "Schema" }).click();
+  await page.getByRole("option", { name: "e2e", exact: true }).click();
+  await dialog.getByRole("textbox", { name: "Table name" }).fill("made");
+  await dialog.getByRole("button", { name: "Add column" }).click();
+  await dialog.getByRole("textbox", { name: "Name of column 2" }).fill("label");
+  await dialog.getByRole("textbox", { name: "Type of column 2" }).fill("text");
+  await dialog.getByRole("textbox", { name: "Default of column 2" }).fill("'new'");
+  const statement = dialog.getByLabel("Statement");
+  await expect(statement).toContainText('CREATE TABLE "e2e"."made"');
+  await expect(statement).toContainText("\"label\" text DEFAULT 'new'");
+  await expect(statement).toContainText('PRIMARY KEY ("id")');
+  await create.click();
+  await expect(toast(page, "Created e2e.made")).toBeVisible();
+  await page.waitForURL(/\/t\/e2e\/made$/);
+  await page.getByRole("tab", { name: "Structure" }).click();
+  await expect(
+    page.getByRole("grid", { name: "Columns" }).getByText("label", { exact: true }),
+  ).toBeVisible();
+
+  await dropTable(page, "e2e", "made");
+});

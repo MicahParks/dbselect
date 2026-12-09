@@ -1,0 +1,34 @@
+edition = "2024";
+
+package dbselect.v1;
+
+import "google/protobuf/duration.proto";
+
+// Settings is every key of the config file but its connections, its charts, and its license, in the settings
+// pages' order. Each applies as it is saved, but for session_sweep_interval, read when the app starts.
+message Settings {
+  uint32 default_page_size = 1;
+  uint32 max_page_size = 2;
+  uint32 max_query_rows = 3;
+  // exact_count_threshold is the row estimate below which a table is counted exactly.
+  uint64 exact_count_threshold = 4;
+  // pool_size caps the server connections one open connection holds, besides its query tabs' consoles.
+  int32 pool_size = 5;
+  google.protobuf.Duration connect_timeout = 6;
+  // query_timeout bounds catalog, browse, and edit requests. A query in the editor runs until it is cancelled.
+  google.protobuf.Duration query_timeout = 7;
+  // transaction_idle_timeout rolls back a query tab's transaction that has had no request for that long.
+  google.protobuf.Duration transaction_idle_timeout = 8;
+  google.protobuf.Duration session_idle_timeout = 9;
+  google.protobuf.Duration session_sweep_interval = 10;
+  google.protobuf.Duration shutdown_timeout = 11;
+  // tool_paths names a database tool by its full path, over the search: "pg_dump" to its path.
+  map<string, string> tool_paths = 12;
+  // mcp_enabled serves the MCP server at mcp_listen_addr, whose host is this machine's own.
+  bool mcp_enabled = 13;
+  string mcp_listen_addr = 14;
+  // mcp_auth refuses an MCP request without the MCP token.
+  bool mcp_auth = 15;
+  // mcp_dump_folder is where the MCP dump tool writes; empty refuses the tool.
+  string mcp_dump_folder = 16;
+}

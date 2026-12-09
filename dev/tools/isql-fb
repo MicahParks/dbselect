@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# Firebird's isql, by Debian's name for it: the Firebird suite drops the database its restore made.
+exec "$(dirname "$0")/.shim" firebirdsql/firebird:5 /opt/firebird/bin/isql "$@"

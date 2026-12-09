@@ -1,0 +1,58 @@
+edition = "2024";
+
+package dbselect.v1;
+
+import "dbselect/v1/dashboard.proto";
+
+// DashboardService keeps dashboards: the ones saved in the config file, and the ones in memory that an AI client made.
+service DashboardService {
+  // ListDashboards returns every dashboard, the unsaved first with the newest leading. It does not count as use
+  // of a browser's session, so a screen may poll it.
+  rpc ListDashboards(ListDashboardsRequest) returns (ListDashboardsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc GetDashboard(GetDashboardRequest) returns (GetDashboardResponse);
+  // CreateDashboard makes a dashboard. A saved one saves the unsaved charts it holds in the same write.
+  rpc CreateDashboard(CreateDashboardRequest) returns (CreateDashboardResponse);
+  // UpdateDashboard replaces the dashboard with the same id. An unsaved dashboard may become saved, never the
+  // reverse; a saved one saves the unsaved charts it holds in the same write.
+  rpc UpdateDashboard(UpdateDashboardRequest) returns (UpdateDashboardResponse);
+  // DeleteDashboard removes the dashboard, never its charts.
+  rpc DeleteDashboard(DeleteDashboardRequest) returns (DeleteDashboardResponse);
+}
+
+message ListDashboardsRequest {}
+
+message ListDashboardsResponse {
+  repeated Dashboard dashboards = 1;
+}
+
+message GetDashboardRequest {
+  string id = 1;
+}
+
+message GetDashboardResponse {
+  Dashboard dashboard = 1;
+}
+
+message CreateDashboardRequest {
+  Dashboard dashboard = 1;
+}
+
+message CreateDashboardResponse {
+  Dashboard dashboard = 1;
+}
+
+message UpdateDashboardRequest {
+  Dashboard dashboard = 1;
+}
+
+message UpdateDashboardResponse {
+  Dashboard dashboard = 1;
+}
+
+message DeleteDashboardRequest {
+  string id = 1;
+}
+
+message DeleteDashboardResponse {}

@@ -1,0 +1,193 @@
+package sqlserver
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"strings"
+
+	"google.golang.org/protobuf/proto"
+
+	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
+	"github.com/MicahParks/dbselect/internal/engine"
+	"github.com/MicahParks/dbselect/internal/engine/sqlsplit"
+)
+
+var (
+	_ engine.CommentAlterer  = (*DB)(nil)
+	_ engine.ViewAlterer     = (*DB)(nil)
+	_ engine.TriggerAlterer  = (*DB)(nil)
+	_ engine.TriggerDisabler = (*DB)(nil)
+	_ engine.SequenceAlterer = (*DB)(nil)
+	_ engine.ViewCreator     = (*DB)(nil)
+	_ engine.SequenceCreator = (*DB)(nil)
+)
+
+func (*DB) AltersComments()   {}
+func (*DB) AltersViews()      {}
+func (*DB) AltersTriggers()   {}
+func (*DB) DisablesTriggers() {}
+
+// viewQuery is a view's query: its definition's text after the AS that ends the view's name, columns, and
+// options.
+func viewQuery(definition string) string {
+	_, query, found := sqlsplit.CutWord(definition, sqlsplit.TSQL, "AS")
+	if !found {
+		return ""
+	}
+	return strings.TrimSpace(query)
+}
+
+// objects are the Alterer's hooks for comments, a view's query, and triggers.
+func (d *DB) objects(ctx context.Context, a *engine.Alterer, schema, name string) {
+	rel := a.Rel
+	a.Syntax = sqlsplit.TSQL
+	lookup := func() (string, string, error) {
+		if _, view, ok := engine.Planned(ctx, schema, name); ok {
+			if view {
+				return "V", "", nil
+			}
+			return "U", "", nil
+		}
+		var objectType, definition string
+		err := d.db.QueryRowContext(ctx, "SELECT RTRIM(type), COALESCE(OBJECT_DEFINITION(object_id), '') FROM sys.objects WHERE object_id = OBJECT_ID(@p1)", rel).Scan(&objectType, &definition)
+		if errors.Is(err, sql.ErrNoRows) {
+			return "", "", fmt.Errorf("%w: %s.%s", engine.ErrRelationNotFound, schema, name)
+		}
+		return objectType, definition, err
+	}
+	a.Comment = func(column, comment string) ([]string, error) {
+		objectType, _, err := lookup()
+		if err != nil {
+			return nil, err
+		}
+		return []string{description(rel, schema, name, objectType == "V", column, comment)}, nil
+	}
+	a.ViewQuery = func(query string) ([]string, error) {
+		objectType, definition, err := lookup()
+		if err != nil {
+			return nil, err
+		}
+		if objectType != "V" {
+			return nil, errors.New("only a view's query can be replaced")
+		}
+		head, _, found := sqlsplit.CutWord(definition, sqlsplit.TSQL, "AS")
+		if !found {
+			return nil, errors.New("the view's definition has no AS")
+		}
+		// ALTER VIEW keeps the view's permissions, and its header names its columns and options.
+		if words := sqlsplit.Words(head, sqlsplit.TSQL, 3); len(words) < 3 || !strings.EqualFold(words[1], "OR") || !strings.EqualFold(words[2], "ALTER") {
+			before, after, _ := sqlsplit.CutWord(head, sqlsplit.TSQL, "CREATE")
+			head = before + "ALTER" + after
+		}
+		return []string{strings.TrimSpace(head) + " AS\n" + strings.TrimRight(strings.TrimSpace(query), ";")}, nil
+	}
+	a.DropTrigger = func(trigger string) string { return "DROP TRIGGER " + quote(schema, trigger) }
+	a.EnableTrigger = func(trigger string, enabled bool) string {
+		verb := "DISABLE"
+		if enabled {
+			verb = "ENABLE"
+		}
+		return verb + " TRIGGER " + quote(schema, trigger) + " ON " + rel
+	}
+}
+
+// description sets or drops the MS_Description extended property of a table, a view, or a column of either,
+// which is what SQL Server's tools show as its comment.
+func description(rel, schema, name string, view bool, column, comment string) string {
+	level1 := "TABLE"
+	if view {
+		level1 = "VIEW"
+	}
+	levels := "@level0type = N'SCHEMA', @level0name = " + nLiteral(schema) + ", @level1type = N'" + level1 + "', @level1name = " + nLiteral(name)
+	minor := "0"
+	if column != "" {
+		levels += ", @level2type = N'COLUMN', @level2name = " + nLiteral(column)
+		minor = "COLUMNPROPERTY(OBJECT_ID(" + nLiteral(rel) + "), " + nLiteral(column) + ", 'ColumnId')"
+	}
+	exists := "IF EXISTS (SELECT 1 FROM sys.extended_properties WHERE class = 1 AND major_id = OBJECT_ID(" + nLiteral(rel) + ") AND minor_id = " + minor + " AND name = N'MS_Description')"
+	if comment == "" {
+		return exists + "\n  EXEC sys.sp_dropextendedproperty @name = N'MS_Description', " + levels
+	}
+	value := "@value = " + nLiteral(comment) + ", "
+	return exists + "\n  EXEC sys.sp_updateextendedproperty @name = N'MS_Description', " + value + levels +
+		"\nELSE\n  EXEC sys.sp_addextendedproperty @name = N'MS_Description', " + value + levels
+}
+
+const sequenceSQL = `
+SELECT TYPE_NAME(s.user_type_id), CAST(s.start_value AS NVARCHAR(40)), CAST(s.increment AS NVARCHAR(40)),
+       CAST(s.minimum_value AS NVARCHAR(40)), CAST(s.maximum_value AS NVARCHAR(40)), s.is_cached,
+       COALESCE(CAST(s.cache_size AS NVARCHAR(40)), ''), s.is_cycling, COALESCE(CAST(s.last_used_value AS NVARCHAR(40)), '')
+FROM sys.sequences s
+WHERE s.object_id = OBJECT_ID(@p1)`
+
+func (d *DB) Sequence(ctx context.Context, schema, name string) (*dbselectv1.SequenceDetails, error) {
+	var dataType, start, increment, minValue, maxValue, cache, last string
+	var cached, cycle bool
+	err := d.db.QueryRowContext(ctx, sequenceSQL, quote(schema, name)).Scan(&dataType, &start, &increment, &minValue, &maxValue, &cached, &cache, &cycle, &last)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, fmt.Errorf("%w: %s.%s", engine.ErrSequenceNotFound, schema, name)
+	}
+	if err != nil {
+		return nil, fmt.Errorf("failed to read the sequence: %w", err)
+	}
+	// A cache of no size given is one the server sizes itself.
+	cacheClause := "NO CACHE"
+	switch {
+	case !cached:
+		cache = ""
+	case cache == "":
+		cache, cacheClause = "default", "CACHE"
+	default:
+		cacheClause = "CACHE " + cache
+	}
+	cycleClause := "NO CYCLE"
+	if cycle {
+		cycleClause = "CYCLE"
+	}
+	return dbselectv1.SequenceDetails_builder{
+		Schema:     proto.String(schema),
+		Name:       proto.String(name),
+		DataType:   proto.String(dataType),
+		StartValue: proto.String(start),
+		Increment:  proto.String(increment),
+		MinValue:   proto.String(minValue),
+		MaxValue:   proto.String(maxValue),
+		Cache:      proto.String(cache),
+		Cycle:      proto.Bool(cycle),
+		LastValue:  proto.String(last),
+		Definition: proto.String("CREATE SEQUENCE " + quote(schema, name) + " AS " + dataType +
+			"\n    START WITH " + start + " INCREMENT BY " + increment +
+			"\n    MINVALUE " + minValue + " MAXVALUE " + maxValue +
+			"\n    " + cacheClause + " " + cycleClause + ";\n"),
+	}.Build(), nil
+}
+
+func (d *DB) PlanSequence(_ context.Context, schema, name string, change *dbselectv1.SequenceChange) ([]engine.Statement, error) {
+	clauses, err := engine.SequenceClauses(change, engine.SequenceWordsSQL)
+	if err != nil {
+		return nil, err
+	}
+	return []engine.Statement{engine.DDL("ALTER SEQUENCE " + quote(schema, name) + " " + strings.Join(clauses, " "))}, nil
+}
+
+func (d *DB) PlanCreateView(schema, name, query string) ([]engine.Statement, error) {
+	return []engine.Statement{engine.DDL("CREATE VIEW " + quote(schema, name) + " AS\n" + query)}, nil
+}
+
+func (d *DB) PlanDropView(schema, name string) ([]engine.Statement, error) {
+	return []engine.Statement{engine.DDL("DROP VIEW " + quote(schema, name))}, nil
+}
+
+func (d *DB) PlanCreateSequence(schema, name string, s *dbselectv1.SequenceDetails) ([]engine.Statement, error) {
+	st, err := engine.CreateSequence(quote(schema, name), s, engine.SequenceWordsSQL, true)
+	if err != nil {
+		return nil, err
+	}
+	return []engine.Statement{st}, nil
+}
+
+func (d *DB) PlanDropSequence(schema, name string) ([]engine.Statement, error) {
+	return []engine.Statement{engine.DDL("DROP SEQUENCE " + quote(schema, name))}, nil
+}

@@ -1,0 +1,208 @@
+edition = "2024";
+
+package dbselect.v1;
+
+import "dbselect/v1/result.proto";
+
+enum RelationKind {
+  RELATION_KIND_UNSPECIFIED = 0;
+  RELATION_KIND_TABLE = 1;
+  RELATION_KIND_VIEW = 2;
+  RELATION_KIND_MATERIALIZED_VIEW = 3;
+  RELATION_KIND_FOREIGN_TABLE = 4;
+  RELATION_KIND_PARTITIONED_TABLE = 5;
+}
+
+// RowEdits is what CommitChanges may do to a relation's rows.
+enum RowEdits {
+  ROW_EDITS_UNSPECIFIED = 0;
+  // ROW_EDITS_NONE is a relation whose rows are not written: a view, or a table of an engine that edits none.
+  ROW_EDITS_NONE = 1;
+  // ROW_EDITS_INSERT adds rows and finds none again: a table without a row key, or ClickHouse's.
+  ROW_EDITS_INSERT = 2;
+  // ROW_EDITS_ALL adds rows, and changes and deletes them by row_key.
+  ROW_EDITS_ALL = 3;
+}
+
+enum RoutineKind {
+  ROUTINE_KIND_UNSPECIFIED = 0;
+  ROUTINE_KIND_FUNCTION = 1;
+  ROUTINE_KIND_PROCEDURE = 2;
+  ROUTINE_KIND_AGGREGATE = 3;
+  ROUTINE_KIND_WINDOW = 4;
+}
+
+enum ConstraintKind {
+  CONSTRAINT_KIND_UNSPECIFIED = 0;
+  CONSTRAINT_KIND_PRIMARY_KEY = 1;
+  CONSTRAINT_KIND_UNIQUE = 2;
+  CONSTRAINT_KIND_CHECK = 3;
+  CONSTRAINT_KIND_FOREIGN_KEY = 4;
+  CONSTRAINT_KIND_EXCLUSION = 5;
+}
+
+message Schema {
+  string name = 1;
+  // system is a schema of the database's own, which GetCatalogRequest.include_system lists.
+  bool system = 2;
+  repeated Relation relations = 3;
+  repeated Routine routines = 4;
+  repeated Sequence sequences = 5;
+  repeated EnumType enum_types = 6;
+  repeated Package packages = 7;
+}
+
+message Relation {
+  string name = 1;
+  RelationKind kind = 2;
+  string comment = 3;
+  // estimated_rows is the planner's estimate; negative when the relation has never been analyzed.
+  double estimated_rows = 4;
+  // columns are the column names in ordinal order, for editor completion.
+  repeated string columns = 5;
+}
+
+message Routine {
+  string name = 1;
+  RoutineKind kind = 2;
+  string arguments = 3;
+  string return_type = 4;
+  string language = 5;
+  string comment = 6;
+}
+
+// Package is a named group of routines, as Oracle's: listed, its source not shown.
+message Package {
+  string name = 1;
+  bool has_body = 2;
+  // valid is a package whose spec, and body where it has one, compiled.
+  bool valid = 3;
+  // routines are its spec's, an overload each.
+  repeated Routine routines = 4;
+}
+
+message Sequence {
+  string name = 1;
+  string data_type = 2;
+}
+
+message EnumType {
+  string name = 1;
+  repeated string labels = 2;
+}
+
+message RelationDetails {
+  string schema = 1;
+  string name = 2;
+  RelationKind kind = 3;
+  string comment = 4;
+  string owner = 5;
+  string tablespace = 6;
+  repeated ColumnDetails columns = 7;
+  // primary_key lists the primary key's columns in order.
+  repeated string primary_key = 8;
+  // row_key is the columns an edit finds a row by, empty when it cannot be edited; a GetRows row ends with each not in
+  // columns.
+  repeated string row_key = 9;
+  RowEdits row_edits = 10;
+  repeated Constraint constraints = 11;
+  repeated Index indexes = 12;
+  repeated Trigger triggers = 13;
+  // view_query is a view's query, the text TableChange.set_view_query replaces; empty where it cannot change.
+  string view_query = 14;
+  // definition is a CREATE statement assembled from the catalog, not a pg_dump.
+  string definition = 15;
+  // definition_deferred is a definition left out because reading it is slow: GetRelationDefinition reads it.
+  bool definition_deferred = 16;
+  // merges_rows is a table whose engine merges its rows after they are written, so GetRows' merged applies.
+  bool merges_rows = 17;
+  // partition_key, sorting_key, and ttl are the table's own, as the database writes them; empty where it has none.
+  string partition_key = 18;
+  string sorting_key = 19;
+  string ttl = 20;
+  // partitions are at most 1,000, the largest first.
+  repeated Partition partitions = 21;
+  bool partitions_truncated = 22;
+  uint64 size_bytes = 23;
+  uint64 total_size_bytes = 24;
+  double estimated_rows = 25;
+}
+
+// SequenceDetails is a sequence's settings. Numbers are decimal text: Oracle's reach 28 digits, SQL Server's 38.
+message SequenceDetails {
+  string schema = 1;
+  string name = 2;
+  string data_type = 3;
+  string start_value = 4;
+  string increment = 5;
+  string min_value = 6;
+  string max_value = 7;
+  // cache is how many values the database reserves ahead; "1" or empty is none.
+  string cache = 8;
+  bool cycle = 9;
+  // owned_by is the column the sequence belongs to, as schema.table.column; empty where none.
+  string owned_by = 10;
+  // definition is a CREATE SEQUENCE assembled from the catalog.
+  string definition = 11;
+  // last_value is the last value handed out; empty where none has been, or where the engine reports next_uncached.
+  string last_value = 12;
+  // next_uncached is the first value no session has reserved: MariaDB's and Oracle's measure, where they keep no
+  // last value.
+  string next_uncached = 13;
+}
+
+// Partition is one of a table's partitions; a count the database does not keep is 0.
+message Partition {
+  // name is the partition as the database writes it: 202611.
+  string name = 1;
+  uint64 row_count = 2;
+  uint64 size_bytes = 3;
+  uint64 uncompressed_size_bytes = 4;
+  // part_count counts its data parts, or its files.
+  uint32 part_count = 5;
+}
+
+message ColumnDetails {
+  string name = 1;
+  uint32 ordinal = 2;
+  string data_type = 3;
+  TypeCategory category = 4;
+  bool nullable = 5;
+  string default_value = 6;
+  bool primary_key = 7;
+  string comment = 8;
+  // identity is "always", "by default", or empty.
+  string identity = 9;
+  string generated = 10;
+  repeated string enum_labels = 11;
+}
+
+message Constraint {
+  string name = 1;
+  ConstraintKind kind = 2;
+  repeated string columns = 3;
+  string referenced_schema = 4;
+  string referenced_table = 5;
+  repeated string referenced_columns = 6;
+  // on_delete is a foreign key's action, as ConstraintSpec.on_delete takes it.
+  string on_delete = 7;
+  // check is a check's condition alone, as ConstraintSpec.check takes it.
+  string check = 8;
+  string definition = 9;
+}
+
+message Index {
+  string name = 1;
+  repeated string columns = 2;
+  bool unique = 3;
+  bool primary = 4;
+  string method = 5;
+  string definition = 6;
+  uint64 size_bytes = 7;
+}
+
+message Trigger {
+  string name = 1;
+  string definition = 2;
+  bool enabled = 3;
+}

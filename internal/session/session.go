@@ -1,0 +1,239 @@
+// Package session tracks browser sessions in memory. A session is identified by a cookie and owns the database
+// connections opened from that browser.
+package session
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"slices"
+	"sync"
+	"time"
+
+	"github.com/MicahParks/dbselect/internal/config"
+	"github.com/MicahParks/dbselect/internal/engine"
+)
+
+type Conn struct {
+	ID        string
+	SavedName string
+	Opened    time.Time
+	DB        engine.DB
+
+	mu sync.Mutex
+	// imp is the connection's one open import, which holds a transaction between requests.
+	imp *openImport
+	// consoles are the query tabs' consoles, by the tab's id.
+	consoles map[string]*openConsole
+	// run is the connection's one dump or restore by the database's own tool.
+	run *toolRun
+}
+
+type Session struct {
+	ID string
+
+	mu    sync.Mutex
+	conns []*Conn
+}
+
+func (s *Session) Add(id string, db engine.DB, savedName string) *Conn {
+	c := &Conn{ID: id, SavedName: savedName, Opened: time.Now(), DB: db}
+	s.mu.Lock()
+	s.conns = append(s.conns, c)
+	s.mu.Unlock()
+	return c
+}
+
+func (s *Session) Conn(id string) (*Conn, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, c := range s.conns {
+		if c.ID == id {
+			return c, true
+		}
+	}
+	return nil, false
+}
+
+// Remove detaches a connection without closing it; the caller closes it with Close.
+func (s *Session) Remove(id string) (*Conn, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	i := slices.IndexFunc(s.conns, func(c *Conn) bool { return c.ID == id })
+	if i < 0 {
+		return nil, false
+	}
+	c := s.conns[i]
+	s.conns = slices.Delete(s.conns, i, i+1)
+	return c, true
+}
+
+func (s *Session) Conns() []*Conn {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return slices.Clone(s.conns)
+}
+
+func (s *Session) close() {
+	s.mu.Lock()
+	conns := s.conns
+	s.conns = nil
+	s.mu.Unlock()
+	for _, c := range conns {
+		c.Close()
+	}
+}
+
+type entry struct {
+	sess     *Session
+	lastUsed time.Time
+}
+
+// Idle is how long each thing a session holds may go without a request. Each is asked at every sweep, so a
+// changed setting applies to the sessions already open.
+type Idle struct {
+	Session     func() time.Duration
+	Import      func() time.Duration
+	Transaction func() time.Duration
+}
+
+// IdleOf is the limits of store's config as it stands at each sweep: sessionIdleTimeout, queryTimeout for an
+// import, and transactionIdleTimeout.
+func IdleOf(store *config.Store) Idle {
+	return Idle{
+		Session:     func() time.Duration { return store.Config().SessionIdleTimeout.Std() },
+		Import:      func() time.Duration { return store.Config().QueryTimeout.Std() },
+		Transaction: func() time.Duration { return store.Config().TransactionIdleTimeout.Std() },
+	}
+}
+
+// Manager owns every live session and expires the ones left idle, and the imports and transactions left idle
+// within them.
+type Manager struct {
+	idle Idle
+	now  func() time.Time
+
+	mu       sync.Mutex
+	sessions map[string]*entry
+}
+
+func NewManager(idle Idle) *Manager {
+	return &Manager{idle: idle, now: time.Now, sessions: make(map[string]*entry)}
+}
+
+func NewID() string {
+	buf := make([]byte, 16)
+	rand.Read(buf)
+	return hex.EncodeToString(buf)
+}
+
+func (m *Manager) Create() *Session {
+	buf := make([]byte, 32)
+	rand.Read(buf)
+	s := &Session{ID: hex.EncodeToString(buf)}
+	m.mu.Lock()
+	m.sessions[s.ID] = &entry{sess: s, lastUsed: m.now()}
+	m.mu.Unlock()
+	return s
+}
+
+// Get returns the session for id, marking it used when used is set; an expired session is closed and reported
+// missing.
+func (m *Manager) Get(id string, used bool) (*Session, bool) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	e, ok := m.sessions[id]
+	if !ok {
+		return nil, false
+	}
+	if m.now().Sub(e.lastUsed) > m.idle.Session() {
+		delete(m.sessions, id)
+		go e.sess.close()
+		return nil, false
+	}
+	if used {
+		e.lastUsed = m.now()
+	}
+	return e.sess, true
+}
+
+func (m *Manager) Delete(id string) {
+	m.mu.Lock()
+	e, ok := m.sessions[id]
+	delete(m.sessions, id)
+	m.mu.Unlock()
+	if ok {
+		e.sess.close()
+	}
+}
+
+// Sweep closes the sessions left idle and rolls back the imports and transactions left idle in the rest. It
+// returns how many sessions it closed.
+func (m *Manager) Sweep() int {
+	idle := m.idle.Session()
+	m.mu.Lock()
+	var expired, live []*entry
+	for id, e := range m.sessions {
+		if m.now().Sub(e.lastUsed) > idle {
+			expired = append(expired, e)
+			delete(m.sessions, id)
+		} else {
+			live = append(live, e)
+		}
+	}
+	m.mu.Unlock()
+	for _, e := range expired {
+		e.sess.close()
+	}
+	for _, e := range live {
+		for _, c := range e.sess.Conns() {
+			c.sweepImport(m.now(), m.idle.Import())
+			c.sweepConsoles(m.now(), m.idle.Transaction())
+		}
+	}
+	return len(expired)
+}
+
+func (m *Manager) Run(ctx context.Context, interval time.Duration) {
+	ticker := time.NewTicker(interval)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			m.CloseAll()
+			return
+		case <-ticker.C:
+			m.Sweep()
+		}
+	}
+}
+
+func (m *Manager) CloseAll() {
+	m.mu.Lock()
+	entries := make([]*entry, 0, len(m.sessions))
+	for _, e := range m.sessions {
+		entries = append(entries, e)
+	}
+	m.sessions = make(map[string]*entry)
+	m.mu.Unlock()
+	for _, e := range entries {
+		e.sess.close()
+	}
+}
+
+func (m *Manager) Len() int {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return len(m.sessions)
+}
+
+type ctxKey struct{}
+
+func NewContext(ctx context.Context, s *Session) context.Context {
+	return context.WithValue(ctx, ctxKey{}, s)
+}
+
+func FromContext(ctx context.Context) (*Session, bool) {
+	s, ok := ctx.Value(ctxKey{}).(*Session)
+	return s, ok && s != nil
+}

@@ -1,0 +1,191 @@
+edition = "2024";
+
+package dbselect.v1;
+
+import "dbselect/v1/catalog.proto";
+
+// ColumnSpec is a column as it is defined: by AlterTable's add_column, and by CreateTable.
+message ColumnSpec {
+  string name = 1;
+  // data_type is the type as the database takes it.
+  string data_type = 2;
+  bool nullable = 3;
+  // default_value is an expression as the database takes it; empty is no default.
+  string default_value = 4;
+}
+
+message RenameColumn {
+  string name = 1;
+  string new_name = 2;
+}
+
+// AlterColumn changes the fields that are set, and leaves the rest of the column as it is.
+message AlterColumn {
+  string name = 1;
+  string data_type = 2;
+  bool nullable = 3;
+  // default_value set to empty drops the default.
+  string default_value = 4;
+}
+
+// ConstraintSpec is a primary key, a unique key, a foreign key, or a check to add.
+message ConstraintSpec {
+  // name is the database's to choose when empty.
+  string name = 1;
+  ConstraintKind kind = 2;
+  repeated string columns = 3;
+  string referenced_schema = 4;
+  string referenced_table = 5;
+  repeated string referenced_columns = 6;
+  // on_delete is a foreign key's action, as "CASCADE" or "SET NULL"; empty is the engine's default.
+  string on_delete = 7;
+  // check is a check's condition.
+  string check = 8;
+}
+
+message DropConstraint {
+  string name = 1;
+  // kind is the constraint's, which MySQL and MariaDB drop each in their own way.
+  ConstraintKind kind = 2;
+}
+
+message IndexSpec {
+  // name is made from the table's and the columns' when empty.
+  string name = 1;
+  repeated string columns = 2;
+  bool unique = 3;
+}
+
+// TableChange is one change to a table's or a view's structure.
+message TableChange {
+  oneof change {
+    ColumnSpec add_column = 1;
+    string drop_column = 2;
+    RenameColumn rename_column = 3;
+    AlterColumn alter_column = 4;
+    ConstraintSpec add_constraint = 5;
+    DropConstraint drop_constraint = 6;
+    IndexSpec add_index = 7;
+    string drop_index = 8;
+    // rename_table is the table's new name, in the same schema.
+    string rename_table = 9;
+    // set_comment is the relation's comment; empty drops it.
+    string set_comment = 10;
+    ColumnComment set_column_comment = 11;
+    // set_view_query is a view's query, the text after AS; the engine keeps the rest of the view.
+    string set_view_query = 12;
+    // add_trigger is one CREATE TRIGGER statement, run as typed.
+    string add_trigger = 13;
+    TriggerReplacement replace_trigger = 14;
+    string drop_trigger = 15;
+    TriggerEnabled set_trigger_enabled = 16;
+    RenameObject rename_index = 17;
+    // rename_constraint renames a key, a foreign key, or a check.
+    RenameObject rename_constraint = 18;
+  }
+}
+
+message RenameObject {
+  string name = 1;
+  string new_name = 2;
+}
+
+// ColumnComment is a column's comment; empty drops it. name is the column's after the changes before it.
+message ColumnComment {
+  string name = 1;
+  string comment = 2;
+}
+
+// TriggerReplacement drops the trigger named, then runs definition, one CREATE TRIGGER statement.
+message TriggerReplacement {
+  string name = 1;
+  string definition = 2;
+}
+
+message TriggerEnabled {
+  string name = 1;
+  bool enabled = 2;
+}
+
+// SequenceChange sets the fields that are set and leaves the rest. Numbers are decimal text.
+message SequenceChange {
+  string increment = 1;
+  // min_value empty is the engine's default, NO MINVALUE.
+  string min_value = 2;
+  // max_value empty is the engine's default, NO MAXVALUE.
+  string max_value = 3;
+  // cache empty or "1" caches none.
+  string cache = 4;
+  bool cycle = 5;
+  // restart_with is the value the sequence hands out next.
+  string restart_with = 6;
+}
+
+// TableSpec is a table to create.
+message TableSpec {
+  repeated ColumnSpec columns = 1;
+  repeated string primary_key = 2;
+  // options set the engine's create options; one left out takes its default.
+  repeated CreateOptionValue options = 3;
+}
+
+// CreateOption is one setting of New table beyond its columns and key, as an engine declares it.
+message CreateOption {
+  // id is the option's key in CreateOptionValue.
+  string id = 1;
+  string label = 2;
+  string description = 3;
+  oneof kind {
+    ChoiceOption choice = 4;
+    TextOption text = 5;
+    ColumnsOption columns = 6;
+  }
+  // shown_when limits the option to some choices of another; unset, it is always shown.
+  OptionCondition shown_when = 7;
+}
+
+// ChoiceOption is one of a list; the first choice is the default.
+message ChoiceOption {
+  repeated Choice choices = 1;
+}
+
+message Choice {
+  string id = 1;
+  string label = 2;
+  string description = 3;
+  // key_required is a choice that makes no table without a primary key.
+  bool key_required = 4;
+  // no_column_defaults is a choice whose columns take no default.
+  bool no_column_defaults = 5;
+}
+
+// TextOption is SQL as the database takes it; empty is the default, which the placeholder states.
+message TextOption {
+  string placeholder = 1;
+  // suggestions are offered as the text is typed.
+  repeated string suggestions = 2;
+}
+
+// ColumnsOption is some of the dialog's columns, in order.
+message ColumnsOption {
+  // max is the most columns it takes; zero is any number.
+  uint32 max = 1;
+}
+
+message OptionCondition {
+  string option_id = 1;
+  repeated string choice_ids = 2;
+}
+
+message CreateOptionValue {
+  string option_id = 1;
+  oneof value {
+    string choice = 2;
+    string text = 3;
+    ColumnList columns = 4;
+  }
+}
+
+message ColumnList {
+  repeated string names = 1;
+}

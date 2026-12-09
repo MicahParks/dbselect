@@ -1,0 +1,156 @@
+package sqldb
+
+import (
+	"context"
+	"database/sql"
+	"database/sql/driver"
+	"fmt"
+	"time"
+
+	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
+	"github.com/MicahParks/dbselect/internal/engine"
+)
+
+// console is one connection outside the pool: a database/sql pool of its own that never opens a second, so a
+// connection the database ends is reported lost rather than replaced.
+type console struct {
+	r    *Runner
+	db   *sql.DB
+	conn *sql.Conn
+	tx   dbselectv1.TransactionState
+	lost bool
+}
+
+var _ engine.Console = (*console)(nil)
+
+// Console opens a query tab's console, readied by Kit.OpenConsole.
+func (r *Runner) Console(ctx context.Context) (engine.Console, error) {
+	return r.console(ctx, r.kit.OpenConsole)
+}
+
+// PlainConsole opens a console as the driver opens a connection, without Kit.OpenConsole.
+func (r *Runner) PlainConsole(ctx context.Context) (engine.Console, error) {
+	return r.console(ctx, nil)
+}
+
+func (r *Runner) console(ctx context.Context, ready func(context.Context, *sql.Conn) error) (engine.Console, error) {
+	db := sql.OpenDB(r.connector)
+	db.SetMaxOpenConns(1)
+	conn, err := db.Conn(ctx)
+	if err == nil && ready != nil {
+		if err = ready(ctx, conn); err != nil {
+			_ = conn.Close()
+		}
+	}
+	if err != nil {
+		_ = db.Close()
+		return nil, err
+	}
+	c := &console{r: r, db: db, conn: conn, tx: dbselectv1.TransactionState_TRANSACTION_STATE_NONE}
+	if r.kit.NoTransactions {
+		return untransacted{c}, nil
+	}
+	return c, nil
+}
+
+// untransacted is the console of a database that holds no transaction: it has no Commit or Rollback.
+type untransacted struct{ engine.Console }
+
+func (c *console) Transaction() dbselectv1.TransactionState {
+	return c.tx
+}
+
+func (c *console) Lost() bool {
+	return c.lost
+}
+
+func (c *console) Commit(ctx context.Context) error {
+	return c.end(ctx, "COMMIT")
+}
+
+func (c *console) Rollback(ctx context.Context) error {
+	return c.end(ctx, "ROLLBACK")
+}
+
+func (c *console) end(ctx context.Context, statement string) error {
+	switch {
+	case c.tx == dbselectv1.TransactionState_TRANSACTION_STATE_NONE:
+		return nil
+	case c.tx == dbselectv1.TransactionState_TRANSACTION_STATE_FAILED && statement == "COMMIT":
+		return engine.ErrTransactionFailed
+	}
+	_, err := c.conn.ExecContext(ctx, statement)
+	c.refresh(ctx)
+	if c.lost {
+		return engine.ErrConnectionLost
+	}
+	return err
+}
+
+// closeRollback bounds the rollback a driver that commits on close needs first.
+const closeRollback = 5 * time.Second
+
+func (c *console) Close() {
+	if c.r.kit.CommitsOnClose && !c.lost {
+		ctx, cancel := context.WithTimeout(context.Background(), closeRollback)
+		_, _ = c.conn.ExecContext(ctx, "ROLLBACK")
+		cancel()
+	}
+	_ = c.conn.Close()
+	_ = c.db.Close()
+}
+
+// refresh asks the connection for its transaction. A connection that cannot answer is lost.
+func (c *console) refresh(ctx context.Context) {
+	tx, err := c.r.kit.Transaction(context.WithoutCancel(ctx), c.conn)
+	if err != nil {
+		c.lost, c.tx = true, dbselectv1.TransactionState_TRANSACTION_STATE_NONE
+		_ = c.conn.Raw(func(any) error { return driver.ErrBadConn })
+		return
+	}
+	c.tx = tx
+}
+
+// Execute splits p.SQL into statements and runs them in order, reporting progress through send. A statement the
+// database refuses is an event; the returned error is for transport problems.
+func (c *console) Execute(ctx context.Context, p engine.ExecParams, send engine.Send) error {
+	if p.Explain != dbselectv1.ExplainMode_EXPLAIN_MODE_UNSPECIFIED && c.r.kit.Explain == nil {
+		return fmt.Errorf("%w EXPLAIN as a plan", engine.ErrUnsupported)
+	}
+	if c.lost {
+		return engine.ErrConnectionLost
+	}
+	r := c.r
+	stmts, err := p.Statements(r.kit.Syntax)
+	if err != nil {
+		return err
+	}
+
+	qctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	run := engine.NewRunning(cancel)
+	defer r.runs.Add(p.QueryID, run)()
+
+	start := time.Now()
+	stopped, err := engine.EachStatement(stmts, send, func(index uint32, sql string) error {
+		if p.ReadOnly || r.kit.ReadOnlyEach {
+			return r.runReadOnly(qctx, c.conn, run, index, sql, p, send)
+		}
+		return r.runStatement(qctx, c.conn, run, index, sql, p, send)
+	})
+	if err != nil {
+		return err
+	}
+	cancelled := stopped && run.Cancelled(qctx)
+	c.refresh(ctx)
+	return send(engine.Finished(start, cancelled, len(stmts), c.tx))
+}
+
+// Cancel asks the connection running queryID to stop. It reports whether such a query was running.
+func (r *Runner) Cancel(queryID string) bool {
+	run, ok := r.runs.Get(queryID)
+	if ok {
+		run.Cancel()
+	}
+	return ok
+}

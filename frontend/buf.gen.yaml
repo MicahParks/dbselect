@@ -1,0 +1,15 @@
+version: v2
+clean: true
+inputs:
+  - directory: ..
+    paths:
+      - ../proto/dbselect/v1
+      - ../proto/dbselect/license
+      - ../proto/dbselect/release
+      - ../proto/dbselect/report
+plugins:
+  - local: protoc-gen-es
+    out: app/gen
+    opt:
+      - target=ts
+      - import_extension=none

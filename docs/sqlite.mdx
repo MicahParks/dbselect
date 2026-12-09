@@ -1,0 +1,107 @@
+A SQLite database is a file, and dbSelect opens it by its path on your machine. Each value is shown as the text SQLite holds, so you see what the file contains.
+
+## Versions
+
+dbSelect carries its own SQLite, version 3.54. Nothing else needs to be installed.
+
+## Connecting
+
+Pick **SQLite** on the connection form, then type the file's path in **Database file**. In the desktop app, **Browse…** opens your system's file dialog instead.
+
+<Shot
+  name="connect-sqlite"
+  alt="The connection form with SQLite picked, and the Database file field holding a path."
+/>
+
+A path that starts with `~/` is in your home directory. A relative path is taken from the directory dbSelect was started in.
+
+The file must already exist. dbSelect never creates a database, so a mistyped path is an error rather than a new empty file.
+
+A file needs no host, login, TLS, or SSH tunnel, so the form asks for none. In the [config file](/docs/config-file#connection-keys), a connection can also be a `sqlite:` URL and its path, such as `sqlite:~/data/notes.db`.
+
+**Read-only** opens the file read-only, so SQLite itself refuses every write.
+
+Every connection turns on foreign keys (`PRAGMA foreign_keys = ON`), so edits obey the schema's foreign keys and their actions. While another program holds a lock on the file, dbSelect waits up to 5 seconds for it.
+
+## In the SQL editor
+
+Statements are split on semicolons, except inside quotes, backticks, brackets, and comments. A `CREATE TRIGGER` keeps the semicolons between its `BEGIN` and `END`, so it runs as one statement.
+
+Double quotes always mean a name: `"x"` is a column called x, never the string `'x'`.
+
+Each query tab keeps its own connection. An attached database, a temporary table, or an open transaction lasts until the tab closes, and none of them appears in the sidebar.
+
+A transaction that writes holds the file's write lock until you commit or roll back. Meanwhile, an edit made from a table's tab waits 5 seconds and then fails.
+
+Cancelling an `INSERT`, `UPDATE`, or `DELETE` inside a transaction rolls back the whole transaction, as SQLite always does. Cancelling a read doesn't.
+
+A refused statement is marked where SQLite reports the error.
+
+**Explain** shows the steps of `EXPLAIN QUERY PLAN` as a tree. SQLite keeps no estimates or costs, so the plan has none. **Explain analyze** runs the statement, rolls it back, and reports only how long it took.
+
+## Tables and editing
+
+An edit finds its row by the table's primary key, else by a unique index over columns declared `NOT NULL`. A partial index or one on an expression doesn't count. Without either, an ordinary table is edited by its row id.
+
+A `VACUUM` can renumber the row ids of a table without an `INTEGER PRIMARY KEY`, so reload such a table after one before you edit it. A view or a virtual table can't be edited.
+
+A table's row count is always exact, since SQLite keeps no estimate. It reports no sizes either.
+
+### Structure changes
+
+Adding, renaming, and dropping a column, and renaming the table, run as SQLite's own `ALTER TABLE`. Creating and dropping an index run as `CREATE INDEX` and `DROP INDEX`.
+
+SQLite can't change the rest once a table is made, so for these dbSelect makes the table again:
+
+- a column's type, whether it takes NULL, or its default
+- a key, a foreign key, or a check
+- dropping a column that a key, a foreign key, or an index uses
+
+dbSelect makes the table again the way SQLite's documentation describes: a new table, the rows copied in, the old one dropped, and the new one renamed. **SQL** shows every statement before you apply them, and the changes you apply together run in one transaction.
+
+A rebuild keeps everything you didn't change, exactly as the table's definition writes it:
+
+- `STRICT`, `WITHOUT ROWID`, generated columns, and collations
+- `AUTOINCREMENT` and its count
+- conflict clauses and comments
+- each row's row id
+- the table's indexes and triggers, made again, and the views that read it, left as they are
+
+Dropping a column drops the keys, foreign keys, checks, and indexes that use it, as PostgreSQL® does. A view that the drop would break, or a trigger that names the column, stops the change.
+
+Foreign keys are switched off during a rebuild, so rows of other tables that reference the table are never deleted or changed. Before the commit, dbSelect checks the foreign keys of the table and of every table that references it.
+
+If a row no longer finds the row it references, or a referenced key is gone, nothing changes. The error names the rows.
+
+SQLite keeps no name for a key, a foreign key, or a check. dbSelect shows each under the name its definition gives it. Without one, a key is listed under its index's name, and a foreign key or a check under PostgreSQL's name for it, such as `pets_owner_id_fkey`.
+
+A view's query is replaced by dropping the view and making it again, with its triggers, in the same transaction. A trigger is dropped and made again from its new statement. SQLite keeps no comments, disables no trigger, and has no sequences.
+
+### Values
+
+Values are the text SQLite renders, so a value looks as it was stored.
+
+| SQLite holds                | Shown as                                                                  |
+| --------------------------- | ------------------------------------------------------------------------- |
+| a date                      | exactly as it was written                                                 |
+| a `REAL` such as `1.0`      | `1.0`, not `1`                                                            |
+| a column declared `BLOB`    | its bytes as hex, written and checked as [Bytes](/docs/tables#bytes) says |
+| a column declared `BOOLEAN` | `0` and `1`                                                               |
+
+A key of bytes, such as one filled by `randomblob(16)`, finds its row like any other key.
+
+## Server
+
+SQLite has no server, so there is no **Server activity** and nothing to cancel but your own statements. A file is one database, so there is no **Switch database**.
+
+## AI clients
+
+SQLite enforces read-only for an AI client. Each statement of its `query` tool runs by itself, with `PRAGMA query_only` on and attaching other databases switched off, and both are put back after.
+
+A connection opened read-only refuses every write anyway. [AI clients](/docs/ai-clients) covers the rest.
+
+## Capabilities
+
+What dbSelect does on SQLite, with a note where support is partial or differs. [Capabilities](/docs/capabilities) shows every database side by side.
+
+<CapabilityTable only="sqlite" />

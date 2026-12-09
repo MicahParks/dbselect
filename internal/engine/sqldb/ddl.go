@@ -1,0 +1,43 @@
+package sqldb
+
+import (
+	"context"
+	"errors"
+
+	"github.com/MicahParks/dbselect/internal/engine"
+)
+
+// ApplyDDL runs schema changes on one connection: in a transaction where the kit says the engine rolls them
+// back, and otherwise one by one, stopping at the first the database refuses. It returns how many stay applied.
+func (r *Runner) ApplyDDL(ctx context.Context, stmts []engine.Statement) (int, error) {
+	if len(stmts) == 0 {
+		return 0, errors.New("nothing to change")
+	}
+	if !r.kit.TransactionalDDL {
+		conn, err := r.db.Conn(ctx)
+		if err != nil {
+			return 0, err
+		}
+		defer func() { _ = conn.Close() }()
+		for applied, st := range stmts {
+			if _, err := conn.ExecContext(ctx, st.SQL); err != nil {
+				return applied, err
+			}
+		}
+		return len(stmts), nil
+	}
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return 0, err
+	}
+	defer func() { _ = tx.Rollback() }()
+	for _, st := range stmts {
+		if _, err := tx.ExecContext(ctx, st.SQL); err != nil {
+			return 0, err
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return 0, err
+	}
+	return len(stmts), nil
+}

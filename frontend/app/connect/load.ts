@@ -1,0 +1,58 @@
+import { Code, ConnectError } from "@connectrpc/connect";
+import { redirect } from "react-router";
+
+import { PasswordStore } from "~/gen/dbselect/v1/connection_pb";
+import { configClient } from "~/lib/api";
+import { fetchEngines, fetchSavedConnections, fetchSession } from "~/lib/session";
+import { fetchSettings } from "~/lib/settings";
+import { copyName, newDraft, type Draft } from "./draft";
+import { draftOf } from "./entry";
+
+/**
+ * loadForm is the loader of the connection form's two routes. With a name it fills the form from that saved
+ * connection: to edit it, or as a copy under a new name. A name that is no longer saved goes back to the list.
+ * A new connection, a copy among them, keeps its password in the keyring on a machine that has one; a copy of a
+ * connection whose password a command prints keeps the command.
+ */
+export async function loadForm(from: string | null, copy: boolean) {
+  const session = await fetchSession();
+  const [{ connections }, { engines }, settings] = await Promise.all([
+    fetchSavedConnections(),
+    fetchEngines(),
+    fetchSettings(),
+  ]);
+  const keyring = { available: settings.keyringAvailable, error: settings.keyringError };
+  let draft: Draft = newDraft(engines, keyring.available);
+  let secretError = "";
+  if (from !== null) {
+    try {
+      const response = await configClient.getSavedConnection({ name: from });
+      if (response.connection) {
+        draft = draftOf(response.connection, engines);
+      }
+      secretError = response.secretError;
+    } catch (error) {
+      if (error instanceof ConnectError && error.code === Code.NotFound) {
+        throw redirect("/connect");
+      }
+      throw error;
+    }
+    if (copy) {
+      draft.name = copyName(
+        from,
+        connections.map((c) => c.name),
+      );
+      if (keyring.available && draft.passwordStore !== PasswordStore.COMMAND) {
+        draft.passwordStore = PasswordStore.KEYRING;
+      }
+    }
+  }
+  return {
+    engines,
+    draft,
+    keyring,
+    secretError,
+    hasSaved: connections.length > 0,
+    open: session.connections.length,
+  };
+}

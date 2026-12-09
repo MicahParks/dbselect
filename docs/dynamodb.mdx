@@ -1,0 +1,114 @@
+dbSelect reaches Amazon DynamoDB through AWS's own API, with nothing else to install, and queries it in PartiQL, DynamoDB's SQL-like language. PartiQL has no DDL, so dbSelect edits a region's items but never makes, changes, or drops a table.
+
+## Versions
+
+dbSelect is tested against DynamoDB Local 3.3, AWS's emulator, and not yet against DynamoDB itself.
+
+DynamoDB Local answers as DynamoDB does, except for the differences AWS lists: what it charges, its limits, and what it reports of a table's size and count. When this page says how DynamoDB behaves, it's how DynamoDB Local behaved.
+
+## Connecting
+
+A connection opens one region of one AWS account. Pick **DynamoDB** on the [connection form](/docs/connecting), fill in the **Region**, such as `us-east-1`, then choose how to sign in.
+
+<Shot
+  name="connect-dynamodb"
+  alt="The DynamoDB connection form: Region, Sign in with set to An access key, its three fields, and Endpoint host and Port."
+/>
+
+| **Sign in with**             | Fill in                                                       | Notes                                                                                                                                                                                    |
+| ---------------------------- | ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **An access key**            | **Access key ID**, such as `AKIA…`, and **Secret access key** | dbSelect keeps the secret as it keeps a [password](/docs/passwords). A temporary key also needs its **Session token**, accepted only by **Connect once**, since it expires within hours. |
+| **A profile of the AWS CLI** | **Profile**, from `~/.aws/config` and `~/.aws/credentials`    | Its keys, SSO after `aws sso login`, an assumed role, or a `credential_process`. Empty is `AWS_PROFILE`, else `default`.                                                                 |
+
+With a profile, an empty **Region** uses the profile's region. The AWS CLI renews what a profile signs in with, and dbSelect reads it at each connect. So save a connection for temporary credentials with a profile.
+
+dbSelect calls only the region's endpoint, `dynamodb.<region>.amazonaws.com`, and the AWS services a profile signs in through. A profile that assumes a role calls AWS STS, an SSO profile the AWS SSO portal and its token service, and a profile of `aws login` AWS sign-in.
+
+dbSelect never asks an EC2 machine's instance metadata service for credentials or a region. It refuses any other host the AWS SDK would call.
+
+**Endpoint host** reaches another endpoint instead of the region's own:
+
+- DynamoDB Local: `localhost`, port `8000`, and **TLS** `disable`, which is plain HTTP
+- a VPC endpoint: its DNS name, over HTTPS
+
+**TLS** is HTTPS, with the server's certificate verified, unless it's `disable`. Only an endpoint accepts `disable`. An endpoint can also be reached through an [SSH tunnel](/docs/ssh), but AWS's own endpoint never is.
+
+You can paste a `dynamodb://` URL instead. The access key goes before the `@`, and an endpoint's host after it, empty for AWS's own. Its query accepts `region`, `profile`, `sessionToken`, and `tls`.
+
+| URL                                                                  | Reaches                                               |
+| -------------------------------------------------------------------- | ----------------------------------------------------- |
+| `dynamodb://AKIA…:secret@?region=eu-west-1`                          | AWS in `eu-west-1`, signed in with an access key      |
+| `dynamodb://local:local@localhost:8000?region=us-east-1&tls=disable` | DynamoDB Local, over plain HTTP                       |
+| `dynamodb://?profile=work`                                           | AWS, signed in with the `work` profile, in its region |
+
+The form's **Read-only** switch is off, since DynamoDB keeps no session to hold read-only. Sign in with an access key whose IAM policy can't write.
+
+## In the SQL editor
+
+The [SQL editor](/docs/sql-editor) speaks PartiQL, and completes the region's tables and their attributes.
+
+It runs `SELECT`, `INSERT`, `UPDATE`, and `DELETE`. A statement ends at a semicolon, except inside a string, a name in double quotes, or a comment.
+
+Each statement is a separate request. DynamoDB keeps no session and holds no transaction across statements, so the toolbar shows no **Commit** or **Rollback**. **Cancel** ends the statement's request.
+
+A `SELECT` reads pages only until it has **Rows kept from a query** rows ([General](/docs/settings#general)). So a result of a whole table costs only the rows shown, and its count stops there.
+
+A result's columns follow the `SELECT`'s list when it names attributes. Otherwise they're by name, the table's key first once you've opened the table. DynamoDB shows no plan, so there's no **Explain**.
+
+## Tables and editing
+
+A region's tables are one schema, named for the region, and each item is a row.
+
+### Tables and their columns
+
+A table's key, its partition key and its sort key, is its primary key, by which dbSelect edits a row. DynamoDB declares no other attribute. So dbSelect reads a table's columns from its first 100 items, and adds any that a page of rows holds besides.
+
+A column's type is the DynamoDB types its items hold, such as `N`, or `N | S` when items differ.
+
+The **Structure** tab shows a table's key and its global and local secondary indexes. It also shows its TTL attribute, its capacity, and its definition as the AWS CLI's `create-table` input, which makes the table again.
+
+| Value                       | Shown as                                                   |
+| --------------------------- | ---------------------------------------------------------- |
+| A string, a number          | its text                                                   |
+| A boolean                   | `true` or `false`                                          |
+| A binary value              | base64                                                     |
+| A map, a list, a set        | JSON                                                       |
+| An attribute the item lacks | **absent**, which differs from `NULL`, a value in DynamoDB |
+
+### Browse and count
+
+A page of rows is read by a scan of the table, in the order DynamoDB keeps the items. Each next page starts where the last one ended. A page reached by jumping ahead reads the items before it to find its start, which a scan pays for.
+
+A filter is PartiQL's `WHERE`. A filter on the partition key's value turns the scan into a query of that partition.
+
+A sort by the sort key, with a filter naming one partition key's value, is DynamoDB's own order. Any other sort orders only the rows of the page.
+
+A text filter minds case, as DynamoDB's `contains` does. A date range compares text, which works for dates written as ISO 8601.
+
+A table's row count is DynamoDB's estimate, which it updates about every six hours, or with a filter only the rows read so far. It's exact once you read the last page. Choose **count exactly**, beside the count, to read every item the filters keep, which costs a scan of them.
+
+### Edit items
+
+Edits are staged, then [committed](/docs/tables#commit-your-changes) all or none, in one DynamoDB transaction of at most 100 changes.
+
+dbSelect finds an item by the table's key, which a change can't set. To change a key, delete the item and insert it again.
+
+A cell's value is read as its column's type, and a JSON value as a map or a list. **Unset field**, on a cell's menu, removes an attribute from the item.
+
+A new item needs its key, and DynamoDB refuses one whose key is taken. A change of an item that isn't there is refused, and a delete of one deletes nothing.
+
+dbSelect imports no file. A DynamoDB transaction holds at most 100 changes, so a file's rows can't go in all or none.
+
+## AI clients
+
+DynamoDB has no statement that can't write, so AI clients get read-only access only through an [AI login](/docs/ai-clients#a-login-of-its-own). That login is an access key whose IAM policy reads the region's tables and writes nothing.
+
+**Read-only login for AI clients…**, in the connection menu under the connection's name, writes that IAM policy. It adds the AWS CLI commands that make its user and the user's access key, and opens them in a query tab.
+
+dbSelect runs none of it, and saves nothing, since AWS makes the access key. Run the commands, then edit the connection and give that key to its AI login.
+
+## Capabilities
+
+What dbSelect does on DynamoDB, with a note when support is partial or differs. [Capabilities](/docs/capabilities) shows every database side by side.
+
+<CapabilityTable only="dynamodb" />

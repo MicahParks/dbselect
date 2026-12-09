@@ -1,0 +1,226 @@
+dbSelect is a desktop database client for Linux®, macOS, and Windows. This page takes you from installing it to your first open database.
+
+<TaskCards />
+
+dbSelect works with these databases, and each has a page on what differs there:
+
+<DatabaseList />
+
+## Install dbSelect
+
+Install dbSelect with your system's package manager, which also installs each new version, or download its installer. On Windows, download the installer.
+
+### Linux
+
+On any distribution, with Flatpak:
+
+```sh
+flatpak install https://dl.dbselect.app/flatpak/dbselect.flatpakref
+```
+
+This adds dbSelect's Flatpak repository and the key that signs it, so `flatpak update` brings each new version. The runtime dbSelect runs on comes from Flathub, which it adds if your system doesn't have it.
+
+On Debian, Ubuntu, and other systems with apt:
+
+```sh
+sudo curl -fsSLo /usr/share/keyrings/dbselect.asc https://dl.dbselect.app/apt/dbselect.asc
+sudo curl -fsSLo /etc/apt/sources.list.d/dbselect.sources https://dl.dbselect.app/apt/dbselect.sources
+sudo apt update && sudo apt install dbselect
+```
+
+On Fedora, RHEL, and other systems with dnf:
+
+```sh
+sudo curl -fsSLo /etc/yum.repos.d/dbselect.repo https://dl.dbselect.app/rpm/dbselect.repo
+sudo dnf install dbselect
+```
+
+The `curl` commands add dbSelect's repository and the key that signs it, so `apt upgrade` and `dnf upgrade` bring each new version.
+
+### macOS
+
+With Homebrew:
+
+```sh
+brew install --cask micahparks/tap/dbselect
+```
+
+### Windows
+
+[Download](https://dbselect.app/download) the installer for x64 or ARM64. It installs only for your account, without asking for an administrator.
+
+The installer is signed by Hypoxia, LLC.
+
+Or install it with Scoop:
+
+```powershell
+scoop bucket add micahparks https://github.com/MicahParks/scoop-bucket
+scoop install micahparks/dbselect
+```
+
+### Download an installer
+
+[Download](https://dbselect.app/download) has each version's files: a `.deb` and an `.rpm` for Linux, a `.dmg` for macOS, and an `.exe` for Windows. Each shows its SHA-256 checksum.
+
+A `.deb` or `.rpm` adds dbSelect's repository as it installs, so apt or dnf updates it from then on. Nothing updates a `.dmg` or an `.exe`: download the next version yourself.
+
+### Update dbSelect
+
+With update checks on, dbSelect downloads the list of versions from dbselect.app once a day. When a newer version your license covers is out, an **Update** badge at the top of the screen names it. Choose the badge to see the day it was released and how to install it:
+
+- installed by a package manager: the command that updates it, with a copy button
+- otherwise: **Download**, which opens dbselect.app's download page in your browser
+
+dbSelect installs nothing itself. A license key covers the versions released before its updates end: when a later version is out, the dialog says that a renewed key covers it. [License](/docs/license) has the terms.
+
+## Run the desktop app
+
+Start dbSelect like any other application. Each system installs it in one place.
+
+| System         | Installs to                                               | Also                                                                       |
+| -------------- | --------------------------------------------------------- | -------------------------------------------------------------------------- |
+| macOS          | `/Applications/dbSelect.app`                              | Homebrew puts the `dbselect` command on your `PATH`.                       |
+| Windows        | `%LOCALAPPDATA%\Programs\dbSelect`, for your account only | Remove it in Windows **Settings** > **Apps**.                              |
+| Linux          | `/opt/dbSelect`, from apt, dnf, a `.deb`, or an `.rpm`    | Puts the `dbselect` command on your `PATH`.                                |
+| Linux, Flatpak | Flatpak's own directory                                   | Run the command as `flatpak run --command=dbselect app.dbselect.dbSelect`. |
+
+A newer version installs over the old one, in the same place. To see which version is installed, open **Menu** > **Settings**, which names it above its title, or run `dbselect version` where the command is on your `PATH`. To keep a version your license key covers, see [Stay on a covered version](/docs/license#stay-on-a-covered-version).
+
+dbSelect is a Go program whose screens run in an Electron window. Closing its main window quits dbSelect, even with the docs' window open, and starting it again while it's open brings its window forward.
+
+If dbSelect can't start, an error box titled "dbSelect could not start" shows its last log lines. One cause is a [config file](/docs/config-file#the-config-file) edited by hand that no longer reads.
+
+If dbSelect stops while it runs, it says "dbSelect stopped unexpectedly", with **Restart** and **Quit**. It keeps a crash report on your machine ([After a crash](/docs/privacy#after-a-crash)).
+
+## Choose your license
+
+On its first start, dbSelect asks which license you use, in a dialog titled **Choose your license**.
+
+<Shot
+  name="license-choose"
+  alt="The Choose your license dialog, step 1 of 2, with Noncommercial picked over Free Trial and License key."
+/>
+
+Pick one, then choose **Save**, or **Activate** for a key:
+
+- **Noncommercial**: personal use with no commercial purpose, and use by charities, schools, and public organizations.
+- **Free Trial**: evaluating dbSelect, for 31 days, once.
+- **License key**: any other use. [Enter your license key](#enter-your-license-key) below.
+
+dbSelect keeps your choice in its config file. Under **The terms**, each choice shows its license's full text.
+
+Until you enter a license key, a badge at the top of the screen names your license, such as **Noncommercial** or **Free Trial until Dec 19**. Choose the badge to open the dialog again. Nothing is held back under any license, and dbSelect never stops by itself.
+
+If you close the dialog without choosing, the badge reads **Choose a license**, and dbSelect asks again the next time a page loads.
+
+### Who needs a license
+
+Noncommercial and the Free Trial are free. Any other use needs a license key from dbselect.app, such as your work at a business of any size, freelancing included. [License](/docs/license) has the terms and what a key covers.
+
+### Enter your license key
+
+To buy a key, choose **License key** in the **License** dialog, then **Buy a license key**, which opens dbselect.app in your browser. Once you've paid, sign in at `https://dbselect.app/licenses` and copy your key. It begins `DBSELECT-1.`.
+
+1. Open the **License** dialog: choose the badge at the top of the screen, **Menu** > **License**, or **License** at the foot of the connect screen.
+2. Choose **License key**, and paste the key into **License key**.
+3. Choose **Activate**.
+
+<Shot
+  name="license-key"
+  alt="The Choose your license dialog with License key picked, a key pasted into its field, Buy a license key under it, and Activate at its foot."
+/>
+
+The key applies at once, and the badge goes. dbSelect checks the key on your machine, with no server, and keeps it in the config file. [License](/docs/license#change-your-license) covers replacing a key and going back to a free license.
+
+## Crash reports, usage, and updates
+
+Right after the license, dbSelect asks about three switches. The two reports help fix what breaks and show what is used.
+
+- **Crash reports**: when dbSelect crashes, it sends the stack and its last log lines.
+- **Usage analytics**: once a day, it sends counts of what you used, with a random install ID.
+- **Check for updates**: once a day, it downloads the list of versions from dbselect.app. Nothing about you or your databases is sent.
+
+Every switch starts off, and we recommend turning all three on. Turn on the ones you want, then choose **Continue**: nothing is sent or downloaded before that. Close the screen any other way and dbSelect saves and sends nothing, and asks again the next time a page loads.
+
+Neither report carries SQL, values, a connection's details, or your license key. [Privacy and offline](/docs/privacy) lists exactly what each one sends. Change any switch at any time in **Menu** > **Settings** > **Privacy**.
+
+### Offline
+
+dbSelect works with no network at all. It has no license check, a report waits on your machine until dbselect.app can be reached, and an update check that fails tries again later. [Work offline](/docs/privacy#work-offline) lists everything dbSelect contacts.
+
+## Open your first database
+
+With nothing saved yet, dbSelect opens the **New connection** form.
+
+<Shot
+  name="new-connection"
+  alt="The New connection form for PostgreSQL, filled in, with Save & connect, Save, and Connect once at its foot."
+/>
+
+1. Under **Database**, pick your database.
+2. Type a **Name** for the connection.
+3. Fill in the server's host, port, and login, or paste a connection URL under **URL**. For SQLite, type the file's path in **Database file**.
+4. Choose **Save & connect**.
+
+The database opens in the workspace. The sidebar's **Database** view lists its schemas and tables, and its **Saved** view your saved queries, dashboards, and charts. Each table and each query opens in its own tab.
+
+[Connecting](/docs/connecting) covers every part of the form, and your database's page says what differs there.
+
+## Find your way around
+
+In the workspace, the bar at the top holds the connection menu, **Search**, and **Menu**. Under it are the sidebar and your tabs.
+
+<Shot
+  name="workspace"
+  pins="connection search menu sidebar tabs toolbar"
+  alt="The workspace on acme-prod: the sidebar's tables, billing.account_plans open on its rows, and the bar with Search and Menu."
+>
+
+1. **Connection menu**: switch or close databases.
+2. **Search**: the command palette.
+3. **Menu**: settings, the docs, and help.
+4. **Database** and **Saved**: the sidebar's views.
+5. **Tabs**: middle-click one to close it.
+6. **Toolbar**: what the tab can do.
+
+</Shot>
+
+- The connection menu holds what belongs to this connection, such as **Switch database** and **Disconnect** ([Several databases at once](/docs/connecting#several-databases-at-once)).
+- **Menu** holds the app's own pages: **Settings**, **Docs**, **Keyboard shortcuts**, and **License**. It also holds **Appearance**, which follows your system or keeps a light or a dark scheme, and the ways to [reach us](/docs/privacy#bug-reports-and-feature-requests).
+- **Sidebar**, at the start of the bar, hides or shows the sidebar. In a narrow window, the sidebar opens over the page.
+- **More** (⋯), at the end of a toolbar, holds its less common actions, and what doesn't fit a narrow window.
+
+The bar is the same on the connect screen and in the settings, without the connection menu.
+
+### Search with the command palette
+
+Choose **Search**, or press <Kbd>Ctrl</Kbd>+<Kbd>K</Kbd>, to open the command palette. Type a few letters of a name, then press <Kbd>Enter</Kbd>.
+
+<Shot
+  name="command-palette"
+  alt="The command palette with plan typed, listing tables, charts, a saved query, and Explain for the open query."
+/>
+
+You can also press <Kbd>Ctrl</Kbd>+<Kbd>P</Kbd>. The palette finds:
+
+- a saved connection
+- a table, a saved query, a dashboard, or a chart
+- a settings page
+- an action of the screen you're on
+
+On macOS, press <Kbd>Cmd</Kbd> wherever these docs say <Kbd>Ctrl</Kbd>. **Menu** > **Keyboard shortcuts** lists every key dbSelect answers to.
+
+## Report a bug
+
+**Menu** > **Report a bug** or **Request a feature** opens a form, which dbSelect sends to dbselect.app when you choose **Send**. Switches let you leave out the app version, the operating system, or the log, and each shows exactly what it sends. [Privacy and offline](/docs/privacy#bug-reports-and-feature-requests) says when support can reply.
+
+## Next
+
+Read these pages in order to learn dbSelect, or skip to the one you need.
+
+1. [Connecting](/docs/connecting): the connect screen, saved connections, TLS, and Kerberos.
+2. Your database's page, from the list above: what differs there.
+3. [Tables](/docs/tables): browse, filter, and edit rows.
+4. [SQL editor](/docs/sql-editor): run queries, read their plans, and save them.
+5. [Charts](/docs/charts): draw a result, and gather charts on dashboards.
+6. [AI clients](/docs/ai-clients): let Claude Code, Cursor, and other AI clients query the connections you choose.

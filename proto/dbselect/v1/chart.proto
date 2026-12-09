@@ -1,0 +1,137 @@
+edition = "2024";
+
+package dbselect.v1;
+
+import "google/protobuf/timestamp.proto";
+
+enum ChartType {
+  CHART_TYPE_UNSPECIFIED = 0;
+  CHART_TYPE_BAR = 1;
+  CHART_TYPE_LINE = 2;
+  // A line with the space beneath it filled.
+  CHART_TYPE_AREA = 3;
+  // Points placed by two numbers: x is a number column too.
+  CHART_TYPE_SCATTER = 4;
+  CHART_TYPE_PIE = 5;
+  CHART_TYPE_DOUGHNUT = 6;
+  // Values on spokes around a circle, a spoke per label.
+  CHART_TYPE_RADAR = 7;
+  // A pie whose slices are equal in angle and reach out as far as their values.
+  CHART_TYPE_POLAR_AREA = 8;
+  // A scatter whose points are sized by a third number column.
+  CHART_TYPE_BUBBLE = 9;
+}
+
+enum LegendPosition {
+  // A legend above a chart of two datasets or more, and above every pie.
+  LEGEND_POSITION_UNSPECIFIED = 0;
+  LEGEND_POSITION_TOP = 1;
+  LEGEND_POSITION_BOTTOM = 2;
+  LEGEND_POSITION_LEFT = 3;
+  LEGEND_POSITION_RIGHT = 4;
+  LEGEND_POSITION_NONE = 5;
+}
+
+enum LineShape {
+  // Straight between points.
+  LINE_SHAPE_UNSPECIFIED = 0;
+  LINE_SHAPE_SMOOTH = 1;
+  LINE_SHAPE_STEPPED = 2;
+}
+
+enum NumberStyle {
+  // A plain number.
+  NUMBER_STYLE_UNSPECIFIED = 0;
+  NUMBER_STYLE_CURRENCY = 1;
+  // A ratio: 0.25 is 25%.
+  NUMBER_STYLE_PERCENT = 2;
+  NUMBER_STYLE_UNIT = 3;
+}
+
+// NumberFormat is how a column's numbers are written in tooltips and on its axis.
+message NumberFormat {
+  NumberStyle style = 1;
+  // currency is an ISO 4217 code, with the currency style.
+  string currency = 2;
+  // unit is an ECMA-402 unit, or two joined by -per-, with the unit style.
+  string unit = 3;
+  // decimals fixes the digits after the point. Unset, the format chooses.
+  int32 decimals = 4;
+  // compact writes 1,200 as 1.2K.
+  bool compact = 5;
+}
+
+// ColumnStyle is how one of a chart's y columns is drawn, where it differs from the chart's own.
+message ColumnStyle {
+  string column = 1;
+  // type is bar, line, or area, on a bar, line, or area chart: a mixed chart.
+  ChartType type = 2;
+  // right_axis measures the column on a second axis, on the right.
+  bool right_axis = 3;
+  NumberFormat format = 4;
+}
+
+// Axis is one of a chart's axes.
+message Axis {
+  string title = 1;
+  // min and max fix the axis's ends. Unset, they follow the data.
+  double min = 2;
+  double max = 3;
+  // log draws the axis on a logarithmic scale. A value of zero or less is left out.
+  bool log = 4;
+}
+
+// Reference is a line across a value axis, or a band between two values.
+message Reference {
+  string label = 1;
+  // right_axis places it on the right axis.
+  bool right_axis = 2;
+  double value = 3;
+  // to, when set, makes it a band from value to to.
+  double to = 4;
+}
+
+// ChartSpec is how a result is drawn. It names the result's columns.
+message ChartSpec {
+  ChartType type = 1;
+  // x labels each row: a category, a date, or for a scatter or a bubble a number.
+  string x = 2;
+  // y are number columns, a dataset each. A pie, a doughnut, or a polar area takes one.
+  repeated string y = 3;
+  // series, with one y, splits the rows into a dataset for each of this column's values.
+  string series = 4;
+  bool stacked = 5;
+  // horizontal draws bars along the x axis.
+  bool horizontal = 6;
+  // size is a bubble chart's number column that sets each point's area.
+  string size = 7;
+  // columns style y columns, one entry each at most.
+  repeated ColumnStyle columns = 8;
+  // tooltip names more columns a point's tooltip shows, from the row it came from.
+  repeated string tooltip = 9;
+  // x_axis is the labels' axis: its min, max, and log only where x is a number.
+  Axis x_axis = 10;
+  // left_axis is the value axis: along the bottom when horizontal, the spokes of a radar or a polar area.
+  Axis left_axis = 11;
+  // right_axis is the axis of the columns styled onto it.
+  Axis right_axis = 12;
+  repeated Reference references = 13;
+  LegendPosition legend = 14;
+  LineShape line_shape = 15;
+}
+
+// Chart is one statement and how its result is drawn.
+message Chart {
+  // id is given by the server. Output only.
+  string id = 1;
+  string title = 2;
+  // connection names the saved connection the statement runs on.
+  string connection = 3;
+  // sql is one statement, run as a read-only query.
+  string sql = 4;
+  ChartSpec spec = 5;
+  // saved charts are in the config file. The others live until the server stops.
+  bool saved = 6;
+  // Output only.
+  google.protobuf.Timestamp create_time = 7;
+}

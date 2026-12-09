@@ -1,0 +1,268 @@
+import { describe, expect, it } from "vitest";
+
+import { cellAbsent, cellEdited, cellUnset, cellValue, rowState, type GridRow } from "~/grid/cells";
+import {
+  commitRequest,
+  insertId,
+  keyId,
+  keyIndexes,
+  overlay,
+  pendingCount,
+  pendingSteps,
+  PendingStore,
+  rowKeyId,
+  type Key,
+} from "./pending";
+import { applyEach, Refused, tableId } from "./store";
+
+const table = tableId("shop", "orders");
+const key = (id: string): Key => ({ cells: [{ text: id, isNull: false }] });
+
+describe("PendingStore", () => {
+  it("merges the edits of one row, and takes an edit back at its original value", () => {
+    const store = new PendingStore();
+    store.setCell(table, key("7"), "status", "shipped", "pending");
+    store.setCell(table, key("7"), "note", null, "fragile");
+    store.setCell(table, key("8"), "status", "pending", "pending");
+    expect(pendingCount(store.changes(table))).toBe(1);
+    expect(commitRequest(store.changes(table)).updates).toEqual([
+      {
+        key: key("7"),
+        changes: [
+          { column: "status", value: { text: "shipped", isNull: false } },
+          { column: "note", value: { text: "", isNull: true } },
+        ],
+      },
+    ]);
+
+    store.setCell(table, key("7"), "status", "pending", "pending");
+    store.setCell(table, key("7"), "note", "fragile", "fragile");
+    expect(pendingCount(store.changes(table))).toBe(0);
+    expect(store.changedTables()).toEqual([]);
+  });
+
+  it("unsets a field, which its original absence takes back, and draws it absent", () => {
+    const store = new PendingStore();
+    store.setCell(table, key("7"), "note", undefined, "fragile");
+    store.setCell(table, key("8"), "note", undefined, undefined);
+    expect(commitRequest(store.changes(table)).updates).toEqual([
+      {
+        key: key("7"),
+        changes: [{ column: "note", value: { text: "", isNull: false, absent: true } }],
+      },
+    ]);
+    const rows = overlay(
+      [{ __i: 0, c0: "7", c1: "fragile" }],
+      ["id", "note"],
+      [0],
+      store.changes(table),
+    );
+    expect(rows[0]).not.toHaveProperty("c1");
+    expect(cellAbsent(rows[0]!, 1)).toBe(true);
+    expect(cellValue(rows[0]!, 1)).toBeUndefined();
+  });
+
+  it("drops a row's edits when it is deleted, and reverts a row or one cell", () => {
+    const store = new PendingStore();
+    store.setCell(table, key("7"), "status", "shipped", "pending");
+    store.delete(table, [key("7"), key("8")]);
+    expect(commitRequest(store.changes(table))).toEqual({
+      deletes: [key("7"), key("8")],
+      updates: [],
+      inserts: [],
+    });
+
+    store.revertRow(table, keyId(key("7")));
+    expect([...store.changes(table).deletes.keys()]).toEqual([keyId(key("8"))]);
+    expect(store.changes(table).updates.size).toBe(0);
+
+    store.setCell(table, key("9"), "status", "shipped", "pending");
+    store.setCell(table, key("9"), "note", "x", null);
+    store.revertCell(table, keyId(key("9")), "status");
+    expect(commitRequest(store.changes(table)).updates[0]?.changes.map((c) => c.column)).toEqual([
+      "note",
+    ]);
+    store.revertCell(table, keyId(key("9")), "note");
+    expect(store.changes(table).updates.size).toBe(0);
+  });
+
+  it("holds new rows apart, edits one, and removes one", () => {
+    const store = new PendingStore();
+    store.insert(table, new Map([["status", "new"]]));
+    store.insert(table, new Map());
+    const [first, second] = store.changes(table).inserts;
+    store.setInsertCell(table, first!.id, "total", "9.99");
+    store.setInsertCell(table, first!.id, "status", null);
+    expect(commitRequest(store.changes(table)).inserts).toEqual([
+      {
+        values: [
+          { column: "status", value: { text: "", isNull: true } },
+          { column: "total", value: { text: "9.99", isNull: false } },
+        ],
+      },
+      { values: [] },
+    ]);
+    store.removeInserts(table, [first!.id]);
+    expect(store.changes(table).inserts).toEqual([second]);
+  });
+
+  it("keeps each table's changes apart, tells its listeners, and hands out a new snapshot per change", () => {
+    const store = new PendingStore();
+    const other = tableId("shop", "items");
+    let told = 0;
+    const stop = store.subscribe(() => told++);
+    const before = store.changes(table);
+    store.delete(table, [key("1")]);
+    store.insert(other, new Map());
+    expect(store.changes(table)).not.toBe(before);
+    expect(store.changes(table)).toBe(store.changes(table));
+    expect(store.changedTables()).toEqual([table, other]);
+    store.discard(table);
+    expect(store.changedTables()).toEqual([other]);
+    expect(told).toBe(3);
+    stop();
+    store.discard(other);
+    expect(told).toBe(3);
+  });
+});
+
+describe("one change at a time", () => {
+  const staged = () => {
+    const store = new PendingStore();
+    store.insert(table, new Map([["status", "new"]]));
+    store.setCell(table, key("7"), "status", "shipped", "pending");
+    store.delete(table, [key("8"), key("9")]);
+    return store;
+  };
+
+  it("splits the changes into requests of one, in the order a commit runs them", () => {
+    const steps = pendingSteps(staged().changes(table));
+    expect(steps.map((s) => s.row ?? s.insert)).toEqual([
+      keyId(key("8")),
+      keyId(key("9")),
+      keyId(key("7")),
+      1,
+    ]);
+    expect(steps.map((s) => s.request)).toEqual([
+      { deletes: [key("8")], updates: [], inserts: [] },
+      { deletes: [key("9")], updates: [], inserts: [] },
+      {
+        deletes: [],
+        updates: [
+          {
+            key: key("7"),
+            changes: [{ column: "status", value: { text: "shipped", isNull: false } }],
+          },
+        ],
+        inserts: [],
+      },
+      {
+        deletes: [],
+        updates: [],
+        inserts: [{ values: [{ column: "status", value: { text: "new", isNull: false } }] }],
+      },
+    ]);
+  });
+
+  it("settles each change as it is committed, and stops at a refusal with the rest still pending", async () => {
+    const store = staged();
+    const steps = pendingSteps(store.changes(table));
+    const sent: number[] = [];
+    const refusal = new Error("duplicate key");
+    const applying = applyEach(
+      steps,
+      async (step) => {
+        sent.push(steps.indexOf(step));
+        if (sent.length === 3) {
+          throw refusal;
+        }
+      },
+      (step) => store.settle(table, step),
+    );
+    const refused = await applying.catch((e: unknown) => e);
+    expect(refused).toBeInstanceOf(Refused);
+    const { applied, of, error } = refused as Refused;
+    expect([applied, of, error]).toEqual([2, 4, refusal]);
+    expect(sent).toEqual([0, 1, 2]);
+    expect(pendingSteps(store.changes(table)).map((s) => s.request)).toEqual(
+      steps.slice(2).map((s) => s.request),
+    );
+
+    const rest = pendingSteps(store.changes(table));
+    expect(
+      await applyEach(
+        rest,
+        async () => {},
+        (step) => store.settle(table, step),
+      ),
+    ).toBe(2);
+    expect(pendingCount(store.changes(table))).toBe(0);
+    expect(store.changedTables()).toEqual([]);
+  });
+});
+
+describe("keyIndexes", () => {
+  it("finds each key column, and puts one that is not a column after the columns", () => {
+    expect(keyIndexes(["a", "b", "c"], ["c", "a"])).toEqual([2, 0]);
+    expect(keyIndexes(["v"], ["rowid"])).toEqual([1]);
+  });
+});
+
+describe("overlay", () => {
+  const columns = ["id", "status", "total"];
+  const rows: GridRow[] = [
+    { __i: 25, c0: "7", c1: "pending", c2: "40.00" },
+    { __i: 26, c0: "8", c1: "pending", c2: null },
+    { __i: 27, c0: "9", c1: "done", c2: "1.00" },
+  ];
+
+  it("leaves a page alone but for each row's key", () => {
+    const store = new PendingStore();
+    const drawn = overlay(rows, columns, [0], store.changes(table));
+    expect(drawn.map(rowState)).toEqual(["", "", ""]);
+    expect(drawn.map(rowKeyId)).toEqual(['["7"]', '["8"]', '["9"]']);
+  });
+
+  it("draws the new rows first, the edits over their cells, and the deletes in place", () => {
+    const store = new PendingStore();
+    store.setCell(table, key("7"), "id", "70", "7");
+    store.setCell(table, key("7"), "total", null, "40.00");
+    store.delete(table, [key("8")]);
+    store.insert(table, new Map([["status", "new"]]));
+    const drawn = overlay(rows, columns, [0], store.changes(table));
+
+    expect(drawn.map(rowState)).toEqual(["inserted", "edited", "deleted", ""]);
+    const [inserted, edited, deleted] = drawn;
+    expect(insertId(inserted!)).toBe(store.changes(table).inserts[0]!.id);
+    expect([inserted!.c1, cellUnset(inserted!, 0), cellUnset(inserted!, 1)]).toEqual([
+      "new",
+      true,
+      false,
+    ]);
+    expect([edited!.c0, edited!.c2, edited!.__i]).toEqual(["70", null, 25]);
+    expect([cellEdited(edited!, 0), cellEdited(edited!, 1), cellEdited(edited!, 2)]).toEqual([
+      true,
+      false,
+      true,
+    ]);
+    expect(rowKeyId(edited!)).toBe(keyId(key("7")));
+    expect([deleted!.c1, rowKeyId(deleted!)]).toEqual(["pending", keyId(key("8"))]);
+  });
+
+  it("finds a row by a composite key, a NULL apart from the text", () => {
+    const store = new PendingStore();
+    store.delete(table, [
+      {
+        cells: [
+          { text: "8", isNull: false },
+          { text: "", isNull: true },
+        ],
+      },
+    ]);
+    expect(overlay(rows, columns, [0, 2], store.changes(table)).map(rowState)).toEqual([
+      "",
+      "deleted",
+      "",
+    ]);
+  });
+});

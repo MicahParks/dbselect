@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>app.dbselect.dbSelect</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>(PolyForm-Noncommercial-1.0.0 OR LicenseRef-PolyForm-Free-Trial-1.0.0 OR LicenseRef-Hypoxia-Commercial-1.0.0) AND LicenseRef-Hypoxia-Builds-1.0.0</project_license>
+  <name>dbSelect</name>
+  <summary>Database client with an MCP server</summary>
+  <developer id="dev.hypoxia">
+    <name>Hypoxia, LLC</name>
+  </developer>
+  <description>
+    <p>
+      dbSelect is a database client for PostgreSQL, MySQL, MariaDB, SQLite, SQL Server, Oracle, ClickHouse, Trino,
+      Firebird, CockroachDB, DynamoDB, MongoDB, Redis, Valkey, Elasticsearch, and OpenSearch.
+    </p>
+    <p>
+      It is also an MCP server: AI clients such as Claude Code query and chart the connections you turn on for them,
+      each one off, read-only, or read and write.
+    </p>
+    <ul>
+      <li>Browse and edit tables, every change staged until you commit it</li>
+      <li>Write SQL with completion and formatting, in a transaction per query tab</li>
+      <li>Draw any result as a chart, and gather charts on dashboards</li>
+      <li>Change a schema, compare two, and dump and restore a database with its own tools</li>
+      <li>Reach a database through SSH, with jump hosts and your SSH agent</li>
+      <li>Keep passwords in the keyring, or behind your password manager's command</li>
+    </ul>
+    <p>
+      dbSelect works offline: it connects only to the databases and SSH hosts you name, and to dbselect.app for the
+      reports you allow. The database tools a dump or a restore runs, and a password manager's command, are the ones
+      installed on your computer.
+    </p>
+    <p>
+      dbSelect is free for noncommercial use and for a 31-day trial. Any other use needs a license key from
+      dbselect.app.
+    </p>
+  </description>
+  <launchable type="desktop-id">app.dbselect.dbSelect.desktop</launchable>
+  <provides>
+    <binary>dbselect</binary>
+  </provides>
+  <url type="homepage">https://dbselect.app</url>
+  <url type="help">https://dbselect.app/docs</url>
+  <url type="contact">https://dbselect.app/support</url>
+  <url type="vcs-browser">https://github.com/MicahParks/dbselect</url>
+  <screenshots>
+    <screenshot type="default">
+      <caption>A query and its result</caption>
+      <image>https://dbselect.app/shots/hero-query-light.webp</image>
+    </screenshot>
+    <screenshot>
+      <caption>Browsing a view's rows</caption>
+      <image>https://dbselect.app/shots/hero-table-light.webp</image>
+    </screenshot>
+    <screenshot>
+      <caption>A result drawn as a chart</caption>
+      <image>https://dbselect.app/shots/hero-chart-light.webp</image>
+    </screenshot>
+    <screenshot>
+      <caption>A dashboard of charts</caption>
+      <image>https://dbselect.app/shots/hero-dashboard-light.webp</image>
+    </screenshot>
+    <screenshot>
+      <caption>A schema's ER diagram</caption>
+      <image>https://dbselect.app/shots/er-diagram-light.webp</image>
+    </screenshot>
+  </screenshots>
+  <branding>
+    <color type="primary" scheme_preference="light">#f8f5ed</color>
+    <color type="primary" scheme_preference="dark">#10121a</color>
+  </branding>
+  <content_rating type="oars-1.1">
+    <content_attribute id="social-info">mild</content_attribute>
+  </content_rating>
+  <releases>
+    <release version="{{version}}" date="{{releaseDate}}"/>
+  </releases>
+</component>

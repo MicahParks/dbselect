@@ -1,0 +1,188 @@
+dbSelect connects to Oracle over its native protocol, with no Oracle client to install, and signs in with a user and a password or with Kerberos. It works the way Oracle's own tools do: a write in the SQL editor waits for **Commit**, and a PL/SQL unit runs to a line holding only `/`.
+
+## Versions
+
+dbSelect is tested against Oracle Database 18c and 21c, both Express Edition, and Oracle AI Database 26ai Free. Oracle 19c, which most servers run, sits between them and is expected to work. It isn't tested, since Oracle offers no 19c image without an account.
+
+## Connecting
+
+Pick **Oracle** on the connection form, then connect by a host and a service, or by a [TNS alias](#a-tns-alias-and-a-wallet).
+
+| Field            | On Oracle                                                                                                                  |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| **Connect by**   | **A host and a service**, or **A TNS alias**.                                                                              |
+| **Port**         | `1521` by default.                                                                                                         |
+| **Service name** | The database's service, such as `FREEPDB1` for a pluggable database of Oracle Database Free. To connect by SID, use a URL. |
+| **TLS**          | `disable`, the default; `require`, TCPS without verifying the server's certificate; or `verify`, which verifies it.        |
+
+You can paste an `oracle://` URL instead, with the service after the slash. Its query holds the driver's options, such as `SID`, `SSL`, and `WALLET`. `connStr` there is a connect descriptor, used instead of the host.
+
+```sh
+oracle://reader:secret@db.internal:1521/FREEPDB1
+```
+
+**Read-only** sets the session's `READ_ONLY` default, which needs Oracle 21c or later: 18c refuses the connection. A statement can turn it off again ([Read-only connections](/docs/connecting#read-only-connections)).
+
+## A TNS alias and a wallet
+
+Under **Connect by**, choose **A TNS alias** to pick the database from a `tnsnames.ora` file instead of typing its host, port, and service.
+
+<Shot
+  name="connect-oracle-tns"
+  alt="Oracle's connection form connecting by a TNS alias: the tnsnames.ora directory, the alias list open, and TLS at verify."
+/>
+
+1. In **tnsnames.ora directory**, name the directory that holds the file. Leave it empty to use the wallet's directory, else the one the `TNS_ADMIN` environment variable names.
+2. Pick an alias under **Alias**. Each one shows its host, port, and service.
+
+Picking an alias sets **TLS** to what its address needs: `verify` over TCPS, or `require` if you choose it, and the default over TCP. A TLS mode that disagrees with the alias is refused, with the alias's protocol named.
+
+dbSelect reads the file itself, with no Oracle client. An entry may span lines and give several aliases, separated by commas. `IFILE` includes another file.
+
+### A wallet
+
+A **Wallet directory**, with an alias or a host, is an auto-login wallet: the directory of its `cwallet.sso`. Over TCPS, dbSelect presents its certificate to a server that asks for one, and trusts the certificates it holds. So it needs the TLS mode `verify` or `require`.
+
+A wallet opened by a password, an `ewallet.p12` without a `cwallet.sso`, isn't read. This adds the auto-login file to it:
+
+```sh
+orapki wallet create -wallet <directory> -auto_login
+```
+
+### An Autonomous Database
+
+Download the database's wallet, then connect by an alias:
+
+1. In Oracle Cloud, choose **Database connection**, then **Download wallet**.
+2. Unzip it.
+3. Name that folder as the **Wallet directory**, and leave **tnsnames.ora directory** empty.
+4. Pick an alias, such as `mydb_high`.
+5. Sign in with a database user and its password.
+
+### The server's certificate
+
+Under `verify`, the server's certificate must name the host in its subject alternative names (SAN), as a browser requires of a website. The host name is what's checked: a descriptor's `SSL_SERVER_CERT_DN` isn't read.
+
+A certificate with only a common name is refused with "certificate relies on legacy Common Name field". Choose `require` instead, or give the server a certificate with a SAN: `orapki wallet add` makes one with `-addext_san DNS:db.example.com`.
+
+## Kerberos
+
+Pick **Kerberos** under **Sign in with** to sign in with a Kerberos ticket instead of a user and a password. [Kerberos sign-in](/docs/connecting#kerberos-sign-in) explains its fields.
+
+Oracle maps the ticket's principal to a database user made `IDENTIFIED EXTERNALLY AS 'alice@EXAMPLE.COM'`, so there is no **Username**. The server names its own service principal, so there is no **Server principal** either.
+
+The server accepts Kerberos when:
+
+- its `sqlnet.ora` lists `KERBEROS5` among `SQLNET.AUTHENTICATION_SERVICES`
+- `SQLNET.KERBEROS5_KEYTAB` names the service's keytab
+- its own host name is the one its keytab's principal holds, with its `SQLNET.AUTHENTICATION_KERBEROS5_SERVICE`, often `oracle`
+
+If the server's host is named otherwise, the KDC refuses it, and the error names the principal it asked for. A URL's `AUTH TYPE=KERBEROS` is refused: Kerberos needs the form's fields.
+
+## In the SQL editor
+
+A SQL statement ends at a semicolon or at a line holding only `/`. Oracle refuses a semicolon at the end of a SQL statement, so dbSelect removes it before sending.
+
+A PL/SQL unit runs to a line holding only `/`, or to the end of the text, with its own `END;` kept, as in SQL\*Plus. These are PL/SQL units:
+
+- a block that starts with `BEGIN` or `DECLARE`
+- a `WITH FUNCTION` query
+- a `CREATE` or `CREATE OR REPLACE` of a procedure, function, or package
+- the same of a trigger, type, library, or Java source
+
+```sql
+CREATE OR REPLACE PROCEDURE touch(p_id NUMBER) AS
+BEGIN
+  UPDATE items SET updated_at = SYSTIMESTAMP WHERE id = p_id;
+END;
+/
+SELECT * FROM items WHERE id = 7;
+```
+
+A `/` right after a statement's semicolon does nothing, where SQL\*Plus would run the statement again. A quoted literal such as `q'[it's]'` may hold anything up to its closing bracket.
+
+### Transactions
+
+Autocommit is off in a query tab, as in SQL Developer: a write opens a transaction that waits for **Commit** or **Rollback**. A DDL statement commits whatever is open, before and after it runs, by Oracle's rule.
+
+Cancelling a statement stops it and keeps the session, but `DBMS_SESSION.SLEEP` isn't interrupted until it returns.
+
+### Plans
+
+| Choice              | On Oracle                                                                                                                                                                                              |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Explain**         | `EXPLAIN PLAN` as a tree: each operation with its options and object, the estimated rows, cost, and bytes, and the access and filter predicates.                                                       |
+| **Explain analyze** | Runs a query or one write with full statistics, rolls it back, and reads each step from `V$SQL_PLAN_STATISTICS_ALL`, which `SELECT_CATALOG_ROLE` grants. DDL is refused, since Oracle would commit it. |
+| **Raw plan**        | `DBMS_XPLAN`'s text.                                                                                                                                                                                   |
+
+## Tables and editing
+
+An edit finds its row by the primary key, or else a unique key or index over columns, not expressions, that can't be NULL.
+
+Without one, dbSelect edits by `ROWID`, as SQL Developer and Toad do, if the table's rows don't move: an ordinary heap table with row movement disabled. A temporary or external table, or one with row movement enabled, can't be edited without a key.
+
+### Structure changes
+
+Oracle commits each DDL statement, so structure changes apply one at a time. At the first one Oracle refuses, those before it stay applied and the rest stay pending.
+
+- A dropped table goes to the recycle bin, so `FLASHBACK TABLE` can restore it.
+- A comment is `COMMENT ON`, a view's on the view itself.
+- A view's query is replaced by `CREATE OR REPLACE VIEW`, keeping its columns' names. Without `FORCE`, a query that doesn't compile is refused rather than made invalid. A materialized view's query can't be changed, since replacing it drops it.
+- A trigger is dropped and made again, and disabled with `ALTER TRIGGER … DISABLE`.
+- A sequence restarts at a value you give, from Oracle 18c on.
+
+Oracle makes a trigger that doesn't compile anyway, as invalid, then refuses every write to its table. So dbSelect drops a trigger that didn't compile and shows its errors, and a trigger it replaced stays dropped ([Change a trigger](/docs/schema#change-a-trigger)).
+
+### Values
+
+Values are shown as text that reads back as the same value in a filter or an edit:
+
+| Type          | Shown as                                                                |
+| ------------- | ----------------------------------------------------------------------- |
+| `NUMBER`      | every digit Oracle holds                                                |
+| `DATE`        | `2024-01-15 10:30:00`: an Oracle date has a time                        |
+| `TIMESTAMP`   | to its last fraction digit that isn't zero, with its zone if it has one |
+| `INTERVAL`    | Oracle's own text, such as `+04 05:06:07.890000`                        |
+| `JSON`        | its text, as `JSON_SERIALIZE` writes it                                 |
+| `BOOLEAN`     | `true` or `false`                                                       |
+| `VECTOR`      | its elements, such as `[1,2.5,3]`                                       |
+| `RAW`, `BLOB` | `\x` and hex, and read back the same way ([Bytes](/docs/tables#bytes))  |
+
+An empty string is NULL, by Oracle's rule. A column of an object type, such as `SDO_GEOMETRY`, can't be shown yet.
+
+A `RAW(16)` key filled by `SYS_GUID()` finds its row like any other key. A text filter on a `BLOB` matches the hex of its first 2,000 bytes. On a `CLOB`, it fails if a value is longer than 4,000 bytes.
+
+Above **Exact count threshold**, an unfiltered table shows the count from its last statistics. A table never analyzed is counted.
+
+### The sidebar
+
+Each schema in the sidebar lists:
+
+- tables, views, and materialized views
+- sequences
+- standalone procedures and functions
+- packages, and under each the procedures and functions its spec declares, an overload a line
+
+A package whose spec or body didn't compile is marked **invalid**, and hovering over one says whether it has a body. Its source isn't shown, as a procedure's isn't. Names created without quotes are upper case, as Oracle keeps them.
+
+## Server
+
+**Server activity**, in the connection menu under the connection's name at the top left, lists sessions from `V$SESSION`, which `SELECT_CATALOG_ROLE` grants. Without it, you see only your own. A session is named by its SID and serial number, such as `176,38306`.
+
+**Cancel** stops a session's statement (`ALTER SYSTEM CANCEL SQL`), and **Terminate** ends the session (`ALTER SYSTEM KILL SESSION`). Both need the `ALTER SYSTEM` privilege.
+
+**Switch database** lists the pluggable databases, each opened by its service, to a common user in the root whose `CONTAINER_DATA` includes them. Otherwise only the current database is listed.
+
+## AI clients
+
+Oracle can't hold a statement read-only, so AI clients get **Read-only** only through an [AI login](/docs/ai-clients#a-login-of-its-own) that can't write.
+
+A statement can turn off Oracle's read-only session, and a scheduler job made inside one writes later. Without an AI login, AI access is **Off** or **Read and write**. On **Read and write**, `query` refuses to run, and a chart's statement runs unguarded and commits.
+
+**Read-only login for AI clients…**, in the connection menu, writes the script that makes such a user, who reads by `READ`. Then `query` runs one statement at a time as that user.
+
+## Capabilities
+
+What dbSelect does on Oracle, with a note where support is partial or differs. [Capabilities](/docs/capabilities) shows every database side by side.
+
+<CapabilityTable only="oracle" />

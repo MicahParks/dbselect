@@ -1,0 +1,302 @@
+import type { MessageInitShape } from "@bufbuild/protobuf";
+
+import {
+  Engine,
+  KerberosCredentials,
+  PasswordStore,
+  type ConnectionFieldsSchema,
+  type EngineTraits,
+  type SavedConnection,
+  type SavedConnectionSchema,
+} from "~/gen/dbselect/v1/connection_pb";
+import type { ConnectRequestSchema } from "~/gen/dbselect/v1/dbselect_service_pb";
+import { joinCommand, splitCommand } from "./command";
+import {
+  certifies,
+  commanded,
+  keyed,
+  loginable,
+  newDraft,
+  pooled,
+  takesPassword,
+  traitsOf,
+  tunneled,
+  type Draft,
+} from "./draft";
+
+/** draftOf fills the form from a saved connection as GetSavedConnection returns it, secrets included. */
+export function draftOf(saved: SavedConnection, engines: EngineTraits[]): Draft {
+  const draft: Draft = {
+    ...newDraft(engines, false),
+    name: saved.name,
+    engine: saved.engine,
+    passwordStore: saved.passwordStore,
+    passwordCommand: joinCommand(saved.passwordCommand),
+    port: String(traitsOf(engines, saved.engine)?.defaultPort ?? ""),
+    readOnly: saved.readOnly,
+    pooler: saved.pooler,
+    mcpAccess: saved.mcpAccess,
+    ...(saved.mcpLogin && {
+      aiLogin: true,
+      aiUsername: saved.mcpLogin.username,
+      aiPassword: saved.mcpLogin.password,
+      aiPasswordStore: saved.mcpLogin.passwordStore,
+      aiPasswordCommand: joinCommand(saved.mcpLogin.passwordCommand),
+    }),
+  };
+  if (saved.ssh && saved.ssh.host !== "") {
+    draft.ssh = true;
+    draft.sshHost = saved.ssh.host;
+    draft.sshPort = saved.ssh.port === 0 ? "" : String(saved.ssh.port);
+    draft.sshUser = saved.ssh.user;
+    draft.sshJump = saved.ssh.jump.join(", ");
+    const signIn = saved.ssh.signIn;
+    if (signIn.case === "keyFile") {
+      const key = signIn.value;
+      draft.sshSignIn = "key";
+      draft.sshKeyFile = key.path;
+      draft.sshPassphrase = key.passphrase;
+      draft.sshPassphraseStore = key.passphraseStore;
+      draft.sshPassphraseCommand = joinCommand(key.passphraseCommand);
+    } else if (signIn.case === "password") {
+      const password = signIn.value;
+      draft.sshSignIn = "password";
+      draft.sshPassword = password.password;
+      draft.sshPasswordStore = password.passwordStore;
+      draft.sshPasswordCommand = joinCommand(password.passwordCommand);
+    }
+  }
+  if (saved.source.case === "url") {
+    return { ...draft, source: "url", url: saved.source.value };
+  }
+  const target = saved.source.value?.target;
+  if (target?.case === "file") {
+    return { ...draft, file: target.value };
+  }
+  if (target?.case === "server") {
+    const server = target.value;
+    const kerberos = server.kerberos;
+    const oracle = server.oracle;
+    const dynamo = saved.engine === Engine.DYNAMODB;
+    return {
+      ...draft,
+      host: server.host,
+      port: dynamo && server.host === "" ? "" : String(server.port),
+      database: server.database,
+      username: server.username,
+      password: server.password,
+      tlsMode: server.tlsMode,
+      protocol: server.protocol,
+      jwt: server.jwt,
+      apiKey: server.apiKey,
+      clientCertificate: server.clientCertificate?.certificate ?? "",
+      clientKey: server.clientCertificate?.key ?? "",
+      ...(kerberos && {
+        kerberos: true,
+        kerberosCredentials: kerberos.credentials,
+        kerberosPrincipal: kerberos.principal,
+        kerberosRealm: kerberos.realm,
+        kerberosKdc: kerberos.kdc,
+        kerberosKeytab: kerberos.keytab,
+        kerberosConfig: kerberos.config,
+        kerberosServicePrincipal: kerberos.servicePrincipal,
+      }),
+      ...(oracle && {
+        tns: oracle.tnsAlias !== "",
+        tnsAlias: oracle.tnsAlias,
+        tnsAdmin: oracle.tnsAdmin,
+        wallet: oracle.wallet,
+      }),
+      ...(dynamo && {
+        awsSignIn: server.username === "" ? "profile" : "key",
+        awsRegion: server.aws?.region ?? "",
+        awsProfile: server.aws?.profile ?? "",
+      }),
+    };
+  }
+  return draft;
+}
+
+function fieldsOf(
+  draft: Draft,
+  traits: EngineTraits | undefined,
+): MessageInitShape<typeof ConnectionFieldsSchema> {
+  if (traits?.file) {
+    return { engine: draft.engine, target: { case: "file", value: draft.file } };
+  }
+  if (draft.engine === Engine.DYNAMODB) {
+    return { engine: draft.engine, target: { case: "server", value: awsServerOf(draft) } };
+  }
+  const tns = draft.tns && draft.engine === Engine.ORACLE;
+  const wallet = draft.engine === Engine.ORACLE ? draft.wallet.trim() : "";
+  const certificate = { certificate: draft.clientCertificate.trim(), key: draft.clientKey.trim() };
+  const certified =
+    certifies(draft, traits) && (certificate.certificate !== "" || certificate.key !== "");
+  return {
+    engine: draft.engine,
+    target: {
+      case: "server",
+      value: {
+        host: tns ? "" : draft.host,
+        port: tns ? 0 : Number.parseInt(draft.port, 10) || 0,
+        database: tns ? "" : draft.database,
+        username:
+          (draft.kerberos && !traits?.kerberosUsername) || keyed(draft, traits)
+            ? ""
+            : draft.username,
+        password: takesPassword(draft) ? draft.password : "",
+        tlsMode: draft.tlsMode,
+        protocol: draft.protocol || undefined,
+        jwt: (draft.jwt && !draft.kerberos && traits?.jwt) || undefined,
+        apiKey: keyed(draft, traits) || undefined,
+        clientCertificate: certified ? certificate : undefined,
+        kerberos: draft.kerberos
+          ? {
+              credentials: draft.kerberosCredentials,
+              principal: draft.kerberosPrincipal,
+              realm: draft.kerberosRealm,
+              kdc: draft.kerberosKdc,
+              keytab:
+                draft.kerberosCredentials === KerberosCredentials.KEYTAB
+                  ? draft.kerberosKeytab
+                  : "",
+              config: draft.kerberosKdc === "" ? draft.kerberosConfig : "",
+              servicePrincipal: draft.kerberosServicePrincipal,
+            }
+          : undefined,
+        oracle:
+          tns || wallet !== ""
+            ? {
+                tnsAlias: tns ? draft.tnsAlias : "",
+                tnsAdmin: tns ? draft.tnsAdmin.trim() : "",
+                wallet,
+              }
+            : undefined,
+      },
+    },
+  };
+}
+
+/** awsServerOf is a DynamoDB draft's target: an endpoint where a host is typed, and an access key or a profile. */
+function awsServerOf(draft: Draft) {
+  const key = draft.awsSignIn === "key";
+  const host = draft.host.trim();
+  return {
+    host,
+    port: host === "" ? 0 : Number.parseInt(draft.port, 10) || 0,
+    username: key ? draft.username.trim() : "",
+    password: key ? draft.password : "",
+    tlsMode: draft.tlsMode,
+    aws: {
+      region: draft.awsRegion.trim(),
+      profile: key ? "" : draft.awsProfile.trim(),
+      sessionToken: key ? draft.awsSessionToken.trim() : "",
+    },
+  };
+}
+
+function targetOf(draft: Draft, engines: EngineTraits[]) {
+  const traits = traitsOf(engines, draft.engine);
+  return {
+    source:
+      draft.source === "url"
+        ? ({ case: "url", value: draft.url } as const)
+        : ({ case: "fields", value: fieldsOf(draft, traits) } as const),
+    // An http:// or https:// URL names no engine: it is the one picked above the form.
+    engine: draft.source === "url" ? draft.engine : undefined,
+    ssh: tunneled(draft, engines)
+      ? {
+          host: draft.sshHost,
+          port: Number.parseInt(draft.sshPort, 10) || 0,
+          user: draft.sshUser,
+          jump: splitJump(draft.sshJump),
+          signIn: signInOf(draft),
+        }
+      : undefined,
+    readOnly: draft.readOnly,
+    pooler: pooled(draft, engines),
+  };
+}
+
+/** splitJump is the jump hosts of one comma-separated line, each trimmed, an empty one dropped. */
+export function splitJump(line: string): string[] {
+  return line
+    .split(",")
+    .map((hop) => hop.trim())
+    .filter((hop) => hop !== "");
+}
+
+/**
+ * signInOf is how the tunnel signs in: a key file, or a password, each with a command's arguments and no secret
+ * where a command prints it; the agent is none.
+ */
+function signInOf(draft: Draft) {
+  if (draft.sshSignIn === "key") {
+    const command = draft.sshPassphraseStore === PasswordStore.COMMAND;
+    return {
+      case: "keyFile",
+      value: {
+        path: draft.sshKeyFile.trim(),
+        passphrase: command ? "" : draft.sshPassphrase,
+        passphraseStore: draft.sshPassphraseStore,
+        passphraseCommand: command ? splitCommand(draft.sshPassphraseCommand) : [],
+      },
+    } as const;
+  }
+  if (draft.sshSignIn === "password") {
+    const command = draft.sshPasswordStore === PasswordStore.COMMAND;
+    return {
+      case: "password",
+      value: {
+        password: command ? "" : draft.sshPassword,
+        passwordStore: draft.sshPasswordStore,
+        passwordCommand: command ? splitCommand(draft.sshPasswordCommand) : [],
+      },
+    } as const;
+  }
+  return { case: undefined };
+}
+
+/**
+ * savedOf is the entry the form saves. With a command it carries the command's arguments and no password, and a
+ * database that is a file has neither.
+ */
+export function savedOf(
+  draft: Draft,
+  engines: EngineTraits[],
+): MessageInitShape<typeof SavedConnectionSchema> {
+  const command = commanded(draft, engines);
+  const store =
+    (draft.passwordStore === PasswordStore.COMMAND && !command) ||
+    (draft.source === "fields" && !takesPassword(draft));
+  return {
+    name: draft.name.trim(),
+    ...targetOf(command ? { ...draft, password: "" } : draft, engines),
+    mcpAccess: draft.mcpAccess,
+    passwordStore: store ? PasswordStore.UNSPECIFIED : draft.passwordStore,
+    passwordCommand: command ? splitCommand(draft.passwordCommand) : [],
+    mcpLogin: aiLoginOf(draft, engines),
+  };
+}
+
+/** aiLoginOf is the AI login the form saves: with a command, its arguments and no password. */
+function aiLoginOf(draft: Draft, engines: EngineTraits[]) {
+  if (!draft.aiLogin || !loginable(draft, engines)) {
+    return undefined;
+  }
+  const command = draft.aiPasswordStore === PasswordStore.COMMAND;
+  return {
+    username: keyed(draft, traitsOf(engines, draft.engine)) ? "" : draft.aiUsername.trim(),
+    password: command ? "" : draft.aiPassword,
+    passwordStore: draft.aiPasswordStore,
+    passwordCommand: command ? splitCommand(draft.aiPasswordCommand) : [],
+  };
+}
+
+/** connectOf is the same connection opened once, without saving it. */
+export function connectOf(
+  draft: Draft,
+  engines: EngineTraits[],
+): MessageInitShape<typeof ConnectRequestSchema> {
+  return targetOf(draft, engines);
+}

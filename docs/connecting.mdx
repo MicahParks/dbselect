@@ -1,0 +1,292 @@
+You open a database from the connect screen: a saved connection with one click, or a new one from the connection form. Each database also has its own page on what differs there, such as [PostgreSQL®](/docs/postgresql).
+
+## The connect screen
+
+**Connect to a database** shows your saved connections as cards, with **New connection** to add one.
+
+<Shot
+  name="saved-connections"
+  alt="The connect screen, Connect to a database, with eleven saved connections as cards and New connection at the top."
+/>
+
+Each card shows the connection's name and database, and where it goes:
+
+- `user@host:port/database` for a server
+- a file's path for SQLite
+- "connection URL" for one saved as a URL, whose text is never shown
+
+Chips mark a connection that's read-only, one that goes through an SSH tunnel, and one an AI client may use.
+
+Choose **Connect** to open the connection. While it connects, the card counts the seconds and offers **Cancel**.
+
+If the connect fails, the card shows why in the database's own words, with **Try again** and **Edit the connection**.
+
+<Shot
+  name="connect-failed"
+  alt="A card after a failed connect: the server's error, Try again, and Edit the connection."
+/>
+
+A card's **More** menu (⋮) has:
+
+| Item                  | What it does                                                                                                                                                                                                             |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Connect read-only** | Opens the connection read-only this time only: the database refuses every write until you disconnect. It's off, with the reason, if the database can't hold a session read-only or the connection goes through a pooler. |
+| **Edit**              | Opens the connection form.                                                                                                                                                                                               |
+| **Duplicate**         | Opens the form filled in from this card, for a new name.                                                                                                                                                                 |
+| **Delete**            | Removes the connection, with its saved queries, dashboards, and charts, and its stored password. It asks first. A database it has open stays open.                                                                       |
+
+Around the cards:
+
+- **Open now**, above them, lists the databases already open, to go back to one.
+- With seven or more saved connections, a filter above them finds one by its name, database, or host.
+- The foot of the screen shows your license, or who dbSelect is licensed to, with **License** ([Choose your license](/docs#choose-your-license)).
+
+## The connection form
+
+The connection form is the same for a new connection and an edit.
+
+<Shot
+  name="new-connection"
+  alt="The New connection form for PostgreSQL, filled in, with Save & connect, Save, and Connect once at its foot."
+/>
+
+- **Database** picks the database, one tile each. **MySQL or MariaDB**® is one choice: dbSelect finds out which one the server is, and shows it once the database is open.
+- **Name** is what the connection is saved as. **Connect once** needs none.
+- **Fields** or **URL** say where the database is. SQLite has neither tab: it has [**Database file**](#a-database-file).
+- **AI access** says what an AI client may do with the connection: **Off**, **Read-only**, or **Read and write** ([AI clients](/docs/ai-clients)).
+
+**More options** holds what most connections never change. Shut, it shows in chips what's set inside. It opens by itself on a connection that already has an SSH tunnel, a pooler, **Read-only**, an AI login, or a password a command prints.
+
+| Option                                    | What it does                                                                                                   |
+| ----------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| **Store password in**                     | Where a saved connection's password is kept ([Where a password is kept](#where-a-password-is-kept)).           |
+| **SSH tunnel**                            | Reaches the database through an SSH server ([Reach a database through SSH](#reach-a-database-through-ssh)).    |
+| **Through a connection pooler**           | On PostgreSQL, for PgBouncer, Supavisor, or RDS Proxy in transaction mode ([Hosted](/docs/postgresql#hosted)). |
+| **Read-only**                             | Opens the saved connection read-only every time ([Read-only connections](#read-only-connections)).             |
+| **AI clients sign in as their own login** | Gives AI clients their own username and password ([AI login](/docs/ai-clients#a-login-of-its-own)).            |
+
+### Save or connect
+
+Three buttons stay in reach at the foot of the form, however long it is.
+
+| Button             | What it does                                                                                                                                      |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Save & connect** | Saves the connection, then opens it. If the save works and opening doesn't, the form shows the error and stays open as an edit of what was saved. |
+| **Save**           | Saves the connection, and goes back to the connect screen.                                                                                        |
+| **Connect once**   | Opens what the form holds and saves nothing. dbSelect keeps it in memory for your session only.                                                   |
+
+Pressing <Kbd>Enter</Kbd> in the form chooses **Save & connect**, or **Connect once** when **Name** is empty. A saved connection is written to dbSelect's config file, and its password to wherever **Store password in** says.
+
+## Fill in the fields
+
+On the **Fields** tab, name the server, the database, and the login.
+
+| Field                      | What it holds                                                                                                                             |
+| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| **Host**, **Port**         | The database server. The port starts at the database's default (below). On Elasticsearch, **Host** also accepts Elastic Cloud's Cloud ID. |
+| **Database**               | The database to open. Some databases label it differently (below).                                                                        |
+| **Username**, **Password** | The login. Some databases offer other ways under **Sign in with** (below).                                                                |
+| TLS                        | How the connection is encrypted, in the database's own words ([Choose a TLS mode](#choose-a-tls-mode)).                                   |
+
+| Database                  | Default port                                    | **Database** field         |
+| ------------------------- | ----------------------------------------------- | -------------------------- |
+| PostgreSQL                | 5432                                            | **Database**               |
+| MySQL, MariaDB            | 3306                                            | **Database**               |
+| SQL Server                | 1433                                            | **Database**               |
+| Oracle®                   | 1521                                            | **Service name**           |
+| ClickHouse®               | 9000, or 9440 with TLS; over HTTP 8123, or 8443 | **Database**               |
+| Trino                     | 8080, or 8443 with TLS                          | **Catalog**                |
+| Firebird                  | 3050                                            | **Database path or alias** |
+| CockroachDB               | 26257                                           | **Database**               |
+| MongoDB®                  | 27017                                           | **Database**               |
+| DynamoDB                  | 443, for an endpoint host                       | **Region**                 |
+| Redis®, Valkey®           | 6379                                            | **Database number**        |
+| Elasticsearch, OpenSearch | 9200                                            | none                       |
+
+The port follows the TLS mode, and ClickHouse's **Protocol**, until you change it.
+
+### Sign in another way
+
+Some databases sign in without a username and password, under **Sign in with**.
+
+| Database                                 | **Sign in with** also offers                                                    |
+| ---------------------------------------- | ------------------------------------------------------------------------------- |
+| Elasticsearch, OpenSearch                | **An API key**. Leave **Username** and **Password** empty to sign in as no one. |
+| Trino                                    | **A JWT** ([A JWT](/docs/trino#a-jwt)), and **Kerberos**.                       |
+| Oracle, SQL Server, ClickHouse over HTTP | **Kerberos**, instead of a username ([Kerberos sign-in](#kerberos-sign-in)).    |
+| PostgreSQL                               | **Kerberos**, with an optional username.                                        |
+| DynamoDB                                 | **An access key** or **A profile of the AWS CLI** ([DynamoDB](/docs/dynamodb)). |
+
+On MongoDB, an empty **Username** connects without signing in, to a server that has no access control.
+
+### Choose a TLS mode
+
+The TLS field lists each database's own values. Left at its first choice, **default**, it uses the database's default.
+
+| Database                                    | Label               | Values                                                               | Default     |
+| ------------------------------------------- | ------------------- | -------------------------------------------------------------------- | ----------- |
+| PostgreSQL, CockroachDB                     | **SSL mode**        | `disable`, `allow`, `prefer`, `require`, `verify-ca`, `verify-full`  | `prefer`    |
+| MySQL, MariaDB                              | **TLS mode**        | `disabled`, `preferred`, `required`, `verify-identity`               | `preferred` |
+| SQL Server                                  | **Encryption**      | `disable`, `optional`, `mandatory`, `mandatory-unverified`, `strict` | `optional`  |
+| Oracle, ClickHouse, MongoDB, Redis®, Valkey | **TLS**             | `disable`, `require`, `verify`                                       | `disable`   |
+| Elasticsearch, OpenSearch                   | **TLS**             | `disable`, `require`, `verify`: HTTP or HTTPS                        | `disable`   |
+| Trino                                       | **TLS**             | `disable`, `require`, `verify-ca`, `verify`                          | `disable`   |
+| Firebird                                    | **Wire encryption** | `enabled`, `required`, `disabled`: Firebird's own, not TLS           | `enabled`   |
+| DynamoDB                                    | **TLS**             | `disable`, `verify`: `disable` is an endpoint's HTTP                 | `verify`    |
+
+## A connection URL
+
+The **URL** tab accepts one connection URL, and its scheme names the database. An `http://` or `https://` URL names none, so it connects to the database you chose above the form.
+
+| Database      | Example                                                                                          | Options in its query                                              |
+| ------------- | ------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------- |
+| PostgreSQL    | `postgres://user:password@localhost:5432/database`                                               | `sslmode`, and libpq's other parameters                           |
+| MySQL         | `mysql://user:password@localhost:3306/database`                                                  | `tls`                                                             |
+| MariaDB       | `mariadb://user:password@localhost:3306/database`                                                | `tls`                                                             |
+| SQL Server    | `sqlserver://user:password@localhost:1433?database=name`                                         | `encrypt`, `trustservercertificate`                               |
+| Oracle        | `oracle://user:password@localhost:1521/FREEPDB1`                                                 | `SID`, `SSL`, `WALLET`                                            |
+| ClickHouse    | `clickhouse://user:password@localhost:9000/default`                                              | `protocol`, `secure`, `skip_verify`                               |
+| Trino         | `trino://user@localhost:8080/catalog/schema`                                                     | `SSL`, and the driver's OAuth2 parameters                         |
+| Firebird      | `firebird://user:password@localhost:3050/path/to/database.fdb`                                   | `wire_crypt`, `role`                                              |
+| CockroachDB   | `cockroachdb://user:password@localhost:26257/defaultdb`                                          | `sslmode`, and libpq's other parameters                           |
+| MongoDB       | `mongodb://user:password@localhost:27017/database?authSource=admin`, or `mongodb+srv://`         | `authSource`, `replicaSet`, `tls`, and the driver's other options |
+| DynamoDB      | `dynamodb://AKIA…:secret@?region=us-east-1`, an endpoint's host after the `@`                    | `region`, `profile`, `sessionToken`, `tls`                        |
+| Elasticsearch | `https://user:password@localhost:9200`, or `elasticsearch://localhost:9200?tls=verify&api_key=…` | `tls`, `api_key`                                                  |
+| OpenSearch    | `https://user:password@localhost:9200`, or `opensearch://localhost:9200?tls=require`             | `tls`, `api_key`                                                  |
+| Redis®        | `redis://user:password@localhost:6379/0`, or `rediss://` with TLS                                | none                                                              |
+| Valkey        | `valkey://user:password@localhost:6379/0`, or `valkeys://` with TLS                              | none                                                              |
+
+PostgreSQL also accepts its keyword/value form, such as `host=localhost dbname=app user=me`. dbSelect reads text with no scheme it knows that way.
+
+A URL can hold a password or a token, so dbSelect never shows one on a card, and an export without passwords takes it out.
+
+## A database file
+
+SQLite opens a file: **Database file** is its path on your machine, and the file must exist.
+
+Type the path, or choose **Browse…** in the desktop app to pick the file in your system's file dialog. A file has no server, so SQLite needs no host, login, TLS, or SSH tunnel.
+
+## Where a password is kept
+
+**Store password in**, under **More options**, chooses where a saved connection keeps its password: **System keyring**, **Config file**, or **A command**.
+
+A new connection starts on the keyring when your system has one. [Passwords](/docs/passwords) covers each choice, a locked keyring, and reading a password from 1Password, Bitwarden, or pass.
+
+## Kerberos sign-in
+
+Sign in with a Kerberos ticket instead of a password: pick **Kerberos** under **Sign in with**, then choose where the ticket comes from under **Credentials**.
+
+Each database's page says which user the ticket signs in as, and how the server's principal is named:
+
+- [Oracle](/docs/oracle#kerberos)
+- [SQL Server](/docs/sql-server#kerberos)
+- [PostgreSQL](/docs/postgresql#kerberos)
+- [Trino](/docs/trino#kerberos)
+- [ClickHouse](/docs/clickhouse#kerberos), over its HTTP interface only
+
+| **Credentials**              | Where the ticket comes from                                                                                                       |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| **kinit's ticket cache**     | The ticket `kinit` got, from the file `KRB5CCNAME` names, else `/tmp/krb5cc_` and your user's id.                                 |
+| **The principal's password** | dbSelect asks the KDC for a ticket with the password, which is kept as a connection's password is ([Passwords](/docs/passwords)). |
+| **A keytab**                 | dbSelect asks the KDC for a ticket with a keytab file's key.                                                                      |
+
+With a password or a keytab, dbSelect asks for a new ticket itself before the last one ends. It does Kerberos itself, with no MIT or Heimdal library, so you need `kinit` only for a ticket cache.
+
+dbSelect checks that the server holds the service's key before it signs in, wherever the server sends that proof. Trino sends none, so only its TLS certificate proves it.
+
+### Fill in the principal
+
+**Principal** is `alice` or `alice@EXAMPLE.COM`. With a ticket cache it can be empty, and is then the cache's.
+
+| Field         | What it holds                                                                                               |
+| ------------- | ----------------------------------------------------------------------------------------------------------- |
+| **Realm**     | The principal's realm, when **Principal** names none.                                                       |
+| **KDC**       | The realm's key distribution center, `host` or `host:port`. Empty reads the realm's KDC from a `krb5.conf`. |
+| **krb5.conf** | The file to read. Empty is the file `KRB5_CONFIG` names, else `/etc/krb5.conf`.                             |
+
+dbSelect reads a `krb5.conf` as MIT Kerberos writes them, so RHEL's and Fedora's own is read. One that names no KDC for the realm finds it in DNS, in the realm's `_kerberos` records, unless it sets `dns_lookup_kdc = false`. Every Active Directory domain publishes those records.
+
+A server in another realm than the principal's, across a trust, needs a `krb5.conf`. It names each realm's KDC under `[realms]`, and maps the server's host to its realm under `[domain_realm]`, as `.sql.example.com = SQL.EXAMPLE.COM`. The realm comes from that mapping, not from a server principal you name, and a **KDC** on the form serves only the principal's own realm.
+
+Kerberos uses the connection's fields, not a URL.
+
+### When the ticket cache fails
+
+dbSelect reads only a ticket cache that is a file. A kernel keyring's, KCM's, or macOS's default cache isn't read, so make one that is:
+
+```sh
+kinit -c FILE:/tmp/krb5cc_$(id -u)
+```
+
+dbSelect reads the cache when it connects, and renews a renewable ticket only until its renewal limit. Connections already open stay signed in, but once the ticket ends, a new connect is refused: run `kinit`, then connect again.
+
+### Kerberos in the Flatpak
+
+The Flatpak can't see your `/tmp` or `/etc`, so it doesn't read the default ticket cache or your system's `krb5.conf`. Keep the cache in your home directory, and tell dbSelect where it is:
+
+```sh
+kinit -c FILE:$HOME/.krb5cc
+flatpak override --user --env=KRB5CCNAME=FILE:$HOME/.krb5cc app.dbselect.dbSelect
+```
+
+Or sign in with a keytab or the principal's password, which need no cache. Fill in **KDC**, or name a copy of your `krb5.conf` in your home directory under **krb5.conf**.
+
+## Reach a database through SSH
+
+Open **SSH tunnel**, under **More options**, to reach a database that only an SSH server can see.
+
+Name the server in **SSH host**: a host name, or an alias from your `~/.ssh/config`. Then name the database in **Host** and **Port** as that server sees it, such as `localhost` and `5432`. [SSH tunnels](/docs/ssh) covers jump hosts, `ProxyCommand`, signing in, and host keys.
+
+## Read-only connections
+
+A read-only connection is one the database itself refuses to write on, whatever SQL you run.
+
+- Turn on **Read-only** in the connection form, under **More options**, and the saved connection opens read-only every time.
+- Choose **Connect read-only** in a card's **More** menu, and only that opening is read-only.
+
+The bar at the top of the workspace shows a **read-only** chip while it lasts. Each database's page says how its read-only session works.
+
+On most databases a statement can turn read-only back off, so treat it as protection against a slip, not as a lock. For a connection nobody can write through, use a login without write privileges.
+
+Some databases can't hold a session read-only, and neither can a connection through a pooler: there, the switch and the menu item are off, with the reason. Give such a connection a login that can't write instead. [Capabilities](/docs/capabilities) shows which databases hold one.
+
+## Several databases at once
+
+You can keep several databases open, and move between them with the connection menu: the connection's name, at the top left of the workspace.
+
+<Shot
+  name="connection-menu"
+  alt="The connection menu open: the open connections, All connections…, Switch database, ER diagram, Server activity, Dump…, and Disconnect."
+/>
+
+| Item                                | What it does                                                                                                               |
+| ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| The open connections                | Switches to another open database.                                                                                         |
+| **All connections…**                | Goes back to the connect screen, to open another.                                                                          |
+| **Switch database**                 | Opens another database on the same server, with the same login (below).                                                    |
+| **ER diagram**                      | Draws the schema's tables and their keys ([ER diagram](/docs/schema#see-a-schema-s-er-diagram)).                           |
+| **Server activity**                 | Shows what is running on the server ([Server activity](/docs/sql-editor#see-what-is-running-on-the-server)).               |
+| **Read-only login for AI clients…** | Writes the script that makes a login AI clients can't write with ([AI login](/docs/ai-clients#a-login-of-its-own)).        |
+| **Compare schemas…**                | Compares two schemas, and applies the differences ([Schema compare](/docs/schema-compare)).                                |
+| **Dump…**, **Restore…**             | Dumps the database to a file, or restores one into it ([Dump and restore](/docs/dump-and-restore)).                        |
+| **Disconnect**                      | Closes the database. It asks first when a table has changes you haven't committed, or a query tab has an open transaction. |
+
+An item the database lacks is left out, or off with the reason.
+
+When dbSelect's window makes no request for an hour, dbSelect closes the databases it had open. **Idle timeout**, under **Advanced timeouts** in the [General settings](/docs/settings#general), changes the hour.
+
+### Switch to another database
+
+**Switch database** opens another database with the same login, where the server has more than one to open.
+
+| Database                            | **Switch database**                                                     |
+| ----------------------------------- | ----------------------------------------------------------------------- |
+| PostgreSQL, CockroachDB, SQL Server | Opens another database on the server.                                   |
+| Oracle                              | Opens a pluggable database, for a user who can see them.                |
+| Trino                               | Opens another catalog: Trino's catalogs are its databases.              |
+| MongoDB                             | Changes the query editor's starting database.                           |
+| MySQL, MariaDB, ClickHouse          | Not needed: each database on the server is a schema in the sidebar.     |
+| Redis®, Valkey                      | Not needed: each logical database is a schema in the sidebar.           |
+| Firebird                            | None: Firebird lists no other database on its server.                   |
+| Elasticsearch, OpenSearch           | None: a connection opens the whole cluster.                             |
+| DynamoDB                            | None: a connection opens one region. Save a connection for each region. |

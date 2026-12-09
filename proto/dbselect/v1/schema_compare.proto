@@ -1,0 +1,84 @@
+edition = "2024";
+
+package dbselect.v1;
+
+import "dbselect/v1/catalog.proto";
+import "dbselect/v1/table_change.proto";
+
+message SchemaRef {
+  string connection_id = 1;
+  string schema = 2;
+}
+
+enum SchemaObjectKind {
+  SCHEMA_OBJECT_KIND_UNSPECIFIED = 0;
+  SCHEMA_OBJECT_KIND_TABLE = 1;
+  SCHEMA_OBJECT_KIND_VIEW = 2;
+  SCHEMA_OBJECT_KIND_SEQUENCE = 3;
+}
+
+enum DifferenceAction {
+  DIFFERENCE_ACTION_UNSPECIFIED = 0;
+  DIFFERENCE_ACTION_ADD = 1;
+  DIFFERENCE_ACTION_CHANGE = 2;
+  DIFFERENCE_ACTION_DROP = 3;
+  DIFFERENCE_ACTION_RENAME = 4;
+}
+
+// SchemaDifference is one thing the target lacks, has more of, or has otherwise.
+message SchemaDifference {
+  // id is stable for one pair of schemas: "table:users/column:email".
+  string id = 1;
+  SchemaObjectKind object_kind = 2;
+  // object is the table, view, or sequence; part is the column, key, index, or trigger, empty for the object.
+  string object = 3;
+  string part = 4;
+  DifferenceAction action = 5;
+  string source_text = 6;
+  string target_text = 7;
+  // change applies it, unset where the app cannot; reason then says why.
+  SchemaChange change = 8;
+  string reason = 9;
+  // destructive is a drop, or a change that may lose data: it starts unchecked.
+  bool destructive = 10;
+}
+
+message SchemaChange {
+  oneof change {
+    NewTable create_table = 1;
+    string drop_table = 2;
+    TableChanges alter_table = 3;
+    NewView create_view = 4;
+    string drop_view = 5;
+    NewSequence create_sequence = 6;
+    string drop_sequence = 7;
+    SequenceChanges alter_sequence = 8;
+  }
+}
+
+// NewTable is made by its spec, then the changes in then: its other keys, checks, indexes, comments, triggers.
+message NewTable {
+  string name = 1;
+  TableSpec table = 2;
+  repeated TableChange then = 3;
+}
+
+message TableChanges {
+  string name = 1;
+  repeated TableChange changes = 2;
+}
+
+message NewView {
+  string name = 1;
+  string query = 2;
+}
+
+message NewSequence {
+  string name = 1;
+  SequenceDetails sequence = 2;
+}
+
+message SequenceChanges {
+  string name = 1;
+  SequenceChange change = 2;
+}

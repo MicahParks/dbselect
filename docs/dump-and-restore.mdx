@@ -1,0 +1,131 @@
+dbSelect dumps a database to a file, and restores one from a file, with the database's own tools, such as `pg_dump` and `mysqldump`. The file is the one those tools write and read anywhere else.
+
+## Dump a database
+
+Dump a whole database, some of its schemas, or some of its tables to a file, from a saved connection.
+
+1. Choose **Dump…** in the connection menu, under the connection's name at the top left. To start from one table, choose **Dump…** under its **Table actions** instead.
+2. Under **What to dump**, choose **Whole database**, **Schemas**, or **Tables**. Pick the ones you want.
+3. Under **Content**, choose **Schema and data**, **Schema only**, or **Data only**.
+4. Choose a **Format**, and any of the tool's **Options**, such as dropping each table before making it again.
+5. Under **File**, choose **Choose file…**, or type a full path.
+6. Choose **Dump**.
+
+<Shot
+  name="dump-dialog"
+  alt="The Dump dialog for PostgreSQL with What to dump, Content, Format, Options, and File filled in, and Dump at its foot."
+/>
+
+The dialog shows only what the database's tool offers. **Extra arguments** passes anything else to the tool, split into words as a shell would, with no shell run.
+
+While the tool runs, the dialog shows the command, the tool's output, and how much it has written. **Cancel the dump** stops it and deletes the unfinished file on your machine.
+
+A dump is written next to its file and moved into place when it ends, so a failed dump never replaces a good one. A path you type never overwrites a file. One you pick with **Choose file…** does, once your system has asked.
+
+**Whole database** means the connection's database. On Oracle® it's your login's own schema. On MongoDB® it's the connection's database, or every database if the connection names none.
+
+On Oracle, Data Pump writes the file in a directory on the database server, `DATA_PUMP_DIR`, not on your machine. Type only its name under **File name on the server**, using letters, digits, and the characters `_ - .` only. The dialog says where it is when the dump ends.
+
+## Restore a database
+
+Restore a dump into the connection's database, with the tool that reads that database's dumps.
+
+1. Choose **Restore…** in the connection menu.
+2. Check the database the dialog names at its top, with its host and user. A restore runs on the connection's database.
+3. Under **File**, choose **Choose file…**, or type the dump's full path.
+4. Turn on any of the tool's **Options**.
+5. Choose **Restore**.
+
+<Shot
+  name="restore-dialog"
+  alt="The Restore dialog naming the database it restores into, with its host and user, and All or nothing turned on."
+/>
+
+<Warning>
+  An option that drops what the database holds first, such as **Drop objects first**, can't be
+  undone. dbSelect asks you to type the database's name before it runs.
+</Warning>
+
+**Cancel the restore** stops the tool. What it had already committed stays, unless it ran in one transaction. A read-only connection can't restore.
+
+One option decides how a restore ends after an error. Its default is in parentheses:
+
+| Database        | Option                           | With it on                                                                                                                       |
+| --------------- | -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| PostgreSQL®     | **All or nothing** (on)          | One transaction that stops at the first error, leaving the database as it was. Off, errors are reported and the restore goes on. |
+| MySQL, MariaDB® | **Go on past errors** (off)      | Errors are reported and the restore goes on. Off, it stops there. Each statement commits as it runs.                             |
+| SQLite          | **Stop at the first error** (on) | The restore stops at the first statement SQLite refuses. A dump of schema and data is one transaction, so it keeps nothing.      |
+
+### Databases that restore their own way
+
+Four databases restore differently from the steps above:
+
+| Database   | Restores                                                                                                                                                                                       |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| SQL Server | A `.bacpac` only into a database that holds nothing yet.                                                                                                                                       |
+| Oracle     | From a file already in the server's `DATA_PUMP_DIR`, into the schemas it was dumped from, unless **Extra arguments** remap them.                                                               |
+| MongoDB    | Each collection into the database it was dumped from, unless **Extra arguments** rename it (`--nsFrom`, `--nsTo`).                                                                             |
+| Firebird   | Into a **New database**, a path or an alias on the server. Firebird can't replace a database a connection holds, so the open one stays as it is. Connect to the new one when the restore ends. |
+
+PostgreSQL's tools from version 17 set `transaction_timeout`, which a server before 17 refuses. Restore into such a server with its own version of `pg_restore` and `psql`, which dbSelect prefers when it finds one. With only a newer one, the Restore dialog warns you, and a restore with **All or nothing** on fails.
+
+## The tools
+
+dbSelect runs each database's own tools, and installs none of them.
+
+| Database   | Dump           | Restore                                  | File                                 |
+| ---------- | -------------- | ---------------------------------------- | ------------------------------------ |
+| PostgreSQL | `pg_dump`      | `pg_restore`, or `psql` for a plain dump | `.dump` (custom) or `.sql`           |
+| MySQL      | `mysqldump`    | `mysql`                                  | `.sql`                               |
+| MariaDB    | `mariadb-dump` | `mariadb`                                | `.sql`                               |
+| SQLite     | `sqlite3`      | `sqlite3`                                | `.sql`                               |
+| SQL Server | `sqlpackage`   | `sqlpackage`                             | `.bacpac`                            |
+| Oracle     | `expdp`        | `impdp`                                  | `.dmp`, kept on the server           |
+| MongoDB    | `mongodump`    | `mongorestore`                           | `.archive`, or `.archive.gz` gzipped |
+| Firebird   | `gbak`         | `gbak`                                   | `.fbk`                               |
+
+dbSelect looks for each tool on the `PATH` it was started with, then where installers usually put it:
+
+- Homebrew's directories, keg-only formulae such as `postgresql@17`, `libpq`, and `mysql-client` included
+- Postgres.app, and PostgreSQL's own directories, such as `/usr/lib/postgresql/<version>/bin` and `C:\Program Files\PostgreSQL\<version>\bin`
+- MySQL's, MariaDB's, MongoDB's, and Firebird's install directories
+- Oracle's Instant Client
+- `sqlpackage` as a .NET tool
+
+It takes the newest copy that works with the server, since `pg_dump` refuses a server newer than itself.
+
+**Database tools**, a fold of the [General settings](/docs/settings#general), lists what dbSelect found and what's wrong with a tool it can't run. Type a full path for a tool there, and dbSelect uses that path instead of searching.
+
+<Shot
+  name="settings-database-tools"
+  alt="The Database tools fold of the General settings: tools found with their versions, and one missing with how to get it."
+/>
+
+### How a tool signs in
+
+A tool gets the saved connection's host, port, user, and database. Its password never goes on its command line, where other programs on the machine could read it. It goes in the environment variable the tool reads, or in a file only you can read, deleted when the tool ends.
+
+SQL Server's `sqlpackage` and Oracle's Data Pump read the password from such a file, which can't hold a quote or a line break. Through an SSH tunnel, dbSelect opens a port on this machine for the tool, closed when it ends.
+
+A dump or a restore needs a saved connection. dbSelect refuses these, with the reason:
+
+- a **Connect once** connection
+- Kerberos, except PostgreSQL's from a ticket cache
+- SQL Server's Windows login
+- SQL Server's named instance through an SSH tunnel
+- a certificate the SQL Server connection names, since `sqlpackage` trusts only the system's store
+- Oracle's wallet, and Oracle over TCPS (a TNS alias works)
+- PostgreSQL through a connection pooler in transaction mode
+- a PostgreSQL client key that has a password
+- Firebird's wire encryption set to required or disabled
+- a TLS certificate checked by host name through an SSH tunnel, on MySQL, MariaDB, and MongoDB
+- a `mongodb+srv` address through an SSH tunnel
+- more than one MongoDB database or collection in one dump
+
+## AI clients
+
+An AI client dumps with the `dump_database` tool, on a connection [turned on](/docs/ai-clients#turn-a-connection-on) for read and write. It signs in as the connection's [AI login](/docs/ai-clients#a-login-of-its-own), if it has one.
+
+The client names only the file. dbSelect writes it in the **Dump folder** set in **Menu** > **Settings** > **AI clients** ([Settings](/docs/settings#ai-clients)), never over a file already there. Until a folder is set, the tool is refused.
+
+On Oracle the file stays in the server's `DATA_PUMP_DIR`. AI clients can't restore.

@@ -1,0 +1,372 @@
+/* A schema compare: its two sides, the differences under their objects, and what the ticked ones come to. */
+
+/*
+ * The sides: the source, an arrow into the target, and the way to swap them. A second row of the pane's head,
+ * which wraps where the pane has no room for both sides on one.
+ */
+.compare-sides {
+  flex-wrap: wrap;
+}
+
+.compare-side {
+  display: flex;
+  flex: 1 1 24rem;
+  align-items: center;
+  gap: var(--wa-space-xs) var(--wa-space-s);
+  min-width: 0;
+}
+
+.compare-connection,
+.compare-schema {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.compare-into {
+  flex: none;
+  color: var(--wa-color-text-quiet);
+}
+
+.compare-swap {
+  flex: none;
+}
+
+.compare-database {
+  font-size: var(--wa-font-size-xs);
+}
+
+/*
+ * Each side takes a row of its own, the source over the target, and Swap stands beside the two: the order says
+ * which way the compare goes, so the arrow is not drawn.
+ */
+@container content (width < 62rem) {
+  .compare-sides {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .compare-side {
+    grid-column: 1;
+  }
+
+  .compare-into {
+    display: none;
+  }
+
+  .compare-swap {
+    grid-area: 1 / 2 / span 2;
+    align-self: center;
+  }
+}
+
+/* On a phone a side's two fields are one over the other. */
+@container content (width < 30rem) {
+  .compare-side {
+    flex-wrap: wrap;
+  }
+
+  .compare-connection,
+  .compare-schema {
+    flex-basis: 100%;
+  }
+}
+
+/*
+ * A window too short to hold the sides, the bar, and a list worth reading, a phone on its side, scrolls the
+ * whole pane under its head: the differences get the window, and what they come to stays at its foot.
+ */
+@media (height < 30rem) {
+  .compare-pane {
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+
+  .compare-pane > .compare-scroll,
+  .compare-pane > .pane-state {
+    flex: none;
+    overflow: visible;
+  }
+
+  .compare-pane > .compare-bar {
+    position: sticky;
+    inset-block-end: 0;
+    max-height: none;
+  }
+
+  .compare-pane .compare-statements {
+    max-height: 6rem;
+  }
+}
+
+/* The schemas being read, in the shape of what comes. */
+.compare-reading {
+  justify-content: start;
+}
+
+.compare-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-s);
+  width: min(100%, 44rem);
+}
+
+.compare-skeleton > :nth-child(3n) {
+  width: 62%;
+  margin-inline-start: var(--wa-space-xl);
+}
+
+.compare-skeleton > :nth-child(3n + 2) {
+  width: 78%;
+  margin-inline-start: var(--wa-space-xl);
+}
+
+.compare-scroll {
+  display: flex;
+  flex-direction: column;
+  padding: var(--wa-space-m);
+}
+
+/* The differences: one frame, an object a band of it, the object's parts under it along a rule. */
+.diff-list,
+.diff-parts {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.diff-list {
+  border: var(--db-frame);
+  background-color: var(--wa-color-surface-default);
+  animation: db-enter var(--wa-transition-normal) var(--wa-transition-easing) both;
+}
+
+.diff-group + .diff-group {
+  border-top: var(--db-rule);
+}
+
+.diff-parts {
+  margin-inline-start: calc(var(--wa-space-s) + 0.5rem);
+  padding-block-end: var(--wa-space-2xs);
+  border-inline-start: var(--db-rule);
+}
+
+/* One difference: its box and what it does, each side's text, and what marks it. */
+.diff {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wa-space-3xs) var(--wa-space-s);
+  box-sizing: border-box;
+  min-height: 2.25rem;
+  padding: var(--wa-space-2xs) var(--wa-space-s);
+  font-size: var(--wa-font-size-s);
+  transition: background-color var(--wa-transition-fast);
+}
+
+.diff:hover {
+  background-color: var(--wa-color-neutral-fill-quiet);
+}
+
+.diff-head {
+  font-weight: var(--wa-font-weight-semibold);
+}
+
+.diff > wa-checkbox {
+  min-width: 0;
+}
+
+.diff-name {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wa-space-3xs) var(--wa-space-xs);
+  min-width: 0;
+}
+
+/* What a difference does, as a mark in a frame: never by its color alone, the row's box says it in words. */
+.diff-mark {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  box-sizing: border-box;
+  width: 1.25rem;
+  height: 1.25rem;
+  border: var(--db-rule-width) solid var(--wa-color-surface-border);
+  background-color: var(--wa-color-surface-default);
+  font-size: var(--wa-font-size-2xs);
+}
+
+.diff-mark[data-action="add"] {
+  border-color: var(--wa-color-success-border-loud);
+  background-color: var(--wa-color-success-fill-quiet);
+  color: var(--wa-color-success-on-quiet);
+}
+
+.diff-mark[data-action="change"] {
+  border-color: var(--wa-color-brand-border-loud);
+  background-color: var(--wa-color-brand-fill-quiet);
+  color: var(--wa-color-brand-on-quiet);
+}
+
+.diff-mark[data-action="drop"] {
+  border-color: var(--wa-color-danger-border-loud);
+  background-color: var(--wa-color-danger-fill-quiet);
+  color: var(--wa-color-danger-on-quiet);
+}
+
+/* A part's kind keeps a column's width, so the names under one object start on one line. */
+.diff-kind {
+  color: var(--wa-color-text-quiet);
+}
+
+.diff-parts .diff-kind {
+  min-width: 4.5rem;
+}
+
+.diff-object {
+  font-weight: var(--wa-font-weight-semibold);
+  overflow-wrap: anywhere;
+}
+
+.diff-part {
+  color: var(--wa-color-text-quiet);
+}
+
+.diff-text {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wa-space-3xs) var(--wa-space-xs);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.diff-text.mono {
+  font-size: var(--db-font-size-data);
+}
+
+.diff-was {
+  color: var(--wa-color-text-quiet);
+  text-decoration: line-through;
+}
+
+.diff-arrow {
+  color: var(--wa-color-text-quiet);
+  font-size: var(--wa-font-size-2xs);
+}
+
+.diff[data-action="drop"] .diff-object {
+  text-decoration: line-through;
+  text-decoration-color: var(--wa-color-danger-border-loud);
+}
+
+/* A difference dbSelect leaves to the customer: quiet, its box off, the reason beside it. */
+.diff[data-off] .diff-name,
+.diff[data-off] .diff-text {
+  color: var(--wa-color-text-quiet);
+}
+
+.diff[data-off] .diff-object {
+  font-weight: var(--wa-font-weight-normal);
+}
+
+.diff-reason {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wa-space-3xs) var(--wa-space-xs);
+  min-width: 0;
+  color: var(--wa-color-text-quiet);
+}
+
+/* Both sides of a text too long for a row, one beside the other while there is room. */
+.diff-detail {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  flex: 1 1 100%;
+  gap: var(--wa-space-s);
+  min-width: 0;
+  padding-block: var(--wa-space-2xs) var(--wa-space-xs);
+}
+
+.diff-side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-2xs);
+  min-width: 0;
+}
+
+.diff-side .ddl {
+  max-height: 14rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+@media (pointer: coarse) {
+  .diff {
+    min-height: 2.75rem;
+  }
+}
+
+/* What the ticked differences come to: their count, their statements, and the two things done with them. */
+.compare-bar {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  max-height: 60%;
+  border-top: var(--db-frame);
+  background-color: var(--wa-color-surface-lowered);
+}
+
+.compare-bar-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-s);
+  min-height: 0;
+  padding: var(--wa-space-s);
+  overflow: auto;
+  border-bottom: var(--db-rule);
+  background-color: var(--wa-color-surface-default);
+  scrollbar-width: thin;
+  animation: db-enter var(--wa-transition-normal) var(--wa-transition-easing) both;
+}
+
+.compare-statements {
+  max-height: 16rem;
+}
+
+.compare-strip {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wa-space-2xs) var(--wa-space-s);
+  box-sizing: border-box;
+  min-height: var(--db-bar-height);
+  padding: var(--wa-space-2xs) var(--wa-space-s);
+  font-size: var(--wa-font-size-s);
+}
+
+.compare-count {
+  font-variant-numeric: tabular-nums;
+}
+
+.compare-space {
+  flex: 1;
+}
+
+.compare-why {
+  color: var(--wa-color-text-quiet);
+}
+
+@container content (width < 40rem) {
+  .compare-scroll {
+    padding: var(--wa-space-s);
+  }
+
+  .compare-statements {
+    max-height: 9rem;
+  }
+}

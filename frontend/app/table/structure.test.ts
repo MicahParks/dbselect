@@ -1,0 +1,212 @@
+import { describe, expect, it } from "vitest";
+
+import { ConstraintKind } from "~/gen/dbselect/v1/catalog_pb";
+import { tableId } from "./store";
+import {
+  columnNames,
+  structureCount,
+  structureDrops,
+  StructureStore,
+  tableChanges,
+  type ColumnSpec,
+  type StoredColumn,
+} from "./structure";
+
+const table = tableId("shop", "orders");
+const qty: ColumnSpec = { name: "qty", dataType: "int", nullable: true, defaultValue: "" };
+const stored: StoredColumn = { ...qty, comment: "" };
+const key = {
+  name: "",
+  kind: ConstraintKind.UNIQUE,
+  columns: ["quantity"],
+  referencedSchema: "",
+  referencedTable: "",
+  referencedColumns: [],
+  onDelete: "",
+  check: "",
+};
+
+describe("StructureStore", () => {
+  it("keeps only what changes of a column, and nothing once it is as the table has it", () => {
+    const store = new StructureStore();
+    store.editColumn(table, "qty", stored, { ...stored, name: "quantity", nullable: false });
+    expect(store.changes(table).columns.get("qty")).toEqual({
+      rename: "quantity",
+      nullable: false,
+    });
+    store.editColumn(table, "qty", stored, { ...stored, dataType: "bigint" });
+    expect(store.changes(table).columns.get("qty")).toEqual({ dataType: "bigint" });
+    store.editColumn(table, "qty", stored, stored);
+    expect(structureCount(store.changes(table))).toBe(0);
+    expect(store.changedTables()).toEqual([]);
+  });
+
+  it("drops a column in place of its edits, and restores it whole", () => {
+    const store = new StructureStore();
+    store.editColumn(table, "qty", stored, { ...stored, dataType: "bigint" });
+    store.dropColumn(table, "qty");
+    expect(store.changes(table).columns.get("qty")).toEqual({ dropped: true });
+    expect(structureDrops(store.changes(table))).toEqual(["column qty"]);
+    store.restoreColumn(table, "qty");
+    expect(structureCount(store.changes(table))).toBe(0);
+  });
+
+  it("holds what is new apart, by ids of its own", () => {
+    const store = new StructureStore();
+    store.addColumn(table, { ...qty, name: "note", dataType: "text" });
+    store.addColumn(table, { ...qty, name: "total" });
+    const [note, total] = store.changes(table).newColumns;
+    store.updateNewColumn(table, total!.id, { ...qty, name: "sum", dataType: "numeric(10,2)" });
+    expect(store.changes(table).newColumns.map((c) => `${c.name} ${c.dataType}`)).toEqual([
+      "note text",
+      "sum numeric(10,2)",
+    ]);
+    store.settle(table, `add-column:${note!.id}`);
+    expect(store.changes(table).newColumns.map((c) => c.name)).toEqual(["sum"]);
+  });
+
+  it("takes a table's rename back at its own name", () => {
+    const store = new StructureStore();
+    store.renameTable(table, "orders", "sales");
+    expect(store.changes(table).rename).toBe("sales");
+    store.renameTable(table, "orders", "orders");
+    expect(structureCount(store.changes(table))).toBe(0);
+  });
+});
+
+describe("tableChanges", () => {
+  const store = new StructureStore();
+  store.addIndex(table, { name: "", columns: ["quantity", "note"], unique: false });
+  store.addConstraint(table, key);
+  store.addColumn(table, { ...qty, name: "note", dataType: "text" });
+  store.renameTable(table, "orders", "sales");
+  store.editColumn(table, "qty", stored, { ...stored, name: "quantity", nullable: false });
+  store.editColumn(table, "status", { ...stored, name: "status" }, { ...stored, name: "state" });
+  store.dropColumn(table, "legacy");
+  store.dropIndex(table, "orders_legacy_idx");
+  store.dropConstraint(table, "orders_legacy_key", ConstraintKind.UNIQUE);
+  const changes = store.changes(table);
+
+  it("counts each thing changed once, and names what is dropped", () => {
+    expect(structureCount(changes)).toBe(9);
+    expect(structureDrops(changes)).toEqual([
+      "column legacy",
+      "constraint orders_legacy_key",
+      "index orders_legacy_idx",
+    ]);
+  });
+
+  it("names the columns as the changes leave them", () => {
+    expect(columnNames(["id", "qty", "status", "legacy"], changes)).toEqual([
+      "id",
+      "quantity",
+      "state",
+      "note",
+    ]);
+  });
+
+  it("orders them so each finds what it names", () => {
+    expect(tableChanges(changes).map((planned) => planned.change.change)).toEqual([
+      { case: "dropConstraint", value: { name: "orders_legacy_key", kind: ConstraintKind.UNIQUE } },
+      { case: "dropIndex", value: "orders_legacy_idx" },
+      { case: "dropColumn", value: "legacy" },
+      { case: "alterColumn", value: { name: "qty", nullable: false } },
+      { case: "renameColumn", value: { name: "qty", newName: "quantity" } },
+      { case: "renameColumn", value: { name: "status", newName: "state" } },
+      {
+        case: "addColumn",
+        value: { name: "note", dataType: "text", nullable: true, defaultValue: "" },
+      },
+      { case: "addConstraint", value: key },
+      { case: "addIndex", value: { name: "", columns: ["quantity", "note"], unique: false } },
+      { case: "renameTable", value: "sales" },
+    ]);
+  });
+
+  it("settles each change alone, down to nothing", () => {
+    const settling = new StructureStore();
+    settling.editColumn(table, "qty", stored, { ...stored, name: "quantity", nullable: false });
+    settling.dropIndex(table, "i");
+    settling.dropConstraint(table, "k", ConstraintKind.CHECK);
+    settling.dropColumn(table, "legacy");
+    settling.addIndex(table, { name: "", columns: ["a"], unique: true });
+    settling.addConstraint(table, key);
+    settling.renameTable(table, "orders", "sales");
+
+    settling.settle(table, "alter-column:qty");
+    expect(settling.changes(table).columns.get("qty")).toEqual({ rename: "quantity" });
+    const left = tableChanges(settling.changes(table));
+    expect(left).toHaveLength(7);
+    for (const planned of left) {
+      settling.settle(table, planned.key);
+    }
+    expect(structureCount(settling.changes(table))).toBe(0);
+  });
+});
+
+describe("objects", () => {
+  const was = { definition: "CREATE TRIGGER audit AFTER INSERT ON orders", enabled: true };
+
+  it("plans triggers after the columns, then a view's query and the comments, a column's by its new name", () => {
+    const store = new StructureStore();
+    store.renameTable(table, "orders", "sales");
+    store.setComment(table, "old", "the orders");
+    store.editColumn(table, "qty", stored, { ...stored, name: "quantity", comment: "how many" });
+    store.addTrigger(table, "CREATE TRIGGER fresh AFTER UPDATE ON orders");
+    store.editTrigger(table, "audit", was, {
+      definition: was.definition + " FOR EACH ROW",
+      enabled: false,
+    });
+    store.dropTrigger(table, "stale");
+    store.setViewQuery(table, "SELECT 1", "SELECT 2");
+    const planned = tableChanges(store.changes(table)).map((p) => p.change.change);
+    expect(planned).toEqual([
+      { case: "dropTrigger", value: "stale" },
+      { case: "renameColumn", value: { name: "qty", newName: "quantity" } },
+      {
+        case: "replaceTrigger",
+        value: { name: "audit", definition: was.definition + " FOR EACH ROW" },
+      },
+      { case: "addTrigger", value: "CREATE TRIGGER fresh AFTER UPDATE ON orders" },
+      { case: "setTriggerEnabled", value: { name: "audit", enabled: false } },
+      { case: "setViewQuery", value: "SELECT 2" },
+      { case: "setComment", value: "the orders" },
+      { case: "setColumnComment", value: { name: "quantity", comment: "how many" } },
+      { case: "renameTable", value: "sales" },
+    ]);
+    expect(structureDrops(store.changes(table))).toEqual(["trigger stale"]);
+    for (const p of tableChanges(store.changes(table))) {
+      store.settle(table, p.key);
+    }
+    expect(structureCount(store.changes(table))).toBe(0);
+  });
+
+  it("takes an edit back when it is given back as it was", () => {
+    const store = new StructureStore();
+    store.setComment(table, "old", "old");
+    store.setViewQuery(table, "SELECT 1", " SELECT 1 ");
+    store.editTrigger(table, "audit", was, was);
+    expect(structureCount(store.changes(table))).toBe(0);
+    store.editTrigger(table, "audit", was, { ...was, enabled: false });
+    store.settle(table, "replace-trigger:audit");
+    expect(store.changes(table).triggers.get("audit")).toEqual({ enabled: false });
+  });
+
+  it("keeps a sequence's settings that differ, and a next value given", () => {
+    const store = new StructureStore();
+    const settings = {
+      increment: "1",
+      minValue: "1",
+      maxValue: "100",
+      cache: "1",
+      cycle: false,
+      restartWith: "",
+    };
+    store.editSequence(table, settings, { ...settings, increment: "5", cycle: true });
+    expect(store.changes(table).sequence).toEqual({ increment: "5", cycle: true });
+    store.editSequence(table, settings, { ...settings, restartWith: "40" });
+    expect(store.changes(table).sequence).toEqual({ restartWith: "40" });
+    store.editSequence(table, settings, settings);
+    expect(structureCount(store.changes(table))).toBe(0);
+  });
+});

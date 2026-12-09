@@ -1,0 +1,478 @@
+import "@awesome.me/webawesome-pro/dist/components/button/button.js";
+import "@awesome.me/webawesome-pro/dist/components/divider/divider.js";
+import "@awesome.me/webawesome-pro/dist/components/dropdown-item/dropdown-item.js";
+import "@awesome.me/webawesome-pro/dist/components/dropdown/dropdown.js";
+import "@awesome.me/webawesome-pro/dist/components/tooltip/tooltip.js";
+import { faArrowRightArrowLeft } from "@fortawesome/sharp-solid-svg-icons/faArrowRightArrowLeft";
+import { faArrowsRotate } from "@fortawesome/sharp-solid-svg-icons/faArrowsRotate";
+import { faCodeCompare } from "@fortawesome/sharp-solid-svg-icons/faCodeCompare";
+import { faDiagramProject } from "@fortawesome/sharp-solid-svg-icons/faDiagramProject";
+import { faFileArrowDown } from "@fortawesome/sharp-solid-svg-icons/faFileArrowDown";
+import { faFileArrowUp } from "@fortawesome/sharp-solid-svg-icons/faFileArrowUp";
+import { faHeartPulse } from "@fortawesome/sharp-solid-svg-icons/faHeartPulse";
+import { faLock } from "@fortawesome/sharp-solid-svg-icons/faLock";
+import { faPlug } from "@fortawesome/sharp-solid-svg-icons/faPlug";
+import { faRightFromBracket } from "@fortawesome/sharp-solid-svg-icons/faRightFromBracket";
+import { faServer } from "@fortawesome/sharp-solid-svg-icons/faServer";
+import { faSidebar } from "@fortawesome/sharp-solid-svg-icons/faSidebar";
+import { faTerminal } from "@fortawesome/sharp-solid-svg-icons/faTerminal";
+import { faTriangleExclamation } from "@fortawesome/sharp-solid-svg-icons/faTriangleExclamation";
+import { faUserLock } from "@fortawesome/sharp-solid-svg-icons/faUserLock";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+import { Link, useNavigate } from "react-router";
+
+import { AppMenu, PaletteButton } from "~/components/app-menu";
+import { Mark } from "~/components/brand";
+import { ConfirmDialog } from "~/components/confirm-dialog";
+import { LicenseBadge } from "~/components/license";
+import { type Command, useCommands } from "~/components/palette";
+import { notify } from "~/components/toast";
+import { Reasoned } from "~/components/toolbar";
+import { UpdateBadge } from "~/components/update";
+import { Capability, McpAccess } from "~/gen/dbselect/v1/connection_pb";
+import { client, errorMessage } from "~/lib/api";
+import { can, engineMark, lacks } from "~/lib/engine";
+import { own, selectedValue } from "~/lib/events";
+import {
+  catalogQuery,
+  identity,
+  invalidateCatalog,
+  label,
+  refreshSession,
+  rememberConnection,
+  useOpened,
+  useSavedConnections,
+  useSession,
+} from "~/lib/session";
+import { changesLabel } from "~/table/store";
+import { forgetStores } from "~/table/stores";
+import { DumpDialog } from "~/tools/dump-dialog";
+import type { Table } from "~/tools/model";
+import { openDump, openRestore, useToolDialog } from "~/tools/open";
+import { RestoreDialog } from "~/tools/restore-dialog";
+import { AILoginDialog } from "./ai-login-dialog";
+import { openCount, useTransactions } from "./consoles";
+import { useChangedTableCount, useWorkspace } from "./context";
+import { useOpenCommands } from "./open-commands";
+import { compareHref, tabHref } from "./store";
+
+const NO_TABLES: Table[] = [];
+
+/**
+ * TopBar is the workspace's one bar: the sidebar's toggle, the connection and everything that is the
+ * connection's under its name, what is true of it in chips, then an update, the license, the search, and the
+ * app's menu.
+ */
+export function TopBar({
+  sidebarOpen,
+  onToggleSidebar,
+}: {
+  sidebarOpen: boolean;
+  onToggleSidebar: () => void;
+}) {
+  const workspace = useWorkspace();
+  const { connection, store, pending, structure } = workspace;
+  const catalog = useQuery(catalogQuery(connection.id, false));
+  // The diagram opens on the schema unqualified names resolve in, else the first of the user's.
+  const diagramSchema =
+    connection.defaultSchema ||
+    catalog.data?.schemas.find((s) => !s.system)?.name ||
+    catalog.data?.schemas[0]?.name ||
+    "";
+  const navigate = useNavigate();
+  const opened = useOpened();
+  const session = useSession();
+
+  const disconnect = useMutation({
+    mutationFn: () => client.disconnect({ connectionId: connection.id }),
+    onSettled: async () => {
+      forgetStores(connection.id);
+      await refreshSession();
+      await navigate("/", { viewTransition: true });
+    },
+  });
+  const unsaved = useChangedTableCount(workspace) > 0;
+  const transactions = openCount(useTransactions(connection.id));
+  const [confirming, setConfirming] = useState(false);
+  const askDisconnect = () =>
+    unsaved || transactions > 0 ? setConfirming(true) : disconnect.mutate();
+
+  const saved = useSavedConnections();
+  const entry = saved.data?.connections.find((c) => c.name === connection.savedName);
+  // An AI login of its own is not the window's, so the window's privilege says nothing of it.
+  const aiReadOnly = entry?.mcpAccess === McpAccess.READ_ONLY && !entry.mcpLogin;
+  const [aiLogin, setAILogin] = useState(false);
+  const aiLoginOffered = can(connection, Capability.READ_ONLY_LOGIN) && connection.savedName !== "";
+  const connections = session.data?.connections ?? [connection];
+  const [menuOpen, setMenuOpen] = useState(false);
+  const databases = useQuery({
+    queryKey: ["databases", connection.id],
+    queryFn: () => client.listDatabases({ connectionId: connection.id }),
+    enabled: menuOpen,
+    staleTime: 60_000,
+  });
+  const clone = useMutation({
+    mutationFn: (database: string) =>
+      client.connect({
+        source: { case: "clone", value: { connectionId: connection.id, database } },
+        readOnly: connection.readOnly,
+      }),
+    onSuccess: (response) => opened(response.connection),
+    onError: (err) => notify(errorMessage(err), "danger", 6000),
+  });
+  const openDiagram = () => void navigate(tabHref(connection.id, store.openDiagram(diagramSchema)));
+  const openActivity = () => void navigate(tabHref(connection.id, store.openActivity()));
+  const diagrams = can(connection, Capability.ER_DIAGRAM);
+  const activity = can(connection, Capability.ACTIVITY);
+  // A compare opens on this connection's schema as its target, its source still to pick.
+  const openCompare = () =>
+    void navigate(
+      compareHref(connection.id, { source: "", sourceSchema: "", targetSchema: diagramSchema }),
+    );
+  const compareWhy = lacks(connection, Capability.SCHEMA_COMPARE);
+  // A database's own tool is given a saved connection's settings, which Connect once keeps none of.
+  const toolsWhy = lacks(connection, Capability.DUMP_RESTORE);
+  const once = connection.savedName === "";
+  const dumpWhy = toolsWhy || (once ? "Save the connection to dump it." : "");
+  const restoreWhy =
+    toolsWhy ||
+    (once
+      ? "Save the connection to restore into it."
+      : connection.readOnly
+        ? "This session is read-only."
+        : "");
+  const tool = useToolDialog();
+
+  useCommands((): Command[] => [
+    {
+      id: "ws:new-query",
+      group: "This connection",
+      label: "New query",
+      icon: faTerminal,
+      keywords: "sql editor tab console",
+      run: () => void navigate(tabHref(connection.id, store.newQueryTab())),
+    },
+    ...(diagrams && diagramSchema !== ""
+      ? [
+          {
+            id: "ws:diagram",
+            group: "This connection",
+            label: "ER diagram",
+            detail: diagramSchema,
+            icon: faDiagramProject,
+            keywords: "entity relationship foreign keys schema",
+            run: openDiagram,
+          },
+        ]
+      : []),
+    ...(activity
+      ? [
+          {
+            id: "ws:activity",
+            group: "This connection",
+            label: "Server activity",
+            icon: faHeartPulse,
+            keywords: "sessions processes running queries cancel terminate",
+            run: openActivity,
+          },
+        ]
+      : []),
+    ...(compareWhy === ""
+      ? [
+          {
+            id: "ws:compare",
+            group: "This connection",
+            label: "Compare schemas…",
+            detail: diagramSchema,
+            icon: faCodeCompare,
+            keywords: "diff difference migrate ddl staging production sync",
+            run: openCompare,
+          },
+        ]
+      : []),
+    ...(dumpWhy === ""
+      ? [
+          {
+            id: "ws:dump",
+            group: "This connection",
+            label: "Dump…",
+            detail: connection.database,
+            icon: faFileArrowDown,
+            keywords: "backup export pg_dump mysqldump archive file",
+            run: () => openDump(),
+          },
+        ]
+      : []),
+    ...(restoreWhy === ""
+      ? [
+          {
+            id: "ws:restore",
+            group: "This connection",
+            label: "Restore…",
+            detail: connection.database,
+            icon: faFileArrowUp,
+            keywords: "backup import pg_restore load file",
+            run: openRestore,
+          },
+        ]
+      : []),
+    {
+      id: "ws:refresh",
+      group: "This connection",
+      label: "Refresh",
+      icon: faArrowsRotate,
+      keywords: "reload schemas tables",
+      run: () => void invalidateCatalog(connection.id),
+    },
+    ...(aiLoginOffered && entry?.source.case === "fields"
+      ? [
+          {
+            id: "ws:ai-login",
+            group: "This connection",
+            label: "Read-only login for AI clients…",
+            icon: faUserLock,
+            keywords: "mcp role user grant",
+            run: () => setAILogin(true),
+          },
+        ]
+      : []),
+    {
+      id: "ws:disconnect",
+      group: "This connection",
+      label: "Disconnect",
+      detail: label(connection),
+      icon: faRightFromBracket,
+      keywords: "close log out",
+      run: askDisconnect,
+    },
+  ]);
+  useOpenCommands(connections, catalog.data?.schemas);
+
+  return (
+    <header className="topbar">
+      <wa-button
+        id="sidebar-toggle"
+        appearance="plain"
+        size="s"
+        className="appbar-button"
+        aria-expanded={sidebarOpen}
+        aria-controls="sidebar"
+        onClick={onToggleSidebar}
+      >
+        <FontAwesomeIcon icon={faSidebar} />
+        <span className="wa-visually-hidden">Sidebar</span>
+      </wa-button>
+      <wa-tooltip for="sidebar-toggle">{sidebarOpen ? "Hide" : "Show"} the sidebar</wa-tooltip>
+      <Link
+        to="/connect"
+        className="topbar-home"
+        aria-label="Connections"
+        title="Connections"
+        viewTransition
+      >
+        <Mark />
+      </Link>
+      <wa-dropdown
+        className="topbar-connection"
+        onwa-show={own(() => setMenuOpen(true))}
+        onwa-select={(e) => {
+          const value = selectedValue(e);
+          if (value === "connections") {
+            void navigate("/connect", { viewTransition: true });
+          } else if (value === "ai-login") {
+            setAILogin(true);
+          } else if (value === "diagram") {
+            openDiagram();
+          } else if (value === "activity") {
+            openActivity();
+          } else if (value === "compare") {
+            openCompare();
+          } else if (value === "dump") {
+            openDump();
+          } else if (value === "restore") {
+            openRestore();
+          } else if (value === "disconnect") {
+            askDisconnect();
+          } else if (value.startsWith("db:")) {
+            clone.mutate(value.slice(3));
+          } else if (value !== connection.id && value !== "") {
+            rememberConnection(value);
+            void navigate(`/c/${value}`, { viewTransition: true });
+          }
+        }}
+      >
+        <wa-button
+          slot="trigger"
+          appearance="plain"
+          size="s"
+          with-caret
+          className="connection-switch"
+        >
+          <span className="connection-switch-face">
+            <span className="engine-mark" aria-hidden="true">
+              {engineMark(connection.engine)}
+            </span>
+            <span className="connection-switch-text">
+              <strong className="truncate">{label(connection)}</strong>
+              <span className="connection-switch-identity mono truncate">
+                {identity(connection)}
+              </span>
+            </span>
+          </span>
+        </wa-button>
+        <span className="eyebrow menu-label">Open connections</span>
+        {connections.map((c) => (
+          <wa-dropdown-item
+            key={c.id}
+            value={c.id}
+            type="checkbox"
+            checked={c.id === connection.id}
+          >
+            {label(c)}
+            <span slot="details" className="text-quiet mono">
+              {c.database}
+            </span>
+          </wa-dropdown-item>
+        ))}
+        <wa-dropdown-item value="connections">
+          <FontAwesomeIcon slot="icon" icon={faPlug} fixedWidth />
+          All connections…
+        </wa-dropdown-item>
+        <wa-divider></wa-divider>
+        <span className="eyebrow menu-label">{label(connection)}</span>
+        {can(connection, Capability.OTHER_DATABASES) && (
+          <wa-dropdown-item value="">
+            <FontAwesomeIcon slot="icon" icon={faArrowRightArrowLeft} fixedWidth />
+            Switch database
+            {(databases.data?.databases ?? []).map((db) => (
+              <wa-dropdown-item
+                key={db.name}
+                slot="submenu"
+                value={`db:${db.name}`}
+                disabled={db.current || !db.allowConnections}
+              >
+                {db.name}
+                <span slot="details" className="text-quiet">
+                  {db.current ? "current" : db.owner}
+                </span>
+              </wa-dropdown-item>
+            ))}
+            {databases.isPending && (
+              <wa-dropdown-item slot="submenu" disabled>
+                Loading…
+              </wa-dropdown-item>
+            )}
+          </wa-dropdown-item>
+        )}
+        {diagrams && (
+          <wa-dropdown-item value="diagram" disabled={diagramSchema === ""}>
+            <FontAwesomeIcon slot="icon" icon={faDiagramProject} fixedWidth />
+            ER diagram
+          </wa-dropdown-item>
+        )}
+        {activity && (
+          <wa-dropdown-item value="activity">
+            <FontAwesomeIcon slot="icon" icon={faHeartPulse} fixedWidth />
+            Server activity
+          </wa-dropdown-item>
+        )}
+        {aiLoginOffered && (
+          <wa-dropdown-item value="ai-login" disabled={entry?.source.case !== "fields"}>
+            <FontAwesomeIcon slot="icon" icon={faUserLock} fixedWidth />
+            <Reasoned
+              why={entry?.source.case === "url" ? "Saved as a URL: edit it into fields." : ""}
+            >
+              Read-only login for AI clients…
+            </Reasoned>
+          </wa-dropdown-item>
+        )}
+        <wa-divider></wa-divider>
+        <wa-dropdown-item value="compare" disabled={compareWhy !== ""}>
+          <FontAwesomeIcon slot="icon" icon={faCodeCompare} fixedWidth />
+          <Reasoned why={compareWhy}>Compare schemas…</Reasoned>
+        </wa-dropdown-item>
+        <wa-dropdown-item value="dump" disabled={dumpWhy !== ""}>
+          <FontAwesomeIcon slot="icon" icon={faFileArrowDown} fixedWidth />
+          <Reasoned why={dumpWhy}>Dump…</Reasoned>
+        </wa-dropdown-item>
+        <wa-dropdown-item value="restore" disabled={restoreWhy !== ""}>
+          <FontAwesomeIcon slot="icon" icon={faFileArrowUp} fixedWidth />
+          <Reasoned why={restoreWhy}>Restore…</Reasoned>
+        </wa-dropdown-item>
+        <wa-divider></wa-divider>
+        <wa-dropdown-item value="disconnect" variant="danger">
+          <FontAwesomeIcon slot="icon" icon={faRightFromBracket} fixedWidth />
+          Disconnect
+        </wa-dropdown-item>
+      </wa-dropdown>
+      <div className="topbar-chips">
+        {connection.readOnly && (
+          <span className="chip chip-warning">
+            <FontAwesomeIcon icon={faLock} /> read-only
+          </span>
+        )}
+        {connection.privileged && aiReadOnly && (
+          <>
+            <span id="privileged-badge" className="chip chip-danger" tabIndex={0}>
+              <FontAwesomeIcon icon={faTriangleExclamation} />
+              <span className="chip-long">AI read-only: privileged login</span>
+              <span className="chip-short">AI: privileged</span>
+            </span>
+            <wa-tooltip for="privileged-badge">
+              AI read-only: privileged login. This login can end other sessions and read or write
+              the server's files, which read-only does not stop. Give AI access a database user
+              without those powers.
+            </wa-tooltip>
+          </>
+        )}
+        {connection.sshHost !== "" && (
+          <span className="chip chip-brand">
+            <FontAwesomeIcon icon={faServer} /> {connection.sshHost}
+          </span>
+        )}
+      </div>
+      <div className="topbar-end">
+        <UpdateBadge />
+        <LicenseBadge />
+        <PaletteButton />
+        <AppMenu />
+      </div>
+      <AILoginDialog
+        connection={connection}
+        store={store}
+        open={aiLogin}
+        onClose={() => setAILogin(false)}
+      />
+      <DumpDialog
+        open={tool.asked?.kind === "dump"}
+        round={tool.round}
+        tables={tool.asked?.kind === "dump" ? tool.asked.tables : NO_TABLES}
+      />
+      <RestoreDialog open={tool.asked?.kind === "restore"} round={tool.round} />
+      <ConfirmDialog
+        open={confirming}
+        title="Disconnect"
+        confirmLabel={unsaved ? "Discard and disconnect" : "Roll back and disconnect"}
+        busy={disconnect.isPending}
+        onConfirm={() => disconnect.mutate()}
+        onCancel={() => setConfirming(false)}
+      >
+        {unsaved && (
+          <p style={{ margin: 0 }}>
+            {changesLabel(pending.count() + structure.count())} of this connection will be lost. The
+            database is not changed.
+          </p>
+        )}
+        {transactions > 0 && (
+          <p style={{ margin: 0 }}>
+            {transactions === 1
+              ? "A query tab's open transaction will be rolled back."
+              : `${transactions} query tabs' open transactions will be rolled back.`}
+          </p>
+        )}
+      </ConfirmDialog>
+    </header>
+  );
+}

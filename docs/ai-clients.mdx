@@ -1,0 +1,305 @@
+dbSelect has a local MCP server built in. An AI client such as Claude Code or Cursor can list and describe your tables, run SQL, and draw charts. It reaches only the saved connections you turn on for it.
+
+## How it works
+
+dbSelect's MCP server lets an AI client on your machine work with your databases through the dbSelect you have open.
+
+dbSelect runs no language model and sends nothing to an AI provider. The AI client you connect is the only model involved. Its calls run inside dbSelect, with your saved connections, their SSH tunnels, and your limits.
+
+An AI client reaches a database only by the name of a saved connection you turned on. No tool accepts a host or a URL, and none returns a host, a user name, or a password. The one file a tool names is a dump's, and only inside the folder you choose.
+
+The server serves this machine only, and refuses pages of other websites. It asks every call for a token, unless you turn that off. It's the only thing dbSelect serves: no other program can open dbSelect's window.
+
+## Turn on the server
+
+The server is off until you turn it on in **Settings** > **AI clients**.
+
+1. Open **Menu** > **Settings** > **AI clients**.
+2. In step 1, **Turn on the server**, turn on **MCP server**.
+
+Step 1 then shows **Serving on** and the address. AI clients call `http://localhost:7432/mcp`, unless you change the address.
+
+<Shot
+  name="ai-server"
+  alt="Step 1 of the AI clients settings: MCP server on, Serving on localhost:7432, and Require the token on."
+/>
+
+Each setting here is saved as you set it, and the server follows at once, with no restart.
+
+| Setting               | Default          | What it does                                                                                                                                  |
+| --------------------- | ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| **MCP server**        | off              | Serves the MCP server, so AI clients on this machine can reach the connections you turn on.                                                   |
+| **Listen address**    | `localhost:7432` | The host and port it listens on. It must be this machine's own, such as `localhost` or `127.0.0.1`. **Apply**, or <Kbd>Enter</Kbd>, saves it. |
+| **Require the token** | on               | An AI client sends the token with each call. Off, every program on this machine can call the server.                                          |
+
+If the server can't listen on the address, such as a port another program holds, the address is still saved. Step 1 then says **Cannot listen** and why, with **Try again**. Give the server another port in **Listen address**.
+
+## Turn a connection on
+
+Every saved connection starts with AI access off, so turn on each one you want an AI client to use.
+
+Set its level in either place:
+
+- The connection's form, under **AI access**.
+- Step 2 of **Settings** > **AI clients**, **Choose what AI clients may reach**, for every saved connection at once. A level is saved as you choose it. With seven or more connections, a filter finds one by its name or its kind of database.
+
+<Shot
+  name="ai-access"
+  alt="Step 2 of the AI clients settings, filtered: five saved connections at their levels, two with a level unavailable and the reason why."
+/>
+
+| Level              | An AI client can                                                         |
+| ------------------ | ------------------------------------------------------------------------ |
+| **Off**            | not see the connection at all                                            |
+| **Read-only**      | read the structure, and run statements the database refuses to let write |
+| **Read and write** | also run statements that change data and structure                       |
+
+A change applies to the client's next call, so turning a connection off stops it at once. On the connect screen, a card with AI access on carries a chip, such as "AI read-only".
+
+A level a connection can't have is off, with the reason under its name:
+
+- A connection saved as read-only can have **Read-only** at most.
+- A database that can't enforce read-only offers **Read-only** only to a connection with an [AI login](#a-login-of-its-own). [What read-only means](#what-read-only-means) shows which databases those are.
+
+## Add dbSelect to your AI client
+
+Once the server is on, step 3 of **Settings** > **AI clients**, **Connect your client**, gives each client what it needs.
+
+It has a tab for **Claude Code**, **Claude Desktop**, and **Other clients**, each with the exact text and a button to copy it. The token is under them while it's required.
+
+<Shot
+  name="ai-client-setup"
+  alt="Step 3 of the AI clients settings on the Claude Code tab: the claude mcp add command, its copy button, and the token below."
+/>
+
+**Regenerate the token** replaces the token, after asking. From then on, every client that holds the old token is refused until you give it the new one. Claude Desktop's bridge reads the new token by itself.
+
+### Claude Code
+
+Run this in a terminal:
+
+```sh
+claude mcp add --transport http dbselect http://localhost:7432/mcp --header "Authorization: Bearer <token>"
+```
+
+The **Claude Code** tab shows the command with your address and token in it. With **Require the token** off, it leaves out `--header` and what follows it.
+
+### Cursor, VS Code, and other clients
+
+Any client that accepts the URL of an HTTP MCP server can use dbSelect. Give it the **Server URL** from the **Other clients** tab. While the token is required, also give it the header `Authorization`, whose value is `Bearer` and the token with a space between.
+
+### Claude Desktop
+
+Claude Desktop starts a program instead of calling a URL. It runs `dbselect mcp`, a small bridge inside the desktop app that passes each call to the dbSelect you have open.
+
+The quickest way in, on macOS or Windows, is dbSelect's bundle for Claude Desktop, `dbSelect-<version>.mcpb`. Download it beside the desktop app.
+
+1. Install dbSelect, if you haven't.
+2. Open the bundle. Claude Desktop shows what it installs.
+3. Choose **Install**.
+
+The bundle holds no program. It runs the `dbselect` inside the desktop app, which the installer always puts in the same place:
+
+| System  | The program the bundle runs                               |
+| ------- | --------------------------------------------------------- |
+| macOS   | `/Applications/dbSelect.app/Contents/Resources/dbselect`  |
+| Windows | `%LOCALAPPDATA%\Programs\dbSelect\resources\dbselect.exe` |
+
+The bundle starts the bridge with no `-config`, so the bridge reads the default config file. If you [run dbSelect on another config file](/docs/config-file#where-the-config-file-lives), add dbSelect by hand, as below, so the entry names that file.
+
+To add dbSelect by hand instead:
+
+1. In dbSelect, open **Settings** > **AI clients**. In step 3, choose the **Claude Desktop** tab.
+2. Copy the entry under **Add it to Claude Desktop**. It names the `dbselect` program, and also your config file if it isn't the default.
+3. In Claude Desktop, choose **Settings** > **Developer** > **Edit Config**, and merge the entry into `claude_desktop_config.json`.
+4. Restart Claude Desktop.
+
+The entry looks like this on macOS:
+
+```json
+{
+  "mcpServers": {
+    "dbselect": {
+      "command": "/Applications/dbSelect.app/Contents/Resources/dbselect",
+      "args": ["mcp"]
+    }
+  }
+}
+```
+
+On another config file, the entry also passes `-config` and the file's full path, shown here as `<path>`:
+
+```json
+{
+  "mcpServers": {
+    "dbselect": {
+      "command": "/Applications/dbSelect.app/Contents/Resources/dbselect",
+      "args": ["mcp", "-config", "<path>"]
+    }
+  }
+}
+```
+
+The entry carries no token. At each call, the bridge reads dbSelect's address and token from the config file, so a regenerated token reaches it at once.
+
+dbSelect needn't be running when Claude Desktop starts. A call made while dbSelect is closed answers that dbSelect is not running at its address, so open dbSelect and ask again. A call made while the MCP server is off says to turn it on.
+
+<Note>
+  claude.ai, and a connector given to Claude Desktop as a URL, call from Anthropic's servers. Those
+  can't reach an address on your machine, so use the bridge instead.
+</Note>
+
+## What read-only means
+
+Read-only is the database refusing to write, never dbSelect guessing from the SQL. Each read-only statement runs by itself, the database's own way:
+
+| Database            | How                                                                                                                       |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| PostgreSQL®         | in a read-only transaction, rolled back after                                                                             |
+| CockroachDB         | in a read-only transaction that a schema change can't commit, rolled back after                                           |
+| MySQL, MariaDB®     | in a session set to read-only for that statement                                                                          |
+| SQLite              | with writing switched off (`query_only`) and no other database file attached                                              |
+| ClickHouse®         | with `readonly` set on the statement, which it can't change                                                               |
+| Elasticsearch       | as every statement runs: its SQL can't write                                                                              |
+| OpenSearch          | as every statement runs, unless the cluster's `plugins.sql.delete.enabled` lets a `DELETE` run                            |
+| Trino               | in a read-only transaction that Trino holds; a server whose catalogs are managed in SQL still takes `DROP CATALOG` in one |
+| Firebird            | in a read-only transaction, rolled back after; a sequence still moves, and `RDB$PROFILER` still writes its tables         |
+| SQL Server, Oracle® | none: neither can hold a statement read-only                                                                              |
+| MongoDB®            | none: it has no read-only session or command                                                                              |
+| DynamoDB            | none: it has no read-only statement                                                                                       |
+| Redis®, Valkey®     | none: a command runs whatever the login may                                                                               |
+
+Where the table says none, **Read-only** needs an [AI login](#a-login-of-its-own) that can't write.
+
+Read-only stops what the database itself calls a write. It doesn't stop what a login's privileges allow outside the tables. That includes a function with effects, `COPY … TO PROGRAM`, reading or writing the server's files, and ending other sessions.
+
+While a connection is read-only for AI clients, the bar at the top of the workspace marks such a login with **AI read-only: privileged login**. Only these databases mark one.
+
+| Database       | Marked when the login is or holds                                                                                                              |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| PostgreSQL     | a superuser, or a member of `pg_read_server_files`, `pg_write_server_files`, `pg_execute_server_program`, or `pg_signal_backend`               |
+| CockroachDB    | a member of `admin`, or a login granted `CANCELQUERY`; one granted through a role isn't detected                                               |
+| MySQL, MariaDB | the global `FILE`, `SUPER`, or `CONNECTION_ADMIN` privilege (`CONNECTION ADMIN` on MariaDB); one granted through a MySQL 8 role isn't detected |
+| ClickHouse     | `KILL QUERY`, or a table function that reads the server's files or reaches other servers, such as `file`, `url`, `remote`, or `s3`             |
+| Firebird       | `MONITOR_ANY_ATTACHMENT`; on Firebird 3, `SYSDBA` or the role `RDB$ADMIN`                                                                      |
+
+For certainty, give the connection's AI clients a login that can't write. No setting in dbSelect is as strong as a login the database itself refuses. The mark describes the window's own login, so it isn't shown for a connection with an AI login.
+
+## A login of its own
+
+A saved connection's AI clients can sign in as a separate login, the AI login, while you keep yours.
+
+1. Open the connection's form, then **More options**.
+2. Turn on **AI clients sign in as their own login**.
+3. Give the **AI login** and its password.
+
+The AI login's password is kept like the connection's own: in the system keyring, the config file, or a command ([Passwords](/docs/passwords)). A connection saved as a URL can't have an AI login, so give it fields.
+
+A login that can't write is the one guarantee an AI client doesn't write. With one, **Read-only** is offered on every database.
+
+Where the database enforces read-only too, both hold. Where it can't, `query` runs one statement at a time as the AI login, and the login refuses a write.
+
+### Have dbSelect write the login
+
+On the databases in the table below, dbSelect writes the script that makes such a login for you.
+
+1. Open the connection, then the connection menu: the menu under the connection's name, at the top left.
+2. Choose **Read-only login for AI clients…**.
+3. Name the login, `dbselect_ai` at first. Keep the password made at random, or type one.
+4. Leave **AI access** on **Read-only**, or set it to **Off**.
+5. Choose **Open the script**.
+
+<Shot
+  name="ai-login-dialog"
+  alt="The Read-only login for AI clients dialog: the login's name, its password, AI access on Read-only, and Open the script."
+/>
+
+dbSelect saves the login as the connection's AI login, and opens the script that makes it in a query tab. Read it, and run it as a login that may make logins and grant reads. dbSelect doesn't run it, since making a login takes rights it doesn't assume yours has.
+
+<Warning>The script holds the login's password. Close its tab once the script has run.</Warning>
+
+| Database                | The script makes                                                                                                                                  |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| PostgreSQL, CockroachDB | a role that reads every schema's tables, views, and sequences, those made later included, its transactions read-only                              |
+| MySQL, MariaDB          | an account that reads the connection's database, or every database if it names none, from any host                                                |
+| SQL Server              | a login whose user in the database is a member of `db_datareader` and sees definitions                                                            |
+| Oracle                  | a user that reads each schema's tables and views, by `READ`; on 23 and later, those made later too                                                |
+| ClickHouse              | a user that reads the connection's database, or every database if it names none, with no temporary table                                          |
+| Firebird                | a user that reads each table and view there is now; one made later needs its own grant                                                            |
+| MongoDB                 | a user of the `admin` database with the `read` role on each database, which covers collections made later: the script is the `createUser` command |
+| Redis®, Valkey          | an ACL user of `+@read` and `+@connection`, less `@write` and `@dangerous`, that reads every key: the script is commands                          |
+| DynamoDB                | an IAM policy that reads the region's tables, with the AWS CLI's commands that make its user and an access key                                    |
+
+On PostgreSQL before 15 and on CockroachDB, every role may create tables in `public`. The script notes this, with a commented-out `REVOKE` that stops it for every role.
+
+On DynamoDB the dialog asks only for the **IAM user**, and saves nothing. Run the commands as a login that may manage IAM. Then edit the connection and give its AI login the access key: its `AccessKeyId` as the username and its `SecretAccessKey` as the password.
+
+Elsewhere, make the login on the server and give it as the AI login:
+
+- **Trino**: a login comes from the server's sign-in, such as LDAP, Kerberos, or a password file. Its reads come from the server's access control, such as Trino's rules or Ranger. A connection that signs in with a JWT takes a separate token as its AI login, its username optional.
+- **Elasticsearch and OpenSearch**: a user of a role that reads the indices the client should read. On a connection that signs in with an API key, a separate key.
+- **SQLite** has no logins.
+
+## What the AI client can do
+
+An AI client works through these tools. Reading and writing are separate tools, so your client can ask before each `execute` and let `query` through.
+
+| Tool                 | Does                                                                                                                                                      |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `list_connections`   | names the connections turned on, with each one's kind of database, database name, and access level                                                        |
+| `list_tables`        | lists schemas with their tables and views, estimated rows, and column names                                                                               |
+| `describe_table`     | describes a table or view: columns, keys, foreign keys, indexes, and a view's definition                                                                  |
+| `schema_diagram`     | writes a schema's ER diagram as Mermaid or PlantUML, every table or those named, for a README or a doc ([Schema](/docs/schema#see-a-schema-s-er-diagram)) |
+| `query`              | runs one statement that reads, read-only, and returns its rows                                                                                            |
+| `execute`            | runs statements that write, on a connection with **Read and write**                                                                                       |
+| `create_chart`       | draws a statement's result as a chart in dbSelect and tells you where to find it                                                                          |
+| `update_chart`       | changes a chart it made, until you save it                                                                                                                |
+| `list_charts`        | names the charts of the connections turned on                                                                                                             |
+| `create_dashboard`   | gathers charts of one connection on a dashboard in dbSelect and tells you where it is                                                                     |
+| `update_dashboard`   | changes a dashboard it made, its tiles and their sizes, until you save it                                                                                 |
+| `list_dashboards`    | names the dashboards of the connections turned on, with their charts                                                                                      |
+| `list_saved_queries` | names the queries you saved for the connections turned on, and for every connection, with their SQL                                                       |
+| `compare_schemas`    | lists what one schema lacks or has otherwise than another, with the statements, and runs none ([Schema compare](/docs/schema-compare))                    |
+| `dump_database`      | dumps a connection with **Read and write** to a new file in your **Dump folder**, never over one ([Dump and restore](/docs/dump-and-restore))             |
+
+An AI client reads your saved queries and can run one with `query` or `execute`. It can't save, change, or delete one ([Save a query](/docs/sql-editor#save-a-query)).
+
+`dump_database` writes only into the **Dump folder**, in step 2 of [Settings](/docs/settings#ai-clients) > **AI clients**. Until you set that folder, the tool is refused.
+
+### Run statements
+
+`query` always runs read-only, even on a connection with **Read and write**. On a database that can't enforce read-only, `query` runs only on a **Read-only** connection with an AI login, one statement at a time. On any other connection there it refuses, and tells the client to use `execute`, which reads too.
+
+Both tools return a list of results, each numbered by its statement. A statement that returns none gives one entry with what it did.
+
+A statement that returns several results, such as a procedure that selects twice or a SQL Server batch, gives an entry for each. Each entry is numbered by result too.
+
+`execute` runs its statements in order, and stops at the first one the database refuses. It reports each statement that ran, since those stay done unless the SQL opened a transaction. A transaction must begin and end inside one `execute`: one left open is rolled back when the call ends.
+
+## Each call stands alone
+
+Every call an AI client makes runs on a separate database connection, opened for the call and closed when it ends.
+
+Nothing one call sets, locks, or leaves open reaches the next:
+
+- a transaction
+- a `SET` or a `USE`
+- a temporary table
+- a lock
+
+## Limits
+
+An AI client's calls are bounded so that one call can't hold your database or flood the client.
+
+| Limit         | What happens                                                                                                                                                                                                                                                                                                         |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Rows          | `query` returns 100 rows unless the client asks for more, and `execute` returns 100. A statement is stopped at **Rows kept from a query** (10,000 by default, [General](/docs/settings#general)), and `query` returns no more than that. The answer names the setting, so the client can tell you where to raise it. |
+| Time          | Each call is bounded by **Request timeout** (2 minutes by default). When it runs out, the statement is stopped on the database.                                                                                                                                                                                      |
+| Exact numbers | A number too precise for JSON, such as a 64-bit integer past 2^53 or a long decimal, comes back as text, so the client sees the database's exact digits.                                                                                                                                                             |
+| Long values   | A value longer than 2,000 characters is cut, and says so where it ends.                                                                                                                                                                                                                                              |
+| Long results  | Once a call's results pass 100,000 characters, they stop taking rows, and say so where they end.                                                                                                                                                                                                                     |
+| Many tables   | `list_tables` leaves out column names past 200 tables, unless the client names a schema.                                                                                                                                                                                                                             |
+
+## Charts an AI client draws
+
+An AI client draws charts and dashboards in dbSelect, and they appear unsaved in the sidebar's **Saved** view while you watch. [Charts from an AI client](/docs/charts#charts-from-an-ai-client) covers what a client can set and how to keep what it draws.

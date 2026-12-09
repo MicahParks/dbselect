@@ -1,0 +1,71 @@
+package engine
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+
+	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
+)
+
+var (
+	ErrImportEnded     = errors.New("the import has ended")
+	ErrNoImportColumns = errors.New("an import needs at least one column")
+)
+
+// Import is one table's import: rows inserted in a transaction of its own, which keeps all of them or none.
+type Import interface {
+	// Insert adds rows, each a cell per column of the import. Any error ends the import and keeps nothing; a row
+	// the database refused is a *RowError.
+	Insert(ctx context.Context, rows []*dbselectv1.Row) error
+	Commit(ctx context.Context) error
+	// Rollback keeps nothing. It does nothing to an import that has ended.
+	Rollback()
+}
+
+// RowError is the row of an import that could not be inserted, counted from 1.
+type RowError struct {
+	Row uint64
+	Err error
+}
+
+func (e *RowError) Error() string {
+	return fmt.Sprintf("row %d: %v", e.Row, e.Err)
+}
+
+func (e *RowError) Unwrap() error {
+	return e.Err
+}
+
+// InsertSQL is one statement that inserts rows of a value per column.
+func (d Dialect) InsertSQL(rel string, columns []string, rows int) string {
+	params := make([][]string, rows)
+	n := 0
+	for i := range params {
+		params[i] = make([]string, len(columns))
+		for j := range params[i] {
+			n++
+			params[i][j] = d.value(columns[j], d.Param(n))
+		}
+	}
+	into := "INSERT INTO " + rel + " (" + d.Columns(columns) + ") "
+	if d.InsertRows != nil {
+		return into + d.InsertRows(params)
+	}
+	tuples := make([]string, rows)
+	for i, row := range params {
+		tuples[i] = "(" + strings.Join(row, ", ") + ")"
+	}
+	return into + "VALUES " + strings.Join(tuples, ", ")
+}
+
+// ImportWidth refuses rows that do not hold a cell per column. first is the number of the first row.
+func ImportWidth(rows []*dbselectv1.Row, columns int, first uint64) error {
+	for i, row := range rows {
+		if got := len(row.GetCells()); got != columns {
+			return &RowError{Row: first + uint64(i), Err: fmt.Errorf("it has %d values for %d columns", got, columns)}
+		}
+	}
+	return nil
+}

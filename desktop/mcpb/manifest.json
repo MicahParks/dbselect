@@ -1,0 +1,35 @@
+{
+  "manifest_version": "0.3",
+  "name": "dbselect",
+  "display_name": "dbSelect",
+  "version": "0.0.0",
+  "description": "Your dbSelect connections in Claude: list tables, describe them, run SQL, and draw charts, on the saved connections you turn on for AI clients.",
+  "long_description": "Runs `dbselect mcp`, the bridge inside the dbSelect desktop app, which carries each call to the dbSelect you have open. Install dbSelect first, turn its MCP server on (Settings, AI clients), and choose which saved connections AI clients may use and how: off, read-only, or read and write.",
+  "author": {
+    "name": "Hypoxia, LLC",
+    "email": "support@hypoxia.dev",
+    "url": "https://dbselect.app"
+  },
+  "homepage": "https://dbselect.app",
+  "documentation": "https://dbselect.app/docs/ai-clients",
+  "support": "https://dbselect.app/support",
+  "icon": "icon.png",
+  "server": {
+    "type": "binary",
+    "entry_point": "/Applications/dbSelect.app/Contents/Resources/dbselect",
+    "mcp_config": {
+      "command": "/Applications/dbSelect.app/Contents/Resources/dbselect",
+      "args": ["mcp"],
+      "platform_overrides": {
+        "win32": {
+          "command": "${HOME}\\AppData\\Local\\Programs\\dbSelect\\resources\\dbselect.exe"
+        }
+      }
+    }
+  },
+  "tools_generated": true,
+  "keywords": ["database", "sql", "postgresql", "mysql", "sqlite", "charts"],
+  "compatibility": {
+    "platforms": ["darwin", "win32"]
+  }
+}

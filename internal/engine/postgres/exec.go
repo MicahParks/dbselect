@@ -1,0 +1,325 @@
+package postgres
+
+import (
+	"context"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+	"google.golang.org/protobuf/proto"
+
+	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
+	"github.com/MicahParks/dbselect/internal/engine"
+	"github.com/MicahParks/dbselect/internal/engine/sqlsplit"
+)
+
+// cancelFor bounds delivering a cancel request for a statement stopped at its count limit.
+const cancelFor = 5 * time.Second
+
+// Cancel asks the backend running queryID to stop. It reports whether such a query was running.
+func (d *DB) Cancel(queryID string) bool {
+	r, ok := d.runs.Get(queryID)
+	if ok {
+		r.Cancel()
+	}
+	return ok
+}
+
+// console is one connection outside the pool, on the pool's settings.
+type console struct {
+	d    *DB
+	conn *pgx.Conn
+}
+
+var _ engine.Console = (*console)(nil)
+
+func (d *DB) Console(ctx context.Context) (engine.Console, error) {
+	conn, err := pgx.ConnectConfig(ctx, d.console)
+	if err != nil {
+		return nil, err
+	}
+	return &console{d: d, conn: conn}, nil
+}
+
+func (c *console) Execute(ctx context.Context, p engine.ExecParams, send engine.Send) error {
+	if c.Lost() {
+		return engine.ErrConnectionLost
+	}
+	return c.d.execute(ctx, c.conn.PgConn(), p, send)
+}
+
+func (c *console) Transaction() dbselectv1.TransactionState {
+	return transaction(c.conn.PgConn())
+}
+
+func transaction(pc *pgconn.PgConn) dbselectv1.TransactionState {
+	if pc.IsClosed() {
+		return dbselectv1.TransactionState_TRANSACTION_STATE_NONE
+	}
+	switch pc.TxStatus() {
+	case 'T':
+		return dbselectv1.TransactionState_TRANSACTION_STATE_OPEN
+	case 'E':
+		return dbselectv1.TransactionState_TRANSACTION_STATE_FAILED
+	}
+	return dbselectv1.TransactionState_TRANSACTION_STATE_NONE
+}
+
+func (c *console) Lost() bool {
+	return c.conn.PgConn().IsClosed()
+}
+
+// Commit refuses a failed transaction, which PostgreSQL would end by rolling back.
+func (c *console) Commit(ctx context.Context) error {
+	if c.Transaction() == dbselectv1.TransactionState_TRANSACTION_STATE_FAILED {
+		return engine.ErrTransactionFailed
+	}
+	return c.end(ctx, "COMMIT")
+}
+
+func (c *console) Rollback(ctx context.Context) error {
+	return c.end(ctx, "ROLLBACK")
+}
+
+func (c *console) end(ctx context.Context, statement string) error {
+	if c.Transaction() == dbselectv1.TransactionState_TRANSACTION_STATE_NONE {
+		return nil
+	}
+	_, err := c.conn.PgConn().Exec(ctx, statement).ReadAll()
+	if c.Lost() {
+		return engine.ErrConnectionLost
+	}
+	return err
+}
+
+func (c *console) Close() {
+	ctx, cancel := context.WithTimeout(context.Background(), cancelFor)
+	defer cancel()
+	_ = c.conn.Close(ctx)
+}
+
+// execute splits p.SQL into statements and runs them in order on pc, reporting progress through send. SQL
+// failures are events, not errors; the returned error is for transport problems only.
+func (d *DB) execute(ctx context.Context, pc *pgconn.PgConn, p engine.ExecParams, send engine.Send) error {
+	stmts, err := p.Statements(sqlsplit.PostgreSQL)
+	if err != nil {
+		return err
+	}
+
+	qctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	r := engine.NewRunning(cancel)
+	defer d.runs.Add(p.QueryID, r)()
+
+	start := time.Now()
+	stopped, err := engine.EachStatement(stmts, send, func(index uint32, sql string) error {
+		switch refused := d.refused(sql, p, pc); {
+		case refused != nil:
+			return failer(qctx, index, send)(refused)
+		case p.ReadOnly:
+			return d.runReadOnly(qctx, pc, index, sql, p, send)
+		}
+		return d.runStatement(qctx, pc, index, sql, p, send)
+	})
+	if err != nil {
+		return err
+	}
+	return send(engine.Finished(start, stopped && r.Cancelled(qctx), len(stmts), transaction(pc)))
+}
+
+// refused is why a connection through a pooler refuses a statement it would run, nil where it runs it.
+func (d *DB) refused(sql string, p engine.ExecParams, pc *pgconn.PgConn) error {
+	if !d.params.Pooler || p.Explain == dbselectv1.ExplainMode_EXPLAIN_MODE_PLAN {
+		return nil
+	}
+	if r := pooled(sql, pc.TxStatus() != 'I'); r != nil {
+		return r
+	}
+	return nil
+}
+
+// failer reports an error the database gave as the statement's event, and stops the statements after it.
+func failer(ctx context.Context, index uint32, send engine.Send) func(error) error {
+	return func(err error) error {
+		qe := describe(err)
+		if ctx.Err() != nil {
+			// A cancel request makes pgx report the context, not PostgreSQL's reply; name the cancellation itself.
+			qe = dbselectv1.QueryError_builder{Message: proto.String("the statement was cancelled"), Code: proto.String("57014"), Severity: proto.String("ERROR")}.Build()
+		}
+		if qe == nil {
+			qe = dbselectv1.QueryError_builder{Message: proto.String(err.Error())}.Build()
+		}
+		return engine.Fail(send, index, qe)
+	}
+}
+
+func (d *DB) runStatement(ctx context.Context, pc *pgconn.PgConn, index uint32, sql string, p engine.ExecParams, send engine.Send) error {
+	fail := failer(ctx, index, send)
+	switch p.Explain {
+	case dbselectv1.ExplainMode_EXPLAIN_MODE_PLAN:
+		sql = d.explainPrefix(false) + sql
+	case dbselectv1.ExplainMode_EXPLAIN_MODE_ANALYZE:
+		sql = d.explainPrefix(true) + sql
+		begin, end := "BEGIN", "ROLLBACK"
+		if pc.TxStatus() != 'I' {
+			// Inside the customer's transaction, only what the statement did is taken back.
+			begin, end = "SAVEPOINT dbselect_analyze", "ROLLBACK TO SAVEPOINT dbselect_analyze; RELEASE SAVEPOINT dbselect_analyze"
+		}
+		if _, err := pc.Exec(ctx, begin).ReadAll(); err != nil {
+			return fail(err)
+		}
+		defer func() {
+			_, _ = pc.Exec(context.WithoutCancel(ctx), end).ReadAll()
+		}()
+	}
+
+	start := time.Now()
+	if p.Explain != dbselectv1.ExplainMode_EXPLAIN_MODE_UNSPECIFIED {
+		return d.explain(ctx, pc, index, sql, start, fail, send)
+	}
+	mrr := pc.Exec(ctx, sql)
+	for mrr.NextResult() {
+		capped, err := d.readResult(ctx, pc, mrr.ResultReader(), index, p, start, fail, send)
+		if err != nil || capped {
+			mrr.Close()
+			return err
+		}
+	}
+	if err := mrr.Close(); err != nil {
+		return fail(err)
+	}
+	return nil
+}
+
+// runReadOnly runs one statement inside a read-only transaction that is rolled back. The statement travels by
+// the extended protocol, where the server itself refuses more than one: text the splitter misread cannot end
+// the transaction and write after it.
+func (d *DB) runReadOnly(ctx context.Context, pc *pgconn.PgConn, index uint32, sql string, p engine.ExecParams, send engine.Send) error {
+	fail := failer(ctx, index, send)
+	defer func() {
+		for _, end := range d.readOnlyEnd() {
+			_, _ = pc.Exec(context.WithoutCancel(ctx), end).ReadAll()
+		}
+	}()
+	for _, begin := range d.readOnlyBegin() {
+		if _, err := pc.Exec(ctx, begin).ReadAll(); err != nil {
+			return fail(err)
+		}
+	}
+	start := time.Now()
+	_, err := d.readResult(ctx, pc, pc.ExecParams(ctx, sql, nil, nil, nil, nil), index, p, start, fail, send)
+	return err
+}
+
+// readResult sends one result's columns, its rows up to p.MaxRows, and its command tag. An error the database
+// gave goes through fail. A result past p.CountLimit is capped: its statement is cancelled, and nothing more of
+// it can be read.
+func (d *DB) readResult(ctx context.Context, pc *pgconn.PgConn, rr *pgconn.ResultReader, index uint32, p engine.ExecParams, start time.Time, fail func(error) error, send engine.Send) (capped bool, err error) {
+	fds := slices.Clone(rr.FieldDescriptions())
+	if len(fds) > 0 {
+		columns, err := d.columnsFor(ctx, fds)
+		if err != nil {
+			return false, fail(err)
+		}
+		err = send(dbselectv1.ExecuteQueryResponse_builder{
+			Columns: dbselectv1.ResultColumns_builder{Index: proto.Uint32(index), Columns: columns}.Build(),
+		}.Build())
+		if err != nil {
+			return false, err
+		}
+	}
+	var batch []*dbselectv1.Row
+	var total uint64
+	truncated := false
+	flush := func() error {
+		if len(batch) == 0 {
+			return nil
+		}
+		err := send(dbselectv1.ExecuteQueryResponse_builder{
+			Rows: dbselectv1.RowBatch_builder{Index: proto.Uint32(index), Rows: batch}.Build(),
+		}.Build())
+		batch = nil
+		return err
+	}
+	for rr.NextRow() {
+		if p.CountLimit > 0 && total == uint64(p.CountLimit) {
+			capped = true
+			break
+		}
+		total++
+		if total > uint64(p.MaxRows) {
+			truncated = true
+			continue
+		}
+		batch = append(batch, engine.RowOf(rr.Values()))
+		if len(batch) == engine.RowBatchSize {
+			if err := flush(); err != nil {
+				return false, err
+			}
+		}
+	}
+	if err := flush(); err != nil {
+		return false, err
+	}
+	if capped {
+		// The rows past the limit are not read: the statement is cancelled where it is, and so has no tag.
+		cctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), cancelFor)
+		_ = pc.CancelRequest(cctx)
+		cancel()
+		_, _ = rr.Close()
+		return true, send(dbselectv1.ExecuteQueryResponse_builder{
+			Done: dbselectv1.StatementDone_builder{
+				Index:          proto.Uint32(index),
+				RowCount:       proto.Uint64(total),
+				Truncated:      proto.Bool(true),
+				RowCountCapped: proto.Bool(true),
+				DurationMillis: proto.Uint64(uint64(time.Since(start).Milliseconds())),
+			}.Build(),
+		}.Build())
+	}
+	tag, err := rr.Close()
+	if err != nil {
+		return false, fail(err)
+	}
+	return false, send(dbselectv1.ExecuteQueryResponse_builder{
+		Done: dbselectv1.StatementDone_builder{
+			Index:          proto.Uint32(index),
+			CommandTag:     proto.String(tag.String()),
+			RowsAffected:   proto.Uint64(uint64(tag.RowsAffected())),
+			RowCount:       proto.Uint64(total),
+			Truncated:      proto.Bool(truncated),
+			DurationMillis: proto.Uint64(uint64(time.Since(start).Milliseconds())),
+		}.Build(),
+	}.Build())
+}
+
+// explain runs an EXPLAIN and sends its plan as the statement's end, in place of its rows.
+func (d *DB) explain(ctx context.Context, pc *pgconn.PgConn, index uint32, sql string, start time.Time, fail func(error) error, send engine.Send) error {
+	var lines []string
+	mrr := pc.Exec(ctx, sql)
+	for mrr.NextResult() {
+		rr := mrr.ResultReader()
+		lines = explainLines(rr, lines)
+		if _, err := rr.Close(); err != nil {
+			_ = mrr.Close()
+			return fail(err)
+		}
+	}
+	if err := mrr.Close(); err != nil {
+		return fail(err)
+	}
+	plan, err := d.planOf(strings.Join(lines, "\n"))
+	if err != nil {
+		return fail(err)
+	}
+	return send(dbselectv1.ExecuteQueryResponse_builder{
+		Done: dbselectv1.StatementDone_builder{
+			Index:          proto.Uint32(index),
+			CommandTag:     proto.String("EXPLAIN"),
+			Plan:           plan,
+			DurationMillis: proto.Uint64(uint64(time.Since(start).Milliseconds())),
+		}.Build(),
+	}.Build())
+}

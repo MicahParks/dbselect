@@ -1,0 +1,28 @@
+{
+  "version": "{{version}}",
+  "description": "A database client with charts, dashboards, and an MCP server for AI clients.",
+  "homepage": "https://dbselect.app",
+  "license": {
+    "identifier": "(PolyForm-Noncommercial-1.0.0 OR LicenseRef-PolyForm-Free-Trial-1.0.0 OR LicenseRef-Hypoxia-Commercial-1.0.0) AND LicenseRef-Hypoxia-Builds-1.0.0",
+    "url": "https://dbselect.app/docs/license"
+  },
+  "architecture": {
+    "64bit": {
+      "url": "{{winX64Url}}",
+      "hash": "{{winX64Sha256}}"
+    },
+    "arm64": {
+      "url": "{{winArm64Url}}",
+      "hash": "{{winArm64Sha256}}"
+    }
+  },
+  "installer": {
+    "args": ["/S"]
+  },
+  "uninstaller": {
+    "script": [
+      "$uninstaller = \"$env:LOCALAPPDATA\\Programs\\dbSelect\\Uninstall dbSelect.exe\"",
+      "if (Test-Path $uninstaller) { Start-Process -FilePath $uninstaller -ArgumentList '/S' -Wait }"
+    ]
+  }
+}

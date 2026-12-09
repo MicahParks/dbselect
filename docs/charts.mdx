@@ -1,0 +1,244 @@
+Any query result with rows can be drawn as a chart. A chart you save runs again, against the live database, each time you open it.
+
+## Draw a result as a chart
+
+Switch a query's result from **Grid** to **Chart**, then change what dbSelect guessed.
+
+1. Run a query in the [SQL editor](/docs/sql-editor).
+2. Above its result, switch **Grid** to **Chart**.
+   dbSelect guesses a chart. The first column that isn't a number goes across, and up to six number columns go up as bars, or as lines when the column across holds dates.
+3. Change the guess with the chart's options.
+
+<Shot
+  name="result-chart"
+  alt="A result drawn as bars and a line with a reference line, the chart's options in a panel beside it."
+/>
+
+In a wide pane the options are a panel beside the chart. In a narrow one they're a fold over it, **Options**, which names the chart type and what it draws while it's shut.
+
+| Option           | What it sets                                                                                                                                |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Chart**        | Bar, Line, Area, Scatter, Bubble, Pie, Doughnut, Polar area, or Radar.                                                                      |
+| **Labels**       | The column that labels each row, across the bottom. It's **X**, a number column, on a scatter or a bubble chart, and **Spokes** on a radar. |
+| **Values**       | The number columns to draw, one set each. A pie, a doughnut, or a polar area draws one, as **Value**.                                       |
+| **Size**         | On a bubble chart, the number column that sets each bubble's area. A bubble of size zero or less is left out.                               |
+| **Split by**     | With one value column, a column whose values split the rows into a set each, such as one line per region.                                   |
+| **Stacked**      | Stacks the sets of a bar, line, or area chart.                                                                                              |
+| **Sideways**     | Draws a bar chart's bars across.                                                                                                            |
+| **More options** | The settings [below](#more-options), in a fold whose chips say what it holds.                                                               |
+
+**Grid** switches back to the rows, which are the chart's text: the same values, readable by a screen reader.
+
+### More options
+
+**More options** holds the rest of what a chart can do, and the chart stays in sight while you change them.
+
+<Shot
+  name="charts-more-options"
+  alt="More options open: a value column drawn as a line on the right axis, and a column formatted as currency in USD."
+/>
+
+| Option                 | What it sets                                                                                                                                                                                                     |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Draw as**            | On a bar, line, or area chart, how each value column is drawn: revenue as bars, say, with orders as a line over them.                                                                                            |
+| **Axis**               | **Right** puts a value column on a second axis, on the right, for a number of another size or unit.                                                                                                              |
+| **Format**             | How a column's numbers are written in the tooltip and on its axis: **Currency** with its three-letter code, such as USD; **Percent** of a ratio, so 0.25 is 25%; or a **Unit**, such as millisecond or megabyte. |
+| **Decimals**           | A fixed number of decimal places.                                                                                                                                                                                |
+| **1.2K**               | Writes 1,200 short.                                                                                                                                                                                              |
+| **Tooltip also shows** | More columns of the row under the pointer, in its tooltip: a name beside a number, say.                                                                                                                          |
+| **Min**, **Max**       | An axis's ends, which otherwise follow the data.                                                                                                                                                                 |
+| **Log**                | A logarithmic axis. Values of zero or less have no place on it, so they're left out, and the chart says how many.                                                                                                |
+| **Reference lines**    | A value marked across the chart, such as a target, with a **Label**. Give one **Band to** and it shades the band between the two values instead.                                                                 |
+
+A column of dates across a line, area, or bar chart is spaced by time, so a missing day leaves a gap. That holds for a date column, and for text that holds full dates, as SQLite keeps them. A label that isn't a whole date, such as `2026-11`, leaves the labels evenly spaced.
+
+A label that is too long for its place on the chart is cut short with an ellipsis, in its middle where labels differ only at their ends. Its tooltip shows it whole.
+
+### Advanced
+
+A chart's own tab has one more fold, **Advanced**, for the settings with no control of their own. **Advanced settings**, under **More** (⋯) on the tab's toolbar, opens it too.
+
+It holds these settings as they're kept in the config file:
+
+- where the legend goes: `top`, `bottom`, `left`, `right`, or `none`
+- smooth or stepped lines
+- the axes' titles
+
+Edit the text and the chart follows. While the text isn't right, the fold shows what's wrong, and the chart can't be saved.
+
+```json
+{
+  "legend": "bottom",
+  "lineShape": "smooth",
+  "xAxis": { "title": "Month" },
+  "leftAxis": { "title": "Revenue" }
+}
+```
+
+## Shape the data in SQL
+
+dbSelect draws the rows as they come and doesn't group, sort, or add them up. Do that in the statement, in your database's SQL.
+
+```sql
+SELECT date_trunc('month', ordered_at) AS month, region, sum(total) AS revenue
+FROM orders
+GROUP BY month, region
+ORDER BY month;
+```
+
+Drawn as a line with **Labels** on `month`, **Values** on `revenue`, and **Split by** `region`, this is one line per region.
+
+A NULL is a gap in the chart. A value that isn't a number is left out, and the chart says how many were.
+
+A chart draws at most six sets, or six slices of a pie or a polar area, each in its own color. Past that, the five largest keep their colors, and the rest are added together into one named **Other**, in gray. The chart says how many were folded into it.
+
+The colors follow the light or dark scheme. They were chosen to stay apart for people with the common kinds of color blindness, so neither you nor an AI client picks them.
+
+## Save a chart
+
+Save a chart to keep its statement and options, so it runs again each time you open it.
+
+1. With a result drawn as a chart, choose **Save chart**.
+2. Type a **Title**, then choose **Save**.
+
+The chart opens in its own tab. It's kept in dbSelect's config file with its saved connection, and travels in an [export](/docs/settings#export-and-import) when you include charts.
+
+A statement that returns several results, such as a procedure's, can be drawn and exported but not saved. On a database opened with **Connect once**, dbSelect offers no **Save chart**, since a chart belongs to a saved connection.
+
+Renaming the connection keeps its charts, and deleting it deletes them.
+
+## Open a chart again
+
+The sidebar's **Saved** view lists the open connection's charts under **Charts**. Click one to open its tab, which runs its statement again.
+
+The tab's head holds the title, which you change by typing over it, and three views:
+
+- **Chart**: the chart.
+- **Grid**: its rows.
+- **Statement**: the SQL behind it, and whether it runs read-only (see [below](#what-a-chart-s-statement-may-do)).
+
+| On the toolbar                                    | What it does                                                    |
+| ------------------------------------------------- | --------------------------------------------------------------- |
+| **Save changes**, or <Kbd>Ctrl</Kbd>+<Kbd>S</Kbd> | keeps the title and the options                                 |
+| **Run again**                                     | runs the statement now and draws what it returns                |
+| **Add to dashboard**                              | puts the chart on a dashboard ([Dashboards](#dashboards))       |
+| **Export**                                        | makes an image of the chart ([Export a chart](#export-a-chart)) |
+| **Open in a query tab**, under **More**           | opens a new query tab holding the statement                     |
+| **Advanced settings**, under **More**             | opens the [Advanced](#advanced) fold                            |
+| **Delete**, under **More**                        | deletes the chart, after asking                                 |
+
+If the chart's statement fails, its tab shows the database's error. If it returns nothing, the tab shows "The statement returned no rows". Each has **See the statement**.
+
+## Dashboards
+
+A dashboard puts several charts of one saved connection on one screen.
+
+The sidebar's **Saved** view lists the open connection's dashboards under **Dashboards**, above **Charts**. Click one to open its tab.
+
+<Shot
+  name="dashboard"
+  pins="tab run-again add-chart refresh tile tile-menu"
+  alt="The dashboard Reliability in its tab: five charts as tiles of different sizes, with Run again, Add chart, and Refresh on its toolbar."
+>
+
+1. **Tab**: the dashboard, with its title.
+2. **Run again**: every tile, now.
+3. **Add chart**: another chart at the end.
+4. **Refresh**: every tile, on an interval.
+5. **Tile**: one chart, dragged by its grip.
+6. **Tile menu** (⋮): size, move, remove.
+
+</Shot>
+
+### Make a dashboard
+
+1. Open a chart's tab.
+2. Choose **Add to dashboard**, then one of its connection's dashboards, or **New dashboard…**.
+3. For a new dashboard, type a **Title** and choose **Save**.
+
+The dashboard is saved with the chart on it. To add more, choose **Add chart** in the dashboard's tab, which puts another of the connection's charts at the end.
+
+### Arrange the tiles
+
+Each chart is a tile, in order, four columns across. A narrow window has two columns, and a phone one.
+
+| Size      | Takes                    |
+| --------- | ------------------------ |
+| **Small** | one column               |
+| **Wide**  | two columns              |
+| **Tall**  | one column and two rows  |
+| **Large** | two columns and two rows |
+
+A tile's menu changes it:
+
+- **Size** sets its size.
+- **Move earlier** and **Move later** move it. You can also drag a tile by its grip.
+- **Remove from the dashboard** takes it off.
+- **Open the chart** opens the chart's own tab, as the tile's title does.
+- **Run this chart again** runs its statement now.
+
+A tile whose statement fails shows the error, with **Try again**.
+
+### Refresh a dashboard
+
+The **Refresh** menu runs every tile's statement again, each on its own, while the dashboard's tab is shown. It's off until you choose an interval, from every 30 seconds to every hour.
+
+**Run again** runs every tile at once. After you change the title, the tiles, or the refresh, choose **Save changes**. **Delete**, under **More**, removes the dashboard and keeps its charts.
+
+Dashboards are kept and exported with their connection, as charts are. A saved dashboard holds only saved charts, so saving it saves any unsaved chart on it. Deleting a chart takes it off every dashboard.
+
+## Export a chart
+
+**Export**, over a result's chart or in a chart's tab, makes a PNG image of the chart.
+
+<Shot
+  name="chart-export-menu"
+  alt="The chart MRR by plan in its tab, with Export open on Download PNG and its three backgrounds: Light, Dark, and Transparent."
+/>
+
+- **Download PNG** saves the image as a file.
+- **Copy image** puts it on the clipboard, to paste into a document or a message.
+
+Each asks what the chart is drawn on:
+
+| Choice          | The image                                                        |
+| --------------- | ---------------------------------------------------------------- |
+| **Light**       | the light scheme's colors on white                               |
+| **Dark**        | the dark scheme's colors on its dark background                  |
+| **Transparent** | no background, with the colors of the scheme dbSelect is showing |
+
+**Light** and **Dark** draw their own scheme, whichever one dbSelect shows. The image is the chart only, without the note under it, at twice its size on screen, so it stays sharp on a slide. To change its shape, resize the window.
+
+A chart's tab names the file after the chart's title, and a result after its statement, such as `statement-1.png`.
+
+## Charts that are not saved
+
+A chart an AI client makes is unsaved until you save it: kept in memory, marked **unsaved** under **Charts**, and gone when dbSelect stops.
+
+dbSelect keeps the latest 50 unsaved charts. One more drops the oldest and takes it off every dashboard it was on. Saving a chart keeps it until you delete it.
+
+A dashboard an AI client makes is kept the same way, marked **unsaved** in the **Dashboards** list. dbSelect keeps the latest 20 unsaved dashboards.
+
+## Charts from an AI client
+
+An [AI client](/docs/ai-clients) connected to dbSelect can draw charts and gather them on dashboards, for you to keep or let go.
+
+Its `create_chart` tool runs the statement first and checks the columns the chart names. Then it makes the chart and tells the client where you'll find it.
+
+The chart appears under **Charts** in the sidebar's **Saved** view within a few seconds, [unsaved](#charts-that-are-not-saved). Save it to keep it. Once you save it, the AI client can no longer change it.
+
+An AI client can set everything in [More options](#more-options) and [Advanced](#advanced), but not the colors.
+
+`create_dashboard` makes a dashboard of one connection's charts. Given its id, `create_chart` draws each new chart onto its end as a small tile, so the charts of one question collect in one place as you watch.
+
+The dashboard appears under **Dashboards**, unsaved. Saving it saves its charts too, and the AI client can no longer change it.
+
+## What a chart's statement may do
+
+A chart's statement runs read-only wherever the database can enforce it, whoever wrote the SQL.
+
+There, the database refuses the statement if it tries to write. Where the database can't hold a statement read-only, the statement runs as the SQL editor would run it.
+
+The [capability table](/docs/capabilities) shows which databases enforce it, in its row "Read-only AI access the database enforces", with a note where that is partial. A chart's **Statement** view says which applies to its connection.
+
+A chart's statement is always one statement. It returns at most **Rows kept from a query** rows, 10,000 unless you change it in [General](/docs/settings#general).

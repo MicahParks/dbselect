@@ -1,0 +1,93 @@
+dbSelect connects to CockroachDB over PostgreSQL's protocol, and reads CockroachDB's own catalog, plans, and sessions. It reads the server's version when it connects, so a connection saved as PostgreSQL that reaches a CockroachDB cluster is shown, and handled, as CockroachDB.
+
+## Versions
+
+dbSelect is tested against CockroachDB 26.4, on a single node and on a cluster of three nodes.
+
+## Connecting
+
+Pick **CockroachDB** on the connection form, then fill in the fields as for any server ([Connecting](/docs/connecting)).
+
+| Field        | On CockroachDB                                                                                                                                                                                                                    |
+| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Port**     | `26257` by default.                                                                                                                                                                                                               |
+| **Password** | Leave it empty to read it from `~/.pgpass` as `psql` does, or on Windows from `%APPDATA%\postgresql\pgpass.conf`.                                                                                                                 |
+| **SSL mode** | PostgreSQL's `sslmode` values, `prefer` by default. A secure cluster takes `verify-full` once your machine trusts its CA. A cluster started with `--insecure` serves no TLS, so `prefer` connects without it and `require` fails. |
+
+dbSelect signs in to CockroachDB only with a password, not with Kerberos.
+
+You can paste a `cockroachdb://`, `postgresql://`, or `postgres://` URL instead, in libpq's terms. A `cockroachdb://` URL that names no port uses `26257`:
+
+```sh
+cockroachdb://reader:secret@db.internal:26257/app?sslmode=verify-full
+```
+
+A URL can name several nodes of a cluster, each host on `26257` if it names no port. dbSelect connects to the first that answers:
+
+```sh
+cockroachdb://reader:secret@node1,node2,node3/app?sslmode=verify-full
+```
+
+**Read-only** turns on `default_transaction_read_only` for every session, so a write or a schema change fails. A statement can turn it off again ([Read-only connections](/docs/connecting#read-only-connections)).
+
+## In the SQL editor
+
+Statements split as on [PostgreSQL](/docs/postgresql): on semicolons, except inside quotes, comments, and dollar-quoted bodies.
+
+After a statement fails inside a transaction, only **Rollback** ends it, as on PostgreSQL. A schema change inside a tab's transaction commits that transaction first, as CockroachDB does unless `autocommit_before_ddl` is off.
+
+**Cancel** reaches the statement on a cluster behind a load balancer too, whichever node the balancer hands the request to.
+
+CockroachDB's transactions are serializable: a read of a row another transaction wrote waits for that transaction to end. So a table a query tab has written to in an open transaction can't be browsed until the tab commits or rolls back.
+
+| Choice              | On CockroachDB                                                                                                                |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| **Explain**         | The plan as a tree, from CockroachDB's `EXPLAIN`, which prints text.                                                          |
+| **Explain analyze** | Runs the statement with `EXPLAIN ANALYZE`, then rolls it back. Inside an open transaction, only that statement is taken back. |
+| **Raw plan**        | CockroachDB's own text.                                                                                                       |
+
+## Tables and editing
+
+An edit finds its row by the primary key, and every CockroachDB table has one, so no other unique index is used.
+
+A table made without a primary key gets a hidden `rowid` column as one, which CockroachDB fills when a row is inserted and never changes. For such a table, dbSelect edits by `rowid`. It reads the `rowid` with each row, though `SELECT *` leaves it out and the table's columns don't list it.
+
+### Structure changes
+
+CockroachDB commits a transaction before a schema change, and refuses one inside a transaction on a table whose schema is locked, as new tables are. So structure changes apply one at a time: at the first one refused, those before it stay applied and the rest stay pending.
+
+A primary key can only be replaced, not dropped. Replace one with `ALTER TABLE … ALTER PRIMARY KEY USING COLUMNS (…)` in the SQL editor.
+
+An import still keeps all its rows or none.
+
+### Delete rows that reference each other
+
+The [cascade delete](/docs/tables#delete-rows-that-other-rows-reference) keeps the rows it reaches in temporary tables. CockroachDB has these only as an experimental feature, so dbSelect turns them on for the cascade's own session only.
+
+### Values
+
+Values are shown as CockroachDB writes them. A column's type is shown by its PostgreSQL name: an `INT`, which is `INT8`, shows as `bigint`, and a `STRING` as `text`. The **Structure** tab's **Definition** is `SHOW CREATE`, in CockroachDB's own names.
+
+Below **Exact count threshold** ([General](/docs/settings#general)), a table's rows are counted exactly. Above it, the count is the estimate from the table's statistics. A table CockroachDB hasn't collected statistics for yet is counted exactly.
+
+## Server
+
+**Server activity**, in the connection menu under the connection's name at the top left, lists the cluster's sessions on every node, from `SHOW CLUSTER SESSIONS`.
+
+**Cancel** stops a session's statement (`CANCEL QUERIES`), and **Terminate** ends the session (`CANCEL SESSION`), whichever node it's on. A login sees other users' sessions with the `VIEWACTIVITY` privilege, and stops them with `CANCELQUERY`. Without them, it sees only its own.
+
+**Switch database**, in the connection menu, opens another database of the cluster with the same login.
+
+## AI clients
+
+AI clients can have **Read-only** access to a CockroachDB connection. Their `query` tool runs each statement by itself in a read-only transaction, which CockroachDB enforces, and rolls it back. `autocommit_before_ddl` is off in it, so a schema change can't commit the transaction and run outside it.
+
+A read-only transaction stops writes to tables and schema changes, but not a login that may end other sessions, such as a member of `admin` or a login granted `CANCELQUERY`. The bar at the top of the workspace marks such a login **AI read-only: privileged login**. `CANCELQUERY` granted through a role isn't detected.
+
+For certainty, give AI clients a role that can't write. **Read-only login for AI clients…**, in the connection menu, writes the script that makes one.
+
+## Capabilities
+
+What dbSelect does on CockroachDB, with a note where support is partial or differs. [Capabilities](/docs/capabilities) shows every database side by side.
+
+<CapabilityTable only="cockroachdb" />

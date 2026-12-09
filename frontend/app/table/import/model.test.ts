@@ -1,0 +1,155 @@
+import { describe, expect, it } from "vitest";
+
+import type { Field } from "./csv";
+import {
+  autoMap,
+  mappedColumns,
+  mappingProblem,
+  records,
+  sample,
+  sniff,
+  toCells,
+  type Layout,
+} from "./model";
+import { pieces } from "./pieces";
+
+const csv: Layout = { format: "csv", delimiter: ",", header: true };
+const bare: Layout = { ...csv, header: false };
+const json: Layout = { format: "json", delimiter: ",", header: true };
+
+async function all(text: string, layout: Layout, sources: string[]): Promise<Field[][]> {
+  const got: Field[][] = [];
+  for await (const rows of records(pieces(text, 5), layout, sources)) {
+    got.push(...rows);
+  }
+  return got;
+}
+
+describe("sniff", () => {
+  const cases: Record<string, { head: string; want: Layout }> = {
+    "comma-separated": { head: "a,b\n1,2\n", want: csv },
+    "semicolon-separated": { head: "a;b\n1;2\n", want: { ...csv, delimiter: ";" } },
+    "an array": { head: '﻿  [{"a": 1}]', want: json },
+    "an object per line": { head: '{"a": 1}\n', want: json },
+    nothing: { head: "", want: csv },
+  };
+  for (const [name, { head, want }] of Object.entries(cases)) {
+    it(name, () => {
+      expect(sniff(head)).toEqual(want);
+    });
+  }
+});
+
+describe("sample", () => {
+  it("names a CSV file's columns from its header, and the ones it leaves out by number", () => {
+    expect(sample("id, name ,,name\n1,Ada,x,y\n2,Grace", csv, false)).toEqual({
+      sources: ["id", "name", "Column 3", "name (2)"],
+      rows: [["1", "Ada", "x", "y"]],
+    });
+  });
+
+  it("counts a last row that nothing closes only in a file it holds whole", () => {
+    expect(sample("id\n1\n2", csv, true).rows).toEqual([["1"], ["2"]]);
+    expect(sample("id\n1\n2", csv, false).rows).toEqual([["1"]]);
+  });
+
+  it("numbers the columns of a CSV file without a header, by its widest row", () => {
+    expect(sample("1,Ada\n2,Grace,x\n", bare, true)).toEqual({
+      sources: ["Column 1", "Column 2", "Column 3"],
+      rows: [
+        ["1", "Ada"],
+        ["2", "Grace", "x"],
+      ],
+    });
+  });
+
+  it("names a JSON file's columns from every object of its start", () => {
+    expect(
+      sample('[{"id": 1, "name": "Ada"}, {"id": 2, "born": null}, {"id"', json, false),
+    ).toEqual({
+      sources: ["id", "name", "born"],
+      rows: [
+        ["1", "Ada", null],
+        ["2", null, null],
+      ],
+    });
+    expect(() => sample('[{"id": 1}', json, true)).toThrow("array is not closed");
+  });
+});
+
+describe("records", () => {
+  it("skips a CSV file's header once, however the text arrives", async () => {
+    expect(await all("id,name\n1,Ada\n2,Grace\n", csv, ["id", "name"])).toEqual([
+      ["1", "Ada"],
+      ["2", "Grace"],
+    ]);
+    expect(await all("1,Ada\n2,Grace\n", bare, ["Column 1", "Column 2"])).toEqual([
+      ["1", "Ada"],
+      ["2", "Grace"],
+    ]);
+  });
+
+  it("reads each JSON object by the sample's columns, whatever else it holds", async () => {
+    expect(await all('[{"name": "Ada", "extra": 1}, {"id": 2}]', json, ["id", "name"])).toEqual([
+      [null, "Ada"],
+      ["2", null],
+    ]);
+  });
+});
+
+describe("autoMap", () => {
+  const columns = ["id", "Name", "name", "born"];
+  const cases: Record<string, { sources: string[]; layout: Layout; want: (string | null)[] }> = {
+    "by name, the exact one first": {
+      sources: ["NAME", "name", "ID", "other"],
+      layout: csv,
+      want: ["Name", "name", "id", null],
+    },
+    "a table column goes to one source": {
+      sources: ["born", "BORN", "Born"],
+      layout: json,
+      want: ["born", null, null],
+    },
+    "in the table's order, without a header": {
+      sources: ["Column 1", "Column 2", "Column 3", "Column 4", "Column 5"],
+      layout: bare,
+      want: ["id", "Name", "name", "born", null],
+    },
+  };
+  for (const [name, { sources, layout, want }] of Object.entries(cases)) {
+    it(name, () => {
+      expect(autoMap(sources, columns, layout).map((m) => m.column)).toEqual(want);
+    });
+  }
+});
+
+describe("a mapping", () => {
+  const mapping = [
+    { source: "a", column: "name" },
+    { source: "b", column: null },
+    { source: "c", column: "id" },
+  ];
+
+  it("lists its columns in its own order, and says what is wrong with it", () => {
+    expect(mappedColumns(mapping)).toEqual(["name", "id"]);
+    expect(mappingProblem(mapping)).toBe("");
+    expect(mappingProblem([{ source: "a", column: null }])).toContain("at least one");
+    expect(mappingProblem([...mapping, { source: "d", column: "name" }])).toContain("go to name");
+  });
+
+  const cells: Record<
+    string,
+    { row: Field[]; layout: Layout; emptyIsNull: boolean; want: string[] }
+  > = {
+    "an empty field as NULL": { row: ["", "x", null], layout: csv, emptyIsNull: true, want: ["''", "NULL"] }, // prettier-ignore
+    "an empty field as an empty string": { row: [null, "x", "7"], layout: csv, emptyIsNull: false, want: ["''", "'7'"] }, // prettier-ignore
+    "a short row": { row: ["Ada"], layout: csv, emptyIsNull: true, want: ["'Ada'", "NULL"] },
+    "JSON's null whatever the switch": { row: [null, "x", "7"], layout: json, emptyIsNull: false, want: ["NULL", "'7'"] }, // prettier-ignore
+  };
+  for (const [name, { row, layout, emptyIsNull, want }] of Object.entries(cells)) {
+    it(`takes ${name}`, () => {
+      const got = toCells(row, mapping, layout, emptyIsNull);
+      expect(got.map((c) => (c.isNull ? "NULL" : `'${c.text}'`))).toEqual(want);
+    });
+  }
+});

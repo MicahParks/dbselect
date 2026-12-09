@@ -1,0 +1,457 @@
+edition = "2024";
+
+package dbselect.v1;
+
+import "dbselect/v1/table_change.proto";
+
+enum Engine {
+  ENGINE_UNSPECIFIED = 0;
+  ENGINE_POSTGRESQL = 1;
+  // On a request, MySQL also reaches MariaDB; a Connection reports which the server is.
+  ENGINE_MYSQL = 2;
+  ENGINE_MARIADB = 3;
+  ENGINE_SQLITE = 4;
+  ENGINE_SQLSERVER = 5;
+  ENGINE_ORACLE = 6;
+  ENGINE_CLICKHOUSE = 7;
+  ENGINE_TRINO = 8;
+  ENGINE_FIREBIRD = 9;
+  // CockroachDB speaks PostgreSQL's protocol: the base engine's request reaches it too, and a Connection reports
+  // which the server is.
+  ENGINE_COCKROACHDB = 10;
+  // Valkey speaks Redis's protocol: each one's request reaches the other, and a Connection reports which the
+  // server is.
+  ENGINE_REDIS = 11;
+  ENGINE_VALKEY = 12;
+  // MongoDB keeps documents, not rows: a database is a schema, a collection a table, and its console takes
+  // MongoDB's commands as Extended JSON, not SQL.
+  ENGINE_MONGODB = 13;
+  // OpenSearch, Elasticsearch's fork, answers Elasticsearch's request too, and Elasticsearch OpenSearch's: a
+  // Connection reports which the server is.
+  ENGINE_ELASTICSEARCH = 14;
+  ENGINE_OPENSEARCH = 15;
+  // DynamoDB is reached by PartiQL over AWS's API: ServerTarget.aws names its region and how it signs in.
+  ENGINE_DYNAMODB = 16;
+}
+
+// Capability is what an engine does beyond the core every engine has. The UI hides what a connection lacks.
+enum Capability {
+  CAPABILITY_UNSPECIFIED = 0;
+  // EXPLAIN as a plan tree.
+  CAPABILITY_EXPLAIN = 1;
+  // The server activity view.
+  CAPABILITY_ACTIVITY = 2;
+  // The preview of dependent rows and the delete that takes them along.
+  CAPABILITY_CASCADE_DELETE = 3;
+  // Listing the server's other databases and opening one with the same credentials.
+  CAPABILITY_OTHER_DATABASES = 4;
+  // Changing a column's type, nullability, and default in place.
+  CAPABILITY_ALTER_COLUMN = 5;
+  // Adding and dropping primary and unique keys on a table that exists.
+  CAPABILITY_ALTER_KEYS = 6;
+  // A schema change of several statements is applied whole or not at all.
+  CAPABILITY_TRANSACTIONAL_DDL = 7;
+  // Editing a table's rows by row key: CommitChanges.
+  CAPABILITY_EDIT = 8;
+  // A file's rows inserted into a table in a transaction of their own.
+  CAPABILITY_IMPORT = 9;
+  CAPABILITY_CREATE_TABLE = 10;
+  // Adding, renaming, and dropping a table's columns, and dropping its indexes.
+  CAPABILITY_ALTER_TABLE = 11;
+  CAPABILITY_DROP_TABLE = 12;
+  // A query tab's transaction, held across its runs, with Commit and Rollback.
+  CAPABILITY_TRANSACTIONS = 13;
+  // A statement the database lets write nothing: an AI client's read-only access and a chart's run.
+  CAPABILITY_AI_READ_ONLY = 14;
+  // A session the database holds read-only: a saved connection's read_only and Connect's.
+  CAPABILITY_READ_ONLY_SESSION = 15;
+  // Cancelling another session's statement, which leaves the session connected.
+  CAPABILITY_CANCEL_QUERY = 16;
+  // Ending another session, which rolls back its transaction.
+  CAPABILITY_TERMINATE_SESSION = 17;
+  // Adding and dropping foreign keys on a table that exists.
+  CAPABILITY_ALTER_FOREIGN_KEYS = 18;
+  // Adding and dropping checks on a table that exists.
+  CAPABILITY_ALTER_CHECKS = 19;
+  // Creating an index on a table that exists.
+  CAPABILITY_CREATE_INDEX = 20;
+  // Renaming a table that exists.
+  CAPABILITY_RENAME_TABLE = 21;
+  // A script that makes a login able to read the connection's database and nothing else.
+  CAPABILITY_READ_ONLY_LOGIN = 22;
+  // Setting a table's, a view's, and a column's comment.
+  CAPABILITY_ALTER_COMMENTS = 23;
+  // Replacing a view's query.
+  CAPABILITY_ALTER_VIEWS = 24;
+  // Adding, replacing, and dropping a table's triggers.
+  CAPABILITY_ALTER_TRIGGERS = 25;
+  // Disabling and enabling a trigger.
+  CAPABILITY_DISABLE_TRIGGERS = 26;
+  // Changing a sequence's settings and the value it hands out next.
+  CAPABILITY_ALTER_SEQUENCES = 27;
+  // An ER diagram of a schema's tables and their foreign keys.
+  CAPABILITY_ER_DIAGRAM = 28;
+  CAPABILITY_SCHEMA_COMPARE = 29;
+  CAPABILITY_DUMP_RESTORE = 30;
+}
+
+// Support is how much of a capability an engine has.
+enum Support {
+  SUPPORT_UNSPECIFIED = 0;
+  SUPPORT_FULL = 1;
+  // PARTIAL has the capability with limits its note names.
+  SUPPORT_PARTIAL = 2;
+  SUPPORT_NONE = 3;
+  // NOT_APPLICABLE is a feature that cannot apply to the engine, as another database to a file.
+  SUPPORT_NOT_APPLICABLE = 4;
+}
+
+message CapabilitySupport {
+  Capability capability = 1;
+  Support support = 2;
+  // note says why, where the support is not full.
+  string note = 3;
+}
+
+// McpAccess is what an AI client may do with a saved connection through the MCP server.
+enum McpAccess {
+  // The connection is not offered to an AI client.
+  MCP_ACCESS_UNSPECIFIED = 0;
+  // One statement runs at a time, where the engine lets it write nothing.
+  MCP_ACCESS_READ_ONLY = 1;
+  MCP_ACCESS_READ_WRITE = 2;
+}
+
+// PasswordStore is where a saved connection's password is kept.
+enum PasswordStore {
+  // The config file, in plain text.
+  PASSWORD_STORE_UNSPECIFIED = 0;
+  // The keyring of the machine the app runs on, under the connection's name.
+  PASSWORD_STORE_KEYRING = 1;
+  // The first line a command prints, run at each connect: SavedConnection.password_command.
+  PASSWORD_STORE_COMMAND = 2;
+}
+
+// EngineTraits is what the client needs to know about an engine before a connection is open, in the connect
+// form's order, then the workspace's.
+message EngineTraits {
+  Engine engine = 1;
+  // requested_as is the engine a request names to reach this one: MySQL's for MariaDB.
+  Engine requested_as = 2;
+  // file reports an engine that opens a file on the app's machine, with no host, user, TLS, or SSH tunnel.
+  bool file = 3;
+  // protocols are the values ServerTarget.protocol takes, the default first; empty on an engine with one.
+  repeated Protocol protocols = 4;
+  uint32 default_port = 5;
+  // tls_port is the default port under any TLS mode but the first, which is none; zero is default_port. On an
+  // engine with protocols, the protocol's ports are used instead.
+  uint32 tls_port = 6;
+  // kerberos reports an engine that signs in with Kerberos as well as a password: ServerTarget.kerberos.
+  bool kerberos = 7;
+  // kerberos_username reports an engine whose Kerberos sign-in names a database user too, the principal's name
+  // without its realm where empty: PostgreSQL's role.
+  bool kerberos_username = 8;
+  // kerberos_service_principal is the server's principal the engine derives, as a pattern of <host> and <port>,
+  // which Kerberos.service_principal overrides; empty where the server names its own.
+  string kerberos_service_principal = 9;
+  // jwt reports an engine that signs in with a JSON Web Token as well as a password: ServerTarget.jwt.
+  bool jwt = 10;
+  // api_key reports an engine that signs in with an API key as well as a password: ServerTarget.api_key.
+  bool api_key = 11;
+  // tls_modes are the values ServerTarget.tls_mode takes; an empty mode is the engine's default.
+  repeated string tls_modes = 12;
+  // client_certificate reports an engine that presents ServerTarget.client_certificate under TLS.
+  bool client_certificate = 13;
+  // pooler reports an engine reached through a connection pooler in transaction mode as well as directly:
+  // SavedConnection.pooler and ConnectRequest.pooler.
+  bool pooler = 14;
+  // editor_dialect names CodeMirror's SQL dialect for the engine, or the language of an engine without SQL.
+  string editor_dialect = 15;
+  // format_dialect names sql-formatter's dialect for the engine; empty is no Format.
+  string format_dialect = 16;
+  // support lists every capability once.
+  repeated CapabilitySupport support = 17;
+  // create_options are the settings New table takes beyond its columns and key, in the dialog's order.
+  repeated CreateOption create_options = 18;
+  // dump is what the dump and restore dialog offers, on an engine with CAPABILITY_DUMP_RESTORE.
+  DumpTraits dump = 19;
+  // explain_analyze reports an engine whose EXPLAIN also runs the statement and reports what it did:
+  // EXPLAIN_MODE_ANALYZE, on an engine with CAPABILITY_EXPLAIN.
+  bool explain_analyze = 20;
+}
+
+message DumpTraits {
+  // formats are the files the engine's tools write, the default first.
+  repeated DumpFormat formats = 1;
+  repeated DumpSwitch switches = 2;
+  // schemas and tables report a dump of chosen schemas or chosen tables, beside the whole database.
+  bool schemas = 3;
+  bool tables = 4;
+  // server_file reports a dump the tool writes in a directory on the server: Oracle's Data Pump.
+  bool server_file = 5;
+  // restore_new_database reports a restore that makes a new database at RestoreDatabaseRequest.target_database
+  // and leaves the open one as it is: Firebird's gbak, which cannot replace a database a connection holds.
+  bool restore_new_database = 6;
+  // whole_content reports a dump of the schema and the data together alone: SQL Server's .bacpac, Firebird's gbak.
+  bool whole_content = 7;
+}
+
+message DumpFormat {
+  string id = 1;
+  string label = 2;
+  // extension is the file's, with its dot.
+  string extension = 3;
+}
+
+message DumpSwitch {
+  string id = 1;
+  string label = 2;
+  string description = 3;
+  // restore reports a switch of a restore; otherwise it is a dump's.
+  bool restore = 4;
+  // on is its default.
+  bool on = 5;
+}
+
+// Protocol is one way to reach an engine's server.
+message Protocol {
+  // name is what ServerTarget.protocol and the config file call it.
+  string name = 1;
+  // label is its name on the form.
+  string label = 2;
+  uint32 default_port = 3;
+  // tls_port is the default port under any of the engine's TLS modes but its first, which is none; zero is
+  // default_port.
+  uint32 tls_port = 4;
+  // kerberos reports a protocol Kerberos signs in over, on an engine whose traits take Kerberos: on an engine with
+  // protocols, a Kerberos sign-in over one without it is refused.
+  bool kerberos = 5;
+}
+
+// SavedConnection is one entry of the config file's connections, in the connect form's order.
+message SavedConnection {
+  string name = 1;
+  oneof source {
+    ConnectionFields fields = 2;
+    // url may embed credentials: ListSavedConnections and PreviewImport leave it empty.
+    string url = 3;
+  }
+  // mcp_access cannot be read-write on a read_only entry.
+  McpAccess mcp_access = 4;
+  // password_store is where the password, or the url that embeds one, is kept. An entry without either is
+  // saved to the config file unless it asks for PASSWORD_STORE_COMMAND.
+  PasswordStore password_store = 5;
+  // password_command is the program and its arguments, run with no shell: set with PASSWORD_STORE_COMMAND
+  // alone. It is no secret, so ListSavedConnections and PreviewImport return it.
+  repeated string password_command = 6;
+  SshTunnel ssh = 7;
+  // pooler reaches the server through a connection pooler in transaction mode, on an engine whose traits say so:
+  // no statement is prepared by name, and a statement whose effect would outlast its transaction is refused. It
+  // cannot be read_only.
+  bool pooler = 8;
+  // read_only is an entry no session may open writable.
+  bool read_only = 9;
+  // mcp_login is the login an AI client's calls sign in as, in place of the entry's own: an entry of fields alone.
+  McpLogin mcp_login = 10;
+  // engine is the fields' engine, or the one the url's scheme names; set, it is a url's engine where its scheme
+  // names none, as an http:// or https:// one: the connect screen's choice.
+  Engine engine = 11;
+}
+
+// McpLogin is a username and its password, kept as an entry's password is, in a keyring item of its own.
+message McpLogin {
+  string username = 1;
+  // password is returned by GetSavedConnection alone.
+  string password = 2;
+  PasswordStore password_store = 3;
+  // password_command is set with PASSWORD_STORE_COMMAND alone.
+  repeated string password_command = 4;
+}
+
+message ConnectionFields {
+  Engine engine = 1;
+  oneof target {
+    ServerTarget server = 2;
+    // file is a SQLite database's path on the machine the app runs on.
+    string file = 3;
+  }
+}
+
+// ServerTarget is a server and how to sign in to it, in the connect form's order.
+message ServerTarget {
+  // protocol is one of the engine's traits' protocols; empty is the first.
+  string protocol = 1;
+  // oracle is how Oracle's own clients find and trust a server, on Oracle alone.
+  OracleTarget oracle = 2;
+  // aws is the region and the sign-in, on DynamoDB alone: an access key whose ID is username and whose secret is
+  // password, else a profile. There host and port are an endpoint in place of the region's own, DynamoDB Local's or
+  // a VPC endpoint's, and empty the region's; tls_mode is https verified, or disable for http.
+  AwsTarget aws = 3;
+  string host = 4;
+  uint32 port = 5;
+  string database = 6;
+  // kerberos signs in with Kerberos in place of the username and the database's password, on an engine whose
+  // traits say so. Its password, where it takes one, is password.
+  Kerberos kerberos = 7;
+  // jwt signs in with password as a JSON Web Token, sent as a bearer token, on an engine whose traits say so.
+  bool jwt = 8;
+  // api_key signs in with password as an API key, sent as Authorization: ApiKey, on an engine whose traits say so.
+  bool api_key = 9;
+  string username = 10;
+  // password of a saved connection is returned by GetSavedConnection alone.
+  string password = 11;
+  // tls_mode is the engine's own name for how the connection is encrypted: PostgreSQL's sslmode, MySQL's tls.
+  string tls_mode = 12;
+  // client_certificate is presented under any TLS mode but none, beside the sign-in, on an engine whose traits
+  // say so.
+  ClientCertificate client_certificate = 13;
+}
+
+// AwsTarget is how a connection reaches an AWS region and signs in to it.
+message AwsTarget {
+  // region is the AWS region, us-east-1; empty takes the profile's.
+  string region = 1;
+  // session_token signs in beside a temporary access key: Connect once alone, since it expires within hours.
+  string session_token = 2;
+  // profile names a profile of the shared config and credentials files, read where username is empty: an SSO
+  // sign-in, an assumed role, a credential_process, or keys. Empty is AWS_PROFILE's, else default.
+  string profile = 3;
+}
+
+// ClientCertificate is a certificate the client presents under TLS and its key, PEM files on this machine. None of
+// it is a secret: the key is a file the customer keeps.
+message ClientCertificate {
+  // certificate is a PEM file's path: the certificate, then any intermediates.
+  string certificate = 1;
+  // key is the path of its private key's PEM file, unencrypted.
+  string key = 2;
+}
+
+// OracleTarget is a TNS alias, in place of the host, port, and database, and a wallet, beside either.
+message OracleTarget {
+  // tns_admin is the directory of the tnsnames.ora; empty is the wallet's directory, else TNS_ADMIN's.
+  string tns_admin = 1;
+  // tns_alias names an entry of tnsnames.ora, whose descriptor names the server and its service.
+  string tns_alias = 2;
+  // wallet is the directory of an auto-login wallet, its cwallet.sso: the certificates TCPS trusts and presents.
+  string wallet = 3;
+}
+
+// TnsAlias is one entry of a tnsnames.ora, its first address and its service as the picker shows them.
+message TnsAlias {
+  string name = 1;
+  string host = 2;
+  uint32 port = 3;
+  // service is the descriptor's service name, else its SID.
+  string service = 4;
+  // tls reports an address of the descriptor's that is TCPS.
+  bool tls = 5;
+}
+
+// Kerberos is how a connection gets its Kerberos ticket; the server names its own principal. None of it is secret.
+message Kerberos {
+  KerberosCredentials credentials = 1;
+  // principal is the Kerberos user, alone or as user@REALM; empty takes the ticket cache's.
+  string principal = 2;
+  // realm is the principal's realm where it names none; empty is the krb5.conf's default realm.
+  string realm = 3;
+  // keytab is a keytab file's path, for KERBEROS_CREDENTIALS_KEYTAB.
+  string keytab = 4;
+  // kdc is the realm's key distribution center, host or host:port, in place of a krb5.conf.
+  string kdc = 5;
+  // config is a krb5.conf's path; empty is KRB5_CONFIG's, else /etc/krb5.conf. Unread where kdc is set.
+  string config = 6;
+  // service_principal is the server's principal, in place of the one the engine derives from the host
+  // (EngineTraits.kerberos_service_principal); empty takes the derived one.
+  string service_principal = 7;
+}
+
+// KerberosCredentials are how the principal proves itself to the key distribution center.
+enum KerberosCredentials {
+  KERBEROS_CREDENTIALS_UNSPECIFIED = 0;
+  // A ticket kinit got, from KRB5CCNAME's file, else /tmp/krb5cc_<uid>.
+  KERBEROS_CREDENTIALS_TICKET_CACHE = 1;
+  // The principal's password, kept as ServerTarget.password.
+  KERBEROS_CREDENTIALS_PASSWORD = 2;
+  KERBEROS_CREDENTIALS_KEYTAB = 3;
+}
+
+// SshTunnel signs in through the SSH agent, with a key file, or with a password; every hop signs in alike.
+message SshTunnel {
+  string host = 1;
+  uint32 port = 2;
+  string user = 3;
+  // jump is the hops before host, first hop first, each [user@]host[:port] or a Host alias, as ssh -J takes;
+  // empty takes host's ProxyJump or ProxyCommand from ssh_config.
+  repeated string jump = 4;
+  // sign_in unset is the agent's keys, then the key files ssh would offer that need no passphrase.
+  oneof sign_in {
+    // key_file signs every hop in with that key alone, the agent unasked.
+    SshKeyFile key_file = 5;
+    // password signs every hop in with it alone, the agent unasked.
+    SshPassword password = 6;
+  }
+}
+
+// SshKeyFile is a private key's path on the app's machine and its passphrase, kept as an entry's password is, in a
+// keyring item of its own.
+message SshKeyFile {
+  string path = 1;
+  // passphrase is returned by GetSavedConnection alone; empty is a key that needs none.
+  string passphrase = 2;
+  PasswordStore passphrase_store = 3;
+  // passphrase_command is set with PASSWORD_STORE_COMMAND alone.
+  repeated string passphrase_command = 4;
+}
+
+// SshPassword is the password every hop signs in with, by the password method and keyboard-interactive, kept as an
+// entry's password is, in a keyring item of its own.
+message SshPassword {
+  // password is returned by GetSavedConnection alone.
+  string password = 1;
+  PasswordStore password_store = 2;
+  // password_command is set with PASSWORD_STORE_COMMAND alone.
+  repeated string password_command = 3;
+}
+
+// CloneSource reuses an open connection's credentials and tunnel against another database on the same server.
+message CloneSource {
+  string connection_id = 1;
+  string database = 2;
+}
+
+// Connection is an open connection, as the session holds it.
+message Connection {
+  string id = 1;
+  string saved_name = 2;
+  Engine engine = 3;
+  string host = 4;
+  uint32 port = 5;
+  // file is a SQLite database's path; host, port, and username are then empty.
+  string file = 6;
+  string database = 7;
+  string username = 8;
+  string ssh_host = 9;
+  bool read_only = 10;
+  string server_version = 11;
+  // default_schema is where an unqualified name resolves: PostgreSQL's current_schema(), MySQL's database, SQLite's
+  // main.
+  string default_schema = 12;
+  // privileged is a login whose powers read-only does not hold: ending other sessions, or reading and writing the
+  // server's files.
+  bool privileged = 13;
+  // one_change_a_commit is an engine whose commit holds no transaction: CommitChanges takes one change a request.
+  bool one_change_a_commit = 14;
+  repeated Capability capabilities = 15;
+}
+
+// Database is one of the server's databases.
+message Database {
+  string name = 1;
+  string owner = 2;
+  // current is the database the connection is open on.
+  bool current = 3;
+  bool allow_connections = 4;
+  // size_bytes is zero when the role may not read the database's size.
+  uint64 size_bytes = 5;
+}

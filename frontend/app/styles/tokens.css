@@ -1,0 +1,127 @@
+/*
+ * dbSelect's theme: Web Awesome's Brutalist, re-inked. Ink on paper: the chrome (bars, the sidebar, toolbars) is
+ * paper, what holds data is white, every frame is ink, and what is raised casts a short hard shadow. The values
+ * here are the theme's, so the rest of the styles name tokens and never a color.
+ */
+/* A scheme's class resets the theme's own tokens, so a nested one (a chart drawn for export) is given these too. */
+:root,
+.wa-light,
+.wa-dark {
+  --wa-font-family-body: "Inter Variable", system-ui, sans-serif;
+  --wa-font-family-heading: "Inter Variable", system-ui, sans-serif;
+  --wa-font-family-code: "JetBrains Mono Variable", ui-monospace, monospace;
+  --wa-font-weight-semibold: 600;
+  --wa-font-weight-heading: 700;
+  --wa-line-height-normal: 1.5;
+
+  /* A tool is denser than a page: the theme's space and its controls, a step tighter. */
+  --wa-space-scale: 1;
+  --wa-form-control-padding-block: 0.5em;
+  --wa-form-control-padding-inline: 0.8em;
+
+  /* Shadows are ink, hard, and short. */
+  --wa-shadow-offset-y-scale: 1.5;
+  --wa-shadow-spread-scale: 0;
+
+  /* The app's own measures. */
+  --db-bar-height: 2.75rem;
+  --db-strip-height: 2.375rem;
+  --db-status-height: 1.625rem;
+  --db-sidebar-width: 17rem;
+  --db-rule-width: 1px;
+  --db-frame: var(--wa-border-width-s) solid var(--wa-color-surface-border);
+  --db-rule: var(--db-rule-width) solid var(--db-color-rule);
+  --db-content-width: 64rem;
+  /* Values are read by the hundred: a size between the theme's small and extra small. */
+  --db-font-size-data: 0.8125rem;
+
+  /* Motion is quick and lands hard: out fast, no drift. A pop overshoots a little, as a stamp does. */
+  --wa-transition-fast: 90ms;
+  --wa-transition-normal: 160ms;
+  --wa-transition-slow: 260ms;
+  --wa-transition-easing: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --db-ease-pop: cubic-bezier(0.3, 1.45, 0.6, 1);
+  /* What a thing raised lifts by under the pointer, and how far its shadow grows. */
+  --db-lift: calc(-1 * var(--wa-shadow-offset-x-s) / 2);
+}
+
+/* A finger needs a larger target than a pointer. */
+@media (pointer: coarse) {
+  :root,
+  .wa-light,
+  .wa-dark {
+    --wa-form-control-padding-block: 0.7em;
+    --db-bar-height: 3rem;
+    --db-strip-height: 2.75rem;
+  }
+}
+
+:root,
+.wa-light {
+  --db-color-ink: oklch(22% 0.02 275);
+  --db-color-paper: oklch(97% 0.011 90);
+  --db-color-paper-deep: oklch(93.5% 0.014 90);
+  --db-color-rule: oklch(22% 0.02 275 / 0.16);
+  --db-color-highlight: oklch(93% 0.13 98);
+  --db-color-on-highlight: var(--db-color-ink);
+  /* The highlight as a bare mark, with no words on it: a tab's square, a cell's edge, a flash. */
+  --db-color-highlight-mark: var(--db-color-highlight);
+  /* The block that marks what is chosen: ink with paper's text. */
+  --db-color-block: var(--db-color-ink);
+  --db-color-on-block: white;
+
+  --wa-color-surface-default: white;
+  --wa-color-surface-raised: white;
+  --wa-color-surface-lowered: var(--db-color-paper);
+  --wa-color-surface-border: var(--db-color-ink);
+  --wa-color-text-normal: var(--db-color-ink);
+  --wa-color-text-quiet: oklch(44% 0.025 275);
+  --wa-color-text-link: var(--wa-color-brand-40);
+  --wa-color-shadow: var(--db-color-ink);
+  --wa-color-neutral-fill-quiet: var(--db-color-paper-deep);
+
+  /* What a pending change tints a cell or a row with: highlighter yellow, green, red, each scheme's own. */
+  --db-pending-edited: var(--db-color-highlight);
+  --db-pending-edited-mark: var(--wa-color-warning-border-loud);
+  --db-pending-inserted: var(--wa-color-success-fill-quiet);
+  --db-pending-deleted: var(--wa-color-danger-fill-quiet);
+  /* What a change is stamped in as it is staged, before it settles to its tint. */
+  --db-pending-stamp: var(--db-color-block);
+  --db-pending-on-stamp: var(--db-color-on-block);
+}
+
+.wa-dark {
+  --db-color-ink: oklch(15.5% 0.016 275);
+  --db-color-paper: oklch(18.5% 0.017 275);
+  --db-color-paper-deep: oklch(27% 0.02 275);
+  --db-color-rule: oklch(100% 0 0 / 0.11);
+  /* On ink the yellow is the ink: a fill of it is mustard or a glare, so the highlight is a faint tint whose words and marks are the yellow, as a new row and a deleted row are drawn. */
+  --db-color-highlight-mark: oklch(89% 0.15 96);
+  --db-color-highlight: color-mix(
+    in oklab,
+    var(--db-color-highlight-mark) 15%,
+    var(--wa-color-surface-default)
+  );
+  --db-color-on-highlight: var(--db-color-highlight-mark);
+  --db-color-block: oklch(94% 0.01 275);
+  --db-color-on-block: var(--db-color-ink);
+
+  --wa-color-surface-default: oklch(21.5% 0.018 275);
+  --wa-color-surface-raised: oklch(25% 0.02 275);
+  --wa-color-surface-lowered: var(--db-color-paper);
+  --wa-color-surface-border: oklch(58% 0.022 275);
+  --wa-color-text-normal: oklch(95% 0.006 275);
+  --wa-color-text-quiet: oklch(72% 0.018 275);
+  --wa-color-text-link: var(--wa-color-brand-70);
+  --wa-color-shadow: black;
+  --wa-color-neutral-fill-quiet: var(--db-color-paper-deep);
+
+  --db-pending-edited: color-mix(
+    in oklab,
+    var(--db-color-highlight-mark) 30%,
+    var(--wa-color-surface-default)
+  );
+  --db-pending-edited-mark: var(--db-color-highlight-mark);
+  --db-pending-stamp: var(--db-color-highlight-mark);
+  --db-pending-on-stamp: var(--db-color-ink);
+}

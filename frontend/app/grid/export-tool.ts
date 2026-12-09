@@ -1,0 +1,140 @@
+import { faCopy } from "@fortawesome/sharp-solid-svg-icons/faCopy";
+import { faDownload } from "@fortawesome/sharp-solid-svg-icons/faDownload";
+import type { RefObject } from "react";
+
+import { notify } from "~/components/toast";
+import type { Tool, ToolChoice } from "~/components/toolbar";
+import { Feature } from "~/gen/dbselect/report/v1/report_service_pb";
+import type { Engine } from "~/gen/dbselect/v1/connection_pb";
+import type { ResultColumn } from "~/gen/dbselect/v1/result_pb";
+import { errorMessage } from "~/lib/api";
+import { downloadFile } from "~/lib/download";
+import { engineText, speaksSql } from "~/lib/engine";
+import { countUsage } from "~/lib/reporting";
+import { countOf } from "~/lib/text";
+import type { GridRow } from "./cells";
+import { resultCSV, resultDocuments, resultInserts, resultJSON, resultMarkdown } from "./export";
+import type { ResultGridHandle } from "./result-grid";
+import { resultXlsx } from "./xlsx";
+
+/** Exported is what a toolbar's Export saves or copies: the rows drawn, as the grid orders and shows them. */
+export interface Exported {
+  columns: Pick<ResultColumn, "name" | "category" | "dataType">[];
+  rows: GridRow[];
+  filename: string;
+  /** table is what the INSERTs name. */
+  table: string;
+  grid: RefObject<ResultGridHandle | null>;
+}
+
+const XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+
+/**
+ * exportTool is Export as a tool of a toolbar, so it folds under More, as a submenu, where the bar has no room:
+ * CSV through the grid, an Excel workbook, JSON, and INSERTs as files, TSV and Markdown to the clipboard.
+ */
+export function exportTool(engine: Engine, what: Exported, keep?: number): Tool {
+  const { columns, rows, filename, table } = what;
+  const grid = () => what.grid.current?.grid();
+  const selection = "selected rows, or all";
+  const saves: ToolChoice[] = [
+    {
+      id: "csv",
+      label: "Download CSV",
+      onSelect: () => {
+        const g = grid();
+        if (g) {
+          g.exportDataAsCsv({ fileName: `${filename}.csv` });
+        } else {
+          downloadFile(`${filename}.csv`, "text/csv", resultCSV(columns, rows));
+        }
+      },
+    },
+    {
+      id: "xlsx",
+      label: "Download Excel",
+      onSelect: () => {
+        try {
+          const made = resultXlsx(filename, columns, rows);
+          downloadFile(`${filename}.xlsx`, XLSX, new Blob([made.file]));
+          if (made.cut > 0) {
+            notify(
+              `${countOf(made.cut, "cell")} cut to Excel's 32,767 characters`,
+              "warning",
+              6000,
+            );
+          }
+        } catch (error) {
+          notify(`Not exported: ${errorMessage(error)}`, "danger", 6000);
+        }
+      },
+    },
+    {
+      id: "json",
+      label: "Download JSON",
+      onSelect: () =>
+        downloadFile(
+          `${filename}.json`,
+          "application/json",
+          engineText(engine).extendedJSON
+            ? resultDocuments(columns, rows)
+            : resultJSON(columns, rows),
+        ),
+    },
+  ];
+  if (speaksSql(engine)) {
+    saves.push({
+      id: "sql",
+      label: "Download SQL",
+      hint: "INSERT statements",
+      onSelect: () =>
+        downloadFile(
+          `${filename}.sql`,
+          "application/sql",
+          resultInserts(engine, table, columns, rows),
+        ),
+    });
+  }
+  const copies: ToolChoice[] = [
+    {
+      id: "tsv",
+      label: "Copy as TSV",
+      hint: selection,
+      onSelect: () =>
+        void (grid()?.copySelectedRows() ?? Promise.resolve(0)).then((n) =>
+          notify(`Copied ${countOf(n, "row")} as TSV`),
+        ),
+    },
+    {
+      id: "markdown",
+      label: "Copy as Markdown",
+      hint: selection,
+      onSelect: () => {
+        const selected = (grid()?.selectedRows ?? []) as GridRow[];
+        const picked = selected.length > 0 ? selected : rows;
+        void navigator.clipboard
+          .writeText(resultMarkdown(columns, picked))
+          .then(() => notify(`Copied ${countOf(picked.length, "row")} as Markdown`));
+      },
+    },
+  ];
+  const counted = (choice: ToolChoice, icon: typeof faCopy): ToolChoice => ({
+    ...choice,
+    icon,
+    onSelect: () => {
+      countUsage(Feature.EXPORTS);
+      choice.onSelect();
+    },
+  });
+  return {
+    id: "export",
+    label: "Export",
+    icon: faDownload,
+    keep,
+    why: "the rows shown",
+    choices: [
+      ...saves.map((choice) => counted(choice, faDownload)),
+      ...copies.map((choice) => counted(choice, faCopy)),
+    ],
+  };
+}

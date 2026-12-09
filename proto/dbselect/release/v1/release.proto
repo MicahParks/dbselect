@@ -1,0 +1,64 @@
+edition = "2024";
+
+package dbselect.release.v1;
+
+import "google/protobuf/timestamp.proto";
+
+// Manifest is what the release key signs: every version of the app released. The app owns this package and the site
+// copies it. Additive from launch: a build reads the manifests of every later one.
+message Manifest {
+  // releases are the newest first.
+  repeated Release releases = 1;
+}
+
+// Release is one version of the app and the files it was released as.
+message Release {
+  // version is semver, with no leading v.
+  string version = 1;
+  // release_time is when the release's commit was made: a license key covers the releases before its update end.
+  google.protobuf.Timestamp release_time = 2;
+  repeated Build builds = 3;
+}
+
+// Build is one file of a release, served from https://dl.dbselect.app.
+message Build {
+  // os is unspecified for the MCP bundle, which fits every system.
+  OperatingSystem os = 1;
+  // arch is unspecified for the MCP bundle.
+  Architecture arch = 2;
+  Format format = 3;
+  // path is the file's on https://dl.dbselect.app: /builds/<version>/<file>, or a package's repository copy,
+  // /apt/pool/main/<file> or /rpm/<file>.
+  string path = 4;
+  // sha256 is the file's SHA-256, 32 bytes.
+  bytes sha256 = 5;
+  // size_bytes is the file's size (AIP-141).
+  int64 size_bytes = 6;
+}
+
+enum OperatingSystem {
+  OPERATING_SYSTEM_UNSPECIFIED = 0;
+  OPERATING_SYSTEM_LINUX = 1;
+  OPERATING_SYSTEM_MACOS = 2;
+  OPERATING_SYSTEM_WINDOWS = 3;
+}
+
+enum Architecture {
+  ARCHITECTURE_UNSPECIFIED = 0;
+  ARCHITECTURE_X64 = 1;
+  ARCHITECTURE_ARM64 = 2;
+}
+
+enum Format {
+  FORMAT_UNSPECIFIED = 0;
+  // A Windows installer.
+  FORMAT_NSIS = 1;
+  // A macOS app, zipped.
+  FORMAT_ZIP = 2;
+  // A macOS disk image.
+  FORMAT_DMG = 3;
+  FORMAT_DEB = 4;
+  FORMAT_RPM = 5;
+  // The MCP bundle.
+  FORMAT_MCPB = 6;
+}

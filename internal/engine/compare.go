@@ -1,0 +1,867 @@
+package engine
+
+import (
+	"cmp"
+	"context"
+	"errors"
+	"fmt"
+	"regexp"
+	"slices"
+	"strings"
+
+	"golang.org/x/sync/errgroup"
+	"google.golang.org/protobuf/proto"
+
+	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
+)
+
+// ErrSchemaNotFound is a schema the database's catalog does not list.
+var ErrSchemaNotFound = errors.New("schema not found")
+
+// SchemaSnapshot is one schema's tables, views, and sequences as a compare reads them.
+type SchemaSnapshot struct {
+	Schema    string
+	Relations []*dbselectv1.RelationDetails
+	Sequences []*dbselectv1.SequenceDetails
+}
+
+// Comparison is what a compare must know of an engine beyond its catalog: SchemaComparer's.
+type Comparison struct {
+	// IndexMethod is the method Relation reads for an index the editor makes; an index of another is made by hand.
+	IndexMethod string
+	// Identity is the clause after a new column's type that makes the identity Relation reads, empty where the
+	// type and the key make it alone; false where the app does not make it.
+	Identity func(identity string) (string, bool)
+	// Generated reports a name the database gave a key itself: a compare renames nothing to one, and adds a key
+	// it names unnamed.
+	Generated func(name string) bool
+	// Whole is an engine whose PlanAlter reads a table as it stands, so PlanSchema plans each table's changes in
+	// one call, after the views and triggers that name it change: SQLite's, which makes a table again.
+	Whole bool
+}
+
+// readers is how many relations and sequences ReadSchema reads at once.
+const readers = 4
+
+// ReadSchema reads schema's tables, views, and sequences, readers at a time. One that goes before it is read is
+// left out.
+func ReadSchema(ctx context.Context, db DB, schema string) (*SchemaSnapshot, error) {
+	schemas, err := db.Catalog(ctx, false)
+	if err != nil {
+		return nil, err
+	}
+	i := slices.IndexFunc(schemas, func(s *dbselectv1.Schema) bool { return s.GetName() == schema })
+	if i < 0 {
+		return nil, fmt.Errorf("%w: %s", ErrSchemaNotFound, schema)
+	}
+	listed := schemas[i]
+	relations := make([]*dbselectv1.RelationDetails, len(listed.GetRelations()))
+	sequences := make([]*dbselectv1.SequenceDetails, len(listed.GetSequences()))
+	reader, readable := db.(SequenceAlterer)
+	g, gctx := errgroup.WithContext(ctx)
+	g.SetLimit(readers)
+	for i, r := range listed.GetRelations() {
+		g.Go(func() error {
+			details, err := db.Relation(gctx, schema, r.GetName())
+			if errors.Is(err, ErrRelationNotFound) {
+				return nil
+			}
+			if err != nil {
+				return fmt.Errorf("failed to read %s.%s: %w", schema, r.GetName(), err)
+			}
+			relations[i] = details
+			return nil
+		})
+	}
+	for i, s := range listed.GetSequences() {
+		if !readable {
+			sequences[i] = dbselectv1.SequenceDetails_builder{Schema: new(schema), Name: new(s.GetName()), DataType: new(s.GetDataType())}.Build()
+			continue
+		}
+		g.Go(func() error {
+			details, err := reader.Sequence(gctx, schema, s.GetName())
+			if errors.Is(err, ErrSequenceNotFound) {
+				return nil
+			}
+			if err != nil {
+				return fmt.Errorf("failed to read sequence %s.%s: %w", schema, s.GetName(), err)
+			}
+			sequences[i] = details
+			return nil
+		})
+	}
+	if err := g.Wait(); err != nil {
+		return nil, err
+	}
+	return &SchemaSnapshot{
+		Schema:    schema,
+		Relations: slices.DeleteFunc(relations, func(r *dbselectv1.RelationDetails) bool { return r == nil }),
+		Sequences: slices.DeleteFunc(sequences, func(s *dbselectv1.SequenceDetails) bool { return s == nil }),
+	}, nil
+}
+
+// The order a schema's changes run in, which PlanSchema keeps and Compare lists differences in: what is dropped
+// first, then sequences, tables, columns, keys, checks, and indexes, foreign keys once the keys they reference
+// are there, views, comments, triggers, and last the drops that lose data.
+const (
+	phaseDropForeignKeys = iota
+	phaseDropViews
+	phaseDropTriggers
+	phaseDropKeys
+	phaseSequences
+	phaseCreateTables
+	phaseColumns
+	phaseKeys
+	phaseForeignKeys
+	phaseViews
+	phaseComments
+	phaseTriggers
+	phaseDropColumns
+	phaseDropTables
+	phaseDropSequences
+)
+
+// tablePhase is when a table's change runs.
+func tablePhase(c *dbselectv1.TableChange) int {
+	switch c.WhichChange() {
+	case dbselectv1.TableChange_DropConstraint_case:
+		if c.GetDropConstraint().GetKind() == dbselectv1.ConstraintKind_CONSTRAINT_KIND_FOREIGN_KEY {
+			return phaseDropForeignKeys
+		}
+		return phaseDropKeys
+	case dbselectv1.TableChange_DropIndex_case:
+		return phaseDropKeys
+	case dbselectv1.TableChange_DropTrigger_case:
+		return phaseDropTriggers
+	case dbselectv1.TableChange_AddConstraint_case:
+		if c.GetAddConstraint().GetKind() == dbselectv1.ConstraintKind_CONSTRAINT_KIND_FOREIGN_KEY {
+			return phaseForeignKeys
+		}
+		return phaseKeys
+	case dbselectv1.TableChange_AddIndex_case, dbselectv1.TableChange_RenameIndex_case, dbselectv1.TableChange_RenameConstraint_case:
+		return phaseKeys
+	case dbselectv1.TableChange_SetViewQuery_case:
+		return phaseViews
+	case dbselectv1.TableChange_SetComment_case, dbselectv1.TableChange_SetColumnComment_case:
+		return phaseComments
+	case dbselectv1.TableChange_AddTrigger_case, dbselectv1.TableChange_ReplaceTrigger_case, dbselectv1.TableChange_SetTriggerEnabled_case:
+		return phaseTriggers
+	case dbselectv1.TableChange_DropColumn_case:
+		return phaseDropColumns
+	}
+	return phaseColumns
+}
+
+// schemaPhase is when a change runs: an altered table's, when its first change does.
+func schemaPhase(c *dbselectv1.SchemaChange) int {
+	switch c.WhichChange() {
+	case dbselectv1.SchemaChange_CreateTable_case:
+		return phaseCreateTables
+	case dbselectv1.SchemaChange_DropTable_case:
+		return phaseDropTables
+	case dbselectv1.SchemaChange_AlterTable_case:
+		if changes := c.GetAlterTable().GetChanges(); len(changes) > 0 {
+			return tablePhase(changes[0])
+		}
+	case dbselectv1.SchemaChange_CreateView_case:
+		return phaseViews
+	case dbselectv1.SchemaChange_DropView_case:
+		return phaseDropViews
+	case dbselectv1.SchemaChange_CreateSequence_case, dbselectv1.SchemaChange_AlterSequence_case:
+		return phaseSequences
+	case dbselectv1.SchemaChange_DropSequence_case:
+		return phaseDropSequences
+	}
+	return phaseColumns
+}
+
+// The reasons a difference is not applied.
+const (
+	byHandIdentity   = "an identity or generated column's change is made by hand"
+	byHandGenerated  = "a generated column is made by hand"
+	byHandIndex      = "an index on an expression, a partial index, or one of a method other than the default is made by hand"
+	byHandMaterial   = "a materialized view is made, changed, and dropped by hand"
+	byHandKind       = "a table on one side and a view on the other is changed by hand"
+	byHandRelation   = "a partitioned or a foreign table is made and dropped by hand"
+	byHandExclusion  = "an exclusion constraint is made by hand"
+	byHandSequence   = "a sequence's type is changed by hand"
+	byHandStart      = "a sequence's start is changed by hand"
+	byHandQuery      = "this view's query is not one the app reads to replace"
+	byHandIdentities = "a table with an identity column of this kind is made by hand"
+)
+
+// difference is a SchemaDifference before it is built, with when it runs and, for a view, the query its order
+// follows.
+type difference struct {
+	kind        dbselectv1.SchemaObjectKind
+	object      string
+	id          string
+	part        string
+	action      dbselectv1.DifferenceAction
+	source      string
+	target      string
+	change      *dbselectv1.SchemaChange
+	reason      string
+	destructive bool
+	// phase is when an unapplied difference would run; an applied one's is its change's.
+	phase int
+	// query is a view's: the source's where it is made or changed, the target's where it is dropped.
+	query string
+}
+
+// comparer compares the source's schema, from, with the target's, to.
+type comparer struct {
+	c        Comparison
+	from, to string
+	// qualified find a name qualified by the source's schema and by the target's.
+	fromQualified, toQualified *regexp.Regexp
+	out                        []difference
+}
+
+// Compare lists what the target's schema needs to be the source's, in the order the changes run, each with the
+// change that makes it in the target's engine where the app can. A key, a foreign key, a check, and an index are
+// matched by what they are, and one whose name alone differs is renamed; the rest of a schema's objects are
+// matched by name. A name qualified by its own side's schema is read unqualified, and text is compared with its
+// white space collapsed.
+func Compare(source, target *SchemaSnapshot, c Comparison) []*dbselectv1.SchemaDifference {
+	k := &comparer{c: c, from: source.Schema, to: target.Schema, fromQualified: qualifier(source.Schema), toQualified: qualifier(target.Schema)}
+	k.relations(source.Relations, target.Relations)
+	k.sequences(source, target)
+	return k.ordered()
+}
+
+// qualifier finds a name qualified by schema, in any engine's quotes, or bare in any case where schema is a plain
+// name: the schema's part is the first match.
+func qualifier(schema string) *regexp.Regexp {
+	quoted := func(open, close string) string {
+		return regexp.QuoteMeta(open + strings.ReplaceAll(schema, close, close+close) + close + ".")
+	}
+	alternatives := []string{quoted(`"`, `"`), quoted("`", "`"), quoted("[", "]")}
+	if plainName.MatchString(schema) {
+		alternatives = append(alternatives, `(?i:\b`+regexp.QuoteMeta(schema)+`\.)`)
+	}
+	// What comes before a bare name cannot be part of a longer one.
+	return regexp.MustCompile("(^|[^\\pL\\pN_$#@.\"`\\]])(" + strings.Join(alternatives, "|") + ")")
+}
+
+// read is text as it compares: unqualified by its own side's schema, its white space collapsed.
+func (k *comparer) read(text string, source bool) string {
+	re := k.toQualified
+	if source {
+		re = k.fromQualified
+	}
+	return collapse(re.ReplaceAllString(text, "${1}"))
+}
+
+// write is the source's text as the target runs it: a name qualified by the source's schema qualified by the
+// target's, in the quotes it was.
+func (k *comparer) write(text string) string {
+	if k.from == k.to {
+		return text
+	}
+	return k.fromQualified.ReplaceAllStringFunc(text, func(match string) string {
+		sub := k.fromQualified.FindStringSubmatch(match)
+		return sub[1] + qualified(k.to, sub[2])
+	})
+}
+
+// qualified is schema as the qualification it replaces writes it: in the same quotes, else bare where it is a
+// plain name.
+func qualified(schema, replaced string) string {
+	switch replaced[0] {
+	case '`':
+		return "`" + strings.ReplaceAll(schema, "`", "``") + "`."
+	case '[':
+		return "[" + strings.ReplaceAll(schema, "]", "]]") + "]."
+	case '"':
+	default:
+		if plainName.MatchString(schema) {
+			return schema + "."
+		}
+	}
+	return `"` + strings.ReplaceAll(schema, `"`, `""`) + `".`
+}
+
+// collapse is text with each run of white space one space, and none at its ends.
+func collapse(text string) string {
+	return strings.Join(strings.Fields(text), " ")
+}
+
+func (k *comparer) generated(name string) bool {
+	return k.c.Generated != nil && k.c.Generated(name)
+}
+
+func (k *comparer) add(d difference) {
+	if d.change != nil {
+		d.phase = schemaPhase(d.change)
+	}
+	k.out = append(k.out, d)
+}
+
+// ordered is the differences in the order their changes run: by phase, then by object and part, a view made or
+// changed after the views its query names, and one dropped before the views that name it. Each id is its own.
+func (k *comparer) ordered() []*dbselectv1.SchemaDifference {
+	slices.SortStableFunc(k.out, func(a, b difference) int {
+		return cmp.Or(cmp.Compare(a.phase, b.phase), cmp.Compare(a.object, b.object), cmp.Compare(a.part, b.part), cmp.Compare(a.id, b.id))
+	})
+	for _, phase := range []int{phaseDropViews, phaseViews} {
+		start := slices.IndexFunc(k.out, func(d difference) bool { return d.phase == phase })
+		if start < 0 {
+			continue
+		}
+		end := start
+		for end < len(k.out) && k.out[end].phase == phase {
+			end++
+		}
+		dependent(k.out[start:end], phase == phaseDropViews)
+	}
+	seen := map[string]int{}
+	out := make([]*dbselectv1.SchemaDifference, len(k.out))
+	for i, d := range k.out {
+		id := d.id
+		if n := seen[d.id]; n > 0 {
+			id = fmt.Sprintf("%s#%d", d.id, n+1)
+		}
+		seen[d.id]++
+		out[i] = dbselectv1.SchemaDifference_builder{
+			Id:          new(id),
+			ObjectKind:  d.kind.Enum(),
+			Object:      new(d.object),
+			Part:        new(d.part),
+			Action:      d.action.Enum(),
+			SourceText:  new(d.source),
+			TargetText:  new(d.target),
+			Change:      d.change,
+			Reason:      new(d.reason),
+			Destructive: new(d.destructive),
+		}.Build()
+	}
+	return out
+}
+
+// dependent orders views so that each comes after the views its query names, or before them where first is set,
+// and otherwise as they were. A cycle is left in the order it was.
+func dependent(views []difference, first bool) {
+	names := func(d difference, other difference) bool {
+		return d.object != other.object && d.query != "" &&
+			regexp.MustCompile(`(?i)\b`+regexp.QuoteMeta(other.object)+`\b`).MatchString(d.query)
+	}
+	ready := func(i int, placed []bool) bool {
+		for j, other := range views {
+			if !placed[j] && i != j && (!first && names(views[i], other) || first && names(other, views[i])) {
+				return false
+			}
+		}
+		return true
+	}
+	out := make([]difference, 0, len(views))
+	placed := make([]bool, len(views))
+	for len(out) < len(views) {
+		next := -1
+		for i := range views {
+			if !placed[i] && ready(i, placed) {
+				next = i
+				break
+			}
+		}
+		if next < 0 {
+			next = slices.Index(placed, false)
+		}
+		out, placed[next] = append(out, views[next]), true
+	}
+	copy(views, out)
+}
+
+// isTable is a relation that holds rows of its own, against a view.
+func isTable(r *dbselectv1.RelationDetails) bool {
+	switch r.GetKind() {
+	case dbselectv1.RelationKind_RELATION_KIND_VIEW, dbselectv1.RelationKind_RELATION_KIND_MATERIALIZED_VIEW:
+		return false
+	}
+	return true
+}
+
+func objectKind(r *dbselectv1.RelationDetails) dbselectv1.SchemaObjectKind {
+	if isTable(r) {
+		return dbselectv1.SchemaObjectKind_SCHEMA_OBJECT_KIND_TABLE
+	}
+	return dbselectv1.SchemaObjectKind_SCHEMA_OBJECT_KIND_VIEW
+}
+
+func objectID(r *dbselectv1.RelationDetails) string {
+	if isTable(r) {
+		return "table:" + r.GetName()
+	}
+	return "view:" + r.GetName()
+}
+
+// names are the keys of two maps, in order.
+func names[T any](a, b map[string]T) []string {
+	var out []string
+	for name := range a {
+		out = append(out, name)
+	}
+	for name := range b {
+		if _, ok := a[name]; !ok {
+			out = append(out, name)
+		}
+	}
+	slices.Sort(out)
+	return out
+}
+
+func alterTable(table string, changes ...*dbselectv1.TableChange) *dbselectv1.SchemaChange {
+	return dbselectv1.SchemaChange_builder{AlterTable: dbselectv1.TableChanges_builder{Name: new(table), Changes: changes}.Build()}.Build()
+}
+
+func (k *comparer) relations(source, target []*dbselectv1.RelationDetails) {
+	byName := func(rs []*dbselectv1.RelationDetails) map[string]*dbselectv1.RelationDetails {
+		out := make(map[string]*dbselectv1.RelationDetails, len(rs))
+		for _, r := range rs {
+			out[r.GetName()] = r
+		}
+		return out
+	}
+	src, tgt := byName(source), byName(target)
+	for _, name := range names(src, tgt) {
+		s, t := src[name], tgt[name]
+		switch {
+		case t == nil:
+			k.added(s)
+		case s == nil:
+			k.dropped(t)
+		case isTable(s) != isTable(t):
+			k.add(difference{kind: objectKind(s), object: name, id: objectID(s), action: dbselectv1.DifferenceAction_DIFFERENCE_ACTION_CHANGE,
+				source: kindName(s), target: kindName(t), reason: byHandKind, phase: phaseCreateTables})
+		case isTable(s):
+			k.table(s, t)
+		default:
+			k.view(s, t)
+		}
+	}
+}
+
+func kindName(r *dbselectv1.RelationDetails) string {
+	switch r.GetKind() {
+	case dbselectv1.RelationKind_RELATION_KIND_VIEW:
+		return "view"
+	case dbselectv1.RelationKind_RELATION_KIND_MATERIALIZED_VIEW:
+		return "materialized view"
+	case dbselectv1.RelationKind_RELATION_KIND_PARTITIONED_TABLE:
+		return "partitioned table"
+	case dbselectv1.RelationKind_RELATION_KIND_FOREIGN_TABLE:
+		return "foreign table"
+	}
+	return "table"
+}
+
+// summary is a table's columns and their types, as a difference shows the table.
+func summary(r *dbselectv1.RelationDetails) string {
+	parts := make([]string, len(r.GetColumns()))
+	for i, c := range r.GetColumns() {
+		parts[i] = c.GetName() + " " + c.GetDataType()
+	}
+	return strings.Join(parts, ", ")
+}
+
+// added is a relation the target lacks: a table made with its keys, checks, indexes, comments, and triggers, or a
+// view.
+func (k *comparer) added(s *dbselectv1.RelationDetails) {
+	add := dbselectv1.DifferenceAction_DIFFERENCE_ACTION_ADD
+	d := difference{kind: objectKind(s), object: s.GetName(), id: objectID(s), action: add}
+	switch s.GetKind() {
+	case dbselectv1.RelationKind_RELATION_KIND_VIEW:
+		d.source, d.query = s.GetViewQuery(), s.GetViewQuery()
+		if strings.TrimSpace(s.GetViewQuery()) == "" {
+			d.source, d.reason, d.phase = s.GetDefinition(), byHandQuery, phaseViews
+			k.add(d)
+			return
+		}
+		d.change = dbselectv1.SchemaChange_builder{CreateView: dbselectv1.NewView_builder{
+			Name: new(s.GetName()), Query: new(k.write(s.GetViewQuery())),
+		}.Build()}.Build()
+		k.add(d)
+		k.comment(s, nil)
+	case dbselectv1.RelationKind_RELATION_KIND_MATERIALIZED_VIEW:
+		d.source, d.reason, d.phase = s.GetDefinition(), byHandMaterial, phaseViews
+		k.add(d)
+	case dbselectv1.RelationKind_RELATION_KIND_PARTITIONED_TABLE, dbselectv1.RelationKind_RELATION_KIND_FOREIGN_TABLE:
+		d.source, d.reason, d.phase = summary(s), byHandRelation, phaseCreateTables
+		k.add(d)
+	default:
+		k.newTable(s, d)
+	}
+}
+
+// newTable is a table the target lacks, made with what it holds: a generated column, an exclusion constraint, and
+// an index the editor cannot make are each a difference of their own, made by hand.
+func (k *comparer) newTable(s *dbselectv1.RelationDetails, d difference) {
+	table := s.GetName()
+	d.source = summary(s)
+	spec := dbselectv1.TableSpec_builder{PrimaryKey: s.GetPrimaryKey()}.Build()
+	for _, c := range s.GetColumns() {
+		if c.GetGenerated() != "" {
+			k.add(difference{kind: d.kind, object: table, id: d.id + "/column:" + c.GetName(), part: "column " + c.GetName(),
+				action: d.action, source: columnText(c), reason: byHandGenerated, phase: phaseColumns})
+			continue
+		}
+		dataType := c.GetDataType()
+		if c.GetIdentity() != "" {
+			clause, ok := "", false
+			if k.c.Identity != nil {
+				clause, ok = k.c.Identity(c.GetIdentity())
+			}
+			if !ok {
+				d.reason, d.phase = byHandIdentities, phaseCreateTables
+				k.add(d)
+				return
+			}
+			if clause != "" {
+				dataType += " " + clause
+			}
+		}
+		spec.SetColumns(append(spec.GetColumns(), dbselectv1.ColumnSpec_builder{
+			Name:         new(c.GetName()),
+			DataType:     new(dataType),
+			Nullable:     new(c.GetNullable()),
+			DefaultValue: new(k.write(c.GetDefaultValue())),
+		}.Build()))
+	}
+	var then []*dbselectv1.TableChange
+	for _, c := range s.GetConstraints() {
+		switch c.GetKind() {
+		case dbselectv1.ConstraintKind_CONSTRAINT_KIND_PRIMARY_KEY:
+		case dbselectv1.ConstraintKind_CONSTRAINT_KIND_EXCLUSION:
+			k.add(difference{kind: d.kind, object: table, id: d.id + "/" + constraintID(c), part: constraintPart(c),
+				action: d.action, source: c.GetDefinition(), reason: byHandExclusion, phase: phaseKeys})
+		default:
+			then = append(then, dbselectv1.TableChange_builder{AddConstraint: k.constraintSpec(c, c.GetName())}.Build())
+		}
+	}
+	generated := func(column string) bool {
+		return slices.ContainsFunc(s.GetColumns(), func(c *dbselectv1.ColumnDetails) bool { return c.GetName() == column && c.GetGenerated() != "" })
+	}
+	for _, i := range k.indexes(s) {
+		if spec := k.indexSpec(s, i); spec != nil && !slices.ContainsFunc(spec.GetColumns(), generated) {
+			then = append(then, dbselectv1.TableChange_builder{AddIndex: spec}.Build())
+			continue
+		}
+		k.add(difference{kind: d.kind, object: table, id: d.id + "/index:" + i.GetName(), part: "index " + i.GetName(),
+			action: d.action, source: i.GetDefinition(), reason: byHandIndex, phase: phaseKeys})
+	}
+	if s.GetComment() != "" {
+		then = append(then, dbselectv1.TableChange_builder{SetComment: new(s.GetComment())}.Build())
+	}
+	for _, c := range s.GetColumns() {
+		if c.GetComment() != "" && c.GetGenerated() == "" {
+			then = append(then, columnComment(c.GetName(), c.GetComment()))
+		}
+	}
+	for _, t := range s.GetTriggers() {
+		then = append(then, k.addTrigger(t)...)
+	}
+	d.change = dbselectv1.SchemaChange_builder{CreateTable: dbselectv1.NewTable_builder{Name: new(table), Table: spec, Then: then}.Build()}.Build()
+	k.add(d)
+}
+
+// dropped is a relation the source lacks.
+func (k *comparer) dropped(t *dbselectv1.RelationDetails) {
+	d := difference{kind: objectKind(t), object: t.GetName(), id: objectID(t), action: dbselectv1.DifferenceAction_DIFFERENCE_ACTION_DROP, destructive: true}
+	switch t.GetKind() {
+	case dbselectv1.RelationKind_RELATION_KIND_VIEW:
+		d.target, d.query = t.GetViewQuery(), t.GetViewQuery()
+		d.change = dbselectv1.SchemaChange_builder{DropView: new(t.GetName())}.Build()
+	case dbselectv1.RelationKind_RELATION_KIND_MATERIALIZED_VIEW:
+		d.target, d.reason, d.phase = t.GetDefinition(), byHandMaterial, phaseDropViews
+	case dbselectv1.RelationKind_RELATION_KIND_FOREIGN_TABLE:
+		d.target, d.reason, d.phase = summary(t), byHandRelation, phaseDropTables
+	default:
+		d.target = summary(t)
+		d.change = dbselectv1.SchemaChange_builder{DropTable: new(t.GetName())}.Build()
+	}
+	k.add(d)
+}
+
+func (k *comparer) view(s, t *dbselectv1.RelationDetails) {
+	d := difference{kind: dbselectv1.SchemaObjectKind_SCHEMA_OBJECT_KIND_VIEW, object: s.GetName(), id: objectID(s) + "/query", part: "query",
+		action: dbselectv1.DifferenceAction_DIFFERENCE_ACTION_CHANGE}
+	switch {
+	case s.GetKind() != t.GetKind():
+		d.source, d.target, d.reason, d.phase = kindName(s), kindName(t), byHandMaterial, phaseViews
+		k.add(d)
+	case s.GetViewQuery() == "" || t.GetViewQuery() == "":
+		if k.read(s.GetDefinition(), true) != k.read(t.GetDefinition(), false) {
+			reason := byHandQuery
+			if s.GetKind() == dbselectv1.RelationKind_RELATION_KIND_MATERIALIZED_VIEW {
+				reason = byHandMaterial
+			}
+			d.source, d.target, d.reason, d.phase = s.GetDefinition(), t.GetDefinition(), reason, phaseViews
+			k.add(d)
+		}
+	case k.read(s.GetViewQuery(), true) != k.read(t.GetViewQuery(), false):
+		d.source, d.target, d.query = s.GetViewQuery(), t.GetViewQuery(), s.GetViewQuery()
+		d.change = alterTable(s.GetName(), dbselectv1.TableChange_builder{SetViewQuery: new(k.write(s.GetViewQuery()))}.Build())
+		k.add(d)
+	}
+	k.comment(s, t)
+}
+
+// comment is a relation's comment where the target's is not the source's: t is nil for a relation the target
+// lacks, whose comment is set once it is made.
+func (k *comparer) comment(s, t *dbselectv1.RelationDetails) {
+	if s.GetComment() == t.GetComment() {
+		return
+	}
+	k.add(difference{
+		kind: objectKind(s), object: s.GetName(), id: objectID(s) + "/comment", part: "comment",
+		action: textAction(s.GetComment(), t.GetComment()), source: s.GetComment(), target: t.GetComment(),
+		destructive: s.GetComment() == "",
+		change:      alterTable(s.GetName(), dbselectv1.TableChange_builder{SetComment: new(s.GetComment())}.Build()),
+	})
+}
+
+// textAction is an add where only the source has text, a drop where only the target does, else a change.
+func textAction(source, target string) dbselectv1.DifferenceAction {
+	switch {
+	case target == "":
+		return dbselectv1.DifferenceAction_DIFFERENCE_ACTION_ADD
+	case source == "":
+		return dbselectv1.DifferenceAction_DIFFERENCE_ACTION_DROP
+	}
+	return dbselectv1.DifferenceAction_DIFFERENCE_ACTION_CHANGE
+}
+
+func columnComment(column, comment string) *dbselectv1.TableChange {
+	return dbselectv1.TableChange_builder{SetColumnComment: dbselectv1.ColumnComment_builder{Name: new(column), Comment: new(comment)}.Build()}.Build()
+}
+
+// columnText is a column as a difference shows it.
+func columnText(c *dbselectv1.ColumnDetails) string {
+	parts := []string{c.GetDataType()}
+	switch {
+	case c.GetGenerated() != "":
+		parts = append(parts, "GENERATED "+c.GetGenerated())
+	case c.GetIdentity() != "":
+		parts = append(parts, "IDENTITY "+c.GetIdentity())
+	case c.GetDefaultValue() != "":
+		parts = append(parts, "DEFAULT "+c.GetDefaultValue())
+	}
+	if !c.GetNullable() {
+		parts = append(parts, "NOT NULL")
+	}
+	return strings.Join(parts, " ")
+}
+
+// table is a table both schemas have: its columns, comments, keys, checks, foreign keys, indexes, and triggers.
+func (k *comparer) table(s, t *dbselectv1.RelationDetails) {
+	table := s.GetName()
+	id := objectID(s)
+	kind := dbselectv1.SchemaObjectKind_SCHEMA_OBJECT_KIND_TABLE
+	targets := map[string]*dbselectv1.ColumnDetails{}
+	for _, c := range t.GetColumns() {
+		targets[c.GetName()] = c
+	}
+	for _, c := range s.GetColumns() {
+		d := difference{kind: kind, object: table, id: id + "/column:" + c.GetName(), part: "column " + c.GetName()}
+		tc := targets[c.GetName()]
+		delete(targets, c.GetName())
+		if tc != nil {
+			k.column(d, c, tc)
+			k.columnComment(table, c, tc)
+			continue
+		}
+		d.action, d.source = dbselectv1.DifferenceAction_DIFFERENCE_ACTION_ADD, columnText(c)
+		if c.GetGenerated() != "" || c.GetIdentity() != "" {
+			d.reason, d.phase = byHandIdentity, phaseColumns
+			k.add(d)
+			continue
+		}
+		d.change = alterTable(table, dbselectv1.TableChange_builder{AddColumn: dbselectv1.ColumnSpec_builder{
+			Name:         new(c.GetName()),
+			DataType:     new(c.GetDataType()),
+			Nullable:     new(c.GetNullable()),
+			DefaultValue: new(k.write(c.GetDefaultValue())),
+		}.Build()}.Build())
+		k.add(d)
+		k.columnComment(table, c, nil)
+	}
+	for _, c := range t.GetColumns() {
+		if _, ok := targets[c.GetName()]; !ok {
+			continue
+		}
+		k.add(difference{kind: kind, object: table, id: id + "/column:" + c.GetName(), part: "column " + c.GetName(),
+			action: dbselectv1.DifferenceAction_DIFFERENCE_ACTION_DROP, target: columnText(c), destructive: true,
+			change: alterTable(table, dbselectv1.TableChange_builder{DropColumn: new(c.GetName())}.Build())})
+	}
+	k.comment(s, t)
+	k.constraints(s, t)
+	k.indexDifferences(s, t)
+	k.triggers(s, t)
+}
+
+// column is a column both tables have: its type, nullability, and default changed where they differ, a type's
+// change destructive.
+func (k *comparer) column(d difference, s, t *dbselectv1.ColumnDetails) {
+	typed := collapse(s.GetDataType()) != collapse(t.GetDataType())
+	nullable := s.GetNullable() != t.GetNullable()
+	defaulted := k.read(s.GetDefaultValue(), true) != k.read(t.GetDefaultValue(), false)
+	special := s.GetIdentity() != t.GetIdentity() || k.read(s.GetGenerated(), true) != k.read(t.GetGenerated(), false)
+	if !typed && !nullable && !defaulted && !special {
+		return
+	}
+	d.action, d.source, d.target = dbselectv1.DifferenceAction_DIFFERENCE_ACTION_CHANGE, columnText(s), columnText(t)
+	if special || s.GetIdentity() != "" || s.GetGenerated() != "" || t.GetGenerated() != "" {
+		d.reason, d.phase = byHandIdentity, phaseColumns
+		k.add(d)
+		return
+	}
+	alter := dbselectv1.AlterColumn_builder{Name: new(s.GetName())}.Build()
+	if typed {
+		alter.SetDataType(s.GetDataType())
+	}
+	if nullable {
+		alter.SetNullable(s.GetNullable())
+	}
+	if defaulted {
+		alter.SetDefaultValue(k.write(s.GetDefaultValue()))
+	}
+	d.destructive = typed
+	d.change = alterTable(d.object, dbselectv1.TableChange_builder{AlterColumn: alter}.Build())
+	k.add(d)
+}
+
+// columnComment is a column's comment where the target's differs: t is nil for a column the target lacks.
+func (k *comparer) columnComment(table string, s, t *dbselectv1.ColumnDetails) {
+	if s.GetComment() == t.GetComment() {
+		return
+	}
+	k.add(difference{
+		kind: dbselectv1.SchemaObjectKind_SCHEMA_OBJECT_KIND_TABLE, object: table, id: "table:" + table + "/comment:" + s.GetName(),
+		part: "comment on column " + s.GetName(), action: textAction(s.GetComment(), t.GetComment()),
+		source: s.GetComment(), target: t.GetComment(), destructive: s.GetComment() == "",
+		change: alterTable(table, columnComment(s.GetName(), s.GetComment())),
+	})
+}
+
+// identities are the columns of a schema's identities, as schema.table.column: the sequence behind one is the
+// column's, made with it.
+func identities(s *SchemaSnapshot) map[string]bool {
+	out := map[string]bool{}
+	for _, r := range s.Relations {
+		for _, c := range r.GetColumns() {
+			if c.GetIdentity() != "" {
+				out[r.GetSchema()+"."+r.GetName()+"."+c.GetName()] = true
+			}
+		}
+	}
+	return out
+}
+
+// cacheOf is a sequence's cache, empty where it caches none.
+func cacheOf(s *dbselectv1.SequenceDetails) string {
+	if cache := strings.TrimSpace(s.GetCache()); cache != "1" {
+		return cache
+	}
+	return ""
+}
+
+// sequenceText is a sequence's settings as a difference shows them.
+func sequenceText(s *dbselectv1.SequenceDetails) string {
+	parts := []string{}
+	add := func(label, value string) {
+		if value != "" {
+			parts = append(parts, label+" "+value)
+		}
+	}
+	add("AS", s.GetDataType())
+	add("START WITH", s.GetStartValue())
+	add("INCREMENT BY", s.GetIncrement())
+	add("MINVALUE", s.GetMinValue())
+	add("MAXVALUE", s.GetMaxValue())
+	add("CACHE", cacheOf(s))
+	if s.GetCycle() {
+		parts = append(parts, "CYCLE")
+	} else {
+		parts = append(parts, "NO CYCLE")
+	}
+	return strings.Join(parts, " ")
+}
+
+// sequences are the schemas' sequences, matched by name, but for those behind an identity column, which comes
+// with its table.
+func (k *comparer) sequences(source, target *SchemaSnapshot) {
+	byName := func(s *SchemaSnapshot) map[string]*dbselectv1.SequenceDetails {
+		owned := identities(s)
+		out := map[string]*dbselectv1.SequenceDetails{}
+		for _, seq := range s.Sequences {
+			if !owned[seq.GetOwnedBy()] {
+				out[seq.GetName()] = seq
+			}
+		}
+		return out
+	}
+	kind := dbselectv1.SchemaObjectKind_SCHEMA_OBJECT_KIND_SEQUENCE
+	src, tgt := byName(source), byName(target)
+	for _, name := range names(src, tgt) {
+		s, t := src[name], tgt[name]
+		d := difference{kind: kind, object: name, id: "sequence:" + name}
+		switch {
+		case t == nil:
+			d.action, d.source = dbselectv1.DifferenceAction_DIFFERENCE_ACTION_ADD, sequenceText(s)
+			d.change = dbselectv1.SchemaChange_builder{CreateSequence: dbselectv1.NewSequence_builder{
+				Name: new(name),
+				Sequence: dbselectv1.SequenceDetails_builder{
+					DataType:   new(s.GetDataType()),
+					StartValue: new(s.GetStartValue()),
+					Increment:  new(s.GetIncrement()),
+					MinValue:   new(s.GetMinValue()),
+					MaxValue:   new(s.GetMaxValue()),
+					Cache:      new(cacheOf(s)),
+					Cycle:      new(s.GetCycle()),
+				}.Build(),
+			}.Build()}.Build()
+			k.add(d)
+		case s == nil:
+			d.action, d.target, d.destructive = dbselectv1.DifferenceAction_DIFFERENCE_ACTION_DROP, sequenceText(t), true
+			d.change = dbselectv1.SchemaChange_builder{DropSequence: new(name)}.Build()
+			k.add(d)
+		default:
+			k.sequence(d, s, t)
+		}
+	}
+}
+
+// sequence is a sequence both schemas have: what ALTER SEQUENCE sets changed where it differs, and its type and
+// start each by hand.
+func (k *comparer) sequence(d difference, s, t *dbselectv1.SequenceDetails) {
+	d.action, d.source, d.target = dbselectv1.DifferenceAction_DIFFERENCE_ACTION_CHANGE, sequenceText(s), sequenceText(t)
+	if collapse(s.GetDataType()) != collapse(t.GetDataType()) {
+		d.reason, d.phase = byHandSequence, phaseSequences
+		k.add(d)
+		return
+	}
+	change := &dbselectv1.SequenceChange{}
+	if s.GetIncrement() != t.GetIncrement() {
+		change.SetIncrement(s.GetIncrement())
+	}
+	if s.GetMinValue() != t.GetMinValue() {
+		change.SetMinValue(s.GetMinValue())
+	}
+	if s.GetMaxValue() != t.GetMaxValue() {
+		change.SetMaxValue(s.GetMaxValue())
+	}
+	if cacheOf(s) != cacheOf(t) {
+		change.SetCache(cacheOf(s))
+	}
+	if s.GetCycle() != t.GetCycle() {
+		change.SetCycle(s.GetCycle())
+	}
+	if !proto.Equal(change, &dbselectv1.SequenceChange{}) {
+		d.change = dbselectv1.SchemaChange_builder{AlterSequence: dbselectv1.SequenceChanges_builder{Name: new(d.object), Change: change}.Build()}.Build()
+		k.add(d)
+	}
+	if s.GetStartValue() != t.GetStartValue() {
+		k.add(difference{kind: d.kind, object: d.object, id: d.id + "/start", part: "start", action: d.action,
+			source: s.GetStartValue(), target: t.GetStartValue(), reason: byHandStart, phase: phaseSequences})
+	}
+}

@@ -1,0 +1,277 @@
+import "@awesome.me/webawesome-pro/dist/components/button/button.js";
+import "@awesome.me/webawesome-pro/dist/components/checkbox/checkbox.js";
+import "@awesome.me/webawesome-pro/dist/components/file-input/file-input.js";
+import type WaCheckbox from "@awesome.me/webawesome-pro/dist/components/checkbox/checkbox.js";
+import type WaFileInput from "@awesome.me/webawesome-pro/dist/components/file-input/file-input.js";
+import { faFileImport } from "@fortawesome/sharp-solid-svg-icons/faFileImport";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { useMutation } from "@tanstack/react-query";
+import { useState } from "react";
+
+import { ErrorCallout } from "~/components/error-callout";
+import { Busy } from "~/components/feedback";
+import { notify } from "~/components/toast";
+import type { PreviewImportResponse } from "~/gen/dbselect/v1/config_service_pb";
+import type { SavedConnection } from "~/gen/dbselect/v1/connection_pb";
+import { joinCommand } from "~/connect/command";
+import { configClient } from "~/lib/api";
+import { licenseSummary, refetchLicense, useLicense } from "~/lib/license";
+import { refreshSavedQueries } from "~/lib/saved-queries";
+import { refreshSettings } from "~/lib/settings";
+import { countOf, listOf } from "~/lib/text";
+import { Pick } from "./pick";
+import { SectionHead } from "./row";
+
+const checked = (event: Event) => (event.target as WaCheckbox).checked;
+
+/** A file the server has read, and what of it is ticked to import. */
+interface Chosen {
+  json: string;
+  preview: PreviewImportResponse;
+  connections: string[];
+  licenseKey: boolean;
+  settings: boolean;
+  charts: boolean;
+  savedQueries: boolean;
+}
+
+/** importing names what an import of what is ticked saves, for its button's side and its toast. */
+function importing(c: Chosen): string[] {
+  return [
+    c.connections.length === 1 ? "1 connection" : `${c.connections.length} connections`,
+    ...(c.charts ? ["its charts and dashboards"] : []),
+    ...(c.savedQueries ? ["its saved queries"] : []),
+    ...(c.licenseKey ? ["the license"] : []),
+    ...(c.settings ? ["the settings"] : []),
+  ];
+}
+
+/** ImportConfig reads a config file and saves the parts of it that are ticked. */
+export function ImportConfig({ onImported }: { onImported: () => void }) {
+  const licensed = useLicense().data?.license !== undefined;
+  const [chosen, setChosen] = useState<Chosen>();
+  // A new key empties the file input once its file has been imported.
+  const [round, setRound] = useState(0);
+
+  const read = useMutation({
+    mutationFn: async (file: File) => {
+      const json = await file.text();
+      return { json, preview: await configClient.previewImport({ json }) };
+    },
+    onSuccess: ({ json, preview }) =>
+      setChosen({
+        json,
+        preview,
+        // A connection whose name is already saved is left unticked: ticking it replaces the saved one.
+        connections: preview.connections
+          .map((c) => c.name)
+          .filter((name) => !preview.conflicts.includes(name)),
+        licenseKey: preview.license !== undefined && !licensed,
+        settings: false,
+        charts: preview.chartCount + preview.dashboardCount > 0,
+        savedQueries: preview.savedQueryCount > 0,
+      }),
+    onError: () => setChosen(undefined),
+  });
+  const run = useMutation({
+    mutationFn: (c: Chosen) =>
+      configClient.importConfig({
+        json: c.json,
+        connections: c.connections,
+        licenseKey: c.licenseKey,
+        settings: c.settings,
+        charts: c.charts,
+        savedQueries: c.savedQueries,
+      }),
+    onSuccess: async (_, c) => {
+      notify(`Imported ${importing(c).join(", ")}`);
+      setChosen(undefined);
+      setRound((n) => n + 1);
+      await Promise.all([
+        refreshSettings(),
+        c.licenseKey ? refetchLicense() : undefined,
+        c.savedQueries ? refreshSavedQueries() : undefined,
+      ]);
+      onImported();
+    },
+  });
+  const nothing =
+    !chosen ||
+    (chosen.connections.length === 0 &&
+      !chosen.licenseKey &&
+      !chosen.settings &&
+      !chosen.charts &&
+      !chosen.savedQueries);
+  const replaced = chosen
+    ? chosen.connections.filter((name) => chosen.preview.conflicts.includes(name)).length
+    : 0;
+
+  return (
+    <section
+      className="settings-section"
+      aria-labelledby="import-title"
+      data-busy={read.isPending || run.isPending}
+    >
+      <SectionHead id="import-title" title="Import" />
+      <div className="section-body">
+        <p className="text-quiet form-note">
+          Read a file dbSelect exported, or any dbSelect config file, and save what you tick. A
+          connection that runs a command for a password or a passphrase shows the command: dbSelect
+          runs it on this machine each time it opens the connection, so untick one whose command you
+          do not know.
+        </p>
+        <wa-file-input
+          key={round}
+          label="File to import"
+          accept=".json,application/json"
+          onInput={(e) => {
+            const file = (e.target as WaFileInput).files[0];
+            run.reset();
+            if (file) {
+              read.mutate(file);
+            } else {
+              read.reset();
+              setChosen(undefined);
+            }
+          }}
+        ></wa-file-input>
+        {read.isPending && <Busy>Reading the file…</Busy>}
+        {read.error && <ErrorCallout title="The file was not read" error={read.error} />}
+
+        {chosen && (
+          <fieldset className="pick-list enter">
+            <legend>In the file</legend>
+            {chosen.preview.connections.map((c) => (
+              <wa-checkbox
+                key={c.name}
+                checked={chosen.connections.includes(c.name)}
+                onInput={(e) =>
+                  setChosen({
+                    ...chosen,
+                    connections: checked(e)
+                      ? [...chosen.connections, c.name]
+                      : chosen.connections.filter((n) => n !== c.name),
+                  })
+                }
+              >
+                <Pick connection={c}>
+                  {" "}
+                  {chosen.preview.conflicts.includes(c.name) && (
+                    <span className="chip chip-warning">replaces the saved one</span>
+                  )}
+                </Pick>
+                {commandsOf(c).length > 0 && (
+                  <span slot="hint" className="pick-command">
+                    {commandsOf(c).map(([what, command]) => (
+                      <span key={what}>
+                        Runs at each connect, {what}: <code>{joinCommand(command)}</code>
+                      </span>
+                    ))}
+                  </span>
+                )}
+              </wa-checkbox>
+            ))}
+            {chosen.preview.chartCount + chosen.preview.dashboardCount > 0 && (
+              <wa-checkbox
+                checked={chosen.charts}
+                onInput={(e) => setChosen({ ...chosen, charts: checked(e) })}
+              >
+                {chartsText(chosen.preview.chartCount, chosen.preview.dashboardCount)}{" "}
+                <span className="text-quiet pick-detail">
+                  each on a connection that is saved once this is imported
+                </span>
+              </wa-checkbox>
+            )}
+            {chosen.preview.savedQueryCount > 0 && (
+              <wa-checkbox
+                checked={chosen.savedQueries}
+                onInput={(e) => setChosen({ ...chosen, savedQueries: checked(e) })}
+              >
+                Its {countOf(chosen.preview.savedQueryCount, "saved query", "saved queries")}{" "}
+                <span className="text-quiet pick-detail">
+                  each on a connection that is saved once this is imported, or on every connection
+                </span>
+              </wa-checkbox>
+            )}
+            {chosen.preview.license && (
+              <wa-checkbox
+                checked={chosen.licenseKey}
+                onInput={(e) => setChosen({ ...chosen, licenseKey: checked(e) })}
+              >
+                The license of {chosen.preview.license.licensee}{" "}
+                <span className="text-quiet pick-detail">
+                  {licenseSummary(chosen.preview.license)}
+                </span>
+              </wa-checkbox>
+            )}
+            {chosen.preview.settings && (
+              <wa-checkbox
+                checked={chosen.settings}
+                onInput={(e) => setChosen({ ...chosen, settings: checked(e) })}
+              >
+                Its settings, over this dbSelect's
+              </wa-checkbox>
+            )}
+            {chosen.preview.connections.length === 0 &&
+              chosen.preview.chartCount + chosen.preview.dashboardCount === 0 &&
+              chosen.preview.savedQueryCount === 0 &&
+              !chosen.preview.license &&
+              !chosen.preview.settings && <p className="report-none">The file holds nothing.</p>}
+          </fieldset>
+        )}
+        {run.error && <ErrorCallout title="Nothing was imported" error={run.error} />}
+        <div className="form-actions">
+          <wa-button
+            variant={nothing ? "neutral" : "brand"}
+            appearance={nothing ? "outlined" : "accent"}
+            disabled={nothing}
+            loading={run.isPending}
+            onClick={() => chosen && !run.isPending && run.mutate(chosen)}
+          >
+            <span slot="start">
+              <FontAwesomeIcon icon={faFileImport} />
+            </span>
+            Import
+          </wa-button>
+          <span className="text-quiet form-note">
+            {!chosen
+              ? "Choose a file to see what it holds."
+              : nothing
+                ? "Nothing is ticked."
+                : `Saves ${listOf(importing(chosen))}${
+                    replaced > 0
+                      ? `, replacing ${countOf(replaced, "saved connection")} of the same name`
+                      : ""
+                  }.`}
+          </span>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/** chartsText names what a file holds of charts and dashboards: "Its 3 charts and 1 dashboard". */
+function chartsText(charts: number, dashboards: number): string {
+  const parts = [
+    ...(charts > 0 ? [countOf(charts, "chart")] : []),
+    ...(dashboards > 0 ? [countOf(dashboards, "dashboard")] : []),
+  ];
+  return `Its ${listOf(parts)}`;
+}
+
+/** commandsOf is each command a connection runs at each connect, with the secret it prints. */
+function commandsOf(c: SavedConnection): [string, string[]][] {
+  const commands: [string, string[]][] = [
+    ["for the password", c.passwordCommand],
+    ["for the AI login's password", c.mcpLogin?.passwordCommand ?? []],
+    [
+      "for the SSH key's passphrase",
+      c.ssh?.signIn.case === "keyFile" ? c.ssh.signIn.value.passphraseCommand : [],
+    ],
+    [
+      "for the SSH password",
+      c.ssh?.signIn.case === "password" ? c.ssh.signIn.value.passwordCommand : [],
+    ],
+  ];
+  return commands.filter(([, command]) => command.length > 0);
+}

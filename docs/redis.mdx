@@ -1,0 +1,160 @@
+dbSelect reaches Redis® over RESP3, Redis®'s own protocol, with nothing else to install. It shows each logical database's keys as one table, and its query editor accepts Redis® commands instead of SQL.
+
+## Versions
+
+dbSelect is tested against Redis® 8.12. Signing in as an ACL user needs Redis® 6 or later. Before it, a server accepts only a password.
+
+## Connecting
+
+Pick **Redis**® on the [connection form](/docs/connecting), then fill in its fields.
+
+| Field               | What to enter                                                                                                 |
+| ------------------- | ------------------------------------------------------------------------------------------------------------- |
+| **Host**, **Port**  | The server. The port is 6379 by default.                                                                      |
+| **Database number** | The logical database to open, 0 by default. Every logical database appears in the sidebar either way.         |
+| **Username**        | An ACL user. Empty signs in as Redis®'s `default` user, with only the **Password**, as `requirepass` expects. |
+
+dbSelect reads the server's version when it connects. A connection saved as Redis® that reaches a Valkey® server opens as [Valkey](/docs/valkey), which works the same.
+
+You can paste a `redis://` URL instead, or `rediss://` for TLS, with the database's number after the slash. The URL accepts no query parameters.
+
+```sh
+rediss://reader:secret@cache.internal:6379/2
+```
+
+**TLS** has three modes, and a `rediss://` URL is `verify`:
+
+- `disable`, the default
+- `require`, which encrypts without verifying the server's certificate
+- `verify`, which encrypts and verifies the certificate
+
+A server can also be reached through an [SSH tunnel](/docs/ssh).
+
+dbSelect connects to one Redis® server. On a node of a Redis® Cluster, it reads that node's keys. A command for a key another node holds is refused with Redis®'s `MOVED` reply, which dbSelect doesn't follow.
+
+dbSelect doesn't ask Sentinel for a primary. Connect to the primary by its address.
+
+The form's **Read-only** switch is off, since Redis® holds no session read-only. For a connection nobody can write through, sign in as an ACL user without `@write`, like the one in [AI clients](#ai-clients).
+
+## In the query editor
+
+The query editor accepts one Redis® command a line, as `redis-cli` reads one.
+
+<Shot
+  name="redis-console"
+  alt="A Redis query tab after HGETALL, the hash's fields and values shown as a two-column table."
+/>
+
+Words are separated by spaces, with `redis-cli`'s quoting:
+
+- A word with a space or a special character goes in double or single quotes.
+- In double quotes, `\n`, `\t`, `\"`, `\\`, and `\xHH` are escapes.
+- A line that starts with `#` is a comment.
+
+**Run** runs the command on the cursor's line. **Run all** runs every line in order, and stops at the first one Redis® refuses.
+
+The editor completes Redis®'s commands, a key's name from the open database as you type it, and the logical databases after `SELECT`.
+
+A reply shows as a table:
+
+- a hash: its fields and values in two columns
+- a list or a set: a row for each item
+- an array of pairs, such as `ZRANGE … WITHSCORES` or `XRANGE`: a column for each position
+- a single value: one cell, NULL for none
+- `INFO`: a row for each field, under its section
+
+A column of only numbers is a number, so a reply can be drawn as a [chart](/docs/charts).
+
+A query tab keeps its connection from its first command until it closes. So a `SELECT` stays for the next run, and so does a `MULTI` until its `EXEC` or `DISCARD`. The toolbar shows no **Commit** or **Rollback**, since Redis® takes back nothing `EXEC` ran.
+
+`SUBSCRIBE`, `MONITOR`, and the like turn a connection over to pushed messages, so the editor refuses them. Use `redis-cli` for those.
+
+Redis® can't stop a command it's running, so **Cancel** closes the tab's connection. The next run opens another, and any `SELECT` or `MULTI` the old one held is gone.
+
+## Tables and editing
+
+Each logical database is a schema, `0` to `15` or as many as the server's `databases` setting says, holding one table, `keys`.
+
+<Shot
+  name="redis-keyspace"
+  alt="Logical database 2 open as its keys table, each key with its type, ttl, and size, and MATCH above them."
+/>
+
+### Keys as a table
+
+Each key is a row of `keys`, with these columns:
+
+| Column  | What it holds                                                                                                                                                                                                               |
+| ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `key`   | the key's name, which is the row's key                                                                                                                                                                                      |
+| `type`  | `string`, `hash`, `list`, `set`, `zset`, `stream`, or a module's type, as `TYPE` says it. A JSON document's is `ReJSON-RL`.                                                                                                 |
+| `ttl`   | the seconds until it expires, NULL if it never does                                                                                                                                                                         |
+| `size`  | a string's length in bytes, or the count of a collection's fields, items, members, or entries                                                                                                                               |
+| `value` | a string's text; a hash as a JSON object of its fields; a list or a set as an array; a sorted set as an object of members and their scores, in order; a stream as an array of `{"id", "fields"}`; a JSON document as itself |
+
+A value shows at most 1,000 of a collection's items, or a string's first 1 MiB. A string that isn't UTF-8 text shows as `\x` and its bytes in hex. A collection's value opens in the [JSON editor](/docs/tables#look-at-a-value).
+
+### Find and count keys
+
+dbSelect finds keys with `SCAN`, never `KEYS`, so browsing doesn't stop the server.
+
+The **MATCH** box above the rows takes a key pattern as `SCAN`'s `MATCH` does, such as `user:*`, `session:??`, or `[ab]*`. A backslash before a character matches only that character.
+
+Column filters work only on `key` (contains, equals, or a list) and `type` (equals or a list). A filter on another column is refused, since Redis® finds a key only by its name and type.
+
+A page of rows comes in `SCAN`'s order, which holds from page to page while the keys don't grow past a resize of the server's hash table.
+
+You can sort by `key`, `type`, `ttl`, or `size`. A sort first reads every matching key, and is refused past 10,000 of them.
+
+| Rows shown        | Row count                                                                                                                                              |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Every key         | `DBSIZE`'s, exact                                                                                                                                      |
+| Keys of a pattern | exact if the database holds no more keys than **Exact count threshold** ([General](/docs/settings#general)); otherwise estimated from a sample of keys |
+
+Choose **count exactly**, beside an estimated count, to count every matching key.
+
+### Edit keys
+
+A commit runs as one `MULTI`/`EXEC`, after `SELECT` of the logical database. **Commands**, on the pending bar, shows each command.
+
+Before it runs, dbSelect checks under `WATCH` that each key a change finds exists, and that each key it makes doesn't. If a check fails, or another client changes one of those keys before `EXEC`, nothing changes.
+
+| Change                                                 | Command                                                                                                                      |
+| ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
+| **Delete** a row                                       | `DEL`                                                                                                                        |
+| A string's `value`                                     | `SET … KEEPTTL`                                                                                                              |
+| A hash's, a list's, a set's, or a sorted set's `value` | `DEL`, then `HSET`, `RPUSH`, `SADD`, or `ZADD` from the JSON you write, then `PEXPIREAT` if it had an expiry, so it keeps it |
+| A JSON document's `value`                              | `JSON.SET … $`                                                                                                               |
+| `ttl`                                                  | `EXPIRE` by seconds, from 1, or `PERSIST` for NULL                                                                           |
+| `key`                                                  | `RENAMENX`, which refuses a name another key holds                                                                           |
+| **Insert** a row                                       | the key, its type (`string` if you leave it empty), its value as above, and a TTL if you give one                            |
+
+A hash's values and a list's or a set's items are text, a number, or a boolean, kept as written. A score is a number, or `"inf"` or `"-inf"`.
+
+A new stream's value is an array of entries, each `{"id", "fields"}`. An entry with no id gets the next one.
+
+An existing stream is appended to, never rewritten, so change one in the query editor with `XADD` and `XDEL`. Do the same for a value past 1,000 items or 1 MiB, or one that isn't text, since the table shows only part of it. A key's type and size can't be edited.
+
+## Server
+
+**Server activity**, in the connection menu under the connection's name, is `CLIENT LIST`.
+
+It lists each client's connection with its database, user, and name. It also shows the client's address and last command, and marks this connection's own **yours**.
+
+**Terminate** closes another client's connection with `CLIENT KILL`, which drops whatever it queued in a `MULTI`. Redis® stops no client's command, so there's no **Cancel**.
+
+## AI clients
+
+Redis® runs any command a login may, so it can't give AI clients read-only access by itself. Give them an [AI login](/docs/ai-clients#a-login-of-its-own) instead.
+
+**Read-only login for AI clients…**, in the connection menu, writes the `ACL SETUSER` command that makes one. Run it as a user who may run `ACL`.
+
+The ACL user gets `+@read` and `+@connection`, less `@write` and `@dangerous`, with `INFO` added back. It reads every key of every database, writes none, and can't read the server's settings.
+
+Then run `ACL SAVE` if the server keeps its users in an ACL file, or `CONFIG REWRITE` if it keeps them in its config file.
+
+## Capabilities
+
+What dbSelect does on Redis®, with a note when support is partial or differs. [Capabilities](/docs/capabilities) shows every database side by side.
+
+<CapabilityTable only="redis" />

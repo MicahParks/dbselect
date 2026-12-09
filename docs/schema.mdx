@@ -1,0 +1,186 @@
+A table's **Structure** tab shows what the table is made of, and lets you change it. Changes wait, staged, until you apply them, as [row edits](/docs/tables#commit-your-changes) wait for a commit. This page also covers views and sequences, creating and dropping tables, and the ER diagram.
+
+## Read a table's structure
+
+Open a table, then choose **Structure** in its tab's head to see the whole table on one page of sections.
+
+A bar at the top jumps to each section, counts what it holds, and marks a section that holds a pending change. The sections are:
+
+- **Overview**: the table's comment, its estimated rows, its size with and without its indexes, its owner, and its tablespace. If the database has them, also its sorting key, partition key, and TTL.
+- **Columns**: each column's type, whether it's nullable, its default, and its comment. The primary key's columns are named at the top.
+- **Keys and constraints** (**Keys** on the bar): the primary key, unique keys, foreign keys with the table each one references, and checks.
+- **Indexes**: each index with its columns and its size.
+- **Triggers**: each trigger, whether it's enabled, and its definition.
+- **Partitions**: a partitioned table's partitions, the largest first, each with its rows and size if the database reports them.
+- **Definition**: a `CREATE` statement for the table, with **Copy**.
+
+## Change a table's structure
+
+Change a table's columns, keys, and indexes on its **Structure** tab, then apply the changes together.
+
+<Shot
+  name="structure-changes"
+  alt="The Structure tab of app.monitors with a changed default, a new column, and a new index staged, and their statements shown."
+/>
+
+- **Add column** is on the bar. It asks for the column's **Name**, **Type**, and **Default**, and whether it **Takes NULL**. Write the type as the database does, or pick one of its usual types under **Common**.
+- **Edit**, on a column, changes the same things and its comment. **Drop** removes the column.
+- **Add key**, at **Keys and constraints**, adds a key or a check. It offers the kinds the database adds to a table that exists: **Primary key**, **Unique key**, **Foreign key**, and **Check**. Where a database adds only checks, it's **Add check**.
+- **Add index**, at **Indexes**, adds an index on the columns you list, in order. Turn on **Unique** to make no two rows share their values.
+- **Drop** removes a key, a constraint, or an index, if the database can drop it.
+- **Edit comment**, at **Overview**, sets the table's comment. Leave it empty to drop the comment.
+- **Rename table…**, under **More** (⋯) on the bar, renames the table within its schema.
+
+The key and index dialogs offer the table's columns to pick from.
+
+For a foreign key, pick the table it references under **References**. **Referenced columns** starts on that table's primary key. **When the referenced row is deleted** sets the key's `ON DELETE` action: `CASCADE`, `SET NULL`, `RESTRICT`, or the database's default.
+
+### Apply the changes
+
+Each change is staged, as a row edit is. A changed row is marked **EDITED**, **NEW**, or **DROP**, and an edited value shows its old one struck through beside it.
+
+**Restore** on a changed or dropped row takes its change back, and **Remove** takes back a new one. A pending comment, rename, or view query shows in a yellow note where it applies, with **Take back**.
+
+1. Choose **SQL**, on the pending bar under the structure, to see the statements.
+2. Choose **Apply**, or press <Kbd>Ctrl</Kbd>+<Kbd>S</Kbd>, to run them. A second prompt names each column, key, index, or trigger the changes drop.
+
+**Discard** drops every pending structure change, after asking. Commit or discard the table's pending row changes before you apply: they may name a column the structure changes.
+
+Whether a refusal keeps the changes before it depends on the database:
+
+| Database                                                  | If the database refuses a change                                                            |
+| --------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| PostgreSQL®, SQLite, SQL Server, Firebird                 | None of the changes is kept: they apply in one transaction.                                 |
+| MySQL, MariaDB®, Oracle®, CockroachDB, ClickHouse®, Trino | The changes before it stay applied, and the rest stay pending: each one commits as it runs. |
+
+### Where databases differ
+
+Some databases change only part of a table's structure:
+
+| Database                         | Differs                                                                                                                                                    |
+| -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [SQLite](/docs/sqlite)           | Fixes a column's type, NULL, and default, and a table's keys, when the table is made. For those, dbSelect makes the table again. SQLite keeps no comments. |
+| [SQL Server](/docs/sql-server)   | The comment is the `MS_Description` extended property, which SQL Server's own tools show.                                                                  |
+| [MySQL and MariaDB](/docs/mysql) | A view takes no comment.                                                                                                                                   |
+| [Firebird](/docs/firebird)       | Firebird can't rename a table, so there's no **Rename table…**.                                                                                            |
+
+Some databases show comments, views, triggers, and sequences here but don't change them. Change those in the [SQL editor](/docs/sql-editor). The [capability table](/docs/capabilities) shows which databases change each one.
+
+## Change a view's query
+
+Change a view's query from its **Structure** tab, which has **Edit comment** at **Overview** and **Edit query** at **Definition**.
+
+1. Choose **Edit query**. A SQL editor opens in a drawer on the view's query, its text after `AS`.
+2. Change the query, then choose **Save query** to stage it.
+3. Choose **Apply** on the pending bar.
+
+Applying replaces the query and keeps the rest of the view: its name, its columns' names, and its options.
+
+| Database                       | Differs                                                                           |
+| ------------------------------ | --------------------------------------------------------------------------------- |
+| [PostgreSQL](/docs/postgresql) | Keeps the view's columns when it replaces the query, and may add more after them. |
+| [SQL Server](/docs/sql-server) | Replacing the query drops an indexed view's indexes.                              |
+
+A materialized view's query isn't changed here: replacing it would drop the view and its indexes.
+
+## Change a trigger
+
+Add, edit, turn off, and drop a table's triggers at **Triggers** on its **Structure** tab.
+
+- **Add trigger** opens a SQL editor in a drawer on a `CREATE TRIGGER` for the table, written for the database, for you to finish.
+- **Edit**, on a trigger, opens its whole statement there.
+- **Disable** and **Enable** turn a trigger off and on, on [PostgreSQL](/docs/postgresql), [SQL Server](/docs/sql-server), and [Oracle](/docs/oracle).
+- **Drop** removes it.
+
+In the drawer, **Add trigger** or **Save trigger**, or <Kbd>Ctrl</Kbd>+<Kbd>Enter</Kbd>, stages the statement. **Apply** drops a changed trigger and makes it again from its new statement.
+
+MySQL, MariaDB, and Oracle commit each statement. There, a new statement the database refuses leaves the trigger dropped. Its new statement stays pending: fix it and apply again.
+
+On Oracle, a trigger that doesn't compile is dropped too, and the refusal names its errors, so the table still takes writes.
+
+## Change a sequence
+
+Click a sequence in the catalog to open and change it in its own tab. Sequences open this way on PostgreSQL, MariaDB, SQL Server, and Oracle.
+
+The tab's **Settings** show the sequence's type and start, and the settings you can change. They also show the last value it handed out, or on MariaDB and Oracle the next value no session has reserved.
+
+1. Choose **Edit sequence**, on the tab's toolbar.
+2. Change the increment, the bounds, the cache, or whether it cycles. **Restart with** sets the value it hands out next.
+3. Choose **Save sequence**, then **Apply**.
+
+The change is staged under the sequence, as a table's structure is. **Apply** runs it as one `ALTER SEQUENCE`. Oracle restarts a sequence from 18c on.
+
+## Create a table
+
+Make a table from **New table** (+), at the top of the sidebar's catalog.
+
+1. Pick a **Schema** and type a **Table name**.
+2. List the columns, each with its name, type, and default. The first column starts as an id the database counts up, as the table's primary key.
+3. Choose **Create table**, or press <Kbd>Ctrl</Kbd>+<Kbd>Enter</Kbd>.
+
+<Shot
+  name="schema-new-table"
+  alt="The New table dialog with three columns, the id column marked Key, and the statement written below them."
+/>
+
+Press <Kbd>Enter</Kbd> in a column to go to the next, or to add one after the last. **The statement** stays in sight as you type, and lists what's still missing while the table is incomplete. The new table opens in a tab once it's made.
+
+### Create options
+
+Some databases take more than columns and a key when a table is made, such as how its rows are stored, sorted, or partitioned. Those settings are under **Create options**, a fold under the columns that names what's set while it's shut. Each option says what it does, and an option you don't set takes the database's default.
+
+A choice that needs a primary key holds **Create table** until you mark a column **Key**, and the dialog names the choice. A choice that takes no column defaults turns the columns' **Default** off, and the note under the columns names it.
+
+## Drop a table
+
+**Drop table…**, under **More** (⋯) on the **Structure** tab's bar, removes the table and every row in it at once.
+
+<Shot
+  name="schema-drop-table"
+  alt="The Drop table dialog counting the table's rows, size, and indexes, with the table's name typed to confirm."
+/>
+
+The dialog counts what goes with the table: its rows, size, columns, indexes, triggers, and any pending changes. It drops the table only after you type the table's name and choose **Drop table**.
+
+<Warning>
+  Dropping a table isn't staged and can't be undone. There's no transaction to roll back.
+</Warning>
+
+## See a schema's ER diagram
+
+Draw a schema's tables and the foreign keys between them with **ER diagram**, in the connection menu under the connection's name at the top left.
+
+<Shot
+  name="er-diagram"
+  alt="The ER diagram of the app schema, with the monitors table and its keys marked in blue."
+/>
+
+It opens on the connection's default schema, each table with its key columns and a count of the rest. **ER diagram** under a table's **Table actions** opens the same diagram, centred on that table and the tables one key from it.
+
+- Pick another schema from **Schema**, or another table from **Centre on**.
+- Type in **Filter** to dim the tables whose name and key columns don't match.
+- Drag to move around. Scroll, pinch, or press <Kbd>+</Kbd> and <Kbd>-</Kbd> to zoom. The arrow keys pan, and <Kbd>0</Kbd> or **Fit** shows the whole diagram again.
+- Point at a table to mark its keys in blue. Click a table's name to open it.
+
+A key to a table in another schema ends at a dashed box that names it. The legend under the diagram says what each mark is.
+
+A schema of up to 60 tables is drawn whole. A larger one starts from a table you pick in **Centre on**, or from one of its most connected tables, which the diagram offers. It draws that table and the tables one key from it.
+
+A table with neighbours not drawn has a button that counts them, such as **+3**, and adds them.
+
+Firebird's diagram reads its catalog a table at a time, so it draws the first 100 tables by name. ClickHouse and Trino have no foreign keys, so they have no diagram.
+
+### Export the diagram
+
+Use **Export**, at the end of the diagram's toolbar, to copy the diagram or save it as a file.
+
+| Choice                                    | What you get                                                                                                                                                            |
+| ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Copy as Mermaid**, **Copy as PlantUML** | Text on the clipboard: each table drawn, with every column, and the foreign keys between them. Paste it into a README or any document that renders Mermaid or PlantUML. |
+| **Download PNG**                          | A picture at twice the diagram's size, sharp on a slide or a high-resolution display.                                                                                   |
+| **Copy image**                            | The same picture, on the clipboard.                                                                                                                                     |
+| **Download SVG**                          | A drawing that stays sharp at any size.                                                                                                                                 |
+
+The three pictures ask for a background: **Light**, **Dark**, or **Transparent**, as a [chart's export](/docs/charts#export-a-chart) does. A picture shows every table drawn, whole and at full size, however you've panned and zoomed. Nothing in it is dimmed by the filter, and key columns are marked **PK** and **FK**.
+
+Files are named after the schema, such as `shop-er-diagram.png`. An SVG uses the font JetBrains Mono, or another monospace font where it isn't installed. A diagram too large for a PNG is refused, and its SVG has no such limit.

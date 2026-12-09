@@ -1,0 +1,222 @@
+dbSelect keeps everything you save in one JSON file, the config file. Every part of it has a screen, so you never need to edit it, but you can.
+
+## Where the config file lives
+
+dbSelect reads the first of these that names a file:
+
+1. `-config` and a path, given to the `dbselect` program. The Claude Desktop entry passes it this way when dbSelect runs on a file other than the default.
+2. The environment variable `DBSELECT_CONFIG`.
+3. `dbselect/config.json` in your system's config directory:
+
+| System         | Default path                                                                 |
+| -------------- | ---------------------------------------------------------------------------- |
+| Linux®         | `$XDG_CONFIG_HOME/dbselect/config.json`, or `~/.config/dbselect/config.json` |
+| Linux, Flatpak | `~/.var/app/app.dbselect.dbSelect/config/dbselect/config.json`               |
+| macOS          | `~/Library/Application Support/dbselect/config.json`                         |
+| Windows        | `%AppData%\dbselect\config.json`                                             |
+
+To run the desktop app on another file, set `DBSELECT_CONFIG` to its path before you start dbSelect. **Settings** names the file in use.
+
+A file named by `-config` or `DBSELECT_CONFIG` must exist. The default one needn't: dbSelect runs on its defaults and writes the file when you first save something.
+
+The desktop app keeps its window's data, such as query history and open tabs, in `dbselect/desktop/` in that config directory, whichever file it runs on.
+
+## The config file
+
+The file holds only what differs from the defaults, so a default that changes in a later release reaches you unless you chose otherwise.
+
+A key the file leaves out keeps its default, and a key dbSelect doesn't know is refused. dbSelect writes the file readable by your user only. Passwords kept in it are plain text: [Passwords](/docs/passwords) says who can read them.
+
+```json
+{
+  "queryTimeout": "5m",
+  "maxQueryRows": 50000,
+  "connections": [
+    {
+      "name": "prod-readonly",
+      "engine": "postgresql",
+      "host": "db.internal",
+      "port": 5432,
+      "database": "app",
+      "username": "reader",
+      "passwordStore": "keyring",
+      "tlsMode": "verify-full",
+      "readOnly": true,
+      "ssh": { "host": "bastion-prod" },
+      "mcp": "readOnly"
+    },
+    {
+      "name": "orders",
+      "url": "mysql://app:secret@localhost:3306/orders"
+    },
+    {
+      "name": "billing",
+      "engine": "postgresql",
+      "host": "db.internal",
+      "database": "billing",
+      "username": "app",
+      "passwordCommand": ["op", "read", "op://Prod/billing db/password"]
+    },
+    {
+      "name": "notes",
+      "engine": "sqlite",
+      "file": "~/data/notes.db"
+    }
+  ],
+  "license": { "key": "DBSELECT-1.…" }
+}
+```
+
+dbSelect checks the whole file when it starts, and stops with a message naming the connection or key that is wrong. A save from a screen is held to the same rules.
+
+## Settings keys
+
+Each setting on the [settings pages](/docs/settings) is one top-level key. A duration is a string such as `"30s"`, `"5m"`, or `"1h30m"`.
+
+| Key                      | Default            | Setting                                                                                                                                                               |
+| ------------------------ | ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `defaultPageSize`        | `25`               | **Rows per page**, from 1 to `maxPageSize`                                                                                                                            |
+| `maxPageSize`            | `1000`             | **Largest page**                                                                                                                                                      |
+| `maxQueryRows`           | `10000`            | **Rows kept from a query**                                                                                                                                            |
+| `exactCountThreshold`    | `100000`           | **Exact count threshold**                                                                                                                                             |
+| `poolSize`               | `4`                | **Connections per database**                                                                                                                                          |
+| `connectTimeout`         | `"10s"`            | **Connect timeout**                                                                                                                                                   |
+| `queryTimeout`           | `"2m"`             | **Request timeout**                                                                                                                                                   |
+| `transactionIdleTimeout` | `"15m"`            | **Idle transaction timeout**                                                                                                                                          |
+| `sessionIdleTimeout`     | `"1h"`             | **Idle timeout**, under **Advanced timeouts**                                                                                                                         |
+| `sessionSweepInterval`   | `"1m"`             | **Session sweep interval**, under **Advanced timeouts**. Read only when dbSelect starts.                                                                              |
+| `shutdownTimeout`        | `"10s"`            | **Shutdown timeout**, under **Advanced timeouts**                                                                                                                     |
+| `toolPaths`              | none               | **Database tools**: a tool's name and its full path, such as `{"pg_dump": "/usr/lib/postgresql/18/bin/pg_dump"}`. The names are in the next table.                    |
+| `mcpEnabled`             | `false`            | **MCP server**, in step 1 of **AI clients**                                                                                                                           |
+| `mcpListenAddr`          | `"localhost:7432"` | **Listen address**: a host and port of this machine's own                                                                                                             |
+| `mcpAuth`                | `true`             | **Require the token**                                                                                                                                                 |
+| `mcpToken`               | made for you       | The token in step 3 of **AI clients**, made when the server is first on. One written by hand is at least 32 characters. No export carries it, and no import takes it. |
+| `mcpDumpFolder`          | empty              | **Dump folder**, in step 2 of **AI clients**: a full path. Empty refuses `dump_database`.                                                                             |
+
+`poolSize`, `maxPageSize`, and `maxQueryRows` are at least 1, and `exactCountThreshold` may be 0. A duration is more than zero.
+
+| Tools for   | `toolPaths` names               |
+| ----------- | ------------------------------- |
+| PostgreSQL® | `pg_dump`, `pg_restore`, `psql` |
+| MySQL       | `mysqldump`, `mysql`            |
+| MariaDB®    | `mariadb-dump`, `mariadb`       |
+| SQLite      | `sqlite3`                       |
+| SQL Server  | `sqlpackage`                    |
+| Oracle®     | `expdp`, `impdp`                |
+| MongoDB®    | `mongodump`, `mongorestore`     |
+| Firebird    | `gbak`                          |
+
+## Connection keys
+
+Each saved connection is an entry of `connections`, with a unique `name` and one of three targets.
+
+| Target   | Keys                                                                                                                                            |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| A server | `engine`, `host`, `port`, `database`, `username`, `password`, `tlsMode`, and on ClickHouse® `protocol`                                          |
+| A URL    | `url`, whose scheme names the database, and `engine` for an `http://` or `https://` URL ([A connection URL](/docs/connecting#a-connection-url)) |
+| A file   | `file`, with `engine` set to `sqlite`                                                                                                           |
+
+### A server
+
+These keys say where the server is and who signs in.
+
+| Key        | Holds                                                                                                                                                                                                                                            |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `engine`   | `postgresql`, `mysql`, `mariadb`, `sqlite`, `sqlserver`, `oracle`, `clickhouse`, `trino`, `firebird`, `cockroachdb`, `mongodb`, `dynamodb`, `redis`, `valkey`, `elasticsearch`, or `opensearch`. Left out, it's PostgreSQL, or the URL's scheme. |
+| `host`     | The server's host. On DynamoDB, an endpoint instead of the region's own, such as DynamoDB Local's.                                                                                                                                               |
+| `port`     | Left out, the database's default port. On Trino, that's `8443` under any `tlsMode` but `disable`. On ClickHouse, it follows `protocol` and `tlsMode`.                                                                                            |
+| `database` | Required on PostgreSQL and CockroachDB. Refused on DynamoDB, whose connection opens a region.                                                                                                                                                    |
+| `username` | Required, except with `kerberos`, `jwt`, or `clientCertificate`, and on DynamoDB, MongoDB, Redis®, Valkey®, Elasticsearch, and OpenSearch. Empty on Redis® and Valkey signs in as the `default` user. Refused beside `apiKey`.                   |
+| `password` | The password, in the file in plain text. Instead, `passwordStore` or `passwordCommand` keeps it elsewhere.                                                                                                                                       |
+| `tlsMode`  | One of the database's TLS modes ([Connecting](/docs/connecting)).                                                                                                                                                                                |
+| `protocol` | ClickHouse only: `native`, the default, or `http`.                                                                                                                                                                                               |
+
+### Where the password is kept
+
+A server or a `url` keeps its secret in one of three ways. On a `url`, the secret is the whole URL.
+
+| Key               | Holds                                                                                                                                                                                                            |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `password`        | The password in the file, as `orders` has it above inside its URL.                                                                                                                                               |
+| `passwordStore`   | `keyring`: your system's keyring keeps it, under the connection's name. The entry has no `password`, and its `url` is written without one, since the keyring keeps the whole URL.                                |
+| `passwordCommand` | A program and its arguments, as a list. dbSelect runs it each time it opens the connection, and takes the first line it prints as the password, or as the whole URL. No `password` or `passwordStore` beside it. |
+
+The form's one line for a command is split into this list. A part that was quoted is one element, as `billing` has it above. [A password from a command](/docs/passwords#a-password-from-a-command) covers writing one.
+
+### Other ways to sign in
+
+These keys sign in without a plain username and password. Each needs the fields, not a `url`.
+
+| Key                 | Holds                                                                                                                                                                                                                                                                                                                                         |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `kerberos`          | A Kerberos sign-in on Oracle, SQL Server, Trino, PostgreSQL, and ClickHouse over `http` ([Kerberos sign-in](/docs/connecting#kerberos-sign-in)). It replaces `username`, which stays optional on PostgreSQL.                                                                                                                                  |
+| `kerberos` keys     | `credentials`: `ticketCache`, `password`, or `keytab`. Optionally `principal` (needed for `password` and `keytab`), `realm`, `keytab` (the keytab's path), and `kdc` or `config` (a `krb5.conf`'s path). On PostgreSQL, SQL Server, Trino, and ClickHouse, `servicePrincipal`, the server's principal instead of the one named from the host. |
+| `oracle`            | Oracle's TNS alias and wallet ([A TNS alias and a wallet](/docs/oracle#a-tns-alias-and-a-wallet)): `tnsAlias`, instead of `host`, `port`, and `database`; `tnsAdmin`, the `tnsnames.ora`'s directory if it's not the wallet's or `TNS_ADMIN`'s; and `wallet`, an auto-login wallet's directory, which needs `tlsMode` `verify` or `require`.  |
+| `jwt`               | Trino: `true` signs in with a JWT ([A JWT](/docs/trino#a-jwt)), kept as the password is. `username` is optional.                                                                                                                                                                                                                              |
+| `clientCertificate` | Trino: `certificate` and `key`, PEM files' paths ([A client certificate](/docs/trino#a-client-certificate)). Presented under any `tlsMode` but `disable`, with any sign-in. `username` is optional.                                                                                                                                           |
+| `apiKey`            | Elasticsearch and OpenSearch: `true` signs in with an API key ([Connecting](/docs/elasticsearch#connecting)), kept as the password is, with no `username`.                                                                                                                                                                                    |
+| `aws`               | DynamoDB: `region`, empty for the profile's; and `profile`, a profile of the AWS CLI's files, empty for `AWS_PROFILE`'s or else `default`. Sign in by an access key, its ID the `username` and its secret the password, or by `profile`, not both.                                                                                            |
+
+A Kerberos sign-in has a password only with `password` credentials, kept as any other. With a ticket cache or a keytab, the entry has none.
+
+On DynamoDB, `port`, `tlsMode` `disable`, and `ssh` each need a `host`.
+
+### Other connection keys
+
+These keys hold the rest of a connection's form.
+
+| Key            | Holds                                                                                                                                                                                                                                                                                                                                             |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `readOnly`     | `true` opens the connection read-only every time. Refused beside `pooler`, and beside `mcp` `readWrite`.                                                                                                                                                                                                                                          |
+| `pooler`       | PostgreSQL: `true` reaches the server through a connection pooler in transaction mode ([Hosted](/docs/postgresql#hosted)).                                                                                                                                                                                                                        |
+| `ssh`          | The SSH tunnel ([SSH tunnels](/docs/ssh)): `host`, and optionally `port`, `user`, `jump` (a list of jump hosts), and `keyFile` or `password`.                                                                                                                                                                                                     |
+| `ssh.keyFile`  | `path`, and its passphrase as `passphrase`, `passphraseStore`, or `passphraseCommand`, kept as a password is. In the keyring it's filed under _dbSelect SSH passphrase_.                                                                                                                                                                          |
+| `ssh.password` | `password`, `passwordStore`, or `passwordCommand`. In the keyring it's filed under _dbSelect SSH password_.                                                                                                                                                                                                                                       |
+| `mcp`          | `readOnly` or `readWrite`. Absent when AI clients may not use the connection ([AI clients](/docs/ai-clients#turn-a-connection-on)).                                                                                                                                                                                                               |
+| `mcpLogin`     | The login AI clients sign in as instead of the connection's ([A login of its own](/docs/ai-clients#a-login-of-its-own)): `username`, and `password`, `passwordStore`, or `passwordCommand`. In the keyring it's filed under _dbSelect AI login_. `username` is optional where the password is a JWT or an API key. Needs the fields, not a `url`. |
+
+## Other keys
+
+The rest of the file holds what you save from the workspace, your license, your answer about reports, and the version that last used it.
+
+| Key            | Holds                                                                                                                                                                                                                                                                                       |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `savedQueries` | Your [saved queries](/docs/sql-editor#save-a-query): each an `id`, a `name`, its `connection`, and its `sql`. `connection` is absent when the query is offered on every connection.                                                                                                         |
+| `charts`       | Your saved [charts](/docs/charts): each an `id`, a `title`, its `connection`, its `sql`, when it was `created`, and how it's drawn (the next table).                                                                                                                                        |
+| `dashboards`   | Your saved [dashboards](/docs/charts#dashboards): each an `id`, a `title`, its `connection`, when it was `created`, `refresh`, and `tiles`.                                                                                                                                                 |
+| `refresh`      | A dashboard's refresh: `30s`, `1m`, `5m`, `15m`, or `1h`. Absent when off.                                                                                                                                                                                                                  |
+| `tiles`        | A dashboard's tiles: each a saved `chart` of the same connection, by its id, and its `size`: `wide`, `tall`, or `large`. Absent when small.                                                                                                                                                 |
+| `license`      | Your [license](/docs/license): `key`, your license key; or `free`, `noncommercial` or `free-trial`, with `trialStart`, the Free Trial's first day, such as `2026-11-19`.                                                                                                                    |
+| `reporting`    | Your answer to the reporting screen ([Privacy and offline](/docs/privacy)): `crashReports`, `usageAnalytics`, `updateCheck`, and `chosen`, the day you chose, such as `2026-11-26`. Without `chosen`, dbSelect asks and sends nothing. No export carries it, and an import leaves it alone. |
+| `version`      | The version of dbSelect that last used the file, such as `1.0.0`. dbSelect writes it; see [Go back to an earlier version](#go-back-to-an-earlier-version).                                                                                                                                  |
+
+A chart's drawing keys, which its **Advanced** fold shows in part:
+
+| Key                              | Holds                                                                                                              |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `type`                           | `bar`, `line`, `area`, `scatter`, `pie`, `doughnut`, `radar`, `polarArea`, or `bubble`                             |
+| `x`, `y`                         | the column that labels each row, and the number columns drawn                                                      |
+| `series`                         | with one `y` column, a column whose values split the rows into a set each                                          |
+| `stacked`, `horizontal`          | `true` stacks the sets, or lays the bars on their side                                                             |
+| `size`                           | a bubble chart's number column, which sets each point's area                                                       |
+| `columns`                        | one entry per `y` column drawn its own way: `column`, `type` (`bar`, `line`, or `area`), `rightAxis`, and `format` |
+| `format`                         | `style` (`currency`, `percent`, or `unit`), `currency`, `unit`, `decimals`, and `compact`                          |
+| `tooltip`                        | more columns a point's tooltip shows                                                                               |
+| `xAxis`, `leftAxis`, `rightAxis` | each axis's `title`, `min`, `max`, and `log`                                                                       |
+| `references`                     | reference lines: each a `label`, a `value`, `rightAxis`, and `to`, which makes it a band                           |
+| `legend`                         | `top`, `bottom`, `left`, `right`, or `none`                                                                        |
+| `lineShape`                      | `smooth` or `stepped`; straight when absent                                                                        |
+
+## Edit the file by hand
+
+A change you make by hand while dbSelect runs is kept, and takes effect at dbSelect's next save or its next start. Before each save, dbSelect reads the file again and applies its change to what it finds.
+
+If the file no longer reads as a config file, dbSelect reports it and doesn't overwrite it. A setting that waits for a restart takes effect at the next start, as one saved from a screen does.
+
+## Go back to an earlier version
+
+The file names the version of dbSelect that last used it, so an earlier version never misreads a later one's keys.
+
+dbSelect writes its version into `version` each time it starts. An earlier version refuses a later one's file: it stops and names both versions.
+
+To run an earlier version, move the file away, or put back a copy from before you upgraded. Without a file, dbSelect starts on its defaults. An earlier version can't import a later one's export either.

@@ -1,0 +1,722 @@
+/*
+ * The query tab: a toolbar, the editor, and what the last run left, with the plan, the history, and the Save
+ * dialog. The editor's own look is editor.css's.
+ */
+
+/* The editor over the results, or beside them in a window too short to stack, parted by a line that drags. */
+.query-pane {
+  background-color: var(--wa-color-surface-default);
+}
+
+.query-split {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  --min: 4.5rem;
+  --max: calc(100% - 4.5rem);
+  --divider-width: var(--wa-border-width-s);
+  --divider-hit-area: 0.75rem;
+}
+
+.query-split::part(divider) {
+  background-color: var(--wa-color-surface-border);
+  transition: background-color var(--wa-transition-fast);
+}
+
+.query-split::part(divider):hover,
+.query-split::part(divider):active,
+.query-split::part(divider):focus-visible {
+  background-color: var(--wa-color-brand-fill-loud);
+  outline: var(--wa-border-width-s) solid var(--wa-color-brand-fill-loud);
+}
+
+.query-split::part(panel) {
+  overflow: hidden;
+  min-height: 0;
+  min-width: 0;
+}
+
+.query-editor,
+.query-results {
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* The results answer to their own size: beside the editor they have half the pane's width, and its height. */
+.query-results {
+  container: results / size;
+}
+
+/* Room under the toolbar's tools for the shadow of the one that is raised. */
+.query-toolbar .toolbar-items {
+  padding-block-end: var(--wa-space-xs);
+  margin-block-end: calc(-1 * var(--wa-space-xs));
+}
+
+/* The run's outcome at the toolbar's far side, and while one runs, the wait and what stops it. */
+.query-status {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--wa-space-xs);
+  min-width: 0;
+}
+
+@keyframes query-flash {
+  from {
+    background-color: var(--db-color-highlight);
+    color: var(--db-color-on-highlight);
+  }
+}
+
+@keyframes query-spin {
+  to {
+    rotate: 1turn;
+  }
+}
+
+.query-outcome {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--wa-space-2xs);
+  padding: 0 var(--wa-space-2xs);
+  font-family: var(--wa-font-family-code);
+  font-size: var(--wa-font-size-xs);
+  line-height: 1.7;
+}
+
+/* A run that just ended is marked as what changed. */
+.query-outcome.fresh {
+  animation: query-flash calc(var(--wa-transition-slow) * 3) var(--wa-transition-easing);
+}
+
+.query-outcome > svg {
+  color: var(--wa-color-success-on-quiet);
+}
+
+.query-outcome.failed,
+.query-outcome.failed > svg {
+  color: var(--wa-color-danger-on-quiet);
+}
+
+.query-outcome.cancelled,
+.query-outcome.cancelled > svg {
+  color: var(--wa-color-warning-on-quiet);
+}
+
+.query-cancel-label,
+.query-transaction-label,
+.export-label {
+  margin-inline-start: var(--wa-space-2xs);
+}
+
+/* An open transaction waits on the customer: a strip in highlighter yellow that holds what ends it. */
+.query-transaction {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--wa-space-2xs);
+  box-sizing: border-box;
+  height: 2rem;
+  padding-inline: var(--wa-space-xs) var(--wa-space-3xs);
+  border: var(--db-frame);
+  background-color: var(--db-color-highlight);
+  color: var(--db-color-on-highlight);
+  --wa-form-control-height: 1.625rem;
+  --wa-form-control-padding-inline: 0.6em;
+}
+
+.query-transaction-ends {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--wa-space-2xs);
+}
+
+/* The strip is the highlight in both schemes, a slab in light and a tint in dark, so what ends the transaction is inked in the strip's own colors. */
+.query-transaction:not(.failed) wa-button {
+  --wa-color-fill-loud: var(--db-color-on-highlight);
+  --wa-color-on-loud: var(--db-color-highlight);
+  --wa-color-on-quiet: var(--db-color-on-highlight);
+  --wa-color-border-loud: var(--db-color-on-highlight);
+  --wa-color-fill-quiet: color-mix(in oklab, var(--db-color-on-highlight) 14%, transparent);
+}
+
+.query-transaction.failed {
+  border-color: var(--wa-color-danger-border-loud);
+  background-color: var(--wa-color-danger-fill-quiet);
+  color: var(--wa-color-danger-on-quiet);
+}
+
+.query-transaction-state {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--wa-space-2xs);
+  padding-inline-end: var(--wa-space-2xs);
+  font-size: var(--wa-font-size-xs);
+  font-weight: var(--wa-font-weight-bold);
+  white-space: nowrap;
+}
+
+/* What the last run left: a wait, a failure, or each statement's result. */
+.results {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--wa-color-surface-default);
+}
+
+.results-notice {
+  flex: none;
+  max-height: 45%;
+  overflow: auto;
+  padding: var(--wa-space-s);
+  border-bottom: var(--db-rule);
+  animation: db-slide-down var(--wa-transition-normal) var(--wa-transition-easing) both;
+}
+
+/* A place of the results that holds no rows: nothing run, a wait, a failure, a statement that returned none. */
+.results-state {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  padding: var(--wa-space-l);
+  overflow: auto;
+  scrollbar-width: thin;
+}
+
+.results-state > .error-callout {
+  width: 100%;
+  max-width: 56rem;
+}
+
+.results-state .empty-state {
+  padding-block: var(--wa-space-l);
+}
+
+.results-wait {
+  margin: auto;
+  animation: db-fade var(--wa-transition-normal) linear both;
+}
+
+.results-keys {
+  width: 100%;
+  font-size: var(--wa-font-size-s);
+  text-align: start;
+}
+
+.results-keys .shortcut dt {
+  width: 9.5rem;
+}
+
+.results-done {
+  justify-content: center;
+}
+
+.results-said {
+  display: block;
+  margin-block-start: var(--wa-space-xs);
+  font-size: var(--wa-font-size-xs);
+  overflow-wrap: anywhere;
+}
+
+.results-columns {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  margin-block-start: var(--wa-space-xs);
+  font-size: var(--wa-font-size-xs);
+  overflow-wrap: anywhere;
+}
+
+/* A run of several statements: a tab each, numbered, in a strip that scrolls sideways. */
+.results-strip {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  flex: none;
+  min-height: var(--db-strip-height);
+  padding: var(--wa-space-2xs) var(--wa-space-xs);
+  border-bottom: var(--db-rule);
+  background-color: var(--wa-color-surface-lowered);
+  overflow-x: auto;
+  scrollbar-width: thin;
+  animation: db-fade var(--wa-transition-normal) linear both;
+}
+
+.results-tabs .tabs-tab {
+  font-family: var(--wa-font-family-code);
+  font-size: var(--wa-font-size-xs);
+}
+
+.results-tabs .tabs-tab:not([aria-selected="true"]) .fa-triangle-exclamation {
+  color: var(--wa-color-danger-on-quiet);
+}
+
+.results-tabs .fa-spinner-third {
+  animation: query-spin 0.9s linear infinite;
+}
+
+.results-panel,
+.statement-view,
+.plan-view {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.results-panel[hidden] {
+  display: none;
+}
+
+/* What is true of the result shown, and at the far side how it is drawn and taken away: a toolbar. */
+.result-bar .result-facts {
+  padding-inline-start: var(--wa-space-2xs);
+  font-size: var(--wa-font-size-s);
+}
+
+/* A plan's head, laid out as the result's. */
+.result-head {
+  display: flex;
+  align-items: center;
+  gap: var(--wa-space-xs) var(--wa-space-m);
+  box-sizing: border-box;
+  flex: none;
+  min-width: 0;
+  min-height: var(--db-strip-height);
+  padding: var(--wa-space-3xs) var(--wa-space-xs) var(--wa-space-3xs) var(--wa-space-s);
+  border-bottom: var(--db-rule);
+  background-color: var(--wa-color-surface-lowered);
+  font-size: var(--wa-font-size-s);
+}
+
+.result-facts {
+  display: flex;
+  align-items: center;
+  gap: var(--wa-space-s);
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.result-duration {
+  color: var(--wa-color-text-quiet);
+  font-size: var(--wa-font-size-xs);
+}
+
+.result-head-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--wa-space-xs);
+  flex: none;
+  margin-inline-start: auto;
+}
+
+/* A plan: what it took as a whole, then a step a row, indented under the step it feeds. */
+.plan-facts {
+  display: flex;
+  align-items: center;
+  gap: var(--wa-space-m);
+  min-width: 0;
+  overflow: hidden;
+  font-family: var(--wa-font-family-code);
+  font-size: var(--wa-font-size-xs);
+  white-space: nowrap;
+}
+
+.plan-facts .plan-fact-quiet {
+  color: var(--wa-color-text-quiet);
+}
+
+.plan-raw {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: var(--wa-space-m);
+  border: 0;
+  overflow: auto;
+  font-family: var(--wa-font-family-code);
+  font-size: var(--db-font-size-data);
+  line-height: 1.6;
+  tab-size: 2;
+  scrollbar-width: thin;
+}
+
+/* One grid whose rows are subgrids: each column is as wide as its widest cell, and a narrow pane scrolls the
+   rows and the sticky head with them. plan-tree.tsx's columnsOf sets the columns. */
+.plan-nodes {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  align-content: start;
+  column-gap: var(--wa-space-m);
+  overflow: auto;
+  font-size: var(--db-font-size-data);
+  scrollbar-width: thin;
+}
+
+.plan-columns,
+.plan-node {
+  display: grid;
+  grid-template-columns: subgrid;
+  grid-column: 1 / -1;
+  padding: var(--wa-space-2xs) var(--wa-space-s);
+}
+
+.plan-columns {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  align-items: center;
+  min-height: 2.25rem;
+  box-sizing: border-box;
+  background-color: var(--wa-color-surface-lowered);
+  box-shadow: 0 var(--wa-border-width-s) 0 var(--wa-color-surface-border);
+  color: var(--wa-color-text-quiet);
+  font-family: var(--wa-font-family-code);
+  font-size: var(--wa-font-size-2xs);
+  font-weight: var(--wa-font-weight-bold);
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.plan-node {
+  align-items: start;
+  border-bottom: var(--db-rule);
+  transition: background-color var(--wa-transition-fast);
+}
+
+.plan-node:hover {
+  background-color: var(--wa-color-neutral-fill-quiet);
+}
+
+.plan-name {
+  display: flex;
+  min-width: 0;
+}
+
+/* A hairline a level, which the rows' padding does not break. */
+.plan-indent {
+  flex: none;
+  align-self: stretch;
+  width: calc(var(--depth) * 1.25rem);
+  margin-block: calc(-1 * var(--wa-space-2xs));
+  background-image: repeating-linear-gradient(
+    to right,
+    transparent 0 0.4375rem,
+    var(--db-color-rule) 0.4375rem 0.5rem,
+    transparent 0.5rem 1.25rem
+  );
+}
+
+.plan-what {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--wa-space-xs);
+  min-width: 0;
+  font-family: var(--wa-font-family-code);
+}
+
+.plan-relation {
+  color: var(--wa-color-brand-on-quiet);
+}
+
+.plan-cond {
+  flex-basis: 100%;
+  font-size: var(--wa-font-size-xs);
+  overflow-wrap: anywhere;
+}
+
+.plan-num {
+  font-family: var(--wa-font-family-code);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+  white-space: nowrap;
+}
+
+/* An estimate far from what ran is marked as what wants a look. */
+.plan-warn {
+  justify-self: end;
+  margin-inline: calc(-1 * var(--wa-space-2xs));
+  padding-inline: var(--wa-space-2xs);
+  background-color: var(--db-color-highlight);
+  color: var(--db-color-on-highlight);
+  font-weight: var(--wa-font-weight-bold);
+}
+
+@keyframes plan-grow {
+  from {
+    scale: 0 1;
+  }
+}
+
+.plan-share {
+  display: flex;
+  align-items: center;
+  gap: var(--wa-space-xs);
+  min-height: 1lh;
+}
+
+.plan-bar-track {
+  flex: 1;
+  height: 0.625rem;
+  background-color: var(--wa-color-neutral-fill-quiet);
+}
+
+.plan-bar {
+  display: block;
+  height: 100%;
+  background-color: var(--db-color-block);
+  transform-origin: left;
+  animation: plan-grow var(--wa-transition-slow) var(--wa-transition-easing) both;
+}
+
+.plan-bar-hot {
+  background-color: var(--wa-color-danger-fill-loud);
+}
+
+.plan-percent {
+  flex: none;
+  width: 2.25rem;
+  color: var(--wa-color-text-quiet);
+  font-family: var(--wa-font-family-code);
+  font-size: var(--wa-font-size-xs);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+/* The history: what ran on this database, newest first, a statement a row. */
+.history-drawer {
+  --size: min(36rem, 100vw);
+}
+
+.history-drawer::part(body) {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+}
+
+.history {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.history-find {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-xs);
+  padding: var(--wa-space-s) var(--wa-space-m) var(--wa-space-xs);
+  border-bottom: var(--db-rule);
+  background-color: var(--wa-color-surface-default);
+}
+
+.history-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.history-item {
+  display: flex;
+  align-items: start;
+  border-bottom: var(--db-rule);
+  transition: background-color var(--wa-transition-fast);
+}
+
+.history-item:hover,
+.history-item:focus-within {
+  background-color: var(--wa-color-neutral-fill-quiet);
+}
+
+.history-entry {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-2xs);
+  padding: var(--wa-space-s) var(--wa-space-2xs) var(--wa-space-s) var(--wa-space-m);
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.history-entry:focus-visible {
+  outline-offset: calc(-1 * var(--wa-focus-ring-width));
+}
+
+.history-sql {
+  margin: 0;
+  border: 0;
+  max-height: 6lh;
+  overflow: hidden;
+  font-family: var(--wa-font-family-code);
+  font-size: var(--db-font-size-data);
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.history-meta {
+  display: flex;
+  align-items: center;
+  gap: var(--wa-space-s);
+  color: var(--wa-color-text-quiet);
+  font-size: var(--wa-font-size-xs);
+}
+
+/* Quiet until the row is under the pointer or holds the focus; always there for a finger. */
+.history-open {
+  flex: none;
+  margin: var(--wa-space-xs) var(--wa-space-xs) 0 0;
+  opacity: 0;
+  transition: opacity var(--wa-transition-fast);
+}
+
+.history-item:hover .history-open,
+.history-item:focus-within .history-open {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .history-open {
+    opacity: 1;
+  }
+}
+
+.history-ask {
+  align-self: center;
+  margin-inline-end: auto;
+  font-size: var(--wa-font-size-s);
+}
+
+/* The Save dialog shows what it keeps. */
+.save-query-text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-2xs);
+}
+
+.save-query-sql {
+  margin: 0;
+  max-height: 9lh;
+  padding: var(--wa-space-xs) var(--wa-space-s);
+  overflow: hidden;
+  border: var(--db-rule);
+  background-color: var(--wa-color-surface-lowered);
+  font-family: var(--wa-font-family-code);
+  font-size: var(--wa-font-size-xs);
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/*
+ * A narrow pane keeps each control and gives up its words, so a run that starts moves no tool; what they said
+ * is still read out.
+ */
+@container content (width < 56rem) {
+  .query-status .busy > span:first-of-type,
+  .query-cancel-label,
+  .query-transaction-words {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .query-transaction-state {
+    padding-inline-end: 0;
+  }
+}
+
+@container content (width < 36rem) {
+  .query-transaction-label,
+  .query-outcome-words {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .query-transaction {
+    padding-inline-start: var(--wa-space-2xs);
+  }
+}
+
+@container results (width < 30rem) {
+  .result-bar .result-tag,
+  .result-bar .result-duration,
+  .plan-fact-quiet {
+    display: none;
+  }
+
+  .results-state {
+    padding: var(--wa-space-m);
+  }
+}
+
+/* A short pane says what it is and leaves the keys to the shortcuts' own list. */
+@container results (height < 20rem) {
+  .results-keys {
+    display: none;
+  }
+
+  .results-state .empty-state {
+    padding-block: var(--wa-space-xs);
+    gap: var(--wa-space-2xs);
+  }
+}
+
+@container (width < 26rem) {
+  .export-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+@media (pointer: coarse) {
+  .results-tabs .tabs-tab {
+    min-height: 2.25rem;
+    padding-inline: var(--wa-space-m);
+  }
+
+  .query-transaction {
+    height: 2.5rem;
+    --wa-form-control-height: 2.125rem;
+  }
+
+  .query-split {
+    --divider-hit-area: 1.5rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .results-tabs .fa-spinner-third {
+    animation: none;
+  }
+}

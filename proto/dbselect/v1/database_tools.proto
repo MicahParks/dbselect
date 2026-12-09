@@ -1,0 +1,47 @@
+edition = "2024";
+
+package dbselect.v1;
+
+// DatabaseTool is a database's own command-line tool, as the app finds it.
+message DatabaseTool {
+  string name = 1;
+  // path is empty where it is not found.
+  string path = 2;
+  string version = 3;
+  // overridden reports a path from Settings.tool_paths.
+  bool overridden = 4;
+  // problem is why it cannot run, and how to get one that can.
+  string problem = 5;
+}
+
+enum DumpContent {
+  DUMP_CONTENT_UNSPECIFIED = 0;
+  DUMP_CONTENT_SCHEMA_AND_DATA = 1;
+  DUMP_CONTENT_SCHEMA_ONLY = 2;
+  DUMP_CONTENT_DATA_ONLY = 3;
+}
+
+message TableName {
+  string schema = 1;
+  string name = 2;
+}
+
+// ToolRunEvent is one step of a dump or a restore.
+message ToolRunEvent {
+  oneof event {
+    // command is the command line as run, which never holds a secret.
+    string command = 1;
+    // output is a line of the tool's messages, never of the dump.
+    string output = 2;
+    // bytes is how much of the file is written or read so far.
+    uint64 bytes = 3;
+    ToolRunEnd end = 4;
+  }
+}
+
+message ToolRunEnd {
+  int32 exit_code = 1;
+  // server_file is the dump's file on the server, where the tool writes there.
+  string server_file = 2;
+  uint64 bytes = 3;
+}

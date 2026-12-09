@@ -1,0 +1,34 @@
+dbSelect reaches Valkey over RESP3, the protocol it shares with Redis®, with nothing else to install. Valkey began as a fork of Redis® 7.2, and dbSelect does on it everything it does on [Redis®](/docs/redis).
+
+## Versions
+
+dbSelect is tested against Valkey 9.2.
+
+## Connecting
+
+Pick **Valkey** on the connection form, then fill in the same fields as on [Redis®](/docs/redis#connecting). The default port is 6379.
+
+You can paste a `valkey://` URL instead, or `valkeys://` for TLS. Redis®'s `redis://` and `rediss://` work too.
+
+```sh
+valkeys://reader:secret@cache.internal:6379/0
+```
+
+**TLS** has the modes `disable`, the default, `require`, and `verify`. A server can also be reached through an [SSH tunnel](/docs/ssh). As on Redis®, dbSelect reads one node of a cluster and doesn't follow a `MOVED` reply.
+
+dbSelect reads the server's version when it connects. A connection saved as Valkey that reaches a Redis® server opens as Redis®, and one saved as Redis® that reaches Valkey opens as Valkey.
+
+## Keys, queries, and AI clients
+
+Everything else works as on [Redis®](/docs/redis):
+
+- each logical database's keys as one table, and how they're edited
+- the query editor
+- **Server activity**
+- the read-only login for AI clients
+
+## Capabilities
+
+What dbSelect does on Valkey, with a note when support is partial or differs. [Capabilities](/docs/capabilities) shows every database side by side.
+
+<CapabilityTable only="valkey" />

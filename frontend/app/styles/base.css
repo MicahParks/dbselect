@@ -1,0 +1,400 @@
+/* What every screen shares: the page, the words, and how Web Awesome's parts are inked. */
+html,
+body {
+  min-height: 100%;
+  height: 100%;
+  padding: 0;
+  margin: 0;
+}
+
+body {
+  background-color: var(--wa-color-surface-lowered);
+  color: var(--wa-color-text-normal);
+  font-family: var(--wa-font-family-body);
+  font-size: var(--wa-font-size-m);
+  line-height: var(--wa-line-height-normal);
+  -webkit-font-smoothing: antialiased;
+  /* A phone's notch and home bar. */
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+    env(safe-area-inset-left);
+  box-sizing: border-box;
+}
+
+.app-hydrating {
+  display: grid;
+  place-items: center;
+  height: 100dvh;
+  background-color: var(--wa-color-surface-lowered);
+}
+
+h1,
+h2,
+h3,
+h4 {
+  letter-spacing: -0.015em;
+}
+
+.mono {
+  font-family: var(--wa-font-family-code);
+}
+
+/* A field whose value is code, such as a path or a URL: its label and hint stay in the text font. */
+.mono-value::part(input),
+.mono-value::part(textarea),
+.mono-value::part(combobox-input) {
+  font-family: var(--wa-font-family-code);
+}
+
+.text-quiet {
+  color: var(--wa-color-text-quiet);
+}
+
+.truncate {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A field named by its label for assistive technology, whose placeholder and icon say the same to the eye. */
+.label-hidden::part(form-control-label) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The small label over a group of things: mono capitals, the app's voice for "what this is". */
+.eyebrow {
+  margin: 0;
+  color: var(--wa-color-text-quiet);
+  font-family: var(--wa-font-family-code);
+  font-size: var(--wa-font-size-2xs);
+  font-weight: var(--wa-font-weight-bold);
+  letter-spacing: 0.09em;
+  line-height: var(--wa-line-height-condensed);
+  text-transform: uppercase;
+}
+
+/* A fact about what is on screen, said in a frame: read-only, an SSH host, a kind of table. */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--wa-space-2xs);
+  box-sizing: border-box;
+  max-width: 100%;
+  padding: 0 var(--wa-space-xs);
+  border: var(--db-frame);
+  background-color: var(--wa-color-surface-default);
+  font-family: var(--wa-font-family-code);
+  font-size: var(--wa-font-size-2xs);
+  font-weight: var(--wa-font-weight-bold);
+  letter-spacing: 0.05em;
+  line-height: 1.7;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.chip-brand {
+  border-color: var(--wa-color-brand-border-loud);
+  background-color: var(--wa-color-brand-fill-quiet);
+  color: var(--wa-color-brand-on-quiet);
+}
+
+.chip-success {
+  border-color: var(--wa-color-success-border-loud);
+  background-color: var(--wa-color-success-fill-quiet);
+  color: var(--wa-color-success-on-quiet);
+}
+
+.chip-warning {
+  border-color: var(--wa-color-warning-border-loud);
+  background-color: var(--wa-color-warning-fill-quiet);
+  color: var(--wa-color-warning-on-quiet);
+}
+
+.chip-danger {
+  border-color: var(--wa-color-danger-border-loud);
+  background-color: var(--wa-color-danger-fill-quiet);
+  color: var(--wa-color-danger-on-quiet);
+}
+
+.chip-block {
+  border-color: var(--db-color-block);
+  background-color: var(--db-color-block);
+  color: var(--db-color-on-block);
+}
+
+/* What waits on the customer, as a chip: an unsaved edit, a count of them. */
+.chip-highlight {
+  border-color: var(--wa-color-warning-border-loud);
+  background-color: var(--db-color-highlight);
+  color: var(--db-color-on-highlight);
+}
+
+/* A fact that needs no eye: everything is as it came. */
+.chip-quiet {
+  border-color: var(--db-color-rule);
+  background-color: transparent;
+  color: var(--wa-color-text-quiet);
+}
+
+/* A chip that holds a name, which is written as the database or the machine writes it. */
+.chip-name {
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+kbd {
+  display: inline-block;
+  min-width: 1.2em;
+  padding: 0 0.35em;
+  border: var(--db-rule-width) solid var(--wa-color-surface-border);
+  border-bottom-width: 2px;
+  background-color: var(--wa-color-surface-default);
+  color: var(--wa-color-text-normal);
+  font-family: var(--wa-font-family-code);
+  font-size: 0.8em;
+  line-height: 1.5;
+  text-align: center;
+}
+
+/* A framed box that is raised off the paper: a card of the connect screen, a panel of a settings page. */
+.panel {
+  box-sizing: border-box;
+  border: var(--db-frame);
+  background-color: var(--wa-color-surface-default);
+  box-shadow: var(--wa-shadow-s);
+}
+
+/* Nothing to show yet, and what would put something here. */
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--wa-space-s);
+  margin: auto;
+  padding: var(--wa-space-2xl) var(--wa-space-l);
+  max-width: 34rem;
+  text-align: center;
+}
+
+.empty-state > svg {
+  font-size: var(--wa-font-size-2xl);
+  color: var(--wa-color-text-quiet);
+}
+
+.empty-state h2 {
+  margin: 0;
+  font-size: var(--wa-font-size-l);
+}
+
+.empty-state p {
+  margin: 0;
+  color: var(--wa-color-text-quiet);
+}
+
+/* A list of names and their values. */
+.facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--wa-space-2xs) var(--wa-space-l);
+  margin: 0;
+}
+
+.facts dt {
+  color: var(--wa-color-text-quiet);
+}
+
+.facts dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--wa-space-s);
+  align-items: center;
+}
+
+.form-note {
+  margin: 0;
+  font-size: var(--wa-font-size-s);
+}
+
+.field-error {
+  margin: 0;
+  color: var(--wa-color-danger-on-quiet);
+  font-size: var(--wa-font-size-s);
+}
+
+/*
+ * Web Awesome, inked. An accent button is framed in ink whatever fills it, and the one a screen is for (.cta)
+ * is raised and goes down under the finger.
+ */
+wa-button[appearance="accent"]:not(:state(disabled))::part(button),
+wa-button:not([appearance]):not(:state(disabled))::part(button) {
+  border-color: var(--wa-color-surface-border);
+}
+
+wa-button.cta::part(button) {
+  box-shadow: var(--wa-shadow-s);
+  transition:
+    translate var(--wa-transition-fast),
+    box-shadow var(--wa-transition-fast);
+}
+
+wa-button.cta:not(:state(disabled)):active::part(button) {
+  translate: var(--wa-shadow-offset-x-s) var(--wa-shadow-offset-y-s);
+  box-shadow: none;
+}
+
+wa-button.cta:state(disabled)::part(button) {
+  box-shadow: none;
+}
+
+wa-dialog::part(dialog),
+wa-drawer::part(dialog) {
+  border: var(--db-frame);
+}
+
+wa-dialog::part(dialog) {
+  box-shadow: var(--wa-shadow-l);
+}
+
+wa-dialog::part(title),
+wa-drawer::part(title) {
+  font-weight: var(--wa-font-weight-bold);
+  letter-spacing: -0.015em;
+}
+
+/* The header and the footer are ruled off from the body, so each keeps room on the rule's side too. */
+wa-dialog::part(header),
+wa-drawer::part(header) {
+  padding-block: var(--wa-space-xs);
+  border-bottom: var(--db-frame);
+  background-color: var(--wa-color-surface-lowered);
+}
+
+wa-dialog::part(footer),
+wa-drawer::part(footer) {
+  padding-block: var(--wa-space-s);
+  border-top: var(--db-rule);
+}
+
+/* A dialog or a drawer never outgrows a phone. */
+wa-dialog {
+  --width: min(34rem, calc(100vw - 2 * var(--wa-space-s)));
+}
+
+wa-drawer {
+  --size: min(34rem, 100vw);
+}
+
+wa-dropdown::part(menu) {
+  border: var(--db-frame);
+  box-shadow: var(--wa-shadow-s);
+}
+
+/* A menu's group of items is named in the app's small capitals. */
+.menu-label {
+  display: block;
+  padding: var(--wa-space-xs) var(--wa-space-m) var(--wa-space-3xs);
+}
+
+wa-callout {
+  font-size: var(--wa-font-size-s);
+}
+
+wa-details::part(header) {
+  font-weight: var(--wa-font-weight-semibold);
+}
+
+/* Toasts only confirm something that already happened, so the dismiss countdown ring adds nothing. */
+wa-toast-item::part(progress-ring) {
+  display: none;
+}
+
+/* The focus ring is the brand's, everywhere, and never hidden under a neighbor. */
+:focus-visible {
+  outline: var(--wa-focus-ring);
+  outline-offset: var(--wa-focus-ring-offset);
+}
+
+::selection {
+  background-color: var(--wa-color-brand-fill-normal);
+  color: var(--wa-color-brand-on-normal);
+}
+
+/* Motion is short, and off for those who ask. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
+
+/* A wait, said: a spinner, the words, and the seconds. */
+.busy {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--wa-space-xs);
+  color: var(--wa-color-text-quiet);
+  font-size: var(--wa-font-size-s);
+}
+
+.busy wa-spinner {
+  font-size: 1em;
+}
+
+/* A screen's own column of text never runs under a phone's edge. */
+.page-head-text .mono {
+  overflow-wrap: anywhere;
+}
+
+/* A failure no screen caught: said plainly, with the ways on. */
+.error-screen {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--wa-space-l);
+  min-height: 100%;
+  padding: var(--wa-space-l);
+}
+
+.error-screen-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-s);
+  width: min(100%, 36rem);
+  padding: var(--wa-space-xl);
+  animation: db-pop var(--wa-transition-slow) var(--db-ease-pop) both;
+}
+
+.error-screen-panel h1 {
+  margin: 0;
+  font-size: var(--wa-font-size-xl);
+}
+
+.error-screen-panel p {
+  margin: 0;
+}
+
+.error-screen-detail {
+  margin: 0;
+  max-height: 14rem;
+  overflow: auto;
+  padding: var(--wa-space-s);
+  background-color: var(--wa-color-surface-lowered);
+  font-family: var(--wa-font-family-code);
+  font-size: var(--wa-font-size-xs);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

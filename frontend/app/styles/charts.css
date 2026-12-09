@@ -1,0 +1,654 @@
+/*
+ * Charts and dashboards: a result drawn as a chart, the options beside it, a chart's tab, and a dashboard's tiles.
+ * Its first rules are what any tab of the workspace could use, kept here until the shell takes them.
+ */
+
+/* What kind of thing a tab holds, first in its head. */
+.pane-icon {
+  flex: none;
+  color: var(--wa-color-text-quiet);
+}
+
+/* A short name that a head never breaks: its other parts give way first. */
+.pane-title-fixed {
+  flex: none;
+  white-space: nowrap;
+}
+
+/* A tab's name, typed over in place: a title to the eye until the pointer or the focus is on it. */
+.title-input {
+  flex: 0 1 auto;
+  field-sizing: content;
+  box-sizing: border-box;
+  min-width: 6rem;
+  max-width: min(100%, 26rem);
+  height: 1.75rem;
+  margin-inline-start: calc(-1 * var(--wa-space-2xs));
+  padding: 0 var(--wa-space-2xs);
+  border: var(--db-rule-width) solid transparent;
+  background-color: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: var(--wa-font-size-m);
+  font-weight: var(--wa-font-weight-bold);
+  letter-spacing: -0.015em;
+  text-overflow: ellipsis;
+  transition:
+    border-color var(--wa-transition-fast),
+    background-color var(--wa-transition-fast);
+}
+
+.title-input:hover {
+  border-color: var(--db-color-rule);
+}
+
+.title-input:focus {
+  border-color: var(--wa-color-surface-border);
+  background-color: var(--wa-color-surface-default);
+}
+
+/* A line under a tab's bars that says one thing of what is shown; in highlighter, what waits on the customer. */
+.pane-note {
+  flex: none;
+  margin: 0;
+  padding: var(--wa-space-2xs) var(--wa-space-s);
+  border-bottom: var(--db-rule);
+  background-color: var(--wa-color-surface-lowered);
+  color: var(--wa-color-text-quiet);
+  font-size: var(--wa-font-size-s);
+  animation: db-fade var(--wa-transition-normal) linear both;
+}
+
+.pane-note-highlight {
+  background-color: var(--db-color-highlight);
+  color: var(--db-color-on-highlight);
+}
+
+/* A failure above what a tab shows, which stays shown under it. */
+.pane-alert {
+  flex: none;
+  padding: var(--wa-space-s);
+  border-bottom: var(--db-rule);
+}
+
+/* What stands in a tab's place while it has nothing to show: a wait, a failure, an empty state. */
+.pane-state {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: safe center;
+  gap: var(--wa-space-m);
+  padding: var(--wa-space-l);
+}
+
+.pane-state > .error-callout {
+  box-sizing: border-box;
+  width: min(100%, 44rem);
+}
+
+.pane-state > .empty-state {
+  margin: 0;
+}
+
+.pane-state .empty-state .form-actions {
+  justify-content: center;
+}
+
+/* A chart's tab: its head and bar, then the chart, its rows, or its statement. */
+.chart-panel {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.chart-panel[hidden] {
+  display: none;
+}
+
+/*
+ * A chart and its options, in a query's result and in a chart's tab. In a pane with room for both, the options
+ * are a panel at the chart's side; in a narrower one they are a fold over it, shut until asked for, so the chart
+ * is never a sliver.
+ */
+.chart-pane {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto minmax(min(14rem, 100%), 1fr);
+  overflow: auto;
+  background-color: var(--wa-color-surface-default);
+  container: chart / inline-size;
+  scrollbar-width: thin;
+}
+
+.chart-options {
+  grid-column: 1 / -1;
+  grid-row: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border-bottom: var(--db-rule);
+  background-color: var(--wa-color-surface-lowered);
+  font-size: var(--wa-font-size-s);
+}
+
+.chart-view,
+.chart-problem {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  min-width: 0;
+  min-height: 0;
+}
+
+.chart-options-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wa-space-2xs) var(--wa-space-s);
+  box-sizing: border-box;
+  min-height: var(--db-strip-height);
+  padding: var(--wa-space-2xs) var(--wa-space-s);
+  flex: none;
+}
+
+.chart-options-toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--wa-space-xs);
+  flex: 1 1 10rem;
+  min-width: 0;
+  min-height: 1.75rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.chart-options-caret {
+  flex: none;
+  color: var(--wa-color-text-quiet);
+  font-size: var(--wa-font-size-xs);
+  transition: rotate var(--wa-transition-fast) var(--wa-transition-easing);
+}
+
+.chart-options[data-open="true"] .chart-options-caret {
+  rotate: 90deg;
+}
+
+.chart-options-drawn {
+  min-width: 0;
+  color: var(--wa-color-text-quiet);
+  font-family: var(--wa-font-family-code);
+  font-size: var(--wa-font-size-xs);
+}
+
+.chart-options-title {
+  display: none;
+  flex: 1;
+}
+
+.chart-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--wa-space-xs);
+  margin-inline-start: auto;
+  min-width: 0;
+}
+
+/* Why a result's chart cannot be saved, where its Save would be. */
+.chart-save-note {
+  font-size: var(--wa-font-size-xs);
+}
+
+.chart-options-body {
+  display: none;
+  flex-direction: column;
+  gap: var(--wa-space-m);
+  padding: var(--wa-space-2xs) var(--wa-space-s) var(--wa-space-m);
+}
+
+.chart-options[data-open="true"] .chart-options-body {
+  display: flex;
+  animation: db-enter var(--wa-transition-normal) var(--wa-transition-easing) both;
+}
+
+.chart-options-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
+  gap: var(--wa-space-s);
+  align-items: end;
+}
+
+.chart-options-fields > wa-select {
+  min-width: 0;
+}
+
+.chart-options-switches {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wa-space-xs) var(--wa-space-m);
+  min-height: 2rem;
+}
+
+@container chart (width >= 46rem) {
+  .chart-options {
+    grid-column: 2;
+    grid-row: 1 / -1;
+    width: 19rem;
+    min-height: 0;
+    border-bottom: 0;
+    border-inline-start: var(--db-frame);
+  }
+
+  .chart-view,
+  .chart-problem {
+    grid-column: 1;
+    grid-row: 1 / -1;
+  }
+
+  .chart-options-toggle {
+    display: none;
+  }
+
+  .chart-options-title {
+    display: block;
+  }
+
+  .chart-options-head {
+    border-bottom: var(--db-rule);
+  }
+
+  .chart-options-body,
+  .chart-options[data-open="true"] .chart-options-body {
+    display: flex;
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding-block-start: var(--wa-space-s);
+    scrollbar-width: thin;
+    animation: none;
+  }
+
+  .chart-options-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* A fold of the options: More options, and a chart tab's Advanced. It says what it holds while it is shut. */
+.chart-fold {
+  --spacing: var(--wa-space-s);
+}
+
+.chart-fold::part(header) {
+  background-color: var(--wa-color-surface-default);
+}
+
+.chart-fold-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wa-space-2xs) var(--wa-space-s);
+}
+
+.chart-fold-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--wa-space-2xs);
+}
+
+.chart-more-sections,
+.chart-more-section,
+.chart-advanced-body {
+  display: flex;
+  flex-direction: column;
+}
+
+.chart-more-sections {
+  gap: var(--wa-space-m);
+}
+
+.chart-more-section,
+.chart-advanced-body {
+  gap: var(--wa-space-xs);
+}
+
+.chart-more-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-2xs);
+}
+
+.chart-more-group + .chart-more-group,
+.chart-more-reference + .chart-more-reference {
+  padding-block-start: var(--wa-space-xs);
+  border-top: var(--db-rule);
+}
+
+.chart-more-name {
+  font-size: var(--wa-font-size-xs);
+  font-weight: var(--wa-font-weight-semibold);
+  overflow-wrap: anywhere;
+}
+
+/* A column's or an axis's controls, as many across as fit. */
+.chart-more-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(6.75rem, 1fr));
+  gap: var(--wa-space-xs);
+  align-items: end;
+}
+
+.chart-more-row > wa-checkbox {
+  padding-block-end: var(--wa-space-xs);
+}
+
+.chart-more-remove {
+  justify-self: start;
+}
+
+/* Grid or Chart, on a result: the one shown is a block of ink, as in a row of the app's tabs. */
+.view-switch wa-radio[appearance="button"]:state(checked) {
+  border-color: var(--db-color-block);
+  background-color: var(--db-color-block);
+  color: var(--db-color-on-block);
+}
+
+/* The chart itself: it takes what its pane has left, where Web Awesome's own shape is 16 to 9 of its width. */
+.chart-view {
+  box-sizing: border-box;
+  margin: 0;
+  padding: var(--wa-space-m);
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-xs);
+  animation: db-fade var(--wa-transition-normal) linear both;
+}
+
+.chart-view wa-chart {
+  flex: 1;
+  min-height: 0;
+  aspect-ratio: auto;
+}
+
+.chart-view figcaption {
+  padding-block-start: var(--wa-space-xs);
+  border-top: var(--db-rule);
+  color: var(--wa-color-text-quiet);
+  font-size: var(--wa-font-size-xs);
+}
+
+.chart-problem {
+  display: flex;
+  overflow: auto;
+}
+
+/* The shape of a chart not drawn yet: bars on two axes. */
+.chart-skeleton {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--wa-space-s);
+  box-sizing: border-box;
+  width: min(100%, 20rem);
+  height: 9rem;
+  padding: var(--wa-space-s) var(--wa-space-s) 0;
+  border-inline-start: var(--db-frame);
+  border-bottom: var(--db-frame);
+  flex: none;
+}
+
+.chart-skeleton wa-skeleton {
+  flex: 1;
+  height: 50%;
+}
+
+/* What is not read yet is drawn square, as everything here is. */
+.chart-skeleton wa-skeleton::part(indicator),
+.dashboard-grid > wa-skeleton::part(indicator),
+.sessions-wait wa-skeleton::part(indicator) {
+  border-radius: 0;
+}
+
+.chart-skeleton wa-skeleton:nth-child(2) {
+  height: 78%;
+}
+
+.chart-skeleton wa-skeleton:nth-child(3) {
+  height: 36%;
+}
+
+.chart-skeleton wa-skeleton:nth-child(4) {
+  height: 94%;
+}
+
+.chart-skeleton wa-skeleton:nth-child(5) {
+  height: 62%;
+}
+
+.chart-skeleton wa-skeleton:nth-child(6) {
+  height: 44%;
+}
+
+.chart-skeleton wa-skeleton:nth-child(7) {
+  height: 70%;
+}
+
+/* A chart's statement, as it is kept and run. */
+.chart-statement {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-m);
+}
+
+.chart-statement > * {
+  box-sizing: border-box;
+  width: min(100%, 56rem);
+}
+
+.chart-sql {
+  margin: 0;
+  max-height: 60vh;
+  overflow: auto;
+  padding: var(--wa-space-s) var(--wa-space-m);
+  border: var(--db-frame);
+  background-color: var(--wa-color-surface-lowered);
+  font-size: var(--db-font-size-data);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/*
+ * A dashboard: its tiles on paper, in four columns, in order, each its size's columns and rows; two columns in
+ * a narrower pane, where a wide tile takes the row, and one on a phone.
+ */
+.dashboard-scroll,
+.dashboard-tab > .pane-state {
+  background-color: var(--wa-color-surface-lowered);
+}
+
+.dashboard-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-auto-rows: 18rem;
+  gap: var(--wa-space-l);
+}
+
+.dashboard-grid > [data-size="wide"],
+.dashboard-grid > [data-size="large"] {
+  grid-column: span 2;
+}
+
+.dashboard-grid > [data-size="tall"],
+.dashboard-grid > [data-size="large"] {
+  grid-row: span 2;
+}
+
+.dashboard-grid > wa-skeleton {
+  height: 100%;
+}
+
+.tile {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  transition:
+    translate var(--wa-transition-fast) var(--wa-transition-easing),
+    box-shadow var(--wa-transition-fast) var(--wa-transition-easing),
+    opacity var(--wa-transition-fast);
+}
+
+/* Where a carried tile would land. */
+.tile.dropping {
+  translate: var(--db-lift) var(--db-lift);
+  box-shadow: var(--wa-shadow-m);
+  outline: var(--wa-border-width-s) solid var(--wa-color-brand-fill-loud);
+  outline-offset: var(--wa-border-width-s);
+}
+
+.tile.dragging {
+  opacity: 0.45;
+}
+
+.tile-header {
+  display: flex;
+  align-items: center;
+  gap: var(--wa-space-2xs);
+  box-sizing: border-box;
+  min-height: 2.25rem;
+  padding-inline: var(--wa-space-2xs);
+  border-bottom: var(--db-rule);
+  background-color: var(--wa-color-surface-lowered);
+  font-size: var(--wa-font-size-s);
+  flex: none;
+}
+
+.tile.flash .tile-header {
+  animation: db-flash calc(var(--wa-transition-slow) * 5) var(--wa-transition-easing);
+}
+
+.tile-grip {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 1.5rem;
+  height: 1.75rem;
+  color: var(--wa-color-text-quiet);
+  cursor: grab;
+}
+
+.tile-grip:active {
+  cursor: grabbing;
+}
+
+.tile-title {
+  flex: 1;
+  min-width: 0;
+  color: inherit;
+  font-weight: var(--wa-font-weight-semibold);
+  text-decoration: none;
+}
+
+a.tile-title:hover {
+  text-decoration: underline;
+}
+
+.tile-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: var(--wa-space-s);
+  overflow: auto;
+  scrollbar-width: thin;
+}
+
+/* A tile's chart takes the tile's height, and what stands in for it is as small as the tile. */
+.tile-body .chart-view {
+  flex: 1;
+  min-height: 0;
+  padding: 0;
+}
+
+.tile-body .chart-skeleton,
+.tile-body .chart-problem {
+  margin: auto;
+}
+
+.tile-body .chart-skeleton {
+  width: min(100%, 12rem);
+  height: 6rem;
+}
+
+.tile-body .empty-state {
+  gap: var(--wa-space-xs);
+  padding: var(--wa-space-xs);
+}
+
+.tile-body .empty-state h2 {
+  font-size: var(--wa-font-size-m);
+}
+
+.tile-body .empty-state p {
+  font-size: var(--wa-font-size-s);
+}
+
+@container content (width < 60rem) {
+  .dashboard-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--wa-space-m);
+  }
+}
+
+@container content (width < 36rem) {
+  .dashboard-grid {
+    grid-template-columns: minmax(0, 1fr);
+    grid-auto-rows: 16rem;
+  }
+
+  .dashboard-grid > [data-size] {
+    grid-column: auto;
+  }
+
+  .title-input {
+    max-width: 100%;
+  }
+}
+
+/* A head that holds a row of tabs gives them a row of their own where one row cannot hold both. */
+@container content (width < 40rem) {
+  .chart-tab > .pane-head {
+    flex-wrap: wrap;
+  }
+
+  .chart-tab > .pane-head > .title-input {
+    flex: 1 1 8rem;
+  }
+}
+
+/* A finger needs more of a target than a pointer does. */
+@media (pointer: coarse) {
+  .title-input {
+    height: 2.5rem;
+  }
+
+  .chart-options-toggle,
+  .tile-grip {
+    min-height: 2.75rem;
+  }
+
+  .tile-grip {
+    width: 2rem;
+  }
+}

@@ -1,0 +1,652 @@
+/* The screens outside the workspace: the connect screen, the connection form, the settings, a chart's link. */
+.screen {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-areas: "top" "body";
+  height: 100%;
+}
+
+.appbar-brand {
+  color: inherit;
+  text-decoration: none;
+}
+
+.screen-scroll {
+  grid-area: body;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+}
+
+.screen-main {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-l);
+  flex: 1 0 auto;
+  width: min(100%, 46rem);
+  margin-inline: auto;
+  padding: var(--wa-space-2xl) var(--wa-space-l) var(--wa-space-xl);
+  animation: db-enter var(--wa-transition-slow) var(--wa-transition-easing) both;
+}
+
+.screen-wide {
+  width: min(100%, var(--db-content-width));
+}
+
+.screen-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--wa-space-xs) var(--wa-space-l);
+  box-sizing: border-box;
+  width: min(100%, var(--db-content-width));
+  margin-inline: auto;
+  padding: var(--wa-space-m) var(--wa-space-l);
+  border-top: var(--db-rule);
+  font-size: var(--wa-font-size-s);
+}
+
+/* The logo, as the site draws it: the Sharp Solid database in the brand's loud fill. */
+.brand-mark {
+  color: var(--wa-color-brand-fill-loud);
+}
+
+.wordmark {
+  display: flex;
+  align-items: center;
+  gap: var(--wa-space-xs);
+  padding-block: 0.5rem;
+  font-family: "Cascadia Code", ui-monospace, monospace;
+  font-size: var(--wa-font-size-l);
+  font-weight: var(--wa-font-weight-bold);
+  line-height: 1;
+  letter-spacing: -0.03em;
+  white-space: nowrap;
+}
+
+.wordmark-db {
+  font-family: "Playwrite US Trad", "Cascadia Code", ui-monospace, monospace;
+  font-size: 0.68em;
+  font-weight: var(--wa-font-weight-normal);
+  line-height: 0;
+  letter-spacing: 0;
+}
+
+.wordmark-select {
+  margin-inline-start: 0.08em;
+  color: var(--wa-color-brand-on-quiet);
+  text-transform: uppercase;
+}
+
+.copyright {
+  margin: 0;
+  color: var(--wa-color-text-quiet);
+  font-size: var(--wa-font-size-s);
+}
+
+.license-line {
+  display: flex;
+  align-items: center;
+  gap: var(--wa-space-xs);
+}
+
+/* A page's head: what it is in small capitals, its name large, and what it is for at the far side. */
+.page-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: var(--wa-space-m);
+}
+
+.page-head-text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-2xs);
+  min-width: 0;
+}
+
+.page-head h1 {
+  margin: 0;
+  font-size: var(--wa-font-size-2xl);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: var(--wa-line-height-condensed);
+}
+
+.page-head p {
+  margin: 0;
+}
+
+/* The connections open in this session: one step back into each. */
+.open-now {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wa-space-xs);
+}
+
+.open-now-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--wa-space-xs);
+  max-width: 100%;
+  padding-inline-end: var(--wa-space-xs);
+  border: var(--db-frame);
+  background-color: var(--wa-color-surface-default);
+  color: inherit;
+  font-size: var(--wa-font-size-s);
+  font-weight: var(--wa-font-weight-semibold);
+  text-decoration: none;
+  transition:
+    translate var(--wa-transition-fast),
+    box-shadow var(--wa-transition-fast);
+}
+
+.open-now-link:hover {
+  translate: var(--db-lift) var(--db-lift);
+  box-shadow: var(--wa-shadow-s);
+}
+
+.connection-filter {
+  max-width: 28rem;
+}
+
+.connection-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 18.5rem), 1fr));
+  gap: var(--wa-space-l);
+  align-items: stretch;
+}
+
+.connection-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-s);
+  padding: var(--wa-space-m);
+  min-width: 0;
+  transition:
+    translate var(--wa-transition-fast) var(--wa-transition-easing),
+    box-shadow var(--wa-transition-fast) var(--wa-transition-easing);
+}
+
+.connection-card:hover,
+.connection-card:focus-within {
+  translate: var(--db-lift) var(--db-lift);
+  box-shadow: var(--wa-shadow-m);
+}
+
+.connection-card-head {
+  display: flex;
+  align-items: center;
+  gap: var(--wa-space-s);
+  min-width: 0;
+}
+
+.connection-card-title {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-3xs);
+  flex: 1;
+  min-width: 0;
+}
+
+.connection-card-title h2 {
+  margin: 0;
+  font-size: var(--wa-font-size-l);
+  line-height: var(--wa-line-height-condensed);
+}
+
+.connection-card-target {
+  margin: 0;
+  color: var(--wa-color-text-quiet);
+  font-size: var(--wa-font-size-xs);
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+.connection-card-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--wa-space-2xs);
+  min-height: 1.4rem;
+}
+
+.connection-card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--wa-space-s);
+  margin-block-start: auto;
+  padding-block-start: var(--wa-space-2xs);
+}
+
+.connection-card-foot > .cta {
+  margin-inline-start: auto;
+}
+
+.connection-card-wait {
+  display: inline-flex;
+  gap: var(--wa-space-xs);
+  font-weight: var(--wa-font-weight-semibold);
+}
+
+/* The way to a new connection, the size of a card and plainly not one. */
+.connection-new {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--wa-space-xs);
+  min-height: 9rem;
+  border: var(--wa-border-width-s) dashed var(--wa-color-surface-border);
+  color: var(--wa-color-text-quiet);
+  font-weight: var(--wa-font-weight-semibold);
+  text-decoration: none;
+  transition:
+    background-color var(--wa-transition-fast),
+    color var(--wa-transition-fast);
+}
+
+.connection-new svg {
+  font-size: var(--wa-font-size-xl);
+}
+
+.connection-new:hover {
+  border-style: solid;
+  background-color: var(--wa-color-surface-default);
+  color: var(--wa-color-text-normal);
+}
+
+/* A failure, where it happened. */
+.error-callout {
+  animation: db-shake var(--wa-transition-slow) linear;
+}
+
+.error-callout-head {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: var(--wa-space-s);
+}
+
+.error-callout-copy {
+  flex: none;
+  margin-block: calc(-1 * var(--wa-space-2xs));
+}
+
+.error-callout-message {
+  margin-block-start: var(--wa-space-2xs);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.error-callout-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--wa-space-xs);
+  margin-block-start: var(--wa-space-s);
+}
+
+.query-error-details {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--wa-space-2xs) var(--wa-space-m);
+  margin: var(--wa-space-s) 0 0;
+  font-size: var(--wa-font-size-s);
+}
+
+.query-error-details dt {
+  color: var(--wa-color-text-quiet);
+}
+
+.query-error-details dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (width < 40rem) {
+  .screen-main {
+    padding: var(--wa-space-l) var(--wa-space-m);
+    gap: var(--wa-space-m);
+  }
+
+  .screen-foot {
+    padding-inline: var(--wa-space-m);
+  }
+
+  .page-head h1 {
+    font-size: var(--wa-font-size-xl);
+  }
+
+  .appbar .wordmark {
+    font-size: var(--wa-font-size-m);
+  }
+}
+
+/* A way back, in a screen's bar. */
+.appbar-back {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--wa-space-xs);
+  padding: var(--wa-space-2xs) var(--wa-space-xs);
+  color: inherit;
+  font-size: var(--wa-font-size-s);
+  font-weight: var(--wa-font-weight-semibold);
+  text-decoration: none;
+}
+
+.appbar-back:hover {
+  background-color: var(--wa-color-neutral-fill-quiet);
+}
+
+/* The settings: the pages' list beside the page; above it where there is no room beside. */
+.settings-layout {
+  display: grid;
+  grid-template-columns: 13rem minmax(0, 1fr);
+  gap: var(--wa-space-l);
+  align-items: start;
+}
+
+.settings-nav {
+  display: flex;
+  flex-direction: column;
+  position: sticky;
+  top: var(--wa-space-m);
+  border: var(--db-frame);
+  background-color: var(--wa-color-surface-default);
+}
+
+.settings-link {
+  display: flex;
+  align-items: center;
+  gap: var(--wa-space-s);
+  padding: var(--wa-space-xs) var(--wa-space-s);
+  color: var(--wa-color-text-normal);
+  font-size: var(--wa-font-size-s);
+  font-weight: var(--wa-font-weight-semibold);
+  text-decoration: none;
+  white-space: nowrap;
+  transition:
+    background-color var(--wa-transition-fast),
+    color var(--wa-transition-fast);
+}
+
+.settings-link + .settings-link {
+  border-top: var(--db-rule);
+}
+
+.settings-link svg {
+  color: var(--wa-color-text-quiet);
+}
+
+.settings-link:hover {
+  background-color: var(--wa-color-neutral-fill-quiet);
+}
+
+.settings-link.active {
+  background-color: var(--db-color-block);
+  color: var(--db-color-on-block);
+}
+
+.settings-link.active svg {
+  color: inherit;
+}
+
+.settings-link:focus-visible {
+  outline-offset: calc(-1 * var(--wa-focus-ring-width));
+}
+
+.settings-page {
+  padding: var(--wa-space-l);
+  min-width: 0;
+  animation: db-enter var(--wa-transition-normal) var(--wa-transition-easing) both;
+}
+
+@media (width < 48rem) {
+  .settings-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--wa-space-m);
+  }
+
+  .settings-nav {
+    position: static;
+    flex-direction: row;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .settings-link + .settings-link {
+    border-top: 0;
+    border-inline-start: var(--db-rule);
+  }
+
+  .settings-page {
+    padding: var(--wa-space-m);
+  }
+}
+
+/* The connection form: what database, how to reach it, what AI clients may do, and the rest folded away. */
+.connection-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-xl);
+}
+
+.form-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-m);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.form-section > legend {
+  padding: 0;
+  margin-block-end: var(--wa-space-s);
+}
+
+.engine-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(10.5rem, 1fr));
+  gap: var(--wa-space-xs);
+}
+
+/* One database to pick: its mark and its name in a frame, which the pick fills with ink. */
+.engine-tile {
+  display: flex;
+  align-items: center;
+  gap: var(--wa-space-xs);
+  padding: var(--wa-space-2xs);
+  padding-inline-end: var(--wa-space-xs);
+  border: var(--db-frame);
+  background-color: var(--wa-color-surface-default);
+  font-size: var(--wa-font-size-s);
+  font-weight: var(--wa-font-weight-semibold);
+  line-height: var(--wa-line-height-condensed);
+  cursor: pointer;
+  transition:
+    translate var(--wa-transition-fast),
+    box-shadow var(--wa-transition-fast),
+    background-color var(--wa-transition-fast);
+}
+
+.engine-tile:hover {
+  translate: var(--db-lift) var(--db-lift);
+  box-shadow: var(--wa-shadow-s);
+}
+
+.engine-tile:has(input:checked) {
+  background-color: var(--db-color-block);
+  color: var(--db-color-on-block);
+  box-shadow: var(--wa-shadow-s);
+}
+
+.engine-tile:has(input:checked) .engine-mark {
+  background-color: var(--wa-color-brand-fill-loud);
+  color: var(--wa-color-brand-on-loud);
+}
+
+.engine-tile:has(input:focus-visible) {
+  outline: var(--wa-focus-ring);
+  outline-offset: var(--wa-focus-ring-offset);
+}
+
+.source-tabs {
+  align-self: start;
+}
+
+.field-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--wa-space-m);
+}
+
+.file-field {
+  display: flex;
+  gap: var(--wa-space-s);
+  align-items: end;
+}
+
+.file-field > wa-input {
+  flex: 1;
+  min-width: 0;
+}
+
+/* The fold that holds what most connections never change, and says what is set inside it while shut. */
+.form-more::part(header) {
+  background-color: var(--wa-color-surface-default);
+}
+
+.form-more-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wa-space-xs) var(--wa-space-m);
+}
+
+.form-more-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--wa-space-2xs);
+}
+
+/* What the form does, kept in reach however long the form is. */
+.form-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-xs);
+  margin-inline: calc(-1 * var(--wa-space-l));
+  padding: var(--wa-space-s) var(--wa-space-l);
+  border-top: var(--db-frame);
+  background-color: var(--wa-color-surface-lowered);
+}
+
+@media (width < 40rem) {
+  .field-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .field-grid > * {
+    grid-column: auto !important;
+  }
+
+  .engine-tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .form-bar {
+    margin-inline: calc(-1 * var(--wa-space-m));
+    padding-inline: var(--wa-space-m);
+  }
+
+  .form-bar .form-actions {
+    flex-wrap: nowrap;
+    gap: var(--wa-space-2xs);
+  }
+
+  .form-bar .form-actions wa-button {
+    flex: 1 1 auto;
+    min-width: 0;
+    font-size: var(--wa-font-size-s);
+  }
+}
+
+/* A small window keeps the bar to its buttons and the one line that says why a button is off. */
+@media (width < 40rem), (height < 30rem) {
+  .form-bar .form-fine {
+    display: none;
+  }
+
+  .form-bar {
+    padding-block: var(--wa-space-xs);
+  }
+}
+
+/* A phone has no room for the four pages in a row: two by two, each whole. */
+@media (width < 30rem) {
+  .settings-nav {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    overflow: visible;
+  }
+
+  .settings-link + .settings-link {
+    border-inline-start: 0;
+  }
+
+  .settings-link:nth-child(even) {
+    border-inline-start: var(--db-rule);
+  }
+
+  .settings-link:nth-child(n + 3) {
+    border-top: var(--db-rule);
+  }
+}
+
+/* The docs' own window: the app's bar above the pages (docs/ui/docs.css), which stays in sight while a wide
+   window scrolls; the pages' own sticky columns start under it. */
+.docs-screen {
+  --docs-top: var(--db-bar-height);
+}
+
+.docs-screen > .appbar {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+}
+
+:root:has(.docs-screen) {
+  scroll-padding-top: calc(var(--db-bar-height) + var(--wa-space-m));
+}
+
+.docs-screen .docs-nav-link[aria-current="page"] {
+  border-color: var(--db-color-block);
+  background-color: var(--db-color-block);
+  color: var(--db-color-on-block);
+}
+
+@media (width < 56rem), (height < 30rem) {
+  .docs-screen {
+    --docs-top: 0px;
+  }
+
+  .docs-screen > .appbar {
+    position: static;
+  }
+
+  :root:has(.docs-screen) {
+    scroll-padding-top: var(--wa-space-m);
+  }
+}

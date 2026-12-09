@@ -1,0 +1,45 @@
+edition = "2024";
+
+package dbselect.v1;
+
+import "dbselect/v1/saved_query.proto";
+
+// SavedQueryService keeps the queries saved from the SQL editor, in the config file (AIP-121).
+service SavedQueryService {
+  // ListSavedQueries returns every saved query, in the file's order (AIP-132).
+  rpc ListSavedQueries(ListSavedQueriesRequest) returns (ListSavedQueriesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc CreateSavedQuery(CreateSavedQueryRequest) returns (CreateSavedQueryResponse);
+  // UpdateSavedQuery replaces the saved query with the same id (AIP-134).
+  rpc UpdateSavedQuery(UpdateSavedQueryRequest) returns (UpdateSavedQueryResponse);
+  rpc DeleteSavedQuery(DeleteSavedQueryRequest) returns (DeleteSavedQueryResponse);
+}
+
+message ListSavedQueriesRequest {}
+
+message ListSavedQueriesResponse {
+  repeated SavedQuery saved_queries = 1;
+}
+
+message CreateSavedQueryRequest {
+  SavedQuery saved_query = 1;
+}
+
+message CreateSavedQueryResponse {
+  SavedQuery saved_query = 1;
+}
+
+message UpdateSavedQueryRequest {
+  SavedQuery saved_query = 1;
+}
+
+message UpdateSavedQueryResponse {
+  SavedQuery saved_query = 1;
+}
+
+message DeleteSavedQueryRequest {
+  string id = 1;
+}
+
+message DeleteSavedQueryResponse {}

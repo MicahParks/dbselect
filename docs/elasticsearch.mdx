@@ -1,0 +1,109 @@
+dbSelect reaches Elasticsearch through its SQL, over the REST API on its HTTP port, with nothing else to install. Elasticsearch's SQL can't write, so dbSelect reads an index's documents but never edits, imports, or changes them.
+
+## Versions
+
+dbSelect is tested against Elasticsearch 9.5, on its free Basic license, with security on and off. Its SQL is in every license.
+
+## Connecting
+
+Pick **Elasticsearch** on the [connection form](/docs/connecting), then fill in the host and the port, 9200 by default.
+
+Elasticsearch has no databases, so a connection opens the whole cluster. **Sign in with** offers two choices:
+
+| **Sign in with**          | What you give                                                                                                                              |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| **A user and a password** | A user of Elasticsearch's native realm, or of any realm it maps a password to. It's sent as HTTP basic authentication.                     |
+| **An API key**            | Its encoded form as Kibana shows it, or its id and its key joined by a colon. dbSelect keeps it as it keeps a [password](/docs/passwords). |
+
+For a cluster without security, choose **A user and a password**, and leave **Username** and **Password** empty.
+
+For Elastic Cloud, paste a deployment's Cloud ID into **Host**. dbSelect fills in the host, the port, and TLS from it.
+
+You can paste a URL instead. Use the `http://` or `https://` URL the cluster's own clients accept, such as `https://elastic:password@es.internal:9200`.
+
+An `elasticsearch://` URL names its TLS mode as `?tls=`. Either kind signs in with an API key as `?api_key=`.
+
+```sh
+elasticsearch://es.internal:9200?tls=verify&api_key=VnVhQ2ZHY0JDZGJrUW…
+```
+
+**TLS** has three modes:
+
+- `disable`, the default, which is HTTP
+- `require`, which is HTTPS without verifying the server's certificate
+- `verify`, which is HTTPS with the certificate verified
+
+Elasticsearch 8 and later serve HTTPS from the first start, with a certificate from their own CA. Choose `verify` once your machine trusts that CA, and `require` until then. A cluster can also be reached through an [SSH tunnel](/docs/ssh).
+
+dbSelect asks the cluster which it is when it connects. So a cluster saved as Elasticsearch that is OpenSearch opens as [OpenSearch](/docs/opensearch), and the other way round. A login without the cluster's `monitor` privilege connects too, without the server's version.
+
+**Read-only** holds on every Elasticsearch connection, since its SQL has no statement that writes.
+
+## In the SQL editor
+
+The editor highlights and completes Elasticsearch's SQL: its functions, its types, and the cluster's indices and fields.
+
+A statement ends at a semicolon. A semicolon doesn't end one inside a string, a name in double quotes or backticks, a `--` comment, or a nested `/* */` comment.
+
+Each statement is a separate request, so nothing one statement does reaches the next. Elasticsearch holds no transaction, and the toolbar shows no **Commit** or **Rollback**.
+
+dbSelect reads a result 1,000 rows at a time, to its end, so its row count is exact. **Cancel** closes the statement's request, which cancels its task on the server.
+
+Elasticsearch's SQL refuses a field that holds several values in a document, unless told to take the first. dbSelect tells it to, so a query shows the first value. A table's rows show them all.
+
+If Elasticsearch refuses a statement, the editor marks where its parser or verifier reports the error.
+
+**Explain** shows the [plan](/docs/sql-editor#see-a-query-s-plan) Elasticsearch runs, its executable plan, as a tree of its operators. Each search names its index. It shows the query, sort, fields, and aggregations as `_sql/translate` writes them.
+
+Elasticsearch reports no estimates or costs. It plans a statement without running it, so **Explain** offers no **Explain analyze**. **Raw plan** shows the plan as Elasticsearch printed it.
+
+Values are shown as Elasticsearch's SQL writes them:
+
+| Type                    | Shown as                          |
+| ----------------------- | --------------------------------- |
+| `date`                  | `2026-11-26T10:00:00.000Z`        |
+| `long`, `unsigned_long` | every digit                       |
+| `geo_point`             | WKT, such as `POINT (-0.12 51.5)` |
+| `binary`                | base64                            |
+
+## Tables
+
+The cluster is one schema, named for the cluster. Each open index, alias, and data stream in it is a table.
+
+Hidden and system indices are left out, such as a data stream's backing indices and `.kibana`.
+
+A table's columns are the fields Elasticsearch's SQL selects. An object's fields appear by their dotted names, such as `address.city`.
+
+A `nested` field and a field's multi-fields are left out, as `SELECT *` leaves them out. The **Structure** tab names each field's multi-fields. Its definition is the request that makes it: an index's mapping as `PUT /<index>` accepts it, an alias's `POST /_aliases`, or a data stream's `PUT /_data_stream/<name>`.
+
+A page of rows shows each document as Elasticsearch stores its fields. A field of several values shows as their JSON list, such as `["math","code"]`.
+
+Each page holds **Rows per page** rows ([General](/docs/settings#general)), and you can page as far as you like. Past 10,000 rows, Elasticsearch's deepest page by an offset, dbSelect reads on with `search_after` in a point in time. A table's row count is exact.
+
+A filter matches text without minding case. On a `text` field it matches the field's `keyword` multi-field, since Elasticsearch's SQL matches no pattern against analyzed text. Elasticsearch refuses a filter on a `text` field without one.
+
+dbSelect doesn't change an index, so **Insert**, **Delete**, and **Import** are off. So are a cell's edit and structure changes, each saying why. Write documents with Kibana, the REST API, or a client library.
+
+## Server
+
+**Server activity**, in the connection menu under the connection's name, lists the cluster's running SQL statements and searches.
+
+They come from the task API, each named by its task's id. A REST client keeps no session, so there's no idle connection to list. A statement this connection is running is marked **yours** and shown by its SQL.
+
+**Cancel** cancels a task, which Elasticsearch stops at its next check. Listing tasks needs the cluster's `monitor` privilege, and cancelling them needs `manage`.
+
+## AI clients
+
+An AI client's access to an Elasticsearch connection can be **Off**, **Read-only**, or **Read and write**.
+
+The last two work the same, since Elasticsearch's SQL has no statement that writes, so a write is refused either way. A chart's statement runs the same way.
+
+dbSelect never hands the password or the API key to an AI client, which reaches the cluster only through the SQL dbSelect sends.
+
+To narrow what an AI client reads, give its connection, or its [AI login](/docs/ai-clients#a-login-of-its-own), a user or an API key with a role that reads only those indices. Make the role in Kibana or with the security API.
+
+## Capabilities
+
+What dbSelect does on Elasticsearch, with a note when support is partial or differs. [Capabilities](/docs/capabilities) shows every database side by side.
+
+<CapabilityTable only="elasticsearch" />

@@ -1,0 +1,198 @@
+edition = "2024";
+
+package dbselect.v1;
+
+import "dbselect/license/v1/license.proto";
+import "dbselect/v1/connection.proto";
+import "dbselect/v1/settings.proto";
+
+// ConfigService edits the config file: its saved connections, its settings, and its export and import.
+service ConfigService {
+  // ListSavedConnections returns every entry without its password or its URL.
+  rpc ListSavedConnections(ListSavedConnectionsRequest) returns (ListSavedConnectionsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // GetSavedConnection returns the whole entry, its password and URL included, for a form to edit. A password the
+  // keyring would not give is left out, with why. A password command is returned as written and is not run.
+  rpc GetSavedConnection(GetSavedConnectionRequest) returns (GetSavedConnectionResponse);
+  // CreateSavedConnection adds an entry (AIP-133).
+  rpc CreateSavedConnection(CreateSavedConnectionRequest) returns (CreateSavedConnectionResponse);
+  // UpdateSavedConnection replaces the entry called name; a connection of another name renames it.
+  rpc UpdateSavedConnection(UpdateSavedConnectionRequest) returns (UpdateSavedConnectionResponse);
+  // DeleteSavedConnection removes the entry called name (AIP-135).
+  rpc DeleteSavedConnection(DeleteSavedConnectionRequest) returns (DeleteSavedConnectionResponse);
+  // GetSettings returns every setting, with its default and what the running server reports (AIP-131).
+  rpc GetSettings(GetSettingsRequest) returns (GetSettingsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // UpdateSettings replaces every setting.
+  rpc UpdateSettings(UpdateSettingsRequest) returns (UpdateSettingsResponse);
+  // ExportConfig writes the chosen parts of the config file as a config file.
+  rpc ExportConfig(ExportConfigRequest) returns (ExportConfigResponse);
+  // PreviewImport reads a config file and reports what ImportConfig could take from it.
+  rpc PreviewImport(PreviewImportRequest) returns (PreviewImportResponse);
+  // ImportConfig takes the chosen parts of a config file into the app's.
+  rpc ImportConfig(ImportConfigRequest) returns (ImportConfigResponse);
+  // GetMcpToken returns the token an MCP client sends, AIP-131 on a singleton. A POST: its answer is a secret.
+  rpc GetMcpToken(GetMcpTokenRequest) returns (GetMcpTokenResponse);
+  // RegenerateMcpToken replaces the token, refusing every client that holds the old one (AIP-136).
+  rpc RegenerateMcpToken(RegenerateMcpTokenRequest) returns (RegenerateMcpTokenResponse);
+  // MovePasswordsToKeyring moves every password the config file holds into the keyring, all or none (AIP-136).
+  rpc MovePasswordsToKeyring(MovePasswordsToKeyringRequest) returns (MovePasswordsToKeyringResponse);
+}
+
+message ListSavedConnectionsRequest {}
+
+message ListSavedConnectionsResponse {
+  repeated SavedConnection connections = 1;
+}
+
+message GetSavedConnectionRequest {
+  string name = 1;
+}
+
+message GetSavedConnectionResponse {
+  SavedConnection connection = 1;
+  // secret_error is why the keyring did not give the entry's password, which connection then lacks.
+  string secret_error = 2;
+}
+
+message CreateSavedConnectionRequest {
+  SavedConnection connection = 1;
+}
+
+message CreateSavedConnectionResponse {
+  // connection is the entry as ListSavedConnections returns it.
+  SavedConnection connection = 1;
+}
+
+message UpdateSavedConnectionRequest {
+  // name is the entry's name before the update.
+  string name = 1;
+  SavedConnection connection = 2;
+}
+
+message UpdateSavedConnectionResponse {
+  SavedConnection connection = 1;
+}
+
+message DeleteSavedConnectionRequest {
+  string name = 1;
+}
+
+message DeleteSavedConnectionResponse {}
+
+message GetSettingsRequest {}
+
+message GetSettingsResponse {
+  Settings settings = 1;
+  // defaults is what each setting is when the config file does not name it.
+  Settings defaults = 2;
+  // restart_required reports a saved setting the running server has not taken up.
+  bool restart_required = 3;
+  // config_path is the config file on the app's machine.
+  string config_path = 4;
+  // mcp_command is the command, then its arguments, that an AI client on the app's machine starts to reach it over
+  // stdio.
+  repeated string mcp_command = 5;
+  // mcp_url is the MCP server's address, set while it serves.
+  string mcp_url = 6;
+  // mcp_error is why the MCP server, turned on, does not serve.
+  string mcp_error = 7;
+  // keyring_available reports a keyring on the app's machine that a saved connection's password can go to.
+  bool keyring_available = 8;
+  // keyring_error is why there is none.
+  string keyring_error = 9;
+  // file_password_count counts the saved connections whose password is in the config file.
+  uint32 file_password_count = 10;
+}
+
+message UpdateSettingsRequest {
+  Settings settings = 1;
+}
+
+message UpdateSettingsResponse {
+  Settings settings = 1;
+  bool restart_required = 2;
+  string mcp_url = 3;
+  string mcp_error = 4;
+}
+
+message ExportConfigRequest {
+  // connections names the saved connections to export.
+  repeated string connections = 1;
+  // secrets keeps connection passwords, the passwords in connection URLs, AI logins' passwords, and the SSH
+  // tunnel's key passphrase or password. A password command is kept either way, as written: it is not run, and
+  // what it prints is never exported.
+  bool secrets = 2;
+  bool license_key = 3;
+  // settings writes every setting, a default included.
+  bool settings = 4;
+  // charts writes the saved charts and dashboards of the connections exported.
+  bool charts = 5;
+  // saved_queries writes the saved queries of the connections exported, and those of every connection.
+  bool saved_queries = 6;
+}
+
+message ExportConfigResponse {
+  // json is a config file.
+  string json = 1;
+}
+
+message PreviewImportRequest {
+  string json = 1;
+}
+
+message PreviewImportResponse {
+  // connections are the file's, as ListSavedConnections returns them.
+  repeated SavedConnection connections = 1;
+  // conflicts names the file's connections that a saved connection already has the name of.
+  repeated string conflicts = 2;
+  // license is set when the file holds a license key this build verifies.
+  dbselect.license.v1.License license = 3;
+  // settings reports that the file names at least one setting.
+  bool settings = 4;
+  // chart_count counts the file's charts.
+  uint32 chart_count = 5;
+  // dashboard_count counts the file's dashboards, imported with its charts.
+  uint32 dashboard_count = 6;
+  // saved_query_count counts the file's saved queries.
+  uint32 saved_query_count = 7;
+}
+
+message ImportConfigRequest {
+  string json = 1;
+  // connections names the file's connections to save; one that is a conflict replaces the saved connection.
+  repeated string connections = 2;
+  bool license_key = 3;
+  // settings overlays the settings the file names onto the app's.
+  bool settings = 4;
+  // charts saves the file's charts and dashboards whose connection is saved once the import is done. One with
+  // the id of a saved chart or dashboard replaces it; a dashboard's tile of a chart not saved then is dropped.
+  bool charts = 5;
+  // saved_queries saves the file's saved queries whose connection is saved once the import is done, and those of
+  // every connection. One with the id of a saved query replaces it.
+  bool saved_queries = 6;
+}
+
+message ImportConfigResponse {}
+
+message GetMcpTokenRequest {}
+
+message GetMcpTokenResponse {
+  // token is empty until the MCP server is first turned on.
+  string token = 1;
+}
+
+message RegenerateMcpTokenRequest {}
+
+message RegenerateMcpTokenResponse {
+  string token = 1;
+}
+
+message MovePasswordsToKeyringRequest {}
+
+message MovePasswordsToKeyringResponse {
+  // moved_count counts the saved connections whose password left the config file.
+  uint32 moved_count = 1;
+}

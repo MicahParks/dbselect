@@ -1,0 +1,15 @@
+edition = "2024";
+
+package dbselect.v1;
+
+// SavedQuery is a query saved from the SQL editor, kept in the config file and opened into a query tab.
+message SavedQuery {
+  // id is given by the server. Output only.
+  string id = 1;
+  // name is required and holds no control character.
+  string name = 2;
+  // connection names the saved connection it belongs to; empty offers it on every connection.
+  string connection = 3;
+  // sql is required: one statement or several, as typed.
+  string sql = 4;
+}

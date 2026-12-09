@@ -1,0 +1,419 @@
+import "@awesome.me/webawesome-pro/dist/components/button/button.js";
+import "@awesome.me/webawesome-pro/dist/components/input/input.js";
+import "@awesome.me/webawesome-pro/dist/components/option/option.js";
+import "@awesome.me/webawesome-pro/dist/components/select/select.js";
+import type WaSelect from "@awesome.me/webawesome-pro/dist/components/select/select.js";
+import { faFolderOpen } from "@fortawesome/sharp-solid-svg-icons/faFolderOpen";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import type { CSSProperties } from "react";
+
+import { Engine, type EngineTraits } from "~/gen/dbselect/v1/connection_pb";
+import { desktop, type FileKind } from "~/lib/desktop";
+import { engineText } from "~/lib/engine";
+import { typed } from "~/lib/events";
+import { AwsFields } from "./aws-fields";
+import { certifies, cloudTarget, keyed, kerberosOver, takesPassword, withPort } from "./draft";
+import type { FieldsProps } from "./field-group";
+import { KerberosFields } from "./kerberos-fields";
+import { TnsFields } from "./tns-fields";
+
+/** DOCS_COMMAND is the docs' section on writing a password command, with each password manager's. */
+const DOCS_COMMAND = "/docs/passwords#a-password-from-a-command";
+
+/** CommandDocs links to the docs' section on password commands, in a tab or a window of its own. */
+export function CommandDocs({ children }: { children: string }) {
+  return (
+    <a href={DOCS_COMMAND} target="_blank" rel="noreferrer">
+      {children}
+    </a>
+  );
+}
+
+/** ServerFields are a server's fields. With password off, a command prints the password and none is typed. */
+export function ServerFields({
+  draft,
+  set,
+  traits,
+  password,
+}: FieldsProps & { traits?: EngineTraits; password: boolean }) {
+  if (draft.engine === Engine.DYNAMODB) {
+    return <AwsFields draft={draft} set={set} traits={traits} password={password} />;
+  }
+  const words = engineText(draft.engine);
+  const protocols = traits?.protocols ?? [];
+  const oracle = draft.engine === Engine.ORACLE;
+  const certified = certifies(draft, traits) && draft.clientCertificate.trim() !== "";
+  const kerberos = kerberosOver(traits, draft.protocol);
+  return (
+    <div className="field-grid">
+      {protocols.length > 1 && (
+        <wa-select
+          label="Protocol"
+          value={draft.protocol || protocols[0]?.name}
+          style={{ gridColumn: "span 3" }}
+          onInput={(e) =>
+            set(withPort(draft, { protocol: String((e.target as WaSelect).value) }, traits))
+          }
+        >
+          {protocols.map((p) => (
+            <wa-option key={p.name} value={p.name}>
+              {p.label}
+            </wa-option>
+          ))}
+        </wa-select>
+      )}
+      {oracle && (
+        <wa-select
+          label="Connect by"
+          value={draft.tns ? "tns" : "host"}
+          style={{ gridColumn: "span 3" }}
+          onInput={(e) => set({ tns: (e.target as WaSelect).value === "tns" })}
+        >
+          <wa-option value="host">A host and a service</wa-option>
+          <wa-option value="tns">A TNS alias</wa-option>
+        </wa-select>
+      )}
+      {oracle && draft.tns ? (
+        <TnsFields draft={draft} set={set} />
+      ) : (
+        <>
+          <wa-input
+            label="Host"
+            value={draft.host}
+            style={{ gridColumn: "span 2" }}
+            onInput={(e) => {
+              const host = typed(e);
+              const cloud = draft.engine === Engine.ELASTICSEARCH ? cloudTarget(host) : null;
+              set(cloud ? { ...cloud, tlsMode: "verify" } : { host });
+            }}
+          >
+            {draft.engine === Engine.ELASTICSEARCH && (
+              <span slot="hint">
+                Or Elastic Cloud's Cloud ID, which fills the host, the port, and TLS.
+              </span>
+            )}
+          </wa-input>
+          <wa-input
+            label="Port"
+            type="number"
+            min={1}
+            max={65535}
+            value={draft.port}
+            onInput={(e) => set({ port: typed(e) })}
+          ></wa-input>
+          {words.database && (
+            <wa-input
+              label={words.database}
+              placeholder={words.databasePlaceholder}
+              value={draft.database}
+              style={{ gridColumn: "span 3" }}
+              onInput={(e) => set({ database: typed(e) })}
+            >
+              {words.databaseHint && <span slot="hint">{words.databaseHint}</span>}
+            </wa-input>
+          )}
+        </>
+      )}
+      {oracle && (
+        <wa-input
+          label="Wallet directory"
+          placeholder="~/wallets/prod"
+          value={draft.wallet}
+          className="mono-value"
+          style={{ gridColumn: "span 3" }}
+          onInput={(e) => set({ wallet: typed(e) })}
+        >
+          <span slot="hint">
+            An auto-login wallet: the directory holding its cwallet.sso, as an Autonomous Database's
+            wallet unzips. Over TCPS dbSelect presents its certificate and trusts the ones it holds.
+            It needs the TLS mode verify or require.
+          </span>
+        </wa-input>
+      )}
+      {(kerberos || traits?.jwt || traits?.apiKey) && (
+        <wa-select
+          label="Sign in with"
+          value={
+            draft.kerberos
+              ? "kerberos"
+              : draft.jwt
+                ? "jwt"
+                : keyed(draft, traits)
+                  ? "apiKey"
+                  : "password"
+          }
+          style={{ gridColumn: "span 3" }}
+          onInput={(e) => {
+            const by = (e.target as WaSelect).value;
+            set({ kerberos: by === "kerberos", jwt: by === "jwt", apiKey: by === "apiKey" });
+          }}
+        >
+          <wa-option value="password">A user and a password</wa-option>
+          {traits?.jwt && <wa-option value="jwt">A JWT</wa-option>}
+          {traits?.apiKey && <wa-option value="apiKey">An API key</wa-option>}
+          {kerberos && <wa-option value="kerberos">Kerberos</wa-option>}
+        </wa-select>
+      )}
+      {draft.kerberos && <KerberosFields draft={draft} set={set} traits={traits} />}
+      {!keyed(draft, traits) && (!draft.kerberos || traits?.kerberosUsername) && (
+        <UsernameField
+          draft={draft}
+          set={set}
+          certified={certified}
+          anonymous={traits?.apiKey ?? false}
+        />
+      )}
+      {password && takesPassword(draft) && (
+        <wa-input
+          label={
+            draft.jwt
+              ? "JWT"
+              : keyed(draft, traits)
+                ? "API key"
+                : draft.kerberos
+                  ? "Kerberos password"
+                  : "Password"
+          }
+          type="password"
+          password-toggle
+          autocomplete={
+            draft.jwt || draft.kerberos || keyed(draft, traits) ? "off" : "current-password"
+          }
+          value={draft.password}
+          style={{ gridColumn: "span 3" }}
+          onInput={(e) => set({ password: typed(e) })}
+        >
+          {keyed(draft, traits) && (
+            <span slot="hint">
+              Its encoded form, or its id and its key joined by a colon, as Kibana shows them.
+            </span>
+          )}
+          {draft.jwt && (
+            <span slot="hint">
+              Sent as a bearer token over TLS. A token that expires is best printed by a{" "}
+              <CommandDocs>command</CommandDocs> at each connect.
+            </span>
+          )}
+        </wa-input>
+      )}
+      {/* Keyed by the engine: the select keeps the label of its empty option as it first showed it. */}
+      <wa-select
+        key={draft.engine}
+        label={words.tlsLabel}
+        value={draft.tlsMode}
+        style={{ gridColumn: "span 3" }}
+        onInput={(e) =>
+          set(withPort(draft, { tlsMode: String((e.target as WaSelect).value) }, traits))
+        }
+      >
+        <wa-option value="">default ({words.tlsDefault})</wa-option>
+        {(traits?.tlsModes ?? []).map((mode) => (
+          <wa-option key={mode} value={mode}>
+            {mode}
+          </wa-option>
+        ))}
+        {oracle && draft.tns && (
+          <span slot="hint">
+            Picking an alias sets it: a TCPS alias takes verify, or require to skip checking the
+            server's certificate.
+          </span>
+        )}
+      </wa-select>
+      {certifies(draft, traits) && <ClientCertificateFields draft={draft} set={set} />}
+    </div>
+  );
+}
+
+/**
+ * UsernameField is the server's user: the principal's name by default under Kerberos, and optional where a JWT or a
+ * client certificate with no password names one the server maps.
+ */
+function UsernameField({
+  draft,
+  set,
+  certified,
+  anonymous,
+}: FieldsProps & { certified: boolean; anonymous: boolean }) {
+  const mapped = draft.jwt || (certified && !draft.kerberos);
+  const words = engineText(draft.engine);
+  return (
+    <wa-input
+      label="Username"
+      autocomplete={draft.kerberos || draft.jwt ? "off" : "username"}
+      placeholder={
+        draft.kerberos
+          ? draft.kerberosPrincipal.split("@")[0] || "the principal's"
+          : draft.jwt
+            ? "the token's subject"
+            : words.usernamePlaceholder
+      }
+      value={draft.username}
+      style={{ gridColumn: "span 3" }}
+      onInput={(e) => set({ username: typed(e) })}
+    >
+      {draft.engine === Engine.MONGODB && (
+        <span slot="hint">
+          Empty connects without signing in, to a server that has no access control.
+        </span>
+      )}
+      {anonymous && (
+        <span slot="hint">
+          Empty, with no password, signs in as no one, as a cluster without security takes.
+        </span>
+      )}
+      {draft.kerberos && (
+        <span slot="hint">
+          Empty signs in as the principal's name without its realm. Name another user where the
+          server maps the principal to it.
+        </span>
+      )}
+      {mapped && (
+        <span slot="hint">
+          {draft.jwt
+            ? "Empty signs in as the user the server maps the token to."
+            : "With no password, empty signs in as the user the server maps the certificate to."}{" "}
+          A user named is the session's, which the server must let that user act as.
+        </span>
+      )}
+      {!draft.kerberos && !mapped && words.usernameHint && (
+        <span slot="hint">{words.usernameHint}</span>
+      )}
+    </wa-input>
+  );
+}
+
+/** ClientCertificateFields are a certificate presented under TLS and its key: PEM files on this machine. */
+function ClientCertificateFields({ draft, set }: FieldsProps) {
+  const files = [
+    {
+      field: "clientCertificate",
+      kind: "certificate",
+      label: "Client certificate",
+      placeholder: "~/certs/me.pem",
+      hint: "Optional. A PEM file: the certificate, then any intermediates.",
+    },
+    {
+      field: "clientKey",
+      kind: "key",
+      label: "Client key",
+      placeholder: "~/certs/me.key",
+      hint: "Its private key, a PEM file unencrypted.",
+    },
+  ] as const;
+  return files.map((f) => (
+    <FilePath
+      key={f.field}
+      kind={f.kind}
+      label={f.label}
+      placeholder={f.placeholder}
+      hint={f.hint}
+      value={draft[f.field]}
+      style={{ gridColumn: "span 3" }}
+      onChange={(path) => set({ [f.field]: path })}
+    />
+  ));
+}
+
+/** FilePath is a file's path on this machine: typed, or in the desktop app picked in the OS's own dialog. */
+function FilePath({
+  kind,
+  label,
+  placeholder,
+  hint,
+  value,
+  style,
+  onChange,
+}: {
+  kind: FileKind;
+  label: string;
+  placeholder: string;
+  hint?: string;
+  value: string;
+  style?: CSSProperties;
+  onChange: (path: string) => void;
+}) {
+  const browse = async () => {
+    const chosen = await desktop()?.pickFile(kind);
+    if (chosen) {
+      onChange(chosen);
+    }
+  };
+  return (
+    <div className="file-field" style={style}>
+      <wa-input
+        label={label}
+        placeholder={placeholder}
+        value={value}
+        className="mono-value"
+        onInput={(e) => onChange(typed(e))}
+      >
+        {hint && <span slot="hint">{hint}</span>}
+      </wa-input>
+      {desktop()?.pickFile && (
+        <wa-button appearance="outlined" onClick={() => void browse()}>
+          <FontAwesomeIcon icon={faFolderOpen} /> Browse…
+        </wa-button>
+      )}
+    </div>
+  );
+}
+
+/** FileField is a database that is a file: its path, on the machine dbSelect runs on. */
+export function FileField({ draft, set }: FieldsProps) {
+  return (
+    <div className="wa-stack wa-gap-xs">
+      <FilePath
+        kind="database"
+        label="Database file"
+        placeholder="~/data/app.db"
+        value={draft.file}
+        onChange={(file) => set({ file })}
+      />
+      <span className="text-quiet" style={{ fontSize: "var(--wa-font-size-s)" }}>
+        A path on this machine, to a file that exists.
+      </span>
+    </div>
+  );
+}
+
+/** UrlField is a connection URL. With password off, a command prints the whole URL and this one holds no password. */
+export function UrlField({ draft, set, password }: FieldsProps & { password: boolean }) {
+  const words = engineText(draft.engine);
+  return (
+    <wa-input
+      label="Connection URL"
+      placeholder={password ? words.urlExample : words.urlExample.replace(":password@", "@")}
+      value={draft.url}
+      className="mono-value"
+      onInput={(e) => set({ url: typed(e) })}
+    >
+      <span slot="hint">
+        {words.urlHint} A scheme that names another database connects to that one instead.
+      </span>
+    </wa-input>
+  );
+}
+
+/** CommandField is the command that prints the password, as one line. */
+export function CommandField({ draft, set }: FieldsProps) {
+  return (
+    <wa-input
+      label="Command"
+      placeholder="op read op://Prod/db/password"
+      value={draft.passwordCommand}
+      className="mono-value"
+      autocomplete="off"
+      spellcheck={false}
+      onInput={(e) => set({ passwordCommand: typed(e) })}
+    >
+      <span slot="hint">
+        One line, run as it is: no shell reads it, so <code>$VAR</code>, <code>~</code>, and{" "}
+        <code>|</code> do nothing, and a part that holds a space goes in quotes.{" "}
+        {draft.source === "url"
+          ? "It prints the whole connection URL, password included, on its first line: enter the URL above without its password."
+          : "It prints the password on its first line."}{" "}
+        <CommandDocs>The command for 1Password, Bitwarden, and pass</CommandDocs>
+      </span>
+    </wa-input>
+  );
+}

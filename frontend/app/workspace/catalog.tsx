@@ -1,0 +1,340 @@
+import "@awesome.me/webawesome-pro/dist/components/button/button.js";
+import "@awesome.me/webawesome-pro/dist/components/input/input.js";
+import "@awesome.me/webawesome-pro/dist/components/skeleton/skeleton.js";
+import "@awesome.me/webawesome-pro/dist/components/dropdown-item/dropdown-item.js";
+import "@awesome.me/webawesome-pro/dist/components/dropdown/dropdown.js";
+import "@awesome.me/webawesome-pro/dist/components/tooltip/tooltip.js";
+import "@awesome.me/webawesome-pro/dist/components/tree-item/tree-item.js";
+import "@awesome.me/webawesome-pro/dist/components/tree/tree.js";
+import type WaTreeItem from "@awesome.me/webawesome-pro/dist/components/tree-item/tree-item.js";
+import { faArrowsRotate } from "@fortawesome/sharp-solid-svg-icons/faArrowsRotate";
+import { faBox } from "@fortawesome/sharp-solid-svg-icons/faBox";
+import { faEye } from "@fortawesome/sharp-solid-svg-icons/faEye";
+import { faFunction } from "@fortawesome/sharp-solid-svg-icons/faFunction";
+import { faLayerGroup } from "@fortawesome/sharp-solid-svg-icons/faLayerGroup";
+import { faListOl } from "@fortawesome/sharp-solid-svg-icons/faListOl";
+import { faMagnifyingGlass } from "@fortawesome/sharp-solid-svg-icons/faMagnifyingGlass";
+import { faPlug } from "@fortawesome/sharp-solid-svg-icons/faPlug";
+import { faPlus } from "@fortawesome/sharp-solid-svg-icons/faPlus";
+import { faShapes } from "@fortawesome/sharp-solid-svg-icons/faShapes";
+import { faSliders } from "@fortawesome/sharp-solid-svg-icons/faSliders";
+import { faTable } from "@fortawesome/sharp-solid-svg-icons/faTable";
+import { faTableColumns } from "@fortawesome/sharp-solid-svg-icons/faTableColumns";
+import type { IconDefinition } from "@fortawesome/fontawesome-svg-core";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { useQuery } from "@tanstack/react-query";
+import { type ReactNode, startTransition, useMemo, useState } from "react";
+import { useNavigate, useParams } from "react-router";
+
+import { ErrorCallout } from "~/components/error-callout";
+import { type Package, RelationKind, type Routine } from "~/gen/dbselect/v1/catalog_pb";
+import { Capability } from "~/gen/dbselect/v1/connection_pb";
+import { can, lacks } from "~/lib/engine";
+import { typed } from "~/lib/events";
+import { catalogQuery, invalidateCatalog } from "~/lib/session";
+import { NewTableDialog } from "~/table/new-table";
+import { filterSchemas, schemaSize } from "./catalog-filter";
+import { useWorkspace } from "./context";
+import { tabHref } from "./store";
+
+/** relationIcons is the icon of each kind of relation, in the catalog and at the head of its tab. */
+export const relationIcons = {
+  [RelationKind.TABLE]: faTable,
+  [RelationKind.PARTITIONED_TABLE]: faTableColumns,
+  [RelationKind.VIEW]: faEye,
+  [RelationKind.MATERIALIZED_VIEW]: faLayerGroup,
+  [RelationKind.FOREIGN_TABLE]: faPlug,
+  [RelationKind.UNSPECIFIED]: faTable,
+};
+
+export function Catalog() {
+  const { connection, store } = useWorkspace();
+  const navigate = useNavigate();
+  const params = useParams<{ schema?: string; name?: string }>();
+  const [filter, setFilter] = useState("");
+  const [includeSystem, setIncludeSystem] = useState(false);
+  const catalog = useQuery(catalogQuery(connection.id, includeSystem));
+  const [creating, setCreating] = useState(false);
+  const createReason = lacks(connection, Capability.CREATE_TABLE);
+  // A sequence opens in a tab of its own where the connection reads and changes one.
+  const sequences = can(connection, Capability.ALTER_SEQUENCES);
+  // Where a table can be made: the schemas that are not the system's, the connection's own first.
+  const creatable = (catalog.data?.schemas ?? [])
+    .filter((s) => !s.system)
+    .map((s) => s.name)
+    .sort(
+      (a, b) => Number(b === connection.defaultSchema) - Number(a === connection.defaultSchema),
+    );
+
+  const needle = filter.trim().toLowerCase();
+  const schemas = useMemo(
+    () => filterSchemas(catalog.data?.schemas ?? [], needle),
+    [catalog.data, needle],
+  );
+
+  const onSelect = (event: Event) => {
+    const item = (event as CustomEvent<{ selection: WaTreeItem[] }>).detail.selection[0];
+    const schema = item?.dataset.schema;
+    const name = item?.dataset.name;
+    const sequence = item?.dataset.sequence;
+    if (schema && name) {
+      void navigate(tabHref(connection.id, store.openTable(schema, name)));
+    } else if (schema && sequence) {
+      void navigate(tabHref(connection.id, store.openSequence(schema, sequence)));
+    }
+  };
+
+  return (
+    <>
+      <div className="sidebar-tools">
+        <wa-input
+          className="catalog-filter label-hidden"
+          size="s"
+          label="Filter"
+          placeholder="Filter…"
+          type="search"
+          value={filter}
+          onInput={(e) => setFilter(typed(e))}
+          with-clear
+        >
+          <span slot="start">
+            <FontAwesomeIcon icon={faMagnifyingGlass} />
+          </span>
+        </wa-input>
+        {!connection.readOnly && (
+          <>
+            <wa-button
+              id="new-table"
+              size="s"
+              appearance="plain"
+              disabled={creatable.length === 0 || createReason !== ""}
+              onClick={() => setCreating(true)}
+            >
+              <FontAwesomeIcon icon={faPlus} />
+              <span className="wa-visually-hidden">New table</span>
+            </wa-button>
+            <wa-tooltip for="new-table">{createReason || "New table"}</wa-tooltip>
+          </>
+        )}
+        <wa-dropdown
+          placement="bottom-end"
+          onwa-select={(e) => {
+            const item = (e as CustomEvent<{ item: { value: string; checked: boolean } }>).detail
+              .item;
+            if (item.value === "system") {
+              setIncludeSystem(item.checked);
+            } else if (item.value === "refresh") {
+              void invalidateCatalog(connection.id);
+            }
+          }}
+        >
+          <wa-button
+            slot="trigger"
+            id="catalog-options"
+            size="s"
+            appearance="plain"
+            loading={catalog.isFetching}
+          >
+            <FontAwesomeIcon icon={faSliders} />
+            <span className="wa-visually-hidden">Catalog options</span>
+          </wa-button>
+          <wa-dropdown-item value="refresh">
+            <FontAwesomeIcon slot="icon" icon={faArrowsRotate} fixedWidth />
+            Refresh
+          </wa-dropdown-item>
+          <wa-dropdown-item value="system" type="checkbox" checked={includeSystem}>
+            System schemas
+          </wa-dropdown-item>
+        </wa-dropdown>
+        <wa-tooltip for="catalog-options">Catalog options</wa-tooltip>
+        <NewTableDialog
+          open={creating}
+          schemas={creatable}
+          onClose={() => setCreating(false)}
+          onCreated={(schema, name) =>
+            void navigate(tabHref(connection.id, store.openTable(schema, name)))
+          }
+        />
+      </div>
+      <div className="sidebar-scroll">
+        <nav className="catalog" aria-label="Database catalog">
+          {catalog.isPending && (
+            <div className="wa-stack wa-gap-s" style={{ padding: "var(--wa-space-s)" }}>
+              <wa-skeleton effect="sheen"></wa-skeleton>
+              <wa-skeleton effect="sheen"></wa-skeleton>
+              <wa-skeleton effect="sheen"></wa-skeleton>
+            </div>
+          )}
+          {catalog.error && <ErrorCallout title="Catalog unavailable" error={catalog.error} />}
+          {catalog.isSuccess && schemas.length === 0 && (
+            <p className="text-quiet" style={{ padding: "var(--wa-space-s)" }}>
+              {needle ? "Nothing matches." : "No schemas to show."}
+            </p>
+          )}
+          {schemas.length > 0 && (
+            <wa-tree
+              selection="leaf"
+              onwa-selection-change={onSelect}
+              style={{ "--indent-guide-width": "1px" }}
+            >
+              {schemas.map((schema) => (
+                <Branch
+                  key={schema.name}
+                  label={<span className="catalog-schema">{schema.name}</span>}
+                  count={schema.relations.length}
+                  expanded={needle !== "" || schemas.length === 1 || schema.name === "public"}
+                  empty={schemaSize(schema) === 0}
+                >
+                  {schema.relations.map((rel) => (
+                    <wa-tree-item
+                      key={rel.name}
+                      data-schema={schema.name}
+                      data-name={rel.name}
+                      selected={params.schema === schema.name && params.name === rel.name}
+                      title={rel.comment || undefined}
+                    >
+                      <FontAwesomeIcon
+                        icon={relationIcons[rel.kind]}
+                        className="catalog-icon"
+                        fixedWidth
+                      />
+                      <span className="catalog-item truncate">{rel.name}</span>
+                    </wa-tree-item>
+                  ))}
+                  {schema.routines.length > 0 && (
+                    <Branch
+                      label={<GroupLabel icon={faFunction}>Functions</GroupLabel>}
+                      count={schema.routines.length}
+                      expanded={needle !== ""}
+                    >
+                      {schema.routines.map((fn, i) => (
+                        <RoutineItem key={`${fn.name}-${i}`} routine={fn} />
+                      ))}
+                    </Branch>
+                  )}
+                  {schema.packages.length > 0 && (
+                    <Branch
+                      label={<GroupLabel icon={faBox}>Packages</GroupLabel>}
+                      count={schema.packages.length}
+                      expanded={needle !== ""}
+                    >
+                      {schema.packages.map((pkg) => (
+                        <Branch
+                          key={pkg.name}
+                          label={<PackageLabel pkg={pkg} />}
+                          count={pkg.routines.length}
+                          expanded={needle !== ""}
+                          empty={pkg.routines.length === 0}
+                        >
+                          {pkg.routines.map((fn, i) => (
+                            <RoutineItem key={`${fn.name}-${i}`} routine={fn} />
+                          ))}
+                        </Branch>
+                      ))}
+                    </Branch>
+                  )}
+                  {schema.sequences.length > 0 && (
+                    <Branch
+                      label={<GroupLabel icon={faListOl}>Sequences</GroupLabel>}
+                      count={schema.sequences.length}
+                      expanded={needle !== ""}
+                    >
+                      {schema.sequences.map((seq) => (
+                        <wa-tree-item
+                          key={seq.name}
+                          title={seq.dataType}
+                          data-schema={sequences ? schema.name : undefined}
+                          data-sequence={sequences ? seq.name : undefined}
+                          selected={
+                            params.schema === schema.name && params.name === seq.name && sequences
+                          }
+                        >
+                          <span className="catalog-item truncate mono">{seq.name}</span>
+                        </wa-tree-item>
+                      ))}
+                    </Branch>
+                  )}
+                  {schema.enumTypes.length > 0 && (
+                    <Branch
+                      label={<GroupLabel icon={faShapes}>Enum types</GroupLabel>}
+                      count={schema.enumTypes.length}
+                      expanded={needle !== ""}
+                    >
+                      {schema.enumTypes.map((en) => (
+                        <wa-tree-item key={en.name} title={en.labels.join(", ")}>
+                          <span className="catalog-item truncate mono">{en.name}</span>
+                        </wa-tree-item>
+                      ))}
+                    </Branch>
+                  )}
+                </Branch>
+              ))}
+            </wa-tree>
+          )}
+        </nav>
+      </div>
+    </>
+  );
+}
+
+// A branch draws its items once first expanded, in a transition so its spinner shows: pg_catalog holds thousands.
+function Branch({
+  label,
+  count,
+  expanded,
+  empty = false,
+  children,
+}: {
+  label: ReactNode;
+  count: number;
+  expanded: boolean;
+  empty?: boolean;
+  children: ReactNode;
+}) {
+  const [drawn, setDrawn] = useState(expanded);
+  return (
+    <wa-tree-item
+      expanded={expanded}
+      lazy={!drawn && !empty}
+      onwa-lazy-load={(e) => {
+        if (e.target === e.currentTarget) startTransition(() => setDrawn(true));
+      }}
+    >
+      {label}
+      <span className="catalog-count">{count}</span>
+      {drawn && children}
+    </wa-tree-item>
+  );
+}
+
+function RoutineItem({ routine }: { routine: Routine }) {
+  return (
+    <wa-tree-item
+      title={`${routine.name}(${routine.arguments})${routine.returnType ? " → " + routine.returnType : ""}`}
+    >
+      <span className="catalog-item truncate mono">
+        {routine.name}
+        <span className="text-quiet">({routine.arguments})</span>
+      </span>
+    </wa-tree-item>
+  );
+}
+
+function PackageLabel({ pkg }: { pkg: Package }) {
+  const status = `${pkg.hasBody ? "Spec and body" : "Spec, no body"}${pkg.valid ? "" : ", invalid"}`;
+  return (
+    <span className="catalog-item truncate mono" title={status}>
+      {pkg.name}
+      {!pkg.valid && <span className="text-quiet"> invalid</span>}
+    </span>
+  );
+}
+
+function GroupLabel({ icon, children }: { icon: IconDefinition; children: ReactNode }) {
+  return (
+    <>
+      <FontAwesomeIcon icon={icon} className="catalog-icon" fixedWidth />
+      <span className="catalog-group">{children}</span>
+    </>
+  );
+}

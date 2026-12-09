@@ -1,0 +1,74 @@
+package sqlserver
+
+import (
+	"testing"
+
+	"github.com/MicahParks/dbselect/internal/engine/enginetest"
+)
+
+func TestCompare(t *testing.T) { eachServer(t, testCompare) }
+
+func testCompare(t *testing.T, _, url string) {
+	db := openAs(t, url, "dbselect")
+	comment := func(value, column string) string {
+		statement := "EXEC sys.sp_addextendedproperty @name = N'MS_Description', @value = N'" + value +
+			"', @level0type = N'SCHEMA', @level0name = N'{schema}', @level1type = N'TABLE', @level1name = N'cmp_t'"
+		if column != "" {
+			statement += ", @level2type = N'COLUMN', @level2name = N'" + column + "'"
+		}
+		return statement
+	}
+	enginetest.CompareSuite(t, enginetest.Comparing{
+		Source:       db,
+		Target:       db,
+		SourceSchema: "dbselect_cmp_a",
+		TargetSchema: "dbselect_cmp_b",
+		Comments:     true,
+		Sequences:    true,
+		Drop: []string{
+			"DROP VIEW IF EXISTS {schema}.cmp_v", "DROP VIEW IF EXISTS {schema}.cmp_new_v", "DROP VIEW IF EXISTS {schema}.cmp_old_v",
+			"DROP TABLE IF EXISTS {schema}.cmp_new", "DROP TABLE IF EXISTS {schema}.cmp_t", "DROP TABLE IF EXISTS {schema}.cmp_old",
+			"DROP TABLE IF EXISTS {schema}.cmp_parent",
+			"DROP SEQUENCE IF EXISTS {schema}.cmp_seq", "DROP SEQUENCE IF EXISTS {schema}.cmp_new_seq", "DROP SEQUENCE IF EXISTS {schema}.cmp_old_seq",
+			"DROP SCHEMA IF EXISTS {schema}",
+		},
+		Setup: []string{
+			"CREATE SCHEMA {schema}",
+			"CREATE TABLE {schema}.cmp_parent (id int PRIMARY KEY, code varchar(20) NOT NULL)",
+			"CREATE SEQUENCE {schema}.cmp_seq AS bigint START WITH 1 INCREMENT BY 1",
+		},
+		SourceOnly: []string{
+			`CREATE TABLE {schema}.cmp_t (id int PRIMARY KEY, parent_id int, qty bigint DEFAULT 0, note varchar(40) DEFAULT 'n',
+				kind varchar(10) NOT NULL, added varchar(20),
+				CONSTRAINT cmp_t_parent_fk FOREIGN KEY (parent_id) REFERENCES {schema}.cmp_parent (id) ON DELETE CASCADE,
+				CONSTRAINT cmp_t_qty_check CHECK (qty >= 0))`,
+			"CREATE INDEX cmp_t_note_index ON {schema}.cmp_t (note)",
+			"CREATE INDEX cmp_t_qty_idx ON {schema}.cmp_t (qty)",
+			// SQL Server indexes no expression: a filtered index the editor cannot make either.
+			"CREATE INDEX cmp_t_expr_idx ON {schema}.cmp_t (note) WHERE note IS NOT NULL",
+			"CREATE TRIGGER {schema}.cmp_trg ON {schema}.cmp_t AFTER INSERT, UPDATE AS SET NOCOUNT ON",
+			comment("compared", ""),
+			comment("the note", "note"),
+			"CREATE VIEW {schema}.cmp_v AS SELECT id, note FROM {schema}.cmp_t WHERE note IS NOT NULL",
+			`CREATE TABLE {schema}.cmp_new (id int IDENTITY PRIMARY KEY, label varchar(30) NOT NULL DEFAULT 'x', parent_id int,
+				CONSTRAINT cmp_new_label_key UNIQUE (label), CONSTRAINT cmp_new_label_check CHECK (len(label) > 0),
+				CONSTRAINT cmp_new_parent_fk FOREIGN KEY (parent_id) REFERENCES {schema}.cmp_parent (id))`,
+			"CREATE INDEX cmp_new_parent_idx ON {schema}.cmp_new (parent_id)",
+			"CREATE VIEW {schema}.cmp_new_v AS SELECT id, label FROM {schema}.cmp_new",
+			"ALTER SEQUENCE {schema}.cmp_seq INCREMENT BY 5",
+			"CREATE SEQUENCE {schema}.cmp_new_seq AS int START WITH 1 INCREMENT BY 1 CACHE 10",
+		},
+		TargetOnly: []string{
+			`CREATE TABLE {schema}.cmp_t (id int PRIMARY KEY, parent_id int, qty int DEFAULT 0, note varchar(40), kind varchar(10), gone int,
+				CONSTRAINT cmp_t_parent_fk FOREIGN KEY (parent_id) REFERENCES {schema}.cmp_parent (id),
+				CONSTRAINT cmp_t_qty_check CHECK (qty > 0))`,
+			"CREATE INDEX cmp_t_note_idx ON {schema}.cmp_t (note)",
+			"CREATE INDEX cmp_t_gone_idx ON {schema}.cmp_t (gone)",
+			"CREATE TRIGGER {schema}.cmp_trg ON {schema}.cmp_t AFTER INSERT AS SET NOCOUNT ON",
+			"CREATE VIEW {schema}.cmp_v AS SELECT id, note FROM {schema}.cmp_t",
+			"CREATE TABLE {schema}.cmp_old (id int)",
+			"CREATE VIEW {schema}.cmp_old_v AS SELECT id FROM {schema}.cmp_old",
+			"CREATE SEQUENCE {schema}.cmp_old_seq AS bigint START WITH 1 INCREMENT BY 1",
+		},
+	})
+}

@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Support, billing, or a license
+    url: https://dbselect.app/support
+    about: Questions about using dbSelect, buying a license, or a license key.
+  - name: A security vulnerability
+    url: https://github.com/MicahParks/dbselect/security/advisories/new
+    about: Report it privately, never in a public issue.

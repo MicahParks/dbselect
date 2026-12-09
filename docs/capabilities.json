@@ -1,0 +1,2633 @@
+{
+  "features": [
+    {
+      "id": "file",
+      "group": "Connect",
+      "label": "A database file on the app's machine",
+      "core": false
+    },
+    {
+      "id": "ssh",
+      "group": "Connect",
+      "label": "SSH tunnel",
+      "core": false
+    },
+    {
+      "id": "tls",
+      "group": "Connect",
+      "label": "TLS",
+      "core": false
+    },
+    {
+      "id": "read_only_session",
+      "group": "Connect",
+      "label": "A read-only session the database enforces",
+      "core": false
+    },
+    {
+      "id": "other_databases",
+      "group": "Connect",
+      "label": "Switch to another database on the server",
+      "core": false
+    },
+    {
+      "id": "catalog",
+      "group": "Browse",
+      "label": "Schemas, tables, views, and their structure",
+      "core": true
+    },
+    {
+      "id": "browse",
+      "group": "Browse",
+      "label": "Rows, filtered, sorted, and counted",
+      "core": true
+    },
+    {
+      "id": "sql_editor",
+      "group": "Query",
+      "label": "SQL editor with completion",
+      "core": true
+    },
+    {
+      "id": "format",
+      "group": "Query",
+      "label": "Format SQL",
+      "core": false
+    },
+    {
+      "id": "transactions",
+      "group": "Query",
+      "label": "A query tab's transaction, with Commit and Rollback",
+      "core": false
+    },
+    {
+      "id": "explain",
+      "group": "Query",
+      "label": "Query plan as a tree",
+      "core": false
+    },
+    {
+      "id": "charts",
+      "group": "Query",
+      "label": "Charts of any result",
+      "core": true
+    },
+    {
+      "id": "edit",
+      "group": "Data",
+      "label": "Edit rows, staged and committed together",
+      "core": false
+    },
+    {
+      "id": "cascade_delete",
+      "group": "Data",
+      "label": "Delete a row with the rows that reference it",
+      "core": false
+    },
+    {
+      "id": "import",
+      "group": "Data",
+      "label": "Import CSV and JSON, all rows or none",
+      "core": false
+    },
+    {
+      "id": "dump_restore",
+      "group": "Data",
+      "label": "Dump and restore through the database's own tools",
+      "core": false
+    },
+    {
+      "id": "create_table",
+      "group": "Structure",
+      "label": "Create a table",
+      "core": false
+    },
+    {
+      "id": "alter_table",
+      "group": "Structure",
+      "label": "Change a table's columns, and drop an index",
+      "core": false
+    },
+    {
+      "id": "rename_table",
+      "group": "Structure",
+      "label": "Rename a table",
+      "core": false
+    },
+    {
+      "id": "alter_column",
+      "group": "Structure",
+      "label": "Change a column's type, NULL, and default in place",
+      "core": false
+    },
+    {
+      "id": "alter_keys",
+      "group": "Structure",
+      "label": "Add and drop primary and unique keys",
+      "core": false
+    },
+    {
+      "id": "alter_foreign_keys",
+      "group": "Structure",
+      "label": "Add and drop foreign keys",
+      "core": false
+    },
+    {
+      "id": "alter_checks",
+      "group": "Structure",
+      "label": "Add and drop checks",
+      "core": false
+    },
+    {
+      "id": "create_index",
+      "group": "Structure",
+      "label": "Add an index",
+      "core": false
+    },
+    {
+      "id": "transactional_ddl",
+      "group": "Structure",
+      "label": "Structure changes applied whole or not at all",
+      "core": false
+    },
+    {
+      "id": "drop_table",
+      "group": "Structure",
+      "label": "Drop a table",
+      "core": false
+    },
+    {
+      "id": "alter_comments",
+      "group": "Structure",
+      "label": "Set a table's, a view's, and a column's comment",
+      "core": false
+    },
+    {
+      "id": "alter_views",
+      "group": "Structure",
+      "label": "Change a view's query",
+      "core": false
+    },
+    {
+      "id": "alter_triggers",
+      "group": "Structure",
+      "label": "Add, change, and drop triggers",
+      "core": false
+    },
+    {
+      "id": "disable_triggers",
+      "group": "Structure",
+      "label": "Disable and enable a trigger",
+      "core": false
+    },
+    {
+      "id": "alter_sequences",
+      "group": "Structure",
+      "label": "Change a sequence's settings and next value",
+      "core": false
+    },
+    {
+      "id": "er_diagram",
+      "group": "Structure",
+      "label": "An ER diagram of a schema",
+      "core": false
+    },
+    {
+      "id": "schema_compare",
+      "group": "Structure",
+      "label": "Compare two schemas and apply the difference",
+      "core": false
+    },
+    {
+      "id": "activity",
+      "group": "Server",
+      "label": "Server activity",
+      "core": false
+    },
+    {
+      "id": "cancel_query",
+      "group": "Server",
+      "label": "Cancel another session's statement",
+      "core": false
+    },
+    {
+      "id": "terminate_session",
+      "group": "Server",
+      "label": "End another session",
+      "core": false
+    },
+    {
+      "id": "ai_client",
+      "group": "AI",
+      "label": "AI clients over MCP: structure, SQL, and charts",
+      "core": true
+    },
+    {
+      "id": "ai_read_only",
+      "group": "AI",
+      "label": "Read-only AI access the database enforces",
+      "core": false
+    },
+    {
+      "id": "read_only_login",
+      "group": "AI",
+      "label": "A script that makes a login AI clients read through",
+      "core": false
+    }
+  ],
+  "engines": [
+    {
+      "id": "postgresql",
+      "name": "PostgreSQL",
+      "rank": 4,
+      "versions": [
+        "14",
+        "15",
+        "16",
+        "17",
+        "18",
+        "19"
+      ]
+    },
+    {
+      "id": "mysql",
+      "name": "MySQL",
+      "rank": 2,
+      "versions": [
+        "8.0",
+        "8.4"
+      ]
+    },
+    {
+      "id": "mariadb",
+      "name": "MariaDB",
+      "rank": 13,
+      "versions": [
+        "10.6",
+        "10.11",
+        "11.4",
+        "11.8"
+      ]
+    },
+    {
+      "id": "sqlite",
+      "name": "SQLite",
+      "rank": 11,
+      "versions": [
+        "3.54"
+      ]
+    },
+    {
+      "id": "sqlserver",
+      "name": "SQL Server",
+      "rank": 3,
+      "versions": [
+        "2019",
+        "2022",
+        "2025"
+      ]
+    },
+    {
+      "id": "oracle",
+      "name": "Oracle",
+      "rank": 1,
+      "versions": [
+        "18c",
+        "21c",
+        "26ai"
+      ]
+    },
+    {
+      "id": "clickhouse",
+      "name": "ClickHouse",
+      "rank": 25,
+      "versions": [
+        "26.8"
+      ]
+    },
+    {
+      "id": "trino",
+      "name": "Trino",
+      "rank": 49,
+      "versions": [
+        "484"
+      ]
+    },
+    {
+      "id": "firebird",
+      "name": "Firebird",
+      "rank": 33,
+      "versions": [
+        "5.0"
+      ]
+    },
+    {
+      "id": "cockroachdb",
+      "name": "CockroachDB",
+      "rank": 69,
+      "versions": [
+        "26.4"
+      ]
+    },
+    {
+      "id": "redis",
+      "name": "Redis",
+      "rank": 7,
+      "versions": [
+        "8.12"
+      ]
+    },
+    {
+      "id": "valkey",
+      "name": "Valkey",
+      "rank": 87,
+      "versions": [
+        "9.2"
+      ]
+    },
+    {
+      "id": "mongodb",
+      "name": "MongoDB",
+      "rank": 5,
+      "versions": [
+        "8.0",
+        "9.0"
+      ]
+    },
+    {
+      "id": "elasticsearch",
+      "name": "Elasticsearch",
+      "rank": 12,
+      "versions": [
+        "9.5"
+      ]
+    },
+    {
+      "id": "opensearch",
+      "name": "OpenSearch",
+      "rank": 28,
+      "versions": [
+        "3.10"
+      ]
+    },
+    {
+      "id": "dynamodb",
+      "name": "DynamoDB",
+      "rank": 18,
+      "versions": [
+        "DynamoDB Local 3.3"
+      ]
+    }
+  ],
+  "support": {
+    "clickhouse": {
+      "activity": {
+        "level": "partial",
+        "note": "running queries alone, from system.processes: ClickHouse lists no idle connection"
+      },
+      "ai_client": {
+        "level": "full"
+      },
+      "ai_read_only": {
+        "level": "full",
+        "note": "the statement's readonly setting, which it cannot change"
+      },
+      "alter_checks": {
+        "level": "full"
+      },
+      "alter_column": {
+        "level": "full"
+      },
+      "alter_comments": {
+        "level": "none",
+        "note": "not yet built for this database"
+      },
+      "alter_foreign_keys": {
+        "level": "not_applicable",
+        "note": "ClickHouse has no foreign keys"
+      },
+      "alter_keys": {
+        "level": "none",
+        "note": "a table's primary key is fixed when it is made, and ClickHouse has no unique key"
+      },
+      "alter_sequences": {
+        "level": "none",
+        "note": "not yet built for this database"
+      },
+      "alter_table": {
+        "level": "full"
+      },
+      "alter_triggers": {
+        "level": "none",
+        "note": "not yet built for this database"
+      },
+      "alter_views": {
+        "level": "none",
+        "note": "not yet built for this database"
+      },
+      "browse": {
+        "level": "full"
+      },
+      "cancel_query": {
+        "level": "full",
+        "note": "KILL QUERY, which needs SELECT on system.processes"
+      },
+      "cascade_delete": {
+        "level": "not_applicable",
+        "note": "ClickHouse has no foreign keys"
+      },
+      "catalog": {
+        "level": "full"
+      },
+      "charts": {
+        "level": "full"
+      },
+      "create_index": {
+        "level": "none",
+        "note": "ClickHouse's indexes are data-skipping indexes, which ALTER TABLE … ADD INDEX makes in the editor"
+      },
+      "create_table": {
+        "level": "partial",
+        "note": "of any table engine, a MergeTree's with its sorting key and partitions; a TTL and codecs are written in the SQL editor, and ClickHouse has no unique or foreign keys"
+      },
+      "disable_triggers": {
+        "level": "none",
+        "note": "not yet built for this database"
+      },
+      "drop_table": {
+        "level": "full"
+      },
+      "dump_restore": {
+        "level": "none",
+        "note": "no native tool is wrapped for this database"
+      },
+      "edit": {
+        "level": "partial",
+        "note": "new rows alone, in one INSERT: ClickHouse keeps no key unique, so no row is found to change or delete"
+      },
+      "er_diagram": {
+        "level": "not_applicable",
+        "note": "ClickHouse has no foreign keys"
+      },
+      "explain": {
+        "level": "partial",
+        "note": "EXPLAIN PLAN's steps and the indexes they read, without costs; ANALYZE runs a read alone, for its time and the rows it read"
+      },
+      "file": {
+        "level": "not_applicable",
+        "note": "a database server"
+      },
+      "format": {
+        "level": "full"
+      },
+      "import": {
+        "level": "partial",
+        "note": "the rows wait in a temporary table until Commit moves them in one INSERT … SELECT, which ClickHouse may apply in part if it fails"
+      },
+      "other_databases": {
+        "level": "not_applicable",
+        "note": "every database is a schema already"
+      },
+      "read_only_login": {
+        "level": "full"
+      },
+      "read_only_session": {
+        "level": "full",
+        "note": "readonly on every statement, which the session cannot change"
+      },
+      "rename_table": {
+        "level": "full"
+      },
+      "schema_compare": {
+        "level": "none",
+        "note": "not yet built for this database"
+      },
+      "sql_editor": {
+        "level": "full"
+      },
+      "ssh": {
+        "level": "full",
+        "note": "through the SSH agent"
+      },
+      "terminate_session": {
+        "level": "none",
+        "note": "ClickHouse cannot end a connection: KILL QUERY stops its statement"
+      },
+      "tls": {
+        "level": "full"
+      },
+      "transactional_ddl": {
+        "level": "none"
+      },
+      "transactions": {
+        "level": "none",
+        "note": "ClickHouse's transactions are experimental and off unless the server turns them on"
+      }
+    },
+    "cockroachdb": {
+      "activity": {
+        "level": "full"
+      },
+      "ai_client": {
+        "level": "full"
+      },
+      "ai_read_only": {
+        "level": "full",
+        "note": "a read-only transaction, with autocommit_before_ddl off so a schema change is refused in it"
+      },
+      "alter_checks": {
+        "level": "full"
+      },
+      "alter_column": {
+        "level": "full"
+      },
+      "alter_comments": {
+        "level": "none",
+        "note": "not yet built for this database"
+      },
+      "alter_foreign_keys": {
+        "level": "full"
+      },
+      "alter_keys": {
+        "level": "partial",
+        "note": "a primary key is replaced, never dropped: ALTER PRIMARY KEY in the SQL editor replaces one"
+      },
+      "alter_sequences": {
+        "level": "none",
+        "note": "not yet built for this database"
+      },
+      "alter_table": {
+        "level": "full"
+      },
+      "alter_triggers": {
+        "level": "none",
+        "note": "not yet built for this database"
+      },
+      "alter_views": {
+        "level": "none",
+        "note": "not yet built for this database"
+      },
+      "browse": {
+        "level": "full"
+      },
+      "cancel_query": {
+        "level": "full"
+      },
+      "cascade_delete": {
+        "level": "full"
+      },
+      "catalog": {
+        "level": "full"
+      },
+      "charts": {
+        "level": "full"
+      },
+      "create_index": {
+        "level": "full"
+      },
+      "create_table": {
+        "level": "full"
+      },
+      "disable_triggers": {
+        "level": "none",
+        "note": "not yet built for this database"
+      },
+      "drop_table": {
+        "level": "full"
+      },
+      "dump_restore": {
+        "level": "none",
+        "note": "no native tool is wrapped for this database"
+      },
+      "edit": {
+        "level": "full"
+      },
+      "er_diagram": {
+        "level": "full"
+      },
+      "explain": {
+        "level": "full"
+      },
+      "file": {
+        "level": "not_applicable",
+        "note": "a database server"
+      },
+      "format": {
+        "level": "full"
+      },
+      "import": {
+        "level": "full"
+      },
+      "other_databases": {
+        "level": "full"
+      },
+      "read_only_login": {
+        "level": "full"
+      },
+      "read_only_session": {
+        "level": "partial",
+        "note": "default_transaction_read_only, which the session itself can turn off"
+      },
+      "rename_table": {
+        "level": "full"
+      },
+      "schema_compare": {
+        "level": "none",
+        "note": "not yet built for this database"
+      },
+      "sql_editor": {
+        "level": "full"
+      },
+      "ssh": {
+        "level": "full",
+        "note": "through the SSH agent"
+      },
+      "terminate_session": {
+        "level": "full"
+      },
+      "tls": {
+        "level": "full"
+      },
+      "transactional_ddl": {
+        "level": "none",
+        "note": "a schema change commits the transaction before it, and is refused in one on a table whose schema is locked"
+      },
+      "transactions": {
+        "level": "full"
+      }
+    },
+    "dynamodb": {
+      "activity": {
+        "level": "none",
+        "note": "DynamoDB keeps no session: each statement is a request of its own"
+      },
+      "ai_client": {
+        "level": "full"
+      },
+      "ai_read_only": {
+        "level": "none",
+        "note": "DynamoDB has no read-only statement: give AI clients an access key whose IAM policy cannot write"
+      },
+      "alter_checks": {
+        "level": "not_applicable",
+        "note": "DynamoDB has no foreign keys or checks"
+      },
+      "alter_column": {
+        "level": "not_applicable",
+        "note": "an item's attributes have no declared type, and a table's key is fixed when it is made"
+      },
+      "alter_comments": {
+        "level": "not_applicable",
+        "note": "DynamoDB keeps no comment on a table or an attribute"
+      },
+      "alter_foreign_keys": {
+        "level": "not_applicable",
+        "note": "DynamoDB has no foreign keys or checks"
+      },
+      "alter_keys": {
+        "level": "none",
+        "note": "an item's attributes have no declared type, and a table's key is fixed when it is made"
+      },
+      "alter_sequences": {
+        "level": "not_applicable",
+        "note": "DynamoDB has no sequences"
+      },
+      "alter_table": {
+        "level": "not_applicable",
+        "note": "an item's attributes have no declared type, and a table's key is fixed when it is made"
+      },
+      "alter_triggers": {
+        "level": "not_applicable",
+        "note": "DynamoDB has no triggers: a stream reaches a Lambda function outside the database"
+      },
+      "alter_views": {
+        "level": "not_applicable",
+        "note": "DynamoDB has no views"
+      },
+      "browse": {
+        "level": "full"
+      },
+      "cancel_query": {
+        "level": "not_applicable",
+        "note": "DynamoDB keeps no session: each statement is a request of its own"
+      },
+      "cascade_delete": {
+        "level": "not_applicable",
+        "note": "DynamoDB has no foreign keys or checks"
+      },
+      "catalog": {
+        "level": "full"
+      },
+      "charts": {
+        "level": "full"
+      },
+      "create_index": {
+        "level": "none",
+        "note": "a secondary index is made in the AWS console or by the AWS CLI: PartiQL has no DDL"
+      },
+      "create_table": {
+        "level": "none",
+        "note": "a table is made in the AWS console or by the AWS CLI: PartiQL has no DDL"
+      },
+      "disable_triggers": {
+        "level": "not_applicable",
+        "note": "DynamoDB has no triggers"
+      },
+      "drop_table": {
+        "level": "none",
+        "note": "a table is dropped in the AWS console or by the AWS CLI: PartiQL has no DDL"
+      },
+      "dump_restore": {
+        "level": "none",
+        "note": "no native tool is wrapped for this database"
+      },
+      "edit": {
+        "level": "partial",
+        "note": "by the table's key, a commit of up to 100 changes in one transaction, all or none"
+      },
+      "er_diagram": {
+        "level": "not_applicable",
+        "note": "DynamoDB has no foreign keys"
+      },
+      "explain": {
+        "level": "none",
+        "note": "DynamoDB shows no plan"
+      },
+      "file": {
+        "level": "not_applicable",
+        "note": "a database server"
+      },
+      "format": {
+        "level": "none"
+      },
+      "import": {
+        "level": "none",
+        "note": "a DynamoDB transaction holds 100 changes, so no file's rows go in all or none"
+      },
+      "other_databases": {
+        "level": "none",
+        "note": "a connection opens one region: save one for each"
+      },
+      "read_only_login": {
+        "level": "full",
+        "note": "an IAM policy that reads the region's tables, to attach to the AI login's user"
+      },
+      "read_only_session": {
+        "level": "none",
+        "note": "DynamoDB keeps no session: each statement is a request of its own: sign in with an access key whose IAM policy cannot write"
+      },
+      "rename_table": {
+        "level": "none",
+        "note": "DynamoDB renames no table"
+      },
+      "schema_compare": {
+        "level": "not_applicable",
+        "note": "DynamoDB has no columns to compare"
+      },
+      "sql_editor": {
+        "level": "full"
+      },
+      "ssh": {
+        "level": "full",
+        "note": "through the SSH agent"
+      },
+      "terminate_session": {
+        "level": "not_applicable",
+        "note": "DynamoDB keeps no session: each statement is a request of its own"
+      },
+      "tls": {
+        "level": "full",
+        "note": "HTTPS, verified; disable is http, for DynamoDB Local"
+      },
+      "transactional_ddl": {
+        "level": "not_applicable",
+        "note": "PartiQL has no DDL"
+      },
+      "transactions": {
+        "level": "none",
+        "note": "DynamoDB keeps no session: each statement is a request of its own"
+      }
+    },
+    "elasticsearch": {
+      "activity": {
+        "level": "partial",
+        "note": "running searches and SQL queries alone, from the task API: a REST client keeps no session"
+      },
+      "ai_client": {
+        "level": "full"
+      },
+      "ai_read_only": {
+        "level": "full",
+        "note": "the SQL endpoint, which reads alone"
+      },
+      "alter_checks": {
+        "level": "not_applicable",
+        "note": "an index has no keys or constraints: a document is found by its _id, which SQL does not show"
+      },
+      "alter_column": {
+        "level": "none",
+        "note": "a mapping's field cannot change once indexed: a reindex into a new mapping does it"
+      },
+      "alter_comments": {
+        "level": "none",
+        "note": "a mapping's _meta is changed through the REST API, not SQL"
+      },
+      "alter_foreign_keys": {
+        "level": "not_applicable",
+        "note": "an index has no keys or constraints: a document is found by its _id, which SQL does not show"
+      },
+      "alter_keys": {
+        "level": "not_applicable",
+        "note": "an index has no keys or constraints: a document is found by its _id, which SQL does not show"
+      },
+      "alter_sequences": {
+        "level": "not_applicable",
+        "note": "an index has no sequences"
+      },
+      "alter_table": {
+        "level": "none",
+        "note": "a mapping is changed through the REST API, not SQL"
+      },
+      "alter_triggers": {
+        "level": "not_applicable",
+        "note": "an index has no triggers: an ingest pipeline runs before a document is written"
+      },
+      "alter_views": {
+        "level": "none",
+        "note": "an alias is changed through the REST API, not SQL"
+      },
+      "browse": {
+        "level": "full"
+      },
+      "cancel_query": {
+        "level": "full"
+      },
+      "cascade_delete": {
+        "level": "not_applicable",
+        "note": "an index has no keys or constraints: a document is found by its _id, which SQL does not show"
+      },
+      "catalog": {
+        "level": "full"
+      },
+      "charts": {
+        "level": "full"
+      },
+      "create_index": {
+        "level": "not_applicable",
+        "note": "every field is indexed by its mapping"
+      },
+      "create_table": {
+        "level": "none",
+        "note": "an index is made through the REST API, not SQL"
+      },
+      "disable_triggers": {
+        "level": "not_applicable",
+        "note": "an index has no triggers"
+      },
+      "drop_table": {
+        "level": "none",
+        "note": "an index is deleted through the REST API, not SQL"
+      },
+      "dump_restore": {
+        "level": "none",
+        "note": "no native tool is wrapped for this database"
+      },
+      "edit": {
+        "level": "none",
+        "note": "its SQL cannot write: documents are written through the REST API"
+      },
+      "er_diagram": {
+        "level": "not_applicable",
+        "note": "an index has no keys or constraints: a document is found by its _id, which SQL does not show"
+      },
+      "explain": {
+        "level": "partial",
+        "note": "the executable plan's operators, each search with its index and its query DSL, without estimates or costs; no ANALYZE"
+      },
+      "file": {
+        "level": "not_applicable",
+        "note": "a database server"
+      },
+      "format": {
+        "level": "full"
+      },
+      "import": {
+        "level": "none",
+        "note": "its SQL cannot write: documents are written through the REST API"
+      },
+      "other_databases": {
+        "level": "not_applicable",
+        "note": "a cluster is one database: every index is a table"
+      },
+      "read_only_login": {
+        "level": "none",
+        "note": "a role that reads alone is made in Kibana, OpenSearch Dashboards, or the security API: give its user or its API key as the AI login"
+      },
+      "read_only_session": {
+        "level": "full",
+        "note": "the SQL endpoint, which reads alone"
+      },
+      "rename_table": {
+        "level": "none",
+        "note": "an index is never renamed: an alias names it again"
+      },
+      "schema_compare": {
+        "level": "not_applicable",
+        "note": "an index has no columns to change"
+      },
+      "sql_editor": {
+        "level": "full"
+      },
+      "ssh": {
+        "level": "full",
+        "note": "through the SSH agent"
+      },
+      "terminate_session": {
+        "level": "not_applicable",
+        "note": "a REST client keeps no session: each request is one of its own"
+      },
+      "tls": {
+        "level": "full"
+      },
+      "transactional_ddl": {
+        "level": "not_applicable",
+        "note": "its SQL has no DDL"
+      },
+      "transactions": {
+        "level": "not_applicable",
+        "note": "its SQL cannot write, so it holds no transaction"
+      }
+    },
+    "firebird": {
+      "activity": {
+        "level": "full"
+      },
+      "ai_client": {
+        "level": "full"
+      },
+      "ai_read_only": {
+        "level": "partial",
+        "note": "a read-only transaction, in which a sequence's NEXT VALUE FOR and GEN_ID still advance it, and RDB$PROFILER still writes its tables"
+      },
+      "alter_checks": {
+        "level": "full"
+      },
+      "alter_column": {
+        "level": "full"
+      },
+      "alter_comments": {
+        "level": "none",
+        "note": "not yet built for this database"
+      },
+      "alter_foreign_keys": {
+        "level": "full"
+      },
+      "alter_keys": {
+        "level": "full"
+      },
+      "alter_sequences": {
+        "level": "none",
+        "note": "not yet built for this database"
+      },
+      "alter_table": {
+        "level": "full"
+      },
+      "alter_triggers": {
+        "level": "none",
+        "note": "not yet built for this database"
+      },
+      "alter_views": {
+        "level": "none",
+        "note": "not yet built for this database"
+      },
+      "browse": {
+        "level": "full"
+      },
+      "cancel_query": {
+        "level": "full"
+      },
+      "cascade_delete": {
+        "level": "full"
+      },
+      "catalog": {
+        "level": "full"
+      },
+      "charts": {
+        "level": "full"
+      },
+      "create_index": {
+        "level": "full"
+      },
+      "create_table": {
+        "level": "full"
+      },
+      "disable_triggers": {
+        "level": "none",
+        "note": "not yet built for this database"
+      },
+      "drop_table": {
+        "level": "full"
+      },
+      "dump_restore": {
+        "level": "partial",
+        "note": "gbak backs up a whole database, and a restore makes a new database of it, leaving the open one as it is"
+      },
+      "edit": {
+        "level": "full"
+      },
+      "er_diagram": {
+        "level": "partial",
+        "note": "the first 100 tables by name, read a table at a time"
+      },
+      "explain": {
+        "level": "partial",
+        "note": "Firebird's plan has no estimates or costs, and ANALYZE reports the statement's time and rows alone"
+      },
+      "file": {
+        "level": "not_applicable",
+        "note": "a database server"
+      },
+      "format": {
+        "level": "none"
+      },
+      "import": {
+        "level": "full"
+      },
+      "other_databases": {
+        "level": "none",
+        "note": "Firebird lists no database its server holds"
+      },
+      "read_only_login": {
+        "level": "full"
+      },
+      "read_only_session": {
+        "level": "none",
+        "note": "Firebird holds a transaction read-only, never a session"
+      },
+      "rename_table": {
+        "level": "none",
+        "note": "Firebird cannot rename a table"
+      },
+      "schema_compare": {
+        "level": "none",
+        "note": "not yet built for this database"
+      },
+      "sql_editor": {
+        "level": "full"
+      },
+      "ssh": {
+        "level": "full",
+        "note": "through the SSH agent"
+      },
+      "terminate_session": {
+        "level": "full"
+      },
+      "tls": {
+        "level": "full",
+        "note": "Firebird's wire encryption, keyed by the login: no certificate"
+      },
+      "transactional_ddl": {
+        "level": "full"
+      },
+      "transactions": {
+        "level": "full"
+      }
+    },
+    "mariadb": {
+      "activity": {
+        "level": "full"
+      },
+      "ai_client": {
+        "level": "full"
+      },
+      "ai_read_only": {
+        "level": "full",
+        "note": "SET SESSION TRANSACTION READ ONLY"
+      },
+      "alter_checks": {
+        "level": "full"
+      },
+      "alter_column": {
+        "level": "full"
+      },
+      "alter_comments": {
+        "level": "full",
+        "note": "a view takes none"
+      },
+      "alter_foreign_keys": {
+        "level": "full"
+      },
+      "alter_keys": {
+        "level": "full"
+      },
+      "alter_sequences": {
+        "level": "full"
+      },
+      "alter_table": {
+        "level": "full"
+      },
+      "alter_triggers": {
+        "level": "partial",
+        "note": "a trigger is replaced by dropping it first, so a statement the server refuses leaves it dropped; its definer becomes the login that makes it again"
+      },
+      "alter_views": {
+        "level": "partial",
+        "note": "CREATE OR REPLACE VIEW with the view's algorithm, SQL SECURITY, and check option, its definer becoming the login that replaces it"
+      },
+      "browse": {
+        "level": "full"
+      },
+      "cancel_query": {
+        "level": "full"
+      },
+      "cascade_delete": {
+        "level": "full",
+        "note": "a table whose rows reference each other loses them deepest first, since InnoDB checks a foreign key at each row; rows in a cycle are refused"
+      },
+      "catalog": {
+        "level": "full"
+      },
+      "charts": {
+        "level": "full"
+      },
+      "create_index": {
+        "level": "full"
+      },
+      "create_table": {
+        "level": "full"
+      },
+      "disable_triggers": {
+        "level": "none",
+        "note": "a trigger cannot be disabled, only dropped"
+      },
+      "drop_table": {
+        "level": "full"
+      },
+      "dump_restore": {
+        "level": "full"
+      },
+      "edit": {
+        "level": "full"
+      },
+      "er_diagram": {
+        "level": "full"
+      },
+      "explain": {
+        "level": "full"
+      },
+      "file": {
+        "level": "not_applicable",
+        "note": "a database server"
+      },
+      "format": {
+        "level": "full"
+      },
+      "import": {
+        "level": "partial",
+        "note": "a table whose storage engine has no transactions, as MyISAM, keeps the rows before a refused one"
+      },
+      "other_databases": {
+        "level": "not_applicable",
+        "note": "every database on the server is a schema of the catalog"
+      },
+      "read_only_login": {
+        "level": "full"
+      },
+      "read_only_session": {
+        "level": "partial",
+        "note": "SET SESSION TRANSACTION READ ONLY, which the session itself can turn off"
+      },
+      "rename_table": {
+        "level": "full"
+      },
+      "schema_compare": {
+        "level": "full"
+      },
+      "sql_editor": {
+        "level": "full"
+      },
+      "ssh": {
+        "level": "full",
+        "note": "through the SSH agent"
+      },
+      "terminate_session": {
+        "level": "full"
+      },
+      "tls": {
+        "level": "full"
+      },
+      "transactional_ddl": {
+        "level": "none",
+        "note": "each statement that changes structure commits"
+      },
+      "transactions": {
+        "level": "full"
+      }
+    },
+    "mongodb": {
+      "activity": {
+        "level": "partial",
+        "note": "the operations running, from $currentOp, in place of sessions"
+      },
+      "ai_client": {
+        "level": "full"
+      },
+      "ai_read_only": {
+        "level": "none",
+        "note": "MongoDB has no read-only session or command: give AI clients a login with the read role"
+      },
+      "alter_checks": {
+        "level": "none",
+        "note": "a collection's validator is its one check: change it with collMod in the console"
+      },
+      "alter_column": {
+        "level": "not_applicable",
+        "note": "a collection keeps no schema of its columns: a document holds the fields it is given"
+      },
+      "alter_comments": {
+        "level": "not_applicable",
+        "note": "MongoDB keeps no comment on a collection or a field"
+      },
+      "alter_foreign_keys": {
+        "level": "not_applicable",
+        "note": "MongoDB keys a document by its _id alone, and keeps no foreign key"
+      },
+      "alter_keys": {
+        "level": "not_applicable",
+        "note": "MongoDB keys a document by its _id alone, and keeps no foreign key"
+      },
+      "alter_sequences": {
+        "level": "not_applicable",
+        "note": "MongoDB has no sequences"
+      },
+      "alter_table": {
+        "level": "not_applicable",
+        "note": "a collection keeps no schema of its columns: a document holds the fields it is given"
+      },
+      "alter_triggers": {
+        "level": "not_applicable",
+        "note": "MongoDB has no triggers: a change stream reaches a program outside the database"
+      },
+      "alter_views": {
+        "level": "none",
+        "note": "not yet built for this database"
+      },
+      "browse": {
+        "level": "full"
+      },
+      "cancel_query": {
+        "level": "full",
+        "note": "killOp"
+      },
+      "cascade_delete": {
+        "level": "not_applicable",
+        "note": "MongoDB keys a document by its _id alone, and keeps no foreign key"
+      },
+      "catalog": {
+        "level": "full"
+      },
+      "charts": {
+        "level": "full"
+      },
+      "create_index": {
+        "level": "none",
+        "note": "an index is made by createIndex in the console"
+      },
+      "create_table": {
+        "level": "none",
+        "note": "a collection is made by its first insert, or by createCollection in the console"
+      },
+      "disable_triggers": {
+        "level": "not_applicable",
+        "note": "MongoDB has no triggers"
+      },
+      "drop_table": {
+        "level": "full"
+      },
+      "dump_restore": {
+        "level": "full"
+      },
+      "edit": {
+        "level": "partial",
+        "note": "by _id, a field set or unset as the field's type; in one transaction on a replica set or a sharded cluster; a standalone server holds none, so there each change is a commit of its own"
+      },
+      "er_diagram": {
+        "level": "not_applicable",
+        "note": "MongoDB keys a document by its _id alone, and keeps no foreign key"
+      },
+      "explain": {
+        "level": "partial",
+        "note": "the winning plan, with each stage's documents and time under ANALYZE (executionStats); MongoDB keeps no estimates"
+      },
+      "file": {
+        "level": "not_applicable",
+        "note": "a database server"
+      },
+      "format": {
+        "level": "none"
+      },
+      "import": {
+        "level": "partial",
+        "note": "inserted as each part arrives, so other clients see it before the end; a refused import deletes the documents it inserted"
+      },
+      "other_databases": {
+        "level": "full"
+      },
+      "read_only_login": {
+        "level": "full",
+        "note": "createUser with the read role on each database"
+      },
+      "read_only_session": {
+        "level": "none",
+        "note": "MongoDB has no read-only session: a login's roles decide what it writes"
+      },
+      "rename_table": {
+        "level": "none",
+        "note": "a collection is renamed by renameCollection in the console"
+      },
+      "schema_compare": {
+        "level": "not_applicable",
+        "note": "a collection has no columns to compare"
+      },
+      "sql_editor": {
+        "level": "full"
+      },
+      "ssh": {
+        "level": "full",
+        "note": "through the SSH agent"
+      },
+      "terminate_session": {
+        "level": "none",
+        "note": "MongoDB ends no other client's connection"
+      },
+      "tls": {
+        "level": "full"
+      },
+      "transactional_ddl": {
+        "level": "not_applicable",
+        "note": "a collection's changes are one command each"
+      },
+      "transactions": {
+        "level": "partial",
+        "note": "on a replica set or a sharded cluster; a standalone server holds none"
+      }
+    },
+    "mysql": {
+      "activity": {
+        "level": "full"
+      },
+      "ai_client": {
+        "level": "full"
+      },
+      "ai_read_only": {
+        "level": "full",
+        "note": "SET SESSION TRANSACTION READ ONLY"
+      },
+      "alter_checks": {
+        "level": "full"
+      },
+      "alter_column": {
+        "level": "full"
+      },
+      "alter_comments": {
+        "level": "full",
+        "note": "a view takes none"
+      },
+      "alter_foreign_keys": {
+        "level": "full"
+      },
+      "alter_keys": {
+        "level": "full"
+      },
+      "alter_sequences": {
+        "level": "not_applicable",
+        "note": "MySQL has no sequences"
+      },
+      "alter_table": {
+        "level": "full"
+      },
+      "alter_triggers": {
+        "level": "partial",
+        "note": "a trigger is replaced by dropping it first, so a statement the server refuses leaves it dropped; its definer becomes the login that makes it again"
+      },
+      "alter_views": {
+        "level": "partial",
+        "note": "CREATE OR REPLACE VIEW with the view's algorithm, SQL SECURITY, and check option, its definer becoming the login that replaces it"
+      },
+      "browse": {
+        "level": "full"
+      },
+      "cancel_query": {
+        "level": "full"
+      },
+      "cascade_delete": {
+        "level": "full",
+        "note": "a table whose rows reference each other loses them deepest first, since InnoDB checks a foreign key at each row; rows in a cycle are refused"
+      },
+      "catalog": {
+        "level": "full"
+      },
+      "charts": {
+        "level": "full"
+      },
+      "create_index": {
+        "level": "full"
+      },
+      "create_table": {
+        "level": "full"
+      },
+      "disable_triggers": {
+        "level": "none",
+        "note": "a trigger cannot be disabled, only dropped"
+      },
+      "drop_table": {
+        "level": "full"
+      },
+      "dump_restore": {
+        "level": "full"
+      },
+      "edit": {
+        "level": "full"
+      },
+      "er_diagram": {
+        "level": "full"
+      },
+      "explain": {
+        "level": "full"
+      },
+      "file": {
+        "level": "not_applicable",
+        "note": "a database server"
+      },
+      "format": {
+        "level": "full"
+      },
+      "import": {
+        "level": "partial",
+        "note": "a table whose storage engine has no transactions, as MyISAM, keeps the rows before a refused one"
+      },
+      "other_databases": {
+        "level": "not_applicable",
+        "note": "every database on the server is a schema of the catalog"
+      },
+      "read_only_login": {
+        "level": "full"
+      },
+      "read_only_session": {
+        "level": "partial",
+        "note": "SET SESSION TRANSACTION READ ONLY, which the session itself can turn off"
+      },
+      "rename_table": {
+        "level": "full"
+      },
+      "schema_compare": {
+        "level": "full"
+      },
+      "sql_editor": {
+        "level": "full"
+      },
+      "ssh": {
+        "level": "full",
+        "note": "through the SSH agent"
+      },
+      "terminate_session": {
+        "level": "full"
+      },
+      "tls": {
+        "level": "full"
+      },
+      "transactional_ddl": {
+        "level": "none",
+        "note": "each statement that changes structure commits"
+      },
+      "transactions": {
+        "level": "full"
+      }
+    },
+    "opensearch": {
+      "activity": {
+        "level": "partial",
+        "note": "running searches and SQL queries alone, from the task API: a REST client keeps no session"
+      },
+      "ai_client": {
+        "level": "full"
+      },
+      "ai_read_only": {
+        "level": "partial",
+        "note": "the SQL endpoint, which reads alone unless the cluster turns plugins.sql.delete.enabled on, off by default: then a DELETE runs"
+      },
+      "alter_checks": {
+        "level": "not_applicable",
+        "note": "an index has no keys or constraints: a document is found by its _id, which SQL does not show"
+      },
+      "alter_column": {
+        "level": "none",
+        "note": "a mapping's field cannot change once indexed: a reindex into a new mapping does it"
+      },
+      "alter_comments": {
+        "level": "none",
+        "note": "a mapping's _meta is changed through the REST API, not SQL"
+      },
+      "alter_foreign_keys": {
+        "level": "not_applicable",
+        "note": "an index has no keys or constraints: a document is found by its _id, which SQL does not show"
+      },
+      "alter_keys": {
+        "level": "not_applicable",
+        "note": "an index has no keys or constraints: a document is found by its _id, which SQL does not show"
+      },
+      "alter_sequences": {
+        "level": "not_applicable",
+        "note": "an index has no sequences"
+      },
+      "alter_table": {
+        "level": "none",
+        "note": "a mapping is changed through the REST API, not SQL"
+      },
+      "alter_triggers": {
+        "level": "not_applicable",
+        "note": "an index has no triggers: an ingest pipeline runs before a document is written"
+      },
+      "alter_views": {
+        "level": "none",
+        "note": "an alias is changed through the REST API, not SQL"
+      },
+      "browse": {
+        "level": "full"
+      },
+      "cancel_query": {
+        "level": "full"
+      },
+      "cascade_delete": {
+        "level": "not_applicable",
+        "note": "an index has no keys or constraints: a document is found by its _id, which SQL does not show"
+      },
+      "catalog": {
+        "level": "full"
+      },
+      "charts": {
+        "level": "full"
+      },
+      "create_index": {
+        "level": "not_applicable",
+        "note": "every field is indexed by its mapping"
+      },
+      "create_table": {
+        "level": "none",
+        "note": "an index is made through the REST API, not SQL"
+      },
+      "disable_triggers": {
+        "level": "not_applicable",
+        "note": "an index has no triggers"
+      },
+      "drop_table": {
+        "level": "none",
+        "note": "an index is deleted through the REST API, not SQL"
+      },
+      "dump_restore": {
+        "level": "none",
+        "note": "no native tool is wrapped for this database"
+      },
+      "edit": {
+        "level": "none",
+        "note": "its SQL cannot write: documents are written through the REST API"
+      },
+      "er_diagram": {
+        "level": "not_applicable",
+        "note": "an index has no keys or constraints: a document is found by its _id, which SQL does not show"
+      },
+      "explain": {
+        "level": "partial",
+        "note": "the SQL plugin's _explain: its operators and each scan's search request, without estimates or costs; no ANALYZE"
+      },
+      "file": {
+        "level": "not_applicable",
+        "note": "a database server"
+      },
+      "format": {
+        "level": "full"
+      },
+      "import": {
+        "level": "none",
+        "note": "its SQL cannot write: documents are written through the REST API"
+      },
+      "other_databases": {
+        "level": "not_applicable",
+        "note": "a cluster is one database: every index is a table"
+      },
+      "read_only_login": {
+        "level": "none",
+        "note": "a role that reads alone is made in Kibana, OpenSearch Dashboards, or the security API: give its user or its API key as the AI login"
+      },
+      "read_only_session": {
+        "level": "partial",
+        "note": "the SQL endpoint, which reads alone unless the cluster turns plugins.sql.delete.enabled on, off by default: then a DELETE runs"
+      },
+      "rename_table": {
+        "level": "none",
+        "note": "an index is never renamed: an alias names it again"
+      },
+      "schema_compare": {
+        "level": "not_applicable",
+        "note": "an index has no columns to change"
+      },
+      "sql_editor": {
+        "level": "full"
+      },
+      "ssh": {
+        "level": "full",
+        "note": "through the SSH agent"
+      },
+      "terminate_session": {
+        "level": "not_applicable",
+        "note": "a REST client keeps no session: each request is one of its own"
+      },
+      "tls": {
+        "level": "full"
+      },
+      "transactional_ddl": {
+        "level": "not_applicable",
+        "note": "its SQL has no DDL"
+      },
+      "transactions": {
+        "level": "not_applicable",
+        "note": "its SQL cannot write, so it holds no transaction"
+      }
+    },
+    "oracle": {
+      "activity": {
+        "level": "full",
+        "note": "every session where V$SESSION is granted, else the login's own"
+      },
+      "ai_client": {
+        "level": "full"
+      },
+      "ai_read_only": {
+        "level": "none",
+        "note": "a statement can turn Oracle's read-only session off, and a scheduler job made inside it writes: a login that cannot write is the guarantee"
+      },
+      "alter_checks": {
+        "level": "full"
+      },
+      "alter_column": {
+        "level": "full"
+      },
+      "alter_comments": {
+        "level": "full"
+      },
+      "alter_foreign_keys": {
+        "level": "full"
+      },
+      "alter_keys": {
+        "level": "full"
+      },
+      "alter_sequences": {
+        "level": "full",
+        "note": "Restart with from Oracle 18c on"
+      },
+      "alter_table": {
+        "level": "full"
+      },
+      "alter_triggers": {
+        "level": "partial",
+        "note": "a trigger is replaced by dropping it first, and one that does not compile is dropped, so a statement Oracle refuses leaves it dropped"
+      },
+      "alter_views": {
+        "level": "partial",
+        "note": "a view's, by CREATE OR REPLACE VIEW, which keeps its columns' names; a materialized view's query stays, since replacing it drops it"
+      },
+      "browse": {
+        "level": "full"
+      },
+      "cancel_query": {
+        "level": "full",
+        "note": "ALTER SYSTEM CANCEL SQL, which needs ALTER SYSTEM"
+      },
+      "cascade_delete": {
+        "level": "full"
+      },
+      "catalog": {
+        "level": "full"
+      },
+      "charts": {
+        "level": "full"
+      },
+      "create_index": {
+        "level": "full"
+      },
+      "create_table": {
+        "level": "full"
+      },
+      "disable_triggers": {
+        "level": "full"
+      },
+      "drop_table": {
+        "level": "full"
+      },
+      "dump_restore": {
+        "level": "partial",
+        "note": "Data Pump writes the file in a directory on the server"
+      },
+      "edit": {
+        "level": "full",
+        "note": "by ROWID where a table has no key and its rows do not move"
+      },
+      "er_diagram": {
+        "level": "full"
+      },
+      "explain": {
+        "level": "full",
+        "note": "ANALYZE reads V$SQL_PLAN_STATISTICS_ALL, which SELECT_CATALOG_ROLE grants"
+      },
+      "file": {
+        "level": "not_applicable",
+        "note": "a database server"
+      },
+      "format": {
+        "level": "full"
+      },
+      "import": {
+        "level": "full"
+      },
+      "other_databases": {
+        "level": "partial",
+        "note": "a common user in the root whose CONTAINER_DATA takes them in sees the pluggable databases, each opened by its service"
+      },
+      "read_only_login": {
+        "level": "full"
+      },
+      "read_only_session": {
+        "level": "partial",
+        "note": "READ_ONLY, since 21c, a default the session can turn off; 18c refuses it"
+      },
+      "rename_table": {
+        "level": "full"
+      },
+      "schema_compare": {
+        "level": "full"
+      },
+      "sql_editor": {
+        "level": "full"
+      },
+      "ssh": {
+        "level": "full",
+        "note": "through the SSH agent"
+      },
+      "terminate_session": {
+        "level": "full",
+        "note": "ALTER SYSTEM KILL SESSION, which needs ALTER SYSTEM"
+      },
+      "tls": {
+        "level": "full"
+      },
+      "transactional_ddl": {
+        "level": "none",
+        "note": "Oracle commits before and after each DDL statement"
+      },
+      "transactions": {
+        "level": "full",
+        "note": "a write opens a transaction that waits for Commit, as in Oracle's own tools"
+      }
+    },
+    "postgresql": {
+      "activity": {
+        "level": "full"
+      },
+      "ai_client": {
+        "level": "full"
+      },
+      "ai_read_only": {
+        "level": "full",
+        "note": "a read-only transaction"
+      },
+      "alter_checks": {
+        "level": "full"
+      },
+      "alter_column": {
+        "level": "full"
+      },
+      "alter_comments": {
+        "level": "full"
+      },
+      "alter_foreign_keys": {
+        "level": "full"
+      },
+      "alter_keys": {
+        "level": "full"
+      },
+      "alter_sequences": {
+        "level": "full"
+      },
+      "alter_table": {
+        "level": "full"
+      },
+      "alter_triggers": {
+        "level": "full"
+      },
+      "alter_views": {
+        "level": "partial",
+        "note": "a view's, by CREATE OR REPLACE VIEW, which keeps its columns; a materialized view's query stays, since replacing it drops its indexes and grants"
+      },
+      "browse": {
+        "level": "full"
+      },
+      "cancel_query": {
+        "level": "full"
+      },
+      "cascade_delete": {
+        "level": "full"
+      },
+      "catalog": {
+        "level": "full"
+      },
+      "charts": {
+        "level": "full"
+      },
+      "create_index": {
+        "level": "full"
+      },
+      "create_table": {
+        "level": "full"
+      },
+      "disable_triggers": {
+        "level": "full"
+      },
+      "drop_table": {
+        "level": "full"
+      },
+      "dump_restore": {
+        "level": "full"
+      },
+      "edit": {
+        "level": "full"
+      },
+      "er_diagram": {
+        "level": "full"
+      },
+      "explain": {
+        "level": "full"
+      },
+      "file": {
+        "level": "not_applicable",
+        "note": "a database server"
+      },
+      "format": {
+        "level": "full"
+      },
+      "import": {
+        "level": "full"
+      },
+      "other_databases": {
+        "level": "full"
+      },
+      "read_only_login": {
+        "level": "full"
+      },
+      "read_only_session": {
+        "level": "partial",
+        "note": "default_transaction_read_only, which the session itself can turn off"
+      },
+      "rename_table": {
+        "level": "full"
+      },
+      "schema_compare": {
+        "level": "full"
+      },
+      "sql_editor": {
+        "level": "full"
+      },
+      "ssh": {
+        "level": "full",
+        "note": "through the SSH agent"
+      },
+      "terminate_session": {
+        "level": "full"
+      },
+      "tls": {
+        "level": "full"
+      },
+      "transactional_ddl": {
+        "level": "full"
+      },
+      "transactions": {
+        "level": "full"
+      }
+    },
+    "redis": {
+      "activity": {
+        "level": "full",
+        "note": "CLIENT LIST"
+      },
+      "ai_client": {
+        "level": "full"
+      },
+      "ai_read_only": {
+        "level": "none",
+        "note": "Redis lets any command run that a login may: give AI clients a login of their own"
+      },
+      "alter_checks": {
+        "level": "not_applicable",
+        "note": "Redis keeps no reference between keys"
+      },
+      "alter_column": {
+        "level": "not_applicable",
+        "note": "a logical database's keys are one table, which a key's insert and delete change"
+      },
+      "alter_comments": {
+        "level": "not_applicable",
+        "note": "Redis keeps no comment on a key"
+      },
+      "alter_foreign_keys": {
+        "level": "not_applicable",
+        "note": "Redis keeps no reference between keys"
+      },
+      "alter_keys": {
+        "level": "not_applicable",
+        "note": "Redis keeps no reference between keys"
+      },
+      "alter_sequences": {
+        "level": "not_applicable",
+        "note": "Redis has no sequences: INCR counts in a key"
+      },
+      "alter_table": {
+        "level": "not_applicable",
+        "note": "a logical database's keys are one table, which a key's insert and delete change"
+      },
+      "alter_triggers": {
+        "level": "not_applicable",
+        "note": "Redis has no triggers: keyspace notifications reach a client outside the database"
+      },
+      "alter_views": {
+        "level": "not_applicable",
+        "note": "Redis has no views"
+      },
+      "browse": {
+        "level": "full"
+      },
+      "cancel_query": {
+        "level": "none",
+        "note": "Redis stops no client's command but a script's"
+      },
+      "cascade_delete": {
+        "level": "not_applicable",
+        "note": "Redis keeps no reference between keys"
+      },
+      "catalog": {
+        "level": "full"
+      },
+      "charts": {
+        "level": "full"
+      },
+      "create_index": {
+        "level": "not_applicable",
+        "note": "Redis indexes every key by its name"
+      },
+      "create_table": {
+        "level": "not_applicable",
+        "note": "a logical database's keys are one table, which a key's insert and delete change"
+      },
+      "disable_triggers": {
+        "level": "not_applicable",
+        "note": "Redis has no triggers"
+      },
+      "drop_table": {
+        "level": "not_applicable",
+        "note": "a logical database's keys are one table, which a key's insert and delete change"
+      },
+      "dump_restore": {
+        "level": "none",
+        "note": "no native tool is wrapped for this database"
+      },
+      "edit": {
+        "level": "partial",
+        "note": "a key's value, TTL, and name, in one MULTI/EXEC a commit; a stream is appended to in the console, and a value past 1,000 items or 1 MiB is changed there"
+      },
+      "er_diagram": {
+        "level": "not_applicable",
+        "note": "Redis keeps no reference between keys"
+      },
+      "explain": {
+        "level": "not_applicable",
+        "note": "Redis plans no command"
+      },
+      "file": {
+        "level": "not_applicable",
+        "note": "a database server"
+      },
+      "format": {
+        "level": "none"
+      },
+      "import": {
+        "level": "none",
+        "note": "keys are loaded by redis-cli --pipe"
+      },
+      "other_databases": {
+        "level": "not_applicable",
+        "note": "every logical database is a schema already"
+      },
+      "read_only_login": {
+        "level": "full",
+        "note": "an ACL user of +@read and -@write"
+      },
+      "read_only_session": {
+        "level": "none",
+        "note": "Redis holds no session read-only: give the connection an ACL user without @write"
+      },
+      "rename_table": {
+        "level": "not_applicable",
+        "note": "a logical database's keys are one table, which a key's insert and delete change"
+      },
+      "schema_compare": {
+        "level": "not_applicable",
+        "note": "Redis has no columns to compare"
+      },
+      "sql_editor": {
+        "level": "full"
+      },
+      "ssh": {
+        "level": "full",
+        "note": "through the SSH agent"
+      },
+      "terminate_session": {
+        "level": "full",
+        "note": "CLIENT KILL ID"
+      },
+      "tls": {
+        "level": "full"
+      },
+      "transactional_ddl": {
+        "level": "not_applicable",
+        "note": "a logical database's keys are one table, which a key's insert and delete change"
+      },
+      "transactions": {
+        "level": "none",
+        "note": "MULTI queues commands until EXEC and rolls none back: type them in the console"
+      }
+    },
+    "sqlite": {
+      "activity": {
+        "level": "not_applicable",
+        "note": "a file has no server"
+      },
+      "ai_client": {
+        "level": "full"
+      },
+      "ai_read_only": {
+        "level": "full",
+        "note": "PRAGMA query_only, with no database attached"
+      },
+      "alter_checks": {
+        "level": "full",
+        "note": "by making the table again and copying its rows"
+      },
+      "alter_column": {
+        "level": "full",
+        "note": "by making the table again and copying its rows"
+      },
+      "alter_comments": {
+        "level": "not_applicable",
+        "note": "SQLite keeps no comments"
+      },
+      "alter_foreign_keys": {
+        "level": "full",
+        "note": "by making the table again and copying its rows"
+      },
+      "alter_keys": {
+        "level": "full",
+        "note": "by making the table again and copying its rows"
+      },
+      "alter_sequences": {
+        "level": "not_applicable",
+        "note": "SQLite has no sequences"
+      },
+      "alter_table": {
+        "level": "full"
+      },
+      "alter_triggers": {
+        "level": "full"
+      },
+      "alter_views": {
+        "level": "full",
+        "note": "the view dropped and made again in one transaction, with its triggers"
+      },
+      "browse": {
+        "level": "full"
+      },
+      "cancel_query": {
+        "level": "not_applicable",
+        "note": "a file has no server"
+      },
+      "cascade_delete": {
+        "level": "full"
+      },
+      "catalog": {
+        "level": "full"
+      },
+      "charts": {
+        "level": "full"
+      },
+      "create_index": {
+        "level": "full"
+      },
+      "create_table": {
+        "level": "full"
+      },
+      "disable_triggers": {
+        "level": "none",
+        "note": "a trigger cannot be disabled, only dropped"
+      },
+      "drop_table": {
+        "level": "full"
+      },
+      "dump_restore": {
+        "level": "full"
+      },
+      "edit": {
+        "level": "full"
+      },
+      "er_diagram": {
+        "level": "full"
+      },
+      "explain": {
+        "level": "partial",
+        "note": "the plan's steps, without estimates or costs, which SQLite does not keep; ANALYZE times the whole statement"
+      },
+      "file": {
+        "level": "full"
+      },
+      "format": {
+        "level": "full"
+      },
+      "import": {
+        "level": "full"
+      },
+      "other_databases": {
+        "level": "not_applicable",
+        "note": "a file is one database"
+      },
+      "read_only_login": {
+        "level": "not_applicable",
+        "note": "a file has no logins"
+      },
+      "read_only_session": {
+        "level": "full",
+        "note": "the file opened read-only"
+      },
+      "rename_table": {
+        "level": "full"
+      },
+      "schema_compare": {
+        "level": "full"
+      },
+      "sql_editor": {
+        "level": "full"
+      },
+      "ssh": {
+        "level": "not_applicable",
+        "note": "a file on the app's machine"
+      },
+      "terminate_session": {
+        "level": "not_applicable",
+        "note": "a file has no server"
+      },
+      "tls": {
+        "level": "not_applicable",
+        "note": "a file on the app's machine"
+      },
+      "transactional_ddl": {
+        "level": "full"
+      },
+      "transactions": {
+        "level": "full"
+      }
+    },
+    "sqlserver": {
+      "activity": {
+        "level": "full"
+      },
+      "ai_client": {
+        "level": "full"
+      },
+      "ai_read_only": {
+        "level": "none",
+        "note": "SQL Server holds no session or statement read-only: a login that cannot write is the guarantee"
+      },
+      "alter_checks": {
+        "level": "full"
+      },
+      "alter_column": {
+        "level": "full"
+      },
+      "alter_comments": {
+        "level": "full",
+        "note": "the MS_Description extended property, which SQL Server's tools show as the comment"
+      },
+      "alter_foreign_keys": {
+        "level": "full"
+      },
+      "alter_keys": {
+        "level": "full"
+      },
+      "alter_sequences": {
+        "level": "full"
+      },
+      "alter_table": {
+        "level": "full"
+      },
+      "alter_triggers": {
+        "level": "full"
+      },
+      "alter_views": {
+        "level": "partial",
+        "note": "ALTER VIEW, which drops an indexed view's indexes"
+      },
+      "browse": {
+        "level": "full"
+      },
+      "cancel_query": {
+        "level": "none",
+        "note": "SQL Server ends a session with KILL, and cannot cancel its statement alone"
+      },
+      "cascade_delete": {
+        "level": "full"
+      },
+      "catalog": {
+        "level": "full"
+      },
+      "charts": {
+        "level": "full"
+      },
+      "create_index": {
+        "level": "full"
+      },
+      "create_table": {
+        "level": "full"
+      },
+      "disable_triggers": {
+        "level": "full"
+      },
+      "drop_table": {
+        "level": "full"
+      },
+      "dump_restore": {
+        "level": "partial",
+        "note": "sqlpackage's .bacpac, of the schema and the data together, imported into a database that holds nothing yet"
+      },
+      "edit": {
+        "level": "full"
+      },
+      "er_diagram": {
+        "level": "full"
+      },
+      "explain": {
+        "level": "full"
+      },
+      "file": {
+        "level": "not_applicable",
+        "note": "a database server"
+      },
+      "format": {
+        "level": "full"
+      },
+      "import": {
+        "level": "full"
+      },
+      "other_databases": {
+        "level": "full"
+      },
+      "read_only_login": {
+        "level": "full"
+      },
+      "read_only_session": {
+        "level": "none",
+        "note": "SQL Server holds no session or statement read-only: a login that cannot write is the guarantee"
+      },
+      "rename_table": {
+        "level": "full"
+      },
+      "schema_compare": {
+        "level": "full"
+      },
+      "sql_editor": {
+        "level": "full"
+      },
+      "ssh": {
+        "level": "full",
+        "note": "through the SSH agent"
+      },
+      "terminate_session": {
+        "level": "full"
+      },
+      "tls": {
+        "level": "full"
+      },
+      "transactional_ddl": {
+        "level": "full"
+      },
+      "transactions": {
+        "level": "full"
+      }
+    },
+    "trino": {
+      "activity": {
+        "level": "partial",
+        "note": "the queries that have not ended, from system.runtime.queries: Trino holds no connection to list"
+      },
+      "ai_client": {
+        "level": "full"
+      },
+      "ai_read_only": {
+        "level": "partial",
+        "note": "a read-only transaction, which refuses every write to a table, a view, a schema, and a function; a server whose catalogs are managed in SQL still takes DROP CATALOG inside one"
+      },
+      "alter_checks": {
+        "level": "not_applicable",
+        "note": "Trino declares no checks"
+      },
+      "alter_column": {
+        "level": "partial",
+        "note": "a column's type and default, and dropping its NOT NULL, where the catalog's connector takes each: Trino cannot add a NOT NULL"
+      },
+      "alter_comments": {
+        "level": "none",
+        "note": "not yet built for this database"
+      },
+      "alter_foreign_keys": {
+        "level": "not_applicable",
+        "note": "Trino has no foreign keys"
+      },
+      "alter_keys": {
+        "level": "not_applicable",
+        "note": "Trino has no keys"
+      },
+      "alter_sequences": {
+        "level": "none",
+        "note": "not yet built for this database"
+      },
+      "alter_table": {
+        "level": "partial",
+        "note": "what the catalog's connector takes of adding, renaming, and dropping a column"
+      },
+      "alter_triggers": {
+        "level": "none",
+        "note": "not yet built for this database"
+      },
+      "alter_views": {
+        "level": "none",
+        "note": "not yet built for this database"
+      },
+      "browse": {
+        "level": "full"
+      },
+      "cancel_query": {
+        "level": "full",
+        "note": "system.runtime.kill_query, another user's where the server's access control allows"
+      },
+      "cascade_delete": {
+        "level": "not_applicable",
+        "note": "Trino has no foreign keys"
+      },
+      "catalog": {
+        "level": "full"
+      },
+      "charts": {
+        "level": "full"
+      },
+      "create_index": {
+        "level": "not_applicable",
+        "note": "Trino has no indexes"
+      },
+      "create_table": {
+        "level": "partial",
+        "note": "columns alone, where the catalog's connector makes tables: Trino has no keys"
+      },
+      "disable_triggers": {
+        "level": "none",
+        "note": "not yet built for this database"
+      },
+      "drop_table": {
+        "level": "partial",
+        "note": "where the catalog's connector drops tables"
+      },
+      "dump_restore": {
+        "level": "none",
+        "note": "no native tool is wrapped for this database"
+      },
+      "edit": {
+        "level": "none",
+        "note": "Trino has no keys, so no row has one to edit it by"
+      },
+      "er_diagram": {
+        "level": "not_applicable",
+        "note": "Trino has no foreign keys"
+      },
+      "explain": {
+        "level": "partial",
+        "note": "the plan's fragments as one tree, with the planner's estimates; ANALYZE runs a read alone, and its tree is read from Trino's text"
+      },
+      "file": {
+        "level": "not_applicable",
+        "note": "a database server"
+      },
+      "format": {
+        "level": "full"
+      },
+      "import": {
+        "level": "none",
+        "note": "most connectors write only outside a transaction, and Trino has no temporary table to hold the rows in"
+      },
+      "other_databases": {
+        "level": "full",
+        "note": "the server's catalogs"
+      },
+      "read_only_login": {
+        "level": "none",
+        "note": "logins are the server's authenticator's and reads its access control's: make the login there and give it as the AI login"
+      },
+      "read_only_session": {
+        "level": "partial",
+        "note": "each statement in a read-only transaction of its own, which the session cannot leave; DROP CATALOG passes, as for an AI client"
+      },
+      "rename_table": {
+        "level": "partial",
+        "note": "where the catalog's connector renames tables"
+      },
+      "schema_compare": {
+        "level": "none",
+        "note": "not yet built for this database"
+      },
+      "sql_editor": {
+        "level": "full"
+      },
+      "ssh": {
+        "level": "full",
+        "note": "through the SSH agent"
+      },
+      "terminate_session": {
+        "level": "none",
+        "note": "Trino holds no connection to end: killing a query stops it"
+      },
+      "tls": {
+        "level": "full"
+      },
+      "transactional_ddl": {
+        "level": "none"
+      },
+      "transactions": {
+        "level": "none",
+        "note": "most connectors write only outside a transaction, and Trino ends one when a statement in it fails or is cancelled"
+      }
+    },
+    "valkey": {
+      "activity": {
+        "level": "full",
+        "note": "CLIENT LIST"
+      },
+      "ai_client": {
+        "level": "full"
+      },
+      "ai_read_only": {
+        "level": "none",
+        "note": "Redis lets any command run that a login may: give AI clients a login of their own"
+      },
+      "alter_checks": {
+        "level": "not_applicable",
+        "note": "Redis keeps no reference between keys"
+      },
+      "alter_column": {
+        "level": "not_applicable",
+        "note": "a logical database's keys are one table, which a key's insert and delete change"
+      },
+      "alter_comments": {
+        "level": "not_applicable",
+        "note": "Redis keeps no comment on a key"
+      },
+      "alter_foreign_keys": {
+        "level": "not_applicable",
+        "note": "Redis keeps no reference between keys"
+      },
+      "alter_keys": {
+        "level": "not_applicable",
+        "note": "Redis keeps no reference between keys"
+      },
+      "alter_sequences": {
+        "level": "not_applicable",
+        "note": "Redis has no sequences: INCR counts in a key"
+      },
+      "alter_table": {
+        "level": "not_applicable",
+        "note": "a logical database's keys are one table, which a key's insert and delete change"
+      },
+      "alter_triggers": {
+        "level": "not_applicable",
+        "note": "Redis has no triggers: keyspace notifications reach a client outside the database"
+      },
+      "alter_views": {
+        "level": "not_applicable",
+        "note": "Redis has no views"
+      },
+      "browse": {
+        "level": "full"
+      },
+      "cancel_query": {
+        "level": "none",
+        "note": "Redis stops no client's command but a script's"
+      },
+      "cascade_delete": {
+        "level": "not_applicable",
+        "note": "Redis keeps no reference between keys"
+      },
+      "catalog": {
+        "level": "full"
+      },
+      "charts": {
+        "level": "full"
+      },
+      "create_index": {
+        "level": "not_applicable",
+        "note": "Redis indexes every key by its name"
+      },
+      "create_table": {
+        "level": "not_applicable",
+        "note": "a logical database's keys are one table, which a key's insert and delete change"
+      },
+      "disable_triggers": {
+        "level": "not_applicable",
+        "note": "Redis has no triggers"
+      },
+      "drop_table": {
+        "level": "not_applicable",
+        "note": "a logical database's keys are one table, which a key's insert and delete change"
+      },
+      "dump_restore": {
+        "level": "none",
+        "note": "no native tool is wrapped for this database"
+      },
+      "edit": {
+        "level": "partial",
+        "note": "a key's value, TTL, and name, in one MULTI/EXEC a commit; a stream is appended to in the console, and a value past 1,000 items or 1 MiB is changed there"
+      },
+      "er_diagram": {
+        "level": "not_applicable",
+        "note": "Redis keeps no reference between keys"
+      },
+      "explain": {
+        "level": "not_applicable",
+        "note": "Redis plans no command"
+      },
+      "file": {
+        "level": "not_applicable",
+        "note": "a database server"
+      },
+      "format": {
+        "level": "none"
+      },
+      "import": {
+        "level": "none",
+        "note": "keys are loaded by redis-cli --pipe"
+      },
+      "other_databases": {
+        "level": "not_applicable",
+        "note": "every logical database is a schema already"
+      },
+      "read_only_login": {
+        "level": "full",
+        "note": "an ACL user of +@read and -@write"
+      },
+      "read_only_session": {
+        "level": "none",
+        "note": "Redis holds no session read-only: give the connection an ACL user without @write"
+      },
+      "rename_table": {
+        "level": "not_applicable",
+        "note": "a logical database's keys are one table, which a key's insert and delete change"
+      },
+      "schema_compare": {
+        "level": "not_applicable",
+        "note": "Redis has no columns to compare"
+      },
+      "sql_editor": {
+        "level": "full"
+      },
+      "ssh": {
+        "level": "full",
+        "note": "through the SSH agent"
+      },
+      "terminate_session": {
+        "level": "full",
+        "note": "CLIENT KILL ID"
+      },
+      "tls": {
+        "level": "full"
+      },
+      "transactional_ddl": {
+        "level": "not_applicable",
+        "note": "a logical database's keys are one table, which a key's insert and delete change"
+      },
+      "transactions": {
+        "level": "none",
+        "note": "MULTI queues commands until EXEC and rolls none back: type them in the console"
+      }
+    }
+  }
+}

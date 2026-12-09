@@ -1,0 +1,489 @@
+// The desktop shell: starts the product's binary, speaks HTTP/2 to it over its stdin and stdout,
+// and serves that to a window as dbselect://app, which can reach nothing else. The binary opens no port for it.
+import {
+  app,
+  BrowserWindow,
+  dialog,
+  ipcMain,
+  Menu,
+  nativeTheme,
+  protocol,
+  session,
+  shell,
+} from "electron";
+import { execFile, spawn } from "node:child_process";
+import { mkdirSync, renameSync, writeFileSync } from "node:fs";
+import http2 from "node:http2";
+import path from "node:path";
+import { createInterface } from "node:readline";
+import { Duplex, Readable } from "node:stream";
+
+const BINARY_NAME = process.platform === "win32" ? "dbselect.exe" : "dbselect";
+const BINARY = app.isPackaged
+  ? path.join(process.resourcesPath, BINARY_NAME)
+  : path.resolve(import.meta.dirname, "../bin", BINARY_NAME);
+const SCHEME = "dbselect";
+const HOST = "app";
+const ORIGIN = `${SCHEME}://${HOST}`;
+// The one origin a window may hand to the system's browser: the site, whose pages the app links to.
+const SITE_ORIGIN = "https://dbselect.app";
+const ICON = path.join(import.meta.dirname, "icon.png");
+// Connection headers HTTP/2 refuses; the pipe is its own connection.
+const HOP_BY_HOP = new Set([
+  "connection",
+  "host",
+  "keep-alive",
+  "proxy-connection",
+  "transfer-encoding",
+  "upgrade",
+]);
+const START_TIMEOUT_MS = 15_000;
+const KEPT_LOG_LINES = 12;
+const PORTAL = [
+  "--session",
+  "--dest",
+  "org.freedesktop.portal.Desktop",
+  "--object-path",
+  "/org/freedesktop/portal/desktop",
+];
+const SCHEME_CHANGED = /'org\.freedesktop\.appearance', 'color-scheme', <uint32 (\d)>/;
+const THEME_SOURCES = { 1: "dark", 2: "light" };
+
+let server;
+let pipe;
+let schemeMonitor;
+let quitting = false;
+let restarting = false;
+let mainWindow;
+let docsWindow;
+
+function fail(message, detail) {
+  dialog.showErrorBox(message, detail);
+  app.exit(1);
+}
+
+// The page's own origin: dbselect://app. A WHATWG URL gives a custom scheme no origin, so it is read by its parts.
+function ours(url) {
+  const u = new URL(url);
+  return u.protocol === `${SCHEME}:` && u.host === HOST;
+}
+
+function startServer() {
+  return new Promise((resolve, reject) => {
+    const recent = [];
+    let answered = false;
+    const timeout = setTimeout(
+      () => reject(new Error(`${BINARY_NAME} did not answer.\n${recent.join("\n")}`)),
+      START_TIMEOUT_MS,
+    );
+    server = spawn(BINARY, ["desktop"], { stdio: ["pipe", "pipe", "pipe"] });
+    server.on("error", (error) => {
+      clearTimeout(timeout);
+      reject(new Error(`${BINARY} could not be started: ${error.message}`));
+    });
+    server.on("exit", (code, signal) => {
+      clearTimeout(timeout);
+      if (quitting) return;
+      if (!answered) {
+        reject(new Error(`${BINARY_NAME} exited with code ${code}.\n${recent.join("\n")}`));
+        return;
+      }
+      recordExit(code, signal);
+      void stoppedUnexpectedly();
+    });
+    createInterface({ input: server.stderr }).on("line", (line) => {
+      process.stderr.write(line + "\n");
+      recent.push(line);
+      if (recent.length > KEPT_LOG_LINES) recent.shift();
+    });
+    const connection = http2.connect(`http://${HOST}`, {
+      createConnection: () => Duplex.from({ readable: server.stdout, writable: server.stdin }),
+    });
+    // The binary's stdout ending means it is gone, so the session closes before the pipe reads that end. A pipe
+    // half-closed under a live session throws on the session's next write, and the uncaught error's box blocks the
+    // shell before it can say the binary stopped.
+    server.stdout.once("end", () => connection.destroy());
+    // The binary's exit says what went wrong; a broken pipe follows it.
+    connection.on("error", () => {});
+    pipe = connection;
+    connection.ping((error) => {
+      if (error) return;
+      answered = true;
+      clearTimeout(timeout);
+      resolve();
+    });
+  });
+}
+
+// The reports folder beside the binary's config file: DBSELECT_CONFIG's directory, else
+// the default config's, which is under Electron's appData on every OS.
+function reportsDir() {
+  const config = process.env.DBSELECT_CONFIG;
+  return config
+    ? path.join(path.dirname(path.resolve(config)), "reports")
+    : path.join(app.getPath("appData"), "dbselect", "reports");
+}
+
+// The binary's next start reports this exit, unless the Go runtime wrote a crash of its own.
+function recordExit(code, signal) {
+  const dir = path.join(reportsDir(), "crashes");
+  const record = JSON.stringify({ time: new Date().toISOString(), code, signal });
+  try {
+    mkdirSync(dir, { recursive: true, mode: 0o700 });
+    const written = path.join(dir, `.exit-${process.pid}.json`);
+    writeFileSync(written, record + "\n", { mode: 0o600 });
+    renameSync(written, path.join(dir, "exit.json"));
+  } catch (error) {
+    process.stderr.write(`the binary's exit was not recorded: ${error.message}\n`);
+  }
+}
+
+// The binary died while the app was open: the customer starts it again, on a new session, or quits.
+async function stoppedUnexpectedly() {
+  const options = {
+    type: "error",
+    buttons: ["Restart", "Quit"],
+    defaultId: 0,
+    cancelId: 1,
+    message: "dbSelect stopped unexpectedly",
+    detail: "Its crash report was kept on this machine. Restart opens dbSelect again.",
+  };
+  const { response } = await (mainWindow && !mainWindow.isDestroyed()
+    ? dialog.showMessageBox(mainWindow, options)
+    : dialog.showMessageBox(options));
+  if (response !== 0) {
+    app.quit();
+    return;
+  }
+  cookies.clear();
+  try {
+    await startServer();
+  } catch (error) {
+    fail("dbSelect could not start", error.message);
+    return;
+  }
+  restarting = true;
+  for (const window of [mainWindow, docsWindow]) {
+    if (window && !window.isDestroyed()) window.reload();
+  }
+}
+
+// cookies is the window's cookie jar: the session cookie the binary sets, sent back with every request.
+const cookies = new Map();
+
+function keepCookies(setCookie) {
+  for (const line of [setCookie ?? []].flat()) {
+    const [pair] = line.split(";");
+    const at = pair.indexOf("=");
+    if (at > 0) cookies.set(pair.slice(0, at).trim(), pair.slice(at + 1).trim());
+  }
+}
+
+// body is a response stream as the page reads it, pausing the pipe while the page is behind and cancelling the
+// request when the page gives up on it. Readable.toWeb's stream does not reach the page.
+function body(stream) {
+  return new ReadableStream({
+    start(controller) {
+      stream.on("data", (chunk) => {
+        controller.enqueue(new Uint8Array(chunk));
+        if (controller.desiredSize <= 0) stream.pause();
+      });
+      stream.on("end", () => controller.close());
+      stream.on("error", (error) => controller.error(error));
+    },
+    pull() {
+      stream.resume();
+    },
+    cancel() {
+      stream.close(http2.constants.NGHTTP2_CANCEL);
+    },
+  });
+}
+
+// forward carries one of the window's requests to the binary and its answer back.
+function forward(request) {
+  const url = new URL(request.url);
+  const headers = { ":method": request.method, ":path": url.pathname + url.search };
+  for (const [name, value] of request.headers) {
+    if (!HOP_BY_HOP.has(name.toLowerCase())) headers[name] = value;
+  }
+  if (cookies.size > 0) {
+    headers.cookie = [...cookies].map(([name, value]) => `${name}=${value}`).join("; ");
+  }
+  const stream = pipe.request(headers);
+  if (request.body) Readable.fromWeb(request.body).pipe(stream);
+  else stream.end();
+  return new Promise((resolve, reject) => {
+    stream.on("error", reject);
+    // A session destroyed when the binary stops closes its streams with no error, and one not yet answered would wait.
+    stream.on("close", () => reject(new Error("dbSelect stopped before it answered")));
+    stream.on("response", (answer) => {
+      const status = answer[":status"];
+      keepCookies(answer["set-cookie"]);
+      const out = new Headers();
+      for (const [name, value] of Object.entries(answer)) {
+        if (name.startsWith(":") || name === "set-cookie") continue;
+        for (const v of [value].flat()) out.append(name, String(v));
+      }
+      const empty = request.method === "HEAD" || status === 204 || status === 304;
+      resolve(new Response(empty ? null : body(stream), { status, headers: out }));
+    });
+  });
+}
+
+function setThemeSource(colorScheme) {
+  nativeTheme.themeSource = THEME_SOURCES[colorScheme] ?? "system";
+}
+
+// Electron on Linux does not read the desktop's light or dark preference from the settings portal. Unread, it is dark.
+function followDesktopScheme() {
+  if (process.platform !== "linux") return Promise.resolve();
+  schemeMonitor = spawn("gdbus", ["monitor", ...PORTAL], { stdio: ["ignore", "pipe", "ignore"] });
+  schemeMonitor.on("error", () => {});
+  createInterface({ input: schemeMonitor.stdout }).on("line", (line) => {
+    const colorScheme = SCHEME_CHANGED.exec(line)?.[1];
+    if (colorScheme) setThemeSource(colorScheme);
+  });
+  const read = [
+    "call",
+    ...PORTAL,
+    "--method",
+    "org.freedesktop.portal.Settings.Read",
+    "org.freedesktop.appearance",
+    "color-scheme",
+  ];
+  return new Promise((resolve) => {
+    execFile("gdbus", read, { timeout: 2000 }, (error, stdout) => {
+      if (error) nativeTheme.themeSource = "dark";
+      else setThemeSource(/uint32 (\d)/.exec(stdout)?.[1]);
+      resolve();
+    });
+  });
+}
+
+// The window reaches the binary through the pipe alone, so it sends nothing to the network.
+function stayOffline() {
+  session.defaultSession.setSpellCheckerEnabled(false);
+  session.defaultSession.webRequest.onBeforeRequest((details, respond) => {
+    respond({ cancel: /^(https?|wss?):$/.test(new URL(details.url).protocol) });
+  });
+}
+
+// Each file the page may ask for, by the kind it names: the dialog's title and the files it shows first.
+const fileKinds = {
+  database: {
+    title: "Open a database file",
+    filter: { name: "SQLite databases", extensions: ["db", "sqlite", "sqlite3", "db3"] },
+  },
+  certificate: {
+    title: "Choose the client certificate",
+    filter: { name: "PEM certificates", extensions: ["pem", "crt", "cer"] },
+  },
+  key: {
+    title: "Choose the client key",
+    filter: { name: "PEM keys", extensions: ["pem", "key"] },
+  },
+  // A dump to restore, whichever database's tool wrote it.
+  dump: {
+    title: "Choose the dump to restore",
+    filter: {
+      name: "Database dumps",
+      extensions: ["dump", "sql", "bacpac", "archive", "fbk", "dmp", "gz"],
+    },
+  },
+  // A database's own tool, which Windows knows by its extension and the others by nothing.
+  tool: {
+    title: "Choose the database tool",
+    filter: {
+      name: "Programs",
+      extensions: process.platform === "win32" ? ["exe", "cmd", "bat"] : ["*"],
+    },
+  },
+};
+
+// Each file the page may ask to save, by the kind it names: the dialog's title, and what its files are called.
+const saveKinds = {
+  dump: { title: "Save the dump as", files: "Database dumps" },
+};
+
+// A file's extension as the page gives it for a save: a dot, then letters, digits, and dots, as ".sql.gz".
+const EXTENSION = /^\.[A-Za-z0-9]+(\.[A-Za-z0-9]+)*$/;
+
+// The page asks for a path through the preload script. answer handles a channel for the server's own page alone,
+// giving handler the window that asked, and answers any other frame null.
+function answer(channel, handler) {
+  ipcMain.handle(channel, (event, ...args) =>
+    event.senderFrame && ours(event.senderFrame.url)
+      ? handler(BrowserWindow.fromWebContents(event.sender), ...args)
+      : null,
+  );
+}
+
+// The kind the page names, when it is one of kinds' own.
+function kindOf(kinds, kind) {
+  return Object.hasOwn(kinds, kind) ? kinds[kind] : undefined;
+}
+
+function answerFileDialog() {
+  answer("pick-file", async (window, kind) => {
+    const asked = kindOf(fileKinds, kind);
+    if (!asked) return null;
+    const { canceled, filePaths } = await dialog.showOpenDialog(window, {
+      title: asked.title,
+      properties: ["openFile"],
+      filters: [asked.filter, { name: "All files", extensions: ["*"] }],
+    });
+    return canceled ? null : (filePaths[0] ?? null);
+  });
+  // A file to write: the OS's dialog names it and asks before it replaces one. The page gives the name to start
+  // from, of which only its last part is taken, and the extension of the files to show.
+  answer("pick-save-file", async (window, kind, defaultName, extension) => {
+    const asked = kindOf(saveKinds, kind);
+    if (!asked) return null;
+    const shown =
+      typeof extension === "string" && EXTENSION.test(extension)
+        ? [{ name: asked.files, extensions: [extension.slice(1)] }]
+        : [];
+    const { canceled, filePath } = await dialog.showSaveDialog(window, {
+      title: asked.title,
+      defaultPath: typeof defaultName === "string" ? path.basename(defaultName) : undefined,
+      filters: [...shown, { name: "All files", extensions: ["*"] }],
+      properties: ["createDirectory", "showOverwriteConfirmation"],
+    });
+    return canceled ? null : filePath || null;
+  });
+  answer("pick-folder", async (window) => {
+    const { canceled, filePaths } = await dialog.showOpenDialog(window, {
+      title: "Choose a folder",
+      properties: ["openDirectory", "createDirectory"],
+    });
+    return canceled ? null : (filePaths[0] ?? null);
+  });
+}
+
+// A window stays on the app, and opens no other but the docs, in a window of their own. A link to the site
+// opens in the system's browser, never in a window of the app.
+function guard(window) {
+  window.setMenuBarVisibility(false);
+  window.webContents.setWindowOpenHandler(({ url }) => {
+    const target = new URL(url);
+    if (ours(url) && /^\/docs(\/|$)/.test(target.pathname)) openDocs(target);
+    else if (target.origin === SITE_ORIGIN) void shell.openExternal(url);
+    return { action: "deny" };
+  });
+  window.webContents.on("will-navigate", (event, target) => {
+    if (!ours(target)) event.preventDefault();
+  });
+}
+
+// The docs open beside the app, so a workspace keeps its tabs, results, and pending changes. One window serves
+// every page of them.
+function openDocs(url) {
+  if (docsWindow && !docsWindow.isDestroyed()) {
+    void docsWindow.loadURL(url.href);
+    docsWindow.focus();
+    return;
+  }
+  docsWindow = new BrowserWindow({
+    width: 1280,
+    height: 900,
+    icon: ICON,
+    webPreferences: { contextIsolation: true, sandbox: true },
+  });
+  guard(docsWindow);
+  void docsWindow.loadURL(url.href);
+}
+
+function openWindow() {
+  const window = new BrowserWindow({
+    width: 1440,
+    height: 900,
+    icon: ICON,
+    show: false,
+    webPreferences: {
+      contextIsolation: true,
+      sandbox: true,
+      preload: path.join(import.meta.dirname, "preload.cjs"),
+    },
+  });
+  window.once("ready-to-show", () => window.show());
+  // A restart's reload is over: the next unload asks again.
+  window.webContents.on("did-finish-load", () => {
+    restarting = false;
+  });
+  // The docs' window does not keep the app open: closing this one quits, and the binary stops.
+  window.once("closed", () => app.quit());
+  guard(window);
+  mainWindow = window;
+  // A page with pending changes refuses to unload. A browser asks; Electron keeps the window open and says
+  // nothing, so the shell asks. On a quit the binary is already stopped, and the page goes.
+  window.webContents.on("will-prevent-unload", (event) => {
+    const leave =
+      quitting ||
+      restarting ||
+      dialog.showMessageBoxSync(window, {
+        type: "question",
+        buttons: ["Leave", "Stay"],
+        defaultId: 1,
+        cancelId: 1,
+        message: "Leave without committing?",
+        detail: "The pending changes that are not committed will be lost.",
+      }) === 0;
+    if (leave) event.preventDefault();
+  });
+  void window.loadURL(`${ORIGIN}/`);
+}
+
+// A standard, secure scheme gives the page an origin of its own, storage, and fetch with streamed answers.
+protocol.registerSchemesAsPrivileged([
+  {
+    scheme: SCHEME,
+    privileges: {
+      standard: true,
+      secure: true,
+      supportFetchAPI: true,
+      stream: true,
+      corsEnabled: true,
+    },
+  },
+]);
+
+// Beside the binary's default config file, not in Electron's default, named for productName.
+app.setPath("userData", path.join(app.getPath("appData"), "dbselect", "desktop"));
+
+// A Flatpak's desktop file is named for its ID, which the window's app ID and WM_CLASS must match.
+if (process.env.FLATPAK_ID) app.setDesktopName(`${process.env.FLATPAK_ID}.desktop`);
+
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+} else {
+  app.on("second-instance", () => {
+    if (mainWindow?.isMinimized()) mainWindow.restore();
+    mainWindow?.focus();
+  });
+  app.on("window-all-closed", () => app.quit());
+  app.on("before-quit", () => {
+    quitting = true;
+    server?.kill();
+    schemeMonitor?.kill();
+  });
+  Menu.setApplicationMenu(
+    Menu.buildFromTemplate([
+      ...(process.platform === "darwin" ? [{ role: "appMenu" }] : []),
+      { role: "fileMenu" },
+      { role: "editMenu" },
+      { role: "viewMenu" },
+      { role: "windowMenu" },
+    ]),
+  );
+  app
+    .whenReady()
+    .then(() => Promise.all([startServer(), followDesktopScheme()]))
+    .then(() => {
+      protocol.handle(SCHEME, forward);
+      stayOffline();
+      answerFileDialog();
+      openWindow();
+    })
+    .catch((error) => fail("dbSelect could not start", error.message));
+}

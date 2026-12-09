@@ -1,0 +1,97 @@
+Schema compare lists what one schema lacks, or has otherwise, compared with another. It writes the statements that make it match: apply them from dbSelect, or open them as SQL to run yourself.
+
+## Compare two schemas
+
+Compare any two schemas of one database engine, such as staging and production on two servers, or two schemas of one database.
+
+1. Choose **Compare schemas…** in the connection menu, under the connection's name at the top left. You can also find it by name with <Kbd>Ctrl</Kbd>+<Kbd>K</Kbd>. The tab opens with this connection's default schema as the **Target**, the schema to change.
+2. Under **Source**, pick an open connection and one of its schemas: the schema as it should be.
+
+<Shot
+  name="compare-tab"
+  alt="The Compare schemas tab: source and target, differences marked add, change, rename, and drop, two unchecked, and the SQL open at the foot."
+/>
+
+The tab lists each difference under the table, view, or sequence it belongs to. Its mark says what happens to the target:
+
+| Mark | Means                                                                          |
+| ---- | ------------------------------------------------------------------------------ |
+| `+`  | The source has it and the target doesn't. It's made.                           |
+| `~`  | Both have it, but differently. It's changed to the source's.                   |
+| `-`  | The target has it and the source doesn't. It's dropped.                        |
+| ✎    | The target has the same key, check, or index under another name. It's renamed. |
+
+Beside each difference is what the target has and what it becomes, such as `varchar(100) → text`. A long one, such as a new table or a view's query, opens with **Show it**, or **Show both** if both sides have one.
+
+Type in the filter above the list to narrow it by table, column, or type. **Compare again** reads both schemas now. A comparison more than a minute old is read again when you come back to its tab.
+
+**Swap** turns the comparison around. Since **Apply** changes the target, a target on another connection moves the comparison to that connection's workspace.
+
+## What it compares
+
+Schema compare covers what a table's **Structure** tab [can change](/docs/schema#change-a-table-s-structure), on both sides:
+
+- a table's columns, with their types, NULL, and defaults
+- its primary key, unique keys, foreign keys with their delete action, and checks
+- its indexes
+- its comment and its columns' comments
+- its triggers
+- a view's query
+- a sequence's settings
+
+A table, view, sequence, or trigger the target lacks is made. Schema compare leaves out functions and procedures, packages and types, and grants.
+
+Tables, views, and sequences are matched by name, and so are their columns and triggers. Keys, foreign keys, checks, and indexes are matched by what they are: their columns and what they reference. Databases often make up their names (`SYS_C0012345`, `PK__users__3213E83F`), so two that differ only in name show as a rename.
+
+A renamed table or column isn't detected: it shows as one dropped and one added. To keep its rows, leave the drop unchecked and rename it yourself from its **Structure** tab.
+
+Types, defaults, checks, and queries are compared as the database writes them. Two versions of a database that write one thing two ways, such as `numeric(10,2)` and `decimal(10,2)`, show a difference.
+
+## Apply the changes
+
+Check the differences you want, then apply them to the target in one step.
+
+1. Check the differences to apply. Drops, and changes that may lose data such as a column's new type, start unchecked.
+2. Open **SQL**, at the foot of the tab, to read the statements as you check and uncheck.
+3. Choose **Apply N changes**. If a drop or a change that may lose data is checked, dbSelect names each one and asks first. To drop one table, type its name. To drop several, type the target schema's name.
+
+<Shot
+  name="compare-apply"
+  alt="The Apply confirmation naming a dropped column, with its Apply 6 changes button."
+/>
+
+dbSelect runs the checked changes in the order they depend on each other. It makes a table before the foreign keys that reference it, and drops a foreign key before its table. Then the tab compares again.
+
+**Check all**, on the toolbar, checks every difference but the drops and the changes that may lose data, and **Check none** unchecks them all. **Check drops too**, under **More** (⋯), checks those as well. **Open as SQL**, at the foot, puts the statements in a new query tab without running them.
+
+On a read-only connection the tab compares but has no **Apply**. On some databases a refusal leaves the changes before it applied, as [Databases](#databases) shows.
+
+### Changes dbSelect leaves to you
+
+Some differences are marked **by hand**, can't be checked, and give the reason. Make them yourself in the SQL editor:
+
+- a change to an identity or a generated column
+- an index on an expression, a partial index, or one of a method other than the default
+- an exclusion constraint
+- a materialized view
+- a view whose query dbSelect can't read to replace
+- a partitioned or a foreign table, made or dropped
+- a sequence's type or start
+- a table on one side that is a view on the other
+
+PostgreSQL® refuses to change the type of a column a view uses. Schema compare doesn't drop the view and make it again, so drop it, apply, and make the view again yourself.
+
+## Databases
+
+Schema compare works on six databases, which differ in how **Apply** runs the changes.
+
+| Database                       | Apply runs the changes                   | If the database refuses one                             |
+| ------------------------------ | ---------------------------------------- | ------------------------------------------------------- |
+| PostgreSQL, SQLite, SQL Server | in one transaction                       | None is applied.                                        |
+| MySQL, MariaDB®, Oracle®       | one at a time, each committed as it runs | The rest stop, and dbSelect says how many stay applied. |
+
+The [capability table](/docs/capabilities) shows schema compare for every database.
+
+## AI clients
+
+An AI client compares two schemas with the `compare_schemas` tool. It returns the differences and the statements, and never runs them. Both connections must be [turned on for AI clients](/docs/ai-clients#turn-a-connection-on), read-only or read and write.

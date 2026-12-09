@@ -1,0 +1,47 @@
+This table shows what dbSelect does on each database it supports. It's built from the declarations dbSelect's own screens read, and tests hold each one to the code, so the table and the app agree.
+
+Is a database you use missing? [Request it](#request-a-database).
+
+<CapabilityTable />
+
+## How to read it
+
+Each row is a feature, grouped by area, and each column a database, headed by the versions dbSelect is tested on.
+
+| Mark           | Means                                                                                      |
+| -------------- | ------------------------------------------------------------------------------------------ |
+| Full           | dbSelect does this on the database.                                                        |
+| Partial        | It works with a limit. The mark's note says which.                                         |
+| None           | dbSelect doesn't do this on the database. Its control is disabled in the app and says why. |
+| Not applicable | The feature has no meaning there, such as an SSH tunnel to a database that is a file.      |
+
+An underlined mark carries a note: hover over it, focus it with the keyboard, or tap it. A tap keeps the note open until you tap elsewhere or press <Kbd>Esc</Kbd>.
+
+## Compare databases
+
+The controls above the table narrow it to the databases and features you care about.
+
+- **Databases** picks the columns. The most popular are shown at first.
+- **Find a feature** keeps the rows whose name or area holds what you type.
+- **Sort databases by** orders the columns by popularity, by coverage (the share of the features that apply which a database has, a partial one counting half), or by name.
+- **Only where they differ** hides the rows where every database shown has the same mark.
+
+On a phone the table shows one database at a time: pick it under **Database**.
+
+## What every database has
+
+These work on every database dbSelect supports:
+
+- connecting, and the catalog of schemas and tables
+- browsing rows
+- the SQL editor
+- charts
+- an AI client's access over MCP
+
+The rest of the table is what differs. Each database's own page explains its marks:
+
+<DatabaseList />
+
+## Request a database
+
+To ask for a database dbSelect doesn't support yet, choose **Request a feature** under **Menu** in dbSelect, or write to us at [dbselect.app/support](https://dbselect.app/support?type=feature). Name the database and the versions you run.

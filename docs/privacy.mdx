@@ -1,0 +1,123 @@
+dbSelect sends dbselect.app only what you allow: crash reports and usage counts while their switches are on, and a bug report or a feature request when you send one. While update checks are on, it downloads the list of versions once a day and sends nothing about you. It sends nothing else, and works with no network at all.
+
+## What dbSelect sends
+
+On its first start, right after the license, dbSelect asks which of two kinds of reports to send, and whether to check for updates.
+
+<Shot
+  name="reporting-step"
+  alt="Step 2 of 2, Crash reports, usage, and updates: three switches off under the recommendation, and Exactly what is sent open below them."
+/>
+
+| Switch                | What it sends                                                                           |
+| --------------------- | --------------------------------------------------------------------------------------- |
+| **Crash reports**     | A crash report, when dbSelect crashes or one of its calls fails with an internal error. |
+| **Usage analytics**   | Usage counts, once a day for the day before, in UTC.                                    |
+| **Check for updates** | Nothing about you: once a day, it downloads the list of versions from dbselect.app.     |
+
+Every switch starts off. We recommend turning all three on: crash reports help us fix what breaks, usage counts show what to improve, and update checks tell you when a new version is out.
+
+Turn on the ones you want, then choose **Continue**: nothing is sent or downloaded before that. Close the screen any other way and nothing is saved or sent, and dbSelect asks again the next time a page loads.
+
+**Exactly what is sent**, on that screen and in **Menu** > **Settings** > **Privacy**, lists what each report carries. The sections below give every field.
+
+### A crash report
+
+- the report's ID, made from the time and a random number
+- the kind of crash
+- dbSelect's version, and the day it was released
+- the operating system, its version, and the processor's architecture
+- when it crashed, and how long dbSelect had run
+- the Go runtime's own message, with any other panic's value withheld
+- the call that failed
+- the exit code or the signal that ended dbSelect, when it stopped with no crash output
+- the stack, without its arguments' values
+- the log's last 100 lines: each line's time, level, and message, with only the names and counts dbSelect writes itself
+
+### Usage counts
+
+- the [install ID](#the-install-id)
+- dbSelect's version, and the day it was released
+- the operating system, its version, and the processor's architecture
+- the kind of license
+- the kinds of database you opened, such as PostgreSQL®
+- how many times that day, each counted on its own:
+  - dbSelect started
+  - a connection opened
+  - an SSH tunnel was used
+  - a query ran
+  - a table opened
+  - changes were committed
+  - a file was imported
+  - a table's structure changed
+  - an ER diagram opened
+  - a chart was drawn
+  - a chart was saved
+  - a dashboard opened
+  - a query was saved
+  - a result was exported
+  - an AI client called a tool
+
+### The update check
+
+- one request for `https://dbselect.app/api/releases`, which names only `dbSelect` and carries nothing about you or your install
+- what comes back is the list of versions, signed by dbselect.app. dbSelect checks the signature, then keeps the list in `updates`, beside the config file
+
+When a newer version your license covers is out, a badge at the top of the screen names it. [Update dbSelect](/docs#update-dbselect) says what it shows.
+
+### Bug reports and feature requests
+
+**Menu** > **Report a bug** or **Request a feature** opens a form with a **Title** and your **Text**. Three switches, on at first, choose what goes with it: **App version**, **Operating system**, and **Log**. Each has a fold that shows exactly what it sends.
+
+**Send** sends it to dbselect.app, whatever the reporting switches say. With a license key, it goes with your key, so support can reply to the key's buyer. Without one, it goes with no name or email, and support can't reply: for an answer, use [dbselect.app/support](https://dbselect.app/support).
+
+## What dbSelect never sends
+
+dbSelect puts no SQL, values, connection details, hosts, schemas, or table names in any report. A crash report and usage counts never carry your license key, your name, or your email.
+
+## The install ID
+
+The install ID is a random number, made when you turn usage analytics on. It holds nothing of your machine, your account, or your key. dbselect.app counts active installs by it, and how many keep using dbSelect.
+
+**Reset ID**, in **Settings** > **Privacy**, replaces it. Turning usage analytics off deletes it. [dbselect.app's privacy policy](https://dbselect.app/privacy) says what dbselect.app keeps and for how long.
+
+## Change your choice
+
+Turn any switch on or off at any time in **Settings** > **Privacy**, where each is saved as you turn it.
+
+- Turning a switch off deletes the reports of its kind that wait to be sent.
+- Turning usage analytics off also deletes the install ID and every day's counts. Turning it on again makes a new ID.
+- Turning update checks off deletes the list of versions kept, and the update badge goes.
+
+Below the switches, the page lists what dbSelect keeps:
+
+| Section                     | What it shows                                                                                                                    |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| **Exactly what is sent**    | What each report carries.                                                                                                        |
+| **Install ID**              | The ID, with **Reset ID**.                                                                                                       |
+| **Reports folder**          | `reports`, beside the config file: what waits, what was sent, and the crashes kept. Only your user can read it.                  |
+| **Waiting to be sent**      | Each report, with exactly what it sends and **Delete**; why the last try failed and when the next one is; and **Try again now**. |
+| **Sent**                    | The last 30 days, each report sent or refused with dbselect.app's words. dbSelect never sends a refused report again.            |
+| **Crashes on this machine** | Each crash, with its report and **Tell us what happened**.                                                                       |
+
+Deleting a bug report or a feature request you wrote asks first, since its words are kept nowhere else. When a send fails, dbSelect tries again by itself after 1 minute, then 5 minutes, 30 minutes, 2 hours, and then every 6 hours.
+
+## After a crash
+
+dbSelect keeps a crash on your machine, whatever you chose. Every screen then says "dbSelect stopped unexpectedly", and when.
+
+**Tell us what happened** opens a bug report with the crash report in it, ready to send. **Dismiss** stops showing the notice.
+
+## Work offline
+
+dbSelect works with no network at all: it contacts only the servers you name, the sign-in servers they use, and dbselect.app. In full, it contacts:
+
+- the databases, SSH hosts, and Kerberos KDCs you name
+- AWS's sign-in, for a DynamoDB profile that assumes a role or uses SSO ([DynamoDB](/docs/dynamodb))
+- dbselect.app, for crash reports and usage counts once their switch is on and you chose **Continue**
+- dbselect.app, for the list of versions once a day, once update checks are on and you chose **Continue**
+- dbselect.app, for a bug report or a feature request when you choose **Send**
+
+It has no other analytics and no license check. Its window talks only to dbSelect's own program, and its fonts, its scripts, and these docs are part of the program.
+
+Nothing waits on the network. A report to be sent waits in the reports folder until dbselect.app can be reached, and an update check that fails tries again later.

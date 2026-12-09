@@ -1,0 +1,159 @@
+package sqlite
+
+import (
+	"context"
+	"fmt"
+	"slices"
+
+	"google.golang.org/protobuf/proto"
+
+	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
+	"github.com/MicahParks/dbselect/internal/engine"
+	"github.com/MicahParks/dbselect/internal/engine/sqldb"
+)
+
+// relation is the quoted name of one that exists in the file's schema.
+func relation(schema, name string) (string, error) {
+	if schema != Schema {
+		return "", notFound(schema, name)
+	}
+	return quote(schema, name), nil
+}
+
+// Rows reads a page and counts the rows exactly: SQLite keeps no estimate to offer instead. A row ends with its row
+// id when that is what an edit finds it by: the result's columns leave it out.
+func (d *DB) Rows(ctx context.Context, p engine.RowsParams) (*dbselectv1.ResultSet, *dbselectv1.RowCount, error) {
+	rel, err := relation(p.Schema, p.Name)
+	if err != nil {
+		return nil, nil, err
+	}
+	columns, key, err := d.keyed(ctx, p.Schema, p.Name)
+	if err != nil {
+		return nil, nil, err
+	}
+	selected := "*"
+	for _, k := range key {
+		if !slices.ContainsFunc(columns, func(c columnInfo) bool { return c.name == k }) {
+			selected += ", " + quote(k)
+		}
+	}
+	where, params, err := typedFor(columns).Predicate(p.Filters, p.Where)
+	if err != nil {
+		return nil, nil, err
+	}
+	args := sqldb.TextArgs(params)
+	query := "SELECT " + selected + " FROM " + rel + where + dialect.OrderBy(p.Sort) + fmt.Sprintf(" LIMIT %d OFFSET %d", p.Limit, p.Offset)
+	result, err := d.ReadAll(ctx, d.db, query, args...)
+	if err != nil {
+		return nil, nil, err
+	}
+	result.SetColumns(result.GetColumns()[:len(columns)])
+	// A result says what its first row holds. A relation's columns have declared types, which say more.
+	declared := make(map[string]string, len(columns))
+	for _, c := range columns {
+		declared[c.name] = c.declared
+	}
+	for i, c := range result.GetColumns() {
+		if typeName, ok := declared[c.GetName()]; ok && typeName != "" {
+			result.GetColumns()[i] = resultColumn(c.GetName(), typeName)
+		}
+	}
+	count, err := d.count(ctx, rel, where, args)
+	if err != nil {
+		return nil, nil, err
+	}
+	return result, dbselectv1.RowCount_builder{Value: proto.Uint64(count), Exact: proto.Bool(true)}.Build(), nil
+}
+
+func (d *DB) count(ctx context.Context, rel, where string, args []any) (uint64, error) {
+	var n uint64
+	err := d.db.QueryRowContext(ctx, "SELECT COUNT(*) FROM "+rel+where, args...).Scan(&n)
+	return n, err
+}
+
+func (d *DB) Count(ctx context.Context, schema, name string, filters []*dbselectv1.ColumnFilter, rawWhere string) (uint64, error) {
+	rel, err := relation(schema, name)
+	if err != nil {
+		return 0, err
+	}
+	typed, err := d.Filtered(ctx, schema, name, filters)
+	if err != nil {
+		return 0, err
+	}
+	where, params, err := typed.Predicate(filters, rawWhere)
+	if err != nil {
+		return 0, err
+	}
+	return d.count(ctx, rel, where, sqldb.TextArgs(params))
+}
+
+func (d *DB) DistinctValues(ctx context.Context, schema, name, column string, limit uint32) ([]*dbselectv1.DistinctValue, bool, error) {
+	rel, err := relation(schema, name)
+	if err != nil {
+		return nil, false, err
+	}
+	query := fmt.Sprintf("SELECT %s, COUNT(*) FROM %s GROUP BY 1 ORDER BY 2 DESC, 1 LIMIT %d",
+		dialect.Text(quote(column)), rel, limit+1)
+	result, err := d.ReadAll(ctx, d.db, query)
+	if err != nil {
+		return nil, false, err
+	}
+	values, truncated := engine.Distinct(result, limit)
+	return values, truncated, nil
+}
+
+// hexBytes reads a BLOB from the text a result shows it as, \x and its hex: unhex makes text that is not hex NULL,
+// so the dialect checks it first. A contains filter matches the hex in lower case.
+var hexBytes = engine.Bytes{
+	Decode: func(param string) string { return `unhex(replace(` + param + `, '\x', ''))` },
+	Hex:    func(expr string) string { return "lower(hex(" + expr + "))" },
+}
+
+// typed is the dialect for the parameters bound for name's columns: a parameter is bound as text, which a BLOB
+// keeps as it is, so a column declared a BLOB takes its text, \x and its hex.
+func (d *DB) typed(ctx context.Context, schema, name string) (engine.Dialect, error) {
+	if _, err := relation(schema, name); err != nil {
+		return engine.Dialect{}, err
+	}
+	columns, err := d.columns(ctx, name)
+	if err != nil {
+		return engine.Dialect{}, err
+	}
+	return typedFor(columns), nil
+}
+
+func typedFor(columns []columnInfo) engine.Dialect {
+	bytes := map[string]engine.Bytes{}
+	var numbers []string
+	for _, c := range columns {
+		switch categoryOf(c.declared) {
+		case dbselectv1.TypeCategory_TYPE_CATEGORY_BINARY:
+			bytes[c.name] = hexBytes
+		case dbselectv1.TypeCategory_TYPE_CATEGORY_NUMBER:
+			numbers = append(numbers, c.name)
+		}
+	}
+	return dialect.WithBytes(bytes).WithNumbers(numbers)
+}
+
+// Plan refuses a schema other than main before the Runner's plan, which looks a row key up only for a change
+// that needs one.
+func (d *DB) Plan(ctx context.Context, schema, name string, c engine.Changes) ([]engine.Statement, error) {
+	if _, err := relation(schema, name); err != nil {
+		return nil, err
+	}
+	return d.Runner.Plan(ctx, schema, name, c)
+}
+
+// rowKey is the columns an edit finds a row by, or none.
+func (d *DB) rowKey(ctx context.Context, schema, name string) ([]string, error) {
+	_, key, err := d.keyed(ctx, schema, name)
+	return key, err
+}
+
+func (d *DB) BeginImport(ctx context.Context, schema, name string, columns []string) (engine.Import, error) {
+	if _, err := relation(schema, name); err != nil {
+		return nil, err
+	}
+	return d.Import(ctx, schema, name, columns)
+}

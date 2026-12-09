@@ -1,0 +1,379 @@
+// Package sqlserver is the SQL Server engine, on go-mssqldb through database/sql.
+package sqlserver
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"net"
+	"net/url"
+	"strconv"
+	"strings"
+	"time"
+
+	mssql "github.com/microsoft/go-mssqldb"
+	"github.com/microsoft/go-mssqldb/msdsn"
+	"google.golang.org/protobuf/proto"
+
+	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
+	"github.com/MicahParks/dbselect/internal/engine"
+	"github.com/MicahParks/dbselect/internal/engine/sqldb"
+	"github.com/MicahParks/dbselect/internal/engine/sqlsplit"
+	"github.com/MicahParks/dbselect/internal/kerberos"
+	"github.com/MicahParks/dbselect/internal/sshtunnel"
+)
+
+const (
+	DefaultPort = 1433
+	idleFor     = 5 * time.Minute
+	// maxParams stays under the 2,100 parameters SQL Server takes in one request.
+	maxParams = 2000
+)
+
+// TLSModes are the values tlsMode takes: the driver's encrypt words, and mandatory without verifying the
+// certificate. Empty is optional, as the driver's own default: the login encrypted, the certificate not verified.
+var TLSModes = []string{"disable", "optional", "mandatory", "mandatory-unverified", "strict"}
+
+var errSettings = errors.New("the connection settings are not valid")
+
+var dialect = engine.Dialect{
+	Quote: quote,
+	Param: func(n int) string { return "@p" + strconv.Itoa(n) },
+	// A collation that ignores case, whatever the column's, so a pattern matches as on every engine.
+	Text: func(expr string) string {
+		return "CAST(" + expr + " AS NVARCHAR(MAX)) COLLATE Latin1_General_100_CI_AS"
+	},
+	Like:        "LIKE",
+	Day:         func(param string) string { return "CAST(" + param + " AS DATE)" },
+	NextDay:     func(param string) string { return "DATEADD(day, 1, CAST(" + param + " AS DATE))" },
+	EmptyInsert: "DEFAULT VALUES",
+}
+
+func quote(parts ...string) string {
+	quoted := make([]string, len(parts))
+	for i, p := range parts {
+		quoted[i] = "[" + strings.ReplaceAll(p, "]", "]]") + "]"
+	}
+	return strings.Join(quoted, ".")
+}
+
+type Driver struct {
+	Tunnels *sshtunnel.Tunnels
+}
+
+var _ engine.Driver = Driver{}
+
+// DB is one open database: the pool for the app's own SQL, consoles beside it for the customer's, and the SSH
+// tunnel they run over.
+type DB struct {
+	*sqldb.Runner
+	db     *sql.DB
+	tunnel *sshtunnel.Tunnel
+	signIn *signIn
+	info   engine.Info
+	driver Driver
+	params engine.Params
+}
+
+var _ engine.DB = (*DB)(nil)
+
+func (Driver) Traits() []engine.Traits {
+	return []engine.Traits{{
+		Engine:                   dbselectv1.Engine_ENGINE_SQLSERVER,
+		Name:                     "SQL Server",
+		Rank:                     3,
+		Versions:                 []string{"2019", "2022", "2025"},
+		DefaultPort:              DefaultPort,
+		TLSModes:                 TLSModes,
+		EditorDialect:            "MSSQL",
+		FormatDialect:            "transactsql",
+		ExplainAnalyze:           true,
+		Support:                  support,
+		Dump:                     dumpTraits,
+		Kerberos:                 true,
+		KerberosServicePrincipal: servicePrincipal,
+	}}
+}
+
+const noReadOnly = "SQL Server holds no session or statement read-only: a login that cannot write is the guarantee"
+
+var support = []engine.Support{
+	engine.Full(dbselectv1.Capability_CAPABILITY_EXPLAIN, ""),
+	engine.Full(dbselectv1.Capability_CAPABILITY_ACTIVITY, ""),
+	engine.Full(dbselectv1.Capability_CAPABILITY_CASCADE_DELETE, ""),
+	engine.Full(dbselectv1.Capability_CAPABILITY_OTHER_DATABASES, ""),
+	engine.Full(dbselectv1.Capability_CAPABILITY_ALTER_COLUMN, ""),
+	engine.Full(dbselectv1.Capability_CAPABILITY_ALTER_KEYS, ""),
+	engine.Full(dbselectv1.Capability_CAPABILITY_ALTER_FOREIGN_KEYS, ""),
+	engine.Full(dbselectv1.Capability_CAPABILITY_ALTER_CHECKS, ""),
+	engine.Full(dbselectv1.Capability_CAPABILITY_CREATE_INDEX, ""),
+	engine.Full(dbselectv1.Capability_CAPABILITY_TRANSACTIONAL_DDL, ""),
+	engine.Full(dbselectv1.Capability_CAPABILITY_EDIT, ""),
+	engine.Full(dbselectv1.Capability_CAPABILITY_IMPORT, ""),
+	engine.Full(dbselectv1.Capability_CAPABILITY_CREATE_TABLE, ""),
+	engine.Full(dbselectv1.Capability_CAPABILITY_ALTER_TABLE, ""),
+	engine.Full(dbselectv1.Capability_CAPABILITY_RENAME_TABLE, ""),
+	engine.Full(dbselectv1.Capability_CAPABILITY_DROP_TABLE, ""),
+	engine.Full(dbselectv1.Capability_CAPABILITY_TRANSACTIONS, ""),
+	engine.None(dbselectv1.Capability_CAPABILITY_AI_READ_ONLY, noReadOnly),
+	engine.Full(dbselectv1.Capability_CAPABILITY_READ_ONLY_LOGIN, ""),
+	engine.Full(dbselectv1.Capability_CAPABILITY_ER_DIAGRAM, ""),
+	engine.Full(dbselectv1.Capability_CAPABILITY_SCHEMA_COMPARE, ""),
+	engine.Partial(dbselectv1.Capability_CAPABILITY_DUMP_RESTORE, "sqlpackage's .bacpac, of the schema and the data together, imported into a database that holds nothing yet"),
+	engine.None(dbselectv1.Capability_CAPABILITY_READ_ONLY_SESSION, noReadOnly),
+	engine.None(dbselectv1.Capability_CAPABILITY_CANCEL_QUERY, "SQL Server ends a session with KILL, and cannot cancel its statement alone"),
+	engine.Full(dbselectv1.Capability_CAPABILITY_TERMINATE_SESSION, ""),
+	engine.Full(dbselectv1.Capability_CAPABILITY_ALTER_COMMENTS, "the MS_Description extended property, which SQL Server's tools show as the comment"),
+	engine.Partial(dbselectv1.Capability_CAPABILITY_ALTER_VIEWS, "ALTER VIEW, which drops an indexed view's indexes"),
+	engine.Full(dbselectv1.Capability_CAPABILITY_ALTER_TRIGGERS, ""),
+	engine.Full(dbselectv1.Capability_CAPABILITY_DISABLE_TRIGGERS, ""),
+	engine.Full(dbselectv1.Capability_CAPABILITY_ALTER_SEQUENCES, ""),
+}
+
+func (*DB) HoldsTransactions() {}
+
+func (Driver) Describe(err error) *dbselectv1.QueryError {
+	return describe(err)
+}
+
+func (d *DB) Describe(err error) *dbselectv1.QueryError {
+	return describe(err)
+}
+
+func describe(err error) *dbselectv1.QueryError {
+	if errors.Is(err, errSettings) {
+		return dbselectv1.QueryError_builder{Message: proto.String(err.Error())}.Build()
+	}
+	if qe := kerberos.Describe(err); qe != nil {
+		return qe
+	}
+	var refused mssql.Error
+	if !errors.As(err, &refused) {
+		return nil
+	}
+	// The code is the error's number; the detail is what else SQL Server says of it.
+	detail := fmt.Sprintf("state %d, level %d", refused.State, refused.Class)
+	if refused.ProcName != "" {
+		detail += fmt.Sprintf(", in %s at line %d", refused.ProcName, refused.LineNo)
+	} else if refused.LineNo > 0 {
+		detail += fmt.Sprintf(", line %d", refused.LineNo)
+	}
+	return dbselectv1.QueryError_builder{
+		Message:  proto.String(refused.Message),
+		Code:     proto.String(strconv.Itoa(int(refused.Number))),
+		Severity: proto.String("ERROR"),
+		Detail:   proto.String(detail),
+		// 547 is also a check constraint's refusal, and a row naming a key that is not there.
+		Referenced: proto.Bool(refused.Number == 547 && strings.Contains(refused.Message, "REFERENCE constraint")),
+	}.Build()
+}
+
+// line is the line of the statement an error names: not one inside a procedure it called.
+func line(err error) int {
+	var refused mssql.Error
+	if !errors.As(err, &refused) || refused.ProcName != "" {
+		return 0
+	}
+	return int(refused.LineNo)
+}
+
+func (dr Driver) Open(ctx context.Context, p engine.Params) (engine.DB, error) {
+	return dr.open(ctx, p, "")
+}
+
+// open opens the database p names, or the one named by database when it is not empty.
+func (dr Driver) open(ctx context.Context, p engine.Params, database string) (*DB, error) {
+	if p.ReadOnly {
+		return nil, fmt.Errorf("%w a read-only session", engine.ErrUnsupported)
+	}
+	cfg, err := config(p)
+	if err != nil {
+		return nil, err
+	}
+	if database != "" {
+		cfg.Database = database
+	}
+	var signIn *signIn
+	if p.Kerberos != nil {
+		if signIn, err = withKerberos(&cfg, *p.Kerberos, p.Password); err != nil {
+			return nil, err
+		}
+	}
+	connector := mssql.NewConnectorConfig(cfg)
+	var tunnel *sshtunnel.Tunnel
+	if p.SSH != nil {
+		tunnel, err = dr.Tunnels.Acquire(ctx, *p.SSH)
+		if err != nil {
+			signIn.close()
+			return nil, err
+		}
+		connector.Dialer = tunneled{tunnel: tunnel, host: cfg.Host}
+	}
+	d := &DB{db: sql.OpenDB(connector), tunnel: tunnel, signIn: signIn, driver: dr, params: p}
+	if p.PoolSize > 0 {
+		d.db.SetMaxOpenConns(int(p.PoolSize))
+	}
+	d.db.SetConnMaxIdleTime(idleFor)
+	d.Runner = sqldb.New(d.db, connector, sqldb.Kit{
+		Dialect:          dialect,
+		Syntax:           sqlsplit.TSQL,
+		Column:           column,
+		Affected:         affected,
+		Transaction:      transaction,
+		Describe:         describe,
+		MaxParams:        maxParams,
+		TransactionalDDL: true,
+		Savepoints: &sqldb.Savepoints{
+			Set:        "SAVE TRANSACTION %s",
+			RollbackTo: "ROLLBACK TRANSACTION %s",
+		},
+		Begin:   "BEGIN TRANSACTION",
+		Format:  format,
+		Line:    line,
+		Changed: changed,
+		Explain: d.explain,
+		Typed:   d.typed,
+		RowKey:  d.rowKey,
+		Cascade: d.cascader(),
+	})
+
+	var version, major, current, schema, user string
+	if err := d.db.QueryRowContext(ctx, infoSQL).Scan(&version, &major, &current, &schema, &user); err != nil {
+		d.Close()
+		return nil, err
+	}
+	if year, ok := years[major]; ok {
+		version = year + " (" + version + ")"
+	}
+	d.info = engine.Info{
+		Engine:        dbselectv1.Engine_ENGINE_SQLSERVER,
+		ServerVersion: version,
+		Database:      current,
+		DefaultSchema: schema,
+		Username:      user,
+		Host:          cfg.Host,
+		Port:          uint16(cfg.Port),
+	}
+	if d.info.Port == 0 {
+		d.info.Port = DefaultPort
+	}
+	if p.SSH != nil {
+		d.info.SSHHost = p.SSH.Host
+	}
+	return d, nil
+}
+
+// years names a major version as its release is known.
+var years = map[string]string{"12": "2014", "13": "2016", "14": "2017", "15": "2019", "16": "2022", "17": "2025"}
+
+// infoSQL describes the session.
+const infoSQL = `
+SELECT CAST(SERVERPROPERTY('ProductVersion') AS NVARCHAR(128)),
+       CAST(SERVERPROPERTY('ProductMajorVersion') AS NVARCHAR(16)),
+       DB_NAME(), COALESCE(SCHEMA_NAME(), ''), SUSER_SNAME()`
+
+// tunneled dials through the SSH tunnel and has the server's name resolved at its far end.
+type tunneled struct {
+	tunnel *sshtunnel.Tunnel
+	host   string
+}
+
+func (t tunneled) DialContext(ctx context.Context, network, addr string) (net.Conn, error) {
+	return t.tunnel.DialContext(ctx, network, addr)
+}
+
+func (t tunneled) HostName() string {
+	return t.host
+}
+
+func (d *DB) Info() engine.Info {
+	return d.info
+}
+
+func (d *DB) Close() {
+	_ = d.db.Close()
+	d.tunnel.Close()
+	d.signIn.close()
+}
+
+// config turns the fields, or a sqlserver:// URL in the driver's own terms, into the driver's settings.
+func config(p engine.Params) (msdsn.Config, error) {
+	dsn := p.URL
+	if dsn == "" {
+		if p.Host == "" {
+			return msdsn.Config{}, engine.ErrNoTarget
+		}
+		port := p.Port
+		if port == 0 {
+			port = DefaultPort
+		}
+		query := url.Values{}
+		if p.Database != "" {
+			query.Set("database", p.Database)
+		}
+		switch p.TLSMode {
+		case "", "optional":
+			query.Set("encrypt", "optional")
+			query.Set("trustservercertificate", "true")
+		case "disable", "strict":
+			query.Set("encrypt", p.TLSMode)
+		case "mandatory":
+			query.Set("encrypt", "mandatory")
+		case "mandatory-unverified":
+			query.Set("encrypt", "mandatory")
+			query.Set("trustservercertificate", "true")
+		default:
+			return msdsn.Config{}, fmt.Errorf("%w: tls mode %q is not one of %v", errSettings, p.TLSMode, TLSModes)
+		}
+		u := url.URL{
+			Scheme:   "sqlserver",
+			User:     url.UserPassword(p.Username, p.Password),
+			Host:     net.JoinHostPort(p.Host, strconv.Itoa(int(port))),
+			RawQuery: query.Encode(),
+		}
+		dsn = u.String()
+	}
+	cfg, err := msdsn.Parse(dsn)
+	if err != nil {
+		return cfg, fmt.Errorf("%w: %w", errSettings, err)
+	}
+	if cfg.Host == "" {
+		return cfg, engine.ErrNoTarget
+	}
+	if p.ApplicationName != "" {
+		cfg.AppName = p.ApplicationName
+	}
+	if p.ConnectTimeout > 0 {
+		cfg.DialTimeout = p.ConnectTimeout
+	}
+	return cfg, nil
+}
+
+func affected(ctx context.Context, conn *sql.Conn, _ string) (int64, error) {
+	var n int64
+	err := conn.QueryRowContext(ctx, "SELECT CAST(@@ROWCOUNT AS BIGINT)").Scan(&n)
+	return n, err
+}
+
+// changed runs an edit and reads @@ROWCOUNT, the statement's own count: the driver's adds a trigger's rows.
+func changed(ctx context.Context, tx *sql.Tx, st engine.Statement) (int64, error) {
+	var n int64
+	err := tx.QueryRowContext(ctx, st.SQL+";\nSELECT CAST(@@ROWCOUNT AS BIGINT)", sqldb.Args(st.Args)...).Scan(&n)
+	return n, err
+}
+
+// transaction reads XACT_STATE(): a transaction that can only be rolled back is failed.
+func transaction(ctx context.Context, conn *sql.Conn) (dbselectv1.TransactionState, error) {
+	var state int64
+	if err := conn.QueryRowContext(ctx, "SELECT CAST(XACT_STATE() AS BIGINT)").Scan(&state); err != nil {
+		return dbselectv1.TransactionState_TRANSACTION_STATE_NONE, err
+	}
+	switch state {
+	case 1:
+		return dbselectv1.TransactionState_TRANSACTION_STATE_OPEN, nil
+	case -1:
+		return dbselectv1.TransactionState_TRANSACTION_STATE_FAILED, nil
+	}
+	return dbselectv1.TransactionState_TRANSACTION_STATE_NONE, nil
+}

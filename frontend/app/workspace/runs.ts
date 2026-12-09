@@ -1,0 +1,302 @@
+import { useSyncExternalStore } from "react";
+
+import { ExplainMode } from "~/gen/dbselect/v1/dbselect_service_pb";
+import type { Plan, QueryError, ResultColumn, Row } from "~/gen/dbselect/v1/result_pb";
+import type { RunTarget } from "~/editor/sql-editor";
+import { client, errorMessage } from "~/lib/api";
+import { utf16Index } from "~/lib/text";
+import { toGridRows, type GridRow } from "~/grid/cells";
+import { refreshTransactions, setTransaction } from "./consoles";
+
+/** ResultRun is one of a statement's result sets: a SQL Server batch, a procedure, or a CALL returns several. */
+export interface ResultRun {
+  /** result numbers the statement's result sets from 0. */
+  result: number;
+  columns: ResultColumn[];
+  rows: Row[];
+  gridRows: GridRow[];
+  /** rowCount is every row the result set produced, the ones not kept included, once it is done. */
+  rowCount: bigint;
+  truncated: boolean;
+  done: boolean;
+}
+
+export interface StatementRun {
+  index: number;
+  offset: number;
+  length: number;
+  status: "running" | "done" | "failed";
+  results: ResultRun[];
+  commandTag?: string;
+  rowsAffected: bigint;
+  durationMs: bigint;
+  error?: QueryError;
+  /** plan is the statement's plan when it ran under EXPLAIN, in place of rows. */
+  plan?: Plan;
+}
+
+export interface QueryRun {
+  tabId: string;
+  queryId: string;
+  sql: string;
+  /** offset is where sql starts within the editor document, in UTF-16 units. */
+  offset: number;
+  /** cursor ran only the statement at this code point offset of sql. */
+  cursor?: number;
+  explain: ExplainMode;
+  status: "running" | "done" | "cancelled" | "failed";
+  statements: StatementRun[];
+  statementCount?: number;
+  durationMs?: bigint;
+  startedAt: number;
+  /** error is a transport failure; SQL failures live on the statement. */
+  error?: string;
+}
+
+/** RunStore keeps the latest run per query tab in memory for the life of the page. */
+class RunStore {
+  private runs = new Map<string, QueryRun>();
+  private listeners = new Map<string, Set<() => void>>();
+  private pending = new Set<string>();
+
+  get(tabId: string): QueryRun | undefined {
+    return this.runs.get(tabId);
+  }
+
+  subscribe(tabId: string, listener: () => void): () => void {
+    let set = this.listeners.get(tabId);
+    if (!set) {
+      set = new Set();
+      this.listeners.set(tabId, set);
+    }
+    set.add(listener);
+    return () => {
+      set.delete(listener);
+    };
+  }
+
+  private set(run: QueryRun, immediate = false): void {
+    this.runs.set(run.tabId, run);
+    if (immediate) {
+      this.pending.delete(run.tabId);
+      this.notify(run.tabId);
+      return;
+    }
+    // Row batches arrive quickly; coalesce renders to one per frame.
+    if (!this.pending.has(run.tabId)) {
+      this.pending.add(run.tabId);
+      requestAnimationFrame(() => {
+        this.pending.delete(run.tabId);
+        this.notify(run.tabId);
+      });
+    }
+  }
+
+  private notify(tabId: string): void {
+    for (const listener of this.listeners.get(tabId) ?? []) {
+      listener();
+    }
+  }
+
+  async start(
+    tabId: string,
+    connectionId: string,
+    { text: sql, offset, cursor }: RunTarget,
+    explain = ExplainMode.UNSPECIFIED,
+  ): Promise<QueryRun> {
+    const queryId = crypto.randomUUID();
+    let run: QueryRun = {
+      tabId,
+      queryId,
+      sql,
+      offset,
+      cursor,
+      explain,
+      status: "running",
+      statements: [],
+      startedAt: Date.now(),
+    };
+    this.set(run, true);
+    const update = (patch: Partial<QueryRun>, immediate = false) => {
+      run = { ...run, ...patch };
+      this.set(run, immediate);
+    };
+    const patchStatement = (index: number, patch: Partial<StatementRun>, immediate = false) => {
+      const statements = run.statements.map((s) => (s.index === index ? { ...s, ...patch } : s));
+      update({ statements }, immediate);
+    };
+    const patchResult = (
+      index: number,
+      result: number,
+      patch: (r: ResultRun) => Partial<ResultRun>,
+      immediate = false,
+    ) => {
+      const statement = run.statements.find((s) => s.index === index);
+      if (statement) {
+        const results = statement.results.map((r) =>
+          r.result === result ? { ...r, ...patch(r) } : r,
+        );
+        patchStatement(index, { results }, immediate);
+      }
+    };
+    try {
+      // The tab's id names its console, which holds what one run leaves open for the next.
+      const request = { connectionId, consoleId: tabId, queryId, sql, explain, cursor };
+      for await (const event of client.executeQuery(request)) {
+        switch (event.event.case) {
+          case "started": {
+            const s = event.event.value;
+            update(
+              {
+                statements: [
+                  ...run.statements,
+                  {
+                    index: s.index,
+                    offset: s.offset,
+                    length: s.length,
+                    status: "running",
+                    results: [],
+                    rowsAffected: 0n,
+                    durationMs: 0n,
+                  },
+                ],
+              },
+              true,
+            );
+            break;
+          }
+          case "columns": {
+            const c = event.event.value;
+            const current = run.statements.find((s) => s.index === c.index);
+            if (current) {
+              const result: ResultRun = {
+                result: c.result,
+                columns: c.columns,
+                rows: [],
+                gridRows: [],
+                rowCount: 0n,
+                truncated: false,
+                done: false,
+              };
+              patchStatement(c.index, { results: [...current.results, result] }, true);
+            }
+            break;
+          }
+          case "rows": {
+            const batch = event.event.value;
+            patchResult(batch.index, batch.result, (r) => ({
+              rows: r.rows.concat(batch.rows),
+              gridRows: r.gridRows.concat(toGridRows(batch.rows, r.rows.length)),
+            }));
+            break;
+          }
+          case "resultDone": {
+            const d = event.event.value;
+            patchResult(
+              d.index,
+              d.result,
+              () => ({ rowCount: d.rowCount, truncated: d.truncated, done: true }),
+              true,
+            );
+            break;
+          }
+          case "done": {
+            const d = event.event.value;
+            const last = run.statements.find((s) => s.index === d.index)?.results.at(-1);
+            if (last) {
+              patchResult(d.index, last.result, () => ({
+                rowCount: d.rowCount,
+                truncated: d.truncated,
+                done: true,
+              }));
+            }
+            patchStatement(
+              d.index,
+              {
+                status: "done",
+                commandTag: d.commandTag,
+                rowsAffected: d.rowsAffected,
+                durationMs: d.durationMillis,
+                plan: d.plan,
+              },
+              true,
+            );
+            break;
+          }
+          case "failed":
+            patchStatement(
+              event.event.value.index,
+              { status: "failed", error: event.event.value.error },
+              true,
+            );
+            break;
+          case "finished": {
+            const f = event.event.value;
+            setTransaction(connectionId, tabId, f.transaction);
+            update(
+              {
+                status: f.cancelled
+                  ? "cancelled"
+                  : run.statements.some((s) => s.status === "failed")
+                    ? "failed"
+                    : "done",
+                durationMs: f.durationMillis,
+                statementCount: f.statementCount,
+              },
+              true,
+            );
+            break;
+          }
+        }
+      }
+      if (run.status === "running") {
+        update({ status: "done", durationMs: BigInt(Date.now() - run.startedAt) }, true);
+      }
+    } catch (err) {
+      refreshTransactions(connectionId);
+      update(
+        {
+          status: "failed",
+          error: errorMessage(err),
+          durationMs: BigInt(Date.now() - run.startedAt),
+        },
+        true,
+      );
+    }
+    return run;
+  }
+
+  async cancel(tabId: string, connectionId: string): Promise<void> {
+    const run = this.runs.get(tabId);
+    if (!run || run.status !== "running") {
+      return;
+    }
+    try {
+      await client.cancelQuery({ connectionId, queryId: run.queryId });
+    } catch {
+      // The query may have finished in the meantime.
+    }
+  }
+}
+
+export const runs = new RunStore();
+
+export function useRun(tabId: string): QueryRun | undefined {
+  return useSyncExternalStore(
+    (listener) => runs.subscribe(tabId, listener),
+    () => runs.get(tabId),
+    () => undefined,
+  );
+}
+
+/** ranSql is the text a run executed: the statement at its cursor, or all it was sent. */
+export function ranSql(run: QueryRun): string {
+  const first = run.statements[0];
+  if (run.cursor === undefined || !first) {
+    return run.sql;
+  }
+  return run.sql.slice(
+    utf16Index(run.sql, first.offset),
+    utf16Index(run.sql, first.offset + first.length),
+  );
+}

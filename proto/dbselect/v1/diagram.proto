@@ -1,0 +1,42 @@
+edition = "2024";
+
+package dbselect.v1;
+
+// SchemaDiagram is a schema's tables and the foreign keys among them and out of them, for its ER diagram.
+message SchemaDiagram {
+  repeated DiagramTable tables = 1;
+  repeated DiagramForeignKey foreign_keys = 2;
+  // truncated is a diagram of the schema's first tables by name alone, on an engine that reads it table by table.
+  bool truncated = 3;
+}
+
+// DiagramTable is a table with every column, in ordinal order.
+message DiagramTable {
+  string name = 1;
+  repeated DiagramColumn columns = 2;
+}
+
+message DiagramColumn {
+  string name = 1;
+  string data_type = 2;
+  bool nullable = 3;
+  bool primary_key = 4;
+}
+
+// DiagramForeignKey is a foreign key of a table in the schema. referenced_schema is set where the key leaves the
+// schema.
+message DiagramForeignKey {
+  string name = 1;
+  string table = 2;
+  repeated string columns = 3;
+  string referenced_schema = 4;
+  string referenced_table = 5;
+  repeated string referenced_columns = 6;
+}
+
+// DiagramFormat is a text an ER diagram is written as.
+enum DiagramFormat {
+  DIAGRAM_FORMAT_UNSPECIFIED = 0;
+  DIAGRAM_FORMAT_MERMAID = 1;
+  DIAGRAM_FORMAT_PLANTUML = 2;
+}

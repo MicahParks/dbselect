@@ -1,0 +1,311 @@
+// Package sqldb is what the engines on database/sql share: reading results as text, streaming a query's
+// statements, cancelling one, and editing rows in a transaction. It knows no driver.
+package sqldb
+
+import (
+	"context"
+	"database/sql"
+	"database/sql/driver"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"unicode/utf8"
+
+	"google.golang.org/protobuf/proto"
+
+	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
+	"github.com/MicahParks/dbselect/internal/engine"
+	"github.com/MicahParks/dbselect/internal/engine/sqlsplit"
+)
+
+// Kit is what one engine tells the shared machinery about itself.
+type Kit struct {
+	Dialect engine.Dialect
+	Syntax  sqlsplit.Syntax
+	// Column describes a result column from the driver's name for its type.
+	Column func(c *sql.ColumnType) *dbselectv1.ResultColumn
+	// ReadOnly puts conn where a statement cannot write and returns what puts it back, which it returns even
+	// with an error.
+	ReadOnly func(ctx context.Context, conn *sql.Conn) (restore func(context.Context) error, err error)
+	// ReadOnlyEach runs every statement of a console through ReadOnly, for a read-only session on a database
+	// that holds a statement read-only and no session.
+	ReadOnlyEach bool
+	// Affected reports how many rows the statement that just ran on conn changed. verb is its first word.
+	Affected func(ctx context.Context, conn *sql.Conn, verb string) (int64, error)
+	// Transaction reports conn's transaction. A cancelled context stops a statement and keeps the connection.
+	Transaction func(ctx context.Context, conn *sql.Conn) (dbselectv1.TransactionState, error)
+	Describe    func(err error) *dbselectv1.QueryError
+	// MaxParams is the most parameters one statement takes.
+	MaxParams int
+	// TransactionalDDL says a schema change is rolled back with its transaction.
+	TransactionalDDL bool
+	// NoTransactions is a database that holds no transaction: its consoles are not Transactors, and Transaction
+	// only tells a lost connection.
+	NoTransactions bool
+	// Savepoints are the engine's savepoint statements, standard SQL's when nil.
+	Savepoints *Savepoints
+	// Begin opens a transaction: BEGIN when empty.
+	Begin string
+	// Typed is the dialect for the parameters bound for a relation's columns, for a driver that converts no text
+	// to a column's type: an edit's, a cascade's seed, and an import's. Dialect where nil.
+	Typed func(ctx context.Context, schema, name string) (engine.Dialect, error)
+	// RowKey is the columns an edit finds a row of schema.name by, or none.
+	RowKey func(ctx context.Context, schema, name string) ([]string, error)
+	// Cascade is the engine's part of the cascade walk; its Dialect is the kit's.
+	Cascade engine.Cascader
+	// Explain returns query's plan; with analyze the statement runs, inside RolledBack. Nil is no EXPLAIN.
+	Explain func(ctx context.Context, conn *sql.Conn, query string, analyze bool) (*dbselectv1.Plan, error)
+	// Format writes a value the driver hands over typed, for an engine whose protocol sends no text. Nil scans
+	// each value as the text the driver received.
+	Format func(v any, column *sql.ColumnType) string
+	// Line is the line of the statement an error names, from 1, or zero. A refusal is marked at its first word.
+	Line func(err error) int
+	// At is the line of the statement an error names and the character on that line, each from 1, or zeros.
+	At func(err error) (line, column int)
+	// Changed runs an edit's statement and counts the rows it changed, for a driver whose count takes in a
+	// trigger's. Nil is the driver's own count.
+	Changed func(ctx context.Context, tx *sql.Tx, st engine.Statement) (int64, error)
+	// OpenConsole readies a query tab's console when it opens: PlainConsole's is not.
+	OpenConsole func(ctx context.Context, conn *sql.Conn) error
+	// CommitsOnClose is a driver that commits a connection's open transaction as it closes it, as Oracle's logoff
+	// does: a console rolls back first.
+	CommitsOnClose bool
+	// Offset is where in its statement an error was found, a byte offset from 0, or -1.
+	Offset func(err error) int
+	// ExecVerbs are the first words of statements the console runs through Exec, for a driver that reports the
+	// rows a statement changed in its result alone. They return no rows, but where Returns says one does.
+	ExecVerbs []string
+	// Returns is a statement among ExecVerbs that returns rows all the same, as Firebird's RETURNING: it runs
+	// through Query.
+	Returns func(query string) bool
+	// DefaultRow is what follows a table's name to insert a row of its defaults, where the dialect's EmptyInsert
+	// cannot say it without the table's columns.
+	DefaultRow func(ctx context.Context, schema, name string) (string, error)
+}
+
+// Savepoints set, release, and roll back to a savepoint, each with %s for its name. An empty Release is a
+// savepoint that needs none.
+type Savepoints struct {
+	Set, Release, RollbackTo string
+}
+
+var standardSavepoints = Savepoints{
+	Set:        "SAVEPOINT %s",
+	Release:    "RELEASE SAVEPOINT %s",
+	RollbackTo: "ROLLBACK TO SAVEPOINT %s",
+}
+
+// savepoint is the engine's statements for the savepoint name.
+func (r *Runner) savepoint(name string) Savepoints {
+	s := standardSavepoints
+	if r.kit.Savepoints != nil {
+		s = *r.kit.Savepoints
+	}
+	named := Savepoints{Set: fmt.Sprintf(s.Set, name), RollbackTo: fmt.Sprintf(s.RollbackTo, name)}
+	if s.Release != "" {
+		named.Release = fmt.Sprintf(s.Release, name)
+	}
+	return named
+}
+
+type Queryer interface {
+	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
+}
+
+// Runner is one database's pool, which runs the app's own SQL, and the consoles it opens beside the pool for the
+// customer's.
+type Runner struct {
+	db        *sql.DB
+	connector driver.Connector
+	kit       Kit
+	runs      engine.Runs[*engine.Running]
+}
+
+// New takes the pool and the connector it opens connections with, which opens each console's.
+func New(db *sql.DB, connector driver.Connector, kit Kit) *Runner {
+	return &Runner{db: db, connector: connector, kit: kit}
+}
+
+func Args(cells []*dbselectv1.Cell) []any {
+	out := make([]any, len(cells))
+	for i, c := range cells {
+		out[i] = engine.Arg(c)
+	}
+	return out
+}
+
+func TextArgs(args []string) []any {
+	out := make([]any, len(args))
+	for i, a := range args {
+		out[i] = a
+	}
+	return out
+}
+
+// ReadAll runs one statement and returns its whole result as text.
+func (r *Runner) ReadAll(ctx context.Context, q Queryer, query string, args ...any) (*dbselectv1.ResultSet, error) {
+	rows, err := q.QueryContext(ctx, query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	reader, err := r.reader(rows)
+	if err != nil {
+		return nil, err
+	}
+	var out []*dbselectv1.Row
+	for rows.Next() {
+		row, err := reader.row(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, row)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return dbselectv1.ResultSet_builder{Columns: reader.columns, Rows: out}.Build(), nil
+}
+
+// Each runs a query and hands every row to fn.
+func Each(ctx context.Context, q Queryer, query string, args []any, fn func(rows *sql.Rows) error) error {
+	rows, err := q.QueryContext(ctx, query, args...)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		if err := fn(rows); err != nil {
+			return err
+		}
+	}
+	return rows.Err()
+}
+
+type reader struct {
+	columns []*dbselectv1.ResultColumn
+	types   []*sql.ColumnType
+	raw     []sql.RawBytes
+	typed   []any
+	dest    []any
+	format  func(any, *sql.ColumnType) string
+}
+
+func (r *Runner) reader(rows *sql.Rows) (*reader, error) {
+	types, err := rows.ColumnTypes()
+	if err != nil {
+		return nil, fmt.Errorf("failed to read the result's columns: %w", err)
+	}
+	out := &reader{
+		columns: make([]*dbselectv1.ResultColumn, len(types)),
+		types:   types,
+		raw:     make([]sql.RawBytes, len(types)),
+		typed:   make([]any, len(types)),
+		dest:    make([]any, len(types)),
+		format:  r.kit.Format,
+	}
+	for i, t := range types {
+		out.columns[i] = r.kit.Column(t)
+		if out.format != nil {
+			out.dest[i] = &out.typed[i]
+		} else {
+			out.dest[i] = &out.raw[i]
+		}
+	}
+	return out, nil
+}
+
+func (r *reader) row(rows *sql.Rows) (*dbselectv1.Row, error) {
+	if err := rows.Scan(r.dest...); err != nil {
+		return nil, fmt.Errorf("failed to read a row: %w", err)
+	}
+	if r.format != nil {
+		for i, v := range r.typed {
+			switch v := v.(type) {
+			case nil:
+				r.raw[i] = nil
+			case []byte:
+				r.raw[i] = v
+				if r.columns[i].GetCategory() != dbselectv1.TypeCategory_TYPE_CATEGORY_BINARY {
+					r.raw[i] = []byte(r.format(v, r.types[i]))
+				}
+			default:
+				r.raw[i] = []byte(r.format(v, r.types[i]))
+			}
+		}
+	}
+	cells := make([]*dbselectv1.Cell, len(r.raw))
+	for i, v := range r.raw {
+		switch {
+		case v == nil:
+			cells[i] = dbselectv1.Cell_builder{IsNull: proto.Bool(true)}.Build()
+		case r.columns[i].GetCategory() == dbselectv1.TypeCategory_TYPE_CATEGORY_BINARY || !utf8.Valid(v):
+			cells[i] = dbselectv1.Cell_builder{Text: proto.String(`\x` + hex.EncodeToString(v))}.Build()
+		default:
+			cells[i] = dbselectv1.Cell_builder{Text: proto.String(string(v))}.Build()
+		}
+	}
+	return dbselectv1.Row_builder{Cells: cells}.Build(), nil
+}
+
+// dialectFor is the dialect for the parameters bound for a relation's columns.
+func (r *Runner) dialectFor(ctx context.Context, schema, name string) (engine.Dialect, error) {
+	if r.kit.Typed == nil {
+		return r.kit.Dialect, nil
+	}
+	return r.kit.Typed(ctx, schema, name)
+}
+
+// Filtered is the dialect a browse's filters are rendered in: the relation's own where there are any.
+func (r *Runner) Filtered(ctx context.Context, schema, name string, filters []*dbselectv1.ColumnFilter) (engine.Dialect, error) {
+	if len(filters) == 0 {
+		return r.kit.Dialect, nil
+	}
+	return r.dialectFor(ctx, schema, name)
+}
+
+// Apply runs the statements in one transaction, requiring each to change exactly one row.
+func (r *Runner) Apply(ctx context.Context, stmts []engine.Statement) error {
+	if len(stmts) == 0 {
+		return errors.New("nothing to change")
+	}
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	if err := r.applyOn(ctx, tx, stmts); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// applyOn runs the statements in tx, requiring each to change exactly one row.
+func (r *Runner) applyOn(ctx context.Context, tx *sql.Tx, stmts []engine.Statement) error {
+	for _, st := range stmts {
+		affected, err := r.changed()(ctx, tx, st)
+		if err != nil {
+			return err
+		}
+		if affected != 1 {
+			return fmt.Errorf("%s matched %d rows instead of one, so nothing was changed", st.Display, affected)
+		}
+	}
+	return nil
+}
+
+// changed runs a statement and counts the rows it changed, the engine's way.
+func (r *Runner) changed() func(context.Context, *sql.Tx, engine.Statement) (int64, error) {
+	if r.kit.Changed != nil {
+		return r.kit.Changed
+	}
+	return rowsAffected
+}
+
+func rowsAffected(ctx context.Context, tx *sql.Tx, st engine.Statement) (int64, error) {
+	result, err := tx.ExecContext(ctx, st.SQL, Args(st.Args)...)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}

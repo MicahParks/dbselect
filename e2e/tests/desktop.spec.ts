@@ -1,0 +1,667 @@
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { createServer } from "node:http";
+import { createRequire } from "node:module";
+import type { AddressInfo } from "node:net";
+import { dirname, join, resolve } from "node:path";
+
+import {
+  _electron as electron,
+  type ElectronApplication,
+  expect,
+  type Page,
+  test,
+} from "@playwright/test";
+
+import {
+  desktopConfigPath,
+  desktopPort,
+  savedSQLiteName,
+  sqliteFile,
+  tlsDir,
+  toolsDir,
+} from "../playwright.config";
+import {
+  appMenu,
+  chooseEngine,
+  connectOnce,
+  databaseTools,
+  exportChart,
+  listening,
+  openSupport,
+  openTable,
+  pendingBar,
+  pngOf,
+  runQuery,
+  savedCard,
+  exportedSize,
+  stageEdit,
+  toast,
+  toolDialog,
+} from "./helpers";
+
+const desktopDir = resolve(import.meta.dirname, "../../desktop");
+const electronPath = createRequire(join(desktopDir, "package.json"))("electron") as string;
+// The window's page, which the shell serves from the binary through a pipe.
+const appURL = /^dbselect:\/\/app\//;
+
+// One shell at a time: it holds a single-instance lock and the binary's MCP port.
+test.describe.configure({ mode: "serial" });
+
+let shell: ElectronApplication;
+let configHome: string;
+
+// In a Wayland session Electron draws on the desktop's compositor, whatever DISPLAY says. Under xvfb-run the
+// window belongs on the virtual X display: the switch puts it there.
+const display = process.platform === "linux" ? ["--ozone-platform=x11"] : [];
+
+// launch starts the shell on the config file at config, its binary's and its own.
+async function launch(config: string): Promise<void> {
+  // Without WAYLAND_DISPLAY a toolkit beneath Electron does not find the compositor either.
+  const { WAYLAND_DISPLAY: _, ...inherited } = process.env;
+  const env = { ...inherited, DBSELECT_CONFIG: config, XDG_CONFIG_HOME: configHome };
+  shell = await electron.launch({
+    executablePath: electronPath,
+    args: [...display, desktopDir],
+    env,
+  });
+}
+
+test.beforeEach(async ({}, testInfo) => {
+  // Its own profile, so a dbSelect the developer has open neither holds the lock nor shares storage.
+  configHome = testInfo.outputPath("config");
+  await launch(desktopConfigPath);
+});
+
+test.afterEach(async () => {
+  await shell?.close();
+});
+
+// connectScreen is the shell's window once the connect screen, where it starts, has drawn.
+async function connectScreen(): Promise<Page> {
+  const window = await shell.firstWindow();
+  await expect(window.getByRole("heading", { name: "Connect to a database" })).toBeVisible();
+  return window;
+}
+
+// connectSQLite opens the saved SQLite connection from its card on the connect screen.
+async function connectSQLite(window: Page): Promise<void> {
+  await savedCard(window, savedSQLiteName)
+    .getByRole("button", { name: "Connect", exact: true })
+    .click();
+}
+
+// saveDownloadsTo stands in for the OS save dialog a download opens, telling the main process where the file goes,
+// as the dialog would.
+async function saveDownloadsTo(path: string): Promise<void> {
+  rmSync(path, { force: true });
+  await shell.evaluate(({ session }, path) => {
+    session.defaultSession.on(
+      "will-download",
+      (_event: unknown, item: { setSavePath(path: string): void }) => item.setSavePath(path),
+    );
+  }, path);
+}
+
+test("starts its binary and shows the connect screen from it", async () => {
+  const window = await connectScreen();
+  expect(window.url()).toMatch(appURL);
+  await expect(savedCard(window, savedSQLiteName)).toBeVisible();
+  expect(await shell.evaluate(({ app }) => app.getPath("userData"))).toBe(
+    join(configHome, "dbselect", "desktop"),
+  );
+  // Electron reports the window system it chose: a window on the developer's desktop would say wayland.
+  if (process.platform === "linux") {
+    expect(
+      await shell.evaluate(({ app }) => app.commandLine.getSwitchValue("ozone-platform")),
+    ).toBe("x11");
+  }
+});
+
+test("the menu bar is hidden and its shortcuts still work", async () => {
+  await connectScreen();
+  const shown = () =>
+    shell.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.isMenuBarVisible());
+  expect(await shown()).toBe(false);
+  await shell.evaluate(({ BrowserWindow }) => {
+    const page = BrowserWindow.getAllWindows()[0]!.webContents;
+    page.sendInputEvent({ type: "keyDown", keyCode: "-", modifiers: ["control"] });
+    page.sendInputEvent({ type: "keyUp", keyCode: "-", modifiers: ["control"] });
+  });
+  await expect
+    .poll(() =>
+      shell.evaluate(({ BrowserWindow }) =>
+        BrowserWindow.getAllWindows()[0]!.webContents.getZoomLevel(),
+      ),
+    )
+    .toBeLessThan(0);
+});
+
+test("the window reaches nothing but its server", async () => {
+  const hits: string[] = [];
+  const other = createServer((request, response) => {
+    hits.push(request.url ?? "");
+    response.end("reached");
+  });
+  await new Promise<void>((done) => other.listen(0, "localhost", done));
+  const otherURL = `http://localhost:${(other.address() as AddressInfo).port}/`;
+  try {
+    const window = await connectScreen();
+
+    const fetched = await window.evaluate(
+      (url) =>
+        fetch(url).then(
+          () => "reached",
+          () => "refused",
+        ),
+      otherURL,
+    );
+    expect(fetched).toBe("refused");
+    expect(await window.evaluate((url) => globalThis.open(url) === null, otherURL)).toBe(true);
+
+    const navigated = window.waitForEvent("framenavigated", { timeout: 1_000 }).then(
+      () => true,
+      () => false,
+    );
+    await window.evaluate((url) => {
+      location.href = url;
+    }, otherURL);
+    expect(await navigated).toBe(false);
+    expect(window.url()).toMatch(appURL);
+    expect(hits).toEqual([]);
+  } finally {
+    other.close();
+  }
+});
+
+test("Docs opens one window of their own, and closing the app's window quits", async () => {
+  const window = await connectScreen();
+  const opened = shell.waitForEvent("window");
+  await appMenu(window, "Docs");
+  const docs = await opened;
+  await expect(docs.getByRole("heading", { level: 1, name: "Getting started" })).toBeVisible();
+  expect(docs.url()).toMatch(appURL);
+
+  const reloaded = docs.waitForEvent("load");
+  await appMenu(window, "Docs");
+  await reloaded;
+  expect(await shell.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length)).toBe(2);
+
+  await window.close();
+  await expect.poll(() => listening(desktopPort)).toBe(false);
+});
+
+test("a docs figure enlarges, zooms, and closes in the docs' window, by keyboard and by pointer, reaching only its server", async () => {
+  const window = await connectScreen();
+  const opened = shell.waitForEvent("window");
+  await appMenu(window, "Docs");
+  const docs = await opened;
+  const requested: string[] = [];
+  docs.on("request", (request) => requested.push(request.url()));
+  await docs.locator(".docs-sidebar").getByRole("link", { name: "Tables", exact: true }).click();
+  await expect(docs.getByRole("heading", { level: 1, name: "Tables" })).toBeVisible();
+
+  const trigger = docs.getByRole("link", { name: "The Database view expanded" });
+  const lightbox = docs.locator("wa-lightbox", { has: trigger });
+  const zoomed = () => lightbox.evaluate((box) => box.matches(":state(zoomed)"));
+  const dialog = docs.getByRole("dialog", { name: "Screenshot" });
+  // A key or a click lands only once the opening animation ends, so each open waits for the lightbox to say so.
+  const shown = () =>
+    lightbox.evaluate(
+      (box) => new Promise((done) => box.addEventListener("wa-after-show", done, { once: true })),
+    );
+  await expect.poll(() => docs.evaluate(() => !!customElements.get("wa-lightbox"))).toBe(true);
+
+  await trigger.focus();
+  let lightboxShown = shown();
+  await docs.keyboard.press("Enter");
+  await lightboxShown;
+  await docs.keyboard.press("=");
+  await expect.poll(zoomed).toBe(true);
+  await docs.keyboard.press("0");
+  await expect.poll(zoomed).toBe(false);
+  await docs.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(trigger).toBeFocused();
+
+  lightboxShown = shown();
+  await trigger.click();
+  await lightboxShown;
+  await dialog.getByRole("button", { name: "Zoom in" }).click();
+  await expect.poll(zoomed).toBe(true);
+  await dialog.getByRole("button", { name: "Zoom out" }).click();
+  await expect.poll(zoomed).toBe(false);
+  // Zooming out eases the picture back to fit, and a click on the picture is no click on the backdrop.
+  const image = dialog.locator('[part~="image"]');
+  const width = await docs.evaluate(() => innerWidth);
+  await expect.poll(async () => (await image.boundingBox())?.width ?? width).toBeLessThan(width);
+  const box = (await image.boundingBox())!;
+  await docs.mouse.click(box.x / 2, box.y + box.height / 2);
+  await expect(dialog).toBeHidden();
+
+  expect(requested.filter((url) => !/^(dbselect:\/\/app\/|data:|blob:)/.test(url))).toEqual([]);
+});
+
+test("the support form's link hands the site's support page to the system's browser, in no window of the app", async () => {
+  await shell.evaluate(({ shell }) => {
+    const handed: string[] = [];
+    Object.assign(globalThis, { handed });
+    shell.openExternal = async (url: string) => void handed.push(url);
+  });
+  const window = await shell.firstWindow();
+  const form = await openSupport(window, "Report a bug");
+  await form.getByRole("link", { name: "dbselect.app/support" }).click();
+  await expect
+    .poll(() => shell.evaluate(() => (globalThis as unknown as { handed: string[] }).handed))
+    .toEqual(["https://dbselect.app/support"]);
+  expect(await shell.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length)).toBe(1);
+  await form.getByRole("button", { name: "Cancel" }).click();
+  await expect(form).toHaveCount(0);
+});
+
+/** Asked is what an OS file dialog was opened with: its title and the extensions it shows first. */
+interface Asked {
+  title: string;
+  shown: string[];
+}
+
+/**
+ * answerOpenDialogs stands in for the OS file dialog in the main process, answering each dialog by its title with a
+ * path, and gives what each one was asked for, in order.
+ */
+async function answerOpenDialogs(paths: Record<string, string>): Promise<() => Promise<Asked[]>> {
+  await shell.evaluate(({ dialog }, paths) => {
+    const asked: Asked[] = [];
+    Object.assign(globalThis, { asked });
+    dialog.showOpenDialog = async (
+      _window: unknown,
+      { title = "", filters = [] }: { title?: string; filters?: { extensions: string[] }[] },
+    ) => {
+      asked.push({ title, shown: filters[0]?.extensions ?? [] });
+      const path = paths[title];
+      return { canceled: !path, filePaths: path ? [path] : [] };
+    };
+  }, paths);
+  return () => shell.evaluate(() => (globalThis as unknown as { asked: Asked[] }).asked);
+}
+
+test("the OS file dialog opens a SQLite file", async () => {
+  const asked = await answerOpenDialogs({ "Open a database file": sqliteFile });
+  const window = await shell.firstWindow();
+  await window.getByRole("button", { name: "New connection" }).click();
+  await chooseEngine(window, "SQLite");
+  const form = window.locator("form.connection-form");
+
+  await form.getByRole("button", { name: "Browse…" }).click();
+  await expect(form.getByRole("textbox", { name: "Database file" })).toHaveValue(sqliteFile);
+  expect(await asked()).toEqual([
+    { title: "Open a database file", shown: ["db", "sqlite", "sqlite3", "db3"] },
+  ]);
+  await connectOnce(window);
+  await openTable(window, "main", "e2e_customers");
+  await expect(window.getByText("customer_001")).toBeVisible();
+});
+
+test("Browse… beside a client certificate and beside its key fills each from the OS file dialog", async () => {
+  const certificate = join(tlsDir, "client.pem");
+  const key = join(tlsDir, "client.key");
+  const asked = await answerOpenDialogs({
+    "Choose the client certificate": certificate,
+    "Choose the client key": key,
+  });
+  const window = await shell.firstWindow();
+  await window.getByRole("button", { name: "New connection" }).click();
+  await chooseEngine(window, "Trino");
+  const fields = window.getByRole("tabpanel", { name: "Fields" });
+  await fields.getByRole("combobox", { name: "TLS" }).click();
+  await window.getByRole("option", { name: "require" }).click();
+  const path = (label: string) => fields.getByRole("textbox", { name: label });
+  const browse = (label: string) =>
+    fields
+      .locator(".file-field")
+      .filter({ has: window.getByRole("textbox", { name: label }) })
+      .getByRole("button", { name: "Browse…" });
+
+  await browse("Client certificate").click();
+  await expect(path("Client certificate")).toHaveValue(certificate);
+  await expect(path("Client key")).toHaveValue("");
+  await browse("Client key").click();
+  await expect(path("Client key")).toHaveValue(key);
+  await expect(path("Client certificate")).toHaveValue(certificate);
+  expect(await asked()).toEqual([
+    { title: "Choose the client certificate", shown: ["pem", "crt", "cer"] },
+    { title: "Choose the client key", shown: ["pem", "key"] },
+  ]);
+});
+
+/** Saved is what an OS save dialog was opened with: its title, the name it starts from, and the files it shows. */
+interface Saved {
+  title: string;
+  name: string;
+  shown: string[];
+}
+
+/**
+ * answerSaveDialogs stands in for the OS save dialog in the main process, answering each with a path, as a
+ * customer who agreed to replace the file there, and gives what each was asked for.
+ */
+async function answerSaveDialogs(path: string): Promise<() => Promise<Saved[]>> {
+  await shell.evaluate(({ dialog }, path) => {
+    const saved: Saved[] = [];
+    Object.assign(globalThis, { saved });
+    dialog.showSaveDialog = async (
+      _window: unknown,
+      {
+        title = "",
+        defaultPath = "",
+        filters = [],
+      }: { title?: string; defaultPath?: string; filters?: { extensions: string[] }[] },
+    ) => {
+      saved.push({ title, name: defaultPath, shown: filters[0]?.extensions ?? [] });
+      return { canceled: false, filePath: path };
+    };
+  }, path);
+  return () => shell.evaluate(() => (globalThis as unknown as { saved: Saved[] }).saved);
+}
+
+test("Dump… writes the file the OS save dialog names, over one that is there, and Restore… reads the one the OS file dialog names", async ({}, testInfo) => {
+  const file = testInfo.outputPath("e2e.sql");
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, "what the customer agreed to replace");
+  const saved = await answerSaveDialogs(file);
+  const asked = await answerOpenDialogs({ "Choose the dump to restore": file });
+  const window = await shell.firstWindow();
+  await connectSQLite(window);
+  await expect(window.getByRole("link", { name: /Query \d+/ })).toBeVisible();
+
+  const dump = await toolDialog(window, "Dump…");
+  await dump.getByRole("button", { name: "Choose file…" }).click();
+  await expect(dump.getByRole("textbox", { name: /^File/ })).toHaveValue(file);
+  // The dialog starts from the database's name and the day, and shows the format's files.
+  const day = new Date();
+  const two = (n: number) => String(n).padStart(2, "0");
+  const today = `${day.getFullYear()}-${two(day.getMonth() + 1)}-${two(day.getDate())}`;
+  expect(await saved()).toEqual([
+    { title: "Save the dump as", name: `e2e-${today}.sql`, shown: ["sql"] },
+  ]);
+  await dump.getByRole("button", { name: "Dump", exact: true }).click();
+  await expect(dump.getByText(/^Dumped /)).toBeVisible({ timeout: 60_000 });
+  expect(readFileSync(file, "utf8")).toContain("customer_001");
+  await window.keyboard.press("Escape");
+  await expect(window.locator("wa-dialog.tool-dialog[open]")).toHaveCount(0);
+
+  const restore = await toolDialog(window, "Restore…");
+  await restore.getByRole("button", { name: "Choose file…" }).click();
+  await expect(restore.getByRole("textbox", { name: /^File/ })).toHaveValue(file);
+  expect(await asked()).toEqual([
+    {
+      title: "Choose the dump to restore",
+      shown: ["dump", "sql", "bacpac", "archive", "fbk", "dmp", "gz"],
+    },
+  ]);
+});
+
+test("Browse… names a database tool by the OS file dialog, and the AI clients' dump folder by the OS folder dialog, saved as it is chosen", async ({}, testInfo) => {
+  const folder = testInfo.outputPath("dumps");
+  mkdirSync(folder, { recursive: true });
+  // A tool the shell's config names no path for, so the one chosen is an edit to discard.
+  const tool = join(toolsDir, "gbak");
+  const asked = await answerOpenDialogs({
+    "Choose the database tool": tool,
+    "Choose a folder": folder,
+  });
+  const window = await shell.firstWindow();
+  await appMenu(window, "Settings");
+  const tools = await databaseTools(window);
+  await tools.getByRole("button", { name: "Browse… for gbak", exact: true }).click();
+  await expect(tools.getByRole("textbox", { name: "gbak path", exact: true })).toHaveValue(tool);
+  await window.getByRole("button", { name: "Discard" }).click();
+
+  await window.getByRole("link", { name: "AI clients", exact: true }).click();
+  await window.getByRole("button", { name: "Browse…", exact: true }).click();
+  await expect(toast(window, `AI clients' dumps go in ${folder}`)).toBeVisible();
+  await expect(window.getByRole("textbox", { name: "Dump folder" })).toHaveValue(folder);
+  expect(JSON.parse(readFileSync(desktopConfigPath, "utf8"))).toMatchObject({
+    mcpDumpFolder: folder,
+  });
+  expect((await asked()).map((dialog) => dialog.title)).toEqual([
+    "Choose the database tool",
+    "Choose a folder",
+  ]);
+});
+
+test("a query's rows stream to the window through the pipe", async () => {
+  const window = await shell.firstWindow();
+  await connectSQLite(window);
+  await runQuery(window, "SELECT name FROM e2e_customers ORDER BY name LIMIT 3");
+  await expect(window.getByText("customer_003")).toBeVisible();
+  await expect(window.getByText("customer_004")).toHaveCount(0);
+});
+
+test("an export is saved to a file of the customer's choosing", async () => {
+  const saved = join(dirname(desktopConfigPath), "exported.json");
+  await saveDownloadsTo(saved);
+  const window = await shell.firstWindow();
+  await appMenu(window, "Settings");
+  await window.getByRole("link", { name: "Config file", exact: true }).click();
+  await window.getByRole("button", { name: "Export" }).click();
+  await expect
+    .poll(() => existsSync(saved) && readFileSync(saved, "utf8"))
+    .toContain(savedSQLiteName);
+});
+
+test("a chart is saved as a PNG of the customer's choosing and copied as an image", async () => {
+  const saved = join(dirname(desktopConfigPath), "chart.png");
+  await saveDownloadsTo(saved);
+  await shell.evaluate(({ clipboard }) => clipboard.clear());
+  const window = await shell.firstWindow();
+  await connectSQLite(window);
+  await runQuery(window, "SELECT name, id FROM e2e_customers ORDER BY id LIMIT 3");
+  await window.getByRole("radio", { name: "Chart" }).click();
+  await expect(window.locator("wa-chart canvas")).toBeVisible();
+  const doubled = await exportedSize(window);
+
+  await exportChart(window, "Download PNG", "Light");
+  await expect.poll(() => (existsSync(saved) ? readFileSync(saved).length : 0)).toBeGreaterThan(24);
+  expect(pngOf(readFileSync(saved))).toEqual(doubled);
+
+  await exportChart(window, "Copy image", "Dark");
+  await expect(toast(window, "Copied the chart as an image")).toBeVisible();
+  const copied = await shell.evaluate(async ({ clipboard }) => {
+    const [item] = await clipboard.read();
+    const image = item ? await item.getType("image/png") : undefined;
+    return image && Buffer.from(await image.arrayBuffer()).toString("base64");
+  });
+  expect(copied, "a PNG on the system's clipboard").toBeDefined();
+  expect(pngOf(Buffer.from(copied!, "base64"))).toEqual(doubled);
+});
+
+test("a window with pending changes asks before it closes", async () => {
+  // The message box is the OS's, so the main process answers in its place: Stay, then Leave.
+  await shell.evaluate(({ dialog }) => {
+    const answers = [1, 0];
+    const state = globalThis as { asked?: string[] };
+    state.asked = [];
+    dialog.showMessageBoxSync = ((_window: unknown, options: { message: string }) => {
+      state.asked?.push(options.message);
+      return answers.shift() ?? 0;
+    }) as typeof dialog.showMessageBoxSync;
+  });
+  const asked = () => shell.evaluate(() => (globalThis as { asked?: string[] }).asked);
+  const close = () =>
+    shell.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.close());
+  const window = await shell.firstWindow();
+  await connectSQLite(window);
+  await openTable(window, "main", "e2e_customers");
+  await stageEdit(window, "customer_001", "renamed");
+
+  await close();
+  await expect.poll(asked).toEqual(["Leave without committing?"]);
+  await expect(pendingBar(window).getByText("1 pending change", { exact: true })).toBeVisible();
+
+  await close();
+  await expect.poll(() => listening(desktopPort)).toBe(false);
+});
+
+test("the binary's one port serves MCP alone, with its token", async () => {
+  const window = await connectScreen();
+  const port = `http://localhost:${desktopPort}`;
+  const app = await fetch(`${port}/dbselect.v1.ConfigService/GetSettings`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: "{}",
+  });
+  expect(app.status).toBe(404);
+  const mcp = await fetch(`${port}/mcp`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Accept: "application/json, text/event-stream" },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
+  });
+  expect(mcp.status).toBe(401);
+  const token = await window.evaluate(async () => {
+    const response = await fetch("/dbselect.v1.ConfigService/GetMcpToken", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: "{}",
+    });
+    return ((await response.json()) as { token: string }).token;
+  });
+  const listed = await fetch(`${port}/mcp`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Accept: "application/json, text/event-stream",
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
+  });
+  expect(listed.status).toBe(200);
+});
+
+// ownReports starts the shell again on a copy of the config file in the test's own directory, so the crashes it
+// leaves reach no other test, and answers the reports folder beside it.
+async function ownReports(testInfo: { outputPath: (name: string) => string }): Promise<string> {
+  await shell.close();
+  const dir = testInfo.outputPath("own");
+  mkdirSync(dir, { recursive: true });
+  const config = join(dir, "config.json");
+  copyFileSync(desktopConfigPath, config);
+  await launch(config);
+  await connectScreen();
+  return join(dir, "reports");
+}
+
+// The binary's process, as its run's header in the reports folder names it.
+function binaryPID(reports: string): number {
+  const [header] = readFileSync(join(reports, "crashes", "run.txt"), "utf8").split("\n");
+  return (JSON.parse(header!) as { pid: number }).pid;
+}
+
+type Crash = { kind: string; message?: string; stack?: string; signal?: string };
+
+function crashes(reports: string): Crash[] {
+  return readdirSync(join(reports, "crashes"))
+    .filter((name) => /^\d{8}T\d{6}Z-.*\.json$/.test(name))
+    .map((name) => JSON.parse(readFileSync(join(reports, "crashes", name), "utf8")) as Crash);
+}
+
+// The box is the OS's, so the main process holds it open in its place until the test presses response, the
+// button's index.
+async function holdBox(): Promise<{
+  shown: () => Promise<string[] | undefined>;
+  press: (response: number) => Promise<void>;
+}> {
+  await shell.evaluate(({ dialog }) => {
+    const state = globalThis as { boxes?: string[]; press?: (response: number) => void };
+    state.boxes = [];
+    dialog.showMessageBox = ((...args: unknown[]) => {
+      const options = args.at(-1) as { message: string; buttons: string[] };
+      state.boxes?.push(`${options.message}: ${options.buttons.join(", ")}`);
+      return new Promise((resolve) => {
+        state.press = (response) => resolve({ response, checkboxChecked: false });
+      });
+    }) as typeof dialog.showMessageBox;
+  });
+  return {
+    shown: () => shell.evaluate(() => (globalThis as { boxes?: string[] }).boxes),
+    press: (response) =>
+      shell.evaluate((_, response) => {
+        (globalThis as { press?: (response: number) => void }).press?.(response);
+      }, response),
+  };
+}
+
+const stoppedBox = ["dbSelect stopped unexpectedly: Restart, Quit"];
+
+test("a binary that crashes shows the box, and Restart reports its FATAL crash with a stack", async ({}, testInfo) => {
+  const reports = await ownReports(testInfo);
+  const box = await holdBox();
+  const first = binaryPID(reports);
+  process.kill(first, "SIGQUIT");
+  await expect.poll(box.shown).toEqual(stoppedBox);
+  await box.press(0);
+  await connectScreen();
+  await expect.poll(() => binaryPID(reports)).not.toBe(first);
+  const [crash, ...more] = crashes(reports);
+  expect(more).toEqual([]);
+  expect(crash).toMatchObject({ kind: "CRASH_KIND_FATAL", message: "SIGQUIT: quit" });
+  expect(crash!.stack).toContain("goroutine ");
+  expect(existsSync(join(reports, "crashes", "exit.json"))).toBe(false);
+});
+
+test("a binary killed leaves the shell's record beside its own, which its next start reports as EXITED", async ({}, testInfo) => {
+  const reports = await ownReports(testInfo);
+  const box = await holdBox();
+  const closed = shell.waitForEvent("close");
+  process.kill(binaryPID(reports), "SIGKILL");
+  await expect.poll(box.shown).toEqual(stoppedBox);
+  await box.press(1).catch(() => {});
+  await closed;
+  const exit = JSON.parse(readFileSync(join(reports, "crashes", "exit.json"), "utf8")) as {
+    code: number | null;
+    signal: string | null;
+  };
+  expect(exit).toMatchObject({ code: null, signal: "SIGKILL" });
+  expect(crashes(reports)).toEqual([]);
+
+  await launch(join(dirname(reports), "config.json"));
+  await connectScreen();
+  expect(crashes(reports)).toMatchObject([
+    { kind: "CRASH_KIND_EXITED", signal: "SIGKILL", message: "ended by SIGKILL" },
+  ]);
+});
+
+test("a binary killed mid-query ends the query's run instead of leaving it running", async ({}, testInfo) => {
+  const reports = await ownReports(testInfo);
+  const window = await shell.firstWindow();
+  await connectSQLite(window);
+  // A count over a recursion with no end runs until something stops it.
+  await runQuery(
+    window,
+    "WITH RECURSIVE c(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM c) SELECT count(*) FROM c;",
+  );
+  const cancel = window.getByRole("button", { name: "Cancel", exact: true });
+  await expect(cancel).toBeVisible();
+  const box = await holdBox();
+  const closed = shell.waitForEvent("close");
+  process.kill(binaryPID(reports), "SIGKILL");
+  await expect.poll(box.shown).toEqual(stoppedBox);
+  await expect(cancel).toBeHidden();
+  await expect(window.getByText("The statement could not be sent")).toBeVisible();
+  await box.press(1).catch(() => {});
+  await closed;
+});
+
+test("quitting stops the binary", async () => {
+  await connectScreen();
+  expect(await listening(desktopPort)).toBe(true);
+  await shell.close();
+  await expect.poll(() => listening(desktopPort)).toBe(false);
+});

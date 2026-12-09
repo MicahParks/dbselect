@@ -1,0 +1,390 @@
+{
+  "ai-access": {
+    "width": 724,
+    "height": 919
+  },
+  "ai-chart": {
+    "width": 1280,
+    "height": 803
+  },
+  "ai-client-setup": {
+    "width": 709,
+    "height": 558
+  },
+  "ai-dashboard": {
+    "width": 1280,
+    "height": 868
+  },
+  "ai-login": {
+    "width": 1280,
+    "height": 400
+  },
+  "ai-login-dialog": {
+    "width": 576,
+    "height": 552
+  },
+  "ai-server": {
+    "width": 709,
+    "height": 375
+  },
+  "cascade-delete": {
+    "width": 726,
+    "height": 575
+  },
+  "chart-export-menu": {
+    "width": 1024,
+    "height": 720
+  },
+  "charts-builder": {
+    "width": 1280,
+    "height": 834
+  },
+  "charts-dashboard": {
+    "width": 1280,
+    "height": 844
+  },
+  "charts-export": {
+    "width": 1280,
+    "height": 720
+  },
+  "charts-more-options": {
+    "width": 736,
+    "height": 548
+  },
+  "charts-tile": {
+    "width": 636,
+    "height": 320
+  },
+  "charts-types": {
+    "width": 1264,
+    "height": 944
+  },
+  "clickhouse-create-options": {
+    "width": 872,
+    "height": 299
+  },
+  "command-palette": {
+    "width": 640,
+    "height": 554
+  },
+  "compare-apply": {
+    "width": 544,
+    "height": 276
+  },
+  "compare-tab": {
+    "width": 1024,
+    "height": 1000
+  },
+  "connect-dynamodb": {
+    "width": 720,
+    "height": 611
+  },
+  "connect-engines": {
+    "width": 720,
+    "height": 289
+  },
+  "connect-failed": {
+    "width": 468,
+    "height": 492
+  },
+  "connect-form": {
+    "width": 1280,
+    "height": 1257
+  },
+  "connect-kerberos": {
+    "width": 712,
+    "height": 348
+  },
+  "connect-more": {
+    "width": 1280,
+    "height": 1010
+  },
+  "connect-oracle-tns": {
+    "width": 720,
+    "height": 768
+  },
+  "connect-password": {
+    "width": 684,
+    "height": 294
+  },
+  "connect-screen": {
+    "width": 1280,
+    "height": 1176
+  },
+  "connect-sqlite": {
+    "width": 720,
+    "height": 547
+  },
+  "connect-ssh": {
+    "width": 676,
+    "height": 619
+  },
+  "connect-tls": {
+    "width": 712,
+    "height": 357
+  },
+  "connection-menu": {
+    "width": 321,
+    "height": 545
+  },
+  "dashboard": {
+    "width": 1024,
+    "height": 844,
+    "pins": {
+      "tab": [11.9, 5.2],
+      "run-again": [15.9, 14.6],
+      "add-chart": [28.3, 14.6],
+      "refresh": [43.4, 14.6],
+      "tile": [2.3, 21.6],
+      "tile-menu": [44, 22]
+    }
+  },
+  "dump-dialog": {
+    "width": 672,
+    "height": 898
+  },
+  "editor-activity": {
+    "width": 1280,
+    "height": 570
+  },
+  "editor-complete": {
+    "width": 786,
+    "height": 436
+  },
+  "editor-error": {
+    "width": 726,
+    "height": 484
+  },
+  "editor-history": {
+    "width": 576,
+    "height": 560
+  },
+  "editor-plan": {
+    "width": 1280,
+    "height": 980
+  },
+  "editor-saved": {
+    "width": 1280,
+    "height": 747
+  },
+  "editor-transaction": {
+    "width": 1006,
+    "height": 470
+  },
+  "engine-mongodb": {
+    "width": 1248,
+    "height": 791
+  },
+  "engine-redis": {
+    "width": 1300,
+    "height": 791
+  },
+  "er-diagram": {
+    "width": 1024,
+    "height": 880
+  },
+  "hero-chart": {
+    "width": 1280,
+    "height": 855
+  },
+  "hero-dashboard": {
+    "width": 1280,
+    "height": 855
+  },
+  "hero-query": {
+    "width": 1280,
+    "height": 855
+  },
+  "hero-table": {
+    "width": 1280,
+    "height": 855
+  },
+  "license-choose": {
+    "width": 608,
+    "height": 674
+  },
+  "license-key": {
+    "width": 608,
+    "height": 836
+  },
+  "mongodb-collection": {
+    "width": 1024,
+    "height": 799
+  },
+  "mongodb-query": {
+    "width": 726,
+    "height": 530
+  },
+  "new-connection": {
+    "width": 736,
+    "height": 1197
+  },
+  "password-store": {
+    "width": 716,
+    "height": 236
+  },
+  "pending-changes": {
+    "width": 1024,
+    "height": 661
+  },
+  "pg-pooler": {
+    "width": 720,
+    "height": 1078
+  },
+  "query-plan": {
+    "width": 1024,
+    "height": 980
+  },
+  "query-tab": {
+    "width": 1024,
+    "height": 700,
+    "pins": {
+      "editor": [26.8, 27.9],
+      "run": [27.5, 12.1],
+      "more": [88.4, 12.1],
+      "switch": [71.1, 49.6],
+      "result": [26.8, 54.6],
+      "status": [1.2, 96.9]
+    }
+  },
+  "query-transaction": {
+    "width": 724,
+    "height": 410
+  },
+  "redis-console": {
+    "width": 726,
+    "height": 410
+  },
+  "redis-keyspace": {
+    "width": 1024,
+    "height": 799
+  },
+  "reporting-step": {
+    "width": 608,
+    "height": 1268
+  },
+  "restore-dialog": {
+    "width": 672,
+    "height": 902
+  },
+  "result-chart": {
+    "width": 1024,
+    "height": 834
+  },
+  "saved-connections": {
+    "width": 1024,
+    "height": 1157
+  },
+  "saved-query": {
+    "width": 1024,
+    "height": 747
+  },
+  "schema-diagram": {
+    "width": 1280,
+    "height": 880
+  },
+  "schema-diagram-accounts": {
+    "width": 1280,
+    "height": 720
+  },
+  "schema-drop-table": {
+    "width": 544,
+    "height": 354
+  },
+  "schema-new-table": {
+    "width": 960,
+    "height": 718
+  },
+  "schema-sequence": {
+    "width": 1280,
+    "height": 720
+  },
+  "schema-structure": {
+    "width": 1280,
+    "height": 848
+  },
+  "server-activity": {
+    "width": 1024,
+    "height": 528
+  },
+  "settings-database-tools": {
+    "width": 677,
+    "height": 622
+  },
+  "settings-export": {
+    "width": 709,
+    "height": 851
+  },
+  "settings-general": {
+    "width": 1024,
+    "height": 782
+  },
+  "structure-changes": {
+    "width": 1024,
+    "height": 888
+  },
+  "table-column-filter": {
+    "width": 604,
+    "height": 324
+  },
+  "table-import": {
+    "width": 832,
+    "height": 710
+  },
+  "table-insert": {
+    "width": 544,
+    "height": 724
+  },
+  "table-tab": {
+    "width": 1024,
+    "height": 640,
+    "pins": {
+      "catalog": [5.5, 25.9],
+      "views": [50.5, 13.4],
+      "estimate": [74, 14.3],
+      "where": [27.5, 19.8],
+      "toolbar": [27.5, 25.9],
+      "actions": [94.5, 13.5]
+    }
+  },
+  "tables-cascade": {
+    "width": 1280,
+    "height": 1089
+  },
+  "tables-cascade-list": {
+    "width": 1006,
+    "height": 554
+  },
+  "tables-export": {
+    "width": 1024,
+    "height": 664
+  },
+  "tables-filter": {
+    "width": 1024,
+    "height": 664
+  },
+  "tables-json": {
+    "width": 1024,
+    "height": 664
+  },
+  "tables-sql": {
+    "width": 1280,
+    "height": 661
+  },
+  "tables-staged": {
+    "width": 1280,
+    "height": 640
+  },
+  "workspace": {
+    "width": 1024,
+    "height": 640,
+    "pins": {
+      "sidebar": [0, 6.9],
+      "tabs": [26.8, 6.9],
+      "toolbar": [26.8, 25.5],
+      "connection": [8.7, 0.6],
+      "search": [68.7, 0.8],
+      "menu": [91, 0.9]
+    }
+  }
+}

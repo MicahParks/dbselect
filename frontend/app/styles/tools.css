@@ -1,0 +1,226 @@
+/* Dump and restore: the dialog's form, a tool's run with its command and its messages, and the tools as found. */
+.tool-dialog {
+  --width: min(42rem, calc(100vw - 2 * var(--wa-space-s)));
+}
+
+.tool-form,
+.tool-run {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-m);
+  min-width: 0;
+}
+
+/* A choice of a few, as buttons in a row that wraps on a phone. */
+.tool-choice::part(form-control-input) {
+  flex-wrap: wrap;
+}
+
+.tool-extension {
+  margin-inline-start: var(--wa-space-2xs);
+  opacity: 0.7;
+}
+
+.tool-switches {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-xs);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.tool-switches > legend {
+  margin-block-end: var(--wa-space-2xs);
+  padding: 0;
+}
+
+/* The file: its path, and beside it the way to the OS's own dialog where there is one. */
+.tool-path {
+  display: flex;
+  align-items: start;
+  gap: var(--wa-space-xs);
+}
+
+.tool-path > wa-input {
+  flex: 1;
+  min-width: 0;
+}
+
+/* The button sits beside the field, under the room the field's label takes. */
+.tool-path > wa-button {
+  flex: none;
+  margin-block-start: calc(var(--wa-form-control-label-line-height) * 1em + var(--wa-space-2xs));
+}
+
+/* What the action still waits for, said at the far side from the buttons. */
+.tool-why {
+  flex: 1 1 12rem;
+  margin-inline-end: auto;
+  color: var(--wa-color-text-quiet);
+  font-size: var(--wa-font-size-s);
+}
+
+/* The tools as found: each a chip of its name and version. */
+.tool-found {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-xs);
+}
+
+.tool-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--wa-space-2xs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tool-chip-version {
+  font-weight: var(--wa-font-weight-normal);
+}
+
+.tool-problems {
+  margin: 0 0 var(--wa-space-xs);
+  padding: 0;
+  list-style: none;
+}
+
+.tool-problems > li + li {
+  margin-block-start: var(--wa-space-2xs);
+}
+
+/* Where a restore goes, said before anything is chosen. */
+.restore-target {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wa-space-xs) var(--wa-space-s);
+  padding: var(--wa-space-s);
+  border: var(--db-frame);
+  background-color: var(--wa-color-surface-lowered);
+}
+
+.restore-target-text {
+  display: flex;
+  flex: 1 1 12rem;
+  flex-direction: column;
+  gap: var(--wa-space-3xs);
+  min-width: 0;
+  margin: 0;
+}
+
+.restore-target-name {
+  font-size: var(--wa-font-size-l);
+  line-height: var(--wa-line-height-condensed);
+  overflow-wrap: anywhere;
+}
+
+.restore-target-where {
+  font-size: var(--db-font-size-data);
+  overflow-wrap: anywhere;
+}
+
+.restore-target-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--wa-space-2xs);
+}
+
+/* A run: how far it is, the command line as run, and the tool's own messages as they come. */
+.tool-progress {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-2xs);
+}
+
+.tool-progress wa-progress-bar {
+  --track-height: 0.75rem;
+}
+
+.tool-progress-text {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--wa-space-s);
+  color: var(--wa-color-text-quiet);
+  font-size: var(--wa-font-size-s);
+}
+
+.tool-outcome:empty {
+  display: none;
+}
+
+.tool-done {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-3xs);
+}
+
+.tool-file {
+  overflow-wrap: anywhere;
+}
+
+.tool-command,
+.tool-log {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-2xs);
+  min-width: 0;
+}
+
+.tool-command-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--wa-space-s);
+  min-height: 1.5rem;
+}
+
+.tool-command-line,
+.tool-output {
+  margin: 0;
+  padding: var(--wa-space-s);
+  border: var(--db-frame);
+  font-family: var(--wa-font-family-code);
+  font-size: var(--db-font-size-data);
+  line-height: 1.6;
+  scrollbar-width: thin;
+}
+
+.tool-command-line {
+  max-height: 7.5rem;
+  overflow: auto;
+  background-color: var(--wa-color-surface-lowered);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* The tool's messages keep their own lines, and the pane scrolls both ways to read a long one. */
+.tool-output {
+  height: 13rem;
+  overflow: auto;
+  background-color: var(--wa-color-surface-default);
+  white-space: pre;
+}
+
+.tool-command-line:focus-visible,
+.tool-output:focus-visible {
+  outline-offset: calc(-1 * var(--wa-focus-ring-width));
+}
+
+@media (width < 30rem) {
+  .tool-path {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .tool-path > wa-button {
+    margin-block-start: 0;
+  }
+
+  .tool-output {
+    height: 9rem;
+  }
+}

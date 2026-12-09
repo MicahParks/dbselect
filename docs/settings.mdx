@@ -1,0 +1,146 @@
+dbSelect's settings are four pages, and everything you change on them is saved in dbSelect's [config file](/docs/config-file). You never need to edit that file by hand, since every part of it has a screen.
+
+## The settings pages
+
+Open **Settings** from **Menu**, at the end of the bar at the top of every screen.
+
+You can also find a page by name in the command palette (<Kbd>Ctrl</Kbd>+<Kbd>K</Kbd>). The screen names the config file it saves to, and the version of dbSelect you run with the day it was released. **Back**, in the bar, leaves the settings.
+
+| Page                        | What it holds                                                            |
+| --------------------------- | ------------------------------------------------------------------------ |
+| [General](#general)         | limits and timeouts, and the database tools a dump and a restore run     |
+| [AI clients](#ai-clients)   | the MCP server, each connection's AI access, and how to connect a client |
+| [Privacy](#privacy)         | crash reports, usage analytics, and update checks                        |
+| [Config file](#config-file) | passwords kept in the file, export, and import                           |
+
+### General
+
+General holds limits and timeouts, which take effect as soon as you save them.
+
+<Shot
+  name="settings-general"
+  alt="The General settings with one row unsaved, one marked custom with Reset to 25 under it, and the save bar at the foot."
+/>
+
+Change a value, then choose **Save** in the bar at the foot of the page, or press <Kbd>Enter</Kbd> in the field. While a row differs from what dbSelect would otherwise do, it's marked:
+
+- **unsaved**: changed here, and not saved yet.
+- **custom**: not the default, saved or not. A button under it, such as **Reset to 25**, puts that one setting back.
+- **restart to apply**: saved, and waiting for dbSelect to start again.
+
+A value dbSelect can't read, or one its rules refuse, is explained in red under its field.
+
+The bar counts what is unsaved, or says **Everything is saved**. **Discard** puts back what is saved, and leaving the page with unsaved changes asks first.
+
+**Reset to defaults**, under **More** (⋯), puts every setting of the page back to its default, for you to save.
+
+A duration is written as `30s`, `5m`, or `1h30m`.
+
+| Setting                      | Default    | What it does                                                                                                                                              |
+| ---------------------------- | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Rows per page**            | 25         | How many rows a table shows at a time.                                                                                                                    |
+| **Largest page**             | 1,000      | The most rows one page may hold.                                                                                                                          |
+| **Rows kept from a query**   | 10,000     | The most rows the editor keeps from one statement, and where a statement an AI client runs is stopped.                                                    |
+| **Exact count threshold**    | 100,000    | A table estimated below this many rows is counted exactly. Above it, the estimate is shown.                                                               |
+| **Connections per database** | 4          | The most server connections one open database holds for browsing and edits, for databases opened from now on. Each query tab that has run holds one more. |
+| **Connect timeout**          | 10 seconds | How long opening a database may take.                                                                                                                     |
+| **Request timeout**          | 2 minutes  | Bounds browsing, edits, reading the catalog, and each call an AI client makes. A query in the editor runs until you cancel it.                            |
+| **Idle transaction timeout** | 15 minutes | A query tab's open transaction with no run, commit, or rollback for this long is rolled back, so a tab left alone holds no locks.                         |
+
+**Advanced timeouts**, a fold under them, holds three settings that are seldom worth changing. While it's shut, it says whether they're all at their defaults. It opens by itself when one isn't.
+
+| Setting                    | Default    | What it does                                                                          |
+| -------------------------- | ---------- | ------------------------------------------------------------------------------------- |
+| **Idle timeout**           | 1 hour     | When the window makes no request for this long, the databases it had open are closed. |
+| **Session sweep interval** | 1 minute   | How often idle sessions are looked for and closed. Waits for a restart.               |
+| **Shutdown timeout**       | 10 seconds | How long dbSelect waits for requests to finish when it stops.                         |
+
+dbSelect reads **Session sweep interval** only when it starts. After you save it, its row is marked **restart to apply**, and the settings say "Restart dbSelect to apply what was saved." until you do. Every other setting applies as soon as it's saved.
+
+**Database tools**, another fold, lists the tools a [dump and a restore](/docs/dump-and-restore) run, such as `pg_dump` and `mysqldump`. Its summary says how many dbSelect found. Each row shows where the tool is and its version, or what's wrong and how to get one.
+
+To use another copy of a tool, type its full path in its row and save. In the desktop app, **Browse…** picks the file. dbSelect then uses that path instead of the one it finds, and **Use the one dbSelect finds** puts the search back.
+
+### AI clients
+
+AI clients sets up dbSelect's MCP server in three numbered steps. Nothing here waits for **Save**: each setting is saved as you set it, and the server follows at once.
+
+| Step                                    | What you set                                                                                      | Explained in                                                                      |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| 1. **Turn on the server**               | **MCP server**, **Listen address**, and **Require the token**                                     | [Turn on the server](/docs/ai-clients#turn-on-the-server)                         |
+| 2. **Choose what AI clients may reach** | each saved connection's level, **Off**, **Read-only**, or **Read and write**, and **Dump folder** | [Turn a connection on](/docs/ai-clients#turn-a-connection-on)                     |
+| 3. **Connect your client**              | nothing: it shows the text each client needs, and the token                                       | [Add dbSelect to your AI client](/docs/ai-clients#add-dbselect-to-your-ai-client) |
+
+**Dump folder** is the one folder where the `dump_database` tool writes for an AI client. Each dump is a new file there, and none is ever replaced. It's empty at first, and until you set it the tool is refused.
+
+To set it, type a full path and choose **Apply**, or pick the folder with **Browse…** in the desktop app.
+
+### Privacy
+
+**Privacy** holds the three switches dbSelect asks about on its first start: **Crash reports**, **Usage analytics**, and **Check for updates**. Each is saved as you turn it, and turning off a report's switch deletes what of its kind waits to be sent. [Privacy and offline](/docs/privacy) explains the rest of the page: what is sent, your install ID, and each report.
+
+### Config file
+
+The Config file page has three sections on the file itself: **Passwords**, **Export**, and **Import**.
+
+**Passwords** says how many passwords the config file keeps in plain text. It counts connections' and AI logins' passwords, SSH key files' passphrases, and SSH passwords.
+
+**Move them to the system keyring** moves every one of them, and each URL that holds a password, into your system's keyring and out of the file. Either every one moves or none does.
+
+- A connection whose password a command prints has none to move.
+- On a system with no keyring dbSelect can reach, the section shows **No system keyring** and why, and passwords stay in the file.
+- Each connection's form chooses for that connection only. [Passwords](/docs/passwords) covers where a password is kept, and who can read it.
+
+**Export** and **Import** are covered in [Export and import](#export-and-import), below.
+
+## Export and import
+
+**Export** and **Import**, on the **Config file** page, move parts of your config file between copies of dbSelect.
+
+<Shot
+  name="settings-export"
+  alt="The Export section: connections ticked, the Include switches, and the line beside Export saying what the file will hold."
+/>
+
+To export:
+
+1. Open **Settings** > **Config file**.
+2. Under **Export**, tick the connections to take. **Tick all** and **Tick none** set them all at once.
+3. Turn on what else the file should hold, from the switches below.
+4. Choose **Export**.
+
+dbSelect saves `dbselect-config.json`. Before you choose **Export**, a line beside the button says what the file will hold.
+
+| Switch                            | At first | Adds                                                                                                                                                                                                           |
+| --------------------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Include charts and dashboards** | on       | The saved charts and dashboards of the connections ticked.                                                                                                                                                     |
+| **Include saved queries**         | on       | The saved queries of the connections ticked, and those offered on every connection.                                                                                                                            |
+| **Include passwords**             | off      | Connection passwords, the passwords inside connection URLs, AI logins' passwords, SSH key files' passphrases, and SSH passwords, those your keyring keeps among them. Without it, the file holds none of them. |
+| **Include the license key**       | off      | Your license key, so the importing dbSelect is licensed by it. A free license, and when a Free Trial began, stay with each copy.                                                                               |
+| **Include settings**              | off      | Every setting, as it stands now.                                                                                                                                                                               |
+
+A password command is exported either way, as written, and never run for an export.
+
+<Warning>
+  With **Include passwords** on, the file holds every password in plain text. Whoever has the file
+  can read them.
+</Warning>
+
+The exported file is a config file. Another dbSelect can import it, or [run on it](/docs/config-file#where-the-config-file-lives).
+
+To import:
+
+1. Under **Import**, choose the file in **File to import**: one dbSelect exported, or any dbSelect config file. dbSelect lists what it holds.
+2. Tick what to save. A line beside the button says what will be saved.
+3. Choose **Import**.
+
+Everything ticked is saved together, or nothing is.
+
+- A connection whose name is already saved is marked **replaces the saved one**, and starts unticked.
+- A password the file carries goes where a new connection's does: your system's keyring, when it has one.
+- A connection that runs a command for a password or a passphrase shows the command in full. The command would run on this machine each time dbSelect opens the connection, so untick it unless you know it.
+- Settings in the file are laid over this dbSelect's. A setting the file leaves out keeps its value here.
+- A license key in the file starts ticked only when this dbSelect holds no key.
+- A dashboard comes with its charts. A tile whose chart the import leaves out is dropped.
+- A saved query or a chart whose connection isn't saved once the import is done is left out.
+- A file a later version of dbSelect exported is refused. Import it in that version or a later one.

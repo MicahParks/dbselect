@@ -1,0 +1,155 @@
+/*
+ * Motion. Everything that waits moves, so nothing waited on looks stuck: the stripes of a bar that is busy, the
+ * sheen of what is loading. Everything that arrives comes in fast and stops hard. Only transforms and opacity
+ * move, and base.css stills all of it for a reader who asks for less.
+ */
+@keyframes db-enter {
+  from {
+    opacity: 0;
+    translate: 0 0.375rem;
+  }
+}
+
+@keyframes db-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes db-pop {
+  from {
+    opacity: 0;
+    scale: 0.94;
+  }
+}
+
+@keyframes db-slide-up {
+  from {
+    translate: 0 100%;
+  }
+}
+
+@keyframes db-slide-down {
+  from {
+    translate: 0 -100%;
+  }
+}
+
+@keyframes db-stripes {
+  to {
+    background-position-x: 1.25rem;
+  }
+}
+
+/* A mark made on what just changed, which fades back to the page. */
+@keyframes db-flash {
+  from {
+    background-color: var(--db-color-highlight-mark);
+  }
+}
+
+@keyframes db-bump {
+  40% {
+    scale: 1.18;
+  }
+}
+
+@keyframes db-shake {
+  20%,
+  60% {
+    translate: -0.25rem 0;
+  }
+  40%,
+  80% {
+    translate: 0.25rem 0;
+  }
+}
+
+.enter {
+  animation: db-enter var(--wa-transition-normal) var(--wa-transition-easing) both;
+}
+
+.pop {
+  animation: db-pop var(--wa-transition-normal) var(--db-ease-pop) both;
+}
+
+/* Children that arrive one after another, the first eight a beat apart. */
+.stagger > * {
+  animation: db-enter var(--wa-transition-slow) var(--wa-transition-easing) both;
+}
+
+.stagger > :nth-child(2) {
+  animation-delay: 30ms;
+}
+
+.stagger > :nth-child(3) {
+  animation-delay: 60ms;
+}
+
+.stagger > :nth-child(4) {
+  animation-delay: 90ms;
+}
+
+.stagger > :nth-child(5) {
+  animation-delay: 120ms;
+}
+
+.stagger > :nth-child(6) {
+  animation-delay: 150ms;
+}
+
+.stagger > :nth-child(7) {
+  animation-delay: 180ms;
+}
+
+.stagger > :nth-child(n + 8) {
+  animation-delay: 210ms;
+}
+
+/*
+ * The busy bar: a strip of moving stripes on whatever is working, a screen being fetched, a statement running,
+ * a connection being made. `.busy-bar` is the strip alone; `[data-busy]` draws it along an element's top edge.
+ */
+.busy-bar,
+[data-busy="true"]::before {
+  display: block;
+  height: 0.25rem;
+  background-color: var(--wa-color-brand-fill-loud);
+  background-image: repeating-linear-gradient(
+    -45deg,
+    transparent 0 0.4375rem,
+    var(--db-color-ink) 0.4375rem 0.875rem
+  );
+  background-size: 1.25rem 100%;
+  animation:
+    db-stripes 0.45s linear infinite,
+    db-fade var(--wa-transition-normal) linear both;
+}
+
+[data-busy] {
+  position: relative;
+}
+
+[data-busy="true"]::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 3;
+}
+
+/* The screen itself, busy: the strip rides the window's top edge while a route loads. */
+.route-progress {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 1000;
+  pointer-events: none;
+}
+
+/* A screen arriving after a navigation between the app's screens. */
+::view-transition-old(root) {
+  animation: db-fade var(--wa-transition-fast) linear both reverse;
+}
+
+::view-transition-new(root) {
+  animation: db-enter var(--wa-transition-normal) var(--wa-transition-easing) both;
+}

@@ -1,0 +1,271 @@
+import { readFileSync } from "node:fs";
+import { connect as dial } from "node:net";
+
+import AxeBuilder from "@axe-core/playwright";
+import { expect, type Download, type Locator, type Page } from "@playwright/test";
+import pg from "pg";
+
+import { databaseURL } from "../playwright.config";
+
+import {
+  appMenu,
+  connectionSwitch,
+  connectOnce,
+  flip,
+  moreOptions,
+  openDialog,
+  settled,
+  toast,
+} from "./screens";
+
+export * from "./round-trips";
+export * from "./screens";
+
+/** connect opens the database by its URL from the connection form, saving nothing, and lands in the workspace. */
+export async function connect(page: Page, options?: { readOnly?: boolean }) {
+  await page.goto("/connect/new");
+  await page.getByRole("tab", { name: "URL" }).click();
+  await page.getByLabel("Connection URL").fill(databaseURL);
+  if (options?.readOnly) {
+    await moreOptions(page);
+    await flip(page, "Read-only");
+  }
+  await connectOnce(page);
+}
+
+/** postgres runs statements on the compose PostgreSQL, each in turn, and answers the last one's rows. */
+export async function postgres(...statements: string[]): Promise<Record<string, unknown>[]> {
+  const client = new pg.Client({ connectionString: databaseURL });
+  await client.connect();
+  try {
+    let rows: Record<string, unknown>[] = [];
+    for (const statement of statements) {
+      // A string of several statements answers a result each.
+      const results = (await client.query(statement)) as pg.QueryResult | pg.QueryResult[];
+      rows = [results].flat().at(-1)!.rows;
+    }
+    return rows;
+  } finally {
+    await client.end();
+  }
+}
+
+/**
+ * inConnectionMenu counts the items of this name in the workspace's connection menu, which it opens and closes:
+ * one where the connection offers it, none where its engine does not.
+ */
+export async function inConnectionMenu(page: Page, item: string | RegExp): Promise<number> {
+  await connectionSwitch(page).click();
+  await expect(page.getByRole("menuitem", { name: "Disconnect" })).toBeVisible();
+  const count = await page.getByRole("menuitem", { name: item }).count();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("menuitem", { name: "Disconnect" })).toBeHidden();
+  return count;
+}
+
+/** statusLine is the line across the workspace's foot: the server and its version, who is signed in to what. */
+export function statusLine(page: Page) {
+  return page.locator("footer.statusbar");
+}
+
+/** typeSql replaces what the SQL editor in within holds: an open drawer's, or the page's one. */
+export async function typeSql(page: Page, within: Page | Locator, sql: string) {
+  await within.locator(".cm-content").click();
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.press("Delete");
+  await page.keyboard.insertText(sql);
+}
+
+const FAILING_IMPACTS = ["serious", "critical"];
+
+// Web Awesome's own markup, which the app cannot change: the data grid's page-size select has its label
+// visually hidden in a way axe does not count (label-title-only).
+const WEB_AWESOME_INTERNALS: { fromShadowDom: [string, string, ...string[]] }[] = [
+  { fromShadowDom: ["wa-data-grid", "wa-select.page-size"] },
+];
+
+/** where names the element axe faults, with the colors it measured when it faults their contrast. */
+function where(node: { target: unknown[]; any: { data?: unknown }[] }): string {
+  const colors = node.any[0]?.data as
+    { fgColor?: string; bgColor?: string; contrastRatio?: number } | undefined;
+  const measured =
+    colors?.contrastRatio === undefined
+      ? ""
+      : ` (${colors.fgColor} on ${colors.bgColor}, ${colors.contrastRatio}:1)`;
+  return node.target.join(" ") + measured;
+}
+
+/**
+ * expectAccessible fails on any serious or critical axe violation on the page as it stands, or in the part of it
+ * within selects.
+ */
+export async function expectAccessible(page: Page, what: string, within?: string) {
+  await settled(page);
+  // A dialog fades in, and axe measures its text at the contrast it has then. The fade runs in the dialog's
+  // shadow root, where document.getAnimations() does not look.
+  await page.waitForFunction(() =>
+    [...document.querySelectorAll("wa-dialog[open]")].every(
+      (dialog) =>
+        getComputedStyle(dialog.shadowRoot?.querySelector("dialog") ?? dialog).opacity === "1",
+    ),
+  );
+  const axe = new AxeBuilder({ page });
+  if (within !== undefined) axe.include(within);
+  for (const internal of WEB_AWESOME_INTERNALS) axe.exclude(internal);
+  const { violations } = await axe.analyze();
+  const failing = violations
+    .filter((v) => FAILING_IMPACTS.includes(v.impact ?? ""))
+    .map((v) => `${v.id}: ${v.help} at ${v.nodes.map(where).join(", ")}`);
+  expect(failing, `${what} has serious or critical accessibility violations`).toEqual([]);
+}
+
+/**
+ * toastGone waits for a toast to close, before an action whose toast has the same words: a toast lasts 3s, and
+ * a check made while the first still shows would find two, or take the first for the second's.
+ */
+export async function toastGone(page: Page, text: string) {
+  await expect(toast(page, text)).toHaveCount(0);
+}
+
+/** listening is whether something accepts connections on this port of localhost. */
+export function listening(port: number): Promise<boolean> {
+  return new Promise((done) => {
+    const socket = dial(port, "localhost");
+    socket.once("connect", () => {
+      socket.destroy();
+      done(true);
+    });
+    socket.once("error", () => done(false));
+  });
+}
+
+/**
+ * exportedSize is the size a chart's exported image has: twice the chart's on the page in CSS pixels, as Chart.js
+ * laid it out, in whole pixels as its canvas takes them, since a pane's height is not always whole.
+ */
+export function exportedSize(page: Page) {
+  return page.locator("wa-chart").evaluate((el) => {
+    const { width, height } = (el as unknown as { chart: { width: number; height: number } }).chart;
+    return { width: Math.floor(width * 2), height: Math.floor(height * 2) };
+  });
+}
+
+/** exportChart picks one of the Export menus of a chart, or of an ER diagram, then a backdrop in it. */
+export async function exportChart(
+  page: Page,
+  menu: "Download PNG" | "Copy image" | "Download SVG",
+  backdrop: string,
+) {
+  // Exactly Export: a tab's close button is named for its title, which may say the word too.
+  await page.getByRole("button", { name: "Export", exact: true }).click();
+  await page.getByRole("menuitem", { name: menu }).click();
+  await page.getByRole("menuitem", { name: backdrop, exact: true }).click();
+}
+
+/** pngOf reads a downloaded file as a PNG: its size from the IHDR chunk, which the signature must precede. */
+export function pngOf(file: Buffer) {
+  expect(file.subarray(0, 8)).toEqual(
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+  );
+  return { width: file.readUInt32BE(16), height: file.readUInt32BE(20) };
+}
+
+/**
+ * pixels decodes a PNG in the page: its top-left pixel, and the share of pixels unlike it, which is the drawing.
+ * Given an area, it reads that part of the image alone.
+ */
+export function pixels(
+  page: Page,
+  file: Buffer,
+  area?: { x: number; y: number; width: number; height: number },
+) {
+  return page.evaluate(
+    async ({ base64, area }) => {
+      const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+      const bitmap = await createImageBitmap(new Blob([bytes], { type: "image/png" }));
+      const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+      const context = canvas.getContext("2d")!;
+      context.drawImage(bitmap, 0, 0);
+      const whole = { x: 0, y: 0, width: bitmap.width, height: bitmap.height };
+      const { x, y, width, height } = area ?? whole;
+      const { data } = context.getImageData(x, y, width, height);
+      const corner = Array.from(data.subarray(0, 4));
+      let unlike = 0;
+      for (let i = 0; i < data.length; i += 4) {
+        if (corner.some((v, j) => data[i + j] !== v)) {
+          unlike++;
+        }
+      }
+      return { corner, drawn: unlike / (data.length / 4) };
+    },
+    { base64: file.toString("base64"), area },
+  );
+}
+
+/** surface is a scheme's surface color as a pixel, resolved by the page's theme. */
+export function surface(page: Page, scheme: "light" | "dark") {
+  return page.evaluate((scheme) => {
+    const probe = document.createElement("div");
+    probe.className = `wa-${scheme}`;
+    probe.style.backgroundColor = "var(--wa-color-surface-default)";
+    document.body.append(probe);
+    const color = getComputedStyle(probe).backgroundColor;
+    probe.remove();
+    // The theme may give the color in any notation, oklch among them: a canvas says which pixel it is.
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 1;
+    const context = canvas.getContext("2d")!;
+    context.fillStyle = color;
+    context.fillRect(0, 0, 1, 1);
+    return [...context.getImageData(0, 0, 1, 1).data];
+  }, scheme);
+}
+
+/** downloaded is a download as the page named it, and the bytes it holds. */
+export async function downloaded(download: Promise<Download>) {
+  const file = await download;
+  return { name: file.suggestedFilename(), bytes: readFileSync(await file.path()) };
+}
+
+/** copiedImage reads the clipboard's one item as a PNG: the types it has, and the image's size. */
+export function copiedImage(page: Page) {
+  return page.evaluate(async () => {
+    const [item] = await navigator.clipboard.read();
+    const bitmap = await createImageBitmap(await item!.getType("image/png"));
+    return { types: item!.types, width: bitmap.width, height: bitmap.height };
+  });
+}
+
+/**
+ * askReporting answers the page's GetReporting as a copy that has not answered the reporting screen, so it opens on
+ * a server whose config answered it: nothing is saved unless Continue is pressed.
+ */
+export async function askReporting(page: Page) {
+  await page.route(/\/dbselect\.v1\.ReportingService\/GetReporting\b/, (route) =>
+    route.fulfill({ json: { reporting: { sends: true, dir: "/tmp/dbselect/reports" } } }),
+  );
+}
+
+/** answerLicense has GetLicense report a state the server would reach only with time, so nothing is saved. */
+export async function answerLicense(page: Page, status: object) {
+  await page.route(/\/dbselect\.v1\.LicenseService\/GetLicense\b/, (route) =>
+    route.fulfill({ json: { status } }),
+  );
+}
+
+/** openSupport opens the app menu's form of a bug report or a feature request. */
+export async function openSupport(page: Page, item: "Report a bug" | "Request a feature") {
+  await appMenu(page, item);
+  const form = openDialog(page, item);
+  await expect(form.getByRole("button", { name: "Send" })).toBeVisible();
+  return form;
+}
+
+/** writeSupport writes a bug report in the Support menu's form and sends it. */
+export async function writeSupport(page: Page, title: string, text: string) {
+  const form = await openSupport(page, "Report a bug");
+  await form.getByRole("textbox", { name: /^Title/ }).fill(title);
+  await form.getByRole("textbox", { name: /^Text/ }).fill(text);
+  await form.getByRole("button", { name: "Send" }).click();
+  await expect(form).toHaveCount(0);
+}

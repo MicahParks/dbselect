@@ -1,0 +1,1017 @@
+/*
+ * The settings' pages, and the dialogs every screen shares: the License dialog, the reporting screen, the support
+ * form, the crash strip, a confirmation, the read-only login.
+ */
+
+/* A page of the settings measures itself: its rows stack when it is narrow, whatever the window is. */
+.settings-body {
+  container: settings / inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-l);
+  min-width: 0;
+}
+
+.settings-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  justify-content: space-between;
+  gap: var(--wa-space-xs) var(--wa-space-m);
+}
+
+.settings-head-text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-2xs);
+  min-width: 0;
+}
+
+.settings-head h2 {
+  margin: 0;
+  font-size: var(--wa-font-size-xl);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: var(--wa-line-height-condensed);
+}
+
+.settings-head p {
+  margin: 0;
+  max-width: 42rem;
+}
+
+.settings-section {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* A section's name sits on an ink rule, as a table's head does over its rows. */
+.settings-section-head {
+  border-bottom: var(--db-frame);
+}
+
+/*
+ * One setting: its name and what it does at one side, its control at the other, so a page reads down as a list
+ * of names and a list of values. Its leading edge says what is true of it: unsaved, off its default, refused.
+ */
+.setting-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.setting {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 11rem;
+  align-items: start;
+  gap: var(--wa-space-2xs) var(--wa-space-l);
+  padding: var(--wa-space-s) var(--wa-space-2xs) var(--wa-space-s) var(--wa-space-s);
+  box-shadow: inset var(--wa-border-width-m) 0 0 0 var(--setting-edge, transparent);
+  background-color: var(--setting-tint, transparent);
+  transition:
+    box-shadow var(--wa-transition-normal),
+    background-color var(--wa-transition-normal);
+}
+
+.setting + .setting {
+  border-top: var(--db-rule);
+}
+
+.setting-wide {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 19rem);
+}
+
+/* A path is long: its control takes the wider half. */
+.setting-path {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 27rem);
+}
+
+.setting-switch {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+}
+
+.setting[data-mark="custom"] {
+  --setting-edge: var(--db-color-block);
+}
+
+.setting[data-mark="unsaved"] {
+  --setting-edge: var(--wa-color-warning-border-loud);
+  --setting-tint: color-mix(in oklab, var(--db-color-highlight-mark) 22%, transparent);
+}
+
+.setting[data-mark="problem"] {
+  --setting-edge: var(--wa-color-danger-border-loud);
+  --setting-tint: color-mix(in oklab, var(--wa-color-danger-fill-quiet) 60%, transparent);
+}
+
+/* On a tint, words are in the text's own color: the quiet one does not carry on it. */
+.setting[data-mark="unsaved"] :is(.setting-hint, .chip-quiet),
+.setting[data-mark="problem"] :is(.setting-hint, .chip-quiet) {
+  color: var(--wa-color-text-normal);
+}
+
+.setting-text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-3xs);
+  min-width: 0;
+}
+
+.setting-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wa-space-2xs) var(--wa-space-xs);
+  min-height: 1.5rem;
+  font-weight: var(--wa-font-weight-semibold);
+  line-height: var(--wa-line-height-condensed);
+}
+
+.setting-hint {
+  margin: 0;
+  max-width: 36rem;
+  color: var(--wa-color-text-quiet);
+  font-size: var(--wa-font-size-s);
+}
+
+.setting-control {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-3xs);
+  min-width: 0;
+}
+
+/* A value is read against the ones above and under it: its digits end where theirs do. */
+.setting-input::part(input) {
+  text-align: end;
+}
+
+.setting-reset {
+  align-self: end;
+}
+
+/* The mark a save leaves on what it changed, for a moment. */
+.setting-flash {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  animation: db-flash calc(4 * var(--wa-transition-slow)) var(--wa-transition-easing) both;
+}
+
+/* A fold of settings seldom worth changing, which says what it holds while it is shut. */
+.settings-fold {
+  --spacing: var(--wa-space-s);
+}
+
+.settings-fold::part(header) {
+  background-color: var(--wa-color-surface-lowered);
+}
+
+.settings-fold::part(content) {
+  padding-block: 0;
+}
+
+/* What a fold is for, over its settings. */
+.settings-fold-note {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-s);
+  padding-block: var(--wa-space-s);
+}
+
+.settings-fold-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wa-space-xs) var(--wa-space-s);
+}
+
+.settings-fold-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--wa-space-2xs);
+}
+
+/*
+ * A page's bar: Save, what is unsaved, and under More the way back to the defaults. It rides the foot of the
+ * page's panel, edge to edge, and stays in reach however long the page is. The panel's padding is the frame's,
+ * which changes at 48rem.
+ */
+.settings-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  margin: 0 calc(-1 * var(--wa-space-l)) calc(-1 * var(--wa-space-l));
+  border-top: var(--db-frame);
+  background-color: var(--wa-color-surface-lowered);
+}
+
+.settings-bar > .toolbar {
+  padding: var(--wa-space-xs) var(--wa-space-l);
+  border-bottom: 0;
+}
+
+.settings-bar-count {
+  animation: db-bump var(--wa-transition-slow) var(--db-ease-pop);
+}
+
+@media (width < 48rem) {
+  .settings-bar {
+    margin: 0 calc(-1 * var(--wa-space-m)) calc(-1 * var(--wa-space-m));
+  }
+
+  .settings-bar > .toolbar {
+    padding-inline: var(--wa-space-m);
+  }
+}
+
+/* A path's row stacks sooner than the rest: beside a hint, its field would hold half a path. */
+@container settings (width < 46rem) {
+  .setting-path {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@container settings (width < 34rem) {
+  .setting,
+  .setting-wide {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .setting-switch {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .setting-input::part(input) {
+    text-align: start;
+  }
+
+  .setting-reset {
+    align-self: start;
+  }
+}
+
+/* A switch is small: it keeps its side of the row at any width. */
+.setting-switch .setting-control {
+  align-items: end;
+}
+
+/* A line of text saved by itself: the field, and the button that applies it. */
+.setting-apply {
+  display: flex;
+  align-items: start;
+  gap: var(--wa-space-xs);
+}
+
+.setting-apply > wa-input {
+  flex: 1;
+  min-width: 0;
+}
+
+/* What else can be done about a failure, said beside its buttons. */
+.callout-next {
+  align-self: center;
+}
+
+/* An empty part of a page: a dashed frame around what would fill it. */
+.settings-empty {
+  border: var(--wa-border-width-s) dashed var(--wa-color-surface-border);
+}
+
+.settings-empty .empty-state {
+  padding: var(--wa-space-l);
+}
+
+/*
+ * A page followed from its top to its foot: numbered steps down a rail of ink, each with what is true of it at
+ * its far side.
+ */
+.steps {
+  display: flex;
+  flex-direction: column;
+}
+
+.step {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  animation: db-enter var(--wa-transition-slow) var(--wa-transition-easing) both;
+}
+
+.step:nth-child(2) {
+  animation-delay: 40ms;
+}
+
+.step:nth-child(3) {
+  animation-delay: 80ms;
+}
+
+.step-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wa-space-xs) var(--wa-space-s);
+}
+
+.step-number {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 2rem;
+  height: 2rem;
+  background-color: var(--db-color-block);
+  color: var(--db-color-on-block);
+  font-family: var(--wa-font-family-code);
+  font-weight: var(--wa-font-weight-bold);
+}
+
+.step-title {
+  flex: 1 1 12rem;
+  margin: 0;
+  font-size: var(--wa-font-size-l);
+  line-height: var(--wa-line-height-condensed);
+}
+
+.step-status {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--wa-space-xs);
+}
+
+/* The rail runs from a step's number to the next one's, under the middle of the block. */
+.step-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-m);
+  min-width: 0;
+  margin-inline-start: calc(1rem - var(--wa-border-width-s) / 2);
+  padding: var(--wa-space-s) 0 var(--wa-space-xl)
+    calc(1rem + var(--wa-space-s) - var(--wa-border-width-s) / 2);
+  border-inline-start: var(--db-frame);
+}
+
+.step:last-child > .step-body {
+  padding-block-end: 0;
+  border-inline-start-color: transparent;
+}
+
+.step-lead {
+  margin: 0;
+  max-width: 42rem;
+  color: var(--wa-color-text-quiet);
+  font-size: var(--wa-font-size-s);
+}
+
+/* What an AI client may do with each saved connection: its mark, its name, and the three levels. */
+.access-filter {
+  max-width: 22rem;
+}
+
+.access-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  border: var(--db-frame);
+  list-style: none;
+}
+
+.access-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--wa-space-xs) var(--wa-space-s);
+  padding: var(--wa-space-xs) var(--wa-space-s);
+}
+
+.access-row + .access-row {
+  border-top: var(--db-rule);
+}
+
+.access-row-text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-3xs);
+  min-width: 0;
+}
+
+.access-row-name {
+  font-weight: var(--wa-font-weight-semibold);
+  line-height: var(--wa-line-height-condensed);
+  overflow-wrap: anywhere;
+}
+
+.access-row-facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wa-space-2xs) var(--wa-space-xs);
+}
+
+.access-row-why {
+  color: var(--wa-color-text-quiet);
+  font-size: var(--wa-font-size-xs);
+}
+
+.access-row-error {
+  grid-column: 1 / -1;
+}
+
+/* Where an AI client's dump goes: one setting, framed as the list over it is. */
+.dump-folder {
+  border: var(--db-frame);
+}
+
+/* What each AI client is given: a tab a client, joined to the frame of what it shows. */
+.client-tabs {
+  display: flex;
+  min-width: 0;
+  margin-block-end: calc(-1 * var(--wa-space-m) - var(--wa-border-width-s));
+}
+
+.client-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-s);
+  padding: var(--wa-space-m);
+  border: var(--db-frame);
+}
+
+.client-panel[hidden] {
+  display: none;
+}
+
+.client-try {
+  margin: 0;
+}
+
+.client-token {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-xs);
+}
+
+/* A value to take elsewhere, whole, and the button that copies it beside its field. */
+.copied {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: var(--wa-space-2xs);
+}
+
+.copied-hint {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--wa-color-text-quiet);
+  font-size: var(--wa-font-size-s);
+}
+
+/* A finger needs more of the copy button than a pointer does. */
+@media (pointer: coarse) {
+  .copied-button {
+    font-size: var(--wa-font-size-l);
+  }
+
+  .copied-button::part(button) {
+    padding: var(--wa-space-xs);
+  }
+}
+
+.copied-code::part(textarea),
+.copied-code::part(textarea-adjuster) {
+  white-space: pre;
+  overflow-x: auto;
+}
+
+.copied-flash > .copied-value::part(textarea) {
+  animation: db-flash calc(4 * var(--wa-transition-slow)) var(--wa-transition-easing) both;
+}
+
+@container settings (width < 34rem) {
+  .step-body {
+    margin-inline-start: 0;
+    padding-inline-start: 0;
+    border-inline-start: 0;
+  }
+
+  .access-row {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .access-levels {
+    grid-column: 1 / -1;
+  }
+
+  /* The three clients share the row's width, each tab as wide as its neighbors allow. */
+  .client-tabs > .tabs {
+    display: flex;
+    flex: 1;
+    min-width: 0;
+  }
+
+  .client-tabs .tabs-tab {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding-inline: var(--wa-space-2xs);
+    font-size: var(--wa-font-size-xs);
+  }
+
+  .client-panel {
+    padding: var(--wa-space-s);
+  }
+}
+
+/* A section's own words and controls, under its head. */
+.section-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-s);
+  padding-block-start: var(--wa-space-s);
+}
+
+.section-body > p {
+  margin: 0;
+}
+
+.passwords-count {
+  align-self: start;
+  font-weight: var(--wa-font-weight-semibold);
+  animation: db-flash calc(4 * var(--wa-transition-slow)) var(--wa-transition-easing) both;
+}
+
+/* What a file may hold, one tick each: the connections an export takes, what an import found. */
+.pick-list {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-xs);
+  min-width: 0;
+  margin: 0;
+  padding: var(--wa-space-s) var(--wa-space-m) var(--wa-space-m);
+  border: var(--db-frame);
+}
+
+.pick-list > legend {
+  display: flex;
+  align-items: center;
+  gap: var(--wa-space-xs);
+  padding: 0 var(--wa-space-xs);
+  font-weight: var(--wa-font-weight-semibold);
+}
+
+.pick-all {
+  display: flex;
+  gap: var(--wa-space-2xs);
+  margin-block-end: calc(-1 * var(--wa-space-2xs));
+  margin-inline-start: calc(-1 * var(--wa-space-xs));
+}
+
+.pick {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wa-space-2xs) var(--wa-space-xs);
+  min-width: 0;
+}
+
+.pick-name {
+  font-weight: var(--wa-font-weight-semibold);
+  overflow-wrap: anywhere;
+}
+
+.pick-detail {
+  font-size: var(--wa-font-size-s);
+}
+
+/* A command an import would bring in is shown whole, however long: it is what the reader agrees to run. */
+.pick-command code {
+  font-family: var(--wa-font-family-code);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+/* A connection may run more than one: each on a line of its own. */
+.pick-command > span {
+  display: block;
+}
+
+/* The Privacy page's lists: what waits, what went, and the crashes kept. */
+.never-sent {
+  display: flex;
+  align-items: baseline;
+  gap: var(--wa-space-xs);
+  margin: 0;
+}
+
+.never-sent > svg {
+  flex: none;
+  color: var(--wa-color-text-quiet);
+}
+
+.what-is-sent-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-s);
+  font-size: var(--wa-font-size-s);
+}
+
+.what-is-sent-body > p {
+  margin: 0;
+}
+
+.install-facts {
+  padding-block-start: var(--wa-space-s);
+  align-items: baseline;
+}
+
+.install-id {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wa-space-2xs) var(--wa-space-s);
+}
+
+.install-id-value {
+  animation: db-flash calc(4 * var(--wa-transition-slow)) var(--wa-transition-easing) both;
+}
+
+.report-none,
+.report-try {
+  margin: 0;
+  padding-block-start: var(--wa-space-s);
+  color: var(--wa-color-text-quiet);
+}
+
+.report-try {
+  font-size: var(--wa-font-size-s);
+  overflow-wrap: anywhere;
+}
+
+.report-list {
+  display: flex;
+  flex-direction: column;
+  margin: var(--wa-space-s) 0 0;
+  padding: 0;
+  border: var(--db-frame);
+  list-style: none;
+}
+
+.report-item {
+  padding: var(--wa-space-xs) var(--wa-space-s) 0;
+  animation: db-enter var(--wa-transition-normal) var(--wa-transition-easing) both;
+}
+
+.report-item + .report-item {
+  border-top: var(--db-rule);
+}
+
+/* An item's words take the room; its mark and its button keep their own at the end. */
+.report-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wa-space-2xs) var(--wa-space-s);
+}
+
+.report-text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-3xs);
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+
+.report-title {
+  overflow-wrap: anywhere;
+}
+
+.report-state {
+  color: var(--wa-color-text-quiet);
+  font-size: var(--wa-font-size-s);
+  overflow-wrap: anywhere;
+}
+
+.report-fold::part(header),
+.support-preview::part(header) {
+  padding-block: var(--wa-space-2xs);
+  padding-inline: 0;
+  color: var(--wa-color-text-quiet);
+  font-size: var(--wa-font-size-s);
+  font-weight: var(--wa-font-weight-normal);
+}
+
+.report-fold::part(content),
+.support-preview::part(content) {
+  padding-inline: 0;
+  padding-block-start: 0;
+}
+
+/* What a report sends, as it is sent: wrapped, and scrolled past a height. */
+.report-json {
+  box-sizing: border-box;
+  max-height: 20rem;
+  margin: 0;
+  padding: var(--wa-space-s);
+  overflow: auto;
+  border: var(--db-rule);
+  background-color: var(--wa-color-surface-lowered);
+  font-family: var(--wa-font-family-code);
+  font-size: var(--wa-font-size-xs);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/*
+ * The dialogs. A dialog's body is one column; its footer wraps where a phone has no room for its buttons side
+ * by side.
+ */
+.dialog-body,
+.confirm-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-m);
+  min-width: 0;
+}
+
+.confirm-body {
+  gap: var(--wa-space-s);
+}
+
+.dialog-body > p,
+.confirm-body > p {
+  margin: 0;
+}
+
+.welcome-dialog::part(footer),
+.support-dialog::part(footer),
+.confirm-dialog::part(footer) {
+  flex-wrap: wrap;
+}
+
+/* The License dialog and the reporting screen are one welcome: the same size, and numbered when both ask. */
+.welcome-dialog {
+  --width: min(38rem, calc(100vw - 2 * var(--wa-space-s)));
+}
+
+.dialog-step {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-2xs);
+}
+
+.dialog-step-count {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--wa-space-xs);
+}
+
+/* Two pips, as many filled as steps reached. */
+.dialog-step-count::before {
+  content: "";
+  flex: none;
+  width: 1.5rem;
+  height: 0.5rem;
+  background-image: linear-gradient(
+    to right,
+    var(--db-color-block) 0 42%,
+    transparent 42% 58%,
+    var(--db-color-rule) 58% 100%
+  );
+}
+
+.dialog-step-count[data-step="2"]::before {
+  background-image: linear-gradient(
+    to right,
+    var(--db-color-block) 0 42%,
+    transparent 42% 58%,
+    var(--db-color-block) 58% 100%
+  );
+}
+
+/* A license to choose: a card each, which the choice fills with ink. */
+.license-choices::part(form-control-input) {
+  gap: var(--wa-space-xs);
+}
+
+.license-card {
+  display: flex;
+  align-items: start;
+  gap: var(--wa-space-s);
+  margin: 0;
+  padding: var(--wa-space-s) var(--wa-space-m);
+  border: var(--db-frame);
+  background-color: var(--wa-color-surface-default);
+  cursor: pointer;
+  transition:
+    translate var(--wa-transition-fast),
+    box-shadow var(--wa-transition-fast),
+    background-color var(--wa-transition-fast);
+}
+
+.license-card::part(label) {
+  flex: 1;
+  min-width: 0;
+}
+
+.license-card:hover:not(:state(disabled), :state(checked)) {
+  translate: var(--db-lift) var(--db-lift);
+  box-shadow: var(--wa-shadow-s);
+}
+
+.license-card:state(checked) {
+  background-color: var(--db-color-block);
+  color: var(--db-color-on-block);
+  box-shadow: var(--wa-shadow-s);
+}
+
+.license-card:state(checked) .eyebrow,
+.license-card:state(checked) .license-card-for {
+  color: inherit;
+}
+
+.license-card:state(disabled) {
+  cursor: not-allowed;
+}
+
+.license-card-text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-3xs);
+}
+
+.license-card-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--wa-space-3xs) var(--wa-space-s);
+}
+
+.license-card-for {
+  color: var(--wa-color-text-quiet);
+  font-size: var(--wa-font-size-s);
+  line-height: var(--wa-line-height-normal);
+}
+
+/* The key's field, and under it where one is bought. */
+.license-entry {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-s);
+}
+
+.license-key::part(textarea) {
+  font-family: var(--wa-font-family-code);
+  font-size: var(--wa-font-size-s);
+}
+
+/* The license a key grants, as a paper slip: whose it is, then what it covers. */
+.license-held {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-2xs);
+  padding: var(--wa-space-m);
+  border: var(--db-frame);
+  background-color: var(--wa-color-surface-lowered);
+}
+
+.license-holder {
+  font-size: var(--wa-font-size-xl);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: var(--wa-line-height-condensed);
+  overflow-wrap: anywhere;
+}
+
+.license-held > .facts {
+  margin-block-start: var(--wa-space-xs);
+  padding-block-start: var(--wa-space-xs);
+  border-top: var(--db-rule);
+}
+
+.license-held dd {
+  font-weight: var(--wa-font-weight-semibold);
+}
+
+.license-terms {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-xs);
+}
+
+.license-text,
+.what-is-sent {
+  --spacing: var(--wa-space-s);
+}
+
+.license-text-body {
+  max-height: 40vh;
+  overflow-y: auto;
+  font-size: var(--wa-font-size-s);
+}
+
+.license-text-body h3,
+.license-text-body h4 {
+  margin-block: var(--wa-space-m) var(--wa-space-2xs);
+}
+
+.license-text-body p,
+.license-text-body ul {
+  margin-block: 0 var(--wa-space-s);
+}
+
+/* The update dialog's foot: when the list of versions was fetched, at the far side from Close. */
+.update-dialog::part(footer) {
+  align-items: center;
+}
+
+.update-checked {
+  flex: 1 1 18rem;
+  margin: 0;
+  color: var(--wa-color-text-quiet);
+  font-size: var(--wa-font-size-s);
+}
+
+/* Where the two sentences do not fit a line, the break falls between them. */
+.update-checked > span {
+  display: inline-block;
+}
+
+/* The support form: what is written, then each part that goes with it and the fold that shows it. */
+.support-dialog {
+  --width: min(40rem, calc(100vw - 2 * var(--wa-space-s)));
+}
+
+.support-parts {
+  display: flex;
+  flex-direction: column;
+}
+
+.support-parts > .eyebrow {
+  padding-block-end: var(--wa-space-2xs);
+  border-bottom: var(--db-frame);
+}
+
+.support-part {
+  display: flex;
+  flex-direction: column;
+  padding-block: var(--wa-space-xs) 0;
+}
+
+.support-part + .support-part {
+  border-top: var(--db-rule);
+}
+
+/* The read-only login's name and its password, side by side while there is room. */
+.login-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: var(--wa-space-m);
+  align-items: start;
+}
+
+/* A confirmation that cannot be taken back says so along its top, and beside its title. */
+.confirm-danger::part(header) {
+  box-shadow: inset 0 var(--wa-border-width-l) 0 0 var(--wa-color-danger-fill-loud);
+}
+
+.confirm-title {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--wa-space-xs);
+}
+
+.confirm-title > svg {
+  flex: none;
+  color: var(--wa-color-danger-fill-loud);
+}
+
+/* A crash, told in a strip that slides down from under the screen's top bar. */
+.crash-strip {
+  flex: none;
+  overflow: clip;
+  border-bottom: var(--db-frame);
+}
+
+.crash-callout {
+  border-width: 0;
+  animation: db-slide-down var(--wa-transition-slow) var(--wa-transition-easing) both;
+}
+
+.crash-callout-body {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--wa-space-xs) var(--wa-space-m);
+}
+
+.crash-callout-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--wa-space-2xs);
+}

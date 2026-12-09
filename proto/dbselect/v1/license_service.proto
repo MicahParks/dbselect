@@ -1,0 +1,79 @@
+edition = "2024";
+
+package dbselect.v1;
+
+import "dbselect/license/v1/license.proto";
+import "google/protobuf/timestamp.proto";
+
+// LicenseService is the license the app runs under, one for the whole server.
+service LicenseService {
+  // GetLicense reports the license the app runs under (AIP-131).
+  rpc GetLicense(GetLicenseRequest) returns (GetLicenseResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // ActivateLicense verifies a license key and saves it in the config file (AIP-136).
+  rpc ActivateLicense(ActivateLicenseRequest) returns (ActivateLicenseResponse);
+  // ChooseFreeLicense saves a free license in the config file while no license key is held (AIP-136).
+  rpc ChooseFreeLicense(ChooseFreeLicenseRequest) returns (ChooseFreeLicenseResponse);
+}
+
+// LicenseState is what the app runs under. Every state but KEY shows the badge.
+enum LicenseState {
+  LICENSE_STATE_UNSPECIFIED = 0;
+  // No license key and no free license: the app asks.
+  LICENSE_STATE_UNCHOSEN = 1;
+  LICENSE_STATE_NONCOMMERCIAL = 2;
+  LICENSE_STATE_FREE_TRIAL = 3;
+  // The Free Trial's days are over: the app asks for another license.
+  LICENSE_STATE_FREE_TRIAL_ENDED = 4;
+  // A license key whose updates end after this build's release.
+  LICENSE_STATE_KEY = 5;
+  // A license key whose updates ended on or before this build's release: renew, or run an earlier version.
+  LICENSE_STATE_UPDATES_ENDED = 6;
+  // A license key this build lists as revoked, with no free license chosen: the app asks.
+  LICENSE_STATE_REVOKED = 7;
+}
+
+// FreeLicense is a license that needs no key: PolyForm Noncommercial 1.0.0 or PolyForm Free Trial 1.0.0.
+enum FreeLicense {
+  FREE_LICENSE_UNSPECIFIED = 0;
+  FREE_LICENSE_NONCOMMERCIAL = 1;
+  FREE_LICENSE_FREE_TRIAL = 2;
+}
+
+// LicenseStatus is the license the app runs under and the build it covers.
+message LicenseStatus {
+  LicenseState state = 1;
+  // license is the license key's: KEY and UPDATES_ENDED.
+  dbselect.license.v1.License license = 2;
+  // version is this build's, semver, as its installers name it. Unset in a build that carries none.
+  string version = 3;
+  // trial_start_time is 00:00 UTC on the Free Trial's first day, once it has been chosen.
+  google.protobuf.Timestamp trial_start_time = 4;
+  // trial_end_time is 00:00 UTC on the first day the Free Trial no longer covers: 31 days after its first.
+  google.protobuf.Timestamp trial_end_time = 5;
+  // release_time is when this build's commit was made. Unset in a build that carries none, which every key covers.
+  google.protobuf.Timestamp release_time = 6;
+}
+
+message GetLicenseRequest {}
+
+message GetLicenseResponse {
+  LicenseStatus status = 1;
+}
+
+message ActivateLicenseRequest {
+  string key = 1;
+}
+
+message ActivateLicenseResponse {
+  LicenseStatus status = 1;
+}
+
+message ChooseFreeLicenseRequest {
+  FreeLicense license = 1;
+}
+
+message ChooseFreeLicenseResponse {
+  LicenseStatus status = 1;
+}

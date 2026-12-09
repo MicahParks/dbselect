@@ -1,0 +1,145 @@
+dbSelect connects to SQL Server over its native protocol, TDS, and signs in with a SQL Server login or as a Windows account by Kerberos. SQL Server can't hold a session or a statement read-only, so only a login that can't write keeps a connection, or an AI client, from writing.
+
+## Versions
+
+dbSelect is tested against SQL Server 2019, 2022, and 2025. Its Kerberos sign-in is tested against SQL Server 2025 on Linux®, in a Samba Active Directory domain.
+
+## Connecting
+
+Pick **SQL Server** on the connection form, then fill in the fields as for any server ([Connecting](/docs/connecting)).
+
+| Field          | On SQL Server                                                |
+| -------------- | ------------------------------------------------------------ |
+| **Port**       | `1433` by default.                                           |
+| **Database**   | Optional. Without one, the login's default database opens.   |
+| **Encryption** | One of five modes, `optional` by default. The table follows. |
+
+Microsoft Entra ID isn't supported.
+
+You can paste a `sqlserver://` URL instead, in the driver's own terms. `encrypt` and `trustservercertificate` go in its query:
+
+```sh
+sqlserver://reader:secret@db.internal:1433?database=sales&encrypt=true
+```
+
+| Encryption             | What it does                                                                                           |
+| ---------------------- | ------------------------------------------------------------------------------------------------------ |
+| `optional`             | The default. Encrypts the login and trusts any certificate.                                            |
+| `disable`              | Sends nothing encrypted.                                                                               |
+| `mandatory`            | Encrypts everything and verifies the server's certificate.                                             |
+| `mandatory-unverified` | Encrypts everything and trusts any certificate, such as the self-signed one a developer install makes. |
+| `strict`               | TDS 8: encrypts everything from the first packet and verifies the certificate.                         |
+
+Through an [SSH tunnel](/docs/ssh), the server's name is resolved at the tunnel's far end.
+
+**Read-only** is off for SQL Server, which holds neither a session nor a statement read-only. For a connection nobody can write through, use a login without write permissions.
+
+## Kerberos
+
+Pick **Kerberos** under **Sign in with** to sign in as a Windows account, an Active Directory user, as Windows authentication does.
+
+SQL Server maps the ticket's principal to the account's Windows login, such as `CORP\alice`, so there is no **Username**. **Credentials**, **Principal**, **Realm**, and **KDC** work as on [every database](/docs/connecting#kerberos-sign-in).
+
+The principal is the account's, such as `alice@CORP.EXAMPLE.COM`, and the KDC is a domain controller. An account whose password was last set before the domain kept AES keys holds only an RC4 key, and signs in too.
+
+**Server principal** is the server's SPN. Left empty, it's `MSSQLSvc/` and the host and port as you typed them, such as `MSSQLSvc/sql01.corp.example.com:1433`. Name it when the host isn't the name the SPN was registered under:
+
+- an IP address
+- a short name or an alias
+- an availability group's listener
+
+To list the SPNs, run `setspn -L` on the server's service account. Through an SSH tunnel, the SPN is still named from the host you typed. **Encryption** works as it does with a password.
+
+### NTLM
+
+Type a **Username** as `CORP\alice`, with the account's password, to sign in with NTLM: the Windows sign-in that needs no KDC, for a server without Kerberos.
+
+Only SQL Server on Windows accepts it, since SQL Server on Linux refuses NTLM from another machine. It hasn't been tried against a server yet. NTLM is weaker than Kerberos, and Microsoft is retiring it, so use Kerberos if the server supports it.
+
+## In the SQL editor
+
+Statements split on semicolons, except inside quotes, brackets, and comments (which nest). T-SQL adds three rules:
+
+- A line holding only `GO` ends a batch, as in sqlcmd and SQL Server Management Studio. `GO 5` is sent to the server, which refuses it.
+- A procedure, function, or trigger runs to the end of its batch when you create or alter it, as T-SQL requires.
+- Semicolons are optional in T-SQL, so two statements typed without one between them are sent together, as one.
+
+```sql
+CREATE OR ALTER PROCEDURE touch @id int AS
+BEGIN
+  UPDATE items SET updated_at = SYSDATETIME() WHERE id = @id;
+  SELECT @@ROWCOUNT;
+END
+GO
+EXEC touch 7;
+```
+
+Every result of a batch or a procedure gets its own tab, `1.1` and `1.2` ([Several results from one statement](/docs/sql-editor#several-results-from-one-statement)). A count of the rows an `UPDATE` changed inside the batch isn't a result.
+
+In a transaction you open with `BEGIN TRANSACTION`, an error that dooms it marks it failed, and only **Rollback** ends it. A cancelled statement keeps the transaction. SQL Server reports a refused statement's line, not its position, so the editor marks that line.
+
+| Choice              | On SQL Server                                                                                                 |
+| ------------------- | ------------------------------------------------------------------------------------------------------------- |
+| **Explain**         | The estimated plan, compiled without running the statement (`SHOWPLAN_XML`).                                  |
+| **Explain analyze** | Runs the statement with `STATISTICS XML`, rolls it back, and adds each operator's rows, executions, and time. |
+| **Raw plan**        | SQL Server's XML.                                                                                             |
+
+On a database without `READ_COMMITTED_SNAPSHOT`, a read waits for any transaction that holds the rows it needs. A browse waits up to **Request timeout** ([General](/docs/settings#general)), and a query until you cancel it. That's SQL Server's own locking, not dbSelect's.
+
+## Tables and editing
+
+An edit finds its row by the primary key, or else by a unique key or unique index over columns that can't be NULL. A filtered index doesn't count. A commit counts only the rows its own statements change, so a trigger that changes other rows doesn't make it fail.
+
+### Structure changes
+
+Structure changes apply in one transaction: if SQL Server refuses one statement, none of them stay ([Change a table's structure](/docs/schema#change-a-table-s-structure)).
+
+- Columns and tables are renamed with `sp_rename`.
+- A column's default is a separate constraint. When you change it, dbSelect replaces it as `DF_<table>_<column>`.
+- A comment is the `MS_Description` extended property of the table, view, or column. SQL Server Management Studio shows it as the description.
+- A view's query is replaced by `ALTER VIEW`, which keeps its columns' names, its options, and its permissions. `WITH SCHEMABINDING` stays, but an indexed view loses its indexes.
+- A trigger is dropped and made again in the same transaction, and disabled with `DISABLE TRIGGER`.
+
+### Values
+
+Values are shown as SQL Server's own `CONVERT` writes them:
+
+| Type                     | Shown as                                                                  |
+| ------------------------ | ------------------------------------------------------------------------- |
+| `bit`                    | `1` or `0`                                                                |
+| `datetime2`              | with its declared precision                                               |
+| `datetimeoffset`         | with its offset                                                           |
+| `uniqueidentifier`       | its string                                                                |
+| `binary`, `varbinary`    | `\x` and hex, and read back the same way ([Bytes](/docs/tables#bytes))    |
+| `json` (SQL Server 2025) | its text as SQL Server stores it, with no white space, in the JSON editor |
+
+A `json` column keeps a number too large for JavaScript whole through an edit. Its filters, distinct values, and imports work as a text column's do.
+
+An unfiltered table above **Exact count threshold** shows the row count `sys.partitions` keeps. A filtered table is always counted.
+
+## Server
+
+**Server activity**, in the connection menu under the connection's name at the top left, lists sessions from `sys.dm_exec_sessions` with each running statement's text.
+
+| To                               | The login needs                                                                                                            |
+| -------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| See other sessions               | `VIEW SERVER PERFORMANCE STATE`, or `VIEW SERVER STATE` before SQL Server 2022. Without it, you see only your own session. |
+| End a session with **Terminate** | `ALTER ANY CONNECTION`. **Terminate** runs `KILL`.                                                                         |
+
+There's no **Cancel**: SQL Server can't stop another session's statement and leave the session connected.
+
+**Switch database**, in the connection menu, opens another database on the server with the same login. It lists every database on the server, and opens one that's online and that the login can access.
+
+## AI clients
+
+SQL Server can't hold a statement read-only, so AI clients get **Read-only** only through an [AI login](/docs/ai-clients#a-login-of-its-own) that can't write.
+
+**Read-only login for AI clients…**, in the connection menu, writes the script that makes one: a login whose user is a member of `db_datareader`. Then `query` runs one statement at a time as that login.
+
+Without an AI login, AI access is **Off** or **Read and write**. `query` refuses to run, and a chart's statement runs as the SQL editor runs it.
+
+## Capabilities
+
+What dbSelect does on SQL Server, with a note where support is partial or differs. [Capabilities](/docs/capabilities) shows every database side by side.
+
+<CapabilityTable only="sqlserver" />

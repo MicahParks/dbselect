@@ -1,0 +1,133 @@
+/*
+ * The data grid, wherever rows are shown: a query's result, a table's rows, the server's activity. Values are in
+ * the code font, a row is a hairline, and the header sits on paper over a frame. The grid fills its pane edge to
+ * edge, with no border of its own.
+ */
+.grid-fill {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+}
+
+wa-data-grid.results {
+  --border-color: var(--db-color-rule);
+  --border-width: var(--db-rule-width);
+  --border-radius: 0;
+  --cell-padding: var(--wa-space-s);
+  --header-background: var(--wa-color-surface-lowered);
+  --row-hover-background: var(--wa-color-neutral-fill-quiet);
+  --selected-background: var(--wa-color-brand-fill-quiet);
+  /* A grid of values to scan is dense. */
+  --row-height: 2rem;
+  --header-row-height: 2.25rem;
+  font-size: var(--db-font-size-data);
+}
+
+wa-data-grid.results::part(header) {
+  box-shadow: 0 var(--wa-border-width-s) 0 var(--wa-color-surface-border);
+}
+
+wa-data-grid.results::part(cell),
+wa-data-grid.results::part(header-cell) {
+  font-family: var(--wa-font-family-code);
+  font-size: var(--db-font-size-data);
+}
+
+wa-data-grid.results::part(cell) {
+  white-space: nowrap;
+}
+
+wa-data-grid.results::part(header-cell) {
+  font-weight: var(--wa-font-weight-bold);
+}
+
+wa-data-grid.results::part(footer) {
+  border-top: var(--db-frame);
+  background-color: var(--wa-color-surface-lowered);
+  font-size: var(--wa-font-size-s);
+}
+
+wa-data-grid.results::part(page-current) {
+  background-color: var(--db-color-block);
+  color: var(--db-color-on-block);
+}
+
+@media (pointer: coarse) {
+  wa-data-grid.results {
+    --row-height: 2.5rem;
+    --header-row-height: 2.75rem;
+  }
+}
+
+/*
+ * The result grid fills its pane: the table part takes the room, so the pager stays at the foot however few
+ * the rows, and nothing measures a height. ResultGrid's, wherever it is drawn.
+ */
+.grid-host {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  container-type: inline-size;
+}
+
+.grid-host > wa-data-grid {
+  flex: 1;
+  min-height: 0;
+  --max-height: none;
+}
+
+.grid-host > wa-data-grid::part(data-grid) {
+  height: 100%;
+}
+
+.grid-host > wa-data-grid::part(table) {
+  flex: 1 1 0;
+  min-height: 0;
+  grid-template-rows: auto 1fr;
+}
+
+/* What fills a grid without rows stays in sight, whatever the columns' width scrolls to. */
+.grid-empty {
+  position: sticky;
+  inset-inline-start: 0;
+  box-sizing: border-box;
+  display: flex;
+  width: calc(100cqw - 2 * var(--wa-space-m));
+  margin-inline-end: auto;
+}
+
+.grid-empty-cell {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  justify-content: center;
+}
+
+.grid-loading {
+  padding: var(--wa-space-xs) var(--wa-space-s);
+  border: var(--db-frame);
+  background-color: var(--wa-color-surface-default);
+  box-shadow: var(--wa-shadow-s);
+}
+
+/* A read too short to be said shows no words. */
+.grid-loading:empty {
+  display: none;
+}
+
+/* A read that failed covers the rows it could not show. */
+.grid-cover {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  box-sizing: border-box;
+  padding: var(--wa-space-l);
+  overflow: auto;
+  background-color: var(--wa-color-surface-default);
+  animation: db-fade var(--wa-transition-normal) linear both;
+}
+
+.grid-cover > * {
+  max-width: 48rem;
+  margin-inline: auto;
+}

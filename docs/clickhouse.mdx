@@ -1,0 +1,181 @@
+dbSelect connects to ClickHouse over its native protocol or its HTTP interface, with nothing else to install. ClickHouse rows are inserted, never changed or deleted: ClickHouse has no key that finds exactly one row.
+
+## Versions
+
+dbSelect is tested against ClickHouse 26.8, the current long-term support release.
+
+## Connecting
+
+Pick **ClickHouse** on the connection form, choose a **Protocol**, then fill in the fields as for any server ([Connecting](/docs/connecting)).
+
+| Field        | On ClickHouse                                                                                                                               |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Protocol** | **Native**, the default, or **HTTP**: for a server reached only over HTTP, such as one behind an HTTP proxy, and for [Kerberos](#kerberos). |
+| **Port**     | Native: `9000`, or `9440` with TLS, as on ClickHouse Cloud. HTTP: `8123`, or `8443` with TLS.                                               |
+| **TLS**      | `disable`, the default; `require`, which encrypts without verifying the server's certificate; or `verify`, which verifies it.               |
+
+Changing the protocol or the TLS mode moves a port left at its default to the new default. An [SSH tunnel](/docs/ssh) works on either protocol.
+
+You can paste a `clickhouse://` URL instead, with the database after the slash. `protocol=http` in its query reaches the HTTP interface. The driver's options, such as `secure=true` and `skip_verify=true`, go there too:
+
+```sh
+clickhouse://reader:secret@analytics.internal:9000/default
+clickhouse://reader:secret@analytics.internal:8443/default?protocol=http&secure=true
+```
+
+**Read-only** sets `readonly` on every statement the session runs, so ClickHouse refuses a write, DDL, and any attempt to turn it off. A statement may still change other settings and make a temporary table, which ends with the session.
+
+## Kerberos
+
+Pick **Kerberos** under **Sign in with** to sign in with a Kerberos ticket instead of a user and a password. [Kerberos sign-in](/docs/connecting#kerberos-sign-in) explains its fields.
+
+ClickHouse accepts Kerberos only on its HTTP interface, so **Sign in with** appears once **Protocol** is **HTTP**. A connection saved on the native protocol can't use it.
+
+ClickHouse maps the ticket's principal to the user of the same name without the realm, made `IDENTIFIED WITH kerberos`. So there is no **Username**:
+
+```sql
+CREATE USER alice IDENTIFIED WITH kerberos REALM 'EXAMPLE.COM';
+```
+
+**Server principal** is the one in the keytab that the server's `<kerberos>` configuration names. Left empty, it's `HTTP/` and the host as you typed it, with no DNS lookup, so it's the same through an SSH tunnel.
+
+Name it when the host isn't the one in the server's principal, such as an IP address, an alias, or a load balancer: `HTTP/clickhouse.example.com@EXAMPLE.COM`.
+
+Each request signs in anew. A response without ClickHouse's proof that it holds the service's key is refused.
+
+## In the SQL editor
+
+A statement ends at a semicolon. A semicolon doesn't end one inside:
+
+- a string, or a name in backticks or double quotes
+- a heredoc, such as `$$…$$`
+- a `--` or `#` comment, or a nested `/* */` comment
+
+A backslash escapes the character after it in a string or a name.
+
+### Sessions
+
+A query tab is one session: a `SET` and a temporary table last until the tab closes. ClickHouse holds no transaction, so there's no **Commit** or **Rollback**, and each statement takes effect as it runs.
+
+Over HTTP, the server keeps the tab's session between statements for its `max_session_timeout`, an hour by default. A temporary table outlives the tab by as long.
+
+Cancelling a statement stops it on the server with `KILL QUERY`, which needs `SELECT` on `system.processes`, and keeps the session. Without that grant:
+
+- On the native protocol, a cancel ends the session, and the tab's next statement opens a new one.
+- Over HTTP, a cancel closes the request. That stops a read and keeps the session, but a write runs on.
+
+### Plans
+
+| Choice              | On ClickHouse                                                                                                                                                                                                                            |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Explain**         | `EXPLAIN PLAN`'s pipeline steps as a tree. Each table read shows the indexes that select its parts and granules, and the rows `EXPLAIN ESTIMATE` expects. ClickHouse reports no costs.                                                   |
+| **Explain analyze** | Runs the statement read-only to the end of its result, then shows the rows returned and read, the bytes read, and the time. A write is refused. Over HTTP the server holds the result until the statement ends, so the counts are whole. |
+| **Raw plan**        | ClickHouse's own JSON.                                                                                                                                                                                                                   |
+
+### Aggregate states
+
+The driver can't read an aggregate function's state (`AggregateFunction`) in a query's result. A result holding one ends the session, and its error says what to select instead:
+
+- `finalizeAggregation(column)`
+- or the function's `-Merge`, such as `sumMerge(column)`, with `GROUP BY`
+
+An AI client is told the same. Browsing a table shows an aggregate state as its bytes.
+
+## Tables and editing
+
+A ClickHouse table's primary key sorts it and doesn't keep a row unique, so dbSelect inserts rows but never changes or deletes one. **Edit** and **Delete** are off: run `ALTER TABLE … UPDATE` or `DELETE FROM` in the SQL editor instead.
+
+### Insert and import
+
+**Commit** writes staged rows so that ClickHouse keeps all of them or none, though it holds no transaction. **SQL** shows each statement:
+
+- Rows that set the same columns are one `INSERT`.
+- Rows that set different columns wait in a temporary table made like the table, which fills their defaults and checks each row. One `INSERT … SELECT` then moves them all.
+
+**Import** checks each row as it arrives, in a temporary table made like the target. A refused row ends the import and leaves the table untouched. At the end, one `INSERT … SELECT` moves every row in.
+
+If that last statement fails, part of the rows can stay in the table, though only an outage or a full disk is likely to cause that. Inserting and importing both need the right to create a temporary table.
+
+### Merged rows and FINAL
+
+Engines such as `ReplacingMergeTree` and `SummingMergeTree` merge rows after they're written, as do `AggregatingMergeTree` and `CollapsingMergeTree`. Until the server merges them, the table shows each row as written, so a replaced row can show twice.
+
+Such a table's rows have a **FINAL** switch, off at first. Turn it on to read the rows and their count with `FINAL`, merged as a query sees them after the merge, which is slower on a large table.
+
+### Create options
+
+**New table** has three options under **Create options**, below the columns. Each is typed as ClickHouse accepts it, and the statement shown follows it.
+
+<Shot
+  name="clickhouse-create-options"
+  alt="The New table dialog on ClickHouse with Create options open: Engine, Order by, and Partition by."
+/>
+
+| Option           | What it sets                                                                                                                                                                                                                                                                           | Left empty                                 |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| **Engine**       | The table engine. Pick `MergeTree`, `ReplacingMergeTree`, `SummingMergeTree`, `AggregatingMergeTree`, `Log`, or `Memory`, or type any engine with its parameters, such as `ReplacingMergeTree(updated_at)` or `ReplicatedMergeTree('/clickhouse/tables/{shard}/events', '{replica}')`. | `MergeTree`                                |
+| **Order by**     | A MergeTree table's sorting key, such as `(customer_id, created_at)`. A primary key marked with an Order by is the table's `PRIMARY KEY`, and ClickHouse requires it to start the Order by.                                                                                            | the primary key, or no sorting without one |
+| **Partition by** | A MergeTree table's partition key, such as `toYYYYMM(created_at)`.                                                                                                                                                                                                                     | no partitions                              |
+
+Engines outside the MergeTree family, such as `Log` and `Memory`, accept no Order by or Partition by, and no primary key. With one of them, mark no column **Key**.
+
+Check a column's **NULL** to declare it `NULL`: a ClickHouse column takes no NULL otherwise. Write a TTL or a column's codec with `CREATE TABLE` or `ALTER TABLE` in the SQL editor.
+
+### Structure changes
+
+ClickHouse applies each statement as it runs, so structure changes apply one at a time. At the first one ClickHouse refuses, those before it stay applied and the rest stay pending.
+
+- A column can be added, renamed, dropped, and changed in place. A new type keeps the column's NULL unless that changes too.
+- **Add check** adds a check, the one constraint ClickHouse adds to an existing table. ClickHouse has no unique or foreign keys, and a table's primary key is fixed when it's made.
+- A data-skipping index can be dropped. There's no **Add index**: make one with `ALTER TABLE … ADD INDEX` in the SQL editor.
+
+### Values
+
+Values are shown as ClickHouse's `toString` writes them:
+
+| Type                     | Shown as                                                                                                           |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------ |
+| `Decimal`                | without trailing zeros                                                                                             |
+| `DateTime64`             | with as many fraction digits as its type keeps                                                                     |
+| `IPv6`                   | such as `::ffff:1.2.3.4`                                                                                           |
+| `Array`, `Tuple`         | ClickHouse's own notation at any depth, such as `['a','b']` and `((1,'a'),[(2,3)])`                                |
+| `Map`                    | the same notation, its entries in the order written, and a key as often as the map holds it: `{'b':1,'a':2,'b':3}` |
+| `String` that isn't text | `\x` and its bytes in hex                                                                                          |
+
+### The catalog
+
+Each database on the server is a schema in the sidebar, since one connection reads and joins across all of them. The sidebar lists tables, dictionaries, views, and materialized views.
+
+The **Structure** tab's **Overview** names the table's engine, sorting key, partition key, and TTL. A partitioned table lists its 1,000 largest partitions, largest first. Each shows its rows, its active parts, and its size, compressed and uncompressed.
+
+Partitions come from `system.parts`, which needs `SELECT` on it. Without that grant, no partition is listed.
+
+An unfiltered table's row count is ClickHouse's own, exact for a MergeTree table. A filtered one is counted, or estimated by `EXPLAIN ESTIMATE` above **Exact count threshold** ([General](/docs/settings#general)). A page of rows follows the table's sorting key if you choose no order.
+
+## Server
+
+**Server activity**, in the connection menu under the connection's name at the top left, lists the running queries from `system.processes`, which needs `SELECT` on it. ClickHouse lists no idle connection.
+
+A query is named by its id. **Cancel** stops it with `KILL QUERY`, and another user's query needs the `KILL QUERY` privilege. ClickHouse can't end a connection, so there's no **Terminate**.
+
+**Switch database** isn't offered, since every database on the server is already a schema.
+
+## AI clients
+
+AI access to a ClickHouse connection can be **Off**, **Read-only**, or **Read and write**.
+
+**Read-only** sets `readonly` on the statement, which the statement can't change, so ClickHouse refuses a write and DDL. A chart's statement runs the same way. For a user that also can't write, **Read-only login for AI clients…**, in the connection menu, writes the script that makes one.
+
+A login can still use some privileges inside a read-only statement, since reading isn't writing:
+
+- the `KILL QUERY` privilege, to stop other queries
+- the `file` table function, to read the server's files
+- table functions such as `url`, `remote`, and `s3`, to reach other servers
+
+For such a login, the bar at the top of the workspace shows **AI read-only: privileged login** ([What read-only means](/docs/ai-clients#what-read-only-means)).
+
+## Capabilities
+
+What dbSelect does on ClickHouse, with a note where support is partial or differs. [Capabilities](/docs/capabilities) shows every database side by side.
+
+<CapabilityTable only="clickhouse" />

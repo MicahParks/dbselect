@@ -1,0 +1,177 @@
+[
+  {
+    "group": "Start",
+    "pages": [
+      {
+        "slug": "",
+        "title": "Getting started",
+        "description": "Install the desktop app, open your first database, and choose your license or enter your license key."
+      },
+      {
+        "slug": "connecting",
+        "title": "Connecting",
+        "description": "Connect to a database by its fields, a URL, or a file; save connections; reach a server through an SSH tunnel or over TLS."
+      },
+      {
+        "slug": "passwords",
+        "title": "Passwords",
+        "description": "Keep a connection's password in your system's keyring, in the config file, or in a password manager such as 1Password, Bitwarden, or pass."
+      },
+      {
+        "slug": "ssh",
+        "title": "SSH tunnels",
+        "description": "Reach a database through an SSH server: jump hosts, ProxyCommand, your ~/.ssh/config, and signing in with an agent, a key file, or a password."
+      }
+    ]
+  },
+  {
+    "group": "Using dbSelect",
+    "pages": [
+      {
+        "slug": "tables",
+        "title": "Tables",
+        "description": "Browse, filter, and sort rows; look at a value; stage edits and commit them together; delete what depends on a row; import and export."
+      },
+      {
+        "slug": "schema",
+        "title": "Schema",
+        "description": "Read and change a table's columns, keys, indexes, triggers, and comments; edit views and sequences; create and drop tables; draw an ER diagram."
+      },
+      {
+        "slug": "sql-editor",
+        "title": "SQL editor",
+        "description": "Query tabs with their own transactions, Run and Run all, completion, Format, query plans, results, history, and export."
+      },
+      {
+        "slug": "charts",
+        "title": "Charts",
+        "description": "Draw any query result as one of nine chart types, from bars and lines to radar and bubble charts, save it, and gather charts on dashboards."
+      },
+      {
+        "slug": "ai-clients",
+        "title": "AI clients",
+        "description": "Let Claude, Cursor, VS Code, and other AI clients query and chart the connections you turn on, read-only or read and write."
+      },
+      {
+        "slug": "schema-compare",
+        "title": "Schema compare",
+        "description": "Compare two schemas of one database engine, see each difference, and apply the changes to the target or open them as SQL."
+      },
+      {
+        "slug": "dump-and-restore",
+        "title": "Dump and restore",
+        "description": "Dump a database, schema, or table to a file and restore one, with the database's own tools: pg_dump, mysqldump, sqlpackage, and more."
+      },
+      {
+        "slug": "settings",
+        "title": "Settings",
+        "description": "The four settings pages: limits and timeouts, AI clients, privacy, and the config file's passwords, export, and import."
+      }
+    ]
+  },
+  {
+    "group": "Databases",
+    "pages": [
+      {
+        "slug": "postgresql",
+        "title": "PostgreSQL",
+        "description": "What dbSelect does on PostgreSQL®: connecting, TLS modes, read-only sessions, plans, activity, other databases, and AI access."
+      },
+      {
+        "slug": "mysql",
+        "title": "MySQL and MariaDB",
+        "description": "What dbSelect does on MySQL and MariaDB®: connecting, databases as schemas, read-only sessions, cascade deletes, and AI access."
+      },
+      {
+        "slug": "sqlite",
+        "title": "SQLite",
+        "description": "What dbSelect does on SQLite: opening a database file by its path, values as SQLite holds them, structure changes, and plans."
+      },
+      {
+        "slug": "sql-server",
+        "title": "SQL Server",
+        "description": "What dbSelect does on SQL Server: connecting, GO batches, structure changes taken back whole, activity, and AI access."
+      },
+      {
+        "slug": "oracle",
+        "title": "Oracle",
+        "description": "What dbSelect does on Oracle®: service names, autocommit off, PL/SQL units ended by a slash, editing by ROWID, and AI access."
+      },
+      {
+        "slug": "clickhouse",
+        "title": "ClickHouse",
+        "description": "What dbSelect does on ClickHouse®: the native protocol and HTTP, Kerberos, values as ClickHouse writes them, staged imports, read-only sessions, and AI access."
+      },
+      {
+        "slug": "trino",
+        "title": "Trino",
+        "description": "What dbSelect does on Trino: catalogs as databases, values as Trino writes them, read-only transactions, structure changes by connector, and AI access."
+      },
+      {
+        "slug": "firebird",
+        "title": "Firebird",
+        "description": "What dbSelect does on Firebird: a path or an alias, wire encryption, PSQL modules and SET TERM, SET TRANSACTION, PUBLIC and SYSTEM, and AI access."
+      },
+      {
+        "slug": "cockroachdb",
+        "title": "CockroachDB",
+        "description": "What dbSelect does on CockroachDB: PostgreSQL®'s protocol, a hidden rowid as the key, schema changes one at a time, serializable reads, sessions, and AI access."
+      },
+      {
+        "slug": "mongodb",
+        "title": "MongoDB",
+        "description": "What dbSelect does on MongoDB®: collections as tables, edits by _id in a transaction, mongosh's commands, plans, and a read-only login for AI clients."
+      },
+      {
+        "slug": "dynamodb",
+        "title": "DynamoDB",
+        "description": "What dbSelect does on DynamoDB: an access key or a profile, PartiQL, tables by their key, pages by token, edits in one transaction, and AI access by IAM."
+      },
+      {
+        "slug": "redis",
+        "title": "Redis",
+        "description": "What dbSelect does on Redis®: a logical database's keys as a table, found by SCAN, edited in one MULTI/EXEC, Redis® commands, and an ACL user for AI clients."
+      },
+      {
+        "slug": "valkey",
+        "title": "Valkey",
+        "description": "What dbSelect does on Valkey®: Redis®'s protocol, keys as a table, edits in one MULTI/EXEC, Redis® commands in the query editor, and an ACL user for AI clients."
+      },
+      {
+        "slug": "elasticsearch",
+        "title": "Elasticsearch",
+        "description": "What dbSelect does on Elasticsearch: its SQL over the REST API, indices, aliases, and data streams as tables, an API key or a Cloud ID, and AI access."
+      },
+      {
+        "slug": "opensearch",
+        "title": "OpenSearch",
+        "description": "What dbSelect does on OpenSearch: its SQL plugin over the REST API, indices as tables, objects as JSON, the plugin's row limit, and AI access."
+      }
+    ]
+  },
+  {
+    "group": "Reference",
+    "pages": [
+      {
+        "slug": "capabilities",
+        "title": "Capabilities",
+        "description": "What dbSelect can do on each database it supports: a table of every feature by database, with notes where support differs."
+      },
+      {
+        "slug": "config-file",
+        "title": "The config file",
+        "description": "Where dbSelect's config file lives, what every key in it means, and how to edit it by hand while dbSelect runs."
+      },
+      {
+        "slug": "license",
+        "title": "License",
+        "description": "Who needs a license key, what a key covers, the Free Trial, when a key's updates end, and what happens when a key is revoked."
+      },
+      {
+        "slug": "privacy",
+        "title": "Privacy and offline",
+        "description": "What dbSelect sends to dbselect.app and what it never sends: crash reports, usage counts, the update check, bug reports, and working with no network."
+      }
+    ]
+  }
+]

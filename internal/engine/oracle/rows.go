@@ -1,0 +1,118 @@
+package oracle
+
+import (
+	"context"
+	"fmt"
+	"slices"
+	"strings"
+
+	"google.golang.org/protobuf/proto"
+
+	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
+	"github.com/MicahParks/dbselect/internal/engine"
+	"github.com/MicahParks/dbselect/internal/engine/sqldb"
+)
+
+// Rows names each column. A table keyed by ROWID has it selected after its columns, out of the result's columns and
+// at the end of each row.
+func (d *DB) Rows(ctx context.Context, p engine.RowsParams) (*dbselectv1.ResultSet, *dbselectv1.RowCount, error) {
+	k, err := d.keyed(ctx, p.Schema, p.Name)
+	if err != nil {
+		return nil, nil, err
+	}
+	rel := quote(p.Schema, p.Name)
+	selected := make([]string, 0, len(k.columns)+1)
+	for _, c := range k.columns {
+		selected = append(selected, "c."+quote(c.name))
+	}
+	if slices.Equal(k.key, []string{rowID}) {
+		selected = append(selected, "c."+rowID)
+	}
+	where, params, err := typedFor(k.columns).Predicate(p.Filters, p.Where)
+	if err != nil {
+		return nil, nil, err
+	}
+	args := sqldb.TextArgs(params)
+	query := "SELECT " + strings.Join(selected, ", ") + " FROM " + rel + " c" + where + dialect.OrderBy(p.Sort) +
+		fmt.Sprintf(" OFFSET %d ROWS FETCH NEXT %d ROWS ONLY", p.Offset, p.Limit)
+	result, err := d.ReadAll(ctx, d.db, query, args...)
+	if err != nil {
+		return nil, nil, err
+	}
+	// A relation's columns have declared types, which say more than go-ora's.
+	columns := make([]*dbselectv1.ResultColumn, len(k.columns))
+	for i, c := range k.columns {
+		columns[i] = resultColumn(c.name, c.declared)
+	}
+	result.SetColumns(columns)
+	// The statistics' count is the table's as of its last analysis; a filtered browse is counted.
+	if where == "" && k.estimate > int64(p.ExactCountThreshold) {
+		return result, dbselectv1.RowCount_builder{Value: proto.Uint64(uint64(k.estimate)), Exact: proto.Bool(false)}.Build(), nil
+	}
+	exact, err := d.countExact(ctx, rel, where, args)
+	if err != nil {
+		return nil, nil, err
+	}
+	return result, dbselectv1.RowCount_builder{Value: proto.Uint64(exact), Exact: proto.Bool(true)}.Build(), nil
+}
+
+func (d *DB) countExact(ctx context.Context, rel, where string, args []any) (uint64, error) {
+	var n uint64
+	err := d.db.QueryRowContext(ctx, "SELECT COUNT(*) FROM "+rel+" c"+where, args...).Scan(&n)
+	return n, err
+}
+
+func (d *DB) Count(ctx context.Context, schema, name string, filters []*dbselectv1.ColumnFilter, rawWhere string) (uint64, error) {
+	typed, err := d.Filtered(ctx, schema, name, filters)
+	if err != nil {
+		return 0, err
+	}
+	where, params, err := typed.Predicate(filters, rawWhere)
+	if err != nil {
+		return 0, err
+	}
+	return d.countExact(ctx, quote(schema, name), where, sqldb.TextArgs(params))
+}
+
+// groupable is a column as GROUP BY takes it: a LOB, JSON, XML, and a VECTOR by their first 4,000 bytes of text.
+func groupable(c columnInfo) string {
+	column := quote(c.name)
+	name, _, _ := strings.Cut(c.declared, "(")
+	switch name {
+	case "CLOB", "NCLOB":
+		return "DBMS_LOB.SUBSTR(" + column + ", 4000, 1)"
+	case "BLOB":
+		return "DBMS_LOB.SUBSTR(" + column + ", 2000, 1)"
+	case "JSON":
+		return "JSON_SERIALIZE(" + column + " RETURNING VARCHAR2(4000) TRUNCATE)"
+	case "XMLTYPE":
+		return "SUBSTR(XMLSERIALIZE(CONTENT " + column + " AS CLOB), 1, 4000)"
+	case "VECTOR":
+		return "FROM_VECTOR(" + column + " RETURNING VARCHAR2(4000))"
+	}
+	return column
+}
+
+func (d *DB) DistinctValues(ctx context.Context, schema, name, column string, limit uint32) ([]*dbselectv1.DistinctValue, bool, error) {
+	columns, err := d.columns(ctx, schema, name)
+	if err != nil {
+		return nil, false, err
+	}
+	i := slices.IndexFunc(columns, func(c columnInfo) bool { return c.name == column })
+	if i < 0 {
+		return nil, false, fmt.Errorf("column %s is not in %s.%s", column, schema, name)
+	}
+	value := groupable(columns[i])
+	query := fmt.Sprintf("SELECT %s AS v, COUNT(*) AS n FROM %s GROUP BY %s ORDER BY n DESC, v FETCH FIRST %d ROWS ONLY",
+		value, quote(schema, name), value, limit+1)
+	result, err := d.ReadAll(ctx, d.db, query)
+	if err != nil {
+		return nil, false, err
+	}
+	values, truncated := engine.Distinct(result, limit)
+	return values, truncated, nil
+}
+
+func (d *DB) BeginImport(ctx context.Context, schema, name string, columns []string) (engine.Import, error) {
+	return d.Import(ctx, schema, name, columns)
+}

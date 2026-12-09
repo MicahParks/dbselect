@@ -1,0 +1,110 @@
+dbSelect reaches OpenSearch through its SQL plugin, over the REST API on its HTTP port, with nothing else to install. OpenSearch's SQL doesn't write, so dbSelect reads an index's documents but never edits, imports, or changes them.
+
+## Versions
+
+dbSelect is tested against OpenSearch 3.10, whose SQL plugin ships with it, with its security plugin on and off.
+
+## Connecting
+
+Pick **OpenSearch** on the [connection form](/docs/connecting), then fill in the host and the port, 9200 by default.
+
+OpenSearch has no databases, so a connection opens the whole cluster. **Sign in with** offers two choices:
+
+| **Sign in with**          | What you give                                                                                                                                                         |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **A user and a password** | A user of the security plugin, such as an internal user or an LDAP user. It's sent as HTTP basic authentication.                                                      |
+| **An API key**            | A key for a cluster whose security accepts one, sent as `Authorization: ApiKey`, as Elasticsearch's are. dbSelect keeps it as it keeps a [password](/docs/passwords). |
+
+For a cluster without its security plugin, choose **A user and a password**, and leave **Username** and **Password** empty.
+
+You can paste a URL instead. Use the `http://` or `https://` URL the cluster's own clients accept, such as `https://admin:password@search.internal:9200`.
+
+An `opensearch://` URL names its TLS mode as `?tls=`. Either kind signs in with an API key as `?api_key=`.
+
+```sh
+opensearch://admin:password@search.internal:9200?tls=require
+```
+
+**TLS** has three modes:
+
+- `disable`, the default, which is HTTP
+- `require`, which is HTTPS without verifying the server's certificate, as the security plugin's demo certificates need
+- `verify`, which is HTTPS with the certificate verified
+
+A cluster can also be reached through an [SSH tunnel](/docs/ssh).
+
+dbSelect asks the cluster which it is when it connects. So a cluster saved as OpenSearch that is Elasticsearch opens as [Elasticsearch](/docs/elasticsearch), and the other way round.
+
+**Read-only** holds on every OpenSearch connection, since OpenSearch 3.10's SQL runs no `DELETE`. An older cluster's SQL plugin runs one once `plugins.sql.delete.enabled` is on, which is off by default.
+
+### An API token
+
+The security plugin issues an API token, starting `os_`, when its config turns `api_tokens` on. Give it under **An API key**.
+
+The SQL plugin reads an index for a token granted `read`, `indices:admin/mappings/get`, and `indices:monitor/settings/get` on it. But OpenSearch 3.10 refuses a token's request over all of the cluster's indices, whatever the token grants.
+
+So a connection with a token runs SQL on the indices it names, but lists no tables. To browse, sign in with a user and a password.
+
+## In the SQL editor
+
+The editor highlights and completes OpenSearch's SQL: its functions, its types, and the cluster's indices and fields.
+
+A statement ends at a semicolon. A semicolon doesn't end one inside a string in either quote, a name in backticks, or a comment.
+
+Name an index or a field in backticks, such as `` `logs-2026.11` ``. In double quotes, OpenSearch reads a string.
+
+Each statement is a separate request, so nothing one statement does reaches the next. OpenSearch holds no transaction, and the toolbar shows no **Commit** or **Rollback**.
+
+**Cancel** closes the statement's request, and cancels the searches it started, which the SQL plugin would otherwise run to their end. That needs a login that may list and cancel tasks, as **Server activity** does.
+
+A statement returns at most `plugins.query.size_limit` rows, 10,000 by default. A larger result shows its first rows, and its count says there are more. Add a `LIMIT` and an `OFFSET` to read further.
+
+**Explain** shows the plugin's [plan](/docs/sql-editor#see-a-query-s-plan), as `_explain` writes it, as a tree of its operators. Each scan names the index it reads and its search request.
+
+OpenSearch reports no estimates or costs. It plans a statement without running it, so **Explain** offers no **Explain analyze**. **Raw plan** shows the plan's JSON.
+
+Values are shown as OpenSearch's SQL writes them:
+
+| Type                                    | Shown as                            |
+| --------------------------------------- | ----------------------------------- |
+| a date                                  | `2026-11-26 10:00:00`               |
+| an object, or a field of several values | JSON                                |
+| `geo_point`                             | its latitude and longitude, in JSON |
+
+## Tables
+
+The cluster is one schema, named for the cluster. Each open index, alias, and data stream in it is a table. Hidden and system indices are left out.
+
+A table's columns are the document's own fields, as OpenSearch's SQL selects them. An object or a `nested` field is one column of JSON.
+
+A field of a type the SQL plugin doesn't read, such as `unsigned_long`, is left out, as `SELECT *` leaves it out. The **Structure** tab names each field's multi-fields. Its definition is the request that makes it: an index's mapping as `PUT /<index>` accepts it, an alias's `POST /_aliases`, or a data stream's `PUT /_data_stream/<name>`.
+
+Each page holds **Rows per page** rows ([General](/docs/settings#general)), read with `LIMIT` and `OFFSET`, and you can page as far as you like. A table's row count is exact. A filter matches text without minding case, as OpenSearch's `LIKE` does.
+
+dbSelect doesn't change an index, so **Insert**, **Delete**, and **Import** are off. So are a cell's edit and structure changes, each saying why. Write documents with OpenSearch Dashboards, the REST API, or a client library.
+
+## Server
+
+**Server activity**, in the connection menu under the connection's name, lists the cluster's running SQL queries and searches.
+
+They come from the task API, each named by its task's id. A REST client keeps no session, so there's no idle connection to list.
+
+The SQL plugin runs a statement as searches, which OpenSearch describes by their query DSL. A search of a statement this connection is running is marked **yours** and shown by its SQL.
+
+**Cancel** cancels a task, which OpenSearch stops at its next check, and the statement it belongs to fails.
+
+## AI clients
+
+An AI client's access to an OpenSearch connection can be **Off**, **Read-only**, or **Read and write**.
+
+The last two work the same: OpenSearch's SQL writes nothing, so a write is refused either way. An older cluster that turns on `plugins.sql.delete.enabled` lets a `DELETE` run under either. A chart's statement runs the same way.
+
+dbSelect never hands the password or the API key to an AI client, which reaches the cluster only through the SQL dbSelect sends.
+
+To narrow what an AI client reads, give its connection, or its [AI login](/docs/ai-clients#a-login-of-its-own), a user with a role that reads only those indices. Make the role in OpenSearch Dashboards or with the security plugin's API.
+
+## Capabilities
+
+What dbSelect does on OpenSearch, with a note when support is partial or differs. [Capabilities](/docs/capabilities) shows every database side by side.
+
+<CapabilityTable only="opensearch" />

@@ -1,0 +1,707 @@
+/* The ER diagram and the server's activity. */
+
+/*
+ * A field whose label sits before it, in the app's small capitals: for a bar, where a label over the field would
+ * cost a row. The system's, were it lifted.
+ */
+.inline-label::part(form-control) {
+  display: flex;
+  align-items: center;
+  gap: var(--wa-space-xs);
+}
+
+.inline-label::part(form-control-label) {
+  margin: 0;
+  color: var(--wa-color-text-quiet);
+  font-family: var(--wa-font-family-code);
+  font-size: var(--wa-font-size-2xs);
+  font-weight: var(--wa-font-weight-bold);
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.inline-label::part(form-control-input) {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Something that is going on now: a dot that breathes. */
+.live-dot {
+  flex: none;
+  width: 0.4375rem;
+  height: 0.4375rem;
+  background-color: currentColor;
+  animation: db-breathe calc(var(--wa-transition-slow) * 5) ease-in-out infinite;
+}
+
+@keyframes db-breathe {
+  50% {
+    opacity: 0.3;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .live-dot {
+    animation: none;
+  }
+}
+
+/* The ER diagram: a schema's tables on dotted paper, panned and zoomed by its own handlers. */
+.diagram-schema {
+  flex: 0 1 15rem;
+  min-width: 9rem;
+}
+
+.diagram-centre {
+  width: min(17rem, 46vw);
+}
+
+.diagram-filter {
+  min-width: 0;
+}
+
+/* In a narrow pane the filter has a row of its own under the bar: beside Centre on and Export it had no room. */
+.diagram-filter-row {
+  display: flex;
+  flex: none;
+  padding: var(--wa-space-2xs) var(--wa-space-xs);
+  border-bottom: var(--db-rule);
+  background-color: var(--wa-color-surface-lowered);
+}
+
+.diagram-filter-row .diagram-filter {
+  flex: 1;
+}
+
+.er-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  overflow: hidden;
+  background-color: var(--wa-color-surface-lowered);
+  animation: db-fade var(--wa-transition-slow) linear both;
+}
+
+.er-canvas {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: block;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.er-canvas:active {
+  cursor: grabbing;
+}
+
+.er-canvas:focus-visible {
+  outline-offset: calc(-1 * var(--wa-focus-ring-width));
+}
+
+.er-dot {
+  fill: var(--wa-color-text-quiet);
+  opacity: 0.4;
+}
+
+.er-glide {
+  transition: transform var(--wa-transition-slow) var(--wa-transition-easing);
+}
+
+/* A table: a block of ink for its name over its key columns, raised off the paper. */
+.er-table {
+  cursor: pointer;
+}
+
+.er-title {
+  outline: none;
+}
+
+.er-shadow {
+  fill: var(--wa-color-shadow);
+}
+
+.er-box {
+  fill: var(--wa-color-surface-default);
+  stroke: var(--wa-color-surface-border);
+  stroke-width: 2;
+}
+
+.er-header {
+  fill: var(--db-color-block);
+  transition: fill var(--wa-transition-fast);
+}
+
+.er-name {
+  fill: var(--db-color-on-block);
+  font-family: var(--wa-font-family-code);
+  font-size: 12px;
+  font-weight: var(--wa-font-weight-bold);
+  transition: fill var(--wa-transition-fast);
+}
+
+.er-table:hover .er-header,
+.er-title:focus-visible .er-header {
+  fill: var(--wa-color-brand-fill-loud);
+}
+
+.er-table:hover .er-name,
+.er-title:focus-visible .er-name {
+  fill: var(--wa-color-brand-on-loud);
+}
+
+.er-table:has(.er-title:focus-visible) .er-box {
+  stroke: var(--wa-color-brand-fill-loud);
+  stroke-width: 4;
+}
+
+/* Another schema's table: a name in a dashed frame, flat on the paper. */
+.er-stub .er-box {
+  fill: var(--wa-color-surface-lowered);
+  stroke-dasharray: 5 4;
+}
+
+.er-stub .er-header {
+  fill: transparent;
+}
+
+.er-stub .er-name {
+  fill: var(--wa-color-text-quiet);
+  font-weight: var(--wa-font-weight-normal);
+}
+
+.er-stub:hover .er-header,
+.er-stub .er-title:focus-visible .er-header {
+  fill: var(--wa-color-brand-fill-quiet);
+}
+
+.er-stub:hover .er-name,
+.er-stub .er-title:focus-visible .er-name {
+  fill: var(--wa-color-brand-on-quiet);
+}
+
+.er-column,
+.er-type,
+.er-more {
+  font-family: var(--wa-font-family-code);
+  font-size: 12px;
+}
+
+.er-column {
+  fill: var(--wa-color-text-normal);
+}
+
+.er-type,
+.er-more {
+  fill: var(--wa-color-text-quiet);
+}
+
+.er-key {
+  fill: var(--wa-color-warning-fill-loud);
+}
+
+.er-fk {
+  fill: var(--wa-color-text-quiet);
+}
+
+.er-mark {
+  font-family: var(--wa-font-family-code);
+  font-size: 8px;
+  font-weight: var(--wa-font-weight-bold);
+}
+
+/* A key: a line from the table that holds it, a dot at that end, to the table it references, an arrow at that one. */
+.er-edge-line {
+  fill: none;
+  stroke: var(--wa-color-text-quiet);
+  stroke-width: 1.5;
+  pointer-events: none;
+  transition: stroke var(--wa-transition-fast);
+}
+
+/* The line is thin to the eye and wide to the pointer. */
+.er-edge-reach {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 14;
+  pointer-events: stroke;
+}
+
+.er-edge:hover .er-edge-line,
+.er-on .er-edge-line {
+  stroke: var(--wa-color-brand-fill-loud);
+  stroke-width: 2.5;
+}
+
+/* The tables one key away that are not drawn: a count that adds them. */
+.er-add {
+  cursor: pointer;
+  outline: none;
+}
+
+.er-add rect {
+  fill: var(--wa-color-brand-fill-loud);
+  stroke: var(--wa-color-surface-border);
+  stroke-width: 1.5;
+}
+
+.er-add text {
+  fill: var(--wa-color-brand-on-loud);
+  font-family: var(--wa-font-family-code);
+  font-size: 11px;
+  font-weight: var(--wa-font-weight-bold);
+}
+
+.er-add:hover rect {
+  fill: var(--wa-color-brand-fill-normal);
+}
+
+.er-add:hover text {
+  fill: var(--wa-color-brand-on-normal);
+}
+
+.er-add:focus-visible rect {
+  stroke: var(--wa-color-focus);
+  stroke-width: 3;
+}
+
+.er-dim {
+  opacity: 0.22;
+  transition: opacity var(--wa-transition-normal);
+}
+
+/* What the diagram's marks mean, and its keys, at the canvas's foot. */
+.er-legend {
+  position: absolute;
+  inset-inline-start: var(--wa-space-s);
+  bottom: var(--wa-space-s);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wa-space-2xs) var(--wa-space-m);
+  box-sizing: border-box;
+  max-width: calc(100% - 15rem);
+  margin: 0;
+  padding: var(--wa-space-2xs) var(--wa-space-xs);
+  list-style: none;
+  background-color: var(--wa-color-surface-lowered);
+  color: var(--wa-color-text-quiet);
+  font-size: var(--wa-font-size-xs);
+  pointer-events: none;
+}
+
+.er-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--wa-space-2xs);
+}
+
+.er-legend .er-legend-keys {
+  flex-wrap: wrap;
+}
+
+.er-legend-key {
+  color: var(--wa-color-warning-fill-loud);
+}
+
+.er-legend-stub {
+  width: 1rem;
+  height: 0.625rem;
+  border: var(--db-rule-width) dashed var(--wa-color-text-quiet);
+}
+
+/* Zoom out, in, and Fit, floating on the canvas. */
+.er-zoom {
+  position: absolute;
+  inset-inline-end: var(--wa-space-s);
+  bottom: var(--wa-space-s);
+  display: flex;
+  align-items: center;
+  border: var(--db-frame);
+  background-color: var(--wa-color-surface-default);
+  box-shadow: var(--wa-shadow-s);
+}
+
+.er-zoom-level {
+  min-width: 3rem;
+  font-size: var(--wa-font-size-xs);
+  text-align: center;
+}
+
+.er-zoom-fit {
+  border-inline-start: var(--db-rule);
+}
+
+@media (pointer: coarse), (height < 30rem) {
+  .er-legend .er-legend-keys {
+    display: none;
+  }
+}
+
+@container content (width < 44rem) {
+  .er-legend .er-legend-keys {
+    display: none;
+  }
+
+  .er-legend {
+    max-width: calc(100% - 2 * var(--wa-space-s));
+    bottom: calc(var(--wa-space-s) + 3.25rem);
+  }
+}
+
+/*
+ * The server's activity: a row a session, what runs first. In a pane with room it is a table; in a narrow one
+ * each session is a card, so its statement and the ways to stop it are never off the side.
+ */
+.sessions-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+
+/*
+ * The columns that give way, a state, who, and the statement, are at their least together narrow enough that
+ * the table fits the narrowest pane it is drawn in, 60rem, beside the three that keep their width: with who at
+ * 9rem and the statement at 14rem it was 24px wider than that pane, and scrolled sideways.
+ */
+.sessions {
+  display: grid;
+  grid-template-columns:
+    minmax(8rem, max-content) max-content max-content minmax(7rem, 16rem)
+    minmax(12rem, 1fr) max-content;
+  align-content: start;
+  font-size: var(--wa-font-size-s);
+}
+
+.sessions-head,
+.sessions-body,
+.session {
+  display: grid;
+  grid-template-columns: subgrid;
+  grid-column: 1 / -1;
+}
+
+.sessions-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background-color: var(--wa-color-surface-lowered);
+  box-shadow: 0 var(--wa-border-width-s) 0 var(--wa-color-surface-border);
+  font-family: var(--wa-font-family-code);
+  font-size: var(--db-font-size-data);
+  font-weight: var(--wa-font-weight-bold);
+}
+
+.sessions-body .session {
+  border-bottom: var(--db-rule);
+  animation: db-fade var(--wa-transition-normal) linear both;
+  transition: background-color var(--wa-transition-fast);
+}
+
+.sessions-body .session:hover {
+  background-color: var(--wa-color-neutral-fill-quiet);
+}
+
+/* What is running is marked at its leading edge; what the server runs for itself is quiet. */
+.session[data-state="active"] {
+  box-shadow: inset 0.25rem 0 0 var(--wa-color-brand-fill-loud);
+}
+
+.session[data-state="none"] {
+  color: var(--wa-color-text-quiet);
+}
+
+.session-cell {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--wa-space-3xs);
+  min-width: 0;
+  padding: var(--wa-space-xs) var(--wa-space-s);
+}
+
+.sessions-head .session-cell {
+  padding-block: var(--wa-space-2xs);
+  min-height: 2.25rem;
+  box-sizing: border-box;
+}
+
+.session-state {
+  align-items: flex-start;
+}
+
+/*
+ * A state is the server's own words, of any length: its chip wraps before a narrow column pushes them out of its
+ * frame. One line is as tall as any chip, 1.7em; a second sits close under it.
+ */
+.session-state .chip {
+  padding-block: 0.25em;
+  line-height: var(--wa-line-height-condensed);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.session-wait,
+.session-from {
+  max-width: 100%;
+  color: var(--wa-color-text-quiet);
+  font-size: var(--wa-font-size-xs);
+}
+
+.session-ran {
+  align-items: flex-end;
+  white-space: nowrap;
+}
+
+.session-name {
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--wa-space-xs);
+  font-size: var(--db-font-size-data);
+  white-space: nowrap;
+}
+
+.session-who {
+  font-size: var(--db-font-size-data);
+}
+
+.session-actions {
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--wa-space-2xs);
+}
+
+.session-sort {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--wa-space-2xs);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.session-sort svg {
+  font-size: var(--wa-font-size-2xs);
+}
+
+.session-ran .session-sort {
+  align-self: flex-end;
+}
+
+/* A session's statement, two lines of it: the whole of it opens. */
+.session-sql {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: var(--db-font-size-data);
+  line-height: var(--wa-line-height-condensed);
+  text-align: start;
+  cursor: pointer;
+}
+
+.session-sql > span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.session-sql:hover {
+  color: var(--wa-color-text-link);
+}
+
+.sessions-more {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wa-space-xs);
+  margin: 0;
+  padding: var(--wa-space-s);
+  color: var(--wa-color-text-quiet);
+  font-size: var(--wa-font-size-s);
+}
+
+/* The sessions not read yet: rows in their shape. */
+.sessions-wait {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-s);
+  padding: var(--wa-space-m) var(--wa-space-s);
+  overflow: hidden;
+}
+
+.sessions-wait wa-skeleton {
+  height: 2rem;
+  flex: none;
+}
+
+/* What is about to be stopped, in the dialog that asks. */
+.session-facts {
+  font-size: var(--wa-font-size-s);
+}
+
+.session-statement {
+  margin: 0;
+  max-height: 11rem;
+  overflow: auto;
+  padding: var(--wa-space-xs) var(--wa-space-s);
+  border: var(--db-rule);
+  background-color: var(--wa-color-surface-lowered);
+  font-size: var(--db-font-size-data);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* A phone's head has no row that holds its name and every chip: the chips that do not fit go under it. */
+@container content (width < 40rem) {
+  .activity-tab > .pane-head {
+    flex-wrap: wrap;
+  }
+}
+
+@container content (width < 60rem) {
+  .sessions-scroll {
+    background-color: var(--wa-color-surface-lowered);
+  }
+
+  .sessions,
+  .sessions-body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--wa-space-s);
+  }
+
+  .sessions {
+    padding: var(--wa-space-s);
+  }
+
+  /* The columns' names are a table's; a card says each thing by where it sits. */
+  .sessions-head {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .sessions-body .session {
+    grid-template-columns: auto 1fr auto;
+    grid-template-areas:
+      "state ran name"
+      "who who who"
+      "query query query"
+      "actions actions actions";
+    gap: var(--wa-space-xs) var(--wa-space-s);
+    padding: var(--wa-space-s);
+    border: var(--db-frame);
+    background-color: var(--wa-color-surface-default);
+  }
+
+  .sessions-body .session:hover {
+    background-color: var(--wa-color-surface-default);
+  }
+
+  .session-cell {
+    padding: 0;
+  }
+
+  .session-cell:empty {
+    display: none;
+  }
+
+  /* What a session waits on has a row of the card to itself, under its chip. */
+  .sessions-body .session:has(.chip + .session-wait) {
+    grid-template-areas:
+      "state ran name"
+      "wait wait wait"
+      "who who who"
+      "query query query"
+      "actions actions actions";
+  }
+
+  /*
+   * The state's cell lies across the card on the card's own columns and rows: its chip takes the first column,
+   * beside the time and the id, and what the session waits on is whole under them, where one cell for both cut
+   * it to make room for the chip.
+   */
+  .session-state {
+    grid-column: state-start / name-end;
+    grid-row: state;
+    display: grid;
+    grid-template-columns: subgrid;
+    place-items: center start;
+    gap: normal;
+  }
+
+  .session:has(.chip + .session-wait) .session-state {
+    grid-row: state-start / wait-end;
+    grid-template-rows: subgrid;
+  }
+
+  .session-state > .chip + .session-wait {
+    grid-column: 1 / -1;
+  }
+
+  /* The time keeps its width, which is its column's least: a long state or id never runs under it. */
+  .session-ran {
+    grid-area: ran;
+    align-items: flex-start;
+    min-width: max-content;
+  }
+
+  /* An id as long as ClickHouse's goes onto lines of its own rather than off the card. */
+  .session-name {
+    grid-area: name;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    color: var(--wa-color-text-quiet);
+    text-align: end;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .session-who {
+    grid-area: who;
+  }
+
+  .session-query {
+    grid-area: query;
+  }
+
+  .session-sql > span {
+    -webkit-line-clamp: 4;
+  }
+
+  .session-actions {
+    grid-area: actions;
+    justify-content: flex-start;
+    gap: var(--wa-space-xs);
+  }
+}
+
+@media (pointer: coarse) {
+  .session-sort {
+    min-height: 2.75rem;
+  }
+
+  .session-sql {
+    min-height: 2rem;
+  }
+}

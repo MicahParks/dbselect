@@ -1,0 +1,450 @@
+import "@awesome.me/webawesome-pro/dist/components/button/button.js";
+import "@awesome.me/webawesome-pro/dist/components/dropdown-item/dropdown-item.js";
+import "@awesome.me/webawesome-pro/dist/components/dropdown/dropdown.js";
+import "@awesome.me/webawesome-pro/dist/components/skeleton/skeleton.js";
+import { faArrowsRotate } from "@fortawesome/sharp-solid-svg-icons/faArrowsRotate";
+import { faClock } from "@fortawesome/sharp-solid-svg-icons/faClock";
+import { faFloppyDisk } from "@fortawesome/sharp-solid-svg-icons/faFloppyDisk";
+import { faPlug } from "@fortawesome/sharp-solid-svg-icons/faPlug";
+import { faPlus } from "@fortawesome/sharp-solid-svg-icons/faPlus";
+import { faTerminal } from "@fortawesome/sharp-solid-svg-icons/faTerminal";
+import { faTrash } from "@fortawesome/sharp-solid-svg-icons/faTrash";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { useIsFetching, useMutation, useQuery } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
+import { useNavigate } from "react-router";
+
+import { GoneTab, TitleHead } from "~/chart/saved-tab";
+import { ConfirmDialog } from "~/components/confirm-dialog";
+import { ErrorCallout } from "~/components/error-callout";
+import { Busy, EmptyState } from "~/components/feedback";
+import { type Command, useCommands } from "~/components/palette";
+import { notify } from "~/components/toast";
+import { Toolbar, type ToolbarItem } from "~/components/toolbar";
+import {
+  added,
+  dashboardKey,
+  moved,
+  refreshMs,
+  refreshText,
+  refreshes,
+  removed,
+  resized,
+  sameTiles,
+  tilesOf,
+  type TileSpec,
+} from "~/dashboard/layout";
+import { Tile, type TileChange } from "~/dashboard/tile";
+import type { Dashboard, DashboardRefresh } from "~/gen/dbselect/v1/dashboard_pb";
+import { dashboardClient, queryClient } from "~/lib/api";
+import { chartsQuery, refreshCharts } from "~/lib/charts";
+import { dashboardsQuery, refreshDashboards } from "~/lib/dashboards";
+import { selectedValue } from "~/lib/events";
+import { useSaveKey } from "~/lib/save-key";
+import { countOf } from "~/lib/text";
+import { chartIconOf, dashboardIcon } from "~/workspace/chart-list";
+import { useWorkspace } from "~/workspace/context";
+import { hrefAfter, tabHref } from "~/workspace/store";
+import type { Route } from "./+types/dashboard";
+
+export default function DashboardTab({ params }: Route.ComponentProps) {
+  const { store } = useWorkspace();
+  // The polled list, so a chart an AI client adds to an unsaved dashboard shows while it is open.
+  const list = useQuery(dashboardsQuery);
+  const dashboard = list.data?.dashboards.find((d) => d.id === params.dashboardId);
+  useEffect(() => {
+    if (dashboard) {
+      store.openDashboard(dashboard.id, dashboard.title);
+    }
+  }, [store, dashboard]);
+
+  if (list.isPending) {
+    return (
+      <div className="tab-pane" data-busy="true">
+        <div className="pane-scroll">
+          <div className="dashboard-grid" aria-hidden="true">
+            {["wide", "small", "small", "small", "wide", "small"].map((size, i) => (
+              <wa-skeleton key={i} effect="sheen" className="tile" data-size={size}></wa-skeleton>
+            ))}
+          </div>
+          <span className="wa-visually-hidden" role="status">
+            Opening the dashboard…
+          </span>
+        </div>
+      </div>
+    );
+  }
+  if (!dashboard) {
+    return (
+      <GoneTab
+        noun="dashboard"
+        error={list.error}
+        retrying={list.isFetching}
+        onRetry={() => void list.refetch()}
+        close={() => store.closeDashboard(params.dashboardId)}
+      >
+        The dashboard is gone: it was deleted, or made before dbSelect last started and never saved.
+      </GoneTab>
+    );
+  }
+  // A change on the server, a save or an AI client's chart, comes back as a new dashboard: the page starts over.
+  return <DashboardPage key={dashboardKey(dashboard)} dashboard={dashboard} />;
+}
+
+function DashboardPage({ dashboard }: { dashboard: Dashboard }) {
+  const { connection, store } = useWorkspace();
+  const navigate = useNavigate();
+  const [title, setTitle] = useState(dashboard.title);
+  const [tiles, setTiles] = useState<TileSpec[]>(() => tilesOf(dashboard.tiles));
+  const [refresh, setRefresh] = useState(dashboard.refresh);
+  const [dragged, setDragged] = useState<number>();
+  const [over, setOver] = useState<number>();
+  // flashed is the chart whose tile was just moved or resized, marked until the next change.
+  const [flashed, setFlashed] = useState<string>();
+  const [deleting, setDeleting] = useState(false);
+  const mine = connection.savedName === dashboard.connection;
+  const charts = useQuery({ ...chartsQuery, enabled: mine });
+  const chartOf = (id: string) => {
+    if (!charts.data) {
+      return undefined;
+    }
+    return charts.data.charts.find((c) => c.id === id) ?? null;
+  };
+  const own = (charts.data?.charts ?? []).filter((c) => c.connection === dashboard.connection);
+  const addable = own.filter((c) => !tiles.some((t) => t.chartId === c.id));
+  const holdsUnsaved = tiles.some((t) => chartOf(t.chartId)?.saved === false);
+  const changed =
+    title.trim() !== dashboard.title ||
+    refresh !== dashboard.refresh ||
+    !sameTiles(tiles, tilesOf(dashboard.tiles));
+
+  const ran = (key: readonly unknown[]) =>
+    key[0] === "chartRun" && key[2] === connection.id && tiles.some((t) => t.chartId === key[1]);
+  const running = useIsFetching({ predicate: (q) => ran(q.queryKey) }) > 0;
+  const runAgain = () => void queryClient.refetchQueries({ predicate: (q) => ran(q.queryKey) });
+
+  const change = (index: number, c: TileChange) => {
+    const id = tiles[index]?.chartId;
+    if ("size" in c) {
+      setTiles(resized(tiles, index, c.size));
+      setFlashed(id);
+    } else if ("move" in c) {
+      setTiles(moved(tiles, index, index + c.move));
+      setFlashed(id);
+    } else {
+      setTiles(removed(tiles, index));
+    }
+  };
+  const add = (id: string) => {
+    setTiles(added(tiles, id));
+    setFlashed(id);
+  };
+
+  const save = useMutation({
+    mutationFn: () =>
+      dashboardClient.updateDashboard({
+        dashboard: {
+          id: dashboard.id,
+          title: title.trim(),
+          connection: dashboard.connection,
+          tiles,
+          refresh,
+          saved: true,
+        },
+      }),
+    onSuccess: async (response) => {
+      await Promise.all([refreshDashboards(), refreshCharts()]);
+      notify(`Saved ${response.dashboard?.title ?? dashboard.title}`);
+    },
+  });
+  const remove = useMutation({
+    mutationFn: () => dashboardClient.deleteDashboard({ id: dashboard.id }),
+    onSuccess: async () => {
+      setDeleting(false);
+      const next = store.closeDashboard(dashboard.id);
+      await refreshDashboards();
+      notify(`Deleted ${dashboard.title}`);
+      await navigate(hrefAfter(connection.id, next), {
+        replace: true,
+      });
+    },
+  });
+  const unsavable =
+    title.trim() === ""
+      ? "A dashboard needs a title"
+      : dashboard.saved && !changed
+        ? "Nothing has changed since it was saved"
+        : "";
+  const saveNow = () => {
+    if (unsavable === "" && !save.isPending) {
+      save.mutate();
+    }
+  };
+  useSaveKey(saveNow);
+  const askDelete = () => {
+    remove.reset();
+    setDeleting(true);
+  };
+  const newQuery = () => void navigate(tabHref(connection.id, store.newQueryTab()));
+
+  useCommands((): Command[] => [
+    {
+      id: "dashboard:run",
+      group: "This dashboard",
+      label: "Run all",
+      icon: faArrowsRotate,
+      keywords: "refresh reload rerun",
+      run: runAgain,
+    },
+    {
+      id: "dashboard:save",
+      group: "This dashboard",
+      label: dashboard.saved ? "Save changes" : "Save dashboard",
+      detail: "Ctrl S",
+      icon: faFloppyDisk,
+      run: saveNow,
+    },
+    ...addable.map((c) => ({
+      id: `dashboard:add:${c.id}`,
+      group: "Add to this dashboard",
+      label: c.title,
+      icon: chartIconOf(c),
+      run: () => add(c.id),
+    })),
+    {
+      id: "dashboard:delete",
+      group: "This dashboard",
+      label: "Delete this dashboard…",
+      icon: faTrash,
+      run: askDelete,
+    },
+  ]);
+
+  const addChoices =
+    addable.length > 0
+      ? addable.map((c) => ({
+          id: c.id,
+          label: c.title,
+          icon: chartIconOf(c),
+          hint: c.saved ? undefined : "unsaved",
+          onSelect: () => add(c.id),
+        }))
+      : [
+          {
+            id: "none",
+            label: `Every chart of ${dashboard.connection} is on it`,
+            disabled: true,
+            onSelect: () => undefined,
+          },
+        ];
+  const tools: ToolbarItem[] = [
+    {
+      id: "save",
+      label: dashboard.saved ? "Save changes" : "Save dashboard",
+      icon: faFloppyDisk,
+      place: "pinned",
+      variant: "brand",
+      appearance: "accent",
+      disabled: unsavable !== "",
+      loading: save.isPending,
+      why: unsavable || "Keep the dashboard, and the unsaved charts it holds, in the config file",
+      hint: "Ctrl+S",
+      onSelect: saveNow,
+    },
+    {
+      id: "run",
+      label: "Run again",
+      icon: faArrowsRotate,
+      keep: 3,
+      disabled: !mine || tiles.length === 0,
+      loading: running,
+      why: "Run every chart's statement again",
+      onSelect: runAgain,
+    },
+    {
+      id: "add",
+      label: "Add chart",
+      icon: faPlus,
+      keep: 2,
+      disabled: !mine,
+      why: "Put another of this connection's charts on the dashboard",
+      choices: addChoices,
+    },
+    {
+      id: "refresh",
+      label: `Refresh ${refreshText[refresh].toLowerCase()}`,
+      icon: faClock,
+      keep: 1,
+      why: "How often every chart runs again while this tab shows",
+      choices: refreshes.map((r) => ({
+        id: String(r),
+        label: refreshText[r],
+        checked: r === refresh,
+        onSelect: () => setRefresh(r as DashboardRefresh),
+      })),
+    },
+    {
+      id: "delete",
+      label: "Delete",
+      icon: faTrash,
+      place: "more",
+      variant: "danger",
+      onSelect: askDelete,
+    },
+  ];
+
+  return (
+    <div className="tab-pane dashboard-tab">
+      <div className="pane-head">
+        <TitleHead
+          icon={dashboardIcon}
+          label="Dashboard title"
+          title={title}
+          saved={dashboard.saved}
+          changed={changed}
+          onTitle={setTitle}
+        />
+        <div className="pane-facts">
+          <span>{countOf(tiles.length, "chart")}</span>
+          <span>refresh {refreshText[refresh].toLowerCase()}</span>
+        </div>
+      </div>
+      <Toolbar
+        label="Dashboard"
+        items={tools}
+        end={running ? <Busy timed={false}>Running…</Busy> : undefined}
+      />
+      {!dashboard.saved && (
+        <p className="pane-note pane-note-highlight">
+          This dashboard is kept in memory and goes when dbSelect stops. Save it to keep it in the
+          config file, with the unsaved charts it holds.
+        </p>
+      )}
+      {dashboard.saved && holdsUnsaved && (
+        <p className="pane-note pane-note-highlight">
+          Saving keeps the unsaved charts it holds in the config file too.
+        </p>
+      )}
+      {save.error && (
+        <div className="pane-alert">
+          <ErrorCallout
+            title="The dashboard was not saved"
+            error={save.error}
+            onRetry={saveNow}
+            retrying={save.isPending}
+          />
+        </div>
+      )}
+      {!mine ? (
+        <div className="pane-state">
+          <EmptyState
+            icon={faPlug}
+            title={`This dashboard is ${dashboard.connection}'s`}
+            actions={
+              <wa-button
+                appearance="outlined"
+                onClick={() => void navigate("/connect", { viewTransition: true })}
+              >
+                All connections
+              </wa-button>
+            }
+          >
+            Its charts run on the saved connection it was made on, which this tab's connection was
+            not opened from. Open that connection to see it.
+          </EmptyState>
+        </div>
+      ) : tiles.length === 0 ? (
+        <div className="pane-state">
+          {own.length === 0 ? (
+            <EmptyState
+              icon={dashboardIcon}
+              title="No chart is on this dashboard yet"
+              actions={
+                <wa-button appearance="outlined" onClick={newQuery}>
+                  <span slot="start">
+                    <FontAwesomeIcon icon={faTerminal} />
+                  </span>
+                  New query
+                </wa-button>
+              }
+            >
+              {dashboard.connection} has no chart yet. Run a query, show its result as a chart, and
+              save it: then add it here.
+            </EmptyState>
+          ) : (
+            <EmptyState
+              icon={dashboardIcon}
+              title="No chart is on this dashboard yet"
+              actions={
+                <wa-dropdown onwa-select={(e) => add(selectedValue(e))}>
+                  <wa-button slot="trigger" variant="brand" with-caret>
+                    Choose a chart
+                  </wa-button>
+                  {addable.map((c) => (
+                    <wa-dropdown-item key={c.id} value={c.id}>
+                      <FontAwesomeIcon slot="icon" icon={chartIconOf(c)} fixedWidth />
+                      {c.title}
+                    </wa-dropdown-item>
+                  ))}
+                </wa-dropdown>
+              }
+            >
+              Add one with Add chart, or from a chart's tab with Add to dashboard.
+            </EmptyState>
+          )}
+        </div>
+      ) : (
+        <div className="pane-scroll dashboard-scroll">
+          <div className="dashboard-grid stagger">
+            {tiles.map((tile, index) => (
+              <Tile
+                key={tile.chartId}
+                tile={tile}
+                chart={chartOf(tile.chartId)}
+                first={index === 0}
+                last={index === tiles.length - 1}
+                refetchInterval={refreshMs(refresh)}
+                dropping={over === index && dragged !== undefined && dragged !== index}
+                dragging={dragged === index}
+                flash={flashed === tile.chartId}
+                onChange={(c) => change(index, c)}
+                onDragStart={() => setDragged(index)}
+                onDragOver={() => setOver(index)}
+                onDrop={() => {
+                  if (dragged !== undefined) {
+                    setTiles(moved(tiles, dragged, index));
+                    setFlashed(tiles[dragged]?.chartId);
+                  }
+                  setDragged(undefined);
+                  setOver(undefined);
+                }}
+                onDragEnd={() => {
+                  setDragged(undefined);
+                  setOver(undefined);
+                }}
+              />
+            ))}
+          </div>
+        </div>
+      )}
+
+      <ConfirmDialog
+        open={deleting}
+        title={`Delete ${dashboard.title}?`}
+        confirmLabel="Delete"
+        busy={remove.isPending}
+        onConfirm={() => remove.mutate()}
+        onCancel={() => setDeleting(false)}
+      >
+        <p style={{ margin: 0 }}>
+          {dashboard.saved
+            ? "The dashboard leaves dbSelect's config file. Its charts stay."
+            : "The dashboard was never saved, and is gone for good. Its charts stay."}
+        </p>
+        {remove.error && (
+          <ErrorCallout title="The dashboard was not deleted" error={remove.error} />
+        )}
+      </ConfirmDialog>
+    </div>
+  );
+}

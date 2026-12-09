@@ -1,0 +1,2 @@
+#!/usr/bin/env bash
+exec "$(dirname "$0")/.shim" mariadb:11.8 mariadb-dump "$@"

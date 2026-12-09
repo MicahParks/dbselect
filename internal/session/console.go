@@ -1,0 +1,192 @@
+package session
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"maps"
+	"slices"
+	"sync"
+	"sync/atomic"
+	"time"
+
+	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
+	"github.com/MicahParks/dbselect/internal/config"
+	"github.com/MicahParks/dbselect/internal/engine"
+)
+
+var (
+	ErrConsoleBusy = errors.New("this query tab is already running a request")
+	// ErrTransactionEnded is a tab's transaction the server ended. The tab's next request is refused with it once,
+	// so a COMMIT is never taken for one with what was rolled back.
+	ErrTransactionEnded = errors.New("this tab's transaction was rolled back")
+)
+
+// openConsole is a query tab's console, from its first run until the tab closes. Its connection is opened on the
+// first request that needs one, and dropped when the server ends it.
+type openConsole struct {
+	// mu lets one request at a time use the console.
+	mu       sync.Mutex
+	console  engine.Console
+	lastUsed time.Time
+	// ended is why the server rolled back the console's transaction, told on its next request.
+	ended  error
+	cancel context.CancelFunc
+	// closed is a console its tab closed while a request used it: the request closes it.
+	closed bool
+
+	// tx is the console's transaction after its last request, for a listing that does not wait on a running one.
+	tx atomic.Int32
+}
+
+// Console is one console's id and its transaction.
+type Console struct {
+	ID          string
+	Transaction dbselectv1.TransactionState
+}
+
+// UseConsole runs use on the tab's console, opening its connection if it has none. With open false a console
+// with no connection is left without one and use is not called.
+func (c *Conn) UseConsole(ctx context.Context, id string, open bool, use func(ctx context.Context, console engine.Console) error) error {
+	o := c.console(id, open)
+	if o == nil {
+		return nil
+	}
+	if !o.mu.TryLock() {
+		return ErrConsoleBusy
+	}
+	defer o.mu.Unlock()
+	c.mu.Lock()
+	closed := o.closed
+	c.mu.Unlock()
+	if closed {
+		return ErrConsoleBusy
+	}
+	if o.ended != nil {
+		err := o.ended
+		o.ended = nil
+		return err
+	}
+	if o.console == nil {
+		if !open {
+			return nil
+		}
+		console, err := c.DB.Console(ctx)
+		if err != nil {
+			return err
+		}
+		o.console = console
+	}
+
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	c.mu.Lock()
+	o.cancel = cancel
+	c.mu.Unlock()
+	before := engine.TransactionOf(o.console)
+	err := use(ctx, o.console)
+	o.lastUsed = time.Now()
+	c.mu.Lock()
+	o.cancel = nil
+	closed = o.closed
+	c.mu.Unlock()
+
+	switch {
+	case closed:
+		o.console.Close()
+		o.console = nil
+	case o.console.Lost():
+		if before != dbselectv1.TransactionState_TRANSACTION_STATE_NONE {
+			o.ended = fmt.Errorf("%w when the connection to the database was lost: run again to go on without it", ErrTransactionEnded)
+		}
+		o.console.Close()
+		o.console = nil
+	}
+	o.tx.Store(int32(txOf(o.console)))
+	return err
+}
+
+func txOf(console engine.Console) dbselectv1.TransactionState {
+	if console == nil {
+		return dbselectv1.TransactionState_TRANSACTION_STATE_NONE
+	}
+	return engine.TransactionOf(console)
+}
+
+// console is the tab's console, made when create is set.
+func (c *Conn) console(id string, create bool) *openConsole {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	o, ok := c.consoles[id]
+	if !ok && create {
+		if c.consoles == nil {
+			c.consoles = make(map[string]*openConsole)
+		}
+		o = &openConsole{lastUsed: time.Now()}
+		o.tx.Store(int32(dbselectv1.TransactionState_TRANSACTION_STATE_NONE))
+		c.consoles[id] = o
+	}
+	return o
+}
+
+// Consoles lists the open consoles, by id.
+func (c *Conn) Consoles() []Console {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	out := make([]Console, 0, len(c.consoles))
+	for _, id := range slices.Sorted(maps.Keys(c.consoles)) {
+		out = append(out, Console{ID: id, Transaction: dbselectv1.TransactionState(c.consoles[id].tx.Load())})
+	}
+	return out
+}
+
+// CloseConsole closes the tab's console, which rolls back what is open. A request using it is stopped, and
+// closes it when it returns.
+func (c *Conn) CloseConsole(id string) {
+	c.mu.Lock()
+	o, ok := c.consoles[id]
+	delete(c.consoles, id)
+	if ok {
+		o.closed = true
+		if o.cancel != nil {
+			o.cancel()
+		}
+	}
+	c.mu.Unlock()
+	if ok && o.mu.TryLock() {
+		if o.console != nil {
+			o.console.Close()
+			o.console = nil
+		}
+		o.mu.Unlock()
+	}
+}
+
+func (c *Conn) closeConsoles() {
+	c.mu.Lock()
+	ids := slices.Collect(maps.Keys(c.consoles))
+	c.mu.Unlock()
+	for _, id := range ids {
+		c.CloseConsole(id)
+	}
+}
+
+// sweepConsoles rolls back each transaction that has had no request for idle, and closes its connection. One
+// in use is left for the next sweep.
+func (c *Conn) sweepConsoles(now time.Time, idle time.Duration) {
+	c.mu.Lock()
+	consoles := slices.Collect(maps.Values(c.consoles))
+	c.mu.Unlock()
+	for _, o := range consoles {
+		if !o.mu.TryLock() {
+			continue
+		}
+		if o.console != nil && engine.TransactionOf(o.console) != dbselectv1.TransactionState_TRANSACTION_STATE_NONE && now.Sub(o.lastUsed) > idle {
+			o.console.Close()
+			o.console = nil
+			o.ended = fmt.Errorf("%w after %s without a request, and its connection closed: run again to go on without it", ErrTransactionEnded, config.Duration(idle))
+			o.tx.Store(int32(dbselectv1.TransactionState_TRANSACTION_STATE_NONE))
+		}
+		o.mu.Unlock()
+	}
+}

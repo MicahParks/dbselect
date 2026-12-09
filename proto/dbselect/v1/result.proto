@@ -1,0 +1,236 @@
+edition = "2024";
+
+package dbselect.v1;
+
+enum TypeCategory {
+  TYPE_CATEGORY_UNSPECIFIED = 0;
+  TYPE_CATEGORY_TEXT = 1;
+  TYPE_CATEGORY_NUMBER = 2;
+  TYPE_CATEGORY_BOOL = 3;
+  TYPE_CATEGORY_DATETIME = 4;
+  TYPE_CATEGORY_JSON = 5;
+  TYPE_CATEGORY_BINARY = 6;
+  TYPE_CATEGORY_ARRAY = 7;
+  TYPE_CATEGORY_UUID = 8;
+  TYPE_CATEGORY_ENUM = 9;
+  TYPE_CATEGORY_OTHER = 10;
+}
+
+message ResultColumn {
+  string name = 1;
+  // data_type is the column's type as the engine names it.
+  string data_type = 2;
+  TypeCategory category = 3;
+}
+
+// Cell carries a value in the engine's text form. It is also the input shape for edits.
+message Cell {
+  string text = 1;
+  bool is_null = 2;
+  // absent is a field the row's document lacks, which is not NULL; in a CellChange it removes the field.
+  bool absent = 3;
+}
+
+message Row {
+  repeated Cell cells = 1;
+}
+
+message ResultSet {
+  repeated ResultColumn columns = 1;
+  repeated Row rows = 2;
+}
+
+message QueryError {
+  string message = 1;
+  string code = 2;
+  string severity = 3;
+  string detail = 4;
+  string hint = 5;
+  // position is the 1-based character offset within the statement that failed, zero when unknown.
+  uint32 position = 6;
+  string where = 7;
+  // row is the row of an import that the database refused, counted from 1; zero otherwise.
+  uint64 row = 8;
+  // applied counts the statements of a schema change that ran before the refused one and stay applied, where
+  // the engine's DDL cannot be rolled back.
+  uint32 applied = 9;
+  // referenced is a refusal to delete or change rows that other rows reference through a foreign key.
+  bool referenced = 10;
+}
+
+// StatementStarted begins a statement. Its offset and length count Unicode characters within the submitted SQL text.
+message StatementStarted {
+  uint32 index = 1;
+  uint32 offset = 2;
+  uint32 length = 3;
+}
+
+message ResultColumns {
+  uint32 index = 1;
+  // result numbers the statement's result sets from 0: a SQL Server batch, a procedure, or a CALL returns several.
+  uint32 result = 2;
+  repeated ResultColumn columns = 3;
+}
+
+message RowBatch {
+  uint32 index = 1;
+  uint32 result = 2;
+  repeated Row rows = 3;
+}
+
+// ResultDone ends a result set that another of its statement's follows; StatementDone ends the last.
+message ResultDone {
+  uint32 index = 1;
+  uint32 result = 2;
+  uint64 row_count = 3;
+  bool truncated = 4;
+}
+
+message StatementDone {
+  uint32 index = 1;
+  // command_tag counts the rows of every result set.
+  string command_tag = 2;
+  // plan is the statement's plan when it ran under EXPLAIN; such a statement sends no rows.
+  Plan plan = 3;
+  uint64 rows_affected = 4;
+  // row_count is every row the statement's last result set produced, the ones not kept included; truncated is
+  // that result set's too.
+  uint64 row_count = 5;
+  bool truncated = 6;
+  // row_count_capped means counting stopped at the caller's limit: the statement produced more rows than row_count.
+  bool row_count_capped = 7;
+  uint64 duration_millis = 8;
+}
+
+// Plan is a statement's plan, each engine's converted to one tree.
+message Plan {
+  PlanNode root = 1;
+  // raw is the plan as the engine printed it: JSON, XML, or text.
+  string raw = 2;
+  double planning_millis = 3;
+  // execution_millis is set when the statement ran: EXPLAIN ANALYZE.
+  double execution_millis = 4;
+}
+
+// PlanNode is one operation of a plan. actual_rows and actual_millis are per loop, as PostgreSQL and MySQL report
+// them: a node run loops times took about loops × actual_millis.
+message PlanNode {
+  // operation is the engine's name for it: "Seq Scan", "Index Seek", "Nested loop inner join".
+  string operation = 1;
+  // relation is the table or index it reads, with its alias.
+  string relation = 2;
+  // detail is the rest of its one-line description: the index used, the join type.
+  string detail = 3;
+  // properties are the engine's other facts about it, in its order: a filter, a sort key.
+  repeated PlanProperty properties = 4;
+  repeated PlanNode children = 5;
+  double estimated_rows = 6;
+  double cost = 7;
+  double actual_rows = 8;
+  double actual_millis = 9;
+  double loops = 10;
+}
+
+message PlanProperty {
+  string name = 1;
+  string value = 2;
+}
+
+message StatementFailed {
+  uint32 index = 1;
+  QueryError error = 2;
+}
+
+message QueryDone {
+  bool cancelled = 1;
+  // transaction is the console's after the run.
+  TransactionState transaction = 2;
+  uint32 statement_count = 3;
+  uint64 duration_millis = 4;
+}
+
+// TransactionState is the transaction on a console's connection, as the database last reported it.
+enum TransactionState {
+  TRANSACTION_STATE_UNSPECIFIED = 0;
+  TRANSACTION_STATE_NONE = 1;
+  TRANSACTION_STATE_OPEN = 2;
+  // TRANSACTION_STATE_FAILED is PostgreSQL's after a statement failed in it: only a rollback ends it.
+  TRANSACTION_STATE_FAILED = 3;
+}
+
+message SortKey {
+  string column = 1;
+  bool descending = 2;
+}
+
+message ColumnFilter {
+  string column = 1;
+  oneof match {
+    string contains = 2;
+    string equals = 3;
+    NumberRange number_range = 4;
+    DateRange date_range = 5;
+    ValueSet in = 6;
+  }
+}
+
+// NumberRange and DateRange bound a filter by the engine's literals in text form; an empty bound is open.
+message NumberRange {
+  string min = 1;
+  string max = 2;
+}
+
+message DateRange {
+  string from = 1;
+  string to = 2;
+}
+
+message ValueSet {
+  repeated string values = 1;
+  bool include_null = 2;
+}
+
+message RowCount {
+  uint64 value = 1;
+  bool exact = 2;
+}
+
+message DistinctValue {
+  Cell value = 1;
+  uint64 count = 2;
+}
+
+// RowKey holds the primary key cells in key column order.
+message RowKey {
+  repeated Cell cells = 1;
+}
+
+message CellChange {
+  string column = 1;
+  Cell value = 2;
+}
+
+message RowUpdate {
+  RowKey key = 1;
+  repeated CellChange changes = 2;
+}
+
+// DependentRows counts one table's rows a delete reaches through a foreign key; the target table is first, at depth
+// zero.
+message DependentRows {
+  string schema = 1;
+  string name = 2;
+  // constraint is the foreign key the rows were reached through; empty for the target table.
+  string constraint = 3;
+  string via_schema = 4;
+  string via_name = 5;
+  // on_delete is the key's referential action: "no action", "restrict", "cascade", "set null", or "set default".
+  string on_delete = 6;
+  uint32 depth = 7;
+  uint64 row_count = 8;
+}
+
+// NewRow lists only the columns to set; the rest take their defaults.
+message NewRow {
+  repeated CellChange values = 1;
+}

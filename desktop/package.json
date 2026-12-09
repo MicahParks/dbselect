@@ -1,0 +1,172 @@
+{
+  "name": "dbselect-desktop",
+  "private": true,
+  "version": "1.0.0",
+  "productName": "dbSelect",
+  "description": "dbSelect",
+  "author": {
+    "name": "Hypoxia, LLC",
+    "email": "support@hypoxia.dev",
+    "url": "https://dbselect.app"
+  },
+  "homepage": "https://dbselect.app",
+  "license": "(PolyForm-Noncommercial-1.0.0 OR LicenseRef-PolyForm-Free-Trial-1.0.0 OR LicenseRef-Hypoxia-Commercial-1.0.0) AND LicenseRef-Hypoxia-Builds-1.0.0",
+  "desktopName": "dbselect-desktop.desktop",
+  "type": "module",
+  "main": "main.mjs",
+  "scripts": {
+    "start": "electron .",
+    "build": "electron-builder --dir",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "build": {
+    "appId": "app.dbselect.desktop",
+    "copyright": "© 2026 Hypoxia, LLC. All rights reserved.",
+    "icon": "icon.png",
+    "extraMetadata": {
+      "name": "dbSelect"
+    },
+    "artifactName": "dbSelect-${version}-${os}-${arch}.${ext}",
+    "publish": null,
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.mjs",
+      "preload.cjs",
+      "icon.png"
+    ],
+    "extraResources": [
+      "THIRD-PARTY-NOTICES.txt"
+    ],
+    "linux": {
+      "icon": "linux/icons",
+      "target": [
+        {
+          "target": "deb",
+          "arch": [
+            "x64",
+            "arm64"
+          ]
+        },
+        {
+          "target": "rpm",
+          "arch": [
+            "x64",
+            "arm64"
+          ]
+        }
+      ],
+      "executableName": "dbselect-desktop",
+      "syncDesktopName": true,
+      "category": "Development",
+      "synopsis": "A database client",
+      "description": "dbSelect, a database client for PostgreSQL, MySQL, MariaDB, SQLite, SQL Server, Oracle, and more, with an MCP server for AI clients.",
+      "maintainer": "Hypoxia, LLC <support@hypoxia.dev>",
+      "vendor": "Hypoxia, LLC",
+      "extraResources": [
+        {
+          "from": "bin/linux-${arch}",
+          "to": ".",
+          "filter": [
+            "dbselect"
+          ]
+        }
+      ]
+    },
+    "deb": {
+      "packageName": "dbselect",
+      "afterInstall": "linux/after-install.tpl",
+      "afterRemove": "linux/after-remove.tpl",
+      "fpm": [
+        "linux/dbselect=/usr/bin/dbselect",
+        "linux/dbselect.asc=/opt/dbSelect/resources/dbselect.asc",
+        "linux/dbselect.sources=/opt/dbSelect/resources/dbselect.sources",
+        "linux/copyright=/usr/share/doc/dbselect/copyright"
+      ]
+    },
+    "rpm": {
+      "packageName": "dbselect",
+      "afterInstall": "linux/after-install.tpl",
+      "afterRemove": "linux/after-remove.tpl",
+      "fpm": [
+        "linux/dbselect=/usr/bin/dbselect",
+        "linux/dbselect.repo=/opt/dbSelect/resources/dbselect.repo"
+      ]
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64",
+            "arm64"
+          ]
+        }
+      ],
+      "extraResources": [
+        {
+          "from": "bin/win-${arch}",
+          "to": ".",
+          "filter": [
+            "dbselect.exe"
+          ]
+        }
+      ],
+      "signtoolOptions": {
+        "signingHashAlgorithms": [
+          "sha256"
+        ]
+      }
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "buildUniversalInstaller": false,
+      "differentialPackage": false
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
+      ],
+      "category": "public.app-category.developer-tools",
+      "hardenedRuntime": true,
+      "extraResources": [
+        {
+          "from": "bin/mac-${arch}",
+          "to": ".",
+          "filter": [
+            "dbselect"
+          ]
+        }
+      ]
+    },
+    "toolsets": {
+      "winCodeSign": "1.1.0"
+    }
+  },
+  "devDependencies": {
+    "@anthropic-ai/mcpb": "^2.1.2",
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0",
+    "prettier": "^3.10.2"
+  },
+  "allowScripts": {
+    "electron-winstaller": false,
+    "electron@45.7.0": true
+  }
+}

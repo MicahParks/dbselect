@@ -1,0 +1,159 @@
+dbSelect connects to Firebird over its own wire protocol, with no Firebird client library to install. Firebird has no schemas before version 6: dbSelect files your own objects under `PUBLIC` and Firebird's under `SYSTEM`, the names Firebird 6 uses, and your SQL names neither.
+
+## Versions
+
+dbSelect is tested against Firebird 5.0.
+
+## Connecting
+
+Pick **Firebird** on the connection form, then fill in the fields as for any server ([Connecting](/docs/connecting)).
+
+| Field                      | On Firebird                                                                                                                                                        |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Port**                   | `3050` by default.                                                                                                                                                 |
+| **Database path or alias** | The database as the server knows it: its file's path on the server, such as `/var/lib/firebird/data/employee.fdb`, or an alias from the server's `databases.conf`. |
+| **Wire encryption**        | Firebird's own encryption, described below.                                                                                                                        |
+
+You can paste a `firebird://` URL instead, with the path or alias after the slash. `wire_crypt`, `role`, `charset`, and the driver's other options go in its query:
+
+```sh
+firebird://reader:secret@db.internal:3050/var/lib/firebird/data/employee.fdb?role=REPORTS
+```
+
+Firebird has no TLS. **Wire encryption** is Firebird's own encryption of the connection, keyed by the login, with no certificate to verify:
+
+| Wire encryption | What it does                                   |
+| --------------- | ---------------------------------------------- |
+| `enabled`       | The default. Encrypts if the server offers it. |
+| `required`      | Refuses a connection that isn't encrypted.     |
+| `disabled`      | Encrypts nothing.                              |
+
+**Read-only** is off for Firebird, which holds a transaction read-only, never a session. For a connection nobody can write through, use a user without write privileges.
+
+## In the SQL editor
+
+A statement ends at a semicolon, except inside a PSQL module, which keeps its own semicolons. A module runs from its `AS` to the `END` that closes it. These are modules:
+
+- a procedure, function, trigger, or package in a `CREATE` or `ALTER`
+- the same in a `RECREATE` or `CREATE OR ALTER`
+- an `EXECUTE BLOCK`
+
+isql's `SET TERM` works too. It sets the terminator for the statements after it, and runs nothing itself.
+
+```sql
+CREATE OR ALTER PROCEDURE touch (p_id INTEGER) AS
+  DECLARE now_at TIMESTAMP;
+BEGIN
+  now_at = CURRENT_TIMESTAMP;
+  UPDATE items SET updated_at = :now_at WHERE id = :p_id;
+END;
+SELECT * FROM items WHERE id = 7;
+```
+
+There's no formatter for Firebird's SQL, so **Format** is off.
+
+### Transactions
+
+Each statement commits as it runs, unless you begin a transaction with `SET TRANSACTION`, Firebird's own way. The transaction holds what you do until `COMMIT`, `ROLLBACK`, or the toolbar's **Commit** and **Rollback**. Closing the tab rolls back what you didn't commit.
+
+`SET TRANSACTION` accepts these options:
+
+| Option                                                      | Default      | Limit                              |
+| ----------------------------------------------------------- | ------------ | ---------------------------------- |
+| `READ WRITE` or `READ ONLY`                                 | `READ WRITE` | `READ ONLY` needs `READ COMMITTED` |
+| `WAIT` or `NO WAIT`                                         | `WAIT`       | `NO WAIT` needs `READ COMMITTED`   |
+| `SNAPSHOT`, `SNAPSHOT TABLE STABILITY`, or `READ COMMITTED` | `SNAPSHOT`   |                                    |
+
+It refuses its other options, such as `LOCK TIMEOUT`. `SAVEPOINT` and `ROLLBACK TO SAVEPOINT` work inside it. Cancelling a statement stops it and keeps the connection and its transaction.
+
+### Plans
+
+| Choice              | On Firebird                                                                                                                                                             |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Explain**         | Firebird's explained plan as a tree, from `MON$EXPLAINED_PLAN`: each step, the table or index it reads with its alias, and how. Firebird reports no estimates or costs. |
+| **Explain analyze** | Runs the statement in a transaction it rolls back, or after a savepoint inside yours, and reports how long it took and the rows it returned.                            |
+| **Raw plan**        | Firebird's explained plan as text.                                                                                                                                      |
+
+## Tables and editing
+
+An edit finds its row by the primary key, or else by a unique key or active unique index over columns that can't be NULL. An index over an expression or a condition doesn't count.
+
+A table with neither accepts new rows, but none is changed or deleted: Firebird's own row key, `RDB$DB_KEY`, lasts only a transaction.
+
+### Structure changes
+
+Structure changes apply in one transaction, so a change Firebird refuses takes back the ones before it too.
+
+- You can add, drop, rename, and change a column. A change in place covers its type, its NULL, and its default.
+- Firebird can't rename a table, so the **Structure** tab has no **Rename table…**.
+
+Firebird makes an index or a key, and drops a table, when the transaction commits, and only if nothing else holds the table:
+
+- A query tab's transaction that wrote to the table holds it until the transaction ends.
+- For a drop, a query tab that read the table holds it until the tab closes, since Firebird keeps the tab's statements compiled.
+
+While a tab holds the table, the change is refused at once, and stays pending. Apply it again once the tab lets the table go.
+
+### Delete rows that reference each other
+
+Deleting rows that other rows reference [offers to delete those too](/docs/tables#delete-rows-that-other-rows-reference). Firebird checks a foreign key at each row, not at the end of the statement.
+
+So when a table's rows reference each other, such as through a manager column, they're deleted a level at a time, the deepest first. A row that names itself goes with it.
+
+Rows that reference each other in a circle, such as two employees who each name the other as manager, are named and nothing changes. Clear one of their references first.
+
+### Values
+
+Values are shown as Firebird writes them:
+
+| Type                                              | Shown as                                                               |
+| ------------------------------------------------- | ---------------------------------------------------------------------- |
+| `NUMERIC`, `DECIMAL`                              | every digit of the column's scale, such as `12.30`                     |
+| `INT128`, `DECFLOAT`                              | Firebird's own text                                                    |
+| `FLOAT`, `DOUBLE PRECISION`                       | the fewest digits that read back as the same value                     |
+| `TIME`, `TIMESTAMP`                               | to the ten-thousandth of a second, such as `2024-01-15 10:30:00.0000`  |
+| `TIME WITH TIME ZONE`, `TIMESTAMP WITH TIME ZONE` | with its region or its offset, such as `Europe/Berlin` or `-05:00`     |
+| `BOOLEAN`                                         | `TRUE` or `FALSE`                                                      |
+| `CHARACTER SET OCTETS`, binary BLOB               | `\x` and hex, and read back the same way ([Bytes](/docs/tables#bytes)) |
+
+A key of bytes, such as the `CHAR(16) CHARACTER SET OCTETS` that `GEN_UUID()` fills, finds its row like any other key. Reading and matching the hex needs `HEX_DECODE` and `HEX_ENCODE`, from Firebird 4.
+
+Firebird keeps no count of a table's rows, so every count is exact. It reports no sizes either.
+
+### The sidebar
+
+The sidebar lists:
+
+- tables, views, global temporary tables, and external tables
+- sequences
+- standalone procedures and functions
+
+An identity column's generator belongs to its column and isn't listed. A package's routines aren't listed yet. Names created without quotes are upper case, as Firebird keeps them.
+
+## Server
+
+**Server activity**, in the connection menu under the connection's name at the top left, lists the database's attachments from `MON$ATTACHMENTS`, with each one's running statement.
+
+A login sees only its own, unless it may monitor them all: the database's owner, `SYSDBA`, and a role with `MONITOR_ANY_ATTACHMENT`. **Cancel** stops an attachment's running statement, and **Terminate** ends the attachment, rolling back its transactions.
+
+**Switch database** isn't offered, since Firebird lists no database its server holds.
+
+## AI clients
+
+**Read-only** AI access runs each statement in a read-only transaction, which Firebird enforces. Firebird refuses a write and DDL. It also refuses a write through an autonomous transaction, `EXECUTE STATEMENT`, or a selected procedure.
+
+Three things still change the database inside one, since each writes outside that transaction:
+
+- a sequence's `NEXT VALUE FOR` and `GEN_ID`
+- `ALTER SEQUENCE … RESTART`
+- `RDB$PROFILER`, which writes its tables
+
+A login with the system privilege `MONITOR_ANY_ATTACHMENT` can end other attachments, so the bar at the top of the workspace marks it **AI read-only: privileged login** ([What read-only means](/docs/ai-clients#what-read-only-means)).
+
+When that matters, give AI clients a user that can't write. **Read-only login for AI clients…**, in the connection menu, writes the script that makes one.
+
+## Capabilities
+
+What dbSelect does on Firebird, with a note where support is partial or differs. [Capabilities](/docs/capabilities) shows every database side by side.
+
+<CapabilityTable only="firebird" />

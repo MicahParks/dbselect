@@ -1,0 +1,11 @@
+[Flatpak Ref]
+Name=app.dbselect.dbSelect
+Branch=stable
+Title=dbSelect
+Url=https://dl.dbselect.app/flatpak/
+SuggestRemoteName=dbselect
+Homepage=https://dbselect.app
+Comment=Database client with an MCP server
+IsRuntime=false
+RuntimeRepo=https://dl.flathub.org/repo/flathub.flatpakrepo
+GPGKey={{gpgKey}}

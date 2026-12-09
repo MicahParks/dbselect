@@ -1,0 +1,73 @@
+edition = "2024";
+
+package dbselect.v1;
+
+import "dbselect/v1/chart.proto";
+import "dbselect/v1/result.proto";
+
+// ChartService keeps charts: the ones saved in the config file, and the ones in memory that a screen or an AI client
+// made.
+service ChartService {
+  // ListCharts returns every chart, the unsaved first with the newest leading. It does not count as use of a
+  // browser's session, so a screen may poll it.
+  rpc ListCharts(ListChartsRequest) returns (ListChartsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc GetChart(GetChartRequest) returns (GetChartResponse);
+  rpc CreateChart(CreateChartRequest) returns (CreateChartResponse);
+  // UpdateChart replaces the chart with the same id. An unsaved chart may become saved, never the reverse.
+  rpc UpdateChart(UpdateChartRequest) returns (UpdateChartResponse);
+  rpc DeleteChart(DeleteChartRequest) returns (DeleteChartResponse);
+  // RunChart runs the chart's statement as a read-only query, on an open connection to the chart's saved
+  // connection, and returns the rows to draw.
+  rpc RunChart(RunChartRequest) returns (RunChartResponse);
+}
+
+message ListChartsRequest {}
+
+message ListChartsResponse {
+  repeated Chart charts = 1;
+}
+
+message GetChartRequest {
+  string id = 1;
+}
+
+message GetChartResponse {
+  Chart chart = 1;
+}
+
+message CreateChartRequest {
+  Chart chart = 1;
+}
+
+message CreateChartResponse {
+  Chart chart = 1;
+}
+
+message UpdateChartRequest {
+  Chart chart = 1;
+}
+
+message UpdateChartResponse {
+  Chart chart = 1;
+}
+
+message DeleteChartRequest {
+  string id = 1;
+}
+
+message DeleteChartResponse {}
+
+message RunChartRequest {
+  string id = 1;
+  string connection_id = 2;
+}
+
+message RunChartResponse {
+  ResultSet result = 1;
+  // row_count is every row the statement produced, including rows dropped past the server's cap.
+  uint64 row_count = 2;
+  bool truncated = 3;
+  uint64 duration_ms = 4;
+}

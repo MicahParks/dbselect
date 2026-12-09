@@ -1,0 +1,17 @@
+/.dev/
+.playwright-cli/
+node_modules/
+/bin/
+/internal/webui/dist/*
+!/internal/webui/dist/.gitkeep
+/frontend/build/
+/frontend/.vite/
+/frontend/.react-router/
+/e2e/test-results/
+/e2e/playwright-report/
+/desktop/dist/
+/desktop/bin/
+/desktop/icon.png
+/desktop/linux/icons/
+/desktop/THIRD-PARTY-NOTICES.txt
+/.env

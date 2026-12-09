@@ -1,0 +1,53 @@
+# The macOS desktop app, built, signed, and notarized on Codemagic's Mac. Started by hand in
+# Codemagic's web UI. The groups are set in Codemagic's settings:
+#   pro_registries: FONTAWESOME_NPM_TOKEN, WEBAWESOME_NPM_TOKEN (secret), the Pro npm registries' tokens.
+#   release: LICENSE_PUBLIC_KEY, the public half of the site's production signing seed, and RELEASE_PUBLIC_KEY, the
+#     public half of the production release key.
+#   apple_signing: CSC_LINK (a Developer ID Application certificate's .p12, base64) and CSC_KEY_PASSWORD;
+#     APPLE_API_KEY_BASE64 (an App Store Connect API key's .p8, base64), APPLE_API_KEY_ID, APPLE_API_ISSUER.
+workflows:
+  macos:
+    name: macOS desktop app
+    instance_type: mac_mini_m2
+    max_build_duration: 120
+    environment:
+      groups:
+        - pro_registries
+        - release
+        - apple_signing
+    cache:
+      cache_paths:
+        - $HOME/.npm/_cacache
+        - $HOME/go/pkg/mod/cache/download
+    scripts:
+      - name: Tools
+        script: |
+          set -eo pipefail
+          version=$(curl -fsSL 'https://go.dev/VERSION?m=text' | head -1)
+          mkdir -p "$HOME/sdk"
+          curl -fsSL "https://go.dev/dl/$version.darwin-arm64.tar.gz" | tar -xz -C "$HOME/sdk"
+          ln -sf "$HOME/sdk/go/bin/go" "$(brew --prefix)/bin/go"
+          HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 brew install just
+          go version
+      - name: The Pro registries
+        script: |
+          cat >> ~/.npmrc <<EOF
+          @fortawesome:registry=https://npm.fontawesome.com/
+          //npm.fontawesome.com/:_authToken=$FONTAWESOME_NPM_TOKEN
+          //npm.cloudsmith.io/fortawesome/webawesome-pro/:_authToken=$WEBAWESOME_NPM_TOKEN
+          EOF
+      - name: Install
+        script: |
+          (cd frontend && npm ci --prefer-offline --no-audit --no-fund) & frontend=$!
+          (cd desktop && npm ci --prefer-offline --no-audit --no-fund) & desktop=$!
+          (cd e2e && npm ci --prefer-offline --no-audit --no-fund && npx playwright install chromium) & e2e=$!
+          wait "$frontend" && wait "$desktop" && wait "$e2e"
+      - name: Notarization key
+        script: |
+          echo "$APPLE_API_KEY_BASE64" | base64 --decode > "$HOME/apple-api-key.p8"
+          echo "APPLE_API_KEY=$HOME/apple-api-key.p8" >> "$CM_ENV"
+      - name: Package
+        script: just license_public_key="$LICENSE_PUBLIC_KEY" release_public_key="$RELEASE_PUBLIC_KEY" site=https://dbselect.app/api package-mac
+    artifacts:
+      - desktop/dist/*.dmg
+      - desktop/dist/*.zip

@@ -1,0 +1,389 @@
+package engine
+
+import (
+	"fmt"
+	"regexp"
+	"slices"
+	"strings"
+
+	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
+)
+
+var constraintWords = map[dbselectv1.ConstraintKind]string{
+	dbselectv1.ConstraintKind_CONSTRAINT_KIND_PRIMARY_KEY: "primary key",
+	dbselectv1.ConstraintKind_CONSTRAINT_KIND_UNIQUE:      "unique key",
+	dbselectv1.ConstraintKind_CONSTRAINT_KIND_FOREIGN_KEY: "foreign key",
+	dbselectv1.ConstraintKind_CONSTRAINT_KIND_CHECK:       "check",
+	dbselectv1.ConstraintKind_CONSTRAINT_KIND_EXCLUSION:   "exclusion constraint",
+}
+
+var constraintIDs = map[dbselectv1.ConstraintKind]string{
+	dbselectv1.ConstraintKind_CONSTRAINT_KIND_PRIMARY_KEY: "key",
+	dbselectv1.ConstraintKind_CONSTRAINT_KIND_UNIQUE:      "key",
+	dbselectv1.ConstraintKind_CONSTRAINT_KIND_FOREIGN_KEY: "foreign-key",
+	dbselectv1.ConstraintKind_CONSTRAINT_KIND_CHECK:       "check",
+	dbselectv1.ConstraintKind_CONSTRAINT_KIND_EXCLUSION:   "exclusion",
+}
+
+func constraintID(c *dbselectv1.Constraint) string {
+	return constraintIDs[c.GetKind()] + ":" + c.GetName()
+}
+
+func constraintPart(c *dbselectv1.Constraint) string {
+	return constraintWords[c.GetKind()] + " " + c.GetName()
+}
+
+// checkOf is a check's condition: its own where the engine reads it, else its definition's.
+func checkOf(c *dbselectv1.Constraint) string {
+	if c.GetCheck() != "" {
+		return c.GetCheck()
+	}
+	condition := strings.TrimSpace(c.GetDefinition())
+	if inner, ok := strings.CutPrefix(condition, "CHECK ("); ok && strings.HasSuffix(inner, ")") {
+		return strings.TrimSuffix(inner, ")")
+	}
+	return condition
+}
+
+// onDeleteOf is a foreign key's action, NO ACTION where it names none.
+func onDeleteOf(c *dbselectv1.Constraint) string {
+	if action := strings.ToUpper(collapse(c.GetOnDelete())); action != "" {
+		return action
+	}
+	return "NO ACTION"
+}
+
+// constraintKey is what a constraint is, by which a compare matches it: its kind, its columns, a foreign key's
+// table, columns, and action, and a check's condition.
+func (k *comparer) constraintKey(c *dbselectv1.Constraint, source bool) string {
+	key := c.GetKind().String() + "\x00" + strings.Join(c.GetColumns(), "\x00")
+	switch c.GetKind() {
+	case dbselectv1.ConstraintKind_CONSTRAINT_KIND_FOREIGN_KEY:
+		schema := k.to
+		if source {
+			schema = k.from
+		}
+		referenced := c.GetReferencedSchema()
+		if referenced == schema {
+			referenced = ""
+		}
+		key += "\x00" + referenced + "\x00" + c.GetReferencedTable() + "\x00" + strings.Join(c.GetReferencedColumns(), "\x00") + "\x00" + onDeleteOf(c)
+	case dbselectv1.ConstraintKind_CONSTRAINT_KIND_CHECK:
+		key += "\x00" + k.read(checkOf(c), source)
+	case dbselectv1.ConstraintKind_CONSTRAINT_KIND_EXCLUSION:
+		key += "\x00" + k.read(c.GetDefinition(), source)
+	}
+	return key
+}
+
+// constraintSpec is the source's constraint as the target adds it, named name unless the database chose it.
+func (k *comparer) constraintSpec(c *dbselectv1.Constraint, name string) *dbselectv1.ConstraintSpec {
+	if k.generated(name) {
+		name = ""
+	}
+	spec := dbselectv1.ConstraintSpec_builder{Name: new(name), Kind: c.GetKind().Enum(), Columns: c.GetColumns()}.Build()
+	switch c.GetKind() {
+	case dbselectv1.ConstraintKind_CONSTRAINT_KIND_FOREIGN_KEY:
+		referenced := c.GetReferencedSchema()
+		if referenced == "" || referenced == k.from {
+			referenced = k.to
+		}
+		action := onDeleteOf(c)
+		if action == "NO ACTION" {
+			action = ""
+		}
+		spec.SetReferencedSchema(referenced)
+		spec.SetReferencedTable(c.GetReferencedTable())
+		spec.SetReferencedColumns(c.GetReferencedColumns())
+		spec.SetOnDelete(action)
+	case dbselectv1.ConstraintKind_CONSTRAINT_KIND_CHECK:
+		spec.SetCheck(k.write(checkOf(c)))
+	}
+	return spec
+}
+
+func dropConstraint(c *dbselectv1.Constraint) *dbselectv1.TableChange {
+	return dbselectv1.TableChange_builder{DropConstraint: dbselectv1.DropConstraint_builder{Name: new(c.GetName()), Kind: c.GetKind().Enum()}.Build()}.Build()
+}
+
+// matched pairs what two lists hold alike by key, then what is left by name: pairs are of an index into each, and
+// the rest are each list's own, in order.
+func matched[T any](source, target []T, key func(T, bool) string, name func(T) string) (same, renamed, changed [][2]int, added, dropped []int) {
+	used := make([]bool, len(target))
+	paired := make([]bool, len(source))
+	for i, s := range source {
+		for j, t := range target {
+			if !used[j] && key(s, true) == key(t, false) {
+				used[j], paired[i] = true, true
+				if name(s) == name(t) {
+					same = append(same, [2]int{i, j})
+				} else {
+					renamed = append(renamed, [2]int{i, j})
+				}
+				break
+			}
+		}
+	}
+	for i, s := range source {
+		if paired[i] {
+			continue
+		}
+		for j, t := range target {
+			if !used[j] && name(s) == name(t) {
+				used[j], paired[i] = true, true
+				changed = append(changed, [2]int{i, j})
+				break
+			}
+		}
+		if !paired[i] {
+			added = append(added, i)
+		}
+	}
+	for j := range target {
+		if !used[j] {
+			dropped = append(dropped, j)
+		}
+	}
+	return same, renamed, changed, added, dropped
+}
+
+// constraints are the keys, checks, and foreign keys of a table both schemas have, matched by what they are.
+func (k *comparer) constraints(s, t *dbselectv1.RelationDetails) {
+	table, kind := s.GetName(), dbselectv1.SchemaObjectKind_SCHEMA_OBJECT_KIND_TABLE
+	id := objectID(s) + "/"
+	add := func(c *dbselectv1.Constraint, name string) *dbselectv1.TableChange {
+		return dbselectv1.TableChange_builder{AddConstraint: k.constraintSpec(c, name)}.Build()
+	}
+	exclusion := func(c *dbselectv1.Constraint) bool {
+		return c.GetKind() == dbselectv1.ConstraintKind_CONSTRAINT_KIND_EXCLUSION
+	}
+	sc, tc := s.GetConstraints(), t.GetConstraints()
+	named := func(c *dbselectv1.Constraint) string { return c.GetKind().String() + "\x00" + c.GetName() }
+	_, renamed, changed, added, dropped := matched(sc, tc, k.constraintKey, named)
+	for _, p := range renamed {
+		from, to := tc[p[1]], sc[p[0]]
+		if k.generated(to.GetName()) {
+			continue
+		}
+		k.add(difference{kind: kind, object: table, id: id + constraintIDs[to.GetKind()] + ":" + from.GetName() + ">" + to.GetName(),
+			part: constraintPart(to), action: dbselectv1.DifferenceAction_DIFFERENCE_ACTION_RENAME, source: to.GetName(), target: from.GetName(),
+			change: alterTable(table, dbselectv1.TableChange_builder{RenameConstraint: dbselectv1.RenameObject_builder{
+				Name: new(from.GetName()), NewName: new(to.GetName()),
+			}.Build()}.Build())})
+	}
+	for _, p := range changed {
+		c, old := sc[p[0]], tc[p[1]]
+		d := difference{kind: kind, object: table, id: id + constraintID(c), part: constraintPart(c),
+			action: dbselectv1.DifferenceAction_DIFFERENCE_ACTION_CHANGE, source: c.GetDefinition(), target: old.GetDefinition()}
+		if exclusion(c) || exclusion(old) {
+			d.reason, d.phase = byHandExclusion, phaseKeys
+		} else {
+			d.change = alterTable(table, dropConstraint(old), add(c, c.GetName()))
+		}
+		k.add(d)
+	}
+	for _, i := range added {
+		c := sc[i]
+		d := difference{kind: kind, object: table, id: id + constraintID(c), part: constraintPart(c),
+			action: dbselectv1.DifferenceAction_DIFFERENCE_ACTION_ADD, source: c.GetDefinition()}
+		if exclusion(c) {
+			d.reason, d.phase = byHandExclusion, phaseKeys
+		} else {
+			d.change = alterTable(table, add(c, c.GetName()))
+		}
+		k.add(d)
+	}
+	for _, j := range dropped {
+		c := tc[j]
+		k.add(difference{kind: kind, object: table, id: id + constraintID(c), part: constraintPart(c),
+			action: dbselectv1.DifferenceAction_DIFFERENCE_ACTION_DROP, target: c.GetDefinition(), destructive: true,
+			change: alterTable(table, dropConstraint(c))})
+	}
+}
+
+// indexes are a table's indexes but those behind its keys: the primary key's, one a key names, and a unique
+// index of a unique key's columns.
+func (k *comparer) indexes(r *dbselectv1.RelationDetails) []*dbselectv1.Index {
+	keyNames := map[string]bool{}
+	var keyColumns []string
+	for _, c := range r.GetConstraints() {
+		switch c.GetKind() {
+		case dbselectv1.ConstraintKind_CONSTRAINT_KIND_PRIMARY_KEY, dbselectv1.ConstraintKind_CONSTRAINT_KIND_UNIQUE:
+			keyNames[c.GetName()] = true
+			keyColumns = append(keyColumns, strings.Join(c.GetColumns(), "\x00"))
+		}
+	}
+	var out []*dbselectv1.Index
+	for _, i := range r.GetIndexes() {
+		columns := make([]string, len(i.GetColumns()))
+		for n, c := range i.GetColumns() {
+			columns[n] = unquoted(c)
+		}
+		if i.GetPrimary() || keyNames[i.GetName()] || i.GetUnique() && slices.Contains(keyColumns, strings.Join(columns, "\x00")) {
+			continue
+		}
+		out = append(out, i)
+	}
+	return out
+}
+
+// unquoted is a name without the one pair of quotes around it, in any engine's way.
+func unquoted(name string) string {
+	for _, q := range [][2]string{{`"`, `"`}, {"`", "`"}, {"[", "]"}} {
+		if len(name) >= 2 && strings.HasPrefix(name, q[0]) && strings.HasSuffix(name, q[1]) {
+			return strings.ReplaceAll(name[1:len(name)-1], q[1]+q[1], q[1])
+		}
+	}
+	return name
+}
+
+var whereClause = regexp.MustCompile(`(?i)\sWHERE\s`)
+
+// predicate is a partial index's condition, from its definition: empty for an index of every row.
+func predicate(i *dbselectv1.Index) string {
+	found := whereClause.FindAllStringIndex(i.GetDefinition(), -1)
+	if len(found) == 0 {
+		return ""
+	}
+	return i.GetDefinition()[found[len(found)-1][1]:]
+}
+
+func (k *comparer) indexKey(i *dbselectv1.Index, source bool) string {
+	parts := make([]string, len(i.GetColumns()))
+	for n, c := range i.GetColumns() {
+		parts[n] = k.read(unquoted(c), source)
+	}
+	return fmt.Sprint(i.GetUnique()) + "\x00" + strings.ToLower(i.GetMethod()) + "\x00" + strings.Join(parts, "\x00") + "\x00" + k.read(predicate(i), source)
+}
+
+// indexSpec is an index as the editor makes it, or nil for one it cannot: on an expression, partial, or of a
+// method other than the engine's default.
+func (k *comparer) indexSpec(r *dbselectv1.RelationDetails, i *dbselectv1.Index) *dbselectv1.IndexSpec {
+	if method := i.GetMethod(); method != "" && !strings.EqualFold(method, k.c.IndexMethod) || predicate(i) != "" {
+		return nil
+	}
+	columns := make([]string, len(i.GetColumns()))
+	for n, c := range i.GetColumns() {
+		columns[n] = unquoted(c)
+		if !slices.ContainsFunc(r.GetColumns(), func(rc *dbselectv1.ColumnDetails) bool { return rc.GetName() == columns[n] }) {
+			return nil
+		}
+	}
+	return dbselectv1.IndexSpec_builder{Name: new(i.GetName()), Columns: columns, Unique: new(i.GetUnique())}.Build()
+}
+
+// indexDifferences are the indexes of a table both schemas have, matched by what they are.
+func (k *comparer) indexDifferences(s, t *dbselectv1.RelationDetails) {
+	table, kind := s.GetName(), dbselectv1.SchemaObjectKind_SCHEMA_OBJECT_KIND_TABLE
+	id := objectID(s) + "/index:"
+	si, ti := k.indexes(s), k.indexes(t)
+	addIndex := func(i *dbselectv1.Index) *dbselectv1.TableChange {
+		spec := k.indexSpec(s, i)
+		if spec == nil {
+			return nil
+		}
+		return dbselectv1.TableChange_builder{AddIndex: spec}.Build()
+	}
+	drop := func(i *dbselectv1.Index) *dbselectv1.TableChange {
+		return dbselectv1.TableChange_builder{DropIndex: new(i.GetName())}.Build()
+	}
+	_, renamed, changed, added, dropped := matched(si, ti, k.indexKey, (*dbselectv1.Index).GetName)
+	for _, p := range renamed {
+		from, to := ti[p[1]], si[p[0]]
+		k.add(difference{kind: kind, object: table, id: id + from.GetName() + ">" + to.GetName(), part: "index " + to.GetName(),
+			action: dbselectv1.DifferenceAction_DIFFERENCE_ACTION_RENAME, source: to.GetName(), target: from.GetName(),
+			change: alterTable(table, dbselectv1.TableChange_builder{RenameIndex: dbselectv1.RenameObject_builder{
+				Name: new(from.GetName()), NewName: new(to.GetName()),
+			}.Build()}.Build())})
+	}
+	for _, p := range changed {
+		i, old := si[p[0]], ti[p[1]]
+		d := difference{kind: kind, object: table, id: id + i.GetName(), part: "index " + i.GetName(),
+			action: dbselectv1.DifferenceAction_DIFFERENCE_ACTION_CHANGE, source: i.GetDefinition(), target: old.GetDefinition()}
+		if add := addIndex(i); add != nil {
+			d.change = alterTable(table, drop(old), add)
+		} else {
+			d.reason, d.phase = byHandIndex, phaseKeys
+		}
+		k.add(d)
+	}
+	for _, n := range added {
+		i := si[n]
+		d := difference{kind: kind, object: table, id: id + i.GetName(), part: "index " + i.GetName(),
+			action: dbselectv1.DifferenceAction_DIFFERENCE_ACTION_ADD, source: i.GetDefinition()}
+		if add := addIndex(i); add != nil {
+			d.change = alterTable(table, add)
+		} else {
+			d.reason, d.phase = byHandIndex, phaseKeys
+		}
+		k.add(d)
+	}
+	for _, n := range dropped {
+		i := ti[n]
+		k.add(difference{kind: kind, object: table, id: id + i.GetName(), part: "index " + i.GetName(),
+			action: dbselectv1.DifferenceAction_DIFFERENCE_ACTION_DROP, target: i.GetDefinition(), destructive: true,
+			change: alterTable(table, drop(i))})
+	}
+}
+
+// addTrigger is the changes that make the source's trigger in the target: disabled after, where it is.
+func (k *comparer) addTrigger(t *dbselectv1.Trigger) []*dbselectv1.TableChange {
+	changes := []*dbselectv1.TableChange{dbselectv1.TableChange_builder{AddTrigger: new(k.write(t.GetDefinition()))}.Build()}
+	if !t.GetEnabled() {
+		changes = append(changes, enableTrigger(t.GetName(), false))
+	}
+	return changes
+}
+
+func enableTrigger(name string, enabled bool) *dbselectv1.TableChange {
+	return dbselectv1.TableChange_builder{SetTriggerEnabled: dbselectv1.TriggerEnabled_builder{Name: new(name), Enabled: new(enabled)}.Build()}.Build()
+}
+
+func enabledText(t *dbselectv1.Trigger) string {
+	if t.GetEnabled() {
+		return "enabled"
+	}
+	return "disabled"
+}
+
+// triggers are a table's triggers, matched by name.
+func (k *comparer) triggers(s, t *dbselectv1.RelationDetails) {
+	table, kind := s.GetName(), dbselectv1.SchemaObjectKind_SCHEMA_OBJECT_KIND_TABLE
+	targets := map[string]*dbselectv1.Trigger{}
+	for _, tr := range t.GetTriggers() {
+		targets[tr.GetName()] = tr
+	}
+	for _, tr := range s.GetTriggers() {
+		d := difference{kind: kind, object: table, id: objectID(s) + "/trigger:" + tr.GetName(), part: "trigger " + tr.GetName(), source: tr.GetDefinition()}
+		old := targets[tr.GetName()]
+		delete(targets, tr.GetName())
+		switch {
+		case old == nil:
+			d.action = dbselectv1.DifferenceAction_DIFFERENCE_ACTION_ADD
+			d.change = alterTable(table, k.addTrigger(tr)...)
+		case k.read(tr.GetDefinition(), true) != k.read(old.GetDefinition(), false):
+			d.action, d.target = dbselectv1.DifferenceAction_DIFFERENCE_ACTION_CHANGE, old.GetDefinition()
+			changes := []*dbselectv1.TableChange{dbselectv1.TableChange_builder{ReplaceTrigger: dbselectv1.TriggerReplacement_builder{
+				Name: new(old.GetName()), Definition: new(k.write(tr.GetDefinition())),
+			}.Build()}.Build()}
+			if !tr.GetEnabled() {
+				changes = append(changes, enableTrigger(tr.GetName(), false))
+			}
+			d.change = alterTable(table, changes...)
+		case tr.GetEnabled() != old.GetEnabled():
+			d.action, d.source, d.target = dbselectv1.DifferenceAction_DIFFERENCE_ACTION_CHANGE, enabledText(tr), enabledText(old)
+			d.change = alterTable(table, enableTrigger(tr.GetName(), tr.GetEnabled()))
+		default:
+			continue
+		}
+		k.add(d)
+	}
+	for _, tr := range t.GetTriggers() {
+		if _, ok := targets[tr.GetName()]; !ok {
+			continue
+		}
+		k.add(difference{kind: kind, object: table, id: objectID(s) + "/trigger:" + tr.GetName(), part: "trigger " + tr.GetName(),
+			action: dbselectv1.DifferenceAction_DIFFERENCE_ACTION_DROP, target: tr.GetDefinition(), destructive: true,
+			change: alterTable(table, dbselectv1.TableChange_builder{DropTrigger: new(tr.GetName())}.Build())})
+	}
+}

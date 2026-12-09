@@ -1,0 +1,156 @@
+edition = "2024";
+
+package dbselect.v1;
+
+import "dbselect/report/v1/report_service.proto";
+import "google/protobuf/timestamp.proto";
+
+// ReportingService is crash reports, usage analytics, the update check, and support messages: the choice, what
+// waits to be sent, what went, and the crashes kept on this machine. Only the binary sends, to the build's site URL.
+service ReportingService {
+  // GetReporting returns the choice, the outbox, what was sent, and the local crashes (AIP-131).
+  rpc GetReporting(GetReportingRequest) returns (GetReportingResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // ChooseReporting saves the three switches and marks the screen answered: its Continue, and Settings' switches
+  // (AIP-136). A switch turned off deletes its kind's queue, or the kept list of versions.
+  rpc ChooseReporting(ChooseReportingRequest) returns (ChooseReportingResponse);
+  // ResetInstallId replaces the install ID while analytics are on (AIP-136).
+  rpc ResetInstallId(ResetInstallIdRequest) returns (ResetInstallIdResponse);
+  // SendSupportMessage queues a bug report or a feature request; validate_only previews it (AIP-136).
+  rpc SendSupportMessage(SendSupportMessageRequest) returns (SendSupportMessageResponse);
+  // DeleteOutboxItem deletes one item waiting to be sent (AIP-135).
+  rpc DeleteOutboxItem(DeleteOutboxItemRequest) returns (DeleteOutboxItemResponse);
+  // RetryOutbox sends what waits now, its backoff reset: Try again now (AIP-136).
+  rpc RetryOutbox(RetryOutboxRequest) returns (RetryOutboxResponse);
+  // DismissCrash stops a local crash's callout (AIP-136).
+  rpc DismissCrash(DismissCrashRequest) returns (DismissCrashResponse);
+  // CountUsage counts what only the window sees: a chart drawn, an export (AIP-136).
+  rpc CountUsage(CountUsageRequest) returns (CountUsageResponse);
+}
+
+// Reporting is the reporting screen's choice and what it reports.
+message Reporting {
+  bool crash_reports = 1;
+  bool usage_analytics = 2;
+  // update_check downloads the list of versions from the site once a day.
+  bool update_check = 3;
+  // install_id is empty while analytics are off.
+  string install_id = 4;
+  // dir is the reports folder.
+  string dir = 5;
+  // sends is false in a build with no site URL, which sends nothing.
+  bool sends = 6;
+  // chosen_time is 00:00 UTC on the day the screen was answered; unset, it is unanswered and nothing is counted or
+  // sent.
+  google.protobuf.Timestamp chosen_time = 7;
+}
+
+// OutboxState is where an outbox item is. Its value names are kept on disk, in the outbox's files: never renamed.
+enum OutboxState {
+  OUTBOX_STATE_UNSPECIFIED = 0;
+  OUTBOX_STATE_QUEUED = 1;
+  OUTBOX_STATE_SENT = 2;
+  // The site refused it, in refusal's words: never sent again.
+  OUTBOX_STATE_REFUSED = 3;
+}
+
+// OutboxItem is one report waiting to be sent, sent, or refused. Its file in the outbox is this message as JSON, so
+// its field names are kept on disk: never renamed.
+message OutboxItem {
+  // id is the file's name.
+  string id = 1;
+  // request is exactly what goes; a support message's key is added at send time.
+  oneof request {
+    dbselect.report.v1.CreateCrashReportRequest crash = 2;
+    dbselect.report.v1.CreateUsageReportRequest usage = 3;
+    dbselect.report.v1.CreateSupportMessageRequest support = 4;
+  }
+  // keyed is a support message sent with the license key held.
+  bool keyed = 5;
+  // identified is a key the site knew.
+  bool identified = 6;
+  OutboxState state = 7;
+  // refusal is the site's words.
+  string refusal = 8;
+  google.protobuf.Timestamp create_time = 9;
+  google.protobuf.Timestamp send_time = 10;
+}
+
+// LocalCrash is a crash kept on this machine, whatever Crash reports says.
+message LocalCrash {
+  // id is the crash report's.
+  string id = 1;
+  dbselect.report.v1.CrashReport report = 2;
+  // queued is a crash waiting in the outbox or sent.
+  bool queued = 3;
+  bool dismissed = 4;
+}
+
+message GetReportingRequest {}
+
+message GetReportingResponse {
+  Reporting reporting = 1;
+  // items are the queued oldest first, then the sent and refused newest first.
+  repeated OutboxItem items = 2;
+  // crashes are the newest first.
+  repeated LocalCrash crashes = 3;
+  // send_error is why the last send failed, while items wait.
+  string send_error = 4;
+  google.protobuf.Timestamp next_attempt_time = 5;
+}
+
+message ChooseReportingRequest {
+  bool crash_reports = 1;
+  bool usage_analytics = 2;
+  bool update_check = 3;
+}
+
+message ChooseReportingResponse {
+  Reporting reporting = 1;
+}
+
+message ResetInstallIdRequest {}
+
+message ResetInstallIdResponse {
+  Reporting reporting = 1;
+}
+
+message SendSupportMessageRequest {
+  dbselect.report.v1.SupportType type = 1;
+  string title = 2;
+  string text = 3;
+  bool include_build = 4;
+  bool include_platform = 5;
+  bool include_log = 6;
+  // crash_id is a local crash's, whose report goes whole inside the message.
+  string crash_id = 7;
+  // validate_only answers the item without queueing it (AIP-163).
+  bool validate_only = 8;
+}
+
+message SendSupportMessageResponse {
+  OutboxItem item = 1;
+}
+
+message DeleteOutboxItemRequest {
+  string id = 1;
+}
+
+message DeleteOutboxItemResponse {}
+
+message RetryOutboxRequest {}
+
+message RetryOutboxResponse {}
+
+message DismissCrashRequest {
+  string id = 1;
+}
+
+message DismissCrashResponse {}
+
+message CountUsageRequest {
+  dbselect.report.v1.Feature feature = 1;
+}
+
+message CountUsageResponse {}

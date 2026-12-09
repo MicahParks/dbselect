@@ -1,0 +1,79 @@
+dbSelect's source is available, and you choose the license you use it under. This page covers who needs to buy a license key, what a key covers, and what happens when its updates end or it's revoked.
+
+## Who needs a license
+
+dbSelect's source is available under two free PolyForm licenses, and you may use it under whichever covers you.
+
+- **[PolyForm Noncommercial 1.0.0](https://polyformproject.org/licenses/noncommercial/1.0.0)**: personal use with no commercial purpose, such as a hobby project, study, or research. It also covers use by these organizations, of any size:
+  - a charity or a school
+  - a public research, public safety, or public health organization
+  - an environmental protection organization
+  - a government institution
+- **[PolyForm Free Trial 1.0.0](https://polyformproject.org/licenses/free-trial/1.0.0)**: evaluating whether dbSelect suits a particular application, for less than 32 consecutive days.
+
+Any other use needs a license key from dbselect.app, such as your work at a business of any size, freelancing included. [Pricing](https://dbselect.app/pricing) says what a key costs. A key grants the [Hypoxia Commercial License 1.0.0](https://dbselect.app/commercial-license).
+
+The license texts govern. The repository's `LICENSES` folder has them, and the **License** dialog shows the one you choose under **The terms**.
+
+## What a license key covers
+
+A license key never expires, and includes a year of updates.
+
+- A key covers every version of dbSelect released before its update end date, one year after you buy it, for good. Renewing is buying a new key.
+- An Individual key covers the one person it names, whoever pays for it. A company may buy one for each of its people.
+- An Organization key covers the company or other legal entity it names, with its employees and contractors, but not another company in its group. It has 10 to 1,000 seats: that many people may use dbSelect at once. A person takes one seat on any number of computers, and an AI agent working for them uses theirs. Seats can be added while its updates last.
+- You may use dbSelect, and change its source code, for your own purposes. You may not redistribute it, host it for others, or build a competing product with it.
+- A key transfers only with the business that uses it.
+
+Once a key is entered, the **License** dialog shows who dbSelect is licensed to, which license it is, and the day its updates end.
+
+## Change your license
+
+Open the **License** dialog to change your license: choose the badge at the top of the screen, or **Menu** > **License**.
+
+- To switch between Noncommercial and the Free Trial, choose the other one, then **Save**.
+- To replace a key, paste another one into the dialog, then choose **Activate**.
+- To go back to a free license after a key, delete the key from the [config file](/docs/config-file#the-config-file). The dialog doesn't offer a free license while a key is held.
+
+dbSelect checks a key on your machine and asks no server about it. It keeps the key in its config file, so the next start is licensed too. A key can also arrive with an [import](/docs/settings#export-and-import), or be written into the config file by hand.
+
+## The Free Trial
+
+The Free Trial covers 31 days, starting the day you first choose it, with days counted in UTC.
+
+It runs once: choosing it again later continues the same days. When they're over, the badge reads **Free Trial ended**, and dbSelect asks for another license each time a page loads. It keeps working while you decide.
+
+## When a key's updates end
+
+A key covers every version of dbSelect released before its update end date.
+
+Run a version released on that day or later and dbSelect keeps working, with a badge such as **Updates ended Nov 19, 2027** as a reminder. Renew with a new key, or run a version released before that day. **Settings** shows the version you run and the day it was released, and so does the **License** dialog.
+
+## Stay on a covered version
+
+A package manager installs each new version, even one your key doesn't cover, unless you hold dbSelect at the version you run.
+
+| Installed with | Hold the version                     | Let it update again                           |
+| -------------- | ------------------------------------ | --------------------------------------------- |
+| apt            | `sudo apt-mark hold dbselect`        | `sudo apt-mark unhold dbselect`               |
+| dnf            | `sudo dnf versionlock add dbselect`  | `sudo dnf versionlock delete dbselect`        |
+| Flatpak        | `flatpak mask app.dbselect.dbSelect` | `flatpak mask --remove app.dbselect.dbSelect` |
+| Scoop          | `scoop hold dbselect`                | `scoop unhold dbselect`                       |
+
+dnf 5, Fedora's, has `versionlock` built in. On dnf 4, as on RHEL, install its plugin first with `sudo dnf install 'dnf-command(versionlock)'`.
+
+Homebrew can't hold a cask, so `brew upgrade` updates dbSelect with everything else. Run `brew upgrade --formula` instead, which skips casks, and upgrade other casks by name. Or install dbSelect from its `.dmg`, which nothing updates.
+
+## A revoked key
+
+A license key is revoked when its payment is refunded, disputed, or fails.
+
+A version of dbSelect released after that refuses the key. It shows the badge **License key revoked** and asks you to choose a license: a free one, or another key. Choosing a free license removes the revoked key from the config file.
+
+dbSelect keeps working either way, and still checks nothing over the network: the list of revoked keys is part of each version.
+
+## The desktop builds' license
+
+The desktop apps Hypoxia provides come only under the Hypoxia Builds License 1.0.0, on top of the license you use dbSelect under.
+
+You may install, run, and copy them, and give an unchanged copy to anyone your license lets you give copies to. You may not change them or take any part out of them. To change dbSelect, change its source code and build it yourself, with your own Font Awesome Pro and Web Awesome Pro subscriptions.

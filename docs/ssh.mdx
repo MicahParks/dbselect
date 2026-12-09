@@ -1,0 +1,98 @@
+An SSH tunnel reaches a database that only an SSH server can see. dbSelect reads your `~/.ssh/config`, so its aliases, jump hosts, and keys apply.
+
+## Reach a database through SSH
+
+Open **SSH tunnel**, under the connection form's **More options**, to reach a database that only an SSH server can see.
+
+<Shot
+  name="connect-ssh"
+  alt="The SSH tunnel fold open: SSH host, SSH port, SSH user, Jump hosts, and Sign in with set to SSH agent."
+>
+  The **SSH tunnel** fold, under **More options**.
+</Shot>
+
+1. In the connection form, open **More options**, then **SSH tunnel**.
+2. Name the SSH server in **SSH host**, and fill in the other fields it needs (below).
+3. Choose how every host signs in, under **Sign in with** ([Sign in to the SSH server](#sign-in-to-the-ssh-server)).
+4. In the form's **Host** and **Port**, name the database as the SSH server sees it, such as `localhost` and `5432`.
+
+| Field          | What it holds                                                                                                                                                                                                                   |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **SSH host**   | A host name, or a `Host` alias from your `~/.ssh/config`. The alias's `HostName`, `Port`, `User`, `IdentityFile`, `ProxyJump`, and `ProxyCommand` apply.                                                                        |
+| **SSH port**   | 22 unless you say otherwise.                                                                                                                                                                                                    |
+| **SSH user**   | Empty uses the alias's `User`, then the account running dbSelect.                                                                                                                                                               |
+| **Jump hosts** | The SSH servers the SSH host is reached through, first hop first, comma separated, as `ssh -J` accepts them: each `user@host:port`, or an alias whose own settings apply. Empty uses the alias's `ProxyJump` or `ProxyCommand`. |
+
+A connection through a tunnel shows its SSH host in a chip, on its card and in the workspace's bar.
+
+## Jump hosts and ProxyCommand
+
+With jump hosts, dbSelect logs in to the first, through it to the next, and through the last to the SSH host, as `ssh -J` does.
+
+The first jump host's own `ProxyJump` is followed, so a route your `~/.ssh/config` already spells out works as it does in `ssh`. A route of more than eight hosts, or a `ProxyJump` that leads back to itself, is refused.
+
+### Run a ProxyCommand
+
+A `ProxyCommand` runs as `ssh` would run it, and dbSelect speaks SSH over what it prints and reads. dbSelect is tested with `ssh -W %h:%p bastion`. A cloud provider's command, such as `cloudflared access ssh --hostname %h` or AWS Systems Manager's `aws ssm start-session`, isn't tested.
+
+dbSelect fills in these tokens as `ssh` fills them:
+
+| Token | Becomes                    |
+| ----- | -------------------------- |
+| `%h`  | the host name              |
+| `%p`  | the port                   |
+| `%r`  | the remote user            |
+| `%n`  | the alias, as you wrote it |
+| `%d`  | your home directory        |
+| `%u`  | your user on this machine  |
+| `%%`  | a percent sign             |
+
+No shell runs the command: its words are split as a shell splits them, quotes included. So a command that needs a shell is refused, such as one with a pipe, a `;`, a redirect, or a `$VARIABLE`. Write such a command as `sh -c '…'`.
+
+The program must be on the `PATH` dbSelect was started with, or named by its full path. In the Flatpak, it runs outside the sandbox, on your system, with your desktop session's `PATH`.
+
+## Sign in to the SSH server
+
+**Sign in with** decides how every host of the route signs in, jump hosts included.
+
+| Choice        | Signs in with                                                                                                                                                   |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **SSH agent** | The keys in your SSH agent, then the key files `ssh` would offer: each host's `IdentityFile`, else `~/.ssh/id_rsa`, `~/.ssh/id_ecdsa`, and `~/.ssh/id_ed25519`. |
+| **Key file**  | Only that private key, an OpenSSH or PEM file on this machine. Your agent isn't asked.                                                                          |
+| **Password**  | Only the **SSH password**. Your agent isn't asked.                                                                                                              |
+
+### SSH agent
+
+dbSelect finds your agent through `SSH_AUTH_SOCK`, or the alias's `IdentityAgent`. A key file that needs a passphrase is passed over, and if there's no other key to offer, the error names it. Add that key to your agent with `ssh-add`, or choose it as the key file.
+
+<Note>
+  On Windows, with neither `SSH_AUTH_SOCK` nor `IdentityAgent` set, the agent is the pipe
+  `\\.\pipe\openssh-ssh-agent`, where Windows' own OpenSSH agent and 1Password's SSH agent listen.
+  An `IdentityAgent` may name another pipe.
+</Note>
+
+### Key file
+
+The key's **Passphrase**, empty for a key that has none, is kept as a password is. **Its passphrase in** chooses the keyring, the config file, or a command that prints it at each connect ([Passwords](/docs/passwords#where-a-password-is-kept)).
+
+**Connect once** runs no passphrase command: save the connection to use one.
+
+### Password
+
+The **SSH password** is kept as a password is, too: **SSH password in** chooses where. **Connect once** runs no password command.
+
+Every host of the route gets the same password, so a route whose hosts each have their own must sign in with keys.
+
+A server that asks for the password by keyboard-interactive, as one that signs in through PAM often does, gets it too. One that then asks for more, such as a one-time code, is refused, and the error names what it asked.
+
+## Host keys
+
+dbSelect checks every host's key against your `known_hosts` file, or the alias's `UserKnownHostsFile`, and refuses a host it doesn't know.
+
+A server holding several host keys is asked for one your `known_hosts` records, as `ssh` asks. So a host `ssh` has connected to before is known to dbSelect too.
+
+## Shared logins
+
+Every database you open through the same SSH server shares one SSH login, and every route through the same jump host shares its login too.
+
+A login ends when the last connection using it closes. If it drops, dbSelect logs in again.

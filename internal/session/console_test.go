@@ -1,0 +1,230 @@
+package session
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
+	"github.com/MicahParks/dbselect/internal/engine"
+)
+
+const (
+	none = dbselectv1.TransactionState_TRANSACTION_STATE_NONE
+	open = dbselectv1.TransactionState_TRANSACTION_STATE_OPEN
+)
+
+// consoles is an engine.DB that opens fake consoles and keeps each.
+type consoles struct {
+	database
+	opened []*fakeConsole
+	// waiting is told when a console starts to WAIT.
+	waiting chan struct{}
+}
+
+func (d *consoles) Console(context.Context) (engine.Console, error) {
+	c := &fakeConsole{tx: none, waiting: d.waiting}
+	d.opened = append(d.opened, c)
+	return c, nil
+}
+
+// fakeConsole runs words: BEGIN opens a transaction, END ends it, LOSE loses the connection, and WAIT waits for
+// the run's context to end.
+type fakeConsole struct {
+	tx      dbselectv1.TransactionState
+	lost    bool
+	closed  bool
+	runs    []string
+	waiting chan struct{}
+}
+
+func (c *fakeConsole) Execute(ctx context.Context, p engine.ExecParams, _ engine.Send) error {
+	c.runs = append(c.runs, p.SQL)
+	switch p.SQL {
+	case "BEGIN":
+		c.tx = open
+	case "END":
+		c.tx = none
+	case "LOSE":
+		c.lost, c.tx = true, none
+	case "WAIT":
+		c.waiting <- struct{}{}
+		<-ctx.Done()
+	}
+	return nil
+}
+
+func (c *fakeConsole) Transaction() dbselectv1.TransactionState { return c.tx }
+func (c *fakeConsole) Commit(context.Context) error             { c.tx = none; return nil }
+func (c *fakeConsole) Rollback(context.Context) error           { c.tx = none; return nil }
+func (c *fakeConsole) Lost() bool                               { return c.lost }
+func (c *fakeConsole) Close()                                   { c.closed = true }
+
+func run(conn *Conn, id, sql string) error {
+	return conn.UseConsole(context.Background(), id, true, func(ctx context.Context, console engine.Console) error {
+		return console.Execute(ctx, engine.ExecParams{SQL: sql}, nil)
+	})
+}
+
+func TestConsoles(t *testing.T) {
+	t.Run("a tab's first run opens its console, and the next runs on it", func(t *testing.T) {
+		db := &consoles{}
+		c := &Conn{DB: db}
+		for _, sql := range []string{"BEGIN", "SELECT"} {
+			if err := run(c, "tab", sql); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if len(db.opened) != 1 || !slices.Equal(db.opened[0].runs, []string{"BEGIN", "SELECT"}) {
+			t.Fatalf("opened %d consoles", len(db.opened))
+		}
+		if got := c.Consoles(); len(got) != 1 || got[0].ID != "tab" || got[0].Transaction != open {
+			t.Errorf("consoles = %+v", got)
+		}
+	})
+
+	t.Run("a commit on a tab that never ran opens nothing", func(t *testing.T) {
+		db := &consoles{}
+		c := &Conn{DB: db}
+		called := false
+		err := c.UseConsole(context.Background(), "tab", false, func(context.Context, engine.Console) error {
+			called = true
+			return nil
+		})
+		if err != nil || called || len(db.opened) != 0 || len(c.Consoles()) != 0 {
+			t.Errorf("err = %v, called = %t, opened %d", err, called, len(db.opened))
+		}
+	})
+
+	t.Run("one request at a time", func(t *testing.T) {
+		db := &consoles{waiting: make(chan struct{})}
+		c := &Conn{DB: db}
+		ctx, cancel := context.WithCancel(context.Background())
+		done := make(chan error, 1)
+		go func() {
+			done <- c.UseConsole(ctx, "tab", true, func(ctx context.Context, console engine.Console) error {
+				return console.Execute(ctx, engine.ExecParams{SQL: "WAIT"}, nil)
+			})
+		}()
+		<-db.waiting
+		if err := run(c, "tab", "SELECT"); !errors.Is(err, ErrConsoleBusy) {
+			t.Errorf("a second request: %v", err)
+		}
+		cancel()
+		if err := <-done; err != nil {
+			t.Fatal(err)
+		}
+		if err := run(c, "tab", "SELECT"); err != nil {
+			t.Errorf("a request afterwards: %v", err)
+		}
+	})
+
+	t.Run("a lost connection with a transaction refuses the tab's next request once", func(t *testing.T) {
+		db := &consoles{}
+		c := &Conn{DB: db}
+		for _, sql := range []string{"BEGIN", "LOSE"} {
+			if err := run(c, "tab", sql); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if !db.opened[0].closed {
+			t.Error("the lost console was not closed")
+		}
+		if err := run(c, "tab", "COMMIT"); !errors.Is(err, ErrTransactionEnded) || !strings.Contains(err.Error(), "lost") {
+			t.Errorf("the next request: %v", err)
+		}
+		if err := run(c, "tab", "SELECT"); err != nil || len(db.opened) != 2 {
+			t.Errorf("the one after: %v, opened %d", err, len(db.opened))
+		}
+	})
+
+	t.Run("a lost connection without one does not", func(t *testing.T) {
+		db := &consoles{}
+		c := &Conn{DB: db}
+		if err := run(c, "tab", "LOSE"); err != nil {
+			t.Fatal(err)
+		}
+		if err := run(c, "tab", "SELECT"); err != nil || len(db.opened) != 2 {
+			t.Errorf("the next request: %v, opened %d", err, len(db.opened))
+		}
+	})
+
+	t.Run("closing the tab stops its run and closes its console", func(t *testing.T) {
+		db := &consoles{waiting: make(chan struct{})}
+		c := &Conn{DB: db}
+		done := make(chan error, 1)
+		go func() { done <- run(c, "tab", "WAIT") }()
+		<-db.waiting
+		c.CloseConsole("tab")
+		select {
+		case err := <-done:
+			if err != nil {
+				t.Fatal(err)
+			}
+		case <-time.After(5 * time.Second):
+			t.Fatal("the run was not stopped")
+		}
+		if !db.opened[0].closed || len(c.Consoles()) != 0 {
+			t.Errorf("closed = %t, consoles = %+v", db.opened[0].closed, c.Consoles())
+		}
+	})
+
+	t.Run("closing the connection closes every console", func(t *testing.T) {
+		db := &consoles{}
+		c := &Conn{DB: db}
+		for _, id := range []string{"a", "b"} {
+			if err := run(c, id, "BEGIN"); err != nil {
+				t.Fatal(err)
+			}
+		}
+		c.Close()
+		if !db.opened[0].closed || !db.opened[1].closed || !db.closed {
+			t.Error("a console or the database was left open")
+		}
+	})
+}
+
+func TestSweepTransactions(t *testing.T) {
+	now := time.Now()
+	m := NewManager(Idle{
+		Session:     func() time.Duration { return time.Hour },
+		Import:      func() time.Duration { return time.Minute },
+		Transaction: func() time.Duration { return 15 * time.Minute },
+	})
+	m.now = func() time.Time { return now }
+	db := &consoles{}
+	c := m.Create().Add("conn", db, "")
+	for id, sql := range map[string]string{"idle": "BEGIN", "none": "SELECT"} {
+		if err := run(c, id, sql); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	now = now.Add(10 * time.Minute)
+	m.Sweep()
+	if got := c.Consoles(); got[0].Transaction != open {
+		t.Fatalf("rolled back before it was idle: %+v", got)
+	}
+
+	now = now.Add(10 * time.Minute)
+	m.Sweep()
+	idle, untouched := db.opened[0], db.opened[1]
+	if db.opened[0].runs[0] != "BEGIN" {
+		idle, untouched = untouched, idle
+	}
+	if !idle.closed || untouched.closed {
+		t.Fatalf("idle closed = %t, the one without a transaction closed = %t", idle.closed, untouched.closed)
+	}
+	if got := c.Consoles(); got[0].ID != "idle" || got[0].Transaction != none {
+		t.Errorf("consoles = %+v", got)
+	}
+	if err := run(c, "idle", "COMMIT"); !errors.Is(err, ErrTransactionEnded) || !strings.Contains(err.Error(), "15m without a request") {
+		t.Errorf("the next request: %v", err)
+	}
+	if err := run(c, "idle", "SELECT"); err != nil || len(db.opened) != 3 {
+		t.Errorf("the one after: %v, opened %d", err, len(db.opened))
+	}
+}

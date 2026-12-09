@@ -1,0 +1,522 @@
+import { useSyncExternalStore } from "react";
+
+import { listenerSet } from "~/lib/listeners";
+import { persist, persisted } from "~/lib/persist";
+
+export interface QueryTab {
+  id: string;
+  kind: "query";
+  title: string;
+  sql: string;
+  /** savedId links the tab to a saved query: the tab bears its name, and Save overwrites its SQL. */
+  savedId?: string;
+}
+
+export interface TableTab {
+  id: string;
+  kind: "table";
+  schema: string;
+  name: string;
+}
+
+export interface SequenceTab {
+  id: string;
+  kind: "sequence";
+  schema: string;
+  name: string;
+}
+
+export interface ActivityTab {
+  id: string;
+  kind: "activity";
+}
+
+export interface ChartTab {
+  id: string;
+  kind: "chart";
+  chartId: string;
+  title: string;
+}
+
+export interface DashboardTab {
+  id: string;
+  kind: "dashboard";
+  dashboardId: string;
+  title: string;
+}
+
+/** DiagramTab is a schema's ER diagram, one a schema. */
+export interface DiagramTab {
+  id: string;
+  kind: "diagram";
+  schema: string;
+}
+
+/** Comparison is two schemas compared: the source's, and the target's, which is of the workspace's own connection. */
+export interface Comparison {
+  /** source is the source's connection, or empty for the workspace's own. */
+  source: string;
+  /** sourceSchema is empty until a source is picked. */
+  sourceSchema: string;
+  targetSchema: string;
+}
+
+/** CompareTab is a schema compare, one a pair of schemas, in the workspace of its target. */
+export interface CompareTab extends Comparison {
+  id: string;
+  kind: "compare";
+  /** sourceLabel names another connection's source in the tab's title, and is empty for the workspace's own. */
+  sourceLabel: string;
+}
+
+export type Tab =
+  | QueryTab
+  | TableTab
+  | SequenceTab
+  | ActivityTab
+  | ChartTab
+  | DashboardTab
+  | DiagramTab
+  | CompareTab;
+
+/** Kept are the tabs of what the server keeps, which close when it is gone. */
+type Kept = ChartTab | DashboardTab;
+
+interface Persisted {
+  tabs: Tab[];
+  counter: number;
+}
+
+function tableTabId(schema: string, name: string): string {
+  return `t:${schema}.${name}`;
+}
+
+function diagramTabId(schema: string): string {
+  return `er:${schema}`;
+}
+
+function compareTabId(c: Comparison): string {
+  return `cmp:${c.source}/${c.sourceSchema}>${c.targetSchema}`;
+}
+
+function sequenceTabId(schema: string, name: string): string {
+  return `s:${schema}.${name}`;
+}
+
+function chartTabId(chartId: string): string {
+  return `chart:${chartId}`;
+}
+
+function dashboardTabId(dashboardId: string): string {
+  return `dashboard:${dashboardId}`;
+}
+
+function keptId(tab: Kept): string {
+  return tab.kind === "chart" ? tab.chartId : tab.dashboardId;
+}
+
+const ACTIVITY_TAB_ID = "activity";
+
+/** WorkspaceStore holds one connection's open tabs, persisted per database identity. */
+export class WorkspaceStore {
+  private state: Persisted;
+  private listeners = listenerSet();
+  private saveTimer: number | undefined;
+  private readonly key: string;
+
+  constructor(identity: string) {
+    this.key = `dbselect.workspace.${identity}`;
+    this.state = load(this.key);
+  }
+
+  snapshot = (): Tab[] => this.state.tabs;
+
+  subscribe = this.listeners.subscribe;
+
+  tab(id: string): Tab | undefined {
+    return this.state.tabs.find((t) => t.id === id);
+  }
+
+  newQueryTab(sql = ""): QueryTab {
+    const counter = this.state.counter + 1;
+    const tab: QueryTab = {
+      id: `q${Date.now().toString(36)}${counter}`,
+      kind: "query",
+      title: `Query ${counter}`,
+      sql,
+    };
+    this.commit({ tabs: [...this.state.tabs, tab], counter });
+    return tab;
+  }
+
+  openTable(schema: string, name: string): TableTab {
+    return this.openOnce({ id: tableTabId(schema, name), kind: "table", schema, name });
+  }
+
+  openSequence(schema: string, name: string): SequenceTab {
+    return this.openOnce({ id: sequenceTabId(schema, name), kind: "sequence", schema, name });
+  }
+
+  openActivity(): ActivityTab {
+    return this.openOnce({ id: ACTIVITY_TAB_ID, kind: "activity" });
+  }
+
+  /** savedTabId is the tab a saved query opens in: the one linked to it, else the one openSaved makes. */
+  savedTabId(savedId: string): string {
+    const linked = this.state.tabs.find((t) => t.kind === "query" && t.savedId === savedId);
+    if (linked) {
+      return linked.id;
+    }
+    let id = `s-${savedId}`;
+    for (let n = 2; this.tab(id); n++) {
+      id = `s-${savedId}-${n}`;
+    }
+    return id;
+  }
+
+  /** openSaved is the saved query's tab: the one linked to it, else a new one holding its SQL under its name. */
+  openSaved(saved: { id: string; name: string; sql: string }): QueryTab {
+    return this.openOnce({
+      id: this.savedTabId(saved.id),
+      kind: "query",
+      title: saved.name,
+      sql: saved.sql,
+      savedId: saved.id,
+    });
+  }
+
+  /**
+   * syncSaved names each linked tab as its saved query is named now, and unlinks the tab of each one gone, which
+   * keeps its text.
+   */
+  syncSaved(names: Map<string, string>, gone: (id: string) => boolean): void {
+    let changed = false;
+    const tabs = this.state.tabs.map((t) => {
+      if (t.kind !== "query" || t.savedId === undefined) {
+        return t;
+      }
+      if (gone(t.savedId)) {
+        changed = true;
+        return { id: t.id, kind: t.kind, title: t.title, sql: t.sql };
+      }
+      const name = names.get(t.savedId);
+      if (name !== undefined && name !== t.title) {
+        changed = true;
+        return { ...t, title: name };
+      }
+      return t;
+    });
+    if (changed) {
+      this.commit({ ...this.state, tabs });
+    }
+  }
+
+  openDiagram(schema: string): DiagramTab {
+    return this.openOnce({ id: diagramTabId(schema), kind: "diagram", schema });
+  }
+
+  /** openOnce is the tab of tab's id and kind where one is open, else tab, opened at the strip's end. */
+  private openOnce<T extends Tab>(tab: T): T {
+    const existing = this.tab(tab.id);
+    if (existing?.kind === tab.kind) {
+      return existing as T;
+    }
+    this.commit({ ...this.state, tabs: [...this.state.tabs, tab] });
+    return tab;
+  }
+
+  /**
+   * openCompare is the comparison's tab, opened if it was not, under its source's name as it is now. It takes the
+   * place of the tab `replacing` names, the one whose schemas were just picked again, so the strip keeps its order.
+   */
+  openCompare(c: Comparison, sourceLabel: string, replacing?: string): CompareTab {
+    const tab: CompareTab = {
+      id: compareTabId(c),
+      kind: "compare",
+      source: c.source,
+      sourceSchema: c.sourceSchema,
+      targetSchema: c.targetSchema,
+      sourceLabel,
+    };
+    const existing = this.tab(tab.id);
+    const replaced = replacing !== undefined && replacing !== tab.id && this.tab(replacing);
+    const open =
+      existing?.kind === "compare" && existing.sourceLabel === sourceLabel ? existing : tab;
+    if (open === existing && !replaced) {
+      return open;
+    }
+    const tabs = existing
+      ? this.state.tabs.filter((t) => t.id !== replacing).map((t) => (t.id === tab.id ? open : t))
+      : replaced
+        ? this.state.tabs.map((t) => (t.id === replacing ? tab : t))
+        : [...this.state.tabs, tab];
+    this.commit({ ...this.state, tabs });
+    return open;
+  }
+
+  /** openChart is the chart's tab, opened if it was not, under the chart's title as it is now. */
+  openChart(chartId: string, title: string): ChartTab {
+    return this.openKept({ id: chartTabId(chartId), kind: "chart", chartId, title });
+  }
+
+  /** openDashboard is the dashboard's tab, opened if it was not, under the dashboard's title as it is now. */
+  openDashboard(dashboardId: string, title: string): DashboardTab {
+    return this.openKept({
+      id: dashboardTabId(dashboardId),
+      kind: "dashboard",
+      dashboardId,
+      title,
+    });
+  }
+
+  private openKept<T extends Kept>(tab: T): T {
+    const existing = this.tab(tab.id);
+    if (existing?.kind === tab.kind && existing.title === tab.title) {
+      return existing as T;
+    }
+    const tabs = existing
+      ? this.state.tabs.map((t) => (t.id === tab.id ? tab : t))
+      : [...this.state.tabs, tab];
+    this.commit({ ...this.state, tabs });
+    return tab;
+  }
+
+  /**
+   * closeGone closes the tab of each chart or dashboard of the kind that is gone but the one shown, whose tab
+   * says why it cannot open.
+   */
+  closeGone(kind: Kept["kind"], gone: (id: string) => boolean, shown?: string): void {
+    const tabs = this.state.tabs.filter(
+      (t) => t.kind !== kind || keptId(t) === shown || !gone(keptId(t)),
+    );
+    if (tabs.length !== this.state.tabs.length) {
+      this.commit({ ...this.state, tabs });
+    }
+  }
+
+  /** closeChart closes a chart's tab, if it is open, and returns the tab to show in its place. */
+  closeChart(chartId: string): Tab | undefined {
+    return this.close(chartTabId(chartId));
+  }
+
+  /** closeDashboard closes a dashboard's tab, if it is open, and returns the tab to show in its place. */
+  closeDashboard(dashboardId: string): Tab | undefined {
+    return this.close(dashboardTabId(dashboardId));
+  }
+
+  updateQuery(id: string, patch: Partial<Pick<QueryTab, "title" | "sql" | "savedId">>): void {
+    const tabs = this.state.tabs.map((t) =>
+      t.id === id && t.kind === "query" ? { ...t, ...patch } : t,
+    );
+    this.commit({ ...this.state, tabs });
+  }
+
+  /** close removes a tab and returns the neighbor that should become active, if any remain. */
+  close(id: string): Tab | undefined {
+    const index = this.state.tabs.findIndex((t) => t.id === id);
+    if (index < 0) {
+      return undefined;
+    }
+    const tabs = this.state.tabs.filter((t) => t.id !== id);
+    this.commit({ ...this.state, tabs });
+    return tabs[Math.min(index, tabs.length - 1)];
+  }
+
+  /** closeTable closes a table's tab where one is open, and returns the neighbor that should become active. */
+  closeTable(schema: string, name: string): Tab | undefined {
+    const tab = this.state.tabs.find(
+      (t) => t.kind === "table" && t.schema === schema && t.name === name,
+    );
+    return tab && this.close(tab.id);
+  }
+
+  private commit(next: Persisted): void {
+    this.state = next;
+    this.listeners.notify();
+    window.clearTimeout(this.saveTimer);
+    this.saveTimer = window.setTimeout(() => persist(this.key, JSON.stringify(this.state)), 250);
+  }
+}
+
+function load(key: string): Persisted {
+  try {
+    const raw = persisted(key);
+    if (raw) {
+      const parsed: unknown = JSON.parse(raw);
+      if (isPersisted(parsed)) {
+        return parsed;
+      }
+    }
+  } catch {
+    // Fall through to an empty workspace.
+  }
+  return { tabs: [], counter: 0 };
+}
+
+function isPersisted(v: unknown): v is Persisted {
+  if (typeof v !== "object" || v === null) {
+    return false;
+  }
+  const p = v as Partial<Persisted>;
+  return Array.isArray(p.tabs) && typeof p.counter === "number" && p.tabs.every(isTab);
+}
+
+function isTab(v: unknown): v is Tab {
+  if (typeof v !== "object" || v === null) {
+    return false;
+  }
+  const t = v as Partial<Tab>;
+  if (typeof t.id !== "string") {
+    return false;
+  }
+  switch (t.kind) {
+    case "query":
+      return (
+        typeof (t as QueryTab).title === "string" &&
+        typeof (t as QueryTab).sql === "string" &&
+        ["string", "undefined"].includes(typeof (t as QueryTab).savedId)
+      );
+    case "table":
+      return typeof (t as TableTab).schema === "string" && typeof (t as TableTab).name === "string";
+    case "sequence":
+      return (
+        typeof (t as SequenceTab).schema === "string" && typeof (t as SequenceTab).name === "string"
+      );
+    case "activity":
+      return true;
+    case "diagram":
+      return typeof (t as DiagramTab).schema === "string";
+    case "compare":
+      return (["source", "sourceLabel", "sourceSchema", "targetSchema"] as const).every(
+        (key) => typeof (t as CompareTab)[key] === "string",
+      );
+    case "chart":
+      return (
+        typeof (t as ChartTab).chartId === "string" && typeof (t as ChartTab).title === "string"
+      );
+    case "dashboard":
+      return (
+        typeof (t as DashboardTab).dashboardId === "string" &&
+        typeof (t as DashboardTab).title === "string"
+      );
+    default:
+      return false;
+  }
+}
+
+export function useTabs(store: WorkspaceStore): Tab[] {
+  return useSyncExternalStore(store.subscribe, store.snapshot, store.snapshot);
+}
+
+export function tabHref(connectionId: string, tab: Tab): string {
+  switch (tab.kind) {
+    case "query":
+      return queryHref(connectionId, tab.id);
+    case "table":
+      return `/c/${connectionId}/t/${encodeURIComponent(tab.schema)}/${encodeURIComponent(tab.name)}`;
+    case "sequence":
+      return `/c/${connectionId}/s/${encodeURIComponent(tab.schema)}/${encodeURIComponent(tab.name)}`;
+    case "activity":
+      return `/c/${connectionId}/activity`;
+    case "diagram":
+      return diagramHref(connectionId, tab.schema);
+    case "compare":
+      return compareHref(connectionId, tab);
+    case "chart":
+      return chartHref(connectionId, tab.chartId);
+    case "dashboard":
+      return dashboardHref(connectionId, tab.dashboardId);
+  }
+}
+
+/** hrefAfter is where the workspace goes once a tab closes: the tab shown in its place, or no tab. */
+export function hrefAfter(connectionId: string, next: Tab | undefined): string {
+  return next ? tabHref(connectionId, next) : `/c/${connectionId}`;
+}
+
+/** queryHref is a query tab on an open connection, whether or not the tab is open yet. */
+export function queryHref(connectionId: string, tabId: string): string {
+  return `/c/${connectionId}/q/${tabId}`;
+}
+
+/** diagramHref is a schema's ER diagram, centred on focus where one is named. */
+export function diagramHref(connectionId: string, schema: string, focus?: string): string {
+  const href = `/c/${connectionId}/er/${encodeURIComponent(schema)}`;
+  return focus === undefined ? href : `${href}?focus=${encodeURIComponent(focus)}`;
+}
+
+const COMPARE_KEYS = { source: "source", sourceSchema: "from", targetSchema: "to" } as const;
+
+/**
+ * compareHref is a schema compare in its target's workspace. Its schemas are its query, each left out while it
+ * is empty: a compare opens before its source is picked.
+ */
+export function compareHref(connectionId: string, c: Comparison): string {
+  const query = new URLSearchParams();
+  for (const [field, key] of Object.entries(COMPARE_KEYS) as [keyof Comparison, string][]) {
+    if (c[field] !== "") {
+      query.set(key, c[field]);
+    }
+  }
+  const text = query.toString();
+  return `/c/${connectionId}/compare${text === "" ? "" : `?${text}`}`;
+}
+
+/** comparisonOf is the comparison a compare's query names. */
+export function comparisonOf(search: string): Comparison {
+  const query = new URLSearchParams(search);
+  return {
+    source: query.get(COMPARE_KEYS.source) ?? "",
+    sourceSchema: query.get(COMPARE_KEYS.sourceSchema) ?? "",
+    targetSchema: query.get(COMPARE_KEYS.targetSchema) ?? "",
+  };
+}
+
+/**
+ * tabShown reports whether a location is the tab's. Every compare of a workspace is at one path, told apart by
+ * its query, where any other tab is its path alone.
+ */
+export function tabShown(
+  connectionId: string,
+  tab: Tab,
+  location: { pathname: string; search: string },
+): boolean {
+  if (tab.kind !== "compare") {
+    return location.pathname === tabHref(connectionId, tab);
+  }
+  return (
+    location.pathname === `/c/${connectionId}/compare` &&
+    compareTabId(comparisonOf(location.search)) === tab.id
+  );
+}
+
+/** chartHref is a chart's tab on an open connection, whether or not the tab is open yet. */
+export function chartHref(connectionId: string, chartId: string): string {
+  return `/c/${connectionId}/chart/${chartId}`;
+}
+
+/** dashboardHref is a dashboard's tab on an open connection, whether or not the tab is open yet. */
+export function dashboardHref(connectionId: string, dashboardId: string): string {
+  return `/c/${connectionId}/dashboard/${dashboardId}`;
+}
+
+export function tabTitle(tab: Tab): string {
+  switch (tab.kind) {
+    case "query":
+      return tab.title;
+    case "table":
+    case "sequence":
+      return `${tab.schema}.${tab.name}`;
+    case "activity":
+      return "Activity";
+    case "diagram":
+      return `${tab.schema} diagram`;
+    case "compare":
+      return tab.sourceSchema === ""
+        ? "Compare schemas"
+        : `${tab.sourceLabel === "" ? "" : `${tab.sourceLabel}.`}${tab.sourceSchema} → ${tab.targetSchema}`;
+    case "chart":
+    case "dashboard":
+      return tab.title;
+  }
+}

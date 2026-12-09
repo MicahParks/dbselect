@@ -1,0 +1,35 @@
+{
+  "name": "dbselect-e2e",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "playwright test",
+    "typecheck": "tsc",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "lint": "knip && jscpd"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@bufbuild/protobuf": "^2.17.0",
+    "@clickhouse/client": "^1.25.0",
+    "@connectrpc/connect": "^2.3.2",
+    "@connectrpc/connect-node": "^2.3.2",
+    "@playwright/test": "^1.65.2",
+    "@types/mssql": "^12.3.2",
+    "@types/node": "^24.19.4",
+    "@types/oracledb": "^26.0.1",
+    "@types/pg": "^8.23.1",
+    "fflate": "^0.8.4",
+    "jscpd": "^5.4.3",
+    "knip": "^6.55.0",
+    "mssql": "^12.8.4",
+    "mysql2": "^3.26.4",
+    "node-firebird": "^2.22.0",
+    "oracledb": "^26.1.0",
+    "pg": "^8.23.1",
+    "prettier": "^3.10.2",
+    "sharp": "^0.35.6",
+    "typescript": "^7.0.2"
+  }
+}

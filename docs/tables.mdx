@@ -1,0 +1,268 @@
+A table opens in its own tab, with its rows on one side and its structure on the other. You can read it, filter it, and change it, and nothing you change reaches the database until you commit. To read or change a table's columns, keys, and indexes, see [Schema](/docs/schema).
+
+## Find a table in the catalog
+
+The sidebar's **Database** view lists each schema of the database, with the tables and other objects under it.
+
+<Shot
+  name="table-tab"
+  pins="catalog views estimate actions where toolbar"
+  alt="The Database view expanded, app.accounts open on its Rows tab, and Table actions open at the end of the tab's head."
+>
+
+1. **Catalog**: the schema's tables.
+2. **Rows** and **Structure**: the tab's two sides.
+3. **Estimate**: rows, size, and owner.
+4. **Table actions**: query, diagram, dump.
+5. **WHERE**: filter the rows.
+6. **Toolbar**: insert, delete, export.
+
+</Shot>
+
+Under each schema, if the database has them, are:
+
+- its tables, partitioned tables, views, materialized views, and foreign tables
+- its functions, packages, sequences, and enum types
+
+The `public` schema starts open, as does a database's only schema. Click any other schema to open it.
+
+To find a table:
+
+- Type in **Filter**, at the top of the sidebar, to narrow the list by name.
+- Press <Kbd>Ctrl</Kbd>+<Kbd>K</Kbd> to find a table by name from anywhere.
+
+**Catalog options**, beside the filter, has two more items. **System schemas** shows the database's own schemas, such as `pg_catalog` and `information_schema`. **Refresh** reads the catalog again after something outside dbSelect changed it.
+
+### Open a table
+
+Click a table or a view to open it in a tab. The head of the tab shows:
+
+- the kind of object, and the switch between **Rows** and **Structure**, each counting the changes waiting in it
+- the table's comment
+- an estimate of its rows, its size on disk with its indexes, and its owner, if the database reports them
+
+**Table actions** (⋮), at the end of the head, has:
+
+- **Query this table**: a new query tab on a `SELECT` of the table
+- **ER diagram**: the [schema's diagram](/docs/schema#see-a-schema-s-er-diagram), centred on this table
+- **Dump…**: the table to a file, with the database's own tool ([Dump and restore](/docs/dump-and-restore))
+- **Copy name**: the table's name, quoted for the database
+
+## Browse the rows
+
+The **Rows** tab shows one page of rows at a time. Use the pager at the bottom to move between pages or change how many rows a page holds.
+
+| Setting ([General](/docs/settings#general)) | Default | What it controls                                |
+| ------------------------------------------- | ------- | ----------------------------------------------- |
+| **Rows per page**                           | 25      | how many rows a table shows at first            |
+| **Largest page**                            | 1,000   | the most rows one page can hold                 |
+| **Exact count threshold**                   | 100,000 | tables estimated below this are counted exactly |
+
+Click a column's header to sort by it. **Refresh rows**, on the toolbar, reads the page again.
+
+### Filter by column
+
+Each column's header has a filter that suits its type:
+
+| Column type        | Filter                                                    |
+| ------------------ | --------------------------------------------------------- |
+| Numbers            | a range, from a minimum to a maximum, either one optional |
+| Dates and times    | a range of dates                                          |
+| Booleans and enums | a set of values to keep                                   |
+| Everything else    | text the value contains                                   |
+
+<Shot
+  name="table-column-filter"
+  alt="A number column's filter open on a table's rows, with a minimum and a maximum set."
+/>
+
+### Filter with a WHERE clause
+
+Type a condition into the **WHERE** box above the rows, in the database's own SQL, such as `status = 'open' AND total > 100`. Then press <Kbd>Enter</Kbd> or choose **Apply**.
+
+<Shot
+  name="tables-filter"
+  alt="The app.events table filtered by a WHERE clause and sorted, with both row counts above the grid."
+/>
+
+While a condition is applied, the word **WHERE** turns blue. The column filters and the WHERE clause apply together. **Clear filters**, the button before the box, counts the filters that are on and takes them all off.
+
+To filter by a value you can see, right-click its cell and choose **Filter where … = this**. On an empty cell, the item is **Filter where … IS NULL**.
+
+If the database refuses a condition, its error appears in its own words, with **Try again** and **Clear filters**. A condition that matches nothing shows **No rows match**.
+
+On [MongoDB®](/docs/mongodb) the box takes a filter document, marked **FILTER**. On [Redis®](/docs/redis) and [Valkey®](/docs/valkey) it takes a key pattern, marked **MATCH**.
+
+### Count the rows
+
+The count above the rows starts as the database's own estimate, shown with a `~`, which costs nothing to read. A table estimated below **Exact count threshold** is counted exactly at once.
+
+For a larger table, choose **count exactly** when you need the true number, which can take a while. In a narrow window, it's **Count exactly** under **More** (⋯) on the toolbar, where the toolbar puts what it has no room for.
+
+## Look at a value
+
+Click a cell to open its whole value in a drawer beside the grid, however long it is.
+
+<Shot
+  name="tables-json"
+  alt="A jsonb value open in the cell drawer, folded in the JSON editor, with the row's columns listed under This row."
+/>
+
+- **Wrap** wraps long lines, and a button beside it copies the value.
+- **This row**, under the value, lists the row's columns, one a line. Pick one, or move with the arrow keys, to read it. In a narrow window, that reads a whole row top to bottom.
+- **Previous row** and **Next row**, the arrows at the top of the drawer, move between rows.
+
+Right-click a cell for its menu:
+
+- **View value**, and **Edit value…** on a row you can edit
+- **Copy value**, **Copy as SQL literal** (the value quoted for the database's SQL), and **Copy column name**
+- **Copy row as JSON**, **Copy row as CSV**, and **Copy row as INSERT**
+- the filter, **Filter where … = this**
+
+The same menu is under **More** (⋮) at the top of the drawer, for a touch screen.
+
+### JSON values
+
+A JSON value opens in an editor that colors it, numbers its lines, and folds an object or an array from the arrow beside its first line. A query's result shows one the same way, to read.
+
+- **Which values.** A column of the database's own JSON type always opens in the editor. A text column has a **JSON** switch, which is on when the value is a JSON object or array. That's how you edit MariaDB®'s `JSON`, which it stores as text, and JSON you keep in a text column on any database. Turn the switch off to read or save the value as plain text.
+- **Format and Compact.** **Format** puts each element on its own line, and **Compact** takes out every space and line break between them. Both move white space and nothing else. A number keeps every digit, however long, the keys keep their order, and a key that appears twice stays twice. <Kbd>Shift</Kbd>+<Kbd>Alt</Kbd>+<Kbd>F</Kbd> formats while you edit.
+- **Edit.** An edit starts from the text exactly as the database holds it. **Save** stages what the editor holds, so the value's layout changes only when you choose **Format** or **Compact**.
+- **Not JSON.** Text that isn't JSON is underlined where it stops being JSON. The line, the column, and the reason appear below the editor, and **Save** waits until you fix it.
+
+### Bytes
+
+dbSelect shows a value of bytes as `\x` and its hex, such as `\x00ff`. On databases such as [MySQL](/docs/mysql), [SQL Server](/docs/sql-server), and [Oracle®](/docs/oracle), dbSelect also reads bytes the way it shows them:
+
+- Write bytes you edit, insert, or import as `\x` and the hex, or as the hex only. Text that isn't hex is refused before it reaches the database.
+- Edits, deletes, and cascades find a row by a key of bytes, such as a 16-byte UUID, as by any other key.
+- A contains filter on bytes matches the hex you see.
+
+Each database's page says which of its types hold bytes.
+
+## Edit rows
+
+Every change you make to a table's rows is staged: it shows in the grid, marked, and waits until you commit it.
+
+Each table keeps its own pending changes. You can page, sort, filter, and switch tabs without losing them.
+
+- **Change a value**: click a cell, then choose **Edit**. Type the new value, or turn on **NULL**, and choose **Save**. You can also right-click the cell and choose **Edit value…**.
+- **Add a row**: choose **Insert**, fill in the form, and choose **Insert row**.
+- **Delete rows**: select them with their checkboxes and choose **Delete**, or right-click a row and choose **Delete row**. A deleted row stays in the grid, struck through, until you commit.
+
+<Shot
+  name="table-insert"
+  alt="The Insert form for a table, with its required fields marked and an id column filled by its identity."
+/>
+
+The **Insert** form has a field for each column, marked **required** or **key** where it applies. Type in a field to give the column a value.
+
+A field you don't fill in takes NULL or the column's default, shown as **Generated** or **Identity** where the database fills it. The menu beside each field also chooses between them.
+
+A JSON column's value is typed in the [JSON editor](#json-values), and the row waits until it's valid JSON. An empty table shows **Insert a row** and **Import a file…**.
+
+To take a change back, right-click the changed row:
+
+| Row     | Choose                            |
+| ------- | --------------------------------- |
+| edited  | **Revert cell** or **Revert row** |
+| deleted | **Keep row**                      |
+| new     | **Remove new row**                |
+
+### Commit your changes
+
+While a table has changes, the pending bar under its rows counts them.
+
+<Shot
+  name="pending-changes"
+  alt="A new row, an edit, and a delete staged in a table, the pending bar under them, and SQL open on three statements."
+/>
+
+1. Choose **SQL** to see the statements a commit will run, written in the database's own dialect.
+2. Choose **Commit**, or press <Kbd>Ctrl</Kbd>+<Kbd>S</Kbd>. The statements run together in one transaction.
+
+If the database refuses any of them, nothing is changed. Your changes stay staged, with the database's error under the pending bar, so you can fix them and commit again.
+
+**Discard** drops every pending change of the table, after asking. The database isn't touched.
+
+dbSelect asks before you lose staged changes: when you close the table's tab, when you disconnect, and when you close or reload the window.
+
+<Note>
+  Staged changes live only in the window's memory. They're never written to disk, and they're gone
+  if the window closes.
+</Note>
+
+On a database that holds no transaction, such as [MongoDB](/docs/mongodb) on a standalone server, the pending bar notes that each change is committed as it's sent. There a refused change leaves the ones before it committed.
+
+### Tables you cannot edit
+
+dbSelect finds each row it changes or deletes by a key: the primary key, or else a unique key whose columns can't be NULL. On a table without one, **Edit** and **Delete** are off, with the reason. **Insert** still works, since a new row needs no key.
+
+| Database                                                             | Differs                                                                                         |
+| -------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| [SQLite](/docs/sqlite)                                               | A table without a key is edited by its row id.                                                  |
+| [Oracle](/docs/oracle)                                               | A table without a key is edited by `ROWID`, if its rows don't move.                             |
+| [CockroachDB](/docs/cockroachdb)                                     | A table without a key is edited by the hidden `rowid` CockroachDB gives it as its primary key.  |
+| [ClickHouse®](/docs/clickhouse)                                      | Rows are inserted, never changed or deleted: ClickHouse keeps no key unique.                    |
+| [Trino](/docs/trino)                                                 | No rows from the grid: Trino has no keys, and most connectors write only outside a transaction. |
+| [Elasticsearch](/docs/elasticsearch), [OpenSearch](/docs/opensearch) | No rows, imports, or structure changes: their SQL can't write.                                  |
+
+Views can't be edited. Nothing can be edited on a [read-only connection](/docs/connecting#read-only-connections).
+
+## Delete rows that other rows reference
+
+When the database refuses to delete rows because other rows reference them, dbSelect can delete the dependent rows first.
+
+<Shot
+  name="cascade-delete"
+  alt="What the delete reaches: eleven tables, each with the key that reaches it, its on-delete action, and its rows, 1,529 in all."
+/>
+
+1. Commit your deletes. The database refuses them, and the pending bar offers **Show what depends on these rows**.
+2. Choose **Show what depends on these rows**. **What the delete reaches** lists every table the delete would reach, through which key, with that key's `ON DELETE` action and how many rows it would take.
+3. Choose **Commit, deleting all N rows**, or **Not now** to go back.
+
+dbSelect deletes the dependent rows first, deepest tables first, and your changes after them, all in one transaction. If any table would lose a different number of rows than the list counted, because something changed in the meantime, nothing is deleted.
+
+A key whose action is `SET NULL` or `SET DEFAULT` is left to the database and isn't listed. Its rows stay, with the column cleared or set to its default. The counts follow foreign keys only: a trigger can change more.
+
+[MySQL and MariaDB](/docs/mysql) and [Firebird](/docs/firebird) check each row as it's deleted. There a table whose rows reference each other, such as employees and their managers, loses them a level at a time, deepest first. Rows that reference each other in a circle are refused, and nothing changes.
+
+## Import a file
+
+**Import**, on a table's toolbar, loads a CSV or JSON file into that table, in one transaction.
+
+<Shot
+  name="table-import"
+  alt="The Import dialog at its second step, Match the columns, with the first rows to insert shown in step 3."
+/>
+
+1. Under **Choose a file**, pick the file. A JSON file is an array of objects, or one object per line.
+2. Under **Match the columns**, pick the table column that each of the file's columns goes to, or **Leave out**.
+3. Under **Check the first rows**, check the rows as they'll be inserted, then choose **Import**.
+
+Each step opens once the one before it is done. A CSV file's delimiter is detected from its first rows. You can change it under **Delimiter**, and set **First row is a header** and **Empty fields are NULL**.
+
+Columns are matched by name to start with, whatever their case, each shown with its first value. A CSV file without a header is matched in the table's column order. Table columns that receive nothing take their defaults.
+
+The file can be any size: it's read and sent a piece at a time. While the import runs, the dialog shows how far it is, in rows or in the file's size, and the seconds.
+
+If the database refuses a row, nothing from the file is kept. The dialog shows the refused row, its number in the file, and the database's reason. Cancelling the import, or closing the dialog, keeps nothing either.
+
+An import needs no key, so it works on tables you can't edit.
+
+| Database                         | Differs                                                                                                                     |
+| -------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| [MySQL and MariaDB](/docs/mysql) | A table whose storage engine has no transactions, such as MyISAM, keeps the rows inserted before a refused one.             |
+| [ClickHouse](/docs/clickhouse)   | The rows wait in a temporary table, then one `INSERT … SELECT` moves them in. ClickHouse may apply it in part if it fails.  |
+| [MongoDB](/docs/mongodb)         | Documents are inserted as each part arrives, so other clients see them before the end. A refused import deletes them again. |
+
+## Export rows
+
+**Export**, on the toolbar, saves or copies the rows shown, with any pending changes.
+
+- **Download CSV**, **Download JSON**, or **Download Excel**. The Excel workbook's numbers and dates are typed cells, as for [a query's result](/docs/sql-editor#export-a-result).
+- **Download SQL**: the rows as `INSERT` statements into the table.
+- **Copy as TSV** or **Copy as Markdown**: the selected rows, or every row shown, to paste into an issue or a document.
+
+A file is named for the table, such as `public.orders.csv`. To copy one row, right-click it and choose **Copy row as JSON**, **Copy row as CSV**, or **Copy row as INSERT**.

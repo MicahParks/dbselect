@@ -1,0 +1,1119 @@
+/*
+ * The frame every screen is drawn in: the bars, the workspace's sidebar and tab strip, the toolbar, the tabs,
+ * and the command palette.
+ */
+
+/* The workspace: one bar over a sidebar and the open tabs, over a status line. */
+.shell {
+  display: grid;
+  grid-template-columns: var(--db-sidebar-width) auto minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    "top top top"
+    "side size main"
+    "status status status";
+  height: 100%;
+  overflow: clip;
+  background-color: var(--wa-color-surface-default);
+  transition: grid-template-columns var(--wa-transition-normal) var(--wa-transition-easing);
+}
+
+.shell[data-sidebar="closed"] {
+  grid-template-columns: 0 0 minmax(0, 1fr);
+}
+
+/* A bar across the top of a screen. */
+.topbar,
+.appbar {
+  grid-area: top;
+  display: flex;
+  align-items: center;
+  gap: var(--wa-space-xs);
+  box-sizing: border-box;
+  min-height: var(--db-bar-height);
+  padding-inline: var(--wa-space-xs);
+  border-bottom: var(--db-frame);
+  background-color: var(--wa-color-surface-lowered);
+  min-width: 0;
+}
+
+.topbar-home {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 1.75rem;
+  height: 1.75rem;
+  font-size: var(--wa-font-size-l);
+  transition: scale var(--wa-transition-fast) var(--db-ease-pop);
+}
+
+.topbar-home:hover {
+  scale: 1.12;
+}
+
+.topbar-connection {
+  min-width: 0;
+}
+
+.connection-switch {
+  max-width: 100%;
+}
+
+.connection-switch::part(button) {
+  padding-inline: var(--wa-space-2xs) var(--wa-space-xs);
+  height: 2.125rem;
+}
+
+.connection-switch::part(label) {
+  min-width: 0;
+}
+
+.connection-switch-face {
+  display: flex;
+  align-items: center;
+  gap: var(--wa-space-xs);
+  min-width: 0;
+  text-align: start;
+}
+
+.connection-switch-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.15;
+}
+
+.connection-switch-identity {
+  color: var(--wa-color-text-quiet);
+  font-size: var(--wa-font-size-2xs);
+  font-weight: var(--wa-font-weight-normal);
+}
+
+/* An engine's two letters in a block of ink: what kind of database a name is. */
+.engine-mark {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 1.75rem;
+  height: 1.75rem;
+  background-color: var(--db-color-block);
+  color: var(--db-color-on-block);
+  font-family: var(--wa-font-family-code);
+  font-size: var(--wa-font-size-2xs);
+  font-weight: var(--wa-font-weight-bold);
+  letter-spacing: 0.02em;
+}
+
+.engine-mark-l {
+  width: 2.5rem;
+  height: 2.5rem;
+  font-size: var(--wa-font-size-s);
+}
+
+.topbar-chips {
+  display: flex;
+  align-items: center;
+  gap: var(--wa-space-2xs);
+  min-width: 0;
+  overflow: hidden;
+}
+
+.chip-short {
+  display: none;
+}
+
+.topbar-end,
+.appbar-end {
+  display: flex;
+  align-items: center;
+  gap: var(--wa-space-2xs);
+  margin-inline-start: auto;
+  flex: none;
+}
+
+.appbar-button::part(button) {
+  padding-inline: var(--wa-space-xs);
+}
+
+.appbar-button-label {
+  margin-inline-start: var(--wa-space-xs);
+}
+
+/* The palette's button: a search field to the eye. */
+.palette-button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--wa-space-xs);
+  box-sizing: border-box;
+  height: 2rem;
+  width: 14rem;
+  padding-inline: var(--wa-space-xs);
+  border: var(--db-frame);
+  background-color: var(--wa-color-surface-default);
+  color: var(--wa-color-text-quiet);
+  font: inherit;
+  font-size: var(--wa-font-size-s);
+  cursor: pointer;
+  transition:
+    box-shadow var(--wa-transition-fast),
+    translate var(--wa-transition-fast);
+}
+
+.palette-button:hover {
+  color: var(--wa-color-text-normal);
+  translate: var(--db-lift) var(--db-lift);
+  box-shadow: var(--wa-shadow-s);
+}
+
+.palette-button:active {
+  translate: 0 0;
+  box-shadow: none;
+}
+
+.palette-button-label {
+  flex: 1;
+  text-align: start;
+}
+
+/* A bar's badges, one shape: the license's in highlighter yellow, an update's in the brand's blue outline. */
+.license-badge,
+.update-badge {
+  display: inline-flex;
+  align-items: center;
+  height: 1.5rem;
+  padding: 0 var(--wa-space-xs);
+  border: var(--wa-border-width-s) solid;
+  font-family: var(--wa-font-family-code);
+  font-size: var(--wa-font-size-2xs);
+  font-weight: var(--wa-font-weight-bold);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.license-badge {
+  border-color: var(--wa-color-warning-border-loud);
+  background-color: var(--db-color-highlight);
+  color: var(--db-color-on-highlight);
+}
+
+.license-badge:hover {
+  filter: brightness(0.96);
+}
+
+/* The wordmark's blue, as the frame and the words, on what holds data: yellow stays the license's. */
+.update-badge {
+  border-color: currentColor;
+  background-color: var(--wa-color-surface-default);
+  color: var(--wa-color-brand-on-quiet);
+}
+
+.update-badge:hover {
+  background-color: var(--wa-color-brand-fill-quiet);
+}
+
+/* The sidebar: two views of what the connection has to open. */
+.sidebar {
+  grid-area: side;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background-color: var(--wa-color-surface-lowered);
+}
+
+.shell[data-sidebar="closed"] .sidebar {
+  visibility: hidden;
+}
+
+.sidebar-resizer {
+  grid-area: size;
+  position: relative;
+  width: var(--wa-border-width-s);
+  background-color: var(--wa-color-surface-border);
+  cursor: col-resize;
+  touch-action: none;
+  z-index: 2;
+}
+
+/* The line is thin to the eye and wide to the hand. */
+.sidebar-resizer::after {
+  content: "";
+  position: absolute;
+  inset: 0 -0.3125rem;
+}
+
+.sidebar-resizer:hover,
+.sidebar-resizer:active,
+.sidebar-resizer:focus-visible {
+  background-color: var(--wa-color-brand-fill-loud);
+  outline: var(--wa-border-width-s) solid var(--wa-color-brand-fill-loud);
+}
+
+.shell[data-sidebar="closed"] .sidebar-resizer {
+  display: none;
+}
+
+.sidebar-scrim {
+  display: none;
+}
+
+.sidebar-view {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.sidebar-view[hidden] {
+  display: none;
+}
+
+.sidebar-tools {
+  display: flex;
+  align-items: center;
+  gap: var(--wa-space-3xs);
+  padding: var(--wa-space-xs);
+  flex: none;
+}
+
+.sidebar-tools > wa-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.sidebar-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+}
+
+.sidebar-empty {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-xs);
+  padding: var(--wa-space-xl) var(--wa-space-m);
+  color: var(--wa-color-text-quiet);
+  font-size: var(--wa-font-size-s);
+}
+
+.sidebar-empty > svg {
+  font-size: var(--wa-font-size-xl);
+}
+
+.sidebar-empty p {
+  margin: 0;
+}
+
+.sidebar-empty strong {
+  color: var(--wa-color-text-normal);
+}
+
+/* A row of tabs: the chosen one is a block of ink. */
+.tabs {
+  display: inline-flex;
+  align-items: stretch;
+  flex: none;
+  border: var(--db-frame);
+  background-color: var(--wa-color-surface-default);
+}
+
+.tabs-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--wa-space-xs);
+  min-height: 1.75rem;
+  padding: 0 var(--wa-space-s);
+  border: 0;
+  background: transparent;
+  color: var(--wa-color-text-quiet);
+  font: inherit;
+  font-size: var(--wa-font-size-s);
+  font-weight: var(--wa-font-weight-semibold);
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color var(--wa-transition-fast),
+    color var(--wa-transition-fast);
+}
+
+.tabs-tab + .tabs-tab {
+  border-inline-start: var(--db-frame);
+}
+
+@media (pointer: coarse) {
+  .tabs-tab {
+    min-height: 2.5rem;
+  }
+}
+
+.tabs-tab:hover {
+  color: var(--wa-color-text-normal);
+  background-color: var(--wa-color-neutral-fill-quiet);
+}
+
+.tabs-tab[aria-selected="true"] {
+  background-color: var(--db-color-block);
+  color: var(--db-color-on-block);
+}
+
+.tabs-tab:focus-visible {
+  outline-offset: calc(-1 * var(--wa-focus-ring-width));
+}
+
+.tabs-tab:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.tabs-count {
+  padding: 0 0.4em;
+  background-color: var(--db-color-highlight);
+  color: var(--db-color-on-highlight);
+  font-family: var(--wa-font-family-code);
+  font-size: var(--wa-font-size-2xs);
+  font-weight: var(--wa-font-weight-bold);
+  line-height: 1.5;
+}
+
+/* The sidebar's two views fill its width, flush with the bar above. */
+.sidebar-views {
+  display: flex;
+  border-width: 0 0 var(--wa-border-width-s);
+}
+
+.sidebar-views .tabs-tab {
+  flex: 1;
+  min-height: var(--db-strip-height);
+}
+
+/* The catalog: schemas, and under each what it holds. */
+.catalog {
+  font-size: var(--wa-font-size-s);
+  padding-block-end: var(--wa-space-m);
+}
+
+.catalog wa-tree-item::part(label) {
+  min-width: 0;
+  gap: var(--wa-space-2xs);
+}
+
+.catalog wa-tree-item::part(item) {
+  border-inline-start-width: 0;
+  padding-inline-end: var(--wa-space-xs);
+}
+
+.catalog wa-tree-item:not(:state(selected))::part(item):hover {
+  background-color: var(--wa-color-neutral-fill-quiet);
+}
+
+.catalog wa-tree-item:state(selected)::part(item) {
+  background-color: var(--db-color-block);
+  color: var(--db-color-on-block);
+}
+
+.catalog wa-tree-item:state(selected) > .catalog-icon,
+.catalog wa-tree-item:state(selected) > .catalog-count {
+  color: inherit;
+}
+
+.catalog-icon {
+  flex: none;
+  color: var(--wa-color-text-quiet);
+}
+
+.catalog-item {
+  font-family: var(--wa-font-family-code);
+  font-size: var(--wa-font-size-xs);
+}
+
+.catalog-schema,
+.catalog-group {
+  font-weight: var(--wa-font-weight-semibold);
+}
+
+.catalog-count {
+  margin-inline-start: auto;
+  color: var(--wa-color-text-quiet);
+  font-family: var(--wa-font-family-code);
+  font-size: var(--wa-font-size-2xs);
+}
+
+/* The Saved view's lists: queries, dashboards, charts. */
+.side-list {
+  display: flex;
+  flex-direction: column;
+  padding-block: var(--wa-space-xs);
+  font-size: var(--wa-font-size-s);
+}
+
+.side-list + .side-list {
+  border-top: var(--db-rule);
+}
+
+.side-list-title {
+  padding: var(--wa-space-2xs) var(--wa-space-s);
+}
+
+.side-list ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.side-row {
+  display: flex;
+  align-items: center;
+  animation: db-enter var(--wa-transition-normal) var(--wa-transition-easing) both;
+}
+
+.side-row:hover {
+  background-color: var(--wa-color-neutral-fill-quiet);
+}
+
+.side-row:has(> .side-link.active) {
+  background-color: var(--db-color-block);
+  color: var(--db-color-on-block);
+}
+
+.side-row:has(> .side-link.active) .catalog-icon,
+.side-row:has(> .side-link.active) wa-button::part(button) {
+  color: inherit;
+}
+
+.side-row:has(> .side-link.active) .chip {
+  border-color: currentColor;
+  background-color: transparent;
+  color: inherit;
+}
+
+.side-link {
+  display: flex;
+  align-items: center;
+  gap: var(--wa-space-xs);
+  flex: 1;
+  min-width: 0;
+  padding: var(--wa-space-2xs) var(--wa-space-s);
+  color: inherit;
+  text-decoration: none;
+}
+
+.side-link:focus-visible {
+  outline-offset: calc(-1 * var(--wa-focus-ring-width));
+}
+
+.side-badge {
+  flex: none;
+  margin-inline-start: auto;
+}
+
+/* The open tabs. */
+.shell-main {
+  grid-area: main;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.shell-content {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: clip;
+  container: content / inline-size;
+}
+
+.tabstrip {
+  display: flex;
+  align-items: stretch;
+  box-sizing: border-box;
+  height: var(--db-strip-height);
+  border-bottom: var(--db-frame);
+  background-color: var(--wa-color-neutral-fill-quiet);
+  flex: none;
+}
+
+.tabstrip-scroll {
+  display: flex;
+  overflow-x: auto;
+  scrollbar-width: none;
+  min-width: 0;
+}
+
+.tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--wa-space-2xs);
+  padding-inline-end: var(--wa-space-xs);
+  max-width: 15rem;
+  flex: none;
+  color: var(--wa-color-text-quiet);
+  font-size: var(--wa-font-size-s);
+  border-inline-end: var(--db-rule);
+  white-space: nowrap;
+  animation: db-enter var(--wa-transition-normal) var(--wa-transition-easing) both;
+  transition:
+    background-color var(--wa-transition-fast),
+    color var(--wa-transition-fast);
+}
+
+.tab:hover {
+  color: var(--wa-color-text-normal);
+  background-color: var(--wa-color-surface-lowered);
+}
+
+/* The tab shown is of one piece with what it shows: the strip's rule stops under it, and the brand marks its top. */
+.tab:has(> .tab-link.active) {
+  color: var(--wa-color-text-normal);
+  background-color: var(--wa-color-surface-default);
+  box-shadow:
+    inset 0 0.1875rem 0 var(--wa-color-brand-fill-loud),
+    0 var(--wa-border-width-s) 0 var(--wa-color-surface-default);
+  border-inline: var(--db-frame);
+  margin-inline: calc(-1 * var(--db-rule-width));
+  font-weight: var(--wa-font-weight-semibold);
+}
+
+.tab:first-child:has(> .tab-link.active) {
+  border-inline-start-width: 0;
+  margin-inline-start: 0;
+}
+
+.tab-link {
+  display: inline-flex;
+  align-items: center;
+  align-self: stretch;
+  gap: var(--wa-space-xs);
+  min-width: 0;
+  padding-inline-start: var(--wa-space-s);
+  color: inherit;
+  text-decoration: none;
+}
+
+.tab-link:focus-visible {
+  outline-offset: calc(-1 * var(--wa-focus-ring-width));
+}
+
+.tab-icon {
+  color: var(--wa-color-text-quiet);
+}
+
+.tab-link.active .tab-icon {
+  color: var(--wa-color-brand-fill-loud);
+}
+
+/* The mark of a table with pending changes, a query with unsaved text, a transaction left open. */
+.tab-pending {
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  border: var(--db-rule-width) solid var(--wa-color-surface-border);
+  background-color: var(--db-color-highlight-mark);
+  animation: db-pop var(--wa-transition-normal) var(--db-ease-pop) both;
+}
+
+.tab-pending.failed {
+  background-color: var(--wa-color-danger-fill-loud);
+}
+
+.tab-close {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--wa-color-text-quiet);
+  cursor: pointer;
+  opacity: 0;
+}
+
+.tab:hover .tab-close,
+.tab:has(> .tab-link.active) .tab-close,
+.tab-close:focus-visible {
+  opacity: 1;
+}
+
+.tab-close:hover {
+  background-color: var(--wa-color-danger-fill-loud);
+  color: var(--wa-color-danger-on-loud);
+}
+
+.tabstrip-new {
+  align-self: center;
+  margin-inline: var(--wa-space-2xs);
+  flex: none;
+}
+
+/* The status line: ink across the foot of the window. */
+.statusbar {
+  grid-area: status;
+  display: flex;
+  align-items: center;
+  gap: var(--wa-space-m);
+  box-sizing: border-box;
+  height: var(--db-status-height);
+  padding-inline: var(--wa-space-s);
+  background-color: var(--db-color-ink);
+  color: oklch(90% 0.01 275);
+  font-size: var(--wa-font-size-xs);
+  min-width: 0;
+}
+
+.statusbar-item {
+  min-width: 0;
+}
+
+.statusbar-identity {
+  color: oklch(74% 0.015 275);
+}
+
+.statusbar-space {
+  flex: 1;
+}
+
+.statusbar-pending {
+  flex: none;
+  padding: 0 var(--wa-space-xs);
+  background-color: var(--db-color-highlight);
+  color: var(--db-color-on-highlight);
+  font-weight: var(--wa-font-weight-semibold);
+  animation: db-slide-up var(--wa-transition-normal) var(--wa-transition-easing) both;
+}
+
+/* A toolbar: a screen's actions in a row that fits its width, the rest under More. */
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--wa-space-2xs);
+  box-sizing: border-box;
+  min-height: var(--db-strip-height);
+  padding: var(--wa-space-3xs) var(--wa-space-xs);
+  border-bottom: var(--db-rule);
+  background-color: var(--wa-color-surface-lowered);
+  flex: none;
+  min-width: 0;
+}
+
+.toolbar-items {
+  display: flex;
+  align-items: center;
+  gap: var(--wa-space-2xs);
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  /* Room for a focus ring, which the clip would cut. */
+  padding: var(--wa-space-3xs);
+  margin: calc(-1 * var(--wa-space-3xs));
+}
+
+.toolbar-item {
+  display: flex;
+  align-items: center;
+  flex: none;
+}
+
+.toolbar-item[hidden] {
+  display: none;
+}
+
+.toolbar-grow {
+  flex: 1 1 auto;
+}
+
+.toolbar-grow > * {
+  flex: 1;
+  min-width: 0;
+}
+
+.toolbar-more {
+  flex: none;
+}
+
+.toolbar-end {
+  display: flex;
+  align-items: center;
+  gap: var(--wa-space-s);
+  flex: none;
+  max-width: 50%;
+  margin-inline-start: auto;
+  padding-inline-start: var(--wa-space-xs);
+  color: var(--wa-color-text-quiet);
+  font-size: var(--wa-font-size-s);
+  white-space: nowrap;
+}
+
+/* A tool under More: its name, and under it what it does or why it is off, wrapped. */
+.tool-menu-label {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.tool-menu-why {
+  max-width: 18rem;
+  font-size: var(--wa-font-size-xs);
+  font-weight: var(--wa-font-weight-normal);
+  white-space: normal;
+}
+
+/* The command palette: a field and what it finds, near the window's top. */
+.palette {
+  --width: min(40rem, calc(100vw - 2 * var(--wa-space-s)));
+  --spacing: 0;
+}
+
+.palette::part(dialog) {
+  margin-block-start: min(14vh, 8rem);
+}
+
+.palette::part(body) {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+}
+
+.palette-field {
+  display: flex;
+  align-items: center;
+  gap: var(--wa-space-s);
+  padding: var(--wa-space-s) var(--wa-space-m);
+  border-bottom: var(--db-frame);
+  color: var(--wa-color-text-quiet);
+}
+
+.palette-input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--wa-color-text-normal);
+  font: inherit;
+  font-size: var(--wa-font-size-l);
+}
+
+.palette-input::placeholder {
+  color: var(--wa-form-control-placeholder-color);
+}
+
+.palette-list {
+  list-style: none;
+  margin: 0;
+  padding: 0 0 var(--wa-space-xs);
+  max-height: min(55vh, 28rem);
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.palette-list ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.palette-group {
+  padding: var(--wa-space-s) var(--wa-space-m) var(--wa-space-2xs);
+}
+
+.palette-option {
+  display: flex;
+  align-items: center;
+  gap: var(--wa-space-s);
+  padding: var(--wa-space-xs) var(--wa-space-m);
+  cursor: pointer;
+  scroll-margin-block: var(--wa-space-xl);
+}
+
+.palette-option[aria-selected="true"] {
+  background-color: var(--db-color-block);
+  color: var(--db-color-on-block);
+}
+
+.palette-icon {
+  flex: none;
+  width: 1.25em;
+  color: var(--wa-color-text-quiet);
+}
+
+.palette-option[aria-selected="true"] .palette-icon,
+.palette-option[aria-selected="true"] .palette-detail {
+  color: inherit;
+  opacity: 0.8;
+}
+
+.palette-label {
+  flex: none;
+  max-width: 70%;
+}
+
+.palette-detail {
+  margin-inline-start: auto;
+  color: var(--wa-color-text-quiet);
+  font-family: var(--wa-font-family-code);
+  font-size: var(--wa-font-size-xs);
+}
+
+.palette-none {
+  padding: var(--wa-space-l) var(--wa-space-m);
+}
+
+.palette-foot {
+  display: flex;
+  gap: var(--wa-space-l);
+  padding: var(--wa-space-xs) var(--wa-space-m);
+  border-top: var(--db-rule);
+  background-color: var(--wa-color-surface-lowered);
+  font-size: var(--wa-font-size-xs);
+}
+
+.shortcut-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+}
+
+.shortcut {
+  display: flex;
+  align-items: baseline;
+  gap: var(--wa-space-m);
+  padding-block: var(--wa-space-2xs);
+  border-bottom: var(--db-rule);
+}
+
+.shortcut dt {
+  display: flex;
+  gap: var(--wa-space-3xs);
+  flex: none;
+  width: 11.5rem;
+}
+
+.shortcut dd {
+  margin: 0;
+}
+
+/*
+ * A compact window, a phone either way up: the sidebar is a drawer over the tabs, the bars keep only what is
+ * needed, and the status line goes, since every row counts.
+ */
+@media (width < 56rem), (height < 30rem) {
+  .shell,
+  .shell[data-sidebar="closed"] {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "top"
+      "main"
+      "status";
+    transition: none;
+  }
+
+  .sidebar {
+    position: fixed;
+    inset-block: 0;
+    inset-inline-start: 0;
+    z-index: 20;
+    width: min(21rem, 86vw);
+    border-inline-end: var(--db-frame);
+    box-shadow: var(--wa-shadow-l);
+    transition:
+      translate var(--wa-transition-slow) var(--wa-transition-easing),
+      visibility var(--wa-transition-slow);
+  }
+
+  .shell[data-sidebar="closed"] .sidebar {
+    translate: -105% 0;
+    box-shadow: none;
+  }
+
+  .sidebar-resizer {
+    display: none;
+  }
+
+  .sidebar-scrim {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 19;
+    background-color: var(--wa-color-overlay-modal);
+    transition: opacity var(--wa-transition-slow);
+  }
+
+  .shell[data-sidebar="closed"] .sidebar-scrim {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .statusbar {
+    display: none;
+  }
+
+  .topbar-home,
+  .connection-switch-identity,
+  .palette-button-key,
+  .chip-long {
+    display: none;
+  }
+
+  /*
+   * A bar's button keeps its name for assistive technology when only its icon is drawn, and the update badge
+   * its version when only "Update" is: beside the license badge a bar this narrow has no room for both.
+   */
+  .appbar-button-label,
+  .palette-button-label,
+  .update-badge-version {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .chip-short {
+    display: inline;
+  }
+
+  .palette-button {
+    width: 2rem;
+    justify-content: center;
+    border-color: transparent;
+    background-color: transparent;
+    color: var(--wa-color-text-normal);
+  }
+
+  .palette::part(dialog) {
+    margin-block-start: var(--wa-space-s);
+  }
+
+  .shortcut dt {
+    width: 8rem;
+    flex-wrap: wrap;
+  }
+}
+
+/* A very narrow window keeps the connection's name and gives up its chips' words. */
+@media (width < 30rem) {
+  .topbar-chips .chip {
+    font-size: 0;
+    gap: 0;
+    padding-inline: var(--wa-space-2xs);
+  }
+
+  .topbar-chips .chip svg {
+    font-size: var(--wa-font-size-xs);
+  }
+
+  .license-badge {
+    max-width: 6.5rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    display: inline-block;
+    line-height: 1.5rem;
+  }
+}
+
+/*
+ * What a tab of the workspace is built from. `.tab-pane` is a tab's root: a column that fills the tab and never
+ * scrolls itself. `.pane-head` is its first row, what the tab is: a name, chips, a row of tabs, facts, and at
+ * its far side what little is done to the whole thing. Under it come toolbars, and one part that takes the room
+ * left, which scrolls if it is long (`.pane-scroll`) or fills it exactly (a grid, an editor).
+ */
+.tab-pane {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  animation: db-fade var(--wa-transition-normal) linear both;
+}
+
+.pane-head {
+  display: flex;
+  align-items: center;
+  gap: var(--wa-space-xs) var(--wa-space-s);
+  box-sizing: border-box;
+  min-height: var(--db-strip-height);
+  padding: var(--wa-space-2xs) var(--wa-space-s);
+  border-bottom: var(--db-rule);
+  flex: none;
+  min-width: 0;
+}
+
+.pane-title {
+  display: flex;
+  align-items: baseline;
+  gap: var(--wa-space-xs);
+  margin: 0;
+  min-width: 0;
+  font-size: var(--wa-font-size-m);
+  font-weight: var(--wa-font-weight-bold);
+  line-height: var(--wa-line-height-condensed);
+}
+
+/* What is true of the thing shown, quietly, pushed to the head's far side; the first to go when it narrows. */
+.pane-facts {
+  display: flex;
+  align-items: center;
+  gap: var(--wa-space-m);
+  margin-inline-start: auto;
+  color: var(--wa-color-text-quiet);
+  font-size: var(--wa-font-size-s);
+  white-space: nowrap;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.pane-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: var(--wa-space-l);
+  scrollbar-width: thin;
+}
+
+/* A part of a long pane: its name in small capitals, a count, and what is done to it at the far side. */
+.section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wa-space-xs) var(--wa-space-s);
+  min-height: 2rem;
+}
+
+.section-head > h2,
+.section-head > h3 {
+  margin: 0;
+}
+
+.section-head-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--wa-space-2xs);
+  margin-inline-start: auto;
+}
+
+@container content (width < 40rem) {
+  .pane-facts {
+    display: none;
+  }
+
+  .pane-scroll {
+    padding: var(--wa-space-m);
+  }
+}
+
+.tabstrip-all {
+  align-self: center;
+  margin-inline: auto var(--wa-space-2xs);
+  flex: none;
+}

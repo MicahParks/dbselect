@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=dbSelect
+GenericName=Database Client
+Comment=Database client with an MCP server for AI clients
+Exec=dbselect-desktop
+Icon=app.dbselect.dbSelect
+Terminal=false
+StartupNotify=true
+StartupWMClass=app.dbselect.dbSelect
+Categories=Development;Database;
+Keywords=SQL;PostgreSQL;MySQL;MariaDB;SQLite;SQL Server;Oracle;ClickHouse;MongoDB;Redis;MCP;

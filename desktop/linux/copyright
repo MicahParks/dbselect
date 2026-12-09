@@ -1,0 +1,28 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: dbSelect
+Upstream-Contact: Hypoxia, LLC <support@hypoxia.dev>
+Source: https://github.com/MicahParks/dbselect
+
+Files: *
+Copyright: 2026 Hypoxia, LLC
+License: PolyForm-Noncommercial-1.0.0 or LicenseRef-PolyForm-Free-Trial-1.0.0 or LicenseRef-Hypoxia-Commercial-1.0.0, and LicenseRef-Hypoxia-Builds-1.0.0
+Comment: The build includes Font Awesome Pro and Web Awesome Pro, licensed to Hypoxia, LLC by Fonticons, Inc. and
+ covered by none of these licenses. Every other dependency keeps its own license, listed in
+ /opt/dbSelect/resources/THIRD-PARTY-NOTICES.txt.
+
+License: PolyForm-Noncommercial-1.0.0
+ PolyForm Noncommercial License 1.0.0: https://polyformproject.org/licenses/noncommercial/1.0.0
+ The source code is offered under it or under PolyForm Free Trial 1.0.0. The full text is in the app's License
+ dialog and at https://dbselect.app/docs/license.
+
+License: LicenseRef-PolyForm-Free-Trial-1.0.0
+ PolyForm Free Trial License 1.0.0: https://polyformproject.org/licenses/free-trial/1.0.0
+ The full text is in the app's License dialog and at https://dbselect.app/docs/license.
+
+License: LicenseRef-Hypoxia-Commercial-1.0.0
+ Hypoxia Commercial License 1.0.0, granted by a license key: https://dbselect.app/commercial-license
+ The full text is in the app's License dialog.
+
+License: LicenseRef-Hypoxia-Builds-1.0.0
+ Hypoxia Builds License 1.0.0, the terms of every build Hypoxia, LLC provides, on top of the license the software
+ is used under. The full text is in the app's License dialog.

@@ -1,0 +1,30 @@
+import { type RouteConfig, index, route } from "@react-router/dev/routes";
+
+import { docsRoutes } from "../../docs/routes.mts";
+
+export default [
+  index("routes/home.tsx"),
+  route("connect", "routes/connect.tsx"),
+  route("connect/new", "routes/connection-new.tsx"),
+  route("connect/edit/:name", "routes/connection-edit.tsx"),
+  route("settings", "routes/settings.tsx", [
+    index("routes/settings-general.tsx"),
+    route("mcp", "routes/settings-mcp.tsx"),
+    route("reporting", "routes/settings-reporting.tsx"),
+    route("transfer", "routes/settings-transfer.tsx"),
+  ]),
+  route("c/:connectionId", "routes/workspace.tsx", [
+    index("routes/workspace-index.tsx"),
+    route("q/:tabId", "routes/query.tsx"),
+    route("t/:schema/:name", "routes/table.tsx"),
+    route("s/:schema/:name", "routes/sequence.tsx"),
+    route("activity", "routes/activity.tsx"),
+    route("er/:schema", "routes/diagram.tsx"),
+    route("compare", "routes/compare.tsx"),
+    route("chart/:chartId", "routes/chart.tsx"),
+    route("dashboard/:dashboardId", "routes/dashboard.tsx"),
+  ]),
+  route("charts/:chartId", "routes/chart-link.tsx"),
+  docsRoutes("routes/docs.tsx", "../../docs"),
+  route("favicon.svg", "routes/favicon.ts"),
+] satisfies RouteConfig;

@@ -1,0 +1,45 @@
+edition = "2024";
+
+package dbselect.v1;
+
+import "dbselect/release/v1/release.proto";
+import "google/protobuf/timestamp.proto";
+
+// UpdateService is the update check: what the last verified list of versions offers this install. Only the binary
+// fetches it.
+service UpdateService {
+  // GetUpdate returns the release this install may update to, from the list kept (AIP-131). A polled procedure.
+  rpc GetUpdate(GetUpdateRequest) returns (GetUpdateResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+}
+
+// UpdateMethod is how this install is updated.
+enum UpdateMethod {
+  UPDATE_METHOD_UNSPECIFIED = 0;
+  // Download it from the site's download page.
+  UPDATE_METHOD_DOWNLOAD = 1;
+  UPDATE_METHOD_FLATPAK = 2;
+  // A Homebrew cask.
+  UPDATE_METHOD_HOMEBREW = 3;
+  UPDATE_METHOD_APT = 4;
+  UPDATE_METHOD_DNF = 5;
+  // A Scoop bucket's manifest, which runs the NSIS installer.
+  UPDATE_METHOD_SCOOP = 6;
+}
+
+message GetUpdateRequest {}
+
+message GetUpdateResponse {
+  // offered is the newest release newer than this build that the license covers; unset when none, or the check is
+  // off.
+  dbselect.release.v1.Release offered = 1;
+  // renewal is the newest release newer than offered that a license key's update end does not cover; set only with
+  // offered.
+  dbselect.release.v1.Release renewal = 2;
+  UpdateMethod method = 3;
+  // checking is a check due now or under way.
+  bool checking = 4;
+  // check_time is when the list kept was fetched; unset before the first check.
+  google.protobuf.Timestamp check_time = 5;
+}

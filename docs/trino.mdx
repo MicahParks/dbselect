@@ -1,0 +1,161 @@
+dbSelect connects to Trino over its HTTP protocol, with nothing else to install. You can browse, query, and chart any catalog, but not edit its rows or import files: Trino has no keys to find a row by.
+
+## Versions
+
+dbSelect is tested against Trino 484, on its memory and Hive catalogs.
+
+## Connecting
+
+Pick **Trino** on the connection form, then fill in the host, the port, and a catalog. A catalog is a connector to a system that holds the data.
+
+| Field       | On Trino                                                                                                                                                                                            |
+| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Port**    | `8080`, Trino's HTTP port, or `8443` with TLS. Changing the TLS mode moves a port left at its default to the new default.                                                                           |
+| **Catalog** | A catalog, such as `hive`, or a catalog and a schema, such as `hive.sales`, where a statement's names resolve. Empty opens the first catalog you can see, by name, other than Trino's own `system`. |
+| **TLS**     | `disable`, the default, which is HTTP; `require`, HTTPS without verifying the server's certificate; `verify-ca`, which verifies the certificate but not its name; or `verify`, which verifies both. |
+
+How you sign in decides whether you need a **Username** and TLS:
+
+| Sign in with                                                    | **Username**                                        | TLS        |
+| --------------------------------------------------------------- | --------------------------------------------------- | ---------- |
+| **A user and a password**                                       | required                                            | required   |
+| **A user and a password**, with no password                     | required: a server without sign-in accepts any name | not needed |
+| **A JWT**                                                       | optional                                            | required   |
+| [A client certificate](#a-client-certificate), with no password | optional                                            | required   |
+| **Kerberos**                                                    | none                                                | required   |
+
+When **Username** is optional or none, the server maps the [token](#a-jwt), the certificate, or the [ticket](#kerberos) to a user.
+
+You can paste a `trino://` URL instead: Trino's JDBC URL without its `jdbc:`, the catalog and the schema after the slash. `SSL=true` connects over HTTPS, and the Go driver's own parameters, such as `session_properties` and the OAuth2 ones, go in its query:
+
+```sh
+trino://analyst:secret@trino.internal:8443/hive/sales?SSL=true
+```
+
+An `http://` or `https://` URL is the Go driver's own form.
+
+**Read-only** runs every statement in its own read-only transaction, which Trino holds. Trino then refuses a procedure and any write to a table, view, schema, or function.
+
+A statement may still change the session's properties, which end with the session. On a server whose catalogs are managed in SQL, `DROP CATALOG` still runs inside one.
+
+## A JWT
+
+Pick **A JWT** under **Sign in with** to sign in with a JSON Web Token instead of a password.
+
+The server's `JWT` authenticator checks the token, sent as a bearer token over TLS, and maps its subject to a user. The token is kept as a password is: in the system keyring, in the config file, or printed by a [command](/docs/passwords#a-password-from-a-command) at each connect. A command suits a token that expires, such as one from your identity provider's CLI.
+
+A **Username** you type becomes the session's user, which Trino's access control must let the token's user act as.
+
+## A client certificate
+
+Under any TLS mode but `disable`, **Client certificate** and **Client key** present a certificate and its private key to the server.
+
+Each is a PEM file on this machine: type its path, or pick it with **Browse…**. The certificate's file may hold intermediates after it.
+
+The key must be unencrypted: dbSelect refuses an encrypted key and names its file. This writes the key without its passphrase:
+
+```sh
+openssl pkey -in key.pem -out plain.pem
+```
+
+The certificate goes with any sign-in. With no password, it is the sign-in: the server's `CERTIFICATE` authenticator maps its subject to a user.
+
+## Kerberos
+
+Pick **Kerberos** under **Sign in with** to sign in with a Kerberos ticket instead of a user and a password. [Kerberos sign-in](/docs/connecting#kerberos-sign-in) explains its fields.
+
+Trino maps the ticket's principal to a user, by default the whole principal, such as `alice@EXAMPLE.COM`. The server's `http-server.authentication.krb5.user-mapping.pattern` can make another name of it, such as `alice`.
+
+**Server principal** is the coordinator's: its `http-server.authentication.krb5.service-name` and its host. Left empty, it's `trino/` and the host as you typed it, with no DNS lookup, so it's the same through an [SSH tunnel](/docs/ssh).
+
+Name it, such as `HTTP/trino.example.com@EXAMPLE.COM`, when the host isn't the one in the coordinator's principal:
+
+- an IP address or an alias
+- a load balancer
+- a service named something other than `trino`
+
+Behind a load balancer that ends TLS, the coordinator needs `http-server.process-forwarded=true`, so the pages of a result it names are the balancer's HTTPS.
+
+<Note>
+  Trino sends no Kerberos reply, so only its TLS certificate proves the server is the one the ticket
+  was for. Choose `verify` if your machine trusts the server's certificate.
+</Note>
+
+## In the SQL editor
+
+A statement ends at a semicolon outside quotes, `--` and `/* */` comments, and a `CREATE FUNCTION` body between `BEGIN` and `END`. A backslash is an ordinary character.
+
+A query tab is one session: a `USE`, a `SET SESSION`, a `SET TIME ZONE`, and a prepared statement last until the tab closes. Cancelling a statement stops its query on the server and keeps the session.
+
+Trino holds no transaction that a tab could keep open, so the toolbar shows no **Commit** or **Rollback**. Each statement takes effect as it runs, and Trino refuses a `START TRANSACTION` typed in the editor.
+
+| Choice              | On Trino                                                                                                                                                                     |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Explain**         | `EXPLAIN (FORMAT JSON)`'s fragments as one tree, each joined to the operator that reads it, with the planner's estimates of each operator's rows, CPU cost, and output size. |
+| **Explain analyze** | Runs the statement in a read-only transaction, so a write is refused, and shows each operator's rows and time.                                                               |
+| **Raw plan**        | Trino's own JSON or text.                                                                                                                                                    |
+
+## Tables and editing
+
+Trino has no keys to find exactly one row, and most connectors write only outside a transaction, which an import needs. So **Insert**, **Delete**, **Import**, and a cell's edit are off.
+
+Write with `INSERT`, `UPDATE`, `DELETE`, or `MERGE` in the SQL editor if the catalog's connector supports them.
+
+The connection's catalog is its database, and each of the catalog's schemas is a schema in the sidebar. The sidebar lists tables, views, and materialized views. A statement can still name a table in any catalog, such as `tpch.tiny.nation`.
+
+### Browse and count
+
+Choose a sort before you page through a table. Without one, Trino returns rows in whatever order it reads them, so a later page may repeat a row of an earlier one, or miss one. Sorting a large table makes even its first page read every row, so dbSelect doesn't sort for you.
+
+Above **Exact count threshold** ([General](/docs/settings#general)), a table's row count is its connector's statistics. Below it, or if the connector keeps none, the rows are counted.
+
+A filter compares a value as its column's type, and a text filter ignores case.
+
+### Structure changes
+
+**New table** makes a table of columns only. What a connector adds, such as its file format or its partitioning, goes in a `WITH` clause of `CREATE TABLE` in the SQL editor.
+
+Trino applies each statement as it runs, so structure changes apply one at a time. At the first one Trino refuses, those before it stay applied and the rest stay pending.
+
+Which changes a table accepts is up to its connector. The memory connector adds and renames a column, and the Hive connector also drops one. Neither changes a column's type.
+
+A column's `NOT NULL` can be dropped but not added. Its default can be set and dropped, if the connector supports that. Trino has no keys, checks, or indexes.
+
+### Values
+
+Values are shown as Trino writes them as text:
+
+| Type                                                       | Shown as                                                                                                    |
+| ---------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `decimal`                                                  | with its scale's digits                                                                                     |
+| `real`, `double`                                           | as Trino's own clients show one, such as `1.5` and `1.0E10`                                                 |
+| `date`, `time`, `timestamp`                                | with as many fraction digits as its type keeps, and a zone as its region or offset                          |
+| `interval`                                                 | such as `2 03:04:05.678000`                                                                                 |
+| `array`, `map`, `row`                                      | JSON: a map's keys in order, and a row as an object of its fields' names, or a list if its fields have none |
+| `varbinary`, and a type with no text such as `HyperLogLog` | `\x` and its bytes in hex                                                                                   |
+
+A query's result keeps nine fraction digits of a time or a timestamp, where Trino keeps up to twelve. Browsing a table shows them all.
+
+## Server
+
+**Server activity**, in the connection menu under the connection's name at the top left, lists the queries that haven't ended, from `system.runtime.queries`.
+
+Trino holds no connection, so each item is a query, named by its id. **Cancel** stops it with `system.runtime.kill_query`, and another user's query needs what the server's access control allows. There's no **Terminate**.
+
+**Switch database**, in the connection menu, opens another catalog of the same server.
+
+## AI clients
+
+AI access to a Trino connection can be **Off**, **Read-only**, or **Read and write**.
+
+**Read-only** runs the statement in a read-only transaction, so Trino refuses a write and a change of structure. A chart's statement runs the same way. As for **Read-only** connections, `DROP CATALOG` still runs on a server whose catalogs are managed in SQL.
+
+For certainty, give AI clients an [AI login](/docs/ai-clients#a-login-of-its-own) that can't write. Trino has no **Read-only login for AI clients…**, since logins come from the server's authenticator and reads from its access control. Make the login there, and give it as the AI login.
+
+On a connection that signs in with a JWT, the AI login is a separate token, and its username is optional.
+
+## Capabilities
+
+What dbSelect does on Trino, with a note where support is partial or differs. [Capabilities](/docs/capabilities) shows every database side by side.
+
+<CapabilityTable only="trino" />

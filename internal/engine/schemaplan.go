@@ -1,0 +1,310 @@
+package engine
+
+import (
+	"cmp"
+	"context"
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
+
+	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
+)
+
+type plannedKey struct{}
+
+// planned is what the schema change PlanSchema plans makes: each new table's statements, and each new view.
+type planned struct {
+	schema string
+	tables map[string][]Statement
+	views  map[string]bool
+}
+
+// Planned is a relation the schema change being planned makes, which the database does not have yet: a table,
+// with the statements that make it, or else a view. A PlanAlter that reads the relation reads it here where the
+// database has none.
+func Planned(ctx context.Context, schema, name string) (made []Statement, view, ok bool) {
+	p, _ := ctx.Value(plannedKey{}).(*planned)
+	if p == nil || p.schema != schema {
+		return nil, false, false
+	}
+	if made, ok := p.tables[name]; ok {
+		return made, false, true
+	}
+	return nil, p.views[name], p.views[name]
+}
+
+// step is one change PlanSchema plans: a table's change, or another of a schema's.
+type step struct {
+	phase  int
+	table  string
+	alter  *dbselectv1.TableChange
+	change *dbselectv1.SchemaChange
+}
+
+// PlanSchema renders a compare's changes as the statements one ApplyDDL runs, in the order they must run in
+// whatever order they come: each table's changes of one phase planned together, and on a Whole engine each
+// table's in one call. A rename the engine cannot make is a drop and an add, the object read from the database.
+func PlanSchema(ctx context.Context, db DB, schema string, changes []*dbselectv1.SchemaChange) ([]Statement, error) {
+	comparer, ok := db.(SchemaComparer)
+	if !ok {
+		return nil, unsupported("comparing schemas")
+	}
+	if len(changes) == 0 {
+		return nil, errors.New("nothing to change")
+	}
+	whole := comparer.Comparison().Whole
+	steps, err := stepsOf(changes, whole)
+	if err != nil {
+		return nil, err
+	}
+	if steps, err = renamed(ctx, db, comparer, schema, steps); err != nil {
+		return nil, err
+	}
+	var alters []*dbselectv1.TableChange
+	for _, s := range steps {
+		if s.alter != nil {
+			alters = append(alters, s.alter)
+		}
+	}
+	if err := Refused(db, alters); err != nil {
+		return nil, err
+	}
+	// A Whole engine's table changes run after the views that name the table change, each table's in one call.
+	position := func(s step) int {
+		if whole && s.alter != nil && !s.alter.HasSetViewQuery() {
+			return phaseDropColumns
+		}
+		return s.phase
+	}
+	slices.SortStableFunc(steps, func(a, b step) int {
+		return cmp.Or(cmp.Compare(position(a), position(b)), cmp.Compare(a.phase, b.phase))
+	})
+
+	made := &planned{schema: schema, tables: map[string][]Statement{}, views: map[string]bool{}}
+	for _, s := range steps {
+		switch s.change.WhichChange() {
+		case dbselectv1.SchemaChange_CreateTable_case:
+			create := s.change.GetCreateTable()
+			stmts, err := comparer.PlanCreate(schema, create.GetName(), create.GetTable())
+			if err != nil {
+				return nil, fmt.Errorf("table %s: %w", create.GetName(), err)
+			}
+			made.tables[create.GetName()] = stmts
+		case dbselectv1.SchemaChange_CreateView_case:
+			made.views[s.change.GetCreateView().GetName()] = true
+		}
+	}
+	ctx = context.WithValue(ctx, plannedKey{}, made)
+
+	var out []Statement
+	done := map[string]bool{}
+	for i, s := range steps {
+		if s.alter == nil {
+			stmts, err := planOne(ctx, db, comparer, schema, s.change, made)
+			if err != nil {
+				return nil, err
+			}
+			out = append(out, stmts...)
+			continue
+		}
+		group := groupOf(s, whole)
+		if done[group] {
+			continue
+		}
+		done[group] = true
+		var together []*dbselectv1.TableChange
+		for _, other := range steps[i:] {
+			if other.alter != nil && groupOf(other, whole) == group {
+				together = append(together, other.alter)
+			}
+		}
+		stmts, err := comparer.PlanAlter(ctx, schema, s.table, together)
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", s.table, err)
+		}
+		out = append(out, stmts...)
+	}
+	return out, nil
+}
+
+// stepsOf is each change's steps: a new table's spec, then each of its changes, and an altered table's changes
+// each apart. On a Whole engine, which makes a trigger it replaces again after the rest, a table's changes run
+// after its views' and triggers', and a trigger's replacement is its drop and its addition.
+func stepsOf(changes []*dbselectv1.SchemaChange, whole bool) ([]step, error) {
+	var steps []step
+	alter := func(table string, c *dbselectv1.TableChange) {
+		if whole && c.HasReplaceTrigger() {
+			r := c.GetReplaceTrigger()
+			steps = append(steps,
+				step{phase: phaseDropTriggers, table: table, alter: dbselectv1.TableChange_builder{DropTrigger: new(r.GetName())}.Build()},
+				step{phase: phaseTriggers, table: table, alter: dbselectv1.TableChange_builder{AddTrigger: new(r.GetDefinition())}.Build()})
+			return
+		}
+		steps = append(steps, step{phase: tablePhase(c), table: table, alter: c})
+	}
+	for _, c := range changes {
+		switch c.WhichChange() {
+		case dbselectv1.SchemaChange_CreateTable_case:
+			create := c.GetCreateTable()
+			if create.GetName() == "" {
+				return nil, errors.New("a table to create needs a name")
+			}
+			steps = append(steps, step{phase: phaseCreateTables, change: c})
+			for _, then := range create.GetThen() {
+				alter(create.GetName(), then)
+			}
+		case dbselectv1.SchemaChange_AlterTable_case:
+			table := c.GetAlterTable()
+			if table.GetName() == "" || len(table.GetChanges()) == 0 {
+				return nil, errors.New("a table to change needs its name and what changes")
+			}
+			for _, change := range table.GetChanges() {
+				alter(table.GetName(), change)
+			}
+		case dbselectv1.SchemaChange_Change_not_set_case:
+			return nil, errors.New("a change is empty")
+		default:
+			steps = append(steps, step{phase: schemaPhase(c), change: c})
+		}
+	}
+	return steps, nil
+}
+
+// groupOf is the table changes a step is planned with: on a Whole engine all of its table's, at the latest phase
+// a table's changes run in; elsewhere its table's of one kind of phase, so a foreign key is dropped before the
+// keys it references and added after them, and a column dropped after the views that name it change.
+func groupOf(s step, whole bool) string {
+	kind := "main"
+	switch {
+	case whole:
+		kind = "whole"
+	case s.phase == phaseDropForeignKeys:
+		kind = "drop foreign keys"
+	case s.phase <= phaseDropKeys:
+		kind = "drop"
+	case s.phase == phaseForeignKeys:
+		kind = "foreign keys"
+	case s.phase >= phaseTriggers:
+		kind = "after"
+	}
+	return s.table + "\x00" + kind
+}
+
+// renamed is steps with each rename the engine cannot make replaced by a drop and an add of the object as the
+// database has it.
+func renamed(ctx context.Context, db DB, comparer SchemaComparer, schema string, steps []step) ([]step, error) {
+	relations := map[string]*dbselectv1.RelationDetails{}
+	var out []step
+	for _, s := range steps {
+		if s.alter == nil || !s.alter.HasRenameIndex() && !s.alter.HasRenameConstraint() {
+			out = append(out, s)
+			continue
+		}
+		_, err := comparer.PlanAlter(ctx, schema, s.table, []*dbselectv1.TableChange{s.alter})
+		if !errors.Is(err, ErrUnsupported) {
+			out = append(out, s)
+			continue
+		}
+		r, ok := relations[s.table]
+		if !ok {
+			if r, err = db.Relation(ctx, schema, s.table); err != nil {
+				return nil, err
+			}
+			relations[s.table] = r
+		}
+		replaced, err := dropAndAdd(comparer.Comparison(), r, s.alter)
+		if err != nil {
+			return nil, err
+		}
+		for _, c := range replaced {
+			out = append(out, step{phase: tablePhase(c), table: s.table, alter: c})
+		}
+	}
+	return out, nil
+}
+
+// dropAndAdd is a rename as the drop of the object r has and its addition under the new name.
+func dropAndAdd(c Comparison, r *dbselectv1.RelationDetails, rename *dbselectv1.TableChange) ([]*dbselectv1.TableChange, error) {
+	if rename.HasRenameIndex() {
+		from := rename.GetRenameIndex()
+		i := slices.IndexFunc(r.GetIndexes(), func(i *dbselectv1.Index) bool { return i.GetName() == from.GetName() })
+		if i < 0 {
+			return nil, fmt.Errorf("%s has no index %s", r.GetName(), from.GetName())
+		}
+		k := comparer{c: c}
+		spec := k.indexSpec(r, r.GetIndexes()[i])
+		if spec == nil {
+			return nil, fmt.Errorf("index %s cannot be renamed here: %s", from.GetName(), byHandIndex)
+		}
+		spec.SetName(from.GetNewName())
+		return []*dbselectv1.TableChange{
+			dbselectv1.TableChange_builder{DropIndex: new(from.GetName())}.Build(),
+			dbselectv1.TableChange_builder{AddIndex: spec}.Build(),
+		}, nil
+	}
+	from := rename.GetRenameConstraint()
+	i := slices.IndexFunc(r.GetConstraints(), func(c *dbselectv1.Constraint) bool { return c.GetName() == from.GetName() })
+	if i < 0 {
+		return nil, fmt.Errorf("%s has no constraint %s", r.GetName(), from.GetName())
+	}
+	constraint := r.GetConstraints()[i]
+	if constraint.GetKind() == dbselectv1.ConstraintKind_CONSTRAINT_KIND_EXCLUSION {
+		return nil, fmt.Errorf("constraint %s cannot be renamed here: %s", from.GetName(), byHandExclusion)
+	}
+	k := comparer{c: c, from: r.GetSchema(), to: r.GetSchema()}
+	return []*dbselectv1.TableChange{
+		dropConstraint(constraint),
+		dbselectv1.TableChange_builder{AddConstraint: k.constraintSpec(constraint, from.GetNewName())}.Build(),
+	}, nil
+}
+
+// planOne plans a change that is not a table's.
+func planOne(ctx context.Context, db DB, comparer SchemaComparer, schema string, c *dbselectv1.SchemaChange, made *planned) ([]Statement, error) {
+	views, _ := db.(ViewCreator)
+	creator, _ := db.(SequenceCreator)
+	alterer, _ := db.(SequenceAlterer)
+	var stmts []Statement
+	var err error
+	switch c.WhichChange() {
+	case dbselectv1.SchemaChange_CreateTable_case:
+		return made.tables[c.GetCreateTable().GetName()], nil
+	case dbselectv1.SchemaChange_DropTable_case:
+		stmts, err = comparer.PlanDrop(schema, c.GetDropTable())
+	case dbselectv1.SchemaChange_CreateView_case:
+		view := c.GetCreateView()
+		switch {
+		case views == nil:
+			return nil, unsupported("creating a view")
+		case view.GetName() == "" || strings.TrimSpace(view.GetQuery()) == "":
+			return nil, errors.New("a view to create needs its name and its query")
+		}
+		stmts, err = views.PlanCreateView(schema, view.GetName(), strings.TrimRight(strings.TrimSpace(view.GetQuery()), ";"))
+	case dbselectv1.SchemaChange_DropView_case:
+		if views == nil {
+			return nil, unsupported("dropping a view")
+		}
+		stmts, err = views.PlanDropView(schema, c.GetDropView())
+	case dbselectv1.SchemaChange_CreateSequence_case:
+		sequence := c.GetCreateSequence()
+		switch {
+		case creator == nil:
+			return nil, unsupported("creating a sequence")
+		case sequence.GetName() == "":
+			return nil, errors.New("a sequence to create needs a name")
+		}
+		stmts, err = creator.PlanCreateSequence(schema, sequence.GetName(), sequence.GetSequence())
+	case dbselectv1.SchemaChange_DropSequence_case:
+		if creator == nil {
+			return nil, unsupported("dropping a sequence")
+		}
+		stmts, err = creator.PlanDropSequence(schema, c.GetDropSequence())
+	case dbselectv1.SchemaChange_AlterSequence_case:
+		sequence := c.GetAlterSequence()
+		if alterer == nil {
+			return nil, unsupported("changing a sequence")
+		}
+		stmts, err = alterer.PlanSequence(ctx, schema, sequence.GetName(), sequence.GetChange())
+	}
+	return stmts, err
+}

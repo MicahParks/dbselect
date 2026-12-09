@@ -1,0 +1,754 @@
+/*
+ * A table's tab: its head, its rows with their condition box, their pending changes, the cell viewer, the insert
+ * drawer, and the import dialog.
+ */
+
+/* The head: what the table is, the switch between its rows and its structure, its facts, its menu. */
+.table-head-icon {
+  flex: none;
+  color: var(--wa-color-text-quiet);
+}
+
+.table-title {
+  flex: 0 1 auto;
+  min-width: 3rem;
+}
+
+.table-title-schema {
+  color: var(--wa-color-text-quiet);
+  font-weight: var(--wa-font-weight-normal);
+}
+
+.table-kind {
+  flex: none;
+}
+
+.table-comment {
+  flex: 0 100 auto;
+  min-width: 0;
+  max-width: 24rem;
+  color: var(--wa-color-text-quiet);
+  font-size: var(--wa-font-size-s);
+}
+
+/* The facts take the room left and give it up a whole fact at a time, the last first: none is cut mid-word. */
+.table-facts {
+  flex: 1 1 0;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  max-height: calc(1em * var(--wa-line-height-normal));
+  margin-inline-start: 0;
+}
+
+.table-menu {
+  display: flex;
+  flex: none;
+}
+
+/* Rows or Structure, whichever is shown, fills what the head leaves. */
+.table-panel {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.table-panel[hidden] {
+  display: none;
+}
+
+/* A table not described yet, in the shape of what comes. */
+.table-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-s);
+  padding: var(--wa-space-m);
+}
+
+.table-skeleton-bar {
+  width: 40%;
+  margin-block-end: var(--wa-space-xs);
+}
+
+@container content (width < 64rem) {
+  .table-comment {
+    display: none;
+  }
+}
+
+/* A narrow pane gives the switch a row of its own, each tab half of it. */
+@container content (width < 40rem) {
+  .table-head {
+    flex-wrap: wrap;
+  }
+
+  .table-title {
+    flex: 1 1 0;
+  }
+
+  .table-views {
+    order: 1;
+    display: flex;
+    flex: 1 1 100%;
+  }
+
+  .table-views .tabs-tab {
+    flex: 1;
+  }
+
+  .table-menu {
+    margin-inline-start: auto;
+  }
+}
+
+/* The rows: the condition box and the actions, the grid, and under it what is pending. */
+.rows-panel {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* The condition box has a row of its own where the pane is too narrow to share one. */
+.rows-filter-row {
+  display: flex;
+  flex: none;
+  padding: var(--wa-space-2xs) var(--wa-space-xs);
+  border-bottom: var(--db-rule);
+  background-color: var(--wa-color-surface-lowered);
+}
+
+.rows-filter {
+  display: flex;
+  align-items: center;
+  gap: var(--wa-space-2xs);
+  flex: 1;
+  min-width: 0;
+}
+
+/* The box's padding as a length where the box sets it, in the box's em, for the word inside it, which is smaller. */
+@property --db-rows-filter-padding {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
+.rows-filter wa-input {
+  --db-rows-filter-padding: var(--wa-form-control-padding-inline);
+  flex: 1;
+  min-width: 0;
+}
+
+/* The box's word, WHERE, is a block of the brand while its condition is the one the rows are read under. Web Awesome
+   spaces what a box's start holds from the frame in that thing's own em, and the word's is smaller: it is set in as
+   far as the box's text would be, and its condition follows it by a space of the word's own em. */
+.rows-filter-prefix {
+  margin-inline: var(--db-rows-filter-padding)
+    calc(var(--wa-form-control-padding-inline) - var(--db-rows-filter-padding));
+  padding: 0 var(--wa-space-2xs);
+  color: var(--wa-color-text-quiet);
+  font-family: var(--wa-font-family-code);
+  font-size: var(--wa-font-size-2xs);
+  font-weight: var(--wa-font-weight-bold);
+  letter-spacing: 0.05em;
+  line-height: 1.7;
+  transition:
+    background-color var(--wa-transition-fast),
+    color var(--wa-transition-fast);
+}
+
+.rows-filter[data-applied="true"] .rows-filter-prefix {
+  background-color: var(--wa-color-brand-fill-loud);
+  color: var(--wa-color-brand-on-loud);
+}
+
+/* How many filters are on, and the way to take them all off, ahead of the box so nothing after it moves. */
+.rows-filter-clear {
+  flex: none;
+}
+
+.rows-filter-clear::part(button) {
+  padding-inline: var(--wa-space-xs);
+  background-color: var(--wa-color-brand-fill-quiet);
+  color: var(--wa-color-brand-on-quiet);
+}
+
+/* The count keeps its room, so a filter that changes it moves nothing beside it. */
+.rows-total {
+  min-width: 5.5rem;
+  text-align: end;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.rows-total strong {
+  color: var(--wa-color-text-normal);
+}
+
+.rows-condition {
+  color: var(--wa-color-text-normal);
+  overflow-wrap: anywhere;
+}
+
+/* Pending changes: a strip of highlighter yellow that slides up under what it would change. */
+.changes-bar {
+  position: relative;
+  z-index: 2;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  max-height: 60%;
+  border-top: var(--db-frame);
+  background-color: var(--db-color-highlight);
+  animation: db-slide-up var(--wa-transition-normal) var(--wa-transition-easing) both;
+}
+
+/* On ink the strip is a tint, so its top edge is the yellow that says something waits. */
+.wa-dark .changes-bar {
+  border-top-color: var(--db-color-highlight-mark);
+}
+
+/* The strip's controls take the strip's own colors, whatever the scheme. */
+.changes-strip {
+  --wa-color-neutral-on-quiet: var(--db-color-on-highlight);
+  --wa-color-neutral-border-loud: var(--db-color-on-highlight);
+  --wa-color-neutral-fill-quiet: color-mix(in oklab, var(--db-color-on-highlight) 14%, transparent);
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wa-space-2xs) var(--wa-space-s);
+  box-sizing: border-box;
+  min-height: var(--db-strip-height);
+  padding: var(--wa-space-2xs) var(--wa-space-s);
+  color: var(--db-color-on-highlight);
+  font-size: var(--wa-font-size-s);
+}
+
+.changes-count {
+  font-weight: var(--wa-font-weight-bold);
+}
+
+.changes-space {
+  flex: 1;
+}
+
+.changes-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-s);
+  min-height: 0;
+  padding: var(--wa-space-s);
+  overflow: auto;
+  border-top: var(--db-frame);
+  background-color: var(--wa-color-surface-default);
+  font-size: var(--wa-font-size-s);
+  scrollbar-width: thin;
+}
+
+.changes-body:empty {
+  display: none;
+}
+
+.changes-sql {
+  flex: none;
+  margin: 0;
+  max-height: 12rem;
+  padding: var(--wa-space-s);
+  overflow: auto;
+  border: var(--db-frame);
+  background-color: var(--wa-color-surface-lowered);
+  font-family: var(--wa-font-family-code);
+  font-size: var(--db-font-size-data);
+  white-space: pre;
+}
+
+.changes-note {
+  margin: 0;
+  color: var(--wa-color-text-quiet);
+}
+
+/* What can be done about a refusal, said before the button that does it. */
+.changes-next {
+  flex: 1 1 100%;
+  margin: 0;
+}
+
+.cascade {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-s);
+}
+
+/* A small table of facts: what a delete reaches, a file's first rows. It scrolls sideways where it must. */
+.data-table-scroll {
+  overflow-x: auto;
+  border: var(--db-frame);
+  scrollbar-width: thin;
+}
+
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--db-font-size-data);
+}
+
+.data-table caption {
+  padding: var(--wa-space-2xs) var(--wa-space-s);
+  border-bottom: var(--db-rule);
+  color: var(--wa-color-text-quiet);
+  font-size: var(--wa-font-size-s);
+  text-align: start;
+}
+
+.data-table th,
+.data-table td {
+  padding: var(--wa-space-2xs) var(--wa-space-s);
+  text-align: start;
+  white-space: nowrap;
+}
+
+.data-table th {
+  border-bottom: var(--db-frame);
+  background-color: var(--wa-color-surface-lowered);
+  font-weight: var(--wa-font-weight-bold);
+}
+
+.data-table td {
+  border-bottom: var(--db-rule);
+}
+
+.data-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.data-table .data-table-num {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The cell viewer: a cell's whole value, then the rest of its row. */
+.cell-viewer::part(body) {
+  display: flex;
+  flex-direction: column;
+}
+
+.cell-viewer-label {
+  display: flex;
+  align-items: center;
+  gap: var(--wa-space-xs);
+  min-width: 0;
+}
+
+.cell-viewer-moves {
+  display: flex;
+  align-items: center;
+}
+
+.cell-viewer-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-s);
+  flex: 1;
+  min-height: 0;
+}
+
+.cell-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--wa-space-s);
+  min-height: 2rem;
+}
+
+.cell-meta-where {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wa-space-2xs) var(--wa-space-s);
+  color: var(--wa-color-text-quiet);
+  font-size: var(--wa-font-size-s);
+}
+
+.cell-state-edited {
+  border-color: var(--db-color-on-highlight);
+  background-color: var(--db-color-highlight);
+  color: var(--db-color-on-highlight);
+}
+
+.cell-state-inserted {
+  border-color: var(--wa-color-success-border-loud);
+  background-color: var(--wa-color-success-fill-quiet);
+  color: var(--wa-color-success-on-quiet);
+}
+
+.cell-state-deleted {
+  border-color: var(--wa-color-danger-border-loud);
+  background-color: var(--wa-color-danger-fill-quiet);
+  color: var(--wa-color-danger-on-quiet);
+}
+
+.cell-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wa-space-2xs) var(--wa-space-m);
+}
+
+.cell-tools-group {
+  display: flex;
+}
+
+.cell-tools-copy {
+  margin-inline-start: auto;
+}
+
+.cell-value {
+  flex: none;
+  margin: 0;
+  max-height: 55vh;
+  padding: var(--wa-space-s);
+  overflow: auto;
+  border: var(--db-frame);
+  background-color: var(--wa-color-surface-default);
+  font-family: var(--wa-font-family-code);
+  font-size: var(--db-font-size-data);
+  white-space: pre;
+  scrollbar-width: thin;
+}
+
+.cell-value-wrap {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.cell-null {
+  padding: var(--wa-space-s);
+  border: var(--db-frame);
+  background-color: var(--wa-color-surface-lowered);
+  color: var(--wa-color-text-quiet);
+  font-family: var(--wa-font-family-code);
+  font-size: var(--db-font-size-data);
+  font-style: italic;
+}
+
+.cell-editor::part(textarea) {
+  font-size: var(--db-font-size-data);
+}
+
+/* The edit's ways out stay in reach under a long value. */
+.cell-edit-bar {
+  position: sticky;
+  inset-block-end: calc(-1 * var(--wa-space-l));
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wa-space-xs);
+  padding-block: var(--wa-space-xs);
+  background-color: var(--wa-color-surface-raised);
+}
+
+.cell-edit-space {
+  flex: 1;
+}
+
+.cell-row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-xs);
+  margin-block-start: var(--wa-space-s);
+}
+
+.cell-row-list {
+  margin: 0;
+  padding: 0;
+  border: var(--db-frame);
+  list-style: none;
+}
+
+.cell-row-item {
+  display: grid;
+  grid-template-columns: minmax(5rem, 32%) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--wa-space-s);
+  min-height: 1.75rem;
+  padding: 0 var(--wa-space-s);
+  border-bottom: var(--db-rule);
+  font-family: var(--wa-font-family-code);
+  font-size: var(--db-font-size-data);
+  cursor: pointer;
+}
+
+.cell-row-item:last-child {
+  border-bottom: 0;
+}
+
+.cell-row-item:hover {
+  background-color: var(--wa-color-neutral-fill-quiet);
+}
+
+.cell-row-item:focus-visible {
+  outline-offset: calc(-1 * var(--wa-focus-ring-width));
+}
+
+.cell-row-name,
+.cell-row-null {
+  color: var(--wa-color-text-quiet);
+}
+
+.cell-row-null {
+  font-style: italic;
+}
+
+.cell-row-edited .cell-row-value {
+  background-color: var(--db-pending-edited);
+}
+
+.cell-row-item[aria-selected="true"] {
+  background-color: var(--db-color-block);
+  color: var(--db-color-on-block);
+}
+
+.cell-row-item[aria-selected="true"] :is(.cell-row-name, .cell-row-value) {
+  background-color: transparent;
+  color: inherit;
+}
+
+@media (pointer: coarse) {
+  .cell-row-item {
+    min-height: 2.75rem;
+  }
+}
+
+/* The JSON editor is as tall as its value, up to a height its host sets, and scrolls past it. */
+.json-editor {
+  min-width: 0;
+  overflow: hidden;
+  border: var(--db-frame);
+  background-color: var(--wa-color-surface-default);
+}
+
+.json-editor:has(.cm-focused) {
+  outline: var(--wa-focus-ring);
+  outline-offset: var(--wa-focus-ring-offset);
+}
+
+.json-editor .cm-editor {
+  max-height: 55vh;
+}
+
+.json-editor .cm-scroller {
+  overflow: auto;
+}
+
+/*
+ * The insert drawer: a column a field, how it is filled beside what fills it. A field's head is its choice's own
+ * label, drawn across the field, so the choice is named in sight.
+ */
+.insert-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-m);
+  container-type: inline-size;
+}
+
+.insert-field {
+  --db-insert-head: 1.5rem;
+  display: grid;
+  grid-template-columns: 8.5rem minmax(0, 1fr);
+  align-items: start;
+  gap: var(--wa-space-xs);
+}
+
+.insert-field-mode::part(form-control-label) {
+  display: block;
+  width: max-content;
+  max-width: 100cqw;
+  height: var(--db-insert-head);
+  margin-block-end: var(--wa-space-2xs);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.insert-field-head {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--wa-space-xs);
+}
+
+.insert-field-name {
+  font-size: var(--wa-font-size-s);
+  font-weight: var(--wa-font-weight-semibold);
+}
+
+.insert-field-type {
+  color: var(--wa-color-text-quiet);
+  font-size: var(--wa-font-size-xs);
+  font-weight: var(--wa-font-weight-normal);
+}
+
+/* What fills the column sits beside the choice, under the head that runs over both. */
+.insert-field-fill {
+  display: flex;
+  min-width: 0;
+  margin-block-start: calc(var(--db-insert-head) + var(--wa-space-2xs));
+}
+
+.insert-field-value,
+.insert-field-json {
+  flex: 1;
+  min-width: 0;
+}
+
+.insert-field-note {
+  align-self: center;
+  min-width: 0;
+  padding-block: var(--wa-space-2xs);
+  color: var(--wa-color-text-quiet);
+  font-size: var(--wa-font-size-s);
+  overflow-wrap: anywhere;
+}
+
+.insert-field-json {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-2xs);
+}
+
+.insert-field-json .cm-editor {
+  min-height: 4.5rem;
+  max-height: 16rem;
+}
+
+.insert-count {
+  margin-inline-end: auto;
+  font-size: var(--wa-font-size-s);
+}
+
+@media (width < 30rem) {
+  .insert-count {
+    flex: 1 1 100%;
+  }
+}
+
+/* The import dialog: three steps, the file, its columns, its first rows. */
+.import-dialog {
+  --width: min(52rem, calc(100vw - 2 * var(--wa-space-s)));
+}
+
+.import-steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-l);
+}
+
+.import-step {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-s);
+}
+
+.import-step-n {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 1.5rem;
+  height: 1.5rem;
+  background-color: var(--db-color-block);
+  color: var(--db-color-on-block);
+  font-family: var(--wa-font-family-code);
+  font-size: var(--wa-font-size-xs);
+  font-weight: var(--wa-font-weight-bold);
+}
+
+.import-step-title {
+  margin: 0;
+  font-size: var(--wa-font-size-m);
+}
+
+.import-step-note {
+  min-width: 0;
+  margin-inline-start: auto;
+  color: var(--wa-color-text-quiet);
+  font-size: var(--wa-font-size-xs);
+}
+
+/* A file once chosen is what the dialog is about: the place to drop one gives its room to the steps after it. */
+.import-file:not(:state(blank))::part(dropzone),
+.import-file:not(:state(blank))::part(hint) {
+  display: none;
+}
+
+.import-layout {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--wa-space-s) var(--wa-space-l);
+}
+
+.import-delimiter {
+  width: 11rem;
+}
+
+.import-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
+  gap: var(--wa-space-m);
+}
+
+.import-problem {
+  margin: 0;
+  padding: var(--wa-space-s);
+  border: var(--wa-border-width-s) solid var(--wa-color-warning-border-loud);
+  background-color: var(--wa-color-warning-fill-quiet);
+  color: var(--wa-color-warning-on-quiet);
+}
+
+/* A file's values can be long. */
+.import-table td {
+  max-width: 18rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.import-null {
+  color: var(--wa-color-text-quiet);
+  font-style: italic;
+}
+
+.import-refused td {
+  background-color: var(--db-pending-deleted);
+}
+
+.import-outcome {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-s);
+}
+
+.import-outcome:empty {
+  display: none;
+}
+
+.import-progress {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-2xs);
+}
+
+.import-progress wa-progress-bar {
+  --track-height: 0.75rem;
+}
+
+.import-progress-text {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--wa-space-s);
+  color: var(--wa-color-text-quiet);
+  font-size: var(--wa-font-size-s);
+}

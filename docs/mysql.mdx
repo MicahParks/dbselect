@@ -1,0 +1,110 @@
+dbSelect speaks MySQL and MariaDB with one engine, and reads which one the server is when it connects. Structure changes aren't transactional on either: each is committed as it runs.
+
+## Versions
+
+dbSelect is tested against MySQL 8.0 and 8.4. On MariaDB, it's tested against the long-term releases from 10.6 to 11.8.
+
+## Connecting
+
+Pick **MySQL or MariaDB** on the connection form, then fill in the server's address and your login. The default port is 3306.
+
+The database is optional, since every database on the server appears in the sidebar either way. When the server is MariaDB, the status line at the foot of the workspace names it, with its version.
+
+You can paste a URL instead, `mysql://` or `mariadb://`, with the TLS mode in `tls`:
+
+```sh
+mysql://reader:secret@db.internal:3306/shop?tls=verify-identity
+```
+
+**TLS mode** takes MySQL's own modes in lower case. The default is `preferred`, which encrypts when the server can and falls back to plain text when it can't.
+
+| Mode              | Encrypts    | Checks the certificate and the server's name |
+| ----------------- | ----------- | -------------------------------------------- |
+| `disabled`        | no          | no                                           |
+| `preferred`       | when it can | no                                           |
+| `required`        | always      | no                                           |
+| `verify-identity` | always      | yes                                          |
+
+A server can also be reached through an [SSH tunnel](/docs/ssh).
+
+**Read-only** runs `SET SESSION TRANSACTION READ ONLY` on every connection, so a write fails. A statement can turn it back off, as [Read-only connections](/docs/connecting#read-only-connections) explains.
+
+## In the SQL editor
+
+Statements are split on semicolons, except inside quotes, backticks, and comments, `#` comments included. A `CREATE PROCEDURE`, `FUNCTION`, `TRIGGER`, or `EVENT` keeps the semicolons between its `BEGIN` and `END`, so no `DELIMITER` is needed:
+
+```sql
+CREATE PROCEDURE touch(IN item_id INT)
+BEGIN
+  UPDATE items SET updated_at = NOW() WHERE id = item_id;
+  SELECT ROW_COUNT();
+END;
+```
+
+A `CALL` of a procedure that selects more than once shows each result in a separate tab ([SQL editor](/docs/sql-editor#several-results-from-one-statement)).
+
+Each query tab keeps its own session, so a `USE`, a `SET`, a named lock, or an open transaction lasts until the tab closes. With `autocommit` off, the first statement that touches a table opens a transaction, and the toolbar shows it with **Commit** and **Rollback**.
+
+Cancelling a statement stops it on the server with `KILL QUERY`, and keeps the tab's transaction.
+
+**Explain** shows the plan as a tree: MySQL's `EXPLAIN FORMAT=TREE`, or MariaDB's `EXPLAIN FORMAT=JSON` drawn the same way. **Explain analyze** runs the statement and rolls it back, and adds what each step actually did. **Raw plan** shows what the server printed.
+
+On MySQL, **Explain analyze** needs 8.0.18 or later. MySQL's tree has no plan for an `UPDATE` or `DELETE` of one table, nor, on 8.0, for an `INSERT … VALUES`. There the plan is one step, `<not executable by iterator executor>`, and **Explain analyze** doesn't run it.
+
+## Tables and editing
+
+An edit finds its row by the table's primary key, else by a unique index whose columns can't be NULL. A unique prefix index counts, and an index with a functional part doesn't. A table with neither can't be edited.
+
+An edit that sets a value to what it already was still counts as changing its row.
+
+An import keeps all its rows or none, as long as the table's storage engine has transactions. A table without them, such as MyISAM, keeps the rows inserted before the one the server refused.
+
+A table's row count is exact while the optimizer expects fewer rows than **Exact count threshold** ([General](/docs/settings#general)). Past that, it's the optimizer's estimate, and you can ask for the exact count.
+
+### Structure changes
+
+MySQL and MariaDB commit each statement that changes a table's structure. So dbSelect applies your changes one at a time, and stops at the first one the server refuses. The ones before it stay applied, and the rest stay pending.
+
+- Changing a column's type or nullability keeps its `AUTO_INCREMENT`, default, comment, and check.
+- A column's comment is set by declaring the column again, with the rest of it kept. A table's is `ALTER TABLE … COMMENT`, and a view takes none.
+- A view's query is replaced by `CREATE OR REPLACE VIEW`. That keeps its algorithm, its `SQL SECURITY`, and its check option, and makes the account that replaces it its definer.
+- Neither database changes a trigger in place or disables one. A changed trigger is dropped and made again, its definer the account that makes it. If the server refuses the new statement, the trigger stays dropped until you apply a fixed one.
+- MariaDB's sequences open in a separate tab. MySQL has none.
+
+### Delete rows that reference each other
+
+InnoDB checks a foreign key at each row, not at the end of the statement. So when a table's rows reference each other, such as a manager column, a [cascade](/docs/tables#delete-rows-that-other-rows-reference) deletes them a level at a time, the deepest first.
+
+Rows that reference each other in a circle, such as two employees who each name the other as their manager, can't be deleted that way. Nothing changes, and dbSelect names them. Clear one of their references first.
+
+### Values
+
+Values are shown as the server formats them, except for bytes.
+
+| Value                                            | Shown as                                                              |
+| ------------------------------------------------ | --------------------------------------------------------------------- |
+| a `BINARY`, `VARBINARY`, `BLOB`, or `BIT` column | `\x` and hex, written and checked as [Bytes](/docs/tables#bytes) says |
+| any other value that isn't valid UTF-8           | `\x` and hex                                                          |
+| anything else                                    | as the server formats it                                              |
+
+A key of bytes, such as a `BINARY(16)` filled by `UUID_TO_BIN(UUID())`, finds its row like any other key.
+
+## Server
+
+**Server activity**, in the connection menu, lists the server's threads from `SHOW FULL PROCESSLIST`. The connection menu is the menu under the connection's name, at the top left.
+
+**Cancel** stops a thread's statement (`KILL QUERY`), and **Terminate** ends its connection (`KILL CONNECTION`). A user without the `PROCESS` privilege sees only their own account's threads.
+
+There's no **Switch database**, since every database on the server is already a schema in the sidebar, and you can query across them.
+
+## AI clients
+
+MySQL and MariaDB enforce read-only for an AI client. Its `query` tool runs each statement by itself in a session set to `SET SESSION TRANSACTION READ ONLY`. That holds even for a statement that would otherwise commit first and then write.
+
+It doesn't stop a powerful user writing files with `SELECT … INTO OUTFILE`, or ending other sessions with `KILL`. The bar at the top of the workspace marks such a login with **AI read-only: privileged login**, as [What read-only means](/docs/ai-clients#what-read-only-means) lists.
+
+## Capabilities
+
+What dbSelect does on MySQL and MariaDB, with a note where support is partial or differs. [Capabilities](/docs/capabilities) shows every database side by side.
+
+<CapabilityTable only="mysql mariadb" />

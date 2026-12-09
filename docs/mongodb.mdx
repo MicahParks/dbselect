@@ -1,0 +1,163 @@
+dbSelect reaches MongoDB through MongoDB's own Go driver, with nothing else to install. It shows a collection as a table whose columns are its documents' top-level fields, and its query editor accepts commands as `mongosh` writes them, not SQL.
+
+## Versions
+
+dbSelect is tested against MongoDB 9.0 and 8.0, on these deployments:
+
+| Version | Deployment                                        |
+| ------- | ------------------------------------------------- |
+| 9.0     | a replica set of one node                         |
+| 9.0     | a sharded cluster of two shards, through `mongos` |
+| 9.0     | a server that accepts only TLS                    |
+| 8.0     | a standalone server                               |
+
+FerretDB, Amazon DocumentDB, and Azure Cosmos DB for MongoDB speak MongoDB's protocol, so you connect to them the same way. dbSelect isn't tested against them. They lack some of what MongoDB has, such as `$sample`, `$currentOp`, or transactions.
+
+MongoDB's SQL Interface is not how dbSelect reaches MongoDB. It only reads, and only through JDBC or ODBC.
+
+## Connecting
+
+Pick **MongoDB** on the [connection form](/docs/connecting), then fill in its fields.
+
+| Field                      | What to enter                                                                                                                               |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Host**, **Port**         | One server, reached directly, so a replica set's other members needn't resolve from your machine. The port is 27017 by default.             |
+| **Database**               | Where the query editor starts. Empty is `test`, as in `mongosh`.                                                                            |
+| **Username**, **Password** | A login of the `admin` database, where `mongosh` and Compass look by default. Leave **Username** empty for a server without access control. |
+
+Paste a `mongodb://` or `mongodb+srv://` URL instead when you need what the fields don't carry:
+
+- every host of a replica set
+- `authSource` and `authMechanism`
+- `replicaSet` and `readPreference`
+- `tls` and its options, and the driver's other settings
+
+```sh
+mongodb+srv://app:…@cluster0.example.mongodb.net/shop?retryWrites=true&w=majority
+```
+
+A `mongodb+srv://` URL is looked up in DNS, where the host you named lists the servers to reach.
+
+**TLS** has three modes:
+
+- `disable`, the default
+- `require`, which encrypts without verifying the server's certificate
+- `verify`, which encrypts and verifies the certificate
+
+dbSelect never asks a certificate authority's OCSP responder whether a certificate is revoked, since that's a request to a host you didn't name. It reads the answer the server staples to its certificate, if there is one. A server can also be reached through an [SSH tunnel](/docs/ssh).
+
+MongoDB has no read-only session, so the form's **Read-only** switch is off. A login's roles decide what it can write.
+
+## In the query editor
+
+The query editor accepts MongoDB's commands in the shape `mongosh` accepts, without running any JavaScript.
+
+<Shot
+  name="mongodb-query"
+  alt="A MongoDB query tab running db.webhook_deliveries.find(…).sort(…), its 23 documents shown below as rows."
+/>
+
+| To                         | Write                                                                                                                                                   |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Read                       | `db.orders.find({status: "A"}, {total: 1}).sort({total: -1}).limit(10)`, `findOne`, `aggregate`, `countDocuments`, `estimatedDocumentCount`, `distinct` |
+| Write                      | `insertOne`, `insertMany`, `updateOne`, `updateMany`, `replaceOne`, `deleteOne`, `deleteMany`, and the three `findOneAnd…` methods                      |
+| Manage a collection        | `createIndex`, `dropIndex`, `dropIndexes`, `getIndexes`, `drop`, `renameCollection`, `stats`                                                            |
+| Run a command              | `db.runCommand({…})`, `db.adminCommand({…})`, or a command document by itself, such as `{collMod: "orders", validator: {…}}`                            |
+| Use another database       | `use other` or `db.getSiblingDB("other")`; `show dbs` and `show collections` list what there is                                                         |
+| Name an awkward collection | `db.getCollection("a name")`, for a name that isn't a plain word                                                                                        |
+
+Arguments are Extended JSON, and also what `mongosh` accepts:
+
+- keys without quotes, strings in single quotes, a trailing comma, and comments
+- a regular expression, such as `/^a/i`
+- `ObjectId("…")`, `ISODate("…")`, `NumberLong(…)`, `NumberInt(…)`, `NumberDecimal("…")`, `UUID("…")`, `Timestamp({t, i})`, `BinData(…)`, `MinKey()`, and `MaxKey()`
+
+A statement ends at a semicolon, or at the end of a line once it's whole. A line that begins with a dot, such as `.sort({at: -1})`, continues the statement above. If the editor can't read a statement, it marks where it stopped.
+
+The editor completes a collection after `db.`, its methods, a find's `.sort` and the rest, and an operator after `$`. It completes a collection's fields where a key goes: from its validator's schema at first, then from its documents once you've read its rows or structure.
+
+A find's or an aggregate's documents are the result's rows, a column for each field, so an aggregate draws a [chart](/docs/charts). A command's reply is one row, and a write counts what it changed.
+
+On a replica set or a sharded cluster, `startTransaction()` begins a transaction. The query tab holds it across runs until `commitTransaction()` or `abortTransaction()`, the toolbar's **Commit** or **Rollback**, or the tab closes. After a write conflict, MongoDB aborts the transaction, and you can only roll it back.
+
+**Cancel** kills the statement's operation on the server.
+
+**Explain** shows the [plan](/docs/sql-editor#see-a-query-s-plan) MongoDB picked, as a tree of its stages, each with the index it reads. It explains a find, an aggregate, a count, or a distinct. It also explains an update, a delete, and the `findOneAnd…` methods.
+
+MongoDB keeps no estimates. **Explain analyze** runs the query and adds each stage's documents and time, as `executionStats` reports them. An update or a delete under it changes nothing.
+
+Ending a find or an aggregate with `.explain()` does the same. On a sharded cluster, each shard's plan is under its name, below the stage that merges what the shards return.
+
+## Tables and editing
+
+Each database is a schema in the sidebar, each collection or view a table, and each document a row.
+
+<Shot
+  name="mongodb-collection"
+  alt="The acme.events collection open as a table, its documents as rows, their top-level fields as columns, and FILTER above them."
+/>
+
+### Collections as tables
+
+A collection's columns are the fields of up to 200 of its documents, sampled at random. `_id` comes first, then the others in the order the oldest documents hold them. A field the sample missed still shows when a page of rows holds it.
+
+The **Structure** tab gives each field's types, such as `int | double` when documents differ, and how many sampled documents hold a field some lack. It lists the indexes with the command that makes each. A collection's validator shows as a check named `validator`.
+
+| Value                      | Shown as                                                                      |
+| -------------------------- | ----------------------------------------------------------------------------- |
+| A string or a number       | its text                                                                      |
+| A date                     | `2026-11-26T10:00:00.000Z`                                                    |
+| An ObjectId                | its 24 hexadecimal digits                                                     |
+| A UUID                     | text                                                                          |
+| A document or an array     | Extended JSON, which opens in the [JSON editor](/docs/tables#look-at-a-value) |
+| A field the document lacks | **absent**, which differs from `null`                                         |
+
+Inside a document or an array, a 64-bit integer is written `{"$numberLong": "…"}` and a date `{"$date": "…"}`. That way a value reads back as the type it was.
+
+Unless you choose a sort, a page of a collection's rows is its documents in `_id` order, so a page holds the same documents each time it's read. A view's documents come in the view's own order, and are read and never written.
+
+A column's filter reads its text as each of the field's types. So `42` matches the number 42 and the string `"42"`, and a hexadecimal `_id` matches its ObjectId. A text filter finds the text in any value written as text.
+
+The **FILTER** box above the rows takes a filter document, such as `{status: "shipped", total: {$gt: 100}}`. Its braces are optional.
+
+### Edit documents
+
+dbSelect finds a document by its `_id`, and an edit keeps each field's type. Text typed into a number field must be a number, into a date field a date, and into an object or array field Extended JSON.
+
+**Unset field**, on a cell's menu, removes the field from its document. A new row reads each field by the types the collection's documents hold. If you leave its `_id` empty, dbSelect makes one.
+
+Before a commit writes anything, dbSelect reads each document it changes. It refuses the commit if a document is gone, or if two documents share a key in different types.
+
+**Commands** on the pending bar shows the command each change runs: `insertOne`, `deleteOne`, or an update such as `db.orders.updateOne({_id: ObjectId("…")}, {$set: {status: "shipped"}})`. On a replica set or a sharded cluster, they [commit](/docs/tables#commit-your-changes) in one transaction, and a refused one keeps none of them.
+
+A standalone server holds no transaction. There, each change is committed separately, one at a time, in the order the commit runs them. A refused change leaves the ones before it committed.
+
+### Import, create, and drop
+
+**Import** accepts a CSV or a JSON file, and reads each value by its field's types, as an edit does. The documents go in as each part of the file arrives, so other clients see them before the end. If MongoDB refuses one, dbSelect deletes every document the import inserted.
+
+MongoDB makes a collection on its first insert, so **New table** is off. Make one with `db.createCollection("name")` in the query editor. **Drop table…** drops a collection or a view.
+
+## Server
+
+**Server activity**, in the connection menu under the connection's name, lists the [operations running](/docs/sql-editor#see-what-is-running-on-the-server) instead of sessions.
+
+The list comes from `$currentOp`. It shows every user's operations if the login may see them, otherwise only the login's own. On a sharded cluster they're the shards' operations, each named by its shard and its id there, such as `shard0:4721`.
+
+**Cancel** kills an operation with `killOp`. MongoDB ends no other client's connection, so there's no **Terminate**.
+
+**Switch database** lists the databases the login may read, and opens one as the query editor's starting database.
+
+## AI clients
+
+MongoDB has no read-only session or command, so AI clients get read-only access only through an [AI login](/docs/ai-clients#a-login-of-its-own) that can't write.
+
+dbSelect writes one. **Read-only login for AI clients…**, in the connection menu, opens a `createUser` command in a query tab, for you to run as a login that may create users.
+
+The user it makes lives in the `admin` database, with the `read` role on each database. That role also reads collections made later.
+
+## Capabilities
+
+What dbSelect does on MongoDB, with a note when support is partial or differs. [Capabilities](/docs/capabilities) shows every database side by side.
+
+<CapabilityTable only="mongodb" />

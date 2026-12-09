@@ -1,0 +1,179 @@
+edition = "2024";
+
+package dbselect.report.v1;
+
+import "google/protobuf/duration.proto";
+import "google/protobuf/timestamp.proto";
+
+// ReportService is what the app sends dbselect.app, each call only once its switch or the customer's Send allows
+// it. The app owns this package and the site copies it. Additive from launch: a new string field is reviewed for
+// what it can carry.
+service ReportService {
+  // CreateCrashReport takes one crash (AIP-133). A repeated ID answers as the first did.
+  rpc CreateCrashReport(CreateCrashReportRequest) returns (CreateCrashReportResponse);
+  // CreateUsageReport takes one install's counts for one UTC day (AIP-133). A repeated install and day changes
+  // nothing.
+  rpc CreateUsageReport(CreateUsageReportRequest) returns (CreateUsageReportResponse);
+  // CreateSupportMessage takes a bug report or a feature request (AIP-133). A repeated ID answers as the first did.
+  rpc CreateSupportMessage(CreateSupportMessageRequest) returns (CreateSupportMessageResponse);
+}
+
+// Build is the build that sent it.
+message Build {
+  // version is semver; empty in a dev build.
+  string version = 1;
+  // release_time is HEAD's commit time when the build was made; unset in a build that carries none.
+  google.protobuf.Timestamp release_time = 2;
+}
+
+// Platform is the machine it ran on.
+message Platform {
+  // os is GOOS.
+  string os = 1;
+  // arch is GOARCH.
+  string arch = 2;
+  // os_version is the OS's own name and version: "Ubuntu 24.04", "macOS 15.2", "Windows 11 26100".
+  string os_version = 3;
+}
+
+enum CrashKind {
+  CRASH_KIND_UNSPECIFIED = 0;
+  // A panic or a fatal error ended the binary.
+  CRASH_KIND_FATAL = 1;
+  // One call panicked and failed; the app ran on.
+  CRASH_KIND_RECOVERED = 2;
+  // The binary died under the desktop shell with no Go crash output.
+  CRASH_KIND_EXITED = 3;
+}
+
+// CrashReport is a crash, as the binary or the shell saw it: never SQL, a value, or a connection's details.
+message CrashReport {
+  // name is crashReports/{id}. Output only.
+  string name = 1;
+  CrashKind kind = 2;
+  Build build = 3;
+  Platform platform = 4;
+  google.protobuf.Timestamp crash_time = 5;
+  // uptime is how long the binary had run.
+  google.protobuf.Duration uptime = 6;
+  // message is the Go runtime's own line; any other panic value is "withheld (<Go type>)".
+  string message = 7;
+  // procedure is RECOVERED's: the RPC's procedure or the MCP method.
+  string procedure = 8;
+  // stack is the goroutines' stacks without argument words, the crashing one first, at most 48 KiB.
+  string stack = 9;
+  // log_lines are the scrubbed log's last lines, oldest first: at most 100 of at most 500 bytes.
+  repeated string log_lines = 10;
+  // exit_code is EXITED's: the binary's exit code.
+  int32 exit_code = 11;
+  // signal is EXITED's: the signal that ended it, as Node names it ("SIGKILL").
+  string signal = 12;
+}
+
+enum LicenseKind {
+  LICENSE_KIND_UNSPECIFIED = 0;
+  LICENSE_KIND_UNCHOSEN = 1;
+  LICENSE_KIND_NONCOMMERCIAL = 2;
+  LICENSE_KIND_FREE_TRIAL = 3;
+  LICENSE_KIND_FREE_TRIAL_ENDED = 4;
+  LICENSE_KIND_INDIVIDUAL = 5;
+  LICENSE_KIND_ORGANIZATION = 6;
+}
+
+// Feature is what the app counts: how often each feature was used in a day.
+enum Feature {
+  FEATURE_UNSPECIFIED = 0;
+  FEATURE_APP_STARTS = 1;
+  FEATURE_CONNECTIONS_OPENED = 2;
+  FEATURE_SSH_TUNNELS = 3;
+  FEATURE_QUERIES_RUN = 4;
+  FEATURE_TABLES_OPENED = 5;
+  FEATURE_CHANGES_COMMITTED = 6;
+  FEATURE_IMPORTS = 7;
+  FEATURE_SCHEMA_CHANGES = 8;
+  FEATURE_ER_DIAGRAMS = 9;
+  FEATURE_CHARTS_DRAWN = 10;
+  FEATURE_CHARTS_SAVED = 11;
+  FEATURE_DASHBOARDS_OPENED = 12;
+  FEATURE_SAVED_QUERIES = 13;
+  FEATURE_EXPORTS = 14;
+  FEATURE_MCP_TOOL_CALLS = 15;
+}
+
+message FeatureCount {
+  Feature feature = 1;
+  int64 count = 2;
+}
+
+// UsageReport is one install's counts for one UTC day: what the app did, never what a database holds.
+message UsageReport {
+  // install_id is a random UUIDv4 made when analytics were turned on: nothing of the machine, the account, or the
+  // key.
+  string install_id = 1;
+  // day_start_time is 00:00 UTC on the day counted.
+  google.protobuf.Timestamp day_start_time = 2;
+  Build build = 3;
+  Platform platform = 4;
+  LicenseKind license = 5;
+  // engines are the engines' names as the config file writes them, sorted, each once.
+  repeated string engines = 6;
+  // features are the features used; one unused is left out.
+  repeated FeatureCount features = 7;
+}
+
+enum SupportType {
+  SUPPORT_TYPE_UNSPECIFIED = 0;
+  SUPPORT_TYPE_BUG = 1;
+  SUPPORT_TYPE_FEATURE = 2;
+}
+
+// SupportMessage is a bug report or a feature request, sent when the customer presses Send.
+message SupportMessage {
+  // name is supportMessages/{id}. Output only.
+  string name = 1;
+  SupportType type = 2;
+  // title is one line, 1 to 200 characters.
+  string title = 3;
+  // text is 1 to 20,000 characters.
+  string text = 4;
+  // build, platform, and log_lines are each sent only with its switch on.
+  Build build = 5;
+  Platform platform = 6;
+  repeated string log_lines = 7;
+  // crash_report is the crash the form was opened from, whole.
+  CrashReport crash_report = 8;
+  // crash_report_id is the crash's ID, the app's UUIDv7.
+  string crash_report_id = 9;
+  // create_time is when Send was pressed.
+  google.protobuf.Timestamp create_time = 10;
+}
+
+message CreateCrashReportRequest {
+  CrashReport crash_report = 1;
+  // crash_report_id is a UUIDv7, the app's.
+  string crash_report_id = 2;
+}
+
+message CreateCrashReportResponse {
+  string name = 1;
+}
+
+message CreateUsageReportRequest {
+  UsageReport usage_report = 1;
+}
+
+message CreateUsageReportResponse {}
+
+message CreateSupportMessageRequest {
+  SupportMessage support_message = 1;
+  // support_message_id is a UUIDv7, the app's.
+  string support_message_id = 2;
+  // license_key is the license key held when it was sent, else empty: whom to answer, never a license check.
+  string license_key = 3;
+}
+
+message CreateSupportMessageResponse {
+  string name = 1;
+  // identified is a key that verified and was one the site issued.
+  bool identified = 2;
+}

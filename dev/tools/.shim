@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+# Runs a database's own tool from its server's image, in place of one installed on this machine, for the suites:
+# dev/tools/.shim IMAGE PROGRAM ARGS…. The container shares the host's network, so the
+# tool reaches the compose databases and a forwarded port as an installed one would; it runs as this user, with the
+# directories of the absolute paths its arguments name mounted at the same paths (the run's 0600 files, the dump),
+# and the variables a tool reads its connection from passed in. An image dbselect-tools-NAME is built from
+# NAME.Dockerfile beside this script on first use.
+set -euo pipefail
+dir=$(cd "$(dirname "$0")" && pwd)
+image=$1 program=$2
+shift 2
+
+if [[ $image == dbselect-tools-* ]] && ! docker image inspect "$image" > /dev/null 2>&1; then
+    docker build -q -t "$image" -f "$dir/${image#dbselect-tools-}.Dockerfile" "$dir" > /dev/null
+fi
+
+mounts=()
+declare -A seen
+mount() {
+    local path=$1
+    [[ $path == /* ]] || return 0
+    [ -d "$path" ] || path=$(dirname "$path")
+    [ -d "$path" ] && [ "$path" != / ] || return 0
+    [ -z "${seen[$path]:-}" ] || return 0
+    seen[$path]=1
+    mounts+=(-v "$path:$path")
+}
+for arg in "$@"; do
+    arg=${arg#@}
+    # sqlpackage's /TargetFile:/path, and an option's --file=/path or a parameter's parfile=/path.
+    if [[ $arg =~ ^/[A-Za-z]+:(/.*)$ ]]; then
+        arg=${BASH_REMATCH[1]}
+    elif [[ $arg == *=/* ]]; then
+        arg=/${arg#*=/}
+    fi
+    mount "$arg"
+done
+
+envs=()
+while IFS='=' read -r name _; do
+    case $name in PG* | MYSQL_* | ISC_* | KRB5* | TNS_ADMIN) envs+=(-e "$name") ;; esac
+done < <(env)
+for path in "${KRB5CCNAME:-}" "${KRB5_CONFIG:-}" "${TNS_ADMIN:-}"; do mount "${path#FILE:}"; done
+
+exec docker run --rm -i --network host --user "$(id -u):$(id -g)" -e HOME=/tmp "${mounts[@]}" "${envs[@]}" \
+    --entrypoint "$program" "$image" "$@"

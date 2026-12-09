@@ -1,0 +1,317 @@
+package mysql
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+
+	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
+	"github.com/MicahParks/dbselect/internal/engine"
+	"github.com/MicahParks/dbselect/internal/engine/sqlsplit"
+)
+
+func (*DB) AltersColumns()     {}
+func (*DB) AltersKeys()        {}
+func (*DB) AltersForeignKeys() {}
+func (*DB) AltersChecks()      {}
+func (*DB) CreatesIndexes()    {}
+func (*DB) RenamesTables()     {}
+
+var _ engine.SchemaComparer = (*MySQL)(nil)
+
+// Comparison is MySQL's and MariaDB's.
+func (*MySQL) Comparison() engine.Comparison {
+	return engine.Comparison{IndexMethod: "btree", Identity: func(identity string) (string, bool) {
+		return "AUTO_INCREMENT", identity == "auto_increment"
+	}}
+}
+
+// definitions are a table's columns as the changes planned before leave them: what follows each one's name,
+// written by those changes, else read as the server declares the table.
+type definitions struct {
+	declared func() (string, error)
+	written  map[string]string
+}
+
+func (c *definitions) of(column string) (string, error) {
+	if definition, ok := c.written[column]; ok {
+		return definition, nil
+	}
+	table, err := c.declared()
+	if err != nil {
+		return "", err
+	}
+	definition, ok := columnDefinition(table, column)
+	if !ok {
+		return "", fmt.Errorf("column %s is not in the table's definition", column)
+	}
+	return definition, nil
+}
+
+// PlanAlter plans changes that MySQL and MariaDB run one by one: their DDL commits as it runs. A column declared
+// again by one change is declared again by the next as the first left it.
+func (d *DB) PlanAlter(ctx context.Context, schema, name string, changes []*dbselectv1.TableChange) ([]engine.Statement, error) {
+	rel := quote(schema, name)
+	alter := "ALTER TABLE " + rel + " "
+	// The table as the server declares it, read when a column's definition is first needed, or as the statement
+	// that makes it declares it where the schema change being planned makes the table.
+	var declared string
+	columns := &definitions{written: map[string]string{}, declared: func() (string, error) {
+		if declared != "" {
+			return declared, nil
+		}
+		if made, _, ok := engine.Planned(ctx, schema, name); ok && len(made) > 0 {
+			declared = made[0].SQL
+			return declared, nil
+		}
+		var table string
+		if err := d.db.QueryRowContext(ctx, "SHOW CREATE TABLE "+rel).Scan(&table, &declared); err != nil {
+			return "", fmt.Errorf("failed to read the table's definition: %w", err)
+		}
+		return declared, nil
+	}}
+	for _, c := range changes {
+		if add := c.GetAddColumn(); c.HasAddColumn() {
+			if definition, err := dialect.ColumnDefinition(add); err == nil {
+				columns.written[add.GetName()] = strings.TrimPrefix(definition, quote(add.GetName())+" ")
+			}
+		}
+	}
+	a := engine.Alterer{
+		Dialect: dialect,
+		Syntax:  sqlsplit.MySQL,
+		Rel:     rel,
+		Table:   name,
+		CreateIndex: func(index string, unique bool) string {
+			return engine.CreateIndex(unique) + quote(index) + " ON " + rel
+		},
+		DropIndex: func(index string) string { return "DROP INDEX " + quote(index) + " ON " + rel },
+		RenameIndex: func(index, to string) string {
+			return alter + "RENAME INDEX " + quote(index) + " TO " + quote(to)
+		},
+		// RenameColumn records the column's definition under its new name.
+		RenameColumn: func(column, to string) string {
+			if definition, err := columns.of(column); err == nil {
+				columns.written[to] = definition
+			}
+			return "RENAME COLUMN " + quote(column) + " TO " + quote(to)
+		},
+		// An unqualified name would move the table to the connection's database.
+		RenameTable: func(to string) string { return "RENAME TO " + quote(schema, to) },
+		AlterColumn: func(c *dbselectv1.AlterColumn) ([]string, error) {
+			column := quote(c.GetName())
+			var sql []string
+			// A type or a nullability is changed by declaring the whole column again: what is left out is lost.
+			if c.HasDataType() || c.HasNullable() {
+				current, err := columns.of(c.GetName())
+				if err != nil {
+					return nil, fmt.Errorf("%s.%s: %w", schema, name, err)
+				}
+				columns.written[c.GetName()] = redefine(current, c)
+				sql = append(sql, alter+"MODIFY COLUMN "+column+" "+columns.written[c.GetName()])
+			}
+			if c.HasDefaultValue() {
+				expression := strings.TrimSpace(c.GetDefaultValue())
+				if current, err := columns.of(c.GetName()); err == nil {
+					columns.written[c.GetName()] = redefault(current, expression)
+				}
+				if expression == "" {
+					sql = append(sql, alter+"ALTER COLUMN "+column+" DROP DEFAULT")
+				} else {
+					sql = append(sql, alter+"ALTER COLUMN "+column+" SET DEFAULT "+expression)
+				}
+			}
+			return sql, nil
+		},
+		DropConstraint: func(c *dbselectv1.DropConstraint) (string, error) {
+			if c.GetKind() == dbselectv1.ConstraintKind_CONSTRAINT_KIND_PRIMARY_KEY {
+				return "DROP PRIMARY KEY", nil
+			}
+			if c.GetName() == "" {
+				return "", errors.New("a constraint to drop needs its name")
+			}
+			switch c.GetKind() {
+			case dbselectv1.ConstraintKind_CONSTRAINT_KIND_FOREIGN_KEY:
+				return "DROP FOREIGN KEY " + quote(c.GetName()), nil
+			case dbselectv1.ConstraintKind_CONSTRAINT_KIND_UNIQUE:
+				return "DROP INDEX " + quote(c.GetName()), nil
+			case dbselectv1.ConstraintKind_CONSTRAINT_KIND_CHECK:
+				if d.info.Engine == dbselectv1.Engine_ENGINE_MARIADB {
+					return "DROP CONSTRAINT " + quote(c.GetName()), nil
+				}
+				return "DROP CHECK " + quote(c.GetName()), nil
+			}
+			return "", errors.New("a constraint to drop is a primary key, a unique key, a foreign key, or a check")
+		},
+	}
+	d.objects(ctx, &a, schema, name, columns)
+	return a.Plan(changes)
+}
+
+func (d *DB) PlanCreate(schema, name string, table *dbselectv1.TableSpec) ([]engine.Statement, error) {
+	st, err := dialect.CreateTable(quote(schema, name), table)
+	if err != nil {
+		return nil, err
+	}
+	return []engine.Statement{st}, nil
+}
+
+func (d *DB) PlanDrop(schema, name string) ([]engine.Statement, error) {
+	return []engine.Statement{engine.DropTable(quote(schema, name))}, nil
+}
+
+// columnDefinition finds what follows a column's name in SHOW CREATE TABLE's text: its type and every
+// attribute, as the server would take them back.
+func columnDefinition(declared, column string) (string, bool) {
+	prefix := "  " + quote(column) + " "
+	for line := range strings.SplitSeq(declared, "\n") {
+		if definition, ok := strings.CutPrefix(line, prefix); ok {
+			return strings.TrimSuffix(definition, ","), true
+		}
+	}
+	return "", false
+}
+
+// redefine is a column's definition with its type or its nullability changed, and the rest kept: an
+// AUTO_INCREMENT, a comment, a default. A character set and a collation belong to the type, and go with it.
+func redefine(definition string, c *dbselectv1.AlterColumn) string {
+	words := attributes(definition)
+	is := func(i int, word string) bool { return i >= 0 && i < len(words) && strings.EqualFold(words[i], word) }
+
+	end := 1
+	for is(end, "unsigned") || is(end, "zerofill") {
+		end++
+	}
+	dataType := words[:end]
+	text := end
+	for {
+		if is(text, "CHARACTER") && is(text+1, "SET") {
+			text += 3
+		} else if is(text, "COLLATE") {
+			text += 2
+		} else {
+			break
+		}
+	}
+	text = min(text, len(words))
+	charset, rest := words[end:text], words[text:]
+	if c.HasDataType() {
+		dataType, charset = []string{strings.TrimSpace(c.GetDataType())}, nil
+	}
+	if !c.HasNullable() {
+		return strings.Join(append(append(dataType, charset...), rest...), " ")
+	}
+
+	nullability := "NULL"
+	if !c.GetNullable() {
+		nullability = "NOT NULL"
+	}
+	kept := make([]string, 0, len(rest))
+	for i := 0; i < len(rest); i++ {
+		word := func(n int, word string) bool { return n < len(rest) && strings.EqualFold(rest[n], word) }
+		switch {
+		case word(i, "NOT") && word(i+1, "NULL"):
+			i++
+		case word(i, "NULL"):
+		case word(i, "DEFAULT") && word(i+1, "NULL") && !c.GetNullable():
+			// A column that takes no NULL cannot default to one.
+			i++
+		case word(i, "DEFAULT"):
+			kept = append(kept, rest[i], rest[min(i+1, len(rest)-1)])
+			i++
+		default:
+			kept = append(kept, rest[i])
+		}
+	}
+	return strings.Join(append(append(append(dataType, charset...), nullability), kept...), " ")
+}
+
+// redefault is a column's definition with its default replaced, or taken out where expression is empty.
+func redefault(definition, expression string) string {
+	words := attributes(definition)
+	kept := make([]string, 0, len(words)+2)
+	for i := 0; i < len(words); i++ {
+		if strings.EqualFold(words[i], "DEFAULT") && i+1 < len(words) {
+			i++
+			continue
+		}
+		kept = append(kept, words[i])
+	}
+	if expression != "" {
+		kept = append(kept, "DEFAULT", expression)
+	}
+	return strings.Join(kept, " ")
+}
+
+// attributes splits a column's definition where its attributes part: at the spaces outside quotes,
+// parentheses, and comments.
+func attributes(definition string) []string {
+	var words []string
+	start := -1
+	flush := func(end int) {
+		if start >= 0 {
+			words = append(words, definition[start:end])
+			start = -1
+		}
+	}
+	for i := 0; i < len(definition); i++ {
+		c := definition[i]
+		if c == ' ' {
+			flush(i)
+			continue
+		}
+		if start < 0 {
+			start = i
+		}
+		switch {
+		case c == '\'' || c == '`' || c == '"':
+			i = closing(definition, i)
+		case c == '(':
+			i = closingParen(definition, i)
+		case c == '/' && strings.HasPrefix(definition[i:], "/*"):
+			if end := strings.Index(definition[i:], "*/"); end >= 0 {
+				i += end + 1
+			} else {
+				i = len(definition) - 1
+			}
+		}
+	}
+	flush(len(definition))
+	return words
+}
+
+// closing is where the quoted text that opens at i ends. A doubled quote and a backslash keep it open.
+func closing(text string, i int) int {
+	quote := text[i]
+	for j := i + 1; j < len(text); j++ {
+		switch {
+		case text[j] == '\\' && quote != '`':
+			j++
+		case text[j] == quote && j+1 < len(text) && text[j+1] == quote:
+			j++
+		case text[j] == quote:
+			return j
+		}
+	}
+	return len(text) - 1
+}
+
+// closingParen is where the parenthesis that opens at i closes.
+func closingParen(text string, i int) int {
+	depth := 0
+	for j := i; j < len(text); j++ {
+		switch text[j] {
+		case '\'', '`', '"':
+			j = closing(text, j)
+		case '(':
+			depth++
+		case ')':
+			depth--
+			if depth == 0 {
+				return j
+			}
+		}
+	}
+	return len(text) - 1
+}

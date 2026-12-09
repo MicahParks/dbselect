@@ -1,0 +1,154 @@
+dbSelect speaks PostgreSQL's native protocol, and every feature dbSelect has works on PostgreSQL. Values are shown exactly as the server writes them.
+
+## Versions
+
+dbSelect is tested against PostgreSQL 14 to 19, and its Kerberos sign-in against PostgreSQL 19.
+
+## Connecting
+
+Pick **PostgreSQL** on the connection form, then fill in the server's address and your login. The default port is 5432. Leave the password empty to have dbSelect read it from `~/.pgpass` as `psql` does, or on Windows from `%APPDATA%\postgresql\pgpass.conf`.
+
+You can paste a URL instead, `postgres://` or `postgresql://`, or a keyword/value string:
+
+```sh
+postgres://reader:secret@db.internal:5432/app?sslmode=verify-full
+host=db.internal port=5432 dbname=app user=reader
+```
+
+**SSL mode** takes PostgreSQL's own `sslmode` values: `disable`, `allow`, `prefer`, `require`, `verify-ca`, and `verify-full`. The default is `prefer`, which encrypts when the server can and doesn't verify its certificate. Use `verify-full` to check both the certificate and the server's name.
+
+A server can also be reached through an [SSH tunnel](/docs/ssh).
+
+**Read-only** opens every session with `default_transaction_read_only` on, so a write fails. A statement can turn it back off, as [Read-only connections](/docs/connecting#read-only-connections) explains. A connection [through a connection pooler](#hosted) can't be read-only.
+
+## Kerberos
+
+Pick **Kerberos** under **Sign in with** to sign in with a Kerberos ticket instead of a password, for a server whose `pg_hba.conf` says `gss`. [Kerberos sign-in](/docs/connecting#kerberos-sign-in) covers the fields every database shares.
+
+**Username** is the role to sign in as. Leave it empty to sign in as the principal's name without its realm, such as `alice` for `alice@EXAMPLE.COM`, the role a `gss include_realm=0` line expects.
+
+Name another role where `pg_ident.conf` maps the principal to it.
+
+**Server principal** is `postgres/` and the host, as `psql` names it, unless you name another, as `krbsrvname` or `krbspn` would. Through an SSH tunnel it's still named from the host you typed. Name it where that host is an IP address or an alias of the server's own name.
+
+dbSelect signs in by Kerberos without encrypting the connection with it. A `hostgssenc` line in `pg_hba.conf` doesn't match, so use `host` or `hostssl`, and **SSL mode** for encryption.
+
+## Hosted
+
+Supabase, Neon, Amazon RDS and Aurora, and every other hosted PostgreSQL connect as any server does. Fill in the fields the provider shows, or paste its connection URL on the **URL** tab.
+
+Most ask for an encrypted connection. Set **SSL mode** to `require`, or `verify-full` where the provider's certificate is trusted.
+
+What changes is a connection pooler in transaction mode between you and the database. It lends each transaction whichever server connection is free, and takes it back when the transaction ends, so a session's state doesn't stay with you.
+
+Turn on **Through a connection pooler** for such a pooler:
+
+| Provider       | A pooler in transaction mode                                                                                             | No pooler, or one in session mode                                                                 |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------- |
+| Supabase       | the shared pooler, `….pooler.supabase.com`, on port 6543; the dedicated pooler, `db.<project>.supabase.co`, on port 6543 | the shared pooler on port 5432, which is in session mode; `db.<project>.supabase.co` on port 5432 |
+| Neon           | a pooled host, whose first part ends in `-pooler`: `ep-cool-darkness-123456-pooler.us-east-2.aws.neon.tech`              | the same host without `-pooler`                                                                   |
+| RDS and Aurora | an RDS Proxy endpoint, `….proxy-….rds.amazonaws.com`                                                                     | the instance's or the cluster's own endpoint                                                      |
+| PgBouncer      | `pool_mode = transaction`                                                                                                | `pool_mode = session`                                                                             |
+
+The form turns the switch on by itself for a Supabase host on port 6543, and for a host whose first part ends in `-pooler`. Turn it off if yours runs in session mode.
+
+<Shot
+  name="pg-pooler"
+  alt="The connection form with a Supabase host on port 6543, and Through a connection pooler turned on by itself."
+/>
+
+Through a connection pooler, dbSelect:
+
+- **Prepares no statement by name.** Why: one prepared on one server connection would be missing on the next, and left behind for the next client.
+- **Refuses a statement whose effect would outlast its transaction**, listed below. Why: the pooler lends that server connection to other clients, and your next transaction may run on another.
+- **Keeps a transaction whole.** A query tab's transaction holds one server connection from `BEGIN` to `COMMIT` or `ROLLBACK`. Inside it, a `SET LOCAL`, a temporary table made `ON COMMIT DROP`, and a cursor work as on any server.
+- **Can't hold a session read-only.** Give the connection a role without write privileges, or connect without the pooler. An AI client's read-only access still holds, since each of its statements runs in a read-only transaction.
+
+PgBouncer 1.21 and later keeps statements prepared by name for each client when its `max_prepared_statements` is set. Supabase's shared pooler doesn't.
+
+| Refused                                               | Instead                                                 |
+| ----------------------------------------------------- | ------------------------------------------------------- |
+| `SET` and `RESET`                                     | `SET LOCAL` inside a transaction                        |
+| a session's advisory lock, such as `pg_advisory_lock` | `pg_advisory_xact_lock` inside a transaction            |
+| a temporary table, view, or sequence                  | a table made inside a transaction with `ON COMMIT DROP` |
+| a cursor `WITH HOLD`                                  | a cursor without `HOLD`, inside a transaction           |
+| `LISTEN`, `PREPARE`, `DEALLOCATE`, and `DISCARD`      | none                                                    |
+
+A function that changes a setting, as `set_config` does, isn't caught.
+
+Without the switch, a statement through a pooler in transaction mode fails with `prepared statement "stmtcache_…" does not exist` or `already exists`. dbSelect then says to turn the switch on.
+
+**Cancel** in a query tab goes to the pooler, which hands it to the server connection running your statement. In **Server activity**, each session is one of the pooler's server connections, serving whichever client's transaction it was lent. Supavisor names every one `Supavisor`, so none is marked as your connection's own.
+
+RDS Proxy keeps a client on one database connection, until it disconnects, once it changes the session's state or prepares a statement by name. With the switch on, dbSelect's own queries prepare nothing by name.
+
+dbSelect is tested through PgBouncer 1.26 in transaction mode, with and without `max_prepared_statements`, and through Supabase's pooler, Supavisor 2.10. Both run in front of PostgreSQL 19. Supabase's, Neon's, and Amazon's hosted services themselves aren't tested.
+
+## In the SQL editor
+
+Statements are split on semicolons, except inside quotes, comments, and dollar-quoted bodies. A function's body needs nothing special:
+
+```sql
+CREATE FUNCTION add_one(n integer) RETURNS integer AS $$
+BEGIN
+  RETURN n + 1;
+END;
+$$ LANGUAGE plpgsql;
+```
+
+psql's backslash commands, such as `\d`, are refused, since they belong to psql, not to PostgreSQL. The sidebar and a table's **Structure** tab show what they would.
+
+Each query tab keeps its own session, so a `SET`, a temporary table, an advisory lock, or an open transaction lasts until the tab closes. Through a connection pooler, only a transaction does.
+
+After a statement fails inside a transaction, PostgreSQL marks the transaction failed. The toolbar shows **Transaction failed**, and only **Rollback** ends it.
+
+A refused statement is marked where PostgreSQL reports the error.
+
+**Explain** shows the plan as a tree, and **Raw plan** shows PostgreSQL's own JSON. **Explain analyze** runs the statement with `ANALYZE` and `BUFFERS`, then rolls it back. Inside an open transaction, only that statement is taken back.
+
+## Tables and editing
+
+An edit finds its row by the table's primary key, else by a unique index over columns that can't be NULL. A deferrable unique constraint counts, but a partial index or an index on an expression doesn't.
+
+A table with neither can't be edited. dbSelect never edits by `ctid`, which can point at another row after a `VACUUM`.
+
+Structure changes are applied in one transaction, so if PostgreSQL refuses one statement, none of them stay.
+
+- Comments are `COMMENT ON`.
+- A view's query is replaced by `CREATE OR REPLACE VIEW`, with the view's options named again. PostgreSQL keeps the view's columns in order, and refuses a query that drops or retypes one. For that, use `DROP VIEW` and `CREATE VIEW` in the SQL editor.
+- A trigger is dropped and made again in the same transaction, and disabled with `ALTER TABLE … DISABLE TRIGGER`.
+- A sequence's tab shows the column that owns it, a `serial` or identity column's.
+
+Values are shown as PostgreSQL writes them:
+
+| Type          | Shown as                                                            |
+| ------------- | ------------------------------------------------------------------- |
+| `numeric`     | every digit                                                         |
+| `timestamptz` | with its offset                                                     |
+| `bytea`       | `\x` and hex, as PostgreSQL writes it ([Bytes](/docs/tables#bytes)) |
+
+A table's row count is exact while the planner expects fewer rows than **Exact count threshold** ([General](/docs/settings#general)). Past that, it's the planner's estimate, and you can ask for the exact count.
+
+## Server
+
+**Server activity**, in the connection menu, lists the server's sessions from `pg_stat_activity` ([SQL editor](/docs/sql-editor#see-what-is-running-on-the-server)). The connection menu is the menu under the connection's name, at the top left.
+
+**Cancel** stops a session's statement and leaves it connected (`pg_cancel_backend`). **Terminate** ends the session (`pg_terminate_backend`).
+
+Either acts only on a session still in the state the list shows. If its statement ended or its state changed since, dbSelect doesn't touch it, and the view says to refresh.
+
+What you can see and end depends on your role's privileges.
+
+**Switch database**, in the connection menu, opens another database on the same server with the same login.
+
+## AI clients
+
+PostgreSQL enforces read-only for an AI client. Its `query` tool runs each statement by itself in a read-only transaction, and rolls it back.
+
+A read-only transaction doesn't stop what a powerful role can do outside the tables. dbSelect marks a superuser and some members of built-in roles with **AI read-only: privileged login**. [What read-only means](/docs/ai-clients#what-read-only-means) lists them, and why a role that can't write is the guarantee.
+
+## Capabilities
+
+What dbSelect does on PostgreSQL, with a note where support is partial or differs. [Capabilities](/docs/capabilities) shows every database side by side.
+
+<CapabilityTable only="postgresql" />
