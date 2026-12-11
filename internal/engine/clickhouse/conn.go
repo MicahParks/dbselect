@@ -26,6 +26,10 @@ const (
 	// readOnlyLevel is readonly's value for a statement that may write nothing: it may change any setting but
 	// readonly itself, so the driver's own settings still reach the server.
 	readOnlyLevel = 2
+	// flattened asks the server to write a Dynamic's and a JSON's values each in its own type, so that one past the
+	// column's max_types or max_dynamic_paths reads as the others do rather than in the shared form the driver
+	// cannot read.
+	flattened = "output_format_native_use_flattened_dynamic_and_json_serialization"
 )
 
 var (
@@ -34,18 +38,31 @@ var (
 )
 
 // connector opens the driver's connections, each wrapped so that a statement whose context ends is stopped on the
-// server, and keeps the ids of the statements its connections are running.
+// server, and keeps the ids of the statements its connections are running. The driver sends no setting of its own:
+// each statement sends those its login may change.
 type connector struct {
 	driver.Connector
 	// http gives each connection a session of its own, as the native protocol's connection is one.
 	http bool
+	// readOnly runs every statement where it may write nothing.
+	readOnly bool
 	// sessionTimeout is how long, in seconds, an HTTP session waits between statements: zero is the server's default.
 	sessionTimeout atomic.Uint64
 	running        sqldb.IDs[string]
+	// login is what the first connection learned of the login and its server.
+	login atomic.Pointer[login]
 }
 
-func newConnector(inner driver.Connector, http bool) *connector {
-	return &connector{Connector: inner, http: http}
+// login is what a statement's settings depend on.
+type login struct {
+	// readOnly is the login's own readonly: 1 may change no setting, and 2 any but readonly, which it may only keep.
+	readOnly int
+	// flattened is a server that writes a Dynamic and a JSON flattened when asked: 25.6 and later.
+	flattened bool
+}
+
+func newConnector(inner driver.Connector, http, readOnly bool) *connector {
+	return &connector{Connector: inner, http: http, readOnly: readOnly}
 }
 
 func (c *connector) Connect(ctx context.Context) (driver.Conn, error) {
@@ -53,11 +70,63 @@ func (c *connector) Connect(ctx context.Context) (driver.Conn, error) {
 	if err != nil {
 		return nil, err
 	}
+	if c.login.Load() == nil {
+		l, err := learn(ctx, inner)
+		if err != nil {
+			_ = inner.Close()
+			return nil, err
+		}
+		c.login.Store(l)
+	}
 	wrapped := &conn{Conn: inner, connector: c}
 	if c.http {
 		wrapped.session = newID()
 	}
 	return wrapped, nil
+}
+
+// learn reads the login's readonly and the server's version over a connection that has sent no setting. A server
+// that refuses is taken for one whose login may change any setting, as before either was read, so that a read-only
+// statement still sends readonly.
+func learn(ctx context.Context, inner driver.Conn) (*login, error) {
+	refusedLogin := &login{}
+	rows, err := inner.(driver.QueryerContext).QueryContext(ctx, "SELECT toString(getSetting('readonly')), version()", nil)
+	var refused *clickhouse.Exception
+	if errors.As(err, &refused) {
+		return refusedLogin, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	values := make([]driver.Value, 2)
+	if err := rows.Next(values); err != nil {
+		if errors.As(err, &refused) {
+			return refusedLogin, nil
+		}
+		return nil, err
+	}
+	level, _ := values[0].(string)
+	version, _ := values[1].(string)
+	readOnly, err := strconv.Atoi(level)
+	if err != nil {
+		return refusedLogin, nil
+	}
+	return &login{readOnly: readOnly, flattened: atLeast(version, 25, 6)}, nil
+}
+
+// atLeast is a server version, as version() writes it, no earlier than major.minor.
+func atLeast(version string, major, minor int) bool {
+	parts := strings.SplitN(version, ".", 3)
+	if len(parts) < 2 {
+		return false
+	}
+	gotMajor, errMajor := strconv.Atoi(parts[0])
+	gotMinor, errMinor := strconv.Atoi(parts[1])
+	if errMajor != nil || errMinor != nil {
+		return false
+	}
+	return gotMajor > major || gotMajor == major && gotMinor >= minor
 }
 
 // stats are what the server reported of a statement as it ran: over HTTP, as it began to answer.
@@ -148,14 +217,28 @@ func (c *conn) watch(ctx context.Context) (context.Context, func(), error) {
 // rather than join: inserting's.
 type settingsKey struct{}
 
-// settings are the next statement's beyond the connection's own: ctx's, and the connection's state.
+// settings are the next statement's: ctx's, and those of the connection's state that its login may change. A login
+// whose own readonly is set is already read-only.
 func (c *conn) settings(ctx context.Context) clickhouse.Settings {
 	settings := clickhouse.Settings{}
 	if given, ok := ctx.Value(settingsKey{}).(clickhouse.Settings); ok {
 		maps.Copy(settings, given)
 	}
-	if c.readOnly {
+	l := c.connector.login.Load()
+	if l == nil {
+		l = &login{}
+	}
+	if l.readOnly == 0 && (c.readOnly || c.connector.readOnly) {
 		settings["readonly"] = readOnlyLevel
+	}
+	if l.readOnly != 1 {
+		if c.connector.http {
+			// A login that cannot kill its statement closes the request instead, which stops a read alone.
+			settings["cancel_http_readonly_queries_on_client_close"] = 1
+		}
+		if l.flattened {
+			settings[flattened] = 1
+		}
 	}
 	if c.session != "" {
 		settings["session_id"] = c.session

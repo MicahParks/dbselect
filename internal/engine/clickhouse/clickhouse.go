@@ -254,7 +254,7 @@ func (dr Driver) Open(ctx context.Context, p engine.Params) (engine.DB, error) {
 			return tunnel.DialContext(ctx, "tcp", addr)
 		}
 	}
-	c := newConnector(clickhouse.Connector(opts), opts.Protocol == clickhouse.HTTP)
+	c := newConnector(clickhouse.Connector(opts), opts.Protocol == clickhouse.HTTP, p.ReadOnly)
 	d := &DB{db: sql.OpenDB(c), connector: c, tunnel: tunnel, initiator: initiator, params: p, named: opts.Auth.Database}
 	if p.PoolSize > 0 {
 		d.db.SetMaxOpenConns(int(p.PoolSize))
@@ -439,11 +439,6 @@ func options(p engine.Params) (*clickhouse.Options, error) {
 	case "", "native":
 	case protocolHTTP:
 		opts.Protocol = clickhouse.HTTP
-		if opts.Settings == nil {
-			opts.Settings = clickhouse.Settings{}
-		}
-		// A login that cannot kill its statement closes the request instead, which stops a read alone.
-		opts.Settings["cancel_http_readonly_queries_on_client_close"] = 1
 	default:
 		return nil, fmt.Errorf("%w: protocol %q is not one of native and http", errSettings, protocol)
 	}
@@ -456,12 +451,6 @@ func options(p engine.Params) (*clickhouse.Options, error) {
 	}
 	if p.ConnectTimeout > 0 {
 		opts.DialTimeout = p.ConnectTimeout
-	}
-	if p.ReadOnly {
-		if opts.Settings == nil {
-			opts.Settings = clickhouse.Settings{}
-		}
-		opts.Settings["readonly"] = readOnlyLevel
 	}
 	opts.ReadTimeout = readTimeout
 	opts.ConnMaxLifetime = lifetime

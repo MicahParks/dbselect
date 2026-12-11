@@ -32,6 +32,7 @@ func TestOptions(t *testing.T) {
 		"a URL whose scheme is HTTP's": {params: engine.Params{URL: "http://u:p@h:8123/d"}, refused: true},
 		"Kerberos over HTTP":           {params: engine.Params{Host: "h", Protocol: "http", Kerberos: &kerberos.Params{}}, addr: "h:8123", protocol: clickhouse.HTTP},
 		"Kerberos natively":            {params: engine.Params{Host: "h", Kerberos: &kerberos.Params{}}, refused: true},
+		"read-only over HTTP":          {params: engine.Params{Host: "h", Protocol: "http", ReadOnly: true}, addr: "h:8123", protocol: clickhouse.HTTP},
 	}
 	for name, tc := range tests {
 		t.Run(name, func(t *testing.T) {
@@ -51,10 +52,8 @@ func TestOptions(t *testing.T) {
 			if tc.params.Kerberos != nil && (opts.Auth.Username != "" || opts.Auth.Password != "") {
 				t.Errorf("a Kerberos sign-in sends the user %q", opts.Auth.Username)
 			}
-			if _, ok := opts.Settings["protocol"]; ok {
-				t.Error("protocol was sent as a setting")
-			}
-			if _, ok := opts.Settings["cancel_http_readonly_queries_on_client_close"]; ok != (tc.protocol == clickhouse.HTTP) {
+			// Each statement sends the settings its login may change: a connection's would reach every one.
+			if len(opts.Settings) > 0 {
 				t.Errorf("settings = %v", opts.Settings)
 			}
 		})

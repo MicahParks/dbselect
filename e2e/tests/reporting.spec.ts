@@ -18,6 +18,15 @@ const answered = { crashReports: false, usageAnalytics: false, updateCheck: fals
 
 const PANIC = "panic: runtime error: index out of range [3] with length 3";
 
+/** version is the build's, desktop/package.json's; after(n) the patch release n after it, which the stand-in lists. */
+const version: string = JSON.parse(
+  readFileSync(join(import.meta.dirname, "..", "..", "desktop", "package.json"), "utf8"),
+).version;
+const after = (n: number) => {
+  const [major, minor, patch] = version.split(".").map(Number);
+  return `${major}.${minor}.${patch! + n}`;
+};
+
 /** plantCrash leaves what a run that panicked leaves: its header, then the Go runtime's crash output. */
 function plantCrash(reports: string) {
   const crashes = join(reports, "crashes");
@@ -131,8 +140,8 @@ test("every switch starts off under the recommendation, and Continue as they sta
 }) => {
   // Each switch has something to send or to fetch, were it on: a crash, yesterday's counts, a list of versions.
   await site.releases([
-    { version: "1.0.1", releaseTime: "2027-01-12T10:00:00Z" },
-    { version: "1.0.0", releaseTime: "2026-12-08T10:00:00Z" },
+    { version: after(1), releaseTime: "2027-01-12T10:00:00Z" },
+    { version, releaseTime: "2026-12-08T10:00:00Z" },
   ]);
   const reports = await start({
     plant: (reports) => {
@@ -349,8 +358,8 @@ test("Check for updates off fetches nothing; on, the list once, naming nothing o
   start,
 }) => {
   await site.releases([
-    { version: "1.0.1", releaseTime: "2027-01-12T10:00:00Z" },
-    { version: "1.0.0", releaseTime: "2026-12-08T10:00:00Z" },
+    { version: after(1), releaseTime: "2027-01-12T10:00:00Z" },
+    { version, releaseTime: "2026-12-08T10:00:00Z" },
   ]);
   await start();
   await page.goto("/connect");
@@ -370,11 +379,11 @@ test("Check for updates off fetches nothing; on, the list once, naming nothing o
     cookie: "",
   });
 
-  const badge = page.getByRole("button", { name: "Update 1.0.1" });
+  const badge = page.getByRole("button", { name: `Update ${after(1)}` });
   await expect(badge).toBeVisible();
   await badge.click();
-  const dialog = openDialog(page, "dbSelect 1.0.1 is out");
-  await expect(dialog).toContainText("Released Jan 12, 2027. You run 1.0.0");
+  const dialog = openDialog(page, `dbSelect ${after(1)} is out`);
+  await expect(dialog).toContainText(`Released Jan 12, 2027. You run ${version}`);
   await expect(dialog.getByRole("link", { name: "Download" })).toHaveAttribute(
     "href",
     "https://dbselect.app/download",
@@ -398,8 +407,8 @@ test("a key whose updates ended is offered its last covered version, and told a 
 }) => {
   // endedKey's updates ended on 2026-01-01.
   await site.releases([
-    { version: "1.0.2", releaseTime: "2026-02-01T10:00:00Z" },
-    { version: "1.0.1", releaseTime: "2025-12-01T10:00:00Z" },
+    { version: after(2), releaseTime: "2026-02-01T10:00:00Z" },
+    { version: after(1), releaseTime: "2025-12-01T10:00:00Z" },
   ]);
   await start({ license: { key: endedKey } });
   await page.goto("/connect");
@@ -407,10 +416,10 @@ test("a key whose updates ended is offered its last covered version, and told a 
   await continueOf(page).click();
   await expect(reportingScreen(page)).toHaveCount(0);
 
-  await page.getByRole("button", { name: "Update 1.0.1" }).click();
-  const dialog = openDialog(page, "dbSelect 1.0.1 is out");
+  await page.getByRole("button", { name: `Update ${after(1)}` }).click();
+  const dialog = openDialog(page, `dbSelect ${after(1)} is out`);
   await expect(dialog).toContainText(
-    "1.0.2, released Feb 1, 2026, came after your key's updates ended on Jan 1, 2026: a renewed key covers it.",
+    `${after(2)}, released Feb 1, 2026, came after your key's updates ended on Jan 1, 2026: a renewed key covers it.`,
   );
-  await expect(page.getByRole("button", { name: "Update 1.0.2" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: `Update ${after(2)}` })).toHaveCount(0);
 });

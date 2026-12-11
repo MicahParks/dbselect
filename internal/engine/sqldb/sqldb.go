@@ -225,8 +225,9 @@ func (r *reader) row(rows *sql.Rows) (*dbselectv1.Row, error) {
 			case nil:
 				r.raw[i] = nil
 			case []byte:
+				// A nil one is NULL, as Oracle's driver hands over a NULL LOB read as a LONG RAW.
 				r.raw[i] = v
-				if r.columns[i].GetCategory() != dbselectv1.TypeCategory_TYPE_CATEGORY_BINARY {
+				if v != nil && r.columns[i].GetCategory() != dbselectv1.TypeCategory_TYPE_CATEGORY_BINARY {
 					r.raw[i] = []byte(r.format(v, r.types[i]))
 				}
 			default:

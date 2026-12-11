@@ -25,6 +25,8 @@ clickhouse://reader:secret@analytics.internal:8443/default?protocol=http&secure=
 
 **Read-only** sets `readonly` on every statement the session runs, so ClickHouse refuses a write, DDL, and any attempt to turn it off. A statement may still change other settings and make a temporary table, which ends with the session.
 
+A user whose own `readonly` is set, as ClickHouse's stock `readonly` profile does, is read-only already. Such a user is sent only the settings it may change, and none at `readonly = 1`.
+
 ## Kerberos
 
 Pick **Kerberos** under **Sign in with** to sign in with a Kerberos ticket instead of a user and a password. [Kerberos sign-in](/docs/connecting#kerberos-sign-in) explains its fields.
@@ -62,7 +64,7 @@ Over HTTP, the server keeps the tab's session between statements for its `max_se
 Cancelling a statement stops it on the server with `KILL QUERY`, which needs `SELECT` on `system.processes`, and keeps the session. Without that grant:
 
 - On the native protocol, a cancel ends the session, and the tab's next statement opens a new one.
-- Over HTTP, a cancel closes the request. That stops a read and keeps the session, but a write runs on.
+- Over HTTP, a cancel closes the request. That stops a read and keeps the session, but a write runs on. For a user whose own `readonly` is 1, a read runs on too.
 
 ### Plans
 
@@ -141,6 +143,8 @@ Values are shown as ClickHouse's `toString` writes them:
 | `Array`, `Tuple`         | ClickHouse's own notation at any depth, such as `['a','b']` and `((1,'a'),[(2,3)])`                                |
 | `Map`                    | the same notation, its entries in the order written, and a key as often as the map holds it: `{'b':1,'a':2,'b':3}` |
 | `String` that isn't text | `\x` and its bytes in hex                                                                                          |
+
+A `Dynamic` value past its column's `max_types`, or a `JSON` path past `max_dynamic_paths`, is shown like any other on ClickHouse 25.6 and later. On an earlier server, or for a user whose own `readonly` is 1, the query fails, and its error names the setting it needs.
 
 ### The catalog
 

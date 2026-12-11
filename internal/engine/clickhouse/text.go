@@ -137,31 +137,35 @@ func parameters(t string) []string {
 	return out
 }
 
-// nameUnescaper undoes the escapes of a backquoted name, as the driver does for the names it keys a named tuple by.
-var nameUnescaper = strings.NewReplacer("\\`", "`", `\\`, `\`)
+// nameUnescaper undoes the escapes the server writes in a quoted name, as the driver does for the names it keys a
+// named tuple by: a backslash before a quote or a backslash, and \b \f \n \r \t \0 for those characters.
+var nameUnescaper = strings.NewReplacer(`\\`, `\`, "\\`", "`", `\"`, `"`,
+	`\b`, "\b", `\f`, "\f", `\n`, "\n", `\r`, "\r", `\t`, "\t", `\0`, "\x00")
 
-// tupleField splits a named tuple's parameter into its name and its type; an unnamed one has no name. The server
-// writes a name that is not a plain identifier in backquotes, where it may hold a space.
+// tupleField splits a named tuple's parameter into its name and its type as the driver does; an unnamed one has no
+// name. The server writes a name that is not a plain identifier in backquotes, where it may hold a space, a comma,
+// or an escape, and a name in double quotes reads the same. A quote that never closes is part of an unquoted name,
+// and a first word with a parenthesis, as Decimal(9, 2)'s, is a type.
 func tupleField(param string) (string, string) {
-	if strings.HasPrefix(param, "`") {
+	param = strings.TrimSpace(param)
+	if param != "" && (param[0] == '`' || param[0] == '"') {
 		for i := 1; i < len(param); i++ {
 			switch param[i] {
 			case '\\':
 				i++
-			case '`':
-				if rest, named := strings.CutPrefix(param[i+1:], " "); named {
-					return nameUnescaper.Replace(param[1:i]), strings.TrimSpace(rest)
+			case param[0]:
+				t := strings.TrimSpace(param[i+1:])
+				if t == "" {
+					return "", param
 				}
-				return "", param
+				return nameUnescaper.Replace(param[1:i]), t
 			}
 		}
-		return "", param
 	}
-	name, rest, found := strings.Cut(param, " ")
-	if !found || strings.ContainsAny(name, "(,") {
-		return "", param
+	if i := strings.IndexAny(param, " \t\n\r\f\v"); i > 0 && !strings.Contains(param[:i], "(") {
+		return param[:i], strings.TrimSpace(param[i:])
 	}
-	return name, strings.TrimSpace(rest)
+	return "", param
 }
 
 // quoted are the families written in quotes inside an array, a tuple, or a map.

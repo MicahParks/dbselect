@@ -16,12 +16,12 @@ github.com/AzureAD/microsoft-authentication-library-for-go v1.8.0 h1:Nljr4q1GRA/
 github.com/AzureAD/microsoft-authentication-library-for-go v1.8.0/go.mod h1:Y33QHnf0FfdVewFFISOGe20mkZbxX4H839o955/PoeI=
 github.com/ClickHouse/ch-go v0.76.0 h1:3kawObu3q1/1wLBvTrpEUxLnV4x3qgojagUV2uXdATc=
 github.com/ClickHouse/ch-go v0.76.0/go.mod h1:hGCgLFe0i67qX9oVNPBbMACdbogruy/rSrEMcaAddu8=
-github.com/MicahParks/clickhouse-go/v2 v2.51.1-0.20261120233903-3585f443caa1 h1:R3lPxXuoY+yGVn8jVp480q8q6jePJ1fhVyoqpL4RtuU=
-github.com/MicahParks/clickhouse-go/v2 v2.51.1-0.20261120233903-3585f443caa1/go.mod h1:GJrhJWhGJY0SoYTmH2eaDf0KuGsYDTo0ya66osesHmk=
+github.com/MicahParks/clickhouse-go/v2 v2.51.1-0.20261211162517-68a556173a50 h1:KYpVU8/on4Ehagj1/Zq5D6ThvGECU4I8P+3RTotwAnc=
+github.com/MicahParks/clickhouse-go/v2 v2.51.1-0.20261211162517-68a556173a50/go.mod h1:OtxyO7m9lEoPc25aUPCFJ8REeke4iNymUBp8dKuTKjo=
 github.com/MicahParks/firebirdsql v0.0.0-20261120210340-bf4532ea3495 h1:djTBaUE8WFna1oA7lfWpmWXHItKknQdV8BIURXeb7vU=
 github.com/MicahParks/firebirdsql v0.0.0-20261120210340-bf4532ea3495/go.mod h1:HsxjwNJ2Xr4MIppGCJheXkvaOFcvsj3UIYaveiQb6rQ=
-github.com/MicahParks/go-ora/v3 v3.0.2-0.20261126224110-576431309a75 h1:z0q1PXujNhLC6Cz5ZilpkwqToaVevPOaYffngL50OM4=
-github.com/MicahParks/go-ora/v3 v3.0.2-0.20261126224110-576431309a75/go.mod h1:9NMI4/C/J9ExE/YNgQQlZXic2U1aCLHchJmmnDOK0jM=
+github.com/MicahParks/go-ora/v3 v3.0.2-0.20261211162505-57ed7756b565 h1:hgyclaNcHhMzMdkNKUX1mcH7FEUWKtIhP2/KW9FM08c=
+github.com/MicahParks/go-ora/v3 v3.0.2-0.20261211162505-57ed7756b565/go.mod h1:9NMI4/C/J9ExE/YNgQQlZXic2U1aCLHchJmmnDOK0jM=
 github.com/Microsoft/go-winio v0.6.4 h1:kJF2pamtYCWXf0xAT8sAkwKC0pMl2HYBrRPHAqyUc+g=
 github.com/Microsoft/go-winio v0.6.4/go.mod h1:1xl5JXG4ze/m74GH6Dc4Mwxfc3VL5siRVQjIAlHH07U=
 github.com/andybalholm/brotli v1.3.0 h1:IdkhjSe/+34U+fP7FSR2Q6Poj1hnHUa2GoWmzXJd6qY=

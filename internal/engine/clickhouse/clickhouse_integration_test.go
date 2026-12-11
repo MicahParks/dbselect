@@ -79,8 +79,8 @@ func open(t *testing.T, protocol string) *DB {
 	return openAs(t, protocol, "dbselect", false)
 }
 
-// openAs opens the test database as login, which dev/clickhouse-init.sql makes: dbselect or dbselect_plain, or
-// the image's dbselect_admin. Over HTTP it is the same URL on httpPort with protocol=http.
+// openAs opens the test database as login, which dev/clickhouse-init.sql makes: dbselect, dbselect_plain,
+// dbselect_readonly1, or dbselect_readonly2, or the image's dbselect_admin. Over HTTP it is the same URL on httpPort with protocol=http.
 func openAs(t *testing.T, protocol, login string, readOnly bool) *DB {
 	t.Helper()
 	raw := os.Getenv(env)
@@ -402,6 +402,10 @@ func server(t *testing.T, protocol string) {
 			"CAST((1, 2, 3, 4, 5) AS Tuple(`a b` UInt8, `c,d` UInt8, `e(f` UInt8, `g\\`h` UInt8, `i\\\\j` UInt8))",
 			"CAST(((1, 2), 3) AS Tuple(`a b` Tuple(`c d` UInt8, e UInt8), f UInt8))",
 			"CAST(('c,d', 1) AS Tuple(Enum8('x)' = 1, 'c,d' = 2), UInt8))",
+			"CAST((1, 2, 3) AS Tuple(`a\\tb` UInt8, `c\\nd` UInt8, \"e f\" UInt8))",
+			"CAST(1 AS Enum8('a\\'b' = 1, 'x\\ny' = 2, 'e' = 3))", "CAST(2 AS Enum8('a\\'b' = 1, 'x\\ny' = 2, 'e' = 3))",
+			"[CAST(2 AS Enum16('a\\\\b' = 1, 'x\\ny' = 2, 'e' = 3))]",
+			"'x'::Dynamic(max_types=0)", "[1, 2]::Dynamic(max_types=0)", "'{\"a\": 1, \"b\": [2], \"c\": {\"d\": \"x\"}}'::JSON(max_dynamic_paths=1)",
 			"tuple()", "(tuple(), 1)", "[tuple(), tuple()]", "map('k', tuple())", "(CAST([], 'Array(Tuple(UInt8, UInt8))'), 1)",
 			"CAST(map('a', 1, 'a', 2), 'Variant(Map(String, UInt8), String)')", "CAST(map('a', 1, 'a', 2), 'Dynamic')",
 			"'{\"a\": {\"x\": 1, \"y\": 2}}'::JSON(a Map(String, Int64))",
@@ -1077,6 +1081,27 @@ func server(t *testing.T, protocol string) {
 		got, err := run(ctx, reader, engine.ExecParams{SQL: "SELECT count() FROM people", MaxRows: 1, ReadOnly: true})
 		if err != nil || got.failed() != nil {
 			t.Errorf("a read-only query on a read-only session: %v, %v", err, got.failed())
+		}
+	})
+
+	t.Run("a login whose own readonly is set", func(t *testing.T) {
+		// It refuses the settings a connection sends: 1 every one, 2 readonly. The session is read-only already.
+		for _, login := range []string{"dbselect_readonly1", "dbselect_readonly2"} {
+			for _, readOnly := range []bool{false, true} {
+				reader := openAs(t, protocol, login, readOnly)
+				got, err := run(ctx, reader, engine.ExecParams{SQL: "SELECT count() FROM people", MaxRows: 1})
+				if err != nil || got.failed() != nil || got.cells()[0][0] != "6" {
+					t.Errorf("%s, read-only %t: %v, %v", login, readOnly, err, got.failed())
+					continue
+				}
+				got, err = run(ctx, reader, engine.ExecParams{SQL: "SELECT count() FROM people", MaxRows: 1, ReadOnly: true})
+				if err != nil || got.failed() != nil {
+					t.Errorf("%s, read-only %t, a read-only query: %v, %v", login, readOnly, err, got.failed())
+				}
+				if got, err := run(ctx, reader, engine.ExecParams{SQL: "SELECT 1 SETTINGS readonly = 0", MaxRows: 1}); err != nil || got.failed() == nil {
+					t.Errorf("%s, read-only %t: readonly = 0 ran", login, readOnly)
+				}
+			}
 		}
 	})
 

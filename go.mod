@@ -4,7 +4,7 @@ go 1.27.5
 
 require (
 	connectrpc.com/connect/v2 v2.1.0
-	github.com/ClickHouse/clickhouse-go/v2 v2.51.0
+	github.com/ClickHouse/clickhouse-go/v2 v2.52.0
 	github.com/Microsoft/go-winio v0.6.4
 	github.com/aws/aws-sdk-go-v2 v1.49.1
 	github.com/aws/aws-sdk-go-v2/config v1.33.28
@@ -101,9 +101,9 @@ tool (
 	google.golang.org/protobuf/cmd/protoc-gen-go
 )
 
-replace github.com/sijms/go-ora/v3 => github.com/MicahParks/go-ora/v3 v3.0.2-0.20261126224110-576431309a75
+replace github.com/sijms/go-ora/v3 => github.com/MicahParks/go-ora/v3 v3.0.2-0.20261211162505-57ed7756b565
 
-replace github.com/ClickHouse/clickhouse-go/v2 => github.com/MicahParks/clickhouse-go/v2 v2.51.1-0.20261120233903-3585f443caa1
+replace github.com/ClickHouse/clickhouse-go/v2 => github.com/MicahParks/clickhouse-go/v2 v2.51.1-0.20261211162517-68a556173a50
 
 ignore (
 	./desktop

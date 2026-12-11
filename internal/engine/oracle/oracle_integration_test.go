@@ -36,6 +36,7 @@ var dropped = []string{
 	"PACKAGE tools", "PACKAGE broken", "PACKAGE bare", "TABLE gone",
 	"TABLE pets", "TABLE people", "TABLE nokey", "TABLE moving", "TABLE codes", "TABLE audit_log", "TABLE imported",
 	"TABLE altered", "TABLE renamed", "TABLE made", "TABLE console_rows", "TABLE typed", "TABLE copied",
+	"TABLE json_lobs",
 }
 
 var setup = []string{
@@ -58,6 +59,9 @@ var setup = []string{
 		CONSTRAINT pets_owner FOREIGN KEY (owner_id) REFERENCES people (id) ON DELETE CASCADE
 	)`,
 	"CREATE TABLE nokey (v VARCHAR2(20))",
+	"CREATE TABLE json_lobs (id NUMBER PRIMARY KEY, cj CLOB CHECK (cj IS JSON), bj BLOB CHECK (bj IS JSON), f FLOAT(10))",
+	`INSERT INTO json_lobs VALUES (1, '{"c":1}', UTL_RAW.CAST_TO_RAW('{"b":1}'), 1.5)`,
+	"INSERT INTO json_lobs VALUES (2, NULL, NULL, NULL)",
 	"CREATE TABLE moving (v VARCHAR2(20)) ENABLE ROW MOVEMENT",
 	// A nullable key and a function's come first by name; the key of fewest columns is the row key.
 	`CREATE TABLE codes (
@@ -723,6 +727,55 @@ func testServer(t *testing.T, s server) {
 		}
 		if len(columns) != 5 || columns[1].GetDataType() != "date" || columns[3].GetCategory() != documentCategory {
 			t.Errorf("queried columns = %v", columns)
+		}
+	})
+
+	t.Run("a LOB with an IS JSON check, and a FLOAT", func(t *testing.T) {
+		// Such a CLOB once failed its query and the session's next, and a NULL BLOB read as the driver's locator.
+		for range 2 {
+			got, err := run(ctx, db, engine.ExecParams{SQL: "SELECT cj, bj, f FROM json_lobs ORDER BY id", MaxRows: 10})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if f := got.failed(); f != nil {
+				t.Fatal(f.GetMessage())
+			}
+			var columns []*dbselectv1.ResultColumn
+			var rows []*dbselectv1.Row
+			for _, e := range got {
+				if e.HasColumns() {
+					columns = e.GetColumns().GetColumns()
+				}
+				if e.HasRows() {
+					rows = append(rows, e.GetRows().GetRows()...)
+				}
+			}
+			if len(rows) != 2 || len(columns) != 3 {
+				t.Fatalf("%d rows of %v", len(rows), columns)
+			}
+			first, second := rows[0].GetCells(), rows[1].GetCells()
+			if first[0].GetText() != `{"c":1}` || first[1].GetText() != `{"b":1}` || first[2].GetText() != "1.5" {
+				t.Errorf("values = %v", first)
+			}
+			for i, c := range second {
+				if !c.GetIsNull() {
+					t.Errorf("%s's NULL = %v", columns[i].GetName(), c)
+				}
+			}
+			if columns[2].GetDataType() != "float" {
+				t.Errorf("f's type = %q", columns[2].GetDataType())
+			}
+		}
+		browsed, _, err := db.Rows(ctx, engine.RowsParams{Schema: schema, Name: "JSON_LOBS", Limit: 2})
+		if err != nil {
+			t.Fatal(err)
+		}
+		// A browse shows the BLOB's bytes, which an edit reads back.
+		if got := texts(browsed); got["CJ"] != `{"c":1}` || got["BJ"] != `\x7b2262223a317d` || got["F"] != "1.5" {
+			t.Errorf("browsed = %v", got)
+		}
+		if rows := browsed.GetRows(); len(rows) != 2 || !rows[1].GetCells()[2].GetIsNull() {
+			t.Errorf("browsed rows = %v", rows)
 		}
 	})
 
