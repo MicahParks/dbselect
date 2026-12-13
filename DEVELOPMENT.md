@@ -12,9 +12,8 @@ says how to send a change.
   `@awesome.me` scope). Without them only the backend builds, and `go install` gives no working copy.
 - Docker, for the development databases and the Linux and Windows installers.
 
-Three database drivers come from forks with fixes not yet upstream, through `replace` in `go.mod`:
-[go-ora](https://github.com/MicahParks/go-ora), [clickhouse-go](https://github.com/MicahParks/clickhouse-go), and
-[firebirdsql](https://github.com/MicahParks/firebirdsql).
+Two database drivers come from forks with fixes not yet in a release, through `replace` in `go.mod`:
+[go-ora](https://github.com/MicahParks/go-ora) and [clickhouse-go](https://github.com/MicahParks/clickhouse-go).
 
 ## Build and run
 

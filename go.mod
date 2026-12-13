@@ -21,7 +21,7 @@ require (
 	github.com/kevinburke/ssh_config v1.6.0
 	github.com/microsoft/go-mssqldb v1.12.0
 	github.com/modelcontextprotocol/go-sdk v1.9.1
-	github.com/nakagami/firebirdsql v0.9.23
+	github.com/nakagami/firebirdsql v0.9.25
 	github.com/paulmach/orb v0.14.0
 	github.com/redis/go-redis/v9 v9.24.1
 	github.com/shopspring/decimal v1.6.0
@@ -111,5 +111,3 @@ ignore (
 	./e2e
 	./frontend
 )
-
-replace github.com/nakagami/firebirdsql => github.com/MicahParks/firebirdsql v0.0.0-20261120210340-bf4532ea3495
