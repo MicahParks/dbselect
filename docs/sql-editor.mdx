@@ -189,7 +189,7 @@ On a database that holds no transaction across statements, the toolbar never sho
 
 <Shot
   name="query-plan"
-  alt="A plan tree after Explain analyze, each step with its rows, loops, and time, and a bar for the time spent in it."
+  alt="A plan tree after Explain analyze: each step's rows, loops, cost, and time, a bar for its own time, and five misestimates marked."
 />
 
 The plan is a tree, each step indented under the step it feeds, with its estimated rows and cost. After **Explain analyze** a step also shows its actual rows, loops, and time, with a bar and a percentage for the time spent in that step itself.
@@ -289,7 +289,7 @@ Open **Server activity** from the connection menu, under the connection's name a
 
 <Shot
   name="server-activity"
-  alt="Server activity filtered on invoices: two sessions running, one idle in a transaction in yellow, and Cancel and Terminate."
+  alt="Server activity on invoices: a session idle in a transaction blocking one, the session waiting for it, another running, and Cancel and Terminate."
 />
 
 **Server activity** appears only where the database has sessions to list. Running sessions come first, each with its run time, who and where it's from, and its statement. Your own are marked **yours**, and one idle in an open transaction is yellow.

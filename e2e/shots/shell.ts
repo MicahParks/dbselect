@@ -1,12 +1,18 @@
 // The app's shell: the welcome a first start opens with, its License dialog with a free license picked and with a
 // key pasted, then the reporting screen that follows it; and the workspace's two ways to everything else, the
-// command palette and the connection's menu. Nothing is saved or activated.
+// command palette and the connection's menu; and a connection marked for production, asking before a write.
+// Nothing is saved, activated, or written.
 import type { Page } from "@playwright/test";
 import { connectionSwitch, openDialog, searchPalette } from "../tests/screens.ts";
 import type { Config } from "./config.ts";
 import { dialogBox, rectOf, settledBox, type Shot, unfocus } from "./stage.ts";
 
 const LICENSE = "Choose your license";
+
+// A write the confirmation shows and nothing runs: Run it is never pressed.
+const PAUSE = `UPDATE app.monitors
+SET paused = true
+WHERE account_id = (SELECT id FROM app.accounts WHERE slug = 'kinlochan-coffee');`;
 const REPORTING = "Crash reports, usage, and updates";
 
 // A first start: no license chosen and the reporting screen not answered, so each load asks both, the License
@@ -136,4 +142,26 @@ export const shots: Shot[] = [
     },
   },
   connectionMenu,
+  {
+    // acme-prod marked red with Confirm writes on, so its band and the chip head the window, and the confirmation
+    // a run that may write opens: the whole window, since the band and the dialog are a screen apart.
+    name: "confirm-writes",
+    viewport: { width: 1024, height: 640 },
+    config: (config) => ({
+      ...config,
+      connections: config.connections.map((c) =>
+        c.name === "acme-prod" ? { ...c, color: "#dc2626", confirmWrites: true } : c,
+      ),
+    }),
+    scene: async (stage) => {
+      const { page } = stage;
+      await stage.workspace("acme-prod", "app");
+      await stage.query(PAUSE, false);
+      await page.keyboard.press("ControlOrMeta+Shift+Enter");
+      const dialog = openDialog(page, "Run 1 statement that may write");
+      await dialog.getByRole("button", { name: "Run it" }).waitFor();
+      await settledBox(page.locator("wa-dialog[open] dialog[part~='dialog']"));
+      await unfocus(page);
+    },
+  },
 ];

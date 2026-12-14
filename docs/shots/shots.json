@@ -75,6 +75,10 @@
     "width": 1024,
     "height": 1000
   },
+  "confirm-writes": {
+    "width": 1024,
+    "height": 640
+  },
   "connect-dynamodb": {
     "width": 720,
     "height": 611
@@ -317,7 +321,7 @@
   },
   "settings-general": {
     "width": 1024,
-    "height": 782
+    "height": 803
   },
   "structure-changes": {
     "width": 1024,
