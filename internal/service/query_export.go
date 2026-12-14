@@ -1,14 +1,183 @@
 package service
 
 import (
+	"bufio"
 	"context"
+	"errors"
+	"fmt"
+	"io"
+	"math"
+	"time"
 
 	"connectrpc.com/connect/v2"
+	"google.golang.org/protobuf/proto"
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
 	"github.com/MicahParks/dbselect/gen/dbselect/v1/dbselectv1connect"
+	"github.com/MicahParks/dbselect/internal/engine"
+	"github.com/MicahParks/dbselect/internal/outfile"
+	"github.com/MicahParks/dbselect/internal/resultfile"
 )
 
-func (s *Service) ExportQuery(context.Context, *dbselectv1.ExportQueryRequest, dbselectv1connect.DbSelectServiceExportQueryServerStream) error {
-	return connect.NewError(connect.CodeUnimplemented, "exporting a query to a file is not built yet")
+const (
+	// exportBuffer is how much of an export's file waits in memory for the disk.
+	exportBuffer = 256 << 10
+	// exportProgress is how often a running export says how far it is.
+	exportProgress = 250 * time.Millisecond
+)
+
+// ExportQuery runs one statement again, on a console of its own, and writes every row it returns to a file on this
+// machine as the rows arrive: the query tab stays free, and the result is never held whole. The file is written
+// under another name beside it and renamed once the statement ends well, so an export that fails or is cancelled
+// leaves none. It runs past the query timeout, until it ends or CancelQuery stops it.
+func (s *Service) ExportQuery(ctx context.Context, req *dbselectv1.ExportQueryRequest, stream dbselectv1connect.DbSelectServiceExportQueryServerStream) error {
+	conn, err := openConn(ctx, req.GetConnectionId())
+	if err != nil {
+		return err
+	}
+	if req.GetQueryId() == "" {
+		return connect.NewError(connect.CodeInvalidArgument, "query_id must name the export, which CancelQuery stops by it")
+	}
+	buf := bufio.NewWriterSize(io.Discard, exportBuffer)
+	rows, err := resultfile.New(buf, resultfile.Options{Format: req.GetFormat(), Engine: conn.DB.Info().Engine, Table: req.GetTable()})
+	if err != nil {
+		return connect.NewError(connect.CodeInvalidArgument, err.Error())
+	}
+	path, err := outfile.FullPath(req.GetPath())
+	if err != nil {
+		return exportFileError(err)
+	}
+	file, finish, err := outfile.Create(path, path+".part", req.GetOverwrite())
+	if err != nil {
+		return exportFileError(err)
+	}
+	run := &exportRun{rows: rows, buf: buf, file: &countingWriter{w: file}, path: path, send: stream.Send}
+	buf.Reset(run.file)
+
+	start := time.Now()
+	p := engine.ExecParams{QueryID: req.GetQueryId(), SQL: req.GetSql(), MaxRows: math.MaxInt, Single: true, CountAll: true}
+	if req.HasCursor() {
+		cursor := int(req.GetCursor())
+		p.Cursor = &cursor
+	}
+	err = run.ended(ctx, engine.Run(ctx, conn.DB, p, run.event))
+	if err == nil {
+		err = run.wrote(rows.End())
+	}
+	if err == nil {
+		err = run.wrote(buf.Flush())
+	}
+	if ferr := finish(err == nil); err == nil {
+		err = run.wrote(ferr)
+	}
+	if err != nil {
+		return rpcError(conn.DB, err)
+	}
+	return stream.Send(dbselectv1.ExportQueryResponse_builder{
+		Done: dbselectv1.ExportDone_builder{
+			Rows:           proto.Uint64(rows.Count()),
+			Bytes:          proto.Uint64(run.file.n),
+			Path:           proto.String(path),
+			DurationMillis: proto.Uint64(uint64(time.Since(start).Milliseconds())),
+		}.Build(),
+	}.Build())
+}
+
+// exportFileError refuses a file an export cannot be written to.
+func exportFileError(err error) *connect.Error {
+	switch {
+	case errors.Is(err, outfile.ErrExists):
+		return connect.NewError(connect.CodeAlreadyExists, err.Error())
+	case errors.Is(err, outfile.ErrPath):
+		return connect.NewError(connect.CodeInvalidArgument, err.Error())
+	}
+	return connect.NewError(connect.CodeFailedPrecondition, err.Error())
+}
+
+// exportRun is one export as its statement's events arrive: the file's writer, and what the run said of itself.
+type exportRun struct {
+	rows *resultfile.Writer
+	buf  *bufio.Writer
+	file *countingWriter
+	path string
+	send func(*dbselectv1.ExportQueryResponse) error
+
+	columns bool
+	// partial is a result the database or its engine cut short: the file would not hold every row.
+	partial   bool
+	refused   *dbselectv1.QueryError
+	cancelled bool
+	sent      time.Time
+}
+
+// event writes a result's columns and rows to the file as they arrive. What it returns stops the statement.
+func (e *exportRun) event(event *dbselectv1.ExecuteQueryResponse) error {
+	switch {
+	case event.HasColumns():
+		if e.columns {
+			return connect.NewError(connect.CodeInvalidArgument, "a file holds one result set, and this statement returns several")
+		}
+		e.columns = true
+		return e.wrote(e.rows.Columns(event.GetColumns().GetColumns()))
+	case event.HasRows():
+		if err := e.wrote(e.rows.Rows(event.GetRows().GetRows())); err != nil {
+			return err
+		}
+		if time.Since(e.sent) < exportProgress {
+			return nil
+		}
+		e.sent = time.Now()
+		return e.send(dbselectv1.ExportQueryResponse_builder{
+			Progress: dbselectv1.ExportProgress_builder{
+				Rows:  proto.Uint64(e.rows.Count()),
+				Bytes: proto.Uint64(e.file.n + uint64(e.buf.Buffered())),
+			}.Build(),
+		}.Build())
+	case event.HasDone():
+		e.partial = event.GetDone().GetTruncated() || event.GetDone().GetRowCountCapped()
+	case event.HasFailed():
+		e.refused = event.GetFailed().GetError()
+	case event.HasFinished():
+		e.cancelled = event.GetFinished().GetCancelled()
+	}
+	return nil
+}
+
+// ended is why a statement that ran gives no file, nil where it gives one. err is the run's own.
+func (e *exportRun) ended(ctx context.Context, err error) error {
+	switch {
+	case errors.Is(err, engine.ErrManyStatements):
+		return connect.NewError(connect.CodeInvalidArgument, "an export writes the rows of one statement, and this SQL holds more")
+	case err != nil:
+		return err
+	case e.cancelled, ctx.Err() != nil:
+		return connect.NewError(connect.CodeCanceled, "the export was cancelled")
+	case e.refused != nil:
+		return refusedError(e.refused)
+	case !e.columns:
+		return connect.NewError(connect.CodeFailedPrecondition, "the statement returned no result, so there is nothing to write")
+	case e.partial:
+		return connect.NewError(connect.CodeFailedPrecondition, fmt.Sprintf("the database gave only the first %d rows of this statement's result, so the file would not hold every row", e.rows.Count()))
+	}
+	return nil
+}
+
+// wrote is a failure to write the file as the caller's error.
+func (e *exportRun) wrote(err error) error {
+	if err == nil {
+		return nil
+	}
+	return connect.NewError(connect.CodeFailedPrecondition, fmt.Sprintf("the file %s was not written: %v", e.path, err))
+}
+
+// countingWriter counts the bytes that reached the file.
+type countingWriter struct {
+	w io.Writer
+	n uint64
+}
+
+func (c *countingWriter) Write(p []byte) (int, error) {
+	n, err := c.w.Write(p)
+	c.n += uint64(n)
+	return n, err
 }

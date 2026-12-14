@@ -1,6 +1,7 @@
 import { faCopy } from "@fortawesome/sharp-solid-svg-icons/faCopy";
 import { faDownload } from "@fortawesome/sharp-solid-svg-icons/faDownload";
-import type { RefObject } from "react";
+import { faFileExport } from "@fortawesome/sharp-solid-svg-icons/faFileExport";
+import { createContext, use, type RefObject } from "react";
 
 import { notify } from "~/components/toast";
 import type { Tool, ToolChoice } from "~/components/toolbar";
@@ -30,11 +31,19 @@ export interface Exported {
 const XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
 /**
+ * ExportAll opens the export of every row to a file, for the result an Export is drawn under: a statement the
+ * binary can run again. Where nothing gives it, a table's rows or a plan, Export offers the rows shown alone.
+ */
+export const ExportAll = createContext<(() => void) | undefined>(undefined);
+
+/**
  * exportTool is Export as a tool of a toolbar, so it folds under More, as a submenu, where the bar has no room:
- * CSV through the grid, an Excel workbook, JSON, and INSERTs as files, TSV and Markdown to the clipboard.
+ * CSV through the grid, an Excel workbook, JSON, and INSERTs as files, TSV and Markdown to the clipboard, and
+ * where ExportAll gives it, every row to a file. It reads that context, so it is called as a component draws.
  */
 export function exportTool(engine: Engine, what: Exported, keep?: number): Tool {
   const { columns, rows, filename, table } = what;
+  const all = use(ExportAll);
   const grid = () => what.grid.current?.grid();
   const selection = "selected rows, or all";
   const saves: ToolChoice[] = [
@@ -135,6 +144,17 @@ export function exportTool(engine: Engine, what: Exported, keep?: number): Tool 
     choices: [
       ...saves.map((choice) => counted(choice, faDownload)),
       ...copies.map((choice) => counted(choice, faCopy)),
+      ...(all
+        ? [
+            {
+              id: "all",
+              label: "Export all rows to file…",
+              hint: "runs it again",
+              icon: faFileExport,
+              onSelect: all,
+            },
+          ]
+        : []),
     ],
   };
 }

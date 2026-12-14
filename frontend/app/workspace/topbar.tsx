@@ -49,6 +49,7 @@ import {
 import { changesLabel } from "~/table/store";
 import { forgetStores } from "~/table/stores";
 import { DumpDialog } from "~/tools/dump-dialog";
+import { ExportDialog } from "~/tools/export-dialog";
 import type { Table } from "~/tools/model";
 import { openDump, openRestore, useToolDialog } from "~/tools/open";
 import { RestoreDialog } from "~/tools/restore-dialog";
@@ -451,6 +452,11 @@ export function TopBar({
         tables={tool.asked?.kind === "dump" ? tool.asked.tables : NO_TABLES}
       />
       <RestoreDialog open={tool.asked?.kind === "restore"} round={tool.round} />
+      <ExportDialog
+        open={tool.asked?.kind === "export"}
+        round={tool.round}
+        statement={tool.asked?.kind === "export" ? tool.asked.statement : undefined}
+      />
       <ConfirmDialog
         open={confirming}
         title="Disconnect"

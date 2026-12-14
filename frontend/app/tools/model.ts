@@ -1,5 +1,6 @@
 import type { DumpFormat, DumpSwitch } from "~/gen/dbselect/v1/connection_pb";
 import type { ToolRunEvent } from "~/gen/dbselect/v1/database_tools_pb";
+import { reducer, type Lifecycle, type Step as RunStep } from "./lifecycle";
 
 /**
  * CLEAN is the restore switch that drops what the file holds before making it again, by the id every engine's
@@ -41,8 +42,10 @@ export function formatOf(path: string, formats: readonly DumpFormat[]): DumpForm
     .sort((a, b) => b.extension.length - a.extension.length)[0];
 }
 
+type Extension = Pick<DumpFormat, "extension">;
+
 /** reformatted is a path whose extension follows its format: one that ended in the old format's ends in the new's. */
-export function reformatted(path: string, from: DumpFormat | undefined, to: DumpFormat): string {
+export function reformatted(path: string, from: Extension | undefined, to: Extension): string {
   if (
     !from ||
     from.extension === "" ||
@@ -89,12 +92,8 @@ export function lastWords(lines: readonly string[]): string | undefined {
 /** KEPT is how many of a tool's lines are kept to show: a restore of a large database writes a line an object. */
 export const KEPT = 2000;
 
-/** Phase is where a run of a tool stands. */
-type Phase = "idle" | "running" | "cancelling" | "done" | "failed" | "cancelled";
-
 /** Run is one run of a database's tool, as its events have told it so far. */
-export interface Run {
-  phase: Phase;
+export interface Run extends Lifecycle {
   /** command is the command line as run, which holds no secret. */
   command: string;
   /** lines are the tool's messages, the latest KEPT of them; cut counts those before them. */
@@ -104,11 +103,6 @@ export interface Run {
   bytes: bigint;
   /** ended is set once the tool has exited: how, and for a dump the server keeps, where. */
   ended?: { exitCode: number; serverFile: string };
-  /** error is what stopped the run where the tool did not get to say. */
-  error?: unknown;
-  /** startTime and endTime are when it began and when it stopped, in milliseconds. */
-  startTime: number;
-  endTime: number;
 }
 
 export const idle: Run = {
@@ -121,14 +115,8 @@ export const idle: Run = {
   endTime: 0,
 };
 
-/** Step is what moves a run on. */
-export type Step =
-  | { type: "start"; time: number }
-  | { type: "events"; events: readonly ToolRunEvent[] }
-  | { type: "cancelling" }
-  /** closed is the stream ending: by itself, by an error, or because the customer cancelled. */
-  | { type: "closed"; time: number; cancelled: boolean; error?: unknown }
-  | { type: "reset" };
+/** Step is what moves a run of a tool on. */
+export type Step = RunStep<ToolRunEvent>;
 
 function told(run: Run, events: readonly ToolRunEvent[]): Run {
   const next = { ...run, lines: run.lines };
@@ -160,26 +148,9 @@ function told(run: Run, events: readonly ToolRunEvent[]): Run {
   return next;
 }
 
-/** reduce moves a run on by one step. */
-export function reduce(run: Run, step: Step): Run {
-  switch (step.type) {
-    case "start":
-      return { ...idle, phase: "running", startTime: step.time, endTime: step.time };
-    case "events":
-      return told(run, step.events);
-    case "cancelling":
-      return run.phase === "running" ? { ...run, phase: "cancelling" } : run;
-    case "closed": {
-      const clean = step.error === undefined && run.ended?.exitCode === 0;
-      const phase = clean ? "done" : step.cancelled ? "cancelled" : "failed";
-      return { ...run, phase, error: clean ? undefined : step.error, endTime: step.time };
-    }
-    case "reset":
-      return idle;
-  }
-}
-
-/** running reports a run that has not stopped. */
-export function running(run: Run): boolean {
-  return run.phase === "running" || run.phase === "cancelling";
-}
+/** reduce moves a run of a tool on by one step: a tool that exited with 0, its stream ending well, is done. */
+export const reduce = reducer<Run, ToolRunEvent>({
+  idle,
+  told,
+  clean: (run, error) => error === undefined && run.ended?.exitCode === 0,
+});

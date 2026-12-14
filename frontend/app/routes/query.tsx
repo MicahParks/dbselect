@@ -4,6 +4,7 @@ import "@awesome.me/webawesome-pro/dist/components/tooltip/tooltip.js";
 import type WaSplitPanel from "@awesome.me/webawesome-pro/dist/components/split-panel/split-panel.js";
 import { faClockRotateLeft } from "@fortawesome/sharp-solid-svg-icons/faClockRotateLeft";
 import { faDiagramSubtask } from "@fortawesome/sharp-solid-svg-icons/faDiagramSubtask";
+import { faFileExport } from "@fortawesome/sharp-solid-svg-icons/faFileExport";
 import { faFloppyDisk } from "@fortawesome/sharp-solid-svg-icons/faFloppyDisk";
 import { faFloppyDisks } from "@fortawesome/sharp-solid-svg-icons/faFloppyDisks";
 import { faForward } from "@fortawesome/sharp-solid-svg-icons/faForward";
@@ -29,6 +30,7 @@ import { own } from "~/lib/events";
 import { useMedia } from "~/lib/media";
 import { usePersistedNumber } from "~/lib/persist";
 import { identity } from "~/lib/session";
+import { openExport } from "~/tools/open";
 import { isOpen, useTransaction } from "~/workspace/consoles";
 import { useUnit, useWorkspace } from "~/workspace/context";
 import { markFor, placeOf } from "~/workspace/error-place";
@@ -151,6 +153,13 @@ function QueryView({ tab }: { tab: QueryTabModel }) {
   const cancel = () => {
     setCancelling(true);
     void runs.cancel(tab.id, connection.id);
+  };
+
+  const exportAll = () => {
+    const target = editor.current?.runTarget(false);
+    if (target && target.text.trim() !== "") {
+      openExport({ sql: target.text, cursor: target.cursor });
+    }
   };
 
   const format = () => {
@@ -281,6 +290,19 @@ function QueryView({ tab }: { tab: QueryTabModel }) {
             },
           ]
         : []),
+      ...(empty
+        ? []
+        : [
+            {
+              id: "query:export-all",
+              group,
+              label: "Export all rows to file…",
+              detail: `the ${unit} at the cursor, run again`,
+              icon: faFileExport,
+              keywords: "csv json sql insert download save whole result every row dump",
+              run: exportAll,
+            },
+          ]),
       {
         id: "query:history",
         group,

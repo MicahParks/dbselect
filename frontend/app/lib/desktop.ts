@@ -4,8 +4,8 @@
  */
 export type FileKind = "database" | "certificate" | "key" | "dump" | "tool";
 
-/** SaveKind is what a file saved is: the OS save dialog's title. */
-type SaveKind = "dump";
+/** SaveKind is what a file saved is, which titles the OS save dialog: a dump, or a statement's rows exported. */
+type SaveKind = "dump" | "export";
 
 /** DesktopBridge is what the desktop shell's preload script adds to the page. A browser has none of it. */
 interface DesktopBridge {

@@ -59,6 +59,8 @@ Each statement is a separate request, so nothing one statement does reaches the 
 
 A statement returns at most `plugins.query.size_limit` rows, 10,000 by default. A larger result shows its first rows, and its count says there are more. Add a `LIMIT` and an `OFFSET` to read further.
 
+[**Export all rows to file…**](/docs/sql-editor#export-every-row-to-a-file) refuses a result cut this way, since the file would not hold every row.
+
 **Explain** shows the plugin's [plan](/docs/sql-editor#see-a-query-s-plan), as `_explain` writes it, as a tree of its operators. Each scan names the index it reads and its search request.
 
 OpenSearch reports no estimates or costs. It plans a statement without running it, so **Explain** offers no **Explain analyze**. **Raw plan** shows the plan's JSON.

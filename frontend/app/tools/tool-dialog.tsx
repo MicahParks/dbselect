@@ -7,15 +7,15 @@ import type { IconDefinition } from "@fortawesome/fontawesome-svg-core";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import type { ReactNode } from "react";
 
-import type { DumpFormat } from "~/gen/dbselect/v1/connection_pb";
 import { own } from "~/lib/events";
-import { running, type Run } from "./model";
-import { closeToolDialog } from "./open";
-import type { ToolRun } from "./run";
+import { running, type Lifecycle } from "./lifecycle";
+import { closeToolDialog, type DialogKind } from "./open";
+import type { RunOf } from "./run";
 
 /**
- * ToolDialog is the frame of the Dump and the Restore dialog. It stays mounted and shut until it opens, and
- * while its tool runs neither Escape nor a click outside closes it: Cancel is the one way to stop a run.
+ * ToolDialog is the frame of the Dump, the Restore, and the Export all rows dialog. It stays mounted and shut
+ * until it opens, and while its run goes neither Escape nor a click outside closes it: Cancel is the one way to
+ * stop a run.
  */
 export function ToolDialog({
   kind,
@@ -25,12 +25,12 @@ export function ToolDialog({
   run,
   children,
 }: {
-  kind: "dump" | "restore";
+  kind: DialogKind;
   open: boolean;
   label: string;
   /** danger draws the dialog as one for what cannot be taken back. */
   danger?: boolean;
-  run: Run;
+  run: Lifecycle;
   children: ReactNode;
 }) {
   const busy = running(run);
@@ -66,8 +66,8 @@ export function RunFooter({
   why,
   onStart,
 }: {
-  kind: "dump" | "restore";
-  tool: ToolRun;
+  kind: DialogKind;
+  tool: Pick<RunOf<Lifecycle, never>, "run" | "cancel" | "reset">;
   action: string;
   icon: IconDefinition;
   danger?: boolean;
@@ -128,13 +128,13 @@ export function RunFooter({
   );
 }
 
-/** FormatField picks which of the tool's file formats a dump is written in, or a restore reads. */
+/** FormatField picks which file format a dump or an export is written in, or a restore reads. */
 export function FormatField({
   formats,
   value,
   onChange,
 }: {
-  formats: DumpFormat[];
+  formats: { id: string; label: string; extension: string }[];
   value: string;
   onChange: (id: string) => void;
 }) {

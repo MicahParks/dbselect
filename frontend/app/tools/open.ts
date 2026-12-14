@@ -1,10 +1,19 @@
 import { useSyncExternalStore } from "react";
 
 import { listenerSet } from "~/lib/listeners";
+import type { Statement } from "./export";
 import type { Table } from "./model";
 
-/** Asked is which of the two dialogs is open, and for a dump the tables it starts on: none is the whole database. */
-type Asked = { kind: "dump"; tables: Table[] } | { kind: "restore" };
+/**
+ * Asked is which of the three dialogs is open: for a dump the tables it starts on, none being the whole database,
+ * and for an export the statement whose rows it writes.
+ */
+type Asked =
+  | { kind: "dump"; tables: Table[] }
+  | { kind: "restore" }
+  | { kind: "export"; statement: Statement };
+
+export type DialogKind = Asked["kind"];
 
 /** Opening is what the workspace's tool dialogs show: each opening starts its form afresh, counted by round. */
 interface Opening {
@@ -30,8 +39,16 @@ export function openRestore() {
   set({ kind: "restore" });
 }
 
+/**
+ * openExport opens the workspace's Export all rows to file dialog on a statement, which the binary runs again on a
+ * connection of its own, writing every row to a file.
+ */
+export function openExport(statement: Statement) {
+  set({ kind: "export", statement });
+}
+
 /** closeToolDialog closes whichever dialog is open, or the one of a kind alone: a dialog closing closes only itself. */
-export function closeToolDialog(kind?: Asked["kind"]) {
+export function closeToolDialog(kind?: DialogKind) {
   if (opening.asked && (kind === undefined || opening.asked.kind === kind)) {
     set(null);
   }

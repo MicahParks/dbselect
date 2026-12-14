@@ -1,4 +1,7 @@
-/* Dump and restore: the dialog's form, a tool's run with its command and its messages, and the tools as found. */
+/*
+ * Dump, restore, and export all rows: the dialog's form, a run with how far it is, a tool's command and its
+ * messages, and the tools as found.
+ */
 .tool-dialog {
   --width: min(42rem, calc(100vw - 2 * var(--wa-space-s)));
 }
@@ -52,6 +55,11 @@
 .tool-path > wa-button {
   flex: none;
   margin-block-start: calc(var(--wa-form-control-label-line-height) * 1em + var(--wa-space-2xs));
+}
+
+/* The statement an export runs again, a few lines of it: the rest scrolls. */
+.export-statement {
+  max-height: 8lh;
 }
 
 /* What the action still waits for, said at the far side from the buttons. */

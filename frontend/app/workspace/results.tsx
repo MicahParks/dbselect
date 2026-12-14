@@ -7,7 +7,11 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { ErrorCallout } from "~/components/error-callout";
 import { Busy, EmptyState } from "~/components/feedback";
 import { TabPanel, Tabs } from "~/components/tabs";
+import { ExplainMode } from "~/gen/dbselect/v1/dbselect_service_pb";
+import { ExportAll } from "~/grid/export-tool";
 import { formatCount } from "~/lib/text";
+import { ranStatement } from "~/tools/export";
+import { openExport } from "~/tools/open";
 import { useUnit } from "./context";
 import type { ErrorPlace } from "./error-place";
 import type { QueryRun } from "./runs";
@@ -138,6 +142,17 @@ function tabText(view: ResultView, unit: string): string {
   return statement.commandTag || numbered(unit, statement.index);
 }
 
+/**
+ * exportAll opens the export of every row of a view's statement, where the binary can run it again for a file:
+ * one that ran as itself, not for its plan, and returned one result set.
+ */
+function exportAll(run: QueryRun, view: ResultView): (() => void) | undefined {
+  if (run.explain !== ExplainMode.UNSPECIFIED || view.several || !view.result) {
+    return undefined;
+  }
+  return () => openExport(ranStatement(run.sql, view.statement));
+}
+
 function Statements({ run, place }: { run: QueryRun; place?: ErrorPlace }) {
   const base = useId();
   const unit = useUnit();
@@ -153,7 +168,11 @@ function Statements({ run, place }: { run: QueryRun; place?: ErrorPlace }) {
       ?.scrollIntoView({ block: "nearest", inline: "nearest" });
   }, [shown]);
   if (!several) {
-    return <StatementView view={views[0]!} run={run} place={place} alone />;
+    return (
+      <ExportAll value={exportAll(run, views[0]!)}>
+        <StatementView view={views[0]!} run={run} place={place} alone />
+      </ExportAll>
+    );
   }
   const live = run.status === "running";
   return (
@@ -185,7 +204,9 @@ function Statements({ run, place }: { run: QueryRun; place?: ErrorPlace }) {
           active={v.key === shown}
           className="results-panel"
         >
-          <StatementView view={v} run={run} place={place} />
+          <ExportAll value={exportAll(run, v)}>
+            <StatementView view={v} run={run} place={place} />
+          </ExportAll>
         </TabPanel>
       ))}
     </>

@@ -35,6 +35,7 @@ import {
   databaseTools,
   exportChart,
   listening,
+  openDialog,
   openSupport,
   openTable,
   pendingBar,
@@ -371,6 +372,13 @@ async function answerSaveDialogs(path: string): Promise<() => Promise<Saved[]>> 
   return () => shell.evaluate(() => (globalThis as unknown as { saved: Saved[] }).saved);
 }
 
+/** today is the day as a file's name holds it. */
+function today(): string {
+  const day = new Date();
+  const two = (n: number) => String(n).padStart(2, "0");
+  return `${day.getFullYear()}-${two(day.getMonth() + 1)}-${two(day.getDate())}`;
+}
+
 test("Dump… writes the file the OS save dialog names, over one that is there, and Restore… reads the one the OS file dialog names", async ({}, testInfo) => {
   const file = testInfo.outputPath("e2e.sql");
   mkdirSync(dirname(file), { recursive: true });
@@ -385,11 +393,8 @@ test("Dump… writes the file the OS save dialog names, over one that is there, 
   await dump.getByRole("button", { name: "Choose file…" }).click();
   await expect(dump.getByRole("textbox", { name: /^File/ })).toHaveValue(file);
   // The dialog starts from the database's name and the day, and shows the format's files.
-  const day = new Date();
-  const two = (n: number) => String(n).padStart(2, "0");
-  const today = `${day.getFullYear()}-${two(day.getMonth() + 1)}-${two(day.getDate())}`;
   expect(await saved()).toEqual([
-    { title: "Save the dump as", name: `e2e-${today}.sql`, shown: ["sql"] },
+    { title: "Save the dump as", name: `e2e-${today()}.sql`, shown: ["sql"] },
   ]);
   await dump.getByRole("button", { name: "Dump", exact: true }).click();
   await expect(dump.getByText(/^Dumped /)).toBeVisible({ timeout: 60_000 });
@@ -406,6 +411,30 @@ test("Dump… writes the file the OS save dialog names, over one that is there, 
       shown: ["dump", "sql", "bacpac", "archive", "fbk", "dmp", "gz"],
     },
   ]);
+});
+
+test("Export all rows to file… writes a statement's rows to the file the OS save dialog names, over one that is there", async ({}, testInfo) => {
+  const file = testInfo.outputPath("rows.csv");
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, "what the customer agreed to replace");
+  const saved = await answerSaveDialogs(file);
+  const window = await shell.firstWindow();
+  await connectSQLite(window);
+  await runQuery(window, "SELECT name FROM e2e_customers ORDER BY name LIMIT 3");
+  await expect(window.getByText("customer_003")).toBeVisible();
+  await window.getByRole("button", { name: "Export" }).click();
+  await window.getByRole("menuitem", { name: /^Export all rows to file…/ }).click();
+  const dialog = openDialog(window, "Export all rows to file");
+  await dialog.getByRole("button", { name: "Choose file…" }).click();
+  await expect(dialog.getByRole("textbox", { name: /^File/ })).toHaveValue(file);
+  expect(await saved()).toEqual([
+    { title: "Export the rows to", name: `e2e-${today()}-rows.csv`, shown: ["csv"] },
+  ]);
+  await dialog.getByRole("button", { name: "Export", exact: true }).click();
+  await expect(dialog.getByText("Exported 3 rows")).toBeVisible();
+  expect(readFileSync(file, "utf8")).toBe(
+    "name\r\ncustomer_001\r\ncustomer_002\r\ncustomer_003\r\n",
+  );
 });
 
 test("Browse… names a database tool by the OS file dialog, and the AI clients' dump folder by the OS folder dialog, saved as it is chosen", async ({}, testInfo) => {

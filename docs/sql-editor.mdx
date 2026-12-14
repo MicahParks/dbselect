@@ -90,7 +90,7 @@ The grid sorts by any column and opens a cell in a drawer when you click it. Rig
 | ------------------------------------------- | ------- | ------------------------------------------ |
 | **Rows kept from a query**                  | 10,000  | the most rows dbSelect keeps of one result |
 
-A result with more shows the first ones, marked "first 10,000 shown". To draw a result as a chart, switch it from **Grid** to **Chart** ([Charts](/docs/charts#draw-a-result-as-a-chart)).
+A result with more shows the first ones, marked "first 10,000 shown". To save all of them, [export every row to a file](#export-every-row-to-a-file). To draw a result as a chart, switch it from **Grid** to **Chart** ([Charts](/docs/charts#draw-a-result-as-a-chart)).
 
 In a short, wide window, such as a phone on its side, the results sit beside the editor instead of under it.
 
@@ -231,7 +231,7 @@ Renaming a connection keeps its saved queries with it, and deleting a connection
 
 ## Export a result
 
-**Export**, above a result, saves its rows as a file or copies them to the clipboard.
+**Export**, above a result, saves the rows shown as a file or copies them to the clipboard.
 
 - **Download CSV** or **Download JSON**.
 - **Download Excel**: an `.xlsx` workbook with one sheet.
@@ -243,3 +243,20 @@ Renaming a connection keeps its saved queries with it, and deleting a connection
 - **Copy as TSV** or **Copy as Markdown**: the selected rows, or all of them.
 
 A file is named after its statement's number, such as `statement-1.csv`.
+
+### Export every row to a file
+
+**Export all rows to file…** writes every row a statement returns, however many, where the other choices save only the rows shown.
+
+1. Choose **Export** > **Export all rows to file…** above the result. You can also find it by name with <Kbd>Ctrl</Kbd>+<Kbd>K</Kbd>, which takes the statement at the cursor.
+2. Choose a **Format**. For **SQL**, type the **Table name** the `INSERT` statements fill, quoted as the database needs it.
+3. Under **File**, choose **Choose file…**, or type a full path.
+4. Choose **Export**.
+
+dbSelect runs the statement again on a separate connection, so the tab stays free for other work. That run doesn't see what the tab hasn't committed, its temporary tables, or its session settings. A statement that changes rows changes them again.
+
+The rows go to the file as they arrive, in the same CSV, JSON, or SQL as a download. The dialog counts the rows and bytes written, and no timeout stops the run. **Cancel the export** does, and deletes the unfinished file.
+
+The file is written next to its name and moved into place at the end, so a failed export leaves nothing behind. A path you type never overwrites a file. One you pick with **Choose file…** does, once your system has asked.
+
+dbSelect reads the whole result into memory first on MongoDB, Redis, Valkey, and DynamoDB. A result the database cuts short, as [OpenSearch](/docs/opensearch) does past its row limit, is refused instead of written in part.

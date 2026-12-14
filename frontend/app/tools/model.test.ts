@@ -13,12 +13,12 @@ import {
   offered,
   reduce,
   reformatted,
-  running,
   startsOn,
   toolOf,
   type Run,
   type Step,
 } from "./model";
+import { running } from "./lifecycle";
 
 const custom = create(DumpFormatSchema, { id: "custom", label: "Custom", extension: ".dump" });
 const plain = create(DumpFormatSchema, { id: "plain", label: "Plain SQL", extension: ".sql" });

@@ -304,6 +304,7 @@ const fileKinds = {
 // Each file the page may ask to save, by the kind it names: the dialog's title, and what its files are called.
 const saveKinds = {
   dump: { title: "Save the dump as", files: "Database dumps" },
+  export: { title: "Export the rows to", files: "Exported rows" },
 };
 
 // A file's extension as the page gives it for a save: a dot, then letters, digits, and dots, as ".sql.gz".

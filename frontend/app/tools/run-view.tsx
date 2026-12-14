@@ -9,7 +9,8 @@ import { type ReactNode, useEffect, useRef } from "react";
 import { ErrorCallout } from "~/components/error-callout";
 import { Elapsed } from "~/components/feedback";
 import { formatBytes, formatCount, formatDuration } from "~/lib/text";
-import { lastWords, running, toolOf, type Run } from "./model";
+import { running, type Lifecycle } from "./lifecycle";
+import { lastWords, toolOf, type Run } from "./model";
 
 /** saidLast is what a failed run's callout quotes of its tool: its last words, or that it had none. */
 function saidLast(run: Run, tool: string): string {
@@ -32,6 +33,77 @@ export interface Words {
   kept: string;
 }
 
+/** Going is a run while it goes: a bar, what it says of itself, and the seconds. */
+export function Going({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="tool-progress enter">
+      <wa-progress-bar label={label} indeterminate></wa-progress-bar>
+      <span className="tool-progress-text" role="status">
+        <span>{children}</span>
+        <Elapsed />
+      </span>
+    </div>
+  );
+}
+
+/**
+ * Outcome is what became of a run once it stopped: what a clean one made, that it was cancelled, or why it
+ * failed, with the way to try again. `kept` says what a run that stopped early leaves behind, where it got far
+ * enough to leave anything to speak of.
+ */
+export function Outcome({
+  run,
+  done,
+  kept,
+  title,
+  error,
+  onRetry,
+}: {
+  run: Lifecycle;
+  done: ReactNode;
+  kept?: string;
+  title: string;
+  error: unknown;
+  onRetry: () => void;
+}) {
+  const outcome = useRef<HTMLDivElement>(null);
+  const going = running(run);
+  const took = formatDuration(Math.max(0, run.endTime - run.startTime));
+  useEffect(() => {
+    if (!going) {
+      outcome.current?.scrollIntoView({ block: "nearest" });
+    }
+  }, [going]);
+  return (
+    <div ref={outcome} className="tool-outcome" role="group" aria-label="Outcome">
+      {run.phase === "done" && (
+        <wa-callout variant="success" className="enter" role="status">
+          <span slot="icon">
+            <FontAwesomeIcon icon={faCircleCheck} />
+          </span>
+          <div className="tool-done">
+            {done}
+            <span className="text-quiet">It took {took}.</span>
+          </div>
+        </wa-callout>
+      )}
+      {run.phase === "cancelled" && (
+        <wa-callout variant="neutral" className="enter" role="status">
+          <span slot="icon">
+            <FontAwesomeIcon icon={faBan} />
+          </span>
+          <strong>Cancelled after {took}.</strong> {kept}
+        </wa-callout>
+      )}
+      {run.phase === "failed" && (
+        <ErrorCallout title={title} error={error} onRetry={onRetry}>
+          {kept && <span className="callout-next">{kept}</span>}
+        </ErrorCallout>
+      )}
+    </div>
+  );
+}
+
 /**
  * RunView is a dump or a restore while it runs and once it has stopped: the command line as run, the bytes so
  * far and the seconds, the tool's own messages as they come, and at the end what became of it. `done` is what a
@@ -49,10 +121,8 @@ export function RunView({
   onRetry: () => void;
 }) {
   const log = useRef<HTMLPreElement>(null);
-  const outcome = useRef<HTMLDivElement>(null);
   const going = running(run);
   const tool = toolOf(run.command) || "the tool";
-  const took = formatDuration(Math.max(0, run.endTime - run.startTime));
 
   // The newest line is kept in sight unless the customer has scrolled back to read an older one.
   const followed = useRef(true);
@@ -62,11 +132,6 @@ export function RunView({
       el.scrollTop = el.scrollHeight;
     }
   }, [run.lines]);
-  useEffect(() => {
-    if (!going) {
-      outcome.current?.scrollIntoView({ block: "nearest" });
-    }
-  }, [going]);
 
   const exit = run.ended && run.ended.exitCode !== 0 ? run.ended.exitCode : undefined;
   // A run refused before its tool started, a file that is there already, left nothing behind to speak of.
@@ -74,53 +139,25 @@ export function RunView({
   return (
     <div className="tool-run" data-busy={going ? "true" : undefined} aria-busy={going}>
       {going && (
-        <div className="tool-progress enter">
-          <wa-progress-bar label={words.doing} indeterminate></wa-progress-bar>
-          <span className="tool-progress-text" role="status">
-            <span>
-              {run.phase === "cancelling" ? `Stopping ${tool}…` : `${words.doing}…`}
-              {run.bytes > 0n && ` ${formatBytes(run.bytes)} ${words.counted}.`}
-            </span>
-            <Elapsed />
-          </span>
-        </div>
+        <Going label={words.doing}>
+          {run.phase === "cancelling" ? `Stopping ${tool}…` : `${words.doing}…`}
+          {run.bytes > 0n && ` ${formatBytes(run.bytes)} ${words.counted}.`}
+        </Going>
       )}
-      <div ref={outcome} className="tool-outcome" role="group" aria-label="Outcome">
-        {run.phase === "done" && (
-          <wa-callout variant="success" className="enter" role="status">
-            <span slot="icon">
-              <FontAwesomeIcon icon={faCircleCheck} />
-            </span>
-            <div className="tool-done">
-              {done}
-              <span className="text-quiet">It took {took}.</span>
-            </div>
-          </wa-callout>
-        )}
-        {run.phase === "cancelled" && (
-          <wa-callout variant="neutral" className="enter" role="status">
-            <span slot="icon">
-              <FontAwesomeIcon icon={faBan} />
-            </span>
-            <strong>Cancelled after {took}.</strong> {ran && words.kept}
-          </wa-callout>
-        )}
-        {run.phase === "failed" && (
-          <ErrorCallout
-            title={
-              exit !== undefined
-                ? `${tool} stopped with exit code ${exit}`
-                : ran
-                  ? words.failed
-                  : words.refused
-            }
-            error={run.error ?? new Error(saidLast(run, tool))}
-            onRetry={onRetry}
-          >
-            {ran && <span className="callout-next">{words.kept}</span>}
-          </ErrorCallout>
-        )}
-      </div>
+      <Outcome
+        run={run}
+        done={done}
+        kept={ran ? words.kept : undefined}
+        title={
+          exit !== undefined
+            ? `${tool} stopped with exit code ${exit}`
+            : ran
+              ? words.failed
+              : words.refused
+        }
+        error={run.error ?? new Error(saidLast(run, tool))}
+        onRetry={onRetry}
+      />
       {ran && (
         <div className="tool-command">
           <div className="tool-command-head">

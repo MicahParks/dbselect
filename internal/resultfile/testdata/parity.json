@@ -1,0 +1,746 @@
+{
+  "cases": [
+    {
+      "name": "plain values, NULL, and an empty string",
+      "table": "table",
+      "columns": [
+        {
+          "name": "id",
+          "dataType": "integer",
+          "category": "NUMBER"
+        },
+        {
+          "name": "name",
+          "dataType": "text",
+          "category": "TEXT"
+        },
+        {
+          "name": "note",
+          "dataType": "text",
+          "category": "TEXT"
+        }
+      ],
+      "rows": [
+        [
+          "1",
+          "Ada",
+          null
+        ],
+        [
+          "2",
+          "",
+          "x"
+        ],
+        [
+          "3",
+          "Grace",
+          ""
+        ]
+      ],
+      "csv": "id,name,note\r\n1,Ada,\r\n2,,x\r\n3,Grace,\r\n",
+      "json": "[\n  {\n    \"id\": \"1\",\n    \"name\": \"Ada\",\n    \"note\": null\n  },\n  {\n    \"id\": \"2\",\n    \"name\": \"\",\n    \"note\": \"x\"\n  },\n  {\n    \"id\": \"3\",\n    \"name\": \"Grace\",\n    \"note\": \"\"\n  }\n]",
+      "documents": "[\n  {\"id\": \"1\", \"name\": \"Ada\", \"note\": null},\n  {\"id\": \"2\", \"name\": \"\", \"note\": \"x\"},\n  {\"id\": \"3\", \"name\": \"Grace\", \"note\": \"\"}\n]\n",
+      "sql": {
+        "POSTGRESQL": "INSERT INTO table (\"id\", \"name\", \"note\") VALUES ('1', 'Ada', NULL);\nINSERT INTO table (\"id\", \"name\", \"note\") VALUES ('2', '', 'x');\nINSERT INTO table (\"id\", \"name\", \"note\") VALUES ('3', 'Grace', '');\n",
+        "MYSQL": "INSERT INTO table (`id`, `name`, `note`) VALUES ('1', 'Ada', NULL);\nINSERT INTO table (`id`, `name`, `note`) VALUES ('2', '', 'x');\nINSERT INTO table (`id`, `name`, `note`) VALUES ('3', 'Grace', '');\n",
+        "MARIADB": "INSERT INTO table (`id`, `name`, `note`) VALUES ('1', 'Ada', NULL);\nINSERT INTO table (`id`, `name`, `note`) VALUES ('2', '', 'x');\nINSERT INTO table (`id`, `name`, `note`) VALUES ('3', 'Grace', '');\n",
+        "SQLITE": "INSERT INTO table (\"id\", \"name\", \"note\") VALUES ('1', 'Ada', NULL);\nINSERT INTO table (\"id\", \"name\", \"note\") VALUES ('2', '', 'x');\nINSERT INTO table (\"id\", \"name\", \"note\") VALUES ('3', 'Grace', '');\n",
+        "SQLSERVER": "INSERT INTO table ([id], [name], [note]) VALUES (N'1', N'Ada', NULL);\nINSERT INTO table ([id], [name], [note]) VALUES (N'2', N'', N'x');\nINSERT INTO table ([id], [name], [note]) VALUES (N'3', N'Grace', N'');\n",
+        "ORACLE": "INSERT INTO table (\"id\", \"name\", \"note\") VALUES ('1', 'Ada', NULL);\nINSERT INTO table (\"id\", \"name\", \"note\") VALUES ('2', '', 'x');\nINSERT INTO table (\"id\", \"name\", \"note\") VALUES ('3', 'Grace', '');\n",
+        "CLICKHOUSE": "INSERT INTO table (`id`, `name`, `note`) VALUES ('1', 'Ada', NULL);\nINSERT INTO table (`id`, `name`, `note`) VALUES ('2', '', 'x');\nINSERT INTO table (`id`, `name`, `note`) VALUES ('3', 'Grace', '');\n",
+        "TRINO": "INSERT INTO table (\"id\", \"name\", \"note\") VALUES ('1', 'Ada', NULL);\nINSERT INTO table (\"id\", \"name\", \"note\") VALUES ('2', '', 'x');\nINSERT INTO table (\"id\", \"name\", \"note\") VALUES ('3', 'Grace', '');\n",
+        "FIREBIRD": "INSERT INTO table (\"id\", \"name\", \"note\") VALUES ('1', 'Ada', NULL);\nINSERT INTO table (\"id\", \"name\", \"note\") VALUES ('2', '', 'x');\nINSERT INTO table (\"id\", \"name\", \"note\") VALUES ('3', 'Grace', '');\n",
+        "COCKROACHDB": "INSERT INTO table (\"id\", \"name\", \"note\") VALUES ('1', 'Ada', NULL);\nINSERT INTO table (\"id\", \"name\", \"note\") VALUES ('2', '', 'x');\nINSERT INTO table (\"id\", \"name\", \"note\") VALUES ('3', 'Grace', '');\n"
+      }
+    },
+    {
+      "name": "what each format quotes",
+      "table": "\"shop\".\"orders\"",
+      "columns": [
+        {
+          "name": "a \"quoted\", name",
+          "dataType": "text",
+          "category": "TEXT"
+        },
+        {
+          "name": "it's",
+          "dataType": "text",
+          "category": "TEXT"
+        },
+        {
+          "name": "back`tick",
+          "dataType": "text",
+          "category": "TEXT"
+        },
+        {
+          "name": "brack]et[",
+          "dataType": "text",
+          "category": "TEXT"
+        },
+        {
+          "name": "slash\\col",
+          "dataType": "text",
+          "category": "TEXT"
+        },
+        {
+          "name": "line\nbreak",
+          "dataType": "text",
+          "category": "TEXT"
+        }
+      ],
+      "rows": [
+        [
+          "say \"hi\", it's fine",
+          "two\r\nlines",
+          "tab\there",
+          "back\\slash",
+          "it's",
+          "`tick`"
+        ],
+        [
+          "]bracket[",
+          ",",
+          "\r",
+          "\n",
+          " lead and trail ",
+          "\"\""
+        ],
+        [
+          "'",
+          "''",
+          "\\",
+          "\\\\",
+          "\\'",
+          "a,b;c|d"
+        ]
+      ],
+      "csv": "\"a \"\"quoted\"\", name\",it's,back`tick,brack]et[,slash\\col,\"line\nbreak\"\r\n\"say \"\"hi\"\", it's fine\",\"two\r\nlines\",tab\there,back\\slash,it's,`tick`\r\n]bracket[,\",\",\"\r\",\"\n\", lead and trail ,\"\"\"\"\"\"\r\n','',\\,\\\\,\\',\"a,b;c|d\"\r\n",
+      "json": "[\n  {\n    \"a \\\"quoted\\\", name\": \"say \\\"hi\\\", it's fine\",\n    \"it's\": \"two\\r\\nlines\",\n    \"back`tick\": \"tab\\there\",\n    \"brack]et[\": \"back\\\\slash\",\n    \"slash\\\\col\": \"it's\",\n    \"line\\nbreak\": \"`tick`\"\n  },\n  {\n    \"a \\\"quoted\\\", name\": \"]bracket[\",\n    \"it's\": \",\",\n    \"back`tick\": \"\\r\",\n    \"brack]et[\": \"\\n\",\n    \"slash\\\\col\": \" lead and trail \",\n    \"line\\nbreak\": \"\\\"\\\"\"\n  },\n  {\n    \"a \\\"quoted\\\", name\": \"'\",\n    \"it's\": \"''\",\n    \"back`tick\": \"\\\\\",\n    \"brack]et[\": \"\\\\\\\\\",\n    \"slash\\\\col\": \"\\\\'\",\n    \"line\\nbreak\": \"a,b;c|d\"\n  }\n]",
+      "documents": "[\n  {\"a \\\"quoted\\\", name\": \"say \\\"hi\\\", it's fine\", \"it's\": \"two\\r\\nlines\", \"back`tick\": \"tab\\there\", \"brack]et[\": \"back\\\\slash\", \"slash\\\\col\": \"it's\", \"line\\nbreak\": \"`tick`\"},\n  {\"a \\\"quoted\\\", name\": \"]bracket[\", \"it's\": \",\", \"back`tick\": \"\\r\", \"brack]et[\": \"\\n\", \"slash\\\\col\": \" lead and trail \", \"line\\nbreak\": \"\\\"\\\"\"},\n  {\"a \\\"quoted\\\", name\": \"'\", \"it's\": \"''\", \"back`tick\": \"\\\\\", \"brack]et[\": \"\\\\\\\\\", \"slash\\\\col\": \"\\\\'\", \"line\\nbreak\": \"a,b;c|d\"}\n]\n",
+      "sql": {
+        "POSTGRESQL": "INSERT INTO \"shop\".\"orders\" (\"a \"\"quoted\"\", name\", \"it's\", \"back`tick\", \"brack]et[\", \"slash\\col\", \"line\nbreak\") VALUES ('say \"hi\", it''s fine', 'two\r\nlines', 'tab\there', 'back\\slash', 'it''s', '`tick`');\nINSERT INTO \"shop\".\"orders\" (\"a \"\"quoted\"\", name\", \"it's\", \"back`tick\", \"brack]et[\", \"slash\\col\", \"line\nbreak\") VALUES (']bracket[', ',', '\r', '\n', ' lead and trail ', '\"\"');\nINSERT INTO \"shop\".\"orders\" (\"a \"\"quoted\"\", name\", \"it's\", \"back`tick\", \"brack]et[\", \"slash\\col\", \"line\nbreak\") VALUES ('''', '''''', '\\', '\\\\', '\\''', 'a,b;c|d');\n",
+        "MYSQL": "INSERT INTO \"shop\".\"orders\" (`a \"quoted\", name`, `it's`, `back``tick`, `brack]et[`, `slash\\col`, `line\nbreak`) VALUES ('say \"hi\", it''s fine', 'two\r\nlines', 'tab\there', 'back\\\\slash', 'it''s', '`tick`');\nINSERT INTO \"shop\".\"orders\" (`a \"quoted\", name`, `it's`, `back``tick`, `brack]et[`, `slash\\col`, `line\nbreak`) VALUES (']bracket[', ',', '\r', '\n', ' lead and trail ', '\"\"');\nINSERT INTO \"shop\".\"orders\" (`a \"quoted\", name`, `it's`, `back``tick`, `brack]et[`, `slash\\col`, `line\nbreak`) VALUES ('''', '''''', '\\\\', '\\\\\\\\', '\\\\''', 'a,b;c|d');\n",
+        "MARIADB": "INSERT INTO \"shop\".\"orders\" (`a \"quoted\", name`, `it's`, `back``tick`, `brack]et[`, `slash\\col`, `line\nbreak`) VALUES ('say \"hi\", it''s fine', 'two\r\nlines', 'tab\there', 'back\\\\slash', 'it''s', '`tick`');\nINSERT INTO \"shop\".\"orders\" (`a \"quoted\", name`, `it's`, `back``tick`, `brack]et[`, `slash\\col`, `line\nbreak`) VALUES (']bracket[', ',', '\r', '\n', ' lead and trail ', '\"\"');\nINSERT INTO \"shop\".\"orders\" (`a \"quoted\", name`, `it's`, `back``tick`, `brack]et[`, `slash\\col`, `line\nbreak`) VALUES ('''', '''''', '\\\\', '\\\\\\\\', '\\\\''', 'a,b;c|d');\n",
+        "SQLITE": "INSERT INTO \"shop\".\"orders\" (\"a \"\"quoted\"\", name\", \"it's\", \"back`tick\", \"brack]et[\", \"slash\\col\", \"line\nbreak\") VALUES ('say \"hi\", it''s fine', 'two\r\nlines', 'tab\there', 'back\\slash', 'it''s', '`tick`');\nINSERT INTO \"shop\".\"orders\" (\"a \"\"quoted\"\", name\", \"it's\", \"back`tick\", \"brack]et[\", \"slash\\col\", \"line\nbreak\") VALUES (']bracket[', ',', '\r', '\n', ' lead and trail ', '\"\"');\nINSERT INTO \"shop\".\"orders\" (\"a \"\"quoted\"\", name\", \"it's\", \"back`tick\", \"brack]et[\", \"slash\\col\", \"line\nbreak\") VALUES ('''', '''''', '\\', '\\\\', '\\''', 'a,b;c|d');\n",
+        "SQLSERVER": "INSERT INTO \"shop\".\"orders\" ([a \"quoted\", name], [it's], [back`tick], [brack]]et[], [slash\\col], [line\nbreak]) VALUES (N'say \"hi\", it''s fine', N'two\r\nlines', N'tab\there', N'back\\slash', N'it''s', N'`tick`');\nINSERT INTO \"shop\".\"orders\" ([a \"quoted\", name], [it's], [back`tick], [brack]]et[], [slash\\col], [line\nbreak]) VALUES (N']bracket[', N',', N'\r', N'\n', N' lead and trail ', N'\"\"');\nINSERT INTO \"shop\".\"orders\" ([a \"quoted\", name], [it's], [back`tick], [brack]]et[], [slash\\col], [line\nbreak]) VALUES (N'''', N'''''', N'\\', N'\\\\', N'\\''', N'a,b;c|d');\n",
+        "ORACLE": "INSERT INTO \"shop\".\"orders\" (\"a \"\"quoted\"\", name\", \"it's\", \"back`tick\", \"brack]et[\", \"slash\\col\", \"line\nbreak\") VALUES ('say \"hi\", it''s fine', 'two\r\nlines', 'tab\there', 'back\\slash', 'it''s', '`tick`');\nINSERT INTO \"shop\".\"orders\" (\"a \"\"quoted\"\", name\", \"it's\", \"back`tick\", \"brack]et[\", \"slash\\col\", \"line\nbreak\") VALUES (']bracket[', ',', '\r', '\n', ' lead and trail ', '\"\"');\nINSERT INTO \"shop\".\"orders\" (\"a \"\"quoted\"\", name\", \"it's\", \"back`tick\", \"brack]et[\", \"slash\\col\", \"line\nbreak\") VALUES ('''', '''''', '\\', '\\\\', '\\''', 'a,b;c|d');\n",
+        "CLICKHOUSE": "INSERT INTO \"shop\".\"orders\" (`a \"quoted\", name`, `it's`, `back\\`tick`, `brack]et[`, `slash\\\\col`, `line\nbreak`) VALUES ('say \"hi\", it''s fine', 'two\r\nlines', 'tab\there', 'back\\\\slash', 'it''s', '`tick`');\nINSERT INTO \"shop\".\"orders\" (`a \"quoted\", name`, `it's`, `back\\`tick`, `brack]et[`, `slash\\\\col`, `line\nbreak`) VALUES (']bracket[', ',', '\r', '\n', ' lead and trail ', '\"\"');\nINSERT INTO \"shop\".\"orders\" (`a \"quoted\", name`, `it's`, `back\\`tick`, `brack]et[`, `slash\\\\col`, `line\nbreak`) VALUES ('''', '''''', '\\\\', '\\\\\\\\', '\\\\''', 'a,b;c|d');\n",
+        "TRINO": "INSERT INTO \"shop\".\"orders\" (\"a \"\"quoted\"\", name\", \"it's\", \"back`tick\", \"brack]et[\", \"slash\\col\", \"line\nbreak\") VALUES ('say \"hi\", it''s fine', 'two\r\nlines', 'tab\there', 'back\\slash', 'it''s', '`tick`');\nINSERT INTO \"shop\".\"orders\" (\"a \"\"quoted\"\", name\", \"it's\", \"back`tick\", \"brack]et[\", \"slash\\col\", \"line\nbreak\") VALUES (']bracket[', ',', '\r', '\n', ' lead and trail ', '\"\"');\nINSERT INTO \"shop\".\"orders\" (\"a \"\"quoted\"\", name\", \"it's\", \"back`tick\", \"brack]et[\", \"slash\\col\", \"line\nbreak\") VALUES ('''', '''''', '\\', '\\\\', '\\''', 'a,b;c|d');\n",
+        "FIREBIRD": "INSERT INTO \"shop\".\"orders\" (\"a \"\"quoted\"\", name\", \"it's\", \"back`tick\", \"brack]et[\", \"slash\\col\", \"line\nbreak\") VALUES ('say \"hi\", it''s fine', 'two\r\nlines', 'tab\there', 'back\\slash', 'it''s', '`tick`');\nINSERT INTO \"shop\".\"orders\" (\"a \"\"quoted\"\", name\", \"it's\", \"back`tick\", \"brack]et[\", \"slash\\col\", \"line\nbreak\") VALUES (']bracket[', ',', '\r', '\n', ' lead and trail ', '\"\"');\nINSERT INTO \"shop\".\"orders\" (\"a \"\"quoted\"\", name\", \"it's\", \"back`tick\", \"brack]et[\", \"slash\\col\", \"line\nbreak\") VALUES ('''', '''''', '\\', '\\\\', '\\''', 'a,b;c|d');\n",
+        "COCKROACHDB": "INSERT INTO \"shop\".\"orders\" (\"a \"\"quoted\"\", name\", \"it's\", \"back`tick\", \"brack]et[\", \"slash\\col\", \"line\nbreak\") VALUES ('say \"hi\", it''s fine', 'two\r\nlines', 'tab\there', 'back\\slash', 'it''s', '`tick`');\nINSERT INTO \"shop\".\"orders\" (\"a \"\"quoted\"\", name\", \"it's\", \"back`tick\", \"brack]et[\", \"slash\\col\", \"line\nbreak\") VALUES (']bracket[', ',', '\r', '\n', ' lead and trail ', '\"\"');\nINSERT INTO \"shop\".\"orders\" (\"a \"\"quoted\"\", name\", \"it's\", \"back`tick\", \"brack]et[\", \"slash\\col\", \"line\nbreak\") VALUES ('''', '''''', '\\', '\\\\', '\\''', 'a,b;c|d');\n"
+      }
+    },
+    {
+      "name": "control characters and Unicode",
+      "table": "table",
+      "columns": [
+        {
+          "name": "control",
+          "dataType": "text",
+          "category": "TEXT"
+        },
+        {
+          "name": "markup",
+          "dataType": "text",
+          "category": "TEXT"
+        },
+        {
+          "name": "wide",
+          "dataType": "text",
+          "category": "TEXT"
+        }
+      ],
+      "rows": [
+        [
+          "\u0000\u0001\b\f\u000b\u001f",
+          "<a href=\"x\">&amp;</a>",
+          "héllo 日本語 😀"
+        ],
+        [
+          "line and paragraph",
+          "</script>",
+          "😀é́"
+        ],
+        [
+          " ",
+          "&",
+          "﻿bom"
+        ]
+      ],
+      "csv": "control,markup,wide\r\n\u0000\u0001\b\f\u000b\u001f,\"<a href=\"\"x\"\">&amp;</a>\",héllo 日本語 😀\r\nline and paragraph,</script>,😀é́\r\n ,&,﻿bom\r\n",
+      "json": "[\n  {\n    \"control\": \"\\u0000\\u0001\\b\\f\\u000b\\u001f\",\n    \"markup\": \"<a href=\\\"x\\\">&amp;</a>\",\n    \"wide\": \"héllo 日本語 😀\"\n  },\n  {\n    \"control\": \"line and paragraph\",\n    \"markup\": \"</script>\",\n    \"wide\": \"😀é́\"\n  },\n  {\n    \"control\": \" \",\n    \"markup\": \"&\",\n    \"wide\": \"﻿bom\"\n  }\n]",
+      "documents": "[\n  {\"control\": \"\\u0000\\u0001\\b\\f\\u000b\\u001f\", \"markup\": \"<a href=\\\"x\\\">&amp;</a>\", \"wide\": \"héllo 日本語 😀\"},\n  {\"control\": \"line and paragraph\", \"markup\": \"</script>\", \"wide\": \"😀é́\"},\n  {\"control\": \" \", \"markup\": \"&\", \"wide\": \"﻿bom\"}\n]\n",
+      "sql": {
+        "POSTGRESQL": "INSERT INTO table (\"control\", \"markup\", \"wide\") VALUES ('\u0000\u0001\b\f\u000b\u001f', '<a href=\"x\">&amp;</a>', 'héllo 日本語 😀');\nINSERT INTO table (\"control\", \"markup\", \"wide\") VALUES ('line and paragraph', '</script>', '😀é́');\nINSERT INTO table (\"control\", \"markup\", \"wide\") VALUES (' ', '&', '﻿bom');\n",
+        "MYSQL": "INSERT INTO table (`control`, `markup`, `wide`) VALUES ('\u0000\u0001\b\f\u000b\u001f', '<a href=\"x\">&amp;</a>', 'héllo 日本語 😀');\nINSERT INTO table (`control`, `markup`, `wide`) VALUES ('line and paragraph', '</script>', '😀é́');\nINSERT INTO table (`control`, `markup`, `wide`) VALUES (' ', '&', '﻿bom');\n",
+        "MARIADB": "INSERT INTO table (`control`, `markup`, `wide`) VALUES ('\u0000\u0001\b\f\u000b\u001f', '<a href=\"x\">&amp;</a>', 'héllo 日本語 😀');\nINSERT INTO table (`control`, `markup`, `wide`) VALUES ('line and paragraph', '</script>', '😀é́');\nINSERT INTO table (`control`, `markup`, `wide`) VALUES (' ', '&', '﻿bom');\n",
+        "SQLITE": "INSERT INTO table (\"control\", \"markup\", \"wide\") VALUES ('\u0000\u0001\b\f\u000b\u001f', '<a href=\"x\">&amp;</a>', 'héllo 日本語 😀');\nINSERT INTO table (\"control\", \"markup\", \"wide\") VALUES ('line and paragraph', '</script>', '😀é́');\nINSERT INTO table (\"control\", \"markup\", \"wide\") VALUES (' ', '&', '﻿bom');\n",
+        "SQLSERVER": "INSERT INTO table ([control], [markup], [wide]) VALUES (N'\u0000\u0001\b\f\u000b\u001f', N'<a href=\"x\">&amp;</a>', N'héllo 日本語 😀');\nINSERT INTO table ([control], [markup], [wide]) VALUES (N'line and paragraph', N'</script>', N'😀é́');\nINSERT INTO table ([control], [markup], [wide]) VALUES (N' ', N'&', N'﻿bom');\n",
+        "ORACLE": "INSERT INTO table (\"control\", \"markup\", \"wide\") VALUES ('\u0000\u0001\b\f\u000b\u001f', '<a href=\"x\">&amp;</a>', 'héllo 日本語 😀');\nINSERT INTO table (\"control\", \"markup\", \"wide\") VALUES ('line and paragraph', '</script>', '😀é́');\nINSERT INTO table (\"control\", \"markup\", \"wide\") VALUES (' ', '&', '﻿bom');\n",
+        "CLICKHOUSE": "INSERT INTO table (`control`, `markup`, `wide`) VALUES ('\u0000\u0001\b\f\u000b\u001f', '<a href=\"x\">&amp;</a>', 'héllo 日本語 😀');\nINSERT INTO table (`control`, `markup`, `wide`) VALUES ('line and paragraph', '</script>', '😀é́');\nINSERT INTO table (`control`, `markup`, `wide`) VALUES (' ', '&', '﻿bom');\n",
+        "TRINO": "INSERT INTO table (\"control\", \"markup\", \"wide\") VALUES ('\u0000\u0001\b\f\u000b\u001f', '<a href=\"x\">&amp;</a>', 'héllo 日本語 😀');\nINSERT INTO table (\"control\", \"markup\", \"wide\") VALUES ('line and paragraph', '</script>', '😀é́');\nINSERT INTO table (\"control\", \"markup\", \"wide\") VALUES (' ', '&', '﻿bom');\n",
+        "FIREBIRD": "INSERT INTO table (\"control\", \"markup\", \"wide\") VALUES ('\u0000\u0001\b\f\u000b\u001f', '<a href=\"x\">&amp;</a>', 'héllo 日本語 😀');\nINSERT INTO table (\"control\", \"markup\", \"wide\") VALUES ('line and paragraph', '</script>', '😀é́');\nINSERT INTO table (\"control\", \"markup\", \"wide\") VALUES (' ', '&', '﻿bom');\n",
+        "COCKROACHDB": "INSERT INTO table (\"control\", \"markup\", \"wide\") VALUES ('\u0000\u0001\b\f\u000b\u001f', '<a href=\"x\">&amp;</a>', 'héllo 日本語 😀');\nINSERT INTO table (\"control\", \"markup\", \"wide\") VALUES ('line and paragraph', '</script>', '😀é́');\nINSERT INTO table (\"control\", \"markup\", \"wide\") VALUES (' ', '&', '﻿bom');\n"
+      }
+    },
+    {
+      "name": "column names JavaScript orders or merges",
+      "table": "table",
+      "columns": [
+        {
+          "name": "b",
+          "dataType": "text",
+          "category": "TEXT"
+        },
+        {
+          "name": "10",
+          "dataType": "text",
+          "category": "TEXT"
+        },
+        {
+          "name": "a",
+          "dataType": "text",
+          "category": "TEXT"
+        },
+        {
+          "name": "2",
+          "dataType": "text",
+          "category": "TEXT"
+        },
+        {
+          "name": "b",
+          "dataType": "text",
+          "category": "TEXT"
+        },
+        {
+          "name": "007",
+          "dataType": "text",
+          "category": "TEXT"
+        },
+        {
+          "name": "4294967294",
+          "dataType": "text",
+          "category": "TEXT"
+        },
+        {
+          "name": "4294967295",
+          "dataType": "text",
+          "category": "TEXT"
+        },
+        {
+          "name": "-1",
+          "dataType": "text",
+          "category": "TEXT"
+        },
+        {
+          "name": "1.5",
+          "dataType": "text",
+          "category": "TEXT"
+        },
+        {
+          "name": "0",
+          "dataType": "text",
+          "category": "TEXT"
+        },
+        {
+          "name": "__proto__",
+          "dataType": "text",
+          "category": "TEXT"
+        },
+        {
+          "name": "",
+          "dataType": "text",
+          "category": "TEXT"
+        },
+        {
+          "name": "constructor",
+          "dataType": "text",
+          "category": "TEXT"
+        },
+        {
+          "name": "2",
+          "dataType": "text",
+          "category": "TEXT"
+        },
+        {
+          "name": "?column?",
+          "dataType": "text",
+          "category": "TEXT"
+        },
+        {
+          "name": "?column?",
+          "dataType": "text",
+          "category": "TEXT"
+        }
+      ],
+      "rows": [
+        [
+          "b1",
+          "ten",
+          "a",
+          "two",
+          "b2",
+          "007",
+          "max",
+          "past",
+          "minus",
+          "half",
+          "zero",
+          "proto",
+          "empty",
+          "ctor",
+          "two again",
+          "first",
+          "second"
+        ],
+        [
+          null,
+          "ten",
+          null,
+          "two",
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          "first",
+          null
+        ]
+      ],
+      "csv": "b,10,a,2,b,007,4294967294,4294967295,-1,1.5,0,__proto__,,constructor,2,?column?,?column?\r\nb1,ten,a,two,b2,007,max,past,minus,half,zero,proto,empty,ctor,two again,first,second\r\n,ten,,two,,,,,,,,,,,,first,\r\n",
+      "json": "[\n  {\n    \"0\": \"zero\",\n    \"2\": \"two again\",\n    \"10\": \"ten\",\n    \"4294967294\": \"max\",\n    \"b\": \"b2\",\n    \"a\": \"a\",\n    \"007\": \"007\",\n    \"4294967295\": \"past\",\n    \"-1\": \"minus\",\n    \"1.5\": \"half\",\n    \"__proto__\": \"proto\",\n    \"\": \"empty\",\n    \"constructor\": \"ctor\",\n    \"?column?\": \"second\"\n  },\n  {\n    \"0\": null,\n    \"2\": null,\n    \"10\": \"ten\",\n    \"4294967294\": null,\n    \"b\": null,\n    \"a\": null,\n    \"007\": null,\n    \"4294967295\": null,\n    \"-1\": null,\n    \"1.5\": null,\n    \"__proto__\": null,\n    \"\": null,\n    \"constructor\": null,\n    \"?column?\": null\n  }\n]",
+      "documents": "[\n  {\"b\": \"b1\", \"10\": \"ten\", \"a\": \"a\", \"2\": \"two\", \"b\": \"b2\", \"007\": \"007\", \"4294967294\": \"max\", \"4294967295\": \"past\", \"-1\": \"minus\", \"1.5\": \"half\", \"0\": \"zero\", \"__proto__\": \"proto\", \"\": \"empty\", \"constructor\": \"ctor\", \"2\": \"two again\", \"?column?\": \"first\", \"?column?\": \"second\"},\n  {\"b\": null, \"10\": \"ten\", \"a\": null, \"2\": \"two\", \"b\": null, \"007\": null, \"4294967294\": null, \"4294967295\": null, \"-1\": null, \"1.5\": null, \"0\": null, \"__proto__\": null, \"\": null, \"constructor\": null, \"2\": null, \"?column?\": \"first\", \"?column?\": null}\n]\n",
+      "sql": {
+        "POSTGRESQL": "INSERT INTO table (\"b\", \"10\", \"a\", \"2\", \"b\", \"007\", \"4294967294\", \"4294967295\", \"-1\", \"1.5\", \"0\", \"__proto__\", \"\", \"constructor\", \"2\", \"?column?\", \"?column?\") VALUES ('b1', 'ten', 'a', 'two', 'b2', '007', 'max', 'past', 'minus', 'half', 'zero', 'proto', 'empty', 'ctor', 'two again', 'first', 'second');\nINSERT INTO table (\"b\", \"10\", \"a\", \"2\", \"b\", \"007\", \"4294967294\", \"4294967295\", \"-1\", \"1.5\", \"0\", \"__proto__\", \"\", \"constructor\", \"2\", \"?column?\", \"?column?\") VALUES (NULL, 'ten', NULL, 'two', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'first', NULL);\n",
+        "MYSQL": "INSERT INTO table (`b`, `10`, `a`, `2`, `b`, `007`, `4294967294`, `4294967295`, `-1`, `1.5`, `0`, `__proto__`, ``, `constructor`, `2`, `?column?`, `?column?`) VALUES ('b1', 'ten', 'a', 'two', 'b2', '007', 'max', 'past', 'minus', 'half', 'zero', 'proto', 'empty', 'ctor', 'two again', 'first', 'second');\nINSERT INTO table (`b`, `10`, `a`, `2`, `b`, `007`, `4294967294`, `4294967295`, `-1`, `1.5`, `0`, `__proto__`, ``, `constructor`, `2`, `?column?`, `?column?`) VALUES (NULL, 'ten', NULL, 'two', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'first', NULL);\n",
+        "MARIADB": "INSERT INTO table (`b`, `10`, `a`, `2`, `b`, `007`, `4294967294`, `4294967295`, `-1`, `1.5`, `0`, `__proto__`, ``, `constructor`, `2`, `?column?`, `?column?`) VALUES ('b1', 'ten', 'a', 'two', 'b2', '007', 'max', 'past', 'minus', 'half', 'zero', 'proto', 'empty', 'ctor', 'two again', 'first', 'second');\nINSERT INTO table (`b`, `10`, `a`, `2`, `b`, `007`, `4294967294`, `4294967295`, `-1`, `1.5`, `0`, `__proto__`, ``, `constructor`, `2`, `?column?`, `?column?`) VALUES (NULL, 'ten', NULL, 'two', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'first', NULL);\n",
+        "SQLITE": "INSERT INTO table (\"b\", \"10\", \"a\", \"2\", \"b\", \"007\", \"4294967294\", \"4294967295\", \"-1\", \"1.5\", \"0\", \"__proto__\", \"\", \"constructor\", \"2\", \"?column?\", \"?column?\") VALUES ('b1', 'ten', 'a', 'two', 'b2', '007', 'max', 'past', 'minus', 'half', 'zero', 'proto', 'empty', 'ctor', 'two again', 'first', 'second');\nINSERT INTO table (\"b\", \"10\", \"a\", \"2\", \"b\", \"007\", \"4294967294\", \"4294967295\", \"-1\", \"1.5\", \"0\", \"__proto__\", \"\", \"constructor\", \"2\", \"?column?\", \"?column?\") VALUES (NULL, 'ten', NULL, 'two', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'first', NULL);\n",
+        "SQLSERVER": "INSERT INTO table ([b], [10], [a], [2], [b], [007], [4294967294], [4294967295], [-1], [1.5], [0], [__proto__], [], [constructor], [2], [?column?], [?column?]) VALUES (N'b1', N'ten', N'a', N'two', N'b2', N'007', N'max', N'past', N'minus', N'half', N'zero', N'proto', N'empty', N'ctor', N'two again', N'first', N'second');\nINSERT INTO table ([b], [10], [a], [2], [b], [007], [4294967294], [4294967295], [-1], [1.5], [0], [__proto__], [], [constructor], [2], [?column?], [?column?]) VALUES (NULL, N'ten', NULL, N'two', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, N'first', NULL);\n",
+        "ORACLE": "INSERT INTO table (\"b\", \"10\", \"a\", \"2\", \"b\", \"007\", \"4294967294\", \"4294967295\", \"-1\", \"1.5\", \"0\", \"__proto__\", \"\", \"constructor\", \"2\", \"?column?\", \"?column?\") VALUES ('b1', 'ten', 'a', 'two', 'b2', '007', 'max', 'past', 'minus', 'half', 'zero', 'proto', 'empty', 'ctor', 'two again', 'first', 'second');\nINSERT INTO table (\"b\", \"10\", \"a\", \"2\", \"b\", \"007\", \"4294967294\", \"4294967295\", \"-1\", \"1.5\", \"0\", \"__proto__\", \"\", \"constructor\", \"2\", \"?column?\", \"?column?\") VALUES (NULL, 'ten', NULL, 'two', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'first', NULL);\n",
+        "CLICKHOUSE": "INSERT INTO table (`b`, `10`, `a`, `2`, `b`, `007`, `4294967294`, `4294967295`, `-1`, `1.5`, `0`, `__proto__`, ``, `constructor`, `2`, `?column?`, `?column?`) VALUES ('b1', 'ten', 'a', 'two', 'b2', '007', 'max', 'past', 'minus', 'half', 'zero', 'proto', 'empty', 'ctor', 'two again', 'first', 'second');\nINSERT INTO table (`b`, `10`, `a`, `2`, `b`, `007`, `4294967294`, `4294967295`, `-1`, `1.5`, `0`, `__proto__`, ``, `constructor`, `2`, `?column?`, `?column?`) VALUES (NULL, 'ten', NULL, 'two', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'first', NULL);\n",
+        "TRINO": "INSERT INTO table (\"b\", \"10\", \"a\", \"2\", \"b\", \"007\", \"4294967294\", \"4294967295\", \"-1\", \"1.5\", \"0\", \"__proto__\", \"\", \"constructor\", \"2\", \"?column?\", \"?column?\") VALUES ('b1', 'ten', 'a', 'two', 'b2', '007', 'max', 'past', 'minus', 'half', 'zero', 'proto', 'empty', 'ctor', 'two again', 'first', 'second');\nINSERT INTO table (\"b\", \"10\", \"a\", \"2\", \"b\", \"007\", \"4294967294\", \"4294967295\", \"-1\", \"1.5\", \"0\", \"__proto__\", \"\", \"constructor\", \"2\", \"?column?\", \"?column?\") VALUES (NULL, 'ten', NULL, 'two', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'first', NULL);\n",
+        "FIREBIRD": "INSERT INTO table (\"b\", \"10\", \"a\", \"2\", \"b\", \"007\", \"4294967294\", \"4294967295\", \"-1\", \"1.5\", \"0\", \"__proto__\", \"\", \"constructor\", \"2\", \"?column?\", \"?column?\") VALUES ('b1', 'ten', 'a', 'two', 'b2', '007', 'max', 'past', 'minus', 'half', 'zero', 'proto', 'empty', 'ctor', 'two again', 'first', 'second');\nINSERT INTO table (\"b\", \"10\", \"a\", \"2\", \"b\", \"007\", \"4294967294\", \"4294967295\", \"-1\", \"1.5\", \"0\", \"__proto__\", \"\", \"constructor\", \"2\", \"?column?\", \"?column?\") VALUES (NULL, 'ten', NULL, 'two', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'first', NULL);\n",
+        "COCKROACHDB": "INSERT INTO table (\"b\", \"10\", \"a\", \"2\", \"b\", \"007\", \"4294967294\", \"4294967295\", \"-1\", \"1.5\", \"0\", \"__proto__\", \"\", \"constructor\", \"2\", \"?column?\", \"?column?\") VALUES ('b1', 'ten', 'a', 'two', 'b2', '007', 'max', 'past', 'minus', 'half', 'zero', 'proto', 'empty', 'ctor', 'two again', 'first', 'second');\nINSERT INTO table (\"b\", \"10\", \"a\", \"2\", \"b\", \"007\", \"4294967294\", \"4294967295\", \"-1\", \"1.5\", \"0\", \"__proto__\", \"\", \"constructor\", \"2\", \"?column?\", \"?column?\") VALUES (NULL, 'ten', NULL, 'two', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'first', NULL);\n"
+      }
+    },
+    {
+      "name": "no rows",
+      "table": "table",
+      "columns": [
+        {
+          "name": "a",
+          "dataType": "text",
+          "category": "TEXT"
+        },
+        {
+          "name": "b",
+          "dataType": "text",
+          "category": "TEXT"
+        }
+      ],
+      "rows": [],
+      "csv": "a,b\r\n",
+      "json": "[]",
+      "documents": "[\n\n]\n",
+      "sql": {
+        "POSTGRESQL": "",
+        "MYSQL": "",
+        "MARIADB": "",
+        "SQLITE": "",
+        "SQLSERVER": "",
+        "ORACLE": "",
+        "CLICKHOUSE": "",
+        "TRINO": "",
+        "FIREBIRD": "",
+        "COCKROACHDB": ""
+      }
+    },
+    {
+      "name": "no columns",
+      "table": "table",
+      "columns": [],
+      "rows": [
+        [],
+        []
+      ],
+      "csv": "\r\n\r\n\r\n",
+      "json": "[\n  {},\n  {}\n]",
+      "documents": "[\n  {},\n  {}\n]\n",
+      "sql": {
+        "POSTGRESQL": "INSERT INTO table () VALUES ();\nINSERT INTO table () VALUES ();\n",
+        "MYSQL": "INSERT INTO table () VALUES ();\nINSERT INTO table () VALUES ();\n",
+        "MARIADB": "INSERT INTO table () VALUES ();\nINSERT INTO table () VALUES ();\n",
+        "SQLITE": "INSERT INTO table () VALUES ();\nINSERT INTO table () VALUES ();\n",
+        "SQLSERVER": "INSERT INTO table () VALUES ();\nINSERT INTO table () VALUES ();\n",
+        "ORACLE": "INSERT INTO table () VALUES ();\nINSERT INTO table () VALUES ();\n",
+        "CLICKHOUSE": "INSERT INTO table () VALUES ();\nINSERT INTO table () VALUES ();\n",
+        "TRINO": "INSERT INTO table () VALUES ();\nINSERT INTO table () VALUES ();\n",
+        "FIREBIRD": "INSERT INTO table () VALUES ();\nINSERT INTO table () VALUES ();\n",
+        "COCKROACHDB": "INSERT INTO table () VALUES ();\nINSERT INTO table () VALUES ();\n"
+      }
+    },
+    {
+      "name": "one column and one row",
+      "table": "t",
+      "columns": [
+        {
+          "name": "count",
+          "dataType": "bigint",
+          "category": "NUMBER"
+        }
+      ],
+      "rows": [
+        [
+          "50000000"
+        ]
+      ],
+      "csv": "count\r\n50000000\r\n",
+      "json": "[\n  {\n    \"count\": \"50000000\"\n  }\n]",
+      "documents": "[\n  {\"count\": \"50000000\"}\n]\n",
+      "sql": {
+        "POSTGRESQL": "INSERT INTO t (\"count\") VALUES ('50000000');\n",
+        "MYSQL": "INSERT INTO t (`count`) VALUES ('50000000');\n",
+        "MARIADB": "INSERT INTO t (`count`) VALUES ('50000000');\n",
+        "SQLITE": "INSERT INTO t (\"count\") VALUES ('50000000');\n",
+        "SQLSERVER": "INSERT INTO t ([count]) VALUES (N'50000000');\n",
+        "ORACLE": "INSERT INTO t (\"count\") VALUES ('50000000');\n",
+        "CLICKHOUSE": "INSERT INTO t (`count`) VALUES ('50000000');\n",
+        "TRINO": "INSERT INTO t (\"count\") VALUES ('50000000');\n",
+        "FIREBIRD": "INSERT INTO t (\"count\") VALUES ('50000000');\n",
+        "COCKROACHDB": "INSERT INTO t (\"count\") VALUES ('50000000');\n"
+      }
+    },
+    {
+      "name": "rows shorter than the columns, and fields a row lacks",
+      "table": "table",
+      "columns": [
+        {
+          "name": "a",
+          "dataType": "string",
+          "category": "TEXT"
+        },
+        {
+          "name": "b",
+          "dataType": "string",
+          "category": "TEXT"
+        },
+        {
+          "name": "c",
+          "dataType": "string",
+          "category": "TEXT"
+        }
+      ],
+      "rows": [
+        [
+          "1"
+        ],
+        [
+          "1",
+          {
+            "absent": true
+          },
+          "3"
+        ],
+        [
+          null,
+          null,
+          null
+        ],
+        [
+          {
+            "absent": true
+          },
+          {
+            "absent": true
+          },
+          {
+            "absent": true
+          }
+        ],
+        []
+      ],
+      "csv": "a,b,c\r\n1,,\r\n1,,3\r\n,,\r\n,,\r\n,,\r\n",
+      "json": "[\n  {\n    \"a\": \"1\",\n    \"b\": null,\n    \"c\": null\n  },\n  {\n    \"a\": \"1\",\n    \"b\": null,\n    \"c\": \"3\"\n  },\n  {\n    \"a\": null,\n    \"b\": null,\n    \"c\": null\n  },\n  {\n    \"a\": null,\n    \"b\": null,\n    \"c\": null\n  },\n  {\n    \"a\": null,\n    \"b\": null,\n    \"c\": null\n  }\n]",
+      "documents": "[\n  {\"a\": \"1\"},\n  {\"a\": \"1\", \"c\": \"3\"},\n  {\"a\": null, \"b\": null, \"c\": null},\n  {},\n  {}\n]\n",
+      "sql": {
+        "POSTGRESQL": "INSERT INTO table (\"a\", \"b\", \"c\") VALUES ('1', NULL, NULL);\nINSERT INTO table (\"a\", \"b\", \"c\") VALUES ('1', NULL, '3');\nINSERT INTO table (\"a\", \"b\", \"c\") VALUES (NULL, NULL, NULL);\nINSERT INTO table (\"a\", \"b\", \"c\") VALUES (NULL, NULL, NULL);\nINSERT INTO table (\"a\", \"b\", \"c\") VALUES (NULL, NULL, NULL);\n",
+        "MYSQL": "INSERT INTO table (`a`, `b`, `c`) VALUES ('1', NULL, NULL);\nINSERT INTO table (`a`, `b`, `c`) VALUES ('1', NULL, '3');\nINSERT INTO table (`a`, `b`, `c`) VALUES (NULL, NULL, NULL);\nINSERT INTO table (`a`, `b`, `c`) VALUES (NULL, NULL, NULL);\nINSERT INTO table (`a`, `b`, `c`) VALUES (NULL, NULL, NULL);\n",
+        "MARIADB": "INSERT INTO table (`a`, `b`, `c`) VALUES ('1', NULL, NULL);\nINSERT INTO table (`a`, `b`, `c`) VALUES ('1', NULL, '3');\nINSERT INTO table (`a`, `b`, `c`) VALUES (NULL, NULL, NULL);\nINSERT INTO table (`a`, `b`, `c`) VALUES (NULL, NULL, NULL);\nINSERT INTO table (`a`, `b`, `c`) VALUES (NULL, NULL, NULL);\n",
+        "SQLITE": "INSERT INTO table (\"a\", \"b\", \"c\") VALUES ('1', NULL, NULL);\nINSERT INTO table (\"a\", \"b\", \"c\") VALUES ('1', NULL, '3');\nINSERT INTO table (\"a\", \"b\", \"c\") VALUES (NULL, NULL, NULL);\nINSERT INTO table (\"a\", \"b\", \"c\") VALUES (NULL, NULL, NULL);\nINSERT INTO table (\"a\", \"b\", \"c\") VALUES (NULL, NULL, NULL);\n",
+        "SQLSERVER": "INSERT INTO table ([a], [b], [c]) VALUES (N'1', NULL, NULL);\nINSERT INTO table ([a], [b], [c]) VALUES (N'1', NULL, N'3');\nINSERT INTO table ([a], [b], [c]) VALUES (NULL, NULL, NULL);\nINSERT INTO table ([a], [b], [c]) VALUES (NULL, NULL, NULL);\nINSERT INTO table ([a], [b], [c]) VALUES (NULL, NULL, NULL);\n",
+        "ORACLE": "INSERT INTO table (\"a\", \"b\", \"c\") VALUES ('1', NULL, NULL);\nINSERT INTO table (\"a\", \"b\", \"c\") VALUES ('1', NULL, '3');\nINSERT INTO table (\"a\", \"b\", \"c\") VALUES (NULL, NULL, NULL);\nINSERT INTO table (\"a\", \"b\", \"c\") VALUES (NULL, NULL, NULL);\nINSERT INTO table (\"a\", \"b\", \"c\") VALUES (NULL, NULL, NULL);\n",
+        "CLICKHOUSE": "INSERT INTO table (`a`, `b`, `c`) VALUES ('1', NULL, NULL);\nINSERT INTO table (`a`, `b`, `c`) VALUES ('1', NULL, '3');\nINSERT INTO table (`a`, `b`, `c`) VALUES (NULL, NULL, NULL);\nINSERT INTO table (`a`, `b`, `c`) VALUES (NULL, NULL, NULL);\nINSERT INTO table (`a`, `b`, `c`) VALUES (NULL, NULL, NULL);\n",
+        "TRINO": "INSERT INTO table (\"a\", \"b\", \"c\") VALUES ('1', NULL, NULL);\nINSERT INTO table (\"a\", \"b\", \"c\") VALUES ('1', NULL, '3');\nINSERT INTO table (\"a\", \"b\", \"c\") VALUES (NULL, NULL, NULL);\nINSERT INTO table (\"a\", \"b\", \"c\") VALUES (NULL, NULL, NULL);\nINSERT INTO table (\"a\", \"b\", \"c\") VALUES (NULL, NULL, NULL);\n",
+        "FIREBIRD": "INSERT INTO table (\"a\", \"b\", \"c\") VALUES ('1', NULL, NULL);\nINSERT INTO table (\"a\", \"b\", \"c\") VALUES ('1', NULL, '3');\nINSERT INTO table (\"a\", \"b\", \"c\") VALUES (NULL, NULL, NULL);\nINSERT INTO table (\"a\", \"b\", \"c\") VALUES (NULL, NULL, NULL);\nINSERT INTO table (\"a\", \"b\", \"c\") VALUES (NULL, NULL, NULL);\n",
+        "COCKROACHDB": "INSERT INTO table (\"a\", \"b\", \"c\") VALUES ('1', NULL, NULL);\nINSERT INTO table (\"a\", \"b\", \"c\") VALUES ('1', NULL, '3');\nINSERT INTO table (\"a\", \"b\", \"c\") VALUES (NULL, NULL, NULL);\nINSERT INTO table (\"a\", \"b\", \"c\") VALUES (NULL, NULL, NULL);\nINSERT INTO table (\"a\", \"b\", \"c\") VALUES (NULL, NULL, NULL);\n"
+      }
+    },
+    {
+      "name": "documents by each field's type",
+      "table": "table",
+      "columns": [
+        {
+          "name": "_id",
+          "dataType": "objectId",
+          "category": "OTHER"
+        },
+        {
+          "name": "n",
+          "dataType": "int | double",
+          "category": "NUMBER"
+        },
+        {
+          "name": "big",
+          "dataType": "long",
+          "category": "NUMBER"
+        },
+        {
+          "name": "d",
+          "dataType": "double",
+          "category": "NUMBER"
+        },
+        {
+          "name": "ok",
+          "dataType": "bool",
+          "category": "BOOL"
+        },
+        {
+          "name": "price",
+          "dataType": "decimal",
+          "category": "NUMBER"
+        },
+        {
+          "name": "at",
+          "dataType": "date",
+          "category": "DATETIME"
+        },
+        {
+          "name": "u",
+          "dataType": "uuid",
+          "category": "UUID"
+        },
+        {
+          "name": "tags",
+          "dataType": "array",
+          "category": "JSON"
+        },
+        {
+          "name": "meta",
+          "dataType": "object | null",
+          "category": "JSON"
+        },
+        {
+          "name": "note \"quoted\"",
+          "dataType": "string",
+          "category": "TEXT"
+        },
+        {
+          "name": "mixed",
+          "dataType": "string | int",
+          "category": "TEXT"
+        },
+        {
+          "name": "other",
+          "dataType": "binData",
+          "category": "OTHER"
+        },
+        {
+          "name": "bytes",
+          "dataType": "binData",
+          "category": "BINARY"
+        }
+      ],
+      "rows": [
+        [
+          "65a1b2c3d4e5f60718293a01",
+          "2.5",
+          "9007199254740993",
+          "1e5",
+          "true",
+          "19.99",
+          "2026-11-26T00:00:00.000Z",
+          "0b7e0f6e-3c1d-4f5a-9a51-7f1c2d3e4f50",
+          "[\"x\", \"y\"]",
+          "{\"a\": {\"b\": 1}}",
+          "a \"b\"\nc",
+          "42",
+          "{\"$binary\": {\"base64\": \"AQID\", \"subType\": \"00\"}}",
+          "\\x010203"
+        ],
+        [
+          "65a1b2c3d4e5f60718293a02",
+          null,
+          "-0",
+          "-.5",
+          "false",
+          "NaN",
+          null,
+          null,
+          "[]",
+          null,
+          "",
+          "text",
+          "raw",
+          ""
+        ],
+        [
+          "65a1b2c3d4e5f60718293a03",
+          "4x",
+          "1.",
+          ".",
+          "maybe",
+          "1E+400",
+          "not a date",
+          "not a uuid",
+          "[1, 2]",
+          "{}",
+          "it's",
+          "",
+          "",
+          "x"
+        ],
+        [
+          "65a1b2c3d4e5f60718293a04",
+          "+1",
+          "0x10",
+          "1\n",
+          "TRUE",
+          "-1.50",
+          "",
+          "",
+          "x",
+          "y",
+          "\u0001",
+          "\t",
+          "z",
+          "y"
+        ],
+        [
+          "65a1b2c3d4e5f60718293a05",
+          "Infinity",
+          "007",
+          "１２",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          ""
+        ],
+        [
+          "65a1b2c3d4e5f60718293a06",
+          "1e",
+          "1e+5",
+          "-",
+          "1",
+          "0",
+          "x",
+          "y",
+          "null",
+          "null",
+          "null",
+          "null",
+          "null",
+          "null"
+        ],
+        [
+          "65a1b2c3d4e5f60718293a07",
+          {
+            "absent": true
+          },
+          {
+            "absent": true
+          },
+          {
+            "absent": true
+          },
+          {
+            "absent": true
+          },
+          {
+            "absent": true
+          },
+          {
+            "absent": true
+          },
+          {
+            "absent": true
+          },
+          {
+            "absent": true
+          },
+          {
+            "absent": true
+          },
+          {
+            "absent": true
+          },
+          {
+            "absent": true
+          },
+          {
+            "absent": true
+          },
+          {
+            "absent": true
+          }
+        ],
+        [
+          {
+            "absent": true
+          },
+          "1",
+          {
+            "absent": true
+          },
+          "2",
+          {
+            "absent": true
+          },
+          "3",
+          {
+            "absent": true
+          },
+          "4",
+          {
+            "absent": true
+          },
+          "5",
+          {
+            "absent": true
+          },
+          "6",
+          {
+            "absent": true
+          },
+          "7"
+        ]
+      ],
+      "csv": "_id,n,big,d,ok,price,at,u,tags,meta,\"note \"\"quoted\"\"\",mixed,other,bytes\r\n65a1b2c3d4e5f60718293a01,2.5,9007199254740993,1e5,true,19.99,2026-11-26T00:00:00.000Z,0b7e0f6e-3c1d-4f5a-9a51-7f1c2d3e4f50,\"[\"\"x\"\", \"\"y\"\"]\",\"{\"\"a\"\": {\"\"b\"\": 1}}\",\"a \"\"b\"\"\nc\",42,\"{\"\"$binary\"\": {\"\"base64\"\": \"\"AQID\"\", \"\"subType\"\": \"\"00\"\"}}\",\\x010203\r\n65a1b2c3d4e5f60718293a02,,-0,-.5,false,NaN,,,[],,,text,raw,\r\n65a1b2c3d4e5f60718293a03,4x,1.,.,maybe,1E+400,not a date,not a uuid,\"[1, 2]\",{},it's,,,x\r\n65a1b2c3d4e5f60718293a04,+1,0x10,\"1\n\",TRUE,-1.50,,,x,y,\u0001,\t,z,y\r\n65a1b2c3d4e5f60718293a05,Infinity,007,１２,,,,,,,,,,\r\n65a1b2c3d4e5f60718293a06,1e,1e+5,-,1,0,x,y,null,null,null,null,null,null\r\n65a1b2c3d4e5f60718293a07,,,,,,,,,,,,,\r\n,1,,2,,3,,4,,5,,6,,7\r\n",
+      "json": "[\n  {\n    \"_id\": \"65a1b2c3d4e5f60718293a01\",\n    \"n\": \"2.5\",\n    \"big\": \"9007199254740993\",\n    \"d\": \"1e5\",\n    \"ok\": \"true\",\n    \"price\": \"19.99\",\n    \"at\": \"2026-11-26T00:00:00.000Z\",\n    \"u\": \"0b7e0f6e-3c1d-4f5a-9a51-7f1c2d3e4f50\",\n    \"tags\": \"[\\\"x\\\", \\\"y\\\"]\",\n    \"meta\": \"{\\\"a\\\": {\\\"b\\\": 1}}\",\n    \"note \\\"quoted\\\"\": \"a \\\"b\\\"\\nc\",\n    \"mixed\": \"42\",\n    \"other\": \"{\\\"$binary\\\": {\\\"base64\\\": \\\"AQID\\\", \\\"subType\\\": \\\"00\\\"}}\",\n    \"bytes\": \"\\\\x010203\"\n  },\n  {\n    \"_id\": \"65a1b2c3d4e5f60718293a02\",\n    \"n\": null,\n    \"big\": \"-0\",\n    \"d\": \"-.5\",\n    \"ok\": \"false\",\n    \"price\": \"NaN\",\n    \"at\": null,\n    \"u\": null,\n    \"tags\": \"[]\",\n    \"meta\": null,\n    \"note \\\"quoted\\\"\": \"\",\n    \"mixed\": \"text\",\n    \"other\": \"raw\",\n    \"bytes\": \"\"\n  },\n  {\n    \"_id\": \"65a1b2c3d4e5f60718293a03\",\n    \"n\": \"4x\",\n    \"big\": \"1.\",\n    \"d\": \".\",\n    \"ok\": \"maybe\",\n    \"price\": \"1E+400\",\n    \"at\": \"not a date\",\n    \"u\": \"not a uuid\",\n    \"tags\": \"[1, 2]\",\n    \"meta\": \"{}\",\n    \"note \\\"quoted\\\"\": \"it's\",\n    \"mixed\": \"\",\n    \"other\": \"\",\n    \"bytes\": \"x\"\n  },\n  {\n    \"_id\": \"65a1b2c3d4e5f60718293a04\",\n    \"n\": \"+1\",\n    \"big\": \"0x10\",\n    \"d\": \"1\\n\",\n    \"ok\": \"TRUE\",\n    \"price\": \"-1.50\",\n    \"at\": \"\",\n    \"u\": \"\",\n    \"tags\": \"x\",\n    \"meta\": \"y\",\n    \"note \\\"quoted\\\"\": \"\\u0001\",\n    \"mixed\": \"\\t\",\n    \"other\": \"z\",\n    \"bytes\": \"y\"\n  },\n  {\n    \"_id\": \"65a1b2c3d4e5f60718293a05\",\n    \"n\": \"Infinity\",\n    \"big\": \"007\",\n    \"d\": \"１２\",\n    \"ok\": \"\",\n    \"price\": \"\",\n    \"at\": \"\",\n    \"u\": \"\",\n    \"tags\": \"\",\n    \"meta\": \"\",\n    \"note \\\"quoted\\\"\": \"\",\n    \"mixed\": \"\",\n    \"other\": \"\",\n    \"bytes\": \"\"\n  },\n  {\n    \"_id\": \"65a1b2c3d4e5f60718293a06\",\n    \"n\": \"1e\",\n    \"big\": \"1e+5\",\n    \"d\": \"-\",\n    \"ok\": \"1\",\n    \"price\": \"0\",\n    \"at\": \"x\",\n    \"u\": \"y\",\n    \"tags\": \"null\",\n    \"meta\": \"null\",\n    \"note \\\"quoted\\\"\": \"null\",\n    \"mixed\": \"null\",\n    \"other\": \"null\",\n    \"bytes\": \"null\"\n  },\n  {\n    \"_id\": \"65a1b2c3d4e5f60718293a07\",\n    \"n\": null,\n    \"big\": null,\n    \"d\": null,\n    \"ok\": null,\n    \"price\": null,\n    \"at\": null,\n    \"u\": null,\n    \"tags\": null,\n    \"meta\": null,\n    \"note \\\"quoted\\\"\": null,\n    \"mixed\": null,\n    \"other\": null,\n    \"bytes\": null\n  },\n  {\n    \"_id\": null,\n    \"n\": \"1\",\n    \"big\": null,\n    \"d\": \"2\",\n    \"ok\": null,\n    \"price\": \"3\",\n    \"at\": null,\n    \"u\": \"4\",\n    \"tags\": null,\n    \"meta\": \"5\",\n    \"note \\\"quoted\\\"\": null,\n    \"mixed\": \"6\",\n    \"other\": null,\n    \"bytes\": \"7\"\n  }\n]",
+      "documents": "[\n  {\"_id\": {\"$oid\": \"65a1b2c3d4e5f60718293a01\"}, \"n\": 2.5, \"big\": 9007199254740993, \"d\": 1e5, \"ok\": true, \"price\": {\"$numberDecimal\": \"19.99\"}, \"at\": {\"$date\": \"2026-11-26T00:00:00.000Z\"}, \"u\": {\"$uuid\": \"0b7e0f6e-3c1d-4f5a-9a51-7f1c2d3e4f50\"}, \"tags\": [\"x\", \"y\"], \"meta\": {\"a\": {\"b\": 1}}, \"note \\\"quoted\\\"\": \"a \\\"b\\\"\\nc\", \"mixed\": \"42\", \"other\": {\"$binary\": {\"base64\": \"AQID\", \"subType\": \"00\"}}, \"bytes\": \"\\\\x010203\"},\n  {\"_id\": {\"$oid\": \"65a1b2c3d4e5f60718293a02\"}, \"n\": null, \"big\": -0, \"d\": -.5, \"ok\": false, \"price\": {\"$numberDecimal\": \"NaN\"}, \"at\": null, \"u\": null, \"tags\": [], \"meta\": null, \"note \\\"quoted\\\"\": \"\", \"mixed\": \"text\", \"other\": raw, \"bytes\": \"\"},\n  {\"_id\": {\"$oid\": \"65a1b2c3d4e5f60718293a03\"}, \"n\": \"4x\", \"big\": 1., \"d\": \".\", \"ok\": \"maybe\", \"price\": {\"$numberDecimal\": \"1E+400\"}, \"at\": {\"$date\": \"not a date\"}, \"u\": {\"$uuid\": \"not a uuid\"}, \"tags\": [1, 2], \"meta\": {}, \"note \\\"quoted\\\"\": \"it's\", \"mixed\": \"\", \"other\": , \"bytes\": \"x\"},\n  {\"_id\": {\"$oid\": \"65a1b2c3d4e5f60718293a04\"}, \"n\": \"+1\", \"big\": \"0x10\", \"d\": \"1\\n\", \"ok\": \"TRUE\", \"price\": {\"$numberDecimal\": \"-1.50\"}, \"at\": {\"$date\": \"\"}, \"u\": {\"$uuid\": \"\"}, \"tags\": x, \"meta\": y, \"note \\\"quoted\\\"\": \"\\u0001\", \"mixed\": \"\\t\", \"other\": z, \"bytes\": \"y\"},\n  {\"_id\": {\"$oid\": \"65a1b2c3d4e5f60718293a05\"}, \"n\": \"Infinity\", \"big\": 007, \"d\": \"１２\", \"ok\": \"\", \"price\": {\"$numberDecimal\": \"\"}, \"at\": {\"$date\": \"\"}, \"u\": {\"$uuid\": \"\"}, \"tags\": , \"meta\": , \"note \\\"quoted\\\"\": \"\", \"mixed\": \"\", \"other\": , \"bytes\": \"\"},\n  {\"_id\": {\"$oid\": \"65a1b2c3d4e5f60718293a06\"}, \"n\": \"1e\", \"big\": 1e+5, \"d\": \"-\", \"ok\": \"1\", \"price\": {\"$numberDecimal\": \"0\"}, \"at\": {\"$date\": \"x\"}, \"u\": {\"$uuid\": \"y\"}, \"tags\": null, \"meta\": null, \"note \\\"quoted\\\"\": \"null\", \"mixed\": \"null\", \"other\": null, \"bytes\": \"null\"},\n  {\"_id\": {\"$oid\": \"65a1b2c3d4e5f60718293a07\"}},\n  {\"n\": 1, \"d\": 2, \"price\": {\"$numberDecimal\": \"3\"}, \"u\": {\"$uuid\": \"4\"}, \"meta\": 5, \"mixed\": \"6\", \"bytes\": \"7\"}\n]\n",
+      "sql": {
+        "POSTGRESQL": "INSERT INTO table (\"_id\", \"n\", \"big\", \"d\", \"ok\", \"price\", \"at\", \"u\", \"tags\", \"meta\", \"note \"\"quoted\"\"\", \"mixed\", \"other\", \"bytes\") VALUES ('65a1b2c3d4e5f60718293a01', '2.5', '9007199254740993', '1e5', 'true', '19.99', '2026-11-26T00:00:00.000Z', '0b7e0f6e-3c1d-4f5a-9a51-7f1c2d3e4f50', '[\"x\", \"y\"]', '{\"a\": {\"b\": 1}}', 'a \"b\"\nc', '42', '{\"$binary\": {\"base64\": \"AQID\", \"subType\": \"00\"}}', '\\x010203');\nINSERT INTO table (\"_id\", \"n\", \"big\", \"d\", \"ok\", \"price\", \"at\", \"u\", \"tags\", \"meta\", \"note \"\"quoted\"\"\", \"mixed\", \"other\", \"bytes\") VALUES ('65a1b2c3d4e5f60718293a02', NULL, '-0', '-.5', 'false', 'NaN', NULL, NULL, '[]', NULL, '', 'text', 'raw', '');\nINSERT INTO table (\"_id\", \"n\", \"big\", \"d\", \"ok\", \"price\", \"at\", \"u\", \"tags\", \"meta\", \"note \"\"quoted\"\"\", \"mixed\", \"other\", \"bytes\") VALUES ('65a1b2c3d4e5f60718293a03', '4x', '1.', '.', 'maybe', '1E+400', 'not a date', 'not a uuid', '[1, 2]', '{}', 'it''s', '', '', 'x');\nINSERT INTO table (\"_id\", \"n\", \"big\", \"d\", \"ok\", \"price\", \"at\", \"u\", \"tags\", \"meta\", \"note \"\"quoted\"\"\", \"mixed\", \"other\", \"bytes\") VALUES ('65a1b2c3d4e5f60718293a04', '+1', '0x10', '1\n', 'TRUE', '-1.50', '', '', 'x', 'y', '\u0001', '\t', 'z', 'y');\nINSERT INTO table (\"_id\", \"n\", \"big\", \"d\", \"ok\", \"price\", \"at\", \"u\", \"tags\", \"meta\", \"note \"\"quoted\"\"\", \"mixed\", \"other\", \"bytes\") VALUES ('65a1b2c3d4e5f60718293a05', 'Infinity', '007', '１２', '', '', '', '', '', '', '', '', '', '');\nINSERT INTO table (\"_id\", \"n\", \"big\", \"d\", \"ok\", \"price\", \"at\", \"u\", \"tags\", \"meta\", \"note \"\"quoted\"\"\", \"mixed\", \"other\", \"bytes\") VALUES ('65a1b2c3d4e5f60718293a06', '1e', '1e+5', '-', '1', '0', 'x', 'y', 'null', 'null', 'null', 'null', 'null', 'null');\nINSERT INTO table (\"_id\", \"n\", \"big\", \"d\", \"ok\", \"price\", \"at\", \"u\", \"tags\", \"meta\", \"note \"\"quoted\"\"\", \"mixed\", \"other\", \"bytes\") VALUES ('65a1b2c3d4e5f60718293a07', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL);\nINSERT INTO table (\"_id\", \"n\", \"big\", \"d\", \"ok\", \"price\", \"at\", \"u\", \"tags\", \"meta\", \"note \"\"quoted\"\"\", \"mixed\", \"other\", \"bytes\") VALUES (NULL, '1', NULL, '2', NULL, '3', NULL, '4', NULL, '5', NULL, '6', NULL, '7');\n",
+        "MYSQL": "INSERT INTO table (`_id`, `n`, `big`, `d`, `ok`, `price`, `at`, `u`, `tags`, `meta`, `note \"quoted\"`, `mixed`, `other`, `bytes`) VALUES ('65a1b2c3d4e5f60718293a01', '2.5', '9007199254740993', '1e5', 'true', '19.99', '2026-11-26T00:00:00.000Z', '0b7e0f6e-3c1d-4f5a-9a51-7f1c2d3e4f50', '[\"x\", \"y\"]', '{\"a\": {\"b\": 1}}', 'a \"b\"\nc', '42', '{\"$binary\": {\"base64\": \"AQID\", \"subType\": \"00\"}}', '\\\\x010203');\nINSERT INTO table (`_id`, `n`, `big`, `d`, `ok`, `price`, `at`, `u`, `tags`, `meta`, `note \"quoted\"`, `mixed`, `other`, `bytes`) VALUES ('65a1b2c3d4e5f60718293a02', NULL, '-0', '-.5', 'false', 'NaN', NULL, NULL, '[]', NULL, '', 'text', 'raw', '');\nINSERT INTO table (`_id`, `n`, `big`, `d`, `ok`, `price`, `at`, `u`, `tags`, `meta`, `note \"quoted\"`, `mixed`, `other`, `bytes`) VALUES ('65a1b2c3d4e5f60718293a03', '4x', '1.', '.', 'maybe', '1E+400', 'not a date', 'not a uuid', '[1, 2]', '{}', 'it''s', '', '', 'x');\nINSERT INTO table (`_id`, `n`, `big`, `d`, `ok`, `price`, `at`, `u`, `tags`, `meta`, `note \"quoted\"`, `mixed`, `other`, `bytes`) VALUES ('65a1b2c3d4e5f60718293a04', '+1', '0x10', '1\n', 'TRUE', '-1.50', '', '', 'x', 'y', '\u0001', '\t', 'z', 'y');\nINSERT INTO table (`_id`, `n`, `big`, `d`, `ok`, `price`, `at`, `u`, `tags`, `meta`, `note \"quoted\"`, `mixed`, `other`, `bytes`) VALUES ('65a1b2c3d4e5f60718293a05', 'Infinity', '007', '１２', '', '', '', '', '', '', '', '', '', '');\nINSERT INTO table (`_id`, `n`, `big`, `d`, `ok`, `price`, `at`, `u`, `tags`, `meta`, `note \"quoted\"`, `mixed`, `other`, `bytes`) VALUES ('65a1b2c3d4e5f60718293a06', '1e', '1e+5', '-', '1', '0', 'x', 'y', 'null', 'null', 'null', 'null', 'null', 'null');\nINSERT INTO table (`_id`, `n`, `big`, `d`, `ok`, `price`, `at`, `u`, `tags`, `meta`, `note \"quoted\"`, `mixed`, `other`, `bytes`) VALUES ('65a1b2c3d4e5f60718293a07', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL);\nINSERT INTO table (`_id`, `n`, `big`, `d`, `ok`, `price`, `at`, `u`, `tags`, `meta`, `note \"quoted\"`, `mixed`, `other`, `bytes`) VALUES (NULL, '1', NULL, '2', NULL, '3', NULL, '4', NULL, '5', NULL, '6', NULL, '7');\n",
+        "MARIADB": "INSERT INTO table (`_id`, `n`, `big`, `d`, `ok`, `price`, `at`, `u`, `tags`, `meta`, `note \"quoted\"`, `mixed`, `other`, `bytes`) VALUES ('65a1b2c3d4e5f60718293a01', '2.5', '9007199254740993', '1e5', 'true', '19.99', '2026-11-26T00:00:00.000Z', '0b7e0f6e-3c1d-4f5a-9a51-7f1c2d3e4f50', '[\"x\", \"y\"]', '{\"a\": {\"b\": 1}}', 'a \"b\"\nc', '42', '{\"$binary\": {\"base64\": \"AQID\", \"subType\": \"00\"}}', '\\\\x010203');\nINSERT INTO table (`_id`, `n`, `big`, `d`, `ok`, `price`, `at`, `u`, `tags`, `meta`, `note \"quoted\"`, `mixed`, `other`, `bytes`) VALUES ('65a1b2c3d4e5f60718293a02', NULL, '-0', '-.5', 'false', 'NaN', NULL, NULL, '[]', NULL, '', 'text', 'raw', '');\nINSERT INTO table (`_id`, `n`, `big`, `d`, `ok`, `price`, `at`, `u`, `tags`, `meta`, `note \"quoted\"`, `mixed`, `other`, `bytes`) VALUES ('65a1b2c3d4e5f60718293a03', '4x', '1.', '.', 'maybe', '1E+400', 'not a date', 'not a uuid', '[1, 2]', '{}', 'it''s', '', '', 'x');\nINSERT INTO table (`_id`, `n`, `big`, `d`, `ok`, `price`, `at`, `u`, `tags`, `meta`, `note \"quoted\"`, `mixed`, `other`, `bytes`) VALUES ('65a1b2c3d4e5f60718293a04', '+1', '0x10', '1\n', 'TRUE', '-1.50', '', '', 'x', 'y', '\u0001', '\t', 'z', 'y');\nINSERT INTO table (`_id`, `n`, `big`, `d`, `ok`, `price`, `at`, `u`, `tags`, `meta`, `note \"quoted\"`, `mixed`, `other`, `bytes`) VALUES ('65a1b2c3d4e5f60718293a05', 'Infinity', '007', '１２', '', '', '', '', '', '', '', '', '', '');\nINSERT INTO table (`_id`, `n`, `big`, `d`, `ok`, `price`, `at`, `u`, `tags`, `meta`, `note \"quoted\"`, `mixed`, `other`, `bytes`) VALUES ('65a1b2c3d4e5f60718293a06', '1e', '1e+5', '-', '1', '0', 'x', 'y', 'null', 'null', 'null', 'null', 'null', 'null');\nINSERT INTO table (`_id`, `n`, `big`, `d`, `ok`, `price`, `at`, `u`, `tags`, `meta`, `note \"quoted\"`, `mixed`, `other`, `bytes`) VALUES ('65a1b2c3d4e5f60718293a07', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL);\nINSERT INTO table (`_id`, `n`, `big`, `d`, `ok`, `price`, `at`, `u`, `tags`, `meta`, `note \"quoted\"`, `mixed`, `other`, `bytes`) VALUES (NULL, '1', NULL, '2', NULL, '3', NULL, '4', NULL, '5', NULL, '6', NULL, '7');\n",
+        "SQLITE": "INSERT INTO table (\"_id\", \"n\", \"big\", \"d\", \"ok\", \"price\", \"at\", \"u\", \"tags\", \"meta\", \"note \"\"quoted\"\"\", \"mixed\", \"other\", \"bytes\") VALUES ('65a1b2c3d4e5f60718293a01', '2.5', '9007199254740993', '1e5', 'true', '19.99', '2026-11-26T00:00:00.000Z', '0b7e0f6e-3c1d-4f5a-9a51-7f1c2d3e4f50', '[\"x\", \"y\"]', '{\"a\": {\"b\": 1}}', 'a \"b\"\nc', '42', '{\"$binary\": {\"base64\": \"AQID\", \"subType\": \"00\"}}', '\\x010203');\nINSERT INTO table (\"_id\", \"n\", \"big\", \"d\", \"ok\", \"price\", \"at\", \"u\", \"tags\", \"meta\", \"note \"\"quoted\"\"\", \"mixed\", \"other\", \"bytes\") VALUES ('65a1b2c3d4e5f60718293a02', NULL, '-0', '-.5', 'false', 'NaN', NULL, NULL, '[]', NULL, '', 'text', 'raw', '');\nINSERT INTO table (\"_id\", \"n\", \"big\", \"d\", \"ok\", \"price\", \"at\", \"u\", \"tags\", \"meta\", \"note \"\"quoted\"\"\", \"mixed\", \"other\", \"bytes\") VALUES ('65a1b2c3d4e5f60718293a03', '4x', '1.', '.', 'maybe', '1E+400', 'not a date', 'not a uuid', '[1, 2]', '{}', 'it''s', '', '', 'x');\nINSERT INTO table (\"_id\", \"n\", \"big\", \"d\", \"ok\", \"price\", \"at\", \"u\", \"tags\", \"meta\", \"note \"\"quoted\"\"\", \"mixed\", \"other\", \"bytes\") VALUES ('65a1b2c3d4e5f60718293a04', '+1', '0x10', '1\n', 'TRUE', '-1.50', '', '', 'x', 'y', '\u0001', '\t', 'z', 'y');\nINSERT INTO table (\"_id\", \"n\", \"big\", \"d\", \"ok\", \"price\", \"at\", \"u\", \"tags\", \"meta\", \"note \"\"quoted\"\"\", \"mixed\", \"other\", \"bytes\") VALUES ('65a1b2c3d4e5f60718293a05', 'Infinity', '007', '１２', '', '', '', '', '', '', '', '', '', '');\nINSERT INTO table (\"_id\", \"n\", \"big\", \"d\", \"ok\", \"price\", \"at\", \"u\", \"tags\", \"meta\", \"note \"\"quoted\"\"\", \"mixed\", \"other\", \"bytes\") VALUES ('65a1b2c3d4e5f60718293a06', '1e', '1e+5', '-', '1', '0', 'x', 'y', 'null', 'null', 'null', 'null', 'null', 'null');\nINSERT INTO table (\"_id\", \"n\", \"big\", \"d\", \"ok\", \"price\", \"at\", \"u\", \"tags\", \"meta\", \"note \"\"quoted\"\"\", \"mixed\", \"other\", \"bytes\") VALUES ('65a1b2c3d4e5f60718293a07', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL);\nINSERT INTO table (\"_id\", \"n\", \"big\", \"d\", \"ok\", \"price\", \"at\", \"u\", \"tags\", \"meta\", \"note \"\"quoted\"\"\", \"mixed\", \"other\", \"bytes\") VALUES (NULL, '1', NULL, '2', NULL, '3', NULL, '4', NULL, '5', NULL, '6', NULL, '7');\n",
+        "SQLSERVER": "INSERT INTO table ([_id], [n], [big], [d], [ok], [price], [at], [u], [tags], [meta], [note \"quoted\"], [mixed], [other], [bytes]) VALUES (N'65a1b2c3d4e5f60718293a01', N'2.5', N'9007199254740993', N'1e5', N'true', N'19.99', N'2026-11-26T00:00:00.000Z', N'0b7e0f6e-3c1d-4f5a-9a51-7f1c2d3e4f50', N'[\"x\", \"y\"]', N'{\"a\": {\"b\": 1}}', N'a \"b\"\nc', N'42', N'{\"$binary\": {\"base64\": \"AQID\", \"subType\": \"00\"}}', N'\\x010203');\nINSERT INTO table ([_id], [n], [big], [d], [ok], [price], [at], [u], [tags], [meta], [note \"quoted\"], [mixed], [other], [bytes]) VALUES (N'65a1b2c3d4e5f60718293a02', NULL, N'-0', N'-.5', N'false', N'NaN', NULL, NULL, N'[]', NULL, N'', N'text', N'raw', N'');\nINSERT INTO table ([_id], [n], [big], [d], [ok], [price], [at], [u], [tags], [meta], [note \"quoted\"], [mixed], [other], [bytes]) VALUES (N'65a1b2c3d4e5f60718293a03', N'4x', N'1.', N'.', N'maybe', N'1E+400', N'not a date', N'not a uuid', N'[1, 2]', N'{}', N'it''s', N'', N'', N'x');\nINSERT INTO table ([_id], [n], [big], [d], [ok], [price], [at], [u], [tags], [meta], [note \"quoted\"], [mixed], [other], [bytes]) VALUES (N'65a1b2c3d4e5f60718293a04', N'+1', N'0x10', N'1\n', N'TRUE', N'-1.50', N'', N'', N'x', N'y', N'\u0001', N'\t', N'z', N'y');\nINSERT INTO table ([_id], [n], [big], [d], [ok], [price], [at], [u], [tags], [meta], [note \"quoted\"], [mixed], [other], [bytes]) VALUES (N'65a1b2c3d4e5f60718293a05', N'Infinity', N'007', N'１２', N'', N'', N'', N'', N'', N'', N'', N'', N'', N'');\nINSERT INTO table ([_id], [n], [big], [d], [ok], [price], [at], [u], [tags], [meta], [note \"quoted\"], [mixed], [other], [bytes]) VALUES (N'65a1b2c3d4e5f60718293a06', N'1e', N'1e+5', N'-', N'1', N'0', N'x', N'y', N'null', N'null', N'null', N'null', N'null', N'null');\nINSERT INTO table ([_id], [n], [big], [d], [ok], [price], [at], [u], [tags], [meta], [note \"quoted\"], [mixed], [other], [bytes]) VALUES (N'65a1b2c3d4e5f60718293a07', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL);\nINSERT INTO table ([_id], [n], [big], [d], [ok], [price], [at], [u], [tags], [meta], [note \"quoted\"], [mixed], [other], [bytes]) VALUES (NULL, N'1', NULL, N'2', NULL, N'3', NULL, N'4', NULL, N'5', NULL, N'6', NULL, N'7');\n",
+        "ORACLE": "INSERT INTO table (\"_id\", \"n\", \"big\", \"d\", \"ok\", \"price\", \"at\", \"u\", \"tags\", \"meta\", \"note \"\"quoted\"\"\", \"mixed\", \"other\", \"bytes\") VALUES ('65a1b2c3d4e5f60718293a01', '2.5', '9007199254740993', '1e5', 'true', '19.99', '2026-11-26T00:00:00.000Z', '0b7e0f6e-3c1d-4f5a-9a51-7f1c2d3e4f50', '[\"x\", \"y\"]', '{\"a\": {\"b\": 1}}', 'a \"b\"\nc', '42', '{\"$binary\": {\"base64\": \"AQID\", \"subType\": \"00\"}}', '\\x010203');\nINSERT INTO table (\"_id\", \"n\", \"big\", \"d\", \"ok\", \"price\", \"at\", \"u\", \"tags\", \"meta\", \"note \"\"quoted\"\"\", \"mixed\", \"other\", \"bytes\") VALUES ('65a1b2c3d4e5f60718293a02', NULL, '-0', '-.5', 'false', 'NaN', NULL, NULL, '[]', NULL, '', 'text', 'raw', '');\nINSERT INTO table (\"_id\", \"n\", \"big\", \"d\", \"ok\", \"price\", \"at\", \"u\", \"tags\", \"meta\", \"note \"\"quoted\"\"\", \"mixed\", \"other\", \"bytes\") VALUES ('65a1b2c3d4e5f60718293a03', '4x', '1.', '.', 'maybe', '1E+400', 'not a date', 'not a uuid', '[1, 2]', '{}', 'it''s', '', '', 'x');\nINSERT INTO table (\"_id\", \"n\", \"big\", \"d\", \"ok\", \"price\", \"at\", \"u\", \"tags\", \"meta\", \"note \"\"quoted\"\"\", \"mixed\", \"other\", \"bytes\") VALUES ('65a1b2c3d4e5f60718293a04', '+1', '0x10', '1\n', 'TRUE', '-1.50', '', '', 'x', 'y', '\u0001', '\t', 'z', 'y');\nINSERT INTO table (\"_id\", \"n\", \"big\", \"d\", \"ok\", \"price\", \"at\", \"u\", \"tags\", \"meta\", \"note \"\"quoted\"\"\", \"mixed\", \"other\", \"bytes\") VALUES ('65a1b2c3d4e5f60718293a05', 'Infinity', '007', '１２', '', '', '', '', '', '', '', '', '', '');\nINSERT INTO table (\"_id\", \"n\", \"big\", \"d\", \"ok\", \"price\", \"at\", \"u\", \"tags\", \"meta\", \"note \"\"quoted\"\"\", \"mixed\", \"other\", \"bytes\") VALUES ('65a1b2c3d4e5f60718293a06', '1e', '1e+5', '-', '1', '0', 'x', 'y', 'null', 'null', 'null', 'null', 'null', 'null');\nINSERT INTO table (\"_id\", \"n\", \"big\", \"d\", \"ok\", \"price\", \"at\", \"u\", \"tags\", \"meta\", \"note \"\"quoted\"\"\", \"mixed\", \"other\", \"bytes\") VALUES ('65a1b2c3d4e5f60718293a07', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL);\nINSERT INTO table (\"_id\", \"n\", \"big\", \"d\", \"ok\", \"price\", \"at\", \"u\", \"tags\", \"meta\", \"note \"\"quoted\"\"\", \"mixed\", \"other\", \"bytes\") VALUES (NULL, '1', NULL, '2', NULL, '3', NULL, '4', NULL, '5', NULL, '6', NULL, '7');\n",
+        "CLICKHOUSE": "INSERT INTO table (`_id`, `n`, `big`, `d`, `ok`, `price`, `at`, `u`, `tags`, `meta`, `note \"quoted\"`, `mixed`, `other`, `bytes`) VALUES ('65a1b2c3d4e5f60718293a01', '2.5', '9007199254740993', '1e5', 'true', '19.99', '2026-11-26T00:00:00.000Z', '0b7e0f6e-3c1d-4f5a-9a51-7f1c2d3e4f50', '[\"x\", \"y\"]', '{\"a\": {\"b\": 1}}', 'a \"b\"\nc', '42', '{\"$binary\": {\"base64\": \"AQID\", \"subType\": \"00\"}}', '\\\\x010203');\nINSERT INTO table (`_id`, `n`, `big`, `d`, `ok`, `price`, `at`, `u`, `tags`, `meta`, `note \"quoted\"`, `mixed`, `other`, `bytes`) VALUES ('65a1b2c3d4e5f60718293a02', NULL, '-0', '-.5', 'false', 'NaN', NULL, NULL, '[]', NULL, '', 'text', 'raw', '');\nINSERT INTO table (`_id`, `n`, `big`, `d`, `ok`, `price`, `at`, `u`, `tags`, `meta`, `note \"quoted\"`, `mixed`, `other`, `bytes`) VALUES ('65a1b2c3d4e5f60718293a03', '4x', '1.', '.', 'maybe', '1E+400', 'not a date', 'not a uuid', '[1, 2]', '{}', 'it''s', '', '', 'x');\nINSERT INTO table (`_id`, `n`, `big`, `d`, `ok`, `price`, `at`, `u`, `tags`, `meta`, `note \"quoted\"`, `mixed`, `other`, `bytes`) VALUES ('65a1b2c3d4e5f60718293a04', '+1', '0x10', '1\n', 'TRUE', '-1.50', '', '', 'x', 'y', '\u0001', '\t', 'z', 'y');\nINSERT INTO table (`_id`, `n`, `big`, `d`, `ok`, `price`, `at`, `u`, `tags`, `meta`, `note \"quoted\"`, `mixed`, `other`, `bytes`) VALUES ('65a1b2c3d4e5f60718293a05', 'Infinity', '007', '１２', '', '', '', '', '', '', '', '', '', '');\nINSERT INTO table (`_id`, `n`, `big`, `d`, `ok`, `price`, `at`, `u`, `tags`, `meta`, `note \"quoted\"`, `mixed`, `other`, `bytes`) VALUES ('65a1b2c3d4e5f60718293a06', '1e', '1e+5', '-', '1', '0', 'x', 'y', 'null', 'null', 'null', 'null', 'null', 'null');\nINSERT INTO table (`_id`, `n`, `big`, `d`, `ok`, `price`, `at`, `u`, `tags`, `meta`, `note \"quoted\"`, `mixed`, `other`, `bytes`) VALUES ('65a1b2c3d4e5f60718293a07', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL);\nINSERT INTO table (`_id`, `n`, `big`, `d`, `ok`, `price`, `at`, `u`, `tags`, `meta`, `note \"quoted\"`, `mixed`, `other`, `bytes`) VALUES (NULL, '1', NULL, '2', NULL, '3', NULL, '4', NULL, '5', NULL, '6', NULL, '7');\n",
+        "TRINO": "INSERT INTO table (\"_id\", \"n\", \"big\", \"d\", \"ok\", \"price\", \"at\", \"u\", \"tags\", \"meta\", \"note \"\"quoted\"\"\", \"mixed\", \"other\", \"bytes\") VALUES ('65a1b2c3d4e5f60718293a01', '2.5', '9007199254740993', '1e5', 'true', '19.99', '2026-11-26T00:00:00.000Z', '0b7e0f6e-3c1d-4f5a-9a51-7f1c2d3e4f50', '[\"x\", \"y\"]', '{\"a\": {\"b\": 1}}', 'a \"b\"\nc', '42', '{\"$binary\": {\"base64\": \"AQID\", \"subType\": \"00\"}}', '\\x010203');\nINSERT INTO table (\"_id\", \"n\", \"big\", \"d\", \"ok\", \"price\", \"at\", \"u\", \"tags\", \"meta\", \"note \"\"quoted\"\"\", \"mixed\", \"other\", \"bytes\") VALUES ('65a1b2c3d4e5f60718293a02', NULL, '-0', '-.5', 'false', 'NaN', NULL, NULL, '[]', NULL, '', 'text', 'raw', '');\nINSERT INTO table (\"_id\", \"n\", \"big\", \"d\", \"ok\", \"price\", \"at\", \"u\", \"tags\", \"meta\", \"note \"\"quoted\"\"\", \"mixed\", \"other\", \"bytes\") VALUES ('65a1b2c3d4e5f60718293a03', '4x', '1.', '.', 'maybe', '1E+400', 'not a date', 'not a uuid', '[1, 2]', '{}', 'it''s', '', '', 'x');\nINSERT INTO table (\"_id\", \"n\", \"big\", \"d\", \"ok\", \"price\", \"at\", \"u\", \"tags\", \"meta\", \"note \"\"quoted\"\"\", \"mixed\", \"other\", \"bytes\") VALUES ('65a1b2c3d4e5f60718293a04', '+1', '0x10', '1\n', 'TRUE', '-1.50', '', '', 'x', 'y', '\u0001', '\t', 'z', 'y');\nINSERT INTO table (\"_id\", \"n\", \"big\", \"d\", \"ok\", \"price\", \"at\", \"u\", \"tags\", \"meta\", \"note \"\"quoted\"\"\", \"mixed\", \"other\", \"bytes\") VALUES ('65a1b2c3d4e5f60718293a05', 'Infinity', '007', '１２', '', '', '', '', '', '', '', '', '', '');\nINSERT INTO table (\"_id\", \"n\", \"big\", \"d\", \"ok\", \"price\", \"at\", \"u\", \"tags\", \"meta\", \"note \"\"quoted\"\"\", \"mixed\", \"other\", \"bytes\") VALUES ('65a1b2c3d4e5f60718293a06', '1e', '1e+5', '-', '1', '0', 'x', 'y', 'null', 'null', 'null', 'null', 'null', 'null');\nINSERT INTO table (\"_id\", \"n\", \"big\", \"d\", \"ok\", \"price\", \"at\", \"u\", \"tags\", \"meta\", \"note \"\"quoted\"\"\", \"mixed\", \"other\", \"bytes\") VALUES ('65a1b2c3d4e5f60718293a07', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL);\nINSERT INTO table (\"_id\", \"n\", \"big\", \"d\", \"ok\", \"price\", \"at\", \"u\", \"tags\", \"meta\", \"note \"\"quoted\"\"\", \"mixed\", \"other\", \"bytes\") VALUES (NULL, '1', NULL, '2', NULL, '3', NULL, '4', NULL, '5', NULL, '6', NULL, '7');\n",
+        "FIREBIRD": "INSERT INTO table (\"_id\", \"n\", \"big\", \"d\", \"ok\", \"price\", \"at\", \"u\", \"tags\", \"meta\", \"note \"\"quoted\"\"\", \"mixed\", \"other\", \"bytes\") VALUES ('65a1b2c3d4e5f60718293a01', '2.5', '9007199254740993', '1e5', 'true', '19.99', '2026-11-26T00:00:00.000Z', '0b7e0f6e-3c1d-4f5a-9a51-7f1c2d3e4f50', '[\"x\", \"y\"]', '{\"a\": {\"b\": 1}}', 'a \"b\"\nc', '42', '{\"$binary\": {\"base64\": \"AQID\", \"subType\": \"00\"}}', '\\x010203');\nINSERT INTO table (\"_id\", \"n\", \"big\", \"d\", \"ok\", \"price\", \"at\", \"u\", \"tags\", \"meta\", \"note \"\"quoted\"\"\", \"mixed\", \"other\", \"bytes\") VALUES ('65a1b2c3d4e5f60718293a02', NULL, '-0', '-.5', 'false', 'NaN', NULL, NULL, '[]', NULL, '', 'text', 'raw', '');\nINSERT INTO table (\"_id\", \"n\", \"big\", \"d\", \"ok\", \"price\", \"at\", \"u\", \"tags\", \"meta\", \"note \"\"quoted\"\"\", \"mixed\", \"other\", \"bytes\") VALUES ('65a1b2c3d4e5f60718293a03', '4x', '1.', '.', 'maybe', '1E+400', 'not a date', 'not a uuid', '[1, 2]', '{}', 'it''s', '', '', 'x');\nINSERT INTO table (\"_id\", \"n\", \"big\", \"d\", \"ok\", \"price\", \"at\", \"u\", \"tags\", \"meta\", \"note \"\"quoted\"\"\", \"mixed\", \"other\", \"bytes\") VALUES ('65a1b2c3d4e5f60718293a04', '+1', '0x10', '1\n', 'TRUE', '-1.50', '', '', 'x', 'y', '\u0001', '\t', 'z', 'y');\nINSERT INTO table (\"_id\", \"n\", \"big\", \"d\", \"ok\", \"price\", \"at\", \"u\", \"tags\", \"meta\", \"note \"\"quoted\"\"\", \"mixed\", \"other\", \"bytes\") VALUES ('65a1b2c3d4e5f60718293a05', 'Infinity', '007', '１２', '', '', '', '', '', '', '', '', '', '');\nINSERT INTO table (\"_id\", \"n\", \"big\", \"d\", \"ok\", \"price\", \"at\", \"u\", \"tags\", \"meta\", \"note \"\"quoted\"\"\", \"mixed\", \"other\", \"bytes\") VALUES ('65a1b2c3d4e5f60718293a06', '1e', '1e+5', '-', '1', '0', 'x', 'y', 'null', 'null', 'null', 'null', 'null', 'null');\nINSERT INTO table (\"_id\", \"n\", \"big\", \"d\", \"ok\", \"price\", \"at\", \"u\", \"tags\", \"meta\", \"note \"\"quoted\"\"\", \"mixed\", \"other\", \"bytes\") VALUES ('65a1b2c3d4e5f60718293a07', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL);\nINSERT INTO table (\"_id\", \"n\", \"big\", \"d\", \"ok\", \"price\", \"at\", \"u\", \"tags\", \"meta\", \"note \"\"quoted\"\"\", \"mixed\", \"other\", \"bytes\") VALUES (NULL, '1', NULL, '2', NULL, '3', NULL, '4', NULL, '5', NULL, '6', NULL, '7');\n",
+        "COCKROACHDB": "INSERT INTO table (\"_id\", \"n\", \"big\", \"d\", \"ok\", \"price\", \"at\", \"u\", \"tags\", \"meta\", \"note \"\"quoted\"\"\", \"mixed\", \"other\", \"bytes\") VALUES ('65a1b2c3d4e5f60718293a01', '2.5', '9007199254740993', '1e5', 'true', '19.99', '2026-11-26T00:00:00.000Z', '0b7e0f6e-3c1d-4f5a-9a51-7f1c2d3e4f50', '[\"x\", \"y\"]', '{\"a\": {\"b\": 1}}', 'a \"b\"\nc', '42', '{\"$binary\": {\"base64\": \"AQID\", \"subType\": \"00\"}}', '\\x010203');\nINSERT INTO table (\"_id\", \"n\", \"big\", \"d\", \"ok\", \"price\", \"at\", \"u\", \"tags\", \"meta\", \"note \"\"quoted\"\"\", \"mixed\", \"other\", \"bytes\") VALUES ('65a1b2c3d4e5f60718293a02', NULL, '-0', '-.5', 'false', 'NaN', NULL, NULL, '[]', NULL, '', 'text', 'raw', '');\nINSERT INTO table (\"_id\", \"n\", \"big\", \"d\", \"ok\", \"price\", \"at\", \"u\", \"tags\", \"meta\", \"note \"\"quoted\"\"\", \"mixed\", \"other\", \"bytes\") VALUES ('65a1b2c3d4e5f60718293a03', '4x', '1.', '.', 'maybe', '1E+400', 'not a date', 'not a uuid', '[1, 2]', '{}', 'it''s', '', '', 'x');\nINSERT INTO table (\"_id\", \"n\", \"big\", \"d\", \"ok\", \"price\", \"at\", \"u\", \"tags\", \"meta\", \"note \"\"quoted\"\"\", \"mixed\", \"other\", \"bytes\") VALUES ('65a1b2c3d4e5f60718293a04', '+1', '0x10', '1\n', 'TRUE', '-1.50', '', '', 'x', 'y', '\u0001', '\t', 'z', 'y');\nINSERT INTO table (\"_id\", \"n\", \"big\", \"d\", \"ok\", \"price\", \"at\", \"u\", \"tags\", \"meta\", \"note \"\"quoted\"\"\", \"mixed\", \"other\", \"bytes\") VALUES ('65a1b2c3d4e5f60718293a05', 'Infinity', '007', '１２', '', '', '', '', '', '', '', '', '', '');\nINSERT INTO table (\"_id\", \"n\", \"big\", \"d\", \"ok\", \"price\", \"at\", \"u\", \"tags\", \"meta\", \"note \"\"quoted\"\"\", \"mixed\", \"other\", \"bytes\") VALUES ('65a1b2c3d4e5f60718293a06', '1e', '1e+5', '-', '1', '0', 'x', 'y', 'null', 'null', 'null', 'null', 'null', 'null');\nINSERT INTO table (\"_id\", \"n\", \"big\", \"d\", \"ok\", \"price\", \"at\", \"u\", \"tags\", \"meta\", \"note \"\"quoted\"\"\", \"mixed\", \"other\", \"bytes\") VALUES ('65a1b2c3d4e5f60718293a07', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL);\nINSERT INTO table (\"_id\", \"n\", \"big\", \"d\", \"ok\", \"price\", \"at\", \"u\", \"tags\", \"meta\", \"note \"\"quoted\"\"\", \"mixed\", \"other\", \"bytes\") VALUES (NULL, '1', NULL, '2', NULL, '3', NULL, '4', NULL, '5', NULL, '6', NULL, '7');\n"
+      }
+    }
+  ]
+}

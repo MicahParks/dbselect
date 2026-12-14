@@ -1,9 +1,18 @@
-import { readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync } from "node:fs";
+import { dirname } from "node:path";
 
 import { expect, test } from "@playwright/test";
 import { strFromU8, unzipSync } from "fflate";
 
-import { connect, runQuery, toast } from "./helpers";
+import {
+  connect,
+  expectAccessible,
+  openDialog,
+  runQuery,
+  searchPalette,
+  toast,
+  typeSql,
+} from "./helpers";
 
 test.beforeEach(async ({ page }) => {
   await connect(page);
@@ -173,6 +182,107 @@ test("exports a result as CSV", async ({ page }) => {
   await page.getByRole("menuitem", { name: "Download CSV" }).click();
   const download = await downloadPromise;
   expect(download.suggestedFilename()).toBe("statement-1.csv");
+});
+
+const EXPORT_ALL = "Export all rows to file";
+
+test("Export all rows to file… writes every row of a statement, past the rows the grid keeps, as the format asked", async ({
+  page,
+}, testInfo) => {
+  const csv = testInfo.outputPath("rows.csv");
+  const inserts = testInfo.outputPath("rows.sql");
+  mkdirSync(dirname(csv), { recursive: true });
+  await runQuery(
+    page,
+    "SELECT 1 AS skipped; SELECT i AS id, 'row ' || i AS name FROM generate_series(1, 25000) AS i",
+  );
+  await page.getByRole("tab", { name: /^2 / }).click();
+  await expect(page.getByText("first 10,000 shown")).toBeVisible();
+  const open = async () => {
+    await page.getByRole("button", { name: "Export" }).click();
+    await page.getByRole("menuitem", { name: /^Export all rows to file…/ }).click();
+    await expect(
+      openDialog(page, EXPORT_ALL).getByRole("textbox", { name: /^File/ }),
+    ).toBeVisible();
+  };
+
+  await open();
+  const dialog = openDialog(page, EXPORT_ALL);
+  await expect(dialog.getByLabel("What runs again")).toHaveText(
+    "SELECT i AS id, 'row ' || i AS name FROM generate_series(1, 25000) AS i",
+  );
+  const start = dialog.getByRole("button", { name: "Export", exact: true });
+  await expect(start).toBeDisabled();
+  await expect(dialog.getByText("Name the file to export to.")).toBeVisible();
+  await expectAccessible(page, "the Export all rows dialog", "wa-dialog.tool-dialog[open]");
+  await dialog.getByRole("textbox", { name: /^File/ }).fill(csv);
+  await start.click();
+  await expect(dialog.getByText("Exported 25,000 rows")).toBeVisible();
+  await expect(dialog.getByText(csv)).toBeVisible();
+  await expectAccessible(page, "the Export all rows dialog, done", "wa-dialog.tool-dialog[open]");
+  const lines = readFileSync(csv, "utf8").split("\r\n");
+  expect([lines.length, lines[0], lines[1], lines[25000], lines[25001]]).toEqual([
+    25002,
+    "id,name",
+    "1,row 1",
+    "25000,row 25000",
+    "",
+  ]);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+
+  // A path typed never replaces the file there, and the way back keeps the form.
+  await open();
+  await dialog.getByRole("textbox", { name: /^File/ }).fill(csv);
+  await start.click();
+  await expect(dialog.getByRole("alert")).toContainText("the file already exists");
+  expect(readFileSync(csv, "utf8").length).toBe(lines.join("\r\n").length);
+  await dialog.getByRole("button", { name: "Back to the options" }).click();
+
+  // INSERT statements name the table typed, and the file's extension follows the format.
+  await dialog.getByRole("radio", { name: /^SQL/ }).click();
+  await expect(dialog.getByRole("textbox", { name: /^File/ })).toHaveValue(inserts);
+  await dialog.getByRole("textbox", { name: /^Table name/ }).fill('"e2e"."copies"');
+  await start.click();
+  await expect(dialog.getByText("Exported 25,000 rows")).toBeVisible();
+  const statements = readFileSync(inserts, "utf8").split("\n");
+  expect([statements.length, statements[0]]).toEqual([
+    25001,
+    `INSERT INTO "e2e"."copies" ("id", "name") VALUES ('1', 'row 1');`,
+  ]);
+});
+
+test("the palette exports the statement at the cursor, and Cancel stops it and keeps no file", async ({
+  page,
+}, testInfo) => {
+  const file = testInfo.outputPath("endless.json");
+  mkdirSync(dirname(file), { recursive: true });
+  await typeSql(
+    page,
+    page.locator(".query-pane"),
+    "SELECT 1 AS skipped; WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n) SELECT i, pg_sleep(0.0002) FROM n",
+  );
+  await searchPalette(page, "Export all rows");
+  await page.getByRole("option", { name: /^Export all rows to file…/ }).click();
+  const dialog = openDialog(page, EXPORT_ALL);
+  await expect(dialog.getByText("the statement at the cursor")).toBeVisible();
+  await dialog.getByRole("radio", { name: /^JSON/ }).click();
+  await dialog.getByRole("textbox", { name: /^File/ }).fill(file);
+  await dialog.getByRole("button", { name: "Export", exact: true }).click();
+  await expect(dialog.getByText(/^[\d,]+ rows, .+ written\.$/)).toBeVisible();
+  expect(existsSync(`${file}.part`)).toBe(true);
+  await expectAccessible(
+    page,
+    "the Export all rows dialog, running",
+    "wa-dialog.tool-dialog[open]",
+  );
+  // A run is stopped by Cancel alone: Escape leaves the dialog and the export as they are.
+  await page.keyboard.press("Escape");
+  await expect(dialog.getByRole("status")).toContainText("written.");
+  await dialog.getByRole("button", { name: "Cancel the export" }).click();
+  await expect(dialog.getByText(/^Cancelled after /)).toBeVisible();
+  await expect(dialog.getByText("Nothing was kept")).toBeVisible();
+  expect([existsSync(file), existsSync(`${file}.part`)]).toEqual([false, false]);
 });
 
 test("exports a result as an Excel workbook, its numbers and dates typed", async ({ page }) => {

@@ -16,6 +16,7 @@ import (
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
 	"github.com/MicahParks/dbselect/internal/engine"
+	"github.com/MicahParks/dbselect/internal/outfile"
 	"github.com/MicahParks/dbselect/internal/sshtunnel"
 )
 
@@ -23,7 +24,7 @@ var (
 	// ErrInvalid is a request no tool could run: a format or a switch the engine lacks, a path not a full one.
 	ErrInvalid = errors.New("the dump or restore is not valid")
 	// ErrExists is a dump to a file that exists, which is never overwritten unless the OS's save dialog asked.
-	ErrExists = errors.New("the file already exists")
+	ErrExists = outfile.ErrExists
 )
 
 // Refused is a dump or a restore the engine cannot run with its tool, as the connection is set up: its reason
@@ -84,8 +85,8 @@ func (j Job) Dump(ctx context.Context, req *dbselectv1.DumpDatabaseRequest, even
 		}
 		req.SetPath(name)
 	} else {
-		if final, err = fullPath(req.GetPath()); err != nil {
-			return Done{}, err
+		if final, err = outfile.FullPath(req.GetPath()); err != nil {
+			return Done{}, invalidPath(err)
 		}
 		if _, err := os.Stat(final); err == nil && !req.GetOverwrite() {
 			return Done{}, fmt.Errorf("%w: %s", ErrExists, final)
@@ -115,9 +116,9 @@ func (j Job) Dump(ctx context.Context, req *dbselectv1.DumpDatabaseRequest, even
 			return Done{}, &Refused{Reason: err.Error()}
 		}
 	}
-	file, finish, err := create(final, part, req.GetOverwrite())
+	file, finish, err := outfile.Create(final, part, req.GetOverwrite())
 	if err != nil {
-		return Done{}, err
+		return Done{}, invalidPath(err)
 	}
 	defer func() { _ = finish(false) }()
 	done, err := j.run(ctx, inv, file, "dump", events)
@@ -159,9 +160,9 @@ func (j Job) Restore(ctx context.Context, req *dbselectv1.RestoreDatabaseRequest
 		}
 		req.SetPath(name)
 	} else {
-		path, err := fullPath(req.GetPath())
+		path, err := outfile.FullPath(req.GetPath())
 		if err != nil {
-			return Done{}, err
+			return Done{}, invalidPath(err)
 		}
 		if file, err = os.Open(path); err != nil {
 			return Done{}, fmt.Errorf("%w: %w", ErrInvalid, err)
@@ -268,64 +269,12 @@ func errorText(err error) string {
 	return err.Error()
 }
 
-// create opens part for the dump to write, refusing a final path that exists unless overwrite. Without overwrite,
-// final is claimed by an empty file of its own first, so nothing else takes the name while the dump runs. finish
-// renames part over final when the dump ended well, else removes what create made; it does the one or the other
-// once.
-func create(final, part string, overwrite bool) (*os.File, func(bool) error, error) {
-	if dir, err := os.Stat(filepath.Dir(final)); err != nil || !dir.IsDir() {
-		return nil, nil, fmt.Errorf("%w: the folder of %s does not exist", ErrInvalid, final)
+// invalidPath is err as a request no tool could run, where it refuses the file's path.
+func invalidPath(err error) error {
+	if errors.Is(err, outfile.ErrPath) {
+		return fmt.Errorf("%w: %w", ErrInvalid, err)
 	}
-	claimed := false
-	if !overwrite {
-		f, err := os.OpenFile(final, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
-		if errors.Is(err, os.ErrExist) {
-			return nil, nil, fmt.Errorf("%w: %s", ErrExists, final)
-		}
-		if err != nil {
-			return nil, nil, fmt.Errorf("failed to create %s: %w", final, err)
-		}
-		_ = f.Close()
-		claimed = true
-	}
-	file, err := os.OpenFile(part, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600)
-	if err != nil {
-		if claimed {
-			_ = os.Remove(final)
-		}
-		return nil, nil, fmt.Errorf("failed to create %s: %w", part, err)
-	}
-	finished := false
-	finish := func(ok bool) error {
-		if finished {
-			return nil
-		}
-		finished = true
-		syncErr := file.Sync()
-		closeErr := file.Close()
-		if ok && syncErr == nil && closeErr == nil {
-			if err := os.Rename(part, final); err == nil {
-				return nil
-			} else {
-				syncErr = err
-			}
-		}
-		_ = os.Remove(part)
-		if claimed {
-			_ = os.Remove(final)
-		}
-		return errors.Join(syncErr, closeErr)
-	}
-	return file, finish, nil
-}
-
-// fullPath is path cleaned, refused where it is not a full one: a relative path would be the app's working
-// directory's, which the customer never chose.
-func fullPath(path string) (string, error) {
-	if path == "" || !filepath.IsAbs(path) {
-		return "", fmt.Errorf("%w: the file must be named by its full path, not %q", ErrInvalid, path)
-	}
-	return filepath.Clean(path), nil
+	return err
 }
 
 // serverFileName is a file's name in the server's dump directory, with ext where it has no extension: a base name
