@@ -31,4 +31,6 @@ message BackendActivity {
   google.protobuf.Timestamp backend_start_time = 15;
   google.protobuf.Timestamp query_start_time = 16;
   google.protobuf.Timestamp state_change_time = 17;
+  // blocked_by are the sessions whose locks this one waits for, by pid: Oracle's SID.
+  repeated int64 blocked_by = 18;
 }

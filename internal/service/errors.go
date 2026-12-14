@@ -8,6 +8,7 @@ import (
 
 	"connectrpc.com/connect/v2"
 	"connectrpc.com/connect/v2/connectproto"
+	"google.golang.org/protobuf/proto"
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
 	"github.com/MicahParks/dbselect/internal/config"
@@ -26,9 +27,12 @@ func errUnsupported(what string) *connect.Error {
 // rpcError maps a query failure to an RPC error, attaching the database's own details for the client to render.
 func rpcError(db engine.DB, err error) *connect.Error {
 	var cerr *connect.Error
+	var writes *engine.WritesNeedConfirming
 	switch {
 	case errors.As(err, &cerr):
 		return cerr
+	case errors.As(err, &writes):
+		return writesError(writes)
 	case errors.Is(err, engine.ErrRelationNotFound), errors.Is(err, engine.ErrSequenceNotFound):
 		return connect.NewError(connect.CodeNotFound, err.Error())
 	case errors.Is(err, engine.ErrNoRowKey), errors.Is(err, engine.ErrInsertOnly), errors.Is(err, engine.ErrCycle), errors.Is(err, engine.ErrSessionChanged):
@@ -46,6 +50,24 @@ func rpcError(db engine.DB, err error) *connect.Error {
 		return refusedError(qe)
 	}
 	return connect.NewError(connect.CodeUnavailable, err.Error())
+}
+
+// writesError refuses a run on a connection that confirms writes, with the statements that may write for the
+// client to show before it asks again.
+func writesError(w *engine.WritesNeedConfirming) *connect.Error {
+	cerr := connect.NewError(connect.CodeFailedPrecondition, w.Error())
+	var stmts []*dbselectv1.StatementText
+	for _, s := range w.Statements {
+		stmts = append(stmts, dbselectv1.StatementText_builder{
+			Offset: proto.Uint32(uint32(s.Offset)),
+			Length: proto.Uint32(uint32(s.Length)),
+			Sql:    proto.String(s.SQL),
+		}.Build())
+	}
+	if detail, derr := connectproto.NewErrorDetail(dbselectv1.WritesNeedConfirming_builder{Statements: stmts}.Build()); derr == nil {
+		cerr = cerr.WithDetail(detail)
+	}
+	return cerr
 }
 
 // refusedError carries a database's own refusal to the client, which renders its code, detail, and position.

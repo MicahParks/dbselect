@@ -84,6 +84,8 @@ message ResultDone {
   uint32 result = 2;
   uint64 row_count = 3;
   bool truncated = 4;
+  // row_count_capped is StatementDone's, for a result set another follows.
+  bool row_count_capped = 5;
 }
 
 message StatementDone {
@@ -129,11 +131,41 @@ message PlanNode {
   double actual_rows = 8;
   double actual_millis = 9;
   double loops = 10;
+  // parallel is how many processes ran the node at once, the leader included; actual_millis is one process's.
+  uint32 parallel = 11;
+  // measures are the node's numbers with units: its own where the engine counts its children's in.
+  repeated PlanMeasure measures = 12;
+  repeated PlanWarning warnings = 13;
 }
 
 message PlanProperty {
   string name = 1;
   string value = 2;
+}
+
+// PlanMeasure is one number of a node: value its own, total with its children's where the engine reports that.
+message PlanMeasure {
+  string name = 1;
+  double value = 2;
+  PlanUnit unit = 3;
+  double total = 4;
+}
+
+enum PlanUnit {
+  PLAN_UNIT_UNSPECIFIED = 0;
+  PLAN_UNIT_BYTES = 1;
+  PLAN_UNIT_COUNT = 2;
+  PLAN_UNIT_MILLIS = 3;
+}
+
+enum PlanWarning {
+  PLAN_WARNING_UNSPECIFIED = 0;
+  // PLAN_WARNING_SPILL is a sort, hash, or aggregate that wrote to disk.
+  PLAN_WARNING_SPILL = 1;
+  // PLAN_WARNING_DISK_READ is a node whose own reads mostly missed the cache.
+  PLAN_WARNING_DISK_READ = 2;
+  // PLAN_WARNING_MISESTIMATE is actual rows ten times or more off the estimate, a LIMIT's cut excepted.
+  PLAN_WARNING_MISESTIMATE = 3;
 }
 
 message StatementFailed {

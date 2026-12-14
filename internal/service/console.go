@@ -30,7 +30,7 @@ func (s *Service) ExecuteQuery(ctx context.Context, req *dbselectv1.ExecuteQuery
 	if limit := s.store.Config().MaxQueryRows; maxRows <= 0 || maxRows > limit {
 		maxRows = limit
 	}
-	p := engine.ExecParams{QueryID: req.GetQueryId(), SQL: req.GetSql(), MaxRows: maxRows, Explain: req.GetExplain()}
+	p := engine.ExecParams{QueryID: req.GetQueryId(), SQL: req.GetSql(), MaxRows: maxRows, Explain: req.GetExplain(), CountAll: req.GetCountAll()}
 	if req.HasCursor() {
 		cursor := int(req.GetCursor())
 		p.Cursor = &cursor

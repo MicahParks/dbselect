@@ -153,6 +153,29 @@ type ExecParams struct {
 	Explain dbselectv1.ExplainMode
 	// Cursor runs only the statement at this character offset of SQL, or the one before it.
 	Cursor *int
+	// CountAll reads every row of a result to count it. Unset, a result of a statement that only reads may stop
+	// at MaxRows.
+	CountAll bool
+	// ConfirmWrites refuses, with *WritesNeedConfirming and before any statement runs, a run of statements that
+	// may write.
+	ConfirmWrites bool
+	// MayWrite tells a statement that may write, in the engine's language. Nil is the SQL syntax's MayWrite where
+	// Statements splits by one, and else every statement a write.
+	MayWrite func(sql string) bool
+}
+
+// Writes reports a statement that may write, by MayWrite.
+func (p ExecParams) Writes(sql string) bool {
+	return p.MayWrite == nil || p.MayWrite(sql)
+}
+
+// WritesNeedConfirming refuses a run on a connection that confirms writes: its statements that may write.
+type WritesNeedConfirming struct {
+	Statements []sqlsplit.Statement
+}
+
+func (e *WritesNeedConfirming) Error() string {
+	return "this connection confirms writes, and these statements may write: confirm them to run"
 }
 
 // Statements divides SQL into what a run executes, by the engine's syntax.
@@ -161,11 +184,15 @@ func (p ExecParams) Statements(syntax sqlsplit.Syntax) ([]sqlsplit.Statement, er
 	if err != nil {
 		return nil, err
 	}
+	if p.MayWrite == nil {
+		p.MayWrite = func(sql string) bool { return MayWrite(sql, syntax) }
+	}
 	return p.Pick(stmts)
 }
 
 // Pick is what a run executes of SQL's statements, divided by an engine's own splitter: the one at Cursor where it
-// is set. None is ErrEmptyQuery, and more than one where ReadOnly or Single asks for one is ErrManyStatements.
+// is set. None is ErrEmptyQuery, more than one where ReadOnly or Single asks for one is ErrManyStatements, and one
+// that may write where ConfirmWrites is set is *WritesNeedConfirming.
 func (p ExecParams) Pick(stmts []sqlsplit.Statement) ([]sqlsplit.Statement, error) {
 	if len(stmts) == 0 {
 		return nil, ErrEmptyQuery
@@ -175,6 +202,17 @@ func (p ExecParams) Pick(stmts []sqlsplit.Statement) ([]sqlsplit.Statement, erro
 	}
 	if (p.ReadOnly || p.Single) && len(stmts) > 1 {
 		return nil, ErrManyStatements
+	}
+	if p.ConfirmWrites {
+		var writes []sqlsplit.Statement
+		for _, s := range stmts {
+			if p.Writes(s.SQL) {
+				writes = append(writes, s)
+			}
+		}
+		if len(writes) > 0 {
+			return nil, &WritesNeedConfirming{Statements: writes}
+		}
 	}
 	return stmts, nil
 }

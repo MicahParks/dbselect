@@ -108,6 +108,9 @@ const (
 	// DbSelectServiceExecuteQueryProcedure is the procedure name of the DbSelectService's ExecuteQuery
 	// RPC.
 	DbSelectServiceExecuteQueryProcedure = "/dbselect.v1.DbSelectService/ExecuteQuery"
+	// DbSelectServiceExportQueryProcedure is the procedure name of the DbSelectService's ExportQuery
+	// RPC.
+	DbSelectServiceExportQueryProcedure = "/dbselect.v1.DbSelectService/ExportQuery"
 	// DbSelectServiceCancelQueryProcedure is the procedure name of the DbSelectService's CancelQuery
 	// RPC.
 	DbSelectServiceCancelQueryProcedure = "/dbselect.v1.DbSelectService/CancelQuery"
@@ -357,6 +360,13 @@ var (
 			Procedure:  DbSelectServiceExecuteQueryProcedure,
 		}
 	})
+	dbSelectServiceExportQuerySpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeServer,
+			Schema:     v1.File_dbselect_v1_dbselect_service_proto.Services().ByName("DbSelectService").Methods().ByName("ExportQuery"),
+			Procedure:  DbSelectServiceExportQueryProcedure,
+		}
+	})
 	dbSelectServiceCancelQuerySpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -476,6 +486,8 @@ type DbSelectServiceClient interface {
 	CancelToolRun(context.Context, *v1.CancelToolRunRequest) (*v1.CancelToolRunResponse, error)
 	// ExecuteQuery runs SQL on a query tab's console, which holds what a run leaves open for the tab's next run.
 	ExecuteQuery(context.Context, *v1.ExecuteQueryRequest) (DbSelectServiceExecuteQueryClientStream, error)
+	// ExportQuery streams one statement's every row to a file on this machine; CancelQuery stops it.
+	ExportQuery(context.Context, *v1.ExportQueryRequest) (DbSelectServiceExportQueryClientStream, error)
 	CancelQuery(context.Context, *v1.CancelQueryRequest) (*v1.CancelQueryResponse, error)
 	ListConsoles(context.Context, *v1.ListConsolesRequest) (*v1.ListConsolesResponse, error)
 	CommitTransaction(context.Context, *v1.CommitTransactionRequest) (*v1.CommitTransactionResponse, error)
@@ -561,6 +573,27 @@ func (s DbSelectServiceExecuteQueryClientStream) Close() error {
 	return s.stream.Close()
 }
 
+// DbSelectServiceExportQueryClientStream is the client stream for the DbSelectService's ExportQuery
+// RPC.
+type DbSelectServiceExportQueryClientStream struct {
+	stream connect.ClientStream
+}
+
+// Receive returns the next response message from the server.
+func (s DbSelectServiceExportQueryClientStream) Receive() (*v1.ExportQueryResponse, error) {
+	var res v1.ExportQueryResponse
+	if err := s.stream.Receive(&res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+// Close releases the stream's resources. It is idempotent and is typically deferred to clean up a
+// stream abandoned before io.EOF.
+func (s DbSelectServiceExportQueryClientStream) Close() error {
+	return s.stream.Close()
+}
+
 // DbSelectServiceHandler is an implementation of the dbselect.v1.DbSelectService service.
 type DbSelectServiceHandler interface {
 	// GetSession lists the session's open connections.
@@ -615,6 +648,8 @@ type DbSelectServiceHandler interface {
 	CancelToolRun(context.Context, *v1.CancelToolRunRequest) (*v1.CancelToolRunResponse, error)
 	// ExecuteQuery runs SQL on a query tab's console, which holds what a run leaves open for the tab's next run.
 	ExecuteQuery(context.Context, *v1.ExecuteQueryRequest, DbSelectServiceExecuteQueryServerStream) error
+	// ExportQuery streams one statement's every row to a file on this machine; CancelQuery stops it.
+	ExportQuery(context.Context, *v1.ExportQueryRequest, DbSelectServiceExportQueryServerStream) error
 	CancelQuery(context.Context, *v1.CancelQueryRequest) (*v1.CancelQueryResponse, error)
 	ListConsoles(context.Context, *v1.ListConsolesRequest) (*v1.ListConsolesResponse, error)
 	CommitTransaction(context.Context, *v1.CommitTransactionRequest) (*v1.CommitTransactionResponse, error)
@@ -667,6 +702,7 @@ func RegisterDbSelectServiceHandler(server *connect.Server, svc DbSelectServiceH
 		connect.Method{Spec: dbSelectServiceRestoreDatabaseSpec(), Handler: adapter.restoreDatabase},
 		connect.Method{Spec: dbSelectServiceCancelToolRunSpec(), Handler: adapter.cancelToolRun},
 		connect.Method{Spec: dbSelectServiceExecuteQuerySpec(), Handler: adapter.executeQuery},
+		connect.Method{Spec: dbSelectServiceExportQuerySpec(), Handler: adapter.exportQuery},
 		connect.Method{Spec: dbSelectServiceCancelQuerySpec(), Handler: adapter.cancelQuery},
 		connect.Method{Spec: dbSelectServiceListConsolesSpec(), Handler: adapter.listConsoles},
 		connect.Method{Spec: dbSelectServiceCommitTransactionSpec(), Handler: adapter.commitTransaction},
@@ -724,6 +760,22 @@ func (s DbSelectServiceExecuteQueryServerStream) SendHeaders() error {
 
 // Send sends a response message to the client.
 func (s DbSelectServiceExecuteQueryServerStream) Send(res *v1.ExecuteQueryResponse) error {
+	return s.stream.Send(res)
+}
+
+// DbSelectServiceExportQueryServerStream is the server stream for the DbSelectService's ExportQuery
+// RPC.
+type DbSelectServiceExportQueryServerStream struct {
+	stream connect.ServerStream
+}
+
+// SendHeaders flushes the response headers without a message. The first Send does this implicitly.
+func (s DbSelectServiceExportQueryServerStream) SendHeaders() error {
+	return s.stream.SendHeaders()
+}
+
+// Send sends a response message to the client.
+func (s DbSelectServiceExportQueryServerStream) Send(res *v1.ExportQueryResponse) error {
 	return s.stream.Send(res)
 }
 
@@ -852,6 +904,10 @@ func (UnimplementedDbSelectServiceHandler) CancelToolRun(context.Context, *v1.Ca
 
 func (UnimplementedDbSelectServiceHandler) ExecuteQuery(context.Context, *v1.ExecuteQueryRequest, DbSelectServiceExecuteQueryServerStream) error {
 	return connect.NewError(connect.CodeUnimplemented, "dbselect.v1.DbSelectService.ExecuteQuery is not implemented")
+}
+
+func (UnimplementedDbSelectServiceHandler) ExportQuery(context.Context, *v1.ExportQueryRequest, DbSelectServiceExportQueryServerStream) error {
+	return connect.NewError(connect.CodeUnimplemented, "dbselect.v1.DbSelectService.ExportQuery is not implemented")
 }
 
 func (UnimplementedDbSelectServiceHandler) CancelQuery(context.Context, *v1.CancelQueryRequest) (*v1.CancelQueryResponse, error) {
@@ -1140,6 +1196,14 @@ func (c *dbSelectServiceClient) ExecuteQuery(ctx context.Context, req *v1.Execut
 		return DbSelectServiceExecuteQueryClientStream{}, err
 	}
 	return DbSelectServiceExecuteQueryClientStream{stream: stream}, nil
+}
+
+func (c *dbSelectServiceClient) ExportQuery(ctx context.Context, req *v1.ExportQueryRequest) (DbSelectServiceExportQueryClientStream, error) {
+	stream, err := c.client.CallServerStream(ctx, dbSelectServiceExportQuerySpec(), req)
+	if err != nil {
+		return DbSelectServiceExportQueryClientStream{}, err
+	}
+	return DbSelectServiceExportQueryClientStream{stream: stream}, nil
 }
 
 func (c *dbSelectServiceClient) CancelQuery(ctx context.Context, req *v1.CancelQueryRequest) (*v1.CancelQueryResponse, error) {
@@ -1574,6 +1638,14 @@ func (h dbSelectServiceHandler) executeQuery(ctx context.Context, _ connect.Spec
 		return err
 	}
 	return h.svc.ExecuteQuery(ctx, &req, DbSelectServiceExecuteQueryServerStream{stream: stream})
+}
+
+func (h dbSelectServiceHandler) exportQuery(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ExportQueryRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	return h.svc.ExportQuery(ctx, &req, DbSelectServiceExportQueryServerStream{stream: stream})
 }
 
 func (h dbSelectServiceHandler) cancelQuery(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {

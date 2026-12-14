@@ -256,6 +256,10 @@ message SavedConnection {
   // engine is the fields' engine, or the one the url's scheme names; set, it is a url's engine where its scheme
   // names none, as an http:// or https:// one: the connect screen's choice.
   Engine engine = 11;
+  // color marks every window of the connection: "#rrggbb", empty for none.
+  string color = 12;
+  // confirm_writes asks before anything that may write runs on the connection.
+  bool confirm_writes = 13;
 }
 
 // McpLogin is a username and its password, kept as an entry's password is, in a keyring item of its own.
@@ -443,6 +447,9 @@ message Connection {
   // one_change_a_commit is an engine whose commit holds no transaction: CommitChanges takes one change a request.
   bool one_change_a_commit = 14;
   repeated Capability capabilities = 15;
+  // color and confirm_writes are the saved connection's, or the Connect once request's.
+  string color = 16;
+  bool confirm_writes = 17;
 }
 
 // Database is one of the server's databases.

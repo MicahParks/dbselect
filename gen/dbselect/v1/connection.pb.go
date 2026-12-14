@@ -2037,6 +2037,8 @@ type SavedConnection struct {
 	xxx_hidden_ReadOnly        bool                     `protobuf:"varint,9,opt,name=read_only,json=readOnly"`
 	xxx_hidden_McpLogin        *McpLogin                `protobuf:"bytes,10,opt,name=mcp_login,json=mcpLogin"`
 	xxx_hidden_Engine          Engine                   `protobuf:"varint,11,opt,name=engine,enum=dbselect.v1.Engine"`
+	xxx_hidden_Color           *string                  `protobuf:"bytes,12,opt,name=color"`
+	xxx_hidden_ConfirmWrites   bool                     `protobuf:"varint,13,opt,name=confirm_writes,json=confirmWrites"`
 	XXX_raceDetectHookData     protoimpl.RaceDetectHookData
 	XXX_presence               [1]uint32
 	unknownFields              protoimpl.UnknownFields
@@ -2158,9 +2160,26 @@ func (x *SavedConnection) GetEngine() Engine {
 	return Engine_ENGINE_UNSPECIFIED
 }
 
+func (x *SavedConnection) GetColor() string {
+	if x != nil {
+		if x.xxx_hidden_Color != nil {
+			return *x.xxx_hidden_Color
+		}
+		return ""
+	}
+	return ""
+}
+
+func (x *SavedConnection) GetConfirmWrites() bool {
+	if x != nil {
+		return x.xxx_hidden_ConfirmWrites
+	}
+	return false
+}
+
 func (x *SavedConnection) SetName(v string) {
 	x.xxx_hidden_Name = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 10)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 12)
 }
 
 func (x *SavedConnection) SetFields(v *ConnectionFields) {
@@ -2177,12 +2196,12 @@ func (x *SavedConnection) SetUrl(v string) {
 
 func (x *SavedConnection) SetMcpAccess(v McpAccess) {
 	x.xxx_hidden_McpAccess = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 10)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 12)
 }
 
 func (x *SavedConnection) SetPasswordStore(v PasswordStore) {
 	x.xxx_hidden_PasswordStore = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 10)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 12)
 }
 
 func (x *SavedConnection) SetPasswordCommand(v []string) {
@@ -2195,12 +2214,12 @@ func (x *SavedConnection) SetSsh(v *SshTunnel) {
 
 func (x *SavedConnection) SetPooler(v bool) {
 	x.xxx_hidden_Pooler = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 6, 10)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 6, 12)
 }
 
 func (x *SavedConnection) SetReadOnly(v bool) {
 	x.xxx_hidden_ReadOnly = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 7, 10)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 7, 12)
 }
 
 func (x *SavedConnection) SetMcpLogin(v *McpLogin) {
@@ -2209,7 +2228,17 @@ func (x *SavedConnection) SetMcpLogin(v *McpLogin) {
 
 func (x *SavedConnection) SetEngine(v Engine) {
 	x.xxx_hidden_Engine = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 9, 10)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 9, 12)
+}
+
+func (x *SavedConnection) SetColor(v string) {
+	x.xxx_hidden_Color = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 10, 12)
+}
+
+func (x *SavedConnection) SetConfirmWrites(v bool) {
+	x.xxx_hidden_ConfirmWrites = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 11, 12)
 }
 
 func (x *SavedConnection) HasName() bool {
@@ -2291,6 +2320,20 @@ func (x *SavedConnection) HasEngine() bool {
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 9)
 }
 
+func (x *SavedConnection) HasColor() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 10)
+}
+
+func (x *SavedConnection) HasConfirmWrites() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 11)
+}
+
 func (x *SavedConnection) ClearName() {
 	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
 	x.xxx_hidden_Name = nil
@@ -2345,6 +2388,16 @@ func (x *SavedConnection) ClearEngine() {
 	x.xxx_hidden_Engine = Engine_ENGINE_UNSPECIFIED
 }
 
+func (x *SavedConnection) ClearColor() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 10)
+	x.xxx_hidden_Color = nil
+}
+
+func (x *SavedConnection) ClearConfirmWrites() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 11)
+	x.xxx_hidden_ConfirmWrites = false
+}
+
 const SavedConnection_Source_not_set_case case_SavedConnection_Source = 0
 const SavedConnection_Fields_case case_SavedConnection_Source = 2
 const SavedConnection_Url_case case_SavedConnection_Source = 3
@@ -2392,6 +2445,10 @@ type SavedConnection_builder struct {
 	// engine is the fields' engine, or the one the url's scheme names; set, it is a url's engine where its scheme
 	// names none, as an http:// or https:// one: the connect screen's choice.
 	Engine *Engine
+	// color marks every window of the connection: "#rrggbb", empty for none.
+	Color *string
+	// confirm_writes asks before anything that may write runs on the connection.
+	ConfirmWrites *bool
 }
 
 func (b0 SavedConnection_builder) Build() *SavedConnection {
@@ -2399,7 +2456,7 @@ func (b0 SavedConnection_builder) Build() *SavedConnection {
 	b, x := &b0, m0
 	_, _ = b, x
 	if b.Name != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 10)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 12)
 		x.xxx_hidden_Name = b.Name
 	}
 	if b.Fields != nil {
@@ -2409,27 +2466,35 @@ func (b0 SavedConnection_builder) Build() *SavedConnection {
 		x.xxx_hidden_Source = &savedConnection_Url{*b.Url}
 	}
 	if b.McpAccess != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 10)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 12)
 		x.xxx_hidden_McpAccess = *b.McpAccess
 	}
 	if b.PasswordStore != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 10)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 12)
 		x.xxx_hidden_PasswordStore = *b.PasswordStore
 	}
 	x.xxx_hidden_PasswordCommand = b.PasswordCommand
 	x.xxx_hidden_Ssh = b.Ssh
 	if b.Pooler != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 6, 10)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 6, 12)
 		x.xxx_hidden_Pooler = *b.Pooler
 	}
 	if b.ReadOnly != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 7, 10)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 7, 12)
 		x.xxx_hidden_ReadOnly = *b.ReadOnly
 	}
 	x.xxx_hidden_McpLogin = b.McpLogin
 	if b.Engine != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 9, 10)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 9, 12)
 		x.xxx_hidden_Engine = *b.Engine
+	}
+	if b.Color != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 10, 12)
+		x.xxx_hidden_Color = b.Color
+	}
+	if b.ConfirmWrites != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 11, 12)
+		x.xxx_hidden_ConfirmWrites = *b.ConfirmWrites
 	}
 	return m0
 }
@@ -4884,6 +4949,8 @@ type Connection struct {
 	xxx_hidden_Privileged       bool                   `protobuf:"varint,13,opt,name=privileged"`
 	xxx_hidden_OneChangeACommit bool                   `protobuf:"varint,14,opt,name=one_change_a_commit,json=oneChangeACommit"`
 	xxx_hidden_Capabilities     []Capability           `protobuf:"varint,15,rep,packed,name=capabilities,enum=dbselect.v1.Capability"`
+	xxx_hidden_Color            *string                `protobuf:"bytes,16,opt,name=color"`
+	xxx_hidden_ConfirmWrites    bool                   `protobuf:"varint,17,opt,name=confirm_writes,json=confirmWrites"`
 	XXX_raceDetectHookData      protoimpl.RaceDetectHookData
 	XXX_presence                [1]uint32
 	unknownFields               protoimpl.UnknownFields
@@ -5049,78 +5116,105 @@ func (x *Connection) GetCapabilities() []Capability {
 	return nil
 }
 
+func (x *Connection) GetColor() string {
+	if x != nil {
+		if x.xxx_hidden_Color != nil {
+			return *x.xxx_hidden_Color
+		}
+		return ""
+	}
+	return ""
+}
+
+func (x *Connection) GetConfirmWrites() bool {
+	if x != nil {
+		return x.xxx_hidden_ConfirmWrites
+	}
+	return false
+}
+
 func (x *Connection) SetId(v string) {
 	x.xxx_hidden_Id = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 15)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 17)
 }
 
 func (x *Connection) SetSavedName(v string) {
 	x.xxx_hidden_SavedName = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 15)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 17)
 }
 
 func (x *Connection) SetEngine(v Engine) {
 	x.xxx_hidden_Engine = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 15)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 17)
 }
 
 func (x *Connection) SetHost(v string) {
 	x.xxx_hidden_Host = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 15)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 17)
 }
 
 func (x *Connection) SetPort(v uint32) {
 	x.xxx_hidden_Port = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 15)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 17)
 }
 
 func (x *Connection) SetFile(v string) {
 	x.xxx_hidden_File = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 15)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 17)
 }
 
 func (x *Connection) SetDatabase(v string) {
 	x.xxx_hidden_Database = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 6, 15)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 6, 17)
 }
 
 func (x *Connection) SetUsername(v string) {
 	x.xxx_hidden_Username = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 7, 15)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 7, 17)
 }
 
 func (x *Connection) SetSshHost(v string) {
 	x.xxx_hidden_SshHost = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 8, 15)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 8, 17)
 }
 
 func (x *Connection) SetReadOnly(v bool) {
 	x.xxx_hidden_ReadOnly = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 9, 15)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 9, 17)
 }
 
 func (x *Connection) SetServerVersion(v string) {
 	x.xxx_hidden_ServerVersion = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 10, 15)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 10, 17)
 }
 
 func (x *Connection) SetDefaultSchema(v string) {
 	x.xxx_hidden_DefaultSchema = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 11, 15)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 11, 17)
 }
 
 func (x *Connection) SetPrivileged(v bool) {
 	x.xxx_hidden_Privileged = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 12, 15)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 12, 17)
 }
 
 func (x *Connection) SetOneChangeACommit(v bool) {
 	x.xxx_hidden_OneChangeACommit = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 13, 15)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 13, 17)
 }
 
 func (x *Connection) SetCapabilities(v []Capability) {
 	x.xxx_hidden_Capabilities = v
+}
+
+func (x *Connection) SetColor(v string) {
+	x.xxx_hidden_Color = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 15, 17)
+}
+
+func (x *Connection) SetConfirmWrites(v bool) {
+	x.xxx_hidden_ConfirmWrites = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 16, 17)
 }
 
 func (x *Connection) HasId() bool {
@@ -5221,6 +5315,20 @@ func (x *Connection) HasOneChangeACommit() bool {
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 13)
 }
 
+func (x *Connection) HasColor() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 15)
+}
+
+func (x *Connection) HasConfirmWrites() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 16)
+}
+
 func (x *Connection) ClearId() {
 	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
 	x.xxx_hidden_Id = nil
@@ -5291,6 +5399,16 @@ func (x *Connection) ClearOneChangeACommit() {
 	x.xxx_hidden_OneChangeACommit = false
 }
 
+func (x *Connection) ClearColor() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 15)
+	x.xxx_hidden_Color = nil
+}
+
+func (x *Connection) ClearConfirmWrites() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 16)
+	x.xxx_hidden_ConfirmWrites = false
+}
+
 type Connection_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
@@ -5315,6 +5433,9 @@ type Connection_builder struct {
 	// one_change_a_commit is an engine whose commit holds no transaction: CommitChanges takes one change a request.
 	OneChangeACommit *bool
 	Capabilities     []Capability
+	// color and confirm_writes are the saved connection's, or the Connect once request's.
+	Color         *string
+	ConfirmWrites *bool
 }
 
 func (b0 Connection_builder) Build() *Connection {
@@ -5322,62 +5443,70 @@ func (b0 Connection_builder) Build() *Connection {
 	b, x := &b0, m0
 	_, _ = b, x
 	if b.Id != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 15)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 17)
 		x.xxx_hidden_Id = b.Id
 	}
 	if b.SavedName != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 15)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 17)
 		x.xxx_hidden_SavedName = b.SavedName
 	}
 	if b.Engine != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 15)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 17)
 		x.xxx_hidden_Engine = *b.Engine
 	}
 	if b.Host != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 15)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 17)
 		x.xxx_hidden_Host = b.Host
 	}
 	if b.Port != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 15)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 17)
 		x.xxx_hidden_Port = *b.Port
 	}
 	if b.File != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 15)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 17)
 		x.xxx_hidden_File = b.File
 	}
 	if b.Database != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 6, 15)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 6, 17)
 		x.xxx_hidden_Database = b.Database
 	}
 	if b.Username != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 7, 15)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 7, 17)
 		x.xxx_hidden_Username = b.Username
 	}
 	if b.SshHost != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 8, 15)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 8, 17)
 		x.xxx_hidden_SshHost = b.SshHost
 	}
 	if b.ReadOnly != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 9, 15)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 9, 17)
 		x.xxx_hidden_ReadOnly = *b.ReadOnly
 	}
 	if b.ServerVersion != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 10, 15)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 10, 17)
 		x.xxx_hidden_ServerVersion = b.ServerVersion
 	}
 	if b.DefaultSchema != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 11, 15)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 11, 17)
 		x.xxx_hidden_DefaultSchema = b.DefaultSchema
 	}
 	if b.Privileged != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 12, 15)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 12, 17)
 		x.xxx_hidden_Privileged = *b.Privileged
 	}
 	if b.OneChangeACommit != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 13, 15)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 13, 17)
 		x.xxx_hidden_OneChangeACommit = *b.OneChangeACommit
 	}
 	x.xxx_hidden_Capabilities = b.Capabilities
+	if b.Color != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 15, 17)
+		x.xxx_hidden_Color = b.Color
+	}
+	if b.ConfirmWrites != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 16, 17)
+		x.xxx_hidden_ConfirmWrites = *b.ConfirmWrites
+	}
 	return m0
 }
 
@@ -5645,7 +5774,7 @@ const file_dbselect_v1_connection_proto_rawDesc = "" +
 	"\x05label\x18\x02 \x01(\tR\x05label\x12!\n" +
 	"\fdefault_port\x18\x03 \x01(\rR\vdefaultPort\x12\x19\n" +
 	"\btls_port\x18\x04 \x01(\rR\atlsPort\x12\x1a\n" +
-	"\bkerberos\x18\x05 \x01(\bR\bkerberos\"\xe1\x03\n" +
+	"\bkerberos\x18\x05 \x01(\bR\bkerberos\"\x9e\x04\n" +
 	"\x0fSavedConnection\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x127\n" +
 	"\x06fields\x18\x02 \x01(\v2\x1d.dbselect.v1.ConnectionFieldsH\x00R\x06fields\x12\x12\n" +
@@ -5659,7 +5788,9 @@ const file_dbselect_v1_connection_proto_rawDesc = "" +
 	"\tread_only\x18\t \x01(\bR\breadOnly\x122\n" +
 	"\tmcp_login\x18\n" +
 	" \x01(\v2\x15.dbselect.v1.McpLoginR\bmcpLogin\x12+\n" +
-	"\x06engine\x18\v \x01(\x0e2\x13.dbselect.v1.EngineR\x06engineB\b\n" +
+	"\x06engine\x18\v \x01(\x0e2\x13.dbselect.v1.EngineR\x06engine\x12\x14\n" +
+	"\x05color\x18\f \x01(\tR\x05color\x12%\n" +
+	"\x0econfirm_writes\x18\r \x01(\bR\rconfirmWritesB\b\n" +
 	"\x06source\"\xb0\x01\n" +
 	"\bMcpLogin\x12\x1a\n" +
 	"\busername\x18\x01 \x01(\tR\busername\x12\x1a\n" +
@@ -5733,7 +5864,7 @@ const file_dbselect_v1_connection_proto_rawDesc = "" +
 	"\x10password_command\x18\x03 \x03(\tR\x0fpasswordCommand\"N\n" +
 	"\vCloneSource\x12#\n" +
 	"\rconnection_id\x18\x01 \x01(\tR\fconnectionId\x12\x1a\n" +
-	"\bdatabase\x18\x02 \x01(\tR\bdatabase\"\xee\x03\n" +
+	"\bdatabase\x18\x02 \x01(\tR\bdatabase\"\xab\x04\n" +
 	"\n" +
 	"Connection\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +
@@ -5754,7 +5885,9 @@ const file_dbselect_v1_connection_proto_rawDesc = "" +
 	"privileged\x18\r \x01(\bR\n" +
 	"privileged\x12-\n" +
 	"\x13one_change_a_commit\x18\x0e \x01(\bR\x10oneChangeACommit\x12;\n" +
-	"\fcapabilities\x18\x0f \x03(\x0e2\x17.dbselect.v1.CapabilityR\fcapabilities\"\x9a\x01\n" +
+	"\fcapabilities\x18\x0f \x03(\x0e2\x17.dbselect.v1.CapabilityR\fcapabilities\x12\x14\n" +
+	"\x05color\x18\x10 \x01(\tR\x05color\x12%\n" +
+	"\x0econfirm_writes\x18\x11 \x01(\bR\rconfirmWrites\"\x9a\x01\n" +
 	"\bDatabase\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
 	"\x05owner\x18\x02 \x01(\tR\x05owner\x12\x18\n" +

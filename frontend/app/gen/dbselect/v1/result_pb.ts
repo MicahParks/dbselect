@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file dbselect/v1/result.proto.
  */
 export const file_dbselect_v1_result: GenFile = /*@__PURE__*/
-  fileDesc("ChhkYnNlbGVjdC92MS9yZXN1bHQucHJvdG8SC2Ric2VsZWN0LnYxIlwKDFJlc3VsdENvbHVtbhIMCgRuYW1lGAEgASgJEhEKCWRhdGFfdHlwZRgCIAEoCRIrCghjYXRlZ29yeRgDIAEoDjIZLmRic2VsZWN0LnYxLlR5cGVDYXRlZ29yeSI1CgRDZWxsEgwKBHRleHQYASABKAkSDwoHaXNfbnVsbBgCIAEoCBIOCgZhYnNlbnQYAyABKAgiJwoDUm93EiAKBWNlbGxzGAEgAygLMhEuZGJzZWxlY3QudjEuQ2VsbCJXCglSZXN1bHRTZXQSKgoHY29sdW1ucxgBIAMoCzIZLmRic2VsZWN0LnYxLlJlc3VsdENvbHVtbhIeCgRyb3dzGAIgAygLMhAuZGJzZWxlY3QudjEuUm93Iq4BCgpRdWVyeUVycm9yEg8KB21lc3NhZ2UYASABKAkSDAoEY29kZRgCIAEoCRIQCghzZXZlcml0eRgDIAEoCRIOCgZkZXRhaWwYBCABKAkSDAoEaGludBgFIAEoCRIQCghwb3NpdGlvbhgGIAEoDRINCgV3aGVyZRgHIAEoCRILCgNyb3cYCCABKAQSDwoHYXBwbGllZBgJIAEoDRISCgpyZWZlcmVuY2VkGAogASgIIkEKEFN0YXRlbWVudFN0YXJ0ZWQSDQoFaW5kZXgYASABKA0SDgoGb2Zmc2V0GAIgASgNEg4KBmxlbmd0aBgDIAEoDSJaCg1SZXN1bHRDb2x1bW5zEg0KBWluZGV4GAEgASgNEg4KBnJlc3VsdBgCIAEoDRIqCgdjb2x1bW5zGAMgAygLMhkuZGJzZWxlY3QudjEuUmVzdWx0Q29sdW1uIkkKCFJvd0JhdGNoEg0KBWluZGV4GAEgASgNEg4KBnJlc3VsdBgCIAEoDRIeCgRyb3dzGAMgAygLMhAuZGJzZWxlY3QudjEuUm93IlEKClJlc3VsdERvbmUSDQoFaW5kZXgYASABKA0SDgoGcmVzdWx0GAIgASgNEhEKCXJvd19jb3VudBgDIAEoBBIRCgl0cnVuY2F0ZWQYBCABKAgixAEKDVN0YXRlbWVudERvbmUSDQoFaW5kZXgYASABKA0SEwoLY29tbWFuZF90YWcYAiABKAkSHwoEcGxhbhgDIAEoCzIRLmRic2VsZWN0LnYxLlBsYW4SFQoNcm93c19hZmZlY3RlZBgEIAEoBBIRCglyb3dfY291bnQYBSABKAQSEQoJdHJ1bmNhdGVkGAYgASgIEhgKEHJvd19jb3VudF9jYXBwZWQYByABKAgSFwoPZHVyYXRpb25fbWlsbGlzGAggASgEImsKBFBsYW4SIwoEcm9vdBgBIAEoCzIVLmRic2VsZWN0LnYxLlBsYW5Ob2RlEgsKA3JhdxgCIAEoCRIXCg9wbGFubmluZ19taWxsaXMYAyABKAESGAoQZXhlY3V0aW9uX21pbGxpcxgEIAEoASL4AQoIUGxhbk5vZGUSEQoJb3BlcmF0aW9uGAEgASgJEhAKCHJlbGF0aW9uGAIgASgJEg4KBmRldGFpbBgDIAEoCRItCgpwcm9wZXJ0aWVzGAQgAygLMhkuZGJzZWxlY3QudjEuUGxhblByb3BlcnR5EicKCGNoaWxkcmVuGAUgAygLMhUuZGJzZWxlY3QudjEuUGxhbk5vZGUSFgoOZXN0aW1hdGVkX3Jvd3MYBiABKAESDAoEY29zdBgHIAEoARITCgthY3R1YWxfcm93cxgIIAEoARIVCg1hY3R1YWxfbWlsbGlzGAkgASgBEg0KBWxvb3BzGAogASgBIisKDFBsYW5Qcm9wZXJ0eRIMCgRuYW1lGAEgASgJEg0KBXZhbHVlGAIgASgJIkgKD1N0YXRlbWVudEZhaWxlZBINCgVpbmRleBgBIAEoDRImCgVlcnJvchgCIAEoCzIXLmRic2VsZWN0LnYxLlF1ZXJ5RXJyb3IihAEKCVF1ZXJ5RG9uZRIRCgljYW5jZWxsZWQYASABKAgSMgoLdHJhbnNhY3Rpb24YAiABKA4yHS5kYnNlbGVjdC52MS5UcmFuc2FjdGlvblN0YXRlEhcKD3N0YXRlbWVudF9jb3VudBgDIAEoDRIXCg9kdXJhdGlvbl9taWxsaXMYBCABKAQiLQoHU29ydEtleRIOCgZjb2x1bW4YASABKAkSEgoKZGVzY2VuZGluZxgCIAEoCCLSAQoMQ29sdW1uRmlsdGVyEg4KBmNvbHVtbhgBIAEoCRISCghjb250YWlucxgCIAEoCUgAEhAKBmVxdWFscxgDIAEoCUgAEjAKDG51bWJlcl9yYW5nZRgEIAEoCzIYLmRic2VsZWN0LnYxLk51bWJlclJhbmdlSAASLAoKZGF0ZV9yYW5nZRgFIAEoCzIWLmRic2VsZWN0LnYxLkRhdGVSYW5nZUgAEiMKAmluGAYgASgLMhUuZGJzZWxlY3QudjEuVmFsdWVTZXRIAEIHCgVtYXRjaCInCgtOdW1iZXJSYW5nZRILCgNtaW4YASABKAkSCwoDbWF4GAIgASgJIiUKCURhdGVSYW5nZRIMCgRmcm9tGAEgASgJEgoKAnRvGAIgASgJIjAKCFZhbHVlU2V0Eg4KBnZhbHVlcxgBIAMoCRIUCgxpbmNsdWRlX251bGwYAiABKAgiKAoIUm93Q291bnQSDQoFdmFsdWUYASABKAQSDQoFZXhhY3QYAiABKAgiQAoNRGlzdGluY3RWYWx1ZRIgCgV2YWx1ZRgBIAEoCzIRLmRic2VsZWN0LnYxLkNlbGwSDQoFY291bnQYAiABKAQiKgoGUm93S2V5EiAKBWNlbGxzGAEgAygLMhEuZGJzZWxlY3QudjEuQ2VsbCI+CgpDZWxsQ2hhbmdlEg4KBmNvbHVtbhgBIAEoCRIgCgV2YWx1ZRgCIAEoCzIRLmRic2VsZWN0LnYxLkNlbGwiVwoJUm93VXBkYXRlEiAKA2tleRgBIAEoCzITLmRic2VsZWN0LnYxLlJvd0tleRIoCgdjaGFuZ2VzGAIgAygLMhcuZGJzZWxlY3QudjEuQ2VsbENoYW5nZSKcAQoNRGVwZW5kZW50Um93cxIOCgZzY2hlbWEYASABKAkSDAoEbmFtZRgCIAEoCRISCgpjb25zdHJhaW50GAMgASgJEhIKCnZpYV9zY2hlbWEYBCABKAkSEAoIdmlhX25hbWUYBSABKAkSEQoJb25fZGVsZXRlGAYgASgJEg0KBWRlcHRoGAcgASgNEhEKCXJvd19jb3VudBgIIAEoBCIxCgZOZXdSb3cSJwoGdmFsdWVzGAEgAygLMhcuZGJzZWxlY3QudjEuQ2VsbENoYW5nZSqnAgoMVHlwZUNhdGVnb3J5Eh0KGVRZUEVfQ0FURUdPUllfVU5TUEVDSUZJRUQQABIWChJUWVBFX0NBVEVHT1JZX1RFWFQQARIYChRUWVBFX0NBVEVHT1JZX05VTUJFUhACEhYKElRZUEVfQ0FURUdPUllfQk9PTBADEhoKFlRZUEVfQ0FURUdPUllfREFURVRJTUUQBBIWChJUWVBFX0NBVEVHT1JZX0pTT04QBRIYChRUWVBFX0NBVEVHT1JZX0JJTkFSWRAGEhcKE1RZUEVfQ0FURUdPUllfQVJSQVkQBxIWChJUWVBFX0NBVEVHT1JZX1VVSUQQCBIWChJUWVBFX0NBVEVHT1JZX0VOVU0QCRIXChNUWVBFX0NBVEVHT1JZX09USEVSEAoqiwEKEFRyYW5zYWN0aW9uU3RhdGUSIQodVFJBTlNBQ1RJT05fU1RBVEVfVU5TUEVDSUZJRUQQABIaChZUUkFOU0FDVElPTl9TVEFURV9OT05FEAESGgoWVFJBTlNBQ1RJT05fU1RBVEVfT1BFThACEhwKGFRSQU5TQUNUSU9OX1NUQVRFX0ZBSUxFRBADYghlZGl0aW9uc3DpBw");
+  fileDesc("ChhkYnNlbGVjdC92MS9yZXN1bHQucHJvdG8SC2Ric2VsZWN0LnYxIlwKDFJlc3VsdENvbHVtbhIMCgRuYW1lGAEgASgJEhEKCWRhdGFfdHlwZRgCIAEoCRIrCghjYXRlZ29yeRgDIAEoDjIZLmRic2VsZWN0LnYxLlR5cGVDYXRlZ29yeSI1CgRDZWxsEgwKBHRleHQYASABKAkSDwoHaXNfbnVsbBgCIAEoCBIOCgZhYnNlbnQYAyABKAgiJwoDUm93EiAKBWNlbGxzGAEgAygLMhEuZGJzZWxlY3QudjEuQ2VsbCJXCglSZXN1bHRTZXQSKgoHY29sdW1ucxgBIAMoCzIZLmRic2VsZWN0LnYxLlJlc3VsdENvbHVtbhIeCgRyb3dzGAIgAygLMhAuZGJzZWxlY3QudjEuUm93Iq4BCgpRdWVyeUVycm9yEg8KB21lc3NhZ2UYASABKAkSDAoEY29kZRgCIAEoCRIQCghzZXZlcml0eRgDIAEoCRIOCgZkZXRhaWwYBCABKAkSDAoEaGludBgFIAEoCRIQCghwb3NpdGlvbhgGIAEoDRINCgV3aGVyZRgHIAEoCRILCgNyb3cYCCABKAQSDwoHYXBwbGllZBgJIAEoDRISCgpyZWZlcmVuY2VkGAogASgIIkEKEFN0YXRlbWVudFN0YXJ0ZWQSDQoFaW5kZXgYASABKA0SDgoGb2Zmc2V0GAIgASgNEg4KBmxlbmd0aBgDIAEoDSJaCg1SZXN1bHRDb2x1bW5zEg0KBWluZGV4GAEgASgNEg4KBnJlc3VsdBgCIAEoDRIqCgdjb2x1bW5zGAMgAygLMhkuZGJzZWxlY3QudjEuUmVzdWx0Q29sdW1uIkkKCFJvd0JhdGNoEg0KBWluZGV4GAEgASgNEg4KBnJlc3VsdBgCIAEoDRIeCgRyb3dzGAMgAygLMhAuZGJzZWxlY3QudjEuUm93ImsKClJlc3VsdERvbmUSDQoFaW5kZXgYASABKA0SDgoGcmVzdWx0GAIgASgNEhEKCXJvd19jb3VudBgDIAEoBBIRCgl0cnVuY2F0ZWQYBCABKAgSGAoQcm93X2NvdW50X2NhcHBlZBgFIAEoCCLEAQoNU3RhdGVtZW50RG9uZRINCgVpbmRleBgBIAEoDRITCgtjb21tYW5kX3RhZxgCIAEoCRIfCgRwbGFuGAMgASgLMhEuZGJzZWxlY3QudjEuUGxhbhIVCg1yb3dzX2FmZmVjdGVkGAQgASgEEhEKCXJvd19jb3VudBgFIAEoBBIRCgl0cnVuY2F0ZWQYBiABKAgSGAoQcm93X2NvdW50X2NhcHBlZBgHIAEoCBIXCg9kdXJhdGlvbl9taWxsaXMYCCABKAQiawoEUGxhbhIjCgRyb290GAEgASgLMhUuZGJzZWxlY3QudjEuUGxhbk5vZGUSCwoDcmF3GAIgASgJEhcKD3BsYW5uaW5nX21pbGxpcxgDIAEoARIYChBleGVjdXRpb25fbWlsbGlzGAQgASgBIuICCghQbGFuTm9kZRIRCglvcGVyYXRpb24YASABKAkSEAoIcmVsYXRpb24YAiABKAkSDgoGZGV0YWlsGAMgASgJEi0KCnByb3BlcnRpZXMYBCADKAsyGS5kYnNlbGVjdC52MS5QbGFuUHJvcGVydHkSJwoIY2hpbGRyZW4YBSADKAsyFS5kYnNlbGVjdC52MS5QbGFuTm9kZRIWCg5lc3RpbWF0ZWRfcm93cxgGIAEoARIMCgRjb3N0GAcgASgBEhMKC2FjdHVhbF9yb3dzGAggASgBEhUKDWFjdHVhbF9taWxsaXMYCSABKAESDQoFbG9vcHMYCiABKAESEAoIcGFyYWxsZWwYCyABKA0SKgoIbWVhc3VyZXMYDCADKAsyGC5kYnNlbGVjdC52MS5QbGFuTWVhc3VyZRIqCgh3YXJuaW5ncxgNIAMoDjIYLmRic2VsZWN0LnYxLlBsYW5XYXJuaW5nIisKDFBsYW5Qcm9wZXJ0eRIMCgRuYW1lGAEgASgJEg0KBXZhbHVlGAIgASgJIl4KC1BsYW5NZWFzdXJlEgwKBG5hbWUYASABKAkSDQoFdmFsdWUYAiABKAESIwoEdW5pdBgDIAEoDjIVLmRic2VsZWN0LnYxLlBsYW5Vbml0Eg0KBXRvdGFsGAQgASgBIkgKD1N0YXRlbWVudEZhaWxlZBINCgVpbmRleBgBIAEoDRImCgVlcnJvchgCIAEoCzIXLmRic2VsZWN0LnYxLlF1ZXJ5RXJyb3IihAEKCVF1ZXJ5RG9uZRIRCgljYW5jZWxsZWQYASABKAgSMgoLdHJhbnNhY3Rpb24YAiABKA4yHS5kYnNlbGVjdC52MS5UcmFuc2FjdGlvblN0YXRlEhcKD3N0YXRlbWVudF9jb3VudBgDIAEoDRIXCg9kdXJhdGlvbl9taWxsaXMYBCABKAQiLQoHU29ydEtleRIOCgZjb2x1bW4YASABKAkSEgoKZGVzY2VuZGluZxgCIAEoCCLSAQoMQ29sdW1uRmlsdGVyEg4KBmNvbHVtbhgBIAEoCRISCghjb250YWlucxgCIAEoCUgAEhAKBmVxdWFscxgDIAEoCUgAEjAKDG51bWJlcl9yYW5nZRgEIAEoCzIYLmRic2VsZWN0LnYxLk51bWJlclJhbmdlSAASLAoKZGF0ZV9yYW5nZRgFIAEoCzIWLmRic2VsZWN0LnYxLkRhdGVSYW5nZUgAEiMKAmluGAYgASgLMhUuZGJzZWxlY3QudjEuVmFsdWVTZXRIAEIHCgVtYXRjaCInCgtOdW1iZXJSYW5nZRILCgNtaW4YASABKAkSCwoDbWF4GAIgASgJIiUKCURhdGVSYW5nZRIMCgRmcm9tGAEgASgJEgoKAnRvGAIgASgJIjAKCFZhbHVlU2V0Eg4KBnZhbHVlcxgBIAMoCRIUCgxpbmNsdWRlX251bGwYAiABKAgiKAoIUm93Q291bnQSDQoFdmFsdWUYASABKAQSDQoFZXhhY3QYAiABKAgiQAoNRGlzdGluY3RWYWx1ZRIgCgV2YWx1ZRgBIAEoCzIRLmRic2VsZWN0LnYxLkNlbGwSDQoFY291bnQYAiABKAQiKgoGUm93S2V5EiAKBWNlbGxzGAEgAygLMhEuZGJzZWxlY3QudjEuQ2VsbCI+CgpDZWxsQ2hhbmdlEg4KBmNvbHVtbhgBIAEoCRIgCgV2YWx1ZRgCIAEoCzIRLmRic2VsZWN0LnYxLkNlbGwiVwoJUm93VXBkYXRlEiAKA2tleRgBIAEoCzITLmRic2VsZWN0LnYxLlJvd0tleRIoCgdjaGFuZ2VzGAIgAygLMhcuZGJzZWxlY3QudjEuQ2VsbENoYW5nZSKcAQoNRGVwZW5kZW50Um93cxIOCgZzY2hlbWEYASABKAkSDAoEbmFtZRgCIAEoCRISCgpjb25zdHJhaW50GAMgASgJEhIKCnZpYV9zY2hlbWEYBCABKAkSEAoIdmlhX25hbWUYBSABKAkSEQoJb25fZGVsZXRlGAYgASgJEg0KBWRlcHRoGAcgASgNEhEKCXJvd19jb3VudBgIIAEoBCIxCgZOZXdSb3cSJwoGdmFsdWVzGAEgAygLMhcuZGJzZWxlY3QudjEuQ2VsbENoYW5nZSqnAgoMVHlwZUNhdGVnb3J5Eh0KGVRZUEVfQ0FURUdPUllfVU5TUEVDSUZJRUQQABIWChJUWVBFX0NBVEVHT1JZX1RFWFQQARIYChRUWVBFX0NBVEVHT1JZX05VTUJFUhACEhYKElRZUEVfQ0FURUdPUllfQk9PTBADEhoKFlRZUEVfQ0FURUdPUllfREFURVRJTUUQBBIWChJUWVBFX0NBVEVHT1JZX0pTT04QBRIYChRUWVBFX0NBVEVHT1JZX0JJTkFSWRAGEhcKE1RZUEVfQ0FURUdPUllfQVJSQVkQBxIWChJUWVBFX0NBVEVHT1JZX1VVSUQQCBIWChJUWVBFX0NBVEVHT1JZX0VOVU0QCRIXChNUWVBFX0NBVEVHT1JZX09USEVSEAoqZQoIUGxhblVuaXQSGQoVUExBTl9VTklUX1VOU1BFQ0lGSUVEEAASEwoPUExBTl9VTklUX0JZVEVTEAESEwoPUExBTl9VTklUX0NPVU5UEAISFAoQUExBTl9VTklUX01JTExJUxADKn0KC1BsYW5XYXJuaW5nEhwKGFBMQU5fV0FSTklOR19VTlNQRUNJRklFRBAAEhYKElBMQU5fV0FSTklOR19TUElMTBABEhoKFlBMQU5fV0FSTklOR19ESVNLX1JFQUQQAhIcChhQTEFOX1dBUk5JTkdfTUlTRVNUSU1BVEUQAyqLAQoQVHJhbnNhY3Rpb25TdGF0ZRIhCh1UUkFOU0FDVElPTl9TVEFURV9VTlNQRUNJRklFRBAAEhoKFlRSQU5TQUNUSU9OX1NUQVRFX05PTkUQARIaChZUUkFOU0FDVElPTl9TVEFURV9PUEVOEAISHAoYVFJBTlNBQ1RJT05fU1RBVEVfRkFJTEVEEANiCGVkaXRpb25zcOkH");
 
 /**
  * @generated from message dbselect.v1.ResultColumn
@@ -292,6 +292,13 @@ export type ResultDone = Message<"dbselect.v1.ResultDone"> & {
    * @generated from field: bool truncated = 4;
    */
   truncated: boolean;
+
+  /**
+   * row_count_capped is StatementDone's, for a result set another follows.
+   *
+   * @generated from field: bool row_count_capped = 5;
+   */
+  rowCountCapped: boolean;
 };
 
 /**
@@ -464,6 +471,25 @@ export type PlanNode = Message<"dbselect.v1.PlanNode"> & {
    * @generated from field: double loops = 10;
    */
   loops: number;
+
+  /**
+   * parallel is how many processes ran the node at once, the leader included; actual_millis is one process's.
+   *
+   * @generated from field: uint32 parallel = 11;
+   */
+  parallel: number;
+
+  /**
+   * measures are the node's numbers with units: its own where the engine counts its children's in.
+   *
+   * @generated from field: repeated dbselect.v1.PlanMeasure measures = 12;
+   */
+  measures: PlanMeasure[];
+
+  /**
+   * @generated from field: repeated dbselect.v1.PlanWarning warnings = 13;
+   */
+  warnings: PlanWarning[];
 };
 
 /**
@@ -496,6 +522,40 @@ export const PlanPropertySchema: GenMessage<PlanProperty> = /*@__PURE__*/
   messageDesc(file_dbselect_v1_result, 12);
 
 /**
+ * PlanMeasure is one number of a node: value its own, total with its children's where the engine reports that.
+ *
+ * @generated from message dbselect.v1.PlanMeasure
+ */
+export type PlanMeasure = Message<"dbselect.v1.PlanMeasure"> & {
+  /**
+   * @generated from field: string name = 1;
+   */
+  name: string;
+
+  /**
+   * @generated from field: double value = 2;
+   */
+  value: number;
+
+  /**
+   * @generated from field: dbselect.v1.PlanUnit unit = 3;
+   */
+  unit: PlanUnit;
+
+  /**
+   * @generated from field: double total = 4;
+   */
+  total: number;
+};
+
+/**
+ * Describes the message dbselect.v1.PlanMeasure.
+ * Use `create(PlanMeasureSchema)` to create a new message.
+ */
+export const PlanMeasureSchema: GenMessage<PlanMeasure> = /*@__PURE__*/
+  messageDesc(file_dbselect_v1_result, 13);
+
+/**
  * @generated from message dbselect.v1.StatementFailed
  */
 export type StatementFailed = Message<"dbselect.v1.StatementFailed"> & {
@@ -515,7 +575,7 @@ export type StatementFailed = Message<"dbselect.v1.StatementFailed"> & {
  * Use `create(StatementFailedSchema)` to create a new message.
  */
 export const StatementFailedSchema: GenMessage<StatementFailed> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_result, 13);
+  messageDesc(file_dbselect_v1_result, 14);
 
 /**
  * @generated from message dbselect.v1.QueryDone
@@ -549,7 +609,7 @@ export type QueryDone = Message<"dbselect.v1.QueryDone"> & {
  * Use `create(QueryDoneSchema)` to create a new message.
  */
 export const QueryDoneSchema: GenMessage<QueryDone> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_result, 14);
+  messageDesc(file_dbselect_v1_result, 15);
 
 /**
  * @generated from message dbselect.v1.SortKey
@@ -571,7 +631,7 @@ export type SortKey = Message<"dbselect.v1.SortKey"> & {
  * Use `create(SortKeySchema)` to create a new message.
  */
 export const SortKeySchema: GenMessage<SortKey> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_result, 15);
+  messageDesc(file_dbselect_v1_result, 16);
 
 /**
  * @generated from message dbselect.v1.ColumnFilter
@@ -623,7 +683,7 @@ export type ColumnFilter = Message<"dbselect.v1.ColumnFilter"> & {
  * Use `create(ColumnFilterSchema)` to create a new message.
  */
 export const ColumnFilterSchema: GenMessage<ColumnFilter> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_result, 16);
+  messageDesc(file_dbselect_v1_result, 17);
 
 /**
  * NumberRange and DateRange bound a filter by the engine's literals in text form; an empty bound is open.
@@ -647,7 +707,7 @@ export type NumberRange = Message<"dbselect.v1.NumberRange"> & {
  * Use `create(NumberRangeSchema)` to create a new message.
  */
 export const NumberRangeSchema: GenMessage<NumberRange> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_result, 17);
+  messageDesc(file_dbselect_v1_result, 18);
 
 /**
  * @generated from message dbselect.v1.DateRange
@@ -669,7 +729,7 @@ export type DateRange = Message<"dbselect.v1.DateRange"> & {
  * Use `create(DateRangeSchema)` to create a new message.
  */
 export const DateRangeSchema: GenMessage<DateRange> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_result, 18);
+  messageDesc(file_dbselect_v1_result, 19);
 
 /**
  * @generated from message dbselect.v1.ValueSet
@@ -691,7 +751,7 @@ export type ValueSet = Message<"dbselect.v1.ValueSet"> & {
  * Use `create(ValueSetSchema)` to create a new message.
  */
 export const ValueSetSchema: GenMessage<ValueSet> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_result, 19);
+  messageDesc(file_dbselect_v1_result, 20);
 
 /**
  * @generated from message dbselect.v1.RowCount
@@ -713,7 +773,7 @@ export type RowCount = Message<"dbselect.v1.RowCount"> & {
  * Use `create(RowCountSchema)` to create a new message.
  */
 export const RowCountSchema: GenMessage<RowCount> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_result, 20);
+  messageDesc(file_dbselect_v1_result, 21);
 
 /**
  * @generated from message dbselect.v1.DistinctValue
@@ -735,7 +795,7 @@ export type DistinctValue = Message<"dbselect.v1.DistinctValue"> & {
  * Use `create(DistinctValueSchema)` to create a new message.
  */
 export const DistinctValueSchema: GenMessage<DistinctValue> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_result, 21);
+  messageDesc(file_dbselect_v1_result, 22);
 
 /**
  * RowKey holds the primary key cells in key column order.
@@ -754,7 +814,7 @@ export type RowKey = Message<"dbselect.v1.RowKey"> & {
  * Use `create(RowKeySchema)` to create a new message.
  */
 export const RowKeySchema: GenMessage<RowKey> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_result, 22);
+  messageDesc(file_dbselect_v1_result, 23);
 
 /**
  * @generated from message dbselect.v1.CellChange
@@ -776,7 +836,7 @@ export type CellChange = Message<"dbselect.v1.CellChange"> & {
  * Use `create(CellChangeSchema)` to create a new message.
  */
 export const CellChangeSchema: GenMessage<CellChange> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_result, 23);
+  messageDesc(file_dbselect_v1_result, 24);
 
 /**
  * @generated from message dbselect.v1.RowUpdate
@@ -798,7 +858,7 @@ export type RowUpdate = Message<"dbselect.v1.RowUpdate"> & {
  * Use `create(RowUpdateSchema)` to create a new message.
  */
 export const RowUpdateSchema: GenMessage<RowUpdate> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_result, 24);
+  messageDesc(file_dbselect_v1_result, 25);
 
 /**
  * DependentRows counts one table's rows a delete reaches through a foreign key; the target table is first, at depth
@@ -857,7 +917,7 @@ export type DependentRows = Message<"dbselect.v1.DependentRows"> & {
  * Use `create(DependentRowsSchema)` to create a new message.
  */
 export const DependentRowsSchema: GenMessage<DependentRows> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_result, 25);
+  messageDesc(file_dbselect_v1_result, 26);
 
 /**
  * NewRow lists only the columns to set; the rest take their defaults.
@@ -876,7 +936,7 @@ export type NewRow = Message<"dbselect.v1.NewRow"> & {
  * Use `create(NewRowSchema)` to create a new message.
  */
 export const NewRowSchema: GenMessage<NewRow> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_result, 26);
+  messageDesc(file_dbselect_v1_result, 27);
 
 /**
  * @generated from enum dbselect.v1.TypeCategory
@@ -945,6 +1005,74 @@ export const TypeCategorySchema: GenEnum<TypeCategory> = /*@__PURE__*/
   enumDesc(file_dbselect_v1_result, 0);
 
 /**
+ * @generated from enum dbselect.v1.PlanUnit
+ */
+export enum PlanUnit {
+  /**
+   * @generated from enum value: PLAN_UNIT_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: PLAN_UNIT_BYTES = 1;
+   */
+  BYTES = 1,
+
+  /**
+   * @generated from enum value: PLAN_UNIT_COUNT = 2;
+   */
+  COUNT = 2,
+
+  /**
+   * @generated from enum value: PLAN_UNIT_MILLIS = 3;
+   */
+  MILLIS = 3,
+}
+
+/**
+ * Describes the enum dbselect.v1.PlanUnit.
+ */
+export const PlanUnitSchema: GenEnum<PlanUnit> = /*@__PURE__*/
+  enumDesc(file_dbselect_v1_result, 1);
+
+/**
+ * @generated from enum dbselect.v1.PlanWarning
+ */
+export enum PlanWarning {
+  /**
+   * @generated from enum value: PLAN_WARNING_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * PLAN_WARNING_SPILL is a sort, hash, or aggregate that wrote to disk.
+   *
+   * @generated from enum value: PLAN_WARNING_SPILL = 1;
+   */
+  SPILL = 1,
+
+  /**
+   * PLAN_WARNING_DISK_READ is a node whose own reads mostly missed the cache.
+   *
+   * @generated from enum value: PLAN_WARNING_DISK_READ = 2;
+   */
+  DISK_READ = 2,
+
+  /**
+   * PLAN_WARNING_MISESTIMATE is actual rows ten times or more off the estimate, a LIMIT's cut excepted.
+   *
+   * @generated from enum value: PLAN_WARNING_MISESTIMATE = 3;
+   */
+  MISESTIMATE = 3,
+}
+
+/**
+ * Describes the enum dbselect.v1.PlanWarning.
+ */
+export const PlanWarningSchema: GenEnum<PlanWarning> = /*@__PURE__*/
+  enumDesc(file_dbselect_v1_result, 2);
+
+/**
  * TransactionState is the transaction on a console's connection, as the database last reported it.
  *
  * @generated from enum dbselect.v1.TransactionState
@@ -977,5 +1105,5 @@ export enum TransactionState {
  * Describes the enum dbselect.v1.TransactionState.
  */
 export const TransactionStateSchema: GenEnum<TransactionState> = /*@__PURE__*/
-  enumDesc(file_dbselect_v1_result, 1);
+  enumDesc(file_dbselect_v1_result, 3);
 

@@ -71,6 +71,8 @@ service DbSelectService {
   rpc CancelToolRun(CancelToolRunRequest) returns (CancelToolRunResponse);
   // ExecuteQuery runs SQL on a query tab's console, which holds what a run leaves open for the tab's next run.
   rpc ExecuteQuery(ExecuteQueryRequest) returns (stream ExecuteQueryResponse);
+  // ExportQuery streams one statement's every row to a file on this machine; CancelQuery stops it.
+  rpc ExportQuery(ExportQueryRequest) returns (stream ExportQueryResponse);
   rpc CancelQuery(CancelQueryRequest) returns (CancelQueryResponse);
   rpc ListConsoles(ListConsolesRequest) returns (ListConsolesResponse);
   rpc CommitTransaction(CommitTransactionRequest) returns (CommitTransactionResponse);
@@ -116,6 +118,9 @@ message ConnectRequest {
   // engine is a url's engine where its scheme names none, as an http:// or https:// one: the connect screen's
   // choice.
   Engine engine = 8;
+  // color and confirm_writes mark a url's or fields' connection as SavedConnection's do a saved one.
+  string color = 9;
+  bool confirm_writes = 10;
 }
 
 message ConnectResponse {
@@ -492,6 +497,70 @@ message ExecuteQueryRequest {
   ExplainMode explain = 6;
   // max_rows caps each result set's returned rows: zero is Settings.max_query_rows, which caps it too.
   uint32 max_rows = 7;
+  // count_all reads every row of each result set to count it. Unset, a statement that only reads stops at max_rows
+  // with row_count_capped; one that may write is read to its end.
+  bool count_all = 8;
+  // writes_confirmed runs statements that may write on a connection that confirms writes. Unset, such a run is
+  // refused whole with failed_precondition and a WritesNeedConfirming detail, and nothing runs.
+  bool writes_confirmed = 9;
+}
+
+// WritesNeedConfirming is a refusal's detail: each statement that may write, as the run would send it.
+message WritesNeedConfirming {
+  repeated StatementText statements = 1;
+}
+
+// StatementText is one statement of a request's sql: its code point offset and length, and its text.
+message StatementText {
+  uint32 offset = 1;
+  uint32 length = 2;
+  string sql = 3;
+}
+
+message ExportQueryRequest {
+  string connection_id = 1;
+  // query_id is chosen by the client so CancelQuery can stop the export.
+  string query_id = 2;
+  string sql = 3;
+  // cursor picks the statement at this code point offset, or the one before it; unset, sql is one statement.
+  uint32 cursor = 4;
+  // path is the file written, on the machine the app runs on.
+  string path = 5;
+  // overwrite replaces a file at path, which the OS save dialog has asked about.
+  bool overwrite = 6;
+  ExportFormat format = 7;
+  // table is what EXPORT_FORMAT_SQL's INSERTs name.
+  string table = 8;
+  // writes_confirmed is ExecuteQueryRequest's.
+  bool writes_confirmed = 9;
+}
+
+enum ExportFormat {
+  EXPORT_FORMAT_UNSPECIFIED = 0;
+  EXPORT_FORMAT_CSV = 1;
+  EXPORT_FORMAT_JSON = 2;
+  // EXPORT_FORMAT_SQL is the rows as INSERT statements.
+  EXPORT_FORMAT_SQL = 3;
+}
+
+message ExportQueryResponse {
+  oneof event {
+    ExportProgress progress = 1;
+    ExportDone done = 2;
+  }
+}
+
+// ExportProgress is sent at most every 250 ms while rows are written.
+message ExportProgress {
+  uint64 rows = 1;
+  uint64 bytes = 2;
+}
+
+message ExportDone {
+  uint64 rows = 1;
+  uint64 bytes = 2;
+  string path = 3;
+  uint64 duration_millis = 4;
 }
 
 message ExecuteQueryResponse {

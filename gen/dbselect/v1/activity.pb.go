@@ -42,6 +42,7 @@ type BackendActivity struct {
 	xxx_hidden_BackendStartTime *timestamppb.Timestamp `protobuf:"bytes,15,opt,name=backend_start_time,json=backendStartTime"`
 	xxx_hidden_QueryStartTime   *timestamppb.Timestamp `protobuf:"bytes,16,opt,name=query_start_time,json=queryStartTime"`
 	xxx_hidden_StateChangeTime  *timestamppb.Timestamp `protobuf:"bytes,17,opt,name=state_change_time,json=stateChangeTime"`
+	xxx_hidden_BlockedBy        []int64                `protobuf:"varint,18,rep,packed,name=blocked_by,json=blockedBy"`
 	XXX_raceDetectHookData      protoimpl.RaceDetectHookData
 	XXX_presence                [1]uint32
 	unknownFields               protoimpl.UnknownFields
@@ -222,74 +223,81 @@ func (x *BackendActivity) GetStateChangeTime() *timestamppb.Timestamp {
 	return nil
 }
 
+func (x *BackendActivity) GetBlockedBy() []int64 {
+	if x != nil {
+		return x.xxx_hidden_BlockedBy
+	}
+	return nil
+}
+
 func (x *BackendActivity) SetPid(v int64) {
 	x.xxx_hidden_Pid = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 17)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 18)
 }
 
 func (x *BackendActivity) SetSerial(v int64) {
 	x.xxx_hidden_Serial = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 17)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 18)
 }
 
 func (x *BackendActivity) SetQueryId(v string) {
 	x.xxx_hidden_QueryId = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 17)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 18)
 }
 
 func (x *BackendActivity) SetDatabase(v string) {
 	x.xxx_hidden_Database = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 17)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 18)
 }
 
 func (x *BackendActivity) SetUsername(v string) {
 	x.xxx_hidden_Username = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 17)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 18)
 }
 
 func (x *BackendActivity) SetApplicationName(v string) {
 	x.xxx_hidden_ApplicationName = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 17)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 18)
 }
 
 func (x *BackendActivity) SetClientAddress(v string) {
 	x.xxx_hidden_ClientAddress = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 6, 17)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 6, 18)
 }
 
 func (x *BackendActivity) SetBackendType(v string) {
 	x.xxx_hidden_BackendType = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 7, 17)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 7, 18)
 }
 
 func (x *BackendActivity) SetClient(v bool) {
 	x.xxx_hidden_Client = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 8, 17)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 8, 18)
 }
 
 func (x *BackendActivity) SetIsSelf(v bool) {
 	x.xxx_hidden_IsSelf = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 9, 17)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 9, 18)
 }
 
 func (x *BackendActivity) SetQuery(v string) {
 	x.xxx_hidden_Query = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 10, 17)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 10, 18)
 }
 
 func (x *BackendActivity) SetState(v string) {
 	x.xxx_hidden_State = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 11, 17)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 11, 18)
 }
 
 func (x *BackendActivity) SetWaitEventType(v string) {
 	x.xxx_hidden_WaitEventType = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 12, 17)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 12, 18)
 }
 
 func (x *BackendActivity) SetWaitEvent(v string) {
 	x.xxx_hidden_WaitEvent = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 13, 17)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 13, 18)
 }
 
 func (x *BackendActivity) SetBackendStartTime(v *timestamppb.Timestamp) {
@@ -302,6 +310,10 @@ func (x *BackendActivity) SetQueryStartTime(v *timestamppb.Timestamp) {
 
 func (x *BackendActivity) SetStateChangeTime(v *timestamppb.Timestamp) {
 	x.xxx_hidden_StateChangeTime = v
+}
+
+func (x *BackendActivity) SetBlockedBy(v []int64) {
+	x.xxx_hidden_BlockedBy = v
 }
 
 func (x *BackendActivity) HasPid() bool {
@@ -532,6 +544,8 @@ type BackendActivity_builder struct {
 	BackendStartTime *timestamppb.Timestamp
 	QueryStartTime   *timestamppb.Timestamp
 	StateChangeTime  *timestamppb.Timestamp
+	// blocked_by are the sessions whose locks this one waits for, by pid: Oracle's SID.
+	BlockedBy []int64
 }
 
 func (b0 BackendActivity_builder) Build() *BackendActivity {
@@ -539,64 +553,65 @@ func (b0 BackendActivity_builder) Build() *BackendActivity {
 	b, x := &b0, m0
 	_, _ = b, x
 	if b.Pid != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 17)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 18)
 		x.xxx_hidden_Pid = *b.Pid
 	}
 	if b.Serial != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 17)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 18)
 		x.xxx_hidden_Serial = *b.Serial
 	}
 	if b.QueryId != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 17)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 18)
 		x.xxx_hidden_QueryId = b.QueryId
 	}
 	if b.Database != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 17)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 18)
 		x.xxx_hidden_Database = b.Database
 	}
 	if b.Username != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 17)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 18)
 		x.xxx_hidden_Username = b.Username
 	}
 	if b.ApplicationName != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 17)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 18)
 		x.xxx_hidden_ApplicationName = b.ApplicationName
 	}
 	if b.ClientAddress != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 6, 17)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 6, 18)
 		x.xxx_hidden_ClientAddress = b.ClientAddress
 	}
 	if b.BackendType != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 7, 17)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 7, 18)
 		x.xxx_hidden_BackendType = b.BackendType
 	}
 	if b.Client != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 8, 17)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 8, 18)
 		x.xxx_hidden_Client = *b.Client
 	}
 	if b.IsSelf != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 9, 17)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 9, 18)
 		x.xxx_hidden_IsSelf = *b.IsSelf
 	}
 	if b.Query != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 10, 17)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 10, 18)
 		x.xxx_hidden_Query = b.Query
 	}
 	if b.State != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 11, 17)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 11, 18)
 		x.xxx_hidden_State = b.State
 	}
 	if b.WaitEventType != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 12, 17)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 12, 18)
 		x.xxx_hidden_WaitEventType = b.WaitEventType
 	}
 	if b.WaitEvent != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 13, 17)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 13, 18)
 		x.xxx_hidden_WaitEvent = b.WaitEvent
 	}
 	x.xxx_hidden_BackendStartTime = b.BackendStartTime
 	x.xxx_hidden_QueryStartTime = b.QueryStartTime
 	x.xxx_hidden_StateChangeTime = b.StateChangeTime
+	x.xxx_hidden_BlockedBy = b.BlockedBy
 	return m0
 }
 
@@ -604,7 +619,7 @@ var File_dbselect_v1_activity_proto protoreflect.FileDescriptor
 
 const file_dbselect_v1_activity_proto_rawDesc = "" +
 	"\n" +
-	"\x1adbselect/v1/activity.proto\x12\vdbselect.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\xff\x04\n" +
+	"\x1adbselect/v1/activity.proto\x12\vdbselect.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\x9e\x05\n" +
 	"\x0fBackendActivity\x12\x10\n" +
 	"\x03pid\x18\x01 \x01(\x03R\x03pid\x12\x16\n" +
 	"\x06serial\x18\x02 \x01(\x03R\x06serial\x12\x19\n" +
@@ -624,7 +639,9 @@ const file_dbselect_v1_activity_proto_rawDesc = "" +
 	"wait_event\x18\x0e \x01(\tR\twaitEvent\x12H\n" +
 	"\x12backend_start_time\x18\x0f \x01(\v2\x1a.google.protobuf.TimestampR\x10backendStartTime\x12D\n" +
 	"\x10query_start_time\x18\x10 \x01(\v2\x1a.google.protobuf.TimestampR\x0equeryStartTime\x12F\n" +
-	"\x11state_change_time\x18\x11 \x01(\v2\x1a.google.protobuf.TimestampR\x0fstateChangeTimeB\xa6\x01\n" +
+	"\x11state_change_time\x18\x11 \x01(\v2\x1a.google.protobuf.TimestampR\x0fstateChangeTime\x12\x1d\n" +
+	"\n" +
+	"blocked_by\x18\x12 \x03(\x03R\tblockedByB\xa6\x01\n" +
 	"\x0fcom.dbselect.v1B\rActivityProtoZ9github.com/MicahParks/dbselect/gen/dbselect/v1;dbselectv1\xa2\x02\x03DXX\xaa\x02\vDbselect.V1\xca\x02\vDbselect\\V1\xe2\x02\x17Dbselect\\V1\\GPBMetadata\xea\x02\fDbselect::V1b\beditionsp\xe9\a"
 
 var file_dbselect_v1_activity_proto_msgTypes = make([]protoimpl.MessageInfo, 1)
