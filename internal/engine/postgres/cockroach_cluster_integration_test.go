@@ -153,6 +153,8 @@ func TestCockroachCluster(t *testing.T) {
 					Sleep:     "SELECT pg_sleep(30)",
 					Cancelled: dbselectv1.TransactionState_TRANSACTION_STATE_FAILED,
 					ReadsWait: true,
+					Many:      manyRows,
+					Returning: "INSERT INTO crtest.nokey (v) SELECT 'console' FROM generate_series(1, 10) RETURNING v",
 				})
 				if tt.cancels != nil && tt.cancels.Load() == 0 {
 					t.Error("no cancel request went through the balancer")

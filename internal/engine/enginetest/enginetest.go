@@ -26,7 +26,22 @@ type Consoles struct {
 	// ReadsWait is an engine whose read of a row another transaction has written waits for that transaction to
 	// end, CockroachDB's serializable read: the suite sees the read wait where the others see no row.
 	ReadsWait bool
+	// Many is a statement that only reads, of more rows than a run of the suite keeps.
+	Many Reads
+	// Returning is a statement that writes ten rows to the table, each v = 'console', and returns them: empty
+	// where the engine's writes return no rows.
+	Returning string
 }
+
+// Reads is a statement that only reads.
+type Reads struct {
+	SQL string
+	// Rows is how many rows it returns: more than kept.
+	Rows uint64
+}
+
+// kept is how many rows of a statement a run of the suite keeps.
+const kept = 3
 
 const (
 	none   = dbselectv1.TransactionState_TRANSACTION_STATE_NONE
@@ -68,9 +83,64 @@ type txConsole interface {
 	engine.Transactor
 }
 
-// Console checks that a console holds a transaction exactly where its engine is Transactional, keeps what a run
-// leaves open for its next run and for no other connection, ends its transaction by commit, rollback, and close,
-// and survives a cancelled statement.
+// Stops checks that a console's statement that only reads ends at the rows its run keeps, its count capped
+// there, that it counts every row for a run that asks, and that the console runs on after either.
+func Stops(t *testing.T, db engine.DB, many Reads) {
+	console, err := db.Console(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer console.Close()
+	tests := []struct {
+		name     string
+		countAll bool
+	}{
+		{name: "stopped"},
+		{name: "counted", countAll: true},
+		{name: "stopped again"},
+	}
+	for _, tt := range tests {
+		rows, done := statement(t, console, engine.ExecParams{SQL: many.SQL, MaxRows: kept, CountAll: tt.countAll})
+		if console.Lost() {
+			t.Fatalf("%s: the console lost its connection", tt.name)
+		}
+		count, tagged := uint64(kept), false
+		if tt.countAll {
+			count, tagged = many.Rows, true
+		}
+		if rows != kept || done.GetRowCount() != count || !done.GetTruncated() || done.GetRowCountCapped() == tt.countAll || (done.GetCommandTag() != "") != tagged {
+			t.Errorf("%s: %d rows, done = %v", tt.name, rows, done)
+		}
+	}
+}
+
+// statement runs one statement on the console and returns how many rows it sent and how the statement ended. A
+// statement the database refuses fails the test.
+func statement(t *testing.T, console engine.Console, p engine.ExecParams) (rows int, done *dbselectv1.StatementDone) {
+	t.Helper()
+	err := console.Execute(t.Context(), p, func(e *dbselectv1.ExecuteQueryResponse) error {
+		switch {
+		case e.HasFailed():
+			t.Fatalf("%s: %v", p.SQL, e.GetFailed().GetError())
+		case e.HasRows():
+			rows += len(e.GetRows().GetRows())
+		case e.HasDone():
+			done = e.GetDone()
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if done == nil {
+		t.Fatalf("%s: the statement did not end", p.SQL)
+	}
+	return rows, done
+}
+
+// Console checks that a console's read ends at the rows its run keeps, that it holds a transaction exactly where
+// its engine is Transactional, keeps what a run leaves open for its next run and for no other connection, ends
+// its transaction by commit, rollback, and close, and survives a cancelled statement and a read that ended early.
 func Console(t *testing.T, c Consoles) {
 	ctx := t.Context()
 	table := c.Table
@@ -83,6 +153,9 @@ func Console(t *testing.T, c Consoles) {
 	if _, declared := c.DB.(engine.Transactional); holds != declared {
 		t.Fatalf("the engine is Transactional: %v; its console is a Transactor: %v", declared, holds)
 	}
+	t.Run("a read ends at the rows its run keeps", func(t *testing.T) {
+		Stops(t, c.DB, c.Many)
+	})
 	if !holds {
 		t.Skip("the engine holds no transaction")
 	}
@@ -200,6 +273,43 @@ func Console(t *testing.T, c Consoles) {
 		if n := count(t); n != 0 {
 			t.Errorf("%d rows after the rollback", n)
 		}
+	})
+
+	// committed ends the console's transaction and checks the rows it kept, which it then deletes.
+	committed := func(t *testing.T, console txConsole, want uint64) {
+		t.Helper()
+		if console.Lost() || console.Transaction() != open {
+			t.Fatalf("lost = %v, transaction = %s", console.Lost(), console.Transaction())
+		}
+		if err := console.Commit(ctx); err != nil || console.Transaction() != none {
+			t.Fatalf("commit: %v, %s", err, console.Transaction())
+		}
+		if n := count(t); n != want {
+			t.Errorf("%d rows after the commit, want %d", n, want)
+		}
+		Run(t, console, "DELETE FROM "+table+" WHERE v = 'console'")
+		if err := console.Commit(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	t.Run("a read that ended at the rows its run keeps leaves its transaction to commit", func(t *testing.T) {
+		console := begun(t)
+		if rows, done := statement(t, console, engine.ExecParams{SQL: c.Many.SQL, MaxRows: kept}); rows != kept || done.GetRowCount() != kept || !done.GetRowCountCapped() {
+			t.Fatalf("%d rows, done = %v", rows, done)
+		}
+		committed(t, console, 1)
+	})
+
+	t.Run("a write that returns more rows than its run keeps runs to its end", func(t *testing.T) {
+		if c.Returning == "" {
+			t.Skip("the engine's writes return no rows")
+		}
+		console := begun(t)
+		if rows, done := statement(t, console, engine.ExecParams{SQL: c.Returning, MaxRows: kept}); rows != kept || done.GetRowCount() != 10 || !done.GetTruncated() || done.GetRowCountCapped() {
+			t.Fatalf("%d rows, done = %v", rows, done)
+		}
+		committed(t, console, 11)
 	})
 
 	t.Run("commit and rollback with no transaction do nothing", func(t *testing.T) {

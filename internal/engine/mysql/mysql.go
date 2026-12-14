@@ -245,6 +245,7 @@ func (dr Driver) Open(ctx context.Context, p engine.Params) (engine.DB, error) {
 	d.Runner = sqldb.New(d.db, source, sqldb.Kit{
 		Dialect:     dialect,
 		Syntax:      sqlsplit.MySQL,
+		Drains:      true,
 		Column:      column,
 		ReadOnly:    readOnly(p.ReadOnly),
 		Affected:    affected,

@@ -59,7 +59,7 @@ func (r *Runner) runReadOnly(ctx context.Context, conn *sql.Conn, run *engine.Ru
 	if err != nil {
 		return r.failer(ctx, run, index, query, send)(err)
 	}
-	return r.runStatement(ctx, conn, run, index, query, p, send)
+	return r.runStatement(ctx, conn, run, index, query, p, true, send)
 }
 
 // Bracket is a Kit.ReadOnly of statements: begin before the query, end after it.
@@ -82,7 +82,9 @@ func Bracket(begin, end []string) func(context.Context, *sql.Conn) (func(context
 	}
 }
 
-func (r *Runner) runStatement(ctx context.Context, conn *sql.Conn, run *engine.Running, index uint32, query string, p engine.ExecParams, send engine.Send) error {
+// runStatement runs one statement and sends its result sets. held is a connection that may hold a transaction,
+// which Kit.CanStop is told.
+func (r *Runner) runStatement(ctx context.Context, conn *sql.Conn, run *engine.Running, index uint32, query string, p engine.ExecParams, held bool, send engine.Send) error {
 	if p.Explain != dbselectv1.ExplainMode_EXPLAIN_MODE_UNSPECIFIED {
 		return r.runExplain(ctx, conn, run, index, query, p, send)
 	}
@@ -96,7 +98,20 @@ func (r *Runner) runStatement(ctx context.Context, conn *sql.Conn, run *engine.R
 	if verb := Verb(query); slices.Contains(r.kit.ExecVerbs, verb) && (r.kit.Returns == nil || !r.kit.Returns(query)) {
 		return r.runExec(ctx, conn, index, query, verb, start, fail, send)
 	}
-	// stop ends the statement past its count limit: the engine stops it on the server and keeps the connection.
+	// limit ends the statement's read. p.CountLimit counts every result set's rows and stops the statement on the
+	// server. Without it a statement that only reads has each result set end at the rows a run keeps: its cursor is
+	// closed, or the statement stopped where the driver would read a cursor to its end to close it.
+	limit := stopAt{rows: p.WithSyntax(r.kit.Syntax).StopAt(query), each: p.CountLimit == 0}
+	if limit.each && limit.rows > 0 && r.kit.Drains && r.kit.CanStop != nil {
+		can, err := r.kit.CanStop(ctx, conn, query, held)
+		if err != nil {
+			return fail(err)
+		}
+		if !can {
+			limit.rows = 0
+		}
+	}
+	// stop ends the statement on the server and keeps the connection.
 	sctx, stop := context.WithCancel(ctx)
 	defer stop()
 	rows, err := conn.QueryContext(sctx, query)
@@ -105,11 +120,13 @@ func (r *Runner) runStatement(ctx context.Context, conn *sql.Conn, run *engine.R
 	}
 	defer rows.Close()
 	// total counts the rows of every result set, which the count limit and the tag take. ended is the last result
-	// set read to its end, which the next one's start or the statement's failure ends with a ResultDone, and the
-	// statement's StatementDone otherwise.
+	// set read to its end or passed at its limit, which the next one's start or the statement's failure ends with a
+	// ResultDone, and the statement's StatementDone otherwise. passed is a result set left at its limit: the
+	// statement's rows were not all counted, so it has no tag.
 	var total uint64
 	var sets uint32
 	var ended *resultCount
+	passed := false
 	endResult := func() error {
 		if ended == nil {
 			return nil
@@ -118,10 +135,11 @@ func (r *Runner) runStatement(ctx context.Context, conn *sql.Conn, run *engine.R
 		ended = nil
 		return send(dbselectv1.ExecuteQueryResponse_builder{
 			ResultDone: dbselectv1.ResultDone_builder{
-				Index:     proto.Uint32(index),
-				Result:    proto.Uint32(sets - 1),
-				RowCount:  proto.Uint64(count.rows),
-				Truncated: proto.Bool(count.truncated),
+				Index:          proto.Uint32(index),
+				Result:         proto.Uint32(sets - 1),
+				RowCount:       proto.Uint64(count.rows),
+				Truncated:      proto.Bool(count.truncated),
+				RowCountCapped: proto.Bool(count.capped),
 			}.Build(),
 		}.Build())
 	}
@@ -142,14 +160,17 @@ func (r *Runner) runStatement(ctx context.Context, conn *sql.Conn, run *engine.R
 			if err := endResult(); err != nil {
 				return err
 			}
-			count, capped, err := r.stream(rows, reader, index, sets, p, &total, fail, send)
+			count, err := r.stream(rows, reader, index, sets, p, limit, &total, fail, send)
 			if err != nil {
 				return err
 			}
 			sets++
-			if capped {
-				// The rows past the limit are not read: the statement is stopped where it is, and so has no tag.
-				stop()
+			// A cursor that closes without reading its rows is passed for the next result set, where there is one.
+			if count.capped && (!limit.each || r.kit.Drains || !rows.NextResultSet()) {
+				// The rows past the limit are not read: the statement ends where it is, and so has no tag.
+				if !limit.each || r.kit.Drains {
+					stop()
+				}
 				_ = rows.Close()
 				return send(dbselectv1.ExecuteQueryResponse_builder{
 					Done: dbselectv1.StatementDone_builder{
@@ -162,6 +183,10 @@ func (r *Runner) runStatement(ctx context.Context, conn *sql.Conn, run *engine.R
 				}.Build())
 			}
 			ended = &count
+			if count.capped {
+				passed = true
+				continue
+			}
 		}
 		if !rows.NextResultSet() {
 			break
@@ -193,32 +218,42 @@ func (r *Runner) runStatement(ctx context.Context, conn *sql.Conn, run *engine.R
 			tag = fmt.Sprintf("%s %d", verb, n)
 		}
 	}
-	return send(dbselectv1.ExecuteQueryResponse_builder{
-		Done: dbselectv1.StatementDone_builder{
-			Index:          proto.Uint32(index),
-			CommandTag:     proto.String(tag),
-			RowsAffected:   proto.Uint64(affected),
-			RowCount:       proto.Uint64(last.rows),
-			Truncated:      proto.Bool(last.truncated),
-			DurationMillis: proto.Uint64(uint64(time.Since(start).Milliseconds())),
-		}.Build(),
-	}.Build())
+	done := dbselectv1.StatementDone_builder{
+		Index:          proto.Uint32(index),
+		RowsAffected:   proto.Uint64(affected),
+		RowCount:       proto.Uint64(last.rows),
+		Truncated:      proto.Bool(last.truncated),
+		DurationMillis: proto.Uint64(uint64(time.Since(start).Milliseconds())),
+	}
+	if !passed {
+		done.CommandTag = proto.String(tag)
+	}
+	return send(dbselectv1.ExecuteQueryResponse_builder{Done: done.Build()}.Build())
 }
 
-// resultCount is a result set's end: every row it produced, and whether some of them were not sent.
+// resultCount is a result set's end: the rows it produced, whether some of them were not sent, and whether its
+// read ended at its limit, the rows past it neither read nor counted.
 type resultCount struct {
 	rows      uint64
 	truncated bool
+	capped    bool
+}
+
+// stopAt is where a statement's read ends: at rows, counted across its result sets or, with each, in each one.
+// No rows is no limit.
+type stopAt struct {
+	rows int
+	each bool
 }
 
 // stream sends one result set's columns and its rows, p.MaxRows of them. total counts the statement's rows across
-// its result sets; capped is the count limit reached, the rows past it not read.
-func (r *Runner) stream(rows *sql.Rows, reader *reader, index, result uint32, p engine.ExecParams, total *uint64, fail func(error) error, send engine.Send) (count resultCount, capped bool, err error) {
+// its result sets; a count that is capped reached limit, the rows past it not read.
+func (r *Runner) stream(rows *sql.Rows, reader *reader, index, result uint32, p engine.ExecParams, limit stopAt, total *uint64, fail func(error) error, send engine.Send) (count resultCount, err error) {
 	err = send(dbselectv1.ExecuteQueryResponse_builder{
 		Columns: dbselectv1.ResultColumns_builder{Index: proto.Uint32(index), Result: proto.Uint32(result), Columns: reader.columns}.Build(),
 	}.Build())
 	if err != nil {
-		return count, false, err
+		return count, err
 	}
 	var batch []*dbselectv1.Row
 	flush := func() error {
@@ -232,8 +267,13 @@ func (r *Runner) stream(rows *sql.Rows, reader *reader, index, result uint32, p 
 		return err
 	}
 	for rows.Next() {
-		if p.CountLimit > 0 && *total == uint64(p.CountLimit) {
-			return count, true, flush()
+		reached := *total
+		if limit.each {
+			reached = count.rows
+		}
+		if limit.rows > 0 && reached == uint64(limit.rows) {
+			count.truncated, count.capped = true, true
+			return count, flush()
 		}
 		*total++
 		count.rows++
@@ -243,22 +283,22 @@ func (r *Runner) stream(rows *sql.Rows, reader *reader, index, result uint32, p 
 		}
 		row, err := reader.row(rows)
 		if err != nil {
-			return count, false, fail(err)
+			return count, fail(err)
 		}
 		batch = append(batch, row)
 		if len(batch) == engine.RowBatchSize {
 			if err := flush(); err != nil {
-				return count, false, err
+				return count, err
 			}
 		}
 	}
 	if err := flush(); err != nil {
-		return count, false, err
+		return count, err
 	}
 	if err := rows.Err(); err != nil {
-		return count, false, fail(err)
+		return count, fail(err)
 	}
-	return count, false, nil
+	return count, nil
 }
 
 // runExec runs a statement that returns no rows through Exec, whose result counts the rows it changed.

@@ -348,7 +348,7 @@ export function RowsPanel({ relation, active }: { relation: RelationDetails; act
       col: cell.col,
       edit,
     });
-  const viewed = viewer?.rows[viewer.rowIndex];
+  const viewed = viewer?.rows.at(viewer.rowIndex);
   const reasonFor = (row: GridRow | undefined) =>
     row && rowState(row) === "inserted" ? insertReason : editReason;
   const viewerReason =
@@ -357,7 +357,7 @@ export function RowsPanel({ relation, active }: { relation: RelationDetails; act
       : reasonFor(viewed);
 
   const saveCell = (rowIndex: number, col: number, value: string | null | undefined) => {
-    const row = viewer?.rows[rowIndex];
+    const row = viewer?.rows.at(rowIndex);
     const column = relation.columns[col];
     if (!row || !column) {
       return;

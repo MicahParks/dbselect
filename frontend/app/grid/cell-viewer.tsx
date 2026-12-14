@@ -20,12 +20,12 @@ import { TypeCategory, type ResultColumn } from "~/gen/dbselect/v1/result_pb";
 import { own, selectedValue, typed } from "~/lib/events";
 import { formatCount } from "~/lib/text";
 import { CellMenuItems, useCellSelect, type CellActions } from "./cell-menu";
-import { cellAbsence, cellAbsent, cellText, rowState, type GridRow } from "./cells";
+import { cellAbsence, cellAbsent, cellText, rowState, type Rows } from "./cells";
 import { RowList } from "./row-list";
 
 export interface ViewerCell {
   columns: Pick<ResultColumn, "name" | "dataType" | "category">[];
-  rows: GridRow[];
+  rows: Rows;
   rowIndex: number;
   col: number;
   /** edit opens the viewer straight into editing. */
@@ -79,7 +79,7 @@ export function CellViewer({
   const [draftNull, setDraftNull] = useState(false);
 
   const column = cell?.columns[cell.col];
-  const row = cell?.rows[cell.rowIndex];
+  const row = cell?.rows.at(cell.rowIndex);
   const text = cell && row ? cellText(row, cell.col) : null;
   const absent = cell !== null && row !== undefined && cellAbsent(row, cell.col);
   const canEdit = edit !== undefined && edit.reason === "";

@@ -464,6 +464,8 @@ func testCockroach(t *testing.T, raw string) {
 			Sleep:     "SELECT pg_sleep(10)",
 			Cancelled: dbselectv1.TransactionState_TRANSACTION_STATE_FAILED,
 			ReadsWait: true,
+			Many:      manyRows,
+			Returning: "INSERT INTO crtest.nokey (v) SELECT 'console' FROM generate_series(1, 10) RETURNING v",
 		})
 	})
 

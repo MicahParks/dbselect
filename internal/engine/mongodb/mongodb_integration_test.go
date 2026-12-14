@@ -568,9 +568,20 @@ func testServer(t *testing.T, raw string, sharded bool) {
 		if len(ev.failed) != 1 || ev.failed[0].GetCode() != "DuplicateKey" && ev.failed[0].GetCode() != "11000" {
 			t.Errorf("a refused write: %v", ev.failed)
 		}
-		ev = run(t, console, engine.ExecParams{SQL: "db.suite_orders.find()", MaxRows: 2})
-		if len(ev.rows) != 2 || ev.done[0].GetRowCount() != 5 || !ev.done[0].GetTruncated() {
-			t.Errorf("max rows %d %v", len(ev.rows), ev.done)
+		for name, tt := range map[string]struct {
+			writes   bool
+			countAll bool
+			count    uint64
+			capped   bool
+		}{
+			"a read stops at the rows kept":         {count: 2, capped: true},
+			"a read counts all for a run that asks": {countAll: true, count: 5},
+			"a statement that may write counts all": {writes: true, count: 5},
+		} {
+			ev = run(t, console, engine.ExecParams{SQL: "db.suite_orders.find().batchSize(1)", MaxRows: 2, CountAll: tt.countAll, MayWrite: func(string) bool { return tt.writes }})
+			if done := ev.done[0]; len(ev.rows) != 2 || done.GetRowCount() != tt.count || !done.GetTruncated() || done.GetRowCountCapped() != tt.capped || done.HasCommandTag() == tt.capped {
+				t.Errorf("%s: %d rows, %v", name, len(ev.rows), ev.done)
+			}
 		}
 		ev = run(t, console, engine.ExecParams{SQL: "db.suite_orders.find().batchSize(1)", CountLimit: 3})
 		if !ev.done[0].GetRowCountCapped() || ev.done[0].GetRowCount() != 3 {

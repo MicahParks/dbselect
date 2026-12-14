@@ -763,6 +763,7 @@ func TestServer(t *testing.T) {
 			Begin:     "SET TRANSACTION",
 			Sleep:     loop("2000", "console"),
 			Cancelled: dbselectv1.TransactionState_TRANSACTION_STATE_OPEN,
+			Many:      enginetest.Reads{SQL: "WITH RECURSIVE n AS (SELECT 1 AS i FROM RDB$DATABASE UNION ALL SELECT i + 1 FROM n WHERE i < 500) SELECT a.i FROM n a CROSS JOIN n b", Rows: 250000},
 		})
 	})
 

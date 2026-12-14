@@ -224,6 +224,10 @@ func count(t *testing.T, db *DB, table, where string) uint64 {
 	return n
 }
 
+// manyRows is a read of more rows than a socket's buffers hold, so the server is still sending them when the
+// read ends.
+var manyRows = enginetest.Reads{SQL: "SELECT TOP 200000 a.object_id FROM sys.all_columns a CROSS JOIN sys.all_columns b", Rows: 200000}
+
 func TestServer(t *testing.T) {
 	eachServer(t, testServer)
 }
@@ -688,6 +692,8 @@ func testServer(t *testing.T, year, url string) {
 			Begin:     "BEGIN TRANSACTION",
 			Sleep:     "WAITFOR DELAY '00:00:30'",
 			Cancelled: dbselectv1.TransactionState_TRANSACTION_STATE_OPEN,
+			Many:      manyRows,
+			Returning: "INSERT INTO [dbo].[console_rows] (v) OUTPUT inserted.v SELECT TOP 10 'console' FROM sys.all_columns",
 		})
 	})
 
@@ -946,6 +952,66 @@ func testServer(t *testing.T, year, url string) {
 		done := got.done()
 		if len(done) != 1 || !done[0].GetRowCountCapped() || done[0].GetRowCount() != 10 || done[0].GetCommandTag() != "" {
 			t.Errorf("%s: %v", got.kinds(), done)
+		}
+	})
+
+	t.Run("a read past the rows kept", func(t *testing.T) {
+		const two = "SELECT TOP 20 object_id FROM sys.all_columns\nSELECT TOP 30 object_id FROM sys.all_columns"
+		tests := map[string]struct {
+			before string
+			sql    string
+			kinds  string
+			count  uint64
+			capped bool
+			state  dbselectv1.TransactionState
+		}{
+			"stops": {
+				sql: manyRows.SQL, kinds: "started columns rows done finished", count: 5, capped: true,
+				state: dbselectv1.TransactionState_TRANSACTION_STATE_NONE,
+			},
+			"stops in a transaction": {
+				before: "BEGIN TRANSACTION", sql: manyRows.SQL, kinds: "started columns rows done finished", count: 5, capped: true,
+				state: dbselectv1.TransactionState_TRANSACTION_STATE_OPEN,
+			},
+			"is read to its end in a transaction that stopping would roll back": {
+				before: "SET XACT_ABORT ON; BEGIN TRANSACTION", sql: manyRows.SQL, kinds: "started columns rows done finished", count: manyRows.Rows,
+				state: dbselectv1.TransactionState_TRANSACTION_STATE_OPEN,
+			},
+			"is read to its end in a batch of two": {
+				sql: two, kinds: "started columns rows result_done columns rows done finished", count: 30,
+				state: dbselectv1.TransactionState_TRANSACTION_STATE_NONE,
+			},
+			"is read to its end before the COMMIT in its batch, which runs": {
+				before: "BEGIN TRANSACTION", sql: manyRows.SQL + "\nCOMMIT", kinds: "started columns rows done finished", count: manyRows.Rows,
+				state: dbselectv1.TransactionState_TRANSACTION_STATE_NONE,
+			},
+		}
+		for name, tt := range tests {
+			t.Run(name, func(t *testing.T) {
+				console, err := db.Console(ctx)
+				if err != nil {
+					t.Fatal(err)
+				}
+				defer console.Close()
+				if tt.before != "" {
+					enginetest.Run(t, console, tt.before)
+				}
+				var got events
+				err = console.Execute(ctx, engine.ExecParams{SQL: tt.sql, MaxRows: 5}, func(e *dbselectv1.ExecuteQueryResponse) error {
+					got = append(got, e)
+					return nil
+				})
+				if err != nil {
+					t.Fatal(err)
+				}
+				done := got.done()
+				if got.kinds() != tt.kinds || len(done) != 1 || done[0].GetRowCount() != tt.count || done[0].GetRowCountCapped() != tt.capped || !done[0].GetTruncated() {
+					t.Fatalf("%s: %v", got.kinds(), done)
+				}
+				if state := console.(engine.Transactor).Transaction(); state != tt.state {
+					t.Errorf("transaction = %s, want %s", state, tt.state)
+				}
+			})
 		}
 	})
 

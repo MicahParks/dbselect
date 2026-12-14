@@ -541,6 +541,13 @@ func suite(t *testing.T, db *DB, c cluster) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		if done := r.done[0]; len(r.rows) != 50 || !done.GetTruncated() || !done.GetRowCountCapped() || done.GetRowCount() != 50 || done.HasCommandTag() {
+			t.Errorf("a read past the rows kept: rows %d, done %v", len(r.rows), done)
+		}
+		r, err = execute(t, db, engine.ExecParams{SQL: "SELECT n FROM dbselect_big ORDER BY n", MaxRows: 50, CountAll: true})
+		if err != nil {
+			t.Fatal(err)
+		}
 		done := r.done[0]
 		if len(r.rows) != 50 || !done.GetTruncated() {
 			t.Errorf("rows %d, done %v", len(r.rows), done)
@@ -661,7 +668,7 @@ func suite(t *testing.T, db *DB, c cluster) {
 		case <-time.After(5 * time.Second):
 			t.Fatal("the run did not end")
 		}
-		if !c.gone(t, func(task task) bool { return task.Headers["X-Opaque-Id"] == "suite-cancel" }) {
+		if !c.stopped(t, func(task task) bool { return task.Headers["X-Opaque-Id"] == "suite-cancel" }) {
 			t.Error("the statement's task still runs")
 		}
 	})
@@ -712,15 +719,16 @@ func suite(t *testing.T, db *DB, c cluster) {
 		case <-time.After(30 * time.Second):
 			t.Fatal("the cancelled statement did not end")
 		}
-		if !c.gone(t, func(task task) bool { return task.id() == id }) {
+		if !c.stopped(t, func(task task) bool { return task.id() == id }) {
 			t.Error("the cancelled task still runs")
 		}
 	})
 }
 
-// gone reports whether the server lists no SQL statement or search that matches within five seconds: a cancelled
-// search stops at its next check.
-func (c cluster) gone(t *testing.T, matches func(task) bool) bool {
+// stopped reports whether the server has ended every SQL statement and search that matches within five seconds:
+// none is listed, or those listed are cancelled. A cancelled search is listed until its next check, a segment's
+// work later, which a busy server takes longer than any wait here.
+func (c cluster) stopped(t *testing.T, matches func(task) bool) bool {
 	t.Helper()
 	for range 50 {
 		var answer struct {
@@ -730,7 +738,7 @@ func (c cluster) gone(t *testing.T, matches func(task) bool) bool {
 		if err := json.Unmarshal(body, &answer); err != nil {
 			t.Fatal(err)
 		}
-		if !slices.ContainsFunc(answer.Tasks, matches) {
+		if !slices.ContainsFunc(answer.Tasks, func(task task) bool { return matches(task) && !task.Cancelled }) {
 			return true
 		}
 		time.Sleep(100 * time.Millisecond)

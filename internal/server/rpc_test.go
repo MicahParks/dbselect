@@ -730,8 +730,16 @@ func TestExecuteQuery(t *testing.T) {
 	if err != nil || got.kinds() != "started columns rows done finished" {
 		t.Fatalf("capped: %v: %v", err, got)
 	}
-	if done := got[3].GetDone(); !done.GetTruncated() || done.GetRowCount() != 5 || len(got[2].GetRows().GetRows()) != 2 {
+	if done := got[3].GetDone(); !done.GetTruncated() || !done.GetRowCountCapped() || done.GetRowCount() != 2 || done.GetCommandTag() != "" || len(got[2].GetRows().GetRows()) != 2 {
 		t.Errorf("capped done = %v", done)
+	}
+	capped.SetCountAll(true)
+	got, err = b.execute(ctx, capped)
+	if err != nil || got.kinds() != "started columns rows done finished" {
+		t.Fatalf("counted: %v: %v", err, got)
+	}
+	if done := got[3].GetDone(); !done.GetTruncated() || done.GetRowCountCapped() || done.GetRowCount() != 5 || done.GetCommandTag() != "SELECT 5" || len(got[2].GetRows().GetRows()) != 2 {
+		t.Errorf("counted done = %v", done)
 	}
 
 	atCursor := query(id, "SELECT 1;\nSELECT name FROM people WHERE id = 2;\nSELECT 3")

@@ -169,11 +169,36 @@ type ExecParams struct {
 	// MayWrite tells a statement that may write, in the engine's language. Nil is the SQL syntax's MayWrite where
 	// Statements splits by one, and else every statement a write.
 	MayWrite func(sql string) bool
+	// locksRows tells a read that locks the rows it reads, where WithSyntax gave the syntax that says so.
+	locksRows func(sql string) bool
 }
 
 // Writes reports a statement that may write, by MayWrite.
 func (p ExecParams) Writes(sql string) bool {
 	return p.MayWrite == nil || p.MayWrite(sql)
+}
+
+// WithSyntax is p for an engine whose statements Statements divides by the SQL syntax: MayWrite the syntax's
+// where p names none, and a read that locks its rows told by it.
+func (p ExecParams) WithSyntax(syntax sqlsplit.Syntax) ExecParams {
+	if p.MayWrite == nil {
+		p.MayWrite = func(sql string) bool { return MayWrite(sql, syntax) }
+	}
+	p.locksRows = func(sql string) bool { return LocksRows(sql, syntax) }
+	return p
+}
+
+// StopAt is the count of rows past which a result of the statement sql is not read, and its count is capped
+// there: CountLimit, else MaxRows where sql only reads, locks no row it reads, and CountAll is unset. Zero reads
+// every row.
+func (p ExecParams) StopAt(sql string) int {
+	switch {
+	case p.CountLimit > 0:
+		return p.CountLimit
+	case p.CountAll || p.MaxRows <= 0 || p.Writes(sql) || p.locksRows != nil && p.locksRows(sql):
+		return 0
+	}
+	return p.MaxRows
 }
 
 // WritesNeedConfirming refuses a run on a connection that confirms writes: its statements that may write.
@@ -191,10 +216,7 @@ func (p ExecParams) Statements(syntax sqlsplit.Syntax) ([]sqlsplit.Statement, er
 	if err != nil {
 		return nil, err
 	}
-	if p.MayWrite == nil {
-		p.MayWrite = func(sql string) bool { return MayWrite(sql, syntax) }
-	}
-	return p.Pick(stmts)
+	return p.WithSyntax(syntax).Pick(stmts)
 }
 
 // Pick is what a run executes of SQL's statements, divided by an engine's own splitter: the one at Cursor where it
@@ -225,10 +247,11 @@ func (p ExecParams) Pick(stmts []sqlsplit.Statement) ([]sqlsplit.Statement, erro
 }
 
 // ChartParams runs a chart's one statement: read-only on a ReadOnlyQuerier, and on another engine as the SQL
-// editor would, since its database cannot refuse a write.
+// editor would, since its database cannot refuse a write. A chart says how many rows its statement returned, so
+// every one is counted.
 func ChartParams(db DB, sql string, maxRows int) ExecParams {
 	_, readOnly := db.(ReadOnlyQuerier)
-	return ExecParams{SQL: sql, MaxRows: maxRows, ReadOnly: readOnly, Single: true}
+	return ExecParams{SQL: sql, MaxRows: maxRows, ReadOnly: readOnly, Single: true, CountAll: true}
 }
 
 type Send func(*dbselectv1.ExecuteQueryResponse) error

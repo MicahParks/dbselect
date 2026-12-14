@@ -70,7 +70,8 @@ func fail(ctx context.Context, index uint32, err error, send engine.Send) error 
 }
 
 // runStatement runs one statement and reads its pages until it has the rows a run keeps: no more is read, so a
-// SELECT of a whole table costs what its rows shown cost, and its count stops there.
+// SELECT of a whole table costs what its rows shown cost, and its count stops there. With p.CountAll every page is
+// read, at the cost of a scan of the table, and the rows past the ones kept are counted alone.
 func (d *DB) runStatement(ctx context.Context, index uint32, statement string, p engine.ExecParams, send engine.Send) error {
 	if p.Explain != dbselectv1.ExplainMode_EXPLAIN_MODE_UNSPECIFIED {
 		return fail(ctx, index, fmt.Errorf("%w: DynamoDB shows no plan", errInvalid), send)
@@ -79,40 +80,46 @@ func (d *DB) runStatement(ctx context.Context, index uint32, statement string, p
 	if p.CountLimit > 0 && (keep <= 0 || p.CountLimit < keep) {
 		keep = p.CountLimit
 	}
+	all := p.CountAll && p.CountLimit == 0
 	start := time.Now()
 	in := &dynamodb.ExecuteStatementInput{Statement: &statement}
 	var items []map[string]types.AttributeValue
-	more := false
+	total, more := 0, false
 	for {
 		out, err := d.client.ExecuteStatement(ctx, in)
 		if err != nil {
 			return fail(ctx, index, err, send)
 		}
+		total += len(out.Items)
 		items = append(items, out.Items...)
 		next := deref(out.NextToken)
 		if keep > 0 && len(items) >= keep {
 			more = len(items) > keep || next != ""
 			items = items[:keep]
-			break
+			if !all {
+				total = keep
+				break
+			}
 		}
 		if next == "" {
 			break
 		}
 		in.NextToken = &next
 	}
+	capped := more && !all
 	verb := sqldb.Verb(statement)
 	done := dbselectv1.StatementDone_builder{
 		Index:          proto.Uint32(index),
-		RowCount:       proto.Uint64(uint64(len(items))),
-		Truncated:      proto.Bool(more),
+		RowCount:       proto.Uint64(uint64(total)),
+		Truncated:      proto.Bool(total > len(items) || capped),
 		DurationMillis: proto.Uint64(uint64(time.Since(start).Milliseconds())),
 	}
-	if more {
+	if capped {
 		done.RowCountCapped = proto.Bool(true)
 	} else {
 		done.CommandTag = proto.String(verb)
 		if verb == "SELECT" {
-			done.CommandTag = proto.String(fmt.Sprintf("SELECT %d", len(items)))
+			done.CommandTag = proto.String(fmt.Sprintf("SELECT %d", total))
 		}
 	}
 	if verb == "SELECT" || len(items) > 0 {

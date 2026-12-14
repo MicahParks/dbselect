@@ -14,18 +14,28 @@ import { engineText, speaksSql } from "~/lib/engine";
 import { countUsage } from "~/lib/reporting";
 import { countOf } from "~/lib/text";
 import type { GridRow } from "./cells";
-import { resultCSV, resultDocuments, resultInserts, resultJSON, resultMarkdown } from "./export";
+import {
+  resultCSV,
+  resultDocuments,
+  resultInserts,
+  resultJSON,
+  resultMarkdown,
+  resultTSV,
+} from "./export";
 import type { ResultGridHandle } from "./result-grid";
 import { resultXlsx } from "./xlsx";
 
 /** Exported is what a toolbar's Export saves or copies: the rows drawn, as the grid orders and shows them. */
 export interface Exported {
   columns: Pick<ResultColumn, "name" | "category" | "dataType">[];
-  rows: GridRow[];
+  /** rows are the rows, or what makes them when a choice needs them: all of them, or the ones of the keys given. */
+  rows: GridRow[] | ((keys?: number[]) => GridRow[]);
   filename: string;
   /** table is what the INSERTs name. */
   table: string;
   grid: RefObject<ResultGridHandle | null>;
+  /** paged is a grid that draws a page of rows at a time: what its own CSV and copy would take of it is that page. */
+  paged?: boolean;
 }
 
 const XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
@@ -42,20 +52,30 @@ export const ExportAll = createContext<(() => void) | undefined>(undefined);
  * where ExportAll gives it, every row to a file. It reads that context, so it is called as a component draws.
  */
 export function exportTool(engine: Engine, what: Exported, keep?: number): Tool {
-  const { columns, rows, filename, table } = what;
-  const all = use(ExportAll);
+  const { columns, filename, table } = what;
+  const everyRow = use(ExportAll);
   const grid = () => what.grid.current?.grid();
+  const all = () => (typeof what.rows === "function" ? what.rows() : what.rows);
+  /** picked is the rows selected, or all of them where none is. */
+  const picked = (): GridRow[] => {
+    if (what.paged && typeof what.rows === "function") {
+      const keys = (grid()?.selectedKeys ?? []).map(Number);
+      return keys.length > 0 ? what.rows(keys) : what.rows();
+    }
+    const selected = (grid()?.selectedRows ?? []) as GridRow[];
+    return selected.length > 0 ? selected : all();
+  };
   const selection = "selected rows, or all";
   const saves: ToolChoice[] = [
     {
       id: "csv",
       label: "Download CSV",
       onSelect: () => {
-        const g = grid();
+        const g = what.paged ? undefined : grid();
         if (g) {
           g.exportDataAsCsv({ fileName: `${filename}.csv` });
         } else {
-          downloadFile(`${filename}.csv`, "text/csv", resultCSV(columns, rows));
+          downloadFile(`${filename}.csv`, "text/csv", resultCSV(columns, all()));
         }
       },
     },
@@ -64,7 +84,7 @@ export function exportTool(engine: Engine, what: Exported, keep?: number): Tool 
       label: "Download Excel",
       onSelect: () => {
         try {
-          const made = resultXlsx(filename, columns, rows);
+          const made = resultXlsx(filename, columns, all());
           downloadFile(`${filename}.xlsx`, XLSX, new Blob([made.file]));
           if (made.cut > 0) {
             notify(
@@ -86,8 +106,8 @@ export function exportTool(engine: Engine, what: Exported, keep?: number): Tool 
           `${filename}.json`,
           "application/json",
           engineText(engine).extendedJSON
-            ? resultDocuments(columns, rows)
-            : resultJSON(columns, rows),
+            ? resultDocuments(columns, all())
+            : resultJSON(columns, all()),
         ),
     },
   ];
@@ -100,7 +120,7 @@ export function exportTool(engine: Engine, what: Exported, keep?: number): Tool 
         downloadFile(
           `${filename}.sql`,
           "application/sql",
-          resultInserts(engine, table, columns, rows),
+          resultInserts(engine, table, columns, all()),
         ),
     });
   }
@@ -109,21 +129,23 @@ export function exportTool(engine: Engine, what: Exported, keep?: number): Tool 
       id: "tsv",
       label: "Copy as TSV",
       hint: selection,
-      onSelect: () =>
-        void (grid()?.copySelectedRows() ?? Promise.resolve(0)).then((n) =>
-          notify(`Copied ${countOf(n, "row")} as TSV`),
-        ),
+      onSelect: () => {
+        const rows = what.paged ? picked() : undefined;
+        const copied = rows
+          ? navigator.clipboard.writeText(resultTSV(columns, rows)).then(() => rows.length)
+          : (grid()?.copySelectedRows() ?? Promise.resolve(0));
+        void copied.then((n) => notify(`Copied ${countOf(n, "row")} as TSV`));
+      },
     },
     {
       id: "markdown",
       label: "Copy as Markdown",
       hint: selection,
       onSelect: () => {
-        const selected = (grid()?.selectedRows ?? []) as GridRow[];
-        const picked = selected.length > 0 ? selected : rows;
+        const rows = picked();
         void navigator.clipboard
-          .writeText(resultMarkdown(columns, picked))
-          .then(() => notify(`Copied ${countOf(picked.length, "row")} as Markdown`));
+          .writeText(resultMarkdown(columns, rows))
+          .then(() => notify(`Copied ${countOf(rows.length, "row")} as Markdown`));
       },
     },
   ];
@@ -144,14 +166,14 @@ export function exportTool(engine: Engine, what: Exported, keep?: number): Tool 
     choices: [
       ...saves.map((choice) => counted(choice, faDownload)),
       ...copies.map((choice) => counted(choice, faCopy)),
-      ...(all
+      ...(everyRow
         ? [
             {
               id: "all",
               label: "Export all rows to file…",
               hint: "runs it again",
               icon: faFileExport,
-              onSelect: all,
+              onSelect: everyRow,
             },
           ]
         : []),

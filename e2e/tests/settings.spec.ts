@@ -1,4 +1,4 @@
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { expect, type Page, test } from "@playwright/test";
@@ -16,8 +16,12 @@ import {
   appMenu,
   connectSaved,
   databaseTools,
+  expectAccessible,
   openDialog,
   openTable,
+  pagerRange,
+  runQuery,
+  searchPalette,
   settingsFold,
   toast,
   toastGone,
@@ -104,6 +108,46 @@ test("a limit applies as it is saved, and goes back to its default", async ({ pa
   await expect(toast(page, "Settings saved")).toBeVisible();
   expect(configFile()).not.toHaveProperty("defaultPageSize");
   expect(configFile()).not.toHaveProperty("queryTimeout");
+});
+
+test("a query keeps the rows the setting says, a page of them at a time", async ({ page }) => {
+  await putSettings(page, { ...found, maxQueryRows: 10500 });
+  await connectSaved(page, savedConnectionName);
+  await runQuery(page, "SELECT n, 10500 - n AS back FROM generate_series(1, 20000) AS n");
+  const result = page.getByRole("toolbar", { name: "Result" });
+  await expect(result).toContainText("10,500+ rows");
+  await expect(result.getByRole("button", { name: "first 10,500 shown" })).toBeVisible();
+  await expect(pagerRange(page)).toHaveText("1–10,000 of 10,500");
+
+  // A sort orders every row kept, a number by its value, and the pages follow it.
+  const rows = page.getByRole("grid").getByRole("row");
+  await page.getByRole("columnheader", { name: /^back/ }).click();
+  await expect(rows.nth(1).getByRole("gridcell", { name: "10,500", exact: true })).toBeVisible();
+  await expect(rows.nth(3).getByRole("gridcell", { name: "10,498", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Next page" }).click();
+  await expect(pagerRange(page)).toHaveText("10,001–10,500 of 10,500");
+  await expect(rows.nth(1).getByRole("gridcell", { name: "500", exact: true })).toBeVisible();
+  await expectAccessible(page, "a result of several pages");
+
+  // An export is every row kept, in the order shown, not the page.
+  await result.getByRole("button", { name: "Export" }).click();
+  const downloaded = page.waitForEvent("download");
+  await page.getByRole("menuitem", { name: "Download CSV" }).click();
+  const lines = readFileSync(await (await downloaded).path(), "utf8").split("\r\n");
+  expect(lines).toHaveLength(10502);
+  expect(lines.slice(0, 3)).toEqual(["n,back", "10500,0", "10499,1"]);
+  expect(lines[10500]).toBe("1,10499");
+
+  // The palette counts them all too.
+  await searchPalette(page, "Count all");
+  await expect(page.getByRole("option", { name: /^Count all/ })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await page.keyboard.press("Enter");
+  await expect(result).toContainText("20,000 rows");
+  await expect(result).toContainText("SELECT 20000");
+  await expect(result.getByText("first 10,500 shown")).toBeVisible();
 });
 
 test("a start-only setting is saved and waits for a restart", async ({ page }) => {

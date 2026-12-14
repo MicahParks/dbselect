@@ -234,7 +234,13 @@ func TestServer(t *testing.T) {
 	})
 
 	t.Run("a console holds no transaction", func(t *testing.T) {
-		enginetest.Console(t, enginetest.Consoles{DB: db, Schema: schema, Name: "written", Table: db.rel(schema, "written")})
+		enginetest.Console(t, enginetest.Consoles{
+			DB:     db,
+			Schema: schema,
+			Name:   "written",
+			Table:  db.rel(schema, "written"),
+			Many:   enginetest.Reads{SQL: "SELECT a.i FROM UNNEST(sequence(1, 500)) AS a (i) CROSS JOIN UNNEST(sequence(1, 400)) AS b (j)", Rows: 200000},
+		})
 	})
 
 	t.Run("settings", func(t *testing.T) {

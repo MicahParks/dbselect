@@ -57,7 +57,7 @@ Each statement is a separate request, so nothing one statement does reaches the 
 
 **Cancel** closes the statement's request, and cancels the searches it started, which the SQL plugin would otherwise run to their end. That needs a login that may list and cancel tasks, as **Server activity** does.
 
-A statement returns at most `plugins.query.size_limit` rows, 10,000 by default. A larger result shows its first rows, and its count says there are more. Add a `LIMIT` and an `OFFSET` to read further.
+A statement returns at most `plugins.query.size_limit` rows, 10,000 by default. A larger result shows its first rows, and its count says there are more, which **Count all** can't change. Add a `LIMIT` and an `OFFSET` to read further.
 
 [**Export all rows to file…**](/docs/sql-editor#export-every-row-to-a-file) refuses a result cut this way, since the file would not hold every row.
 

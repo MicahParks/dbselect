@@ -9,18 +9,18 @@ import { Busy, EmptyState } from "~/components/feedback";
 import { TabPanel, Tabs } from "~/components/tabs";
 import { ExplainMode } from "~/gen/dbselect/v1/dbselect_service_pb";
 import { ExportAll } from "~/grid/export-tool";
-import { formatCount } from "~/lib/text";
 import { ranStatement } from "~/tools/export";
 import { openExport } from "~/tools/open";
 import { useUnit } from "./context";
 import type { ErrorPlace } from "./error-place";
-import type { QueryRun } from "./runs";
+import type { QueryRun, StatementRun } from "./runs";
 import { StatementView } from "./statement-view";
-import { numbered, resultViews, type ResultView } from "./views";
+import { numbered, resultViews, rowsText, type ResultView } from "./views";
 
 /**
  * ResultsPane is what a query tab's last run left: nothing yet, a wait, a failure to send, or each statement's
- * result, in tabs where there are several. waiting is a run that has lasted long enough to say so.
+ * result, in tabs where there are several. waiting is a run that has lasted long enough to say so. onCountAll runs
+ * one of the run's statements again, alone, to count every row of its result.
  */
 export function ResultsPane({
   run,
@@ -28,12 +28,14 @@ export function ResultsPane({
   notice,
   place,
   onRetry,
+  onCountAll,
 }: {
   run: QueryRun | undefined;
   waiting: boolean;
   notice?: ReactNode;
   place?: ErrorPlace;
   onRetry?: () => void;
+  onCountAll?: (statement: StatementRun) => void;
 }) {
   const unit = useUnit();
   const frame = useRef<HTMLElement>(null);
@@ -123,7 +125,7 @@ export function ResultsPane({
           )}
         </div>
       ) : (
-        <Statements run={run} place={place} />
+        <Statements run={run} place={place} onCountAll={onCountAll} />
       )}
     </section>
   );
@@ -132,14 +134,13 @@ export function ResultsPane({
 function tabText(view: ResultView, unit: string): string {
   const { statement } = view;
   if (view.several) {
-    return view.result
-      ? `${formatCount(view.rowCount)} ${view.rowCount === 1n ? "row" : "rows"}`
-      : "failed";
+    return view.result ? rowsText(view) : "failed";
   }
   if (view.status === "failed") {
     return "failed";
   }
-  return statement.commandTag || numbered(unit, statement.index);
+  // A read that ended at the rows kept has no command tag: its tab says how far it was read.
+  return statement.commandTag || (view.capped ? rowsText(view) : numbered(unit, statement.index));
 }
 
 /**
@@ -153,7 +154,15 @@ function exportAll(run: QueryRun, view: ResultView): (() => void) | undefined {
   return () => openExport(ranStatement(run.sql, view.statement));
 }
 
-function Statements({ run, place }: { run: QueryRun; place?: ErrorPlace }) {
+function Statements({
+  run,
+  place,
+  onCountAll,
+}: {
+  run: QueryRun;
+  place?: ErrorPlace;
+  onCountAll?: (statement: StatementRun) => void;
+}) {
   const base = useId();
   const unit = useUnit();
   const views = resultViews(run.statements);
@@ -170,7 +179,7 @@ function Statements({ run, place }: { run: QueryRun; place?: ErrorPlace }) {
   if (!several) {
     return (
       <ExportAll value={exportAll(run, views[0]!)}>
-        <StatementView view={views[0]!} run={run} place={place} alone />
+        <StatementView view={views[0]!} run={run} place={place} alone onCountAll={onCountAll} />
       </ExportAll>
     );
   }
@@ -205,7 +214,7 @@ function Statements({ run, place }: { run: QueryRun; place?: ErrorPlace }) {
           className="results-panel"
         >
           <ExportAll value={exportAll(run, v)}>
-            <StatementView view={v} run={run} place={place} />
+            <StatementView view={v} run={run} place={place} onCountAll={onCountAll} />
           </ExportAll>
         </TabPanel>
       ))}

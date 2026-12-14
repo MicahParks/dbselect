@@ -264,6 +264,7 @@ func (dr Driver) Open(ctx context.Context, p engine.Params) (engine.DB, error) {
 	d.runner = sqldb.New(d.db, c, sqldb.Kit{
 		Dialect:        dialect,
 		Syntax:         sqlsplit.ClickHouse,
+		Drains:         true,
 		Column:         resultColumn,
 		ReadOnly:       readOnly,
 		Affected:       affected,

@@ -742,7 +742,14 @@ func server(t *testing.T, protocol string) {
 	})
 
 	t.Run("a console holds no transaction", func(t *testing.T) {
-		enginetest.Console(t, enginetest.Consoles{DB: db, Schema: "dbselect", Name: "console_rows", Table: quote("dbselect", "console_rows"), Sleep: sleep})
+		enginetest.Console(t, enginetest.Consoles{
+			DB:     db,
+			Schema: "dbselect",
+			Name:   "console_rows",
+			Table:  quote("dbselect", "console_rows"),
+			Sleep:  sleep,
+			Many:   enginetest.Reads{SQL: "SELECT number FROM numbers(2000000)", Rows: 2000000},
+		})
 	})
 
 	t.Run("a console keeps its session", func(t *testing.T) {

@@ -104,6 +104,40 @@ test("runs multiple statements into result tabs", async ({ page }) => {
   await expect(page.getByText("2 statements in")).toBeVisible();
 });
 
+test("stops a read at the rows kept, and counts every row when asked", async ({ page }) => {
+  await runQuery(page, "SELECT 1 AS one;\nSELECT n FROM generate_series(1, 10050) AS n;");
+  await page.getByRole("tab", { name: "10,000+ rows" }).click();
+  const result = page.getByRole("toolbar", { name: "Result" });
+  await expect(result).toContainText("10,000+ rows");
+  await expect(result).not.toContainText("SELECT 10050");
+
+  // The chip's menu runs that statement again, alone and to its end, in the results' place.
+  await result.getByRole("button", { name: "first 10,000 shown" }).click();
+  const countAll = page.getByRole("menuitem", { name: /^Count all/ });
+  const exportAll = page.getByRole("menuitem", { name: /^Export all rows to file…/ });
+  await expect(countAll).toBeVisible();
+  await expect(exportAll).toBeVisible();
+  await expectAccessible(page, "a result read to the rows kept, its chip's menu open");
+  await countAll.click();
+  await expect(result).toContainText("10,050 rows");
+  await expect(result).toContainText("SELECT 10050");
+  await expect(page.getByRole("tab", { name: /rows|SELECT/ })).toHaveCount(0);
+  // Counted, the chip offers no second count, and still every row to a file.
+  await result.getByRole("button", { name: "first 10,000 shown" }).click();
+  await expect(exportAll).toBeVisible();
+  await expect(countAll).toHaveCount(0);
+  await exportAll.click();
+  const dialog = openDialog(page, EXPORT_ALL);
+  await expect(dialog.getByLabel("What runs again")).toHaveText(
+    "SELECT n FROM generate_series(1, 10050) AS n",
+  );
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(page.locator(".query-pane").getByRole("textbox", { name: /editor$/ })).toContainText(
+    "SELECT 1 AS one;",
+  );
+});
+
 test("runs the statement at the cursor, and every statement with Run all", async ({ page }) => {
   const editor = page.getByRole("textbox", { name: "SQL editor" });
   await editor.click();

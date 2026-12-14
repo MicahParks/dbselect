@@ -102,6 +102,16 @@ export function resultCSV(columns: Column[], rows: GridRow[]): string {
   return lines.join("\r\n") + "\r\n";
 }
 
+/** resultTSV is the rows as a spreadsheet takes a paste: a tab between cells, a tab or a line break in one a space. */
+export function resultTSV(columns: Column[], rows: GridRow[]): string {
+  const cell = (value: string | null) => (value ?? "").replace(/[\t\n\r]+/g, " ");
+  const lines = [columns.map((c) => cell(c.name)).join("\t")];
+  for (const row of rows) {
+    lines.push(columns.map((_, i) => cell(cellText(row, i))).join("\t"));
+  }
+  return lines.join("\n");
+}
+
 /** markdownCell keeps a value one cell of a GitHub table: a pipe escaped, a line break as <br>. */
 function markdownCell(value: string | null): string {
   if (value === null) {

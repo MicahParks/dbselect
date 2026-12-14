@@ -20,6 +20,18 @@ var writes = []string{
 	"GRANT", "REVOKE", "EXEC", "EXECUTE", "CALL", "COPY", "LOCK", "OPTIMIZE", "ATTACH", "DETACH", "KILL",
 }
 
+// rowLocks are words of a read that locks the rows it reads and holds no word of writes, as FOR UPDATE and LOCK
+// IN SHARE MODE do: FOR SHARE and FOR KEY SHARE, and SQL Server's table hints that take or keep a lock.
+var rowLocks = []string{"SHARE", "HOLDLOCK", "UPDLOCK", "XLOCK", "TABLOCK", "TABLOCKX", "SERIALIZABLE", "REPEATABLEREAD"}
+
+// LocksRows reports a read that may lock the rows it reads, by its words outside quotes and comments in syntax.
+// Ended before its last row, it would lock only the rows read.
+func LocksRows(sql string, syntax sqlsplit.Syntax) bool {
+	return slices.ContainsFunc(sqlsplit.Words(sql, syntax, 1<<20), func(word string) bool {
+		return slices.Contains(rowLocks, strings.ToUpper(word))
+	})
+}
+
 // MayWrite reports a statement that may change what the database holds, by its words outside quotes and
 // comments in syntax: all but one that begins as a read and holds no word that writes. An EXPLAIN without
 // ANALYZE runs nothing. A function a query calls is not seen, so it guards against a slip, not a writer.

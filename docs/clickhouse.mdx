@@ -55,6 +55,8 @@ A statement ends at a semicolon. A semicolon doesn't end one inside:
 
 A backslash escapes the character after it in a string or a name.
 
+dbSelect ends a `SELECT` at **Rows kept from a query** by cancelling it on the server, so the query log records it as cancelled ([Count a larger result](/docs/sql-editor#count-a-larger-result)).
+
 ### Sessions
 
 A query tab is one session: a `SET` and a temporary table last until the tab closes. ClickHouse holds no transaction, so there's no **Commit** or **Rollback**, and each statement takes effect as it runs.

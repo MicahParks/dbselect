@@ -1,11 +1,11 @@
 import { useSyncExternalStore } from "react";
 
 import { ExplainMode } from "~/gen/dbselect/v1/dbselect_service_pb";
-import type { Plan, QueryError, ResultColumn, Row } from "~/gen/dbselect/v1/result_pb";
+import type { Plan, QueryError, ResultColumn } from "~/gen/dbselect/v1/result_pb";
 import type { RunTarget } from "~/editor/sql-editor";
 import { client, errorMessage, writesToConfirm } from "~/lib/api";
 import { utf16Index } from "~/lib/text";
-import { toGridRows, type GridRow } from "~/grid/cells";
+import { ResultRows } from "~/grid/result-rows";
 import { refreshTransactions, setTransaction } from "./consoles";
 import { keepPlan } from "./plans";
 
@@ -14,11 +14,15 @@ export interface ResultRun {
   /** result numbers the statement's result sets from 0. */
   result: number;
   columns: ResultColumn[];
-  rows: Row[];
-  gridRows: GridRow[];
+  /** rows are the rows kept, one store for the life of the result, which each batch is appended to. */
+  rows: ResultRows;
+  /** kept is how many rows the store held when this state of the result was made. */
+  kept: number;
   /** rowCount is every row the result set produced, the ones not kept included, once it is done. */
   rowCount: bigint;
   truncated: boolean;
+  /** capped is a result set read only to the rows kept: rowCount is those, and more rows were not counted. */
+  capped: boolean;
   done: boolean;
 }
 
@@ -36,6 +40,12 @@ export interface StatementRun {
   plan?: Plan;
 }
 
+/** RunOptions are how a run reads and what the customer has agreed to: RunStore.start. */
+export interface RunOptions {
+  countAll?: boolean;
+  writesConfirmed?: boolean;
+}
+
 export interface QueryRun {
   tabId: string;
   queryId: string;
@@ -44,6 +54,8 @@ export interface QueryRun {
   offset: number;
   /** cursor ran only the statement at this code point offset of sql. */
   cursor?: number;
+  /** countAll read every result to its end to count its rows. */
+  countAll: boolean;
   explain: ExplainMode;
   status: "running" | "done" | "cancelled" | "failed";
   statements: StatementRun[];
@@ -104,12 +116,17 @@ class RunStore {
     }
   }
 
+  /**
+   * start runs a target on the tab's console in place of the tab's last run. countAll reads every result to its
+   * end: without it a statement that only reads stops at the rows kept, and its count there. writesConfirmed says
+   * the customer agreed to the statements that may write, on a connection that confirms writes.
+   */
   async start(
     tabId: string,
     connectionId: string,
     { text: sql, offset, cursor }: RunTarget,
     explain = ExplainMode.UNSPECIFIED,
-    writesConfirmed = false,
+    { countAll = false, writesConfirmed = false }: RunOptions = {},
   ): Promise<QueryRun> {
     const before = this.runs.get(tabId);
     const queryId = crypto.randomUUID();
@@ -119,6 +136,7 @@ class RunStore {
       sql,
       offset,
       cursor,
+      countAll,
       explain,
       status: "running",
       statements: [],
@@ -156,6 +174,7 @@ class RunStore {
         sql,
         explain,
         cursor,
+        countAll,
         writesConfirmed,
       };
       for await (const event of client.executeQuery(request)) {
@@ -188,10 +207,11 @@ class RunStore {
               const result: ResultRun = {
                 result: c.result,
                 columns: c.columns,
-                rows: [],
-                gridRows: [],
+                rows: new ResultRows(c.columns.length),
+                kept: 0,
                 rowCount: 0n,
                 truncated: false,
+                capped: false,
                 done: false,
               };
               patchStatement(c.index, { results: [...current.results, result] }, true);
@@ -200,10 +220,10 @@ class RunStore {
           }
           case "rows": {
             const batch = event.event.value;
-            patchResult(batch.index, batch.result, (r) => ({
-              rows: r.rows.concat(batch.rows),
-              gridRows: r.gridRows.concat(toGridRows(batch.rows, r.rows.length)),
-            }));
+            patchResult(batch.index, batch.result, (r) => {
+              r.rows.append(batch.rows);
+              return { kept: r.rows.length };
+            });
             break;
           }
           case "resultDone": {
@@ -211,7 +231,12 @@ class RunStore {
             patchResult(
               d.index,
               d.result,
-              () => ({ rowCount: d.rowCount, truncated: d.truncated, done: true }),
+              () => ({
+                rowCount: d.rowCount,
+                truncated: d.truncated,
+                capped: d.rowCountCapped,
+                done: true,
+              }),
               true,
             );
             break;
@@ -223,6 +248,7 @@ class RunStore {
               patchResult(d.index, last.result, () => ({
                 rowCount: d.rowCount,
                 truncated: d.truncated,
+                capped: d.rowCountCapped,
                 done: true,
               }));
             }

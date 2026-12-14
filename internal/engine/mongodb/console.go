@@ -317,8 +317,9 @@ func (c *console) statement(ctx context.Context, index uint32, text string, p en
 	var docs []bson.Raw
 	var total uint64
 	truncated, capped := false, false
+	limit := p.StopAt(text)
 	for cursor.Next(ctx) {
-		if p.CountLimit > 0 && total == uint64(p.CountLimit) {
+		if limit > 0 && total == uint64(limit) {
 			capped = true
 			break
 		}

@@ -78,6 +78,12 @@ Every result of a batch or a procedure gets its own tab, `1.1` and `1.2` ([Sever
 
 In a transaction you open with `BEGIN TRANSACTION`, an error that dooms it marks it failed, and only **Rollback** ends it. A cancelled statement keeps the transaction. SQL Server reports a refused statement's line, not its position, so the editor marks that line.
 
+dbSelect ends a `SELECT` at **Rows kept from a query** by cancelling it ([Count a larger result](/docs/sql-editor#count-a-larger-result)). It reads three kinds of statement to their end instead, where a cancel would lose more than rows:
+
+- a batch that holds more than one query, such as a second `SELECT` or a `COMMIT` typed after it without a semicolon, which a cancel would skip
+- a statement in an open transaction with `XACT_ABORT` on, which a cancel rolls back
+- a statement that reads an `@@` value, such as `@@ROWCOUNT`, in a tab that has run before
+
 | Choice              | On SQL Server                                                                                                 |
 | ------------------- | ------------------------------------------------------------------------------------------------------------- |
 | **Explain**         | The estimated plan, compiled without running the statement (`SHOWPLAN_XML`).                                  |

@@ -35,6 +35,8 @@ export interface ResultGridProps {
   columns: DataGridColumn[];
   rows?: GridRow[];
   dataSource?: (request: DataGridRequest) => Promise<DataGridResponse>;
+  /** count is how many rows a dataSource's caller holds, which sizes the columns to the first of them drawn. */
+  count?: number;
   paginate?: boolean;
   pageSize?: number;
   pageSizeOptions?: number[];
@@ -77,6 +79,7 @@ export function ResultGrid({
   columns,
   rows,
   dataSource,
+  count,
   paginate,
   pageSize,
   pageSizeOptions = PAGE_SIZE_OPTIONS,
@@ -137,7 +140,7 @@ export function ResultGrid({
   // The grid's height is its container's, by the stylesheet. Columns are sized to their content once rows have
   // rendered, which also covers a grid that starts inside a hidden tab panel.
   const sized = useRef(false);
-  const rowCount = rows?.length ?? 0;
+  const rowCount = rows?.length ?? count ?? 0;
   useEffect(() => {
     sized.current = false;
   }, [columns]);

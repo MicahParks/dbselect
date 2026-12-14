@@ -66,3 +66,53 @@ func TestPickConfirmWrites(t *testing.T) {
 		})
 	}
 }
+
+func TestStopAt(t *testing.T) {
+	const read, write = "SELECT * FROM t", "UPDATE t SET a = 1 RETURNING a"
+	writes := func(sql string) bool { return sql == write }
+	tests := map[string]struct {
+		params ExecParams
+		sql    string
+		want   int
+	}{
+		"a read stops at the rows kept":          {params: ExecParams{MaxRows: 100, MayWrite: writes}, sql: read, want: 100},
+		"a write is read to its end":             {params: ExecParams{MaxRows: 100, MayWrite: writes}, sql: write},
+		"a statement no one classified is too":   {params: ExecParams{MaxRows: 100}, sql: read},
+		"a read that counts all is too":          {params: ExecParams{MaxRows: 100, CountAll: true, MayWrite: writes}, sql: read},
+		"a run that keeps no rows has no stop":   {params: ExecParams{MayWrite: writes}, sql: read},
+		"a count limit stops a read":             {params: ExecParams{MaxRows: 100, CountLimit: 500, MayWrite: writes}, sql: read, want: 500},
+		"a count limit stops a write":            {params: ExecParams{MaxRows: 100, CountLimit: 500, MayWrite: writes}, sql: write, want: 500},
+		"a count limit stops a count of all":     {params: ExecParams{MaxRows: 100, CountLimit: 500, CountAll: true, MayWrite: writes}, sql: read, want: 500},
+		"the syntax classifies where no one did": {params: ExecParams{MaxRows: 100}.WithSyntax(sqlsplit.PostgreSQL), sql: read, want: 100},
+		"the syntax sees a write":                {params: ExecParams{MaxRows: 100}.WithSyntax(sqlsplit.PostgreSQL), sql: write},
+		"the syntax leaves a classifier":         {params: ExecParams{MaxRows: 100, MayWrite: func(string) bool { return true }}.WithSyntax(sqlsplit.PostgreSQL), sql: read},
+		"a read that locks its rows is read to its end": {
+			params: ExecParams{MaxRows: 100}.WithSyntax(sqlsplit.PostgreSQL), sql: "SELECT * FROM t WHERE a > 1 FOR SHARE",
+		},
+		"a read that locks them by a key is too": {
+			params: ExecParams{MaxRows: 100}.WithSyntax(sqlsplit.PostgreSQL), sql: "select * from t for key share skip locked",
+		},
+		"a read with a lock hint is too": {
+			params: ExecParams{MaxRows: 100}.WithSyntax(sqlsplit.TSQL), sql: "SELECT * FROM t WITH (updlock, holdlock)",
+		},
+		"a lock's word in a string and a comment is none": {
+			params: ExecParams{MaxRows: 100}.WithSyntax(sqlsplit.PostgreSQL), sql: "SELECT 'FOR SHARE' FROM t -- holdlock", want: 100,
+		},
+		"a read that skips locks stops": {
+			params: ExecParams{MaxRows: 100}.WithSyntax(sqlsplit.TSQL), sql: "SELECT * FROM t WITH (NOLOCK)", want: 100,
+		},
+		"a count limit stops a read that locks its rows": {
+			params: ExecParams{MaxRows: 100, CountLimit: 500}.WithSyntax(sqlsplit.PostgreSQL), sql: "SELECT * FROM t FOR SHARE", want: 500,
+		},
+		"a classifier of its own sees no lock": {
+			params: ExecParams{MaxRows: 100, MayWrite: writes}, sql: "SELECT * FROM t FOR SHARE", want: 100,
+		},
+	}
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			if got := tc.params.StopAt(tc.sql); got != tc.want {
+				t.Errorf("StopAt(%q) = %d, want %d", tc.sql, got, tc.want)
+			}
+		})
+	}
+}

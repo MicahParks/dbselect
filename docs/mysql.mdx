@@ -45,7 +45,7 @@ A `CALL` of a procedure that selects more than once shows each result in a separ
 
 Each query tab keeps its own session, so a `USE`, a `SET`, a named lock, or an open transaction lasts until the tab closes. With `autocommit` off, the first statement that touches a table opens a transaction, and the toolbar shows it with **Commit** and **Rollback**.
 
-Cancelling a statement stops it on the server with `KILL QUERY`, and keeps the tab's transaction.
+Cancelling a statement stops it on the server with `KILL QUERY`, and keeps the tab's transaction. Once a `SELECT` has **Rows kept from a query** rows, dbSelect ends it the same way ([Count a larger result](/docs/sql-editor#count-a-larger-result)).
 
 **Explain** shows the plan as a tree: MySQL's `EXPLAIN FORMAT=TREE`, or MariaDB's `EXPLAIN FORMAT=JSON` drawn the same way. **Explain analyze** runs the statement and rolls it back, and adds what each step actually did. **Raw plan** shows what the server printed.
 

@@ -152,10 +152,11 @@ func (d *DB) runStatement(ctx context.Context, index uint32, sql string, p engin
 	}
 	cursor := pg.cursor
 	defer func() { d.closeCursor(cursor) }()
+	limit := p.WithSyntax(d.syntax()).StopAt(sql)
 read:
 	for {
 		for _, values := range pg.rows {
-			if p.CountLimit > 0 && total == uint64(p.CountLimit) {
+			if limit > 0 && total == uint64(limit) {
 				capped = true
 				break read
 			}

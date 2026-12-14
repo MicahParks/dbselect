@@ -9,6 +9,12 @@ import { TypeCategory, type ResultColumn, type Row } from "~/gen/dbselect/v1/res
  */
 export type GridRow = { __i: number } & Record<string, string | number | null>;
 
+/** Rows are rows by their index in a result: an array of them, or a store that makes each as it is asked for. */
+export interface Rows {
+  readonly length: number;
+  at(index: number): GridRow | undefined;
+}
+
 export function field(col: number): string {
   return `c${col}`;
 }

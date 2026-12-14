@@ -883,11 +883,26 @@ func testExecute(t *testing.T, url string) {
 		}
 	})
 
-	t.Run("rows past the cap are counted not sent", func(t *testing.T) {
-		got := collect(t, db, ctx, engine.ExecParams{SQL: "SELECT * FROM pgtest.people", MaxRows: 7})
-		done := got[len(got)-2].GetDone()
-		if !done.GetTruncated() || done.GetRowCount() != 50 || len(got[2].GetRows().GetRows()) != 7 {
-			t.Fatalf("done = %v, rows = %d", done, len(got[2].GetRows().GetRows()))
+	t.Run("rows past the cap", func(t *testing.T) {
+		tests := map[string]struct {
+			sql      string
+			countAll bool
+			count    uint64
+			capped   bool
+		}{
+			"of a read are not read":                    {sql: "SELECT * FROM pgtest.people", count: 7, capped: true},
+			"of a read are counted for a run that asks": {sql: "SELECT * FROM pgtest.people", countAll: true, count: 50},
+			"of a write are counted":                    {sql: "UPDATE pgtest.people SET name = name RETURNING id", count: 50},
+			"of a read that locks its rows are counted": {sql: "SELECT * FROM pgtest.people FOR SHARE", count: 50},
+		}
+		for name, tt := range tests {
+			t.Run(name, func(t *testing.T) {
+				got := collect(t, db, ctx, engine.ExecParams{SQL: tt.sql, MaxRows: 7, CountAll: tt.countAll})
+				done := got[len(got)-2].GetDone()
+				if !done.GetTruncated() || done.GetRowCount() != tt.count || done.GetRowCountCapped() != tt.capped || done.HasCommandTag() == tt.capped || len(got[2].GetRows().GetRows()) != 7 {
+					t.Fatalf("done = %v, rows = %d", done, len(got[2].GetRows().GetRows()))
+				}
+			})
 		}
 	})
 
@@ -1113,16 +1128,28 @@ func testReadOnlyQuery(t *testing.T, url string) {
 	})
 
 	t.Run("a read", func(t *testing.T) {
-		got := collect(t, db, ctx, engine.ExecParams{SQL: "SELECT id, name FROM pgtest.people ORDER BY id", MaxRows: 7, ReadOnly: true})
-		if got.kinds() != "started columns rows done finished" {
-			t.Fatalf("events = %s: %v", got.kinds(), got)
+		tests := map[string]struct {
+			countAll bool
+			count    uint64
+			tag      string
+		}{
+			"stops at the rows kept":               {count: 7},
+			"counts every row for a run that asks": {countAll: true, count: 50, tag: "SELECT 50"},
 		}
-		done := got[3].GetDone()
-		if !done.GetTruncated() || done.GetRowCount() != 50 || done.GetCommandTag() != "SELECT 50" || len(got[2].GetRows().GetRows()) != 7 {
-			t.Errorf("done = %v", done)
-		}
-		if columns := got[1].GetColumns().GetColumns(); len(columns) != 2 || columns[1].GetDataType() != "text" {
-			t.Errorf("columns = %v", columns)
+		for name, tt := range tests {
+			t.Run(name, func(t *testing.T) {
+				got := collect(t, db, ctx, engine.ExecParams{SQL: "SELECT id, name FROM pgtest.people ORDER BY id", MaxRows: 7, ReadOnly: true, CountAll: tt.countAll})
+				if got.kinds() != "started columns rows done finished" {
+					t.Fatalf("events = %s: %v", got.kinds(), got)
+				}
+				done := got[3].GetDone()
+				if !done.GetTruncated() || done.GetRowCount() != tt.count || done.GetCommandTag() != tt.tag || done.GetRowCountCapped() == tt.countAll || len(got[2].GetRows().GetRows()) != 7 {
+					t.Errorf("done = %v", done)
+				}
+				if columns := got[1].GetColumns().GetColumns(); len(columns) != 2 || columns[1].GetDataType() != "text" {
+					t.Errorf("columns = %v", columns)
+				}
+			})
 		}
 	})
 
@@ -1148,6 +1175,10 @@ func testReadOnlyQuery(t *testing.T, url string) {
 	})
 }
 
+// manyRows is a read of more rows than a socket's buffers hold, so the server is still sending them when the
+// read ends.
+var manyRows = enginetest.Reads{SQL: "SELECT g FROM generate_series(1, 200000) AS g", Rows: 200000}
+
 func TestConsole(t *testing.T) { eachServer(t, testConsole) }
 
 func testConsole(t *testing.T, url string) {
@@ -1160,6 +1191,8 @@ func testConsole(t *testing.T, url string) {
 		Table:     "pgtest.nokey",
 		Sleep:     "SELECT pg_sleep(10)",
 		Cancelled: dbselectv1.TransactionState_TRANSACTION_STATE_FAILED,
+		Many:      manyRows,
+		Returning: "INSERT INTO pgtest.nokey (v) SELECT 'console' FROM generate_series(1, 10) RETURNING v",
 	})
 
 	held := func(t *testing.T, key int) bool {
@@ -1311,7 +1344,11 @@ func testCountLimit(t *testing.T, url string) {
 		"stops a longer read-only result": {params: engine.ExecParams{SQL: many, MaxRows: 7, CountLimit: 50, ReadOnly: true}, rows: 7, count: 50, capped: true},
 		"at the rows kept":                {params: engine.ExecParams{SQL: many, MaxRows: 50, CountLimit: 50}, rows: 50, count: 50, capped: true},
 		"leaves a result of its own size": {params: engine.ExecParams{SQL: "SELECT generate_series(1, 50)", MaxRows: 2, CountLimit: 50}, rows: 2, count: 50},
-		"is no limit when there is none":  {params: engine.ExecParams{SQL: "SELECT generate_series(1, 5000)", MaxRows: 2}, rows: 2, count: 5000},
+		"stops a read that counts all":    {params: engine.ExecParams{SQL: many, MaxRows: 7, CountLimit: 50, CountAll: true}, rows: 7, count: 50, capped: true},
+		"is the rows kept without one":    {params: engine.ExecParams{SQL: many, MaxRows: 7}, rows: 7, count: 7, capped: true},
+		"is the rows kept, read-only":     {params: engine.ExecParams{SQL: many, MaxRows: 7, ReadOnly: true}, rows: 7, count: 7, capped: true},
+		"is none for a run that asks":     {params: engine.ExecParams{SQL: "SELECT generate_series(1, 5000)", MaxRows: 2, CountAll: true}, rows: 2, count: 5000},
+		"is none for a write":             {params: engine.ExecParams{SQL: "UPDATE pgtest.people SET name = name RETURNING id", MaxRows: 2}, rows: 2, count: 50},
 	}
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {

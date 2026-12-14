@@ -96,15 +96,44 @@ Each statement that runs gets its own result, and its rows appear as the databas
 
 A run of several statements shows a tab for each, labeled with its number and what the statement did, or **failed**. Above each result are its row count, or the rows it changed, and how long it took. A query that finds nothing shows **No rows**.
 
-The grid sorts by any column and opens a cell in a drawer when you click it. Right-click a cell for the same menu a table has ([Look at a value](/docs/tables#look-at-a-value)).
+The grid sorts by any column and opens a cell in a drawer when you click it. A sort orders every row of the result, and a number column by value. Right-click a cell for the same menu a table has ([Look at a value](/docs/tables#look-at-a-value)).
 
-| Setting ([General](/docs/settings#general)) | Default | What it controls                           |
-| ------------------------------------------- | ------- | ------------------------------------------ |
-| **Rows kept from a query**                  | 10,000  | the most rows dbSelect keeps of one result |
+A result of more than 10,000 rows shows them 10,000 to a page, and you turn the pages under the grid.
 
-A result with more shows the first ones, marked "first 10,000 shown". To save all of them, [export every row to a file](#export-every-row-to-a-file). To draw a result as a chart, switch it from **Grid** to **Chart** ([Charts](/docs/charts#draw-a-result-as-a-chart)).
+| Setting ([General](/docs/settings#general)) | Default | What it controls                                     |
+| ------------------------------------------- | ------- | ---------------------------------------------------- |
+| **Rows kept from a query**                  | 10,000  | the most rows dbSelect reads and keeps of one result |
+
+To draw a result as a chart, switch it from **Grid** to **Chart** ([Charts](/docs/charts#draw-a-result-as-a-chart)).
 
 In a short, wide window, such as a phone on its side, the results sit beside the editor instead of under it.
+
+### Count a larger result
+
+dbSelect stops reading a result at **Rows kept from a query**, so a query of a huge table answers at once.
+
+The count then ends in a plus, such as "10,000+ rows". A chip beside it says "first 10,000 shown". To learn the full count:
+
+1. Click the chip.
+2. Choose **Count all**.
+
+dbSelect runs that one statement again, reads it to its end, and replaces the tab's results. It still keeps only the first rows. The command palette offers **Count all** too.
+
+To save every row instead, choose **Export all rows to file…** from the same chip ([Export every row to a file](#export-every-row-to-a-file)).
+
+Two kinds of statement always run to their end, so their count is complete the first time:
+
+- one that may change data, such as an `INSERT … RETURNING`
+- a `SELECT` that locks its rows, such as `SELECT … FOR SHARE`, so every row is locked
+
+dbSelect tells them by their words. A `SELECT` that calls a function which changes data stops like any other read.
+
+| Database         | Differs                                                                                                    |
+| ---------------- | ---------------------------------------------------------------------------------------------------------- |
+| SQL Server       | reads some statements to their end the first time ([SQL Server](/docs/sql-server#in-the-sql-editor))       |
+| DynamoDB         | **Count all** reads the whole table, at a scan's cost ([DynamoDB](/docs/dynamodb#in-the-sql-editor))       |
+| OpenSearch       | the server ends a result at its own limit, which **Count all** can't pass ([OpenSearch](/docs/opensearch)) |
+| Redis and Valkey | a reply arrives whole, so its count is always complete                                                     |
 
 ### Several results from one statement
 
@@ -337,7 +366,7 @@ Renaming a connection keeps its saved queries with it, and deleting a connection
 - **Download SQL**: the rows as `INSERT` statements into a table named `table`, since a result doesn't name its table. Replace it with the name you want. MongoDB, Redis®, and Valkey don't offer it.
 - **Copy as TSV** or **Copy as Markdown**: the selected rows, or all of them.
 
-A file is named after its statement's number, such as `statement-1.csv`.
+An export holds every row the result keeps, in the grid's order, whichever page is shown. A file is named after its statement's number, such as `statement-1.csv`.
 
 ### Export every row to a file
 

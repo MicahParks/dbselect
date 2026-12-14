@@ -8,6 +8,7 @@ import { faFileExport } from "@fortawesome/sharp-solid-svg-icons/faFileExport";
 import { faFloppyDisk } from "@fortawesome/sharp-solid-svg-icons/faFloppyDisk";
 import { faFloppyDisks } from "@fortawesome/sharp-solid-svg-icons/faFloppyDisks";
 import { faForward } from "@fortawesome/sharp-solid-svg-icons/faForward";
+import { faHashtag } from "@fortawesome/sharp-solid-svg-icons/faHashtag";
 import { faIndent } from "@fortawesome/sharp-solid-svg-icons/faIndent";
 import { faKeyboard } from "@fortawesome/sharp-solid-svg-icons/faKeyboard";
 import { faPlay } from "@fortawesome/sharp-solid-svg-icons/faPlay";
@@ -41,9 +42,17 @@ import { HistoryDrawer } from "~/workspace/history-drawer";
 import { useQueryCompletion } from "~/workspace/query-completion";
 import { ResultsPane } from "~/workspace/results";
 import { QueryStatus } from "~/workspace/query-status";
-import { ranSql, runs, useRun, type QueryRun } from "~/workspace/runs";
+import {
+  ranSql,
+  runs,
+  useRun,
+  type QueryRun,
+  type RunOptions,
+  type StatementRun,
+} from "~/workspace/runs";
 import { SaveQueryDialog, useSaveQuery } from "~/workspace/save-query";
 import { tabHref, useTabs, type QueryTab as QueryTabModel } from "~/workspace/store";
+import { numbered } from "~/workspace/views";
 import { TransactionControls, type Refusal } from "~/workspace/transaction";
 import type { Route } from "./+types/query";
 
@@ -124,9 +133,9 @@ function QueryView({ tab }: { tab: QueryTabModel }) {
   } = useSaveQuery(tab);
 
   const askWrite = useAskWrite();
-  const start = (target: RunTarget, explain: ExplainMode, writesConfirmed = false) => {
+  const start = (target: RunTarget, explain: ExplainMode, options: RunOptions = {}) => {
     setRefused(null);
-    void runs.start(tab.id, connection.id, target, explain, writesConfirmed).then((done) => {
+    void runs.start(tab.id, connection.id, target, explain, options).then((done) => {
       if (done.asks) {
         const one = done.asks.length === 1;
         askWrite({
@@ -136,7 +145,7 @@ function QueryView({ tab }: { tab: QueryTabModel }) {
             ? `This ${unit} may write, and nothing has run yet:`
             : `These ${unit}s may write, and nothing has run yet:`,
           statements: done.asks,
-          run: () => start(target, explain, true),
+          run: () => start(target, explain, { ...options, writesConfirmed: true }),
         });
         return;
       }
@@ -163,7 +172,17 @@ function QueryView({ tab }: { tab: QueryTabModel }) {
   };
   const again = () => {
     if (run && !running) {
-      start({ text: run.sql, offset: run.offset, cursor: run.cursor }, run.explain);
+      start({ text: run.sql, offset: run.offset, cursor: run.cursor }, run.explain, {
+        countAll: run.countAll,
+      });
+    }
+  };
+  // The statement runs again by a cursor at its start, alone and to its end, whatever ran with it.
+  const countAll = (statement: StatementRun) => {
+    if (run && !running) {
+      start({ text: run.sql, offset: run.offset, cursor: statement.offset }, run.explain, {
+        countAll: true,
+      });
     }
   };
   const cancel = () => {
@@ -266,6 +285,17 @@ function QueryView({ tab }: { tab: QueryTabModel }) {
                     : []),
                 ]
               : []),
+            ...(run && !run.countAll ? run.statements : [])
+              .filter((s) => s.results.some((r) => r.capped))
+              .map((s) => ({
+                id: `query:count-all:${s.index}`,
+                group,
+                label: "Count all",
+                detail: `runs ${numbered(unit, s.index).toLowerCase()} again, to its last row`,
+                icon: faHashtag,
+                keywords: "rows total more read every",
+                run: () => countAll(s),
+              })),
           ]),
       ...(isSql && formatReason === ""
         ? [
@@ -510,6 +540,7 @@ function QueryView({ tab }: { tab: QueryTabModel }) {
             waiting={waiting}
             place={place}
             onRetry={again}
+            onCountAll={countAll}
             notice={
               refused && (
                 <ErrorCallout

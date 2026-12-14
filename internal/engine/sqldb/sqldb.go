@@ -87,6 +87,13 @@ type Kit struct {
 	// DefaultRow is what follows a table's name to insert a row of its defaults, where the dialect's EmptyInsert
 	// cannot say it without the table's columns.
 	DefaultRow func(ctx context.Context, schema, name string) (string, error)
+	// Drains is a driver whose rows, closed or passed for the next result set, are first read to their end: a
+	// result of a statement that only reads, left at the rows a run keeps, ends its statement on the server instead,
+	// as a count limit does.
+	Drains bool
+	// CanStop reports whether query, a statement that only reads, may end so on conn, on a driver that Drains: nil
+	// where every one may. held is a connection that may hold a transaction.
+	CanStop func(ctx context.Context, conn *sql.Conn, query string, held bool) (bool, error)
 }
 
 // Savepoints set, release, and roll back to a savepoint, each with %s for its name. An empty Release is a

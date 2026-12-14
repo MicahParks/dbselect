@@ -140,6 +140,11 @@ h4 {
   color: var(--wa-color-text-quiet);
 }
 
+/* A chip that opens a menu of what its fact offers. */
+.chip-menu {
+  cursor: pointer;
+}
+
 /* A chip that holds a name, which is written as the database or the machine writes it. */
 .chip-name {
   letter-spacing: 0;

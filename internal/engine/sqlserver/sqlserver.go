@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -219,6 +220,8 @@ func (dr Driver) open(ctx context.Context, p engine.Params, database string) (*D
 	d.Runner = sqldb.New(d.db, connector, sqldb.Kit{
 		Dialect:          dialect,
 		Syntax:           sqlsplit.TSQL,
+		Drains:           true,
+		CanStop:          canStop,
 		Column:           column,
 		Affected:         affected,
 		Transaction:      transaction,
@@ -362,6 +365,65 @@ func changed(ctx context.Context, tx *sql.Tx, st engine.Statement) (int64, error
 	var n int64
 	err := tx.QueryRowContext(ctx, st.SQL+";\nSELECT CAST(@@ROWCOUNT AS BIGINT)", sqldb.Args(st.Args)...).Scan(&n)
 	return n, err
+}
+
+// setOperators join a SELECT to the one before it in one result set.
+var setOperators = []string{"UNION", "ALL", "EXCEPT", "INTERSECT"}
+
+// statementLeads begin a T-SQL statement that reads no rows and that no query holds outside parentheses. One
+// typed after a query without a semicolon is in the query's batch, and would not run if the batch were stopped.
+var statementLeads = []string{
+	"BEGIN", "COMMIT", "ROLLBACK", "SAVE", "SET", "USE", "DECLARE", "IF", "WHILE", "PRINT", "RAISERROR", "THROW",
+	"WAITFOR", "RETURN", "GOTO", "BREAK", "CONTINUE", "OPEN", "CLOSE", "DEALLOCATE", "DBCC", "CHECKPOINT", "DENY",
+	"BACKUP", "RESTORE", "RECONFIGURE", "SHUTDOWN", "REVERT", "SETUSER", "ENABLE", "DISABLE", "ADD", "BULK",
+	"READTEXT", "WRITETEXT", "UPDATETEXT",
+}
+
+// loneQuery reports a batch that is one query and nothing else: it begins as one, its SELECTs outside
+// parentheses make one result set, where a batch of several written without a semicolon sends a result set for
+// each, and no other statement follows it.
+func loneQuery(query string) bool {
+	first := sqlsplit.Words(query, sqlsplit.TSQL, 1)
+	if len(first) == 0 || !slices.Contains([]string{"SELECT", "WITH"}, strings.ToUpper(first[0])) {
+		return false
+	}
+	for _, lead := range statementLeads {
+		if _, _, found := sqlsplit.CutWord(query, sqlsplit.TSQL, lead); found {
+			return false
+		}
+	}
+	_, rest, _ := sqlsplit.CutWord(query, sqlsplit.TSQL, "SELECT")
+	for {
+		before, after, found := sqlsplit.CutWord(rest, sqlsplit.TSQL, "SELECT")
+		if !found {
+			return true
+		}
+		words := sqlsplit.Words(before, sqlsplit.TSQL, 1<<20)
+		if len(words) == 0 || !slices.Contains(setOperators, strings.ToUpper(words[len(words)-1])) {
+			return false
+		}
+		rest = after
+	}
+}
+
+// canStop reports whether a result of query, a batch that only reads, may end the batch at the rows a run keeps,
+// by the attention that stops it. Only a batch that is one query: an attention ends the whole batch, so a later
+// result set or a COMMIT after the query would never run. Not one that reads a function of the statement before
+// it, @@ROWCOUNT or @@ERROR, which the question below would answer. And not, on a connection that may hold a
+// transaction, while one is open under XACT_ABORT: an attention rolls it back.
+func canStop(ctx context.Context, conn *sql.Conn, query string, held bool) (bool, error) {
+	if !loneQuery(query) {
+		return false, nil
+	}
+	if !held {
+		return true, nil
+	}
+	if strings.Contains(query, "@@") {
+		return false, nil
+	}
+	var kept bool
+	err := conn.QueryRowContext(ctx, "SELECT CAST(CASE WHEN @@TRANCOUNT > 0 AND @@OPTIONS & 16384 <> 0 THEN 0 ELSE 1 END AS BIT)").Scan(&kept)
+	return kept, err
 }
 
 // transaction reads XACT_STATE(): a transaction that can only be rolled back is failed.

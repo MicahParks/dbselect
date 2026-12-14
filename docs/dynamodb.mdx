@@ -51,7 +51,7 @@ It runs `SELECT`, `INSERT`, `UPDATE`, and `DELETE`. A statement ends at a semico
 
 Each statement is a separate request. DynamoDB keeps no session and holds no transaction across statements, so the toolbar shows no **Commit** or **Rollback**. **Cancel** ends the statement's request.
 
-A `SELECT` reads pages only until it has **Rows kept from a query** rows ([General](/docs/settings#general)). So a result of a whole table costs only the rows shown, and its count stops there.
+A `SELECT` reads pages only until it has **Rows kept from a query** rows ([General](/docs/settings#general)). So a result of a whole table costs only the rows shown, and its count stops there. **Count all** reads every page, which costs the read capacity of a scan of the table ([Count a larger result](/docs/sql-editor#count-a-larger-result)).
 
 A result's columns follow the `SELECT`'s list when it names attributes. Otherwise they're by name, the table's key first once you've opened the table. DynamoDB shows no plan, so there's no **Explain**.
 

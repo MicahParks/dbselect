@@ -9,6 +9,7 @@ import {
   resultDocuments,
   resultInserts,
   resultMarkdown,
+  resultTSV,
   rowInsert,
   rowJSON,
 } from "./export";
@@ -55,6 +56,10 @@ describe("export", () => {
     expect(resultCSV(columns, [row, row2])).toBe(
       'id,Note Text\r\n1,\r\n2,"say ""hi"", it\'s fine"\r\n',
     );
+  });
+  it("renders TSV as a spreadsheet takes a paste, a cell kept to one line and NULL empty", () => {
+    const odd = { __i: 2, c0: "a\tb", c1: "two\r\nlines" };
+    expect(resultTSV(columns, [row, odd])).toBe("id\tNote Text\n1\t\na b\ttwo lines");
   });
   it("renders a Markdown table, a cell kept to one line", () => {
     const odd = { __i: 2, c0: "a|b\\c", c1: "two\r\nlines" };

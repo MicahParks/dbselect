@@ -18,7 +18,9 @@ type console struct {
 	db   *sql.DB
 	conn *sql.Conn
 	tx   dbselectv1.TransactionState
-	lost bool
+	// stale is a transaction not read since a run began: the connection may hold one tx does not say.
+	stale bool
+	lost  bool
 }
 
 var _ engine.Console = (*console)(nil)
@@ -108,7 +110,7 @@ func (c *console) refresh(ctx context.Context) {
 		_ = c.conn.Raw(func(any) error { return driver.ErrBadConn })
 		return
 	}
-	c.tx = tx
+	c.tx, c.stale = tx, false
 }
 
 // Execute splits p.SQL into statements and runs them in order, reporting progress through send. A statement the
@@ -131,12 +133,15 @@ func (c *console) Execute(ctx context.Context, p engine.ExecParams, send engine.
 	run := engine.NewRunning(cancel)
 	defer r.runs.Add(p.QueryID, run)()
 
+	// The run's first statement finds the connection as the last run left it; one after it, as no one has read.
+	idle := !c.stale && c.tx == dbselectv1.TransactionState_TRANSACTION_STATE_NONE
+	c.stale = true
 	start := time.Now()
 	stopped, err := engine.EachStatement(stmts, send, func(index uint32, sql string) error {
 		if p.ReadOnly || r.kit.ReadOnlyEach {
 			return r.runReadOnly(qctx, c.conn, run, index, sql, p, send)
 		}
-		return r.runStatement(qctx, c.conn, run, index, sql, p, send)
+		return r.runStatement(qctx, c.conn, run, index, sql, p, !idle || index > 0, send)
 	})
 	if err != nil {
 		return err

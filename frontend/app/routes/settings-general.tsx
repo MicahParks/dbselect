@@ -26,7 +26,7 @@ const sections: Section[] = [
         kind: "number",
         key: "maxQueryRows",
         label: "Rows kept from a query",
-        hint: "The most rows the editor keeps from one statement, and where a statement an AI client runs is stopped.",
+        hint: "The most rows the editor reads and keeps from one result. A statement that only reads stops there, and so does any an AI client runs.",
       },
       {
         kind: "number",

@@ -960,6 +960,7 @@ func testServer(t *testing.T, s server) {
 			Begin:     "SET TRANSACTION READ WRITE",
 			Sleep:     "SELECT COUNT(*) FROM all_objects a, all_objects b, all_objects c",
 			Cancelled: dbselectv1.TransactionState_TRANSACTION_STATE_OPEN,
+			Many:      enginetest.Reads{SQL: "SELECT LEVEL FROM dual CONNECT BY LEVEL <= 200000", Rows: 200000},
 		})
 	})
 

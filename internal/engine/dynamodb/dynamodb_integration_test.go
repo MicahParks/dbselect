@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -438,13 +439,13 @@ func TestServer(t *testing.T) {
 	})
 
 	t.Run("the console", func(t *testing.T) {
-		run := func(sql string, maxRows int) []*dbselectv1.ExecuteQueryResponse {
+		execute := func(p engine.ExecParams) []*dbselectv1.ExecuteQueryResponse {
 			console, err := d.Console(ctx)
 			if err != nil {
 				t.Fatal(err)
 			}
 			var events []*dbselectv1.ExecuteQueryResponse
-			err = console.Execute(ctx, engine.ExecParams{SQL: sql, MaxRows: maxRows}, func(e *dbselectv1.ExecuteQueryResponse) error {
+			err = console.Execute(ctx, p, func(e *dbselectv1.ExecuteQueryResponse) error {
 				events = append(events, e)
 				return nil
 			})
@@ -452,6 +453,9 @@ func TestServer(t *testing.T) {
 				t.Fatal(err)
 			}
 			return events
+		}
+		run := func(sql string, maxRows int) []*dbselectv1.ExecuteQueryResponse {
+			return execute(engine.ExecParams{SQL: sql, MaxRows: maxRows})
 		}
 		events := run(`SELECT "city", "pk" FROM "dbselect_suite_items" WHERE "pk" = 'b'; INSERT INTO "dbselect_suite_single" VALUE {'id': 'two'}`, 100)
 		var tags []string
@@ -478,6 +482,20 @@ func TestServer(t *testing.T) {
 			if e.HasDone() && (!e.GetDone().GetTruncated() || !e.GetDone().GetRowCountCapped() || e.GetDone().GetRowCount() != 3) {
 				t.Errorf("a result past its rows = %v", e.GetDone())
 			}
+		}
+		all, err := d.Count(ctx, region, items, nil, "")
+		if err != nil || all <= 3 {
+			t.Fatalf("the table's items = %d: %v", all, err)
+		}
+		sent := 0
+		for _, e := range execute(engine.ExecParams{SQL: `SELECT * FROM "dbselect_suite_items"`, MaxRows: 3, CountAll: true}) {
+			sent += len(e.GetRows().GetRows())
+			if done := e.GetDone(); e.HasDone() && (!done.GetTruncated() || done.GetRowCountCapped() || done.GetRowCount() != all || done.GetCommandTag() != "SELECT "+strconv.FormatUint(all, 10)) {
+				t.Errorf("a result counted past its rows = %v, of %d items", done, all)
+			}
+		}
+		if sent != 3 {
+			t.Errorf("a result counted past its rows sent %d", sent)
 		}
 		failed := false
 		for _, e := range run(`SELEC 1; SELECT * FROM "dbselect_suite_items"`, 3) {

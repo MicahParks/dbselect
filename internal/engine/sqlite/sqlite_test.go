@@ -994,8 +994,12 @@ func TestExecute(t *testing.T) {
 	}
 
 	got = run(t, db, engine.ExecParams{SQL: "SELECT * FROM people", MaxRows: 2})
-	if done := got[3].GetDone(); !done.GetTruncated() || done.GetRowCount() != 6 || len(got[2].GetRows().GetRows()) != 2 {
-		t.Errorf("truncated run = %v", done)
+	if done := got[3].GetDone(); !done.GetTruncated() || done.GetRowCount() != 2 || !done.GetRowCountCapped() || len(got[2].GetRows().GetRows()) != 2 {
+		t.Errorf("stopped run = %v", done)
+	}
+	got = run(t, db, engine.ExecParams{SQL: "SELECT * FROM people", MaxRows: 2, CountAll: true})
+	if done := got[3].GetDone(); !done.GetTruncated() || done.GetRowCount() != 6 || done.GetCommandTag() != "SELECT 6" || len(got[2].GetRows().GetRows()) != 2 {
+		t.Errorf("counted run = %v", done)
 	}
 
 	got = run(t, db, engine.ExecParams{SQL: "SELECT 1;\nSELECT 'é' FORM people;\nSELECT 2", MaxRows: 10})
@@ -1208,7 +1212,7 @@ func TestReadOnlyQuery(t *testing.T) {
 	})
 
 	t.Run("a read", func(t *testing.T) {
-		got := run(t, db, engine.ExecParams{SQL: "SELECT name FROM people ORDER BY id", MaxRows: 2, ReadOnly: true})
+		got := run(t, db, engine.ExecParams{SQL: "SELECT name FROM people ORDER BY id", MaxRows: 2, ReadOnly: true, CountAll: true})
 		if got.kinds() != "started columns rows done finished" {
 			t.Fatalf("events = %s: %v", got.kinds(), got)
 		}
@@ -1254,6 +1258,8 @@ func TestConsole(t *testing.T) {
 		Table:     "nokey",
 		Sleep:     "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n) SELECT COUNT(*) FROM n",
 		Cancelled: dbselectv1.TransactionState_TRANSACTION_STATE_OPEN,
+		Many:      enginetest.Reads{SQL: "WITH RECURSIVE n (i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 200000) SELECT i FROM n", Rows: 200000},
+		Returning: "WITH RECURSIVE n (i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 10) INSERT INTO nokey (v) SELECT 'console' FROM n RETURNING v",
 	})
 }
 
@@ -1270,7 +1276,11 @@ func TestCountLimit(t *testing.T) {
 		"stops a longer read-only result": {params: engine.ExecParams{SQL: many, MaxRows: 7, CountLimit: 50, ReadOnly: true}, rows: 7, count: 50, capped: true},
 		"at the rows kept":                {params: engine.ExecParams{SQL: many, MaxRows: 50, CountLimit: 50}, rows: 50, count: 50, capped: true},
 		"leaves a result of its own size": {params: engine.ExecParams{SQL: "SELECT id FROM people", MaxRows: 2, CountLimit: 6}, rows: 2, count: 6},
-		"is no limit when there is none":  {params: engine.ExecParams{SQL: many, MaxRows: 2}, rows: 2, count: 1296},
+		"stops a read that counts all":    {params: engine.ExecParams{SQL: many, MaxRows: 7, CountLimit: 50, CountAll: true}, rows: 7, count: 50, capped: true},
+		"is the rows kept without one":    {params: engine.ExecParams{SQL: many, MaxRows: 2}, rows: 2, count: 2, capped: true},
+		"is the rows kept, read-only":     {params: engine.ExecParams{SQL: many, MaxRows: 2, ReadOnly: true}, rows: 2, count: 2, capped: true},
+		"is none for a run that asks":     {params: engine.ExecParams{SQL: many, MaxRows: 2, CountAll: true}, rows: 2, count: 1296},
+		"is none for a write":             {params: engine.ExecParams{SQL: "UPDATE people SET name = name RETURNING id", MaxRows: 2}, rows: 2, count: 6},
 	}
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {
