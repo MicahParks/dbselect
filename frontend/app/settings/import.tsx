@@ -6,7 +6,7 @@ import type WaFileInput from "@awesome.me/webawesome-pro/dist/components/file-in
 import { faFileImport } from "@fortawesome/sharp-solid-svg-icons/faFileImport";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useMutation } from "@tanstack/react-query";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { ErrorCallout } from "~/components/error-callout";
 import { Busy } from "~/components/feedback";
@@ -53,26 +53,34 @@ export function ImportConfig({ onImported }: { onImported: () => void }) {
   // A new key empties the file input once its file has been imported.
   const [round, setRound] = useState(0);
 
+  // The file last read: the inner input's own input event reaches here before the field takes its file, so
+  // each choice arrives once with the file before it, which is not read again.
+  const last = useRef<File>(undefined);
   const read = useMutation({
     mutationFn: async (file: File) => {
       const json = await file.text();
       return { json, preview: await configClient.previewImport({ json }) };
     },
-    onSuccess: ({ json, preview }) =>
-      setChosen({
-        json,
-        preview,
-        // A connection whose name is already saved is left unticked: ticking it replaces the saved one.
-        connections: preview.connections
-          .map((c) => c.name)
-          .filter((name) => !preview.conflicts.includes(name)),
-        licenseKey: preview.license !== undefined && !licensed,
-        settings: false,
-        charts: preview.chartCount + preview.dashboardCount > 0,
-        savedQueries: preview.savedQueryCount > 0,
-      }),
-    onError: () => setChosen(undefined),
   });
+  // Only the latest read is shown: callbacks given to mutate run for its last call alone, so an earlier file's
+  // slower answer is dropped.
+  const readFile = (file: File) =>
+    read.mutate(file, {
+      onSuccess: ({ json, preview }) =>
+        setChosen({
+          json,
+          preview,
+          // A connection whose name is already saved is left unticked: ticking it replaces the saved one.
+          connections: preview.connections
+            .map((c) => c.name)
+            .filter((name) => !preview.conflicts.includes(name)),
+          licenseKey: preview.license !== undefined && !licensed,
+          settings: false,
+          charts: preview.chartCount + preview.dashboardCount > 0,
+          savedQueries: preview.savedQueryCount > 0,
+        }),
+      onError: () => setChosen(undefined),
+    });
   const run = useMutation({
     mutationFn: (c: Chosen) =>
       configClient.importConfig({
@@ -126,9 +134,13 @@ export function ImportConfig({ onImported }: { onImported: () => void }) {
           accept=".json,application/json"
           onInput={(e) => {
             const file = (e.target as WaFileInput).files[0];
+            if (file === last.current) {
+              return;
+            }
+            last.current = file;
             run.reset();
             if (file) {
-              read.mutate(file);
+              readFile(file);
             } else {
               read.reset();
               setChosen(undefined);

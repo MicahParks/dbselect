@@ -46,6 +46,7 @@ import { SupportDialog } from "./components/support-dialog";
 import { Toaster } from "./components/toast";
 import { UpdateDialog } from "./components/update";
 import { queryClient } from "./lib/api";
+import { holdFoldMotion } from "./lib/folds";
 import { schemeScript } from "./lib/scheme";
 import { applyThemeFromLocation, themeClasses } from "./lib/theme";
 
@@ -77,6 +78,7 @@ export default function App() {
   useEffect(() => {
     void applyThemeFromLocation();
   }, []);
+  useEffect(holdFoldMotion, []);
   return (
     <QueryClientProvider client={queryClient}>
       <RouteProgress />

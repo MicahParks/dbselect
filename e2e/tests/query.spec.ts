@@ -524,7 +524,7 @@ test("explains a statement as a plan tree", async ({ page }) => {
   await page.setViewportSize({ width: 1120, height: 800 });
   const split = page.locator("wa-split-panel.query-split");
   const position = await split.getAttribute("position");
-  await runQuery(page, "SELECT * FROM e2e.customers WHERE id < 10");
+  await typeSql(page, page.locator(".query-pane"), "SELECT * FROM e2e.customers WHERE id < 10");
   await page.getByRole("button", { name: "Explain" }).click();
   await page.getByRole("menuitem", { name: "Explain analyze" }).click();
   await expect(page.getByText(/execution [\d.,]+ ms/)).toBeVisible();
@@ -542,10 +542,7 @@ test("explains a statement as a plan tree", async ({ page }) => {
 
 /** explainAnalyze runs a statement through the toolbar's Explain analyze and waits for its plan. */
 async function explainAnalyze(page: Page, sql: string) {
-  const editor = page.locator(".query-pane").getByRole("textbox", { name: /editor$/ });
-  await editor.click();
-  await page.keyboard.press("ControlOrMeta+a");
-  await page.keyboard.insertText(sql);
+  await typeSql(page, page.locator(".query-pane"), sql);
   await page.getByRole("button", { name: "Explain" }).click();
   await page.getByRole("menuitem", { name: "Explain analyze" }).click();
   const plan = page.locator(".plan-view");

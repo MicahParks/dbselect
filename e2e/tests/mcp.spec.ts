@@ -11,6 +11,7 @@ import {
   moreOptions,
   openDialog,
   postgres,
+  postgresIn,
   savedCard,
   toast,
   toastGone,
@@ -422,8 +423,12 @@ test("a read-only login made from the workspace is what an AI client signs in as
   const name = "e2e-ai-login";
   const login = "dbselect_ai_e2e";
   const url = new URL(databaseURL);
+  // The server's own postgres database, where no spec makes a schema: the script grants on each schema it lists,
+  // and a schema another spec dropped before it ran failed it.
+  const database = "postgres";
   const drop = () =>
-    postgres(
+    postgresIn(
+      database,
       `DO $$ BEGIN IF EXISTS (SELECT FROM pg_roles WHERE rolname = '${login}') THEN DROP OWNED BY ${login}; DROP ROLE ${login}; END IF; END $$`,
     );
   const rpc = "/dbselect.v1.ConfigService/";
@@ -439,7 +444,7 @@ test("a read-only login made from the workspace is what an AI client signs in as
             server: {
               host: url.hostname,
               port: Number(url.port),
-              database: url.pathname.slice(1),
+              database,
               username: url.username,
               password: url.password,
               tlsMode: "disable",

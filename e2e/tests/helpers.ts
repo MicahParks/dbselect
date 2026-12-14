@@ -44,8 +44,18 @@ export async function connect(
 }
 
 /** postgres runs statements on the compose PostgreSQL, each in turn, and answers the last one's rows. */
-export async function postgres(...statements: string[]): Promise<Record<string, unknown>[]> {
-  const client = new pg.Client({ connectionString: databaseURL });
+export function postgres(...statements: string[]): Promise<Record<string, unknown>[]> {
+  return postgresIn(new URL(databaseURL).pathname.slice(1), ...statements);
+}
+
+/** postgresIn runs statements as postgres does, on another database of the same server. */
+export async function postgresIn(
+  database: string,
+  ...statements: string[]
+): Promise<Record<string, unknown>[]> {
+  const url = new URL(databaseURL);
+  url.pathname = `/${database}`;
+  const client = new pg.Client({ connectionString: url.href });
   await client.connect();
   try {
     let rows: Record<string, unknown>[] = [];
@@ -211,8 +221,11 @@ export async function exportChart(
 ) {
   // Exactly Export: a tab's close button is named for its title, which may say the word too.
   await page.getByRole("button", { name: "Export", exact: true }).click();
-  await page.getByRole("menuitem", { name: menu }).click();
-  await page.getByRole("menuitem", { name: backdrop, exact: true }).click();
+  const item = page.getByRole("menuitem", { name: menu });
+  await item.click();
+  // Within the item picked: a submenu the pointer opened on its way there may still be closing, its backdrops
+  // named the same.
+  await item.getByRole("menuitem", { name: backdrop, exact: true }).click();
 }
 
 /** pngOf reads a downloaded file as a PNG: its size from the IHDR chunk, which the signature must precede. */

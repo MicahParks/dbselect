@@ -59,6 +59,7 @@ import {
   editRoundTrip,
   filterLastTwo,
   flip,
+  importRefused,
   importRoundTrip,
   inConnectionMenu,
   insertRoundTrip,
@@ -554,7 +555,7 @@ for (const engine of engines) {
     });
 
     test("explains a statement as a plan tree", async ({ page }) => {
-      await runQuery(page, engine.query);
+      await typeSql(page, page.locator(".query-pane"), engine.query);
       await page.getByRole("button", { name: "Explain" }).click();
       const plan = page.locator(".plan-view");
       if (engine.analyzes === false) {
@@ -664,9 +665,7 @@ for (const engine of engines) {
     test("imports a CSV file, and keeps nothing of one the database refuses", async ({ page }) => {
       if (engine.imports === false) {
         await openTable(page, engine.schema, "e2e_customers");
-        await expect(
-          page.getByRole("button", { name: "Import", exact: true }).first(),
-        ).toBeDisabled();
+        await importRefused(page);
         return;
       }
       await importRoundTrip(page, engine.schema, "e2e_imports", engine.refused);
@@ -792,7 +791,7 @@ test.describe("Redis edits and commands", () => {
     page,
   }) => {
     await openTable(page, "1", "keys");
-    await expect(page.getByRole("button", { name: "Import", exact: true }).first()).toBeDisabled();
+    await importRefused(page);
     await page.getByRole("tab", { name: "Structure" }).click();
     await expect(page.getByRole("button", { name: "Add column" })).toBeDisabled();
     await structureMenu(page);
@@ -1690,7 +1689,7 @@ test.describe("DynamoDB", () => {
     expect(await inConnectionMenu(page, "Server activity")).toBe(0);
     await expect(page.getByRole("button", { name: "Explain" })).toHaveCount(0);
     await openTable(page, region, "e2e_customers");
-    await expect(page.getByRole("button", { name: "Import", exact: true }).first()).toBeDisabled();
+    await importRefused(page);
   });
 
   test("browses a table page after page, a WHERE box, and its structure", async ({ page }) => {
@@ -1844,7 +1843,11 @@ test.describe("MongoDB", () => {
   });
 
   test("explains a find as a plan tree", async ({ page }) => {
-    await runQuery(page, `db.e2e_customers.find({name: "customer_005"})`);
+    await typeSql(
+      page,
+      page.locator(".query-pane"),
+      `db.e2e_customers.find({name: "customer_005"})`,
+    );
     await page.getByRole("button", { name: "Explain" }).click();
     await page.getByRole("menuitem", { name: "Explain analyze" }).click();
     const plan = page.locator(".plan-view");

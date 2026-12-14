@@ -187,6 +187,15 @@ export async function settled(page: Page) {
   );
 }
 
+/**
+ * importRefused checks that a table's Import is disabled, in a window wide enough that Import keeps its place on
+ * the rows toolbar: at Playwright's 1280 an estimated count beside the pager moves it under More.
+ */
+export async function importRefused(page: Page) {
+  await page.setViewportSize({ width: 1600, height: 720 });
+  await expect(page.getByRole("button", { name: "Import", exact: true }).first()).toBeDisabled();
+}
+
 /** toast is the notice that confirms something happened. */
 export function toast(page: Page, text: string) {
   return page.locator("wa-toast-item").filter({ hasText: text });
