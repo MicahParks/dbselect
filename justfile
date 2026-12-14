@@ -131,18 +131,16 @@ install:
     cd e2e && npm ci
     cd desktop && npm ci
 
-# Lint proto/, then prove dbselect.license.v1 against the tag released, the newest release's commit: every later
-# build reads a key already sold, so the package only adds. Before the first release there is no such tag: lint only.
+# Lint proto/, then prove dbselect.license.v1 against the newest release's tag, v<version>: every later build reads a
+# key already sold, so the package only adds.
 check-proto:
     #!/usr/bin/env bash
     set -euo pipefail
     buf lint
-    if ! git rev-parse -q --verify refs/tags/released >/dev/null; then
-        echo "check-proto: no tag released, the newest release's commit: lint only"
-        exit 0
-    fi
-    if ! buf breaking --against '.git#tag=released' --path proto/dbselect/license; then
-        echo "check-proto: proto/dbselect/license/ breaks a key sold by the release tagged released: add beside, never renumber, rename, or remove"
+    tag=$(git tag -l 'v*' --sort=-v:refname | head -n1)
+    [ -n "$tag" ] || { echo "check-proto: no release tag v<version>: git fetch --tags"; exit 1; }
+    if ! buf breaking --against ".git#tag=$tag" --path proto/dbselect/license; then
+        echo "check-proto: proto/dbselect/license/ breaks a key sold by $tag: add beside, never renumber, rename, or remove"
         exit 1
     fi
 
@@ -512,13 +510,15 @@ upload-release:
     desktop/release/upload-release.sh
 
 # Tag a release's commit v<version> and publish its GitHub Release, or bring one up to date: its CHANGELOG.md entry
-# and a link to dbselect.app's downloads, with no files of its own. After the release moves the tag released; an
-# earlier version names its commit (`just github-release 1.0.0 8583b97`). A version's tag never moves.
-github-release release=version commit="released":
+# and a link to dbselect.app's downloads, with no files of its own. Run on the release's commit, or name it
+# (`just github-release 1.0.0 8583b97`). A version's tag never moves.
+github-release release=version commit="HEAD":
     #!/usr/bin/env bash
     set -euo pipefail
     tag=v{{release}}
     commit=$(git rev-parse --verify '{{commit}}^{commit}')
+    at=$(git show "$commit:desktop/package.json" | jq -r .version)
+    [ "$at" = '{{release}}' ] || { echo "$commit is version $at, not {{release}}"; exit 1; }
     notes=$(go run ./cmd/changelog github '{{release}}')
     if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
         [ "$(git rev-parse "$tag^{commit}")" = "$commit" ] || { echo "$tag is on another commit: a version's tag never moves"; exit 1; }
