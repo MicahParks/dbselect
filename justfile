@@ -239,11 +239,16 @@ shots-diff *args:
 
 # The engines' packages under internal/engine/ alone, a suite's beside them under internal/ (sshtunnel), or all, the
 # whole module; go test's arguments follow the engines (`just test-db mysql,oracle -run TestPlan`).
+# Each engine's suite recreates the same schema on the shared servers, so two runs of one engine's suite take turns.
 # Each engine's integration suite, which `just test` skips, on its every server: the engines named by commas, or all.
 [positional-arguments]
 test-db engines="all" *args:
     #!/usr/bin/env bash
     set -euo pipefail
+    for suite in $(if [ "$1" = all ]; then find internal internal/engine -mindepth 1 -maxdepth 1 -type d -printf '%f\n'; else echo "${1//,/ }"; fi | tr ' ' '\n' | sort -u); do
+        exec {lock}>"${XDG_RUNTIME_DIR:-/tmp}/dbselect-test-db-$suite.lock"
+        flock "$lock"
+    done
     dev/db.sh -a "$1"
     pkgs=(./...)
     [ "$1" = all ] || read -ra pkgs <<< "$(for e in ${1//,/ }; do [ -d "internal/engine/$e" ] && printf './internal/engine/%s ' "$e" || printf './internal/%s ' "$e"; done)"
