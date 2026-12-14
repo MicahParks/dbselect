@@ -5,6 +5,7 @@ import { join } from "node:path";
 
 import { expect, type Page, test as base } from "@playwright/test";
 
+import { NoteKind } from "../../frontend/app/gen/dbselect/release/v1/release_pb";
 import { reportingPort, savedSQLiteName, siteOf, sqliteFile } from "../playwright.config";
 import { connectSaved, flip, listening, openDialog, toast, writeSupport } from "./helpers";
 import { endedKey } from "./keys";
@@ -401,14 +402,60 @@ test("Check for updates off fetches nothing; on, the list once, naming nothing o
   expect(await methods()).toEqual(["GetReleases"]);
 });
 
+test("the update dialog shows what each newer release brings, and links every release's notes", async ({
+  page,
+  start,
+}) => {
+  await site.releases([
+    {
+      version: after(2),
+      releaseTime: "2027-02-03T10:00:00Z",
+      summary: "Faster results.",
+      notes: [
+        { kind: NoteKind.NEW, text: "Export all rows to a file." },
+        { kind: NoteKind.FIXED, text: "A `FLOAT` column shows its type." },
+      ],
+    },
+    {
+      version: after(1),
+      releaseTime: "2027-01-12T10:00:00Z",
+      summary: "A security fix.",
+      notes: [{ kind: NoteKind.SECURITY, text: "A fix." }],
+    },
+    { version, releaseTime: "2026-12-08T10:00:00Z", summary: "This build's own." },
+  ]);
+  await start();
+  await page.goto("/connect");
+  await turnOn(page, "Check for updates");
+  await continueOf(page).click();
+  await expect(reportingScreen(page)).toHaveCount(0);
+
+  await page.getByRole("button", { name: `Update ${after(2)}` }).click();
+  const notes = openDialog(page, `dbSelect ${after(2)} is out`).getByRole("region", {
+    name: "What's new",
+  });
+  await expect(notes.getByRole("heading", { level: 3 })).toHaveText([
+    `${after(2)} · Feb 3`,
+    `${after(1)} · Jan 12`,
+  ]);
+  await expect(notes.getByRole("heading", { level: 4 })).toHaveText(["New", "Fixed", "Security"]);
+  await expect(notes).toContainText("Faster results.");
+  await expect(notes.locator("code")).toHaveText("FLOAT");
+  await expect(notes).not.toContainText("This build's own.");
+  await expect(notes.getByRole("link", { name: "All release notes" })).toHaveAttribute(
+    "href",
+    "https://dbselect.app/releases",
+  );
+});
+
 test("a key whose updates ended is offered its last covered version, and told a renewal covers the next", async ({
   page,
   start,
 }) => {
   // endedKey's updates ended on 2026-01-01.
   await site.releases([
-    { version: after(2), releaseTime: "2026-02-01T10:00:00Z" },
-    { version: after(1), releaseTime: "2025-12-01T10:00:00Z" },
+    { version: after(2), releaseTime: "2026-02-01T10:00:00Z", summary: "Past the key." },
+    { version: after(1), releaseTime: "2025-12-01T10:00:00Z", summary: "Covered." },
   ]);
   await start({ license: { key: endedKey } });
   await page.goto("/connect");
@@ -422,4 +469,6 @@ test("a key whose updates ended is offered its last covered version, and told a 
     `${after(2)}, released Feb 1, 2026, came after your key's updates ended on Jan 1, 2026: a renewed key covers it.`,
   );
   await expect(page.getByRole("button", { name: `Update ${after(2)}` })).toHaveCount(0);
+  await expect(dialog).toContainText("Covered.");
+  await expect(dialog).not.toContainText("Past the key.");
 });

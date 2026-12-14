@@ -132,6 +132,7 @@ type GetUpdateResponse struct {
 	xxx_hidden_Method      UpdateMethod           `protobuf:"varint,3,opt,name=method,enum=dbselect.v1.UpdateMethod"`
 	xxx_hidden_Checking    bool                   `protobuf:"varint,4,opt,name=checking"`
 	xxx_hidden_CheckTime   *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=check_time,json=checkTime"`
+	xxx_hidden_Releases    *[]*v1.Release         `protobuf:"bytes,6,rep,name=releases"`
 	XXX_raceDetectHookData protoimpl.RaceDetectHookData
 	XXX_presence           [1]uint32
 	unknownFields          protoimpl.UnknownFields
@@ -200,6 +201,15 @@ func (x *GetUpdateResponse) GetCheckTime() *timestamppb.Timestamp {
 	return nil
 }
 
+func (x *GetUpdateResponse) GetReleases() []*v1.Release {
+	if x != nil {
+		if x.xxx_hidden_Releases != nil {
+			return *x.xxx_hidden_Releases
+		}
+	}
+	return nil
+}
+
 func (x *GetUpdateResponse) SetOffered(v *v1.Release) {
 	x.xxx_hidden_Offered = v
 }
@@ -210,16 +220,20 @@ func (x *GetUpdateResponse) SetRenewal(v *v1.Release) {
 
 func (x *GetUpdateResponse) SetMethod(v UpdateMethod) {
 	x.xxx_hidden_Method = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 5)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 6)
 }
 
 func (x *GetUpdateResponse) SetChecking(v bool) {
 	x.xxx_hidden_Checking = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 5)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 6)
 }
 
 func (x *GetUpdateResponse) SetCheckTime(v *timestamppb.Timestamp) {
 	x.xxx_hidden_CheckTime = v
+}
+
+func (x *GetUpdateResponse) SetReleases(v []*v1.Release) {
+	x.xxx_hidden_Releases = &v
 }
 
 func (x *GetUpdateResponse) HasOffered() bool {
@@ -293,6 +307,9 @@ type GetUpdateResponse_builder struct {
 	Checking *bool
 	// check_time is when the list kept was fetched; unset before the first check.
 	CheckTime *timestamppb.Timestamp
+	// releases are every release newer than this build up to and including offered, newest first: what updating to
+	// offered brings.
+	Releases []*v1.Release
 }
 
 func (b0 GetUpdateResponse_builder) Build() *GetUpdateResponse {
@@ -302,14 +319,15 @@ func (b0 GetUpdateResponse_builder) Build() *GetUpdateResponse {
 	x.xxx_hidden_Offered = b.Offered
 	x.xxx_hidden_Renewal = b.Renewal
 	if b.Method != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 5)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 6)
 		x.xxx_hidden_Method = *b.Method
 	}
 	if b.Checking != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 5)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 6)
 		x.xxx_hidden_Checking = *b.Checking
 	}
 	x.xxx_hidden_CheckTime = b.CheckTime
+	x.xxx_hidden_Releases = &b.Releases
 	return m0
 }
 
@@ -318,14 +336,15 @@ var File_dbselect_v1_update_service_proto protoreflect.FileDescriptor
 const file_dbselect_v1_update_service_proto_rawDesc = "" +
 	"\n" +
 	" dbselect/v1/update_service.proto\x12\vdbselect.v1\x1a!dbselect/release/v1/release.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x12\n" +
-	"\x10GetUpdateRequest\"\x8d\x02\n" +
+	"\x10GetUpdateRequest\"\xc7\x02\n" +
 	"\x11GetUpdateResponse\x126\n" +
 	"\aoffered\x18\x01 \x01(\v2\x1c.dbselect.release.v1.ReleaseR\aoffered\x126\n" +
 	"\arenewal\x18\x02 \x01(\v2\x1c.dbselect.release.v1.ReleaseR\arenewal\x121\n" +
 	"\x06method\x18\x03 \x01(\x0e2\x19.dbselect.v1.UpdateMethodR\x06method\x12\x1a\n" +
 	"\bchecking\x18\x04 \x01(\bR\bchecking\x129\n" +
 	"\n" +
-	"check_time\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\tcheckTime*\xc7\x01\n" +
+	"check_time\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\tcheckTime\x128\n" +
+	"\breleases\x18\x06 \x03(\v2\x1c.dbselect.release.v1.ReleaseR\breleases*\xc7\x01\n" +
 	"\fUpdateMethod\x12\x1d\n" +
 	"\x19UPDATE_METHOD_UNSPECIFIED\x10\x00\x12\x1a\n" +
 	"\x16UPDATE_METHOD_DOWNLOAD\x10\x01\x12\x19\n" +
@@ -352,13 +371,14 @@ var file_dbselect_v1_update_service_proto_depIdxs = []int32{
 	3, // 1: dbselect.v1.GetUpdateResponse.renewal:type_name -> dbselect.release.v1.Release
 	0, // 2: dbselect.v1.GetUpdateResponse.method:type_name -> dbselect.v1.UpdateMethod
 	4, // 3: dbselect.v1.GetUpdateResponse.check_time:type_name -> google.protobuf.Timestamp
-	1, // 4: dbselect.v1.UpdateService.GetUpdate:input_type -> dbselect.v1.GetUpdateRequest
-	2, // 5: dbselect.v1.UpdateService.GetUpdate:output_type -> dbselect.v1.GetUpdateResponse
-	5, // [5:6] is the sub-list for method output_type
-	4, // [4:5] is the sub-list for method input_type
-	4, // [4:4] is the sub-list for extension type_name
-	4, // [4:4] is the sub-list for extension extendee
-	0, // [0:4] is the sub-list for field type_name
+	3, // 4: dbselect.v1.GetUpdateResponse.releases:type_name -> dbselect.release.v1.Release
+	1, // 5: dbselect.v1.UpdateService.GetUpdate:input_type -> dbselect.v1.GetUpdateRequest
+	2, // 6: dbselect.v1.UpdateService.GetUpdate:output_type -> dbselect.v1.GetUpdateResponse
+	6, // [6:7] is the sub-list for method output_type
+	5, // [5:6] is the sub-list for method input_type
+	5, // [5:5] is the sub-list for extension type_name
+	5, // [5:5] is the sub-list for extension extendee
+	0, // [0:5] is the sub-list for field type_name
 }
 
 func init() { file_dbselect_v1_update_service_proto_init() }

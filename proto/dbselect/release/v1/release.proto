@@ -18,6 +18,25 @@ message Release {
   // release_time is when the release's commit was made: a license key covers the releases before its update end.
   google.protobuf.Timestamp release_time = 2;
   repeated Build builds = 3;
+  // summary is the release in one sentence.
+  string summary = 4;
+  // notes are what changed for someone using the app, grouped by kind in NoteKind's order.
+  repeated Note notes = 5;
+}
+
+// Note is one change a release brings.
+message Note {
+  NoteKind kind = 1;
+  // text is plain text; a span between backticks is code.
+  string text = 2;
+}
+
+enum NoteKind {
+  NOTE_KIND_UNSPECIFIED = 0;
+  NOTE_KIND_SECURITY = 1;
+  NOTE_KIND_NEW = 2;
+  NOTE_KIND_IMPROVED = 3;
+  NOTE_KIND_FIXED = 4;
 }
 
 // Build is one file of a release, served from https://dl.dbselect.app.

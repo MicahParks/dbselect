@@ -14,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file dbselect/v1/update_service.proto.
  */
 export const file_dbselect_v1_update_service: GenFile = /*@__PURE__*/
-  fileDesc("CiBkYnNlbGVjdC92MS91cGRhdGVfc2VydmljZS5wcm90bxILZGJzZWxlY3QudjEiEgoQR2V0VXBkYXRlUmVxdWVzdCLeAQoRR2V0VXBkYXRlUmVzcG9uc2USLQoHb2ZmZXJlZBgBIAEoCzIcLmRic2VsZWN0LnJlbGVhc2UudjEuUmVsZWFzZRItCgdyZW5ld2FsGAIgASgLMhwuZGJzZWxlY3QucmVsZWFzZS52MS5SZWxlYXNlEikKBm1ldGhvZBgDIAEoDjIZLmRic2VsZWN0LnYxLlVwZGF0ZU1ldGhvZBIQCghjaGVja2luZxgEIAEoCBIuCgpjaGVja190aW1lGAUgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCrHAQoMVXBkYXRlTWV0aG9kEh0KGVVQREFURV9NRVRIT0RfVU5TUEVDSUZJRUQQABIaChZVUERBVEVfTUVUSE9EX0RPV05MT0FEEAESGQoVVVBEQVRFX01FVEhPRF9GTEFUUEFLEAISGgoWVVBEQVRFX01FVEhPRF9IT01FQlJFVxADEhUKEVVQREFURV9NRVRIT0RfQVBUEAQSFQoRVVBEQVRFX01FVEhPRF9ETkYQBRIXChNVUERBVEVfTUVUSE9EX1NDT09QEAYyYAoNVXBkYXRlU2VydmljZRJPCglHZXRVcGRhdGUSHS5kYnNlbGVjdC52MS5HZXRVcGRhdGVSZXF1ZXN0Gh4uZGJzZWxlY3QudjEuR2V0VXBkYXRlUmVzcG9uc2UiA5ACAWIIZWRpdGlvbnNw6Qc", [file_dbselect_release_v1_release, file_google_protobuf_timestamp]);
+  fileDesc("CiBkYnNlbGVjdC92MS91cGRhdGVfc2VydmljZS5wcm90bxILZGJzZWxlY3QudjEiEgoQR2V0VXBkYXRlUmVxdWVzdCKOAgoRR2V0VXBkYXRlUmVzcG9uc2USLQoHb2ZmZXJlZBgBIAEoCzIcLmRic2VsZWN0LnJlbGVhc2UudjEuUmVsZWFzZRItCgdyZW5ld2FsGAIgASgLMhwuZGJzZWxlY3QucmVsZWFzZS52MS5SZWxlYXNlEikKBm1ldGhvZBgDIAEoDjIZLmRic2VsZWN0LnYxLlVwZGF0ZU1ldGhvZBIQCghjaGVja2luZxgEIAEoCBIuCgpjaGVja190aW1lGAUgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCghyZWxlYXNlcxgGIAMoCzIcLmRic2VsZWN0LnJlbGVhc2UudjEuUmVsZWFzZSrHAQoMVXBkYXRlTWV0aG9kEh0KGVVQREFURV9NRVRIT0RfVU5TUEVDSUZJRUQQABIaChZVUERBVEVfTUVUSE9EX0RPV05MT0FEEAESGQoVVVBEQVRFX01FVEhPRF9GTEFUUEFLEAISGgoWVVBEQVRFX01FVEhPRF9IT01FQlJFVxADEhUKEVVQREFURV9NRVRIT0RfQVBUEAQSFQoRVVBEQVRFX01FVEhPRF9ETkYQBRIXChNVUERBVEVfTUVUSE9EX1NDT09QEAYyYAoNVXBkYXRlU2VydmljZRJPCglHZXRVcGRhdGUSHS5kYnNlbGVjdC52MS5HZXRVcGRhdGVSZXF1ZXN0Gh4uZGJzZWxlY3QudjEuR2V0VXBkYXRlUmVzcG9uc2UiA5ACAWIIZWRpdGlvbnNw6Qc", [file_dbselect_release_v1_release, file_google_protobuf_timestamp]);
 
 /**
  * @generated from message dbselect.v1.GetUpdateRequest
@@ -67,6 +67,14 @@ export type GetUpdateResponse = Message<"dbselect.v1.GetUpdateResponse"> & {
    * @generated from field: google.protobuf.Timestamp check_time = 5;
    */
   checkTime?: Timestamp | undefined;
+
+  /**
+   * releases are every release newer than this build up to and including offered, newest first: what updating to
+   * offered brings.
+   *
+   * @generated from field: repeated dbselect.release.v1.Release releases = 6;
+   */
+  releases: Release[];
 };
 
 /**

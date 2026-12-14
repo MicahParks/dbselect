@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file dbselect/release/v1/release.proto.
  */
 export const file_dbselect_release_v1_release: GenFile = /*@__PURE__*/
-  fileDesc("CiFkYnNlbGVjdC9yZWxlYXNlL3YxL3JlbGVhc2UucHJvdG8SE2Ric2VsZWN0LnJlbGVhc2UudjEiOgoITWFuaWZlc3QSLgoIcmVsZWFzZXMYASADKAsyHC5kYnNlbGVjdC5yZWxlYXNlLnYxLlJlbGVhc2UieAoHUmVsZWFzZRIPCgd2ZXJzaW9uGAEgASgJEjAKDHJlbGVhc2VfdGltZRgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASKgoGYnVpbGRzGAMgAygLMhouZGJzZWxlY3QucmVsZWFzZS52MS5CdWlsZCLJAQoFQnVpbGQSMAoCb3MYASABKA4yJC5kYnNlbGVjdC5yZWxlYXNlLnYxLk9wZXJhdGluZ1N5c3RlbRIvCgRhcmNoGAIgASgOMiEuZGJzZWxlY3QucmVsZWFzZS52MS5BcmNoaXRlY3R1cmUSKwoGZm9ybWF0GAMgASgOMhsuZGJzZWxlY3QucmVsZWFzZS52MS5Gb3JtYXQSDAoEcGF0aBgEIAEoCRIOCgZzaGEyNTYYBSABKAwSEgoKc2l6ZV9ieXRlcxgGIAEoAyqJAQoPT3BlcmF0aW5nU3lzdGVtEiAKHE9QRVJBVElOR19TWVNURU1fVU5TUEVDSUZJRUQQABIaChZPUEVSQVRJTkdfU1lTVEVNX0xJTlVYEAESGgoWT1BFUkFUSU5HX1NZU1RFTV9NQUNPUxACEhwKGE9QRVJBVElOR19TWVNURU1fV0lORE9XUxADKloKDEFyY2hpdGVjdHVyZRIcChhBUkNISVRFQ1RVUkVfVU5TUEVDSUZJRUQQABIUChBBUkNISVRFQ1RVUkVfWDY0EAESFgoSQVJDSElURUNUVVJFX0FSTTY0EAIqggEKBkZvcm1hdBIWChJGT1JNQVRfVU5TUEVDSUZJRUQQABIPCgtGT1JNQVRfTlNJUxABEg4KCkZPUk1BVF9aSVAQAhIOCgpGT1JNQVRfRE1HEAMSDgoKRk9STUFUX0RFQhAEEg4KCkZPUk1BVF9SUE0QBRIPCgtGT1JNQVRfTUNQQhAGYghlZGl0aW9uc3DpBw", [file_google_protobuf_timestamp]);
+  fileDesc("CiFkYnNlbGVjdC9yZWxlYXNlL3YxL3JlbGVhc2UucHJvdG8SE2Ric2VsZWN0LnJlbGVhc2UudjEiOgoITWFuaWZlc3QSLgoIcmVsZWFzZXMYASADKAsyHC5kYnNlbGVjdC5yZWxlYXNlLnYxLlJlbGVhc2UiswEKB1JlbGVhc2USDwoHdmVyc2lvbhgBIAEoCRIwCgxyZWxlYXNlX3RpbWUYAiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEioKBmJ1aWxkcxgDIAMoCzIaLmRic2VsZWN0LnJlbGVhc2UudjEuQnVpbGQSDwoHc3VtbWFyeRgEIAEoCRIoCgVub3RlcxgFIAMoCzIZLmRic2VsZWN0LnJlbGVhc2UudjEuTm90ZSJBCgROb3RlEisKBGtpbmQYASABKA4yHS5kYnNlbGVjdC5yZWxlYXNlLnYxLk5vdGVLaW5kEgwKBHRleHQYAiABKAkiyQEKBUJ1aWxkEjAKAm9zGAEgASgOMiQuZGJzZWxlY3QucmVsZWFzZS52MS5PcGVyYXRpbmdTeXN0ZW0SLwoEYXJjaBgCIAEoDjIhLmRic2VsZWN0LnJlbGVhc2UudjEuQXJjaGl0ZWN0dXJlEisKBmZvcm1hdBgDIAEoDjIbLmRic2VsZWN0LnJlbGVhc2UudjEuRm9ybWF0EgwKBHBhdGgYBCABKAkSDgoGc2hhMjU2GAUgASgMEhIKCnNpemVfYnl0ZXMYBiABKAMqfQoITm90ZUtpbmQSGQoVTk9URV9LSU5EX1VOU1BFQ0lGSUVEEAASFgoSTk9URV9LSU5EX1NFQ1VSSVRZEAESEQoNTk9URV9LSU5EX05FVxACEhYKEk5PVEVfS0lORF9JTVBST1ZFRBADEhMKD05PVEVfS0lORF9GSVhFRBAEKokBCg9PcGVyYXRpbmdTeXN0ZW0SIAocT1BFUkFUSU5HX1NZU1RFTV9VTlNQRUNJRklFRBAAEhoKFk9QRVJBVElOR19TWVNURU1fTElOVVgQARIaChZPUEVSQVRJTkdfU1lTVEVNX01BQ09TEAISHAoYT1BFUkFUSU5HX1NZU1RFTV9XSU5ET1dTEAMqWgoMQXJjaGl0ZWN0dXJlEhwKGEFSQ0hJVEVDVFVSRV9VTlNQRUNJRklFRBAAEhQKEEFSQ0hJVEVDVFVSRV9YNjQQARIWChJBUkNISVRFQ1RVUkVfQVJNNjQQAiqCAQoGRm9ybWF0EhYKEkZPUk1BVF9VTlNQRUNJRklFRBAAEg8KC0ZPUk1BVF9OU0lTEAESDgoKRk9STUFUX1pJUBACEg4KCkZPUk1BVF9ETUcQAxIOCgpGT1JNQVRfREVCEAQSDgoKRk9STUFUX1JQTRAFEg8KC0ZPUk1BVF9NQ1BCEAZiCGVkaXRpb25zcOkH", [file_google_protobuf_timestamp]);
 
 /**
  * Manifest is what the release key signs: every version of the app released. The app owns this package and the site
@@ -60,6 +60,20 @@ export type Release = Message<"dbselect.release.v1.Release"> & {
    * @generated from field: repeated dbselect.release.v1.Build builds = 3;
    */
   builds: Build[];
+
+  /**
+   * summary is the release in one sentence.
+   *
+   * @generated from field: string summary = 4;
+   */
+  summary: string;
+
+  /**
+   * notes are what changed for someone using the app, grouped by kind in NoteKind's order.
+   *
+   * @generated from field: repeated dbselect.release.v1.Note notes = 5;
+   */
+  notes: Note[];
 };
 
 /**
@@ -68,6 +82,32 @@ export type Release = Message<"dbselect.release.v1.Release"> & {
  */
 export const ReleaseSchema: GenMessage<Release> = /*@__PURE__*/
   messageDesc(file_dbselect_release_v1_release, 1);
+
+/**
+ * Note is one change a release brings.
+ *
+ * @generated from message dbselect.release.v1.Note
+ */
+export type Note = Message<"dbselect.release.v1.Note"> & {
+  /**
+   * @generated from field: dbselect.release.v1.NoteKind kind = 1;
+   */
+  kind: NoteKind;
+
+  /**
+   * text is plain text; a span between backticks is code.
+   *
+   * @generated from field: string text = 2;
+   */
+  text: string;
+};
+
+/**
+ * Describes the message dbselect.release.v1.Note.
+ * Use `create(NoteSchema)` to create a new message.
+ */
+export const NoteSchema: GenMessage<Note> = /*@__PURE__*/
+  messageDesc(file_dbselect_release_v1_release, 2);
 
 /**
  * Build is one file of a release, served from https://dl.dbselect.app.
@@ -122,7 +162,43 @@ export type Build = Message<"dbselect.release.v1.Build"> & {
  * Use `create(BuildSchema)` to create a new message.
  */
 export const BuildSchema: GenMessage<Build> = /*@__PURE__*/
-  messageDesc(file_dbselect_release_v1_release, 2);
+  messageDesc(file_dbselect_release_v1_release, 3);
+
+/**
+ * @generated from enum dbselect.release.v1.NoteKind
+ */
+export enum NoteKind {
+  /**
+   * @generated from enum value: NOTE_KIND_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: NOTE_KIND_SECURITY = 1;
+   */
+  SECURITY = 1,
+
+  /**
+   * @generated from enum value: NOTE_KIND_NEW = 2;
+   */
+  NEW = 2,
+
+  /**
+   * @generated from enum value: NOTE_KIND_IMPROVED = 3;
+   */
+  IMPROVED = 3,
+
+  /**
+   * @generated from enum value: NOTE_KIND_FIXED = 4;
+   */
+  FIXED = 4,
+}
+
+/**
+ * Describes the enum dbselect.release.v1.NoteKind.
+ */
+export const NoteKindSchema: GenEnum<NoteKind> = /*@__PURE__*/
+  enumDesc(file_dbselect_release_v1_release, 0);
 
 /**
  * @generated from enum dbselect.release.v1.OperatingSystem
@@ -153,7 +229,7 @@ export enum OperatingSystem {
  * Describes the enum dbselect.release.v1.OperatingSystem.
  */
 export const OperatingSystemSchema: GenEnum<OperatingSystem> = /*@__PURE__*/
-  enumDesc(file_dbselect_release_v1_release, 0);
+  enumDesc(file_dbselect_release_v1_release, 1);
 
 /**
  * @generated from enum dbselect.release.v1.Architecture
@@ -179,7 +255,7 @@ export enum Architecture {
  * Describes the enum dbselect.release.v1.Architecture.
  */
 export const ArchitectureSchema: GenEnum<Architecture> = /*@__PURE__*/
-  enumDesc(file_dbselect_release_v1_release, 1);
+  enumDesc(file_dbselect_release_v1_release, 2);
 
 /**
  * @generated from enum dbselect.release.v1.Format
@@ -233,5 +309,5 @@ export enum Format {
  * Describes the enum dbselect.release.v1.Format.
  */
 export const FormatSchema: GenEnum<Format> = /*@__PURE__*/
-  enumDesc(file_dbselect_release_v1_release, 2);
+  enumDesc(file_dbselect_release_v1_release, 3);
 

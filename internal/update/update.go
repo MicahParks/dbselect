@@ -14,6 +14,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -329,6 +330,7 @@ func (c *Checker) Update() *dbselectv1.GetUpdateResponse {
 		b.CheckTime = timestamppb.New(c.checked)
 	}
 	b.Offered, b.Renewal = pick(c.manifest, c.version, c.covers)
+	b.Releases = bringing(c.manifest, c.version, b.Offered)
 	return b.Build()
 }
 
@@ -358,4 +360,23 @@ func pick(m *releasev1.Manifest, version string, covers func(time.Time) bool) (o
 		return offered, nil
 	}
 	return offered, renewal
+}
+
+// bringing is every release newer than version up to and including offered, the newest first: what updating to
+// offered brings, for the update dialog's notes.
+func bringing(m *releasev1.Manifest, version string, offered *releasev1.Release) []*releasev1.Release {
+	if offered == nil {
+		return nil
+	}
+	var releases []*releasev1.Release
+	for _, r := range m.GetReleases() {
+		v := "v" + r.GetVersion()
+		if semver.Compare(v, "v"+version) > 0 && semver.Compare(v, "v"+offered.GetVersion()) <= 0 {
+			releases = append(releases, r)
+		}
+	}
+	slices.SortFunc(releases, func(a, b *releasev1.Release) int {
+		return semver.Compare("v"+b.GetVersion(), "v"+a.GetVersion())
+	})
+	return releases
 }

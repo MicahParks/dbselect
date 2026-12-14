@@ -73,20 +73,21 @@ func TestPick(t *testing.T) {
 		return func(released time.Time) bool { return config.DayOf(released).Time().Before(at(end)) }
 	}
 	tests := map[string]struct {
-		manifest    *releasev1.Manifest
-		version     string
-		covers      func(time.Time) bool
-		wantOffered string
-		wantRenewal string
+		manifest     *releasev1.Manifest
+		version      string
+		covers       func(time.Time) bool
+		wantOffered  string
+		wantRenewal  string
+		wantBringing []string
 	}{
-		"the newest for a free license":           {manifest: list, version: "1.0.0", covers: every, wantOffered: "1.2.0"},
+		"the newest for a free license":           {manifest: list, version: "1.0.0", covers: every, wantOffered: "1.2.0", wantBringing: []string{"1.2.0", "1.1.0"}},
 		"nothing newer":                           {manifest: list, version: "1.2.0", covers: every},
 		"a build newer than the list":             {manifest: list, version: "1.3.0", covers: every},
 		"a build with no version":                 {manifest: list, version: "", covers: every},
-		"a key: its last covered, and a renewal":  {manifest: list, version: "1.0.0", covers: until("2027-02-01T00:00:00Z"), wantOffered: "1.1.0", wantRenewal: "1.2.0"},
-		"a key's end on a release's day":          {manifest: list, version: "1.0.0", covers: until("2027-03-02T00:00:00Z"), wantOffered: "1.1.0", wantRenewal: "1.2.0"},
+		"a key: its last covered, and a renewal":  {manifest: list, version: "1.0.0", covers: until("2027-02-01T00:00:00Z"), wantOffered: "1.1.0", wantRenewal: "1.2.0", wantBringing: []string{"1.1.0"}},
+		"a key's end on a release's day":          {manifest: list, version: "1.0.0", covers: until("2027-03-02T00:00:00Z"), wantOffered: "1.1.0", wantRenewal: "1.2.0", wantBringing: []string{"1.1.0"}},
 		"a key that covers nothing newer":         {manifest: list, version: "1.0.0", covers: until("2026-12-20T00:00:00Z")},
-		"an earlier build is offered the covered": {manifest: list, version: "0.9.0", covers: until("2027-01-01T00:00:00Z"), wantOffered: "1.0.0", wantRenewal: "1.2.0"},
+		"an earlier build is offered the covered": {manifest: list, version: "0.9.0", covers: until("2027-01-01T00:00:00Z"), wantOffered: "1.0.0", wantRenewal: "1.2.0", wantBringing: []string{"1.0.0"}},
 		"no list":       {manifest: nil, version: "1.0.0", covers: every},
 		"an empty list": {manifest: manifest(), version: "1.0.0", covers: every},
 	}
@@ -95,6 +96,13 @@ func TestPick(t *testing.T) {
 			offered, renewal := pick(tt.manifest, tt.version, tt.covers)
 			if offered.GetVersion() != tt.wantOffered || renewal.GetVersion() != tt.wantRenewal {
 				t.Fatalf("offered %q, renewal %q; want %q, %q", offered.GetVersion(), renewal.GetVersion(), tt.wantOffered, tt.wantRenewal)
+			}
+			var got []string
+			for _, r := range bringing(tt.manifest, tt.version, offered) {
+				got = append(got, r.GetVersion())
+			}
+			if !slices.Equal(got, tt.wantBringing) {
+				t.Fatalf("bringing %q, want %q", got, tt.wantBringing)
 			}
 		})
 	}

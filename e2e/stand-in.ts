@@ -12,7 +12,7 @@ import {
   CreateUsageReportRequestSchema,
   ReportService,
 } from "../frontend/app/gen/dbselect/report/v1/report_service_pb";
-import { ManifestSchema } from "../frontend/app/gen/dbselect/release/v1/release_pb";
+import { ManifestSchema, type NoteKind } from "../frontend/app/gen/dbselect/release/v1/release_pb";
 
 /** A StandInSite is one server's path on the stand-in, so each server's specs see only what it sent. */
 const standInSites = ["app", "config", "charts", "reporting"] as const;
@@ -28,7 +28,12 @@ export type Answer = "ok" | "unavailable" | "refuse" | "down";
 export type Received = { method: string; request: JsonValue; answer: Answer };
 
 /** A Release is one version of the list of versions the stand-in serves, released at an RFC 3339 time. */
-export type Release = { version: string; releaseTime: string };
+export type Release = {
+  version: string;
+  releaseTime: string;
+  summary?: string;
+  notes?: { kind: NoteKind; text: string }[];
+};
 
 type Site = { answer: Answer; refusal: string; received: Received[]; releases: Release[] };
 
@@ -55,6 +60,8 @@ function signReleases(releases: Release[]): string {
         releases: releases.map((r) => ({
           version: r.version,
           releaseTime: timestampFromDate(new Date(r.releaseTime)),
+          summary: r.summary,
+          notes: r.notes,
         })),
       }),
     ),

@@ -924,6 +924,48 @@
   margin-block: 0 var(--wa-space-s);
 }
 
+/* What an update brings: each release's summary, then its notes under a label a kind, a rule between releases. */
+.release-notes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-m);
+  font-size: var(--wa-font-size-s);
+}
+
+.release-notes-release {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-s);
+}
+
+.release-notes-release + .release-notes-release {
+  padding-block-start: var(--wa-space-m);
+  border-top: var(--db-rule);
+}
+
+.release-notes-version {
+  margin: 0;
+  font-size: var(--wa-font-size-m);
+}
+
+.release-notes-summary,
+.release-notes-all {
+  margin: 0;
+}
+
+.release-notes-group ul {
+  margin: var(--wa-space-2xs) 0 0;
+  padding-inline-start: var(--wa-space-l);
+}
+
+.release-notes-group li + li {
+  margin-block-start: var(--wa-space-2xs);
+}
+
+.release-notes-group code {
+  font-size: var(--db-font-size-data);
+}
+
 /* The update dialog's foot: when the list of versions was fetched, at the far side from Close. */
 .update-dialog::part(footer) {
   align-items: center;

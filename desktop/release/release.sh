@@ -9,7 +9,8 @@
 #       deltas; dbselect.flatpakrepo and dbselect.flatpakref
 # Append-only: a file of the tree whose bytes would change is refused before anything is written. Only the
 # repositories' metadata, dbselect.sources, dbselect.repo, and the .flatpakrepo and .flatpakref are replaced.
-# RELEASE_TESTING_WITHOUT_MAC=1 leaves out missing macOS files, for testing only.
+# The version's entry in CHANGELOG.md, dated its release's UTC day, comes first; the Flatpak's metainfo lists every
+# entry's notes. RELEASE_TESTING_WITHOUT_MAC=1 leaves out missing macOS files, for testing only.
 set -euo pipefail
 umask 022
 . "$(dirname "$0")/lib.sh"
@@ -29,6 +30,9 @@ dist=$(realpath "$desktop/dist")
 key=$(realpath "$REPO_SIGN_KEY")
 mkdir -p "$RELEASES_DIR"
 rel=$(realpath "$RELEASES_DIR")
+time=$(jq -r '.releaseTime // empty' "$rel/builds/$v/release.json" 2>/dev/null || true)
+time=${time:-$(date -u -d "${RELEASED:?RELEASED, the release time of the build, is unset}" +%Y-%m-%dT%H:%M:%SZ)}
+(cd "$root" && go run ./cmd/changelog check "$v" "${time:0:10}") || die "CHANGELOG.md: write $v's notes, dated its release's UTC day"
 
 builds=()
 for f in "dbSelect-$v-win-x64.exe" "dbSelect-$v-win-arm64.exe" "dbSelect-$v-mac-arm64.dmg" "dbSelect-$v-mac-x64.dmg" \
@@ -113,8 +117,6 @@ for f in "$@"; do
 done
 ' sh "$v" "${rpms[@]}"
 
-time=$(jq -r '.releaseTime // empty' "$rel/builds/$v/release.json" 2>/dev/null || true)
-time=${time:-$(date -u -d "${RELEASED:?RELEASED, the release time of the build, is unset}" +%Y-%m-%dT%H:%M:%SZ)}
 : >"$stage/SHA256SUMS"
 : >"$stage/builds.jsonl"
 places=()
@@ -177,7 +179,8 @@ place "$linux/dbselect.asc" "$rel/rpm/dbselect.asc"
 fsrc=$stage/flatpak-src
 cp -r "$desktop/flatpak" "$fsrc"
 cp -r "$linux/icons" "$fsrc/icons"
-sed -i -e "s/{{version}}/$v/g" -e "s/{{releaseDate}}/${time:0:10}/g" "$fsrc/app.dbselect.dbSelect.metainfo.xml"
+(cd "$root" && go run ./cmd/changelog appstream) >"$stage/releases.xml"
+sed -i -e "/{{releases}}/{r $stage/releases.xml" -e 'd' -e '}' "$fsrc/app.dbselect.dbSelect.metainfo.xml"
 cp "$dist/dbSelect-$v-linux-amd64.deb" "$fsrc/dbselect-x86_64.deb"
 cp "$dist/dbSelect-$v-linux-arm64.deb" "$fsrc/dbselect-aarch64.deb"
 mkdir "$stage/flatpak"

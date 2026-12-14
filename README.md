@@ -5,7 +5,7 @@ results onto dashboards, and let your AI coding agent query the connections you 
 [MCP](https://modelcontextprotocol.io) server.
 
 [Website](https://dbselect.app) · [Download](https://dbselect.app/download) · [Docs](https://dbselect.app/docs) ·
-[Pricing](https://dbselect.app/pricing) · [License](LICENSE.md)
+[Pricing](https://dbselect.app/pricing) · [Changelog](CHANGELOG.md) · [License](LICENSE.md)
 
 ## What it is
 

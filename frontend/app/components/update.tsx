@@ -10,7 +10,7 @@ import { useSyncExternalStore } from "react";
 import { Link } from "react-router";
 
 import { type Command, useCommands } from "~/components/palette";
-import type { Release } from "~/gen/dbselect/release/v1/release_pb";
+import type { Note, Release } from "~/gen/dbselect/release/v1/release_pb";
 import type { GetUpdateResponse } from "~/gen/dbselect/v1/update_service_pb";
 import { autofocus } from "~/lib/autofocus";
 import { own } from "~/lib/events";
@@ -20,7 +20,12 @@ import {
   checkedWords,
   DOWNLOAD_URL,
   manager,
+  noted,
+  noteGroups,
+  NOTES_SHOWN,
   offeredWords,
+  RELEASES_URL,
+  releaseHeading,
   renewalWords,
   useUpdate,
 } from "~/lib/update";
@@ -96,7 +101,50 @@ export function UpdateDialog() {
 }
 
 /**
- * Offer is the dialog's content: the release and this build, how to update, a later release the key's updates do
+ * ReleaseNotes are what updating brings: the newest releases' summaries and notes, each headed by its version when
+ * there are several, and the way to the site's list of every release.
+ */
+function ReleaseNotes({ releases }: { releases: Release[] }) {
+  const shown = noted(releases);
+  if (shown.length === 0) return null;
+  const earlier = shown.length - NOTES_SHOWN;
+  return (
+    <section className="release-notes" aria-label="What's new">
+      {shown.slice(0, NOTES_SHOWN).map((release) => (
+        <div key={release.version} className="release-notes-release">
+          {shown.length > 1 && <h3 className="release-notes-version">{releaseHeading(release)}</h3>}
+          {release.summary && <p className="release-notes-summary">{release.summary}</p>}
+          {noteGroups(release).map((group) => (
+            <div key={group.label} className="release-notes-group">
+              <h4 className="eyebrow">{group.label}</h4>
+              <ul>
+                {group.notes.map((note, i) => (
+                  <li key={i}>
+                    <NoteText note={note} />
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
+      ))}
+      <p className="release-notes-all">
+        {earlier > 0 && `And ${earlier} earlier ${earlier === 1 ? "release" : "releases"}. `}
+        <a href={RELEASES_URL} target="_blank" rel="noopener">
+          All release notes <FontAwesomeIcon icon={faArrowUpRightFromSquare} />
+        </a>
+      </p>
+    </section>
+  );
+}
+
+/** NoteText is a note's plain text, a span between backticks drawn as code. */
+function NoteText({ note }: { note: Note }) {
+  return note.text.split("`").map((part, i) => (i % 2 === 1 ? <code key={i}>{part}</code> : part));
+}
+
+/**
+ * Offer is the dialog's content: the release and this build, what it brings, how to update, a later release the key's updates do
  * not reach, and when the list was fetched. Download takes the first focus; a command leaves it to Close, since
  * a copy button's host cannot be given it.
  */
@@ -107,6 +155,7 @@ function Offer({ update, offered }: { update: GetUpdateResponse; offered: Releas
     <>
       <div className="dialog-body">
         <p>{offeredWords(offered, status)}</p>
+        <ReleaseNotes releases={update.releases} />
         {by ? (
           <div className="tool-command">
             <div className="tool-command-head">

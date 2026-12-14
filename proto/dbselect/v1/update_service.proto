@@ -42,4 +42,7 @@ message GetUpdateResponse {
   bool checking = 4;
   // check_time is when the list kept was fetched; unset before the first check.
   google.protobuf.Timestamp check_time = 5;
+  // releases are every release newer than this build up to and including offered, newest first: what updating to
+  // offered brings.
+  repeated dbselect.release.v1.Release releases = 6;
 }

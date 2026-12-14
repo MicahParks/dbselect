@@ -21,6 +21,56 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+type NoteKind int32
+
+const (
+	NoteKind_NOTE_KIND_UNSPECIFIED NoteKind = 0
+	NoteKind_NOTE_KIND_SECURITY    NoteKind = 1
+	NoteKind_NOTE_KIND_NEW         NoteKind = 2
+	NoteKind_NOTE_KIND_IMPROVED    NoteKind = 3
+	NoteKind_NOTE_KIND_FIXED       NoteKind = 4
+)
+
+// Enum value maps for NoteKind.
+var (
+	NoteKind_name = map[int32]string{
+		0: "NOTE_KIND_UNSPECIFIED",
+		1: "NOTE_KIND_SECURITY",
+		2: "NOTE_KIND_NEW",
+		3: "NOTE_KIND_IMPROVED",
+		4: "NOTE_KIND_FIXED",
+	}
+	NoteKind_value = map[string]int32{
+		"NOTE_KIND_UNSPECIFIED": 0,
+		"NOTE_KIND_SECURITY":    1,
+		"NOTE_KIND_NEW":         2,
+		"NOTE_KIND_IMPROVED":    3,
+		"NOTE_KIND_FIXED":       4,
+	}
+)
+
+func (x NoteKind) Enum() *NoteKind {
+	p := new(NoteKind)
+	*p = x
+	return p
+}
+
+func (x NoteKind) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (NoteKind) Descriptor() protoreflect.EnumDescriptor {
+	return file_dbselect_release_v1_release_proto_enumTypes[0].Descriptor()
+}
+
+func (NoteKind) Type() protoreflect.EnumType {
+	return &file_dbselect_release_v1_release_proto_enumTypes[0]
+}
+
+func (x NoteKind) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
 type OperatingSystem int32
 
 const (
@@ -57,11 +107,11 @@ func (x OperatingSystem) String() string {
 }
 
 func (OperatingSystem) Descriptor() protoreflect.EnumDescriptor {
-	return file_dbselect_release_v1_release_proto_enumTypes[0].Descriptor()
+	return file_dbselect_release_v1_release_proto_enumTypes[1].Descriptor()
 }
 
 func (OperatingSystem) Type() protoreflect.EnumType {
-	return &file_dbselect_release_v1_release_proto_enumTypes[0]
+	return &file_dbselect_release_v1_release_proto_enumTypes[1]
 }
 
 func (x OperatingSystem) Number() protoreflect.EnumNumber {
@@ -101,11 +151,11 @@ func (x Architecture) String() string {
 }
 
 func (Architecture) Descriptor() protoreflect.EnumDescriptor {
-	return file_dbselect_release_v1_release_proto_enumTypes[1].Descriptor()
+	return file_dbselect_release_v1_release_proto_enumTypes[2].Descriptor()
 }
 
 func (Architecture) Type() protoreflect.EnumType {
-	return &file_dbselect_release_v1_release_proto_enumTypes[1]
+	return &file_dbselect_release_v1_release_proto_enumTypes[2]
 }
 
 func (x Architecture) Number() protoreflect.EnumNumber {
@@ -161,11 +211,11 @@ func (x Format) String() string {
 }
 
 func (Format) Descriptor() protoreflect.EnumDescriptor {
-	return file_dbselect_release_v1_release_proto_enumTypes[2].Descriptor()
+	return file_dbselect_release_v1_release_proto_enumTypes[3].Descriptor()
 }
 
 func (Format) Type() protoreflect.EnumType {
-	return &file_dbselect_release_v1_release_proto_enumTypes[2]
+	return &file_dbselect_release_v1_release_proto_enumTypes[3]
 }
 
 func (x Format) Number() protoreflect.EnumNumber {
@@ -240,6 +290,8 @@ type Release struct {
 	xxx_hidden_Version     *string                `protobuf:"bytes,1,opt,name=version"`
 	xxx_hidden_ReleaseTime *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=release_time,json=releaseTime"`
 	xxx_hidden_Builds      *[]*Build              `protobuf:"bytes,3,rep,name=builds"`
+	xxx_hidden_Summary     *string                `protobuf:"bytes,4,opt,name=summary"`
+	xxx_hidden_Notes       *[]*Note               `protobuf:"bytes,5,rep,name=notes"`
 	XXX_raceDetectHookData protoimpl.RaceDetectHookData
 	XXX_presence           [1]uint32
 	unknownFields          protoimpl.UnknownFields
@@ -297,9 +349,28 @@ func (x *Release) GetBuilds() []*Build {
 	return nil
 }
 
+func (x *Release) GetSummary() string {
+	if x != nil {
+		if x.xxx_hidden_Summary != nil {
+			return *x.xxx_hidden_Summary
+		}
+		return ""
+	}
+	return ""
+}
+
+func (x *Release) GetNotes() []*Note {
+	if x != nil {
+		if x.xxx_hidden_Notes != nil {
+			return *x.xxx_hidden_Notes
+		}
+	}
+	return nil
+}
+
 func (x *Release) SetVersion(v string) {
 	x.xxx_hidden_Version = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 3)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 5)
 }
 
 func (x *Release) SetReleaseTime(v *timestamppb.Timestamp) {
@@ -308,6 +379,15 @@ func (x *Release) SetReleaseTime(v *timestamppb.Timestamp) {
 
 func (x *Release) SetBuilds(v []*Build) {
 	x.xxx_hidden_Builds = &v
+}
+
+func (x *Release) SetSummary(v string) {
+	x.xxx_hidden_Summary = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 5)
+}
+
+func (x *Release) SetNotes(v []*Note) {
+	x.xxx_hidden_Notes = &v
 }
 
 func (x *Release) HasVersion() bool {
@@ -324,6 +404,13 @@ func (x *Release) HasReleaseTime() bool {
 	return x.xxx_hidden_ReleaseTime != nil
 }
 
+func (x *Release) HasSummary() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 3)
+}
+
 func (x *Release) ClearVersion() {
 	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
 	x.xxx_hidden_Version = nil
@@ -331,6 +418,11 @@ func (x *Release) ClearVersion() {
 
 func (x *Release) ClearReleaseTime() {
 	x.xxx_hidden_ReleaseTime = nil
+}
+
+func (x *Release) ClearSummary() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 3)
+	x.xxx_hidden_Summary = nil
 }
 
 type Release_builder struct {
@@ -341,6 +433,10 @@ type Release_builder struct {
 	// release_time is when the release's commit was made: a license key covers the releases before its update end.
 	ReleaseTime *timestamppb.Timestamp
 	Builds      []*Build
+	// summary is the release in one sentence.
+	Summary *string
+	// notes are what changed for someone using the app, grouped by kind in NoteKind's order.
+	Notes []*Note
 }
 
 func (b0 Release_builder) Build() *Release {
@@ -348,11 +444,128 @@ func (b0 Release_builder) Build() *Release {
 	b, x := &b0, m0
 	_, _ = b, x
 	if b.Version != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 3)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 5)
 		x.xxx_hidden_Version = b.Version
 	}
 	x.xxx_hidden_ReleaseTime = b.ReleaseTime
 	x.xxx_hidden_Builds = &b.Builds
+	if b.Summary != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 5)
+		x.xxx_hidden_Summary = b.Summary
+	}
+	x.xxx_hidden_Notes = &b.Notes
+	return m0
+}
+
+// Note is one change a release brings.
+type Note struct {
+	state                  protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Kind        NoteKind               `protobuf:"varint,1,opt,name=kind,enum=dbselect.release.v1.NoteKind"`
+	xxx_hidden_Text        *string                `protobuf:"bytes,2,opt,name=text"`
+	XXX_raceDetectHookData protoimpl.RaceDetectHookData
+	XXX_presence           [1]uint32
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
+}
+
+func (x *Note) Reset() {
+	*x = Note{}
+	mi := &file_dbselect_release_v1_release_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Note) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Note) ProtoMessage() {}
+
+func (x *Note) ProtoReflect() protoreflect.Message {
+	mi := &file_dbselect_release_v1_release_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+func (x *Note) GetKind() NoteKind {
+	if x != nil {
+		if protoimpl.X.Present(&(x.XXX_presence[0]), 0) {
+			return x.xxx_hidden_Kind
+		}
+	}
+	return NoteKind_NOTE_KIND_UNSPECIFIED
+}
+
+func (x *Note) GetText() string {
+	if x != nil {
+		if x.xxx_hidden_Text != nil {
+			return *x.xxx_hidden_Text
+		}
+		return ""
+	}
+	return ""
+}
+
+func (x *Note) SetKind(v NoteKind) {
+	x.xxx_hidden_Kind = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 2)
+}
+
+func (x *Note) SetText(v string) {
+	x.xxx_hidden_Text = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 2)
+}
+
+func (x *Note) HasKind() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 0)
+}
+
+func (x *Note) HasText() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 1)
+}
+
+func (x *Note) ClearKind() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
+	x.xxx_hidden_Kind = NoteKind_NOTE_KIND_UNSPECIFIED
+}
+
+func (x *Note) ClearText() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 1)
+	x.xxx_hidden_Text = nil
+}
+
+type Note_builder struct {
+	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
+
+	Kind *NoteKind
+	// text is plain text; a span between backticks is code.
+	Text *string
+}
+
+func (b0 Note_builder) Build() *Note {
+	m0 := &Note{}
+	b, x := &b0, m0
+	_, _ = b, x
+	if b.Kind != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 2)
+		x.xxx_hidden_Kind = *b.Kind
+	}
+	if b.Text != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 2)
+		x.xxx_hidden_Text = b.Text
+	}
 	return m0
 }
 
@@ -373,7 +586,7 @@ type Build struct {
 
 func (x *Build) Reset() {
 	*x = Build{}
-	mi := &file_dbselect_release_v1_release_proto_msgTypes[2]
+	mi := &file_dbselect_release_v1_release_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -385,7 +598,7 @@ func (x *Build) String() string {
 func (*Build) ProtoMessage() {}
 
 func (x *Build) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_release_v1_release_proto_msgTypes[2]
+	mi := &file_dbselect_release_v1_release_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -606,11 +819,16 @@ const file_dbselect_release_v1_release_proto_rawDesc = "" +
 	"\n" +
 	"!dbselect/release/v1/release.proto\x12\x13dbselect.release.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"D\n" +
 	"\bManifest\x128\n" +
-	"\breleases\x18\x01 \x03(\v2\x1c.dbselect.release.v1.ReleaseR\breleases\"\x96\x01\n" +
+	"\breleases\x18\x01 \x03(\v2\x1c.dbselect.release.v1.ReleaseR\breleases\"\xe1\x01\n" +
 	"\aRelease\x12\x18\n" +
 	"\aversion\x18\x01 \x01(\tR\aversion\x12=\n" +
 	"\frelease_time\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\vreleaseTime\x122\n" +
-	"\x06builds\x18\x03 \x03(\v2\x1a.dbselect.release.v1.BuildR\x06builds\"\xf4\x01\n" +
+	"\x06builds\x18\x03 \x03(\v2\x1a.dbselect.release.v1.BuildR\x06builds\x12\x18\n" +
+	"\asummary\x18\x04 \x01(\tR\asummary\x12/\n" +
+	"\x05notes\x18\x05 \x03(\v2\x19.dbselect.release.v1.NoteR\x05notes\"M\n" +
+	"\x04Note\x121\n" +
+	"\x04kind\x18\x01 \x01(\x0e2\x1d.dbselect.release.v1.NoteKindR\x04kind\x12\x12\n" +
+	"\x04text\x18\x02 \x01(\tR\x04text\"\xf4\x01\n" +
 	"\x05Build\x124\n" +
 	"\x02os\x18\x01 \x01(\x0e2$.dbselect.release.v1.OperatingSystemR\x02os\x125\n" +
 	"\x04arch\x18\x02 \x01(\x0e2!.dbselect.release.v1.ArchitectureR\x04arch\x123\n" +
@@ -618,7 +836,13 @@ const file_dbselect_release_v1_release_proto_rawDesc = "" +
 	"\x04path\x18\x04 \x01(\tR\x04path\x12\x16\n" +
 	"\x06sha256\x18\x05 \x01(\fR\x06sha256\x12\x1d\n" +
 	"\n" +
-	"size_bytes\x18\x06 \x01(\x03R\tsizeBytes*\x89\x01\n" +
+	"size_bytes\x18\x06 \x01(\x03R\tsizeBytes*}\n" +
+	"\bNoteKind\x12\x19\n" +
+	"\x15NOTE_KIND_UNSPECIFIED\x10\x00\x12\x16\n" +
+	"\x12NOTE_KIND_SECURITY\x10\x01\x12\x11\n" +
+	"\rNOTE_KIND_NEW\x10\x02\x12\x16\n" +
+	"\x12NOTE_KIND_IMPROVED\x10\x03\x12\x13\n" +
+	"\x0fNOTE_KIND_FIXED\x10\x04*\x89\x01\n" +
 	"\x0fOperatingSystem\x12 \n" +
 	"\x1cOPERATING_SYSTEM_UNSPECIFIED\x10\x00\x12\x1a\n" +
 	"\x16OPERATING_SYSTEM_LINUX\x10\x01\x12\x1a\n" +
@@ -642,29 +866,33 @@ const file_dbselect_release_v1_release_proto_rawDesc = "" +
 	"\vFORMAT_MCPB\x10\x06B\xd5\x01\n" +
 	"\x17com.dbselect.release.v1B\fReleaseProtoZ@github.com/MicahParks/dbselect/gen/dbselect/release/v1;releasev1\xa2\x02\x03DRX\xaa\x02\x13Dbselect.Release.V1\xca\x02\x13Dbselect\\Release\\V1\xe2\x02\x1fDbselect\\Release\\V1\\GPBMetadata\xea\x02\x15Dbselect::Release::V1b\beditionsp\xe9\a"
 
-var file_dbselect_release_v1_release_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
-var file_dbselect_release_v1_release_proto_msgTypes = make([]protoimpl.MessageInfo, 3)
+var file_dbselect_release_v1_release_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
+var file_dbselect_release_v1_release_proto_msgTypes = make([]protoimpl.MessageInfo, 4)
 var file_dbselect_release_v1_release_proto_goTypes = []any{
-	(OperatingSystem)(0),          // 0: dbselect.release.v1.OperatingSystem
-	(Architecture)(0),             // 1: dbselect.release.v1.Architecture
-	(Format)(0),                   // 2: dbselect.release.v1.Format
-	(*Manifest)(nil),              // 3: dbselect.release.v1.Manifest
-	(*Release)(nil),               // 4: dbselect.release.v1.Release
-	(*Build)(nil),                 // 5: dbselect.release.v1.Build
-	(*timestamppb.Timestamp)(nil), // 6: google.protobuf.Timestamp
+	(NoteKind)(0),                 // 0: dbselect.release.v1.NoteKind
+	(OperatingSystem)(0),          // 1: dbselect.release.v1.OperatingSystem
+	(Architecture)(0),             // 2: dbselect.release.v1.Architecture
+	(Format)(0),                   // 3: dbselect.release.v1.Format
+	(*Manifest)(nil),              // 4: dbselect.release.v1.Manifest
+	(*Release)(nil),               // 5: dbselect.release.v1.Release
+	(*Note)(nil),                  // 6: dbselect.release.v1.Note
+	(*Build)(nil),                 // 7: dbselect.release.v1.Build
+	(*timestamppb.Timestamp)(nil), // 8: google.protobuf.Timestamp
 }
 var file_dbselect_release_v1_release_proto_depIdxs = []int32{
-	4, // 0: dbselect.release.v1.Manifest.releases:type_name -> dbselect.release.v1.Release
-	6, // 1: dbselect.release.v1.Release.release_time:type_name -> google.protobuf.Timestamp
-	5, // 2: dbselect.release.v1.Release.builds:type_name -> dbselect.release.v1.Build
-	0, // 3: dbselect.release.v1.Build.os:type_name -> dbselect.release.v1.OperatingSystem
-	1, // 4: dbselect.release.v1.Build.arch:type_name -> dbselect.release.v1.Architecture
-	2, // 5: dbselect.release.v1.Build.format:type_name -> dbselect.release.v1.Format
-	6, // [6:6] is the sub-list for method output_type
-	6, // [6:6] is the sub-list for method input_type
-	6, // [6:6] is the sub-list for extension type_name
-	6, // [6:6] is the sub-list for extension extendee
-	0, // [0:6] is the sub-list for field type_name
+	5, // 0: dbselect.release.v1.Manifest.releases:type_name -> dbselect.release.v1.Release
+	8, // 1: dbselect.release.v1.Release.release_time:type_name -> google.protobuf.Timestamp
+	7, // 2: dbselect.release.v1.Release.builds:type_name -> dbselect.release.v1.Build
+	6, // 3: dbselect.release.v1.Release.notes:type_name -> dbselect.release.v1.Note
+	0, // 4: dbselect.release.v1.Note.kind:type_name -> dbselect.release.v1.NoteKind
+	1, // 5: dbselect.release.v1.Build.os:type_name -> dbselect.release.v1.OperatingSystem
+	2, // 6: dbselect.release.v1.Build.arch:type_name -> dbselect.release.v1.Architecture
+	3, // 7: dbselect.release.v1.Build.format:type_name -> dbselect.release.v1.Format
+	8, // [8:8] is the sub-list for method output_type
+	8, // [8:8] is the sub-list for method input_type
+	8, // [8:8] is the sub-list for extension type_name
+	8, // [8:8] is the sub-list for extension extendee
+	0, // [0:8] is the sub-list for field type_name
 }
 
 func init() { file_dbselect_release_v1_release_proto_init() }
@@ -677,8 +905,8 @@ func file_dbselect_release_v1_release_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_dbselect_release_v1_release_proto_rawDesc), len(file_dbselect_release_v1_release_proto_rawDesc)),
-			NumEnums:      3,
-			NumMessages:   3,
+			NumEnums:      4,
+			NumMessages:   4,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

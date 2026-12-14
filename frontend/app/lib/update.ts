@@ -1,13 +1,17 @@
 import { type Timestamp, timestampDate } from "@bufbuild/protobuf/wkt";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 
-import type { Release } from "~/gen/dbselect/release/v1/release_pb";
+import { NoteKind, type Note, type Release } from "~/gen/dbselect/release/v1/release_pb";
 import type { LicenseStatus } from "~/gen/dbselect/v1/license_service_pb";
 import { UpdateMethod } from "~/gen/dbselect/v1/update_service_pb";
 import { queryClient, updateClient } from "./api";
 import { day, thisBuild, updateEnd, useLicense } from "./license";
 
 export const DOWNLOAD_URL = "https://dbselect.app/download";
+export const RELEASES_URL = "https://dbselect.app/releases";
+
+/** NOTES_SHOWN is how many releases' notes the update dialog shows; the site lists the rest. */
+export const NOTES_SHOWN = 3;
 
 const HOUR_MS = 3_600_000;
 /** While a check is due or under way, the window asks again this often, so its answer is seen as it lands. */
@@ -54,8 +58,33 @@ export function manager(method: UpdateMethod): Manager | undefined {
 }
 
 /** released is the day a release was made, in UTC, as the server counts a license's days. */
-function released(release: Release): string {
-  return day(release.releaseTime && timestampDate(release.releaseTime));
+function released(release: Release, year = true): string {
+  return day(release.releaseTime && timestampDate(release.releaseTime), year);
+}
+
+/** releaseHeading names a release among several in the update dialog's notes. */
+export function releaseHeading(release: Release): string {
+  return `${release.version} · ${released(release, false)}`;
+}
+
+const KINDS: { kind: NoteKind; label: string }[] = [
+  { kind: NoteKind.SECURITY, label: "Security" },
+  { kind: NoteKind.NEW, label: "New" },
+  { kind: NoteKind.IMPROVED, label: "Improved" },
+  { kind: NoteKind.FIXED, label: "Fixed" },
+];
+
+/** noteGroups are a release's notes by kind, in the order the changelog sets, with no empty group. */
+export function noteGroups(release: Release): { label: string; notes: Note[] }[] {
+  return KINDS.map(({ kind, label }) => ({
+    label,
+    notes: release.notes.filter((n) => n.kind === kind),
+  })).filter((g) => g.notes.length > 0);
+}
+
+/** noted are the releases with notes to show, of those updating brings. */
+export function noted(releases: Release[]): Release[] {
+  return releases.filter((r) => r.summary !== "" || r.notes.length > 0);
 }
 
 /** offeredWords are the offered release's day and this build's, the build as the License dialog words it. */
