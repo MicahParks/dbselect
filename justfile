@@ -511,6 +511,27 @@ channels:
 upload-release:
     desktop/release/upload-release.sh
 
+# Tag a release's commit v<version> and publish its GitHub Release, or bring one up to date: its CHANGELOG.md entry
+# and a link to dbselect.app's downloads, with no files of its own. After the release moves the tag released; an
+# earlier version names its commit (`just github-release 1.0.0 8583b97`). A version's tag never moves.
+github-release release=version commit="released":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    tag=v{{release}}
+    commit=$(git rev-parse --verify '{{commit}}^{commit}')
+    notes=$(go run ./cmd/changelog github '{{release}}')
+    if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
+        [ "$(git rev-parse "$tag^{commit}")" = "$commit" ] || { echo "$tag is on another commit: a version's tag never moves"; exit 1; }
+    else
+        git tag -s -m "dbSelect {{release}}" "$tag" "$commit"
+    fi
+    git push origin "refs/tags/$tag"
+    if gh release view "$tag" >/dev/null 2>&1; then
+        gh release edit "$tag" --title "dbSelect {{release}}" --notes "$notes"
+    else
+        gh release create "$tag" --verify-tag --title "dbSelect {{release}}" --notes "$notes"
+    fi
+
 # Which of the three are running.
 status:
     @tmux ls 2>/dev/null | grep '^dbselect-app-' || echo "no dbselect-app tmux sessions"

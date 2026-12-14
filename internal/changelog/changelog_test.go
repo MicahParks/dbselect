@@ -225,3 +225,62 @@ func TestAppStream(t *testing.T) {
 		t.Errorf("got\n%s\nwant\n%s", got, want)
 	}
 }
+
+func TestGitHub(t *testing.T) {
+	entries, err := Parse([]byte(valid))
+	if err != nil {
+		t.Fatal(err)
+	}
+	tests := map[string]struct {
+		version string
+		want    string
+		wantErr string
+	}{
+		"every kind": {
+			version: "1.2.0",
+			want: `Faster results and a new export.
+
+### Security
+
+- A fix.
+
+### New
+
+- Export all rows to a file from PostgreSQL® or ` + "`PostgreSQL`" + `, as CSV, JSON, or ` + "`INSERT`" + ` statements, PostgreSQL included.
+- A blank line between notes.
+- A third.
+
+### Fixed
+
+- A ` + "`<tag>`" + ` & more.
+
+Download dbSelect 1.2.0 at [dbselect.app](https://dbselect.app/download).
+`,
+		},
+		"a summary alone": {
+			version: "1.0.0",
+			want: `The first release.
+
+Download dbSelect 1.0.0 at [dbselect.app](https://dbselect.app/download).
+`,
+		},
+		"no entry": {version: "9.9.9", wantErr: "CHANGELOG.md has no entry for 9.9.9"},
+	}
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			got, err := GitHub(entries, tt.version)
+			if tt.wantErr != "" {
+				if err == nil || err.Error() != tt.wantErr {
+					t.Fatalf("err = %v, want %q", err, tt.wantErr)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got != tt.want {
+				t.Errorf("got\n%s\nwant\n%s", got, tt.want)
+			}
+		})
+	}
+}

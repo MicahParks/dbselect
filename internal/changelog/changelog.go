@@ -19,6 +19,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -379,6 +380,39 @@ func AppStream(entries []Entry) string {
 	}
 	b.WriteString("  </releases>")
 	return b.String()
+}
+
+// DownloadURL is where a release's builds are, which its GitHub Release links in place of files of its own.
+const DownloadURL = "https://dbselect.app/download"
+
+// GitHub is version's entry as its GitHub Release's Markdown: the summary, each kind's notes, and where to download
+// the builds. The notes are plain text and code spans, which Markdown shows as they are.
+func GitHub(entries []Entry, version string) (string, error) {
+	i := slices.IndexFunc(entries, func(e Entry) bool { return e.Version == version })
+	if i < 0 {
+		return "", fmt.Errorf("CHANGELOG.md has no entry for %s", version)
+	}
+	e := entries[i]
+	var b strings.Builder
+	b.WriteString(e.Summary)
+	b.WriteString("\n")
+	for _, k := range kinds {
+		var items []string
+		for _, n := range e.Notes {
+			if n.GetKind() == k.kind {
+				items = append(items, n.GetText())
+			}
+		}
+		if len(items) == 0 {
+			continue
+		}
+		fmt.Fprintf(&b, "\n### %s\n\n", k.title)
+		for _, item := range items {
+			fmt.Fprintf(&b, "- %s\n", item)
+		}
+	}
+	fmt.Fprintf(&b, "\nDownload dbSelect %s at [dbselect.app](%s).\n", e.Version, DownloadURL)
+	return b.String(), nil
 }
 
 var escape = strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;", `"`, "&quot;")
