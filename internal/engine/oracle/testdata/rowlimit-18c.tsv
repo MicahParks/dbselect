@@ -1,0 +1,5 @@
+id	parent_id	operation	options	object_owner	object_name	object_alias	cardinality	cost	bytes	access_predicates	filter_predicates	partition_start	partition_stop	last_starts	last_output_rows	last_elapsed_time	last_cr_buffer_gets	last_cu_buffer_gets	last_disk_reads	last_disk_writes	last_memory_used	last_execution
+0	-1	SELECT STATEMENT	NULL	NULL	NULL	NULL	NULL	7404	NULL	NULL	NULL	NULL	NULL	1	3	12499	1668	0	0	0	NULL	NULL
+1	0	VIEW	NULL	NULL	NULL	from$_subquery$_002@SEL$2	3	7404	294	NULL	"from$_subquery$_002"."rowlimit_$$_rownumber"<=3	NULL	NULL	1	3	12499	1668	0	0	0	NULL	NULL
+2	1	WINDOW	SORT PUSHED RANK	NULL	NULL	NULL	100000	7404	11100000	NULL	ROW_NUMBER() OVER ( ORDER BY "V")<=3	NULL	NULL	1	3	12495	1668	0	0	0	2048	OPTIMAL
+3	2	TABLE ACCESS	FULL	DBSELECT	ZZ_PLAN_PROBE	ZZ_PLAN_PROBE@SEL$1	100000	463	11100000	NULL	NULL	NULL	NULL	1	100000	3533	1668	0	0	0	NULL	NULL

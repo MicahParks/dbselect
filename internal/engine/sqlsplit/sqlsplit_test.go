@@ -330,6 +330,53 @@ func TestSplit(t *testing.T) {
 	}
 }
 
+func TestCutLead(t *testing.T) {
+	for name, tc := range map[string]struct {
+		sql   string
+		words []string
+		lead  []string
+		rest  string
+	}{
+		"the words it starts with":      {sql: "explain Analyze SELECT 1", words: []string{"EXPLAIN", "ANALYZE"}, lead: []string{"EXPLAIN", "ANALYZE"}, rest: " SELECT 1"},
+		"past space and comments":       {sql: " -- one\n/* two */ EXPLAIN/**/ANALYZE (x)", words: []string{"EXPLAIN", "ANALYZE"}, lead: []string{"EXPLAIN", "ANALYZE"}, rest: " (x)"},
+		"a word that is none of them":   {sql: "EXPLAIN SELECT 1", words: []string{"ANALYZE"}, rest: "EXPLAIN SELECT 1"},
+		"a longer word is another word": {sql: "EXPLAINED", words: []string{"EXPLAIN"}, rest: "EXPLAINED"},
+		"a quoted name is no word":      {sql: `"EXPLAIN" x`, words: []string{"EXPLAIN"}, rest: `"EXPLAIN" x`},
+		"every word taken":              {sql: "EXPLAIN", words: []string{"EXPLAIN"}, lead: []string{"EXPLAIN"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			lead, rest := CutLead(tc.sql, PostgreSQL, tc.words...)
+			if !reflect.DeepEqual(lead, tc.lead) || rest != tc.rest {
+				t.Fatalf("CutLead = %q, %q", lead, rest)
+			}
+		})
+	}
+}
+
+func TestCutParens(t *testing.T) {
+	for name, tc := range map[string]struct {
+		sql    string
+		inside string
+		rest   string
+		found  bool
+	}{
+		"a list":                     {sql: " (ANALYZE, BUFFERS) SELECT (1)", inside: "ANALYZE, BUFFERS", rest: " SELECT (1)", found: true},
+		"a list in a list":           {sql: "((SELECT 1), 2) x", inside: "(SELECT 1), 2", rest: " x", found: true},
+		"a parenthesis in a string":  {sql: "(')', \")\", $$)$$) x", inside: "')', \")\", $$)$$", rest: " x", found: true},
+		"a parenthesis in a comment": {sql: "/* ( */ (a -- )\n) x", inside: "a -- )\n", rest: " x", found: true},
+		"anything else":              {sql: "SELECT (1)", rest: "SELECT (1)"},
+		"a list that never closes":   {sql: "(a, (b)", rest: "(a, (b)"},
+		"nothing":                    {},
+	} {
+		t.Run(name, func(t *testing.T) {
+			inside, rest, found := CutParens(tc.sql, PostgreSQL)
+			if inside != tc.inside || rest != tc.rest || found != tc.found {
+				t.Fatalf("CutParens = %q, %q, %v", inside, rest, found)
+			}
+		})
+	}
+}
+
 func TestHasWord(t *testing.T) {
 	cases := map[string]struct {
 		sql  string

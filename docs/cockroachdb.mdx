@@ -46,6 +46,12 @@ CockroachDB's transactions are serializable: a read of a row another transaction
 | **Explain analyze** | Runs the statement with `EXPLAIN ANALYZE`, then rolls it back. Inside an open transaction, only that statement is taken back. |
 | **Raw plan**        | CockroachDB's own text.                                                                                                       |
 
+With **Explain analyze**, a step reports what CockroachDB prints for it: **Read** from its KV bytes read, **Memory** and **Disk** from its estimated maximums, and **KV time**. A typed `EXPLAIN ANALYZE (VERBOSE)` prints more of them, and is drawn as a plan too ([SQL editor](/docs/sql-editor#run-your-own-explain)).
+
+CockroachDB prints each step's own time, which dbSelect adds up so that **time** includes a step's children, as on every database. A step that used disk is marked as a spill, and one ten times off its estimate as a misestimate.
+
+CockroachDB doesn't report what a read missed in its cache, so there's no **Read from disk** and no disk read mark.
+
 ## Tables and editing
 
 An edit finds its row by the primary key, and every CockroachDB table has one, so no other unique index is used.

@@ -270,12 +270,26 @@ func textPlan(text string) *dbselectv1.Plan {
 	}
 	for _, id := range order {
 		if root, ok := roots[id]; ok && !read[id] {
+			engine.WarnMisestimates(root, flow)
 			plan.SetRoot(root)
 			return plan
 		}
 	}
 	plan.SetRoot(dbselectv1.PlanNode_builder{Operation: new("Query")}.Build())
 	return plan
+}
+
+// flow is how an operator hands its rows on: a limit stops its input, and a sort, a top-N, an aggregate, and a
+// window read all of theirs first.
+func flow(n *dbselectv1.PlanNode) engine.Flow {
+	name := n.GetOperation()
+	switch {
+	case strings.HasPrefix(name, "Limit"), name == "DistinctLimit":
+		return engine.Limits
+	case strings.HasPrefix(name, "TopN"), strings.HasSuffix(name, "Sort"), strings.HasPrefix(name, "Aggregate"), strings.HasPrefix(name, "Window"):
+		return engine.Blocks
+	}
+	return engine.Streams
 }
 
 // operator reads an operator's own line: its name and what it holds in brackets, a scan's table apart.

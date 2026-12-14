@@ -494,6 +494,61 @@ func testCockroach(t *testing.T, raw string) {
 		}
 	})
 
+	t.Run("an analyzed plan's times take in a node's children", func(t *testing.T) {
+		got := collect(t, db, ctx, engine.ExecParams{SQL: "SELECT p.name, count(*) FROM crtest.people p JOIN crtest.pets x ON x.owner_id = p.id GROUP BY p.name ORDER BY 2", MaxRows: 10, Explain: dbselectv1.ExplainMode_EXPLAIN_MODE_ANALYZE})
+		plan := got[1].GetDone().GetPlan()
+		var walk func(n *dbselectv1.PlanNode)
+		walk = func(n *dbselectv1.PlanNode) {
+			var below float64
+			for _, child := range n.GetChildren() {
+				below += child.GetActualMillis()
+				walk(child)
+			}
+			if !n.HasActualMillis() || n.GetActualMillis() < below {
+				t.Errorf("%s took %v ms and its children %v: %s", n.GetOperation(), n.GetActualMillis(), below, plan.GetRaw())
+			}
+		}
+		walk(plan.GetRoot())
+	})
+
+	t.Run("a typed explain is its plan for a caller that draws plans", func(t *testing.T) {
+		for name, tc := range map[string]struct {
+			sql      string
+			plans    bool
+			analyzed bool
+			kinds    string
+		}{
+			"EXPLAIN":                   {sql: "EXPLAIN SELECT name FROM crtest.people", plans: true, kinds: "started done finished"},
+			"EXPLAIN ANALYZE":           {sql: "EXPLAIN ANALYZE SELECT name FROM crtest.people", plans: true, analyzed: true, kinds: "started done finished"},
+			"EXPLAIN ANALYZE (VERBOSE)": {sql: "EXPLAIN ANALYZE (VERBOSE) SELECT name FROM crtest.people", plans: true, analyzed: true, kinds: "started done finished"},
+			"another option keeps rows": {sql: "EXPLAIN (OPT) SELECT name FROM crtest.people", plans: true, kinds: "started columns rows done finished"},
+			"a caller that draws none":  {sql: "EXPLAIN SELECT name FROM crtest.people", kinds: "started columns rows done finished"},
+		} {
+			got := collect(t, db, ctx, engine.ExecParams{SQL: tc.sql, MaxRows: 100, Plans: tc.plans})
+			if got.kinds() != tc.kinds {
+				t.Errorf("%s: events = %s", name, got.kinds())
+				continue
+			}
+			plan := got[1].GetDone().GetPlan()
+			if tc.kinds == "started done finished" && (plan.GetRoot().GetOperation() == "" || plan.HasExecutionMillis() != tc.analyzed) {
+				t.Errorf("%s: plan = %v", name, plan)
+			}
+		}
+		got := collect(t, db, ctx, engine.ExecParams{SQL: "EXPLAIN ANALYZE (VERBOSE) SELECT name FROM crtest.people", MaxRows: 100, Plans: true})
+		var read float64
+		var walk func(n *dbselectv1.PlanNode)
+		walk = func(n *dbselectv1.PlanNode) {
+			read += engine.MeasureOf(n, engine.MeasureRead).GetValue()
+			for _, child := range n.GetChildren() {
+				walk(child)
+			}
+		}
+		walk(got[1].GetDone().GetPlan().GetRoot())
+		if read <= 0 {
+			t.Errorf("no node read a byte: %s", got[1].GetDone().GetPlan().GetRaw())
+		}
+	})
+
 	t.Run("activity, a cancel, and an end", func(t *testing.T) {
 		cockroachCancels(t, db, db)
 	})

@@ -1,0 +1,26 @@
+{
+  "query_block": {
+    "select_id": 1,
+    "r_total_time_ms": 6.755,
+    "table": {
+      "update": 1,
+      "table_name": "cold",
+      "access_type": "range",
+      "possible_keys": ["PRIMARY"],
+      "key": "PRIMARY",
+      "key_length": "4",
+      "used_key_parts": ["id"],
+      "rows": 22,
+      "r_rows": 1999,
+      "r_filtered": 100,
+      "r_total_time_ms": 6.425,
+      "r_engine_stats": {
+        "pages_accessed": 11480,
+        "pages_updated": 4205,
+        "pages_read_count": 3,
+        "pages_read_time_ms": 1.553
+      },
+      "attached_condition": "cold.`id` < 2000"
+    }
+  }
+}

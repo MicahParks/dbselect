@@ -1,0 +1,4 @@
+id	parent_id	operation	options	object_owner	object_name	object_alias	cardinality	cost	bytes	access_predicates	filter_predicates	partition_start	partition_stop	last_starts	last_output_rows	last_elapsed_time	last_cr_buffer_gets	last_cu_buffer_gets	last_disk_reads	last_disk_writes	last_memory_used	last_execution
+0	-1	SELECT STATEMENT	NULL	NULL	NULL	NULL	NULL	465	NULL	NULL	NULL	NULL	NULL	1	1	27563	1668	0	1664	0	NULL	NULL
+1	0	SORT	AGGREGATE	NULL	NULL	NULL	1	NULL	5	NULL	NULL	NULL	NULL	1	1	27563	1668	0	1664	0	NULL	NULL
+2	1	TABLE ACCESS	FULL	DBSELECT	ZZ_PLAN_PROBE	"ZZ_PLAN_PROBE"@"SEL$1"	1000	465	5000	NULL	MOD("N",7)+0=MOD("N",7)	NULL	NULL	1	100000	27502	1668	0	1664	0	NULL	NULL

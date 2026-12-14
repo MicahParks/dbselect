@@ -253,6 +253,7 @@ func (dr Driver) Open(ctx context.Context, p engine.Params) (engine.DB, error) {
 		// The protocol counts a prepared statement's parameters in two bytes.
 		MaxParams: 65535,
 		Explain:   d.explain,
+		PlanOf:    d.planOf,
 		Typed:     d.typed,
 		RowKey:    d.rowKey,
 		Cascade:   d.cascader(),

@@ -703,16 +703,14 @@ func testServer(t *testing.T, year, url string) {
 		}
 		plan := got[1].GetDone().GetPlan()
 		var reads []*dbselectv1.PlanNode
-		var walk func(n *dbselectv1.PlanNode)
-		walk = func(n *dbselectv1.PlanNode) {
+		for _, n := range enginetest.PlanNodes(plan.GetRoot()) {
+			if len(n.GetMeasures()) > 0 || len(n.GetWarnings()) > 0 {
+				t.Errorf("a plan not run measured %v", n)
+			}
 			if n.GetRelation() != "" {
 				reads = append(reads, n)
 			}
-			for _, c := range n.GetChildren() {
-				walk(c)
-			}
 		}
-		walk(plan.GetRoot())
 		seeks := 0
 		for _, n := range reads {
 			if !n.HasEstimatedRows() || !n.HasCost() || n.HasActualRows() {
@@ -757,6 +755,46 @@ func testServer(t *testing.T, year, url string) {
 		}
 		if n := count(t, db, "nokey", "v IN ('kept', 'analyzed')"); n != 1 {
 			t.Errorf("after commit: %d rows", n)
+		}
+	})
+
+	t.Run("explain analyze measures a sort that spills", func(t *testing.T) {
+		console, err := db.Console(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer console.Close()
+		enginetest.Run(t, console, "CREATE TABLE #sorted (id INT IDENTITY PRIMARY KEY, v NVARCHAR(200))")
+		enginetest.Run(t, console, "INSERT INTO #sorted (v) SELECT TOP 20000 REPLICATE(CONVERT(NVARCHAR(36), NEWID()), 3) FROM sys.all_objects a CROSS JOIN sys.all_objects b")
+		var analyzed events
+		if err := console.Execute(ctx, engine.ExecParams{
+			SQL:     "SELECT COUNT(*) FROM (SELECT v, ROW_NUMBER() OVER (ORDER BY v) rn FROM #sorted) x WHERE rn % 7 = 0 OPTION (MAX_GRANT_PERCENT = 0.0001, MAXDOP 1, USE HINT('DISALLOW_BATCH_MODE'))",
+			MaxRows: 10,
+			Explain: dbselectv1.ExplainMode_EXPLAIN_MODE_ANALYZE,
+		}, func(e *dbselectv1.ExecuteQueryResponse) error {
+			analyzed = append(analyzed, e)
+			return nil
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if analyzed.kinds() != "started done finished" {
+			t.Fatalf("events = %s: %v", analyzed.kinds(), analyzed)
+		}
+		var sort, scan *dbselectv1.PlanNode
+		for _, n := range enginetest.PlanNodes(analyzed[1].GetDone().GetPlan().GetRoot()) {
+			switch {
+			case n.GetOperation() == "Sort":
+				sort = n
+			case strings.HasSuffix(n.GetRelation(), "#sorted"):
+				scan = n
+			}
+		}
+		if sort == nil || !slices.Contains(sort.GetWarnings(), dbselectv1.PlanWarning_PLAN_WARNING_SPILL) ||
+			engine.MeasureOf(sort, engine.MeasureDisk).GetValue() <= 0 || engine.MeasureOf(sort, engine.MeasureMemory).GetValue() <= 0 {
+			t.Errorf("sort = %v", sort)
+		}
+		if read := engine.MeasureOf(scan, engine.MeasureRead).GetValue(); read <= 0 || int(read)%pageSize != 0 {
+			t.Errorf("scan = %v", scan)
 		}
 	})
 

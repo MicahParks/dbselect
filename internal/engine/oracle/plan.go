@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -33,16 +34,18 @@ SELECT id, NVL(parent_id, -1), operation, options, object_owner, object_name, ob
        access_predicates, filter_predicates, partition_start, partition_stop
 FROM plan_table WHERE statement_id = :1 ORDER BY id`
 
-	// The last run's counters, which STATISTICS_LEVEL = ALL keeps per operation; elapsed time is microseconds and
-	// takes in the operation's children.
+	// The last run's counters, which STATISTICS_LEVEL = ALL keeps per operation. Elapsed time is microseconds;
+	// it, the buffer gets, and the disk reads and writes take in the operation's children. Memory is a work area's
+	// own, in bytes.
 	statisticsSQL = `
 SELECT id, NVL(parent_id, -1), operation, options, object_owner, object_name, object_alias, cardinality, cost, bytes,
        access_predicates, filter_predicates, partition_start, partition_stop,
-       last_starts, last_output_rows, last_elapsed_time, last_cr_buffer_gets, last_disk_reads
+       last_starts, last_output_rows, last_elapsed_time, last_cr_buffer_gets, last_cu_buffer_gets, last_disk_reads,
+       last_disk_writes, last_memory_used, last_execution
 FROM v$sql_plan_statistics_all WHERE sql_id = :1 AND child_number = :2 ORDER BY id`
 
 	cursorSQL         = `SELECT prev_sql_id, prev_child_number FROM v$session WHERE sid = SYS_CONTEXT('USERENV', 'SID')`
-	statisticsLevel   = `SELECT value FROM v$parameter WHERE name = 'statistics_level'`
+	parametersSQL     = `SELECT name, value FROM v$parameter WHERE name IN ('statistics_level', 'db_block_size')`
 	displaySQL        = `SELECT plan_table_output FROM TABLE(DBMS_XPLAN.DISPLAY('PLAN_TABLE', :1, 'TYPICAL'))`
 	displayCursorSQL  = `SELECT plan_table_output FROM TABLE(DBMS_XPLAN.DISPLAY_CURSOR(:1, :2, 'ALLSTATS LAST'))`
 	explainStatement  = "EXPLAIN PLAN SET STATEMENT_ID = '%s' FOR "
@@ -67,7 +70,7 @@ func (d *DB) explain(ctx context.Context, conn *sql.Conn, query string, analyze 
 		if _, err := conn.ExecContext(ctx, explain+query); err != nil {
 			return &prefixed{error: err, by: len(explain)}
 		}
-		root, err := planNodes(ctx, conn, false, planTableSQL, id)
+		root, err := planNodes(ctx, conn, 0, planTableSQL, id)
 		if err != nil {
 			return err
 		}
@@ -88,8 +91,8 @@ func (d *DB) explain(ctx context.Context, conn *sql.Conn, query string, analyze 
 // comment of its own, so its cursor is new: one Oracle reloads after an invalidation, as DDL on its table makes, can
 // leave the library cache before its counters are read.
 func analyzed(ctx context.Context, conn *sql.Conn, query string) (*dbselectv1.Plan, error) {
-	var level string
-	if err := conn.QueryRowContext(ctx, statisticsLevel).Scan(&level); err != nil {
+	level, blockSize, err := parameters(ctx, conn)
+	if err != nil {
 		return nil, err
 	}
 	if _, err := conn.ExecContext(ctx, allStatisticsKept); err != nil {
@@ -115,7 +118,7 @@ func analyzed(ctx context.Context, conn *sql.Conn, query string) (*dbselectv1.Pl
 	if err := conn.QueryRowContext(ctx, cursorSQL).Scan(&sqlID, &child); err != nil {
 		return nil, err
 	}
-	root, err := planNodes(ctx, conn, true, statisticsSQL, sqlID, child)
+	root, err := planNodes(ctx, conn, blockSize, statisticsSQL, sqlID, child)
 	if err != nil {
 		return nil, err
 	}
@@ -136,87 +139,236 @@ func (p *prefixed) Unwrap() error {
 	return p.error
 }
 
-// planNodes reads a plan's operations, each under its parent, and returns the root.
-func planNodes(ctx context.Context, conn *sql.Conn, counted bool, query string, args ...any) (*dbselectv1.PlanNode, error) {
+// parameters are the session's STATISTICS_LEVEL and the database's block size in bytes.
+func parameters(ctx context.Context, conn *sql.Conn) (level string, blockSize float64, err error) {
+	rows, err := conn.QueryContext(ctx, parametersSQL)
+	if err != nil {
+		return "", 0, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var name, value string
+		if err := rows.Scan(&name, &value); err != nil {
+			return "", 0, err
+		}
+		if name == "db_block_size" {
+			blockSize, _ = strconv.ParseFloat(value, 64)
+		} else {
+			level = value
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return "", 0, err
+	}
+	if blockSize <= 0 {
+		return "", 0, errors.New("oracle reported no db_block_size")
+	}
+	return level, blockSize, nil
+}
+
+// planRow is one operation of a plan as Oracle lists it, with what it did where the statement ran.
+type planRow struct {
+	id, parent                                                                   int64
+	operation                                                                    string
+	options, owner, object, alias, access, filter, partitionStart, partitionStop sql.NullString
+	cardinality, cost, bytes                                                     sql.NullFloat64
+	starts, output, elapsed, crGets, cuGets, diskReads, diskWrites, memory       sql.NullFloat64
+	execution                                                                    sql.NullString
+}
+
+// planNodes reads a plan's operations and returns its root. Where the statement ran, a block is blockSize bytes.
+func planNodes(ctx context.Context, conn *sql.Conn, blockSize float64, query string, args ...any) (*dbselectv1.PlanNode, error) {
 	rows, err := conn.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	nodes := map[int64]*dbselectv1.PlanNode{}
-	var order []int64
-	parents := map[int64]int64{}
+	var planRows []planRow
 	for rows.Next() {
-		var id, parent int64
-		var operation string
-		var options, owner, object, alias, access, filter, partitionStart, partitionStop sql.NullString
-		var cardinality, cost, bytes sql.NullFloat64
-		var starts, output, elapsed, buffers, reads sql.NullFloat64
-		dest := []any{&id, &parent, &operation, &options, &owner, &object, &alias, &cardinality, &cost, &bytes,
-			&access, &filter, &partitionStart, &partitionStop}
-		if counted {
-			dest = append(dest, &starts, &output, &elapsed, &buffers, &reads)
+		var r planRow
+		dest := []any{&r.id, &r.parent, &r.operation, &r.options, &r.owner, &r.object, &r.alias, &r.cardinality, &r.cost,
+			&r.bytes, &r.access, &r.filter, &r.partitionStart, &r.partitionStop}
+		if blockSize > 0 {
+			dest = append(dest, &r.starts, &r.output, &r.elapsed, &r.crGets, &r.cuGets, &r.diskReads, &r.diskWrites,
+				&r.memory, &r.execution)
 		}
 		if err := rows.Scan(dest...); err != nil {
 			return nil, err
 		}
-		n := dbselectv1.PlanNode_builder{
-			Operation: proto.String(strings.TrimSpace(operation + " " + options.String)),
-			Relation:  proto.String(relationOf(object.String, alias.String)),
-		}.Build()
-		if cardinality.Valid {
-			n.SetEstimatedRows(cardinality.Float64)
-		}
-		if cost.Valid {
-			n.SetCost(cost.Float64)
-		}
-		var properties []*dbselectv1.PlanProperty
-		add := func(name, value string) {
-			if value != "" {
-				properties = append(properties, engine.Property(name, value))
-			}
-		}
-		add("Access", access.String)
-		add("Filter", filter.String)
-		if bytes.Valid {
-			add("Bytes", strconv.FormatFloat(bytes.Float64, 'f', -1, 64))
-		}
-		if partitionStart.Valid {
-			add("Partitions", partitionStart.String+" to "+partitionStop.String)
-		}
-		if counted && starts.Valid {
-			n.SetLoops(starts.Float64)
-			n.SetActualRows(engine.PerLoop(output.Float64, starts.Float64))
-			n.SetActualMillis(engine.PerLoop(elapsed.Float64/1000, starts.Float64))
-			add("Buffers", strconv.FormatFloat(buffers.Float64, 'f', -1, 64))
-			add("Reads", strconv.FormatFloat(reads.Float64, 'f', -1, 64))
-		}
-		n.SetProperties(properties)
-		nodes[id], parents[id] = n, parent
-		order = append(order, id)
+		planRows = append(planRows, r)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
-	var root *dbselectv1.PlanNode
-	for _, id := range order {
-		parent, ok := nodes[parents[id]]
+	return planTree(planRows, blockSize)
+}
+
+// planTree builds a plan from its operations, each under its parent, and returns the root. Where the statement
+// ran, each operation's counters become what it did and its measures, with a block blockSize bytes.
+func planTree(rows []planRow, blockSize float64) (*dbselectv1.PlanNode, error) {
+	nodes := make(map[int64]*dbselectv1.PlanNode, len(rows))
+	byID := make(map[int64]planRow, len(rows))
+	children := map[int64][]int64{}
+	for _, r := range rows {
+		nodes[r.id], byID[r.id] = r.node(), r
+	}
+	rootID, found := int64(0), false
+	for _, r := range rows {
+		parent, ok := nodes[r.parent]
 		if !ok {
-			if root == nil {
-				root = nodes[id]
+			if !found {
+				rootID, found = r.id, true
 			}
 			continue
 		}
-		parent.SetChildren(append(parent.GetChildren(), nodes[id]))
+		parent.SetChildren(append(parent.GetChildren(), nodes[r.id]))
+		children[r.parent] = append(children[r.parent], r.id)
 	}
-	if root == nil {
+	if !found {
 		return nil, errors.New("oracle returned no plan")
+	}
+	root := nodes[rootID]
+	if !root.HasLoops() {
+		return root, nil
+	}
+	for id, under := range children {
+		// A merge join's second input counts a start for each row probed against it, though it sorted once.
+		if r := byID[id]; r.operation == "SORT" && r.options.String == "JOIN" && byID[under[0]].starts.Valid {
+			r.ran(nodes[id], byID[under[0]].starts.Float64)
+		}
+	}
+	var measure func(id int64) float64
+	measure = func(id int64) float64 {
+		r, n := byID[id], nodes[id]
+		var fromDisk, reads, writes float64
+		for _, c := range children[id] {
+			fromDisk += measure(c)
+			reads += byID[c].diskReads.Float64
+			writes += byID[c].diskWrites.Float64
+		}
+		// A work area's own disk reads are of the temporary segment it wrote: they read no table or index.
+		if !r.memory.Valid {
+			fromDisk += max(r.diskReads.Float64-reads, 0)
+		}
+		var measures []*dbselectv1.PlanMeasure
+		if read := (r.crGets.Float64 + r.cuGets.Float64) * blockSize; read > 0 {
+			measures = append(measures, engine.Inclusive(engine.MeasureRead, dbselectv1.PlanUnit_PLAN_UNIT_BYTES, read))
+		}
+		if fromDisk > 0 {
+			measures = append(measures, engine.Inclusive(engine.MeasureDiskRead, dbselectv1.PlanUnit_PLAN_UNIT_BYTES, fromDisk*blockSize))
+		}
+		if r.memory.Float64 > 0 {
+			measures = append(measures, engine.Measure(engine.MeasureMemory, dbselectv1.PlanUnit_PLAN_UNIT_BYTES, r.memory.Float64))
+		}
+		if written := r.diskWrites.Float64 - writes; r.memory.Valid && written > 0 {
+			measures = append(measures, engine.Measure(engine.MeasureDisk, dbselectv1.PlanUnit_PLAN_UNIT_BYTES, written*blockSize))
+		}
+		n.SetMeasures(measures)
+		return fromDisk
+	}
+	measure(rootID)
+	engine.OwnMeasures(root)
+	engine.WarnReads(root)
+	// A COUNT STOPKEY has no estimate: its ROWNUM limit stands in for one while misestimates are marked, so a
+	// limit it reached excuses the operations under it that stopped short.
+	var stood []*dbselectv1.PlanNode
+	for id, n := range nodes {
+		if limit, ok := rownumLimit(byID[id].filter.String); ok && !n.HasEstimatedRows() {
+			n.SetEstimatedRows(limit)
+			stood = append(stood, n)
+		}
+	}
+	engine.WarnMisestimates(root, flow)
+	for _, n := range stood {
+		n.ClearEstimatedRows()
 	}
 	return root, nil
 }
 
-// relationOf is the object an operation reads, with the alias the statement gave it where that differs.
+// node is the operation as a plan node, with what it did where the statement ran.
+func (r planRow) node() *dbselectv1.PlanNode {
+	n := dbselectv1.PlanNode_builder{
+		Operation: proto.String(strings.TrimSpace(r.operation + " " + r.options.String)),
+		Relation:  proto.String(relationOf(r.object.String, r.alias.String)),
+	}.Build()
+	if r.cardinality.Valid {
+		n.SetEstimatedRows(r.cardinality.Float64)
+	}
+	if r.cost.Valid {
+		n.SetCost(r.cost.Float64)
+	}
+	var properties []*dbselectv1.PlanProperty
+	add := func(name, value string) {
+		if value != "" {
+			properties = append(properties, engine.Property(name, value))
+		}
+	}
+	add("Access", r.access.String)
+	add("Filter", r.filter.String)
+	if r.bytes.Valid {
+		add("Bytes", strconv.FormatFloat(r.bytes.Float64, 'f', -1, 64))
+	}
+	if r.partitionStart.Valid {
+		add("Partitions", r.partitionStart.String+" to "+r.partitionStop.String)
+	}
+	if r.execution.String != "OPTIMAL" {
+		add("Work area", strings.ToLower(r.execution.String))
+	}
+	n.SetProperties(properties)
+	if r.starts.Valid {
+		r.ran(n, r.starts.Float64)
+	}
+	return n
+}
+
+// ran sets what the operation did each of its loops.
+func (r planRow) ran(n *dbselectv1.PlanNode, loops float64) {
+	n.SetLoops(loops)
+	n.SetActualRows(engine.PerLoop(r.output.Float64, loops))
+	n.SetActualMillis(engine.PerLoop(r.elapsed.Float64/1000, loops))
+}
+
+// rownum is a filter that stops at a count of rows, as a COUNT STOPKEY's does.
+var rownum = regexp.MustCompile(`^ROWNUM(<=?)(\d+)$`)
+
+// rownumLimit is the count of rows a ROWNUM filter lets through.
+func rownumLimit(filter string) (float64, bool) {
+	m := rownum.FindStringSubmatch(filter)
+	if m == nil {
+		return 0, false
+	}
+	limit, err := strconv.ParseFloat(m[2], 64)
+	if m[1] == "<" {
+		limit--
+	}
+	return limit, err == nil
+}
+
+// flow is how an operation hands on its rows. A top-N sort reads all of its input; a STOPKEY, a FIRST ROW, and a
+// view that keeps FETCH FIRST's rows stop theirs.
+func flow(n *dbselectv1.PlanNode) engine.Flow {
+	op := n.GetOperation()
+	switch {
+	case strings.HasPrefix(op, "SORT "), strings.HasPrefix(op, "WINDOW SORT"), strings.HasPrefix(op, "HASH GROUP BY"),
+		op == "HASH UNIQUE", op == "BUFFER SORT", op == "WINDOW BUFFER", strings.HasPrefix(op, "LOAD AS SELECT"):
+		return engine.Blocks
+	case strings.HasSuffix(op, " STOPKEY"), op == "FIRST ROW":
+		return engine.Limits
+	}
+	for _, p := range n.GetProperties() {
+		if p.GetName() == "Filter" && strings.Contains(p.GetValue(), "rowlimit_$$_rownumber") {
+			return engine.Limits
+		}
+	}
+	return engine.Streams
+}
+
+// relationOf is the object an operation reads, with the alias the statement gave it where that differs. An inline
+// view reads no object.
 func relationOf(object, alias string) string {
+	if object == "" {
+		return ""
+	}
 	alias, _, _ = strings.Cut(alias, "@")
 	alias = strings.Trim(alias, `"`)
 	if alias == "" || alias == object {

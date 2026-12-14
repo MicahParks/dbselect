@@ -84,6 +84,10 @@ In a transaction you open with `BEGIN TRANSACTION`, an error that dooms it marks
 | **Explain analyze** | Runs the statement with `STATISTICS XML`, rolls it back, and adds each operator's rows, executions, and time. |
 | **Raw plan**        | SQL Server's XML.                                                                                             |
 
+With **Explain analyze**, SQL Server reports the pages each operator read itself as **Read** and **Read from disk**. A sort or a hash also reports its **Memory** and the **Disk** it spilled to `tempdb`. **Explain** reports none of them, since nothing runs.
+
+A spill, a disk read, and a misestimate are marked. SQL Server's other warnings, such as a missing statistic or an excessive memory grant, appear on the operator or statement they concern.
+
 On a database without `READ_COMMITTED_SNAPSHOT`, a read waits for any transaction that holds the rows it needs. A browse waits up to **Request timeout** ([General](/docs/settings#general)), and a query until you cancel it. That's SQL Server's own locking, not dbSelect's.
 
 ## Tables and editing

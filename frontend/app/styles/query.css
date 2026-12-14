@@ -283,21 +283,6 @@
   font-size: var(--wa-font-size-s);
 }
 
-/* A plan's head, laid out as the result's. */
-.result-head {
-  display: flex;
-  align-items: center;
-  gap: var(--wa-space-xs) var(--wa-space-m);
-  box-sizing: border-box;
-  flex: none;
-  min-width: 0;
-  min-height: var(--db-strip-height);
-  padding: var(--wa-space-3xs) var(--wa-space-xs) var(--wa-space-3xs) var(--wa-space-s);
-  border-bottom: var(--db-rule);
-  background-color: var(--wa-color-surface-lowered);
-  font-size: var(--wa-font-size-s);
-}
-
 .result-facts {
   display: flex;
   align-items: center;
@@ -312,28 +297,23 @@
   font-size: var(--wa-font-size-xs);
 }
 
-.result-head-actions {
-  display: flex;
-  align-items: center;
-  gap: var(--wa-space-xs);
-  flex: none;
-  margin-inline-start: auto;
+/* A plan: under its bar, what it took as a whole and what its steps warn of, on as many lines as the pane makes
+   of it; then a step a row, indented under the step it feeds. */
+.plan-fact-quiet {
+  color: var(--wa-color-text-quiet);
 }
 
-/* A plan: what it took as a whole, then a step a row, indented under the step it feeds. */
-.plan-facts {
+.plan-summary {
+  flex: none;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--wa-space-m);
-  min-width: 0;
-  overflow: hidden;
+  gap: var(--wa-space-2xs) var(--wa-space-m);
+  margin: 0;
+  padding: var(--wa-space-2xs) var(--wa-space-s);
+  border-bottom: var(--db-rule);
   font-family: var(--wa-font-family-code);
   font-size: var(--wa-font-size-xs);
-  white-space: nowrap;
-}
-
-.plan-facts .plan-fact-quiet {
-  color: var(--wa-color-text-quiet);
 }
 
 .plan-raw {
@@ -431,6 +411,20 @@
   color: var(--wa-color-brand-on-quiet);
 }
 
+.plan-what .chip {
+  align-self: center;
+}
+
+/* A step's measures, each with its unit: its own, and with its children's where that is more. */
+.plan-measures {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--wa-space-m);
+  font-family: var(--wa-font-family-code);
+  font-size: var(--wa-font-size-xs);
+}
+
 .plan-cond {
   flex-basis: 100%;
   font-size: var(--wa-font-size-xs);
@@ -493,6 +487,306 @@
   font-size: var(--wa-font-size-xs);
   font-variant-numeric: tabular-nums;
   text-align: end;
+}
+
+/* What the tree's columns count, under it: a fold, shut until asked. */
+.plan-foot {
+  flex: none;
+  border-top: var(--db-rule);
+  background-color: var(--wa-color-surface-lowered);
+  font-size: var(--wa-font-size-xs);
+}
+
+.plan-foot::part(header) {
+  padding: var(--wa-space-2xs) var(--wa-space-s);
+  color: var(--wa-color-text-quiet);
+  font-size: var(--wa-font-size-xs);
+  font-weight: var(--wa-font-weight-normal);
+}
+
+.plan-foot::part(content) {
+  padding: 0 var(--wa-space-s) var(--wa-space-xs);
+}
+
+.plan-foot ul {
+  max-width: 72ch;
+  margin: 0;
+  padding-inline-start: var(--wa-space-m);
+  color: var(--wa-color-text-quiet);
+}
+
+/* A plan as a flame graph: the root across the top, a step under the step it feeds and as wide as its time. */
+.plan-flame,
+.plan-compare {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.flame-key {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wa-space-2xs) var(--wa-space-l);
+  box-sizing: border-box;
+  min-height: var(--db-strip-height);
+  padding: var(--wa-space-2xs) var(--wa-space-s);
+  border-bottom: var(--db-rule);
+  font-size: var(--wa-font-size-xs);
+}
+
+.flame-key-part {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--wa-space-3xs) var(--wa-space-xs);
+}
+
+.flame-scale {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--wa-space-3xs) var(--wa-space-s);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-family: var(--wa-font-family-code);
+}
+
+.flame-scale li {
+  display: flex;
+  align-items: center;
+  gap: var(--wa-space-2xs);
+  white-space: nowrap;
+}
+
+.flame-swatch {
+  width: 0.75rem;
+  height: 0.75rem;
+}
+
+.flame-out {
+  margin-inline-start: auto;
+}
+
+.flame-scroll {
+  flex: 1;
+  min-height: 0;
+  padding: var(--wa-space-s);
+  overflow: auto;
+  scrollbar-width: thin;
+}
+
+.flame-cells {
+  --flame-row: 1.75rem;
+  position: relative;
+  height: calc(var(--flame-rows) * var(--flame-row));
+}
+
+/* A cell's right and bottom edges are the gap to the next, so the surface shows between two of one color; it is
+   its own container, and holds only what its width has room for. */
+.flame-cell {
+  position: absolute;
+  top: calc(var(--flame-depth) * var(--flame-row));
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  min-width: 3px;
+  height: var(--flame-row);
+  border: 0 solid transparent;
+  border-width: 0 1px 1px 0;
+  background-clip: padding-box;
+  overflow: hidden;
+  container-type: inline-size;
+  cursor: zoom-in;
+  font-family: var(--wa-font-family-code);
+  font-size: var(--wa-font-size-xs);
+  white-space: nowrap;
+}
+
+.flame-heat-0 {
+  background-color: var(--db-heat-0);
+  color: var(--db-on-heat-0);
+}
+
+.flame-heat-1 {
+  background-color: var(--db-heat-1);
+  color: var(--db-on-heat-1);
+}
+
+.flame-heat-2 {
+  background-color: var(--db-heat-2);
+  color: var(--db-on-heat-2);
+}
+
+.flame-heat-3 {
+  background-color: var(--db-heat-3);
+  color: var(--db-on-heat-3);
+}
+
+.flame-heat-4 {
+  background-color: var(--db-heat-4);
+  color: var(--db-on-heat-4);
+}
+
+/* A step over the one zoomed to is the way back out, not a measure: it is drawn as paper. */
+.flame-above {
+  background-color: var(--wa-color-neutral-fill-quiet);
+  color: var(--wa-color-text-normal);
+  cursor: zoom-out;
+}
+
+.flame-cell:hover {
+  box-shadow: inset 0 0 0 var(--wa-border-width-s) var(--wa-color-text-normal);
+}
+
+/* Ink around surface: one of the two shows on a cell of any step of the scale. */
+.flame-cell:focus-visible {
+  outline: var(--wa-border-width-s) solid var(--wa-color-text-normal);
+  outline-offset: calc(-1 * var(--wa-border-width-s));
+  box-shadow: inset 0 0 0 calc(2 * var(--wa-border-width-s)) var(--wa-color-surface-default);
+}
+
+.flame-mark {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.125rem;
+  height: 1.125rem;
+  margin-inline-start: var(--wa-space-2xs);
+  background-color: var(--db-color-highlight);
+  color: var(--db-color-on-highlight);
+  font-size: var(--wa-font-size-2xs);
+  font-weight: var(--wa-font-weight-bold);
+}
+
+.flame-label {
+  flex: 1;
+  min-width: 0;
+  padding-inline: var(--wa-space-2xs);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.flame-value {
+  flex: none;
+  padding-inline-end: var(--wa-space-2xs);
+}
+
+@container (width < 16rem) {
+  .flame-value {
+    display: none;
+  }
+}
+
+@container (width < 3.5rem) {
+  .flame-label {
+    display: none;
+  }
+}
+
+@container (width < 1.5rem) {
+  .flame-mark {
+    display: none;
+  }
+}
+
+/* What the pointer or the keyboard is on, spelled out: room for three lines, so a short one does not move the foot. */
+.flame-facts {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-3xs);
+  box-sizing: border-box;
+  min-height: calc(3lh + 2 * var(--wa-space-xs) + 2 * var(--wa-space-3xs));
+  max-height: 40%;
+  padding: var(--wa-space-xs) var(--wa-space-s);
+  border-top: var(--db-rule);
+  background-color: var(--wa-color-surface-lowered);
+  overflow: auto;
+  font-size: var(--db-font-size-data);
+  scrollbar-width: thin;
+}
+
+.flame-facts .plan-measures {
+  flex-basis: auto;
+}
+
+/* A plan beside an earlier one: which, what the whole took in each, then a step a row with each number's change. */
+.plan-compare-head {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wa-space-2xs) var(--wa-space-m);
+  padding: var(--wa-space-2xs) var(--wa-space-s);
+  border-bottom: var(--db-rule);
+  font-size: var(--wa-font-size-s);
+}
+
+.plan-compare-with {
+  flex: 1 1 14rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--wa-space-xs);
+  min-width: 0;
+  margin: 0;
+}
+
+.plan-compare-sql {
+  flex: 1 1 8rem;
+  min-width: 0;
+  color: var(--wa-color-text-quiet);
+  font-size: var(--wa-font-size-xs);
+}
+
+.plan-compare-whole {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--wa-space-3xs) var(--wa-space-xl);
+  margin: 0;
+  font-family: var(--wa-font-family-code);
+  font-size: var(--wa-font-size-xs);
+}
+
+.plan-compare-whole .plan-change,
+.plan-compare-whole dd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--wa-space-xs);
+  margin: 0;
+}
+
+.plan-compare-nodes .plan-change {
+  display: flex;
+  flex-direction: column;
+  align-items: end;
+}
+
+.plan-change-by {
+  color: var(--wa-color-text-quiet);
+  font-size: var(--wa-font-size-xs);
+  white-space: nowrap;
+}
+
+.plan-change-better {
+  color: var(--wa-color-success-on-quiet);
+  font-weight: var(--wa-font-weight-bold);
+}
+
+.plan-change-worse {
+  color: var(--wa-color-danger-on-quiet);
+  font-weight: var(--wa-font-weight-bold);
+}
+
+.plan-gone {
+  color: var(--wa-color-text-quiet);
+  text-decoration: line-through;
 }
 
 /* The history: what ran on this database, newest first, a statement a row. */
@@ -667,7 +961,8 @@
 @container results (width < 30rem) {
   .result-bar .result-tag,
   .result-bar .result-duration,
-  .plan-fact-quiet {
+  .plan-fact-quiet,
+  .plan-summary > .text-quiet {
     display: none;
   }
 
@@ -676,10 +971,18 @@
   }
 }
 
-/* A short pane says what it is and leaves the keys to the shortcuts' own list. */
+/* A short pane says what it is and leaves the keys to the shortcuts' own list. A flame graph there keeps its
+   cells: the key goes but for the way back from a zoom, and the step spelled out keeps two lines. */
 @container results (height < 20rem) {
-  .results-keys {
+  .results-keys,
+  .flame-key-part,
+  .flame-key:not(:has(.flame-out)) {
     display: none;
+  }
+
+  .flame-facts {
+    max-height: 3.5rem;
+    overflow-y: auto;
   }
 
   .results-state .empty-state {
@@ -699,7 +1002,76 @@
   }
 }
 
+/* A narrow pane keeps the plan's switch as its icons, and sets a comparison's steps out as cards: each number on a
+   line of its own, named by its column. */
+@container results (width < 44rem) {
+  .plan-head .view-switch-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+@container results (width < 40rem) {
+  /* A cell says its time itself, so a narrow pane's key keeps the color scale alone. */
+  .flame-key-width {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .plan-compare-nodes {
+    display: block;
+  }
+
+  .plan-compare-nodes .plan-columns {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    min-height: 0;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .plan-compare-nodes .plan-node {
+    display: flex;
+    flex-direction: column;
+    gap: var(--wa-space-3xs);
+  }
+
+  .plan-compare-nodes .plan-indent {
+    width: calc(var(--depth) * 0.5rem);
+    background-image: none;
+  }
+
+  .plan-compare-nodes .plan-change {
+    flex-flow: row wrap;
+    align-items: baseline;
+    gap: 0 var(--wa-space-xs);
+    padding-inline-start: calc(var(--depth) * 0.5rem);
+    text-align: start;
+  }
+
+  .plan-compare-nodes .plan-change::before {
+    flex: none;
+    width: 5.5rem;
+    color: var(--wa-color-text-quiet);
+    content: attr(data-label);
+  }
+}
+
 @media (pointer: coarse) {
+  .flame-cells {
+    --flame-row: 2.75rem;
+  }
+
   .results-tabs .tabs-tab {
     min-height: 2.25rem;
     padding-inline: var(--wa-space-m);

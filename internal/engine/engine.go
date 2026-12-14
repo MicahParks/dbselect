@@ -155,6 +155,9 @@ type ExecParams struct {
 	CountLimit int
 	// Explain runs each statement under EXPLAIN, on an Explainer. ANALYZE executes it and takes back what it did.
 	Explain dbselectv1.ExplainMode
+	// Plans sends a statement typed as an EXPLAIN the engine draws as a tree the way Explain sends one, its plan
+	// in place of its rows, run as it was written. Unset, a typed EXPLAIN returns its rows.
+	Plans bool
 	// Cursor runs only the statement at this character offset of SQL, or the one before it.
 	Cursor *int
 	// CountAll reads every row of a result to count it. Unset, a result of a statement that only reads may stop

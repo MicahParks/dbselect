@@ -1,0 +1,75 @@
+{
+  "query_optimization": {
+    "r_total_time_ms": 0.055708557
+  },
+  "query_block": {
+    "select_id": 1,
+    "cost": 190.6753506,
+    "r_loops": 1,
+    "r_total_time_ms": 111.8074468,
+    "filesort": {
+      "sort_key": "max(p.v) desc, count(0)",
+      "r_loops": 1,
+      "r_total_time_ms": 0.052930176,
+      "r_limit": 3,
+      "r_used_priority_queue": true,
+      "r_output_rows": 4,
+      "r_sort_mode": "sort_key,rowid",
+      "temporary_table": {
+        "nested_loop": [
+          {
+            "table": {
+              "table_name": "s",
+              "access_type": "ALL",
+              "loops": 1,
+              "r_loops": 1,
+              "rows": 100,
+              "r_rows": 100,
+              "cost": 0.0271548,
+              "r_table_time_ms": 0.013116778,
+              "r_other_time_ms": 0.004056839,
+              "r_engine_stats": {
+                "pages_accessed": 1
+              },
+              "filtered": 100,
+              "r_total_filtered": 100,
+              "r_filtered": 100
+            }
+          },
+          {
+            "block-nl-join": {
+              "table": {
+                "table_name": "p",
+                "access_type": "ALL",
+                "possible_keys": ["PRIMARY"],
+                "loops": 100,
+                "r_loops": 1,
+                "rows": 20159,
+                "r_rows": 20000,
+                "cost": 190.6481958,
+                "r_table_time_ms": 1.636416219,
+                "r_other_time_ms": 0.72771442,
+                "r_engine_stats": {
+                  "pages_accessed": 170
+                },
+                "filtered": 100,
+                "r_total_filtered": 75.25,
+                "attached_condition": "p.v = 'y' or p.`id` < 15000",
+                "r_filtered": 75.25
+              },
+              "buffer_type": "flat",
+              "buffer_size": "8KiB",
+              "join_type": "BNL",
+              "attached_condition": "(p.v = 'y' or p.`id` < 15000) and s.label = concat('l',p.k)",
+              "r_loops": 100,
+              "r_filtered": 1,
+              "r_unpack_time_ms": 16.17628255,
+              "r_other_time_ms": 93.18144742,
+              "r_effective_rows": 15050
+            }
+          }
+        ]
+      }
+    }
+  }
+}

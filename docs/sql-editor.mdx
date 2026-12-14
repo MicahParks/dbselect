@@ -165,11 +165,94 @@ On a database that holds no transaction across statements, the toolbar never sho
 
 The plan is a tree, each step indented under the step it feeds, with its estimated rows and cost. After **Explain analyze** a step also shows its actual rows, loops, and time, with a bar and a percentage for the time spent in that step itself.
 
-A step more than ten times off its estimated rows is marked in yellow. Above the tree are the planning and execution times and the number of steps.
+A line above the plan has the execution and planning times, the number of steps, and a count of each warning. The switch in the bar over it draws the plan as a **Tree**, a **Flame graph**, or the **Raw plan**, and the query tab remembers your choice.
 
-Switch on **Raw plan** to see the plan as the database printed it, and copy it with the button beside the switch. SQLite's plan has its steps without estimates or costs, which [SQLite](/docs/sqlite) doesn't keep.
+SQLite's plan has its steps without estimates or costs, which [SQLite](/docs/sqlite) doesn't keep. Elasticsearch and OpenSearch plan a statement without running it, so **Explain** shows the plan at once, with no **Explain analyze**.
 
-Elasticsearch and OpenSearch plan a statement without running it. There **Explain** shows the plan at once, with no **Explain analyze**.
+### Read a step's numbers
+
+Every number says what it counts, so two steps compare fairly.
+
+- **rows** and **est. rows** are for one loop. If a step ran more than once, the headings read **rows / loop** and **est. rows / loop**.
+- **time** is the step's time over all its loops, with its children's. **own time** leaves the children's out.
+- A step that ran in several processes at once is marked with their count, such as **3 processes**. Its time is the time on the clock, not the processes' sum.
+
+**What these numbers count**, under the tree, says the same beside the plan.
+
+A step also lists what it read and used, if the database reports it.
+
+| Measure            | What the step did                                          |
+| ------------------ | ---------------------------------------------------------- |
+| **Read**           | Read this much from tables and indexes, cached or not.     |
+| **Read from disk** | Read this much of it from disk, since the cache lacked it. |
+| **Memory**         | Used this much memory at its peak, as a sort or a hash.    |
+| **Disk**           | Wrote this much to disk when its memory ran out.           |
+
+Each size is the step's own. A total follows if its children add to it, as in "Read 25 kB (6.9 GB total)".
+
+### Find a plan's warnings
+
+A step that deserves a second look carries a yellow mark with an icon and a word.
+
+| Mark            | The step                                                                           |
+| --------------- | ---------------------------------------------------------------------------------- |
+| **spill**       | Ran out of memory and wrote to disk.                                               |
+| **disk read**   | Read mostly from disk, not from the database's cache.                              |
+| **misestimate** | Returned ten times more or fewer rows than estimated. Its **rows** are yellow too. |
+
+The line above the plan counts them, such as **2 spills**. A step that returned fewer rows only because a `LIMIT` above it stopped early isn't a misestimate.
+
+Each database's page says which measures and marks it reports.
+
+### Read the flame graph
+
+**Flame graph** draws the first step across the top and each step under the step it feeds, as wide as its time with its children's.
+
+A step's color is its own share of the time, in five shades of blue that the key above the graph names. A warning is an icon at the start of its step. After **Explain**, with no times, the widths and colors are the estimated costs.
+
+- Point at a step, or move to it with the arrow keys, to read its numbers under the graph.
+- Click a step, or press <Kbd>Enter</Kbd> on it, to zoom to it and the steps under it.
+- Click a step above it, choose **Whole plan**, or press <Kbd>Esc</Kbd> to zoom back out.
+
+**Export** saves the graph as you see it, as **Download PNG**, **Copy image**, or **Download SVG**. Each asks for a light, dark, or transparent backdrop. In the picture a warning is an exclamation mark and its name.
+
+### Compare two plans
+
+**Compare** sets the plan beside an earlier one of the same query tab, to show what a change to the statement or an index did.
+
+A query tab keeps its last 10 plans until it closes, each with its statement and the time it arrived.
+
+1. Run **Explain** or **Explain analyze** on each version of the statement.
+2. Choose **Compare**, then the earlier plan.
+
+The steps are matched by their place in the tree. Each shows its time, rows, and own reads. A number is the earlier plan's, then this plan's, then the change as an amount and a percentage.
+
+An arrow says whether a number went up or down. Time or reads that changed by more than a tenth are green if they fell and red if they rose.
+
+Above the steps are the changes in execution and planning time. A step only one plan has is marked **only in this plan** or **only in the other plan**. **Stop comparing** shows only the current plan again.
+
+### Run your own EXPLAIN
+
+An `EXPLAIN` you type and run is drawn as a plan too, on four databases.
+
+| Database    | Typed statements drawn as a plan                  |
+| ----------- | ------------------------------------------------- |
+| PostgreSQL  | `EXPLAIN` with any options except `FORMAT`        |
+| CockroachDB | `EXPLAIN` and `EXPLAIN ANALYZE`, also `(VERBOSE)` |
+| MySQL       | `EXPLAIN ANALYZE` and `EXPLAIN FORMAT=TREE`       |
+| MariaDB     | `ANALYZE FORMAT=JSON` and `EXPLAIN FORMAT=JSON`   |
+
+Any other `EXPLAIN`, such as PostgreSQL's with `FORMAT YAML`, returns its rows as the database printed them.
+
+<Warning>
+
+A typed `EXPLAIN ANALYZE` runs as you wrote it, and dbSelect doesn't roll it back. What it writes stays unless the query tab's own transaction is rolled back.
+
+</Warning>
+
+### Read the raw plan
+
+**Raw plan** shows the plan as the database printed it. **Copy the plan**, the button at the end of the same bar, copies that text whichever way the plan is drawn.
 
 ## See what is running on the server
 

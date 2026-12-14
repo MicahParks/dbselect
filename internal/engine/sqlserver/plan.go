@@ -135,6 +135,16 @@ func (e *element) number(attr string) (float64, bool) {
 	return f, err == nil
 }
 
+// sum is the attributes' numbers added up, one absent counting as zero.
+func (e *element) sum(attrs ...string) float64 {
+	var total float64
+	for _, attr := range attrs {
+		v, _ := e.number(attr)
+		total += v
+	}
+	return total
+}
+
 // planOf is a statement's plans as one tree: a node a statement, under one for the batch when there are several.
 func planOf(texts []string) (*dbselectv1.Plan, error) {
 	plan := dbselectv1.Plan_builder{Raw: proto.String(strings.Join(texts, "\n"))}.Build()
@@ -160,17 +170,20 @@ func planOf(texts []string) (*dbselectv1.Plan, error) {
 				n.SetCost(v)
 			}
 			for _, op := range qp.find("RelOp", "") {
-				n.SetChildren(append(n.GetChildren(), relOp(op)))
+				child, _ := relOp(op)
+				n.SetChildren(append(n.GetChildren(), child))
 			}
-			statements = append(statements, n)
 			if v, ok := qp.number("CompileTime"); ok {
 				compiled += v
 			}
-			for _, stats := range qp.find("QueryTimeStats", "RelOp") {
-				if v, ok := stats.number("ElapsedTime"); ok {
+			stats := qp.find("QueryTimeStats", "RelOp")
+			for _, s := range stats {
+				if v, ok := s.number("ElapsedTime"); ok {
 					elapsed, timed = elapsed+v, true
 				}
 			}
+			statement(n, qp, len(stats) > 0)
+			statements = append(statements, n)
 		}
 	}
 	switch len(statements) {
@@ -185,19 +198,143 @@ func planOf(texts []string) (*dbselectv1.Plan, error) {
 	if timed {
 		plan.SetExecutionMillis(elapsed)
 	}
+	engine.WarnReads(plan.GetRoot())
 	return plan, nil
 }
 
-// relOp is one operator. Its counters are per thread: rows and executions add up, and elapsed time is the
-// slowest thread's.
-func relOp(op *element) *dbselectv1.PlanNode {
+// pageSize is SQL Server's page, in which it counts reads and what a spill wrote.
+const pageSize = 8192
+
+// statement puts what the query plan says of the whole statement on its node: its warnings, and once it ran, its
+// memory grant, and the rows each operator returned against its estimate.
+func statement(n *dbselectv1.PlanNode, qp *element, ran bool) {
+	var props []*dbselectv1.PlanProperty
+	for _, c := range qp.children {
+		switch c.name {
+		case "Warnings":
+			warned, _ := warnings(c)
+			props = append(props, warned...)
+		case "UnmatchedIndexes":
+			var indexes []string
+			for _, o := range c.find("Object", "") {
+				indexes = append(indexes, unbracket(o.attrs["Table"])+"."+unbracket(o.attrs["Index"]))
+			}
+			props = append(props, engine.Property("Warning", "Unmatched indexes: "+strings.Join(indexes, ", ")))
+		}
+	}
+	n.SetProperties(props)
+	if !ran {
+		return
+	}
+	for _, grant := range qp.find("MemoryGrantInfo", "RelOp") {
+		var measures []*dbselectv1.PlanMeasure
+		// GrantWaitTime is in seconds, the rest in KB.
+		for _, m := range []struct {
+			attr, name string
+			unit       dbselectv1.PlanUnit
+			scale      float64
+		}{
+			{"GrantedMemory", "Memory grant", dbselectv1.PlanUnit_PLAN_UNIT_BYTES, 1024},
+			{"MaxUsedMemory", "Memory grant used", dbselectv1.PlanUnit_PLAN_UNIT_BYTES, 1024},
+			{"GrantWaitTime", "Memory grant wait", dbselectv1.PlanUnit_PLAN_UNIT_MILLIS, 1000},
+		} {
+			if v, _ := grant.number(m.attr); v > 0 {
+				measures = append(measures, engine.Measure(m.name, m.unit, v*m.scale))
+			}
+		}
+		n.SetMeasures(measures)
+	}
+	engine.WarnMisestimates(n, flow)
+}
+
+// flow is how an operator hands on its rows. A hash join reads its build input whole but streams its probe input,
+// which a TOP above it stops: it streams, so a probe input the TOP cut short is not taken for a misestimate.
+func flow(n *dbselectv1.PlanNode) engine.Flow {
+	switch op, logical := n.GetOperation(), n.GetDetail(); {
+	case op == "Top":
+		return engine.Limits
+	case op == "Sort", op == "Batch Hash Table Build",
+		op == "Hash Match" && (logical == "aggregate" || logical == "partial aggregate"),
+		strings.HasPrefix(logical, "eager spool"):
+		return engine.Blocks
+	}
+	return engine.Streams
+}
+
+// spill is what an operator's warnings say it wrote to tempdb.
+type spill struct {
+	spilled bool
+	// pages written to tempdb, and the KB of memory the operator used before it spilled.
+	written, memory float64
+}
+
+// warnings reads a Warnings element: each warning as a property, and the spill it reports.
+func warnings(w *element) ([]*dbselectv1.PlanProperty, spill) {
+	var props []*dbselectv1.PlanProperty
+	var s spill
+	if truth(w.attrs["NoJoinPredicate"]) {
+		props = append(props, engine.Property("Warning", "No join predicate"))
+	}
+	for _, c := range w.children {
+		switch c.name {
+		case "SpillToTempDb":
+			s.spilled = true
+			detail := "level " + c.attrs["SpillLevel"]
+			if threads := c.attrs["SpilledThreadCount"]; threads != "" && threads != "1" {
+				detail += ", " + threads + " threads"
+			}
+			props = append(props, engine.Property("Spill", detail))
+		case "SpillOccurred":
+			s.spilled = s.spilled || truth(c.attrs["Detail"])
+		case "SortSpillDetails", "HashSpillDetails", "ExchangeSpillDetails":
+			s.spilled = true
+			written, _ := c.number("WritesToTempDb")
+			used, _ := c.number("UsedMemoryKb")
+			s.written, s.memory = s.written+written, s.memory+used
+		case "ColumnsWithNoStatistics", "ColumnsWithStaleStatistics":
+			var columns []string
+			for _, ref := range c.find("ColumnReference", "") {
+				columns = append(columns, unbracket(ref.attrs["Table"])+"."+unbracket(ref.attrs["Column"]))
+			}
+			what := "no"
+			if c.name == "ColumnsWithStaleStatistics" {
+				what = "stale"
+			}
+			props = append(props, engine.Property("Warning", "Columns with "+what+" statistics: "+strings.Join(columns, ", ")))
+		case "PlanAffectingConvert":
+			props = append(props, engine.Property("Warning", "Type conversion may affect the "+strings.ToLower(c.attrs["ConvertIssue"])+": "+c.attrs["Expression"]))
+		case "MemoryGrantWarning":
+			props = append(props, engine.Property("Warning", fmt.Sprintf("%s: %s KB requested, %s KB granted, %s KB used",
+				c.attrs["GrantWarningKind"], c.attrs["RequestedMemory"], c.attrs["GrantedMemory"], c.attrs["MaxUsedMemory"])))
+		case "Wait":
+			props = append(props, engine.Property("Warning", "Waited "+c.attrs["WaitTime"]+" s for "+strings.ToLower(c.attrs["WaitType"])))
+		}
+	}
+	return props, s
+}
+
+func truth(v string) bool {
+	return v == "1" || v == "true"
+}
+
+// relOp is one operator and the milliseconds it and its children took. Its counters are per thread: rows,
+// executions, reads, and memory add up, and elapsed time is the slowest thread's, of the operator and its children
+// in row mode and of the operator alone in batch mode, which this adds its children's to.
+func relOp(op *element) (*dbselectv1.PlanNode, float64) {
 	n := dbselectv1.PlanNode_builder{Operation: proto.String(op.attrs["PhysicalOp"])}.Build()
 	var detail []string
 	if logical := op.attrs["LogicalOp"]; logical != "" && logical != op.attrs["PhysicalOp"] {
 		detail = append(detail, strings.ToLower(logical))
 	}
 	var props []*dbselectv1.PlanProperty
+	var spilled spill
 	for _, operator := range op.children {
+		if operator.name == "Warnings" {
+			var warned []*dbselectv1.PlanProperty
+			warned, spilled = warnings(operator)
+			props = append(props, warned...)
+			continue
+		}
 		for _, c := range operator.children {
 			switch c.name {
 			case "Object":
@@ -229,31 +366,80 @@ func relOp(op *element) *dbselectv1.PlanNode {
 		}
 	}
 	n.SetDetail(strings.Join(detail, " "))
-	n.SetProperties(props)
 	if v, ok := op.number("EstimateRows"); ok {
 		n.SetEstimatedRows(v)
 	}
 	if v, ok := op.number("EstimatedTotalSubtreeCost"); ok {
 		n.SetCost(v)
 	}
-	var rows, executions, elapsed float64
-	var counted bool
-	for _, thread := range op.find("RunTimeCountersPerThread", "RelOp") {
-		counted = true
+	var children float64
+	for _, child := range op.find("RelOp", "RelOp") {
+		c, ms := relOp(child)
+		n.SetChildren(append(n.GetChildren(), c))
+		children += ms
+	}
+	threads := op.find("RunTimeCountersPerThread", "RelOp")
+	if len(threads) == 0 {
+		n.SetProperties(props)
+		return n, children
+	}
+	var rows, executions, elapsed, most, reads, fromDisk, used float64
+	var ran int
+	batch := true
+	for _, thread := range threads {
 		r, _ := thread.number("ActualRows")
 		e, _ := thread.number("ActualExecutions")
 		ms, _ := thread.number("ActualElapsedms")
 		rows, executions, elapsed = rows+r, executions+e, max(elapsed, ms)
+		if e > 0 {
+			ran, most = ran+1, max(most, e)
+		}
+		reads += thread.sum("ActualLogicalReads", "ActualLobLogicalReads")
+		fromDisk += thread.sum("ActualPhysicalReads", "ActualReadAheads", "ActualLobPhysicalReads", "ActualLobReadAheads")
+		used += thread.sum("UsedMemoryGrant")
+		batch = batch && thread.attrs["ActualExecutionMode"] == "Batch"
 	}
-	if counted {
-		n.SetLoops(executions)
-		n.SetActualRows(engine.PerLoop(rows, executions))
-		n.SetActualMillis(engine.PerLoop(elapsed, executions))
+	if batch {
+		elapsed += children
 	}
-	for _, child := range op.find("RelOp", "RelOp") {
-		n.SetChildren(append(n.GetChildren(), relOp(child)))
+	// A parallel operator the plan expects to run once runs once on each thread, its estimate the rows of all of
+	// them: it ran once.
+	loops := executions
+	if rebinds, _ := op.number("EstimateRebinds"); ran > 1 && most == 1 && rebinds == 0 {
+		if rewinds, _ := op.number("EstimateRewinds"); rewinds == 0 {
+			loops = 1
+		}
 	}
-	return n
+	n.SetLoops(loops)
+	n.SetActualRows(engine.PerLoop(rows, loops))
+	n.SetActualMillis(engine.PerLoop(elapsed, loops))
+	if ran > 1 {
+		props = append(props, engine.Property("Threads", strconv.Itoa(ran)))
+	}
+	n.SetProperties(props)
+	var measures []*dbselectv1.PlanMeasure
+	// What a spilled operator reads is its spill, which Disk counts.
+	if reads > 0 && !spilled.spilled {
+		measures = append(measures, engine.Measure(engine.MeasureRead, dbselectv1.PlanUnit_PLAN_UNIT_BYTES, reads*pageSize))
+		// Read-ahead can fetch pages the operator never reads.
+		if fromDisk = min(fromDisk, reads); fromDisk > 0 {
+			measures = append(measures, engine.Measure(engine.MeasureDiskRead, dbselectv1.PlanUnit_PLAN_UNIT_BYTES, fromDisk*pageSize))
+		}
+	}
+	if used == 0 {
+		used = spilled.memory
+	}
+	if used > 0 {
+		measures = append(measures, engine.Measure(engine.MeasureMemory, dbselectv1.PlanUnit_PLAN_UNIT_BYTES, used*1024))
+	}
+	if spilled.written > 0 {
+		measures = append(measures, engine.Measure(engine.MeasureDisk, dbselectv1.PlanUnit_PLAN_UNIT_BYTES, spilled.written*pageSize))
+	}
+	n.SetMeasures(measures)
+	if spilled.spilled {
+		engine.Warn(n, dbselectv1.PlanWarning_PLAN_WARNING_SPILL)
+	}
+	return n, elapsed
 }
 
 // comparisons are a seek range's ScanType as an operator.

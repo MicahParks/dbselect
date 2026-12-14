@@ -922,7 +922,7 @@ func testExecute(t *testing.T, url string) {
 		}
 		plan := got[1].GetDone().GetPlan()
 		root := plan.GetRoot()
-		if root.GetOperation() != "ModifyTable" || root.GetRelation() != "nokey" || !root.HasActualRows() || root.GetLoops() != 1 ||
+		if root.GetOperation() != "Insert" || root.GetRelation() != "nokey" || !root.HasActualRows() || root.GetLoops() != 1 ||
 			!plan.HasExecutionMillis() || len(root.GetChildren()) != 1 || !strings.Contains(plan.GetRaw(), `"Node Type": "ModifyTable"`) {
 			t.Fatalf("plan = %v", plan)
 		}
@@ -941,6 +941,61 @@ func testExecute(t *testing.T, url string) {
 			return p.GetName() == "Filter" && strings.Contains(p.GetValue(), "<>")
 		}) {
 			t.Fatalf("plan = %v", plan)
+		}
+	})
+
+	t.Run("explain analyze measures what a node read", func(t *testing.T) {
+		got := collect(t, db, ctx, engine.ExecParams{SQL: "SELECT * FROM pgtest.nokey ORDER BY v", MaxRows: 10, Explain: dbselectv1.ExplainMode_EXPLAIN_MODE_ANALYZE})
+		sort := got[1].GetDone().GetPlan().GetRoot()
+		scan := sort.GetChildren()[0]
+		read, memory := engine.MeasureOf(scan, engine.MeasureRead), engine.MeasureOf(sort, engine.MeasureMemory)
+		if read.GetValue() <= 0 || read.GetValue() != read.GetTotal() || int(read.GetValue())%1024 != 0 || read.GetUnit() != dbselectv1.PlanUnit_PLAN_UNIT_BYTES ||
+			engine.MeasureOf(sort, engine.MeasureRead).GetTotal() < read.GetTotal() || memory.GetValue() <= 0 || memory.HasTotal() {
+			t.Fatalf("scan = %v, sort = %v", scan, sort)
+		}
+	})
+
+	t.Run("a typed explain is its plan for a caller that draws plans", func(t *testing.T) {
+		got := collect(t, db, ctx, engine.ExecParams{SQL: "EXPLAIN (ANALYZE, COSTS off) INSERT INTO pgtest.nokey VALUES ('typed'); SELECT 1", MaxRows: 10, Plans: true})
+		if got.kinds() != "started done started columns rows done finished" {
+			t.Fatalf("events = %s: %v", got.kinds(), got[1])
+		}
+		done := got[1].GetDone()
+		root := done.GetPlan().GetRoot()
+		if done.GetCommandTag() != "EXPLAIN" || root.GetOperation() != "Insert" || !root.HasActualRows() || root.HasCost() || !done.GetPlan().HasExecutionMillis() {
+			t.Fatalf("plan = %v", done.GetPlan())
+		}
+		// It ran as it was written, so what it wrote stays.
+		if n, _ := db.Count(ctx, "pgtest", "nokey", nil, "v = 'typed'"); n != 1 {
+			t.Fatalf("a typed EXPLAIN ANALYZE kept %d rows", n)
+		}
+		collect(t, db, ctx, engine.ExecParams{SQL: "DELETE FROM pgtest.nokey WHERE v = 'typed'", MaxRows: 10})
+
+		for name, p := range map[string]engine.ExecParams{
+			"a caller that draws none":       {SQL: "EXPLAIN SELECT 1", MaxRows: 10},
+			"an EXPLAIN that names a format": {SQL: "EXPLAIN (FORMAT YAML) SELECT 1", MaxRows: 10, Plans: true},
+		} {
+			if got := collect(t, db, ctx, p); got.kinds() != "started columns rows done finished" || got[3].GetDone().HasPlan() {
+				t.Errorf("%s: events = %s", name, got.kinds())
+			}
+		}
+	})
+
+	t.Run("an error under EXPLAIN is placed in what was written", func(t *testing.T) {
+		for name, tc := range map[string]struct {
+			p        engine.ExecParams
+			position uint32
+		}{
+			"Explain's":           {engine.ExecParams{SQL: "SELECT * FORM pgtest.people", Explain: dbselectv1.ExplainMode_EXPLAIN_MODE_PLAN}, 10},
+			"a typed EXPLAIN's":   {engine.ExecParams{SQL: "EXPLAIN SELECT * FORM pgtest.people", Plans: true}, 18},
+			"with typed options":  {engine.ExecParams{SQL: "EXPLAIN (COSTS off)  SELECT * FORM pgtest.people", Plans: true}, 31},
+			"a typed EXPLAIN run": {engine.ExecParams{SQL: "EXPLAIN SELECT * FORM pgtest.people"}, 18},
+		} {
+			tc.p.MaxRows = 10
+			got := collect(t, db, ctx, tc.p)
+			if got.kinds() != "started failed finished" || got[1].GetFailed().GetError().GetCode() != "42601" || got[1].GetFailed().GetError().GetPosition() != tc.position {
+				t.Errorf("%s: events = %s, failed = %v", name, got.kinds(), got[1].GetFailed())
+			}
 		}
 	})
 

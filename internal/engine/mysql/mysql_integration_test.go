@@ -936,19 +936,17 @@ func TestServers(t *testing.T) {
 				}
 				plan := got[1].GetDone().GetPlan()
 				var tables []string
-				var walk func(n *dbselectv1.PlanNode)
-				walk = func(n *dbselectv1.PlanNode) {
+				for _, n := range enginetest.PlanNodes(plan.GetRoot()) {
+					if len(n.GetMeasures()) > 0 || len(n.GetWarnings()) > 0 {
+						t.Errorf("a plan not run measured %v", n)
+					}
 					if n.GetRelation() == "p" || n.GetRelation() == "x" {
 						tables = append(tables, n.GetRelation())
 						if !n.HasEstimatedRows() || n.HasActualRows() {
 							t.Errorf("node = %v", n)
 						}
 					}
-					for _, c := range n.GetChildren() {
-						walk(c)
-					}
 				}
-				walk(plan.GetRoot())
 				if len(tables) != 2 || plan.GetRaw() == "" || plan.HasExecutionMillis() {
 					t.Errorf("tables %v in %v", tables, plan)
 				}
@@ -978,6 +976,111 @@ func TestServers(t *testing.T) {
 				runOn(t, console, engine.ExecParams{SQL: "UPDATE people p JOIN pets x ON x.owner_id = p.id SET p.score = 1.25 WHERE p.id = 1", MaxRows: 10, Explain: dbselectv1.ExplainMode_EXPLAIN_MODE_ANALYZE})
 				if n, err := db.Count(ctx, schema, "people", nil, "score = 1.25"); err != nil || n != 0 {
 					t.Errorf("analyze kept %d rows: %v", n, err)
+				}
+			})
+
+			t.Run("a typed explain is its plan for a caller that draws plans", func(t *testing.T) {
+				mariadb := server.want == dbselectv1.Engine_ENGINE_MARIADB
+				analyzed, planned, rows := "EXPLAIN ANALYZE ", "EXPLAIN FORMAT=TREE ", "EXPLAIN FORMAT=JSON "
+				if mariadb {
+					analyzed, planned, rows = "ANALYZE FORMAT=JSON ", "EXPLAIN FORMAT=JSON ", "EXPLAIN "
+				}
+				const query = "SELECT name FROM people WHERE score > 1"
+				for name, tc := range map[string]struct {
+					sql      string
+					analyzed bool
+				}{
+					"one that ran":     {analyzed + query, true},
+					"one that did not": {planned + query, false},
+				} {
+					got := run(t, db, engine.ExecParams{SQL: tc.sql + "; SELECT 1", MaxRows: 10, Plans: true})
+					if got.kinds() != "started done started columns rows done finished" {
+						t.Fatalf("%s: events = %s: %v", name, got.kinds(), got[1])
+					}
+					done := got[1].GetDone()
+					var scan *dbselectv1.PlanNode
+					for _, n := range enginetest.PlanNodes(done.GetPlan().GetRoot()) {
+						if n.GetRelation() == "people" {
+							scan = n
+						}
+					}
+					if done.GetCommandTag() != "EXPLAIN" || scan == nil || scan.HasActualRows() != tc.analyzed || done.GetPlan().GetRaw() == "" {
+						t.Errorf("%s: plan = %v", name, done.GetPlan())
+					}
+				}
+				if mariadb {
+					// ANALYZE counts what it read in pages, which the typed statement's plan scales as Explain analyze's.
+					got := run(t, db, engine.ExecParams{SQL: analyzed + "SELECT COUNT(*) FROM people", MaxRows: 10, Plans: true})
+					read := false
+					for _, n := range enginetest.PlanNodes(got[1].GetDone().GetPlan().GetRoot()) {
+						read = read || engine.MeasureOf(n, engine.MeasureRead).GetValue() >= 4096
+					}
+					if !read {
+						t.Errorf("an analyzed plan read nothing: %v", got[1].GetDone().GetPlan())
+					}
+
+					// It ran as it was written, so what it wrote stays. MySQL's EXPLAIN ANALYZE changes no row itself.
+					before := run(t, db, engine.ExecParams{SQL: "SELECT score FROM people WHERE id = 1", MaxRows: 1})[2].GetRows().GetRows()[0].GetCells()[0].GetText()
+					run(t, db, engine.ExecParams{SQL: analyzed + "UPDATE people SET score = 7.75 WHERE id = 1", MaxRows: 10, Plans: true})
+					if n, err := db.Count(ctx, schema, "people", nil, "score = 7.75"); err != nil || n != 1 {
+						t.Errorf("a typed analyze kept %d rows: %v", n, err)
+					}
+					run(t, db, engine.ExecParams{SQL: "UPDATE people SET score = " + before + " WHERE id = 1", MaxRows: 10})
+				}
+
+				for name, p := range map[string]engine.ExecParams{
+					"a caller that draws none": {SQL: analyzed + query, MaxRows: 10},
+					"an EXPLAIN in rows":       {SQL: rows + query, MaxRows: 10, Plans: true},
+				} {
+					if got := run(t, db, p); got.kinds() != "started columns rows done finished" || got[3].GetDone().HasPlan() {
+						t.Errorf("%s: events = %s", name, got.kinds())
+					}
+				}
+			})
+
+			t.Run("explain analyze measures and marks", func(t *testing.T) {
+				console, err := db.Console(ctx)
+				if err != nil {
+					t.Fatal(err)
+				}
+				defer console.Close()
+				digits := "(SELECT 0 d UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4 UNION ALL SELECT 5 UNION ALL SELECT 6 UNION ALL SELECT 7 UNION ALL SELECT 8 UNION ALL SELECT 9)"
+				enginetest.Run(t, console, "CREATE TEMPORARY TABLE plan_marks (id INT AUTO_INCREMENT PRIMARY KEY, v VARCHAR(200)) ENGINE=InnoDB")
+				enginetest.Run(t, console, "INSERT INTO plan_marks (v) SELECT REPEAT('x', 100) FROM "+digits+" a, "+digits+" b, "+digits+" c, "+digits+" e")
+				enginetest.Run(t, console, "UPDATE plan_marks SET v = 'y' WHERE id = 777")
+				analyze := func(sql string) *dbselectv1.PlanNode {
+					t.Helper()
+					got := runOn(t, console, engine.ExecParams{SQL: sql, MaxRows: 10, Explain: dbselectv1.ExplainMode_EXPLAIN_MODE_ANALYZE})
+					if got.kinds() != "started done finished" {
+						t.Fatalf("events = %s: %v", got.kinds(), got)
+					}
+					return got[1].GetDone().GetPlan().GetRoot()
+				}
+				if server.want == dbselectv1.Engine_ENGINE_MYSQL {
+					if got := marked(analyze("SELECT * FROM plan_marks WHERE v = 'y' LIMIT 3")); !slices.Equal(got, []string{"Filter"}) {
+						t.Errorf("a limit that ran out: marked %v", got)
+					}
+					if got := marked(analyze("SELECT * FROM plan_marks LIMIT 3")); len(got) > 0 {
+						t.Errorf("a limit that got its rows: marked %v", got)
+					}
+					return
+				}
+				enginetest.Run(t, console, "SET SESSION sort_buffer_size = 32768")
+				var sort, scan *dbselectv1.PlanNode
+				for _, n := range enginetest.PlanNodes(analyze("SELECT id FROM plan_marks ORDER BY v DESC, id")) {
+					switch {
+					case n.GetOperation() == "Filesort":
+						sort = n
+					case n.GetRelation() == "plan_marks":
+						scan = n
+					}
+				}
+				if sort == nil || !slices.Contains(sort.GetWarnings(), dbselectv1.PlanWarning_PLAN_WARNING_SPILL) ||
+					engine.MeasureOf(sort, "Sort passes").GetValue() <= 0 || engine.MeasureOf(sort, engine.MeasureMemory).GetValue() <= 0 {
+					t.Errorf("sort = %v", sort)
+				}
+				if read := engine.MeasureOf(scan, engine.MeasureRead).GetValue(); read <= 0 || int(read)%16384 != 0 {
+					t.Errorf("scan = %v", scan)
 				}
 			})
 

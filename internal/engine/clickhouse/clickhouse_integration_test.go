@@ -1122,7 +1122,8 @@ func server(t *testing.T, protocol string) {
 			}
 		}
 		walk(plan.GetRoot())
-		if read == nil || read.GetRelation() != "dbselect.people" || read.GetEstimatedRows() == 0 || plan.GetRaw() == "" {
+		if read == nil || read.GetRelation() != "dbselect.people" || read.GetEstimatedRows() == 0 || plan.GetRaw() == "" ||
+			len(plan.GetRoot().GetMeasures()) > 0 {
 			t.Fatalf("plan = %v", plan)
 		}
 		if !slices.ContainsFunc(read.GetProperties(), func(p *dbselectv1.PlanProperty) bool { return p.GetName() == "Index: PrimaryKey" }) {
@@ -1137,8 +1138,12 @@ func server(t *testing.T, protocol string) {
 		if analyzed.GetRoot().GetActualRows() != 4 || analyzed.GetExecutionMillis() <= 0 {
 			t.Errorf("analyzed = %v", analyzed)
 		}
-		if i := slices.IndexFunc(analyzed.GetRoot().GetProperties(), func(p *dbselectv1.PlanProperty) bool { return p.GetName() == "Rows read" }); i < 0 || analyzed.GetRoot().GetProperties()[i].GetValue() != "6" {
-			t.Errorf("the rows read = %v", analyzed.GetRoot().GetProperties())
+		root := analyzed.GetRoot()
+		counts := slices.ContainsFunc(root.GetProperties(), func(p *dbselectv1.PlanProperty) bool {
+			return p.GetName() == "Rows read" || p.GetName() == "Bytes read"
+		})
+		if engine.MeasureOf(root, "Rows read").GetValue() != 6 || engine.MeasureOf(root, engine.MeasureRead).GetValue() <= 0 || counts {
+			t.Errorf("the root = %v", root)
 		}
 		got, err = run(ctx, db, engine.ExecParams{SQL: "INSERT INTO console_rows SELECT 'analyzed'", MaxRows: 1, Explain: dbselectv1.ExplainMode_EXPLAIN_MODE_ANALYZE})
 		if err != nil {

@@ -30,7 +30,7 @@ func (s *Service) ExecuteQuery(ctx context.Context, req *dbselectv1.ExecuteQuery
 	if limit := s.store.Config().MaxQueryRows; maxRows <= 0 || maxRows > limit {
 		maxRows = limit
 	}
-	p := engine.ExecParams{QueryID: req.GetQueryId(), SQL: req.GetSql(), MaxRows: maxRows, Explain: req.GetExplain(), CountAll: req.GetCountAll()}
+	p := engine.ExecParams{QueryID: req.GetQueryId(), SQL: req.GetSql(), MaxRows: maxRows, Explain: req.GetExplain(), Plans: true, CountAll: req.GetCountAll()}
 	// A plan alone runs nothing, so it asks nothing.
 	p.ConfirmWrites = conn.ConfirmWrites && !req.GetWritesConfirmed() && req.GetExplain() != dbselectv1.ExplainMode_EXPLAIN_MODE_PLAN
 	if req.HasCursor() {

@@ -1,0 +1,6 @@
+id	parent_id	operation	options	object_owner	object_name	object_alias	cardinality	cost	bytes	access_predicates	filter_predicates	partition_start	partition_stop	last_starts	last_output_rows	last_elapsed_time	last_cr_buffer_gets	last_cu_buffer_gets	last_disk_reads	last_disk_writes	last_memory_used	last_execution
+0	-1	SELECT STATEMENT	NULL	NULL	NULL	NULL	NULL	7405	NULL	NULL	NULL	NULL	NULL	1	3	13994	1668	0	0	0	NULL	NULL
+1	0	COUNT	STOPKEY	NULL	NULL	NULL	NULL	NULL	NULL	NULL	ROWNUM<=3	NULL	NULL	1	3	13994	1668	0	0	0	NULL	NULL
+2	1	VIEW	NULL	NULL	NULL	"from$_subquery$_002"@"SEL$2"	100000	7405	500000	NULL	NULL	NULL	NULL	1	3	13968	1668	0	0	0	NULL	NULL
+3	2	SORT	ORDER BY STOPKEY	NULL	NULL	NULL	100000	7405	11100000	NULL	ROWNUM<=3	NULL	NULL	1	3	13964	1668	0	0	0	2048	OPTIMAL
+4	3	TABLE ACCESS	FULL	DBSELECT	ZZ_PLAN_PROBE	"ZZ_PLAN_PROBE"@"SEL$1"	100000	463	11100000	NULL	NULL	NULL	NULL	1	100000	5243	1668	0	0	0	NULL	NULL

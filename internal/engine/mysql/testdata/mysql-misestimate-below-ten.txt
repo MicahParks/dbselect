@@ -1,0 +1,3 @@
+-> Aggregate: count(0)  (cost=2432 rows=1) (actual time=9.43..9.43 rows=1 loops=1)
+    -> Filter: (zz_probe.v = <cache>(repeat('x',100)))  (cost=2231 rows=2006) (actual time=0.028..9 rows=19999 loops=1)
+        -> Table scan on zz_probe  (cost=2231 rows=20063) (actual time=0.026..1.67 rows=20000 loops=1)

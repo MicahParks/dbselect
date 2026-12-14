@@ -1019,16 +1019,14 @@ func testServer(t *testing.T, s server) {
 		}
 		plan := got[1].GetDone().GetPlan()
 		var reads []*dbselectv1.PlanNode
-		var walk func(n *dbselectv1.PlanNode)
-		walk = func(n *dbselectv1.PlanNode) {
+		for _, n := range enginetest.PlanNodes(plan.GetRoot()) {
+			if len(n.GetMeasures()) > 0 || len(n.GetWarnings()) > 0 {
+				t.Errorf("a plan not run measured %v", n)
+			}
 			if n.GetRelation() != "" {
 				reads = append(reads, n)
 			}
-			for _, c := range n.GetChildren() {
-				walk(c)
-			}
 		}
-		walk(plan.GetRoot())
 		accesses := 0
 		for _, n := range reads {
 			if !n.HasEstimatedRows() || !n.HasCost() || n.HasActualRows() {
@@ -1078,6 +1076,48 @@ func testServer(t *testing.T, s server) {
 		}
 		if _, err := db.Relation(ctx, schema, "MADE"); !errors.Is(err, engine.ErrRelationNotFound) {
 			t.Errorf("ANALYZE made the table: %v", err)
+		}
+	})
+
+	t.Run("explain analyze measures a sort that spills", func(t *testing.T) {
+		console, err := db.Console(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer console.Close()
+		enginetest.Run(t, console, "ALTER SESSION SET workarea_size_policy = MANUAL")
+		enginetest.Run(t, console, "ALTER SESSION SET sort_area_size = 65536")
+		analyze := func(sql string) *dbselectv1.Plan {
+			t.Helper()
+			got, err := execute(ctx, console, engine.ExecParams{SQL: sql, MaxRows: 10, Explain: dbselectv1.ExplainMode_EXPLAIN_MODE_ANALYZE})
+			if err != nil || got.kinds() != "started done finished" {
+				t.Fatalf("events = %s: %v %v", got.kinds(), got, err)
+			}
+			return got[1].GetDone().GetPlan()
+		}
+		var sort *dbselectv1.PlanNode
+		for _, n := range enginetest.PlanNodes(analyze("SELECT MAX(rn) FROM (SELECT ROW_NUMBER() OVER (ORDER BY v) rn FROM (SELECT RPAD('x', 100, 'y') || column_value v FROM XMLTABLE('1 to 20000')))").GetRoot()) {
+			if n.GetOperation() == "WINDOW SORT" {
+				sort = n
+			}
+			for _, p := range n.GetProperties() {
+				if p.GetName() == "Buffers" || p.GetName() == "Reads" {
+					t.Errorf("a measure left as a property: %v", n)
+				}
+			}
+		}
+		if sort == nil || !slices.Contains(sort.GetWarnings(), dbselectv1.PlanWarning_PLAN_WARNING_SPILL) ||
+			engine.MeasureOf(sort, engine.MeasureDisk).GetValue() <= 0 || engine.MeasureOf(sort, engine.MeasureMemory).GetValue() <= 0 {
+			t.Errorf("sort = %v", sort)
+		}
+		var scan *dbselectv1.PlanNode
+		for _, n := range enginetest.PlanNodes(analyze("SELECT SUM(score) FROM people").GetRoot()) {
+			if n.GetRelation() == "PEOPLE" {
+				scan = n
+			}
+		}
+		if engine.MeasureOf(scan, engine.MeasureRead).GetValue() <= 0 {
+			t.Errorf("scan = %v", scan)
 		}
 	})
 

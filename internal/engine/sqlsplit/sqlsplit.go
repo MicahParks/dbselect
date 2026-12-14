@@ -354,6 +354,84 @@ func CutWord(sql string, syntax Syntax, word string) (before, after string, foun
 	return sql, "", false
 }
 
+// CutLead cuts sql after the words it starts with, past the space and comments around them, taking each while it
+// is one of words in any case: the words taken, in upper case, and what follows them.
+func CutLead(sql string, syntax Syntax, words ...string) (lead []string, rest string) {
+	r := []rune(sql)
+	i := 0
+	for {
+		start := skipSpace(r, i, syntax)
+		end := start
+		for end < len(r) && identRune(r[end]) {
+			end++
+		}
+		word := strings.ToUpper(string(r[start:end]))
+		if end == start || !slices.Contains(words, word) {
+			return lead, string(r[i:])
+		}
+		lead = append(lead, word)
+		i = end
+	}
+}
+
+// CutParens cuts sql after the parenthesized list it starts with, past the space and comments before it: the
+// list's inside, and what follows it. found is false where sql starts with anything else, or the list never closes.
+func CutParens(sql string, syntax Syntax) (inside, rest string, found bool) {
+	r := []rune(sql)
+	open := skipSpace(r, 0, syntax)
+	if at(r, open) != '(' {
+		return "", sql, false
+	}
+	depth := 0
+	for i := open; i < len(r); {
+		c := r[i]
+		switch {
+		case c == '-' && at(r, i+1) == '-', c == '#' && syntax.HashComments:
+			i = skipLine(r, i)
+		case c == '/' && at(r, i+1) == '*':
+			i = skipBlockComment(r, i, syntax.NestedComments)
+		case c == '\'' || c == '"':
+			i = skipQuoted(r, i, c, syntax.BackslashEscapes)
+		case c == '`' && syntax.Backticks:
+			i = skipQuoted(r, i, c, syntax.EscapedNames)
+		case c == '[' && syntax.Brackets:
+			i = skipQuoted(r, i, ']', false)
+		case c == '$' && syntax.DollarQuotes:
+			i = skipDollar(r, i)
+		case c == '(':
+			depth++
+			i++
+		case c == ')':
+			depth--
+			i++
+			if depth == 0 {
+				return string(r[open+1 : i-1]), string(r[i:]), true
+			}
+		default:
+			i++
+		}
+	}
+	return "", sql, false
+}
+
+// skipSpace is the index of the first character at or after i that is neither space nor inside a comment.
+func skipSpace(r []rune, i int, syntax Syntax) int {
+	for i < len(r) {
+		c := r[i]
+		switch {
+		case unicode.IsSpace(c):
+			i++
+		case c == '-' && at(r, i+1) == '-', c == '#' && syntax.HashComments:
+			i = skipLine(r, i)
+		case c == '/' && at(r, i+1) == '*':
+			i = skipBlockComment(r, i, syntax.NestedComments)
+		default:
+			return i
+		}
+	}
+	return i
+}
+
 // eachWord calls f with each word of sql outside its quotes and comments until f returns false.
 func eachWord(sql string, syntax Syntax, f func(string) bool) {
 	r := []rune(sql)

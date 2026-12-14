@@ -2,7 +2,15 @@ import { createElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 
-import { type Backdrop, backdropHost, imageCanvas, pngOf } from "~/lib/backdrop";
+import {
+  type Backdrop,
+  backdropHost,
+  familyOf,
+  imageCanvas,
+  type Paint,
+  painter,
+  pngOf,
+} from "~/lib/backdrop";
 import { Drawing } from "./drawing";
 import type { Layout } from "./layout";
 
@@ -13,50 +21,8 @@ const AREA = 16384 * 16384;
 
 const SVG = "http://www.w3.org/2000/svg";
 
-/** A Paint is a computed fill or stroke as any viewer reads it: none, or an sRGB color and its opacity. */
-type Paint = "none" | { color: string; opacity: number };
-
-/**
- * painter answers a computed color as a Paint. The theme's colors are oklch, which only a browser reads: a canvas
- * says which sRGB pixel each is.
- */
-function painter(): (computed: string) => Paint {
-  const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = 1;
-  const context = canvas.getContext("2d", { willReadFrequently: true });
-  if (!context) {
-    throw new Error("The browser gave no canvas to read the diagram's colors with.");
-  }
-  const known = new Map<string, Paint>([["none", "none"]]);
-  return (computed) => {
-    let paint = known.get(computed);
-    if (!paint) {
-      context.clearRect(0, 0, 1, 1);
-      context.fillStyle = computed;
-      context.fillRect(0, 0, 1, 1);
-      const [r = 0, g = 0, b = 0, a = 0] = context.getImageData(0, 0, 1, 1).data;
-      const hex = [r, g, b].map((v) => v.toString(16).padStart(2, "0")).join("");
-      paint = a === 0 ? "none" : { color: `#${hex}`, opacity: a / 255 };
-      known.set(computed, paint);
-    }
-    return paint;
-  };
-}
-
 /** px is a computed length as an SVG attribute takes it, in user units. */
 const px = (computed: string) => computed.replaceAll("px", "").replaceAll(",", "");
-
-/**
- * familyOf is a computed font family as an attribute holds it. The bundled font goes by its package's name for it,
- * "… Variable", which no installed copy answers to, so the font's own name follows that one; and the generic
- * monospace, which every viewer has, ends the list.
- */
-function familyOf(computed: string): string {
-  const family = computed
-    .replaceAll('"', "'")
-    .replace(/'([^']+) Variable'/g, "'$1 Variable', '$1'");
-  return /(^|,)\s*monospace\s*$/.test(family) ? family : `${family}, monospace`;
-}
 
 /**
  * inline writes onto copy, as presentation attributes, what the stylesheet gives from: its fill and stroke, and

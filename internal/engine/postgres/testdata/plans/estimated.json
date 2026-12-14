@@ -1,0 +1,105 @@
+[
+  {
+    "Plan": {
+      "Node Type": "Limit",
+      "Parallel Aware": false,
+      "Async Capable": false,
+      "Startup Cost": 2332394.06,
+      "Total Cost": 2332519.06,
+      "Plan Rows": 50000,
+      "Plan Width": 51,
+      "Disabled": false,
+      "Plans": [
+        {
+          "Node Type": "Sort",
+          "Parent Relationship": "Outer",
+          "Parallel Aware": false,
+          "Async Capable": false,
+          "Startup Cost": 2332394.06,
+          "Total Cost": 2333380.90,
+          "Plan Rows": 394736,
+          "Plan Width": 51,
+          "Disabled": false,
+          "Sort Key": ["(count(*)) DESC"],
+          "Plans": [
+            {
+              "Node Type": "Aggregate",
+              "Strategy": "Sorted",
+              "Partial Mode": "Finalize",
+              "Parent Relationship": "Outer",
+              "Parallel Aware": false,
+              "Async Capable": false,
+              "Startup Cost": 2174867.71,
+              "Total Cost": 2299611.95,
+              "Plan Rows": 394736,
+              "Plan Width": 51,
+              "Disabled": false,
+              "Group Key": ["account_id", "event_type"],
+              "Plans": [
+                {
+                  "Node Type": "Gather Merge",
+                  "Parent Relationship": "Outer",
+                  "Parallel Aware": false,
+                  "Async Capable": false,
+                  "Startup Cost": 2174867.71,
+                  "Total Cost": 2285204.09,
+                  "Plan Rows": 947366,
+                  "Plan Width": 51,
+                  "Disabled": false,
+                  "Workers Planned": 2,
+                  "Plans": [
+                    {
+                      "Node Type": "Sort",
+                      "Parent Relationship": "Outer",
+                      "Parallel Aware": false,
+                      "Async Capable": false,
+                      "Startup Cost": 2173867.68,
+                      "Total Cost": 2174854.52,
+                      "Plan Rows": 394736,
+                      "Plan Width": 51,
+                      "Disabled": false,
+                      "Sort Key": ["account_id", "event_type"],
+                      "Plans": [
+                        {
+                          "Node Type": "Aggregate",
+                          "Strategy": "Hashed",
+                          "Partial Mode": "Partial",
+                          "Parent Relationship": "Outer",
+                          "Parallel Aware": false,
+                          "Async Capable": false,
+                          "Startup Cost": 1977227.91,
+                          "Total Cost": 2123683.43,
+                          "Plan Rows": 394736,
+                          "Plan Width": 51,
+                          "Disabled": false,
+                          "Group Key": ["account_id", "event_type"],
+                          "Planned Partitions": 16,
+                          "Plans": [
+                            {
+                              "Node Type": "Seq Scan",
+                              "Parent Relationship": "Outer",
+                              "Parallel Aware": true,
+                              "Async Capable": false,
+                              "Relation Name": "prod_events_bench",
+                              "Alias": "prod_events_bench",
+                              "Startup Cost": 0.00,
+                              "Total Cost": 1211755.50,
+                              "Plan Rows": 5211727,
+                              "Plan Width": 87,
+                              "Disabled": false,
+                              "Filter": "(created_at >= (now() - '90 days'::interval))"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  }
+]

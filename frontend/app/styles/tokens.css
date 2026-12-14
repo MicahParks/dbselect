@@ -93,6 +93,18 @@
   /* What a change is stamped in as it is staged, before it settles to its tint. */
   --db-pending-stamp: var(--db-color-block);
   --db-pending-on-stamp: var(--db-color-on-block);
+
+  /* A flame graph's scale, a step's own share of a plan's time: one hue from little to much, lighter to darker, and the ink that reads on each step. */
+  --db-heat-0: var(--wa-color-blue-70);
+  --db-heat-1: var(--wa-color-blue-60);
+  --db-heat-2: var(--wa-color-blue-50);
+  --db-heat-3: var(--wa-color-blue-40);
+  --db-heat-4: var(--wa-color-blue-30);
+  --db-on-heat-0: var(--db-color-ink);
+  --db-on-heat-1: var(--db-color-ink);
+  --db-on-heat-2: white;
+  --db-on-heat-3: white;
+  --db-on-heat-4: white;
 }
 
 .wa-dark {
@@ -129,4 +141,16 @@
   --db-pending-edited-mark: var(--db-color-highlight-mark);
   --db-pending-stamp: var(--db-color-highlight-mark);
   --db-pending-on-stamp: var(--db-color-ink);
+
+  /* On ink the scale runs the other way: much is the lightest, the farthest from the surface. */
+  --db-heat-0: var(--wa-color-blue-40);
+  --db-heat-1: var(--wa-color-blue-50);
+  --db-heat-2: var(--wa-color-blue-60);
+  --db-heat-3: var(--wa-color-blue-70);
+  --db-heat-4: var(--wa-color-blue-80);
+  --db-on-heat-0: white;
+  --db-on-heat-1: white;
+  --db-on-heat-2: var(--db-color-ink);
+  --db-on-heat-3: var(--db-color-ink);
+  --db-on-heat-4: var(--db-color-ink);
 }

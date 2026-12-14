@@ -1,0 +1,2 @@
+-> Limit: 3 row(s)  (cost=220 rows=3) (actual time=0.0358..0.0364 rows=3 loops=1)
+    -> Index lookup on zz_probe using k (k=5)  (cost=220 rows=200) (actual time=0.0355..0.0359 rows=3 loops=1)

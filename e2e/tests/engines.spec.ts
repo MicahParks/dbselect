@@ -116,9 +116,12 @@ type Activity = {
 };
 const mysqlActivity: Activity = { sleep: (m) => `SELECT SLEEP(30) AS ${m}`, cancels: true };
 
+/** mysqlTyped is the EXPLAIN each of the two draws as a plan when it is typed. */
+const mysqlTyped = { MySQL: "EXPLAIN ANALYZE", MariaDB: "ANALYZE FORMAT=JSON" };
+
 /** mysqlKin is MySQL's or MariaDB's entry on one of its older servers. */
 const mysqlKin =
-  (engine: string) =>
+  (engine: keyof typeof mysqlTyped) =>
   ({ version, saved }: OlderVersion) => ({
     name: `${engine} ${version}`,
     saved,
@@ -126,6 +129,7 @@ const mysqlKin =
     ...mysqlWords,
     ...mysqlShapes,
     activity: mysqlActivity,
+    typed: mysqlTyped[engine],
   });
 
 const sqlserver = {
@@ -163,6 +167,7 @@ const postgres = {
   // A schema change is taken back whole, and a column and a key change on a table that exists.
   shapes: { type: "text", rollsBack: true, alters: true },
   activity: { sleep: (m: string) => `SELECT pg_sleep(30) AS ${m}`, cancels: true },
+  typed: "EXPLAIN (ANALYZE, BUFFERS)",
 };
 
 /** oracle is Oracle's entry, on 26ai and its older versions' Express Editions. */
@@ -224,6 +229,8 @@ const engines: {
   inserts?: boolean;
   /** analyzes is false for an engine whose EXPLAIN runs nothing. */
   analyzes?: boolean;
+  /** typed is an EXPLAIN that, typed before a statement, is drawn as its plan and not returned as rows. */
+  typed?: string;
   imports?: boolean;
   refused?: string;
   /** inOrder runs the engine's tests one at a time, for a server several tests at once slow past an expect. */
@@ -261,6 +268,7 @@ const engines: {
     ...mysqlWords,
     ...mysqlShapes,
     activity: mysqlActivity,
+    typed: mysqlTyped.MySQL,
   },
   {
     name: "MariaDB",
@@ -269,6 +277,7 @@ const engines: {
     ...mysqlWords,
     ...mysqlShapes,
     activity: mysqlActivity,
+    typed: mysqlTyped.MariaDB,
   },
   ...mysqlVersions.map(mysqlKin("MySQL")),
   ...mariadbVersions.map(mysqlKin("MariaDB")),
@@ -285,6 +294,7 @@ const engines: {
     // Each statement is applied as it runs, and a column and a key change on a table that exists.
     shapes: { type: "STRING", rollsBack: false, alters: true },
     activity: { sleep: (m) => `SELECT pg_sleep(30) AS ${m}`, cancels: true },
+    typed: "EXPLAIN ANALYZE",
   },
   {
     name: "SQLite",
@@ -556,8 +566,18 @@ for (const engine of engines) {
         return;
       }
       await page.getByRole("menuitem", { name: "Explain analyze" }).click();
-      await expect(plan.getByText(/execution [\d.]+ ms/)).toBeVisible();
+      await expect(plan.getByText(/execution [\d.,]+ ms/)).toBeVisible();
       await expect(plan.getByText(/e2e_customers/).first()).toBeVisible();
+    });
+
+    test("draws a typed EXPLAIN as its plan", async ({ page }) => {
+      const typed = engine.typed;
+      test.skip(typed === undefined, "its typed EXPLAIN answers rows");
+      await runQuery(page, `${typed} ${engine.query}`);
+      const plan = page.locator(".plan-view");
+      await expect(plan.getByRole("table", { name: "Plan" })).toBeVisible();
+      await expect(plan.getByText(/e2e_customers/).first()).toBeVisible();
+      await expect(plan.getByRole("columnheader", { name: "own time" })).toBeVisible();
     });
 
     test("lists a running statement in the server activity", async ({ page }) => {
@@ -1828,7 +1848,7 @@ test.describe("MongoDB", () => {
     await page.getByRole("button", { name: "Explain" }).click();
     await page.getByRole("menuitem", { name: "Explain analyze" }).click();
     const plan = page.locator(".plan-view");
-    await expect(plan.getByText(/execution [\d.]+ ms/)).toBeVisible();
+    await expect(plan.getByText(/execution [\d.,]+ ms/)).toBeVisible();
     await expect(plan.getByText(/e2e_customers/).first()).toBeVisible();
   });
 

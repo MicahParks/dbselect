@@ -7,6 +7,8 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
+	"github.com/MicahParks/dbselect/internal/engine"
+	"github.com/MicahParks/dbselect/internal/engine/enginetest"
 )
 
 // cockroachAnalyzed is EXPLAIN ANALYZE as CockroachDB 26.4 printed it.
@@ -91,6 +93,119 @@ func TestCockroachPlanOf(t *testing.T) {
 	if _, err := cockroachPlanOf("distribution: local\n"); err == nil {
 		t.Error("a plan of no node was read")
 	}
+}
+
+// cockroachVerbose is EXPLAIN ANALYZE (VERBOSE) as CockroachDB 26.4 printed it, less the lines the test does not
+// read, with a sort's disk usage as its documentation prints one.
+const cockroachVerbose = `planning time: 672µs
+execution time: 4.7s
+distribution: local
+max sql temp disk usage: 1.0 MiB
+
+• limit
+│ count: 5000
+│ actual row count: 5,000
+│ estimated row count: 5,000
+│
+└── • sort
+    │ sql nodes: n1
+    │ execution time: 4.6s
+    │ estimated max memory allocated: 100 KiB
+    │ estimated max sql temp disk usage: 1.0 MiB
+    │ sql cpu time: 4.6s
+    │ actual row count: 5,000
+    │ estimated row count: 333 (missing stats)
+    │ order: +count_rows,-id
+    │
+    └── • group (streaming)
+        │ execution time: 3ms
+        │ estimated max memory allocated: 198 KiB
+        │ actual row count: 19,990
+        │ estimated row count: 333 (missing stats)
+        │ group by: id
+        │
+        └── • scan
+              sql nodes: n1
+              KV time: 82ms
+              KV contention time: 0µs
+              KV rows decoded: 19,990
+              KV bytes read: 6.3 MiB
+              estimated max memory allocated: 6.4 MiB
+              sql cpu time: 4ms
+              actual row count: 19,990
+              estimated row count: 333 (missing stats)
+              table: planview@planview_pkey
+              spans: /11-`
+
+func TestCockroachPlanOfAnalyzed(t *testing.T) {
+	plan, err := cockroachPlanOf(cockroachVerbose)
+	if err != nil {
+		t.Fatal(err)
+	}
+	nodes := enginetest.PlanNodes(plan.GetRoot())
+	limit, sort, group, scan := nodes[0], nodes[1], nodes[2], nodes[3]
+
+	t.Run("a node's time takes in its children's", func(t *testing.T) {
+		for name, tc := range map[string]struct {
+			node *dbselectv1.PlanNode
+			want float64
+		}{
+			"a scan's is its KV time":          {scan, 82},
+			"a group over it":                  {group, 85},
+			"a sort over them":                 {sort, 4685},
+			"a node CockroachDB times none of": {limit, 4685},
+		} {
+			if got := tc.node.GetActualMillis(); got != tc.want || tc.node.HasLoops() {
+				t.Errorf("%s: %v ms, want %v", name, got, tc.want)
+			}
+		}
+	})
+
+	t.Run("sizes and KV times are measures", func(t *testing.T) {
+		for name, tc := range map[string]struct {
+			node *dbselectv1.PlanNode
+			name string
+			want [2]float64
+		}{
+			"the bytes a scan read":     {scan, engine.MeasureRead, [2]float64{6.3 * (1 << 20), -1}},
+			"a scan's memory":           {scan, engine.MeasureMemory, [2]float64{6.4 * (1 << 20), -1}},
+			"a scan's KV time":          {scan, cockroachKVTime, [2]float64{82, -1}},
+			"a time of nothing is none": {scan, "KV contention time", [2]float64{-1, -1}},
+			"a sort's memory":           {sort, engine.MeasureMemory, [2]float64{100 * 1024, -1}},
+			"a sort's disk":             {sort, engine.MeasureDisk, [2]float64{1 << 20, -1}},
+		} {
+			if got := measure(tc.node, tc.name); got != tc.want {
+				t.Errorf("%s: %v, want %v", name, got, tc.want)
+			}
+		}
+		if got := names(scan.GetProperties()); !slices.Equal(got, []string{"sql nodes", "KV rows decoded", "sql cpu time", "estimate", "spans"}) {
+			t.Errorf("the scan's properties = %v", got)
+		}
+	})
+
+	t.Run("a spill and the estimates far off are marked", func(t *testing.T) {
+		if got := marked(plan.GetRoot(), spill); !slices.Equal(got, []string{"sort"}) {
+			t.Errorf("spills = %v", got)
+		}
+		if got := marked(plan.GetRoot(), misestimate); !slices.Equal(got, []string{"sort", "group (streaming)", "scan"}) {
+			t.Errorf("misestimates = %v", got)
+		}
+		if got := marked(plan.GetRoot(), diskRead); len(got) != 0 {
+			t.Errorf("disk reads = %v", got)
+		}
+	})
+
+	t.Run("a plan that did not run has neither", func(t *testing.T) {
+		planned, err := cockroachPlanOf(cockroachPlanned)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, n := range enginetest.PlanNodes(planned.GetRoot()) {
+			if n.HasActualMillis() || len(n.GetMeasures()) != 0 || len(n.GetWarnings()) != 0 {
+				t.Errorf("%s = %v", n.GetOperation(), n)
+			}
+		}
+	})
 }
 
 func names(properties []*dbselectv1.PlanProperty) []string {

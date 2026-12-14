@@ -1,0 +1,46 @@
+{
+  "query_optimization": {
+    "r_total_time_ms": 0.03261578
+  },
+  "query_block": {
+    "select_id": 1,
+    "cost": 3.4335398,
+    "r_loops": 1,
+    "r_total_time_ms": 18.99233971,
+    "nested_loop": [
+      {
+        "read_sorted_file": {
+          "r_rows": 1002,
+          "filesort": {
+            "sort_key": "zz_probe.v desc, zz_probe.`id`",
+            "r_loops": 1,
+            "r_total_time_ms": 17.02239694,
+            "r_limit": 1002,
+            "r_used_priority_queue": false,
+            "r_output_rows": 20000,
+            "r_sort_passes": 12,
+            "r_buffer_size": "31KiB",
+            "r_sort_mode": "packed_sort_key,rowid",
+            "table": {
+              "table_name": "zz_probe",
+              "access_type": "ALL",
+              "loops": 1,
+              "r_loops": 1,
+              "rows": 20159,
+              "r_rows": 20000,
+              "cost": 3.4335398,
+              "r_table_time_ms": 1.796196629,
+              "r_other_time_ms": 17.15848394,
+              "r_engine_stats": {
+                "pages_accessed": 2190
+              },
+              "filtered": 100,
+              "r_total_filtered": 100,
+              "r_filtered": 100
+            }
+          }
+        }
+      }
+    ]
+  }
+}

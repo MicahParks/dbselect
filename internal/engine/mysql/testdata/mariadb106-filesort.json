@@ -1,0 +1,35 @@
+{
+  "query_block": {
+    "select_id": 1,
+    "r_loops": 1,
+    "r_total_time_ms": 34.476,
+    "read_sorted_file": {
+      "r_rows": 1002,
+      "filesort": {
+        "sort_key": "zz_probe.v desc, zz_probe.`id`",
+        "r_loops": 1,
+        "r_total_time_ms": 33.784,
+        "r_limit": 1002,
+        "r_used_priority_queue": false,
+        "r_output_rows": 20000,
+        "r_sort_passes": 12,
+        "r_buffer_size": "31Kb",
+        "r_sort_mode": "packed_sort_key,rowid",
+        "table": {
+          "table_name": "zz_probe",
+          "access_type": "ALL",
+          "r_loops": 1,
+          "rows": 20038,
+          "r_rows": 20000,
+          "r_table_time_ms": 1.977,
+          "r_other_time_ms": 32.469,
+          "r_engine_stats": {
+            "pages_accessed": 2190
+          },
+          "filtered": 100,
+          "r_filtered": 100
+        }
+      }
+    }
+  }
+}

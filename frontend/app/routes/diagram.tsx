@@ -17,11 +17,12 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router";
 
 import { ErrorCallout } from "~/components/error-callout";
+import { drawingPictures } from "~/components/export-dropdown";
 import { Busy, EmptyState } from "~/components/feedback";
 import { type Command, useCommands } from "~/components/palette";
 import { Toolbar, type ToolbarItem } from "~/components/toolbar";
 import { Diagram, type DiagramHandle } from "~/diagram/diagram";
-import { DiagramExport, exportDiagram, pictures, type Exported } from "~/diagram/export";
+import { DiagramExport, exportDiagram, type Exported } from "~/diagram/export";
 import { DRAW_ALL, layout, listed, matches, neighbours, shown } from "~/diagram/layout";
 import { client } from "~/lib/api";
 import { typed } from "~/lib/events";
@@ -158,7 +159,7 @@ export default function DiagramTab() {
           ...(["png", "svg"] as const).map((picture) => ({
             id: `diagram:${picture}`,
             group: "ER diagram",
-            label: pictures[picture],
+            label: drawingPictures[picture],
             detail: `${backdrop === "dark" ? "Dark" : "Light"} backdrop`,
             icon: faDownload,
             keywords: "export image picture",

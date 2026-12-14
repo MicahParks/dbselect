@@ -229,6 +229,39 @@ for (const colorScheme of ["light", "dark"] as const) {
       await expect(viewer).not.toBeVisible();
     });
 
+    test("a plan as a tree, as a flame graph, and beside an earlier plan", async ({ page }) => {
+      await connect(page);
+      const explain = async (sql: string) => {
+        await runQuery(page, `EXPLAIN (ANALYZE, BUFFERS) ${sql}`);
+        await expect(page.locator(".plan-view").getByText(/execution [\d.,]+ ms/)).toBeVisible();
+      };
+      // A sort with too little memory, so the plan carries a warning's mark and its count.
+      await runQuery(page, "SET work_mem = '64kB'");
+      await expect(page.getByText("SET", { exact: true }).first()).toBeVisible();
+      await explain("SELECT g FROM generate_series(1, 20000) AS g ORDER BY g DESC");
+      const plan = page.locator(".plan-view");
+      await expect(plan.getByText("2 spills", { exact: true })).toBeVisible();
+      await plan.getByText("What these numbers count").click();
+      await expectAccessible(page, "a plan's tree");
+
+      await plan.getByRole("radio", { name: "Flame graph" }).click();
+      const cells = plan
+        .getByRole("tree", { name: "Flame graph of the plan" })
+        .getByRole("treeitem");
+      await cells.first().focus();
+      await expectAccessible(page, "a plan's flame graph");
+      await page.keyboard.press("ArrowDown");
+      await page.keyboard.press("Enter");
+      await expect(plan.getByRole("button", { name: "Whole plan" })).toBeVisible();
+      await expectAccessible(page, "a flame graph zoomed to a step");
+
+      await explain("SELECT g FROM generate_series(1, 2000) AS g ORDER BY g DESC LIMIT 5");
+      await plan.getByRole("button", { name: "Compare" }).click();
+      await page.getByRole("menuitemcheckbox").first().click();
+      await expect(plan.getByRole("table", { name: "Plan comparison" })).toBeVisible();
+      await expectAccessible(page, "a plan beside an earlier one");
+    });
+
     test("a table's structure, a new table, and the activity view", async ({ page }) => {
       test.slow();
       await connect(page);

@@ -115,6 +115,10 @@ Cancelling a statement stops it and keeps the session, but `DBMS_SESSION.SLEEP` 
 | **Explain analyze** | Runs a query or one write with full statistics, rolls it back, and reads each step from `V$SQL_PLAN_STATISTICS_ALL`, which `SELECT_CATALOG_ROLE` grants. DDL is refused, since Oracle would commit it. |
 | **Raw plan**        | `DBMS_XPLAN`'s text.                                                                                                                                                                                   |
 
+With **Explain analyze**, Oracle reports each step's buffer gets as **Read** and its disk reads as **Read from disk**. A sort or hash work area also reports its **Memory** and the **Disk** it wrote to the temporary tablespace. **Explain** reports none of them, since nothing runs.
+
+A spill, a disk read, and a misestimate are marked. A work area's reads of what it spilled don't count as **Read from disk**.
+
 ## Tables and editing
 
 An edit finds its row by the primary key, or else a unique key or index over columns, not expressions, that can't be NULL.

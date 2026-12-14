@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname } from "node:path";
 
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { strFromU8, unzipSync } from "fflate";
 
 import {
@@ -493,7 +493,7 @@ test("explains a statement as a plan tree", async ({ page }) => {
   await runQuery(page, "SELECT * FROM e2e.customers WHERE id < 10");
   await page.getByRole("button", { name: "Explain" }).click();
   await page.getByRole("menuitem", { name: "Explain analyze" }).click();
-  await expect(page.getByText(/execution [\d.]+ ms/)).toBeVisible();
+  await expect(page.getByText(/execution [\d.,]+ ms/)).toBeVisible();
   await expect(
     page
       .getByText("Seq Scan")
@@ -504,4 +504,135 @@ test("explains a statement as a plan tree", async ({ page }) => {
   await expect(page.getByText("own time", { exact: true })).toBeInViewport({ ratio: 1 });
   // The Explain menu's popup repositions itself inside the panel: the divider stays.
   await expect(split).toHaveAttribute("position", position ?? "");
+});
+
+/** explainAnalyze runs a statement through the toolbar's Explain analyze and waits for its plan. */
+async function explainAnalyze(page: Page, sql: string) {
+  const editor = page.locator(".query-pane").getByRole("textbox", { name: /editor$/ });
+  await editor.click();
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.insertText(sql);
+  await page.getByRole("button", { name: "Explain" }).click();
+  await page.getByRole("menuitem", { name: "Explain analyze" }).click();
+  const plan = page.locator(".plan-view");
+  await expect(plan.getByText(/execution [\d.,]+ ms/)).toBeVisible();
+  return plan;
+}
+
+test("draws a typed EXPLAIN as its plan, and one that names a format as rows", async ({ page }) => {
+  await runQuery(page, "EXPLAIN (ANALYZE, BUFFERS) SELECT * FROM e2e.customers WHERE id < 10");
+  const plan = page.locator(".plan-view");
+  await expect(plan.getByRole("table", { name: "Plan" })).toBeVisible();
+  await expect(plan.getByText(/execution [\d.,]+ ms/)).toBeVisible();
+  // What a step read is a size, its own.
+  await expect(plan.getByText(/^Read \d[\d.,]* (B|kB|MB)/).first()).toBeVisible();
+
+  await runQuery(page, "EXPLAIN (FORMAT YAML) SELECT * FROM e2e.customers WHERE id < 10");
+  await expect(page.getByRole("columnheader", { name: /^QUERY PLAN/ })).toBeVisible();
+  await expect(plan).toHaveCount(0);
+});
+
+test("marks what a plan's steps warn of and counts them over the plan", async ({ page }) => {
+  // The tab keeps its session, so the sort that follows has too little memory and writes to disk.
+  await runQuery(page, "SET work_mem = '64kB'");
+  await expect(page.getByText("SET", { exact: true }).first()).toBeVisible();
+  const plan = await explainAnalyze(
+    page,
+    "SELECT g FROM generate_series(1, 20000) AS g ORDER BY g DESC",
+  );
+  // The function's rows went to a temporary file too, before the sort read them.
+  await expect(plan.locator(".plan-summary").getByText("2 spills", { exact: true })).toBeVisible();
+  const sort = plan.getByRole("row").filter({ hasText: "Sort Method" });
+  await expect(sort.getByText("spill", { exact: true })).toBeVisible();
+  await expect(sort.getByText(/^Disk \d/)).toBeVisible();
+  // The numbers are grouped alike, the estimate beside what ran.
+  await expect(sort.getByRole("cell", { name: "20,000", exact: true })).toHaveCount(2);
+  await plan.getByText("What these numbers count").click();
+  await expect(plan.getByText(/Own time leaves the children's out/)).toBeVisible();
+});
+
+test("shows a plan as a flame graph, zooms it, and walks it by keyboard", async ({ page }) => {
+  // An order no index gives, so the plan is a limit over a sort over a scan.
+  const plan = await explainAnalyze(page, "SELECT * FROM e2e.customers ORDER BY md5(name) LIMIT 5");
+  await plan.getByRole("radio", { name: "Flame graph" }).click();
+  const graph = plan.getByRole("tree", { name: "Flame graph of the plan" });
+  const cells = graph.getByRole("treeitem");
+  await expect(cells.first()).toHaveAccessibleName(/^Limit [\d.,]+ ms, /);
+  await expect(plan.getByRole("list", { name: "The color scale" })).toContainText("50% or more");
+
+  // The arrows walk from a step to the one that feeds it and back, and the step walked to is spelled out.
+  await cells.first().focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(cells.nth(1)).toBeFocused();
+  await expect(cells.nth(1)).toHaveAccessibleName(/^Sort/);
+  await expect(plan.locator(".flame-facts")).toContainText("Sort");
+  await page.keyboard.press("ArrowUp");
+  await expect(cells.first()).toBeFocused();
+  await page.keyboard.press("End");
+  await expect(cells.last()).toBeFocused();
+  await page.keyboard.press("Home");
+  await page.keyboard.press("ArrowDown");
+
+  // Enter zooms to the step's subtree, which then takes the whole width; Escape is the way back.
+  const width = async () => (await cells.nth(1).boundingBox())?.width ?? 0;
+  await page.keyboard.press("Enter");
+  await expect(plan.getByRole("button", { name: "Whole plan" })).toBeVisible();
+  const zoomed = await width();
+  expect(zoomed).toBeGreaterThan(0.95 * ((await graph.boundingBox())?.width ?? Infinity));
+  await page.keyboard.press("Escape");
+  await expect(plan.getByRole("button", { name: "Whole plan" })).toHaveCount(0);
+  await cells.nth(1).click();
+  await expect(plan.getByRole("button", { name: "Whole plan" })).toBeVisible();
+  await plan.getByRole("button", { name: "Whole plan" }).click();
+  await expect(plan.getByRole("button", { name: "Whole plan" })).toHaveCount(0);
+
+  // The picture is the graph's own cells, with no icon's outline in the file.
+  await plan.getByRole("button", { name: "Export" }).click();
+  const item = page.getByRole("menuitem", { name: "Download SVG" });
+  await item.hover();
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    item.getByRole("menuitem", { name: "Light", exact: true }).click(),
+  ]);
+  expect(download.suggestedFilename()).toBe("plan-flame-graph.svg");
+  const svg = readFileSync(await download.path(), "utf8");
+  expect(svg).toContain(">Limit<");
+  expect(svg).not.toContain("<path");
+
+  // The tab remembers the view for its next plan, and another tab starts as a tree.
+  await page.getByRole("button", { name: "Explain" }).click();
+  await page.getByRole("menuitem", { name: "Explain analyze" }).click();
+  await expect(plan.getByRole("radio", { name: "Flame graph" })).toBeChecked();
+  await expect(graph).toBeVisible();
+  await searchPalette(page, "plan as a tree");
+  await page.getByRole("option", { name: /^Show the plan as a tree/ }).click();
+  await expect(plan.getByRole("table", { name: "Plan" })).toBeVisible();
+});
+
+test("compares a plan with an earlier one of its tab", async ({ page }) => {
+  const plan = await explainAnalyze(page, "SELECT * FROM e2e.customers WHERE id < 10");
+  // One plan has nothing to stand beside.
+  await expect(plan.getByRole("button", { name: "Compare" })).toBeDisabled();
+  await explainAnalyze(page, "SELECT * FROM e2e.customers WHERE id < 100 ORDER BY name");
+
+  await plan.getByRole("button", { name: "Compare" }).click();
+  const earlier = page.getByRole("menuitemcheckbox");
+  await expect(earlier).toHaveCount(1);
+  await expect(earlier).toContainText("id < 10");
+  await earlier.click();
+  const comparison = plan.getByRole("table", { name: "Plan comparison" });
+  await expect(comparison).toBeVisible();
+  await expect(plan.getByText("Compared with")).toBeVisible();
+  await expect(plan.locator(".plan-compare-whole")).toContainText(
+    /execution\s*[\d.,]+ ms → [\d.,]+ ms/,
+  );
+  // The sort is this plan's alone, and the scan under it stands beside the other plan's first step.
+  await expect(comparison.getByRole("row").filter({ hasText: "Sort" })).toContainText(
+    "in the other plan",
+  );
+  await expect(comparison.getByRole("columnheader", { name: "time" })).toBeVisible();
+
+  await plan.getByRole("button", { name: "Stop comparing" }).click();
+  await expect(comparison).toHaveCount(0);
+  await expect(plan.getByRole("table", { name: "Plan" })).toBeVisible();
 });

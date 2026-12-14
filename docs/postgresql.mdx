@@ -106,6 +106,27 @@ A refused statement is marked where PostgreSQL reports the error.
 
 **Explain** shows the plan as a tree, and **Raw plan** shows PostgreSQL's own JSON. **Explain analyze** runs the statement with `ANALYZE` and `BUFFERS`, then rolls it back. Inside an open transaction, only that statement is taken back.
 
+A step is named as PostgreSQL's text plans name it, such as `Parallel Seq Scan` or `Finalize GroupAggregate`. A typed `EXPLAIN` is drawn as a plan too, unless it names a `FORMAT` ([SQL editor](/docs/sql-editor#run-your-own-explain)).
+
+### Plan measures
+
+**Explain analyze** turns PostgreSQL's buffer counts into sizes, by the server's block size, and shows each step's own.
+
+| Measure                               | From PostgreSQL's                                               |
+| ------------------------------------- | --------------------------------------------------------------- |
+| **Read**                              | Shared and local blocks, hit and read.                          |
+| **Read from disk**                    | Shared and local blocks read, which missed PostgreSQL's cache.  |
+| **Memory**, **Disk**                  | A sort's space, and a hash's peak memory and disk usage.        |
+| **Temp read**, **Temp written**       | Temporary file blocks.                                          |
+| **Dirtied**, **Written**, **WAL**     | Blocks dirtied and written, and WAL bytes with `EXPLAIN (WAL)`. |
+| **I/O read time**, **I/O write time** | The times `track_io_timing` records, if it's on.                |
+
+PostgreSQL counts a step's buffers with its children's, so dbSelect subtracts the children's. A block **Read from disk** missed PostgreSQL's cache, though the operating system's cache may still have held it.
+
+A step under a `Gather` shows how many processes ran it, and each worker's own figures on a line named for the worker. A spill is marked on a sort or hash that used disk, a hash in more than one batch, and any step that wrote temporary files.
+
+**Explain** reports no measures, since nothing runs, and PostgreSQL reports no memory for a step that isn't a sort or a hash.
+
 ## Tables and editing
 
 An edit finds its row by the table's primary key, else by a unique index over columns that can't be NULL. A deferrable unique constraint counts, but a partial index or an index on an expression doesn't.

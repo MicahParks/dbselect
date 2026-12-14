@@ -35,6 +35,8 @@ type DB struct {
 	types  typeCache
 	// cockroach is a CockroachDB server, whose version() names it.
 	cockroach bool
+	// blockSize is the server's block in bytes, which a plan counts its reads in.
+	blockSize float64
 
 	runs engine.Runs[*engine.Running]
 }
@@ -282,7 +284,7 @@ func open(ctx context.Context, tunnels *sshtunnel.Tunnels, cfg *pgxpool.Config, 
 		info.SSHHost = params.SSH.Host
 	}
 	var version string
-	err = pool.QueryRow(ctx, infoSQL).Scan(&info.Database, &info.DefaultSchema, &info.Username, &info.ServerVersion, &info.Privileged, &version)
+	err = pool.QueryRow(ctx, infoSQL).Scan(&info.Database, &info.DefaultSchema, &info.Username, &info.ServerVersion, &info.Privileged, &version, &d.blockSize)
 	if err != nil {
 		d.Close()
 		return nil, fmt.Errorf("failed to fetch connection info: %w", err)
@@ -321,7 +323,8 @@ SELECT current_database(), COALESCE(current_schema(), ''), current_user, current
            WHERE (r.rolsuper OR r.rolname IN ('pg_read_server_files', 'pg_write_server_files', 'pg_execute_server_program', 'pg_signal_backend'))
              AND pg_catalog.pg_has_role(current_user, r.oid, 'MEMBER')
        ),
-       pg_catalog.version()`
+       pg_catalog.version(),
+       COALESCE(pg_catalog.current_setting('block_size', true), '0')::float8`
 
 func (d *DB) Info() engine.Info {
 	return d.info

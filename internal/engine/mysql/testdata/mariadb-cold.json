@@ -1,0 +1,51 @@
+{
+  "query_optimization": {
+    "r_total_time_ms": 7.457994381
+  },
+  "query_block": {
+    "select_id": 1,
+    "cost": 0.01632177,
+    "r_loops": 1,
+    "r_total_time_ms": 207.7140114,
+    "filesort": {
+      "sort_key": "max(cold.v), cold.k",
+      "r_loops": 1,
+      "r_total_time_ms": 0.390147837,
+      "r_limit": 5,
+      "r_used_priority_queue": true,
+      "r_output_rows": 6,
+      "r_sort_mode": "sort_key,rowid",
+      "temporary_table": {
+        "nested_loop": [
+          {
+            "table": {
+              "table_name": "cold",
+              "access_type": "range",
+              "possible_keys": ["PRIMARY"],
+              "key": "PRIMARY",
+              "key_length": "4",
+              "used_key_parts": ["id"],
+              "loops": 1,
+              "r_loops": 1,
+              "rows": 59,
+              "r_rows": 199990,
+              "cost": 0.01632177,
+              "r_table_time_ms": 148.9951148,
+              "r_other_time_ms": 58.29719223,
+              "r_engine_stats": {
+                "pages_accessed": 2414,
+                "pages_read_count": 499,
+                "pages_read_time_ms": 124.5373871,
+                "pages_prefetch_read_count": 2300
+              },
+              "filtered": 100,
+              "r_total_filtered": 100,
+              "attached_condition": "cold.`id` > 10",
+              "r_filtered": 100
+            }
+          }
+        ]
+      }
+    }
+  }
+}

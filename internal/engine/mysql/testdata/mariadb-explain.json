@@ -1,0 +1,23 @@
+{
+  "query_block": {
+    "select_id": 1,
+    "cost": 3.4286498,
+    "nested_loop": [
+      {
+        "read_sorted_file": {
+          "filesort": {
+            "sort_key": "zz_probe.v desc, zz_probe.`id`",
+            "table": {
+              "table_name": "zz_probe",
+              "access_type": "ALL",
+              "loops": 1,
+              "rows": 20129,
+              "cost": 3.4286498,
+              "filtered": 100
+            }
+          }
+        }
+      }
+    ]
+  }
+}

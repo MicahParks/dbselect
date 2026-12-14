@@ -31,7 +31,7 @@ import { countUsage } from "~/lib/reporting";
 import { formatCount, formatDuration, utf16Index } from "~/lib/text";
 import { useUnit, useWorkspace } from "./context";
 import type { ErrorPlace } from "./error-place";
-import { PlanView } from "./plan-tree";
+import { PlanView } from "./plan-view";
 import type { QueryRun } from "./runs";
 import { numbered, type ResultView } from "./views";
 
@@ -129,13 +129,7 @@ export function StatementView({
     );
   }
   if (statement.plan) {
-    return (
-      <PlanView
-        plan={statement.plan}
-        duration={statement.durationMs}
-        analyze={run.explain === ExplainMode.ANALYZE}
-      />
-    );
+    return <PlanView plan={statement.plan} duration={statement.durationMs} tabId={run.tabId} />;
   }
   if (!result) {
     return (

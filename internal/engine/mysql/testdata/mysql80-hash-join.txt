@@ -1,0 +1,6 @@
+-> Table scan on <temporary>  (actual time=9.05..9.06 rows=100 loops=1)
+    -> Aggregate using temporary table  (actual time=9.05..9.05 rows=100 loops=1)
+        -> Inner hash join (s.label = concat('l',p.k))  (cost=200872 rows=2.01e+6) (actual time=0.129..5.19 rows=20000 loops=1)
+            -> Covering index scan on p using k  (cost=22.4 rows=20063) (actual time=0.0901..1.64 rows=20000 loops=1)
+            -> Hash
+                -> Table scan on s  (cost=10.2 rows=100) (actual time=0.0053..0.0217 rows=100 loops=1)

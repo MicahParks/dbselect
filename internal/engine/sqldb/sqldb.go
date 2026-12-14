@@ -18,6 +18,9 @@ import (
 	"github.com/MicahParks/dbselect/internal/engine/sqlsplit"
 )
 
+// A PlanReader converts the text a typed EXPLAIN returned on conn to its plan.
+type PlanReader func(ctx context.Context, conn *sql.Conn, text string) (*dbselectv1.Plan, error)
+
 // Kit is what one engine tells the shared machinery about itself.
 type Kit struct {
 	Dialect engine.Dialect
@@ -55,6 +58,9 @@ type Kit struct {
 	Cascade engine.Cascader
 	// Explain returns query's plan; with analyze the statement runs, inside RolledBack. Nil is no EXPLAIN.
 	Explain func(ctx context.Context, conn *sql.Conn, query string, analyze bool) (*dbselectv1.Plan, error)
+	// PlanOf reads a statement typed as an EXPLAIN the engine draws as a tree: what converts the one value the
+	// statement returned on conn, nil for any other statement. Nil draws none, and a typed EXPLAIN returns its rows.
+	PlanOf func(query string) PlanReader
 	// Format writes a value the driver hands over typed, for an engine whose protocol sends no text. Nil scans
 	// each value as the text the driver received.
 	Format func(v any, column *sql.ColumnType) string

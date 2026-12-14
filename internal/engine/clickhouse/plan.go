@@ -70,16 +70,27 @@ func (d *DB) explain(ctx context.Context, c *sql.Conn, query string, analyze boo
 	if err := raw(c, func(c *conn) { st = c.stats() }); err != nil {
 		return nil, err
 	}
+	counted(plan, n, took, st)
+	return plan, nil
+}
+
+// counted puts on the plan's root what the statement did: the rows it returned and its time, and the rows and bytes
+// the server counted it reading, the whole statement's.
+func counted(plan *dbselectv1.Plan, returned uint64, took float64, st stats) {
 	root := plan.GetRoot()
-	root.SetActualRows(float64(n))
+	root.SetActualRows(float64(returned))
 	root.SetActualMillis(took)
 	root.SetLoops(1)
-	root.SetProperties(append([]*dbselectv1.PlanProperty{
-		engine.Property("Rows read", strconv.FormatUint(st.read, 10)),
-		engine.Property("Bytes read", strconv.FormatUint(st.readBytes, 10)),
-	}, root.GetProperties()...))
+	var measures []*dbselectv1.PlanMeasure
+	if st.read > 0 {
+		measures = append(measures, engine.Inclusive("Rows read", dbselectv1.PlanUnit_PLAN_UNIT_COUNT, float64(st.read)))
+	}
+	if st.readBytes > 0 {
+		measures = append(measures, engine.Inclusive(engine.MeasureRead, dbselectv1.PlanUnit_PLAN_UNIT_BYTES, float64(st.readBytes)))
+	}
+	root.SetMeasures(measures)
+	engine.OwnMeasures(root)
 	plan.SetExecutionMillis(took)
-	return plan, nil
 }
 
 // estimates are EXPLAIN ESTIMATE's rows by table: none where it cannot estimate the statement.

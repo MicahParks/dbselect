@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
+	"github.com/MicahParks/dbselect/internal/engine"
 )
 
 // operators are a plan's operators in the order the tree is walked, each indented under its parent.
@@ -138,6 +139,45 @@ func TestTextPlan(t *testing.T) {
 	}
 	if join := find(plan.GetRoot(), "InnerJoin", ""); join == nil || property(join, "Distribution") != "REPLICATED" {
 		t.Errorf("the join's distribution: %v", join)
+	}
+	// The join was estimated at 300 rows and returned 20, and so did what read it, up to the aggregate that
+	// groups them; the partial aggregate under it, at 1,500, returned 100. No limit cut them short, since the
+	// top-N above reads all of its input.
+	var off []string
+	var walk func(n *dbselectv1.PlanNode)
+	walk = func(n *dbselectv1.PlanNode) {
+		if slices.Contains(n.GetWarnings(), dbselectv1.PlanWarning_PLAN_WARNING_MISESTIMATE) {
+			off = append(off, n.GetOperation())
+		}
+		for _, child := range n.GetChildren() {
+			walk(child)
+		}
+	}
+	walk(plan.GetRoot())
+	if want := []string{"LocalExchange", "Aggregate", "InnerJoin", "Aggregate"}; !slices.Equal(off, want) {
+		t.Errorf("misestimates = %v, want %v", off, want)
+	}
+}
+
+func TestFlow(t *testing.T) {
+	for name, want := range map[string]engine.Flow{
+		"Limit":             engine.Limits,
+		"LimitPartial":      engine.Limits,
+		"DistinctLimit":     engine.Limits,
+		"TopN":              engine.Blocks,
+		"TopNPartial":       engine.Blocks,
+		"TopNRanking":       engine.Blocks,
+		"Sort":              engine.Blocks,
+		"PartialSort":       engine.Blocks,
+		"Aggregate":         engine.Blocks,
+		"Window":            engine.Blocks,
+		"InnerJoin":         engine.Streams,
+		"ScanFilterProject": engine.Streams,
+		"LocalExchange":     engine.Streams,
+	} {
+		if got := flow(dbselectv1.PlanNode_builder{Operation: new(name)}.Build()); got != want {
+			t.Errorf("%s: flow = %v, want %v", name, got, want)
+		}
 	}
 }
 

@@ -95,6 +95,8 @@ Trino holds no transaction that a tab could keep open, so the toolbar shows no *
 | **Explain analyze** | Runs the statement in a read-only transaction, so a write is refused, and shows each operator's rows and time.                                                               |
 | **Raw plan**        | Trino's own JSON or text.                                                                                                                                                    |
 
+After **Explain analyze**, an operator ten times off its estimated rows is marked as a misestimate. A Trino plan shows no measures such as **Read** or **Memory**, so a spill or a disk read is never marked.
+
 ## Tables and editing
 
 Trino has no keys to find exactly one row, and most connectors write only outside a transaction, which an import needs. So **Insert**, **Delete**, **Import**, and a cell's edit are off.

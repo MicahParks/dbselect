@@ -20,6 +20,26 @@ func (r *Runner) runExplain(ctx context.Context, conn *sql.Conn, run *engine.Run
 	if err != nil {
 		return r.failer(ctx, run, index, query, send)(err)
 	}
+	return sendPlan(index, plan, start, send)
+}
+
+// runTyped runs a statement typed as an EXPLAIN the engine draws as a tree, as it was written, and sends its plan
+// as runExplain does: convert reads the one value it returns.
+func (r *Runner) runTyped(ctx context.Context, conn *sql.Conn, run *engine.Running, index uint32, query string, convert PlanReader, send engine.Send) error {
+	start := time.Now()
+	var text string
+	err := conn.QueryRowContext(ctx, query).Scan(&text)
+	if err != nil {
+		return r.failer(ctx, run, index, query, send)(err)
+	}
+	plan, err := convert(ctx, conn, text)
+	if err != nil {
+		return r.failer(ctx, run, index, query, send)(err)
+	}
+	return sendPlan(index, plan, start, send)
+}
+
+func sendPlan(index uint32, plan *dbselectv1.Plan, start time.Time, send engine.Send) error {
 	return send(dbselectv1.ExecuteQueryResponse_builder{
 		Done: dbselectv1.StatementDone_builder{
 			Index:          proto.Uint32(index),

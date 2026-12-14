@@ -86,6 +86,11 @@ func (r *Runner) runStatement(ctx context.Context, conn *sql.Conn, run *engine.R
 	if p.Explain != dbselectv1.ExplainMode_EXPLAIN_MODE_UNSPECIFIED {
 		return r.runExplain(ctx, conn, run, index, query, p, send)
 	}
+	if p.Plans && r.kit.PlanOf != nil {
+		if convert := r.kit.PlanOf(query); convert != nil {
+			return r.runTyped(ctx, conn, run, index, query, convert, send)
+		}
+	}
 	fail := r.failer(ctx, run, index, query, send)
 	start := time.Now()
 	if verb := Verb(query); slices.Contains(r.kit.ExecVerbs, verb) && (r.kit.Returns == nil || !r.kit.Returns(query)) {

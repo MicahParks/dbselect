@@ -1,0 +1,5 @@
+-> Limit: 3 row(s)
+    -> Sort: MAX(v), limit input to 3 row(s) per chunk
+        -> Stream results  (cost=4238 rows=101)
+            -> Group aggregate: count(0), max(zz_probe.v)  (cost=4238 rows=101)
+                -> Index scan on zz_probe using k  (cost=2231 rows=20063)

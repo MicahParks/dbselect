@@ -1,0 +1,6 @@
+-> Limit/Offset: 2/3 row(s)  (cost=4248..4248 rows=2) (actual time=1.97..1.97 rows=2 loops=1)
+    -> Table scan on d  (cost=4248..4251 rows=101) (actual time=1.97..1.97 rows=5 loops=1)
+        -> Materialize  (cost=4248..4248 rows=101) (actual time=1.97..1.97 rows=100 loops=1)
+            -> Filter: (count(0) > 10)  (cost=4238 rows=101) (actual time=0.103..1.96 rows=100 loops=1)
+                -> Group aggregate: count(0)  (cost=4238 rows=101) (actual time=0.102..1.95 rows=100 loops=1)
+                    -> Covering index scan on zz_probe using k  (cost=2231 rows=20063) (actual time=0.0896..1.47 rows=20000 loops=1)

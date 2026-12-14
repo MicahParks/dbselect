@@ -288,7 +288,7 @@ func (d *DB) planOf(text string) (*dbselectv1.Plan, error) {
 	if d.cockroach {
 		return cockroachPlanOf(text)
 	}
-	return planOf(text)
+	return planOf(text, d.blockSize)
 }
 
 // cockroachPlanOf reads CockroachDB's EXPLAIN text: the plan's facts, a blank line, then a tree of nodes, each a
@@ -347,7 +347,56 @@ func cockroachPlanOf(text string) (*dbselectv1.Plan, error) {
 	}
 	root := plan.GetRoot()
 	root.SetProperties(append(header, root.GetProperties()...))
+	if plan.HasExecutionMillis() {
+		cockroachTimes(root)
+		engine.WarnReads(root)
+		engine.WarnMisestimates(root, cockroachFlow)
+	}
 	return plan, nil
+}
+
+// cockroachTimes makes each node's time what the plan model keeps, the node's with its children's: CockroachDB
+// prints a node's own, and for a node that reads from the key-value store its KV time alone.
+func cockroachTimes(n *dbselectv1.PlanNode) (total float64, timed bool) {
+	total, timed = n.GetActualMillis(), n.HasActualMillis()
+	if kv := engine.MeasureOf(n, cockroachKVTime); !timed && kv != nil {
+		total, timed = kv.GetValue(), true
+	}
+	for _, child := range n.GetChildren() {
+		below, ok := cockroachTimes(child)
+		total, timed = total+below, timed || ok
+	}
+	if timed {
+		n.SetActualMillis(total)
+	}
+	return total, timed
+}
+
+// cockroachFlow is how a node hands its rows on: a sort, a top-k, a hashed grouping, and a window read all of
+// their input whatever stops them later.
+func cockroachFlow(n *dbselectv1.PlanNode) engine.Flow {
+	switch operation, _, _ := strings.Cut(n.GetOperation(), " ("); {
+	case operation == "limit":
+		return engine.Limits
+	case operation == "sort", operation == "top-k", operation == "window", n.GetOperation() == "group (hash)":
+		return engine.Blocks
+	}
+	return engine.Streams
+}
+
+const cockroachKVTime = "KV time"
+
+// cockroachMeasures are the facts of a node that are numbers with a unit, which EXPLAIN ANALYZE (VERBOSE) prints
+// most of.
+var cockroachMeasures = map[string]struct {
+	name string
+	unit dbselectv1.PlanUnit
+}{
+	"KV bytes read":                     {engine.MeasureRead, dbselectv1.PlanUnit_PLAN_UNIT_BYTES},
+	"estimated max memory allocated":    {engine.MeasureMemory, dbselectv1.PlanUnit_PLAN_UNIT_BYTES},
+	"estimated max sql temp disk usage": {engine.MeasureDisk, dbselectv1.PlanUnit_PLAN_UNIT_BYTES},
+	"KV time":                           {cockroachKVTime, dbselectv1.PlanUnit_PLAN_UNIT_MILLIS},
+	"KV contention time":                {"KV contention time", dbselectv1.PlanUnit_PLAN_UNIT_MILLIS},
 }
 
 // cockroachFact puts one of a node's facts where the plan model keeps it, else among its properties. An estimate's
@@ -372,8 +421,28 @@ func cockroachFact(n *dbselectv1.PlanNode, key, value string) {
 	case "execution time":
 		n.SetActualMillis(milliseconds(value))
 	default:
+		if m, ok := cockroachMeasures[key]; ok {
+			amount, read := milliseconds(value), true
+			if m.unit == dbselectv1.PlanUnit_PLAN_UNIT_BYTES {
+				amount, read = byteSize(value)
+			}
+			if read {
+				if amount > 0 {
+					n.SetMeasures(append(n.GetMeasures(), engine.Measure(m.name, m.unit, amount)))
+				}
+				return
+			}
+		}
 		n.SetProperties(append(n.GetProperties(), engine.Property(key, value)))
 	}
+}
+
+// byteSize reads a size as CockroachDB prints it: 0 B, 100 KiB, 6.3 MiB.
+func byteSize(value string) (float64, bool) {
+	number, unit, _ := strings.Cut(value, " ")
+	n, err := strconv.ParseFloat(strings.ReplaceAll(number, ",", ""), 64)
+	scale, known := map[string]float64{"B": 1, "KiB": 1 << 10, "MiB": 1 << 20, "GiB": 1 << 30, "TiB": 1 << 40}[unit]
+	return n * scale, err == nil && known
 }
 
 // milliseconds reads a duration as CockroachDB prints it: 365µs, 1ms, 2.5s.

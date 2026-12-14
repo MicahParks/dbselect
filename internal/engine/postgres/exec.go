@@ -2,9 +2,11 @@ package postgres
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -157,11 +159,12 @@ func failer(ctx context.Context, index uint32, send engine.Send) func(error) err
 
 func (d *DB) runStatement(ctx context.Context, pc *pgconn.PgConn, index uint32, sql string, p engine.ExecParams, send engine.Send) error {
 	fail := failer(ctx, index, send)
+	prefix := ""
 	switch p.Explain {
 	case dbselectv1.ExplainMode_EXPLAIN_MODE_PLAN:
-		sql = d.explainPrefix(false) + sql
+		prefix = d.explainPrefix(false)
 	case dbselectv1.ExplainMode_EXPLAIN_MODE_ANALYZE:
-		sql = d.explainPrefix(true) + sql
+		prefix = d.explainPrefix(true)
 		begin, end := "BEGIN", "ROLLBACK"
 		if pc.TxStatus() != 'I' {
 			// Inside the customer's transaction, only what the statement did is taken back.
@@ -176,8 +179,14 @@ func (d *DB) runStatement(ctx context.Context, pc *pgconn.PgConn, index uint32, 
 	}
 
 	start := time.Now()
-	if p.Explain != dbselectv1.ExplainMode_EXPLAIN_MODE_UNSPECIFIED {
-		return d.explain(ctx, pc, index, sql, start, fail, send)
+	if prefix != "" {
+		added := utf8.RuneCountInString(prefix)
+		return d.explain(ctx, pc, index, prefix+sql, start, placed(fail, added, added), send)
+	}
+	if p.Plans {
+		if typed, head, added, ok := d.typedExplain(sql); ok {
+			return d.explain(ctx, pc, index, typed, start, placed(fail, head, added), send)
+		}
 	}
 	mrr := pc.Exec(ctx, sql)
 	for mrr.NextResult() {
@@ -293,6 +302,24 @@ func (d *DB) readResult(ctx context.Context, pc *pgconn.PgConn, rr *pgconn.Resul
 			DurationMillis: proto.Uint64(uint64(time.Since(start).Milliseconds())),
 		}.Build(),
 	}.Build())
+}
+
+// placed is fail for a statement sent under an EXPLAIN the customer did not write as sent: its first head
+// characters hold added more than what they wrote, so an error's position past them moves back by added, and one
+// inside them is the statement's start.
+func placed(fail func(error) error, head, added int) func(error) error {
+	return func(err error) error {
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Position > 0 {
+			moved := *pgErr
+			moved.Position = max(pgErr.Position-int32(added), 1)
+			if int(pgErr.Position) <= head {
+				moved.Position = 1
+			}
+			err = &moved
+		}
+		return fail(err)
+	}
 }
 
 // explain runs an EXPLAIN and sends its plan as the statement's end, in place of its rows.

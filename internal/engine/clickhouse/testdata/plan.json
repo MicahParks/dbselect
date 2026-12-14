@@ -1,0 +1,69 @@
+[
+  {
+    "Plan": {
+      "Node Type": "Expression",
+      "Node Id": "Expression_9",
+      "Description": "Project names",
+      "Plans": [
+        {
+          "Node Type": "Limit",
+          "Node Id": "Limit_8",
+          "Description": "preliminary LIMIT",
+          "Plans": [
+            {
+              "Node Type": "Sorting",
+              "Node Id": "Sorting_7",
+              "Description": "Sorting for ORDER BY",
+              "Plans": [
+                {
+                  "Node Type": "Expression",
+                  "Node Id": "Expression_11",
+                  "Description": "(Before ORDER BY + Projection)",
+                  "Plans": [
+                    {
+                      "Node Type": "Aggregating",
+                      "Node Id": "Aggregating_4",
+                      "Plans": [
+                        {
+                          "Node Type": "Expression",
+                          "Node Id": "Expression_3",
+                          "Description": "Before GROUP BY",
+                          "Plans": [
+                            {
+                              "Node Type": "Expression",
+                              "Node Id": "Expression_12",
+                              "Description": "(WHERE + Change column names to column identifiers)",
+                              "Plans": [
+                                {
+                                  "Node Type": "ReadFromMergeTree",
+                                  "Node Id": "ReadFromMergeTree_0",
+                                  "Description": "dbselect.plan_probe",
+                                  "Indexes": [
+                                    {
+                                      "Type": "PrimaryKey",
+                                      "Keys": ["id"],
+                                      "Condition": "(id in [90001, +Inf))",
+                                      "Search Algorithm": "binary search",
+                                      "Initial Parts": 1,
+                                      "Selected Parts": 1,
+                                      "Initial Granules": 98,
+                                      "Selected Granules": 11
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  }
+]

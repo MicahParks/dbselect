@@ -49,6 +49,14 @@ Cancelling a statement stops it on the server with `KILL QUERY`, and keeps the t
 
 **Explain** shows the plan as a tree: MySQL's `EXPLAIN FORMAT=TREE`, or MariaDB's `EXPLAIN FORMAT=JSON` drawn the same way. **Explain analyze** runs the statement and rolls it back, and adds what each step actually did. **Raw plan** shows what the server printed.
 
+MySQL's **Explain analyze** reports only each step's rows, loops, and time. So a misestimate is the one mark it can show.
+
+MariaDB's reports each InnoDB table's **Read** and **Read from disk**, and a filesort's **Memory** and merge passes. Neither database reports **Disk**.
+
+A filesort that merged passes from a file is marked as a spill, and a table read mostly from disk as a disk read. MariaDB's plan shows no `LIMIT`, so only a table that returned ten times its estimated rows is marked as a misestimate.
+
+A typed `EXPLAIN ANALYZE` or `EXPLAIN FORMAT=TREE` on MySQL, or `ANALYZE FORMAT=JSON` or `EXPLAIN FORMAT=JSON` on MariaDB, is drawn as a plan too ([SQL editor](/docs/sql-editor#run-your-own-explain)). MySQL's `EXPLAIN ANALYZE` of a write changes no rows, but MariaDB's `ANALYZE` of one does.
+
 On MySQL, **Explain analyze** needs 8.0.18 or later. MySQL's tree has no plan for an `UPDATE` or `DELETE` of one table, nor, on 8.0, for an `INSERT … VALUES`. There the plan is one step, `<not executable by iterator executor>`, and **Explain analyze** doesn't run it.
 
 ## Tables and editing

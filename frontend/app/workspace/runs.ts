@@ -7,6 +7,7 @@ import { client, errorMessage, writesToConfirm } from "~/lib/api";
 import { utf16Index } from "~/lib/text";
 import { toGridRows, type GridRow } from "~/grid/cells";
 import { refreshTransactions, setTransaction } from "./consoles";
+import { keepPlan } from "./plans";
 
 /** ResultRun is one of a statement's result sets: a SQL Server batch, a procedure, or a CALL returns several. */
 export interface ResultRun {
@@ -236,6 +237,15 @@ class RunStore {
               },
               true,
             );
+            const planned = run.statements.find((s) => s.index === d.index);
+            if (d.plan && planned) {
+              keepPlan(tabId, {
+                id: `${queryId}:${d.index}`,
+                plan: d.plan,
+                sql: statementSql(run, planned),
+                at: Date.now(),
+              });
+            }
             break;
           }
           case "failed":
@@ -314,14 +324,16 @@ export function useRun(tabId: string): QueryRun | undefined {
   );
 }
 
+/** statementSql is a statement's own text, of all its run was sent. */
+function statementSql(run: QueryRun, statement: StatementRun): string {
+  return run.sql.slice(
+    utf16Index(run.sql, statement.offset),
+    utf16Index(run.sql, statement.offset + statement.length),
+  );
+}
+
 /** ranSql is the text a run executed: the statement at its cursor, or all it was sent. */
 export function ranSql(run: QueryRun): string {
   const first = run.statements[0];
-  if (run.cursor === undefined || !first) {
-    return run.sql;
-  }
-  return run.sql.slice(
-    utf16Index(run.sql, first.offset),
-    utf16Index(run.sql, first.offset + first.length),
-  );
+  return run.cursor === undefined || !first ? run.sql : statementSql(run, first);
 }

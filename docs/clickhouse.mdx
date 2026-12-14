@@ -68,11 +68,13 @@ Cancelling a statement stops it on the server with `KILL QUERY`, which needs `SE
 
 ### Plans
 
-| Choice              | On ClickHouse                                                                                                                                                                                                                            |
-| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Explain**         | `EXPLAIN PLAN`'s pipeline steps as a tree. Each table read shows the indexes that select its parts and granules, and the rows `EXPLAIN ESTIMATE` expects. ClickHouse reports no costs.                                                   |
-| **Explain analyze** | Runs the statement read-only to the end of its result, then shows the rows returned and read, the bytes read, and the time. A write is refused. Over HTTP the server holds the result until the statement ends, so the counts are whole. |
-| **Raw plan**        | ClickHouse's own JSON.                                                                                                                                                                                                                   |
+| Choice              | On ClickHouse                                                                                                                                                                                                                                                   |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Explain**         | `EXPLAIN PLAN`'s pipeline steps as a tree. Each table read shows the indexes that select its parts and granules, and the rows `EXPLAIN ESTIMATE` expects. ClickHouse reports no costs.                                                                          |
+| **Explain analyze** | Runs the statement read-only to the end of its result, then reports the rows returned, the time, and the whole statement's rows read and **Read**. A write is refused. Over HTTP the server holds the result until the statement ends, so the counts are whole. |
+| **Raw plan**        | ClickHouse's own JSON.                                                                                                                                                                                                                                          |
+
+ClickHouse reports no step's own reads, no **Memory**, and no **Disk**, so no step is marked.
 
 ### Aggregate states
 
