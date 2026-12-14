@@ -93,6 +93,8 @@ enum Capability {
   CAPABILITY_ER_DIAGRAM = 28;
   CAPABILITY_SCHEMA_COMPARE = 29;
   CAPABILITY_DUMP_RESTORE = 30;
+  // The activity view's lock waits: BackendActivity.blocked_by.
+  CAPABILITY_LOCK_WAITS = 31;
 }
 
 // Support is how much of a capability an engine has.

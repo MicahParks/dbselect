@@ -107,11 +107,14 @@ func (Driver) Traits() []engine.Traits {
 	mariadb.RequestedAs = dbselectv1.Engine_ENGINE_MYSQL
 	mariadb.EditorDialect = "MariaSQL"
 	mariadb.FormatDialect = "mariadb"
-	// MariaDB's sequences are its own.
+	// MariaDB's sequences are its own, and so is where it lists a lock's waiters.
 	mariadb.Support = slices.Clone(support)
 	for i, s := range mariadb.Support {
-		if s.Capability == dbselectv1.Capability_CAPABILITY_ALTER_SEQUENCES {
-			mariadb.Support[i] = engine.Full(dbselectv1.Capability_CAPABILITY_ALTER_SEQUENCES, "")
+		switch s.Capability {
+		case dbselectv1.Capability_CAPABILITY_ALTER_SEQUENCES:
+			mariadb.Support[i] = engine.Full(s.Capability, "")
+		case dbselectv1.Capability_CAPABILITY_LOCK_WAITS:
+			mariadb.Support[i] = engine.Partial(s.Capability, "row lock waits, for a login with PROCESS; a metadata lock's wait only where the server lists those locks, by the metadata_lock_info plugin or the performance schema")
 		}
 	}
 	return []engine.Traits{mysql, mariadb}
@@ -143,6 +146,7 @@ var support = []engine.Support{
 	engine.Partial(dbselectv1.Capability_CAPABILITY_READ_ONLY_SESSION, "SET SESSION TRANSACTION READ ONLY, which the session itself can turn off"),
 	engine.Full(dbselectv1.Capability_CAPABILITY_CANCEL_QUERY, ""),
 	engine.Full(dbselectv1.Capability_CAPABILITY_TERMINATE_SESSION, ""),
+	engine.Full(dbselectv1.Capability_CAPABILITY_LOCK_WAITS, "row and metadata lock waits from performance_schema, for a login that may read it"),
 	engine.Full(dbselectv1.Capability_CAPABILITY_ALTER_COMMENTS, "a view takes none"),
 	engine.Partial(dbselectv1.Capability_CAPABILITY_ALTER_VIEWS, "CREATE OR REPLACE VIEW with the view's algorithm, SQL SECURITY, and check option, its definer becoming the login that replaces it"),
 	engine.Partial(dbselectv1.Capability_CAPABILITY_ALTER_TRIGGERS, "a trigger is replaced by dropping it first, so a statement the server refuses leaves it dropped; its definer becomes the login that makes it again"),

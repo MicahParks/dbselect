@@ -8,6 +8,7 @@ import {
   connect,
   discardPending,
   expectAccessible,
+  lockChain,
   openDialog,
   openSupport,
   openTable,
@@ -235,11 +236,19 @@ for (const colorScheme of ["light", "dark"] as const) {
       await dialog.getByRole("button", { name: "Cancel" }).click();
       await expect(dialog).not.toBeVisible();
 
-      await serverActivity(page);
-      // The view is scanned with refreshing paused, once its sessions are listed, so no row changes under axe.
-      await page.getByRole("button", { name: "Pause auto-refresh" }).click();
-      await expect(page.getByRole("cell").first()).toBeVisible();
-      await expectAccessible(page, "the activity view");
+      // The view is scanned with a lock chain in it, so a waiter's links and a blocker's count are too.
+      const chain = await lockChain();
+      try {
+        await serverActivity(page);
+        await expect(
+          page.getByRole("button", { name: `Show session ${chain.waiter}` }),
+        ).toBeVisible();
+        // Refreshing is paused so no row changes under axe.
+        await page.getByRole("button", { name: "Pause auto-refresh" }).click();
+        await expectAccessible(page, "the activity view");
+      } finally {
+        await chain.release();
+      }
     });
   });
 }

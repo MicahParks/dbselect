@@ -176,6 +176,18 @@ The list is read again every 5 seconds: **Pause auto-refresh** holds it still, a
 
 Each database's page says where its list comes from and what a login needs to see and stop other sessions.
 
+### Find what blocks a session
+
+A session waiting for a lock names the sessions that hold it, so you can find the one to stop.
+
+1. Find **Waiting for** and an id under the waiting session's state.
+2. Select the id. That session's row comes into view, marked for a few seconds.
+3. Select **Terminate** on it to end the session and roll back its transaction.
+
+A session others wait on says **Blocking** and how many wait behind it. One that blocks others and waits for none is listed first, with its waiters under it.
+
+**Active only** keeps such a session listed, though it's often idle in a transaction. [Capabilities](/docs/capabilities) shows which databases list lock waits.
+
 ## Go back to an earlier query
 
 **History** lists the statements run on this database, newest first, so you can run one again.

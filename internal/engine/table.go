@@ -82,6 +82,7 @@ var Features = []Feature{
 	{ID: "er_diagram", Group: "Structure", Label: "An ER diagram of a schema", Capability: dbselectv1.Capability_CAPABILITY_ER_DIAGRAM},
 	{ID: "schema_compare", Group: "Structure", Label: "Compare two schemas and apply the difference", Capability: dbselectv1.Capability_CAPABILITY_SCHEMA_COMPARE},
 	{ID: "activity", Group: "Server", Label: "Server activity", Capability: dbselectv1.Capability_CAPABILITY_ACTIVITY},
+	{ID: "lock_waits", Group: "Server", Label: "Which session blocks which", Capability: dbselectv1.Capability_CAPABILITY_LOCK_WAITS},
 	{ID: "cancel_query", Group: "Server", Label: "Cancel another session's statement", Capability: dbselectv1.Capability_CAPABILITY_CANCEL_QUERY},
 	{ID: "terminate_session", Group: "Server", Label: "End another session", Capability: dbselectv1.Capability_CAPABILITY_TERMINATE_SESSION},
 	{ID: "ai_client", Group: "AI", Label: "AI clients over MCP: structure, SQL, and charts", Core: true},

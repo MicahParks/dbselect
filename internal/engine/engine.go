@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"regexp"
+	"slices"
 	"strconv"
 	"time"
 
@@ -448,6 +449,23 @@ type Activity struct {
 	// ReadTime is when they were read, on the clock their times are on: the server's, or this machine's where the
 	// engine reckons them from the seconds the server reports. Zero where the engine reads none.
 	ReadTime time.Time
+}
+
+// LockWaitLister is an ActivityLister whose sessions name the ones they wait on for a lock:
+// BackendActivity.blocked_by.
+type LockWaitLister interface{ ListsLockWaits() }
+
+// Holders are the sessions a lock wait names as BackendActivity.blocked_by lists them: each once, the lowest
+// first, and neither the waiter itself nor zero, which is no session.
+func Holders(waiter int64, ids []int64) []int64 {
+	var out []int64
+	for _, id := range ids {
+		if id != 0 && id != waiter {
+			out = append(out, id)
+		}
+	}
+	slices.Sort(out)
+	return slices.Compact(out)
 }
 
 // SessionTerminator ends another session, which rolls back its transaction.

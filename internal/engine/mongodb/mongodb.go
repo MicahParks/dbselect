@@ -138,6 +138,7 @@ var support = []engine.Support{
 	engine.None(dbselectv1.Capability_CAPABILITY_READ_ONLY_SESSION, "MongoDB has no read-only session: a login's roles decide what it writes"),
 	engine.Full(dbselectv1.Capability_CAPABILITY_CANCEL_QUERY, "killOp"),
 	engine.None(dbselectv1.Capability_CAPABILITY_TERMINATE_SESSION, "MongoDB ends no other client's connection"),
+	engine.None(dbselectv1.Capability_CAPABILITY_LOCK_WAITS, "$currentOp says an operation waits for a lock, not which operation holds it"),
 	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_ER_DIAGRAM, noKeys),
 	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_SCHEMA_COMPARE, "a collection has no columns to compare"),
 	engine.Full(dbselectv1.Capability_CAPABILITY_DUMP_RESTORE, ""),

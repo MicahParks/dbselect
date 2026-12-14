@@ -128,6 +128,8 @@ An unfiltered table above **Exact count threshold** shows the row count `sys.par
 
 There's no **Cancel**: SQL Server can't stop another session's statement and leave the session connected.
 
+A session waiting for a lock names the session it waits behind, from `sys.dm_exec_requests` ([SQL editor](/docs/sql-editor#find-what-blocks-a-session)). SQL Server names one session for each waiter, even if several hold the lock.
+
 **Switch database**, in the connection menu, opens another database on the server with the same login. It lists every database on the server, and opens one that's online and that the login can access.
 
 ## AI clients

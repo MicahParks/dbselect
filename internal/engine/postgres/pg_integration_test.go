@@ -1355,6 +1355,22 @@ func testActivityAndDatabases(t *testing.T, url string) {
 	}
 }
 
+func TestLockWaits(t *testing.T) { eachServer(t, testLockWaits) }
+
+func testLockWaits(t *testing.T, url string) {
+	db := testDB(t, url)
+	enginetest.LockWaits(t, enginetest.Chain{
+		DB:     db.wrap(),
+		Make:   []string{"CREATE TABLE pgtest.lock_chain (id integer PRIMARY KEY, n integer NOT NULL)", "INSERT INTO pgtest.lock_chain VALUES (1, 0)"},
+		Drop:   []string{"DROP TABLE IF EXISTS pgtest.lock_chain"},
+		Begin:  "BEGIN",
+		ID:     "SELECT pg_catalog.pg_backend_pid()",
+		Update: "UPDATE pgtest.lock_chain SET n = n + 1 WHERE id = 1",
+		Alter:  []string{"ALTER TABLE pgtest.lock_chain ADD COLUMN extra integer"},
+		Every:  true,
+	})
+}
+
 func TestCascadeWalk(t *testing.T) {
 	eachServer(t, func(t *testing.T, url string) { enginetest.Cascade(t, enginetest.Cascades{DB: testDB(t, url).wrap()}) })
 }

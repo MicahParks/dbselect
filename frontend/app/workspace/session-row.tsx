@@ -2,9 +2,10 @@ import "@awesome.me/webawesome-pro/dist/components/button/button.js";
 import { faBan } from "@fortawesome/sharp-solid-svg-icons/faBan";
 import { faPowerOff } from "@fortawesome/sharp-solid-svg-icons/faPowerOff";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { Fragment, useEffect, useRef } from "react";
 
-import { formatDuration } from "~/lib/text";
-import { inTransaction, type Session } from "./activity";
+import { countOf, formatDuration } from "~/lib/text";
+import { inTransaction, type Chain, type Session } from "./activity";
 
 function stateChip(s: Session): string {
   if (s.state === "active") return "chip chip-brand";
@@ -12,29 +13,54 @@ function stateChip(s: Session): string {
   return "chip";
 }
 
-/** SessionRow is one session: what it is doing, for how long, who it is, its statement, and the ways to stop it. */
+/**
+ * SessionRow is one session: what it is doing, for how long, who it is, its statement, and the ways to stop it.
+ * Where the server lists lock waits, a waiter names the sessions it waits for, each a way to that session's row,
+ * and a holder how many wait behind it.
+ */
 export function SessionRow({
   session: s,
+  chain,
+  marked,
   cancels,
   terminates,
   onAsk,
   onView,
+  onShow,
 }: {
   session: Session;
+  /** chain is the session's place among the lock waits, where it has one. */
+  chain?: Chain;
+  /** marked is when a waiter's link last asked for this row, 0 while it is not marked: it comes into view. */
+  marked: number;
   cancels: boolean;
   terminates: boolean;
   onAsk: (session: Session, terminate: boolean) => void;
   onView: () => void;
+  onShow: (holder: Session) => void;
 }) {
+  const row = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (marked === 0) return;
+    row.current?.scrollIntoView({ block: "nearest" });
+    row.current?.focus({ preventScroll: true });
+  }, [marked]);
   const stoppable = s.state !== "" && s.client;
   const running = s.state === "active";
+  // A root blocker holds what others wait for and waits for nothing: ending it is what frees them.
+  const rootBlocker = chain !== undefined && chain.blocking > 0 && chain.holders.length === 0;
+  const loud = running || rootBlocker;
   const who = [s.user, s.database].filter(Boolean).join(" @ ");
   const from = [s.application, s.address].filter(Boolean).join(" · ");
+  const blocking = chain?.blocking ?? 0;
   return (
     <div
+      ref={row}
       role="row"
       className="session"
+      tabIndex={-1}
       data-state={s.state === "active" ? "active" : s.state === "" ? "none" : "other"}
+      data-marked={marked === 0 ? undefined : true}
     >
       <div role="cell" className="session-cell session-state">
         {s.state !== "" && (
@@ -43,7 +69,45 @@ export function SessionRow({
             {s.state}
           </span>
         )}
-        {s.wait !== "" && <span className="session-wait truncate">{s.wait}</span>}
+        {(s.wait !== "" || s.blockedBy.length > 0 || blocking > 0) && (
+          <div className="session-wait">
+            {s.wait !== "" && <span className="truncate">{s.wait}</span>}
+            {s.blockedBy.length > 0 && (
+              <span className="session-waits-for">
+                Waiting for{" "}
+                {s.blockedBy.map((pid, i) => {
+                  const holder = chain?.holders.find((h) => h.pid === pid);
+                  return (
+                    <Fragment key={String(pid)}>
+                      {i > 0 && ", "}
+                      {holder ? (
+                        <button
+                          type="button"
+                          className="session-holder mono"
+                          aria-label={`Show session ${holder.name}`}
+                          title={`Show session ${holder.name}`}
+                          onClick={() => onShow(holder)}
+                        >
+                          {String(pid)}
+                        </button>
+                      ) : (
+                        <span className="mono">{String(pid)}</span>
+                      )}
+                    </Fragment>
+                  );
+                })}
+              </span>
+            )}
+            {blocking > 0 && (
+              <span
+                className="chip chip-danger"
+                title={`${countOf(blocking, "session")} ${blocking === 1 ? "waits" : "wait"} behind this one`}
+              >
+                Blocking {blocking}
+              </span>
+            )}
+          </div>
+        )}
       </div>
       <div role="cell" className="session-cell session-ran mono">
         {s.ran === null ? "" : formatDuration(s.ran)}
@@ -95,8 +159,8 @@ export function SessionRow({
         {stoppable && terminates && (
           <wa-button
             size="s"
-            appearance={running ? "outlined" : "plain"}
-            variant={running ? "danger" : "neutral"}
+            appearance={loud ? "outlined" : "plain"}
+            variant={loud ? "danger" : "neutral"}
             onClick={() => onAsk(s, true)}
           >
             <span slot="start">

@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { connect as dial } from "node:net";
 
@@ -48,6 +49,48 @@ export async function postgres(...statements: string[]): Promise<Record<string, 
   } finally {
     await client.end();
   }
+}
+
+/**
+ * lockChain makes a lock chain on the compose PostgreSQL, on a table in a schema of its own: one session updates
+ * a row in a transaction it leaves open, a second's update of the row waits for it, and a third's ALTER TABLE
+ * waits behind both. It answers each one's backend pid, and release, which ends all three and drops the schema.
+ */
+export async function lockChain() {
+  const schema = `e2e_locks_${randomBytes(4).toString("hex")}`;
+  const table = `${schema}.held`;
+  await postgres(
+    `CREATE SCHEMA ${schema}`,
+    `CREATE TABLE ${table} (id integer PRIMARY KEY, n integer NOT NULL)`,
+    `INSERT INTO ${table} VALUES (1, 0)`,
+  );
+  const session = async () => {
+    const client = new pg.Client({ connectionString: databaseURL });
+    // A session the test ends from the activity view loses its connection, which is no failure of the test.
+    client.on("error", () => {});
+    await client.connect();
+    const backend = await client.query<{ pid: number }>("SELECT pg_backend_pid() AS pid");
+    return { client, pid: backend.rows[0]!.pid };
+  };
+  const [holder, waiter, changer] = [await session(), await session(), await session()];
+  await holder.client.query(`BEGIN; UPDATE ${table} SET n = n + 1 WHERE id = 1`);
+  const waits = [waiter.client.query(`UPDATE ${table} SET n = n + 1 WHERE id = 1`).catch(() => {})];
+  // The schema change is behind both once the update waits: asked for first, it would hold the update back.
+  await expect
+    .poll(async () => (await postgres(`SELECT pg_blocking_pids(${waiter.pid}) AS pids`))[0]?.pids)
+    .toEqual([holder.pid]);
+  waits.push(changer.client.query(`ALTER TABLE ${table} ADD COLUMN extra integer`).catch(() => {}));
+  return {
+    holder: holder.pid,
+    waiter: waiter.pid,
+    changer: changer.pid,
+    release: async () => {
+      await holder.client.query("ROLLBACK").catch(() => {});
+      await Promise.all(waits);
+      await Promise.all([holder, waiter, changer].map((s) => s.client.end().catch(() => {})));
+      await postgres(`DROP SCHEMA IF EXISTS ${schema} CASCADE`);
+    },
+  };
 }
 
 /**

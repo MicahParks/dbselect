@@ -82,6 +82,7 @@ var support = []engine.Support{
 	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_ACTIVITY, "a file has no server"),
 	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_CANCEL_QUERY, "a file has no server"),
 	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_TERMINATE_SESSION, "a file has no server"),
+	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_LOCK_WAITS, "a file has no server"),
 	engine.Full(dbselectv1.Capability_CAPABILITY_CASCADE_DELETE, ""),
 	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_OTHER_DATABASES, "a file is one database"),
 	engine.Full(dbselectv1.Capability_CAPABILITY_ALTER_COLUMN, rebuilt),

@@ -116,6 +116,7 @@ var support = []engine.Support{
 	engine.None(dbselectv1.Capability_CAPABILITY_READ_ONLY_SESSION, noSession+": sign in with an access key whose IAM policy cannot write"),
 	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_CANCEL_QUERY, noSession),
 	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_TERMINATE_SESSION, noSession),
+	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_LOCK_WAITS, noSession),
 	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_ALTER_COMMENTS, "DynamoDB keeps no comment on a table or an attribute"),
 	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_ALTER_VIEWS, "DynamoDB has no views"),
 	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_ALTER_TRIGGERS, "DynamoDB has no triggers: a stream reaches a Lambda function outside the database"),

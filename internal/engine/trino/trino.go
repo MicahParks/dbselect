@@ -154,6 +154,7 @@ var support = []engine.Support{
 	engine.Partial(dbselectv1.Capability_CAPABILITY_READ_ONLY_SESSION, "each statement in a read-only transaction of its own, which the session cannot leave; DROP CATALOG passes, as for an AI client"),
 	engine.Full(dbselectv1.Capability_CAPABILITY_CANCEL_QUERY, "system.runtime.kill_query, another user's where the server's access control allows"),
 	engine.None(dbselectv1.Capability_CAPABILITY_TERMINATE_SESSION, "Trino holds no connection to end: killing a query stops it"),
+	engine.None(dbselectv1.Capability_CAPABILITY_LOCK_WAITS, "system.runtime.queries does not say what a query waits for"),
 	engine.TierTwo(dbselectv1.Capability_CAPABILITY_ALTER_COMMENTS),
 	engine.TierTwo(dbselectv1.Capability_CAPABILITY_ALTER_VIEWS),
 	engine.TierTwo(dbselectv1.Capability_CAPABILITY_ALTER_TRIGGERS),

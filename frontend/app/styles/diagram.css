@@ -370,6 +370,8 @@
  * 9rem and the statement at 14rem it was 24px wider than that pane, and scrolled sideways.
  */
 .sessions {
+  --sessions-head-height: 2.25rem;
+
   display: grid;
   grid-template-columns:
     minmax(8rem, max-content) max-content max-content minmax(7rem, 16rem)
@@ -399,6 +401,8 @@
 
 .sessions-body .session {
   border-bottom: var(--db-rule);
+  /* A row brought into view stops under the head, which stays at the top, not behind it. */
+  scroll-margin-top: var(--sessions-head-height);
   animation: db-fade var(--wa-transition-normal) linear both;
   transition: background-color var(--wa-transition-fast);
 }
@@ -427,7 +431,7 @@
 
 .sessions-head .session-cell {
   padding-block: var(--wa-space-2xs);
-  min-height: 2.25rem;
+  min-height: var(--sessions-head-height);
   box-sizing: border-box;
 }
 
@@ -451,6 +455,43 @@
   max-width: 100%;
   color: var(--wa-color-text-quiet);
   font-size: var(--wa-font-size-xs);
+}
+
+/* Under a state: what the session waits on, the sessions it waits for, and how many wait for it, a line each. */
+.session-wait {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--wa-space-3xs);
+}
+
+.session-wait > .truncate {
+  max-width: 100%;
+}
+
+.session-waits-for {
+  color: var(--wa-color-text-normal);
+  overflow-wrap: anywhere;
+}
+
+/* A session waited for, by its id: the way to its row. */
+.session-holder {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--wa-color-text-link);
+  font-size: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* The row a waiter's link asked for: flashed as it comes into view, and framed while it is marked. */
+.sessions-body .session[data-marked] {
+  outline: var(--wa-border-width-s) solid var(--db-color-highlight-mark);
+  outline-offset: calc(-1 * var(--wa-border-width-s));
+  animation:
+    db-fade var(--wa-transition-normal) linear both,
+    db-flash calc(4 * var(--wa-transition-slow)) var(--wa-transition-easing) both;
 }
 
 .session-ran {
@@ -612,6 +653,7 @@
     padding: var(--wa-space-s);
     border: var(--db-frame);
     background-color: var(--wa-color-surface-default);
+    scroll-margin-block: var(--wa-space-s);
   }
 
   .sessions-body .session:hover {
@@ -657,6 +699,9 @@
 
   .session-state > .chip + .session-wait {
     grid-column: 1 / -1;
+    flex-flow: row wrap;
+    align-items: center;
+    gap: var(--wa-space-2xs) var(--wa-space-s);
   }
 
   /* The time keeps its width, which is its column's least: a long state or id never runs under it. */

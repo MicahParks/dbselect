@@ -128,6 +128,7 @@ var support = []engine.Support{
 	engine.None(dbselectv1.Capability_CAPABILITY_READ_ONLY_SESSION, "Firebird holds a transaction read-only, never a session"),
 	engine.Full(dbselectv1.Capability_CAPABILITY_CANCEL_QUERY, ""),
 	engine.Full(dbselectv1.Capability_CAPABILITY_TERMINATE_SESSION, ""),
+	engine.None(dbselectv1.Capability_CAPABILITY_LOCK_WAITS, "Firebird's monitoring tables do not say which attachment a waiting one waits for"),
 	engine.TierTwo(dbselectv1.Capability_CAPABILITY_ALTER_COMMENTS),
 	engine.TierTwo(dbselectv1.Capability_CAPABILITY_ALTER_VIEWS),
 	engine.TierTwo(dbselectv1.Capability_CAPABILITY_ALTER_TRIGGERS),

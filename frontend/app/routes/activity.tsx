@@ -28,12 +28,14 @@ import { can } from "~/lib/engine";
 import { typed } from "~/lib/events";
 import { countOf, formatCount } from "~/lib/text";
 import {
+  chainsOf,
   compareSessions,
   inTransaction,
   QUERY_COLUMN,
   sessionOf,
   VIEWER_COLUMNS,
   viewerRow,
+  type Chain,
   type Session,
   type Signal,
   type Sort,
@@ -47,6 +49,9 @@ import { SignalDialog } from "~/workspace/signal-dialog";
 const SHOWN = 300;
 
 const REFRESH = 5000;
+
+/** MARKED is how long a row a waiter's link brought into view stays marked. */
+const MARKED = 4000;
 
 export default function ActivityTab() {
   const { connection, store } = useWorkspace();
@@ -62,6 +67,7 @@ export default function ActivityTab() {
   const [asked, setAsked] = useState<Signal | null>(null);
   const [viewer, setViewer] = useState<ViewerCell | null>(null);
   const [byHand, setByHand] = useState(false);
+  const [marked, setMarked] = useState<{ key: string; at: number } | null>(null);
   const activity = useQuery({
     queryKey: ["activity", connection.id],
     queryFn: () => client.listActivity({ connectionId: connection.id }),
@@ -105,24 +111,46 @@ export default function ActivityTab() {
     const readAt = data?.readTime ? timestampDate(data.readTime).getTime() : dataUpdatedAt;
     return (data?.backends ?? []).map((b) => sessionOf(b, readAt));
   }, [data, dataUpdatedAt]);
+  // The lock waits, on an engine that lists them: which session waits for which.
+  const waits = can(connection, Capability.LOCK_WAITS);
+  const chains = useMemo(
+    () => (waits ? chainsOf(sessions) : new Map<string, Chain>()),
+    [waits, sessions],
+  );
   const active = sessions.filter((s) => s.state === "active" && s.client).length;
   const holding = sessions.filter(inTransaction).length;
+  const blocked = waits ? sessions.filter((s) => s.blockedBy.length > 0).length : 0;
   const found = useMemo(() => {
     const words = needle.trim().toLowerCase();
-    return sessions
-      .filter((s) => !activeOnly || s.state === "active")
-      .filter(
-        (s) =>
-          words === "" ||
-          [s.name, s.database, s.user, s.application, s.address, s.kind, s.state, s.wait, s.query]
-            .join("\n")
-            .toLowerCase()
-            .includes(words),
-      )
-      .sort((a, b) => compareSessions(a, b, sort));
-  }, [sessions, activeOnly, needle, sort]);
+    return (
+      sessions
+        // A session others wait for is kept beside them, running or not: it is what they wait on.
+        .filter((s) => !activeOnly || s.state === "active" || chains.has(s.key))
+        .filter(
+          (s) =>
+            words === "" ||
+            [s.name, s.database, s.user, s.application, s.address, s.kind, s.state, s.wait, s.query]
+              .join("\n")
+              .toLowerCase()
+              .includes(words),
+        )
+        .sort((a, b) => compareSessions(a, b, sort, chains))
+    );
+  }, [sessions, activeOnly, needle, sort, chains]);
   const shown = all ? found : found.slice(0, SHOWN);
   const rows = useMemo(() => shown.map(viewerRow), [shown]);
+  // A holder the filter or the first 300 leave out is brought back before its row is marked.
+  const show = (holder: Session) => {
+    const at = found.findIndex((s) => s.key === holder.key);
+    if (at === -1) setNeedle("");
+    if (at === -1 || at >= SHOWN) setAll(true);
+    setMarked({ key: holder.key, at: Date.now() });
+  };
+  useEffect(() => {
+    if (!marked) return;
+    const fade = setTimeout(() => setMarked(null), MARKED);
+    return () => clearTimeout(fade);
+  }, [marked]);
 
   useCommands((): Command[] => [
     {
@@ -240,6 +268,14 @@ export default function ActivityTab() {
             {formatCount(holding)} in transaction
           </span>
         )}
+        {blocked > 0 && (
+          <span
+            className="chip chip-danger"
+            title="Sessions waiting for a lock another session holds"
+          >
+            {formatCount(blocked)} blocked
+          </span>
+        )}
         {!auto && <span className="chip chip-highlight">paused</span>}
         <div className="pane-facts">
           {data && <span>{countOf(sessions.length, "session")}</span>}
@@ -336,9 +372,12 @@ export default function ActivityTab() {
                   <SessionRow
                     key={s.key}
                     session={s}
+                    chain={chains.get(s.key)}
+                    marked={marked?.key === s.key ? marked.at : 0}
                     cancels={cancels}
                     terminates={terminates}
                     onAsk={ask}
+                    onShow={show}
                     onView={() =>
                       setViewer({ columns: VIEWER_COLUMNS, rows, rowIndex: i, col: QUERY_COLUMN })
                     }

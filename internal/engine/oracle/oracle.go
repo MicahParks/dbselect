@@ -130,6 +130,7 @@ var support = []engine.Support{
 	engine.Partial(dbselectv1.Capability_CAPABILITY_READ_ONLY_SESSION, "READ_ONLY, since 21c, a default the session can turn off; 18c refuses it"),
 	engine.Full(dbselectv1.Capability_CAPABILITY_CANCEL_QUERY, "ALTER SYSTEM CANCEL SQL, which needs ALTER SYSTEM"),
 	engine.Full(dbselectv1.Capability_CAPABILITY_TERMINATE_SESSION, "ALTER SYSTEM KILL SESSION, which needs ALTER SYSTEM"),
+	engine.Full(dbselectv1.Capability_CAPABILITY_LOCK_WAITS, "V$SESSION's BLOCKING_SESSION"),
 	engine.Full(dbselectv1.Capability_CAPABILITY_ALTER_COMMENTS, ""),
 	engine.Partial(dbselectv1.Capability_CAPABILITY_ALTER_VIEWS, "a view's, by CREATE OR REPLACE VIEW, which keeps its columns' names; a materialized view's query stays, since replacing it drops it"),
 	engine.Partial(dbselectv1.Capability_CAPABILITY_ALTER_TRIGGERS, "a trigger is replaced by dropping it first, and one that does not compile is dropped, so a statement Oracle refuses leaves it dropped"),

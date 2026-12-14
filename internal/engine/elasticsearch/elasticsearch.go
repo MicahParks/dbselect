@@ -141,6 +141,7 @@ func support(e dbselectv1.Engine) []engine.Support {
 		session,
 		engine.Full(dbselectv1.Capability_CAPABILITY_CANCEL_QUERY, ""),
 		engine.NotApplicable(dbselectv1.Capability_CAPABILITY_TERMINATE_SESSION, "a REST client keeps no session: each request is one of its own"),
+		engine.NotApplicable(dbselectv1.Capability_CAPABILITY_LOCK_WAITS, "a search takes no lock another waits for"),
 		engine.NotApplicable(dbselectv1.Capability_CAPABILITY_ER_DIAGRAM, noKeys),
 		engine.NotApplicable(dbselectv1.Capability_CAPABILITY_SCHEMA_COMPARE, "an index has no columns to change"),
 		engine.NoDumpTool(),

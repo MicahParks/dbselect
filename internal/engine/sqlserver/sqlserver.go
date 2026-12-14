@@ -124,6 +124,7 @@ var support = []engine.Support{
 	engine.None(dbselectv1.Capability_CAPABILITY_READ_ONLY_SESSION, noReadOnly),
 	engine.None(dbselectv1.Capability_CAPABILITY_CANCEL_QUERY, "SQL Server ends a session with KILL, and cannot cancel its statement alone"),
 	engine.Full(dbselectv1.Capability_CAPABILITY_TERMINATE_SESSION, ""),
+	engine.Full(dbselectv1.Capability_CAPABILITY_LOCK_WAITS, "the session a request waits behind, from sys.dm_exec_requests"),
 	engine.Full(dbselectv1.Capability_CAPABILITY_ALTER_COMMENTS, "the MS_Description extended property, which SQL Server's tools show as the comment"),
 	engine.Partial(dbselectv1.Capability_CAPABILITY_ALTER_VIEWS, "ALTER VIEW, which drops an indexed view's indexes"),
 	engine.Full(dbselectv1.Capability_CAPABILITY_ALTER_TRIGGERS, ""),

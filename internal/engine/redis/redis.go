@@ -126,6 +126,7 @@ var support = []engine.Support{
 	engine.None(dbselectv1.Capability_CAPABILITY_READ_ONLY_SESSION, noSession),
 	engine.None(dbselectv1.Capability_CAPABILITY_CANCEL_QUERY, "Redis stops no client's command but a script's"),
 	engine.Full(dbselectv1.Capability_CAPABILITY_TERMINATE_SESSION, "CLIENT KILL ID"),
+	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_LOCK_WAITS, "a client waits on no other's lock: the server runs one command at a time"),
 	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_ER_DIAGRAM, noKeys),
 	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_SCHEMA_COMPARE, "Redis has no columns to compare"),
 	engine.NoDumpTool(),

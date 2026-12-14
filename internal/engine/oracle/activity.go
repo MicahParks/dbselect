@@ -17,12 +17,14 @@ import (
 
 // activitySQL is every session the login may see in V$SESSION, with its statement's text from V$SQL. A DATE is
 // the server's local time: FROM_TZ gives it the server's offset, so it is an instant. LAST_CALL_ET is the seconds
-// since the session's state changed, which for an active one is its call's start.
+// since the session's state changed, which for an active one is its call's start. BLOCKING_SESSION is a SID of
+// BLOCKING_INSTANCE, and V$SESSION lists this instance's sessions alone, so another instance's is left out.
 const activitySQL = `
 SELECT s.sid, s.serial#, NVL((SELECT c.name FROM v$containers c WHERE c.con_id = s.con_id), SYS_CONTEXT('USERENV', 'CON_NAME')),
        s.username, s.program, s.machine, s.type, s.status, s.event, s.wait_class,
        (SELECT q.sql_text FROM v$sql q WHERE q.sql_id = s.sql_id AND q.child_number = s.sql_child_number),
-       FROM_TZ(CAST(s.logon_time AS TIMESTAMP), TO_CHAR(SYSTIMESTAMP, 'TZH:TZM')), s.last_call_et, CASE WHEN s.taddr IS NOT NULL THEN 1 ELSE 0 END
+       FROM_TZ(CAST(s.logon_time AS TIMESTAMP), TO_CHAR(SYSTIMESTAMP, 'TZH:TZM')), s.last_call_et, CASE WHEN s.taddr IS NOT NULL THEN 1 ELSE 0 END,
+       CASE WHEN s.blocking_session_status = 'VALID' AND s.blocking_instance = USERENV('INSTANCE') THEN s.blocking_session ELSE 0 END
 FROM v$session s
 ORDER BY s.sid`
 
@@ -53,13 +55,13 @@ func (d *DB) activity(ctx context.Context) (engine.Activity, error) {
 	now := time.Now()
 	for rows.Next() {
 		var a dbselectv1.BackendActivity
-		var sid, serial, idle int64
+		var sid, serial, idle, blocking int64
 		var inTransaction int
 		var database, sessionType, status string
 		var user, program, machine, event, waitClass, text sql.NullString
 		var logon sql.NullTime
 		err := rows.Scan(&sid, &serial, &database, &user, &program, &machine, &sessionType, &status, &event, &waitClass,
-			&text, &logon, &idle, &inTransaction)
+			&text, &logon, &idle, &inTransaction, &blocking)
 		if err != nil {
 			return engine.Activity{}, fmt.Errorf("failed to scan activity: %w", err)
 		}
@@ -74,6 +76,7 @@ func (d *DB) activity(ctx context.Context) (engine.Activity, error) {
 		a.SetQuery(text.String)
 		a.SetClient(client)
 		a.SetIsSelf(program.String != "" && program.String == d.params.ApplicationName)
+		a.SetBlockedBy(engine.Holders(sid, []int64{blocking}))
 		if logon.Valid {
 			a.SetBackendStartTime(timestamppb.New(logon.Time))
 		}
@@ -127,6 +130,9 @@ func (d *DB) own(ctx context.Context) ([]*dbselectv1.BackendActivity, error) {
 func session(s engine.Session) string {
 	return "'" + strconv.FormatInt(s.PID, 10) + "," + strconv.FormatInt(s.Serial, 10) + "'"
 }
+
+// ListsLockWaits: V$SESSION names the session a waiting one waits for, BLOCKING_SESSION.
+func (*DB) ListsLockWaits() {}
 
 // Terminate ends a session, which needs ALTER SYSTEM. ORA-00031 is a session marked to end once its call returns,
 // which it then does.

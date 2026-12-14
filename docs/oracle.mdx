@@ -173,6 +173,8 @@ A package whose spec or body didn't compile is marked **invalid**, and hovering 
 
 **Cancel** stops a session's statement (`ALTER SYSTEM CANCEL SQL`), and **Terminate** ends the session (`ALTER SYSTEM KILL SESSION`). Both need the `ALTER SYSTEM` privilege.
 
+A session waiting for a lock names the session that blocks it, by its SID, from `V$SESSION` ([SQL editor](/docs/sql-editor#find-what-blocks-a-session)). Oracle names one session for each waiter.
+
 **Switch database** lists the pluggable databases, each opened by its service, to a common user in the root whose `CONTAINER_DATA` includes them. Otherwise only the current database is listed.
 
 ## AI clients

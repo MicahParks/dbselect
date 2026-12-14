@@ -21,7 +21,8 @@ const activitySQL = `
 SELECT CAST(s.session_id AS BIGINT), COALESCE(DB_NAME(s.database_id), ''), COALESCE(s.login_name, ''),
        COALESCE(s.program_name, ''), COALESCE(s.host_name, ''), s.is_user_process, COALESCE(r.status, ''),
        s.status, s.open_transaction_count, COALESCE(r.wait_type, ''), %s,
-       s.login_time, r.start_time, s.last_request_end_time, SYSDATETIME()
+       s.login_time, r.start_time, s.last_request_end_time, SYSDATETIME(),
+       CAST(COALESCE(r.blocking_session_id, 0) AS BIGINT)
 FROM sys.dm_exec_sessions s
 LEFT JOIN sys.dm_exec_requests r ON r.session_id = s.session_id
 %s
@@ -59,8 +60,9 @@ func (d *DB) activity(ctx context.Context, query string) (engine.Activity, error
 		var user bool
 		var loginTime time.Time
 		var started, ended sql.NullTime
+		var blocking int64
 		err := rows.Scan(&id, &database, &login, &program, &host, &user, &request, &status, &openTransactions, &wait,
-			&text, &loginTime, &started, &ended, &read)
+			&text, &loginTime, &started, &ended, &read, &blocking)
 		if err != nil {
 			return engine.Activity{}, fmt.Errorf("failed to scan activity: %w", err)
 		}
@@ -90,6 +92,10 @@ func (d *DB) activity(ctx context.Context, query string) (engine.Activity, error
 		default:
 			a.SetState(status)
 		}
+		// A blocking_session_id below zero is no session: an orphaned distributed transaction, a latch's owner.
+		if blocking > 0 {
+			a.SetBlockedBy(engine.Holders(id, []int64{blocking}))
+		}
 		if ended.Valid && request == "" {
 			a.SetStateChangeTime(timestamppb.New(ended.Time))
 		}
@@ -100,6 +106,9 @@ func (d *DB) activity(ctx context.Context, query string) (engine.Activity, error
 	}
 	return engine.Activity{Backends: out, ReadTime: read}, nil
 }
+
+// ListsLockWaits: a request names the session it waits behind, blocking_session_id.
+func (*DB) ListsLockWaits() {}
 
 // Terminate ends a session with KILL, which needs ALTER ANY CONNECTION. SQL Server cannot cancel a session's
 // statement and leave it connected.

@@ -45,6 +45,7 @@ var cockroachSupport = []engine.Support{
 	engine.Full(dbselectv1.Capability_CAPABILITY_ACTIVITY, ""),
 	engine.Full(dbselectv1.Capability_CAPABILITY_CANCEL_QUERY, ""),
 	engine.Full(dbselectv1.Capability_CAPABILITY_TERMINATE_SESSION, ""),
+	engine.TierTwo(dbselectv1.Capability_CAPABILITY_LOCK_WAITS),
 	engine.Full(dbselectv1.Capability_CAPABILITY_CASCADE_DELETE, ""),
 	engine.Full(dbselectv1.Capability_CAPABILITY_OTHER_DATABASES, ""),
 	engine.Full(dbselectv1.Capability_CAPABILITY_ALTER_COLUMN, ""),

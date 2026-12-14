@@ -137,6 +137,8 @@ A table's row count is exact while the planner expects fewer rows than **Exact c
 
 Either acts only on a session still in the state the list shows. If its statement ended or its state changed since, dbSelect doesn't touch it, and the view says to refresh.
 
+A session waiting for a lock names the sessions that block it, from `pg_blocking_pids` ([SQL editor](/docs/sql-editor#find-what-blocks-a-session)). You see that for the sessions whose state your login can read: your own role's, or every session's with `pg_read_all_stats`.
+
 What you can see and end depends on your role's privileges.
 
 **Switch database**, in the connection menu, opens another database on the same server with the same login.

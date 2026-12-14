@@ -95,6 +95,15 @@ A key of bytes, such as a `BINARY(16)` filled by `UUID_TO_BIN(UUID())`, finds it
 
 **Cancel** stops a thread's statement (`KILL QUERY`), and **Terminate** ends its connection (`KILL CONNECTION`). A user without the `PROCESS` privilege sees only their own account's threads.
 
+A thread waiting for a lock names the threads that block it ([SQL editor](/docs/sql-editor#find-what-blocks-a-session)). A login that can't read the tables below sees no lock waits, and the rest of the list is unchanged.
+
+| Database | Lock waits come from                                   | The login needs                  |
+| -------- | ------------------------------------------------------ | -------------------------------- |
+| MySQL    | `performance_schema`, for row locks and metadata locks | `SELECT` on `performance_schema` |
+| MariaDB  | `information_schema.INNODB_LOCK_WAITS`, for row locks  | `PROCESS`                        |
+
+A MariaDB statement waiting for a metadata lock, such as an `ALTER TABLE`, names what blocks it only on a server set up to list those locks. Load the `metadata_lock_info` plugin, or turn on the performance schema with its `wait/lock/metadata/sql/mdl` instrument.
+
 There's no **Switch database**, since every database on the server is already a schema in the sidebar, and you can query across them.
 
 ## AI clients

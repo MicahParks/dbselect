@@ -205,6 +205,12 @@
       "core": false
     },
     {
+      "id": "lock_waits",
+      "group": "Server",
+      "label": "Which session blocks which",
+      "core": false
+    },
+    {
       "id": "cancel_query",
       "group": "Server",
       "label": "Cancel another session's statement",
@@ -484,6 +490,10 @@
         "level": "partial",
         "note": "the rows wait in a temporary table until Commit moves them in one INSERT … SELECT, which ClickHouse may apply in part if it fails"
       },
+      "lock_waits": {
+        "level": "none",
+        "note": "system.processes does not say what a query waits for"
+      },
       "other_databases": {
         "level": "not_applicable",
         "note": "every database is a schema already"
@@ -617,6 +627,10 @@
       },
       "import": {
         "level": "full"
+      },
+      "lock_waits": {
+        "level": "none",
+        "note": "not yet built for this database"
       },
       "other_databases": {
         "level": "full"
@@ -763,6 +777,10 @@
       "import": {
         "level": "none",
         "note": "a DynamoDB transaction holds 100 changes, so no file's rows go in all or none"
+      },
+      "lock_waits": {
+        "level": "not_applicable",
+        "note": "DynamoDB keeps no session: each statement is a request of its own"
       },
       "other_databases": {
         "level": "none",
@@ -915,6 +933,10 @@
         "level": "none",
         "note": "its SQL cannot write: documents are written through the REST API"
       },
+      "lock_waits": {
+        "level": "not_applicable",
+        "note": "a search takes no lock another waits for"
+      },
       "other_databases": {
         "level": "not_applicable",
         "note": "a cluster is one database: every index is a table"
@@ -1053,6 +1075,10 @@
       "import": {
         "level": "full"
       },
+      "lock_waits": {
+        "level": "none",
+        "note": "Firebird's monitoring tables do not say which attachment a waiting one waits for"
+      },
       "other_databases": {
         "level": "none",
         "note": "Firebird lists no database its server holds"
@@ -1185,6 +1211,10 @@
       "import": {
         "level": "partial",
         "note": "a table whose storage engine has no transactions, as MyISAM, keeps the rows before a refused one"
+      },
+      "lock_waits": {
+        "level": "partial",
+        "note": "row lock waits, for a login with PROCESS; a metadata lock's wait only where the server lists those locks, by the metadata_lock_info plugin or the performance schema"
       },
       "other_databases": {
         "level": "not_applicable",
@@ -1330,6 +1360,10 @@
         "level": "partial",
         "note": "inserted as each part arrives, so other clients see it before the end; a refused import deletes the documents it inserted"
       },
+      "lock_waits": {
+        "level": "none",
+        "note": "$currentOp says an operation waits for a lock, not which operation holds it"
+      },
       "other_databases": {
         "level": "full"
       },
@@ -1465,6 +1499,10 @@
       "import": {
         "level": "partial",
         "note": "a table whose storage engine has no transactions, as MyISAM, keeps the rows before a refused one"
+      },
+      "lock_waits": {
+        "level": "full",
+        "note": "row and metadata lock waits from performance_schema, for a login that may read it"
       },
       "other_databases": {
         "level": "not_applicable",
@@ -1611,6 +1649,10 @@
         "level": "none",
         "note": "its SQL cannot write: documents are written through the REST API"
       },
+      "lock_waits": {
+        "level": "not_applicable",
+        "note": "a search takes no lock another waits for"
+      },
       "other_databases": {
         "level": "not_applicable",
         "note": "a cluster is one database: every index is a table"
@@ -1749,6 +1791,10 @@
       "import": {
         "level": "full"
       },
+      "lock_waits": {
+        "level": "full",
+        "note": "V$SESSION's BLOCKING_SESSION"
+      },
       "other_databases": {
         "level": "partial",
         "note": "a common user in the root whose CONTAINER_DATA takes them in sees the pluggable databases, each opened by its service"
@@ -1876,6 +1922,10 @@
       },
       "import": {
         "level": "full"
+      },
+      "lock_waits": {
+        "level": "full",
+        "note": "pg_blocking_pids"
       },
       "other_databases": {
         "level": "full"
@@ -2021,6 +2071,10 @@
         "level": "none",
         "note": "keys are loaded by redis-cli --pipe"
       },
+      "lock_waits": {
+        "level": "not_applicable",
+        "note": "a client waits on no other's lock: the server runs one command at a time"
+      },
       "other_databases": {
         "level": "not_applicable",
         "note": "every logical database is a schema already"
@@ -2161,6 +2215,10 @@
       "import": {
         "level": "full"
       },
+      "lock_waits": {
+        "level": "not_applicable",
+        "note": "a file has no server"
+      },
       "other_databases": {
         "level": "not_applicable",
         "note": "a file is one database"
@@ -2291,6 +2349,10 @@
       },
       "import": {
         "level": "full"
+      },
+      "lock_waits": {
+        "level": "full",
+        "note": "the session a request waits behind, from sys.dm_exec_requests"
       },
       "other_databases": {
         "level": "full"
@@ -2435,6 +2497,10 @@
       "import": {
         "level": "none",
         "note": "most connectors write only outside a transaction, and Trino has no temporary table to hold the rows in"
+      },
+      "lock_waits": {
+        "level": "none",
+        "note": "system.runtime.queries does not say what a query waits for"
       },
       "other_databases": {
         "level": "full",
@@ -2585,6 +2651,10 @@
       "import": {
         "level": "none",
         "note": "keys are loaded by redis-cli --pipe"
+      },
+      "lock_waits": {
+        "level": "not_applicable",
+        "note": "a client waits on no other's lock: the server runs one command at a time"
       },
       "other_databases": {
         "level": "not_applicable",

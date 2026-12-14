@@ -154,6 +154,7 @@ var support = []engine.Support{
 	engine.Full(dbselectv1.Capability_CAPABILITY_READ_ONLY_SESSION, "readonly on every statement, which the session cannot change"),
 	engine.Full(dbselectv1.Capability_CAPABILITY_CANCEL_QUERY, "KILL QUERY, which needs SELECT on system.processes"),
 	engine.None(dbselectv1.Capability_CAPABILITY_TERMINATE_SESSION, "ClickHouse cannot end a connection: KILL QUERY stops its statement"),
+	engine.None(dbselectv1.Capability_CAPABILITY_LOCK_WAITS, "system.processes does not say what a query waits for"),
 	engine.TierTwo(dbselectv1.Capability_CAPABILITY_ALTER_COMMENTS),
 	engine.TierTwo(dbselectv1.Capability_CAPABILITY_ALTER_VIEWS),
 	engine.TierTwo(dbselectv1.Capability_CAPABILITY_ALTER_TRIGGERS),
