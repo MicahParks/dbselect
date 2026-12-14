@@ -42,7 +42,15 @@ func (d *DB) Rows(ctx context.Context, p engine.RowsParams) (*dbselectv1.ResultS
 		return nil, nil, err
 	}
 	args := sqldb.TextArgs(params)
-	query := "SELECT " + selected + " FROM " + rel + where + dialect.OrderBy(p.Sort) + fmt.Sprintf(" LIMIT %d OFFSET %d", p.Limit, p.Offset)
+	count, err := p.Counted(func() (*dbselectv1.RowCount, error) {
+		n, err := d.count(ctx, rel, where, args)
+		return dbselectv1.RowCount_builder{Value: proto.Uint64(n), Exact: proto.Bool(true)}.Build(), err
+	})
+	if err != nil {
+		return nil, nil, err
+	}
+	page := dialect.Page(p, key, count)
+	query := "SELECT " + selected + " FROM " + rel + where + page.OrderBy + fmt.Sprintf(" LIMIT %d OFFSET %d", page.Limit, page.Offset)
 	result, err := d.ReadAll(ctx, d.db, query, args...)
 	if err != nil {
 		return nil, nil, err
@@ -58,11 +66,11 @@ func (d *DB) Rows(ctx context.Context, p engine.RowsParams) (*dbselectv1.ResultS
 			result.GetColumns()[i] = resultColumn(c.GetName(), typeName)
 		}
 	}
-	count, err := d.count(ctx, rel, where, args)
+	count, err = page.Count(result, count, func() (uint64, error) { return d.count(ctx, rel, where, args) })
 	if err != nil {
 		return nil, nil, err
 	}
-	return result, dbselectv1.RowCount_builder{Value: proto.Uint64(count), Exact: proto.Bool(true)}.Build(), nil
+	return result, count, nil
 }
 
 func (d *DB) count(ctx context.Context, rel, where string, args []any) (uint64, error) {

@@ -11,6 +11,7 @@ import {
   insertRoundTrip,
   openDialog,
   openTable,
+  pagerRange,
   pendingBar,
   postgres,
   stageEdit,
@@ -24,6 +25,68 @@ test.beforeEach(async ({ page }) => {
 
 test("browses table rows with paging and a WHERE box", async ({ page }) => {
   await browseCustomers(page, "e2e", "customers");
+});
+
+test("draws the pager's range when its page's rows land, its counts grouped and an estimate marked", async ({
+  page,
+}) => {
+  // The table's 120 rows are counted exactly: each page's count is made an estimate of many on its way back, and
+  // the page is held while the test looks.
+  let held = Promise.resolve();
+  const sent: unknown[] = [];
+  await page.route(/\/dbselect\.v1\.DbSelectService\/GetRows\b/, async (route) => {
+    sent.push(route.request().postDataJSON().total);
+    const response = await route.fetch();
+    const rows = await response.json();
+    await held;
+    await route.fulfill({ response, json: { ...rows, total: { value: "1200000", exact: false } } });
+  });
+  await openTable(page, "e2e", "customers");
+  await expect(page.getByText("customer_001")).toBeVisible();
+  await expect(pagerRange(page)).toHaveText("1–25 of ~1,200,000");
+  const pages = page.getByRole("navigation", { name: "Pages" });
+  await expect(pages.getByRole("button", { name: "48,000", exact: true })).toBeVisible();
+
+  let land = () => {};
+  held = new Promise((resolve) => {
+    land = resolve;
+  });
+  await page.getByRole("button", { name: "Next page" }).click();
+  await expect(pages.getByRole("button", { name: "2", exact: true })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  await expect(page.getByText("Loading rows…")).toBeVisible();
+  await expect(page.getByText("customer_001")).toBeVisible();
+  await expect(pagerRange(page)).toHaveText("1–25 of ~1,200,000");
+  land();
+  await expect(page.getByText("customer_026")).toBeVisible();
+  await expect(pagerRange(page)).toHaveText("26–50 of ~1,200,000");
+
+  await page.getByRole("combobox", { name: "Rows per page" }).click();
+  await page.getByRole("option", { name: "100", exact: true }).click();
+  await expect(pagerRange(page)).toHaveText("1–100 of ~1,200,000");
+  await expect(pages.getByRole("button", { name: "12,000", exact: true })).toBeVisible();
+  // An estimate is no count to read the next page by.
+  expect(sent.filter((total) => total !== undefined)).toEqual([]);
+});
+
+test("reads the next page by the exact count the pager holds, and counts again at a refresh", async ({
+  page,
+}) => {
+  const sent: unknown[] = [];
+  await page.route(/\/dbselect\.v1\.DbSelectService\/GetRows\b/, async (route) => {
+    sent.push(route.request().postDataJSON().total);
+    await route.continue();
+  });
+  await openTable(page, "e2e", "customers");
+  await expect(pagerRange(page)).toHaveText("1–25 of 120");
+  await page.getByRole("button", { name: "Last page" }).click();
+  await expect(pagerRange(page)).toHaveText("101–120 of 120");
+  await expect(page.getByText("customer_120")).toBeVisible();
+  expect(sent).toEqual([undefined, "120"]);
+  await page.getByRole("button", { name: "Refresh rows" }).click();
+  await expect.poll(() => sent).toEqual([undefined, "120", undefined]);
 });
 
 test("inserts into a table without a key, and changes and deletes none of its rows", async ({

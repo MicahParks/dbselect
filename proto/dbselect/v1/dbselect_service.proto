@@ -212,6 +212,9 @@ message GetRowsRequest {
   // page_token is the previous page's next_page_token (AIP-158), offset still this page's own. An engine that pages
   // by token reads from the start and skips offset rows without one, or with one it can no longer read.
   string page_token = 10;
+  // total is the exact row count the page already holds, from a count or a short page; 0 when it holds an
+  // estimate.
+  uint64 total = 11;
 }
 
 message GetRowsResponse {

@@ -77,6 +77,7 @@ import {
   structureRoundTrip,
   toast,
   toastGone,
+  typeOut,
   typeSql,
 } from "./helpers";
 
@@ -760,14 +761,6 @@ for (const engine of redisFamily) {
       await expect(keyRow(page, "note:1")).toHaveCount(0);
     });
   });
-}
-
-/** typeOut replaces what an editor holds with text typed a key at a time, as a hand does: completion opens on it. */
-async function typeOut(page: Page, editor: Locator, text: string) {
-  await editor.click();
-  await page.keyboard.press("ControlOrMeta+a");
-  await page.keyboard.press("Delete");
-  await page.keyboard.type(text);
 }
 
 test.describe("Redis edits and commands", () => {

@@ -67,6 +67,17 @@ interface PageTokens {
   pages: Map<number, string>;
 }
 
+/** HeldCount is an exact count of the rows a browse reads: of names its filters and condition. */
+interface HeldCount {
+  of: string;
+  rows: bigint;
+}
+
+/** countOf names the rows a count is of, which a page's number, size, and order do not change. */
+function countOf(filters: DataGridRequest["filters"], where: string, merged: boolean): string {
+  return JSON.stringify([filters, where, merged]);
+}
+
 /**
  * A pane this wide, in rem, holds the condition box and the rows' actions in one row; a narrower one gives each
  * its own. A short window, a phone on its side, has no row to spare, so there they share one sooner and the
@@ -133,7 +144,14 @@ export function RowsPanel({ relation, active }: { relation: RelationDetails; act
   const lastRequest = useRef<DataGridRequest | null>(null);
   const loaded = useRef<LoadedPage | null>(null);
   const tokens = useRef<PageTokens>({ browse: "", pages: new Map() });
+  // held goes with each page once the count is exact, so the server counts nothing again and reads a page near
+  // the end from the end. Reading the rows again lets it go.
+  const held = useRef<HeldCount | null>(null);
   const redraw = useRef(false);
+  const counted = useMemo(
+    () => total && { rows: Number(total.value), estimated: !total.exact },
+    [total],
+  );
   const settings = useSettings().data?.settings;
   const pageSize = settings?.defaultPageSize ?? 25;
   const sizes = useMemo(
@@ -193,6 +211,7 @@ export function RowsPanel({ relation, active }: { relation: RelationDetails; act
           if (tokens.current.browse !== browse) {
             tokens.current = { browse, pages: new Map() };
           }
+          const counts = countOf(req.filters, applied.current, merged.current);
           const resp = await client.getRows(
             {
               connectionId: connection.id,
@@ -205,9 +224,11 @@ export function RowsPanel({ relation, active }: { relation: RelationDetails; act
               where: applied.current,
               merged: merged.current,
               pageToken: tokens.current.pages.get(req.page) ?? "",
+              total: held.current?.of === counts ? held.current.rows : undefined,
             },
             { signal: req.signal },
           );
+          held.current = resp.total?.exact ? { of: counts, rows: resp.total.value } : null;
           if (tokens.current.browse === browse && resp.nextPageToken) {
             tokens.current.pages.set(req.page + 1, resp.nextPageToken);
           }
@@ -236,6 +257,7 @@ export function RowsPanel({ relation, active }: { relation: RelationDetails; act
 
   const read = () => {
     loaded.current = null;
+    held.current = null;
     grid.current?.grid()?.reload();
   };
 
@@ -254,22 +276,23 @@ export function RowsPanel({ relation, active }: { relation: RelationDetails; act
 
   const exact = useMutation({
     mutationFn: async () => {
-      const req = lastRequest.current;
+      const filters = lastRequest.current?.filters ?? [];
+      const of = countOf(filters, applied.current, merged.current);
       const resp = await client.countRows({
         connectionId: connection.id,
         schema,
         name,
-        filters: req ? columnFilters(req.filters, columnsInfo) : [],
+        filters: columnFilters(filters, columnsInfo),
         where: applied.current,
         merged: merged.current,
       });
-      return resp.count;
+      return { of, rows: resp.count };
     },
     onSuccess: (count) => {
-      setTotal({ value: count, exact: true } as RowCount);
-      const g = grid.current?.grid();
-      if (g) {
-        g.total = Number(count);
+      held.current = count;
+      setTotal({ value: count.rows, exact: true } as RowCount);
+      if (loaded.current) {
+        loaded.current.total = Number(count.rows);
       }
     },
     onError: (err) => notify(`The rows could not be counted: ${errorMessage(err)}`, "danger", 6000),
@@ -708,6 +731,7 @@ export function RowsPanel({ relation, active }: { relation: RelationDetails; act
         paginate
         pageSize={pageSize}
         pageSizeOptions={sizes}
+        total={counted}
         selectable
         empty={empty}
         failure={

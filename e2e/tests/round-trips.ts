@@ -2,7 +2,7 @@
 // PostgreSQL and engines.spec.ts on every engine, and the steps they are made of. helpers.ts re-exports them.
 import { expect, type Locator, type Page } from "@playwright/test";
 
-import { openTable, pendingBar, structureBar, structureMenu, toast } from "./screens";
+import { openTable, pagerRange, pendingBar, structureBar, structureMenu, toast } from "./screens";
 
 /** stageEdit gives the cell that shows text a new value, which waits as a pending change. */
 export async function stageEdit(page: Page, text: string, value: string) {
@@ -363,9 +363,9 @@ export async function structureRoundTrip(
 }
 
 /**
- * browseCustomers opens the seeded table of 120 customers, pages it, and filters it with the WHERE box by where,
- * the engine's spelling of id > 118. sorts pages it sorted by name, for an engine whose rows have no order of
- * their own from page to page.
+ * browseCustomers opens the seeded table of 120 customers, pages it to its end, the pager saying the rows each
+ * page holds, and filters it with the WHERE box by where, the engine's spelling of id > 118. sorts pages it sorted
+ * by name, for an engine whose rows have no order of their own from page to page.
  */
 export async function browseCustomers(
   page: Page,
@@ -382,9 +382,16 @@ export async function browseCustomers(
   await expect(page.getByText("customer_001")).toBeVisible();
   // A cell's, not the NULL of the definition the Structure tab keeps drawn.
   await expect(page.getByRole("gridcell", { name: "NULL", exact: true }).first()).toBeVisible();
+  await expect(pagerRange(page)).toHaveText("1–25 of 120");
 
   await page.getByRole("button", { name: "Next page" }).click();
   await expect(page.getByText("customer_026")).toBeVisible();
+  await expect(pagerRange(page)).toHaveText("26–50 of 120");
+
+  await page.getByRole("button", { name: "Last page" }).click();
+  await expect(page.getByText("customer_120")).toBeVisible();
+  await expect(page.getByText("customer_101")).toBeVisible();
+  await expect(pagerRange(page)).toHaveText("101–120 of 120");
 
   await keepLastTwo(page, "column_name = 'example'", where);
 }

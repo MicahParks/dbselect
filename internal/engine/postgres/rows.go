@@ -19,8 +19,14 @@ func (d *DB) Rows(ctx context.Context, p engine.RowsParams) (*dbselectv1.ResultS
 		return nil, nil, err
 	}
 	args := textArgs(params)
+	// The row key orders a browse, after any sort the customer chose, and names what CockroachDB's SELECT *
+	// leaves out.
+	key, err := d.rowKey(ctx, p.Schema, p.Name)
+	if err != nil {
+		return nil, nil, err
+	}
 	// A row key SELECT * leaves out, CockroachDB's rowid, ends each row, outside the result's columns.
-	hidden, err := d.hiddenKey(ctx, p.Schema, p.Name)
+	hidden, err := d.hiddenKey(ctx, p.Schema, p.Name, key)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -28,7 +34,6 @@ func (d *DB) Rows(ctx context.Context, p engine.RowsParams) (*dbselectv1.ResultS
 	for _, column := range hidden {
 		selected += ", " + ident(column)
 	}
-	sql := "SELECT " + selected + " FROM " + rel + where + dialect.OrderBy(p.Sort) + fmt.Sprintf(" LIMIT %d OFFSET %d", p.Limit, p.Offset)
 
 	conn, err := d.pool.Acquire(ctx)
 	if err != nil {
@@ -37,12 +42,20 @@ func (d *DB) Rows(ctx context.Context, p engine.RowsParams) (*dbselectv1.ResultS
 	defer conn.Release()
 	pc := conn.Conn().PgConn()
 
+	count, err := p.Counted(func() (*dbselectv1.RowCount, error) {
+		return d.count(ctx, pc, rel, where, args, p.ExactCountThreshold)
+	})
+	if err != nil {
+		return nil, nil, err
+	}
+	page := dialect.Page(p, key, count)
+	sql := "SELECT " + selected + " FROM " + rel + where + page.OrderBy + fmt.Sprintf(" LIMIT %d OFFSET %d", page.Limit, page.Offset)
 	result, _, err := d.readAll(ctx, pc, sql, args)
 	if err != nil {
 		return nil, nil, err
 	}
 	result.SetColumns(result.GetColumns()[:len(result.GetColumns())-len(hidden)])
-	count, err := d.count(ctx, pc, rel, where, args, p.ExactCountThreshold)
+	count, err = page.Count(result, count, func() (uint64, error) { return d.countExact(ctx, pc, rel, where, args) })
 	if err != nil {
 		return nil, nil, err
 	}

@@ -2144,6 +2144,7 @@ type GetRowsRequest struct {
 	xxx_hidden_PageSize     uint32                 `protobuf:"varint,8,opt,name=page_size,json=pageSize"`
 	xxx_hidden_Offset       uint64                 `protobuf:"varint,9,opt,name=offset"`
 	xxx_hidden_PageToken    *string                `protobuf:"bytes,10,opt,name=page_token,json=pageToken"`
+	xxx_hidden_Total        uint64                 `protobuf:"varint,11,opt,name=total"`
 	XXX_raceDetectHookData  protoimpl.RaceDetectHookData
 	XXX_presence            [1]uint32
 	unknownFields           protoimpl.UnknownFields
@@ -2264,19 +2265,26 @@ func (x *GetRowsRequest) GetPageToken() string {
 	return ""
 }
 
+func (x *GetRowsRequest) GetTotal() uint64 {
+	if x != nil {
+		return x.xxx_hidden_Total
+	}
+	return 0
+}
+
 func (x *GetRowsRequest) SetConnectionId(v string) {
 	x.xxx_hidden_ConnectionId = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 10)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 11)
 }
 
 func (x *GetRowsRequest) SetSchema(v string) {
 	x.xxx_hidden_Schema = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 10)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 11)
 }
 
 func (x *GetRowsRequest) SetName(v string) {
 	x.xxx_hidden_Name = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 10)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 11)
 }
 
 func (x *GetRowsRequest) SetSort(v []*SortKey) {
@@ -2289,27 +2297,32 @@ func (x *GetRowsRequest) SetFilters(v []*ColumnFilter) {
 
 func (x *GetRowsRequest) SetWhere(v string) {
 	x.xxx_hidden_Where = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 10)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 11)
 }
 
 func (x *GetRowsRequest) SetMerged(v bool) {
 	x.xxx_hidden_Merged = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 6, 10)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 6, 11)
 }
 
 func (x *GetRowsRequest) SetPageSize(v uint32) {
 	x.xxx_hidden_PageSize = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 7, 10)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 7, 11)
 }
 
 func (x *GetRowsRequest) SetOffset(v uint64) {
 	x.xxx_hidden_Offset = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 8, 10)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 8, 11)
 }
 
 func (x *GetRowsRequest) SetPageToken(v string) {
 	x.xxx_hidden_PageToken = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 9, 10)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 9, 11)
+}
+
+func (x *GetRowsRequest) SetTotal(v uint64) {
+	x.xxx_hidden_Total = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 10, 11)
 }
 
 func (x *GetRowsRequest) HasConnectionId() bool {
@@ -2368,6 +2381,13 @@ func (x *GetRowsRequest) HasPageToken() bool {
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 9)
 }
 
+func (x *GetRowsRequest) HasTotal() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 10)
+}
+
 func (x *GetRowsRequest) ClearConnectionId() {
 	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
 	x.xxx_hidden_ConnectionId = nil
@@ -2408,6 +2428,11 @@ func (x *GetRowsRequest) ClearPageToken() {
 	x.xxx_hidden_PageToken = nil
 }
 
+func (x *GetRowsRequest) ClearTotal() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 10)
+	x.xxx_hidden_Total = 0
+}
+
 type GetRowsRequest_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
@@ -2428,6 +2453,9 @@ type GetRowsRequest_builder struct {
 	// page_token is the previous page's next_page_token (AIP-158), offset still this page's own. An engine that pages
 	// by token reads from the start and skips offset rows without one, or with one it can no longer read.
 	PageToken *string
+	// total is the exact row count the page already holds, from a count or a short page; 0 when it holds an
+	// estimate.
+	Total *uint64
 }
 
 func (b0 GetRowsRequest_builder) Build() *GetRowsRequest {
@@ -2435,38 +2463,42 @@ func (b0 GetRowsRequest_builder) Build() *GetRowsRequest {
 	b, x := &b0, m0
 	_, _ = b, x
 	if b.ConnectionId != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 10)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 11)
 		x.xxx_hidden_ConnectionId = b.ConnectionId
 	}
 	if b.Schema != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 10)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 11)
 		x.xxx_hidden_Schema = b.Schema
 	}
 	if b.Name != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 10)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 11)
 		x.xxx_hidden_Name = b.Name
 	}
 	x.xxx_hidden_Sort = &b.Sort
 	x.xxx_hidden_Filters = &b.Filters
 	if b.Where != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 10)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 11)
 		x.xxx_hidden_Where = b.Where
 	}
 	if b.Merged != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 6, 10)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 6, 11)
 		x.xxx_hidden_Merged = *b.Merged
 	}
 	if b.PageSize != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 7, 10)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 7, 11)
 		x.xxx_hidden_PageSize = *b.PageSize
 	}
 	if b.Offset != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 8, 10)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 8, 11)
 		x.xxx_hidden_Offset = *b.Offset
 	}
 	if b.PageToken != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 9, 10)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 9, 11)
 		x.xxx_hidden_PageToken = b.PageToken
+	}
+	if b.Total != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 10, 11)
+		x.xxx_hidden_Total = *b.Total
 	}
 	return m0
 }
@@ -10678,7 +10710,7 @@ const file_dbselect_v1_dbselect_service_proto_rawDesc = "" +
 	"\x06tables\x18\x04 \x03(\tR\x06tables\"O\n" +
 	"\x1bExportSchemaDiagramResponse\x12\x12\n" +
 	"\x04text\x18\x01 \x01(\tR\x04text\x12\x1c\n" +
-	"\ttruncated\x18\x02 \x01(\bR\ttruncated\"\xc2\x02\n" +
+	"\ttruncated\x18\x02 \x01(\bR\ttruncated\"\xd8\x02\n" +
 	"\x0eGetRowsRequest\x12#\n" +
 	"\rconnection_id\x18\x01 \x01(\tR\fconnectionId\x12\x16\n" +
 	"\x06schema\x18\x02 \x01(\tR\x06schema\x12\x12\n" +
@@ -10691,7 +10723,8 @@ const file_dbselect_v1_dbselect_service_proto_rawDesc = "" +
 	"\x06offset\x18\t \x01(\x04R\x06offset\x12\x1d\n" +
 	"\n" +
 	"page_token\x18\n" +
-	" \x01(\tR\tpageToken\"\x96\x01\n" +
+	" \x01(\tR\tpageToken\x12\x14\n" +
+	"\x05total\x18\v \x01(\x04R\x05total\"\x96\x01\n" +
 	"\x0fGetRowsResponse\x12.\n" +
 	"\x06result\x18\x01 \x01(\v2\x16.dbselect.v1.ResultSetR\x06result\x12+\n" +
 	"\x05total\x18\x02 \x01(\v2\x15.dbselect.v1.RowCountR\x05total\x12&\n" +

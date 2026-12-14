@@ -24,19 +24,40 @@ func (d *DB) Rows(ctx context.Context, p engine.RowsParams) (*dbselectv1.ResultS
 		return nil, nil, err
 	}
 	args := sqldb.TextArgs(params)
-	query := "SELECT * FROM " + rel + where + dialect.OrderBy(p.Sort) + fmt.Sprintf(" LIMIT %d OFFSET %d", p.Limit, p.Offset)
+	key, err := d.rowKey(ctx, p.Schema, p.Name)
+	if err != nil {
+		return nil, nil, err
+	}
+	count, err := p.Counted(func() (*dbselectv1.RowCount, error) {
+		return d.count(ctx, rel, where, args, p.ExactCountThreshold)
+	})
+	if err != nil {
+		return nil, nil, err
+	}
+	page := dialect.Page(p, key, count)
+	query := "SELECT * FROM " + rel + where + page.OrderBy + fmt.Sprintf(" LIMIT %d OFFSET %d", page.Limit, page.Offset)
 	result, err := d.ReadAll(ctx, d.db, query, args...)
 	if err != nil {
 		return nil, nil, err
 	}
-	if estimate, ok := d.estimate(ctx, rel, where, args); ok && estimate > float64(p.ExactCountThreshold) {
-		return result, dbselectv1.RowCount_builder{Value: proto.Uint64(uint64(estimate)), Exact: proto.Bool(false)}.Build(), nil
-	}
-	exact, err := d.countExact(ctx, rel, where, args)
+	count, err = page.Count(result, count, func() (uint64, error) { return d.countExact(ctx, rel, where, args) })
 	if err != nil {
 		return nil, nil, err
 	}
-	return result, dbselectv1.RowCount_builder{Value: proto.Uint64(exact), Exact: proto.Bool(true)}.Build(), nil
+	return result, count, nil
+}
+
+// count is the optimizer's estimate of the rows a browse reads where that is over threshold, and their exact count
+// below it.
+func (d *DB) count(ctx context.Context, rel, where string, args []any, threshold uint64) (*dbselectv1.RowCount, error) {
+	if estimate, ok := d.estimate(ctx, rel, where, args); ok && estimate > float64(threshold) {
+		return dbselectv1.RowCount_builder{Value: proto.Uint64(uint64(estimate)), Exact: proto.Bool(false)}.Build(), nil
+	}
+	exact, err := d.countExact(ctx, rel, where, args)
+	if err != nil {
+		return nil, err
+	}
+	return dbselectv1.RowCount_builder{Value: proto.Uint64(exact), Exact: proto.Bool(true)}.Build(), nil
 }
 
 // estimate asks the optimizer how many rows the browse would read: the rows of its plan's first step, scaled by

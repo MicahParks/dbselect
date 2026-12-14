@@ -60,6 +60,30 @@ The **Rows** tab shows one page of rows at a time. Use the pager at the bottom t
 
 Click a column's header to sort by it. **Refresh rows**, on the toolbar, reads the page again.
 
+The pager names the rows on the page and how many there are, such as `26–50 of 1,200`.
+
+### Row order
+
+Until you sort, a table's rows come in the order of its key, so a page holds the same rows every time you read it. The key is the one dbSelect [edits a row by](#tables-you-cannot-edit): the primary key, or else a unique key.
+
+When you sort, rows that tie come in the key's order, so they keep their places from page to page.
+
+A table without a key, and a view, come in the database's own order, and so do a sort's ties there. That order can change between two reads, so a row can show on two pages or on none.
+
+| Database                                                             | Differs                                                      |
+| -------------------------------------------------------------------- | ------------------------------------------------------------ |
+| [Oracle](/docs/oracle)                                               | A table edited by `ROWID` comes in the database's own order. |
+| [ClickHouse®](/docs/clickhouse)                                      | Rows follow the table's sorting key.                         |
+| [MongoDB®](/docs/mongodb)                                            | Documents come in `_id` order.                               |
+| [Trino](/docs/trino)                                                 | Rows have no order until you sort.                           |
+| [Redis®](/docs/redis), [Valkey®](/docs/valkey)                       | Keys come in `SCAN`'s order.                                 |
+| [DynamoDB](/docs/dynamodb)                                           | Items come in the order of DynamoDB's scan.                  |
+| [Elasticsearch](/docs/elasticsearch), [OpenSearch](/docs/opensearch) | Documents come in the order the search returns them.         |
+
+The first pages of a table are fast. A page deep in a large table is slower, because the database walks to it from the first row.
+
+Once the count is exact, dbSelect reads a page in the second half of the table backward from the last row. That makes the last pages as fast as the first. While the count is an estimate, every page is read from the first row, and [Count the rows](#count-the-rows) says how to make it exact.
+
 ### Filter by column
 
 Each column's header has a filter that suits its type:
@@ -98,6 +122,10 @@ On [MongoDB®](/docs/mongodb) the box takes a filter document, marked **FILTER**
 The count above the rows starts as the database's own estimate, shown with a `~`, which costs nothing to read. A table estimated below **Exact count threshold** is counted exactly at once.
 
 For a larger table, choose **count exactly** when you need the true number, which can take a while. In a narrow window, it's **Count exactly** under **More** (⋯) on the toolbar, where the toolbar puts what it has no room for.
+
+While the count is an estimate, the pager shows it with a `~` too, such as `1–25 of ~49,999,612`, and numbers its pages by it. The count turns exact when you choose **count exactly**, or when you page to the table's end, where dbSelect counts the rows.
+
+The pager keeps an exact count as you page, which makes the last pages fast ([Row order](#row-order)). **Refresh rows** reads the count again.
 
 ## Look at a value
 

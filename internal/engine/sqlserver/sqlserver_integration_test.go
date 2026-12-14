@@ -425,6 +425,13 @@ func testServer(t *testing.T, year, url string) {
 			t.Errorf("estimate = %v, %v", estimated, err)
 		}
 
+		t.Run("pages in the row key's order", func(t *testing.T) {
+			enginetest.KeyOrder(t, enginetest.Ordered{
+				DB: db, Schema: "dbo", Name: "paged", Table: "paged",
+				Create: "CREATE TABLE paged (code NVARCHAR(10) NOT NULL PRIMARY KEY NONCLUSTERED, n INT NOT NULL, kind NVARCHAR(10) NOT NULL)",
+			})
+		})
+
 		contains := []*dbselectv1.ColumnFilter{dbselectv1.ColumnFilter_builder{Column: proto.String("name"), Contains: proto.String("%_D")}.Build()}
 		result, rowCount, err = db.Rows(ctx, engine.RowsParams{Schema: "dbo", Name: "people", Limit: 10, Filters: contains})
 		if err != nil || len(result.GetRows()) != 1 || result.GetRows()[0].GetCells()[1].GetText() != "100%_done" || rowCount.GetValue() != 1 {

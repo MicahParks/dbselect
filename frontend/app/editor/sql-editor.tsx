@@ -4,6 +4,7 @@ import {
   closeBracketsKeymap,
   closeCompletion,
   completionKeymap,
+  type CompletionSource,
 } from "@codemirror/autocomplete";
 import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
 import {
@@ -13,6 +14,7 @@ import {
   PLSQL,
   PostgreSQL,
   SQLite,
+  StandardSQL,
   sql,
   type SQLDialect,
   type SQLNamespace,
@@ -83,6 +85,7 @@ const dialects: Record<string, SQLDialect> = {
 function languageOf(
   dialect: string,
   schema?: SQLNamespace,
+  otherSchemas?: CompletionSource,
   catalog?: MongoCatalog,
   keyspace?: Keyspace,
 ): Extension {
@@ -97,8 +100,12 @@ function languageOf(
   if (dialect === redisDialect) {
     return named(redis(keyspace), "GET …", "Command editor");
   }
+  const sqlDialect = dialects[dialect] ?? StandardSQL;
   return named(
-    sql({ dialect: dialects[dialect], schema, upperCaseKeywords: true }),
+    [
+      sql({ dialect: sqlDialect, schema, upperCaseKeywords: true }),
+      otherSchemas ? sqlDialect.language.data.of({ autocomplete: otherSchemas }) : [],
+    ],
     "SELECT …",
     "SQL editor",
   );
@@ -118,6 +125,8 @@ interface SqlEditorProps {
   /** onSave is Ctrl+S: the tab's saved query overwritten, or one saved. */
   onSave: () => void;
   schema?: SQLNamespace;
+  /** otherSchemas completes the relations schema leaves to their schemas' own lists, each with its schema. */
+  otherSchemas?: CompletionSource;
   /** catalog completes the MongoDB console's names, in place of schema. */
   catalog?: MongoCatalog;
   /** keyspace is what Redis's completion asks the connection for. */
@@ -136,6 +145,7 @@ export function SqlEditor({
   onFormat,
   onSave,
   schema,
+  otherSchemas,
   catalog,
   keyspace,
   errorMark,
@@ -157,7 +167,7 @@ export function SqlEditor({
       autocompletion(),
       highlightActiveLine(),
       sqlHighlighting,
-      language.current.of(languageOf(dialect, schema, catalog, keyspace)),
+      language.current.of(languageOf(dialect, schema, otherSchemas, catalog, keyspace)),
       keymap.of([
         { key: "Mod-Enter", run: () => (callbacks.current.onRun(false), true) },
         { key: "Mod-Shift-Enter", run: () => (callbacks.current.onRun(true), true) },
@@ -190,9 +200,11 @@ export function SqlEditor({
 
   useEffect(() => {
     view.current?.dispatch({
-      effects: language.current.reconfigure(languageOf(dialect, schema, catalog, keyspace)),
+      effects: language.current.reconfigure(
+        languageOf(dialect, schema, otherSchemas, catalog, keyspace),
+      ),
     });
-  }, [schema, catalog, dialect, keyspace]);
+  }, [schema, otherSchemas, catalog, dialect, keyspace]);
 
   useEffect(() => {
     const v = view.current;

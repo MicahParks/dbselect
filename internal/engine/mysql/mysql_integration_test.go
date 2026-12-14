@@ -445,6 +445,14 @@ func TestServers(t *testing.T) {
 					})
 				}
 
+				// An unsorted read walks the index on n, which holds every column.
+				t.Run("pages in the row key's order", func(t *testing.T) {
+					enginetest.KeyOrder(t, enginetest.Ordered{
+						DB: db.wrap(), Schema: schema, Name: "paged", Table: "paged",
+						Create: "CREATE TABLE paged (code VARCHAR(10) PRIMARY KEY, n INT NOT NULL, kind VARCHAR(10) NOT NULL, UNIQUE KEY paged_n (n, kind))",
+					})
+				})
+
 				result, count, err := db.Rows(ctx, engine.RowsParams{Schema: schema, Name: "people", Limit: 1, Sort: sorted})
 				if err != nil {
 					t.Fatal(err)

@@ -497,6 +497,7 @@ function QueryView({ tab }: { tab: QueryTabModel }) {
             onFormat={format}
             onSave={save}
             schema={completion.schema}
+            otherSchemas={completion.otherSchemas}
             catalog={completion.catalog}
             keyspace={completion.keyspace}
             errorMark={place ? errorMark : null}

@@ -110,6 +110,11 @@ export async function chooseEngine(page: Page, name: string) {
   await page.getByRole("radiogroup", { name: "Engine" }).getByText(name, { exact: true }).click();
 }
 
+/** pagerRange is the pager's words for the rows its page holds and how many there are, as "26–50 of 120". */
+export function pagerRange(page: Page) {
+  return page.locator(".pager-range");
+}
+
 /** pendingBar is the bar under a table's rows that holds its pending changes. */
 export function pendingBar(page: Page) {
   return page.getByRole("region", { name: "Pending changes" });

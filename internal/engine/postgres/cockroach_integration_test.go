@@ -267,6 +267,13 @@ func testCockroach(t *testing.T, raw string) {
 		}
 	})
 
+	t.Run("a browse pages in the row key's order", func(t *testing.T) {
+		enginetest.KeyOrder(t, enginetest.Ordered{
+			DB: db.wrap(), Schema: "crtest", Name: "paged", Table: "crtest.paged",
+			Create: "CREATE TABLE crtest.paged (code STRING PRIMARY KEY, n INT8 NOT NULL, kind STRING NOT NULL)",
+		})
+	})
+
 	t.Run("a browse estimates once statistics are kept", func(t *testing.T) {
 		if _, err := db.pool.Exec(ctx, "CREATE STATISTICS people_stats FROM crtest.people"); err != nil {
 			t.Fatal(err)

@@ -30,29 +30,49 @@ func (d *DB) Rows(ctx context.Context, p engine.RowsParams) (*dbselectv1.ResultS
 		return nil, nil, err
 	}
 	args := sqldb.TextArgs(params)
-	// OFFSET needs an order, and a table has none of its own.
-	order := dialect.OrderBy(p.Sort)
+	key, err := d.rowKey(ctx, p.Schema, p.Name)
+	if err != nil {
+		return nil, nil, err
+	}
+	count, err := p.Counted(func() (*dbselectv1.RowCount, error) {
+		return d.count(ctx, rel, where, args, p.ExactCountThreshold)
+	})
+	if err != nil {
+		return nil, nil, err
+	}
+	page := dialect.Page(p, key, count)
+	// OFFSET needs an order, and a table without a row key has none of its own.
+	order := page.OrderBy
 	if order == "" {
 		order = " ORDER BY (SELECT NULL)"
 	}
-	query := "SELECT * FROM " + rel + where + order + fmt.Sprintf(" OFFSET %d ROWS FETCH NEXT %d ROWS ONLY", p.Offset, p.Limit)
+	query := "SELECT * FROM " + rel + where + order + fmt.Sprintf(" OFFSET %d ROWS FETCH NEXT %d ROWS ONLY", page.Offset, page.Limit)
 	result, err := d.ReadAll(ctx, d.db, query, args...)
 	if err != nil {
 		return nil, nil, err
 	}
 	typeJSON(types, result)
-	// The partitions' count is the table's; a filtered browse is counted.
+	count, err = page.Count(result, count, func() (uint64, error) { return d.countExact(ctx, rel, where, args) })
+	if err != nil {
+		return nil, nil, err
+	}
+	return result, count, nil
+}
+
+// count is the partitions' count of a table browsed whole where that is over threshold; a smaller table and a
+// filtered browse are counted.
+func (d *DB) count(ctx context.Context, rel, where string, args []any, threshold uint64) (*dbselectv1.RowCount, error) {
 	if where == "" {
 		var estimate *int64
-		if err := d.db.QueryRowContext(ctx, estimateSQL, rel).Scan(&estimate); err == nil && estimate != nil && *estimate > int64(p.ExactCountThreshold) {
-			return result, dbselectv1.RowCount_builder{Value: proto.Uint64(uint64(*estimate)), Exact: proto.Bool(false)}.Build(), nil
+		if err := d.db.QueryRowContext(ctx, estimateSQL, rel).Scan(&estimate); err == nil && estimate != nil && *estimate > int64(threshold) {
+			return dbselectv1.RowCount_builder{Value: proto.Uint64(uint64(*estimate)), Exact: proto.Bool(false)}.Build(), nil
 		}
 	}
 	exact, err := d.countExact(ctx, rel, where, args)
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
-	return result, dbselectv1.RowCount_builder{Value: proto.Uint64(exact), Exact: proto.Bool(true)}.Build(), nil
+	return dbselectv1.RowCount_builder{Value: proto.Uint64(exact), Exact: proto.Bool(true)}.Build(), nil
 }
 
 // columnTypes are the system types of rel's columns, by name.

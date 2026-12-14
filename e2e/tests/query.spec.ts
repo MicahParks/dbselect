@@ -8,9 +8,11 @@ import {
   connect,
   expectAccessible,
   openDialog,
+  openSchema,
   runQuery,
   searchPalette,
   toast,
+  typeOut,
   typeSql,
 } from "./helpers";
 
@@ -23,6 +25,32 @@ test("runs a SELECT and shows typed results", async ({ page }) => {
   await expect(page.getByText("3 rows", { exact: false })).toBeVisible();
   await expect(page.getByText("customer_001")).toBeVisible();
   await expect(page.getByText("SELECT 3")).toBeVisible();
+});
+
+test("completes a table of another schema with its schema, and its columns after an alias", async ({
+  page,
+}) => {
+  // The names complete from the catalog, which has arrived once the sidebar draws its schemas.
+  await openSchema(page, "e2e");
+  const editor = page.getByRole("textbox", { name: "SQL editor" });
+  const list = page.locator(".cm-tooltip-autocomplete");
+  await typeOut(page, editor, "SELECT * FROM custom");
+  await list
+    .getByRole("option")
+    .filter({ has: page.locator(".cm-completionLabel", { hasText: /^customers$/ }) })
+    .filter({ has: page.locator(".cm-completionDetail", { hasText: /^e2e$/ }) })
+    .click();
+  await expect(editor).toHaveText('SELECT * FROM "e2e"."customers"');
+
+  await page.keyboard.type(" c WHERE c.na");
+  // A click, not Enter: the list takes no key for its first moments, and Enter would then be a new line.
+  await list.getByRole("option", { name: "name", exact: true }).click();
+  await page.keyboard.type(" = 'customer_007'");
+  await expect(editor).toHaveText(
+    `SELECT * FROM "e2e"."customers" c WHERE c.name = 'customer_007'`,
+  );
+  await page.keyboard.press("ControlOrMeta+Enter");
+  await expect(page.getByRole("gridcell", { name: "customer_007" })).toBeVisible();
 });
 
 test("shows command tags for writes", async ({ page }) => {

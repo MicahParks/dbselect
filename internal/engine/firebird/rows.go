@@ -35,8 +35,20 @@ func (d *DB) Rows(ctx context.Context, p engine.RowsParams) (*dbselectv1.ResultS
 		return nil, nil, err
 	}
 	args := sqldb.TextArgs(params)
-	query := "SELECT " + strings.Join(selected, ", ") + " FROM " + rel + where + dialect.OrderBy(p.Sort) +
-		fmt.Sprintf(" OFFSET %d ROWS FETCH NEXT %d ROWS ONLY", p.Offset, p.Limit)
+	key, err := d.rowKey(ctx, p.Schema, p.Name)
+	if err != nil {
+		return nil, nil, err
+	}
+	count, err := p.Counted(func() (*dbselectv1.RowCount, error) {
+		exact, err := d.countExact(ctx, rel, where, args)
+		return dbselectv1.RowCount_builder{Value: proto.Uint64(exact), Exact: proto.Bool(true)}.Build(), err
+	})
+	if err != nil {
+		return nil, nil, err
+	}
+	page := dialect.Page(p, key, count)
+	query := "SELECT " + strings.Join(selected, ", ") + " FROM " + rel + where + page.OrderBy +
+		fmt.Sprintf(" OFFSET %d ROWS FETCH NEXT %d ROWS ONLY", page.Offset, page.Limit)
 	result, err := d.runner.ReadAll(ctx, d.db, query, args...)
 	if err != nil {
 		return nil, nil, err
@@ -50,11 +62,11 @@ func (d *DB) Rows(ctx context.Context, p engine.RowsParams) (*dbselectv1.ResultS
 		}.Build()
 	}
 	result.SetColumns(typed)
-	exact, err := d.countExact(ctx, rel, where, args)
+	count, err = page.Count(result, count, func() (uint64, error) { return d.countExact(ctx, rel, where, args) })
 	if err != nil {
 		return nil, nil, err
 	}
-	return result, dbselectv1.RowCount_builder{Value: proto.Uint64(exact), Exact: proto.Bool(true)}.Build(), nil
+	return result, count, nil
 }
 
 func (d *DB) countExact(ctx context.Context, rel, where string, args []any) (uint64, error) {

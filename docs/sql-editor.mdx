@@ -74,6 +74,8 @@ The editor completes keywords in upper case and the open database's names: its s
 
 Press <Kbd>Ctrl</Kbd>+<Kbd>Space</Kbd> to ask for completion at any point. Tables in the connection's default schema complete without their schema's name.
 
+A name also completes from every other schema's tables and views, listed after the default schema's with their schema beside them. Choosing one writes it with its schema, such as `"sales"."orders"`. Columns complete after an alias of it, as they do for any table.
+
 Completion reads the catalog the sidebar shows. After you create a table, choose **Refresh** under the sidebar's **Catalog options**.
 
 ## Find and replace

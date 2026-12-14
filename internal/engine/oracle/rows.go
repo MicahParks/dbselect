@@ -25,7 +25,8 @@ func (d *DB) Rows(ctx context.Context, p engine.RowsParams) (*dbselectv1.ResultS
 	for _, c := range k.columns {
 		selected = append(selected, "c."+quote(c.name))
 	}
-	if slices.Equal(k.key, []string{rowID}) {
+	byRowID := slices.Equal(k.key, []string{rowID})
+	if byRowID {
 		selected = append(selected, "c."+rowID)
 	}
 	where, params, err := typedFor(k.columns).Predicate(p.Filters, p.Where)
@@ -33,8 +34,20 @@ func (d *DB) Rows(ctx context.Context, p engine.RowsParams) (*dbselectv1.ResultS
 		return nil, nil, err
 	}
 	args := sqldb.TextArgs(params)
-	query := "SELECT " + strings.Join(selected, ", ") + " FROM " + rel + " c" + where + dialect.OrderBy(p.Sort) +
-		fmt.Sprintf(" OFFSET %d ROWS FETCH NEXT %d ROWS ONLY", p.Offset, p.Limit)
+	count, err := p.Counted(func() (*dbselectv1.RowCount, error) {
+		return d.count(ctx, k, rel, where, args, p.ExactCountThreshold)
+	})
+	if err != nil {
+		return nil, nil, err
+	}
+	// ROWID orders no page: no index holds it, so each page would sort the table.
+	key := k.key
+	if byRowID {
+		key = nil
+	}
+	page := dialect.Page(p, key, count)
+	query := "SELECT " + strings.Join(selected, ", ") + " FROM " + rel + " c" + where + page.OrderBy +
+		fmt.Sprintf(" OFFSET %d ROWS FETCH NEXT %d ROWS ONLY", page.Offset, page.Limit)
 	result, err := d.ReadAll(ctx, d.db, query, args...)
 	if err != nil {
 		return nil, nil, err
@@ -45,15 +58,24 @@ func (d *DB) Rows(ctx context.Context, p engine.RowsParams) (*dbselectv1.ResultS
 		columns[i] = resultColumn(c.name, c.declared)
 	}
 	result.SetColumns(columns)
-	// The statistics' count is the table's as of its last analysis; a filtered browse is counted.
-	if where == "" && k.estimate > int64(p.ExactCountThreshold) {
-		return result, dbselectv1.RowCount_builder{Value: proto.Uint64(uint64(k.estimate)), Exact: proto.Bool(false)}.Build(), nil
-	}
-	exact, err := d.countExact(ctx, rel, where, args)
+	count, err = page.Count(result, count, func() (uint64, error) { return d.countExact(ctx, rel, where, args) })
 	if err != nil {
 		return nil, nil, err
 	}
-	return result, dbselectv1.RowCount_builder{Value: proto.Uint64(exact), Exact: proto.Bool(true)}.Build(), nil
+	return result, count, nil
+}
+
+// count is the statistics' count of a table browsed whole, as of its last analysis, where that is over threshold; a
+// smaller table and a filtered browse are counted.
+func (d *DB) count(ctx context.Context, k keyedRelation, rel, where string, args []any, threshold uint64) (*dbselectv1.RowCount, error) {
+	if where == "" && k.estimate > int64(threshold) {
+		return dbselectv1.RowCount_builder{Value: proto.Uint64(uint64(k.estimate)), Exact: proto.Bool(false)}.Build(), nil
+	}
+	exact, err := d.countExact(ctx, rel, where, args)
+	if err != nil {
+		return nil, err
+	}
+	return dbselectv1.RowCount_builder{Value: proto.Uint64(exact), Exact: proto.Bool(true)}.Build(), nil
 }
 
 func (d *DB) countExact(ctx context.Context, rel, where string, args []any) (uint64, error) {

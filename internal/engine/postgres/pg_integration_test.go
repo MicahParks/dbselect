@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"google.golang.org/protobuf/proto"
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
@@ -357,6 +358,10 @@ func testRows(t *testing.T, url string) {
 		wantTotal uint64
 		wantFirst string
 	}{
+		"a page past an estimate's rows is counted": {
+			params:    engine.RowsParams{Schema: "pgtest", Name: "people", Limit: 5, Offset: 10, Where: "id < 7 OR name = 'nobody'", ExactCountThreshold: 1},
+			wantTotal: 6,
+		},
 		"page with sort": {
 			params:    engine.RowsParams{Schema: "pgtest", Name: "people", Limit: 10, Offset: 5, Sort: []*dbselectv1.SortKey{dbselectv1.SortKey_builder{Column: proto.String("id"), Descending: proto.Bool(true)}.Build()}, ExactCountThreshold: 1000},
 			wantRows:  10,
@@ -409,6 +414,13 @@ func testRows(t *testing.T, url string) {
 			}
 		})
 	}
+
+	t.Run("pages in the row key's order", func(t *testing.T) {
+		enginetest.KeyOrder(t, enginetest.Ordered{
+			DB: db.wrap(), Schema: "pgtest", Name: "paged", Table: "pgtest.paged",
+			Create: "CREATE TABLE pgtest.paged (code text PRIMARY KEY, n integer NOT NULL, kind text NOT NULL)",
+		})
+	})
 
 	values, truncated, err := db.DistinctValues(t.Context(), "pgtest", "people", "mood", 1)
 	if err != nil {
@@ -1199,12 +1211,16 @@ func testRun(t *testing.T, url string) {
 			if got := collect(t, db, ctx, engine.ExecParams{SQL: "SELECT pg_advisory_lock(4201)", MaxRows: 1, ReadOnly: readOnly}); got.kinds() != "started columns rows done finished" {
 				t.Fatalf("events = %s: %v", got.kinds(), got)
 			}
-			var held bool
-			if err := db.pool.QueryRow(ctx, "SELECT EXISTS (SELECT FROM pg_locks WHERE locktype = 'advisory' AND objid = 4201)").Scan(&held); err != nil {
-				t.Fatal(err)
-			}
-			if held {
-				t.Error("the lock outlived its call")
+			// A closed session's locks go as its backend exits, which the close does not wait for: taking the lock does.
+			err := pgx.BeginFunc(ctx, db.pool, func(tx pgx.Tx) error {
+				if _, err := tx.Exec(ctx, "SET LOCAL lock_timeout = '10s'"); err != nil {
+					return err
+				}
+				_, err := tx.Exec(ctx, "SELECT pg_advisory_xact_lock(4201)")
+				return err
+			})
+			if err != nil {
+				t.Errorf("the lock outlived its call: %v", err)
 			}
 		})
 	}

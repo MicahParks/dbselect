@@ -136,6 +136,9 @@ type RowsParams struct {
 	Merged bool
 	// PageToken is the previous page's next token, on a TokenPager: where this page starts, Offset rows in.
 	PageToken string
+	// Total is the relation's exact row count where the caller already holds it, zero where it holds none. An
+	// engine that reads by Dialect.Page trusts it and counts nothing.
+	Total uint64
 }
 
 type ExecParams struct {

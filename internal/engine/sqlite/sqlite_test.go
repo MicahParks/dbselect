@@ -426,6 +426,13 @@ func TestRows(t *testing.T) {
 		})
 	}
 
+	t.Run("pages in the row key's order", func(t *testing.T) {
+		enginetest.KeyOrder(t, enginetest.Ordered{
+			DB: db, Schema: Schema, Name: "paged", Table: "paged",
+			Create: "CREATE TABLE paged (code TEXT PRIMARY KEY, n INTEGER NOT NULL, kind TEXT NOT NULL)",
+		})
+	})
+
 	t.Run("values are text as SQLite renders them", func(t *testing.T) {
 		result, _, err := db.Rows(ctx, engine.RowsParams{Schema: Schema, Name: "people", Limit: 10, Sort: sorted})
 		if err != nil {

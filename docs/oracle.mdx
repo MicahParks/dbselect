@@ -121,6 +121,8 @@ An edit finds its row by the primary key, or else a unique key or index over col
 
 Without one, dbSelect edits by `ROWID`, as SQL Developer and Toad do, if the table's rows don't move: an ordinary heap table with row movement disabled. A temporary or external table, or one with row movement enabled, can't be edited without a key.
 
+A table's rows come in its key's order until you sort ([Tables](/docs/tables#row-order)). A table edited by `ROWID` comes in Oracle's own order instead, since no index holds `ROWID` and each page would sort the whole table.
+
 ### Structure changes
 
 Oracle commits each DDL statement, so structure changes apply one at a time. At the first one Oracle refuses, those before it stay applied and the rest stay pending.

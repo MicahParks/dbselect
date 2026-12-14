@@ -1,8 +1,9 @@
+import type { CompletionSource } from "@codemirror/autocomplete";
 import type { SQLNamespace } from "@codemirror/lang-sql";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 
-import { completionSchema } from "~/editor/completion";
+import { completionSchema, otherSchemas } from "~/editor/completion";
 import type { MongoCatalog } from "~/editor/mongodb";
 import { keyLimit, keyLookup, redisDialect, type KeyHit, type Keyspace } from "~/editor/redis";
 import { client } from "~/lib/api";
@@ -11,12 +12,13 @@ import { filedSchemas } from "~/lib/syntax";
 import { useWorkspace } from "./context";
 
 /**
- * useQueryCompletion is what a query tab's editor completes from: the catalog's names in SQL, the databases and
- * their collections in MongoDB's console, and in Redis's commands the logical databases and the keys a prefix
- * begins.
+ * useQueryCompletion is what a query tab's editor completes from: the catalog's names in SQL, the default schema's
+ * relations and every other schema's with its schema; the databases and their collections in MongoDB's console;
+ * and in Redis's commands the logical databases and the keys a prefix begins.
  */
 export function useQueryCompletion(): {
   schema: SQLNamespace;
+  otherSchemas: CompletionSource | undefined;
   catalog: MongoCatalog;
   keyspace: Keyspace | undefined;
 } {
@@ -29,6 +31,10 @@ export function useQueryCompletion(): {
         connection.defaultSchema,
         filedSchemas(connection.engine),
       ),
+    [catalog.data, connection.defaultSchema, connection.engine],
+  );
+  const others = useMemo(
+    () => otherSchemas(catalog.data?.schemas, connection.defaultSchema, connection.engine),
     [catalog.data, connection.defaultSchema, connection.engine],
   );
   const mongoCatalog = useMemo(
@@ -47,7 +53,7 @@ export function useQueryCompletion(): {
     () => (redis ? { databases: catalog.data?.schemas.map((s) => s.name) ?? [], keys } : undefined),
     [redis, catalog.data, keys],
   );
-  return { schema, catalog: mongoCatalog, keyspace };
+  return { schema, otherSchemas: others, catalog: mongoCatalog, keyspace };
 }
 
 /** findKeys reads at most keyLimit of the keys a pattern matches in a logical database, with their types. */

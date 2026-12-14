@@ -18,6 +18,7 @@ import {
 import { Busy } from "~/components/feedback";
 import { gridDrawn, useAdoptedSheet } from "./adopted-sheet";
 import { cellSheet, rowClass, type GridRow } from "./cells";
+import { Pager, type PageDrawn, type PageRef, type RowTotal } from "./pager";
 
 export interface CellRef {
   row: GridRow;
@@ -37,6 +38,8 @@ export interface ResultGridProps {
   paginate?: boolean;
   pageSize?: number;
   pageSizeOptions?: number[];
+  /** total is the rows a grid that pages counts through. Its pager is drawn once the count is known. */
+  total?: RowTotal | null;
   selectable?: boolean;
   label: string;
   /** empty fills the grid when it has no rows, in place of "No rows.": what the state is and what ends it. */
@@ -46,7 +49,6 @@ export interface ResultGridProps {
   onCellClick?: (cell: CellRef) => void;
   onCellContextMenu?: (cell: CellRef, event: MouseEvent) => void;
   onSelectionChange?: (keys: number[]) => void;
-  onPageChange?: (page: number, pageSize: number) => void;
 }
 
 interface CellDetail {
@@ -64,8 +66,10 @@ function colOf(detail: CellDetail): number {
 /** A read shorter than this shows no busy bar: one that flickers says nothing. */
 const BUSY_AFTER_MS = 120;
 
+const PAGE_SIZE_OPTIONS = [25, 50, 100, 250, 500, 1000];
+
 /**
- * ResultGrid wraps wa-data-grid: it fills its container, footer at its foot however few the rows, styles cell
+ * ResultGrid wraps wa-data-grid: it fills its container, its pager at its foot however few the rows, styles cell
  * content, says a read is under way, and maps grid events to cells.
  */
 export function ResultGrid({
@@ -75,7 +79,8 @@ export function ResultGrid({
   dataSource,
   paginate,
   pageSize,
-  pageSizeOptions,
+  pageSizeOptions = PAGE_SIZE_OPTIONS,
+  total,
   selectable,
   label,
   empty,
@@ -83,15 +88,19 @@ export function ResultGrid({
   onCellClick,
   onCellContextMenu,
   onSelectionChange,
-  onPageChange,
 }: ResultGridProps) {
   const host = useRef<HTMLDivElement>(null);
   const grid = useRef<WaDataGrid>(null);
-  const handlers = useRef({ onCellClick, onCellContextMenu, onSelectionChange, onPageChange });
-  handlers.current = { onCellClick, onCellContextMenu, onSelectionChange, onPageChange };
+  const handlers = useRef({ onCellClick, onCellContextMenu, onSelectionChange });
+  handlers.current = { onCellClick, onCellContextMenu, onSelectionChange };
   const [busy, setBusy] = useState(false);
   const [filtered, setFiltered] = useState(false);
   const reading = useRef(0);
+  // asked is the page of the newest read and drawn the page whose rows landed last: the grid itself moves to a
+  // page when it is asked for.
+  const [asked, setAsked] = useState<PageRef | null>(null);
+  const [drawn, setDrawn] = useState<PageDrawn | null>(null);
+  const newest = useRef(0);
 
   useImperativeHandle(ref, () => ({ grid: () => grid.current }));
   useAdoptedSheet(grid, cellSheet);
@@ -101,11 +110,19 @@ export function ResultGrid({
       dataSource &&
       (async (request: DataGridRequest) => {
         reading.current += 1;
+        newest.current += 1;
+        const read = newest.current;
+        const page = { page: request.page, pageSize: request.pageSize };
+        setAsked(page);
         const timer = window.setTimeout(() => setBusy(reading.current > 0), BUSY_AFTER_MS);
         // The grid shows its no-results slot, not its empty one, while a column of its own is filtered.
         setFiltered(request.filters.length > 0);
         try {
-          return await dataSource(request);
+          const response = await dataSource(request);
+          if (read === newest.current) {
+            setDrawn({ ...page, rows: response.rows.length });
+          }
+          return response;
         } finally {
           window.clearTimeout(timer);
           reading.current -= 1;
@@ -154,11 +171,13 @@ export function ResultGrid({
     };
   }, [columns, rowCount > 0]);
 
+  // A count made apart from a read, an exact one in place of an estimate, is the grid's too: its last page moves.
+  const counted = total?.rows;
   useEffect(() => {
-    if (grid.current) {
-      grid.current.pageSizeOptions = pageSizeOptions ?? [25, 50, 100, 250, 500, 1000];
+    if (grid.current && counted !== undefined) {
+      grid.current.total = counted;
     }
-  }, [pageSizeOptions]);
+  }, [counted]);
 
   return (
     <div ref={host} className="grid-fill grid-host" data-busy={busy} aria-busy={busy}>
@@ -204,10 +223,6 @@ export function ResultGrid({
             .selectedKeys;
           handlers.current.onSelectionChange?.(keys.map(Number));
         }}
-        onwa-page-change={(e) => {
-          const g = e.target as WaDataGrid;
-          handlers.current.onPageChange?.(g.page, g.pageSize);
-        }}
         onwa-filter-change={(e) => {
           if (!source) {
             setFiltered((e.target as WaDataGrid).filters.length > 0);
@@ -223,6 +238,25 @@ export function ResultGrid({
           {busy && <Busy>Loading rows…</Busy>}
         </div>
       </wa-data-grid>
+      {paginate && total && asked && drawn && (drawn.rows > 0 || drawn.page > 0) && (
+        <Pager
+          drawn={drawn}
+          total={total}
+          asked={asked}
+          sizes={pageSizeOptions}
+          onPage={(page) => {
+            if (grid.current) {
+              grid.current.page = page;
+            }
+          }}
+          onPageSize={(pageSize) => {
+            if (grid.current) {
+              grid.current.pageSize = pageSize;
+              grid.current.page = 0;
+            }
+          }}
+        />
+      )}
       {failure !== undefined && failure !== null && failure !== false && (
         <div className="grid-cover">{failure}</div>
       )}

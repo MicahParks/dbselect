@@ -41,15 +41,9 @@ wa-data-grid.results::part(header-cell) {
   font-weight: var(--wa-font-weight-bold);
 }
 
+/* The grid's own footer is not drawn: the pager under the grid is the app's (Pager). */
 wa-data-grid.results::part(footer) {
-  border-top: var(--db-frame);
-  background-color: var(--wa-color-surface-lowered);
-  font-size: var(--wa-font-size-s);
-}
-
-wa-data-grid.results::part(page-current) {
-  background-color: var(--db-color-block);
-  color: var(--db-color-on-block);
+  display: none;
 }
 
 @media (pointer: coarse) {
@@ -84,6 +78,57 @@ wa-data-grid.results::part(page-current) {
   flex: 1 1 0;
   min-height: 0;
   grid-template-rows: auto 1fr;
+}
+
+/*
+ * The pager: the rows drawn, the page size, and the pages at the far edge, on paper under a frame. It wraps as
+ * whole controls where the grid is narrow, and there drops the first and last buttons so the page numbers stay.
+ */
+.pager {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wa-space-2xs) var(--wa-space-m);
+  padding: var(--wa-space-s);
+  border-top: var(--db-frame);
+  background-color: var(--wa-color-surface-lowered);
+  font-size: var(--wa-font-size-s);
+}
+
+.pager-range {
+  flex: none;
+  color: var(--wa-color-text-quiet);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.pager-size {
+  flex: none;
+  width: 12.5rem;
+}
+
+.pager-pages {
+  display: flex;
+  margin-inline-start: auto;
+  font-size: inherit;
+}
+
+.pager-pages::part(pagination),
+.pager-pages::part(pages) {
+  flex-wrap: nowrap;
+}
+
+.pager-pages::part(page-current) {
+  background-color: var(--db-color-block);
+  color: var(--db-color-on-block);
+}
+
+@container (max-width: 30rem) {
+  .pager-pages::part(first-button),
+  .pager-pages::part(last-button) {
+    display: none;
+  }
 }
 
 /* What fills a grid without rows stays in sight, whatever the columns' width scrolls to. */

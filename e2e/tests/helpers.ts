@@ -128,13 +128,15 @@ export async function typeSql(page: Page, within: Page | Locator, sql: string) {
   await page.keyboard.insertText(sql);
 }
 
-const FAILING_IMPACTS = ["serious", "critical"];
+/** typeOut replaces what an editor holds with text typed a key at a time, as a hand does: completion opens on it. */
+export async function typeOut(page: Page, editor: Locator, text: string) {
+  await editor.click();
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.press("Delete");
+  await page.keyboard.type(text);
+}
 
-// Web Awesome's own markup, which the app cannot change: the data grid's page-size select has its label
-// visually hidden in a way axe does not count (label-title-only).
-const WEB_AWESOME_INTERNALS: { fromShadowDom: [string, string, ...string[]] }[] = [
-  { fromShadowDom: ["wa-data-grid", "wa-select.page-size"] },
-];
+const FAILING_IMPACTS = ["serious", "critical"];
 
 /** where names the element axe faults, with the colors it measured when it faults their contrast. */
 function where(node: { target: unknown[]; any: { data?: unknown }[] }): string {
@@ -163,7 +165,6 @@ export async function expectAccessible(page: Page, what: string, within?: string
   );
   const axe = new AxeBuilder({ page });
   if (within !== undefined) axe.include(within);
-  for (const internal of WEB_AWESOME_INTERNALS) axe.exclude(internal);
   const { violations } = await axe.analyze();
   const failing = violations
     .filter((v) => FAILING_IMPACTS.includes(v.impact ?? ""))

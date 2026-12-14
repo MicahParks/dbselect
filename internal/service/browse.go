@@ -163,6 +163,7 @@ func (s *Service) GetRows(ctx context.Context, req *dbselectv1.GetRowsRequest) (
 		ExactCountThreshold: cfg.ExactCountThreshold,
 		Merged:              req.GetMerged(),
 		PageToken:           req.GetPageToken(),
+		Total:               req.GetTotal(),
 	}
 	var result *dbselectv1.ResultSet
 	var total *dbselectv1.RowCount

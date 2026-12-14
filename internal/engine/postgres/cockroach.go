@@ -143,16 +143,12 @@ func (d *DB) hidden(ctx context.Context, schema, name string) (map[string][]stri
 }
 
 // hiddenKey is the part of a relation's row key that SELECT * leaves out, which a browse selects after it.
-func (d *DB) hiddenKey(ctx context.Context, schema, name string) ([]string, error) {
+func (d *DB) hiddenKey(ctx context.Context, schema, name string, key []string) ([]string, error) {
 	hidden, err := d.hiddenOf(ctx, schema, name)
 	if err != nil || len(hidden) == 0 {
 		return nil, err
 	}
-	key, err := d.rowKey(ctx, schema, name)
-	if err != nil {
-		return nil, err
-	}
-	return slices.DeleteFunc(key, func(c string) bool { return !slices.Contains(hidden, c) }), nil
+	return slices.DeleteFunc(slices.Clone(key), func(c string) bool { return !slices.Contains(hidden, c) }), nil
 }
 
 // estimated is the estimate a line of CockroachDB's EXPLAIN gives its node.
