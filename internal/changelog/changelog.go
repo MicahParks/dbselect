@@ -172,7 +172,46 @@ func (p *parser) entry() error {
 		}
 		e.Notes = append(e.Notes, notes...)
 	}
+	if err := marked(e); err != nil {
+		return p.fail("%s: %v", e.Version, err)
+	}
 	p.entries = append(p.entries, e)
+	return nil
+}
+
+// registered are the registered marks a page's prose carries ® on at its first mention, and Redis at every use.
+var registered = []string{"PostgreSQL", "MariaDB", "Oracle", "ClickHouse", "Redis", "Valkey", "MongoDB", "Linux"}
+
+// marked refuses an entry whose first mention of a registered mark, outside code, lacks ®, or a Redis that does:
+// an entry is shown in the order it is written, and every page that shows notes begins an entry.
+func marked(e Entry) error {
+	texts := []string{e.Summary}
+	for _, n := range e.Notes {
+		texts = append(texts, n.GetText())
+	}
+	var prose []string
+	for _, text := range texts {
+		for i, part := range strings.Split(text, "`") {
+			if i%2 == 0 {
+				prose = append(prose, part)
+			}
+		}
+	}
+	all := strings.Join(prose, " ")
+	for _, mark := range registered {
+		uses := regexp.MustCompile(`\b`+mark+`\b`).FindAllStringIndex(all, -1)
+		if mark != "Redis" && len(uses) > 1 {
+			uses = uses[:1]
+		}
+		for _, use := range uses {
+			if !strings.HasPrefix(all[use[1]:], "®") {
+				if mark == "Redis" {
+					return errors.New("every Redis is Redis®")
+				}
+				return fmt.Errorf("its first %s is %s®", mark, mark)
+			}
+		}
+	}
 	return nil
 }
 

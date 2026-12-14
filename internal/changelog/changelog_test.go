@@ -36,8 +36,8 @@ Faster results and a new export.
 
 ### New
 
-- Export all rows to a file, as CSV, JSON, or
-  ` + "`INSERT`" + ` statements.
+- Export all rows to a file from PostgreSQL® or ` + "`PostgreSQL`" + `, as CSV, JSON, or
+  ` + "`INSERT`" + ` statements, PostgreSQL included.
 
 - A blank line between notes.
 - A third.
@@ -72,7 +72,7 @@ func TestParse(t *testing.T) {
 		text string
 	}{
 		{releasev1.NoteKind_NOTE_KIND_SECURITY, "A fix."},
-		{releasev1.NoteKind_NOTE_KIND_NEW, "Export all rows to a file, as CSV, JSON, or `INSERT` statements."},
+		{releasev1.NoteKind_NOTE_KIND_NEW, "Export all rows to a file from PostgreSQL® or `PostgreSQL`, as CSV, JSON, or `INSERT` statements, PostgreSQL included."},
 		{releasev1.NoteKind_NOTE_KIND_NEW, "A blank line between notes."},
 		{releasev1.NoteKind_NOTE_KIND_NEW, "A third."},
 		{releasev1.NoteKind_NOTE_KIND_FIXED, "A `<tag>` & more."},
@@ -128,6 +128,8 @@ func TestParseRefuses(t *testing.T) {
 		"unclosed code":      {entry("A.\n\n### New\n\n- A `span.\n"), "an unclosed code span"},
 		"double backticks":   {entry("A.\n\n### New\n\n- A ``span``.\n"), "an empty code span"},
 		"heading in section": {entry("A.\n\n### New\n\n- B.\n\n#### C\n"), "has a second paragraph"},
+		"a first mark bare":  {entry("On Oracle.\n\n### Fixed\n\n- Oracle® again.\n"), "1.0.0: its first Oracle is Oracle®"},
+		"a later Redis bare": {entry("On Redis®.\n\n### Fixed\n\n- Redis again.\n"), "every Redis is Redis®"},
 	}
 	for name, tc := range tests {
 		t.Run(name, func(t *testing.T) {
@@ -208,7 +210,7 @@ func TestAppStream(t *testing.T) {
         </ul>
         <p>New:</p>
         <ul>
-          <li>Export all rows to a file, as CSV, JSON, or <code>INSERT</code> statements.</li>
+          <li>Export all rows to a file from PostgreSQL® or <code>PostgreSQL</code>, as CSV, JSON, or <code>INSERT</code> statements, PostgreSQL included.</li>
           <li>A blank line between notes.</li>
           <li>A third.</li>
         </ul>
