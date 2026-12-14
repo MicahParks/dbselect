@@ -11,7 +11,8 @@ import { Capability } from "~/gen/dbselect/v1/connection_pb";
 import type { DependentRows } from "~/gen/dbselect/v1/result_pb";
 import { client, queryErrorOf } from "~/lib/api";
 import { can, speaksSql } from "~/lib/engine";
-import { formatCount } from "~/lib/text";
+import { countOf, formatCount } from "~/lib/text";
+import { useConfirmedWrite } from "~/workspace/confirm-writes";
 import { useWorkspace } from "~/workspace/context";
 import { ChangesBar } from "./changes-bar";
 import { commitRequest, pendingCount, pendingSteps, type PendingChanges } from "./pending";
@@ -59,6 +60,7 @@ function Bar({
     [connection.id, schema, name, changes],
   );
   const [dependents, setDependents] = useState<DependentRows[] | null>(null);
+  const confirmed = useConfirmedWrite();
 
   const commit = useMutation({
     mutationFn: async (cascade: boolean) => {
@@ -242,7 +244,25 @@ function Bar({
               size="s"
               variant="danger"
               loading={commit.isPending}
-              onClick={() => commit.mutate(true)}
+              onClick={() =>
+                confirmed({
+                  title: `Commit, deleting ${countOf(dependentTotal, "dependent row")}`,
+                  confirmLabel: "Commit and delete",
+                  lead: `This commits ${changesLabel(count)} to ${schema}.${name} and, in the same transaction, first deletes the rows that reference the deleted ones:`,
+                  warning: (
+                    <ul className="danger-facts" aria-label="What the delete reaches">
+                      {dependents
+                        .filter((d) => d.rowCount > 0n)
+                        .map((d, i) => (
+                          <li key={i} className="chip chip-danger chip-name">
+                            {countOf(Number(d.rowCount), "row")} of {d.schema}.{d.name}
+                          </li>
+                        ))}
+                    </ul>
+                  ),
+                  run: () => commit.mutate(true),
+                })
+              }
             >
               <span slot="start">
                 <FontAwesomeIcon icon={faTrash} />

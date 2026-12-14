@@ -6,10 +6,14 @@ import {
   answerLicense,
   askReporting,
   connect,
+  connectionSwitch,
   discardPending,
   expectAccessible,
+  flip,
   lockChain,
+  moreOptions,
   openDialog,
+  pickColor,
   openSupport,
   openTable,
   pendingBar,
@@ -99,6 +103,31 @@ for (const colorScheme of ["light", "dark"] as const) {
         .click();
       await expect(page.getByRole("menuitem", { name: "Duplicate" })).toBeVisible();
       await expectAccessible(page, "a saved connection's menu");
+    });
+
+    test("a connection's color and its confirm before a write", async ({ page }) => {
+      await page.goto("/connect/new");
+      await moreOptions(page);
+      await flip(page, "Confirm writes");
+      await pickColor(page, "Yellow");
+      await expectAccessible(page, "the connection form's color and Confirm writes");
+
+      // A color is read under black or under white: one of each.
+      for (const color of ["Yellow", "Red"]) {
+        await connect(page, { confirmWrites: true, color });
+        await connectionSwitch(page).click();
+        await expect(page.getByRole("menuitem", { name: "Disconnect" })).toBeVisible();
+        await expectAccessible(page, `the top bar and the open connections in ${color}`);
+        await page.keyboard.press("Escape");
+        await expect(page.getByRole("menuitem", { name: "Disconnect" })).toBeHidden();
+      }
+
+      await runQuery(page, "DELETE FROM e2e.scratch WHERE false");
+      const ask = openDialog(page, "Run 1 statement that may write");
+      await expect(ask.getByRole("button", { name: "Run it" })).toBeVisible();
+      await expectAccessible(page, "the confirm before a write");
+      await ask.getByRole("button", { name: "Cancel" }).click();
+      await expect(ask).toHaveCount(0);
     });
 
     test("the settings pages and an import's choices", async ({ page }) => {

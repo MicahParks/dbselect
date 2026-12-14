@@ -22,6 +22,7 @@ import { autofocus } from "~/lib/autofocus";
 import { engineText } from "~/lib/engine";
 import { own, typed } from "~/lib/events";
 import { invalidateCatalog } from "~/lib/session";
+import { useConfirmedWrite } from "~/workspace/confirm-writes";
 import { useWorkspace } from "~/workspace/context";
 import { CreateFold } from "./create-fold";
 import { defaultsReason, keyReason, optionValues, type OptionInputs } from "./create-options";
@@ -151,9 +152,17 @@ export function NewTableDialog({
       reset();
     }
   }, [open, reset]);
+  const confirmed = useConfirmedWrite();
   const submit = () => {
     if (ready && !create.isPending) {
-      create.mutate();
+      confirmed({
+        title: `Create ${request.schema}.${request.name}`,
+        confirmLabel: "Create table",
+        lead: "This will run:",
+        statements: async (signal) =>
+          (await client.createTable({ ...request, validateOnly: true }, { signal })).statements,
+        run: () => create.mutate(),
+      });
     }
   };
   const onKey = (event: KeyboardEvent<HTMLDivElement>) => {

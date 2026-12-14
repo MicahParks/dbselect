@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"strings"
 
 	"connectrpc.com/connect/v2"
 	"google.golang.org/protobuf/proto"
@@ -31,6 +32,7 @@ func (s *Service) Connect(ctx context.Context, req *dbselectv1.ConnectRequest) (
 	var db engine.DB
 	var describe func(error) *dbselectv1.QueryError
 	savedName := ""
+	var marks session.Marks
 	if clone := req.GetClone(); clone != nil {
 		base, ok := sess.Conn(clone.GetConnectionId())
 		if !ok {
@@ -41,8 +43,13 @@ func (s *Service) Connect(ctx context.Context, req *dbselectv1.ConnectRequest) (
 			return nil, lacks
 		}
 		describe = base.DB.Describe
+		// Another database of the same server is the same connection to its customer: marked as it is.
+		marks = base.Marks
 		db, err = lister.Clone(cctx, clone.GetDatabase())
 	} else {
+		if marks, err = marksOf(cfg, req); err != nil {
+			return nil, err
+		}
 		var params engine.Params
 		params, savedName, err = connectParams(cctx, cfg, s.secrets, req)
 		if _, unread := errors.AsType[*config.SecretError](err); unread {
@@ -68,7 +75,7 @@ func (s *Service) Connect(ctx context.Context, req *dbselectv1.ConnectRequest) (
 	if err != nil {
 		return nil, connectError(describe, err)
 	}
-	conn := sess.Add(id, db, savedName)
+	conn := sess.Add(id, db, savedName, marks)
 	info := db.Info()
 	s.l.InfoContext(ctx, "connected",
 		"connection", id[:8],
@@ -80,6 +87,20 @@ func (s *Service) Connect(ctx context.Context, req *dbselectv1.ConnectRequest) (
 		"sshHost", info.SSHHost,
 	)
 	return dbselectv1.ConnectResponse_builder{Connection: connectionProto(conn)}.Build(), nil
+}
+
+// marksOf is the color and the confirm before writes a request's connection opens with: its saved connection's, or
+// its own for a url or fields.
+func marksOf(cfg config.Config, msg *dbselectv1.ConnectRequest) (session.Marks, error) {
+	if msg.HasSavedName() {
+		conn, _ := cfg.Connection(msg.GetSavedName())
+		return session.Marks{Color: conn.Color, ConfirmWrites: conn.ConfirmWrites}, nil
+	}
+	color := strings.ToLower(strings.TrimSpace(msg.GetColor()))
+	if color != "" && !config.ValidColor(color) {
+		return session.Marks{}, connect.NewError(connect.CodeInvalidArgument, fmt.Sprintf("color %q is not a color as #rrggbb, such as #d92d20", msg.GetColor()))
+	}
+	return session.Marks{Color: color, ConfirmWrites: msg.GetConfirmWrites()}, nil
 }
 
 // connectParams is what a request opens, and the saved connection's name when it names one, whose secret is

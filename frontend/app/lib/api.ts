@@ -5,7 +5,11 @@ import { QueryClient } from "@tanstack/react-query";
 import { ChartService } from "~/gen/dbselect/v1/chart_service_pb";
 import { ConfigService } from "~/gen/dbselect/v1/config_service_pb";
 import { DashboardService } from "~/gen/dbselect/v1/dashboard_service_pb";
-import { DbSelectService } from "~/gen/dbselect/v1/dbselect_service_pb";
+import {
+  DbSelectService,
+  WritesNeedConfirmingSchema,
+  type StatementText,
+} from "~/gen/dbselect/v1/dbselect_service_pb";
 import { LicenseService } from "~/gen/dbselect/v1/license_service_pb";
 import { ReportingService } from "~/gen/dbselect/v1/reporting_service_pb";
 import { QueryErrorSchema, type QueryError } from "~/gen/dbselect/v1/result_pb";
@@ -56,4 +60,15 @@ export function queryErrorOf(error: unknown): QueryError | undefined {
     return undefined;
   }
   return error.findDetails(QueryErrorSchema)[0];
+}
+
+/**
+ * writesToConfirm are the statements a run was refused over, on a connection that confirms writes: each one that
+ * may write. Undefined is any other failure.
+ */
+export function writesToConfirm(error: unknown): StatementText[] | undefined {
+  if (!(error instanceof ConnectError)) {
+    return undefined;
+  }
+  return error.findDetails(WritesNeedConfirmingSchema)[0]?.statements;
 }

@@ -17,6 +17,15 @@ export async function moreOptions(page: Page) {
   await openFold(page.locator("wa-details.form-more"), "More options");
 }
 
+/** pickColor gives the connection form's Color one of the colors it suggests, by the color's name. */
+export async function pickColor(page: Page, name: string) {
+  const color = page.getByRole("group", { name: "Color" });
+  await color.getByRole("button", { name: "Color", exact: true }).click();
+  await color.getByRole("button", { name, exact: true }).click();
+  await page.keyboard.press("Escape");
+  await expect(color.getByText(name, { exact: true })).toBeVisible();
+}
+
 /** connectionSwitch is the connection's name in the workspace's top bar, which opens the connection's menu. */
 export function connectionSwitch(page: Page) {
   return page.locator(".connection-switch");

@@ -146,6 +146,39 @@ h4 {
   text-transform: none;
 }
 
+/*
+ * A connection's color, --db-mark, which the customer picked: a bare square of it, framed so it shows on any
+ * surface, and the ink that reads on a fill of it, which the element's data-mark-ink names.
+ */
+.mark-swatch {
+  display: inline-block;
+  flex: none;
+  box-sizing: border-box;
+  width: 0.85em;
+  height: 0.85em;
+  border: var(--db-rule-width) solid var(--wa-color-surface-border);
+  background-color: var(--db-mark);
+}
+
+/* A connection of no color keeps a swatch's place and shows none. */
+.mark-swatch:not([data-mark-ink]) {
+  visibility: hidden;
+}
+
+[data-mark-ink="dark"] {
+  --db-mark-ink: var(--db-color-mark-ink-dark);
+}
+
+[data-mark-ink="light"] {
+  --db-mark-ink: var(--db-color-mark-ink-light);
+}
+
+/* A connection's name on its color. */
+.mark-chip[data-mark-ink] {
+  background-color: var(--db-mark);
+  color: var(--db-mark-ink);
+}
+
 kbd {
   display: inline-block;
   min-width: 1.2em;

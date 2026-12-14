@@ -34,6 +34,8 @@ export function draftOf(saved: SavedConnection, engines: EngineTraits[]): Draft 
     passwordCommand: joinCommand(saved.passwordCommand),
     port: String(traitsOf(engines, saved.engine)?.defaultPort ?? ""),
     readOnly: saved.readOnly,
+    confirmWrites: saved.confirmWrites,
+    color: saved.color,
     pooler: saved.pooler,
     mcpAccess: saved.mcpAccess,
     ...(saved.mcpLogin && {
@@ -215,6 +217,8 @@ function targetOf(draft: Draft, engines: EngineTraits[]) {
       : undefined,
     readOnly: draft.readOnly,
     pooler: pooled(draft, engines),
+    confirmWrites: draft.confirmWrites,
+    color: draft.color,
   };
 }
 

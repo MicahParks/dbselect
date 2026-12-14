@@ -11,6 +11,7 @@ import { fetchEngines, fetchSession, identity, rememberConnection } from "~/lib/
 import { fetchSettings } from "~/lib/settings";
 import { tableStores } from "~/table/stores";
 import { closeConsole, consolesQuery } from "~/workspace/consoles";
+import { ConfirmWritesHost } from "~/workspace/confirm-writes";
 import { useChangedTableCount, WorkspaceContext } from "~/workspace/context";
 import { Shell } from "~/workspace/shell";
 import { WorkspaceStore } from "~/workspace/store";
@@ -119,9 +120,11 @@ export default function Workspace({ loaderData }: Route.ComponentProps) {
 
   return (
     <WorkspaceContext value={workspace}>
-      <Shell>
-        <Outlet />
-      </Shell>
+      <ConfirmWritesHost>
+        <Shell>
+          <Outlet />
+        </Shell>
+      </ConfirmWritesHost>
     </WorkspaceContext>
   );
 }

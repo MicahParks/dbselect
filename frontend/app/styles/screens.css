@@ -179,6 +179,25 @@
   box-shadow: var(--wa-shadow-m);
 }
 
+/* A colored connection's card: its color along the top edge, and its engine's block in the color. */
+.connection-card[data-mark-ink] {
+  position: relative;
+}
+
+.connection-card[data-mark-ink]::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: var(--db-band);
+  border-bottom: var(--db-rule);
+  background-color: var(--db-mark);
+}
+
+.connection-card[data-mark-ink] .engine-mark {
+  background-color: var(--db-mark);
+  color: var(--db-mark-ink);
+}
+
 .connection-card-head {
   display: flex;
   align-items: center;
@@ -537,6 +556,33 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--wa-space-2xs);
+}
+
+/* A connection's color: the picker, the color in words, and the way back to none. */
+.color-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-2xs);
+  min-width: 0;
+}
+
+.color-field-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wa-space-s);
+}
+
+.color-field-value {
+  min-width: 4.5rem;
+}
+
+/* The field's hint, drawn as Web Awesome draws one of its own. */
+.color-field-hint {
+  color: var(--wa-form-control-hint-color);
+  font-size: var(--wa-font-size-smaller);
+  font-weight: var(--wa-form-control-hint-font-weight);
+  line-height: var(--wa-form-control-hint-line-height);
 }
 
 /* What the form does, kept in reach however long the form is. */

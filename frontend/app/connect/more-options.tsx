@@ -8,7 +8,9 @@ import { useState } from "react";
 import { PasswordStore, type EngineTraits } from "~/gen/dbselect/v1/connection_pb";
 import { engineText } from "~/lib/engine";
 import { own } from "~/lib/events";
+import { colorText, markOf } from "~/lib/mark";
 import { AILoginFields } from "./ai-login";
+import { ColorField } from "./color-field";
 import {
   holdsReadOnly,
   keepsPassword,
@@ -26,8 +28,8 @@ import { SshFields } from "./ssh-fields";
 
 /**
  * MoreOptions is the fold of what most connections never change: where the password is kept and the command that
- * prints it, the SSH tunnel, the pooler, a read-only session, and the AI login. It says in chips what it holds while
- * shut, and starts open on a connection that sets any of it.
+ * prints it, the SSH tunnel, the pooler, a read-only session, a confirm before writes, the color, and the AI login.
+ * It says in chips what it holds while shut, and starts open on a connection that sets any of it.
  */
 export function MoreOptions({
   draft,
@@ -51,6 +53,8 @@ export function MoreOptions({
       draft.ssh ||
       draft.pooler ||
       draft.readOnly ||
+      draft.confirmWrites ||
+      draft.color !== "" ||
       draft.aiLogin ||
       draft.passwordStore === PasswordStore.COMMAND,
   );
@@ -81,6 +85,12 @@ export function MoreOptions({
               {word}
             </span>
           ))}
+          {draft.color !== "" && (
+            <span className="chip chip-name">
+              <span className="mark-swatch" aria-hidden="true" {...markOf(draft.color)}></span>
+              {colorText(draft.color).toLowerCase()}
+            </span>
+          )}
         </span>
       </span>
       <div className="form-section">
@@ -151,6 +161,21 @@ export function MoreOptions({
           </span>
         </wa-switch>
 
+        <wa-switch
+          checked={draft.confirmWrites}
+          onInput={(e) => set({ confirmWrites: (e.target as WaSwitch).checked })}
+        >
+          Confirm writes
+          <span slot="hint">
+            dbSelect asks before it runs anything that may write on this connection from its window:
+            a statement in the SQL editor, a commit of edited rows, a change to a table's structure,
+            an import, a restore. It shows what will run first. AI clients are not asked: their
+            access is set on the AI clients page.
+          </span>
+        </wa-switch>
+
+        <ColorField color={draft.color} onChange={(color) => set({ color })} />
+
         <AILoginFields
           draft={draft}
           setDraft={setDraft}
@@ -164,7 +189,8 @@ export function MoreOptions({
 
 /**
  * moreSummary says what More options holds while it is folded, so nothing set is out of sight: where the
- * password is kept, a tunnel, a pooler, a read-only session, an AI login.
+ * password is kept, a tunnel, a pooler, a read-only session, a confirm before writes, an AI login. The color is
+ * its own chip, drawn with its swatch.
  */
 function moreSummary(
   draft: Draft,
@@ -188,6 +214,9 @@ function moreSummary(
   }
   if (draft.readOnly) {
     words.push("read-only");
+  }
+  if (draft.confirmWrites) {
+    words.push("confirm writes");
   }
   if (draft.aiLogin) {
     words.push("AI login");

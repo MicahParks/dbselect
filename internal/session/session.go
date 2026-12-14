@@ -14,11 +14,20 @@ import (
 	"github.com/MicahParks/dbselect/internal/engine"
 )
 
+// Marks are what a connection's windows show and ask, the saved connection's as it was opened or a Connect once
+// request's: a color, and a confirm before anything that may write.
+type Marks struct {
+	// Color is "#rrggbb", or empty for none.
+	Color         string
+	ConfirmWrites bool
+}
+
 type Conn struct {
 	ID        string
 	SavedName string
-	Opened    time.Time
-	DB        engine.DB
+	Marks
+	Opened time.Time
+	DB     engine.DB
 
 	mu sync.Mutex
 	// imp is the connection's one open import, which holds a transaction between requests.
@@ -36,8 +45,8 @@ type Session struct {
 	conns []*Conn
 }
 
-func (s *Session) Add(id string, db engine.DB, savedName string) *Conn {
-	c := &Conn{ID: id, SavedName: savedName, Opened: time.Now(), DB: db}
+func (s *Session) Add(id string, db engine.DB, savedName string, marks Marks) *Conn {
+	c := &Conn{ID: id, SavedName: savedName, Marks: marks, Opened: time.Now(), DB: db}
 	s.mu.Lock()
 	s.conns = append(s.conns, c)
 	s.mu.Unlock()

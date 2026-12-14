@@ -979,6 +979,35 @@
   box-shadow: inset 0 var(--wa-border-width-l) 0 0 var(--wa-color-danger-fill-loud);
 }
 
+/*
+ * A confirmation before a write, on a connection that asks for one: wide enough for a statement, the
+ * connection's color along its top where it has one, and what will run as a list that scrolls.
+ */
+.confirm-writes {
+  --width: min(44rem, calc(100vw - 2 * var(--wa-space-s)));
+}
+
+.confirm-writes[data-mark-ink]::part(header) {
+  box-shadow: inset 0 var(--db-band) 0 0 var(--db-mark);
+}
+
+.confirm-writes-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-xs);
+  max-height: min(22rem, 50vh);
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+  list-style: none;
+}
+
+.confirm-writes-list .ddl {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .confirm-title {
   display: inline-flex;
   align-items: center;

@@ -1,0 +1,76 @@
+package redis
+
+import (
+	"slices"
+	"strings"
+)
+
+// flaggedReadOnly are the commands Redis 8.12 and Valkey 9.2 flag readonly in COMMAND's reply, a container's
+// subcommand after a space, without the modules' own plumbing (_FT., SEARCH., TIMESERIES.). Sorted.
+var flaggedReadOnly = []string{
+	"ARCOUNT", "ARGET", "ARGETRANGE", "ARGREP", "ARINFO", "ARLASTITEMS", "ARLEN", "ARMGET", "ARNEXT", "AROP",
+	"ARSCAN", "BF.CARD", "BF.DEBUG", "BF.EXISTS", "BF.INFO", "BF.MEXISTS", "BF.SCANDUMP", "BITCOUNT", "BITFIELD_RO",
+	"BITPOS", "BITRANGEINTARRAY", "CF.COMPACT", "CF.COUNT", "CF.DEBUG", "CF.EXISTS", "CF.INFO", "CF.MEXISTS",
+	"CF.SCANDUMP", "CLUSTERSCAN", "CMS.INFO", "CMS.QUERY", "DBSIZE", "DIGEST", "DUMP", "EVALSHA_RO", "EVAL_RO",
+	"EXISTS", "EXPIRETIME", "FCALL_RO", "FT.AGGREGATE", "FT.ALIASLIST", "FT.CONFIG GET", "FT.CONFIG HELP",
+	"FT.CURSOR DEL", "FT.CURSOR GC", "FT.CURSOR READ", "FT.DICTDUMP", "FT.EXPLAIN", "FT.EXPLAINCLI", "FT.GET",
+	"FT.HYBRID", "FT.INFO", "FT.MGET", "FT.PROFILE", "FT.SEARCH", "FT.SPELLCHECK", "FT.SUGGET", "FT.SUGLEN",
+	"FT.SYNDUMP", "FT.TAGVALS", "FT._LIST", "GEODIST", "GEOHASH", "GEOPOS", "GEORADIUSBYMEMBER_RO", "GEORADIUS_RO",
+	"GEOSEARCH", "GET", "GETBIT", "GETRANGE", "HEXISTS", "HEXPIRETIME", "HGET", "HGETALL", "HKEYS", "HLEN", "HMGET",
+	"HPEXPIRETIME", "HPTTL", "HRANDFIELD", "HSCAN", "HSTRLEN", "HTTL", "HVALS", "JSON.ARRINDEX", "JSON.ARRLEN",
+	"JSON.DEBUG", "JSON.GET", "JSON.MGET", "JSON.OBJKEYS", "JSON.OBJLEN", "JSON.RESP", "JSON.STRLEN", "JSON.TYPE",
+	"KEYS", "LCS", "LINDEX", "LLEN", "LOLWUT", "LPOS", "LRANGE", "MEMORY USAGE", "MGET", "OBJECT ENCODING",
+	"OBJECT FREQ", "OBJECT IDLETIME", "OBJECT REFCOUNT", "PEXPIRETIME", "PFCOUNT", "PHGET", "PHGETALL", "PHMGET",
+	"PHPATHCOUNT", "PHPATHEXISTS", "PHPATHSCAN", "PHPREFIXES", "PHSCAN", "PTTL", "RANDOMKEY", "SCAN", "SCARD",
+	"SDIFF", "SDIFFCARD", "SEXPIRETIME", "SINTER", "SINTERCARD", "SISMEMBER", "SMEMBERS", "SMISMEMBER", "SORT_RO",
+	"SPEXPIRETIME", "SPTTL", "SRANDMEMBER", "SSCAN", "STRLEN", "STTL", "SUBSTR", "SUNION", "SUNIONCARD",
+	"TDIGEST.BYRANK", "TDIGEST.BYREVRANK", "TDIGEST.CDF", "TDIGEST.INFO", "TDIGEST.MAX", "TDIGEST.MIN",
+	"TDIGEST.QUANTILE", "TDIGEST.RANK", "TDIGEST.REVRANK", "TDIGEST.TRIMMED_MEAN", "TOPK.COUNT", "TOPK.INFO",
+	"TOPK.LIST", "TOPK.QUERY", "TOUCH", "TS.GET", "TS.INFO", "TS.MGET", "TS.MRANGE", "TS.MREVRANGE", "TS.NRANGE",
+	"TS.NREVRANGE", "TS.QUERYINDEX", "TS.QUERYLABELS", "TS.RANGE", "TS.READ", "TS.REVRANGE", "TTL", "TYPE", "VCARD",
+	"VDIM", "VEMB", "VGETATTR", "VINFO", "VISMEMBER", "VLINKS", "VRANDMEMBER", "VRANGE", "VSIM", "XINFO CONSUMERS",
+	"XINFO GROUPS", "XINFO STREAM", "XLEN", "XPENDING", "XRANGE", "XREAD", "XREVRANGE", "ZCARD", "ZCOUNT", "ZDIFF",
+	"ZINTER", "ZINTERCARD", "ZLEXCOUNT", "ZMSCORE", "ZRANDMEMBER", "ZRANGE", "ZRANGEBYLEX", "ZRANGEBYSCORE", "ZRANK",
+	"ZREVRANGE", "ZREVRANGEBYLEX", "ZREVRANGEBYSCORE", "ZREVRANK", "ZSCAN", "ZSCORE", "ZUNION",
+}
+
+// harmless are the commands the servers flag neither readonly nor write that change nothing a server holds: what
+// asks of the server, and what is the connection's own, a transaction's bounds among them, since each command
+// queued in one is asked about as it is typed. Sorted.
+var harmless = []string{
+	"ACL CAT", "ACL DRYRUN", "ACL GENPASS", "ACL GETUSER", "ACL HELP", "ACL LIST", "ACL USERS", "ACL WHOAMI",
+	"ASKING", "AUTH", "CLIENT GETNAME", "CLIENT GETREDIR", "CLIENT HELP", "CLIENT ID", "CLIENT INFO", "CLIENT LIST",
+	"CLIENT TRACKINGINFO", "CLUSTER COUNT-FAILURE-REPORTS", "CLUSTER COUNTKEYSINSLOT", "CLUSTER GETKEYSINSLOT",
+	"CLUSTER HELP", "CLUSTER INFO", "CLUSTER KEYSLOT", "CLUSTER LINKS", "CLUSTER MYID", "CLUSTER MYSHARDID",
+	"CLUSTER NODES", "CLUSTER REPLICAS", "CLUSTER SHARDS", "CLUSTER SLAVES", "CLUSTER SLOTS", "COMMAND",
+	"COMMAND COUNT", "COMMAND DOCS", "COMMAND GETKEYS", "COMMAND GETKEYSANDFLAGS", "COMMAND HELP", "COMMAND INFO",
+	"COMMAND LIST", "COMMANDLOG GET", "COMMANDLOG HELP", "COMMANDLOG LEN", "CONFIG GET", "CONFIG HELP", "DISCARD",
+	"ECHO", "EXEC", "FUNCTION DUMP", "FUNCTION HELP", "FUNCTION LIST", "FUNCTION STATS", "INFO", "LASTSAVE",
+	"LATENCY DOCTOR", "LATENCY GRAPH", "LATENCY HELP", "LATENCY HISTOGRAM", "LATENCY HISTORY", "LATENCY LATEST",
+	"MEMORY DOCTOR", "MEMORY HELP", "MEMORY MALLOC-STATS", "MEMORY STATS", "MODULE HELP", "MODULE LIST", "MULTI",
+	"OBJECT HELP", "PING", "PUBSUB CHANNELS", "PUBSUB HELP", "PUBSUB NUMPAT", "PUBSUB NUMSUB",
+	"PUBSUB SHARDCHANNELS", "PUBSUB SHARDNUMSUB", "QUIT", "READONLY", "READWRITE", "RESET", "ROLE", "SCRIPT EXISTS",
+	"SCRIPT HELP", "SCRIPT SHOW", "SELECT", "SLOWLOG GET", "SLOWLOG HELP", "SLOWLOG LEN", "TIME", "UNWATCH", "WAIT",
+	"WAITAOF", "WATCH", "XGROUP HELP", "XINFO HELP",
+}
+
+// mayWrite reports a command that may change what the server holds: all but the ones flagged read-only and the
+// harmless. A command neither list knows, a module's or a later version's, may write. A line the console cannot
+// read or will not send runs nothing.
+func mayWrite(line string) bool {
+	args, err := split(line)
+	if err != nil || len(args) == 0 || unsent(args) {
+		return false
+	}
+	verb := strings.ToUpper(args[0])
+	if len(args) > 1 && reads(verb+" "+strings.ToUpper(args[1])) {
+		return false
+	}
+	return !reads(verb)
+}
+
+func reads(name string) bool {
+	_, flagged := slices.BinarySearch(flaggedReadOnly, name)
+	_, safe := slices.BinarySearch(harmless, name)
+	return flagged || safe
+}

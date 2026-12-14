@@ -9,8 +9,10 @@ import {
   editRoundTrip,
   importRoundTrip,
   insertRoundTrip,
+  openDialog,
   openTable,
   pendingBar,
+  postgres,
   stageEdit,
   structureRoundTrip,
   toast,
@@ -241,6 +243,33 @@ test("commits the deletion of a referenced row with its dependents after a previ
 }) => {
   await cascadeRoundTrip(page, "e2e", "editable", "dependents", 3);
   await expect(toast(page, "Committed 1 pending change: 3 rows across 2 tables")).toBeVisible();
+});
+
+test("a connection that confirms writes shows a commit's statements, and commits only once confirmed", async ({
+  page,
+}) => {
+  await connect(page, { confirmWrites: true });
+  await openTable(page, "e2e", "editable");
+  const held = () =>
+    postgres("SELECT label FROM e2e.editable WHERE label IN ('held', 'confirmed')");
+  await stageEdit(page, "held", "confirmed");
+  const bar = pendingBar(page);
+  await bar.getByRole("button", { name: "Commit", exact: true }).click();
+
+  const ask = openDialog(page, "Commit 1 pending change");
+  await expect(ask.getByRole("list", { name: "What will run" }).getByRole("listitem")).toHaveText([
+    /^UPDATE "e2e"\."editable" SET "label" = 'confirmed' WHERE "id" = \d+;$/,
+  ]);
+  await ask.getByRole("button", { name: "Cancel" }).click();
+  await expect(ask).toHaveCount(0);
+  await expect(bar.getByText("1 pending change", { exact: true })).toBeVisible();
+  expect(await held()).toEqual([{ label: "held" }]);
+
+  await page.keyboard.press("ControlOrMeta+s");
+  await ask.getByRole("button", { name: "Commit", exact: true }).click();
+  await expect(toast(page, "Committed 1 pending change")).toBeVisible();
+  await expect(bar).not.toBeVisible();
+  expect(await held()).toEqual([{ label: "confirmed" }]);
 });
 
 test("imports a CSV file, and keeps nothing of one the database refuses", async ({ page }) => {

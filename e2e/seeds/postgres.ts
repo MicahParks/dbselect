@@ -106,7 +106,9 @@ export async function seedPostgres(url: string) {
     await client.query(
       "CREATE TABLE e2e.editable (id serial PRIMARY KEY, label text NOT NULL, qty int)",
     );
-    await client.query("INSERT INTO e2e.editable (label, qty) VALUES ('alpha', 1), ('beta', 2)");
+    await client.query(
+      "INSERT INTO e2e.editable (label, qty) VALUES ('alpha', 1), ('beta', 2), ('held', 3)",
+    );
     await client.query(
       "CREATE TABLE e2e.dependents (id serial PRIMARY KEY, editable_id int NOT NULL REFERENCES e2e.editable (id))",
     );

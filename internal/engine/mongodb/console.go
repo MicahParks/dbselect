@@ -218,6 +218,10 @@ func (c *console) transaction() dbselectv1.TransactionState {
 }
 
 func (c *console) Execute(ctx context.Context, p engine.ExecParams, send engine.Send) error {
+	if p.MayWrite == nil {
+		explained := p.Explain != dbselectv1.ExplainMode_EXPLAIN_MODE_UNSPECIFIED
+		p.MayWrite = func(text string) bool { return c.mayWrite(text, explained) }
+	}
 	stmts, err := p.Pick(split(p.SQL))
 	if err != nil {
 		return err

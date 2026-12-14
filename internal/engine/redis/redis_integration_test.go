@@ -552,6 +552,56 @@ func testServer(t *testing.T, url string, want dbselectv1.Engine) {
 				t.Error("a command after a refused one ran")
 			}
 		})
+		t.Run("a confirm before writes", func(t *testing.T) {
+			var refused *engine.WritesNeedConfirming
+			err := console.Execute(ctx, engine.ExecParams{SQL: "GET greeting\nSET confirmed 1\nINFO server\nDEL confirmed", MaxRows: 10, ConfirmWrites: true}, func(*dbselectv1.ExecuteQueryResponse) error {
+				t.Error("a refused run sent an event")
+				return nil
+			})
+			if !errors.As(err, &refused) {
+				t.Fatalf("err %v", err)
+			}
+			var lines []string
+			for _, s := range refused.Statements {
+				lines = append(lines, s.SQL)
+			}
+			if !slices.Equal(lines, []string{"SET confirmed 1", "DEL confirmed"}) || c.Exists(ctx, "confirmed").Val() != 0 {
+				t.Errorf("refused %q", lines)
+			}
+			if _, rows, qe := table(run(t, "GET greeting\nDBSIZE", engine.ExecParams{ConfirmWrites: true}), 1); qe != nil || len(rows) != 1 {
+				t.Errorf("reads asked: %q %v", rows, qe)
+			}
+		})
+		t.Run("the server's own flags", func(t *testing.T) {
+			reply, err := c.Do(ctx, "COMMAND").Slice()
+			if err != nil {
+				t.Fatal(err)
+			}
+			var walk func(entries []any)
+			walk = func(entries []any) {
+				for _, e := range entries {
+					entry := e.([]any)
+					name := strings.ToUpper(strings.ReplaceAll(entry[0].(string), "|", " "))
+					var flags []string
+					for _, f := range entry[2].([]any) {
+						flags = append(flags, f.(string))
+					}
+					var subcommands []any
+					if len(entry) > 9 {
+						subcommands, _ = entry[9].([]any)
+					}
+					walk(subcommands)
+					plumbing := strings.HasPrefix(name, "_") || strings.HasPrefix(name, "SEARCH.") || strings.HasPrefix(name, "TIMESERIES.")
+					switch {
+					case slices.Contains(flags, "write") && reads(name):
+						t.Errorf("%s is flagged write, and the console takes it for a read", name)
+					case slices.Contains(flags, "readonly") && !slices.Contains(flags, "write") && len(subcommands) == 0 && !plumbing && !reads(name):
+						t.Errorf("%s is flagged readonly, and the console asks before it", name)
+					}
+				}
+			}
+			walk(reply)
+		})
 		t.Run("the cursor's line", func(t *testing.T) {
 			cursor := len("GET greeting\nLRANGE ")
 			got := run(t, "GET greeting\nLRANGE queue 0 -1\nGET expiring", engine.ExecParams{Cursor: &cursor})

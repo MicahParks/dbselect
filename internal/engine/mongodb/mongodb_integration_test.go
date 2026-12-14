@@ -583,6 +583,42 @@ func testServer(t *testing.T, raw string, sharded bool) {
 		}
 	})
 
+	t.Run("a confirm before writes refuses the run whole and names the writes", func(t *testing.T) {
+		console, err := db.Console(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer console.Close()
+		text := "db.suite_orders.find({status: 'A'})\ndb.suite_confirm.insertOne({a: 1})\ndb.suite_orders.countDocuments({})\ndb.suite_confirm.drop()"
+		var refused *engine.WritesNeedConfirming
+		err = console.Execute(ctx, engine.ExecParams{SQL: text, MaxRows: 10, ConfirmWrites: true}, func(*dbselectv1.ExecuteQueryResponse) error {
+			t.Error("a refused run sent an event")
+			return nil
+		})
+		if !errors.As(err, &refused) {
+			t.Fatalf("err %v", err)
+		}
+		var writes []string
+		for _, s := range refused.Statements {
+			writes = append(writes, s.SQL)
+		}
+		if !slices.Equal(writes, []string{"db.suite_confirm.insertOne({a: 1})", "db.suite_confirm.drop()"}) {
+			t.Errorf("refused %q", writes)
+		}
+		ev := run(t, console, engine.ExecParams{SQL: "db.suite_confirm.find({})", ConfirmWrites: true})
+		if len(ev.failed) > 0 || len(ev.rows) != 0 {
+			t.Errorf("the refused insert ran: %v %v", ev.rows, ev.failed)
+		}
+		ev = run(t, console, engine.ExecParams{SQL: "db.suite_orders.updateMany({}, {$set: {a: 2}}).explain()", ConfirmWrites: true})
+		if len(ev.failed) > 0 {
+			t.Errorf("an explained write: %v", ev.failed)
+		}
+		ev = run(t, console, engine.ExecParams{SQL: "db.suite_orders.deleteMany({})", ConfirmWrites: true, Explain: dbselectv1.ExplainMode_EXPLAIN_MODE_PLAN})
+		if len(ev.failed) > 0 {
+			t.Errorf("a write under Explain: %v", ev.failed)
+		}
+	})
+
 	t.Run("explain reads the plan into the tree", func(t *testing.T) {
 		console, err := db.Console(ctx)
 		if err != nil {

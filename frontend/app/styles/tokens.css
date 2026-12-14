@@ -32,6 +32,11 @@
   --db-frame: var(--wa-border-width-s) solid var(--wa-color-surface-border);
   --db-rule: var(--db-rule-width) solid var(--db-color-rule);
   --db-content-width: 64rem;
+  /* How deep a connection's color runs along the top edge of what is the connection's. */
+  --db-band: 0.3125rem;
+  /* The two inks a connection's color is read under. Which one reads is computed from these two values. */
+  --db-color-mark-ink-dark: black;
+  --db-color-mark-ink-light: white;
   /* Values are read by the hundred: a size between the theme's small and extra small. */
   --db-font-size-data: 0.8125rem;
 

@@ -44,6 +44,8 @@ Each change is staged, as a row edit is. A changed row is marked **EDITED**, **N
 1. Choose **SQL**, on the pending bar under the structure, to see the statements.
 2. Choose **Apply**, or press <Kbd>Ctrl</Kbd>+<Kbd>S</Kbd>, to run them. A second prompt names each column, key, index, or trigger the changes drop.
 
+On a connection with [**Confirm writes**](/docs/connecting#confirm-writes) on, **Apply** shows the statements first, whatever they change. A sequence's **Apply** and a new table's **Create table** do too.
+
 **Discard** drops every pending structure change, after asking. Commit or discard the table's pending row changes before you apply: they may name a column the structure changes.
 
 Whether a refusal keeps the changes before it depends on the database:

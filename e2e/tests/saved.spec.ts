@@ -7,7 +7,16 @@ import {
   sqliteFile,
 } from "../playwright.config";
 import { configFile, configMode, forget, keyringFile, loseSecret, more } from "./config";
-import { chooseEngine, flip, moreOptions, savedCard, toast, toastGone } from "./helpers";
+import {
+  chooseEngine,
+  connectionSwitch,
+  flip,
+  moreOptions,
+  pickColor,
+  savedCard,
+  toast,
+  toastGone,
+} from "./helpers";
 
 /**
  * fillServer names a new connection and fills the form's fields for the server at target, its password the one
@@ -91,6 +100,59 @@ test("a connection is saved, edited, duplicated, opened, and deleted from the sc
   await expect(savedCard(page, "renamed copy")).toHaveCount(0);
   await expect(savedCard(page, "renamed")).toBeVisible();
   expect(configFile().connections?.map((c) => c.name)).not.toContain("renamed copy");
+});
+
+test("a connection's color and Confirm writes are saved from the form, mark its card and its window, and come off again", async ({
+  page,
+}) => {
+  await forget(page, "guarded");
+  await page.goto("/connect/new");
+  await chooseEngine(page, "SQLite");
+  await page.getByRole("textbox", { name: "Database file" }).fill(sqliteFile);
+  await page.getByRole("textbox", { name: "Name", exact: true }).fill("guarded");
+  await moreOptions(page);
+  await flip(page, "Confirm writes");
+  await pickColor(page, "Red");
+  const save = page.getByRole("button", { name: "Save", exact: true });
+  await save.click();
+
+  const card = savedCard(page, "guarded");
+  await expect(card).toContainText("confirm writes");
+  await expect(card).toHaveAttribute("data-mark-ink", "light");
+  const entry = { name: "guarded", engine: "sqlite", file: sqliteFile };
+  expect(configFile().connections).toContainEqual({
+    ...entry,
+    color: "#dc2626",
+    confirmWrites: true,
+  });
+
+  // The window of a colored connection has the color along its top bar, and says that it confirms writes.
+  await card.getByRole("button", { name: "Connect", exact: true }).click();
+  await page.waitForURL(/\/c\/[0-9a-f]+/);
+  const bar = page.locator("header.topbar");
+  await expect(bar).toHaveCSS("border-top-color", "rgb(220, 38, 38)");
+  await expect(bar.getByText("confirm writes", { exact: true })).toBeVisible();
+  await connectionSwitch(page).click();
+  await expect(
+    page.getByRole("menuitemcheckbox", { name: /^guarded/ }).locator(".mark-swatch"),
+  ).toHaveCSS("background-color", "rgb(220, 38, 38)");
+  await page.keyboard.press("Escape");
+
+  // The fold opens by itself on what is set, and both come off.
+  await page.goto("/connect");
+  await more(page, "guarded", "Edit");
+  await expect(page.getByRole("switch", { name: "Confirm writes" })).toBeChecked();
+  const color = page.getByRole("group", { name: "Color" });
+  await expect(color.getByText("Red", { exact: true })).toBeVisible();
+  await flip(page, "Confirm writes");
+  await color.getByRole("button", { name: "No color" }).click();
+  await expect(color.getByText("None", { exact: true })).toBeVisible();
+  await save.click();
+  await expect(card).toBeVisible();
+  await expect(card).not.toContainText("confirm writes");
+  await expect(card).not.toHaveAttribute("data-mark-ink");
+  expect(configFile().connections).toContainEqual(entry);
+  await forget(page, "guarded");
 });
 
 test("a saved URL comes back whole to be edited, and a saved password is kept in the keyring until the form moves it to the file", async ({

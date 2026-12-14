@@ -196,7 +196,7 @@ func TestSweepTransactions(t *testing.T) {
 	})
 	m.now = func() time.Time { return now }
 	db := &consoles{}
-	c := m.Create().Add("conn", db, "")
+	c := m.Create().Add("conn", db, "", Marks{})
 	for id, sql := range map[string]string{"idle": "BEGIN", "none": "SELECT"} {
 		if err := run(c, id, sql); err != nil {
 			t.Fatal(err)

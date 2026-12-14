@@ -74,8 +74,8 @@ func TestManagerSweep(t *testing.T) {
 
 func TestSessionConns(t *testing.T) {
 	s := &Session{ID: "s"}
-	a := s.Add("a", nil, "saved")
-	s.Add("b", nil, "")
+	a := s.Add("a", nil, "saved", Marks{})
+	s.Add("b", nil, "", Marks{})
 	if got := s.Conns(); len(got) != 2 || got[0] != a {
 		t.Fatalf("Conns = %v", got)
 	}

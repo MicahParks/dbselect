@@ -31,6 +31,45 @@ test("shows command tags for writes", async ({ page }) => {
   await expect(page.getByText("2 rows affected")).toBeVisible();
 });
 
+test("a connection that confirms writes shows the statements that may write, and runs them only once confirmed", async ({
+  page,
+}) => {
+  await connect(page, { confirmWrites: true });
+  await expect(page.locator("header").getByText("confirm writes", { exact: true })).toBeVisible();
+
+  // A run of reads is not asked about.
+  await runQuery(page, "SELECT 41 + 1 AS answer");
+  await expect(page.getByRole("gridcell", { name: "42" })).toBeVisible();
+
+  // Nothing of a run with a write in it runs before the answer, the read before the write included.
+  await runQuery(
+    page,
+    "SELECT 'unasked' AS read;\nUPDATE e2e.scratch SET id = id WHERE false;\nDELETE FROM e2e.scratch WHERE false;",
+  );
+  const several = openDialog(page, "Run 2 statements that may write");
+  await expect(
+    several.getByRole("list", { name: "What will run" }).getByRole("listitem"),
+  ).toHaveText([
+    "UPDATE e2e.scratch SET id = id WHERE false",
+    "DELETE FROM e2e.scratch WHERE false",
+  ]);
+  await several.getByRole("button", { name: "Cancel" }).click();
+  await expect(several).toHaveCount(0);
+  await expect(page.getByRole("gridcell", { name: "42" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Run all" }).click();
+  await several.getByRole("button", { name: "Run them" }).click();
+  await expect(page.getByText("3 statements in")).toBeVisible();
+  await expect(page.getByRole("tab", { name: /UPDATE 0/ })).toBeVisible();
+  await expect(page.getByRole("tab", { name: /DELETE 0/ })).toBeVisible();
+
+  // One statement is asked about as one.
+  await runQuery(page, "DELETE FROM e2e.scratch WHERE false");
+  const one = openDialog(page, "Run 1 statement that may write");
+  await one.getByRole("button", { name: "Run it" }).click();
+  await expect(page.getByText("0 rows affected")).toBeVisible();
+});
+
 test("runs multiple statements into result tabs", async ({ page }) => {
   await runQuery(page, "SELECT 1 AS a; SELECT 2 AS b;");
   await expect(page.getByRole("tab", { name: /SELECT 1/ })).toHaveCount(2);

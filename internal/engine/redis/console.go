@@ -89,6 +89,12 @@ func (d *DB) Cancel(queryID string) bool {
 // console would not read.
 var takesConnection = []string{"SUBSCRIBE", "PSUBSCRIBE", "SSUBSCRIBE", "MONITOR", "SYNC", "PSYNC", "HELLO", "CLIENT"}
 
+// unsent reports a command the console will not send: one of takesConnection, CLIENT for its REPLY alone.
+func unsent(args []string) bool {
+	verb := strings.ToUpper(args[0])
+	return slices.Contains(takesConnection, verb) && (verb != "CLIENT" || len(args) > 1 && strings.EqualFold(args[1], "REPLY"))
+}
+
 func (c *console) Execute(ctx context.Context, p engine.ExecParams, send engine.Send) error {
 	if c.lost.Load() {
 		return engine.ErrConnectionLost
@@ -129,7 +135,7 @@ func (c *console) run(ctx context.Context, index uint32, line string, p engine.E
 		return fail(dbselectv1.QueryError_builder{Message: proto.String("Invalid argument(s): " + err.Error())}.Build())
 	}
 	verb := strings.ToUpper(args[0])
-	if slices.Contains(takesConnection, verb) && (verb != "CLIENT" || len(args) > 1 && strings.EqualFold(args[1], "REPLY")) {
+	if unsent(args) {
 		return fail(dbselectv1.QueryError_builder{
 			Message: proto.String(strings.Join(args[:min(len(args), 2)], " ") + " would turn the console's connection to messages it does not read: use redis-cli"),
 		}.Build())

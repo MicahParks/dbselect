@@ -14,6 +14,7 @@ import { faLock } from "@fortawesome/sharp-solid-svg-icons/faLock";
 import { faPlug } from "@fortawesome/sharp-solid-svg-icons/faPlug";
 import { faRightFromBracket } from "@fortawesome/sharp-solid-svg-icons/faRightFromBracket";
 import { faServer } from "@fortawesome/sharp-solid-svg-icons/faServer";
+import { faShieldCheck } from "@fortawesome/sharp-solid-svg-icons/faShieldCheck";
 import { faSidebar } from "@fortawesome/sharp-solid-svg-icons/faSidebar";
 import { faTerminal } from "@fortawesome/sharp-solid-svg-icons/faTerminal";
 import { faTriangleExclamation } from "@fortawesome/sharp-solid-svg-icons/faTriangleExclamation";
@@ -35,6 +36,7 @@ import { Capability, McpAccess } from "~/gen/dbselect/v1/connection_pb";
 import { client, errorMessage } from "~/lib/api";
 import { can, engineMark, lacks } from "~/lib/engine";
 import { own, selectedValue } from "~/lib/events";
+import { markOf } from "~/lib/mark";
 import {
   catalogQuery,
   identity,
@@ -64,7 +66,8 @@ const NO_TABLES: Table[] = [];
 /**
  * TopBar is the workspace's one bar: the sidebar's toggle, the connection and everything that is the
  * connection's under its name, what is true of it in chips, then an update, the license, the search, and the
- * app's menu.
+ * app's menu. A colored connection's bar wears its band: the color along the bar's top edge, and the
+ * connection's name on the color, in the ink that reads on it.
  */
 export function TopBar({
   sidebarOpen,
@@ -145,6 +148,9 @@ export function TopBar({
         ? "This session is read-only."
         : "");
   const tool = useToolDialog();
+  const mark = markOf(connection.color);
+  // With one open connection colored, every one's name starts after a swatch's place, so the names line up.
+  const marked = connections.some((c) => c.color !== "");
 
   useCommands((): Command[] => [
     {
@@ -252,7 +258,7 @@ export function TopBar({
   useOpenCommands(connections, catalog.data?.schemas);
 
   return (
-    <header className="topbar">
+    <header className="topbar" {...mark}>
       <wa-button
         id="sidebar-toggle"
         appearance="plain"
@@ -306,7 +312,7 @@ export function TopBar({
       >
         <wa-button
           slot="trigger"
-          appearance="plain"
+          appearance={mark ? "accent" : "plain"}
           size="s"
           with-caret
           className="connection-switch"
@@ -331,6 +337,14 @@ export function TopBar({
             type="checkbox"
             checked={c.id === connection.id}
           >
+            {marked && (
+              <span
+                slot="icon"
+                className="mark-swatch"
+                aria-hidden="true"
+                {...markOf(c.color)}
+              ></span>
+            )}
             {label(c)}
             <span slot="details" className="text-quiet mono">
               {c.database}
@@ -408,11 +422,30 @@ export function TopBar({
           Disconnect
         </wa-dropdown-item>
       </wa-dropdown>
-      <div className="topbar-chips">
+      <div
+        className="topbar-chips"
+        // A chip the bar has no room for comes into sight while it has the focus: it goes back after.
+        onBlur={(event) => {
+          event.currentTarget.scrollTop = 0;
+        }}
+      >
         {connection.readOnly && (
           <span className="chip chip-warning">
             <FontAwesomeIcon icon={faLock} /> read-only
           </span>
+        )}
+        {connection.confirmWrites && (
+          <>
+            <span id="confirm-writes-badge" className="chip" tabIndex={0}>
+              <FontAwesomeIcon icon={faShieldCheck} />
+              <span className="chip-long">confirm writes</span>
+              <span className="chip-short">confirm</span>
+            </span>
+            <wa-tooltip for="confirm-writes-badge">
+              Confirm writes: dbSelect asks before anything that may write runs on this connection
+              from this window, and shows what will run.
+            </wa-tooltip>
+          </>
         )}
         {connection.privileged && aiReadOnly && (
           <>

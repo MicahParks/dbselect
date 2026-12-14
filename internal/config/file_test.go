@@ -712,6 +712,33 @@ func TestParse(t *testing.T) {
 			json:    `{"connections":[{"name":"a","url":"postgres://x/y","ssh":{}}]}`,
 			wantErr: "ssh.host is required",
 		},
+		"a color and a confirm before writes": {
+			json: `{"connections":[{"name":"a","engine":"sqlite","file":"/data/app.db","color":"#D92d20","confirmWrites":true},{"name":"b","engine":"sqlite","file":"/data/b.db"}]}`,
+			check: func(t *testing.T, cfg Config) {
+				if a, b := cfg.Connections[0], cfg.Connections[1]; a.Color != "#D92d20" || !a.ConfirmWrites || b.Color != "" || b.ConfirmWrites {
+					t.Fatalf("connections = %+v", cfg.Connections)
+				}
+				written, err := json.Marshal(cfg.Connections)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if got := string(written); !strings.Contains(got, `"color":"#D92d20","confirmWrites":true`) || strings.Count(got, "color") != 1 || strings.Count(got, "confirmWrites") != 1 {
+					t.Fatalf("written = %s", got)
+				}
+			},
+		},
+		"a color by name is refused": {
+			json:    `{"connections":[{"name":"a","engine":"sqlite","file":"/data/app.db","color":"red"}]}`,
+			wantErr: `connection "a": color "red" is not a color as #rrggbb, such as #d92d20`,
+		},
+		"a short color is refused": {
+			json:    `{"connections":[{"name":"a","engine":"sqlite","file":"/data/app.db","color":"#f00"}]}`,
+			wantErr: `color "#f00" is not a color as #rrggbb`,
+		},
+		"a color of other digits is refused": {
+			json:    `{"connections":[{"name":"a","engine":"sqlite","file":"/data/app.db","color":"#d92g20"}]}`,
+			wantErr: `color "#d92g20" is not a color as #rrggbb`,
+		},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -856,7 +883,7 @@ func exported(t *testing.T) Config {
 	cfg.MCPEnabled, cfg.MCPToken = true, "mcp-token-mcp-token-mcp-token-mcp-token"
 	cfg.License = License{Key: "DBSELECT-1.payload.signature", Free: Noncommercial, TrialStart: DayOf(time.Date(2026, 11, 19, 0, 0, 0, 0, time.UTC))}
 	cfg.Connections = []Connection{
-		{Name: "fields", Engine: "postgresql", Host: "db.internal", Port: 5432, Database: "app", Username: "reader", Password: "hunter2", SSH: &SSH{Host: "bastion"}, MCP: MCPReadOnly},
+		{Name: "fields", Engine: "postgresql", Host: "db.internal", Port: 5432, Database: "app", Username: "reader", Password: "hunter2", SSH: &SSH{Host: "bastion"}, MCP: MCPReadOnly, Color: "#d92d20", ConfirmWrites: true},
 		{Name: "url", URL: "postgres://admin:hunter3@db.example.com/prod?sslmode=require&password=hunter4"},
 		{Name: "file", Engine: "sqlite", File: "/data/notes.db", ReadOnly: true},
 	}
@@ -887,7 +914,7 @@ func TestExport(t *testing.T) {
 	}{
 		"connections without secrets": {
 			choice:  Export{Connections: all},
-			want:    []string{`"name": "fields"`, `"username": "reader"`, `"host": "bastion"`, `"url": "postgres://admin@db.example.com/prod?sslmode=require"`, `"file": "/data/notes.db"`, `"readOnly": true`, `"mcp": "readOnly"`},
+			want:    []string{`"name": "fields"`, `"username": "reader"`, `"host": "bastion"`, `"url": "postgres://admin@db.example.com/prod?sslmode=require"`, `"file": "/data/notes.db"`, `"readOnly": true`, `"mcp": "readOnly"`, `"color": "#d92d20"`, `"confirmWrites": true`},
 			wantNot: []string{"hunter", "password", `"license"`, "poolSize", "mcpListenAddr", "charts", "dashboards", "board", "savedQueries"},
 		},
 		"the charts and dashboards of the connections carried": {
@@ -971,6 +998,9 @@ func TestImport(t *testing.T) {
 		}
 		if len(imported.Connections) != 3 || imported.Connections[0].Password != "hunter2" || imported.LicenseKey != source.License.Key || !imported.HasSettings() {
 			t.Fatalf("imported = %+v", imported)
+		}
+		if marked, plain := imported.Connections[0], imported.Connections[2]; marked.Color != "#d92d20" || !marked.ConfirmWrites || plain.Color != "" || plain.ConfirmWrites {
+			t.Errorf("the color and the confirm before writes: %+v, %+v", marked, plain)
 		}
 		target := Default()
 		target.MaxQueryRows = 5
@@ -1122,6 +1152,33 @@ func TestImport(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			if _, err := ParseImport([]byte(tt.json), ""); !errors.Is(err, ErrInvalid) || !strings.Contains(err.Error(), tt.wantErr) {
 				t.Fatalf("err = %v, want ErrInvalid containing %q", err, tt.wantErr)
+			}
+		})
+	}
+}
+
+func TestValidColor(t *testing.T) {
+	tests := map[string]struct {
+		color string
+		want  bool
+	}{
+		"lower case":       {"#d92d20", true},
+		"upper case":       {"#D92D20", true},
+		"black":            {"#000000", true},
+		"none":             {"", false},
+		"no hash":          {"d92d20", false},
+		"three digits":     {"#d92", false},
+		"with an alpha":    {"#d92d20ff", false},
+		"another digit":    {"#d92d2g", false},
+		"a name":           {"crimson", false},
+		"a function":       {"rgb(1,2,3)", false},
+		"a wider digit":    {"#d92d2０", false},
+		"space around one": {" #d92d20", false},
+	}
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			if got := ValidColor(tc.color); got != tc.want {
+				t.Errorf("ValidColor(%q) = %v, want %v", tc.color, got, tc.want)
 			}
 		})
 	}

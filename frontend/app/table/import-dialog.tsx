@@ -19,7 +19,8 @@ import { notify } from "~/components/toast";
 import type { RelationDetails } from "~/gen/dbselect/v1/catalog_pb";
 import { queryErrorOf } from "~/lib/api";
 import { own } from "~/lib/events";
-import { formatBytes, formatCount } from "~/lib/text";
+import { countOf, formatBytes, formatCount } from "~/lib/text";
+import { useConfirmedWrite } from "~/workspace/confirm-writes";
 import { useWorkspace } from "~/workspace/context";
 import { DELIMITERS } from "./import/csv";
 import {
@@ -161,9 +162,17 @@ export function ImportDialog({
   const cancelled = run.isError && stop.current?.signal.aborted;
   const preview = found.sample?.rows.slice(0, PREVIEW_ROWS) ?? [];
   const mapped = mappedColumns(mapping);
+  const confirmed = useConfirmedWrite();
   const start = () => {
     if (chosen && layout && found.sample) {
-      run.mutate({ chosen, layout, sources: found.sample.sources });
+      const job = { chosen, layout, sources: found.sample.sources };
+      const rows = chosen.whole ? `${countOf(found.sample.rows.length, "row")} of` : "the rows of";
+      confirmed({
+        title: `Import into ${schema}.${name}`,
+        confirmLabel: "Import",
+        lead: `This inserts ${rows} ${chosen.file.name} into ${schema}.${name}. Nothing is kept until the last row is.`,
+        run: () => run.mutate(job),
+      });
     }
   };
 

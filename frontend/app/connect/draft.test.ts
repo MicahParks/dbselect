@@ -239,6 +239,8 @@ describe("a saved connection through the form", () => {
     name: "warehouse",
     engine: Engine.MARIADB,
     readOnly: true,
+    confirmWrites: true,
+    color: "#dc2626",
     mcpAccess: McpAccess.READ_ONLY,
     ssh: { host: "bastion", port: 2222, user: "ops" },
     source: {
@@ -272,6 +274,8 @@ describe("a saved connection through the form", () => {
       password: "hunter2",
       tlsMode: "required",
       readOnly: true,
+      confirmWrites: true,
+      color: "#dc2626",
       mcpAccess: McpAccess.READ_ONLY,
       ssh: true,
       sshHost: "bastion",
@@ -286,6 +290,8 @@ describe("a saved connection through the form", () => {
     expect(saved.ssh).toEqual(server.ssh);
     expect(saved.name).toBe("warehouse");
     expect(saved.readOnly).toBe(true);
+    expect(saved.confirmWrites).toBe(true);
+    expect(saved.color).toBe("#dc2626");
     expect(saved.mcpAccess).toBe(McpAccess.READ_ONLY);
   });
 
@@ -420,6 +426,13 @@ describe("savedOf and connectOf", () => {
     expect(once).not.toHaveProperty("mcpAccess");
     expect(once).not.toHaveProperty("passwordStore");
     expect(once.source).toEqual(savedOf(draft, engines).source);
+  });
+
+  it("marks a connection opened once as a saved one: its color, and a confirm before writes", () => {
+    const marked = { ...draft, color: "#2563eb", confirmWrites: true };
+    expect(connectOf(marked, engines)).toMatchObject({ color: "#2563eb", confirmWrites: true });
+    expect(savedOf(marked, engines)).toMatchObject({ color: "#2563eb", confirmWrites: true });
+    expect(connectOf(draft, engines)).toMatchObject({ color: "", confirmWrites: false });
   });
 
   it("sends the engine picked beside a URL, whose scheme may name none, and not beside fields", () => {

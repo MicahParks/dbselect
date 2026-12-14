@@ -30,6 +30,8 @@ func savedProto(c config.Connection, secrets bool) *dbselectv1.SavedConnection {
 		McpAccess:       mcpAccess[c.MCP].Enum(),
 		PasswordStore:   storeOf(c.PasswordCommand, c.PasswordStore).Enum(),
 		PasswordCommand: c.PasswordCommand,
+		Color:           proto.String(c.Color),
+		ConfirmWrites:   proto.Bool(c.ConfirmWrites),
 	}
 	switch {
 	case c.URL != "":
@@ -154,7 +156,13 @@ func trimmed(values []string) []string {
 // savedConfig is the config entry a request describes, carrying its secret whatever store it names. The config's
 // own rules are checked when it is saved.
 func savedConfig(msg *dbselectv1.SavedConnection) (config.Connection, error) {
-	c := config.Connection{Name: strings.TrimSpace(msg.GetName()), ReadOnly: msg.GetReadOnly(), Pooler: msg.GetPooler()}
+	c := config.Connection{
+		Name:          strings.TrimSpace(msg.GetName()),
+		ReadOnly:      msg.GetReadOnly(),
+		Pooler:        msg.GetPooler(),
+		Color:         strings.ToLower(strings.TrimSpace(msg.GetColor())),
+		ConfirmWrites: msg.GetConfirmWrites(),
+	}
 	if c.Name == "" {
 		return config.Connection{}, connect.NewError(connect.CodeInvalidArgument, "a saved connection needs a name")
 	}

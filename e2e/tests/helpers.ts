@@ -15,6 +15,7 @@ import {
   flip,
   moreOptions,
   openDialog,
+  pickColor,
   settled,
   toast,
 } from "./screens";
@@ -22,14 +23,22 @@ import {
 export * from "./round-trips";
 export * from "./screens";
 
-/** connect opens the database by its URL from the connection form, saving nothing, and lands in the workspace. */
-export async function connect(page: Page, options?: { readOnly?: boolean }) {
+/**
+ * connect opens the database by its URL from the connection form, saving nothing, and lands in the workspace:
+ * read-only, asking before a write, or in one of the colors the form suggests, where the options say so.
+ */
+export async function connect(
+  page: Page,
+  options?: { readOnly?: boolean; confirmWrites?: boolean; color?: string },
+) {
   await page.goto("/connect/new");
   await page.getByRole("tab", { name: "URL" }).click();
   await page.getByLabel("Connection URL").fill(databaseURL);
-  if (options?.readOnly) {
+  if (options) {
     await moreOptions(page);
-    await flip(page, "Read-only");
+    if (options.readOnly) await flip(page, "Read-only");
+    if (options.confirmWrites) await flip(page, "Confirm writes");
+    if (options.color !== undefined) await pickColor(page, options.color);
   }
   await connectOnce(page);
 }

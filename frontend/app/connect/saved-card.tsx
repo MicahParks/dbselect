@@ -9,6 +9,7 @@ import { faLock } from "@fortawesome/sharp-solid-svg-icons/faLock";
 import { faMicrochipAi } from "@fortawesome/sharp-solid-svg-icons/faMicrochipAi";
 import { faPen } from "@fortawesome/sharp-solid-svg-icons/faPen";
 import { faServer } from "@fortawesome/sharp-solid-svg-icons/faServer";
+import { faShieldCheck } from "@fortawesome/sharp-solid-svg-icons/faShieldCheck";
 import { faTrash } from "@fortawesome/sharp-solid-svg-icons/faTrash";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 
@@ -17,6 +18,7 @@ import { Elapsed } from "~/components/feedback";
 import { Engine, McpAccess, type SavedConnection } from "~/gen/dbselect/v1/connection_pb";
 import { engineMark, engineName } from "~/lib/engine";
 import { selectedValue } from "~/lib/events";
+import { markOf } from "~/lib/mark";
 import { accessText } from "~/lib/mcp";
 
 export type SavedAction = "read-only" | "edit" | "duplicate" | "delete";
@@ -66,7 +68,7 @@ export function describe(c: SavedConnection): string {
 
 /**
  * SavedCard is one saved connection on the connect screen: what it is, where it goes, what is true of it, and
- * Connect. While it connects it says so, counts the seconds, and can be cancelled; when it fails, the failure is
+ * Connect. A colored one wears its color along its top edge and in its engine's block. While it connects it says so, counts the seconds, and can be cancelled; when it fails, the failure is
  * in the card, with the ways on from it.
  */
 export function SavedCard({
@@ -91,7 +93,12 @@ export function SavedCard({
   onAction: (action: SavedAction) => void;
 }) {
   return (
-    <article className="connection-card panel" data-busy={connecting} aria-busy={connecting}>
+    <article
+      className="connection-card panel"
+      data-busy={connecting}
+      aria-busy={connecting}
+      {...markOf(c.color)}
+    >
       <header className="connection-card-head">
         <span className="engine-mark engine-mark-l" aria-hidden="true">
           {engineMark(c.engine)}
@@ -137,6 +144,11 @@ export function SavedCard({
         {c.readOnly && (
           <span className="chip chip-warning">
             <FontAwesomeIcon icon={faLock} /> read-only
+          </span>
+        )}
+        {c.confirmWrites && (
+          <span className="chip">
+            <FontAwesomeIcon icon={faShieldCheck} /> confirm writes
           </span>
         )}
         {c.ssh && c.ssh.host !== "" && (

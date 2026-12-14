@@ -31,6 +31,10 @@ export interface Draft {
   file: string;
   url: string;
   readOnly: boolean;
+  /** confirmWrites asks before anything that may write runs on the connection from the app's window. */
+  confirmWrites: boolean;
+  /** color marks every window of the connection: "#rrggbb", or empty for none. */
+  color: string;
   /** pooler reaches the server through a connection pooler in transaction mode, on an engine whose traits take one. */
   pooler: boolean;
   /** mcpAccess is what an AI client may do with the connection once it is saved. */
@@ -175,6 +179,8 @@ export function newDraft(engines: EngineTraits[], keyring: boolean): Draft {
     file: "",
     url: "",
     readOnly: false,
+    confirmWrites: false,
+    color: "",
     pooler: false,
     mcpAccess: McpAccess.UNSPECIFIED,
     aiLogin: false,

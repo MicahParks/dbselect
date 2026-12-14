@@ -181,6 +181,8 @@ While a table has changes, the pending bar under its rows counts them.
 1. Choose **SQL** to see the statements a commit will run, written in the database's own dialect.
 2. Choose **Commit**, or press <Kbd>Ctrl</Kbd>+<Kbd>S</Kbd>. The statements run together in one transaction.
 
+On a connection with [**Confirm writes**](/docs/connecting#confirm-writes) on, **Commit** shows the statements first and runs them once you confirm. A cascade delete and an import ask the same way.
+
 If the database refuses any of them, nothing is changed. Your changes stay staged, with the database's error under the pending bar, so you can fix them and commit again.
 
 **Discard** drops every pending change of the table, after asking. The database isn't touched.

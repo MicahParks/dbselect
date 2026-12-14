@@ -31,6 +31,8 @@ func (s *Service) ExecuteQuery(ctx context.Context, req *dbselectv1.ExecuteQuery
 		maxRows = limit
 	}
 	p := engine.ExecParams{QueryID: req.GetQueryId(), SQL: req.GetSql(), MaxRows: maxRows, Explain: req.GetExplain(), CountAll: req.GetCountAll()}
+	// A plan alone runs nothing, so it asks nothing.
+	p.ConfirmWrites = conn.ConfirmWrites && !req.GetWritesConfirmed() && req.GetExplain() != dbselectv1.ExplainMode_EXPLAIN_MODE_PLAN
 	if req.HasCursor() {
 		cursor := int(req.GetCursor())
 		p.Cursor = &cursor

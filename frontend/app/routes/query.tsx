@@ -30,7 +30,9 @@ import { own } from "~/lib/events";
 import { useMedia } from "~/lib/media";
 import { usePersistedNumber } from "~/lib/persist";
 import { identity } from "~/lib/session";
+import { countOf } from "~/lib/text";
 import { openExport } from "~/tools/open";
+import { useAskWrite } from "~/workspace/confirm-writes";
 import { isOpen, useTransaction } from "~/workspace/consoles";
 import { useUnit, useWorkspace } from "~/workspace/context";
 import { markFor, placeOf } from "~/workspace/error-place";
@@ -121,9 +123,23 @@ function QueryView({ tab }: { tab: QueryTabModel }) {
     setNaming,
   } = useSaveQuery(tab);
 
-  const start = (target: RunTarget, explain: ExplainMode) => {
+  const askWrite = useAskWrite();
+  const start = (target: RunTarget, explain: ExplainMode, writesConfirmed = false) => {
     setRefused(null);
-    void runs.start(tab.id, connection.id, target, explain).then((done) => {
+    void runs.start(tab.id, connection.id, target, explain, writesConfirmed).then((done) => {
+      if (done.asks) {
+        const one = done.asks.length === 1;
+        askWrite({
+          title: `Run ${countOf(done.asks.length, `${unit} that may write`, `${unit}s that may write`)}`,
+          confirmLabel: one ? "Run it" : "Run them",
+          lead: one
+            ? `This ${unit} may write, and nothing has run yet:`
+            : `These ${unit}s may write, and nothing has run yet:`,
+          statements: done.asks,
+          run: () => start(target, explain, true),
+        });
+        return;
+      }
       pushHistory(identity(connection), {
         sql: ranSql(done),
         at: Date.now(),

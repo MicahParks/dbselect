@@ -13,6 +13,7 @@ import { engineMark, engineName } from "~/lib/engine";
 import { typed } from "~/lib/events";
 import { invalidateCatalog, label } from "~/lib/session";
 import { formatBytes } from "~/lib/text";
+import { useConfirmedWrite } from "~/workspace/confirm-writes";
 import { useWorkspace } from "~/workspace/context";
 import { CLEAN, formatOf, nameOf, offered, startsOn } from "./model";
 import {
@@ -126,7 +127,7 @@ function Form({
           : clean && entered !== database
             ? `Type ${database} to restore over it.`
             : "";
-  const start = () =>
+  const restore = () =>
     tool.start((runId, signal) =>
       client.restoreDatabase(
         {
@@ -141,6 +142,19 @@ function Form({
         { signal },
       ),
     );
+  const confirmed = useConfirmedWrite();
+  // Clean first has already taken the database's name typed: it is not asked twice.
+  const start = () =>
+    clean
+      ? restore()
+      : confirmed({
+          title: anew ? `Restore into ${made}` : `Restore into ${database}`,
+          confirmLabel: "Restore",
+          lead: anew
+            ? `This makes the database ${made} on the server from ${file}, with the database's own tool.`
+            : `This reads ${file} into ${database} with the database's own tool, which runs whatever statements the file holds.`,
+          run: restore,
+        });
   // What the restore made is in the catalog only once it is read again, however the restore ended.
   const stopped = run.phase === "done" || run.phase === "failed" || run.phase === "cancelled";
   useEffect(() => {

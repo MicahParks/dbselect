@@ -55,8 +55,13 @@
   min-width: 0;
 }
 
+/*
+ * The menu draws no box of its own, so its trigger is the bar's item: a name longer than the bar has room for
+ * shortens.
+ */
 .connection-switch {
   max-width: 100%;
+  min-width: 0;
 }
 
 .connection-switch::part(button) {
@@ -89,6 +94,24 @@
   font-weight: var(--wa-font-weight-normal);
 }
 
+/*
+ * A colored connection's band: its color along the bar's top edge, ruled off from the paper, and the
+ * connection's name on the color in the ink that reads on it.
+ */
+.topbar[data-mark-ink] {
+  border-top: var(--db-band) solid var(--db-mark);
+  box-shadow: inset 0 var(--db-rule-width) 0 var(--db-color-rule);
+}
+
+.topbar[data-mark-ink] .connection-switch {
+  --wa-color-fill-loud: var(--db-mark);
+  --wa-color-on-loud: var(--db-mark-ink);
+}
+
+.topbar[data-mark-ink] .connection-switch-identity {
+  color: inherit;
+}
+
 /* An engine's two letters in a block of ink: what kind of database a name is. */
 .engine-mark {
   display: inline-grid;
@@ -110,12 +133,35 @@
   font-size: var(--wa-font-size-s);
 }
 
+/*
+ * What is true of the connection, in chips on one line, in the room the connection's name leaves. A chip that
+ * does not fit wraps out of sight whole, never half: the first too, since the line starts with an item of no
+ * width, and a line of its own is a bar's height away. The box keeps room around the line for a focused chip's
+ * ring, which it would clip.
+ */
 .topbar-chips {
+  --ring: calc(var(--wa-focus-ring-width) + var(--wa-focus-ring-offset));
   display: flex;
+  flex: 1 1 0;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--wa-space-2xs);
+  gap: var(--db-bar-height) var(--wa-space-2xs);
+  box-sizing: content-box;
   min-width: 0;
+  max-height: 1.75rem;
+  margin: calc(-1 * var(--ring));
+  padding: var(--ring);
   overflow: hidden;
+}
+
+.topbar-chips::before {
+  content: "";
+  margin-inline-end: calc(-1 * var(--wa-space-2xs));
+}
+
+.topbar-chips .chip {
+  flex: none;
+  max-width: none;
 }
 
 .chip-short {

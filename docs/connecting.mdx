@@ -55,15 +55,17 @@ The connection form is the same for a new connection and an edit.
 - **Fields** or **URL** say where the database is. SQLite has neither tab: it has [**Database file**](#a-database-file).
 - **AI access** says what an AI client may do with the connection: **Off**, **Read-only**, or **Read and write** ([AI clients](/docs/ai-clients)).
 
-**More options** holds what most connections never change. Shut, it shows in chips what's set inside. It opens by itself on a connection that already has an SSH tunnel, a pooler, **Read-only**, an AI login, or a password a command prints.
+**More options** holds what most connections never change. Shut, it shows in chips what's set inside. It opens by itself on a connection that already has one of them set.
 
-| Option                                    | What it does                                                                                                   |
-| ----------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| **Store password in**                     | Where a saved connection's password is kept ([Where a password is kept](#where-a-password-is-kept)).           |
-| **SSH tunnel**                            | Reaches the database through an SSH server ([Reach a database through SSH](#reach-a-database-through-ssh)).    |
-| **Through a connection pooler**           | On PostgreSQL, for PgBouncer, Supavisor, or RDS Proxy in transaction mode ([Hosted](/docs/postgresql#hosted)). |
-| **Read-only**                             | Opens the saved connection read-only every time ([Read-only connections](#read-only-connections)).             |
-| **AI clients sign in as their own login** | Gives AI clients their own username and password ([AI login](/docs/ai-clients#a-login-of-its-own)).            |
+| Option                                    | What it does                                                                                                    |
+| ----------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| **Store password in**                     | Where a saved connection's password is kept ([Where a password is kept](#where-a-password-is-kept)).            |
+| **SSH tunnel**                            | Reaches the database through an SSH server ([Reach a database through SSH](#reach-a-database-through-ssh)).     |
+| **Through a connection pooler**           | On PostgreSQL, for PgBouncer, Supavisor, or RDS Proxy in transaction mode ([Hosted](/docs/postgresql#hosted)).  |
+| **Read-only**                             | Opens the saved connection read-only every time ([Read-only connections](#read-only-connections)).              |
+| **Confirm writes**                        | Asks before anything that may write runs on the connection ([Confirm writes](#confirm-writes)).                 |
+| **Color**                                 | Marks the connection's card and its window ([Mark a connection with a color](#mark-a-connection-with-a-color)). |
+| **AI clients sign in as their own login** | Gives AI clients their own username and password ([AI login](/docs/ai-clients#a-login-of-its-own)).             |
 
 ### Save or connect
 
@@ -249,6 +251,36 @@ The bar at the top of the workspace shows a **read-only** chip while it lasts. E
 On most databases a statement can turn read-only back off, so treat it as protection against a slip, not as a lock. For a connection nobody can write through, use a login without write privileges.
 
 Some databases can't hold a session read-only, and neither can a connection through a pooler: there, the switch and the menu item are off, with the reason. Give such a connection a login that can't write instead. [Capabilities](/docs/capabilities) shows which databases hold one.
+
+## Confirm writes
+
+A connection with **Confirm writes** on asks before dbSelect runs anything on it that may write, and shows you what will run.
+
+Turn on **Confirm writes** in the connection form, under **More options**. While the connection is open, the bar at the top of the workspace shows a **confirm writes** chip.
+
+| Before                                            | The confirmation shows                                                                          |
+| ------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| A run in the SQL editor                           | Each statement that may write ([SQL editor](/docs/sql-editor#confirm-a-statement-that-writes)). |
+| A commit of edited rows                           | The commit's statements, or the rows a cascade deletes.                                         |
+| A change to a table's structure, or to a sequence | The statements of the change.                                                                   |
+| A new table                                       | Its `CREATE TABLE` statement.                                                                   |
+| An import                                         | The file, the table, and the number of rows.                                                    |
+| A restore                                         | The dump and the database it goes into.                                                         |
+| A schema compare's **Apply**                      | The statements it runs.                                                                         |
+
+A step that already makes you type a name, such as **Drop table…**, asks once, not twice. A chart can't ask, so a chart that may write isn't run ([Charts](/docs/charts#what-a-chart-s-statement-may-do)).
+
+The connection keeps the setting it opened with, so reconnect after you change it. AI clients aren't asked: **AI access** says what an AI client may do with a connection ([AI clients](/docs/ai-clients)).
+
+## Mark a connection with a color
+
+Give a connection a color to tell its window from the others at a glance, such as red for production.
+
+Pick a **Color** in the connection form, under **More options**: one of the six it suggests, or any other from the picker. **No color** takes it off again.
+
+The color runs in a band across the top of the connection's workspace, with the connection's name on it. The connection's card on the connect screen and its name in the connection menu carry the color too.
+
+A color only marks a connection, and changes nothing you can do on it. To be asked before a write, turn on [**Confirm writes**](#confirm-writes).
 
 ## Several databases at once
 

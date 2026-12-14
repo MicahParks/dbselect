@@ -30,6 +30,7 @@ import { usePersistedNumber } from "~/lib/persist";
 import { invalidateCatalog } from "~/lib/session";
 import { countOf } from "~/lib/text";
 import { SqlText } from "~/table/sql-text";
+import { useConfirmedWrite } from "~/workspace/confirm-writes";
 import { useWorkspace } from "~/workspace/context";
 import { tabHref } from "~/workspace/store";
 import { ApplyDialog } from "./apply-dialog";
@@ -116,7 +117,18 @@ export function Differences({
     resetOpen();
   }, [overrides, resetApply, resetOpen]);
 
-  const start = () => (risky.length > 0 ? setConfirming(true) : apply.mutate(changes));
+  const confirmed = useConfirmedWrite();
+  // What drops or may lose data is asked about by name: that dialog is the confirmation.
+  const start = () =>
+    risky.length > 0
+      ? setConfirming(true)
+      : confirmed({
+          title: `Apply ${countOf(changes.length, "change")} to ${targetName}`,
+          confirmLabel: "Apply",
+          lead: "This will run:",
+          statements: plan,
+          run: () => apply.mutate(changes),
+        });
   const checkAll = (drops: boolean) => turn(setAll(shown, overrides, true, !drops));
   const checkNone = () => turn(setAll(shown, overrides, false));
   const filtered = needle.trim() !== "";

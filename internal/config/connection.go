@@ -1,6 +1,8 @@
 package config
 
 import (
+	"strings"
+
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
 	"github.com/MicahParks/dbselect/internal/engine"
 	"github.com/MicahParks/dbselect/internal/kerberos"
@@ -56,6 +58,10 @@ type Connection struct {
 	MCP string `json:"mcp,omitempty"`
 	// MCPLogin is the login an AI client's calls sign in as, in place of the entry's own.
 	MCPLogin *Login `json:"mcpLogin,omitempty"`
+	// Color marks every window of the connection: "#rrggbb".
+	Color string `json:"color,omitempty"`
+	// ConfirmWrites asks before anything that may write runs on the connection from the app's window.
+	ConfirmWrites bool `json:"confirmWrites,omitempty"`
 
 	// aiLogin marks an entry ForAI made, whose own secret is its AI login's.
 	aiLogin bool
@@ -95,6 +101,17 @@ func (c Connection) Params(cfg Config) engine.Params {
 		ClientCertificate: c.ClientCertificate.Params(),
 		AWS:               c.AWS.Params(),
 	}
+}
+
+// ValidColor reports a connection's color as the file keeps one: "#rrggbb".
+func ValidColor(color string) bool {
+	if len(color) != 7 || color[0] != '#' {
+		return false
+	}
+	return !strings.ContainsFunc(color[1:], func(c rune) bool {
+		digit := '0' <= c && c <= '9' || 'a' <= c && c <= 'f' || 'A' <= c && c <= 'F'
+		return !digit
+	})
 }
 
 func (c Config) Connection(name string) (Connection, bool) {

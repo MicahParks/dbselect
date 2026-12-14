@@ -95,6 +95,8 @@ func connectionProto(c *session.Conn) *dbselectv1.Connection {
 		File:             proto.String(info.File),
 		DefaultSchema:    proto.String(info.DefaultSchema),
 		Privileged:       proto.Bool(info.Privileged),
+		Color:            proto.String(c.Color),
+		ConfirmWrites:    proto.Bool(c.ConfirmWrites),
 	}.Build()
 }
 

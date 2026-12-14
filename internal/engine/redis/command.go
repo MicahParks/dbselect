@@ -199,5 +199,8 @@ func commands(p engine.ExecParams) ([]sqlsplit.Statement, error) {
 		}
 		offset += utf8.RuneCountInString(line)
 	}
+	if p.MayWrite == nil {
+		p.MayWrite = mayWrite
+	}
 	return p.Pick(stmts)
 }

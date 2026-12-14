@@ -43,6 +43,16 @@ dbSelect splits statements the way your database does, so a semicolon inside a s
 | [MongoDB](/docs/mongodb)                      | At a semicolon, or at the end of a line where the command is whole.       |
 | [Redis®](/docs/redis), [Valkey](/docs/valkey) | At the end of the line: one command a line.                               |
 
+### Confirm a statement that writes
+
+On a connection with [**Confirm writes**](/docs/connecting#confirm-writes) on, a run that holds a statement that may write stops before anything runs.
+
+dbSelect lists each of those statements, colored as the editor colors them. **Run them**, or **Run it** for one statement, runs everything you asked for. **Cancel** runs nothing, and the last result stays.
+
+dbSelect goes by a statement's words. It asks about any statement that doesn't begin as a read, and about a read that holds a word that writes, such as `SELECT … INTO`. It can't see inside a function a query calls, so treat it as protection against a slip, not as a lock.
+
+**Explain** asks nothing, since a plan runs nothing. **Explain analyze** of a statement that may write asks first.
+
 ### Stop a statement
 
 While a statement runs, the end of the toolbar counts its seconds and offers **Cancel**, which stops it. Cancelling doesn't end the tab's transaction. A statement you cancelled shows **Cancelled**, not an error.

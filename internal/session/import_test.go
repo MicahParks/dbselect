@@ -140,9 +140,9 @@ func TestSweepImports(t *testing.T) {
 	m.now = func() time.Time { return now }
 	s := m.Create()
 	idle, used := &transaction{}, &transaction{}
-	left := s.Add("left", &database{}, "")
+	left := s.Add("left", &database{}, "", Marks{})
 	begun(t, left, idle)
-	kept := s.Add("kept", &database{}, "")
+	kept := s.Add("kept", &database{}, "", Marks{})
 	keptID := begun(t, kept, used)
 
 	now = now.Add(30 * time.Second)

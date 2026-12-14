@@ -1,10 +1,9 @@
 import { faTriangleExclamation } from "@fortawesome/sharp-solid-svg-icons/faTriangleExclamation";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useMutation } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { useNavigate } from "react-router";
 
-import { ConfirmDialog } from "~/components/confirm-dialog";
 import { ErrorCallout } from "~/components/error-callout";
 import { notify } from "~/components/toast";
 import { Capability } from "~/gen/dbselect/v1/connection_pb";
@@ -58,7 +57,6 @@ function Bar({
   const count = structureCount(changes);
   const drops = structureDrops(changes);
   const transactional = can(connection, Capability.TRANSACTIONAL_DDL);
-  const [confirming, setConfirming] = useState(false);
   const target = { connectionId: connection.id, schema, name };
 
   const apply = useMutation({
@@ -135,7 +133,25 @@ function Bar({
         busy: apply.isPending,
         blocked:
           rows > 0 ? `Commit or discard this table's ${changesLabel(rows)} to its rows first.` : "",
-        run: () => (drops.length > 0 ? setConfirming(true) : apply.mutate()),
+        warns:
+          drops.length > 0
+            ? {
+                title: "Apply and drop",
+                body: (
+                  <p className="danger-lead">
+                    <FontAwesomeIcon icon={faTriangleExclamation} />
+                    <span>
+                      These changes drop {drops.join(", ")}. What is dropped is gone
+                      {transactional
+                        ? " once they are applied"
+                        : ", and this database cannot roll it back"}
+                      .
+                    </span>
+                  </p>
+                ),
+              }
+            : undefined,
+        run: () => apply.mutate(),
       }}
       onDiscard={() => structure.discard(table)}
     >
@@ -153,24 +169,6 @@ function Bar({
       ) : (
         apply.error && <ErrorCallout title="Nothing was changed" error={apply.error} />
       )}
-      <ConfirmDialog
-        open={confirming}
-        title="Apply and drop"
-        confirmLabel="Apply"
-        onConfirm={() => {
-          setConfirming(false);
-          apply.mutate();
-        }}
-        onCancel={() => setConfirming(false)}
-      >
-        <p className="danger-lead">
-          <FontAwesomeIcon icon={faTriangleExclamation} />
-          <span>
-            These changes drop {drops.join(", ")}. What is dropped is gone
-            {transactional ? " once they are applied" : ", and this database cannot roll it back"}.
-          </span>
-        </p>
-      </ConfirmDialog>
     </ChangesBar>
   );
 }

@@ -108,7 +108,11 @@ func (s *ChartService) RunChart(ctx context.Context, req *dbselectv1.RunChartReq
 	result := &dbselectv1.ResultSet{}
 	b := dbselectv1.RunChartResponse_builder{Result: result}
 	var refused *dbselectv1.QueryError
-	err = engine.Run(ctx, conn.DB, engine.ChartParams(conn.DB, c.SQL, s.store.Config().MaxQueryRows), func(event *dbselectv1.ExecuteQueryResponse) error {
+	p := engine.ChartParams(conn.DB, c.SQL, s.store.Config().MaxQueryRows)
+	// A chart is drawn unasked. Where the database cannot hold its statement to reading, a connection that
+	// confirms writes runs none that may write.
+	p.ConfirmWrites = conn.ConfirmWrites && !p.ReadOnly
+	err = engine.Run(ctx, conn.DB, p, func(event *dbselectv1.ExecuteQueryResponse) error {
 		switch {
 		case event.HasColumns():
 			if event.GetColumns().GetResult() > 0 {
@@ -127,7 +131,10 @@ func (s *ChartService) RunChart(ctx context.Context, req *dbselectv1.RunChartReq
 		}
 		return nil
 	})
+	var writes *engine.WritesNeedConfirming
 	switch {
+	case errors.As(err, &writes):
+		return nil, connect.NewError(connect.CodeFailedPrecondition, "this connection confirms writes, and a chart is drawn unasked: its statement may write, so it was not run")
 	case errors.Is(err, engine.ErrManyStatements):
 		return nil, connect.NewError(connect.CodeInvalidArgument, "a chart draws the result of one statement, and its SQL holds more")
 	case errors.Is(err, engine.ErrManyResultSets):

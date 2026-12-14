@@ -40,7 +40,7 @@ func toolSession(t *testing.T) (*Service, context.Context, map[string]string) {
 			t.Fatal(err)
 		}
 		ids[name] = session.NewID()
-		conn := sess.Add(ids[name], opened, saved)
+		conn := sess.Add(ids[name], opened, saved, session.Marks{})
 		t.Cleanup(conn.Close)
 	}
 	return s, session.NewContext(t.Context(), sess), ids

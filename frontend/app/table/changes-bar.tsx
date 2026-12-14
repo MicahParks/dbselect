@@ -10,13 +10,16 @@ import { ConfirmDialog } from "~/components/confirm-dialog";
 import { ErrorCallout } from "~/components/error-callout";
 import { Busy } from "~/components/feedback";
 import { useSaveKey } from "~/lib/save-key";
+import { useAskWrite } from "~/workspace/confirm-writes";
+import { useWorkspace } from "~/workspace/context";
 import { changesLabel } from "./store";
 
 /**
  * ChangesBar is what is pending for a table, under the tab that shows it: a strip of highlighter yellow that
  * slides up with the first change and says how many wait, the statements they will run, Discard behind a
- * confirmation, and the action that runs them, which Ctrl+S is too. What the action answers, a refusal or a
- * question, is drawn under the strip.
+ * confirmation, and the action that runs them, which Ctrl+S is too. The action asks first where it drops
+ * something, and on a connection that confirms writes always, with the statements. What the action answers, a
+ * refusal or a question, is drawn under the strip.
  */
 export function ChangesBar({
   name,
@@ -46,6 +49,8 @@ export function ChangesBar({
     busy: boolean;
     /** blocked says why the action cannot run now, or nothing. */
     blocked?: string;
+    /** warns is asked first where the action drops something: a confirmation's title and what it says. */
+    warns?: { title: string; body: ReactNode };
     run: () => void;
   };
   onDiscard: () => void;
@@ -53,6 +58,9 @@ export function ChangesBar({
 }) {
   const [sqlOpen, setSqlOpen] = useState(false);
   const [discarding, setDiscarding] = useState(false);
+  const [warning, setWarning] = useState(false);
+  const { connection } = useWorkspace();
+  const askWrite = useAskWrite();
   const bar = useRef<HTMLElement>(null);
   const id = useId();
   const statements = useQuery({
@@ -62,11 +70,28 @@ export function ChangesBar({
     gcTime: 0,
   });
 
-  const { run, busy, blocked } = action;
+  const { run, busy, blocked, warns } = action;
+  // A connection that confirms writes asks once, with the statements and what they drop in one place.
+  const start = () => {
+    if (connection.confirmWrites) {
+      askWrite({
+        title: `${action.label} ${changesLabel(count)}`,
+        confirmLabel: action.label,
+        lead: "This will run:",
+        statements: plan.statements,
+        warning: warns?.body,
+        run,
+      });
+    } else if (warns) {
+      setWarning(true);
+    } else {
+      run();
+    }
+  };
   // A bar in a tab that is not shown is not the one the key is for.
   useSaveKey(() => {
     if (bar.current?.offsetParent !== null && !busy && !blocked) {
-      run();
+      start();
     }
   });
 
@@ -105,7 +130,7 @@ export function ChangesBar({
           className="cta"
           loading={busy}
           disabled={Boolean(blocked)}
-          onClick={run}
+          onClick={start}
         >
           {action.label}
         </wa-button>
@@ -147,6 +172,20 @@ export function ChangesBar({
       >
         <p style={{ margin: 0 }}>{lost}</p>
       </ConfirmDialog>
+      {warns && (
+        <ConfirmDialog
+          open={warning}
+          title={warns.title}
+          confirmLabel={action.label}
+          onConfirm={() => {
+            setWarning(false);
+            run();
+          }}
+          onCancel={() => setWarning(false)}
+        >
+          {warns.body}
+        </ConfirmDialog>
+      )}
     </section>
   );
 }

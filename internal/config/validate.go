@@ -136,6 +136,9 @@ func (c *Connection) validate() error {
 	case c.MCP == MCPReadWrite && c.ReadOnly:
 		return fmt.Errorf("mcp %q cannot be combined with readOnly: an AI client would write where no session may", c.MCP)
 	}
+	if c.Color != "" && !ValidColor(c.Color) {
+		return fmt.Errorf("color %q is not a color as #rrggbb, such as #d92d20", c.Color)
+	}
 	if c.PasswordStore != "" && c.PasswordStore != PasswordStoreKeyring {
 		return fmt.Errorf("passwordStore %q is not %q", c.PasswordStore, PasswordStoreKeyring)
 	}

@@ -3,7 +3,7 @@ import { useSyncExternalStore } from "react";
 import { ExplainMode } from "~/gen/dbselect/v1/dbselect_service_pb";
 import type { Plan, QueryError, ResultColumn, Row } from "~/gen/dbselect/v1/result_pb";
 import type { RunTarget } from "~/editor/sql-editor";
-import { client, errorMessage } from "~/lib/api";
+import { client, errorMessage, writesToConfirm } from "~/lib/api";
 import { utf16Index } from "~/lib/text";
 import { toGridRows, type GridRow } from "~/grid/cells";
 import { refreshTransactions, setTransaction } from "./consoles";
@@ -51,6 +51,11 @@ export interface QueryRun {
   startedAt: number;
   /** error is a transport failure; SQL failures live on the statement. */
   error?: string;
+  /**
+   * asks are the statements that may write, of a run the connection refused until they are confirmed. Nothing
+   * ran, and the tab still shows the run before it.
+   */
+  asks?: string[];
 }
 
 /** RunStore keeps the latest run per query tab in memory for the life of the page. */
@@ -103,7 +108,9 @@ class RunStore {
     connectionId: string,
     { text: sql, offset, cursor }: RunTarget,
     explain = ExplainMode.UNSPECIFIED,
+    writesConfirmed = false,
   ): Promise<QueryRun> {
+    const before = this.runs.get(tabId);
     const queryId = crypto.randomUUID();
     let run: QueryRun = {
       tabId,
@@ -141,7 +148,15 @@ class RunStore {
     };
     try {
       // The tab's id names its console, which holds what one run leaves open for the next.
-      const request = { connectionId, consoleId: tabId, queryId, sql, explain, cursor };
+      const request = {
+        connectionId,
+        consoleId: tabId,
+        queryId,
+        sql,
+        explain,
+        cursor,
+        writesConfirmed,
+      };
       for await (const event of client.executeQuery(request)) {
         switch (event.event.case) {
           case "started": {
@@ -253,6 +268,16 @@ class RunStore {
         update({ status: "done", durationMs: BigInt(Date.now() - run.startedAt) }, true);
       }
     } catch (err) {
+      const asks = writesToConfirm(err);
+      if (asks) {
+        if (before) {
+          this.set(before, true);
+        } else {
+          this.runs.delete(tabId);
+          this.notify(tabId);
+        }
+        return { ...run, status: "cancelled", asks: asks.map((s) => s.sql) };
+      }
       refreshTransactions(connectionId);
       update(
         {
