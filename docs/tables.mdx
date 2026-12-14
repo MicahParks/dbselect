@@ -72,7 +72,7 @@ A table without a key, and a view, come in the database's own order, and so do a
 
 | Database                                                             | Differs                                                      |
 | -------------------------------------------------------------------- | ------------------------------------------------------------ |
-| [Oracle](/docs/oracle)                                               | A table edited by `ROWID` comes in the database's own order. |
+| [Oracle®](/docs/oracle)                                              | A table edited by `ROWID` comes in the database's own order. |
 | [ClickHouse®](/docs/clickhouse)                                      | Rows follow the table's sorting key.                         |
 | [MongoDB®](/docs/mongodb)                                            | Documents come in `_id` order.                               |
 | [Trino](/docs/trino)                                                 | Rows have no order until you sort.                           |
@@ -160,7 +160,7 @@ A JSON value opens in an editor that colors it, numbers its lines, and folds an 
 
 ### Bytes
 
-dbSelect shows a value of bytes as `\x` and its hex, such as `\x00ff`. On databases such as [MySQL](/docs/mysql), [SQL Server](/docs/sql-server), and [Oracle®](/docs/oracle), dbSelect also reads bytes the way it shows them:
+dbSelect shows a value of bytes as `\x` and its hex, such as `\x00ff`. On databases such as [MySQL](/docs/mysql), [SQL Server](/docs/sql-server), and [Oracle](/docs/oracle), dbSelect also reads bytes the way it shows them:
 
 - Write bytes you edit, insert, or import as `\x` and the hex, or as the hex only. Text that isn't hex is refused before it reaches the database.
 - Edits, deletes, and cascades find a row by a key of bytes, such as a 16-byte UUID, as by any other key.

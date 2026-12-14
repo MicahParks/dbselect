@@ -128,12 +128,12 @@ Two kinds of statement always run to their end, so their count is complete the f
 
 dbSelect tells them by their words. A `SELECT` that calls a function which changes data stops like any other read.
 
-| Database         | Differs                                                                                                    |
-| ---------------- | ---------------------------------------------------------------------------------------------------------- |
-| SQL Server       | reads some statements to their end the first time ([SQL Server](/docs/sql-server#in-the-sql-editor))       |
-| DynamoDB         | **Count all** reads the whole table, at a scan's cost ([DynamoDB](/docs/dynamodb#in-the-sql-editor))       |
-| OpenSearch       | the server ends a result at its own limit, which **Count all** can't pass ([OpenSearch](/docs/opensearch)) |
-| Redis and Valkey | a reply arrives whole, so its count is always complete                                                     |
+| Database          | Differs                                                                                                    |
+| ----------------- | ---------------------------------------------------------------------------------------------------------- |
+| SQL Server        | reads some statements to their end the first time ([SQL Server](/docs/sql-server#in-the-sql-editor))       |
+| DynamoDB          | **Count all** reads the whole table, at a scan's cost ([DynamoDB](/docs/dynamodb#in-the-sql-editor))       |
+| OpenSearch        | the server ends a result at its own limit, which **Count all** can't pass ([OpenSearch](/docs/opensearch)) |
+| Redis® and Valkey | a reply arrives whole, so its count is always complete                                                     |
 
 ### Several results from one statement
 
@@ -383,4 +383,4 @@ The rows go to the file as they arrive, in the same CSV, JSON, or SQL as a downl
 
 The file is written next to its name and moved into place at the end, so a failed export leaves nothing behind. A path you type never overwrites a file. One you pick with **Choose file…** does, once your system has asked.
 
-dbSelect reads the whole result into memory first on MongoDB, Redis, Valkey, and DynamoDB. A result the database cuts short, as [OpenSearch](/docs/opensearch) does past its row limit, is refused instead of written in part.
+dbSelect reads the whole result into memory first on MongoDB, Redis®, Valkey, and DynamoDB. A result the database cuts short, as [OpenSearch](/docs/opensearch) does past its row limit, is refused instead of written in part.
