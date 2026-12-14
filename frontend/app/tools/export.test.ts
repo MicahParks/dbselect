@@ -129,7 +129,12 @@ describe("requestOf", () => {
       overwrite: false,
       format: ExportFormat.CSV,
       table: "",
+      writesConfirmed: false,
     });
+  });
+  it("says the customer confirmed the writes only when they did", () => {
+    expect(requestOf("c1", "q1", statement, options()).writesConfirmed).toBe(false);
+    expect(requestOf("c1", "q1", statement, options(), true).writesConfirmed).toBe(true);
   });
   it("replaces a file only at the path the save dialog gave", () => {
     const tests: Record<string, { options: Options; want: boolean }> = {

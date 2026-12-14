@@ -95,6 +95,7 @@ export function requestOf(
   queryId: string,
   { sql, cursor }: Statement,
   { format, table, path, chosen }: Options,
+  writesConfirmed = false,
 ): MessageInitShape<typeof ExportQueryRequestSchema> {
   const file = path.trim();
   return {
@@ -106,6 +107,7 @@ export function requestOf(
     overwrite: chosen !== "" && file === chosen,
     format: format.format,
     table: format.format === ExportFormat.SQL ? table.trim() : "",
+    writesConfirmed,
   };
 }
 

@@ -416,3 +416,58 @@ func TestSavedMarks(t *testing.T) {
 		t.Errorf("imported = %v", imported)
 	}
 }
+
+func TestConfirmWritesExport(t *testing.T) {
+	file := newFile(t)
+	s := start(t, markedConfig(file))
+	b := s.browser(t)
+	ctx := t.Context()
+	plain := b.connect(t, saved("notes")).GetId()
+	if got, err := b.execute(ctx, query(plain, seedSQL)); err != nil || strings.Contains(got.kinds(), "failed") {
+		t.Fatalf("seed: %v: %v", err, got)
+	}
+	guarded := b.connect(t, saved("notes-guarded")).GetId()
+	before := scoresOf(t, b, plain)
+	dir := t.TempDir()
+	export := func(name, sql string, confirmed bool) (exported, string, error) {
+		path := dir + "/" + name + ".csv"
+		got, err := b.export(ctx, dbselectv1.ExportQueryRequest_builder{
+			ConnectionId:    proto.String(guarded),
+			QueryId:         proto.String(name),
+			Sql:             proto.String(sql),
+			Path:            proto.String(path),
+			Format:          dbselectv1.ExportFormat_EXPORT_FORMAT_CSV.Enum(),
+			WritesConfirmed: proto.Bool(confirmed),
+		}.Build())
+		return got, path, err
+	}
+
+	const write = "UPDATE people SET score = 0 RETURNING name"
+	_, path, err := export("refused", write, false)
+	if got := writesToConfirm(t, err); !slices.Equal(got, []string{write}) {
+		t.Errorf("the refusal names %q", got)
+	}
+	for _, p := range []string{path, path + ".part"} {
+		if _, err := os.Stat(p); !errors.Is(err, os.ErrNotExist) {
+			t.Errorf("the refused export left %s: %v", p, err)
+		}
+	}
+	if got := scoresOf(t, b, plain); got != before {
+		t.Errorf("the refused export wrote: scores %s, were %s", got, before)
+	}
+
+	if got, _, err := export("read", "SELECT name FROM people", false); err != nil || got.done.GetRows() != 5 {
+		t.Errorf("an export that reads = %v, %v", got.done, err)
+	}
+
+	got, path, err := export("confirmed", write, true)
+	if err != nil || got.done.GetRows() != 5 {
+		t.Fatalf("the confirmed export = %v, %v", got.done, err)
+	}
+	if _, err := os.Stat(path); err != nil {
+		t.Errorf("the confirmed export's file: %v", err)
+	}
+	if got := scoresOf(t, b, plain); got != "0 0 0 0 0" {
+		t.Errorf("the confirmed export's write: scores %s", got)
+	}
+}

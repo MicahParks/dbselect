@@ -263,7 +263,7 @@ A file is named after its statement's number, such as `statement-1.csv`.
 3. Under **File**, choose **Choose file…**, or type a full path.
 4. Choose **Export**.
 
-dbSelect runs the statement again on a separate connection, so the tab stays free for other work. That run doesn't see what the tab hasn't committed, its temporary tables, or its session settings. A statement that changes rows changes them again.
+dbSelect runs the statement again on a separate connection, so the tab stays free for other work. That run doesn't see what the tab hasn't committed, its temporary tables, or its session settings. A statement that changes rows changes them again, so on a connection with [**Confirm writes**](/docs/connecting#confirm-writes) on, dbSelect asks before it exports one.
 
 The rows go to the file as they arrive, in the same CSV, JSON, or SQL as a download. The dialog counts the rows and bytes written, and no timeout stops the run. **Cancel the export** does, and deletes the unfinished file.
 

@@ -7,12 +7,13 @@ import { useMemo, useState } from "react";
 
 import { Feature } from "~/gen/dbselect/report/v1/report_service_pb";
 import { ExportFormat } from "~/gen/dbselect/v1/dbselect_service_pb";
-import { client } from "~/lib/api";
+import { client, writesToConfirm } from "~/lib/api";
 import { desktop } from "~/lib/desktop";
 import { typed } from "~/lib/events";
 import { countUsage } from "~/lib/reporting";
 import { countOf, formatBytes } from "~/lib/text";
 import { SqlText } from "~/table/sql-text";
+import { useAskWrite } from "~/workspace/confirm-writes";
 import { useUnit, useWorkspace } from "~/workspace/context";
 import {
   exportName,
@@ -82,11 +83,31 @@ function Form({ statement, exporting }: { statement: Statement; exporting: Expor
       set({ path: picked, chosen: picked });
     }
   };
-  const start = () => {
-    countUsage(Feature.EXPORTS);
-    exporting.start((queryId, signal) =>
-      client.exportQuery(requestOf(connection.id, queryId, statement, options), { signal }),
-    );
+  const askWrite = useAskWrite();
+  const start = (writesConfirmed = false) => {
+    if (!writesConfirmed) {
+      countUsage(Feature.EXPORTS);
+    }
+    exporting.start(async function* (queryId, signal) {
+      try {
+        yield* client.exportQuery(
+          requestOf(connection.id, queryId, statement, options, writesConfirmed),
+          { signal },
+        );
+      } catch (err) {
+        const writes = writesToConfirm(err);
+        if (writes) {
+          askWrite({
+            title: `Export a ${unit} that may write`,
+            confirmLabel: "Export it",
+            lead: `This ${unit} may write, and nothing has run yet. The export runs it again, writes and all:`,
+            statements: writes.map((w) => w.sql),
+            run: () => start(true),
+          });
+        }
+        throw err;
+      }
+    });
   };
   const text = shownText(statement);
   const going = running(run);
@@ -173,7 +194,7 @@ function Form({ statement, exporting }: { statement: Statement; exporting: Expor
             }
             title={written ? "The export did not finish" : "The export did not start"}
             error={run.error ?? new Error("The export stopped without saying how it ended.")}
-            onRetry={start}
+            onRetry={() => start()}
           />
         </div>
       )}
@@ -183,7 +204,7 @@ function Form({ statement, exporting }: { statement: Statement; exporting: Expor
         action="Export"
         icon={faFileExport}
         why={waitsFor(options, pick !== undefined)}
-        onStart={start}
+        onStart={() => start()}
       />
     </>
   );

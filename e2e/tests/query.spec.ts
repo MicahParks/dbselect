@@ -324,6 +324,31 @@ test("the palette exports the statement at the cursor, and Cancel stops it and k
   expect([existsSync(file), existsSync(`${file}.part`)]).toEqual([false, false]);
 });
 
+test("on a connection that confirms writes, Export all rows asks before it runs a statement that may write", async ({
+  page,
+}, testInfo) => {
+  const file = testInfo.outputPath("written.csv");
+  mkdirSync(dirname(file), { recursive: true });
+  const write = "UPDATE e2e.scratch SET id = id WHERE false RETURNING id";
+  await connect(page, { confirmWrites: true });
+  await typeSql(page, page.locator(".query-pane"), write);
+  await searchPalette(page, "Export all rows");
+  await page.getByRole("option", { name: /^Export all rows to file…/ }).click();
+  const dialog = openDialog(page, EXPORT_ALL);
+  await dialog.getByRole("textbox", { name: /^File/ }).fill(file);
+  await dialog.getByRole("button", { name: "Export", exact: true }).click();
+
+  const ask = openDialog(page, "Export a statement that may write");
+  await expect(ask.getByRole("list", { name: "What will run" }).getByRole("listitem")).toHaveText([
+    write,
+  ]);
+  expect([existsSync(file), existsSync(`${file}.part`)]).toEqual([false, false]);
+  await ask.getByRole("button", { name: "Export it" }).click();
+  await expect(ask).toHaveCount(0);
+  await expect(dialog.getByText("Exported 0 rows")).toBeVisible();
+  expect(existsSync(file)).toBe(true);
+});
+
 test("exports a result as an Excel workbook, its numbers and dates typed", async ({ page }) => {
   await runQuery(
     page,
