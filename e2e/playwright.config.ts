@@ -5,6 +5,7 @@ import { dirname, join } from "node:path";
 import { defineConfig, devices } from "@playwright/test";
 
 import type { StandInSite } from "./stand-in";
+import { steadyNetwork } from "./steady-network.ts";
 
 // The repository's docker-compose.yml provides these databases.
 export const databaseURL =
@@ -338,6 +339,7 @@ export default defineConfig({
   use: {
     baseURL: `http://localhost:${port}`,
     trace: "on-first-retry",
+    launchOptions: steadyNetwork,
   },
   webServer: [
     server(port, configPath, "app"),

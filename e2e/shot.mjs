@@ -5,6 +5,7 @@
 // Requires the compose database, the backend (--config .dev/config.json), and Vite on :5179.
 import { chromium } from "@playwright/test";
 import { mkdirSync } from "node:fs";
+import { steadyNetwork } from "./steady-network.ts";
 
 const args = process.argv.slice(2);
 const name = args.find((a) => !a.startsWith("--")) ?? "shot";
@@ -22,7 +23,7 @@ const outDir = process.env.OUT_DIR ?? ".dev/shots";
 const steps = (process.env.STEPS ?? "").split(/\s+/).filter(Boolean);
 mkdirSync(outDir, { recursive: true });
 
-const browser = await chromium.launch();
+const browser = await chromium.launch(steadyNetwork);
 const context = await browser.newContext({
   viewport: { width, height },
   colorScheme: dark ? "dark" : "light",

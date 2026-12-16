@@ -2,6 +2,7 @@
 //   node e2e/themes.mjs            -> .dev/themes/<theme>-<scheme>.png
 import { chromium } from "@playwright/test";
 import { mkdirSync } from "node:fs";
+import { steadyNetwork } from "./steady-network.ts";
 
 const palettes = {
   default: "default",
@@ -22,7 +23,7 @@ const base = process.env.BASE_URL ?? "http://localhost:5179";
 const outDir = process.env.OUT_DIR ?? ".dev/themes";
 mkdirSync(outDir, { recursive: true });
 
-const browser = await chromium.launch();
+const browser = await chromium.launch(steadyNetwork);
 for (const theme of themes) {
   for (const scheme of schemes) {
     const context = await browser.newContext({

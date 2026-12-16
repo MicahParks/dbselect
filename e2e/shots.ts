@@ -24,6 +24,7 @@ import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "@playwright/test";
 import sharp from "sharp";
+import { steadyNetwork } from "./steady-network.ts";
 import { shots as ai } from "./shots/ai.ts";
 import { appBinary, startApp, startDatabases } from "./shots/app.ts";
 import { shots as charts } from "./shots/charts.ts";
@@ -125,7 +126,7 @@ startDatabases(root, [...new Set([...DEMO, ...shots.flatMap((shot) => shot.engin
 const release = await loadDemo(root, `on :${ports.ui}`);
 mkdirSync(dir, { recursive: true });
 const scratch = mkdtempSync(join(tmpdir(), "dbselect-shots-"));
-const browser = await chromium.launch();
+const browser = await chromium.launch(steadyNetwork);
 const before: Record<string, Entry> = existsSync(entriesFile)
   ? JSON.parse(readFileSync(entriesFile, "utf8"))
   : {};
