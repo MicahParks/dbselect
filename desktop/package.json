@@ -91,6 +91,7 @@
       "afterInstall": "linux/after-install.tpl",
       "afterRemove": "linux/after-remove.tpl",
       "fpm": [
+        "--directories=/opt/dbSelect",
         "linux/dbselect=/usr/bin/dbselect",
         "linux/dbselect.repo=/opt/dbSelect/resources/dbselect.repo"
       ]
