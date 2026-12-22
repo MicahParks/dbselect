@@ -42,7 +42,7 @@ A build's version is the one in `desktop/package.json`, which `dbselect version`
 
 ```sh
 just dev            # the databases, the backend, and Vite; `just stop` stops all three
-just db             # the disposable databases in Docker: PostgreSQL alone, or the engines named (`just db mysql,oracle`)
+just db             # the disposable databases in Docker: every engine's, or PostgreSQL and those named (`just db mysql,oracle`)
 just dev-backend    # a dev build on :7431; `just restart-backend` after Go changes
 just dev-frontend   # Vite on :5179, proxying RPCs to :7431
 just logs           # the tail of the backend's and Vite's logs
