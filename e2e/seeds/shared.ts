@@ -23,7 +23,7 @@ export const referenced = [
  */
 export const uuidTables = ["e2e_uuid_kids", "e2e_uuids"];
 
-/** e2eTables are the tables the seeds make, and the structure spec's renamed and new ones. */
+/** e2eTables are the tables the seeds make, and those a spec makes and drops, which one that fails leaves behind. */
 export const e2eTables = [
   "e2e_owned",
   "e2e_owners",
@@ -34,6 +34,8 @@ export const e2eTables = [
   "e2e_shaped",
   "e2e_reshaped",
   "e2e_made",
+  "e2e_from_json",
+  "e2e_from_file",
   "e2e_appended",
   "e2e_replaced",
   "e2e_triggered",

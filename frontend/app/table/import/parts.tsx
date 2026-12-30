@@ -9,10 +9,9 @@ import type WaSwitch from "@awesome.me/webawesome-pro/dist/components/switch/swi
 import { type ReactNode, useState } from "react";
 
 import { Elapsed } from "~/components/feedback";
-import { formatBytes, formatCount } from "~/lib/text";
+import { formatCount } from "~/lib/text";
 import { DELIMITERS } from "./csv";
 import type { CellValue, Layout } from "./model";
-import type { Progress } from "./run";
 
 /** The start of a file that is read to tell its layout. */
 export const SAMPLE_BYTES = 256 * 1024;
@@ -159,26 +158,11 @@ export function previewCaption(rows: number): string {
   return `The first ${rows === 1 ? "row" : `${rows} rows`} as they will be inserted.`;
 }
 
-/**
- * ImportProgress is how far an import is. every is how many rows the file has, which says how far the database is,
- * or 0 where only its size is known: then the bar follows the bytes read.
- */
-export function ImportProgress({
-  file,
-  every,
-  progress,
-}: {
-  file: File;
-  every: number;
-  progress: Progress;
-}) {
-  const sent = every > 0 ? progress.rows / every : file.size > 0 ? progress.bytes / file.size : 1;
+/** ImportProgress is how far an import is: the rows the database has taken, sent, of every one the file has. */
+export function ImportProgress({ every, sent }: { every: number; sent: number }) {
   return (
-    <ProgressLine label="Import progress" done={sent}>
-      {formatCount(progress.rows)}
-      {every > 0 ? ` of ${formatCount(every)} rows sent` : " rows sent"}
-      {every === 0 && `, ${formatBytes(progress.bytes)} of ${formatBytes(file.size)} read`}. Nothing
-      is kept until the last one is.
+    <ProgressLine label="Import progress" done={sent / every}>
+      {formatCount(sent)} of {formatCount(every)} rows sent. Nothing is kept until the last one is.
     </ProgressLine>
   );
 }

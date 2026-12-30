@@ -364,6 +364,22 @@ test("imports JSON, an object per line, with a column chosen by hand", async ({ 
   await expect(page.getByText("json-a")).toBeVisible();
 });
 
+test("imports a column that only a row far into the file has", async ({ page }) => {
+  await openTable(page, "e2e", "imports");
+  await page.getByRole("button", { name: "Import", exact: true }).click();
+  const dialog = page.locator("wa-dialog[open]");
+  const lines = [
+    { label: "late-a" },
+    { label: "late-b", note: "x".repeat(300_000) },
+    { label: "late-c", qty: 77 },
+  ];
+  await chooseFile(page, "late.jsonl", lines.map((line) => JSON.stringify(line)).join("\n"));
+  await expect(dialog.getByRole("cell", { name: "late-a" }).last()).toBeVisible();
+  await dialog.getByRole("button", { name: "Import", exact: true }).click();
+  await expect(toast(page, "Imported 3 rows")).toBeVisible();
+  await expect(page.getByRole("row").filter({ hasText: "late-c" })).toContainText("77");
+});
+
 test("edits a JSON value in the editor, which refuses what is not JSON", async ({ page }) => {
   await openTable(page, "e2e", "documents");
   const row = page.getByRole("row").filter({ hasText: "to-edit" });

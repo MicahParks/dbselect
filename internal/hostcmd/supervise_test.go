@@ -35,26 +35,35 @@ func TestSupervise(t *testing.T) {
 	}{
 		"a terminate reaches the group": {
 			signal: syscall.SIGTERM,
-			child:  `trap 'echo > "$1"; exit 0' TERM; sleep 30 & wait`,
+			child:  `trap 'echo > "$1"; exit 0' TERM; echo > "$2"; while :; do sleep 0.1; done`,
 			marker: true,
 		},
 		"an interrupt kills the group": {
 			signal: syscall.SIGINT,
-			child:  `trap '' TERM INT; sleep 30`,
+			child:  `trap '' TERM INT; echo > "$2"; sleep 30`,
 			exit:   -1,
 		},
 	}
 	for name, tc := range tests {
 		for _, sh := range shells(t) {
 			t.Run(name+" in "+filepath.Base(sh), func(t *testing.T) {
-				marker := filepath.Join(t.TempDir(), "marker")
-				cmd := exec.Command(sh, "-c", supervise, "sh", "/bin/sh", "-c", tc.child, "child", marker)
+				dir := t.TempDir()
+				marker, ready := filepath.Join(dir, "marker"), filepath.Join(dir, "ready")
+				cmd := exec.Command(sh, "-c", supervise, "sh", "/bin/sh", "-c", tc.child, "child", marker, ready)
 				cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 				cmd.WaitDelay = time.Second
 				if err := cmd.Start(); err != nil {
 					t.Fatal(err)
 				}
-				time.Sleep(300 * time.Millisecond)
+				for deadline := time.Now().Add(20 * time.Second); ; time.Sleep(10 * time.Millisecond) {
+					if _, err := os.Stat(ready); err == nil {
+						break
+					}
+					if time.Now().After(deadline) {
+						_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
+						t.Fatal("The program did not start.")
+					}
+				}
 				if err := cmd.Process.Signal(tc.signal); err != nil {
 					t.Fatal(err)
 				}

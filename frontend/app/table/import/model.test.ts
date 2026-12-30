@@ -6,7 +6,7 @@ import {
   mappedColumns,
   mappingProblem,
   records,
-  sample,
+  scan,
   sniff,
   toCells,
   type Layout,
@@ -41,40 +41,42 @@ describe("sniff", () => {
   }
 });
 
-describe("sample", () => {
-  it("names a CSV file's columns from its header, and the ones it leaves out by number", () => {
-    expect(sample("id, name ,,name\n1,Ada,x,y\n2,Grace", csv, false)).toEqual({
+describe("scan", () => {
+  const read = (text: string, layout: Layout) => scan(pieces(text, 5), layout, 2);
+
+  it("names a CSV file's columns from its header, and the ones it leaves out by number", async () => {
+    expect(await read("id, name ,,name\n1,Ada,x,y\n2,Grace", csv)).toMatchObject({
       sources: ["id", "name", "Column 3", "name (2)"],
-      rows: [["1", "Ada", "x", "y"]],
+      rows: [
+        ["1", "Ada", "x", "y"],
+        ["2", "Grace"],
+      ],
     });
   });
 
-  it("counts a last row that nothing closes only in a file it holds whole", () => {
-    expect(sample("id\n1\n2", csv, true).rows).toEqual([["1"], ["2"]]);
-    expect(sample("id\n1\n2", csv, false).rows).toEqual([["1"]]);
-  });
-
-  it("numbers the columns of a CSV file without a header, by its widest row", () => {
-    expect(sample("1,Ada\n2,Grace,x\n", bare, true)).toEqual({
+  it("finds a column that only a row past the ones it keeps has", async () => {
+    expect(await read("1,Ada\n2,Grace\n3,Mary,x\n", bare)).toMatchObject({
       sources: ["Column 1", "Column 2", "Column 3"],
       rows: [
         ["1", "Ada"],
-        ["2", "Grace", "x"],
+        ["2", "Grace"],
       ],
+      count: 3,
+    });
+    expect(
+      await read('[{"id": 1}, {"id": 2, "born": null}, {"name": "Mary"}]', json),
+    ).toMatchObject({
+      sources: ["id", "born", "name"],
+      rows: [
+        ["1", null, null],
+        ["2", null, null],
+      ],
+      count: 3,
     });
   });
 
-  it("names a JSON file's columns from every object of its start", () => {
-    expect(
-      sample('[{"id": 1, "name": "Ada"}, {"id": 2, "born": null}, {"id"', json, false),
-    ).toEqual({
-      sources: ["id", "name", "born"],
-      rows: [
-        ["1", "Ada", null],
-        ["2", null, null],
-      ],
-    });
-    expect(() => sample('[{"id": 1}', json, true)).toThrow("array is not closed");
+  it("refuses a JSON file cut short", async () => {
+    await expect(read('[{"id": 1}', json)).rejects.toThrow("array is not closed");
   });
 });
 
@@ -90,7 +92,7 @@ describe("records", () => {
     ]);
   });
 
-  it("reads each JSON object by the sample's columns, whatever else it holds", async () => {
+  it("reads each JSON object by the columns given, whatever else it holds", async () => {
     expect(await all('[{"name": "Ada", "extra": 1}, {"id": 2}]', json, ["id", "name"])).toEqual([
       [null, "Ada"],
       ["2", null],

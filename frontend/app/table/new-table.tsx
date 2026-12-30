@@ -31,7 +31,7 @@ import { CreateFold } from "./create-fold";
 import { defaultsReason, keyReason, optionValues, type OptionInputs } from "./create-options";
 import { tableName, type Mapping } from "./import/model";
 import { ImportProgress } from "./import/parts";
-import { ImportFailed, importIntoNew, type Progress } from "./import/run";
+import { ImportFailed, importIntoNew } from "./import/run";
 import { FirstRows, TableFileFields, useTableFile, type TableFile } from "./import/table-file";
 import { columnTypes, typesColumns } from "./import/types";
 import { SqlText } from "./sql-text";
@@ -44,8 +44,6 @@ interface NewColumn extends ColumnSpec {
   /** source is the column of the file that fills it, by its place, where one does. */
   source?: number;
 }
-
-const NOTHING: Progress = { bytes: 0, rows: 0 };
 
 /**
  * NewTableDialog defines a table to create: its schema, its name, its columns, its primary key on an engine
@@ -83,7 +81,7 @@ export function NewTableDialog({
   const [opened, setOpened] = useState(0);
   const [fromFile, setFromFile] = useState(false);
   const [emptyIsNull, setEmptyIsNull] = useState(true);
-  const [progress, setProgress] = useState(NOTHING);
+  const [sent, setSent] = useState(0);
   const stop = useRef<AbortController | null>(null);
   const outcome = useRef<HTMLDivElement>(null);
   const suggested = useRef("");
@@ -230,7 +228,7 @@ export function NewTableDialog({
         return undefined;
       }
       stop.current = new AbortController();
-      setProgress(NOTHING);
+      setSent(0);
       return importIntoNew(
         {
           connectionId: connection.id,
@@ -244,7 +242,7 @@ export function NewTableDialog({
         },
         make,
         stop.current.signal,
-        setProgress,
+        setSent,
       );
     },
     onSuccess: async (rows) => {
@@ -351,17 +349,19 @@ export function NewTableDialog({
         onKeyDown={onKey}
       >
         {fromFile && (
-          <TableFileFields
-            key={opened}
-            source={source}
-            emptyIsNull={emptyIsNull}
-            disabled={create.isPending}
-            onClear={() => {
-              clear();
-              blank();
-            }}
-            onEmptyIsNull={setEmpty}
-          />
+          <div className="new-table-part" key={opened}>
+            <TableFileFields
+              source={source}
+              why="so each column's type holds every value"
+              emptyIsNull={emptyIsNull}
+              disabled={create.isPending}
+              onClear={() => {
+                clear();
+                blank();
+              }}
+              onEmptyIsNull={setEmpty}
+            />
+          </div>
         )}
         {/* From a file, there is nothing to write until it is read. */}
         {(!fromFile || read) && (
@@ -538,7 +538,7 @@ export function NewTableDialog({
               )}
               <div ref={outcome} className="import-outcome">
                 {create.isPending && read && (
-                  <ImportProgress file={read.file} every={read.found.count} progress={progress} />
+                  <ImportProgress every={read.found.count} sent={sent} />
                 )}
                 {create.error && !imported && (
                   <ErrorCallout title="The table was not created" error={create.error} />

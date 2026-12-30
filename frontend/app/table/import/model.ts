@@ -1,5 +1,5 @@
-import { CsvParser, detectDelimiter, parseCsv, type Field } from "./csv";
-import { JsonParser, jsonText, parseJson, type JsonRecord } from "./json";
+import { detectDelimiter, parseCsv, type Field } from "./csv";
+import { jsonText, parseJson, type JsonRecord } from "./json";
 import { addValue, noValues, type Values } from "./types";
 
 type Format = "csv" | "json";
@@ -10,12 +10,6 @@ export interface Layout {
   delimiter: string;
   /** header says a CSV file's first row names its columns. */
   header: boolean;
-}
-
-/** Sample is the start of a file: its columns as the file names them, and its first rows. */
-export interface Sample {
-  sources: string[];
-  rows: Field[][];
 }
 
 /** Mapping gives each source column the table column its values go to, or null to leave them out. */
@@ -60,39 +54,17 @@ function fieldsOf(record: JsonRecord, sources: string[]): Field[] {
   return sources.map((source) => jsonText(record[source]));
 }
 
-/**
- * sample reads the start of a file. whole says the text is all of the file, so a last row that no line ending
- * closes counts; otherwise only what is complete does.
- */
-export function sample(head: string, layout: Layout, whole: boolean): Sample {
-  if (layout.format === "json") {
-    const parser = new JsonParser();
-    const records = parser.push(head);
-    if (whole) {
-      parser.end();
-    }
-    const sources = [...new Set(records.flatMap((record) => Object.keys(record)))];
-    return { sources, rows: records.map((record) => fieldsOf(record, sources)) };
-  }
-  const parser = new CsvParser(layout.delimiter);
-  const rows = [...parser.push(head), ...(whole ? parser.end() : [])];
-  const width = rows.reduce((most, row) => Math.max(most, row.length), 0);
-  if (!layout.header) {
-    return { sources: numbered(width), rows };
-  }
-  const [first = [], ...rest] = rows;
-  return { sources: headed(first, width), rows: rest };
-}
-
 /** Scan is all of a file, read to its end: its columns, what each holds, its first rows, and how many it has. */
-export interface Scan extends Sample {
+export interface Scan {
+  sources: string[];
+  rows: Field[][];
   values: Values[];
   count: number;
 }
 
 /**
- * scan reads a whole file and keeps its first rows, as many as keep says. It finds what a sample can miss: a
- * column that only a later row has, and a value that a type taken from the first rows would refuse or round.
+ * scan reads a whole file and keeps its first rows, as many as keep says. It finds what the file's start can miss:
+ * a column that only a later row has, and a value that a type taken from the first rows would refuse or round.
  */
 export async function scan(
   text: AsyncIterable<string>,
@@ -149,7 +121,7 @@ export async function scan(
   };
 }
 
-/** records reads a whole file as rows of a field per source column of its sample. */
+/** records reads a whole file as rows of a field per source column. */
 export async function* records(
   text: AsyncIterable<string>,
   layout: Layout,

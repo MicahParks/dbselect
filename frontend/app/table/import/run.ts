@@ -1,4 +1,5 @@
 import { client } from "~/lib/api";
+import type { Field } from "./csv";
 import {
   mappedColumns,
   records,
@@ -13,13 +14,6 @@ import {
 /** A request holds this many rows, or fewer when their text reaches the size below. */
 const ROWS_PER_REQUEST = 1000;
 const CHARACTERS_PER_REQUEST = 1 << 20;
-
-export interface Progress {
-  /** bytes is how much of the file has been read. */
-  bytes: number;
-  /** rows is how many rows the database has taken. */
-  rows: number;
-}
 
 /** decode reads a file as text, a piece at a time and never whole, and tells how many bytes it has read. */
 async function* decode(file: Blob, onRead?: (bytes: number) => void): AsyncGenerator<string> {
@@ -72,7 +66,7 @@ export function scanFile(
   return scan(decode(file, read), layout, keep);
 }
 
-interface ImportJob {
+export interface ImportJob {
   connectionId: string;
   schema: string;
   name: string;
@@ -83,14 +77,32 @@ interface ImportJob {
   emptyIsNull: boolean;
 }
 
+/** rowAt reads a file as far as one row, counted from 1, or gives nothing where it holds fewer. */
+export async function rowAt(
+  file: Blob,
+  layout: Layout,
+  sources: string[],
+  at: number,
+): Promise<Field[] | undefined> {
+  let before = 0;
+  for await (const found of records(decode(file), layout, sources)) {
+    if (at <= before + found.length) {
+      return found[at - before - 1];
+    }
+    before += found.length;
+  }
+  return undefined;
+}
+
 /**
- * runImport sends a file's rows to one import, a request at a time, and commits it. However it fails, by the
- * database's refusal, a file that cannot be read, or signal, the import is cancelled: nothing is kept.
+ * runImport sends a file's rows to one import, a request at a time, and commits it, telling how many rows the
+ * database has taken. However it fails, by the database's refusal, a file that cannot be read, or signal, the import
+ * is cancelled: nothing is kept.
  */
 export async function runImport(
   job: ImportJob,
   signal: AbortSignal,
-  onProgress: (progress: Progress) => void,
+  onSent: (rows: number) => void,
 ): Promise<bigint> {
   const { connectionId, schema, name } = job;
   const columns = mappedColumns(job.mapping);
@@ -98,7 +110,6 @@ export async function runImport(
     { connectionId, schema, name, columns },
     { signal },
   );
-  const progress: Progress = { bytes: 0, rows: 0 };
   let rows: { cells: CellValue[] }[] = [];
   let characters = 0;
   const send = async () => {
@@ -108,12 +119,10 @@ export async function runImport(
     const sent = await client.importRows({ connectionId, importId, rows }, { signal });
     rows = [];
     characters = 0;
-    progress.rows = Number(sent.rowsInserted);
-    onProgress({ ...progress });
+    onSent(Number(sent.rowsInserted));
   };
   try {
-    const text = decode(job.file, (bytes) => (progress.bytes = bytes));
-    for await (const found of records(text, job.layout, job.sources)) {
+    for await (const found of records(decode(job.file), job.layout, job.sources)) {
       for (const row of found) {
         const cells = toCells(row, job.mapping, job.layout, job.emptyIsNull);
         rows.push({ cells });
@@ -156,12 +165,12 @@ export async function importIntoNew(
   job: ImportJob,
   create: () => Promise<unknown>,
   signal: AbortSignal,
-  onProgress: (progress: Progress) => void,
+  onSent: (rows: number) => void,
 ): Promise<bigint> {
   await create();
   try {
     signal.throwIfAborted();
-    return await runImport(job, signal, onProgress);
+    return await runImport(job, signal, onSent);
   } catch (cause) {
     const { connectionId, schema, name } = job;
     const kept = await client.dropTable({ connectionId, schema, name }).then(

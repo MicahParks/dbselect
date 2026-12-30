@@ -25,17 +25,23 @@ const (
 	// whole process group, as the app does to a tool outside a sandbox, and turns the interrupt the session helper
 	// sends the group when flatpak-spawn is killed into a kill. flatpak-spawn passes a signal to the shell alone.
 	// The program reads the shell's standard input through descriptor 9, since a background job's is /dev/null.
-	supervise = `trap 'trap "" TERM; kill -TERM 0' TERM
+	// A terminate ends the wait with a status of its own, so the program's is waited for again; dash says 127 where
+	// the first wait already took it.
+	supervise = `ended=
+trap 'trap "" TERM; ended=1; kill -TERM 0' TERM
 trap 'kill -KILL 0' INT
 exec 9<&0
 "$@" <&9 9<&- &
 p=$!
 exec 9<&- </dev/null
-while :; do
+wait "$p"
+s=$?
+if [ -n "$ended" ]; then
 	wait "$p"
-	s=$?
-	kill -0 "$p" 2>/dev/null || exit "$s"
-done`
+	again=$?
+	[ "$again" = 127 ] || s=$again
+fi
+exit "$s"`
 )
 
 // Host is the machine a program runs on.

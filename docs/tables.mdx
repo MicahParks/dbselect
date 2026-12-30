@@ -273,9 +273,9 @@ A key whose action is `SET NULL` or `SET DEFAULT` is left to the database and is
 
 Each step opens once the one before it is done. A CSV file's delimiter is detected from its first rows. You can change it under **Delimiter**, and set **First row is a header** and **Empty fields are NULL**.
 
-Columns are matched by name to start with, whatever their case, each shown with its first value. A CSV file without a header is matched in the table's column order. Table columns that receive nothing take their defaults.
+dbSelect reads the whole file first, so a column that only a later row has is listed too. Columns are matched by name to start with, whatever their case, each shown with its value in the first row. A CSV file without a header is matched in the table's column order. Table columns that receive nothing take their defaults.
 
-The file can be any size: it's read and sent a piece at a time. While the import runs, the dialog shows how far it is, in rows or in the file's size, and the seconds.
+The file can be any size: it's read and sent a piece at a time. While the import runs, the dialog shows how many of the file's rows are sent, and the seconds.
 
 If the database refuses a row, nothing from the file is kept. The dialog shows the refused row, its number in the file, and the database's reason. Cancelling the import, or closing the dialog, keeps nothing either.
 

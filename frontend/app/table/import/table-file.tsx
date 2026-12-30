@@ -15,7 +15,7 @@ import {
 } from "./parts";
 import { head, scanFile } from "./run";
 
-/** TableFile is a file read to its end, for a table that will hold it. */
+/** TableFile is a file read to its end, for the table its rows go to. */
 export interface TableFile {
   file: File;
   layout: Layout;
@@ -24,7 +24,7 @@ export interface TableFile {
 
 /**
  * useTableFile reads a file whole each time one is chosen or its layout changes, the read before it stopped, and
- * gives onRead what it found.
+ * gives onRead what it found. What was read of a file stays until it is read again in its new layout.
  */
 export function useTableFile(onRead: (read: TableFile) => void) {
   const [read, setRead] = useState<TableFile | null>(null);
@@ -52,7 +52,9 @@ export function useTableFile(onRead: (read: TableFile) => void) {
   const start = useCallback(
     (file: File, layout?: Layout) => {
       stop.current?.abort();
-      setRead(null);
+      if (!layout) {
+        setRead(null);
+      }
       setPercent(0);
       setAsked({ file, layout });
       mutate({ file, layout });
@@ -65,21 +67,24 @@ export function useTableFile(onRead: (read: TableFile) => void) {
     setAsked(null);
     reset();
   }, [reset]);
-  return { read, asked, percent, pending: reading.isPending, error: reading.error, start, clear };
+  const { isPending: pending, error } = reading;
+  return { read: error ? null : read, asked, percent, pending, error, start, clear };
 }
 
 /**
- * TableFileFields are where a new table's file is chosen: the file, how a CSV file is read, and how far the reading
- * is.
+ * TableFileFields are where the file is chosen: the file, how a CSV file is read, and how far the reading is, with
+ * why all of it is read.
  */
 export function TableFileFields({
   source,
+  why,
   emptyIsNull,
   disabled,
   onClear,
   onEmptyIsNull,
 }: {
   source: ReturnType<typeof useTableFile>;
+  why: string;
   emptyIsNull: boolean;
   disabled: boolean;
   onClear: () => void;
@@ -87,7 +92,7 @@ export function TableFileFields({
 }) {
   const { asked, percent, pending, error } = source;
   return (
-    <div className="new-table-part">
+    <>
       <FileField
         disabled={disabled}
         onFile={(file) => {
@@ -103,17 +108,17 @@ export function TableFileFields({
         <LayoutFields
           layout={asked.layout}
           emptyIsNull={emptyIsNull}
-          disabled={disabled || pending}
+          disabled={disabled}
           onLayout={(layout) => source.start(asked.file, layout)}
           onEmptyIsNull={onEmptyIsNull}
         />
       )}
       {pending && asked && (
         <ProgressLine label="Reading progress" done={percent / 100}>
-          Reading all {formatBytes(asked.file.size)}, so each column's type holds every value.
+          Reading all {formatBytes(asked.file.size)}, {why}.
         </ProgressLine>
       )}
-    </div>
+    </>
   );
 }
 

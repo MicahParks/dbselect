@@ -162,6 +162,9 @@ export async function importRoundTrip(
   await dialog.getByRole("button", { name: "Import", exact: true }).click();
   await expect(dialog.getByText("Nothing was imported")).toBeVisible();
   await expect(dialog.locator("dt", { hasText: "Row" }).locator("+ dd")).toHaveText("3");
+  const label = refused.split("\n")[3]!.split(";")[0]!;
+  const row = dialog.getByRole("table", { name: /^Row 3 of the file/ });
+  await expect(row.getByRole("cell", { name: label })).toBeVisible();
   await dialog.getByRole("button", { name: "Cancel" }).click();
   await expect(dialog).not.toBeVisible();
   await page.getByRole("button", { name: "Refresh rows" }).click();
@@ -188,6 +191,11 @@ async function newTableFromFile(page: Page): Promise<Locator> {
   await page.getByRole("button", { name: "Catalog options" }).click();
   await page.getByRole("menuitem", { name: "New table from a file…" }).click();
   return page.locator("wa-dialog[open]");
+}
+
+/** rowsPanel is the open table's rows, without the first rows of a file that a dialog shows until it has closed. */
+function rowsPanel(page: Page): Locator {
+  return page.getByRole("tabpanel", { name: "Rows" });
 }
 
 /** pickSchema picks the new table's schema, where the login sees more than one: the dialog asks for none where not. */
@@ -251,7 +259,7 @@ export async function importIntoNewTable(page: Page, schema: string, table: stri
   await page.waitForURL(new RegExp(`/${table}$`));
   await expect(pagerRange(page)).toContainText("2");
   for (const exact of [kinds.code, "00501", kinds.big, kinds.price]) {
-    await expect(page.getByText(exact, { exact: true })).toBeVisible();
+    await expect(rowsPanel(page).getByText(exact, { exact: true })).toBeVisible();
   }
 }
 
@@ -271,8 +279,8 @@ export async function importJSONIntoNewTable(page: Page, schema: string, table: 
   await dialog.getByRole("button", { name: "Create and import" }).click();
   await expect(toast(page, `Created ${schema}.${table} with 2 rows`)).toBeVisible();
   await page.waitForURL(new RegExp(`/${table}$`));
-  await expect(page.getByText("007", { exact: true })).toBeVisible();
-  await expect(page.getByText(/^\{\s*"by":\s*"ada"\s*\}$/)).toBeVisible();
+  await expect(rowsPanel(page).getByText("007", { exact: true })).toBeVisible();
+  await expect(page.getByRole("gridcell", { name: /^\{\s*"by":\s*"ada"\s*\}$/ })).toBeVisible();
 }
 
 /** dropTable drops the open table from its Structure tab, once its name is typed. */
