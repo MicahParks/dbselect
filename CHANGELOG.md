@@ -2,6 +2,31 @@
 
 Every release of dbSelect, the newest first. [dbselect.app/releases](https://dbselect.app/releases) lists them too, and
 dbSelect's update dialog shows what a new version brings.
+
+## 1.2.0 - 2026-12-30
+
+Make a table from a CSV or JSON file in one step, with types that hold every value in it, and copy a query's rows as
+`INSERT` statements that name their table.
+
+### New
+
+- New table from a file, under Catalog options and in the New table dialog, makes a table from a CSV or JSON file and
+  imports the file into it. The whole file is read first, so each column's type holds every value. If the database
+  refuses a row, or you cancel, the new table is dropped and nothing is kept.
+
+### Improved
+
+- `INSERT` statements copied or downloaded from a query's result name the table it reads, when it selects plain columns
+  from one table. Export all rows to file starts from that name too.
+- An import the database refuses shows the refused row wherever it is in the file.
+
+### Fixed
+
+- Import offers every column of a file. One that first appeared after the file's first 256 kB was left out, and the
+  import still said it had every row.
+- The Import dialog hides the place to drop a file once you choose one, so the columns to match are in sight.
+- Linux®: erasing the rpm package removes `/opt/dbSelect`.
+
 ## 1.1.0 - 2026-12-14
 
 Export every row of a query to a file, a plan view with a flame graph and comparisons, colored connections that
