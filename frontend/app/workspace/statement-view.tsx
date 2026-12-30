@@ -25,6 +25,7 @@ import { CellMenu, type MenuState } from "~/grid/cell-menu";
 import { CellViewer, type ViewerCell, movedCell } from "~/grid/cell-viewer";
 import { ExportAll, exportTool } from "~/grid/export-tool";
 import type { ResultGridHandle } from "~/grid/result-grid";
+import { sourceTable } from "~/grid/source";
 import { shownRows, STORED_PAGE, StoredGrid } from "~/grid/stored-grid";
 import { Feature } from "~/gen/dbselect/report/v1/report_service_pb";
 import { ChartType } from "~/gen/dbselect/v1/chart_pb";
@@ -33,6 +34,7 @@ import { QueryErrorSchema, type QueryError } from "~/gen/dbselect/v1/result_pb";
 import { selectedValue } from "~/lib/events";
 import { countUsage } from "~/lib/reporting";
 import { formatCount, formatDuration, utf16Index } from "~/lib/text";
+import { ranStatement } from "~/tools/export";
 import { useUnit, useWorkspace } from "./context";
 import type { ErrorPlace } from "./error-place";
 import { PlanView } from "./plan-view";
@@ -67,7 +69,8 @@ export function StatementView({
   onCountAll?: (statement: StatementRun) => void;
 }) {
   const { statement, result, status } = shown;
-  const { engine } = useWorkspace().connection;
+  const { connection, traits } = useWorkspace();
+  const { engine } = connection;
   const unit = useUnit();
   const tip = useId();
   const keptLabel = useId();
@@ -92,6 +95,12 @@ export function StatementView({
   const failure = useMemo(
     () => (statement.error ? failureOf(statement.error) : undefined),
     [statement.error],
+  );
+  // What an INSERT of the result's rows names: their table, where the statement selects from that one alone.
+  const dialect = traits?.editorDialect ?? "";
+  const table = useMemo(
+    () => sourceTable(ranStatement(run.sql, statement).text ?? "", dialect) ?? "table",
+    [run.sql, statement.offset, statement.length, dialect],
   );
   const filename = shown.several
     ? `statement-${statement.index + 1}-result-${(result?.result ?? 0) + 1}`
@@ -276,7 +285,7 @@ export function StatementView({
         columns: result.columns,
         rows: (keys) => shownRows(result.rows, result.columns, grid.current?.grid(), keys),
         filename,
-        table: "table",
+        table,
         grid,
         paged: kept > STORED_PAGE,
       }),
@@ -360,7 +369,13 @@ export function StatementView({
         onCellClick={open}
         onCellContextMenu={(cell, event) => setMenu({ cell, x: event.clientX, y: event.clientY })}
       />
-      <CellMenu state={menu} columns={result.columns} onClose={() => setMenu(null)} onView={open} />
+      <CellMenu
+        state={menu}
+        columns={result.columns}
+        table={table}
+        onClose={() => setMenu(null)}
+        onView={open}
+      />
       <CellViewer
         cell={viewer}
         onClose={() => setViewer(null)}

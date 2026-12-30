@@ -1,21 +1,11 @@
-import {
-  MariaSQL,
-  MSSQL,
-  MySQL,
-  PLSQL,
-  PostgreSQL,
-  SQLite,
-  StandardSQL,
-  type SQLDialect,
-} from "@codemirror/lang-sql";
+import type { SQLDialect } from "@codemirror/lang-sql";
 import { highlightCode } from "@lezer/highlight";
 import { type ReactNode, useMemo } from "react";
 
+import { sqlDialect } from "~/editor/dialects";
 import { sqlHighlightStyle } from "~/editor/theme";
 import { speaksSql } from "~/lib/engine";
 import { useWorkspace } from "~/workspace/context";
-
-const dialects: Record<string, SQLDialect> = { PostgreSQL, MySQL, MariaSQL, SQLite, MSSQL, PLSQL };
 
 /** colored is SQL as spans of the editor's token classes, so a statement read is colored as one typed is. */
 function colored(text: string, dialect: SQLDialect): ReactNode[] {
@@ -57,7 +47,7 @@ export function SqlText({
   const dialect = traits?.editorDialect ?? "";
   const sql = speaksSql(connection.engine);
   const shown = useMemo(
-    () => (sql ? colored(text, dialects[dialect] ?? StandardSQL) : text),
+    () => (sql ? colored(text, sqlDialect(dialect)) : text),
     [text, dialect, sql],
   );
   return (

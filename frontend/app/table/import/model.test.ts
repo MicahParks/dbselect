@@ -10,6 +10,7 @@ import {
   sniff,
   toCells,
   type Layout,
+  tableName,
 } from "./model";
 import { pieces } from "./pieces";
 
@@ -150,6 +151,22 @@ describe("a mapping", () => {
     it(`takes ${name}`, () => {
       const got = toCells(row, mapping, layout, emptyIsNull);
       expect(got.map((c) => (c.isNull ? "NULL" : `'${c.text}'`))).toEqual(want);
+    });
+  }
+});
+
+describe("tableName", () => {
+  const cases: Record<string, string> = {
+    "customers.csv": "customers",
+    "Order Items (2026-12).CSV": "Order_Items_2026_12",
+    "events.2026.ndjson": "events_2026",
+    "Größe.json": "Größe",
+    "(1).csv": "1",
+    ".csv": "",
+  };
+  for (const [file, want] of Object.entries(cases)) {
+    it(file, () => {
+      expect(tableName(file)).toBe(want);
     });
   }
 });

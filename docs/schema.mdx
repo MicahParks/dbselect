@@ -127,6 +127,20 @@ Make a table from **New table** (+), at the top of the sidebar's catalog.
 
 Press <Kbd>Enter</Kbd> in a column to go to the next, or to add one after the last. **The statement** stays in sight as you type, and lists what's still missing while the table is incomplete. The new table opens in a tab once it's made.
 
+### Create a table from a file
+
+**New table from a file…**, under **Catalog options** above the catalog, makes a table from a CSV or JSON file and imports the file into it. **Columns from a file** in the New table dialog does the same.
+
+1. Pick the file. The table takes the file's name, and a column for each of the file's.
+2. Check the columns, and change any name or type. Mark a column **Key** if the table needs a primary key, and remove a column to leave it out.
+3. Choose **Create and import**.
+
+dbSelect reads the whole file first, so each type holds every value in it. A number with a leading zero, such as a postal code, stays text. So does a value the database would round, or a date it can't store.
+
+If the database refuses a row, or you cancel, the new table is dropped and nothing is kept. The dialog keeps your columns, so you can change one and try again. A table is left, empty, only if dbSelect closes during the import or the login can't drop tables.
+
+How a file is read is on [Import a file](/docs/tables#import-a-file).
+
 ### Create options
 
 Some databases take more than columns and a key when a table is made, such as how its rows are stored, sorted, or partitioned. Those settings are under **Create options**, a fold under the columns that names what's set while it's shut. Each option says what it does, and an option you don't set takes the database's default.

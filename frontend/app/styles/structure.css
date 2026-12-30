@@ -712,6 +712,16 @@
   background-color: var(--wa-color-surface-default);
 }
 
+/* The statement's panel ends the form on the dialog's footer: until a file is read there is none. */
+.new-table-form[data-file="true"]:not(:has(.statement-panel)) {
+  padding-block-end: var(--wa-space-l);
+}
+
+/* A file's columns are what a table made from it is checked by: its statement leaves them the room. */
+.new-table-form[data-file="true"] .statement-panel .ddl {
+  max-height: 7rem;
+}
+
 .statement-waits {
   margin: 0;
   padding: var(--wa-space-s) var(--wa-space-m);

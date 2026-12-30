@@ -1,20 +1,14 @@
 import "@awesome.me/webawesome-pro/dist/components/button/button.js";
 import "@awesome.me/webawesome-pro/dist/components/dialog/dialog.js";
-import "@awesome.me/webawesome-pro/dist/components/file-input/file-input.js";
 import "@awesome.me/webawesome-pro/dist/components/option/option.js";
-import "@awesome.me/webawesome-pro/dist/components/progress-bar/progress-bar.js";
 import "@awesome.me/webawesome-pro/dist/components/select/select.js";
-import "@awesome.me/webawesome-pro/dist/components/switch/switch.js";
-import type WaFileInput from "@awesome.me/webawesome-pro/dist/components/file-input/file-input.js";
 import type WaSelect from "@awesome.me/webawesome-pro/dist/components/select/select.js";
-import type WaSwitch from "@awesome.me/webawesome-pro/dist/components/switch/switch.js";
 import { faFileImport } from "@fortawesome/sharp-solid-svg-icons/faFileImport";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useMutation } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { ErrorCallout } from "~/components/error-callout";
-import { Elapsed } from "~/components/feedback";
 import { notify } from "~/components/toast";
 import type { RelationDetails } from "~/gen/dbselect/v1/catalog_pb";
 import { queryErrorOf } from "~/lib/api";
@@ -22,7 +16,6 @@ import { own } from "~/lib/events";
 import { countOf, formatBytes, formatCount } from "~/lib/text";
 import { useConfirmedWrite } from "~/workspace/confirm-writes";
 import { useWorkspace } from "~/workspace/context";
-import { DELIMITERS } from "./import/csv";
 import {
   autoMap,
   mappedColumns,
@@ -34,19 +27,18 @@ import {
   type Mapping,
   type Sample,
 } from "./import/model";
+import {
+  FileField,
+  ImportProgress,
+  LayoutFields,
+  PREVIEW_ROWS,
+  previewCaption,
+  RowsTable,
+  SAMPLE_BYTES,
+} from "./import/parts";
 import { head, runImport, type Progress } from "./import/run";
 
-/** The start of a file that is read to tell its layout, name its columns, and show its first rows. */
-const SAMPLE_BYTES = 256 * 1024;
-const PREVIEW_ROWS = 5;
 const LEFT_OUT = "out";
-
-const delimiterNames: Record<string, string> = {
-  ",": "Comma",
-  ";": "Semicolon",
-  "\t": "Tab",
-  "|": "Pipe",
-};
 
 interface Chosen {
   file: File;
@@ -178,34 +170,11 @@ export function ImportDialog({
 
   // A file read whole is counted in rows, which says how far the database is; a longer one in the bytes read.
   const every = chosen?.whole ? (found.sample?.rows.length ?? 0) : 0;
-  const sent =
-    every > 0
-      ? progress.rows / every
-      : chosen && chosen.file.size > 0
-        ? progress.bytes / chosen.file.size
-        : 1;
   // The row the database refused, where the file's start holds it.
   const refusedAt = run.isError && !cancelled ? Number(queryErrorOf(run.error)?.row ?? 0n) : 0;
   const refused = refusedAt > 0 ? found.sample?.rows[refusedAt - 1] : undefined;
   const cellsOf = (row: Sample["rows"][number]) =>
-    layout
-      ? toCells(row, mapping, layout, emptyIsNull).map((cell, c) => (
-          <td key={c} className="mono">
-            <Value text={cell.isNull ? null : cell.text} />
-          </td>
-        ))
-      : null;
-  const heads = (
-    <thead>
-      <tr>
-        {mapped.map((column) => (
-          <th key={column} className="mono">
-            {column}
-          </th>
-        ))}
-      </tr>
-    </thead>
-  );
+    layout ? toCells(row, mapping, layout, emptyIsNull) : [];
 
   return (
     <wa-dialog
@@ -217,15 +186,10 @@ export function ImportDialog({
     >
       <div className="import-steps" aria-busy={run.isPending}>
         <Step n={1} title="Choose a file">
-          <wa-file-input
+          <FileField
             key={String(open)}
-            className="import-file"
-            label="File"
-            hint="CSV, or JSON as an array of objects or an object per line. A file of any size: it is read as it is sent."
-            accept=".csv,.tsv,.txt,.json,.jsonl,.ndjson,text/csv,application/json"
             disabled={run.isPending}
-            onInput={(e) => {
-              const file = (e.target as WaFileInput).files[0];
+            onFile={(file) => {
               run.reset();
               if (file) {
                 pick.mutate(file);
@@ -235,49 +199,19 @@ export function ImportDialog({
                 setLayout(null);
               }
             }}
-          ></wa-file-input>
+          />
           {pick.error && <ErrorCallout title="The file was not read" error={pick.error} />}
           {found.error !== undefined && (
             <ErrorCallout title="The file was not understood" error={found.error} />
           )}
-          {chosen && layout?.format === "csv" && (
-            <div className="import-layout">
-              <wa-select
-                className="import-delimiter"
-                label="Delimiter"
-                size="s"
-                value={String(DELIMITERS.indexOf(layout.delimiter))}
-                disabled={run.isPending}
-                onInput={(e) =>
-                  lay(chosen, {
-                    ...layout,
-                    delimiter: DELIMITERS[Number((e.target as WaSelect).value)] ?? ",",
-                  })
-                }
-              >
-                {DELIMITERS.map((delimiter, i) => (
-                  <wa-option key={delimiter} value={String(i)}>
-                    {delimiterNames[delimiter]}
-                  </wa-option>
-                ))}
-              </wa-select>
-              <wa-switch
-                size="s"
-                checked={layout.header}
-                disabled={run.isPending}
-                onInput={(e) => lay(chosen, { ...layout, header: (e.target as WaSwitch).checked })}
-              >
-                First row is a header
-              </wa-switch>
-              <wa-switch
-                size="s"
-                checked={emptyIsNull}
-                disabled={run.isPending}
-                onInput={(e) => setEmptyIsNull((e.target as WaSwitch).checked)}
-              >
-                Empty fields are NULL
-              </wa-switch>
-            </div>
+          {chosen && layout && (
+            <LayoutFields
+              layout={layout}
+              emptyIsNull={emptyIsNull}
+              disabled={run.isPending}
+              onLayout={(next) => lay(chosen, next)}
+              onEmptyIsNull={setEmptyIsNull}
+            />
           )}
         </Step>
 
@@ -323,20 +257,11 @@ export function ImportDialog({
               ) : problem !== "" ? (
                 <p className="import-problem">{problem}</p>
               ) : (
-                <div className="data-table-scroll">
-                  <table className="data-table import-table">
-                    <caption>
-                      The first {preview.length === 1 ? "row" : `${preview.length} rows`} as they
-                      will be inserted.
-                    </caption>
-                    {heads}
-                    <tbody>
-                      {preview.map((row, r) => (
-                        <tr key={r}>{cellsOf(row)}</tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                <RowsTable
+                  caption={previewCaption(preview.length)}
+                  columns={mapped}
+                  rows={preview.map(cellsOf)}
+                />
               )}
             </Step>
           </>
@@ -344,33 +269,18 @@ export function ImportDialog({
 
         <div ref={outcome} className="import-outcome">
           {run.isPending && chosen && (
-            <div className="import-progress enter">
-              <wa-progress-bar label="Import progress" value={sent * 100}></wa-progress-bar>
-              <span className="import-progress-text" role="status">
-                <span>
-                  {formatCount(progress.rows)}
-                  {every > 0 ? ` of ${formatCount(every)} rows sent` : " rows sent"}
-                  {every === 0 &&
-                    `, ${formatBytes(progress.bytes)} of ${formatBytes(chosen.file.size)} read`}
-                  . Nothing is kept until the last one is.
-                </span>
-                <Elapsed />
-              </span>
-            </div>
+            <ImportProgress file={chosen.file} every={every} progress={progress} />
           )}
           {run.isError && !cancelled && (
             <>
               <ErrorCallout title="Nothing was imported" error={run.error} onRetry={start} />
               {refused && (
-                <div className="data-table-scroll">
-                  <table className="data-table import-table import-refused">
-                    <caption>Row {formatCount(refusedAt)} of the file, which was refused.</caption>
-                    {heads}
-                    <tbody>
-                      <tr>{cellsOf(refused)}</tr>
-                    </tbody>
-                  </table>
-                </div>
+                <RowsTable
+                  className="import-refused"
+                  caption={`Row ${formatCount(refusedAt)} of the file, which was refused.`}
+                  columns={mapped}
+                  rows={[cellsOf(refused)]}
+                />
               )}
             </>
           )}
@@ -427,8 +337,4 @@ function firstValue(text: string | null): string {
     return "NULL";
   }
   return text.length > 40 ? `${text.slice(0, 40)}…` : text === "" ? "an empty string" : text;
-}
-
-function Value({ text }: { text: string | null }) {
-  return text === null ? <span className="import-null">NULL</span> : <>{text}</>;
 }

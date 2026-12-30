@@ -59,6 +59,8 @@ import {
   editRoundTrip,
   filterLastTwo,
   flip,
+  importIntoNewTable,
+  importJSONIntoNewTable,
   importRefused,
   importRoundTrip,
   inConnectionMenu,
@@ -669,6 +671,22 @@ for (const engine of engines) {
         return;
       }
       await importRoundTrip(page, engine.schema, "e2e_imports", engine.refused);
+    });
+
+    test("imports a JSON file into a new table", async ({ page }) => {
+      test.skip(engine.imports === false, "the engine imports nothing");
+      await importJSONIntoNewTable(page, engine.schema, "e2e_from_json");
+      await page.getByRole("tab", { name: "Structure" }).click();
+      await dropTable(page, engine.schema, "e2e_from_json");
+    });
+
+    test("imports a CSV file into a new table, and leaves none where a row is refused", async ({
+      page,
+    }) => {
+      test.skip(engine.imports === false, "the engine imports nothing");
+      await importIntoNewTable(page, engine.schema, "e2e_from_file");
+      await page.getByRole("tab", { name: "Structure" }).click();
+      await dropTable(page, engine.schema, "e2e_from_file");
     });
 
     test("changes a table's structure, renames it, and drops it", async ({ page }) => {

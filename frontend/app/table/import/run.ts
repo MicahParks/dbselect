@@ -2,10 +2,12 @@ import { client } from "~/lib/api";
 import {
   mappedColumns,
   records,
+  scan,
   toCells,
   type CellValue,
   type Layout,
   type Mapping,
+  type Scan,
 } from "./model";
 
 /** A request holds this many rows, or fewer when their text reaches the size below. */
@@ -53,6 +55,21 @@ export async function head(file: Blob, bytes: number): Promise<string> {
     text += piece;
   }
   return text;
+}
+
+/** scanFile reads a whole file for what its columns hold, telling how many bytes it has read. */
+export function scanFile(
+  file: Blob,
+  layout: Layout,
+  keep: number,
+  signal: AbortSignal,
+  onRead: (bytes: number) => void,
+): Promise<Scan> {
+  const read = (bytes: number) => {
+    signal.throwIfAborted();
+    onRead(bytes);
+  };
+  return scan(decode(file, read), layout, keep);
 }
 
 interface ImportJob {
@@ -114,5 +131,43 @@ export async function runImport(
     // Without the signal: it is what ended the import when the customer cancelled.
     await client.cancelImport({ connectionId, importId }).catch(() => undefined);
     throw err;
+  }
+}
+
+/**
+ * ImportFailed is an import into a table made for it that did not finish. cause is what stopped it, and kept why
+ * the table could not be dropped again, where it could not.
+ */
+export class ImportFailed extends Error {
+  constructor(
+    override readonly cause: unknown,
+    readonly kept?: unknown,
+  ) {
+    super("the import into the new table failed", { cause });
+  }
+}
+
+/**
+ * importIntoNew makes a table with create and imports a file into it. However the import fails, the table is
+ * dropped: create makes a table and never finds one, so the table dropped is the one it made. A create that fails
+ * throws its own error, and drops nothing.
+ */
+export async function importIntoNew(
+  job: ImportJob,
+  create: () => Promise<unknown>,
+  signal: AbortSignal,
+  onProgress: (progress: Progress) => void,
+): Promise<bigint> {
+  await create();
+  try {
+    signal.throwIfAborted();
+    return await runImport(job, signal, onProgress);
+  } catch (cause) {
+    const { connectionId, schema, name } = job;
+    const kept = await client.dropTable({ connectionId, schema, name }).then(
+      () => undefined,
+      (err: unknown) => err,
+    );
+    throw new ImportFailed(cause, kept);
   }
 }

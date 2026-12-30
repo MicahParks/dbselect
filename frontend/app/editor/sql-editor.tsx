@@ -7,18 +7,7 @@ import {
   type CompletionSource,
 } from "@codemirror/autocomplete";
 import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
-import {
-  MariaSQL,
-  MSSQL,
-  MySQL,
-  PLSQL,
-  PostgreSQL,
-  SQLite,
-  StandardSQL,
-  sql,
-  type SQLDialect,
-  type SQLNamespace,
-} from "@codemirror/lang-sql";
+import { sql, type SQLNamespace } from "@codemirror/lang-sql";
 import { indentOnInput } from "@codemirror/language";
 import { searchKeymap } from "@codemirror/search";
 import { Compartment, type Extension } from "@codemirror/state";
@@ -32,15 +21,11 @@ import {
 import { useEffect, useImperativeHandle, useRef, type Ref } from "react";
 
 import { codePointIndex, sameSpot } from "~/lib/text";
-import { ClickHouse } from "./clickhouse";
-import { Elasticsearch, OpenSearch } from "./elasticsearch";
-import { Firebird } from "./firebird";
+import { sqlDialect } from "./dialects";
 import { formatSql } from "./format";
 import { mongodb, type MongoCatalog } from "./mongodb";
-import { PartiQL } from "./partiql";
 import { redis, redisDialect, type Keyspace } from "./redis";
 import { sqlHighlighting } from "./theme";
-import { Trino } from "./trino";
 import { clipMark, common, createView, setErrorMark, type ErrorMark } from "./view";
 
 /** RunTarget is what a run sends: the selection, or the document with the statement at cursor named. */
@@ -61,22 +46,6 @@ export interface SqlEditorHandle {
   reveal(at: number): void;
   focus(): void;
 }
-
-/** dialects are CodeMirror's, by the name an engine's traits give; another name is standard SQL. */
-const dialects: Record<string, SQLDialect> = {
-  PostgreSQL,
-  MySQL,
-  MariaSQL,
-  SQLite,
-  MSSQL,
-  PLSQL,
-  ClickHouse,
-  Trino,
-  PartiQL,
-  Firebird,
-  Elasticsearch,
-  OpenSearch,
-};
 
 /**
  * languageOf is the editor's language for an engine's dialect, with what its empty editor shows and its name: the
@@ -100,11 +69,11 @@ function languageOf(
   if (dialect === redisDialect) {
     return named(redis(keyspace), "GET …", "Command editor");
   }
-  const sqlDialect = dialects[dialect] ?? StandardSQL;
+  const spoken = sqlDialect(dialect);
   return named(
     [
-      sql({ dialect: sqlDialect, schema, upperCaseKeywords: true }),
-      otherSchemas ? sqlDialect.language.data.of({ autocomplete: otherSchemas }) : [],
+      sql({ dialect: spoken, schema, upperCaseKeywords: true }),
+      otherSchemas ? spoken.language.data.of({ autocomplete: otherSchemas }) : [],
     ],
     "SELECT …",
     "SQL editor",

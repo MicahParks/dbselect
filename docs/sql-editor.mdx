@@ -363,7 +363,7 @@ Renaming a connection keeps its saved queries with it, and deleting a connection
   - A number Excel can't hold exactly, such as a 64-bit ID, stays text, as dbSelect shows it. So does a timestamp with a time zone, and a date before March 1, 1900, which Excel and LibreOffice Calc count differently.
   - Each column is as wide as its longest value, up to 50 characters.
   - Excel holds at most 32,767 characters in a cell. A longer value is cut, and dbSelect says how many cells were cut.
-- **Download SQL**: the rows as `INSERT` statements into a table named `table`, since a result doesn't name its table. Replace it with the name you want. MongoDB, Redis®, and Valkey don't offer it.
+- **Download SQL**: the rows as `INSERT` statements. They name the statement's table if it selects plain columns from only one. Otherwise they name `table`, for you to replace. MongoDB, Redis®, and Valkey don't offer it.
 - **Copy as TSV** or **Copy as Markdown**: the selected rows, or all of them.
 
 An export holds every row the result keeps, in the grid's order, whichever page is shown. A file is named after its statement's number, such as `statement-1.csv`.
@@ -373,7 +373,7 @@ An export holds every row the result keeps, in the grid's order, whichever page 
 **Export all rows to file…** writes every row a statement returns, however many, where the other choices save only the rows shown.
 
 1. Choose **Export** > **Export all rows to file…** above the result. You can also find it by name with <Kbd>Ctrl</Kbd>+<Kbd>K</Kbd>, which takes the statement at the cursor.
-2. Choose a **Format**. For **SQL**, type the **Table name** the `INSERT` statements fill, quoted as the database needs it.
+2. Choose a **Format**. For **SQL**, check the **Table name** the `INSERT` statements fill, quoted as the database needs it.
 3. Under **File**, choose **Choose file…**, or type a full path.
 4. Choose **Export**.
 

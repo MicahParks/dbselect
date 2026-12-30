@@ -103,11 +103,18 @@ export async function insertRoundTrip(page: Page, schema: string, table: string)
   await expect(page.getByText("gamma", { exact: true })).toBeVisible();
 }
 
-/** chooseFile gives the open import dialog a file of this text. */
-async function chooseFile(page: Page, name: string, text: string) {
-  await page
-    .locator("wa-dialog[open] wa-file-input input[type=file]")
+/**
+ * chooseFile gives the open import dialog a file of this text. The place to drop one is in sight until then, and gone
+ * after: the file goes to an input no one sees, which would take it either way.
+ */
+export async function chooseFile(page: Page, name: string, text: string) {
+  const input = page.locator("wa-dialog[open] wa-file-input");
+  const place = input.getByText("Drop file here");
+  await expect(place).toBeVisible();
+  await input
+    .locator("input[type=file]")
     .setInputFiles({ name, mimeType: "text/plain", buffer: Buffer.from(text) });
+  await expect(place).toBeHidden();
 }
 
 /**
@@ -172,6 +179,100 @@ export async function importRoundTrip(
   await expect(
     page.getByRole("row").filter({ hasText: "kept-two" }).getByText("NULL"),
   ).toBeVisible();
+}
+
+/** newTableFromFile opens New table from a file… from the catalog, and is its dialog. */
+async function newTableFromFile(page: Page): Promise<Locator> {
+  // The menu's button takes no click while the catalog is read.
+  await expect(page.getByRole("treeitem").first()).toBeVisible();
+  await page.getByRole("button", { name: "Catalog options" }).click();
+  await page.getByRole("menuitem", { name: "New table from a file…" }).click();
+  return page.locator("wa-dialog[open]");
+}
+
+/** pickSchema picks the new table's schema, where the login sees more than one: the dialog asks for none where not. */
+async function pickSchema(page: Page, dialog: Locator, schema: string) {
+  await expect(dialog.getByRole("textbox", { name: "Table name" })).toBeVisible();
+  const schemas = dialog.getByRole("combobox", { name: "Schema" });
+  if ((await schemas.count()) > 0) {
+    await schemas.click();
+    await page.getByRole("option", { name: schema, exact: true }).click();
+  }
+}
+
+/** A value of every kind a type is taken for, and a row that gives only its code. */
+const kinds = {
+  code: "02134",
+  big: "9223372036854775807",
+  price: "12345678901234567.25",
+  ratio: "1.5e-3",
+  flag: "true",
+  day: "2026-01-31",
+  at: "2026-01-31 10:20:30.5",
+  iso: "2026-01-31T10:20:30",
+  zoned: "2026-01-31T10:20:30Z",
+  uid: "0b0a6c1e-8f5d-4f1c-9b60-0a3d3b1f2c4d",
+  note: "long ".repeat(1200),
+};
+
+/**
+ * importIntoNewTable makes a table from a CSV file with a value of every kind, first refused by a column that takes
+ * no NULL, which leaves no table, then taken. It leaves the new table open.
+ */
+export async function importIntoNewTable(page: Page, schema: string, table: string) {
+  const dialog = await newTableFromFile(page);
+  const create = dialog.getByRole("button", { name: "Create and import" });
+  await expect(create).toBeDisabled();
+  const names = Object.keys(kinds);
+  const blank = names.map((name) => (name === "code" ? "00501" : "")).join(",");
+  await chooseFile(
+    page,
+    `${table}.csv`,
+    `${names.join()}\n${Object.values(kinds).join()}\n${blank}\n`,
+  );
+  await expect(dialog.getByRole("textbox", { name: "Table name" })).toHaveValue(table);
+  await pickSchema(page, dialog, schema);
+  await expect(dialog.getByRole("textbox", { name: "Name of column 2" })).toHaveValue("big");
+  await expect(dialog.getByLabel("Statement")).toContainText("CREATE TABLE");
+
+  // The second row gives big nothing.
+  const takesNull = dialog.locator('[data-column="2"] wa-checkbox', { hasText: "NULL" });
+  await takesNull.click();
+  await create.click();
+  await expect(dialog.getByText("Nothing was imported")).toBeVisible();
+  await expect(dialog.getByText("The new table was dropped.")).toBeVisible();
+  await expect(dialog.locator("dt", { hasText: "Row" }).locator("+ dd")).toHaveText("2");
+
+  // The same name is free: a CREATE TABLE of a table that was left would be refused.
+  await takesNull.click();
+  await create.click();
+  await expect(toast(page, `Created ${schema}.${table} with 2 rows`)).toBeVisible();
+  await expect(dialog).not.toBeVisible();
+  await page.waitForURL(new RegExp(`/${table}$`));
+  await expect(pagerRange(page)).toContainText("2");
+  for (const exact of [kinds.code, "00501", kinds.big, kinds.price]) {
+    await expect(page.getByText(exact, { exact: true })).toBeVisible();
+  }
+}
+
+/**
+ * importJSONIntoNewTable makes a table from a JSON file whose second object has a field the first lacks, and an object
+ * in a field of its own. A string of digits stays one. It leaves the new table open.
+ */
+export async function importJSONIntoNewTable(page: Page, schema: string, table: string) {
+  const dialog = await newTableFromFile(page);
+  const lines = [
+    { id: 1, sku: "007", made: { by: "ada" } },
+    { id: 2, sku: "x", late: true },
+  ];
+  await chooseFile(page, `${table}.json`, lines.map((line) => JSON.stringify(line)).join("\n"));
+  await pickSchema(page, dialog, schema);
+  await expect(dialog.getByRole("textbox", { name: "Name of column 4" })).toHaveValue("late");
+  await dialog.getByRole("button", { name: "Create and import" }).click();
+  await expect(toast(page, `Created ${schema}.${table} with 2 rows`)).toBeVisible();
+  await page.waitForURL(new RegExp(`/${table}$`));
+  await expect(page.getByText("007", { exact: true })).toBeVisible();
+  await expect(page.getByText(/^\{\s*"by":\s*"ada"\s*\}$/)).toBeVisible();
 }
 
 /** dropTable drops the open table from its Structure tab, once its name is typed. */

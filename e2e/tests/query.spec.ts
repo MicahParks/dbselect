@@ -447,8 +447,8 @@ test("exports a result as INSERT statements and copies it as Markdown", async ({
   const download = await downloaded;
   expect(download.suggestedFilename()).toBe("statement-1.sql");
   expect(readFileSync(await download.path(), "utf8")).toBe(
-    `INSERT INTO table ("id", "name") VALUES ('1', 'customer_001');\n` +
-      `INSERT INTO table ("id", "name") VALUES ('2', 'customer_002');\n`,
+    `INSERT INTO e2e.customers ("id", "name") VALUES ('1', 'customer_001');\n` +
+      `INSERT INTO e2e.customers ("id", "name") VALUES ('2', 'customer_002');\n`,
   );
 
   await exportMenu.click();

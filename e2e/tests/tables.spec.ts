@@ -3,10 +3,14 @@ import { expect, test, type Page } from "@playwright/test";
 import {
   browseCustomers,
   cascadeRoundTrip,
+  chooseFile,
   connect,
   discardPending,
   dropTable,
   editRoundTrip,
+  flip,
+  importIntoNewTable,
+  importJSONIntoNewTable,
   importRoundTrip,
   insertRoundTrip,
   openDialog,
@@ -447,6 +451,51 @@ test("offers a text column's JSON in the editor, and a new row's", async ({ page
 
 test("changes a table's structure, renames it, and drops it", async ({ page }) => {
   await structureRoundTrip(page, "e2e", "shaped", { type: "text", rollsBack: true, alters: true });
+});
+
+test("imports a JSON file into a new table", async ({ page }) => {
+  await importJSONIntoNewTable(page, "e2e", "from_json");
+  await page.getByRole("tab", { name: "Structure" }).click();
+  await dropTable(page, "e2e", "from_json");
+});
+
+test("imports a CSV file into a new table, and leaves none where a row is refused", async ({
+  page,
+}) => {
+  await importIntoNewTable(page, "e2e", "from_file");
+  await page.getByRole("tab", { name: "Structure" }).click();
+  await dropTable(page, "e2e", "from_file");
+});
+
+test("types a new table's columns by every row of the file, and by what an empty field is", async ({
+  page,
+}) => {
+  await page.getByRole("button", { name: "New table" }).click();
+  const dialog = page.locator("wa-dialog[open]");
+  await dialog.getByRole("button", { name: "Columns from a file" }).click();
+  // The last row is past the start of the file, which its layout is taken from.
+  const rows = Array.from({ length: 40_000 }, (_, i) => `${i},${i},\n`).join("");
+  await chooseFile(page, "Late rows.csv", `id,amount,extra\n${rows}40000,1.25,x\n`);
+  await expect(dialog.getByRole("textbox", { name: "Table name" })).toHaveValue("Late_rows");
+  const type = (n: number) => dialog.getByRole("textbox", { name: `Type of column ${n}` });
+  await expect(type(2)).toHaveValue("numeric");
+  await expect(type(3)).toHaveValue("text");
+  await expect(dialog.getByText("every value of the file's 40,001 rows")).toBeVisible();
+
+  // A type written by hand stays, and a column removed is left out.
+  await type(2).fill("double precision");
+  await flip(page, "Empty fields are NULL");
+  await expect(type(2)).toHaveValue("double precision");
+  await dialog.getByRole("button", { name: "Remove column 3" }).click();
+  await expect(dialog.getByRole("columnheader", { name: "extra" })).toHaveCount(0);
+
+  // A file taken away takes its columns with it.
+  await dialog
+    .locator("wa-file-input")
+    .getByRole("button", { name: /^Remove/ })
+    .click();
+  await expect(type(2)).toHaveCount(0);
+  await expect(dialog.getByRole("button", { name: "Create and import" })).toBeDisabled();
 });
 
 test("creates a table from the catalog, with its statement shown", async ({ page }) => {

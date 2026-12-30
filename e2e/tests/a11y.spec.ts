@@ -5,6 +5,7 @@ import {
   advancedSettings,
   answerLicense,
   askReporting,
+  chooseFile,
   connect,
   connectionSwitch,
   discardPending,
@@ -13,10 +14,10 @@ import {
   lockChain,
   moreOptions,
   openDialog,
-  pickColor,
   openSupport,
   openTable,
   pendingBar,
+  pickColor,
   runQuery,
   serverActivity,
   stageEdit,
@@ -295,6 +296,10 @@ for (const colorScheme of ["light", "dark"] as const) {
       await dialog.getByRole("textbox", { name: "Table name" }).fill("scanned");
       await expect(dialog.getByLabel("Statement")).toContainText("CREATE TABLE");
       await expectAccessible(page, "the new table dialog");
+      await dialog.getByRole("button", { name: "Columns from a file" }).click();
+      await chooseFile(page, "scanned.csv", "id,label\n1,one\n");
+      await expect(dialog.getByRole("cell", { name: "one" })).toBeVisible();
+      await expectAccessible(page, "the new table dialog, from a file");
       await dialog.getByRole("button", { name: "Cancel" }).click();
       await expect(dialog).not.toBeVisible();
 

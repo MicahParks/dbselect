@@ -10,6 +10,7 @@ import type WaTreeItem from "@awesome.me/webawesome-pro/dist/components/tree-ite
 import { faArrowsRotate } from "@fortawesome/sharp-solid-svg-icons/faArrowsRotate";
 import { faBox } from "@fortawesome/sharp-solid-svg-icons/faBox";
 import { faEye } from "@fortawesome/sharp-solid-svg-icons/faEye";
+import { faFileImport } from "@fortawesome/sharp-solid-svg-icons/faFileImport";
 import { faFunction } from "@fortawesome/sharp-solid-svg-icons/faFunction";
 import { faLayerGroup } from "@fortawesome/sharp-solid-svg-icons/faLayerGroup";
 import { faListOl } from "@fortawesome/sharp-solid-svg-icons/faListOl";
@@ -32,6 +33,7 @@ import { Capability } from "~/gen/dbselect/v1/connection_pb";
 import { can, lacks } from "~/lib/engine";
 import { typed } from "~/lib/events";
 import { catalogQuery, invalidateCatalog } from "~/lib/session";
+import { typesColumns } from "~/table/import/types";
 import { NewTableDialog } from "~/table/new-table";
 import { filterSchemas, schemaSize } from "./catalog-filter";
 import { useWorkspace } from "./context";
@@ -55,7 +57,13 @@ export function Catalog() {
   const [includeSystem, setIncludeSystem] = useState(false);
   const catalog = useQuery(catalogQuery(connection.id, includeSystem));
   const [creating, setCreating] = useState(false);
+  const [byFile, setByFile] = useState(false);
   const createReason = lacks(connection, Capability.CREATE_TABLE);
+  const importable =
+    !connection.readOnly &&
+    createReason === "" &&
+    can(connection, Capability.IMPORT) &&
+    typesColumns(connection.engine);
   // A sequence opens in a tab of its own where the connection reads and changes one.
   const sequences = can(connection, Capability.ALTER_SEQUENCES);
   // Where a table can be made: the schemas that are not the system's, the connection's own first.
@@ -65,6 +73,11 @@ export function Catalog() {
     .sort(
       (a, b) => Number(b === connection.defaultSchema) - Number(a === connection.defaultSchema),
     );
+
+  const newTable = (file: boolean) => {
+    setByFile(file);
+    setCreating(true);
+  };
 
   const needle = filter.trim().toLowerCase();
   const schemas = useMemo(
@@ -108,7 +121,7 @@ export function Catalog() {
               size="s"
               appearance="plain"
               disabled={creatable.length === 0 || createReason !== ""}
-              onClick={() => setCreating(true)}
+              onClick={() => newTable(false)}
             >
               <FontAwesomeIcon icon={faPlus} />
               <span className="wa-visually-hidden">New table</span>
@@ -125,6 +138,8 @@ export function Catalog() {
               setIncludeSystem(item.checked);
             } else if (item.value === "refresh") {
               void invalidateCatalog(connection.id);
+            } else if (item.value === "from-file") {
+              newTable(true);
             }
           }}
         >
@@ -142,6 +157,12 @@ export function Catalog() {
             <FontAwesomeIcon slot="icon" icon={faArrowsRotate} fixedWidth />
             Refresh
           </wa-dropdown-item>
+          {importable && (
+            <wa-dropdown-item value="from-file" disabled={creatable.length === 0}>
+              <FontAwesomeIcon slot="icon" icon={faFileImport} fixedWidth />
+              New table from a file…
+            </wa-dropdown-item>
+          )}
           <wa-dropdown-item value="system" type="checkbox" checked={includeSystem}>
             System schemas
           </wa-dropdown-item>
@@ -149,6 +170,7 @@ export function Catalog() {
         <wa-tooltip for="catalog-options">Catalog options</wa-tooltip>
         <NewTableDialog
           open={creating}
+          file={byFile}
           schemas={creatable}
           onClose={() => setCreating(false)}
           onCreated={(schema, name) =>

@@ -7,6 +7,7 @@ import { useMemo, useState } from "react";
 
 import { Feature } from "~/gen/dbselect/report/v1/report_service_pb";
 import { ExportFormat } from "~/gen/dbselect/v1/dbselect_service_pb";
+import { sourceTable } from "~/grid/source";
 import { client, writesToConfirm } from "~/lib/api";
 import { desktop } from "~/lib/desktop";
 import { typed } from "~/lib/events";
@@ -62,16 +63,17 @@ export function ExportDialog({
 }
 
 function Form({ statement, exporting }: { statement: Statement; exporting: ExportRun }) {
-  const { connection } = useWorkspace();
+  const { connection, traits } = useWorkspace();
   const unit = useUnit();
   const { run } = exporting;
+  const text = shownText(statement);
   const formats = useMemo(() => formatsOf(connection.engine), [connection.engine]);
-  const [options, setOptions] = useState<Options>({
+  const [options, setOptions] = useState<Options>(() => ({
     format: formats[0]!,
-    table: "table",
+    table: sourceTable(text ?? "", traits?.editorDialect ?? "") ?? "table",
     path: "",
     chosen: "",
-  });
+  }));
   const { format, table, path } = options;
   const set = (change: Partial<Options>) => setOptions((now) => ({ ...now, ...change }));
 
@@ -109,7 +111,6 @@ function Form({ statement, exporting }: { statement: Statement; exporting: Expor
       }
     });
   };
-  const text = shownText(statement);
   const going = running(run);
   const written = run.rows > 0n || run.bytes > 0n;
 

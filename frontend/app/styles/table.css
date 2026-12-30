@@ -678,9 +678,12 @@
   font-size: var(--wa-font-size-xs);
 }
 
-/* A file once chosen is what the dialog is about: the place to drop one gives its room to the steps after it. */
-.import-file:not(:state(blank))::part(dropzone),
-.import-file:not(:state(blank))::part(hint) {
+/*
+ * An attribute and not :state(blank): below Chromium 125 the build's minifier puts a list with :state() inside :is(),
+ * which takes no ::part(), so the browser would drop the rule.
+ */
+.import-file[data-chosen]::part(dropzone),
+.import-file[data-chosen]::part(hint) {
   display: none;
 }
 

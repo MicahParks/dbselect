@@ -1,5 +1,6 @@
 import { CsvParser, detectDelimiter, parseCsv, type Field } from "./csv";
 import { JsonParser, jsonText, parseJson, type JsonRecord } from "./json";
+import { addValue, noValues, type Values } from "./types";
 
 type Format = "csv" | "json";
 
@@ -42,6 +43,19 @@ function numbered(count: number): string[] {
   return Array.from({ length: count }, (_, i) => `Column ${i + 1}`);
 }
 
+/** tableName is a table's name taken from a file's: its words joined by underscores, without its extension. */
+export function tableName(file: string): string {
+  return file
+    .replace(/\.(?:csv|tsv|txt|json|jsonl|ndjson)$/i, "")
+    .replace(/[^\p{L}\p{N}_]+/gu, "_")
+    .replace(/^_+|_+$/g, "");
+}
+
+/** headed names a CSV file's columns by its first row, or by their numbers where that names none. */
+function headed(first: Field[], width: number): string[] {
+  return unique(numbered(width).map((fallback, i) => first[i]?.trim() || fallback));
+}
+
 function fieldsOf(record: JsonRecord, sources: string[]): Field[] {
   return sources.map((source) => jsonText(record[source]));
 }
@@ -67,8 +81,72 @@ export function sample(head: string, layout: Layout, whole: boolean): Sample {
     return { sources: numbered(width), rows };
   }
   const [first = [], ...rest] = rows;
-  const names = numbered(width).map((fallback, i) => first[i]?.trim() || fallback);
-  return { sources: unique(names), rows: rest };
+  return { sources: headed(first, width), rows: rest };
+}
+
+/** Scan is all of a file, read to its end: its columns, what each holds, its first rows, and how many it has. */
+export interface Scan extends Sample {
+  values: Values[];
+  count: number;
+}
+
+/**
+ * scan reads a whole file and keeps its first rows, as many as keep says. It finds what a sample can miss: a
+ * column that only a later row has, and a value that a type taken from the first rows would refuse or round.
+ */
+export async function scan(
+  text: AsyncIterable<string>,
+  layout: Layout,
+  keep: number,
+): Promise<Scan> {
+  const values: Values[] = [];
+  let count = 0;
+  if (layout.format === "json") {
+    const places = new Map<string, number>();
+    const first: JsonRecord[] = [];
+    for await (const found of parseJson(text)) {
+      for (const record of found) {
+        for (const [key, value] of Object.entries(record)) {
+          let at = places.get(key);
+          if (at === undefined) {
+            at = places.size;
+            places.set(key, at);
+            values.push(noValues());
+          }
+          addValue(values[at]!, jsonText(value), { value });
+        }
+      }
+      count += found.length;
+      first.push(...found.slice(0, Math.max(0, keep - first.length)));
+    }
+    const sources = [...places.keys()];
+    return { sources, values, count, rows: first.map((record) => fieldsOf(record, sources)) };
+  }
+  let header: Field[] | undefined;
+  const first: Field[][] = [];
+  for await (const rows of parseCsv(text, layout.delimiter)) {
+    for (const row of rows) {
+      while (values.length < row.length) {
+        values.push(noValues());
+      }
+      if (layout.header && header === undefined) {
+        header = row;
+        continue;
+      }
+      row.forEach((field, i) => addValue(values[i]!, field));
+      count++;
+      if (first.length < keep) {
+        first.push(row);
+      }
+    }
+  }
+  const width = values.length;
+  return {
+    sources: layout.header ? headed(header ?? [], width) : numbered(width),
+    values,
+    count,
+    rows: first,
+  };
 }
 
 /** records reads a whole file as rows of a field per source column of its sample. */
