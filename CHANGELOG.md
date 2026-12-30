@@ -6,7 +6,7 @@ dbSelect's update dialog shows what a new version brings.
 ## 1.2.0 - 2026-12-30
 
 Make a table from a CSV or JSON file in one step, with types that hold every value in it, and copy a query's rows as
-`INSERT` statements that name their table.
+INSERT statements that name their table.
 
 ### New
 

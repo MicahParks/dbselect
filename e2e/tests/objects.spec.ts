@@ -132,9 +132,15 @@ test("replaces a view's query in the SQL editor", async ({ page }) => {
 
 test("changes a sequence in a tab of its own", async ({ page }) => {
   const schema = await openSchema(page, "e2e");
-  await schema.getByText("Sequences", { exact: true }).click();
-  await schema.getByText("e2e_obj_seq", { exact: true }).click();
-  await page.waitForURL(/\/s\/e2e\/e2e_obj_seq/);
+  const sequence = schema.getByText("e2e_obj_seq", { exact: true });
+  // The tree takes a click on an item it has only just been given as focus alone, a time in a few hundred.
+  await expect(async () => {
+    if (!(await sequence.isVisible())) {
+      await schema.getByText("Sequences", { exact: true }).click();
+    }
+    await sequence.click({ timeout: 2_000 });
+    await page.waitForURL(/\/s\/e2e\/e2e_obj_seq/, { timeout: 2_000 });
+  }).toPass();
   await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
   await expectAccessible(page, "a sequence's tab", panel);
 

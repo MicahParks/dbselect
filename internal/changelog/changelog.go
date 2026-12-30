@@ -141,6 +141,10 @@ func (p *parser) entry() error {
 	if summary == "" {
 		return p.fail("%s has no summary", e.Version)
 	}
+	// The update dialog and the site draw a note's code spans, and a summary as it is written.
+	if strings.Contains(summary, "`") {
+		return p.fail("%s has a code span in its summary", e.Version)
+	}
 	e.Summary = summary
 	last := -1
 	for {

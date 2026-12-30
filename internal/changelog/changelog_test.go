@@ -125,6 +125,7 @@ func TestParseRefuses(t *testing.T) {
 		"html":               {entry("A.\n\n### New\n\n- A <b>tag</b>.\n"), "Markdown outside a code span"},
 		"escape":             {entry("A.\n\n### New\n\n- An \\* escape.\n"), "Markdown outside a code span"},
 		"markdown summary":   {entry("A *b*.\n"), "Markdown outside a code span"},
+		"code in a summary":  {entry("A `span`.\n"), "a code span in its summary"},
 		"unclosed code":      {entry("A.\n\n### New\n\n- A `span.\n"), "an unclosed code span"},
 		"double backticks":   {entry("A.\n\n### New\n\n- A ``span``.\n"), "an empty code span"},
 		"heading in section": {entry("A.\n\n### New\n\n- B.\n\n#### C\n"), "has a second paragraph"},
