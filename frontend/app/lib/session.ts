@@ -104,6 +104,15 @@ export function sequenceQuery(connectionId: string, schema: string, name: string
   });
 }
 
+/** routineQuery reads a routine with its source. Its key is under the relations', so a schema change reads it again. */
+export function routineQuery(connectionId: string, schema: string, id: string) {
+  return queryOptions({
+    queryKey: ["relation", connectionId, "routine", schema, id],
+    queryFn: () => client.getRoutine({ connectionId, schema, id }),
+    staleTime: Infinity,
+  });
+}
+
 export function invalidateCatalog(connectionId: string) {
   return Promise.all([
     queryClient.invalidateQueries({ queryKey: ["catalog", connectionId] }),

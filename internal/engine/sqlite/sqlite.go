@@ -113,6 +113,9 @@ var support = []engine.Support{
 	engine.Full(dbselectv1.Capability_CAPABILITY_ALTER_TRIGGERS, ""),
 	engine.None(dbselectv1.Capability_CAPABILITY_DISABLE_TRIGGERS, "a trigger cannot be disabled, only dropped"),
 	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_ALTER_SEQUENCES, "SQLite has no sequences"),
+	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_ROUTINES, "SQLite has no stored functions or procedures"),
+	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_RUN_ROUTINES, "SQLite has no stored functions or procedures"),
+	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_ALTER_ROUTINES, "SQLite has no stored functions or procedures"),
 }
 
 func (*DB) QueriesReadOnly() {}

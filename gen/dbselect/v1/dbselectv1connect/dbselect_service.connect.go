@@ -92,6 +92,13 @@ const (
 	// DbSelectServiceAlterSequenceProcedure is the procedure name of the DbSelectService's
 	// AlterSequence RPC.
 	DbSelectServiceAlterSequenceProcedure = "/dbselect.v1.DbSelectService/AlterSequence"
+	// DbSelectServiceGetRoutineProcedure is the procedure name of the DbSelectService's GetRoutine RPC.
+	DbSelectServiceGetRoutineProcedure = "/dbselect.v1.DbSelectService/GetRoutine"
+	// DbSelectServiceRunRoutineProcedure is the procedure name of the DbSelectService's RunRoutine RPC.
+	DbSelectServiceRunRoutineProcedure = "/dbselect.v1.DbSelectService/RunRoutine"
+	// DbSelectServiceAlterRoutineProcedure is the procedure name of the DbSelectService's AlterRoutine
+	// RPC.
+	DbSelectServiceAlterRoutineProcedure = "/dbselect.v1.DbSelectService/AlterRoutine"
 	// DbSelectServiceCompareSchemasProcedure is the procedure name of the DbSelectService's
 	// CompareSchemas RPC.
 	DbSelectServiceCompareSchemasProcedure = "/dbselect.v1.DbSelectService/CompareSchemas"
@@ -356,6 +363,27 @@ var (
 			Procedure:  DbSelectServiceAlterSequenceProcedure,
 		}
 	})
+	dbSelectServiceGetRoutineSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_dbselect_v1_dbselect_service_proto.Services().ByName("DbSelectService").Methods().ByName("GetRoutine"),
+			Procedure:  DbSelectServiceGetRoutineProcedure,
+		}
+	})
+	dbSelectServiceRunRoutineSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeServer,
+			Schema:     v1.File_dbselect_v1_dbselect_service_proto.Services().ByName("DbSelectService").Methods().ByName("RunRoutine"),
+			Procedure:  DbSelectServiceRunRoutineProcedure,
+		}
+	})
+	dbSelectServiceAlterRoutineSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_dbselect_v1_dbselect_service_proto.Services().ByName("DbSelectService").Methods().ByName("AlterRoutine"),
+			Procedure:  DbSelectServiceAlterRoutineProcedure,
+		}
+	})
 	dbSelectServiceCompareSchemasSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -587,6 +615,12 @@ type DbSelectServiceClient interface {
 	GetSequence(context.Context, *v1.GetSequenceRequest) (*v1.GetSequenceResponse, error)
 	// AlterSequence changes a sequence's settings in one statement where the engine takes them so.
 	AlterSequence(context.Context, *v1.AlterSequenceRequest) (*v1.AlterSequenceResponse, error)
+	GetRoutine(context.Context, *v1.GetRoutineRequest) (*v1.GetRoutineResponse, error)
+	// RunRoutine calls a routine on a connection of its own, each value a parameter of the call; CancelQuery stops it.
+	// What it writes is committed, unless the connection is read-only.
+	RunRoutine(context.Context, *v1.RunRoutineRequest) (DbSelectServiceRunRoutineClientStream, error)
+	// AlterRoutine replaces a routine's source, dropping it first where the engine replaces it no other way.
+	AlterRoutine(context.Context, *v1.AlterRoutineRequest) (*v1.AlterRoutineResponse, error)
 	// CompareSchemas lists what the target schema lacks or has otherwise than the source, in the order to apply it.
 	CompareSchemas(context.Context, *v1.CompareSchemasRequest) (*v1.CompareSchemasResponse, error)
 	// ApplySchemaChanges runs the changes on the target in dependency order, in one transaction where DDL rolls back.
@@ -666,6 +700,27 @@ func (s DbSelectServiceExportSchemaDocumentClientStream) Receive() (*v1.ExportSc
 // Close releases the stream's resources. It is idempotent and is typically deferred to clean up a
 // stream abandoned before io.EOF.
 func (s DbSelectServiceExportSchemaDocumentClientStream) Close() error {
+	return s.stream.Close()
+}
+
+// DbSelectServiceRunRoutineClientStream is the client stream for the DbSelectService's RunRoutine
+// RPC.
+type DbSelectServiceRunRoutineClientStream struct {
+	stream connect.ClientStream
+}
+
+// Receive returns the next response message from the server.
+func (s DbSelectServiceRunRoutineClientStream) Receive() (*v1.RunRoutineResponse, error) {
+	var res v1.RunRoutineResponse
+	if err := s.stream.Receive(&res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+// Close releases the stream's resources. It is idempotent and is typically deferred to clean up a
+// stream abandoned before io.EOF.
+func (s DbSelectServiceRunRoutineClientStream) Close() error {
 	return s.stream.Close()
 }
 
@@ -883,6 +938,12 @@ type DbSelectServiceHandler interface {
 	GetSequence(context.Context, *v1.GetSequenceRequest) (*v1.GetSequenceResponse, error)
 	// AlterSequence changes a sequence's settings in one statement where the engine takes them so.
 	AlterSequence(context.Context, *v1.AlterSequenceRequest) (*v1.AlterSequenceResponse, error)
+	GetRoutine(context.Context, *v1.GetRoutineRequest) (*v1.GetRoutineResponse, error)
+	// RunRoutine calls a routine on a connection of its own, each value a parameter of the call; CancelQuery stops it.
+	// What it writes is committed, unless the connection is read-only.
+	RunRoutine(context.Context, *v1.RunRoutineRequest, DbSelectServiceRunRoutineServerStream) error
+	// AlterRoutine replaces a routine's source, dropping it first where the engine replaces it no other way.
+	AlterRoutine(context.Context, *v1.AlterRoutineRequest) (*v1.AlterRoutineResponse, error)
 	// CompareSchemas lists what the target schema lacks or has otherwise than the source, in the order to apply it.
 	CompareSchemas(context.Context, *v1.CompareSchemasRequest) (*v1.CompareSchemasResponse, error)
 	// ApplySchemaChanges runs the changes on the target in dependency order, in one transaction where DDL rolls back.
@@ -969,6 +1030,9 @@ func RegisterDbSelectServiceHandler(server *connect.Server, svc DbSelectServiceH
 		connect.Method{Spec: dbSelectServiceDropTableSpec(), Handler: adapter.dropTable},
 		connect.Method{Spec: dbSelectServiceGetSequenceSpec(), Handler: adapter.getSequence},
 		connect.Method{Spec: dbSelectServiceAlterSequenceSpec(), Handler: adapter.alterSequence},
+		connect.Method{Spec: dbSelectServiceGetRoutineSpec(), Handler: adapter.getRoutine},
+		connect.Method{Spec: dbSelectServiceRunRoutineSpec(), Handler: adapter.runRoutine},
+		connect.Method{Spec: dbSelectServiceAlterRoutineSpec(), Handler: adapter.alterRoutine},
 		connect.Method{Spec: dbSelectServiceCompareSchemasSpec(), Handler: adapter.compareSchemas},
 		connect.Method{Spec: dbSelectServiceApplySchemaChangesSpec(), Handler: adapter.applySchemaChanges},
 		connect.Method{Spec: dbSelectServiceListDataTablesSpec(), Handler: adapter.listDataTables},
@@ -1011,6 +1075,22 @@ func (s DbSelectServiceExportSchemaDocumentServerStream) SendHeaders() error {
 
 // Send sends a response message to the client.
 func (s DbSelectServiceExportSchemaDocumentServerStream) Send(res *v1.ExportSchemaDocumentResponse) error {
+	return s.stream.Send(res)
+}
+
+// DbSelectServiceRunRoutineServerStream is the server stream for the DbSelectService's RunRoutine
+// RPC.
+type DbSelectServiceRunRoutineServerStream struct {
+	stream connect.ServerStream
+}
+
+// SendHeaders flushes the response headers without a message. The first Send does this implicitly.
+func (s DbSelectServiceRunRoutineServerStream) SendHeaders() error {
+	return s.stream.SendHeaders()
+}
+
+// Send sends a response message to the client.
+func (s DbSelectServiceRunRoutineServerStream) Send(res *v1.RunRoutineResponse) error {
 	return s.stream.Send(res)
 }
 
@@ -1246,6 +1326,18 @@ func (UnimplementedDbSelectServiceHandler) GetSequence(context.Context, *v1.GetS
 
 func (UnimplementedDbSelectServiceHandler) AlterSequence(context.Context, *v1.AlterSequenceRequest) (*v1.AlterSequenceResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "dbselect.v1.DbSelectService.AlterSequence is not implemented")
+}
+
+func (UnimplementedDbSelectServiceHandler) GetRoutine(context.Context, *v1.GetRoutineRequest) (*v1.GetRoutineResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "dbselect.v1.DbSelectService.GetRoutine is not implemented")
+}
+
+func (UnimplementedDbSelectServiceHandler) RunRoutine(context.Context, *v1.RunRoutineRequest, DbSelectServiceRunRoutineServerStream) error {
+	return connect.NewError(connect.CodeUnimplemented, "dbselect.v1.DbSelectService.RunRoutine is not implemented")
+}
+
+func (UnimplementedDbSelectServiceHandler) AlterRoutine(context.Context, *v1.AlterRoutineRequest) (*v1.AlterRoutineResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "dbselect.v1.DbSelectService.AlterRoutine is not implemented")
 }
 
 func (UnimplementedDbSelectServiceHandler) CompareSchemas(context.Context, *v1.CompareSchemasRequest) (*v1.CompareSchemasResponse, error) {
@@ -1559,6 +1651,30 @@ func (c *dbSelectServiceClient) GetSequence(ctx context.Context, req *v1.GetSequ
 func (c *dbSelectServiceClient) AlterSequence(ctx context.Context, req *v1.AlterSequenceRequest) (*v1.AlterSequenceResponse, error) {
 	var res v1.AlterSequenceResponse
 	if err := c.client.CallUnary(ctx, dbSelectServiceAlterSequenceSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *dbSelectServiceClient) GetRoutine(ctx context.Context, req *v1.GetRoutineRequest) (*v1.GetRoutineResponse, error) {
+	var res v1.GetRoutineResponse
+	if err := c.client.CallUnary(ctx, dbSelectServiceGetRoutineSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *dbSelectServiceClient) RunRoutine(ctx context.Context, req *v1.RunRoutineRequest) (DbSelectServiceRunRoutineClientStream, error) {
+	stream, err := c.client.CallServerStream(ctx, dbSelectServiceRunRoutineSpec(), req)
+	if err != nil {
+		return DbSelectServiceRunRoutineClientStream{}, err
+	}
+	return DbSelectServiceRunRoutineClientStream{stream: stream}, nil
+}
+
+func (c *dbSelectServiceClient) AlterRoutine(ctx context.Context, req *v1.AlterRoutineRequest) (*v1.AlterRoutineResponse, error) {
+	var res v1.AlterRoutineResponse
+	if err := c.client.CallUnary(ctx, dbSelectServiceAlterRoutineSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -2076,6 +2192,38 @@ func (h dbSelectServiceHandler) alterSequence(ctx context.Context, _ connect.Spe
 		return err
 	}
 	res, err := h.svc.AlterSequence(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h dbSelectServiceHandler) getRoutine(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.GetRoutineRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.GetRoutine(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h dbSelectServiceHandler) runRoutine(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.RunRoutineRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	return h.svc.RunRoutine(ctx, &req, DbSelectServiceRunRoutineServerStream{stream: stream})
+}
+
+func (h dbSelectServiceHandler) alterRoutine(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.AlterRoutineRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.AlterRoutine(ctx, &req)
 	if err != nil {
 		return err
 	}

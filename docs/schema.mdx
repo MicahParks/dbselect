@@ -1,4 +1,4 @@
-A table's **Structure** tab shows what the table is made of, and lets you change it. Changes wait, staged, until you apply them, as [row edits](/docs/tables#commit-your-changes) wait for a commit. This page also covers views and sequences, creating and dropping tables, and the ER diagram.
+A table's **Structure** tab shows what the table is made of, and lets you change it. Changes wait, staged, until you apply them, as [row edits](/docs/tables#commit-your-changes) wait for a commit. This page also covers views, sequences, and routines, creating and dropping tables, and the ER diagram.
 
 ## Read a table's structure
 
@@ -111,6 +111,45 @@ The tab's **Settings** show the sequence's type and start, and the settings you 
 3. Choose **Save sequence**, then **Apply**.
 
 The change is staged under the sequence, as a table's structure is. **Apply** runs it as one `ALTER SEQUENCE`. Oracle restarts a sequence from 18c on.
+
+## Run or change a routine
+
+Click a function or a procedure in the catalog to open its source in its own tab. The search at the top finds one by name too. The [capability table](/docs/capabilities) shows which databases open, run, and change routines.
+
+The tab shows the source as the database gives it, over the arguments. The catalog lists each overload, and **Overloads** on the toolbar moves between them. On Oracle, a package opens on **Spec and body**, and a routine under it opens ready to run.
+
+If your login can't read a routine's source, the tab shows the reason in its place, and still lists the arguments it can see.
+
+### Run it
+
+1. Under **Arguments**, give each argument a value. Pick **NULL** or **Default** instead for one that has either. **The call** shows the statement they make.
+2. Choose **Run**, or press <Kbd>Ctrl</Kbd>+<Kbd>Enter</Kbd>.
+
+Each result set, and each cursor the routine returns, opens in its own tab. **Output** holds the output arguments and the returned value, which for a SQL Server procedure is its return status. **Messages** holds what the routine printed: PostgreSQL's notices, SQL Server's `PRINT`, Oracle's `DBMS_OUTPUT`, and MySQL's warnings.
+
+Values travel apart from the statement, as parameters, so a quote in one is only a quote. **The call** writes them out for you to read and copy.
+
+A run may write, and what it writes is committed. On a connection with [**Confirm writes**](/docs/connecting#confirm-writes) on, dbSelect asks before every run. On a [read-only connection](/docs/connecting#read-only-connections), the database refuses a routine that writes, and on Oracle dbSelect runs none.
+
+**Run** calls the routine as the database has it, not your unsaved edits.
+
+### Save a change
+
+1. Edit the source.
+2. Choose **Save**, or press <Kbd>Ctrl</Kbd>+<Kbd>S</Kbd>. dbSelect shows the statements it will run.
+3. Choose **Save** again to run them.
+
+If the database refuses the source, nothing changes, and the refused line is marked. If someone changed the routine after you opened it, dbSelect warns you before it replaces their change.
+
+| Database                       | How it saves                                                                                                                                                                                                                                                                                           |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| [PostgreSQL](/docs/postgresql) | Replaces the routine where it is. New argument types or a new result drop it and make it again in one transaction, which gives back its owner, grants, and comment. If a view or another object depends on it, the save is refused.                                                                    |
+| [MySQL](/docs/mysql)           | Drops the routine and makes it again, since MySQL can't replace one, and gives back its grants, or warns you first if your login can't read them. The new source is tried under another name first. If the last step still fails, dbSelect puts the old source back, and if it can't, shows it to you. |
+| [MariaDB](/docs/mysql)         | Replaces the routine where it is, with `CREATE OR REPLACE`.                                                                                                                                                                                                                                            |
+| [SQL Server](/docs/sql-server) | Replaces the routine where it is, with `ALTER`.                                                                                                                                                                                                                                                        |
+| [Oracle](/docs/oracle)         | Replaces the routine where it is. Oracle keeps a routine that doesn't compile, and won't run it. The tab marks it **invalid** and lists its errors: click one to go to its line.                                                                                                                       |
+
+To rename a routine, or to turn a function into a procedure, run its new statement in a [query tab](/docs/sql-editor).
 
 ## Create a table
 

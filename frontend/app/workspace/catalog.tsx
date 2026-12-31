@@ -25,7 +25,7 @@ import type { IconDefinition } from "@fortawesome/fontawesome-svg-core";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useQuery } from "@tanstack/react-query";
 import { type ReactNode, startTransition, useMemo, useState } from "react";
-import { useNavigate, useParams } from "react-router";
+import { useNavigate, useParams, useSearchParams } from "react-router";
 
 import { ErrorCallout } from "~/components/error-callout";
 import { type Package, RelationKind, type Routine } from "~/gen/dbselect/v1/catalog_pb";
@@ -37,7 +37,7 @@ import { typesColumns } from "~/table/import/types";
 import { NewTableDialog } from "~/table/new-table";
 import { filterSchemas, schemaSize } from "./catalog-filter";
 import { useWorkspace } from "./context";
-import { tabHref } from "./store";
+import { routineHref, tabHref } from "./store";
 
 /** relationIcons is the icon of each kind of relation, in the catalog and at the head of its tab. */
 export const relationIcons = {
@@ -52,7 +52,8 @@ export const relationIcons = {
 export function Catalog() {
   const { connection, store } = useWorkspace();
   const navigate = useNavigate();
-  const params = useParams<{ schema?: string; name?: string }>();
+  const params = useParams<{ schema?: string; name?: string; routine?: string }>();
+  const [search] = useSearchParams();
   const [filter, setFilter] = useState("");
   const [includeSystem, setIncludeSystem] = useState(false);
   const catalog = useQuery(catalogQuery(connection.id, includeSystem));
@@ -66,6 +67,18 @@ export function Catalog() {
     typesColumns(connection.engine);
   // A sequence opens in a tab of its own where the connection reads and changes one.
   const sequences = can(connection, Capability.ALTER_SEQUENCES);
+  // A routine opens in one where the connection reads its source, and a package's in the package's.
+  const routines = can(connection, Capability.ROUTINES);
+  const routineOf = (schema: string, routineId: string, call?: string) => ({
+    "data-schema": routines && routineId !== "" ? schema : undefined,
+    "data-routine": routines && routineId !== "" ? routineId : undefined,
+    "data-call": call,
+    selected:
+      routines &&
+      params.schema === schema &&
+      params.routine === routineId &&
+      (search.get("call") ?? undefined) === call,
+  });
   // Where a table can be made: the schemas that are not the system's, the connection's own first.
   const creatable = (catalog.data?.schemas ?? [])
     .filter((s) => !s.system)
@@ -89,11 +102,13 @@ export function Catalog() {
     const item = (event as CustomEvent<{ selection: WaTreeItem[] }>).detail.selection[0];
     const schema = item?.dataset.schema;
     const name = item?.dataset.name;
-    const sequence = item?.dataset.sequence;
+    const { sequence, routine, call } = item?.dataset ?? {};
     if (schema && name) {
       void navigate(tabHref(connection.id, store.openTable(schema, name)));
     } else if (schema && sequence) {
       void navigate(tabHref(connection.id, store.openSequence(schema, sequence)));
+    } else if (schema && routine) {
+      void navigate(routineHref(connection.id, schema, routine, call));
     }
   };
 
@@ -230,7 +245,11 @@ export function Catalog() {
                       expanded={needle !== ""}
                     >
                       {schema.routines.map((fn, i) => (
-                        <RoutineItem key={`${fn.name}-${i}`} routine={fn} />
+                        <RoutineItem
+                          key={`${fn.name}-${i}`}
+                          routine={fn}
+                          {...routineOf(schema.name, fn.id)}
+                        />
                       ))}
                     </Branch>
                   )}
@@ -246,10 +265,19 @@ export function Catalog() {
                           label={<PackageLabel pkg={pkg} />}
                           count={pkg.routines.length}
                           expanded={needle !== ""}
-                          empty={pkg.routines.length === 0}
+                          empty={pkg.routines.length === 0 && !routines}
                         >
+                          {routines && (
+                            <wa-tree-item {...routineOf(schema.name, pkg.name)}>
+                              <span className="catalog-item truncate">Spec and body</span>
+                            </wa-tree-item>
+                          )}
                           {pkg.routines.map((fn, i) => (
-                            <RoutineItem key={`${fn.name}-${i}`} routine={fn} />
+                            <RoutineItem
+                              key={`${fn.name}-${i}`}
+                              routine={fn}
+                              {...routineOf(schema.name, fn.id === "" ? "" : pkg.name, fn.id)}
+                            />
                           ))}
                         </Branch>
                       ))}
@@ -329,9 +357,19 @@ function Branch({
   );
 }
 
-function RoutineItem({ routine }: { routine: Routine }) {
+function RoutineItem({
+  routine,
+  ...item
+}: {
+  routine: Routine;
+  "data-schema"?: string;
+  "data-routine"?: string;
+  "data-call"?: string;
+  selected: boolean;
+}) {
   return (
     <wa-tree-item
+      {...item}
       title={`${routine.name}(${routine.arguments})${routine.returnType ? " → " + routine.returnType : ""}`}
     >
       <span className="catalog-item truncate mono">

@@ -132,6 +132,8 @@ const (
 	RoutineKind_ROUTINE_KIND_PROCEDURE   RoutineKind = 2
 	RoutineKind_ROUTINE_KIND_AGGREGATE   RoutineKind = 3
 	RoutineKind_ROUTINE_KIND_WINDOW      RoutineKind = 4
+	// ROUTINE_KIND_PACKAGE is Oracle's, in RoutineDetails alone.
+	RoutineKind_ROUTINE_KIND_PACKAGE RoutineKind = 5
 )
 
 // Enum value maps for RoutineKind.
@@ -142,6 +144,7 @@ var (
 		2: "ROUTINE_KIND_PROCEDURE",
 		3: "ROUTINE_KIND_AGGREGATE",
 		4: "ROUTINE_KIND_WINDOW",
+		5: "ROUTINE_KIND_PACKAGE",
 	}
 	RoutineKind_value = map[string]int32{
 		"ROUTINE_KIND_UNSPECIFIED": 0,
@@ -149,6 +152,7 @@ var (
 		"ROUTINE_KIND_PROCEDURE":   2,
 		"ROUTINE_KIND_AGGREGATE":   3,
 		"ROUTINE_KIND_WINDOW":      4,
+		"ROUTINE_KIND_PACKAGE":     5,
 	}
 )
 
@@ -628,6 +632,7 @@ type Routine struct {
 	xxx_hidden_ReturnType  *string                `protobuf:"bytes,4,opt,name=return_type,json=returnType"`
 	xxx_hidden_Language    *string                `protobuf:"bytes,5,opt,name=language"`
 	xxx_hidden_Comment     *string                `protobuf:"bytes,6,opt,name=comment"`
+	xxx_hidden_Id          *string                `protobuf:"bytes,7,opt,name=id"`
 	XXX_raceDetectHookData protoimpl.RaceDetectHookData
 	XXX_presence           [1]uint32
 	unknownFields          protoimpl.UnknownFields
@@ -718,34 +723,49 @@ func (x *Routine) GetComment() string {
 	return ""
 }
 
+func (x *Routine) GetId() string {
+	if x != nil {
+		if x.xxx_hidden_Id != nil {
+			return *x.xxx_hidden_Id
+		}
+		return ""
+	}
+	return ""
+}
+
 func (x *Routine) SetName(v string) {
 	x.xxx_hidden_Name = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 6)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 7)
 }
 
 func (x *Routine) SetKind(v RoutineKind) {
 	x.xxx_hidden_Kind = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 6)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 7)
 }
 
 func (x *Routine) SetArguments(v string) {
 	x.xxx_hidden_Arguments = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 6)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 7)
 }
 
 func (x *Routine) SetReturnType(v string) {
 	x.xxx_hidden_ReturnType = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 6)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 7)
 }
 
 func (x *Routine) SetLanguage(v string) {
 	x.xxx_hidden_Language = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 6)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 7)
 }
 
 func (x *Routine) SetComment(v string) {
 	x.xxx_hidden_Comment = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 6)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 7)
+}
+
+func (x *Routine) SetId(v string) {
+	x.xxx_hidden_Id = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 6, 7)
 }
 
 func (x *Routine) HasName() bool {
@@ -790,6 +810,13 @@ func (x *Routine) HasComment() bool {
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 5)
 }
 
+func (x *Routine) HasId() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 6)
+}
+
 func (x *Routine) ClearName() {
 	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
 	x.xxx_hidden_Name = nil
@@ -820,6 +847,11 @@ func (x *Routine) ClearComment() {
 	x.xxx_hidden_Comment = nil
 }
 
+func (x *Routine) ClearId() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 6)
+	x.xxx_hidden_Id = nil
+}
+
 type Routine_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
@@ -829,6 +861,9 @@ type Routine_builder struct {
 	ReturnType *string
 	Language   *string
 	Comment    *string
+	// id is RoutineDetails.id, which GetRoutine reads the routine by; a packaged routine's, which RunRoutine runs it by.
+	// Empty where the engine reads no source.
+	Id *string
 }
 
 func (b0 Routine_builder) Build() *Routine {
@@ -836,33 +871,37 @@ func (b0 Routine_builder) Build() *Routine {
 	b, x := &b0, m0
 	_, _ = b, x
 	if b.Name != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 6)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 7)
 		x.xxx_hidden_Name = b.Name
 	}
 	if b.Kind != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 6)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 7)
 		x.xxx_hidden_Kind = *b.Kind
 	}
 	if b.Arguments != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 6)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 7)
 		x.xxx_hidden_Arguments = b.Arguments
 	}
 	if b.ReturnType != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 6)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 7)
 		x.xxx_hidden_ReturnType = b.ReturnType
 	}
 	if b.Language != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 6)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 7)
 		x.xxx_hidden_Language = b.Language
 	}
 	if b.Comment != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 6)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 7)
 		x.xxx_hidden_Comment = b.Comment
+	}
+	if b.Id != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 6, 7)
+		x.xxx_hidden_Id = b.Id
 	}
 	return m0
 }
 
-// Package is a named group of routines, as Oracle's: listed, its source not shown.
+// Package is a named group of routines, as Oracle's. GetRoutine reads its source by its name.
 type Package struct {
 	state                  protoimpl.MessageState `protogen:"opaque.v1"`
 	xxx_hidden_Name        *string                `protobuf:"bytes,1,opt,name=name"`
@@ -3766,7 +3805,7 @@ const file_dbselect_v1_catalog_proto_rawDesc = "" +
 	"\x0eestimated_rows\x18\x04 \x01(\x01R\restimatedRows\x12\x18\n" +
 	"\acolumns\x18\x05 \x03(\tR\acolumns\x12\x1d\n" +
 	"\n" +
-	"star_omits\x18\x06 \x03(\tR\tstarOmits\"\xc0\x01\n" +
+	"star_omits\x18\x06 \x03(\tR\tstarOmits\"\xd0\x01\n" +
 	"\aRoutine\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12,\n" +
 	"\x04kind\x18\x02 \x01(\x0e2\x18.dbselect.v1.RoutineKindR\x04kind\x12\x1c\n" +
@@ -3774,7 +3813,8 @@ const file_dbselect_v1_catalog_proto_rawDesc = "" +
 	"\vreturn_type\x18\x04 \x01(\tR\n" +
 	"returnType\x12\x1a\n" +
 	"\blanguage\x18\x05 \x01(\tR\blanguage\x12\x18\n" +
-	"\acomment\x18\x06 \x01(\tR\acomment\"\x80\x01\n" +
+	"\acomment\x18\x06 \x01(\tR\acomment\x12\x0e\n" +
+	"\x02id\x18\a \x01(\tR\x02id\"\x80\x01\n" +
 	"\aPackage\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x19\n" +
 	"\bhas_body\x18\x02 \x01(\bR\ahasBody\x12\x14\n" +
@@ -3909,13 +3949,14 @@ const file_dbselect_v1_catalog_proto_rawDesc = "" +
 	"\x15ROW_EDITS_UNSPECIFIED\x10\x00\x12\x12\n" +
 	"\x0eROW_EDITS_NONE\x10\x01\x12\x14\n" +
 	"\x10ROW_EDITS_INSERT\x10\x02\x12\x11\n" +
-	"\rROW_EDITS_ALL\x10\x03*\x97\x01\n" +
+	"\rROW_EDITS_ALL\x10\x03*\xb1\x01\n" +
 	"\vRoutineKind\x12\x1c\n" +
 	"\x18ROUTINE_KIND_UNSPECIFIED\x10\x00\x12\x19\n" +
 	"\x15ROUTINE_KIND_FUNCTION\x10\x01\x12\x1a\n" +
 	"\x16ROUTINE_KIND_PROCEDURE\x10\x02\x12\x1a\n" +
 	"\x16ROUTINE_KIND_AGGREGATE\x10\x03\x12\x17\n" +
-	"\x13ROUTINE_KIND_WINDOW\x10\x04*\xc9\x01\n" +
+	"\x13ROUTINE_KIND_WINDOW\x10\x04\x12\x18\n" +
+	"\x14ROUTINE_KIND_PACKAGE\x10\x05*\xc9\x01\n" +
 	"\x0eConstraintKind\x12\x1f\n" +
 	"\x1bCONSTRAINT_KIND_UNSPECIFIED\x10\x00\x12\x1f\n" +
 	"\x1bCONSTRAINT_KIND_PRIMARY_KEY\x10\x01\x12\x1a\n" +

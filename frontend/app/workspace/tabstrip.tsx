@@ -6,6 +6,7 @@ import "@awesome.me/webawesome-pro/dist/components/tooltip/tooltip.js";
 import { faChevronDown } from "@fortawesome/sharp-solid-svg-icons/faChevronDown";
 import { faCodeCompare } from "@fortawesome/sharp-solid-svg-icons/faCodeCompare";
 import { faDiagramProject } from "@fortawesome/sharp-solid-svg-icons/faDiagramProject";
+import { faFunction } from "@fortawesome/sharp-solid-svg-icons/faFunction";
 import { faHeartPulse } from "@fortawesome/sharp-solid-svg-icons/faHeartPulse";
 import { faListOl } from "@fortawesome/sharp-solid-svg-icons/faListOl";
 import { faMagnifyingGlassChart } from "@fortawesome/sharp-solid-svg-icons/faMagnifyingGlassChart";
@@ -35,6 +36,7 @@ const icons = {
   query: faTerminal,
   table: faTable,
   sequence: faListOl,
+  routine: faFunction,
   activity: faHeartPulse,
   "index-report": faMagnifyingGlassChart,
   diagram: faDiagramProject,
@@ -58,10 +60,11 @@ export function TabStrip() {
   );
   // A tab linked to a saved query is marked while its text is not what Save last kept.
   const edited = (tab: Tab) =>
-    tab.kind === "query" &&
-    tab.savedId !== undefined &&
-    savedSql.has(tab.savedId) &&
-    savedSql.get(tab.savedId) !== tab.sql;
+    unsavedSource(tab) ||
+    (tab.kind === "query" &&
+      tab.savedId !== undefined &&
+      savedSql.has(tab.savedId) &&
+      savedSql.get(tab.savedId) !== tab.sql);
 
   const pendingOf = (tab: Tab) => {
     if (tab.kind !== "table" && tab.kind !== "sequence") {
@@ -93,7 +96,8 @@ export function TabStrip() {
   const shown = tabs.find((tab) => tabShown(connection.id, tab, location));
   // A compare's sync is one transaction, which closing its tab stops.
   const syncs = (tab: Tab) => tab.kind === "compare" && syncingIn(connection.id, tab.id);
-  const holds = (tab: Tab) => pendingOf(tab) > 0 || isOpen(transactions.get(tab.id)) || syncs(tab);
+  const holds = (tab: Tab) =>
+    pendingOf(tab) > 0 || isOpen(transactions.get(tab.id)) || syncs(tab) || unsavedSource(tab);
   const close = (tab: Tab) => {
     if (holds(tab)) {
       setClosing(tab);
@@ -116,7 +120,7 @@ export function TabStrip() {
     }
     if (kept.length > 0) {
       notify(
-        `${kept.length === 1 ? "1 tab stays" : `${kept.length} tabs stay`}: pending changes, an open transaction, or a sync under way.`,
+        `${kept.length === 1 ? "1 tab stays" : `${kept.length} tabs stay`}: pending changes, unsaved source, an open transaction, or a sync under way.`,
         "warning",
         5000,
       );
@@ -246,7 +250,9 @@ export function TabStrip() {
             ? "Roll back and close"
             : closing?.kind === "compare"
               ? "Stop the sync and close"
-              : "Discard and close"
+              : closing?.kind === "routine"
+                ? "Discard edits"
+                : "Discard and close"
         }
         onConfirm={() => {
           if (closing?.kind === "table" || closing?.kind === "sequence") {
@@ -265,11 +271,18 @@ export function TabStrip() {
             ? "This tab's open transaction will be rolled back: what it changed is not kept."
             : closing?.kind === "compare"
               ? "This compare is writing rows to its target. Closing the tab stops the sync: it is one transaction, rolled back unless it has ended."
-              : `${closing ? changesLabel(pendingOf(closing)) : "Pending changes"} of this ${closing?.kind === "sequence" ? "sequence" : "table"} will be lost. The database is not changed.`}
+              : closing?.kind === "routine"
+                ? "What you typed over its source is not saved, and will be lost. The routine in the database is not changed."
+                : `${closing ? changesLabel(pendingOf(closing)) : "Pending changes"} of this ${closing?.kind === "sequence" ? "sequence" : "table"} will be lost. The database is not changed.`}
         </p>
       </ConfirmDialog>
     </nav>
   );
+}
+
+/** unsavedSource is a routine's tab with source typed and not saved. */
+function unsavedSource(tab: Tab): boolean {
+  return tab.kind === "routine" && (tab.source !== undefined || tab.body !== undefined);
 }
 
 function TransactionMark({ failed }: { failed: boolean }) {

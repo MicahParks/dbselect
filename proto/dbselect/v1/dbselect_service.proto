@@ -10,6 +10,7 @@ import "dbselect/v1/database_tools.proto";
 import "dbselect/v1/diagram.proto";
 import "dbselect/v1/index_report.proto";
 import "dbselect/v1/result.proto";
+import "dbselect/v1/routine.proto";
 import "dbselect/v1/schema_compare.proto";
 import "dbselect/v1/schema_document.proto";
 import "dbselect/v1/table_change.proto";
@@ -68,6 +69,12 @@ service DbSelectService {
   rpc GetSequence(GetSequenceRequest) returns (GetSequenceResponse);
   // AlterSequence changes a sequence's settings in one statement where the engine takes them so.
   rpc AlterSequence(AlterSequenceRequest) returns (AlterSequenceResponse);
+  rpc GetRoutine(GetRoutineRequest) returns (GetRoutineResponse);
+  // RunRoutine calls a routine on a connection of its own, each value a parameter of the call; CancelQuery stops it.
+  // What it writes is committed, unless the connection is read-only.
+  rpc RunRoutine(RunRoutineRequest) returns (stream RunRoutineResponse);
+  // AlterRoutine replaces a routine's source, dropping it first where the engine replaces it no other way.
+  rpc AlterRoutine(AlterRoutineRequest) returns (AlterRoutineResponse);
   // CompareSchemas lists what the target schema lacks or has otherwise than the source, in the order to apply it.
   rpc CompareSchemas(CompareSchemasRequest) returns (CompareSchemasResponse);
   // ApplySchemaChanges runs the changes on the target in dependency order, in one transaction where DDL rolls back.
@@ -480,6 +487,70 @@ message AlterSequenceRequest {
 
 message AlterSequenceResponse {
   repeated string statements = 1;
+}
+
+message GetRoutineRequest {
+  string connection_id = 1;
+  string schema = 2;
+  // id is Routine.id, or a package's name.
+  string id = 3;
+}
+
+message GetRoutineResponse {
+  RoutineDetails routine = 1;
+}
+
+message RunRoutineRequest {
+  string connection_id = 1;
+  // query_id is chosen by the client so CancelQuery can stop the run.
+  string query_id = 2;
+  string schema = 3;
+  // id is Routine.id, a packaged routine's too.
+  string id = 4;
+  // values are the arguments given; one left out takes its default.
+  repeated ArgumentValue values = 5;
+  // max_rows caps each result set's returned rows: zero is Settings.max_query_rows, which caps it too.
+  uint32 max_rows = 6;
+  // writes_confirmed is ExecuteQueryRequest's: any routine may write.
+  bool writes_confirmed = 7;
+}
+
+message RunRoutineResponse {
+  oneof event {
+    // event is the call's, as one statement of a run: its result sets, its cursors after them, and its end.
+    ExecuteQueryResponse run = 1;
+    // message is a line the routine printed: a notice, PRINT, or DBMS_OUTPUT.
+    string message = 2;
+    RoutineOutputs outputs = 3;
+  }
+}
+
+message AlterRoutineRequest {
+  string connection_id = 1;
+  string schema = 2;
+  string id = 3;
+  RoutinePart part = 4;
+  // source is the statement that makes the routine as it is to be: of the same name and kind.
+  string source = 5;
+  // original_source is what source was changed from. Where the database has another by now, validate_only warns, and a
+  // change is refused with aborted.
+  string original_source = 6;
+  // validate_only returns the statements and changes nothing (AIP-163). PostgreSQL tries them, and rolls them back.
+  bool validate_only = 7;
+}
+
+message AlterRoutineResponse {
+  repeated string statements = 1;
+  // warnings are what the statements lose, or leave to be done.
+  repeated string warnings = 2;
+  // id is the routine's after the change.
+  string id = 3;
+  // errors are why the routine, saved, does not compile.
+  repeated CompileError errors = 4;
+  // replaced_source is the source the change replaces: the next request's original_source, once its warnings are read.
+  string replaced_source = 5;
+  // drops is a change that drops the routine and makes it again.
+  bool drops = 6;
 }
 
 message CreateTableRequest {

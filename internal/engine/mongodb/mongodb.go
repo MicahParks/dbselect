@@ -151,6 +151,9 @@ var support = []engine.Support{
 	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_ALTER_TRIGGERS, "MongoDB has no triggers: a change stream reaches a program outside the database"),
 	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_DISABLE_TRIGGERS, "MongoDB has no triggers"),
 	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_ALTER_SEQUENCES, "MongoDB has no sequences"),
+	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_ROUTINES, "MongoDB has no stored procedures"),
+	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_RUN_ROUTINES, "MongoDB has no stored procedures"),
+	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_ALTER_ROUTINES, "MongoDB has no stored procedures"),
 }
 
 // target is what a connection opens, with the database its console starts in.

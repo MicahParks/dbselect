@@ -136,6 +136,9 @@ var support = []engine.Support{
 	engine.Full(dbselectv1.Capability_CAPABILITY_ALTER_TRIGGERS, ""),
 	engine.Full(dbselectv1.Capability_CAPABILITY_DISABLE_TRIGGERS, ""),
 	engine.Full(dbselectv1.Capability_CAPABILITY_ALTER_SEQUENCES, ""),
+	engine.Full(dbselectv1.Capability_CAPABILITY_ROUTINES, "an aggregate shows its arguments and its result, not its source"),
+	engine.Full(dbselectv1.Capability_CAPABILITY_RUN_ROUTINES, "a function that returns refcursors has each read; a trigger's function and an aggregate do not run alone"),
+	engine.Full(dbselectv1.Capability_CAPABILITY_ALTER_ROUTINES, "a changed signature drops the function and makes it again, in one transaction that puts its owner, grants, and comment back"),
 }
 
 func (dr Driver) Open(ctx context.Context, params engine.Params) (engine.DB, error) {

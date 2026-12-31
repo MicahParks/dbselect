@@ -164,6 +164,7 @@ func (d *DB) Catalog(ctx context.Context, includeSystem bool) ([]*dbselectv1.Sch
 			Arguments:  proto.String(arguments),
 			ReturnType: proto.String(returns),
 			Language:   proto.String(language),
+			Id:         proto.String(name),
 		}.Build()))
 		return nil
 	})

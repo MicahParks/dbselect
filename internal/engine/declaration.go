@@ -143,6 +143,9 @@ var capabilities = []struct {
 	{dbselectv1.Capability_CAPABILITY_LOCK_WAITS, is[LockWaitLister]},
 	{dbselectv1.Capability_CAPABILITY_DATA_COMPARE, is[DataComparer]},
 	{dbselectv1.Capability_CAPABILITY_SCHEMA_DOCUMENT, is[SchemaDocumenter]},
+	{dbselectv1.Capability_CAPABILITY_ROUTINES, is[RoutineReader]},
+	{dbselectv1.Capability_CAPABILITY_RUN_ROUTINES, is[RoutineRunner]},
+	{dbselectv1.Capability_CAPABILITY_ALTER_ROUTINES, is[RoutineAlterer]},
 	{dbselectv1.Capability_CAPABILITY_QUERY_PARAMETERS, is[ParameterBinder]},
 	{dbselectv1.Capability_CAPABILITY_INDEX_REPORT, is[IndexReporter]},
 }

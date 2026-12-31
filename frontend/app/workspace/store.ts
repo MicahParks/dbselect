@@ -30,6 +30,26 @@ export interface SequenceTab {
   name: string;
 }
 
+/** RoutineDraft is an edit of a routine's source that is not saved, and the source it was made from. */
+export interface RoutineDraft {
+  text: string;
+  from: string;
+}
+
+/** RoutineTab is a function's, a procedure's, or a package's tab, with what was typed there and not saved. */
+export interface RoutineTab {
+  id: string;
+  kind: "routine";
+  schema: string;
+  /** routineId is Routine.id, or a package's name. */
+  routineId: string;
+  /** title is its name and the types it takes, which tell it from an overload. */
+  title: string;
+  source?: RoutineDraft;
+  /** body is a package's. */
+  body?: RoutineDraft;
+}
+
 export interface ActivityTab {
   id: string;
   kind: "activity";
@@ -102,6 +122,7 @@ export type Tab =
   | QueryTab
   | TableTab
   | SequenceTab
+  | RoutineTab
   | ActivityTab
   | IndexReportTab
   | ChartTab
@@ -135,6 +156,10 @@ export function compareTabId(c: Comparison): string {
 
 function sequenceTabId(schema: string, name: string): string {
   return `s:${schema}.${name}`;
+}
+
+export function routineTabId(schema: string, routineId: string): string {
+  return `r:${schema}.${routineId}`;
 }
 
 function chartTabId(chartId: string): string {
@@ -190,6 +215,54 @@ export class WorkspaceStore {
 
   openSequence(schema: string, name: string): SequenceTab {
     return this.openOnce({ id: sequenceTabId(schema, name), kind: "sequence", schema, name });
+  }
+
+  /** openRoutine is the routine's tab, opened if it was not, under title where the caller knows it. */
+  openRoutine(schema: string, routineId: string, title?: string): RoutineTab {
+    const tab = this.openOnce<RoutineTab>({
+      id: routineTabId(schema, routineId),
+      kind: "routine",
+      schema,
+      routineId,
+      title: title ?? routineId,
+    });
+    if (title === undefined || tab.title === title) {
+      return tab;
+    }
+    return this.patchRoutine(tab, { title });
+  }
+
+  /** draftRoutine keeps what was typed over a part of a routine's source, or with none lets it go. */
+  draftRoutine(id: string, part: "source" | "body", draft: RoutineDraft | undefined): void {
+    const tab = this.tab(id);
+    if (tab?.kind === "routine" && (tab[part] || draft)) {
+      this.patchRoutine(tab, { [part]: draft });
+    }
+  }
+
+  private patchRoutine(tab: RoutineTab, patch: Partial<RoutineTab>): RoutineTab {
+    const next = { ...tab, ...patch };
+    this.commit({
+      ...this.state,
+      tabs: this.state.tabs.map((t) => (t.id === tab.id ? next : t)),
+    });
+    return next;
+  }
+
+  /** moveRoutine is the tab of a routine whose id a change of its signature changed, in its old tab's place. */
+  moveRoutine(from: string, schema: string, routineId: string, title: string): RoutineTab {
+    const tab: RoutineTab = {
+      id: routineTabId(schema, routineId),
+      kind: "routine",
+      schema,
+      routineId,
+      title,
+    };
+    this.commit({
+      ...this.state,
+      tabs: this.state.tabs.filter((t) => t.id !== tab.id).map((t) => (t.id === from ? tab : t)),
+    });
+    return tab;
   }
 
   openActivity(): ActivityTab {
@@ -434,6 +507,12 @@ function isTab(v: unknown): v is Tab {
       return (
         typeof (t as SequenceTab).schema === "string" && typeof (t as SequenceTab).name === "string"
       );
+    case "routine":
+      return (
+        (["schema", "routineId", "title"] as const).every(
+          (key) => typeof (t as RoutineTab)[key] === "string",
+        ) && [(t as RoutineTab).source, (t as RoutineTab).body].every(isDraft)
+      );
     case "activity":
     case "index-report":
       return true;
@@ -462,6 +541,10 @@ function isTab(v: unknown): v is Tab {
   }
 }
 
+function isDraft(v: RoutineDraft | undefined): boolean {
+  return v === undefined || (typeof v.text === "string" && typeof v.from === "string");
+}
+
 export function useTabs(store: WorkspaceStore): Tab[] {
   return useSyncExternalStore(store.subscribe, store.snapshot, store.snapshot);
 }
@@ -474,6 +557,8 @@ export function tabHref(connectionId: string, tab: Tab): string {
       return `/c/${connectionId}/t/${encodeURIComponent(tab.schema)}/${encodeURIComponent(tab.name)}`;
     case "sequence":
       return `/c/${connectionId}/s/${encodeURIComponent(tab.schema)}/${encodeURIComponent(tab.name)}`;
+    case "routine":
+      return routineHref(connectionId, tab.schema, tab.routineId);
     case "activity":
       return `/c/${connectionId}/activity`;
     case "index-report":
@@ -497,6 +582,17 @@ export function hrefAfter(connectionId: string, next: Tab | undefined): string {
 /** queryHref is a query tab on an open connection, whether or not the tab is open yet. */
 export function queryHref(connectionId: string, tabId: string): string {
   return `/c/${connectionId}/q/${tabId}`;
+}
+
+/** routineHref is a routine's tab, or a package's, on the routine of it that call names where one is. */
+export function routineHref(
+  connectionId: string,
+  schema: string,
+  routineId: string,
+  call?: string,
+): string {
+  const href = `/c/${connectionId}/r/${encodeURIComponent(schema)}/${encodeURIComponent(routineId)}`;
+  return call === undefined ? href : `${href}?call=${encodeURIComponent(call)}`;
 }
 
 /** diagramHref is a schema's ER diagram, centred on focus where one is named. */
@@ -599,6 +695,8 @@ export function tabTitle(tab: Tab): string {
     case "table":
     case "sequence":
       return `${tab.schema}.${tab.name}`;
+    case "routine":
+      return tab.title;
     case "activity":
       return "Activity";
     case "index-report":

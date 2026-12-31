@@ -1,0 +1,153 @@
+/*
+ * A routine's tab: its source in the query tab's split, and under it what a run gives it and gives back. An
+ * argument's field is the insert drawer's.
+ */
+
+/* The signature tells a routine from an overload, so it takes a line of its own where it must and is never cut. */
+.routine-head {
+  flex-wrap: wrap;
+}
+
+.routine-facts {
+  min-width: 0;
+  color: var(--wa-color-text-quiet);
+  font-size: var(--wa-font-size-s);
+  overflow-wrap: anywhere;
+}
+
+.routine-panel {
+  overflow: auto;
+  scrollbar-width: thin;
+}
+
+.routine-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-m);
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 60rem;
+  padding: var(--wa-space-m);
+  container-type: inline-size;
+}
+
+.routine-form > p,
+.routine-alert-line {
+  margin: 0;
+}
+
+.routine-returns {
+  font-size: var(--wa-font-size-s);
+  overflow-wrap: anywhere;
+}
+
+.routine-may {
+  color: var(--wa-color-text-quiet);
+  font-size: var(--wa-font-size-s);
+}
+
+.routine-pick {
+  flex: none;
+  max-width: 40rem;
+  padding: var(--wa-space-m) var(--wa-space-m) 0;
+}
+
+.routine-field-fixed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wa-space-3xs) var(--wa-space-m);
+}
+
+.routine-field-fill {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-3xs);
+  min-width: 0;
+}
+
+.routine-field-fill > p {
+  margin: 0;
+}
+
+.field-hint {
+  color: var(--wa-color-text-quiet);
+  font-size: var(--wa-font-size-xs);
+}
+
+.routine-call {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-2xs);
+  min-width: 0;
+}
+
+.ddl.routine-call-text {
+  max-height: 14rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* What a run handed back but its rows: its tag and its time, its values as tiles, what it printed. */
+.routine-output {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-m);
+  min-height: 0;
+  padding: var(--wa-space-m);
+  overflow: auto;
+  scrollbar-width: thin;
+}
+
+.results-state > .routine-outputs {
+  flex: none;
+  margin-block-start: var(--wa-space-m);
+}
+
+.routine-outputs {
+  flex: none;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
+}
+
+.routine-output-head {
+  display: flex;
+  align-items: center;
+  gap: var(--wa-space-xs);
+  min-height: 1.5rem;
+}
+
+.routine-output-head > wa-copy-button {
+  margin-inline-start: auto;
+}
+
+.routine-output-value {
+  max-height: 12rem;
+  white-space: pre-wrap;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+
+.routine-messages,
+.routine-errors {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-2xs);
+  margin: 0;
+  padding: 0;
+  font-size: var(--wa-font-size-s);
+  list-style: none;
+}
+
+.routine-messages > li {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.routine-errors {
+  max-height: 9rem;
+  margin-block-start: var(--wa-space-2xs);
+  overflow: auto;
+  scrollbar-width: thin;
+}

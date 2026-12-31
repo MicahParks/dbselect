@@ -1,0 +1,101 @@
+edition = "2024";
+
+package dbselect.v1;
+
+import "dbselect/v1/catalog.proto";
+import "dbselect/v1/result.proto";
+
+enum ArgumentMode {
+  ARGUMENT_MODE_UNSPECIFIED = 0;
+  ARGUMENT_MODE_IN = 1;
+  // ARGUMENT_MODE_OUT takes no value and returns one.
+  ARGUMENT_MODE_OUT = 2;
+  ARGUMENT_MODE_INOUT = 3;
+}
+
+message RoutineArgument {
+  // name is as the database keeps it, SQL Server's with its @; empty where it has none.
+  string name = 1;
+  ArgumentMode mode = 2;
+  string data_type = 3;
+  TypeCategory category = 4;
+  // has_default is an argument a run may leave out; default_value is its default, empty where the database does not
+  // say it.
+  bool has_default = 5;
+  string default_value = 6;
+  // variadic is the last argument, an array of as many values as a call gives.
+  bool variadic = 7;
+  repeated string enum_labels = 8;
+  // unfillable says why RunRoutine takes no value for it: a record, a table. Empty where it takes one.
+  string unfillable = 9;
+}
+
+// RoutineDetails is a function, a procedure, or a package, with its source.
+message RoutineDetails {
+  // id tells the routine from every other in its schema, its overloads among them. It is the same in every database
+  // that has the routine, and a change to what tells it from an overload changes it.
+  string id = 1;
+  string schema = 2;
+  string name = 3;
+  RoutineKind kind = 4;
+  repeated RoutineArgument arguments = 5;
+  // return_type is a function's: TABLE and its columns where it returns a table.
+  string return_type = 6;
+  string language = 7;
+  string comment = 8;
+  // source is the statement that makes the routine, as the server gives it: a package's specification.
+  string source = 9;
+  // unreadable says why source is empty.
+  string unreadable = 10;
+  // body is a package's body, and body_unreadable why it is empty.
+  string body = 11;
+  string body_unreadable = 12;
+  // unrunnable says why RunRoutine does not run it.
+  string unrunnable = 13;
+  // uneditable says why AlterRoutine does not change it.
+  string uneditable = 14;
+  // extension is the extension that made the routine, on PostgreSQL.
+  string extension = 15;
+  // errors are why the routine as it is does not compile, on an engine that keeps one that does not.
+  repeated CompileError errors = 16;
+  // routines are what a package's specification declares, each without its source.
+  repeated RoutineDetails routines = 17;
+}
+
+enum RoutinePart {
+  ROUTINE_PART_UNSPECIFIED = 0;
+  // ROUTINE_PART_SOURCE is RoutineDetails.source, the default.
+  ROUTINE_PART_SOURCE = 1;
+  // ROUTINE_PART_BODY is a package's body.
+  ROUTINE_PART_BODY = 2;
+}
+
+message CompileError {
+  RoutinePart part = 1;
+  // line and column are within the part's source, from 1; zero where the database names none.
+  uint32 line = 2;
+  uint32 column = 3;
+  string message = 4;
+  bool warning = 5;
+}
+
+// ArgumentValue is what a run gives the argument at index of RoutineDetails.arguments, counted from 0.
+message ArgumentValue {
+  uint32 index = 1;
+  Cell value = 2;
+}
+
+// RoutineOutput is a value a routine handed back: an output argument's, or a function's.
+message RoutineOutput {
+  // name is the argument's; empty for a function's value and a SQL Server procedure's return status.
+  string name = 1;
+  string data_type = 2;
+  TypeCategory category = 3;
+  Cell value = 4;
+  // unshown says why there is no value: a type with no text.
+  string unshown = 5;
+}
+
+message RoutineOutputs {
+  repeated RoutineOutput outputs = 1;
+}

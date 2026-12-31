@@ -137,6 +137,9 @@ var support = []engine.Support{
 	engine.Full(dbselectv1.Capability_CAPABILITY_ALTER_TRIGGERS, ""),
 	engine.Full(dbselectv1.Capability_CAPABILITY_DISABLE_TRIGGERS, ""),
 	engine.Full(dbselectv1.Capability_CAPABILITY_ALTER_SEQUENCES, ""),
+	engine.Full(dbselectv1.Capability_CAPABILITY_ROUTINES, "an encrypted one, and one written in .NET, shows no source"),
+	engine.Partial(dbselectv1.Capability_CAPABILITY_RUN_ROUTINES, "a table-valued parameter takes no rows, and a cursor handed back is not read"),
+	engine.Full(dbselectv1.Capability_CAPABILITY_ALTER_ROUTINES, "by ALTER, which keeps its permissions"),
 }
 
 func (*DB) HoldsTransactions() {}

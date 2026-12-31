@@ -416,6 +416,42 @@ func CutParens(sql string, syntax Syntax) (inside, rest string, found bool) {
 	return "", sql, false
 }
 
+// CutName cuts sql after the name it starts with, past the space and comments before it: the name's parts, a dot
+// between each, and what follows them. A bare part may hold $ and #. No parts is sql that starts with no name.
+func CutName(sql string, syntax Syntax) (parts []Name, rest string) {
+	r := []rune(sql)
+	i := skipSpace(r, 0, syntax)
+	quoted := func(close rune, escapes bool) {
+		j := skipQuoted(r, i, close, escapes)
+		parts = append(parts, Name{Text: unquote(r[i+1:max(j-1, i+1)], close, escapes), Quoted: true})
+		i = j
+	}
+	for {
+		switch c := at(r, i); {
+		case c == '"':
+			quoted('"', syntax.EscapedNames)
+		case c == '`' && syntax.Backticks:
+			quoted('`', syntax.EscapedNames)
+		case c == '[' && syntax.Brackets:
+			quoted(']', false)
+		case identRune(c):
+			j := i
+			for j < len(r) && (identRune(r[j]) || r[j] == '$' || r[j] == '#') {
+				j++
+			}
+			parts = append(parts, Name{Text: string(r[i:j])})
+			i = j
+		default:
+			return parts, string(r[i:])
+		}
+		next := skipSpace(r, i, syntax)
+		if at(r, next) != '.' {
+			return parts, string(r[i:])
+		}
+		i = skipSpace(r, next+1, syntax)
+	}
+}
+
 // skipSpace is the index of the first character at or after i that is neither space nor inside a comment.
 func skipSpace(r []rune, i int, syntax Syntax) int {
 	for i < len(r) {

@@ -464,7 +464,8 @@
 }
 
 .catalog wa-tree-item:state(selected) > .catalog-icon,
-.catalog wa-tree-item:state(selected) > .catalog-count {
+.catalog wa-tree-item:state(selected) > .catalog-count,
+.catalog wa-tree-item:state(selected) > .catalog-item > .text-quiet {
   color: inherit;
 }
 

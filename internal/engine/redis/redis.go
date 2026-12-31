@@ -139,6 +139,9 @@ var support = []engine.Support{
 	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_ALTER_TRIGGERS, "Redis has no triggers: keyspace notifications reach a client outside the database"),
 	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_DISABLE_TRIGGERS, "Redis has no triggers"),
 	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_ALTER_SEQUENCES, "Redis has no sequences: INCR counts in a key"),
+	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_ROUTINES, "Redis keeps its functions in libraries of Lua: FUNCTION LIST shows them"),
+	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_RUN_ROUTINES, "Redis keeps its functions in libraries of Lua: FUNCTION LIST shows them"),
+	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_ALTER_ROUTINES, "Redis keeps its functions in libraries of Lua: FUNCTION LIST shows them"),
 }
 
 func (*DB) AppliesTogether() {}

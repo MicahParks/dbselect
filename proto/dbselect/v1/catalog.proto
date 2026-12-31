@@ -30,6 +30,8 @@ enum RoutineKind {
   ROUTINE_KIND_PROCEDURE = 2;
   ROUTINE_KIND_AGGREGATE = 3;
   ROUTINE_KIND_WINDOW = 4;
+  // ROUTINE_KIND_PACKAGE is Oracle's, in RoutineDetails alone.
+  ROUTINE_KIND_PACKAGE = 5;
 }
 
 enum ConstraintKind {
@@ -71,9 +73,12 @@ message Routine {
   string return_type = 4;
   string language = 5;
   string comment = 6;
+  // id is RoutineDetails.id, which GetRoutine reads the routine by; a packaged routine's, which RunRoutine runs it by.
+  // Empty where the engine reads no source.
+  string id = 7;
 }
 
-// Package is a named group of routines, as Oracle's: listed, its source not shown.
+// Package is a named group of routines, as Oracle's. GetRoutine reads its source by its name.
 message Package {
   string name = 1;
   bool has_body = 2;

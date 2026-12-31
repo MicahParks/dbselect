@@ -1422,6 +1422,143 @@ test("SQL Server shows each result set of a batch in a tab of its own", async ({
   ).toBeVisible();
 });
 
+/** openRoutine opens the tab of a routine the run before it made, a packaged one's from its package's branch. */
+async function openRoutine(page: Page, schema: string, branches: string[], label: string) {
+  await expect(page.locator(".query-status").getByRole("status")).toBeVisible();
+  // The tree's menu opens once the tree is read.
+  const tree = await openSchema(page, schema);
+  await page.getByRole("button", { name: "Catalog options" }).click();
+  await page.getByRole("menuitem", { name: "Refresh" }).click();
+  const item = tree.locator("wa-tree-item[data-routine]", { hasText: label });
+  // The tree takes a click on an item it has only just been given as focus alone, a time in a few hundred.
+  await expect(async () => {
+    for (const branch of branches) {
+      if (!(await item.isVisible())) {
+        await tree.getByText(branch, { exact: true }).click({ timeout: 2_000 });
+      }
+    }
+    await item.click({ timeout: 2_000 });
+    await page.waitForURL(/\/r\//, { timeout: 2_000 });
+  }).toPass();
+}
+
+for (const routine of [
+  {
+    title: "MySQL runs and saves a procedure, dropped and made again",
+    saved: savedMySQLName,
+    schema: "dbselect",
+    drop: "DROP PROCEDURE IF EXISTS e2e_routine",
+    make: "CREATE PROCEDURE e2e_routine(IN a int, OUT b int) BEGIN SET b = a + 1; SELECT a AS given; END",
+    change:
+      "CREATE PROCEDURE e2e_routine(IN a int, OUT b int) BEGIN SET b = a + 100; SELECT a AS given; END",
+    a: "a",
+    plan: /DROP PROCEDURE/,
+    save: "Drop and save",
+  },
+  {
+    title: "MariaDB runs and saves a procedure, replaced where it is",
+    saved: savedMariaDBName,
+    schema: "dbselect",
+    drop: "DROP PROCEDURE IF EXISTS e2e_routine",
+    make: "CREATE PROCEDURE e2e_routine(IN a int, OUT b int) BEGIN SET b = a + 1; SELECT a AS given; END",
+    change:
+      "CREATE PROCEDURE e2e_routine(IN a int, OUT b int) BEGIN SET b = a + 100; SELECT a AS given; END",
+    a: "a",
+    plan: /CREATE OR REPLACE/,
+    save: "Save",
+  },
+  {
+    title: "SQL Server runs and saves a procedure, replaced where it is",
+    saved: savedSQLServerName,
+    schema: "dbo",
+    drop: "DROP PROCEDURE IF EXISTS dbo.e2e_routine",
+    make: "GO\nCREATE PROCEDURE dbo.e2e_routine @a int, @b int OUTPUT AS SET @b = @a + 1; SELECT @a AS given;",
+    change:
+      "CREATE PROCEDURE dbo.e2e_routine @a int, @b int OUTPUT AS SET @b = @a + 100; SELECT @a AS given;",
+    a: "@a",
+    plan: /ALTER/,
+    save: "Save",
+  },
+]) {
+  test(routine.title, async ({ page }) => {
+    await connectSaved(page, routine.saved);
+    await runQuery(page, `${routine.drop};\n${routine.make}`);
+    await openRoutine(page, routine.schema, ["Functions"], "e2e_routine");
+    const run = page.getByRole("toolbar", { name: "Routine" }).getByRole("button", { name: "Run" });
+    const ran = async (b: string) => {
+      await page.getByRole("tab", { name: /^Arguments/ }).click();
+      await page.getByRole("textbox", { name: `${routine.a} value` }).fill("7");
+      await run.click();
+      await expect(page.getByRole("tab", { name: /^1 1 row$/ })).toBeVisible();
+      await page.getByRole("tab", { name: "Output" }).click();
+      await expect(
+        page.getByRole("tabpanel", { name: "Output" }).locator("dd", { hasText: b }),
+      ).toBeVisible();
+    };
+    await ran("8");
+    await typeOut(page, page.locator(".routine-pane .cm-content"), routine.change);
+    await page.keyboard.press("ControlOrMeta+s");
+    const dialog = page.locator("wa-dialog[open]");
+    await expect(dialog.getByLabel("What will run")).toContainText(routine.plan);
+    await dialog.getByRole("button", { name: routine.save }).click();
+    await expect(toast(page, `Saved ${routine.schema}.e2e_routine`)).toBeVisible();
+    await ran("107");
+    await page.getByRole("button", { name: "New query" }).click();
+    await runQuery(page, routine.drop);
+  });
+}
+
+test("Oracle opens a package, runs its function, and lists the errors of a source that does not compile", async ({
+  page,
+}) => {
+  await connectSaved(page, savedOracleName);
+  await runQuery(
+    page,
+    `CREATE OR REPLACE PACKAGE e2e_pkg AS
+  FUNCTION twice(n NUMBER) RETURN NUMBER;
+END e2e_pkg;
+/
+CREATE OR REPLACE PACKAGE BODY e2e_pkg AS
+  FUNCTION twice(n NUMBER) RETURN NUMBER IS
+  BEGIN
+    DBMS_OUTPUT.PUT_LINE('doubling ' || n);
+    RETURN n * 2;
+  END;
+END e2e_pkg;
+/`,
+  );
+  await openRoutine(page, "DBSELECT", ["Packages", "E2E_PKG"], "TWICE");
+  await page.getByRole("textbox", { name: "N value" }).fill("21");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("tabpanel", { name: "Output" }).locator("dd")).toHaveText("42");
+  await page.getByRole("tab", { name: "Messages" }).click();
+  await expect(page.getByRole("list", { name: "Messages" })).toHaveText("doubling 21");
+
+  const editor = page.locator(".routine-pane .cm-content");
+  await expect(editor).toContainText("PACKAGE BODY");
+  await typeOut(
+    page,
+    editor,
+    `CREATE OR REPLACE PACKAGE BODY e2e_pkg AS
+  FUNCTION twice(n NUMBER) RETURN NUMBER IS
+  BEGIN
+    RETURN nothing_here;
+  END;
+END e2e_pkg;`,
+  );
+  await page.keyboard.press("ControlOrMeta+s");
+  await page.locator("wa-dialog[open]").getByRole("button", { name: "Save", exact: true }).click();
+  const errors = page.getByRole("list", { name: "Compile errors" });
+  await expect(errors).toContainText("NOTHING_HERE");
+  await errors.getByRole("button", { name: "Body, line 4, column 12" }).click();
+  await expect(page.locator(".routine-pane .cm-activeLine")).toContainText("RETURN nothing_here");
+  await expect(
+    page.getByRole("toolbar", { name: "Routine" }).getByRole("button", { name: "Run" }),
+  ).toBeDisabled();
+  await page.getByRole("button", { name: "New query" }).click();
+  await runQuery(page, "DROP PACKAGE e2e_pkg");
+});
+
 test("SQL Server's form: its port, its encryption, and no read-only session", async ({ page }) => {
   await page.goto("/connect/new");
   await chooseEngine(page, "SQL Server");

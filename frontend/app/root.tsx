@@ -18,6 +18,7 @@ import "./styles/table.css";
 import "./styles/structure.css";
 import "./styles/charts.css";
 import "./styles/diagram.css";
+import "./styles/routine.css";
 import "./styles/compare.css";
 import "./styles/report.css";
 import "./styles/tools.css";

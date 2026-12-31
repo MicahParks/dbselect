@@ -1,0 +1,562 @@
+package mysql
+
+import (
+	"context"
+	"crypto/rand"
+	"database/sql"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"regexp"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/go-sql-driver/mysql"
+	"google.golang.org/protobuf/proto"
+
+	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
+	"github.com/MicahParks/dbselect/internal/engine"
+	"github.com/MicahParks/dbselect/internal/engine/sqldb"
+	"github.com/MicahParks/dbselect/internal/engine/sqlsplit"
+)
+
+var (
+	_ engine.RoutineRunner  = (*MySQL)(nil)
+	_ engine.RoutineAlterer = (*MySQL)(nil)
+	_ engine.RoutineAlterer = (*MariaDB)(nil)
+)
+
+const (
+	// readRoutinesSQL is a schema's routines, or the one of a type and a name where they are not empty. MariaDB lists
+	// its packages there too.
+	readRoutinesSQL = `
+SELECT r.ROUTINE_TYPE, r.ROUTINE_NAME, COALESCE(r.DTD_IDENTIFIER, ''), COALESCE(r.ROUTINE_COMMENT, ''), r.ROUTINE_DEFINITION,
+       r.IS_DETERMINISTIC, r.SQL_DATA_ACCESS, r.SECURITY_TYPE, COALESCE(r.ROUTINE_BODY, ''), COALESCE(r.EXTERNAL_LANGUAGE, '')
+FROM information_schema.ROUTINES r
+WHERE r.ROUTINE_SCHEMA = ? AND r.ROUTINE_TYPE IN ('FUNCTION', 'PROCEDURE') AND (? = '' OR r.ROUTINE_TYPE = ? AND r.ROUTINE_NAME = ?)
+ORDER BY r.ROUTINE_NAME, r.ROUTINE_TYPE`
+
+	// parametersSQL leaves out a function's result, which it lists at position 0. %s is the default, where the
+	// server has any.
+	parametersSQL = `
+SELECT p.ROUTINE_TYPE, p.SPECIFIC_NAME, COALESCE(p.PARAMETER_NAME, ''), COALESCE(p.PARAMETER_MODE, 'IN'), p.DTD_IDENTIFIER, %s
+FROM information_schema.PARAMETERS p
+WHERE p.SPECIFIC_SCHEMA = ? AND p.ORDINAL_POSITION > 0 AND (? = '' OR p.ROUTINE_TYPE = ? AND p.SPECIFIC_NAME = ?)
+ORDER BY p.SPECIFIC_NAME, p.ROUTINE_TYPE, p.ORDINAL_POSITION`
+
+	hasDefaultsSQL = `
+SELECT COUNT(*) FROM information_schema.COLUMNS
+WHERE TABLE_SCHEMA = 'information_schema' AND TABLE_NAME = 'PARAMETERS' AND COLUMN_NAME = 'PARAMETER_DEFAULT'`
+
+	routineGrantsSQL = `
+SELECT User, Host, Proc_priv FROM mysql.procs_priv
+WHERE Db = ? AND Routine_name = ? AND Routine_type = ?
+ORDER BY User, Host`
+
+	// routineExists is the server's refusal of a routine there already is (ER_SP_ALREADY_EXISTS).
+	routineExists = 1304
+
+	restoreFor = 30 * time.Second
+)
+
+// routineID is a routine's id. A function and a procedure of one name are two routines, and neither has overloads.
+func routineID(routineType, name string) string {
+	return routineType + " " + name
+}
+
+func (d *MySQL) Routines(ctx context.Context, schema string) ([]*dbselectv1.RoutineDetails, error) {
+	return d.readRoutines(ctx, schema, "", "")
+}
+
+func (d *MySQL) Routine(ctx context.Context, schema, id string) (*dbselectv1.RoutineDetails, error) {
+	routineType, name, _ := strings.Cut(id, " ")
+	routines, err := d.readRoutines(ctx, schema, routineType, name)
+	if err != nil {
+		return nil, err
+	}
+	if len(routines) == 0 {
+		return nil, fmt.Errorf("%w: %s.%s", engine.ErrRoutineNotFound, schema, name)
+	}
+	r := routines[0]
+	if r.GetUnreadable() != "" {
+		return r, nil
+	}
+	made, err := d.showCreate(ctx, schema, routineType, name)
+	if err != nil {
+		return nil, err
+	}
+	r.SetSource(made.source)
+	return r, nil
+}
+
+func (d *MySQL) readRoutines(ctx context.Context, schema, routineType, name string) ([]*dbselectv1.RoutineDetails, error) {
+	args := []any{schema, routineType, routineType, name}
+	var out []*dbselectv1.RoutineDetails
+	byID := map[string]*dbselectv1.RoutineDetails{}
+	type text struct {
+		characteristics []string
+		body            string
+	}
+	texts := map[string]text{}
+	err := d.each(ctx, readRoutinesSQL, args, func(rows *sql.Rows) error {
+		var routineType, name, returns, comment, deterministic, access, security, bodyLanguage, language string
+		var body sql.NullString
+		if err := rows.Scan(&routineType, &name, &returns, &comment, &body, &deterministic, &access, &security, &bodyLanguage, &language); err != nil {
+			return err
+		}
+		kind := dbselectv1.RoutineKind_ROUTINE_KIND_FUNCTION
+		if routineType == "PROCEDURE" {
+			kind = dbselectv1.RoutineKind_ROUTINE_KIND_PROCEDURE
+		}
+		if language == "" || bodyLanguage == "SQL" {
+			language = "SQL"
+		}
+		id := routineID(routineType, name)
+		r := dbselectv1.RoutineDetails_builder{
+			Id:         proto.String(id),
+			Schema:     proto.String(schema),
+			Name:       proto.String(name),
+			Kind:       kind.Enum(),
+			ReturnType: proto.String(returns),
+			Language:   proto.String(language),
+			Comment:    proto.String(comment),
+		}.Build()
+		if !body.Valid {
+			r.SetUnreadable("MySQL shows a routine's source to its definer, and to a login with SHOW_ROUTINE: this login is neither")
+			if d.mariaDB() {
+				r.SetUnreadable("MariaDB shows a routine's source to its definer, and to a login that may read mysql.proc: this login is neither")
+			}
+			r.SetUneditable(r.GetUnreadable())
+		}
+		var characteristics []string
+		if language != "SQL" {
+			characteristics = append(characteristics, "LANGUAGE "+language)
+		}
+		if deterministic == "YES" {
+			characteristics = append(characteristics, "DETERMINISTIC")
+		}
+		if access != "CONTAINS SQL" {
+			characteristics = append(characteristics, access)
+		}
+		if security != "DEFINER" {
+			characteristics = append(characteristics, "SQL SECURITY "+security)
+		}
+		if comment != "" {
+			characteristics = append(characteristics, "COMMENT "+literal(comment))
+		}
+		out, byID[id], texts[id] = append(out, r), r, text{characteristics, body.String}
+		return nil
+	})
+	if err != nil {
+		return nil, fmt.Errorf("failed to read the routines: %w", err)
+	}
+	if len(out) == 0 {
+		return nil, nil
+	}
+	defaults := "NULL"
+	if d.mariaDB() {
+		var n int
+		if err := d.db.QueryRowContext(ctx, hasDefaultsSQL).Scan(&n); err != nil {
+			return nil, err
+		}
+		if n > 0 {
+			defaults = "p.PARAMETER_DEFAULT"
+		}
+	}
+	err = d.each(ctx, fmt.Sprintf(parametersSQL, defaults), args, func(rows *sql.Rows) error {
+		var routineType, name, parameter, mode, dataType string
+		var value sql.NullString
+		if err := rows.Scan(&routineType, &name, &parameter, &mode, &dataType, &value); err != nil {
+			return err
+		}
+		r, ok := byID[routineID(routineType, name)]
+		if !ok {
+			return nil
+		}
+		modes := map[string]dbselectv1.ArgumentMode{
+			"OUT":   dbselectv1.ArgumentMode_ARGUMENT_MODE_OUT,
+			"INOUT": dbselectv1.ArgumentMode_ARGUMENT_MODE_INOUT,
+		}
+		in, ok := modes[mode]
+		if !ok {
+			in = dbselectv1.ArgumentMode_ARGUMENT_MODE_IN
+		}
+		a := dbselectv1.RoutineArgument_builder{
+			Name:       proto.String(parameter),
+			Mode:       in.Enum(),
+			DataType:   proto.String(dataType),
+			Category:   categoryOf(dataType).Enum(),
+			HasDefault: proto.Bool(value.Valid),
+			EnumLabels: enumLabels(dataType),
+		}
+		if value.Valid {
+			a.DefaultValue = proto.String(value.String)
+		}
+		r.SetArguments(append(r.GetArguments(), a.Build()))
+		return nil
+	})
+	if err != nil {
+		return nil, fmt.Errorf("failed to read the routines' parameters: %w", err)
+	}
+	for _, r := range out {
+		if r.GetUnreadable() == "" {
+			r.SetSource(assembled(r, texts[r.GetId()].characteristics, texts[r.GetId()].body))
+		}
+	}
+	return out, nil
+}
+
+// assembled is a routine's CREATE from what information_schema says of it, its definer left out.
+func assembled(r *dbselectv1.RoutineDetails, characteristics []string, body string) string {
+	routineType, _, _ := strings.Cut(r.GetId(), " ")
+	var parameters []string
+	for _, a := range r.GetArguments() {
+		p := quote(a.GetName()) + " " + a.GetDataType()
+		if a.GetHasDefault() {
+			p += " DEFAULT " + a.GetDefaultValue()
+		}
+		switch {
+		case routineType == "FUNCTION":
+		case a.GetMode() == dbselectv1.ArgumentMode_ARGUMENT_MODE_OUT:
+			p = "OUT " + p
+		case a.GetMode() == dbselectv1.ArgumentMode_ARGUMENT_MODE_INOUT:
+			p = "INOUT " + p
+		default:
+			p = "IN " + p
+		}
+		parameters = append(parameters, p)
+	}
+	text := "CREATE " + routineType + " " + quote(r.GetName()) + "(" + strings.Join(parameters, ", ") + ")"
+	if routineType == "FUNCTION" {
+		text += " RETURNS " + r.GetReturnType()
+	}
+	text += "\n"
+	for _, c := range characteristics {
+		text += "    " + c + "\n"
+	}
+	return text + body
+}
+
+// creation is a routine as SHOW CREATE writes it, and the settings it was made under.
+type creation struct {
+	source, sqlMode, collation string
+}
+
+func (d *MySQL) showCreate(ctx context.Context, schema, routineType, name string) (creation, error) {
+	var c creation
+	var label, client, database string
+	var source sql.NullString
+	if err := d.db.QueryRowContext(ctx, "SHOW CREATE "+routineType+" "+quote(schema, name)).Scan(&label, &c.sqlMode, &source, &client, &c.collation, &database); err != nil {
+		return c, fmt.Errorf("failed to read the routine's source: %w", err)
+	}
+	c.source = source.String
+	return c, nil
+}
+
+// variable is the user variable argument i is bound to: a procedure writes its output to one.
+func variable(i int) string {
+	return "@dbselect_" + strconv.Itoa(i+1)
+}
+
+func (d *MySQL) RunRoutine(ctx context.Context, c engine.RoutineCall, send engine.SendRoutine) error {
+	args, err := c.Arguments()
+	if err != nil {
+		return err
+	}
+	for i := 1; i < len(args); i++ {
+		if left := args[i-1]; left.Value == nil && left.GetHasDefault() && args[i].Value != nil {
+			return fmt.Errorf("MariaDB takes arguments by their place, so %s needs a value where %s has one", left.Label(i-1), args[i].Label(i))
+		}
+	}
+	return d.Runner.RunRoutine(ctx, c, d.info.ReadOnly, send, func(ctx context.Context, run *sqldb.RoutineRun) (string, error) {
+		var variables, returned []string
+		var outputs []engine.CallArgument
+		for i, a := range args {
+			if a.Value == nil && a.GetHasDefault() {
+				continue
+			}
+			variables = append(variables, variable(i))
+			if a.GetMode() != dbselectv1.ArgumentMode_ARGUMENT_MODE_IN {
+				returned, outputs = append(returned, variable(i)), append(outputs, a)
+			}
+			if err := bind(ctx, run.Conn, variable(i), a); err != nil {
+				return "", err
+			}
+		}
+		call := quote(c.Routine.GetSchema(), c.Routine.GetName()) + "(" + strings.Join(variables, ", ") + ")"
+		var values []*dbselectv1.RoutineOutput
+		verb := "CALL"
+		if c.Routine.GetKind() == dbselectv1.RoutineKind_ROUTINE_KIND_FUNCTION {
+			verb = "SELECT"
+			returned = []string{call}
+			outputs = []engine.CallArgument{{RoutineArgument: dbselectv1.RoutineArgument_builder{
+				DataType: proto.String(c.Routine.GetReturnType()),
+				Category: categoryOf(c.Routine.GetReturnType()).Enum(),
+			}.Build()}}
+		} else {
+			rows, err := run.Conn.QueryContext(ctx, "CALL "+call)
+			if err != nil {
+				return "", err
+			}
+			if err := run.Results(rows); err != nil {
+				return "", err
+			}
+			// The warnings are the last statement's that is not a SHOW: the outputs are read after them.
+			if err := sendWarnings(ctx, run); err != nil {
+				return "", err
+			}
+		}
+		if len(returned) > 0 {
+			rows, err := run.Conn.QueryContext(ctx, "SELECT "+strings.Join(returned, ", "))
+			if err != nil {
+				return "", err
+			}
+			_, cells, err := run.Row(rows)
+			if err != nil {
+				return "", err
+			}
+			for i, cell := range cells {
+				values = append(values, dbselectv1.RoutineOutput_builder{
+					Name:     proto.String(outputs[i].GetName()),
+					DataType: proto.String(outputs[i].GetDataType()),
+					Category: outputs[i].GetCategory().Enum(),
+					Value:    cell,
+				}.Build())
+			}
+			if verb == "SELECT" {
+				if err := sendWarnings(ctx, run); err != nil {
+					return "", err
+				}
+			}
+		}
+		// A routine may leave a transaction it began.
+		if _, err := run.Conn.ExecContext(ctx, "COMMIT"); err != nil {
+			return "", err
+		}
+		return verb, run.Send.Outputs(values)
+	})
+}
+
+// bind sets a user variable to an argument's value, a parameter of a prepared statement: a query's would be written
+// into its text by the driver.
+func bind(ctx context.Context, conn *sql.Conn, variable string, a engine.CallArgument) error {
+	param := "?"
+	if a.Value != nil && !a.Value.GetIsNull() && a.GetCategory() == dbselectv1.TypeCategory_TYPE_CATEGORY_BINARY {
+		param = hexBytes.Decode(param)
+		if name, _, _ := strings.Cut(strings.ToLower(a.GetDataType()), "("); name == "bit" {
+			param = hexBits.Decode("?")
+		}
+	}
+	st, err := conn.PrepareContext(ctx, "SET "+variable+" = "+param)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = st.Close() }()
+	var value any
+	if a.Value != nil {
+		value = engine.Arg(a.Value)
+	}
+	_, err = st.ExecContext(ctx, value)
+	return err
+}
+
+func sendWarnings(ctx context.Context, run *sqldb.RoutineRun) error {
+	return sqldb.Each(ctx, run.Conn, "SHOW WARNINGS", nil, func(rows *sql.Rows) error {
+		var level, message string
+		var code int
+		if err := rows.Scan(&level, &code, &message); err != nil {
+			return err
+		}
+		return run.Send.Message(fmt.Sprintf("%s %d: %s", level, code, message))
+	})
+}
+
+// PlanRoutine changes nothing. MariaDB replaces a routine where it is. MySQL cannot, and commits each statement, so
+// the plan carries a trial that proves the source, and the grants that follow it, on a copy before the drop.
+func (d *MySQL) PlanRoutine(ctx context.Context, routine *dbselectv1.RoutineDetails, part dbselectv1.RoutinePart, source string) (engine.RoutinePlan, error) {
+	var plan engine.RoutinePlan
+	p, err := engine.ParseRoutine(source, sqlsplit.MySQL)
+	if err != nil {
+		return plan, err
+	}
+	err = p.SameRoutine(routine, part, func(n sqlsplit.Name, want string) bool { return strings.EqualFold(n.Text, want) })
+	if err != nil {
+		return plan, err
+	}
+	schema, name := routine.GetSchema(), routine.GetName()
+	was, err := d.showCreate(ctx, schema, p.Kind, name)
+	if err != nil {
+		return plan, err
+	}
+	var mode, collation string
+	if err := d.db.QueryRowContext(ctx, "SELECT @@SESSION.sql_mode, @@SESSION.collation_connection").Scan(&mode, &collation); err != nil {
+		return plan, err
+	}
+	if was.sqlMode != mode {
+		plan.Setup = append(plan.Setup, engine.DDL("SET SESSION sql_mode = "+engine.Literal(was.sqlMode)))
+	}
+	// The connection's text is utf8mb4, so only its collations hold here.
+	if was.collation != collation && strings.HasPrefix(was.collation, "utf8mb4_") {
+		plan.Setup = append(plan.Setup, engine.DDL("SET SESSION collation_connection = "+engine.Literal(was.collation)))
+	}
+	plan.ID = routineID(p.Kind, p.Name.Text)
+	if d.mariaDB() {
+		plan.Statements = []engine.Statement{engine.DDL(p.Replacing(quote(schema)))}
+		return plan, nil
+	}
+
+	old, err := engine.ParseRoutine(was.source, sqlsplit.MySQL)
+	if err != nil {
+		return plan, fmt.Errorf("the routine's own source could not be read, so it could not be put back: %w", err)
+	}
+	target := p.Kind + " " + quote(schema, name)
+	grants, warning, err := d.routineGrants(ctx, schema, name, p.Kind)
+	if err != nil {
+		return plan, err
+	}
+	if warning != "" {
+		plan.Warnings = append(plan.Warnings, warning)
+	}
+	on := func(target string) []engine.Statement {
+		var out []engine.Statement
+		for _, g := range grants {
+			out = append(out, engine.DDL("GRANT "+g.privileges+" ON "+target+" TO "+g.account+g.option))
+		}
+		return out
+	}
+	suffix := make([]byte, 4)
+	_, _ = rand.Read(suffix)
+	trial := quote(schema, "dbselect_try_"+hex.EncodeToString(suffix))
+	plan.Drops = true
+	plan.Trial = append([]engine.Statement{engine.DDL(p.Named(trial))}, on(p.Kind+" "+trial)...)
+	plan.Trial = append(plan.Trial, engine.DDL("DROP "+p.Kind+" "+trial))
+	plan.Statements = append([]engine.Statement{engine.DDL("DROP " + target), engine.DDL(p.Creating(quote(schema)))}, on(target)...)
+	plan.Restore = append([]engine.Statement{engine.DDL(old.Creating(quote(schema)))}, on(target)...)
+	return plan, nil
+}
+
+type routineGrant struct{ privileges, account, option string }
+
+// routineGrants are the grants on a routine, which its drop takes with it, or a warning where the login may not read
+// them.
+func (d *MySQL) routineGrants(ctx context.Context, schema, name, kind string) (grants []routineGrant, warning string, err error) {
+	err = d.each(ctx, routineGrantsSQL, []any{schema, name, kind}, func(rows *sql.Rows) error {
+		var user, host, privileges string
+		if err := rows.Scan(&user, &host, &privileges); err != nil {
+			return err
+		}
+		g := routineGrant{account: engine.Literal(user) + "@" + engine.Literal(host)}
+		var kept []string
+		for _, p := range strings.Split(privileges, ",") {
+			switch {
+			case p == "Grant":
+				g.option = " WITH GRANT OPTION"
+			case p != "":
+				kept = append(kept, strings.ToUpper(p))
+			}
+		}
+		if g.privileges = strings.Join(kept, ", "); g.privileges == "" {
+			g.privileges = "USAGE"
+		}
+		grants = append(grants, g)
+		return nil
+	})
+	var refused *mysql.MySQLError
+	if errors.As(err, &refused) {
+		return nil, "MySQL drops the routine to change it, and its grants with it. This login may not read them (mysql.procs_priv), so they are not put back: grant EXECUTE again to each account that had it.", nil
+	}
+	return grants, "", err
+}
+
+// ApplyRoutine runs the plan on a connection of its own, whose settings go with it. Where a statement after the drop
+// is refused, though its trial was not, the old routine is put back.
+func (d *MySQL) ApplyRoutine(ctx context.Context, plan engine.RoutinePlan) error {
+	dropped := false
+	err := d.Alone(ctx, func(conn *sql.Conn) error {
+		for _, st := range plan.Setup {
+			if _, err := conn.ExecContext(ctx, st.SQL); err != nil {
+				return err
+			}
+		}
+		if err := try(ctx, conn, plan.Trial); err != nil {
+			return err
+		}
+		for _, st := range plan.Statements {
+			if _, err := conn.ExecContext(ctx, st.SQL); err != nil {
+				return &engine.RoutineRefused{Line: errorLine(err), Err: err}
+			}
+			dropped = dropped || plan.Drops
+		}
+		return nil
+	})
+	if err == nil || !dropped {
+		return err
+	}
+	restored := d.restore(context.WithoutCancel(ctx), plan)
+	if restored != nil {
+		var source []string
+		for _, st := range plan.Restore {
+			source = append(source, st.SQL)
+		}
+		return &engine.RoutineLost{Name: strings.TrimPrefix(plan.Statements[0].SQL, "DROP "), Source: strings.Join(source, ";\n"), Err: err, Restore: restored}
+	}
+	return &engine.RoutineRefused{What: "the old source was put back", Err: err}
+}
+
+// try makes the plan's copy, as its trial says, and drops it whatever became of it.
+func try(ctx context.Context, conn *sql.Conn, trial []engine.Statement) error {
+	if len(trial) == 0 {
+		return nil
+	}
+	if _, err := conn.ExecContext(ctx, trial[0].SQL); err != nil {
+		return &engine.RoutineRefused{Line: errorLine(err), Err: err}
+	}
+	last := len(trial) - 1
+	var refused error
+	for _, st := range trial[1:last] {
+		if _, err := conn.ExecContext(ctx, st.SQL); err != nil {
+			refused = &engine.RoutineRefused{What: "the grants on it could not be put back after the drop, so it was not dropped", Err: err}
+			break
+		}
+	}
+	if _, err := conn.ExecContext(context.WithoutCancel(ctx), trial[last].SQL); err != nil && refused == nil {
+		refused = &engine.RoutineRefused{What: "a copy made to try the source could not be dropped (" + trial[last].SQL + ")", Err: err}
+	}
+	return refused
+}
+
+func (d *MySQL) restore(ctx context.Context, plan engine.RoutinePlan) error {
+	ctx, cancel := context.WithTimeout(ctx, restoreFor)
+	defer cancel()
+	return d.Alone(ctx, func(conn *sql.Conn) error {
+		for i, st := range append(append([]engine.Statement{}, plan.Setup...), plan.Restore...) {
+			_, err := conn.ExecContext(ctx, st.SQL)
+			// The new routine was made after all, by a statement whose answer was lost.
+			var refused *mysql.MySQLError
+			if i == len(plan.Setup) && errors.As(err, &refused) && refused.Number == routineExists {
+				err = nil
+			}
+			if err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
+var atLine = regexp.MustCompile(` at line (\d+)$`)
+
+// errorLine is the line a syntax error names, or zero.
+func errorLine(err error) int {
+	var refused *mysql.MySQLError
+	if !errors.As(err, &refused) {
+		return 0
+	}
+	m := atLine.FindStringSubmatch(refused.Message)
+	if m == nil {
+		return 0
+	}
+	line, _ := strconv.Atoi(m[1])
+	return line
+}

@@ -124,7 +124,7 @@ func in(query string, schemas []string) (string, []any) {
 	return strings.Replace(query, "IN (%s)", "IN ("+strings.TrimSuffix(strings.Repeat("?, ", len(schemas)), ", ")+")", 1), args
 }
 
-func (d *MySQL) each(ctx context.Context, query string, schemas []string, fn func(*sql.Rows) error) error {
+func (d *MySQL) eachOf(ctx context.Context, query string, schemas []string, fn func(*sql.Rows) error) error {
 	query, args := in(query, schemas)
 	return d.briefly(ctx, func(ctx context.Context, conn *sql.Conn) error { return sqldb.Each(ctx, conn, query, args, fn) })
 }
@@ -181,7 +181,7 @@ func (d *MySQL) IndexFacts(ctx context.Context, schemas []string, step func(dbse
 
 func (d *MySQL) reportCatalog(ctx context.Context, schemas []string, f *engine.IndexFacts) error {
 	engines := map[engine.TableName]string{}
-	err := d.each(ctx, reportTablesSQL, schemas, func(rows *sql.Rows) error {
+	err := d.eachOf(ctx, reportTablesSQL, schemas, func(rows *sql.Rows) error {
 		var t engine.TableFact
 		var storage string
 		if err := rows.Scan(&t.Schema, &t.Name, &storage); err != nil {
@@ -200,7 +200,7 @@ func (d *MySQL) reportCatalog(ctx context.Context, schemas []string, f *engine.I
 	}
 	query := strings.Replace(strings.Replace(reportIndexesSQL, "%s", expression, 1), "%s", hidden, 1)
 	byTable := map[engine.TableName][]*engine.IndexFact{}
-	err = d.each(ctx, query, schemas, func(rows *sql.Rows) error {
+	err = d.eachOf(ctx, query, schemas, func(rows *sql.Rows) error {
 		var x engine.IndexFact
 		var part engine.IndexPart
 		var descending bool
@@ -291,7 +291,7 @@ func referencedIndex(indexes []*engine.IndexFact, columns []string) *engine.Inde
 // be read is left out.
 func (d *MySQL) sizes(ctx context.Context, schemas []string, f *engine.IndexFacts) {
 	bytes := map[[3]string]uint64{}
-	_ = d.each(ctx, indexSizesSQL, schemas, func(rows *sql.Rows) error {
+	_ = d.eachOf(ctx, indexSizesSQL, schemas, func(rows *sql.Rows) error {
 		var name [3]string
 		var size uint64
 		if err := rows.Scan(&name[0], &name[1], &name[2], &size); err != nil {
@@ -322,8 +322,8 @@ func (d *MySQL) sizes(ctx context.Context, schemas []string, f *engine.IndexFact
 		}
 		return nil
 	}
-	if d.each(ctx, tableSizesSQL, schemas, table) != nil {
-		_ = d.each(ctx, tableEstimatesSQL, schemas, table)
+	if d.eachOf(ctx, tableSizesSQL, schemas, table) != nil {
+		_ = d.eachOf(ctx, tableEstimatesSQL, schemas, table)
 	}
 }
 
@@ -428,7 +428,7 @@ func (d *MySQL) userstat(ctx context.Context, schemas []string, f *engine.IndexF
 		return nil
 	}
 	uses := map[[3]string]uint64{}
-	if err := d.each(ctx, userstatIndexesSQL, schemas, func(rows *sql.Rows) error {
+	if err := d.eachOf(ctx, userstatIndexesSQL, schemas, func(rows *sql.Rows) error {
 		var name [3]string
 		var n uint64
 		if err := rows.Scan(&name[0], &name[1], &name[2], &n); err != nil {
@@ -441,7 +441,7 @@ func (d *MySQL) userstat(ctx context.Context, schemas []string, f *engine.IndexF
 	}
 	type count struct{ reads, writes uint64 }
 	tables := map[engine.TableName]count{}
-	if err := d.each(ctx, userstatTablesSQL, schemas, func(rows *sql.Rows) error {
+	if err := d.eachOf(ctx, userstatTablesSQL, schemas, func(rows *sql.Rows) error {
 		var name engine.TableName
 		var c count
 		if err := rows.Scan(&name.Schema, &name.Name, &c.reads, &c.writes); err != nil {
@@ -665,7 +665,7 @@ func (d *MySQL) QueryTexts(ctx context.Context, _ bool, queries []*engine.QueryC
 	if d.mariadb() {
 		sample = "''"
 	}
-	return d.each(ctx, strings.Replace(digestTextsSQL, "%s", sample, 1), ids, func(rows *sql.Rows) error {
+	return d.eachOf(ctx, strings.Replace(digestTextsSQL, "%s", sample, 1), ids, func(rows *sql.Rows) error {
 		var id, schema, text, sample string
 		if err := rows.Scan(&id, &schema, &text, &sample); err != nil {
 			return err

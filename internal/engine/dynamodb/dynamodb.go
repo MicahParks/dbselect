@@ -126,6 +126,9 @@ var support = []engine.Support{
 	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_ALTER_TRIGGERS, "DynamoDB has no triggers: a stream reaches a Lambda function outside the database"),
 	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_DISABLE_TRIGGERS, "DynamoDB has no triggers"),
 	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_ALTER_SEQUENCES, "DynamoDB has no sequences"),
+	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_ROUTINES, "DynamoDB has no stored procedures"),
+	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_RUN_ROUTINES, "DynamoDB has no stored procedures"),
+	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_ALTER_ROUTINES, "DynamoDB has no stored procedures"),
 }
 
 func (*DB) AppliesTogether() {}

@@ -76,6 +76,9 @@ var cockroachSupport = []engine.Support{
 	engine.TierTwo(dbselectv1.Capability_CAPABILITY_ALTER_TRIGGERS),
 	engine.TierTwo(dbselectv1.Capability_CAPABILITY_DISABLE_TRIGGERS),
 	engine.TierTwo(dbselectv1.Capability_CAPABILITY_ALTER_SEQUENCES),
+	engine.TierTwo(dbselectv1.Capability_CAPABILITY_ROUTINES),
+	engine.TierTwo(dbselectv1.Capability_CAPABILITY_RUN_ROUTINES),
+	engine.TierTwo(dbselectv1.Capability_CAPABILITY_ALTER_ROUTINES),
 }
 
 // cockroachVersion is the release in version()'s text, "CockroachDB CCL v26.4.1 (x86_64-pc-linux-gnu, …)": its

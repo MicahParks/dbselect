@@ -111,6 +111,10 @@ func (Driver) Traits() []engine.Traits {
 	mariadb.Support = slices.Clone(support)
 	for i, s := range mariadb.Support {
 		switch s.Capability {
+		case dbselectv1.Capability_CAPABILITY_ROUTINES:
+			mariadb.Support[i] = engine.Full(s.Capability, "for a login that may read it: its definer, or one that may read mysql.proc")
+		case dbselectv1.Capability_CAPABILITY_ALTER_ROUTINES:
+			mariadb.Support[i] = engine.Full(s.Capability, "by CREATE OR REPLACE, which keeps its grants")
 		case dbselectv1.Capability_CAPABILITY_ALTER_SEQUENCES:
 			mariadb.Support[i] = engine.Full(s.Capability, "")
 		case dbselectv1.Capability_CAPABILITY_LOCK_WAITS:
@@ -156,6 +160,9 @@ var support = []engine.Support{
 	engine.Partial(dbselectv1.Capability_CAPABILITY_ALTER_TRIGGERS, "a trigger is replaced by dropping it first, so a statement the server refuses leaves it dropped; its definer becomes the login that makes it again"),
 	engine.None(dbselectv1.Capability_CAPABILITY_DISABLE_TRIGGERS, "a trigger cannot be disabled, only dropped"),
 	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_ALTER_SEQUENCES, "MySQL has no sequences"),
+	engine.Full(dbselectv1.Capability_CAPABILITY_ROUTINES, "for a login that may read it: its definer, or one with SHOW_ROUTINE"),
+	engine.Full(dbselectv1.Capability_CAPABILITY_RUN_ROUTINES, ""),
+	engine.Partial(dbselectv1.Capability_CAPABILITY_ALTER_ROUTINES, "the routine is dropped and made again, once a copy has shown the source is taken; its grants are put back where the login may read and give them"),
 }
 
 func (*DB) HoldsTransactions() {}

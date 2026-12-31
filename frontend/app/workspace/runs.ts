@@ -1,7 +1,12 @@
 import { useSyncExternalStore } from "react";
 
-import { ExplainMode, type WritesNeedConfirming } from "~/gen/dbselect/v1/dbselect_service_pb";
+import {
+  type ExecuteQueryResponse,
+  ExplainMode,
+  type WritesNeedConfirming,
+} from "~/gen/dbselect/v1/dbselect_service_pb";
 import type { Plan, QueryError, ResultColumn } from "~/gen/dbselect/v1/result_pb";
+import type { ArgumentValue, RoutineOutput } from "~/gen/dbselect/v1/routine_pb";
 import type { RunTarget } from "~/editor/sql-editor";
 import { client, errorMessage, parametersNeeded, writesToConfirm } from "~/lib/api";
 import { utf16Index } from "~/lib/text";
@@ -80,6 +85,17 @@ export interface QueryRun {
   asks?: WritesNeedConfirming;
   /** needs are the names of the parameters a run was refused for: nothing ran, as above. */
   needs?: { missing: string[]; unreadable: string[] };
+  /** messages are the lines a routine printed, and outputs the values it handed back. */
+  messages?: string[];
+  outputs?: RoutineOutput[];
+}
+
+/** RoutineCall is a call of a routine: sql is how the tab writes it, and values are what is sent. */
+interface RoutineCall {
+  schema: string;
+  id: string;
+  values: ArgumentValue[];
+  sql: string;
 }
 
 const noParameters: Parameters = new Map();
@@ -146,22 +162,64 @@ class RunStore {
       asWritten = false,
     }: RunOptions = {},
   ): Promise<QueryRun> {
-    const before = this.runs.get(tabId);
-    const queryId = crypto.randomUUID();
-    let run: QueryRun = {
-      tabId,
-      queryId,
-      sql,
+    const run = {
+      ...started(tabId, sql),
       offset,
       cursor,
       countAll,
       explain,
       parameters,
       asWritten,
-      status: "running",
-      statements: [],
-      startedAt: Date.now(),
     };
+    // The tab's id names its console, which holds what one run leaves open for the next.
+    const request = {
+      connectionId,
+      consoleId: tabId,
+      queryId: run.queryId,
+      sql,
+      explain,
+      cursor,
+      countAll,
+      writesConfirmed,
+      parameters: asWritten ? [] : requested(parameters),
+      asWritten,
+    };
+    return this.follow(connectionId, run, () => client.executeQuery(request));
+  }
+
+  /** startRoutine calls a routine in place of the tab's last run. Its result sets are those of one statement. */
+  async startRoutine(
+    tabId: string,
+    connectionId: string,
+    { sql, ...call }: RoutineCall,
+    writesConfirmed: boolean,
+  ): Promise<QueryRun> {
+    const run: QueryRun = { ...started(tabId, sql), messages: [], outputs: [] };
+    const request = { connectionId, queryId: run.queryId, writesConfirmed, ...call };
+    return this.follow(connectionId, run, async function* (update) {
+      let messages: string[] = [];
+      for await (const { event } of client.runRoutine(request)) {
+        if (event.case === "message") {
+          messages = [...messages, event.value];
+          update({ messages });
+        } else if (event.case === "outputs") {
+          update({ outputs: event.value.outputs });
+        } else if (event.case === "run") {
+          yield event.value;
+        }
+      }
+    });
+  }
+
+  /** follow keeps run as the tab's, as the events of it say. */
+  private async follow(
+    connectionId: string,
+    begun: QueryRun,
+    events: (update: (patch: Partial<QueryRun>) => void) => AsyncIterable<ExecuteQueryResponse>,
+  ): Promise<QueryRun> {
+    const { tabId, queryId } = begun;
+    const before = this.runs.get(tabId);
+    let run = begun;
     this.set(run, true);
     const update = (patch: Partial<QueryRun>, immediate = false) => {
       run = { ...run, ...patch };
@@ -186,20 +244,7 @@ class RunStore {
       }
     };
     try {
-      // The tab's id names its console, which holds what one run leaves open for the next.
-      const request = {
-        connectionId,
-        consoleId: tabId,
-        queryId,
-        sql,
-        explain,
-        cursor,
-        countAll,
-        writesConfirmed,
-        parameters: asWritten ? [] : requested(parameters),
-        asWritten,
-      };
-      for await (const event of client.executeQuery(request)) {
+      for await (const event of events(update)) {
         switch (event.event.case) {
           case "started": {
             const s = event.event.value;
@@ -363,6 +408,22 @@ class RunStore {
       // The query may have finished in the meantime.
     }
   }
+}
+
+function started(tabId: string, sql: string): QueryRun {
+  return {
+    tabId,
+    queryId: crypto.randomUUID(),
+    sql,
+    offset: 0,
+    countAll: false,
+    explain: ExplainMode.UNSPECIFIED,
+    parameters: noParameters,
+    asWritten: false,
+    status: "running",
+    statements: [],
+    startedAt: Date.now(),
+  };
 }
 
 export const runs = new RunStore();

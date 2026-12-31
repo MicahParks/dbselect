@@ -154,6 +154,9 @@ func support(e dbselectv1.Engine) []engine.Support {
 		engine.NotApplicable(dbselectv1.Capability_CAPABILITY_ALTER_TRIGGERS, "an index has no triggers: an ingest pipeline runs before a document is written"),
 		engine.NotApplicable(dbselectv1.Capability_CAPABILITY_DISABLE_TRIGGERS, "an index has no triggers"),
 		engine.NotApplicable(dbselectv1.Capability_CAPABILITY_ALTER_SEQUENCES, "an index has no sequences"),
+		engine.NotApplicable(dbselectv1.Capability_CAPABILITY_ROUTINES, "a stored script belongs to the cluster, not to an index"),
+		engine.NotApplicable(dbselectv1.Capability_CAPABILITY_RUN_ROUTINES, "a stored script belongs to the cluster, not to an index"),
+		engine.NotApplicable(dbselectv1.Capability_CAPABILITY_ALTER_ROUTINES, "a stored script belongs to the cluster, not to an index"),
 	}
 }
 

@@ -179,7 +179,7 @@ func planError(db engine.DB, err error) *connect.Error {
 	if errors.Is(err, engine.ErrUnsupported) {
 		return connect.NewError(connect.CodeUnimplemented, err.Error())
 	}
-	if errors.Is(err, engine.ErrRelationNotFound) || errors.Is(err, engine.ErrSequenceNotFound) || errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) || db.Describe(err) != nil {
+	if errors.Is(err, engine.ErrRelationNotFound) || errors.Is(err, engine.ErrSequenceNotFound) || errors.Is(err, engine.ErrRoutineNotFound) || errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) || db.Describe(err) != nil {
 		return rpcError(db, err)
 	}
 	return connect.NewError(connect.CodeInvalidArgument, err.Error())

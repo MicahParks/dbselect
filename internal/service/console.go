@@ -26,11 +26,7 @@ func (s *Service) ExecuteQuery(ctx context.Context, req *dbselectv1.ExecuteQuery
 			return err
 		}
 	}
-	maxRows := int(req.GetMaxRows())
-	if limit := s.store.Config().MaxQueryRows; maxRows <= 0 || maxRows > limit {
-		maxRows = limit
-	}
-	p := engine.ExecParams{QueryID: req.GetQueryId(), SQL: req.GetSql(), MaxRows: maxRows, Explain: req.GetExplain(), Plans: true, CountAll: req.GetCountAll()}
+	p := engine.ExecParams{QueryID: req.GetQueryId(), SQL: req.GetSql(), MaxRows: s.maxRows(req.GetMaxRows()), Explain: req.GetExplain(), Plans: true, CountAll: req.GetCountAll()}
 	if err := withParameters(&p, conn.DB, req.GetParameters(), req.GetAsWritten()); err != nil {
 		return err
 	}
@@ -48,6 +44,15 @@ func (s *Service) ExecuteQuery(ctx context.Context, req *dbselectv1.ExecuteQuery
 		return rpcError(conn.DB, err)
 	}
 	return nil
+}
+
+// maxRows is how many rows of a result set a run returns: what was asked, up to the setting.
+func (s *Service) maxRows(asked uint32) int {
+	limit := s.store.Config().MaxQueryRows
+	if n := int(asked); n > 0 && n < limit {
+		return n
+	}
+	return limit
 }
 
 // asksNoWhere reports a run whose UPDATE or DELETE with no WHERE waits for the customer's word: every one the window

@@ -14,7 +14,7 @@ import {
 } from "@codemirror/lang-sql";
 import { indentOnInput } from "@codemirror/language";
 import { searchKeymap } from "@codemirror/search";
-import { Compartment, type Extension } from "@codemirror/state";
+import { Compartment, EditorState, type Extension } from "@codemirror/state";
 import {
   EditorView,
   highlightActiveLine,
@@ -138,6 +138,8 @@ interface SqlEditorProps {
   onHelperStatus?: (status: HelperStatus) => void;
   errorMark?: ErrorMark | null;
   autoFocus?: boolean;
+  /** readOnly is an editor whose text is read, selected, and copied, and not typed over. */
+  readOnly?: boolean;
 }
 
 export function SqlEditor({
@@ -157,6 +159,7 @@ export function SqlEditor({
   onHelperStatus,
   errorMark,
   autoFocus,
+  readOnly = false,
 }: SqlEditorProps) {
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
@@ -179,6 +182,7 @@ export function SqlEditor({
       autocompletion(),
       highlightActiveLine(),
       sqlHighlighting,
+      EditorState.readOnly.of(readOnly),
       language.current.of(languageOf(dialect, schema, otherSchemas, catalog, keyspace, help)),
       keymap.of([
         { key: "Mod-Enter", run: () => (callbacks.current.onRun(false), true) },

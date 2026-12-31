@@ -98,6 +98,12 @@ enum Capability {
   CAPABILITY_DATA_COMPARE = 32;
   // A schema's documentation as one HTML or Markdown file.
   CAPABILITY_SCHEMA_DOCUMENT = 33;
+  // Reading the source of functions, procedures, and packages.
+  CAPABILITY_ROUTINES = 36;
+  // Running a routine from its arguments' values.
+  CAPABILITY_RUN_ROUTINES = 37;
+  // Changing a routine's source.
+  CAPABILITY_ALTER_ROUTINES = 38;
   // Asking for the values of a query's :name placeholders and binding them as the engine's own parameters.
   CAPABILITY_QUERY_PARAMETERS = 35;
   // A report of the indexes no query reads, the duplicate ones, the foreign keys with none, and the slowest queries.

@@ -220,7 +220,7 @@ func (d *DB) Catalog(ctx context.Context, includeSystem bool) ([]*dbselectv1.Sch
 			if objectType == "PROCEDURE" {
 				kind = dbselectv1.RoutineKind_ROUTINE_KIND_PROCEDURE
 			}
-			routines = append(routines, owned[*dbselectv1.Routine]{schemaName, plsql(name, kind)})
+			routines = append(routines, owned[*dbselectv1.Routine]{schemaName, plsql(name, name, kind)})
 			return nil
 		})
 		if err != nil {
@@ -253,7 +253,7 @@ func (d *DB) Catalog(ctx context.Context, includeSystem bool) ([]*dbselectv1.Sch
 			if err := rows.Scan(&key.schema, &key.pkg, &key.name, &key.subprogram); err != nil {
 				return err
 			}
-			packageRoutines = append(packageRoutines, packaged{key, plsql(key.name, dbselectv1.RoutineKind_ROUTINE_KIND_PROCEDURE)})
+			packageRoutines = append(packageRoutines, packaged{key, plsql(packagedID(key.pkg, key.name, key.subprogram), key.name, dbselectv1.RoutineKind_ROUTINE_KIND_PROCEDURE)})
 			return nil
 		})
 		if err != nil {
@@ -342,8 +342,9 @@ func (d *DB) Catalog(ctx context.Context, includeSystem bool) ([]*dbselectv1.Sch
 }
 
 // plsql is a routine of kind, a packaged one a procedure until a return argument shows it is a function.
-func plsql(name string, kind dbselectv1.RoutineKind) *dbselectv1.Routine {
+func plsql(id, name string, kind dbselectv1.RoutineKind) *dbselectv1.Routine {
 	return dbselectv1.Routine_builder{
+		Id:       proto.String(id),
 		Name:     proto.String(name),
 		Kind:     kind.Enum(),
 		Language: proto.String("PL/SQL"),

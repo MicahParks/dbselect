@@ -32,6 +32,7 @@ import { Capability } from "~/gen/dbselect/v1/connection_pb";
 import { ExplainMode, Misplacement } from "~/gen/dbselect/v1/dbselect_service_pb";
 import { can, engineName, speaksSql } from "~/lib/engine";
 import { own } from "~/lib/events";
+import { useLasting } from "~/lib/lasting";
 import { useMedia } from "~/lib/media";
 import { usePersistedNumber } from "~/lib/persist";
 import { identity } from "~/lib/session";
@@ -74,7 +75,6 @@ import { TransactionControls, type Refusal } from "~/workspace/transaction";
 import type { Route } from "./+types/query";
 
 const BESIDE = "(height < 30rem) and (width >= 40rem)";
-const SAID_AFTER = 150;
 
 export default function QueryTab({ params }: Route.ComponentProps) {
   const { connection, store } = useWorkspace();
@@ -84,19 +84,6 @@ export default function QueryTab({ params }: Route.ComponentProps) {
     return <Navigate to={`/c/${connection.id}`} replace />;
   }
   return <QueryView key={tab.id} tab={tab} />;
-}
-
-function useLasting(on: boolean, ms: number): boolean {
-  const [lasting, setLasting] = useState(false);
-  useEffect(() => {
-    if (!on) {
-      setLasting(false);
-      return;
-    }
-    const timer = window.setTimeout(() => setLasting(true), ms);
-    return () => window.clearTimeout(timer);
-  }, [on, ms]);
-  return on && lasting;
 }
 
 function QueryView({ tab }: { tab: QueryTabModel }) {
@@ -113,7 +100,7 @@ function QueryView({ tab }: { tab: QueryTabModel }) {
   const editor = useRef<SqlEditorHandle>(null);
   const run = useRun(tab.id);
   const running = run?.status === "running";
-  const waiting = useLasting(running, SAID_AFTER);
+  const waiting = useLasting(running);
   const [found] = useState(running ? undefined : run?.queryId);
   const [settled, setSettled] = useState<QueryRun>();
   if (run && !running && settled !== run) {

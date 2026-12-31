@@ -1,21 +1,23 @@
 import { faEye } from "@fortawesome/sharp-solid-svg-icons/faEye";
 import { faFileCode } from "@fortawesome/sharp-solid-svg-icons/faFileCode";
+import { faFunction } from "@fortawesome/sharp-solid-svg-icons/faFunction";
 import { faPlug } from "@fortawesome/sharp-solid-svg-icons/faPlug";
 import { faTable } from "@fortawesome/sharp-solid-svg-icons/faTable";
 import { useNavigate } from "react-router";
 
 import { type Command, useCommands } from "~/components/palette";
 import { RelationKind, type Schema } from "~/gen/dbselect/v1/catalog_pb";
-import type { Connection } from "~/gen/dbselect/v1/connection_pb";
+import { Capability, type Connection } from "~/gen/dbselect/v1/connection_pb";
+import { can } from "~/lib/engine";
 import { label, rememberConnection } from "~/lib/session";
 import { chartIconOf, dashboardIcon, useConnectionCharts } from "./chart-list";
 import { useWorkspace } from "./context";
 import { useOfferedQueries } from "./query-list";
-import { chartHref, dashboardHref, queryHref, tabHref } from "./store";
+import { chartHref, dashboardHref, queryHref, routineHref, tabHref } from "./store";
 
 /**
  * useOpenCommands offers in the palette, by name, what the workspace opens: the other open connections, then this
- * connection's saved queries, dashboards, charts, and tables.
+ * connection's saved queries, dashboards, charts, tables, and functions.
  */
 export function useOpenCommands(connections: Connection[], schemas: Schema[] | undefined) {
   const { connection, store } = useWorkspace();
@@ -79,6 +81,22 @@ export function useOpenCommands(connections: Connection[], schemas: Schema[] | u
         keywords: rel.comment,
         run: () => void navigate(tabHref(connection.id, store.openTable(schema.name, rel.name))),
       })),
+    ),
+    ...(can(connection, Capability.ROUTINES) ? (schemas ?? []) : []).flatMap((schema) =>
+      [
+        ...schema.routines.map((r) => ({ name: r.name, id: r.id, detail: `(${r.arguments})` })),
+        ...schema.packages.map((p) => ({ name: p.name, id: p.name, detail: "package" })),
+      ]
+        .filter((r) => r.id !== "")
+        .map((r) => ({
+          id: `ws:routine:${schema.name}.${r.id}`,
+          group: "Functions",
+          label: `${schema.name}.${r.name}`,
+          detail: r.detail,
+          icon: faFunction,
+          keywords: "function procedure routine source",
+          run: () => void navigate(routineHref(connection.id, schema.name, r.id)),
+        })),
     ),
   ]);
 }

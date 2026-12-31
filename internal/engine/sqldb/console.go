@@ -36,6 +36,17 @@ func (r *Runner) PlainConsole(ctx context.Context) (engine.Console, error) {
 }
 
 func (r *Runner) console(ctx context.Context, ready func(context.Context, *sql.Conn) error) (engine.Console, error) {
+	c, err := r.dial(ctx, ready)
+	if err != nil {
+		return nil, err
+	}
+	if r.kit.NoTransactions {
+		return untransacted{c}, nil
+	}
+	return c, nil
+}
+
+func (r *Runner) dial(ctx context.Context, ready func(context.Context, *sql.Conn) error) (*console, error) {
 	db := sql.OpenDB(r.connector)
 	db.SetMaxOpenConns(1)
 	conn, err := db.Conn(ctx)
@@ -48,11 +59,17 @@ func (r *Runner) console(ctx context.Context, ready func(context.Context, *sql.C
 		_ = db.Close()
 		return nil, err
 	}
-	c := &console{r: r, db: db, conn: conn, tx: dbselectv1.TransactionState_TRANSACTION_STATE_NONE}
-	if r.kit.NoTransactions {
-		return untransacted{c}, nil
+	return &console{r: r, db: db, conn: conn, tx: dbselectv1.TransactionState_TRANSACTION_STATE_NONE}, nil
+}
+
+// Alone runs fn on a connection of its own, outside the pool, and closes it.
+func (r *Runner) Alone(ctx context.Context, fn func(conn *sql.Conn) error) error {
+	c, err := r.dial(ctx, nil)
+	if err != nil {
+		return err
 	}
-	return c, nil
+	defer c.Close()
+	return fn(c.conn)
 }
 
 // untransacted is the console of a database that holds no transaction: it has no Commit or Rollback.

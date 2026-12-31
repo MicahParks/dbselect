@@ -50,7 +50,8 @@ SELECT n.nspname, p.proname, p.prokind::text,
        pg_catalog.pg_get_function_identity_arguments(p.oid),
        COALESCE(pg_catalog.pg_get_function_result(p.oid), ''),
        l.lanname,
-       COALESCE(pg_catalog.obj_description(p.oid, 'pg_proc'), '')
+       COALESCE(pg_catalog.obj_description(p.oid, 'pg_proc'), ''),
+       ` + routineIDSQL + `
 FROM pg_catalog.pg_proc p
 JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
 JOIN pg_catalog.pg_language l ON l.oid = p.prolang
@@ -152,9 +153,12 @@ func (d *DB) Catalog(ctx context.Context, includeSystem bool) ([]*dbselectv1.Sch
 	}
 
 	err = d.each(ctx, routinesSQL, includeSystem, func(row pgx.CollectableRow) error {
-		var schema, name, prokind, args, result, language, comment string
-		if err := row.Scan(&schema, &name, &prokind, &args, &result, &language, &comment); err != nil {
+		var schema, name, prokind, args, result, language, comment, id string
+		if err := row.Scan(&schema, &name, &prokind, &args, &result, &language, &comment, &id); err != nil {
 			return err
+		}
+		if d.cockroach {
+			id = ""
 		}
 		if s, ok := byName[schema]; ok {
 			s.SetRoutines(append(s.GetRoutines(), dbselectv1.Routine_builder{
@@ -164,6 +168,7 @@ func (d *DB) Catalog(ctx context.Context, includeSystem bool) ([]*dbselectv1.Sch
 				ReturnType: proto.String(result),
 				Language:   proto.String(language),
 				Comment:    proto.String(comment),
+				Id:         proto.String(id),
 			}.Build()))
 		}
 		return nil

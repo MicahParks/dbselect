@@ -20,6 +20,7 @@ export default [
     route("q/:tabId", "routes/query.tsx"),
     route("t/:schema/:name", "routes/table.tsx"),
     route("s/:schema/:name", "routes/sequence.tsx"),
+    route("r/:schema/:routine", "routes/routine.tsx"),
     route("activity", "routes/activity.tsx"),
     route("index-report", "routes/index-report.tsx"),
     route("er/:schema", "routes/diagram.tsx"),

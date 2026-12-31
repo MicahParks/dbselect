@@ -131,10 +131,14 @@ function ConfirmWrites({
       )}
       <div className="confirm-body">
         <p>
-          <span className="chip chip-name mark-chip" {...mark}>
-            {label(connection)}
-          </span>{" "}
-          {ask?.danger ? null : "confirms writes. "}
+          {(connection.confirmWrites || ask?.danger) && (
+            <>
+              <span className="chip chip-name mark-chip" {...mark}>
+                {label(connection)}
+              </span>{" "}
+              {ask?.danger ? null : "confirms writes. "}
+            </>
+          )}
           {ask?.lead}
         </p>
         {ask?.warning}

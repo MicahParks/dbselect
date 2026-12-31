@@ -142,6 +142,9 @@ var support = []engine.Support{
 	engine.Partial(dbselectv1.Capability_CAPABILITY_ALTER_TRIGGERS, "a trigger is replaced by dropping it first, and one that does not compile is dropped, so a statement Oracle refuses leaves it dropped"),
 	engine.Full(dbselectv1.Capability_CAPABILITY_DISABLE_TRIGGERS, ""),
 	engine.Full(dbselectv1.Capability_CAPABILITY_ALTER_SEQUENCES, "Restart with from Oracle 18c on"),
+	engine.Full(dbselectv1.Capability_CAPABILITY_ROUTINES, "packages and their bodies too; a wrapped one shows no source"),
+	engine.Partial(dbselectv1.Capability_CAPABILITY_RUN_ROUTINES, "records, collections, and objects take no value, and show none; a read-only connection runs no routine, since one can turn the session's READ_ONLY off"),
+	engine.Full(dbselectv1.Capability_CAPABILITY_ALTER_ROUTINES, "one that does not compile is saved, as Oracle keeps it, with its errors shown"),
 }
 
 func (*DB) HoldsTransactions() {}

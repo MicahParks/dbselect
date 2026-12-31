@@ -135,6 +135,11 @@ func (d *DB) Catalog(ctx context.Context, includeSystem bool) ([]*dbselectv1.Sch
 		if routineType == "PROCEDURE" {
 			kind = dbselectv1.RoutineKind_ROUTINE_KIND_PROCEDURE
 		}
+		// MariaDB lists its packages beside its routines.
+		var id string
+		if routineType == "PROCEDURE" || routineType == "FUNCTION" {
+			id = routineID(routineType, name)
+		}
 		schema.SetRoutines(append(schema.GetRoutines(), dbselectv1.Routine_builder{
 			Name:       proto.String(name),
 			Kind:       kind.Enum(),
@@ -142,6 +147,7 @@ func (d *DB) Catalog(ctx context.Context, includeSystem bool) ([]*dbselectv1.Sch
 			ReturnType: proto.String(returns),
 			Language:   proto.String("SQL"),
 			Comment:    proto.String(comment),
+			Id:         proto.String(id),
 		}.Build()))
 		return nil
 	})
