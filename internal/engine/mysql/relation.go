@@ -33,7 +33,7 @@ ORDER BY ORDINAL_POSITION`
 	constraintsSQL = `
 SELECT tc.CONSTRAINT_NAME, tc.CONSTRAINT_TYPE, COALESCE(kcu.COLUMN_NAME, ''),
        COALESCE(kcu.REFERENCED_TABLE_SCHEMA, ''), COALESCE(kcu.REFERENCED_TABLE_NAME, ''), COALESCE(kcu.REFERENCED_COLUMN_NAME, ''),
-       COALESCE(rc.DELETE_RULE, ''), COALESCE(cc.CHECK_CLAUSE, '')
+       COALESCE(rc.DELETE_RULE, ''), COALESCE(rc.UPDATE_RULE, ''), COALESCE(cc.CHECK_CLAUSE, '')
 FROM information_schema.TABLE_CONSTRAINTS tc
 LEFT JOIN information_schema.KEY_COLUMN_USAGE kcu
        ON kcu.CONSTRAINT_SCHEMA = tc.CONSTRAINT_SCHEMA AND kcu.CONSTRAINT_NAME = tc.CONSTRAINT_NAME
@@ -151,25 +151,29 @@ func (d *DB) Relation(ctx context.Context, schema, name string) (*dbselectv1.Rel
 		checkTable = mariaDBCheckTable
 	}
 	var constraint *dbselectv1.Constraint
-	onDelete := ""
+	onDelete, onUpdate := "", ""
 	finish := func() {
 		if constraint != nil {
 			switch constraint.GetKind() {
 			case dbselectv1.ConstraintKind_CONSTRAINT_KIND_FOREIGN_KEY:
 				constraint.SetOnDelete(onDelete)
+				constraint.SetOnUpdate(onUpdate)
 			case dbselectv1.ConstraintKind_CONSTRAINT_KIND_CHECK:
 				constraint.SetCheck(constraint.GetDefinition())
 			}
 			if onDelete == "NO ACTION" || onDelete == "RESTRICT" {
 				onDelete = ""
 			}
-			constraint.SetDefinition(dialect.Constraint(constraint, onDelete))
+			if onUpdate == "RESTRICT" {
+				onUpdate = ""
+			}
+			constraint.SetDefinition(dialect.Constraint(constraint, onDelete) + engine.OnUpdate(onUpdate))
 			r.SetConstraints(append(r.GetConstraints(), constraint))
 		}
 	}
 	err = d.each(ctx, fmt.Sprintf(constraintsSQL, checkTable), target, func(rows *sql.Rows) error {
-		var constraintName, constraintType, columnName, refSchema, refTable, refColumn, deleteRule, check string
-		if err := rows.Scan(&constraintName, &constraintType, &columnName, &refSchema, &refTable, &refColumn, &deleteRule, &check); err != nil {
+		var constraintName, constraintType, columnName, refSchema, refTable, refColumn, deleteRule, updateRule, check string
+		if err := rows.Scan(&constraintName, &constraintType, &columnName, &refSchema, &refTable, &refColumn, &deleteRule, &updateRule, &check); err != nil {
 			return err
 		}
 		if constraint == nil || constraint.GetName() != constraintName {
@@ -181,7 +185,7 @@ func (d *DB) Relation(ctx context.Context, schema, name string) (*dbselectv1.Rel
 				ReferencedTable:  proto.String(refTable),
 				Definition:       proto.String(check),
 			}.Build()
-			onDelete = deleteRule
+			onDelete, onUpdate = deleteRule, updateRule
 		}
 		if columnName != "" {
 			constraint.SetColumns(append(constraint.GetColumns(), columnName))

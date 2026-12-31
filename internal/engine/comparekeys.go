@@ -26,11 +26,22 @@ var constraintIDs = map[dbselectv1.ConstraintKind]string{
 }
 
 func constraintID(c *dbselectv1.Constraint) string {
-	return constraintIDs[c.GetKind()] + ":" + c.GetName()
+	return constraintIDs[c.GetKind()] + ":" + constraintLabel(c)
 }
 
 func constraintPart(c *dbselectv1.Constraint) string {
-	return constraintWords[c.GetKind()] + " " + c.GetName()
+	return constraintWords[c.GetKind()] + " " + constraintLabel(c)
+}
+
+// constraintLabel is a constraint's name, or what it is on where a file gives it none.
+func constraintLabel(c *dbselectv1.Constraint) string {
+	switch {
+	case c.GetName() != "":
+		return c.GetName()
+	case len(c.GetColumns()) > 0:
+		return "on " + strings.Join(c.GetColumns(), ", ")
+	}
+	return checkOf(c)
 }
 
 // checkOf is a check's condition: its own where the engine reads it, else its definition's.
@@ -53,8 +64,16 @@ func onDeleteOf(c *dbselectv1.Constraint) string {
 	return "NO ACTION"
 }
 
+// onUpdateOf is a foreign key's action on update, NO ACTION where it names none.
+func onUpdateOf(c *dbselectv1.Constraint) string {
+	if action := strings.ToUpper(collapse(c.GetOnUpdate())); action != "" {
+		return action
+	}
+	return "NO ACTION"
+}
+
 // constraintKey is what a constraint is, by which a compare matches it: its kind, its columns, a foreign key's
-// table, columns, and action, and a check's condition.
+// table, columns, and actions, and a check's condition.
 func (k *comparer) constraintKey(c *dbselectv1.Constraint, source bool) string {
 	key := c.GetKind().String() + "\x00" + strings.Join(c.GetColumns(), "\x00")
 	switch c.GetKind() {
@@ -67,7 +86,7 @@ func (k *comparer) constraintKey(c *dbselectv1.Constraint, source bool) string {
 		if referenced == schema {
 			referenced = ""
 		}
-		key += "\x00" + referenced + "\x00" + c.GetReferencedTable() + "\x00" + strings.Join(c.GetReferencedColumns(), "\x00") + "\x00" + onDeleteOf(c)
+		key += "\x00" + referenced + "\x00" + c.GetReferencedTable() + "\x00" + strings.Join(c.GetReferencedColumns(), "\x00") + "\x00" + onDeleteOf(c) + "\x00" + onUpdateOf(c)
 	case dbselectv1.ConstraintKind_CONSTRAINT_KIND_CHECK:
 		key += "\x00" + k.read(checkOf(c), source)
 	case dbselectv1.ConstraintKind_CONSTRAINT_KIND_EXCLUSION:
@@ -96,6 +115,9 @@ func (k *comparer) constraintSpec(c *dbselectv1.Constraint, name string) *dbsele
 		spec.SetReferencedTable(c.GetReferencedTable())
 		spec.SetReferencedColumns(c.GetReferencedColumns())
 		spec.SetOnDelete(action)
+		if action := onUpdateOf(c); action != "NO ACTION" {
+			spec.SetOnUpdate(action)
+		}
 	case dbselectv1.ConstraintKind_CONSTRAINT_KIND_CHECK:
 		spec.SetCheck(k.write(checkOf(c)))
 	}

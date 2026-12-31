@@ -310,6 +310,10 @@ const fileKinds = {
       extensions: ["dump", "sql", "bacpac", "archive", "fbk", "dmp", "gz"],
     },
   },
+  dbml: {
+    title: "Choose the DBML file",
+    filter: { name: "DBML files", extensions: ["dbml"] },
+  },
   // A database's own tool, which Windows knows by its extension and the others by nothing.
   tool: {
     title: "Choose the database tool",

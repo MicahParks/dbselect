@@ -103,6 +103,14 @@ type TransactionalDDL interface{ RollsBackDDL() }
 // A foreign key's actions, which are spliced into a statement as they are.
 var onDelete = []string{"", "NO ACTION", "RESTRICT", "CASCADE", "SET NULL", "SET DEFAULT"}
 
+// OnUpdate is a foreign key's clause for its action on update, empty for NO ACTION, which is every engine's default.
+func OnUpdate(action string) string {
+	if action = strings.ToUpper(strings.TrimSpace(action)); action != "" && action != "NO ACTION" {
+		return " ON UPDATE " + action
+	}
+	return ""
+}
+
 // DDL is a statement that changes the schema: it takes no values. Its display ends in one semicolon, a PL/SQL
 // block's END; its own.
 func DDL(sql string) Statement {
@@ -150,6 +158,9 @@ func (d Dialect) ConstraintClause(c *dbselectv1.ConstraintSpec) (string, error) 
 		if !slices.Contains(onDelete, action) {
 			return "", fmt.Errorf("%q is not what a foreign key does on delete", c.GetOnDelete())
 		}
+		if !slices.Contains(onDelete, strings.ToUpper(strings.TrimSpace(c.GetOnUpdate()))) {
+			return "", fmt.Errorf("%q is not what a foreign key does on update", c.GetOnUpdate())
+		}
 	case dbselectv1.ConstraintKind_CONSTRAINT_KIND_CHECK:
 		if strings.TrimSpace(c.GetCheck()) == "" {
 			return "", errors.New("a check needs a condition")
@@ -165,6 +176,9 @@ func (d Dialect) ConstraintClause(c *dbselectv1.ConstraintSpec) (string, error) 
 		ReferencedTable:   new(c.GetReferencedTable()),
 		ReferencedColumns: c.GetReferencedColumns(),
 	}.Build(), action)
+	if c.GetKind() == dbselectv1.ConstraintKind_CONSTRAINT_KIND_FOREIGN_KEY {
+		clause += OnUpdate(c.GetOnUpdate())
+	}
 	if c.GetName() != "" {
 		clause = "CONSTRAINT " + d.Quote(c.GetName()) + " " + clause
 	}

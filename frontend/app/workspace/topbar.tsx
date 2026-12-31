@@ -9,6 +9,8 @@ import { faCodeCompare } from "@fortawesome/sharp-solid-svg-icons/faCodeCompare"
 import { faDiagramProject } from "@fortawesome/sharp-solid-svg-icons/faDiagramProject";
 import { faFileArrowDown } from "@fortawesome/sharp-solid-svg-icons/faFileArrowDown";
 import { faFileArrowUp } from "@fortawesome/sharp-solid-svg-icons/faFileArrowUp";
+import { faFileCode } from "@fortawesome/sharp-solid-svg-icons/faFileCode";
+import { faFileExport } from "@fortawesome/sharp-solid-svg-icons/faFileExport";
 import { faFileLines } from "@fortawesome/sharp-solid-svg-icons/faFileLines";
 import { faHeartPulse } from "@fortawesome/sharp-solid-svg-icons/faHeartPulse";
 import { faLock } from "@fortawesome/sharp-solid-svg-icons/faLock";
@@ -56,11 +58,12 @@ import {
 import { changesLabel } from "~/table/store";
 import { forgetReport } from "~/report/store";
 import { forgetStores } from "~/table/stores";
+import { DbmlDialog } from "~/tools/dbml-dialog";
 import { DocumentDialog } from "~/tools/document-dialog";
 import { DumpDialog } from "~/tools/dump-dialog";
 import { ExportDialog } from "~/tools/export-dialog";
 import type { Table } from "~/tools/model";
-import { openDocument, openDump, openRestore, useToolDialog } from "~/tools/open";
+import { openDbml, openDocument, openDump, openRestore, useToolDialog } from "~/tools/open";
 import { RestoreDialog } from "~/tools/restore-dialog";
 import { AILoginDialog } from "./ai-login-dialog";
 import { openCount, useTransactions } from "./consoles";
@@ -162,6 +165,12 @@ export function TopBar({
         view,
       }),
     );
+  // The compare's pane asks for the file, so its answer opens in the tab it is for.
+  const compareFile = () =>
+    void navigate(
+      compareHref(connection.id, { source: "", sourceSchema: "", targetSchema: diagramSchema }),
+      { state: { file: "dbml" } },
+    );
   const compareWhy = lacks(connection, Capability.SCHEMA_COMPARE);
   const dataWhy = lacks(connection, Capability.DATA_COMPARE);
   const documents = can(connection, Capability.SCHEMA_DOCUMENT);
@@ -241,8 +250,30 @@ export function TopBar({
           },
         ]
       : []),
+    ...(diagrams && diagramSchema !== ""
+      ? [
+          {
+            id: "ws:dbml",
+            group: "This connection",
+            label: "Export as DBML…",
+            detail: diagramSchema,
+            icon: faFileExport,
+            keywords: "dbdiagram schema copy save",
+            run: () => openDbml(diagramSchema),
+          },
+        ]
+      : []),
     ...(compareWhy === ""
       ? [
+          {
+            id: "ws:compare-dbml",
+            group: "This connection",
+            label: "Compare with a DBML file…",
+            detail: diagramSchema,
+            icon: faFileCode,
+            keywords: "dbdiagram import read create tables from file",
+            run: compareFile,
+          },
           {
             id: "ws:compare",
             group: "This connection",
@@ -366,6 +397,8 @@ export function TopBar({
             openIndexReport();
           } else if (value === "document") {
             documentSchema();
+          } else if (value === "dbml") {
+            openDbml(diagramSchema);
           } else if (value === "compare") {
             openCompare();
           } else if (value === "compare-data") {
@@ -492,6 +525,12 @@ export function TopBar({
           <FontAwesomeIcon slot="icon" icon={faTableRows} fixedWidth />
           <Reasoned why={dataWhy}>Compare data…</Reasoned>
         </wa-dropdown-item>
+        {diagrams && (
+          <wa-dropdown-item value="dbml" disabled={diagramSchema === ""}>
+            <FontAwesomeIcon slot="icon" icon={faFileExport} fixedWidth />
+            Export as DBML…
+          </wa-dropdown-item>
+        )}
         {documents && (
           <wa-dropdown-item value="document" disabled={diagramSchema === ""}>
             <FontAwesomeIcon slot="icon" icon={faFileLines} fixedWidth />
@@ -580,6 +619,11 @@ export function TopBar({
         open={tool.asked?.kind === "document"}
         round={tool.round}
         documented={tool.asked?.kind === "document" ? tool.asked.documented : undefined}
+      />
+      <DbmlDialog
+        open={tool.asked?.kind === "dbml"}
+        round={tool.round}
+        schema={tool.asked?.kind === "dbml" ? tool.asked.schema : undefined}
       />
       <ExportDialog
         open={tool.asked?.kind === "export"}

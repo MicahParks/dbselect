@@ -13,7 +13,8 @@ type Asked =
   | { kind: "dump"; tables: Table[] }
   | { kind: "restore" }
   | { kind: "export"; statement: Statement }
-  | { kind: "document"; documented: Documented };
+  | { kind: "document"; documented: Documented }
+  | { kind: "dbml"; schema: string };
 
 export type DialogKind = Asked["kind"];
 
@@ -52,6 +53,11 @@ export function openExport(statement: Statement) {
 /** openDocument opens the workspace's Document schema dialog on the schemas and tables named. */
 export function openDocument(documented: Documented) {
   set({ kind: "document", documented });
+}
+
+/** openDbml opens the workspace's Export as DBML dialog on a schema. */
+export function openDbml(schema: string) {
+  set({ kind: "dbml", schema });
 }
 
 /** closeToolDialog closes whichever dialog is open, or the one of a kind alone: a dialog closing closes only itself. */

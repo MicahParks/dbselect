@@ -46,15 +46,22 @@ const readers = 4
 // ReadSchema reads schema's tables, views, and sequences, readers at a time. One that goes before it is read is
 // left out.
 func ReadSchema(ctx context.Context, db DB, schema string) (*SchemaSnapshot, error) {
+	_, snapshot, err := ReadWhole(ctx, db, schema)
+	return snapshot, err
+}
+
+// ReadWhole is a schema as the catalog lists it, and all that ReadSchema reads of it.
+func ReadWhole(ctx context.Context, db DB, schema string) (*dbselectv1.Schema, *SchemaSnapshot, error) {
 	schemas, err := db.Catalog(ctx, false)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	i := slices.IndexFunc(schemas, func(s *dbselectv1.Schema) bool { return s.GetName() == schema })
 	if i < 0 {
-		return nil, fmt.Errorf("%w: %s", ErrSchemaNotFound, schema)
+		return nil, nil, fmt.Errorf("%w: %s", ErrSchemaNotFound, schema)
 	}
-	return ReadListed(ctx, db, schemas[i], func(_ string, err error) error { return err })
+	snapshot, err := ReadListed(ctx, db, schemas[i], func(_ string, err error) error { return err })
+	return schemas[i], snapshot, err
 }
 
 // ReadListed reads the tables, views, and sequences a catalog lists for a schema, as ReadSchema does. each is told
@@ -176,7 +183,7 @@ func schemaPhase(c *dbselectv1.SchemaChange) int {
 		return phaseViews
 	case dbselectv1.SchemaChange_DropView_case:
 		return phaseDropViews
-	case dbselectv1.SchemaChange_CreateSequence_case, dbselectv1.SchemaChange_AlterSequence_case:
+	case dbselectv1.SchemaChange_CreateSequence_case, dbselectv1.SchemaChange_AlterSequence_case, dbselectv1.SchemaChange_CreateEnum_case:
 		return phaseSequences
 	case dbselectv1.SchemaChange_DropSequence_case:
 		return phaseDropSequences

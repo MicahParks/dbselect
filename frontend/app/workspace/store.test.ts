@@ -229,6 +229,7 @@ describe("a compare's place", () => {
         source: string;
         sourceSchema: string;
         targetSchema: string;
+        file?: { format: "dbml"; path: string; schema?: string };
         view?: "data";
         table?: string;
         want: string;
@@ -267,6 +268,20 @@ describe("a compare's place", () => {
         view: "data",
         table: "order lines",
         want: "/c/c1/compare?to=live&view=data&table=order+lines",
+      },
+      "a file": {
+        source: "",
+        sourceSchema: "",
+        targetSchema: "live",
+        file: { format: "dbml", path: "/my files/a&b.dbml" },
+        want: "/c/c1/compare?to=live&dbml=%2Fmy+files%2Fa%26b.dbml",
+      },
+      "a file's tables that name no schema": {
+        source: "",
+        sourceSchema: "",
+        targetSchema: "live",
+        file: { format: "dbml", path: "C:\\a.dbml", schema: "" },
+        want: "/c/c1/compare?to=live&dbml=C%3A%5Ca.dbml&schema=",
       },
     };
     for (const [name, { want, ...comparison }] of Object.entries(tests)) {

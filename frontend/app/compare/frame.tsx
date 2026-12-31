@@ -5,7 +5,9 @@ import { faTableList } from "@fortawesome/sharp-solid-svg-icons/faTableList";
 import { faTableRows } from "@fortawesome/sharp-solid-svg-icons/faTableRows";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useQuery } from "@tanstack/react-query";
+import type WaSelect from "@awesome.me/webawesome-pro/dist/components/select/select.js";
 import { type ReactNode, useEffect, useRef } from "react";
+import { useLocation, useNavigate } from "react-router";
 
 import { EmptyState } from "~/components/feedback";
 import { type Command, useCommands } from "~/components/palette";
@@ -14,6 +16,8 @@ import type { Connection } from "~/gen/dbselect/v1/connection_pb";
 import { catalogQuery } from "~/lib/session";
 import { useWorkspace } from "~/workspace/context";
 import type { CompareView, Comparison } from "~/workspace/store";
+import { useFilePick } from "./file-pick";
+import { type SourceFile, sourceKind, type SourceKind } from "./files";
 import { type Picked, Sides } from "./sides";
 
 /** OFFERED is how many of the source's schemas a compare with none picked offers to start from. */
@@ -24,6 +28,8 @@ const VIEWS: ViewChoice<CompareView>[] = [
   { view: "data", label: "Data", icon: faTableRows },
 ];
 
+const NO_ROWS = "A file holds no rows";
+
 /** Frame is what both views of a compare share: the two schemas, how each is named, and the ways to change them. */
 export interface Frame {
   view: CompareView;
@@ -31,6 +37,8 @@ export interface Frame {
   comparison: Comparison;
   /** source is the source's connection, or nothing once it has closed. */
   source: Connection | undefined;
+  /** file is the source where it is a file and no connection's schema. */
+  file: SourceFile | undefined;
   /** peers are the open connections either side may be in this view. */
   peers: Connection[];
   targetSchemas: string[] | undefined;
@@ -62,6 +70,7 @@ export function CompareFrame({
   busy,
   locked = false,
   stage,
+  fileSchemas,
   children,
 }: {
   frame: Frame;
@@ -72,7 +81,10 @@ export function CompareFrame({
   locked?: boolean;
   /** stage names what the pane shows under its head, where one view goes through several. */
   stage?: string;
-  children: ReactNode;
+  /** fileSchemas are the schemas the source's file names, and the one compared, once it is read. */
+  fileSchemas?: { schemas: string[]; schema: string };
+  /** children are the view, given the way to ask for another file. */
+  children: ReactNode | ((ask: (kind: SourceKind) => void) => ReactNode);
 }) {
   const { connection } = useWorkspace();
   const pane = useRef<HTMLDivElement>(null);
@@ -88,9 +100,36 @@ export function CompareFrame({
       pane.current?.querySelector<HTMLElement>(".compare-scroll")?.focus();
     }
   }, [stage]);
-  const { comparison, source, view, onView, onPick } = frame;
+  const { comparison, source, file, view, onView, onPick } = frame;
+  const sourceSelect = useRef<WaSelect>(null);
+  const files = useFilePick(
+    (kind, path) =>
+      onPick({
+        source: "",
+        sourceSchema: "",
+        target: connection.id,
+        targetSchema: comparison.targetSchema,
+        file: { format: kind.format, path },
+      }),
+    () => sourceSelect.current?.focus(),
+  );
+  // A command that compares with a file opens the tab with the question already asked, once.
+  const navigate = useNavigate();
+  const location = useLocation();
+  const asked = (location.state as { file?: SourceKind["format"] } | null)?.file;
+  const asking = useRef(false);
+  const { ask } = files;
+  useEffect(() => {
+    if (asked === undefined || asking.current) {
+      asking.current = asked !== undefined;
+      return;
+    }
+    asking.current = true;
+    void navigate(`${location.pathname}${location.search}`, { replace: true, state: null });
+    ask(sourceKind(asked));
+  });
   const sourceSchemas = useSourceSchemas(source);
-  const swappable = frame.picked && !frame.same && !locked;
+  const swappable = frame.picked && !frame.same && !locked && (file?.kind.target ?? true);
   const swap = () =>
     source &&
     onPick({
@@ -101,15 +140,19 @@ export function CompareFrame({
     });
 
   useCommands((): Command[] => [
-    {
-      id: "compare:view",
-      group: "This compare",
-      label: view === "data" ? "Compare the structure" : "Compare the data",
-      detail: `${frame.sourceName} → ${frame.targetName}`,
-      icon: view === "data" ? faTableList : faTableRows,
-      keywords: "rows tables columns schema ddl sync view",
-      run: () => onView(view === "data" ? "structure" : "data"),
-    },
+    ...(file
+      ? []
+      : [
+          {
+            id: "compare:view",
+            group: "This compare",
+            label: view === "data" ? "Compare the structure" : "Compare the data",
+            detail: `${frame.sourceName} → ${frame.targetName}`,
+            icon: view === "data" ? faTableList : faTableRows,
+            keywords: "rows tables columns schema ddl sync view",
+            run: () => onView(view === "data" ? "structure" : "data"),
+          },
+        ]),
     ...(swappable
       ? [
           {
@@ -135,13 +178,22 @@ export function CompareFrame({
       <header className="pane-head compare-head">
         <FontAwesomeIcon icon={faCodeCompare} className="pane-icon" />
         <h1 className="pane-title pane-title-fixed">Compare</h1>
-        <ViewSwitch label="What is compared" view={view} views={VIEWS} onChange={onView} />
+        <ViewSwitch
+          label="What is compared"
+          view={view}
+          views={file ? VIEWS.map((v) => (v.view === "data" ? { ...v, why: NO_ROWS } : v)) : VIEWS}
+          onChange={onView}
+        />
         <div className="pane-facts">{facts}</div>
       </header>
       <Sides
         comparison={comparison}
         target={connection}
         source={source}
+        file={file}
+        fileSchemas={fileSchemas}
+        sourceSelect={sourceSelect}
+        onFile={view === "structure" ? files.ask : undefined}
         peers={frame.peers}
         sourceSchemas={sourceSchemas}
         targetSchemas={frame.targetSchemas}
@@ -150,7 +202,8 @@ export function CompareFrame({
         onPick={onPick}
         onSwap={swap}
       />
-      {children}
+      {typeof children === "function" ? children(files.ask) : children}
+      {files.dialog}
     </div>
   );
 }
@@ -165,6 +218,15 @@ export function Unpicked({ frame, children }: { frame: Frame; children: ReactNod
   const { source, onPick } = frame;
   const { targetSchema } = frame.comparison;
   const sourceSchemas = useSourceSchemas(source);
+  if (frame.file) {
+    return (
+      <div className="pane-state">
+        <EmptyState icon={faCodeCompare} title="Pick the target schema">
+          {frame.file.name} is compared with a schema of this connection: pick it above.
+        </EmptyState>
+      </div>
+    );
+  }
   if (source === undefined) {
     return (
       <div className="pane-state">

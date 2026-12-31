@@ -32,6 +32,11 @@ type Comparing struct {
 	SourceOnly, TargetOnly []string
 	// Fold names an object as its unquoted name makes it: Oracle's upper case. Nil keeps the name as written.
 	Fold func(string) string
+	// DBML is what the source has that DBML cannot hold, a kind each: "views: cmp_new_v, cmp_v".
+	DBML []string
+	// Types make cmp_types, a table of the engine's own types, names, defaults, and keys, which the source's file
+	// holds and makes in the target. Made is what else the file makes there, each a difference's id.
+	Types, Made []string
 	// Comments and Sequences are a fixture's comments and sequences, where the engine has them.
 	Comments, Sequences bool
 }
@@ -103,6 +108,7 @@ func CompareSuite(t *testing.T, c Comparing) {
 	if !ok {
 		t.Fatal("the engine compares no schemas")
 	}
+	t.Run("dbml", func(t *testing.T) { DBMLRoundTrip(t, c.Source.(dbmlDB), c.SourceSchema, c.DBML) })
 	compare := func(t *testing.T) []*dbselectv1.SchemaDifference {
 		t.Helper()
 		source, err := engine.ReadSchema(ctx, c.Source, c.SourceSchema)
@@ -161,4 +167,29 @@ func CompareSuite(t *testing.T, c Comparing) {
 	if !slices.Equal(left, byHand) {
 		t.Fatalf("after these:\n%s\nleft %q, want %q\n%s", strings.Join(engine.Displays(stmts), "\n"), left, byHand, differ(second))
 	}
+	// The source's file makes again the table it has with a key, a reference, a check, and an index, and another of
+	// the engine's own types.
+	t.Run("table made from dbml", func(t *testing.T) {
+		fold := c.Fold
+		if fold == nil {
+			fold = func(s string) string { return s }
+		}
+		stmts, err := engine.PlanSchema(ctx, c.Target, c.TargetSchema, []*dbselectv1.SchemaChange{
+			dbselectv1.SchemaChange_builder{DropView: new(fold("cmp_new_v"))}.Build(),
+			dbselectv1.SchemaChange_builder{DropTable: new(fold("cmp_new"))}.Build(),
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := comparer.ApplyDDL(ctx, stmts); err != nil {
+			t.Fatal(err)
+		}
+		Exec(t, c.Source, schemaIn(c.Types, c.SourceSchema)...)
+		text := DBMLRoundTrip(t, c.Source.(dbmlDB), c.SourceSchema, c.DBML)
+		got := ApplyDBML(t, c.Target.(dbmlDB), c.TargetSchema, text)
+		want := append([]string{"table:" + fold("cmp_new"), "table:" + fold("cmp_types")}, c.Made...)
+		if slices.Sort(got); !slices.Equal(got, slices.Sorted(slices.Values(want))) {
+			t.Fatalf("got %q, want %q", got, want)
+		}
+	})
 }

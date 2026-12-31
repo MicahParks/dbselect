@@ -232,3 +232,19 @@
     height: 9rem;
   }
 }
+
+/* What DBML cannot say of a schema: a line a kind, its names under it. */
+.dbml-left {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dbml-names {
+  overflow: auto;
+  max-height: 10rem;
+  margin: 0;
+  padding: 0 var(--wa-space-s) var(--wa-space-2xs);
+  font-size: var(--wa-font-size-xs);
+  overflow-wrap: anywhere;
+}

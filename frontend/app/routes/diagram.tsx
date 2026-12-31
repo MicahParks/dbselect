@@ -7,6 +7,7 @@ import { faCopy } from "@fortawesome/sharp-solid-svg-icons/faCopy";
 import { faDiagramProject } from "@fortawesome/sharp-solid-svg-icons/faDiagramProject";
 import { faDownload } from "@fortawesome/sharp-solid-svg-icons/faDownload";
 import { faExpand } from "@fortawesome/sharp-solid-svg-icons/faExpand";
+import { faFileExport } from "@fortawesome/sharp-solid-svg-icons/faFileExport";
 import { faFileLines } from "@fortawesome/sharp-solid-svg-icons/faFileLines";
 import { faMagnifyingGlass } from "@fortawesome/sharp-solid-svg-icons/faMagnifyingGlass";
 import { faMagnifyingGlassMinus } from "@fortawesome/sharp-solid-svg-icons/faMagnifyingGlassMinus";
@@ -33,7 +34,7 @@ import { useNarrow } from "~/lib/narrow";
 import { useScheme } from "~/lib/scheme";
 import { catalogQuery } from "~/lib/session";
 import { countOf, formatCount } from "~/lib/text";
-import { openDocument } from "~/tools/open";
+import { openDbml, openDocument } from "~/tools/open";
 import { useWorkspace } from "~/workspace/context";
 import { diagramHref, tabHref } from "~/workspace/store";
 
@@ -161,6 +162,22 @@ export default function DiagramTab() {
             keywords: "export",
             run: () => void exportDiagram(exported, "plantuml"),
           },
+          {
+            id: "diagram:dbml",
+            group: "ER diagram",
+            label: "Copy as DBML",
+            icon: faCopy,
+            keywords: "export dbdiagram",
+            run: () => void exportDiagram(exported, "dbml"),
+          },
+          {
+            id: "diagram:dbml-file",
+            group: "ER diagram",
+            label: "Download DBML",
+            icon: faDownload,
+            keywords: "export dbdiagram file save",
+            run: () => void exportDiagram(exported, "dbml-file"),
+          },
           ...(["png", "svg"] as const).map((picture) => ({
             id: `diagram:${picture}`,
             group: "ER diagram",
@@ -172,6 +189,15 @@ export default function DiagramTab() {
           })),
         ]
       : []),
+    {
+      id: "diagram:dbml-schema",
+      group: "ER diagram",
+      label: "Export schema as DBML…",
+      detail: schema,
+      icon: faFileExport,
+      keywords: "export dbdiagram whole save copy",
+      run: () => openDbml(schema),
+    },
     ...(documents
       ? [
           {

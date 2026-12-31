@@ -27,6 +27,8 @@ const (
 	DiagramFormat_DIAGRAM_FORMAT_UNSPECIFIED DiagramFormat = 0
 	DiagramFormat_DIAGRAM_FORMAT_MERMAID     DiagramFormat = 1
 	DiagramFormat_DIAGRAM_FORMAT_PLANTUML    DiagramFormat = 2
+	// DIAGRAM_FORMAT_DBML is dbdiagram.io's language, which holds keys, indexes, defaults, checks, notes, and enums too.
+	DiagramFormat_DIAGRAM_FORMAT_DBML DiagramFormat = 3
 )
 
 // Enum value maps for DiagramFormat.
@@ -35,11 +37,13 @@ var (
 		0: "DIAGRAM_FORMAT_UNSPECIFIED",
 		1: "DIAGRAM_FORMAT_MERMAID",
 		2: "DIAGRAM_FORMAT_PLANTUML",
+		3: "DIAGRAM_FORMAT_DBML",
 	}
 	DiagramFormat_value = map[string]int32{
 		"DIAGRAM_FORMAT_UNSPECIFIED": 0,
 		"DIAGRAM_FORMAT_MERMAID":     1,
 		"DIAGRAM_FORMAT_PLANTUML":    2,
+		"DIAGRAM_FORMAT_DBML":        3,
 	}
 )
 
@@ -647,6 +651,424 @@ func (b0 DiagramForeignKey_builder) Build() *DiagramForeignKey {
 	return m0
 }
 
+// DbmlReport is what a schema's DBML holds, and what of the schema DBML cannot say.
+type DbmlReport struct {
+	state                     protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Tables         uint32                 `protobuf:"varint,1,opt,name=tables"`
+	xxx_hidden_References     uint32                 `protobuf:"varint,2,opt,name=references"`
+	xxx_hidden_Enums          uint32                 `protobuf:"varint,3,opt,name=enums"`
+	xxx_hidden_Indexes        uint32                 `protobuf:"varint,4,opt,name=indexes"`
+	xxx_hidden_Notes          uint32                 `protobuf:"varint,5,opt,name=notes"`
+	xxx_hidden_LeftOut        *[]*DbmlLeftOut        `protobuf:"bytes,6,rep,name=left_out,json=leftOut"`
+	xxx_hidden_Comment        *string                `protobuf:"bytes,7,opt,name=comment"`
+	xxx_hidden_OwnTypes       []string               `protobuf:"bytes,8,rep,name=own_types,json=ownTypes"`
+	xxx_hidden_OwnTypeColumns uint32                 `protobuf:"varint,9,opt,name=own_type_columns,json=ownTypeColumns"`
+	XXX_raceDetectHookData    protoimpl.RaceDetectHookData
+	XXX_presence              [1]uint32
+	unknownFields             protoimpl.UnknownFields
+	sizeCache                 protoimpl.SizeCache
+}
+
+func (x *DbmlReport) Reset() {
+	*x = DbmlReport{}
+	mi := &file_dbselect_v1_diagram_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DbmlReport) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DbmlReport) ProtoMessage() {}
+
+func (x *DbmlReport) ProtoReflect() protoreflect.Message {
+	mi := &file_dbselect_v1_diagram_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+func (x *DbmlReport) GetTables() uint32 {
+	if x != nil {
+		return x.xxx_hidden_Tables
+	}
+	return 0
+}
+
+func (x *DbmlReport) GetReferences() uint32 {
+	if x != nil {
+		return x.xxx_hidden_References
+	}
+	return 0
+}
+
+func (x *DbmlReport) GetEnums() uint32 {
+	if x != nil {
+		return x.xxx_hidden_Enums
+	}
+	return 0
+}
+
+func (x *DbmlReport) GetIndexes() uint32 {
+	if x != nil {
+		return x.xxx_hidden_Indexes
+	}
+	return 0
+}
+
+func (x *DbmlReport) GetNotes() uint32 {
+	if x != nil {
+		return x.xxx_hidden_Notes
+	}
+	return 0
+}
+
+func (x *DbmlReport) GetLeftOut() []*DbmlLeftOut {
+	if x != nil {
+		if x.xxx_hidden_LeftOut != nil {
+			return *x.xxx_hidden_LeftOut
+		}
+	}
+	return nil
+}
+
+func (x *DbmlReport) GetComment() string {
+	if x != nil {
+		if x.xxx_hidden_Comment != nil {
+			return *x.xxx_hidden_Comment
+		}
+		return ""
+	}
+	return ""
+}
+
+func (x *DbmlReport) GetOwnTypes() []string {
+	if x != nil {
+		return x.xxx_hidden_OwnTypes
+	}
+	return nil
+}
+
+func (x *DbmlReport) GetOwnTypeColumns() uint32 {
+	if x != nil {
+		return x.xxx_hidden_OwnTypeColumns
+	}
+	return 0
+}
+
+func (x *DbmlReport) SetTables(v uint32) {
+	x.xxx_hidden_Tables = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 9)
+}
+
+func (x *DbmlReport) SetReferences(v uint32) {
+	x.xxx_hidden_References = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 9)
+}
+
+func (x *DbmlReport) SetEnums(v uint32) {
+	x.xxx_hidden_Enums = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 9)
+}
+
+func (x *DbmlReport) SetIndexes(v uint32) {
+	x.xxx_hidden_Indexes = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 9)
+}
+
+func (x *DbmlReport) SetNotes(v uint32) {
+	x.xxx_hidden_Notes = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 9)
+}
+
+func (x *DbmlReport) SetLeftOut(v []*DbmlLeftOut) {
+	x.xxx_hidden_LeftOut = &v
+}
+
+func (x *DbmlReport) SetComment(v string) {
+	x.xxx_hidden_Comment = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 6, 9)
+}
+
+func (x *DbmlReport) SetOwnTypes(v []string) {
+	x.xxx_hidden_OwnTypes = v
+}
+
+func (x *DbmlReport) SetOwnTypeColumns(v uint32) {
+	x.xxx_hidden_OwnTypeColumns = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 8, 9)
+}
+
+func (x *DbmlReport) HasTables() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 0)
+}
+
+func (x *DbmlReport) HasReferences() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 1)
+}
+
+func (x *DbmlReport) HasEnums() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 2)
+}
+
+func (x *DbmlReport) HasIndexes() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 3)
+}
+
+func (x *DbmlReport) HasNotes() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 4)
+}
+
+func (x *DbmlReport) HasComment() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 6)
+}
+
+func (x *DbmlReport) HasOwnTypeColumns() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 8)
+}
+
+func (x *DbmlReport) ClearTables() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
+	x.xxx_hidden_Tables = 0
+}
+
+func (x *DbmlReport) ClearReferences() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 1)
+	x.xxx_hidden_References = 0
+}
+
+func (x *DbmlReport) ClearEnums() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 2)
+	x.xxx_hidden_Enums = 0
+}
+
+func (x *DbmlReport) ClearIndexes() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 3)
+	x.xxx_hidden_Indexes = 0
+}
+
+func (x *DbmlReport) ClearNotes() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 4)
+	x.xxx_hidden_Notes = 0
+}
+
+func (x *DbmlReport) ClearComment() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 6)
+	x.xxx_hidden_Comment = nil
+}
+
+func (x *DbmlReport) ClearOwnTypeColumns() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 8)
+	x.xxx_hidden_OwnTypeColumns = 0
+}
+
+type DbmlReport_builder struct {
+	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
+
+	Tables     *uint32
+	References *uint32
+	Enums      *uint32
+	Indexes    *uint32
+	Notes      *uint32
+	LeftOut    []*DbmlLeftOut
+	// comment is the start of the text, which lists left_out; empty where nothing is left out.
+	Comment *string
+	// own_types are the engine's own among the columns' types, which another tool may not know, and own_type_columns
+	// the columns of them.
+	OwnTypes       []string
+	OwnTypeColumns *uint32
+}
+
+func (b0 DbmlReport_builder) Build() *DbmlReport {
+	m0 := &DbmlReport{}
+	b, x := &b0, m0
+	_, _ = b, x
+	if b.Tables != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 9)
+		x.xxx_hidden_Tables = *b.Tables
+	}
+	if b.References != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 9)
+		x.xxx_hidden_References = *b.References
+	}
+	if b.Enums != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 9)
+		x.xxx_hidden_Enums = *b.Enums
+	}
+	if b.Indexes != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 9)
+		x.xxx_hidden_Indexes = *b.Indexes
+	}
+	if b.Notes != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 9)
+		x.xxx_hidden_Notes = *b.Notes
+	}
+	x.xxx_hidden_LeftOut = &b.LeftOut
+	if b.Comment != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 6, 9)
+		x.xxx_hidden_Comment = b.Comment
+	}
+	x.xxx_hidden_OwnTypes = b.OwnTypes
+	if b.OwnTypeColumns != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 8, 9)
+		x.xxx_hidden_OwnTypeColumns = *b.OwnTypeColumns
+	}
+	return m0
+}
+
+// DbmlLeftOut is one kind of thing DBML cannot say, in words for one of them and for several.
+type DbmlLeftOut struct {
+	state                  protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_One         *string                `protobuf:"bytes,1,opt,name=one"`
+	xxx_hidden_Many        *string                `protobuf:"bytes,2,opt,name=many"`
+	xxx_hidden_Names       []string               `protobuf:"bytes,3,rep,name=names"`
+	XXX_raceDetectHookData protoimpl.RaceDetectHookData
+	XXX_presence           [1]uint32
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
+}
+
+func (x *DbmlLeftOut) Reset() {
+	*x = DbmlLeftOut{}
+	mi := &file_dbselect_v1_diagram_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DbmlLeftOut) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DbmlLeftOut) ProtoMessage() {}
+
+func (x *DbmlLeftOut) ProtoReflect() protoreflect.Message {
+	mi := &file_dbselect_v1_diagram_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+func (x *DbmlLeftOut) GetOne() string {
+	if x != nil {
+		if x.xxx_hidden_One != nil {
+			return *x.xxx_hidden_One
+		}
+		return ""
+	}
+	return ""
+}
+
+func (x *DbmlLeftOut) GetMany() string {
+	if x != nil {
+		if x.xxx_hidden_Many != nil {
+			return *x.xxx_hidden_Many
+		}
+		return ""
+	}
+	return ""
+}
+
+func (x *DbmlLeftOut) GetNames() []string {
+	if x != nil {
+		return x.xxx_hidden_Names
+	}
+	return nil
+}
+
+func (x *DbmlLeftOut) SetOne(v string) {
+	x.xxx_hidden_One = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 3)
+}
+
+func (x *DbmlLeftOut) SetMany(v string) {
+	x.xxx_hidden_Many = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 3)
+}
+
+func (x *DbmlLeftOut) SetNames(v []string) {
+	x.xxx_hidden_Names = v
+}
+
+func (x *DbmlLeftOut) HasOne() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 0)
+}
+
+func (x *DbmlLeftOut) HasMany() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 1)
+}
+
+func (x *DbmlLeftOut) ClearOne() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
+	x.xxx_hidden_One = nil
+}
+
+func (x *DbmlLeftOut) ClearMany() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 1)
+	x.xxx_hidden_Many = nil
+}
+
+type DbmlLeftOut_builder struct {
+	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
+
+	One   *string
+	Many  *string
+	Names []string
+}
+
+func (b0 DbmlLeftOut_builder) Build() *DbmlLeftOut {
+	m0 := &DbmlLeftOut{}
+	b, x := &b0, m0
+	_, _ = b, x
+	if b.One != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 3)
+		x.xxx_hidden_One = b.One
+	}
+	if b.Many != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 3)
+		x.xxx_hidden_Many = b.Many
+	}
+	x.xxx_hidden_Names = b.Names
+	return m0
+}
+
 var File_dbselect_v1_diagram_proto protoreflect.FileDescriptor
 
 const file_dbselect_v1_diagram_proto_rawDesc = "" +
@@ -671,31 +1093,52 @@ const file_dbselect_v1_diagram_proto_rawDesc = "" +
 	"\acolumns\x18\x03 \x03(\tR\acolumns\x12+\n" +
 	"\x11referenced_schema\x18\x04 \x01(\tR\x10referencedSchema\x12)\n" +
 	"\x10referenced_table\x18\x05 \x01(\tR\x0freferencedTable\x12-\n" +
-	"\x12referenced_columns\x18\x06 \x03(\tR\x11referencedColumns*h\n" +
+	"\x12referenced_columns\x18\x06 \x03(\tR\x11referencedColumns\"\xa0\x02\n" +
+	"\n" +
+	"DbmlReport\x12\x16\n" +
+	"\x06tables\x18\x01 \x01(\rR\x06tables\x12\x1e\n" +
+	"\n" +
+	"references\x18\x02 \x01(\rR\n" +
+	"references\x12\x14\n" +
+	"\x05enums\x18\x03 \x01(\rR\x05enums\x12\x18\n" +
+	"\aindexes\x18\x04 \x01(\rR\aindexes\x12\x14\n" +
+	"\x05notes\x18\x05 \x01(\rR\x05notes\x123\n" +
+	"\bleft_out\x18\x06 \x03(\v2\x18.dbselect.v1.DbmlLeftOutR\aleftOut\x12\x18\n" +
+	"\acomment\x18\a \x01(\tR\acomment\x12\x1b\n" +
+	"\town_types\x18\b \x03(\tR\bownTypes\x12(\n" +
+	"\x10own_type_columns\x18\t \x01(\rR\x0eownTypeColumns\"I\n" +
+	"\vDbmlLeftOut\x12\x10\n" +
+	"\x03one\x18\x01 \x01(\tR\x03one\x12\x12\n" +
+	"\x04many\x18\x02 \x01(\tR\x04many\x12\x14\n" +
+	"\x05names\x18\x03 \x03(\tR\x05names*\x81\x01\n" +
 	"\rDiagramFormat\x12\x1e\n" +
 	"\x1aDIAGRAM_FORMAT_UNSPECIFIED\x10\x00\x12\x1a\n" +
 	"\x16DIAGRAM_FORMAT_MERMAID\x10\x01\x12\x1b\n" +
-	"\x17DIAGRAM_FORMAT_PLANTUML\x10\x02B\xa5\x01\n" +
+	"\x17DIAGRAM_FORMAT_PLANTUML\x10\x02\x12\x17\n" +
+	"\x13DIAGRAM_FORMAT_DBML\x10\x03B\xa5\x01\n" +
 	"\x0fcom.dbselect.v1B\fDiagramProtoZ9github.com/MicahParks/dbselect/gen/dbselect/v1;dbselectv1\xa2\x02\x03DXX\xaa\x02\vDbselect.V1\xca\x02\vDbselect\\V1\xe2\x02\x17Dbselect\\V1\\GPBMetadata\xea\x02\fDbselect::V1b\beditionsp\xe9\a"
 
 var file_dbselect_v1_diagram_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_dbselect_v1_diagram_proto_msgTypes = make([]protoimpl.MessageInfo, 4)
+var file_dbselect_v1_diagram_proto_msgTypes = make([]protoimpl.MessageInfo, 6)
 var file_dbselect_v1_diagram_proto_goTypes = []any{
 	(DiagramFormat)(0),        // 0: dbselect.v1.DiagramFormat
 	(*SchemaDiagram)(nil),     // 1: dbselect.v1.SchemaDiagram
 	(*DiagramTable)(nil),      // 2: dbselect.v1.DiagramTable
 	(*DiagramColumn)(nil),     // 3: dbselect.v1.DiagramColumn
 	(*DiagramForeignKey)(nil), // 4: dbselect.v1.DiagramForeignKey
+	(*DbmlReport)(nil),        // 5: dbselect.v1.DbmlReport
+	(*DbmlLeftOut)(nil),       // 6: dbselect.v1.DbmlLeftOut
 }
 var file_dbselect_v1_diagram_proto_depIdxs = []int32{
 	2, // 0: dbselect.v1.SchemaDiagram.tables:type_name -> dbselect.v1.DiagramTable
 	4, // 1: dbselect.v1.SchemaDiagram.foreign_keys:type_name -> dbselect.v1.DiagramForeignKey
 	3, // 2: dbselect.v1.DiagramTable.columns:type_name -> dbselect.v1.DiagramColumn
-	3, // [3:3] is the sub-list for method output_type
-	3, // [3:3] is the sub-list for method input_type
-	3, // [3:3] is the sub-list for extension type_name
-	3, // [3:3] is the sub-list for extension extendee
-	0, // [0:3] is the sub-list for field type_name
+	6, // 3: dbselect.v1.DbmlReport.left_out:type_name -> dbselect.v1.DbmlLeftOut
+	4, // [4:4] is the sub-list for method output_type
+	4, // [4:4] is the sub-list for method input_type
+	4, // [4:4] is the sub-list for extension type_name
+	4, // [4:4] is the sub-list for extension extendee
+	0, // [0:4] is the sub-list for field type_name
 }
 
 func init() { file_dbselect_v1_diagram_proto_init() }
@@ -709,7 +1152,7 @@ func file_dbselect_v1_diagram_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_dbselect_v1_diagram_proto_rawDesc), len(file_dbselect_v1_diagram_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   4,
+			NumMessages:   6,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

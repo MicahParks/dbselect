@@ -25,6 +25,15 @@ func TestSchemaDiagram(t *testing.T) {
 			args: map[string]any{"connection": "notes", "schema": "main", "format": "plantuml"},
 			want: []string{"@startuml", `entity "pets" as`, "* owner_id : INTEGER <<FK>>", "@enduml"},
 		},
+		"DBML": {
+			args: map[string]any{"connection": "notes", "schema": "main", "format": "dbml"},
+			want: []string{"Table pets {", "owner_id INTEGER", "pets.owner_id > people.id"},
+		},
+		"DBML of the tables named": {
+			args: map[string]any{"connection": "notes", "schema": "main", "format": "dbml", "tables": []string{"people"}},
+			want: []string{"Table people {"},
+			not:  []string{"pets"},
+		},
 		"the tables named": {
 			args: map[string]any{"connection": "notes", "schema": "main", "tables": []string{"people"}},
 			want: []string{"people {"},
@@ -61,7 +70,8 @@ func TestSchemaDiagramRefused(t *testing.T) {
 		"a connection not saved":  {args: map[string]any{"connection": "nope", "schema": "main"}, want: "list_connections"},
 		"a schema with no tables": {args: map[string]any{"connection": "notes", "schema": "nope"}, want: "list_tables"},
 		"a table not in it":       {args: map[string]any{"connection": "notes", "schema": "main", "tables": []string{"nope"}}, want: "main has no table nope"},
-		"a format not offered":    {args: map[string]any{"connection": "notes", "schema": "main", "format": "dot"}, want: "mermaid or plantuml"},
+		"a format not offered":    {args: map[string]any{"connection": "notes", "schema": "main", "format": "dot"}, want: "mermaid, plantuml, or dbml"},
+		"DBML of no schema":       {args: map[string]any{"connection": "notes", "schema": "nope", "format": "dbml"}, want: "list_tables"},
 	}
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {

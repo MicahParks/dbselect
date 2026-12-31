@@ -55,7 +55,7 @@ SELECT con.conname, con.contype::text,
        COALESCE(fn.nspname, ''), COALESCE(fc.relname, ''),
        ARRAY(SELECT a.attname FROM unnest(con.confkey) WITH ORDINALITY k(attnum, ord)
              JOIN pg_catalog.pg_attribute a ON a.attrelid = con.confrelid AND a.attnum = k.attnum ORDER BY k.ord),
-       COALESCE(con.confdeltype::text, '')
+       COALESCE(con.confdeltype::text, ''), COALESCE(con.confupdtype::text, '')
 FROM pg_catalog.pg_constraint con
 LEFT JOIN pg_catalog.pg_class fc ON fc.oid = con.confrelid
 LEFT JOIN pg_catalog.pg_namespace fn ON fn.oid = fc.relnamespace
@@ -167,9 +167,9 @@ func (d *DB) Relation(ctx context.Context, schema, name string) (*dbselectv1.Rel
 	}
 
 	err = d.each(ctx, constraintsSQL, oid, func(row pgx.CollectableRow) error {
-		var conName, contype, definition, refSchema, refTable, deleteType string
+		var conName, contype, definition, refSchema, refTable, deleteType, updateType string
 		var columns, refColumns []string
-		if err := row.Scan(&conName, &contype, &columns, &definition, &refSchema, &refTable, &refColumns, &deleteType); err != nil {
+		if err := row.Scan(&conName, &contype, &columns, &definition, &refSchema, &refTable, &refColumns, &deleteType, &updateType); err != nil {
 			return err
 		}
 		con := dbselectv1.Constraint_builder{
@@ -184,6 +184,7 @@ func (d *DB) Relation(ctx context.Context, schema, name string) (*dbselectv1.Rel
 		switch contype {
 		case "f":
 			con.SetOnDelete(strings.ToUpper(deleteActions[deleteType]))
+			con.SetOnUpdate(strings.ToUpper(deleteActions[updateType]))
 		case "c":
 			con.SetCheck(checkCondition(definition))
 		}

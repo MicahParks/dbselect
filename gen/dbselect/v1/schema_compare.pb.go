@@ -20,6 +20,104 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+type SchemaFileProblemKind int32
+
+const (
+	SchemaFileProblemKind_SCHEMA_FILE_PROBLEM_KIND_UNSPECIFIED SchemaFileProblemKind = 0
+	// SCHEMA_FILE_PROBLEM_KIND_GONE is a file that is not there.
+	SchemaFileProblemKind_SCHEMA_FILE_PROBLEM_KIND_GONE SchemaFileProblemKind = 1
+	// SCHEMA_FILE_PROBLEM_KIND_UNREADABLE is one that is not read as its language.
+	SchemaFileProblemKind_SCHEMA_FILE_PROBLEM_KIND_UNREADABLE SchemaFileProblemKind = 2
+	// SCHEMA_FILE_PROBLEM_KIND_EMPTY is one with no table.
+	SchemaFileProblemKind_SCHEMA_FILE_PROBLEM_KIND_EMPTY SchemaFileProblemKind = 3
+)
+
+// Enum value maps for SchemaFileProblemKind.
+var (
+	SchemaFileProblemKind_name = map[int32]string{
+		0: "SCHEMA_FILE_PROBLEM_KIND_UNSPECIFIED",
+		1: "SCHEMA_FILE_PROBLEM_KIND_GONE",
+		2: "SCHEMA_FILE_PROBLEM_KIND_UNREADABLE",
+		3: "SCHEMA_FILE_PROBLEM_KIND_EMPTY",
+	}
+	SchemaFileProblemKind_value = map[string]int32{
+		"SCHEMA_FILE_PROBLEM_KIND_UNSPECIFIED": 0,
+		"SCHEMA_FILE_PROBLEM_KIND_GONE":        1,
+		"SCHEMA_FILE_PROBLEM_KIND_UNREADABLE":  2,
+		"SCHEMA_FILE_PROBLEM_KIND_EMPTY":       3,
+	}
+)
+
+func (x SchemaFileProblemKind) Enum() *SchemaFileProblemKind {
+	p := new(SchemaFileProblemKind)
+	*p = x
+	return p
+}
+
+func (x SchemaFileProblemKind) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (SchemaFileProblemKind) Descriptor() protoreflect.EnumDescriptor {
+	return file_dbselect_v1_schema_compare_proto_enumTypes[0].Descriptor()
+}
+
+func (SchemaFileProblemKind) Type() protoreflect.EnumType {
+	return &file_dbselect_v1_schema_compare_proto_enumTypes[0]
+}
+
+func (x SchemaFileProblemKind) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+type SchemaFileAbsenceKind int32
+
+const (
+	SchemaFileAbsenceKind_SCHEMA_FILE_ABSENCE_KIND_UNSPECIFIED SchemaFileAbsenceKind = 0
+	SchemaFileAbsenceKind_SCHEMA_FILE_ABSENCE_KIND_TABLE       SchemaFileAbsenceKind = 1
+	SchemaFileAbsenceKind_SCHEMA_FILE_ABSENCE_KIND_COLUMN      SchemaFileAbsenceKind = 2
+	// SCHEMA_FILE_ABSENCE_KIND_OTHER is a key, an index, a check, a default, or a comment.
+	SchemaFileAbsenceKind_SCHEMA_FILE_ABSENCE_KIND_OTHER SchemaFileAbsenceKind = 3
+)
+
+// Enum value maps for SchemaFileAbsenceKind.
+var (
+	SchemaFileAbsenceKind_name = map[int32]string{
+		0: "SCHEMA_FILE_ABSENCE_KIND_UNSPECIFIED",
+		1: "SCHEMA_FILE_ABSENCE_KIND_TABLE",
+		2: "SCHEMA_FILE_ABSENCE_KIND_COLUMN",
+		3: "SCHEMA_FILE_ABSENCE_KIND_OTHER",
+	}
+	SchemaFileAbsenceKind_value = map[string]int32{
+		"SCHEMA_FILE_ABSENCE_KIND_UNSPECIFIED": 0,
+		"SCHEMA_FILE_ABSENCE_KIND_TABLE":       1,
+		"SCHEMA_FILE_ABSENCE_KIND_COLUMN":      2,
+		"SCHEMA_FILE_ABSENCE_KIND_OTHER":       3,
+	}
+)
+
+func (x SchemaFileAbsenceKind) Enum() *SchemaFileAbsenceKind {
+	p := new(SchemaFileAbsenceKind)
+	*p = x
+	return p
+}
+
+func (x SchemaFileAbsenceKind) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (SchemaFileAbsenceKind) Descriptor() protoreflect.EnumDescriptor {
+	return file_dbselect_v1_schema_compare_proto_enumTypes[1].Descriptor()
+}
+
+func (SchemaFileAbsenceKind) Type() protoreflect.EnumType {
+	return &file_dbselect_v1_schema_compare_proto_enumTypes[1]
+}
+
+func (x SchemaFileAbsenceKind) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
 type SchemaObjectKind int32
 
 const (
@@ -27,6 +125,7 @@ const (
 	SchemaObjectKind_SCHEMA_OBJECT_KIND_TABLE       SchemaObjectKind = 1
 	SchemaObjectKind_SCHEMA_OBJECT_KIND_VIEW        SchemaObjectKind = 2
 	SchemaObjectKind_SCHEMA_OBJECT_KIND_SEQUENCE    SchemaObjectKind = 3
+	SchemaObjectKind_SCHEMA_OBJECT_KIND_ENUM        SchemaObjectKind = 4
 )
 
 // Enum value maps for SchemaObjectKind.
@@ -36,12 +135,14 @@ var (
 		1: "SCHEMA_OBJECT_KIND_TABLE",
 		2: "SCHEMA_OBJECT_KIND_VIEW",
 		3: "SCHEMA_OBJECT_KIND_SEQUENCE",
+		4: "SCHEMA_OBJECT_KIND_ENUM",
 	}
 	SchemaObjectKind_value = map[string]int32{
 		"SCHEMA_OBJECT_KIND_UNSPECIFIED": 0,
 		"SCHEMA_OBJECT_KIND_TABLE":       1,
 		"SCHEMA_OBJECT_KIND_VIEW":        2,
 		"SCHEMA_OBJECT_KIND_SEQUENCE":    3,
+		"SCHEMA_OBJECT_KIND_ENUM":        4,
 	}
 )
 
@@ -56,11 +157,11 @@ func (x SchemaObjectKind) String() string {
 }
 
 func (SchemaObjectKind) Descriptor() protoreflect.EnumDescriptor {
-	return file_dbselect_v1_schema_compare_proto_enumTypes[0].Descriptor()
+	return file_dbselect_v1_schema_compare_proto_enumTypes[2].Descriptor()
 }
 
 func (SchemaObjectKind) Type() protoreflect.EnumType {
-	return &file_dbselect_v1_schema_compare_proto_enumTypes[0]
+	return &file_dbselect_v1_schema_compare_proto_enumTypes[2]
 }
 
 func (x SchemaObjectKind) Number() protoreflect.EnumNumber {
@@ -106,11 +207,11 @@ func (x DifferenceAction) String() string {
 }
 
 func (DifferenceAction) Descriptor() protoreflect.EnumDescriptor {
-	return file_dbselect_v1_schema_compare_proto_enumTypes[1].Descriptor()
+	return file_dbselect_v1_schema_compare_proto_enumTypes[3].Descriptor()
 }
 
 func (DifferenceAction) Type() protoreflect.EnumType {
-	return &file_dbselect_v1_schema_compare_proto_enumTypes[1]
+	return &file_dbselect_v1_schema_compare_proto_enumTypes[3]
 }
 
 func (x DifferenceAction) Number() protoreflect.EnumNumber {
@@ -228,6 +329,921 @@ func (b0 SchemaRef_builder) Build() *SchemaRef {
 	return m0
 }
 
+// DbmlFile is a DBML file on this machine as a compare's source, read again each time.
+type DbmlFile struct {
+	state                  protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Path        *string                `protobuf:"bytes,1,opt,name=path"`
+	xxx_hidden_Schema      *string                `protobuf:"bytes,2,opt,name=schema"`
+	XXX_raceDetectHookData protoimpl.RaceDetectHookData
+	XXX_presence           [1]uint32
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
+}
+
+func (x *DbmlFile) Reset() {
+	*x = DbmlFile{}
+	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DbmlFile) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DbmlFile) ProtoMessage() {}
+
+func (x *DbmlFile) ProtoReflect() protoreflect.Message {
+	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+func (x *DbmlFile) GetPath() string {
+	if x != nil {
+		if x.xxx_hidden_Path != nil {
+			return *x.xxx_hidden_Path
+		}
+		return ""
+	}
+	return ""
+}
+
+func (x *DbmlFile) GetSchema() string {
+	if x != nil {
+		if x.xxx_hidden_Schema != nil {
+			return *x.xxx_hidden_Schema
+		}
+		return ""
+	}
+	return ""
+}
+
+func (x *DbmlFile) SetPath(v string) {
+	x.xxx_hidden_Path = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 2)
+}
+
+func (x *DbmlFile) SetSchema(v string) {
+	x.xxx_hidden_Schema = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 2)
+}
+
+func (x *DbmlFile) HasPath() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 0)
+}
+
+func (x *DbmlFile) HasSchema() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 1)
+}
+
+func (x *DbmlFile) ClearPath() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
+	x.xxx_hidden_Path = nil
+}
+
+func (x *DbmlFile) ClearSchema() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 1)
+	x.xxx_hidden_Schema = nil
+}
+
+type DbmlFile_builder struct {
+	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
+
+	// path is the file's full path.
+	Path *string
+	// schema is which of the file's schemas is compared; empty, it is the file's one, or else the target's name.
+	Schema *string
+}
+
+func (b0 DbmlFile_builder) Build() *DbmlFile {
+	m0 := &DbmlFile{}
+	b, x := &b0, m0
+	_, _ = b, x
+	if b.Path != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 2)
+		x.xxx_hidden_Path = b.Path
+	}
+	if b.Schema != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 2)
+		x.xxx_hidden_Schema = b.Schema
+	}
+	return m0
+}
+
+// SchemaFileReport is what a compare read of its source's file, beside the differences.
+type SchemaFileReport struct {
+	state                  protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Problem     *SchemaFileProblem     `protobuf:"bytes,1,opt,name=problem"`
+	xxx_hidden_Schemas     []string               `protobuf:"bytes,2,rep,name=schemas"`
+	xxx_hidden_Schema      *string                `protobuf:"bytes,3,opt,name=schema"`
+	xxx_hidden_Absent      *[]*SchemaFileAbsence  `protobuf:"bytes,4,rep,name=absent"`
+	xxx_hidden_LeftOut     *[]*SchemaFileColumn   `protobuf:"bytes,5,rep,name=left_out,json=leftOut"`
+	xxx_hidden_Notes       *[]*SchemaFileNote     `protobuf:"bytes,6,rep,name=notes"`
+	XXX_raceDetectHookData protoimpl.RaceDetectHookData
+	XXX_presence           [1]uint32
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
+}
+
+func (x *SchemaFileReport) Reset() {
+	*x = SchemaFileReport{}
+	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SchemaFileReport) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SchemaFileReport) ProtoMessage() {}
+
+func (x *SchemaFileReport) ProtoReflect() protoreflect.Message {
+	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+func (x *SchemaFileReport) GetProblem() *SchemaFileProblem {
+	if x != nil {
+		return x.xxx_hidden_Problem
+	}
+	return nil
+}
+
+func (x *SchemaFileReport) GetSchemas() []string {
+	if x != nil {
+		return x.xxx_hidden_Schemas
+	}
+	return nil
+}
+
+func (x *SchemaFileReport) GetSchema() string {
+	if x != nil {
+		if x.xxx_hidden_Schema != nil {
+			return *x.xxx_hidden_Schema
+		}
+		return ""
+	}
+	return ""
+}
+
+func (x *SchemaFileReport) GetAbsent() []*SchemaFileAbsence {
+	if x != nil {
+		if x.xxx_hidden_Absent != nil {
+			return *x.xxx_hidden_Absent
+		}
+	}
+	return nil
+}
+
+func (x *SchemaFileReport) GetLeftOut() []*SchemaFileColumn {
+	if x != nil {
+		if x.xxx_hidden_LeftOut != nil {
+			return *x.xxx_hidden_LeftOut
+		}
+	}
+	return nil
+}
+
+func (x *SchemaFileReport) GetNotes() []*SchemaFileNote {
+	if x != nil {
+		if x.xxx_hidden_Notes != nil {
+			return *x.xxx_hidden_Notes
+		}
+	}
+	return nil
+}
+
+func (x *SchemaFileReport) SetProblem(v *SchemaFileProblem) {
+	x.xxx_hidden_Problem = v
+}
+
+func (x *SchemaFileReport) SetSchemas(v []string) {
+	x.xxx_hidden_Schemas = v
+}
+
+func (x *SchemaFileReport) SetSchema(v string) {
+	x.xxx_hidden_Schema = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 6)
+}
+
+func (x *SchemaFileReport) SetAbsent(v []*SchemaFileAbsence) {
+	x.xxx_hidden_Absent = &v
+}
+
+func (x *SchemaFileReport) SetLeftOut(v []*SchemaFileColumn) {
+	x.xxx_hidden_LeftOut = &v
+}
+
+func (x *SchemaFileReport) SetNotes(v []*SchemaFileNote) {
+	x.xxx_hidden_Notes = &v
+}
+
+func (x *SchemaFileReport) HasProblem() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_Problem != nil
+}
+
+func (x *SchemaFileReport) HasSchema() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 2)
+}
+
+func (x *SchemaFileReport) ClearProblem() {
+	x.xxx_hidden_Problem = nil
+}
+
+func (x *SchemaFileReport) ClearSchema() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 2)
+	x.xxx_hidden_Schema = nil
+}
+
+type SchemaFileReport_builder struct {
+	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
+
+	// problem is why the file was not compared; the rest is then unset.
+	Problem *SchemaFileProblem
+	// schemas are the file's schemas, one with no name for the tables that name none, and schema the one compared.
+	Schemas []string
+	Schema  *string
+	// absent is what the target has and the file, which could say it, does not. None of it is a difference.
+	Absent []*SchemaFileAbsence
+	// left_out are the file's columns that are not compared.
+	LeftOut []*SchemaFileColumn
+	// notes are what else of the file is not compared.
+	Notes []*SchemaFileNote
+}
+
+func (b0 SchemaFileReport_builder) Build() *SchemaFileReport {
+	m0 := &SchemaFileReport{}
+	b, x := &b0, m0
+	_, _ = b, x
+	x.xxx_hidden_Problem = b.Problem
+	x.xxx_hidden_Schemas = b.Schemas
+	if b.Schema != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 6)
+		x.xxx_hidden_Schema = b.Schema
+	}
+	x.xxx_hidden_Absent = &b.Absent
+	x.xxx_hidden_LeftOut = &b.LeftOut
+	x.xxx_hidden_Notes = &b.Notes
+	return m0
+}
+
+type SchemaFileProblem struct {
+	state                  protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Kind        SchemaFileProblemKind  `protobuf:"varint,1,opt,name=kind,enum=dbselect.v1.SchemaFileProblemKind"`
+	xxx_hidden_Message     *string                `protobuf:"bytes,2,opt,name=message"`
+	xxx_hidden_Line        uint32                 `protobuf:"varint,3,opt,name=line"`
+	xxx_hidden_Column      uint32                 `protobuf:"varint,4,opt,name=column"`
+	XXX_raceDetectHookData protoimpl.RaceDetectHookData
+	XXX_presence           [1]uint32
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
+}
+
+func (x *SchemaFileProblem) Reset() {
+	*x = SchemaFileProblem{}
+	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SchemaFileProblem) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SchemaFileProblem) ProtoMessage() {}
+
+func (x *SchemaFileProblem) ProtoReflect() protoreflect.Message {
+	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+func (x *SchemaFileProblem) GetKind() SchemaFileProblemKind {
+	if x != nil {
+		if protoimpl.X.Present(&(x.XXX_presence[0]), 0) {
+			return x.xxx_hidden_Kind
+		}
+	}
+	return SchemaFileProblemKind_SCHEMA_FILE_PROBLEM_KIND_UNSPECIFIED
+}
+
+func (x *SchemaFileProblem) GetMessage() string {
+	if x != nil {
+		if x.xxx_hidden_Message != nil {
+			return *x.xxx_hidden_Message
+		}
+		return ""
+	}
+	return ""
+}
+
+func (x *SchemaFileProblem) GetLine() uint32 {
+	if x != nil {
+		return x.xxx_hidden_Line
+	}
+	return 0
+}
+
+func (x *SchemaFileProblem) GetColumn() uint32 {
+	if x != nil {
+		return x.xxx_hidden_Column
+	}
+	return 0
+}
+
+func (x *SchemaFileProblem) SetKind(v SchemaFileProblemKind) {
+	x.xxx_hidden_Kind = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 4)
+}
+
+func (x *SchemaFileProblem) SetMessage(v string) {
+	x.xxx_hidden_Message = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 4)
+}
+
+func (x *SchemaFileProblem) SetLine(v uint32) {
+	x.xxx_hidden_Line = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 4)
+}
+
+func (x *SchemaFileProblem) SetColumn(v uint32) {
+	x.xxx_hidden_Column = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 4)
+}
+
+func (x *SchemaFileProblem) HasKind() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 0)
+}
+
+func (x *SchemaFileProblem) HasMessage() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 1)
+}
+
+func (x *SchemaFileProblem) HasLine() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 2)
+}
+
+func (x *SchemaFileProblem) HasColumn() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 3)
+}
+
+func (x *SchemaFileProblem) ClearKind() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
+	x.xxx_hidden_Kind = SchemaFileProblemKind_SCHEMA_FILE_PROBLEM_KIND_UNSPECIFIED
+}
+
+func (x *SchemaFileProblem) ClearMessage() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 1)
+	x.xxx_hidden_Message = nil
+}
+
+func (x *SchemaFileProblem) ClearLine() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 2)
+	x.xxx_hidden_Line = 0
+}
+
+func (x *SchemaFileProblem) ClearColumn() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 3)
+	x.xxx_hidden_Column = 0
+}
+
+type SchemaFileProblem_builder struct {
+	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
+
+	Kind    *SchemaFileProblemKind
+	Message *string
+	// line and column count from 1, and are 0 where the problem has no place in the file.
+	Line   *uint32
+	Column *uint32
+}
+
+func (b0 SchemaFileProblem_builder) Build() *SchemaFileProblem {
+	m0 := &SchemaFileProblem{}
+	b, x := &b0, m0
+	_, _ = b, x
+	if b.Kind != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 4)
+		x.xxx_hidden_Kind = *b.Kind
+	}
+	if b.Message != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 4)
+		x.xxx_hidden_Message = b.Message
+	}
+	if b.Line != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 4)
+		x.xxx_hidden_Line = *b.Line
+	}
+	if b.Column != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 4)
+		x.xxx_hidden_Column = *b.Column
+	}
+	return m0
+}
+
+type SchemaFileAbsence struct {
+	state                  protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Kind        SchemaFileAbsenceKind  `protobuf:"varint,1,opt,name=kind,enum=dbselect.v1.SchemaFileAbsenceKind"`
+	xxx_hidden_Name        *string                `protobuf:"bytes,2,opt,name=name"`
+	XXX_raceDetectHookData protoimpl.RaceDetectHookData
+	XXX_presence           [1]uint32
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
+}
+
+func (x *SchemaFileAbsence) Reset() {
+	*x = SchemaFileAbsence{}
+	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SchemaFileAbsence) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SchemaFileAbsence) ProtoMessage() {}
+
+func (x *SchemaFileAbsence) ProtoReflect() protoreflect.Message {
+	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+func (x *SchemaFileAbsence) GetKind() SchemaFileAbsenceKind {
+	if x != nil {
+		if protoimpl.X.Present(&(x.XXX_presence[0]), 0) {
+			return x.xxx_hidden_Kind
+		}
+	}
+	return SchemaFileAbsenceKind_SCHEMA_FILE_ABSENCE_KIND_UNSPECIFIED
+}
+
+func (x *SchemaFileAbsence) GetName() string {
+	if x != nil {
+		if x.xxx_hidden_Name != nil {
+			return *x.xxx_hidden_Name
+		}
+		return ""
+	}
+	return ""
+}
+
+func (x *SchemaFileAbsence) SetKind(v SchemaFileAbsenceKind) {
+	x.xxx_hidden_Kind = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 2)
+}
+
+func (x *SchemaFileAbsence) SetName(v string) {
+	x.xxx_hidden_Name = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 2)
+}
+
+func (x *SchemaFileAbsence) HasKind() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 0)
+}
+
+func (x *SchemaFileAbsence) HasName() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 1)
+}
+
+func (x *SchemaFileAbsence) ClearKind() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
+	x.xxx_hidden_Kind = SchemaFileAbsenceKind_SCHEMA_FILE_ABSENCE_KIND_UNSPECIFIED
+}
+
+func (x *SchemaFileAbsence) ClearName() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 1)
+	x.xxx_hidden_Name = nil
+}
+
+type SchemaFileAbsence_builder struct {
+	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
+
+	Kind *SchemaFileAbsenceKind
+	// name is a table's, a column's as table.column, or another thing's after what it is: "index orders_day on orders".
+	Name *string
+}
+
+func (b0 SchemaFileAbsence_builder) Build() *SchemaFileAbsence {
+	m0 := &SchemaFileAbsence{}
+	b, x := &b0, m0
+	_, _ = b, x
+	if b.Kind != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 2)
+		x.xxx_hidden_Kind = *b.Kind
+	}
+	if b.Name != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 2)
+		x.xxx_hidden_Name = b.Name
+	}
+	return m0
+}
+
+// SchemaFileColumn is a column whose type or default the target's engine does not take.
+type SchemaFileColumn struct {
+	state                  protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Table       *string                `protobuf:"bytes,1,opt,name=table"`
+	xxx_hidden_Column      *string                `protobuf:"bytes,2,opt,name=column"`
+	xxx_hidden_Text        *string                `protobuf:"bytes,3,opt,name=text"`
+	xxx_hidden_Reason      *string                `protobuf:"bytes,4,opt,name=reason"`
+	xxx_hidden_Line        uint32                 `protobuf:"varint,5,opt,name=line"`
+	xxx_hidden_Default     bool                   `protobuf:"varint,6,opt,name=default"`
+	XXX_raceDetectHookData protoimpl.RaceDetectHookData
+	XXX_presence           [1]uint32
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
+}
+
+func (x *SchemaFileColumn) Reset() {
+	*x = SchemaFileColumn{}
+	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SchemaFileColumn) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SchemaFileColumn) ProtoMessage() {}
+
+func (x *SchemaFileColumn) ProtoReflect() protoreflect.Message {
+	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+func (x *SchemaFileColumn) GetTable() string {
+	if x != nil {
+		if x.xxx_hidden_Table != nil {
+			return *x.xxx_hidden_Table
+		}
+		return ""
+	}
+	return ""
+}
+
+func (x *SchemaFileColumn) GetColumn() string {
+	if x != nil {
+		if x.xxx_hidden_Column != nil {
+			return *x.xxx_hidden_Column
+		}
+		return ""
+	}
+	return ""
+}
+
+func (x *SchemaFileColumn) GetText() string {
+	if x != nil {
+		if x.xxx_hidden_Text != nil {
+			return *x.xxx_hidden_Text
+		}
+		return ""
+	}
+	return ""
+}
+
+func (x *SchemaFileColumn) GetReason() string {
+	if x != nil {
+		if x.xxx_hidden_Reason != nil {
+			return *x.xxx_hidden_Reason
+		}
+		return ""
+	}
+	return ""
+}
+
+func (x *SchemaFileColumn) GetLine() uint32 {
+	if x != nil {
+		return x.xxx_hidden_Line
+	}
+	return 0
+}
+
+func (x *SchemaFileColumn) GetDefault() bool {
+	if x != nil {
+		return x.xxx_hidden_Default
+	}
+	return false
+}
+
+func (x *SchemaFileColumn) SetTable(v string) {
+	x.xxx_hidden_Table = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 6)
+}
+
+func (x *SchemaFileColumn) SetColumn(v string) {
+	x.xxx_hidden_Column = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 6)
+}
+
+func (x *SchemaFileColumn) SetText(v string) {
+	x.xxx_hidden_Text = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 6)
+}
+
+func (x *SchemaFileColumn) SetReason(v string) {
+	x.xxx_hidden_Reason = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 6)
+}
+
+func (x *SchemaFileColumn) SetLine(v uint32) {
+	x.xxx_hidden_Line = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 6)
+}
+
+func (x *SchemaFileColumn) SetDefault(v bool) {
+	x.xxx_hidden_Default = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 6)
+}
+
+func (x *SchemaFileColumn) HasTable() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 0)
+}
+
+func (x *SchemaFileColumn) HasColumn() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 1)
+}
+
+func (x *SchemaFileColumn) HasText() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 2)
+}
+
+func (x *SchemaFileColumn) HasReason() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 3)
+}
+
+func (x *SchemaFileColumn) HasLine() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 4)
+}
+
+func (x *SchemaFileColumn) HasDefault() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 5)
+}
+
+func (x *SchemaFileColumn) ClearTable() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
+	x.xxx_hidden_Table = nil
+}
+
+func (x *SchemaFileColumn) ClearColumn() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 1)
+	x.xxx_hidden_Column = nil
+}
+
+func (x *SchemaFileColumn) ClearText() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 2)
+	x.xxx_hidden_Text = nil
+}
+
+func (x *SchemaFileColumn) ClearReason() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 3)
+	x.xxx_hidden_Reason = nil
+}
+
+func (x *SchemaFileColumn) ClearLine() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 4)
+	x.xxx_hidden_Line = 0
+}
+
+func (x *SchemaFileColumn) ClearDefault() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 5)
+	x.xxx_hidden_Default = false
+}
+
+type SchemaFileColumn_builder struct {
+	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
+
+	Table  *string
+	Column *string
+	// text is the type as the file has it, or the default.
+	Text   *string
+	Reason *string
+	Line   *uint32
+	// default is a column left out for its default, not its type.
+	Default *bool
+}
+
+func (b0 SchemaFileColumn_builder) Build() *SchemaFileColumn {
+	m0 := &SchemaFileColumn{}
+	b, x := &b0, m0
+	_, _ = b, x
+	if b.Table != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 6)
+		x.xxx_hidden_Table = b.Table
+	}
+	if b.Column != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 6)
+		x.xxx_hidden_Column = b.Column
+	}
+	if b.Text != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 6)
+		x.xxx_hidden_Text = b.Text
+	}
+	if b.Reason != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 6)
+		x.xxx_hidden_Reason = b.Reason
+	}
+	if b.Line != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 6)
+		x.xxx_hidden_Line = *b.Line
+	}
+	if b.Default != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 6)
+		x.xxx_hidden_Default = *b.Default
+	}
+	return m0
+}
+
+type SchemaFileNote struct {
+	state                  protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Line        uint32                 `protobuf:"varint,1,opt,name=line"`
+	xxx_hidden_Text        *string                `protobuf:"bytes,2,opt,name=text"`
+	XXX_raceDetectHookData protoimpl.RaceDetectHookData
+	XXX_presence           [1]uint32
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
+}
+
+func (x *SchemaFileNote) Reset() {
+	*x = SchemaFileNote{}
+	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SchemaFileNote) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SchemaFileNote) ProtoMessage() {}
+
+func (x *SchemaFileNote) ProtoReflect() protoreflect.Message {
+	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+func (x *SchemaFileNote) GetLine() uint32 {
+	if x != nil {
+		return x.xxx_hidden_Line
+	}
+	return 0
+}
+
+func (x *SchemaFileNote) GetText() string {
+	if x != nil {
+		if x.xxx_hidden_Text != nil {
+			return *x.xxx_hidden_Text
+		}
+		return ""
+	}
+	return ""
+}
+
+func (x *SchemaFileNote) SetLine(v uint32) {
+	x.xxx_hidden_Line = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 2)
+}
+
+func (x *SchemaFileNote) SetText(v string) {
+	x.xxx_hidden_Text = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 2)
+}
+
+func (x *SchemaFileNote) HasLine() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 0)
+}
+
+func (x *SchemaFileNote) HasText() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 1)
+}
+
+func (x *SchemaFileNote) ClearLine() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
+	x.xxx_hidden_Line = 0
+}
+
+func (x *SchemaFileNote) ClearText() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 1)
+	x.xxx_hidden_Text = nil
+}
+
+type SchemaFileNote_builder struct {
+	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
+
+	Line *uint32
+	Text *string
+}
+
+func (b0 SchemaFileNote_builder) Build() *SchemaFileNote {
+	m0 := &SchemaFileNote{}
+	b, x := &b0, m0
+	_, _ = b, x
+	if b.Line != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 2)
+		x.xxx_hidden_Line = *b.Line
+	}
+	if b.Text != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 2)
+		x.xxx_hidden_Text = b.Text
+	}
+	return m0
+}
+
 // SchemaDifference is one thing the target lacks, has more of, or has otherwise.
 type SchemaDifference struct {
 	state                  protoimpl.MessageState `protogen:"opaque.v1"`
@@ -241,6 +1257,7 @@ type SchemaDifference struct {
 	xxx_hidden_Change      *SchemaChange          `protobuf:"bytes,8,opt,name=change"`
 	xxx_hidden_Reason      *string                `protobuf:"bytes,9,opt,name=reason"`
 	xxx_hidden_Destructive bool                   `protobuf:"varint,10,opt,name=destructive"`
+	xxx_hidden_Without     []string               `protobuf:"bytes,11,rep,name=without"`
 	XXX_raceDetectHookData protoimpl.RaceDetectHookData
 	XXX_presence           [1]uint32
 	unknownFields          protoimpl.UnknownFields
@@ -249,7 +1266,7 @@ type SchemaDifference struct {
 
 func (x *SchemaDifference) Reset() {
 	*x = SchemaDifference{}
-	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[1]
+	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -261,7 +1278,7 @@ func (x *SchemaDifference) String() string {
 func (*SchemaDifference) ProtoMessage() {}
 
 func (x *SchemaDifference) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[1]
+	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -364,39 +1381,46 @@ func (x *SchemaDifference) GetDestructive() bool {
 	return false
 }
 
+func (x *SchemaDifference) GetWithout() []string {
+	if x != nil {
+		return x.xxx_hidden_Without
+	}
+	return nil
+}
+
 func (x *SchemaDifference) SetId(v string) {
 	x.xxx_hidden_Id = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 10)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 11)
 }
 
 func (x *SchemaDifference) SetObjectKind(v SchemaObjectKind) {
 	x.xxx_hidden_ObjectKind = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 10)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 11)
 }
 
 func (x *SchemaDifference) SetObject(v string) {
 	x.xxx_hidden_Object = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 10)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 11)
 }
 
 func (x *SchemaDifference) SetPart(v string) {
 	x.xxx_hidden_Part = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 10)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 11)
 }
 
 func (x *SchemaDifference) SetAction(v DifferenceAction) {
 	x.xxx_hidden_Action = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 10)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 11)
 }
 
 func (x *SchemaDifference) SetSourceText(v string) {
 	x.xxx_hidden_SourceText = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 10)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 11)
 }
 
 func (x *SchemaDifference) SetTargetText(v string) {
 	x.xxx_hidden_TargetText = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 6, 10)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 6, 11)
 }
 
 func (x *SchemaDifference) SetChange(v *SchemaChange) {
@@ -405,12 +1429,16 @@ func (x *SchemaDifference) SetChange(v *SchemaChange) {
 
 func (x *SchemaDifference) SetReason(v string) {
 	x.xxx_hidden_Reason = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 8, 10)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 8, 11)
 }
 
 func (x *SchemaDifference) SetDestructive(v bool) {
 	x.xxx_hidden_Destructive = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 9, 10)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 9, 11)
+}
+
+func (x *SchemaDifference) SetWithout(v []string) {
+	x.xxx_hidden_Without = v
 }
 
 func (x *SchemaDifference) HasId() bool {
@@ -549,6 +1577,8 @@ type SchemaDifference_builder struct {
 	Reason *string
 	// destructive is a drop, or a change that may lose data: it starts unchecked.
 	Destructive *bool
+	// without are the columns of a file's table that the table is made without: SchemaFileReport.left_out's.
+	Without []string
 }
 
 func (b0 SchemaDifference_builder) Build() *SchemaDifference {
@@ -556,42 +1586,43 @@ func (b0 SchemaDifference_builder) Build() *SchemaDifference {
 	b, x := &b0, m0
 	_, _ = b, x
 	if b.Id != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 10)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 11)
 		x.xxx_hidden_Id = b.Id
 	}
 	if b.ObjectKind != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 10)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 11)
 		x.xxx_hidden_ObjectKind = *b.ObjectKind
 	}
 	if b.Object != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 10)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 11)
 		x.xxx_hidden_Object = b.Object
 	}
 	if b.Part != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 10)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 11)
 		x.xxx_hidden_Part = b.Part
 	}
 	if b.Action != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 10)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 11)
 		x.xxx_hidden_Action = *b.Action
 	}
 	if b.SourceText != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 10)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 11)
 		x.xxx_hidden_SourceText = b.SourceText
 	}
 	if b.TargetText != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 6, 10)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 6, 11)
 		x.xxx_hidden_TargetText = b.TargetText
 	}
 	x.xxx_hidden_Change = b.Change
 	if b.Reason != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 8, 10)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 8, 11)
 		x.xxx_hidden_Reason = b.Reason
 	}
 	if b.Destructive != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 9, 10)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 9, 11)
 		x.xxx_hidden_Destructive = *b.Destructive
 	}
+	x.xxx_hidden_Without = b.Without
 	return m0
 }
 
@@ -604,7 +1635,7 @@ type SchemaChange struct {
 
 func (x *SchemaChange) Reset() {
 	*x = SchemaChange{}
-	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[2]
+	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -616,7 +1647,7 @@ func (x *SchemaChange) String() string {
 func (*SchemaChange) ProtoMessage() {}
 
 func (x *SchemaChange) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[2]
+	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -699,6 +1730,15 @@ func (x *SchemaChange) GetAlterSequence() *SequenceChanges {
 	return nil
 }
 
+func (x *SchemaChange) GetCreateEnum() *NewEnum {
+	if x != nil {
+		if x, ok := x.xxx_hidden_Change.(*schemaChange_CreateEnum); ok {
+			return x.CreateEnum
+		}
+	}
+	return nil
+}
+
 func (x *SchemaChange) SetCreateTable(v *NewTable) {
 	if v == nil {
 		x.xxx_hidden_Change = nil
@@ -749,6 +1789,14 @@ func (x *SchemaChange) SetAlterSequence(v *SequenceChanges) {
 		return
 	}
 	x.xxx_hidden_Change = &schemaChange_AlterSequence{v}
+}
+
+func (x *SchemaChange) SetCreateEnum(v *NewEnum) {
+	if v == nil {
+		x.xxx_hidden_Change = nil
+		return
+	}
+	x.xxx_hidden_Change = &schemaChange_CreateEnum{v}
 }
 
 func (x *SchemaChange) HasChange() bool {
@@ -822,6 +1870,14 @@ func (x *SchemaChange) HasAlterSequence() bool {
 	return ok
 }
 
+func (x *SchemaChange) HasCreateEnum() bool {
+	if x == nil {
+		return false
+	}
+	_, ok := x.xxx_hidden_Change.(*schemaChange_CreateEnum)
+	return ok
+}
+
 func (x *SchemaChange) ClearChange() {
 	x.xxx_hidden_Change = nil
 }
@@ -874,6 +1930,12 @@ func (x *SchemaChange) ClearAlterSequence() {
 	}
 }
 
+func (x *SchemaChange) ClearCreateEnum() {
+	if _, ok := x.xxx_hidden_Change.(*schemaChange_CreateEnum); ok {
+		x.xxx_hidden_Change = nil
+	}
+}
+
 const SchemaChange_Change_not_set_case case_SchemaChange_Change = 0
 const SchemaChange_CreateTable_case case_SchemaChange_Change = 1
 const SchemaChange_DropTable_case case_SchemaChange_Change = 2
@@ -883,6 +1945,7 @@ const SchemaChange_DropView_case case_SchemaChange_Change = 5
 const SchemaChange_CreateSequence_case case_SchemaChange_Change = 6
 const SchemaChange_DropSequence_case case_SchemaChange_Change = 7
 const SchemaChange_AlterSequence_case case_SchemaChange_Change = 8
+const SchemaChange_CreateEnum_case case_SchemaChange_Change = 9
 
 func (x *SchemaChange) WhichChange() case_SchemaChange_Change {
 	if x == nil {
@@ -905,6 +1968,8 @@ func (x *SchemaChange) WhichChange() case_SchemaChange_Change {
 		return SchemaChange_DropSequence_case
 	case *schemaChange_AlterSequence:
 		return SchemaChange_AlterSequence_case
+	case *schemaChange_CreateEnum:
+		return SchemaChange_CreateEnum_case
 	default:
 		return SchemaChange_Change_not_set_case
 	}
@@ -922,6 +1987,7 @@ type SchemaChange_builder struct {
 	CreateSequence *NewSequence
 	DropSequence   *string
 	AlterSequence  *SequenceChanges
+	CreateEnum     *NewEnum
 	// -- end of xxx_hidden_Change
 }
 
@@ -953,13 +2019,16 @@ func (b0 SchemaChange_builder) Build() *SchemaChange {
 	if b.AlterSequence != nil {
 		x.xxx_hidden_Change = &schemaChange_AlterSequence{b.AlterSequence}
 	}
+	if b.CreateEnum != nil {
+		x.xxx_hidden_Change = &schemaChange_CreateEnum{b.CreateEnum}
+	}
 	return m0
 }
 
 type case_SchemaChange_Change protoreflect.FieldNumber
 
 func (x case_SchemaChange_Change) String() string {
-	md := file_dbselect_v1_schema_compare_proto_msgTypes[2].Descriptor()
+	md := file_dbselect_v1_schema_compare_proto_msgTypes[8].Descriptor()
 	if x == 0 {
 		return "not set"
 	}
@@ -1002,6 +2071,10 @@ type schemaChange_AlterSequence struct {
 	AlterSequence *SequenceChanges `protobuf:"bytes,8,opt,name=alter_sequence,json=alterSequence,oneof"`
 }
 
+type schemaChange_CreateEnum struct {
+	CreateEnum *NewEnum `protobuf:"bytes,9,opt,name=create_enum,json=createEnum,oneof"`
+}
+
 func (*schemaChange_CreateTable) isSchemaChange_Change() {}
 
 func (*schemaChange_DropTable) isSchemaChange_Change() {}
@@ -1018,6 +2091,8 @@ func (*schemaChange_DropSequence) isSchemaChange_Change() {}
 
 func (*schemaChange_AlterSequence) isSchemaChange_Change() {}
 
+func (*schemaChange_CreateEnum) isSchemaChange_Change() {}
+
 // NewTable is made by its spec, then the changes in then: its other keys, checks, indexes, comments, triggers.
 type NewTable struct {
 	state                  protoimpl.MessageState `protogen:"opaque.v1"`
@@ -1032,7 +2107,7 @@ type NewTable struct {
 
 func (x *NewTable) Reset() {
 	*x = NewTable{}
-	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[3]
+	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1044,7 +2119,7 @@ func (x *NewTable) String() string {
 func (*NewTable) ProtoMessage() {}
 
 func (x *NewTable) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[3]
+	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1150,7 +2225,7 @@ type TableChanges struct {
 
 func (x *TableChanges) Reset() {
 	*x = TableChanges{}
-	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[4]
+	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1162,7 +2237,7 @@ func (x *TableChanges) String() string {
 func (*TableChanges) ProtoMessage() {}
 
 func (x *TableChanges) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[4]
+	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1232,6 +2307,99 @@ func (b0 TableChanges_builder) Build() *TableChanges {
 	return m0
 }
 
+// NewEnum is an enum type to create, on an engine that has them.
+type NewEnum struct {
+	state                  protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Name        *string                `protobuf:"bytes,1,opt,name=name"`
+	xxx_hidden_Labels      []string               `protobuf:"bytes,2,rep,name=labels"`
+	XXX_raceDetectHookData protoimpl.RaceDetectHookData
+	XXX_presence           [1]uint32
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
+}
+
+func (x *NewEnum) Reset() {
+	*x = NewEnum{}
+	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *NewEnum) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*NewEnum) ProtoMessage() {}
+
+func (x *NewEnum) ProtoReflect() protoreflect.Message {
+	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+func (x *NewEnum) GetName() string {
+	if x != nil {
+		if x.xxx_hidden_Name != nil {
+			return *x.xxx_hidden_Name
+		}
+		return ""
+	}
+	return ""
+}
+
+func (x *NewEnum) GetLabels() []string {
+	if x != nil {
+		return x.xxx_hidden_Labels
+	}
+	return nil
+}
+
+func (x *NewEnum) SetName(v string) {
+	x.xxx_hidden_Name = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 2)
+}
+
+func (x *NewEnum) SetLabels(v []string) {
+	x.xxx_hidden_Labels = v
+}
+
+func (x *NewEnum) HasName() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 0)
+}
+
+func (x *NewEnum) ClearName() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
+	x.xxx_hidden_Name = nil
+}
+
+type NewEnum_builder struct {
+	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
+
+	Name   *string
+	Labels []string
+}
+
+func (b0 NewEnum_builder) Build() *NewEnum {
+	m0 := &NewEnum{}
+	b, x := &b0, m0
+	_, _ = b, x
+	if b.Name != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 2)
+		x.xxx_hidden_Name = b.Name
+	}
+	x.xxx_hidden_Labels = b.Labels
+	return m0
+}
+
 type NewView struct {
 	state                  protoimpl.MessageState `protogen:"opaque.v1"`
 	xxx_hidden_Name        *string                `protobuf:"bytes,1,opt,name=name"`
@@ -1244,7 +2412,7 @@ type NewView struct {
 
 func (x *NewView) Reset() {
 	*x = NewView{}
-	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[5]
+	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1256,7 +2424,7 @@ func (x *NewView) String() string {
 func (*NewView) ProtoMessage() {}
 
 func (x *NewView) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[5]
+	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1355,7 +2523,7 @@ type NewSequence struct {
 
 func (x *NewSequence) Reset() {
 	*x = NewSequence{}
-	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[6]
+	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1367,7 +2535,7 @@ func (x *NewSequence) String() string {
 func (*NewSequence) ProtoMessage() {}
 
 func (x *NewSequence) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[6]
+	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1458,7 +2626,7 @@ type SequenceChanges struct {
 
 func (x *SequenceChanges) Reset() {
 	*x = SequenceChanges{}
-	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[7]
+	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1470,7 +2638,7 @@ func (x *SequenceChanges) String() string {
 func (*SequenceChanges) ProtoMessage() {}
 
 func (x *SequenceChanges) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[7]
+	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1556,7 +2724,35 @@ const file_dbselect_v1_schema_compare_proto_rawDesc = "" +
 	" dbselect/v1/schema_compare.proto\x12\vdbselect.v1\x1a\x19dbselect/v1/catalog.proto\x1a\x1edbselect/v1/table_change.proto\"H\n" +
 	"\tSchemaRef\x12#\n" +
 	"\rconnection_id\x18\x01 \x01(\tR\fconnectionId\x12\x16\n" +
-	"\x06schema\x18\x02 \x01(\tR\x06schema\"\xf4\x02\n" +
+	"\x06schema\x18\x02 \x01(\tR\x06schema\"6\n" +
+	"\bDbmlFile\x12\x12\n" +
+	"\x04path\x18\x01 \x01(\tR\x04path\x12\x16\n" +
+	"\x06schema\x18\x02 \x01(\tR\x06schema\"\xa3\x02\n" +
+	"\x10SchemaFileReport\x128\n" +
+	"\aproblem\x18\x01 \x01(\v2\x1e.dbselect.v1.SchemaFileProblemR\aproblem\x12\x18\n" +
+	"\aschemas\x18\x02 \x03(\tR\aschemas\x12\x16\n" +
+	"\x06schema\x18\x03 \x01(\tR\x06schema\x126\n" +
+	"\x06absent\x18\x04 \x03(\v2\x1e.dbselect.v1.SchemaFileAbsenceR\x06absent\x128\n" +
+	"\bleft_out\x18\x05 \x03(\v2\x1d.dbselect.v1.SchemaFileColumnR\aleftOut\x121\n" +
+	"\x05notes\x18\x06 \x03(\v2\x1b.dbselect.v1.SchemaFileNoteR\x05notes\"\x91\x01\n" +
+	"\x11SchemaFileProblem\x126\n" +
+	"\x04kind\x18\x01 \x01(\x0e2\".dbselect.v1.SchemaFileProblemKindR\x04kind\x12\x18\n" +
+	"\amessage\x18\x02 \x01(\tR\amessage\x12\x12\n" +
+	"\x04line\x18\x03 \x01(\rR\x04line\x12\x16\n" +
+	"\x06column\x18\x04 \x01(\rR\x06column\"_\n" +
+	"\x11SchemaFileAbsence\x126\n" +
+	"\x04kind\x18\x01 \x01(\x0e2\".dbselect.v1.SchemaFileAbsenceKindR\x04kind\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\"\x9a\x01\n" +
+	"\x10SchemaFileColumn\x12\x14\n" +
+	"\x05table\x18\x01 \x01(\tR\x05table\x12\x16\n" +
+	"\x06column\x18\x02 \x01(\tR\x06column\x12\x12\n" +
+	"\x04text\x18\x03 \x01(\tR\x04text\x12\x16\n" +
+	"\x06reason\x18\x04 \x01(\tR\x06reason\x12\x12\n" +
+	"\x04line\x18\x05 \x01(\rR\x04line\x12\x18\n" +
+	"\adefault\x18\x06 \x01(\bR\adefault\"8\n" +
+	"\x0eSchemaFileNote\x12\x12\n" +
+	"\x04line\x18\x01 \x01(\rR\x04line\x12\x12\n" +
+	"\x04text\x18\x02 \x01(\tR\x04text\"\x8e\x03\n" +
 	"\x10SchemaDifference\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12>\n" +
 	"\vobject_kind\x18\x02 \x01(\x0e2\x1d.dbselect.v1.SchemaObjectKindR\n" +
@@ -1571,7 +2767,8 @@ const file_dbselect_v1_schema_compare_proto_rawDesc = "" +
 	"\x06change\x18\b \x01(\v2\x19.dbselect.v1.SchemaChangeR\x06change\x12\x16\n" +
 	"\x06reason\x18\t \x01(\tR\x06reason\x12 \n" +
 	"\vdestructive\x18\n" +
-	" \x01(\bR\vdestructive\"\xbe\x03\n" +
+	" \x01(\bR\vdestructive\x12\x18\n" +
+	"\awithout\x18\v \x03(\tR\awithout\"\xf7\x03\n" +
 	"\fSchemaChange\x12:\n" +
 	"\fcreate_table\x18\x01 \x01(\v2\x15.dbselect.v1.NewTableH\x00R\vcreateTable\x12\x1f\n" +
 	"\n" +
@@ -1583,7 +2780,9 @@ const file_dbselect_v1_schema_compare_proto_rawDesc = "" +
 	"\tdrop_view\x18\x05 \x01(\tH\x00R\bdropView\x12C\n" +
 	"\x0fcreate_sequence\x18\x06 \x01(\v2\x18.dbselect.v1.NewSequenceH\x00R\x0ecreateSequence\x12%\n" +
 	"\rdrop_sequence\x18\a \x01(\tH\x00R\fdropSequence\x12E\n" +
-	"\x0ealter_sequence\x18\b \x01(\v2\x1c.dbselect.v1.SequenceChangesH\x00R\ralterSequenceB\b\n" +
+	"\x0ealter_sequence\x18\b \x01(\v2\x1c.dbselect.v1.SequenceChangesH\x00R\ralterSequence\x127\n" +
+	"\vcreate_enum\x18\t \x01(\v2\x14.dbselect.v1.NewEnumH\x00R\n" +
+	"createEnumB\b\n" +
 	"\x06change\"z\n" +
 	"\bNewTable\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12,\n" +
@@ -1591,7 +2790,10 @@ const file_dbselect_v1_schema_compare_proto_rawDesc = "" +
 	"\x04then\x18\x03 \x03(\v2\x18.dbselect.v1.TableChangeR\x04then\"V\n" +
 	"\fTableChanges\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x122\n" +
-	"\achanges\x18\x02 \x03(\v2\x18.dbselect.v1.TableChangeR\achanges\"3\n" +
+	"\achanges\x18\x02 \x03(\v2\x18.dbselect.v1.TableChangeR\achanges\"5\n" +
+	"\aNewEnum\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x16\n" +
+	"\x06labels\x18\x02 \x03(\tR\x06labels\"3\n" +
 	"\aNewView\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
 	"\x05query\x18\x02 \x01(\tR\x05query\"[\n" +
@@ -1600,12 +2802,23 @@ const file_dbselect_v1_schema_compare_proto_rawDesc = "" +
 	"\bsequence\x18\x02 \x01(\v2\x1c.dbselect.v1.SequenceDetailsR\bsequence\"Z\n" +
 	"\x0fSequenceChanges\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x123\n" +
-	"\x06change\x18\x02 \x01(\v2\x1b.dbselect.v1.SequenceChangeR\x06change*\x92\x01\n" +
+	"\x06change\x18\x02 \x01(\v2\x1b.dbselect.v1.SequenceChangeR\x06change*\xb1\x01\n" +
+	"\x15SchemaFileProblemKind\x12(\n" +
+	"$SCHEMA_FILE_PROBLEM_KIND_UNSPECIFIED\x10\x00\x12!\n" +
+	"\x1dSCHEMA_FILE_PROBLEM_KIND_GONE\x10\x01\x12'\n" +
+	"#SCHEMA_FILE_PROBLEM_KIND_UNREADABLE\x10\x02\x12\"\n" +
+	"\x1eSCHEMA_FILE_PROBLEM_KIND_EMPTY\x10\x03*\xae\x01\n" +
+	"\x15SchemaFileAbsenceKind\x12(\n" +
+	"$SCHEMA_FILE_ABSENCE_KIND_UNSPECIFIED\x10\x00\x12\"\n" +
+	"\x1eSCHEMA_FILE_ABSENCE_KIND_TABLE\x10\x01\x12#\n" +
+	"\x1fSCHEMA_FILE_ABSENCE_KIND_COLUMN\x10\x02\x12\"\n" +
+	"\x1eSCHEMA_FILE_ABSENCE_KIND_OTHER\x10\x03*\xaf\x01\n" +
 	"\x10SchemaObjectKind\x12\"\n" +
 	"\x1eSCHEMA_OBJECT_KIND_UNSPECIFIED\x10\x00\x12\x1c\n" +
 	"\x18SCHEMA_OBJECT_KIND_TABLE\x10\x01\x12\x1b\n" +
 	"\x17SCHEMA_OBJECT_KIND_VIEW\x10\x02\x12\x1f\n" +
-	"\x1bSCHEMA_OBJECT_KIND_SEQUENCE\x10\x03*\xa8\x01\n" +
+	"\x1bSCHEMA_OBJECT_KIND_SEQUENCE\x10\x03\x12\x1b\n" +
+	"\x17SCHEMA_OBJECT_KIND_ENUM\x10\x04*\xa8\x01\n" +
 	"\x10DifferenceAction\x12!\n" +
 	"\x1dDIFFERENCE_ACTION_UNSPECIFIED\x10\x00\x12\x19\n" +
 	"\x15DIFFERENCE_ACTION_ADD\x10\x01\x12\x1c\n" +
@@ -1614,43 +2827,59 @@ const file_dbselect_v1_schema_compare_proto_rawDesc = "" +
 	"\x18DIFFERENCE_ACTION_RENAME\x10\x04B\xab\x01\n" +
 	"\x0fcom.dbselect.v1B\x12SchemaCompareProtoZ9github.com/MicahParks/dbselect/gen/dbselect/v1;dbselectv1\xa2\x02\x03DXX\xaa\x02\vDbselect.V1\xca\x02\vDbselect\\V1\xe2\x02\x17Dbselect\\V1\\GPBMetadata\xea\x02\fDbselect::V1b\beditionsp\xe9\a"
 
-var file_dbselect_v1_schema_compare_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_dbselect_v1_schema_compare_proto_msgTypes = make([]protoimpl.MessageInfo, 8)
+var file_dbselect_v1_schema_compare_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
+var file_dbselect_v1_schema_compare_proto_msgTypes = make([]protoimpl.MessageInfo, 15)
 var file_dbselect_v1_schema_compare_proto_goTypes = []any{
-	(SchemaObjectKind)(0),    // 0: dbselect.v1.SchemaObjectKind
-	(DifferenceAction)(0),    // 1: dbselect.v1.DifferenceAction
-	(*SchemaRef)(nil),        // 2: dbselect.v1.SchemaRef
-	(*SchemaDifference)(nil), // 3: dbselect.v1.SchemaDifference
-	(*SchemaChange)(nil),     // 4: dbselect.v1.SchemaChange
-	(*NewTable)(nil),         // 5: dbselect.v1.NewTable
-	(*TableChanges)(nil),     // 6: dbselect.v1.TableChanges
-	(*NewView)(nil),          // 7: dbselect.v1.NewView
-	(*NewSequence)(nil),      // 8: dbselect.v1.NewSequence
-	(*SequenceChanges)(nil),  // 9: dbselect.v1.SequenceChanges
-	(*TableSpec)(nil),        // 10: dbselect.v1.TableSpec
-	(*TableChange)(nil),      // 11: dbselect.v1.TableChange
-	(*SequenceDetails)(nil),  // 12: dbselect.v1.SequenceDetails
-	(*SequenceChange)(nil),   // 13: dbselect.v1.SequenceChange
+	(SchemaFileProblemKind)(0), // 0: dbselect.v1.SchemaFileProblemKind
+	(SchemaFileAbsenceKind)(0), // 1: dbselect.v1.SchemaFileAbsenceKind
+	(SchemaObjectKind)(0),      // 2: dbselect.v1.SchemaObjectKind
+	(DifferenceAction)(0),      // 3: dbselect.v1.DifferenceAction
+	(*SchemaRef)(nil),          // 4: dbselect.v1.SchemaRef
+	(*DbmlFile)(nil),           // 5: dbselect.v1.DbmlFile
+	(*SchemaFileReport)(nil),   // 6: dbselect.v1.SchemaFileReport
+	(*SchemaFileProblem)(nil),  // 7: dbselect.v1.SchemaFileProblem
+	(*SchemaFileAbsence)(nil),  // 8: dbselect.v1.SchemaFileAbsence
+	(*SchemaFileColumn)(nil),   // 9: dbselect.v1.SchemaFileColumn
+	(*SchemaFileNote)(nil),     // 10: dbselect.v1.SchemaFileNote
+	(*SchemaDifference)(nil),   // 11: dbselect.v1.SchemaDifference
+	(*SchemaChange)(nil),       // 12: dbselect.v1.SchemaChange
+	(*NewTable)(nil),           // 13: dbselect.v1.NewTable
+	(*TableChanges)(nil),       // 14: dbselect.v1.TableChanges
+	(*NewEnum)(nil),            // 15: dbselect.v1.NewEnum
+	(*NewView)(nil),            // 16: dbselect.v1.NewView
+	(*NewSequence)(nil),        // 17: dbselect.v1.NewSequence
+	(*SequenceChanges)(nil),    // 18: dbselect.v1.SequenceChanges
+	(*TableSpec)(nil),          // 19: dbselect.v1.TableSpec
+	(*TableChange)(nil),        // 20: dbselect.v1.TableChange
+	(*SequenceDetails)(nil),    // 21: dbselect.v1.SequenceDetails
+	(*SequenceChange)(nil),     // 22: dbselect.v1.SequenceChange
 }
 var file_dbselect_v1_schema_compare_proto_depIdxs = []int32{
-	0,  // 0: dbselect.v1.SchemaDifference.object_kind:type_name -> dbselect.v1.SchemaObjectKind
-	1,  // 1: dbselect.v1.SchemaDifference.action:type_name -> dbselect.v1.DifferenceAction
-	4,  // 2: dbselect.v1.SchemaDifference.change:type_name -> dbselect.v1.SchemaChange
-	5,  // 3: dbselect.v1.SchemaChange.create_table:type_name -> dbselect.v1.NewTable
-	6,  // 4: dbselect.v1.SchemaChange.alter_table:type_name -> dbselect.v1.TableChanges
-	7,  // 5: dbselect.v1.SchemaChange.create_view:type_name -> dbselect.v1.NewView
-	8,  // 6: dbselect.v1.SchemaChange.create_sequence:type_name -> dbselect.v1.NewSequence
-	9,  // 7: dbselect.v1.SchemaChange.alter_sequence:type_name -> dbselect.v1.SequenceChanges
-	10, // 8: dbselect.v1.NewTable.table:type_name -> dbselect.v1.TableSpec
-	11, // 9: dbselect.v1.NewTable.then:type_name -> dbselect.v1.TableChange
-	11, // 10: dbselect.v1.TableChanges.changes:type_name -> dbselect.v1.TableChange
-	12, // 11: dbselect.v1.NewSequence.sequence:type_name -> dbselect.v1.SequenceDetails
-	13, // 12: dbselect.v1.SequenceChanges.change:type_name -> dbselect.v1.SequenceChange
-	13, // [13:13] is the sub-list for method output_type
-	13, // [13:13] is the sub-list for method input_type
-	13, // [13:13] is the sub-list for extension type_name
-	13, // [13:13] is the sub-list for extension extendee
-	0,  // [0:13] is the sub-list for field type_name
+	7,  // 0: dbselect.v1.SchemaFileReport.problem:type_name -> dbselect.v1.SchemaFileProblem
+	8,  // 1: dbselect.v1.SchemaFileReport.absent:type_name -> dbselect.v1.SchemaFileAbsence
+	9,  // 2: dbselect.v1.SchemaFileReport.left_out:type_name -> dbselect.v1.SchemaFileColumn
+	10, // 3: dbselect.v1.SchemaFileReport.notes:type_name -> dbselect.v1.SchemaFileNote
+	0,  // 4: dbselect.v1.SchemaFileProblem.kind:type_name -> dbselect.v1.SchemaFileProblemKind
+	1,  // 5: dbselect.v1.SchemaFileAbsence.kind:type_name -> dbselect.v1.SchemaFileAbsenceKind
+	2,  // 6: dbselect.v1.SchemaDifference.object_kind:type_name -> dbselect.v1.SchemaObjectKind
+	3,  // 7: dbselect.v1.SchemaDifference.action:type_name -> dbselect.v1.DifferenceAction
+	12, // 8: dbselect.v1.SchemaDifference.change:type_name -> dbselect.v1.SchemaChange
+	13, // 9: dbselect.v1.SchemaChange.create_table:type_name -> dbselect.v1.NewTable
+	14, // 10: dbselect.v1.SchemaChange.alter_table:type_name -> dbselect.v1.TableChanges
+	16, // 11: dbselect.v1.SchemaChange.create_view:type_name -> dbselect.v1.NewView
+	17, // 12: dbselect.v1.SchemaChange.create_sequence:type_name -> dbselect.v1.NewSequence
+	18, // 13: dbselect.v1.SchemaChange.alter_sequence:type_name -> dbselect.v1.SequenceChanges
+	15, // 14: dbselect.v1.SchemaChange.create_enum:type_name -> dbselect.v1.NewEnum
+	19, // 15: dbselect.v1.NewTable.table:type_name -> dbselect.v1.TableSpec
+	20, // 16: dbselect.v1.NewTable.then:type_name -> dbselect.v1.TableChange
+	20, // 17: dbselect.v1.TableChanges.changes:type_name -> dbselect.v1.TableChange
+	21, // 18: dbselect.v1.NewSequence.sequence:type_name -> dbselect.v1.SequenceDetails
+	22, // 19: dbselect.v1.SequenceChanges.change:type_name -> dbselect.v1.SequenceChange
+	20, // [20:20] is the sub-list for method output_type
+	20, // [20:20] is the sub-list for method input_type
+	20, // [20:20] is the sub-list for extension type_name
+	20, // [20:20] is the sub-list for extension extendee
+	0,  // [0:20] is the sub-list for field type_name
 }
 
 func init() { file_dbselect_v1_schema_compare_proto_init() }
@@ -1660,7 +2889,7 @@ func file_dbselect_v1_schema_compare_proto_init() {
 	}
 	file_dbselect_v1_catalog_proto_init()
 	file_dbselect_v1_table_change_proto_init()
-	file_dbselect_v1_schema_compare_proto_msgTypes[2].OneofWrappers = []any{
+	file_dbselect_v1_schema_compare_proto_msgTypes[8].OneofWrappers = []any{
 		(*schemaChange_CreateTable)(nil),
 		(*schemaChange_DropTable)(nil),
 		(*schemaChange_AlterTable)(nil),
@@ -1669,14 +2898,15 @@ func file_dbselect_v1_schema_compare_proto_init() {
 		(*schemaChange_CreateSequence)(nil),
 		(*schemaChange_DropSequence)(nil),
 		(*schemaChange_AlterSequence)(nil),
+		(*schemaChange_CreateEnum)(nil),
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_dbselect_v1_schema_compare_proto_rawDesc), len(file_dbselect_v1_schema_compare_proto_rawDesc)),
-			NumEnums:      2,
-			NumMessages:   8,
+			NumEnums:      4,
+			NumMessages:   15,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

@@ -14,7 +14,10 @@ import (
 )
 
 func (s *Service) CompareSchemas(ctx context.Context, req *dbselectv1.CompareSchemasRequest) (*dbselectv1.CompareSchemasResponse, error) {
-	source, err := openConn(ctx, req.GetSource().GetConnectionId())
+	if req.HasDbml() {
+		return s.compareDBML(ctx, req)
+	}
+	source, err := openConn(ctx, req.GetLive().GetConnectionId())
 	if err != nil {
 		return nil, err
 	}
@@ -22,7 +25,7 @@ func (s *Service) CompareSchemas(ctx context.Context, req *dbselectv1.CompareSch
 	if err != nil {
 		return nil, err
 	}
-	if req.GetSource().GetSchema() == "" || req.GetTarget().GetSchema() == "" {
+	if req.GetLive().GetSchema() == "" || req.GetTarget().GetSchema() == "" {
 		return nil, connect.NewError(connect.CodeInvalidArgument, "a compare needs a schema on each side")
 	}
 	if from, to := source.DB.Info().Engine, target.DB.Info().Engine; from != to {
@@ -37,11 +40,11 @@ func (s *Service) CompareSchemas(ctx context.Context, req *dbselectv1.CompareSch
 	var from, to *engine.SchemaSnapshot
 	g, gctx := errgroup.WithContext(ctx)
 	g.Go(func() (err error) {
-		from, err = readSchema(gctx, source, req.GetSource().GetSchema())
+		_, from, err = readSchema(gctx, source, req.GetLive().GetSchema())
 		return err
 	})
 	g.Go(func() (err error) {
-		to, err = readSchema(gctx, target, req.GetTarget().GetSchema())
+		_, to, err = readSchema(gctx, target, req.GetTarget().GetSchema())
 		return err
 	})
 	if err := g.Wait(); err != nil {
@@ -74,16 +77,16 @@ func (s *Service) ApplySchemaChanges(ctx context.Context, req *dbselectv1.ApplyS
 	return dbselectv1.ApplySchemaChangesResponse_builder{Statements: engine.Displays(stmts)}.Build(), nil
 }
 
-// readSchema is one side of a compare, a schema the catalog does not list not_found.
-func readSchema(ctx context.Context, conn *session.Conn, schema string) (*engine.SchemaSnapshot, error) {
-	snapshot, err := engine.ReadSchema(ctx, conn.DB, schema)
+// readSchema is a schema as the catalog lists it and all of it read, one the catalog does not list not_found.
+func readSchema(ctx context.Context, conn *session.Conn, schema string) (*dbselectv1.Schema, *engine.SchemaSnapshot, error) {
+	listed, snapshot, err := engine.ReadWhole(ctx, conn.DB, schema)
 	if errors.Is(err, engine.ErrSchemaNotFound) {
-		return nil, connect.NewError(connect.CodeNotFound, err.Error())
+		return nil, nil, connect.NewError(connect.CodeNotFound, err.Error())
 	}
 	if err != nil {
-		return nil, rpcError(conn.DB, err)
+		return nil, nil, rpcError(conn.DB, err)
 	}
-	return snapshot, nil
+	return listed, snapshot, nil
 }
 
 // engineName is an engine as a person names it.

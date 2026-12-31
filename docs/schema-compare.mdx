@@ -29,12 +29,34 @@ Type in the filter above the list to narrow it by table, column, or type. **Comp
 
 **Swap** turns the comparison around. Since **Apply** changes the target, a target on another connection moves the comparison to that connection's workspace.
 
+## Compare with a DBML file
+
+A DBML file, the text language of dbdiagram.io, can be the source. dbSelect lists what the target needs to have what the file says, and makes it when you apply.
+
+1. Under **Source**, choose **A DBML file…**, or press <Kbd>Ctrl</Kbd>+<Kbd>K</Kbd> and find **Compare with a DBML file…**. Pick the file.
+2. Pick the **Target**. If the file names several schemas, pick one of those too. Tables that name no schema are compared with the target you pick.
+3. Check the changes, choose **Apply N changes**, and read the whole script before you confirm it.
+
+dbSelect reads the file from its place each time. After you edit it, choose **Compare again**.
+
+A file only adds and changes. What the target has and the file doesn't say is never dropped: **Show them** lists it.
+
+Types are the target database's own. `int` and `integer` are one type on PostgreSQL, but a type the database doesn't have, such as `money2`, is named and its column left out. So is `varchar` with no length on MySQL and SQL Server, and a default that isn't one plain value or expression.
+
+- An enum becomes an enum type on PostgreSQL, and the column's own `ENUM` on MySQL and MariaDB. The other databases have none, so its columns are left out.
+- `increment` makes an identity column, `AUTO_INCREMENT` on MySQL and MariaDB.
+- A name in lower case is made in upper case on Oracle, as in SQL without quotes.
+- A reference marked `<>` is no foreign key: it needs a table between the two.
+- `Records` are not inserted, and a file that takes tables from another with `use` isn't read.
+
+A file of more than 4 MB isn't read. If a file isn't DBML, dbSelect says at which line and column.
+
 ## What it compares
 
 Schema compare covers what a table's **Structure** tab [can change](/docs/schema#change-a-table-s-structure), on both sides:
 
 - a table's columns, with their types, NULL, and defaults
-- its primary key, unique keys, foreign keys with their delete action, and checks
+- its primary key, unique keys, foreign keys with what they do on delete and on update, and checks
 - its indexes
 - its comment and its columns' comments
 - its triggers

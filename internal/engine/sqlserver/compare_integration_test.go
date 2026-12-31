@@ -28,7 +28,7 @@ func testCompare(t *testing.T, _, url string) {
 		Drop: []string{
 			"DROP VIEW IF EXISTS {schema}.cmp_v", "DROP VIEW IF EXISTS {schema}.cmp_new_v", "DROP VIEW IF EXISTS {schema}.cmp_old_v",
 			"DROP TABLE IF EXISTS {schema}.cmp_new", "DROP TABLE IF EXISTS {schema}.cmp_t", "DROP TABLE IF EXISTS {schema}.cmp_old",
-			"DROP TABLE IF EXISTS {schema}.cmp_parent",
+			"DROP TABLE IF EXISTS {schema}.cmp_types", "DROP TABLE IF EXISTS {schema}.cmp_parent",
 			"DROP SEQUENCE IF EXISTS {schema}.cmp_seq", "DROP SEQUENCE IF EXISTS {schema}.cmp_new_seq", "DROP SEQUENCE IF EXISTS {schema}.cmp_old_seq",
 			"DROP SCHEMA IF EXISTS {schema}",
 		},
@@ -36,6 +36,16 @@ func testCompare(t *testing.T, _, url string) {
 			"CREATE SCHEMA {schema}",
 			"CREATE TABLE {schema}.cmp_parent (id int PRIMARY KEY, code varchar(20) NOT NULL)",
 			"CREATE SEQUENCE {schema}.cmp_seq AS bigint START WITH 1 INCREMENT BY 1",
+		},
+		DBML: []string{"partial indexes: cmp_t_expr_idx on cmp_t", "sequences: cmp_new_seq, cmp_seq", "triggers: cmp_trg on cmp_t", "views: cmp_new_v, cmp_v"},
+		Types: []string{
+			`CREATE TABLE {schema}.cmp_types (id bigint NOT NULL IDENTITY, part smallint NOT NULL, [Unit Price] decimal(10,2) DEFAULT -1.50, note nvarchar(40) DEFAULT N'it''s \ one',
+				body nvarchar(max), code varchar(20), fixed char(3), made datetime2 DEFAULT sysutcdatetime(), at datetimeoffset(3), hour time, day date DEFAULT '2026-01-31',
+				ok bit NOT NULL DEFAULT 0, [key] uniqueidentifier DEFAULT newid(), raw varbinary(16), ratio float, small real, cash money, amount int DEFAULT (1 + 2), parent_id int,
+				CONSTRAINT cmp_types_pk PRIMARY KEY (id, part), CONSTRAINT cmp_types_pair UNIQUE (part, code),
+				CONSTRAINT cmp_types_parent_fk FOREIGN KEY (parent_id) REFERENCES {schema}.cmp_parent (id) ON UPDATE CASCADE ON DELETE SET NULL,
+				CONSTRAINT cmp_types_kind CHECK (code IN ('a', 'b') OR (part > 0 AND ratio IS NOT NULL)))`,
+			"CREATE UNIQUE INDEX cmp_types_day ON {schema}.cmp_types (day)",
 		},
 		SourceOnly: []string{
 			`CREATE TABLE {schema}.cmp_t (id int PRIMARY KEY, parent_id int, qty bigint DEFAULT 0, note varchar(40) DEFAULT 'n',

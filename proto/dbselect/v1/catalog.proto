@@ -189,6 +189,8 @@ message Constraint {
   // check is a check's condition alone, as ConstraintSpec.check takes it.
   string check = 8;
   string definition = 9;
+  // on_update is a foreign key's action, as ConstraintSpec.on_update takes it; empty where the engine has none.
+  string on_update = 10;
 }
 
 message Index {

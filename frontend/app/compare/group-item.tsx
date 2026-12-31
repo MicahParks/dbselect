@@ -187,6 +187,9 @@ function Row({
       {whole && d.action === DifferenceAction.ADD && (
         <span className="diff-text text-quiet">create</span>
       )}
+      {d.without.length > 0 && (
+        <span className="chip chip-warning chip-name">without {d.without.join(", ")}</span>
+      )}
       {d.destructive && (
         <span className="chip chip-danger">
           {d.action === DifferenceAction.DROP ? "drop" : "may lose data"}

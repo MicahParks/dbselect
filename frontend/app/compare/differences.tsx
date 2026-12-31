@@ -11,7 +11,7 @@ import { faTerminal } from "@fortawesome/sharp-solid-svg-icons/faTerminal";
 import { faTriangleExclamation } from "@fortawesome/sharp-solid-svg-icons/faTriangleExclamation";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { keepPreviousData, useMutation, useQuery } from "@tanstack/react-query";
-import { useEffect, useId, useMemo, useState } from "react";
+import { type ReactNode, useEffect, useId, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 
 import { ErrorCallout } from "~/components/error-callout";
@@ -51,6 +51,7 @@ export function Differences({
   targetSchema,
   comparing,
   onCompare,
+  fromFile,
 }: {
   differences: SchemaDifference[];
   /** targetName is the target schema as the compare names it, by its connection too beside another's. */
@@ -59,6 +60,11 @@ export function Differences({
   /** comparing is true while the schemas are read again. */
   comparing: boolean;
   onCompare: () => Promise<unknown>;
+  /**
+   * fromFile is a source that is a file: its name, what is said of it over the list, and what Apply leaves out of
+   * it. Its SQL is not of a database the customer has, so all of it is shown before any runs.
+   */
+  fromFile?: { name: string; lead: ReactNode; leaves: string };
 }) {
   const { connection, store } = useWorkspace();
   const navigate = useNavigate();
@@ -121,7 +127,7 @@ export function Differences({
   const confirmed = useConfirmedWrite();
   // What drops or may lose data is asked about by name: that dialog is the confirmation.
   const start = () =>
-    risky.length > 0
+    risky.length > 0 || fromFile
       ? setConfirming(true)
       : confirmed({
           title: `Apply ${countOf(changes.length, "change")} to ${targetName}`,
@@ -168,7 +174,7 @@ export function Differences({
       id: "again",
       label: "Compare again",
       icon: faArrowsRotate,
-      why: "Read both schemas again",
+      why: fromFile ? "Read the file and the schema again" : "Read both schemas again",
       loading: comparing && !apply.isPending,
       disabled: working,
       onSelect: () => void onCompare(),
@@ -242,6 +248,7 @@ export function Differences({
         }
       />
       <div className="pane-scroll compare-scroll">
+        {fromFile?.lead}
         {groups.length === 0 ? (
           <EmptyState
             icon={faFilterSlash}
@@ -388,6 +395,7 @@ export function Differences({
         targetSchema={targetSchema}
         picked={picked}
         transactional={transactional}
+        script={fromFile && { file: fromFile.name, leaves: fromFile.leaves, statements: plan }}
         onApply={() => {
           setConfirming(false);
           apply.mutate(changes);

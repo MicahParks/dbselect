@@ -305,6 +305,16 @@ func planOne(ctx context.Context, db DB, comparer SchemaComparer, schema string,
 			return nil, unsupported("changing a sequence")
 		}
 		stmts, err = alterer.PlanSequence(ctx, schema, sequence.GetName(), sequence.GetChange())
+	case dbselectv1.SchemaChange_CreateEnum_case:
+		enums, ok := db.(EnumCreator)
+		enum := c.GetCreateEnum()
+		switch {
+		case !ok:
+			return nil, unsupported("creating an enum type")
+		case enum.GetName() == "" || len(enum.GetLabels()) == 0:
+			return nil, errors.New("an enum type to create needs a name and its values")
+		}
+		stmts = enums.PlanCreateEnum(schema, enum.GetName(), enum.GetLabels())
 	}
 	return stmts, err
 }

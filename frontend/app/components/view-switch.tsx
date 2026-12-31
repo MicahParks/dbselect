@@ -9,6 +9,8 @@ export interface ViewChoice<V extends string> {
   view: V;
   label: string;
   icon: IconDefinition;
+  /** why is the reason it cannot be chosen, where it cannot. */
+  why?: string;
 }
 
 /**
@@ -37,7 +39,13 @@ export function ViewSwitch<V extends string>({
       onInput={(e) => onChange((e.target as WaRadioGroup).value as V)}
     >
       {views.map((choice) => (
-        <wa-radio key={choice.view} appearance="button" value={choice.view}>
+        <wa-radio
+          key={choice.view}
+          appearance="button"
+          value={choice.view}
+          disabled={choice.why !== undefined}
+          title={choice.why}
+        >
           <FontAwesomeIcon icon={choice.icon} />{" "}
           <span className="view-switch-label">{choice.label}</span>
         </wa-radio>

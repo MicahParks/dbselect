@@ -41,6 +41,8 @@ message ConstraintSpec {
   string on_delete = 7;
   // check is a check's condition.
   string check = 8;
+  // on_update is a foreign key's action, as on_delete is.
+  string on_update = 9;
 }
 
 message DropConstraint {

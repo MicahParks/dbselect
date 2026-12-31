@@ -23,6 +23,15 @@ func TestCompare(t *testing.T) {
 		SourceSchema: Schema,
 		TargetSchema: Schema,
 		Setup:        []string{"CREATE TABLE cmp_parent (id INTEGER PRIMARY KEY, code TEXT NOT NULL)"},
+		DBML:         []string{"indexes on expressions: cmp_t_expr_idx on cmp_t", "triggers: cmp_trg on cmp_t", "views: cmp_new_v, cmp_v"},
+		Types: []string{
+			`CREATE TABLE cmp_types (id INTEGER NOT NULL, part int, "Unit Price" DECIMAL(10,2) DEFAULT -1.50, note TEXT DEFAULT 'it''s \ one', any_value, code VARCHAR(20),
+				made TEXT DEFAULT CURRENT_TIMESTAMP, day TEXT DEFAULT (date('now')), ok BOOLEAN DEFAULT 1, parent_id INTEGER,
+				CONSTRAINT cmp_types_pk PRIMARY KEY (id, part), CONSTRAINT cmp_types_pair UNIQUE (part, code),
+				CONSTRAINT cmp_types_parent_fk FOREIGN KEY (parent_id) REFERENCES cmp_parent (id) ON UPDATE CASCADE ON DELETE SET NULL,
+				CONSTRAINT cmp_types_kind CHECK (code IN ('a', 'b') OR (part > 0 AND day IS NOT NULL)))`,
+			"CREATE UNIQUE INDEX cmp_types_day ON cmp_types (day)",
+		},
 		SourceOnly: []string{
 			`CREATE TABLE cmp_t (id INTEGER PRIMARY KEY, parent_id INTEGER, qty BIGINT DEFAULT 0, note TEXT DEFAULT 'n', kind TEXT NOT NULL, added TEXT,
 				CONSTRAINT cmp_t_parent_fk FOREIGN KEY (parent_id) REFERENCES cmp_parent (id) ON DELETE CASCADE,

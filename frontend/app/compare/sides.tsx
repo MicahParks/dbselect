@@ -1,4 +1,5 @@
 import "@awesome.me/webawesome-pro/dist/components/button/button.js";
+import "@awesome.me/webawesome-pro/dist/components/divider/divider.js";
 import "@awesome.me/webawesome-pro/dist/components/option/option.js";
 import "@awesome.me/webawesome-pro/dist/components/select/select.js";
 import "@awesome.me/webawesome-pro/dist/components/tooltip/tooltip.js";
@@ -6,11 +7,12 @@ import type WaSelect from "@awesome.me/webawesome-pro/dist/components/select/sel
 import { faArrowRight } from "@fortawesome/sharp-solid-svg-icons/faArrowRight";
 import { faRightLeft } from "@fortawesome/sharp-solid-svg-icons/faRightLeft";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { useId } from "react";
+import { type RefObject, useId } from "react";
 
 import type { Connection } from "~/gen/dbselect/v1/connection_pb";
 import { label } from "~/lib/session";
-import type { Comparison } from "~/workspace/store";
+import type { ComparedFile, Comparison } from "~/workspace/store";
+import { type SourceFile, sourceKind, type SourceKind, sourceKinds } from "./files";
 
 /** Picked is a compare as its pickers name it: each side's connection and its schema, empty where none is picked. */
 export interface Picked {
@@ -18,6 +20,8 @@ export interface Picked {
   sourceSchema: string;
   target: string;
   targetSchema: string;
+  /** file is the source where it is a file: source and sourceSchema are then empty. */
+  file?: ComparedFile;
 }
 
 /**
@@ -28,18 +32,27 @@ export function Sides({
   comparison,
   target,
   source,
+  file,
+  fileSchemas,
+  sourceSelect,
   peers,
   sourceSchemas,
   targetSchemas,
   swappable,
   locked,
   onPick,
+  onFile,
   onSwap,
 }: {
   comparison: Comparison;
   target: Connection;
   /** source is the source's connection, or nothing once it has closed. */
   source: Connection | undefined;
+  /** file is the source where it is one, and fileSchemas the schemas it names once it is read. */
+  file: SourceFile | undefined;
+  fileSchemas: { schemas: string[]; schema: string } | undefined;
+  /** sourceSelect takes the focus back from the dialog that chose a file. */
+  sourceSelect: RefObject<WaSelect | null>;
   /** peers are the open connections of the target's engine, the target's own among them. */
   peers: Connection[];
   /** sourceSchemas and targetSchemas are each side's schemas, once its catalog is read. */
@@ -49,6 +62,8 @@ export function Sides({
   /** locked holds both sides as they are. */
   locked: boolean;
   onPick: (next: Picked) => void;
+  /** onFile asks for a file as the source, or is missing where the view reads none. */
+  onFile: ((kind: SourceKind) => void) | undefined;
   onSwap: () => void;
 }) {
   const swap = useId();
@@ -64,6 +79,15 @@ export function Sides({
       <Side
         name="Source"
         connection={source}
+        file={file}
+        fileSchemas={fileSchemas}
+        select={(select) => {
+          sourceSelect.current = select;
+        }}
+        onFile={onFile}
+        onFileSchema={(schema) =>
+          file && onPick({ ...now, file: { format: file.kind.format, path: file.path, schema } })
+        }
         peers={peers}
         schema={comparison.sourceSchema}
         schemas={sourceSchemas}
@@ -80,8 +104,21 @@ export function Sides({
         schema={comparison.targetSchema}
         schemas={targetSchemas}
         locked={locked}
-        onConnection={(id) => onPick({ ...now, target: id, targetSchema: "" })}
-        onSchema={(schema) => onPick({ ...now, targetSchema: schema })}
+        onConnection={(id) =>
+          onPick({
+            ...now,
+            target: id,
+            targetSchema: "",
+            file: file && { format: file.kind.format, path: file.path, schema: file.schema },
+          })
+        }
+        onSchema={(schema) =>
+          onPick({
+            ...now,
+            targetSchema: schema,
+            file: file && { format: file.kind.format, path: file.path, schema: file.schema },
+          })
+        }
       />
       <wa-button
         id={swap}
@@ -97,9 +134,11 @@ export function Sides({
         Swap
       </wa-button>
       <wa-tooltip for={swap}>
-        {moves
-          ? `Make ${label(source)} the target. The compare moves to its workspace, since Apply changes the target.`
-          : "Make the source the target, and the target the source"}
+        {file
+          ? `A ${file.kind.noun} is only ever the source: nothing is applied to a file.`
+          : moves
+            ? `Make ${label(source)} the target. The compare moves to its workspace, since Apply changes the target.`
+            : "Make the source the target, and the target the source"}
       </wa-tooltip>
     </div>
   );
@@ -111,9 +150,17 @@ function withCurrent(schemas: string[] | undefined, schema: string): string[] {
   return schema === "" || list.includes(schema) ? list : [schema, ...list];
 }
 
+/** FILE marks an option of the source's select that is a kind of file, before the kind. */
+const FILE = "file:";
+
 function Side({
   name,
   connection,
+  file,
+  fileSchemas,
+  select,
+  onFile,
+  onFileSchema,
   peers,
   schema,
   schemas,
@@ -123,6 +170,11 @@ function Side({
 }: {
   name: "Source" | "Target";
   connection: Connection | undefined;
+  file?: SourceFile;
+  fileSchemas?: { schemas: string[]; schema: string };
+  select?: (select: WaSelect | null) => void;
+  onFile?: (kind: SourceKind) => void;
+  onFileSchema?: (schema: string) => void;
   peers: Connection[];
   schema: string;
   schemas: string[] | undefined;
@@ -132,17 +184,24 @@ function Side({
 }) {
   // A schema's name may hold a space, which a select's value cannot: an option is named by its place.
   const options = withCurrent(schemas, schema);
+  const current = file ? FILE + file.kind.format : (connection?.id ?? "");
+  const several = fileSchemas !== undefined && fileSchemas.schemas.length > 1;
   return (
     <div className="compare-side" role="group" aria-label={name}>
       <wa-select
+        ref={select}
         size="s"
         className="inline-label compare-connection"
         placeholder="Closed: pick another"
         disabled={locked}
-        value={connection?.id ?? ""}
+        value={current}
         onInput={(e) => {
           const id = String((e.target as WaSelect).value ?? "");
-          if (id !== "" && id !== connection?.id) {
+          if (id.startsWith(FILE)) {
+            // The file is asked for first: the select goes back to what it was until there is one.
+            (e.target as WaSelect).value = current;
+            onFile?.(sourceKind(id.slice(FILE.length) as SourceKind["format"]));
+          } else if (id !== "" && id !== connection?.id) {
             onConnection(id);
           }
         }}
@@ -159,32 +218,83 @@ function Side({
             </span>
           </wa-option>
         ))}
+        {(onFile || file) && (
+          <>
+            <wa-divider></wa-divider>
+            <small className="compare-from-file">From a file</small>
+            {sourceKinds.map((kind) => (
+              <wa-option key={kind.format} value={FILE + kind.format} label={kind.noun}>
+                {kind.item}
+              </wa-option>
+            ))}
+          </>
+        )}
       </wa-select>
-      <wa-select
-        // The select keeps the label of the option it first showed: a side's schemas are another connection's.
-        key={connection?.id ?? ""}
-        size="s"
-        className="inline-label compare-schema mono-value"
-        placeholder={schemas === undefined && connection ? "Reading…" : "Pick a schema"}
-        disabled={connection === undefined || locked}
-        value={schema === "" ? "" : String(options.indexOf(schema))}
-        onInput={(e) => {
-          const place = String((e.target as WaSelect).value ?? "");
-          const next = place === "" ? undefined : options[Number(place)];
-          if (next !== undefined && next !== schema) {
-            onSchema(next);
-          }
-        }}
-      >
-        <span slot="label">
-          <span className="wa-visually-hidden">{name} </span>schema
+      {file && (
+        <span className="compare-file">
+          <span className="chip chip-name mono compare-file-name" title={file.path}>
+            {file.name}
+          </span>
+          <wa-button
+            size="s"
+            appearance="plain"
+            disabled={locked}
+            onClick={() => onFile?.(file.kind)}
+          >
+            Change…
+          </wa-button>
         </span>
-        {options.map((s, i) => (
-          <wa-option key={s} value={String(i)}>
-            {s}
-          </wa-option>
-        ))}
-      </wa-select>
+      )}
+      {file && several && (
+        <wa-select
+          size="s"
+          className="inline-label compare-schema mono-value"
+          disabled={locked}
+          value={String(fileSchemas.schemas.indexOf(fileSchemas.schema))}
+          onInput={(e) => {
+            const next = fileSchemas.schemas[Number((e.target as WaSelect).value)];
+            if (next !== undefined && next !== fileSchemas.schema) {
+              onFileSchema?.(next);
+            }
+          }}
+        >
+          <span slot="label">
+            <span className="wa-visually-hidden">{name} </span>schema
+          </span>
+          {fileSchemas.schemas.map((s, i) => (
+            <wa-option key={s} value={String(i)}>
+              {s === "" ? "No schema named" : s}
+            </wa-option>
+          ))}
+        </wa-select>
+      )}
+      {!file && (
+        <wa-select
+          // The select keeps the label of the option it first showed: a side's schemas are another connection's.
+          key={connection?.id ?? ""}
+          size="s"
+          className="inline-label compare-schema mono-value"
+          placeholder={schemas === undefined && connection ? "Reading…" : "Pick a schema"}
+          disabled={connection === undefined || locked}
+          value={schema === "" ? "" : String(options.indexOf(schema))}
+          onInput={(e) => {
+            const place = String((e.target as WaSelect).value ?? "");
+            const next = place === "" ? undefined : options[Number(place)];
+            if (next !== undefined && next !== schema) {
+              onSchema(next);
+            }
+          }}
+        >
+          <span slot="label">
+            <span className="wa-visually-hidden">{name} </span>schema
+          </span>
+          {options.map((s, i) => (
+            <wa-option key={s} value={String(i)}>
+              {s}
+            </wa-option>
+          ))}
+        </wa-select>
+      )}
     </div>
   );
 }

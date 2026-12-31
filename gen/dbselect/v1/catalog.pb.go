@@ -3013,6 +3013,7 @@ type Constraint struct {
 	xxx_hidden_OnDelete          *string                `protobuf:"bytes,7,opt,name=on_delete,json=onDelete"`
 	xxx_hidden_Check             *string                `protobuf:"bytes,8,opt,name=check"`
 	xxx_hidden_Definition        *string                `protobuf:"bytes,9,opt,name=definition"`
+	xxx_hidden_OnUpdate          *string                `protobuf:"bytes,10,opt,name=on_update,json=onUpdate"`
 	XXX_raceDetectHookData       protoimpl.RaceDetectHookData
 	XXX_presence                 [1]uint32
 	unknownFields                protoimpl.UnknownFields
@@ -3127,14 +3128,24 @@ func (x *Constraint) GetDefinition() string {
 	return ""
 }
 
+func (x *Constraint) GetOnUpdate() string {
+	if x != nil {
+		if x.xxx_hidden_OnUpdate != nil {
+			return *x.xxx_hidden_OnUpdate
+		}
+		return ""
+	}
+	return ""
+}
+
 func (x *Constraint) SetName(v string) {
 	x.xxx_hidden_Name = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 9)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 10)
 }
 
 func (x *Constraint) SetKind(v ConstraintKind) {
 	x.xxx_hidden_Kind = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 9)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 10)
 }
 
 func (x *Constraint) SetColumns(v []string) {
@@ -3143,12 +3154,12 @@ func (x *Constraint) SetColumns(v []string) {
 
 func (x *Constraint) SetReferencedSchema(v string) {
 	x.xxx_hidden_ReferencedSchema = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 9)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 10)
 }
 
 func (x *Constraint) SetReferencedTable(v string) {
 	x.xxx_hidden_ReferencedTable = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 9)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 10)
 }
 
 func (x *Constraint) SetReferencedColumns(v []string) {
@@ -3157,17 +3168,22 @@ func (x *Constraint) SetReferencedColumns(v []string) {
 
 func (x *Constraint) SetOnDelete(v string) {
 	x.xxx_hidden_OnDelete = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 6, 9)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 6, 10)
 }
 
 func (x *Constraint) SetCheck(v string) {
 	x.xxx_hidden_Check = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 7, 9)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 7, 10)
 }
 
 func (x *Constraint) SetDefinition(v string) {
 	x.xxx_hidden_Definition = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 8, 9)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 8, 10)
+}
+
+func (x *Constraint) SetOnUpdate(v string) {
+	x.xxx_hidden_OnUpdate = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 9, 10)
 }
 
 func (x *Constraint) HasName() bool {
@@ -3219,6 +3235,13 @@ func (x *Constraint) HasDefinition() bool {
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 8)
 }
 
+func (x *Constraint) HasOnUpdate() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 9)
+}
+
 func (x *Constraint) ClearName() {
 	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
 	x.xxx_hidden_Name = nil
@@ -3254,6 +3277,11 @@ func (x *Constraint) ClearDefinition() {
 	x.xxx_hidden_Definition = nil
 }
 
+func (x *Constraint) ClearOnUpdate() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 9)
+	x.xxx_hidden_OnUpdate = nil
+}
+
 type Constraint_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
@@ -3268,6 +3296,8 @@ type Constraint_builder struct {
 	// check is a check's condition alone, as ConstraintSpec.check takes it.
 	Check      *string
 	Definition *string
+	// on_update is a foreign key's action, as ConstraintSpec.on_update takes it; empty where the engine has none.
+	OnUpdate *string
 }
 
 func (b0 Constraint_builder) Build() *Constraint {
@@ -3275,34 +3305,38 @@ func (b0 Constraint_builder) Build() *Constraint {
 	b, x := &b0, m0
 	_, _ = b, x
 	if b.Name != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 9)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 10)
 		x.xxx_hidden_Name = b.Name
 	}
 	if b.Kind != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 9)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 10)
 		x.xxx_hidden_Kind = *b.Kind
 	}
 	x.xxx_hidden_Columns = b.Columns
 	if b.ReferencedSchema != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 9)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 10)
 		x.xxx_hidden_ReferencedSchema = b.ReferencedSchema
 	}
 	if b.ReferencedTable != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 9)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 10)
 		x.xxx_hidden_ReferencedTable = b.ReferencedTable
 	}
 	x.xxx_hidden_ReferencedColumns = b.ReferencedColumns
 	if b.OnDelete != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 6, 9)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 6, 10)
 		x.xxx_hidden_OnDelete = b.OnDelete
 	}
 	if b.Check != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 7, 9)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 7, 10)
 		x.xxx_hidden_Check = b.Check
 	}
 	if b.Definition != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 8, 9)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 8, 10)
 		x.xxx_hidden_Definition = b.Definition
+	}
+	if b.OnUpdate != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 9, 10)
+		x.xxx_hidden_OnUpdate = b.OnUpdate
 	}
 	return m0
 }
@@ -3814,7 +3848,7 @@ const file_dbselect_v1_catalog_proto_rawDesc = "" +
 	"\tgenerated\x18\n" +
 	" \x01(\tR\tgenerated\x12\x1f\n" +
 	"\venum_labels\x18\v \x03(\tR\n" +
-	"enumLabels\"\xc5\x02\n" +
+	"enumLabels\"\xe2\x02\n" +
 	"\n" +
 	"Constraint\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12/\n" +
@@ -3827,7 +3861,9 @@ const file_dbselect_v1_catalog_proto_rawDesc = "" +
 	"\x05check\x18\b \x01(\tR\x05check\x12\x1e\n" +
 	"\n" +
 	"definition\x18\t \x01(\tR\n" +
-	"definition\"\xbe\x01\n" +
+	"definition\x12\x1b\n" +
+	"\ton_update\x18\n" +
+	" \x01(\tR\bonUpdate\"\xbe\x01\n" +
 	"\x05Index\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x18\n" +
 	"\acolumns\x18\x02 \x03(\tR\acolumns\x12\x16\n" +

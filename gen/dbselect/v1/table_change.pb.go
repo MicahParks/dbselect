@@ -495,6 +495,7 @@ type ConstraintSpec struct {
 	xxx_hidden_ReferencedColumns []string               `protobuf:"bytes,6,rep,name=referenced_columns,json=referencedColumns"`
 	xxx_hidden_OnDelete          *string                `protobuf:"bytes,7,opt,name=on_delete,json=onDelete"`
 	xxx_hidden_Check             *string                `protobuf:"bytes,8,opt,name=check"`
+	xxx_hidden_OnUpdate          *string                `protobuf:"bytes,9,opt,name=on_update,json=onUpdate"`
 	XXX_raceDetectHookData       protoimpl.RaceDetectHookData
 	XXX_presence                 [1]uint32
 	unknownFields                protoimpl.UnknownFields
@@ -599,14 +600,24 @@ func (x *ConstraintSpec) GetCheck() string {
 	return ""
 }
 
+func (x *ConstraintSpec) GetOnUpdate() string {
+	if x != nil {
+		if x.xxx_hidden_OnUpdate != nil {
+			return *x.xxx_hidden_OnUpdate
+		}
+		return ""
+	}
+	return ""
+}
+
 func (x *ConstraintSpec) SetName(v string) {
 	x.xxx_hidden_Name = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 8)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 9)
 }
 
 func (x *ConstraintSpec) SetKind(v ConstraintKind) {
 	x.xxx_hidden_Kind = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 8)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 9)
 }
 
 func (x *ConstraintSpec) SetColumns(v []string) {
@@ -615,12 +626,12 @@ func (x *ConstraintSpec) SetColumns(v []string) {
 
 func (x *ConstraintSpec) SetReferencedSchema(v string) {
 	x.xxx_hidden_ReferencedSchema = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 8)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 9)
 }
 
 func (x *ConstraintSpec) SetReferencedTable(v string) {
 	x.xxx_hidden_ReferencedTable = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 8)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 9)
 }
 
 func (x *ConstraintSpec) SetReferencedColumns(v []string) {
@@ -629,12 +640,17 @@ func (x *ConstraintSpec) SetReferencedColumns(v []string) {
 
 func (x *ConstraintSpec) SetOnDelete(v string) {
 	x.xxx_hidden_OnDelete = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 6, 8)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 6, 9)
 }
 
 func (x *ConstraintSpec) SetCheck(v string) {
 	x.xxx_hidden_Check = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 7, 8)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 7, 9)
+}
+
+func (x *ConstraintSpec) SetOnUpdate(v string) {
+	x.xxx_hidden_OnUpdate = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 8, 9)
 }
 
 func (x *ConstraintSpec) HasName() bool {
@@ -679,6 +695,13 @@ func (x *ConstraintSpec) HasCheck() bool {
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 7)
 }
 
+func (x *ConstraintSpec) HasOnUpdate() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 8)
+}
+
 func (x *ConstraintSpec) ClearName() {
 	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
 	x.xxx_hidden_Name = nil
@@ -709,6 +732,11 @@ func (x *ConstraintSpec) ClearCheck() {
 	x.xxx_hidden_Check = nil
 }
 
+func (x *ConstraintSpec) ClearOnUpdate() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 8)
+	x.xxx_hidden_OnUpdate = nil
+}
+
 type ConstraintSpec_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
@@ -723,6 +751,8 @@ type ConstraintSpec_builder struct {
 	OnDelete *string
 	// check is a check's condition.
 	Check *string
+	// on_update is a foreign key's action, as on_delete is.
+	OnUpdate *string
 }
 
 func (b0 ConstraintSpec_builder) Build() *ConstraintSpec {
@@ -730,30 +760,34 @@ func (b0 ConstraintSpec_builder) Build() *ConstraintSpec {
 	b, x := &b0, m0
 	_, _ = b, x
 	if b.Name != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 8)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 9)
 		x.xxx_hidden_Name = b.Name
 	}
 	if b.Kind != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 8)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 9)
 		x.xxx_hidden_Kind = *b.Kind
 	}
 	x.xxx_hidden_Columns = b.Columns
 	if b.ReferencedSchema != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 8)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 9)
 		x.xxx_hidden_ReferencedSchema = b.ReferencedSchema
 	}
 	if b.ReferencedTable != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 8)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 9)
 		x.xxx_hidden_ReferencedTable = b.ReferencedTable
 	}
 	x.xxx_hidden_ReferencedColumns = b.ReferencedColumns
 	if b.OnDelete != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 6, 8)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 6, 9)
 		x.xxx_hidden_OnDelete = b.OnDelete
 	}
 	if b.Check != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 7, 8)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 7, 9)
 		x.xxx_hidden_Check = b.Check
+	}
+	if b.OnUpdate != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 8, 9)
+		x.xxx_hidden_OnUpdate = b.OnUpdate
 	}
 	return m0
 }
@@ -3819,7 +3853,7 @@ const file_dbselect_v1_table_change_proto_rawDesc = "" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x1b\n" +
 	"\tdata_type\x18\x02 \x01(\tR\bdataType\x12\x1a\n" +
 	"\bnullable\x18\x03 \x01(\bR\bnullable\x12#\n" +
-	"\rdefault_value\x18\x04 \x01(\tR\fdefaultValue\"\xa9\x02\n" +
+	"\rdefault_value\x18\x04 \x01(\tR\fdefaultValue\"\xc6\x02\n" +
 	"\x0eConstraintSpec\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12/\n" +
 	"\x04kind\x18\x02 \x01(\x0e2\x1b.dbselect.v1.ConstraintKindR\x04kind\x12\x18\n" +
@@ -3828,7 +3862,8 @@ const file_dbselect_v1_table_change_proto_rawDesc = "" +
 	"\x10referenced_table\x18\x05 \x01(\tR\x0freferencedTable\x12-\n" +
 	"\x12referenced_columns\x18\x06 \x03(\tR\x11referencedColumns\x12\x1b\n" +
 	"\ton_delete\x18\a \x01(\tR\bonDelete\x12\x14\n" +
-	"\x05check\x18\b \x01(\tR\x05check\"U\n" +
+	"\x05check\x18\b \x01(\tR\x05check\x12\x1b\n" +
+	"\ton_update\x18\t \x01(\tR\bonUpdate\"U\n" +
 	"\x0eDropConstraint\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12/\n" +
 	"\x04kind\x18\x02 \x01(\x0e2\x1b.dbselect.v1.ConstraintKindR\x04kind\"Q\n" +

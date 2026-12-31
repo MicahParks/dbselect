@@ -226,6 +226,8 @@ message ExportSchemaDiagramResponse {
   string text = 1;
   // truncated is a diagram of the schema's first tables by name alone, as SchemaDiagram's.
   bool truncated = 2;
+  // dbml is what a DBML text holds and leaves out.
+  DbmlReport dbml = 3;
 }
 
 message ExportSchemaDocumentRequest {
@@ -504,12 +506,18 @@ message DropTableResponse {
 }
 
 message CompareSchemasRequest {
-  SchemaRef source = 1;
+  // source is what the target is brought to: a schema as it is, or a file that describes one.
+  oneof source {
+    SchemaRef live = 1;
+    DbmlFile dbml = 3;
+  }
   SchemaRef target = 2;
 }
 
 message CompareSchemasResponse {
   repeated SchemaDifference differences = 1;
+  // file is what was read of a source that is a file.
+  SchemaFileReport file = 2;
 }
 
 message ApplySchemaChangesRequest {

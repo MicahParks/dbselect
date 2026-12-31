@@ -398,6 +398,11 @@ type SequenceCreator interface {
 	PlanDropSequence(schema, name string) ([]Statement, error)
 }
 
+// EnumCreator is an engine that makes an enum type.
+type EnumCreator interface {
+	PlanCreateEnum(schema, name string, labels []string) []Statement
+}
+
 // ReadOnlyQuerier is an engine whose consoles take ExecParams.ReadOnly: a statement the database lets write
 // nothing. Without it ReadOnly is ErrUnsupported.
 type ReadOnlyQuerier interface{ QueriesReadOnly() }

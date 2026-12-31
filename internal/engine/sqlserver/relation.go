@@ -45,22 +45,22 @@ WHERE c.object_id = @p1
 ORDER BY c.column_id`
 
 	constraintsSQL = `
-SELECT kc.name, RTRIM(kc.type), COL_NAME(ic.object_id, ic.column_id), '', '', '', '', '', ic.key_ordinal
+SELECT kc.name, RTRIM(kc.type), COL_NAME(ic.object_id, ic.column_id), '', '', '', '', '', '', ic.key_ordinal
 FROM sys.key_constraints kc
 JOIN sys.index_columns ic ON ic.object_id = kc.parent_object_id AND ic.index_id = kc.unique_index_id AND ic.is_included_column = 0
 WHERE kc.parent_object_id = @p1
 UNION ALL
 SELECT fk.name, 'F', COL_NAME(fkc.parent_object_id, fkc.parent_column_id),
        OBJECT_SCHEMA_NAME(fkc.referenced_object_id), OBJECT_NAME(fkc.referenced_object_id),
-       COL_NAME(fkc.referenced_object_id, fkc.referenced_column_id), fk.delete_referential_action_desc, '', fkc.constraint_column_id
+       COL_NAME(fkc.referenced_object_id, fkc.referenced_column_id), fk.delete_referential_action_desc, fk.update_referential_action_desc, '', fkc.constraint_column_id
 FROM sys.foreign_keys fk
 JOIN sys.foreign_key_columns fkc ON fkc.constraint_object_id = fk.object_id
 WHERE fk.parent_object_id = @p1
 UNION ALL
-SELECT cc.name, 'C', COALESCE(COL_NAME(cc.parent_object_id, NULLIF(cc.parent_column_id, 0)), ''), '', '', '', '', cc.definition, 1
+SELECT cc.name, 'C', COALESCE(COL_NAME(cc.parent_object_id, NULLIF(cc.parent_column_id, 0)), ''), '', '', '', '', '', cc.definition, 1
 FROM sys.check_constraints cc
 WHERE cc.parent_object_id = @p1
-ORDER BY 1, 9`
+ORDER BY 1, 10`
 
 	indexesSQL = `
 SELECT i.name, i.is_unique, i.is_primary_key, LOWER(i.type_desc), COL_NAME(ic.object_id, ic.column_id), COALESCE(i.filter_definition, '')
@@ -163,14 +163,14 @@ func (d *DB) Relation(ctx context.Context, schema, name string) (*dbselectv1.Rel
 	onDelete := ""
 	finish := func() {
 		if constraint != nil {
-			constraint.SetDefinition(dialect.Constraint(constraint, onDelete))
+			constraint.SetDefinition(dialect.Constraint(constraint, onDelete) + engine.OnUpdate(constraint.GetOnUpdate()))
 			r.SetConstraints(append(r.GetConstraints(), constraint))
 		}
 	}
 	err = d.each(ctx, constraintsSQL, target, func(rows *sql.Rows) error {
-		var constraintName, constraintType, columnName, refSchema, refTable, refColumn, deleteRule, check string
+		var constraintName, constraintType, columnName, refSchema, refTable, refColumn, deleteRule, updateRule, check string
 		var ordinal int
-		if err := rows.Scan(&constraintName, &constraintType, &columnName, &refSchema, &refTable, &refColumn, &deleteRule, &check, &ordinal); err != nil {
+		if err := rows.Scan(&constraintName, &constraintType, &columnName, &refSchema, &refTable, &refColumn, &deleteRule, &updateRule, &check, &ordinal); err != nil {
 			return err
 		}
 		if constraint == nil || constraint.GetName() != constraintName {
@@ -186,6 +186,7 @@ func (d *DB) Relation(ctx context.Context, schema, name string) (*dbselectv1.Rel
 			switch constraintType {
 			case "F":
 				constraint.SetOnDelete(onDelete)
+				constraint.SetOnUpdate(strings.ReplaceAll(updateRule, "_", " "))
 			case "C":
 				constraint.SetCheck(check)
 			}

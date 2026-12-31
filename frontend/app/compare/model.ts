@@ -23,6 +23,7 @@ const kindWords: Record<SchemaObjectKind, string> = {
   [SchemaObjectKind.TABLE]: "table",
   [SchemaObjectKind.VIEW]: "view",
   [SchemaObjectKind.SEQUENCE]: "sequence",
+  [SchemaObjectKind.ENUM]: "enum type",
 };
 
 export function kindWord(kind: SchemaObjectKind): string {

@@ -26,10 +26,13 @@ func TestCompare(t *testing.T) {
 			expression := "CREATE INDEX cmp_t_expr_idx ON {schema}.cmp_t ((lower(note)))"
 			source := []string{"ALTER SEQUENCE {schema}.cmp_seq INCREMENT BY 5", "CREATE SEQUENCE {schema}.cmp_new_seq"}
 			target := []string{"CREATE SEQUENCE {schema}.cmp_old_seq"}
+			leftOut, made := []string{"triggers: cmp_trg on cmp_t", "views: cmp_new_v, cmp_v"}, []string(nil)
 			if mariadb {
+				leftOut = append(leftOut, "indexes of a method of the database's own: cmp_t_expr_idx on cmp_t", "sequences: cmp_new_seq, cmp_seq")
 				setup = append(setup, "CREATE SEQUENCE {schema}.cmp_seq")
 				expression = "CREATE FULLTEXT INDEX cmp_t_expr_idx ON {schema}.cmp_t (note)"
 			} else {
+				leftOut = append(leftOut, "indexes on expressions: cmp_t_expr_idx on cmp_t")
 				source, target = nil, nil
 			}
 			enginetest.CompareSuite(t, enginetest.Comparing{
@@ -39,8 +42,17 @@ func TestCompare(t *testing.T) {
 				TargetSchema: "dbselect_cmp_b",
 				Comments:     true,
 				Sequences:    mariadb,
-				Drop:         []string{"DROP DATABASE IF EXISTS {schema}"},
-				Setup:        setup,
+				DBML:         leftOut,
+				Made:         made,
+				Types: []string{`CREATE TABLE {schema}.cmp_types (id bigint unsigned NOT NULL AUTO_INCREMENT, part tinyint NOT NULL, ok tinyint(1) DEFAULT 1,
+					` + "`Unit Price`" + ` decimal(10,2) DEFAULT -1.50, note varchar(40) DEFAULT 'it''s \\\\ "one"', body text, state enum('new','it''s "done"','1') NOT NULL DEFAULT 'new',
+					tags set('a','b'), data json, made timestamp NULL DEFAULT CURRENT_TIMESTAMP, at datetime(3), year_of year, bits bit(3), raw varbinary(16), blobby longblob,
+					ratio double, small float, fixed char(3), day date DEFAULT '2026-01-31', parent_id int, amount int DEFAULT (1 + 2), wide mediumint unsigned,
+					PRIMARY KEY (id, part), CONSTRAINT cmp_types_pair UNIQUE (part, fixed), UNIQUE INDEX cmp_types_day (day),
+					CONSTRAINT cmp_types_parent_fk FOREIGN KEY (parent_id) REFERENCES {schema}.cmp_parent (id) ON UPDATE CASCADE ON DELETE SET NULL,
+					CONSTRAINT cmp_types_kind CHECK (fixed IN ('a', 'b') OR (part > 0 AND ratio IS NOT NULL)))`},
+				Drop:  []string{"DROP DATABASE IF EXISTS {schema}"},
+				Setup: setup,
 				SourceOnly: append([]string{
 					`CREATE TABLE {schema}.cmp_t (id int PRIMARY KEY, parent_id int, qty bigint DEFAULT 0, note varchar(40) DEFAULT 'n' COMMENT 'the note',
 						kind varchar(10) NOT NULL, added varchar(20),

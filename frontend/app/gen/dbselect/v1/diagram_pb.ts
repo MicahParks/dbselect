@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file dbselect/v1/diagram.proto.
  */
 export const file_dbselect_v1_diagram: GenFile = /*@__PURE__*/
-  fileDesc("ChlkYnNlbGVjdC92MS9kaWFncmFtLnByb3RvEgtkYnNlbGVjdC52MSKDAQoNU2NoZW1hRGlhZ3JhbRIpCgZ0YWJsZXMYASADKAsyGS5kYnNlbGVjdC52MS5EaWFncmFtVGFibGUSNAoMZm9yZWlnbl9rZXlzGAIgAygLMh4uZGJzZWxlY3QudjEuRGlhZ3JhbUZvcmVpZ25LZXkSEQoJdHJ1bmNhdGVkGAMgASgIIkkKDERpYWdyYW1UYWJsZRIMCgRuYW1lGAEgASgJEisKB2NvbHVtbnMYAiADKAsyGi5kYnNlbGVjdC52MS5EaWFncmFtQ29sdW1uIlcKDURpYWdyYW1Db2x1bW4SDAoEbmFtZRgBIAEoCRIRCglkYXRhX3R5cGUYAiABKAkSEAoIbnVsbGFibGUYAyABKAgSEwoLcHJpbWFyeV9rZXkYBCABKAgikgEKEURpYWdyYW1Gb3JlaWduS2V5EgwKBG5hbWUYASABKAkSDQoFdGFibGUYAiABKAkSDwoHY29sdW1ucxgDIAMoCRIZChFyZWZlcmVuY2VkX3NjaGVtYRgEIAEoCRIYChByZWZlcmVuY2VkX3RhYmxlGAUgASgJEhoKEnJlZmVyZW5jZWRfY29sdW1ucxgGIAMoCSpoCg1EaWFncmFtRm9ybWF0Eh4KGkRJQUdSQU1fRk9STUFUX1VOU1BFQ0lGSUVEEAASGgoWRElBR1JBTV9GT1JNQVRfTUVSTUFJRBABEhsKF0RJQUdSQU1fRk9STUFUX1BMQU5UVU1MEAJiCGVkaXRpb25zcOkH");
+  fileDesc("ChlkYnNlbGVjdC92MS9kaWFncmFtLnByb3RvEgtkYnNlbGVjdC52MSKDAQoNU2NoZW1hRGlhZ3JhbRIpCgZ0YWJsZXMYASADKAsyGS5kYnNlbGVjdC52MS5EaWFncmFtVGFibGUSNAoMZm9yZWlnbl9rZXlzGAIgAygLMh4uZGJzZWxlY3QudjEuRGlhZ3JhbUZvcmVpZ25LZXkSEQoJdHJ1bmNhdGVkGAMgASgIIkkKDERpYWdyYW1UYWJsZRIMCgRuYW1lGAEgASgJEisKB2NvbHVtbnMYAiADKAsyGi5kYnNlbGVjdC52MS5EaWFncmFtQ29sdW1uIlcKDURpYWdyYW1Db2x1bW4SDAoEbmFtZRgBIAEoCRIRCglkYXRhX3R5cGUYAiABKAkSEAoIbnVsbGFibGUYAyABKAgSEwoLcHJpbWFyeV9rZXkYBCABKAgikgEKEURpYWdyYW1Gb3JlaWduS2V5EgwKBG5hbWUYASABKAkSDQoFdGFibGUYAiABKAkSDwoHY29sdW1ucxgDIAMoCRIZChFyZWZlcmVuY2VkX3NjaGVtYRgEIAEoCRIYChByZWZlcmVuY2VkX3RhYmxlGAUgASgJEhoKEnJlZmVyZW5jZWRfY29sdW1ucxgGIAMoCSLJAQoKRGJtbFJlcG9ydBIOCgZ0YWJsZXMYASABKA0SEgoKcmVmZXJlbmNlcxgCIAEoDRINCgVlbnVtcxgDIAEoDRIPCgdpbmRleGVzGAQgASgNEg0KBW5vdGVzGAUgASgNEioKCGxlZnRfb3V0GAYgAygLMhguZGJzZWxlY3QudjEuRGJtbExlZnRPdXQSDwoHY29tbWVudBgHIAEoCRIRCglvd25fdHlwZXMYCCADKAkSGAoQb3duX3R5cGVfY29sdW1ucxgJIAEoDSI3CgtEYm1sTGVmdE91dBILCgNvbmUYASABKAkSDAoEbWFueRgCIAEoCRINCgVuYW1lcxgDIAMoCSqBAQoNRGlhZ3JhbUZvcm1hdBIeChpESUFHUkFNX0ZPUk1BVF9VTlNQRUNJRklFRBAAEhoKFkRJQUdSQU1fRk9STUFUX01FUk1BSUQQARIbChdESUFHUkFNX0ZPUk1BVF9QTEFOVFVNTBACEhcKE0RJQUdSQU1fRk9STUFUX0RCTUwQA2IIZWRpdGlvbnNw6Qc");
 
 /**
  * SchemaDiagram is a schema's tables and the foreign keys among them and out of them, for its ER diagram.
@@ -145,6 +145,99 @@ export const DiagramForeignKeySchema: GenMessage<DiagramForeignKey> = /*@__PURE_
   messageDesc(file_dbselect_v1_diagram, 3);
 
 /**
+ * DbmlReport is what a schema's DBML holds, and what of the schema DBML cannot say.
+ *
+ * @generated from message dbselect.v1.DbmlReport
+ */
+export type DbmlReport = Message<"dbselect.v1.DbmlReport"> & {
+  /**
+   * @generated from field: uint32 tables = 1;
+   */
+  tables: number;
+
+  /**
+   * @generated from field: uint32 references = 2;
+   */
+  references: number;
+
+  /**
+   * @generated from field: uint32 enums = 3;
+   */
+  enums: number;
+
+  /**
+   * @generated from field: uint32 indexes = 4;
+   */
+  indexes: number;
+
+  /**
+   * @generated from field: uint32 notes = 5;
+   */
+  notes: number;
+
+  /**
+   * @generated from field: repeated dbselect.v1.DbmlLeftOut left_out = 6;
+   */
+  leftOut: DbmlLeftOut[];
+
+  /**
+   * comment is the start of the text, which lists left_out; empty where nothing is left out.
+   *
+   * @generated from field: string comment = 7;
+   */
+  comment: string;
+
+  /**
+   * own_types are the engine's own among the columns' types, which another tool may not know, and own_type_columns
+   * the columns of them.
+   *
+   * @generated from field: repeated string own_types = 8;
+   */
+  ownTypes: string[];
+
+  /**
+   * @generated from field: uint32 own_type_columns = 9;
+   */
+  ownTypeColumns: number;
+};
+
+/**
+ * Describes the message dbselect.v1.DbmlReport.
+ * Use `create(DbmlReportSchema)` to create a new message.
+ */
+export const DbmlReportSchema: GenMessage<DbmlReport> = /*@__PURE__*/
+  messageDesc(file_dbselect_v1_diagram, 4);
+
+/**
+ * DbmlLeftOut is one kind of thing DBML cannot say, in words for one of them and for several.
+ *
+ * @generated from message dbselect.v1.DbmlLeftOut
+ */
+export type DbmlLeftOut = Message<"dbselect.v1.DbmlLeftOut"> & {
+  /**
+   * @generated from field: string one = 1;
+   */
+  one: string;
+
+  /**
+   * @generated from field: string many = 2;
+   */
+  many: string;
+
+  /**
+   * @generated from field: repeated string names = 3;
+   */
+  names: string[];
+};
+
+/**
+ * Describes the message dbselect.v1.DbmlLeftOut.
+ * Use `create(DbmlLeftOutSchema)` to create a new message.
+ */
+export const DbmlLeftOutSchema: GenMessage<DbmlLeftOut> = /*@__PURE__*/
+  messageDesc(file_dbselect_v1_diagram, 5);
+
+/**
  * DiagramFormat is a text an ER diagram is written as.
  *
  * @generated from enum dbselect.v1.DiagramFormat
@@ -164,6 +257,13 @@ export enum DiagramFormat {
    * @generated from enum value: DIAGRAM_FORMAT_PLANTUML = 2;
    */
   PLANTUML = 2,
+
+  /**
+   * DIAGRAM_FORMAT_DBML is dbdiagram.io's language, which holds keys, indexes, defaults, checks, notes, and enums too.
+   *
+   * @generated from enum value: DIAGRAM_FORMAT_DBML = 3;
+   */
+  DBML = 3,
 }
 
 /**

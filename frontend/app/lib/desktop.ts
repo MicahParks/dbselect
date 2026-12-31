@@ -1,8 +1,8 @@
 /**
  * FileKind is what a file picked is for, which names the OS file dialog and the files it shows first: a database
- * that is a file, a client certificate and its key, a dump to restore, a database's own tool.
+ * that is a file, a client certificate and its key, a dump to restore, a database's own tool, a schema as DBML.
  */
-export type FileKind = "database" | "certificate" | "key" | "dump" | "tool";
+export type FileKind = "database" | "certificate" | "key" | "dump" | "tool" | "dbml";
 
 /** SaveKind is what a file saved is, which titles the OS save dialog: a dump, or a statement's rows exported. */
 type SaveKind = "dump" | "export";

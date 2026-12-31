@@ -30,7 +30,7 @@ const Path = "/mcp"
 
 const instructions = `dbSelect is a SQL client. These tools reach the databases its owner turned on for AI access, under the names the owner saved them with.
 
-list_connections names them, with each one's engine and access level. list_tables and describe_table show a database's structure; schema_diagram writes a schema's tables and foreign keys as a Mermaid or PlantUML ER diagram. query runs one read-only statement and returns its rows. execute runs statements that write, on a connection whose access is read-write, or read-write-with-approval, where dbSelect shows each request to its owner and the call waits for the answer. create_chart draws a statement's result as a chart inside dbSelect, where its owner sees it, and says where to find it; create_dashboard gathers charts on one screen.
+list_connections names them, with each one's engine and access level. list_tables and describe_table show a database's structure; schema_diagram writes a schema's tables and foreign keys as a Mermaid or PlantUML ER diagram, or as DBML. query runs one read-only statement and returns its rows. execute runs statements that write, on a connection whose access is read-write, or read-write-with-approval, where dbSelect shows each request to its owner and the call waits for the answer. create_chart draws a statement's result as a chart inside dbSelect, where its owner sees it, and says where to find it; create_dashboard gathers charts on one screen.
 
 SQL is written in the connection's own dialect.`
 

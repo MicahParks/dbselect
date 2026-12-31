@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 
+import { fileName } from "~/compare/files";
 import { listenerSet } from "~/lib/listeners";
 import { persist, persisted } from "~/lib/persist";
 import { forgetParameters } from "./parameters";
@@ -63,6 +64,17 @@ export interface DiagramTab {
 /** CompareView is what a compare shows of its two schemas: how they are built, or the rows they hold. */
 export type CompareView = "structure" | "data";
 
+/** SourceFormat is what a file that stands for a schema is written in. */
+export type SourceFormat = "dbml";
+
+/** ComparedFile is a file as a compare's source, read from its path each time. */
+export interface ComparedFile {
+  format: SourceFormat;
+  path: string;
+  /** schema is the one picked of a file that names several, empty for the tables that name none. */
+  schema?: string;
+}
+
 /** Comparison is two schemas compared: the source's, and the target's, which is of the workspace's own connection. */
 export interface Comparison {
   /** source is the source's connection, or empty for the workspace's own. */
@@ -70,6 +82,8 @@ export interface Comparison {
   /** sourceSchema is empty until a source is picked. */
   sourceSchema: string;
   targetSchema: string;
+  /** file is the source where it is a file and no connection's schema: source and sourceSchema are then empty. */
+  file?: ComparedFile;
   /** view is what is shown of the two; the structure where it is unset. */
   view?: CompareView;
   /** table is the one table of the target the data view compares, where it compares one alone. */
@@ -113,6 +127,9 @@ function diagramTabId(schema: string): string {
 
 /** compareTabId names a compare's tab by its two schemas alone: its view and its table are what the tab shows. */
 export function compareTabId(c: Comparison): string {
+  if (c.file) {
+    return `cmp:${c.file.format}:${c.file.path}#${c.file.schema ?? ""}>${c.targetSchema}`;
+  }
   return `cmp:${c.source}/${c.sourceSchema}>${c.targetSchema}`;
 }
 
@@ -260,6 +277,7 @@ export class WorkspaceStore {
       sourceSchema: c.sourceSchema,
       targetSchema: c.targetSchema,
       sourceLabel,
+      ...(c.file ? { file: c.file } : {}),
       ...(c.view === "data" ? { view: c.view } : {}),
       ...(c.table ? { table: c.table } : {}),
     };
@@ -426,6 +444,7 @@ function isTab(v: unknown): v is Tab {
         (["source", "sourceLabel", "sourceSchema", "targetSchema"] as const).every(
           (key) => typeof (t as CompareTab)[key] === "string",
         ) &&
+        isComparedFile((t as CompareTab).file) &&
         [undefined, "data"].includes((t as CompareTab).view) &&
         ["string", "undefined"].includes(typeof (t as CompareTab).table)
       );
@@ -486,6 +505,18 @@ export function diagramHref(connectionId: string, schema: string, focus?: string
   return focus === undefined ? href : `${href}?focus=${encodeURIComponent(focus)}`;
 }
 
+/** isComparedFile reports a stored tab's file as one this version reads, or as none. */
+function isComparedFile(file: unknown): boolean {
+  const f = file as ComparedFile | undefined;
+  return (
+    f === undefined ||
+    (typeof f === "object" &&
+      f.format === "dbml" &&
+      typeof f.path === "string" &&
+      ["string", "undefined"].includes(typeof f.schema))
+  );
+}
+
 const COMPARE_KEYS = { source: "source", sourceSchema: "from", targetSchema: "to" } as const;
 
 /**
@@ -502,6 +533,12 @@ export function compareHref(connectionId: string, c: Comparison): string {
       query.set(key, c[field]);
     }
   }
+  if (c.file) {
+    query.set(c.file.format, c.file.path);
+    if (c.file.schema !== undefined) {
+      query.set("schema", c.file.schema);
+    }
+  }
   if (c.view === "data") {
     query.set("view", c.view);
   }
@@ -515,7 +552,10 @@ export function compareHref(connectionId: string, c: Comparison): string {
 /** comparisonOf is the comparison a compare's query names. */
 export function comparisonOf(search: string): Comparison {
   const query = new URLSearchParams(search);
+  const path = query.get("dbml");
+  const schema = query.get("schema");
   return {
+    ...(path ? { file: { format: "dbml", path, ...(schema === null ? {} : { schema }) } } : {}),
     source: query.get(COMPARE_KEYS.source) ?? "",
     sourceSchema: query.get(COMPARE_KEYS.sourceSchema) ?? "",
     targetSchema: query.get(COMPARE_KEYS.targetSchema) ?? "",
@@ -566,6 +606,9 @@ export function tabTitle(tab: Tab): string {
     case "diagram":
       return `${tab.schema} diagram`;
     case "compare": {
+      if (tab.file) {
+        return `Compare ${fileName(tab.file.path)} → ${tab.targetSchema}`;
+      }
       const pair =
         tab.sourceSchema === ""
           ? ""

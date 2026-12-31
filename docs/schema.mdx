@@ -193,6 +193,7 @@ Use **Export**, at the end of the diagram's toolbar, to copy the diagram or save
 | Choice                                    | What you get                                                                                                                                                            |
 | ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Copy as Mermaid**, **Copy as PlantUML** | Text on the clipboard: each table drawn, with every column, and the foreign keys between them. Paste it into a README or any document that renders Mermaid or PlantUML. |
+| **Copy as DBML**, **Download DBML**       | The same tables as DBML, the text language of dbdiagram.io, on the clipboard or as a file. See [Export a schema as DBML](#export-a-schema-as-dbml).                     |
 | **Download PNG**                          | A picture at twice the diagram's size, sharp on a slide or a high-resolution display.                                                                                   |
 | **Copy image**                            | The same picture, on the clipboard.                                                                                                                                     |
 | **Download SVG**                          | A drawing that stays sharp at any size.                                                                                                                                 |
@@ -200,6 +201,24 @@ Use **Export**, at the end of the diagram's toolbar, to copy the diagram or save
 The three pictures ask for a background: **Light**, **Dark**, or **Transparent**, as a [chart's export](/docs/charts#export-a-chart) does. A picture shows every table drawn, whole and at full size, however you've panned and zoomed. Nothing in it is dimmed by the filter, and key columns are marked **PK** and **FK**.
 
 Files are named after the schema, such as `shop-er-diagram.png`. An SVG uses the font JetBrains Mono, or another monospace font where it isn't installed. A diagram too large for a PNG is refused, and its SVG has no such limit.
+
+## Export a schema as DBML
+
+Write a schema as DBML, the text language of dbdiagram.io, with **Export as DBML…** in the connection menu, or **Export schema as DBML…** under **Export** on the ER diagram. Choose **Copy**, or **Save as file…**.
+
+The file holds:
+
+- each table's columns, with their types, NULL, and defaults
+- its keys, checks, and indexes
+- foreign keys, with what they do on delete and on update
+- enums
+- comments, as notes
+
+The same schema always writes the same file.
+
+DBML has no words for some things, such as views, triggers, and functions. The dialog lists what it leaves out. So does a comment at the top of the file, unless you uncheck it.
+
+To make tables from a DBML file, [compare it with a schema](/docs/schema-compare#compare-with-a-dbml-file).
 
 ## Document a schema
 

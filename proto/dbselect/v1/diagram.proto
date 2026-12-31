@@ -39,4 +39,29 @@ enum DiagramFormat {
   DIAGRAM_FORMAT_UNSPECIFIED = 0;
   DIAGRAM_FORMAT_MERMAID = 1;
   DIAGRAM_FORMAT_PLANTUML = 2;
+  // DIAGRAM_FORMAT_DBML is dbdiagram.io's language, which holds keys, indexes, defaults, checks, notes, and enums too.
+  DIAGRAM_FORMAT_DBML = 3;
+}
+
+// DbmlReport is what a schema's DBML holds, and what of the schema DBML cannot say.
+message DbmlReport {
+  uint32 tables = 1;
+  uint32 references = 2;
+  uint32 enums = 3;
+  uint32 indexes = 4;
+  uint32 notes = 5;
+  repeated DbmlLeftOut left_out = 6;
+  // comment is the start of the text, which lists left_out; empty where nothing is left out.
+  string comment = 7;
+  // own_types are the engine's own among the columns' types, which another tool may not know, and own_type_columns
+  // the columns of them.
+  repeated string own_types = 8;
+  uint32 own_type_columns = 9;
+}
+
+// DbmlLeftOut is one kind of thing DBML cannot say, in words for one of them and for several.
+message DbmlLeftOut {
+  string one = 1;
+  string many = 2;
+  repeated string names = 3;
 }

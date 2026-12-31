@@ -23,7 +23,7 @@ LEFT JOIN pragma_table_list l ON l.schema = 'main' AND l.name = m.name
 WHERE m.name = ? AND m.type IN ('table', 'view')`
 
 	foreignKeysSQL = `
-SELECT id, "table", "from", COALESCE("to", ''), on_delete
+SELECT id, "table", "from", COALESCE("to", ''), on_delete, on_update
 FROM pragma_foreign_key_list(?, 'main')
 ORDER BY id, seq`
 
@@ -207,7 +207,7 @@ func (d *DB) indexes(ctx context.Context, r *dbselectv1.RelationDetails) (map[st
 // read lists no check, and its foreign keys and a key without an index under no name.
 func (d *DB) constraints(ctx context.Context, r *dbselectv1.RelationDetails, origins map[string]string, text string) error {
 	add := func(c *dbselectv1.Constraint, onDelete string) {
-		c.SetDefinition(dialect.Constraint(c, onDelete))
+		c.SetDefinition(dialect.Constraint(c, onDelete) + engine.OnUpdate(c.GetOnUpdate()))
 		r.SetConstraints(append(r.GetConstraints(), c))
 	}
 	def, err := parseDefinition(text)
@@ -255,8 +255,8 @@ func (d *DB) constraints(ctx context.Context, r *dbselectv1.RelationDetails, ori
 	current := -1
 	err = d.each(ctx, foreignKeysSQL, []any{r.GetName()}, func(rows *sql.Rows) error {
 		var id int
-		var table, from, to, action string
-		if err := rows.Scan(&id, &table, &from, &to, &action); err != nil {
+		var table, from, to, action, onUpdate string
+		if err := rows.Scan(&id, &table, &from, &to, &action, &onUpdate); err != nil {
 			return err
 		}
 		if id != current {
@@ -266,6 +266,7 @@ func (d *DB) constraints(ctx context.Context, r *dbselectv1.RelationDetails, ori
 				ReferencedSchema: proto.String(Schema),
 				ReferencedTable:  proto.String(table),
 				OnDelete:         proto.String(action),
+				OnUpdate:         proto.String(onUpdate),
 			}.Build())
 			if action == "NO ACTION" {
 				action = ""

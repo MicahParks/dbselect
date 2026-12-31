@@ -14,7 +14,8 @@ import { notify } from "~/components/toast";
 import { DiagramFormat } from "~/gen/dbselect/v1/diagram_pb";
 import { client } from "~/lib/api";
 import { fileNameOf } from "~/lib/download";
-import { openDocument } from "~/tools/open";
+import { openDbml, openDocument } from "~/tools/open";
+import { exportDbml } from "./dbml";
 import { diagramPng, diagramSvg } from "./image";
 import type { Layout } from "./layout";
 
@@ -31,15 +32,19 @@ const texts = {
 } as const;
 
 /** DiagramExportChoice is one item of the diagram's Export: a text to copy, or a picture on a backdrop. */
-export type DiagramExportChoice = keyof typeof texts | PictureChoice;
+export type DiagramExportChoice = keyof typeof texts | "dbml" | "dbml-file" | PictureChoice;
 
 /**
  * exportDiagram runs one choice of the diagram's Export: the tables drawn written by the server as Mermaid or
- * PlantUML and copied, or their picture downloaded or copied. A toast says what was copied, or why nothing was
+ * PlantUML and copied, or as DBML and copied or downloaded, or their picture downloaded or copied. A toast says what was copied, or why nothing was
  * exported.
  */
 export async function exportDiagram(of: Exported, choice: DiagramExportChoice): Promise<void> {
   const { connectionId, schema, layout } = of;
+  const tables = layout.nodes.filter((n) => n.table).map((n) => n.name);
+  if (choice === "dbml" || choice === "dbml-file") {
+    return exportDbml(connectionId, schema, tables, choice === "dbml" ? "copy" : "save");
+  }
   if (choice !== "mermaid" && choice !== "plantuml") {
     return exportPicture(
       {
@@ -53,7 +58,6 @@ export async function exportDiagram(of: Exported, choice: DiagramExportChoice): 
   }
   try {
     const { format, label } = texts[choice];
-    const tables = layout.nodes.filter((n) => n.table).map((n) => n.name);
     await copyMade(
       "text/plain",
       client
@@ -76,6 +80,8 @@ export function DiagramExport({ of, documents }: { of: Exported; documents: bool
       onSelect={(value) => {
         if (value === "document") {
           openDocument({ schema: of.schema });
+        } else if (value === "dbml-schema") {
+          openDbml(of.schema);
         } else {
           void exportDiagram(of, value as DiagramExportChoice);
         }
@@ -83,14 +89,13 @@ export function DiagramExport({ of, documents }: { of: Exported; documents: bool
     >
       <wa-dropdown-item value="mermaid">Copy as Mermaid</wa-dropdown-item>
       <wa-dropdown-item value="plantuml">Copy as PlantUML</wa-dropdown-item>
+      <wa-dropdown-item value="dbml">Copy as DBML</wa-dropdown-item>
+      <wa-dropdown-item value="dbml-file">Download DBML</wa-dropdown-item>
       <wa-divider></wa-divider>
       <PictureItems pictures={drawingPictures} />
-      {documents && (
-        <>
-          <wa-divider></wa-divider>
-          <wa-dropdown-item value="document">Document schema…</wa-dropdown-item>
-        </>
-      )}
+      <wa-divider></wa-divider>
+      <wa-dropdown-item value="dbml-schema">Export schema as DBML…</wa-dropdown-item>
+      {documents && <wa-dropdown-item value="document">Document schema…</wa-dropdown-item>}
     </ExportDropdown>
   );
 }

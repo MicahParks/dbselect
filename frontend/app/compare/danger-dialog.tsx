@@ -26,6 +26,9 @@ export function DangerDialog({
   factsLabel,
   typed: asked,
   action,
+  danger = true,
+  waiting = false,
+  detail,
   onConfirm,
   onClose,
 }: {
@@ -38,6 +41,10 @@ export function DangerDialog({
   typed?: Typed;
   /** action is the button that goes ahead. */
   action: string;
+  /** danger is false where nothing is lost, and waiting holds the action until detail can be read. */
+  danger?: boolean;
+  waiting?: boolean;
+  detail?: ReactNode;
   onConfirm: () => void;
   onClose: () => void;
 }) {
@@ -47,10 +54,10 @@ export function DangerDialog({
       setEntered("");
     }
   }, [open]);
-  const ready = asked === undefined || entered === asked.name;
+  const ready = !waiting && (asked === undefined || entered === asked.name);
   return (
     <wa-dialog
-      className="danger-dialog"
+      className={[danger && "danger-dialog", detail && "file-script"].filter(Boolean).join(" ")}
       label={label}
       open={open}
       light-dismiss
@@ -58,16 +65,19 @@ export function DangerDialog({
     >
       <div className="stage-form">
         <p className="danger-lead">
-          <FontAwesomeIcon icon={faTriangleExclamation} />
+          {danger && <FontAwesomeIcon icon={faTriangleExclamation} />}
           <span>{lead}</span>
         </p>
-        <ul className="danger-facts" aria-label={factsLabel}>
-          {facts.map((fact, i) => (
-            <li key={i} className="chip chip-danger chip-name">
-              {fact}
-            </li>
-          ))}
-        </ul>
+        {facts.length > 0 && (
+          <ul className="danger-facts" aria-label={factsLabel}>
+            {facts.map((fact, i) => (
+              <li key={i} className="chip chip-danger chip-name">
+                {fact}
+              </li>
+            ))}
+          </ul>
+        )}
+        {detail}
         {asked && (
           <wa-input
             label={asked.label}
@@ -88,7 +98,12 @@ export function DangerDialog({
       >
         Cancel
       </wa-button>
-      <wa-button slot="footer" variant="danger" disabled={!ready} onClick={onConfirm}>
+      <wa-button
+        slot="footer"
+        variant={danger ? "danger" : "brand"}
+        disabled={!ready}
+        onClick={onConfirm}
+      >
         {action}
       </wa-button>
     </wa-dialog>

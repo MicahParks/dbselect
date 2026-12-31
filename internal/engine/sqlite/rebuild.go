@@ -539,6 +539,7 @@ func constraintClause(c *dbselectv1.ConstraintSpec) (string, error) {
 	if action := strings.ToUpper(strings.TrimSpace(c.GetOnDelete())); action != "" {
 		clause += " ON DELETE " + action
 	}
+	clause += engine.OnUpdate(c.GetOnUpdate())
 	if c.GetName() != "" {
 		clause = "CONSTRAINT " + quote(c.GetName()) + " " + clause
 	}

@@ -35,6 +35,106 @@
   font-size: var(--wa-font-size-xs);
 }
 
+/* The file a source is: its name, cut at its end, and the way to another, which stays in sight. */
+.compare-from-file {
+  display: block;
+  padding: var(--wa-space-2xs) var(--wa-space-s);
+  color: var(--wa-color-text-quiet);
+  font-size: var(--wa-font-size-xs);
+}
+
+.compare-file {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  gap: var(--wa-space-xs);
+  min-width: 0;
+}
+
+.compare-file-name {
+  display: block;
+  overflow: hidden;
+  min-width: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.compare-file > wa-button {
+  flex: none;
+}
+
+/* What is said of a file over its differences, and in place of them. */
+.file-notes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-s);
+  margin-block-end: var(--wa-space-m);
+}
+
+.file-note {
+  color: var(--wa-color-text-quiet);
+  font-size: var(--wa-font-size-s);
+}
+
+.file-note > p,
+.file-notes wa-callout p {
+  margin: 0;
+}
+
+.file-absent {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--wa-space-xs);
+  margin: 0;
+}
+
+.file-absent-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--wa-space-2xs) var(--wa-space-m);
+  overflow: auto;
+  max-height: 14rem;
+  margin: 0;
+  padding: var(--wa-space-2xs) 0;
+  font-size: var(--wa-font-size-xs);
+  list-style: none;
+}
+
+.file-columns {
+  overflow: auto;
+  max-height: 14rem;
+  margin: var(--wa-space-2xs) 0 0;
+  padding: 0;
+  font-size: var(--wa-font-size-s);
+  list-style: none;
+}
+
+.file-columns .mono,
+.file-absent-list > li {
+  overflow-wrap: anywhere;
+}
+
+.file-problem-text,
+.file-path {
+  overflow-wrap: anywhere;
+}
+
+.file-problem-text {
+  margin-block: var(--wa-space-2xs) var(--wa-space-s);
+}
+
+/* The script of a file's changes, read whole before it runs: its lines wrap, so none is cut. */
+.file-script {
+  --width: min(48rem, calc(100vw - 2 * var(--wa-space-s)));
+}
+
+.file-script .compare-statements {
+  max-height: 50vh;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
 /*
  * Each side takes a row of its own, the source over the target, and Swap stands beside the two: the order says
  * which way the compare goes, so the arrow is not drawn.

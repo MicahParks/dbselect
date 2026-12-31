@@ -68,6 +68,9 @@ func (s *Service) GetSchemaDiagram(ctx context.Context, req *dbselectv1.GetSchem
 }
 
 func (s *Service) ExportSchemaDiagram(ctx context.Context, req *dbselectv1.ExportSchemaDiagramRequest) (*dbselectv1.ExportSchemaDiagramResponse, error) {
+	if req.GetFormat() == dbselectv1.DiagramFormat_DIAGRAM_FORMAT_DBML {
+		return s.exportDBML(ctx, req)
+	}
 	diagram, err := s.schemaDiagram(ctx, req.GetConnectionId(), req.GetSchema())
 	if err != nil {
 		return nil, err

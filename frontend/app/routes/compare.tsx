@@ -6,6 +6,7 @@ import { useLocation, useNavigate } from "react-router";
 
 import { forgetTab } from "~/compare/data-store";
 import { DataView } from "~/compare/data-view";
+import { sourceFile } from "~/compare/files";
 import { CompareFrame, type Frame } from "~/compare/frame";
 import type { Picked } from "~/compare/sides";
 import { StructureView } from "~/compare/structure-view";
@@ -56,7 +57,9 @@ export default function CompareTab() {
   const navigate = useNavigate();
   const location = useLocation();
   const asked = useMemo(() => comparisonOf(location.search), [location.search]);
-  const view = asked.view ?? "structure";
+  const file = useMemo(() => sourceFile(asked), [asked]);
+  // A file holds no rows.
+  const view = file ? "structure" : (asked.view ?? "structure");
   // Rows are compared across engines; a structure within one, though a source picked for its rows stays named.
   const peers = (useSession().data?.connections ?? [connection]).filter((c) =>
     view === "data"
@@ -85,10 +88,13 @@ export default function CompareTab() {
     }
   }, [stale, href, navigate]);
 
-  const source =
-    comparison.source === "" ? connection : peers.find((c) => c.id === comparison.source);
+  const source = file
+    ? undefined
+    : comparison.source === ""
+      ? connection
+      : peers.find((c) => c.id === comparison.source);
   const sourceLabel =
-    comparison.source === ""
+    file || comparison.source === ""
       ? ""
       : source
         ? label(source)
@@ -107,6 +113,7 @@ export default function CompareTab() {
       source: next.source === next.target ? "" : next.source,
       sourceSchema: next.sourceSchema,
       targetSchema: next.targetSchema,
+      ...(next.file ? { file: next.file } : {}),
       view: comparison.view,
       table: comparison.table,
     };
@@ -131,18 +138,20 @@ export default function CompareTab() {
     void navigate(compareHref(connection.id, { ...comparison, view: next }), { replace: true });
 
   const { sourceSchema, targetSchema } = comparison;
-  const picked = source !== undefined && sourceSchema !== "" && targetSchema !== "";
+  const picked =
+    targetSchema !== "" && (file !== undefined || (source !== undefined && sourceSchema !== ""));
   const frame: Frame = {
     view,
     onView: show,
     comparison,
     source,
+    file,
     peers,
     targetSchemas: catalog.data?.schemas.map((s) => s.name),
-    sourceName: named(source, sourceSchema, connection),
+    sourceName: file ? file.name : named(source, sourceSchema, connection),
     targetName: named(connection, targetSchema, source),
     picked,
-    same: picked && source.id === connection.id && sourceSchema === targetSchema,
+    same: picked && source?.id === connection.id && sourceSchema === targetSchema,
     onPick: pick,
   };
 

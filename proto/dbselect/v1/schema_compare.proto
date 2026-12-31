@@ -10,11 +10,84 @@ message SchemaRef {
   string schema = 2;
 }
 
+// DbmlFile is a DBML file on this machine as a compare's source, read again each time.
+message DbmlFile {
+  // path is the file's full path.
+  string path = 1;
+  // schema is which of the file's schemas is compared; empty, it is the file's one, or else the target's name.
+  string schema = 2;
+}
+
+// SchemaFileReport is what a compare read of its source's file, beside the differences.
+message SchemaFileReport {
+  // problem is why the file was not compared; the rest is then unset.
+  SchemaFileProblem problem = 1;
+  // schemas are the file's schemas, one with no name for the tables that name none, and schema the one compared.
+  repeated string schemas = 2;
+  string schema = 3;
+  // absent is what the target has and the file, which could say it, does not. None of it is a difference.
+  repeated SchemaFileAbsence absent = 4;
+  // left_out are the file's columns that are not compared.
+  repeated SchemaFileColumn left_out = 5;
+  // notes are what else of the file is not compared.
+  repeated SchemaFileNote notes = 6;
+}
+
+message SchemaFileProblem {
+  SchemaFileProblemKind kind = 1;
+  string message = 2;
+  // line and column count from 1, and are 0 where the problem has no place in the file.
+  uint32 line = 3;
+  uint32 column = 4;
+}
+
+enum SchemaFileProblemKind {
+  SCHEMA_FILE_PROBLEM_KIND_UNSPECIFIED = 0;
+  // SCHEMA_FILE_PROBLEM_KIND_GONE is a file that is not there.
+  SCHEMA_FILE_PROBLEM_KIND_GONE = 1;
+  // SCHEMA_FILE_PROBLEM_KIND_UNREADABLE is one that is not read as its language.
+  SCHEMA_FILE_PROBLEM_KIND_UNREADABLE = 2;
+  // SCHEMA_FILE_PROBLEM_KIND_EMPTY is one with no table.
+  SCHEMA_FILE_PROBLEM_KIND_EMPTY = 3;
+}
+
+message SchemaFileAbsence {
+  SchemaFileAbsenceKind kind = 1;
+  // name is a table's, a column's as table.column, or another thing's after what it is: "index orders_day on orders".
+  string name = 2;
+}
+
+enum SchemaFileAbsenceKind {
+  SCHEMA_FILE_ABSENCE_KIND_UNSPECIFIED = 0;
+  SCHEMA_FILE_ABSENCE_KIND_TABLE = 1;
+  SCHEMA_FILE_ABSENCE_KIND_COLUMN = 2;
+  // SCHEMA_FILE_ABSENCE_KIND_OTHER is a key, an index, a check, a default, or a comment.
+  SCHEMA_FILE_ABSENCE_KIND_OTHER = 3;
+}
+
+// SchemaFileColumn is a column whose type or default the target's engine does not take.
+message SchemaFileColumn {
+  string table = 1;
+  string column = 2;
+  // text is the type as the file has it, or the default.
+  string text = 3;
+  string reason = 4;
+  uint32 line = 5;
+  // default is a column left out for its default, not its type.
+  bool default = 6;
+}
+
+message SchemaFileNote {
+  uint32 line = 1;
+  string text = 2;
+}
+
 enum SchemaObjectKind {
   SCHEMA_OBJECT_KIND_UNSPECIFIED = 0;
   SCHEMA_OBJECT_KIND_TABLE = 1;
   SCHEMA_OBJECT_KIND_VIEW = 2;
   SCHEMA_OBJECT_KIND_SEQUENCE = 3;
+  SCHEMA_OBJECT_KIND_ENUM = 4;
 }
 
 enum DifferenceAction {
@@ -41,6 +114,8 @@ message SchemaDifference {
   string reason = 9;
   // destructive is a drop, or a change that may lose data: it starts unchecked.
   bool destructive = 10;
+  // without are the columns of a file's table that the table is made without: SchemaFileReport.left_out's.
+  repeated string without = 11;
 }
 
 message SchemaChange {
@@ -53,6 +128,7 @@ message SchemaChange {
     NewSequence create_sequence = 6;
     string drop_sequence = 7;
     SequenceChanges alter_sequence = 8;
+    NewEnum create_enum = 9;
   }
 }
 
@@ -66,6 +142,12 @@ message NewTable {
 message TableChanges {
   string name = 1;
   repeated TableChange changes = 2;
+}
+
+// NewEnum is an enum type to create, on an engine that has them.
+message NewEnum {
+  string name = 1;
+  repeated string labels = 2;
 }
 
 message NewView {
