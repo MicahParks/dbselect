@@ -5,10 +5,8 @@ import (
 	"database/sql"
 	"database/sql/driver"
 	"fmt"
-	"math"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/ClickHouse/clickhouse-go/v2"
 
@@ -31,11 +29,11 @@ type importer struct {
 	// values are each column's place in a row: the parameter, cast to the type within Nullable where the column
 	// takes NULL, since ClickHouse makes NULL of text it cannot read as a Nullable's type.
 	values []string
-	// moments are the types of the columns that hold a date and a time, "" for the others.
-	moments []moment
-	batch   int
-	rows    uint64
-	ended   bool
+	// dates are the columns that hold a date or a moment, nil for the others.
+	dates []*dated
+	batch int
+	rows  uint64
+	ended bool
 }
 
 // inserting runs an import's statements as they are sent, past the server's asynchronous insert queue, which
@@ -72,14 +70,15 @@ func (d *DB) BeginImport(ctx context.Context, schema, name string, columns []str
 		target:  quote(schema, name),
 		columns: columns,
 		values:  make([]string, len(columns)),
-		moments: make([]moment, len(columns)),
 		batch:   max(1, min(importBatch, maxParams/len(columns))),
 	}
+	declared := make([]string, len(columns))
 	for n, c := range columns {
-		i.values[n] = place(types[c])
-		if f := family(types[c]); f == "DateTime" || f == "DateTime64" {
-			i.moments[n] = moment(base(types[c]))
-		}
+		declared[n], i.values[n] = types[c], place(types[c])
+	}
+	if i.dates, err = datedColumns(ctx, conn, declared); err != nil {
+		_ = conn.Close()
+		return nil, err
 	}
 	if _, err := conn.ExecContext(ctx, stage(t, i.staging, i.target)); err != nil {
 		_ = conn.Close()
@@ -132,36 +131,6 @@ func place(typeName string) string {
 // utcOffset ends the text of a moment in UTC. ClickHouse reads no offset, but takes a moment with its zone beside it.
 const utcOffset = " +00:00"
 
-// moment is a DateTime's or a DateTime64's type, which holds a moment by a count from 1970: its zone is only how it is
-// shown.
-type moment string
-
-// holds refuses a time in UTC that the type would store as another one without a word, and says how many digits of a
-// second carry it there.
-func (m moment) holds(text string) (digits int, err error) {
-	at, err := time.Parse(time.DateTime, text)
-	if err != nil {
-		return 0, fmt.Errorf("%s is no date and time", text)
-	}
-	digits = 6
-	if at.Nanosecond()%1000 != 0 {
-		digits = 9
-	}
-	first, last := time.Unix(0, 0), time.Unix(math.MaxUint32, 999_999_999)
-	if family(string(m)) == "DateTime64" {
-		first, last = time.Date(1900, 1, 1, 0, 0, 0, 0, time.UTC), time.Date(2299, 12, 31, 23, 59, 59, 999_999_999, time.UTC)
-		digits = max(digits, precision(string(m)))
-	}
-	// Nine digits count past 64 bits after this moment.
-	if most := time.Unix(0, math.MaxInt64); digits == 9 && last.After(most) {
-		last = most
-	}
-	if at.Before(first) || at.After(last) {
-		return 0, fmt.Errorf("%s UTC is not from %s to %s, the days a %s holds", text, first.UTC().Format(time.DateOnly), last.UTC().Format(time.DateOnly), m)
-	}
-	return digits, nil
-}
-
 // insertBatch inserts rows in one statement. When the database refuses it, the error does not say which row was
 // at fault: its rows are inserted one at a time until one is refused. Those it keeps go with the import.
 func (i *importer) insertBatch(ctx context.Context, rows []*dbselectv1.Row) error {
@@ -193,12 +162,19 @@ func (i *importer) insert(ctx context.Context, rows []*dbselectv1.Row) error {
 			}
 			places[n] = i.values[n]
 			text := c.GetText()
-			if at, ok := strings.CutSuffix(text, utcOffset); ok && i.moments[n] != "" {
-				digits, err := i.moments[n].holds(at)
+			if column := i.dates[n]; column != nil {
+				at, instant := strings.CutSuffix(text, utcOffset)
+				var err error
+				if instant && column.moment() {
+					var digits int
+					digits, err = column.digits(at)
+					places[n], text = "toDateTime64(?, "+strconv.Itoa(digits)+", 'UTC')", at
+				} else {
+					err = column.check(text)
+				}
 				if err != nil {
 					return &engine.RowError{Row: i.rows + uint64(r) + 1, Err: err}
 				}
-				places[n], text = "toDateTime64(?, "+strconv.Itoa(digits)+", 'UTC')", at
 			}
 			args = append(args, text)
 		}

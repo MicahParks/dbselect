@@ -225,6 +225,122 @@ func TestImportMoments(t *testing.T) {
 	}
 }
 
+// TestImportDates imports dates and times into columns of every type that holds one, in a session whose zone is not
+// UTC: what is kept reads back as itself, and what the server would store as another value names its row.
+func TestImportDates(t *testing.T) {
+	const zone = "America/New_York"
+	raw := os.Getenv(env)
+	if raw == "" {
+		t.Skipf("%s is not set", env)
+	}
+	u, err := url.Parse(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	u.RawQuery = url.Values{"session_timezone": {zone}, "allow_suspicious_low_cardinality_types": {"1"}, "date_time_output_format": {"iso"}}.Encode()
+	opened, err := Driver{}.Open(t.Context(), engine.Params{URL: u.String(), PoolSize: 4, ConnectTimeout: 10 * time.Second})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(opened.Close)
+	db := opened.(*DB)
+	const table = "import_dates"
+	columns := []string{"id", "v"}
+	begin := func(t *testing.T) engine.Import {
+		t.Helper()
+		imp, err := db.BeginImport(t.Context(), "dbselect", table, columns)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(imp.Rollback)
+		return imp
+	}
+	tests := map[string]struct {
+		// kept are texts and what the column shows of them, by toString.
+		kept    [][2]string
+		refused []string
+	}{
+		"Date": {
+			[][2]string{{"1970-01-01", "1970-01-01"}, {"2149-06-06", "2149-06-06"}, {"2026-1-5", "2026-01-05"}, {"20260105", "2026-01-05"}},
+			[]string{"1900-01-01", "1969-12-31", "2149-06-07", "0001-01-01", "9999-12-31", "2026-02-30", "2026-13-01"},
+		},
+		"Date32": {
+			[][2]string{{"1900-01-01", "1900-01-01"}, {"1969-12-31", "1969-12-31"}, {"2299-12-31", "2299-12-31"}, {"0000-01-01", "0000-01-01"}, {"9999-12-31", "9999-12-31"}},
+			[]string{"2026-02-30", "1500-02-29", "2026-00-10", "10000-01-01"},
+		},
+		"DateTime": {
+			[][2]string{{"1969-12-31 19:00:00", "1969-12-31 19:00:00"}, {"2106-02-07 01:28:15", "2106-02-07 01:28:15"}, {"2026-01-05T10:20:30Z", "2026-01-05 05:20:30"}, {"2026-01-05 10:20:30.999", "2026-01-05 10:20:30"}},
+			[]string{"1969-12-31 18:59:59", "2106-02-07 01:28:16", "1900-01-01", "2200-01-01T00:00:00Z", "4294967296", "2026-01-05 25:00:00", "0000-12-31", "05/01/2200"},
+		},
+		"DateTime('Asia/Tokyo')": {
+			[][2]string{{"1970-01-01 09:00:00", "1970-01-01 09:00:00"}, {"2106-02-07 15:28:15", "2106-02-07 15:28:15"}},
+			[]string{"1970-01-01", "1970-01-01 08:59:59", "2106-02-07 15:28:16"},
+		},
+		"DateTime64(0)": {
+			[][2]string{{"0001-01-01 00:00:00", "0001-01-01 00:00:00"}, {"9999-12-31 23:59:59", "9999-12-31 23:59:59"}},
+			[]string{"0000-12-31", "2026-01-00", "2026-01-05 10:60:00"},
+		},
+		"DateTime64(3, 'Asia/Tokyo')": {
+			[][2]string{{"1899-12-31 23:59:59.999", "1899-12-31 23:59:59.999"}, {"2300-01-01 00:00:00.1239", "2300-01-01 00:00:00.123"}, {"2300-01-01 00:00:00.5" + utcOffset, "2300-01-01 09:00:00.500"}},
+			[]string{"0000-01-01", "0000-01-01 00:00:00" + utcOffset},
+		},
+		"DateTime64(9, 'UTC')": {
+			[][2]string{{"2262-04-11 23:47:16.854775807", "2262-04-11 23:47:16.854775807"}, {"1677-09-21 00:12:44", "1677-09-21 00:12:44.000000000"}},
+			[]string{"2262-04-11 23:47:17", "2299-12-31", "1677-09-21 00:12:43", "0001-01-01", "2262-04-12 00:00:00" + utcOffset},
+		},
+	}
+	for typeName, tt := range tests {
+		for _, wrapped := range []string{typeName, "Nullable(" + typeName + ")", "LowCardinality(Nullable(" + typeName + "))"} {
+			if strings.HasPrefix(wrapped, "LowCardinality") && strings.HasPrefix(typeName, "DateTime64") {
+				// ClickHouse takes no such type.
+				continue
+			}
+			t.Run(wrapped, func(t *testing.T) {
+				for _, statement := range []string{"DROP TABLE IF EXISTS " + table, "CREATE TABLE " + table + " (id Int64, v " + wrapped + ") ENGINE = MergeTree ORDER BY id"} {
+					if _, err := db.db.ExecContext(inserting(t.Context()), statement); err != nil {
+						t.Fatal(err)
+					}
+				}
+				t.Cleanup(func() {
+					_, _ = db.db.ExecContext(context.WithoutCancel(t.Context()), "DROP TABLE IF EXISTS "+table)
+				})
+				var rows []*dbselectv1.Row
+				for i, v := range tt.kept {
+					rows = append(rows, row(cell(strconv.Itoa(i)), cell(v[0])))
+				}
+				imp := begin(t)
+				if err := imp.Insert(t.Context(), rows); err != nil {
+					t.Fatal(err)
+				}
+				if err := imp.Commit(t.Context()); err != nil {
+					t.Fatal(err)
+				}
+				for i, v := range tt.kept {
+					var got string
+					if err := db.db.QueryRowContext(t.Context(), "SELECT ifNull(toString(v), 'NULL') FROM "+table+" WHERE id = "+strconv.Itoa(i)).Scan(&got); err != nil || got != v[1] {
+						t.Errorf("%s is kept as %s, %v", v[0], got, err)
+					}
+				}
+				for _, text := range tt.refused {
+					imp := begin(t)
+					if err := imp.Insert(t.Context(), rows); err != nil {
+						t.Fatal(err)
+					}
+					err := imp.Insert(t.Context(), []*dbselectv1.Row{rows[0], row(cell("-1"), cell(text)), rows[1]})
+					var refused *engine.RowError
+					if !errors.As(err, &refused) || refused.Row != uint64(len(rows))+2 {
+						t.Errorf("%s: %v", text, err)
+					}
+					imp.Rollback()
+				}
+				if n := count(t, db, table, ""); n != uint64(len(rows)) {
+					t.Errorf("%d rows after the refused imports", n)
+				}
+			})
+		}
+	}
+}
+
 type events []*dbselectv1.ExecuteQueryResponse
 
 func (e events) failed() *dbselectv1.QueryError {

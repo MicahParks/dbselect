@@ -179,6 +179,8 @@ Values are shown as text that reads back as the same value in a filter or an edi
 | `VECTOR`      | its elements, such as `[1,2.5,3]`                                       |
 | `RAW`, `BLOB` | `\x` and hex, and read back the same way ([Bytes](/docs/tables#bytes))  |
 
+Before 15 October 1582, Oracle counts days by the Julian calendar, which has a 29 February in years such as 1500. That day is shown as it is, and a [conversion](/docs/convert) to another database lists its row, since no other database holds it.
+
 A `CLOB` or `BLOB` with an `IS JSON` check is shown as its type is. A query's result shows such a `BLOB` as its JSON text.
 
 An empty string is NULL, by Oracle's rule. A column of an object type, such as `SDO_GEOMETRY`, can't be shown yet.

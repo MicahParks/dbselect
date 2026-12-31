@@ -102,6 +102,8 @@ A ClickHouse table's primary key sorts it and doesn't keep a row unique, so dbSe
 
 If that last statement fails, part of the rows can stay in the table, though only an outage or a full disk is likely to cause that. Inserting and importing both need the right to create a temporary table.
 
+ClickHouse stores a date or a time its column can't hold as another one, without an error: 1900-01-01 in a `Date` becomes 1970-01-01, and 30 February becomes 2 March. **Import** refuses such a row instead, by its number, and says which days the column holds. Digits of a second past those the column keeps are cut.
+
 ### Merged rows and FINAL
 
 Engines such as `ReplacingMergeTree` and `SummingMergeTree` merge rows after they're written, as do `AggregatingMergeTree` and `CollapsingMergeTree`. Until the server merges them, the table shows each row as written, so a replaced row can show twice.

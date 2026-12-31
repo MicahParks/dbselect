@@ -236,6 +236,10 @@ func (dr Driver) open(ctx context.Context, p engine.Params, service string) (*DB
 	}
 	c := connector{OracleConnector: inner, setup: sessionSetup(p.ReadOnly)}
 	d := &DB{db: sql.OpenDB(c), tunnel: tunnel, initiator: initiator, driver: dr, params: p}
+	if err := readJulian(d.db); err != nil {
+		d.Close()
+		return nil, err
+	}
 	if p.PoolSize > 0 {
 		d.db.SetMaxOpenConns(int(p.PoolSize))
 	}

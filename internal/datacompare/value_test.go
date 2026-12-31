@@ -150,7 +150,7 @@ func TestHolds(t *testing.T) {
 		"a number":  {to: engine.KindNumber, yes: []string{"1", "-1.5", "+2", "1e3", " 7 "}, not: []string{"", "abc", "1,204", "0x10", "1_000", "NaN", "1 2"}},
 		"a float":   {to: engine.KindFloat, yes: []string{"1", ".5", "1e3", "NaN", "-Infinity"}, not: []string{"", "0x10", "1_000", "one"}},
 		"a boolean": {to: engine.KindBool, yes: []string{"TRUE", "f", "no", "1"}, not: []string{"", "2", "maybe"}},
-		"a date":    {to: engine.KindDate, yes: []string{"2026-01-31", "2026-01-31 10:00:00"}, not: []string{"", "31/01/2026", "2026-02-30", "2026"}},
+		"a date":    {to: engine.KindDate, yes: []string{"2026-01-31", "2026-01-31 10:00:00"}, not: []string{"", "31/01/2026", "2026-02-30", "1500-02-29 01:02:03", "2026"}},
 		"a time":    {to: engine.KindTime, yes: []string{"10:00", "10:00:00.5"}, not: []string{"", "noon"}},
 		"a UUID":    {to: engine.KindUUID, yes: []string{"6F9619FF-8B86-D011-B42D-00C04FC964FF", "6f9619ff8b86d011b42d00c04fc964ff"}, not: []string{"", "6f9619ff"}},
 		"JSON":      {to: engine.KindJSON, yes: []string{`{"a": 1}`, "1", "null"}, not: []string{"", "{a: 1}", "word"}},
