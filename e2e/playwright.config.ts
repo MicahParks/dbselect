@@ -181,18 +181,20 @@ export const savedValkeyName = "e2e-valkey";
 export const savedElasticsearchName = "e2e-elasticsearch";
 export const savedOpenSearchName = "e2e-opensearch";
 
-const port = 8095;
+/** ports is the first of the ten ports a run takes: another set lets two runs share a machine. */
+const ports = Number(process.env.DBSELECT_E2E_PORTS ?? 8093);
+const port = ports + 2;
 /** desktopPort is the MCP listener of the desktop shell's binary, which serves its window through a pipe. */
-export const desktopPort = 8093;
-const configPort = 8094;
+export const desktopPort = ports;
+export const configPort = ports + 1;
 /** mcpURL is the MCP server of the config project's server. */
-export const mcpURL = "http://localhost:8096/mcp";
-const chartsPort = 8097;
-const chartsMcpURL = "http://localhost:8100/mcp";
+export const mcpURL = `http://localhost:${ports + 3}/mcp`;
+const chartsPort = ports + 4;
+const chartsMcpURL = `http://localhost:${ports + 7}/mcp`;
 /** standInPort is the stand-in for dbselect.app that globalSetup serves, every server's -site. */
-export const standInPort = 8101;
+export const standInPort = ports + 8;
 /** reportingPort is the dev build reporting.spec.ts starts for each test, on a folder of its own. */
-export const reportingPort = 8102;
+export const reportingPort = ports + 9;
 /** siteOf is the -site a server sends its reports to: the stand-in, under the server's own path. */
 export const siteOf = (site: StandInSite) => `http://localhost:${standInPort}/${site}/api`;
 

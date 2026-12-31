@@ -199,6 +199,8 @@ services:
       ACCEPT_EULA: "Y"
       MSSQL_PID: Developer
       MSSQL_SA_PASSWORD: Dbselect-sa-1
+      # Without a limit each server's cache grows into 80% of the machine's memory.
+      MSSQL_MEMORY_LIMIT_MB: "2048"
     ports:
       - "1434:1433"
     healthcheck:

@@ -21,8 +21,11 @@ ssh_dir := log_dir / "ssh"
 # Each database's own dump and restore tools, run from its server's image (dev/tools/.shim).
 tools_dir := justfile_directory() / "dev" / "tools"
 # What the suites test against.
+# The PostgreSQL of the app's own specs. Another server here, and other ports in DBSELECT_E2E_PORTS, let a second tree
+# run them at the same time.
+postgres_url := env("DBSELECT_TEST_DATABASE_URL", "postgres://dbselect:dbselect@localhost:5433/dbselect")
 test_env := (
-    "DBSELECT_TEST_DATABASE_URL='postgres://dbselect:dbselect@localhost:5433/dbselect'"
+    "DBSELECT_TEST_DATABASE_URL='" + postgres_url + "'"
     + " DBSELECT_TEST_MYSQL_URL='mysql://dbselect:dbselect@localhost:3307/dbselect'"
     + " DBSELECT_TEST_MARIADB_URL='mariadb://dbselect:dbselect@localhost:3308/dbselect'"
     + " DBSELECT_TEST_SQLSERVER_URL='sqlserver://dbselect:Dbselect-1@localhost:1434?database=dbselect&encrypt=true&trustservercertificate=true'"

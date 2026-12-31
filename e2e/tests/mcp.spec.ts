@@ -2,7 +2,13 @@ import { writeFileSync } from "node:fs";
 
 import { expect, test, type Page } from "@playwright/test";
 
-import { databaseURL, managedConfigPath, mcpURL, savedConnectionName } from "../playwright.config";
+import {
+  configPort,
+  databaseURL,
+  managedConfigPath,
+  mcpURL,
+  savedConnectionName,
+} from "../playwright.config";
 import { configFile, currentSettings, keyringFile, more, putSettings } from "./config";
 import {
   connectionMenu,
@@ -402,7 +408,7 @@ test("the MCP server's address is this machine's, and a taken port is said on th
   await expect(page.getByText(`mcpListenAddr "0.0.0.0:0" is not this machine's own`)).toBeVisible();
 
   // The app's own -ui port is taken: by the app.
-  await address.fill("localhost:8094");
+  await address.fill(`localhost:${configPort}`);
   await apply.click();
   await expect(page.getByText("The MCP server cannot listen")).toBeVisible();
   await expect(page.getByText("address already in use")).toBeVisible();
