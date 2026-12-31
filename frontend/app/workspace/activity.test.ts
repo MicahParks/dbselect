@@ -2,7 +2,7 @@ import { create } from "@bufbuild/protobuf";
 import { describe, expect, it } from "vitest";
 
 import { BackendActivitySchema } from "~/gen/dbselect/v1/activity_pb";
-import { chainsOf, compareSessions, sessionOf, type Session, type Sort } from "./activity";
+import { chainsOf, compareSessions, drawnOf, sessionOf, type Session, type Sort } from "./activity";
 
 const BY_STATE: Sort = { key: "state", down: false };
 
@@ -122,5 +122,18 @@ describe("compareSessions", () => {
   it("sorts by id whatever waits", () => {
     const sessions = [session(20, "active", [10]), session(5, "active"), session(10, "idle")];
     expect(ordered(sessions, { key: "name", down: false })).toEqual([5n, 10n, 20n]);
+  });
+});
+
+describe("drawnOf", () => {
+  it.each([
+    ["4242", ["", "4242", ""]],
+    ["9223372036854775807", ["", "9223372036854775807", ""]],
+    ["1204,51877", ["", "1204,51877", ""]],
+    ["18f63508dca7a6b70000000000000003", ["18f635", "08dca7a6b7", "0000000000000003"]],
+    ["a5b0c1f2-3d4e-4f60-8a7b-9c0d1e2f3a4b", ["a5b0c1f2-3d4e-4f60-8a7b-", "9c0d1e2f3a4b", ""]],
+    ["20261231_021458_00012_x7k2m", ["20261231_021458", "_00012_x7k2m", ""]],
+  ])("cuts %s to what tells it from the others", (id, parts) => {
+    expect(drawnOf(id)).toEqual(parts);
   });
 });

@@ -366,8 +366,8 @@
 
 /*
  * The columns that give way, a state, who, and the statement, are at their least together narrow enough that
- * the table fits the narrowest pane it is drawn in, 60rem, beside the three that keep their width: with who at
- * 9rem and the statement at 14rem it was 24px wider than that pane, and scrolled sideways.
+ * the table fits the narrowest pane it is drawn in, 60rem, beside the three that keep their width: with the
+ * statement at 12rem, a long id marked as the connection's own made it 23px wider than that pane.
  */
 .sessions {
   --sessions-head-height: 2.25rem;
@@ -375,7 +375,7 @@
   display: grid;
   grid-template-columns:
     minmax(8rem, max-content) max-content max-content minmax(7rem, 16rem)
-    minmax(12rem, 1fr) max-content;
+    minmax(10rem, 1fr) max-content;
   align-content: start;
   font-size: var(--wa-font-size-s);
 }
@@ -507,6 +507,16 @@
   gap: var(--wa-space-xs);
   font-size: var(--db-font-size-data);
   white-space: nowrap;
+}
+
+/* What a long id's column has no room for: its ellipsis is outside the id, which stays one word to select. */
+.session-id-cut {
+  font-size: 0;
+}
+
+.session-id:has(> .session-id-before)::before,
+.session-id:has(> .session-id-after)::after {
+  content: "…" / "";
 }
 
 .session-who {

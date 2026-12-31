@@ -5,12 +5,24 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { Fragment, useEffect, useRef } from "react";
 
 import { countOf, formatDuration } from "~/lib/text";
-import { inTransaction, type Chain, type Session } from "./activity";
+import { drawnOf, inTransaction, type Chain, type Session } from "./activity";
 
 function stateChip(s: Session): string {
   if (s.state === "active") return "chip chip-brand";
   if (inTransaction(s)) return "chip chip-warning";
   return "chip";
+}
+
+/** SessionId draws the part of a long id that tells it from the others; its whole text is there to read and copy. */
+function SessionId({ id }: { id: string }) {
+  const [before, drawn, after] = drawnOf(id);
+  return (
+    <span className="session-id">
+      {before !== "" && <span className="session-id-cut session-id-before">{before}</span>}
+      {drawn}
+      {after !== "" && <span className="session-id-cut session-id-after">{after}</span>}
+    </span>
+  );
 }
 
 /**
@@ -88,10 +100,12 @@ export function SessionRow({
                           title={`Show session ${holder.name}`}
                           onClick={() => onShow(holder)}
                         >
-                          {id}
+                          <SessionId id={id} />
                         </button>
                       ) : (
-                        <span className="mono">{id}</span>
+                        <span className="mono" title={id}>
+                          <SessionId id={id} />
+                        </span>
                       )}
                     </Fragment>
                   );
@@ -113,7 +127,9 @@ export function SessionRow({
         {s.ran === null ? "" : formatDuration(s.ran)}
       </div>
       <div role="cell" className="session-cell session-name mono">
-        <span>{s.name}</span>
+        <span title={s.name}>
+          <SessionId id={s.name} />
+        </span>
         {s.self && (
           <span className="chip" title="One of this connection's own sessions">
             yours

@@ -1167,10 +1167,26 @@ test("CockroachDB ties a lock's waiters to the session that blocks them, and end
     const session = (id: string) =>
       page.getByRole("row").filter({ has: page.getByRole("cell", { name: id, exact: true }) });
     const holder = session(locks.holder);
+    await expect(holder).toContainText("idle in transaction");
     await expect(holder).toContainText("Blocking 2");
+    await expect(page.getByText(/^\d+ in transaction$/)).toBeVisible();
     await expect(page.getByText(/^\d+ blocked$/)).toBeVisible();
     for (const id of locks.waiters) {
       await expect(session(id)).toContainText(`Waiting for ${locks.holder}`);
+    }
+
+    // An id of 32 digits is drawn cut, and is whole to a copy and in its title. At a width of 1234 the pane is
+    // 60rem, the narrowest that is a table, and at 1100 it is cards.
+    const id = holder.getByTitle(locks.holder, { exact: true });
+    await id.dblclick();
+    expect(await page.evaluate(() => getSelection()?.toString().trim())).toBe(locks.holder);
+    const own = page.getByRole("row").filter({ hasText: "yours" }).first();
+    for (const width of [1280, 1234, 1100]) {
+      await page.setViewportSize({ width, height: 720 });
+      for (const row of [holder, ...locks.waiters.map(session), own]) {
+        await row.scrollIntoViewIfNeeded();
+        await expect(row.getByRole("button", { name: "Terminate" })).toBeInViewport({ ratio: 1 });
+      }
     }
     await flip(page, "Active only");
     await expect(holder).toBeVisible();
@@ -1180,7 +1196,7 @@ test("CockroachDB ties a lock's waiters to the session that blocks them, and end
     await expect(holder).toBeFocused();
     await expect(holder).toHaveAttribute("data-marked");
 
-    // A session's id is 32 digits: a narrow window's card holds two of them whole.
+    // A narrow window's card holds its own id and the one it waits for.
     await page.setViewportSize({ width: 390, height: 844 });
     const waiter = session(locks.waiters[1]!);
     await waiter.scrollIntoViewIfNeeded();

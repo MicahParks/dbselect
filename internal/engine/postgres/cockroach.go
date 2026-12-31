@@ -171,10 +171,13 @@ func cockroachEstimate(result *dbselectv1.ResultSet) float64 {
 	return 0
 }
 
+// cockroachActivitySQL is SHOW CLUSTER SESSIONS, with the transaction each session has open, which it leaves out.
 const cockroachActivitySQL = `
-SELECT session_id, user_name, application_name, client_address, status, COALESCE(active_queries, ''),
-       session_start, active_query_start, now()
-FROM [SHOW CLUSTER SESSIONS]
+SELECT session_id, user_name, application_name, client_address,
+       CASE WHEN status = 'IDLE' AND kv_txn IS NOT NULL THEN 'idle in transaction' ELSE lower(status) END,
+       COALESCE(active_queries, ''), session_start, active_query_start, now()
+FROM crdb_internal.cluster_sessions
+WHERE application_name NOT LIKE '$ internal%'
 ORDER BY session_start`
 
 // cockroachActivity lists the cluster's sessions, a login without VIEWACTIVITY its own alone. A session is named
@@ -188,9 +191,9 @@ func (d *DB) cockroachActivity(ctx context.Context) (engine.Activity, error) {
 	var out []*dbselectv1.BackendActivity
 	var read time.Time
 	for rows.Next() {
-		var id, username, appName, client, status, query string
+		var id, username, appName, client, state, query string
 		var sessionStart, queryStart *time.Time
-		if err := rows.Scan(&id, &username, &appName, &client, &status, &query, &sessionStart, &queryStart, &read); err != nil {
+		if err := rows.Scan(&id, &username, &appName, &client, &state, &query, &sessionStart, &queryStart, &read); err != nil {
 			return engine.Activity{}, fmt.Errorf("failed to scan activity: %w", err)
 		}
 		a := dbselectv1.BackendActivity_builder{
@@ -198,7 +201,7 @@ func (d *DB) cockroachActivity(ctx context.Context) (engine.Activity, error) {
 			Username:        proto.String(username),
 			ApplicationName: proto.String(appName),
 			ClientAddress:   proto.String(client),
-			State:           proto.String(strings.ToLower(status)),
+			State:           proto.String(state),
 			Query:           proto.String(query),
 			IsSelf:          proto.Bool(appName != "" && appName == d.params.ApplicationName),
 			Client:          proto.Bool(true),

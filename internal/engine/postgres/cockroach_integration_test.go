@@ -728,6 +728,17 @@ func cockroachCancels(t *testing.T, from, on *DB) {
 	if err := from.CancelQuery(ctx, engine.Session{QueryID: session}); !errors.Is(err, errNoStatement) {
 		t.Errorf("a cancel of an idle session: %v", err)
 	}
+	for _, tt := range []struct{ statement, state string }{{"BEGIN", "idle in transaction"}, {"ROLLBACK", "idle"}} {
+		enginetest.Run(t, console, tt.statement)
+		listed, err := from.Activity(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		i := slices.IndexFunc(listed.Backends, func(s *dbselectv1.BackendActivity) bool { return s.GetQueryId() == session })
+		if i < 0 || listed.Backends[i].GetState() != tt.state {
+			t.Errorf("after %s the session is not listed as %s: %v", tt.statement, tt.state, listed.Backends)
+		}
+	}
 	if err := from.Terminate(ctx, engine.Session{QueryID: session}); err != nil {
 		t.Fatal(err)
 	}

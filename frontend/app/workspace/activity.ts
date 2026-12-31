@@ -45,6 +45,17 @@ export interface Chain {
   root: Session;
 }
 
+/**
+ * drawnOf cuts an id too long for its column into what comes before the part drawn, that part, and what comes
+ * after. Ids differ at their ends, but for CockroachDB's 32 digits: the nanosecond the session began, 16 of them,
+ * whose first are every recent session's, then a counter and the node, the same for each session of a node.
+ */
+export function drawnOf(id: string): [string, string, string] {
+  if (id.length <= 20) return ["", id, ""];
+  if (/^[0-9a-f]{32}$/.test(id)) return [id.slice(0, 6), id.slice(6, 16), id.slice(16)];
+  return [id.slice(0, -12), id.slice(-12), ""];
+}
+
 /** Signal is what the customer asked of a session: its statement cancelled, or the session terminated. */
 export interface Signal {
   session: Session;
