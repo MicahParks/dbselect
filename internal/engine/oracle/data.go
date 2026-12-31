@@ -22,9 +22,12 @@ var (
 )
 
 const (
-	dateFormat  = "'YYYY-MM-DD HH24:MI:SS'"
-	stampFormat = "'YYYY-MM-DD HH24:MI:SS.FF9'"
-	zonedFormat = "'YYYY-MM-DD HH24:MI:SS.FF9 TZH:TZM'"
+	dateFormat  = "'SYYYY-MM-DD HH24:MI:SS'"
+	stampFormat = "'SYYYY-MM-DD HH24:MI:SS.FF9'"
+	zonedFormat = "'SYYYY-MM-DD HH24:MI:SS.FF9 TZH:TZM'"
+	// zonedInput has no space before the offset: after a time with no fraction, Oracle would take the offset's minus for
+	// the space.
+	zonedInput = "'SYYYY-MM-DD HH24:MI:SS.FF9TZH:TZM'"
 	// literalBytes is the longest text one literal of Oracle's SQL holds, and rawBytes the most bytes HEXTORAW reads.
 	literalBytes = 4000
 	rawBytes     = 2000
@@ -179,6 +182,10 @@ func dataColumn(declared string) engine.DataColumn {
 	in := func(function, format string) func(string) string {
 		return func(param string) string { return function + "(" + param + ", " + format + ")" }
 	}
+	// A year of our era is written after a space, for the sign it does not have.
+	text := func(format string) func(string) string {
+		return func(expr string) string { return "LTRIM(TO_CHAR(" + expr + ", " + format + "))" }
+	}
 	switch name {
 	case "NUMBER":
 		return engine.DataColumn{Type: engine.DataType{Kind: engine.KindNumber, Scale: scale}}
@@ -226,13 +233,13 @@ func dataColumn(declared string) engine.DataColumn {
 	case "TIMESTAMP WITH TIME ZONE":
 		return engine.DataColumn{
 			Type: engine.DataType{Kind: engine.KindInstant, Fraction: fraction, Zoned: true},
-			Read: in("TO_CHAR", zonedFormat), Write: in("TO_TIMESTAMP_TZ", zonedFormat),
+			Read: text(zonedFormat), Write: in("TO_TIMESTAMP_TZ", zonedInput),
 			Order: func(expr string) string { return expr },
 		}
 	case "TIMESTAMP WITH LOCAL TIME ZONE":
 		return engine.DataColumn{
 			Type:  engine.DataType{Kind: engine.KindInstant, Fraction: fraction},
-			Read:  in("TO_CHAR", stampFormat),
+			Read:  text(stampFormat),
 			Write: func(param string) string { return "FROM_TZ(TO_TIMESTAMP(" + param + ", " + stampFormat + "), 'UTC')" },
 		}
 	case "JSON":

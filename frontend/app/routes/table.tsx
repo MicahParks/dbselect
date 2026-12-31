@@ -11,6 +11,7 @@ import { faDiagramProject } from "@fortawesome/sharp-solid-svg-icons/faDiagramPr
 import { faEllipsisVertical } from "@fortawesome/sharp-solid-svg-icons/faEllipsisVertical";
 import { faFileArrowDown } from "@fortawesome/sharp-solid-svg-icons/faFileArrowDown";
 import { faFileLines } from "@fortawesome/sharp-solid-svg-icons/faFileLines";
+import { faRightLongToLine } from "@fortawesome/sharp-solid-svg-icons/faRightLongToLine";
 import { faTable } from "@fortawesome/sharp-solid-svg-icons/faTable";
 import { faTableList } from "@fortawesome/sharp-solid-svg-icons/faTableList";
 import { faTableRows } from "@fortawesome/sharp-solid-svg-icons/faTableRows";
@@ -41,6 +42,7 @@ import { openDocument, openDump } from "~/tools/open";
 import { relationIcons } from "~/workspace/catalog";
 import { useWorkspace } from "~/workspace/context";
 import { compareHref, diagramHref, tabHref } from "~/workspace/store";
+import { TargetDialog } from "~/convert/target-dialog";
 import type { Route } from "./+types/table";
 
 export default function TableTab({ params }: Route.ComponentProps) {
@@ -177,7 +179,14 @@ function Described({ relation: r }: { relation: RelationDetails }) {
       }),
     );
 
+  // A table is converted from here, its source's side: the dialog picks the database it is made in.
+  const converts =
+    can(connection, Capability.CONVERT) &&
+    (r.kind === RelationKind.TABLE || r.kind === RelationKind.PARTITIONED_TABLE);
+  const [converting, setConverting] = useState(false);
+
   const actions: Record<string, () => void> = {
+    convert: () => setConverting(true),
     query: openQuery,
     diagram: openDiagram,
     dump: dumpTable,
@@ -370,7 +379,16 @@ function Described({ relation: r }: { relation: RelationDetails }) {
               </span>
             </wa-dropdown-item>
           )}
-          {(queries || diagrams || dumps || compares) && <wa-divider></wa-divider>}
+          {converts && (
+            <wa-dropdown-item value="convert">
+              <FontAwesomeIcon slot="icon" icon={faRightLongToLine} fixedWidth />
+              Convert to another database…
+              <span slot="details" className="text-quiet">
+                this table, or its schema
+              </span>
+            </wa-dropdown-item>
+          )}
+          {(queries || diagrams || dumps || compares || converts) && <wa-divider></wa-divider>}
           <wa-dropdown-item value="copy">
             <FontAwesomeIcon slot="icon" icon={faCopy} fixedWidth />
             Copy name
@@ -387,6 +405,15 @@ function Described({ relation: r }: { relation: RelationDetails }) {
       <TabPanel base={base} name="structure" active={view === "structure"} className="table-panel">
         <StructurePanel relation={r} shown={structureShown} />
       </TabPanel>
+      {converts && (
+        <TargetDialog
+          open={converting}
+          source={connection}
+          schema={schema}
+          tables={[name]}
+          onClose={() => setConverting(false)}
+        />
+      )}
     </div>
   );
 }

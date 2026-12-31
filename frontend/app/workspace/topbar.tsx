@@ -20,6 +20,7 @@ import { faRightFromBracket } from "@fortawesome/sharp-solid-svg-icons/faRightFr
 import { faServer } from "@fortawesome/sharp-solid-svg-icons/faServer";
 import { faShieldCheck } from "@fortawesome/sharp-solid-svg-icons/faShieldCheck";
 import { faSidebar } from "@fortawesome/sharp-solid-svg-icons/faSidebar";
+import { faRightLongToLine } from "@fortawesome/sharp-solid-svg-icons/faRightLongToLine";
 import { faTableRows } from "@fortawesome/sharp-solid-svg-icons/faTableRows";
 import { faTerminal } from "@fortawesome/sharp-solid-svg-icons/faTerminal";
 import { faTriangleExclamation } from "@fortawesome/sharp-solid-svg-icons/faTriangleExclamation";
@@ -30,6 +31,7 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router";
 
 import { forgetConnection, syncingIn } from "~/compare/data-store";
+import { convertingIn, forgetConversions } from "~/convert/store";
 import { AiWritesBadge } from "~/components/ai-writes";
 import { AppMenu, PaletteButton } from "~/components/app-menu";
 import { Mark } from "~/components/brand";
@@ -69,7 +71,7 @@ import { AILoginDialog } from "./ai-login-dialog";
 import { openCount, useTransactions } from "./consoles";
 import { useChangedTableCount, useWorkspace } from "./context";
 import { useOpenCommands } from "./open-commands";
-import { compareHref, tabHref, type CompareView } from "./store";
+import { compareHref, convertHref, tabHref, type CompareView } from "./store";
 
 const NO_TABLES: Table[] = [];
 
@@ -104,6 +106,7 @@ export function TopBar({
     onSettled: async () => {
       forgetStores(connection.id);
       forgetConnection(connection.id);
+      forgetConversions(connection.id);
       forgetReport(connection.id);
       await refreshSession();
       await navigate("/", { viewTransition: true });
@@ -114,10 +117,13 @@ export function TopBar({
   const [confirming, setConfirming] = useState(false);
   // A data sync this connection is a side of, which closing the connection stops.
   const [syncing, setSyncing] = useState(false);
+  const [converting, setConverting] = useState(false);
   const askDisconnect = () => {
     const writing = syncingIn(connection.id);
+    const moving = convertingIn(connection.id);
     setSyncing(writing);
-    if (unsaved || transactions > 0 || writing) {
+    setConverting(moving);
+    if (unsaved || transactions > 0 || writing || moving) {
       setConfirming(true);
     } else {
       disconnect.mutate();
@@ -173,6 +179,14 @@ export function TopBar({
     );
   const compareWhy = lacks(connection, Capability.SCHEMA_COMPARE);
   const dataWhy = lacks(connection, Capability.DATA_COMPARE);
+  // A conversion opens with this connection as its target, which is what it writes.
+  const openConvert = () =>
+    void navigate(
+      convertHref(connection.id, { source: "", sourceSchema: "", targetSchema: diagramSchema }),
+    );
+  const convertWhy =
+    lacks(connection, Capability.CONVERT) ||
+    (connection.readOnly ? "This session is read-only, so nothing is converted into it." : "");
   const documents = can(connection, Capability.SCHEMA_DOCUMENT);
   const documentSchema = () => openDocument({ schema: diagramSchema });
   // A database's own tool is given a saved connection's settings, which Connect once keeps none of.
@@ -298,6 +312,19 @@ export function TopBar({
           },
         ]
       : []),
+    ...(convertWhy === ""
+      ? [
+          {
+            id: "ws:convert",
+            group: "This connection",
+            label: "Convert a database",
+            detail: diagramSchema,
+            icon: faRightLongToLine,
+            keywords: "migrate copy move transfer engine",
+            run: openConvert,
+          },
+        ]
+      : []),
     ...(dumpWhy === ""
       ? [
           {
@@ -403,6 +430,8 @@ export function TopBar({
             openCompare();
           } else if (value === "compare-data") {
             openCompare("data");
+          } else if (value === "convert") {
+            openConvert();
           } else if (value === "dump") {
             openDump();
           } else if (value === "restore") {
@@ -524,6 +553,10 @@ export function TopBar({
         <wa-dropdown-item value="compare-data" disabled={dataWhy !== ""}>
           <FontAwesomeIcon slot="icon" icon={faTableRows} fixedWidth />
           <Reasoned why={dataWhy}>Compare data…</Reasoned>
+        </wa-dropdown-item>
+        <wa-dropdown-item value="convert" disabled={convertWhy !== ""}>
+          <FontAwesomeIcon slot="icon" icon={faRightLongToLine} fixedWidth />
+          <Reasoned why={convertWhy}>Convert a database…</Reasoned>
         </wa-dropdown-item>
         {diagrams && (
           <wa-dropdown-item value="dbml" disabled={diagramSchema === ""}>
@@ -655,6 +688,12 @@ export function TopBar({
             {transactions === 1
               ? "A query tab's open transaction will be rolled back."
               : `${transactions} query tabs' open transactions will be rolled back.`}
+          </p>
+        )}
+        {converting && (
+          <p style={{ margin: 0 }}>
+            A conversion that reads or writes this connection is under way. Disconnecting stops it:
+            finished tables stay in its target, and the table being copied is dropped.
           </p>
         )}
         {syncing && (

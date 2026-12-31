@@ -142,6 +142,7 @@ var support = []engine.Support{
 	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_ER_DIAGRAM, noKeys),
 	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_SCHEMA_COMPARE, "a collection has no columns to compare"),
 	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_DATA_COMPARE, "a collection has no columns to compare"),
+	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_CONVERT, "a collection has no columns to make elsewhere"),
 	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_SCHEMA_DOCUMENT, "a collection declares no fields, so a document would describe a sample of its rows"),
 	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_QUERY_PARAMETERS, "its commands are documents, whose keys end in a colon"),
 	engine.TierTwo(dbselectv1.Capability_CAPABILITY_INDEX_REPORT),

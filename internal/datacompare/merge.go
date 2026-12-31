@@ -113,7 +113,7 @@ func (t *Table) open(ctx context.Context, wg *sync.WaitGroup, from Side, reader 
 		row: make([][]byte, len(t.compared)),
 		key: make([][]byte, len(t.keys)), last: make([][]byte, len(t.keys)),
 	}
-	st, columns := t.read(from, source)
+	st, columns := t.read(from, source, t.keys)
 	take := func() *batch {
 		select {
 		case b := <-s.free:
@@ -135,6 +135,9 @@ func (t *Table) open(ctx context.Context, wg *sync.WaitGroup, from Side, reader 
 			}
 		}
 		s.err = reader.ReadData(ctx, st, columns, func(values [][]byte) error {
+			if !taken(columns, values) {
+				return nil
+			}
 			b.add(values)
 			if !b.full() {
 				return nil
@@ -150,6 +153,19 @@ func (t *Table) open(ctx context.Context, wg *sync.WaitGroup, from Side, reader 
 		}
 	})
 	return s
+}
+
+// taken gives each value its column's As, and is false for a row one leaves out.
+func taken(columns []engine.DataColumn, values [][]byte) bool {
+	for i := range columns {
+		if as := columns[i].As; as != nil {
+			var ok bool
+			if values[i], ok = as(values[i]); !ok {
+				return false
+			}
+		}
+	}
+	return true
 }
 
 func (s *side) name() string {

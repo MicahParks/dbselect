@@ -67,6 +67,8 @@ test("requests nothing from another host", async ({ page }) => {
   // for the database's own tools.
   await connectionMenu(page, "Compare schemas…");
   await expect(page.getByRole("heading", { name: "Pick the source schema" })).toBeVisible();
+  await connectionMenu(page, "Convert a database…");
+  await expect(page.getByRole("heading", { name: "Pick a source" })).toBeVisible();
   for (const item of ["Dump…", "Restore…"] as const) {
     const dialog = await toolDialog(page, item);
     await expect(dialog.getByRole("list", { name: "The database's tools" })).toBeVisible();

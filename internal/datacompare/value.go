@@ -242,13 +242,13 @@ func (c *converter) bool(out, v []byte) (_ []byte, rounded, ok bool) {
 func (c *converter) number(out, v []byte) (_ []byte, rounded, ok bool) {
 	if c.from.Kind == engine.KindBool {
 		start := len(out)
-		if out, _, ok = c.bool(out, v); !ok {
+		if out, rounded, ok = c.bool(out, v); !ok {
 			return out, false, false
 		}
 		if string(out[start:]) == "true" {
-			return append(out[:start], '1'), false, true
+			return append(out[:start], '1'), rounded, true
 		}
-		return append(out[:start], '0'), false, true
+		return append(out[:start], '0'), rounded, true
 	}
 	if bits := c.from.Bits; bits != 0 {
 		// A float is the shortest number that reads back as it, whatever digits its column showed.

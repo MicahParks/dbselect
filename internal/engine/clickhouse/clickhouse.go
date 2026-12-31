@@ -151,6 +151,7 @@ var support = []engine.Support{
 	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_ER_DIAGRAM, "ClickHouse has no foreign keys"),
 	engine.TierTwo(dbselectv1.Capability_CAPABILITY_SCHEMA_COMPARE),
 	engine.TierTwo(dbselectv1.Capability_CAPABILITY_DATA_COMPARE),
+	engine.TierTwo(dbselectv1.Capability_CAPABILITY_CONVERT),
 	engine.TierTwo(dbselectv1.Capability_CAPABILITY_SCHEMA_DOCUMENT),
 	engine.Full(dbselectv1.Capability_CAPABILITY_QUERY_PARAMETERS, ""),
 	engine.TierTwo(dbselectv1.Capability_CAPABILITY_INDEX_REPORT),

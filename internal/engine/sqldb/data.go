@@ -217,3 +217,6 @@ func (c *DataConn) close() {
 // Pause is how long a server's own limits let a connection wait, in seconds, while the other side of a compare is
 // read or sorted.
 const Pause = int(24 * time.Hour / time.Second)
+
+// Conn is the transaction's connection.
+func (c *DataConn) Conn() *sql.Conn { return c.conn }

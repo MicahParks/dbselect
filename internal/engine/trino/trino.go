@@ -151,6 +151,7 @@ var support = []engine.Support{
 	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_ER_DIAGRAM, "Trino has no foreign keys"),
 	engine.TierTwo(dbselectv1.Capability_CAPABILITY_SCHEMA_COMPARE),
 	engine.TierTwo(dbselectv1.Capability_CAPABILITY_DATA_COMPARE),
+	engine.TierTwo(dbselectv1.Capability_CAPABILITY_CONVERT),
 	engine.TierTwo(dbselectv1.Capability_CAPABILITY_SCHEMA_DOCUMENT),
 	engine.TierTwo(dbselectv1.Capability_CAPABILITY_QUERY_PARAMETERS),
 	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_INDEX_REPORT, "Trino has no indexes"),

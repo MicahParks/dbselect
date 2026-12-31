@@ -1,0 +1,89 @@
+Convert makes a schema's tables in another database, copies every row, then compares both sides to show that each row arrived. The two can be different database engines, such as MySQL and PostgreSQL®.
+
+## Convert a database
+
+Open a connection to the database you're moving from and one to the database you're moving to.
+
+1. In the workspace of the database you're moving to, choose **Convert a database…** in the connection menu, under the connection's name at the top left.
+2. Under **Source**, pick the other connection and one of its schemas. The **Target** is this connection, and the schema the tables are made in.
+3. Uncheck a table to leave it out. Open one to see and change its columns, types, and keys.
+4. Choose **Check the values**. dbSelect reads every row of the source, and writes nothing.
+5. Decide what becomes of any values the target can't hold.
+6. Choose **Convert**.
+
+To start from one table, choose **Convert to another database…** under its **Table actions** and pick where it goes.
+
+The tables are made in a schema or database that already exists. dbSelect never drops, empties, or changes a table that is already there. A name that is taken stops the plan until you give the new table another or uncheck it.
+
+## Review the plan
+
+The plan is everything the conversion will do, before anything is written.
+
+- **Types.** Each column gets the target type that holds all its values, and you can type another. The plan notes a column whose type changes meaning, such as a time zone the target doesn't keep.
+- **Names.** Names take the target's own case, such as `ORDER_ID` on Oracle®, or stay exactly as they are. Two names that would become one stop the plan until you rename one.
+- **Rows.** A `WHERE` on a table copies only the rows that match. A column can be left out.
+- **SQL.** The statements that make the tables, keys, and indexes are listed. Save them as a file, or open them in the SQL editor.
+
+## Decide what cannot be held
+
+Some values don't fit another database's types. The check finds each one, with a count and an example.
+
+| The target can't hold                           | You can choose to                                             |
+| ----------------------------------------------- | ------------------------------------------------------------- |
+| Text or bytes longer than its column            | Use a longer type, cut the values, or leave the rows out      |
+| A number out of range, or with more digits      | Use a larger type, round, store `NULL`, or leave the rows out |
+| A date it has no form for, such as `0000-00-00` | Keep it as text, store `NULL`, or leave the rows out          |
+| A character outside its character set           | Use a wider type, write `?`, or leave the rows out            |
+| Empty text on Oracle, which stores it as `NULL` | Accept `NULL`, or leave the rows out                          |
+| Two rows that its primary key takes for one     | Copy only one of them with a `WHERE`, or change the source    |
+
+The check also finds rows that another unique key or a foreign key would refuse. They are copied, and the key is listed as left behind.
+
+Nothing is cut, rounded, or replaced unless you choose it, and the report counts every value that was. If the source changes after the check and a new value doesn't fit, its table stops and the other tables go on.
+
+## See what is left behind
+
+Convert moves tables with their rows, keys, indexes, and identity columns. It also moves the checks, defaults, and comments the target can hold. Everything else is listed under **Left behind**.
+
+- **Views, routines, and triggers** are listed with their source, so you can write them again in the target's SQL.
+- **Parts of a table without a match** are listed too, such as a full-text index or a check that calls the source's own function.
+
+A generated column becomes a plain one that holds the values it had. SQL Server's `rowversion` and the rights granted on the source aren't copied.
+
+## Convert the tables
+
+dbSelect makes each table, copies its rows, and then adds its indexes and foreign keys.
+
+Rows go in with the fastest load each database takes, such as `COPY` on PostgreSQL. They're never all in memory, so a table's size only affects how long it takes. Tables that reference each other are converted too, since those keys are added last.
+
+If a table fails, dbSelect drops that unfinished table, shows the database's error, and goes on with the rest. **Cancel the conversion** drops only the table being copied and keeps the finished ones. **Drop the tables this made…** removes the tables this conversion made, and no others.
+
+The source is never written. A connection that is read-only can be a source but never a target, and one that [confirms writes](/docs/connecting#confirm-writes) asks first.
+
+## Prove the copy
+
+After the copy, dbSelect reads every row of both sides again and compares them, as [data compare](/docs/data-compare) does.
+
+Each table shows how many rows are equal, and how many differ. A value you chose to cut, round, or store as `NULL` counts as equal when the target holds what you chose. A table without a key is compared as a whole, so dbSelect says whether it is equal but not which rows differ.
+
+dbSelect reads the source as it was when the conversion began, if the database can give that. The tab names a table or database that can't. A row written since then shows as a difference, so stop writes to the source first, or sync the rows later with data compare.
+
+**Save report…** writes a page with the tables, the types, the counts, and what was left behind. It holds no row's values.
+
+## Databases
+
+Convert works between any two of these databases, and between two of the same one.
+
+| Database        | What to know                                                                                                                                     |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| PostgreSQL      | An array, a range, or an interval becomes text in another database. A domain becomes the type beneath it.                                        |
+| MySQL, MariaDB® | An `enum` becomes text with a check, and a `set` becomes text. A table can't be made in a transaction, so a crash can leave an unfinished table. |
+| SQLite          | A column holds any type of value, so a value that doesn't match its column's declared type is one to decide on.                                  |
+| SQL Server      | It refuses a foreign key whose deletes reach a table by two ways. That key is made without its `ON DELETE`, which is listed as left behind.      |
+| Oracle          | Empty text becomes `NULL`. A `DATE` holds a time too, so it becomes a timestamp in another database.                                             |
+
+The [capability table](/docs/capabilities) shows convert for every database.
+
+## AI clients
+
+An AI client has no tool for convert. Through the MCP server, it can still [query both databases](/docs/ai-clients) itself.

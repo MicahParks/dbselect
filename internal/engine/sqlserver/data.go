@@ -98,7 +98,8 @@ func (*DB) DataDialect() engine.DataDialect { return dataDialect }
 const dataColumnsSQL = `
 SELECT c.name, CASE WHEN t.is_user_defined = 1 AND t.is_assembly_type = 0 THEN TYPE_NAME(c.system_type_id) ELSE t.name END,
        c.max_length, c.precision, c.scale, CAST(CASE WHEN c.generated_always_type > 0 THEN 1 ELSE 0 END AS BIT),
-       COALESCE(CAST(COLLATIONPROPERTY(c.collation_name, 'CodePage') AS INT), 0)
+       COALESCE(CAST(COLLATIONPROPERTY(c.collation_name, 'CodePage') AS INT), 0),
+       CAST(CASE WHEN t.is_user_defined = 1 AND t.is_assembly_type = 0 THEN 1 ELSE 0 END AS BIT)
 FROM sys.columns c JOIN sys.types t ON t.user_type_id = c.user_type_id
 WHERE c.object_id = OBJECT_ID(@p1)`
 
@@ -111,11 +112,14 @@ func (d *DB) DataTable(ctx context.Context, schema, name string) (engine.DataTab
 	err = d.each(ctx, dataColumnsSQL, []any{quote(schema, name)}, func(rows *sql.Rows) error {
 		var column, typed string
 		var length, precision, scale, codePage int
-		var generated bool
-		if err := rows.Scan(&column, &typed, &length, &precision, &scale, &generated, &codePage); err != nil {
+		var generated, alias bool
+		if err := rows.Scan(&column, &typed, &length, &precision, &scale, &generated, &codePage, &alias); err != nil {
 			return err
 		}
 		c := d.dataColumn(typed, length, precision, scale)
+		if alias {
+			c.Base = typeName(typed, length, precision, scale)
+		}
 		if generated {
 			c.Computed = "SQL Server writes it"
 		}
@@ -316,13 +320,17 @@ func execData(ctx context.Context, conn *sql.Conn, stmts []engine.DataStatement)
 	return changed, nil
 }
 
-// utf8From is the version, 2019, whose collations sort text by its code points.
-const utf8From = 15
+const (
+	// utf8From is the version, 2019, whose collations sort text by its code points.
+	utf8From = 15
+	// jsonFrom is the version, 2025, that has the types json and vector.
+	jsonFrom = 17
+)
 
-// sortsUTF8 reports a server of that version or later; Azure's report an older one and have the collations.
-func sortsUTF8(major string, engineEdition int) bool {
+// since reports a server of a version or later; Azure's report an older one and have what the latest does.
+func since(major string, engineEdition, version int) bool {
 	n, _ := strconv.Atoi(major)
-	return n >= utf8From || engineEdition == 5 || engineEdition == 8
+	return n >= version || engineEdition == 5 || engineEdition == 8
 }
 
 func (d *DB) EditTx(ctx context.Context) (engine.EditTx, error) {

@@ -66,6 +66,7 @@ var Features = []Feature{
 	{ID: "import", Group: "Data", Label: "Import CSV and JSON, all rows or none", Capability: dbselectv1.Capability_CAPABILITY_IMPORT},
 	{ID: "dump_restore", Group: "Data", Label: "Dump and restore through the database's own tools", Capability: dbselectv1.Capability_CAPABILITY_DUMP_RESTORE},
 	{ID: "data_compare", Group: "Data", Label: "Compare two databases' rows and sync them", Capability: dbselectv1.Capability_CAPABILITY_DATA_COMPARE},
+	{ID: "convert", Group: "Data", Label: "Convert a schema's tables and rows to another engine", Capability: dbselectv1.Capability_CAPABILITY_CONVERT},
 	{ID: "create_table", Group: "Structure", Label: "Create a table", Capability: dbselectv1.Capability_CAPABILITY_CREATE_TABLE},
 	{ID: "alter_table", Group: "Structure", Label: "Change a table's columns, and drop an index", Capability: dbselectv1.Capability_CAPABILITY_ALTER_TABLE},
 	{ID: "rename_table", Group: "Structure", Label: "Rename a table", Capability: dbselectv1.Capability_CAPABILITY_RENAME_TABLE},

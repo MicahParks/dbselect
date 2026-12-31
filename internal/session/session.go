@@ -48,7 +48,8 @@ type Session struct {
 	mu    sync.Mutex
 	conns []*Conn
 	// compares are the last few data compares, the one used last at the end.
-	compares []*DataCompare
+	compares    []*DataCompare
+	conversions []*Conversion
 }
 
 // maxCompares is how many data compares a session holds: each keeps up to some 50 MB of what it found.
@@ -120,6 +121,7 @@ func (s *Session) Remove(id string) (*Conn, bool) {
 	c := s.conns[i]
 	s.conns = slices.Delete(s.conns, i, i+1)
 	s.compares = slices.DeleteFunc(s.compares, func(d *DataCompare) bool { return d.Source == id || d.Target == id })
+	s.endConversions(id)
 	return c, true
 }
 

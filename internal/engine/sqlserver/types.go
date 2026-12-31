@@ -148,6 +148,9 @@ func formatTime(t time.Time, c *sql.ColumnType) string {
 	return t.Format("2006-01-02 15:04:05" + fraction)
 }
 
+// vectorHeader is the bytes a vector begins with.
+const vectorHeader = 8
+
 // typeName is a column's type as it is declared: nvarchar(50), decimal(10,2), varchar(max), datetime2(3).
 func typeName(name string, maxLength, precision, scale int) string {
 	switch name {
@@ -163,6 +166,9 @@ func typeName(name string, maxLength, precision, scale int) string {
 		if precision != 53 {
 			return fmt.Sprintf("float(%d)", precision)
 		}
+	case "vector":
+		// A header, then each dimension's four bytes.
+		return fmt.Sprintf("vector(%d)", (maxLength-vectorHeader)/4)
 	}
 	return name
 }

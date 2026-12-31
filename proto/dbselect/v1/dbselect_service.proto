@@ -5,6 +5,7 @@ package dbselect.v1;
 import "dbselect/v1/activity.proto";
 import "dbselect/v1/catalog.proto";
 import "dbselect/v1/connection.proto";
+import "dbselect/v1/convert.proto";
 import "dbselect/v1/data_compare.proto";
 import "dbselect/v1/database_tools.proto";
 import "dbselect/v1/diagram.proto";
@@ -93,6 +94,23 @@ service DbSelectService {
   rpc WriteDataSync(WriteDataSyncRequest) returns (stream WriteDataSyncResponse);
   // DeleteDataCompare lets go of a compare. It succeeds on one no longer held.
   rpc DeleteDataCompare(DeleteDataCompareRequest) returns (DeleteDataCompareResponse);
+  // PlanConversion says how a schema's tables would be made in another database, of the same engine or another. It
+  // reads both catalogs and no row.
+  rpc PlanConversion(PlanConversionRequest) returns (PlanConversionResponse);
+  // CheckConversion reads the source's values and says which the planned columns do not hold, a table at a time.
+  rpc CheckConversion(CheckConversionRequest) returns (stream CheckConversionResponse);
+  // ConvertDatabase makes the plan's tables and copies their rows. Closing the stream stops it as CancelConversion
+  // does, but tells no one what was made.
+  rpc ConvertDatabase(ConvertDatabaseRequest) returns (stream ConvertDatabaseResponse);
+  // CancelConversion stops a conversion, which drops the table it finds unfinished and says what it made. It succeeds
+  // on one that has ended.
+  rpc CancelConversion(CancelConversionRequest) returns (CancelConversionResponse);
+  // ProveConversion reads both sides of a conversion's tables again and compares every row.
+  rpc ProveConversion(ProveConversionRequest) returns (stream ProveConversionResponse);
+  // DropConvertedTables drops tables a conversion made, and no other.
+  rpc DropConvertedTables(DropConvertedTablesRequest) returns (DropConvertedTablesResponse);
+  // WriteConversionReport writes what a conversion made, left behind, and proved to an HTML file on this machine.
+  rpc WriteConversionReport(WriteConversionReportRequest) returns (WriteConversionReportResponse);
   // ListDatabaseTools finds the tools a dump and a restore run: a connection's, or every engine's.
   rpc ListDatabaseTools(ListDatabaseToolsRequest) returns (ListDatabaseToolsResponse);
   // DumpDatabase runs the engine's own dump tool on a saved connection, streaming its progress.
@@ -685,6 +703,96 @@ message DeleteDataCompareRequest {
 }
 
 message DeleteDataCompareResponse {}
+
+message PlanConversionRequest {
+  SchemaRef source = 1;
+  SchemaRef target = 2;
+  // tables are those converted; empty is every table of the source's.
+  repeated ConversionTableSpec tables = 3;
+  // exact_names keeps each name as the source has it, where the target would give it its own case.
+  bool exact_names = 4;
+}
+
+message PlanConversionResponse {
+  ConversionPlan plan = 1;
+}
+
+message CheckConversionRequest {
+  SchemaRef source = 1;
+  SchemaRef target = 2;
+  repeated ConversionTableSpec tables = 3;
+  bool exact_names = 4;
+  // checked are the places of the tables whose values are read; empty is all of them.
+  repeated uint32 checked = 5;
+}
+
+message CheckConversionResponse {
+  oneof event {
+    ConversionCheckProgress progress = 1;
+    ConversionCheck check = 2;
+  }
+}
+
+message ConvertDatabaseRequest {
+  SchemaRef source = 1;
+  SchemaRef target = 2;
+  repeated ConversionTableSpec tables = 3;
+  bool exact_names = 4;
+  // writes_confirmed is a write agreed to, for a connection that asks before one.
+  bool writes_confirmed = 5;
+}
+
+message ConvertDatabaseResponse {
+  oneof event {
+    ConversionStarted started = 1;
+    ConversionProgress progress = 2;
+    ConvertedTable table = 3;
+    ConversionDone done = 4;
+  }
+}
+
+message ConversionStarted {
+  // conversion_id names the conversion while the session holds it.
+  string conversion_id = 1;
+  ConversionPlan plan = 2;
+}
+
+message CancelConversionRequest {
+  string conversion_id = 1;
+}
+
+message CancelConversionResponse {}
+
+message ProveConversionRequest {
+  string conversion_id = 1;
+}
+
+message ProveConversionResponse {
+  oneof event {
+    ConversionProofProgress progress = 1;
+    ConversionProof proof = 2;
+    ConversionProofDone done = 3;
+  }
+}
+
+message DropConvertedTablesRequest {
+  string conversion_id = 1;
+  // tables are their places in the plan.
+  repeated uint32 tables = 2;
+  bool writes_confirmed = 3;
+}
+
+message DropConvertedTablesResponse {}
+
+message WriteConversionReportRequest {
+  string conversion_id = 1;
+  string path = 2;
+  bool overwrite = 3;
+}
+
+message WriteConversionReportResponse {
+  string path = 1;
+}
 
 message ListDatabaseToolsRequest {
   // connection_id lists that connection's tools, fitted to its server; empty lists every engine's.

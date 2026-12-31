@@ -1,0 +1,245 @@
+edition = "2024";
+
+package dbselect.v1;
+
+import "dbselect/v1/data_compare.proto";
+import "google/protobuf/timestamp.proto";
+
+// ConversionTableSpec is one of the source's tables and what of its plan the customer chose. A field left empty is
+// the plan's to choose.
+message ConversionTableSpec {
+  string source = 1;
+  string target = 2;
+  // where is the condition of the rows copied, in the source's SQL.
+  string where = 3;
+  repeated ConversionColumnSpec columns = 4;
+}
+
+message ConversionColumnSpec {
+  string source = 1;
+  string target = 2;
+  // type is the target's, as its own SQL declares one.
+  string type = 3;
+  // left_out is a column that is not converted.
+  bool left_out = 4;
+  // nullable makes a column nullable whose source is not.
+  bool nullable = 5;
+  repeated ConversionAnswer answers = 6;
+}
+
+// ConversionAnswer is what becomes of the values a column's type does not hold.
+message ConversionAnswer {
+  ConversionIssue issue = 1;
+  ConversionChoice choice = 2;
+}
+
+// ConversionIssue is why a target's column does not hold a value as the source has it.
+enum ConversionIssue {
+  CONVERSION_ISSUE_UNSPECIFIED = 0;
+  CONVERSION_ISSUE_TOO_LONG = 1;
+  CONVERSION_ISSUE_OUT_OF_RANGE = 2;
+  CONVERSION_ISSUE_ROUNDED = 3;
+  // UNREADABLE is no value of the type's kind: a zero date in a date, a word among numbers.
+  CONVERSION_ISSUE_UNREADABLE = 4;
+  // CHARACTER is one the target's character set lacks.
+  CONVERSION_ISSUE_CHARACTER = 5;
+  CONVERSION_ISSUE_NULL = 6;
+  // EMPTY is empty text a database keeps as NULL.
+  CONVERSION_ISSUE_EMPTY = 7;
+  // DUPLICATE is a key's rows that the target takes for one another, by the rules it compares text with.
+  CONVERSION_ISSUE_DUPLICATE = 8;
+  // ORPHAN is a foreign key's rows that reference none.
+  CONVERSION_ISSUE_ORPHAN = 9;
+}
+
+enum ConversionChoice {
+  CONVERSION_CHOICE_UNSPECIFIED = 0;
+  CONVERSION_CHOICE_NULL = 1;
+  // FIT writes what the column keeps of the value: cut, rounded, or with ? for a character it lacks.
+  CONVERSION_CHOICE_FIT = 2;
+  // SKIP leaves the row out.
+  CONVERSION_CHOICE_SKIP = 3;
+}
+
+// ConversionPlan is what a conversion would make, and what it would leave behind.
+message ConversionPlan {
+  repeated ConversionTable tables = 1;
+  // left_behind belongs to no table converted; each table lists its own.
+  repeated ConversionRemainder left_behind = 2;
+  // notes say what means something else in the target, for every table.
+  repeated string notes = 3;
+  // script is the statements the conversion runs, but for the rows.
+  string script = 4;
+  // reason says why the conversion cannot run as it is planned; empty where it can.
+  string reason = 5;
+}
+
+message ConversionTable {
+  string source = 1;
+  string target = 2;
+  // rows is the source's estimate, negative where it has none.
+  double rows = 3;
+  repeated ConversionColumn columns = 4;
+  // problems are why the table cannot be made as it is planned.
+  repeated string problems = 5;
+  repeated ConversionRemainder left_behind = 6;
+  // unique_keys, indexes, checks, and foreign_keys count what is made beside the columns.
+  uint32 unique_keys = 7;
+  uint32 indexes = 8;
+  uint32 checks = 9;
+  uint32 foreign_keys = 10;
+}
+
+message ConversionColumn {
+  string source = 1;
+  string source_type = 2;
+  string target = 3;
+  string type = 4;
+  // suggested_type is the plan's own choice of type.
+  string suggested_type = 5;
+  bool nullable = 6;
+  // default_value is in the target's SQL.
+  string default_value = 7;
+  // identity is a column the target numbers.
+  bool identity = 8;
+  // key is a column of the primary key, a unique key, or a foreign key.
+  bool key = 9;
+  // reason says why the column is not converted; empty where it is.
+  string reason = 10;
+  // left_out is a column not converted because its spec leaves it out.
+  bool left_out = 11;
+  repeated string notes = 12;
+}
+
+// ConversionRemainder is something of the source's the target does not get.
+message ConversionRemainder {
+  // kind is what a sentence calls it: "view", "default", "index".
+  string kind = 1;
+  string name = 2;
+  // table is the source's table it belongs to; empty where it belongs to none.
+  string table = 3;
+  string reason = 4;
+  // source is its SQL, as the source has it.
+  string source = 5;
+}
+
+// ConversionCheck is what a table's values say of its plan.
+message ConversionCheck {
+  uint32 table = 1;
+  repeated ConversionFinding findings = 2;
+  // error says why the values were not read to their end.
+  string error = 3;
+  // rows is how many were read, zero where no value could be refused.
+  uint64 rows = 4;
+}
+
+message ConversionFinding {
+  // column is the source's.
+  string column = 1;
+  // name is a key's, or its columns, for DUPLICATE and ORPHAN.
+  string name = 2;
+  ConversionIssue issue = 3;
+  uint64 rows = 4;
+  // example is the first such value.
+  string example = 5;
+  // longest is the most characters a value has, for TOO_LONG.
+  uint32 longest = 6;
+  // type is one of the target's that holds every value; empty where there is none to offer.
+  string type = 7;
+  repeated ConversionChoice choices = 8;
+  // chosen is the spec's answer.
+  ConversionChoice chosen = 9;
+  // blocking is a finding to be decided before the conversion runs.
+  bool blocking = 10;
+}
+
+message ConversionCheckProgress {
+  uint32 table = 1;
+  uint64 rows = 2;
+}
+
+// ConversionStage is what a conversion does with a table.
+enum ConversionStage {
+  CONVERSION_STAGE_UNSPECIFIED = 0;
+  CONVERSION_STAGE_CREATE = 1;
+  CONVERSION_STAGE_ROWS = 2;
+  // KEYS makes the unique keys, the indexes, and the checks.
+  CONVERSION_STAGE_KEYS = 3;
+  // FOREIGN_KEYS comes once every table has its rows.
+  CONVERSION_STAGE_FOREIGN_KEYS = 4;
+}
+
+message ConversionProgress {
+  uint32 table = 1;
+  ConversionStage stage = 2;
+  uint64 rows = 3;
+}
+
+// ConvertedTable is what a conversion made of one table.
+message ConvertedTable {
+  uint32 table = 1;
+  // created is a table the conversion made that is in the target.
+  bool created = 2;
+  uint64 rows = 3;
+  // skipped are the rows left out as was chosen.
+  uint64 skipped = 4;
+  repeated ConvertedValues changed = 5;
+  // left_behind are the keys, the indexes, and the checks the target refused, and why.
+  repeated ConversionRemainder left_behind = 6;
+  // next_number is the next the identity gives, where it was moved past those copied.
+  string next_number = 7;
+  // error says why the table is not there.
+  string error = 8;
+  uint64 duration_millis = 9;
+}
+
+// ConvertedValues are those changed as was chosen.
+message ConvertedValues {
+  string column = 1;
+  ConversionIssue issue = 2;
+  ConversionChoice choice = 3;
+  uint64 values = 4;
+}
+
+message ConversionDone {
+  // tables are those the conversion came to, as they are now.
+  repeated ConvertedTable tables = 1;
+  // error is what ended it before its end, and canceled that it was asked to.
+  string error = 2;
+  bool canceled = 3;
+  // notes say why the source's rows may not all be of one moment.
+  repeated string notes = 4;
+  uint64 duration_millis = 5;
+}
+
+message ConversionProofProgress {
+  uint32 table = 1;
+  uint64 source_rows = 2;
+  uint64 target_rows = 3;
+}
+
+// ConversionProof is one table converted, its two sides read again and compared.
+message ConversionProof {
+  uint32 table = 1;
+  bool same = 2;
+  uint64 source_rows = 3;
+  uint64 target_rows = 4;
+  // equal, missing, changed, and extra count the target's rows, but for a table with no key.
+  uint64 equal = 5;
+  uint64 missing = 6;
+  uint64 changed = 7;
+  uint64 extra = 8;
+  // whole is a table with no key to tell its rows apart by: it is compared as a whole, and only same says how.
+  bool whole = 9;
+  string error = 10;
+  // compared_table is its place in the compare the proof is held as.
+  uint32 compared_table = 11;
+}
+
+message ConversionProofDone {
+  // compare_id names the compare the session holds, for ListDataDifferences.
+  string compare_id = 1;
+  repeated DataTable compared = 2;
+  google.protobuf.Timestamp read_time = 3;
+  repeated string notes = 4;
+}

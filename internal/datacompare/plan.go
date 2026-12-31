@@ -380,8 +380,9 @@ func (t *Table) KeyNames() []string {
 	return out
 }
 
-// read is the statement that reads one side's rows in the key's order, and the columns it selects.
-func (t *Table) read(side Side, source bool) (engine.DataStatement, []engine.DataColumn) {
+// read is the statement that reads one side's rows in the key's order, or in any where there is no key, and the
+// columns it selects.
+func (t *Table) read(side Side, source bool, keys []int) (engine.DataStatement, []engine.DataColumn) {
 	table, where := t.Target, t.TargetWhere
 	if source {
 		table, where = t.Source, t.SourceWhere
@@ -397,8 +398,8 @@ func (t *Table) read(side Side, source bool) (engine.DataStatement, []engine.Dat
 		}
 		selected[i] = render(columns[i].Read, d.Quote(columns[i].Name))
 	}
-	order := make([]string, len(t.keys))
-	for i, k := range t.keys {
+	order := make([]string, len(keys))
+	for i, k := range keys {
 		order[i] = render(columns[k].Order, d.Quote(columns[k].Name))
 	}
 	sql := "SELECT " + strings.Join(selected, ", ") + " FROM " + side.from(table)
@@ -406,7 +407,10 @@ func (t *Table) read(side Side, source bool) (engine.DataStatement, []engine.Dat
 		// On a line of its own, so a comment that ends it does not take what follows.
 		sql += " WHERE (" + where + "\n)"
 	}
-	return engine.DataStatement{SQL: sql + " ORDER BY " + strings.Join(order, ", ")}, columns
+	if len(order) > 0 {
+		sql += " ORDER BY " + strings.Join(order, ", ")
+	}
+	return engine.DataStatement{SQL: sql}, columns
 }
 
 func render(with func(string) string, expr string) string {

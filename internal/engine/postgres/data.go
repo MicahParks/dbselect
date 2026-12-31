@@ -112,6 +112,7 @@ func (d *PostgreSQL) DataTable(ctx context.Context, schema, name string) (engine
 			declared = b
 		}
 		out := dataColumn(declared, len(c.GetEnumLabels()) > 0)
+		out.Base = base[c.GetName()]
 		out.Identity = c.GetIdentity() != ""
 		if c.GetIdentity() == "always" {
 			out.Fixed = "PostgreSQL updates no identity made GENERATED ALWAYS"

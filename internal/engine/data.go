@@ -67,6 +67,8 @@ type DataType struct {
 type DataColumn struct {
 	Name     string
 	Declared string
+	// Base is the type beneath one the database's owner made, a domain or an alias; empty where Declared is it.
+	Base     string
 	Type     DataType
 	Nullable bool
 	// Computed says why the database alone writes the column, for one a compare leaves out until it is asked for.
@@ -95,6 +97,9 @@ type DataColumn struct {
 	// Refuse says why the column would keep another value than the one it is given, where the database keeps it and
 	// says nothing.
 	Refuse func(value []byte) error
+	// As is what a compare takes a value for once it is read, as a conversion made it; false is a row the conversion
+	// left out. nil takes each as it is.
+	As func(value []byte) ([]byte, bool)
 	// Exact is the column read and written as it is stored, for a pair with one whose Exact has the same Own.
 	Exact *DataColumn
 }

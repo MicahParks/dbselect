@@ -344,6 +344,8 @@ function Branch({
   const [drawn, setDrawn] = useState(expanded);
   return (
     <wa-tree-item
+      // An item is taken for a leaf as it is first drawn, so a schema's first table draws it anew.
+      key={empty ? "leaf" : "branch"}
       expanded={expanded}
       lazy={!drawn && !empty}
       onwa-lazy-load={(e) => {

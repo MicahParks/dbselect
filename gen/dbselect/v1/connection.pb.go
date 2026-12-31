@@ -182,6 +182,8 @@ const (
 	Capability_CAPABILITY_DATA_COMPARE Capability = 32
 	// A schema's documentation as one HTML or Markdown file.
 	Capability_CAPABILITY_SCHEMA_DOCUMENT Capability = 33
+	// A schema's tables made in another database, of the engine's own or of another, with their rows.
+	Capability_CAPABILITY_CONVERT Capability = 42
 	// Reading the source of functions, procedures, and packages.
 	Capability_CAPABILITY_ROUTINES Capability = 36
 	// Running a routine from its arguments' values.
@@ -231,6 +233,7 @@ var (
 		31: "CAPABILITY_LOCK_WAITS",
 		32: "CAPABILITY_DATA_COMPARE",
 		33: "CAPABILITY_SCHEMA_DOCUMENT",
+		42: "CAPABILITY_CONVERT",
 		36: "CAPABILITY_ROUTINES",
 		37: "CAPABILITY_RUN_ROUTINES",
 		38: "CAPABILITY_ALTER_ROUTINES",
@@ -272,6 +275,7 @@ var (
 		"CAPABILITY_LOCK_WAITS":         31,
 		"CAPABILITY_DATA_COMPARE":       32,
 		"CAPABILITY_SCHEMA_DOCUMENT":    33,
+		"CAPABILITY_CONVERT":            42,
 		"CAPABILITY_ROUTINES":           36,
 		"CAPABILITY_RUN_ROUTINES":       37,
 		"CAPABILITY_ALTER_ROUTINES":     38,
@@ -6073,7 +6077,7 @@ const file_dbselect_v1_connection_proto_rawDesc = "" +
 	"\x0eENGINE_MONGODB\x10\r\x12\x18\n" +
 	"\x14ENGINE_ELASTICSEARCH\x10\x0e\x12\x15\n" +
 	"\x11ENGINE_OPENSEARCH\x10\x0f\x12\x13\n" +
-	"\x0fENGINE_DYNAMODB\x10\x10*\x84\t\n" +
+	"\x0fENGINE_DYNAMODB\x10\x10*\x9c\t\n" +
 	"\n" +
 	"Capability\x12\x1a\n" +
 	"\x16CAPABILITY_UNSPECIFIED\x10\x00\x12\x16\n" +
@@ -6110,7 +6114,8 @@ const file_dbselect_v1_connection_proto_rawDesc = "" +
 	"\x17CAPABILITY_DUMP_RESTORE\x10\x1e\x12\x19\n" +
 	"\x15CAPABILITY_LOCK_WAITS\x10\x1f\x12\x1b\n" +
 	"\x17CAPABILITY_DATA_COMPARE\x10 \x12\x1e\n" +
-	"\x1aCAPABILITY_SCHEMA_DOCUMENT\x10!\x12\x17\n" +
+	"\x1aCAPABILITY_SCHEMA_DOCUMENT\x10!\x12\x16\n" +
+	"\x12CAPABILITY_CONVERT\x10*\x12\x17\n" +
 	"\x13CAPABILITY_ROUTINES\x10$\x12\x1b\n" +
 	"\x17CAPABILITY_RUN_ROUTINES\x10%\x12\x1d\n" +
 	"\x19CAPABILITY_ALTER_ROUTINES\x10&\x12\x1f\n" +

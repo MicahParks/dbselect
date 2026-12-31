@@ -1,0 +1,247 @@
+/*
+ * A conversion: what is left behind, the source's tables with each one's plan folded under it, the run table by
+ * table, and the proof. It stands on a compare's frames and lists.
+ */
+
+.convert-pane > .pane-note {
+  flex: none;
+}
+
+/* A view's chip stands in its button: what is to decide, how far the run is, what the proof found. */
+.convert-pane .view-switch wa-radio .chip {
+  margin-inline-start: var(--wa-space-2xs);
+  vertical-align: text-bottom;
+}
+
+/* How far the run is takes its button's own ink, on the block as off it. */
+.convert-count {
+  border-color: currentColor;
+  background-color: transparent;
+  color: inherit;
+}
+
+.convert-pane .compare-scroll {
+  gap: var(--wa-space-m);
+}
+
+.convert-heading {
+  margin: 0;
+  font-size: var(--wa-font-size-l);
+  line-height: var(--wa-line-height-condensed);
+  overflow-wrap: anywhere;
+}
+
+.convert-heading:focus,
+.convert-proof .data-synced-title:focus {
+  outline: none;
+}
+
+/* What is left behind: a line a kind, each opening onto its items. */
+.convert-kinds,
+.convert-remainders {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.convert-kinds {
+  border: var(--db-frame);
+  background-color: var(--wa-color-surface-default);
+}
+
+.convert-kind + .convert-kind {
+  border-top: var(--db-rule);
+}
+
+.convert-kind {
+  display: flex;
+  flex-direction: column;
+  padding: var(--wa-space-3xs) var(--wa-space-2xs);
+}
+
+.convert-remainders {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-s);
+  margin-inline-start: calc(var(--wa-space-s) + 0.5rem);
+  padding: var(--wa-space-2xs) var(--wa-space-m) var(--wa-space-s);
+  border-inline-start: var(--db-rule);
+  font-size: var(--wa-font-size-s);
+}
+
+.convert-remainders > li {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-2xs);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.convert-notes,
+.convert-column-notes {
+  padding-inline-start: 0;
+  font-size: var(--wa-font-size-s);
+}
+
+/* A table's name in the target, and the way out where the name is taken. */
+.convert-target {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wa-space-xs) var(--wa-space-s);
+}
+
+.convert-arrow {
+  flex: none;
+  margin-inline: var(--wa-space-2xs);
+  color: var(--wa-color-text-quiet);
+  font-size: var(--wa-font-size-xs);
+}
+
+/* The columns, a row each: the source's on one side, the target's name and type on the other. */
+.convert-columns {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  border: var(--db-rule);
+  list-style: none;
+}
+
+.convert-column {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+  align-items: center;
+  gap: var(--wa-space-3xs) var(--wa-space-s);
+  padding: var(--wa-space-2xs) var(--wa-space-s);
+  font-size: var(--wa-font-size-s);
+}
+
+.convert-column + .convert-column {
+  border-top: var(--db-rule);
+}
+
+.convert-column[data-off] .convert-from {
+  color: var(--wa-color-text-quiet);
+}
+
+.convert-from,
+.convert-to {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wa-space-3xs) var(--wa-space-xs);
+  min-width: 0;
+}
+
+.convert-from > wa-checkbox {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.convert-name,
+.convert-type {
+  flex: 1 1 8rem;
+  min-width: 0;
+}
+
+.convert-column-notes {
+  grid-column: 1 / -1;
+}
+
+.convert-finding {
+  align-items: center;
+}
+
+.convert-finding > span:not(.chip) {
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+
+.convert-answer {
+  flex: 0 1 24rem;
+  min-width: min(100%, 14rem);
+}
+
+/* The statements, over the strip that counts what is converted. */
+.convert-sql-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wa-space-2xs) var(--wa-space-s);
+}
+
+.convert-why {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+/* A chip that is pressed: it goes to the first place it counts. */
+.chip-button {
+  cursor: pointer;
+  font: inherit;
+  font-family: var(--wa-font-family-code);
+  font-size: var(--wa-font-size-2xs);
+  font-weight: var(--wa-font-weight-bold);
+}
+
+.chip-button:hover {
+  filter: brightness(0.96);
+}
+
+/* A table of a run: its name, where it stands, and under a copy its own bar. */
+.convert-row {
+  gap: var(--wa-space-3xs) var(--wa-space-m);
+}
+
+.convert-row-bar {
+  flex: 1 1 100%;
+  --track-height: 0.25rem;
+}
+
+.convert-proof .data-synced-title[data-tone="quiet"] > svg {
+  color: var(--wa-color-warning-on-quiet);
+}
+
+.convert-proof .data-synced-title[data-tone="busy"] > svg {
+  color: var(--wa-color-text-quiet);
+}
+
+.convert-proof .section-head {
+  flex-wrap: wrap;
+}
+
+/* The dialog that picks a conversion's target. */
+.convert-pick {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-m);
+}
+
+@container content (width < 40rem) {
+  /* A column is a block: the source's, then the target's name and type at full width, then its notes. */
+  .convert-column {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .convert-to > .convert-arrow {
+    display: none;
+  }
+
+  .convert-name,
+  .convert-type {
+    flex-basis: 100%;
+  }
+
+  .convert-answer {
+    flex-basis: 100%;
+  }
+
+  .convert-pane .compare-strip > .cta {
+    flex: 1 1 100%;
+  }
+
+  .convert-proof .fact-tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

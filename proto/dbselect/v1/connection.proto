@@ -98,6 +98,8 @@ enum Capability {
   CAPABILITY_DATA_COMPARE = 32;
   // A schema's documentation as one HTML or Markdown file.
   CAPABILITY_SCHEMA_DOCUMENT = 33;
+  // A schema's tables made in another database, of the engine's own or of another, with their rows.
+  CAPABILITY_CONVERT = 42;
   // Reading the source of functions, procedures, and packages.
   CAPABILITY_ROUTINES = 36;
   // Running a routine from its arguments' values.

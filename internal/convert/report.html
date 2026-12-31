@@ -1,0 +1,71 @@
+{{define "left"}}<ul class="list">
+{{- range .}}
+<li><span class="tag tag-quiet">{{.Kind}}</span> <code>{{with .Table}}{{.}}: {{end}}{{.Name}}</code> {{.Why}}.{{with .Source}}<pre class="code">{{.}}</pre>{{end}}</li>
+{{- end}}
+</ul>
+{{end -}}
+
+<div class="page">
+<header class="doc-head">
+<p class="kicker">Database conversion</p>
+<h1>{{.Source}} to {{.Target}}</h1>
+<dl class="facts">
+<div><dt>From</dt><dd>{{.SourceEngine}}</dd></div>
+<div><dt>To</dt><dd>{{.TargetEngine}}</dd></div>
+<div><dt>Tables made</dt><dd>{{.Made}} of {{len .Tables}}</dd></div>
+<div><dt>Rows copied</dt><dd>{{.Rows}}</dd></div>
+<div><dt>Began</dt><dd>{{.Began}}</dd></div>
+<div><dt>Proof</dt><dd>{{.Verdict}}</dd></div>
+</dl>
+<p class="note">No row's values are in this document.{{range .Notes}} {{.}}{{end}}</p>
+</header>
+<main id="content">
+<h2>Tables</h2>
+<div class="scroll" tabindex="0" role="region" aria-label="Tables converted">
+<table class="data">
+<thead><tr><th scope="col">Table</th><th scope="col">In the target</th><th scope="col">Rows copied</th><th scope="col">Rows left out</th><th scope="col">Proof</th></tr></thead>
+<tbody>
+{{- range .Tables}}
+<tr><td class="mono"><a href="#t{{.Place}}">{{.Source}}</a></td><td class="mono">{{.Target}}</td><td class="num">{{.Rows}}</td><td class="num">{{.Skipped}}</td><td>{{.Verdict}}</td></tr>
+{{- end}}
+</tbody>
+</table>
+</div>
+{{- range .Tables}}
+<section aria-labelledby="t{{.Place}}">
+<h2 id="t{{.Place}}">{{.Source}}</h2>
+{{- with .Error}}
+<p>{{.}}</p>
+{{- end}}
+<div class="scroll" tabindex="0" role="region" aria-label="Columns of {{.Source}}">
+<table class="data">
+<thead><tr><th scope="col">Column</th><th scope="col">Type</th><th scope="col">In the target</th><th scope="col">Type there</th><th scope="col">Notes</th></tr></thead>
+<tbody>
+{{- range .Columns}}
+<tr><td class="mono">{{.Source}}</td><td class="mono">{{.SourceType}}</td>{{if .Why}}<td colspan="2">not converted</td><td class="words">{{.Why}}</td>{{else}}<td class="mono">{{.Target}}</td><td class="mono">{{.Type}}</td><td class="words">{{range .Notes}}{{.}} {{end}}</td>{{end}}</tr>
+{{- end}}
+</tbody>
+</table>
+</div>
+{{- if .Changed}}
+<h3>Changed as chosen</h3>
+<ul class="list">
+{{- range .Changed}}
+<li>{{.}}</li>
+{{- end}}
+</ul>
+{{- end}}
+{{- if .Left}}
+<h3>Left behind</h3>
+{{template "left" .Left}}
+{{- end}}
+</section>
+{{- end}}
+{{- if .Left}}
+<section aria-labelledby="left-behind">
+<h2 id="left-behind">Left behind</h2>
+{{template "left" .Left}}
+</section>
+{{- end}}
+</main>
+</div>

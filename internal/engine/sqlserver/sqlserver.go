@@ -77,6 +77,8 @@ type DB struct {
 	params engine.Params
 	// utf8 is a server whose collations sort text by its code points (bytewise).
 	utf8 bool
+	// json is a server with the types json and vector.
+	json bool
 }
 
 var _ engine.DB = (*DB)(nil)
@@ -124,6 +126,7 @@ var support = []engine.Support{
 	engine.Full(dbselectv1.Capability_CAPABILITY_ER_DIAGRAM, ""),
 	engine.Full(dbselectv1.Capability_CAPABILITY_SCHEMA_COMPARE, ""),
 	engine.Full(dbselectv1.Capability_CAPABILITY_DATA_COMPARE, ""),
+	engine.Full(dbselectv1.Capability_CAPABILITY_CONVERT, ""),
 	engine.Full(dbselectv1.Capability_CAPABILITY_SCHEMA_DOCUMENT, ""),
 	engine.Full(dbselectv1.Capability_CAPABILITY_QUERY_PARAMETERS, ""),
 	engine.Full(dbselectv1.Capability_CAPABILITY_INDEX_REPORT, "which indexes are used, the slowest queries, and SQL Server's own suggestions of missing indexes, for a login with VIEW SERVER STATE"),
@@ -258,7 +261,7 @@ func (dr Driver) open(ctx context.Context, p engine.Params, database string) (*D
 		d.Close()
 		return nil, err
 	}
-	d.utf8 = sortsUTF8(major, edition)
+	d.utf8, d.json = since(major, edition, utf8From), since(major, edition, jsonFrom)
 	if year, ok := years[major]; ok {
 		version = year + " (" + version + ")"
 	}

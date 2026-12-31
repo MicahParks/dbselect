@@ -130,6 +130,7 @@ var support = []engine.Support{
 	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_ER_DIAGRAM, noKeys),
 	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_SCHEMA_COMPARE, "Redis has no columns to compare"),
 	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_DATA_COMPARE, "Redis has no tables to compare"),
+	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_CONVERT, "Redis has no tables to convert"),
 	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_SCHEMA_DOCUMENT, "Redis has no tables to document"),
 	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_QUERY_PARAMETERS, "its commands take no parameters, and a colon is part of a key"),
 	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_INDEX_REPORT, "Redis indexes every key by its name"),

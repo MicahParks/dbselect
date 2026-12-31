@@ -1,0 +1,27 @@
+
+main section {
+  margin-top: 2.5rem;
+}
+
+main h2,
+main h3 {
+  margin: 0 0 0.75rem;
+}
+
+main h3 {
+  margin-top: 1.25rem;
+}
+
+.list {
+  margin: 0;
+  padding-left: 1.25rem;
+}
+
+.list li {
+  margin-bottom: 0.75rem;
+  overflow-wrap: anywhere;
+}
+
+.list pre.code {
+  margin-top: 0.5rem;
+}

@@ -11,6 +11,7 @@ import { faHeartPulse } from "@fortawesome/sharp-solid-svg-icons/faHeartPulse";
 import { faListOl } from "@fortawesome/sharp-solid-svg-icons/faListOl";
 import { faMagnifyingGlassChart } from "@fortawesome/sharp-solid-svg-icons/faMagnifyingGlassChart";
 import { faPlus } from "@fortawesome/sharp-solid-svg-icons/faPlus";
+import { faRightLongToLine } from "@fortawesome/sharp-solid-svg-icons/faRightLongToLine";
 import { faTable } from "@fortawesome/sharp-solid-svg-icons/faTable";
 import { faTerminal } from "@fortawesome/sharp-solid-svg-icons/faTerminal";
 import { faXmark } from "@fortawesome/sharp-solid-svg-icons/faXmark";
@@ -20,6 +21,8 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 
 import { forgetTab, syncingIn } from "~/compare/data-store";
+import { ConvertMark } from "~/convert/mark";
+import { convertingIn, forgetConversion } from "~/convert/store";
 import { ConfirmDialog } from "~/components/confirm-dialog";
 import { notify } from "~/components/toast";
 import { ChartType } from "~/gen/dbselect/v1/chart_pb";
@@ -41,6 +44,7 @@ const icons = {
   "index-report": faMagnifyingGlassChart,
   diagram: faDiagramProject,
   compare: faCodeCompare,
+  convert: faRightLongToLine,
   chart: chartIcons[ChartType.UNSPECIFIED],
   dashboard: dashboardIcon,
 };
@@ -87,6 +91,9 @@ export function TabStrip() {
     if (tab.kind === "compare") {
       forgetTab(connection.id, tab.id);
     }
+    if (tab.kind === "convert") {
+      forgetConversion(connection.id, tab.id);
+    }
     return next;
   };
   const visit = (tab: Tab | undefined) =>
@@ -100,7 +107,9 @@ export function TabStrip() {
   };
   const shown = tabs.find((tab) => tabShown(connection.id, tab, location));
   // A compare's sync is one transaction, which closing its tab stops.
-  const syncs = (tab: Tab) => tab.kind === "compare" && syncingIn(connection.id, tab.id);
+  const syncs = (tab: Tab) =>
+    (tab.kind === "compare" && syncingIn(connection.id, tab.id)) ||
+    (tab.kind === "convert" && convertingIn(connection.id, tab.id));
   const holds = (tab: Tab) =>
     pendingOf(tab) > 0 || isOpen(transactions.get(tab.id)) || syncs(tab) || unsavedSource(tab);
   const close = (tab: Tab) => {
@@ -188,6 +197,9 @@ export function TabStrip() {
               {isOpen(transactions.get(tab.id)) && (
                 <TransactionMark failed={transactions.get(tab.id) === TransactionState.FAILED} />
               )}
+              {tab.kind === "convert" && (
+                <ConvertMark connectionId={connection.id} tabId={tab.id} />
+              )}
             </Link>
             <button
               type="button"
@@ -255,9 +267,11 @@ export function TabStrip() {
             ? "Roll back and close"
             : closing?.kind === "compare"
               ? "Stop the sync and close"
-              : closing?.kind === "routine"
-                ? "Discard edits"
-                : "Discard and close"
+              : closing?.kind === "convert"
+                ? "Stop and close"
+                : closing?.kind === "routine"
+                  ? "Discard edits"
+                  : "Discard and close"
         }
         onConfirm={() => {
           if (closing?.kind === "table" || closing?.kind === "sequence") {
@@ -276,9 +290,11 @@ export function TabStrip() {
             ? "This tab's open transaction will be rolled back: what it changed is not kept."
             : closing?.kind === "compare"
               ? "This compare is writing rows to its target. Closing the tab stops the sync: it is one transaction, rolled back unless it has ended."
-              : closing?.kind === "routine"
-                ? "What you typed over its source is not saved, and will be lost. The routine in the database is not changed."
-                : `${closing ? changesLabel(pendingOf(closing)) : "Pending changes"} of this ${closing?.kind === "sequence" ? "sequence" : "table"} will be lost. The database is not changed.`}
+              : closing?.kind === "convert"
+                ? "Closing the tab stops the conversion. Finished tables stay in the target. The table being copied is dropped."
+                : closing?.kind === "routine"
+                  ? "What you typed over its source is not saved, and will be lost. The routine in the database is not changed."
+                  : `${closing ? changesLabel(pendingOf(closing)) : "Pending changes"} of this ${closing?.kind === "sequence" ? "sequence" : "table"} will be lost. The database is not changed.`}
         </p>
       </ConfirmDialog>
     </nav>

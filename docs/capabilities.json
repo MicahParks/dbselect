@@ -109,6 +109,12 @@
       "core": false
     },
     {
+      "id": "convert",
+      "group": "Data",
+      "label": "Convert a schema's tables and rows to another engine",
+      "core": false
+    },
+    {
       "id": "create_table",
       "group": "Structure",
       "label": "Create a table",
@@ -494,6 +500,10 @@
       "charts": {
         "level": "full"
       },
+      "convert": {
+        "level": "none",
+        "note": "not yet built for this database"
+      },
       "create_index": {
         "level": "none",
         "note": "ClickHouse's indexes are data-skipping indexes, which ALTER TABLE … ADD INDEX makes in the editor"
@@ -665,6 +675,10 @@
       "charts": {
         "level": "full"
       },
+      "convert": {
+        "level": "none",
+        "note": "not yet built for this database"
+      },
       "create_index": {
         "level": "full"
       },
@@ -834,6 +848,10 @@
       },
       "charts": {
         "level": "full"
+      },
+      "convert": {
+        "level": "not_applicable",
+        "note": "DynamoDB declares only a table's keys, so there are no columns to make elsewhere"
       },
       "create_index": {
         "level": "none",
@@ -1018,6 +1036,10 @@
       "charts": {
         "level": "full"
       },
+      "convert": {
+        "level": "not_applicable",
+        "note": "an index has no row key and no foreign keys to make elsewhere"
+      },
       "create_index": {
         "level": "not_applicable",
         "note": "every field is indexed by its mapping"
@@ -1193,6 +1215,10 @@
       "charts": {
         "level": "full"
       },
+      "convert": {
+        "level": "none",
+        "note": "not yet built for this database"
+      },
       "create_index": {
         "level": "full"
       },
@@ -1357,6 +1383,9 @@
         "level": "full"
       },
       "charts": {
+        "level": "full"
+      },
+      "convert": {
         "level": "full"
       },
       "create_index": {
@@ -1525,6 +1554,10 @@
       },
       "charts": {
         "level": "full"
+      },
+      "convert": {
+        "level": "not_applicable",
+        "note": "a collection has no columns to make elsewhere"
       },
       "create_index": {
         "level": "none",
@@ -1699,6 +1732,9 @@
       "charts": {
         "level": "full"
       },
+      "convert": {
+        "level": "full"
+      },
       "create_index": {
         "level": "full"
       },
@@ -1864,6 +1900,10 @@
       },
       "charts": {
         "level": "full"
+      },
+      "convert": {
+        "level": "not_applicable",
+        "note": "an index has no row key and no foreign keys to make elsewhere"
       },
       "create_index": {
         "level": "not_applicable",
@@ -2041,6 +2081,9 @@
       "charts": {
         "level": "full"
       },
+      "convert": {
+        "level": "full"
+      },
       "create_index": {
         "level": "full"
       },
@@ -2199,6 +2242,9 @@
         "level": "full"
       },
       "charts": {
+        "level": "full"
+      },
+      "convert": {
         "level": "full"
       },
       "create_index": {
@@ -2364,6 +2410,10 @@
       },
       "charts": {
         "level": "full"
+      },
+      "convert": {
+        "level": "not_applicable",
+        "note": "Redis has no tables to convert"
       },
       "create_index": {
         "level": "not_applicable",
@@ -2545,6 +2595,9 @@
       "charts": {
         "level": "full"
       },
+      "convert": {
+        "level": "full"
+      },
       "create_index": {
         "level": "full"
       },
@@ -2703,6 +2756,9 @@
         "level": "full"
       },
       "charts": {
+        "level": "full"
+      },
+      "convert": {
         "level": "full"
       },
       "create_index": {
@@ -2869,6 +2925,10 @@
       },
       "charts": {
         "level": "full"
+      },
+      "convert": {
+        "level": "none",
+        "note": "not yet built for this database"
       },
       "create_index": {
         "level": "not_applicable",
@@ -3051,6 +3111,10 @@
       },
       "charts": {
         "level": "full"
+      },
+      "convert": {
+        "level": "not_applicable",
+        "note": "Redis has no tables to convert"
       },
       "create_index": {
         "level": "not_applicable",

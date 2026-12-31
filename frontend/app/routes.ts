@@ -26,6 +26,7 @@ export default [
     route("index-report", "routes/index-report.tsx"),
     route("er/:schema", "routes/diagram.tsx"),
     route("compare", "routes/compare.tsx"),
+    route("convert", "routes/convert.tsx"),
     route("chart/:chartId", "routes/chart.tsx"),
     route("dashboard/:dashboardId", "routes/dashboard.tsx"),
   ]),

@@ -115,6 +115,7 @@ var support = []engine.Support{
 	engine.Full(dbselectv1.Capability_CAPABILITY_ER_DIAGRAM, ""),
 	engine.Full(dbselectv1.Capability_CAPABILITY_SCHEMA_COMPARE, ""),
 	engine.Full(dbselectv1.Capability_CAPABILITY_DATA_COMPARE, ""),
+	engine.Full(dbselectv1.Capability_CAPABILITY_CONVERT, ""),
 	engine.Full(dbselectv1.Capability_CAPABILITY_SCHEMA_DOCUMENT, ""),
 	engine.Full(dbselectv1.Capability_CAPABILITY_QUERY_PARAMETERS, ""),
 	engine.Partial(dbselectv1.Capability_CAPABILITY_INDEX_REPORT, "duplicate indexes and foreign keys with none: SQLite counts neither what reads an index nor how long a query takes"),

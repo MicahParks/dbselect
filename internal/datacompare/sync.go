@@ -449,47 +449,21 @@ func (r *Result) works(sel Selection) ([]*work, error) {
 	return order(works), nil
 }
 
-// order puts each table after those its foreign keys reference. A cycle is broken at the table that waits for the
-// fewest, and the columns that reference what comes later are written late.
+// order puts each table after those its foreign keys reference, and has the columns that reference what comes later
+// written late.
 func order(works []*work) []*work {
-	find := func(fk engine.DataForeignKey) *work {
-		for _, w := range works {
-			if w.t.Target.Schema == fk.RefSchema && w.t.Target.Name == fk.RefTable {
-				return w
-			}
-		}
-		return nil
+	tables := make([]*engine.DataTable, len(works))
+	for i, w := range works {
+		tables[i] = w.t.Target
 	}
-	placed := map[*work]int{}
-	out := make([]*work, 0, len(works))
-	for len(out) < len(works) {
-		var next *work
-		fewest := 0
-		for _, w := range works {
-			if _, ok := placed[w]; ok {
-				continue
-			}
-			waits := map[*work]bool{}
-			for _, fk := range w.t.Target.ForeignKeys {
-				if to := find(fk); to != nil && to != w {
-					if _, ok := placed[to]; !ok {
-						waits[to] = true
-					}
-				}
-			}
-			if next == nil || len(waits) < fewest {
-				next, fewest = w, len(waits)
-			}
-		}
-		placed[next] = len(out)
-		out = append(out, next)
-	}
-	for _, w := range out {
-		for _, fk := range w.t.Target.ForeignKeys {
-			to := find(fk)
-			if to == nil || placed[to] < placed[w] {
-				continue
-			}
+	places := engine.KeyOrder(tables)
+	keys := engine.LateKeys(tables, places)
+	out := make([]*work, len(works))
+	for i, place := range places {
+		w := works[place]
+		out[i] = w
+		for _, fk := range keys[place] {
+			to := works[slices.IndexFunc(tables, func(t *engine.DataTable) bool { return t.Schema == fk.RefSchema && t.Name == fk.RefTable })]
 			var late []int
 			for _, name := range fk.Columns {
 				i := slices.IndexFunc(w.t.compared, func(c int) bool { return w.t.Columns[c].Target.Name == name })

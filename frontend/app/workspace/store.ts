@@ -130,6 +130,21 @@ export interface CompareTab extends Comparison {
   sourceLabel: string;
 }
 
+/** Conversion is a schema converted into another database: the source's, and the target's, of the workspace's own connection. */
+export interface Conversion {
+  /** source is the source's connection, or empty for the workspace's own. */
+  source: string;
+  sourceSchema: string;
+  targetSchema: string;
+}
+
+/** ConvertTab is a conversion, in the workspace of its target. */
+export interface ConvertTab extends Conversion {
+  id: string;
+  kind: "convert";
+  sourceLabel: string;
+}
+
 export type Tab =
   | QueryTab
   | TableTab
@@ -140,7 +155,8 @@ export type Tab =
   | ChartTab
   | DashboardTab
   | DiagramTab
-  | CompareTab;
+  | CompareTab
+  | ConvertTab;
 
 /** Kept are the tabs of what the server keeps, which close when it is gone. */
 type Kept = ChartTab | DashboardTab;
@@ -164,6 +180,11 @@ export function compareTabId(c: Comparison): string {
     return `cmp:${c.file.format}:${c.file.path}#${c.file.schema ?? ""}>${c.targetSchema}`;
   }
   return `cmp:${c.source}/${c.sourceSchema}>${c.targetSchema}`;
+}
+
+/** convertTabId names a conversion's tab by its two schemas. */
+export function convertTabId(c: Conversion): string {
+  return `cnv:${c.source}/${c.sourceSchema}>${c.targetSchema}`;
 }
 
 function sequenceTabId(schema: string, name: string): string {
@@ -429,15 +450,26 @@ export class WorkspaceStore {
       ...(c.view === "data" ? { view: c.view } : {}),
       ...(c.table ? { table: c.table } : {}),
     };
+    return this.placed(
+      tab,
+      (open) =>
+        open.sourceLabel === sourceLabel && open.view === tab.view && open.table === tab.table,
+      replacing,
+    );
+  }
+
+  /**
+   * placed is a tab of two schemas in the strip: the one open where it is the same, else tab in its place, in
+   * the place of the tab `replacing` names, or at the strip's end.
+   */
+  private placed<T extends CompareTab | ConvertTab>(
+    tab: T,
+    same: (open: T) => boolean,
+    replacing?: string,
+  ): T {
     const existing = this.tab(tab.id);
     const replaced = replacing !== undefined && replacing !== tab.id && this.tab(replacing);
-    const open =
-      existing?.kind === "compare" &&
-      existing.sourceLabel === sourceLabel &&
-      existing.view === tab.view &&
-      existing.table === tab.table
-        ? existing
-        : tab;
+    const open = existing?.kind === tab.kind && same(existing as T) ? (existing as T) : tab;
     if (open === existing && !replaced) {
       return open;
     }
@@ -448,6 +480,19 @@ export class WorkspaceStore {
         : [...this.state.tabs, tab];
     this.commit({ ...this.state, tabs });
     return open;
+  }
+
+  /** openConvert is the conversion's tab, opened if it was not, in the place of the tab `replacing` names. */
+  openConvert(c: Conversion, sourceLabel: string, replacing?: string): ConvertTab {
+    const tab: ConvertTab = {
+      id: convertTabId(c),
+      kind: "convert",
+      source: c.source,
+      sourceSchema: c.sourceSchema,
+      targetSchema: c.targetSchema,
+      sourceLabel,
+    };
+    return this.placed(tab, (open) => open.sourceLabel === sourceLabel, replacing);
   }
 
   /** openChart is the chart's tab, opened if it was not, under the chart's title as it is now. */
@@ -604,6 +649,10 @@ function isTab(v: unknown): v is Tab {
         [undefined, "data"].includes((t as CompareTab).view) &&
         ["string", "undefined"].includes(typeof (t as CompareTab).table)
       );
+    case "convert":
+      return (["source", "sourceLabel", "sourceSchema", "targetSchema"] as const).every(
+        (key) => typeof (t as ConvertTab)[key] === "string",
+      );
     case "chart":
       return (
         typeof (t as ChartTab).chartId === "string" && typeof (t as ChartTab).title === "string"
@@ -644,6 +693,8 @@ export function tabHref(connectionId: string, tab: Tab): string {
       return diagramHref(connectionId, tab.schema);
     case "compare":
       return compareHref(connectionId, tab);
+    case "convert":
+      return convertHref(connectionId, tab);
     case "chart":
       return chartHref(connectionId, tab.chartId);
     case "dashboard":
@@ -737,6 +788,27 @@ export function comparisonOf(search: string): Comparison {
   };
 }
 
+/** convertHref is a conversion in its target's workspace, its schemas its query as a compare's are. */
+export function convertHref(connectionId: string, c: Conversion): string {
+  const query = new URLSearchParams();
+  for (const [field, key] of Object.entries(COMPARE_KEYS) as [
+    keyof typeof COMPARE_KEYS,
+    string,
+  ][]) {
+    if (c[field] !== "") {
+      query.set(key, c[field]);
+    }
+  }
+  const text = query.toString();
+  return `/c/${connectionId}/convert${text === "" ? "" : `?${text}`}`;
+}
+
+/** conversionOf is the conversion a query names. */
+export function conversionOf(search: string): Conversion {
+  const { source, sourceSchema, targetSchema } = comparisonOf(search);
+  return { source, sourceSchema, targetSchema };
+}
+
 /**
  * tabShown reports whether a location is the tab's. Every compare of a workspace is at one path, told apart by
  * its query, where any other tab is its path alone.
@@ -746,6 +818,12 @@ export function tabShown(
   tab: Tab,
   location: { pathname: string; search: string },
 ): boolean {
+  if (tab.kind === "convert") {
+    return (
+      location.pathname === `/c/${connectionId}/convert` &&
+      convertTabId(conversionOf(location.search)) === tab.id
+    );
+  }
   if (tab.kind !== "compare") {
     return location.pathname === tabHref(connectionId, tab);
   }
@@ -793,6 +871,10 @@ export function tabTitle(tab: Tab): string {
       }
       return pair === "" ? "Compare schemas" : pair;
     }
+    case "convert":
+      return tab.sourceSchema === ""
+        ? "Convert a database"
+        : `Convert ${tab.sourceLabel === "" ? "" : `${tab.sourceLabel}.`}${tab.sourceSchema} → ${tab.targetSchema}`;
     case "chart":
     case "dashboard":
       return tab.title;

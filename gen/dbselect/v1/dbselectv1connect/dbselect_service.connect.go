@@ -122,6 +122,27 @@ const (
 	// DbSelectServiceDeleteDataCompareProcedure is the procedure name of the DbSelectService's
 	// DeleteDataCompare RPC.
 	DbSelectServiceDeleteDataCompareProcedure = "/dbselect.v1.DbSelectService/DeleteDataCompare"
+	// DbSelectServicePlanConversionProcedure is the procedure name of the DbSelectService's
+	// PlanConversion RPC.
+	DbSelectServicePlanConversionProcedure = "/dbselect.v1.DbSelectService/PlanConversion"
+	// DbSelectServiceCheckConversionProcedure is the procedure name of the DbSelectService's
+	// CheckConversion RPC.
+	DbSelectServiceCheckConversionProcedure = "/dbselect.v1.DbSelectService/CheckConversion"
+	// DbSelectServiceConvertDatabaseProcedure is the procedure name of the DbSelectService's
+	// ConvertDatabase RPC.
+	DbSelectServiceConvertDatabaseProcedure = "/dbselect.v1.DbSelectService/ConvertDatabase"
+	// DbSelectServiceCancelConversionProcedure is the procedure name of the DbSelectService's
+	// CancelConversion RPC.
+	DbSelectServiceCancelConversionProcedure = "/dbselect.v1.DbSelectService/CancelConversion"
+	// DbSelectServiceProveConversionProcedure is the procedure name of the DbSelectService's
+	// ProveConversion RPC.
+	DbSelectServiceProveConversionProcedure = "/dbselect.v1.DbSelectService/ProveConversion"
+	// DbSelectServiceDropConvertedTablesProcedure is the procedure name of the DbSelectService's
+	// DropConvertedTables RPC.
+	DbSelectServiceDropConvertedTablesProcedure = "/dbselect.v1.DbSelectService/DropConvertedTables"
+	// DbSelectServiceWriteConversionReportProcedure is the procedure name of the DbSelectService's
+	// WriteConversionReport RPC.
+	DbSelectServiceWriteConversionReportProcedure = "/dbselect.v1.DbSelectService/WriteConversionReport"
 	// DbSelectServiceListDatabaseToolsProcedure is the procedure name of the DbSelectService's
 	// ListDatabaseTools RPC.
 	DbSelectServiceListDatabaseToolsProcedure = "/dbselect.v1.DbSelectService/ListDatabaseTools"
@@ -440,6 +461,55 @@ var (
 			Procedure:  DbSelectServiceDeleteDataCompareProcedure,
 		}
 	})
+	dbSelectServicePlanConversionSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_dbselect_v1_dbselect_service_proto.Services().ByName("DbSelectService").Methods().ByName("PlanConversion"),
+			Procedure:  DbSelectServicePlanConversionProcedure,
+		}
+	})
+	dbSelectServiceCheckConversionSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeServer,
+			Schema:     v1.File_dbselect_v1_dbselect_service_proto.Services().ByName("DbSelectService").Methods().ByName("CheckConversion"),
+			Procedure:  DbSelectServiceCheckConversionProcedure,
+		}
+	})
+	dbSelectServiceConvertDatabaseSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeServer,
+			Schema:     v1.File_dbselect_v1_dbselect_service_proto.Services().ByName("DbSelectService").Methods().ByName("ConvertDatabase"),
+			Procedure:  DbSelectServiceConvertDatabaseProcedure,
+		}
+	})
+	dbSelectServiceCancelConversionSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_dbselect_v1_dbselect_service_proto.Services().ByName("DbSelectService").Methods().ByName("CancelConversion"),
+			Procedure:  DbSelectServiceCancelConversionProcedure,
+		}
+	})
+	dbSelectServiceProveConversionSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeServer,
+			Schema:     v1.File_dbselect_v1_dbselect_service_proto.Services().ByName("DbSelectService").Methods().ByName("ProveConversion"),
+			Procedure:  DbSelectServiceProveConversionProcedure,
+		}
+	})
+	dbSelectServiceDropConvertedTablesSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_dbselect_v1_dbselect_service_proto.Services().ByName("DbSelectService").Methods().ByName("DropConvertedTables"),
+			Procedure:  DbSelectServiceDropConvertedTablesProcedure,
+		}
+	})
+	dbSelectServiceWriteConversionReportSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_dbselect_v1_dbselect_service_proto.Services().ByName("DbSelectService").Methods().ByName("WriteConversionReport"),
+			Procedure:  DbSelectServiceWriteConversionReportProcedure,
+		}
+	})
 	dbSelectServiceListDatabaseToolsSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -639,6 +709,23 @@ type DbSelectServiceClient interface {
 	WriteDataSync(context.Context, *v1.WriteDataSyncRequest) (DbSelectServiceWriteDataSyncClientStream, error)
 	// DeleteDataCompare lets go of a compare. It succeeds on one no longer held.
 	DeleteDataCompare(context.Context, *v1.DeleteDataCompareRequest) (*v1.DeleteDataCompareResponse, error)
+	// PlanConversion says how a schema's tables would be made in another database, of the same engine or another. It
+	// reads both catalogs and no row.
+	PlanConversion(context.Context, *v1.PlanConversionRequest) (*v1.PlanConversionResponse, error)
+	// CheckConversion reads the source's values and says which the planned columns do not hold, a table at a time.
+	CheckConversion(context.Context, *v1.CheckConversionRequest) (DbSelectServiceCheckConversionClientStream, error)
+	// ConvertDatabase makes the plan's tables and copies their rows. Closing the stream stops it as CancelConversion
+	// does, but tells no one what was made.
+	ConvertDatabase(context.Context, *v1.ConvertDatabaseRequest) (DbSelectServiceConvertDatabaseClientStream, error)
+	// CancelConversion stops a conversion, which drops the table it finds unfinished and says what it made. It succeeds
+	// on one that has ended.
+	CancelConversion(context.Context, *v1.CancelConversionRequest) (*v1.CancelConversionResponse, error)
+	// ProveConversion reads both sides of a conversion's tables again and compares every row.
+	ProveConversion(context.Context, *v1.ProveConversionRequest) (DbSelectServiceProveConversionClientStream, error)
+	// DropConvertedTables drops tables a conversion made, and no other.
+	DropConvertedTables(context.Context, *v1.DropConvertedTablesRequest) (*v1.DropConvertedTablesResponse, error)
+	// WriteConversionReport writes what a conversion made, left behind, and proved to an HTML file on this machine.
+	WriteConversionReport(context.Context, *v1.WriteConversionReportRequest) (*v1.WriteConversionReportResponse, error)
 	// ListDatabaseTools finds the tools a dump and a restore run: a connection's, or every engine's.
 	ListDatabaseTools(context.Context, *v1.ListDatabaseToolsRequest) (*v1.ListDatabaseToolsResponse, error)
 	// DumpDatabase runs the engine's own dump tool on a saved connection, streaming its progress.
@@ -783,6 +870,69 @@ func (s DbSelectServiceWriteDataSyncClientStream) Receive() (*v1.WriteDataSyncRe
 // Close releases the stream's resources. It is idempotent and is typically deferred to clean up a
 // stream abandoned before io.EOF.
 func (s DbSelectServiceWriteDataSyncClientStream) Close() error {
+	return s.stream.Close()
+}
+
+// DbSelectServiceCheckConversionClientStream is the client stream for the DbSelectService's
+// CheckConversion RPC.
+type DbSelectServiceCheckConversionClientStream struct {
+	stream connect.ClientStream
+}
+
+// Receive returns the next response message from the server.
+func (s DbSelectServiceCheckConversionClientStream) Receive() (*v1.CheckConversionResponse, error) {
+	var res v1.CheckConversionResponse
+	if err := s.stream.Receive(&res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+// Close releases the stream's resources. It is idempotent and is typically deferred to clean up a
+// stream abandoned before io.EOF.
+func (s DbSelectServiceCheckConversionClientStream) Close() error {
+	return s.stream.Close()
+}
+
+// DbSelectServiceConvertDatabaseClientStream is the client stream for the DbSelectService's
+// ConvertDatabase RPC.
+type DbSelectServiceConvertDatabaseClientStream struct {
+	stream connect.ClientStream
+}
+
+// Receive returns the next response message from the server.
+func (s DbSelectServiceConvertDatabaseClientStream) Receive() (*v1.ConvertDatabaseResponse, error) {
+	var res v1.ConvertDatabaseResponse
+	if err := s.stream.Receive(&res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+// Close releases the stream's resources. It is idempotent and is typically deferred to clean up a
+// stream abandoned before io.EOF.
+func (s DbSelectServiceConvertDatabaseClientStream) Close() error {
+	return s.stream.Close()
+}
+
+// DbSelectServiceProveConversionClientStream is the client stream for the DbSelectService's
+// ProveConversion RPC.
+type DbSelectServiceProveConversionClientStream struct {
+	stream connect.ClientStream
+}
+
+// Receive returns the next response message from the server.
+func (s DbSelectServiceProveConversionClientStream) Receive() (*v1.ProveConversionResponse, error) {
+	var res v1.ProveConversionResponse
+	if err := s.stream.Receive(&res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+// Close releases the stream's resources. It is idempotent and is typically deferred to clean up a
+// stream abandoned before io.EOF.
+func (s DbSelectServiceProveConversionClientStream) Close() error {
 	return s.stream.Close()
 }
 
@@ -962,6 +1112,23 @@ type DbSelectServiceHandler interface {
 	WriteDataSync(context.Context, *v1.WriteDataSyncRequest, DbSelectServiceWriteDataSyncServerStream) error
 	// DeleteDataCompare lets go of a compare. It succeeds on one no longer held.
 	DeleteDataCompare(context.Context, *v1.DeleteDataCompareRequest) (*v1.DeleteDataCompareResponse, error)
+	// PlanConversion says how a schema's tables would be made in another database, of the same engine or another. It
+	// reads both catalogs and no row.
+	PlanConversion(context.Context, *v1.PlanConversionRequest) (*v1.PlanConversionResponse, error)
+	// CheckConversion reads the source's values and says which the planned columns do not hold, a table at a time.
+	CheckConversion(context.Context, *v1.CheckConversionRequest, DbSelectServiceCheckConversionServerStream) error
+	// ConvertDatabase makes the plan's tables and copies their rows. Closing the stream stops it as CancelConversion
+	// does, but tells no one what was made.
+	ConvertDatabase(context.Context, *v1.ConvertDatabaseRequest, DbSelectServiceConvertDatabaseServerStream) error
+	// CancelConversion stops a conversion, which drops the table it finds unfinished and says what it made. It succeeds
+	// on one that has ended.
+	CancelConversion(context.Context, *v1.CancelConversionRequest) (*v1.CancelConversionResponse, error)
+	// ProveConversion reads both sides of a conversion's tables again and compares every row.
+	ProveConversion(context.Context, *v1.ProveConversionRequest, DbSelectServiceProveConversionServerStream) error
+	// DropConvertedTables drops tables a conversion made, and no other.
+	DropConvertedTables(context.Context, *v1.DropConvertedTablesRequest) (*v1.DropConvertedTablesResponse, error)
+	// WriteConversionReport writes what a conversion made, left behind, and proved to an HTML file on this machine.
+	WriteConversionReport(context.Context, *v1.WriteConversionReportRequest) (*v1.WriteConversionReportResponse, error)
 	// ListDatabaseTools finds the tools a dump and a restore run: a connection's, or every engine's.
 	ListDatabaseTools(context.Context, *v1.ListDatabaseToolsRequest) (*v1.ListDatabaseToolsResponse, error)
 	// DumpDatabase runs the engine's own dump tool on a saved connection, streaming its progress.
@@ -1041,6 +1208,13 @@ func RegisterDbSelectServiceHandler(server *connect.Server, svc DbSelectServiceH
 		connect.Method{Spec: dbSelectServiceSyncDataSpec(), Handler: adapter.syncData},
 		connect.Method{Spec: dbSelectServiceWriteDataSyncSpec(), Handler: adapter.writeDataSync},
 		connect.Method{Spec: dbSelectServiceDeleteDataCompareSpec(), Handler: adapter.deleteDataCompare},
+		connect.Method{Spec: dbSelectServicePlanConversionSpec(), Handler: adapter.planConversion},
+		connect.Method{Spec: dbSelectServiceCheckConversionSpec(), Handler: adapter.checkConversion},
+		connect.Method{Spec: dbSelectServiceConvertDatabaseSpec(), Handler: adapter.convertDatabase},
+		connect.Method{Spec: dbSelectServiceCancelConversionSpec(), Handler: adapter.cancelConversion},
+		connect.Method{Spec: dbSelectServiceProveConversionSpec(), Handler: adapter.proveConversion},
+		connect.Method{Spec: dbSelectServiceDropConvertedTablesSpec(), Handler: adapter.dropConvertedTables},
+		connect.Method{Spec: dbSelectServiceWriteConversionReportSpec(), Handler: adapter.writeConversionReport},
 		connect.Method{Spec: dbSelectServiceListDatabaseToolsSpec(), Handler: adapter.listDatabaseTools},
 		connect.Method{Spec: dbSelectServiceDumpDatabaseSpec(), Handler: adapter.dumpDatabase},
 		connect.Method{Spec: dbSelectServiceRestoreDatabaseSpec(), Handler: adapter.restoreDatabase},
@@ -1138,6 +1312,54 @@ func (s DbSelectServiceWriteDataSyncServerStream) SendHeaders() error {
 
 // Send sends a response message to the client.
 func (s DbSelectServiceWriteDataSyncServerStream) Send(res *v1.WriteDataSyncResponse) error {
+	return s.stream.Send(res)
+}
+
+// DbSelectServiceCheckConversionServerStream is the server stream for the DbSelectService's
+// CheckConversion RPC.
+type DbSelectServiceCheckConversionServerStream struct {
+	stream connect.ServerStream
+}
+
+// SendHeaders flushes the response headers without a message. The first Send does this implicitly.
+func (s DbSelectServiceCheckConversionServerStream) SendHeaders() error {
+	return s.stream.SendHeaders()
+}
+
+// Send sends a response message to the client.
+func (s DbSelectServiceCheckConversionServerStream) Send(res *v1.CheckConversionResponse) error {
+	return s.stream.Send(res)
+}
+
+// DbSelectServiceConvertDatabaseServerStream is the server stream for the DbSelectService's
+// ConvertDatabase RPC.
+type DbSelectServiceConvertDatabaseServerStream struct {
+	stream connect.ServerStream
+}
+
+// SendHeaders flushes the response headers without a message. The first Send does this implicitly.
+func (s DbSelectServiceConvertDatabaseServerStream) SendHeaders() error {
+	return s.stream.SendHeaders()
+}
+
+// Send sends a response message to the client.
+func (s DbSelectServiceConvertDatabaseServerStream) Send(res *v1.ConvertDatabaseResponse) error {
+	return s.stream.Send(res)
+}
+
+// DbSelectServiceProveConversionServerStream is the server stream for the DbSelectService's
+// ProveConversion RPC.
+type DbSelectServiceProveConversionServerStream struct {
+	stream connect.ServerStream
+}
+
+// SendHeaders flushes the response headers without a message. The first Send does this implicitly.
+func (s DbSelectServiceProveConversionServerStream) SendHeaders() error {
+	return s.stream.SendHeaders()
+}
+
+// Send sends a response message to the client.
+func (s DbSelectServiceProveConversionServerStream) Send(res *v1.ProveConversionResponse) error {
 	return s.stream.Send(res)
 }
 
@@ -1370,6 +1592,34 @@ func (UnimplementedDbSelectServiceHandler) WriteDataSync(context.Context, *v1.Wr
 
 func (UnimplementedDbSelectServiceHandler) DeleteDataCompare(context.Context, *v1.DeleteDataCompareRequest) (*v1.DeleteDataCompareResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "dbselect.v1.DbSelectService.DeleteDataCompare is not implemented")
+}
+
+func (UnimplementedDbSelectServiceHandler) PlanConversion(context.Context, *v1.PlanConversionRequest) (*v1.PlanConversionResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "dbselect.v1.DbSelectService.PlanConversion is not implemented")
+}
+
+func (UnimplementedDbSelectServiceHandler) CheckConversion(context.Context, *v1.CheckConversionRequest, DbSelectServiceCheckConversionServerStream) error {
+	return connect.NewError(connect.CodeUnimplemented, "dbselect.v1.DbSelectService.CheckConversion is not implemented")
+}
+
+func (UnimplementedDbSelectServiceHandler) ConvertDatabase(context.Context, *v1.ConvertDatabaseRequest, DbSelectServiceConvertDatabaseServerStream) error {
+	return connect.NewError(connect.CodeUnimplemented, "dbselect.v1.DbSelectService.ConvertDatabase is not implemented")
+}
+
+func (UnimplementedDbSelectServiceHandler) CancelConversion(context.Context, *v1.CancelConversionRequest) (*v1.CancelConversionResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "dbselect.v1.DbSelectService.CancelConversion is not implemented")
+}
+
+func (UnimplementedDbSelectServiceHandler) ProveConversion(context.Context, *v1.ProveConversionRequest, DbSelectServiceProveConversionServerStream) error {
+	return connect.NewError(connect.CodeUnimplemented, "dbselect.v1.DbSelectService.ProveConversion is not implemented")
+}
+
+func (UnimplementedDbSelectServiceHandler) DropConvertedTables(context.Context, *v1.DropConvertedTablesRequest) (*v1.DropConvertedTablesResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "dbselect.v1.DbSelectService.DropConvertedTables is not implemented")
+}
+
+func (UnimplementedDbSelectServiceHandler) WriteConversionReport(context.Context, *v1.WriteConversionReportRequest) (*v1.WriteConversionReportResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "dbselect.v1.DbSelectService.WriteConversionReport is not implemented")
 }
 
 func (UnimplementedDbSelectServiceHandler) ListDatabaseTools(context.Context, *v1.ListDatabaseToolsRequest) (*v1.ListDatabaseToolsResponse, error) {
@@ -1739,6 +1989,62 @@ func (c *dbSelectServiceClient) WriteDataSync(ctx context.Context, req *v1.Write
 func (c *dbSelectServiceClient) DeleteDataCompare(ctx context.Context, req *v1.DeleteDataCompareRequest) (*v1.DeleteDataCompareResponse, error) {
 	var res v1.DeleteDataCompareResponse
 	if err := c.client.CallUnary(ctx, dbSelectServiceDeleteDataCompareSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *dbSelectServiceClient) PlanConversion(ctx context.Context, req *v1.PlanConversionRequest) (*v1.PlanConversionResponse, error) {
+	var res v1.PlanConversionResponse
+	if err := c.client.CallUnary(ctx, dbSelectServicePlanConversionSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *dbSelectServiceClient) CheckConversion(ctx context.Context, req *v1.CheckConversionRequest) (DbSelectServiceCheckConversionClientStream, error) {
+	stream, err := c.client.CallServerStream(ctx, dbSelectServiceCheckConversionSpec(), req)
+	if err != nil {
+		return DbSelectServiceCheckConversionClientStream{}, err
+	}
+	return DbSelectServiceCheckConversionClientStream{stream: stream}, nil
+}
+
+func (c *dbSelectServiceClient) ConvertDatabase(ctx context.Context, req *v1.ConvertDatabaseRequest) (DbSelectServiceConvertDatabaseClientStream, error) {
+	stream, err := c.client.CallServerStream(ctx, dbSelectServiceConvertDatabaseSpec(), req)
+	if err != nil {
+		return DbSelectServiceConvertDatabaseClientStream{}, err
+	}
+	return DbSelectServiceConvertDatabaseClientStream{stream: stream}, nil
+}
+
+func (c *dbSelectServiceClient) CancelConversion(ctx context.Context, req *v1.CancelConversionRequest) (*v1.CancelConversionResponse, error) {
+	var res v1.CancelConversionResponse
+	if err := c.client.CallUnary(ctx, dbSelectServiceCancelConversionSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *dbSelectServiceClient) ProveConversion(ctx context.Context, req *v1.ProveConversionRequest) (DbSelectServiceProveConversionClientStream, error) {
+	stream, err := c.client.CallServerStream(ctx, dbSelectServiceProveConversionSpec(), req)
+	if err != nil {
+		return DbSelectServiceProveConversionClientStream{}, err
+	}
+	return DbSelectServiceProveConversionClientStream{stream: stream}, nil
+}
+
+func (c *dbSelectServiceClient) DropConvertedTables(ctx context.Context, req *v1.DropConvertedTablesRequest) (*v1.DropConvertedTablesResponse, error) {
+	var res v1.DropConvertedTablesResponse
+	if err := c.client.CallUnary(ctx, dbSelectServiceDropConvertedTablesSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *dbSelectServiceClient) WriteConversionReport(ctx context.Context, req *v1.WriteConversionReportRequest) (*v1.WriteConversionReportResponse, error) {
+	var res v1.WriteConversionReportResponse
+	if err := c.client.CallUnary(ctx, dbSelectServiceWriteConversionReportSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -2308,6 +2614,78 @@ func (h dbSelectServiceHandler) deleteDataCompare(ctx context.Context, _ connect
 		return err
 	}
 	res, err := h.svc.DeleteDataCompare(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h dbSelectServiceHandler) planConversion(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.PlanConversionRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.PlanConversion(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h dbSelectServiceHandler) checkConversion(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.CheckConversionRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	return h.svc.CheckConversion(ctx, &req, DbSelectServiceCheckConversionServerStream{stream: stream})
+}
+
+func (h dbSelectServiceHandler) convertDatabase(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ConvertDatabaseRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	return h.svc.ConvertDatabase(ctx, &req, DbSelectServiceConvertDatabaseServerStream{stream: stream})
+}
+
+func (h dbSelectServiceHandler) cancelConversion(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.CancelConversionRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.CancelConversion(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h dbSelectServiceHandler) proveConversion(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ProveConversionRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	return h.svc.ProveConversion(ctx, &req, DbSelectServiceProveConversionServerStream{stream: stream})
+}
+
+func (h dbSelectServiceHandler) dropConvertedTables(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.DropConvertedTablesRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.DropConvertedTables(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h dbSelectServiceHandler) writeConversionReport(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.WriteConversionReportRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.WriteConversionReport(ctx, &req)
 	if err != nil {
 		return err
 	}

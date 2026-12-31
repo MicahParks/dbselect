@@ -68,6 +68,11 @@
         "description": "Compare the rows of two databases, even of two different engines, and sync the inserts, updates, and deletes you choose."
       },
       {
+        "slug": "convert",
+        "title": "Convert a database",
+        "description": "Move a schema's tables and rows from one database engine to another, decide on values that don't fit, and prove that every row arrived."
+      },
+      {
         "slug": "index-report",
         "title": "Index report",
         "description": "Find unused and duplicate indexes, foreign keys without an index, and the slowest queries, and save the statements as SQL."

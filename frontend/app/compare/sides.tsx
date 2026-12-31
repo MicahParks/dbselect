@@ -10,6 +10,7 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { type RefObject, useId } from "react";
 
 import type { Connection } from "~/gen/dbselect/v1/connection_pb";
+import { engineName } from "~/lib/engine";
 import { label } from "~/lib/session";
 import type { ComparedFile, Comparison } from "~/workspace/store";
 import { type SourceFile, sourceKind, type SourceKind, sourceKinds } from "./files";
@@ -40,6 +41,8 @@ export function Sides({
   targetSchemas,
   swappable,
   locked,
+  moving,
+  engines = false,
   onPick,
   onFile,
   onSwap,
@@ -49,10 +52,10 @@ export function Sides({
   /** source is the source's connection, or nothing once it has closed. */
   source: Connection | undefined;
   /** file is the source where it is one, and fileSchemas the schemas it names once it is read. */
-  file: SourceFile | undefined;
-  fileSchemas: { schemas: string[]; schema: string } | undefined;
+  file?: SourceFile;
+  fileSchemas?: { schemas: string[]; schema: string };
   /** sourceSelect takes the focus back from the dialog that chose a file. */
-  sourceSelect: RefObject<WaSelect | null>;
+  sourceSelect?: RefObject<WaSelect | null>;
   /** peers are the open connections of the target's engine, the target's own among them. */
   peers: Connection[];
   /** sourceSchemas and targetSchemas are each side's schemas, once its catalog is read. */
@@ -61,9 +64,13 @@ export function Sides({
   swappable: boolean;
   /** locked holds both sides as they are. */
   locked: boolean;
+  /** moving says what a swap of two connections does, where it is not a compare that moves. */
+  moving?: string;
+  /** engines names each connection's engine beside its database, where the peers are of several. */
+  engines?: boolean;
   onPick: (next: Picked) => void;
   /** onFile asks for a file as the source, or is missing where the view reads none. */
-  onFile: ((kind: SourceKind) => void) | undefined;
+  onFile?: (kind: SourceKind) => void;
   onSwap: () => void;
 }) {
   const swap = useId();
@@ -82,7 +89,9 @@ export function Sides({
         file={file}
         fileSchemas={fileSchemas}
         select={(select) => {
-          sourceSelect.current = select;
+          if (sourceSelect) {
+            sourceSelect.current = select;
+          }
         }}
         onFile={onFile}
         onFileSchema={(schema) =>
@@ -92,6 +101,7 @@ export function Sides({
         schema={comparison.sourceSchema}
         schemas={sourceSchemas}
         locked={locked}
+        engines={engines}
         // Another connection's schemas are its own: the one picked here names none of them.
         onConnection={(id) => onPick({ ...now, source: id, sourceSchema: "" })}
         onSchema={(schema) => onPick({ ...now, sourceSchema: schema })}
@@ -104,6 +114,7 @@ export function Sides({
         schema={comparison.targetSchema}
         schemas={targetSchemas}
         locked={locked}
+        engines={engines}
         onConnection={(id) =>
           onPick({
             ...now,
@@ -137,7 +148,7 @@ export function Sides({
         {file
           ? `A ${file.kind.noun} is only ever the source: nothing is applied to a file.`
           : moves
-            ? `Make ${label(source)} the target. The compare moves to its workspace, since Apply changes the target.`
+            ? `Make ${label(source)} the target. ${moving ?? "The compare moves to its workspace, since Apply changes the target."}`
             : "Make the source the target, and the target the source"}
       </wa-tooltip>
     </div>
@@ -165,6 +176,7 @@ function Side({
   schema,
   schemas,
   locked,
+  engines,
   onConnection,
   onSchema,
 }: {
@@ -179,6 +191,7 @@ function Side({
   schema: string;
   schemas: string[] | undefined;
   locked: boolean;
+  engines: boolean;
   onConnection: (id: string) => void;
   onSchema: (schema: string) => void;
 }) {
@@ -214,7 +227,7 @@ function Side({
           <wa-option key={c.id} value={c.id} label={label(c)}>
             {label(c)}
             <span slot="end" className="text-quiet mono compare-database">
-              {c.database}
+              {engines ? `${engineName(c.engine)} · ${c.database}` : c.database}
             </span>
           </wa-option>
         ))}

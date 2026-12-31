@@ -83,6 +83,8 @@ type DB struct {
 	params    engine.Params
 	// domain and name are the database's DB_DOMAIN and DB_NAME, which a pluggable database's service is named by.
 	domain, name string
+	// major is the server's version, as 23.
+	major int
 	// booleans is a server with the BOOLEAN type: 23ai and later.
 	booleans bool
 }
@@ -129,6 +131,7 @@ var support = []engine.Support{
 	engine.Full(dbselectv1.Capability_CAPABILITY_ER_DIAGRAM, ""),
 	engine.Full(dbselectv1.Capability_CAPABILITY_SCHEMA_COMPARE, ""),
 	engine.Full(dbselectv1.Capability_CAPABILITY_DATA_COMPARE, ""),
+	engine.Full(dbselectv1.Capability_CAPABILITY_CONVERT, ""),
 	engine.Full(dbselectv1.Capability_CAPABILITY_SCHEMA_DOCUMENT, ""),
 	engine.Full(dbselectv1.Capability_CAPABILITY_QUERY_PARAMETERS, ""),
 	engine.Full(dbselectv1.Capability_CAPABILITY_INDEX_REPORT, "which indexes are used and the slowest queries for a login with SELECT_CATALOG_ROLE; no view of a paid pack is read"),
@@ -266,6 +269,8 @@ func (dr Driver) open(ctx context.Context, p engine.Params, service string) (*DB
 		return nil, err
 	}
 	d.domain = domain.String
+	first, _, _ := strings.Cut(version, ".")
+	d.major, _ = strconv.Atoi(first)
 	d.booleans = hasBooleans(version)
 	if named := release(version); named != "" {
 		version = named + " (" + version + ")"
