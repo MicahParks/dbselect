@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -170,6 +171,58 @@ func TestParse(t *testing.T) {
 		"a saved query's connection is saved": {
 			json:    `{"savedQueries":[{"id":"q1","name":"Scores","connection":"gone","sql":"SELECT 1"}]}`,
 			wantErr: `savedQueries[0] "Scores": connection "gone" is not a saved connection`,
+		},
+		"a snippet": {
+			json: `{"snippets":[{"id":"s1","letters":"big","name":"Big orders","engines":["postgresql","mysql"],"sql":"SELECT 1"},{"id":"s2","letters":"b_2","sql":"SELECT 2"}],"snippetsOff":["upd","later_built_in"]}`,
+			check: func(t *testing.T, cfg Config) {
+				if s := cfg.Snippets; len(s) != 2 || s[0].Name != "Big orders" || !slices.Equal(s[0].Engines, []string{"postgresql", "mysql"}) || s[1].Letters != "b_2" || len(cfg.SnippetsOff) != 2 {
+					t.Fatalf("snippets = %+v, off = %v", s, cfg.SnippetsOff)
+				}
+			},
+		},
+		"a snippet needs an id": {
+			json:    `{"snippets":[{"letters":"big","sql":"SELECT 1"}]}`,
+			wantErr: "snippets[0]: id is required",
+		},
+		"snippet ids are unique": {
+			json:    `{"snippets":[{"id":"s1","letters":"a","sql":"SELECT 1"},{"id":"s1","letters":"b","sql":"SELECT 1"}]}`,
+			wantErr: `snippets[1]: id "s1" is already used by snippets[0]`,
+		},
+		"a snippet's letters are its own, in any case": {
+			json:    `{"snippets":[{"id":"s1","letters":"big","sql":"SELECT 1"},{"id":"s2","letters":"BIG","sql":"SELECT 1"}]}`,
+			wantErr: "snippets[1]: letters are already those of snippets[0]",
+		},
+		"a snippet needs letters": {
+			json:    `{"snippets":[{"id":"s1","sql":"SELECT 1"}]}`,
+			wantErr: "snippets[0]: letters is required",
+		},
+		"a snippet's letters hold no space": {
+			json:    `{"snippets":[{"id":"s1","letters":"big one","sql":"SELECT 1"}]}`,
+			wantErr: "snippets[0]: letters must be letters, digits, and _ alone",
+		},
+		"a snippet's letters are few": {
+			json:    `{"snippets":[{"id":"s1","letters":"` + strings.Repeat("a", 33) + `","sql":"SELECT 1"}]}`,
+			wantErr: "snippets[0]: letters must be at most 32 characters",
+		},
+		"a snippet's name holds no control character": {
+			json:    `{"snippets":[{"id":"s1","letters":"big","name":"a\tb","sql":"SELECT 1"}]}`,
+			wantErr: "snippets[0]: name cannot hold a control character",
+		},
+		"a snippet's engine is one": {
+			json:    `{"snippets":[{"id":"s1","letters":"big","engines":["postgres9"],"sql":"SELECT 1"}]}`,
+			wantErr: `snippets[0]: engines names "postgres9", which is no engine`,
+		},
+		"a snippet names an engine once": {
+			json:    `{"snippets":[{"id":"s1","letters":"big","engines":["mysql","mysql"],"sql":"SELECT 1"}]}`,
+			wantErr: `snippets[0]: engines names "mysql" twice`,
+		},
+		"a snippet needs its sql": {
+			json:    `{"snippets":[{"id":"s1","letters":"big","sql":" \n"}]}`,
+			wantErr: "snippets[0]: sql is required",
+		},
+		"a built-in snippet turned off is named by its letters": {
+			json:    `{"snippetsOff":["upd","a b"]}`,
+			wantErr: "snippetsOff[1]: letters must be letters, digits, and _ alone",
 		},
 		"connection needs a name": {
 			json:    `{"connections":[{"url":"postgres://x/y"}]}`,
@@ -899,6 +952,11 @@ func exported(t *testing.T) Config {
 		{ID: "d1", Title: "Growth board", Connection: "fields", Tiles: []Tile{{Chart: "c1", Size: TileWide}}},
 		{ID: "d2", Title: "Tag board", Connection: "file", Refresh: "5m", Tiles: []Tile{{Chart: "c2"}}},
 	}
+	cfg.SnippetsOff = []string{"upd"}
+	cfg.Snippets = []Snippet{
+		{ID: "s1", Letters: "big", Name: "Big orders", Engines: []string{"postgresql"}, SQL: "SELECT * FROM orders WHERE total > ${1000}"},
+		{ID: "s2", Letters: "late", SQL: "SELECT ${}"},
+	}
 	cfg.SavedQueries = []SavedQuery{
 		{ID: "q1", Name: "Recent signups", Connection: "fields", SQL: "SELECT * FROM signups"},
 		{ID: "q2", Name: "Tagged notes", Connection: "file", SQL: "SELECT * FROM notes"},
@@ -919,7 +977,7 @@ func TestExport(t *testing.T) {
 		"connections without secrets": {
 			choice:  Export{Connections: all},
 			want:    []string{`"name": "fields"`, `"username": "reader"`, `"host": "bastion"`, `"url": "postgres://admin@db.example.com/prod?sslmode=require"`, `"file": "/data/notes.db"`, `"readOnly": true`, `"mcp": "readOnly"`, `"color": "#d92d20"`, `"confirmWrites": true`},
-			wantNot: []string{"hunter", "password", `"license"`, "poolSize", "mcpListenAddr", "charts", "dashboards", "board", "savedQueries"},
+			wantNot: []string{"hunter", "password", `"license"`, "poolSize", "mcpListenAddr", "charts", "dashboards", "board", "savedQueries", "snippets", "Big orders"},
 		},
 		"the charts and dashboards of the connections carried": {
 			choice:  Export{Connections: []string{"file", "url"}, Charts: true},
@@ -930,6 +988,11 @@ func TestExport(t *testing.T) {
 			choice:  Export{Connections: []string{"file"}, SavedQueries: true},
 			want:    []string{`"savedQueries"`, `"name": "Tagged notes"`, `"name": "The time"`},
 			wantNot: []string{"Recent signups", "charts"},
+		},
+		"the snippets, and not which built-in ones are off": {
+			choice:  Export{Snippets: true},
+			want:    []string{`"snippets"`, `"letters": "big"`, `"postgresql"`, `"sql": "SELECT ${}"`},
+			wantNot: []string{"connections", "snippetsOff", "upd"},
 		},
 		"charts with no connection carried": {
 			choice:  Export{Charts: true, Settings: true},
@@ -952,8 +1015,8 @@ func TestExport(t *testing.T) {
 		},
 		"settings name every setting": {
 			choice:  Export{Settings: true},
-			want:    []string{`"poolSize": 9`, `"mcpEnabled": true`, `"mcpListenAddr": "localhost:7432"`, `"queryTimeout": "2m"`},
-			wantNot: []string{`"license"`, "connections", "mcpToken", "mcp-token"},
+			want:    []string{`"poolSize": 9`, `"mcpEnabled": true`, `"mcpListenAddr": "localhost:7432"`, `"queryTimeout": "2m"`, `"completeSnippets": true`, `"confirmNoWhere": true`, `"snippetsOff"`, `"upd"`},
+			wantNot: []string{`"license"`, "connections", "mcpToken", "mcp-token", `"snippets"`, "Big orders"},
 		},
 		"a connection that is not saved": {
 			choice:  Export{Connections: []string{"gone"}},
@@ -1115,6 +1178,79 @@ func TestImport(t *testing.T) {
 		}
 		if err := target.validate(); err != nil {
 			t.Errorf("the config after the import: %v", err)
+		}
+	})
+	t.Run("a snippet takes the place of those with its id or its letters", func(t *testing.T) {
+		data, err := source.Export(t.Context(), Export{Snippets: true}, keyring(t))
+		if err != nil {
+			t.Fatal(err)
+		}
+		imported, err := ParseImport(data, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !reflect.DeepEqual(imported.Snippets, source.Snippets) || imported.HasSettings() {
+			t.Fatalf("imported = %+v", imported)
+		}
+		tests := map[string]struct {
+			saved []Snippet
+			want  string
+		}{
+			"none saved": {
+				want: "s1/big s2/late",
+			},
+			"one of the same id": {
+				saved: []Snippet{{ID: "mine", Letters: "mine", SQL: "SELECT 1"}, {ID: "s2", Letters: "old", SQL: "SELECT 1"}},
+				want:  "mine/mine s2/late s1/big",
+			},
+			"one of the same letters, in another case": {
+				saved: []Snippet{{ID: "a", Letters: "BIG", SQL: "SELECT 1"}, {ID: "mine", Letters: "mine", SQL: "SELECT 1"}},
+				want:  "s1/big mine/mine s2/late",
+			},
+			"one of its letters and another of its id": {
+				saved: []Snippet{{ID: "mine", Letters: "mine", SQL: "SELECT 1"}, {ID: "a", Letters: "Big", SQL: "SELECT 1"}, {ID: "b", Letters: "between", SQL: "SELECT 1"}, {ID: "s1", Letters: "old", SQL: "SELECT 1"}},
+				want:  "mine/mine s1/big b/between s2/late",
+			},
+		}
+		for name, tt := range tests {
+			t.Run(name, func(t *testing.T) {
+				target := Default()
+				target.Snippets = slices.Clone(tt.saved)
+				for range 2 {
+					imported.AddSnippets(&target)
+				}
+				var got []string
+				for _, s := range target.Snippets {
+					got = append(got, s.ID+"/"+s.Letters)
+				}
+				if strings.Join(got, " ") != tt.want {
+					t.Errorf("snippets = %v, want %s", got, tt.want)
+				}
+				if err := target.validate(); err != nil {
+					t.Errorf("the config after the import: %v", err)
+				}
+				if !reflect.DeepEqual(imported.Snippets, source.Snippets) {
+					t.Errorf("the import changed what it read: %+v", imported.Snippets)
+				}
+			})
+		}
+	})
+	t.Run("the built-in snippets turned off are the file's, and the held list is left alone", func(t *testing.T) {
+		imported, err := ParseImport([]byte(`{"snippetsOff":["cte"],"completeStar":false}`), "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		held := Default()
+		held.SnippetsOff = []string{"sel", "upd"}
+		cfg := held
+		if err := imported.ApplySettings(&cfg); err != nil {
+			t.Fatal(err)
+		}
+		if !slices.Equal(cfg.SnippetsOff, []string{"cte"}) || cfg.CompleteStar || !cfg.CompleteJoins {
+			t.Errorf("cfg = %+v", cfg)
+		}
+		if !slices.Equal(held.SnippetsOff, []string{"sel", "upd"}) {
+			t.Errorf("the held list became %v", held.SnippetsOff)
 		}
 	})
 	t.Run("a machine's MCP token is not taken", func(t *testing.T) {

@@ -1,0 +1,45 @@
+edition = "2024";
+
+package dbselect.v1;
+
+import "dbselect/v1/snippet.proto";
+
+// SnippetService keeps the customer's own snippets, in the config file (AIP-121).
+service SnippetService {
+  // ListSnippets returns every snippet, in the file's order (AIP-132).
+  rpc ListSnippets(ListSnippetsRequest) returns (ListSnippetsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc CreateSnippet(CreateSnippetRequest) returns (CreateSnippetResponse);
+  // UpdateSnippet replaces the snippet with the same id (AIP-134).
+  rpc UpdateSnippet(UpdateSnippetRequest) returns (UpdateSnippetResponse);
+  rpc DeleteSnippet(DeleteSnippetRequest) returns (DeleteSnippetResponse);
+}
+
+message ListSnippetsRequest {}
+
+message ListSnippetsResponse {
+  repeated Snippet snippets = 1;
+}
+
+message CreateSnippetRequest {
+  Snippet snippet = 1;
+}
+
+message CreateSnippetResponse {
+  Snippet snippet = 1;
+}
+
+message UpdateSnippetRequest {
+  Snippet snippet = 1;
+}
+
+message UpdateSnippetResponse {
+  Snippet snippet = 1;
+}
+
+message DeleteSnippetRequest {
+  string id = 1;
+}
+
+message DeleteSnippetResponse {}

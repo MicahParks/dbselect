@@ -1,5 +1,7 @@
 import "@awesome.me/webawesome-pro/dist/components/button/button.js";
 import "@awesome.me/webawesome-pro/dist/components/input/input.js";
+import "@awesome.me/webawesome-pro/dist/components/switch/switch.js";
+import type WaSwitch from "@awesome.me/webawesome-pro/dist/components/switch/switch.js";
 import { faFolderOpen } from "@fortawesome/sharp-solid-svg-icons/faFolderOpen";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 
@@ -70,7 +72,7 @@ export function FieldRow({
   );
   return (
     <SettingRow
-      control={path && "path"}
+      control={path ? "path" : field.kind === "switch" ? "switch" : undefined}
       name={path ? <span className="mono">{field.label}</span> : field.label}
       hint={field.hint}
       mark={problem !== undefined ? "problem" : unsaved ? "unsaved" : custom ? "custom" : undefined}
@@ -92,7 +94,8 @@ export function FieldRow({
               </>
             ) : (
               <>
-                Reset <span className="wa-visually-hidden">{field.label} </span>to {standard}
+                Reset <span className="wa-visually-hidden">{field.label} </span>to{" "}
+                {field.kind === "switch" ? (standard === "true" ? "on" : "off") : standard}
               </>
             )}
           </SettingReset>
@@ -123,6 +126,15 @@ export function FieldRow({
             </wa-button>
           )}
         </div>
+      ) : field.kind === "switch" ? (
+        <wa-switch
+          id={controlId(field.key)}
+          checked={value === "true"}
+          onInput={(e) => onChange(String((e.target as WaSwitch).checked))}
+        >
+          <span className="wa-visually-hidden">{field.label}</span>
+          {refusal}
+        </wa-switch>
       ) : (
         <wa-input
           id={controlId(field.key)}

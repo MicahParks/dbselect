@@ -13,6 +13,7 @@ import (
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
 	"github.com/MicahParks/dbselect/internal/config"
 	"github.com/MicahParks/dbselect/internal/engine"
+	"github.com/MicahParks/dbselect/internal/engine/sqlsplit"
 	"github.com/MicahParks/dbselect/internal/session"
 )
 
@@ -55,23 +56,35 @@ func rpcError(db engine.DB, err error) *connect.Error {
 	return connect.NewError(connect.CodeUnavailable, err.Error())
 }
 
-// writesError refuses a run on a connection that confirms writes, with the statements that may write for the
-// client to show before it asks again.
+// writesError refuses a run the customer has not agreed to, with its statements that may write and its writes with
+// no WHERE for the client to show before it asks again.
 func writesError(w *engine.WritesNeedConfirming) *connect.Error {
 	cerr := connect.NewError(connect.CodeFailedPrecondition, w.Error())
-	var stmts []*dbselectv1.StatementText
-	for i, s := range w.Statements {
-		text := dbselectv1.StatementText_builder{
-			Offset: proto.Uint32(uint32(s.Offset)),
-			Length: proto.Uint32(uint32(s.Length)),
-			Sql:    proto.String(s.SQL),
-		}
-		if i < len(w.Parameters) {
-			text.Parameters = w.Parameters[i]
-		}
-		stmts = append(stmts, text.Build())
+	text := func(s sqlsplit.Statement, parameters []string) *dbselectv1.StatementText {
+		return dbselectv1.StatementText_builder{
+			Offset:     proto.Uint32(uint32(s.Offset)),
+			Length:     proto.Uint32(uint32(s.Length)),
+			Sql:        proto.String(s.SQL),
+			Parameters: parameters,
+		}.Build()
 	}
-	if detail, derr := connectproto.NewErrorDetail(dbselectv1.WritesNeedConfirming_builder{Statements: stmts}.Build()); derr == nil {
+	var b dbselectv1.WritesNeedConfirming_builder
+	for i, s := range w.Statements {
+		var parameters []string
+		if i < len(w.Parameters) {
+			parameters = w.Parameters[i]
+		}
+		b.Statements = append(b.Statements, text(s, parameters))
+	}
+	for _, n := range w.NoWhere {
+		b.WithoutWhere = append(b.WithoutWhere, dbselectv1.WriteWithoutWhere_builder{
+			Statement: text(n.Statement, n.Parameters),
+			Write:     n.Verb.Enum(),
+			Table:     proto.String(n.Table),
+			EveryRow:  proto.Bool(n.EveryRow),
+		}.Build())
+	}
+	if detail, derr := connectproto.NewErrorDetail(b.Build()); derr == nil {
 		cerr = cerr.WithDetail(detail)
 	}
 	return cerr

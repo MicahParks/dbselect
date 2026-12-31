@@ -10,6 +10,7 @@ export default [
   route("connect/edit/:name", "routes/connection-edit.tsx"),
   route("settings", "routes/settings.tsx", [
     index("routes/settings-general.tsx"),
+    route("snippets", "routes/settings-snippets.tsx"),
     route("mcp", "routes/settings-mcp.tsx"),
     route("reporting", "routes/settings-reporting.tsx"),
     route("transfer", "routes/settings-transfer.tsx"),

@@ -423,6 +423,7 @@ type Relation struct {
 	xxx_hidden_Comment       *string                `protobuf:"bytes,3,opt,name=comment"`
 	xxx_hidden_EstimatedRows float64                `protobuf:"fixed64,4,opt,name=estimated_rows,json=estimatedRows"`
 	xxx_hidden_Columns       []string               `protobuf:"bytes,5,rep,name=columns"`
+	xxx_hidden_StarOmits     []string               `protobuf:"bytes,6,rep,name=star_omits,json=starOmits"`
 	XXX_raceDetectHookData   protoimpl.RaceDetectHookData
 	XXX_presence             [1]uint32
 	unknownFields            protoimpl.UnknownFields
@@ -497,28 +498,39 @@ func (x *Relation) GetColumns() []string {
 	return nil
 }
 
+func (x *Relation) GetStarOmits() []string {
+	if x != nil {
+		return x.xxx_hidden_StarOmits
+	}
+	return nil
+}
+
 func (x *Relation) SetName(v string) {
 	x.xxx_hidden_Name = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 5)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 6)
 }
 
 func (x *Relation) SetKind(v RelationKind) {
 	x.xxx_hidden_Kind = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 5)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 6)
 }
 
 func (x *Relation) SetComment(v string) {
 	x.xxx_hidden_Comment = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 5)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 6)
 }
 
 func (x *Relation) SetEstimatedRows(v float64) {
 	x.xxx_hidden_EstimatedRows = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 5)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 6)
 }
 
 func (x *Relation) SetColumns(v []string) {
 	x.xxx_hidden_Columns = v
+}
+
+func (x *Relation) SetStarOmits(v []string) {
+	x.xxx_hidden_StarOmits = v
 }
 
 func (x *Relation) HasName() bool {
@@ -579,6 +591,8 @@ type Relation_builder struct {
 	EstimatedRows *float64
 	// columns are the column names in ordinal order, for editor completion.
 	Columns []string
+	// star_omits are those of columns a SELECT * leaves out: invisible, a period's hidden, and computed as they are read.
+	StarOmits []string
 }
 
 func (b0 Relation_builder) Build() *Relation {
@@ -586,22 +600,23 @@ func (b0 Relation_builder) Build() *Relation {
 	b, x := &b0, m0
 	_, _ = b, x
 	if b.Name != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 5)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 6)
 		x.xxx_hidden_Name = b.Name
 	}
 	if b.Kind != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 5)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 6)
 		x.xxx_hidden_Kind = *b.Kind
 	}
 	if b.Comment != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 5)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 6)
 		x.xxx_hidden_Comment = b.Comment
 	}
 	if b.EstimatedRows != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 5)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 6)
 		x.xxx_hidden_EstimatedRows = *b.EstimatedRows
 	}
 	x.xxx_hidden_Columns = b.Columns
+	x.xxx_hidden_StarOmits = b.StarOmits
 	return m0
 }
 
@@ -3743,13 +3758,15 @@ const file_dbselect_v1_catalog_proto_rawDesc = "" +
 	"\tsequences\x18\x05 \x03(\v2\x15.dbselect.v1.SequenceR\tsequences\x124\n" +
 	"\n" +
 	"enum_types\x18\x06 \x03(\v2\x15.dbselect.v1.EnumTypeR\tenumTypes\x120\n" +
-	"\bpackages\x18\a \x03(\v2\x14.dbselect.v1.PackageR\bpackages\"\xa8\x01\n" +
+	"\bpackages\x18\a \x03(\v2\x14.dbselect.v1.PackageR\bpackages\"\xc7\x01\n" +
 	"\bRelation\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12-\n" +
 	"\x04kind\x18\x02 \x01(\x0e2\x19.dbselect.v1.RelationKindR\x04kind\x12\x18\n" +
 	"\acomment\x18\x03 \x01(\tR\acomment\x12%\n" +
 	"\x0eestimated_rows\x18\x04 \x01(\x01R\restimatedRows\x12\x18\n" +
-	"\acolumns\x18\x05 \x03(\tR\acolumns\"\xc0\x01\n" +
+	"\acolumns\x18\x05 \x03(\tR\acolumns\x12\x1d\n" +
+	"\n" +
+	"star_omits\x18\x06 \x03(\tR\tstarOmits\"\xc0\x01\n" +
 	"\aRoutine\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12,\n" +
 	"\x04kind\x18\x02 \x01(\x0e2\x18.dbselect.v1.RoutineKindR\x04kind\x12\x1c\n" +

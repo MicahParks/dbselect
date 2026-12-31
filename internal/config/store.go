@@ -83,7 +83,7 @@ func (s *Store) Started() Config {
 	return s.started
 }
 
-// Config is the config now. Its Connections, Charts, Dashboards, SavedQueries, and ToolPaths belong to the Store:
+// Config is the config now. Its Connections, Charts, Dashboards, SavedQueries, Snippets, SnippetsOff, and ToolPaths belong to the Store:
 // copy before changing one.
 func (s *Store) Config() Config {
 	s.mu.Lock()
@@ -157,6 +157,8 @@ func (s *Store) update(change func(*Config) error) (Config, []func(Config), erro
 	next.Charts = slices.Clone(old.Charts)
 	next.Dashboards = slices.Clone(old.Dashboards)
 	next.SavedQueries = slices.Clone(old.SavedQueries)
+	next.Snippets = slices.Clone(old.Snippets)
+	next.SnippetsOff = slices.Clone(old.SnippetsOff)
 	next.ToolPaths = maps.Clone(old.ToolPaths)
 	if err := change(&next); err != nil {
 		return Config{}, nil, err

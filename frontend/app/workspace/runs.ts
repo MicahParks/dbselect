@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 
-import { ExplainMode } from "~/gen/dbselect/v1/dbselect_service_pb";
+import { ExplainMode, type WritesNeedConfirming } from "~/gen/dbselect/v1/dbselect_service_pb";
 import type { Plan, QueryError, ResultColumn } from "~/gen/dbselect/v1/result_pb";
 import type { RunTarget } from "~/editor/sql-editor";
 import { client, errorMessage, parametersNeeded, writesToConfirm } from "~/lib/api";
@@ -74,10 +74,10 @@ export interface QueryRun {
   /** error is a transport failure; SQL failures live on the statement. */
   error?: string;
   /**
-   * asks are the statements that may write, of a run the connection refused until they are confirmed. Nothing
-   * ran, and the tab still shows the run before it.
+   * asks are the statements of a run that was refused until they are confirmed: writes, or a write with no WHERE.
+   * Nothing ran, and the tab still shows the run before it.
    */
-  asks?: { sql: string; parameters: string[] }[];
+  asks?: WritesNeedConfirming;
   /** needs are the names of the parameters a run was refused for: nothing ran, as above. */
   needs?: { missing: string[]; unreadable: string[] };
 }
@@ -132,7 +132,7 @@ class RunStore {
   /**
    * start runs a target on the tab's console in place of the tab's last run. countAll reads every result to its
    * end: without it a statement that only reads stops at the rows kept, and its count there. writesConfirmed says
-   * the customer agreed to the statements that may write, on a connection that confirms writes.
+   * the customer agreed to what the run was refused over.
    */
   async start(
     tabId: string,

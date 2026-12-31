@@ -22,7 +22,7 @@ FROM information_schema.TABLES%s
 ORDER BY TABLE_SCHEMA, TABLE_NAME`
 
 	columnNamesSQL = `
-SELECT TABLE_SCHEMA, TABLE_NAME, COLUMN_NAME
+SELECT TABLE_SCHEMA, TABLE_NAME, COLUMN_NAME, EXTRA LIKE '%%INVISIBLE%%'
 FROM information_schema.COLUMNS%s
 ORDER BY TABLE_SCHEMA, TABLE_NAME, ORDINAL_POSITION`
 
@@ -106,11 +106,15 @@ func (d *DB) Catalog(ctx context.Context, includeSystem bool) ([]*dbselectv1.Sch
 
 	err = d.each(ctx, fmt.Sprintf(columnNamesSQL, userSchemas("TABLE_SCHEMA", includeSystem)), nil, func(rows *sql.Rows) error {
 		var schemaName, name, columnName string
-		if err := rows.Scan(&schemaName, &name, &columnName); err != nil {
+		var omitted bool
+		if err := rows.Scan(&schemaName, &name, &columnName, &omitted); err != nil {
 			return err
 		}
 		if relation, ok := relations[[2]string{schemaName, name}]; ok {
 			relation.SetColumns(append(relation.GetColumns(), columnName))
+			if omitted {
+				relation.SetStarOmits(append(relation.GetStarOmits(), columnName))
+			}
 		}
 		return nil
 	})

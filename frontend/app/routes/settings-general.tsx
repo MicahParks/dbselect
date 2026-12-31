@@ -66,6 +66,35 @@ const sections: Section[] = [
     ],
   },
   {
+    title: "SQL editor",
+    fields: [
+      {
+        kind: "switch",
+        key: "completeSnippets",
+        label: "Snippets",
+        hint: "A few letters become a query. Yours are on the Snippets page.",
+      },
+      {
+        kind: "switch",
+        key: "completeStar",
+        label: "Expand * to columns",
+        hint: "Offered when the cursor is after a * whose tables are known.",
+      },
+      {
+        kind: "switch",
+        key: "completeJoins",
+        label: "Joins from foreign keys",
+        hint: "After JOIN, offers the tables a foreign key leads to, with ON written.",
+      },
+      {
+        kind: "switch",
+        key: "confirmNoWhere",
+        label: "Ask before an UPDATE or DELETE with no WHERE",
+        hint: "Asked on every connection, with or without Confirm writes.",
+      },
+    ],
+  },
+  {
     title: "Advanced timeouts",
     fold: true,
     fields: [
@@ -141,7 +170,7 @@ export default function SettingsGeneral() {
   return (
     <SettingsForm
       title="General"
-      lead="Limits and timeouts, in effect as soon as they are saved. A duration is written as 30s, 5m, or 1h30m."
+      lead="Limits, timeouts, and the SQL editor's help, in effect as soon as they are saved. A duration is written as 30s, 5m, or 1h30m."
       sections={[...sections, tools]}
     />
   );

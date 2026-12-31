@@ -140,6 +140,39 @@ describe("blamed", () => {
   });
 });
 
+describe("a switch", () => {
+  const star: Field = {
+    kind: "switch",
+    key: "completeStar",
+    label: "Expand * to columns",
+    hint: "",
+  };
+  const ask: Field = { kind: "switch", key: "confirmNoWhere", label: "Ask", hint: "" };
+  const saved = create(SettingsSchema, { completeStar: true, confirmNoWhere: false });
+  const held = valuesOf([star, ask], saved);
+
+  it("is held as true or false, and one never sent is off", () => {
+    expect(held).toEqual({ completeStar: "true", confirmNoWhere: "false" });
+    expect(valuesOf([star], create(SettingsSchema))).toEqual({ completeStar: "false" });
+  });
+
+  it("differs once it is turned, and not when it is turned back", () => {
+    expect(differing([star, ask], { ...held, completeStar: "false" }, held)).toEqual([
+      "completeStar",
+    ]);
+    expect(differing([star, ask], { ...held, completeStar: "true" }, held)).toEqual([]);
+  });
+
+  it("is saved as it is turned, and the settings given are left as they were", () => {
+    const result = applied([star, ask], { completeStar: "false", confirmNoWhere: "true" }, saved);
+    expect(result.problems === undefined && result.settings).toMatchObject({
+      completeStar: false,
+      confirmNoWhere: true,
+    });
+    expect(saved).toMatchObject({ completeStar: true, confirmNoWhere: false });
+  });
+});
+
 describe("a database tool's path", () => {
   const found = create(DatabaseToolSchema, {
     name: "pg_dump",

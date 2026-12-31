@@ -154,6 +154,7 @@ func serve(t *testing.T, cfg config.Config, drivers engine.Drivers, secrets secr
 		Chart:      service.NewChart(store, charts, l),
 		Dashboard:  service.NewDashboard(store, charts, l),
 		SavedQuery: service.NewSavedQuery(store, l),
+		Snippet:    service.NewSnippet(store, l),
 		Reporting:  service.NewReporting(store, reports, usage, sender, updates, licenses.Key, l),
 		Update:     service.NewUpdate(updates),
 		Approval:   service.NewApproval(approvals),
@@ -197,6 +198,7 @@ type browser struct {
 	charts     dbselectv1connect.ChartServiceClient
 	dashboards dbselectv1connect.DashboardServiceClient
 	queries    dbselectv1connect.SavedQueryServiceClient
+	snippets   dbselectv1connect.SnippetServiceClient
 	reporting  dbselectv1connect.ReportingServiceClient
 	update     dbselectv1connect.UpdateServiceClient
 	approvals  dbselectv1connect.ApprovalServiceClient
@@ -218,6 +220,7 @@ func (s *testServer) browser(t *testing.T) *browser {
 		charts:     dbselectv1connect.NewChartServiceClient(client),
 		dashboards: dbselectv1connect.NewDashboardServiceClient(client),
 		queries:    dbselectv1connect.NewSavedQueryServiceClient(client),
+		snippets:   dbselectv1connect.NewSnippetServiceClient(client),
 		reporting:  dbselectv1connect.NewReportingServiceClient(client),
 		update:     dbselectv1connect.NewUpdateServiceClient(client),
 		approvals:  dbselectv1connect.NewApprovalServiceClient(client),

@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"slices"
+	"strings"
 
 	"github.com/MicahParks/dbselect/internal/engine"
 	"github.com/MicahParks/dbselect/internal/secret"
@@ -24,6 +25,7 @@ const (
 	keyCharts       = "charts"
 	keyDashboards   = "dashboards"
 	keySavedQueries = "savedQueries"
+	keySnippets     = "snippets"
 	keyMCPToken     = "mcpToken"
 	keyReporting    = "reporting"
 )
@@ -91,6 +93,12 @@ func encode(cfg Config, keep func(key string, isDefault bool) bool) ([]byte, err
 	if len(cfg.SavedQueries) == 0 {
 		cfg.SavedQueries = nil
 	}
+	if len(cfg.Snippets) == 0 {
+		cfg.Snippets = nil
+	}
+	if len(cfg.SnippetsOff) == 0 {
+		cfg.SnippetsOff = nil
+	}
 	if len(cfg.ToolPaths) == 0 {
 		cfg.ToolPaths = nil
 	}
@@ -143,6 +151,8 @@ type Export struct {
 	Charts bool
 	// SavedQueries keeps the saved queries of the connections carried, and those of every connection.
 	SavedQueries bool
+	// Snippets keeps the customer's own snippets. The built-in ones turned off are a setting.
+	Snippets bool
 }
 
 // Export writes a config file holding the chosen parts of c. A secret the keyring keeps is read from secrets and
@@ -205,9 +215,12 @@ func (c Config) Export(ctx context.Context, choice Export, secrets secret.Store)
 			out.SavedQueries = append(out.SavedQueries, q)
 		}
 	}
+	if !choice.Snippets {
+		out.Snippets = nil
+	}
 	return encode(out, func(key string, isDefault bool) bool {
 		switch key {
-		case keyVersion, keyConnections, keyCharts, keyDashboards, keySavedQueries, keyLicense:
+		case keyVersion, keyConnections, keyCharts, keyDashboards, keySavedQueries, keySnippets, keyLicense:
 			return !isDefault
 		case keyMCPToken, keyReporting:
 			return false
@@ -226,6 +239,7 @@ type Import struct {
 	// SavedQueries name connections of the file or of the config they land on, or none: AddSavedQueries takes
 	// the ones it can keep.
 	SavedQueries []SavedQuery
+	Snippets     []Snippet
 	// LicenseKey is the file's license key: its free license and Free Trial start are not imported.
 	LicenseKey string
 	// settings are the file's other keys, as written.
@@ -253,7 +267,7 @@ func ParseImport(data []byte, build string) (Import, error) {
 	if err := validateConnections(cfg.Connections); err != nil {
 		return Import{}, Invalid(err)
 	}
-	for _, key := range []string{keyVersion, keyConnections, keyLicense, keyCharts, keyDashboards, keySavedQueries, keyMCPToken, keyReporting} {
+	for _, key := range []string{keyVersion, keyConnections, keyLicense, keyCharts, keyDashboards, keySavedQueries, keySnippets, keyMCPToken, keyReporting} {
 		delete(keys, key)
 	}
 	return Import{
@@ -261,6 +275,7 @@ func ParseImport(data []byte, build string) (Import, error) {
 		Charts:       cfg.Charts,
 		Dashboards:   cfg.Dashboards,
 		SavedQueries: cfg.SavedQueries,
+		Snippets:     cfg.Snippets,
 		LicenseKey:   cfg.License.Key,
 		settings:     keys,
 	}, nil
@@ -279,6 +294,7 @@ func (i Import) ApplySettings(c *Config) error {
 	}
 	base := *c
 	base.ToolPaths = maps.Clone(c.ToolPaths)
+	base.SnippetsOff = slices.Clone(c.SnippetsOff)
 	applied, err := decode(base, data)
 	if err != nil {
 		return Invalid(err)
@@ -327,6 +343,19 @@ func (i Import) AddSavedQueries(c *Config) {
 		} else {
 			c.SavedQueries = append(c.SavedQueries, q)
 		}
+	}
+}
+
+// AddSnippets saves the file's snippets, each in place of those with its id or its letters.
+func (i Import) AddSnippets(c *Config) {
+	for _, s := range i.Snippets {
+		same := func(saved Snippet) bool { return saved.ID == s.ID || strings.EqualFold(saved.Letters, s.Letters) }
+		at := slices.IndexFunc(c.Snippets, same)
+		c.Snippets = slices.DeleteFunc(c.Snippets, same)
+		if at < 0 {
+			at = len(c.Snippets)
+		}
+		c.Snippets = slices.Insert(c.Snippets, at, s)
 	}
 }
 

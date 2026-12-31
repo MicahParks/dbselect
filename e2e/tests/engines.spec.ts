@@ -68,6 +68,7 @@ import {
   inConnectionMenu,
   insertRoundTrip,
   moreOptions,
+  openSchema,
   openTable,
   pendingBar,
   runQuery,
@@ -706,6 +707,35 @@ for (const engine of engines) {
     }) => {
       test.skip(!engine.triggers, "the engine changes no trigger");
       await triggerRoundTrip(page, engine.schema, engine.triggers?.uncompiled);
+    });
+
+    test("expands a * to its table's columns, and writes a JOIN from a foreign key", async ({
+      page,
+    }) => {
+      await openSchema(page, engine.schema);
+      const editor = page.getByRole("textbox", { name: "SQL editor" });
+      const offers = page.locator(".cm-tooltip-autocomplete").getByRole("option");
+      const named = (table: string) =>
+        /\S*e2e_customers\S*/.exec(engine.query)![0].replace("e2e_customers", table);
+      const expand = async () => {
+        await page.keyboard.press("ControlOrMeta+Home");
+        for (let i = 0; i < "SELECT *".length; i++) await page.keyboard.press("ArrowRight");
+        await offers.filter({ hasText: "Expand * to columns" }).click();
+        await expect(editor).not.toContainText("*");
+        await page.keyboard.press("ControlOrMeta+Enter");
+      };
+
+      await typeOut(page, editor, `SELECT * FROM ${named("e2e_customers")} WHERE 1 = 1`);
+      await expand();
+      await expect(page.getByText("customer_001")).toBeVisible();
+      if (engine.edits === false) {
+        return;
+      }
+
+      await typeOut(page, editor, `SELECT * FROM ${named("e2e_owned")} d JOIN `);
+      await offers.filter({ hasText: "foreign key" }).filter({ hasText: "e2e_owners" }).click();
+      await expand();
+      await expect(page.getByRole("gridcell", { name: "beta", exact: true })).toHaveCount(2);
     });
 
     test("runs statements and shows the database's error with its code", async ({ page }) => {

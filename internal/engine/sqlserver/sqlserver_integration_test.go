@@ -277,6 +277,30 @@ func testServer(t *testing.T, year, url string) {
 		}
 	})
 
+	t.Run("the catalog names what a star leaves out", func(t *testing.T) {
+		if _, err := db.db.ExecContext(ctx, `CREATE TABLE veiled (id INT PRIMARY KEY,
+			since DATETIME2 GENERATED ALWAYS AS ROW START HIDDEN NOT NULL, until DATETIME2 GENERATED ALWAYS AS ROW END HIDDEN NOT NULL,
+			PERIOD FOR SYSTEM_TIME (since, until))`); err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _, _ = db.db.ExecContext(ctx, "DROP TABLE veiled") }()
+		schemas, err := db.Catalog(ctx, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		omits := map[string][]string{}
+		for _, s := range schemas {
+			for _, r := range s.GetRelations() {
+				if s.GetName() == "dbo" {
+					omits[r.GetName()] = r.GetStarOmits()
+				}
+			}
+		}
+		if !slices.Equal(omits["veiled"], []string{"since", "until"}) || len(omits["people"]) != 0 {
+			t.Errorf("a star leaves out %v", omits)
+		}
+	})
+
 	t.Run("catalog", func(t *testing.T) {
 		schemas, err := db.Catalog(ctx, false)
 		if err != nil {

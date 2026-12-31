@@ -34,6 +34,7 @@ const SCHEMES: { scheme: Scheme; label: string }[] = [
 
 const SETTINGS = [
   { to: "/settings", label: "General", keywords: "limits page size rows timeout advanced" },
+  { to: "/settings/snippets", label: "Snippets", keywords: "sql editor templates abbreviations" },
   { to: "/settings/mcp", label: "AI clients", keywords: "mcp claude cursor token server" },
   { to: "/settings/reporting", label: "Privacy", keywords: "crash reports analytics reporting" },
   {

@@ -41,16 +41,27 @@ type Config struct {
 	MaxPageSize     uint32 `json:"maxPageSize"`
 	MaxQueryRows    int    `json:"maxQueryRows"`
 	// ExactCountThreshold is the planner estimate below which a table's rows are counted exactly.
-	ExactCountThreshold uint64       `json:"exactCountThreshold"`
-	ShutdownTimeout     Duration     `json:"shutdownTimeout"`
-	Connections         []Connection `json:"connections"`
+	ExactCountThreshold uint64 `json:"exactCountThreshold"`
+	// CompleteSnippets, CompleteStar, and CompleteJoins are what the SQL editor's completion offers beside names:
+	// snippets, a star's columns, and joins from foreign keys.
+	CompleteSnippets bool `json:"completeSnippets"`
+	CompleteStar     bool `json:"completeStar"`
+	CompleteJoins    bool `json:"completeJoins"`
+	// ConfirmNoWhere asks before an UPDATE or a DELETE with no WHERE runs from the app's window.
+	ConfirmNoWhere bool `json:"confirmNoWhere"`
+	// SnippetsOff names the built-in snippets that are not offered, by their letters.
+	SnippetsOff     []string     `json:"snippetsOff"`
+	ShutdownTimeout Duration     `json:"shutdownTimeout"`
+	Connections     []Connection `json:"connections"`
 	// Charts are the charts a customer saved. One not saved is held by the chart package, in memory.
 	Charts []Chart `json:"charts"`
 	// Dashboards are the dashboards a customer saved, each holding saved charts alone.
 	Dashboards []Dashboard `json:"dashboards"`
 	// SavedQueries are the queries a customer saved from the SQL editor.
 	SavedQueries []SavedQuery `json:"savedQueries"`
-	License      License      `json:"license"`
+	// Snippets are the customer's own snippets of the SQL editor. The built-in ones are the editor's.
+	Snippets []Snippet `json:"snippets"`
+	License  License   `json:"license"`
 	// Reporting is the customer's answer to the reporting screen: each copy's own, so no export carries it.
 	Reporting Reporting `json:"reporting"`
 }
@@ -138,5 +149,9 @@ func Default() Config {
 		MaxQueryRows:           10000,
 		ExactCountThreshold:    100000,
 		ShutdownTimeout:        Duration(10 * time.Second),
+		CompleteSnippets:       true,
+		CompleteStar:           true,
+		CompleteJoins:          true,
+		ConfirmNoWhere:         true,
 	}
 }

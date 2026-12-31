@@ -168,6 +168,50 @@ func (x Misplacement) Number() protoreflect.EnumNumber {
 	return protoreflect.EnumNumber(x)
 }
 
+type RowWrite int32
+
+const (
+	RowWrite_ROW_WRITE_UNSPECIFIED RowWrite = 0
+	RowWrite_ROW_WRITE_UPDATE      RowWrite = 1
+	RowWrite_ROW_WRITE_DELETE      RowWrite = 2
+)
+
+// Enum value maps for RowWrite.
+var (
+	RowWrite_name = map[int32]string{
+		0: "ROW_WRITE_UNSPECIFIED",
+		1: "ROW_WRITE_UPDATE",
+		2: "ROW_WRITE_DELETE",
+	}
+	RowWrite_value = map[string]int32{
+		"ROW_WRITE_UNSPECIFIED": 0,
+		"ROW_WRITE_UPDATE":      1,
+		"ROW_WRITE_DELETE":      2,
+	}
+)
+
+func (x RowWrite) Enum() *RowWrite {
+	p := new(RowWrite)
+	*p = x
+	return p
+}
+
+func (x RowWrite) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (RowWrite) Descriptor() protoreflect.EnumDescriptor {
+	return file_dbselect_v1_dbselect_service_proto_enumTypes[3].Descriptor()
+}
+
+func (RowWrite) Type() protoreflect.EnumType {
+	return &file_dbselect_v1_dbselect_service_proto_enumTypes[3]
+}
+
+func (x RowWrite) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
 type ExportFormat int32
 
 const (
@@ -205,11 +249,11 @@ func (x ExportFormat) String() string {
 }
 
 func (ExportFormat) Descriptor() protoreflect.EnumDescriptor {
-	return file_dbselect_v1_dbselect_service_proto_enumTypes[3].Descriptor()
+	return file_dbselect_v1_dbselect_service_proto_enumTypes[4].Descriptor()
 }
 
 func (ExportFormat) Type() protoreflect.EnumType {
-	return &file_dbselect_v1_dbselect_service_proto_enumTypes[3]
+	return &file_dbselect_v1_dbselect_service_proto_enumTypes[4]
 }
 
 func (x ExportFormat) Number() protoreflect.EnumNumber {
@@ -11033,8 +11077,9 @@ type ExecuteQueryRequest_builder struct {
 	// count_all reads every row of each result set to count it. Unset, a statement that only reads stops at max_rows
 	// with row_count_capped; one that may write is read to its end.
 	CountAll *bool
-	// writes_confirmed runs statements that may write on a connection that confirms writes. Unset, such a run is
-	// refused whole with failed_precondition and a WritesNeedConfirming detail, and nothing runs.
+	// writes_confirmed runs statements that may write on a connection that confirms writes, and an UPDATE or DELETE
+	// with no WHERE on any. Unset, such a run is refused whole with failed_precondition and a WritesNeedConfirming
+	// detail, and nothing runs.
 	WritesConfirmed *bool
 	// parameters are the values of the :name placeholders in the statements run, on an engine with
 	// CAPABILITY_QUERY_PARAMETERS. A run holding a placeholder they lack is refused whole with failed_precondition and
@@ -11449,12 +11494,13 @@ func (b0 Placeholder_builder) Build() *Placeholder {
 	return m0
 }
 
-// WritesNeedConfirming is a refusal's detail: each statement that may write, as the run would send it.
+// WritesNeedConfirming is a refusal's detail: what the customer agrees to before the run is sent again.
 type WritesNeedConfirming struct {
-	state                 protoimpl.MessageState `protogen:"opaque.v1"`
-	xxx_hidden_Statements *[]*StatementText      `protobuf:"bytes,1,rep,name=statements"`
-	unknownFields         protoimpl.UnknownFields
-	sizeCache             protoimpl.SizeCache
+	state                   protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Statements   *[]*StatementText      `protobuf:"bytes,1,rep,name=statements"`
+	xxx_hidden_WithoutWhere *[]*WriteWithoutWhere  `protobuf:"bytes,2,rep,name=without_where,json=withoutWhere"`
+	unknownFields           protoimpl.UnknownFields
+	sizeCache               protoimpl.SizeCache
 }
 
 func (x *WritesNeedConfirming) Reset() {
@@ -11491,14 +11537,30 @@ func (x *WritesNeedConfirming) GetStatements() []*StatementText {
 	return nil
 }
 
+func (x *WritesNeedConfirming) GetWithoutWhere() []*WriteWithoutWhere {
+	if x != nil {
+		if x.xxx_hidden_WithoutWhere != nil {
+			return *x.xxx_hidden_WithoutWhere
+		}
+	}
+	return nil
+}
+
 func (x *WritesNeedConfirming) SetStatements(v []*StatementText) {
 	x.xxx_hidden_Statements = &v
+}
+
+func (x *WritesNeedConfirming) SetWithoutWhere(v []*WriteWithoutWhere) {
+	x.xxx_hidden_WithoutWhere = &v
 }
 
 type WritesNeedConfirming_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
+	// statements are those that may write, on a connection that confirms writes.
 	Statements []*StatementText
+	// without_where are the UPDATEs and DELETEs with no WHERE, on any connection while Settings.confirm_no_where is on.
+	WithoutWhere []*WriteWithoutWhere
 }
 
 func (b0 WritesNeedConfirming_builder) Build() *WritesNeedConfirming {
@@ -11506,6 +11568,176 @@ func (b0 WritesNeedConfirming_builder) Build() *WritesNeedConfirming {
 	b, x := &b0, m0
 	_, _ = b, x
 	x.xxx_hidden_Statements = &b.Statements
+	x.xxx_hidden_WithoutWhere = &b.WithoutWhere
+	return m0
+}
+
+// WriteWithoutWhere is an UPDATE or a DELETE whose own level has no WHERE.
+type WriteWithoutWhere struct {
+	state                  protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Statement   *StatementText         `protobuf:"bytes,1,opt,name=statement"`
+	xxx_hidden_Write       RowWrite               `protobuf:"varint,2,opt,name=write,enum=dbselect.v1.RowWrite"`
+	xxx_hidden_Table       *string                `protobuf:"bytes,3,opt,name=table"`
+	xxx_hidden_EveryRow    bool                   `protobuf:"varint,4,opt,name=every_row,json=everyRow"`
+	XXX_raceDetectHookData protoimpl.RaceDetectHookData
+	XXX_presence           [1]uint32
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
+}
+
+func (x *WriteWithoutWhere) Reset() {
+	*x = WriteWithoutWhere{}
+	mi := &file_dbselect_v1_dbselect_service_proto_msgTypes[90]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WriteWithoutWhere) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WriteWithoutWhere) ProtoMessage() {}
+
+func (x *WriteWithoutWhere) ProtoReflect() protoreflect.Message {
+	mi := &file_dbselect_v1_dbselect_service_proto_msgTypes[90]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+func (x *WriteWithoutWhere) GetStatement() *StatementText {
+	if x != nil {
+		return x.xxx_hidden_Statement
+	}
+	return nil
+}
+
+func (x *WriteWithoutWhere) GetWrite() RowWrite {
+	if x != nil {
+		if protoimpl.X.Present(&(x.XXX_presence[0]), 1) {
+			return x.xxx_hidden_Write
+		}
+	}
+	return RowWrite_ROW_WRITE_UNSPECIFIED
+}
+
+func (x *WriteWithoutWhere) GetTable() string {
+	if x != nil {
+		if x.xxx_hidden_Table != nil {
+			return *x.xxx_hidden_Table
+		}
+		return ""
+	}
+	return ""
+}
+
+func (x *WriteWithoutWhere) GetEveryRow() bool {
+	if x != nil {
+		return x.xxx_hidden_EveryRow
+	}
+	return false
+}
+
+func (x *WriteWithoutWhere) SetStatement(v *StatementText) {
+	x.xxx_hidden_Statement = v
+}
+
+func (x *WriteWithoutWhere) SetWrite(v RowWrite) {
+	x.xxx_hidden_Write = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 4)
+}
+
+func (x *WriteWithoutWhere) SetTable(v string) {
+	x.xxx_hidden_Table = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 4)
+}
+
+func (x *WriteWithoutWhere) SetEveryRow(v bool) {
+	x.xxx_hidden_EveryRow = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 4)
+}
+
+func (x *WriteWithoutWhere) HasStatement() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_Statement != nil
+}
+
+func (x *WriteWithoutWhere) HasWrite() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 1)
+}
+
+func (x *WriteWithoutWhere) HasTable() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 2)
+}
+
+func (x *WriteWithoutWhere) HasEveryRow() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 3)
+}
+
+func (x *WriteWithoutWhere) ClearStatement() {
+	x.xxx_hidden_Statement = nil
+}
+
+func (x *WriteWithoutWhere) ClearWrite() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 1)
+	x.xxx_hidden_Write = RowWrite_ROW_WRITE_UNSPECIFIED
+}
+
+func (x *WriteWithoutWhere) ClearTable() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 2)
+	x.xxx_hidden_Table = nil
+}
+
+func (x *WriteWithoutWhere) ClearEveryRow() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 3)
+	x.xxx_hidden_EveryRow = false
+}
+
+type WriteWithoutWhere_builder struct {
+	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
+
+	// statement is the statement that holds it.
+	Statement *StatementText
+	Write     *RowWrite
+	// table is the table it names, as written; empty where a query stands in its place.
+	Table *string
+	// every_row is one that no join, second table, limit, or partition narrows either.
+	EveryRow *bool
+}
+
+func (b0 WriteWithoutWhere_builder) Build() *WriteWithoutWhere {
+	m0 := &WriteWithoutWhere{}
+	b, x := &b0, m0
+	_, _ = b, x
+	x.xxx_hidden_Statement = b.Statement
+	if b.Write != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 4)
+		x.xxx_hidden_Write = *b.Write
+	}
+	if b.Table != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 4)
+		x.xxx_hidden_Table = b.Table
+	}
+	if b.EveryRow != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 4)
+		x.xxx_hidden_EveryRow = *b.EveryRow
+	}
 	return m0
 }
 
@@ -11524,7 +11756,7 @@ type StatementText struct {
 
 func (x *StatementText) Reset() {
 	*x = StatementText{}
-	mi := &file_dbselect_v1_dbselect_service_proto_msgTypes[90]
+	mi := &file_dbselect_v1_dbselect_service_proto_msgTypes[91]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11536,7 +11768,7 @@ func (x *StatementText) String() string {
 func (*StatementText) ProtoMessage() {}
 
 func (x *StatementText) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_dbselect_service_proto_msgTypes[90]
+	mi := &file_dbselect_v1_dbselect_service_proto_msgTypes[91]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11684,7 +11916,7 @@ type ExportQueryRequest struct {
 
 func (x *ExportQueryRequest) Reset() {
 	*x = ExportQueryRequest{}
-	mi := &file_dbselect_v1_dbselect_service_proto_msgTypes[91]
+	mi := &file_dbselect_v1_dbselect_service_proto_msgTypes[92]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11696,7 +11928,7 @@ func (x *ExportQueryRequest) String() string {
 func (*ExportQueryRequest) ProtoMessage() {}
 
 func (x *ExportQueryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_dbselect_service_proto_msgTypes[91]
+	mi := &file_dbselect_v1_dbselect_service_proto_msgTypes[92]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -12058,7 +12290,7 @@ type ExportQueryResponse struct {
 
 func (x *ExportQueryResponse) Reset() {
 	*x = ExportQueryResponse{}
-	mi := &file_dbselect_v1_dbselect_service_proto_msgTypes[92]
+	mi := &file_dbselect_v1_dbselect_service_proto_msgTypes[93]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12070,7 +12302,7 @@ func (x *ExportQueryResponse) String() string {
 func (*ExportQueryResponse) ProtoMessage() {}
 
 func (x *ExportQueryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_dbselect_service_proto_msgTypes[92]
+	mi := &file_dbselect_v1_dbselect_service_proto_msgTypes[93]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -12197,7 +12429,7 @@ func (b0 ExportQueryResponse_builder) Build() *ExportQueryResponse {
 type case_ExportQueryResponse_Event protoreflect.FieldNumber
 
 func (x case_ExportQueryResponse_Event) String() string {
-	md := file_dbselect_v1_dbselect_service_proto_msgTypes[92].Descriptor()
+	md := file_dbselect_v1_dbselect_service_proto_msgTypes[93].Descriptor()
 	if x == 0 {
 		return "not set"
 	}
@@ -12233,7 +12465,7 @@ type ExportProgress struct {
 
 func (x *ExportProgress) Reset() {
 	*x = ExportProgress{}
-	mi := &file_dbselect_v1_dbselect_service_proto_msgTypes[93]
+	mi := &file_dbselect_v1_dbselect_service_proto_msgTypes[94]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12245,7 +12477,7 @@ func (x *ExportProgress) String() string {
 func (*ExportProgress) ProtoMessage() {}
 
 func (x *ExportProgress) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_dbselect_service_proto_msgTypes[93]
+	mi := &file_dbselect_v1_dbselect_service_proto_msgTypes[94]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -12340,7 +12572,7 @@ type ExportDone struct {
 
 func (x *ExportDone) Reset() {
 	*x = ExportDone{}
-	mi := &file_dbselect_v1_dbselect_service_proto_msgTypes[94]
+	mi := &file_dbselect_v1_dbselect_service_proto_msgTypes[95]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12352,7 +12584,7 @@ func (x *ExportDone) String() string {
 func (*ExportDone) ProtoMessage() {}
 
 func (x *ExportDone) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_dbselect_service_proto_msgTypes[94]
+	mi := &file_dbselect_v1_dbselect_service_proto_msgTypes[95]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -12503,7 +12735,7 @@ type ExecuteQueryResponse struct {
 
 func (x *ExecuteQueryResponse) Reset() {
 	*x = ExecuteQueryResponse{}
-	mi := &file_dbselect_v1_dbselect_service_proto_msgTypes[95]
+	mi := &file_dbselect_v1_dbselect_service_proto_msgTypes[96]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12515,7 +12747,7 @@ func (x *ExecuteQueryResponse) String() string {
 func (*ExecuteQueryResponse) ProtoMessage() {}
 
 func (x *ExecuteQueryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_dbselect_service_proto_msgTypes[95]
+	mi := &file_dbselect_v1_dbselect_service_proto_msgTypes[96]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -12832,7 +13064,7 @@ func (b0 ExecuteQueryResponse_builder) Build() *ExecuteQueryResponse {
 type case_ExecuteQueryResponse_Event protoreflect.FieldNumber
 
 func (x case_ExecuteQueryResponse_Event) String() string {
-	md := file_dbselect_v1_dbselect_service_proto_msgTypes[95].Descriptor()
+	md := file_dbselect_v1_dbselect_service_proto_msgTypes[96].Descriptor()
 	if x == 0 {
 		return "not set"
 	}
@@ -12897,7 +13129,7 @@ type CancelQueryRequest struct {
 
 func (x *CancelQueryRequest) Reset() {
 	*x = CancelQueryRequest{}
-	mi := &file_dbselect_v1_dbselect_service_proto_msgTypes[96]
+	mi := &file_dbselect_v1_dbselect_service_proto_msgTypes[97]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12909,7 +13141,7 @@ func (x *CancelQueryRequest) String() string {
 func (*CancelQueryRequest) ProtoMessage() {}
 
 func (x *CancelQueryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_dbselect_service_proto_msgTypes[96]
+	mi := &file_dbselect_v1_dbselect_service_proto_msgTypes[97]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -13004,7 +13236,7 @@ type CancelQueryResponse struct {
 
 func (x *CancelQueryResponse) Reset() {
 	*x = CancelQueryResponse{}
-	mi := &file_dbselect_v1_dbselect_service_proto_msgTypes[97]
+	mi := &file_dbselect_v1_dbselect_service_proto_msgTypes[98]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -13016,7 +13248,7 @@ func (x *CancelQueryResponse) String() string {
 func (*CancelQueryResponse) ProtoMessage() {}
 
 func (x *CancelQueryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_dbselect_service_proto_msgTypes[97]
+	mi := &file_dbselect_v1_dbselect_service_proto_msgTypes[98]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -13052,7 +13284,7 @@ type Console struct {
 
 func (x *Console) Reset() {
 	*x = Console{}
-	mi := &file_dbselect_v1_dbselect_service_proto_msgTypes[98]
+	mi := &file_dbselect_v1_dbselect_service_proto_msgTypes[99]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -13064,7 +13296,7 @@ func (x *Console) String() string {
 func (*Console) ProtoMessage() {}
 
 func (x *Console) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_dbselect_service_proto_msgTypes[98]
+	mi := &file_dbselect_v1_dbselect_service_proto_msgTypes[99]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -13162,7 +13394,7 @@ type ListConsolesRequest struct {
 
 func (x *ListConsolesRequest) Reset() {
 	*x = ListConsolesRequest{}
-	mi := &file_dbselect_v1_dbselect_service_proto_msgTypes[99]
+	mi := &file_dbselect_v1_dbselect_service_proto_msgTypes[100]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -13174,7 +13406,7 @@ func (x *ListConsolesRequest) String() string {
 func (*ListConsolesRequest) ProtoMessage() {}
 
 func (x *ListConsolesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_dbselect_service_proto_msgTypes[99]
+	mi := &file_dbselect_v1_dbselect_service_proto_msgTypes[100]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -13238,7 +13470,7 @@ type ListConsolesResponse struct {
 
 func (x *ListConsolesResponse) Reset() {
 	*x = ListConsolesResponse{}
-	mi := &file_dbselect_v1_dbselect_service_proto_msgTypes[100]
+	mi := &file_dbselect_v1_dbselect_service_proto_msgTypes[101]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -13250,7 +13482,7 @@ func (x *ListConsolesResponse) String() string {
 func (*ListConsolesResponse) ProtoMessage() {}
 
 func (x *ListConsolesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_dbselect_service_proto_msgTypes[100]
+	mi := &file_dbselect_v1_dbselect_service_proto_msgTypes[101]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -13300,7 +13532,7 @@ type CommitTransactionRequest struct {
 
 func (x *CommitTransactionRequest) Reset() {
 	*x = CommitTransactionRequest{}
-	mi := &file_dbselect_v1_dbselect_service_proto_msgTypes[101]
+	mi := &file_dbselect_v1_dbselect_service_proto_msgTypes[102]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -13312,7 +13544,7 @@ func (x *CommitTransactionRequest) String() string {
 func (*CommitTransactionRequest) ProtoMessage() {}
 
 func (x *CommitTransactionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_dbselect_service_proto_msgTypes[101]
+	mi := &file_dbselect_v1_dbselect_service_proto_msgTypes[102]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -13410,7 +13642,7 @@ type CommitTransactionResponse struct {
 
 func (x *CommitTransactionResponse) Reset() {
 	*x = CommitTransactionResponse{}
-	mi := &file_dbselect_v1_dbselect_service_proto_msgTypes[102]
+	mi := &file_dbselect_v1_dbselect_service_proto_msgTypes[103]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -13422,7 +13654,7 @@ func (x *CommitTransactionResponse) String() string {
 func (*CommitTransactionResponse) ProtoMessage() {}
 
 func (x *CommitTransactionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_dbselect_service_proto_msgTypes[102]
+	mi := &file_dbselect_v1_dbselect_service_proto_msgTypes[103]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -13488,7 +13720,7 @@ type RollbackTransactionRequest struct {
 
 func (x *RollbackTransactionRequest) Reset() {
 	*x = RollbackTransactionRequest{}
-	mi := &file_dbselect_v1_dbselect_service_proto_msgTypes[103]
+	mi := &file_dbselect_v1_dbselect_service_proto_msgTypes[104]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -13500,7 +13732,7 @@ func (x *RollbackTransactionRequest) String() string {
 func (*RollbackTransactionRequest) ProtoMessage() {}
 
 func (x *RollbackTransactionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_dbselect_service_proto_msgTypes[103]
+	mi := &file_dbselect_v1_dbselect_service_proto_msgTypes[104]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -13598,7 +13830,7 @@ type RollbackTransactionResponse struct {
 
 func (x *RollbackTransactionResponse) Reset() {
 	*x = RollbackTransactionResponse{}
-	mi := &file_dbselect_v1_dbselect_service_proto_msgTypes[104]
+	mi := &file_dbselect_v1_dbselect_service_proto_msgTypes[105]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -13610,7 +13842,7 @@ func (x *RollbackTransactionResponse) String() string {
 func (*RollbackTransactionResponse) ProtoMessage() {}
 
 func (x *RollbackTransactionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_dbselect_service_proto_msgTypes[104]
+	mi := &file_dbselect_v1_dbselect_service_proto_msgTypes[105]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -13676,7 +13908,7 @@ type CloseConsoleRequest struct {
 
 func (x *CloseConsoleRequest) Reset() {
 	*x = CloseConsoleRequest{}
-	mi := &file_dbselect_v1_dbselect_service_proto_msgTypes[105]
+	mi := &file_dbselect_v1_dbselect_service_proto_msgTypes[106]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -13688,7 +13920,7 @@ func (x *CloseConsoleRequest) String() string {
 func (*CloseConsoleRequest) ProtoMessage() {}
 
 func (x *CloseConsoleRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_dbselect_service_proto_msgTypes[105]
+	mi := &file_dbselect_v1_dbselect_service_proto_msgTypes[106]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -13783,7 +14015,7 @@ type CloseConsoleResponse struct {
 
 func (x *CloseConsoleResponse) Reset() {
 	*x = CloseConsoleResponse{}
-	mi := &file_dbselect_v1_dbselect_service_proto_msgTypes[106]
+	mi := &file_dbselect_v1_dbselect_service_proto_msgTypes[107]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -13795,7 +14027,7 @@ func (x *CloseConsoleResponse) String() string {
 func (*CloseConsoleResponse) ProtoMessage() {}
 
 func (x *CloseConsoleResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_dbselect_service_proto_msgTypes[106]
+	mi := &file_dbselect_v1_dbselect_service_proto_msgTypes[107]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -13829,7 +14061,7 @@ type ListActivityRequest struct {
 
 func (x *ListActivityRequest) Reset() {
 	*x = ListActivityRequest{}
-	mi := &file_dbselect_v1_dbselect_service_proto_msgTypes[107]
+	mi := &file_dbselect_v1_dbselect_service_proto_msgTypes[108]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -13841,7 +14073,7 @@ func (x *ListActivityRequest) String() string {
 func (*ListActivityRequest) ProtoMessage() {}
 
 func (x *ListActivityRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_dbselect_service_proto_msgTypes[107]
+	mi := &file_dbselect_v1_dbselect_service_proto_msgTypes[108]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -13906,7 +14138,7 @@ type ListActivityResponse struct {
 
 func (x *ListActivityResponse) Reset() {
 	*x = ListActivityResponse{}
-	mi := &file_dbselect_v1_dbselect_service_proto_msgTypes[108]
+	mi := &file_dbselect_v1_dbselect_service_proto_msgTypes[109]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -13918,7 +14150,7 @@ func (x *ListActivityResponse) String() string {
 func (*ListActivityResponse) ProtoMessage() {}
 
 func (x *ListActivityResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_dbselect_service_proto_msgTypes[108]
+	mi := &file_dbselect_v1_dbselect_service_proto_msgTypes[109]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -13994,7 +14226,7 @@ type RunIndexReportRequest struct {
 
 func (x *RunIndexReportRequest) Reset() {
 	*x = RunIndexReportRequest{}
-	mi := &file_dbselect_v1_dbselect_service_proto_msgTypes[109]
+	mi := &file_dbselect_v1_dbselect_service_proto_msgTypes[110]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14006,7 +14238,7 @@ func (x *RunIndexReportRequest) String() string {
 func (*RunIndexReportRequest) ProtoMessage() {}
 
 func (x *RunIndexReportRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_dbselect_service_proto_msgTypes[109]
+	mi := &file_dbselect_v1_dbselect_service_proto_msgTypes[110]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14098,7 +14330,7 @@ type RunIndexReportResponse struct {
 
 func (x *RunIndexReportResponse) Reset() {
 	*x = RunIndexReportResponse{}
-	mi := &file_dbselect_v1_dbselect_service_proto_msgTypes[110]
+	mi := &file_dbselect_v1_dbselect_service_proto_msgTypes[111]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14110,7 +14342,7 @@ func (x *RunIndexReportResponse) String() string {
 func (*RunIndexReportResponse) ProtoMessage() {}
 
 func (x *RunIndexReportResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_dbselect_service_proto_msgTypes[110]
+	mi := &file_dbselect_v1_dbselect_service_proto_msgTypes[111]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14237,7 +14469,7 @@ func (b0 RunIndexReportResponse_builder) Build() *RunIndexReportResponse {
 type case_RunIndexReportResponse_Event protoreflect.FieldNumber
 
 func (x case_RunIndexReportResponse_Event) String() string {
-	md := file_dbselect_v1_dbselect_service_proto_msgTypes[110].Descriptor()
+	md := file_dbselect_v1_dbselect_service_proto_msgTypes[111].Descriptor()
 	if x == 0 {
 		return "not set"
 	}
@@ -14272,7 +14504,7 @@ type MeasureQueriesRequest struct {
 
 func (x *MeasureQueriesRequest) Reset() {
 	*x = MeasureQueriesRequest{}
-	mi := &file_dbselect_v1_dbselect_service_proto_msgTypes[111]
+	mi := &file_dbselect_v1_dbselect_service_proto_msgTypes[112]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14284,7 +14516,7 @@ func (x *MeasureQueriesRequest) String() string {
 func (*MeasureQueriesRequest) ProtoMessage() {}
 
 func (x *MeasureQueriesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_dbselect_service_proto_msgTypes[111]
+	mi := &file_dbselect_v1_dbselect_service_proto_msgTypes[112]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14373,7 +14605,7 @@ type MeasureQueriesResponse struct {
 
 func (x *MeasureQueriesResponse) Reset() {
 	*x = MeasureQueriesResponse{}
-	mi := &file_dbselect_v1_dbselect_service_proto_msgTypes[112]
+	mi := &file_dbselect_v1_dbselect_service_proto_msgTypes[113]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14385,7 +14617,7 @@ func (x *MeasureQueriesResponse) String() string {
 func (*MeasureQueriesResponse) ProtoMessage() {}
 
 func (x *MeasureQueriesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_dbselect_service_proto_msgTypes[112]
+	mi := &file_dbselect_v1_dbselect_service_proto_msgTypes[113]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14448,7 +14680,7 @@ type CancelBackendRequest struct {
 
 func (x *CancelBackendRequest) Reset() {
 	*x = CancelBackendRequest{}
-	mi := &file_dbselect_v1_dbselect_service_proto_msgTypes[113]
+	mi := &file_dbselect_v1_dbselect_service_proto_msgTypes[114]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14460,7 +14692,7 @@ func (x *CancelBackendRequest) String() string {
 func (*CancelBackendRequest) ProtoMessage() {}
 
 func (x *CancelBackendRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_dbselect_service_proto_msgTypes[113]
+	mi := &file_dbselect_v1_dbselect_service_proto_msgTypes[114]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14672,7 +14904,7 @@ type CancelBackendResponse struct {
 
 func (x *CancelBackendResponse) Reset() {
 	*x = CancelBackendResponse{}
-	mi := &file_dbselect_v1_dbselect_service_proto_msgTypes[114]
+	mi := &file_dbselect_v1_dbselect_service_proto_msgTypes[115]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14684,7 +14916,7 @@ func (x *CancelBackendResponse) String() string {
 func (*CancelBackendResponse) ProtoMessage() {}
 
 func (x *CancelBackendResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_dbselect_service_proto_msgTypes[114]
+	mi := &file_dbselect_v1_dbselect_service_proto_msgTypes[115]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -15088,11 +15320,17 @@ const file_dbselect_v1_dbselect_service_proto_rawDesc = "" +
 	"\fplaceholders\x18\x01 \x03(\v2\x18.dbselect.v1.PlaceholderR\fplaceholders\"`\n" +
 	"\vPlaceholder\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12=\n" +
-	"\fmisplacement\x18\x02 \x01(\x0e2\x19.dbselect.v1.MisplacementR\fmisplacement\"R\n" +
+	"\fmisplacement\x18\x02 \x01(\x0e2\x19.dbselect.v1.MisplacementR\fmisplacement\"\x97\x01\n" +
 	"\x14WritesNeedConfirming\x12:\n" +
 	"\n" +
 	"statements\x18\x01 \x03(\v2\x1a.dbselect.v1.StatementTextR\n" +
-	"statements\"q\n" +
+	"statements\x12C\n" +
+	"\rwithout_where\x18\x02 \x03(\v2\x1e.dbselect.v1.WriteWithoutWhereR\fwithoutWhere\"\xad\x01\n" +
+	"\x11WriteWithoutWhere\x128\n" +
+	"\tstatement\x18\x01 \x01(\v2\x1a.dbselect.v1.StatementTextR\tstatement\x12+\n" +
+	"\x05write\x18\x02 \x01(\x0e2\x15.dbselect.v1.RowWriteR\x05write\x12\x14\n" +
+	"\x05table\x18\x03 \x01(\tR\x05table\x12\x1b\n" +
+	"\tevery_row\x18\x04 \x01(\bR\beveryRow\"q\n" +
 	"\rStatementText\x12\x16\n" +
 	"\x06offset\x18\x01 \x01(\rR\x06offset\x12\x16\n" +
 	"\x06length\x18\x02 \x01(\rR\x06length\x12\x10\n" +
@@ -15207,7 +15445,11 @@ const file_dbselect_v1_dbselect_service_proto_rawDesc = "" +
 	"\x18MISPLACEMENT_UNSPECIFIED\x10\x00\x12\x15\n" +
 	"\x11MISPLACEMENT_NAME\x10\x01\x12\x15\n" +
 	"\x11MISPLACEMENT_LIST\x10\x02\x12\x1a\n" +
-	"\x16MISPLACEMENT_STATEMENT\x10\x03*s\n" +
+	"\x16MISPLACEMENT_STATEMENT\x10\x03*Q\n" +
+	"\bRowWrite\x12\x19\n" +
+	"\x15ROW_WRITE_UNSPECIFIED\x10\x00\x12\x14\n" +
+	"\x10ROW_WRITE_UPDATE\x10\x01\x12\x14\n" +
+	"\x10ROW_WRITE_DELETE\x10\x02*s\n" +
 	"\fExportFormat\x12\x1d\n" +
 	"\x19EXPORT_FORMAT_UNSPECIFIED\x10\x00\x12\x15\n" +
 	"\x11EXPORT_FORMAT_CSV\x10\x01\x12\x16\n" +
@@ -15273,410 +15515,415 @@ const file_dbselect_v1_dbselect_service_proto_rawDesc = "" +
 	"\x0eListTnsAliases\x12\".dbselect.v1.ListTnsAliasesRequest\x1a#.dbselect.v1.ListTnsAliasesResponseB\xad\x01\n" +
 	"\x0fcom.dbselect.v1B\x14DbselectServiceProtoZ9github.com/MicahParks/dbselect/gen/dbselect/v1;dbselectv1\xa2\x02\x03DXX\xaa\x02\vDbselect.V1\xca\x02\vDbselect\\V1\xe2\x02\x17Dbselect\\V1\\GPBMetadata\xea\x02\fDbselect::V1b\beditionsp\xe9\a"
 
-var file_dbselect_v1_dbselect_service_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
-var file_dbselect_v1_dbselect_service_proto_msgTypes = make([]protoimpl.MessageInfo, 115)
+var file_dbselect_v1_dbselect_service_proto_enumTypes = make([]protoimpl.EnumInfo, 5)
+var file_dbselect_v1_dbselect_service_proto_msgTypes = make([]protoimpl.MessageInfo, 116)
 var file_dbselect_v1_dbselect_service_proto_goTypes = []any{
 	(StagedKind)(0),                             // 0: dbselect.v1.StagedKind
 	(ExplainMode)(0),                            // 1: dbselect.v1.ExplainMode
 	(Misplacement)(0),                           // 2: dbselect.v1.Misplacement
-	(ExportFormat)(0),                           // 3: dbselect.v1.ExportFormat
-	(*GetSessionRequest)(nil),                   // 4: dbselect.v1.GetSessionRequest
-	(*GetSessionResponse)(nil),                  // 5: dbselect.v1.GetSessionResponse
-	(*ListEnginesRequest)(nil),                  // 6: dbselect.v1.ListEnginesRequest
-	(*ListEnginesResponse)(nil),                 // 7: dbselect.v1.ListEnginesResponse
-	(*ConnectRequest)(nil),                      // 8: dbselect.v1.ConnectRequest
-	(*ConnectResponse)(nil),                     // 9: dbselect.v1.ConnectResponse
-	(*DisconnectRequest)(nil),                   // 10: dbselect.v1.DisconnectRequest
-	(*DisconnectResponse)(nil),                  // 11: dbselect.v1.DisconnectResponse
-	(*ListDatabasesRequest)(nil),                // 12: dbselect.v1.ListDatabasesRequest
-	(*ListDatabasesResponse)(nil),               // 13: dbselect.v1.ListDatabasesResponse
-	(*GetCatalogRequest)(nil),                   // 14: dbselect.v1.GetCatalogRequest
-	(*GetCatalogResponse)(nil),                  // 15: dbselect.v1.GetCatalogResponse
-	(*GetRelationRequest)(nil),                  // 16: dbselect.v1.GetRelationRequest
-	(*GetRelationResponse)(nil),                 // 17: dbselect.v1.GetRelationResponse
-	(*GetRelationDefinitionRequest)(nil),        // 18: dbselect.v1.GetRelationDefinitionRequest
-	(*GetRelationDefinitionResponse)(nil),       // 19: dbselect.v1.GetRelationDefinitionResponse
-	(*GetSchemaDiagramRequest)(nil),             // 20: dbselect.v1.GetSchemaDiagramRequest
-	(*GetSchemaDiagramResponse)(nil),            // 21: dbselect.v1.GetSchemaDiagramResponse
-	(*ExportSchemaDiagramRequest)(nil),          // 22: dbselect.v1.ExportSchemaDiagramRequest
-	(*ExportSchemaDiagramResponse)(nil),         // 23: dbselect.v1.ExportSchemaDiagramResponse
-	(*ExportSchemaDocumentRequest)(nil),         // 24: dbselect.v1.ExportSchemaDocumentRequest
-	(*ExportSchemaDocumentResponse)(nil),        // 25: dbselect.v1.ExportSchemaDocumentResponse
-	(*GetRowsRequest)(nil),                      // 26: dbselect.v1.GetRowsRequest
-	(*GetRowsResponse)(nil),                     // 27: dbselect.v1.GetRowsResponse
-	(*CountRowsRequest)(nil),                    // 28: dbselect.v1.CountRowsRequest
-	(*CountRowsResponse)(nil),                   // 29: dbselect.v1.CountRowsResponse
-	(*ListDistinctValuesRequest)(nil),           // 30: dbselect.v1.ListDistinctValuesRequest
-	(*ListDistinctValuesResponse)(nil),          // 31: dbselect.v1.ListDistinctValuesResponse
-	(*CommitChangesRequest)(nil),                // 32: dbselect.v1.CommitChangesRequest
-	(*RowUndo)(nil),                             // 33: dbselect.v1.RowUndo
-	(*CommitChangesResponse)(nil),               // 34: dbselect.v1.CommitChangesResponse
-	(*CommitUndo)(nil),                          // 35: dbselect.v1.CommitUndo
-	(*LeftRow)(nil),                             // 36: dbselect.v1.LeftRow
-	(*StageUndoRequest)(nil),                    // 37: dbselect.v1.StageUndoRequest
-	(*StageUndoResponse)(nil),                   // 38: dbselect.v1.StageUndoResponse
-	(*StagedRow)(nil),                           // 39: dbselect.v1.StagedRow
-	(*PreviewDeleteRequest)(nil),                // 40: dbselect.v1.PreviewDeleteRequest
-	(*PreviewDeleteResponse)(nil),               // 41: dbselect.v1.PreviewDeleteResponse
-	(*BeginImportRequest)(nil),                  // 42: dbselect.v1.BeginImportRequest
-	(*BeginImportResponse)(nil),                 // 43: dbselect.v1.BeginImportResponse
-	(*ImportRowsRequest)(nil),                   // 44: dbselect.v1.ImportRowsRequest
-	(*ImportRowsResponse)(nil),                  // 45: dbselect.v1.ImportRowsResponse
-	(*CommitImportRequest)(nil),                 // 46: dbselect.v1.CommitImportRequest
-	(*CommitImportResponse)(nil),                // 47: dbselect.v1.CommitImportResponse
-	(*CancelImportRequest)(nil),                 // 48: dbselect.v1.CancelImportRequest
-	(*CancelImportResponse)(nil),                // 49: dbselect.v1.CancelImportResponse
-	(*AlterTableRequest)(nil),                   // 50: dbselect.v1.AlterTableRequest
-	(*AlterTableResponse)(nil),                  // 51: dbselect.v1.AlterTableResponse
-	(*GetSequenceRequest)(nil),                  // 52: dbselect.v1.GetSequenceRequest
-	(*GetSequenceResponse)(nil),                 // 53: dbselect.v1.GetSequenceResponse
-	(*AlterSequenceRequest)(nil),                // 54: dbselect.v1.AlterSequenceRequest
-	(*AlterSequenceResponse)(nil),               // 55: dbselect.v1.AlterSequenceResponse
-	(*CreateTableRequest)(nil),                  // 56: dbselect.v1.CreateTableRequest
-	(*CreateTableResponse)(nil),                 // 57: dbselect.v1.CreateTableResponse
-	(*DropTableRequest)(nil),                    // 58: dbselect.v1.DropTableRequest
-	(*DropTableResponse)(nil),                   // 59: dbselect.v1.DropTableResponse
-	(*CompareSchemasRequest)(nil),               // 60: dbselect.v1.CompareSchemasRequest
-	(*CompareSchemasResponse)(nil),              // 61: dbselect.v1.CompareSchemasResponse
-	(*ApplySchemaChangesRequest)(nil),           // 62: dbselect.v1.ApplySchemaChangesRequest
-	(*ApplySchemaChangesResponse)(nil),          // 63: dbselect.v1.ApplySchemaChangesResponse
-	(*ListDataTablesRequest)(nil),               // 64: dbselect.v1.ListDataTablesRequest
-	(*ListDataTablesResponse)(nil),              // 65: dbselect.v1.ListDataTablesResponse
-	(*CompareDataRequest)(nil),                  // 66: dbselect.v1.CompareDataRequest
-	(*CompareDataResponse)(nil),                 // 67: dbselect.v1.CompareDataResponse
-	(*ListDataDifferencesRequest)(nil),          // 68: dbselect.v1.ListDataDifferencesRequest
-	(*ListDataDifferencesResponse)(nil),         // 69: dbselect.v1.ListDataDifferencesResponse
-	(*SyncDataRequest)(nil),                     // 70: dbselect.v1.SyncDataRequest
-	(*SyncDataResponse)(nil),                    // 71: dbselect.v1.SyncDataResponse
-	(*WriteDataSyncRequest)(nil),                // 72: dbselect.v1.WriteDataSyncRequest
-	(*WriteDataSyncResponse)(nil),               // 73: dbselect.v1.WriteDataSyncResponse
-	(*DeleteDataCompareRequest)(nil),            // 74: dbselect.v1.DeleteDataCompareRequest
-	(*DeleteDataCompareResponse)(nil),           // 75: dbselect.v1.DeleteDataCompareResponse
-	(*ListDatabaseToolsRequest)(nil),            // 76: dbselect.v1.ListDatabaseToolsRequest
-	(*ListDatabaseToolsResponse)(nil),           // 77: dbselect.v1.ListDatabaseToolsResponse
-	(*DumpDatabaseRequest)(nil),                 // 78: dbselect.v1.DumpDatabaseRequest
-	(*DumpDatabaseResponse)(nil),                // 79: dbselect.v1.DumpDatabaseResponse
-	(*RestoreDatabaseRequest)(nil),              // 80: dbselect.v1.RestoreDatabaseRequest
-	(*RestoreDatabaseResponse)(nil),             // 81: dbselect.v1.RestoreDatabaseResponse
-	(*CancelToolRunRequest)(nil),                // 82: dbselect.v1.CancelToolRunRequest
-	(*CancelToolRunResponse)(nil),               // 83: dbselect.v1.CancelToolRunResponse
-	(*GenerateReadOnlyLoginScriptRequest)(nil),  // 84: dbselect.v1.GenerateReadOnlyLoginScriptRequest
-	(*GenerateReadOnlyLoginScriptResponse)(nil), // 85: dbselect.v1.GenerateReadOnlyLoginScriptResponse
-	(*ListTnsAliasesRequest)(nil),               // 86: dbselect.v1.ListTnsAliasesRequest
-	(*ListTnsAliasesResponse)(nil),              // 87: dbselect.v1.ListTnsAliasesResponse
-	(*ExecuteQueryRequest)(nil),                 // 88: dbselect.v1.ExecuteQueryRequest
-	(*ParametersNeeded)(nil),                    // 89: dbselect.v1.ParametersNeeded
-	(*ListPlaceholdersRequest)(nil),             // 90: dbselect.v1.ListPlaceholdersRequest
-	(*ListPlaceholdersResponse)(nil),            // 91: dbselect.v1.ListPlaceholdersResponse
-	(*Placeholder)(nil),                         // 92: dbselect.v1.Placeholder
-	(*WritesNeedConfirming)(nil),                // 93: dbselect.v1.WritesNeedConfirming
-	(*StatementText)(nil),                       // 94: dbselect.v1.StatementText
-	(*ExportQueryRequest)(nil),                  // 95: dbselect.v1.ExportQueryRequest
-	(*ExportQueryResponse)(nil),                 // 96: dbselect.v1.ExportQueryResponse
-	(*ExportProgress)(nil),                      // 97: dbselect.v1.ExportProgress
-	(*ExportDone)(nil),                          // 98: dbselect.v1.ExportDone
-	(*ExecuteQueryResponse)(nil),                // 99: dbselect.v1.ExecuteQueryResponse
-	(*CancelQueryRequest)(nil),                  // 100: dbselect.v1.CancelQueryRequest
-	(*CancelQueryResponse)(nil),                 // 101: dbselect.v1.CancelQueryResponse
-	(*Console)(nil),                             // 102: dbselect.v1.Console
-	(*ListConsolesRequest)(nil),                 // 103: dbselect.v1.ListConsolesRequest
-	(*ListConsolesResponse)(nil),                // 104: dbselect.v1.ListConsolesResponse
-	(*CommitTransactionRequest)(nil),            // 105: dbselect.v1.CommitTransactionRequest
-	(*CommitTransactionResponse)(nil),           // 106: dbselect.v1.CommitTransactionResponse
-	(*RollbackTransactionRequest)(nil),          // 107: dbselect.v1.RollbackTransactionRequest
-	(*RollbackTransactionResponse)(nil),         // 108: dbselect.v1.RollbackTransactionResponse
-	(*CloseConsoleRequest)(nil),                 // 109: dbselect.v1.CloseConsoleRequest
-	(*CloseConsoleResponse)(nil),                // 110: dbselect.v1.CloseConsoleResponse
-	(*ListActivityRequest)(nil),                 // 111: dbselect.v1.ListActivityRequest
-	(*ListActivityResponse)(nil),                // 112: dbselect.v1.ListActivityResponse
-	(*RunIndexReportRequest)(nil),               // 113: dbselect.v1.RunIndexReportRequest
-	(*RunIndexReportResponse)(nil),              // 114: dbselect.v1.RunIndexReportResponse
-	(*MeasureQueriesRequest)(nil),               // 115: dbselect.v1.MeasureQueriesRequest
-	(*MeasureQueriesResponse)(nil),              // 116: dbselect.v1.MeasureQueriesResponse
-	(*CancelBackendRequest)(nil),                // 117: dbselect.v1.CancelBackendRequest
-	(*CancelBackendResponse)(nil),               // 118: dbselect.v1.CancelBackendResponse
-	(*Connection)(nil),                          // 119: dbselect.v1.Connection
-	(*EngineTraits)(nil),                        // 120: dbselect.v1.EngineTraits
-	(*ConnectionFields)(nil),                    // 121: dbselect.v1.ConnectionFields
-	(*CloneSource)(nil),                         // 122: dbselect.v1.CloneSource
-	(*SshTunnel)(nil),                           // 123: dbselect.v1.SshTunnel
-	(Engine)(0),                                 // 124: dbselect.v1.Engine
-	(*Database)(nil),                            // 125: dbselect.v1.Database
-	(*Schema)(nil),                              // 126: dbselect.v1.Schema
-	(*RelationDetails)(nil),                     // 127: dbselect.v1.RelationDetails
-	(*SchemaDiagram)(nil),                       // 128: dbselect.v1.SchemaDiagram
-	(DiagramFormat)(0),                          // 129: dbselect.v1.DiagramFormat
-	(*DbmlReport)(nil),                          // 130: dbselect.v1.DbmlReport
-	(*SchemaDocumentPart)(nil),                  // 131: dbselect.v1.SchemaDocumentPart
-	(SchemaDocumentFormat)(0),                   // 132: dbselect.v1.SchemaDocumentFormat
-	(*SchemaDocumentProgress)(nil),              // 133: dbselect.v1.SchemaDocumentProgress
-	(*SchemaDocumentDone)(nil),                  // 134: dbselect.v1.SchemaDocumentDone
-	(*SortKey)(nil),                             // 135: dbselect.v1.SortKey
-	(*ColumnFilter)(nil),                        // 136: dbselect.v1.ColumnFilter
-	(*ResultSet)(nil),                           // 137: dbselect.v1.ResultSet
-	(*RowCount)(nil),                            // 138: dbselect.v1.RowCount
-	(*DistinctValue)(nil),                       // 139: dbselect.v1.DistinctValue
-	(*RowKey)(nil),                              // 140: dbselect.v1.RowKey
-	(*RowUpdate)(nil),                           // 141: dbselect.v1.RowUpdate
-	(*NewRow)(nil),                              // 142: dbselect.v1.NewRow
-	(*DependentRows)(nil),                       // 143: dbselect.v1.DependentRows
-	(*CellChange)(nil),                          // 144: dbselect.v1.CellChange
-	(*Row)(nil),                                 // 145: dbselect.v1.Row
-	(*TableChange)(nil),                         // 146: dbselect.v1.TableChange
-	(*SequenceDetails)(nil),                     // 147: dbselect.v1.SequenceDetails
-	(*SequenceChange)(nil),                      // 148: dbselect.v1.SequenceChange
-	(*TableSpec)(nil),                           // 149: dbselect.v1.TableSpec
-	(*SchemaRef)(nil),                           // 150: dbselect.v1.SchemaRef
-	(*DbmlFile)(nil),                            // 151: dbselect.v1.DbmlFile
-	(*SchemaDifference)(nil),                    // 152: dbselect.v1.SchemaDifference
-	(*SchemaFileReport)(nil),                    // 153: dbselect.v1.SchemaFileReport
-	(*SchemaChange)(nil),                        // 154: dbselect.v1.SchemaChange
-	(*DataTableSpec)(nil),                       // 155: dbselect.v1.DataTableSpec
-	(*DataTable)(nil),                           // 156: dbselect.v1.DataTable
-	(*DataCompareStarted)(nil),                  // 157: dbselect.v1.DataCompareStarted
-	(*DataCompareProgress)(nil),                 // 158: dbselect.v1.DataCompareProgress
-	(*DataTableResult)(nil),                     // 159: dbselect.v1.DataTableResult
-	(*DataCompareDone)(nil),                     // 160: dbselect.v1.DataCompareDone
-	(DataDifferenceKind)(0),                     // 161: dbselect.v1.DataDifferenceKind
-	(*DataDifference)(nil),                      // 162: dbselect.v1.DataDifference
-	(*DataTableSelection)(nil),                  // 163: dbselect.v1.DataTableSelection
-	(*DataCascade)(nil),                         // 164: dbselect.v1.DataCascade
-	(*DataSyncProgress)(nil),                    // 165: dbselect.v1.DataSyncProgress
-	(*DataSyncDone)(nil),                        // 166: dbselect.v1.DataSyncDone
-	(*DataScript)(nil),                          // 167: dbselect.v1.DataScript
-	(*DatabaseTool)(nil),                        // 168: dbselect.v1.DatabaseTool
-	(*TableName)(nil),                           // 169: dbselect.v1.TableName
-	(DumpContent)(0),                            // 170: dbselect.v1.DumpContent
-	(*ToolRunEvent)(nil),                        // 171: dbselect.v1.ToolRunEvent
-	(*TnsAlias)(nil),                            // 172: dbselect.v1.TnsAlias
-	(*QueryParameter)(nil),                      // 173: dbselect.v1.QueryParameter
-	(*StatementStarted)(nil),                    // 174: dbselect.v1.StatementStarted
-	(*ResultColumns)(nil),                       // 175: dbselect.v1.ResultColumns
-	(*RowBatch)(nil),                            // 176: dbselect.v1.RowBatch
-	(*StatementDone)(nil),                       // 177: dbselect.v1.StatementDone
-	(*StatementFailed)(nil),                     // 178: dbselect.v1.StatementFailed
-	(*QueryDone)(nil),                           // 179: dbselect.v1.QueryDone
-	(*ResultDone)(nil),                          // 180: dbselect.v1.ResultDone
-	(TransactionState)(0),                       // 181: dbselect.v1.TransactionState
-	(*BackendActivity)(nil),                     // 182: dbselect.v1.BackendActivity
-	(*timestamppb.Timestamp)(nil),               // 183: google.protobuf.Timestamp
-	(*IndexReportProgress)(nil),                 // 184: dbselect.v1.IndexReportProgress
-	(*IndexReport)(nil),                         // 185: dbselect.v1.IndexReport
-	(*durationpb.Duration)(nil),                 // 186: google.protobuf.Duration
-	(*QueryStatistics)(nil),                     // 187: dbselect.v1.QueryStatistics
+	(RowWrite)(0),                               // 3: dbselect.v1.RowWrite
+	(ExportFormat)(0),                           // 4: dbselect.v1.ExportFormat
+	(*GetSessionRequest)(nil),                   // 5: dbselect.v1.GetSessionRequest
+	(*GetSessionResponse)(nil),                  // 6: dbselect.v1.GetSessionResponse
+	(*ListEnginesRequest)(nil),                  // 7: dbselect.v1.ListEnginesRequest
+	(*ListEnginesResponse)(nil),                 // 8: dbselect.v1.ListEnginesResponse
+	(*ConnectRequest)(nil),                      // 9: dbselect.v1.ConnectRequest
+	(*ConnectResponse)(nil),                     // 10: dbselect.v1.ConnectResponse
+	(*DisconnectRequest)(nil),                   // 11: dbselect.v1.DisconnectRequest
+	(*DisconnectResponse)(nil),                  // 12: dbselect.v1.DisconnectResponse
+	(*ListDatabasesRequest)(nil),                // 13: dbselect.v1.ListDatabasesRequest
+	(*ListDatabasesResponse)(nil),               // 14: dbselect.v1.ListDatabasesResponse
+	(*GetCatalogRequest)(nil),                   // 15: dbselect.v1.GetCatalogRequest
+	(*GetCatalogResponse)(nil),                  // 16: dbselect.v1.GetCatalogResponse
+	(*GetRelationRequest)(nil),                  // 17: dbselect.v1.GetRelationRequest
+	(*GetRelationResponse)(nil),                 // 18: dbselect.v1.GetRelationResponse
+	(*GetRelationDefinitionRequest)(nil),        // 19: dbselect.v1.GetRelationDefinitionRequest
+	(*GetRelationDefinitionResponse)(nil),       // 20: dbselect.v1.GetRelationDefinitionResponse
+	(*GetSchemaDiagramRequest)(nil),             // 21: dbselect.v1.GetSchemaDiagramRequest
+	(*GetSchemaDiagramResponse)(nil),            // 22: dbselect.v1.GetSchemaDiagramResponse
+	(*ExportSchemaDiagramRequest)(nil),          // 23: dbselect.v1.ExportSchemaDiagramRequest
+	(*ExportSchemaDiagramResponse)(nil),         // 24: dbselect.v1.ExportSchemaDiagramResponse
+	(*ExportSchemaDocumentRequest)(nil),         // 25: dbselect.v1.ExportSchemaDocumentRequest
+	(*ExportSchemaDocumentResponse)(nil),        // 26: dbselect.v1.ExportSchemaDocumentResponse
+	(*GetRowsRequest)(nil),                      // 27: dbselect.v1.GetRowsRequest
+	(*GetRowsResponse)(nil),                     // 28: dbselect.v1.GetRowsResponse
+	(*CountRowsRequest)(nil),                    // 29: dbselect.v1.CountRowsRequest
+	(*CountRowsResponse)(nil),                   // 30: dbselect.v1.CountRowsResponse
+	(*ListDistinctValuesRequest)(nil),           // 31: dbselect.v1.ListDistinctValuesRequest
+	(*ListDistinctValuesResponse)(nil),          // 32: dbselect.v1.ListDistinctValuesResponse
+	(*CommitChangesRequest)(nil),                // 33: dbselect.v1.CommitChangesRequest
+	(*RowUndo)(nil),                             // 34: dbselect.v1.RowUndo
+	(*CommitChangesResponse)(nil),               // 35: dbselect.v1.CommitChangesResponse
+	(*CommitUndo)(nil),                          // 36: dbselect.v1.CommitUndo
+	(*LeftRow)(nil),                             // 37: dbselect.v1.LeftRow
+	(*StageUndoRequest)(nil),                    // 38: dbselect.v1.StageUndoRequest
+	(*StageUndoResponse)(nil),                   // 39: dbselect.v1.StageUndoResponse
+	(*StagedRow)(nil),                           // 40: dbselect.v1.StagedRow
+	(*PreviewDeleteRequest)(nil),                // 41: dbselect.v1.PreviewDeleteRequest
+	(*PreviewDeleteResponse)(nil),               // 42: dbselect.v1.PreviewDeleteResponse
+	(*BeginImportRequest)(nil),                  // 43: dbselect.v1.BeginImportRequest
+	(*BeginImportResponse)(nil),                 // 44: dbselect.v1.BeginImportResponse
+	(*ImportRowsRequest)(nil),                   // 45: dbselect.v1.ImportRowsRequest
+	(*ImportRowsResponse)(nil),                  // 46: dbselect.v1.ImportRowsResponse
+	(*CommitImportRequest)(nil),                 // 47: dbselect.v1.CommitImportRequest
+	(*CommitImportResponse)(nil),                // 48: dbselect.v1.CommitImportResponse
+	(*CancelImportRequest)(nil),                 // 49: dbselect.v1.CancelImportRequest
+	(*CancelImportResponse)(nil),                // 50: dbselect.v1.CancelImportResponse
+	(*AlterTableRequest)(nil),                   // 51: dbselect.v1.AlterTableRequest
+	(*AlterTableResponse)(nil),                  // 52: dbselect.v1.AlterTableResponse
+	(*GetSequenceRequest)(nil),                  // 53: dbselect.v1.GetSequenceRequest
+	(*GetSequenceResponse)(nil),                 // 54: dbselect.v1.GetSequenceResponse
+	(*AlterSequenceRequest)(nil),                // 55: dbselect.v1.AlterSequenceRequest
+	(*AlterSequenceResponse)(nil),               // 56: dbselect.v1.AlterSequenceResponse
+	(*CreateTableRequest)(nil),                  // 57: dbselect.v1.CreateTableRequest
+	(*CreateTableResponse)(nil),                 // 58: dbselect.v1.CreateTableResponse
+	(*DropTableRequest)(nil),                    // 59: dbselect.v1.DropTableRequest
+	(*DropTableResponse)(nil),                   // 60: dbselect.v1.DropTableResponse
+	(*CompareSchemasRequest)(nil),               // 61: dbselect.v1.CompareSchemasRequest
+	(*CompareSchemasResponse)(nil),              // 62: dbselect.v1.CompareSchemasResponse
+	(*ApplySchemaChangesRequest)(nil),           // 63: dbselect.v1.ApplySchemaChangesRequest
+	(*ApplySchemaChangesResponse)(nil),          // 64: dbselect.v1.ApplySchemaChangesResponse
+	(*ListDataTablesRequest)(nil),               // 65: dbselect.v1.ListDataTablesRequest
+	(*ListDataTablesResponse)(nil),              // 66: dbselect.v1.ListDataTablesResponse
+	(*CompareDataRequest)(nil),                  // 67: dbselect.v1.CompareDataRequest
+	(*CompareDataResponse)(nil),                 // 68: dbselect.v1.CompareDataResponse
+	(*ListDataDifferencesRequest)(nil),          // 69: dbselect.v1.ListDataDifferencesRequest
+	(*ListDataDifferencesResponse)(nil),         // 70: dbselect.v1.ListDataDifferencesResponse
+	(*SyncDataRequest)(nil),                     // 71: dbselect.v1.SyncDataRequest
+	(*SyncDataResponse)(nil),                    // 72: dbselect.v1.SyncDataResponse
+	(*WriteDataSyncRequest)(nil),                // 73: dbselect.v1.WriteDataSyncRequest
+	(*WriteDataSyncResponse)(nil),               // 74: dbselect.v1.WriteDataSyncResponse
+	(*DeleteDataCompareRequest)(nil),            // 75: dbselect.v1.DeleteDataCompareRequest
+	(*DeleteDataCompareResponse)(nil),           // 76: dbselect.v1.DeleteDataCompareResponse
+	(*ListDatabaseToolsRequest)(nil),            // 77: dbselect.v1.ListDatabaseToolsRequest
+	(*ListDatabaseToolsResponse)(nil),           // 78: dbselect.v1.ListDatabaseToolsResponse
+	(*DumpDatabaseRequest)(nil),                 // 79: dbselect.v1.DumpDatabaseRequest
+	(*DumpDatabaseResponse)(nil),                // 80: dbselect.v1.DumpDatabaseResponse
+	(*RestoreDatabaseRequest)(nil),              // 81: dbselect.v1.RestoreDatabaseRequest
+	(*RestoreDatabaseResponse)(nil),             // 82: dbselect.v1.RestoreDatabaseResponse
+	(*CancelToolRunRequest)(nil),                // 83: dbselect.v1.CancelToolRunRequest
+	(*CancelToolRunResponse)(nil),               // 84: dbselect.v1.CancelToolRunResponse
+	(*GenerateReadOnlyLoginScriptRequest)(nil),  // 85: dbselect.v1.GenerateReadOnlyLoginScriptRequest
+	(*GenerateReadOnlyLoginScriptResponse)(nil), // 86: dbselect.v1.GenerateReadOnlyLoginScriptResponse
+	(*ListTnsAliasesRequest)(nil),               // 87: dbselect.v1.ListTnsAliasesRequest
+	(*ListTnsAliasesResponse)(nil),              // 88: dbselect.v1.ListTnsAliasesResponse
+	(*ExecuteQueryRequest)(nil),                 // 89: dbselect.v1.ExecuteQueryRequest
+	(*ParametersNeeded)(nil),                    // 90: dbselect.v1.ParametersNeeded
+	(*ListPlaceholdersRequest)(nil),             // 91: dbselect.v1.ListPlaceholdersRequest
+	(*ListPlaceholdersResponse)(nil),            // 92: dbselect.v1.ListPlaceholdersResponse
+	(*Placeholder)(nil),                         // 93: dbselect.v1.Placeholder
+	(*WritesNeedConfirming)(nil),                // 94: dbselect.v1.WritesNeedConfirming
+	(*WriteWithoutWhere)(nil),                   // 95: dbselect.v1.WriteWithoutWhere
+	(*StatementText)(nil),                       // 96: dbselect.v1.StatementText
+	(*ExportQueryRequest)(nil),                  // 97: dbselect.v1.ExportQueryRequest
+	(*ExportQueryResponse)(nil),                 // 98: dbselect.v1.ExportQueryResponse
+	(*ExportProgress)(nil),                      // 99: dbselect.v1.ExportProgress
+	(*ExportDone)(nil),                          // 100: dbselect.v1.ExportDone
+	(*ExecuteQueryResponse)(nil),                // 101: dbselect.v1.ExecuteQueryResponse
+	(*CancelQueryRequest)(nil),                  // 102: dbselect.v1.CancelQueryRequest
+	(*CancelQueryResponse)(nil),                 // 103: dbselect.v1.CancelQueryResponse
+	(*Console)(nil),                             // 104: dbselect.v1.Console
+	(*ListConsolesRequest)(nil),                 // 105: dbselect.v1.ListConsolesRequest
+	(*ListConsolesResponse)(nil),                // 106: dbselect.v1.ListConsolesResponse
+	(*CommitTransactionRequest)(nil),            // 107: dbselect.v1.CommitTransactionRequest
+	(*CommitTransactionResponse)(nil),           // 108: dbselect.v1.CommitTransactionResponse
+	(*RollbackTransactionRequest)(nil),          // 109: dbselect.v1.RollbackTransactionRequest
+	(*RollbackTransactionResponse)(nil),         // 110: dbselect.v1.RollbackTransactionResponse
+	(*CloseConsoleRequest)(nil),                 // 111: dbselect.v1.CloseConsoleRequest
+	(*CloseConsoleResponse)(nil),                // 112: dbselect.v1.CloseConsoleResponse
+	(*ListActivityRequest)(nil),                 // 113: dbselect.v1.ListActivityRequest
+	(*ListActivityResponse)(nil),                // 114: dbselect.v1.ListActivityResponse
+	(*RunIndexReportRequest)(nil),               // 115: dbselect.v1.RunIndexReportRequest
+	(*RunIndexReportResponse)(nil),              // 116: dbselect.v1.RunIndexReportResponse
+	(*MeasureQueriesRequest)(nil),               // 117: dbselect.v1.MeasureQueriesRequest
+	(*MeasureQueriesResponse)(nil),              // 118: dbselect.v1.MeasureQueriesResponse
+	(*CancelBackendRequest)(nil),                // 119: dbselect.v1.CancelBackendRequest
+	(*CancelBackendResponse)(nil),               // 120: dbselect.v1.CancelBackendResponse
+	(*Connection)(nil),                          // 121: dbselect.v1.Connection
+	(*EngineTraits)(nil),                        // 122: dbselect.v1.EngineTraits
+	(*ConnectionFields)(nil),                    // 123: dbselect.v1.ConnectionFields
+	(*CloneSource)(nil),                         // 124: dbselect.v1.CloneSource
+	(*SshTunnel)(nil),                           // 125: dbselect.v1.SshTunnel
+	(Engine)(0),                                 // 126: dbselect.v1.Engine
+	(*Database)(nil),                            // 127: dbselect.v1.Database
+	(*Schema)(nil),                              // 128: dbselect.v1.Schema
+	(*RelationDetails)(nil),                     // 129: dbselect.v1.RelationDetails
+	(*SchemaDiagram)(nil),                       // 130: dbselect.v1.SchemaDiagram
+	(DiagramFormat)(0),                          // 131: dbselect.v1.DiagramFormat
+	(*DbmlReport)(nil),                          // 132: dbselect.v1.DbmlReport
+	(*SchemaDocumentPart)(nil),                  // 133: dbselect.v1.SchemaDocumentPart
+	(SchemaDocumentFormat)(0),                   // 134: dbselect.v1.SchemaDocumentFormat
+	(*SchemaDocumentProgress)(nil),              // 135: dbselect.v1.SchemaDocumentProgress
+	(*SchemaDocumentDone)(nil),                  // 136: dbselect.v1.SchemaDocumentDone
+	(*SortKey)(nil),                             // 137: dbselect.v1.SortKey
+	(*ColumnFilter)(nil),                        // 138: dbselect.v1.ColumnFilter
+	(*ResultSet)(nil),                           // 139: dbselect.v1.ResultSet
+	(*RowCount)(nil),                            // 140: dbselect.v1.RowCount
+	(*DistinctValue)(nil),                       // 141: dbselect.v1.DistinctValue
+	(*RowKey)(nil),                              // 142: dbselect.v1.RowKey
+	(*RowUpdate)(nil),                           // 143: dbselect.v1.RowUpdate
+	(*NewRow)(nil),                              // 144: dbselect.v1.NewRow
+	(*DependentRows)(nil),                       // 145: dbselect.v1.DependentRows
+	(*CellChange)(nil),                          // 146: dbselect.v1.CellChange
+	(*Row)(nil),                                 // 147: dbselect.v1.Row
+	(*TableChange)(nil),                         // 148: dbselect.v1.TableChange
+	(*SequenceDetails)(nil),                     // 149: dbselect.v1.SequenceDetails
+	(*SequenceChange)(nil),                      // 150: dbselect.v1.SequenceChange
+	(*TableSpec)(nil),                           // 151: dbselect.v1.TableSpec
+	(*SchemaRef)(nil),                           // 152: dbselect.v1.SchemaRef
+	(*DbmlFile)(nil),                            // 153: dbselect.v1.DbmlFile
+	(*SchemaDifference)(nil),                    // 154: dbselect.v1.SchemaDifference
+	(*SchemaFileReport)(nil),                    // 155: dbselect.v1.SchemaFileReport
+	(*SchemaChange)(nil),                        // 156: dbselect.v1.SchemaChange
+	(*DataTableSpec)(nil),                       // 157: dbselect.v1.DataTableSpec
+	(*DataTable)(nil),                           // 158: dbselect.v1.DataTable
+	(*DataCompareStarted)(nil),                  // 159: dbselect.v1.DataCompareStarted
+	(*DataCompareProgress)(nil),                 // 160: dbselect.v1.DataCompareProgress
+	(*DataTableResult)(nil),                     // 161: dbselect.v1.DataTableResult
+	(*DataCompareDone)(nil),                     // 162: dbselect.v1.DataCompareDone
+	(DataDifferenceKind)(0),                     // 163: dbselect.v1.DataDifferenceKind
+	(*DataDifference)(nil),                      // 164: dbselect.v1.DataDifference
+	(*DataTableSelection)(nil),                  // 165: dbselect.v1.DataTableSelection
+	(*DataCascade)(nil),                         // 166: dbselect.v1.DataCascade
+	(*DataSyncProgress)(nil),                    // 167: dbselect.v1.DataSyncProgress
+	(*DataSyncDone)(nil),                        // 168: dbselect.v1.DataSyncDone
+	(*DataScript)(nil),                          // 169: dbselect.v1.DataScript
+	(*DatabaseTool)(nil),                        // 170: dbselect.v1.DatabaseTool
+	(*TableName)(nil),                           // 171: dbselect.v1.TableName
+	(DumpContent)(0),                            // 172: dbselect.v1.DumpContent
+	(*ToolRunEvent)(nil),                        // 173: dbselect.v1.ToolRunEvent
+	(*TnsAlias)(nil),                            // 174: dbselect.v1.TnsAlias
+	(*QueryParameter)(nil),                      // 175: dbselect.v1.QueryParameter
+	(*StatementStarted)(nil),                    // 176: dbselect.v1.StatementStarted
+	(*ResultColumns)(nil),                       // 177: dbselect.v1.ResultColumns
+	(*RowBatch)(nil),                            // 178: dbselect.v1.RowBatch
+	(*StatementDone)(nil),                       // 179: dbselect.v1.StatementDone
+	(*StatementFailed)(nil),                     // 180: dbselect.v1.StatementFailed
+	(*QueryDone)(nil),                           // 181: dbselect.v1.QueryDone
+	(*ResultDone)(nil),                          // 182: dbselect.v1.ResultDone
+	(TransactionState)(0),                       // 183: dbselect.v1.TransactionState
+	(*BackendActivity)(nil),                     // 184: dbselect.v1.BackendActivity
+	(*timestamppb.Timestamp)(nil),               // 185: google.protobuf.Timestamp
+	(*IndexReportProgress)(nil),                 // 186: dbselect.v1.IndexReportProgress
+	(*IndexReport)(nil),                         // 187: dbselect.v1.IndexReport
+	(*durationpb.Duration)(nil),                 // 188: google.protobuf.Duration
+	(*QueryStatistics)(nil),                     // 189: dbselect.v1.QueryStatistics
 }
 var file_dbselect_v1_dbselect_service_proto_depIdxs = []int32{
-	119, // 0: dbselect.v1.GetSessionResponse.connections:type_name -> dbselect.v1.Connection
-	120, // 1: dbselect.v1.ListEnginesResponse.engines:type_name -> dbselect.v1.EngineTraits
-	121, // 2: dbselect.v1.ConnectRequest.fields:type_name -> dbselect.v1.ConnectionFields
-	122, // 3: dbselect.v1.ConnectRequest.clone:type_name -> dbselect.v1.CloneSource
-	123, // 4: dbselect.v1.ConnectRequest.ssh:type_name -> dbselect.v1.SshTunnel
-	124, // 5: dbselect.v1.ConnectRequest.engine:type_name -> dbselect.v1.Engine
-	119, // 6: dbselect.v1.ConnectResponse.connection:type_name -> dbselect.v1.Connection
-	125, // 7: dbselect.v1.ListDatabasesResponse.databases:type_name -> dbselect.v1.Database
-	126, // 8: dbselect.v1.GetCatalogResponse.schemas:type_name -> dbselect.v1.Schema
-	127, // 9: dbselect.v1.GetRelationResponse.relation:type_name -> dbselect.v1.RelationDetails
-	128, // 10: dbselect.v1.GetSchemaDiagramResponse.diagram:type_name -> dbselect.v1.SchemaDiagram
-	129, // 11: dbselect.v1.ExportSchemaDiagramRequest.format:type_name -> dbselect.v1.DiagramFormat
-	130, // 12: dbselect.v1.ExportSchemaDiagramResponse.dbml:type_name -> dbselect.v1.DbmlReport
-	131, // 13: dbselect.v1.ExportSchemaDocumentRequest.schemas:type_name -> dbselect.v1.SchemaDocumentPart
-	132, // 14: dbselect.v1.ExportSchemaDocumentRequest.format:type_name -> dbselect.v1.SchemaDocumentFormat
-	133, // 15: dbselect.v1.ExportSchemaDocumentResponse.progress:type_name -> dbselect.v1.SchemaDocumentProgress
-	134, // 16: dbselect.v1.ExportSchemaDocumentResponse.done:type_name -> dbselect.v1.SchemaDocumentDone
-	135, // 17: dbselect.v1.GetRowsRequest.sort:type_name -> dbselect.v1.SortKey
-	136, // 18: dbselect.v1.GetRowsRequest.filters:type_name -> dbselect.v1.ColumnFilter
-	137, // 19: dbselect.v1.GetRowsResponse.result:type_name -> dbselect.v1.ResultSet
-	138, // 20: dbselect.v1.GetRowsResponse.total:type_name -> dbselect.v1.RowCount
-	136, // 21: dbselect.v1.CountRowsRequest.filters:type_name -> dbselect.v1.ColumnFilter
-	139, // 22: dbselect.v1.ListDistinctValuesResponse.values:type_name -> dbselect.v1.DistinctValue
-	140, // 23: dbselect.v1.CommitChangesRequest.deletes:type_name -> dbselect.v1.RowKey
-	141, // 24: dbselect.v1.CommitChangesRequest.updates:type_name -> dbselect.v1.RowUpdate
-	142, // 25: dbselect.v1.CommitChangesRequest.inserts:type_name -> dbselect.v1.NewRow
-	33,  // 26: dbselect.v1.CommitChangesRequest.undoes:type_name -> dbselect.v1.RowUndo
-	143, // 27: dbselect.v1.CommitChangesResponse.dependents:type_name -> dbselect.v1.DependentRows
-	35,  // 28: dbselect.v1.CommitChangesResponse.undo:type_name -> dbselect.v1.CommitUndo
-	36,  // 29: dbselect.v1.CommitUndo.missing:type_name -> dbselect.v1.LeftRow
-	39,  // 30: dbselect.v1.StageUndoResponse.rows:type_name -> dbselect.v1.StagedRow
-	36,  // 31: dbselect.v1.StageUndoResponse.left:type_name -> dbselect.v1.LeftRow
+	121, // 0: dbselect.v1.GetSessionResponse.connections:type_name -> dbselect.v1.Connection
+	122, // 1: dbselect.v1.ListEnginesResponse.engines:type_name -> dbselect.v1.EngineTraits
+	123, // 2: dbselect.v1.ConnectRequest.fields:type_name -> dbselect.v1.ConnectionFields
+	124, // 3: dbselect.v1.ConnectRequest.clone:type_name -> dbselect.v1.CloneSource
+	125, // 4: dbselect.v1.ConnectRequest.ssh:type_name -> dbselect.v1.SshTunnel
+	126, // 5: dbselect.v1.ConnectRequest.engine:type_name -> dbselect.v1.Engine
+	121, // 6: dbselect.v1.ConnectResponse.connection:type_name -> dbselect.v1.Connection
+	127, // 7: dbselect.v1.ListDatabasesResponse.databases:type_name -> dbselect.v1.Database
+	128, // 8: dbselect.v1.GetCatalogResponse.schemas:type_name -> dbselect.v1.Schema
+	129, // 9: dbselect.v1.GetRelationResponse.relation:type_name -> dbselect.v1.RelationDetails
+	130, // 10: dbselect.v1.GetSchemaDiagramResponse.diagram:type_name -> dbselect.v1.SchemaDiagram
+	131, // 11: dbselect.v1.ExportSchemaDiagramRequest.format:type_name -> dbselect.v1.DiagramFormat
+	132, // 12: dbselect.v1.ExportSchemaDiagramResponse.dbml:type_name -> dbselect.v1.DbmlReport
+	133, // 13: dbselect.v1.ExportSchemaDocumentRequest.schemas:type_name -> dbselect.v1.SchemaDocumentPart
+	134, // 14: dbselect.v1.ExportSchemaDocumentRequest.format:type_name -> dbselect.v1.SchemaDocumentFormat
+	135, // 15: dbselect.v1.ExportSchemaDocumentResponse.progress:type_name -> dbselect.v1.SchemaDocumentProgress
+	136, // 16: dbselect.v1.ExportSchemaDocumentResponse.done:type_name -> dbselect.v1.SchemaDocumentDone
+	137, // 17: dbselect.v1.GetRowsRequest.sort:type_name -> dbselect.v1.SortKey
+	138, // 18: dbselect.v1.GetRowsRequest.filters:type_name -> dbselect.v1.ColumnFilter
+	139, // 19: dbselect.v1.GetRowsResponse.result:type_name -> dbselect.v1.ResultSet
+	140, // 20: dbselect.v1.GetRowsResponse.total:type_name -> dbselect.v1.RowCount
+	138, // 21: dbselect.v1.CountRowsRequest.filters:type_name -> dbselect.v1.ColumnFilter
+	141, // 22: dbselect.v1.ListDistinctValuesResponse.values:type_name -> dbselect.v1.DistinctValue
+	142, // 23: dbselect.v1.CommitChangesRequest.deletes:type_name -> dbselect.v1.RowKey
+	143, // 24: dbselect.v1.CommitChangesRequest.updates:type_name -> dbselect.v1.RowUpdate
+	144, // 25: dbselect.v1.CommitChangesRequest.inserts:type_name -> dbselect.v1.NewRow
+	34,  // 26: dbselect.v1.CommitChangesRequest.undoes:type_name -> dbselect.v1.RowUndo
+	145, // 27: dbselect.v1.CommitChangesResponse.dependents:type_name -> dbselect.v1.DependentRows
+	36,  // 28: dbselect.v1.CommitChangesResponse.undo:type_name -> dbselect.v1.CommitUndo
+	37,  // 29: dbselect.v1.CommitUndo.missing:type_name -> dbselect.v1.LeftRow
+	40,  // 30: dbselect.v1.StageUndoResponse.rows:type_name -> dbselect.v1.StagedRow
+	37,  // 31: dbselect.v1.StageUndoResponse.left:type_name -> dbselect.v1.LeftRow
 	0,   // 32: dbselect.v1.StagedRow.kind:type_name -> dbselect.v1.StagedKind
-	140, // 33: dbselect.v1.StagedRow.key:type_name -> dbselect.v1.RowKey
-	144, // 34: dbselect.v1.StagedRow.values:type_name -> dbselect.v1.CellChange
-	140, // 35: dbselect.v1.PreviewDeleteRequest.keys:type_name -> dbselect.v1.RowKey
-	143, // 36: dbselect.v1.PreviewDeleteResponse.dependents:type_name -> dbselect.v1.DependentRows
-	145, // 37: dbselect.v1.ImportRowsRequest.rows:type_name -> dbselect.v1.Row
-	146, // 38: dbselect.v1.AlterTableRequest.changes:type_name -> dbselect.v1.TableChange
-	147, // 39: dbselect.v1.GetSequenceResponse.sequence:type_name -> dbselect.v1.SequenceDetails
-	148, // 40: dbselect.v1.AlterSequenceRequest.change:type_name -> dbselect.v1.SequenceChange
-	149, // 41: dbselect.v1.CreateTableRequest.table:type_name -> dbselect.v1.TableSpec
-	150, // 42: dbselect.v1.CompareSchemasRequest.live:type_name -> dbselect.v1.SchemaRef
-	151, // 43: dbselect.v1.CompareSchemasRequest.dbml:type_name -> dbselect.v1.DbmlFile
-	150, // 44: dbselect.v1.CompareSchemasRequest.target:type_name -> dbselect.v1.SchemaRef
-	152, // 45: dbselect.v1.CompareSchemasResponse.differences:type_name -> dbselect.v1.SchemaDifference
-	153, // 46: dbselect.v1.CompareSchemasResponse.file:type_name -> dbselect.v1.SchemaFileReport
-	150, // 47: dbselect.v1.ApplySchemaChangesRequest.target:type_name -> dbselect.v1.SchemaRef
-	154, // 48: dbselect.v1.ApplySchemaChangesRequest.changes:type_name -> dbselect.v1.SchemaChange
-	150, // 49: dbselect.v1.ListDataTablesRequest.source:type_name -> dbselect.v1.SchemaRef
-	150, // 50: dbselect.v1.ListDataTablesRequest.target:type_name -> dbselect.v1.SchemaRef
-	155, // 51: dbselect.v1.ListDataTablesRequest.specs:type_name -> dbselect.v1.DataTableSpec
-	156, // 52: dbselect.v1.ListDataTablesResponse.tables:type_name -> dbselect.v1.DataTable
-	150, // 53: dbselect.v1.CompareDataRequest.source:type_name -> dbselect.v1.SchemaRef
-	150, // 54: dbselect.v1.CompareDataRequest.target:type_name -> dbselect.v1.SchemaRef
-	155, // 55: dbselect.v1.CompareDataRequest.specs:type_name -> dbselect.v1.DataTableSpec
-	157, // 56: dbselect.v1.CompareDataResponse.started:type_name -> dbselect.v1.DataCompareStarted
-	158, // 57: dbselect.v1.CompareDataResponse.progress:type_name -> dbselect.v1.DataCompareProgress
-	159, // 58: dbselect.v1.CompareDataResponse.result:type_name -> dbselect.v1.DataTableResult
-	160, // 59: dbselect.v1.CompareDataResponse.done:type_name -> dbselect.v1.DataCompareDone
-	161, // 60: dbselect.v1.ListDataDifferencesRequest.kind:type_name -> dbselect.v1.DataDifferenceKind
-	162, // 61: dbselect.v1.ListDataDifferencesResponse.differences:type_name -> dbselect.v1.DataDifference
-	163, // 62: dbselect.v1.SyncDataRequest.tables:type_name -> dbselect.v1.DataTableSelection
-	164, // 63: dbselect.v1.SyncDataRequest.agreed_cascades:type_name -> dbselect.v1.DataCascade
-	165, // 64: dbselect.v1.SyncDataResponse.progress:type_name -> dbselect.v1.DataSyncProgress
-	166, // 65: dbselect.v1.SyncDataResponse.done:type_name -> dbselect.v1.DataSyncDone
-	163, // 66: dbselect.v1.WriteDataSyncRequest.tables:type_name -> dbselect.v1.DataTableSelection
-	165, // 67: dbselect.v1.WriteDataSyncResponse.progress:type_name -> dbselect.v1.DataSyncProgress
-	167, // 68: dbselect.v1.WriteDataSyncResponse.done:type_name -> dbselect.v1.DataScript
-	168, // 69: dbselect.v1.ListDatabaseToolsResponse.tools:type_name -> dbselect.v1.DatabaseTool
-	169, // 70: dbselect.v1.DumpDatabaseRequest.tables:type_name -> dbselect.v1.TableName
-	170, // 71: dbselect.v1.DumpDatabaseRequest.content:type_name -> dbselect.v1.DumpContent
-	171, // 72: dbselect.v1.DumpDatabaseResponse.event:type_name -> dbselect.v1.ToolRunEvent
-	171, // 73: dbselect.v1.RestoreDatabaseResponse.event:type_name -> dbselect.v1.ToolRunEvent
-	172, // 74: dbselect.v1.ListTnsAliasesResponse.aliases:type_name -> dbselect.v1.TnsAlias
+	142, // 33: dbselect.v1.StagedRow.key:type_name -> dbselect.v1.RowKey
+	146, // 34: dbselect.v1.StagedRow.values:type_name -> dbselect.v1.CellChange
+	142, // 35: dbselect.v1.PreviewDeleteRequest.keys:type_name -> dbselect.v1.RowKey
+	145, // 36: dbselect.v1.PreviewDeleteResponse.dependents:type_name -> dbselect.v1.DependentRows
+	147, // 37: dbselect.v1.ImportRowsRequest.rows:type_name -> dbselect.v1.Row
+	148, // 38: dbselect.v1.AlterTableRequest.changes:type_name -> dbselect.v1.TableChange
+	149, // 39: dbselect.v1.GetSequenceResponse.sequence:type_name -> dbselect.v1.SequenceDetails
+	150, // 40: dbselect.v1.AlterSequenceRequest.change:type_name -> dbselect.v1.SequenceChange
+	151, // 41: dbselect.v1.CreateTableRequest.table:type_name -> dbselect.v1.TableSpec
+	152, // 42: dbselect.v1.CompareSchemasRequest.live:type_name -> dbselect.v1.SchemaRef
+	153, // 43: dbselect.v1.CompareSchemasRequest.dbml:type_name -> dbselect.v1.DbmlFile
+	152, // 44: dbselect.v1.CompareSchemasRequest.target:type_name -> dbselect.v1.SchemaRef
+	154, // 45: dbselect.v1.CompareSchemasResponse.differences:type_name -> dbselect.v1.SchemaDifference
+	155, // 46: dbselect.v1.CompareSchemasResponse.file:type_name -> dbselect.v1.SchemaFileReport
+	152, // 47: dbselect.v1.ApplySchemaChangesRequest.target:type_name -> dbselect.v1.SchemaRef
+	156, // 48: dbselect.v1.ApplySchemaChangesRequest.changes:type_name -> dbselect.v1.SchemaChange
+	152, // 49: dbselect.v1.ListDataTablesRequest.source:type_name -> dbselect.v1.SchemaRef
+	152, // 50: dbselect.v1.ListDataTablesRequest.target:type_name -> dbselect.v1.SchemaRef
+	157, // 51: dbselect.v1.ListDataTablesRequest.specs:type_name -> dbselect.v1.DataTableSpec
+	158, // 52: dbselect.v1.ListDataTablesResponse.tables:type_name -> dbselect.v1.DataTable
+	152, // 53: dbselect.v1.CompareDataRequest.source:type_name -> dbselect.v1.SchemaRef
+	152, // 54: dbselect.v1.CompareDataRequest.target:type_name -> dbselect.v1.SchemaRef
+	157, // 55: dbselect.v1.CompareDataRequest.specs:type_name -> dbselect.v1.DataTableSpec
+	159, // 56: dbselect.v1.CompareDataResponse.started:type_name -> dbselect.v1.DataCompareStarted
+	160, // 57: dbselect.v1.CompareDataResponse.progress:type_name -> dbselect.v1.DataCompareProgress
+	161, // 58: dbselect.v1.CompareDataResponse.result:type_name -> dbselect.v1.DataTableResult
+	162, // 59: dbselect.v1.CompareDataResponse.done:type_name -> dbselect.v1.DataCompareDone
+	163, // 60: dbselect.v1.ListDataDifferencesRequest.kind:type_name -> dbselect.v1.DataDifferenceKind
+	164, // 61: dbselect.v1.ListDataDifferencesResponse.differences:type_name -> dbselect.v1.DataDifference
+	165, // 62: dbselect.v1.SyncDataRequest.tables:type_name -> dbselect.v1.DataTableSelection
+	166, // 63: dbselect.v1.SyncDataRequest.agreed_cascades:type_name -> dbselect.v1.DataCascade
+	167, // 64: dbselect.v1.SyncDataResponse.progress:type_name -> dbselect.v1.DataSyncProgress
+	168, // 65: dbselect.v1.SyncDataResponse.done:type_name -> dbselect.v1.DataSyncDone
+	165, // 66: dbselect.v1.WriteDataSyncRequest.tables:type_name -> dbselect.v1.DataTableSelection
+	167, // 67: dbselect.v1.WriteDataSyncResponse.progress:type_name -> dbselect.v1.DataSyncProgress
+	169, // 68: dbselect.v1.WriteDataSyncResponse.done:type_name -> dbselect.v1.DataScript
+	170, // 69: dbselect.v1.ListDatabaseToolsResponse.tools:type_name -> dbselect.v1.DatabaseTool
+	171, // 70: dbselect.v1.DumpDatabaseRequest.tables:type_name -> dbselect.v1.TableName
+	172, // 71: dbselect.v1.DumpDatabaseRequest.content:type_name -> dbselect.v1.DumpContent
+	173, // 72: dbselect.v1.DumpDatabaseResponse.event:type_name -> dbselect.v1.ToolRunEvent
+	173, // 73: dbselect.v1.RestoreDatabaseResponse.event:type_name -> dbselect.v1.ToolRunEvent
+	174, // 74: dbselect.v1.ListTnsAliasesResponse.aliases:type_name -> dbselect.v1.TnsAlias
 	1,   // 75: dbselect.v1.ExecuteQueryRequest.explain:type_name -> dbselect.v1.ExplainMode
-	173, // 76: dbselect.v1.ExecuteQueryRequest.parameters:type_name -> dbselect.v1.QueryParameter
-	92,  // 77: dbselect.v1.ListPlaceholdersResponse.placeholders:type_name -> dbselect.v1.Placeholder
+	175, // 76: dbselect.v1.ExecuteQueryRequest.parameters:type_name -> dbselect.v1.QueryParameter
+	93,  // 77: dbselect.v1.ListPlaceholdersResponse.placeholders:type_name -> dbselect.v1.Placeholder
 	2,   // 78: dbselect.v1.Placeholder.misplacement:type_name -> dbselect.v1.Misplacement
-	94,  // 79: dbselect.v1.WritesNeedConfirming.statements:type_name -> dbselect.v1.StatementText
-	3,   // 80: dbselect.v1.ExportQueryRequest.format:type_name -> dbselect.v1.ExportFormat
-	173, // 81: dbselect.v1.ExportQueryRequest.parameters:type_name -> dbselect.v1.QueryParameter
-	97,  // 82: dbselect.v1.ExportQueryResponse.progress:type_name -> dbselect.v1.ExportProgress
-	98,  // 83: dbselect.v1.ExportQueryResponse.done:type_name -> dbselect.v1.ExportDone
-	174, // 84: dbselect.v1.ExecuteQueryResponse.started:type_name -> dbselect.v1.StatementStarted
-	175, // 85: dbselect.v1.ExecuteQueryResponse.columns:type_name -> dbselect.v1.ResultColumns
-	176, // 86: dbselect.v1.ExecuteQueryResponse.rows:type_name -> dbselect.v1.RowBatch
-	177, // 87: dbselect.v1.ExecuteQueryResponse.done:type_name -> dbselect.v1.StatementDone
-	178, // 88: dbselect.v1.ExecuteQueryResponse.failed:type_name -> dbselect.v1.StatementFailed
-	179, // 89: dbselect.v1.ExecuteQueryResponse.finished:type_name -> dbselect.v1.QueryDone
-	180, // 90: dbselect.v1.ExecuteQueryResponse.result_done:type_name -> dbselect.v1.ResultDone
-	181, // 91: dbselect.v1.Console.transaction:type_name -> dbselect.v1.TransactionState
-	102, // 92: dbselect.v1.ListConsolesResponse.consoles:type_name -> dbselect.v1.Console
-	181, // 93: dbselect.v1.CommitTransactionResponse.transaction:type_name -> dbselect.v1.TransactionState
-	181, // 94: dbselect.v1.RollbackTransactionResponse.transaction:type_name -> dbselect.v1.TransactionState
-	182, // 95: dbselect.v1.ListActivityResponse.backends:type_name -> dbselect.v1.BackendActivity
-	183, // 96: dbselect.v1.ListActivityResponse.read_time:type_name -> google.protobuf.Timestamp
-	184, // 97: dbselect.v1.RunIndexReportResponse.progress:type_name -> dbselect.v1.IndexReportProgress
-	185, // 98: dbselect.v1.RunIndexReportResponse.report:type_name -> dbselect.v1.IndexReport
-	186, // 99: dbselect.v1.MeasureQueriesRequest.interval:type_name -> google.protobuf.Duration
-	187, // 100: dbselect.v1.MeasureQueriesResponse.queries:type_name -> dbselect.v1.QueryStatistics
-	183, // 101: dbselect.v1.CancelBackendRequest.state_change_time:type_name -> google.protobuf.Timestamp
-	4,   // 102: dbselect.v1.DbSelectService.GetSession:input_type -> dbselect.v1.GetSessionRequest
-	6,   // 103: dbselect.v1.DbSelectService.ListEngines:input_type -> dbselect.v1.ListEnginesRequest
-	8,   // 104: dbselect.v1.DbSelectService.Connect:input_type -> dbselect.v1.ConnectRequest
-	10,  // 105: dbselect.v1.DbSelectService.Disconnect:input_type -> dbselect.v1.DisconnectRequest
-	12,  // 106: dbselect.v1.DbSelectService.ListDatabases:input_type -> dbselect.v1.ListDatabasesRequest
-	14,  // 107: dbselect.v1.DbSelectService.GetCatalog:input_type -> dbselect.v1.GetCatalogRequest
-	16,  // 108: dbselect.v1.DbSelectService.GetRelation:input_type -> dbselect.v1.GetRelationRequest
-	18,  // 109: dbselect.v1.DbSelectService.GetRelationDefinition:input_type -> dbselect.v1.GetRelationDefinitionRequest
-	20,  // 110: dbselect.v1.DbSelectService.GetSchemaDiagram:input_type -> dbselect.v1.GetSchemaDiagramRequest
-	22,  // 111: dbselect.v1.DbSelectService.ExportSchemaDiagram:input_type -> dbselect.v1.ExportSchemaDiagramRequest
-	24,  // 112: dbselect.v1.DbSelectService.ExportSchemaDocument:input_type -> dbselect.v1.ExportSchemaDocumentRequest
-	26,  // 113: dbselect.v1.DbSelectService.GetRows:input_type -> dbselect.v1.GetRowsRequest
-	28,  // 114: dbselect.v1.DbSelectService.CountRows:input_type -> dbselect.v1.CountRowsRequest
-	30,  // 115: dbselect.v1.DbSelectService.ListDistinctValues:input_type -> dbselect.v1.ListDistinctValuesRequest
-	32,  // 116: dbselect.v1.DbSelectService.CommitChanges:input_type -> dbselect.v1.CommitChangesRequest
-	37,  // 117: dbselect.v1.DbSelectService.StageUndo:input_type -> dbselect.v1.StageUndoRequest
-	40,  // 118: dbselect.v1.DbSelectService.PreviewDelete:input_type -> dbselect.v1.PreviewDeleteRequest
-	42,  // 119: dbselect.v1.DbSelectService.BeginImport:input_type -> dbselect.v1.BeginImportRequest
-	44,  // 120: dbselect.v1.DbSelectService.ImportRows:input_type -> dbselect.v1.ImportRowsRequest
-	46,  // 121: dbselect.v1.DbSelectService.CommitImport:input_type -> dbselect.v1.CommitImportRequest
-	48,  // 122: dbselect.v1.DbSelectService.CancelImport:input_type -> dbselect.v1.CancelImportRequest
-	50,  // 123: dbselect.v1.DbSelectService.AlterTable:input_type -> dbselect.v1.AlterTableRequest
-	56,  // 124: dbselect.v1.DbSelectService.CreateTable:input_type -> dbselect.v1.CreateTableRequest
-	58,  // 125: dbselect.v1.DbSelectService.DropTable:input_type -> dbselect.v1.DropTableRequest
-	52,  // 126: dbselect.v1.DbSelectService.GetSequence:input_type -> dbselect.v1.GetSequenceRequest
-	54,  // 127: dbselect.v1.DbSelectService.AlterSequence:input_type -> dbselect.v1.AlterSequenceRequest
-	60,  // 128: dbselect.v1.DbSelectService.CompareSchemas:input_type -> dbselect.v1.CompareSchemasRequest
-	62,  // 129: dbselect.v1.DbSelectService.ApplySchemaChanges:input_type -> dbselect.v1.ApplySchemaChangesRequest
-	64,  // 130: dbselect.v1.DbSelectService.ListDataTables:input_type -> dbselect.v1.ListDataTablesRequest
-	66,  // 131: dbselect.v1.DbSelectService.CompareData:input_type -> dbselect.v1.CompareDataRequest
-	68,  // 132: dbselect.v1.DbSelectService.ListDataDifferences:input_type -> dbselect.v1.ListDataDifferencesRequest
-	70,  // 133: dbselect.v1.DbSelectService.SyncData:input_type -> dbselect.v1.SyncDataRequest
-	72,  // 134: dbselect.v1.DbSelectService.WriteDataSync:input_type -> dbselect.v1.WriteDataSyncRequest
-	74,  // 135: dbselect.v1.DbSelectService.DeleteDataCompare:input_type -> dbselect.v1.DeleteDataCompareRequest
-	76,  // 136: dbselect.v1.DbSelectService.ListDatabaseTools:input_type -> dbselect.v1.ListDatabaseToolsRequest
-	78,  // 137: dbselect.v1.DbSelectService.DumpDatabase:input_type -> dbselect.v1.DumpDatabaseRequest
-	80,  // 138: dbselect.v1.DbSelectService.RestoreDatabase:input_type -> dbselect.v1.RestoreDatabaseRequest
-	82,  // 139: dbselect.v1.DbSelectService.CancelToolRun:input_type -> dbselect.v1.CancelToolRunRequest
-	88,  // 140: dbselect.v1.DbSelectService.ExecuteQuery:input_type -> dbselect.v1.ExecuteQueryRequest
-	90,  // 141: dbselect.v1.DbSelectService.ListPlaceholders:input_type -> dbselect.v1.ListPlaceholdersRequest
-	95,  // 142: dbselect.v1.DbSelectService.ExportQuery:input_type -> dbselect.v1.ExportQueryRequest
-	100, // 143: dbselect.v1.DbSelectService.CancelQuery:input_type -> dbselect.v1.CancelQueryRequest
-	103, // 144: dbselect.v1.DbSelectService.ListConsoles:input_type -> dbselect.v1.ListConsolesRequest
-	105, // 145: dbselect.v1.DbSelectService.CommitTransaction:input_type -> dbselect.v1.CommitTransactionRequest
-	107, // 146: dbselect.v1.DbSelectService.RollbackTransaction:input_type -> dbselect.v1.RollbackTransactionRequest
-	109, // 147: dbselect.v1.DbSelectService.CloseConsole:input_type -> dbselect.v1.CloseConsoleRequest
-	111, // 148: dbselect.v1.DbSelectService.ListActivity:input_type -> dbselect.v1.ListActivityRequest
-	117, // 149: dbselect.v1.DbSelectService.CancelBackend:input_type -> dbselect.v1.CancelBackendRequest
-	113, // 150: dbselect.v1.DbSelectService.RunIndexReport:input_type -> dbselect.v1.RunIndexReportRequest
-	115, // 151: dbselect.v1.DbSelectService.MeasureQueries:input_type -> dbselect.v1.MeasureQueriesRequest
-	84,  // 152: dbselect.v1.DbSelectService.GenerateReadOnlyLoginScript:input_type -> dbselect.v1.GenerateReadOnlyLoginScriptRequest
-	86,  // 153: dbselect.v1.DbSelectService.ListTnsAliases:input_type -> dbselect.v1.ListTnsAliasesRequest
-	5,   // 154: dbselect.v1.DbSelectService.GetSession:output_type -> dbselect.v1.GetSessionResponse
-	7,   // 155: dbselect.v1.DbSelectService.ListEngines:output_type -> dbselect.v1.ListEnginesResponse
-	9,   // 156: dbselect.v1.DbSelectService.Connect:output_type -> dbselect.v1.ConnectResponse
-	11,  // 157: dbselect.v1.DbSelectService.Disconnect:output_type -> dbselect.v1.DisconnectResponse
-	13,  // 158: dbselect.v1.DbSelectService.ListDatabases:output_type -> dbselect.v1.ListDatabasesResponse
-	15,  // 159: dbselect.v1.DbSelectService.GetCatalog:output_type -> dbselect.v1.GetCatalogResponse
-	17,  // 160: dbselect.v1.DbSelectService.GetRelation:output_type -> dbselect.v1.GetRelationResponse
-	19,  // 161: dbselect.v1.DbSelectService.GetRelationDefinition:output_type -> dbselect.v1.GetRelationDefinitionResponse
-	21,  // 162: dbselect.v1.DbSelectService.GetSchemaDiagram:output_type -> dbselect.v1.GetSchemaDiagramResponse
-	23,  // 163: dbselect.v1.DbSelectService.ExportSchemaDiagram:output_type -> dbselect.v1.ExportSchemaDiagramResponse
-	25,  // 164: dbselect.v1.DbSelectService.ExportSchemaDocument:output_type -> dbselect.v1.ExportSchemaDocumentResponse
-	27,  // 165: dbselect.v1.DbSelectService.GetRows:output_type -> dbselect.v1.GetRowsResponse
-	29,  // 166: dbselect.v1.DbSelectService.CountRows:output_type -> dbselect.v1.CountRowsResponse
-	31,  // 167: dbselect.v1.DbSelectService.ListDistinctValues:output_type -> dbselect.v1.ListDistinctValuesResponse
-	34,  // 168: dbselect.v1.DbSelectService.CommitChanges:output_type -> dbselect.v1.CommitChangesResponse
-	38,  // 169: dbselect.v1.DbSelectService.StageUndo:output_type -> dbselect.v1.StageUndoResponse
-	41,  // 170: dbselect.v1.DbSelectService.PreviewDelete:output_type -> dbselect.v1.PreviewDeleteResponse
-	43,  // 171: dbselect.v1.DbSelectService.BeginImport:output_type -> dbselect.v1.BeginImportResponse
-	45,  // 172: dbselect.v1.DbSelectService.ImportRows:output_type -> dbselect.v1.ImportRowsResponse
-	47,  // 173: dbselect.v1.DbSelectService.CommitImport:output_type -> dbselect.v1.CommitImportResponse
-	49,  // 174: dbselect.v1.DbSelectService.CancelImport:output_type -> dbselect.v1.CancelImportResponse
-	51,  // 175: dbselect.v1.DbSelectService.AlterTable:output_type -> dbselect.v1.AlterTableResponse
-	57,  // 176: dbselect.v1.DbSelectService.CreateTable:output_type -> dbselect.v1.CreateTableResponse
-	59,  // 177: dbselect.v1.DbSelectService.DropTable:output_type -> dbselect.v1.DropTableResponse
-	53,  // 178: dbselect.v1.DbSelectService.GetSequence:output_type -> dbselect.v1.GetSequenceResponse
-	55,  // 179: dbselect.v1.DbSelectService.AlterSequence:output_type -> dbselect.v1.AlterSequenceResponse
-	61,  // 180: dbselect.v1.DbSelectService.CompareSchemas:output_type -> dbselect.v1.CompareSchemasResponse
-	63,  // 181: dbselect.v1.DbSelectService.ApplySchemaChanges:output_type -> dbselect.v1.ApplySchemaChangesResponse
-	65,  // 182: dbselect.v1.DbSelectService.ListDataTables:output_type -> dbselect.v1.ListDataTablesResponse
-	67,  // 183: dbselect.v1.DbSelectService.CompareData:output_type -> dbselect.v1.CompareDataResponse
-	69,  // 184: dbselect.v1.DbSelectService.ListDataDifferences:output_type -> dbselect.v1.ListDataDifferencesResponse
-	71,  // 185: dbselect.v1.DbSelectService.SyncData:output_type -> dbselect.v1.SyncDataResponse
-	73,  // 186: dbselect.v1.DbSelectService.WriteDataSync:output_type -> dbselect.v1.WriteDataSyncResponse
-	75,  // 187: dbselect.v1.DbSelectService.DeleteDataCompare:output_type -> dbselect.v1.DeleteDataCompareResponse
-	77,  // 188: dbselect.v1.DbSelectService.ListDatabaseTools:output_type -> dbselect.v1.ListDatabaseToolsResponse
-	79,  // 189: dbselect.v1.DbSelectService.DumpDatabase:output_type -> dbselect.v1.DumpDatabaseResponse
-	81,  // 190: dbselect.v1.DbSelectService.RestoreDatabase:output_type -> dbselect.v1.RestoreDatabaseResponse
-	83,  // 191: dbselect.v1.DbSelectService.CancelToolRun:output_type -> dbselect.v1.CancelToolRunResponse
-	99,  // 192: dbselect.v1.DbSelectService.ExecuteQuery:output_type -> dbselect.v1.ExecuteQueryResponse
-	91,  // 193: dbselect.v1.DbSelectService.ListPlaceholders:output_type -> dbselect.v1.ListPlaceholdersResponse
-	96,  // 194: dbselect.v1.DbSelectService.ExportQuery:output_type -> dbselect.v1.ExportQueryResponse
-	101, // 195: dbselect.v1.DbSelectService.CancelQuery:output_type -> dbselect.v1.CancelQueryResponse
-	104, // 196: dbselect.v1.DbSelectService.ListConsoles:output_type -> dbselect.v1.ListConsolesResponse
-	106, // 197: dbselect.v1.DbSelectService.CommitTransaction:output_type -> dbselect.v1.CommitTransactionResponse
-	108, // 198: dbselect.v1.DbSelectService.RollbackTransaction:output_type -> dbselect.v1.RollbackTransactionResponse
-	110, // 199: dbselect.v1.DbSelectService.CloseConsole:output_type -> dbselect.v1.CloseConsoleResponse
-	112, // 200: dbselect.v1.DbSelectService.ListActivity:output_type -> dbselect.v1.ListActivityResponse
-	118, // 201: dbselect.v1.DbSelectService.CancelBackend:output_type -> dbselect.v1.CancelBackendResponse
-	114, // 202: dbselect.v1.DbSelectService.RunIndexReport:output_type -> dbselect.v1.RunIndexReportResponse
-	116, // 203: dbselect.v1.DbSelectService.MeasureQueries:output_type -> dbselect.v1.MeasureQueriesResponse
-	85,  // 204: dbselect.v1.DbSelectService.GenerateReadOnlyLoginScript:output_type -> dbselect.v1.GenerateReadOnlyLoginScriptResponse
-	87,  // 205: dbselect.v1.DbSelectService.ListTnsAliases:output_type -> dbselect.v1.ListTnsAliasesResponse
-	154, // [154:206] is the sub-list for method output_type
-	102, // [102:154] is the sub-list for method input_type
-	102, // [102:102] is the sub-list for extension type_name
-	102, // [102:102] is the sub-list for extension extendee
-	0,   // [0:102] is the sub-list for field type_name
+	96,  // 79: dbselect.v1.WritesNeedConfirming.statements:type_name -> dbselect.v1.StatementText
+	95,  // 80: dbselect.v1.WritesNeedConfirming.without_where:type_name -> dbselect.v1.WriteWithoutWhere
+	96,  // 81: dbselect.v1.WriteWithoutWhere.statement:type_name -> dbselect.v1.StatementText
+	3,   // 82: dbselect.v1.WriteWithoutWhere.write:type_name -> dbselect.v1.RowWrite
+	4,   // 83: dbselect.v1.ExportQueryRequest.format:type_name -> dbselect.v1.ExportFormat
+	175, // 84: dbselect.v1.ExportQueryRequest.parameters:type_name -> dbselect.v1.QueryParameter
+	99,  // 85: dbselect.v1.ExportQueryResponse.progress:type_name -> dbselect.v1.ExportProgress
+	100, // 86: dbselect.v1.ExportQueryResponse.done:type_name -> dbselect.v1.ExportDone
+	176, // 87: dbselect.v1.ExecuteQueryResponse.started:type_name -> dbselect.v1.StatementStarted
+	177, // 88: dbselect.v1.ExecuteQueryResponse.columns:type_name -> dbselect.v1.ResultColumns
+	178, // 89: dbselect.v1.ExecuteQueryResponse.rows:type_name -> dbselect.v1.RowBatch
+	179, // 90: dbselect.v1.ExecuteQueryResponse.done:type_name -> dbselect.v1.StatementDone
+	180, // 91: dbselect.v1.ExecuteQueryResponse.failed:type_name -> dbselect.v1.StatementFailed
+	181, // 92: dbselect.v1.ExecuteQueryResponse.finished:type_name -> dbselect.v1.QueryDone
+	182, // 93: dbselect.v1.ExecuteQueryResponse.result_done:type_name -> dbselect.v1.ResultDone
+	183, // 94: dbselect.v1.Console.transaction:type_name -> dbselect.v1.TransactionState
+	104, // 95: dbselect.v1.ListConsolesResponse.consoles:type_name -> dbselect.v1.Console
+	183, // 96: dbselect.v1.CommitTransactionResponse.transaction:type_name -> dbselect.v1.TransactionState
+	183, // 97: dbselect.v1.RollbackTransactionResponse.transaction:type_name -> dbselect.v1.TransactionState
+	184, // 98: dbselect.v1.ListActivityResponse.backends:type_name -> dbselect.v1.BackendActivity
+	185, // 99: dbselect.v1.ListActivityResponse.read_time:type_name -> google.protobuf.Timestamp
+	186, // 100: dbselect.v1.RunIndexReportResponse.progress:type_name -> dbselect.v1.IndexReportProgress
+	187, // 101: dbselect.v1.RunIndexReportResponse.report:type_name -> dbselect.v1.IndexReport
+	188, // 102: dbselect.v1.MeasureQueriesRequest.interval:type_name -> google.protobuf.Duration
+	189, // 103: dbselect.v1.MeasureQueriesResponse.queries:type_name -> dbselect.v1.QueryStatistics
+	185, // 104: dbselect.v1.CancelBackendRequest.state_change_time:type_name -> google.protobuf.Timestamp
+	5,   // 105: dbselect.v1.DbSelectService.GetSession:input_type -> dbselect.v1.GetSessionRequest
+	7,   // 106: dbselect.v1.DbSelectService.ListEngines:input_type -> dbselect.v1.ListEnginesRequest
+	9,   // 107: dbselect.v1.DbSelectService.Connect:input_type -> dbselect.v1.ConnectRequest
+	11,  // 108: dbselect.v1.DbSelectService.Disconnect:input_type -> dbselect.v1.DisconnectRequest
+	13,  // 109: dbselect.v1.DbSelectService.ListDatabases:input_type -> dbselect.v1.ListDatabasesRequest
+	15,  // 110: dbselect.v1.DbSelectService.GetCatalog:input_type -> dbselect.v1.GetCatalogRequest
+	17,  // 111: dbselect.v1.DbSelectService.GetRelation:input_type -> dbselect.v1.GetRelationRequest
+	19,  // 112: dbselect.v1.DbSelectService.GetRelationDefinition:input_type -> dbselect.v1.GetRelationDefinitionRequest
+	21,  // 113: dbselect.v1.DbSelectService.GetSchemaDiagram:input_type -> dbselect.v1.GetSchemaDiagramRequest
+	23,  // 114: dbselect.v1.DbSelectService.ExportSchemaDiagram:input_type -> dbselect.v1.ExportSchemaDiagramRequest
+	25,  // 115: dbselect.v1.DbSelectService.ExportSchemaDocument:input_type -> dbselect.v1.ExportSchemaDocumentRequest
+	27,  // 116: dbselect.v1.DbSelectService.GetRows:input_type -> dbselect.v1.GetRowsRequest
+	29,  // 117: dbselect.v1.DbSelectService.CountRows:input_type -> dbselect.v1.CountRowsRequest
+	31,  // 118: dbselect.v1.DbSelectService.ListDistinctValues:input_type -> dbselect.v1.ListDistinctValuesRequest
+	33,  // 119: dbselect.v1.DbSelectService.CommitChanges:input_type -> dbselect.v1.CommitChangesRequest
+	38,  // 120: dbselect.v1.DbSelectService.StageUndo:input_type -> dbselect.v1.StageUndoRequest
+	41,  // 121: dbselect.v1.DbSelectService.PreviewDelete:input_type -> dbselect.v1.PreviewDeleteRequest
+	43,  // 122: dbselect.v1.DbSelectService.BeginImport:input_type -> dbselect.v1.BeginImportRequest
+	45,  // 123: dbselect.v1.DbSelectService.ImportRows:input_type -> dbselect.v1.ImportRowsRequest
+	47,  // 124: dbselect.v1.DbSelectService.CommitImport:input_type -> dbselect.v1.CommitImportRequest
+	49,  // 125: dbselect.v1.DbSelectService.CancelImport:input_type -> dbselect.v1.CancelImportRequest
+	51,  // 126: dbselect.v1.DbSelectService.AlterTable:input_type -> dbselect.v1.AlterTableRequest
+	57,  // 127: dbselect.v1.DbSelectService.CreateTable:input_type -> dbselect.v1.CreateTableRequest
+	59,  // 128: dbselect.v1.DbSelectService.DropTable:input_type -> dbselect.v1.DropTableRequest
+	53,  // 129: dbselect.v1.DbSelectService.GetSequence:input_type -> dbselect.v1.GetSequenceRequest
+	55,  // 130: dbselect.v1.DbSelectService.AlterSequence:input_type -> dbselect.v1.AlterSequenceRequest
+	61,  // 131: dbselect.v1.DbSelectService.CompareSchemas:input_type -> dbselect.v1.CompareSchemasRequest
+	63,  // 132: dbselect.v1.DbSelectService.ApplySchemaChanges:input_type -> dbselect.v1.ApplySchemaChangesRequest
+	65,  // 133: dbselect.v1.DbSelectService.ListDataTables:input_type -> dbselect.v1.ListDataTablesRequest
+	67,  // 134: dbselect.v1.DbSelectService.CompareData:input_type -> dbselect.v1.CompareDataRequest
+	69,  // 135: dbselect.v1.DbSelectService.ListDataDifferences:input_type -> dbselect.v1.ListDataDifferencesRequest
+	71,  // 136: dbselect.v1.DbSelectService.SyncData:input_type -> dbselect.v1.SyncDataRequest
+	73,  // 137: dbselect.v1.DbSelectService.WriteDataSync:input_type -> dbselect.v1.WriteDataSyncRequest
+	75,  // 138: dbselect.v1.DbSelectService.DeleteDataCompare:input_type -> dbselect.v1.DeleteDataCompareRequest
+	77,  // 139: dbselect.v1.DbSelectService.ListDatabaseTools:input_type -> dbselect.v1.ListDatabaseToolsRequest
+	79,  // 140: dbselect.v1.DbSelectService.DumpDatabase:input_type -> dbselect.v1.DumpDatabaseRequest
+	81,  // 141: dbselect.v1.DbSelectService.RestoreDatabase:input_type -> dbselect.v1.RestoreDatabaseRequest
+	83,  // 142: dbselect.v1.DbSelectService.CancelToolRun:input_type -> dbselect.v1.CancelToolRunRequest
+	89,  // 143: dbselect.v1.DbSelectService.ExecuteQuery:input_type -> dbselect.v1.ExecuteQueryRequest
+	91,  // 144: dbselect.v1.DbSelectService.ListPlaceholders:input_type -> dbselect.v1.ListPlaceholdersRequest
+	97,  // 145: dbselect.v1.DbSelectService.ExportQuery:input_type -> dbselect.v1.ExportQueryRequest
+	102, // 146: dbselect.v1.DbSelectService.CancelQuery:input_type -> dbselect.v1.CancelQueryRequest
+	105, // 147: dbselect.v1.DbSelectService.ListConsoles:input_type -> dbselect.v1.ListConsolesRequest
+	107, // 148: dbselect.v1.DbSelectService.CommitTransaction:input_type -> dbselect.v1.CommitTransactionRequest
+	109, // 149: dbselect.v1.DbSelectService.RollbackTransaction:input_type -> dbselect.v1.RollbackTransactionRequest
+	111, // 150: dbselect.v1.DbSelectService.CloseConsole:input_type -> dbselect.v1.CloseConsoleRequest
+	113, // 151: dbselect.v1.DbSelectService.ListActivity:input_type -> dbselect.v1.ListActivityRequest
+	119, // 152: dbselect.v1.DbSelectService.CancelBackend:input_type -> dbselect.v1.CancelBackendRequest
+	115, // 153: dbselect.v1.DbSelectService.RunIndexReport:input_type -> dbselect.v1.RunIndexReportRequest
+	117, // 154: dbselect.v1.DbSelectService.MeasureQueries:input_type -> dbselect.v1.MeasureQueriesRequest
+	85,  // 155: dbselect.v1.DbSelectService.GenerateReadOnlyLoginScript:input_type -> dbselect.v1.GenerateReadOnlyLoginScriptRequest
+	87,  // 156: dbselect.v1.DbSelectService.ListTnsAliases:input_type -> dbselect.v1.ListTnsAliasesRequest
+	6,   // 157: dbselect.v1.DbSelectService.GetSession:output_type -> dbselect.v1.GetSessionResponse
+	8,   // 158: dbselect.v1.DbSelectService.ListEngines:output_type -> dbselect.v1.ListEnginesResponse
+	10,  // 159: dbselect.v1.DbSelectService.Connect:output_type -> dbselect.v1.ConnectResponse
+	12,  // 160: dbselect.v1.DbSelectService.Disconnect:output_type -> dbselect.v1.DisconnectResponse
+	14,  // 161: dbselect.v1.DbSelectService.ListDatabases:output_type -> dbselect.v1.ListDatabasesResponse
+	16,  // 162: dbselect.v1.DbSelectService.GetCatalog:output_type -> dbselect.v1.GetCatalogResponse
+	18,  // 163: dbselect.v1.DbSelectService.GetRelation:output_type -> dbselect.v1.GetRelationResponse
+	20,  // 164: dbselect.v1.DbSelectService.GetRelationDefinition:output_type -> dbselect.v1.GetRelationDefinitionResponse
+	22,  // 165: dbselect.v1.DbSelectService.GetSchemaDiagram:output_type -> dbselect.v1.GetSchemaDiagramResponse
+	24,  // 166: dbselect.v1.DbSelectService.ExportSchemaDiagram:output_type -> dbselect.v1.ExportSchemaDiagramResponse
+	26,  // 167: dbselect.v1.DbSelectService.ExportSchemaDocument:output_type -> dbselect.v1.ExportSchemaDocumentResponse
+	28,  // 168: dbselect.v1.DbSelectService.GetRows:output_type -> dbselect.v1.GetRowsResponse
+	30,  // 169: dbselect.v1.DbSelectService.CountRows:output_type -> dbselect.v1.CountRowsResponse
+	32,  // 170: dbselect.v1.DbSelectService.ListDistinctValues:output_type -> dbselect.v1.ListDistinctValuesResponse
+	35,  // 171: dbselect.v1.DbSelectService.CommitChanges:output_type -> dbselect.v1.CommitChangesResponse
+	39,  // 172: dbselect.v1.DbSelectService.StageUndo:output_type -> dbselect.v1.StageUndoResponse
+	42,  // 173: dbselect.v1.DbSelectService.PreviewDelete:output_type -> dbselect.v1.PreviewDeleteResponse
+	44,  // 174: dbselect.v1.DbSelectService.BeginImport:output_type -> dbselect.v1.BeginImportResponse
+	46,  // 175: dbselect.v1.DbSelectService.ImportRows:output_type -> dbselect.v1.ImportRowsResponse
+	48,  // 176: dbselect.v1.DbSelectService.CommitImport:output_type -> dbselect.v1.CommitImportResponse
+	50,  // 177: dbselect.v1.DbSelectService.CancelImport:output_type -> dbselect.v1.CancelImportResponse
+	52,  // 178: dbselect.v1.DbSelectService.AlterTable:output_type -> dbselect.v1.AlterTableResponse
+	58,  // 179: dbselect.v1.DbSelectService.CreateTable:output_type -> dbselect.v1.CreateTableResponse
+	60,  // 180: dbselect.v1.DbSelectService.DropTable:output_type -> dbselect.v1.DropTableResponse
+	54,  // 181: dbselect.v1.DbSelectService.GetSequence:output_type -> dbselect.v1.GetSequenceResponse
+	56,  // 182: dbselect.v1.DbSelectService.AlterSequence:output_type -> dbselect.v1.AlterSequenceResponse
+	62,  // 183: dbselect.v1.DbSelectService.CompareSchemas:output_type -> dbselect.v1.CompareSchemasResponse
+	64,  // 184: dbselect.v1.DbSelectService.ApplySchemaChanges:output_type -> dbselect.v1.ApplySchemaChangesResponse
+	66,  // 185: dbselect.v1.DbSelectService.ListDataTables:output_type -> dbselect.v1.ListDataTablesResponse
+	68,  // 186: dbselect.v1.DbSelectService.CompareData:output_type -> dbselect.v1.CompareDataResponse
+	70,  // 187: dbselect.v1.DbSelectService.ListDataDifferences:output_type -> dbselect.v1.ListDataDifferencesResponse
+	72,  // 188: dbselect.v1.DbSelectService.SyncData:output_type -> dbselect.v1.SyncDataResponse
+	74,  // 189: dbselect.v1.DbSelectService.WriteDataSync:output_type -> dbselect.v1.WriteDataSyncResponse
+	76,  // 190: dbselect.v1.DbSelectService.DeleteDataCompare:output_type -> dbselect.v1.DeleteDataCompareResponse
+	78,  // 191: dbselect.v1.DbSelectService.ListDatabaseTools:output_type -> dbselect.v1.ListDatabaseToolsResponse
+	80,  // 192: dbselect.v1.DbSelectService.DumpDatabase:output_type -> dbselect.v1.DumpDatabaseResponse
+	82,  // 193: dbselect.v1.DbSelectService.RestoreDatabase:output_type -> dbselect.v1.RestoreDatabaseResponse
+	84,  // 194: dbselect.v1.DbSelectService.CancelToolRun:output_type -> dbselect.v1.CancelToolRunResponse
+	101, // 195: dbselect.v1.DbSelectService.ExecuteQuery:output_type -> dbselect.v1.ExecuteQueryResponse
+	92,  // 196: dbselect.v1.DbSelectService.ListPlaceholders:output_type -> dbselect.v1.ListPlaceholdersResponse
+	98,  // 197: dbselect.v1.DbSelectService.ExportQuery:output_type -> dbselect.v1.ExportQueryResponse
+	103, // 198: dbselect.v1.DbSelectService.CancelQuery:output_type -> dbselect.v1.CancelQueryResponse
+	106, // 199: dbselect.v1.DbSelectService.ListConsoles:output_type -> dbselect.v1.ListConsolesResponse
+	108, // 200: dbselect.v1.DbSelectService.CommitTransaction:output_type -> dbselect.v1.CommitTransactionResponse
+	110, // 201: dbselect.v1.DbSelectService.RollbackTransaction:output_type -> dbselect.v1.RollbackTransactionResponse
+	112, // 202: dbselect.v1.DbSelectService.CloseConsole:output_type -> dbselect.v1.CloseConsoleResponse
+	114, // 203: dbselect.v1.DbSelectService.ListActivity:output_type -> dbselect.v1.ListActivityResponse
+	120, // 204: dbselect.v1.DbSelectService.CancelBackend:output_type -> dbselect.v1.CancelBackendResponse
+	116, // 205: dbselect.v1.DbSelectService.RunIndexReport:output_type -> dbselect.v1.RunIndexReportResponse
+	118, // 206: dbselect.v1.DbSelectService.MeasureQueries:output_type -> dbselect.v1.MeasureQueriesResponse
+	86,  // 207: dbselect.v1.DbSelectService.GenerateReadOnlyLoginScript:output_type -> dbselect.v1.GenerateReadOnlyLoginScriptResponse
+	88,  // 208: dbselect.v1.DbSelectService.ListTnsAliases:output_type -> dbselect.v1.ListTnsAliasesResponse
+	157, // [157:209] is the sub-list for method output_type
+	105, // [105:157] is the sub-list for method input_type
+	105, // [105:105] is the sub-list for extension type_name
+	105, // [105:105] is the sub-list for extension extendee
+	0,   // [0:105] is the sub-list for field type_name
 }
 
 func init() { file_dbselect_v1_dbselect_service_proto_init() }
@@ -15723,11 +15970,11 @@ func file_dbselect_v1_dbselect_service_proto_init() {
 		(*writeDataSyncResponse_Progress)(nil),
 		(*writeDataSyncResponse_Done)(nil),
 	}
-	file_dbselect_v1_dbselect_service_proto_msgTypes[92].OneofWrappers = []any{
+	file_dbselect_v1_dbselect_service_proto_msgTypes[93].OneofWrappers = []any{
 		(*exportQueryResponse_Progress)(nil),
 		(*exportQueryResponse_Done)(nil),
 	}
-	file_dbselect_v1_dbselect_service_proto_msgTypes[95].OneofWrappers = []any{
+	file_dbselect_v1_dbselect_service_proto_msgTypes[96].OneofWrappers = []any{
 		(*executeQueryResponse_Started)(nil),
 		(*executeQueryResponse_Columns)(nil),
 		(*executeQueryResponse_Rows)(nil),
@@ -15736,7 +15983,7 @@ func file_dbselect_v1_dbselect_service_proto_init() {
 		(*executeQueryResponse_Finished)(nil),
 		(*executeQueryResponse_ResultDone)(nil),
 	}
-	file_dbselect_v1_dbselect_service_proto_msgTypes[110].OneofWrappers = []any{
+	file_dbselect_v1_dbselect_service_proto_msgTypes[111].OneofWrappers = []any{
 		(*runIndexReportResponse_Progress)(nil),
 		(*runIndexReportResponse_Report)(nil),
 	}
@@ -15745,8 +15992,8 @@ func file_dbselect_v1_dbselect_service_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_dbselect_v1_dbselect_service_proto_rawDesc), len(file_dbselect_v1_dbselect_service_proto_rawDesc)),
-			NumEnums:      4,
-			NumMessages:   115,
+			NumEnums:      5,
+			NumMessages:   116,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

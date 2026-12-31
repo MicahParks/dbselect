@@ -125,7 +125,7 @@ test("requests nothing from another host", async ({ page }) => {
   await page.goto("/settings");
   await expect(page.getByRole("heading", { name: "General", exact: true })).toBeVisible();
   await page.waitForLoadState("networkidle");
-  for (const link of ["AI clients", "Privacy", "Config file"]) {
+  for (const link of ["Snippets", "AI clients", "Privacy", "Config file"]) {
     await page.getByRole("link", { name: link, exact: true }).click();
     await expect(page.getByRole("heading", { name: link, exact: true })).toBeVisible();
     await page.waitForLoadState("networkidle");

@@ -92,6 +92,19 @@
   align-items: center;
 }
 
+/* What can be done to a row, side by side at its end. */
+.setting-actions {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+}
+
+.setting-actions .setting-control {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wa-space-2xs);
+}
+
 .setting[data-mark="custom"] {
   --setting-edge: var(--db-color-block);
 }
@@ -242,6 +255,16 @@
 
   .setting-switch {
     grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  /* The way back to a switch's default goes under its words, which would have no room beside it. */
+  .setting-switch .setting-control {
+    display: contents;
+  }
+
+  .setting-switch .setting-reset {
+    grid-column: 1 / -1;
+    justify-self: start;
   }
 
   .setting-input::part(input) {
@@ -1104,6 +1127,11 @@
   overflow-wrap: anywhere;
 }
 
+.confirm-no-where {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
 .confirm-title {
   display: inline-flex;
   align-items: center;
@@ -1139,4 +1167,52 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--wa-space-2xs);
+}
+
+/* A snippet's query on one line, cut where the row ends. */
+.setting-hint:has(> .snippet-line) {
+  max-width: none;
+}
+
+.snippet-line {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.setting-name .chip-name {
+  margin-inline-end: var(--wa-space-3xs);
+}
+
+.snippet-none {
+  padding: var(--wa-space-s);
+}
+
+/* The snippet's drawer: its form takes the height, and the query what the other fields leave. */
+.snippet-drawer {
+  --size: min(42rem, 100vw);
+}
+
+.snippet-drawer::part(body) {
+  display: flex;
+  flex-direction: column;
+}
+
+.snippet-form {
+  flex: 1;
+}
+
+.snippet-query {
+  flex: 1;
+}
+
+.snippet-query > .sql-drawer-editor {
+  display: flex;
+}
+
+/* Why Save is off, at the footer's other side. */
+.snippet-why {
+  flex: 1;
+  align-self: center;
 }

@@ -73,8 +73,8 @@ export function SettingRow({
   busy?: boolean;
   /** flash changes each time the row's setting is saved, and marks the row for a moment. */
   flash?: number;
-  /** control is what kind the row holds, where it is not a short value: a line of text, a path, or a switch. */
-  control?: "wide" | "path" | "switch";
+  /** control is what kind the row holds, where it is not a short value: a line of text, a path, a switch, or what can be done to it. */
+  control?: "wide" | "path" | "switch" | "actions";
   children: ReactNode;
   below?: ReactNode;
 }) {

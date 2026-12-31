@@ -7,7 +7,11 @@ import {
   type CompletionSource,
 } from "@codemirror/autocomplete";
 import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
-import { sql, type SQLNamespace } from "@codemirror/lang-sql";
+import {
+  keywordCompletionSource,
+  schemaCompletionSource,
+  type SQLNamespace,
+} from "@codemirror/lang-sql";
 import { indentOnInput } from "@codemirror/language";
 import { searchKeymap } from "@codemirror/search";
 import { Compartment, type Extension } from "@codemirror/state";
@@ -18,11 +22,24 @@ import {
   keymap,
   placeholder as placeholderExt,
 } from "@codemirror/view";
-import { useEffect, useImperativeHandle, useRef, type Ref } from "react";
+import { useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from "react";
 
 import { codePointIndex, sameSpot } from "~/lib/text";
+import type { OfferedSnippet } from "./built-in-snippets";
 import { sqlDialect } from "./dialects";
 import { formatSql } from "./format";
+import {
+  elsewhere,
+  endPlaces,
+  expandAtCursor,
+  helperSources,
+  helperState,
+  insertSnippet,
+  nextPlace,
+  tellStatus,
+  type Helpers,
+  type HelperStatus,
+} from "./helpers";
 import { mongodb, type MongoCatalog } from "./mongodb";
 import { redis, redisDialect, type Keyspace } from "./redis";
 import { sqlHighlighting } from "./theme";
@@ -42,6 +59,13 @@ export interface SqlEditorHandle {
   runTarget(all: boolean): RunTarget;
   /** format lays out the selection, or the whole document when nothing is selected, as one step to undo. It throws on text that cannot be read. */
   format(): void;
+  /** expandStar writes the columns of the * at the cursor, or answers with the table that is not known. */
+  expandStar(): { unknown?: string } | undefined;
+  insertSnippet(snippet: OfferedSnippet): void;
+  /** nextPlace and endPlaces are a snippet's Tab and Escape. */
+  nextPlace(): void;
+  endPlaces(): void;
+  selection(): string;
   setValue(value: string): void;
   reveal(at: number): void;
   focus(): void;
@@ -57,6 +81,7 @@ function languageOf(
   otherSchemas?: CompletionSource,
   catalog?: MongoCatalog,
   keyspace?: Keyspace,
+  helpers?: Extension,
 ): Extension {
   const named = (language: Extension, shown: string, label: string) => [
     language,
@@ -70,10 +95,18 @@ function languageOf(
     return named(redis(keyspace), "GET …", "Command editor");
   }
   const spoken = sqlDialect(dialect);
+  const names = [
+    schema ? schemaCompletionSource({ dialect: spoken, schema }) : undefined,
+    keywordCompletionSource(spoken, true),
+    otherSchemas,
+  ].filter((source) => source !== undefined);
   return named(
     [
-      sql({ dialect: spoken, schema, upperCaseKeywords: true }),
-      otherSchemas ? spoken.language.data.of({ autocomplete: otherSchemas }) : [],
+      spoken.language,
+      names.map((source) =>
+        spoken.language.data.of({ autocomplete: helpers ? elsewhere(source) : source }),
+      ),
+      helpers ?? [],
     ],
     "SELECT …",
     "SQL editor",
@@ -100,6 +133,9 @@ interface SqlEditorProps {
   catalog?: MongoCatalog;
   /** keyspace is what Redis's completion asks the connection for. */
   keyspace?: Keyspace;
+  /** helpers are offered beside the names, and marked, in SQL. */
+  helpers?: Helpers;
+  onHelperStatus?: (status: HelperStatus) => void;
   errorMark?: ErrorMark | null;
   autoFocus?: boolean;
 }
@@ -117,14 +153,21 @@ export function SqlEditor({
   otherSchemas,
   catalog,
   keyspace,
+  helpers,
+  onHelperStatus,
   errorMark,
   autoFocus,
 }: SqlEditorProps) {
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
-  const callbacks = useRef({ onChange, onRun, onFormat, onSave });
-  callbacks.current = { onChange, onRun, onFormat, onSave };
+  const callbacks = useRef({ onChange, onRun, onFormat, onSave, onHelperStatus });
+  callbacks.current = { onChange, onRun, onFormat, onSave, onHelperStatus };
   const language = useRef(new Compartment());
+  const [told] = useState(() => tellStatus((status) => callbacks.current.onHelperStatus?.(status)));
+  const help = useMemo(
+    () => (helpers ? [helperState, helperSources(helpers), told] : undefined),
+    [helpers, told],
+  );
 
   useEffect(() => {
     const extensions: Extension[] = [
@@ -136,7 +179,7 @@ export function SqlEditor({
       autocompletion(),
       highlightActiveLine(),
       sqlHighlighting,
-      language.current.of(languageOf(dialect, schema, otherSchemas, catalog, keyspace)),
+      language.current.of(languageOf(dialect, schema, otherSchemas, catalog, keyspace, help)),
       keymap.of([
         { key: "Mod-Enter", run: () => (callbacks.current.onRun(false), true) },
         { key: "Mod-Shift-Enter", run: () => (callbacks.current.onRun(true), true) },
@@ -170,10 +213,10 @@ export function SqlEditor({
   useEffect(() => {
     view.current?.dispatch({
       effects: language.current.reconfigure(
-        languageOf(dialect, schema, otherSchemas, catalog, keyspace),
+        languageOf(dialect, schema, otherSchemas, catalog, keyspace, help),
       ),
     });
-  }, [schema, otherSchemas, catalog, dialect, keyspace]);
+  }, [schema, otherSchemas, catalog, dialect, keyspace, help]);
 
   useEffect(() => {
     const v = view.current;
@@ -223,6 +266,14 @@ export function SqlEditor({
         scrollIntoView: true,
         userEvent: "input.format",
       });
+    },
+    expandStar: () => (view.current ? expandAtCursor(view.current) : undefined),
+    insertSnippet: (snippet) => view.current && insertSnippet(view.current, snippet),
+    nextPlace: () => view.current && nextPlace(view.current),
+    endPlaces: () => view.current && endPlaces(view.current),
+    selection() {
+      const state = view.current?.state;
+      return state ? state.sliceDoc(state.selection.main.from, state.selection.main.to) : "";
     },
     setValue(next) {
       const v = view.current;

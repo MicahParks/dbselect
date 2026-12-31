@@ -24,7 +24,7 @@ WHERE NOT is_temporary%s
 ORDER BY database, name`
 
 	columnNamesSQL = `
-SELECT database, table, name
+SELECT database, table, name, default_kind IN ('MATERIALIZED', 'ALIAS', 'EPHEMERAL')
 FROM system.columns%s
 ORDER BY database, table, position`
 )
@@ -109,11 +109,15 @@ func (d *DB) Catalog(ctx context.Context, includeSystem bool) ([]*dbselectv1.Sch
 
 	err = d.each(ctx, fmt.Sprintf(columnNamesSQL, userSchemas("WHERE", "database", includeSystem)), nil, func(rows *sql.Rows) error {
 		var schemaName, name, columnName string
-		if err := rows.Scan(&schemaName, &name, &columnName); err != nil {
+		var omitted bool
+		if err := rows.Scan(&schemaName, &name, &columnName, &omitted); err != nil {
 			return err
 		}
 		if relation, ok := relations[[2]string{schemaName, name}]; ok {
 			relation.SetColumns(append(relation.GetColumns(), columnName))
+			if omitted {
+				relation.SetStarOmits(append(relation.GetStarOmits(), columnName))
+			}
 		}
 		return nil
 	})

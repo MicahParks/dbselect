@@ -36,6 +36,7 @@ func (s *Service) ExecuteQuery(ctx context.Context, req *dbselectv1.ExecuteQuery
 	}
 	// A plan alone runs nothing, so it asks nothing.
 	p.ConfirmWrites = conn.ConfirmWrites && !req.GetWritesConfirmed() && req.GetExplain() != dbselectv1.ExplainMode_EXPLAIN_MODE_PLAN
+	p.ConfirmNoWhere = s.asksNoWhere(conn, req.GetWritesConfirmed()) && req.GetExplain() != dbselectv1.ExplainMode_EXPLAIN_MODE_PLAN
 	if req.HasCursor() {
 		cursor := int(req.GetCursor())
 		p.Cursor = &cursor
@@ -47,6 +48,12 @@ func (s *Service) ExecuteQuery(ctx context.Context, req *dbselectv1.ExecuteQuery
 		return rpcError(conn.DB, err)
 	}
 	return nil
+}
+
+// asksNoWhere reports a run whose UPDATE or DELETE with no WHERE waits for the customer's word: every one the window
+// starts while the setting is on, but on a read-only session, where the database refuses it.
+func (s *Service) asksNoWhere(conn *session.Conn, confirmed bool) bool {
+	return !confirmed && s.store.Config().ConfirmNoWhere && !conn.DB.Info().ReadOnly
 }
 
 // withParameters has p bind the values given for its placeholders, and refuse one without a value, on an engine that

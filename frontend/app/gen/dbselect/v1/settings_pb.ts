@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file dbselect/v1/settings.proto.
  */
 export const file_dbselect_v1_settings: GenFile = /*@__PURE__*/
-  fileDesc("ChpkYnNlbGVjdC92MS9zZXR0aW5ncy5wcm90bxILZGJzZWxlY3QudjEilwUKCFNldHRpbmdzEhkKEWRlZmF1bHRfcGFnZV9zaXplGAEgASgNEhUKDW1heF9wYWdlX3NpemUYAiABKA0SFgoObWF4X3F1ZXJ5X3Jvd3MYAyABKA0SHQoVZXhhY3RfY291bnRfdGhyZXNob2xkGAQgASgEEhEKCXBvb2xfc2l6ZRgFIAEoBRIyCg9jb25uZWN0X3RpbWVvdXQYBiABKAsyGS5nb29nbGUucHJvdG9idWYuRHVyYXRpb24SMAoNcXVlcnlfdGltZW91dBgHIAEoCzIZLmdvb2dsZS5wcm90b2J1Zi5EdXJhdGlvbhI7Chh0cmFuc2FjdGlvbl9pZGxlX3RpbWVvdXQYCCABKAsyGS5nb29nbGUucHJvdG9idWYuRHVyYXRpb24SNwoUc2Vzc2lvbl9pZGxlX3RpbWVvdXQYCSABKAsyGS5nb29nbGUucHJvdG9idWYuRHVyYXRpb24SOQoWc2Vzc2lvbl9zd2VlcF9pbnRlcnZhbBgKIAEoCzIZLmdvb2dsZS5wcm90b2J1Zi5EdXJhdGlvbhIzChBzaHV0ZG93bl90aW1lb3V0GAsgASgLMhkuZ29vZ2xlLnByb3RvYnVmLkR1cmF0aW9uEjgKCnRvb2xfcGF0aHMYDCADKAsyJC5kYnNlbGVjdC52MS5TZXR0aW5ncy5Ub29sUGF0aHNFbnRyeRITCgttY3BfZW5hYmxlZBgNIAEoCBIXCg9tY3BfbGlzdGVuX2FkZHIYDiABKAkSEAoIbWNwX2F1dGgYDyABKAgSFwoPbWNwX2R1bXBfZm9sZGVyGBAgASgJGjAKDlRvb2xQYXRoc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAFiCGVkaXRpb25zcOkH", [file_google_protobuf_duration]);
+  fileDesc("ChpkYnNlbGVjdC92MS9zZXR0aW5ncy5wcm90bxILZGJzZWxlY3QudjEikQYKCFNldHRpbmdzEhkKEWRlZmF1bHRfcGFnZV9zaXplGAEgASgNEhUKDW1heF9wYWdlX3NpemUYAiABKA0SFgoObWF4X3F1ZXJ5X3Jvd3MYAyABKA0SHQoVZXhhY3RfY291bnRfdGhyZXNob2xkGAQgASgEEhEKCXBvb2xfc2l6ZRgFIAEoBRIyCg9jb25uZWN0X3RpbWVvdXQYBiABKAsyGS5nb29nbGUucHJvdG9idWYuRHVyYXRpb24SMAoNcXVlcnlfdGltZW91dBgHIAEoCzIZLmdvb2dsZS5wcm90b2J1Zi5EdXJhdGlvbhI7Chh0cmFuc2FjdGlvbl9pZGxlX3RpbWVvdXQYCCABKAsyGS5nb29nbGUucHJvdG9idWYuRHVyYXRpb24SNwoUc2Vzc2lvbl9pZGxlX3RpbWVvdXQYCSABKAsyGS5nb29nbGUucHJvdG9idWYuRHVyYXRpb24SOQoWc2Vzc2lvbl9zd2VlcF9pbnRlcnZhbBgKIAEoCzIZLmdvb2dsZS5wcm90b2J1Zi5EdXJhdGlvbhIzChBzaHV0ZG93bl90aW1lb3V0GAsgASgLMhkuZ29vZ2xlLnByb3RvYnVmLkR1cmF0aW9uEjgKCnRvb2xfcGF0aHMYDCADKAsyJC5kYnNlbGVjdC52MS5TZXR0aW5ncy5Ub29sUGF0aHNFbnRyeRITCgttY3BfZW5hYmxlZBgNIAEoCBIXCg9tY3BfbGlzdGVuX2FkZHIYDiABKAkSEAoIbWNwX2F1dGgYDyABKAgSFwoPbWNwX2R1bXBfZm9sZGVyGBAgASgJEhkKEWNvbXBsZXRlX3NuaXBwZXRzGBEgASgIEhUKDWNvbXBsZXRlX3N0YXIYEiABKAgSFgoOY29tcGxldGVfam9pbnMYEyABKAgSGAoQY29uZmlybV9ub193aGVyZRgUIAEoCBIUCgxzbmlwcGV0c19vZmYYFSADKAkaMAoOVG9vbFBhdGhzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4AWIIZWRpdGlvbnNw6Qc", [file_google_protobuf_duration]);
 
 /**
  * Settings is every key of the config file but its connections, its charts, and its license, in the settings
@@ -116,6 +116,37 @@ export type Settings = Message<"dbselect.v1.Settings"> & {
    * @generated from field: string mcp_dump_folder = 16;
    */
   mcpDumpFolder: string;
+
+  /**
+   * complete_snippets, complete_star, and complete_joins are what the SQL editor's completion offers beside names.
+   *
+   * @generated from field: bool complete_snippets = 17;
+   */
+  completeSnippets: boolean;
+
+  /**
+   * @generated from field: bool complete_star = 18;
+   */
+  completeStar: boolean;
+
+  /**
+   * @generated from field: bool complete_joins = 19;
+   */
+  completeJoins: boolean;
+
+  /**
+   * confirm_no_where refuses an UPDATE or DELETE with no WHERE until it is confirmed, on every connection.
+   *
+   * @generated from field: bool confirm_no_where = 20;
+   */
+  confirmNoWhere: boolean;
+
+  /**
+   * snippets_off names the built-in snippets not offered, by their letters.
+   *
+   * @generated from field: repeated string snippets_off = 21;
+   */
+  snippetsOff: string[];
 };
 
 /**

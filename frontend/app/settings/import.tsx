@@ -19,6 +19,7 @@ import { configClient } from "~/lib/api";
 import { licenseSummary, refetchLicense, useLicense } from "~/lib/license";
 import { refreshSavedQueries } from "~/lib/saved-queries";
 import { refreshSettings } from "~/lib/settings";
+import { refreshSnippets } from "~/lib/snippets";
 import { countOf, listOf } from "~/lib/text";
 import { Pick } from "./pick";
 import { SectionHead } from "./row";
@@ -34,6 +35,7 @@ interface Chosen {
   settings: boolean;
   charts: boolean;
   savedQueries: boolean;
+  snippets: boolean;
 }
 
 /** importing names what an import of what is ticked saves, for its button's side and its toast. */
@@ -42,6 +44,7 @@ function importing(c: Chosen): string[] {
     c.connections.length === 1 ? "1 connection" : `${c.connections.length} connections`,
     ...(c.charts ? ["its charts and dashboards"] : []),
     ...(c.savedQueries ? ["its saved queries"] : []),
+    ...(c.snippets ? ["its snippets"] : []),
     ...(c.licenseKey ? ["the license"] : []),
     ...(c.settings ? ["the settings"] : []),
   ];
@@ -79,6 +82,7 @@ export function ImportConfig({ onImported }: { onImported: () => void }) {
           settings: false,
           charts: preview.chartCount + preview.dashboardCount > 0,
           savedQueries: preview.savedQueryCount > 0,
+          snippets: preview.snippetCount > 0,
         }),
       onError: () => setChosen(undefined),
     });
@@ -91,6 +95,7 @@ export function ImportConfig({ onImported }: { onImported: () => void }) {
         settings: c.settings,
         charts: c.charts,
         savedQueries: c.savedQueries,
+        snippets: c.snippets,
       }),
     onSuccess: async (_, c) => {
       notify(`Imported ${importing(c).join(", ")}`);
@@ -100,6 +105,7 @@ export function ImportConfig({ onImported }: { onImported: () => void }) {
         refreshSettings(),
         c.licenseKey ? refetchLicense() : undefined,
         c.savedQueries ? refreshSavedQueries() : undefined,
+        c.snippets ? refreshSnippets() : undefined,
       ]);
       onImported();
     },
@@ -110,7 +116,8 @@ export function ImportConfig({ onImported }: { onImported: () => void }) {
       !chosen.licenseKey &&
       !chosen.settings &&
       !chosen.charts &&
-      !chosen.savedQueries);
+      !chosen.savedQueries &&
+      !chosen.snippets);
   const replaced = chosen
     ? chosen.connections.filter((name) => chosen.preview.conflicts.includes(name)).length
     : 0;
@@ -210,6 +217,17 @@ export function ImportConfig({ onImported }: { onImported: () => void }) {
                 </span>
               </wa-checkbox>
             )}
+            {chosen.preview.snippetCount > 0 && (
+              <wa-checkbox
+                checked={chosen.snippets}
+                onInput={(e) => setChosen({ ...chosen, snippets: checked(e) })}
+              >
+                Its {countOf(chosen.preview.snippetCount, "snippet")}{" "}
+                <span className="text-quiet pick-detail">
+                  each in place of one of yours that has its letters
+                </span>
+              </wa-checkbox>
+            )}
             {chosen.preview.license && (
               <wa-checkbox
                 checked={chosen.licenseKey}
@@ -232,6 +250,7 @@ export function ImportConfig({ onImported }: { onImported: () => void }) {
             {chosen.preview.connections.length === 0 &&
               chosen.preview.chartCount + chosen.preview.dashboardCount === 0 &&
               chosen.preview.savedQueryCount === 0 &&
+              chosen.preview.snippetCount === 0 &&
               !chosen.preview.license &&
               !chosen.preview.settings && <p className="report-none">The file holds nothing.</p>}
           </fieldset>

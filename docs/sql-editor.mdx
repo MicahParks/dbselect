@@ -91,6 +91,18 @@ dbSelect goes by a statement's words. It asks about any statement that doesn't b
 
 **Explain** asks nothing, since a plan runs nothing. **Explain analyze** of a statement that may write asks first.
 
+### Run a write with no WHERE
+
+An `UPDATE` or a `DELETE` with no `WHERE` changes every row of its table. The editor underlines its first word, and shows **no WHERE** on the toolbar while the cursor is in it.
+
+Running one asks first, on every connection: **Delete every row** or **Update every row** runs it, and **Cancel** runs nothing. Before anything runs, the question says whether a **Rollback** could undo it. On a connection with **Confirm writes** on, it's part of that question, so you're asked once.
+
+A `WHERE` counts only at the statement's own level, not in a subquery or a comment. `TRUNCATE` isn't asked about, nor is a statement inside a trigger or a procedure you create.
+
+**Explain analyze** and [an export of every row](#export-every-row-to-a-file) run the statement, so they ask too. A read-only connection doesn't ask, since the database refuses the write. An [AI client](/docs/ai-clients)'s statements keep to their own rules.
+
+To turn the question and the underline off, turn off **Ask before an UPDATE or DELETE with no WHERE** in [General](/docs/settings#general).
+
 ### Stop a statement
 
 While a statement runs, the end of the toolbar counts its seconds and offers **Cancel**, which stops it. Cancelling doesn't end the tab's transaction. A statement you cancelled shows **Cancelled**, not an error.
@@ -115,6 +127,60 @@ Press <Kbd>Ctrl</Kbd>+<Kbd>Space</Kbd> to ask for completion at any point. Table
 A name also completes from every other schema's tables and views, listed after the default schema's with their schema beside them. Choosing one writes it with its schema, such as `"sales"."orders"`. Columns complete after an alias of it, as they do for any table.
 
 Completion reads the catalog the sidebar shows. After you create a table, choose **Refresh** under the sidebar's **Catalog options**.
+
+### Snippets
+
+A snippet is a few letters that become a query. Type its letters where a statement begins, then press <Kbd>Tab</Kbd>, or choose it from the list:
+
+| Letters | Becomes                                                                                     |
+| ------- | ------------------------------------------------------------------------------------------- |
+| `sel`   | a `SELECT` of columns, with a `WHERE`                                                       |
+| `ssf`   | a `SELECT *` of the first 100 rows, by your database's own `LIMIT`, `TOP`, or `FETCH FIRST` |
+| `cnt`   | a count of a table's rows                                                                   |
+| `ins`   | an `INSERT` of one row                                                                      |
+| `upd`   | an `UPDATE`, with a `WHERE`                                                                 |
+| `del`   | a `DELETE`, with a `WHERE`                                                                  |
+| `cte`   | a common table expression, and a `SELECT` from it                                           |
+
+Each place to fill in is framed, and the first is selected:
+
+- <Kbd>Tab</Kbd> goes to the next place, and <Kbd>Shift</Kbd>+<Kbd>Tab</Kbd> back. On a touch
+  screen, choose **Next place** on the toolbar.
+- A name that appears twice is typed once.
+- <Kbd>Esc</Kbd> ends it. After the last place, <Kbd>Tab</Kbd> indents again.
+
+To keep a query of your own, select it and choose **Save selection as snippet…** under **More** (⋯). [Snippets](/docs/settings#snippets), in the settings, lists yours and turns each built-in one off.
+
+DynamoDB, Elasticsearch, and OpenSearch have the snippets their SQL can run.
+
+### Expand a \* to its columns
+
+Put the cursor right after the `*` of a `SELECT *` or an `o.*`. After a moment dbSelect offers **Expand \* to columns**. Press <Kbd>Tab</Kbd> or <Kbd>Enter</Kbd> to write them.
+
+The columns come in the table's order, quoted only where your database needs it. With several tables, each keeps its table's alias.
+
+<Kbd>Esc</Kbd> closes the offer, and <Kbd>Ctrl</Kbd>+<Kbd>Space</Kbd> brings it back. Columns that
+`SELECT *` leaves out, such as MySQL®'s invisible ones, are left out here too.
+
+### Join along a foreign key
+
+After `JOIN`, the list starts with the tables a foreign key leads to, in either direction. Choosing one writes the join whole:
+
+```sql
+SELECT * FROM orders o JOIN customers c ON c.id = o.customer_id
+```
+
+After `ON`, it offers only the condition. A key of several columns writes them all, and the joined table gets an alias when every other table has one.
+
+### When nothing is offered
+
+dbSelect offers columns and joins only when it's sure which table a name means. It offers none for:
+
+- A subquery, a common table expression, or a function.
+- A `*` over a join with `USING`, which merges columns.
+- A name without its schema, after a `USE` or a `SET search_path` in the same editor.
+
+Snippets, the `*`, and joins can each be turned off in [General](/docs/settings#general).
 
 ## Find and replace
 

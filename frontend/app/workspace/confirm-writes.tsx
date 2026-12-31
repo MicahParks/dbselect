@@ -1,5 +1,7 @@
 import "@awesome.me/webawesome-pro/dist/components/button/button.js";
 import "@awesome.me/webawesome-pro/dist/components/dialog/dialog.js";
+import { faTriangleExclamation } from "@fortawesome/sharp-solid-svg-icons/faTriangleExclamation";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useQuery } from "@tanstack/react-query";
 import { createContext, type ReactNode, useCallback, useContext, useState } from "react";
 
@@ -26,6 +28,10 @@ export interface WriteAsk {
   lead: ReactNode;
   /** statements are what will run: in hand, or asked of the server as the dialog opens. */
   statements?: string[] | ((signal: AbortSignal) => Promise<string[]>);
+  /** danger asks on a connection that does not confirm writes, over what cannot be taken back. */
+  danger?: boolean;
+  /** ends says under the statements what becomes of the write. */
+  ends?: ReactNode;
   /** notes are what is said under each statement, by its place: the values it is sent. */
   notes?: ReactNode[];
   /** warning is what the write drops or cannot take back, which reddens the button. */
@@ -110,19 +116,26 @@ function ConfirmWrites({
   return (
     <wa-dialog
       label={ask?.title ?? "Confirm"}
-      className="confirm-dialog confirm-writes"
+      className={`confirm-dialog confirm-writes${ask?.danger ? " confirm-danger" : ""}`}
       open={open}
       light-dismiss
       onwa-after-hide={own(onCancel)}
       data-mark-ink={mark?.["data-mark-ink"]}
       style={mark && { "--db-mark": connection.color }}
     >
+      {ask?.danger && (
+        <span slot="label" className="confirm-title">
+          <FontAwesomeIcon icon={faTriangleExclamation} />
+          <span>{ask.title}</span>
+        </span>
+      )}
       <div className="confirm-body">
         <p>
           <span className="chip chip-name mark-chip" {...mark}>
             {label(connection)}
           </span>{" "}
-          confirms writes. {ask?.lead}
+          {ask?.danger ? null : "confirms writes. "}
+          {ask?.lead}
         </p>
         {ask?.warning}
         {waiting && <Busy>Writing the statements…</Busy>}
@@ -147,13 +160,14 @@ function ConfirmWrites({
         {statements && statements.length > SHOWN && (
           <p className="text-quiet">and {formatCount(statements.length - SHOWN)} more.</p>
         )}
+        {ask?.ends && <p>{ask.ends}</p>}
       </div>
       <wa-button slot="footer" ref={autofocus} appearance="plain" onClick={onCancel}>
         Cancel
       </wa-button>
       <wa-button
         slot="footer"
-        variant={ask?.warning ? "danger" : "brand"}
+        variant={ask?.warning || ask?.danger ? "danger" : "brand"}
         disabled={waiting}
         onClick={onConfirm}
       >

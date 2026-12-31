@@ -105,6 +105,11 @@ func settingsProto(c config.Config) *dbselectv1.Settings {
 		ExactCountThreshold:    proto.Uint64(c.ExactCountThreshold),
 		ToolPaths:              c.ToolPaths,
 		McpDumpFolder:          proto.String(c.MCPDumpFolder),
+		CompleteSnippets:       proto.Bool(c.CompleteSnippets),
+		CompleteStar:           proto.Bool(c.CompleteStar),
+		CompleteJoins:          proto.Bool(c.CompleteJoins),
+		ConfirmNoWhere:         proto.Bool(c.ConfirmNoWhere),
+		SnippetsOff:            c.SnippetsOff,
 	}.Build()
 }
 
@@ -125,6 +130,11 @@ func applySettings(msg *dbselectv1.Settings, c *config.Config) {
 	c.MaxQueryRows = int(msg.GetMaxQueryRows())
 	c.ExactCountThreshold = msg.GetExactCountThreshold()
 	c.MCPDumpFolder = strings.TrimSpace(msg.GetMcpDumpFolder())
+	c.CompleteSnippets = msg.GetCompleteSnippets()
+	c.CompleteStar = msg.GetCompleteStar()
+	c.CompleteJoins = msg.GetCompleteJoins()
+	c.ConfirmNoWhere = msg.GetConfirmNoWhere()
+	c.SnippetsOff = msg.GetSnippetsOff()
 	c.ToolPaths = nil
 	for name, path := range msg.GetToolPaths() {
 		if path = strings.TrimSpace(path); path != "" {

@@ -1,0 +1,19 @@
+edition = "2024";
+
+package dbselect.v1;
+
+import "dbselect/v1/connection.proto";
+
+// Snippet is SQL the customer keeps for the SQL editor, written in place of a few letters.
+message Snippet {
+  // id is given by the server. Output only.
+  string id = 1;
+  // letters are required: letters of the English alphabet, digits, and _, no two snippets' alike in any case.
+  string letters = 2;
+  // name may be empty and holds no control character.
+  string name = 3;
+  // engines are the databases it is offered on; none is every one that speaks SQL.
+  repeated Engine engines = 4;
+  // sql is required. ${name} in it is a place to fill in, and ${} where the cursor ends.
+  string sql = 5;
+}

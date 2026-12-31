@@ -13,6 +13,7 @@ type DurationKey =
   | "queryTimeout"
   | "transactionIdleTimeout"
   | "shutdownTimeout";
+type SwitchKey = "completeSnippets" | "completeStar" | "completeJoins" | "confirmNoWhere";
 
 interface Described {
   label: string;
@@ -33,7 +34,11 @@ export type PathField = Described & {
 /** Field is one setting on a settings page: which control it gets and what it is told. */
 export type Field =
   | (Described &
-      ({ kind: "number"; key: NumberKey | CountKey } | { kind: "duration"; key: DurationKey }))
+      (
+        | { kind: "number"; key: NumberKey | CountKey }
+        | { kind: "duration"; key: DurationKey }
+        | { kind: "switch"; key: SwitchKey }
+      ))
   | PathField;
 
 /**
@@ -56,7 +61,7 @@ export function toolField(tool: DatabaseTool): PathField {
   };
 }
 
-/** Values are what the controls hold, by setting: text as typed. */
+/** Values are what the controls hold, by setting: text as typed, a switch as "true" or "false". */
 export type Values = Record<string, string>;
 
 export function valuesOf(fields: Field[], settings: Settings): Values {
@@ -120,6 +125,10 @@ export function applied(
       } else {
         next.toolPaths[field.tool.name] = value.trim();
       }
+      continue;
+    }
+    if (field.kind === "switch") {
+      next[field.key] = value === "true";
       continue;
     }
     if (field.kind === "number") {

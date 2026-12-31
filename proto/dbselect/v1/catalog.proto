@@ -60,6 +60,8 @@ message Relation {
   double estimated_rows = 4;
   // columns are the column names in ordinal order, for editor completion.
   repeated string columns = 5;
+  // star_omits are those of columns a SELECT * leaves out: invisible, a period's hidden, and computed as they are read.
+  repeated string star_omits = 6;
 }
 
 message Routine {

@@ -1361,6 +1361,7 @@ type ExportConfigRequest struct {
 	xxx_hidden_Settings     bool                   `protobuf:"varint,4,opt,name=settings"`
 	xxx_hidden_Charts       bool                   `protobuf:"varint,5,opt,name=charts"`
 	xxx_hidden_SavedQueries bool                   `protobuf:"varint,6,opt,name=saved_queries,json=savedQueries"`
+	xxx_hidden_Snippets     bool                   `protobuf:"varint,7,opt,name=snippets"`
 	XXX_raceDetectHookData  protoimpl.RaceDetectHookData
 	XXX_presence            [1]uint32
 	unknownFields           protoimpl.UnknownFields
@@ -1434,33 +1435,45 @@ func (x *ExportConfigRequest) GetSavedQueries() bool {
 	return false
 }
 
+func (x *ExportConfigRequest) GetSnippets() bool {
+	if x != nil {
+		return x.xxx_hidden_Snippets
+	}
+	return false
+}
+
 func (x *ExportConfigRequest) SetConnections(v []string) {
 	x.xxx_hidden_Connections = v
 }
 
 func (x *ExportConfigRequest) SetSecrets(v bool) {
 	x.xxx_hidden_Secrets = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 6)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 7)
 }
 
 func (x *ExportConfigRequest) SetLicenseKey(v bool) {
 	x.xxx_hidden_LicenseKey = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 6)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 7)
 }
 
 func (x *ExportConfigRequest) SetSettings(v bool) {
 	x.xxx_hidden_Settings = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 6)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 7)
 }
 
 func (x *ExportConfigRequest) SetCharts(v bool) {
 	x.xxx_hidden_Charts = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 6)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 7)
 }
 
 func (x *ExportConfigRequest) SetSavedQueries(v bool) {
 	x.xxx_hidden_SavedQueries = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 6)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 7)
+}
+
+func (x *ExportConfigRequest) SetSnippets(v bool) {
+	x.xxx_hidden_Snippets = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 6, 7)
 }
 
 func (x *ExportConfigRequest) HasSecrets() bool {
@@ -1498,6 +1511,13 @@ func (x *ExportConfigRequest) HasSavedQueries() bool {
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 5)
 }
 
+func (x *ExportConfigRequest) HasSnippets() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 6)
+}
+
 func (x *ExportConfigRequest) ClearSecrets() {
 	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 1)
 	x.xxx_hidden_Secrets = false
@@ -1523,6 +1543,11 @@ func (x *ExportConfigRequest) ClearSavedQueries() {
 	x.xxx_hidden_SavedQueries = false
 }
 
+func (x *ExportConfigRequest) ClearSnippets() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 6)
+	x.xxx_hidden_Snippets = false
+}
+
 type ExportConfigRequest_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
@@ -1539,6 +1564,8 @@ type ExportConfigRequest_builder struct {
 	Charts *bool
 	// saved_queries writes the saved queries of the connections exported, and those of every connection.
 	SavedQueries *bool
+	// snippets writes the customer's own snippets.
+	Snippets *bool
 }
 
 func (b0 ExportConfigRequest_builder) Build() *ExportConfigRequest {
@@ -1547,24 +1574,28 @@ func (b0 ExportConfigRequest_builder) Build() *ExportConfigRequest {
 	_, _ = b, x
 	x.xxx_hidden_Connections = b.Connections
 	if b.Secrets != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 6)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 7)
 		x.xxx_hidden_Secrets = *b.Secrets
 	}
 	if b.LicenseKey != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 6)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 7)
 		x.xxx_hidden_LicenseKey = *b.LicenseKey
 	}
 	if b.Settings != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 6)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 7)
 		x.xxx_hidden_Settings = *b.Settings
 	}
 	if b.Charts != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 6)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 7)
 		x.xxx_hidden_Charts = *b.Charts
 	}
 	if b.SavedQueries != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 6)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 7)
 		x.xxx_hidden_SavedQueries = *b.SavedQueries
+	}
+	if b.Snippets != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 6, 7)
+		x.xxx_hidden_Snippets = *b.Snippets
 	}
 	return m0
 }
@@ -1735,6 +1766,7 @@ type PreviewImportResponse struct {
 	xxx_hidden_ChartCount      uint32                 `protobuf:"varint,5,opt,name=chart_count,json=chartCount"`
 	xxx_hidden_DashboardCount  uint32                 `protobuf:"varint,6,opt,name=dashboard_count,json=dashboardCount"`
 	xxx_hidden_SavedQueryCount uint32                 `protobuf:"varint,7,opt,name=saved_query_count,json=savedQueryCount"`
+	xxx_hidden_SnippetCount    uint32                 `protobuf:"varint,8,opt,name=snippet_count,json=snippetCount"`
 	XXX_raceDetectHookData     protoimpl.RaceDetectHookData
 	XXX_presence               [1]uint32
 	unknownFields              protoimpl.UnknownFields
@@ -1817,6 +1849,13 @@ func (x *PreviewImportResponse) GetSavedQueryCount() uint32 {
 	return 0
 }
 
+func (x *PreviewImportResponse) GetSnippetCount() uint32 {
+	if x != nil {
+		return x.xxx_hidden_SnippetCount
+	}
+	return 0
+}
+
 func (x *PreviewImportResponse) SetConnections(v []*SavedConnection) {
 	x.xxx_hidden_Connections = &v
 }
@@ -1831,22 +1870,27 @@ func (x *PreviewImportResponse) SetLicense(v *v1.License) {
 
 func (x *PreviewImportResponse) SetSettings(v bool) {
 	x.xxx_hidden_Settings = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 7)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 8)
 }
 
 func (x *PreviewImportResponse) SetChartCount(v uint32) {
 	x.xxx_hidden_ChartCount = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 7)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 8)
 }
 
 func (x *PreviewImportResponse) SetDashboardCount(v uint32) {
 	x.xxx_hidden_DashboardCount = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 7)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 8)
 }
 
 func (x *PreviewImportResponse) SetSavedQueryCount(v uint32) {
 	x.xxx_hidden_SavedQueryCount = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 6, 7)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 6, 8)
+}
+
+func (x *PreviewImportResponse) SetSnippetCount(v uint32) {
+	x.xxx_hidden_SnippetCount = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 7, 8)
 }
 
 func (x *PreviewImportResponse) HasLicense() bool {
@@ -1884,6 +1928,13 @@ func (x *PreviewImportResponse) HasSavedQueryCount() bool {
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 6)
 }
 
+func (x *PreviewImportResponse) HasSnippetCount() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 7)
+}
+
 func (x *PreviewImportResponse) ClearLicense() {
 	x.xxx_hidden_License = nil
 }
@@ -1908,6 +1959,11 @@ func (x *PreviewImportResponse) ClearSavedQueryCount() {
 	x.xxx_hidden_SavedQueryCount = 0
 }
 
+func (x *PreviewImportResponse) ClearSnippetCount() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 7)
+	x.xxx_hidden_SnippetCount = 0
+}
+
 type PreviewImportResponse_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
@@ -1925,6 +1981,8 @@ type PreviewImportResponse_builder struct {
 	DashboardCount *uint32
 	// saved_query_count counts the file's saved queries.
 	SavedQueryCount *uint32
+	// snippet_count counts the file's snippets.
+	SnippetCount *uint32
 }
 
 func (b0 PreviewImportResponse_builder) Build() *PreviewImportResponse {
@@ -1935,20 +1993,24 @@ func (b0 PreviewImportResponse_builder) Build() *PreviewImportResponse {
 	x.xxx_hidden_Conflicts = b.Conflicts
 	x.xxx_hidden_License = b.License
 	if b.Settings != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 7)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 8)
 		x.xxx_hidden_Settings = *b.Settings
 	}
 	if b.ChartCount != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 7)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 8)
 		x.xxx_hidden_ChartCount = *b.ChartCount
 	}
 	if b.DashboardCount != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 7)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 8)
 		x.xxx_hidden_DashboardCount = *b.DashboardCount
 	}
 	if b.SavedQueryCount != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 6, 7)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 6, 8)
 		x.xxx_hidden_SavedQueryCount = *b.SavedQueryCount
+	}
+	if b.SnippetCount != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 7, 8)
+		x.xxx_hidden_SnippetCount = *b.SnippetCount
 	}
 	return m0
 }
@@ -1961,6 +2023,7 @@ type ImportConfigRequest struct {
 	xxx_hidden_Settings     bool                   `protobuf:"varint,4,opt,name=settings"`
 	xxx_hidden_Charts       bool                   `protobuf:"varint,5,opt,name=charts"`
 	xxx_hidden_SavedQueries bool                   `protobuf:"varint,6,opt,name=saved_queries,json=savedQueries"`
+	xxx_hidden_Snippets     bool                   `protobuf:"varint,7,opt,name=snippets"`
 	XXX_raceDetectHookData  protoimpl.RaceDetectHookData
 	XXX_presence            [1]uint32
 	unknownFields           protoimpl.UnknownFields
@@ -2037,9 +2100,16 @@ func (x *ImportConfigRequest) GetSavedQueries() bool {
 	return false
 }
 
+func (x *ImportConfigRequest) GetSnippets() bool {
+	if x != nil {
+		return x.xxx_hidden_Snippets
+	}
+	return false
+}
+
 func (x *ImportConfigRequest) SetJson(v string) {
 	x.xxx_hidden_Json = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 6)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 7)
 }
 
 func (x *ImportConfigRequest) SetConnections(v []string) {
@@ -2048,22 +2118,27 @@ func (x *ImportConfigRequest) SetConnections(v []string) {
 
 func (x *ImportConfigRequest) SetLicenseKey(v bool) {
 	x.xxx_hidden_LicenseKey = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 6)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 7)
 }
 
 func (x *ImportConfigRequest) SetSettings(v bool) {
 	x.xxx_hidden_Settings = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 6)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 7)
 }
 
 func (x *ImportConfigRequest) SetCharts(v bool) {
 	x.xxx_hidden_Charts = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 6)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 7)
 }
 
 func (x *ImportConfigRequest) SetSavedQueries(v bool) {
 	x.xxx_hidden_SavedQueries = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 6)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 7)
+}
+
+func (x *ImportConfigRequest) SetSnippets(v bool) {
+	x.xxx_hidden_Snippets = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 6, 7)
 }
 
 func (x *ImportConfigRequest) HasJson() bool {
@@ -2101,6 +2176,13 @@ func (x *ImportConfigRequest) HasSavedQueries() bool {
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 5)
 }
 
+func (x *ImportConfigRequest) HasSnippets() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 6)
+}
+
 func (x *ImportConfigRequest) ClearJson() {
 	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
 	x.xxx_hidden_Json = nil
@@ -2126,6 +2208,11 @@ func (x *ImportConfigRequest) ClearSavedQueries() {
 	x.xxx_hidden_SavedQueries = false
 }
 
+func (x *ImportConfigRequest) ClearSnippets() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 6)
+	x.xxx_hidden_Snippets = false
+}
+
 type ImportConfigRequest_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
@@ -2141,6 +2228,8 @@ type ImportConfigRequest_builder struct {
 	// saved_queries saves the file's saved queries whose connection is saved once the import is done, and those of
 	// every connection. One with the id of a saved query replaces it.
 	SavedQueries *bool
+	// snippets saves the file's snippets. One with the id or the letters of a saved one replaces it.
+	Snippets *bool
 }
 
 func (b0 ImportConfigRequest_builder) Build() *ImportConfigRequest {
@@ -2148,25 +2237,29 @@ func (b0 ImportConfigRequest_builder) Build() *ImportConfigRequest {
 	b, x := &b0, m0
 	_, _ = b, x
 	if b.Json != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 6)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 7)
 		x.xxx_hidden_Json = b.Json
 	}
 	x.xxx_hidden_Connections = b.Connections
 	if b.LicenseKey != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 6)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 7)
 		x.xxx_hidden_LicenseKey = *b.LicenseKey
 	}
 	if b.Settings != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 6)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 7)
 		x.xxx_hidden_Settings = *b.Settings
 	}
 	if b.Charts != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 6)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 7)
 		x.xxx_hidden_Charts = *b.Charts
 	}
 	if b.SavedQueries != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 6)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 7)
 		x.xxx_hidden_SavedQueries = *b.SavedQueries
+	}
+	if b.Snippets != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 6, 7)
+		x.xxx_hidden_Snippets = *b.Snippets
 	}
 	return m0
 }
@@ -4054,7 +4147,7 @@ const file_dbselect_v1_config_service_proto_rawDesc = "" +
 	"\bsettings\x18\x01 \x01(\v2\x15.dbselect.v1.SettingsR\bsettings\x12)\n" +
 	"\x10restart_required\x18\x02 \x01(\bR\x0frestartRequired\x12\x17\n" +
 	"\amcp_url\x18\x03 \x01(\tR\x06mcpUrl\x12\x1b\n" +
-	"\tmcp_error\x18\x04 \x01(\tR\bmcpError\"\xcb\x01\n" +
+	"\tmcp_error\x18\x04 \x01(\tR\bmcpError\"\xe7\x01\n" +
 	"\x13ExportConfigRequest\x12 \n" +
 	"\vconnections\x18\x01 \x03(\tR\vconnections\x12\x18\n" +
 	"\asecrets\x18\x02 \x01(\bR\asecrets\x12\x1f\n" +
@@ -4062,11 +4155,12 @@ const file_dbselect_v1_config_service_proto_rawDesc = "" +
 	"licenseKey\x12\x1a\n" +
 	"\bsettings\x18\x04 \x01(\bR\bsettings\x12\x16\n" +
 	"\x06charts\x18\x05 \x01(\bR\x06charts\x12#\n" +
-	"\rsaved_queries\x18\x06 \x01(\bR\fsavedQueries\"*\n" +
+	"\rsaved_queries\x18\x06 \x01(\bR\fsavedQueries\x12\x1a\n" +
+	"\bsnippets\x18\a \x01(\bR\bsnippets\"*\n" +
 	"\x14ExportConfigResponse\x12\x12\n" +
 	"\x04json\x18\x01 \x01(\tR\x04json\"*\n" +
 	"\x14PreviewImportRequest\x12\x12\n" +
-	"\x04json\x18\x01 \x01(\tR\x04json\"\xbf\x02\n" +
+	"\x04json\x18\x01 \x01(\tR\x04json\"\xe4\x02\n" +
 	"\x15PreviewImportResponse\x12>\n" +
 	"\vconnections\x18\x01 \x03(\v2\x1c.dbselect.v1.SavedConnectionR\vconnections\x12\x1c\n" +
 	"\tconflicts\x18\x02 \x03(\tR\tconflicts\x126\n" +
@@ -4075,7 +4169,8 @@ const file_dbselect_v1_config_service_proto_rawDesc = "" +
 	"\vchart_count\x18\x05 \x01(\rR\n" +
 	"chartCount\x12'\n" +
 	"\x0fdashboard_count\x18\x06 \x01(\rR\x0edashboardCount\x12*\n" +
-	"\x11saved_query_count\x18\a \x01(\rR\x0fsavedQueryCount\"\xc5\x01\n" +
+	"\x11saved_query_count\x18\a \x01(\rR\x0fsavedQueryCount\x12#\n" +
+	"\rsnippet_count\x18\b \x01(\rR\fsnippetCount\"\xe1\x01\n" +
 	"\x13ImportConfigRequest\x12\x12\n" +
 	"\x04json\x18\x01 \x01(\tR\x04json\x12 \n" +
 	"\vconnections\x18\x02 \x03(\tR\vconnections\x12\x1f\n" +
@@ -4083,7 +4178,8 @@ const file_dbselect_v1_config_service_proto_rawDesc = "" +
 	"licenseKey\x12\x1a\n" +
 	"\bsettings\x18\x04 \x01(\bR\bsettings\x12\x16\n" +
 	"\x06charts\x18\x05 \x01(\bR\x06charts\x12#\n" +
-	"\rsaved_queries\x18\x06 \x01(\bR\fsavedQueries\"\x16\n" +
+	"\rsaved_queries\x18\x06 \x01(\bR\fsavedQueries\x12\x1a\n" +
+	"\bsnippets\x18\a \x01(\bR\bsnippets\"\x16\n" +
 	"\x14ImportConfigResponse\":\n" +
 	"\x1aFindToolConnectionsRequest\x12\x1c\n" +
 	"\tpasswords\x18\x01 \x01(\bR\tpasswords\"z\n" +

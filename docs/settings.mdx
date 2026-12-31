@@ -1,4 +1,4 @@
-dbSelect's settings are four pages, and everything you change on them is saved in dbSelect's [config file](/docs/config-file). You never need to edit that file by hand, since every part of it has a screen.
+dbSelect's settings are five pages, and everything you change on them is saved in dbSelect's [config file](/docs/config-file). You never need to edit that file by hand, since every part of it has a screen.
 
 ## The settings pages
 
@@ -8,14 +8,15 @@ You can also find a page by name in the command palette (<Kbd>Ctrl</Kbd>+<Kbd>K<
 
 | Page                        | What it holds                                                            |
 | --------------------------- | ------------------------------------------------------------------------ |
-| [General](#general)         | limits and timeouts, and the database tools a dump and a restore run     |
+| [General](#general)         | limits, the SQL editor's help, and a dump and a restore's database tools |
+| [Snippets](#snippets)       | the snippets you write, and the built-in ones                            |
 | [AI clients](#ai-clients)   | the MCP server, each connection's AI access, and how to connect a client |
 | [Privacy](#privacy)         | crash reports, usage analytics, and update checks                        |
 | [Config file](#config-file) | passwords kept in the file, export, and import                           |
 
 ### General
 
-General holds limits and timeouts, which take effect as soon as you save them.
+General holds limits, timeouts, and the SQL editor's switches, which take effect as soon as you save them.
 
 <Shot
   name="settings-general"
@@ -47,6 +48,15 @@ A duration is written as `30s`, `5m`, or `1h30m`.
 | **Request timeout**          | 2 minutes  | Bounds browsing, edits, reading the catalog, and each call an AI client makes. A query in the editor runs until you cancel it.                                                  |
 | **Idle transaction timeout** | 15 minutes | A query tab's open transaction with no run, commit, or rollback for this long is rolled back, so a tab left alone holds no locks.                                               |
 
+Under **SQL editor**, four switches turn off what the [SQL editor](/docs/sql-editor) helps with. All are on at first.
+
+| Setting                                          | What it does                                                                                |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------- |
+| **Snippets**                                     | Offers a [snippet](/docs/sql-editor#snippets) when you type its letters.                    |
+| **Expand \* to columns**                         | Offers a table's columns in place of a `*` before the cursor.                               |
+| **Joins from foreign keys**                      | After `JOIN`, offers the tables a foreign key leads to, with `ON` written.                  |
+| **Ask before an UPDATE or DELETE with no WHERE** | Asks before such a statement runs, on every connection, with or without **Confirm writes**. |
+
 **Advanced timeouts**, a fold under them, holds three settings that are seldom worth changing. While it's shut, it says whether they're all at their defaults. It opens by itself when one isn't.
 
 | Setting                    | Default    | What it does                                                                          |
@@ -60,6 +70,25 @@ dbSelect reads **Session sweep interval** only when it starts. After you save it
 **Database tools**, another fold, lists the tools a [dump and a restore](/docs/dump-and-restore) run, such as `pg_dump` and `mysqldump`. Its summary says how many dbSelect found. Each row shows where the tool is and its version, or what's wrong and how to get one.
 
 To use another copy of a tool, type its full path in its row and save. In the desktop app, **Browse…** picks the file. dbSelect then uses that path instead of the one it finds, and **Use the one dbSelect finds** puts the search back.
+
+### Snippets
+
+Snippets lists the [snippets](/docs/sql-editor#snippets) the SQL editor offers: a few letters that become a query when you press <Kbd>Tab</Kbd>. **Yours** holds the ones you write, and **Built in** the ones dbSelect comes with. Each change is saved as you make it.
+
+To write one, choose **New snippet** and fill in:
+
+| Field       | What it holds                                                                                                                  |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| **Letters** | What you type in the editor: letters, digits, and `_`, at most 32. No two of yours have the same letters, whatever their case. |
+| **Name**    | What the editor shows beside the letters. It can be empty.                                                                     |
+| **Query**   | The SQL. Write `${name}` where something is to be filled in, and `${}` where the cursor ends.                                  |
+| **Only on** | The databases it's offered on. Empty offers it on every SQL database.                                                          |
+
+- **Edit** and **Delete**, in a snippet's row, change it and remove it.
+- **On**, in a built-in's row, stops offering it, or offers it again.
+- **Copy to yours** starts a snippet of yours from a built-in. Yours is then offered in its place, wherever yours is offered.
+
+The page shows a built-in as most databases write it. The editor writes it as your database does, so `ssf` uses `TOP` on SQL Server.
 
 ### AI clients
 
@@ -115,6 +144,7 @@ dbSelect saves `dbselect-config.json`. Before you choose **Export**, a line besi
 | --------------------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Include charts and dashboards** | on       | The saved charts and dashboards of the connections ticked.                                                                                                                                                     |
 | **Include saved queries**         | on       | The saved queries of the connections ticked, and those offered on every connection.                                                                                                                            |
+| **Include snippets**              | on       | The snippets you wrote. Which built-in ones are off is a setting.                                                                                                                                              |
 | **Include passwords**             | off      | Connection passwords, the passwords inside connection URLs, AI logins' passwords, SSH key files' passphrases, and SSH passwords, those your keyring keeps among them. Without it, the file holds none of them. |
 | **Include the license key**       | off      | Your license key, so the importing dbSelect is licensed by it. A free license, and when a Free Trial began, stay with each copy.                                                                               |
 | **Include settings**              | off      | Every setting, as it stands now.                                                                                                                                                                               |
@@ -143,4 +173,5 @@ Everything ticked is saved together, or nothing is.
 - A license key in the file starts ticked only when this dbSelect holds no key.
 - A dashboard comes with its charts. A tile whose chart the import leaves out is dropped.
 - A saved query or a chart whose connection isn't saved once the import is done is left out.
+- A snippet in the file takes the place of one of yours that has its letters.
 - A file a later version of dbSelect exported is refused. Import it in that version or a later one.

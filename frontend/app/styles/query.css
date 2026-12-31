@@ -195,6 +195,24 @@
   min-width: 0;
 }
 
+.editor-hints {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--wa-space-xs);
+  min-width: 0;
+}
+
+span.editor-hint-keys:not(.chip) {
+  color: var(--wa-color-text-quiet);
+  font-size: var(--wa-font-size-xs);
+  white-space: nowrap;
+}
+
+.editor-no-where {
+  height: auto;
+  cursor: help;
+}
+
 @keyframes query-flash {
   from {
     background-color: var(--db-color-highlight);
@@ -1086,6 +1104,7 @@
 
 @container content (width < 36rem) {
   .query-transaction-label,
+  .editor-hint-keys,
   .query-outcome-words {
     position: absolute;
     width: 1px;

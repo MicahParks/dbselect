@@ -243,6 +243,7 @@ func run(l *slog.Logger, tail *report.Tailer, configPath, site string, secrets s
 		Chart:      service.NewChart(store, charts, l),
 		Dashboard:  service.NewDashboard(store, charts, l),
 		SavedQuery: service.NewSavedQuery(store, l),
+		Snippet:    service.NewSnippet(store, l),
 		Reporting:  service.NewReporting(store, reports, usage, sender, updates, licenses.Key, l),
 		Update:     service.NewUpdate(updates),
 		Approval:   service.NewApproval(approvals),

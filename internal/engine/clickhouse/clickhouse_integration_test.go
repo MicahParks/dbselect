@@ -299,7 +299,7 @@ func server(t *testing.T, protocol string) {
 		for _, r := range ours.GetRelations() {
 			kinds[r.GetName()] = r.GetKind()
 			if r.GetName() == "people" {
-				if r.GetEstimatedRows() != 6 || r.GetComment() != "who" || !slices.Equal(r.GetColumns()[:3], []string{"id", "name", "score"}) {
+				if r.GetEstimatedRows() != 6 || r.GetComment() != "who" || !slices.Equal(r.GetColumns()[:3], []string{"id", "name", "score"}) || !slices.Equal(r.GetStarOmits(), []string{"doubled"}) {
 					t.Errorf("people = %v", r)
 				}
 			}

@@ -1,4 +1,5 @@
 import { Engine } from "~/gen/dbselect/v1/connection_pb";
+import { reserved } from "./reserved";
 
 function mysqlFamily(engine: Engine): boolean {
   return engine === Engine.MYSQL || engine === Engine.MARIADB;
@@ -22,6 +23,32 @@ export function quoteIdent(engine: Engine, name: string): string {
   }
   const q = mysqlFamily(engine) ? "`" : '"';
   return q + name.replaceAll(q, q + q) + q;
+}
+
+/**
+ * fold is a bare name as the engine's catalog keeps it: PostgreSQL and CockroachDB lower its case, Oracle and
+ * Firebird raise it, and the others keep it.
+ */
+export function fold(engine: Engine, name: string): string {
+  switch (engine) {
+    case Engine.POSTGRESQL:
+    case Engine.COCKROACHDB:
+      return name.toLowerCase();
+    case Engine.ORACLE:
+    case Engine.FIREBIRD:
+      return name.toUpperCase();
+  }
+  return name;
+}
+
+/** bareIdent is a name as the engine's SQL takes it, in quotes only where it would be read as another without them. */
+export function bareIdent(engine: Engine, name: string): string {
+  const first = engine === Engine.ORACLE || engine === Engine.FIREBIRD ? "[A-Za-z]" : "[A-Za-z_]";
+  const bare =
+    new RegExp(`^${first}[A-Za-z0-9_]*$`).test(name) &&
+    fold(engine, name) === name &&
+    !reserved(engine, name);
+  return bare ? name : quoteIdent(engine, name);
 }
 
 /**

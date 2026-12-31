@@ -2,6 +2,7 @@ import "@awesome.me/webawesome-pro/dist/components/button/button.js";
 import "@awesome.me/webawesome-pro/dist/components/split-panel/split-panel.js";
 import "@awesome.me/webawesome-pro/dist/components/tooltip/tooltip.js";
 import type WaSplitPanel from "@awesome.me/webawesome-pro/dist/components/split-panel/split-panel.js";
+import { faBolt } from "@fortawesome/sharp-solid-svg-icons/faBolt";
 import { faClockRotateLeft } from "@fortawesome/sharp-solid-svg-icons/faClockRotateLeft";
 import { faDiagramSubtask } from "@fortawesome/sharp-solid-svg-icons/faDiagramSubtask";
 import { faFileExport } from "@fortawesome/sharp-solid-svg-icons/faFileExport";
@@ -14,6 +15,7 @@ import { faIndent } from "@fortawesome/sharp-solid-svg-icons/faIndent";
 import { faKeyboard } from "@fortawesome/sharp-solid-svg-icons/faKeyboard";
 import { faPlay } from "@fortawesome/sharp-solid-svg-icons/faPlay";
 import { faStop } from "@fortawesome/sharp-solid-svg-icons/faStop";
+import { faTableColumns } from "@fortawesome/sharp-solid-svg-icons/faTableColumns";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { Navigate, useNavigate } from "react-router";
@@ -24,6 +26,7 @@ import { openShortcuts } from "~/components/shortcuts";
 import { notify } from "~/components/toast";
 import { Toolbar, type ToolbarItem } from "~/components/toolbar";
 import { canFormat } from "~/editor/format";
+import type { HelperStatus } from "~/editor/helpers";
 import { SqlEditor, type RunTarget, type SqlEditorHandle } from "~/editor/sql-editor";
 import { Capability } from "~/gen/dbselect/v1/connection_pb";
 import { ExplainMode, Misplacement } from "~/gen/dbselect/v1/dbselect_service_pb";
@@ -33,10 +36,12 @@ import { useMedia } from "~/lib/media";
 import { usePersistedNumber } from "~/lib/persist";
 import { identity } from "~/lib/session";
 import { countOf } from "~/lib/text";
+import { SnippetDrawer } from "~/settings/snippet-drawer";
 import { openExport } from "~/tools/open";
 import { useAskWrite } from "~/workspace/confirm-writes";
 import { isOpen, useTransaction } from "~/workspace/consoles";
 import { useUnit, useWorkspace } from "~/workspace/context";
+import { EditorHints } from "~/workspace/editor-hints";
 import { markFor, placeOf } from "~/workspace/error-place";
 import { pushHistory } from "~/workspace/history";
 import { HistoryDrawer } from "~/workspace/history-drawer";
@@ -50,8 +55,9 @@ import {
   type Needs,
 } from "~/workspace/parameters";
 import { useQueryCompletion } from "~/workspace/query-completion";
-import { WithValues } from "~/workspace/ran-with";
+import { useQueryHelpers } from "~/workspace/query-helpers";
 import { ResultsPane } from "~/workspace/results";
+import { askOf, endsOf } from "~/workspace/run-ask";
 import { QueryStatus } from "~/workspace/query-status";
 import {
   ranSql,
@@ -120,6 +126,9 @@ function QueryView({ tab }: { tab: QueryTabModel }) {
     }
   }, [running]);
   const completion = useQueryCompletion();
+  const helpers = useQueryHelpers();
+  const [hints, setHints] = useState<HelperStatus>();
+  const [keeping, setKeeping] = useState<string>();
   const [historyOpen, setHistoryOpen] = useState(false);
   const beside = useMedia(BESIDE);
   const [split, setSplit] = usePersistedNumber("dbselect.querySplit", 40);
@@ -171,22 +180,23 @@ function QueryView({ tab }: { tab: QueryTabModel }) {
         return;
       }
       if (done.asks) {
-        const one = done.asks.length === 1;
-        askWrite({
-          title: `Run ${countOf(done.asks.length, `${unit} that may write`, `${unit}s that may write`)}`,
-          confirmLabel: one ? "Run it" : "Run them",
-          lead: one
-            ? `This ${unit} may write, and nothing has run yet:`
-            : `These ${unit}s may write, and nothing has run yet:`,
-          statements: done.asks.map((s) => s.sql),
-          notes: done.asks.map(
-            (s) =>
-              s.parameters.length > 0 && (
-                <WithValues names={s.parameters} values={done.parameters} />
-              ),
+        const count = done.asks.statements.length;
+        const words = {
+          unit,
+          title: `Run ${countOf(count, `${unit} that may write`, `${unit}s that may write`)}`,
+          confirmLabel: count === 1 ? "Run it" : "Run them",
+          lead:
+            count === 1
+              ? `This ${unit} may write, and nothing has run yet:`
+              : `These ${unit}s may write, and nothing has run yet:`,
+          ends: endsOf({ engine: connection.engine, target, explain, inTransaction }),
+          values: done.parameters,
+        };
+        askWrite(
+          askOf(done.asks, words, () =>
+            start(target, explain, { ...options, writesConfirmed: true }),
           ),
-          run: () => start(target, explain, { ...options, writesConfirmed: true }),
-        });
+        );
         return;
       }
       pushHistory(identity(connection), {
@@ -257,6 +267,15 @@ function QueryView({ tab }: { tab: QueryTabModel }) {
     } catch (err) {
       notify(`Not formatted. ${err instanceof Error ? err.message : String(err)}`, "warning", 6000);
     }
+  };
+
+  const expandStar = () => {
+    const left = editor.current?.expandStar();
+    if (left) {
+      const whose = left.unknown ? `of ${left.unknown} ` : "";
+      notify(`The columns ${whose}are not known here, so * was left as it is.`, "warning", 6000);
+    }
+    editor.current?.focus();
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -435,6 +454,44 @@ function QueryView({ tab }: { tab: QueryTabModel }) {
         keywords: "earlier previous statements",
         run: () => setHistoryOpen(true),
       },
+      ...(hints?.star
+        ? [
+            {
+              id: "query:expand-star",
+              group: "Editor",
+              label: "Expand * to columns",
+              detail: "at the cursor",
+              icon: faTableColumns,
+              keywords: "star select all names",
+              run: expandStar,
+            },
+          ]
+        : []),
+      ...(helpers?.snippets ?? []).map((snippet) => ({
+        id: `query:snippet:${snippet.letters}`,
+        group: "Snippets",
+        label: snippet.name,
+        detail: snippet.letters,
+        icon: faBolt,
+        keywords: "snippet insert write",
+        run: () => {
+          editor.current?.focus();
+          editor.current?.insertSnippet(snippet);
+        },
+      })),
+      ...(isSql
+        ? [
+            {
+              id: "query:snippets",
+              group: "Snippets",
+              label: "Edit snippets",
+              detail: "in Settings",
+              icon: faBolt,
+              keywords: "snippet settings new",
+              run: () => void navigate("/settings/snippets"),
+            },
+          ]
+        : []),
     ];
   });
 
@@ -552,6 +609,19 @@ function QueryView({ tab }: { tab: QueryTabModel }) {
           },
         ]
       : []),
+    ...(isSql
+      ? [
+          {
+            id: "save-snippet",
+            label: "Save selection as snippet…",
+            icon: faBolt,
+            place: "more" as const,
+            disabled: !hints?.selected,
+            why: hints?.selected ? "to write again by a few letters" : "Select the text to keep",
+            onSelect: () => setKeeping(editor.current?.selection()),
+          },
+        ]
+      : []),
     ...(binds
       ? [
           {
@@ -589,13 +659,20 @@ function QueryView({ tab }: { tab: QueryTabModel }) {
         className="query-toolbar"
         items={items}
         end={
-          <QueryStatus
-            waiting={waiting}
-            cancelling={cancelling}
-            onCancel={cancel}
-            settled={settled}
-            fresh={settled?.queryId !== found}
-          />
+          <>
+            <EditorHints
+              status={hints}
+              onNext={() => editor.current?.nextPlace()}
+              onDone={() => editor.current?.endPlaces()}
+            />
+            <QueryStatus
+              waiting={waiting}
+              cancelling={cancelling}
+              onCancel={cancel}
+              settled={settled}
+              fresh={settled?.queryId !== found}
+            />
+          </>
         }
       />
       <wa-split-panel
@@ -620,6 +697,8 @@ function QueryView({ tab }: { tab: QueryTabModel }) {
             otherSchemas={completion.otherSchemas}
             catalog={completion.catalog}
             keyspace={completion.keyspace}
+            helpers={helpers}
+            onHelperStatus={setHints}
             errorMark={place ? errorMark : null}
             autoFocus
           />
@@ -680,6 +759,17 @@ function QueryView({ tab }: { tab: QueryTabModel }) {
           void navigate(tabHref(connection.id, store.newQueryTab(sql)));
         }}
       />
+      {isSql && (
+        <SnippetDrawer
+          open={keeping !== undefined}
+          sql={keeping}
+          onClose={() => {
+            setKeeping(undefined);
+            // Once shut the drawer gives the focus to the button that opened it, a task later.
+            window.setTimeout(() => editor.current?.focus());
+          }}
+        />
+      )}
       {naming !== null && (
         <SaveQueryDialog
           sql={tab.sql}

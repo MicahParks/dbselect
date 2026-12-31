@@ -15,6 +15,7 @@ import { countUsage } from "~/lib/reporting";
 import { countOf, formatBytes } from "~/lib/text";
 import { SqlText } from "~/table/sql-text";
 import { useAskWrite } from "~/workspace/confirm-writes";
+import { askOf } from "~/workspace/run-ask";
 import { useUnit, useWorkspace } from "~/workspace/context";
 import { WithValues } from "~/workspace/ran-with";
 import {
@@ -94,20 +95,21 @@ function Form({ statement, exporting }: { statement: Statement; exporting: Expor
       } catch (err) {
         const writes = writesToConfirm(err);
         if (writes) {
-          askWrite({
-            title: `Export a ${unit} that may write`,
-            confirmLabel: "Export it",
-            lead: `This ${unit} may write, and nothing has run yet. The export runs it again, writes and all:`,
-            statements: writes.map((w) => w.sql),
-            notes: writes.map(
-              (w) =>
-                w.parameters.length > 0 &&
-                statement.parameters && (
-                  <WithValues names={w.parameters} values={statement.parameters} />
-                ),
+          askWrite(
+            askOf(
+              writes,
+              {
+                unit,
+                title: `Export a ${unit} that may write`,
+                confirmLabel: "Export it",
+                lead: `This ${unit} may write, and nothing has run yet. The export runs it again, writes and all:`,
+                ends: () =>
+                  "The export runs it again on a connection of its own, which no Rollback of this tab reaches.",
+                values: statement.parameters,
+              },
+              () => start(true),
             ),
-            run: () => start(true),
-          });
+          );
         }
         throw err;
       }

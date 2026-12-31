@@ -139,6 +139,8 @@ message ExportConfigRequest {
   bool charts = 5;
   // saved_queries writes the saved queries of the connections exported, and those of every connection.
   bool saved_queries = 6;
+  // snippets writes the customer's own snippets.
+  bool snippets = 7;
 }
 
 message ExportConfigResponse {
@@ -165,6 +167,8 @@ message PreviewImportResponse {
   uint32 dashboard_count = 6;
   // saved_query_count counts the file's saved queries.
   uint32 saved_query_count = 7;
+  // snippet_count counts the file's snippets.
+  uint32 snippet_count = 8;
 }
 
 message ImportConfigRequest {
@@ -180,6 +184,8 @@ message ImportConfigRequest {
   // saved_queries saves the file's saved queries whose connection is saved once the import is done, and those of
   // every connection. One with the id of a saved query replaces it.
   bool saved_queries = 6;
+  // snippets saves the file's snippets. One with the id or the letters of a saved one replaces it.
+  bool snippets = 7;
 }
 
 message ImportConfigResponse {}

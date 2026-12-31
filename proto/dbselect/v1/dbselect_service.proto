@@ -712,8 +712,9 @@ message ExecuteQueryRequest {
   // count_all reads every row of each result set to count it. Unset, a statement that only reads stops at max_rows
   // with row_count_capped; one that may write is read to its end.
   bool count_all = 8;
-  // writes_confirmed runs statements that may write on a connection that confirms writes. Unset, such a run is
-  // refused whole with failed_precondition and a WritesNeedConfirming detail, and nothing runs.
+  // writes_confirmed runs statements that may write on a connection that confirms writes, and an UPDATE or DELETE
+  // with no WHERE on any. Unset, such a run is refused whole with failed_precondition and a WritesNeedConfirming
+  // detail, and nothing runs.
   bool writes_confirmed = 9;
   // parameters are the values of the :name placeholders in the statements run, on an engine with
   // CAPABILITY_QUERY_PARAMETERS. A run holding a placeholder they lack is refused whole with failed_precondition and
@@ -759,9 +760,29 @@ enum Misplacement {
   MISPLACEMENT_STATEMENT = 3;
 }
 
-// WritesNeedConfirming is a refusal's detail: each statement that may write, as the run would send it.
+// WritesNeedConfirming is a refusal's detail: what the customer agrees to before the run is sent again.
 message WritesNeedConfirming {
+  // statements are those that may write, on a connection that confirms writes.
   repeated StatementText statements = 1;
+  // without_where are the UPDATEs and DELETEs with no WHERE, on any connection while Settings.confirm_no_where is on.
+  repeated WriteWithoutWhere without_where = 2;
+}
+
+// WriteWithoutWhere is an UPDATE or a DELETE whose own level has no WHERE.
+message WriteWithoutWhere {
+  // statement is the statement that holds it.
+  StatementText statement = 1;
+  RowWrite write = 2;
+  // table is the table it names, as written; empty where a query stands in its place.
+  string table = 3;
+  // every_row is one that no join, second table, limit, or partition narrows either.
+  bool every_row = 4;
+}
+
+enum RowWrite {
+  ROW_WRITE_UNSPECIFIED = 0;
+  ROW_WRITE_UPDATE = 1;
+  ROW_WRITE_DELETE = 2;
 }
 
 // StatementText is one statement of a request's sql: its code point offset and length, and its text.

@@ -166,6 +166,8 @@ type ExecParams struct {
 	// ConfirmWrites refuses, with *WritesNeedConfirming and before any statement runs, a run of statements that
 	// may write.
 	ConfirmWrites bool
+	// ConfirmNoWhere refuses, the same way, a run that holds an UPDATE or a DELETE with no WHERE.
+	ConfirmNoWhere bool
 	// MayWrite tells a statement that may write, in the engine's language. Nil is the SQL syntax's MayWrite where
 	// Statements splits by one, and else every statement a write.
 	MayWrite func(sql string) bool
@@ -180,6 +182,8 @@ type ExecParams struct {
 	placeholders func(sql string) []sqlsplit.Placeholder
 	// locksRows tells a read that locks the rows it reads, where WithSyntax gave the syntax that says so.
 	locksRows func(sql string) bool
+	// withoutWhere are a statement's writes with no WHERE, where WithSyntax gave the syntax that says so.
+	withoutWhere func(sql string) []NoWhere
 }
 
 // Writes reports a statement that may write, by MayWrite.
@@ -194,6 +198,7 @@ func (p ExecParams) WithSyntax(syntax sqlsplit.Syntax) ExecParams {
 		p.MayWrite = func(sql string) bool { return MayWrite(sql, syntax) }
 	}
 	p.locksRows = func(sql string) bool { return LocksRows(sql, syntax) }
+	p.withoutWhere = func(sql string) []NoWhere { return WithoutWhere(sql, syntax) }
 	p.placeholders = func(sql string) []sqlsplit.Placeholder { return sqlsplit.Placeholders(sql, syntax) }
 	return p
 }
@@ -211,14 +216,20 @@ func (p ExecParams) StopAt(sql string) int {
 	return p.MaxRows
 }
 
-// WritesNeedConfirming refuses a run on a connection that confirms writes: its statements that may write.
+// WritesNeedConfirming refuses a run until the customer agrees to it.
 type WritesNeedConfirming struct {
+	// Statements are those that may write, on a connection that confirms writes.
 	Statements []sqlsplit.Statement
-	// Parameters are the names of each statement's placeholders, where the run binds them.
+	// Parameters are the names of each one's placeholders, where the run binds them.
 	Parameters [][]string
+	// NoWhere are the UPDATEs and DELETEs with no WHERE, on any connection.
+	NoWhere []NoWhere
 }
 
 func (e *WritesNeedConfirming) Error() string {
+	if len(e.Statements) == 0 {
+		return "an UPDATE or DELETE has no WHERE: confirm it to run"
+	}
 	return "this connection confirms writes, and these statements may write: confirm them to run"
 }
 
@@ -234,7 +245,7 @@ func (p ExecParams) Statements(syntax sqlsplit.Syntax) ([]sqlsplit.Statement, er
 // Pick is what a run executes of SQL's statements, divided by an engine's own splitter: the one at Cursor where it
 // is set. None is ErrEmptyQuery, more than one where ReadOnly or Single asks for one is ErrManyStatements, one with
 // a placeholder no value was given for where AskParameters is set is *ParametersNeeded, and one that may write where
-// ConfirmWrites is set is *WritesNeedConfirming.
+// ConfirmWrites is set, or an UPDATE or DELETE with no WHERE where ConfirmNoWhere is, is *WritesNeedConfirming.
 func (p ExecParams) Pick(stmts []sqlsplit.Statement) ([]sqlsplit.Statement, error) {
 	if len(stmts) == 0 {
 		return nil, ErrEmptyQuery
@@ -248,17 +259,21 @@ func (p ExecParams) Pick(stmts []sqlsplit.Statement) ([]sqlsplit.Statement, erro
 	if needed := p.needed(stmts); needed != nil {
 		return nil, needed
 	}
-	if p.ConfirmWrites {
-		var refusal WritesNeedConfirming
-		for _, s := range stmts {
-			if p.Writes(s.SQL) {
-				refusal.Statements = append(refusal.Statements, s)
-				refusal.Parameters = append(refusal.Parameters, p.names(s.SQL))
+	var refusal WritesNeedConfirming
+	for _, s := range stmts {
+		if p.ConfirmWrites && p.Writes(s.SQL) {
+			refusal.Statements = append(refusal.Statements, s)
+			refusal.Parameters = append(refusal.Parameters, p.names(s.SQL))
+		}
+		if p.ConfirmNoWhere && p.withoutWhere != nil {
+			for _, found := range p.withoutWhere(s.SQL) {
+				found.Statement, found.Parameters = s, p.names(s.SQL)
+				refusal.NoWhere = append(refusal.NoWhere, found)
 			}
 		}
-		if len(refusal.Statements) > 0 {
-			return nil, &refusal
-		}
+	}
+	if len(refusal.Statements)+len(refusal.NoWhere) > 0 {
+		return nil, &refusal
 	}
 	return stmts, nil
 }

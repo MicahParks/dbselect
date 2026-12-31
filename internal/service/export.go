@@ -24,6 +24,7 @@ func (s *ConfigService) ExportConfig(ctx context.Context, req *dbselectv1.Export
 		Settings:     req.GetSettings(),
 		Charts:       req.GetCharts(),
 		SavedQueries: req.GetSavedQueries(),
+		Snippets:     req.GetSnippets(),
 	}, s.secrets)
 	if errors.Is(err, config.ErrInvalid) {
 		return nil, connect.NewError(connect.CodeInvalidArgument, err.Error())
@@ -41,6 +42,7 @@ func (s *ConfigService) ExportConfig(ctx context.Context, req *dbselectv1.Export
 		"settings", req.GetSettings(),
 		"charts", req.GetCharts(),
 		"savedQueries", req.GetSavedQueries(),
+		"snippets", req.GetSnippets(),
 	)
 	return dbselectv1.ExportConfigResponse_builder{Json: proto.String(string(data))}.Build(), nil
 }
@@ -64,6 +66,7 @@ func (s *ConfigService) PreviewImport(_ context.Context, req *dbselectv1.Preview
 		ChartCount:      proto.Uint32(uint32(len(imported.Charts))),
 		DashboardCount:  proto.Uint32(uint32(len(imported.Dashboards))),
 		SavedQueryCount: proto.Uint32(uint32(len(imported.SavedQueries))),
+		SnippetCount:    proto.Uint32(uint32(len(imported.Snippets))),
 	}
 	if licensed, err := s.licenses.Verify(imported.LicenseKey); err == nil {
 		b.License = licensed
@@ -124,6 +127,9 @@ func (s *ConfigService) ImportConfig(ctx context.Context, req *dbselectv1.Import
 		if req.GetSavedQueries() {
 			imported.AddSavedQueries(c)
 		}
+		if req.GetSnippets() {
+			imported.AddSnippets(c)
+		}
 		return nil
 	}
 	_, err = s.save(ctx, puts, func() (config.Config, error) {
@@ -157,6 +163,7 @@ func (s *ConfigService) ImportConfig(ctx context.Context, req *dbselectv1.Import
 		"settings", req.GetSettings(),
 		"charts", req.GetCharts(),
 		"savedQueries", req.GetSavedQueries(),
+		"snippets", req.GetSnippets(),
 	)
 	return &dbselectv1.ImportConfigResponse{}, nil
 }

@@ -1,6 +1,7 @@
 import "@awesome.me/webawesome-pro/dist/components/callout/callout.js";
 import type { IconDefinition } from "@fortawesome/fontawesome-svg-core";
 import { faArrowLeft } from "@fortawesome/sharp-solid-svg-icons/faArrowLeft";
+import { faBolt } from "@fortawesome/sharp-solid-svg-icons/faBolt";
 import { faFileExport } from "@fortawesome/sharp-solid-svg-icons/faFileExport";
 import { faGaugeHigh } from "@fortawesome/sharp-solid-svg-icons/faGaugeHigh";
 import { faMicrochipAi } from "@fortawesome/sharp-solid-svg-icons/faMicrochipAi";
@@ -20,6 +21,7 @@ export async function clientLoader() {
 
 const pages: { to: string; label: string; icon: IconDefinition }[] = [
   { to: "/settings", label: "General", icon: faGaugeHigh },
+  { to: "/settings/snippets", label: "Snippets", icon: faBolt },
   { to: "/settings/mcp", label: "AI clients", icon: faMicrochipAi },
   { to: "/settings/reporting", label: "Privacy", icon: faShieldHalved },
   { to: "/settings/transfer", label: "Config file", icon: faFileExport },

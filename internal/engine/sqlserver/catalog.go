@@ -34,7 +34,7 @@ WHERE o.type IN ('U', 'V', 'SO') AND (@p1 = 1 OR NOT %s)
 ORDER BY 1, 2`
 
 	columnNamesSQL = `
-SELECT SCHEMA_NAME(o.schema_id), o.name, c.name
+SELECT SCHEMA_NAME(o.schema_id), o.name, c.name, c.is_hidden
 FROM sys.all_columns c
 JOIN sys.all_objects o ON o.object_id = c.object_id
 WHERE o.type IN ('U', 'V') AND (@p1 = 1 OR NOT %s)
@@ -120,11 +120,15 @@ func (d *DB) Catalog(ctx context.Context, includeSystem bool) ([]*dbselectv1.Sch
 
 	err = d.each(ctx, fmt.Sprintf(columnNamesSQL, objectSchema), args, func(rows *sql.Rows) error {
 		var schemaName, name, columnName string
-		if err := rows.Scan(&schemaName, &name, &columnName); err != nil {
+		var omitted bool
+		if err := rows.Scan(&schemaName, &name, &columnName, &omitted); err != nil {
 			return err
 		}
 		if relation, ok := relations[[2]string{schemaName, name}]; ok {
 			relation.SetColumns(append(relation.GetColumns(), columnName))
+			if omitted {
+				relation.SetStarOmits(append(relation.GetStarOmits(), columnName))
+			}
 		}
 		return nil
 	})

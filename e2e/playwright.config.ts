@@ -333,7 +333,7 @@ const server = (listenPort: number, config: string, site: StandInSite, home?: st
   reuseExistingServer: false,
 });
 
-const configSpecs = /(imports|mcp|queries|reporting|saved|settings|transfer)\.spec\.ts$/;
+const configSpecs = /(imports|mcp|queries|reporting|saved|settings|snippets|transfer)\.spec\.ts$/;
 const chartsSpec = /charts\.spec\.ts$/;
 const engineSpec = /engines\.spec\.ts$/;
 /**

@@ -256,13 +256,6 @@ func OwnParameter(sql string, syntax Syntax) string {
 	return ""
 }
 
-func isQQuote(r []rune, i int) bool {
-	if r[i] == 'n' || r[i] == 'N' {
-		i++
-	}
-	return (at(r, i) == 'q' || at(r, i) == 'Q') && at(r, i+1) == '\'' && at(r, i+2) != 0
-}
-
 // startsLine reports only space before i on its line.
 func startsLine(r []rune, i int) bool {
 	for i--; i >= 0 && r[i] != '\n'; i-- {

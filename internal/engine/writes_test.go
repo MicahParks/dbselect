@@ -1,7 +1,11 @@
 package engine
 
 import (
+	"encoding/json"
 	"errors"
+	"os"
+	"slices"
+	"strings"
 	"testing"
 
 	"github.com/MicahParks/dbselect/internal/engine/sqlsplit"
@@ -35,6 +39,86 @@ func TestMayWrite(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			if got := MayWrite(tc.sql, tc.syntax); got != tc.want {
 				t.Errorf("MayWrite(%q) = %v, want %v", tc.sql, got, tc.want)
+			}
+		})
+	}
+}
+
+// TestWithoutWhere reads the cases the editor's own reading of them (editor/no-where.test.ts) is held to as well.
+func TestWithoutWhere(t *testing.T) {
+	syntaxes := map[string]sqlsplit.Syntax{
+		"PostgreSQL": sqlsplit.PostgreSQL, "MySQL": sqlsplit.MySQL, "SQLite": sqlsplit.SQLite, "MSSQL": sqlsplit.TSQL,
+		"PLSQL": sqlsplit.Oracle, "Firebird": sqlsplit.Firebird, "ClickHouse": sqlsplit.ClickHouse, "Trino": sqlsplit.Trino,
+		"PartiQL": {},
+	}
+	data, err := os.ReadFile("testdata/nowhere.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var tests []struct {
+		Name    string
+		Dialect string
+		SQL     string
+		Want    []string
+	}
+	if err := json.Unmarshal(data, &tests); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range tests {
+		t.Run(tc.Name, func(t *testing.T) {
+			syntax, ok := syntaxes[tc.Dialect]
+			if !ok {
+				t.Fatalf("no syntax for %s", tc.Dialect)
+			}
+			got := []string{}
+			for _, n := range WithoutWhere(tc.SQL, syntax) {
+				said := strings.TrimPrefix(n.Verb.String(), "ROW_WRITE_") + " " + n.Table
+				if n.EveryRow {
+					said += " every row"
+				}
+				got = append(got, said)
+			}
+			if !slices.Equal(got, tc.Want) {
+				t.Errorf("WithoutWhere(%q) = %q, want %q", tc.SQL, got, tc.Want)
+			}
+		})
+	}
+}
+
+func TestPickConfirmNoWhere(t *testing.T) {
+	tests := map[string]struct {
+		sql     string
+		off     bool
+		writes  bool
+		cursor  int
+		want    []string
+		refused int
+	}{
+		"each write with none is named with its statement": {sql: "SELECT 1; DELETE FROM a; UPDATE b SET c = 1 WHERE id = 1; UPDATE d SET c = 1", want: []string{"DELETE FROM a", "UPDATE d SET c = 1"}},
+		"one that is off runs":                             {sql: "DELETE FROM a", off: true},
+		"the statement at the cursor alone":                {sql: "SELECT 1; DELETE FROM a", cursor: 3},
+		"with confirm writes both are one refusal":         {sql: "DELETE FROM a; DELETE FROM b WHERE id = 1", writes: true, want: []string{"DELETE FROM a"}, refused: 2},
+	}
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			p := ExecParams{SQL: tc.sql, ConfirmNoWhere: !tc.off, ConfirmWrites: tc.writes}
+			if tc.cursor > 0 {
+				p.Cursor = &tc.cursor
+			}
+			_, err := p.Statements(sqlsplit.PostgreSQL)
+			refusal, asked := errors.AsType[*WritesNeedConfirming](err)
+			if !asked {
+				if err != nil || len(tc.want) > 0 {
+					t.Fatalf("Statements = %v, want a refusal of %q", err, tc.want)
+				}
+				return
+			}
+			var got []string
+			for _, n := range refusal.NoWhere {
+				got = append(got, n.Statement.SQL)
+			}
+			if !slices.Equal(got, tc.want) || len(refusal.Statements) != tc.refused {
+				t.Errorf("refused %q and %d writes, want %q and %d", got, len(refusal.Statements), tc.want, tc.refused)
 			}
 		})
 	}

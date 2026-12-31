@@ -17,6 +17,7 @@ import { configClient } from "~/lib/api";
 import { downloadFile } from "~/lib/download";
 import { useLicense } from "~/lib/license";
 import { savedQueriesQuery } from "~/lib/saved-queries";
+import { snippetsQuery } from "~/lib/snippets";
 import { countOf, listOf } from "~/lib/text";
 import { Pick } from "./pick";
 import { SectionHead, SettingRow } from "./row";
@@ -34,6 +35,8 @@ export function ExportConfig({ saved }: { saved: SavedConnection[] }) {
   const [settings, setSettings] = useState(false);
   const [charts, setCharts] = useState(true);
   const [savedQueries, setSavedQueries] = useState(true);
+  const [snippets, setSnippets] = useState(true);
+  const written = useQuery(snippetsQuery).data?.snippets.length ?? 0;
   const everyConnection =
     useQuery(savedQueriesQuery).data?.savedQueries.filter((q) => q.connection === "").length ?? 0;
 
@@ -46,6 +49,7 @@ export function ExportConfig({ saved }: { saved: SavedConnection[] }) {
         settings,
         charts,
         savedQueries,
+        snippets,
       }),
     onSuccess: ({ json }) => {
       downloadFile(EXPORT_FILE, "application/json", json);
@@ -53,7 +57,11 @@ export function ExportConfig({ saved }: { saved: SavedConnection[] }) {
     },
   });
   const nothing =
-    chosen.length === 0 && !licenseKey && !settings && !(savedQueries && everyConnection > 0);
+    chosen.length === 0 &&
+    !licenseKey &&
+    !settings &&
+    !(savedQueries && everyConnection > 0) &&
+    !(snippets && written > 0);
   const their = chosen.length === 1 ? "its" : "their";
   const holds = [
     ...(chosen.length > 0
@@ -63,6 +71,7 @@ export function ExportConfig({ saved }: { saved: SavedConnection[] }) {
       : []),
     ...(charts && chosen.length > 0 ? [`${their} charts and dashboards`] : []),
     ...(savedQueries ? ["the saved queries"] : []),
+    ...(snippets && written > 0 ? ["your snippets"] : []),
     ...(licenseKey && licensed ? ["the license key"] : []),
     ...(settings ? ["every setting"] : []),
   ];
@@ -144,6 +153,23 @@ export function ExportConfig({ saved }: { saved: SavedConnection[] }) {
           >
             <wa-switch checked={savedQueries} onInput={(e) => setSavedQueries(checked(e))}>
               <span className="wa-visually-hidden">Include saved queries</span>
+            </wa-switch>
+          </SettingRow>
+          <SettingRow
+            control="switch"
+            name="Include snippets"
+            hint={
+              written > 0
+                ? "The snippets you wrote for the SQL editor. Which built-in ones are off is a setting."
+                : "You have written none."
+            }
+          >
+            <wa-switch
+              checked={snippets && written > 0}
+              disabled={written === 0}
+              onInput={(e) => setSnippets(checked(e))}
+            >
+              <span className="wa-visually-hidden">Include snippets</span>
             </wa-switch>
           </SettingRow>
           <SettingRow

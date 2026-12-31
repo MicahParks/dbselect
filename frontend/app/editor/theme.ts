@@ -100,6 +100,24 @@ export const theme = EditorView.theme({
     textDecorationSkipInk: "none",
     textUnderlineOffset: "0.25em",
   },
+  ".cm-no-where": {
+    textDecoration: "underline wavy var(--wa-color-warning-border-loud)",
+    textDecorationSkipInk: "none",
+    textUnderlineOffset: "0.25em",
+  },
+  ".cm-no-where-says": {
+    maxWidth: "min(28rem, 92vw)",
+    padding: "var(--wa-space-2xs) var(--wa-space-s)",
+    fontFamily: "var(--wa-font-family-body)",
+    fontSize: "var(--wa-font-size-xs)",
+  },
+  ".cm-snippetField": {
+    outline: "var(--db-rule-width) solid var(--wa-color-brand-border-loud)",
+    backgroundColor: "transparent",
+  },
+  ".cm-snippetFieldPosition": {
+    borderLeft: "var(--db-rule-width) solid var(--wa-color-brand-border-loud)",
+  },
   ".cm-error-line": { backgroundColor: "var(--editor-error-line)" },
   ".cm-foldPlaceholder": {
     margin: "0 var(--wa-space-3xs)",
@@ -134,7 +152,13 @@ export const theme = EditorView.theme({
     backgroundColor: "var(--db-color-block)",
     color: "var(--db-color-on-block)",
   },
-  ".cm-completionLabel": { flex: "none" },
+  ".cm-completionLabel": {
+    flex: "0 1 auto",
+    minWidth: "0",
+    overflow: "hidden",
+    textOverflow: "ellipsis",
+    whiteSpace: "nowrap",
+  },
   ".cm-completionMatchedText": {
     textDecoration: "none",
     fontWeight: "var(--wa-font-weight-bold)",
@@ -147,6 +171,8 @@ export const theme = EditorView.theme({
   ".cm-completionDetail": {
     marginInlineStart: "auto",
     paddingInlineStart: "var(--wa-space-l)",
+    flex: "0 1 auto",
+    minWidth: "min(9rem, 40%)",
     overflow: "hidden",
     color: "var(--wa-color-text-quiet)",
     fontFamily: "var(--wa-font-family-body)",
@@ -160,6 +186,25 @@ export const theme = EditorView.theme({
     padding: "var(--wa-space-xs) var(--wa-space-s)",
     fontFamily: "var(--wa-font-family-body)",
     fontSize: "var(--wa-font-size-xs)",
+  },
+  ".cm-helper-sql": {
+    margin: "0",
+    padding: "0",
+    border: "0",
+    backgroundColor: "transparent",
+    maxHeight: "12rem",
+    overflow: "auto",
+    fontFamily: "var(--wa-font-family-code)",
+    fontSize: "var(--db-font-size-data)",
+    lineHeight: "1.6",
+    whiteSpace: "pre-wrap",
+    overflowWrap: "anywhere",
+    scrollbarWidth: "thin",
+  },
+  ".cm-helper-sql + p": {
+    margin: "var(--wa-space-2xs) 0 0",
+    color: "var(--wa-color-text-quiet)",
+    overflowWrap: "anywhere",
   },
   ".cm-panels": {
     backgroundColor: "var(--wa-color-surface-lowered)",

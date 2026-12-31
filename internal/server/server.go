@@ -29,6 +29,7 @@ type Services struct {
 	Chart      dbselectv1connect.ChartServiceHandler
 	Dashboard  dbselectv1connect.DashboardServiceHandler
 	SavedQuery dbselectv1connect.SavedQueryServiceHandler
+	Snippet    dbselectv1connect.SnippetServiceHandler
 	Reporting  dbselectv1connect.ReportingServiceHandler
 	Update     dbselectv1connect.UpdateServiceHandler
 	Approval   dbselectv1connect.ApprovalServiceHandler
@@ -46,6 +47,7 @@ func App(sessions *session.Manager, services Services, dist fs.FS, interceptors 
 	dbselectv1connect.RegisterChartServiceHandler(rpc, services.Chart)
 	dbselectv1connect.RegisterDashboardServiceHandler(rpc, services.Dashboard)
 	dbselectv1connect.RegisterSavedQueryServiceHandler(rpc, services.SavedQuery)
+	dbselectv1connect.RegisterSnippetServiceHandler(rpc, services.Snippet)
 	dbselectv1connect.RegisterReportingServiceHandler(rpc, services.Reporting)
 	dbselectv1connect.RegisterUpdateServiceHandler(rpc, services.Update)
 	dbselectv1connect.RegisterApprovalServiceHandler(rpc, services.Approval)
@@ -60,6 +62,7 @@ func App(sessions *session.Manager, services Services, dist fs.FS, interceptors 
 		dbselectv1connect.ChartServiceName,
 		dbselectv1connect.DashboardServiceName,
 		dbselectv1connect.SavedQueryServiceName,
+		dbselectv1connect.SnippetServiceName,
 		dbselectv1connect.ReportingServiceName,
 		dbselectv1connect.UpdateServiceName,
 		dbselectv1connect.ApprovalServiceName,

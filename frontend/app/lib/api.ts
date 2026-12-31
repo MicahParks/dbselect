@@ -11,12 +11,13 @@ import {
   ParametersNeededSchema,
   WritesNeedConfirmingSchema,
   type ParametersNeeded,
-  type StatementText,
+  type WritesNeedConfirming,
 } from "~/gen/dbselect/v1/dbselect_service_pb";
 import { LicenseService } from "~/gen/dbselect/v1/license_service_pb";
 import { ReportingService } from "~/gen/dbselect/v1/reporting_service_pb";
 import { QueryErrorSchema, type QueryError } from "~/gen/dbselect/v1/result_pb";
 import { SavedQueryService } from "~/gen/dbselect/v1/saved_query_service_pb";
+import { SnippetService } from "~/gen/dbselect/v1/snippet_service_pb";
 import { UpdateService } from "~/gen/dbselect/v1/update_service_pb";
 
 // The session rides an HttpOnly same-origin cookie, so the transport needs no auth plumbing.
@@ -33,6 +34,8 @@ export const chartClient = createClient(ChartService, transport);
 export const dashboardClient = createClient(DashboardService, transport);
 
 export const savedQueryClient = createClient(SavedQueryService, transport);
+
+export const snippetClient = createClient(SnippetService, transport);
 
 export const reportingClient = createClient(ReportingService, transport);
 
@@ -68,14 +71,14 @@ export function queryErrorOf(error: unknown): QueryError | undefined {
 }
 
 /**
- * writesToConfirm are the statements a run was refused over, on a connection that confirms writes: each one that
- * may write. Undefined is any other failure.
+ * writesToConfirm are the statements a run was refused over: each one that may write, on a connection that confirms
+ * writes, and each UPDATE or DELETE with no WHERE. Undefined is any other failure.
  */
-export function writesToConfirm(error: unknown): StatementText[] | undefined {
+export function writesToConfirm(error: unknown): WritesNeedConfirming | undefined {
   if (!(error instanceof ConnectError)) {
     return undefined;
   }
-  return error.findDetails(WritesNeedConfirmingSchema)[0]?.statements;
+  return error.findDetails(WritesNeedConfirmingSchema)[0];
 }
 
 /** parametersNeeded are the parameters a run was refused over, by name. Undefined is any other failure. */

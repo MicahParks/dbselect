@@ -321,12 +321,28 @@ func TestSettings(t *testing.T) {
 		t.Errorf("config = %+v", got)
 	}
 
+	if _, err := update(func(next *dbselectv1.Settings) {
+		next.SetCompleteSnippets(false)
+		next.SetCompleteJoins(false)
+		next.SetConfirmNoWhere(false)
+		next.SetSnippetsOff([]string{"upd"})
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if got := s.store.Config(); got.CompleteSnippets || !got.CompleteStar || got.CompleteJoins || got.ConfirmNoWhere || !slices.Equal(got.SnippetsOff, []string{"upd"}) {
+		t.Errorf("config = %+v", got)
+	}
+	if got := b.settings(t).GetSettings(); got.GetCompleteSnippets() || !got.GetCompleteStar() || !slices.Equal(got.GetSnippetsOff(), []string{"upd"}) {
+		t.Errorf("settings = %v", got)
+	}
+
 	refused := map[string]func(next *dbselectv1.Settings){
-		"a pool of none":               func(next *dbselectv1.Settings) { next.SetPoolSize(0) },
-		"a page larger than the limit": func(next *dbselectv1.Settings) { next.SetDefaultPageSize(5000) },
-		"a timeout of nothing":         func(next *dbselectv1.Settings) { next.ClearConnectTimeout() },
-		"a host beyond loopback":       func(next *dbselectv1.Settings) { next.SetMcpListenAddr("0.0.0.0:8443") },
-		"an address with no port":      func(next *dbselectv1.Settings) { next.SetMcpListenAddr("localhost") },
+		"a pool of none":                   func(next *dbselectv1.Settings) { next.SetPoolSize(0) },
+		"a page larger than the limit":     func(next *dbselectv1.Settings) { next.SetDefaultPageSize(5000) },
+		"a timeout of nothing":             func(next *dbselectv1.Settings) { next.ClearConnectTimeout() },
+		"a host beyond loopback":           func(next *dbselectv1.Settings) { next.SetMcpListenAddr("0.0.0.0:8443") },
+		"a built-in snippet of no letters": func(next *dbselectv1.Settings) { next.SetSnippetsOff([]string{" "}) },
+		"an address with no port":          func(next *dbselectv1.Settings) { next.SetMcpListenAddr("localhost") },
 	}
 	for name, change := range refused {
 		t.Run(name, func(t *testing.T) {
@@ -366,6 +382,11 @@ func settingsProtoOf(s *testServer) *dbselectv1.Settings {
 		MaxPageSize:            proto.Uint32(c.MaxPageSize),
 		MaxQueryRows:           proto.Uint32(uint32(c.MaxQueryRows)),
 		ExactCountThreshold:    proto.Uint64(c.ExactCountThreshold),
+		CompleteSnippets:       proto.Bool(c.CompleteSnippets),
+		CompleteStar:           proto.Bool(c.CompleteStar),
+		CompleteJoins:          proto.Bool(c.CompleteJoins),
+		ConfirmNoWhere:         proto.Bool(c.ConfirmNoWhere),
+		SnippetsOff:            c.SnippetsOff,
 	}.Build()
 }
 

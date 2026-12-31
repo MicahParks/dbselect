@@ -192,6 +192,12 @@ func TestStoreUpdateLeavesTheHeldConfig(t *testing.T) {
 		"a saved query": {
 			change: func(c *Config) { c.SavedQueries[0].Name = "changed" },
 		},
+		"a snippet": {
+			change: func(c *Config) { c.Snippets[0].Letters = "changed" },
+		},
+		"a built-in snippet turned off": {
+			change: func(c *Config) { c.SnippetsOff[0] = "changed" },
+		},
 		"a tool path": {
 			change: func(c *Config) { c.ToolPaths["sqlite3"] = "/changed" },
 		},
@@ -203,6 +209,8 @@ func TestStoreUpdateLeavesTheHeldConfig(t *testing.T) {
 			held.Charts = []Chart{{ID: "c1", Title: "Notes", Connection: "notes", SQL: "SELECT 1", ChartSpec: ChartSpec{Type: ChartBar, X: "a", Y: []string{"b"}}}}
 			held.Dashboards = []Dashboard{{ID: "d1", Title: "Notes", Connection: "notes"}}
 			held.SavedQueries = []SavedQuery{{ID: "q1", Name: "Notes", SQL: "SELECT 1"}}
+			held.Snippets = []Snippet{{ID: "s1", Letters: "big", SQL: "SELECT 1"}}
+			held.SnippetsOff = []string{"upd"}
 			held.ToolPaths = map[string]string{"sqlite3": "/usr/bin/sqlite3"}
 			// No file yet: Update starts from the config the Store holds.
 			store := New(filepath.Join(t.TempDir(), "config.json"), held)
@@ -213,7 +221,7 @@ func TestStoreUpdateLeavesTheHeldConfig(t *testing.T) {
 				t.Fatalf("err = %v", err)
 			}
 			got := store.Config()
-			if got.Connections[0].Name != "notes" || got.Charts[0].Title != "Notes" || got.Dashboards[0].Title != "Notes" || got.SavedQueries[0].Name != "Notes" || got.ToolPaths["sqlite3"] != "/usr/bin/sqlite3" {
+			if got.Connections[0].Name != "notes" || got.Charts[0].Title != "Notes" || got.Dashboards[0].Title != "Notes" || got.SavedQueries[0].Name != "Notes" || got.Snippets[0].Letters != "big" || got.SnippetsOff[0] != "upd" || got.ToolPaths["sqlite3"] != "/usr/bin/sqlite3" {
 				t.Errorf("a refused change reached the held config: %+v", got)
 			}
 		})

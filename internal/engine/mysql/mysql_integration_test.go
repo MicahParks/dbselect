@@ -270,6 +270,28 @@ func TestServers(t *testing.T) {
 				}
 			})
 
+			t.Run("the catalog names what a star leaves out", func(t *testing.T) {
+				if _, err := db.db.ExecContext(ctx, "CREATE TABLE veiled (id INT PRIMARY KEY, secret INT INVISIBLE, name INT)"); err != nil {
+					t.Fatal(err)
+				}
+				defer func() { _, _ = db.db.ExecContext(ctx, "DROP TABLE veiled") }()
+				schemas, err := db.Catalog(ctx, false)
+				if err != nil {
+					t.Fatal(err)
+				}
+				omits := map[string][]string{}
+				for _, s := range schemas {
+					for _, r := range s.GetRelations() {
+						if s.GetName() == schema {
+							omits[r.GetName()] = r.GetStarOmits()
+						}
+					}
+				}
+				if !slices.Equal(omits["veiled"], []string{"secret"}) || len(omits["people"]) != 0 {
+					t.Errorf("a star leaves out %v", omits)
+				}
+			})
+
 			t.Run("an estimate is current", func(t *testing.T) {
 				// MySQL caches the statistics a session with the default expiry reads, here those of an empty table.
 				for _, statement := range []string{

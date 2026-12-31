@@ -9,6 +9,7 @@ import {
   expectAccessible,
   openDialog,
   openSchema,
+  postgres,
   runQuery,
   searchPalette,
   toast,
@@ -51,6 +52,184 @@ test("completes a table of another schema with its schema, and its columns after
   );
   await page.keyboard.press("ControlOrMeta+Enter");
   await expect(page.getByRole("gridcell", { name: "customer_007" })).toBeVisible();
+});
+
+const helperList = (page: Page) => page.locator(".cm-tooltip-autocomplete");
+const sqlEditor = (page: Page) => page.getByRole("textbox", { name: "SQL editor" });
+
+test("a snippet's letters become its query, filled in from place to place", async ({ page }) => {
+  const editor = sqlEditor(page);
+  const bar = page.locator(".query-toolbar");
+  await typeOut(page, editor, "ssf");
+  const offer = helperList(page).getByRole("option", { name: /^ssf/ });
+  await expect(offer).toContainText("snippet · Select the first rows");
+  await expect(offer).toHaveAttribute("aria-selected", "true");
+  await page.keyboard.press("Tab");
+  await expect(editor).toHaveText("SELECT * FROM table LIMIT 100;");
+  await expect(bar.getByText("Tab next place · Esc done")).toBeVisible();
+
+  // What is typed fills the first place, and Tab goes on to the next, then to the end.
+  await page.keyboard.type("e2e.customers");
+  await page.keyboard.press("Tab");
+  await page.keyboard.type("7");
+  await page.keyboard.press("ControlOrMeta+Enter");
+  await expect(page.getByText("7 rows", { exact: false })).toBeVisible();
+  await page.keyboard.press("Tab");
+  await expect(bar.getByText("Tab next place · Esc done")).toBeHidden();
+  await page.keyboard.type(" -- end");
+  await expect(editor).toHaveText("SELECT * FROM e2e.customers LIMIT 7; -- end");
+
+  // Letters that are a word of a statement stay one, and a place named twice is typed once.
+  await typeOut(page, editor, "SELECT 1 AS cnt");
+  await page.keyboard.press("Tab");
+  await expect(editor).toHaveText(/^\s*SELECT 1 AS cnt$/);
+  await typeOut(page, editor, "cte");
+  await page.keyboard.press("Tab");
+  await page.keyboard.type("recent");
+  await expect(editor).toContainText("WITH recent AS (");
+  await expect(editor).toContainText("SELECT * FROM recent;");
+
+  // The palette writes one as well, and the selection is kept as one of the customer's own.
+  await typeOut(page, editor, "SELECT 'kept'");
+  await page.keyboard.press("ControlOrMeta+a");
+  await bar.getByRole("button", { name: "More" }).click();
+  await page.getByRole("menuitem", { name: /^Save selection as snippet/ }).click();
+  const drawer = page.locator("wa-drawer[open]");
+  await drawer.getByRole("textbox", { name: "Letters" }).fill("kp");
+  await drawer.getByRole("button", { name: "Save snippet" }).click();
+  await expect(toast(page, "Saved the snippet kp")).toBeVisible();
+  await expect(page.locator(".snippet-form")).toHaveCount(0);
+  await expect(editor).toBeFocused();
+  await typeOut(page, editor, "kp");
+  await page.keyboard.press("Tab");
+  await expect(editor).toHaveText("SELECT 'kept'");
+  const { snippets } = await (
+    await page.request.post("/dbselect.v1.SnippetService/ListSnippets", { data: {} })
+  ).json();
+  for (const { id } of snippets) {
+    await page.request.post("/dbselect.v1.SnippetService/DeleteSnippet", { data: { id } });
+  }
+});
+
+test("a * becomes its tables' columns, and only where every table is known", async ({ page }) => {
+  await openSchema(page, "e2e");
+  const editor = sqlEditor(page);
+  const offer = helperList(page).getByRole("option", { name: /^Expand \* to columns/ });
+  /** toStar puts the cursor right after the first * of a text that is typed at the document's start. */
+  const toStar = async (sql: string) => {
+    await typeSql(page, page, sql);
+    await page.keyboard.press("ControlOrMeta+Home");
+    for (let i = 0; i <= sql.indexOf("*"); i++) await page.keyboard.press("ArrowRight");
+  };
+
+  await toStar("SELECT * FROM e2e.editable");
+  await expect(offer).toContainText("3 columns of editable");
+  await expect(helperList(page).getByRole("option")).toHaveCount(1);
+  // Escape shuts it until the cursor has been elsewhere.
+  await page.keyboard.press("Escape");
+  await expect(offer).toHaveCount(0);
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("ArrowRight");
+  await offer.click();
+  await expect(editor).toHaveText("SELECT id, label, qty FROM e2e.editable");
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(editor).toHaveText("SELECT * FROM e2e.editable");
+
+  await toStar("SELECT * FROM e2e.editable e JOIN e2e.dependents ON true");
+  await offer.click();
+  await expect(editor).toHaveText(
+    "SELECT e.id, e.label, e.qty, dependents.id, dependents.editable_id FROM e2e.editable e JOIN e2e.dependents ON true",
+  );
+
+  // Of a query's own columns nothing is offered, and asked for, it says whose are not known.
+  await toStar("SELECT * FROM recent, (SELECT 1) x");
+  await page.keyboard.press("ControlOrMeta+Space");
+  await searchPalette(page, "Expand *");
+  await page.getByRole("option", { name: /Expand \* to columns/ }).click();
+  await expect(
+    toast(page, "The columns of recent are not known here, so * was left as it is."),
+  ).toBeVisible();
+  await expect(editor).toHaveText("SELECT * FROM recent, (SELECT 1) x");
+});
+
+test("a JOIN is written whole from a foreign key, and its ON alone", async ({ page }) => {
+  await openSchema(page, "e2e");
+  const editor = sqlEditor(page);
+  await typeOut(page, editor, "SELECT * FROM e2e.dependents d JOIN ");
+  const offer = helperList(page).getByRole("option", { name: /^e2e\.editable e ON/ });
+  await expect(offer).toContainText("foreign key · dependents_editable_id_fkey");
+  await offer.click();
+  await expect(editor).toHaveText(
+    "SELECT * FROM e2e.dependents d JOIN e2e.editable e ON e.id = d.editable_id",
+  );
+
+  // The other way, from the table the key refers to.
+  await typeOut(page, editor, "SELECT * FROM e2e.editable JOIN e2e.dependents ON ");
+  await helperList(page)
+    .getByRole("option", { name: /^dependents\.editable_id = editable\.id/ })
+    .click();
+  await page.keyboard.press("ControlOrMeta+Enter");
+  await expect(page.getByText(/^SELECT \d+$/)).toBeVisible();
+
+  // Beside a query's own name there is no key to offer.
+  await typeOut(page, editor, "WITH dependents AS (SELECT 1) SELECT * FROM dependents JOIN edi");
+  await expect(helperList(page).getByRole("option").first()).toBeVisible();
+  await expect(helperList(page).getByText(/foreign key/)).toHaveCount(0);
+});
+
+test("a DELETE or an UPDATE with no WHERE is marked, and asked about before it runs", async ({
+  page,
+}) => {
+  const editor = sqlEditor(page);
+  const bar = page.locator(".query-toolbar");
+  await postgres("DROP TABLE IF EXISTS e2e.whole", "CREATE TABLE e2e.whole AS SELECT 1 AS id");
+
+  await typeSql(page, page, "DELETE FROM e2e.whole");
+  await expect(page.locator(".cm-no-where")).toHaveText("DELETE");
+  await expect(bar.getByRole("button", { name: "no WHERE" })).toBeVisible();
+  await page.locator(".cm-no-where").hover();
+  await expect(page.locator(".cm-no-where-says")).toHaveText(
+    "No WHERE: this deletes every row of e2e.whole.",
+  );
+
+  // Cancel runs nothing, and the keyboard is on it and then in the editor again.
+  await page.keyboard.press("ControlOrMeta+Enter");
+  const dialog = openDialog(page, "Delete every row of e2e.whole?");
+  await expect(dialog.getByRole("button", { name: "Cancel" })).toBeFocused();
+  await expect(dialog.getByText("It is committed as it runs.")).toBeVisible();
+  await expectAccessible(page, "the question over a DELETE with no WHERE");
+  await page.keyboard.press("Enter");
+  await expect(dialog).toHaveCount(0);
+  await expect(editor).toBeFocused();
+  expect(await postgres("SELECT count(*)::int AS n FROM e2e.whole")).toEqual([{ n: 1 }]);
+
+  // A transaction can take it back, and the question says so.
+  await runQuery(page, "BEGIN");
+  await expect(bar.getByText("Transaction open")).toBeVisible();
+  await runQuery(page, "UPDATE e2e.whole SET id = 2");
+  const update = openDialog(page, "Update every row of e2e.whole?");
+  await expect(update.getByText(/so Rollback undoes it\.$/)).toBeVisible();
+  await update.getByRole("button", { name: "Update every row" }).click();
+  await expect(page.getByText("UPDATE 1", { exact: true })).toBeVisible();
+  await bar.getByRole("button", { name: "Rollback" }).click();
+  await expect(bar.getByText("Transaction open")).toBeHidden();
+
+  // With a WHERE there is no mark and no question.
+  await runQuery(page, "DELETE FROM e2e.whole WHERE id = 9");
+  await expect(page.getByText("DELETE 0", { exact: true })).toBeVisible();
+  await expect(page.locator(".cm-no-where")).toHaveCount(0);
+
+  // Where writes are confirmed anyway there is one dialog, with the warning in it.
+  await connect(page, { confirmWrites: true });
+  await runQuery(page, "DELETE FROM e2e.whole");
+  const confirm = openDialog(page, "Run 1 statement that may write");
+  await expect(
+    confirm.getByText(/has no WHERE: it deletes every row of e2e\.whole\.$/),
+  ).toBeVisible();
+  await confirm.getByRole("button", { name: "Run it" }).click();
+  await expect(page.getByText("DELETE 1", { exact: true })).toBeVisible();
+  await expect(openDialog(page, "Delete every row of e2e.whole?")).toHaveCount(0);
+  await postgres("DROP TABLE e2e.whole");
 });
 
 test("shows command tags for writes", async ({ page }) => {

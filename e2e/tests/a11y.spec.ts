@@ -26,7 +26,7 @@ import {
 import { answerApprovals } from "./mcp";
 
 // Each settings page is named in the list as its own heading names it.
-const settingsPages = ["General", "AI clients", "Privacy", "Config file"];
+const settingsPages = ["General", "Snippets", "AI clients", "Privacy", "Config file"];
 
 for (const colorScheme of ["light", "dark"] as const) {
   test.describe(`in the ${colorScheme} scheme`, () => {
@@ -205,6 +205,18 @@ for (const colorScheme of ["light", "dark"] as const) {
         await expectAccessible(page, `the ${name} settings`);
         if (name === "General") {
           await page.getByRole("button", { name: "Discard", exact: true }).click();
+        }
+        if (name === "Snippets") {
+          await page.getByRole("button", { name: "New snippet" }).click();
+          const drawer = page.locator("wa-drawer[open]");
+          await drawer.getByRole("textbox", { name: "Letters" }).fill("two words");
+          await expect(drawer.getByText(/^Letters, digits, and _ only/)).toBeVisible();
+          await expectAccessible(page, "a snippet's drawer");
+          await drawer.getByRole("button", { name: "Cancel" }).click();
+          await openDialog(page, "Discard this snippet's edits?")
+            .getByRole("button", { name: "Discard" })
+            .click();
+          await expect(drawer).toHaveCount(0);
         }
       }
 

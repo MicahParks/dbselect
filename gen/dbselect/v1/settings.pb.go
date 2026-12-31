@@ -41,6 +41,11 @@ type Settings struct {
 	xxx_hidden_McpListenAddr          *string                `protobuf:"bytes,14,opt,name=mcp_listen_addr,json=mcpListenAddr"`
 	xxx_hidden_McpAuth                bool                   `protobuf:"varint,15,opt,name=mcp_auth,json=mcpAuth"`
 	xxx_hidden_McpDumpFolder          *string                `protobuf:"bytes,16,opt,name=mcp_dump_folder,json=mcpDumpFolder"`
+	xxx_hidden_CompleteSnippets       bool                   `protobuf:"varint,17,opt,name=complete_snippets,json=completeSnippets"`
+	xxx_hidden_CompleteStar           bool                   `protobuf:"varint,18,opt,name=complete_star,json=completeStar"`
+	xxx_hidden_CompleteJoins          bool                   `protobuf:"varint,19,opt,name=complete_joins,json=completeJoins"`
+	xxx_hidden_ConfirmNoWhere         bool                   `protobuf:"varint,20,opt,name=confirm_no_where,json=confirmNoWhere"`
+	xxx_hidden_SnippetsOff            []string               `protobuf:"bytes,21,rep,name=snippets_off,json=snippetsOff"`
 	XXX_raceDetectHookData            protoimpl.RaceDetectHookData
 	XXX_presence                      [1]uint32
 	unknownFields                     protoimpl.UnknownFields
@@ -190,29 +195,64 @@ func (x *Settings) GetMcpDumpFolder() string {
 	return ""
 }
 
+func (x *Settings) GetCompleteSnippets() bool {
+	if x != nil {
+		return x.xxx_hidden_CompleteSnippets
+	}
+	return false
+}
+
+func (x *Settings) GetCompleteStar() bool {
+	if x != nil {
+		return x.xxx_hidden_CompleteStar
+	}
+	return false
+}
+
+func (x *Settings) GetCompleteJoins() bool {
+	if x != nil {
+		return x.xxx_hidden_CompleteJoins
+	}
+	return false
+}
+
+func (x *Settings) GetConfirmNoWhere() bool {
+	if x != nil {
+		return x.xxx_hidden_ConfirmNoWhere
+	}
+	return false
+}
+
+func (x *Settings) GetSnippetsOff() []string {
+	if x != nil {
+		return x.xxx_hidden_SnippetsOff
+	}
+	return nil
+}
+
 func (x *Settings) SetDefaultPageSize(v uint32) {
 	x.xxx_hidden_DefaultPageSize = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 16)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 21)
 }
 
 func (x *Settings) SetMaxPageSize(v uint32) {
 	x.xxx_hidden_MaxPageSize = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 16)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 21)
 }
 
 func (x *Settings) SetMaxQueryRows(v uint32) {
 	x.xxx_hidden_MaxQueryRows = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 16)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 21)
 }
 
 func (x *Settings) SetExactCountThreshold(v uint64) {
 	x.xxx_hidden_ExactCountThreshold = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 16)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 21)
 }
 
 func (x *Settings) SetPoolSize(v int32) {
 	x.xxx_hidden_PoolSize = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 16)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 21)
 }
 
 func (x *Settings) SetConnectTimeout(v *durationpb.Duration) {
@@ -245,22 +285,46 @@ func (x *Settings) SetToolPaths(v map[string]string) {
 
 func (x *Settings) SetMcpEnabled(v bool) {
 	x.xxx_hidden_McpEnabled = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 12, 16)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 12, 21)
 }
 
 func (x *Settings) SetMcpListenAddr(v string) {
 	x.xxx_hidden_McpListenAddr = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 13, 16)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 13, 21)
 }
 
 func (x *Settings) SetMcpAuth(v bool) {
 	x.xxx_hidden_McpAuth = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 14, 16)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 14, 21)
 }
 
 func (x *Settings) SetMcpDumpFolder(v string) {
 	x.xxx_hidden_McpDumpFolder = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 15, 16)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 15, 21)
+}
+
+func (x *Settings) SetCompleteSnippets(v bool) {
+	x.xxx_hidden_CompleteSnippets = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 16, 21)
+}
+
+func (x *Settings) SetCompleteStar(v bool) {
+	x.xxx_hidden_CompleteStar = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 17, 21)
+}
+
+func (x *Settings) SetCompleteJoins(v bool) {
+	x.xxx_hidden_CompleteJoins = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 18, 21)
+}
+
+func (x *Settings) SetConfirmNoWhere(v bool) {
+	x.xxx_hidden_ConfirmNoWhere = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 19, 21)
+}
+
+func (x *Settings) SetSnippetsOff(v []string) {
+	x.xxx_hidden_SnippetsOff = v
 }
 
 func (x *Settings) HasDefaultPageSize() bool {
@@ -368,6 +432,34 @@ func (x *Settings) HasMcpDumpFolder() bool {
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 15)
 }
 
+func (x *Settings) HasCompleteSnippets() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 16)
+}
+
+func (x *Settings) HasCompleteStar() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 17)
+}
+
+func (x *Settings) HasCompleteJoins() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 18)
+}
+
+func (x *Settings) HasConfirmNoWhere() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 19)
+}
+
 func (x *Settings) ClearDefaultPageSize() {
 	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
 	x.xxx_hidden_DefaultPageSize = 0
@@ -437,6 +529,26 @@ func (x *Settings) ClearMcpDumpFolder() {
 	x.xxx_hidden_McpDumpFolder = nil
 }
 
+func (x *Settings) ClearCompleteSnippets() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 16)
+	x.xxx_hidden_CompleteSnippets = false
+}
+
+func (x *Settings) ClearCompleteStar() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 17)
+	x.xxx_hidden_CompleteStar = false
+}
+
+func (x *Settings) ClearCompleteJoins() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 18)
+	x.xxx_hidden_CompleteJoins = false
+}
+
+func (x *Settings) ClearConfirmNoWhere() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 19)
+	x.xxx_hidden_ConfirmNoWhere = false
+}
+
 type Settings_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
@@ -464,6 +576,14 @@ type Settings_builder struct {
 	McpAuth *bool
 	// mcp_dump_folder is where the MCP dump tool writes; empty refuses the tool.
 	McpDumpFolder *string
+	// complete_snippets, complete_star, and complete_joins are what the SQL editor's completion offers beside names.
+	CompleteSnippets *bool
+	CompleteStar     *bool
+	CompleteJoins    *bool
+	// confirm_no_where refuses an UPDATE or DELETE with no WHERE until it is confirmed, on every connection.
+	ConfirmNoWhere *bool
+	// snippets_off names the built-in snippets not offered, by their letters.
+	SnippetsOff []string
 }
 
 func (b0 Settings_builder) Build() *Settings {
@@ -471,23 +591,23 @@ func (b0 Settings_builder) Build() *Settings {
 	b, x := &b0, m0
 	_, _ = b, x
 	if b.DefaultPageSize != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 16)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 21)
 		x.xxx_hidden_DefaultPageSize = *b.DefaultPageSize
 	}
 	if b.MaxPageSize != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 16)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 21)
 		x.xxx_hidden_MaxPageSize = *b.MaxPageSize
 	}
 	if b.MaxQueryRows != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 16)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 21)
 		x.xxx_hidden_MaxQueryRows = *b.MaxQueryRows
 	}
 	if b.ExactCountThreshold != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 16)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 21)
 		x.xxx_hidden_ExactCountThreshold = *b.ExactCountThreshold
 	}
 	if b.PoolSize != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 16)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 21)
 		x.xxx_hidden_PoolSize = *b.PoolSize
 	}
 	x.xxx_hidden_ConnectTimeout = b.ConnectTimeout
@@ -498,21 +618,38 @@ func (b0 Settings_builder) Build() *Settings {
 	x.xxx_hidden_ShutdownTimeout = b.ShutdownTimeout
 	x.xxx_hidden_ToolPaths = b.ToolPaths
 	if b.McpEnabled != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 12, 16)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 12, 21)
 		x.xxx_hidden_McpEnabled = *b.McpEnabled
 	}
 	if b.McpListenAddr != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 13, 16)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 13, 21)
 		x.xxx_hidden_McpListenAddr = b.McpListenAddr
 	}
 	if b.McpAuth != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 14, 16)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 14, 21)
 		x.xxx_hidden_McpAuth = *b.McpAuth
 	}
 	if b.McpDumpFolder != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 15, 16)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 15, 21)
 		x.xxx_hidden_McpDumpFolder = b.McpDumpFolder
 	}
+	if b.CompleteSnippets != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 16, 21)
+		x.xxx_hidden_CompleteSnippets = *b.CompleteSnippets
+	}
+	if b.CompleteStar != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 17, 21)
+		x.xxx_hidden_CompleteStar = *b.CompleteStar
+	}
+	if b.CompleteJoins != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 18, 21)
+		x.xxx_hidden_CompleteJoins = *b.CompleteJoins
+	}
+	if b.ConfirmNoWhere != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 19, 21)
+		x.xxx_hidden_ConfirmNoWhere = *b.ConfirmNoWhere
+	}
+	x.xxx_hidden_SnippetsOff = b.SnippetsOff
 	return m0
 }
 
@@ -520,7 +657,7 @@ var File_dbselect_v1_settings_proto protoreflect.FileDescriptor
 
 const file_dbselect_v1_settings_proto_rawDesc = "" +
 	"\n" +
-	"\x1adbselect/v1/settings.proto\x12\vdbselect.v1\x1a\x1egoogle/protobuf/duration.proto\"\x9d\a\n" +
+	"\x1adbselect/v1/settings.proto\x12\vdbselect.v1\x1a\x1egoogle/protobuf/duration.proto\"\xe3\b\n" +
 	"\bSettings\x12*\n" +
 	"\x11default_page_size\x18\x01 \x01(\rR\x0fdefaultPageSize\x12\"\n" +
 	"\rmax_page_size\x18\x02 \x01(\rR\vmaxPageSize\x12$\n" +
@@ -540,7 +677,12 @@ const file_dbselect_v1_settings_proto_rawDesc = "" +
 	"mcpEnabled\x12&\n" +
 	"\x0fmcp_listen_addr\x18\x0e \x01(\tR\rmcpListenAddr\x12\x19\n" +
 	"\bmcp_auth\x18\x0f \x01(\bR\amcpAuth\x12&\n" +
-	"\x0fmcp_dump_folder\x18\x10 \x01(\tR\rmcpDumpFolder\x1a<\n" +
+	"\x0fmcp_dump_folder\x18\x10 \x01(\tR\rmcpDumpFolder\x12+\n" +
+	"\x11complete_snippets\x18\x11 \x01(\bR\x10completeSnippets\x12#\n" +
+	"\rcomplete_star\x18\x12 \x01(\bR\fcompleteStar\x12%\n" +
+	"\x0ecomplete_joins\x18\x13 \x01(\bR\rcompleteJoins\x12(\n" +
+	"\x10confirm_no_where\x18\x14 \x01(\bR\x0econfirmNoWhere\x12!\n" +
+	"\fsnippets_off\x18\x15 \x03(\tR\vsnippetsOff\x1a<\n" +
 	"\x0eToolPathsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01B\xa6\x01\n" +

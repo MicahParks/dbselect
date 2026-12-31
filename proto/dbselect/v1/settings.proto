@@ -31,4 +31,12 @@ message Settings {
   bool mcp_auth = 15;
   // mcp_dump_folder is where the MCP dump tool writes; empty refuses the tool.
   string mcp_dump_folder = 16;
+  // complete_snippets, complete_star, and complete_joins are what the SQL editor's completion offers beside names.
+  bool complete_snippets = 17;
+  bool complete_star = 18;
+  bool complete_joins = 19;
+  // confirm_no_where refuses an UPDATE or DELETE with no WHERE until it is confirmed, on every connection.
+  bool confirm_no_where = 20;
+  // snippets_off names the built-in snippets not offered, by their letters.
+  repeated string snippets_off = 21;
 }
