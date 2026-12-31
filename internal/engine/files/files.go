@@ -60,12 +60,13 @@ func support() []engine.Support {
 		engine.Partial(dbselectv1.Capability_CAPABILITY_EXPLAIN, "the plan's steps, without estimates or costs"),
 		engine.Full(dbselectv1.Capability_CAPABILITY_AI_READ_ONLY, "no statement can write"),
 		engine.Full(dbselectv1.Capability_CAPABILITY_READ_ONLY_SESSION, "no statement can write"),
+		engine.NotApplicable(dbselectv1.Capability_CAPABILITY_RUN_ON_MANY, "a statement reads every open file at once"),
 	}
 	named := map[dbselectv1.Capability]bool{dbselectv1.Capability_CAPABILITY_UNSPECIFIED: true}
 	for _, s := range out {
 		named[s.Capability] = true
 	}
-	for n := range len(dbselectv1.Capability_name) {
+	for _, n := range slices.Sorted(maps.Keys(dbselectv1.Capability_name)) {
 		if c := dbselectv1.Capability(n); !named[c] {
 			out = append(out, engine.NotApplicable(c, readOnly))
 		}

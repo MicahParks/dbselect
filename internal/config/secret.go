@@ -318,6 +318,21 @@ func (c Connection) Resolved(ctx context.Context, secrets secret.Store) (Connect
 	return c.carrying(value, &SecretError{Name: c.Name, AILogin: c.aiLogin, Command: true, Err: errPrintedURL})
 }
 
+// AsksSecret reports a secret of the entry's own, or its SSH tunnel's, that Resolved asks the keyring or a command
+// for: either may ask the customer.
+func (c Connection) AsksSecret() bool {
+	asks := func(store string, command []string) bool { return store == PasswordStoreKeyring || len(command) > 0 }
+	if asks(c.PasswordStore, c.PasswordCommand) {
+		return true
+	}
+	if c.SSH == nil {
+		return false
+	}
+	key, password := c.SSH.KeyFile, c.SSH.Password
+	return key != nil && asks(key.PassphraseStore, key.PassphraseCommand) ||
+		password != nil && asks(password.PasswordStore, password.PasswordCommand)
+}
+
 // carrying is the entry with value as its secret: its password, or its whole URL, which redacted must be the
 // URL the file keeps, or other is why not.
 func (c Connection) carrying(value string, other *SecretError) (Connection, error) {

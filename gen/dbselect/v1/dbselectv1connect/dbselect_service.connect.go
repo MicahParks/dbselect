@@ -179,6 +179,8 @@ const (
 	// DbSelectServiceExportQueryProcedure is the procedure name of the DbSelectService's ExportQuery
 	// RPC.
 	DbSelectServiceExportQueryProcedure = "/dbselect.v1.DbSelectService/ExportQuery"
+	// DbSelectServiceRunOnManyProcedure is the procedure name of the DbSelectService's RunOnMany RPC.
+	DbSelectServiceRunOnManyProcedure = "/dbselect.v1.DbSelectService/RunOnMany"
 	// DbSelectServiceEncodeParquetProcedure is the procedure name of the DbSelectService's
 	// EncodeParquet RPC.
 	DbSelectServiceEncodeParquetProcedure = "/dbselect.v1.DbSelectService/EncodeParquet"
@@ -639,6 +641,13 @@ var (
 			Procedure:  DbSelectServiceExportQueryProcedure,
 		}
 	})
+	dbSelectServiceRunOnManySpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeServer,
+			Schema:     v1.File_dbselect_v1_dbselect_service_proto.Services().ByName("DbSelectService").Methods().ByName("RunOnMany"),
+			Procedure:  DbSelectServiceRunOnManyProcedure,
+		}
+	})
 	dbSelectServiceEncodeParquetSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -906,6 +915,10 @@ type DbSelectServiceClient interface {
 	ListPlaceholders(context.Context, *v1.ListPlaceholdersRequest) (*v1.ListPlaceholdersResponse, error)
 	// ExportQuery streams one statement's every row to a file on this machine; CancelQuery stops it.
 	ExportQuery(context.Context, *v1.ExportQueryRequest) (DbSelectServiceExportQueryClientStream, error)
+	// RunOnMany runs one statement that reads on many databases, a few at a time, each on a connection of its own that
+	// closes as its rows end (AIP-136). A statement that may write is refused before any database is reached.
+	// CancelQuery stops it, as closing the stream does.
+	RunOnMany(context.Context, *v1.RunOnManyRequest) (DbSelectServiceRunOnManyClientStream, error)
 	// EncodeParquet writes rows the page holds as a Parquet file, for the page to save.
 	EncodeParquet(context.Context, *v1.EncodeParquetRequest) (*v1.EncodeParquetResponse, error)
 	CancelQuery(context.Context, *v1.CancelQueryRequest) (*v1.CancelQueryResponse, error)
@@ -1270,6 +1283,27 @@ func (s DbSelectServiceExportQueryClientStream) Close() error {
 	return s.stream.Close()
 }
 
+// DbSelectServiceRunOnManyClientStream is the client stream for the DbSelectService's RunOnMany
+// RPC.
+type DbSelectServiceRunOnManyClientStream struct {
+	stream connect.ClientStream
+}
+
+// Receive returns the next response message from the server.
+func (s DbSelectServiceRunOnManyClientStream) Receive() (*v1.RunOnManyResponse, error) {
+	var res v1.RunOnManyResponse
+	if err := s.stream.Receive(&res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+// Close releases the stream's resources. It is idempotent and is typically deferred to clean up a
+// stream abandoned before io.EOF.
+func (s DbSelectServiceRunOnManyClientStream) Close() error {
+	return s.stream.Close()
+}
+
 // DbSelectServiceRunIndexReportClientStream is the client stream for the DbSelectService's
 // RunIndexReport RPC.
 type DbSelectServiceRunIndexReportClientStream struct {
@@ -1409,6 +1443,10 @@ type DbSelectServiceHandler interface {
 	ListPlaceholders(context.Context, *v1.ListPlaceholdersRequest) (*v1.ListPlaceholdersResponse, error)
 	// ExportQuery streams one statement's every row to a file on this machine; CancelQuery stops it.
 	ExportQuery(context.Context, *v1.ExportQueryRequest, DbSelectServiceExportQueryServerStream) error
+	// RunOnMany runs one statement that reads on many databases, a few at a time, each on a connection of its own that
+	// closes as its rows end (AIP-136). A statement that may write is refused before any database is reached.
+	// CancelQuery stops it, as closing the stream does.
+	RunOnMany(context.Context, *v1.RunOnManyRequest, DbSelectServiceRunOnManyServerStream) error
 	// EncodeParquet writes rows the page holds as a Parquet file, for the page to save.
 	EncodeParquet(context.Context, *v1.EncodeParquetRequest) (*v1.EncodeParquetResponse, error)
 	CancelQuery(context.Context, *v1.CancelQueryRequest) (*v1.CancelQueryResponse, error)
@@ -1514,6 +1552,7 @@ func RegisterDbSelectServiceHandler(server *connect.Server, svc DbSelectServiceH
 		connect.Method{Spec: dbSelectServiceExecuteQuerySpec(), Handler: adapter.executeQuery},
 		connect.Method{Spec: dbSelectServiceListPlaceholdersSpec(), Handler: adapter.listPlaceholders},
 		connect.Method{Spec: dbSelectServiceExportQuerySpec(), Handler: adapter.exportQuery},
+		connect.Method{Spec: dbSelectServiceRunOnManySpec(), Handler: adapter.runOnMany},
 		connect.Method{Spec: dbSelectServiceEncodeParquetSpec(), Handler: adapter.encodeParquet},
 		connect.Method{Spec: dbSelectServiceCancelQuerySpec(), Handler: adapter.cancelQuery},
 		connect.Method{Spec: dbSelectServiceListConsolesSpec(), Handler: adapter.listConsoles},
@@ -1777,6 +1816,22 @@ func (s DbSelectServiceExportQueryServerStream) Send(res *v1.ExportQueryResponse
 	return s.stream.Send(res)
 }
 
+// DbSelectServiceRunOnManyServerStream is the server stream for the DbSelectService's RunOnMany
+// RPC.
+type DbSelectServiceRunOnManyServerStream struct {
+	stream connect.ServerStream
+}
+
+// SendHeaders flushes the response headers without a message. The first Send does this implicitly.
+func (s DbSelectServiceRunOnManyServerStream) SendHeaders() error {
+	return s.stream.SendHeaders()
+}
+
+// Send sends a response message to the client.
+func (s DbSelectServiceRunOnManyServerStream) Send(res *v1.RunOnManyResponse) error {
+	return s.stream.Send(res)
+}
+
 // DbSelectServiceRunIndexReportServerStream is the server stream for the DbSelectService's
 // RunIndexReport RPC.
 type DbSelectServiceRunIndexReportServerStream struct {
@@ -2018,6 +2073,10 @@ func (UnimplementedDbSelectServiceHandler) ListPlaceholders(context.Context, *v1
 
 func (UnimplementedDbSelectServiceHandler) ExportQuery(context.Context, *v1.ExportQueryRequest, DbSelectServiceExportQueryServerStream) error {
 	return connect.NewError(connect.CodeUnimplemented, "dbselect.v1.DbSelectService.ExportQuery is not implemented")
+}
+
+func (UnimplementedDbSelectServiceHandler) RunOnMany(context.Context, *v1.RunOnManyRequest, DbSelectServiceRunOnManyServerStream) error {
+	return connect.NewError(connect.CodeUnimplemented, "dbselect.v1.DbSelectService.RunOnMany is not implemented")
 }
 
 func (UnimplementedDbSelectServiceHandler) EncodeParquet(context.Context, *v1.EncodeParquetRequest) (*v1.EncodeParquetResponse, error) {
@@ -2554,6 +2613,14 @@ func (c *dbSelectServiceClient) ExportQuery(ctx context.Context, req *v1.ExportQ
 		return DbSelectServiceExportQueryClientStream{}, err
 	}
 	return DbSelectServiceExportQueryClientStream{stream: stream}, nil
+}
+
+func (c *dbSelectServiceClient) RunOnMany(ctx context.Context, req *v1.RunOnManyRequest) (DbSelectServiceRunOnManyClientStream, error) {
+	stream, err := c.client.CallServerStream(ctx, dbSelectServiceRunOnManySpec(), req)
+	if err != nil {
+		return DbSelectServiceRunOnManyClientStream{}, err
+	}
+	return DbSelectServiceRunOnManyClientStream{stream: stream}, nil
 }
 
 func (c *dbSelectServiceClient) EncodeParquet(ctx context.Context, req *v1.EncodeParquetRequest) (*v1.EncodeParquetResponse, error) {
@@ -3336,6 +3403,14 @@ func (h dbSelectServiceHandler) exportQuery(ctx context.Context, _ connect.Spec,
 		return err
 	}
 	return h.svc.ExportQuery(ctx, &req, DbSelectServiceExportQueryServerStream{stream: stream})
+}
+
+func (h dbSelectServiceHandler) runOnMany(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.RunOnManyRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	return h.svc.RunOnMany(ctx, &req, DbSelectServiceRunOnManyServerStream{stream: stream})
 }
 
 func (h dbSelectServiceHandler) encodeParquet(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {

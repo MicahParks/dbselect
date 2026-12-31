@@ -144,6 +144,10 @@ service DbSelectService {
   rpc ListPlaceholders(ListPlaceholdersRequest) returns (ListPlaceholdersResponse);
   // ExportQuery streams one statement's every row to a file on this machine; CancelQuery stops it.
   rpc ExportQuery(ExportQueryRequest) returns (stream ExportQueryResponse);
+  // RunOnMany runs one statement that reads on many databases, a few at a time, each on a connection of its own that
+  // closes as its rows end (AIP-136). A statement that may write is refused before any database is reached.
+  // CancelQuery stops it, as closing the stream does.
+  rpc RunOnMany(RunOnManyRequest) returns (stream RunOnManyResponse);
   // EncodeParquet writes rows the page holds as a Parquet file, for the page to save.
   rpc EncodeParquet(EncodeParquetRequest) returns (EncodeParquetResponse);
   rpc CancelQuery(CancelQueryRequest) returns (CancelQueryResponse);
@@ -234,6 +238,8 @@ message DisconnectRequest {
 
 message DisconnectResponse {}
 
+// ListDatabasesRequest lists the databases of the connection's server: those a clone opens, on an engine with
+// CAPABILITY_OTHER_DATABASES, and those a RunTarget names.
 message ListDatabasesRequest {
   string connection_id = 1;
 }
@@ -1290,6 +1296,96 @@ message ExecuteQueryResponse {
     ResultDone result_done = 7;
     CommandSaid said = 12;
   }
+}
+
+message RunOnManyRequest {
+  // connection_id is the query tab's connection, whose engine is every target's.
+  string connection_id = 1;
+  // query_id is chosen by the client so CancelQuery can stop the run.
+  string query_id = 2;
+  string sql = 3;
+  // cursor picks the statement at this code point offset, or the one before it; unset, sql is one statement.
+  uint32 cursor = 4;
+  // parameters is ExecuteQueryRequest's: each value is bound on every target.
+  repeated QueryParameter parameters = 5;
+  // as_written is ExecuteQueryRequest's.
+  bool as_written = 6;
+  // targets are the databases, in the order they start.
+  repeated RunTarget targets = 7;
+  // shares is how many databases share the rows and the bytes one run keeps, where this one runs again on some of
+  // an earlier run's: each then keeps what it would have. Unset is the count of targets.
+  uint32 shares = 8;
+}
+
+// RunTarget is one database of a run on many, named and never located: a saved connection's, or one of the
+// request's own connection's server.
+message RunTarget {
+  // saved_name is a saved connection's; empty is the request's connection.
+  string saved_name = 1;
+  // database is another database of that connection's server; empty is the connection's own.
+  string database = 2;
+}
+
+// RunOnManyResponse is one event of a run. A target's events are in their order: opening, running, columns, rows,
+// then done or failed. Targets run side by side, so theirs are mixed.
+message RunOnManyResponse {
+  // target is the index in the request's targets. It is unset on started and finished, the run's own.
+  uint32 target = 1;
+  oneof event {
+    // started is sent once the statement is judged to read: nothing before it has reached a target.
+    StatementStarted started = 2;
+    TargetOpening opening = 3;
+    TargetRunning running = 4;
+    ResultColumns columns = 5;
+    RowBatch rows = 6;
+    TargetDone done = 7;
+    TargetFailed failed = 8;
+    RunOnManyDone finished = 9;
+  }
+}
+
+// TargetOpening is a target whose turn has come.
+message TargetOpening {
+  // secret_asked is a password the keyring or a command gives, which may ask the customer.
+  bool secret_asked = 1;
+}
+
+// TargetRunning is a target whose connection is open.
+message TargetRunning {
+  // database is its database's name as the server gives it.
+  string database = 1;
+}
+
+message TargetDone {
+  // row_count is the rows sent.
+  uint64 row_count = 1;
+  // cut_short is a result of more rows than the target's share of what the run keeps.
+  bool cut_short = 2;
+  // duration_millis is the statement's.
+  uint64 duration_millis = 3;
+}
+
+// TargetFailed is a target that gave no whole answer. Rows it sent before are part of none.
+message TargetFailed {
+  TargetFailure reason = 1;
+  // error is the database's own refusal, or why the target could not be reached.
+  QueryError error = 2;
+}
+
+enum TargetFailure {
+  TARGET_FAILURE_UNSPECIFIED = 0;
+  // NOT_RUN never tried to reach its database: its connection is no longer saved, or its password was not given.
+  TARGET_FAILURE_NOT_RUN = 1;
+  // UNREACHED could not be opened: the server is down, or it refused the login.
+  TARGET_FAILURE_UNREACHED = 2;
+  // REFUSED is a statement the database refused, or a connection lost while it ran.
+  TARGET_FAILURE_REFUSED = 3;
+  TARGET_FAILURE_CANCELLED = 4;
+}
+
+message RunOnManyDone {
+  bool cancelled = 1;
+  uint64 duration_millis = 2;
 }
 
 // CommandSaid is a command of the database's own client in a script, psql's or SQL*Plus's, that asks nothing of the

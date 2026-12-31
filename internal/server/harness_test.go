@@ -150,17 +150,18 @@ func serve(t *testing.T, cfg config.Config, drivers engine.Drivers, secrets secr
 	listener.Apply(store.Config())
 	t.Cleanup(listener.Close)
 	app := App(sessions, Services{
-		DbSelect:   service.New(store, secrets, drivers, l),
-		License:    service.NewLicense(licenses, store, l),
-		Config:     service.NewConfig(store, secrets, mcp.Reopen, licenses, charts, drivers, testMCPCommand, listener.Status, l),
-		Chart:      service.NewChart(store, charts, l),
-		Dashboard:  service.NewDashboard(store, charts, l),
-		SavedQuery: service.NewSavedQuery(store, files, l),
-		Folder:     service.NewFolder(store, files, charts, l),
-		Snippet:    service.NewSnippet(store, l),
-		Reporting:  service.NewReporting(store, reports, usage, sender, updates, licenses.Key, l),
-		Update:     service.NewUpdate(updates),
-		Approval:   service.NewApproval(approvals),
+		DbSelect:     service.New(store, secrets, drivers, l),
+		License:      service.NewLicense(licenses, store, l),
+		Config:       service.NewConfig(store, secrets, mcp.Reopen, licenses, charts, drivers, testMCPCommand, listener.Status, l),
+		Chart:        service.NewChart(store, charts, l),
+		Dashboard:    service.NewDashboard(store, charts, l),
+		SavedQuery:   service.NewSavedQuery(store, files, l),
+		Folder:       service.NewFolder(store, files, charts, l),
+		Snippet:      service.NewSnippet(store, l),
+		DatabaseList: service.NewDatabaseList(store, l),
+		Reporting:    service.NewReporting(store, reports, usage, sender, updates, licenses.Key, l),
+		Update:       service.NewUpdate(updates),
+		Approval:     service.NewApproval(approvals),
 	}, dist, reports.Recover, usage.Intercept)
 	// The app behind LoopbackOnly, as a dev build serves it to a browser; the shell's pipe serves it bare.
 	ts := httptest.NewServer(LoopbackOnly(app))
@@ -201,6 +202,7 @@ type browser struct {
 	charts     dbselectv1connect.ChartServiceClient
 	dashboards dbselectv1connect.DashboardServiceClient
 	queries    dbselectv1connect.SavedQueryServiceClient
+	lists      dbselectv1connect.DatabaseListServiceClient
 	folders    dbselectv1connect.FolderServiceClient
 	snippets   dbselectv1connect.SnippetServiceClient
 	reporting  dbselectv1connect.ReportingServiceClient
@@ -224,6 +226,7 @@ func (s *testServer) browser(t *testing.T) *browser {
 		charts:     dbselectv1connect.NewChartServiceClient(client),
 		dashboards: dbselectv1connect.NewDashboardServiceClient(client),
 		queries:    dbselectv1connect.NewSavedQueryServiceClient(client),
+		lists:      dbselectv1connect.NewDatabaseListServiceClient(client),
 		folders:    dbselectv1connect.NewFolderServiceClient(client),
 		snippets:   dbselectv1connect.NewSnippetServiceClient(client),
 		reporting:  dbselectv1connect.NewReportingServiceClient(client),

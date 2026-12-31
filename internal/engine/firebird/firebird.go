@@ -132,6 +132,7 @@ var support = []engine.Support{
 	engine.TierTwo(dbselectv1.Capability_CAPABILITY_RUN_SERVER_JOB),
 	engine.Full(dbselectv1.Capability_CAPABILITY_QUERY_PARAMETERS, ""),
 	engine.TierTwo(dbselectv1.Capability_CAPABILITY_INDEX_REPORT),
+	engine.TierTwo(dbselectv1.Capability_CAPABILITY_RUN_ON_MANY),
 	engine.Partial(dbselectv1.Capability_CAPABILITY_DUMP_RESTORE, "gbak backs up a whole database, and a restore makes a new database of it, leaving the open one as it is"),
 	engine.None(dbselectv1.Capability_CAPABILITY_READ_ONLY_SESSION, "Firebird holds a transaction read-only, never a session"),
 	engine.Full(dbselectv1.Capability_CAPABILITY_CANCEL_QUERY, ""),

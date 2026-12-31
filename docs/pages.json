@@ -48,6 +48,11 @@
         "description": "Query tabs with their own transactions, Run and Run all, completion, Format, query plans, results, history, and export."
       },
       {
+        "slug": "many-databases",
+        "title": "Query many databases",
+        "description": "Run one query on many PostgreSQL®, MySQL, or SQL Server databases at once, read the rows in one grid, and see which databases failed."
+      },
+      {
         "slug": "charts",
         "title": "Charts",
         "description": "Draw any query result as one of nine chart types, from bars and lines to radar and bubble charts, save it, and gather charts on dashboards."

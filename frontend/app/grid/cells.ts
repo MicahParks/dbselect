@@ -77,9 +77,14 @@ export function cellUnset(row: GridRow, col: number): boolean {
   return rowState(row) === "inserted" && marked(row, col);
 }
 
+/** lackingOf is the word for a cell its row has no field for. */
+function lackingOf(row: GridRow): string {
+  return String(row.__lacking ?? "absent");
+}
+
 /** cellAbsence is what a cell without text holds: a new row's default, a field its document lacks, or NULL. */
 export function cellAbsence(row: GridRow, col: number): string {
-  return cellUnset(row, col) ? "default" : cellAbsent(row, col) ? "absent" : "NULL";
+  return cellUnset(row, col) ? "default" : cellAbsent(row, col) ? lackingOf(row) : "NULL";
 }
 
 /** boolText is a boolean as the grid writes it: PostgreSQL's t and f as true and false. */
@@ -252,7 +257,10 @@ function pendingFormatter(base: Formatter, col: number): Formatter {
 
 /** absentFormatter draws a field its document lacks apart from NULL. */
 function absentFormatter(base: Formatter): Formatter {
-  return (value, row) => (value === undefined ? absentCell : base(value, row));
+  return (value, row) =>
+    value === undefined
+      ? html`<span class="pg-null">${lackingOf(row as GridRow)}</span>`
+      : base(value, row);
 }
 
 /** rowClass names a row's pending state for cellSheet. */
@@ -289,7 +297,6 @@ function formatterFor(category: TypeCategory): Formatter {
 
 const nullCell = html`<span class="pg-null">NULL</span>`;
 const defaultCell = html`<span class="pg-null">default</span>`;
-const absentCell = html`<span class="pg-null">absent</span>`;
 const noFieldCell = html`<span class="pg-null">no field</span>`;
 
 const grouping = new Intl.NumberFormat();
@@ -319,6 +326,8 @@ export const cellSheet = `
 .pg-false { color: var(--wa-color-text-quiet); }
 .pg-json { color: var(--wa-color-text-normal); }
 .pg-number { font-variant-numeric: tabular-nums; }
+.pg-mark { display: inline-block; box-sizing: border-box; width: 0.85em; height: 0.85em; margin-inline-end: 0.5em; border: var(--db-rule-width) solid var(--wa-color-surface-border); vertical-align: -0.1em; }
+.pg-mark-none { visibility: hidden; }
 .pg-row-number { color: var(--wa-color-text-quiet); font-family: var(--wa-font-family-code); font-variant-numeric: tabular-nums; }
 .pg-warn { color: var(--wa-color-warning-on-quiet); }
 .pg-no-field { background-image: repeating-linear-gradient(135deg, var(--db-color-rule) 0 1px, transparent 1px 7px); }

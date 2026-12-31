@@ -138,6 +138,7 @@ var support = []engine.Support{
 	engine.Full(dbselectv1.Capability_CAPABILITY_RUN_SERVER_JOB, "DBMS_SCHEDULER.RUN_JOB"),
 	engine.Full(dbselectv1.Capability_CAPABILITY_QUERY_PARAMETERS, ""),
 	engine.Full(dbselectv1.Capability_CAPABILITY_INDEX_REPORT, "which indexes are used and the slowest queries for a login with SELECT_CATALOG_ROLE; no view of a paid pack is read"),
+	engine.Partial(dbselectv1.Capability_CAPABILITY_RUN_ON_MANY, "the database cannot hold a statement to reading, so one is judged by its words: a SELECT that calls a function that writes would run"),
 	engine.Partial(dbselectv1.Capability_CAPABILITY_DUMP_RESTORE, "Data Pump writes the file in a directory on the server"),
 	engine.Partial(dbselectv1.Capability_CAPABILITY_READ_ONLY_SESSION, "READ_ONLY, since 21c, a default the session can turn off; 18c refuses it"),
 	engine.Full(dbselectv1.Capability_CAPABILITY_CANCEL_QUERY, "ALTER SYSTEM CANCEL SQL, which needs ALTER SYSTEM"),
@@ -202,7 +203,7 @@ func offset(err error) int {
 }
 
 func (dr Driver) Open(ctx context.Context, p engine.Params) (engine.DB, error) {
-	return dr.open(ctx, p, "")
+	return dr.open(ctx, p, p.InDatabase)
 }
 
 // open opens the database p names, or the service named by service when it is not empty.
@@ -236,17 +237,21 @@ func (dr Driver) open(ctx context.Context, p engine.Params, service string) (*DB
 	if p.PoolSize > 0 {
 		d.db.SetMaxOpenConns(int(p.PoolSize))
 	}
+	if p.OneConnection {
+		d.db.SetMaxOpenConns(1)
+	}
 	d.db.SetConnMaxIdleTime(idleFor)
 	d.Runner = sqldb.New(d.db, c, sqldb.Kit{
-		Dialect:     dialect,
-		Syntax:      sqlsplit.Oracle,
-		Column:      column,
-		Affected:    func(context.Context, *sql.Conn, string) (int64, error) { return 0, nil },
-		ExecVerbs:   []string{"INSERT", "UPDATE", "DELETE", "MERGE"},
-		Transaction: transaction,
-		Describe:    describe,
-		Offset:      offset,
-		MaxParams:   maxParams,
+		Dialect:       dialect,
+		Syntax:        sqlsplit.Oracle,
+		Column:        column,
+		Affected:      func(context.Context, *sql.Conn, string) (int64, error) { return 0, nil },
+		ExecVerbs:     []string{"INSERT", "UPDATE", "DELETE", "MERGE"},
+		Transaction:   transaction,
+		Describe:      describe,
+		Offset:        offset,
+		MaxParams:     maxParams,
+		OneConnection: p.OneConnection,
 		Savepoints: &sqldb.Savepoints{
 			Set:        "SAVEPOINT %s",
 			RollbackTo: "ROLLBACK TO SAVEPOINT %s",
@@ -373,6 +378,31 @@ func (c connector) Connect(ctx context.Context) (driver.Conn, error) {
 		return nil, err
 	}
 	return conn, nil
+}
+
+// Address is the server p names: a TNS descriptor's first.
+func (Driver) Address(p engine.Params) (string, error) {
+	_, host, port, err := config(p, "")
+	if err != nil {
+		return "", err
+	}
+	return net.JoinHostPort(host, strconv.Itoa(int(port))), nil
+}
+
+// OnlyReads and Reopen: CAPABILITY_RUN_ON_MANY. A WITH that defines a function runs a program, and EXPLAIN PLAN
+// fills a table and returns no rows.
+func (*DB) OnlyReads(sql string) bool {
+	lead, _ := sqlsplit.CutLead(sql, sqlsplit.Oracle, "WITH", "EXPLAIN", "FUNCTION", "PROCEDURE")
+	program := len(lead) > 1 || len(lead) == 1 && lead[0] == "EXPLAIN"
+	return !program && engine.OnlyReads(sql, sqlsplit.Oracle)
+}
+
+func (d *DB) Reopen(database string) engine.Params {
+	params := d.params
+	if database != "" && database != d.info.Database {
+		params.InDatabase = d.service(database)
+	}
+	return params
 }
 
 func (d *DB) Info() engine.Info {

@@ -120,6 +120,7 @@ var support = []engine.Support{
 	engine.TierTwo(dbselectv1.Capability_CAPABILITY_RUN_SERVER_JOB),
 	engine.TierTwo(dbselectv1.Capability_CAPABILITY_QUERY_PARAMETERS),
 	engine.TierTwo(dbselectv1.Capability_CAPABILITY_INDEX_REPORT),
+	engine.TierTwo(dbselectv1.Capability_CAPABILITY_RUN_ON_MANY),
 	engine.NoDumpTool(),
 	engine.None(dbselectv1.Capability_CAPABILITY_READ_ONLY_SESSION, noSession+": sign in with an access key whose IAM policy cannot write"),
 	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_CANCEL_QUERY, noSession),

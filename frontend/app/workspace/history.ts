@@ -8,6 +8,8 @@ export interface HistoryEntry {
   at: number;
   ok: boolean;
   durationMs: number;
+  /** on is how many databases it ran on, where that is more than the connection's own. */
+  on?: number;
 }
 
 const MAX = 200;

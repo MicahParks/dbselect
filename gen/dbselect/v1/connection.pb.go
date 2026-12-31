@@ -204,6 +204,8 @@ const (
 	Capability_CAPABILITY_QUERY_PARAMETERS Capability = 35
 	// A report of the indexes no query reads, the duplicate ones, the foreign keys with none, and the slowest queries.
 	Capability_CAPABILITY_INDEX_REPORT Capability = 34
+	// One statement that reads, run on many databases at once: RunOnMany.
+	Capability_CAPABILITY_RUN_ON_MANY Capability = 46
 )
 
 // Enum value maps for Capability.
@@ -252,6 +254,7 @@ var (
 		38: "CAPABILITY_ALTER_ROUTINES",
 		35: "CAPABILITY_QUERY_PARAMETERS",
 		34: "CAPABILITY_INDEX_REPORT",
+		46: "CAPABILITY_RUN_ON_MANY",
 	}
 	Capability_value = map[string]int32{
 		"CAPABILITY_UNSPECIFIED":        0,
@@ -297,6 +300,7 @@ var (
 		"CAPABILITY_ALTER_ROUTINES":     38,
 		"CAPABILITY_QUERY_PARAMETERS":   35,
 		"CAPABILITY_INDEX_REPORT":       34,
+		"CAPABILITY_RUN_ON_MANY":        46,
 	}
 )
 
@@ -6367,7 +6371,8 @@ const file_dbselect_v1_connection_proto_rawDesc = "" +
 	"\x14ENGINE_ELASTICSEARCH\x10\x0e\x12\x15\n" +
 	"\x11ENGINE_OPENSEARCH\x10\x0f\x12\x13\n" +
 	"\x0fENGINE_DYNAMODB\x10\x10\x12\x10\n" +
-	"\fENGINE_FILES\x10\x11*\xf5\t\n" +
+	"\fENGINE_FILES\x10\x11*\x91\n" +
+	"\n" +
 	"\n" +
 	"Capability\x12\x1a\n" +
 	"\x16CAPABILITY_UNSPECIFIED\x10\x00\x12\x16\n" +
@@ -6413,7 +6418,8 @@ const file_dbselect_v1_connection_proto_rawDesc = "" +
 	"\x17CAPABILITY_RUN_ROUTINES\x10%\x12\x1d\n" +
 	"\x19CAPABILITY_ALTER_ROUTINES\x10&\x12\x1f\n" +
 	"\x1bCAPABILITY_QUERY_PARAMETERS\x10#\x12\x1b\n" +
-	"\x17CAPABILITY_INDEX_REPORT\x10\"*w\n" +
+	"\x17CAPABILITY_INDEX_REPORT\x10\"\x12\x1a\n" +
+	"\x16CAPABILITY_RUN_ON_MANY\x10.*w\n" +
 	"\aSupport\x12\x17\n" +
 	"\x13SUPPORT_UNSPECIFIED\x10\x00\x12\x10\n" +
 	"\fSUPPORT_FULL\x10\x01\x12\x13\n" +

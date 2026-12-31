@@ -2,7 +2,7 @@ import type { Engine } from "~/gen/dbselect/v1/connection_pb";
 import type { ResultColumn } from "~/gen/dbselect/v1/result_pb";
 import { TypeCategory } from "~/gen/dbselect/v1/result_pb";
 import { quoteIdent, sqlLiteral } from "~/lib/syntax";
-import { cellText, cellValue, type GridRow } from "./cells";
+import { cellAbsent, cellText, cellValue, field, type GridRow } from "./cells";
 
 type Column = Pick<ResultColumn, "name">;
 
@@ -11,6 +11,45 @@ export function csvField(value: string | null): string {
     return "";
   }
   return /[",\r\n]/.test(value) ? `"${value.replaceAll('"', '""')}"` : value;
+}
+
+/** heldBy are the columns a row holds, each by its place: a database of a run on many may lack one. */
+function heldBy(columns: Column[], row: GridRow): { column: Column; at: number }[] {
+  return columns.flatMap((column, at) => (cellAbsent(row, at) ? [] : [{ column, at }]));
+}
+
+/** heldJSON is rows as JSON, each without the columns it lacks. */
+export function heldJSON(columns: Column[], rows: GridRow[]): string {
+  const objects = rows.map((row) =>
+    Object.fromEntries(
+      heldBy(columns, row).map(({ column, at }) => [column.name, cellText(row, at)]),
+    ),
+  );
+  return JSON.stringify(objects, null, 2);
+}
+
+/** heldInserts is an INSERT a row, each without the columns it lacks. */
+export function heldInserts(
+  engine: Engine,
+  table: string,
+  columns: Column[],
+  rows: GridRow[],
+): string {
+  return rows
+    .map((row) => {
+      const held = heldBy(columns, row);
+      const own: GridRow = { __i: row.__i };
+      held.forEach(({ at }, i) => (own[field(i)] = cellText(row, at)));
+      return (
+        rowInsert(
+          engine,
+          table,
+          held.map((h) => h.column),
+          own,
+        ) + "\n"
+      );
+    })
+    .join("");
 }
 
 function rowObject(columns: Column[], row: GridRow): Record<string, string | null> {
@@ -128,6 +167,10 @@ export function resultMarkdown(columns: Column[], rows: GridRow[]): string {
   return (
     line(columns.map((c) => markdownCell(c.name))) +
     line(columns.map(() => "---")) +
-    rows.map((r) => line(columns.map((_, i) => markdownCell(cellText(r, i))))).join("")
+    rows
+      .map((r) =>
+        line(columns.map((_, i) => (cellAbsent(r, i) ? "" : markdownCell(cellText(r, i))))),
+      )
+      .join("")
   );
 }

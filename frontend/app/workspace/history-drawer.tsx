@@ -104,6 +104,9 @@ export function HistoryDrawer({
                 <pre className="history-sql">{entry.sql}</pre>
                 <span className="history-meta">
                   {!entry.ok && <span className="chip chip-danger">failed</span>}
+                  {entry.on !== undefined && (
+                    <span className="chip chip-quiet">on {countOf(entry.on, "database")}</span>
+                  )}
                   <wa-relative-time
                     date={new Date(entry.at).toISOString()}
                     title={new Date(entry.at).toLocaleString()}

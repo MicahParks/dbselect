@@ -7,7 +7,9 @@ import (
 	neturl "net/url"
 	"os"
 	"slices"
+	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -1045,6 +1047,29 @@ func testExecute(t *testing.T, url string) {
 	})
 }
 
+// A cancel that comes before the backend has begun the statement still stops it, and leaves the connection usable.
+func TestCancelBeforeTheStatement(t *testing.T) { eachServer(t, testCancelBeforeTheStatement) }
+
+func testCancelBeforeTheStatement(t *testing.T, url string) {
+	conn, err := testDB(t, url).pool.Acquire(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Release()
+	pc := conn.Conn().PgConn()
+	c := &canceler{conn: pc, hangUpAfter: cancelFor}
+	c.HandleCancel(t.Context())
+	time.Sleep(cancelArrives / 2)
+	_, err = pc.Exec(t.Context(), "SELECT pg_sleep(20)").ReadAll()
+	c.HandleUnwatchAfterCancel()
+	if qe := describe(err); qe.GetCode() != "57014" {
+		t.Fatalf("the statement ended with %v", err)
+	}
+	if _, err := pc.Exec(t.Context(), "SELECT 1").ReadAll(); err != nil {
+		t.Errorf("the connection after it: %v", err)
+	}
+}
+
 // A read-only query must not write on a session that may: it is how an AI client's query tool runs on a
 // connection whose access is read-write.
 func TestReadOnlyQuery(t *testing.T) { eachServer(t, testReadOnlyQuery) }
@@ -1612,6 +1637,44 @@ func testCascade(t *testing.T, url string) {
 	for table, want := range map[string]uint64{"people": 48, "pets": 1, "visits": 1} {
 		if n, _ := db.Count(ctx, "pgtest", table, nil, ""); n != want {
 			t.Fatalf("%s has %d rows after the cascade, want %d", table, n, want)
+		}
+	}
+}
+
+// The databases of a server are listed whatever is dropped meanwhile.
+func TestDatabasesDroppedMeanwhile(t *testing.T) {
+	url := os.Getenv("DBSELECT_TEST_DATABASE_URL")
+	if url == "" {
+		t.Skip("DBSELECT_TEST_DATABASE_URL is not set")
+	}
+	db := testDB(t, url)
+	var dropping sync.WaitGroup
+	for i := range 3 {
+		dropping.Go(func() {
+			name := "dbselect_dropped_" + strconv.Itoa(i)
+			for range 40 {
+				for _, sql := range []string{"DROP DATABASE IF EXISTS " + name, "CREATE DATABASE " + name + " STRATEGY wal_log", "DROP DATABASE " + name} {
+					if _, err := db.pool.Exec(t.Context(), sql); err != nil {
+						t.Error(err)
+						return
+					}
+				}
+			}
+		})
+	}
+	dropped := make(chan struct{})
+	go func() {
+		dropping.Wait()
+		close(dropped)
+	}()
+	for {
+		select {
+		case <-dropped:
+			return
+		default:
+		}
+		if got, err := db.Databases(t.Context()); err != nil || len(got) == 0 {
+			t.Errorf("listed %d: %v", len(got), err)
 		}
 	}
 }

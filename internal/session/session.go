@@ -32,6 +32,8 @@ type Conn struct {
 	DB     engine.DB
 	// Undos are the old values of the connection's commits, which end with it.
 	Undos undo.Held
+	// Runs are its tabs' runs on many databases, by query id, which end with it.
+	Runs engine.Runs[*engine.Running]
 
 	mu sync.Mutex
 	// imp is the connection's one open import, which holds a transaction between requests.

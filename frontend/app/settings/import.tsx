@@ -16,6 +16,7 @@ import type { PreviewImportResponse } from "~/gen/dbselect/v1/config_service_pb"
 import type { SavedConnection } from "~/gen/dbselect/v1/connection_pb";
 import { joinCommand } from "~/connect/command";
 import { configClient } from "~/lib/api";
+import { refreshDatabaseLists } from "~/lib/database-lists";
 import { licenseSummary, refetchLicense, useLicense } from "~/lib/license";
 import { refreshSavedQueries } from "~/lib/saved-queries";
 import { refreshSettings } from "~/lib/settings";
@@ -35,6 +36,7 @@ interface Chosen {
   settings: boolean;
   charts: boolean;
   savedQueries: boolean;
+  databaseLists: boolean;
   snippets: boolean;
 }
 
@@ -44,6 +46,7 @@ function importing(c: Chosen): string[] {
     c.connections.length === 1 ? "1 connection" : `${c.connections.length} connections`,
     ...(c.charts ? ["its charts and dashboards"] : []),
     ...(c.savedQueries ? ["its saved queries"] : []),
+    ...(c.databaseLists ? ["its database lists"] : []),
     ...(c.snippets ? ["its snippets"] : []),
     ...(c.licenseKey ? ["the license"] : []),
     ...(c.settings ? ["the settings"] : []),
@@ -82,6 +85,7 @@ export function ImportConfig({ onImported }: { onImported: () => void }) {
           settings: false,
           charts: preview.chartCount + preview.dashboardCount > 0,
           savedQueries: preview.savedQueryCount > 0,
+          databaseLists: preview.databaseListCount > 0,
           snippets: preview.snippetCount > 0,
         }),
       onError: () => setChosen(undefined),
@@ -95,6 +99,7 @@ export function ImportConfig({ onImported }: { onImported: () => void }) {
         settings: c.settings,
         charts: c.charts,
         savedQueries: c.savedQueries,
+        databaseLists: c.databaseLists,
         snippets: c.snippets,
       }),
     onSuccess: async (_, c) => {
@@ -105,6 +110,7 @@ export function ImportConfig({ onImported }: { onImported: () => void }) {
         refreshSettings(),
         c.licenseKey ? refetchLicense() : undefined,
         c.savedQueries ? refreshSavedQueries() : undefined,
+        c.databaseLists ? refreshDatabaseLists() : undefined,
         c.snippets ? refreshSnippets() : undefined,
       ]);
       onImported();
@@ -117,7 +123,8 @@ export function ImportConfig({ onImported }: { onImported: () => void }) {
       !chosen.settings &&
       !chosen.charts &&
       !chosen.savedQueries &&
-      !chosen.snippets);
+      !chosen.snippets &&
+      !chosen.databaseLists);
   const replaced = chosen
     ? chosen.connections.filter((name) => chosen.preview.conflicts.includes(name)).length
     : 0;
@@ -217,6 +224,17 @@ export function ImportConfig({ onImported }: { onImported: () => void }) {
                 </span>
               </wa-checkbox>
             )}
+            {chosen.preview.databaseListCount > 0 && (
+              <wa-checkbox
+                checked={chosen.databaseLists}
+                onInput={(e) => setChosen({ ...chosen, databaseLists: checked(e) })}
+              >
+                Its {countOf(chosen.preview.databaseListCount, "database list")}{" "}
+                <span className="text-quiet pick-detail">
+                  each with the databases whose connection is saved once this is imported
+                </span>
+              </wa-checkbox>
+            )}
             {chosen.preview.snippetCount > 0 && (
               <wa-checkbox
                 checked={chosen.snippets}
@@ -250,6 +268,7 @@ export function ImportConfig({ onImported }: { onImported: () => void }) {
             {chosen.preview.connections.length === 0 &&
               chosen.preview.chartCount + chosen.preview.dashboardCount === 0 &&
               chosen.preview.savedQueryCount === 0 &&
+              chosen.preview.databaseListCount === 0 &&
               chosen.preview.snippetCount === 0 &&
               !chosen.preview.license &&
               !chosen.preview.settings && <p className="report-none">The file holds nothing.</p>}

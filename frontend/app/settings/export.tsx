@@ -35,6 +35,7 @@ export function ExportConfig({ saved }: { saved: SavedConnection[] }) {
   const [settings, setSettings] = useState(false);
   const [charts, setCharts] = useState(true);
   const [savedQueries, setSavedQueries] = useState(true);
+  const [databaseLists, setDatabaseLists] = useState(true);
   const [snippets, setSnippets] = useState(true);
   const written = useQuery(snippetsQuery).data?.snippets.length ?? 0;
   const everyConnection =
@@ -49,6 +50,7 @@ export function ExportConfig({ saved }: { saved: SavedConnection[] }) {
         settings,
         charts,
         savedQueries,
+        databaseLists,
         snippets,
       }),
     onSuccess: ({ json }) => {
@@ -71,6 +73,9 @@ export function ExportConfig({ saved }: { saved: SavedConnection[] }) {
       : []),
     ...(charts && chosen.length > 0 ? [`${their} charts and dashboards`] : []),
     ...(savedQueries ? ["the saved queries"] : []),
+    ...(databaseLists && chosen.length > 0
+      ? [`the database lists ${chosen.length === 1 ? "it is" : "they are"} in`]
+      : []),
     ...(snippets && written > 0 ? ["your snippets"] : []),
     ...(licenseKey && licensed ? ["the license key"] : []),
     ...(settings ? ["every setting"] : []),
@@ -153,6 +158,19 @@ export function ExportConfig({ saved }: { saved: SavedConnection[] }) {
           >
             <wa-switch checked={savedQueries} onInput={(e) => setSavedQueries(checked(e))}>
               <span className="wa-visually-hidden">Include saved queries</span>
+            </wa-switch>
+          </SettingRow>
+          <SettingRow
+            control="switch"
+            name="Include database lists"
+            hint="The lists of databases a query runs on, each with those of the connections ticked alone."
+          >
+            <wa-switch
+              checked={databaseLists && chosen.length > 0}
+              disabled={chosen.length === 0}
+              onInput={(e) => setDatabaseLists(checked(e))}
+            >
+              <span className="wa-visually-hidden">Include database lists</span>
             </wa-switch>
           </SettingRow>
           <SettingRow

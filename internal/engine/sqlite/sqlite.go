@@ -61,6 +61,8 @@ type DB struct {
 	*sqldb.Runner
 	db   *sql.DB
 	info engine.Info
+	// params opened the file.
+	params engine.Params
 	// tunnel is the login a file on a server is reached by, nil for a file here.
 	tunnel *sshtunnel.Tunnel
 	// far is a file reached through a server's sqlite3, and bits one that has ieee754(), which gives a float exactly.
@@ -122,6 +124,7 @@ var support = []engine.Support{
 	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_RUN_SERVER_JOB, "a file has no server"),
 	engine.Full(dbselectv1.Capability_CAPABILITY_QUERY_PARAMETERS, ""),
 	engine.Partial(dbselectv1.Capability_CAPABILITY_INDEX_REPORT, "duplicate indexes and foreign keys with none: SQLite counts neither what reads an index nor how long a query takes"),
+	engine.Full(dbselectv1.Capability_CAPABILITY_RUN_ON_MANY, ""),
 	engine.Full(dbselectv1.Capability_CAPABILITY_DUMP_RESTORE, ""),
 	engine.Full(dbselectv1.Capability_CAPABILITY_READ_ONLY_SESSION, "the file opened read-only"),
 	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_ALTER_COMMENTS, "SQLite keeps no comments"),
@@ -254,9 +257,15 @@ func (d *DB) onShell(ctx context.Context, fn func(*shell)) error {
 
 // opened is file's DB: its pool opens connections with own, and its consoles with customers.
 func opened(ctx context.Context, p engine.Params, file string, own, customers driver.Connector) (*DB, error) {
-	d := &DB{db: sql.OpenDB(own)}
+	if p.OneConnection {
+		own = customers
+	}
+	d := &DB{db: sql.OpenDB(own), params: p}
 	if p.PoolSize > 0 {
 		d.db.SetMaxOpenConns(int(p.PoolSize))
+	}
+	if p.OneConnection {
+		d.db.SetMaxOpenConns(1)
 	}
 	d.db.SetConnMaxIdleTime(idleFor)
 	d.Runner = sqldb.New(d.db, customers, d.kit())
@@ -283,6 +292,20 @@ func opened(ctx context.Context, p engine.Params, file string, own, customers dr
 	return d, nil
 }
 
+// Address is the file p names.
+func (Driver) Address(p engine.Params) (string, error) {
+	return path(p)
+}
+
+// OnlyReads and Reopen: CAPABILITY_RUN_ON_MANY. A file is one database, so Reopen names no other.
+func (*DB) OnlyReads(sql string) bool {
+	return engine.OnlyReads(sql, sqlsplit.SQLite)
+}
+
+func (d *DB) Reopen(string) engine.Params {
+	return d.params
+}
+
 func (d *DB) kit() sqldb.Kit {
 	return sqldb.Kit{
 		Dialect:     dialect,
@@ -294,6 +317,7 @@ func (d *DB) kit() sqldb.Kit {
 		Describe:    describe,
 		// SQLite's limit before 3.32, which every build takes.
 		MaxParams:        999,
+		OneConnection:    d.params.OneConnection,
 		TransactionalDDL: true,
 		Explain:          d.explain,
 		Binder:           binder,

@@ -30,6 +30,8 @@ type Kit struct {
 	// ReadOnly puts conn where a statement cannot write and returns what puts it back, which it returns even
 	// with an error.
 	ReadOnly func(ctx context.Context, conn *sql.Conn) (restore func(context.Context) error, err error)
+	// OneConnection is a pool of one connection that its one console takes over.
+	OneConnection bool
 	// ReadOnlyEach runs every statement of a console through ReadOnly, for a read-only session on a database
 	// that holds a statement read-only and no session.
 	ReadOnlyEach bool

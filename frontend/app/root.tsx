@@ -14,6 +14,7 @@ import "./styles/screens.css";
 import "./styles/grid.css";
 import "./styles/editor.css";
 import "./styles/query.css";
+import "./styles/many.css";
 import "./styles/table.css";
 import "./styles/files.css";
 import "./styles/structure.css";

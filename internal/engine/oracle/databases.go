@@ -62,6 +62,10 @@ func (d *DB) Databases(ctx context.Context) ([]*dbselectv1.Database, error) {
 // Clone opens another pluggable database on the same server, over the same login and tunnel settings, by its
 // default service: its name with the database's domain, the root's being the database's own name.
 func (d *DB) Clone(ctx context.Context, database string) (engine.DB, error) {
+	return d.driver.open(ctx, d.params, d.service(database))
+}
+
+func (d *DB) service(database string) string {
 	service := database
 	if database == root {
 		service = d.name
@@ -69,5 +73,5 @@ func (d *DB) Clone(ctx context.Context, database string) (engine.DB, error) {
 	if d.domain != "" {
 		service += "." + d.domain
 	}
-	return d.driver.open(ctx, d.params, service)
+	return service
 }

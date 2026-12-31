@@ -2,6 +2,7 @@
 package sqlserver
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"errors"
@@ -133,6 +134,7 @@ var support = []engine.Support{
 	engine.Full(dbselectv1.Capability_CAPABILITY_RUN_SERVER_JOB, "sp_start_job"),
 	engine.Full(dbselectv1.Capability_CAPABILITY_QUERY_PARAMETERS, ""),
 	engine.Full(dbselectv1.Capability_CAPABILITY_INDEX_REPORT, "which indexes are used, the slowest queries, and SQL Server's own suggestions of missing indexes, for a login with VIEW SERVER STATE"),
+	engine.Partial(dbselectv1.Capability_CAPABILITY_RUN_ON_MANY, "the database cannot hold a statement to reading, so one is judged by its words: a SELECT that calls a function that writes would run"),
 	engine.Partial(dbselectv1.Capability_CAPABILITY_DUMP_RESTORE, "sqlpackage's .bacpac, of the schema and the data together, imported into a database that holds nothing yet"),
 	engine.None(dbselectv1.Capability_CAPABILITY_READ_ONLY_SESSION, noReadOnly),
 	engine.None(dbselectv1.Capability_CAPABILITY_CANCEL_QUERY, "SQL Server ends a session with KILL, and cannot cancel its statement alone"),
@@ -196,7 +198,7 @@ func line(err error) int {
 }
 
 func (dr Driver) Open(ctx context.Context, p engine.Params) (engine.DB, error) {
-	return dr.open(ctx, p, "")
+	return dr.open(ctx, p, p.InDatabase)
 }
 
 // open opens the database p names, or the one named by database when it is not empty.
@@ -231,6 +233,9 @@ func (dr Driver) open(ctx context.Context, p engine.Params, database string) (*D
 	if p.PoolSize > 0 {
 		d.db.SetMaxOpenConns(int(p.PoolSize))
 	}
+	if p.OneConnection {
+		d.db.SetMaxOpenConns(1)
+	}
 	d.db.SetConnMaxIdleTime(idleFor)
 	d.Runner = sqldb.New(d.db, connector, sqldb.Kit{
 		Dialect:          dialect,
@@ -242,6 +247,7 @@ func (dr Driver) open(ctx context.Context, p engine.Params, database string) (*D
 		Transaction:      transaction,
 		Describe:         describe,
 		MaxParams:        maxParams,
+		OneConnection:    p.OneConnection,
 		TransactionalDDL: true,
 		Savepoints: &sqldb.Savepoints{
 			Set:        "SAVE TRANSACTION %s",
@@ -307,6 +313,36 @@ func (t tunneled) DialContext(ctx context.Context, network, addr string) (net.Co
 
 func (t tunneled) HostName() string {
 	return t.host
+}
+
+// Address is the server p names.
+func (Driver) Address(p engine.Params) (string, error) {
+	cfg, err := config(p)
+	if err != nil {
+		return "", err
+	}
+	port := cfg.Port
+	if port == 0 {
+		port = DefaultPort
+	}
+	return net.JoinHostPort(cfg.Host, strconv.FormatUint(port, 10)) + cfg.Instance, nil
+}
+
+// queueWords are Service Broker's, which take a message off a queue or put one on, from a batch that begins as a
+// query.
+var queueWords = []string{"RECEIVE", "SEND", "CONVERSATION"}
+
+// OnlyReads and Reopen: CAPABILITY_RUN_ON_MANY.
+func (*DB) OnlyReads(sql string) bool {
+	return engine.OnlyReads(sql, sqlsplit.TSQL) && loneQuery(sql) && !slices.ContainsFunc(queueWords, func(word string) bool {
+		return sqlsplit.HasWord(sql, sqlsplit.TSQL, word)
+	})
+}
+
+func (d *DB) Reopen(database string) engine.Params {
+	params := d.params
+	params.InDatabase = cmp.Or(database, d.info.Database)
+	return params
 }
 
 func (d *DB) Info() engine.Info {

@@ -105,6 +105,10 @@ func (s *Service) CancelQuery(ctx context.Context, req *dbselectv1.CancelQueryRe
 	if err != nil {
 		return nil, err
 	}
+	if run, ok := conn.Runs.Get(req.GetQueryId()); ok {
+		run.Cancel()
+		return &dbselectv1.CancelQueryResponse{}, nil
+	}
 	if !conn.DB.Cancel(req.GetQueryId()) {
 		return nil, connect.NewError(connect.CodeNotFound, "no such query is running")
 	}

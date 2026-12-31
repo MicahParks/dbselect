@@ -1,0 +1,21 @@
+edition = "2024";
+
+package dbselect.v1;
+
+// DatabaseList is a named list of the databases a run on many runs on, kept in the config file.
+message DatabaseList {
+  // id is given by the server. Output only.
+  string id = 1;
+  // name is required and holds no control character.
+  string name = 2;
+  // databases are in the order of their rows, no two alike. At least one is required.
+  repeated ListedDatabase databases = 3;
+}
+
+// ListedDatabase is one database of a list.
+message ListedDatabase {
+  // connection names the saved connection it is reached by. One since deleted stays in the list, and a run says so.
+  string connection = 1;
+  // database is another database of the connection's server; empty is the connection's own.
+  string database = 2;
+}

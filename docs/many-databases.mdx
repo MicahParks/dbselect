@@ -1,0 +1,70 @@
+Run one query on many databases at once, such as every tenant's, and read their rows in one grid. Each row names its database first, and a list beside the grid names every database that failed.
+
+Only statements that read run this way, on databases of one engine. [Capabilities](/docs/capabilities) shows which engines have it, under **One statement on many databases, in one grid**.
+
+## Run a query on many databases
+
+Pick the databases once, and **Run** uses them until you pick others.
+
+1. In a query tab, choose **Run on many databases…** under **More** (⋯).
+2. Under **Connections**, check saved connections. Under **Databases of** your server, check other databases the same login can open. SQLite has no second tab.
+3. To check a group, type part of its name in the filter and choose **Check all**.
+4. Choose **Use N databases**. A chip on the toolbar shows how many are set.
+5. Press <Kbd>Ctrl</Kbd>+<Kbd>Enter</Kbd> to run the statement at the cursor.
+
+Each database answers for itself. `ORDER BY` and `LIMIT` hold in each one, never over all of them, and a query can't join two of them.
+
+The run opens its own connections and closes them when it ends. Your tab's transaction and its `SET` commands aren't part of it. If the query has a [`:name` value](/docs/sql-editor#run-a-query-with-different-values), dbSelect asks for it once and sends it to every database.
+
+To go back, open the chip and choose **Run on this database only**.
+
+## Read the rows
+
+Every database's rows are in one grid, in the order you picked the databases. Sort, chart, and export them like any result.
+
+- **Database** is the first column.
+- Columns are matched by name. If a database doesn't have a column, its rows show **no column** there, never `NULL`, and the column's heading counts the databases without it.
+- Two columns with the same name stay two.
+- A column that is a number in one database and text in another is marked **mixed types**, and sorts as text.
+
+An export holds the rows in the grid. If a database is missing from them, the file's name counts them, as in `statement-1-9-of-12.csv`, and dbSelect names what's missing.
+
+## See which databases failed
+
+The result's bar counts the databases that answered, such as **9 of 12 databases**. The list beside the grid shows each one's rows and time, or its error in the database's own words.
+
+- Choose a database to see only its rows, or its whole error. Press <Kbd>Esc</Kbd> to see all again.
+- Turn on **Failed only** to list only those without an answer.
+- Choose **Run the failed again** to run the same statement on only the databases that failed or were cancelled. The others keep their rows.
+
+**Cancel** stops every database. Those that finished keep their rows.
+
+## Keep a list of databases
+
+Save the databases you picked under a name, so the next run is one choice.
+
+1. In the **Run on** dialog, check the databases and choose **Save as a list…**.
+2. Type a name and choose **Save**.
+3. Next time, pick it under **List**, or type its name in the command palette (<Kbd>Ctrl</Kbd>+<Kbd>K</Kbd>).
+
+A list names [saved connections](/docs/connecting#save-or-connect), so a tab you opened without saving its connection can't add its own databases. If you rename a connection, its lists follow. If you delete one, its lists keep the name, marked **no longer saved**, and a run counts it as not run until you uncheck it and save the list.
+
+## What a run may do
+
+A run on many databases is stricter than a run on one, because a mistake would be repeated in each.
+
+- **Nothing that may write is sent.** dbSelect refuses the statement before it reaches any database.
+- **The database refuses writes too**, so a function that changes data fails.
+- **SQL Server and Oracle® can't refuse them.** There, dbSelect judges only the statement's words, so a `SELECT` that calls a function that writes would run. Use a login that can't write.
+- **Each connection keeps its own login, SSH tunnel, and read-only setting.**
+- **AI clients can't start one.**
+
+### Limits
+
+| Limit                                  | Value                                                                            |
+| -------------------------------------- | -------------------------------------------------------------------------------- |
+| Databases read at once on one server   | 4                                                                                |
+| Databases read at once in all          | 16                                                                               |
+| Rows kept from every database together | **Rows kept from a query**, 10,000 at first ([Settings](/docs/settings#general)) |
+
+Every database gets an equal share of the rows. One with more shows how many it kept, as in **first 50 of more**. Narrow the query to see the rest.

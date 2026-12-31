@@ -23,17 +23,18 @@ const SessionCookieName = "dbselect_app_session"
 
 // Services are the RPC handlers the app mounts.
 type Services struct {
-	DbSelect   dbselectv1connect.DbSelectServiceHandler
-	License    dbselectv1connect.LicenseServiceHandler
-	Config     dbselectv1connect.ConfigServiceHandler
-	Chart      dbselectv1connect.ChartServiceHandler
-	Dashboard  dbselectv1connect.DashboardServiceHandler
-	SavedQuery dbselectv1connect.SavedQueryServiceHandler
-	Folder     dbselectv1connect.FolderServiceHandler
-	Snippet    dbselectv1connect.SnippetServiceHandler
-	Reporting  dbselectv1connect.ReportingServiceHandler
-	Update     dbselectv1connect.UpdateServiceHandler
-	Approval   dbselectv1connect.ApprovalServiceHandler
+	DbSelect     dbselectv1connect.DbSelectServiceHandler
+	License      dbselectv1connect.LicenseServiceHandler
+	Config       dbselectv1connect.ConfigServiceHandler
+	Chart        dbselectv1connect.ChartServiceHandler
+	Dashboard    dbselectv1connect.DashboardServiceHandler
+	SavedQuery   dbselectv1connect.SavedQueryServiceHandler
+	Folder       dbselectv1connect.FolderServiceHandler
+	Snippet      dbselectv1connect.SnippetServiceHandler
+	DatabaseList dbselectv1connect.DatabaseListServiceHandler
+	Reporting    dbselectv1connect.ReportingServiceHandler
+	Update       dbselectv1connect.UpdateServiceHandler
+	Approval     dbselectv1connect.ApprovalServiceHandler
 }
 
 // App is the SPA and the RPCs: what the desktop shell's window reaches through its pipe, and a dev build's browser
@@ -48,6 +49,7 @@ func App(sessions *session.Manager, services Services, dist fs.FS, interceptors 
 	dbselectv1connect.RegisterChartServiceHandler(rpc, services.Chart)
 	dbselectv1connect.RegisterDashboardServiceHandler(rpc, services.Dashboard)
 	dbselectv1connect.RegisterSavedQueryServiceHandler(rpc, services.SavedQuery)
+	dbselectv1connect.RegisterDatabaseListServiceHandler(rpc, services.DatabaseList)
 	dbselectv1connect.RegisterFolderServiceHandler(rpc, services.Folder)
 	dbselectv1connect.RegisterSnippetServiceHandler(rpc, services.Snippet)
 	dbselectv1connect.RegisterReportingServiceHandler(rpc, services.Reporting)
@@ -64,6 +66,7 @@ func App(sessions *session.Manager, services Services, dist fs.FS, interceptors 
 		dbselectv1connect.ChartServiceName,
 		dbselectv1connect.DashboardServiceName,
 		dbselectv1connect.SavedQueryServiceName,
+		dbselectv1connect.DatabaseListServiceName,
 		dbselectv1connect.FolderServiceName,
 		dbselectv1connect.SnippetServiceName,
 		dbselectv1connect.ReportingServiceName,

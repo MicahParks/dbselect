@@ -48,8 +48,11 @@ func (r *Runner) console(ctx context.Context, ready func(context.Context, *sql.C
 }
 
 func (r *Runner) dial(ctx context.Context, ready func(context.Context, *sql.Conn) error) (*console, error) {
-	db := sql.OpenDB(r.connector)
-	db.SetMaxOpenConns(1)
+	db := r.db
+	if !r.kit.OneConnection {
+		db = sql.OpenDB(r.connector)
+		db.SetMaxOpenConns(1)
+	}
 	conn, err := db.Conn(ctx)
 	if err == nil && ready != nil {
 		if err = ready(ctx, conn); err != nil {

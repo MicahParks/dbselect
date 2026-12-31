@@ -59,6 +59,8 @@ type Config struct {
 	Dashboards []Dashboard `json:"dashboards"`
 	// SavedQueries are the queries a customer saved from the SQL editor.
 	SavedQueries []SavedQuery `json:"savedQueries"`
+	// DatabaseLists are the lists of databases a customer runs one query on.
+	DatabaseLists []DatabaseList `json:"databaseLists"`
 	// Snippets are the customer's own snippets of the SQL editor. The built-in ones are the editor's.
 	Snippets []Snippet `json:"snippets"`
 	// SavedFolder keeps saved queries, charts, and dashboards as files, in place of their keys above: the folder package

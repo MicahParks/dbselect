@@ -61,22 +61,17 @@ import { useQueryHelpers } from "~/workspace/query-helpers";
 import { ResultsPane } from "~/workspace/results";
 import { firstMark, OverwriteDialog, QueryFileNotice } from "~/workspace/query-file";
 import { askOf, endsOf } from "~/workspace/run-ask";
-import { QueryStatus } from "~/workspace/query-status";
-import {
-  ranSql,
-  runs,
-  useRun,
-  type QueryRun,
-  type RunOptions,
-  type StatementRun,
-} from "~/workspace/runs";
+import { QueryStatus, type Settled } from "~/workspace/query-status";
+import { ranSql, runs, useRun, type RunOptions, type StatementRun } from "~/workspace/runs";
 import { SaveQueryDialog, useSaveQuery } from "~/workspace/save-query";
 import { tabHref, useTabs, type QueryTab as QueryTabModel } from "~/workspace/store";
 import { numbered } from "~/workspace/views";
 import { TransactionControls, type Refusal } from "~/workspace/transaction";
+import { ONE_STATEMENT, useMany } from "~/workspace/use-many";
 import type { Route } from "./+types/query";
 
 const BESIDE = "(height < 30rem) and (width >= 40rem)";
+const ONE_PLAN = "A plan is one database's";
 
 export default function QueryTab({ params }: Route.ComponentProps) {
   const { connection, store } = useWorkspace();
@@ -100,13 +95,17 @@ function QueryView({ tab }: { tab: QueryTabModel }) {
   const explains = can(connection, Capability.EXPLAIN);
   const analyzes = explains && (traits?.explainAnalyze ?? false);
   const editor = useRef<SqlEditorHandle>(null);
-  const run = useRun(tab.id);
-  const running = run?.status === "running";
+  const [needs, setNeeds] = useState<Needs | null>(null);
+  const many = useMany(tab, setNeeds, (target) => start(target, ExplainMode.UNSPECIFIED, given));
+  const alone = useRun(tab.id);
+  const run = many.running || many.settled ? undefined : alone;
+  const running = many.running || run?.status === "running";
   const waiting = useLasting(running);
-  const [found] = useState(running ? undefined : run?.queryId);
-  const [settled, setSettled] = useState<QueryRun>();
-  if (run && !running && settled !== run) {
-    setSettled(run);
+  const ended = many.settled ?? run;
+  const [found] = useState(running ? undefined : ended?.queryId);
+  const [settled, setSettled] = useState<Settled>();
+  if (ended && !running && settled !== ended) {
+    setSettled(ended);
   }
   const [cancelling, setCancelling] = useState(false);
   useEffect(() => {
@@ -161,7 +160,6 @@ function QueryView({ tab }: { tab: QueryTabModel }) {
   const asked = useAsked(connection.id, tab.sql, asking);
   const values = useParameters(tab.id);
   const strip = useRef<ParamStripHandle>(null);
-  const [needs, setNeeds] = useState<Needs | null>(null);
   const given: RunOptions = { parameters: values, asWritten: binds && !asking };
   // A run may come before the fields have caught up with the text: the ones it was refused for are shown at once.
   const unseen = [...(needs?.missing ?? []), ...(needs?.unreadable ?? [])].filter(
@@ -177,6 +175,7 @@ function QueryView({ tab }: { tab: QueryTabModel }) {
   const start = (target: RunTarget, explain: ExplainMode, options: RunOptions = {}) => {
     setRefused(null);
     setNeeds(null);
+    many.forget();
     void runs.start(tab.id, connection.id, target, explain, options).then((done) => {
       if (done.needs) {
         const { missing, unreadable } = done.needs;
@@ -220,7 +219,16 @@ function QueryView({ tab }: { tab: QueryTabModel }) {
       return;
     }
     last.current = { all, explain };
-    start(target, explain, given);
+    if (many.on) {
+      if (all || explain !== ExplainMode.UNSPECIFIED) {
+        notify(all ? `${ONE_STATEMENT}.` : `${ONE_PLAN}.`, "warning", 6000);
+        return;
+      }
+      setNeeds(null);
+      many.start(target, { parameters: values, asWritten: binds && !asking });
+    } else {
+      start(target, explain, given);
+    }
     if (!fromStrip && matchMedia("(pointer: fine)").matches) {
       editor.current.focus();
     }
@@ -246,7 +254,11 @@ function QueryView({ tab }: { tab: QueryTabModel }) {
   };
   const cancel = () => {
     setCancelling(true);
-    void runs.cancel(tab.id, connection.id);
+    if (many.running) {
+      many.cancel();
+    } else {
+      void runs.cancel(tab.id, connection.id);
+    }
   };
 
   const exportAll = () => {
@@ -324,16 +336,20 @@ function QueryView({ tab }: { tab: QueryTabModel }) {
               keywords: `execute selection ${unit} cursor`,
               run: () => execute(false),
             },
-            {
-              id: "query:run-all",
-              group,
-              label: "Run all",
-              detail: "Ctrl Shift Enter",
-              icon: faForward,
-              keywords: `execute every ${unit} script`,
-              run: () => execute(true),
-            },
-            ...(explains
+            ...(many.on
+              ? []
+              : [
+                  {
+                    id: "query:run-all",
+                    group,
+                    label: "Run all",
+                    detail: "Ctrl Shift Enter",
+                    icon: faForward,
+                    keywords: `execute every ${unit} script`,
+                    run: () => execute(true),
+                  },
+                ]),
+            ...(explains && !many.on
               ? [
                   {
                     id: "query:explain",
@@ -371,6 +387,7 @@ function QueryView({ tab }: { tab: QueryTabModel }) {
                 run: () => countAll(s),
               })),
           ]),
+      ...many.commands,
       ...(isSql && formatReason === ""
         ? [
             {
@@ -410,7 +427,7 @@ function QueryView({ tab }: { tab: QueryTabModel }) {
             },
           ]
         : []),
-      ...(empty
+      ...(empty || many.on
         ? []
         : [
             {
@@ -523,18 +540,25 @@ function QueryView({ tab }: { tab: QueryTabModel }) {
               ? "Resolve the conflict marks first"
               : empty
                 ? `Type a ${unit} to run`
-                : `The selection, or the ${unit} at the cursor (Ctrl+Enter)`}
+                : many.on
+                  ? `The ${unit} at the cursor, on ${countOf(many.on.length, "database")}. Only one that reads. (Ctrl+Enter)`
+                  : `The selection, or the ${unit} at the cursor (Ctrl+Enter)`}
           </wa-tooltip>
         </>
       ),
     },
+    ...many.chip,
     {
       id: "run-all",
       label: "Run all",
       icon: faForward,
       keep: 5,
-      disabled: waiting || unrunnable,
-      why: conflicted ? "resolve the conflict marks first" : `every ${unit}`,
+      disabled: waiting || unrunnable || many.on !== undefined,
+      why: conflicted
+        ? "resolve the conflict marks first"
+        : many.on
+          ? ONE_STATEMENT
+          : `every ${unit}`,
       hint: "Ctrl+Shift+Enter",
       onSelect: () => execute(true),
     },
@@ -545,8 +569,8 @@ function QueryView({ tab }: { tab: QueryTabModel }) {
             label: "Explain",
             icon: faDiagramSubtask,
             keep: 4,
-            disabled: waiting || unrunnable,
-            ...(analyzes
+            disabled: waiting || unrunnable || many.on !== undefined,
+            ...(analyzes && !many.on
               ? {
                   choices: [
                     {
@@ -563,7 +587,7 @@ function QueryView({ tab }: { tab: QueryTabModel }) {
                   ],
                 }
               : {
-                  why: "the plan, without running",
+                  why: many.on ? ONE_PLAN : "the plan, without running",
                   onSelect: () => execute(false, ExplainMode.PLAN),
                 }),
           },
@@ -641,6 +665,7 @@ function QueryView({ tab }: { tab: QueryTabModel }) {
           },
         ]
       : []),
+    ...many.tool,
     {
       id: "shortcuts",
       label: "Keyboard shortcuts",
@@ -658,6 +683,21 @@ function QueryView({ tab }: { tab: QueryTabModel }) {
       : []),
   ];
 
+  const notice = refused ? (
+    <ErrorCallout
+      title={
+        refused.commit ? "The transaction was not committed" : "The transaction was not rolled back"
+      }
+      error={refused.error}
+    >
+      <wa-button size="s" appearance="plain" onClick={() => setRefused(null)}>
+        Dismiss
+      </wa-button>
+    </ErrorCallout>
+  ) : (
+    many.refusal
+  );
+
   return (
     <div className="tab-pane query-pane" onKeyDown={onKeyDown}>
       <Toolbar
@@ -673,6 +713,7 @@ function QueryView({ tab }: { tab: QueryTabModel }) {
             />
             <QueryStatus
               waiting={waiting}
+              going={many.going || undefined}
               cancelling={cancelling}
               onCancel={cancel}
               settled={settled}
@@ -739,29 +780,16 @@ function QueryView({ tab }: { tab: QueryTabModel }) {
           )}
         </div>
         <div slot="end" className="query-results">
-          <ResultsPane
-            run={run}
-            waiting={waiting}
-            place={place}
-            onRetry={again}
-            onCountAll={countAll}
-            notice={
-              refused && (
-                <ErrorCallout
-                  title={
-                    refused.commit
-                      ? "The transaction was not committed"
-                      : "The transaction was not rolled back"
-                  }
-                  error={refused.error}
-                >
-                  <wa-button size="s" appearance="plain" onClick={() => setRefused(null)}>
-                    Dismiss
-                  </wa-button>
-                </ErrorCallout>
-              )
-            }
-          />
+          {many.results(waiting, notice) || (
+            <ResultsPane
+              run={run}
+              waiting={waiting}
+              place={place}
+              onRetry={again}
+              onCountAll={countAll}
+              notice={notice}
+            />
+          )}
         </div>
       </wa-split-panel>
       <HistoryDrawer
@@ -779,6 +807,7 @@ function QueryView({ tab }: { tab: QueryTabModel }) {
           void navigate(tabHref(connection.id, store.newQueryTab(sql)));
         }}
       />
+      {many.picker}
       <OverwriteDialog
         path={linked?.file?.path ?? ""}
         open={replacing}

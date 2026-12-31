@@ -280,6 +280,7 @@ func (r *Runner) stream(rows *sql.Rows, reader *reader, index, result uint32, p 
 		return count, err
 	}
 	var batch []*dbselectv1.Row
+	size := 0
 	flush := func() error {
 		if len(batch) == 0 {
 			return nil
@@ -287,7 +288,7 @@ func (r *Runner) stream(rows *sql.Rows, reader *reader, index, result uint32, p 
 		err := send(dbselectv1.ExecuteQueryResponse_builder{
 			Rows: dbselectv1.RowBatch_builder{Index: proto.Uint32(index), Result: proto.Uint32(result), Rows: batch}.Build(),
 		}.Build())
-		batch = nil
+		batch, size = nil, 0
 		return err
 	}
 	for rows.Next() {
@@ -310,7 +311,7 @@ func (r *Runner) stream(rows *sql.Rows, reader *reader, index, result uint32, p 
 			return count, fail(err)
 		}
 		batch = append(batch, row)
-		if len(batch) == engine.RowBatchSize {
+		if size += engine.SizeOf(row); len(batch) == engine.RowBatchSize || size >= engine.RowBatchBytes {
 			if err := flush(); err != nil {
 				return count, err
 			}

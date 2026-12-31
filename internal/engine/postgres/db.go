@@ -5,7 +5,9 @@ import (
 	"cmp"
 	"context"
 	"fmt"
+	"net"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 
@@ -135,6 +137,7 @@ var support = []engine.Support{
 	engine.None(dbselectv1.Capability_CAPABILITY_RUN_SERVER_JOB, "pg_cron runs a job on its schedule alone"),
 	engine.Full(dbselectv1.Capability_CAPABILITY_QUERY_PARAMETERS, ""),
 	engine.Full(dbselectv1.Capability_CAPABILITY_INDEX_REPORT, "the slowest queries from pg_stat_statements, a library the server must load"),
+	engine.Full(dbselectv1.Capability_CAPABILITY_RUN_ON_MANY, ""),
 	engine.Full(dbselectv1.Capability_CAPABILITY_DUMP_RESTORE, ""),
 	engine.Partial(dbselectv1.Capability_CAPABILITY_READ_ONLY_SESSION, "default_transaction_read_only, which the session itself can turn off"),
 	engine.Full(dbselectv1.Capability_CAPABILITY_ALTER_COMMENTS, ""),
@@ -148,7 +151,7 @@ var support = []engine.Support{
 }
 
 func (dr Driver) Open(ctx context.Context, params engine.Params) (engine.DB, error) {
-	d, err := openParams(ctx, dr.Tunnels, params, "")
+	d, err := openParams(ctx, dr.Tunnels, params, params.InDatabase)
 	if err != nil {
 		return nil, err
 	}
@@ -157,6 +160,30 @@ func (dr Driver) Open(ctx context.Context, params engine.Params) (engine.DB, err
 
 func (Driver) Describe(err error) *dbselectv1.QueryError {
 	return describe(err)
+}
+
+// Address is the first server params name, where they name several.
+func (Driver) Address(params engine.Params) (string, error) {
+	dsn, err := dsnOf(params)
+	if err != nil {
+		return "", err
+	}
+	cfg, err := pgconn.ParseConfig(dsn)
+	if err != nil {
+		return "", fmt.Errorf("failed to parse connection parameters: %w", err)
+	}
+	return net.JoinHostPort(cfg.Host, strconv.Itoa(int(cfg.Port))), nil
+}
+
+// OnlyReads and Reopen: CAPABILITY_RUN_ON_MANY.
+func (*PostgreSQL) OnlyReads(sql string) bool {
+	return engine.OnlyReads(sql, sqlsplit.PostgreSQL)
+}
+
+func (d *PostgreSQL) Reopen(database string) engine.Params {
+	params := d.params
+	params.InDatabase = cmp.Or(database, d.info.Database)
+	return params
 }
 
 // Clone opens another database on the same server with the same credentials, through the same SSH login.
@@ -235,10 +262,13 @@ func open(ctx context.Context, tunnels *sshtunnel.Tunnels, cfg *pgxpool.Config, 
 	// A cancelled context sends a cancel request so the backend stops and the connection survives; pgx's default
 	// handler closes the connection instead.
 	cc.BuildContextWatcherHandler = func(c *pgconn.PgConn) ctxwatch.Handler {
-		return &pgconn.CancelRequestContextWatcherHandler{Conn: c, CancelRequestDelay: 0, DeadlineDelay: 5 * time.Second}
+		return &canceler{conn: c, hangUpAfter: cancelFor}
 	}
 	if params.PoolSize > 0 {
 		cfg.MaxConns = params.PoolSize
+	}
+	if params.OneConnection {
+		cfg.MaxConns = 1
 	}
 	cfg.MinConns = 0
 	// A browser session lives for an hour of inactivity; its idle connections should not hold server slots that long.

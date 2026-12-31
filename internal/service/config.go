@@ -253,6 +253,7 @@ func (s *ConfigService) UpdateSavedConnection(ctx context.Context, req *dbselect
 					c.SavedQueries[at].Connection = entry.Name
 				}
 			}
+			c.RenameListed(req.GetName(), entry.Name)
 			return nil
 		})
 	})

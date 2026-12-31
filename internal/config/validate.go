@@ -88,7 +88,10 @@ func (c *Config) validate() error {
 	if err := validateSavedQueries(c.SavedQueries, c.Connections); err != nil {
 		return err
 	}
-	return validateSnippets(c.Snippets, c.SnippetsOff)
+	if err := validateSnippets(c.Snippets, c.SnippetsOff); err != nil {
+		return err
+	}
+	return validateDatabaseLists(c.DatabaseLists)
 }
 
 // validateTools checks that each tool path names a tool a dump or a restore runs by its full path, and that the MCP

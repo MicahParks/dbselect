@@ -239,17 +239,18 @@ func run(l *slog.Logger, tail *report.Tailer, configPath, site string, secrets s
 	defer listener.Close()
 
 	app := server.App(sessions, server.Services{
-		DbSelect:   service.New(store, secrets, drivers, l),
-		License:    service.NewLicense(licenses, store, l),
-		Config:     service.NewConfig(store, secrets, mcp.Reopen, licenses, charts, drivers, bridgeCommand(hostcmd.Detect().AppID, store), listener.Status, l),
-		Chart:      service.NewChart(store, charts, l),
-		Dashboard:  service.NewDashboard(store, charts, l),
-		SavedQuery: service.NewSavedQuery(store, files, l),
-		Folder:     service.NewFolder(store, files, charts, l),
-		Snippet:    service.NewSnippet(store, l),
-		Reporting:  service.NewReporting(store, reports, usage, sender, updates, licenses.Key, l),
-		Update:     service.NewUpdate(updates),
-		Approval:   service.NewApproval(approvals),
+		DbSelect:     service.New(store, secrets, drivers, l),
+		License:      service.NewLicense(licenses, store, l),
+		Config:       service.NewConfig(store, secrets, mcp.Reopen, licenses, charts, drivers, bridgeCommand(hostcmd.Detect().AppID, store), listener.Status, l),
+		Chart:        service.NewChart(store, charts, l),
+		Dashboard:    service.NewDashboard(store, charts, l),
+		SavedQuery:   service.NewSavedQuery(store, files, l),
+		Folder:       service.NewFolder(store, files, charts, l),
+		Snippet:      service.NewSnippet(store, l),
+		DatabaseList: service.NewDatabaseList(store, l),
+		Reporting:    service.NewReporting(store, reports, usage, sender, updates, licenses.Key, l),
+		Update:       service.NewUpdate(updates),
+		Approval:     service.NewApproval(approvals),
 	}, webui.FS(), reports.Recover, usage.Intercept)
 	err = serve(ctx, app, func() time.Duration { return store.Config().ShutdownTimeout.Std() })
 	stop()

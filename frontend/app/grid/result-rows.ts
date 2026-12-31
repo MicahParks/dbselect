@@ -2,7 +2,7 @@ import type { Row } from "~/gen/dbselect/v1/result_pb";
 import { field, type GridRow, type Rows } from "./cells";
 
 /** A cell is its text, null for NULL, and undefined for a field its document lacks. */
-type Value = string | null | undefined;
+export type Value = string | null | undefined;
 
 /** RowSort is one column a result's rows are ordered by: as numbers where the column holds them, else as text. */
 export interface RowSort {
@@ -17,38 +17,21 @@ const CHUNK_BITS = 10;
 const CHUNK_ROWS = 1 << CHUNK_BITS;
 const CHUNK_MASK = CHUNK_ROWS - 1;
 
-/**
- * ResultRows holds a result's rows as they arrive, appended in place: a cell is its text and nothing else, so a
- * million rows cost their text. A grid, an export, or a chart reads the rows it needs as GridRows or cells.
- */
-export class ResultRows implements Rows {
-  length = 0;
-  private readonly chunks: Value[][] = [];
+/** StoredRows are rows by their index and their columns', which a grid, an export, or a chart reads as it needs them. */
+export abstract class StoredRows implements Rows {
+  abstract readonly length: number;
+  /** moves is a store whose new rows may come before the ones it held, so a row's index is its own only at the end. */
+  readonly moves: boolean = false;
   private readonly fields: string[];
-  private sorted?: { key: string; length: number; order: Uint32Array };
+  /** lacking is what a cell without a field is called, where its row lacks a column and not a document its field. */
+  protected readonly lacking?: string;
+  protected sorted?: { key: string; length: number; order: Uint32Array };
 
   constructor(readonly width: number) {
     this.fields = Array.from({ length: width }, (_, col) => field(col));
   }
 
-  append(rows: Row[]): void {
-    for (const row of rows) {
-      let chunk = this.chunks[this.length >> CHUNK_BITS];
-      if (!chunk) {
-        chunk = [];
-        this.chunks.push(chunk);
-      }
-      for (let col = 0; col < this.width; col++) {
-        const cell = row.cells[col];
-        chunk.push(!cell || cell.absent ? undefined : cell.isNull ? null : cell.text);
-      }
-      this.length++;
-    }
-  }
-
-  value(row: number, col: number): Value {
-    return this.chunks[row >> CHUNK_BITS]?.[(row & CHUNK_MASK) * this.width + col];
-  }
+  abstract value(row: number, col: number): Value;
 
   /** at is the row at an index of the result, as a grid draws it. */
   at(index: number): GridRow | undefined {
@@ -56,6 +39,9 @@ export class ResultRows implements Rows {
       return undefined;
     }
     const out: GridRow = { __i: index };
+    if (this.lacking) {
+      out.__lacking = this.lacking;
+    }
     for (let col = 0; col < this.width; col++) {
       const value = this.value(index, col);
       if (value !== undefined) {
@@ -150,5 +136,33 @@ export class ResultRows implements Rows {
       const y = texts[b]!;
       return x === y ? 0 : x < y ? -way : way;
     };
+  }
+}
+
+/**
+ * ResultRows holds a result's rows as they arrive, appended in place: a cell is its text and nothing else, so a
+ * million rows cost their text.
+ */
+export class ResultRows extends StoredRows {
+  length = 0;
+  private readonly chunks: Value[][] = [];
+
+  append(rows: Row[]): void {
+    for (const row of rows) {
+      let chunk = this.chunks[this.length >> CHUNK_BITS];
+      if (!chunk) {
+        chunk = [];
+        this.chunks.push(chunk);
+      }
+      for (let col = 0; col < this.width; col++) {
+        const cell = row.cells[col];
+        chunk.push(!cell || cell.absent ? undefined : cell.isNull ? null : cell.text);
+      }
+      this.length++;
+    }
+  }
+
+  value(row: number, col: number): Value {
+    return this.chunks[row >> CHUNK_BITS]?.[(row & CHUNK_MASK) * this.width + col];
   }
 }

@@ -19,16 +19,17 @@ import (
 )
 
 const (
-	EnvPath         = "DBSELECT_CONFIG"
-	keyConnections  = "connections"
-	keyLicense      = "license"
-	keyCharts       = "charts"
-	keyDashboards   = "dashboards"
-	keySavedQueries = "savedQueries"
-	keySnippets     = "snippets"
-	keyMCPToken     = "mcpToken"
-	keyReporting    = "reporting"
-	keySavedFolder  = "savedFolder"
+	EnvPath          = "DBSELECT_CONFIG"
+	keyConnections   = "connections"
+	keyLicense       = "license"
+	keyCharts        = "charts"
+	keyDashboards    = "dashboards"
+	keySavedQueries  = "savedQueries"
+	keySnippets      = "snippets"
+	keyDatabaseLists = "databaseLists"
+	keyMCPToken      = "mcpToken"
+	keyReporting     = "reporting"
+	keySavedFolder   = "savedFolder"
 )
 
 // ErrInvalid marks a config the rules refuse. Its text names the key and the problem, for whoever wrote it.
@@ -94,6 +95,9 @@ func encode(cfg Config, keep func(key string, isDefault bool) bool) ([]byte, err
 	if len(cfg.SavedQueries) == 0 {
 		cfg.SavedQueries = nil
 	}
+	if len(cfg.DatabaseLists) == 0 {
+		cfg.DatabaseLists = nil
+	}
 	if len(cfg.Snippets) == 0 {
 		cfg.Snippets = nil
 	}
@@ -152,6 +156,9 @@ type Export struct {
 	Charts bool
 	// SavedQueries keeps the saved queries of the connections carried, and those of every connection.
 	SavedQueries bool
+	// DatabaseLists keeps the lists of databases, each with those of the connections carried alone: a file names no
+	// connection it was not asked to carry.
+	DatabaseLists bool
 	// Snippets keeps the customer's own snippets. The built-in ones turned off are a setting.
 	Snippets bool
 }
@@ -216,12 +223,18 @@ func (c Config) Export(ctx context.Context, choice Export, secrets secret.Store)
 			out.SavedQueries = append(out.SavedQueries, q)
 		}
 	}
+	out.DatabaseLists = nil
+	for _, l := range c.DatabaseLists {
+		if kept, any := l.onlyOn(func(name string) bool { return slices.Contains(choice.Connections, name) }); choice.DatabaseLists && any {
+			out.DatabaseLists = append(out.DatabaseLists, kept)
+		}
+	}
 	if !choice.Snippets {
 		out.Snippets = nil
 	}
 	return encode(out, func(key string, isDefault bool) bool {
 		switch key {
-		case keyVersion, keyConnections, keyCharts, keyDashboards, keySavedQueries, keySnippets, keyLicense:
+		case keyVersion, keyConnections, keyCharts, keyDashboards, keySavedQueries, keySnippets, keyDatabaseLists, keyLicense:
 			return !isDefault
 		case keyMCPToken, keyReporting, keySavedFolder:
 			return false
@@ -240,7 +253,9 @@ type Import struct {
 	// SavedQueries name connections of the file or of the config they land on, or none: AddSavedQueries takes
 	// the ones it can keep.
 	SavedQueries []SavedQuery
-	Snippets     []Snippet
+	// DatabaseLists name connections of the file or of the config they land on: AddDatabaseLists takes what it can keep.
+	DatabaseLists []DatabaseList
+	Snippets      []Snippet
 	// LicenseKey is the file's license key: its free license and Free Trial start are not imported.
 	LicenseKey string
 	// settings are the file's other keys, as written.
@@ -268,17 +283,18 @@ func ParseImport(data []byte, build string) (Import, error) {
 	if err := validateConnections(cfg.Connections); err != nil {
 		return Import{}, Invalid(err)
 	}
-	for _, key := range []string{keyVersion, keyConnections, keyLicense, keyCharts, keyDashboards, keySavedQueries, keySnippets, keyMCPToken, keyReporting, keySavedFolder} {
+	for _, key := range []string{keyVersion, keyConnections, keyLicense, keyCharts, keyDashboards, keySavedQueries, keySnippets, keyDatabaseLists, keyMCPToken, keyReporting, keySavedFolder} {
 		delete(keys, key)
 	}
 	return Import{
-		Connections:  cfg.Connections,
-		Charts:       cfg.Charts,
-		Dashboards:   cfg.Dashboards,
-		SavedQueries: cfg.SavedQueries,
-		Snippets:     cfg.Snippets,
-		LicenseKey:   cfg.License.Key,
-		settings:     keys,
+		Connections:   cfg.Connections,
+		Charts:        cfg.Charts,
+		Dashboards:    cfg.Dashboards,
+		SavedQueries:  cfg.SavedQueries,
+		Snippets:      cfg.Snippets,
+		DatabaseLists: cfg.DatabaseLists,
+		LicenseKey:    cfg.License.Key,
+		settings:      keys,
 	}, nil
 }
 
@@ -343,6 +359,22 @@ func (i Import) AddSavedQueries(c *Config) {
 			c.SavedQueries[at] = q
 		} else {
 			c.SavedQueries = append(c.SavedQueries, q)
+		}
+	}
+}
+
+// AddDatabaseLists saves the file's lists of databases, each with those whose connection c has, in place of one with the
+// same id. One left with none is not saved.
+func (i Import) AddDatabaseLists(c *Config) {
+	for _, l := range i.DatabaseLists {
+		kept, any := l.onlyOn(func(name string) bool { _, ok := c.Connection(name); return ok })
+		if !any {
+			continue
+		}
+		if at := slices.IndexFunc(c.DatabaseLists, func(saved DatabaseList) bool { return saved.ID == l.ID }); at >= 0 {
+			c.DatabaseLists[at] = kept
+		} else {
+			c.DatabaseLists = append(c.DatabaseLists, kept)
 		}
 	}
 }

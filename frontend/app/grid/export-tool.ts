@@ -14,6 +14,8 @@ import { countUsage } from "~/lib/reporting";
 import { countOf } from "~/lib/text";
 import type { GridRow } from "./cells";
 import {
+  heldInserts,
+  heldJSON,
   resultCSV,
   resultDocuments,
   resultInserts,
@@ -36,6 +38,12 @@ export interface Exported {
   grid: RefObject<ResultGridHandle | null>;
   /** paged is a grid that draws a page of rows at a time: what its own CSV and copy would take of it is that page. */
   paged?: boolean;
+  /** lacks is rows of which some have no such column, which a file that can leaves out of them. */
+  lacks?: boolean;
+  /** why is said of Export where the rows shown are not all there is to say. */
+  why?: string;
+  /** onExport is called once a file or a copy is made. */
+  onExport?: () => void;
   /** onEvery opens the export of the rows of every page to a file, where no statement returns them. */
   onEvery?: () => void;
 }
@@ -110,7 +118,7 @@ export function exportTool(engine: Engine, what: Exported, keep?: number): Tool 
           "application/json",
           engineText(engine).extendedJSON
             ? resultDocuments(columns, all())
-            : resultJSON(columns, all()),
+            : (what.lacks ? heldJSON : resultJSON)(columns, all()),
         ),
     },
     {
@@ -138,7 +146,7 @@ export function exportTool(engine: Engine, what: Exported, keep?: number): Tool 
         downloadFile(
           `${filename}.sql`,
           "application/sql",
-          resultInserts(engine, table, columns, all()),
+          (what.lacks ? heldInserts : resultInserts)(engine, table, columns, all()),
         ),
     });
   }
@@ -173,6 +181,7 @@ export function exportTool(engine: Engine, what: Exported, keep?: number): Tool 
     onSelect: () => {
       countUsage(Feature.EXPORTS);
       choice.onSelect();
+      what.onExport?.();
     },
   });
   return {
@@ -180,7 +189,7 @@ export function exportTool(engine: Engine, what: Exported, keep?: number): Tool 
     label: "Export",
     icon: faDownload,
     keep,
-    why: "the rows shown",
+    why: what.why ?? "the rows shown",
     choices: [
       ...saves.map((choice) => counted(choice, faDownload)),
       ...copies.map((choice) => counted(choice, faCopy)),

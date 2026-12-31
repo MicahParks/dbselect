@@ -15,13 +15,18 @@ func (s *Service) ListDatabases(ctx context.Context, req *dbselectv1.ListDatabas
 	if err != nil {
 		return nil, err
 	}
-	lister, err := has[engine.DatabaseLister](conn.DB, "listing other databases")
-	if err != nil {
-		return nil, err
+	var list func(context.Context) ([]*dbselectv1.Database, error)
+	switch lister := conn.DB.(type) {
+	case engine.DatabaseLister:
+		list = lister.Databases
+	case engine.RunDatabaseLister:
+		list = lister.RunDatabases
+	default:
+		return nil, errUnsupported("listing other databases")
 	}
 	ctx, cancel := queryContext(ctx, s.store)
 	defer cancel()
-	databases, err := lister.Databases(ctx)
+	databases, err := list(ctx)
 	if err != nil {
 		return nil, rpcError(conn.DB, err)
 	}

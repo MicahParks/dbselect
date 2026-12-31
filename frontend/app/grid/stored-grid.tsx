@@ -1,11 +1,14 @@
 import type WaDataGrid from "@awesome.me/webawesome-pro/dist/components/data-grid/data-grid.js";
-import type { DataGridRequest } from "@awesome.me/webawesome-pro/dist/components/data-grid/data-grid.js";
+import type {
+  DataGridColumn,
+  DataGridRequest,
+} from "@awesome.me/webawesome-pro/dist/components/data-grid/data-grid.js";
 import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, type Ref } from "react";
 
 import { TypeCategory, type ResultColumn } from "~/gen/dbselect/v1/result_pb";
 import { gridColumns, type GridRow } from "./cells";
 import { ResultGrid, type CellRef, type ResultGridHandle } from "./result-grid";
-import type { ResultRows, RowSort } from "./result-rows";
+import type { RowSort, StoredRows } from "./result-rows";
 
 /** STORED_PAGE is how many of a stored result's rows the grid holds at a time: more are a page on. */
 export const STORED_PAGE = 10_000;
@@ -15,7 +18,9 @@ const RESORT_MS = 500;
 
 const pageSizes = [STORED_PAGE];
 
-function sortOf(sort: { id: string; desc: boolean }[], columns: ResultColumn[]): RowSort[] {
+type Column = Pick<ResultColumn, "name" | "category">;
+
+function sortOf(sort: { id: string; desc: boolean }[], columns: Column[]): RowSort[] {
   return sort.flatMap(({ id, desc }) => {
     const col = Number(id.slice(1));
     const column = columns[col];
@@ -25,8 +30,8 @@ function sortOf(sort: { id: string; desc: boolean }[], columns: ResultColumn[]):
 
 /** shownRows are a stored result's rows as its grid orders them: all of them, or the ones of the keys given. */
 export function shownRows(
-  rows: ResultRows,
-  columns: ResultColumn[],
+  rows: StoredRows,
+  columns: Column[],
   grid: WaDataGrid | null | undefined,
   keys?: number[],
 ): GridRow[] {
@@ -56,17 +61,20 @@ export function StoredGrid({
   kept,
   settled,
   columns,
+  drawn,
   label,
   onCellClick,
   onCellContextMenu,
 }: {
   ref?: Ref<ResultGridHandle>;
-  rows: ResultRows;
+  rows: StoredRows;
   /** kept is how many rows the store holds now: it changes as they arrive, where the store does not. */
   kept: number;
   /** settled is a result no more rows arrive for. */
   settled: boolean;
-  columns: ResultColumn[];
+  columns: Column[];
+  /** drawn are the grid's columns where they are not drawn as any result's are. */
+  drawn?: DataGridColumn[];
   label: string;
   onCellClick?: (cell: CellRef) => void;
   onCellContextMenu?: (cell: CellRef, event: MouseEvent) => void;
@@ -74,12 +82,12 @@ export function StoredGrid({
   const inner = useRef<ResultGridHandle>(null);
   useImperativeHandle(ref, () => ({ grid: () => inner.current?.grid() ?? null }));
   const defs = useMemo(
-    () => gridColumns(columns, { sortable: true, filterable: false }),
-    [columns],
+    () => drawn ?? gridColumns(columns, { sortable: true, filterable: false }),
+    [columns, drawn],
   );
   const total = useMemo(() => ({ rows: kept, estimated: false }), [kept]);
-  /** served is what the grid last read: how many rows the store held, whether they were sorted, and how long it took. */
-  const served = useRef({ rows, length: -1, sorted: false, at: 0, took: 0 });
+  /** served is what the grid last read: how many rows the store held, whether more can come before them, and how long it took. */
+  const served = useRef({ rows, length: -1, shifts: false, at: 0, took: 0 });
 
   const dataSource = useCallback(
     (request: DataGridRequest) => {
@@ -88,7 +96,8 @@ export function StoredGrid({
       const first = request.page * STORED_PAGE;
       const page = rows.page(first, first + STORED_PAGE, rows.order(sort));
       const at = performance.now();
-      served.current = { rows, length: rows.length, sorted: sort.length > 0, at, took: at - start };
+      const shifts = sort.length > 0 || rows.moves;
+      served.current = { rows, length: rows.length, shifts, at, took: at - start };
       return Promise.resolve({ rows: page, total: rows.length });
     },
     [rows, columns],
@@ -100,7 +109,7 @@ export function StoredGrid({
     if (!grid || last.rows !== rows || last.length === kept) {
       return;
     }
-    if (last.sorted) {
+    if (last.shifts) {
       if (settled || performance.now() - last.at > Math.max(RESORT_MS, last.took * 4)) {
         grid.reload();
       }
@@ -120,7 +129,7 @@ export function StoredGrid({
       pageSize={STORED_PAGE}
       pageSizeOptions={pageSizes}
       total={total}
-      selectable
+      selectable={settled || !rows.moves}
       onCellClick={onCellClick}
       onCellContextMenu={onCellContextMenu}
     />

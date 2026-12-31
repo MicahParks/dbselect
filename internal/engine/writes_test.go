@@ -17,30 +17,69 @@ func TestMayWrite(t *testing.T) {
 		syntax sqlsplit.Syntax
 		want   bool
 	}{
-		"a select":                      {sql: "SELECT * FROM t WHERE note = 'delete me'", syntax: sqlsplit.PostgreSQL},
-		"a comment that names a write":  {sql: "/* UPDATE t */ SELECT 1 -- DROP TABLE t", syntax: sqlsplit.PostgreSQL},
-		"a quoted name":                 {sql: `SELECT "update" FROM t`, syntax: sqlsplit.PostgreSQL},
-		"a read CTE":                    {sql: "WITH a AS (SELECT 1) SELECT * FROM a", syntax: sqlsplit.PostgreSQL},
-		"a CTE that deletes":            {sql: "WITH d AS (DELETE FROM t RETURNING *) SELECT * FROM d", syntax: sqlsplit.PostgreSQL, want: true},
-		"a select into a table":         {sql: "SELECT * INTO copy FROM t", syntax: sqlsplit.TSQL, want: true},
-		"an update":                     {sql: "update t set a = 1", syntax: sqlsplit.MySQL, want: true},
-		"an explain":                    {sql: "EXPLAIN DELETE FROM t", syntax: sqlsplit.PostgreSQL},
-		"an explain analyze of a read":  {sql: "EXPLAIN (ANALYZE, BUFFERS) SELECT * FROM t", syntax: sqlsplit.PostgreSQL},
-		"an explain analyze of a write": {sql: "EXPLAIN ANALYZE DELETE FROM t", syntax: sqlsplit.PostgreSQL, want: true},
-		"a PL/SQL block that calls":     {sql: "BEGIN tidy(1); END;", syntax: sqlsplit.Oracle, want: true},
-		"a PL/SQL block that declares":  {sql: "DECLARE n NUMBER; BEGIN tidy(n); END;", syntax: sqlsplit.Oracle, want: true},
-		"a batch that writes later":     {sql: "DECLARE @n int = 1\nUPDATE t SET a = @n", syntax: sqlsplit.TSQL, want: true},
-		"a procedure":                   {sql: "CALL refresh()", syntax: sqlsplit.MySQL, want: true},
-		"a show":                        {sql: "SHOW TABLES", syntax: sqlsplit.MySQL},
-		"a transaction's end":           {sql: "COMMIT", syntax: sqlsplit.PostgreSQL},
-		"ddl":                           {sql: "CREATE INDEX i ON t (a)", syntax: sqlsplit.PostgreSQL, want: true},
-		"a select for update":           {sql: "SELECT * FROM t FOR UPDATE", syntax: sqlsplit.PostgreSQL, want: true},
-		"nothing":                       {sql: "-- nothing", syntax: sqlsplit.PostgreSQL},
+		"a select":                        {sql: "SELECT * FROM t WHERE note = 'delete me'", syntax: sqlsplit.PostgreSQL},
+		"a comment that names a write":    {sql: "/* UPDATE t */ SELECT 1 -- DROP TABLE t", syntax: sqlsplit.PostgreSQL},
+		"a quoted name":                   {sql: `SELECT "update" FROM t`, syntax: sqlsplit.PostgreSQL},
+		"a read CTE":                      {sql: "WITH a AS (SELECT 1) SELECT * FROM a", syntax: sqlsplit.PostgreSQL},
+		"a CTE that deletes":              {sql: "WITH d AS (DELETE FROM t RETURNING *) SELECT * FROM d", syntax: sqlsplit.PostgreSQL, want: true},
+		"a select into a table":           {sql: "SELECT * INTO copy FROM t", syntax: sqlsplit.TSQL, want: true},
+		"an update":                       {sql: "update t set a = 1", syntax: sqlsplit.MySQL, want: true},
+		"an explain":                      {sql: "EXPLAIN DELETE FROM t", syntax: sqlsplit.PostgreSQL},
+		"an explain analyze of a read":    {sql: "EXPLAIN (ANALYZE, BUFFERS) SELECT * FROM t", syntax: sqlsplit.PostgreSQL},
+		"an explain analyze of a write":   {sql: "EXPLAIN ANALYZE DELETE FROM t", syntax: sqlsplit.PostgreSQL, want: true},
+		"a batch that writes later":       {sql: "DECLARE @n int = 1\nUPDATE t SET a = @n", syntax: sqlsplit.TSQL, want: true},
+		"a procedure":                     {sql: "CALL refresh()", syntax: sqlsplit.MySQL, want: true},
+		"a show":                          {sql: "SHOW TABLES", syntax: sqlsplit.MySQL},
+		"a transaction's end":             {sql: "COMMIT", syntax: sqlsplit.PostgreSQL},
+		"ddl":                             {sql: "CREATE INDEX i ON t (a)", syntax: sqlsplit.PostgreSQL, want: true},
+		"a select for update":             {sql: "SELECT * FROM t FOR UPDATE", syntax: sqlsplit.PostgreSQL, want: true},
+		"nothing":                         {sql: "-- nothing", syntax: sqlsplit.PostgreSQL},
+		"code in a comment":               {sql: "SELECT 1 /*!50000 INTO OUTFILE '/tmp/x' */", syntax: sqlsplit.MySQL, want: true},
+		"MariaDB's code in a comment":     {sql: "SELECT 1 /*M!100000 INTO OUTFILE '/tmp/x' */", syntax: sqlsplit.MySQL, want: true},
+		"two minuses that are no comment": {sql: "SELECT 1--1 INTO OUTFILE '/tmp/x'", syntax: sqlsplit.MySQL, want: true},
+		"a comment of MySQL's":            {sql: "SELECT '/*! x */' -- /*! x */\n/* !x */ # --x", syntax: sqlsplit.MySQL},
+		"a PostgreSQL comment":            {sql: "SELECT 1 /*! INTO copy */", syntax: sqlsplit.PostgreSQL},
+		"a PL/SQL block that calls":       {sql: "BEGIN tidy(1); END;", syntax: sqlsplit.Oracle, want: true},
+		"a PL/SQL block that declares":    {sql: "DECLARE n NUMBER; BEGIN tidy(n); END;", syntax: sqlsplit.Oracle, want: true},
 	}
 	for name, tc := range tests {
 		t.Run(name, func(t *testing.T) {
 			if got := MayWrite(tc.sql, tc.syntax); got != tc.want {
 				t.Errorf("MayWrite(%q) = %v, want %v", tc.sql, got, tc.want)
+			}
+		})
+	}
+}
+
+func TestOnlyReads(t *testing.T) {
+	tests := map[string]struct {
+		sql    string
+		syntax sqlsplit.Syntax
+		want   bool
+	}{
+		"a select":                {sql: "SELECT 1", syntax: sqlsplit.PostgreSQL, want: true},
+		"a select in parentheses": {sql: "((SELECT 1) UNION (SELECT 2))", syntax: sqlsplit.PostgreSQL, want: true},
+		"a comment first":         {sql: "-- all\n/* of */ table t", syntax: sqlsplit.PostgreSQL, want: true},
+		"a CTE":                   {sql: "WITH a AS (SELECT 1) SELECT * FROM a", syntax: sqlsplit.TSQL, want: true},
+		"a show":                  {sql: "SHOW TABLES", syntax: sqlsplit.MySQL, want: true},
+		"an explain":              {sql: "EXPLAIN SELECT 1", syntax: sqlsplit.MySQL, want: true},
+		"a CTE that writes":       {sql: "WITH a AS (INSERT INTO t VALUES (1) RETURNING 1) SELECT * FROM a", syntax: sqlsplit.PostgreSQL},
+		"a setting of the server": {sql: "SET GLOBAL max_connections = 1", syntax: sqlsplit.MySQL},
+		"a setting":               {sql: "SET default_transaction_read_only = off", syntax: sqlsplit.PostgreSQL},
+		"a transaction":           {sql: "BEGIN", syntax: sqlsplit.PostgreSQL},
+		"its end":                 {sql: "COMMIT", syntax: sqlsplit.PostgreSQL},
+		"a cursor":                {sql: "DECLARE c CURSOR FOR SELECT 1", syntax: sqlsplit.PostgreSQL},
+		"another database":        {sql: "USE master", syntax: sqlsplit.TSQL},
+		"a sequence moved on":     {sql: "SELECT NEXT VALUE FOR s", syntax: sqlsplit.TSQL},
+		"a sequence's nextval":    {sql: "SELECT s.nextval FROM dual", syntax: sqlsplit.Oracle},
+		"a column named next":     {sql: "SELECT next, value FROM t", syntax: sqlsplit.TSQL, want: true},
+		"a word no engine knows":  {sql: "FROB t", syntax: sqlsplit.PostgreSQL},
+		"nothing":                 {sql: "-- nothing", syntax: sqlsplit.PostgreSQL},
+	}
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			if got := OnlyReads(tc.sql, tc.syntax); got != tc.want {
+				t.Errorf("OnlyReads(%q) = %v, want %v", tc.sql, got, tc.want)
 			}
 		})
 	}

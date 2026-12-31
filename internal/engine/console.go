@@ -17,6 +17,18 @@ import (
 // RowBatchSize is the most rows one event of a run carries.
 const RowBatchSize = 256
 
+// RowBatchBytes is the size of values past which an event of a run holds no more rows.
+const RowBatchBytes = 1 << 20
+
+// SizeOf is about what a row's values take in memory.
+func SizeOf(row *dbselectv1.Row) int {
+	n := 0
+	for _, c := range row.GetCells() {
+		n += len(c.GetText()) + 16
+	}
+	return n
+}
+
 // ErrStop ends a run's statements at one that failed, its failure already sent as the statement's event.
 var ErrStop = errors.New("stop")
 

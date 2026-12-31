@@ -158,6 +158,7 @@ var capabilities = []struct {
 	{dbselectv1.Capability_CAPABILITY_ALTER_ROUTINES, is[RoutineAlterer]},
 	{dbselectv1.Capability_CAPABILITY_QUERY_PARAMETERS, is[ParameterBinder]},
 	{dbselectv1.Capability_CAPABILITY_INDEX_REPORT, is[IndexReporter]},
+	{dbselectv1.Capability_CAPABILITY_RUN_ON_MANY, is[ManyRunner]},
 }
 
 // Lacking is a DB that leaves out some of what its methods say it has, as a file on a server is not dumped.

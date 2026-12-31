@@ -36,6 +36,8 @@ type Syntax struct {
 	HashComments bool
 	// NestedComments lets /* */ nest.
 	NestedComments bool
+	// CodeInComments runs what a /*! or /*M! comment holds, and what follows a -- with no space after it.
+	CodeInComments bool
 	// MetaCommands refuses a statement that starts with a backslash, as psql's commands do.
 	MetaCommands bool
 	// Blocks keeps the semicolons between BEGIN and END in a CREATE TRIGGER, PROCEDURE, FUNCTION, or EVENT.
@@ -70,7 +72,7 @@ type Syntax struct {
 
 var (
 	PostgreSQL = Syntax{DollarQuotes: true, EscapeStrings: true, NestedComments: true, MetaCommands: true}
-	MySQL      = Syntax{Backticks: true, BackslashEscapes: true, StringQuotes: true, HashComments: true, Blocks: true}
+	MySQL      = Syntax{Backticks: true, BackslashEscapes: true, StringQuotes: true, HashComments: true, CodeInComments: true, Blocks: true}
 	SQLite     = Syntax{Backticks: true, Brackets: true, Blocks: true}
 	TSQL       = Syntax{Brackets: true, NestedComments: true, GoBatches: true, BatchPrograms: true}
 	Oracle     = Syntax{QQuotes: true, SlashUnits: true}
@@ -369,6 +371,37 @@ func Words(sql string, syntax Syntax, n int) []string {
 		return len(out) < n
 	})
 	return out
+}
+
+// HidesCode reports text the server runs and Words passes over as a comment: what MySQL's /*! or MariaDB's /*M!
+// holds, and what follows a -- with no space after it.
+func HidesCode(sql string, syntax Syntax) bool {
+	if !syntax.CodeInComments {
+		return false
+	}
+	r := []rune(sql)
+	for i := 0; i < len(r); {
+		c := r[i]
+		switch {
+		case c == '-' && at(r, i+1) == '-':
+			if after := at(r, i+2); after != 0 && !unicode.IsSpace(after) {
+				return true
+			}
+			i = skipLine(r, i)
+		case c == '#':
+			i = skipLine(r, i)
+		case c == '/' && at(r, i+1) == '*':
+			if at(r, i+2) == '!' || at(r, i+2) == 'M' && at(r, i+3) == '!' {
+				return true
+			}
+			i = skipBlockComment(r, i, syntax.NestedComments)
+		case c == '\'' || c == '"' || c == '`':
+			i = skipQuoted(r, i, c, syntax.BackslashEscapes && c != '`')
+		default:
+			i++
+		}
+	}
+	return false
 }
 
 // CutWord cuts sql around its first word outside quotes, comments, and parentheses, by syntax, in any case: a

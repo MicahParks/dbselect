@@ -76,6 +76,12 @@ type Params struct {
 	// AWS is DynamoDB's region and sign-in: an access key whose ID is Username and whose secret is Password, else a
 	// profile. Host and Port are then an endpoint in place of the region's own.
 	AWS *AWS
+	// InDatabase opens that database of the server in place of the one the rest names, a URL's included: a
+	// ManyRunner's alone.
+	InDatabase string
+	// OneConnection opens the database on one connection, which its one console takes over: a ManyRunner's alone,
+	// opened for one statement.
+	OneConnection bool
 	// Files are the customer's data files, each a table, on an engine whose traits say Files.
 	Files []*dbselectv1.DataFile
 }
@@ -545,6 +551,28 @@ func Run(ctx context.Context, db DB, p ExecParams, send Send) error {
 	return console.Execute(ctx, p, send)
 }
 
+// ManyRunner is an engine that runs one statement on many databases at once: CAPABILITY_RUN_ON_MANY. A
+// ReadOnlyQuerier's databases hold the statement to reading; any other's trust OnlyReads.
+type ManyRunner interface {
+	ParameterBinder
+	// OnlyReads judges by its words one statement that returns rows and may write nothing, not even its session's
+	// settings.
+	OnlyReads(sql string) bool
+	// Reopen is what opens database on this one's server with its login and its route; empty is this one.
+	Reopen(database string) Params
+}
+
+// RunDatabaseLister is a ManyRunner that is no DatabaseLister: its server's databases are schemas of one
+// connection, and a run opens each as its own.
+type RunDatabaseLister interface {
+	RunDatabases(ctx context.Context) ([]*dbselectv1.Database, error)
+}
+
+// Addresser is a Driver that tells the server p reaches, host and port, without reaching it.
+type Addresser interface {
+	Address(p Params) (string, error)
+}
+
 type Explainer interface{ Explains() }
 
 // ParameterBinder is an engine whose consoles bind ExecParams.Parameters, and the syntax their placeholders are
@@ -720,16 +748,21 @@ func (d Drivers) SupportsFully(e dbselectv1.Engine, capability dbselectv1.Capabi
 // For finds the engine's driver. MariaDB is reached through MySQL's, CockroachDB through PostgreSQL's, Valkey
 // through Redis's, and OpenSearch through Elasticsearch's.
 func (d Drivers) For(e dbselectv1.Engine) (Driver, bool) {
+	driver, ok := d[KinOf(e)]
+	return driver, ok
+}
+
+// KinOf is the engine whose driver opens e: a connection saved as either may turn out to be the other.
+func KinOf(e dbselectv1.Engine) dbselectv1.Engine {
 	switch e {
 	case dbselectv1.Engine_ENGINE_MARIADB:
-		e = dbselectv1.Engine_ENGINE_MYSQL
+		return dbselectv1.Engine_ENGINE_MYSQL
 	case dbselectv1.Engine_ENGINE_COCKROACHDB:
-		e = dbselectv1.Engine_ENGINE_POSTGRESQL
+		return dbselectv1.Engine_ENGINE_POSTGRESQL
 	case dbselectv1.Engine_ENGINE_VALKEY:
-		e = dbselectv1.Engine_ENGINE_REDIS
+		return dbselectv1.Engine_ENGINE_REDIS
 	case dbselectv1.Engine_ENGINE_OPENSEARCH:
-		e = dbselectv1.Engine_ENGINE_ELASTICSEARCH
+		return dbselectv1.Engine_ENGINE_ELASTICSEARCH
 	}
-	driver, ok := d[e]
-	return driver, ok
+	return e
 }

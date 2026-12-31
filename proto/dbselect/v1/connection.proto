@@ -119,6 +119,8 @@ enum Capability {
   CAPABILITY_QUERY_PARAMETERS = 35;
   // A report of the indexes no query reads, the duplicate ones, the foreign keys with none, and the slowest queries.
   CAPABILITY_INDEX_REPORT = 34;
+  // One statement that reads, run on many databases at once: RunOnMany.
+  CAPABILITY_RUN_ON_MANY = 46;
 }
 
 // Support is how much of a capability an engine has.

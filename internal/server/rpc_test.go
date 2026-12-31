@@ -94,6 +94,7 @@ var sqliteCapabilities = []dbselectv1.Capability{
 	dbselectv1.Capability_CAPABILITY_CONVERT,
 	dbselectv1.Capability_CAPABILITY_QUERY_PARAMETERS,
 	dbselectv1.Capability_CAPABILITY_INDEX_REPORT,
+	dbselectv1.Capability_CAPABILITY_RUN_ON_MANY,
 }
 
 func TestListEngines(t *testing.T) {

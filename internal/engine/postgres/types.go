@@ -3,6 +3,8 @@ package postgres
 import (
 	"context"
 	"fmt"
+	"strconv"
+	"strings"
 	"sync"
 
 	"github.com/jackc/pgx/v5/pgconn"
@@ -41,7 +43,7 @@ func (d *DB) resolveTypes(ctx context.Context, oids []uint32) (map[uint32]typeIn
 			missing = append(missing, oid)
 		}
 	}
-	if len(missing) > 0 {
+	if len(missing) > 0 && !d.params.OneConnection {
 		rows, err := d.pool.Query(ctx, typesSQL, missing)
 		if err != nil {
 			return nil, fmt.Errorf("failed to look up column types: %w", err)
@@ -68,6 +70,34 @@ func (d *DB) resolveTypes(ctx context.Context, oids []uint32) (map[uint32]typeIn
 		out[oid] = info
 	}
 	return out, nil
+}
+
+// describeTypes looks up the types of the columns sql returns on pc itself, before it runs there: a database opened
+// on one connection has none beside it to ask.
+func (d *DB) describeTypes(ctx context.Context, pc *pgconn.PgConn, sql string, args arguments) error {
+	described, err := pc.Prepare(ctx, "", sql, args.types)
+	if err != nil {
+		return err
+	}
+	oids := make([]string, len(described.Fields))
+	for i, f := range described.Fields {
+		oids[i] = strconv.FormatUint(uint64(f.DataTypeOID), 10)
+	}
+	types := pc.ExecParams(ctx, typesSQL, [][]byte{[]byte("{" + strings.Join(oids, ",") + "}")}, nil, nil, nil).Read()
+	if types.Err != nil {
+		return fmt.Errorf("failed to look up column types: %w", types.Err)
+	}
+	d.types.mu.Lock()
+	defer d.types.mu.Unlock()
+	d.types.byOID = make(map[uint32]typeInfo, len(types.Rows))
+	for _, row := range types.Rows {
+		oid, err := strconv.ParseUint(string(row[0]), 10, 32)
+		if err != nil {
+			return fmt.Errorf("failed to read a column type: %w", err)
+		}
+		d.types.byOID[uint32(oid)] = typeInfo{name: string(row[1]), category: category(string(row[2]), string(row[3]))}
+	}
+	return nil
 }
 
 func category(typcategory, typname string) dbselectv1.TypeCategory {

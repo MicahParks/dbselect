@@ -548,6 +548,8 @@ test("the palette exports the statement at the cursor, and Cancel stops it and k
   await expect(dialog.getByText("the statement at the cursor")).toBeVisible();
   await dialog.getByRole("radio", { name: /^JSON/ }).click();
   await dialog.getByRole("textbox", { name: /^File/ }).fill(file);
+  // The check below waits for the network to be quiet, which no request that runs without end lets it be.
+  await page.waitForLoadState("networkidle");
   await dialog.getByRole("button", { name: "Export", exact: true }).click();
   await expect(dialog.getByText(/^[\d,]+ rows, .+ written\.$/)).toBeVisible();
   expect(existsSync(`${file}.part`)).toBe(true);

@@ -13,10 +13,7 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { use, useId, useMemo, useRef, useState } from "react";
 
 import { ChartExport } from "~/chart/chart-export";
-import { ChartOptions } from "~/chart/chart-options";
-import { ChartView, type ChartViewHandle } from "~/chart/chart-view";
-import { SaveChart } from "~/chart/save-chart";
-import { blankSpec, guessSpec, type Spec } from "~/chart/spec";
+import type { ChartViewHandle } from "~/chart/chart-view";
 import { ViewSwitch, type View } from "~/chart/view-switch";
 import { ErrorCallout } from "~/components/error-callout";
 import { Busy, EmptyState } from "~/components/feedback";
@@ -28,7 +25,6 @@ import type { ResultGridHandle } from "~/grid/result-grid";
 import { sourceTable } from "~/grid/source";
 import { shownRows, STORED_PAGE, StoredGrid } from "~/grid/stored-grid";
 import { Feature } from "~/gen/dbselect/report/v1/report_service_pb";
-import { ChartType } from "~/gen/dbselect/v1/chart_pb";
 import { ExplainMode } from "~/gen/dbselect/v1/dbselect_service_pb";
 import { QueryErrorSchema, type QueryError } from "~/gen/dbselect/v1/result_pb";
 import { selectedValue } from "~/lib/events";
@@ -39,6 +35,7 @@ import { useUnit, useWorkspace } from "./context";
 import type { ErrorPlace } from "./error-place";
 import { PlanView } from "./plan-view";
 import { RanWith } from "./ran-with";
+import { ResultChart, useChosen } from "./result-chart";
 import type { QueryRun, StatementRun } from "./runs";
 import { numbered, type ResultView } from "./views";
 
@@ -78,9 +75,7 @@ export function StatementView({
   const [viewer, setViewer] = useState<ViewerCell | null>(null);
   const [menu, setMenu] = useState<MenuState | null>(null);
   const [view, setView] = useState<View>("grid");
-  const [chosen, setChosen] = useState<{ columns: string; spec: Spec }>();
-  const columnsKey = result?.columns.map((c) => c.name).join("\u0000") ?? "";
-  const spec = chosen?.columns === columnsKey ? chosen.spec : undefined;
+  const [chosen, setChosen] = useChosen();
   const grid = useRef<ResultGridHandle>(null);
   const chart = useRef<ChartViewHandle>(null);
   const rows = result?.rows;
@@ -307,41 +302,27 @@ export function StatementView({
   const head = <Toolbar label="Result" className="result-bar" items={items} />;
 
   if (charted) {
-    const columns = result.columns;
-    const drawn =
-      spec ?? guessSpec(columns) ?? blankSpec(ChartType.BAR, columns[0]?.name ?? "", []);
     const from = utf16Index(run.sql, statement.offset);
     return (
       <div className="statement-view">
         {head}
-        <div className="chart-pane">
-          <ChartOptions
-            spec={drawn}
-            columns={columns}
-            onChange={(next) => setChosen({ columns: columnsKey, spec: next })}
-          >
-            <SaveChart
-              sql={run.sql.slice(from, utf16Index(run.sql, statement.offset + statement.length))}
-              spec={drawn}
-              blocked={
-                shown.several
-                  ? "A saved chart draws a statement of one result set, and this one returns several."
-                  : statement.scripted
-                    ? "A saved chart runs one SQL statement by itself. This is a command, or takes a variable the script sets."
-                    : statement.parameters.length > 0
-                      ? "A saved chart can't ask for a value. Put the value into the query."
-                      : undefined
-              }
-            />
-          </ChartOptions>
-          <ChartView
-            ref={chart}
-            title={drawn.y.length > 0 ? `${drawn.y.join(", ")} by ${drawn.x}` : "Chart"}
-            spec={drawn}
-            columns={columns}
-            cells={cells}
-          />
-        </div>
+        <ResultChart
+          ref={chart}
+          columns={result.columns}
+          cells={cells}
+          chosen={chosen}
+          onChoose={setChosen}
+          sql={run.sql.slice(from, utf16Index(run.sql, statement.offset + statement.length))}
+          blocked={
+            shown.several
+              ? "A saved chart draws a statement of one result set, and this one returns several."
+              : statement.scripted
+                ? "A saved chart runs one SQL statement by itself. This is a command, or takes a variable the script sets."
+                : statement.parameters.length > 0
+                  ? "A saved chart can't ask for a value. Put the value into the query."
+                  : undefined
+          }
+        />
       </div>
     );
   }

@@ -137,6 +137,7 @@ var support = []engine.Support{
 	engine.TierTwo(dbselectv1.Capability_CAPABILITY_RUN_SERVER_JOB),
 	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_QUERY_PARAMETERS, "its commands take no parameters, and a colon is part of a key"),
 	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_INDEX_REPORT, "Redis indexes every key by its name"),
+	engine.TierTwo(dbselectv1.Capability_CAPABILITY_RUN_ON_MANY),
 	engine.NoDumpTool(),
 	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_ALTER_COMMENTS, "Redis keeps no comment on a key"),
 	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_ALTER_VIEWS, "Redis has no views"),

@@ -1,0 +1,247 @@
+/* A run on many databases: the list that accounts for each, beside their rows in one grid. */
+.many-chip-short,
+.many-going-short {
+  display: none;
+}
+
+.many-facts > .chip-menu,
+.many-count {
+  flex: none;
+}
+
+.many-facts > .chip-brand {
+  min-width: 4rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.many-parts {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 16rem minmax(0, 1fr);
+}
+
+.many-rows {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.many-list {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background-color: var(--wa-color-surface-lowered);
+}
+
+.many-parts > .many-list {
+  border-inline-end: var(--db-rule);
+}
+
+.many-list-head {
+  flex: none;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--wa-space-2xs);
+  padding: var(--wa-space-xs) var(--wa-space-s);
+  border-bottom: var(--db-rule);
+}
+
+.many-list-none {
+  margin: 0;
+  padding: var(--wa-space-s);
+  font-size: var(--wa-font-size-s);
+}
+
+.many-answers {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+  scrollbar-width: thin;
+}
+
+.many-answers[hidden] {
+  display: none;
+}
+
+.many-answer {
+  display: grid;
+  gap: var(--wa-space-3xs);
+  padding: var(--wa-space-2xs) var(--wa-space-s);
+  border-bottom: var(--db-rule);
+  font-size: var(--wa-font-size-s);
+  cursor: pointer;
+}
+
+.many-answer:hover {
+  background-color: var(--wa-color-neutral-fill-quiet);
+}
+
+.many-answer[aria-selected="true"] {
+  background-color: var(--wa-color-brand-fill-quiet);
+  box-shadow: inset 0.25rem 0 0 var(--wa-color-brand-fill-loud);
+}
+
+.many-answer:focus-visible {
+  outline: var(--wa-focus-ring);
+  outline-offset: calc(-1 * var(--wa-focus-ring-width));
+}
+
+.many-answer-name,
+.many-answer-state {
+  display: flex;
+  align-items: center;
+  gap: var(--wa-space-2xs);
+  min-width: 0;
+}
+
+.many-answer-name {
+  gap: var(--wa-space-xs);
+}
+
+.many-answer-state {
+  flex-wrap: wrap;
+  font-size: var(--wa-font-size-xs);
+}
+
+.many-answer-state > .chip-name {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.many-answer-error {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  color: var(--wa-color-danger-on-quiet);
+  font-size: var(--wa-font-size-xs);
+  overflow-wrap: anywhere;
+}
+
+.many-note {
+  flex: none;
+  margin: 0;
+  padding: var(--wa-space-2xs) var(--wa-space-s);
+  border-top: var(--db-rule);
+  font-size: var(--wa-font-size-xs);
+}
+
+@container content (width < 44rem) {
+  .many-chip-long,
+  .many-going {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .many-chip-short,
+  .many-going-short {
+    display: inline;
+  }
+
+  .many-answer-error {
+    -webkit-line-clamp: 3;
+  }
+}
+
+/* What a run is on, picked: a row for each database, its name and its marks. */
+.many-lists {
+  display: grid;
+  gap: var(--wa-space-xs);
+}
+
+.many-lists-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--wa-space-2xs);
+}
+
+.many-lists-bar > .chip {
+  align-self: center;
+}
+
+.many-lists-bar > wa-select,
+.many-lists-bar > wa-input {
+  flex: 1 1 14rem;
+}
+
+.many-picker-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wa-space-2xs);
+}
+
+.many-picker-bar > wa-input {
+  flex: 1 1 12rem;
+}
+
+.many-picker-bar > [role="status"] {
+  font-size: var(--wa-font-size-s);
+}
+
+.many-picker-list {
+  max-height: min(22rem, 45vh);
+  overflow-y: auto;
+  border: var(--db-frame);
+  scrollbar-width: thin;
+}
+
+.many-choices {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.many-choice {
+  padding: var(--wa-space-2xs) var(--wa-space-s);
+}
+
+.many-choice + .many-choice {
+  border-top: var(--db-rule);
+}
+
+.many-choice > wa-checkbox {
+  width: 100%;
+}
+
+.many-choice > wa-checkbox::part(label) {
+  flex: 1;
+  min-width: 0;
+}
+
+.many-choice-text {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wa-space-3xs) var(--wa-space-xs);
+  min-width: 0;
+}
+
+.many-choice-name {
+  overflow-wrap: anywhere;
+}
+
+.many-choice-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--wa-space-3xs);
+}
+
+.many-picker .stage-note {
+  margin: 0;
+  padding: var(--wa-space-s);
+}

@@ -4,10 +4,14 @@ import { faCircleStop } from "@fortawesome/sharp-solid-svg-icons/faCircleStop";
 import { faStop } from "@fortawesome/sharp-solid-svg-icons/faStop";
 import { faTriangleExclamation } from "@fortawesome/sharp-solid-svg-icons/faTriangleExclamation";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import type { ReactNode } from "react";
 
 import { Busy } from "~/components/feedback";
 import { formatDuration } from "~/lib/text";
 import type { QueryRun } from "./runs";
+
+/** Settled is what the bar says of a run that ended. */
+export type Settled = Pick<QueryRun, "queryId" | "status" | "durationMs" | "statementCount">;
 
 /**
  * QueryStatus is the query toolbar's end: while a run has lasted long enough to say so, the wait and Cancel, at
@@ -16,22 +20,25 @@ import type { QueryRun } from "./runs";
  */
 export function QueryStatus({
   waiting,
+  going = "running…",
   cancelling,
   onCancel,
   settled,
   fresh,
 }: {
   waiting: boolean;
+  /** going is what the wait says of the run. */
+  going?: ReactNode;
   cancelling: boolean;
   onCancel: () => void;
-  settled: QueryRun | undefined;
+  settled: Settled | undefined;
   fresh: boolean;
 }) {
   return (
     <span className="query-status">
       {waiting ? (
         <>
-          <Busy>{cancelling ? "cancelling…" : "running…"}</Busy>
+          <Busy>{cancelling ? "cancelling…" : going}</Busy>
           <wa-button
             className="query-cancel"
             size="s"
@@ -51,7 +58,7 @@ export function QueryStatus({
   );
 }
 
-function RunStatus({ run, fresh }: { run: QueryRun; fresh: boolean }) {
+function RunStatus({ run, fresh }: { run: Settled; fresh: boolean }) {
   const took = formatDuration(run.durationMs ?? 0);
   const outcome = fresh ? "query-outcome fresh" : "query-outcome";
   switch (run.status) {

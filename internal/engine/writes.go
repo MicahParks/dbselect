@@ -43,7 +43,7 @@ func MayWrite(sql string, syntax sqlsplit.Syntax) bool {
 	for i := range words {
 		words[i] = strings.ToUpper(words[i])
 	}
-	if !slices.Contains(readLeads, words[0]) {
+	if !slices.Contains(readLeads, words[0]) || sqlsplit.HidesCode(sql, syntax) {
 		return true
 	}
 	if syntax.SlashUnits && (words[0] == "BEGIN" || words[0] == "DECLARE") {
@@ -53,4 +53,24 @@ func MayWrite(sql string, syntax sqlsplit.Syntax) bool {
 		return false
 	}
 	return slices.ContainsFunc(words[1:], func(w string) bool { return slices.Contains(writes, w) })
+}
+
+// rowLeads begin a statement that returns rows and leaves its session as it was.
+var rowLeads = []string{"SELECT", "WITH", "TABLE", "VALUES", "SHOW", "DESCRIBE", "DESC", "EXPLAIN"}
+
+// OnlyReads reports a statement that returns rows and changes nothing by its words, its session's settings
+// included, which MayWrite lets pass: SET GLOBAL changes a server.
+func OnlyReads(sql string, syntax sqlsplit.Syntax) bool {
+	words := sqlsplit.Words(sql, syntax, 1<<20)
+	return len(words) > 0 && slices.Contains(rowLeads, strings.ToUpper(words[0])) && !takesNext(words) && !MayWrite(sql, syntax)
+}
+
+// takesNext reports a sequence moved on, as NEXT VALUE FOR s or as s.NEXTVAL: no rollback takes that back.
+func takesNext(words []string) bool {
+	for i, w := range words {
+		if strings.EqualFold(w, "NEXTVAL") || i+2 < len(words) && strings.EqualFold(strings.Join(words[i:i+3], " "), "NEXT VALUE FOR") {
+			return true
+		}
+	}
+	return false
 }

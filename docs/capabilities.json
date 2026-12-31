@@ -61,6 +61,12 @@
       "core": false
     },
     {
+      "id": "run_on_many",
+      "group": "Query",
+      "label": "One statement on many databases, in one grid",
+      "core": false
+    },
+    {
       "id": "transactions",
       "group": "Query",
       "label": "A query tab's transaction, with Commit and Rollback",
@@ -601,6 +607,10 @@
         "level": "none",
         "note": "not yet built for this database"
       },
+      "run_on_many": {
+        "level": "none",
+        "note": "not yet built for this database"
+      },
       "run_routines": {
         "level": "none",
         "note": "not yet built for this database"
@@ -778,6 +788,10 @@
         "level": "full"
       },
       "routines": {
+        "level": "none",
+        "note": "not yet built for this database"
+      },
+      "run_on_many": {
         "level": "none",
         "note": "not yet built for this database"
       },
@@ -978,6 +992,10 @@
         "level": "not_applicable",
         "note": "DynamoDB has no stored procedures"
       },
+      "run_on_many": {
+        "level": "none",
+        "note": "not yet built for this database"
+      },
       "run_routines": {
         "level": "not_applicable",
         "note": "DynamoDB has no stored procedures"
@@ -1177,6 +1195,10 @@
         "level": "not_applicable",
         "note": "a stored script belongs to the cluster, not to an index"
       },
+      "run_on_many": {
+        "level": "none",
+        "note": "not yet built for this database"
+      },
       "run_routines": {
         "level": "not_applicable",
         "note": "a stored script belongs to the cluster, not to an index"
@@ -1361,6 +1383,10 @@
         "level": "none",
         "note": "not yet built for this database"
       },
+      "run_on_many": {
+        "level": "none",
+        "note": "not yet built for this database"
+      },
       "run_routines": {
         "level": "none",
         "note": "not yet built for this database"
@@ -1536,6 +1562,9 @@
       "routines": {
         "level": "full",
         "note": "for a login that may read it: its definer, or one that may read mysql.proc"
+      },
+      "run_on_many": {
+        "level": "full"
       },
       "run_routines": {
         "level": "full"
@@ -1728,6 +1757,10 @@
         "level": "not_applicable",
         "note": "MongoDB has no stored procedures"
       },
+      "run_on_many": {
+        "level": "none",
+        "note": "not yet built for this database"
+      },
       "run_routines": {
         "level": "not_applicable",
         "note": "MongoDB has no stored procedures"
@@ -1906,6 +1939,9 @@
       "routines": {
         "level": "full",
         "note": "for a login that may read it: its definer, or one with SHOW_ROUTINE"
+      },
+      "run_on_many": {
+        "level": "full"
       },
       "run_routines": {
         "level": "full"
@@ -2100,6 +2136,10 @@
         "level": "not_applicable",
         "note": "a stored script belongs to the cluster, not to an index"
       },
+      "run_on_many": {
+        "level": "none",
+        "note": "not yet built for this database"
+      },
       "run_routines": {
         "level": "not_applicable",
         "note": "a stored script belongs to the cluster, not to an index"
@@ -2280,6 +2320,10 @@
         "level": "full",
         "note": "packages and their bodies too; a wrapped one shows no source"
       },
+      "run_on_many": {
+        "level": "partial",
+        "note": "the database cannot hold a statement to reading, so one is judged by its words: a SELECT that calls a function that writes would run"
+      },
       "run_routines": {
         "level": "partial",
         "note": "records, collections, and objects take no value, and show none; a read-only connection runs no routine, since one can turn the session's READ_ONLY off"
@@ -2449,6 +2493,9 @@
       "routines": {
         "level": "full",
         "note": "an aggregate shows its arguments and its result, not its source"
+      },
+      "run_on_many": {
+        "level": "full"
       },
       "run_routines": {
         "level": "full",
@@ -2644,6 +2691,10 @@
         "level": "not_applicable",
         "note": "Redis keeps its functions in libraries of Lua: FUNCTION LIST shows them"
       },
+      "run_on_many": {
+        "level": "none",
+        "note": "not yet built for this database"
+      },
       "run_routines": {
         "level": "not_applicable",
         "note": "Redis keeps its functions in libraries of Lua: FUNCTION LIST shows them"
@@ -2827,6 +2878,9 @@
         "level": "not_applicable",
         "note": "SQLite has no stored functions or procedures"
       },
+      "run_on_many": {
+        "level": "full"
+      },
       "run_routines": {
         "level": "not_applicable",
         "note": "SQLite has no stored functions or procedures"
@@ -2998,6 +3052,10 @@
       "routines": {
         "level": "full",
         "note": "an encrypted one, and one written in .NET, shows no source"
+      },
+      "run_on_many": {
+        "level": "partial",
+        "note": "the database cannot hold a statement to reading, so one is judged by its words: a SELECT that calls a function that writes would run"
       },
       "run_routines": {
         "level": "partial",
@@ -3190,6 +3248,10 @@
         "note": "where the catalog's connector renames tables"
       },
       "routines": {
+        "level": "none",
+        "note": "not yet built for this database"
+      },
+      "run_on_many": {
         "level": "none",
         "note": "not yet built for this database"
       },
@@ -3390,6 +3452,10 @@
       "routines": {
         "level": "not_applicable",
         "note": "Redis keeps its functions in libraries of Lua: FUNCTION LIST shows them"
+      },
+      "run_on_many": {
+        "level": "none",
+        "note": "not yet built for this database"
       },
       "run_routines": {
         "level": "not_applicable",

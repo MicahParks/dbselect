@@ -172,6 +172,42 @@ func TestParse(t *testing.T) {
 			json:    `{"savedQueries":[{"id":"q1","name":"Scores","connection":"gone","sql":"SELECT 1"}]}`,
 			wantErr: `savedQueries[0] "Scores": connection "gone" is not a saved connection`,
 		},
+		"lists of databases, one of a connection no longer saved": {
+			json: `{"databaseLists":[{"id":"l1","name":"Tenants","databases":[{"connection":"gone"},{"connection":"gone","database":"b"}]}]}`,
+			check: func(t *testing.T, cfg Config) {
+				if l := cfg.DatabaseLists; len(l) != 1 || l[0].Name != "Tenants" || !slices.Equal(l[0].Databases, []ListedDatabase{{Connection: "gone"}, {Connection: "gone", Database: "b"}}) {
+					t.Fatalf("lists = %+v", l)
+				}
+			},
+		},
+		"a list of databases without an id": {
+			json:    `{"databaseLists":[{"name":"Tenants","databases":[{"connection":"a"}]}]}`,
+			wantErr: "databaseLists[0]: id is required",
+		},
+		"two lists of databases with one id": {
+			json:    `{"databaseLists":[{"id":"l1","name":"A","databases":[{"connection":"a"}]},{"id":"l1","name":"B","databases":[{"connection":"a"}]}]}`,
+			wantErr: `databaseLists[1]: id "l1" is already used by databaseLists[0]`,
+		},
+		"a list of databases without a name": {
+			json:    `{"databaseLists":[{"id":"l1","name":" ","databases":[{"connection":"a"}]}]}`,
+			wantErr: `databaseLists[0] " ": name is required`,
+		},
+		"a list of databases whose name breaks a line": {
+			json:    `{"databaseLists":[{"id":"l1","name":"a\nb","databases":[{"connection":"a"}]}]}`,
+			wantErr: "name cannot hold a control character",
+		},
+		"a list of no database": {
+			json:    `{"databaseLists":[{"id":"l1","name":"Tenants","databases":[]}]}`,
+			wantErr: `databaseLists[0] "Tenants": databases is required`,
+		},
+		"a list with a database of no connection": {
+			json:    `{"databaseLists":[{"id":"l1","name":"Tenants","databases":[{"connection":"","database":"b"}]}]}`,
+			wantErr: "databases[0]: connection is required",
+		},
+		"a list with a database twice": {
+			json:    `{"databaseLists":[{"id":"l1","name":"Tenants","databases":[{"connection":"a"},{"connection":"a"}]}]}`,
+			wantErr: "databases[1] is already databases[0]",
+		},
 		"a snippet": {
 			json: `{"snippets":[{"id":"s1","letters":"big","name":"Big orders","engines":["postgresql","mysql"],"sql":"SELECT 1"},{"id":"s2","letters":"b_2","sql":"SELECT 2"}],"snippetsOff":["upd","later_built_in"]}`,
 			check: func(t *testing.T, cfg Config) {
@@ -993,6 +1029,10 @@ func exported(t *testing.T) Config {
 		{ID: "d1", Title: "Growth board", Connection: "fields", Tiles: []Tile{{Chart: "c1", Size: TileWide}}},
 		{ID: "d2", Title: "Tag board", Connection: "file", Refresh: "5m", Tiles: []Tile{{Chart: "c2"}}},
 	}
+	cfg.DatabaseLists = []DatabaseList{
+		{ID: "l1", Name: "Tenants", Databases: []ListedDatabase{{Connection: "url"}, {Connection: "file"}, {Connection: "url", Database: "tenant_2"}, {Connection: "deleted"}}},
+		{ID: "l2", Name: "Regions", Databases: []ListedDatabase{{Connection: "fields"}}},
+	}
 	cfg.SnippetsOff = []string{"upd"}
 	cfg.Snippets = []Snippet{
 		{ID: "s1", Letters: "big", Name: "Big orders", Engines: []string{"postgresql"}, SQL: "SELECT * FROM orders WHERE total > ${1000}"},
@@ -1018,7 +1058,7 @@ func TestExport(t *testing.T) {
 		"connections without secrets": {
 			choice:  Export{Connections: all},
 			want:    []string{`"name": "fields"`, `"username": "reader"`, `"host": "bastion"`, `"url": "postgres://admin@db.example.com/prod?sslmode=require"`, `"file": "/data/notes.db"`, `"readOnly": true`, `"mcp": "readOnly"`, `"color": "#d92d20"`, `"confirmWrites": true`},
-			wantNot: []string{"hunter", "password", `"license"`, "poolSize", "mcpListenAddr", "charts", "dashboards", "board", "savedQueries", "snippets", "Big orders"},
+			wantNot: []string{"hunter", "password", `"license"`, "poolSize", "mcpListenAddr", "charts", "dashboards", "board", "savedQueries", "snippets", "databaseLists", "Big orders"},
 		},
 		"the charts and dashboards of the connections carried": {
 			choice:  Export{Connections: []string{"file", "url"}, Charts: true},
@@ -1029,6 +1069,11 @@ func TestExport(t *testing.T) {
 			choice:  Export{Connections: []string{"file"}, SavedQueries: true},
 			want:    []string{`"savedQueries"`, `"name": "Tagged notes"`, `"name": "The time"`},
 			wantNot: []string{"Recent signups", "charts"},
+		},
+		"the lists of databases, each with those of the connections carried alone": {
+			choice:  Export{Connections: []string{"url"}, DatabaseLists: true},
+			want:    []string{`"databaseLists"`, `"name": "Tenants"`, `"connection": "url"`, `"database": "tenant_2"`},
+			wantNot: []string{"Regions", `"connection": "file"`, "deleted", "savedQueries"},
 		},
 		"the snippets, and not which built-in ones are off": {
 			choice:  Export{Snippets: true},

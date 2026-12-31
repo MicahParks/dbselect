@@ -14,6 +14,7 @@ import (
 	"github.com/MicahParks/dbselect/gen/dbselect/v1/dbselectv1connect"
 	"github.com/MicahParks/dbselect/internal/config"
 	"github.com/MicahParks/dbselect/internal/engine"
+	"github.com/MicahParks/dbselect/internal/manyrun"
 	"github.com/MicahParks/dbselect/internal/secret"
 	"github.com/MicahParks/dbselect/internal/session"
 )
@@ -22,7 +23,9 @@ type Service struct {
 	store   *config.Store
 	secrets secret.Store
 	drivers engine.Drivers
-	l       *slog.Logger
+	// many holds the runs on many databases of every session to one set of limits.
+	many manyrun.Gate
+	l    *slog.Logger
 }
 
 var _ dbselectv1connect.DbSelectServiceHandler = (*Service)(nil)

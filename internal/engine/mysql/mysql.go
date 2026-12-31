@@ -2,6 +2,7 @@
 package mysql
 
 import (
+	"cmp"
 	"context"
 	"crypto/tls"
 	"database/sql"
@@ -66,6 +67,7 @@ type DB struct {
 	db     *sql.DB
 	tunnel *sshtunnel.Tunnel
 	info   engine.Info
+	params engine.Params
 	open   *sqldb.IDs[int64]
 }
 
@@ -84,6 +86,17 @@ var (
 func (*MySQL) QueriesReadOnly() {}
 
 func (*MySQL) OpensReadOnly() {}
+
+// OnlyReads and Reopen: CAPABILITY_RUN_ON_MANY.
+func (*MySQL) OnlyReads(sql string) bool {
+	return engine.OnlyReads(sql, sqlsplit.MySQL)
+}
+
+func (d *MySQL) Reopen(database string) engine.Params {
+	params := d.params
+	params.InDatabase = cmp.Or(database, d.info.Database)
+	return params
+}
 
 func (Driver) Traits() []engine.Traits {
 	mysql := engine.Traits{
@@ -156,6 +169,7 @@ var support = []engine.Support{
 	engine.None(dbselectv1.Capability_CAPABILITY_RUN_SERVER_JOB, "an event runs on its schedule alone"),
 	engine.Full(dbselectv1.Capability_CAPABILITY_QUERY_PARAMETERS, ""),
 	engine.Full(dbselectv1.Capability_CAPABILITY_INDEX_REPORT, "which indexes are used and the slowest queries from performance_schema, for a login that may read it"),
+	engine.Full(dbselectv1.Capability_CAPABILITY_RUN_ON_MANY, ""),
 	engine.Full(dbselectv1.Capability_CAPABILITY_DUMP_RESTORE, ""),
 	engine.Partial(dbselectv1.Capability_CAPABILITY_READ_ONLY_SESSION, "SET SESSION TRANSACTION READ ONLY, which the session itself can turn off"),
 	engine.Full(dbselectv1.Capability_CAPABILITY_CANCEL_QUERY, ""),
@@ -222,9 +236,12 @@ func (dr Driver) Open(ctx context.Context, p engine.Params) (engine.DB, error) {
 	if p.ReadOnly {
 		source.setup = []string{"SET SESSION TRANSACTION READ ONLY"}
 	}
-	d := &DB{db: sql.OpenDB(source), tunnel: tunnel, open: source.open}
+	d := &DB{db: sql.OpenDB(source), tunnel: tunnel, params: p, open: source.open}
 	if p.PoolSize > 0 {
 		d.db.SetMaxOpenConns(int(p.PoolSize))
+	}
+	if p.OneConnection {
+		d.db.SetMaxOpenConns(1)
 	}
 	d.db.SetConnMaxIdleTime(idleFor)
 
@@ -260,14 +277,15 @@ func (dr Driver) Open(ctx context.Context, p engine.Params) (engine.DB, error) {
 		d.info.SSHHost = p.SSH.Host
 	}
 	d.Runner = sqldb.New(d.db, source, sqldb.Kit{
-		Dialect:     dialect,
-		Syntax:      sqlsplit.MySQL,
-		Drains:      true,
-		Column:      column,
-		ReadOnly:    readOnly(p.ReadOnly),
-		Affected:    affected,
-		Transaction: transaction,
-		Describe:    describe,
+		Dialect:       dialect,
+		Syntax:        sqlsplit.MySQL,
+		Drains:        true,
+		Column:        column,
+		ReadOnly:      readOnly(p.ReadOnly),
+		OneConnection: p.OneConnection,
+		Affected:      affected,
+		Transaction:   transaction,
+		Describe:      describe,
 		// The protocol counts a prepared statement's parameters in two bytes.
 		MaxParams: 65535,
 		Explain:   d.explain,
@@ -309,6 +327,39 @@ func readOnly(session bool) func(context.Context, *sql.Conn) (func(context.Conte
 	return sqldb.Bracket([]string{"SET SESSION TRANSACTION READ ONLY"}, end)
 }
 
+// runDatabasesSQL lists the databases the login may read, the system's own left out.
+const runDatabasesSQL = `
+SELECT SCHEMA_NAME, COALESCE(SCHEMA_NAME = DATABASE(), 0) FROM information_schema.SCHEMATA ORDER BY SCHEMA_NAME`
+
+// RunDatabases are the server's databases, each a schema of the one connection and a target of its own.
+func (d *MySQL) RunDatabases(ctx context.Context) ([]*dbselectv1.Database, error) {
+	var out []*dbselectv1.Database
+	err := sqldb.Each(ctx, d.db, runDatabasesSQL, nil, func(rows *sql.Rows) error {
+		var name string
+		var current bool
+		if err := rows.Scan(&name, &current); err != nil {
+			return err
+		}
+		if !isSystem(name) || current {
+			out = append(out, dbselectv1.Database_builder{Name: &name, Current: &current, AllowConnections: proto.Bool(true)}.Build())
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, fmt.Errorf("failed to list databases: %w", err)
+	}
+	return out, nil
+}
+
+// Address is the server p names.
+func (Driver) Address(p engine.Params) (string, error) {
+	cfg, err := config(p)
+	if err != nil {
+		return "", err
+	}
+	return cfg.Addr, nil
+}
+
 func (d *DB) Info() engine.Info {
 	return d.info
 }
@@ -336,6 +387,7 @@ func config(p engine.Params) (*mysql.Config, error) {
 	if host == "" {
 		return nil, engine.ErrNoTarget
 	}
+	cfg.DBName = cmp.Or(p.InDatabase, cfg.DBName)
 	if port == "" || port == "0" {
 		port = strconv.Itoa(DefaultPort)
 	}

@@ -3,6 +3,7 @@ package postgres
 import (
 	"context"
 	"errors"
+	"io"
 	"slices"
 	"strings"
 	"sync"
@@ -22,6 +23,9 @@ import (
 // cancelFor bounds delivering a cancel request for a statement stopped at its count limit.
 const cancelFor = 5 * time.Second
 
+// endFor bounds waiting for the server to end a connection it was told is done.
+const endFor = 2 * time.Second
+
 // Cancel asks the backend running queryID to stop. It reports whether such a query was running.
 func (d *DB) Cancel(queryID string) bool {
 	r, ok := d.runs.Get(queryID)
@@ -35,11 +39,20 @@ func (d *DB) Cancel(queryID string) bool {
 type console struct {
 	d    *DB
 	conn *pgx.Conn
+	// ends waits on Close until the server has ended its side, so whoever opens the next finds this one gone.
+	ends bool
 }
 
 var _ engine.Console = (*console)(nil)
 
 func (d *DB) Console(ctx context.Context) (engine.Console, error) {
+	if d.params.OneConnection {
+		conn, err := d.pool.Acquire(ctx)
+		if err != nil {
+			return nil, err
+		}
+		return &console{d: d, conn: conn.Hijack(), ends: true}, nil
+	}
 	conn, err := pgx.ConnectConfig(ctx, d.console)
 	if err != nil {
 		return nil, err
@@ -101,6 +114,13 @@ func (c *console) end(ctx context.Context, statement string) error {
 func (c *console) Close() {
 	ctx, cancel := context.WithTimeout(context.Background(), cancelFor)
 	defer cancel()
+	if pc := c.conn.PgConn(); c.ends && !pc.IsClosed() {
+		_ = pc.Conn().SetDeadline(time.Now().Add(endFor))
+		pc.Frontend().Send(&pgproto3.Terminate{})
+		if err := pc.Frontend().Flush(); err == nil {
+			_, _ = io.Copy(io.Discard, pc.Conn())
+		}
+	}
 	_ = c.conn.Close(ctx)
 }
 
@@ -243,6 +263,11 @@ func (d *DB) runReadOnly(ctx context.Context, pc *pgconn.PgConn, index uint32, b
 			return fail(err)
 		}
 	}
+	if d.params.OneConnection {
+		if err := d.describeTypes(ctx, pc, sql, args); err != nil {
+			return fail(err)
+		}
+	}
 	start := time.Now()
 	if p.CountLimit == 0 {
 		if limit := p.WithSyntax(sqlsplit.PostgreSQL).StopAt(sql); limit > 0 {
@@ -271,6 +296,7 @@ func (d *DB) readResult(ctx context.Context, pc *pgconn.PgConn, rr *pgconn.Resul
 		}
 	}
 	var batch []*dbselectv1.Row
+	size := 0
 	var total uint64
 	truncated := false
 	flush := func() error {
@@ -280,7 +306,7 @@ func (d *DB) readResult(ctx context.Context, pc *pgconn.PgConn, rr *pgconn.Resul
 		err := send(dbselectv1.ExecuteQueryResponse_builder{
 			Rows: dbselectv1.RowBatch_builder{Index: proto.Uint32(index), Rows: batch}.Build(),
 		}.Build())
-		batch = nil
+		batch, size = nil, 0
 		return err
 	}
 	for rr.NextRow() {
@@ -293,8 +319,9 @@ func (d *DB) readResult(ctx context.Context, pc *pgconn.PgConn, rr *pgconn.Resul
 			truncated = true
 			continue
 		}
-		batch = append(batch, engine.RowOf(rr.Values()))
-		if len(batch) == engine.RowBatchSize {
+		row := engine.RowOf(rr.Values())
+		batch = append(batch, row)
+		if size += engine.SizeOf(row); len(batch) == engine.RowBatchSize || size >= engine.RowBatchBytes {
 			if err := flush(); err != nil {
 				return false, err
 			}
@@ -354,27 +381,19 @@ func (d *DB) readLimited(ctx context.Context, pc *pgconn.PgConn, index uint32, s
 
 	// A context that ends stops the statement on the server by a cancel request, as it does a ResultReader's, and
 	// the replies are still read to their end: the connection is left ready or closed, never mid-statement.
-	var once sync.Once
-	interrupt := func() {
-		once.Do(func() {
-			_ = pc.Conn().SetDeadline(time.Now().Add(2 * cancelFor))
-			cctx, cancel := context.WithTimeout(context.Background(), cancelFor)
-			defer cancel()
-			_ = pc.CancelRequest(cctx)
-		})
-	}
+	stop := canceler{conn: pc, hangUpAfter: 2 * cancelFor}
+	interrupt := sync.OnceFunc(func() { stop.HandleCancel(ctx) })
 	unwatch := context.AfterFunc(ctx, interrupt)
 	interrupted := false
 	defer func() {
 		if !unwatch() || interrupted {
 			interrupt()
-			if !pc.IsClosed() {
-				_ = pc.Conn().SetDeadline(time.Time{})
-			}
+			stop.HandleUnwatchAfterCancel()
 		}
 	}()
 
 	var batch []*dbselectv1.Row
+	size := 0
 	var total uint64
 	var tag pgconn.CommandTag
 	var refused, sendErr error
@@ -395,7 +414,7 @@ func (d *DB) readLimited(ctx context.Context, pc *pgconn.PgConn, index uint32, s
 			deliver(dbselectv1.ExecuteQueryResponse_builder{
 				Rows: dbselectv1.RowBatch_builder{Index: proto.Uint32(index), Rows: batch}.Build(),
 			}.Build())
-			batch = nil
+			batch, size = nil, 0
 		}
 	}
 	for ready := false; !ready; {
@@ -434,8 +453,9 @@ func (d *DB) readLimited(ctx context.Context, pc *pgconn.PgConn, index uint32, s
 			if sendErr != nil || refused != nil {
 				continue
 			}
-			batch = append(batch, engine.RowOf(msg.Values))
-			if len(batch) == engine.RowBatchSize {
+			row := engine.RowOf(msg.Values)
+			batch = append(batch, row)
+			if size += engine.SizeOf(row); len(batch) == engine.RowBatchSize || size >= engine.RowBatchBytes {
 				flush()
 			}
 		case *pgproto3.CommandComplete:

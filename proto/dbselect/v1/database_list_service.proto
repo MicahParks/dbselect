@@ -1,0 +1,45 @@
+edition = "2024";
+
+package dbselect.v1;
+
+import "dbselect/v1/database_list.proto";
+
+// DatabaseListService keeps the lists of databases a query runs on, in the config file (AIP-121).
+service DatabaseListService {
+  // ListDatabaseLists returns every list, in the file's order (AIP-132).
+  rpc ListDatabaseLists(ListDatabaseListsRequest) returns (ListDatabaseListsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc CreateDatabaseList(CreateDatabaseListRequest) returns (CreateDatabaseListResponse);
+  // UpdateDatabaseList replaces the list with the same id (AIP-134).
+  rpc UpdateDatabaseList(UpdateDatabaseListRequest) returns (UpdateDatabaseListResponse);
+  rpc DeleteDatabaseList(DeleteDatabaseListRequest) returns (DeleteDatabaseListResponse);
+}
+
+message ListDatabaseListsRequest {}
+
+message ListDatabaseListsResponse {
+  repeated DatabaseList database_lists = 1;
+}
+
+message CreateDatabaseListRequest {
+  DatabaseList database_list = 1;
+}
+
+message CreateDatabaseListResponse {
+  DatabaseList database_list = 1;
+}
+
+message UpdateDatabaseListRequest {
+  DatabaseList database_list = 1;
+}
+
+message UpdateDatabaseListResponse {
+  DatabaseList database_list = 1;
+}
+
+message DeleteDatabaseListRequest {
+  string id = 1;
+}
+
+message DeleteDatabaseListResponse {}

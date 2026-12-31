@@ -149,6 +149,7 @@ var support = []engine.Support{
 	engine.TierTwo(dbselectv1.Capability_CAPABILITY_RUN_SERVER_JOB),
 	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_QUERY_PARAMETERS, "its commands are documents, whose keys end in a colon"),
 	engine.TierTwo(dbselectv1.Capability_CAPABILITY_INDEX_REPORT),
+	engine.TierTwo(dbselectv1.Capability_CAPABILITY_RUN_ON_MANY),
 	engine.Full(dbselectv1.Capability_CAPABILITY_DUMP_RESTORE, ""),
 	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_ALTER_COMMENTS, "MongoDB keeps no comment on a collection or a field"),
 	engine.TierTwo(dbselectv1.Capability_CAPABILITY_ALTER_VIEWS),

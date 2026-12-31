@@ -4,7 +4,16 @@ import { isFileId } from "~/lib/folder";
 import { fileName } from "~/compare/files";
 import { listenerSet } from "~/lib/listeners";
 import { persist, persisted } from "~/lib/persist";
+import { manyRuns } from "./many-runs";
 import { forgetParameters } from "./parameters";
+
+/** DatabaseRef names a database a tab runs on beside others: a saved connection's, or one of the tab's own server. */
+export interface DatabaseRef {
+  /** connection is a saved connection's name, empty for the tab's own. */
+  connection: string;
+  /** database is another database of that connection's server, empty for the connection's own. */
+  database: string;
+}
 
 export interface QueryTab {
   id: string;
@@ -19,6 +28,8 @@ export interface QueryTab {
   lost?: string;
   /** asWritten sends the text as it stands: a :name in it is the database's, and none is asked for. */
   asWritten?: boolean;
+  /** on are the databases Run runs on, where they are not the connection's own alone. */
+  on?: DatabaseRef[];
 }
 
 /** SavedText is a saved query as a tab opens it. */
@@ -571,7 +582,9 @@ export class WorkspaceStore {
 
   updateQuery(
     id: string,
-    patch: Partial<Pick<QueryTab, "title" | "sql" | "savedId" | "asWritten" | "base" | "lost">>,
+    patch: Partial<
+      Pick<QueryTab, "title" | "sql" | "savedId" | "asWritten" | "base" | "lost" | "on">
+    >,
   ): void {
     const tabs = this.state.tabs.map((t) =>
       t.id === id && t.kind === "query" ? { ...t, ...patch } : t,
@@ -588,6 +601,7 @@ export class WorkspaceStore {
     const tabs = this.state.tabs.filter((t) => t.id !== id);
     this.commit({ ...this.state, tabs });
     forgetParameters(id);
+    manyRuns.forget(id);
     return tabs[Math.min(index, tabs.length - 1)];
   }
 
@@ -603,8 +617,11 @@ export class WorkspaceStore {
     this.state = next;
     this.listeners.notify();
     window.clearTimeout(this.saveTimer);
-    this.saveTimer = window.setTimeout(() => persist(this.key, JSON.stringify(this.state)), 250);
+    this.saveTimer = window.setTimeout(this.save, 250);
   }
+
+  /** save writes the tabs to the browser's storage now: a store about to be read from it by another. */
+  save = (): void => persist(this.key, JSON.stringify(this.state));
 }
 
 function keyOf(identity: string): string {
@@ -634,6 +651,17 @@ function isPersisted(v: unknown): v is Persisted {
   return Array.isArray(p.tabs) && typeof p.counter === "number" && p.tabs.every(isTab);
 }
 
+function isOn(v: unknown): boolean {
+  return (
+    v === undefined ||
+    (Array.isArray(v) &&
+      v.every(
+        (ref: Partial<DatabaseRef> | null) =>
+          typeof ref?.connection === "string" && typeof ref.database === "string",
+      ))
+  );
+}
+
 function isTab(v: unknown): v is Tab {
   if (typeof v !== "object" || v === null) {
     return false;
@@ -649,7 +677,8 @@ function isTab(v: unknown): v is Tab {
         typeof (t as QueryTab).sql === "string" &&
         (["savedId", "base", "lost"] as const).every((key) =>
           ["string", "undefined"].includes(typeof (t as QueryTab)[key]),
-        )
+        ) &&
+        isOn((t as QueryTab).on)
       );
     case "table":
       return typeof (t as TableTab).schema === "string" && typeof (t as TableTab).name === "string";

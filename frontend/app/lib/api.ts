@@ -6,6 +6,7 @@ import { ApprovalService } from "~/gen/dbselect/v1/approval_service_pb";
 import { ChartService } from "~/gen/dbselect/v1/chart_service_pb";
 import { ConfigService } from "~/gen/dbselect/v1/config_service_pb";
 import { DashboardService } from "~/gen/dbselect/v1/dashboard_service_pb";
+import { DatabaseListService } from "~/gen/dbselect/v1/database_list_service_pb";
 import {
   DbSelectService,
   ParquetRefusalSchema,
@@ -37,6 +38,8 @@ export const chartClient = createClient(ChartService, transport);
 export const dashboardClient = createClient(DashboardService, transport);
 
 export const savedQueryClient = createClient(SavedQueryService, transport);
+
+export const databaseListClient = createClient(DatabaseListService, transport);
 
 export const folderClient = createClient(FolderService, transport);
 

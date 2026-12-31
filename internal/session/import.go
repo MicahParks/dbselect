@@ -108,6 +108,9 @@ func (c *Conn) sweepImport(now time.Time, idle time.Duration) bool {
 func (c *Conn) Close() {
 	c.Undos.Clear()
 	c.stopToolRun()
+	for _, run := range c.Runs.All() {
+		run.Cancel()
+	}
 	c.closeConsoles()
 	if o := c.openImport(); o != nil {
 		o.mu.Lock()
