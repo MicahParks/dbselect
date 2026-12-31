@@ -229,6 +229,12 @@
       "core": false
     },
     {
+      "id": "dependencies",
+      "group": "Structure",
+      "label": "What uses a table, a column, a view, or a routine, and what a drop does to it",
+      "core": false
+    },
+    {
       "id": "er_diagram",
       "group": "Structure",
       "label": "An ER diagram of a schema",
@@ -544,6 +550,10 @@
         "level": "none",
         "note": "not yet built for this database"
       },
+      "dependencies": {
+        "level": "none",
+        "note": "not yet built for this database"
+      },
       "disable_triggers": {
         "level": "none",
         "note": "not yet built for this database"
@@ -730,6 +740,10 @@
         "level": "full"
       },
       "data_compare": {
+        "level": "none",
+        "note": "not yet built for this database"
+      },
+      "dependencies": {
         "level": "none",
         "note": "not yet built for this database"
       },
@@ -924,6 +938,10 @@
       "data_compare": {
         "level": "not_applicable",
         "note": "DynamoDB reads no table in the order of its keys"
+      },
+      "dependencies": {
+        "level": "not_applicable",
+        "note": "a DynamoDB table refers to nothing else"
       },
       "disable_triggers": {
         "level": "not_applicable",
@@ -1128,6 +1146,10 @@
         "level": "not_applicable",
         "note": "an index has no row key and no transaction a sync could write in"
       },
+      "dependencies": {
+        "level": "none",
+        "note": "not yet built for this database"
+      },
       "disable_triggers": {
         "level": "not_applicable",
         "note": "an index has no triggers"
@@ -1321,6 +1343,10 @@
         "level": "none",
         "note": "not yet built for this database"
       },
+      "dependencies": {
+        "level": "none",
+        "note": "not yet built for this database"
+      },
       "disable_triggers": {
         "level": "none",
         "note": "not yet built for this database"
@@ -1503,6 +1529,10 @@
       },
       "data_compare": {
         "level": "full"
+      },
+      "dependencies": {
+        "level": "partial",
+        "note": "the server records foreign keys only; views, triggers, routines, and events are found by reading their source"
       },
       "disable_triggers": {
         "level": "none",
@@ -1693,6 +1723,10 @@
         "level": "not_applicable",
         "note": "a collection has no columns to compare"
       },
+      "dependencies": {
+        "level": "none",
+        "note": "not yet built for this database"
+      },
       "disable_triggers": {
         "level": "not_applicable",
         "note": "MongoDB has no triggers"
@@ -1881,6 +1915,10 @@
       "data_compare": {
         "level": "full"
       },
+      "dependencies": {
+        "level": "full",
+        "note": "the server records foreign keys and what each view reads; a view's columns, triggers, routines, and events are read from their source"
+      },
       "disable_triggers": {
         "level": "none",
         "note": "a trigger cannot be disabled, only dropped"
@@ -2068,6 +2106,10 @@
       "data_compare": {
         "level": "not_applicable",
         "note": "an index has no row key and no transaction a sync could write in"
+      },
+      "dependencies": {
+        "level": "none",
+        "note": "not yet built for this database"
       },
       "disable_triggers": {
         "level": "not_applicable",
@@ -2260,6 +2302,10 @@
       "data_compare": {
         "level": "full"
       },
+      "dependencies": {
+        "level": "full",
+        "note": "as Oracle records it, by object; which column a view, a trigger, or a routine uses is read from its source"
+      },
       "disable_triggers": {
         "level": "full"
       },
@@ -2437,6 +2483,10 @@
       },
       "data_compare": {
         "level": "full"
+      },
+      "dependencies": {
+        "level": "full",
+        "note": "as PostgreSQL records it, by column; the body of a function written as text is read for the names in it"
       },
       "disable_triggers": {
         "level": "full"
@@ -2623,6 +2673,10 @@
       "data_compare": {
         "level": "not_applicable",
         "note": "Redis has no tables to compare"
+      },
+      "dependencies": {
+        "level": "not_applicable",
+        "note": "a Redis key refers to nothing else"
       },
       "disable_triggers": {
         "level": "not_applicable",
@@ -2819,6 +2873,10 @@
       "data_compare": {
         "level": "full"
       },
+      "dependencies": {
+        "level": "full",
+        "note": "the file records foreign keys; what a view or a trigger uses is what SQLite reports as it compiles it"
+      },
       "disable_triggers": {
         "level": "none",
         "note": "a trigger cannot be disabled, only dropped"
@@ -2995,6 +3053,10 @@
       },
       "data_compare": {
         "level": "full"
+      },
+      "dependencies": {
+        "level": "full",
+        "note": "from SQL Server's own record, columns included; a routine's ALTER TABLE or CREATE INDEX, which it doesn't record, is found in its source"
       },
       "disable_triggers": {
         "level": "full"
@@ -3181,6 +3243,10 @@
         "note": "columns alone, where the catalog's connector makes tables: Trino has no keys"
       },
       "data_compare": {
+        "level": "none",
+        "note": "not yet built for this database"
+      },
+      "dependencies": {
         "level": "none",
         "note": "not yet built for this database"
       },
@@ -3385,6 +3451,10 @@
       "data_compare": {
         "level": "not_applicable",
         "note": "Redis has no tables to compare"
+      },
+      "dependencies": {
+        "level": "not_applicable",
+        "note": "a Redis key refers to nothing else"
       },
       "disable_triggers": {
         "level": "not_applicable",

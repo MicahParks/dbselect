@@ -86,7 +86,11 @@ test("a harmless structure change says nothing, and one that rewrites a large ta
     await expect(openDialog(page, "Apply and block reads and writes")).toContainText(
       `${schema}.orders, about 60,000 rows`,
     );
-    await expectAccessible(page, "the question before a change that blocks a table");
+    await expectAccessible(
+      page,
+      "the question before a change that blocks a table",
+      "wa-dialog[open]",
+    );
     await warned.getByRole("button", { name: "Cancel" }).click();
     await expect(warned).toHaveCount(0);
     await expect(bar.getByText("1 pending change", { exact: true })).toBeVisible();

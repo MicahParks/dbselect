@@ -58,6 +58,12 @@ type KeyDeclarer interface {
 // whatever order they come: each table's changes of one phase planned together, and on a Whole engine each
 // table's in one call. A rename the engine cannot make is a drop and an add, the object read from the database.
 func PlanSchema(ctx context.Context, db DB, schema string, changes []*dbselectv1.SchemaChange) ([]Statement, error) {
+	return PlanSchemaAround(ctx, db, schema, changes, nil)
+}
+
+// PlanSchemaAround is PlanSchema with the remade views dropped right before the first table's columns that take a new
+// type, and made again right after the last's.
+func PlanSchemaAround(ctx context.Context, db DB, schema string, changes []*dbselectv1.SchemaChange, remake *Remake) ([]Statement, error) {
 	comparer, ok := db.(SchemaComparer)
 	if !ok {
 		return nil, unsupported("comparing schemas")
@@ -107,6 +113,14 @@ func PlanSchema(ctx context.Context, db DB, schema string, changes []*dbselectv1
 	ctx = context.WithValue(ctx, plannedKey{}, made)
 
 	var out []Statement
+	// retypes are the groups that give a column a new type, which the remade views stand aside for.
+	retypes := map[string]bool{}
+	for _, s := range steps {
+		if remake != nil && retypesColumn(s.alter) {
+			retypes[groupOf(s, whole)] = true
+		}
+	}
+	aside, lastRetyped := false, 0
 	done := map[string]bool{}
 	for i, s := range steps {
 		if s.alter == nil {
@@ -137,9 +151,22 @@ func PlanSchema(ctx context.Context, db DB, schema string, changes []*dbselectv1
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", s.table, err)
 		}
+		if retypes[group] && !aside {
+			aside = true
+			out = append(out, changing(remake.Drop, at[slices.IndexFunc(together, retypesColumn)])...)
+		}
+		for j, c := range together {
+			if retypesColumn(c) {
+				lastRetyped = at[j]
+			}
+		}
 		for _, st := range stmts {
 			st.Change = at[st.Change]
 			out = append(out, st)
+		}
+		if delete(retypes, group); aside && len(retypes) == 0 {
+			aside = false
+			out = append(out, changing(remake.Make, lastRetyped)...)
 		}
 	}
 	return out, nil

@@ -22,6 +22,7 @@ import { Busy, EmptyState } from "~/components/feedback";
 import { type Command, useCommands } from "~/components/palette";
 import { notify } from "~/components/toast";
 import { Toolbar, type ToolbarItem } from "~/components/toolbar";
+import { UsesUnread, useCompareUses } from "~/dependencies/difference-uses";
 import { Capability } from "~/gen/dbselect/v1/connection_pb";
 import type { SchemaChange, SchemaDifference } from "~/gen/dbselect/v1/schema_compare_pb";
 import { alarms, type Judged, loudest } from "~/impact/impact";
@@ -106,6 +107,8 @@ export function Differences({
   const risky = picked.filter((d) => d.destructive);
   const transactional = can(connection, Capability.TRANSACTIONAL_DDL);
   const target = { connectionId: connection.id, schema: targetSchema };
+  const uses = useCompareUses(targetSchema, differences, picked);
+  const { remakeViews } = uses;
   const impact = useImpact(targetSchema, changes, false);
   const loud = alarms(impact.all);
   const impacts = useMemo(() => {
@@ -119,11 +122,11 @@ export function Differences({
   }, [impact.all, picked]);
   const plan = (signal?: AbortSignal) =>
     client
-      .applySchemaChanges({ target, changes, validateOnly: true }, { signal })
+      .applySchemaChanges({ target, changes, validateOnly: true, remakeViews }, { signal })
       .then((response) => response.statements);
 
   const statements = useQuery({
-    queryKey: ["compare-plan", target, picked.map((d) => d.id)],
+    queryKey: ["compare-plan", target, picked.map((d) => d.id), remakeViews],
     queryFn: ({ signal }) => plan(signal),
     enabled: sqlOpen === 1 && picked.length > 0,
     placeholderData: keepPreviousData,
@@ -137,7 +140,7 @@ export function Differences({
   const apply = useMutation({
     // Every way here has asked where the connection confirms writes: useConfirmedWrite, or the name typed.
     mutationFn: (sent: SchemaChange[]) =>
-      client.applySchemaChanges({ target, changes: sent, writesConfirmed: true }),
+      client.applySchemaChanges({ target, changes: sent, writesConfirmed: true, remakeViews }),
     onSuccess: (_, sent) => notify(`Applied ${countOf(sent.length, "change")} to ${targetName}`),
     // Applied whole, in part, or not at all, the target is read again: the list is what is true of it now.
     onSettled: () => Promise.all([onCompare(), invalidateCatalog(connection.id)]),
@@ -153,9 +156,9 @@ export function Differences({
 
   const confirmed = useConfirmedWrite();
   const [asked, setAsked] = useState(false);
-  // What drops, may lose data, or blocks a table is asked about by name: that dialog is the confirmation.
+  // What drops, may lose data, blocks a table, or makes views again is asked about by name: that dialog is the confirmation.
   const ask = () =>
-    risky.length > 0 || loud.length > 0 || fromFile
+    risky.length > 0 || loud.length > 0 || remakeViews.length > 0 || fromFile
       ? setConfirming(true)
       : confirmed({
           title: `Apply ${countOf(changes.length, "change")} to ${targetName}`,
@@ -309,6 +312,7 @@ export function Differences({
       />
       <div className="pane-scroll compare-scroll">
         {fromFile?.lead}
+        <UsesUnread uses={uses} />
         {groups.length === 0 ? (
           <EmptyState
             icon={faFilterSlash}
@@ -328,6 +332,7 @@ export function Differences({
                 key={group.key}
                 group={group}
                 overrides={overrides}
+                uses={uses}
                 impacts={impacts}
                 disabled={working}
                 onTurn={turn}
@@ -489,6 +494,7 @@ export function Differences({
         targetName={targetName}
         targetSchema={targetSchema}
         picked={picked}
+        uses={uses}
         loud={loud}
         transactional={transactional}
         script={

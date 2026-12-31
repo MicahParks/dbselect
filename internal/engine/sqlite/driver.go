@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"strings"
+	"sync"
 	"time"
 	"unicode/utf8"
 
@@ -51,7 +52,7 @@ func (c connector) Connect(ctx context.Context) (driver.Conn, error) {
 	raw.SetBusyTimeout(busyFor)
 	opened := &conn{raw: raw}
 	if _, err := opened.ExecContext(context.Background(), "PRAGMA foreign_keys = ON", nil); err != nil {
-		_ = raw.Close()
+		_ = closeConn(raw)
 		return nil, err
 	}
 	return opened, nil
@@ -100,7 +101,17 @@ func (c *conn) Prepare(string) (driver.Stmt, error) {
 }
 
 func (c *conn) Close() error {
-	return c.raw.Close()
+	return closeConn(c.raw)
+}
+
+// closingMu keeps a connection from being given an authorizer while another closes. The library frees a connection
+// first, then forgets the authorizer of its address, which may be the new one's by then: SQLite would call none.
+var closingMu sync.Mutex
+
+func closeConn(raw *sqlite.Conn) error {
+	closingMu.Lock()
+	defer closingMu.Unlock()
+	return raw.Close()
 }
 
 func (c *conn) Begin() (driver.Tx, error) {

@@ -1,17 +1,23 @@
 import { faTriangleExclamation } from "@fortawesome/sharp-solid-svg-icons/faTriangleExclamation";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { faArrowsLeftRight } from "@fortawesome/sharp-solid-svg-icons/faArrowsLeftRight";
 import { useMutation } from "@tanstack/react-query";
 import { useEffect, useMemo } from "react";
 import { useNavigate } from "react-router";
 
 import { ErrorCallout } from "~/components/error-callout";
+import { afterPalette, useCommands } from "~/components/palette";
 import { notify } from "~/components/toast";
+import { applyWarning } from "~/dependencies/apply-warning";
+import { type Shown, TouchedBlock, TouchedChip } from "~/dependencies/touched-block";
+import { type Touched, useRemake } from "~/dependencies/use-dependents";
 import { Capability } from "~/gen/dbselect/v1/connection_pb";
 import { alarms, altering } from "~/impact/impact";
 import { BlocksLead, warnTitle } from "~/impact/impact-warning";
 import { useImpact } from "~/impact/use-impact";
 import { client } from "~/lib/api";
 import { can } from "~/lib/engine";
+import { useLasting } from "~/lib/lasting";
 import { invalidateCatalog } from "~/lib/session";
 import { useWorkspace } from "~/workspace/context";
 import { tabHref } from "~/workspace/store";
@@ -41,19 +47,20 @@ export function applyKey(connectionId: string, table: string): readonly string[]
 }
 
 /** StructureBar is a table's pending structure changes: their count, their DDL, Discard, and Apply. */
-export function StructureBar(props: { schema: string; name: string; changes: StructureChanges }) {
+export function StructureBar(props: BarProps) {
   return structureCount(props.changes) === 0 ? null : <Bar {...props} />;
 }
 
-function Bar({
-  schema,
-  name,
-  changes,
-}: {
+interface BarProps {
   schema: string;
   name: string;
   changes: StructureChanges;
-}) {
+  /** touched is what uses what the changes drop or retype, and uses is whether the bar lists it. */
+  touched: Touched;
+  uses: Shown;
+}
+
+function Bar({ schema, name, changes, touched, uses }: BarProps) {
   const { connection, store, pending, structure } = useWorkspace();
   const navigate = useNavigate();
   const table = tableId(schema, name);
@@ -61,6 +68,9 @@ function Bar({
   const drops = structureDrops(changes);
   const transactional = can(connection, Capability.TRANSACTIONAL_DDL);
   const target = { connectionId: connection.id, schema, name };
+  const remake = useRemake(touched.all);
+  const remakeViews = remake.refs;
+  const reading = useLasting(touched.reading);
   const impact = useImpact(
     schema,
     useMemo(
@@ -80,7 +90,11 @@ function Bar({
     mutationFn: async () => {
       const planned = tableChanges(changes);
       if (transactional) {
-        await client.alterTable({ ...target, changes: planned.map((p) => p.change) });
+        await client.alterTable({
+          ...target,
+          changes: planned.map((p) => p.change),
+          remakeViews,
+        });
         return planned.length;
       }
       return applyEach(
@@ -110,6 +124,22 @@ function Bar({
     }
   }, [changes, reset]);
 
+  useCommands(() =>
+    touched.asked
+      ? [
+          {
+            id: `structure:${table}:touch`,
+            group: "This table",
+            label: "What these changes touch",
+            detail: `${schema}.${name}`,
+            icon: faArrowsLeftRight,
+            keywords: "dependencies dependents used by break stop drop type",
+            run: () => afterPalette(uses.show),
+          },
+        ]
+      : [],
+  );
+
   const rows = pending.count(table);
   const refused = apply.error instanceof Refused ? apply.error : null;
 
@@ -128,7 +158,7 @@ function Bar({
         </>
       }
       plan={{
-        key: [target, tableChanges(changes).map((p) => p.change)],
+        key: [target, tableChanges(changes).map((p) => p.change), remakeViews],
         statements: async (signal) =>
           (
             await client.alterTable(
@@ -136,12 +166,15 @@ function Bar({
                 ...target,
                 changes: tableChanges(changes).map((p) => p.change),
                 validateOnly: true,
+                remakeViews,
               },
               { signal },
             )
           ).statements,
       }}
+      chips={<TouchedChip touches={touched.all} shown={uses} />}
       impact={impact}
+      several={remakeViews.length > 0}
       action={{
         label: "Apply",
         hint: transactional
@@ -150,7 +183,8 @@ function Bar({
         busy: apply.isPending,
         blocked:
           rows > 0 ? `Commit or discard this table's ${changesLabel(rows)} to its rows first.` : "",
-        warns:
+        warns: applyWarning(
+          touched,
           drops.length > 0 || loud.length > 0
             ? {
                 title: warnTitle(drops.length > 0, loud),
@@ -173,10 +207,20 @@ function Bar({
                 ),
               }
             : undefined,
+        ),
         run: () => apply.mutate(),
       }}
       onDiscard={() => structure.discard(table)}
     >
+      {touched.asked && (uses.open || reading || touched.error) && (
+        <TouchedBlock
+          touched={touched}
+          subject="these"
+          heading="What these changes touch"
+          asked={uses.open ? uses.asked : 0}
+          remake={remake}
+        />
+      )}
       {!transactional && (
         <p className="stage-note">
           This database commits each statement of a schema change as it runs. A refused one leaves

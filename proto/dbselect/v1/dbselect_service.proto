@@ -9,6 +9,7 @@ import "dbselect/v1/connection.proto";
 import "dbselect/v1/convert.proto";
 import "dbselect/v1/data_compare.proto";
 import "dbselect/v1/database_tools.proto";
+import "dbselect/v1/dependency.proto";
 import "dbselect/v1/diagram.proto";
 import "dbselect/v1/files.proto";
 import "dbselect/v1/index_report.proto";
@@ -89,6 +90,12 @@ service DbSelectService {
   rpc CompareSchemas(CompareSchemasRequest) returns (CompareSchemasResponse);
   // ApplySchemaChanges runs the changes on the target in dependency order, in one transaction where DDL rolls back.
   rpc ApplySchemaChanges(ApplySchemaChangesRequest) returns (ApplySchemaChangesResponse);
+  // ListDependencies lists what uses one object, or what it uses, one step away: an object listed is asked of again
+  // to go on from it.
+  rpc ListDependencies(ListDependenciesRequest) returns (ListDependenciesResponse);
+  // AssessDependents says what uses each thing the changes drop or give another type, and what becomes of it. It
+  // changes nothing (AIP-136).
+  rpc AssessDependents(AssessDependentsRequest) returns (AssessDependentsResponse);
   // SaveSchemaSnapshot writes a schema's structure to a file on this machine, which a compare reads as a side
   // (AIP-136).
   rpc SaveSchemaSnapshot(SaveSchemaSnapshotRequest) returns (SaveSchemaSnapshotResponse);
@@ -656,6 +663,9 @@ message AlterTableRequest {
   repeated TableChange changes = 4;
   // validate_only returns the statements and runs nothing (AIP-163).
   bool validate_only = 5;
+  // remake_views are every view ChangeDependents.views listed, dropped before the changes and made again after them. It
+  // is refused where the views in the way are not these.
+  repeated ViewRef remake_views = 6;
 }
 
 message AlterTableResponse {
@@ -818,10 +828,35 @@ message ApplySchemaChangesRequest {
   // writes_confirmed is the customer's yes, without which a connection that confirms writes answers
   // WritesNeedConfirming and runs nothing.
   bool writes_confirmed = 5;
+  // remake_views is AlterTableRequest's.
+  repeated ViewRef remake_views = 6;
 }
 
 message ApplySchemaChangesResponse {
   repeated string statements = 1;
+}
+
+message ListDependenciesRequest {
+  string connection_id = 1;
+  DependencyObject object = 2;
+  // column is one column of a table or a view, of what uses it only; empty asks of the whole.
+  string column = 3;
+  DependencyDirection direction = 4;
+}
+
+message ListDependenciesResponse {
+  DependencyLevel level = 1;
+}
+
+message AssessDependentsRequest {
+  SchemaRef target = 1;
+  repeated SchemaChange changes = 2;
+}
+
+message AssessDependentsResponse {
+  // changes are those that drop something or change a column's type, in the order given. What another of the changes
+  // drops is in no list.
+  repeated ChangeDependents changes = 1;
 }
 
 message AssessSchemaChangesRequest {

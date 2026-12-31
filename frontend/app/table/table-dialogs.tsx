@@ -5,9 +5,12 @@ import "@awesome.me/webawesome-pro/dist/components/textarea/textarea.js";
 import { faTriangleExclamation } from "@fortawesome/sharp-solid-svg-icons/faTriangleExclamation";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useMutation } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { ErrorCallout } from "~/components/error-callout";
+import { refusal, stoppedBy } from "~/dependencies/model";
+import { TouchedBlock } from "~/dependencies/touched-block";
+import { useDependents } from "~/dependencies/use-dependents";
 import { client } from "~/lib/api";
 import { autofocus } from "~/lib/autofocus";
 import { own, typed } from "~/lib/events";
@@ -123,7 +126,7 @@ export function CommentDialog({
 
 /**
  * DropDialog drops a table once its name is typed: nothing brings a table back. It says what goes with the
- * table, counted, before the name can be typed.
+ * table, counted, and what uses it, before the name can be typed.
  */
 export function DropDialog({
   open,
@@ -158,6 +161,9 @@ export function DropDialog({
       reset();
     }
   }, [open, reset]);
+  const changes = useMemo(() => [{ change: { case: "dropTable" as const, value: name } }], [name]);
+  const touched = useDependents(schema, changes, () => "drop", open);
+  const stops = stoppedBy(touched.all);
   const matches = entered === name;
   return (
     <wa-dialog
@@ -171,8 +177,9 @@ export function DropDialog({
         <p className="danger-lead">
           <FontAwesomeIcon icon={faTriangleExclamation} />
           <span>
-            This runs at once and cannot be undone. The table and every row in it are removed: there
-            is no pending change to discard and no transaction to roll back.
+            {stops.length > 0
+              ? `${refusal(name, stops)} If it ran, it would run at once and could not be undone.`
+              : "This runs at once and cannot be undone. The table and every row in it are removed: there is no pending change to discard and no transaction to roll back."}
           </span>
         </p>
         {(holds.length > 0 || pending > 0) && (
@@ -185,18 +192,27 @@ export function DropDialog({
             {pending > 0 && <li className="chip chip-warning">{changesLabel(pending)}</li>}
           </ul>
         )}
-        <wa-input
-          label={`Type ${name} to drop it`}
-          className="mono-value"
-          ref={autofocus}
-          autocomplete="off"
-          spellcheck={false}
-          value={entered}
-          onInput={(e) => setEntered(typed(e))}
-        ></wa-input>
+        {touched.asked && <TouchedBlock touched={touched} subject={name} />}
         {drop.error && <ErrorCallout title="The table was not dropped" error={drop.error} />}
+        <div className="drop-name">
+          <wa-input
+            label={`Type ${name} to drop it`}
+            className="mono-value"
+            autocomplete="off"
+            spellcheck={false}
+            disabled={touched.reading}
+            value={entered}
+            onInput={(e) => setEntered(typed(e))}
+          ></wa-input>
+        </div>
       </div>
-      <wa-button slot="footer" appearance="plain" onClick={onClose} disabled={drop.isPending}>
+      <wa-button
+        slot="footer"
+        appearance="plain"
+        ref={autofocus}
+        onClick={onClose}
+        disabled={drop.isPending}
+      >
         Cancel
       </wa-button>
       <wa-button

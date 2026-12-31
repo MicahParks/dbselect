@@ -8,6 +8,7 @@ import { faHand } from "@fortawesome/sharp-solid-svg-icons/faHand";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useId, useState } from "react";
 
+import { type CompareUses, DifferenceUses } from "~/dependencies/difference-uses";
 import { DifferenceAction, type SchemaDifference } from "~/gen/dbselect/v1/schema_compare_pb";
 import { blocks, type Judged } from "~/impact/impact";
 import { countOf } from "~/lib/text";
@@ -44,12 +45,15 @@ const marks: Record<DifferenceAction, MarkAction> = {
 export function GroupItem({
   group,
   overrides,
+  uses,
   impacts,
   disabled,
   onTurn,
 }: {
   group: Group;
   overrides: Overrides;
+  /** uses is what uses what the differences drop or retype. */
+  uses: CompareUses;
   /** impacts are what the ticked differences lock and rewrite, by difference. */
   impacts: ReadonlyMap<string, Judged>;
   disabled: boolean;
@@ -61,6 +65,7 @@ export function GroupItem({
       difference={d}
       lone={lone}
       checked={isChecked(d, overrides)}
+      uses={uses}
       impact={impacts.get(d.id)}
       disabled={disabled}
       onToggle={(on) => onTurn({ ...overrides, [d.id]: on })}
@@ -128,6 +133,7 @@ function Row({
   difference: d,
   lone,
   checked,
+  uses,
   impact,
   disabled,
   onToggle,
@@ -136,6 +142,7 @@ function Row({
   /** lone is a row that names its object: the object's own difference, or the only one it has. */
   lone: boolean;
   checked: boolean;
+  uses: CompareUses;
   impact: Judged | undefined;
   disabled: boolean;
   onToggle: (on: boolean) => void;
@@ -202,6 +209,7 @@ function Row({
           {d.action === DifferenceAction.DROP ? "drop" : "may lose data"}
         </span>
       )}
+      <DifferenceUses uses={uses} id={d.id} />
       {impact?.level === "alarm" && (
         <span className="chip chip-danger">blocks {blocks([impact])}</span>
       )}

@@ -1,5 +1,5 @@
 import { ConstraintKind, type RelationDetails } from "~/gen/dbselect/v1/catalog_pb";
-import type { MetaColumn, MetaRow } from "~/grid/meta-grid";
+import type { MetaColumn, MetaRow, RowChip } from "~/grid/meta-grid";
 import { formatBytes, formatCount } from "~/lib/text";
 import type { ColumnTarget } from "./column-drawer";
 import type { StoredColumn, StructureChanges, StructureStore } from "./structure";
@@ -57,18 +57,21 @@ export interface Listed {
   narrow: boolean;
   /** medium is a panel too narrow for a definition's column: it goes under the name. */
   medium: boolean;
+  /** chips are what is said of a pending change on its row, by the change's key. */
+  chips: ReadonlyMap<string, RowChip>;
 }
 
 /**
  * columnListing is the relation's columns, each pending column's state, and what can be done to it. comments is a
  * connection that sets a column's comment, so the listing has a Comment column; editable is a table whose columns
- * can change.
+ * can change; onUsedBy shows what uses a column, where the connection can say.
  */
 export function columnListing(
-  { relation, changes, structure, table, narrow }: Listed,
+  { relation, changes, structure, table, narrow, chips }: Listed,
   comments: boolean,
   editable: boolean,
   onEdit: (target: ColumnTarget) => void,
+  onUsedBy?: (column: string) => void,
 ): Listing {
   const commented =
     comments ||
@@ -114,6 +117,15 @@ export function columnListing(
         name: `Restore column ${c.name}`,
         run: () => structure.restoreColumn(table, c.name),
       };
+      const usedBy = onUsedBy
+        ? [
+            {
+              label: "Used by…",
+              name: `Used by… for column ${c.name}`,
+              run: () => onUsedBy(c.name),
+            },
+          ]
+        : [];
       const storedDefault = c.generated
         ? `generated: ${c.generated}`
         : c.identity
@@ -140,11 +152,13 @@ export function columnListing(
           },
           row,
         ),
+        chip: chips.get(`drop-column:${c.name}`) ?? chips.get(`alter-column:${c.name}`),
         actions: !editable
-          ? []
+          ? usedBy
           : edit?.dropped
-            ? [restore]
+            ? [...usedBy, restore]
             : [
+                ...usedBy,
                 {
                   label: "Edit",
                   name: `Edit column ${c.name}`,
@@ -186,7 +200,7 @@ export function columnListing(
 
 /** keyListing is the relation's keys and constraints, and the new ones. droppable is a kind the connection drops. */
 export function keyListing(
-  { relation, changes, structure, table, narrow, medium }: Listed,
+  { relation, changes, structure, table, narrow, medium, chips }: Listed,
   droppable: (kind: ConstraintKind) => boolean,
 ): Listing {
   const columns: MetaColumn[] = narrow
@@ -239,6 +253,7 @@ export function keyListing(
         references: references(c),
         definition: c.definition,
         state: dropped ? "deleted" : "",
+        chip: chips.get(`drop-constraint:${c.name}`),
         actions: !droppable(c.kind)
           ? []
           : dropped
@@ -283,7 +298,7 @@ export function keyListing(
  * primary key's and a constraint's index go with them, so they have no Drop of their own.
  */
 export function indexListing(
-  { relation, changes, structure, table, narrow, medium }: Listed,
+  { relation, changes, structure, table, narrow, medium, chips }: Listed,
   editable: boolean,
 ): Listing {
   const columns: MetaColumn[] = narrow
@@ -341,6 +356,7 @@ export function indexListing(
         size: formatBytes(i.sizeBytes),
         definition: i.definition,
         state: dropped ? "deleted" : "",
+        chip: chips.get(`drop-index:${i.name}`),
         actions: !own
           ? []
           : dropped

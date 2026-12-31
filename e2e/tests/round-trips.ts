@@ -486,7 +486,14 @@ export async function structureRoundTrip(
     await dialog.getByRole("textbox", { name: "Name" }).fill(constraint);
     await dialog.getByRole("button", { name: add }).click();
     await apply();
-    await expect(toast(page, "Applied 2 structure changes")).toBeVisible({ timeout: 20_000 });
+    // Pressed before what uses the column is read, Apply asks first.
+    const applied = toast(page, "Applied 2 structure changes");
+    const asks = dialog.getByRole("button", { name: "Apply", exact: true });
+    await expect(applied.or(asks).first()).toBeVisible({ timeout: 20_000 });
+    if (await asks.isVisible()) {
+      await asks.click();
+    }
+    await expect(applied).toBeVisible({ timeout: 20_000 });
     await expect(columns.getByText(retyped.shown)).toBeVisible();
     await expect(page.getByRole("button", { name: `Drop constraint ${constraint}` })).toBeVisible();
   }

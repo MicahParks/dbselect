@@ -147,6 +147,7 @@ var support = []engine.Support{
 	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_ROUTINES, "Redis keeps its functions in libraries of Lua: FUNCTION LIST shows them"),
 	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_RUN_ROUTINES, "Redis keeps its functions in libraries of Lua: FUNCTION LIST shows them"),
 	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_ALTER_ROUTINES, "Redis keeps its functions in libraries of Lua: FUNCTION LIST shows them"),
+	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_DEPENDENCIES, "a Redis key refers to nothing else"),
 }
 
 func (*DB) AppliesTogether() {}

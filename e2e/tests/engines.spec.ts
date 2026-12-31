@@ -73,6 +73,7 @@ import {
   inConnectionMenu,
   insertRoundTrip,
   moreOptions,
+  openDependency,
   openSchema,
   openTable,
   pendingBar,
@@ -712,6 +713,26 @@ for (const engine of engines) {
         return;
       }
       await structureRoundTrip(page, engine.schema, "e2e_shaped", engine.shapes);
+    });
+
+    test("lists what uses a table, and opens it", async ({ page }) => {
+      if (!/^(PostgreSQL|MySQL|MariaDB|SQLite|SQL Server|Oracle)\b/.test(engine.name)) {
+        await openTable(page, engine.schema, "e2e_customers");
+        await page.getByRole("tab", { name: "Structure" }).click();
+        await expect(page.getByRole("heading", { name: /Columns/ })).toBeVisible();
+        await expect(page.getByRole("heading", { name: "Used by" })).toHaveCount(0);
+        return;
+      }
+      await openTable(page, engine.schema, "e2e_owners");
+      await page.getByRole("tab", { name: "Structure" }).click();
+      await page.getByRole("button", { name: "Used by", exact: true }).click();
+      const used = page.getByRole("region", { name: "Used by", exact: true });
+      const key = used.getByRole("treeitem", { name: /^foreign key .*e2e_owned.* recorded/ });
+      await expect(key).toBeVisible({ timeout: 20_000 });
+      await expect(used.getByText(/^Not seen: /)).toBeVisible();
+      await openDependency(key);
+      await used.getByRole("button", { name: /^Open e2e_owned/ }).click();
+      await page.waitForURL(new RegExp(`/t/${engine.schema}/e2e_owned$`));
     });
 
     test("edits a trigger's statement read back into the SQL drawer, and applies it", async ({

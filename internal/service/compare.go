@@ -78,7 +78,11 @@ func (s *Service) ApplySchemaChanges(ctx context.Context, req *dbselectv1.ApplyS
 			return nil, changedError(req.GetTarget().GetSchema(), changed)
 		}
 	}
-	stmts, err := engine.PlanSchema(ctx, conn.DB, req.GetTarget().GetSchema(), req.GetChanges())
+	remake, err := engine.RemakeViews(ctx, conn.DB, req.GetTarget().GetSchema(), req.GetChanges(), req.GetRemakeViews())
+	if err != nil {
+		return nil, planError(conn.DB, err)
+	}
+	stmts, err := engine.PlanSchemaAround(ctx, conn.DB, req.GetTarget().GetSchema(), req.GetChanges(), remake)
 	if err != nil {
 		return nil, planError(conn.DB, err)
 	}
@@ -89,7 +93,7 @@ func (s *Service) ApplySchemaChanges(ctx context.Context, req *dbselectv1.ApplyS
 	case conn.ConfirmWrites && !req.GetWritesConfirmed():
 		return nil, writesError(engine.UnconfirmedDDL(stmts))
 	}
-	if err := s.applyDDL(ctx, conn, comparer, stmts, req.GetValidateOnly()); err != nil {
+	if err := s.applyDDL(ctx, conn, remake.Around(comparer), stmts, req.GetValidateOnly()); err != nil {
 		return nil, appliedError(err, req.GetChanges(), stmts)
 	}
 	return dbselectv1.ApplySchemaChangesResponse_builder{Statements: engine.Displays(stmts)}.Build(), nil

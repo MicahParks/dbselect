@@ -27,11 +27,16 @@ func (s *Service) AlterTable(ctx context.Context, req *dbselectv1.AlterTableRequ
 	}
 	ctx, cancel := queryContext(ctx, s.store)
 	defer cancel()
-	stmts, err := alterer.PlanAlter(ctx, req.GetSchema(), req.GetName(), req.GetChanges())
+	change := dbselectv1.SchemaChange_builder{AlterTable: dbselectv1.TableChanges_builder{Name: proto.String(req.GetName()), Changes: req.GetChanges()}.Build()}.Build()
+	remake, err := engine.RemakeViews(ctx, conn.DB, req.GetSchema(), []*dbselectv1.SchemaChange{change}, req.GetRemakeViews())
 	if err != nil {
 		return nil, planError(conn.DB, err)
 	}
-	if err := s.applyDDL(ctx, conn, alterer, stmts, req.GetValidateOnly()); err != nil {
+	stmts, err := engine.PlanAlterAround(ctx, alterer, req.GetSchema(), req.GetName(), req.GetChanges(), remake)
+	if err != nil {
+		return nil, planError(conn.DB, err)
+	}
+	if err := s.applyDDL(ctx, conn, remake.Around(alterer), stmts, req.GetValidateOnly()); err != nil {
 		return nil, err
 	}
 	return dbselectv1.AlterTableResponse_builder{Statements: engine.Displays(stmts)}.Build(), nil
@@ -179,7 +184,7 @@ func planError(db engine.DB, err error) *connect.Error {
 	if errors.Is(err, engine.ErrUnsupported) {
 		return connect.NewError(connect.CodeUnimplemented, err.Error())
 	}
-	if errors.Is(err, engine.ErrRelationNotFound) || errors.Is(err, engine.ErrSequenceNotFound) || errors.Is(err, engine.ErrRoutineNotFound) || errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) || db.Describe(err) != nil {
+	if errors.Is(err, engine.ErrRelationNotFound) || errors.Is(err, engine.ErrSequenceNotFound) || errors.Is(err, engine.ErrRoutineNotFound) || errors.Is(err, engine.ErrViewsChanged) || errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) || db.Describe(err) != nil {
 		return rpcError(db, err)
 	}
 	return connect.NewError(connect.CodeInvalidArgument, err.Error())

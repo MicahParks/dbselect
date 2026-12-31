@@ -93,3 +93,16 @@ func isQQuote(r []rune, i int) bool {
 	}
 	return (at(r, i) == 'q' || at(r, i) == 'Q') && at(r, i+1) == '\'' && at(r, i+2) != 0
 }
+
+// Name is the identifier a Word or a Quoted token writes, its quotes and escapes taken off.
+func (t Token) Name(syntax Syntax) Name {
+	if t.Kind != Quoted {
+		return Name{Text: t.Text}
+	}
+	r := []rune(t.Text)
+	last := r[0]
+	if last == '[' {
+		last = ']'
+	}
+	return Name{Text: unquote(r[1:max(len(r)-1, 1)], last, syntax.EscapedNames), Quoted: true}
+}

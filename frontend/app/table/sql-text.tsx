@@ -35,6 +35,17 @@ function colored(
   return parts;
 }
 
+/** marked writes what a pattern finds in a text as marks, which must be global. */
+function marked(code: string, pattern: RegExp): ReactNode {
+  const parts: ReactNode[] = [];
+  let at = 0;
+  for (const match of code.matchAll(pattern)) {
+    parts.push(code.slice(at, match.index), <mark key={match.index}>{match[0]}</mark>);
+    at = match.index + match[0].length;
+  }
+  return at === 0 ? code : [...parts, code.slice(at)];
+}
+
 /**
  * SqlText is SQL to read: a definition the database gave, or a statement that will run. It is drawn as the editor
  * colors it, in the connection's dialect, and is never edited. An engine that speaks no SQL gets its text as it is.
@@ -43,22 +54,25 @@ export function SqlText({
   text,
   label,
   className = "",
+  mark,
   unseen = false,
 }: {
   text: string;
   /** label names the block for assistive technology and for a spec. */
   label?: string;
   className?: string;
+  /** mark is a global pattern whose finds are marked: a name the text is shown for. */
+  mark?: RegExp;
   /** unseen writes out each character that does not show, for SQL that comes from a file. */
   unseen?: boolean;
 }) {
   const { connection, traits } = useWorkspace();
   const dialect = traits?.editorDialect ?? "";
   const sql = speaksSql(connection.engine);
-  const shown = useMemo(
-    () => (sql ? colored(text, sqlDialect(dialect), unseen ? seen : undefined) : text),
-    [text, dialect, sql, unseen],
-  );
+  const shown = useMemo(() => {
+    const written = mark ? (code: string) => marked(code, mark) : unseen ? seen : undefined;
+    return sql ? colored(text, sqlDialect(dialect), written) : (written?.(text) ?? text);
+  }, [text, dialect, sql, mark, unseen]);
   return (
     <pre className={`ddl ${className}`.trim()} aria-label={label} tabIndex={0}>
       {shown}

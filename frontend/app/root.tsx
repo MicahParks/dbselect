@@ -18,6 +18,7 @@ import "./styles/many.css";
 import "./styles/table.css";
 import "./styles/files.css";
 import "./styles/structure.css";
+import "./styles/dependencies.css";
 import "./styles/impact.css";
 import "./styles/charts.css";
 import "./styles/diagram.css";

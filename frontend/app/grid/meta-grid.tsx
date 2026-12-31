@@ -15,19 +15,28 @@ interface RowAction {
   run: () => void;
 }
 
+/** RowChip is a fact about a row's pending change, as a button that shows more of it. name says it with the row's. */
+export interface RowChip {
+  text: string;
+  name: string;
+  danger: boolean;
+  run: () => void;
+}
+
 /** MetaState is what a pending change does to a row of a listing: nothing, an edit, its drop, or a new row. */
 type MetaState = "" | "edited" | "deleted" | "inserted";
 
 /**
  * MetaRow is a row of a listing, with the pending change it shows and what can be done to it. was holds, by
  * field, what an edited row's changed values were, so the row shows each beside what it becomes. pk marks the
- * row's first cell as the primary key's.
+ * row's first cell as the primary key's, and chip follows its pending change's mark.
  */
 export type MetaRow = Record<string, unknown> & {
   state?: MetaState;
   actions?: RowAction[];
   was?: Record<string, unknown>;
   pk?: boolean;
+  chip?: RowChip;
 };
 
 /** Under is a field drawn under a column's own value, where a listing is too narrow to give it a column. */
@@ -100,9 +109,22 @@ function formatterOf(column: MetaColumn, first: boolean): Formatter {
       first && state
         ? html` <span class="mg-state mg-state-${state}">${stateWords[state]}</span>`
         : ""
-    }${under}`;
+    }${first && row.chip ? chipOf(row.chip) : ""}${under}`;
   };
 }
+
+const chipOf = (chip: RowChip) =>
+  html` <button
+    class=${chip.danger ? "mg-chip mg-chip-danger" : "mg-chip"}
+    type="button"
+    aria-label=${chip.name}
+    @click=${chip.run}
+  >
+    ${chip.text}
+  </button>`;
+
+/** NARROW_PAIR is the room a narrow listing gives a row's first two actions: a wider pair wraps. */
+const NARROW_PAIR = 130;
 
 const actionWidth = (actions: RowAction[] | undefined) =>
   (actions ?? []).reduce((width, action) => width + action.label.length * 7.5 + 20, 0);
@@ -150,6 +172,10 @@ ins { text-decoration: none; }
 .mg-state-edited { background-color: var(--db-color-highlight); color: var(--db-color-on-highlight); }
 .mg-state-inserted { background-color: var(--wa-color-success-fill-loud); color: var(--wa-color-success-on-loud); }
 .mg-state-deleted { background-color: var(--wa-color-danger-fill-loud); color: var(--wa-color-danger-on-loud); }
+.mg-chip { display: inline-block; margin-inline-start: 0.4em; padding: 0 0.4em; border: var(--db-rule-width) solid currentColor; background-color: var(--wa-color-surface-default); color: var(--wa-color-text-normal); font-family: var(--wa-font-family-code); font-size: 0.75em; font-weight: var(--wa-font-weight-bold); letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap; vertical-align: 0.05em; cursor: pointer; }
+.mg-chip-danger { color: var(--wa-color-danger-on-quiet); }
+.mg-chip:hover { background-color: var(--wa-color-neutral-fill-quiet); }
+.mg-chip:focus-visible { outline: var(--wa-focus-ring); outline-offset: var(--db-rule-width); }
 [part~='body'] .row.mg-row-edited { box-shadow: inset var(--wa-space-2xs) 0 0 var(--wa-color-warning-border-loud); animation: mg-flash var(--wa-transition-slow) linear; }
 [part~='body'] .row.mg-row-inserted { background-color: var(--wa-color-success-fill-quiet); box-shadow: inset var(--wa-space-2xs) 0 0 var(--wa-color-success-border-loud); animation: mg-flash var(--wa-transition-slow) linear; }
 [part~='body'] .row.mg-row-deleted { background-color: var(--wa-color-danger-fill-quiet); box-shadow: inset var(--wa-space-2xs) 0 0 var(--wa-color-danger-border-loud); animation: mg-flash var(--wa-transition-slow) linear; }
@@ -160,7 +186,7 @@ ins { text-decoration: none; }
 .mg-action-danger:hover { border-color: var(--wa-color-danger-border-loud); background-color: var(--wa-color-danger-fill-quiet); color: var(--wa-color-danger-on-quiet); }
 .mg-action:focus-visible { outline: var(--wa-focus-ring); outline-offset: var(--db-rule-width); color: var(--wa-color-text-normal); }
 @media (hover: none) { .mg-action { color: var(--wa-color-text-normal); } }
-@media (pointer: coarse) { .mg-action { padding: 0.45em 0.6em; } }
+@media (pointer: coarse) { .mg-action { padding: 0.45em 0.6em; } .mg-chip { padding: 0.3em 0.6em; } }
 @media (prefers-reduced-motion: reduce) { [part~='body'] .row { animation: none !important; } }
 `;
 
@@ -184,7 +210,11 @@ export function MetaGrid({
   useAdoptedSheet(grid, metaSheet);
   const widest = Math.max(
     0,
-    ...rows.map((row) => actionWidth(narrow ? row.actions?.slice(0, 2) : row.actions)),
+    ...rows.map((row) =>
+      narrow
+        ? Math.min(actionWidth(row.actions?.slice(0, 2)), NARROW_PAIR)
+        : actionWidth(row.actions),
+    ),
   );
   const least = rows.reduce((height, row) => {
     const under = columns[0]?.under?.filter((part) => text(row[part.field]) !== "").length ?? 0;

@@ -146,7 +146,11 @@ Some differences are marked **by hand**, can't be checked, and give the reason. 
 - a sequence's type or start
 - a table on one side that is a view on the other
 
-PostgreSQL® refuses to change the type of a column a view uses. Schema compare doesn't drop the view and make it again, so drop it, apply, and make the view again yourself.
+### See what a change touches
+
+A difference that drops or retypes something in use shows **used by**, with a count. Open its row to see what the change stops at, takes along, or leaves broken, as on the [Structure tab](/docs/schema#what-a-change-would-break).
+
+PostgreSQL® refuses to change the type of a column a view uses. Turn on **Drop and remake these views** on that row, and dbSelect drops the views, changes the column, and makes them again as they were. [Retype a column a view uses](/docs/schema#retype-a-column-a-view-uses) lists what each view keeps, and which views stay by hand.
 
 ## Databases
 

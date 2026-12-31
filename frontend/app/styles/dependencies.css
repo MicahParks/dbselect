@@ -1,0 +1,289 @@
+/* What uses a table, a column, or a view, and what it uses: the lists on the Structure tab, and what a change touches. */
+
+/* The list a section holds, and what is said over and under it. */
+.dep-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-xs);
+  min-width: 0;
+}
+
+/* Which column the list is of: at the head's end, as the other sections' actions are. */
+.dep-for {
+  flex: 0 1 20rem;
+  min-width: 0;
+  margin-inline-start: auto;
+}
+
+.dep-tree {
+  border: var(--db-frame);
+  background-color: var(--wa-color-surface-default);
+  font-size: var(--wa-font-size-s);
+}
+
+/* The list being read, in the shape of what comes. */
+.dep-reading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-m);
+  padding: var(--wa-space-s) var(--wa-space-m);
+}
+
+.dep-tree wa-tree-item + wa-tree-item {
+  border-block-start: var(--db-rule);
+}
+
+.dep-tree wa-tree-item wa-tree-item {
+  border-block-start: var(--db-rule);
+}
+
+.dep-tree wa-tree-item::part(item) {
+  align-items: start;
+  border-inline-start-width: 0;
+  padding: var(--wa-space-2xs) var(--wa-space-s) var(--wa-space-2xs) 0;
+}
+
+.dep-tree wa-tree-item::part(expand-button) {
+  height: 1.6em;
+}
+
+.dep-tree wa-tree-item::part(label) {
+  flex: 1;
+  min-width: 0;
+}
+
+/* A press on a thing with nothing to open chooses nothing here, so it leaves no mark. */
+.dep-tree wa-tree-item:state(selected)::part(item) {
+  background-color: transparent;
+}
+
+.dep-tree wa-tree-item:not(.dep-part)::part(item):hover {
+  background-color: var(--wa-color-neutral-fill-quiet);
+}
+
+.dep-tree wa-tree-item:focus-visible::part(item) {
+  outline-offset: calc(-1 * var(--wa-focus-ring-width));
+}
+
+.dep-label {
+  display: block;
+  flex: 1;
+  min-width: 0;
+}
+
+/* One thing: its kind, its name, what more is known of it, and how it is known at the row's end. */
+.dep-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--wa-space-3xs) var(--wa-space-xs);
+  min-width: 0;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.dep-kind {
+  flex: none;
+  color: var(--wa-color-text-quiet);
+}
+
+/* A routine's icon is wider than the box each is given. */
+.dep-kind > svg {
+  margin-inline-end: var(--wa-space-2xs);
+}
+
+.dep-name {
+  min-width: 0;
+  font-size: var(--db-font-size-data);
+  font-weight: var(--wa-font-weight-semibold);
+}
+
+.dep-row > .text-quiet .mono {
+  font-size: var(--wa-font-size-xs);
+}
+
+.dep-known {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--wa-space-2xs);
+  margin-inline-start: auto;
+}
+
+/* The way to a nested thing is its indentation, until the pane is too narrow to spend one on each level. */
+.dep-trail {
+  display: none;
+  font-size: var(--wa-font-size-xs);
+  overflow-wrap: anywhere;
+}
+
+/* What an opened thing is: its text, scrolled in its own frame, and the way to its tab. */
+.dep-source {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: start;
+  gap: var(--wa-space-2xs);
+  min-width: 0;
+}
+
+.dep-source > .ddl {
+  box-sizing: border-box;
+  width: 100%;
+  max-height: 16rem;
+  cursor: text;
+  user-select: text;
+}
+
+.dep-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wa-space-2xs) var(--wa-space-s);
+  min-width: 0;
+}
+
+/* A name in a source: the wash the editor gives a match, thin on ink, where the syntax colors read on it. */
+.ddl mark {
+  background-color: color-mix(in oklab, var(--db-color-highlight-mark) 55%, transparent);
+  color: inherit;
+}
+
+.wa-dark .ddl mark {
+  background-color: color-mix(in oklab, var(--db-color-highlight-mark) 15%, transparent);
+  box-shadow: 0 0 0 var(--db-rule-width) var(--db-color-highlight-mark);
+}
+
+/* What changes touch: a group for each thing that becomes of what uses them. */
+.touched {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-s);
+  min-width: 0;
+  font-size: var(--wa-font-size-s);
+}
+
+.touched-head {
+  margin: 0;
+  font-size: var(--wa-font-size-s);
+  letter-spacing: 0;
+}
+
+.touched-head:focus-visible {
+  outline-offset: var(--wa-space-3xs);
+}
+
+.touched-change {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-s);
+  min-width: 0;
+}
+
+.touched-change + .touched-change {
+  padding-block-start: var(--wa-space-s);
+  border-block-start: var(--db-rule);
+}
+
+.touched-change-head {
+  margin: 0;
+  font-size: var(--db-font-size-data);
+  letter-spacing: 0;
+  overflow-wrap: anywhere;
+}
+
+.touched-none,
+.touched-views p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.touched-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-3xs);
+  min-width: 0;
+}
+
+.touched-group > .eyebrow {
+  color: var(--wa-color-text-normal);
+}
+
+.touched-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.touched-group > .touched-list {
+  border: var(--db-rule);
+}
+
+.touched-list > li {
+  padding: var(--wa-space-3xs) var(--wa-space-xs);
+  overflow-wrap: anywhere;
+}
+
+.touched-list > li + li {
+  border-block-start: var(--db-rule);
+}
+
+.touched-own {
+  font-size: var(--wa-font-size-xs);
+}
+
+.touched-views {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-xs);
+  padding-inline-start: var(--wa-space-s);
+  border-inline-start: var(--wa-border-width-s) solid var(--wa-color-surface-border);
+}
+
+.touched-views .mono {
+  font-size: var(--wa-font-size-xs);
+}
+
+.touched-views .touched-list > li {
+  padding-inline: 0;
+}
+
+/* The name a drop is typed by stays at the dialog's foot while what the drop touches scrolls over it. */
+.danger-dialog:has(.drop-name)::part(body) {
+  padding-block-end: 0;
+}
+
+.touched + .drop-name {
+  border-block-start: var(--db-rule);
+}
+
+.drop-name {
+  position: sticky;
+  inset-block-end: 0;
+  z-index: 1;
+  padding-block: var(--wa-space-xs) var(--wa-space-m);
+  background-color: var(--wa-color-surface-raised);
+}
+
+/*
+ * In a narrow pane a list's column is picked in a row of its own, a thing's name keeps the first line and how it is
+ * known the next, and a level costs one step however deep it is: the way to it is written over it.
+ */
+@container content (width < 40rem) {
+  .dep-for {
+    flex: 1 1 100%;
+    margin-inline-start: 0;
+  }
+
+  .dep-known {
+    flex-basis: 100%;
+    margin-inline-start: 0;
+  }
+
+  .dep-trail {
+    display: block;
+  }
+
+  .dep-tree wa-tree-item wa-tree-item::part(indentation) {
+    width: var(--wa-space-m);
+  }
+}

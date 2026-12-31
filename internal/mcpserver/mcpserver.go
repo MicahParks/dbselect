@@ -138,6 +138,7 @@ func (s *Server) definition() *mcp.Server {
 	s.addDashboardTools(server)
 	s.addQueryTools(server)
 	s.addCompareTools(server)
+	s.addDependencyTools(server)
 	s.addDumpTools(server)
 	s.addDiagramTools(server)
 	return server

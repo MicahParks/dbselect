@@ -16,6 +16,7 @@ import {
   moreOptions,
   openDialog,
   openSupport,
+  openDependency,
   openTable,
   pendingBar,
   pick,
@@ -360,6 +361,10 @@ for (const colorScheme of ["light", "dark"] as const) {
       await openTable(page, "e2e", "customers");
       await page.getByRole("tab", { name: "Structure" }).click();
       await expect(page.getByRole("heading", { name: /Columns/ })).toBeVisible();
+      const used = page.getByRole("region", { name: "Used by", exact: true });
+      await page.getByRole("button", { name: "Used by… for column id" }).click();
+      await openDependency(used.getByRole("treeitem").first());
+      await expect(used.locator("pre")).toBeVisible();
       await expectAccessible(page, "a table's structure");
 
       // Pending structure changes, which nothing here applies, and the forms that make them.
@@ -375,21 +380,22 @@ for (const colorScheme of ["light", "dark"] as const) {
       await expect(
         page.locator("wa-drawer[open]").getByRole("textbox", { name: "Type" }),
       ).toBeVisible();
-      await expectAccessible(page, "the column drawer");
+      // What is behind a modal is inert, and axe takes a select there for one with no label.
+      await expectAccessible(page, "the column drawer", "wa-drawer[open]");
       await page.locator("wa-drawer[open]").getByRole("button", { name: "Cancel" }).click();
       await page.getByRole("button", { name: "Add key" }).click();
       await expect(dialog.getByRole("radiogroup", { name: "Kind" })).toBeVisible();
-      await expectAccessible(page, "the key dialog");
+      await expectAccessible(page, "the key dialog", "wa-dialog[open]");
       await dialog.getByRole("button", { name: "Cancel" }).click();
       await discardPending(page, structure);
       await page.getByRole("button", { name: "New table" }).click();
       await dialog.getByRole("textbox", { name: "Table name" }).fill("scanned");
       await expect(dialog.getByLabel("Statement")).toContainText("CREATE TABLE");
-      await expectAccessible(page, "the new table dialog");
+      await expectAccessible(page, "the new table dialog", "wa-dialog[open]");
       await dialog.getByRole("button", { name: "Columns from a file" }).click();
       await chooseFile(page, "scanned.csv", "id,label\n1,one\n");
       await expect(dialog.getByRole("cell", { name: "one" })).toBeVisible();
-      await expectAccessible(page, "the new table dialog, from a file");
+      await expectAccessible(page, "the new table dialog, from a file", "wa-dialog[open]");
       await dialog.getByRole("button", { name: "Cancel" }).click();
       await expect(dialog).not.toBeVisible();
 

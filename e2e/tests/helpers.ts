@@ -190,6 +190,15 @@ export async function inConnectionMenu(page: Page, item: string | RegExp): Promi
   return count;
 }
 
+/**
+ * openDependency opens a thing in a list of what uses what, and waits until what is under it stands still: it slides
+ * out of a box that hides the rest, which a press on something still hidden scrolls, so the press lands beside it.
+ */
+export async function openDependency(item: Locator) {
+  await item.locator(".dep-name").first().click();
+  await expect(item.locator('[part~="children"]').first()).toHaveAttribute("style", /height: auto/);
+}
+
 /** statusLine is the line across the workspace's foot: the server and its version, who is signed in to what. */
 export function statusLine(page: Page) {
   return page.locator("footer.statusbar");

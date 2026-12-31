@@ -128,6 +128,8 @@ func (Driver) Traits() []engine.Traits {
 			mariadb.Support[i] = engine.Full(s.Capability, "for a login that may read it: its definer, or one that may read mysql.proc")
 		case dbselectv1.Capability_CAPABILITY_ALTER_ROUTINES:
 			mariadb.Support[i] = engine.Full(s.Capability, "by CREATE OR REPLACE, which keeps its grants")
+		case dbselectv1.Capability_CAPABILITY_DEPENDENCIES:
+			mariadb.Support[i] = engine.Partial(s.Capability, "the server records foreign keys only; views, triggers, routines, and events are found by reading their source")
 		case dbselectv1.Capability_CAPABILITY_ALTER_SEQUENCES:
 			mariadb.Support[i] = engine.Full(s.Capability, "")
 		case dbselectv1.Capability_CAPABILITY_LOCK_WAITS:
@@ -183,6 +185,7 @@ var support = []engine.Support{
 	engine.Full(dbselectv1.Capability_CAPABILITY_ROUTINES, "for a login that may read it: its definer, or one with SHOW_ROUTINE"),
 	engine.Full(dbselectv1.Capability_CAPABILITY_RUN_ROUTINES, ""),
 	engine.Partial(dbselectv1.Capability_CAPABILITY_ALTER_ROUTINES, "the routine is dropped and made again, once a copy has shown the source is taken; its grants are put back where the login may read and give them"),
+	engine.Full(dbselectv1.Capability_CAPABILITY_DEPENDENCIES, "the server records foreign keys and what each view reads; a view's columns, triggers, routines, and events are read from their source"),
 }
 
 func (*DB) HoldsTransactions() {}

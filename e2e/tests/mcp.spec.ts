@@ -374,6 +374,7 @@ test("Claude Desktop's command reaches the app through the bridge, which stays u
     "list_charts",
     "list_connections",
     "list_dashboards",
+    "list_dependencies",
     "list_saved_queries",
     "list_tables",
     "query",

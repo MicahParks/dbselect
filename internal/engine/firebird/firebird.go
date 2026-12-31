@@ -146,6 +146,7 @@ var support = []engine.Support{
 	engine.TierTwo(dbselectv1.Capability_CAPABILITY_ROUTINES),
 	engine.TierTwo(dbselectv1.Capability_CAPABILITY_RUN_ROUTINES),
 	engine.TierTwo(dbselectv1.Capability_CAPABILITY_ALTER_ROUTINES),
+	engine.TierTwo(dbselectv1.Capability_CAPABILITY_DEPENDENCIES),
 }
 
 func (*DB) HoldsTransactions() {}

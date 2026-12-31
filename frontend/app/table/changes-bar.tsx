@@ -32,6 +32,7 @@ export function ChangesBar({
   lost,
   language = "SQL",
   plan,
+  chips,
   impact,
   several = false,
   action,
@@ -50,9 +51,11 @@ export function ChangesBar({
   language?: string;
   /** plan asks the server for the statements, since the dialect is its own. key is what they depend on. */
   plan: { key: unknown; statements: (signal: AbortSignal) => Promise<string[]> };
+  /** chips are what else the strip says of the changes, after what they are. */
+  chips?: ReactNode;
   /** impact is what the statements lock and rewrite, where they change a structure. The action waits to know it. */
   impact?: Impact;
-  /** several is changes to many tables, new ones among them, whose statements impact does not have. */
+  /** several is changes whose statements impact does not have: many tables', new ones among them, or views made again. */
   several?: boolean;
   action: {
     label: string;
@@ -62,9 +65,10 @@ export function ChangesBar({
     blocked?: string;
     /**
      * warns is asked first where the action drops something or blocks a table: a confirmation's title and what it
-     * says. see shuts the dialog and shows the statements, where there is one to shut.
+     * says. see shuts the dialog and shows the statements, where there is one to shut. A quiet one is not asked, and
+     * is there for a question that is open as what it asks about turns out to be nothing.
      */
-    warns?: { title: string; body: (see?: () => void) => ReactNode };
+    warns?: { title: string; body: (see?: () => void) => ReactNode; quiet?: boolean };
     /** asks is an action that asks for itself, on any connection, so the bar does not ask before it. */
     asks?: boolean;
     run: () => void;
@@ -100,10 +104,10 @@ export function ChangesBar({
         confirmLabel: action.label,
         lead: "This will run:",
         statements: plan.statements,
-        warning: warns?.body(),
+        warning: warns?.quiet ? undefined : warns?.body(),
         run,
       });
-    } else if (warns) {
+    } else if (warns && !warns.quiet) {
       setWarning(true);
     } else {
       run();
@@ -159,6 +163,7 @@ export function ChangesBar({
             onToggle={() => setSqlOpen((open) => !open)}
           />
         )}
+        {chips}
         <wa-button
           size="s"
           appearance="plain"

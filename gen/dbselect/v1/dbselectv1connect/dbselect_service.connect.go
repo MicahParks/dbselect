@@ -111,6 +111,12 @@ const (
 	// DbSelectServiceApplySchemaChangesProcedure is the procedure name of the DbSelectService's
 	// ApplySchemaChanges RPC.
 	DbSelectServiceApplySchemaChangesProcedure = "/dbselect.v1.DbSelectService/ApplySchemaChanges"
+	// DbSelectServiceListDependenciesProcedure is the procedure name of the DbSelectService's
+	// ListDependencies RPC.
+	DbSelectServiceListDependenciesProcedure = "/dbselect.v1.DbSelectService/ListDependencies"
+	// DbSelectServiceAssessDependentsProcedure is the procedure name of the DbSelectService's
+	// AssessDependents RPC.
+	DbSelectServiceAssessDependentsProcedure = "/dbselect.v1.DbSelectService/AssessDependents"
 	// DbSelectServiceSaveSchemaSnapshotProcedure is the procedure name of the DbSelectService's
 	// SaveSchemaSnapshot RPC.
 	DbSelectServiceSaveSchemaSnapshotProcedure = "/dbselect.v1.DbSelectService/SaveSchemaSnapshot"
@@ -478,6 +484,20 @@ var (
 			StreamType: connect.StreamTypeUnary,
 			Schema:     v1.File_dbselect_v1_dbselect_service_proto.Services().ByName("DbSelectService").Methods().ByName("ApplySchemaChanges"),
 			Procedure:  DbSelectServiceApplySchemaChangesProcedure,
+		}
+	})
+	dbSelectServiceListDependenciesSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_dbselect_v1_dbselect_service_proto.Services().ByName("DbSelectService").Methods().ByName("ListDependencies"),
+			Procedure:  DbSelectServiceListDependenciesProcedure,
+		}
+	})
+	dbSelectServiceAssessDependentsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_dbselect_v1_dbselect_service_proto.Services().ByName("DbSelectService").Methods().ByName("AssessDependents"),
+			Procedure:  DbSelectServiceAssessDependentsProcedure,
 		}
 	})
 	dbSelectServiceSaveSchemaSnapshotSpec = sync.OnceValue(func() connect.Spec {
@@ -860,6 +880,12 @@ type DbSelectServiceClient interface {
 	CompareSchemas(context.Context, *v1.CompareSchemasRequest) (*v1.CompareSchemasResponse, error)
 	// ApplySchemaChanges runs the changes on the target in dependency order, in one transaction where DDL rolls back.
 	ApplySchemaChanges(context.Context, *v1.ApplySchemaChangesRequest) (*v1.ApplySchemaChangesResponse, error)
+	// ListDependencies lists what uses one object, or what it uses, one step away: an object listed is asked of again
+	// to go on from it.
+	ListDependencies(context.Context, *v1.ListDependenciesRequest) (*v1.ListDependenciesResponse, error)
+	// AssessDependents says what uses each thing the changes drop or give another type, and what becomes of it. It
+	// changes nothing (AIP-136).
+	AssessDependents(context.Context, *v1.AssessDependentsRequest) (*v1.AssessDependentsResponse, error)
 	// SaveSchemaSnapshot writes a schema's structure to a file on this machine, which a compare reads as a side
 	// (AIP-136).
 	SaveSchemaSnapshot(context.Context, *v1.SaveSchemaSnapshotRequest) (*v1.SaveSchemaSnapshotResponse, error)
@@ -1388,6 +1414,12 @@ type DbSelectServiceHandler interface {
 	CompareSchemas(context.Context, *v1.CompareSchemasRequest) (*v1.CompareSchemasResponse, error)
 	// ApplySchemaChanges runs the changes on the target in dependency order, in one transaction where DDL rolls back.
 	ApplySchemaChanges(context.Context, *v1.ApplySchemaChangesRequest) (*v1.ApplySchemaChangesResponse, error)
+	// ListDependencies lists what uses one object, or what it uses, one step away: an object listed is asked of again
+	// to go on from it.
+	ListDependencies(context.Context, *v1.ListDependenciesRequest) (*v1.ListDependenciesResponse, error)
+	// AssessDependents says what uses each thing the changes drop or give another type, and what becomes of it. It
+	// changes nothing (AIP-136).
+	AssessDependents(context.Context, *v1.AssessDependentsRequest) (*v1.AssessDependentsResponse, error)
 	// SaveSchemaSnapshot writes a schema's structure to a file on this machine, which a compare reads as a side
 	// (AIP-136).
 	SaveSchemaSnapshot(context.Context, *v1.SaveSchemaSnapshotRequest) (*v1.SaveSchemaSnapshotResponse, error)
@@ -1529,6 +1561,8 @@ func RegisterDbSelectServiceHandler(server *connect.Server, svc DbSelectServiceH
 		connect.Method{Spec: dbSelectServiceAlterRoutineSpec(), Handler: adapter.alterRoutine},
 		connect.Method{Spec: dbSelectServiceCompareSchemasSpec(), Handler: adapter.compareSchemas},
 		connect.Method{Spec: dbSelectServiceApplySchemaChangesSpec(), Handler: adapter.applySchemaChanges},
+		connect.Method{Spec: dbSelectServiceListDependenciesSpec(), Handler: adapter.listDependencies},
+		connect.Method{Spec: dbSelectServiceAssessDependentsSpec(), Handler: adapter.assessDependents},
 		connect.Method{Spec: dbSelectServiceSaveSchemaSnapshotSpec(), Handler: adapter.saveSchemaSnapshot},
 		connect.Method{Spec: dbSelectServiceAssessSchemaChangesSpec(), Handler: adapter.assessSchemaChanges},
 		connect.Method{Spec: dbSelectServiceListDataTablesSpec(), Handler: adapter.listDataTables},
@@ -1983,6 +2017,14 @@ func (UnimplementedDbSelectServiceHandler) ApplySchemaChanges(context.Context, *
 	return nil, connect.NewError(connect.CodeUnimplemented, "dbselect.v1.DbSelectService.ApplySchemaChanges is not implemented")
 }
 
+func (UnimplementedDbSelectServiceHandler) ListDependencies(context.Context, *v1.ListDependenciesRequest) (*v1.ListDependenciesResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "dbselect.v1.DbSelectService.ListDependencies is not implemented")
+}
+
+func (UnimplementedDbSelectServiceHandler) AssessDependents(context.Context, *v1.AssessDependentsRequest) (*v1.AssessDependentsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "dbselect.v1.DbSelectService.AssessDependents is not implemented")
+}
+
 func (UnimplementedDbSelectServiceHandler) SaveSchemaSnapshot(context.Context, *v1.SaveSchemaSnapshotRequest) (*v1.SaveSchemaSnapshotResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "dbselect.v1.DbSelectService.SaveSchemaSnapshot is not implemented")
 }
@@ -2426,6 +2468,22 @@ func (c *dbSelectServiceClient) CompareSchemas(ctx context.Context, req *v1.Comp
 func (c *dbSelectServiceClient) ApplySchemaChanges(ctx context.Context, req *v1.ApplySchemaChangesRequest) (*v1.ApplySchemaChangesResponse, error) {
 	var res v1.ApplySchemaChangesResponse
 	if err := c.client.CallUnary(ctx, dbSelectServiceApplySchemaChangesSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *dbSelectServiceClient) ListDependencies(ctx context.Context, req *v1.ListDependenciesRequest) (*v1.ListDependenciesResponse, error) {
+	var res v1.ListDependenciesResponse
+	if err := c.client.CallUnary(ctx, dbSelectServiceListDependenciesSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *dbSelectServiceClient) AssessDependents(ctx context.Context, req *v1.AssessDependentsRequest) (*v1.AssessDependentsResponse, error) {
+	var res v1.AssessDependentsResponse
+	if err := c.client.CallUnary(ctx, dbSelectServiceAssessDependentsSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -3167,6 +3225,30 @@ func (h dbSelectServiceHandler) applySchemaChanges(ctx context.Context, _ connec
 		return err
 	}
 	res, err := h.svc.ApplySchemaChanges(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h dbSelectServiceHandler) listDependencies(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListDependenciesRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListDependencies(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h dbSelectServiceHandler) assessDependents(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.AssessDependentsRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.AssessDependents(ctx, &req)
 	if err != nil {
 		return err
 	}

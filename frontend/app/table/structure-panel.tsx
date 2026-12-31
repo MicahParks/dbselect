@@ -1,6 +1,7 @@
 import "@awesome.me/webawesome-pro/dist/components/button/button.js";
 import "@awesome.me/webawesome-pro/dist/components/copy-button/copy-button.js";
 import "@awesome.me/webawesome-pro/dist/components/skeleton/skeleton.js";
+import { faArrowsLeftRight } from "@fortawesome/sharp-solid-svg-icons/faArrowsLeftRight";
 import { faBolt } from "@fortawesome/sharp-solid-svg-icons/faBolt";
 import { faComment } from "@fortawesome/sharp-solid-svg-icons/faComment";
 import { faFileCode } from "@fortawesome/sharp-solid-svg-icons/faFileCode";
@@ -13,13 +14,16 @@ import { faTrash } from "@fortawesome/sharp-solid-svg-icons/faTrash";
 import type { IconDefinition } from "@fortawesome/fontawesome-svg-core";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useIsMutating, useQuery, type UseQueryResult } from "@tanstack/react-query";
-import { type ReactNode, useId, useRef, useState } from "react";
+import { type ReactNode, useId, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 
 import { ErrorCallout } from "~/components/error-callout";
-import { type Command, useCommands } from "~/components/palette";
+import { afterPalette, type Command, useCommands } from "~/components/palette";
 import { notify } from "~/components/toast";
 import { Toolbar, type Tool, type ToolbarItem } from "~/components/toolbar";
+import { dependencyParts, DependencySections } from "~/dependencies/dependency-sections";
+import { rowChips, useTableDependents } from "~/dependencies/table-changes";
+import { useShown } from "~/dependencies/touched-block";
 import { ConstraintKind, RelationKind, type RelationDetails } from "~/gen/dbselect/v1/catalog_pb";
 import { Capability, Engine } from "~/gen/dbselect/v1/connection_pb";
 import type { GetRelationDefinitionResponse } from "~/gen/dbselect/v1/dbselect_service_pb";
@@ -36,9 +40,10 @@ import { IndexDialog, KeyDialog, onlyChecks } from "./key-dialog";
 import { tableId, useChanges } from "./store";
 import { SqlDrawer, type SqlTarget } from "./sql-drawer";
 import { SqlText } from "./sql-text";
-import { columnNames, storedColumn, type StoredColumn } from "./structure";
+import { columnNames, storedColumn, type StoredColumn, tableChanges } from "./structure";
 import { applyKey, StructureBar } from "./structure-bar";
 import { type Part, StructureJump, useCurrentPart } from "./structure-jump";
+import { Section } from "./structure-section";
 import {
   columnListing,
   indexListing,
@@ -89,6 +94,11 @@ export function StructurePanel({
   const [dropping, setDropping] = useState(false);
   const [commenting, setCommenting] = useState(false);
   const [sql, setSql] = useState<SqlTarget | null>(null);
+  const [usedColumn, setUsedColumn] = useState("");
+  const depends = can(connection, Capability.DEPENDENCIES);
+  const planned = useMemo(() => tableChanges(changes), [changes]);
+  const touched = useTableDependents(schema, name, planned);
+  const uses = useShown(touched.asked);
   const catalog = useQuery(catalogQuery(connection.id, false));
   const root = useRef<HTMLDivElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
@@ -177,8 +187,15 @@ export function StructurePanel({
       structure.addTrigger(table, text),
     );
 
-  const listed: Listed = { relation, changes, structure, table, narrow, medium };
-  const columnList = columnListing(listed, comments, editable, setColumn);
+  const chips = rowChips(touched, uses);
+  const listed: Listed = { relation, changes, structure, table, narrow, medium, chips };
+  const columnList = columnListing(
+    listed,
+    comments,
+    editable,
+    setColumn,
+    depends ? showUsedBy : undefined,
+  );
   const keyList = keyListing(listed, (kind) => editable && canAlterConstraint(connection, kind));
   const indexList = indexListing(listed, editable);
   const triggerList = triggerListing(listed, triggersEditable, toggles, editTrigger);
@@ -256,6 +273,7 @@ export function StructurePanel({
           },
         ]
       : []),
+    ...(depends ? dependencyParts : []),
     ...(relation.partitions.length > 0
       ? [{ id: "partitions", label: "Partitions", count: partitionCount, pending: false }]
       : []),
@@ -263,10 +281,14 @@ export function StructurePanel({
   ];
   const [current, show] = useCurrentPart(scroller, parts.map((p) => p.id).join(" "));
   const headId = (part: string) => `${uid}${part}`;
-  const jump = (part: string) => {
+  function jump(part: string) {
     show(part);
     document.getElementById(headId(part))?.focus({ preventScroll: true });
-  };
+  }
+  function showUsedBy(of: string) {
+    setUsedColumn(of);
+    jump("used-by");
+  }
 
   const reveal = () => {
     if (root.current?.offsetParent !== null) {
@@ -295,7 +317,26 @@ export function StructurePanel({
         run();
       },
     });
+    const goTo = (part: string) => () => afterPalette(() => jump(part));
     return [
+      ...(depends
+        ? [
+            offer(
+              "used-by",
+              `What uses ${name}`,
+              faArrowsLeftRight,
+              "dependencies dependents references",
+              goTo("used-by"),
+            ),
+            offer(
+              "uses",
+              `What ${name} uses`,
+              faArrowsLeftRight,
+              "dependencies depends references",
+              goTo("uses"),
+            ),
+          ]
+        : []),
       ...(editable
         ? [offer("add-column", "Add column", faPlus, "field", () => setColumn({ kind: "new" }))]
         : []),
@@ -567,6 +608,14 @@ export function StructurePanel({
             )}
           </Section>
         )}
+        {depends && (
+          <DependencySections
+            relation={relation}
+            headId={headId}
+            column={usedColumn}
+            onColumn={setUsedColumn}
+          />
+        )}
         {relation.partitions.length > 0 && (
           <Section
             part="partitions"
@@ -600,7 +649,7 @@ export function StructurePanel({
           )}
         </Definition>
       </div>
-      <StructureBar schema={schema} name={name} changes={changes} />
+      <StructureBar schema={schema} name={name} changes={changes} touched={touched} uses={uses} />
       <ColumnDrawer
         target={column}
         table={on}
@@ -668,39 +717,6 @@ export function StructurePanel({
         }}
       />
     </div>
-  );
-}
-
-/**
- * Section is one part of a structure under its head: the eyebrow that names it, which a jump focuses, with how
- * many it lists, then what head puts beside it.
- */
-function Section({
-  part,
-  headId,
-  title,
-  count,
-  head,
-  children,
-}: {
-  part: string;
-  headId: string;
-  title: string;
-  count?: string;
-  head?: ReactNode;
-  children?: ReactNode;
-}) {
-  return (
-    <section className="structure-section" data-part={part} aria-labelledby={headId}>
-      <div className="section-head">
-        <h2 id={headId} className="eyebrow" tabIndex={-1}>
-          {title}
-          {count !== undefined && <span className="section-count">{count}</span>}
-        </h2>
-        {head}
-      </div>
-      {children}
-    </section>
   );
 }
 

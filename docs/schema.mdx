@@ -12,7 +12,58 @@ A bar at the top jumps to each section, counts what it holds, and marks a sectio
 - **Indexes**: each index with its columns and its size.
 - **Triggers**: each trigger, whether it's enabled, and its definition.
 - **Partitions**: a partitioned table's partitions, the largest first, each with its rows and size if the database reports them.
+- **Used by** and **Uses**: [what uses the table](#see-what-uses-a-table), and what it uses.
 - **Definition**: a `CREATE` statement for the table, with **Copy**.
+
+## See what uses a table
+
+**Used by**, on a table's or a view's **Structure** tab, lists what would notice if you changed it. **Uses** lists what it depends on itself.
+
+Both cover views, foreign keys, triggers, routines, indexes, checks, and generated columns, in every schema of the database. Open a row to read its source, and to see what uses that thing in turn. To list only what uses one column, pick it at **For**.
+
+Each row says how dbSelect knows:
+
+- **recorded**: the database keeps this itself.
+- **named in its source**: dbSelect found the name in the object's own text. That can be wrong or incomplete, so check it before you rely on it.
+
+A list is never proof that nothing else uses the table. It can't show SQL that a routine builds as it runs, other databases, or your application's code. If your login can't read some routines' source, the list says that it's short.
+
+### What each database records
+
+What a database doesn't record, dbSelect reads from the objects' source.
+
+| Database    | It records                                                                                         | By column                                                   |
+| ----------- | -------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| PostgreSQL® | Views, foreign keys, triggers, policies, defaults, and SQL functions with a `BEGIN ATOMIC` body    | Yes                                                         |
+| SQL Server  | Views, foreign keys, routines, triggers, checks, and computed columns                              | Yes                                                         |
+| Oracle®     | Views, foreign keys, routines, packages, triggers, and types                                       | Foreign keys only: the rest is found in the source          |
+| MySQL       | Foreign keys, and the tables and functions a view uses                                             | Foreign keys only: a view's columns are found in its source |
+| MariaDB®    | Foreign keys                                                                                       | Foreign keys only                                           |
+| SQLite      | Foreign keys, and what a view or a trigger reads, which SQLite reports as dbSelect has it compiled | Yes                                                         |
+
+### What a change would break
+
+When you drop or retype something that is used, the pending bar shows **used by**, with a count. Choose it to see what the change does to each thing:
+
+- **Stops it**: the database refuses the change while these exist.
+- **Goes with it**: these are dropped too.
+- **Left broken**: these stay, and fail the next time they're used. **Apply** asks first.
+- **To check**: these stay, and name what changes in their source. Look at them yourself.
+
+The **Drop table** dialog shows the same list before you type the table's name.
+
+### Retype a column a view uses
+
+PostgreSQL refuses a new type for a column that a view uses. dbSelect can drop those views, change the column, and make them again.
+
+1. Change the column's type, and choose **used by** on the pending bar.
+2. Read the views listed there. They include the views built on those views.
+3. Turn on **Drop and remake these views**, and choose **SQL** to read every statement.
+4. Choose **Apply**.
+
+Each view keeps its query, owner, grants, comments, options, column defaults, rules, and triggers. It all runs in one transaction. If one view can't be made again as it was, nothing changes.
+
+Some views stay for you to drop and make by hand, and the list gives the reason. A materialized view would read all its rows again. A function that returns a view's rows would have to be dropped too.
 
 ## Change a table's structure
 

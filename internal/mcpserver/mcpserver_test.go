@@ -178,7 +178,7 @@ func TestTools(t *testing.T) {
 		"list_connections": true, "list_tables": true, "describe_table": true, "query": true, "list_charts": true,
 		"list_dashboards": true, "execute": false, "create_chart": false, "update_chart": false,
 		"create_dashboard": false, "update_dashboard": false, "list_saved_queries": true, "compare_schemas": true,
-		"dump_database": false, "schema_diagram": true,
+		"dump_database": false, "schema_diagram": true, "list_dependencies": true,
 	}
 	if len(res.Tools) != len(reads) {
 		t.Errorf("%d tools", len(res.Tools))

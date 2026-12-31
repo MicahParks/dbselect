@@ -68,6 +68,13 @@ export function paletteKey(): string {
     : "Ctrl K";
 }
 
+/** afterPalette runs once the palette has gone and given the focus back, for a command that moves the focus itself. */
+export function afterPalette(run: () => void) {
+  document
+    .querySelector(".palette")
+    ?.addEventListener("wa-after-hide", () => setTimeout(run), { once: true });
+}
+
 /**
  * Palette is the command palette, the root's: Ctrl+K, or Ctrl+P, from anywhere, or the search button of a
  * screen's top bar. It finds what the screen offers by name, so nothing has to be looked for in a menu.

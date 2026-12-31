@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 
 import { ErrorCallout } from "~/components/error-callout";
 import { Busy } from "~/components/feedback";
+import { ApplyUses, type CompareUses } from "~/dependencies/difference-uses";
 import type { SchemaDifference } from "~/gen/dbselect/v1/schema_compare_pb";
 import { blockedFact, type Judged } from "~/impact/impact";
 import { countOf } from "~/lib/text";
@@ -23,6 +24,7 @@ export function ApplyDialog({
   targetName,
   targetSchema,
   picked,
+  uses,
   loud,
   transactional,
   script,
@@ -34,6 +36,8 @@ export function ApplyDialog({
   targetSchema: string;
   /** picked are the ticked differences, every one that Apply sends. */
   picked: SchemaDifference[];
+  /** uses is what uses what the changes drop or retype: what is left broken, and the views made again. */
+  uses: CompareUses;
   /** loud are the changes that block a table as they run. */
   loud: Judged[];
   /** transactional is a target whose schema changes are applied whole or not at all. */
@@ -97,6 +101,7 @@ export function ApplyDialog({
             </>
           )}
           {runs}
+          <ApplyUses uses={uses} />
         </>
       }
       facts={[...risky.map(described), ...loud.map((j) => blockedFact(j, true))]}
