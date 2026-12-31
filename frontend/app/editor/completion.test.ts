@@ -5,6 +5,7 @@ import {
   type CompletionSource,
 } from "@codemirror/autocomplete";
 import { PostgreSQL, sql } from "@codemirror/lang-sql";
+import { ensureSyntaxTree } from "@codemirror/language";
 import { EditorState } from "@codemirror/state";
 import { describe, expect, it } from "vitest";
 
@@ -68,13 +69,16 @@ describe("otherSchemas", () => {
   function complete(text: string, explicit = false, engine = Engine.POSTGRESQL) {
     const at = text.includes("|") ? text.indexOf("|") : text.length;
     const others = otherSchemas(schemas, "public", engine);
-    const state = EditorState.create({
+    const opened = EditorState.create({
       doc: text.replace("|", ""),
       extensions: [
         sql({ dialect: PostgreSQL, schema: completionSchema(schemas, "public") }),
         others ? PostgreSQL.language.data.of({ autocomplete: others }) : [],
       ],
     });
+    // A new state parses for 20 ms at most, which a busy machine can use up before the tree is whole.
+    ensureSyntaxTree(opened, opened.doc.length, Infinity);
+    const { state } = opened.update({});
     const context = new CompletionContext(state, at, explicit);
     const results = state
       .languageDataAt<CompletionSource>("autocomplete", at)
