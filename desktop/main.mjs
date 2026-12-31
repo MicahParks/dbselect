@@ -182,19 +182,34 @@ function keepCookies(setCookie) {
 // body is a response stream as the page reads it, pausing the pipe while the page is behind and cancelling the
 // request when the page gives up on it. Readable.toWeb's stream does not reach the page.
 function body(stream) {
+  // The stream still tells of data and of its end after the page gave up on the answer, and a closed controller throws at
+  // either, which nothing would catch.
+  let open = true;
+  const last = (tell) => (value) => {
+    if (open) tell(value);
+    open = false;
+  };
   return new ReadableStream({
     start(controller) {
       stream.on("data", (chunk) => {
+        if (!open) return;
         controller.enqueue(new Uint8Array(chunk));
         if (controller.desiredSize <= 0) stream.pause();
       });
-      stream.on("end", () => controller.close());
-      stream.on("error", (error) => controller.error(error));
+      stream.on(
+        "end",
+        last(() => controller.close()),
+      );
+      stream.on(
+        "error",
+        last((error) => controller.error(error)),
+      );
     },
     pull() {
       stream.resume();
     },
     cancel() {
+      open = false;
       stream.close(http2.constants.NGHTTP2_CANCEL);
     },
   });

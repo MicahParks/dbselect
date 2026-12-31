@@ -256,10 +256,11 @@ e2e-all *args: build
     dev/db.sh -a all
     cd e2e && DBSELECT_E2E_ENGINES=all {{test_env}} {{versions_env}} npx playwright test --project=charts --project=config --project=engines --project=chromium "$@"
 
-# Playwright on the Electron shell around bin/dbselect.
-e2e-desktop: build
+# Playwright on the Electron shell around bin/dbselect (`just e2e-desktop -g Dump`).
+[positional-arguments]
+e2e-desktop *args: build
     dev/db.sh
-    cd e2e && DBSELECT_E2E_ENGINES= {{test_env}} {{ if os() == "linux" { "xvfb-run -a" } else { "" } }} npx playwright test --project=desktop
+    cd e2e && DBSELECT_E2E_ENGINES= {{test_env}} {{ if os() == "linux" { "xvfb-run -a" } else { "" } }} npx playwright test --project=desktop "$@"
 
 # Start the databases, the backend (:7431, MCP on :7432), and Vite (:5179), logging under .dev/.
 dev: db dev-backend dev-frontend status

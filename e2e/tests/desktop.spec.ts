@@ -73,6 +73,11 @@ async function launch(config: string): Promise<void> {
     args: [...display, desktopDir],
     env,
   });
+  // Electron shows an error nothing caught in a box that freezes the window, and no other check would see it.
+  await shell.evaluate(() => {
+    const thrown = ((globalThis as Record<string, unknown>).thrown = [] as string[]);
+    process.on("uncaughtException", (error) => thrown.push(String(error.stack)));
+  });
 }
 
 test.beforeEach(async ({}, testInfo) => {
@@ -82,8 +87,15 @@ test.beforeEach(async ({}, testInfo) => {
 });
 
 test.afterEach(async () => {
+  // A test that quits the shell leaves nothing to ask.
+  const thrown = await uncaught().catch(() => []);
   await shell?.close();
+  expect(thrown).toEqual([]);
 });
+
+// uncaught is every error the shell's main process threw and nothing caught.
+const uncaught = () =>
+  shell.evaluate(() => (globalThis as Record<string, unknown>).thrown as string[]);
 
 // connectScreen is the shell's window once the connect screen, where it starts, has drawn.
 async function connectScreen(): Promise<Page> {
@@ -474,6 +486,23 @@ test("a query's rows stream to the window through the pipe", async () => {
   await expect(window.getByText("customer_004")).toHaveCount(0);
 });
 
+test("an answer the window gives up on partway leaves the shell with no error", async () => {
+  const window = await connectScreen();
+  const read = await window.evaluate(async () => {
+    const scripts = (await (await fetch("/")).text()).match(/\/assets\/[\w.-]+\.js/g) ?? [];
+    let bytes = 0;
+    for (const script of scripts) {
+      const answer = await fetch(script, { cache: "no-store" });
+      const reader = answer.body!.getReader();
+      bytes += (await reader.read()).value?.length ?? 0;
+      await reader.cancel();
+    }
+    return bytes;
+  });
+  expect(read).toBeGreaterThan(0);
+  await expect(savedCard(window, savedSQLiteName)).toBeVisible();
+});
+
 test("an export is saved to a file of the customer's choosing", async () => {
   const saved = join(dirname(desktopConfigPath), "exported.json");
   await saveDownloadsTo(saved);
@@ -577,6 +606,8 @@ test("the binary's one port serves MCP alone, with its token", async () => {
 // ownReports starts the shell again on a copy of the config file in the test's own directory, so the crashes it
 // leaves reach no other test, and answers the reports folder beside it.
 async function ownReports(testInfo: { outputPath: (name: string) => string }): Promise<string> {
+  // A shell closed while it starts can leave the next one on its profile with an empty window.
+  await connectScreen();
   await shell.close();
   const dir = testInfo.outputPath("own");
   mkdirSync(dir, { recursive: true });
