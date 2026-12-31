@@ -25,7 +25,8 @@ import {
 } from "~/gen/dbselect/v1/dependency_pb";
 import { kindWord, type Named, written } from "./model";
 
-const icons: Record<DependencyKind, IconDefinition> = {
+/** kindIcons are the kinds' icons, which always stand beside the kind's word. */
+export const kindIcons: Record<DependencyKind, IconDefinition> = {
   [DependencyKind.UNSPECIFIED]: faCube,
   [DependencyKind.TABLE]: faTable,
   [DependencyKind.VIEW]: faEye,
@@ -72,7 +73,7 @@ export function DependencyRow({
   return (
     <span className="dep-row">
       <span className="dep-kind">
-        <FontAwesomeIcon icon={icons[d.object.kind]} fixedWidth /> {kindWord(d.object)}
+        <FontAwesomeIcon icon={kindIcons[d.object.kind]} fixedWidth /> {kindWord(d.object)}
       </span>{" "}
       <span className="dep-name mono">
         {name}

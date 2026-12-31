@@ -160,7 +160,10 @@ export function touches({ change }: Change): boolean {
   switch (change?.case) {
     case "dropTable":
     case "dropView":
+    case "dropRoutine":
       return true;
+    case "replaceRoutine":
+      return Boolean(change.value.remake);
     case "alterTable":
       return (change.value.changes ?? []).some((part) => {
         switch (part.change?.case) {
@@ -306,6 +309,12 @@ export function changeHead(change: ChangeDependents): string {
       return `DROP VIEW ${name}`;
     case DependencyKind.MATERIALIZED_VIEW:
       return `DROP MATERIALIZED VIEW ${name}`;
+    case DependencyKind.FUNCTION:
+      return `DROP FUNCTION ${name}`;
+    case DependencyKind.PROCEDURE:
+      return `DROP PROCEDURE ${name}`;
+    case DependencyKind.PACKAGE:
+      return `DROP PACKAGE ${name}`;
   }
   return `DROP TABLE ${name}`;
 }

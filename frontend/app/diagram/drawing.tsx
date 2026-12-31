@@ -51,7 +51,7 @@ export interface Live {
 }
 
 /** curve is an edge's points as a smooth path through them: a B-spline that begins and ends on the boxes. */
-function curve(points: Point[]): string {
+export function curve(points: Point[]): string {
   const [first, ...rest] = points;
   const last = points.at(-1);
   if (!first || !last || points.length < 3) {
@@ -160,7 +160,7 @@ function keyText(layout: Layout, key: Key, from: string, to: string): string {
 }
 
 /** Marks are what a key's line begins and ends in, named by uid and ink. */
-function Marks({ uid, ink }: { uid: string; ink: string }) {
+export function Marks({ uid, ink }: { uid: string; ink: string }) {
   return (
     <>
       <marker
@@ -408,7 +408,7 @@ function TableBox({ node, live }: { node: Placed; live?: Live }) {
 }
 
 /** Glyph draws a Font Awesome icon's path inside the SVG, size units tall, its top left at x and y. */
-function Glyph({
+export function Glyph({
   icon,
   x,
   y,

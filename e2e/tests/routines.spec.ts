@@ -125,6 +125,39 @@ test("opens a function, runs it from its form, and saves a change of its signatu
   expect(remote).toEqual([]);
 });
 
+test("says what uses a function before it is dropped to be saved, and draws its graph", async ({
+  page,
+}) => {
+  await postgres(
+    "CREATE FUNCTION e2e_routines.label(n int) RETURNS text LANGUAGE sql AS $$ SELECT 'n' || n $$",
+    "CREATE FUNCTION e2e_routines.shout() RETURNS text LANGUAGE plpgsql AS $$ BEGIN RETURN upper(e2e_routines.label(1)); END $$",
+  );
+  await connect(page);
+  await openRoutine(page, "label", "n integer");
+  const editor = page.locator(".routine-pane .cm-content");
+  await typeOut(
+    page,
+    editor,
+    "CREATE OR REPLACE FUNCTION e2e_routines.label(n integer, m integer DEFAULT 0) RETURNS text LANGUAGE sql AS $$ SELECT 'n' || n + m $$",
+  );
+  await tool(page, "Save").click();
+  // PostgreSQL records nothing of a body written as text, and drops what it calls: the dialog names the caller.
+  await expect(dialog(page).getByRole("list", { name: "Left broken" })).toContainText("shout");
+  await expect(dialog(page).getByText(/^It is made again in the same save/)).toBeVisible();
+  await accessible(page, "a routine's save that leaves a caller to check", "wa-dialog[open]");
+  await dialog(page).getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog(page)).toHaveCount(0);
+
+  await tool(page, "More").click();
+  await page.getByRole("menuitem", { name: "Dependency graph" }).click();
+  await page.waitForURL(/\/uses\/\d+\/e2e_routines\/label\//);
+  const graph = page.getByRole("group", {
+    name: "What uses function e2e_routines.label(), and what it uses",
+  });
+  await expect(graph.locator('.dg-node[data-name="function e2e_routines.shout()"]')).toBeVisible();
+  await expect(graph.locator(".dg-named .dg-edge-label")).toHaveText("named");
+});
+
 test("shows a procedure's outputs and messages, and a function's rows", async ({ page }) => {
   await connect(page);
   await openRoutine(page, "write_it", "IN note text");

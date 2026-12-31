@@ -11,9 +11,12 @@ import { ErrorCallout } from "~/components/error-callout";
 import { refusal, stoppedBy } from "~/dependencies/model";
 import { TouchedBlock } from "~/dependencies/touched-block";
 import { useDependents } from "~/dependencies/use-dependents";
+import { Engine } from "~/gen/dbselect/v1/connection_pb";
+import { DependencyKind } from "~/gen/dbselect/v1/dependency_pb";
 import { client } from "~/lib/api";
 import { autofocus } from "~/lib/autofocus";
 import { own, typed } from "~/lib/events";
+import { useWorkspace } from "~/workspace/context";
 import { StageForm } from "./stage-form";
 import { changesLabel } from "./store";
 
@@ -164,6 +167,14 @@ export function DropDialog({
   const changes = useMemo(() => [{ change: { case: "dropTable" as const, value: name } }], [name]);
   const touched = useDependents(schema, changes, () => "drop", open);
   const stops = stoppedBy(touched.all);
+  // SQLite keeps no record of which rows a key holds: what a drop does to a key is told from the rows themselves.
+  const { connection } = useWorkspace();
+  const keyed = touched.all.some((t) =>
+    (t.change.level?.dependencies ?? []).some(
+      (d) => d.object?.kind === DependencyKind.FOREIGN_KEY && d.object.table !== name,
+    ),
+  );
+  const readsRows = connection.engine === Engine.SQLITE && (touched.reading || keyed);
   const matches = entered === name;
   return (
     <wa-dialog
@@ -191,6 +202,13 @@ export function DropDialog({
             ))}
             {pending > 0 && <li className="chip chip-warning">{changesLabel(pending)}</li>}
           </ul>
+        )}
+        {readsRows && (
+          <p className="stage-note">
+            To say what this drop does, dbSelect reads every table with a foreign key to{" "}
+            <span className="mono">{name}</span>, whole, for up to two seconds: SQLite decides by
+            their rows. A table too large for that is listed under To check.
+          </p>
         )}
         {touched.asked && <TouchedBlock touched={touched} subject={name} />}
         {drop.error && <ErrorCallout title="The table was not dropped" error={drop.error} />}

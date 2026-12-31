@@ -1,4 +1,4 @@
-import { createElement } from "react";
+import { createElement, type ReactElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 
@@ -100,36 +100,41 @@ function wordOf(text: SVGTextElement, paint: (computed: string) => Paint): Word 
   };
 }
 
+/** Drawn is what a picture is of: a tab's own drawing at 100%, without what answers the pointer, and its title. */
+export interface Drawn {
+  drawing: ReactElement;
+  width: number;
+  height: number;
+  title: string;
+  /** noun names it where it cannot be drawn: "diagram". */
+  noun: string;
+}
+
 /**
- * picture is the layout at 100% as an SVG that stands alone, with its texts as a canvas writes them. The tab's own
- * Drawing draws it in a hidden element of the backdrop's scheme, so every color and font read back is that scheme's.
- * On a copy, each is written as an attribute and the classes go; a key's marks take its line's color in place of
+ * picture is a drawing at 100% as an SVG that stands alone, with its texts as a canvas writes them. The tab's own
+ * drawing is drawn in a hidden element of the backdrop's scheme, so every color and font read back is that scheme's.
+ * On a copy, each is written as an attribute and the classes go; a line's marks take its color in place of
  * context-stroke, which not every viewer reads; and the scheme's surface is laid under it all, but for a
  * transparent backdrop.
  */
 function picture(
-  layout: Layout,
-  schema: string,
+  of: Drawn,
   backdrop: Backdrop,
 ): { svg: SVGSVGElement; words: Word[]; width: number; height: number } {
-  const width = Math.ceil(layout.width);
-  const height = Math.ceil(layout.height);
+  const width = Math.ceil(of.width);
+  const height = Math.ceil(of.height);
   const host = backdropHost(backdrop, width, height);
   const root = createRoot(host);
   try {
     flushSync(() =>
       root.render(
-        createElement(
-          "svg",
-          { viewBox: `0 0 ${width} ${height}`, width, height },
-          createElement(Drawing, { layout, uid: "er" }),
-        ),
+        createElement("svg", { viewBox: `0 0 ${width} ${height}`, width, height }, of.drawing),
       ),
     );
     const drawn = host.querySelector("svg");
     const text = drawn?.querySelector("text");
     if (!drawn || !text) {
-      throw new Error("The diagram could not be drawn for export.");
+      throw new Error(`The ${of.noun} could not be drawn for export.`);
     }
     const paint = painter();
     const type = getComputedStyle(text);
@@ -143,7 +148,9 @@ function picture(
     drawn.querySelectorAll("*").forEach((from, i) => {
       const copy = copies[i]!;
       copy.removeAttribute("class");
-      copy.removeAttribute("data-table");
+      for (const name of copy.getAttributeNames().filter((n) => n.startsWith("data-"))) {
+        copy.removeAttribute(name);
+      }
       const painted = from instanceof SVGGeometryElement || from instanceof SVGTextElement;
       if (painted && !from.closest("defs")) {
         inline(from, copy, paint, font);
@@ -164,7 +171,7 @@ function picture(
       svg.querySelector("defs")?.remove();
     }
     const title = document.createElementNS(SVG, "title");
-    title.textContent = `ER diagram of ${schema}`;
+    title.textContent = of.title;
     svg.prepend(title);
     if (backdrop !== "transparent") {
       host.style.backgroundColor = "var(--wa-color-surface-default)";
@@ -182,26 +189,42 @@ function picture(
   }
 }
 
-/** diagramSvg is the layout as an SVG file's text on the backdrop, its font named and not carried. */
+/** drawnSvg is a drawing as an SVG file's text on the backdrop, its font named and not carried. */
+export function drawnSvg(of: Drawn, backdrop: Backdrop): string {
+  return new XMLSerializer().serializeToString(picture(of, backdrop).svg);
+}
+
+function diagram(layout: Layout, schema: string): Drawn {
+  return {
+    drawing: createElement(Drawing, { layout, uid: "er" }),
+    width: layout.width,
+    height: layout.height,
+    title: `ER diagram of ${schema}`,
+    noun: "diagram",
+  };
+}
+
+/** diagramSvg is the layout as an SVG file's text on the backdrop. */
 export function diagramSvg(layout: Layout, schema: string, backdrop: Backdrop): string {
-  return new XMLSerializer().serializeToString(picture(layout, schema, backdrop).svg);
+  return drawnSvg(diagram(layout, schema), backdrop);
+}
+
+/** diagramPng is the layout as a PNG on the backdrop. */
+export function diagramPng(layout: Layout, schema: string, backdrop: Backdrop): Promise<Blob> {
+  return drawnPng(diagram(layout, schema), backdrop);
 }
 
 /**
- * diagramPng is the same picture as a PNG at SCALE: its shapes drawn as the SVG, and its texts, which nothing of
+ * drawnPng is the same picture as a PNG at SCALE: its shapes drawn as the SVG, and its texts, which nothing of
  * the drawing lies over, written on the canvas over them. An SVG drawn as an image reaches none of the page's
  * fonts, and one that carries its own is drawn before they have loaded, with no text at all; a canvas writes in
  * the page's, once the page says they are loaded.
  */
-export async function diagramPng(
-  layout: Layout,
-  schema: string,
-  backdrop: Backdrop,
-): Promise<Blob> {
-  if (layout.width * SCALE * layout.height * SCALE > AREA) {
-    throw new Error("The diagram is too large for a PNG. Download the SVG, which has no limit.");
+export async function drawnPng(of: Drawn, backdrop: Backdrop): Promise<Blob> {
+  if (of.width * SCALE * of.height * SCALE > AREA) {
+    throw new Error(`The ${of.noun} is too large for a PNG. Download the SVG, which has no limit.`);
   }
-  const { svg, words, width, height } = picture(layout, schema, backdrop);
+  const { svg, words, width, height } = picture(of, backdrop);
   for (const text of svg.querySelectorAll("text")) {
     text.remove();
   }

@@ -27,6 +27,7 @@ export default [
     route("jobs", "routes/jobs.tsx"),
     route("index-report", "routes/index-report.tsx"),
     route("er/:schema", "routes/diagram.tsx"),
+    route("uses/:kind/:schema/:name/:routineId?", "routes/dependencies.tsx"),
     route("compare", "routes/compare.tsx"),
     route("convert", "routes/convert.tsx"),
     route("test-data/:schema", "routes/test-data.tsx"),

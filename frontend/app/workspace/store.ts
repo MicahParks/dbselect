@@ -124,6 +124,20 @@ export interface DiagramTab {
   schema: string;
 }
 
+/** GraphOf is the object a dependency graph is of: its DependencyKind, and a routine's id beside its name. */
+export interface GraphOf {
+  objectKind: number;
+  schema: string;
+  name: string;
+  routineId: string;
+}
+
+/** DependenciesTab is the graph of what uses one object and what it uses, one an object. */
+export interface DependenciesTab extends GraphOf {
+  id: string;
+  kind: "dependencies";
+}
+
 /** CompareView is what a compare shows of its two schemas: how they are built, or the rows they hold. */
 export type CompareView = "structure" | "data";
 
@@ -199,6 +213,7 @@ export type Tab =
   | ChartTab
   | DashboardTab
   | DiagramTab
+  | DependenciesTab
   | CompareTab
   | ConvertTab
   | TestDataTab;
@@ -217,6 +232,10 @@ function tableTabId(schema: string, name: string): string {
 
 function diagramTabId(schema: string): string {
   return `er:${schema}`;
+}
+
+function dependenciesTabId(of: GraphOf): string {
+  return `uses:${of.objectKind}:${of.schema}.${of.name}:${of.routineId}`;
 }
 
 /** compareTabId names a compare's tab by its two schemas alone: its view and its table are what the tab shows. */
@@ -492,6 +511,11 @@ export class WorkspaceStore {
     return this.openOnce({ id: diagramTabId(schema), kind: "diagram", schema });
   }
 
+  openDependencies({ objectKind, schema, name, routineId }: GraphOf): DependenciesTab {
+    const of = { objectKind, schema, name, routineId };
+    return this.openOnce({ id: dependenciesTabId(of), kind: "dependencies", ...of });
+  }
+
   /** openOnce is the tab of tab's id and kind where one is open, else tab, opened at the strip's end. */
   private openOnce<T extends Tab>(tab: T): T {
     const existing = this.tab(tab.id);
@@ -740,6 +764,13 @@ function isTab(v: unknown): v is Tab {
       return true;
     case "diagram":
       return typeof (t as DiagramTab).schema === "string";
+    case "dependencies":
+      return (
+        typeof (t as DependenciesTab).objectKind === "number" &&
+        (["schema", "name", "routineId"] as const).every(
+          (key) => typeof (t as DependenciesTab)[key] === "string",
+        )
+      );
     case "compare":
       return (
         (["source", "sourceLabel", "sourceSchema", "targetSchema"] as const).every(
@@ -800,6 +831,8 @@ export function tabHref(connectionId: string, tab: Tab): string {
       return `/c/${connectionId}/index-report`;
     case "diagram":
       return diagramHref(connectionId, tab.schema);
+    case "dependencies":
+      return dependenciesHref(connectionId, tab);
     case "compare":
       return compareHref(connectionId, tab);
     case "convert":
@@ -843,6 +876,12 @@ export function routineHref(
 export function diagramHref(connectionId: string, schema: string, focus?: string): string {
   const href = `/c/${connectionId}/er/${encodeURIComponent(schema)}`;
   return focus === undefined ? href : `${href}?focus=${encodeURIComponent(focus)}`;
+}
+
+/** dependenciesHref is the graph of what uses an object and what it uses. */
+function dependenciesHref(connectionId: string, of: GraphOf): string {
+  const href = `/c/${connectionId}/uses/${of.objectKind}/${encodeURIComponent(of.schema)}/${encodeURIComponent(of.name)}`;
+  return of.routineId === "" ? href : `${href}/${encodeURIComponent(of.routineId)}`;
 }
 
 /** testDataHref is a schema's plan of made-up rows. */
@@ -984,6 +1023,8 @@ export function tabTitle(tab: Tab): string {
       return "Index report";
     case "diagram":
       return `${tab.schema} diagram`;
+    case "dependencies":
+      return `${tab.name} dependencies`;
     case "compare": {
       if (tab.file) {
         return `Compare ${fileName(tab.file.path)} → ${tab.targetSchema}`;

@@ -6,6 +6,7 @@ import "@awesome.me/webawesome-pro/dist/components/tooltip/tooltip.js";
 import { faCalendarClock } from "@fortawesome/sharp-solid-svg-icons/faCalendarClock";
 import { faChevronDown } from "@fortawesome/sharp-solid-svg-icons/faChevronDown";
 import { faCodeCompare } from "@fortawesome/sharp-solid-svg-icons/faCodeCompare";
+import { faChartNetwork } from "@fortawesome/sharp-solid-svg-icons/faChartNetwork";
 import { faDiagramProject } from "@fortawesome/sharp-solid-svg-icons/faDiagramProject";
 import { faFlaskVial } from "@fortawesome/sharp-solid-svg-icons/faFlaskVial";
 import { faFunction } from "@fortawesome/sharp-solid-svg-icons/faFunction";
@@ -54,6 +55,7 @@ const icons = {
   jobs: faCalendarClock,
   "index-report": faMagnifyingGlassChart,
   diagram: faDiagramProject,
+  dependencies: faChartNetwork,
   compare: faCodeCompare,
   convert: faRightLongToLine,
   "test-data": faFlaskVial,

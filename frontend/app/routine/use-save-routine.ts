@@ -1,9 +1,10 @@
 import { Code, ConnectError } from "@connectrpc/connect";
 import { useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { createElement, useState } from "react";
 import { useNavigate } from "react-router";
 
 import { notify } from "~/components/toast";
+import { RoutineUses } from "~/dependencies/routine-uses";
 import type { ErrorMark } from "~/editor/view";
 import type { AlterRoutineResponse } from "~/gen/dbselect/v1/dbselect_service_pb";
 import { type RoutineDetails, RoutinePart } from "~/gen/dbselect/v1/routine_pb";
@@ -117,7 +118,15 @@ export function useSaveRoutine(
         title: `Save ${name}`,
         confirmLabel: plan.drops ? "Drop and save" : "Save",
         lead: leadOf(plan),
-        warning: plan.warnings.length > 0 || plan.drops ? plan.warnings.join(" ") : undefined,
+        // A routine dropped to be made again is used by what the drop may be refused for, or leave broken.
+        warning: plan.drops
+          ? createElement(RoutineUses, {
+              schema: tab.schema,
+              id: tab.routineId,
+              name,
+              warnings: plan.warnings.join(" "),
+            })
+          : plan.warnings.join(" ") || undefined,
         statements: plan.statements,
         run: () => void apply({ text: draft.text, from: plan.replacedSource }, name),
       });

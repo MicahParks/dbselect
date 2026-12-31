@@ -2,6 +2,7 @@ import "@awesome.me/webawesome-pro/dist/components/button/button.js";
 import "@awesome.me/webawesome-pro/dist/components/copy-button/copy-button.js";
 import "@awesome.me/webawesome-pro/dist/components/skeleton/skeleton.js";
 import { faArrowsLeftRight } from "@fortawesome/sharp-solid-svg-icons/faArrowsLeftRight";
+import { faChartNetwork } from "@fortawesome/sharp-solid-svg-icons/faChartNetwork";
 import { faBolt } from "@fortawesome/sharp-solid-svg-icons/faBolt";
 import { faComment } from "@fortawesome/sharp-solid-svg-icons/faComment";
 import { faFileCode } from "@fortawesome/sharp-solid-svg-icons/faFileCode";
@@ -21,7 +22,7 @@ import { ErrorCallout } from "~/components/error-callout";
 import { afterPalette, type Command, useCommands } from "~/components/palette";
 import { notify } from "~/components/toast";
 import { Toolbar, type Tool, type ToolbarItem } from "~/components/toolbar";
-import { dependencyParts, DependencySections } from "~/dependencies/dependency-sections";
+import { dependencyParts, DependencySections, objectOf } from "~/dependencies/dependency-sections";
 import { rowChips, useTableDependents } from "~/dependencies/table-changes";
 import { useShown } from "~/dependencies/touched-block";
 import { dumpDefinitionQuery } from "~/dump/definition";
@@ -36,7 +37,7 @@ import { catalogQuery, invalidateCatalog, relationDefinitionQuery } from "~/lib/
 import { triggerTemplate } from "~/lib/syntax";
 import { countOf, formatBytes, formatCount } from "~/lib/text";
 import { useWorkspace } from "~/workspace/context";
-import { hrefAfter } from "~/workspace/store";
+import { hrefAfter, tabHref } from "~/workspace/store";
 import { ColumnDrawer, type ColumnTarget } from "./column-drawer";
 import { IndexDialog, KeyDialog, onlyChecks } from "./key-dialog";
 import { tableId, useChanges } from "./store";
@@ -316,6 +317,18 @@ export function StructurePanel({
     document.getElementById(tab ?? "")?.click();
   };
   const on = `${schema}.${name}`;
+  const openGraph = () =>
+    void navigate(
+      tabHref(
+        connection.id,
+        store.openDependencies({
+          objectKind: objectOf(relation).kind,
+          schema,
+          name,
+          routineId: "",
+        }),
+      ),
+    );
   useCommands((): Command[] => {
     const offer = (
       id: string,
@@ -352,6 +365,13 @@ export function StructurePanel({
               faArrowsLeftRight,
               "dependencies depends references",
               goTo("uses"),
+            ),
+            offer(
+              "graph",
+              `Dependency graph of ${name}`,
+              faChartNetwork,
+              "dependencies uses used by diagram draw",
+              openGraph,
             ),
           ]
         : []),
@@ -437,6 +457,18 @@ export function StructurePanel({
       slot: <StructureJump parts={parts} current={current} onJump={jump} />,
     },
     ...tools,
+    ...(depends
+      ? [
+          {
+            id: "graph",
+            label: "Dependency graph",
+            icon: faChartNetwork,
+            place: "more",
+            why: "What uses it and what it uses, drawn",
+            onSelect: openGraph,
+          } satisfies Tool,
+        ]
+      : []),
   ];
 
   const plain = (label: string, icon: IconDefinition, onClick: () => void) => (

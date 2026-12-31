@@ -8,6 +8,7 @@ import type WaSelect from "@awesome.me/webawesome-pro/dist/components/select/sel
 import type WaSplitPanel from "@awesome.me/webawesome-pro/dist/components/split-panel/split-panel.js";
 import { faArrowsRotate } from "@fortawesome/sharp-solid-svg-icons/faArrowsRotate";
 import { faBox } from "@fortawesome/sharp-solid-svg-icons/faBox";
+import { faChartNetwork } from "@fortawesome/sharp-solid-svg-icons/faChartNetwork";
 import { faClone } from "@fortawesome/sharp-solid-svg-icons/faClone";
 import { faCopy } from "@fortawesome/sharp-solid-svg-icons/faCopy";
 import { faFileCode } from "@fortawesome/sharp-solid-svg-icons/faFileCode";
@@ -37,8 +38,9 @@ import { canFormat } from "~/editor/format";
 import { SqlEditor, type SqlEditorHandle } from "~/editor/sql-editor";
 import { RoutineKind } from "~/gen/dbselect/v1/catalog_pb";
 import { Capability } from "~/gen/dbselect/v1/connection_pb";
+import { DependencyKind } from "~/gen/dbselect/v1/dependency_pb";
 import { type CompileError, type RoutineDetails, RoutinePart } from "~/gen/dbselect/v1/routine_pb";
-import { engineName, lacks } from "~/lib/engine";
+import { can, engineName, lacks } from "~/lib/engine";
 import { own } from "~/lib/events";
 import { useLasting } from "~/lib/lasting";
 import { useMedia } from "~/lib/media";
@@ -432,6 +434,31 @@ function RoutineView({
       disabled: !target,
       onSelect: openCall,
     },
+    graph: {
+      id: "graph",
+      label: "Dependency graph",
+      icon: faChartNetwork,
+      disabled: !can(connection, Capability.DEPENDENCIES),
+      why: can(connection, Capability.DEPENDENCIES)
+        ? "What uses it and what it uses, drawn"
+        : `${engineName(connection.engine)}: dbSelect reads no dependencies here.`,
+      onSelect: () =>
+        void navigate(
+          tabHref(
+            connection.id,
+            store.openDependencies({
+              objectKind: isPackage
+                ? DependencyKind.PACKAGE
+                : routine.kind === RoutineKind.PROCEDURE
+                  ? DependencyKind.PROCEDURE
+                  : DependencyKind.FUNCTION,
+              schema: tab.schema,
+              name: routine.name,
+              routineId: tab.routineId,
+            }),
+          ),
+        ),
+    },
   };
   useCommands((): Command[] =>
     Object.values(actions)
@@ -490,6 +517,7 @@ function RoutineView({
     { ...actions.discard, place: "more" },
     { ...actions.copy, place: "more" },
     { ...actions.open, place: "more" },
+    { ...actions.graph, place: "more" },
   ];
 
   const tabs = [

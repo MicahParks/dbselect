@@ -1,16 +1,22 @@
+import "@awesome.me/webawesome-pro/dist/components/button/button.js";
 import "@awesome.me/webawesome-pro/dist/components/option/option.js";
 import "@awesome.me/webawesome-pro/dist/components/select/select.js";
 import type WaSelect from "@awesome.me/webawesome-pro/dist/components/select/select.js";
 import "@awesome.me/webawesome-pro/dist/components/skeleton/skeleton.js";
-import { useQuery } from "@tanstack/react-query";
+import { faChartNetwork } from "@fortawesome/sharp-solid-svg-icons/faChartNetwork";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 import { type RefObject, useEffect, useMemo, useRef, useState } from "react";
+import { useNavigate } from "react-router";
 
 import { ErrorCallout } from "~/components/error-callout";
 import { type RelationDetails, RelationKind } from "~/gen/dbselect/v1/catalog_pb";
 import { DependencyDirection, DependencyKind } from "~/gen/dbselect/v1/dependency_pb";
+import type { ListDependenciesResponse } from "~/gen/dbselect/v1/dbselect_service_pb";
 import { formatCount } from "~/lib/text";
 import { Section } from "~/table/structure-section";
 import { useWorkspace } from "~/workspace/context";
+import { tabHref } from "~/workspace/store";
 import { DependencyTree } from "./dependency-tree";
 import type { Named } from "./model";
 import { NotSeen, ShortList } from "./unseen";
@@ -22,7 +28,8 @@ export const dependencyParts = [
   { id: "uses", label: "Uses", pending: false },
 ];
 
-function objectOf(relation: RelationDetails): Named {
+/** objectOf names a relation as the lists and the graph ask of it. */
+export function objectOf(relation: Pick<RelationDetails, "schema" | "name" | "kind">): Named {
   const { schema, name } = relation;
   const kind =
     relation.kind === RelationKind.VIEW
@@ -111,7 +118,8 @@ function DependencySection({
   /** onColumn picks the column the list is of, where it can be of one. */
   onColumn?: (column: string) => void;
 }) {
-  const { connection } = useWorkspace();
+  const { connection, store } = useWorkspace();
+  const navigate = useNavigate();
   const body = useRef<HTMLDivElement>(null);
   const seen = useSeen(body);
   const columns = relation.columns.map((c) => c.name);
@@ -154,49 +162,102 @@ function DependencySection({
               ))}
             </wa-select>
           )}
+          {onColumn && (
+            <wa-button
+              size="s"
+              appearance="outlined"
+              className={columns.length > 0 ? undefined : "dep-end"}
+              onClick={() =>
+                void navigate(
+                  tabHref(
+                    connection.id,
+                    store.openDependencies({
+                      objectKind: root.kind,
+                      schema: root.schema,
+                      name: root.name,
+                      routineId: "",
+                    }),
+                  ),
+                )
+              }
+            >
+              <span slot="start">
+                <FontAwesomeIcon icon={faChartNetwork} />
+              </span>
+              Graph
+              <span className="wa-visually-hidden">
+                {" "}
+                of what uses {relation.name}, and what it uses
+              </span>
+            </wa-button>
+          )}
         </>
       }
     >
       <div ref={body} className="dep-list">
-        {read.error ? (
-          <ErrorCallout
-            title={`${subject(of)} could not be read`}
-            error={read.error}
-            onRetry={() => void read.refetch()}
-            retrying={read.isFetching}
-          />
-        ) : level === undefined ? (
-          <div
-            className="dep-tree dep-reading"
-            role="status"
-            aria-label={`Reading ${lowered(subject(of))}`}
-          >
-            <wa-skeleton effect="sheen" style={{ width: "48%" }}></wa-skeleton>
-            <wa-skeleton effect="sheen" style={{ width: "62%" }}></wa-skeleton>
-            <wa-skeleton effect="sheen" style={{ width: "54%" }}></wa-skeleton>
-          </div>
-        ) : (
-          <>
-            <ShortList unread={level.unread} />
-            {level.records !== "" && <p className="stage-note">{level.records}</p>}
-            {found === 0 ? (
-              <p className="stage-note">None found.</p>
-            ) : (
-              <DependencyTree
-                // Another column's list is another tree: what was open in the last is not open in it.
-                key={column}
-                label={subject(of)}
-                dependencies={level.dependencies}
-                root={root}
-                column={column}
-                direction={direction}
-              />
-            )}
-            <NotSeen engine={[level.notSeen]} />
-          </>
-        )}
+        <LevelList
+          read={read}
+          subject={subject(of)}
+          root={root}
+          column={column}
+          direction={direction}
+        />
       </div>
     </Section>
+  );
+}
+
+/** LevelList is one list as far as it is read: what it holds, what it could not read, and what no list holds. */
+export function LevelList({
+  read,
+  subject,
+  root,
+  column,
+  direction,
+  unseen = true,
+}: {
+  read: UseQueryResult<ListDependenciesResponse>;
+  /** subject says what is listed, at the start of a sentence: "What uses orders". */
+  subject: string;
+  root: Named;
+  column: string;
+  direction: DependencyDirection;
+  /** unseen is false where the screen says once, elsewhere, what no list holds. */
+  unseen?: boolean;
+}) {
+  const level = read.data?.level;
+  return read.error ? (
+    <ErrorCallout
+      title={`${subject} could not be read`}
+      error={read.error}
+      onRetry={() => void read.refetch()}
+      retrying={read.isFetching}
+    />
+  ) : level === undefined ? (
+    <div className="dep-tree dep-reading" role="status" aria-label={`Reading ${lowered(subject)}`}>
+      <wa-skeleton effect="sheen" style={{ width: "48%" }}></wa-skeleton>
+      <wa-skeleton effect="sheen" style={{ width: "62%" }}></wa-skeleton>
+      <wa-skeleton effect="sheen" style={{ width: "54%" }}></wa-skeleton>
+    </div>
+  ) : (
+    <>
+      <ShortList unread={level.unread} />
+      {level.records !== "" && <p className="stage-note">{level.records}</p>}
+      {level.dependencies.length === 0 ? (
+        <p className="stage-note">None found.</p>
+      ) : (
+        <DependencyTree
+          // Another column's list is another tree: what was open in the last is not open in it.
+          key={column}
+          label={subject}
+          dependencies={level.dependencies}
+          root={root}
+          column={column}
+          direction={direction}
+        />
+      )}
+      {unseen && <NotSeen engine={[level.notSeen]} />}
+    </>
   );
 }
 

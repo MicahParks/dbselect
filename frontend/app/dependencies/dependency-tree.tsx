@@ -223,9 +223,29 @@ function Source({
 }
 
 /** useOpen opens an object's tab, or its table's, named where it is not the object's own. Not everything has one. */
-function useOpen(object: Named): { name: string; run: () => void } | undefined {
+export function useOpen(object: Named): Opener | undefined {
+  return useOpener()(object);
+}
+
+/** Opener opens a tab: name is whose, where it is not the object's own. */
+export interface Opener {
+  name: string;
+  run: () => void;
+}
+
+/** useOpener is useOpen for any object, asked for when it is known. */
+export function useOpener(): (object: Named) => Opener | undefined {
   const { connection, store } = useWorkspace();
   const navigate = useNavigate();
+  return (object) => openerOf(connection, store, navigate, object);
+}
+
+function openerOf(
+  connection: ReturnType<typeof useWorkspace>["connection"],
+  store: ReturnType<typeof useWorkspace>["store"],
+  navigate: ReturnType<typeof useNavigate>,
+  object: Named,
+): Opener | undefined {
   const { schema, name, table, id } = object;
   switch (object.kind) {
     case DependencyKind.TABLE:

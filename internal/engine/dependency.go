@@ -176,11 +176,31 @@ func DependencyKey(o *dbselectv1.DependencyObject) string {
 }
 
 // AssessDependents is what uses each thing the changes drop or give another type, in the order given. What another
-// of the changes drops or replaces is left out of every list, and so is a table the changes make.
+// of the changes drops or replaces is left out of every list, and so is a table the changes make. A routine that is
+// dropped to be made again is listed as one dropped, and stays in the others' lists.
 func AssessDependents(ctx context.Context, db DB, schema string, changes []*dbselectv1.SchemaChange) ([]*dbselectv1.ChangeDependents, error) {
 	remaker, _ := db.(ViewRemaker)
 	var out []*dbselectv1.ChangeDependents
 	gone := map[string]bool{}
+	// The routines are read once, and only where a change drops one: a change names it by its id alone.
+	var routines map[string]*dbselectv1.DependencyObject
+	routine := func(id string) (*dbselectv1.DependencyObject, error) {
+		reader, ok := db.(RoutineReader)
+		if !ok {
+			return nil, nil
+		}
+		if routines == nil {
+			all, err := reader.Routines(ctx, schema)
+			if err != nil {
+				return nil, err
+			}
+			routines = map[string]*dbselectv1.DependencyObject{}
+			for _, r := range all {
+				routines[r.GetId()] = RoutineObject(schema, r.GetName(), r.GetId(), r.GetKind())
+			}
+		}
+		return routines[id], nil
+	}
 	for i, c := range changes {
 		add := func(part int, object *dbselectv1.DependencyObject, column, dataType string) {
 			out = append(out, dbselectv1.ChangeDependents_builder{
@@ -197,6 +217,24 @@ func AssessDependents(ctx context.Context, db DB, schema string, changes []*dbse
 		case dbselectv1.SchemaChange_DropView_case:
 			gone[goneKey(of(dbselectv1.DependencyKind_DEPENDENCY_KIND_VIEW, "", c.GetDropView()))] = true
 			add(0, of(dbselectv1.DependencyKind_DEPENDENCY_KIND_VIEW, "", c.GetDropView()), "", "")
+		case dbselectv1.SchemaChange_DropRoutine_case, dbselectv1.SchemaChange_ReplaceRoutine_case:
+			id, remade := c.GetDropRoutine(), c.GetReplaceRoutine().GetRemake()
+			if remade {
+				id = c.GetReplaceRoutine().GetId()
+			} else if !c.HasDropRoutine() {
+				continue
+			}
+			object, err := routine(id)
+			if err != nil {
+				return nil, err
+			}
+			if object == nil {
+				continue
+			}
+			if !remade {
+				gone[goneKey(object)] = true
+			}
+			add(0, object, "", "")
 		case dbselectv1.SchemaChange_AlterTable_case:
 			table := c.GetAlterTable().GetName()
 			whole := of(dbselectv1.DependencyKind_DEPENDENCY_KIND_TABLE, "", table)
@@ -237,7 +275,7 @@ func AssessDependents(ctx context.Context, db DB, schema string, changes []*dbse
 		}
 		g.Go(func() error {
 			level, err := db.(DependencyReader).Dependencies(gctx, q)
-			if errors.Is(err, ErrRelationNotFound) || errors.Is(err, ErrUnsupported) {
+			if errors.Is(err, ErrRelationNotFound) || errors.Is(err, ErrRoutineNotFound) || errors.Is(err, ErrUnsupported) {
 				return nil
 			}
 			if err != nil {
@@ -271,7 +309,7 @@ func goneKey(o *dbselectv1.DependencyObject) string {
 	if o.GetKind() == dbselectv1.DependencyKind_DEPENDENCY_KIND_MATERIALIZED_VIEW {
 		return goneKey(dbselectv1.DependencyObject_builder{Kind: dbselectv1.DependencyKind_DEPENDENCY_KIND_VIEW.Enum(), Schema: proto.String(o.GetSchema()), Name: proto.String(o.GetName())}.Build())
 	}
-	return strings.Join([]string{o.GetKind().String(), o.GetSchema(), o.GetTable(), o.GetName()}, "\x00")
+	return strings.Join([]string{o.GetKind().String(), o.GetSchema(), o.GetTable(), o.GetName(), o.GetId()}, "\x00")
 }
 
 func constraintDependency(kind dbselectv1.ConstraintKind) dbselectv1.DependencyKind {

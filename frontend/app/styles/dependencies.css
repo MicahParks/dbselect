@@ -264,6 +264,331 @@
   background-color: var(--wa-color-surface-raised);
 }
 
+/* The way from a list to its graph, at the head's end where no column is picked there. */
+.dep-end {
+  margin-inline-start: auto;
+}
+
+/*
+ * The graph: each thing a box, to the left of what it uses. A line is never told by its color: one through a part
+ * of a table begins in a dot, one only read in a source is dashed and says so, and each box says its kind in a word.
+ */
+.dg-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.dg-of {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dg-node,
+.dg-more,
+.dg-handle {
+  cursor: pointer;
+  outline: none;
+}
+
+.dg-title {
+  outline: none;
+}
+
+.dg-box {
+  fill: var(--wa-color-surface-default);
+  stroke: var(--wa-color-surface-border);
+  stroke-width: 2;
+  transition: fill var(--wa-transition-fast);
+}
+
+.dg-kind,
+.dg-own,
+.dg-edge-label text,
+.dg-more text {
+  fill: var(--wa-color-text-quiet);
+  font-family: var(--wa-font-family-code);
+  font-size: 10px;
+}
+
+.dg-kind {
+  letter-spacing: 0.04em;
+}
+
+.dg-kind-icon {
+  fill: var(--wa-color-text-quiet);
+}
+
+.dg-name {
+  fill: var(--wa-color-text-normal);
+  font-family: var(--wa-font-family-code);
+  font-size: 12px;
+  font-weight: var(--wa-font-weight-bold);
+}
+
+/* The object the graph is of: the one block. */
+.dg-root .dg-box {
+  fill: var(--db-color-block);
+}
+
+.dg-root :is(.dg-kind, .dg-own, .dg-name, .dg-kind-icon) {
+  fill: var(--db-color-on-block);
+}
+
+.dg-node:hover .dg-box,
+.dg-lit .dg-box {
+  fill: var(--wa-color-brand-fill-quiet);
+}
+
+.dg-node:hover :is(.dg-kind, .dg-own, .dg-name, .dg-kind-icon),
+.dg-lit :is(.dg-kind, .dg-own, .dg-name, .dg-kind-icon) {
+  fill: var(--wa-color-brand-on-quiet);
+}
+
+/* The box whose lists are shown: a frame twice as heavy, in the brand. */
+.dg-selected .dg-box {
+  stroke: var(--wa-color-brand-fill-loud);
+  stroke-width: 4;
+}
+
+.dg-node:has(.dg-title:focus-visible) .dg-box,
+.dg-more:focus-visible rect {
+  stroke: var(--wa-color-focus);
+  stroke-width: 4;
+}
+
+/* A list the login could not read whole. */
+.dg-short rect {
+  fill: var(--wa-color-warning-fill-loud);
+  stroke: var(--wa-color-surface-border);
+  stroke-width: 1.5;
+}
+
+.dg-short text {
+  fill: var(--wa-color-warning-on-loud);
+  font-family: var(--wa-font-family-code);
+  font-size: 11px;
+  font-weight: var(--wa-font-weight-bold);
+}
+
+.dg-edge-line {
+  fill: none;
+  stroke: var(--wa-color-text-quiet);
+  stroke-width: 1.5;
+  pointer-events: none;
+  transition: stroke var(--wa-transition-fast);
+}
+
+.dg-named .dg-edge-line {
+  stroke-dasharray: 6 4;
+}
+
+.dg-more-line {
+  stroke-dasharray: 2 4;
+}
+
+.dg-edge:hover .dg-edge-line,
+.dg-on .dg-edge-line {
+  stroke: var(--wa-color-brand-fill-loud);
+  stroke-width: 2.5;
+}
+
+.dg-edge-dot {
+  fill: var(--wa-color-text-quiet);
+  pointer-events: none;
+}
+
+.dg-edge:hover .dg-edge-dot,
+.dg-on .dg-edge-dot {
+  fill: var(--wa-color-brand-fill-loud);
+}
+
+.dg-edge-label rect {
+  fill: var(--wa-color-surface-lowered);
+}
+
+.dg-edge-label text {
+  fill: var(--wa-color-text-normal);
+}
+
+.dg-on .dg-edge-label text {
+  fill: var(--wa-color-brand-on-quiet);
+  font-weight: var(--wa-font-weight-bold);
+}
+
+/* Far out no label is read, and each would only cover its line. */
+[data-far="true"] .dg-edge-label {
+  display: none;
+}
+
+/* A side of a box: a press reads what uses it, on its left, or what it uses, on its right. */
+.dg-handle rect {
+  fill: var(--wa-color-surface-default);
+  stroke: var(--wa-color-surface-border);
+  stroke-width: 1.5;
+  transition: fill var(--wa-transition-fast);
+}
+
+.dg-handle text,
+.dg-legend-side {
+  fill: var(--wa-color-text-normal);
+  font-family: var(--wa-font-family-code);
+  font-size: 13px;
+  font-weight: var(--wa-font-weight-bold);
+}
+
+.dg-handle-reach {
+  fill: transparent;
+}
+
+.dg-handle-shut rect {
+  fill: var(--wa-color-brand-fill-loud);
+}
+
+.dg-handle-shut text {
+  fill: var(--wa-color-brand-on-loud);
+}
+
+.dg-handle-failed rect {
+  fill: var(--wa-color-danger-fill-loud);
+}
+
+.dg-handle-failed text {
+  fill: var(--wa-color-danger-on-loud);
+}
+
+.dg-handle[role="button"]:hover rect {
+  fill: var(--wa-color-brand-fill-normal);
+}
+
+.dg-handle[role="button"]:hover text {
+  fill: var(--wa-color-brand-on-normal);
+}
+
+.dg-handle[role="img"] {
+  cursor: default;
+}
+
+.dg-handle:focus-visible rect {
+  stroke: var(--wa-color-focus);
+  stroke-width: 3;
+}
+
+/* What a list holds and the graph does not draw yet. */
+.dg-more rect {
+  fill: var(--wa-color-surface-lowered);
+  stroke: var(--wa-color-text-quiet);
+  stroke-width: 1.5;
+  stroke-dasharray: 5 4;
+}
+
+.dg-more:hover rect {
+  fill: var(--wa-color-brand-fill-quiet);
+}
+
+.dg-more:hover text {
+  fill: var(--wa-color-brand-on-quiet);
+}
+
+.dg-more text {
+  font-weight: var(--wa-font-weight-bold);
+}
+
+.dg-sample {
+  flex: none;
+  overflow: visible;
+}
+
+.dg-sample-end {
+  fill: var(--wa-color-text-quiet);
+}
+
+.dg-legend-side {
+  display: inline-grid;
+  place-items: center;
+  width: 1rem;
+  height: 1rem;
+  background-color: var(--wa-color-brand-fill-loud);
+  color: var(--wa-color-brand-on-loud);
+  line-height: 1;
+}
+
+/* What no graph holds, said under it as it is under each list. */
+.dg-foot {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: var(--wa-space-2xs);
+  max-height: 40%;
+  overflow: auto;
+  padding: var(--wa-space-2xs) var(--wa-space-s);
+  border-block-start: var(--db-rule);
+  background-color: var(--wa-color-surface-lowered);
+  scrollbar-width: thin;
+}
+
+.dg-foot .form-note {
+  margin: 0;
+}
+
+/* The lists of the box selected, beside the graph. */
+.dg-lists-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-m);
+  padding: var(--wa-space-s) var(--wa-space-m) var(--wa-space-m);
+}
+
+.er-panel-drawer .dg-lists-body {
+  padding: 0;
+}
+
+.dg-lists-head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-2xs);
+}
+
+.dg-lists-kind {
+  margin: 0;
+  color: var(--wa-color-text-quiet);
+  font-size: var(--wa-font-size-s);
+}
+
+.dg-lists-name {
+  margin: 0;
+  font-size: var(--wa-font-size-m);
+  overflow-wrap: anywhere;
+}
+
+.dg-lists-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--wa-space-2xs);
+}
+
+.dg-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-xs);
+  min-width: 0;
+}
+
+.dg-list .eyebrow {
+  margin: 0;
+}
+
+@media (pointer: coarse) {
+  .dg-handle-reach {
+    r: 22px;
+  }
+}
+
 /*
  * In a narrow pane a list's column is picked in a row of its own, a thing's name keeps the first line and how it is
  * known the next, and a level costs one step however deep it is: the way to it is written over it.

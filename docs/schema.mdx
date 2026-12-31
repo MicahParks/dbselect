@@ -28,6 +28,41 @@ Each row says how dbSelect knows:
 
 A list is never proof that nothing else uses the table. It can't show SQL that a routine builds as it runs, other databases, or your application's code. If your login can't read some routines' source, the list says that it's short.
 
+### Draw it as a graph
+
+**Graph**, at the head of **Used by**, draws both lists as one picture. So does **Dependency graph**, under **More** (⋯) on the **Structure** tab's bar and on a routine's tab.
+
+Each box is a table, a view, a routine, a trigger, or another object. A box uses what is on its right, and is used by what is on its left. The arrow of a line points at the thing used.
+
+The lines differ by shape, not only by color, and the legend under the graph names each:
+
+- A solid line is a use the database **recorded**.
+- A line with a dot near its start goes through a part of a table, and says which: a foreign key, a check, or an index.
+- A dashed line marked **named** is a use dbSelect found in a source. Check it before you rely on it.
+
+The graph opens with what uses the object and what it uses, one step each way. To go further:
+
+1. Choose the **+** on the left of a box to read what uses it, or the **+** on its right to read what it uses.
+2. Choose the **−** it becomes to hide them again. An **∅** there means dbSelect found none, which isn't proof that there are none.
+3. Choose a box to read its two lists as text beside the graph. **Lists** on the bar hides them.
+
+A list longer than 24 is drawn 24 at a time, and a dashed box such as **+9 more** draws the next ones. **Draw every list whole**, under **More**, draws them all. **Find** dims the boxes whose name doesn't match, and <Kbd>Enter</Kbd> there goes to each match in turn.
+
+Drag to move around, and scroll, pinch, or press <Kbd>+</Kbd> and <Kbd>-</Kbd> to zoom. **Fit**, or <Kbd>0</Kbd>, shows the whole graph. A large graph opens around its object at a size you can read.
+
+| Key                                                               | What it does                                         |
+| ----------------------------------------------------------------- | ---------------------------------------------------- |
+| <Kbd>Left</Kbd>, <Kbd>Right</Kbd>, <Kbd>Up</Kbd>, <Kbd>Down</Kbd> | Go to the nearest box that way.                      |
+| <Kbd>Shift</Kbd>+<Kbd>Left</Kbd>                                  | Reads what uses the box, or hides it.                |
+| <Kbd>Shift</Kbd>+<Kbd>Right</Kbd>                                 | Reads what the box uses, or hides it.                |
+| <Kbd>Enter</Kbd>                                                  | Chooses the box, so its lists show beside the graph. |
+| <Kbd>O</Kbd>                                                      | Opens the table, the view, or the routine.           |
+| <Kbd>Home</Kbd>                                                   | Goes back to the box the graph is of.                |
+
+A screen reader reads each box as its name, its kind, and what it uses and is used by. Under the graph, dbSelect says what it can't see, as the lists do: SQL a routine builds as it runs, other databases, and your application's code.
+
+**Export**, on the bar, saves the graph as a PNG or an SVG, or copies it as an image. Each asks for a background, and holds every box drawn however you've panned and zoomed.
+
 ### What each database records
 
 What a database doesn't record, dbSelect reads from the objects' source.
@@ -50,7 +85,9 @@ When you drop or retype something that is used, the pending bar shows **used by*
 - **Left broken**: these stay, and fail the next time they're used. **Apply** asks first.
 - **To check**: these stay, and name what changes in their source. Look at them yourself.
 
-The **Drop table** dialog shows the same list before you type the table's name.
+The **Drop table** dialog shows the same list before you type the table's name. On SQLite, the dialog first reads [every table with a foreign key to it](/docs/sqlite#drop-a-table).
+
+Saving a routine that must be dropped and made again shows the same list for the routine, before you choose **Drop and save**.
 
 ### Retype a column a view uses
 

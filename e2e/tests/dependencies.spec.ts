@@ -1,11 +1,14 @@
-import { randomBytes } from "node:crypto";
+import { rmSync } from "node:fs";
+import { DatabaseSync } from "node:sqlite";
 
 import { expect, type Locator, type Page, test } from "@playwright/test";
 
 import {
   checkedChanges,
+  chooseEngine,
   connect,
   connectionMenu,
+  connectOnce,
   expectAccessible,
   openDependency,
   openDialog,
@@ -18,38 +21,7 @@ import {
   toast,
   withSchemas,
 } from "./helpers";
-
-/**
- * withShop makes a schema of a test's own in the compose PostgreSQL, S in the statements given: orders, what the
- * database records using it, two views one over the other, and a routine that only its source says uses it.
- */
-async function withShop(more: string, body: (schema: string) => Promise<void>) {
-  const schema = `dep_${randomBytes(4).toString("hex")}`;
-  const statements = `
-    CREATE SCHEMA S;
-    CREATE TABLE S.orders (
-      id integer PRIMARY KEY,
-      placed_on date NOT NULL,
-      status text NOT NULL,
-      total numeric(10,2) NOT NULL CHECK (total >= 0),
-      memo text
-    );
-    CREATE INDEX orders_status ON S.orders (status);
-    CREATE TABLE S.invoices (id integer PRIMARY KEY, order_id integer NOT NULL REFERENCES S.orders (id));
-    CREATE VIEW S.order_totals AS
-      SELECT placed_on, sum(total) AS total FROM S.orders GROUP BY placed_on;
-    CREATE VIEW S.monthly_report AS
-      SELECT date_trunc('month', placed_on) AS month, sum(total) AS total FROM S.order_totals GROUP BY 1;
-    CREATE FUNCTION S.report_memos() RETURNS text LANGUAGE plpgsql AS $$
-      BEGIN RETURN (SELECT string_agg(memo, ', ') FROM S.orders); END $$;
-    ${more}`;
-  await postgres(statements.replaceAll(/\bS\b/g, schema));
-  try {
-    await body(schema);
-  } finally {
-    await postgres(`DROP SCHEMA IF EXISTS ${schema} CASCADE`);
-  }
-}
+import { withShop } from "./shop";
 
 /** structureOf opens a table's Structure tab. */
 async function structureOf(page: Page, schema: string, table: string) {
@@ -158,9 +130,11 @@ test("walks the list from the keyboard, and finds it from the palette", async ({
     const totals = item(used, new RegExp(`^view ${schema}\\.order_totals`));
     await expect(totals).toBeVisible();
 
-    // The field comes before the tree; in the tree Down moves, Right opens and reads, Left shuts.
+    // The field and the graph's button come before the tree; in the tree Down moves, Right opens and reads, Left shuts.
     await page.keyboard.press("Tab");
     await expect(used.getByRole("combobox", { name: "For" })).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(used.getByRole("button", { name: /^Graph of what uses orders/ })).toBeFocused();
     await page.keyboard.press("Tab");
     const first = used.getByRole("treeitem").first();
     await expect(first).toBeFocused();
@@ -288,6 +262,44 @@ test("says which views are left to be dropped by hand", async ({ page }) => {
   });
 });
 
+test("says on SQLite that a table's drop reads the tables with a key to it", async ({
+  page,
+}, testInfo) => {
+  const file = testInfo.outputPath("keyed.db");
+  rmSync(file, { force: true });
+  const db = new DatabaseSync(file);
+  db.exec(`
+    CREATE TABLE authors (id INTEGER PRIMARY KEY, name TEXT NOT NULL);
+    CREATE TABLE books (id INTEGER PRIMARY KEY, author_id INTEGER NOT NULL REFERENCES authors (id));
+    CREATE TABLE notes (id INTEGER PRIMARY KEY, body TEXT);
+    INSERT INTO authors VALUES (1, 'Ada');
+    INSERT INTO books VALUES (1, 1);`);
+  db.close();
+  await page.goto("/connect/new");
+  await chooseEngine(page, "SQLite");
+  await page.getByRole("textbox", { name: "Database file" }).fill(file);
+  await connectOnce(page);
+  const reads =
+    /dbSelect reads every table with a foreign key to authors, whole, for up to two seconds/;
+
+  await structureOf(page, "main", "authors");
+  await structureMenu(page);
+  await page.getByRole("menuitem", { name: "Drop table" }).click();
+  const drop = openDialog(page, "Drop main.authors");
+  await expect(drop.getByRole("list", { name: "Stops it" })).toContainText("books");
+  await expect(drop.getByText(reads)).toBeVisible();
+  await drop.getByRole("button", { name: "Cancel" }).click();
+  await expect(drop).toHaveCount(0);
+
+  // A table no key references has no rows of another to read, and its dialog does not say it reads any.
+  await structureOf(page, "main", "notes");
+  await structureMenu(page);
+  await page.getByRole("menuitem", { name: "Drop table" }).click();
+  const quiet = openDialog(page, "Drop main.notes");
+  await expect(quiet.getByRole("textbox")).toBeVisible();
+  await expect(quiet.getByText(/reads every table with a foreign key/)).toHaveCount(0);
+});
+
 test("counts on a compare's rows what uses what they drop, ticked or not", async ({ page }) => {
   const statements = `
     CREATE TABLE SRC.users (id integer PRIMARY KEY, email text NOT NULL);
@@ -297,7 +309,9 @@ test("counts on a compare's rows what uses what they drop, ticked or not", async
     CREATE TABLE TGT.old_audit (note text);
     CREATE VIEW TGT.audit_notes AS SELECT note FROM TGT.old_audit;
     CREATE FUNCTION TGT.code_of(integer) RETURNS text LANGUAGE plpgsql AS $$
-      BEGIN RETURN (SELECT code FROM TGT.users WHERE id = $1); END $$;`;
+      BEGIN RETURN (SELECT code FROM TGT.users WHERE id = $1); END $$;
+    CREATE FUNCTION TGT.label(integer) RETURNS text LANGUAGE sql AS 'SELECT ''n'' || $1';
+    CREATE VIEW TGT.labels AS SELECT TGT.label(id) AS label FROM TGT.users;`;
   await withSchemas(statements, async (source, target) => {
     await connect(page);
     await connectionMenu(page, "Compare schemas…");
@@ -305,10 +319,25 @@ test("counts on a compare's rows what uses what they drop, ticked or not", async
     await pick(page, "Target schema", target);
     await pick(page, "Source schema", source);
     const list = page.getByRole("list", { name: "Differences", exact: true });
+    // A function's drop counts the view that calls it, whose own drop is not ticked, and says the view stops it.
+    await page.getByRole("checkbox", { name: "Drop function label(integer)" }).press("Space");
+    const calls = list.getByRole("button", { name: "used by 1: label" });
+    await calls.click();
+    await expect(list.getByRole("list", { name: "Stops it" })).toContainText("labels");
+    await calls.click();
+    await page.getByRole("checkbox", { name: "Drop view labels" }).press("Space");
+    await expect(calls).toHaveCount(0);
+
+    // A column's drop leaves broken the function that reads it, unless the same apply drops the function too.
+    const code = page.getByRole("checkbox", { name: /^Drop column code of table users$/ });
+    await code.press("Space");
     const chip = list.getByRole("button", { name: "used by 1: users.code" });
     await expect(chip).toBeVisible();
     // A column nothing found uses has no chip.
     await expect(list.getByRole("button", { name: /^used by/ })).toHaveCount(1);
+    await page.getByRole("checkbox", { name: "Drop function code_of(integer)" }).press("Space");
+    await expect(chip).toHaveCount(0);
+    await page.getByRole("checkbox", { name: "Drop function code_of(integer)" }).press("Space");
     await chip.click();
     await expect(list.getByRole("heading", { name: "What this change touches" })).toBeFocused();
     await expect(list.getByRole("list", { name: "Left broken" })).toContainText("code_of");
@@ -319,7 +348,6 @@ test("counts on a compare's rows what uses what they drop, ticked or not", async
     await expect(list.getByRole("button", { name: "used by 1: old_audit" })).toBeVisible();
     await page.getByRole("checkbox", { name: "Drop view audit_notes" }).press("Space");
     await expect(list.getByRole("button", { name: /^used by/ })).toHaveCount(1);
-    await page.getByRole("checkbox", { name: /^Drop column code of table users$/ }).press("Space");
     await checkedChanges(page)
       .getByRole("button", { name: /^Apply/ })
       .click();

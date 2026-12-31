@@ -124,6 +124,12 @@ Foreign keys are switched off during a rebuild, so rows of other tables that ref
 
 If a row no longer finds the row it references, or a referenced key is gone, nothing changes. The error names the rows.
 
+### Drop a table
+
+SQLite deletes a table's rows before it drops the table, so the rows of other tables that reference them decide what the drop does. To tell you, the **Drop table** dialog reads every table with a foreign key to the table, whole, for up to two seconds.
+
+A key whose rows would refuse the drop is listed under **Stops it**. A table too large to read in that time is listed under **To check**. See [What a change would break](/docs/schema#what-a-change-would-break).
+
 SQLite keeps no name for a key, a foreign key, or a check. dbSelect shows each under the name its definition gives it. Without one, a key is listed under its index's name, and a foreign key or a check under PostgreSQL's name for it, such as `pets_owner_id_fkey`.
 
 A view's query is replaced by dropping the view and making it again, with its triggers, in the same transaction. A trigger is dropped and made again from its new statement. SQLite keeps no comments, disables no trigger, and has no sequences.

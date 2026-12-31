@@ -25,6 +25,15 @@ const (
 type recordedDB struct {
 	DB
 	dependents []*dbselectv1.DependencyObject
+	routines   []*dbselectv1.RoutineDetails
+}
+
+func (d *recordedDB) Routines(context.Context, string) ([]*dbselectv1.RoutineDetails, error) {
+	return d.routines, nil
+}
+
+func (d *recordedDB) Routine(context.Context, string, string) (*dbselectv1.RoutineDetails, error) {
+	return nil, ErrRoutineNotFound
 }
 
 func (d *recordedDB) Dependencies(_ context.Context, q DependencyQuery) (*dbselectv1.DependencyLevel, error) {
@@ -58,6 +67,16 @@ func TestAssessDependents(t *testing.T) {
 	view := func(name string) *dbselectv1.SchemaChange {
 		return dbselectv1.SchemaChange_builder{DropView: proto.String(name)}.Build()
 	}
+	routines := []*dbselectv1.RoutineDetails{
+		dbselectv1.RoutineDetails_builder{Id: proto.String("tally(integer)"), Name: proto.String("tally"), Kind: dbselectv1.RoutineKind_ROUTINE_KIND_FUNCTION.Enum()}.Build(),
+	}
+	routine := func(id string) *dbselectv1.SchemaChange {
+		return dbselectv1.SchemaChange_builder{DropRoutine: proto.String(id)}.Build()
+	}
+	replaced := func(remake bool) *dbselectv1.SchemaChange {
+		return dbselectv1.SchemaChange_builder{ReplaceRoutine: dbselectv1.RoutineChange_builder{Id: proto.String("tally(integer)"), Remake: proto.Bool(remake)}.Build()}.Build()
+	}
+	everything := "app.totals other.totals app.kept orders_pkey lines_fk orders_idx"
 	tests := map[string]struct {
 		changes []*dbselectv1.SchemaChange
 		want    []string
@@ -69,11 +88,14 @@ func TestAssessDependents(t *testing.T) {
 			[]string{"0/0 orders: app.totals other.totals app.kept orders_pkey orders_idx", "1/0 lines: app.totals other.totals app.kept lines_fk"}},
 		"a column dropped, and one given a type": {[]*dbselectv1.SchemaChange{altering("orders", column, retype)},
 			[]string{"0/0 orders.total: app.totals other.totals app.kept orders_pkey lines_fk orders_idx", "0/1 orders.total bigint: app.totals other.totals app.kept orders_pkey lines_fk orders_idx"}},
-		"nothing dropped or retyped": {[]*dbselectv1.SchemaChange{altering("orders", key)}, nil},
+		"nothing dropped or retyped":             {[]*dbselectv1.SchemaChange{altering("orders", key)}, nil},
+		"a dropped routine, by its id":           {[]*dbselectv1.SchemaChange{routine("tally(integer)")}, []string{"0/0 tally: " + everything}},
+		"a routine dropped to be made again":     {[]*dbselectv1.SchemaChange{replaced(true)}, []string{"0/0 tally: " + everything}},
+		"one replaced where it is, and one gone": {[]*dbselectv1.SchemaChange{replaced(false), routine("lost()")}, nil},
 	}
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {
-			out, err := AssessDependents(t.Context(), &recordedDB{dependents: dependents}, "app", tt.changes)
+			out, err := AssessDependents(t.Context(), &recordedDB{dependents: dependents, routines: routines}, "app", tt.changes)
 			if err != nil {
 				t.Fatal(err)
 			}

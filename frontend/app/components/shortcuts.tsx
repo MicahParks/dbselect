@@ -76,6 +76,20 @@ const GROUPS: { title: string; keys: [string[], string][] }[] = [
       [["Ctrl", "Shift", "Z"], "In Design, redo it"],
     ],
   },
+  {
+    title: "Dependency graph",
+    keys: [
+      [["Arrow keys"], "Go to the nearest box that way"],
+      [["Shift", "←"], "Read what uses the box, or hide it"],
+      [["Shift", "→"], "Read what the box uses, or hide it"],
+      [["Enter"], "Choose the box, to read its lists beside the graph"],
+      [["O"], "Open the table, the view, or the routine"],
+      [["Home"], "Go back to the box the graph is of"],
+      [["+"], "Zoom in"],
+      [["-"], "Zoom out"],
+      [["0"], "Fit to pane"],
+    ],
+  },
 ];
 
 /** ShortcutsDialog lists the keys the app answers to. On a Mac, Ctrl is Cmd. */
