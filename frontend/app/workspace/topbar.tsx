@@ -5,6 +5,7 @@ import "@awesome.me/webawesome-pro/dist/components/dropdown/dropdown.js";
 import "@awesome.me/webawesome-pro/dist/components/tooltip/tooltip.js";
 import { faArrowRightArrowLeft } from "@fortawesome/sharp-solid-svg-icons/faArrowRightArrowLeft";
 import { faArrowsRotate } from "@fortawesome/sharp-solid-svg-icons/faArrowsRotate";
+import { faCalendarClock } from "@fortawesome/sharp-solid-svg-icons/faCalendarClock";
 import { faCodeCompare } from "@fortawesome/sharp-solid-svg-icons/faCodeCompare";
 import { faDiagramProject } from "@fortawesome/sharp-solid-svg-icons/faDiagramProject";
 import { faFileArrowDown } from "@fortawesome/sharp-solid-svg-icons/faFileArrowDown";
@@ -157,8 +158,10 @@ export function TopBar({
   });
   const openDiagram = () => void navigate(tabHref(connection.id, store.openDiagram(diagramSchema)));
   const openActivity = () => void navigate(tabHref(connection.id, store.openActivity()));
+  const openJobs = () => void navigate(tabHref(connection.id, store.openJobs()));
   const diagrams = can(connection, Capability.ER_DIAGRAM);
   const activity = can(connection, Capability.ACTIVITY);
+  const jobs = can(connection, Capability.SERVER_JOBS);
   const openIndexReport = () => void navigate(tabHref(connection.id, store.openIndexReport()));
   const indexReports = can(connection, Capability.INDEX_REPORT);
   // A compare opens on this connection's schema as its target, its source still to pick.
@@ -236,6 +239,18 @@ export function TopBar({
             icon: faHeartPulse,
             keywords: "sessions processes running queries cancel terminate",
             run: openActivity,
+          },
+        ]
+      : []),
+    ...(jobs
+      ? [
+          {
+            id: "ws:jobs",
+            group: "This connection",
+            label: "Scheduled jobs",
+            icon: faCalendarClock,
+            keywords: "agent cron events scheduler dbms_scheduler pg_cron",
+            run: openJobs,
           },
         ]
       : []),
@@ -420,6 +435,8 @@ export function TopBar({
             openDiagram();
           } else if (value === "activity") {
             openActivity();
+          } else if (value === "jobs") {
+            openJobs();
           } else if (value === "index-report") {
             openIndexReport();
           } else if (value === "document") {
@@ -527,6 +544,12 @@ export function TopBar({
           <wa-dropdown-item value="activity">
             <FontAwesomeIcon slot="icon" icon={faHeartPulse} fixedWidth />
             Server activity
+          </wa-dropdown-item>
+        )}
+        {jobs && (
+          <wa-dropdown-item value="jobs">
+            <FontAwesomeIcon slot="icon" icon={faCalendarClock} fixedWidth />
+            Scheduled jobs
           </wa-dropdown-item>
         )}
         {indexReports && (

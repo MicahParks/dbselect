@@ -14,6 +14,7 @@ import "dbselect/v1/result.proto";
 import "dbselect/v1/routine.proto";
 import "dbselect/v1/schema_compare.proto";
 import "dbselect/v1/schema_document.proto";
+import "dbselect/v1/server_job.proto";
 import "dbselect/v1/table_change.proto";
 import "google/protobuf/duration.proto";
 import "google/protobuf/timestamp.proto";
@@ -142,6 +143,14 @@ service DbSelectService {
   rpc CloseConsole(CloseConsoleRequest) returns (CloseConsoleResponse);
   rpc ListActivity(ListActivityRequest) returns (ListActivityResponse);
   rpc CancelBackend(CancelBackendRequest) returns (CancelBackendResponse);
+  // ListServerJobs lists the jobs the server itself runs. The app schedules none, and makes, edits, and drops none.
+  rpc ListServerJobs(ListServerJobsRequest) returns (ListServerJobsResponse);
+  // ListServerJobRuns reads a job's history, the newest run first.
+  rpc ListServerJobRuns(ListServerJobRunsRequest) returns (ListServerJobRunsResponse);
+  // RunServerJob asks the server to run a job once, now, outside its schedule (AIP-136).
+  rpc RunServerJob(RunServerJobRequest) returns (RunServerJobResponse);
+  // SetServerJobEnabled turns a job on or off, and changes nothing else of it (AIP-136).
+  rpc SetServerJobEnabled(SetServerJobEnabledRequest) returns (SetServerJobEnabledResponse);
   // RunIndexReport reads the catalog and the statistics the database already keeps, streaming its steps (AIP-136). It
   // reads no table, runs no plan, and changes nothing. Closing the stream stops it.
   rpc RunIndexReport(RunIndexReportRequest) returns (stream RunIndexReportResponse);
@@ -1295,3 +1304,54 @@ message CancelBackendRequest {
 }
 
 message CancelBackendResponse {}
+
+message ListServerJobsRequest {
+  string connection_id = 1;
+}
+
+message ListServerJobsResponse {
+  JobScheduler scheduler = 1;
+  repeated ServerJob jobs = 2;
+  // read_time is the server's clock as the jobs were read, by which their times are today's or tomorrow's.
+  ServerTime read_time = 3;
+}
+
+message ListServerJobRunsRequest {
+  string connection_id = 1;
+  ServerJobKey job = 2;
+  // page_size is the most runs to read, 50 where it is zero.
+  uint32 page_size = 3;
+}
+
+message ListServerJobRunsResponse {
+  repeated ServerJobRun runs = 1;
+  // more says the server keeps older runs than these.
+  bool more = 2;
+  // note says what the history lacks, on a server that keeps part of it or none.
+  string note = 3;
+}
+
+message RunServerJobRequest {
+  string connection_id = 1;
+  ServerJobKey job = 2;
+  // writes_confirmed is the customer's yes, without which a connection that confirms writes refuses.
+  bool writes_confirmed = 3;
+}
+
+message RunServerJobResponse {
+  // message is what the server said, where it said anything.
+  string message = 1;
+}
+
+message SetServerJobEnabledRequest {
+  string connection_id = 1;
+  ServerJobKey job = 2;
+  bool enabled = 3;
+  // writes_confirmed is the customer's yes, without which a connection that confirms writes refuses.
+  bool writes_confirmed = 4;
+}
+
+message SetServerJobEnabledResponse {
+  // message is what the server said, where it said anything.
+  string message = 1;
+}

@@ -98,6 +98,10 @@ enum Capability {
   CAPABILITY_DATA_COMPARE = 32;
   // A schema's documentation as one HTML or Markdown file.
   CAPABILITY_SCHEMA_DOCUMENT = 33;
+  // The jobs the server itself runs, with their history, each enabled and disabled.
+  CAPABILITY_SERVER_JOBS = 40;
+  // Running one of the server's jobs now, outside its schedule.
+  CAPABILITY_RUN_SERVER_JOB = 41;
   // A schema's tables made in another database, of the engine's own or of another, with their rows.
   CAPABILITY_CONVERT = 42;
   // Reading the source of functions, procedures, and packages.

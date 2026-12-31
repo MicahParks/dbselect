@@ -83,6 +83,11 @@
         "description": "Dump a database, schema, or table to a file and restore one, with the database's own tools: pg_dump, mysqldump, sqlpackage, and more."
       },
       {
+        "slug": "scheduled-jobs",
+        "title": "Scheduled jobs",
+        "description": "See the jobs your database server runs, how each last went, and why one failed, then run, disable, or enable it."
+      },
+      {
         "slug": "settings",
         "title": "Settings",
         "description": "The five settings pages: limits and timeouts, AI clients, the folder, privacy, and the config file's passwords, export, and import."

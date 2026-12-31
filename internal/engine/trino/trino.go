@@ -153,6 +153,8 @@ var support = []engine.Support{
 	engine.TierTwo(dbselectv1.Capability_CAPABILITY_DATA_COMPARE),
 	engine.TierTwo(dbselectv1.Capability_CAPABILITY_CONVERT),
 	engine.TierTwo(dbselectv1.Capability_CAPABILITY_SCHEMA_DOCUMENT),
+	engine.TierTwo(dbselectv1.Capability_CAPABILITY_SERVER_JOBS),
+	engine.TierTwo(dbselectv1.Capability_CAPABILITY_RUN_SERVER_JOB),
 	engine.TierTwo(dbselectv1.Capability_CAPABILITY_QUERY_PARAMETERS),
 	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_INDEX_REPORT, "Trino has no indexes"),
 	engine.NoDumpTool(),

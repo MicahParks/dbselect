@@ -127,6 +127,8 @@ var support = []engine.Support{
 	engine.TierTwo(dbselectv1.Capability_CAPABILITY_DATA_COMPARE),
 	engine.TierTwo(dbselectv1.Capability_CAPABILITY_CONVERT),
 	engine.TierTwo(dbselectv1.Capability_CAPABILITY_SCHEMA_DOCUMENT),
+	engine.TierTwo(dbselectv1.Capability_CAPABILITY_SERVER_JOBS),
+	engine.TierTwo(dbselectv1.Capability_CAPABILITY_RUN_SERVER_JOB),
 	engine.Full(dbselectv1.Capability_CAPABILITY_QUERY_PARAMETERS, ""),
 	engine.TierTwo(dbselectv1.Capability_CAPABILITY_INDEX_REPORT),
 	engine.Partial(dbselectv1.Capability_CAPABILITY_DUMP_RESTORE, "gbak backs up a whole database, and a restore makes a new database of it, leaving the open one as it is"),

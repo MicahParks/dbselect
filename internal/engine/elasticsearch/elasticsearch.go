@@ -147,6 +147,8 @@ func support(e dbselectv1.Engine) []engine.Support {
 		engine.NotApplicable(dbselectv1.Capability_CAPABILITY_DATA_COMPARE, "an index has no row key and no transaction a sync could write in"),
 		engine.NotApplicable(dbselectv1.Capability_CAPABILITY_CONVERT, "an index has no row key and no foreign keys to make elsewhere"),
 		engine.TierTwo(dbselectv1.Capability_CAPABILITY_SCHEMA_DOCUMENT),
+		engine.TierTwo(dbselectv1.Capability_CAPABILITY_SERVER_JOBS),
+		engine.TierTwo(dbselectv1.Capability_CAPABILITY_RUN_SERVER_JOB),
 		engine.TierTwo(dbselectv1.Capability_CAPABILITY_QUERY_PARAMETERS),
 		engine.TierTwo(dbselectv1.Capability_CAPABILITY_INDEX_REPORT),
 		engine.NoDumpTool(),

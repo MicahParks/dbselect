@@ -1,7 +1,9 @@
+import { randomBytes } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { expect, type Locator, type Page, test } from "@playwright/test";
+import { createConnection } from "mysql2/promise";
 
 import {
   clickhouseHTTP,
@@ -53,12 +55,14 @@ import {
   chooseEngine,
   cockroachLocks,
   committed,
+  connectionMenu,
   connectOnce,
   connectSaved,
   deleteGamma,
   discardPending,
   dropTable,
   editRoundTrip,
+  expectAccessible,
   filterLastTwo,
   flip,
   importIntoNewTable,
@@ -2169,4 +2173,113 @@ test("MongoDB's form: its port, an optional login, its TLS, and no read-only ses
   await expect(fields.getByRole("combobox", { name: "TLS" })).toBeVisible();
   await moreOptions(page);
   await expect(page.getByRole("switch", { name: "Read-only" })).toBeDisabled();
+});
+
+/** events runs statements on the compose MySQL. */
+async function events(statements: string[]) {
+  const url = new URL(mysqlURL);
+  const connection = await createConnection({
+    host: url.hostname,
+    port: Number(url.port),
+    user: url.username,
+    password: url.password,
+  });
+  try {
+    for (const sql of statements) await connection.query(sql);
+  } finally {
+    await connection.end();
+  }
+}
+
+async function scheduledJobs(page: Page) {
+  await connectionMenu(page, "Scheduled jobs");
+  await page.waitForURL(/\/jobs$/);
+}
+
+test("MySQL: lists the server's events, and disables and enables one", async ({ page }) => {
+  const name = `e2e_job_${randomBytes(4).toString("hex")}`;
+  await events([
+    `CREATE EVENT dbselect.${name}_ran ON SCHEDULE EVERY 1 SECOND ON COMPLETION PRESERVE DO DO 0`,
+    `CREATE EVENT dbselect.${name}_ahead ON SCHEDULE EVERY 1 WEEK STARTS '2037-01-02 03:04:05' COMMENT 'ahead of its time' DO SELECT 'swept'`,
+  ]);
+  try {
+    await connectSaved(page, savedMySQLName);
+    await scheduledJobs(page);
+    const filter = page.getByRole("searchbox", { name: "Filter the jobs" });
+    await filter.fill(name);
+    const row = (which: string) => page.getByRole("row").filter({ hasText: `${name}_${which}` });
+    await expect(row("ahead")).toContainText("never ran");
+    await expect(row("ahead")).toContainText("EVERY 1 WEEK STARTS '2037-01-02 03:04:05'");
+    await expect(row("ahead")).toContainText("2037-01-02 03:04:05");
+    await expect(async () => {
+      await page.getByRole("button", { name: "Refresh" }).click();
+      await expect(row("ran")).toContainText("result not kept", { timeout: 1000 });
+    }).toPass();
+
+    // The screen names the clock its times are on, and says that MySQL runs no event by hand.
+    await expect(page.getByText(/Times are on the server's clock/)).toContainText(
+      "MySQL cannot start a job outside its schedule",
+    );
+    await expect(page.getByRole("button", { name: /^Run now/ })).toHaveCount(0);
+    // This login holds EVENT on one database, so it is told that the server may run others.
+    await expect(page.getByText(/The server may run others/)).toBeVisible();
+    for (const colorScheme of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme });
+      await expectAccessible(page, `the list of jobs, ${colorScheme}`);
+    }
+
+    await row("ahead")
+      .getByRole("button", { name: `dbselect.${name}_ahead`, exact: true })
+      .click();
+    const drawer = page.locator("wa-drawer[open]");
+    await expect(drawer).toContainText("ahead of its time");
+    await expect(drawer).toContainText("SELECT 'swept'");
+    await expect(drawer).toContainText("MySQL keeps no history of an event");
+    await expectAccessible(page, "a job's drawer");
+    await page.keyboard.press("Escape");
+    await expect(drawer).toHaveCount(0);
+
+    // Nothing changes until the dialog is confirmed.
+    const dialog = page.locator("wa-dialog[open]");
+    await row("ahead")
+      .getByRole("button", { name: /^Disable/ })
+      .click();
+    await expect(dialog).toContainText("Its next run would have been 2037-01-02 03:04:05");
+    await expect(dialog.getByRole("button", { name: "Leave it enabled" })).toBeFocused();
+    await expectAccessible(page, "the dialog that disables a job");
+    await dialog.getByRole("button", { name: "Leave it enabled" }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(row("ahead").getByRole("button", { name: /^Disable/ })).toBeVisible();
+    await row("ahead")
+      .getByRole("button", { name: /^Disable/ })
+      .click();
+    await dialog.getByRole("button", { name: "Disable", exact: true }).click();
+    await expect(toast(page, `Disabled dbselect.${name}_ahead`)).toBeVisible();
+    await expect(row("ahead")).toContainText("not scheduled");
+    await row("ahead")
+      .getByRole("button", { name: /^Enable/ })
+      .click();
+    await dialog.getByRole("button", { name: "Enable", exact: true }).click();
+    await expect(toast(page, `Enabled dbselect.${name}_ahead`)).toBeVisible();
+    await expect(row("ahead")).toContainText("2037-01-02 03:04:05");
+
+    // The database's own refusal stays in the dialog, over a job that is gone.
+    await events([`DROP EVENT dbselect.${name}_ahead`]);
+    await row("ahead")
+      .getByRole("button", { name: /^Disable/ })
+      .click();
+    await dialog.getByRole("button", { name: "Disable", exact: true }).click();
+    await expect(dialog.getByRole("alert")).toContainText("the server has no such job");
+    await dialog.getByRole("button", { name: "Leave it enabled" }).click();
+    await expect(dialog).toHaveCount(0);
+
+    await flip(page, "Failed only");
+    await filter.fill("");
+    await expect(page.getByRole("heading", { name: "No job failed last time" })).toBeVisible();
+  } finally {
+    await events([
+      `DROP EVENT IF EXISTS dbselect.${name}_ran`,
+      `DROP EVENT IF EXISTS dbselect.${name}_ahead`,
+    ]);
+  }
 });

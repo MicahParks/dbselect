@@ -128,6 +128,8 @@ var support = []engine.Support{
 	engine.Full(dbselectv1.Capability_CAPABILITY_DATA_COMPARE, ""),
 	engine.Full(dbselectv1.Capability_CAPABILITY_CONVERT, ""),
 	engine.Full(dbselectv1.Capability_CAPABILITY_SCHEMA_DOCUMENT, ""),
+	engine.Full(dbselectv1.Capability_CAPABILITY_SERVER_JOBS, "SQL Server Agent's jobs, through msdb's procedures"),
+	engine.Full(dbselectv1.Capability_CAPABILITY_RUN_SERVER_JOB, "sp_start_job"),
 	engine.Full(dbselectv1.Capability_CAPABILITY_QUERY_PARAMETERS, ""),
 	engine.Full(dbselectv1.Capability_CAPABILITY_INDEX_REPORT, "which indexes are used, the slowest queries, and SQL Server's own suggestions of missing indexes, for a login with VIEW SERVER STATE"),
 	engine.Partial(dbselectv1.Capability_CAPABILITY_DUMP_RESTORE, "sqlpackage's .bacpac, of the schema and the data together, imported into a database that holds nothing yet"),

@@ -194,6 +194,18 @@ const (
 	// DbSelectServiceCancelBackendProcedure is the procedure name of the DbSelectService's
 	// CancelBackend RPC.
 	DbSelectServiceCancelBackendProcedure = "/dbselect.v1.DbSelectService/CancelBackend"
+	// DbSelectServiceListServerJobsProcedure is the procedure name of the DbSelectService's
+	// ListServerJobs RPC.
+	DbSelectServiceListServerJobsProcedure = "/dbselect.v1.DbSelectService/ListServerJobs"
+	// DbSelectServiceListServerJobRunsProcedure is the procedure name of the DbSelectService's
+	// ListServerJobRuns RPC.
+	DbSelectServiceListServerJobRunsProcedure = "/dbselect.v1.DbSelectService/ListServerJobRuns"
+	// DbSelectServiceRunServerJobProcedure is the procedure name of the DbSelectService's RunServerJob
+	// RPC.
+	DbSelectServiceRunServerJobProcedure = "/dbselect.v1.DbSelectService/RunServerJob"
+	// DbSelectServiceSetServerJobEnabledProcedure is the procedure name of the DbSelectService's
+	// SetServerJobEnabled RPC.
+	DbSelectServiceSetServerJobEnabledProcedure = "/dbselect.v1.DbSelectService/SetServerJobEnabled"
 	// DbSelectServiceRunIndexReportProcedure is the procedure name of the DbSelectService's
 	// RunIndexReport RPC.
 	DbSelectServiceRunIndexReportProcedure = "/dbselect.v1.DbSelectService/RunIndexReport"
@@ -638,6 +650,34 @@ var (
 			Procedure:  DbSelectServiceCancelBackendProcedure,
 		}
 	})
+	dbSelectServiceListServerJobsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_dbselect_v1_dbselect_service_proto.Services().ByName("DbSelectService").Methods().ByName("ListServerJobs"),
+			Procedure:  DbSelectServiceListServerJobsProcedure,
+		}
+	})
+	dbSelectServiceListServerJobRunsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_dbselect_v1_dbselect_service_proto.Services().ByName("DbSelectService").Methods().ByName("ListServerJobRuns"),
+			Procedure:  DbSelectServiceListServerJobRunsProcedure,
+		}
+	})
+	dbSelectServiceRunServerJobSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_dbselect_v1_dbselect_service_proto.Services().ByName("DbSelectService").Methods().ByName("RunServerJob"),
+			Procedure:  DbSelectServiceRunServerJobProcedure,
+		}
+	})
+	dbSelectServiceSetServerJobEnabledSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_dbselect_v1_dbselect_service_proto.Services().ByName("DbSelectService").Methods().ByName("SetServerJobEnabled"),
+			Procedure:  DbSelectServiceSetServerJobEnabledProcedure,
+		}
+	})
 	dbSelectServiceRunIndexReportSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeServer,
@@ -787,6 +827,14 @@ type DbSelectServiceClient interface {
 	CloseConsole(context.Context, *v1.CloseConsoleRequest) (*v1.CloseConsoleResponse, error)
 	ListActivity(context.Context, *v1.ListActivityRequest) (*v1.ListActivityResponse, error)
 	CancelBackend(context.Context, *v1.CancelBackendRequest) (*v1.CancelBackendResponse, error)
+	// ListServerJobs lists the jobs the server itself runs. The app schedules none, and makes, edits, and drops none.
+	ListServerJobs(context.Context, *v1.ListServerJobsRequest) (*v1.ListServerJobsResponse, error)
+	// ListServerJobRuns reads a job's history, the newest run first.
+	ListServerJobRuns(context.Context, *v1.ListServerJobRunsRequest) (*v1.ListServerJobRunsResponse, error)
+	// RunServerJob asks the server to run a job once, now, outside its schedule (AIP-136).
+	RunServerJob(context.Context, *v1.RunServerJobRequest) (*v1.RunServerJobResponse, error)
+	// SetServerJobEnabled turns a job on or off, and changes nothing else of it (AIP-136).
+	SetServerJobEnabled(context.Context, *v1.SetServerJobEnabledRequest) (*v1.SetServerJobEnabledResponse, error)
 	// RunIndexReport reads the catalog and the statistics the database already keeps, streaming its steps (AIP-136). It
 	// reads no table, runs no plan, and changes nothing. Closing the stream stops it.
 	RunIndexReport(context.Context, *v1.RunIndexReportRequest) (DbSelectServiceRunIndexReportClientStream, error)
@@ -1240,6 +1288,14 @@ type DbSelectServiceHandler interface {
 	CloseConsole(context.Context, *v1.CloseConsoleRequest) (*v1.CloseConsoleResponse, error)
 	ListActivity(context.Context, *v1.ListActivityRequest) (*v1.ListActivityResponse, error)
 	CancelBackend(context.Context, *v1.CancelBackendRequest) (*v1.CancelBackendResponse, error)
+	// ListServerJobs lists the jobs the server itself runs. The app schedules none, and makes, edits, and drops none.
+	ListServerJobs(context.Context, *v1.ListServerJobsRequest) (*v1.ListServerJobsResponse, error)
+	// ListServerJobRuns reads a job's history, the newest run first.
+	ListServerJobRuns(context.Context, *v1.ListServerJobRunsRequest) (*v1.ListServerJobRunsResponse, error)
+	// RunServerJob asks the server to run a job once, now, outside its schedule (AIP-136).
+	RunServerJob(context.Context, *v1.RunServerJobRequest) (*v1.RunServerJobResponse, error)
+	// SetServerJobEnabled turns a job on or off, and changes nothing else of it (AIP-136).
+	SetServerJobEnabled(context.Context, *v1.SetServerJobEnabledRequest) (*v1.SetServerJobEnabledResponse, error)
 	// RunIndexReport reads the catalog and the statistics the database already keeps, streaming its steps (AIP-136). It
 	// reads no table, runs no plan, and changes nothing. Closing the stream stops it.
 	RunIndexReport(context.Context, *v1.RunIndexReportRequest, DbSelectServiceRunIndexReportServerStream) error
@@ -1320,6 +1376,10 @@ func RegisterDbSelectServiceHandler(server *connect.Server, svc DbSelectServiceH
 		connect.Method{Spec: dbSelectServiceCloseConsoleSpec(), Handler: adapter.closeConsole},
 		connect.Method{Spec: dbSelectServiceListActivitySpec(), Handler: adapter.listActivity},
 		connect.Method{Spec: dbSelectServiceCancelBackendSpec(), Handler: adapter.cancelBackend},
+		connect.Method{Spec: dbSelectServiceListServerJobsSpec(), Handler: adapter.listServerJobs},
+		connect.Method{Spec: dbSelectServiceListServerJobRunsSpec(), Handler: adapter.listServerJobRuns},
+		connect.Method{Spec: dbSelectServiceRunServerJobSpec(), Handler: adapter.runServerJob},
+		connect.Method{Spec: dbSelectServiceSetServerJobEnabledSpec(), Handler: adapter.setServerJobEnabled},
 		connect.Method{Spec: dbSelectServiceRunIndexReportSpec(), Handler: adapter.runIndexReport},
 		connect.Method{Spec: dbSelectServiceMeasureQueriesSpec(), Handler: adapter.measureQueries},
 		connect.Method{Spec: dbSelectServiceGenerateReadOnlyLoginScriptSpec(), Handler: adapter.generateReadOnlyLoginScript},
@@ -1811,6 +1871,22 @@ func (UnimplementedDbSelectServiceHandler) ListActivity(context.Context, *v1.Lis
 
 func (UnimplementedDbSelectServiceHandler) CancelBackend(context.Context, *v1.CancelBackendRequest) (*v1.CancelBackendResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "dbselect.v1.DbSelectService.CancelBackend is not implemented")
+}
+
+func (UnimplementedDbSelectServiceHandler) ListServerJobs(context.Context, *v1.ListServerJobsRequest) (*v1.ListServerJobsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "dbselect.v1.DbSelectService.ListServerJobs is not implemented")
+}
+
+func (UnimplementedDbSelectServiceHandler) ListServerJobRuns(context.Context, *v1.ListServerJobRunsRequest) (*v1.ListServerJobRunsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "dbselect.v1.DbSelectService.ListServerJobRuns is not implemented")
+}
+
+func (UnimplementedDbSelectServiceHandler) RunServerJob(context.Context, *v1.RunServerJobRequest) (*v1.RunServerJobResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "dbselect.v1.DbSelectService.RunServerJob is not implemented")
+}
+
+func (UnimplementedDbSelectServiceHandler) SetServerJobEnabled(context.Context, *v1.SetServerJobEnabledRequest) (*v1.SetServerJobEnabledResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "dbselect.v1.DbSelectService.SetServerJobEnabled is not implemented")
 }
 
 func (UnimplementedDbSelectServiceHandler) RunIndexReport(context.Context, *v1.RunIndexReportRequest, DbSelectServiceRunIndexReportServerStream) error {
@@ -2316,6 +2392,38 @@ func (c *dbSelectServiceClient) ListActivity(ctx context.Context, req *v1.ListAc
 func (c *dbSelectServiceClient) CancelBackend(ctx context.Context, req *v1.CancelBackendRequest) (*v1.CancelBackendResponse, error) {
 	var res v1.CancelBackendResponse
 	if err := c.client.CallUnary(ctx, dbSelectServiceCancelBackendSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *dbSelectServiceClient) ListServerJobs(ctx context.Context, req *v1.ListServerJobsRequest) (*v1.ListServerJobsResponse, error) {
+	var res v1.ListServerJobsResponse
+	if err := c.client.CallUnary(ctx, dbSelectServiceListServerJobsSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *dbSelectServiceClient) ListServerJobRuns(ctx context.Context, req *v1.ListServerJobRunsRequest) (*v1.ListServerJobRunsResponse, error) {
+	var res v1.ListServerJobRunsResponse
+	if err := c.client.CallUnary(ctx, dbSelectServiceListServerJobRunsSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *dbSelectServiceClient) RunServerJob(ctx context.Context, req *v1.RunServerJobRequest) (*v1.RunServerJobResponse, error) {
+	var res v1.RunServerJobResponse
+	if err := c.client.CallUnary(ctx, dbSelectServiceRunServerJobSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *dbSelectServiceClient) SetServerJobEnabled(ctx context.Context, req *v1.SetServerJobEnabledRequest) (*v1.SetServerJobEnabledResponse, error) {
+	var res v1.SetServerJobEnabledResponse
+	if err := c.client.CallUnary(ctx, dbSelectServiceSetServerJobEnabledSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -3025,6 +3133,54 @@ func (h dbSelectServiceHandler) cancelBackend(ctx context.Context, _ connect.Spe
 		return err
 	}
 	res, err := h.svc.CancelBackend(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h dbSelectServiceHandler) listServerJobs(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListServerJobsRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListServerJobs(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h dbSelectServiceHandler) listServerJobRuns(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListServerJobRunsRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListServerJobRuns(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h dbSelectServiceHandler) runServerJob(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.RunServerJobRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.RunServerJob(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h dbSelectServiceHandler) setServerJobEnabled(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.SetServerJobEnabledRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.SetServerJobEnabled(ctx, &req)
 	if err != nil {
 		return err
 	}

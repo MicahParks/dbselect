@@ -57,6 +57,8 @@ test("requests nothing from another host", async ({ page }) => {
 
   await serverActivity(page);
   await page.waitForLoadState("networkidle");
+  await connectionMenu(page, "Scheduled jobs");
+  await expect(page.getByRole("heading", { name: "No scheduled jobs here" })).toBeVisible();
 
   await connectSaved(page, savedSQLiteName);
   await openTable(page, "main", "e2e_customers");

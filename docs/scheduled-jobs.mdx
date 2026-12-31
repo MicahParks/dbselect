@@ -1,0 +1,74 @@
+**Scheduled jobs** lists the jobs a database server runs by itself, with when each last ran, how it went, and when it runs next.
+
+The server runs them, whether dbSelect is open or not. dbSelect doesn't create, edit, or drop a job.
+
+## Find a job that failed
+
+The list puts jobs whose last run failed first, each with its error.
+
+1. Choose **Scheduled jobs** in the connection menu, under the connection's name at the top left.
+2. Turn on **Failed only** to hide the rest, or filter by a job's name, its owner, or what it runs.
+3. Select a job's name to see its schedule, every step it runs, and its history, newest first. **Copy the error**, the button beside a failed run, copies the whole message.
+
+The list is read when the tab opens and when you select **Refresh**. While a job is running, it's read again every 5 seconds.
+
+Times are on the server's clock, and the line above the list names its time zone. A job scheduled in another zone names its own. Point at a time to see it on your computer's clock, if the server gives the exact moment.
+
+## Run, disable, or enable a job
+
+Each job's row has the buttons that change it, and nothing changes until you confirm.
+
+1. Select **Run now**, **Disable**, or **Enable** in the job's row.
+2. Read what the job runs in the dialog, then confirm.
+
+| Button      | What it does                                                                                                            |
+| ----------- | ----------------------------------------------------------------------------------------------------------------------- |
+| **Run now** | Starts the job once, outside its schedule. A disabled job runs once and stays disabled.                                 |
+| **Disable** | Stops the job from running on its schedule. A run already started goes on, but Oracle refuses to disable a running job. |
+| **Enable**  | Puts the job back on its schedule.                                                                                      |
+
+If the server refuses, the dialog shows its message. In a read-only session, all three are off.
+
+MySQL, MariaDB, and pg_cron can't start a job outside its schedule, so they have no **Run now**. dbSelect doesn't run the job's statement for you instead.
+
+## What each database shows
+
+The jobs are those of the database's own scheduler, or of pg_cron on PostgreSQL®. How far back a job's history goes is up to the server.
+
+| Database   | Jobs                           | History                                                                                                |
+| ---------- | ------------------------------ | ------------------------------------------------------------------------------------------------------ |
+| SQL Server | SQL Server Agent's             | Each run and its steps, as many as the Agent is set to keep                                            |
+| Oracle®    | The Scheduler's                | Each run for 30 days, unless the server is set otherwise                                               |
+| MySQL      | Events                         | Only when an event last ran, and from MySQL 8.0.22, the errors still in `performance_schema.error_log` |
+| MariaDB®   | Events                         | Only when an event last ran. Its errors go to the server's error log                                   |
+| PostgreSQL | pg_cron's, in its one database | Each run, until you delete it from `cron.job_run_details`                                              |
+
+MySQL, MariaDB, and pg_cron don't say when a job runs next, so dbSelect works it out from the schedule.
+
+## If jobs are missing
+
+A message above the list says when the server's scheduler is stopped, and when your login can't see every job. If a statement fixes it, the message has it to copy. dbSelect never runs that statement.
+
+| Database   | Nothing runs if                                                             | To see every job, the login needs                   |
+| ---------- | --------------------------------------------------------------------------- | --------------------------------------------------- |
+| SQL Server | SQL Server Agent is stopped. Express editions have no Agent                 | `SQLAgentReaderRole` in `msdb`                      |
+| Oracle     | `job_queue_processes` is 0, or the Scheduler is disabled                    | `SELECT_CATALOG_ROLE`                               |
+| MySQL      | `event_scheduler` is off                                                    | `EVENT` on every database                           |
+| MariaDB    | `event_scheduler` is off, which is its default                              | `EVENT` on every database                           |
+| PostgreSQL | pg_cron isn't installed, is in another database, or is set to launch no job | Superuser or `BYPASSRLS`. Others see only their own |
+
+MySQL and MariaDB apply `GRANT EVENT ON *.*` to a login's next connection, so disconnect and connect again after it.
+
+## Who can change a job
+
+The server decides, by the login's privileges.
+
+| Database   | Run, disable, and enable any job                                                                          | Only its own                               |
+| ---------- | --------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| SQL Server | `SQLAgentOperatorRole` or `sysadmin`                                                                      | `SQLAgentUserRole` or `SQLAgentReaderRole` |
+| Oracle     | `CREATE ANY JOB`, or `ALTER` on the job                                                                   | The job's owner                            |
+| MySQL      | `EVENT` on its database, and for another user's event, `SET_ANY_DEFINER` (`SET_USER_ID` before MySQL 8.2) | `EVENT` on its database                    |
+| MariaDB    | `EVENT` on its database, and for another user's event, `SET USER`                                         | `EVENT` on its database                    |
+| PostgreSQL | Superuser                                                                                                 | `EXECUTE` on `cron.alter_job`              |
+
+On MySQL and MariaDB, dbSelect keeps an event's definer when it disables or enables it, so the event still runs as the same user.

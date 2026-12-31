@@ -3,6 +3,7 @@ import "@awesome.me/webawesome-pro/dist/components/divider/divider.js";
 import "@awesome.me/webawesome-pro/dist/components/dropdown-item/dropdown-item.js";
 import "@awesome.me/webawesome-pro/dist/components/dropdown/dropdown.js";
 import "@awesome.me/webawesome-pro/dist/components/tooltip/tooltip.js";
+import { faCalendarClock } from "@fortawesome/sharp-solid-svg-icons/faCalendarClock";
 import { faChevronDown } from "@fortawesome/sharp-solid-svg-icons/faChevronDown";
 import { faCodeCompare } from "@fortawesome/sharp-solid-svg-icons/faCodeCompare";
 import { faDiagramProject } from "@fortawesome/sharp-solid-svg-icons/faDiagramProject";
@@ -41,6 +42,7 @@ const icons = {
   sequence: faListOl,
   routine: faFunction,
   activity: faHeartPulse,
+  jobs: faCalendarClock,
   "index-report": faMagnifyingGlassChart,
   diagram: faDiagramProject,
   compare: faCodeCompare,

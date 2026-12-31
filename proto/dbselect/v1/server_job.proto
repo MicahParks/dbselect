@@ -1,0 +1,132 @@
+edition = "2024";
+
+package dbselect.v1;
+
+import "google/protobuf/duration.proto";
+import "google/protobuf/timestamp.proto";
+
+// ServerJobKey names a job to the server that runs it.
+message ServerJobKey {
+  // schema is what holds the job: MySQL's and MariaDB's database, Oracle's owner; empty elsewhere.
+  string schema = 1;
+  string name = 2;
+  // id is SQL Server's job_id and pg_cron's jobid, which name the job where they are set; empty elsewhere.
+  string id = 3;
+}
+
+// ServerTime is a time as the server's own clock reads it.
+message ServerTime {
+  // clock is the reading, as 2026-12-31T02:00:00, in zone.
+  string clock = 1;
+  // zone is the time zone as the server names it.
+  string zone = 2;
+  // instant is the same moment on every clock: unset where the server tells its clock's reading alone.
+  google.protobuf.Timestamp instant = 3;
+}
+
+// JobOutcome is how a run of a job ended.
+enum JobOutcome {
+  // The server does not say.
+  JOB_OUTCOME_UNSPECIFIED = 0;
+  JOB_OUTCOME_SUCCEEDED = 1;
+  JOB_OUTCOME_FAILED = 2;
+  // Stopped or canceled before its end.
+  JOB_OUTCOME_STOPPED = 3;
+  JOB_OUTCOME_RUNNING = 4;
+}
+
+// ServerJobStep is a statement or a program a job runs. A job is one step but on SQL Server.
+message ServerJobStep {
+  uint32 number = 1;
+  string name = 2;
+  // kind is the server's word for what runs the command: T-SQL, PLSQL_BLOCK, EXECUTABLE.
+  string kind = 3;
+  // command is shown and never logged, reported, or handed to an AI client: it may hold a secret.
+  string command = 4;
+  string database = 5;
+}
+
+// ServerJobSchedule is one of a job's schedules, in the server's own words where it has them.
+message ServerJobSchedule {
+  string text = 1;
+  // name is the schedule's own, where a job may share it with others.
+  string name = 2;
+  // disabled is a schedule turned off by itself, whatever its job is.
+  bool disabled = 3;
+}
+
+// ServerJobStepRun is one step of a run, on SQL Server.
+message ServerJobStepRun {
+  uint32 number = 1;
+  string name = 2;
+  JobOutcome outcome = 3;
+  google.protobuf.Duration run_duration = 4;
+  string message = 5;
+}
+
+// ServerJobRun is one run of a job, as the server's history keeps it.
+message ServerJobRun {
+  string id = 1;
+  ServerTime start_time = 2;
+  // run_duration is unset where the server does not say, and while the job runs.
+  google.protobuf.Duration run_duration = 3;
+  JobOutcome outcome = 4;
+  // message is what the server kept of the run: a failed one's error.
+  string message = 5;
+  repeated ServerJobStepRun steps = 6;
+}
+
+// ServerJob is a job the database server runs by itself: a SQL Server Agent job, an Oracle Scheduler job, a MySQL
+// or MariaDB event, or a pg_cron job.
+message ServerJob {
+  ServerJobKey key = 1;
+  // owner is the login it runs as, or belongs to.
+  string owner = 2;
+  string description = 3;
+  bool enabled = 4;
+  bool running = 5;
+  // system is one of the server's own, which it came with.
+  bool system = 6;
+  // state is the server's own word where it says more than enabled and running: Oracle's BROKEN, CHAIN_STALLED.
+  string state = 7;
+  repeated ServerJobSchedule schedules = 8;
+  repeated ServerJobStep steps = 9;
+  // last_run is unset for a job that never ran, as far as the server knows.
+  ServerJobRun last_run = 10;
+  // next_run_time is unset for a job that is not to run again: disabled, its scheduler stopped, or past its end.
+  ServerTime next_run_time = 11;
+  ServerTime create_time = 12;
+  ServerTime update_time = 13;
+  // refusal says why this login may not run, enable, or disable it: empty where it may, or only the server knows.
+  string refusal = 14;
+}
+
+// JobSchedulerState is whether the server's jobs run.
+enum JobSchedulerState {
+  // The login may not see whether it runs.
+  JOB_SCHEDULER_STATE_UNSPECIFIED = 0;
+  JOB_SCHEDULER_STATE_RUNNING = 1;
+  // Its jobs are kept and none of them runs.
+  JOB_SCHEDULER_STATE_STOPPED = 2;
+  // The server has none, or not in this database.
+  JOB_SCHEDULER_STATE_MISSING = 3;
+}
+
+// JobScheduler is what runs the server's jobs.
+message JobScheduler {
+  // name is the scheduler's own: SQL Server Agent, pg_cron.
+  string name = 1;
+  JobSchedulerState state = 2;
+  // reason says why the state is not running.
+  string reason = 3;
+  // remedy is the statement that starts it, for an administrator to run: the app never does. Empty where none does.
+  string remedy = 4;
+  // remedy_note is what to know before running remedy.
+  string remedy_note = 5;
+  // database is the one its jobs are kept in, where that is another than the connection's: pg_cron.
+  string database = 6;
+  // hidden says which jobs this login may not see; empty where it sees every one.
+  string hidden = 7;
+  // grant is the statement that would show it them all, for an administrator to run.
+  string grant = 8;
+}

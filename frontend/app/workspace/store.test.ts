@@ -76,11 +76,13 @@ describe("WorkspaceStore", () => {
     expect([first.title, second.title, second.sql]).toEqual(["Query 1", "Query 2", "SELECT 1"]);
     expect(store.openTable("shop", "orders")).toBe(store.openTable("shop", "orders"));
     expect(store.openActivity()).toBe(store.openActivity());
+    expect(store.openJobs()).toBe(store.openJobs());
     expect(store.snapshot().map(tabTitle)).toEqual([
       "Query 1",
       "Query 2",
       "shop.orders",
       "Activity",
+      "Scheduled jobs",
     ]);
   });
 
@@ -378,12 +380,14 @@ describe("tabHref", () => {
       { id: "q1", kind: "query", title: "Query 1", sql: "" },
       { id: "t", kind: "table", schema: "my schema", name: "a/b" },
       { id: "activity", kind: "activity" },
+      { id: "jobs", kind: "jobs" },
       { id: "index-report", kind: "index-report" },
     ];
     expect(tabs.map((tab) => tabHref("c1", tab))).toEqual([
       "/c/c1/q/q1",
       "/c/c1/t/my%20schema/a%2Fb",
       "/c/c1/activity",
+      "/c/c1/jobs",
       "/c/c1/index-report",
     ]);
   });

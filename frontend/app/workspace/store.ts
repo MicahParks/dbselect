@@ -67,6 +67,12 @@ export interface ActivityTab {
   kind: "activity";
 }
 
+/** JobsTab is the jobs the server runs by itself. */
+export interface JobsTab {
+  id: string;
+  kind: "jobs";
+}
+
 export interface IndexReportTab {
   id: string;
   kind: "index-report";
@@ -151,6 +157,7 @@ export type Tab =
   | SequenceTab
   | RoutineTab
   | ActivityTab
+  | JobsTab
   | IndexReportTab
   | ChartTab
   | DashboardTab
@@ -208,6 +215,7 @@ function keptId(tab: Kept): string {
 }
 
 const ACTIVITY_TAB_ID = "activity";
+const JOBS_TAB_ID = "jobs";
 const INDEX_REPORT_TAB_ID = "index-report";
 
 /** WorkspaceStore holds one connection's open tabs, persisted per database identity. */
@@ -300,6 +308,10 @@ export class WorkspaceStore {
 
   openActivity(): ActivityTab {
     return this.openOnce({ id: ACTIVITY_TAB_ID, kind: "activity" });
+  }
+
+  openJobs(): JobsTab {
+    return this.openOnce({ id: JOBS_TAB_ID, kind: "jobs" });
   }
 
   openIndexReport(): IndexReportTab {
@@ -636,6 +648,7 @@ function isTab(v: unknown): v is Tab {
         ) && [(t as RoutineTab).source, (t as RoutineTab).body].every(isDraft)
       );
     case "activity":
+    case "jobs":
     case "index-report":
       return true;
     case "diagram":
@@ -687,6 +700,8 @@ export function tabHref(connectionId: string, tab: Tab): string {
       return routineHref(connectionId, tab.schema, tab.routineId);
     case "activity":
       return `/c/${connectionId}/activity`;
+    case "jobs":
+      return `/c/${connectionId}/jobs`;
     case "index-report":
       return `/c/${connectionId}/index-report`;
     case "diagram":
@@ -854,6 +869,8 @@ export function tabTitle(tab: Tab): string {
       return tab.title;
     case "activity":
       return "Activity";
+    case "jobs":
+      return "Scheduled jobs";
     case "index-report":
       return "Index report";
     case "diagram":

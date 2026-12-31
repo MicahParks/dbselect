@@ -119,6 +119,8 @@ func (Driver) Traits() []engine.Traits {
 			mariadb.Support[i] = engine.Full(s.Capability, "")
 		case dbselectv1.Capability_CAPABILITY_LOCK_WAITS:
 			mariadb.Support[i] = engine.Partial(s.Capability, "row lock waits, for a login with PROCESS; a metadata lock's wait only where the server lists those locks, by the metadata_lock_info plugin or the performance schema")
+		case dbselectv1.Capability_CAPABILITY_SERVER_JOBS:
+			mariadb.Support[i] = engine.Partial(s.Capability, "events, whose history is only when each last ran")
 		}
 	}
 	return []engine.Traits{mysql, mariadb}
@@ -149,6 +151,8 @@ var support = []engine.Support{
 	engine.Full(dbselectv1.Capability_CAPABILITY_DATA_COMPARE, ""),
 	engine.Full(dbselectv1.Capability_CAPABILITY_CONVERT, ""),
 	engine.Full(dbselectv1.Capability_CAPABILITY_SCHEMA_DOCUMENT, ""),
+	engine.Partial(dbselectv1.Capability_CAPABILITY_SERVER_JOBS, "events, whose history is only when each last ran: MySQL 8.0.22 adds the errors its error log still holds, for a login that may read it"),
+	engine.None(dbselectv1.Capability_CAPABILITY_RUN_SERVER_JOB, "an event runs on its schedule alone"),
 	engine.Full(dbselectv1.Capability_CAPABILITY_QUERY_PARAMETERS, ""),
 	engine.Full(dbselectv1.Capability_CAPABILITY_INDEX_REPORT, "which indexes are used and the slowest queries from performance_schema, for a login that may read it"),
 	engine.Full(dbselectv1.Capability_CAPABILITY_DUMP_RESTORE, ""),

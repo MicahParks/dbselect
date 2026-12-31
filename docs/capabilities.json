@@ -271,6 +271,18 @@
       "core": false
     },
     {
+      "id": "server_jobs",
+      "group": "Server",
+      "label": "The server's scheduled jobs and their history, each enabled and disabled",
+      "core": false
+    },
+    {
+      "id": "run_server_job",
+      "group": "Server",
+      "label": "Run a scheduled job now",
+      "core": false
+    },
+    {
       "id": "ai_client",
       "group": "AI",
       "label": "AI clients over MCP: structure, SQL, and charts",
@@ -583,11 +595,19 @@
         "level": "none",
         "note": "not yet built for this database"
       },
+      "run_server_job": {
+        "level": "none",
+        "note": "not yet built for this database"
+      },
       "schema_compare": {
         "level": "none",
         "note": "not yet built for this database"
       },
       "schema_document": {
+        "level": "none",
+        "note": "not yet built for this database"
+      },
+      "server_jobs": {
         "level": "none",
         "note": "not yet built for this database"
       },
@@ -751,11 +771,19 @@
         "level": "none",
         "note": "not yet built for this database"
       },
+      "run_server_job": {
+        "level": "none",
+        "note": "not yet built for this database"
+      },
       "schema_compare": {
         "level": "none",
         "note": "not yet built for this database"
       },
       "schema_document": {
+        "level": "none",
+        "note": "not yet built for this database"
+      },
+      "server_jobs": {
         "level": "none",
         "note": "not yet built for this database"
       },
@@ -936,6 +964,10 @@
         "level": "not_applicable",
         "note": "DynamoDB has no stored procedures"
       },
+      "run_server_job": {
+        "level": "none",
+        "note": "not yet built for this database"
+      },
       "schema_compare": {
         "level": "not_applicable",
         "note": "DynamoDB has no columns to compare"
@@ -943,6 +975,10 @@
       "schema_document": {
         "level": "not_applicable",
         "note": "DynamoDB declares only a table's keys, so its other attributes would be a sample of its rows"
+      },
+      "server_jobs": {
+        "level": "none",
+        "note": "not yet built for this database"
       },
       "sql_editor": {
         "level": "full"
@@ -1123,11 +1159,19 @@
         "level": "not_applicable",
         "note": "a stored script belongs to the cluster, not to an index"
       },
+      "run_server_job": {
+        "level": "none",
+        "note": "not yet built for this database"
+      },
       "schema_compare": {
         "level": "not_applicable",
         "note": "an index has no columns to change"
       },
       "schema_document": {
+        "level": "none",
+        "note": "not yet built for this database"
+      },
+      "server_jobs": {
         "level": "none",
         "note": "not yet built for this database"
       },
@@ -1295,11 +1339,19 @@
         "level": "none",
         "note": "not yet built for this database"
       },
+      "run_server_job": {
+        "level": "none",
+        "note": "not yet built for this database"
+      },
       "schema_compare": {
         "level": "none",
         "note": "not yet built for this database"
       },
       "schema_document": {
+        "level": "none",
+        "note": "not yet built for this database"
+      },
+      "server_jobs": {
         "level": "none",
         "note": "not yet built for this database"
       },
@@ -1459,11 +1511,19 @@
       "run_routines": {
         "level": "full"
       },
+      "run_server_job": {
+        "level": "none",
+        "note": "an event runs on its schedule alone"
+      },
       "schema_compare": {
         "level": "full"
       },
       "schema_document": {
         "level": "full"
+      },
+      "server_jobs": {
+        "level": "partial",
+        "note": "events, whose history is only when each last ran"
       },
       "sql_editor": {
         "level": "full"
@@ -1639,6 +1699,10 @@
         "level": "not_applicable",
         "note": "MongoDB has no stored procedures"
       },
+      "run_server_job": {
+        "level": "none",
+        "note": "not yet built for this database"
+      },
       "schema_compare": {
         "level": "not_applicable",
         "note": "a collection has no columns to compare"
@@ -1646,6 +1710,10 @@
       "schema_document": {
         "level": "not_applicable",
         "note": "a collection declares no fields, so a document would describe a sample of its rows"
+      },
+      "server_jobs": {
+        "level": "none",
+        "note": "not yet built for this database"
       },
       "sql_editor": {
         "level": "full"
@@ -1806,11 +1874,19 @@
       "run_routines": {
         "level": "full"
       },
+      "run_server_job": {
+        "level": "none",
+        "note": "an event runs on its schedule alone"
+      },
       "schema_compare": {
         "level": "full"
       },
       "schema_document": {
         "level": "full"
+      },
+      "server_jobs": {
+        "level": "partial",
+        "note": "events, whose history is only when each last ran: MySQL 8.0.22 adds the errors its error log still holds, for a login that may read it"
       },
       "sql_editor": {
         "level": "full"
@@ -1988,11 +2064,19 @@
         "level": "not_applicable",
         "note": "a stored script belongs to the cluster, not to an index"
       },
+      "run_server_job": {
+        "level": "none",
+        "note": "not yet built for this database"
+      },
       "schema_compare": {
         "level": "not_applicable",
         "note": "an index has no columns to change"
       },
       "schema_document": {
+        "level": "none",
+        "note": "not yet built for this database"
+      },
+      "server_jobs": {
         "level": "none",
         "note": "not yet built for this database"
       },
@@ -2157,11 +2241,19 @@
         "level": "partial",
         "note": "records, collections, and objects take no value, and show none; a read-only connection runs no routine, since one can turn the session's READ_ONLY off"
       },
+      "run_server_job": {
+        "level": "full",
+        "note": "DBMS_SCHEDULER.RUN_JOB"
+      },
       "schema_compare": {
         "level": "full"
       },
       "schema_document": {
         "level": "full"
+      },
+      "server_jobs": {
+        "level": "full",
+        "note": "Oracle Scheduler's jobs"
       },
       "sql_editor": {
         "level": "full"
@@ -2316,11 +2408,19 @@
         "level": "full",
         "note": "a function that returns refcursors has each read; a trigger's function and an aggregate do not run alone"
       },
+      "run_server_job": {
+        "level": "none",
+        "note": "pg_cron runs a job on its schedule alone"
+      },
       "schema_compare": {
         "level": "full"
       },
       "schema_document": {
         "level": "full"
+      },
+      "server_jobs": {
+        "level": "partial",
+        "note": "pg_cron's jobs, in the one database where it is installed"
       },
       "sql_editor": {
         "level": "full"
@@ -2498,6 +2598,10 @@
         "level": "not_applicable",
         "note": "Redis keeps its functions in libraries of Lua: FUNCTION LIST shows them"
       },
+      "run_server_job": {
+        "level": "none",
+        "note": "not yet built for this database"
+      },
       "schema_compare": {
         "level": "not_applicable",
         "note": "Redis has no columns to compare"
@@ -2505,6 +2609,10 @@
       "schema_document": {
         "level": "not_applicable",
         "note": "Redis has no tables to document"
+      },
+      "server_jobs": {
+        "level": "none",
+        "note": "not yet built for this database"
       },
       "sql_editor": {
         "level": "full"
@@ -2670,11 +2778,19 @@
         "level": "not_applicable",
         "note": "SQLite has no stored functions or procedures"
       },
+      "run_server_job": {
+        "level": "not_applicable",
+        "note": "a file has no server"
+      },
       "schema_compare": {
         "level": "full"
       },
       "schema_document": {
         "level": "full"
+      },
+      "server_jobs": {
+        "level": "not_applicable",
+        "note": "a file has no server"
       },
       "sql_editor": {
         "level": "full"
@@ -2831,11 +2947,19 @@
         "level": "partial",
         "note": "a table-valued parameter takes no rows, and a cursor handed back is not read"
       },
+      "run_server_job": {
+        "level": "full",
+        "note": "sp_start_job"
+      },
       "schema_compare": {
         "level": "full"
       },
       "schema_document": {
         "level": "full"
+      },
+      "server_jobs": {
+        "level": "full",
+        "note": "SQL Server Agent's jobs, through msdb's procedures"
       },
       "sql_editor": {
         "level": "full"
@@ -3013,11 +3137,19 @@
         "level": "none",
         "note": "not yet built for this database"
       },
+      "run_server_job": {
+        "level": "none",
+        "note": "not yet built for this database"
+      },
       "schema_compare": {
         "level": "none",
         "note": "not yet built for this database"
       },
       "schema_document": {
+        "level": "none",
+        "note": "not yet built for this database"
+      },
+      "server_jobs": {
         "level": "none",
         "note": "not yet built for this database"
       },
@@ -3199,6 +3331,10 @@
         "level": "not_applicable",
         "note": "Redis keeps its functions in libraries of Lua: FUNCTION LIST shows them"
       },
+      "run_server_job": {
+        "level": "none",
+        "note": "not yet built for this database"
+      },
       "schema_compare": {
         "level": "not_applicable",
         "note": "Redis has no columns to compare"
@@ -3206,6 +3342,10 @@
       "schema_document": {
         "level": "not_applicable",
         "note": "Redis has no tables to document"
+      },
+      "server_jobs": {
+        "level": "none",
+        "note": "not yet built for this database"
       },
       "sql_editor": {
         "level": "full"

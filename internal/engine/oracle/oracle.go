@@ -133,6 +133,8 @@ var support = []engine.Support{
 	engine.Full(dbselectv1.Capability_CAPABILITY_DATA_COMPARE, ""),
 	engine.Full(dbselectv1.Capability_CAPABILITY_CONVERT, ""),
 	engine.Full(dbselectv1.Capability_CAPABILITY_SCHEMA_DOCUMENT, ""),
+	engine.Full(dbselectv1.Capability_CAPABILITY_SERVER_JOBS, "Oracle Scheduler's jobs"),
+	engine.Full(dbselectv1.Capability_CAPABILITY_RUN_SERVER_JOB, "DBMS_SCHEDULER.RUN_JOB"),
 	engine.Full(dbselectv1.Capability_CAPABILITY_QUERY_PARAMETERS, ""),
 	engine.Full(dbselectv1.Capability_CAPABILITY_INDEX_REPORT, "which indexes are used and the slowest queries for a login with SELECT_CATALOG_ROLE; no view of a paid pack is read"),
 	engine.Partial(dbselectv1.Capability_CAPABILITY_DUMP_RESTORE, "Data Pump writes the file in a directory on the server"),

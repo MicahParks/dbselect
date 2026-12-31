@@ -93,6 +93,8 @@ var Features = []Feature{
 	{ID: "index_report", Group: "Server", Label: "A report of unused and duplicate indexes, foreign keys without one, and the slowest queries", Capability: dbselectv1.Capability_CAPABILITY_INDEX_REPORT},
 	{ID: "cancel_query", Group: "Server", Label: "Cancel another session's statement", Capability: dbselectv1.Capability_CAPABILITY_CANCEL_QUERY},
 	{ID: "terminate_session", Group: "Server", Label: "End another session", Capability: dbselectv1.Capability_CAPABILITY_TERMINATE_SESSION},
+	{ID: "server_jobs", Group: "Server", Label: "The server's scheduled jobs and their history, each enabled and disabled", Capability: dbselectv1.Capability_CAPABILITY_SERVER_JOBS},
+	{ID: "run_server_job", Group: "Server", Label: "Run a scheduled job now", Capability: dbselectv1.Capability_CAPABILITY_RUN_SERVER_JOB},
 	{ID: "ai_client", Group: "AI", Label: "AI clients over MCP: structure, SQL, and charts", Core: true},
 	{ID: "ai_read_only", Group: "AI", Label: "Read-only AI access the database enforces", Capability: dbselectv1.Capability_CAPABILITY_AI_READ_ONLY},
 	{ID: "read_only_login", Group: "AI", Label: "A script that makes a login AI clients read through", Capability: dbselectv1.Capability_CAPABILITY_READ_ONLY_LOGIN},

@@ -406,6 +406,11 @@ for (const colorScheme of ["light", "dark"] as const) {
       } finally {
         await chain.release();
       }
+
+      // The compose PostgreSQL has no pg_cron, which the view says with the statement that installs it.
+      await connectionMenu(page, "Scheduled jobs");
+      await expect(page.getByRole("heading", { name: "No scheduled jobs here" })).toBeVisible();
+      await expectAccessible(page, "the scheduled jobs view");
     });
   });
 }

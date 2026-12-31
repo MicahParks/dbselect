@@ -1095,6 +1095,22 @@ func TestUnsupported(t *testing.T) {
 			_, err := b.db.CancelBackend(ctx, dbselectv1.CancelBackendRequest_builder{ConnectionId: conn}.Build())
 			return err
 		},
+		"ListServerJobs": func(ctx context.Context) error {
+			_, err := b.db.ListServerJobs(ctx, dbselectv1.ListServerJobsRequest_builder{ConnectionId: conn}.Build())
+			return err
+		},
+		"ListServerJobRuns": func(ctx context.Context) error {
+			_, err := b.db.ListServerJobRuns(ctx, dbselectv1.ListServerJobRunsRequest_builder{ConnectionId: conn}.Build())
+			return err
+		},
+		"RunServerJob": func(ctx context.Context) error {
+			_, err := b.db.RunServerJob(ctx, dbselectv1.RunServerJobRequest_builder{ConnectionId: conn}.Build())
+			return err
+		},
+		"SetServerJobEnabled": func(ctx context.Context) error {
+			_, err := b.db.SetServerJobEnabled(ctx, dbselectv1.SetServerJobEnabledRequest_builder{ConnectionId: conn}.Build())
+			return err
+		},
 		"CancelBackend cancelling a statement": func(ctx context.Context) error {
 			_, err := b.db.CancelBackend(ctx, dbselectv1.CancelBackendRequest_builder{ConnectionId: conn, Pid: proto.Int64(1)}.Build())
 			return err
