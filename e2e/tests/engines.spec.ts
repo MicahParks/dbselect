@@ -63,6 +63,7 @@ import {
   flip,
   importIntoNewTable,
   importJSONIntoNewTable,
+  importParquetIntoNewTable,
   importRefused,
   importRoundTrip,
   inConnectionMenu,
@@ -690,6 +691,13 @@ for (const engine of engines) {
       await importIntoNewTable(page, engine.schema, "e2e_from_file");
       await page.getByRole("tab", { name: "Structure" }).click();
       await dropTable(page, engine.schema, "e2e_from_file");
+    });
+
+    test("imports a Parquet file into a new table", async ({ page }) => {
+      test.skip(engine.imports === false, "the engine imports nothing");
+      await importParquetIntoNewTable(page, engine.schema, "e2e_parquet");
+      await page.getByRole("tab", { name: "Structure" }).click();
+      await dropTable(page, engine.schema, "e2e_parquet");
     });
 
     test("changes a table's structure, renames it, and drops it", async ({ page }) => {

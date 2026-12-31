@@ -397,11 +397,11 @@ func categoryOf(typeName string) dbselectv1.TypeCategory {
 }
 
 func column(c *sql.ColumnType) *dbselectv1.ResultColumn {
-	return dbselectv1.ResultColumn_builder{
+	return engine.WithDecimalSize(dbselectv1.ResultColumn_builder{
 		Name:     proto.String(c.Name()),
 		DataType: proto.String(strings.ToLower(c.DatabaseTypeName())),
 		Category: categoryOf(c.DatabaseTypeName()).Enum(),
-	}.Build()
+	}.Build(), c)
 }
 
 var systemSchemas = []string{"information_schema", "mysql", "performance_schema", "sys"}

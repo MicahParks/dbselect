@@ -11,13 +11,14 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ErrorCallout } from "~/components/error-callout";
 import { notify } from "~/components/toast";
 import type { RelationDetails } from "~/gen/dbselect/v1/catalog_pb";
-import { queryErrorOf } from "~/lib/api";
+import { parquetRefusalOf, queryErrorOf } from "~/lib/api";
 import { own } from "~/lib/events";
 import { countOf, formatBytes, formatCount } from "~/lib/text";
 import { useConfirmedWrite } from "~/workspace/confirm-writes";
 import { useWorkspace } from "~/workspace/context";
 import type { Field } from "./import/csv";
 import { autoMap, mappedColumns, mappingProblem, toCells, type Mapping } from "./import/model";
+import { columnNote, foundIn, ParquetChips, refusedAfter, textNote } from "./import/parquet-view";
 import { ImportProgress, RowsTable } from "./import/parts";
 import { rowAt, runImport, type ImportJob } from "./import/run";
 import { FirstRows, TableFileFields, useTableFile } from "./import/table-file";
@@ -31,7 +32,7 @@ interface Refused {
 }
 
 /**
- * ImportDialog reads a CSV or JSON file into a table in three steps, each drawn once the one before it is done:
+ * ImportDialog reads a CSV, JSON, or Parquet file into a table in three steps, each drawn once the one before it is done:
  * the file, the table column each of its columns goes to, and its first rows as they will be inserted. The file is
  * read whole before its columns are offered, so none that only a later row has is left out unsaid. Then all of it is
  * sent, a bar showing how far, and a refused row shown with its number.
@@ -74,20 +75,21 @@ export function ImportDialog({
       onImported();
       close();
     },
-    onError: async (error, { file, layout, sources }) => {
+    onError: async (error, job) => {
       const at = Number(queryErrorOf(error)?.row ?? 0n);
-      const row =
-        at > 0 ? await rowAt(file, layout, sources, at).catch(() => undefined) : undefined;
+      const row = at > 0 ? await rowAt(job, at).catch(() => undefined) : undefined;
       if (row) {
         setRefused({ at, row });
       }
     },
   });
-  const source = useTableFile(({ found, layout }) => {
+  const source = useTableFile(false, ({ found, layout }) => {
     run.reset();
     setMapping(autoMap(found.sources, columns, layout));
   });
   const { read } = source;
+  const parquet = read?.found.parquet;
+  const refusal = parquetRefusalOf(run.error);
 
   const clear = () => {
     source.clear();
@@ -121,6 +123,7 @@ export function ImportDialog({
         name,
         file,
         layout,
+        parquet: found.parquet,
         sources: found.sources,
         mapping,
         emptyIsNull,
@@ -148,6 +151,7 @@ export function ImportDialog({
             key={String(open)}
             source={source}
             why="so none of its columns is missed"
+            parquet={(file) => `Reading the columns of ${file.name}.`}
             emptyIsNull={emptyIsNull}
             disabled={run.isPending}
             onClear={clear}
@@ -160,18 +164,21 @@ export function ImportDialog({
             <Step
               n={2}
               title="Match the columns"
-              note={`${read.file.name}, ${formatBytes(read.file.size)}`}
+              note={`${read.file.name}, ${formatBytes(read.file.size)}${parquet ? `, ${countOf(read.found.count, "row")}` : ""}`}
             >
               <p className="form-note text-quiet">
                 Each column of the file, with its value in the first row, and the table column it
                 goes to. Table columns that receive nothing take their defaults.
               </p>
+              {parquet && textNote(parquet.columns) !== "" && (
+                <p className="form-note text-quiet">{textNote(parquet.columns)}</p>
+              )}
               <div className="import-columns">
                 {mapping.map((m, i) => (
                   <wa-select
                     key={m.source}
-                    label={m.source}
-                    hint={firstValue(read.found.rows[0]?.[i] ?? null)}
+                    label={parquet ? undefined : m.source}
+                    hint={`${parquet?.columns[i] ? columnNote(parquet.columns[i]) : ""}${firstValue(read.found.rows[0]?.[i] ?? null)}`}
                     size="s"
                     value={m.column === null ? LEFT_OUT : String(columns.indexOf(m.column))}
                     disabled={run.isPending}
@@ -181,6 +188,13 @@ export function ImportDialog({
                       setMapping(mapping.map((old, n) => (n === i ? { ...old, column } : old)));
                     }}
                   >
+                    {parquet?.columns[i] && (
+                      <span slot="label" className="import-source">
+                        {m.source}{" "}
+                        <span className="import-source-type mono">{parquet.columns[i].type}</span>{" "}
+                        <ParquetChips column={parquet.columns[i]} />
+                      </span>
+                    )}
                     <wa-option value={LEFT_OUT}>Leave out</wa-option>
                     {columns.map((column, n) => (
                       <wa-option key={column} value={String(n)}>
@@ -207,7 +221,13 @@ export function ImportDialog({
           {run.isPending && read && <ImportProgress every={read.found.count} sent={sent} />}
           {run.isError && !cancelled && (
             <>
-              <ErrorCallout title="Nothing was imported" error={run.error} onRetry={start} />
+              {refusal ? (
+                <ErrorCallout title="Nothing was imported" error={foundIn(refusal)}>
+                  {refusedAfter(refusal) !== "" && <span>{refusedAfter(refusal)}</span>}
+                </ErrorCallout>
+              ) : (
+                <ErrorCallout title="Nothing was imported" error={run.error} onRetry={start} />
+              )}
               {refused && read && (
                 <RowsTable
                   className="import-refused"

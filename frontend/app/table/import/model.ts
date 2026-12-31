@@ -1,8 +1,17 @@
 import { detectDelimiter, parseCsv, type Field } from "./csv";
 import { jsonText, parseJson, type JsonRecord } from "./json";
+import type { ParquetColumn } from "~/gen/dbselect/v1/dbselect_service_pb";
 import { addValue, noValues, type Values } from "./types";
 
-type Format = "csv" | "json";
+type Format = "csv" | "json" | "parquet";
+
+/** ParquetSource is a Parquet file, which the server reads where it is and the page never holds. */
+export interface ParquetSource {
+  path: string;
+  /** version is the file as its columns were read: the import refuses one changed since. */
+  version: string;
+  columns: ParquetColumn[];
+}
 
 /** Layout is how a file's text is read into rows of a field per source column. */
 export interface Layout {
@@ -15,8 +24,14 @@ export interface Layout {
 /** Mapping gives each source column the table column its values go to, or null to leave them out. */
 export type Mapping = { source: string; column: string | null }[];
 
-/** sniff tells a file's layout from its start: JSON begins with a bracket or a brace, anything else is CSV. */
-export function sniff(head: string): Layout {
+/**
+ * sniff tells a file's layout from its name and its start: Parquet's begins with its own mark, JSON with a bracket or
+ * a brace, and anything else is CSV.
+ */
+export function sniff(name: string, head: string): Layout {
+  if (/\.parquet$/i.test(name) || /^PAR[1E]/.test(head)) {
+    return { format: "parquet", delimiter: ",", header: true };
+  }
   const first = head.replace(/^﻿/, "").trimStart()[0];
   if (first === "[" || first === "{") {
     return { format: "json", delimiter: ",", header: true };
@@ -40,7 +55,7 @@ function numbered(count: number): string[] {
 /** tableName is a table's name taken from a file's: its words joined by underscores, without its extension. */
 export function tableName(file: string): string {
   return file
-    .replace(/\.(?:csv|tsv|txt|json|jsonl|ndjson)$/i, "")
+    .replace(/\.(?:csv|tsv|txt|json|jsonl|ndjson|parquet)$/i, "")
     .replace(/[^\p{L}\p{N}_]+/gu, "_")
     .replace(/^_+|_+$/g, "");
 }
@@ -56,6 +71,8 @@ function fieldsOf(record: JsonRecord, sources: string[]): Field[] {
 
 /** Scan is all of a file, read to its end: its columns, what each holds, its first rows, and how many it has. */
 export interface Scan {
+  /** parquet is a Parquet file as the server read it, whose values it holds. */
+  parquet?: ParquetSource;
   sources: string[];
   rows: Field[][];
   values: Values[];
@@ -189,7 +206,7 @@ export interface CellValue {
 
 /**
  * toCells is a row's values for the mapped columns, in the mapping's order. A field the file gave no value is
- * NULL when emptyIsNull is set and an empty string when it is not; JSON's null is always NULL.
+ * NULL when emptyIsNull is set and an empty string when it is not; JSON's null and Parquet's are always NULL.
  */
 export function toCells(
   row: Field[],
@@ -197,7 +214,7 @@ export function toCells(
   layout: Layout,
   emptyIsNull: boolean,
 ): CellValue[] {
-  const keepNull = emptyIsNull || layout.format === "json";
+  const keepNull = emptyIsNull || layout.format !== "csv";
   const cells: CellValue[] = [];
   mapping.forEach((m, i) => {
     if (m.column !== null) {

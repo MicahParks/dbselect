@@ -6,6 +6,7 @@ import (
 	"sync"
 
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgtype"
 	"google.golang.org/protobuf/proto"
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
@@ -112,6 +113,11 @@ func (d *DB) columnsFor(ctx context.Context, fds []pgconn.FieldDescription) ([]*
 			DataType: proto.String(info.name),
 			Category: info.category.Enum(),
 		}.Build()
+		// A numeric's modifier is its precision and its scale, four more than they are, and -1 where it has none.
+		if size := fd.TypeModifier - 4; fd.DataTypeOID == pgtype.NumericOID && size >= 0 && size&0xffff <= size>>16 {
+			columns[i].SetPrecision(uint32(size >> 16))
+			columns[i].SetScale(uint32(size & 0xffff))
+		}
 	}
 	return columns, nil
 }

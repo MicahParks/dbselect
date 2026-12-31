@@ -18,6 +18,8 @@ interface DesktopBridge {
   pickSaveFile(kind: SaveKind, defaultName: string, extension: string): Promise<string | null>;
   /** pickFolder shows the OS folder dialog and resolves to the folder's path, or to null when dismissed. */
   pickFolder(): Promise<string | null>;
+  /** pathOf is where a file the page was given, chosen or dropped, is on this machine, or "" where it is on none. */
+  pathOf(file: File): string;
   /**
    * aiWritesWait says how many writes of AI clients wait to be approved, and which is the newest and for which
    * connection, for the shell to tell of while its window is behind others.

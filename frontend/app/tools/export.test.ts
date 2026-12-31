@@ -19,7 +19,8 @@ import { running, type Step } from "./lifecycle";
 
 type Event = Parameters<typeof reduce>[1];
 
-const [csv, json, sql] = formatsOf(Engine.POSTGRESQL) as [
+const [csv, json, parquet, sql] = formatsOf(Engine.POSTGRESQL) as [
+  Options["format"],
   Options["format"],
   Options["format"],
   Options["format"],
@@ -32,10 +33,19 @@ function options(change: Partial<Options> = {}): Options {
 describe("formatsOf", () => {
   it("offers INSERT statements to an engine that speaks SQL alone", () => {
     const tests: Record<string, { engine: Engine; want: string[] }> = {
-      PostgreSQL: { engine: Engine.POSTGRESQL, want: ["CSV .csv", "JSON .json", "SQL .sql"] },
-      "SQL Server": { engine: Engine.SQLSERVER, want: ["CSV .csv", "JSON .json", "SQL .sql"] },
-      MongoDB: { engine: Engine.MONGODB, want: ["CSV .csv", "Extended JSON .json"] },
-      Redis: { engine: Engine.REDIS, want: ["CSV .csv", "JSON .json"] },
+      PostgreSQL: {
+        engine: Engine.POSTGRESQL,
+        want: ["CSV .csv", "JSON .json", "Parquet .parquet", "SQL .sql"],
+      },
+      "SQL Server": {
+        engine: Engine.SQLSERVER,
+        want: ["CSV .csv", "JSON .json", "Parquet .parquet", "SQL .sql"],
+      },
+      MongoDB: {
+        engine: Engine.MONGODB,
+        want: ["CSV .csv", "Extended JSON .json", "Parquet .parquet"],
+      },
+      Redis: { engine: Engine.REDIS, want: ["CSV .csv", "JSON .json", "Parquet .parquet"] },
     };
     for (const [name, tt] of Object.entries(tests)) {
       expect(
@@ -43,9 +53,10 @@ describe("formatsOf", () => {
         name,
       ).toEqual(tt.want);
     }
-    expect([csv.format, json.format, sql.format]).toEqual([
+    expect([csv.format, json.format, parquet.format, sql.format]).toEqual([
       ExportFormat.CSV,
       ExportFormat.JSON,
+      ExportFormat.PARQUET,
       ExportFormat.SQL,
     ]);
   });

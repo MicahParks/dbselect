@@ -170,6 +170,11 @@
   overflow-wrap: anywhere;
 }
 
+.export-lost {
+  display: block;
+  margin-block-start: var(--wa-space-2xs);
+}
+
 .tool-command,
 .tool-log {
   display: flex;

@@ -1,5 +1,7 @@
 // A table's rows and structure changed, then committed or taken back: the round trips tables.spec.ts runs on
 // PostgreSQL and engines.spec.ts on every engine, and the steps they are made of. helpers.ts re-exports them.
+import { dirname, resolve } from "node:path";
+
 import { expect, type Locator, type Page } from "@playwright/test";
 
 import {
@@ -193,7 +195,7 @@ export async function importRoundTrip(
 }
 
 /** newTableFromFile opens New table from a file… from the catalog, and is its dialog. */
-async function newTableFromFile(page: Page): Promise<Locator> {
+export async function newTableFromFile(page: Page): Promise<Locator> {
   // The menu's button takes no click while the catalog is read.
   await expect(page.getByRole("treeitem").first()).toBeVisible();
   await page.getByRole("button", { name: "Catalog options" }).click();
@@ -202,12 +204,12 @@ async function newTableFromFile(page: Page): Promise<Locator> {
 }
 
 /** rowsPanel is the open table's rows, without the first rows of a file that a dialog shows until it has closed. */
-function rowsPanel(page: Page): Locator {
+export function rowsPanel(page: Page): Locator {
   return page.getByRole("tabpanel", { name: "Rows" });
 }
 
 /** pickSchema picks the new table's schema, where the login sees more than one: the dialog asks for none where not. */
-async function pickSchema(page: Page, dialog: Locator, schema: string) {
+export async function pickSchema(page: Page, dialog: Locator, schema: string) {
   await expect(dialog.getByRole("textbox", { name: "Table name" })).toBeVisible();
   const schemas = dialog.getByRole("combobox", { name: "Schema" });
   if ((await schemas.count()) > 0) {
@@ -289,6 +291,46 @@ export async function importJSONIntoNewTable(page: Page, schema: string, table: 
   await page.waitForURL(new RegExp(`/${table}$`));
   await expect(rowsPanel(page).getByText("007", { exact: true })).toBeVisible();
   await expect(page.getByRole("gridcell", { name: /^\{\s*"by":\s*"ada"\s*\}$/ })).toBeVisible();
+}
+
+/** parquetFixture is a Parquet file of two rows, with a column of every type and a second row that gives only its code. */
+export const parquetFixture = resolve(
+  import.meta.dirname,
+  "../../internal/parquetfile/testdata/kinds.parquet",
+);
+
+/**
+ * withPaths stands in for the desktop shell, which alone tells where a file chosen is: every one is in folder. What else
+ * the page tells the shell goes nowhere.
+ */
+export async function withPaths(page: Page, folder: string) {
+  const standIn = (folder: string) => {
+    const shell = {
+      pathOf: (file: File) => `${folder}/${file.name}`,
+      aiWritesWait: () => undefined,
+      onReviewAiWrites: () => () => undefined,
+    };
+    (window as unknown as Record<string, unknown>).dbselectDesktop = shell;
+  };
+  await page.addInitScript(standIn, folder);
+  await page.evaluate(standIn, folder);
+}
+
+/** importParquetIntoNewTable makes a table with a column of every type a Parquet file has. It leaves the table open. */
+export async function importParquetIntoNewTable(page: Page, schema: string, table: string) {
+  await withPaths(page, dirname(parquetFixture));
+  const dialog = await newTableFromFile(page);
+  await dialog.locator("wa-file-input input[type=file]").setInputFiles(parquetFixture);
+  const name = dialog.getByRole("textbox", { name: "Table name" });
+  await expect(name).toHaveValue("kinds");
+  await name.fill(table);
+  await pickSchema(page, dialog, schema);
+  await dialog.getByRole("button", { name: "Create and import" }).click();
+  await expect(toast(page, `Created ${schema}.${table} with 2 rows`)).toBeVisible();
+  await page.waitForURL(new RegExp(`/${table}$`));
+  for (const exact of ["02134", "00501", "9223372036854775807", "18446744073709551615"]) {
+    await expect(rowsPanel(page).getByText(exact, { exact: true })).toBeVisible();
+  }
 }
 
 /** dropTable drops the open table from its Structure tab, once its name is typed. */

@@ -21,6 +21,9 @@ message ResultColumn {
   // data_type is the column's type as the engine names it.
   string data_type = 2;
   TypeCategory category = 3;
+  // precision and scale are a decimal's, where the database reports them beside the type's name.
+  uint32 precision = 4;
+  uint32 scale = 5;
 }
 
 // Cell carries a value in the engine's text form. It is also the input shape for edits.

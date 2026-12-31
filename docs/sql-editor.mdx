@@ -469,6 +469,7 @@ Renaming a connection keeps its saved queries with it, and deleting a connection
   - A number Excel can't hold exactly, such as a 64-bit ID, stays text, as dbSelect shows it. So does a timestamp with a time zone, and a date before March 1, 1900, which Excel and LibreOffice Calc count differently.
   - Each column is as wide as its longest value, up to 50 characters.
   - Excel holds at most 32,767 characters in a cell. A longer value is cut, and dbSelect says how many cells were cut.
+- **Download Parquet**: a file that keeps each column's type. See [Types in a Parquet file](#types-in-a-parquet-file).
 - **Download SQL**: the rows as `INSERT` statements. They name the statement's table if it selects plain columns from only one. Otherwise they name `table`, for you to replace. MongoDB, Redis®, and Valkey don't offer it.
 - **Copy as TSV** or **Copy as Markdown**: the selected rows, or all of them.
 
@@ -485,8 +486,26 @@ An export holds every row the result keeps, in the grid's order, whichever page 
 
 dbSelect runs the statement again on a separate connection, so the tab stays free for other work. That run doesn't see what the tab hasn't committed, its temporary tables, or its session settings. A statement that changes rows changes them again, so on a connection with [**Confirm writes**](/docs/connecting#confirm-writes) on, dbSelect asks before it exports one.
 
-The rows go to the file as they arrive, in the same CSV, JSON, or SQL as a download. The dialog counts the rows and bytes written, and no timeout stops the run. **Cancel the export** does, and deletes the unfinished file.
+The rows go to the file as they arrive, in the same CSV, JSON, Parquet, or SQL as a download. The dialog counts the rows and bytes written, and no timeout stops the run. **Cancel the export** does, and deletes the unfinished file.
 
 The file is written next to its name and moved into place at the end, so a failed export leaves nothing behind. A path you type never overwrites a file. One you pick with **Choose file…** does, once your system has asked.
 
+A Parquet file that has to widen a column's type partway through is written again from the rows already in it. The statement doesn't run twice.
+
 dbSelect reads the whole result into memory first on MongoDB, Redis®, Valkey, and DynamoDB. A result the database cuts short, as [OpenSearch](/docs/opensearch) does past its row limit, is refused instead of written in part.
+
+### Types in a Parquet file
+
+Each column is written as the Parquet type that matches its database type. A decimal keeps its precision and scale.
+
+- A timestamp with a time zone is written as the same moment in UTC, without the offset it had. One without a zone is marked as having none.
+- A ClickHouse `DateTime` in UTC is written as that moment. With another zone, or with none named, it's written as the time dbSelect shows, marked as having no zone.
+- Timestamps and times keep six digits of a second, or nine if a value has more than six.
+- A decimal whose precision the database doesn't report is written with 38 digits, and as many after the point as its longest value has.
+- An enum is written as text.
+- A type Parquet has no match for, such as an interval or a PostgreSQL array, is written as the text dbSelect shows. MongoDB's objects and arrays are written as JSON text.
+- If one value doesn't fit its column's type, the whole column is written as text. Examples are `infinity` in a PostgreSQL date and `0000-00-00` in a MySQL one.
+- SQLite and MongoDB can hold values of several types in one column. If that happens, or if SQLite doesn't report a type because the first row is NULL, the column is written as text.
+- MySQL and MariaDB show a `FLOAT` with six digits, and the file has the same six. A `DOUBLE` keeps every digit.
+
+dbSelect names the columns written as text, or says how many there are. Two columns of the same name are told apart by a number, such as `id` and `id_2`, because most readers refuse a file that names two alike.

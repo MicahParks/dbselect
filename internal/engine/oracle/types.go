@@ -89,7 +89,7 @@ func categoryOf(typeName string) dbselectv1.TypeCategory {
 }
 
 func column(c *sql.ColumnType) *dbselectv1.ResultColumn {
-	return resultColumn(c.Name(), c.DatabaseTypeName())
+	return engine.WithDecimalSize(resultColumn(c.Name(), c.DatabaseTypeName()), c)
 }
 
 func resultColumn(name, typeName string) *dbselectv1.ResultColumn {

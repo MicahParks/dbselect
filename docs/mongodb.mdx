@@ -134,7 +134,7 @@ A standalone server holds no transaction. There, each change is committed separa
 
 ### Import, create, and drop
 
-**Import** accepts a CSV or a JSON file, and reads each value by its field's types, as an edit does. The documents go in as each part of the file arrives, so other clients see them before the end. If MongoDB refuses one, dbSelect deletes every document the import inserted.
+**Import** accepts a CSV, a JSON, or a Parquet file, and reads each value by its field's types, as an edit does. The documents go in as each part of the file arrives, so other clients see them before the end. If MongoDB refuses one, dbSelect deletes every document the import inserted.
 
 MongoDB makes a collection on its first insert, so **New table** is off. Make one with `db.createCollection("name")` in the query editor. **Drop table…** drops a collection or a view.
 

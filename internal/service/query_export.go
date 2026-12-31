@@ -16,6 +16,7 @@ import (
 	"github.com/MicahParks/dbselect/gen/dbselect/v1/dbselectv1connect"
 	"github.com/MicahParks/dbselect/internal/engine"
 	"github.com/MicahParks/dbselect/internal/outfile"
+	"github.com/MicahParks/dbselect/internal/parquetfile"
 	"github.com/MicahParks/dbselect/internal/resultfile"
 )
 
@@ -39,9 +40,12 @@ func (s *Service) ExportQuery(ctx context.Context, req *dbselectv1.ExportQueryRe
 		return connect.NewError(connect.CodeInvalidArgument, "query_id must name the export, which CancelQuery stops by it")
 	}
 	buf := bufio.NewWriterSize(io.Discard, exportBuffer)
-	rows, err := resultfile.New(buf, resultfile.Options{Format: req.GetFormat(), Engine: conn.DB.Info().Engine, Table: req.GetTable()})
-	if err != nil {
-		return connect.NewError(connect.CodeInvalidArgument, err.Error())
+	parquet := req.GetFormat() == dbselectv1.ExportFormat_EXPORT_FORMAT_PARQUET
+	var rows resultWriter
+	if !parquet {
+		if rows, err = resultfile.New(buf, resultfile.Options{Format: req.GetFormat(), Engine: conn.DB.Info().Engine, Table: req.GetTable()}); err != nil {
+			return connect.NewError(connect.CodeInvalidArgument, err.Error())
+		}
 	}
 	path, err := outfile.FullPath(req.GetPath())
 	if err != nil {
@@ -51,8 +55,19 @@ func (s *Service) ExportQuery(ctx context.Context, req *dbselectv1.ExportQueryRe
 	if err != nil {
 		return exportFileError(err)
 	}
-	run := &exportRun{rows: rows, buf: buf, file: &countingWriter{w: file}, path: path, send: stream.Send}
-	buf.Reset(run.file)
+	var losses func() *dbselectv1.ParquetLosses
+	var written func() uint64
+	if parquet {
+		// It writes to the file itself: a type that gives way has it read the file back.
+		w := parquetfile.NewWriter(conn.DB.Info().Engine, file)
+		rows, losses, written = w, w.Losses, w.Written
+	}
+	counted := &countingWriter{w: file}
+	buf.Reset(counted)
+	run := &exportRun{rows: rows, path: path, send: stream.Send, written: func() uint64 { return counted.n + uint64(buf.Buffered()) }}
+	if parquet {
+		run.written = written
+	}
 
 	start := time.Now()
 	p := engine.ExecParams{QueryID: req.GetQueryId(), SQL: req.GetSql(), MaxRows: math.MaxInt, Single: true, CountAll: true}
@@ -79,14 +94,16 @@ func (s *Service) ExportQuery(ctx context.Context, req *dbselectv1.ExportQueryRe
 	if err != nil {
 		return rpcError(conn.DB, err)
 	}
-	return stream.Send(dbselectv1.ExportQueryResponse_builder{
-		Done: dbselectv1.ExportDone_builder{
-			Rows:           proto.Uint64(rows.Count()),
-			Bytes:          proto.Uint64(run.file.n),
-			Path:           proto.String(path),
-			DurationMillis: proto.Uint64(uint64(time.Since(start).Milliseconds())),
-		}.Build(),
-	}.Build())
+	done := dbselectv1.ExportDone_builder{
+		Rows:           proto.Uint64(rows.Count()),
+		Bytes:          proto.Uint64(run.written()),
+		Path:           proto.String(path),
+		DurationMillis: proto.Uint64(uint64(time.Since(start).Milliseconds())),
+	}.Build()
+	if parquet {
+		done.SetParquet(losses())
+	}
+	return stream.Send(dbselectv1.ExportQueryResponse_builder{Done: done}.Build())
 }
 
 // exportFileError refuses a file an export cannot be written to.
@@ -100,13 +117,21 @@ func exportFileError(err error) *connect.Error {
 	return connect.NewError(connect.CodeFailedPrecondition, err.Error())
 }
 
+// resultWriter writes one result to a file in one format: its columns once, its rows as they come, and its end.
+type resultWriter interface {
+	Columns(columns []*dbselectv1.ResultColumn) error
+	Rows(rows []*dbselectv1.Row) error
+	End() error
+	Count() uint64
+}
+
 // exportRun is one export as its statement's events arrive: the file's writer, and what the run said of itself.
 type exportRun struct {
-	rows *resultfile.Writer
-	buf  *bufio.Writer
-	file *countingWriter
+	rows resultWriter
 	path string
 	send func(*dbselectv1.ExportQueryResponse) error
+	// written is how many bytes the file has so far.
+	written func() uint64
 
 	columns bool
 	// partial is a result the database or its engine cut short: the file would not hold every row.
@@ -136,7 +161,7 @@ func (e *exportRun) event(event *dbselectv1.ExecuteQueryResponse) error {
 		return e.send(dbselectv1.ExportQueryResponse_builder{
 			Progress: dbselectv1.ExportProgress_builder{
 				Rows:  proto.Uint64(e.rows.Count()),
-				Bytes: proto.Uint64(e.file.n + uint64(e.buf.Buffered())),
+				Bytes: proto.Uint64(e.written()),
 			}.Build(),
 		}.Build())
 	case event.HasDone():

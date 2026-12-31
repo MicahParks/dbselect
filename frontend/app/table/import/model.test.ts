@@ -36,9 +36,14 @@ describe("sniff", () => {
   };
   for (const [name, { head, want }] of Object.entries(cases)) {
     it(name, () => {
-      expect(sniff(head)).toEqual(want);
+      expect(sniff("rows.csv", head)).toEqual(want);
     });
   }
+
+  it("knows a Parquet file by its name, or by the bytes it begins with", () => {
+    expect(sniff("rows.PARQUET", "").format).toBe("parquet");
+    expect(sniff("rows.csv", "PAR1\u0015\u0004").format).toBe("parquet");
+  });
 });
 
 describe("scan", () => {

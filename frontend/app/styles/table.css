@@ -736,6 +736,26 @@
   gap: var(--wa-space-m);
 }
 
+.import-columns wa-select {
+  overflow-wrap: anywhere;
+}
+
+/* A Parquet file's column: its name, its type in the file, and what of it is not kept. */
+.import-source {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--wa-space-2xs);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.import-source-type {
+  color: var(--wa-color-text-quiet);
+  font-size: var(--wa-font-size-2xs);
+  font-weight: var(--wa-font-weight-normal);
+}
+
 .import-problem {
   margin: 0;
   padding: var(--wa-space-s);

@@ -62,6 +62,12 @@ service DbSelectService {
   rpc CommitImport(CommitImportRequest) returns (CommitImportResponse);
   // CancelImport keeps none. It succeeds on an import that has already ended.
   rpc CancelImport(CancelImportRequest) returns (CancelImportResponse);
+  // ReadParquetFile reads a Parquet file on this machine for an import: its columns and some of its rows, and with
+  // measure what every row holds, streaming its progress. A file it refuses is a ParquetRefusal.
+  rpc ReadParquetFile(ReadParquetFileRequest) returns (stream ReadParquetFileResponse);
+  // ImportParquetFile inserts every row of a Parquet file into an open import, which CommitImport then keeps.
+  // Closing the stream stops it, and leaves the import to CancelImport.
+  rpc ImportParquetFile(ImportParquetFileRequest) returns (stream ImportParquetFileResponse);
   // AlterTable runs one table's or view's pending structure changes in the order given: in one transaction where
   // the engine's DDL can be rolled back, and otherwise up to the first statement the database refuses.
   rpc AlterTable(AlterTableRequest) returns (AlterTableResponse);
@@ -126,6 +132,8 @@ service DbSelectService {
   rpc ListPlaceholders(ListPlaceholdersRequest) returns (ListPlaceholdersResponse);
   // ExportQuery streams one statement's every row to a file on this machine; CancelQuery stops it.
   rpc ExportQuery(ExportQueryRequest) returns (stream ExportQueryResponse);
+  // EncodeParquet writes rows the page holds as a Parquet file, for the page to save.
+  rpc EncodeParquet(EncodeParquetRequest) returns (EncodeParquetResponse);
   rpc CancelQuery(CancelQueryRequest) returns (CancelQueryResponse);
   rpc ListConsoles(ListConsolesRequest) returns (ListConsolesResponse);
   rpc CommitTransaction(CommitTransactionRequest) returns (CommitTransactionResponse);
@@ -469,6 +477,137 @@ message CancelImportRequest {
 }
 
 message CancelImportResponse {}
+
+message ReadParquetFileRequest {
+  // path is the file, on the machine the app runs on.
+  string path = 1;
+  // skip_rows are the rows passed over before the first of max_rows.
+  uint64 skip_rows = 2;
+  uint32 max_rows = 3;
+  // measure reads the whole file and fills each column's measures.
+  bool measure = 4;
+}
+
+message ReadParquetFileResponse {
+  oneof event {
+    ParquetProgress progress = 1;
+    ParquetFile file = 2;
+  }
+}
+
+message ParquetProgress {
+  uint64 rows = 1;
+  uint64 total_rows = 2;
+}
+
+message ParquetFile {
+  repeated ParquetColumn columns = 1;
+  repeated Row rows = 2;
+  uint64 total_rows = 3;
+  uint64 size_bytes = 4;
+  // version names the file as it was read, for ImportParquetFile to refuse one changed since.
+  string version = 5;
+}
+
+enum ParquetKind {
+  PARQUET_KIND_UNSPECIFIED = 0;
+  PARQUET_KIND_TEXT = 1;
+  PARQUET_KIND_INTEGER = 2;
+  PARQUET_KIND_DECIMAL = 3;
+  PARQUET_KIND_DOUBLE = 4;
+  PARQUET_KIND_BOOLEAN = 5;
+  PARQUET_KIND_DATE = 6;
+  PARQUET_KIND_TIME = 7;
+  // PARQUET_KIND_TIMESTAMP is a date and a time with no zone, PARQUET_KIND_INSTANT one in UTC.
+  PARQUET_KIND_TIMESTAMP = 8;
+  PARQUET_KIND_INSTANT = 9;
+  PARQUET_KIND_UUID = 10;
+  PARQUET_KIND_JSON = 11;
+  PARQUET_KIND_BYTES = 12;
+}
+
+// ParquetColumn is one of a file's columns, a list or a struct being one.
+message ParquetColumn {
+  string name = 1;
+  // type is the file's own type: INT64, DECIMAL(18,4), LIST.
+  string type = 2;
+  ParquetKind kind = 3;
+  // required is a column that holds no NULL.
+  bool required = 4;
+  // nested is a list, a map, or a struct, whose values are JSON text.
+  bool nested = 5;
+  // unknown is a type dbSelect does not know, whose values are written as text.
+  bool unknown = 6;
+  uint32 precision = 7;
+  uint32 scale = 8;
+  // bits is an integer's size: 32, or 64.
+  uint32 bits = 9;
+  bool unsigned = 10;
+  // measures is set where the whole file was read.
+  ParquetMeasures measures = 11;
+}
+
+// ParquetMeasures are what every value of a column holds.
+message ParquetMeasures {
+  uint64 filled = 1;
+  // length is the longest value's, in characters.
+  uint64 length = 2;
+  // fraction is the most digits after a second's point.
+  uint32 fraction = 3;
+  sint32 first_year = 4;
+  sint32 last_year = 5;
+  // whole is the most digits of an integer.
+  uint32 whole = 6;
+  // wide is an integer past 64 signed bits.
+  bool wide = 7;
+  // not_finite is a NaN or an infinity.
+  bool not_finite = 8;
+}
+
+// ParquetRefusal is the detail of an error that is the file's fault.
+message ParquetRefusal {
+  ParquetRefusalReason reason = 1;
+  // detail is what the reader found.
+  string detail = 2;
+  uint64 size_bytes = 3;
+  // limit_bytes is the most a file refused as too large may unpack to.
+  uint64 limit_bytes = 4;
+  // rows are how many were read before it.
+  uint64 rows = 5;
+}
+
+enum ParquetRefusalReason {
+  PARQUET_REFUSAL_REASON_UNSPECIFIED = 0;
+  PARQUET_REFUSAL_REASON_DAMAGED = 1;
+  PARQUET_REFUSAL_REASON_TOO_LARGE = 2;
+  PARQUET_REFUSAL_REASON_NOT_PARQUET = 3;
+  PARQUET_REFUSAL_REASON_ENCRYPTED = 4;
+  PARQUET_REFUSAL_REASON_CHANGED = 5;
+}
+
+message ImportParquetFileRequest {
+  string connection_id = 1;
+  string import_id = 2;
+  // schema and name are the import's table, whose columns' types say how a value is written.
+  string schema = 3;
+  string name = 4;
+  string path = 5;
+  // version is the ParquetFile's.
+  string version = 6;
+  // columns are the import's columns in its order, each with the file's column that fills it.
+  repeated ParquetMapping columns = 7;
+}
+
+message ParquetMapping {
+  // source is a column's place in ParquetFile.columns.
+  uint32 source = 1;
+  string column = 2;
+}
+
+message ImportParquetFileResponse {
+  // rows_inserted counts the import's rows so far.
+  uint64 rows_inserted = 1;
+}
 
 message AlterTableRequest {
   string connection_id = 1;
@@ -1001,6 +1140,7 @@ enum ExportFormat {
   EXPORT_FORMAT_JSON = 2;
   // EXPORT_FORMAT_SQL is the rows as INSERT statements.
   EXPORT_FORMAT_SQL = 3;
+  EXPORT_FORMAT_PARQUET = 4;
 }
 
 message ExportQueryResponse {
@@ -1021,6 +1161,28 @@ message ExportDone {
   uint64 bytes = 2;
   string path = 3;
   uint64 duration_millis = 4;
+  // parquet is what a Parquet file did not keep the type of.
+  ParquetLosses parquet = 5;
+}
+
+// ParquetLosses names the columns of a Parquet file written without their type.
+message ParquetLosses {
+  // as_text are written as text: Parquet has no type for theirs, or the database did not report one.
+  repeated string as_text = 1;
+  // nested are objects and arrays, written as JSON text.
+  repeated string nested = 2;
+}
+
+message EncodeParquetRequest {
+  // engine is whose types the columns name.
+  Engine engine = 1;
+  repeated ResultColumn columns = 2;
+  repeated Row rows = 3;
+}
+
+message EncodeParquetResponse {
+  bytes file = 1;
+  ParquetLosses losses = 2;
 }
 
 message ExecuteQueryResponse {

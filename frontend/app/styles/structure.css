@@ -643,6 +643,19 @@
   padding-block-end: 0;
 }
 
+/* What of a file's type a column does not keep, under its fields. */
+.new-column-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--wa-space-2xs);
+  grid-column: 2 / -1;
+  order: 1;
+}
+
+.new-column-chips:empty {
+  display: none;
+}
+
 .new-table-foot {
   display: flex;
   flex-wrap: wrap;

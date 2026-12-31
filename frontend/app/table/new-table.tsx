@@ -19,17 +19,19 @@ import { type KeyboardEvent, useCallback, useEffect, useId, useRef, useState } f
 import { ErrorCallout } from "~/components/error-callout";
 import { notify } from "~/components/toast";
 import { Capability } from "~/gen/dbselect/v1/connection_pb";
-import { client, errorMessage } from "~/lib/api";
+import { client, errorMessage, parquetRefusalOf } from "~/lib/api";
 import { autofocus } from "~/lib/autofocus";
 import { can, engineText } from "~/lib/engine";
 import { own, typed } from "~/lib/events";
 import { invalidateCatalog } from "~/lib/session";
-import { countOf, formatCount } from "~/lib/text";
+import { countOf, formatBytes, formatCount } from "~/lib/text";
 import { useConfirmedWrite } from "~/workspace/confirm-writes";
 import { useWorkspace } from "~/workspace/context";
 import { CreateFold } from "./create-fold";
 import { defaultsReason, keyReason, optionValues, type OptionInputs } from "./create-options";
 import { tableName, type Mapping } from "./import/model";
+import { parquetTypes } from "./import/parquet-types";
+import { foundIn, ParquetChips, refusedAfter } from "./import/parquet-view";
 import { ImportProgress } from "./import/parts";
 import { ImportFailed, importIntoNew } from "./import/run";
 import { FirstRows, TableFileFields, useTableFile, type TableFile } from "./import/table-file";
@@ -43,6 +45,8 @@ interface NewColumn extends ColumnSpec {
   key: boolean;
   /** source is the column of the file that fills it, by its place, where one does. */
   source?: number;
+  /** zoneDropped is a type the file gave it that keeps no zone, where the file's values have one. */
+  zoneDropped?: string;
 }
 
 /**
@@ -95,17 +99,20 @@ export function NewTableDialog({
   }, [words.idType, words.keys, words.notNull]);
   const typesOf = ({ found }: TableFile, empty: boolean) =>
     columnTypes(connection.engine, found.values, found.count, empty);
-  const source = useTableFile((read) => {
-    const types = typesOf(read, emptyIsNull);
+  const source = useTableFile(true, (read) => {
+    const { parquet } = read.found;
+    const given = parquet && parquetTypes(connection.engine, parquet.columns);
+    const types = given?.map((t) => t.dataType) ?? typesOf(read, emptyIsNull);
     setColumns(
       read.found.sources.map((name, i) => ({
         id: i + 1,
         name,
         dataType: types[i] ?? "",
-        nullable: true,
+        nullable: parquet?.columns[i]?.required !== true,
         defaultValue: "",
         key: false,
         source: i,
+        zoneDropped: given?.[i]?.zoneDropped,
       })),
     );
     setLastId(read.found.sources.length);
@@ -116,6 +123,7 @@ export function NewTableDialog({
     setName((now) => (now.trim() === "" || now === last ? next : now));
   });
   const { read, clear } = source;
+  const parquet = read?.found.parquet;
   // A type the customer has written stays: only one the file gave follows what an empty field is.
   const setEmpty = (empty: boolean) => {
     setEmptyIsNull(empty);
@@ -175,7 +183,7 @@ export function NewTableDialog({
     schema: schemas[schema] ?? "",
     name: name.trim(),
     table: {
-      columns: columns.map(({ id: _, key: __, source: ___, ...c }) => ({
+      columns: columns.map(({ id: _, key: __, source: ___, zoneDropped: ____, ...c }) => ({
         ...c,
         name: c.name.trim(),
         dataType: c.dataType.trim(),
@@ -236,6 +244,7 @@ export function NewTableDialog({
           name: request.name,
           file: read.file,
           layout: read.layout,
+          parquet: read.found.parquet,
           sources: read.found.sources,
           mapping,
           emptyIsNull,
@@ -292,6 +301,7 @@ export function NewTableDialog({
   };
   const action = fromFile ? "Create and import" : "Create table";
   const imported = create.error instanceof ImportFailed ? create.error : undefined;
+  const refusal = parquetRefusalOf(imported?.cause);
   const confirmed = useConfirmedWrite();
   const submit = () => {
     if (ready && !create.isPending) {
@@ -353,6 +363,9 @@ export function NewTableDialog({
             <TableFileFields
               source={source}
               why="so each column's type holds every value"
+              parquet={(file) =>
+                `Reading all ${formatBytes(file.size)} of ${file.name}: its types are the file's own.`
+              }
               emptyIsNull={emptyIsNull}
               disabled={create.isPending}
               onClear={() => {
@@ -390,6 +403,11 @@ export function NewTableDialog({
             </div>
             <fieldset className="new-table-part">
               <legend className="eyebrow">Columns</legend>
+              {parquet && (
+                <p className="form-note text-quiet">
+                  Each type below is the one the file gives. Change any before the table is made.
+                </p>
+              )}
               <ol className="new-columns">
                 {columns.map((c, i) => (
                   <li
@@ -428,6 +446,19 @@ export function NewTableDialog({
                       onInput={(e) => set(c.id, { defaultValue: typed(e) })}
                     ></wa-input>
                     <span className="new-column-flags">
+                      {c.source !== undefined && parquet?.columns[c.source] && (
+                        <span className="new-column-chips">
+                          <ParquetChips column={parquet.columns[c.source]!} />
+                          {c.zoneDropped !== undefined && c.dataType === c.zoneDropped && (
+                            <span
+                              className="chip chip-warning"
+                              title={`${words.name}'s ${c.zoneDropped} keeps no zone: each value is written as UTC.`}
+                            >
+                              zone dropped
+                            </span>
+                          )}
+                        </span>
+                      )}
                       <wa-checkbox
                         size="s"
                         checked={c.nullable}
@@ -544,8 +575,12 @@ export function NewTableDialog({
                   <ErrorCallout title="The table was not created" error={create.error} />
                 )}
                 {imported && (
-                  <ErrorCallout title="Nothing was imported" error={imported.cause}>
+                  <ErrorCallout
+                    title="Nothing was imported"
+                    error={refusal ? foundIn(refusal) : imported.cause}
+                  >
                     <span>
+                      {refusal && refusedAfter(refusal) !== "" && `${refusedAfter(refusal)} `}
                       {imported.kept === undefined
                         ? "The new table was dropped. Change a column or its type and create it again."
                         : `The new table could not be dropped, so it is still there: ${errorMessage(imported.kept)}`}

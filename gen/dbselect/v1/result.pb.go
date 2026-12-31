@@ -302,6 +302,8 @@ type ResultColumn struct {
 	xxx_hidden_Name        *string                `protobuf:"bytes,1,opt,name=name"`
 	xxx_hidden_DataType    *string                `protobuf:"bytes,2,opt,name=data_type,json=dataType"`
 	xxx_hidden_Category    TypeCategory           `protobuf:"varint,3,opt,name=category,enum=dbselect.v1.TypeCategory"`
+	xxx_hidden_Precision   uint32                 `protobuf:"varint,4,opt,name=precision"`
+	xxx_hidden_Scale       uint32                 `protobuf:"varint,5,opt,name=scale"`
 	XXX_raceDetectHookData protoimpl.RaceDetectHookData
 	XXX_presence           [1]uint32
 	unknownFields          protoimpl.UnknownFields
@@ -362,19 +364,43 @@ func (x *ResultColumn) GetCategory() TypeCategory {
 	return TypeCategory_TYPE_CATEGORY_UNSPECIFIED
 }
 
+func (x *ResultColumn) GetPrecision() uint32 {
+	if x != nil {
+		return x.xxx_hidden_Precision
+	}
+	return 0
+}
+
+func (x *ResultColumn) GetScale() uint32 {
+	if x != nil {
+		return x.xxx_hidden_Scale
+	}
+	return 0
+}
+
 func (x *ResultColumn) SetName(v string) {
 	x.xxx_hidden_Name = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 3)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 5)
 }
 
 func (x *ResultColumn) SetDataType(v string) {
 	x.xxx_hidden_DataType = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 3)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 5)
 }
 
 func (x *ResultColumn) SetCategory(v TypeCategory) {
 	x.xxx_hidden_Category = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 3)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 5)
+}
+
+func (x *ResultColumn) SetPrecision(v uint32) {
+	x.xxx_hidden_Precision = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 5)
+}
+
+func (x *ResultColumn) SetScale(v uint32) {
+	x.xxx_hidden_Scale = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 5)
 }
 
 func (x *ResultColumn) HasName() bool {
@@ -398,6 +424,20 @@ func (x *ResultColumn) HasCategory() bool {
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 2)
 }
 
+func (x *ResultColumn) HasPrecision() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 3)
+}
+
+func (x *ResultColumn) HasScale() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 4)
+}
+
 func (x *ResultColumn) ClearName() {
 	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
 	x.xxx_hidden_Name = nil
@@ -413,6 +453,16 @@ func (x *ResultColumn) ClearCategory() {
 	x.xxx_hidden_Category = TypeCategory_TYPE_CATEGORY_UNSPECIFIED
 }
 
+func (x *ResultColumn) ClearPrecision() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 3)
+	x.xxx_hidden_Precision = 0
+}
+
+func (x *ResultColumn) ClearScale() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 4)
+	x.xxx_hidden_Scale = 0
+}
+
 type ResultColumn_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
@@ -420,6 +470,9 @@ type ResultColumn_builder struct {
 	// data_type is the column's type as the engine names it.
 	DataType *string
 	Category *TypeCategory
+	// precision and scale are a decimal's, where the database reports them beside the type's name.
+	Precision *uint32
+	Scale     *uint32
 }
 
 func (b0 ResultColumn_builder) Build() *ResultColumn {
@@ -427,16 +480,24 @@ func (b0 ResultColumn_builder) Build() *ResultColumn {
 	b, x := &b0, m0
 	_, _ = b, x
 	if b.Name != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 3)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 5)
 		x.xxx_hidden_Name = b.Name
 	}
 	if b.DataType != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 3)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 5)
 		x.xxx_hidden_DataType = b.DataType
 	}
 	if b.Category != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 3)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 5)
 		x.xxx_hidden_Category = *b.Category
+	}
+	if b.Precision != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 5)
+		x.xxx_hidden_Precision = *b.Precision
+	}
+	if b.Scale != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 5)
+		x.xxx_hidden_Scale = *b.Scale
 	}
 	return m0
 }
@@ -4950,11 +5011,13 @@ var File_dbselect_v1_result_proto protoreflect.FileDescriptor
 
 const file_dbselect_v1_result_proto_rawDesc = "" +
 	"\n" +
-	"\x18dbselect/v1/result.proto\x12\vdbselect.v1\"v\n" +
+	"\x18dbselect/v1/result.proto\x12\vdbselect.v1\"\xaa\x01\n" +
 	"\fResultColumn\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x1b\n" +
 	"\tdata_type\x18\x02 \x01(\tR\bdataType\x125\n" +
-	"\bcategory\x18\x03 \x01(\x0e2\x19.dbselect.v1.TypeCategoryR\bcategory\"K\n" +
+	"\bcategory\x18\x03 \x01(\x0e2\x19.dbselect.v1.TypeCategoryR\bcategory\x12\x1c\n" +
+	"\tprecision\x18\x04 \x01(\rR\tprecision\x12\x14\n" +
+	"\x05scale\x18\x05 \x01(\rR\x05scale\"K\n" +
 	"\x04Cell\x12\x12\n" +
 	"\x04text\x18\x01 \x01(\tR\x04text\x12\x17\n" +
 	"\ais_null\x18\x02 \x01(\bR\x06isNull\x12\x16\n" +

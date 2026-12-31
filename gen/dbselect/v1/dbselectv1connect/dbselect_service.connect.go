@@ -79,6 +79,12 @@ const (
 	// DbSelectServiceCancelImportProcedure is the procedure name of the DbSelectService's CancelImport
 	// RPC.
 	DbSelectServiceCancelImportProcedure = "/dbselect.v1.DbSelectService/CancelImport"
+	// DbSelectServiceReadParquetFileProcedure is the procedure name of the DbSelectService's
+	// ReadParquetFile RPC.
+	DbSelectServiceReadParquetFileProcedure = "/dbselect.v1.DbSelectService/ReadParquetFile"
+	// DbSelectServiceImportParquetFileProcedure is the procedure name of the DbSelectService's
+	// ImportParquetFile RPC.
+	DbSelectServiceImportParquetFileProcedure = "/dbselect.v1.DbSelectService/ImportParquetFile"
 	// DbSelectServiceAlterTableProcedure is the procedure name of the DbSelectService's AlterTable RPC.
 	DbSelectServiceAlterTableProcedure = "/dbselect.v1.DbSelectService/AlterTable"
 	// DbSelectServiceCreateTableProcedure is the procedure name of the DbSelectService's CreateTable
@@ -164,6 +170,9 @@ const (
 	// DbSelectServiceExportQueryProcedure is the procedure name of the DbSelectService's ExportQuery
 	// RPC.
 	DbSelectServiceExportQueryProcedure = "/dbselect.v1.DbSelectService/ExportQuery"
+	// DbSelectServiceEncodeParquetProcedure is the procedure name of the DbSelectService's
+	// EncodeParquet RPC.
+	DbSelectServiceEncodeParquetProcedure = "/dbselect.v1.DbSelectService/EncodeParquet"
 	// DbSelectServiceCancelQueryProcedure is the procedure name of the DbSelectService's CancelQuery
 	// RPC.
 	DbSelectServiceCancelQueryProcedure = "/dbselect.v1.DbSelectService/CancelQuery"
@@ -347,6 +356,20 @@ var (
 			StreamType: connect.StreamTypeUnary,
 			Schema:     v1.File_dbselect_v1_dbselect_service_proto.Services().ByName("DbSelectService").Methods().ByName("CancelImport"),
 			Procedure:  DbSelectServiceCancelImportProcedure,
+		}
+	})
+	dbSelectServiceReadParquetFileSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeServer,
+			Schema:     v1.File_dbselect_v1_dbselect_service_proto.Services().ByName("DbSelectService").Methods().ByName("ReadParquetFile"),
+			Procedure:  DbSelectServiceReadParquetFileProcedure,
+		}
+	})
+	dbSelectServiceImportParquetFileSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeServer,
+			Schema:     v1.File_dbselect_v1_dbselect_service_proto.Services().ByName("DbSelectService").Methods().ByName("ImportParquetFile"),
+			Procedure:  DbSelectServiceImportParquetFileProcedure,
 		}
 	})
 	dbSelectServiceAlterTableSpec = sync.OnceValue(func() connect.Spec {
@@ -559,6 +582,13 @@ var (
 			Procedure:  DbSelectServiceExportQueryProcedure,
 		}
 	})
+	dbSelectServiceEncodeParquetSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_dbselect_v1_dbselect_service_proto.Services().ByName("DbSelectService").Methods().ByName("EncodeParquet"),
+			Procedure:  DbSelectServiceEncodeParquetProcedure,
+		}
+	})
 	dbSelectServiceCancelQuerySpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -677,6 +707,12 @@ type DbSelectServiceClient interface {
 	CommitImport(context.Context, *v1.CommitImportRequest) (*v1.CommitImportResponse, error)
 	// CancelImport keeps none. It succeeds on an import that has already ended.
 	CancelImport(context.Context, *v1.CancelImportRequest) (*v1.CancelImportResponse, error)
+	// ReadParquetFile reads a Parquet file on this machine for an import: its columns and some of its rows, and with
+	// measure what every row holds, streaming its progress. A file it refuses is a ParquetRefusal.
+	ReadParquetFile(context.Context, *v1.ReadParquetFileRequest) (DbSelectServiceReadParquetFileClientStream, error)
+	// ImportParquetFile inserts every row of a Parquet file into an open import, which CommitImport then keeps.
+	// Closing the stream stops it, and leaves the import to CancelImport.
+	ImportParquetFile(context.Context, *v1.ImportParquetFileRequest) (DbSelectServiceImportParquetFileClientStream, error)
 	// AlterTable runs one table's or view's pending structure changes in the order given: in one transaction where
 	// the engine's DDL can be rolled back, and otherwise up to the first statement the database refuses.
 	AlterTable(context.Context, *v1.AlterTableRequest) (*v1.AlterTableResponse, error)
@@ -741,6 +777,8 @@ type DbSelectServiceClient interface {
 	ListPlaceholders(context.Context, *v1.ListPlaceholdersRequest) (*v1.ListPlaceholdersResponse, error)
 	// ExportQuery streams one statement's every row to a file on this machine; CancelQuery stops it.
 	ExportQuery(context.Context, *v1.ExportQueryRequest) (DbSelectServiceExportQueryClientStream, error)
+	// EncodeParquet writes rows the page holds as a Parquet file, for the page to save.
+	EncodeParquet(context.Context, *v1.EncodeParquetRequest) (*v1.EncodeParquetResponse, error)
 	CancelQuery(context.Context, *v1.CancelQueryRequest) (*v1.CancelQueryResponse, error)
 	ListConsoles(context.Context, *v1.ListConsolesRequest) (*v1.ListConsolesResponse, error)
 	CommitTransaction(context.Context, *v1.CommitTransactionRequest) (*v1.CommitTransactionResponse, error)
@@ -787,6 +825,48 @@ func (s DbSelectServiceExportSchemaDocumentClientStream) Receive() (*v1.ExportSc
 // Close releases the stream's resources. It is idempotent and is typically deferred to clean up a
 // stream abandoned before io.EOF.
 func (s DbSelectServiceExportSchemaDocumentClientStream) Close() error {
+	return s.stream.Close()
+}
+
+// DbSelectServiceReadParquetFileClientStream is the client stream for the DbSelectService's
+// ReadParquetFile RPC.
+type DbSelectServiceReadParquetFileClientStream struct {
+	stream connect.ClientStream
+}
+
+// Receive returns the next response message from the server.
+func (s DbSelectServiceReadParquetFileClientStream) Receive() (*v1.ReadParquetFileResponse, error) {
+	var res v1.ReadParquetFileResponse
+	if err := s.stream.Receive(&res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+// Close releases the stream's resources. It is idempotent and is typically deferred to clean up a
+// stream abandoned before io.EOF.
+func (s DbSelectServiceReadParquetFileClientStream) Close() error {
+	return s.stream.Close()
+}
+
+// DbSelectServiceImportParquetFileClientStream is the client stream for the DbSelectService's
+// ImportParquetFile RPC.
+type DbSelectServiceImportParquetFileClientStream struct {
+	stream connect.ClientStream
+}
+
+// Receive returns the next response message from the server.
+func (s DbSelectServiceImportParquetFileClientStream) Receive() (*v1.ImportParquetFileResponse, error) {
+	var res v1.ImportParquetFileResponse
+	if err := s.stream.Receive(&res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+// Close releases the stream's resources. It is idempotent and is typically deferred to clean up a
+// stream abandoned before io.EOF.
+func (s DbSelectServiceImportParquetFileClientStream) Close() error {
 	return s.stream.Close()
 }
 
@@ -1080,6 +1160,12 @@ type DbSelectServiceHandler interface {
 	CommitImport(context.Context, *v1.CommitImportRequest) (*v1.CommitImportResponse, error)
 	// CancelImport keeps none. It succeeds on an import that has already ended.
 	CancelImport(context.Context, *v1.CancelImportRequest) (*v1.CancelImportResponse, error)
+	// ReadParquetFile reads a Parquet file on this machine for an import: its columns and some of its rows, and with
+	// measure what every row holds, streaming its progress. A file it refuses is a ParquetRefusal.
+	ReadParquetFile(context.Context, *v1.ReadParquetFileRequest, DbSelectServiceReadParquetFileServerStream) error
+	// ImportParquetFile inserts every row of a Parquet file into an open import, which CommitImport then keeps.
+	// Closing the stream stops it, and leaves the import to CancelImport.
+	ImportParquetFile(context.Context, *v1.ImportParquetFileRequest, DbSelectServiceImportParquetFileServerStream) error
 	// AlterTable runs one table's or view's pending structure changes in the order given: in one transaction where
 	// the engine's DDL can be rolled back, and otherwise up to the first statement the database refuses.
 	AlterTable(context.Context, *v1.AlterTableRequest) (*v1.AlterTableResponse, error)
@@ -1144,6 +1230,8 @@ type DbSelectServiceHandler interface {
 	ListPlaceholders(context.Context, *v1.ListPlaceholdersRequest) (*v1.ListPlaceholdersResponse, error)
 	// ExportQuery streams one statement's every row to a file on this machine; CancelQuery stops it.
 	ExportQuery(context.Context, *v1.ExportQueryRequest, DbSelectServiceExportQueryServerStream) error
+	// EncodeParquet writes rows the page holds as a Parquet file, for the page to save.
+	EncodeParquet(context.Context, *v1.EncodeParquetRequest) (*v1.EncodeParquetResponse, error)
 	CancelQuery(context.Context, *v1.CancelQueryRequest) (*v1.CancelQueryResponse, error)
 	ListConsoles(context.Context, *v1.ListConsolesRequest) (*v1.ListConsolesResponse, error)
 	CommitTransaction(context.Context, *v1.CommitTransactionRequest) (*v1.CommitTransactionResponse, error)
@@ -1192,6 +1280,8 @@ func RegisterDbSelectServiceHandler(server *connect.Server, svc DbSelectServiceH
 		connect.Method{Spec: dbSelectServiceImportRowsSpec(), Handler: adapter.importRows},
 		connect.Method{Spec: dbSelectServiceCommitImportSpec(), Handler: adapter.commitImport},
 		connect.Method{Spec: dbSelectServiceCancelImportSpec(), Handler: adapter.cancelImport},
+		connect.Method{Spec: dbSelectServiceReadParquetFileSpec(), Handler: adapter.readParquetFile},
+		connect.Method{Spec: dbSelectServiceImportParquetFileSpec(), Handler: adapter.importParquetFile},
 		connect.Method{Spec: dbSelectServiceAlterTableSpec(), Handler: adapter.alterTable},
 		connect.Method{Spec: dbSelectServiceCreateTableSpec(), Handler: adapter.createTable},
 		connect.Method{Spec: dbSelectServiceDropTableSpec(), Handler: adapter.dropTable},
@@ -1222,6 +1312,7 @@ func RegisterDbSelectServiceHandler(server *connect.Server, svc DbSelectServiceH
 		connect.Method{Spec: dbSelectServiceExecuteQuerySpec(), Handler: adapter.executeQuery},
 		connect.Method{Spec: dbSelectServiceListPlaceholdersSpec(), Handler: adapter.listPlaceholders},
 		connect.Method{Spec: dbSelectServiceExportQuerySpec(), Handler: adapter.exportQuery},
+		connect.Method{Spec: dbSelectServiceEncodeParquetSpec(), Handler: adapter.encodeParquet},
 		connect.Method{Spec: dbSelectServiceCancelQuerySpec(), Handler: adapter.cancelQuery},
 		connect.Method{Spec: dbSelectServiceListConsolesSpec(), Handler: adapter.listConsoles},
 		connect.Method{Spec: dbSelectServiceCommitTransactionSpec(), Handler: adapter.commitTransaction},
@@ -1249,6 +1340,38 @@ func (s DbSelectServiceExportSchemaDocumentServerStream) SendHeaders() error {
 
 // Send sends a response message to the client.
 func (s DbSelectServiceExportSchemaDocumentServerStream) Send(res *v1.ExportSchemaDocumentResponse) error {
+	return s.stream.Send(res)
+}
+
+// DbSelectServiceReadParquetFileServerStream is the server stream for the DbSelectService's
+// ReadParquetFile RPC.
+type DbSelectServiceReadParquetFileServerStream struct {
+	stream connect.ServerStream
+}
+
+// SendHeaders flushes the response headers without a message. The first Send does this implicitly.
+func (s DbSelectServiceReadParquetFileServerStream) SendHeaders() error {
+	return s.stream.SendHeaders()
+}
+
+// Send sends a response message to the client.
+func (s DbSelectServiceReadParquetFileServerStream) Send(res *v1.ReadParquetFileResponse) error {
+	return s.stream.Send(res)
+}
+
+// DbSelectServiceImportParquetFileServerStream is the server stream for the DbSelectService's
+// ImportParquetFile RPC.
+type DbSelectServiceImportParquetFileServerStream struct {
+	stream connect.ServerStream
+}
+
+// SendHeaders flushes the response headers without a message. The first Send does this implicitly.
+func (s DbSelectServiceImportParquetFileServerStream) SendHeaders() error {
+	return s.stream.SendHeaders()
+}
+
+// Send sends a response message to the client.
+func (s DbSelectServiceImportParquetFileServerStream) Send(res *v1.ImportParquetFileResponse) error {
 	return s.stream.Send(res)
 }
 
@@ -1530,6 +1653,14 @@ func (UnimplementedDbSelectServiceHandler) CancelImport(context.Context, *v1.Can
 	return nil, connect.NewError(connect.CodeUnimplemented, "dbselect.v1.DbSelectService.CancelImport is not implemented")
 }
 
+func (UnimplementedDbSelectServiceHandler) ReadParquetFile(context.Context, *v1.ReadParquetFileRequest, DbSelectServiceReadParquetFileServerStream) error {
+	return connect.NewError(connect.CodeUnimplemented, "dbselect.v1.DbSelectService.ReadParquetFile is not implemented")
+}
+
+func (UnimplementedDbSelectServiceHandler) ImportParquetFile(context.Context, *v1.ImportParquetFileRequest, DbSelectServiceImportParquetFileServerStream) error {
+	return connect.NewError(connect.CodeUnimplemented, "dbselect.v1.DbSelectService.ImportParquetFile is not implemented")
+}
+
 func (UnimplementedDbSelectServiceHandler) AlterTable(context.Context, *v1.AlterTableRequest) (*v1.AlterTableResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "dbselect.v1.DbSelectService.AlterTable is not implemented")
 }
@@ -1648,6 +1779,10 @@ func (UnimplementedDbSelectServiceHandler) ListPlaceholders(context.Context, *v1
 
 func (UnimplementedDbSelectServiceHandler) ExportQuery(context.Context, *v1.ExportQueryRequest, DbSelectServiceExportQueryServerStream) error {
 	return connect.NewError(connect.CodeUnimplemented, "dbselect.v1.DbSelectService.ExportQuery is not implemented")
+}
+
+func (UnimplementedDbSelectServiceHandler) EncodeParquet(context.Context, *v1.EncodeParquetRequest) (*v1.EncodeParquetResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "dbselect.v1.DbSelectService.EncodeParquet is not implemented")
 }
 
 func (UnimplementedDbSelectServiceHandler) CancelQuery(context.Context, *v1.CancelQueryRequest) (*v1.CancelQueryResponse, error) {
@@ -1864,6 +1999,22 @@ func (c *dbSelectServiceClient) CancelImport(ctx context.Context, req *v1.Cancel
 		return nil, err
 	}
 	return &res, nil
+}
+
+func (c *dbSelectServiceClient) ReadParquetFile(ctx context.Context, req *v1.ReadParquetFileRequest) (DbSelectServiceReadParquetFileClientStream, error) {
+	stream, err := c.client.CallServerStream(ctx, dbSelectServiceReadParquetFileSpec(), req)
+	if err != nil {
+		return DbSelectServiceReadParquetFileClientStream{}, err
+	}
+	return DbSelectServiceReadParquetFileClientStream{stream: stream}, nil
+}
+
+func (c *dbSelectServiceClient) ImportParquetFile(ctx context.Context, req *v1.ImportParquetFileRequest) (DbSelectServiceImportParquetFileClientStream, error) {
+	stream, err := c.client.CallServerStream(ctx, dbSelectServiceImportParquetFileSpec(), req)
+	if err != nil {
+		return DbSelectServiceImportParquetFileClientStream{}, err
+	}
+	return DbSelectServiceImportParquetFileClientStream{stream: stream}, nil
 }
 
 func (c *dbSelectServiceClient) AlterTable(ctx context.Context, req *v1.AlterTableRequest) (*v1.AlterTableResponse, error) {
@@ -2104,6 +2255,14 @@ func (c *dbSelectServiceClient) ExportQuery(ctx context.Context, req *v1.ExportQ
 		return DbSelectServiceExportQueryClientStream{}, err
 	}
 	return DbSelectServiceExportQueryClientStream{stream: stream}, nil
+}
+
+func (c *dbSelectServiceClient) EncodeParquet(ctx context.Context, req *v1.EncodeParquetRequest) (*v1.EncodeParquetResponse, error) {
+	var res v1.EncodeParquetResponse
+	if err := c.client.CallUnary(ctx, dbSelectServiceEncodeParquetSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
 }
 
 func (c *dbSelectServiceClient) CancelQuery(ctx context.Context, req *v1.CancelQueryRequest) (*v1.CancelQueryResponse, error) {
@@ -2444,6 +2603,22 @@ func (h dbSelectServiceHandler) cancelImport(ctx context.Context, _ connect.Spec
 	return stream.Send(res)
 }
 
+func (h dbSelectServiceHandler) readParquetFile(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ReadParquetFileRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	return h.svc.ReadParquetFile(ctx, &req, DbSelectServiceReadParquetFileServerStream{stream: stream})
+}
+
+func (h dbSelectServiceHandler) importParquetFile(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ImportParquetFileRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	return h.svc.ImportParquetFile(ctx, &req, DbSelectServiceImportParquetFileServerStream{stream: stream})
+}
+
 func (h dbSelectServiceHandler) alterTable(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
 	var req v1.AlterTableRequest
 	if err := stream.Receive(&req); err != nil {
@@ -2758,6 +2933,18 @@ func (h dbSelectServiceHandler) exportQuery(ctx context.Context, _ connect.Spec,
 		return err
 	}
 	return h.svc.ExportQuery(ctx, &req, DbSelectServiceExportQueryServerStream{stream: stream})
+}
+
+func (h dbSelectServiceHandler) encodeParquet(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.EncodeParquetRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.EncodeParquet(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
 }
 
 func (h dbSelectServiceHandler) cancelQuery(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {

@@ -71,17 +71,9 @@ done
 docker compose up -d --wait $services
 
 dev=.dev
-# What these servers hold is made again by each suite, so none waits for the disk at a commit: together their small
-# writes fill it, and then everything beside them is slow.
-psql_init() {
-    { printf 'ALTER SYSTEM SET %s = off;\n' fsync synchronous_commit full_page_writes; echo '\o /dev/null'; echo 'SELECT pg_reload_conf();'; echo '\o'; cat dev/postgres-init.sql; } |
-        docker compose exec -T "$1" psql -q -U dbselect -d dbselect -v ON_ERROR_STOP=1
-}
+psql_init() { docker compose exec -T "$1" psql -q -U dbselect -d dbselect -v ON_ERROR_STOP=1 < dev/postgres-init.sql; }
 sqlcmd() { docker compose exec -T "$1" /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P Dbselect-sa-1 -b "${@:2}"; }
-oracle_init() {
-    { echo 'SET FEEDBACK OFF'; printf 'ALTER SYSTEM SET %s SCOPE = MEMORY;\n' 'commit_logging = batch' 'commit_wait = nowait'; sed "s/FREEPDB1/$2/" dev/oracle-init.sql; } |
-        docker compose exec -T "$1" sqlplus -S -L / as sysdba
-}
+oracle_init() { sed "s/FREEPDB1/$2/" dev/oracle-init.sql | docker compose exec -T "$1" sqlplus -S -L / as sysdba; }
 copy() {
     mkdir -p "$3"
     for f in "${@:4}"; do
@@ -106,13 +98,6 @@ init_postgres() {
     printf "SELECT 'CREATE DATABASE %s' WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = '%s')\\gexec\n" pooled pooled pooled_prepared pooled_prepared pooled_supavisor pooled_supavisor |
         docker compose exec -T postgres psql -q -U dbselect -d dbselect -v ON_ERROR_STOP=1
     docker compose exec -T cockroachdb-n1 ./cockroach sql --insecure < dev/cockroachdb-init.sql
-}
-init_mysql() {
-    local s
-    for s in mysql mariadb $($every && echo "${older[mysql]}"); do
-        # shellcheck disable=SC2016
-        docker compose exec -T "$s" sh -c 'MYSQL_PWD=${MYSQL_ROOT_PASSWORD:-$MARIADB_ROOT_PASSWORD} "$(command -v mariadb || command -v mysql)" -uroot -e "SET GLOBAL innodb_flush_log_at_trx_commit = 0, GLOBAL sync_binlog = 0"'
-    done
 }
 # SQL Server's Windows login for alice, made again since the domain, provisioned anew, gave her a new SID; her keytab
 # and a fresh ticket go to .dev/ad.

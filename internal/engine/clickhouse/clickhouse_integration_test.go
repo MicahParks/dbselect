@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"os"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -134,6 +135,94 @@ func alter(ctx context.Context, db *DB, name string, changes ...*dbselectv1.Tabl
 		return 0, err
 	}
 	return db.ApplyDDL(ctx, stmts)
+}
+
+// TestImportMoments imports moments where neither the session's zone nor a column's is UTC. In each of those zones two
+// of them show the same time, an hour apart, as the clocks go back.
+func TestImportMoments(t *testing.T) {
+	const zone = "America/New_York"
+	moments := map[string]int64{
+		"2026-01-31 10:20:30": 1769854830, "2026-10-25 00:30:00": 1792888200, "2026-10-25 01:30:00": 1792891800,
+		"2026-11-01 05:30:00": 1793511000, "2026-11-01 06:30:00": 1793514600,
+	}
+	columns := []string{"id", "plain", "berlin", "plain64", "tokyo64", "some"}
+	for _, protocol := range []string{"native", protocolHTTP} {
+		t.Run(protocol, func(t *testing.T) {
+			raw := os.Getenv(env)
+			if raw == "" {
+				t.Skipf("%s is not set", env)
+			}
+			u, err := url.Parse(raw)
+			if err != nil {
+				t.Fatal(err)
+			}
+			query := u.Query()
+			query.Set("session_timezone", zone)
+			if protocol == protocolHTTP {
+				u.Host = u.Hostname() + ":" + httpPort
+				query.Set("protocol", protocol)
+			}
+			u.RawQuery = query.Encode()
+			opened, err := Driver{}.Open(t.Context(), engine.Params{URL: u.String(), PoolSize: 4, ConnectTimeout: 10 * time.Second})
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(opened.Close)
+			db := opened.(*DB)
+			var session string
+			if err := db.db.QueryRowContext(t.Context(), "SELECT timezone()").Scan(&session); err != nil || session != zone {
+				t.Fatalf("the session's zone is %q, %v", session, err)
+			}
+			for _, statement := range []string{
+				"DROP TABLE IF EXISTS moments",
+				"CREATE TABLE moments (id Int64, plain DateTime, berlin DateTime('Europe/Berlin'), plain64 DateTime64(6), tokyo64 DateTime64(9, 'Asia/Tokyo'), some Nullable(DateTime)) ENGINE = MergeTree ORDER BY id",
+			} {
+				if _, err := db.db.ExecContext(t.Context(), statement); err != nil {
+					t.Fatal(err)
+				}
+			}
+			t.Cleanup(func() {
+				_, _ = db.db.ExecContext(context.WithoutCancel(t.Context()), "DROP TABLE IF EXISTS moments")
+			})
+			begin := func() engine.Import {
+				imp, err := db.BeginImport(t.Context(), "dbselect", "moments", columns)
+				if err != nil {
+					t.Fatal(err)
+				}
+				t.Cleanup(imp.Rollback)
+				return imp
+			}
+			imp := begin()
+			var rows []*dbselectv1.Row
+			for text, unix := range moments {
+				id := strconv.FormatInt(unix, 10)
+				rows = append(rows,
+					row(cell(id), cell(text+utcOffset), cell(text+utcOffset), cell(text+".123456"+utcOffset), cell(text+".123456789"+utcOffset), cell(text+utcOffset)),
+					row(cell(id), cell(text+utcOffset), cell(text+utcOffset), cell(text+".123456"+utcOffset), cell(text+".123456789"+utcOffset), null()))
+			}
+			if err := imp.Insert(t.Context(), rows); err != nil {
+				t.Fatal(err)
+			}
+			if err := imp.Commit(t.Context()); err != nil {
+				t.Fatal(err)
+			}
+			if all, wrong := count(t, db, "moments", ""), count(t, db, "moments",
+				"toUnixTimestamp(plain) != id OR toUnixTimestamp(berlin) != id OR toUnixTimestamp64Micro(plain64) != id * 1000000 + 123456 OR toUnixTimestamp64Nano(tokyo64) != id * 1000000000 + 123456789 OR ifNull(toUnixTimestamp(some) != id, 0)"); all != uint64(len(rows)) || wrong != 0 {
+				t.Errorf("%d rows, %d of another moment", all, wrong)
+			}
+			if n := count(t, db, "moments", "some IS NULL"); n != uint64(len(moments)) {
+				t.Errorf("%d rows hold NULL", n)
+			}
+
+			imp = begin()
+			late := "2200-01-01 00:00:00" + utcOffset
+			err = imp.Insert(t.Context(), []*dbselectv1.Row{rows[0], row(cell("1"), cell(late), cell(late), cell(late), cell(late), null())})
+			var refused *engine.RowError
+			if !errors.As(err, &refused) || refused.Row != 2 || refused.Err.Error() != "2200-01-01 00:00:00 UTC is not from 1970-01-01 to 2106-02-07, the days a DateTime holds" {
+				t.Errorf("a moment past a DateTime: %v", err)
+			}
+		})
+	}
 }
 
 type events []*dbselectv1.ExecuteQueryResponse

@@ -38,6 +38,7 @@ import {
   openDialog,
   openSupport,
   openTable,
+  parquetFixture,
   pendingBar,
   pngOf,
   runQuery,
@@ -447,6 +448,17 @@ test("Export all rows to file… writes a statement's rows to the file the OS sa
   expect(readFileSync(file, "utf8")).toBe(
     "name\r\ncustomer_001\r\ncustomer_002\r\ncustomer_003\r\n",
   );
+});
+
+test("a Parquet file chosen in the window is read where it is on the disk", async () => {
+  const window = await connectScreen();
+  await connectSQLite(window);
+  await openTable(window, "main", "e2e_imports");
+  await window.getByRole("button", { name: "Import", exact: true }).click();
+  const dialog = window.locator("wa-dialog[open]");
+  await dialog.locator("wa-file-input input[type=file]").setInputFiles(parquetFixture);
+  await expect(dialog.getByText("DECIMAL(18,4)")).toBeVisible();
+  await dialog.getByRole("button", { name: "Cancel" }).click();
 });
 
 test("Browse… names a database tool by the OS file dialog, and the AI clients' dump folder by the OS folder dialog, saved as it is chosen", async ({}, testInfo) => {

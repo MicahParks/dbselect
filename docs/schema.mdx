@@ -168,13 +168,20 @@ Press <Kbd>Enter</Kbd> in a column to go to the next, or to add one after the la
 
 ### Create a table from a file
 
-**New table from a file…**, under **Catalog options** above the catalog, makes a table from a CSV or JSON file and imports the file into it. **Columns from a file** in the New table dialog does the same.
+**New table from a file…**, under **Catalog options** above the catalog, makes a table from a CSV, JSON, or Parquet file and imports the file into it. **Columns from a file** in the New table dialog does the same.
 
 1. Pick the file. The table takes the file's name, and a column for each of the file's.
 2. Check the columns, and change any name or type. Mark a column **Key** if the table needs a primary key, and remove a column to leave it out.
 3. Choose **Create and import**.
 
 dbSelect reads the whole file first, so each type holds every value in it. A number with a leading zero, such as a postal code, stays text. So does a value the database would round, or a date it can't store.
+
+A Parquet file names its own types, and each column takes the database's type for the file's:
+
+- A decimal keeps its precision and scale.
+- A column the file marks as required doesn't take NULL.
+- A list or a struct becomes the database's JSON type, or long text.
+- A timestamp with a time zone keeps it where the database has such a type. Elsewhere the column is marked **zone dropped**, and each value is stored as UTC.
 
 If the database refuses a row, or you cancel, the new table is dropped and nothing is kept. The dialog keeps your columns, so you can change one and try again. A table is left, empty, only if dbSelect closes during the import or the login can't drop tables.
 

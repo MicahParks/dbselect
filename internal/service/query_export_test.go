@@ -66,11 +66,13 @@ func TestExportRun(t *testing.T) {
 				t.Fatal(err)
 			}
 			var progress []*dbselectv1.ExportProgress
-			run := &exportRun{rows: w, buf: buf, file: &countingWriter{w: &file}, path: "/tmp/rows.csv", send: func(r *dbselectv1.ExportQueryResponse) error {
+			counted := &countingWriter{w: &file}
+			buf.Reset(counted)
+			written := func() uint64 { return counted.n + uint64(buf.Buffered()) }
+			run := &exportRun{rows: w, written: written, path: "/tmp/rows.csv", send: func(r *dbselectv1.ExportQueryResponse) error {
 				progress = append(progress, r.GetProgress())
 				return nil
 			}}
-			buf.Reset(run.file)
 			runErr := tt.err
 			for i, event := range tt.events {
 				if err := run.event(event); err != nil {
@@ -89,8 +91,8 @@ func TestExportRun(t *testing.T) {
 				if err := errors.Join(w.End(), buf.Flush()); err != nil {
 					t.Fatal(err)
 				}
-				if file.String() != tt.file || run.file.n != uint64(file.Len()) {
-					t.Errorf("the file holds %q, counted as %d bytes; want %q", file.String(), run.file.n, tt.file)
+				if file.String() != tt.file || written() != uint64(file.Len()) {
+					t.Errorf("the file holds %q, counted as %d bytes; want %q", file.String(), written(), tt.file)
 				}
 				if len(tt.file) > len("a\r\n") && (len(progress) == 0 || progress[0].GetRows() != 2 || progress[0].GetBytes() != uint64(len("a\r\n1\r\n2\r\n"))) {
 					t.Errorf("progress = %v", progress)

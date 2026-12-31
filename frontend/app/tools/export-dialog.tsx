@@ -6,7 +6,7 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useMemo, useState } from "react";
 
 import { Feature } from "~/gen/dbselect/report/v1/report_service_pb";
-import { ExportFormat } from "~/gen/dbselect/v1/dbselect_service_pb";
+import { ExportFormat, type ParquetLosses } from "~/gen/dbselect/v1/dbselect_service_pb";
 import { sourceTable } from "~/grid/source";
 import { client, writesToConfirm } from "~/lib/api";
 import { desktop } from "~/lib/desktop";
@@ -146,6 +146,12 @@ function Form({ statement, exporting }: { statement: Statement; exporting: Expor
               }
             }}
           />
+          {format.format === ExportFormat.PARQUET && (
+            <p className="form-note text-quiet">
+              Each column keeps its type where Parquet has one for its values. The others are
+              written as text, and the end of the export names them.
+            </p>
+          )}
           {format.format === ExportFormat.SQL && (
             <wa-input
               label="Table name"
@@ -170,7 +176,7 @@ function Form({ statement, exporting }: { statement: Statement; exporting: Expor
               {run.phase === "cancelling"
                 ? "Stopping the export…"
                 : written
-                  ? `${countOf(Number(run.rows), "row")}, ${formatBytes(run.bytes)} written.`
+                  ? `${countOf(Number(run.rows), "row")}${run.bytes > 0n ? `, ${formatBytes(run.bytes)}` : ""} written.`
                   : "Waiting for the database's first rows…"}
             </Going>
           )}
@@ -182,6 +188,7 @@ function Form({ statement, exporting }: { statement: Statement; exporting: Expor
                   Exported {countOf(Number(run.rows), "row")}, {formatBytes(run.bytes)}.
                 </strong>{" "}
                 The file is <span className="mono tool-file">{run.path}</span>.
+                {run.losses && <Lost losses={run.losses} />}
               </span>
             }
             kept={
@@ -203,6 +210,38 @@ function Form({ statement, exporting }: { statement: Statement; exporting: Expor
         why={waitsFor(options, pick !== undefined)}
         onStart={() => start()}
       />
+    </>
+  );
+}
+
+/** NAMED is how many columns an export's end names: past them it counts. */
+const NAMED = 5;
+
+/** Lost names the columns of a Parquet file that are text there, for want of their type or for being nested. */
+function Lost({ losses: { asText, nested } }: { losses: ParquetLosses }) {
+  return (
+    <>
+      {asText.length > 0 && (
+        <span className="export-lost">
+          <span className="chip chip-warning">as text</span> <Names of={asText} />: written without{" "}
+          {asText.length === 1 ? "its own type" : "their own types"}.
+        </span>
+      )}
+      {nested.length > 0 && (
+        <span className="export-lost">
+          <span className="chip chip-quiet">nested</span> <Names of={nested} />: written as JSON
+          text.
+        </span>
+      )}
+    </>
+  );
+}
+
+function Names({ of }: { of: string[] }) {
+  return (
+    <>
+      <span className="mono">{of.slice(0, NAMED).join(", ")}</span>
+      {of.length > NAMED && ` and ${of.length - NAMED} more`}
     </>
   );
 }

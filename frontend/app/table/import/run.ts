@@ -1,4 +1,6 @@
 import { client } from "~/lib/api";
+import { desktop } from "~/lib/desktop";
+import type { Row } from "~/gen/dbselect/v1/result_pb";
 import type { Field } from "./csv";
 import {
   mappedColumns,
@@ -8,6 +10,7 @@ import {
   type CellValue,
   type Layout,
   type Mapping,
+  type ParquetSource,
   type Scan,
 } from "./model";
 
@@ -66,12 +69,61 @@ export function scanFile(
   return scan(decode(file, read), layout, keep);
 }
 
+/** parquetPath is where a file is, for the server to read it, which a browser never tells. */
+function parquetPath(file: File): string {
+  const path = desktop()?.pathOf(file) ?? "";
+  if (path === "") {
+    throw new Error(
+      "dbSelect reads a Parquet file from the disk, and could not tell where this one is. Choose it in dbSelect's own window, from a folder on this machine.",
+    );
+  }
+  return path;
+}
+
+/**
+ * scanParquet asks the server for a Parquet file's columns and first rows. measure has it read every row too, for what
+ * each column holds, telling how much of the file is read, up to 1.
+ */
+export async function scanParquet(
+  file: File,
+  keep: number,
+  measure: boolean,
+  signal: AbortSignal,
+  onRead: (done: number) => void,
+): Promise<Scan> {
+  const path = parquetPath(file);
+  for await (const { event } of client.readParquetFile(
+    { path, maxRows: keep, measure },
+    { signal },
+  )) {
+    if (event.case === "progress") {
+      onRead(Number(event.value.rows) / Math.max(1, Number(event.value.totalRows)));
+    } else if (event.case === "file") {
+      const { columns, version, totalRows } = event.value;
+      return {
+        parquet: { path, version, columns },
+        sources: columns.map((c) => c.name),
+        rows: event.value.rows.map(fieldsOf),
+        values: [],
+        count: Number(totalRows),
+      };
+    }
+  }
+  throw new Error("The file was not read to its end.");
+}
+
+function fieldsOf(row: Row): Field[] {
+  return row.cells.map((cell) => (cell.isNull ? null : cell.text));
+}
+
 export interface ImportJob {
   connectionId: string;
   schema: string;
   name: string;
   file: Blob;
   layout: Layout;
+  /** parquet is set where the file is one. */
+  parquet?: ParquetSource;
   sources: string[];
   mapping: Mapping;
   emptyIsNull: boolean;
@@ -79,11 +131,22 @@ export interface ImportJob {
 
 /** rowAt reads a file as far as one row, counted from 1, or gives nothing where it holds fewer. */
 export async function rowAt(
-  file: Blob,
-  layout: Layout,
-  sources: string[],
+  { file, layout, parquet, sources }: ImportJob,
   at: number,
 ): Promise<Field[] | undefined> {
+  if (parquet) {
+    const { path } = parquet;
+    for await (const { event } of client.readParquetFile({
+      path,
+      skipRows: BigInt(at - 1),
+      maxRows: 1,
+    })) {
+      if (event.case === "file") {
+        return event.value.rows.map(fieldsOf)[0];
+      }
+    }
+    return undefined;
+  }
   let before = 0;
   for await (const found of records(decode(file), layout, sources)) {
     if (at <= before + found.length) {
@@ -122,6 +185,20 @@ export async function runImport(
     onSent(Number(sent.rowsInserted));
   };
   try {
+    if (job.parquet) {
+      const { path, version } = job.parquet;
+      const sources = job.mapping.flatMap(({ column }, source) =>
+        column === null ? [] : [{ source, column }],
+      );
+      for await (const { rowsInserted } of client.importParquetFile(
+        { connectionId, importId, schema, name, path, version, columns: sources },
+        { signal },
+      )) {
+        onSent(Number(rowsInserted));
+      }
+      const done = await client.commitImport({ connectionId, importId }, { signal });
+      return done.rowsInserted;
+    }
     for await (const found of records(decode(job.file), job.layout, job.sources)) {
       for (const row of found) {
         const cells = toCells(row, job.mapping, job.layout, job.emptyIsNull);

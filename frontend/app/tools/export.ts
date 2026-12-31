@@ -5,6 +5,7 @@ import {
   ExportFormat,
   type ExportQueryRequestSchema,
   type ExportQueryResponse,
+  type ParquetLosses,
 } from "~/gen/dbselect/v1/dbselect_service_pb";
 import { engineText, speaksSql } from "~/lib/engine";
 import { utf16Index } from "~/lib/text";
@@ -62,6 +63,7 @@ export function formatsOf(engine: Engine): FileFormat[] {
       extension: ".json",
       format: ExportFormat.JSON,
     },
+    { id: "parquet", label: "Parquet", extension: ".parquet", format: ExportFormat.PARQUET },
   ];
   if (speaksSql(engine)) {
     formats.push({ id: "sql", label: "SQL", extension: ".sql", format: ExportFormat.SQL });
@@ -126,6 +128,8 @@ export interface Run extends Lifecycle {
   bytes: bigint;
   /** path is the file, once it is whole and in its place. */
   path?: string;
+  /** losses are the columns a Parquet file did not keep the type of, once it is whole. */
+  losses?: ParquetLosses;
 }
 
 export const idle: Run = { phase: "idle", rows: 0n, bytes: 0n, startTime: 0, endTime: 0 };
@@ -136,8 +140,8 @@ function told(run: Run, events: readonly ExportQueryResponse[]): Run {
     if (event.case === "progress") {
       next = { ...next, rows: event.value.rows, bytes: event.value.bytes };
     } else if (event.case === "done") {
-      const { rows, bytes, path } = event.value;
-      next = { ...next, rows, bytes, path };
+      const { rows, bytes, path, parquet } = event.value;
+      next = { ...next, rows, bytes, path, losses: parquet };
     }
   }
   return next;

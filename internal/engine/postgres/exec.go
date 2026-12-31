@@ -405,7 +405,7 @@ func (d *DB) readLimited(ctx context.Context, pc *pgconn.PgConn, index uint32, s
 		case *pgproto3.RowDescription:
 			fds := make([]pgconn.FieldDescription, len(msg.Fields))
 			for i, f := range msg.Fields {
-				fds[i] = pgconn.FieldDescription{Name: string(f.Name), DataTypeOID: f.DataTypeOID}
+				fds[i] = pgconn.FieldDescription{Name: string(f.Name), DataTypeOID: f.DataTypeOID, TypeModifier: f.TypeModifier}
 			}
 			columns, err := d.columnsFor(ctx, fds)
 			if err != nil {

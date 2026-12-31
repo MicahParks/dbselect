@@ -8,9 +8,11 @@ import { ConfigService } from "~/gen/dbselect/v1/config_service_pb";
 import { DashboardService } from "~/gen/dbselect/v1/dashboard_service_pb";
 import {
   DbSelectService,
+  ParquetRefusalSchema,
   ParametersNeededSchema,
   WritesNeedConfirmingSchema,
   type ParametersNeeded,
+  type ParquetRefusal,
   type WritesNeedConfirming,
 } from "~/gen/dbselect/v1/dbselect_service_pb";
 import { FolderService } from "~/gen/dbselect/v1/folder_service_pb";
@@ -71,6 +73,11 @@ export function queryErrorOf(error: unknown): QueryError | undefined {
     return undefined;
   }
   return error.findDetails(QueryErrorSchema)[0];
+}
+
+/** parquetRefusalOf returns what is wrong with a Parquet file when that is what the server refused. */
+export function parquetRefusalOf(error: unknown): ParquetRefusal | undefined {
+  return error instanceof ConnectError ? error.findDetails(ParquetRefusalSchema)[0] : undefined;
 }
 
 /**

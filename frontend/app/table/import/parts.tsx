@@ -6,7 +6,7 @@ import "@awesome.me/webawesome-pro/dist/components/switch/switch.js";
 import type WaFileInput from "@awesome.me/webawesome-pro/dist/components/file-input/file-input.js";
 import type WaSelect from "@awesome.me/webawesome-pro/dist/components/select/select.js";
 import type WaSwitch from "@awesome.me/webawesome-pro/dist/components/switch/switch.js";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import { Elapsed } from "~/components/feedback";
 import { formatCount } from "~/lib/text";
@@ -31,19 +31,32 @@ const delimiterNames: Record<string, string> = {
  */
 export function FileField({
   disabled,
+  refused,
   onFile,
 }: {
   disabled: boolean;
+  /** refused is a file that no second try reads: the field is emptied for another. */
+  refused: boolean;
   onFile: (file: File | undefined) => void;
 }) {
   const [chosen, setChosen] = useState(false);
+  const input = useRef<WaFileInput | null>(null);
+  useEffect(() => {
+    if (refused && input.current) {
+      input.current.files = [];
+      setChosen(false);
+    }
+  }, [refused]);
   return (
     <wa-file-input
+      ref={(el) => {
+        input.current = el;
+      }}
       className="import-file"
       data-chosen={chosen || undefined}
       label="File"
-      hint="CSV, or JSON as an array of objects or an object per line. A file of any size."
-      accept=".csv,.tsv,.txt,.json,.jsonl,.ndjson,text/csv,application/json"
+      hint="CSV, Parquet, or JSON as an array of objects or an object per line. A CSV or JSON file of any size."
+      accept=".csv,.tsv,.txt,.json,.jsonl,.ndjson,.parquet,text/csv,application/json"
       disabled={disabled}
       onInput={(e) => {
         const file = (e.target as WaFileInput).files[0];
@@ -54,7 +67,7 @@ export function FileField({
   );
 }
 
-/** LayoutFields are how a CSV file is read, which its start is a guess at. A JSON file has none. */
+/** LayoutFields are how a CSV file is read, which its start is a guess at. A JSON or a Parquet file has none. */
 export function LayoutFields({
   layout,
   emptyIsNull,
@@ -68,6 +81,13 @@ export function LayoutFields({
   onLayout: (layout: Layout) => void;
   onEmptyIsNull: (emptyIsNull: boolean) => void;
 }) {
+  if (layout.format === "parquet") {
+    return (
+      <p className="form-note text-quiet">
+        A Parquet file names its own columns and types, so there is nothing to set.
+      </p>
+    );
+  }
   if (layout.format !== "csv") {
     return null;
   }

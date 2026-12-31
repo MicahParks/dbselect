@@ -7,7 +7,6 @@ import { notify } from "~/components/toast";
 import type { Tool, ToolChoice } from "~/components/toolbar";
 import { Feature } from "~/gen/dbselect/report/v1/report_service_pb";
 import type { Engine } from "~/gen/dbselect/v1/connection_pb";
-import type { ResultColumn } from "~/gen/dbselect/v1/result_pb";
 import { errorMessage } from "~/lib/api";
 import { downloadFile } from "~/lib/download";
 import { engineText, speaksSql } from "~/lib/engine";
@@ -22,12 +21,13 @@ import {
   resultMarkdown,
   resultTSV,
 } from "./export";
+import { resultParquet, type ParquetGridColumn } from "./parquet";
 import type { ResultGridHandle } from "./result-grid";
 import { resultXlsx } from "./xlsx";
 
 /** Exported is what a toolbar's Export saves or copies: the rows drawn, as the grid orders and shows them. */
 export interface Exported {
-  columns: Pick<ResultColumn, "name" | "category" | "dataType">[];
+  columns: ParquetGridColumn[];
   /** rows are the rows, or what makes them when a choice needs them: all of them, or the ones of the keys given. */
   rows: GridRow[] | ((keys?: number[]) => GridRow[]);
   filename: string;
@@ -48,7 +48,7 @@ export const ExportAll = createContext<(() => void) | undefined>(undefined);
 
 /**
  * exportTool is Export as a tool of a toolbar, so it folds under More, as a submenu, where the bar has no room:
- * CSV through the grid, an Excel workbook, JSON, and INSERTs as files, TSV and Markdown to the clipboard, and
+ * CSV through the grid, an Excel workbook, JSON, Parquet, and INSERTs as files, TSV and Markdown to the clipboard, and
  * where ExportAll gives it, every row to a file. It reads that context, so it is called as a component draws.
  */
 export function exportTool(engine: Engine, what: Exported, keep?: number): Tool {
@@ -109,6 +109,21 @@ export function exportTool(engine: Engine, what: Exported, keep?: number): Tool 
             ? resultDocuments(columns, all())
             : resultJSON(columns, all()),
         ),
+    },
+    {
+      id: "parquet",
+      label: "Download Parquet",
+      onSelect: () => {
+        resultParquet(engine, columns, all()).then(
+          ({ file, lost }) => {
+            downloadFile(`${filename}.parquet`, "application/vnd.apache.parquet", file);
+            if (lost !== "") {
+              notify(lost, "warning", 6000);
+            }
+          },
+          (error: unknown) => notify(`Not exported: ${errorMessage(error)}`, "danger", 6000),
+        );
+      },
     },
   ];
   if (speaksSql(engine)) {
