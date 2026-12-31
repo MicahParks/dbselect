@@ -21,15 +21,15 @@ Each job's row has the buttons that change it, and nothing changes until you con
 1. Select **Run now**, **Disable**, or **Enable** in the job's row.
 2. Read what the job runs in the dialog, then confirm.
 
-| Button      | What it does                                                                                                            |
-| ----------- | ----------------------------------------------------------------------------------------------------------------------- |
-| **Run now** | Starts the job once, outside its schedule. A disabled job runs once and stays disabled.                                 |
-| **Disable** | Stops the job from running on its schedule. A run already started goes on, but Oracle refuses to disable a running job. |
-| **Enable**  | Puts the job back on its schedule.                                                                                      |
+| Button      | What it does                                                                                                             |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------ |
+| **Run now** | Starts the job once, outside its schedule. A disabled job runs once and stays disabled.                                  |
+| **Disable** | Stops the job from running on its schedule. A run already started goes on, but Oracle® refuses to disable a running job. |
+| **Enable**  | Puts the job back on its schedule.                                                                                       |
 
 If the server refuses, the dialog shows its message. In a read-only session, all three are off.
 
-MySQL, MariaDB, and pg_cron can't start a job outside its schedule, so they have no **Run now**. dbSelect doesn't run the job's statement for you instead.
+MySQL, MariaDB®, and pg_cron can't start a job outside its schedule, so they have no **Run now**. dbSelect doesn't run the job's statement for you instead.
 
 ## What each database shows
 

@@ -41,11 +41,11 @@ dbSelect reads the file from its place each time. After you edit it, choose **Co
 
 A file only adds and changes. What the target has and the file doesn't say is never dropped: **Show them** lists it.
 
-Types are the target database's own. `int` and `integer` are one type on PostgreSQL, but a type the database doesn't have, such as `money2`, is named and its column left out. So is `varchar` with no length on MySQL and SQL Server, and a default that isn't one plain value or expression.
+Types are the target database's own. `int` and `integer` are one type on PostgreSQL®, but a type the database doesn't have, such as `money2`, is named and its column left out. So is `varchar` with no length on MySQL and SQL Server, and a default that isn't one plain value or expression.
 
-- An enum becomes an enum type on PostgreSQL, and the column's own `ENUM` on MySQL and MariaDB. The other databases have none, so its columns are left out.
+- An enum becomes an enum type on PostgreSQL, and the column's own `ENUM` on MySQL and MariaDB®. The other databases have none, so its columns are left out.
 - `increment` makes an identity column, `AUTO_INCREMENT` on MySQL and MariaDB.
-- A name in lower case is made in upper case on Oracle, as in SQL without quotes.
+- A name in lower case is made in upper case on Oracle®, as in SQL without quotes.
 - A reference marked `<>` is no foreign key: it needs a table between the two.
 - `Records` are not inserted, and a file that takes tables from another with `use` isn't read.
 

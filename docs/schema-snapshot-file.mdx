@@ -76,7 +76,7 @@ The same structure always writes the same text, so two files compare line by lin
 - Tables, views, and every other object are in order of name. Columns stay in the table's own order.
 - A property that is empty, false, or none is left out.
 - Text of several lines, such as a view's query, is a list of its lines. Text of one line is a string.
-- A name the database made up, such as Oracle's `SYS_C0012345`, is written as it is. It can differ between two databases of one structure, and a compare doesn't count that.
+- A name the database made up, such as Oracle®'s `SYS_C0012345`, is written as it is. It can differ between two databases of one structure, and a compare doesn't count that.
 - A sequence's numbers are strings, since they can be larger than JSON's numbers.
 
 Types, defaults, and SQL are written exactly as the database gives them.

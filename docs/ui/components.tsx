@@ -16,7 +16,6 @@ import {
 } from "react";
 import { Link } from "react-router";
 
-import { CapabilityTable } from "./capability-table";
 import { Icon } from "./icon";
 import { DATABASES, href, PAGES } from "./pages";
 import { Shot } from "./shot";
@@ -220,10 +219,12 @@ const COMPONENTS = {
   TaskCards,
   DatabaseList,
   Kbd,
-  CapabilityTable,
 };
 
-/** useMDXComponents is MDX's provider: every page gets these without importing them. */
+/**
+ * useMDXComponents is MDX's provider: every page gets these without importing them. CapabilityTable is not one, since
+ * its data is as heavy as a page: the build imports it into the pages that draw it.
+ */
 export function useMDXComponents() {
   return COMPONENTS;
 }

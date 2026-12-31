@@ -1,8 +1,8 @@
 import { faMagnifyingGlassPlus } from "@fortawesome/sharp-solid-svg-icons/faMagnifyingGlassPlus";
 import { useEffect, type CSSProperties, type ReactNode } from "react";
-import { scale, shots } from "virtual:docs/shots";
 
 import { Icon } from "./icon";
+import { useOwn } from "./pages";
 import { useScheme } from "./scheme";
 
 /**
@@ -22,7 +22,7 @@ export function Shot({
   pins?: string;
   children?: ReactNode;
 }) {
-  const shot = shots[name];
+  const shot = useOwn().shots[name];
   const { scheme, darkMedia } = useScheme();
 
   useEffect(() => {
@@ -42,7 +42,7 @@ export function Shot({
     );
   }
 
-  const { width, height } = shot;
+  const { width, height, scale } = shot;
   const sizes = `(min-width: 60rem) min(${width}px, 46rem), min(${width}px, 100vw)`;
   return (
     <figure className="docs-shot">

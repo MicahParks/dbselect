@@ -6,10 +6,9 @@ import { faBars } from "@fortawesome/sharp-solid-svg-icons/faBars";
 import { faChevronRight } from "@fortawesome/sharp-solid-svg-icons/faChevronRight";
 import { useEffect, useRef, useState } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router";
-import { groups, type Heading } from "virtual:docs/pages";
 
 import { Icon } from "./icon";
-import { href, located } from "./pages";
+import { GROUPS, href, located, useOwn, type Heading } from "./pages";
 import { SearchButton, SearchDialog, useSearchShortcut } from "./search";
 
 /** PAGE is the id of the page's own text, where the skip link lands. */
@@ -25,6 +24,7 @@ const SLACK = 8;
 export function DocsLayout() {
   const { pathname, hash } = useLocation();
   const here = located(pathname);
+  const { headings } = useOwn();
   const [menu, setMenu] = useState(false);
   const [searching, setSearching] = useState(false);
   const sidebar = useRef<HTMLElement>(null);
@@ -101,7 +101,7 @@ export function DocsLayout() {
             <h1>{page.title}</h1>
             <p className="docs-lead">{page.description}</p>
           </header>
-          <Fold key={page.slug} headings={page.headings} />
+          <Fold key={page.slug} headings={headings} />
           <div className="docs-prose">
             <Outlet />
           </div>
@@ -125,7 +125,7 @@ export function DocsLayout() {
           </nav>
         </article>
       </main>
-      <Contents headings={page.headings} />
+      <Contents headings={headings} />
     </div>
   );
 }
@@ -133,7 +133,7 @@ export function DocsLayout() {
 function Nav({ onNavigate }: { onNavigate?: () => void }) {
   return (
     <nav className="docs-nav" aria-label="Docs">
-      {groups.map((group) => (
+      {GROUPS.map((group) => (
         <div key={group.group}>
           <p className="docs-nav-group">{group.group}</p>
           <ul>

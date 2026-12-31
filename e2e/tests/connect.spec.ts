@@ -59,6 +59,9 @@ test("Docs opens the docs in a tab of their own, which a search moves through", 
   await docs.keyboard.press("Enter");
   await expect(docs).toHaveURL(/\/docs\/[a-z-]+#/);
   await expect(docs.getByRole("dialog")).toBeHidden();
+  // The headings come with the page opened, which marks the one the search landed on.
+  const heading = decodeURIComponent(new URL(docs.url()).hash);
+  await expect(docs.locator(".docs-toc [aria-current=location]")).toHaveAttribute("href", heading);
 });
 
 test("Appearance keeps a scheme, and follows the system's again", async ({ page }) => {

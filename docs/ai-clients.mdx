@@ -290,7 +290,7 @@ Some databases can't refuse every write in a statement that reads, so there ever
 
 - OpenSearch, Trino, and Firebird, whose read-only statement still lets some writes through
 - SQL Server, Oracle, MongoDB, and DynamoDB, which have no read-only statement
-- Redis and Valkey, which run any command the login may
+- Redis® and Valkey, which run any command the login may
 
 There `query` is refused and tells the client to use `execute`. An AI client can't draw a chart there either, since a chart's statement runs again each time you open it.
 
