@@ -36,10 +36,20 @@ func Planned(ctx context.Context, schema, name string) (made []Statement, view, 
 
 // step is one change PlanSchema plans: a table's change, or another of a schema's.
 type step struct {
-	phase  int
+	phase int
+	// place is the change's among all of the request's, a table's each counted: Statement.Change.
+	place  int
 	table  string
 	alter  *dbselectv1.TableChange
 	change *dbselectv1.SchemaChange
+	// declared are the keys and checks a new table is made with, on an engine that is a KeyDeclarer.
+	declared []*dbselectv1.ConstraintSpec
+}
+
+// KeyDeclarer is an engine that adds no key to a table that exists but by making it again, and lets a new table
+// reference one that is not there yet: PlanSchema makes a new table with its keys and checks declared.
+type KeyDeclarer interface {
+	PlanCreateKeyed(schema, name string, table *dbselectv1.TableSpec, keys []*dbselectv1.ConstraintSpec) ([]Statement, error)
 }
 
 // PlanSchema renders a compare's changes as the statements one ApplyDDL runs, in the order they must run in
@@ -54,7 +64,8 @@ func PlanSchema(ctx context.Context, db DB, schema string, changes []*dbselectv1
 		return nil, errors.New("nothing to change")
 	}
 	whole := comparer.Comparison().Whole
-	steps, err := stepsOf(changes, whole)
+	declarer, declares := db.(KeyDeclarer)
+	steps, err := stepsOf(changes, whole, declares)
 	if err != nil {
 		return nil, err
 	}
@@ -72,7 +83,7 @@ func PlanSchema(ctx context.Context, db DB, schema string, changes []*dbselectv1
 	}
 	// A Whole engine's table changes run after the views that name the table change, each table's in one call.
 	position := func(s step) int {
-		if whole && s.alter != nil && !s.alter.HasSetViewQuery() {
+		if whole && s.alter != nil && !s.alter.HasSetViewQuery() && !s.alter.HasRenameTable() {
 			return phaseDropColumns
 		}
 		return s.phase
@@ -86,7 +97,12 @@ func PlanSchema(ctx context.Context, db DB, schema string, changes []*dbselectv1
 		switch s.change.WhichChange() {
 		case dbselectv1.SchemaChange_CreateTable_case:
 			create := s.change.GetCreateTable()
-			stmts, err := comparer.PlanCreate(schema, create.GetName(), create.GetTable())
+			var stmts []Statement
+			if declares {
+				stmts, err = declarer.PlanCreateKeyed(schema, create.GetName(), create.GetTable(), s.declared)
+			} else {
+				stmts, err = comparer.PlanCreate(schema, create.GetName(), create.GetTable())
+			}
 			if err != nil {
 				return nil, fmt.Errorf("table %s: %w", create.GetName(), err)
 			}
@@ -105,7 +121,10 @@ func PlanSchema(ctx context.Context, db DB, schema string, changes []*dbselectv1
 			if err != nil {
 				return nil, err
 			}
-			out = append(out, stmts...)
+			for _, st := range stmts {
+				st.Change = s.place
+				out = append(out, st)
+			}
 			continue
 		}
 		group := groupOf(s, whole)
@@ -114,34 +133,74 @@ func PlanSchema(ctx context.Context, db DB, schema string, changes []*dbselectv1
 		}
 		done[group] = true
 		var together []*dbselectv1.TableChange
+		var at []int
 		for _, other := range steps[i:] {
 			if other.alter != nil && groupOf(other, whole) == group {
 				together = append(together, other.alter)
+				at = append(at, other.place)
 			}
 		}
 		stmts, err := comparer.PlanAlter(ctx, schema, s.table, together)
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", s.table, err)
 		}
-		out = append(out, stmts...)
+		for _, st := range stmts {
+			st.Change = at[st.Change]
+			out = append(out, st)
+		}
 	}
 	return out, nil
 }
 
+// AppliedChanges are the changes of a plan of PlanSchema's that are wholly applied once its first applied
+// statements are, each by its place. One the engine makes with no statement is applied.
+func AppliedChanges(changes []*dbselectv1.SchemaChange, stmts []Statement, applied int) []uint32 {
+	left := map[int]bool{}
+	for _, st := range stmts[applied:] {
+		left[st.Change] = true
+	}
+	var out []uint32
+	for place := range places(changes) {
+		if !left[place] {
+			out = append(out, uint32(place))
+		}
+	}
+	return out
+}
+
+// places counts the changes as stepsOf places them.
+func places(changes []*dbselectv1.SchemaChange) int {
+	n := 0
+	for _, c := range changes {
+		switch c.WhichChange() {
+		case dbselectv1.SchemaChange_CreateTable_case:
+			n += 1 + len(c.GetCreateTable().GetThen())
+		case dbselectv1.SchemaChange_AlterTable_case:
+			n += len(c.GetAlterTable().GetChanges())
+		default:
+			n++
+		}
+	}
+	return n
+}
+
 // stepsOf is each change's steps: a new table's spec, then each of its changes, and an altered table's changes
 // each apart. On a Whole engine, which makes a trigger it replaces again after the rest, a table's changes run
-// after its views' and triggers', and a trigger's replacement is its drop and its addition.
-func stepsOf(changes []*dbselectv1.SchemaChange, whole bool) ([]step, error) {
+// after its views' and triggers', and a trigger's replacement is its drop and its addition. Where the engine
+// declares a table's keys as it makes it, a new table's keys and checks are of its spec's step.
+func stepsOf(changes []*dbselectv1.SchemaChange, whole, declares bool) ([]step, error) {
 	var steps []step
+	place := -1
 	alter := func(table string, c *dbselectv1.TableChange) {
+		place++
 		if whole && c.HasReplaceTrigger() {
 			r := c.GetReplaceTrigger()
 			steps = append(steps,
-				step{phase: phaseDropTriggers, table: table, alter: dbselectv1.TableChange_builder{DropTrigger: new(r.GetName())}.Build()},
-				step{phase: phaseTriggers, table: table, alter: dbselectv1.TableChange_builder{AddTrigger: new(r.GetDefinition())}.Build()})
+				step{phase: phaseDropTriggers, place: place, table: table, alter: dbselectv1.TableChange_builder{DropTrigger: new(r.GetName())}.Build()},
+				step{phase: phaseTriggers, place: place, table: table, alter: dbselectv1.TableChange_builder{AddTrigger: new(r.GetDefinition())}.Build()})
 			return
 		}
-		steps = append(steps, step{phase: tablePhase(c), table: table, alter: c})
+		steps = append(steps, step{phase: tablePhase(c), place: place, table: table, alter: c})
 	}
 	for _, c := range changes {
 		switch c.WhichChange() {
@@ -150,8 +209,15 @@ func stepsOf(changes []*dbselectv1.SchemaChange, whole bool) ([]step, error) {
 			if create.GetName() == "" {
 				return nil, errors.New("a table to create needs a name")
 			}
-			steps = append(steps, step{phase: phaseCreateTables, change: c})
+			place++
+			made := len(steps)
+			steps = append(steps, step{phase: phaseCreateTables, place: place, change: c})
 			for _, then := range create.GetThen() {
+				if declares && then.HasAddConstraint() {
+					place++
+					steps[made].declared = append(steps[made].declared, then.GetAddConstraint())
+					continue
+				}
 				alter(create.GetName(), then)
 			}
 		case dbselectv1.SchemaChange_AlterTable_case:
@@ -165,7 +231,8 @@ func stepsOf(changes []*dbselectv1.SchemaChange, whole bool) ([]step, error) {
 		case dbselectv1.SchemaChange_Change_not_set_case:
 			return nil, errors.New("a change is empty")
 		default:
-			steps = append(steps, step{phase: schemaPhase(c), change: c})
+			place++
+			steps = append(steps, step{phase: schemaPhase(c), place: place, change: c})
 		}
 	}
 	return steps, nil
@@ -173,10 +240,13 @@ func stepsOf(changes []*dbselectv1.SchemaChange, whole bool) ([]step, error) {
 
 // groupOf is the table changes a step is planned with: on a Whole engine all of its table's, at the latest phase
 // a table's changes run in; elsewhere its table's of one kind of phase, so a foreign key is dropped before the
-// keys it references and added after them, and a column dropped after the views that name it change.
+// keys it references and added after them, and a column dropped after the views that name it change. A table's new
+// name is planned alone, once nothing names the table as it was.
 func groupOf(s step, whole bool) string {
 	kind := "main"
 	switch {
+	case s.phase == phaseRenameTables:
+		kind = "rename"
 	case whole:
 		kind = "whole"
 	case s.phase == phaseDropForeignKeys:
@@ -218,7 +288,7 @@ func renamed(ctx context.Context, db DB, comparer SchemaComparer, schema string,
 			return nil, err
 		}
 		for _, c := range replaced {
-			out = append(out, step{phase: tablePhase(c), table: s.table, alter: c})
+			out = append(out, step{phase: tablePhase(c), place: s.place, table: s.table, alter: c})
 		}
 	}
 	return out, nil

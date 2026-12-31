@@ -67,12 +67,28 @@ func (s *Service) ApplySchemaChanges(ctx context.Context, req *dbselectv1.ApplyS
 	}
 	ctx, cancel := queryContext(ctx, s.store)
 	defer cancel()
+	if req.HasStagedAgainst() {
+		changed, err := engine.ChangedSince(ctx, conn.DB, req.GetTarget().GetSchema(), req.GetChanges(), req.GetStagedAgainst())
+		if err != nil {
+			return nil, planError(conn.DB, err)
+		}
+		if len(changed) > 0 {
+			return nil, changedError(req.GetTarget().GetSchema(), changed)
+		}
+	}
 	stmts, err := engine.PlanSchema(ctx, conn.DB, req.GetTarget().GetSchema(), req.GetChanges())
 	if err != nil {
 		return nil, planError(conn.DB, err)
 	}
+	switch {
+	case req.GetValidateOnly():
+	case conn.DB.Info().ReadOnly:
+		return nil, connect.NewError(connect.CodeFailedPrecondition, "this session is read-only, so nothing is applied from it")
+	case conn.ConfirmWrites && !req.GetWritesConfirmed():
+		return nil, writesError(engine.UnconfirmedDDL(stmts))
+	}
 	if err := s.applyDDL(ctx, conn, comparer, stmts, req.GetValidateOnly()); err != nil {
-		return nil, err
+		return nil, appliedError(err, req.GetChanges(), stmts)
 	}
 	return dbselectv1.ApplySchemaChangesResponse_builder{Statements: engine.Displays(stmts)}.Build(), nil
 }

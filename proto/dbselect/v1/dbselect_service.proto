@@ -762,6 +762,12 @@ message ApplySchemaChangesRequest {
   repeated SchemaChange changes = 2;
   // validate_only returns the statements and runs nothing (AIP-163).
   bool validate_only = 3;
+  // staged_against refuses the changes, with TablesChanged, where a table is no longer as they were staged against.
+  // Unset checks nothing.
+  StagedAgainst staged_against = 4;
+  // writes_confirmed is the customer's yes, without which a connection that confirms writes answers
+  // WritesNeedConfirming and runs nothing.
+  bool writes_confirmed = 5;
 }
 
 message ApplySchemaChangesResponse {

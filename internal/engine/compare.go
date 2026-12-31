@@ -118,7 +118,8 @@ func ReadListed(ctx context.Context, db DB, listed *dbselectv1.Schema, each func
 
 // The order a schema's changes run in, which PlanSchema keeps and Compare lists differences in: what is dropped
 // first, then sequences, tables, columns, keys, checks, and indexes, foreign keys once the keys they reference
-// are there, views, comments, triggers, and last the drops that lose data.
+// are there, views, comments, triggers, the drops that lose data, and last the tables' new names, since every
+// change before names a table as it was.
 const (
 	phaseDropForeignKeys = iota
 	phaseDropViews
@@ -135,6 +136,7 @@ const (
 	phaseDropColumns
 	phaseDropTables
 	phaseDropSequences
+	phaseRenameTables
 )
 
 // tablePhase is when a table's change runs.
@@ -164,6 +166,8 @@ func tablePhase(c *dbselectv1.TableChange) int {
 		return phaseTriggers
 	case dbselectv1.TableChange_DropColumn_case:
 		return phaseDropColumns
+	case dbselectv1.TableChange_RenameTable_case:
+		return phaseRenameTables
 	}
 	return phaseColumns
 }

@@ -60,6 +60,11 @@ const GROUPS: { title: string; keys: [string[], string][] }[] = [
       [["+"], "Zoom in"],
       [["-"], "Zoom out"],
       [["0"], "Fit to pane"],
+      [["N"], "In Design, add a table"],
+      [["F"], "In Design, draw a foreign key from the column in focus"],
+      [["Delete"], "In Design, drop the table, column, or key in focus"],
+      [["Ctrl", "Z"], "In Design, undo a step"],
+      [["Ctrl", "Shift", "Z"], "In Design, redo it"],
     ],
   },
 ];

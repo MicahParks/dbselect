@@ -55,8 +55,8 @@ import {
   chooseEngine,
   cockroachLocks,
   committed,
-  connectionMenu,
   connectOnce,
+  connectionMenu,
   connectSaved,
   deleteGamma,
   discardPending,
@@ -1257,6 +1257,125 @@ test("CockroachDB ties a lock's waiters to the session that blocks them, and end
   } finally {
     await locks.release();
   }
+});
+
+/** designable are the engines whose tables the ER diagram designs, by their saved connections: PostgreSQL's are design.spec.ts's. */
+const designable = {
+  MySQL: savedMySQLName,
+  MariaDB: savedMariaDBName,
+  SQLite: savedSQLiteName,
+  "SQL Server": savedSQLServerName,
+  Oracle: savedOracleName,
+};
+
+/** design opens a saved connection's diagram with Design on, and gives names no other run's tables have. */
+async function design(page: Page, saved: string) {
+  await connectSaved(page, saved);
+  await connectionMenu(page, "ER diagram");
+  await flip(page, "Design");
+  const tag = Date.now().toString(36);
+  return {
+    names: [`parents_${tag}`, `children_${tag}`] as const,
+    panel: page.getByRole("complementary", { name: "Table design" }),
+    bar: page.getByRole("region", { name: "Pending diagram changes" }),
+    diagram: page.getByRole("group", { name: /^ER diagram of/ }),
+  };
+}
+
+type Designed = Awaited<ReturnType<typeof design>>;
+
+/** designTable adds a table to the diagram, with a column where one is given. */
+async function designTable(page: Page, { panel }: Designed, name: string, column?: string) {
+  await page.getByRole("button", { name: "Add table" }).click();
+  await expect(panel.getByLabel("Table name")).toBeFocused();
+  await page.keyboard.type(name);
+  if (column !== undefined) {
+    const type = await panel.getByLabel("Type of id").inputValue();
+    await panel.getByLabel("Name of new column").fill(column);
+    // The id's own type, without how its value is made.
+    await panel.getByLabel(`Type of ${column}`).fill(type.split(" ")[0]!);
+  }
+}
+
+/** dropDesigned drops tables from the diagram's own form. */
+async function dropDesigned(page: Page, { diagram, panel, bar }: Designed, names: string[]) {
+  for (const name of names) {
+    await diagram.getByRole("button", { name: new RegExp(`^Design ${name}`) }).focus();
+    await page.keyboard.press("Enter");
+    await panel.getByRole("button", { name: "Drop table" }).click();
+    await expect(diagram.getByRole("button", { name: `Design ${name}, dropped` })).toBeVisible();
+  }
+  await bar.getByRole("button", { name: "Apply", exact: true }).click();
+  const ask = page.locator("wa-dialog[open]");
+  const schema = (await diagram.getAttribute("aria-label"))!.replace("ER diagram of ", "");
+  await ask.getByRole("textbox", { name: /, the schema, to drop these 2 tables/ }).fill(schema);
+  await ask.getByRole("button", { name: "Apply", exact: true }).click();
+  await expect(bar).toHaveCount(0);
+  for (const name of names) {
+    await expect(diagram.locator(`[data-table="${name}"]`)).toHaveCount(0, { timeout: 20_000 });
+  }
+}
+
+for (const [engine, saved] of Object.entries(designable)) {
+  test(`${engine} makes two tables and the key between them from the ER diagram, and drops them there`, async ({
+    page,
+  }) => {
+    test.slow();
+    const designed = await design(page, saved);
+    const { diagram, bar, names } = designed;
+    const [parents, children] = names;
+    await designTable(page, designed, parents);
+    await designTable(page, designed, children, "parent_id");
+    await page.keyboard.press("Escape");
+    await diagram.getByRole("button", { name: `Design ${children}, new` }).focus();
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("f");
+    await page.keyboard.type(parents);
+    await page.keyboard.press("Enter");
+    await expect(bar).toContainText("2 new tables · 1 key");
+    await bar.getByRole("button", { name: "Apply", exact: true }).click();
+    await expect(toast(page, "Applied 3 structure changes")).toBeVisible();
+    // The schema is read again first, which takes Oracle's catalog some seconds.
+    await expect(diagram.locator(`[data-table="${children}"]`)).not.toContainText("NEW", {
+      timeout: 20_000,
+    });
+    await expect(
+      diagram.locator(".er-edge title", {
+        hasText: `${children} (parent_id) references ${parents}`,
+      }),
+    ).toBeAttached();
+    await dropDesigned(page, designed, [parents, children]);
+  });
+}
+
+test("MySQL keeps the part of a design it applied before a refusal, says which, and leaves the rest pending", async ({
+  page,
+}) => {
+  const designed = await design(page, savedMySQLName);
+  const { diagram, panel, bar, names } = designed;
+  const [parents, children] = names;
+  await designTable(page, designed, parents);
+  await designTable(page, designed, children, "parent_id");
+  await panel.getByLabel("Type of parent_id").fill("varchar(20)");
+  await panel.getByRole("button", { name: "Add foreign key" }).click();
+  const dialog = page.locator("wa-dialog[open]");
+  await dialog.getByRole("textbox", { name: "Columns", exact: true }).fill("parent_id");
+  await dialog.getByRole("combobox", { name: "References" }).click();
+  await page.getByRole("option", { name: new RegExp(`\\.${parents}$`) }).click();
+  await dialog.getByRole("button", { name: "Add key" }).click();
+  await expect(panel).toContainText("types differ: varchar(20), int AUTO_INCREMENT");
+
+  await bar.getByRole("button", { name: "Apply", exact: true }).click();
+  const refused = bar.getByRole("alert");
+  await expect(refused).toContainText("2 of 3 changes were applied and stay. The next was refused");
+  await expect(
+    refused.getByRole("list", { name: "Statements that were applied" }).getByRole("listitem"),
+  ).toHaveCount(2);
+  await expect(bar).toContainText("1 pending change");
+  await expect(diagram.locator(`[data-table="${parents}"]`)).not.toContainText("NEW");
+  await expect(diagram.locator(`[data-table="${children}"]`)).toContainText("CHANGED");
+  await dropDesigned(page, designed, [parents, children]);
 });
 
 test("MySQL picked in the engine picker changes the form, and connects by fields", async ({

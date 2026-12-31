@@ -233,6 +233,15 @@ func (e *WritesNeedConfirming) Error() string {
 	return "this connection confirms writes, and these statements may write: confirm them to run"
 }
 
+// UnconfirmedDDL is the refusal of a schema change on a connection that confirms writes: its every statement.
+func UnconfirmedDDL(stmts []Statement) *WritesNeedConfirming {
+	out := make([]sqlsplit.Statement, len(stmts))
+	for i, st := range stmts {
+		out[i] = sqlsplit.Statement{SQL: st.Display}
+	}
+	return &WritesNeedConfirming{Statements: out}
+}
+
 // Statements divides SQL into what a run executes, by the engine's syntax.
 func (p ExecParams) Statements(syntax sqlsplit.Syntax) ([]sqlsplit.Statement, error) {
 	stmts, err := sqlsplit.Split(p.SQL, syntax)

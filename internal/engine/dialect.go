@@ -51,6 +51,8 @@ type Statement struct {
 	SQL     string
 	Args    []*dbselectv1.Cell
 	Display string
+	// Change is which of the changes planned together it makes, from 0.
+	Change int
 }
 
 // escape is the pattern's escape character: '!' unless the dialect says otherwise, where a backslash would depend

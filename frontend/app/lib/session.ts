@@ -117,6 +117,7 @@ export function invalidateCatalog(connectionId: string) {
   return Promise.all([
     queryClient.invalidateQueries({ queryKey: ["catalog", connectionId] }),
     queryClient.invalidateQueries({ queryKey: ["relation", connectionId] }),
+    queryClient.invalidateQueries({ queryKey: ["diagram", connectionId] }),
   ]);
 }
 

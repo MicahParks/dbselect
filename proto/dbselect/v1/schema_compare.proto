@@ -144,6 +144,44 @@ message TableChanges {
   repeated TableChange changes = 2;
 }
 
+// StagedAgainst is the schema as its reader had it when changes were staged: every table they alter or drop, as
+// GetRelation answered it. A table they create must not be there.
+message StagedAgainst {
+  repeated RelationDetails tables = 1;
+}
+
+// TablesChanged is a refusal's detail: the tables that are not as the changes were staged against, nothing having
+// run.
+message TablesChanged {
+  repeated ChangedTable tables = 1;
+}
+
+message ChangedTable {
+  string name = 1;
+  ChangedTableReason reason = 2;
+  // differs names each part that is not as it was: "column email", "index users_email_idx".
+  repeated string differs = 3;
+}
+
+enum ChangedTableReason {
+  CHANGED_TABLE_REASON_UNSPECIFIED = 0;
+  // CHANGED_TABLE_REASON_DIFFERS is a table whose parts named in differs were added, changed, or dropped.
+  CHANGED_TABLE_REASON_DIFFERS = 1;
+  CHANGED_TABLE_REASON_GONE = 2;
+  // CHANGED_TABLE_REASON_EXISTS is a table to create whose name is taken.
+  CHANGED_TABLE_REASON_EXISTS = 3;
+}
+
+// ChangesApplied is a refusal's detail beside QueryError, where the engine's DDL does not roll back and some ran.
+message ChangesApplied {
+  // statements are the whole plan's: the first applied of them ran and stay, and the next was refused.
+  repeated string statements = 1;
+  uint32 applied = 2;
+  // changes are those wholly applied, by their place in the request counted from 0: a table's creation, then each
+  // of its then; each of an altered table's; any other change once.
+  repeated uint32 changes = 3;
+}
+
 // NewEnum is an enum type to create, on an engine that has them.
 message NewEnum {
   string name = 1;

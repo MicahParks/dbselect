@@ -30,6 +30,7 @@ export function ChangesBar({
   plan,
   action,
   onDiscard,
+  extra,
   children,
 }: {
   /** name is the bar's, for assistive technology and for a spec. */
@@ -51,9 +52,13 @@ export function ChangesBar({
     blocked?: string;
     /** warns is asked first where the action drops something: a confirmation's title and what it says. */
     warns?: { title: string; body: ReactNode };
+    /** asks is an action that asks for itself, on any connection, so the bar does not ask before it. */
+    asks?: boolean;
     run: () => void;
   };
   onDiscard: () => void;
+  /** extra is another thing to do with the changes, between Discard and the action. */
+  extra?: ReactNode;
   children?: ReactNode;
 }) {
   const [sqlOpen, setSqlOpen] = useState(false);
@@ -70,10 +75,12 @@ export function ChangesBar({
     gcTime: 0,
   });
 
-  const { run, busy, blocked, warns } = action;
+  const { run, busy, blocked, warns, asks } = action;
   // A connection that confirms writes asks once, with the statements and what they drop in one place.
   const start = () => {
-    if (connection.confirmWrites) {
+    if (asks) {
+      run();
+    } else if (connection.confirmWrites) {
       askWrite({
         title: `${action.label} ${changesLabel(count)}`,
         confirmLabel: action.label,
@@ -123,6 +130,7 @@ export function ChangesBar({
         >
           Discard
         </wa-button>
+        {extra}
         <wa-button
           id={id}
           size="s"

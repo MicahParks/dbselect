@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"strings"
 
 	"connectrpc.com/connect/v2"
 	"connectrpc.com/connect/v2/connectproto"
@@ -85,20 +86,45 @@ func writesError(w *engine.WritesNeedConfirming) *connect.Error {
 			EveryRow:  proto.Bool(n.EveryRow),
 		}.Build())
 	}
-	if detail, derr := connectproto.NewErrorDetail(b.Build()); derr == nil {
-		cerr = cerr.WithDetail(detail)
-	}
-	return cerr
+	return withDetail(cerr, b.Build())
 }
 
 // parametersError refuses a run whose placeholders need values, with their names for the client to ask by.
 func parametersError(needed *engine.ParametersNeeded) *connect.Error {
 	cerr := connect.NewError(connect.CodeFailedPrecondition, needed.Error())
-	detail, derr := connectproto.NewErrorDetail(dbselectv1.ParametersNeeded_builder{Missing: needed.Missing, Unreadable: needed.Unreadable}.Build())
-	if derr == nil {
-		cerr = cerr.WithDetail(detail)
+	return withDetail(cerr, dbselectv1.ParametersNeeded_builder{Missing: needed.Missing, Unreadable: needed.Unreadable}.Build())
+}
+
+// changedError refuses changes to tables that are not as they were staged against, naming each.
+func changedError(schema string, changed []*dbselectv1.ChangedTable) *connect.Error {
+	names := make([]string, len(changed))
+	for i, t := range changed {
+		names[i] = schema + "." + t.GetName()
 	}
-	return cerr
+	cerr := connect.NewError(connect.CodeFailedPrecondition, "changed in the database since the changes were staged, so nothing was applied: "+strings.Join(names, ", "))
+	return withDetail(cerr, dbselectv1.TablesChanged_builder{Tables: changed}.Build())
+}
+
+// appliedError adds to a schema change's refusal which of the changes stay applied, where some do.
+func appliedError(err error, changes []*dbselectv1.SchemaChange, stmts []engine.Statement) error {
+	var cerr *connect.Error
+	if !errors.As(err, &cerr) {
+		return err
+	}
+	for _, detail := range cerr.Details() {
+		msg, derr := connectproto.UnmarshalErrorDetail(detail)
+		if derr != nil {
+			continue
+		}
+		if qe, ok := msg.(*dbselectv1.QueryError); ok && qe.GetApplied() > 0 {
+			return withDetail(cerr, dbselectv1.ChangesApplied_builder{
+				Statements: engine.Displays(stmts),
+				Applied:    proto.Uint32(qe.GetApplied()),
+				Changes:    engine.AppliedChanges(changes, stmts, int(qe.GetApplied())),
+			}.Build())
+		}
+	}
+	return err
 }
 
 // refusedError carries a database's own refusal to the client, which renders its code, detail, and position.
@@ -108,7 +134,11 @@ func refusedError(qe *dbselectv1.QueryError) *connect.Error {
 
 // withQueryError attaches the database's refusal to cerr, for the client to render.
 func withQueryError(cerr *connect.Error, qe *dbselectv1.QueryError) *connect.Error {
-	if detail, derr := connectproto.NewErrorDetail(qe); derr == nil {
+	return withDetail(cerr, qe)
+}
+
+func withDetail(cerr *connect.Error, msg proto.Message) *connect.Error {
+	if detail, derr := connectproto.NewErrorDetail(msg); derr == nil {
 		cerr = cerr.WithDetail(detail)
 	}
 	return cerr

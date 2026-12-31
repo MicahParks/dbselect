@@ -287,7 +287,16 @@ export async function exportChart(
   // Exactly Export: a tab's close button is named for its title, which may say the word too.
   await page.getByRole("button", { name: "Export", exact: true }).click();
   const item = page.getByRole("menuitem", { name: menu });
+  // The menu grows as it opens. A click on an item before it is done leaves the pointer over the item above, whose
+  // submenu then opens in place of this one's; and a submenu grows too.
+  const grown = (el: Element, part: string) =>
+    el.shadowRoot!.querySelector(`[part~="${part}"]`)!.getAnimations().length === 0;
+  await expect(item).toBeVisible();
+  await expect
+    .poll(() => item.locator("xpath=ancestor::wa-dropdown").evaluate(grown, "menu"))
+    .toBe(true);
   await item.click();
+  await expect.poll(() => item.evaluate(grown, "submenu")).toBe(true);
   // Within the item picked: a submenu the pointer opened on its way there may still be closing, its backdrops
   // named the same.
   await item.getByRole("menuitem", { name: backdrop, exact: true }).click();

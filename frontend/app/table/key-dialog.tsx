@@ -58,6 +58,13 @@ const blankKey: Omit<KeyForm, "kind"> = {
   name: "",
 };
 
+/** Referenced is a table a foreign key may reference. One that isn't in the database yet says its columns itself. */
+export interface Referenced {
+  schema: string;
+  name: string;
+  planned?: { columns: string[]; primaryKey: string[] };
+}
+
 /** onlyChecks is a set of kinds of checks alone, whose controls say "check" rather than "key". */
 export function onlyChecks(allowed: ConstraintKind[]): boolean {
   return allowed.length > 0 && allowed.every((kind) => kind === ConstraintKind.CHECK);
@@ -78,7 +85,7 @@ export function KeyDialog({
   /** columns are the table's, as its pending changes leave them. */
   columns: string[];
   /** tables are what a foreign key may reference. */
-  tables: { schema: string; name: string }[];
+  tables: Referenced[];
   onAdd: (key: ConstraintSpec) => void;
   onClose: () => void;
 }) {
@@ -104,10 +111,13 @@ export function KeyDialog({
   const check = form.kind === ConstraintKind.CHECK;
   const target = useQuery({
     ...relationQuery(connection.id, referenced?.schema ?? "", referenced?.name ?? ""),
-    enabled: open && foreign && referenced !== undefined,
+    enabled: open && foreign && referenced !== undefined && !referenced.planned,
   });
-  const theirs = target.data?.relation;
-  const referencedColumns = form.referencedColumns ?? (theirs?.primaryKey ?? []).join(", ");
+  const theirs = referenced?.planned ?? {
+    columns: (target.data?.relation?.columns ?? []).map((c) => c.name),
+    primaryKey: target.data?.relation?.primaryKey ?? [],
+  };
+  const referencedColumns = form.referencedColumns ?? theirs.primaryKey.join(", ");
   const referencedList = names(referencedColumns);
 
   const errors = {
@@ -224,7 +234,7 @@ export function KeyDialog({
               hint="As many as the key's columns, in their order. A table's primary key where it has one."
               suggest={referenced ? `${referenced.name} has` : ""}
               value={referencedColumns}
-              columns={(theirs?.columns ?? []).map((c) => c.name)}
+              columns={theirs.columns}
               error={tried ? errors.referencedColumns : ""}
               onChange={(value) => set({ referencedColumns: value })}
             />

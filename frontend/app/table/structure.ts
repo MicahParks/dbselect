@@ -1,6 +1,6 @@
 import type { MessageInitShape } from "@bufbuild/protobuf";
 
-import { ConstraintKind } from "~/gen/dbselect/v1/catalog_pb";
+import { type ColumnDetails, ConstraintKind } from "~/gen/dbselect/v1/catalog_pb";
 import type { TableChangeSchema } from "~/gen/dbselect/v1/table_change_pb";
 import { TableStore, withEntry } from "./store";
 
@@ -25,6 +25,17 @@ export interface ColumnSpec {
 /** StoredColumn is a column the table has, as the column drawer edits it: with its comment. */
 export interface StoredColumn extends ColumnSpec {
   comment: string;
+}
+
+/** storedColumn is a column the table has, as it is edited. */
+export function storedColumn(c: ColumnDetails): StoredColumn {
+  return {
+    name: c.name,
+    dataType: c.dataType,
+    nullable: c.nullable,
+    defaultValue: c.defaultValue,
+    comment: c.comment,
+  };
 }
 
 export interface ConstraintSpec {
@@ -62,7 +73,7 @@ export interface SequenceEdit {
 }
 
 /** Added is something new, with an id to find it again before it has a name the database knows. */
-type Added<T> = T & { id: number };
+export type Added<T> = T & { id: number };
 
 /**
  * StructureChanges is one table's, view's, or sequence's pending changes to its structure. It is never altered: a
@@ -89,7 +100,8 @@ export interface StructureChanges {
   sequence: SequenceEdit | null;
 }
 
-const NONE: StructureChanges = {
+/** unchanged is a table with nothing pending to its structure. */
+export const unchanged: StructureChanges = {
   columns: new Map(),
   newColumns: [],
   droppedConstraints: new Map(),
@@ -243,31 +255,12 @@ export class StructureStore extends TableStore<StructureChanges> {
   private lastId = 0;
 
   constructor() {
-    super(NONE, structureCount);
+    super(unchanged, structureCount);
   }
 
-  /**
-   * editColumn sets what changes of one of the table's columns. A part given back as the table has it is no
-   * change, and so is a name.
-   */
+  /** editColumn sets what changes of one of the table's columns. */
   editColumn(table: string, name: string, was: StoredColumn, now: StoredColumn) {
-    const edit: ColumnEdit = {};
-    if (now.name !== was.name) {
-      edit.rename = now.name;
-    }
-    if (now.dataType !== was.dataType) {
-      edit.dataType = now.dataType;
-    }
-    if (now.nullable !== was.nullable) {
-      edit.nullable = now.nullable;
-    }
-    if (now.defaultValue !== was.defaultValue) {
-      edit.defaultValue = now.defaultValue;
-    }
-    if (now.comment !== was.comment) {
-      edit.comment = now.comment;
-    }
-    this.setColumn(table, name, Object.keys(edit).length === 0 ? undefined : edit);
+    this.setColumn(table, name, columnEdit(was, now));
   }
 
   dropColumn(table: string, name: string) {
@@ -396,58 +389,18 @@ export class StructureStore extends TableStore<StructureChanges> {
 
   /** settle takes one planned change out of what is pending: it was applied, or it is taken back. */
   settle(table: string, key: string) {
-    const c = this.changes(table);
-    const [kind, name = ""] = splitKey(key);
-    switch (kind) {
-      case "drop-constraint": {
-        const droppedConstraints = new Map(c.droppedConstraints);
-        droppedConstraints.delete(name);
-        return this.put(table, { ...c, droppedConstraints });
-      }
-      case "drop-index": {
-        const droppedIndexes = new Set(c.droppedIndexes);
-        droppedIndexes.delete(name);
-        return this.put(table, { ...c, droppedIndexes });
-      }
-      case "drop-column":
-        return this.setColumn(table, name, undefined);
-      case "alter-column":
-        return this.setColumn(
-          table,
-          name,
-          without(c.columns.get(name), ["dataType", "nullable", "defaultValue"]),
-        );
-      case "rename-column":
-        return this.setColumn(table, name, without(c.columns.get(name), ["rename"]));
-      case "column-comment":
-        return this.setColumn(table, name, without(c.columns.get(name), ["comment"]));
-      case "add-column":
-        return this.put(table, { ...c, newColumns: c.newColumns.filter((n) => n.id !== +name) });
-      case "add-constraint":
-        return this.put(table, {
-          ...c,
-          newConstraints: c.newConstraints.filter((n) => n.id !== +name),
-        });
-      case "add-index":
-        return this.put(table, { ...c, newIndexes: c.newIndexes.filter((n) => n.id !== +name) });
-      case "drop-trigger":
-        return this.setTrigger(table, name, undefined);
-      case "replace-trigger":
-        return this.setTrigger(table, name, without(c.triggers.get(name), ["definition"]));
-      case "enable-trigger":
-        return this.setTrigger(table, name, without(c.triggers.get(name), ["enabled"]));
-      case "add-trigger":
-        return this.put(table, {
-          ...c,
-          newTriggers: c.newTriggers.filter((n) => n.id !== +name),
-        });
-      case "view-query":
-        return this.put(table, { ...c, viewQuery: null });
-      case "comment":
-        return this.put(table, { ...c, comment: null });
-      case "rename-table":
-        return this.put(table, { ...c, rename: "" });
-    }
+    this.put(table, settled(this.changes(table), key));
+  }
+
+  /** replace puts a table's changes in place of those it has, as a step of the ER diagram's leaves them. */
+  replace(table: string, changes: StructureChanges) {
+    this.put(table, changes);
+  }
+
+  /** nextId is an id for something new, which no other of the store has. */
+  nextId(): number {
+    this.lastId += 1;
+    return this.lastId;
   }
 
   private setTrigger(table: string, name: string, edit: TriggerEdit | undefined) {
@@ -459,10 +412,76 @@ export class StructureStore extends TableStore<StructureChanges> {
     const c = this.changes(table);
     this.put(table, { ...c, columns: withEntry(c.columns, name, edit) });
   }
+}
 
-  private nextId(): number {
-    this.lastId += 1;
-    return this.lastId;
+/** columnEdit is what changes of a column the table has: a part as the table has it is no change, and so is a name. */
+export function columnEdit(was: StoredColumn, now: StoredColumn): ColumnEdit | undefined {
+  const edit: ColumnEdit = {};
+  if (now.name !== was.name) {
+    edit.rename = now.name;
+  }
+  if (now.dataType !== was.dataType) {
+    edit.dataType = now.dataType;
+  }
+  if (now.nullable !== was.nullable) {
+    edit.nullable = now.nullable;
+  }
+  if (now.defaultValue !== was.defaultValue) {
+    edit.defaultValue = now.defaultValue;
+  }
+  if (now.comment !== was.comment) {
+    edit.comment = now.comment;
+  }
+  return Object.keys(edit).length === 0 ? undefined : edit;
+}
+
+/** settled is the changes without one of tableChanges' own, by its key. */
+export function settled(c: StructureChanges, key: string): StructureChanges {
+  const [kind, name = ""] = splitKey(key);
+  const column = (edit: ColumnEdit | undefined) => ({
+    ...c,
+    columns: withEntry(c.columns, name, edit),
+  });
+  const trigger = (edit: TriggerEdit | undefined) => ({
+    ...c,
+    triggers: withEntry(c.triggers, name, edit),
+  });
+  const fresh = <T extends { id: number }>(all: readonly T[]) => all.filter((n) => n.id !== +name);
+  switch (kind) {
+    case "drop-constraint":
+      return { ...c, droppedConstraints: withEntry(c.droppedConstraints, name, undefined) };
+    case "drop-index":
+      return { ...c, droppedIndexes: new Set([...c.droppedIndexes].filter((n) => n !== name)) };
+    case "drop-column":
+      return column(undefined);
+    case "alter-column":
+      return column(without(c.columns.get(name), ["dataType", "nullable", "defaultValue"]));
+    case "rename-column":
+      return column(without(c.columns.get(name), ["rename"]));
+    case "column-comment":
+      return column(without(c.columns.get(name), ["comment"]));
+    case "add-column":
+      return { ...c, newColumns: fresh(c.newColumns) };
+    case "add-constraint":
+      return { ...c, newConstraints: fresh(c.newConstraints) };
+    case "add-index":
+      return { ...c, newIndexes: fresh(c.newIndexes) };
+    case "drop-trigger":
+      return trigger(undefined);
+    case "replace-trigger":
+      return trigger(without(c.triggers.get(name), ["definition"]));
+    case "enable-trigger":
+      return trigger(without(c.triggers.get(name), ["enabled"]));
+    case "add-trigger":
+      return { ...c, newTriggers: fresh(c.newTriggers) };
+    case "view-query":
+      return { ...c, viewQuery: null };
+    case "comment":
+      return { ...c, comment: null };
+    case "rename-table":
+      return { ...c, rename: "" };
+    default:
+      return c;
   }
 }
 

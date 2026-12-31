@@ -152,12 +152,15 @@ function picture(
         words.push(wordOf(from, paint));
       }
     });
-    const line = svg.querySelector("[marker-end]")?.getAttribute("stroke");
-    if (line) {
-      for (const mark of svg.querySelectorAll("marker > *")) {
-        mark.setAttribute("fill", line);
+    for (const mark of svg.querySelectorAll("marker")) {
+      const line = svg.querySelector(`[marker-end="url(#${mark.id})"], [marker-start="url(#${mark.id})"]`); // prettier-ignore
+      if (line) {
+        mark.firstElementChild?.setAttribute("fill", line.getAttribute("stroke") ?? "none");
+      } else {
+        mark.remove();
       }
-    } else {
+    }
+    if (!svg.querySelector("marker")) {
       svg.querySelector("defs")?.remove();
     }
     const title = document.createElementNS(SVG, "title");

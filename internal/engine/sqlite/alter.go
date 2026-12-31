@@ -80,11 +80,23 @@ func (d *DB) PlanAlter(ctx context.Context, schema, name string, changes []*dbse
 }
 
 func (d *DB) PlanCreate(schema, name string, table *dbselectv1.TableSpec) ([]engine.Statement, error) {
+	return d.PlanCreateKeyed(schema, name, table, nil)
+}
+
+var _ engine.KeyDeclarer = (*DB)(nil)
+
+func (d *DB) PlanCreateKeyed(schema, name string, table *dbselectv1.TableSpec, keys []*dbselectv1.ConstraintSpec) ([]engine.Statement, error) {
 	rel, err := relation(schema, name)
 	if err != nil {
 		return nil, err
 	}
-	st, err := dialect.CreateTable(rel, table)
+	clauses := make([]string, len(keys))
+	for i, key := range keys {
+		if clauses[i], err = constraintClause(key); err != nil {
+			return nil, err
+		}
+	}
+	st, err := dialect.CreateTable(rel, table, clauses...)
 	if err != nil {
 		return nil, err
 	}

@@ -205,7 +205,7 @@ A choice that needs a primary key holds **Create table** until you mark a column
 The dialog counts what goes with the table: its rows, size, columns, indexes, triggers, and any pending changes. It drops the table only after you type the table's name and choose **Drop table**.
 
 <Warning>
-  Dropping a table isn't staged and can't be undone. There's no transaction to roll back.
+  Dropping a table this way isn't staged and can't be undone. There's no transaction to roll back.
 </Warning>
 
 ## See a schema's ER diagram
@@ -232,6 +232,51 @@ A table with neighbours not drawn has a button that counts them, such as **+3**,
 
 Firebird's diagram reads its catalog a table at a time, so it draws the first 100 tables by name. ClickHouse and Trino have no foreign keys, so they have no diagram.
 
+### Design tables in the diagram
+
+Turn on **Design**, on the diagram's toolbar, to build a schema by drawing it. Each table then lists every column, and a click selects a table instead of opening it. Nothing changes in the database until you choose **Apply**.
+
+- **Add a table** with **Add table**, <Kbd>N</Kbd>, or a double click on empty paper. It starts with an `id` column.
+- **Name it and its columns** in the form beside the diagram, which opens for the table you select. Type in the last, empty row to add a column. The form drops columns too, and marks the primary key.
+- **Draw a foreign key** by dragging the handle at the end of a column's row to another table. Dropped on a table, the key references its primary key. Dropped on a column, it references that column. **Add foreign key**, in the form, does the same in fields.
+- **Drop a table** with **Drop table**, in the form. The foreign keys that reference it are dropped with it, and named.
+- **Undo** and **Redo** take back a step and do it again, as <Kbd>Ctrl</Kbd>+<Kbd>Z</Kbd> and <Kbd>Ctrl</Kbd>+<Kbd>Shift</Kbd>+<Kbd>Z</Kbd> do.
+
+What waits is drawn over what the database has:
+
+- A table says **NEW**, **CHANGED**, or **DROPPED**. A new one's frame is dashed.
+- A column has a sign beside it: `+` for new, `~` for changed, and `−` for dropped.
+- A new key's line is dashed, with a `+` at its middle. A dropped key's is dotted, with a `×`.
+
+The changes to a table are the same ones its **Structure** tab stages, so each shows in the other. They stay when you close the tab, refresh the diagram, or turn **Design** off, and until you disconnect or reload the page.
+
+To draw with only the keyboard:
+
+| Key                            | What it does                                                                                                       |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------ |
+| <Kbd>Tab</Kbd>                 | Goes to the next table.                                                                                            |
+| <Kbd>Down</Kbd>, <Kbd>Up</Kbd> | Go through a table's columns.                                                                                      |
+| <Kbd>Enter</Kbd>               | Opens the table's form. <Kbd>Esc</Kbd> goes back to the diagram.                                                   |
+| <Kbd>F</Kbd>                   | Starts a foreign key from a column. The arrow keys or a table's name choose the table, and <Kbd>Enter</Kbd> draws. |
+| <Kbd>Delete</Kbd>              | Drops the table or column, or takes back a new one.                                                                |
+
+### Apply the design
+
+The bar under the diagram counts what waits. Its **SQL** shows every statement, in the order they run: tables first, then the foreign keys between them, so tables that reference each other are made too.
+
+- **Apply**, or <Kbd>Ctrl</Kbd>+<Kbd>S</Kbd>, runs them, with the same prompts as a [**Structure** tab's](#apply-the-changes). The same databases keep all of the changes or none. On the others, a refusal says how many were applied, and the rest stay pending.
+- **Dropping a table** asks for its name typed, as [**Drop table…**](#drop-a-table) does. For several, type the schema's name.
+- **Save as SQL…** writes the statements to `schema-changes.sql` and applies nothing. Use it to run them elsewhere, or to keep them with your migrations.
+- **Discard** drops everything that waits, after asking.
+
+Before it runs anything, **Apply** checks that each table you changed or dropped is as it was when you first changed it. If one isn't, nothing is applied, and the diagram names the table and what differs.
+
+A change that no longer fits, such as one to a column that's gone, is marked **NO LONGER FITS**. Fix it, or choose **Remove this change**, then apply again.
+
+On a read-only session you can design and save the SQL, and **Apply** is off.
+
+**Design** is available on each database that [compares schemas](/docs/capabilities). It works on a schema that exists. To design one that doesn't, make the empty schema first.
+
 ### Export the diagram
 
 Use **Export**, at the end of the diagram's toolbar, to copy the diagram or save it as a file.
@@ -245,6 +290,8 @@ Use **Export**, at the end of the diagram's toolbar, to copy the diagram or save
 | **Download SVG**                          | A drawing that stays sharp at any size.                                                                                                                                 |
 
 The three pictures ask for a background: **Light**, **Dark**, or **Transparent**, as a [chart's export](/docs/charts#export-a-chart) does. A picture shows every table drawn, whole and at full size, however you've panned and zoomed. Nothing in it is dimmed by the filter, and key columns are marked **PK** and **FK**.
+
+With **Design** on, a picture shows the pending changes as they're drawn. The Mermaid and PlantUML text describes only what the database has.
 
 Files are named after the schema, such as `shop-er-diagram.png`. An SVG uses the font JetBrains Mono, or another monospace font where it isn't installed. A diagram too large for a PNG is refused, and its SVG has no such limit.
 

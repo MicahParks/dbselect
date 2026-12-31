@@ -110,7 +110,9 @@ export function Differences({
       navigate(tabHref(connection.id, store.newQueryTab(`${lines.join("\n")}\n`))),
   });
   const apply = useMutation({
-    mutationFn: (sent: SchemaChange[]) => client.applySchemaChanges({ target, changes: sent }),
+    // Every way here has asked where the connection confirms writes: useConfirmedWrite, or the name typed.
+    mutationFn: (sent: SchemaChange[]) =>
+      client.applySchemaChanges({ target, changes: sent, writesConfirmed: true }),
     onSuccess: (_, sent) => notify(`Applied ${countOf(sent.length, "change")} to ${targetName}`),
     // Applied whole, in part, or not at all, the target is read again: the list is what is true of it now.
     onSettled: () => Promise.all([onCompare(), invalidateCatalog(connection.id)]),

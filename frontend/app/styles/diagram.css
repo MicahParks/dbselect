@@ -65,6 +65,7 @@
 .diagram-filter-row {
   display: flex;
   flex: none;
+  gap: var(--wa-space-2xs);
   padding: var(--wa-space-2xs) var(--wa-space-xs);
   border-bottom: var(--db-rule);
   background-color: var(--wa-color-surface-lowered);
@@ -74,8 +75,14 @@
   flex: 1;
 }
 
+.diagram-filter-row .diagram-centre {
+  flex: 0 1 11rem;
+  min-width: 0;
+}
+
 .er-stage {
   position: relative;
+  container: stage / size;
   flex: 1;
   min-height: 0;
   min-width: 0;
@@ -342,6 +349,13 @@
   }
 }
 
+/* Over a canvas this low, the statements' under it, the legend would cover the tables. */
+@container stage (height < 24rem) {
+  .er-legend {
+    display: none;
+  }
+}
+
 @container content (width < 44rem) {
   .er-legend .er-legend-keys {
     display: none;
@@ -350,6 +364,555 @@
   .er-legend {
     max-width: calc(100% - 2 * var(--wa-space-s));
     bottom: calc(var(--wa-space-s) + 3.25rem);
+  }
+
+  /* What waits wraps beside its count, and the buttons keep a row of their own. */
+  .diagram-body ~ .changes-bar .changes-parts {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .diagram-body ~ .changes-bar .changes-space {
+    flex-basis: 100%;
+  }
+
+  .diagram-body ~ .changes-bar .changes-space + wa-button {
+    margin-inline-start: auto;
+  }
+}
+
+/*
+ * Design: what waits on the database, over what it has. A mark is never its color alone: a new table's frame is
+ * dashed, a row's gutter and a key's middle hold a sign, and a tag says the word.
+ */
+.diagram-body {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+.diagram-design {
+  white-space: nowrap;
+}
+
+.er-row-fill {
+  fill: transparent;
+}
+
+.er-row-sign,
+.er-edge-glyph,
+.er-tag text {
+  font-family: var(--wa-font-family-code);
+  font-weight: var(--wa-font-weight-bold);
+}
+
+.er-row-sign {
+  fill: var(--wa-color-text-normal);
+  font-size: 13px;
+}
+
+.er-row {
+  outline: none;
+}
+
+[data-designing="true"] .er-row:hover .er-row-fill {
+  fill: var(--wa-color-neutral-fill-quiet);
+}
+
+.er-row-new .er-row-fill {
+  fill: var(--wa-color-success-fill-quiet);
+}
+
+.er-row-new .er-row-sign {
+  fill: var(--wa-color-success-on-quiet);
+}
+
+.er-row-changed .er-row-fill {
+  fill: var(--db-color-highlight);
+}
+
+.er-row-changed .er-row-sign,
+.er-row-changed .er-column,
+.er-row-changed .er-type {
+  fill: var(--db-color-on-highlight);
+}
+
+.er-row-dropped .er-row-fill {
+  fill: var(--wa-color-danger-fill-quiet);
+}
+
+.er-row-dropped .er-row-sign,
+.er-row-dropped .er-column,
+.er-row-dropped .er-type {
+  fill: var(--wa-color-danger-on-quiet);
+}
+
+.er-row-strike {
+  fill: none;
+  stroke: var(--wa-color-danger-on-quiet);
+  stroke-width: 1;
+}
+
+.er-row:focus-visible .er-row-fill,
+.er-row-target .er-row-fill {
+  fill: var(--wa-color-brand-fill-quiet);
+  stroke: var(--wa-color-brand-fill-loud);
+  stroke-width: 2;
+}
+
+.er-row:focus-visible :is(.er-column, .er-type, .er-row-sign),
+.er-row-target :is(.er-column, .er-type, .er-row-sign) {
+  fill: var(--wa-color-brand-on-quiet);
+}
+
+.er-table-new .er-box {
+  stroke-dasharray: 7 4;
+}
+
+.er-table-new .er-header {
+  fill: var(--wa-color-success-fill-quiet);
+}
+
+.er-table-new .er-name {
+  fill: var(--wa-color-success-on-quiet);
+}
+
+.er-table-dropped .er-box {
+  stroke: var(--wa-color-danger-border-loud);
+  stroke-dasharray: 2 4;
+}
+
+.er-table-dropped .er-header {
+  fill: var(--wa-color-danger-fill-quiet);
+}
+
+.er-table-dropped .er-name {
+  fill: var(--wa-color-danger-on-quiet);
+  text-decoration: line-through;
+}
+
+.er-table-dropped :is(.er-column, .er-type) {
+  fill: var(--wa-color-text-quiet);
+}
+
+.er-selected .er-box,
+.er-target .er-box {
+  stroke: var(--wa-color-brand-fill-loud);
+  stroke-width: 4;
+}
+
+.er-tag rect {
+  fill: var(--db-color-highlight-mark);
+  stroke: var(--wa-color-surface-border);
+  stroke-width: 1;
+}
+
+.er-tag text {
+  fill: var(--db-color-ink);
+  font-size: 10px;
+}
+
+.er-table-new .er-tag rect {
+  fill: var(--wa-color-success-fill-quiet);
+  stroke: var(--wa-color-success-border-loud);
+}
+
+.er-table-new .er-tag text {
+  fill: var(--wa-color-success-on-quiet);
+}
+
+.er-table-dropped .er-tag rect,
+.er-misfit .er-tag rect {
+  fill: var(--wa-color-danger-fill-quiet);
+  stroke: var(--wa-color-danger-border-loud);
+}
+
+.er-table-dropped .er-tag text,
+.er-misfit .er-tag text {
+  fill: var(--wa-color-danger-on-quiet);
+}
+
+.er-misfit > .er-box {
+  stroke: var(--wa-color-danger-border-loud);
+}
+
+/* What an undo took back, or a key was drawn from, is lit for a moment. */
+.er-flash .er-box {
+  animation: er-flash 1.1s var(--wa-transition-easing);
+}
+
+@keyframes er-flash {
+  0%,
+  60% {
+    stroke: var(--wa-color-brand-fill-loud);
+    stroke-width: 7;
+  }
+}
+
+.er-key-new .er-edge-line {
+  stroke: var(--wa-color-success-border-loud);
+  stroke-width: 2;
+  stroke-dasharray: 11 6;
+}
+
+.er-key-dropped .er-edge-line,
+.er-misfit .er-edge-line {
+  stroke: var(--wa-color-danger-border-loud);
+  stroke-width: 2;
+  stroke-dasharray: 2 5;
+}
+
+.er-edge-sign {
+  fill: var(--wa-color-surface-default);
+  stroke: var(--wa-color-success-border-loud);
+  stroke-width: 1.5;
+}
+
+.er-key-dropped .er-edge-sign,
+.er-misfit .er-edge-sign {
+  stroke: var(--wa-color-danger-border-loud);
+}
+
+.er-edge-glyph {
+  fill: var(--wa-color-success-on-quiet);
+  font-size: 12px;
+}
+
+.er-key-dropped .er-edge-glyph,
+.er-misfit .er-edge-glyph {
+  fill: var(--wa-color-danger-on-quiet);
+}
+
+.er-edge[role="button"] {
+  cursor: pointer;
+  outline: none;
+}
+
+.er-edge:focus-visible .er-edge-line {
+  stroke-width: 4;
+}
+
+.er-edge:focus-visible .er-edge-sign {
+  stroke: var(--wa-color-focus);
+  stroke-width: 4;
+}
+
+/* A column's handle, which a key is drawn from: on the row under the pointer, and on every row of a box selected. */
+.er-handle {
+  cursor: crosshair;
+  opacity: 0;
+  transition: opacity var(--wa-transition-fast);
+}
+
+.er-row:hover .er-handle,
+.er-row:focus-visible .er-handle,
+.er-row-target .er-handle,
+.er-selected .er-handle {
+  opacity: 1;
+}
+
+.er-handle-reach {
+  fill: transparent;
+}
+
+.er-handle-dot {
+  fill: var(--wa-color-surface-default);
+  stroke: var(--wa-color-brand-fill-loud);
+  stroke-width: 2.5;
+}
+
+.er-handle:hover .er-handle-dot {
+  fill: var(--wa-color-brand-fill-loud);
+}
+
+[data-drawing="true"] .er-canvas {
+  cursor: crosshair;
+}
+
+[data-drawing="true"] .er-table-dropped {
+  opacity: 0.35;
+}
+
+.er-drawn-key {
+  fill: none;
+  stroke: var(--wa-color-brand-fill-loud);
+  stroke-width: 2.5;
+  pointer-events: none;
+}
+
+.er-status {
+  position: absolute;
+  inset-block-start: var(--wa-space-s);
+  inset-inline: var(--wa-space-s);
+  width: fit-content;
+  margin: 0 auto;
+  padding: var(--wa-space-2xs) var(--wa-space-s);
+  border: var(--db-frame);
+  background-color: var(--wa-color-surface-default);
+  box-shadow: var(--wa-shadow-s);
+  font-size: var(--wa-font-size-s);
+  pointer-events: none;
+}
+
+.er-status:empty {
+  display: none;
+}
+
+.er-legend-new,
+.er-legend-changed,
+.er-legend-dropped {
+  width: 1rem;
+  height: 0.625rem;
+  border: var(--db-rule-width) solid var(--wa-color-surface-border);
+}
+
+.er-legend-new {
+  border: 2px dashed var(--wa-color-success-border-loud);
+}
+
+.er-legend-changed {
+  background-color: var(--db-color-highlight-mark);
+}
+
+.er-legend-dropped {
+  border: 2px dotted var(--wa-color-danger-border-loud);
+}
+
+/* The box selected, as a form beside the diagram. */
+.er-panel {
+  flex: none;
+  width: 25rem;
+  overflow: auto;
+  border-width: 0;
+  border-inline-start: var(--db-frame);
+  box-shadow: none;
+  scrollbar-width: thin;
+  animation: db-fade var(--wa-transition-normal) linear both;
+}
+
+/* Its hidden labels are placed in it: placed in the page, they would make the page taller than its window. */
+.er-panel-form {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-m);
+  padding: var(--wa-space-s) var(--wa-space-m) var(--wa-space-m);
+}
+
+/* The drawer has its own. */
+.er-panel-drawer .er-panel-close {
+  display: none;
+}
+
+.er-panel-drawer {
+  --size: 70%;
+}
+
+.er-panel-drawer .er-panel-form {
+  padding: 0;
+}
+
+.er-panel-head {
+  display: flex;
+  align-items: center;
+  gap: var(--wa-space-xs);
+}
+
+.er-panel-space {
+  flex: 1;
+}
+
+.er-panel-part {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--wa-space-s);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.er-panel-part > * {
+  max-width: 100%;
+}
+
+.er-panel-part :is(p, h3) {
+  margin: 0;
+}
+
+.er-panel-part > legend {
+  padding: 0;
+  margin-block-end: var(--wa-space-xs);
+}
+
+.er-panel-foot {
+  margin: 0;
+  font-size: var(--wa-font-size-s);
+}
+
+.er-columns,
+.er-keys {
+  display: flex;
+  flex-direction: column;
+  align-self: stretch;
+  gap: var(--wa-space-xs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.er-keys:empty {
+  display: none;
+}
+
+.er-column-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr) auto;
+  align-items: start;
+  gap: var(--wa-space-2xs) var(--wa-space-xs);
+  padding: var(--wa-space-2xs) 0 var(--wa-space-xs) var(--wa-space-xs);
+  border-block-end: var(--db-rule);
+  border-inline-start: var(--wa-space-3xs) solid transparent;
+}
+
+.er-column-row[data-last="true"] {
+  border-block-end: 0;
+}
+
+.er-column-row[data-mark="new"] {
+  border-inline-start-color: var(--wa-color-success-border-loud);
+}
+
+.er-column-row[data-mark="changed"] {
+  border-inline-start-color: var(--db-color-highlight-mark);
+}
+
+.er-column-row[data-mark="dropped"] {
+  border-inline-start-color: var(--wa-color-danger-border-loud);
+}
+
+.er-column-row[data-mark="dropped"] :is(.mono-value)::part(input),
+.er-key-item[data-dropped="true"] .er-key-text {
+  text-decoration: line-through;
+}
+
+.er-column-row > .er-problem {
+  grid-column: 1 / -1;
+}
+
+.er-column-more {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 1 / -1;
+  align-items: center;
+  gap: var(--wa-space-2xs) var(--wa-space-s);
+}
+
+.er-column-more > wa-input {
+  flex: 1 1 7rem;
+  min-width: 0;
+}
+
+.er-key-item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-xs);
+  padding-block-end: var(--wa-space-xs);
+  border-block-end: var(--db-rule);
+}
+
+.er-key-line {
+  display: flex;
+  align-items: center;
+  gap: var(--wa-space-xs);
+}
+
+.er-key-line > svg {
+  flex: none;
+  color: var(--wa-color-text-quiet);
+}
+
+.er-key-text {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--db-font-size-data);
+  overflow-wrap: anywhere;
+}
+
+.er-key-types {
+  margin: 0;
+  font-size: var(--wa-font-size-s);
+}
+
+.er-key-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--wa-space-xs);
+}
+
+.er-key-fields > :nth-child(n + 3) {
+  grid-column: 1 / -1;
+}
+
+.er-problem {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wa-space-2xs) var(--wa-space-xs);
+}
+
+.er-dropped-keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--wa-space-2xs);
+  margin: var(--wa-space-2xs) 0;
+  padding: 0;
+  list-style: none;
+}
+
+.er-applied {
+  max-height: 8rem;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+  font-size: var(--wa-font-size-xs);
+  white-space: pre-wrap;
+}
+
+.er-changed {
+  flex: none;
+  margin: var(--wa-space-xs);
+}
+
+.er-changed-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-2xs);
+}
+
+.er-changed-body :is(p, ul) {
+  margin: 0;
+}
+
+.er-changed-actions {
+  display: flex;
+  gap: var(--wa-space-xs);
+}
+
+@media (pointer: coarse) {
+  .er-handle-dot {
+    r: 9px;
+  }
+
+  .er-handle-reach {
+    r: 20px;
+  }
+
+  .er-handle {
+    touch-action: none;
   }
 }
 

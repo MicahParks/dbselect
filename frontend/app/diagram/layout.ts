@@ -9,6 +9,8 @@ export const HEADER = 28;
 export const ROW = 20;
 const PAD = 12;
 const CHAR = 7.4;
+/** GUTTER is the room a row leaves at its start for its mark, in Design. */
+export const GUTTER = 12;
 const MIN_WIDTH = 150;
 const MAX_WIDTH = 360;
 
@@ -17,12 +19,42 @@ export interface Point {
   y: number;
 }
 
-/** Listed is a table as its box lists it: its key columns, and a count of the rest. */
+/** Mark is what waits on a thing drawn: it is to be made, changed, or dropped. */
+export type Mark = "new" | "changed" | "dropped";
+
+/** ListedColumn is a column as its box lists it. foreign is false on one that is of no key, where every one is listed. */
+export interface ListedColumn extends Pick<DiagramColumn, "name" | "dataType" | "primaryKey"> {
+  /** id tells it from the table's others while its name changes: the name the database has for it, or its own. */
+  id?: string;
+  foreign?: boolean;
+  mark?: Mark;
+  /** misfit is a change that no longer fits the database. */
+  misfit?: boolean;
+}
+
+/** Listed is a table as its box lists it: its key columns and a count of the rest, or in Design every column. */
 export interface Listed {
+  /** id is the box's own where that is not the table's name: a table not yet made, or one renamed. */
+  id?: string;
   name: string;
   /** columns are the primary key's and every foreign key's of the table, in ordinal order. */
-  columns: DiagramColumn[];
+  columns: ListedColumn[];
   others: number;
+  /** designed is a box drawn in Design, whose rows leave room for their marks. */
+  designed?: boolean;
+  mark?: Mark;
+  misfit?: boolean;
+}
+
+/** Key is a foreign key as it is drawn. */
+export interface Key extends Pick<
+  DiagramForeignKey,
+  "name" | "table" | "columns" | "referencedSchema" | "referencedTable" | "referencedColumns"
+> {
+  /** id tells a key not yet made from the others. */
+  id?: number;
+  mark?: Mark;
+  misfit?: boolean;
 }
 
 /** Placed is a box at its top left: a table of the schema, or a stub for one another schema holds. */
@@ -37,8 +69,8 @@ export interface Placed {
   height: number;
 }
 
-interface Edge {
-  key: DiagramForeignKey;
+export interface Edge {
+  key: Key;
   from: string;
   to: string;
   points: Point[];
@@ -52,7 +84,7 @@ export interface Layout {
 }
 
 /** target is the box a key points at: a table of the schema by its name, another schema's as schema.name. */
-export function target(key: DiagramForeignKey): string {
+export function target(key: Key): string {
   return key.referencedSchema === ""
     ? key.referencedTable
     : `${key.referencedSchema}.${key.referencedTable}`;
@@ -74,12 +106,15 @@ export function listed(tables: DiagramTable[], keys: DiagramForeignKey[]): Liste
   });
 }
 
-function size(t: Listed): { width: number; height: number } {
+export function size(t: Listed): { width: number; height: number } {
   const lines = t.columns.map((c) => `${c.name}  ${c.dataType}`.length + 3);
   const chars = Math.max(t.name.length, ...lines, t.others > 0 ? 12 : 0);
   const rows = t.columns.length + (t.others > 0 ? 1 : 0);
   return {
-    width: Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, PAD * 2 + chars * CHAR)),
+    width: Math.min(
+      MAX_WIDTH,
+      Math.max(MIN_WIDTH, PAD * 2 + (t.designed ? GUTTER : 0) + chars * CHAR),
+    ),
     height: HEADER + Math.max(rows, 1) * ROW + PAD / 2,
   };
 }
@@ -88,7 +123,7 @@ function size(t: Listed): { width: number; height: number } {
  * layout places the tables and the keys among them left to right, a key's table before the one it references,
  * with a stub for each table of another schema a key reaches. A key to a table not given is left out.
  */
-export function layout(tables: Listed[], keys: DiagramForeignKey[]): Layout {
+export function layout(tables: Listed[], keys: Key[]): Layout {
   const g = new dagre.graphlib.Graph({ multigraph: true });
   g.setGraph({ rankdir: "RL", nodesep: 28, ranksep: 72, marginx: 24, marginy: 24 });
   g.setDefaultEdgeLabel(() => ({}));
@@ -138,15 +173,15 @@ export function layout(tables: Listed[], keys: DiagramForeignKey[]): Layout {
 }
 
 /** edgeName names a key's edge among the schema's: its table, its name, and its columns. */
-export function edgeName(k: DiagramForeignKey): string {
-  return `${k.table}:${k.name}:${k.columns.join(",")}`;
+export function edgeName(k: Key): string {
+  return k.id !== undefined ? `+${k.id}` : `${k.table}:${k.name}:${k.columns.join(",")}`;
 }
 
 /**
  * loop is a key to its own table, drawn over the box's top left corner into the side of its name: clear of the
  * edges, which meet a box's sides at its middle, and of its "+N" button at the top right.
  */
-function loop(n: Placed): Point[] {
+export function loop(n: Placed): Point[] {
   const into = n.y + HEADER / 2;
   return [
     { x: n.x + 28, y: n.y },

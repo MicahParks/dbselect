@@ -185,8 +185,8 @@ func (d Dialect) ConstraintClause(c *dbselectv1.ConstraintSpec) (string, error) 
 	return clause, nil
 }
 
-// CreateTable is a table of columns and a primary key.
-func (d Dialect) CreateTable(rel string, t *dbselectv1.TableSpec) (Statement, error) {
+// CreateTable is a table of columns and a primary key, and of the clauses given: more keys, and checks.
+func (d Dialect) CreateTable(rel string, t *dbselectv1.TableSpec, clauses ...string) (Statement, error) {
 	if len(t.GetColumns()) == 0 {
 		return Statement{}, errors.New("a table needs a column")
 	}
@@ -200,6 +200,9 @@ func (d Dialect) CreateTable(rel string, t *dbselectv1.TableSpec) (Statement, er
 	}
 	if len(t.GetPrimaryKey()) > 0 {
 		lines = append(lines, "  PRIMARY KEY ("+d.Columns(t.GetPrimaryKey())+")")
+	}
+	for _, clause := range clauses {
+		lines = append(lines, "  "+clause)
 	}
 	return DDL("CREATE TABLE " + rel + " (\n" + strings.Join(lines, ",\n") + "\n)"), nil
 }
@@ -258,7 +261,7 @@ func (a Alterer) Plan(changes []*dbselectv1.TableChange) ([]Statement, error) {
 	}
 	alter := "ALTER TABLE " + a.Rel + " "
 	var stmts []Statement
-	for _, change := range changes {
+	for i, change := range changes {
 		var sql []string
 		switch change.WhichChange() {
 		case dbselectv1.TableChange_AddColumn_case:
@@ -452,7 +455,9 @@ func (a Alterer) Plan(changes []*dbselectv1.TableChange) ([]Statement, error) {
 			return nil, errors.New("a change is empty")
 		}
 		for _, statement := range sql {
-			stmts = append(stmts, DDL(statement))
+			st := DDL(statement)
+			st.Change = i
+			stmts = append(stmts, st)
 		}
 	}
 	return stmts, nil

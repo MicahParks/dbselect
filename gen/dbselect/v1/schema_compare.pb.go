@@ -218,6 +218,55 @@ func (x DifferenceAction) Number() protoreflect.EnumNumber {
 	return protoreflect.EnumNumber(x)
 }
 
+type ChangedTableReason int32
+
+const (
+	ChangedTableReason_CHANGED_TABLE_REASON_UNSPECIFIED ChangedTableReason = 0
+	// CHANGED_TABLE_REASON_DIFFERS is a table whose parts named in differs were added, changed, or dropped.
+	ChangedTableReason_CHANGED_TABLE_REASON_DIFFERS ChangedTableReason = 1
+	ChangedTableReason_CHANGED_TABLE_REASON_GONE    ChangedTableReason = 2
+	// CHANGED_TABLE_REASON_EXISTS is a table to create whose name is taken.
+	ChangedTableReason_CHANGED_TABLE_REASON_EXISTS ChangedTableReason = 3
+)
+
+// Enum value maps for ChangedTableReason.
+var (
+	ChangedTableReason_name = map[int32]string{
+		0: "CHANGED_TABLE_REASON_UNSPECIFIED",
+		1: "CHANGED_TABLE_REASON_DIFFERS",
+		2: "CHANGED_TABLE_REASON_GONE",
+		3: "CHANGED_TABLE_REASON_EXISTS",
+	}
+	ChangedTableReason_value = map[string]int32{
+		"CHANGED_TABLE_REASON_UNSPECIFIED": 0,
+		"CHANGED_TABLE_REASON_DIFFERS":     1,
+		"CHANGED_TABLE_REASON_GONE":        2,
+		"CHANGED_TABLE_REASON_EXISTS":      3,
+	}
+)
+
+func (x ChangedTableReason) Enum() *ChangedTableReason {
+	p := new(ChangedTableReason)
+	*p = x
+	return p
+}
+
+func (x ChangedTableReason) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (ChangedTableReason) Descriptor() protoreflect.EnumDescriptor {
+	return file_dbselect_v1_schema_compare_proto_enumTypes[4].Descriptor()
+}
+
+func (ChangedTableReason) Type() protoreflect.EnumType {
+	return &file_dbselect_v1_schema_compare_proto_enumTypes[4]
+}
+
+func (x ChangedTableReason) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
 type SchemaRef struct {
 	state                   protoimpl.MessageState `protogen:"opaque.v1"`
 	xxx_hidden_ConnectionId *string                `protobuf:"bytes,1,opt,name=connection_id,json=connectionId"`
@@ -2307,6 +2356,360 @@ func (b0 TableChanges_builder) Build() *TableChanges {
 	return m0
 }
 
+// StagedAgainst is the schema as its reader had it when changes were staged: every table they alter or drop, as
+// GetRelation answered it. A table they create must not be there.
+type StagedAgainst struct {
+	state             protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Tables *[]*RelationDetails    `protobuf:"bytes,1,rep,name=tables"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
+}
+
+func (x *StagedAgainst) Reset() {
+	*x = StagedAgainst{}
+	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StagedAgainst) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StagedAgainst) ProtoMessage() {}
+
+func (x *StagedAgainst) ProtoReflect() protoreflect.Message {
+	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+func (x *StagedAgainst) GetTables() []*RelationDetails {
+	if x != nil {
+		if x.xxx_hidden_Tables != nil {
+			return *x.xxx_hidden_Tables
+		}
+	}
+	return nil
+}
+
+func (x *StagedAgainst) SetTables(v []*RelationDetails) {
+	x.xxx_hidden_Tables = &v
+}
+
+type StagedAgainst_builder struct {
+	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
+
+	Tables []*RelationDetails
+}
+
+func (b0 StagedAgainst_builder) Build() *StagedAgainst {
+	m0 := &StagedAgainst{}
+	b, x := &b0, m0
+	_, _ = b, x
+	x.xxx_hidden_Tables = &b.Tables
+	return m0
+}
+
+// TablesChanged is a refusal's detail: the tables that are not as the changes were staged against, nothing having
+// run.
+type TablesChanged struct {
+	state             protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Tables *[]*ChangedTable       `protobuf:"bytes,1,rep,name=tables"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
+}
+
+func (x *TablesChanged) Reset() {
+	*x = TablesChanged{}
+	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TablesChanged) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TablesChanged) ProtoMessage() {}
+
+func (x *TablesChanged) ProtoReflect() protoreflect.Message {
+	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+func (x *TablesChanged) GetTables() []*ChangedTable {
+	if x != nil {
+		if x.xxx_hidden_Tables != nil {
+			return *x.xxx_hidden_Tables
+		}
+	}
+	return nil
+}
+
+func (x *TablesChanged) SetTables(v []*ChangedTable) {
+	x.xxx_hidden_Tables = &v
+}
+
+type TablesChanged_builder struct {
+	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
+
+	Tables []*ChangedTable
+}
+
+func (b0 TablesChanged_builder) Build() *TablesChanged {
+	m0 := &TablesChanged{}
+	b, x := &b0, m0
+	_, _ = b, x
+	x.xxx_hidden_Tables = &b.Tables
+	return m0
+}
+
+type ChangedTable struct {
+	state                  protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Name        *string                `protobuf:"bytes,1,opt,name=name"`
+	xxx_hidden_Reason      ChangedTableReason     `protobuf:"varint,2,opt,name=reason,enum=dbselect.v1.ChangedTableReason"`
+	xxx_hidden_Differs     []string               `protobuf:"bytes,3,rep,name=differs"`
+	XXX_raceDetectHookData protoimpl.RaceDetectHookData
+	XXX_presence           [1]uint32
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
+}
+
+func (x *ChangedTable) Reset() {
+	*x = ChangedTable{}
+	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ChangedTable) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ChangedTable) ProtoMessage() {}
+
+func (x *ChangedTable) ProtoReflect() protoreflect.Message {
+	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+func (x *ChangedTable) GetName() string {
+	if x != nil {
+		if x.xxx_hidden_Name != nil {
+			return *x.xxx_hidden_Name
+		}
+		return ""
+	}
+	return ""
+}
+
+func (x *ChangedTable) GetReason() ChangedTableReason {
+	if x != nil {
+		if protoimpl.X.Present(&(x.XXX_presence[0]), 1) {
+			return x.xxx_hidden_Reason
+		}
+	}
+	return ChangedTableReason_CHANGED_TABLE_REASON_UNSPECIFIED
+}
+
+func (x *ChangedTable) GetDiffers() []string {
+	if x != nil {
+		return x.xxx_hidden_Differs
+	}
+	return nil
+}
+
+func (x *ChangedTable) SetName(v string) {
+	x.xxx_hidden_Name = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 3)
+}
+
+func (x *ChangedTable) SetReason(v ChangedTableReason) {
+	x.xxx_hidden_Reason = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 3)
+}
+
+func (x *ChangedTable) SetDiffers(v []string) {
+	x.xxx_hidden_Differs = v
+}
+
+func (x *ChangedTable) HasName() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 0)
+}
+
+func (x *ChangedTable) HasReason() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 1)
+}
+
+func (x *ChangedTable) ClearName() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
+	x.xxx_hidden_Name = nil
+}
+
+func (x *ChangedTable) ClearReason() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 1)
+	x.xxx_hidden_Reason = ChangedTableReason_CHANGED_TABLE_REASON_UNSPECIFIED
+}
+
+type ChangedTable_builder struct {
+	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
+
+	Name   *string
+	Reason *ChangedTableReason
+	// differs names each part that is not as it was: "column email", "index users_email_idx".
+	Differs []string
+}
+
+func (b0 ChangedTable_builder) Build() *ChangedTable {
+	m0 := &ChangedTable{}
+	b, x := &b0, m0
+	_, _ = b, x
+	if b.Name != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 3)
+		x.xxx_hidden_Name = b.Name
+	}
+	if b.Reason != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 3)
+		x.xxx_hidden_Reason = *b.Reason
+	}
+	x.xxx_hidden_Differs = b.Differs
+	return m0
+}
+
+// ChangesApplied is a refusal's detail beside QueryError, where the engine's DDL does not roll back and some ran.
+type ChangesApplied struct {
+	state                  protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Statements  []string               `protobuf:"bytes,1,rep,name=statements"`
+	xxx_hidden_Applied     uint32                 `protobuf:"varint,2,opt,name=applied"`
+	xxx_hidden_Changes     []uint32               `protobuf:"varint,3,rep,packed,name=changes"`
+	XXX_raceDetectHookData protoimpl.RaceDetectHookData
+	XXX_presence           [1]uint32
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
+}
+
+func (x *ChangesApplied) Reset() {
+	*x = ChangesApplied{}
+	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ChangesApplied) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ChangesApplied) ProtoMessage() {}
+
+func (x *ChangesApplied) ProtoReflect() protoreflect.Message {
+	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+func (x *ChangesApplied) GetStatements() []string {
+	if x != nil {
+		return x.xxx_hidden_Statements
+	}
+	return nil
+}
+
+func (x *ChangesApplied) GetApplied() uint32 {
+	if x != nil {
+		return x.xxx_hidden_Applied
+	}
+	return 0
+}
+
+func (x *ChangesApplied) GetChanges() []uint32 {
+	if x != nil {
+		return x.xxx_hidden_Changes
+	}
+	return nil
+}
+
+func (x *ChangesApplied) SetStatements(v []string) {
+	x.xxx_hidden_Statements = v
+}
+
+func (x *ChangesApplied) SetApplied(v uint32) {
+	x.xxx_hidden_Applied = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 3)
+}
+
+func (x *ChangesApplied) SetChanges(v []uint32) {
+	x.xxx_hidden_Changes = v
+}
+
+func (x *ChangesApplied) HasApplied() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 1)
+}
+
+func (x *ChangesApplied) ClearApplied() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 1)
+	x.xxx_hidden_Applied = 0
+}
+
+type ChangesApplied_builder struct {
+	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
+
+	// statements are the whole plan's: the first applied of them ran and stay, and the next was refused.
+	Statements []string
+	Applied    *uint32
+	// changes are those wholly applied, by their place in the request counted from 0: a table's creation, then each
+	// of its then; each of an altered table's; any other change once.
+	Changes []uint32
+}
+
+func (b0 ChangesApplied_builder) Build() *ChangesApplied {
+	m0 := &ChangesApplied{}
+	b, x := &b0, m0
+	_, _ = b, x
+	x.xxx_hidden_Statements = b.Statements
+	if b.Applied != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 3)
+		x.xxx_hidden_Applied = *b.Applied
+	}
+	x.xxx_hidden_Changes = b.Changes
+	return m0
+}
+
 // NewEnum is an enum type to create, on an engine that has them.
 type NewEnum struct {
 	state                  protoimpl.MessageState `protogen:"opaque.v1"`
@@ -2320,7 +2723,7 @@ type NewEnum struct {
 
 func (x *NewEnum) Reset() {
 	*x = NewEnum{}
-	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[11]
+	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2332,7 +2735,7 @@ func (x *NewEnum) String() string {
 func (*NewEnum) ProtoMessage() {}
 
 func (x *NewEnum) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[11]
+	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2412,7 +2815,7 @@ type NewView struct {
 
 func (x *NewView) Reset() {
 	*x = NewView{}
-	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[12]
+	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2424,7 +2827,7 @@ func (x *NewView) String() string {
 func (*NewView) ProtoMessage() {}
 
 func (x *NewView) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[12]
+	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2523,7 +2926,7 @@ type NewSequence struct {
 
 func (x *NewSequence) Reset() {
 	*x = NewSequence{}
-	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[13]
+	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2535,7 +2938,7 @@ func (x *NewSequence) String() string {
 func (*NewSequence) ProtoMessage() {}
 
 func (x *NewSequence) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[13]
+	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2626,7 +3029,7 @@ type SequenceChanges struct {
 
 func (x *SequenceChanges) Reset() {
 	*x = SequenceChanges{}
-	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[14]
+	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2638,7 +3041,7 @@ func (x *SequenceChanges) String() string {
 func (*SequenceChanges) ProtoMessage() {}
 
 func (x *SequenceChanges) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[14]
+	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2790,7 +3193,21 @@ const file_dbselect_v1_schema_compare_proto_rawDesc = "" +
 	"\x04then\x18\x03 \x03(\v2\x18.dbselect.v1.TableChangeR\x04then\"V\n" +
 	"\fTableChanges\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x122\n" +
-	"\achanges\x18\x02 \x03(\v2\x18.dbselect.v1.TableChangeR\achanges\"5\n" +
+	"\achanges\x18\x02 \x03(\v2\x18.dbselect.v1.TableChangeR\achanges\"E\n" +
+	"\rStagedAgainst\x124\n" +
+	"\x06tables\x18\x01 \x03(\v2\x1c.dbselect.v1.RelationDetailsR\x06tables\"B\n" +
+	"\rTablesChanged\x121\n" +
+	"\x06tables\x18\x01 \x03(\v2\x19.dbselect.v1.ChangedTableR\x06tables\"u\n" +
+	"\fChangedTable\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x127\n" +
+	"\x06reason\x18\x02 \x01(\x0e2\x1f.dbselect.v1.ChangedTableReasonR\x06reason\x12\x18\n" +
+	"\adiffers\x18\x03 \x03(\tR\adiffers\"d\n" +
+	"\x0eChangesApplied\x12\x1e\n" +
+	"\n" +
+	"statements\x18\x01 \x03(\tR\n" +
+	"statements\x12\x18\n" +
+	"\aapplied\x18\x02 \x01(\rR\aapplied\x12\x18\n" +
+	"\achanges\x18\x03 \x03(\rR\achanges\"5\n" +
 	"\aNewEnum\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x16\n" +
 	"\x06labels\x18\x02 \x03(\tR\x06labels\"3\n" +
@@ -2824,62 +3241,76 @@ const file_dbselect_v1_schema_compare_proto_rawDesc = "" +
 	"\x15DIFFERENCE_ACTION_ADD\x10\x01\x12\x1c\n" +
 	"\x18DIFFERENCE_ACTION_CHANGE\x10\x02\x12\x1a\n" +
 	"\x16DIFFERENCE_ACTION_DROP\x10\x03\x12\x1c\n" +
-	"\x18DIFFERENCE_ACTION_RENAME\x10\x04B\xab\x01\n" +
+	"\x18DIFFERENCE_ACTION_RENAME\x10\x04*\x9c\x01\n" +
+	"\x12ChangedTableReason\x12$\n" +
+	" CHANGED_TABLE_REASON_UNSPECIFIED\x10\x00\x12 \n" +
+	"\x1cCHANGED_TABLE_REASON_DIFFERS\x10\x01\x12\x1d\n" +
+	"\x19CHANGED_TABLE_REASON_GONE\x10\x02\x12\x1f\n" +
+	"\x1bCHANGED_TABLE_REASON_EXISTS\x10\x03B\xab\x01\n" +
 	"\x0fcom.dbselect.v1B\x12SchemaCompareProtoZ9github.com/MicahParks/dbselect/gen/dbselect/v1;dbselectv1\xa2\x02\x03DXX\xaa\x02\vDbselect.V1\xca\x02\vDbselect\\V1\xe2\x02\x17Dbselect\\V1\\GPBMetadata\xea\x02\fDbselect::V1b\beditionsp\xe9\a"
 
-var file_dbselect_v1_schema_compare_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
-var file_dbselect_v1_schema_compare_proto_msgTypes = make([]protoimpl.MessageInfo, 15)
+var file_dbselect_v1_schema_compare_proto_enumTypes = make([]protoimpl.EnumInfo, 5)
+var file_dbselect_v1_schema_compare_proto_msgTypes = make([]protoimpl.MessageInfo, 19)
 var file_dbselect_v1_schema_compare_proto_goTypes = []any{
 	(SchemaFileProblemKind)(0), // 0: dbselect.v1.SchemaFileProblemKind
 	(SchemaFileAbsenceKind)(0), // 1: dbselect.v1.SchemaFileAbsenceKind
 	(SchemaObjectKind)(0),      // 2: dbselect.v1.SchemaObjectKind
 	(DifferenceAction)(0),      // 3: dbselect.v1.DifferenceAction
-	(*SchemaRef)(nil),          // 4: dbselect.v1.SchemaRef
-	(*DbmlFile)(nil),           // 5: dbselect.v1.DbmlFile
-	(*SchemaFileReport)(nil),   // 6: dbselect.v1.SchemaFileReport
-	(*SchemaFileProblem)(nil),  // 7: dbselect.v1.SchemaFileProblem
-	(*SchemaFileAbsence)(nil),  // 8: dbselect.v1.SchemaFileAbsence
-	(*SchemaFileColumn)(nil),   // 9: dbselect.v1.SchemaFileColumn
-	(*SchemaFileNote)(nil),     // 10: dbselect.v1.SchemaFileNote
-	(*SchemaDifference)(nil),   // 11: dbselect.v1.SchemaDifference
-	(*SchemaChange)(nil),       // 12: dbselect.v1.SchemaChange
-	(*NewTable)(nil),           // 13: dbselect.v1.NewTable
-	(*TableChanges)(nil),       // 14: dbselect.v1.TableChanges
-	(*NewEnum)(nil),            // 15: dbselect.v1.NewEnum
-	(*NewView)(nil),            // 16: dbselect.v1.NewView
-	(*NewSequence)(nil),        // 17: dbselect.v1.NewSequence
-	(*SequenceChanges)(nil),    // 18: dbselect.v1.SequenceChanges
-	(*TableSpec)(nil),          // 19: dbselect.v1.TableSpec
-	(*TableChange)(nil),        // 20: dbselect.v1.TableChange
-	(*SequenceDetails)(nil),    // 21: dbselect.v1.SequenceDetails
-	(*SequenceChange)(nil),     // 22: dbselect.v1.SequenceChange
+	(ChangedTableReason)(0),    // 4: dbselect.v1.ChangedTableReason
+	(*SchemaRef)(nil),          // 5: dbselect.v1.SchemaRef
+	(*DbmlFile)(nil),           // 6: dbselect.v1.DbmlFile
+	(*SchemaFileReport)(nil),   // 7: dbselect.v1.SchemaFileReport
+	(*SchemaFileProblem)(nil),  // 8: dbselect.v1.SchemaFileProblem
+	(*SchemaFileAbsence)(nil),  // 9: dbselect.v1.SchemaFileAbsence
+	(*SchemaFileColumn)(nil),   // 10: dbselect.v1.SchemaFileColumn
+	(*SchemaFileNote)(nil),     // 11: dbselect.v1.SchemaFileNote
+	(*SchemaDifference)(nil),   // 12: dbselect.v1.SchemaDifference
+	(*SchemaChange)(nil),       // 13: dbselect.v1.SchemaChange
+	(*NewTable)(nil),           // 14: dbselect.v1.NewTable
+	(*TableChanges)(nil),       // 15: dbselect.v1.TableChanges
+	(*StagedAgainst)(nil),      // 16: dbselect.v1.StagedAgainst
+	(*TablesChanged)(nil),      // 17: dbselect.v1.TablesChanged
+	(*ChangedTable)(nil),       // 18: dbselect.v1.ChangedTable
+	(*ChangesApplied)(nil),     // 19: dbselect.v1.ChangesApplied
+	(*NewEnum)(nil),            // 20: dbselect.v1.NewEnum
+	(*NewView)(nil),            // 21: dbselect.v1.NewView
+	(*NewSequence)(nil),        // 22: dbselect.v1.NewSequence
+	(*SequenceChanges)(nil),    // 23: dbselect.v1.SequenceChanges
+	(*TableSpec)(nil),          // 24: dbselect.v1.TableSpec
+	(*TableChange)(nil),        // 25: dbselect.v1.TableChange
+	(*RelationDetails)(nil),    // 26: dbselect.v1.RelationDetails
+	(*SequenceDetails)(nil),    // 27: dbselect.v1.SequenceDetails
+	(*SequenceChange)(nil),     // 28: dbselect.v1.SequenceChange
 }
 var file_dbselect_v1_schema_compare_proto_depIdxs = []int32{
-	7,  // 0: dbselect.v1.SchemaFileReport.problem:type_name -> dbselect.v1.SchemaFileProblem
-	8,  // 1: dbselect.v1.SchemaFileReport.absent:type_name -> dbselect.v1.SchemaFileAbsence
-	9,  // 2: dbselect.v1.SchemaFileReport.left_out:type_name -> dbselect.v1.SchemaFileColumn
-	10, // 3: dbselect.v1.SchemaFileReport.notes:type_name -> dbselect.v1.SchemaFileNote
+	8,  // 0: dbselect.v1.SchemaFileReport.problem:type_name -> dbselect.v1.SchemaFileProblem
+	9,  // 1: dbselect.v1.SchemaFileReport.absent:type_name -> dbselect.v1.SchemaFileAbsence
+	10, // 2: dbselect.v1.SchemaFileReport.left_out:type_name -> dbselect.v1.SchemaFileColumn
+	11, // 3: dbselect.v1.SchemaFileReport.notes:type_name -> dbselect.v1.SchemaFileNote
 	0,  // 4: dbselect.v1.SchemaFileProblem.kind:type_name -> dbselect.v1.SchemaFileProblemKind
 	1,  // 5: dbselect.v1.SchemaFileAbsence.kind:type_name -> dbselect.v1.SchemaFileAbsenceKind
 	2,  // 6: dbselect.v1.SchemaDifference.object_kind:type_name -> dbselect.v1.SchemaObjectKind
 	3,  // 7: dbselect.v1.SchemaDifference.action:type_name -> dbselect.v1.DifferenceAction
-	12, // 8: dbselect.v1.SchemaDifference.change:type_name -> dbselect.v1.SchemaChange
-	13, // 9: dbselect.v1.SchemaChange.create_table:type_name -> dbselect.v1.NewTable
-	14, // 10: dbselect.v1.SchemaChange.alter_table:type_name -> dbselect.v1.TableChanges
-	16, // 11: dbselect.v1.SchemaChange.create_view:type_name -> dbselect.v1.NewView
-	17, // 12: dbselect.v1.SchemaChange.create_sequence:type_name -> dbselect.v1.NewSequence
-	18, // 13: dbselect.v1.SchemaChange.alter_sequence:type_name -> dbselect.v1.SequenceChanges
-	15, // 14: dbselect.v1.SchemaChange.create_enum:type_name -> dbselect.v1.NewEnum
-	19, // 15: dbselect.v1.NewTable.table:type_name -> dbselect.v1.TableSpec
-	20, // 16: dbselect.v1.NewTable.then:type_name -> dbselect.v1.TableChange
-	20, // 17: dbselect.v1.TableChanges.changes:type_name -> dbselect.v1.TableChange
-	21, // 18: dbselect.v1.NewSequence.sequence:type_name -> dbselect.v1.SequenceDetails
-	22, // 19: dbselect.v1.SequenceChanges.change:type_name -> dbselect.v1.SequenceChange
-	20, // [20:20] is the sub-list for method output_type
-	20, // [20:20] is the sub-list for method input_type
-	20, // [20:20] is the sub-list for extension type_name
-	20, // [20:20] is the sub-list for extension extendee
-	0,  // [0:20] is the sub-list for field type_name
+	13, // 8: dbselect.v1.SchemaDifference.change:type_name -> dbselect.v1.SchemaChange
+	14, // 9: dbselect.v1.SchemaChange.create_table:type_name -> dbselect.v1.NewTable
+	15, // 10: dbselect.v1.SchemaChange.alter_table:type_name -> dbselect.v1.TableChanges
+	21, // 11: dbselect.v1.SchemaChange.create_view:type_name -> dbselect.v1.NewView
+	22, // 12: dbselect.v1.SchemaChange.create_sequence:type_name -> dbselect.v1.NewSequence
+	23, // 13: dbselect.v1.SchemaChange.alter_sequence:type_name -> dbselect.v1.SequenceChanges
+	20, // 14: dbselect.v1.SchemaChange.create_enum:type_name -> dbselect.v1.NewEnum
+	24, // 15: dbselect.v1.NewTable.table:type_name -> dbselect.v1.TableSpec
+	25, // 16: dbselect.v1.NewTable.then:type_name -> dbselect.v1.TableChange
+	25, // 17: dbselect.v1.TableChanges.changes:type_name -> dbselect.v1.TableChange
+	26, // 18: dbselect.v1.StagedAgainst.tables:type_name -> dbselect.v1.RelationDetails
+	18, // 19: dbselect.v1.TablesChanged.tables:type_name -> dbselect.v1.ChangedTable
+	4,  // 20: dbselect.v1.ChangedTable.reason:type_name -> dbselect.v1.ChangedTableReason
+	27, // 21: dbselect.v1.NewSequence.sequence:type_name -> dbselect.v1.SequenceDetails
+	28, // 22: dbselect.v1.SequenceChanges.change:type_name -> dbselect.v1.SequenceChange
+	23, // [23:23] is the sub-list for method output_type
+	23, // [23:23] is the sub-list for method input_type
+	23, // [23:23] is the sub-list for extension type_name
+	23, // [23:23] is the sub-list for extension extendee
+	0,  // [0:23] is the sub-list for field type_name
 }
 
 func init() { file_dbselect_v1_schema_compare_proto_init() }
@@ -2905,8 +3336,8 @@ func file_dbselect_v1_schema_compare_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_dbselect_v1_schema_compare_proto_rawDesc), len(file_dbselect_v1_schema_compare_proto_rawDesc)),
-			NumEnums:      4,
-			NumMessages:   15,
+			NumEnums:      5,
+			NumMessages:   19,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

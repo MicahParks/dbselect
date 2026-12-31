@@ -18,7 +18,7 @@ import { faTerminal } from "@fortawesome/sharp-solid-svg-icons/faTerminal";
 import { faXmark } from "@fortawesome/sharp-solid-svg-icons/faXmark";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 
 import { forgetTab, syncingIn } from "~/compare/data-store";
@@ -30,6 +30,7 @@ import { ChartType } from "~/gen/dbselect/v1/chart_pb";
 import { TransactionState } from "~/gen/dbselect/v1/result_pb";
 import { selectedValue } from "~/lib/events";
 import { savedQueriesQuery } from "~/lib/saved-queries";
+import { stagedCount } from "~/diagram/design";
 import { changesLabel, tableId, useChangedTables } from "~/table/store";
 import { closeConsole, isOpen, useTransactions } from "./consoles";
 import { chartIcons, dashboardIcon } from "./chart-list";
@@ -52,11 +53,17 @@ const icons = {
 };
 
 export function TabStrip() {
-  const { connection, store, pending, structure } = useWorkspace();
+  const { connection, design, store, pending, structure } = useWorkspace();
   const tabs = useTabs(store);
   // Read so the strip is drawn again when either changes.
   useChangedTables(pending);
   useChangedTables(structure);
+  const designed = useSyncExternalStore(design.subscribe, () =>
+    tabs
+      .filter((tab) => tab.kind === "diagram" && stagedCount(design.design(tab.schema).staged) > 0)
+      .map((tab) => tab.id)
+      .join(" "),
+  ).split(" ");
   const transactions = useTransactions(connection.id);
   const navigate = useNavigate();
   const location = useLocation();
@@ -189,6 +196,12 @@ export function TabStrip() {
               {pendingOf(tab) > 0 && (
                 <span className="tab-pending">
                   <span className="wa-visually-hidden">{changesLabel(pendingOf(tab))}</span>
+                </span>
+              )}
+              {/* What a diagram stages stays when its tab is closed, so nothing asks. */}
+              {designed.includes(tab.id) && (
+                <span className="tab-pending">
+                  <span className="wa-visually-hidden">Pending changes</span>
                 </span>
               )}
               {edited(tab) && (

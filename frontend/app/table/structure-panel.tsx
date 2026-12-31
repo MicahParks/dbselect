@@ -20,12 +20,7 @@ import { ErrorCallout } from "~/components/error-callout";
 import { type Command, useCommands } from "~/components/palette";
 import { notify } from "~/components/toast";
 import { Toolbar, type Tool, type ToolbarItem } from "~/components/toolbar";
-import {
-  ConstraintKind,
-  RelationKind,
-  type ColumnDetails,
-  type RelationDetails,
-} from "~/gen/dbselect/v1/catalog_pb";
+import { ConstraintKind, RelationKind, type RelationDetails } from "~/gen/dbselect/v1/catalog_pb";
 import { Capability, Engine } from "~/gen/dbselect/v1/connection_pb";
 import type { GetRelationDefinitionResponse } from "~/gen/dbselect/v1/dbselect_service_pb";
 import { MetaGrid } from "~/grid/meta-grid";
@@ -41,7 +36,7 @@ import { IndexDialog, KeyDialog, onlyChecks } from "./key-dialog";
 import { tableId, useChanges } from "./store";
 import { SqlDrawer, type SqlTarget } from "./sql-drawer";
 import { SqlText } from "./sql-text";
-import { columnNames, type StoredColumn } from "./structure";
+import { columnNames, storedColumn, type StoredColumn } from "./structure";
 import { applyKey, StructureBar } from "./structure-bar";
 import { type Part, StructureJump, useCurrentPart } from "./structure-jump";
 import {
@@ -61,17 +56,6 @@ const constraintKinds = [
   ConstraintKind.FOREIGN_KEY,
   ConstraintKind.CHECK,
 ];
-
-/** specOf is a column the table has, as the column drawer edits it. */
-function specOf(c: ColumnDetails): StoredColumn {
-  return {
-    name: c.name,
-    dataType: c.dataType,
-    nullable: c.nullable,
-    defaultValue: c.defaultValue,
-    comment: c.comment,
-  };
-}
 
 /**
  * StructurePanel draws a relation's structure and collects the pending changes to it: a table's columns, keys,
@@ -154,7 +138,7 @@ export function StructurePanel({ relation, shown }: { relation: RelationDetails;
     if (column?.kind === "stored") {
       const was = relation.columns.find((c) => c.name === column.name);
       if (was) {
-        structure.editColumn(table, column.name, specOf(was), { ...spec, comment });
+        structure.editColumn(table, column.name, storedColumn(was), { ...spec, comment });
       }
     } else if (column?.kind === "pending") {
       structure.updateNewColumn(table, column.id, spec);

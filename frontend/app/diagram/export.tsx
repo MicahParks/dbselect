@@ -41,7 +41,8 @@ export type DiagramExportChoice = keyof typeof texts | "dbml" | "dbml-file" | Pi
  */
 export async function exportDiagram(of: Exported, choice: DiagramExportChoice): Promise<void> {
   const { connectionId, schema, layout } = of;
-  const tables = layout.nodes.filter((n) => n.table).map((n) => n.name);
+  // The server writes what the database has, so a table not made yet is left out.
+  const tables = layout.nodes.filter((n) => n.table && n.table.mark !== "new").map((n) => n.id);
   if (choice === "dbml" || choice === "dbml-file") {
     return exportDbml(connectionId, schema, tables, choice === "dbml" ? "copy" : "save");
   }
@@ -72,9 +73,17 @@ export async function exportDiagram(of: Exported, choice: DiagramExportChoice): 
 
 /**
  * DiagramExport is the diagram's Export: its text copied, its picture on the backdrop chosen, and the document of
- * its whole schema where the engine documents one.
+ * its whole schema where the engine documents one. pending says what a picture shows that the database has not.
  */
-export function DiagramExport({ of, documents }: { of: Exported; documents: boolean }) {
+export function DiagramExport({
+  of,
+  documents,
+  pending,
+}: {
+  of: Exported;
+  documents: boolean;
+  pending?: string;
+}) {
   return (
     <ExportDropdown
       onSelect={(value) => {
@@ -92,6 +101,7 @@ export function DiagramExport({ of, documents }: { of: Exported; documents: bool
       <wa-dropdown-item value="dbml">Copy as DBML</wa-dropdown-item>
       <wa-dropdown-item value="dbml-file">Download DBML</wa-dropdown-item>
       <wa-divider></wa-divider>
+      {pending && <span className="eyebrow menu-label">With {pending}</span>}
       <PictureItems pictures={drawingPictures} />
       <wa-divider></wa-divider>
       <wa-dropdown-item value="dbml-schema">Export schema as DBML…</wa-dropdown-item>

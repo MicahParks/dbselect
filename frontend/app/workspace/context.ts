@@ -1,4 +1,4 @@
-import { createContext, useContext } from "react";
+import { createContext, useContext, useSyncExternalStore } from "react";
 
 import type { Connection, EngineTraits } from "~/gen/dbselect/v1/connection_pb";
 import { speaksSql } from "~/lib/engine";
@@ -30,6 +30,7 @@ export function useUnit(): string {
 }
 
 /** useChangedTableCount is how many tables hold pending changes, to their rows or their structure. */
-export function useChangedTableCount({ pending, structure }: TableStores): number {
-  return new Set([...useChangedTables(pending), ...useChangedTables(structure)]).size;
+export function useChangedTableCount({ design, pending, structure }: TableStores): number {
+  const designed = useSyncExternalStore(design.subscribe, design.tableCount);
+  return designed + new Set([...useChangedTables(pending), ...useChangedTables(structure)]).size;
 }
