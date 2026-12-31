@@ -30,15 +30,21 @@ type Page struct {
 
 // Write writes p as one HTML file.
 func Write(w io.Writer, p Page) error {
-	policy := "default-src 'none'; img-src data:; style-src 'unsafe-inline'"
+	css := stylesheet + p.CSS
+	policy := "default-src 'none'; img-src data:; style-src " + hash(css)
 	if p.Script != "" {
-		sum := sha256.Sum256([]byte(p.Script))
-		policy += "; script-src 'sha256-" + base64.StdEncoding.EncodeToString(sum[:]) + "'"
+		policy += "; script-src " + hash(p.Script)
 	}
 	return page.Execute(w, struct {
 		Title, Policy string
 		CSS           template.CSS
 		Body          template.HTML
 		Script        template.JS
-	}{p.Title, policy, template.CSS(stylesheet + p.CSS), p.Body, template.JS(p.Script)})
+	}{p.Title, policy, template.CSS(css), p.Body, template.JS(p.Script)})
+}
+
+// hash is the source that allows one inline element, by its text. An attribute that styles is refused with the rest.
+func hash(text string) string {
+	sum := sha256.Sum256([]byte(text))
+	return "'sha256-" + base64.StdEncoding.EncodeToString(sum[:]) + "'"
 }

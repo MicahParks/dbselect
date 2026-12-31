@@ -199,6 +199,12 @@
       "core": false
     },
     {
+      "id": "schema_document",
+      "group": "Structure",
+      "label": "Document schemas as an HTML page or Markdown",
+      "core": false
+    },
+    {
       "id": "schema_compare",
       "group": "Structure",
       "label": "Compare two schemas and apply the difference",
@@ -522,6 +528,10 @@
         "level": "none",
         "note": "not yet built for this database"
       },
+      "schema_document": {
+        "level": "none",
+        "note": "not yet built for this database"
+      },
       "sql_editor": {
         "level": "full"
       },
@@ -660,6 +670,10 @@
         "level": "full"
       },
       "schema_compare": {
+        "level": "none",
+        "note": "not yet built for this database"
+      },
+      "schema_document": {
         "level": "none",
         "note": "not yet built for this database"
       },
@@ -820,6 +834,10 @@
         "level": "not_applicable",
         "note": "DynamoDB has no columns to compare"
       },
+      "schema_document": {
+        "level": "not_applicable",
+        "note": "DynamoDB declares only a table's keys, so its other attributes would be a sample of its rows"
+      },
       "sql_editor": {
         "level": "full"
       },
@@ -979,6 +997,10 @@
         "level": "not_applicable",
         "note": "an index has no columns to change"
       },
+      "schema_document": {
+        "level": "none",
+        "note": "not yet built for this database"
+      },
       "sql_editor": {
         "level": "full"
       },
@@ -1124,6 +1146,10 @@
         "level": "none",
         "note": "not yet built for this database"
       },
+      "schema_document": {
+        "level": "none",
+        "note": "not yet built for this database"
+      },
       "sql_editor": {
         "level": "full"
       },
@@ -1260,6 +1286,9 @@
         "level": "full"
       },
       "schema_compare": {
+        "level": "full"
+      },
+      "schema_document": {
         "level": "full"
       },
       "sql_editor": {
@@ -1416,6 +1445,10 @@
         "level": "not_applicable",
         "note": "a collection has no columns to compare"
       },
+      "schema_document": {
+        "level": "not_applicable",
+        "note": "a collection declares no fields, so a document would describe a sample of its rows"
+      },
       "sql_editor": {
         "level": "full"
       },
@@ -1555,6 +1588,9 @@
         "level": "full"
       },
       "schema_compare": {
+        "level": "full"
+      },
+      "schema_document": {
         "level": "full"
       },
       "sql_editor": {
@@ -1713,6 +1749,10 @@
         "level": "not_applicable",
         "note": "an index has no columns to change"
       },
+      "schema_document": {
+        "level": "none",
+        "note": "not yet built for this database"
+      },
       "sql_editor": {
         "level": "full"
       },
@@ -1855,6 +1895,9 @@
       "schema_compare": {
         "level": "full"
       },
+      "schema_document": {
+        "level": "full"
+      },
       "sql_editor": {
         "level": "full"
       },
@@ -1987,6 +2030,9 @@
         "level": "full"
       },
       "schema_compare": {
+        "level": "full"
+      },
+      "schema_document": {
         "level": "full"
       },
       "sql_editor": {
@@ -2145,6 +2191,10 @@
         "level": "not_applicable",
         "note": "Redis has no columns to compare"
       },
+      "schema_document": {
+        "level": "not_applicable",
+        "note": "Redis has no tables to document"
+      },
       "sql_editor": {
         "level": "full"
       },
@@ -2290,6 +2340,9 @@
       "schema_compare": {
         "level": "full"
       },
+      "schema_document": {
+        "level": "full"
+      },
       "sql_editor": {
         "level": "full"
       },
@@ -2424,6 +2477,9 @@
         "level": "full"
       },
       "schema_compare": {
+        "level": "full"
+      },
+      "schema_document": {
         "level": "full"
       },
       "sql_editor": {
@@ -2579,6 +2635,10 @@
         "note": "where the catalog's connector renames tables"
       },
       "schema_compare": {
+        "level": "none",
+        "note": "not yet built for this database"
+      },
+      "schema_document": {
         "level": "none",
         "note": "not yet built for this database"
       },
@@ -2739,6 +2799,10 @@
       "schema_compare": {
         "level": "not_applicable",
         "note": "Redis has no columns to compare"
+      },
+      "schema_document": {
+        "level": "not_applicable",
+        "note": "Redis has no tables to document"
       },
       "sql_editor": {
         "level": "full"

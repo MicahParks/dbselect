@@ -24,6 +24,8 @@ var _ engine.SchemaComparer = (*DB)(nil)
 // generatedName is a key's name Oracle gave it.
 var generatedName = regexp.MustCompile(`^SYS_C\d+$`)
 
+func (*DB) DocumentsSchemas() {}
+
 // Comparison is Oracle's. An identity is made one by default, which takes a value given as well as its own.
 func (*DB) Comparison() engine.Comparison {
 	return engine.Comparison{

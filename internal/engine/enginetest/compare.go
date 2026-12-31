@@ -97,6 +97,8 @@ func CompareSuite(t *testing.T, c Comparing) {
 	t.Cleanup(drop)
 	Exec(t, c.Source, schemaIn(append(slices.Clone(c.Setup), c.SourceOnly...), c.SourceSchema)...)
 	Exec(t, c.Target, schemaIn(append(slices.Clone(c.Setup), c.TargetOnly...), c.TargetSchema)...)
+	// The source has every kind of object, so its document is checked here too.
+	t.Run("document", func(t *testing.T) { Document(t, c.Source, c.SourceSchema) })
 	comparer, ok := c.Target.(engine.SchemaComparer)
 	if !ok {
 		t.Fatal("the engine compares no schemas")

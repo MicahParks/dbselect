@@ -21,6 +21,7 @@ import { Busy } from "~/components/feedback";
 import { Capability, type DumpSwitch, type Engine } from "~/gen/dbselect/v1/connection_pb";
 import type { DatabaseTool } from "~/gen/dbselect/v1/database_tools_pb";
 import { engineText, partly } from "~/lib/engine";
+import { desktop } from "~/lib/desktop";
 import { typed } from "~/lib/events";
 import { toolsQuery, TOOLS_SETTINGS } from "~/lib/tools";
 import { useWorkspace } from "~/workspace/context";
@@ -229,6 +230,43 @@ export function PathField({
         </wa-button>
       )}
     </div>
+  );
+}
+
+/** SavePath is the file an export writes: typed, or named through the OS's save dialog where the shell has one. */
+export function SavePath({
+  named,
+  extension,
+  value,
+  onChange,
+}: {
+  /** named is the name the file is offered. */
+  named: string;
+  extension: string;
+  value: string;
+  /** onChange takes the path, and chosen too where the save dialog gave it, which asked before replacing a file. */
+  onChange: (change: { path: string; chosen?: string }) => void;
+}) {
+  const pick = desktop()?.pickSaveFile;
+  const choose = async () => {
+    const picked = await pick?.("export", named, extension);
+    if (picked) {
+      onChange({ path: picked, chosen: picked });
+    }
+  };
+  return (
+    <PathField
+      label="File"
+      placeholder={pick ? "Choose a file, or type its path" : `/path/to/${named}`}
+      value={value}
+      hint={
+        pick
+          ? "A path on this machine. A path typed never replaces a file: only the one chosen here does, once you have agreed to it."
+          : "A path on the machine dbSelect runs on. A file that is already there is never replaced."
+      }
+      onChange={(path) => onChange({ path })}
+      onChoose={pick ? () => void choose() : undefined}
+    />
   );
 }
 

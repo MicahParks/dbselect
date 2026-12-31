@@ -14,6 +14,7 @@ import { notify } from "~/components/toast";
 import { DiagramFormat } from "~/gen/dbselect/v1/diagram_pb";
 import { client } from "~/lib/api";
 import { fileNameOf } from "~/lib/download";
+import { openDocument } from "~/tools/open";
 import { diagramPng, diagramSvg } from "./image";
 import type { Layout } from "./layout";
 
@@ -65,14 +66,31 @@ export async function exportDiagram(of: Exported, choice: DiagramExportChoice): 
   }
 }
 
-/** DiagramExport is the diagram's Export: its text copied, and its picture on the backdrop chosen. */
-export function DiagramExport({ of }: { of: Exported }) {
+/**
+ * DiagramExport is the diagram's Export: its text copied, its picture on the backdrop chosen, and the document of
+ * its whole schema where the engine documents one.
+ */
+export function DiagramExport({ of, documents }: { of: Exported; documents: boolean }) {
   return (
-    <ExportDropdown onSelect={(value) => void exportDiagram(of, value as DiagramExportChoice)}>
+    <ExportDropdown
+      onSelect={(value) => {
+        if (value === "document") {
+          openDocument({ schema: of.schema });
+        } else {
+          void exportDiagram(of, value as DiagramExportChoice);
+        }
+      }}
+    >
       <wa-dropdown-item value="mermaid">Copy as Mermaid</wa-dropdown-item>
       <wa-dropdown-item value="plantuml">Copy as PlantUML</wa-dropdown-item>
       <wa-divider></wa-divider>
       <PictureItems pictures={drawingPictures} />
+      {documents && (
+        <>
+          <wa-divider></wa-divider>
+          <wa-dropdown-item value="document">Document schema…</wa-dropdown-item>
+        </>
+      )}
     </ExportDropdown>
   );
 }

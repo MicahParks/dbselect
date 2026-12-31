@@ -96,6 +96,8 @@ enum Capability {
   // The activity view's lock waits: BackendActivity.blocked_by, or blocked_by_query_ids.
   CAPABILITY_LOCK_WAITS = 31;
   CAPABILITY_DATA_COMPARE = 32;
+  // A schema's documentation as one HTML or Markdown file.
+  CAPABILITY_SCHEMA_DOCUMENT = 33;
 }
 
 // Support is how much of a capability an engine has.

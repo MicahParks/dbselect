@@ -50,6 +50,9 @@ const (
 	// DbSelectServiceExportSchemaDiagramProcedure is the procedure name of the DbSelectService's
 	// ExportSchemaDiagram RPC.
 	DbSelectServiceExportSchemaDiagramProcedure = "/dbselect.v1.DbSelectService/ExportSchemaDiagram"
+	// DbSelectServiceExportSchemaDocumentProcedure is the procedure name of the DbSelectService's
+	// ExportSchemaDocument RPC.
+	DbSelectServiceExportSchemaDocumentProcedure = "/dbselect.v1.DbSelectService/ExportSchemaDocument"
 	// DbSelectServiceGetRowsProcedure is the procedure name of the DbSelectService's GetRows RPC.
 	DbSelectServiceGetRowsProcedure = "/dbselect.v1.DbSelectService/GetRows"
 	// DbSelectServiceCountRowsProcedure is the procedure name of the DbSelectService's CountRows RPC.
@@ -228,6 +231,13 @@ var (
 			StreamType: connect.StreamTypeUnary,
 			Schema:     v1.File_dbselect_v1_dbselect_service_proto.Services().ByName("DbSelectService").Methods().ByName("ExportSchemaDiagram"),
 			Procedure:  DbSelectServiceExportSchemaDiagramProcedure,
+		}
+	})
+	dbSelectServiceExportSchemaDocumentSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeServer,
+			Schema:     v1.File_dbselect_v1_dbselect_service_proto.Services().ByName("DbSelectService").Methods().ByName("ExportSchemaDocument"),
+			Procedure:  DbSelectServiceExportSchemaDocumentProcedure,
 		}
 	})
 	dbSelectServiceGetRowsSpec = sync.OnceValue(func() connect.Spec {
@@ -509,6 +519,9 @@ type DbSelectServiceClient interface {
 	// ExportSchemaDiagram writes a schema's ER diagram as text: its tables with every column, and their foreign keys
 	// (AIP-136).
 	ExportSchemaDiagram(context.Context, *v1.ExportSchemaDiagramRequest) (*v1.ExportSchemaDiagramResponse, error)
+	// ExportSchemaDocument writes schemas' documentation to a file on this machine, streaming its progress (AIP-136).
+	// Closing the stream stops it, and one that does not end well leaves no file.
+	ExportSchemaDocument(context.Context, *v1.ExportSchemaDocumentRequest) (DbSelectServiceExportSchemaDocumentClientStream, error)
 	GetRows(context.Context, *v1.GetRowsRequest) (*v1.GetRowsResponse, error)
 	CountRows(context.Context, *v1.CountRowsRequest) (*v1.CountRowsResponse, error)
 	ListDistinctValues(context.Context, *v1.ListDistinctValuesRequest) (*v1.ListDistinctValuesResponse, error)
@@ -581,6 +594,27 @@ type DbSelectServiceClient interface {
 // Multiple service clients may share a single connect.Client.
 func NewDbSelectServiceClient(client *connect.Client) DbSelectServiceClient {
 	return &dbSelectServiceClient{client: client}
+}
+
+// DbSelectServiceExportSchemaDocumentClientStream is the client stream for the DbSelectService's
+// ExportSchemaDocument RPC.
+type DbSelectServiceExportSchemaDocumentClientStream struct {
+	stream connect.ClientStream
+}
+
+// Receive returns the next response message from the server.
+func (s DbSelectServiceExportSchemaDocumentClientStream) Receive() (*v1.ExportSchemaDocumentResponse, error) {
+	var res v1.ExportSchemaDocumentResponse
+	if err := s.stream.Receive(&res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+// Close releases the stream's resources. It is idempotent and is typically deferred to clean up a
+// stream abandoned before io.EOF.
+func (s DbSelectServiceExportSchemaDocumentClientStream) Close() error {
+	return s.stream.Close()
 }
 
 // DbSelectServiceCompareDataClientStream is the client stream for the DbSelectService's CompareData
@@ -747,6 +781,9 @@ type DbSelectServiceHandler interface {
 	// ExportSchemaDiagram writes a schema's ER diagram as text: its tables with every column, and their foreign keys
 	// (AIP-136).
 	ExportSchemaDiagram(context.Context, *v1.ExportSchemaDiagramRequest) (*v1.ExportSchemaDiagramResponse, error)
+	// ExportSchemaDocument writes schemas' documentation to a file on this machine, streaming its progress (AIP-136).
+	// Closing the stream stops it, and one that does not end well leaves no file.
+	ExportSchemaDocument(context.Context, *v1.ExportSchemaDocumentRequest, DbSelectServiceExportSchemaDocumentServerStream) error
 	GetRows(context.Context, *v1.GetRowsRequest) (*v1.GetRowsResponse, error)
 	CountRows(context.Context, *v1.CountRowsRequest) (*v1.CountRowsResponse, error)
 	ListDistinctValues(context.Context, *v1.ListDistinctValuesRequest) (*v1.ListDistinctValuesResponse, error)
@@ -830,6 +867,7 @@ func RegisterDbSelectServiceHandler(server *connect.Server, svc DbSelectServiceH
 		connect.Method{Spec: dbSelectServiceGetRelationDefinitionSpec(), Handler: adapter.getRelationDefinition},
 		connect.Method{Spec: dbSelectServiceGetSchemaDiagramSpec(), Handler: adapter.getSchemaDiagram},
 		connect.Method{Spec: dbSelectServiceExportSchemaDiagramSpec(), Handler: adapter.exportSchemaDiagram},
+		connect.Method{Spec: dbSelectServiceExportSchemaDocumentSpec(), Handler: adapter.exportSchemaDocument},
 		connect.Method{Spec: dbSelectServiceGetRowsSpec(), Handler: adapter.getRows},
 		connect.Method{Spec: dbSelectServiceCountRowsSpec(), Handler: adapter.countRows},
 		connect.Method{Spec: dbSelectServiceListDistinctValuesSpec(), Handler: adapter.listDistinctValues},
@@ -868,6 +906,22 @@ func RegisterDbSelectServiceHandler(server *connect.Server, svc DbSelectServiceH
 		connect.Method{Spec: dbSelectServiceGenerateReadOnlyLoginScriptSpec(), Handler: adapter.generateReadOnlyLoginScript},
 		connect.Method{Spec: dbSelectServiceListTnsAliasesSpec(), Handler: adapter.listTnsAliases},
 	)
+}
+
+// DbSelectServiceExportSchemaDocumentServerStream is the server stream for the DbSelectService's
+// ExportSchemaDocument RPC.
+type DbSelectServiceExportSchemaDocumentServerStream struct {
+	stream connect.ServerStream
+}
+
+// SendHeaders flushes the response headers without a message. The first Send does this implicitly.
+func (s DbSelectServiceExportSchemaDocumentServerStream) SendHeaders() error {
+	return s.stream.SendHeaders()
+}
+
+// Send sends a response message to the client.
+func (s DbSelectServiceExportSchemaDocumentServerStream) Send(res *v1.ExportSchemaDocumentResponse) error {
+	return s.stream.Send(res)
 }
 
 // DbSelectServiceCompareDataServerStream is the server stream for the DbSelectService's CompareData
@@ -1022,6 +1076,10 @@ func (UnimplementedDbSelectServiceHandler) GetSchemaDiagram(context.Context, *v1
 
 func (UnimplementedDbSelectServiceHandler) ExportSchemaDiagram(context.Context, *v1.ExportSchemaDiagramRequest) (*v1.ExportSchemaDiagramResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "dbselect.v1.DbSelectService.ExportSchemaDiagram is not implemented")
+}
+
+func (UnimplementedDbSelectServiceHandler) ExportSchemaDocument(context.Context, *v1.ExportSchemaDocumentRequest, DbSelectServiceExportSchemaDocumentServerStream) error {
+	return connect.NewError(connect.CodeUnimplemented, "dbselect.v1.DbSelectService.ExportSchemaDocument is not implemented")
 }
 
 func (UnimplementedDbSelectServiceHandler) GetRows(context.Context, *v1.GetRowsRequest) (*v1.GetRowsResponse, error) {
@@ -1254,6 +1312,14 @@ func (c *dbSelectServiceClient) ExportSchemaDiagram(ctx context.Context, req *v1
 		return nil, err
 	}
 	return &res, nil
+}
+
+func (c *dbSelectServiceClient) ExportSchemaDocument(ctx context.Context, req *v1.ExportSchemaDocumentRequest) (DbSelectServiceExportSchemaDocumentClientStream, error) {
+	stream, err := c.client.CallServerStream(ctx, dbSelectServiceExportSchemaDocumentSpec(), req)
+	if err != nil {
+		return DbSelectServiceExportSchemaDocumentClientStream{}, err
+	}
+	return DbSelectServiceExportSchemaDocumentClientStream{stream: stream}, nil
 }
 
 func (c *dbSelectServiceClient) GetRows(ctx context.Context, req *v1.GetRowsRequest) (*v1.GetRowsResponse, error) {
@@ -1672,6 +1738,14 @@ func (h dbSelectServiceHandler) exportSchemaDiagram(ctx context.Context, _ conne
 		return err
 	}
 	return stream.Send(res)
+}
+
+func (h dbSelectServiceHandler) exportSchemaDocument(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ExportSchemaDocumentRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	return h.svc.ExportSchemaDocument(ctx, &req, DbSelectServiceExportSchemaDocumentServerStream{stream: stream})
 }
 
 func (h dbSelectServiceHandler) getRows(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {

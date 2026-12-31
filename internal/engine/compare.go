@@ -54,7 +54,14 @@ func ReadSchema(ctx context.Context, db DB, schema string) (*SchemaSnapshot, err
 	if i < 0 {
 		return nil, fmt.Errorf("%w: %s", ErrSchemaNotFound, schema)
 	}
-	listed := schemas[i]
+	return ReadListed(ctx, db, schemas[i], func(_ string, err error) error { return err })
+}
+
+// ReadListed reads the tables, views, and sequences a catalog lists for a schema, as ReadSchema does. each is told
+// of every one once it is read, or of why it was not, several at a time: the error it returns ends the read, and
+// one it takes leaves the object out.
+func ReadListed(ctx context.Context, db DB, listed *dbselectv1.Schema, each func(name string, err error) error) (*SchemaSnapshot, error) {
+	schema := listed.GetName()
 	relations := make([]*dbselectv1.RelationDetails, len(listed.GetRelations()))
 	sequences := make([]*dbselectv1.SequenceDetails, len(listed.GetSequences()))
 	reader, readable := db.(SequenceAlterer)
@@ -63,14 +70,15 @@ func ReadSchema(ctx context.Context, db DB, schema string) (*SchemaSnapshot, err
 	for i, r := range listed.GetRelations() {
 		g.Go(func() error {
 			details, err := db.Relation(gctx, schema, r.GetName())
-			if errors.Is(err, ErrRelationNotFound) {
-				return nil
+			switch {
+			case errors.Is(err, ErrRelationNotFound):
+				err = nil
+			case err != nil:
+				err = fmt.Errorf("failed to read %s.%s: %w", schema, r.GetName(), err)
+			default:
+				relations[i] = details
 			}
-			if err != nil {
-				return fmt.Errorf("failed to read %s.%s: %w", schema, r.GetName(), err)
-			}
-			relations[i] = details
-			return nil
+			return each(r.GetName(), err)
 		})
 	}
 	for i, s := range listed.GetSequences() {
@@ -80,14 +88,15 @@ func ReadSchema(ctx context.Context, db DB, schema string) (*SchemaSnapshot, err
 		}
 		g.Go(func() error {
 			details, err := reader.Sequence(gctx, schema, s.GetName())
-			if errors.Is(err, ErrSequenceNotFound) {
-				return nil
+			switch {
+			case errors.Is(err, ErrSequenceNotFound):
+				err = nil
+			case err != nil:
+				err = fmt.Errorf("failed to read sequence %s.%s: %w", schema, s.GetName(), err)
+			default:
+				sequences[i] = details
 			}
-			if err != nil {
-				return fmt.Errorf("failed to read sequence %s.%s: %w", schema, s.GetName(), err)
-			}
-			sequences[i] = details
-			return nil
+			return each(s.GetName(), err)
 		})
 	}
 	if err := g.Wait(); err != nil {

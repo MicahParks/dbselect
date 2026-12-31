@@ -103,6 +103,7 @@ var support = []engine.Support{
 	engine.Full(dbselectv1.Capability_CAPABILITY_ER_DIAGRAM, ""),
 	engine.Full(dbselectv1.Capability_CAPABILITY_SCHEMA_COMPARE, ""),
 	engine.Full(dbselectv1.Capability_CAPABILITY_DATA_COMPARE, ""),
+	engine.Full(dbselectv1.Capability_CAPABILITY_SCHEMA_DOCUMENT, ""),
 	engine.Full(dbselectv1.Capability_CAPABILITY_DUMP_RESTORE, ""),
 	engine.Full(dbselectv1.Capability_CAPABILITY_READ_ONLY_SESSION, "the file opened read-only"),
 	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_ALTER_COMMENTS, "SQLite keeps no comments"),

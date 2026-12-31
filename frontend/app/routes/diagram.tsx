@@ -7,6 +7,7 @@ import { faCopy } from "@fortawesome/sharp-solid-svg-icons/faCopy";
 import { faDiagramProject } from "@fortawesome/sharp-solid-svg-icons/faDiagramProject";
 import { faDownload } from "@fortawesome/sharp-solid-svg-icons/faDownload";
 import { faExpand } from "@fortawesome/sharp-solid-svg-icons/faExpand";
+import { faFileLines } from "@fortawesome/sharp-solid-svg-icons/faFileLines";
 import { faMagnifyingGlass } from "@fortawesome/sharp-solid-svg-icons/faMagnifyingGlass";
 import { faMagnifyingGlassMinus } from "@fortawesome/sharp-solid-svg-icons/faMagnifyingGlassMinus";
 import { faMagnifyingGlassPlus } from "@fortawesome/sharp-solid-svg-icons/faMagnifyingGlassPlus";
@@ -24,12 +25,15 @@ import { Toolbar, type ToolbarItem } from "~/components/toolbar";
 import { Diagram, type DiagramHandle } from "~/diagram/diagram";
 import { DiagramExport, exportDiagram, type Exported } from "~/diagram/export";
 import { DRAW_ALL, layout, listed, matches, neighbours, shown } from "~/diagram/layout";
+import { Capability } from "~/gen/dbselect/v1/connection_pb";
 import { client } from "~/lib/api";
+import { can } from "~/lib/engine";
 import { typed } from "~/lib/events";
 import { useNarrow } from "~/lib/narrow";
 import { useScheme } from "~/lib/scheme";
 import { catalogQuery } from "~/lib/session";
 import { countOf, formatCount } from "~/lib/text";
+import { openDocument } from "~/tools/open";
 import { useWorkspace } from "~/workspace/context";
 import { diagramHref, tabHref } from "~/workspace/store";
 
@@ -113,6 +117,7 @@ export default function DiagramTab() {
     setAdded(new Set());
   };
 
+  const documents = can(connection, Capability.SCHEMA_DOCUMENT);
   useCommands((): Command[] => [
     {
       id: "diagram:fit",
@@ -165,6 +170,19 @@ export default function DiagramTab() {
             keywords: "export image picture",
             run: () => void exportDiagram(exported, `${picture}:${backdrop}`),
           })),
+        ]
+      : []),
+    ...(documents
+      ? [
+          {
+            id: "diagram:document",
+            group: "ER diagram",
+            label: "Document schema…",
+            detail: schema,
+            icon: faFileLines,
+            keywords: "documentation data dictionary html markdown export",
+            run: () => openDocument({ schema }),
+          },
         ]
       : []),
     ...(centre !== undefined && !large
@@ -239,7 +257,9 @@ export default function DiagramTab() {
         ]
       : []),
     ...(oneRow ? [{ id: "filter", grow: true, basis: 8, slot: filter }] : []),
-    ...(drawn.length > 0 ? [{ id: "export", slot: <DiagramExport of={exported} /> }] : []),
+    ...(drawn.length > 0
+      ? [{ id: "export", slot: <DiagramExport of={exported} documents={documents} /> }]
+      : []),
   ];
 
   return (

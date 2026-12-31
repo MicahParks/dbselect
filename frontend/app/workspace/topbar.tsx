@@ -9,6 +9,7 @@ import { faCodeCompare } from "@fortawesome/sharp-solid-svg-icons/faCodeCompare"
 import { faDiagramProject } from "@fortawesome/sharp-solid-svg-icons/faDiagramProject";
 import { faFileArrowDown } from "@fortawesome/sharp-solid-svg-icons/faFileArrowDown";
 import { faFileArrowUp } from "@fortawesome/sharp-solid-svg-icons/faFileArrowUp";
+import { faFileLines } from "@fortawesome/sharp-solid-svg-icons/faFileLines";
 import { faHeartPulse } from "@fortawesome/sharp-solid-svg-icons/faHeartPulse";
 import { faLock } from "@fortawesome/sharp-solid-svg-icons/faLock";
 import { faPlug } from "@fortawesome/sharp-solid-svg-icons/faPlug";
@@ -52,10 +53,11 @@ import {
 } from "~/lib/session";
 import { changesLabel } from "~/table/store";
 import { forgetStores } from "~/table/stores";
+import { DocumentDialog } from "~/tools/document-dialog";
 import { DumpDialog } from "~/tools/dump-dialog";
 import { ExportDialog } from "~/tools/export-dialog";
 import type { Table } from "~/tools/model";
-import { openDump, openRestore, useToolDialog } from "~/tools/open";
+import { openDocument, openDump, openRestore, useToolDialog } from "~/tools/open";
 import { RestoreDialog } from "~/tools/restore-dialog";
 import { AILoginDialog } from "./ai-login-dialog";
 import { openCount, useTransactions } from "./consoles";
@@ -154,6 +156,8 @@ export function TopBar({
     );
   const compareWhy = lacks(connection, Capability.SCHEMA_COMPARE);
   const dataWhy = lacks(connection, Capability.DATA_COMPARE);
+  const documents = can(connection, Capability.SCHEMA_DOCUMENT);
+  const documentSchema = () => openDocument({ schema: diagramSchema });
   // A database's own tool is given a saved connection's settings, which Connect once keeps none of.
   const toolsWhy = lacks(connection, Capability.DUMP_RESTORE);
   const once = connection.savedName === "";
@@ -201,6 +205,19 @@ export function TopBar({
             icon: faHeartPulse,
             keywords: "sessions processes running queries cancel terminate",
             run: openActivity,
+          },
+        ]
+      : []),
+    ...(documents && diagramSchema !== ""
+      ? [
+          {
+            id: "ws:document",
+            group: "This connection",
+            label: "Document schema…",
+            detail: diagramSchema,
+            icon: faFileLines,
+            keywords: "documentation data dictionary html markdown export",
+            run: documentSchema,
           },
         ]
       : []),
@@ -325,6 +342,8 @@ export function TopBar({
             openDiagram();
           } else if (value === "activity") {
             openActivity();
+          } else if (value === "document") {
+            documentSchema();
           } else if (value === "compare") {
             openCompare();
           } else if (value === "compare-data") {
@@ -445,6 +464,12 @@ export function TopBar({
           <FontAwesomeIcon slot="icon" icon={faTableRows} fixedWidth />
           <Reasoned why={dataWhy}>Compare data…</Reasoned>
         </wa-dropdown-item>
+        {documents && (
+          <wa-dropdown-item value="document" disabled={diagramSchema === ""}>
+            <FontAwesomeIcon slot="icon" icon={faFileLines} fixedWidth />
+            Document schema…
+          </wa-dropdown-item>
+        )}
         <wa-dropdown-item value="dump" disabled={dumpWhy !== ""}>
           <FontAwesomeIcon slot="icon" icon={faFileArrowDown} fixedWidth />
           <Reasoned why={dumpWhy}>Dump…</Reasoned>
@@ -522,6 +547,11 @@ export function TopBar({
         tables={tool.asked?.kind === "dump" ? tool.asked.tables : NO_TABLES}
       />
       <RestoreDialog open={tool.asked?.kind === "restore"} round={tool.round} />
+      <DocumentDialog
+        open={tool.asked?.kind === "document"}
+        round={tool.round}
+        documented={tool.asked?.kind === "document" ? tool.asked.documented : undefined}
+      />
       <ExportDialog
         open={tool.asked?.kind === "export"}
         round={tool.round}

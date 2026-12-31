@@ -1,0 +1,368 @@
+/* A schema's documentation: a list to find a table in, the diagram, a section a table. Goes after document.css. */
+
+/* The list of tables. On a wide screen it stays beside the page; on a narrow one it is a box at the top. */
+.toc {
+  margin-bottom: 2.5rem;
+  padding: 0.85rem 1rem 1rem;
+  border: 1.5px solid var(--d-frame);
+  background-color: var(--d-surface);
+}
+
+.toc ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.toc li {
+  padding: 0.12rem 0;
+  overflow-wrap: anywhere;
+}
+
+.toc a {
+  text-decoration: none;
+}
+
+.toc a:hover {
+  text-decoration: underline;
+}
+
+.toc-parts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.1rem;
+  margin-top: 0.4rem;
+  font-size: 0.9rem;
+}
+
+.toc-group > h3 {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0.9rem 0 0.3rem;
+  padding-top: 0.7rem;
+  border-top: 1px solid var(--d-rule);
+}
+
+/* However many tables there are, the list is a box that scrolls: 2,000 names never stand before the content. */
+.toc-list {
+  max-height: 15.5rem;
+  overflow: auto;
+  font-family: var(--d-mono);
+  font-size: 0.85rem;
+  scrollbar-width: thin;
+}
+
+/* The search is the script's: it stays hidden where scripts are off, and the list reads whole without it. */
+.find {
+  margin-top: 0.6rem;
+}
+
+.find label {
+  display: block;
+  margin-bottom: 0.2rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.find input {
+  width: 100%;
+  padding: 0.45rem 0.6rem;
+  border: 1.5px solid var(--d-frame);
+  border-radius: 0;
+  background-color: var(--d-surface);
+  color: var(--d-ink);
+  font-family: var(--d-mono);
+  font-size: 1rem;
+}
+
+.find-count {
+  min-height: 1.3rem;
+  margin: 0.25rem 0 0;
+  color: var(--d-quiet);
+  font-size: 0.8125rem;
+}
+
+@media (min-width: 64rem) {
+  .schema {
+    display: grid;
+    grid-template-columns: 17rem minmax(0, 1fr);
+    column-gap: 2.5rem;
+    max-width: 94rem;
+  }
+
+  .schema > .doc-head,
+  .schema > .doc-foot {
+    grid-column: 1 / -1;
+  }
+
+  .toc {
+    position: sticky;
+    top: 1rem;
+    align-self: start;
+    display: flex;
+    flex-direction: column;
+    max-height: calc(100vh - 2rem);
+    margin-bottom: 0;
+  }
+
+  .toc-parts {
+    display: block;
+  }
+
+  .toc-groups {
+    min-height: 0;
+    overflow: auto;
+    scrollbar-width: thin;
+  }
+
+  .toc-list {
+    max-height: none;
+    overflow: visible;
+  }
+}
+
+/* A part of the document: the diagram, the sequences, what was left out. */
+.part,
+.object {
+  margin-bottom: 3rem;
+}
+
+.part > h2 {
+  margin-bottom: 0.8rem;
+  padding-top: 0.9rem;
+  border-top: 2px solid var(--d-frame);
+}
+
+.part > p {
+  max-width: 72ch;
+  margin-bottom: 0.8rem;
+}
+
+/* A table or a view. Past the screen it is not laid out until it is scrolled to, which is what holds 2,000. */
+.object {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 44rem;
+}
+
+.object-head {
+  padding-top: 0.9rem;
+  border-top: 2px solid var(--d-frame);
+}
+
+.object-head h2 {
+  font-family: var(--d-mono);
+  font-size: 1.5rem;
+  letter-spacing: -0.01em;
+}
+
+/* A comment is the database's text, as it was written: line breaks kept, nothing read as markup. */
+.comment {
+  max-width: 72ch;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.object > h3,
+.part > h3 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+  margin: 1.4rem 0 0.4rem;
+}
+
+.object td .tag {
+  margin-right: 0.3rem;
+}
+
+/* A type, a default, an expression: the database's own words, which may be long. They wrap inside their cell. */
+.object td.mono,
+.part td.mono {
+  max-width: 28rem;
+  overflow-wrap: break-word;
+}
+
+.object td.words {
+  min-width: 14rem;
+  max-width: 34rem;
+  overflow-wrap: break-word;
+  white-space: pre-wrap;
+}
+
+/* The way back to the list, at the foot of each table. */
+.up {
+  margin-top: 0.9rem;
+  font-size: 0.8125rem;
+}
+
+/* The diagram: one drawing for both schemes, colored here. Each box is a link to its table's section. */
+.diagram {
+  margin: 0;
+}
+
+.diagram > .scroll {
+  max-height: 80vh;
+}
+
+.diagram > figcaption {
+  margin-top: 0.4rem;
+  color: var(--d-quiet);
+  font-size: 0.8125rem;
+}
+
+.er {
+  display: block;
+  font-family: var(--d-mono);
+  font-size: 12px;
+}
+
+.er-shadow {
+  fill: var(--d-rule);
+}
+
+.er-box {
+  fill: var(--d-surface);
+  stroke: var(--d-frame);
+  stroke-width: 1.5;
+}
+
+.er-header {
+  fill: var(--d-sunk);
+  stroke: var(--d-frame);
+  stroke-width: 1.5;
+}
+
+.er-name {
+  fill: var(--d-ink);
+  font-weight: 700;
+}
+
+.er-column {
+  fill: var(--d-ink);
+}
+
+.er-type,
+.er-more {
+  fill: var(--d-quiet);
+}
+
+.er-mark {
+  fill: var(--d-quiet);
+  font-size: 9px;
+  font-weight: 700;
+}
+
+.er-edge-line {
+  fill: none;
+  stroke: var(--d-quiet);
+  stroke-width: 1.5;
+}
+
+.er-arrow {
+  fill: var(--d-quiet);
+}
+
+.er-stub .er-box,
+.er-stub .er-header {
+  stroke-dasharray: 4 3;
+}
+
+.er a {
+  cursor: pointer;
+}
+
+.er a:hover .er-box,
+.er a:focus-visible .er-box {
+  stroke: var(--d-link);
+  stroke-width: 3;
+}
+
+.er a:hover .er-name {
+  text-decoration: underline;
+}
+
+.er a:focus-visible {
+  outline: none;
+}
+
+@media print {
+  .schema {
+    display: block;
+  }
+
+  .toc {
+    position: static;
+    max-height: none;
+    padding: 0;
+    border: 0;
+  }
+
+  .toc-list,
+  .toc-groups {
+    max-height: none;
+    overflow: visible;
+  }
+
+  .toc-list {
+    columns: 3;
+    font-size: 8pt;
+  }
+
+  .part,
+  .object {
+    margin-bottom: 9mm;
+  }
+
+  .object {
+    content-visibility: visible;
+  }
+
+  .object-head {
+    break-after: avoid;
+    border-top-width: 1px;
+  }
+
+  .object td.mono,
+  .object td.words,
+  .part td.mono {
+    min-width: 0;
+    max-width: none;
+    overflow-wrap: anywhere;
+  }
+
+  .diagram > .scroll {
+    border: 0;
+  }
+
+  .er {
+    width: 100%;
+    max-width: 100%;
+    height: auto;
+  }
+}
+
+/* The arrows every diagram points with. */
+.er-marks {
+  position: absolute;
+}
+
+/* The table a small diagram is of. */
+.er-here .er-header {
+  fill: var(--d-frame);
+}
+
+.er-here .er-name {
+  fill: var(--d-surface);
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.list li {
+  padding: 0.2rem 0;
+  overflow-wrap: anywhere;
+}

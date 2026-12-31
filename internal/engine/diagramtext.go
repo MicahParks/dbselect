@@ -108,8 +108,11 @@ func mermaidEntity(name string) string {
 	if mermaidName.MatchString(name) {
 		return name
 	}
-	return `"` + strings.ReplaceAll(name, `"`, `'`) + `"`
+	return `"` + diagramQuoted.Replace(name) + `"`
 }
+
+// diagramQuoted is a name between double quotes, which neither language escapes, on the one line each gives it.
+var diagramQuoted = strings.NewReplacer(`"`, `'`, "\r\n", " ", "\n", " ", "\r", " ")
 
 // mermaidAttribute is a column's name or type as one of Mermaid's attribute words, which take letters past
 // U+00BF as Mermaid 11's grammar does: a comma a hyphen, since older grammars refuse one, and every other character
@@ -156,7 +159,7 @@ func mermaid(schema string, tables []*dbselectv1.DiagramTable, keys []*dbselectv
 				line += " " + strings.Join(marks, ", ")
 			}
 			if mermaidAttribute(c.GetName()) != c.GetName() {
-				line += ` "` + strings.ReplaceAll(c.GetName(), `"`, `'`) + `"`
+				line += ` "` + diagramQuoted.Replace(c.GetName()) + `"`
 			}
 			fmt.Fprintf(&b, "    %s\n", line)
 		}
@@ -167,7 +170,7 @@ func mermaid(schema string, tables []*dbselectv1.DiagramTable, keys []*dbselectv
 		if optional(k, tables) {
 			one = "o|"
 		}
-		fmt.Fprintf(&b, "  %s }o--%s %s : \"%s\"\n", mermaidEntity(k.GetTable()), one, mermaidEntity(keyTarget(k)), strings.ReplaceAll(k.GetName(), `"`, `'`))
+		fmt.Fprintf(&b, "  %s }o--%s %s : \"%s\"\n", mermaidEntity(k.GetTable()), one, mermaidEntity(keyTarget(k)), diagramQuoted.Replace(k.GetName()))
 	}
 	return b.String()
 }
@@ -184,7 +187,7 @@ func plantUML(schema string, tables []*dbselectv1.DiagramTable, keys []*dbselect
 		alias[name] = a
 		return a
 	}
-	quoted := func(s string) string { return `"` + strings.ReplaceAll(s, `"`, `'`) + `"` }
+	quoted := func(s string) string { return `"` + diagramQuoted.Replace(s) + `"` }
 	for _, t := range tables {
 		fks := foreign(t, keys)
 		fmt.Fprintf(&b, "entity %s as %s {\n", quoted(t.GetName()), entity(t.GetName()))

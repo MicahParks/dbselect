@@ -1,0 +1,68 @@
+edition = "2024";
+
+package dbselect.v1;
+
+enum SchemaDocumentFormat {
+  SCHEMA_DOCUMENT_FORMAT_UNSPECIFIED = 0;
+  // HTML is one page that opens offline.
+  SCHEMA_DOCUMENT_FORMAT_HTML = 1;
+  SCHEMA_DOCUMENT_FORMAT_MARKDOWN = 2;
+}
+
+// SchemaDocumentPart is what a schema document says of one schema.
+message SchemaDocumentPart {
+  string schema = 1;
+  // relations are the tables and views written, and nothing else of the schema. Empty is all it holds.
+  repeated string relations = 2;
+  // diagram is where the window placed the schema's ER diagram, which SCHEMA_DOCUMENT_FORMAT_HTML draws; unset, each
+  // table is drawn with the tables one key from it.
+  DiagramPlan diagram = 3;
+}
+
+// DiagramPlan is an ER diagram's places alone, in units of its own: what each box and key says is the database's.
+message DiagramPlan {
+  double width = 1;
+  double height = 2;
+  repeated DiagramBox boxes = 3;
+  repeated DiagramLine lines = 4;
+}
+
+// DiagramBox is a table's box by its top left corner. schema is set for a table of another schema.
+message DiagramBox {
+  string schema = 1;
+  string table = 2;
+  double x = 3;
+  double y = 4;
+  double width = 5;
+  double height = 6;
+}
+
+// DiagramLine is a foreign key's line, from its table to the one it references.
+message DiagramLine {
+  string table = 1;
+  string name = 2;
+  repeated string columns = 3;
+  repeated DiagramPoint points = 4;
+}
+
+message DiagramPoint {
+  double x = 1;
+  double y = 2;
+}
+
+// SchemaDocumentProgress is sent at most every 250 ms while the schemas are read.
+message SchemaDocumentProgress {
+  // read counts the tables, views, and sequences read, of total.
+  uint32 read = 1;
+  uint32 total = 2;
+}
+
+message SchemaDocumentDone {
+  string path = 1;
+  uint64 bytes = 2;
+  // tables, views, and refused count what the file holds, and what the database let the login read nothing of.
+  uint32 tables = 3;
+  uint32 views = 4;
+  uint32 refused = 5;
+  uint64 duration_millis = 6;
+}

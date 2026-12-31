@@ -10,6 +10,7 @@ import { faCopy } from "@fortawesome/sharp-solid-svg-icons/faCopy";
 import { faDiagramProject } from "@fortawesome/sharp-solid-svg-icons/faDiagramProject";
 import { faEllipsisVertical } from "@fortawesome/sharp-solid-svg-icons/faEllipsisVertical";
 import { faFileArrowDown } from "@fortawesome/sharp-solid-svg-icons/faFileArrowDown";
+import { faFileLines } from "@fortawesome/sharp-solid-svg-icons/faFileLines";
 import { faTable } from "@fortawesome/sharp-solid-svg-icons/faTable";
 import { faTableList } from "@fortawesome/sharp-solid-svg-icons/faTableList";
 import { faTableRows } from "@fortawesome/sharp-solid-svg-icons/faTableRows";
@@ -36,7 +37,7 @@ import { RowsPanel } from "~/table/rows-panel";
 import { tableId, useChanges } from "~/table/store";
 import { structureCount } from "~/table/structure";
 import { StructurePanel } from "~/table/structure-panel";
-import { openDump } from "~/tools/open";
+import { openDocument, openDump } from "~/tools/open";
 import { relationIcons } from "~/workspace/catalog";
 import { useWorkspace } from "~/workspace/context";
 import { compareHref, diagramHref, tabHref } from "~/workspace/store";
@@ -159,6 +160,8 @@ function Described({ relation: r }: { relation: RelationDetails }) {
   const dumps = can(connection, Capability.DUMP_RESTORE) && traits?.dump?.tables === true;
   const dumpWhy = connection.savedName === "" ? "save the connection to dump it" : "";
   const dumpTable = () => openDump([{ schema, name }]);
+  const documents = can(connection, Capability.SCHEMA_DOCUMENT);
+  const documentTable = () => openDocument({ schema, table: name });
   // A table's rows are compared with another schema's, this table's schema the target and the source to pick.
   const compares =
     can(connection, Capability.DATA_COMPARE) &&
@@ -178,6 +181,7 @@ function Described({ relation: r }: { relation: RelationDetails }) {
     query: openQuery,
     diagram: openDiagram,
     dump: dumpTable,
+    document: documentTable,
     compare: compareData,
     copy: copyName,
   };
@@ -218,6 +222,19 @@ function Described({ relation: r }: { relation: RelationDetails }) {
               icon: faDiagramProject,
               keywords: "entity relationship foreign keys",
               run: openDiagram,
+            },
+          ]
+        : []),
+      ...(documents
+        ? [
+            {
+              id: "table:document",
+              group,
+              label: "Document this table…",
+              detail,
+              icon: faFileLines,
+              keywords: "documentation data dictionary html markdown export",
+              run: documentTable,
             },
           ]
         : []),
@@ -323,6 +340,15 @@ function Described({ relation: r }: { relation: RelationDetails }) {
               ER diagram
               <span slot="details" className="text-quiet">
                 centred on this table
+              </span>
+            </wa-dropdown-item>
+          )}
+          {documents && (
+            <wa-dropdown-item value="document">
+              <FontAwesomeIcon slot="icon" icon={faFileLines} fixedWidth />
+              Document this table…
+              <span slot="details" className="text-quiet">
+                as HTML or Markdown
               </span>
             </wa-dropdown-item>
           )}

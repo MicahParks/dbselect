@@ -22,6 +22,9 @@ func (*DB) AltersForeignKeys() {}
 
 var _ engine.SchemaComparer = (*PostgreSQL)(nil)
 
+// DocumentsSchemas: PostgreSQL's, which CockroachDB is not given yet (Tier 2).
+func (*PostgreSQL) DocumentsSchemas() {}
+
 // Comparison is PostgreSQL's, which CockroachDB is not given yet (Tier 2).
 func (*PostgreSQL) Comparison() engine.Comparison {
 	return engine.Comparison{IndexMethod: "btree", Identity: identityClause}

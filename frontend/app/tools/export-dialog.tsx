@@ -27,7 +27,7 @@ import {
 } from "./export";
 import { running } from "./lifecycle";
 import { reformatted } from "./model";
-import { PathField } from "./parts";
+import { SavePath } from "./parts";
 import { useExportRun, type ExportRun } from "./run";
 import { Going, Outcome } from "./run-view";
 import { FormatField, RunFooter, ToolDialog } from "./tool-dialog";
@@ -79,12 +79,6 @@ function Form({ statement, exporting }: { statement: Statement; exporting: Expor
 
   const pick = desktop()?.pickSaveFile;
   const named = exportName(connection.database, format.extension);
-  const choose = async () => {
-    const picked = await pick?.("export", named, format.extension);
-    if (picked) {
-      set({ path: picked, chosen: picked });
-    }
-  };
   const askWrite = useAskWrite();
   const start = (writesConfirmed = false) => {
     if (!writesConfirmed) {
@@ -154,18 +148,7 @@ function Form({ statement, exporting }: { statement: Statement; exporting: Expor
               </span>
             </wa-input>
           )}
-          <PathField
-            label="File"
-            placeholder={pick ? "Choose a file, or type its path" : `/path/to/${named}`}
-            value={path}
-            hint={
-              pick
-                ? "A path on this machine. A path typed never replaces a file: only the one chosen here does, once you have agreed to it."
-                : "A path on the machine dbSelect runs on. A file that is already there is never replaced."
-            }
-            onChange={(next) => set({ path: next })}
-            onChoose={pick ? () => void choose() : undefined}
-          />
+          <SavePath named={named} extension={format.extension} value={path} onChange={set} />
         </div>
       ) : (
         <div className="tool-run" data-busy={going ? "true" : undefined} aria-busy={going}>

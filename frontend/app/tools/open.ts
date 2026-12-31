@@ -1,17 +1,19 @@
 import { useSyncExternalStore } from "react";
 
 import { listenerSet } from "~/lib/listeners";
+import type { Documented } from "./document";
 import type { Statement } from "./export";
 import type { Table } from "./model";
 
 /**
- * Asked is which of the three dialogs is open: for a dump the tables it starts on, none being the whole database,
- * and for an export the statement whose rows it writes.
+ * Asked is which of the dialogs is open: for a dump the tables it starts on, none being the whole database, for an
+ * export the statement whose rows it writes, and for a document the schemas and tables it starts on.
  */
 type Asked =
   | { kind: "dump"; tables: Table[] }
   | { kind: "restore" }
-  | { kind: "export"; statement: Statement };
+  | { kind: "export"; statement: Statement }
+  | { kind: "document"; documented: Documented };
 
 export type DialogKind = Asked["kind"];
 
@@ -45,6 +47,11 @@ export function openRestore() {
  */
 export function openExport(statement: Statement) {
   set({ kind: "export", statement });
+}
+
+/** openDocument opens the workspace's Document schema dialog on the schemas and tables named. */
+export function openDocument(documented: Documented) {
+  set({ kind: "document", documented });
 }
 
 /** closeToolDialog closes whichever dialog is open, or the one of a kind alone: a dialog closing closes only itself. */

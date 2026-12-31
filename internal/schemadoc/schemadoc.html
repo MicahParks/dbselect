@@ -1,0 +1,254 @@
+{{define "code"}}{{range $i, $c := .}}{{if $i}}, {{end}}<code>{{$c}}</code>{{end}}{{end -}}
+
+{{define "names"}}<td class="mono">{{range $i, $c := .}}{{if $i}}, {{end}}{{$c}}{{end}}</td>{{end -}}
+
+{{define "mono"}}{{if .}}<td class="mono">{{.}}</td>{{else}}<td class="none">—</td>{{end}}{{end -}}
+
+{{define "words"}}{{if .}}<td class="words">{{.}}</td>{{else}}<td class="none">—</td>{{end}}{{end -}}
+
+{{define "count"}}<span class="tag tag-quiet">{{number .}}</span>{{end -}}
+
+{{define "link"}}{{if .ID}}<a href="#{{.ID}}">{{.Text}}</a>{{else}}{{.Text}}{{end}}{{end -}}
+
+{{define "box"}}<g class="er-table{{if .Here}} er-here{{else if not .To.ID}} er-stub{{end}}" transform="translate({{.X}},{{.Y}})"><rect class="er-shadow" x="3" y="3" width="{{.Width}}" height="{{.Height}}"/><rect class="er-box" width="{{.Width}}" height="{{.Height}}"/><rect class="er-header" width="{{.Width}}" height="28"/><text class="er-name" x="10" y="18">{{.Name}}</text>
+{{- range .Rows}}{{if .More}}<text class="er-more" x="26" y="{{.Y}}" dy="4">{{.More}}</text>{{else}}<text class="er-mark" x="15" y="{{.Y}}" dy="3" text-anchor="middle">{{.Mark}}</text><text class="er-column" x="26" y="{{.Y}}" dy="4">{{.Name}}</text><text class="er-type" x="{{.Right}}" y="{{.Y}}" dy="4" text-anchor="end">{{.Type}}</text>{{end}}{{end}}</g>{{end -}}
+
+{{define "drawing"}}<figure class="diagram"><div class="scroll" tabindex="0" role="region" aria-label="{{.Label}}"><svg class="er" viewBox="0 0 {{.Width}} {{.Height}}" width="{{.Width}}" height="{{.Height}}">
+{{- range .Lines}}<path class="er-edge-line" d="{{.Path}}" marker-start="url(#er-foot)" marker-end="url(#er-arrow)">{{with .Title}}<title>{{.}}</title>{{end}}</path>{{end}}
+{{- range .Boxes}}{{if and .To.ID (not .Here)}}<a href="#{{.To.ID}}"><title>{{.To.Text}}</title>{{template "box" .}}</a>{{else}}{{template "box" .}}{{end}}{{end -}}
+</svg></div>{{if not .Small}}
+<figcaption>Each box links to its table. An arrow runs from a foreign key to the table it references.</figcaption>{{end}}</figure>
+{{end -}}
+
+{{define "routines"}}<ul class="list">
+{{- range .}}
+<li><code>{{signature .}}</code> <span class="tag tag-quiet">{{kind .GetKind}}</span>{{with .GetReturnType}} returns <code>{{.}}</code>{{end}}{{with .GetLanguage}} <span class="quiet">{{.}}</span>{{end}}{{with .GetComment}}<br><span class="comment">{{.}}</span>{{end}}</li>
+{{- end}}
+</ul>
+{{end -}}
+
+<svg class="er-marks" width="0" height="0" aria-hidden="true"><defs><marker id="er-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path class="er-arrow" d="M0,0.5 L10,5 L0,9.5 z"/></marker><marker id="er-foot" viewBox="0 0 8 8" refX="4" refY="4" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse"><circle class="er-arrow" cx="4" cy="4" r="3.5"/></marker></defs></svg>
+<a class="skip" href="#content">Skip to the tables</a>
+<div class="page schema">
+<header class="doc-head">
+<p class="kicker">Schema documentation</p>
+<h1>{{.Heading}}</h1>
+<dl class="facts">
+<div><dt>Database</dt><dd>{{.Engine}}</dd></div>
+{{- range .Facts}}
+<div><dt>{{.What}}</dt><dd>{{.Count}}</dd></div>
+{{- end}}
+{{- if .LeftOut}}
+<div><dt>Left out</dt><dd><a href="#left-out">{{number (len .LeftOut)}}</a></dd></div>
+{{- end}}
+</dl>
+<p class="note">Structure only. No row of any table is in this document.</p>
+</header>
+<nav class="toc" aria-labelledby="toc-title">
+<h2 class="kicker" id="toc-title">Contents</h2>
+<ul class="toc-parts">
+{{- range .Schemas}}
+{{- if .Several}}
+<li><a href="#{{.ID}}">{{.Name}}</a></li>
+{{- else if or .Drawing .Undrawn}}
+<li><a href="#{{.ID}}">Diagram</a></li>
+{{- end}}
+{{- if .Sequences}}
+<li><a href="#{{.ID}}.sequences">Sequences{{.Of}}</a></li>
+{{- end}}
+{{- if .Enums}}
+<li><a href="#{{.ID}}.types">Enum types{{.Of}}</a></li>
+{{- end}}
+{{- if or .Routines .Packages}}
+<li><a href="#{{.ID}}.routines">Routines{{.Of}}</a></li>
+{{- end}}
+{{- end}}
+{{- if .LeftOut}}
+<li><a href="#left-out">Left out</a></li>
+{{- end}}
+</ul>
+<form class="find no-print" role="search" hidden>
+<label for="find">Find a table, a column, or a comment</label>
+<input id="find" type="search" autocomplete="off" autocapitalize="off" spellcheck="false">
+<p class="find-count" role="status"></p>
+</form>
+<div class="toc-groups">
+{{- range .Schemas}}
+{{- if .Relations}}
+<section class="toc-group" aria-labelledby="{{.ID}}.list">
+<h3 class="kicker" id="{{.ID}}.list">{{.Name}} {{template "count" len .Relations}}</h3>
+<ul class="toc-list">
+{{- range .Relations}}
+<li><a href="#{{.ID}}">{{.Name}}</a>{{if ne .Kind "table"}} <span class="tag tag-quiet">{{.Kind}}</span>{{end}}</li>
+{{- end}}
+</ul>
+</section>
+{{- end}}
+{{- end}}
+</div>
+</nav>
+<main id="content">
+{{- range $s := .Schemas}}
+{{- if or .Several .Drawing .Undrawn}}
+<section class="part" id="{{.ID}}" aria-labelledby="{{.ID}}-h">
+<h2 id="{{.ID}}-h">{{if .Several}}Schema <code>{{.Name}}</code>{{else}}Diagram{{end}}</h2>
+{{- if .Several}}
+<p>{{.Summary}}</p>
+{{- end}}
+{{- if .Drawing}}
+{{template "drawing" .Drawing}}
+{{- else if .Undrawn}}
+<p class="note">{{.Undrawn}}</p>
+{{- end}}
+</section>
+{{- end}}
+{{- range $r := .Relations}}
+<section class="object" id="{{.ID}}" aria-labelledby="{{.ID}}-h">
+<header class="object-head">
+<p class="kicker">{{.Kind}} · {{$s.Name}}</p>
+<h2 id="{{.ID}}-h">{{.Name}}</h2>
+{{- with .Comment}}
+<p class="comment">{{.}}</p>
+{{- end}}
+{{- with .PartitionKey}}
+<p>Partitioned by <code>{{.}}</code>.</p>
+{{- end}}
+</header>
+{{- with .Near}}
+<h3 class="kicker">Neighbors</h3>
+{{template "drawing" .}}
+{{- end}}
+<h3 class="kicker">Columns {{template "count" len .Columns}}</h3>
+<div class="scroll" tabindex="0" role="region" aria-label="Columns of {{.Name}}"><table class="data">
+<thead><tr><th scope="col">Column</th><th scope="col">Type</th>{{if not .View}}<th scope="col">Nullable</th>{{end}}{{if .HasDefaults}}<th scope="col">Default</th>{{end}}{{if .HasKeys}}<th scope="col">Key</th>{{end}}{{if .HasComments}}<th scope="col">Comment</th>{{end}}</tr></thead>
+<tbody>
+{{- range .Columns}}
+<tr><th scope="row">{{.Name}}</th><td class="mono">{{.Type}}{{if .Labels}}<br><span class="quiet">{{range $i, $l := .Labels}}{{if $i}}, {{end}}{{$l}}{{end}}</span>{{end}}</td>
+{{- if not $r.View}}<td>{{if .Nullable}}yes{{else}}no{{end}}</td>{{end}}
+{{- if $r.HasDefaults}}{{if or .Identity .Generated .Default}}<td class="mono">{{with .Identity}}<span class="tag tag-quiet">identity: {{.}}</span>{{end}}{{if .Generated}}<span class="tag tag-quiet">generated</span>{{end}}{{.Default}}</td>{{else}}<td class="none">—</td>{{end}}{{end}}
+{{- if $r.HasKeys}}{{if or .PrimaryKey .References}}<td>{{if .PrimaryKey}}<span class="tag">PK</span>{{end}}{{range .References}}<span class="tag">FK</span>{{template "link" .}} {{end}}</td>{{else}}<td class="none">—</td>{{end}}{{end}}
+{{- if $r.HasComments}}{{template "words" .Comment}}{{end}}</tr>
+{{- end}}
+</tbody>
+</table></div>
+{{- if or .Keys .ForeignKeys}}
+<h3 class="kicker">Keys {{template "count" .KeyCount}}</h3>
+<div class="scroll" tabindex="0" role="region" aria-label="Keys of {{.Name}}"><table class="data">
+<thead><tr><th scope="col">Name</th><th scope="col">Kind</th><th scope="col">Columns</th>{{if .ForeignKeys}}<th scope="col">References</th><th scope="col">Rules</th>{{end}}</tr></thead>
+<tbody>
+{{- range .Keys}}
+<tr><th scope="row">{{.Name}}</th><td>{{.Kind}}</td>{{if .Text}}<td class="mono">{{.Text}}</td>{{else}}{{template "names" .Columns}}{{end}}{{if $r.ForeignKeys}}<td class="none">—</td><td class="none">—</td>{{end}}</tr>
+{{- end}}
+{{- range .ForeignKeys}}
+<tr><th scope="row">{{.Name}}</th><td>foreign key</td>{{template "names" .Columns}}<td class="mono">{{template "link" .To}}{{if .Referred}} ({{range $i, $c := .Referred}}{{if $i}}, {{end}}{{$c}}{{end}}){{end}}</td>{{template "mono" .Rules}}</tr>
+{{- end}}
+</tbody>
+</table></div>
+{{- end}}
+{{- if .Indexes}}
+<h3 class="kicker">Indexes {{template "count" len .Indexes}}</h3>
+<div class="scroll" tabindex="0" role="region" aria-label="Indexes of {{.Name}}"><table class="data">
+<thead><tr><th scope="col">Name</th><th scope="col">Columns</th><th scope="col">Unique</th><th scope="col">Method</th></tr></thead>
+<tbody>
+{{- range .Indexes}}
+<tr><th scope="row">{{.Name}}</th>{{if .Definition}}<td class="mono">{{.Definition}}</td>{{else}}{{template "names" .Columns}}{{end}}<td>{{if .Unique}}yes{{else}}no{{end}}</td>{{template "mono" .Method}}</tr>
+{{- end}}
+</tbody>
+</table></div>
+{{- end}}
+{{- if .Checks}}
+<h3 class="kicker">Checks {{template "count" len .Checks}}</h3>
+<div class="scroll" tabindex="0" role="region" aria-label="Checks of {{.Name}}"><table class="data">
+<thead><tr><th scope="col">Name</th><th scope="col">Expression</th></tr></thead>
+<tbody>
+{{- range .Checks}}
+<tr><th scope="row">{{.Name}}</th>{{if .Text}}<td class="mono">{{.Text}}</td>{{else}}{{template "names" .Columns}}{{end}}</tr>
+{{- end}}
+</tbody>
+</table></div>
+{{- end}}
+{{- if .Triggers}}
+<h3 class="kicker">Triggers {{template "count" len .Triggers}}</h3>
+{{- range .Triggers}}
+<p><code>{{.GetName}}</code>{{if not .GetEnabled}} <span class="tag tag-quiet">disabled</span>{{end}}</p>
+{{- with .GetDefinition}}
+<pre class="code" tabindex="0">{{.}}</pre>
+{{- end}}
+{{- end}}
+{{- end}}
+{{- if .ReferencedBy}}
+<h3 class="kicker">Referenced by {{template "count" len .ReferencedBy}}</h3>
+<div class="scroll" tabindex="0" role="region" aria-label="What references {{.Name}}"><table class="data">
+<thead><tr><th scope="col">Table</th><th scope="col">Key</th><th scope="col">Columns</th></tr></thead>
+<tbody>
+{{- range .ReferencedBy}}
+<tr><th scope="row">{{template "link" .From}}</th>{{template "mono" .Name}}<td class="mono">{{range $i, $c := .Columns}}{{if $i}}, {{end}}{{$c}}{{end}}{{if .Referred}} → {{range $i, $c := .Referred}}{{if $i}}, {{end}}{{$c}}{{end}}{{end}}</td></tr>
+{{- end}}
+</tbody>
+</table></div>
+{{- end}}
+{{- with .Query}}
+<h3 class="kicker">Query</h3>
+<pre class="code" tabindex="0">{{.}}</pre>
+{{- end}}
+<p class="up no-print"><a href="#toc-title">Back to the list</a></p>
+</section>
+{{- end}}
+{{- if .Sequences}}
+<section class="part" id="{{.ID}}.sequences" aria-labelledby="{{.ID}}.sequences-h">
+<h2 id="{{.ID}}.sequences-h">Sequences{{.Of}}</h2>
+<div class="scroll" tabindex="0" role="region" aria-label="Sequences{{.Of}}"><table class="data">
+<thead><tr><th scope="col">Name</th><th scope="col">Type</th><th scope="col">Start</th><th scope="col">Increment</th><th scope="col">Minimum</th><th scope="col">Maximum</th><th scope="col">Cache</th><th scope="col">Cycles</th><th scope="col">Owned by</th></tr></thead>
+<tbody>
+{{- range .Sequences}}
+<tr><th scope="row">{{.GetName}}</th>{{template "mono" .GetDataType}}<td class="num">{{.GetStartValue}}</td><td class="num">{{.GetIncrement}}</td><td class="num">{{.GetMinValue}}</td><td class="num">{{.GetMaxValue}}</td>{{template "mono" cached .}}<td>{{if .GetCycle}}yes{{else}}no{{end}}</td>{{template "mono" .GetOwnedBy}}</tr>
+{{- end}}
+</tbody>
+</table></div>
+</section>
+{{- end}}
+{{- if .Enums}}
+<section class="part" id="{{.ID}}.types" aria-labelledby="{{.ID}}.types-h">
+<h2 id="{{.ID}}.types-h">Enum types{{.Of}}</h2>
+<div class="scroll" tabindex="0" role="region" aria-label="Enum types{{.Of}}"><table class="data">
+<thead><tr><th scope="col">Name</th><th scope="col">Labels, in order</th></tr></thead>
+<tbody>
+{{- range .Enums}}
+<tr><th scope="row">{{.GetName}}</th>{{template "names" .GetLabels}}</tr>
+{{- end}}
+</tbody>
+</table></div>
+</section>
+{{- end}}
+{{- if or .Routines .Packages}}
+<section class="part" id="{{.ID}}.routines" aria-labelledby="{{.ID}}.routines-h">
+<h2 id="{{.ID}}.routines-h">Routines{{.Of}}</h2>
+{{- if .Routines}}
+{{template "routines" .Routines}}
+{{- end}}
+{{- range .Packages}}
+<h3>{{.GetName}} <span class="tag tag-quiet">package</span></h3>
+{{template "routines" .GetRoutines}}
+{{- end}}
+</section>
+{{- end}}
+{{- end}}
+{{- if .LeftOut}}
+<section class="part" id="left-out" aria-labelledby="left-out-h">
+<h2 id="left-out-h">Left out</h2>
+<p>What this document does not hold, counted.</p>
+<div class="scroll" tabindex="0" role="region" aria-label="What was left out"><table class="data">
+<thead><tr><th scope="col">What</th><th scope="col">Count</th></tr></thead>
+<tbody>
+{{- range .LeftOut}}
+<tr><td>{{first .What}}{{if .Names}}: {{template "code" .Names}}{{end}}</td><td class="num">{{number .Count}}</td></tr>
+{{- end}}
+</tbody>
+</table></div>
+</section>
+{{- end}}
+</main>
+<footer class="doc-foot">
+<p>Written by dbSelect. Structure only: no row, host, login, or connection name is in this file.</p>
+</footer>
+</div>

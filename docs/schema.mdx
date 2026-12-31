@@ -200,3 +200,38 @@ Use **Export**, at the end of the diagram's toolbar, to copy the diagram or save
 The three pictures ask for a background: **Light**, **Dark**, or **Transparent**, as a [chart's export](/docs/charts#export-a-chart) does. A picture shows every table drawn, whole and at full size, however you've panned and zoomed. Nothing in it is dimmed by the filter, and key columns are marked **PK** and **FK**.
 
 Files are named after the schema, such as `shop-er-diagram.png`. An SVG uses the font JetBrains Mono, or another monospace font where it isn't installed. A diagram too large for a PNG is refused, and its SVG has no such limit.
+
+## Document a schema
+
+Write a schema's documentation to one file with **Document schema…**, in the connection menu and under **Export** on the ER diagram.
+
+1. Under **What to document**, keep the whole schema, or choose **Schemas** or **Tables** and pick them. **Document this table…**, under a table's **Table actions**, starts on that table.
+2. Choose a **Format**.
+3. Name the **File**, then choose **Document**.
+
+| Format       | What you get                                                                                                                         |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
+| **HTML**     | One page that opens in any browser with no network, light or dark. It has the ER diagram, a search, and a style of its own on paper. |
+| **Markdown** | Tables and a Mermaid diagram, for a repository or a wiki.                                                                            |
+
+Either file has a section for each table and view:
+
+- Its columns, with their types, defaults, and comments
+- Its keys, indexes, checks, and triggers
+- The tables that reference it
+- A view's query
+
+Sequences, enum types, and routines follow, if you document the whole schema.
+
+The same schema gives the same file, byte for byte: it holds no date and no row count. Keep it in version control, and a change to the schema shows as a change to the file.
+
+<Note>
+  The file never holds a row, a host, or a login. Defaults, checks, enum labels, comments, and the
+  text of views and triggers are written as they are, so read them before you share it.
+</Note>
+
+A schema of more than 60 tables isn't drawn as one diagram. The HTML page draws each table with the tables one key from it, and the Markdown says the diagram is left out.
+
+Its last section, **Left out**, counts what the file doesn't hold, such as the source of routines and the tables your login can't read. The [capability table](/docs/capabilities) shows which databases can be documented.
+
+**Cancel the document** stops the export, and a stopped or failed export leaves no file.

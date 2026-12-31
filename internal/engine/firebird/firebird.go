@@ -125,6 +125,7 @@ var support = []engine.Support{
 	engine.Partial(dbselectv1.Capability_CAPABILITY_ER_DIAGRAM, "the first 100 tables by name, read a table at a time"),
 	engine.TierTwo(dbselectv1.Capability_CAPABILITY_SCHEMA_COMPARE),
 	engine.TierTwo(dbselectv1.Capability_CAPABILITY_DATA_COMPARE),
+	engine.TierTwo(dbselectv1.Capability_CAPABILITY_SCHEMA_DOCUMENT),
 	engine.Partial(dbselectv1.Capability_CAPABILITY_DUMP_RESTORE, "gbak backs up a whole database, and a restore makes a new database of it, leaving the open one as it is"),
 	engine.None(dbselectv1.Capability_CAPABILITY_READ_ONLY_SESSION, "Firebird holds a transaction read-only, never a session"),
 	engine.Full(dbselectv1.Capability_CAPABILITY_CANCEL_QUERY, ""),

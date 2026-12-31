@@ -127,6 +127,7 @@ var support = []engine.Support{
 	engine.Full(dbselectv1.Capability_CAPABILITY_ER_DIAGRAM, ""),
 	engine.Full(dbselectv1.Capability_CAPABILITY_SCHEMA_COMPARE, ""),
 	engine.Full(dbselectv1.Capability_CAPABILITY_DATA_COMPARE, ""),
+	engine.Full(dbselectv1.Capability_CAPABILITY_SCHEMA_DOCUMENT, ""),
 	engine.Partial(dbselectv1.Capability_CAPABILITY_DUMP_RESTORE, "Data Pump writes the file in a directory on the server"),
 	engine.Partial(dbselectv1.Capability_CAPABILITY_READ_ONLY_SESSION, "READ_ONLY, since 21c, a default the session can turn off; 18c refuses it"),
 	engine.Full(dbselectv1.Capability_CAPABILITY_CANCEL_QUERY, "ALTER SYSTEM CANCEL SQL, which needs ALTER SYSTEM"),

@@ -23,6 +23,7 @@ func testCompare(t *testing.T, url string) {
 			"CREATE FUNCTION {schema}.cmp_touch() RETURNS trigger LANGUAGE plpgsql AS $$BEGIN NEW.qty := coalesce(NEW.qty, 0); RETURN NEW; END$$",
 			"CREATE TABLE {schema}.cmp_parent (id integer PRIMARY KEY, code varchar(20) NOT NULL)",
 			"CREATE SEQUENCE {schema}.cmp_seq",
+			"CREATE TYPE {schema}.cmp_mood AS ENUM ('it''s fine', 'a|b')",
 		},
 		SourceOnly: []string{
 			`CREATE TABLE {schema}.cmp_t (id integer PRIMARY KEY, parent_id integer, qty bigint DEFAULT 0, note varchar(40) DEFAULT 'n',

@@ -180,6 +180,8 @@ const (
 	// The activity view's lock waits: BackendActivity.blocked_by, or blocked_by_query_ids.
 	Capability_CAPABILITY_LOCK_WAITS   Capability = 31
 	Capability_CAPABILITY_DATA_COMPARE Capability = 32
+	// A schema's documentation as one HTML or Markdown file.
+	Capability_CAPABILITY_SCHEMA_DOCUMENT Capability = 33
 )
 
 // Enum value maps for Capability.
@@ -218,6 +220,7 @@ var (
 		30: "CAPABILITY_DUMP_RESTORE",
 		31: "CAPABILITY_LOCK_WAITS",
 		32: "CAPABILITY_DATA_COMPARE",
+		33: "CAPABILITY_SCHEMA_DOCUMENT",
 	}
 	Capability_value = map[string]int32{
 		"CAPABILITY_UNSPECIFIED":        0,
@@ -253,6 +256,7 @@ var (
 		"CAPABILITY_DUMP_RESTORE":       30,
 		"CAPABILITY_LOCK_WAITS":         31,
 		"CAPABILITY_DATA_COMPARE":       32,
+		"CAPABILITY_SCHEMA_DOCUMENT":    33,
 	}
 )
 
@@ -6006,7 +6010,7 @@ const file_dbselect_v1_connection_proto_rawDesc = "" +
 	"\x0eENGINE_MONGODB\x10\r\x12\x18\n" +
 	"\x14ENGINE_ELASTICSEARCH\x10\x0e\x12\x15\n" +
 	"\x11ENGINE_OPENSEARCH\x10\x0f\x12\x13\n" +
-	"\x0fENGINE_DYNAMODB\x10\x10*\xd1\a\n" +
+	"\x0fENGINE_DYNAMODB\x10\x10*\xf1\a\n" +
 	"\n" +
 	"Capability\x12\x1a\n" +
 	"\x16CAPABILITY_UNSPECIFIED\x10\x00\x12\x16\n" +
@@ -6042,7 +6046,8 @@ const file_dbselect_v1_connection_proto_rawDesc = "" +
 	"\x19CAPABILITY_SCHEMA_COMPARE\x10\x1d\x12\x1b\n" +
 	"\x17CAPABILITY_DUMP_RESTORE\x10\x1e\x12\x19\n" +
 	"\x15CAPABILITY_LOCK_WAITS\x10\x1f\x12\x1b\n" +
-	"\x17CAPABILITY_DATA_COMPARE\x10 *w\n" +
+	"\x17CAPABILITY_DATA_COMPARE\x10 \x12\x1e\n" +
+	"\x1aCAPABILITY_SCHEMA_DOCUMENT\x10!*w\n" +
 	"\aSupport\x12\x17\n" +
 	"\x13SUPPORT_UNSPECIFIED\x10\x00\x12\x10\n" +
 	"\fSUPPORT_FULL\x10\x01\x12\x13\n" +

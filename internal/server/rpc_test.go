@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -88,6 +89,7 @@ var sqliteCapabilities = []dbselectv1.Capability{
 	dbselectv1.Capability_CAPABILITY_SCHEMA_COMPARE,
 	dbselectv1.Capability_CAPABILITY_DUMP_RESTORE,
 	dbselectv1.Capability_CAPABILITY_DATA_COMPARE,
+	dbselectv1.Capability_CAPABILITY_SCHEMA_DOCUMENT,
 }
 
 func TestListEngines(t *testing.T) {
@@ -1086,6 +1088,10 @@ func TestCoreAlone(t *testing.T) {
 		},
 		"RollbackTransaction": func(ctx context.Context) error {
 			_, err := b.db.RollbackTransaction(ctx, dbselectv1.RollbackTransactionRequest_builder{ConnectionId: conn, ConsoleId: console}.Build())
+			return err
+		},
+		"ExportSchemaDocument": func(ctx context.Context) error {
+			_, err := b.document(ctx, dbselectv1.ExportSchemaDocumentRequest_builder{ConnectionId: conn, Path: proto.String(filepath.Join(t.TempDir(), "schema.html"))}.Build(), nil)
 			return err
 		},
 		"GenerateReadOnlyLoginScript": func(ctx context.Context) error {

@@ -67,6 +67,7 @@ var cockroachSupport = []engine.Support{
 	engine.Full(dbselectv1.Capability_CAPABILITY_ER_DIAGRAM, ""),
 	engine.TierTwo(dbselectv1.Capability_CAPABILITY_SCHEMA_COMPARE),
 	engine.TierTwo(dbselectv1.Capability_CAPABILITY_DATA_COMPARE),
+	engine.TierTwo(dbselectv1.Capability_CAPABILITY_SCHEMA_DOCUMENT),
 	engine.NoDumpTool(),
 	engine.TierTwo(dbselectv1.Capability_CAPABILITY_ALTER_COMMENTS),
 	engine.TierTwo(dbselectv1.Capability_CAPABILITY_ALTER_VIEWS),

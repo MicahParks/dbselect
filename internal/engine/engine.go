@@ -531,6 +531,13 @@ type SchemaDiagrammer interface {
 	SchemaDiagram(ctx context.Context, schema string) (*dbselectv1.SchemaDiagram, error)
 }
 
+// SchemaDocumenter is an engine whose catalog and diagram read all a schema document says of a schema:
+// CAPABILITY_SCHEMA_DOCUMENT.
+type SchemaDocumenter interface {
+	SchemaDiagrammer
+	DocumentsSchemas()
+}
+
 // SchemaComparer is an engine whose planners make every change a schema compare finds: CAPABILITY_SCHEMA_COMPARE.
 type SchemaComparer interface {
 	TableCreator

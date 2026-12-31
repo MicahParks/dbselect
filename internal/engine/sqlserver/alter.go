@@ -25,6 +25,8 @@ var _ engine.SchemaComparer = (*DB)(nil)
 // generatedName is a key's name SQL Server gave it: its kind, the table, a column, and a number in hex.
 var generatedName = regexp.MustCompile(`^(PK|UQ|FK|CK|DF)__.+__[0-9A-F]{8,}$`)
 
+func (*DB) DocumentsSchemas() {}
+
 // Comparison is SQL Server's.
 func (*DB) Comparison() engine.Comparison {
 	return engine.Comparison{

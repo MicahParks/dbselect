@@ -81,6 +81,7 @@ var Features = []Feature{
 	{ID: "disable_triggers", Group: "Structure", Label: "Disable and enable a trigger", Capability: dbselectv1.Capability_CAPABILITY_DISABLE_TRIGGERS},
 	{ID: "alter_sequences", Group: "Structure", Label: "Change a sequence's settings and next value", Capability: dbselectv1.Capability_CAPABILITY_ALTER_SEQUENCES},
 	{ID: "er_diagram", Group: "Structure", Label: "An ER diagram of a schema", Capability: dbselectv1.Capability_CAPABILITY_ER_DIAGRAM},
+	{ID: "schema_document", Group: "Structure", Label: "Document schemas as an HTML page or Markdown", Capability: dbselectv1.Capability_CAPABILITY_SCHEMA_DOCUMENT},
 	{ID: "schema_compare", Group: "Structure", Label: "Compare two schemas and apply the difference", Capability: dbselectv1.Capability_CAPABILITY_SCHEMA_COMPARE},
 	{ID: "activity", Group: "Server", Label: "Server activity", Capability: dbselectv1.Capability_CAPABILITY_ACTIVITY},
 	{ID: "lock_waits", Group: "Server", Label: "Which session blocks which", Capability: dbselectv1.Capability_CAPABILITY_LOCK_WAITS},

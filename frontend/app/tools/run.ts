@@ -1,8 +1,12 @@
 import { useCallback, useEffect, useLayoutEffect, useReducer, useRef } from "react";
 
 import type { ToolRunEvent } from "~/gen/dbselect/v1/database_tools_pb";
-import type { ExportQueryResponse } from "~/gen/dbselect/v1/dbselect_service_pb";
+import type {
+  ExportQueryResponse,
+  ExportSchemaDocumentResponse,
+} from "~/gen/dbselect/v1/dbselect_service_pb";
 import { client } from "~/lib/api";
+import * as documented from "./document";
 import * as exported from "./export";
 import { follow, type Lifecycle, type Step } from "./lifecycle";
 import * as tool from "./model";
@@ -122,4 +126,19 @@ export type ExportRun = RunOf<exported.Run, ExportQueryResponse>;
 /** useExportRun runs one export of a statement's rows to a file at a time on a connection. */
 export function useExportRun(connectionId: string, round: number): ExportRun {
   return useRun(exportRuns, connectionId, round);
+}
+
+const documentRuns: Runs<documented.Run, ExportSchemaDocumentResponse> = {
+  idle: documented.idle,
+  reduce: documented.reduce,
+  // The server is asked nothing: it stops at the end of the stream, which giving up on it closes.
+  stop: () => Promise.reject(new Error("a document stops with its stream")),
+};
+
+/** DocumentRun is the Document schema dialog's run. */
+export type DocumentRun = RunOf<documented.Run, ExportSchemaDocumentResponse>;
+
+/** useDocumentRun writes one schema document at a time on a connection. */
+export function useDocumentRun(connectionId: string, round: number): DocumentRun {
+  return useRun(documentRuns, connectionId, round);
 }

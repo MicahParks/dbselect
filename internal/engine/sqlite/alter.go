@@ -33,6 +33,8 @@ func (*DB) AltersChecks() {}
 
 var _ engine.SchemaComparer = (*DB)(nil)
 
+func (*DB) DocumentsSchemas() {}
+
 // Comparison is SQLite's: a table's changes planned in one call, since a rebuild reads the table as it stands, and
 // a unique key's index named by SQLite where the key names none.
 func (*DB) Comparison() engine.Comparison {

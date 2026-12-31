@@ -10,6 +10,7 @@ import "dbselect/v1/database_tools.proto";
 import "dbselect/v1/diagram.proto";
 import "dbselect/v1/result.proto";
 import "dbselect/v1/schema_compare.proto";
+import "dbselect/v1/schema_document.proto";
 import "dbselect/v1/table_change.proto";
 import "google/protobuf/timestamp.proto";
 
@@ -36,6 +37,9 @@ service DbSelectService {
   // ExportSchemaDiagram writes a schema's ER diagram as text: its tables with every column, and their foreign keys
   // (AIP-136).
   rpc ExportSchemaDiagram(ExportSchemaDiagramRequest) returns (ExportSchemaDiagramResponse);
+  // ExportSchemaDocument writes schemas' documentation to a file on this machine, streaming its progress (AIP-136).
+  // Closing the stream stops it, and one that does not end well leaves no file.
+  rpc ExportSchemaDocument(ExportSchemaDocumentRequest) returns (stream ExportSchemaDocumentResponse);
   rpc GetRows(GetRowsRequest) returns (GetRowsResponse);
   rpc CountRows(CountRowsRequest) returns (CountRowsResponse);
   rpc ListDistinctValues(ListDistinctValuesRequest) returns (ListDistinctValuesResponse);
@@ -207,6 +211,24 @@ message ExportSchemaDiagramResponse {
   string text = 1;
   // truncated is a diagram of the schema's first tables by name alone, as SchemaDiagram's.
   bool truncated = 2;
+}
+
+message ExportSchemaDocumentRequest {
+  string connection_id = 1;
+  // schemas are each written once, by name, whatever their order here.
+  repeated SchemaDocumentPart schemas = 2;
+  SchemaDocumentFormat format = 3;
+  // path is the file written, on the machine the app runs on.
+  string path = 4;
+  // overwrite replaces a file at path, which the OS save dialog has asked about.
+  bool overwrite = 5;
+}
+
+message ExportSchemaDocumentResponse {
+  oneof event {
+    SchemaDocumentProgress progress = 1;
+    SchemaDocumentDone done = 2;
+  }
 }
 
 message GetRowsRequest {

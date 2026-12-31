@@ -20,6 +20,8 @@ func (*DB) RenamesTables()     {}
 
 var _ engine.SchemaComparer = (*MySQL)(nil)
 
+func (*MySQL) DocumentsSchemas() {}
+
 // Comparison is MySQL's and MariaDB's.
 func (*MySQL) Comparison() engine.Comparison {
 	return engine.Comparison{IndexMethod: "btree", Identity: func(identity string) (string, bool) {
