@@ -13,6 +13,7 @@ import { faFileArrowUp } from "@fortawesome/sharp-solid-svg-icons/faFileArrowUp"
 import { faFileCode } from "@fortawesome/sharp-solid-svg-icons/faFileCode";
 import { faFileExport } from "@fortawesome/sharp-solid-svg-icons/faFileExport";
 import { faFileLines } from "@fortawesome/sharp-solid-svg-icons/faFileLines";
+import { faFloppyDisk } from "@fortawesome/sharp-solid-svg-icons/faFloppyDisk";
 import { faHeartPulse } from "@fortawesome/sharp-solid-svg-icons/faHeartPulse";
 import { faLock } from "@fortawesome/sharp-solid-svg-icons/faLock";
 import { faMagnifyingGlassChart } from "@fortawesome/sharp-solid-svg-icons/faMagnifyingGlassChart";
@@ -42,6 +43,7 @@ import { type Command, useCommands } from "~/components/palette";
 import { notify } from "~/components/toast";
 import { Reasoned } from "~/components/toolbar";
 import { UpdateBadge } from "~/components/update";
+import { isFiles } from "~/files/model";
 import { Capability, McpAccess } from "~/gen/dbselect/v1/connection_pb";
 import { client, errorMessage } from "~/lib/api";
 import { can, engineMark, lacks } from "~/lib/engine";
@@ -49,9 +51,9 @@ import { own, selectedValue } from "~/lib/events";
 import { markOf } from "~/lib/mark";
 import {
   catalogQuery,
-  identity,
   invalidateCatalog,
   label,
+  place,
   refreshSession,
   rememberConnection,
   useOpened,
@@ -158,6 +160,12 @@ export function TopBar({
   });
   const openDiagram = () => void navigate(tabHref(connection.id, store.openDiagram(diagramSchema)));
   const openActivity = () => void navigate(tabHref(connection.id, store.openActivity()));
+  // Files opened without a form are saved through one, filled from them.
+  const savesFiles = isFiles(connection) && connection.savedName === "";
+  const saveFiles = () =>
+    void navigate(`/connect/new?open=${encodeURIComponent(connection.id)}`, {
+      viewTransition: true,
+    });
   const openJobs = () => void navigate(tabHref(connection.id, store.openJobs()));
   const diagrams = can(connection, Capability.ER_DIAGRAM);
   const activity = can(connection, Capability.ACTIVITY);
@@ -366,6 +374,18 @@ export function TopBar({
           },
         ]
       : []),
+    ...(savesFiles
+      ? [
+          {
+            id: "ws:save-files",
+            group: "This connection",
+            label: "Save as a connection…",
+            icon: faFloppyDisk,
+            keywords: "files keep name",
+            run: saveFiles,
+          },
+        ]
+      : []),
     {
       id: "ws:refresh",
       group: "This connection",
@@ -429,6 +449,8 @@ export function TopBar({
           const value = selectedValue(e);
           if (value === "connections") {
             void navigate("/connect", { viewTransition: true });
+          } else if (value === "save-files") {
+            saveFiles();
           } else if (value === "ai-login") {
             setAILogin(true);
           } else if (value === "diagram") {
@@ -476,9 +498,7 @@ export function TopBar({
             </span>
             <span className="connection-switch-text">
               <strong className="truncate">{label(connection)}</strong>
-              <span className="connection-switch-identity mono truncate">
-                {identity(connection)}
-              </span>
+              <span className="connection-switch-identity mono truncate">{place(connection)}</span>
             </span>
           </span>
         </wa-button>
@@ -532,6 +552,12 @@ export function TopBar({
                 Loading…
               </wa-dropdown-item>
             )}
+          </wa-dropdown-item>
+        )}
+        {savesFiles && (
+          <wa-dropdown-item value="save-files">
+            <FontAwesomeIcon slot="icon" icon={faFloppyDisk} fixedWidth />
+            Save as a connection…
           </wa-dropdown-item>
         )}
         {diagrams && (

@@ -86,7 +86,11 @@ func (s *Service) Connect(ctx context.Context, req *dbselectv1.ConnectRequest) (
 		"readOnly", info.ReadOnly,
 		"sshHost", info.SSHHost,
 	)
-	return dbselectv1.ConnectResponse_builder{Connection: connectionProto(conn)}.Build(), nil
+	resp := dbselectv1.ConnectResponse_builder{Connection: connectionProto(conn)}
+	if files, ok := db.(engine.DataFiles); ok {
+		_, resp.UnopenedFiles = files.OpenFiles()
+	}
+	return resp.Build(), nil
 }
 
 // marksOf is the color and the confirm before writes a request's connection opens with: its saved connection's, or
@@ -159,6 +163,8 @@ func connectParams(ctx context.Context, cfg config.Config, secrets secret.Store,
 			}
 		case dbselectv1.ConnectionFields_File_case:
 			params.File = f.GetFile()
+		case dbselectv1.ConnectionFields_Files_case:
+			params.Files = f.GetFiles().GetFiles()
 		default:
 			return engine.Params{}, "", errors.New("the fields name no server and no file")
 		}

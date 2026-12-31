@@ -23,6 +23,9 @@ type Traits struct {
 	RequestedAs dbselectv1.Engine
 	// File reports an engine that opens a file, with no host, user, TLS, or SSH tunnel.
 	File bool
+	// Files reports an engine that opens the customer's own data files, Params.Files, in place of a database. It is
+	// no database engine, and the docs' table leaves it out.
+	Files bool
 	// Kerberos reports an engine that signs in with Kerberos as well as a password, Params.Kerberos: over each of its
 	// protocols that takes it, on an engine with protocols (KerberosOver).
 	Kerberos bool
@@ -144,7 +147,7 @@ var capabilities = []struct {
 	{dbselectv1.Capability_CAPABILITY_SCHEMA_COMPARE, is[SchemaComparer]},
 	{dbselectv1.Capability_CAPABILITY_DUMP_RESTORE, is[DumpRestorer]},
 	{dbselectv1.Capability_CAPABILITY_LOCK_WAITS, is[LockWaitLister]},
-	{dbselectv1.Capability_CAPABILITY_DATA_COMPARE, is[DataComparer]},
+	{dbselectv1.Capability_CAPABILITY_DATA_COMPARE, is[DataSource]},
 	{dbselectv1.Capability_CAPABILITY_SCHEMA_DOCUMENT, is[SchemaDocumenter]},
 	{dbselectv1.Capability_CAPABILITY_CHANGE_IMPACT, is[ImpactAssessor]},
 	{dbselectv1.Capability_CAPABILITY_SERVER_JOBS, is[JobKeeper]},

@@ -20,6 +20,7 @@ import {
   idleScript,
   idleSync,
   notHeld,
+  progressOf,
   reduceRun,
   reduceScript,
   reduceSync,
@@ -98,6 +99,37 @@ describe("a compare as its events tell it", () => {
     expect(standing(cancelled, 1)).toBe("unread");
     const failed = reduceRun(running, { type: "closed", time: 3000, cancelled: false, error: "x" });
     expect(failed).toMatchObject({ phase: "failed", error: "x" });
+  });
+
+  it("says how far it is, by the rows its tables are thought to have", () => {
+    const told = tell(
+      begun(specs, 0),
+      {
+        case: "started",
+        value: {
+          compareId: "c",
+          tables: [
+            { sourceRows: 100, targetRows: 50 },
+            { sourceRows: -1, targetRows: -1 },
+          ],
+        },
+      },
+      { case: "progress", value: { table: 0, sourceRows: 50n, targetRows: 50n } },
+    );
+    expect(progressOf(begun(specs, 0))).toBeUndefined();
+    expect(progressOf(told)).toBe(37.5);
+    const next = tell(told, result(0, { same: 5n }));
+    expect(progressOf(next)).toBe(50);
+    expect(progressOf(tell(next, { case: "progress", value: { table: 1, done: 0.5 } }))).toBe(75);
+  });
+
+  it("holds a file's repeated keys and rows not compared as differences", () => {
+    const told = tell(
+      running,
+      result(1, { same: 6n, repeatedKeys: 1n }),
+      result(2, { notCompared: 1n }),
+    );
+    expect([1, 2].map((i) => standing(told, i))).toEqual(["differs", "differs"]);
   });
 
   it("files the tables a filter finds under where they stand", () => {

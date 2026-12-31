@@ -14,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file dbselect/v1/data_compare.proto.
  */
 export const file_dbselect_v1_data_compare: GenFile = /*@__PURE__*/
-  fileDesc("Ch5kYnNlbGVjdC92MS9kYXRhX2NvbXBhcmUucHJvdG8SC2Ric2VsZWN0LnYxIqgBCg1EYXRhVGFibGVTcGVjEg4KBnNvdXJjZRgBIAEoCRIOCgZ0YXJnZXQYAiABKAkSLAoHY29sdW1ucxgDIAMoCzIbLmRic2VsZWN0LnYxLkRhdGFDb2x1bW5QYWlyEhAKCGxlZnRfb3V0GAQgAygJEgsKA2tleRgFIAMoCRIUCgxzb3VyY2Vfd2hlcmUYBiABKAkSFAoMdGFyZ2V0X3doZXJlGAcgASgJIjAKDkRhdGFDb2x1bW5QYWlyEg4KBnNvdXJjZRgBIAEoCRIOCgZ0YXJnZXQYAiABKAki+gEKCURhdGFUYWJsZRIOCgZzb3VyY2UYASABKAkSDgoGdGFyZ2V0GAIgASgJEigKB2NvbHVtbnMYAyADKAsyFy5kYnNlbGVjdC52MS5EYXRhQ29sdW1uEgsKA2tleRgEIAMoCRIOCgZyZWFzb24YBSABKAkSEQoJbmVlZHNfa2V5GAYgASgIEhMKC3NvdXJjZV9yb3dzGAcgASgBEhMKC3RhcmdldF9yb3dzGAggASgBEhcKD3RhcmdldF90cmlnZ2VycxgJIAMoCRIWCg5ub19zeW5jX3JlYXNvbhgKIAEoCRIYChBub19pbnNlcnRfcmVhc29uGAsgASgJIngKCkRhdGFDb2x1bW4SDgoGc291cmNlGAEgASgJEg4KBnRhcmdldBgCIAEoCRITCgtzb3VyY2VfdHlwZRgDIAEoCRITCgt0YXJnZXRfdHlwZRgEIAEoCRIOCgZyZWFzb24YBSABKAkSEAoIbGVmdF9vdXQYBiABKAgiUAoSRGF0YUNvbXBhcmVTdGFydGVkEhIKCmNvbXBhcmVfaWQYASABKAkSJgoGdGFibGVzGAIgAygLMhYuZGJzZWxlY3QudjEuRGF0YVRhYmxlIk4KE0RhdGFDb21wYXJlUHJvZ3Jlc3MSDQoFdGFibGUYASABKA0SEwoLc291cmNlX3Jvd3MYAiABKAQSEwoLdGFyZ2V0X3Jvd3MYAyABKAQi2gEKD0RhdGFUYWJsZVJlc3VsdBINCgV0YWJsZRgBIAEoDRIMCgRzYW1lGAIgASgEEg8KB2luc2VydHMYAyABKAQSDwoHdXBkYXRlcxgEIAEoBBIPCgdkZWxldGVzGAUgASgEEg0KBWVycm9yGAYgASgJEigKB3JlZnVzYWwYByABKAsyFy5kYnNlbGVjdC52MS5RdWVyeUVycm9yEhEKCWtleV9lcnJvchgIIAEoCBIrCgdyb3VuZGVkGAkgAygLMhouZGJzZWxlY3QudjEuUm91bmRlZENvbHVtbiIvCg1Sb3VuZGVkQ29sdW1uEg4KBmNvbHVtbhgBIAEoCRIOCgZ2YWx1ZXMYAiABKAQiTwoPRGF0YUNvbXBhcmVEb25lEi0KCXJlYWRfdGltZRgBIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDQoFbm90ZXMYAiADKAkirAEKDkRhdGFEaWZmZXJlbmNlEgoKAmlkGAEgASgJEi0KBGtpbmQYAiABKA4yHy5kYnNlbGVjdC52MS5EYXRhRGlmZmVyZW5jZUtpbmQSJgoGc291cmNlGAMgAygLMhYuZGJzZWxlY3QudjEuRGF0YVZhbHVlEiYKBnRhcmdldBgEIAMoCzIWLmRic2VsZWN0LnYxLkRhdGFWYWx1ZRIPCgdjaGFuZ2VkGAUgAygNIjoKCURhdGFWYWx1ZRIMCgRudWxsGAEgASgIEgwKBHRleHQYAiABKAkSEQoJdHJ1bmNhdGVkGAMgASgIIlIKEkRhdGFUYWJsZVNlbGVjdGlvbhINCgV0YWJsZRgBIAEoDRItCgVraW5kcxgCIAMoCzIeLmRic2VsZWN0LnYxLkRhdGFLaW5kU2VsZWN0aW9uImoKEURhdGFLaW5kU2VsZWN0aW9uEi0KBGtpbmQYASABKA4yHy5kYnNlbGVjdC52MS5EYXRhRGlmZmVyZW5jZUtpbmQSCwoDYWxsGAIgASgIEgsKA2lkcxgDIAMoCRIMCgRyb3dzGAQgASgEIm8KC0RhdGFDYXNjYWRlEg4KBnNjaGVtYRgBIAEoCRINCgV0YWJsZRgCIAEoCRISCgpjb25zdHJhaW50GAMgASgJEhEKCW9uX2RlbGV0ZRgEIAEoCRIMCgRyb3dzGAUgASgEEgwKBG1vcmUYBiABKAgiOgoMRGF0YUNhc2NhZGVzEioKCGNhc2NhZGVzGAEgAygLMhguZGJzZWxlY3QudjEuRGF0YUNhc2NhZGUigwEKD0RhdGFTeW5jUmVmdXNhbBINCgV0YWJsZRgBIAEoCRItCgRraW5kGAIgASgOMh8uZGJzZWxlY3QudjEuRGF0YURpZmZlcmVuY2VLaW5kEgsKA2tleRgDIAMoCRIPCgdjaGFuZ2VkGAQgASgIEhQKDGNoYW5nZWRfcm93cxgFIAEoBCIvChBEYXRhU3luY1Byb2dyZXNzEg0KBXRhYmxlGAEgASgNEgwKBHJvd3MYAiABKAQiiQEKDERhdGFTeW5jRG9uZRIsCgZ0YWJsZXMYASADKAsyHC5kYnNlbGVjdC52MS5TeW5jZWREYXRhVGFibGUSMwoPbW92ZWRfc2VxdWVuY2VzGAIgAygLMhouZGJzZWxlY3QudjEuTW92ZWRTZXF1ZW5jZRIWCg5zZXF1ZW5jZV9lcnJvchgDIAEoCSJ9Cg9TeW5jZWREYXRhVGFibGUSDQoFdGFibGUYASABKA0SDwoHaW5zZXJ0cxgCIAEoBBIPCgd1cGRhdGVzGAMgASgEEg8KB2RlbGV0ZXMYBCABKAQSFwoPbmV3X2RpZmZlcmVuY2VzGAUgASgEEg8KB2FsdGVyZWQYBiABKAQiPAoNTW92ZWRTZXF1ZW5jZRINCgV0YWJsZRgBIAEoCRIOCgZjb2x1bW4YAiABKAkSDAoEbmV4dBgDIAEoCSI2CgpEYXRhU2NyaXB0EgwKBHBhdGgYASABKAkSDAoEdGV4dBgCIAEoCRIMCgRyb3dzGAMgASgEKp0BChJEYXRhRGlmZmVyZW5jZUtpbmQSJAogREFUQV9ESUZGRVJFTkNFX0tJTkRfVU5TUEVDSUZJRUQQABIfChtEQVRBX0RJRkZFUkVOQ0VfS0lORF9JTlNFUlQQARIfChtEQVRBX0RJRkZFUkVOQ0VfS0lORF9VUERBVEUQAhIfChtEQVRBX0RJRkZFUkVOQ0VfS0lORF9ERUxFVEUQA2IIZWRpdGlvbnNw6Qc", [file_dbselect_v1_result, file_google_protobuf_timestamp]);
+  fileDesc("Ch5kYnNlbGVjdC92MS9kYXRhX2NvbXBhcmUucHJvdG8SC2Ric2VsZWN0LnYxIugBCg1EYXRhVGFibGVTcGVjEg4KBnNvdXJjZRgBIAEoCRIOCgZ0YXJnZXQYAiABKAkSLAoHY29sdW1ucxgDIAMoCzIbLmRic2VsZWN0LnYxLkRhdGFDb2x1bW5QYWlyEhAKCGxlZnRfb3V0GAQgAygJEgsKA2tleRgFIAMoCRIUCgxzb3VyY2Vfd2hlcmUYBiABKAkSFAoMdGFyZ2V0X3doZXJlGAcgASgJEhIKCndob2xlX3Jvd3MYCCABKAgSKgoFcnVsZXMYCSADKAsyGy5kYnNlbGVjdC52MS5EYXRhQ29sdW1uUnVsZSJ5Cg5EYXRhQ29sdW1uUnVsZRIOCgZ0YXJnZXQYASABKAkSFgoObnVtYmVyc193aXRoaW4YAiABKAESFgoOc2Vjb25kc193aXRoaW4YAyABKAESEwoLaWdub3JlX2Nhc2UYBCABKAgSEgoKdHJpbV9zcGFjZRgFIAEoCCIwCg5EYXRhQ29sdW1uUGFpchIOCgZzb3VyY2UYASABKAkSDgoGdGFyZ2V0GAIgASgJIvoBCglEYXRhVGFibGUSDgoGc291cmNlGAEgASgJEg4KBnRhcmdldBgCIAEoCRIoCgdjb2x1bW5zGAMgAygLMhcuZGJzZWxlY3QudjEuRGF0YUNvbHVtbhILCgNrZXkYBCADKAkSDgoGcmVhc29uGAUgASgJEhEKCW5lZWRzX2tleRgGIAEoCBITCgtzb3VyY2Vfcm93cxgHIAEoARITCgt0YXJnZXRfcm93cxgIIAEoARIXCg90YXJnZXRfdHJpZ2dlcnMYCSADKAkSFgoObm9fc3luY19yZWFzb24YCiABKAkSGAoQbm9faW5zZXJ0X3JlYXNvbhgLIAEoCSJ4CgpEYXRhQ29sdW1uEg4KBnNvdXJjZRgBIAEoCRIOCgZ0YXJnZXQYAiABKAkSEwoLc291cmNlX3R5cGUYAyABKAkSEwoLdGFyZ2V0X3R5cGUYBCABKAkSDgoGcmVhc29uGAUgASgJEhAKCGxlZnRfb3V0GAYgASgIIlAKEkRhdGFDb21wYXJlU3RhcnRlZBISCgpjb21wYXJlX2lkGAEgASgJEiYKBnRhYmxlcxgCIAMoCzIWLmRic2VsZWN0LnYxLkRhdGFUYWJsZSJcChNEYXRhQ29tcGFyZVByb2dyZXNzEg0KBXRhYmxlGAEgASgNEhMKC3NvdXJjZV9yb3dzGAIgASgEEhMKC3RhcmdldF9yb3dzGAMgASgEEgwKBGRvbmUYBCABKAEinwIKD0RhdGFUYWJsZVJlc3VsdBINCgV0YWJsZRgBIAEoDRIMCgRzYW1lGAIgASgEEg8KB2luc2VydHMYAyABKAQSDwoHdXBkYXRlcxgEIAEoBBIPCgdkZWxldGVzGAUgASgEEg0KBWVycm9yGAYgASgJEigKB3JlZnVzYWwYByABKAsyFy5kYnNlbGVjdC52MS5RdWVyeUVycm9yEhEKCWtleV9lcnJvchgIIAEoCBIrCgdyb3VuZGVkGAkgAygLMhouZGJzZWxlY3QudjEuUm91bmRlZENvbHVtbhIVCg1yZXBlYXRlZF9rZXlzGAogASgEEhQKDG5vdF9jb21wYXJlZBgLIAEoBBIWCg5ub19zeW5jX3JlYXNvbhgMIAEoCSIvCg1Sb3VuZGVkQ29sdW1uEg4KBmNvbHVtbhgBIAEoCRIOCgZ2YWx1ZXMYAiABKAQiTwoPRGF0YUNvbXBhcmVEb25lEi0KCXJlYWRfdGltZRgBIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDQoFbm90ZXMYAiADKAkixgIKDkRhdGFEaWZmZXJlbmNlEgoKAmlkGAEgASgJEi0KBGtpbmQYAiABKA4yHy5kYnNlbGVjdC52MS5EYXRhRGlmZmVyZW5jZUtpbmQSJgoGc291cmNlGAMgAygLMhYuZGJzZWxlY3QudjEuRGF0YVZhbHVlEiYKBnRhcmdldBgEIAMoCzIWLmRic2VsZWN0LnYxLkRhdGFWYWx1ZRIPCgdjaGFuZ2VkGAUgAygNEhUKDXNvdXJjZV9udW1iZXIYBiABKAQSFQoNdGFyZ2V0X251bWJlchgHIAEoBBINCgV0aW1lcxgIIAEoBBInCgZyZXBlYXQYCSABKAsyFy5kYnNlbGVjdC52MS5EYXRhUmVwZWF0EjIKDG5vdF9jb21wYXJlZBgKIAEoCzIcLmRic2VsZWN0LnYxLkRhdGFOb3RDb21wYXJlZCKSAQoKRGF0YVJlcGVhdBIsCgZzb3VyY2UYASADKAsyHC5kYnNlbGVjdC52MS5EYXRhUmVwZWF0ZWRSb3cSLAoGdGFyZ2V0GAIgAygLMhwuZGJzZWxlY3QudjEuRGF0YVJlcGVhdGVkUm93EhMKC3NvdXJjZV9yb3dzGAMgASgEEhMKC3RhcmdldF9yb3dzGAQgASgEIkkKD0RhdGFSZXBlYXRlZFJvdxIOCgZudW1iZXIYASABKAQSJgoGdmFsdWVzGAIgAygLMhYuZGJzZWxlY3QudjEuRGF0YVZhbHVlImgKD0RhdGFOb3RDb21wYXJlZBIOCgZudW1iZXIYASABKAQSDgoGY29sdW1uGAIgASgJEiUKBXZhbHVlGAMgASgLMhYuZGJzZWxlY3QudjEuRGF0YVZhbHVlEg4KBnJlYXNvbhgEIAEoCSJKCglEYXRhVmFsdWUSDAoEbnVsbBgBIAEoCBIMCgR0ZXh0GAIgASgJEhEKCXRydW5jYXRlZBgDIAEoCBIOCgZhYnNlbnQYBCABKAgiUgoSRGF0YVRhYmxlU2VsZWN0aW9uEg0KBXRhYmxlGAEgASgNEi0KBWtpbmRzGAIgAygLMh4uZGJzZWxlY3QudjEuRGF0YUtpbmRTZWxlY3Rpb24iagoRRGF0YUtpbmRTZWxlY3Rpb24SLQoEa2luZBgBIAEoDjIfLmRic2VsZWN0LnYxLkRhdGFEaWZmZXJlbmNlS2luZBILCgNhbGwYAiABKAgSCwoDaWRzGAMgAygJEgwKBHJvd3MYBCABKAQibwoLRGF0YUNhc2NhZGUSDgoGc2NoZW1hGAEgASgJEg0KBXRhYmxlGAIgASgJEhIKCmNvbnN0cmFpbnQYAyABKAkSEQoJb25fZGVsZXRlGAQgASgJEgwKBHJvd3MYBSABKAQSDAoEbW9yZRgGIAEoCCI6CgxEYXRhQ2FzY2FkZXMSKgoIY2FzY2FkZXMYASADKAsyGC5kYnNlbGVjdC52MS5EYXRhQ2FzY2FkZSKDAQoPRGF0YVN5bmNSZWZ1c2FsEg0KBXRhYmxlGAEgASgJEi0KBGtpbmQYAiABKA4yHy5kYnNlbGVjdC52MS5EYXRhRGlmZmVyZW5jZUtpbmQSCwoDa2V5GAMgAygJEg8KB2NoYW5nZWQYBCABKAgSFAoMY2hhbmdlZF9yb3dzGAUgASgEIi8KEERhdGFTeW5jUHJvZ3Jlc3MSDQoFdGFibGUYASABKA0SDAoEcm93cxgCIAEoBCKJAQoMRGF0YVN5bmNEb25lEiwKBnRhYmxlcxgBIAMoCzIcLmRic2VsZWN0LnYxLlN5bmNlZERhdGFUYWJsZRIzCg9tb3ZlZF9zZXF1ZW5jZXMYAiADKAsyGi5kYnNlbGVjdC52MS5Nb3ZlZFNlcXVlbmNlEhYKDnNlcXVlbmNlX2Vycm9yGAMgASgJIn0KD1N5bmNlZERhdGFUYWJsZRINCgV0YWJsZRgBIAEoDRIPCgdpbnNlcnRzGAIgASgEEg8KB3VwZGF0ZXMYAyABKAQSDwoHZGVsZXRlcxgEIAEoBBIXCg9uZXdfZGlmZmVyZW5jZXMYBSABKAQSDwoHYWx0ZXJlZBgGIAEoBCI8Cg1Nb3ZlZFNlcXVlbmNlEg0KBXRhYmxlGAEgASgJEg4KBmNvbHVtbhgCIAEoCRIMCgRuZXh0GAMgASgJIigKCkRhdGFSZXBvcnQSDAoEcGF0aBgBIAEoCRIMCgRyb3dzGAIgASgEIjYKCkRhdGFTY3JpcHQSDAoEcGF0aBgBIAEoCRIMCgR0ZXh0GAIgASgJEgwKBHJvd3MYAyABKAQq5wEKEkRhdGFEaWZmZXJlbmNlS2luZBIkCiBEQVRBX0RJRkZFUkVOQ0VfS0lORF9VTlNQRUNJRklFRBAAEh8KG0RBVEFfRElGRkVSRU5DRV9LSU5EX0lOU0VSVBABEh8KG0RBVEFfRElGRkVSRU5DRV9LSU5EX1VQREFURRACEh8KG0RBVEFfRElGRkVSRU5DRV9LSU5EX0RFTEVURRADEiEKHURBVEFfRElGRkVSRU5DRV9LSU5EX1JFUEVBVEVEEAQSJQohREFUQV9ESUZGRVJFTkNFX0tJTkRfTk9UX0NPTVBBUkVEEAViCGVkaXRpb25zcOkH", [file_dbselect_v1_result, file_google_protobuf_timestamp]);
 
 /**
  * DataTableSpec asks for one of the source's tables compared with one of the target's.
@@ -64,6 +64,21 @@ export type DataTableSpec = Message<"dbselect.v1.DataTableSpec"> & {
    * @generated from field: string target_where = 7;
    */
   targetWhere: string;
+
+  /**
+   * whole_rows compares two files with no key: a row is the same as one alike in every column, and rows that repeat
+   * are counted.
+   *
+   * @generated from field: bool whole_rows = 8;
+   */
+  wholeRows: boolean;
+
+  /**
+   * rules say how a column of two files is compared; a column without one is compared as it is written.
+   *
+   * @generated from field: repeated dbselect.v1.DataColumnRule rules = 9;
+   */
+  rules: DataColumnRule[];
 };
 
 /**
@@ -72,6 +87,50 @@ export type DataTableSpec = Message<"dbselect.v1.DataTableSpec"> & {
  */
 export const DataTableSpecSchema: GenMessage<DataTableSpec> = /*@__PURE__*/
   messageDesc(file_dbselect_v1_data_compare, 0);
+
+/**
+ * @generated from message dbselect.v1.DataColumnRule
+ */
+export type DataColumnRule = Message<"dbselect.v1.DataColumnRule"> & {
+  /**
+   * target is the target's name for the column.
+   *
+   * @generated from field: string target = 1;
+   */
+  target: string;
+
+  /**
+   * numbers_within and seconds_within are how far apart two numbers, or two dates or times, still are the same. They
+   * are for a column of no key.
+   *
+   * @generated from field: double numbers_within = 2;
+   */
+  numbersWithin: number;
+
+  /**
+   * @generated from field: double seconds_within = 3;
+   */
+  secondsWithin: number;
+
+  /**
+   * @generated from field: bool ignore_case = 4;
+   */
+  ignoreCase: boolean;
+
+  /**
+   * trim_space passes over the white space at a value's ends.
+   *
+   * @generated from field: bool trim_space = 5;
+   */
+  trimSpace: boolean;
+};
+
+/**
+ * Describes the message dbselect.v1.DataColumnRule.
+ * Use `create(DataColumnRuleSchema)` to create a new message.
+ */
+export const DataColumnRuleSchema: GenMessage<DataColumnRule> = /*@__PURE__*/
+  messageDesc(file_dbselect_v1_data_compare, 1);
 
 /**
  * @generated from message dbselect.v1.DataColumnPair
@@ -93,7 +152,7 @@ export type DataColumnPair = Message<"dbselect.v1.DataColumnPair"> & {
  * Use `create(DataColumnPairSchema)` to create a new message.
  */
 export const DataColumnPairSchema: GenMessage<DataColumnPair> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_data_compare, 1);
+  messageDesc(file_dbselect_v1_data_compare, 2);
 
 /**
  * DataTable is a pair of tables as a compare would read it, or a table one side lacks.
@@ -176,7 +235,7 @@ export type DataTable = Message<"dbselect.v1.DataTable"> & {
  * Use `create(DataTableSchema)` to create a new message.
  */
 export const DataTableSchema: GenMessage<DataTable> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_data_compare, 2);
+  messageDesc(file_dbselect_v1_data_compare, 3);
 
 /**
  * DataColumn is a pair of columns, or a column one side lacks.
@@ -224,7 +283,7 @@ export type DataColumn = Message<"dbselect.v1.DataColumn"> & {
  * Use `create(DataColumnSchema)` to create a new message.
  */
 export const DataColumnSchema: GenMessage<DataColumn> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_data_compare, 3);
+  messageDesc(file_dbselect_v1_data_compare, 4);
 
 /**
  * @generated from message dbselect.v1.DataCompareStarted
@@ -248,7 +307,7 @@ export type DataCompareStarted = Message<"dbselect.v1.DataCompareStarted"> & {
  * Use `create(DataCompareStartedSchema)` to create a new message.
  */
 export const DataCompareStartedSchema: GenMessage<DataCompareStarted> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_data_compare, 4);
+  messageDesc(file_dbselect_v1_data_compare, 5);
 
 /**
  * @generated from message dbselect.v1.DataCompareProgress
@@ -268,6 +327,13 @@ export type DataCompareProgress = Message<"dbselect.v1.DataCompareProgress"> & {
    * @generated from field: uint64 target_rows = 3;
    */
   targetRows: bigint;
+
+  /**
+   * done is the share of the work that is done, of two files, whose rows are not counted as they are read.
+   *
+   * @generated from field: double done = 4;
+   */
+  done: number;
 };
 
 /**
@@ -275,7 +341,7 @@ export type DataCompareProgress = Message<"dbselect.v1.DataCompareProgress"> & {
  * Use `create(DataCompareProgressSchema)` to create a new message.
  */
 export const DataCompareProgressSchema: GenMessage<DataCompareProgress> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_data_compare, 5);
+  messageDesc(file_dbselect_v1_data_compare, 6);
 
 /**
  * DataTableResult is one table compared, by its place in the compare's tables.
@@ -331,6 +397,26 @@ export type DataTableResult = Message<"dbselect.v1.DataTableResult"> & {
    * @generated from field: repeated dbselect.v1.RoundedColumn rounded = 9;
    */
   rounded: RoundedColumn[];
+
+  /**
+   * repeated_keys are the keys that several rows of a side have, and not_compared a file's rows the target cannot
+   * hold. Only a compare with a file has either.
+   *
+   * @generated from field: uint64 repeated_keys = 10;
+   */
+  repeatedKeys: bigint;
+
+  /**
+   * @generated from field: uint64 not_compared = 11;
+   */
+  notCompared: bigint;
+
+  /**
+   * no_sync_reason says why what was found cannot be written; empty where it can.
+   *
+   * @generated from field: string no_sync_reason = 12;
+   */
+  noSyncReason: string;
 };
 
 /**
@@ -338,7 +424,7 @@ export type DataTableResult = Message<"dbselect.v1.DataTableResult"> & {
  * Use `create(DataTableResultSchema)` to create a new message.
  */
 export const DataTableResultSchema: GenMessage<DataTableResult> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_data_compare, 6);
+  messageDesc(file_dbselect_v1_data_compare, 7);
 
 /**
  * RoundedColumn is a target's column that keeps less of some of the source's values than they have.
@@ -362,7 +448,7 @@ export type RoundedColumn = Message<"dbselect.v1.RoundedColumn"> & {
  * Use `create(RoundedColumnSchema)` to create a new message.
  */
 export const RoundedColumnSchema: GenMessage<RoundedColumn> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_data_compare, 7);
+  messageDesc(file_dbselect_v1_data_compare, 8);
 
 /**
  * @generated from message dbselect.v1.DataCompareDone
@@ -386,7 +472,7 @@ export type DataCompareDone = Message<"dbselect.v1.DataCompareDone"> & {
  * Use `create(DataCompareDoneSchema)` to create a new message.
  */
 export const DataCompareDoneSchema: GenMessage<DataCompareDone> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_data_compare, 8);
+  messageDesc(file_dbselect_v1_data_compare, 9);
 
 /**
  * DataDifference is one row the two sides do not share.
@@ -423,6 +509,37 @@ export type DataDifference = Message<"dbselect.v1.DataDifference"> & {
    * @generated from field: repeated uint32 changed = 5;
    */
   changed: number[];
+
+  /**
+   * source_number and target_number are the row's places in the files, from 1 and zero in a database.
+   *
+   * @generated from field: uint64 source_number = 6;
+   */
+  sourceNumber: bigint;
+
+  /**
+   * @generated from field: uint64 target_number = 7;
+   */
+  targetNumber: bigint;
+
+  /**
+   * times is how many such rows there are, above one where whole rows are compared.
+   *
+   * @generated from field: uint64 times = 8;
+   */
+  times: bigint;
+
+  /**
+   * repeat is set for a repeated key, and not_compared for a row that was not compared, and then nothing else is.
+   *
+   * @generated from field: dbselect.v1.DataRepeat repeat = 9;
+   */
+  repeat?: DataRepeat | undefined;
+
+  /**
+   * @generated from field: dbselect.v1.DataNotCompared not_compared = 10;
+   */
+  notCompared?: DataNotCompared | undefined;
 };
 
 /**
@@ -430,7 +547,99 @@ export type DataDifference = Message<"dbselect.v1.DataDifference"> & {
  * Use `create(DataDifferenceSchema)` to create a new message.
  */
 export const DataDifferenceSchema: GenMessage<DataDifference> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_data_compare, 9);
+  messageDesc(file_dbselect_v1_data_compare, 10);
+
+/**
+ * DataRepeat is a key that several rows of a side have: the first of its rows on each, and how many there are.
+ *
+ * @generated from message dbselect.v1.DataRepeat
+ */
+export type DataRepeat = Message<"dbselect.v1.DataRepeat"> & {
+  /**
+   * @generated from field: repeated dbselect.v1.DataRepeatedRow source = 1;
+   */
+  source: DataRepeatedRow[];
+
+  /**
+   * @generated from field: repeated dbselect.v1.DataRepeatedRow target = 2;
+   */
+  target: DataRepeatedRow[];
+
+  /**
+   * @generated from field: uint64 source_rows = 3;
+   */
+  sourceRows: bigint;
+
+  /**
+   * @generated from field: uint64 target_rows = 4;
+   */
+  targetRows: bigint;
+};
+
+/**
+ * Describes the message dbselect.v1.DataRepeat.
+ * Use `create(DataRepeatSchema)` to create a new message.
+ */
+export const DataRepeatSchema: GenMessage<DataRepeat> = /*@__PURE__*/
+  messageDesc(file_dbselect_v1_data_compare, 11);
+
+/**
+ * @generated from message dbselect.v1.DataRepeatedRow
+ */
+export type DataRepeatedRow = Message<"dbselect.v1.DataRepeatedRow"> & {
+  /**
+   * @generated from field: uint64 number = 1;
+   */
+  number: bigint;
+
+  /**
+   * @generated from field: repeated dbselect.v1.DataValue values = 2;
+   */
+  values: DataValue[];
+};
+
+/**
+ * Describes the message dbselect.v1.DataRepeatedRow.
+ * Use `create(DataRepeatedRowSchema)` to create a new message.
+ */
+export const DataRepeatedRowSchema: GenMessage<DataRepeatedRow> = /*@__PURE__*/
+  messageDesc(file_dbselect_v1_data_compare, 12);
+
+/**
+ * DataNotCompared is a file's row the target cannot hold.
+ *
+ * @generated from message dbselect.v1.DataNotCompared
+ */
+export type DataNotCompared = Message<"dbselect.v1.DataNotCompared"> & {
+  /**
+   * @generated from field: uint64 number = 1;
+   */
+  number: bigint;
+
+  /**
+   * column is the target's, and value the file's it has no form for; unset where the whole row is at fault.
+   *
+   * @generated from field: string column = 2;
+   */
+  column: string;
+
+  /**
+   * @generated from field: dbselect.v1.DataValue value = 3;
+   */
+  value?: DataValue | undefined;
+
+  /**
+   * @generated from field: string reason = 4;
+   */
+  reason: string;
+};
+
+/**
+ * Describes the message dbselect.v1.DataNotCompared.
+ * Use `create(DataNotComparedSchema)` to create a new message.
+ */
+export const DataNotComparedSchema: GenMessage<DataNotCompared> = /*@__PURE__*/
+  messageDesc(file_dbselect_v1_data_compare, 13);
 
 /**
  * @generated from message dbselect.v1.DataValue
@@ -452,6 +661,13 @@ export type DataValue = Message<"dbselect.v1.DataValue"> & {
    * @generated from field: bool truncated = 3;
    */
   truncated: boolean;
+
+  /**
+   * absent is a field a file's row does not have.
+   *
+   * @generated from field: bool absent = 4;
+   */
+  absent: boolean;
 };
 
 /**
@@ -459,7 +675,7 @@ export type DataValue = Message<"dbselect.v1.DataValue"> & {
  * Use `create(DataValueSchema)` to create a new message.
  */
 export const DataValueSchema: GenMessage<DataValue> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_data_compare, 10);
+  messageDesc(file_dbselect_v1_data_compare, 14);
 
 /**
  * DataTableSelection is what a sync writes of one table.
@@ -483,7 +699,7 @@ export type DataTableSelection = Message<"dbselect.v1.DataTableSelection"> & {
  * Use `create(DataTableSelectionSchema)` to create a new message.
  */
 export const DataTableSelectionSchema: GenMessage<DataTableSelection> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_data_compare, 11);
+  messageDesc(file_dbselect_v1_data_compare, 15);
 
 /**
  * DataKindSelection is every difference of a kind but those of ids, or those alone.
@@ -519,7 +735,7 @@ export type DataKindSelection = Message<"dbselect.v1.DataKindSelection"> & {
  * Use `create(DataKindSelectionSchema)` to create a new message.
  */
 export const DataKindSelectionSchema: GenMessage<DataKindSelection> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_data_compare, 12);
+  messageDesc(file_dbselect_v1_data_compare, 16);
 
 /**
  * DataCascade is rows a sync's deletes reach through a foreign key that none of its differences names.
@@ -567,7 +783,7 @@ export type DataCascade = Message<"dbselect.v1.DataCascade"> & {
  * Use `create(DataCascadeSchema)` to create a new message.
  */
 export const DataCascadeSchema: GenMessage<DataCascade> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_data_compare, 13);
+  messageDesc(file_dbselect_v1_data_compare, 17);
 
 /**
  * DataCascades is the detail of a sync refused until its request agrees to them.
@@ -586,7 +802,7 @@ export type DataCascades = Message<"dbselect.v1.DataCascades"> & {
  * Use `create(DataCascadesSchema)` to create a new message.
  */
 export const DataCascadesSchema: GenMessage<DataCascades> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_data_compare, 14);
+  messageDesc(file_dbselect_v1_data_compare, 18);
 
 /**
  * DataSyncRefusal is the detail of a sync refused for a table's rows.
@@ -629,7 +845,7 @@ export type DataSyncRefusal = Message<"dbselect.v1.DataSyncRefusal"> & {
  * Use `create(DataSyncRefusalSchema)` to create a new message.
  */
 export const DataSyncRefusalSchema: GenMessage<DataSyncRefusal> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_data_compare, 15);
+  messageDesc(file_dbselect_v1_data_compare, 19);
 
 /**
  * @generated from message dbselect.v1.DataSyncProgress
@@ -651,7 +867,7 @@ export type DataSyncProgress = Message<"dbselect.v1.DataSyncProgress"> & {
  * Use `create(DataSyncProgressSchema)` to create a new message.
  */
 export const DataSyncProgressSchema: GenMessage<DataSyncProgress> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_data_compare, 16);
+  messageDesc(file_dbselect_v1_data_compare, 20);
 
 /**
  * @generated from message dbselect.v1.DataSyncDone
@@ -680,7 +896,7 @@ export type DataSyncDone = Message<"dbselect.v1.DataSyncDone"> & {
  * Use `create(DataSyncDoneSchema)` to create a new message.
  */
 export const DataSyncDoneSchema: GenMessage<DataSyncDone> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_data_compare, 17);
+  messageDesc(file_dbselect_v1_data_compare, 21);
 
 /**
  * @generated from message dbselect.v1.SyncedDataTable
@@ -726,7 +942,7 @@ export type SyncedDataTable = Message<"dbselect.v1.SyncedDataTable"> & {
  * Use `create(SyncedDataTableSchema)` to create a new message.
  */
 export const SyncedDataTableSchema: GenMessage<SyncedDataTable> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_data_compare, 18);
+  messageDesc(file_dbselect_v1_data_compare, 22);
 
 /**
  * MovedSequence is a sequence moved past the numbers a sync inserted.
@@ -755,7 +971,33 @@ export type MovedSequence = Message<"dbselect.v1.MovedSequence"> & {
  * Use `create(MovedSequenceSchema)` to create a new message.
  */
 export const MovedSequenceSchema: GenMessage<MovedSequence> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_data_compare, 19);
+  messageDesc(file_dbselect_v1_data_compare, 23);
+
+/**
+ * DataReport is every difference of one pair written to a CSV file.
+ *
+ * @generated from message dbselect.v1.DataReport
+ */
+export type DataReport = Message<"dbselect.v1.DataReport"> & {
+  /**
+   * @generated from field: string path = 1;
+   */
+  path: string;
+
+  /**
+   * rows is how many differences there were, a repeated key being one.
+   *
+   * @generated from field: uint64 rows = 2;
+   */
+  rows: bigint;
+};
+
+/**
+ * Describes the message dbselect.v1.DataReport.
+ * Use `create(DataReportSchema)` to create a new message.
+ */
+export const DataReportSchema: GenMessage<DataReport> = /*@__PURE__*/
+  messageDesc(file_dbselect_v1_data_compare, 24);
 
 /**
  * DataScript is a sync written as SQL.
@@ -786,7 +1028,7 @@ export type DataScript = Message<"dbselect.v1.DataScript"> & {
  * Use `create(DataScriptSchema)` to create a new message.
  */
 export const DataScriptSchema: GenMessage<DataScript> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_data_compare, 20);
+  messageDesc(file_dbselect_v1_data_compare, 25);
 
 /**
  * DataDifferenceKind is what a sync does to the target's row.
@@ -813,6 +1055,19 @@ export enum DataDifferenceKind {
    * @generated from enum value: DATA_DIFFERENCE_KIND_DELETE = 3;
    */
   DELETE = 3,
+
+  /**
+   * DATA_DIFFERENCE_KIND_REPEATED is a key that several rows of a side have, and DATA_DIFFERENCE_KIND_NOT_COMPARED a
+   * file's row the target cannot hold. A sync writes neither.
+   *
+   * @generated from enum value: DATA_DIFFERENCE_KIND_REPEATED = 4;
+   */
+  REPEATED = 4,
+
+  /**
+   * @generated from enum value: DATA_DIFFERENCE_KIND_NOT_COMPARED = 5;
+   */
+  NOT_COMPARED = 5,
 }
 
 /**

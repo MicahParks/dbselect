@@ -9,6 +9,7 @@ package sshtunnel
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -120,6 +121,28 @@ func (c *login) alive() bool {
 	}
 }
 
+// dropped reports whether the login's transport ended under a dial that failed with err, and closes the login if so.
+// The dial can fail before what waits on the transport has closed it.
+func (c *login) dropped(ctx context.Context, err error) bool {
+	var refused *ssh.OpenChannelError
+	switch {
+	case !c.alive():
+		return true
+	case ctx.Err() != nil || errors.As(err, &refused):
+		return false
+	}
+	if !c.answers() {
+		c.Close()
+		return true
+	}
+	return false
+}
+
+func (c *login) answers() bool {
+	_, _, err := c.ssh.SendRequest("keepalive@openssh.com", true, nil)
+	return err == nil
+}
+
 // keepalive sends a global request on an interval until the login is closed.
 // A failed request means the transport is gone, so the login is closed to
 // make pending and future database connections fail promptly rather than
@@ -132,7 +155,7 @@ func (c *login) keepalive(interval time.Duration) {
 		case <-c.done:
 			return
 		case <-ticker.C:
-			if _, _, err := c.ssh.SendRequest("keepalive@openssh.com", true, nil); err != nil {
+			if !c.answers() {
 				c.Close()
 				return
 			}

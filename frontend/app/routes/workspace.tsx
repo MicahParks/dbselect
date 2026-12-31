@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef } from "react";
 import { Outlet, redirect, type ShouldRevalidateFunctionArgs, useParams } from "react-router";
 
 import { notify } from "~/components/toast";
+import { isFiles } from "~/files/model";
 import type { ListSavedQueriesResponse } from "~/gen/dbselect/v1/saved_query_service_pb";
 import { queryClient } from "~/lib/api";
 import { chartsQuery } from "~/lib/charts";
@@ -69,8 +70,15 @@ export function shouldRevalidate({
 
 export default function Workspace({ loaderData }: Route.ComponentProps) {
   const { connection, traits, charts, dashboards, saved } = loaderData;
+  const kept = useRef<{ id: string; store: WorkspaceStore } | null>(null);
   const store = useMemo(() => {
-    const s = new WorkspaceStore(identity(connection));
+    // Data files are added and closed while their connection is open, and its tabs stay.
+    const before = isFiles(connection) ? kept.current : null;
+    const s =
+      before?.id === connection.id
+        ? before.store.renamed(identity(connection))
+        : new WorkspaceStore(identity(connection));
+    kept.current = { id: connection.id, store: s };
     for (const [from, to] of movedIds()) {
       const kinds = [
         ["query", saved],

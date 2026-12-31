@@ -1,7 +1,7 @@
 import type { DataGridColumn } from "@awesome.me/webawesome-pro/dist/components/data-grid/data-grid.js";
 import { html } from "lit";
 
-import { TypeCategory, type ResultColumn, type Row } from "~/gen/dbselect/v1/result_pb";
+import { RowProblem, TypeCategory, type ResultColumn, type Row } from "~/gen/dbselect/v1/result_pb";
 
 /**
  * GridRow is a result row shaped for wa-data-grid: one field per column plus its index in the result. A stored
@@ -22,6 +22,10 @@ export function field(col: number): string {
 export function toGridRows(rows: Row[], offset = 0): GridRow[] {
   return rows.map((row, i) => {
     const out: GridRow = { __i: offset + i };
+    if (row.number !== 0n) {
+      out.__n = Number(row.number);
+      out.__problem = row.problem;
+    }
     row.cells.forEach((cell, j) => {
       if (!cell.absent) {
         out[field(j)] = cell.isNull ? null : cell.text;
@@ -111,6 +115,14 @@ function filterTypeFor(category: TypeCategory): DataGridColumn["filterType"] {
   }
 }
 
+/** FileCells is how a data file's rows are drawn: as the file has them, each led by its number in it. */
+interface FileCells {
+  /** search is the text searched for, marked where a cell holds it. */
+  search: () => string;
+  /** digits is how many its last row's number has. */
+  digits: number;
+}
+
 export interface ColumnOptions {
   sortable: boolean;
   filterable: boolean;
@@ -118,13 +130,15 @@ export interface ColumnOptions {
   pending?: boolean;
   /** enumLabels supplies set-filter options per column name for enum columns in server mode. */
   enumLabels?: Map<string, string[]>;
+  file?: FileCells;
 }
 
 export function gridColumns(
   columns: Pick<ResultColumn, "name" | "category">[],
   opts: ColumnOptions,
 ): DataGridColumn[] {
-  return columns.map((col, i) => {
+  const { file } = opts;
+  const defs = columns.map((col, i) => {
     // The header must keep its label beside the sort, filter, and menu controls, whatever the cells need.
     const header = col.name.length * 8 + (opts.filterable ? 140 : 90);
     const def: DataGridColumn = {
@@ -141,7 +155,10 @@ export function gridColumns(
       sortFn: col.category === TypeCategory.NUMBER ? "basic" : "text",
       sortUndefined: "last",
     };
-    if (opts.pending) {
+    if (file) {
+      def.formatter = writtenFormatter(file);
+      def.cellClass = (value) => (value === undefined ? "pg-no-field" : "");
+    } else if (opts.pending) {
       def.formatter = pendingFormatter(absentFormatter(formatterFor(col.category)), i);
       def.cellClass = (_value, row) => (cellEdited(row as GridRow, i) ? "pg-edited" : "");
     }
@@ -157,6 +174,63 @@ export function gridColumns(
     }
     return def;
   });
+  return file ? [{ ...numberColumn, width: numberWidth(file.digits) }, ...defs] : defs;
+}
+
+/** numberWidth holds a number of so many digits, a comma between each three, beside the mark of a malformed row. */
+function numberWidth(digits: number): number {
+  return Math.max(88, 42 + 8 * (digits + Math.floor((digits - 1) / 3)));
+}
+
+const problemText: Partial<Record<RowProblem, string>> = {
+  [RowProblem.LONG]: "too many fields",
+  [RowProblem.SHORT]: "too few fields",
+  [RowProblem.UNREADABLE]: "bytes the encoding cannot read",
+};
+
+/** numberColumn is a row's number in its file, which a filter and a sort leave as it is, and whether it is malformed. */
+const numberColumn: DataGridColumn = {
+  id: "number",
+  field: "__n",
+  label: "#",
+  minWidth: 56,
+  align: "end",
+  sortable: false,
+  filterable: false,
+  hideable: false,
+  movable: false,
+  pinnable: false,
+  pinned: "left",
+  cellClass: "pg-row-number",
+  formatter: (value, row) => {
+    const problem = problemText[Number(row.__problem) as RowProblem];
+    const number = grouping.format(Number(value));
+    return problem
+      ? html`<span role="img" aria-label=${`Row ${number}: ${problem}`} title=${problem}
+          ><span class="pg-warn" aria-hidden="true">▲</span> ${number}</span
+        >`
+      : number;
+  },
+};
+
+/** writtenFormatter draws a value as its file has it, the text searched for marked in it. */
+function writtenFormatter(file: FileCells): Formatter {
+  return (value) => {
+    if (value === undefined) {
+      return noFieldCell;
+    }
+    if (value === null) {
+      return nullCell;
+    }
+    const text = String(value);
+    const needle = file.search().toLowerCase();
+    const at = needle === "" ? -1 : text.toLowerCase().indexOf(needle);
+    if (at < 0) {
+      return text;
+    }
+    const end = at + needle.length;
+    return html`${text.slice(0, at)}<mark>${text.slice(at, end)}</mark>${text.slice(end)}`;
+  };
 }
 
 type Formatter = NonNullable<DataGridColumn["formatter"]>;
@@ -184,7 +258,11 @@ function absentFormatter(base: Formatter): Formatter {
 /** rowClass names a row's pending state for cellSheet. */
 export function rowClass(row: GridRow): string {
   const state = rowState(row);
-  return state === "deleted" || state === "inserted" ? `pg-row-${state}` : "";
+  return state === "deleted" || state === "inserted"
+    ? `pg-row-${state}`
+    : row.__found
+      ? "pg-row-found"
+      : "";
 }
 
 function formatterFor(category: TypeCategory): Formatter {
@@ -212,6 +290,7 @@ function formatterFor(category: TypeCategory): Formatter {
 const nullCell = html`<span class="pg-null">NULL</span>`;
 const defaultCell = html`<span class="pg-null">default</span>`;
 const absentCell = html`<span class="pg-null">absent</span>`;
+const noFieldCell = html`<span class="pg-null">no field</span>`;
 
 const grouping = new Intl.NumberFormat();
 
@@ -240,6 +319,11 @@ export const cellSheet = `
 .pg-false { color: var(--wa-color-text-quiet); }
 .pg-json { color: var(--wa-color-text-normal); }
 .pg-number { font-variant-numeric: tabular-nums; }
+.pg-row-number { color: var(--wa-color-text-quiet); font-family: var(--wa-font-family-code); font-variant-numeric: tabular-nums; }
+.pg-warn { color: var(--wa-color-warning-on-quiet); }
+.pg-no-field { background-image: repeating-linear-gradient(135deg, var(--db-color-rule) 0 1px, transparent 1px 7px); }
+.pg-row-found { background-color: var(--db-color-highlight); }
+mark { background-color: var(--db-color-highlight-mark); color: var(--wa-color-black, black); }
 ins { text-decoration: none; }
 @keyframes pg-staged { from { background-color: var(--db-pending-stamp); color: var(--db-pending-on-stamp); } }
 .pg-edited { background-color: var(--db-pending-edited); box-shadow: inset var(--wa-border-width-m) 0 0 var(--db-pending-edited-mark); animation: pg-staged calc(var(--wa-transition-slow) * 3) var(--wa-transition-easing); }

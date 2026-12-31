@@ -1,4 +1,5 @@
 import type { DataDifference, DataTable, DataValue } from "~/gen/dbselect/v1/data_compare_pb";
+import { formatCount } from "~/lib/text";
 import { comparedColumns } from "./data-plan";
 import type { Kind } from "./data-selection";
 
@@ -18,7 +19,7 @@ export function keyPlaces(table: DataTable): number[] {
 
 /** valueText is a value as one line of text names it. */
 export function valueText(value: DataValue | undefined): string {
-  return !value || value.null ? "NULL" : value.text;
+  return value?.absent ? "no field" : !value || value.null ? "NULL" : value.text;
 }
 
 /** LONG is past how many characters a value is read in a box of its own that scrolls. */
@@ -30,8 +31,20 @@ export function isLong(d: DataDifference, kind: Kind, place: number): boolean {
   return sides.some((values) => (values[place]?.text.length ?? 0) > LONG);
 }
 
-/** keyText names a row as a refusal does: "id = 7", and "id = 7, region = eu" where the key has two columns. */
+/** rowNumber is a row's place in its file, or in both where they differ; empty where neither side is a file. */
+export function rowNumber(d: DataDifference): string {
+  const places = [d.targetNumber, d.sourceNumber].filter((n) => n > 0n).map(formatCount);
+  return places[0] === places[1] ? (places[0] ?? "") : places.join(" → ");
+}
+
+/**
+ * keyText names a row as a refusal does: "id = 7", and "id = 7, region = eu" where the key has two columns. A row
+ * of whole rows compared is named by its place.
+ */
 export function keyText(table: DataTable, d: DataDifference, kind: Kind): string {
+  if (table.key.length === 0) {
+    return `row ${rowNumber(d)}`;
+  }
   const columns = comparedColumns(table);
   const values = valuesOf(d, kind);
   return keyPlaces(table)

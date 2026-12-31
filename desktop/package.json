@@ -61,6 +61,10 @@
       "executableName": "dbselect-desktop",
       "syncDesktopName": true,
       "category": "Development",
+      "mimeTypes": [
+        "text/csv",
+        "text/tab-separated-values"
+      ],
       "synopsis": "A database client",
       "description": "dbSelect, a database client for PostgreSQL, MySQL, MariaDB, SQLite, SQL Server, Oracle, and more, with an MCP server for AI clients.",
       "maintainer": "Hypoxia, LLC <support@hypoxia.dev>",
@@ -125,7 +129,8 @@
       "oneClick": true,
       "perMachine": false,
       "buildUniversalInstaller": false,
-      "differentialPackage": false
+      "differentialPackage": false,
+      "include": "windows/open-with.nsh"
     },
     "mac": {
       "target": [
@@ -145,6 +150,20 @@
         }
       ],
       "category": "public.app-category.developer-tools",
+      "fileAssociations": [
+        {
+          "ext": "csv",
+          "name": "CSV file",
+          "role": "Viewer",
+          "rank": "Alternate"
+        },
+        {
+          "ext": "tsv",
+          "name": "TSV file",
+          "role": "Viewer",
+          "rank": "Alternate"
+        }
+      ],
       "hardenedRuntime": true,
       "extraResources": [
         {

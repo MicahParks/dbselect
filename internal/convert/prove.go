@@ -152,7 +152,7 @@ func (o *Outcome) Prove(ctx context.Context, progress func(table int, source, ta
 	told := func(i int) func(source, target uint64) {
 		return func(source, target uint64) { progress(places[i], source, target) }
 	}
-	out.Compare, err = plan.Compare(ctx, func(i int, source, target uint64) { told(i)(source, target) }, func(i int, r *datacompare.TableResult) error {
+	out.Compare, err = plan.Compare(ctx, func(i int, p datacompare.Progress) { told(i)(p.Source, p.Target) }, func(i int, r *datacompare.TableResult) error {
 		proven := &Proven{Table: p.Tables[places[i]], Result: r, Err: r.Err}
 		out.Tables[places[i]] = proven
 		var key *datacompare.KeyError

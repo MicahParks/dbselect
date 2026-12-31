@@ -133,6 +133,7 @@ type TableCell struct {
 // Table is the capability table of the engines traits describe, in the Engine enum's order.
 func Table(traits []Traits) CapabilityTable {
 	traits = slices.SortedFunc(slices.Values(traits), func(a, b Traits) int { return cmp.Compare(a.Engine, b.Engine) })
+	traits = slices.DeleteFunc(traits, func(t Traits) bool { return t.Files })
 	table := CapabilityTable{Support: make(map[string]map[string]TableCell, len(traits))}
 	for _, f := range Features {
 		table.Features = append(table.Features, TableFeature{ID: f.ID, Group: f.Group, Label: f.Label, Core: f.Core})

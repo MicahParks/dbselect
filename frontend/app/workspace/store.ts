@@ -223,11 +223,21 @@ export class WorkspaceStore {
   private state: Persisted;
   private listeners = listenerSet();
   private saveTimer: number | undefined;
-  private readonly key: string;
+  private key: string;
 
   constructor(identity: string) {
-    this.key = `dbselect.workspace.${identity}`;
+    this.key = keyOf(identity);
     this.state = load(this.key);
+  }
+
+  /** renamed is the same store kept under another identity: a connection's files change while it is open. */
+  renamed(identity: string): this {
+    if (this.key !== keyOf(identity)) {
+      this.key = keyOf(identity);
+      window.clearTimeout(this.saveTimer);
+      persist(this.key, JSON.stringify(this.state));
+    }
+    return this;
   }
 
   snapshot = (): Tab[] => this.state.tabs;
@@ -593,6 +603,10 @@ export class WorkspaceStore {
     window.clearTimeout(this.saveTimer);
     this.saveTimer = window.setTimeout(() => persist(this.key, JSON.stringify(this.state)), 250);
   }
+}
+
+function keyOf(identity: string): string {
+  return `dbselect.workspace.${identity}`;
 }
 
 function load(key: string): Persisted {

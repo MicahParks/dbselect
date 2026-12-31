@@ -278,3 +278,16 @@ export async function runQuery(page: Page, sql: string) {
   await page.keyboard.insertText(sql);
   await page.keyboard.press("ControlOrMeta+Shift+Enter");
 }
+
+/** openFiles opens CSV files by their paths, from the connect screen or an open connection. */
+export async function openFiles(page: Page, paths: string[]) {
+  const dialog = openDialog(page, "Open CSV files");
+  const field = dialog.getByRole("textbox", { name: "Paths" });
+  // The key is heard once the screen has started, which nothing on it shows.
+  await expect(async () => {
+    await page.keyboard.press("ControlOrMeta+o");
+    await expect(field).toBeVisible({ timeout: 1_000 });
+  }).toPass();
+  await field.fill(paths.join("\n"));
+  await dialog.getByRole("button", { name: "Open", exact: true }).click();
+}

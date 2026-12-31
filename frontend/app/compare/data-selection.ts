@@ -14,13 +14,20 @@ export type Kind = "insert" | "update" | "delete";
 
 export const KINDS: readonly Kind[] = ["insert", "update", "delete"];
 
-const kinds: Record<Kind, DataDifferenceKind> = {
+/** Listed is what rows are listed of: a kind, or what a compare with a file sets aside, which no sync writes. */
+export type Listed = Kind | "repeated" | "skipped";
+
+export const LISTED: readonly Listed[] = [...KINDS, "repeated", "skipped"];
+
+const kinds: Record<Listed, DataDifferenceKind> = {
   insert: DataDifferenceKind.INSERT,
   update: DataDifferenceKind.UPDATE,
   delete: DataDifferenceKind.DELETE,
+  repeated: DataDifferenceKind.REPEATED,
+  skipped: DataDifferenceKind.NOT_COMPARED,
 };
 
-export function kindOf(kind: Kind): DataDifferenceKind {
+export function kindOf(kind: Listed): DataDifferenceKind {
   return kinds[kind];
 }
 
@@ -29,13 +36,19 @@ export function kindNamed(kind: DataDifferenceKind): Kind {
   return KINDS.find((k) => kinds[k] === kind) ?? "update";
 }
 
-/** countOfKind is how many rows of a table a sync would write of one kind: exact, and often more than are listed. */
-export function countOfKind(result: DataTableResult | undefined, kind: Kind): number {
+/** countOfKind is how many of a table's rows are of one kind: exact, and often more than are listed. */
+export function countOfKind(result: DataTableResult | undefined, kind: Listed): number {
   if (!result) {
     return 0;
   }
   return Number(
-    kind === "insert" ? result.inserts : kind === "update" ? result.updates : result.deletes,
+    {
+      insert: result.inserts,
+      update: result.updates,
+      delete: result.deletes,
+      repeated: result.repeatedKeys,
+      skipped: result.notCompared,
+    }[kind],
   );
 }
 
@@ -67,11 +80,19 @@ export function pickOf(selection: Selection, table: number): TablePick {
  * unsyncable says why a kind of a table's rows cannot be written to the target, or "" where it can: nothing can
  * be checked of it then.
  */
-export function unsyncable(table: DataTable | undefined, kind: Kind): string {
+export function unsyncable(
+  table: DataTable | undefined,
+  kind: Kind,
+  result?: DataTableResult,
+): string {
   if (!table) {
     return "";
   }
-  return table.noSyncReason || (kind === "insert" ? table.noInsertReason : "");
+  return (
+    table.noSyncReason ||
+    (result?.noSyncReason ?? "") ||
+    (kind === "insert" ? table.noInsertReason : "")
+  );
 }
 
 /** checkedOf is how many rows of a kind are checked. */
@@ -93,7 +114,7 @@ function tickedOf(checked: number, count: number): Ticked {
 function counts(table: DataTable | undefined, result: DataTableResult | undefined) {
   return KINDS.map((kind) => ({
     kind,
-    count: unsyncable(table, kind) === "" ? countOfKind(result, kind) : 0,
+    count: unsyncable(table, kind, result) === "" ? countOfKind(result, kind) : 0,
   }));
 }
 

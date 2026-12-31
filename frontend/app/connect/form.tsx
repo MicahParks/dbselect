@@ -5,6 +5,7 @@ import "@awesome.me/webawesome-pro/dist/components/radio-group/radio-group.js";
 import "@awesome.me/webawesome-pro/dist/components/radio/radio.js";
 import type WaRadioGroup from "@awesome.me/webawesome-pro/dist/components/radio-group/radio-group.js";
 import { faArrowLeft } from "@fortawesome/sharp-solid-svg-icons/faArrowLeft";
+import { faFileCsv } from "@fortawesome/sharp-solid-svg-icons/faFileCsv";
 import { faTriangleExclamation } from "@fortawesome/sharp-solid-svg-icons/faTriangleExclamation";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useMutation } from "@tanstack/react-query";
@@ -16,6 +17,7 @@ import { Busy } from "~/components/feedback";
 import { Screen } from "~/components/screen";
 import { TabPanel, Tabs } from "~/components/tabs";
 import { notify } from "~/components/toast";
+import { openFiles } from "~/files/open";
 import { McpAccess, PasswordStore, type EngineTraits } from "~/gen/dbselect/v1/connection_pb";
 import { client, configClient } from "~/lib/api";
 import { engineMark, engineText } from "~/lib/engine";
@@ -37,7 +39,7 @@ import {
   type Draft,
 } from "./draft";
 import { connectOf, savedOf } from "./entry";
-import { BesideApp, FileField, FilePlace, ServerFields, UrlField } from "./fields";
+import { BesideApp, FileField, FilePlace, FilesField, ServerFields, UrlField } from "./fields";
 import { MoreOptions } from "./more-options";
 
 /** What the form's three buttons do: save and open, save, or open without saving. */
@@ -168,6 +170,16 @@ export function ConnectionForm({
             </p>
           )}
         </div>
+        {editing === undefined && (
+          <div className="page-head-actions">
+            <wa-button appearance="outlined" onClick={openFiles}>
+              <span slot="start">
+                <FontAwesomeIcon icon={faFileCsv} />
+              </span>
+              Open CSV files
+            </wa-button>
+          </div>
+        )}
       </div>
 
       {secretError !== "" && (
@@ -225,7 +237,9 @@ export function ConnectionForm({
             <span slot="hint">What the connection is saved as. Connect once needs none.</span>
           </wa-input>
 
-          {traits?.file && <FilePlace draft={draft} set={set} keyring={keyring.available} />}
+          {traits?.file && !traits.files && (
+            <FilePlace draft={draft} set={set} keyring={keyring.available} />
+          )}
 
           {showUrl && (
             <Tabs
@@ -248,6 +262,8 @@ export function ConnectionForm({
                 <ServerFields draft={draft} set={set} traits={traits} password={!byCommand} />
               )}
             </TabPanel>
+          ) : traits?.files ? (
+            <FilesField draft={draft} set={set} />
           ) : (
             <FileField draft={draft} set={set} />
           )}
@@ -256,7 +272,7 @@ export function ConnectionForm({
               <UrlField draft={draft} set={set} password={!byCommand} />
             </TabPanel>
           )}
-          {traits?.file && draft.ssh && <BesideApp />}
+          {traits?.file && !traits.files && draft.ssh && <BesideApp />}
         </section>
 
         <section className="form-section">

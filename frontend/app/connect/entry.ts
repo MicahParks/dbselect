@@ -10,6 +10,7 @@ import {
   type SavedConnectionSchema,
 } from "~/gen/dbselect/v1/connection_pb";
 import type { ConnectRequestSchema } from "~/gen/dbselect/v1/dbselect_service_pb";
+import type { DataFile } from "~/gen/dbselect/v1/files_pb";
 import { joinCommand, splitCommand } from "./command";
 import {
   certifies,
@@ -76,6 +77,9 @@ export function draftOf(saved: SavedConnection, engines: EngineTraits[]): Draft 
   if (target?.case === "file") {
     return { ...draft, file: target.value };
   }
+  if (target?.case === "files") {
+    return withFiles(draft, target.value.files);
+  }
   if (target?.case === "server") {
     const server = target.value;
     const kerberos = server.kerberos;
@@ -120,10 +124,27 @@ export function draftOf(saved: SavedConnection, engines: EngineTraits[]): Draft 
   return draft;
 }
 
+/** withFiles is the draft of a connection to data files, each read as it is given. */
+export function withFiles(draft: Draft, files: DataFile[]): Draft {
+  return {
+    ...draft,
+    files: files.map((f) => f.path).join("\n"),
+    layouts: Object.fromEntries(files.flatMap((f) => (f.csv ? [[f.path, f.csv]] : []))),
+  };
+}
+
 function fieldsOf(
   draft: Draft,
   traits: EngineTraits | undefined,
 ): MessageInitShape<typeof ConnectionFieldsSchema> {
+  if (traits?.files) {
+    const files = draft.files
+      .split("\n")
+      .map((line) => line.trim())
+      .filter((path) => path !== "")
+      .map((path) => ({ path, csv: draft.layouts[path] }));
+    return { engine: draft.engine, target: { case: "files", value: { files } } };
+  }
   if (traits?.file) {
     return { engine: draft.engine, target: { case: "file", value: draft.file } };
   }

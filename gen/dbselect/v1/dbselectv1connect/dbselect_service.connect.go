@@ -128,6 +128,9 @@ const (
 	// DbSelectServiceWriteDataSyncProcedure is the procedure name of the DbSelectService's
 	// WriteDataSync RPC.
 	DbSelectServiceWriteDataSyncProcedure = "/dbselect.v1.DbSelectService/WriteDataSync"
+	// DbSelectServiceWriteDataReportProcedure is the procedure name of the DbSelectService's
+	// WriteDataReport RPC.
+	DbSelectServiceWriteDataReportProcedure = "/dbselect.v1.DbSelectService/WriteDataReport"
 	// DbSelectServiceDeleteDataCompareProcedure is the procedure name of the DbSelectService's
 	// DeleteDataCompare RPC.
 	DbSelectServiceDeleteDataCompareProcedure = "/dbselect.v1.DbSelectService/DeleteDataCompare"
@@ -221,6 +224,21 @@ const (
 	// DbSelectServiceListTnsAliasesProcedure is the procedure name of the DbSelectService's
 	// ListTnsAliases RPC.
 	DbSelectServiceListTnsAliasesProcedure = "/dbselect.v1.DbSelectService/ListTnsAliases"
+	// DbSelectServiceSetOpenFilesProcedure is the procedure name of the DbSelectService's SetOpenFiles
+	// RPC.
+	DbSelectServiceSetOpenFilesProcedure = "/dbselect.v1.DbSelectService/SetOpenFiles"
+	// DbSelectServiceGetOpenFileProcedure is the procedure name of the DbSelectService's GetOpenFile
+	// RPC.
+	DbSelectServiceGetOpenFileProcedure = "/dbselect.v1.DbSelectService/GetOpenFile"
+	// DbSelectServiceListFileProblemsProcedure is the procedure name of the DbSelectService's
+	// ListFileProblems RPC.
+	DbSelectServiceListFileProblemsProcedure = "/dbselect.v1.DbSelectService/ListFileProblems"
+	// DbSelectServiceSummarizeFileColumnProcedure is the procedure name of the DbSelectService's
+	// SummarizeFileColumn RPC.
+	DbSelectServiceSummarizeFileColumnProcedure = "/dbselect.v1.DbSelectService/SummarizeFileColumn"
+	// DbSelectServicePreviewFileProcedure is the procedure name of the DbSelectService's PreviewFile
+	// RPC.
+	DbSelectServicePreviewFileProcedure = "/dbselect.v1.DbSelectService/PreviewFile"
 )
 
 var (
@@ -499,6 +517,13 @@ var (
 			Procedure:  DbSelectServiceWriteDataSyncProcedure,
 		}
 	})
+	dbSelectServiceWriteDataReportSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeServer,
+			Schema:     v1.File_dbselect_v1_dbselect_service_proto.Services().ByName("DbSelectService").Methods().ByName("WriteDataReport"),
+			Procedure:  DbSelectServiceWriteDataReportProcedure,
+		}
+	})
 	dbSelectServiceDeleteDataCompareSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -716,6 +741,41 @@ var (
 			Procedure:  DbSelectServiceListTnsAliasesProcedure,
 		}
 	})
+	dbSelectServiceSetOpenFilesSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_dbselect_v1_dbselect_service_proto.Services().ByName("DbSelectService").Methods().ByName("SetOpenFiles"),
+			Procedure:  DbSelectServiceSetOpenFilesProcedure,
+		}
+	})
+	dbSelectServiceGetOpenFileSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_dbselect_v1_dbselect_service_proto.Services().ByName("DbSelectService").Methods().ByName("GetOpenFile"),
+			Procedure:  DbSelectServiceGetOpenFileProcedure,
+		}
+	})
+	dbSelectServiceListFileProblemsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_dbselect_v1_dbselect_service_proto.Services().ByName("DbSelectService").Methods().ByName("ListFileProblems"),
+			Procedure:  DbSelectServiceListFileProblemsProcedure,
+		}
+	})
+	dbSelectServiceSummarizeFileColumnSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_dbselect_v1_dbselect_service_proto.Services().ByName("DbSelectService").Methods().ByName("SummarizeFileColumn"),
+			Procedure:  DbSelectServiceSummarizeFileColumnProcedure,
+		}
+	})
+	dbSelectServicePreviewFileSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_dbselect_v1_dbselect_service_proto.Services().ByName("DbSelectService").Methods().ByName("PreviewFile"),
+			Procedure:  DbSelectServicePreviewFileProcedure,
+		}
+	})
 )
 
 // DbSelectServiceClient is a client for the dbselect.v1.DbSelectService service.
@@ -796,6 +856,9 @@ type DbSelectServiceClient interface {
 	SyncData(context.Context, *v1.SyncDataRequest) (DbSelectServiceSyncDataClientStream, error)
 	// WriteDataSync writes the same as a script of the target's SQL, to a file on this machine or as text.
 	WriteDataSync(context.Context, *v1.WriteDataSyncRequest) (DbSelectServiceWriteDataSyncClientStream, error)
+	// WriteDataReport compares one pair again, a file on at least one side, and writes every difference to a CSV file on
+	// this machine: a line for each value that differs, and for each row that is on one side alone or not compared.
+	WriteDataReport(context.Context, *v1.WriteDataReportRequest) (DbSelectServiceWriteDataReportClientStream, error)
 	// DeleteDataCompare lets go of a compare. It succeeds on one no longer held.
 	DeleteDataCompare(context.Context, *v1.DeleteDataCompareRequest) (*v1.DeleteDataCompareResponse, error)
 	// PlanConversion says how a schema's tables would be made in another database, of the same engine or another. It
@@ -860,6 +923,18 @@ type DbSelectServiceClient interface {
 	// ListTnsAliases reads the aliases of a tnsnames.ora on the app's machine, for Oracle's form: a POST, since it
 	// names a path.
 	ListTnsAliases(context.Context, *v1.ListTnsAliasesRequest) (*v1.ListTnsAliasesResponse, error)
+	// SetOpenFiles changes the files a connection has open: another added, one closed, or one read another way. A file
+	// asked for as it was is read again only where it changed on disk.
+	SetOpenFiles(context.Context, *v1.SetOpenFilesRequest) (*v1.SetOpenFilesResponse, error)
+	// GetOpenFile reports how far a table's data file has been read, and whether it changed since it was opened.
+	GetOpenFile(context.Context, *v1.GetOpenFileRequest) (*v1.GetOpenFileResponse, error)
+	// ListFileProblems lists the rows of a table's data file that are not as the others are, the first few hundred of
+	// each kind.
+	ListFileProblems(context.Context, *v1.ListFileProblemsRequest) (*v1.ListFileProblemsResponse, error)
+	// SummarizeFileColumn reads the whole of a table's data file for what one of its columns holds.
+	SummarizeFileColumn(context.Context, *v1.SummarizeFileColumnRequest) (*v1.SummarizeFileColumnResponse, error)
+	// PreviewFile reads a data file's first rows by a layout: a POST, since it names a path.
+	PreviewFile(context.Context, *v1.PreviewFileRequest) (*v1.PreviewFileResponse, error)
 }
 
 // NewDbSelectServiceClient constructs a client for the dbselect.v1.DbSelectService service.
@@ -1011,6 +1086,27 @@ func (s DbSelectServiceWriteDataSyncClientStream) Receive() (*v1.WriteDataSyncRe
 // Close releases the stream's resources. It is idempotent and is typically deferred to clean up a
 // stream abandoned before io.EOF.
 func (s DbSelectServiceWriteDataSyncClientStream) Close() error {
+	return s.stream.Close()
+}
+
+// DbSelectServiceWriteDataReportClientStream is the client stream for the DbSelectService's
+// WriteDataReport RPC.
+type DbSelectServiceWriteDataReportClientStream struct {
+	stream connect.ClientStream
+}
+
+// Receive returns the next response message from the server.
+func (s DbSelectServiceWriteDataReportClientStream) Receive() (*v1.WriteDataReportResponse, error) {
+	var res v1.WriteDataReportResponse
+	if err := s.stream.Receive(&res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+// Close releases the stream's resources. It is idempotent and is typically deferred to clean up a
+// stream abandoned before io.EOF.
+func (s DbSelectServiceWriteDataReportClientStream) Close() error {
 	return s.stream.Close()
 }
 
@@ -1260,6 +1356,9 @@ type DbSelectServiceHandler interface {
 	SyncData(context.Context, *v1.SyncDataRequest, DbSelectServiceSyncDataServerStream) error
 	// WriteDataSync writes the same as a script of the target's SQL, to a file on this machine or as text.
 	WriteDataSync(context.Context, *v1.WriteDataSyncRequest, DbSelectServiceWriteDataSyncServerStream) error
+	// WriteDataReport compares one pair again, a file on at least one side, and writes every difference to a CSV file on
+	// this machine: a line for each value that differs, and for each row that is on one side alone or not compared.
+	WriteDataReport(context.Context, *v1.WriteDataReportRequest, DbSelectServiceWriteDataReportServerStream) error
 	// DeleteDataCompare lets go of a compare. It succeeds on one no longer held.
 	DeleteDataCompare(context.Context, *v1.DeleteDataCompareRequest) (*v1.DeleteDataCompareResponse, error)
 	// PlanConversion says how a schema's tables would be made in another database, of the same engine or another. It
@@ -1324,6 +1423,18 @@ type DbSelectServiceHandler interface {
 	// ListTnsAliases reads the aliases of a tnsnames.ora on the app's machine, for Oracle's form: a POST, since it
 	// names a path.
 	ListTnsAliases(context.Context, *v1.ListTnsAliasesRequest) (*v1.ListTnsAliasesResponse, error)
+	// SetOpenFiles changes the files a connection has open: another added, one closed, or one read another way. A file
+	// asked for as it was is read again only where it changed on disk.
+	SetOpenFiles(context.Context, *v1.SetOpenFilesRequest) (*v1.SetOpenFilesResponse, error)
+	// GetOpenFile reports how far a table's data file has been read, and whether it changed since it was opened.
+	GetOpenFile(context.Context, *v1.GetOpenFileRequest) (*v1.GetOpenFileResponse, error)
+	// ListFileProblems lists the rows of a table's data file that are not as the others are, the first few hundred of
+	// each kind.
+	ListFileProblems(context.Context, *v1.ListFileProblemsRequest) (*v1.ListFileProblemsResponse, error)
+	// SummarizeFileColumn reads the whole of a table's data file for what one of its columns holds.
+	SummarizeFileColumn(context.Context, *v1.SummarizeFileColumnRequest) (*v1.SummarizeFileColumnResponse, error)
+	// PreviewFile reads a data file's first rows by a layout: a POST, since it names a path.
+	PreviewFile(context.Context, *v1.PreviewFileRequest) (*v1.PreviewFileResponse, error)
 }
 
 // RegisterDbSelectServiceHandler registers svc as the dbselect.v1.DbSelectService implementation on
@@ -1370,6 +1481,7 @@ func RegisterDbSelectServiceHandler(server *connect.Server, svc DbSelectServiceH
 		connect.Method{Spec: dbSelectServiceListDataDifferencesSpec(), Handler: adapter.listDataDifferences},
 		connect.Method{Spec: dbSelectServiceSyncDataSpec(), Handler: adapter.syncData},
 		connect.Method{Spec: dbSelectServiceWriteDataSyncSpec(), Handler: adapter.writeDataSync},
+		connect.Method{Spec: dbSelectServiceWriteDataReportSpec(), Handler: adapter.writeDataReport},
 		connect.Method{Spec: dbSelectServiceDeleteDataCompareSpec(), Handler: adapter.deleteDataCompare},
 		connect.Method{Spec: dbSelectServicePlanConversionSpec(), Handler: adapter.planConversion},
 		connect.Method{Spec: dbSelectServiceCheckConversionSpec(), Handler: adapter.checkConversion},
@@ -1401,6 +1513,11 @@ func RegisterDbSelectServiceHandler(server *connect.Server, svc DbSelectServiceH
 		connect.Method{Spec: dbSelectServiceMeasureQueriesSpec(), Handler: adapter.measureQueries},
 		connect.Method{Spec: dbSelectServiceGenerateReadOnlyLoginScriptSpec(), Handler: adapter.generateReadOnlyLoginScript},
 		connect.Method{Spec: dbSelectServiceListTnsAliasesSpec(), Handler: adapter.listTnsAliases},
+		connect.Method{Spec: dbSelectServiceSetOpenFilesSpec(), Handler: adapter.setOpenFiles},
+		connect.Method{Spec: dbSelectServiceGetOpenFileSpec(), Handler: adapter.getOpenFile},
+		connect.Method{Spec: dbSelectServiceListFileProblemsSpec(), Handler: adapter.listFileProblems},
+		connect.Method{Spec: dbSelectServiceSummarizeFileColumnSpec(), Handler: adapter.summarizeFileColumn},
+		connect.Method{Spec: dbSelectServicePreviewFileSpec(), Handler: adapter.previewFile},
 	)
 }
 
@@ -1512,6 +1629,22 @@ func (s DbSelectServiceWriteDataSyncServerStream) SendHeaders() error {
 
 // Send sends a response message to the client.
 func (s DbSelectServiceWriteDataSyncServerStream) Send(res *v1.WriteDataSyncResponse) error {
+	return s.stream.Send(res)
+}
+
+// DbSelectServiceWriteDataReportServerStream is the server stream for the DbSelectService's
+// WriteDataReport RPC.
+type DbSelectServiceWriteDataReportServerStream struct {
+	stream connect.ServerStream
+}
+
+// SendHeaders flushes the response headers without a message. The first Send does this implicitly.
+func (s DbSelectServiceWriteDataReportServerStream) SendHeaders() error {
+	return s.stream.SendHeaders()
+}
+
+// Send sends a response message to the client.
+func (s DbSelectServiceWriteDataReportServerStream) Send(res *v1.WriteDataReportResponse) error {
 	return s.stream.Send(res)
 }
 
@@ -1802,6 +1935,10 @@ func (UnimplementedDbSelectServiceHandler) WriteDataSync(context.Context, *v1.Wr
 	return connect.NewError(connect.CodeUnimplemented, "dbselect.v1.DbSelectService.WriteDataSync is not implemented")
 }
 
+func (UnimplementedDbSelectServiceHandler) WriteDataReport(context.Context, *v1.WriteDataReportRequest, DbSelectServiceWriteDataReportServerStream) error {
+	return connect.NewError(connect.CodeUnimplemented, "dbselect.v1.DbSelectService.WriteDataReport is not implemented")
+}
+
 func (UnimplementedDbSelectServiceHandler) DeleteDataCompare(context.Context, *v1.DeleteDataCompareRequest) (*v1.DeleteDataCompareResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "dbselect.v1.DbSelectService.DeleteDataCompare is not implemented")
 }
@@ -1924,6 +2061,26 @@ func (UnimplementedDbSelectServiceHandler) GenerateReadOnlyLoginScript(context.C
 
 func (UnimplementedDbSelectServiceHandler) ListTnsAliases(context.Context, *v1.ListTnsAliasesRequest) (*v1.ListTnsAliasesResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "dbselect.v1.DbSelectService.ListTnsAliases is not implemented")
+}
+
+func (UnimplementedDbSelectServiceHandler) SetOpenFiles(context.Context, *v1.SetOpenFilesRequest) (*v1.SetOpenFilesResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "dbselect.v1.DbSelectService.SetOpenFiles is not implemented")
+}
+
+func (UnimplementedDbSelectServiceHandler) GetOpenFile(context.Context, *v1.GetOpenFileRequest) (*v1.GetOpenFileResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "dbselect.v1.DbSelectService.GetOpenFile is not implemented")
+}
+
+func (UnimplementedDbSelectServiceHandler) ListFileProblems(context.Context, *v1.ListFileProblemsRequest) (*v1.ListFileProblemsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "dbselect.v1.DbSelectService.ListFileProblems is not implemented")
+}
+
+func (UnimplementedDbSelectServiceHandler) SummarizeFileColumn(context.Context, *v1.SummarizeFileColumnRequest) (*v1.SummarizeFileColumnResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "dbselect.v1.DbSelectService.SummarizeFileColumn is not implemented")
+}
+
+func (UnimplementedDbSelectServiceHandler) PreviewFile(context.Context, *v1.PreviewFileRequest) (*v1.PreviewFileResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "dbselect.v1.DbSelectService.PreviewFile is not implemented")
 }
 
 type dbSelectServiceClient struct {
@@ -2242,6 +2399,14 @@ func (c *dbSelectServiceClient) WriteDataSync(ctx context.Context, req *v1.Write
 	return DbSelectServiceWriteDataSyncClientStream{stream: stream}, nil
 }
 
+func (c *dbSelectServiceClient) WriteDataReport(ctx context.Context, req *v1.WriteDataReportRequest) (DbSelectServiceWriteDataReportClientStream, error) {
+	stream, err := c.client.CallServerStream(ctx, dbSelectServiceWriteDataReportSpec(), req)
+	if err != nil {
+		return DbSelectServiceWriteDataReportClientStream{}, err
+	}
+	return DbSelectServiceWriteDataReportClientStream{stream: stream}, nil
+}
+
 func (c *dbSelectServiceClient) DeleteDataCompare(ctx context.Context, req *v1.DeleteDataCompareRequest) (*v1.DeleteDataCompareResponse, error) {
 	var res v1.DeleteDataCompareResponse
 	if err := c.client.CallUnary(ctx, dbSelectServiceDeleteDataCompareSpec(), req, &res); err != nil {
@@ -2485,6 +2650,46 @@ func (c *dbSelectServiceClient) GenerateReadOnlyLoginScript(ctx context.Context,
 func (c *dbSelectServiceClient) ListTnsAliases(ctx context.Context, req *v1.ListTnsAliasesRequest) (*v1.ListTnsAliasesResponse, error) {
 	var res v1.ListTnsAliasesResponse
 	if err := c.client.CallUnary(ctx, dbSelectServiceListTnsAliasesSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *dbSelectServiceClient) SetOpenFiles(ctx context.Context, req *v1.SetOpenFilesRequest) (*v1.SetOpenFilesResponse, error) {
+	var res v1.SetOpenFilesResponse
+	if err := c.client.CallUnary(ctx, dbSelectServiceSetOpenFilesSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *dbSelectServiceClient) GetOpenFile(ctx context.Context, req *v1.GetOpenFileRequest) (*v1.GetOpenFileResponse, error) {
+	var res v1.GetOpenFileResponse
+	if err := c.client.CallUnary(ctx, dbSelectServiceGetOpenFileSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *dbSelectServiceClient) ListFileProblems(ctx context.Context, req *v1.ListFileProblemsRequest) (*v1.ListFileProblemsResponse, error) {
+	var res v1.ListFileProblemsResponse
+	if err := c.client.CallUnary(ctx, dbSelectServiceListFileProblemsSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *dbSelectServiceClient) SummarizeFileColumn(ctx context.Context, req *v1.SummarizeFileColumnRequest) (*v1.SummarizeFileColumnResponse, error) {
+	var res v1.SummarizeFileColumnResponse
+	if err := c.client.CallUnary(ctx, dbSelectServiceSummarizeFileColumnSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *dbSelectServiceClient) PreviewFile(ctx context.Context, req *v1.PreviewFileRequest) (*v1.PreviewFileResponse, error) {
+	var res v1.PreviewFileResponse
+	if err := c.client.CallUnary(ctx, dbSelectServicePreviewFileSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -2932,6 +3137,14 @@ func (h dbSelectServiceHandler) writeDataSync(ctx context.Context, _ connect.Spe
 	return h.svc.WriteDataSync(ctx, &req, DbSelectServiceWriteDataSyncServerStream{stream: stream})
 }
 
+func (h dbSelectServiceHandler) writeDataReport(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.WriteDataReportRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	return h.svc.WriteDataReport(ctx, &req, DbSelectServiceWriteDataReportServerStream{stream: stream})
+}
+
 func (h dbSelectServiceHandler) deleteDataCompare(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
 	var req v1.DeleteDataCompareRequest
 	if err := stream.Receive(&req); err != nil {
@@ -3266,6 +3479,66 @@ func (h dbSelectServiceHandler) listTnsAliases(ctx context.Context, _ connect.Sp
 		return err
 	}
 	res, err := h.svc.ListTnsAliases(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h dbSelectServiceHandler) setOpenFiles(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.SetOpenFilesRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.SetOpenFiles(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h dbSelectServiceHandler) getOpenFile(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.GetOpenFileRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.GetOpenFile(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h dbSelectServiceHandler) listFileProblems(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListFileProblemsRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListFileProblems(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h dbSelectServiceHandler) summarizeFileColumn(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.SummarizeFileColumnRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.SummarizeFileColumn(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h dbSelectServiceHandler) previewFile(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.PreviewFileRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.PreviewFile(ctx, &req)
 	if err != nil {
 		return err
 	}

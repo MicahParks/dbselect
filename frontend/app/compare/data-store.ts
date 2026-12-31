@@ -4,6 +4,7 @@ import { useSyncExternalStore } from "react";
 import type { DataCascade } from "~/gen/dbselect/v1/data_compare_pb";
 import type {
   SyncDataResponse,
+  WriteDataReportResponse,
   WriteDataSyncResponse,
 } from "~/gen/dbselect/v1/dbselect_service_pb";
 import type { SchemaRefSchema } from "~/gen/dbselect/v1/schema_compare_pb";
@@ -13,7 +14,7 @@ import { follow, running } from "~/tools/lifecycle";
 import type { Included, Narrowing, Spec } from "./data-plan";
 import { begun, cascadesOf, idleRun, idleSync, notHeld, reduceRun, reduceSync } from "./data-run";
 import type { Run, SyncRun } from "./data-run";
-import { kindOf, selectionsOf, type Kind, type Selection } from "./data-selection";
+import { kindOf, selectionsOf, type Listed, type Selection } from "./data-selection";
 
 type SchemaRef = MessageInitShape<typeof SchemaRefSchema>;
 
@@ -44,7 +45,7 @@ export interface DataState {
   run: Run;
   selection: Selection;
   /** rows are the tables whose rows are open, by place, each on the kind shown. */
-  rows: Readonly<Record<number, Kind>>;
+  rows: Readonly<Record<number, Listed>>;
   /** sameOpen lists the tables that are the same, which are counted otherwise. */
   sameOpen: boolean;
   /** moveSequences is the customer's answer to the offer; it is sent only where the offer is made. */
@@ -82,7 +83,7 @@ const fresh: Partial<DataState> = {
 };
 
 /** rowsKey is the query key of a compare's listed rows: all of them, a table's, or one kind's. */
-export function rowsKey(compareId: string, table?: number, kind?: Kind): unknown[] {
+export function rowsKey(compareId: string, table?: number, kind?: Listed): unknown[] {
   return ["data-rows", compareId, table, kind].filter((part) => part !== undefined);
 }
 
@@ -169,7 +170,7 @@ export class DataCompare {
   }
 
   /** page reads the rows of one kind that a table differs in, a page of them. */
-  page(table: number, kind: Kind, pageSize: number, pageToken = "", signal?: AbortSignal) {
+  page(table: number, kind: Listed, pageSize: number, pageToken = "", signal?: AbortSignal) {
     const { compareId } = this.state.run;
     return client
       .listDataDifferences(
@@ -193,6 +194,17 @@ export class DataCompare {
         { signal },
       ),
     );
+  }
+
+  /** report is every difference of the pair at a place, read again and written to the file at path. */
+  report(
+    table: number,
+    path: string,
+    overwrite: boolean,
+    signal?: AbortSignal,
+  ): AsyncIterable<WriteDataReportResponse> {
+    const { compareId } = this.state.run;
+    return this.held(client.writeDataReport({ compareId, table, path, overwrite }, { signal }));
   }
 
   /** script is the checked rows as SQL text, which the server refuses where it is too long for an editor. */

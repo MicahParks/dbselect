@@ -8,6 +8,7 @@ import (
 	"io"
 	"math"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/MicahParks/dbselect/internal/engine"
@@ -53,6 +54,8 @@ func unreadable(src, dst engine.DataType, oneEngine bool) string {
 			own = dst
 		}
 		return fmt.Sprintf("%s is compared only with the same type of the same database", own.Own)
+	case src.Kind == engine.KindWritten:
+		return ""
 	case src.Kind == engine.KindUUID && dst.Kind == engine.KindBytes && dst.Length != uuidBytes,
 		src.Kind == engine.KindBytes && dst.Kind == engine.KindUUID && src.Length != uuidBytes:
 		return fmt.Sprintf("a UUID is compared with %d bytes, no other length", uuidBytes)
@@ -112,11 +115,17 @@ func (p *valuePair) null(v []byte) bool {
 	return v == nil || (p.emptyNull && len(v) == 0)
 }
 
+// nothing is a source's value the target's column keeps as NULL: a file writes no bytes as \x.
+func (p *valuePair) nothing(src []byte) bool {
+	return p.null(src) || (p.emptyNull && p.source.from.Kind == engine.KindWritten && p.source.to.Kind == engine.KindBytes &&
+		len(src) == 2 && writtenBytes(src))
+}
+
 // same reports whether the target's value is what the source's would be kept as, and whether that keeps less than
 // the source has. a and b are scratch.
 func (p *valuePair) same(src, dst []byte, a, b *[]byte) (same, rounded bool) {
-	if p.null(src) || p.null(dst) {
-		return p.null(src) && p.null(dst), false
+	if none := p.nothing(src); none || p.null(dst) {
+		return none && p.null(dst), false
 	}
 	if bytes.Equal(src, dst) {
 		return true, false
@@ -131,9 +140,19 @@ func (p *valuePair) same(src, dst []byte, a, b *[]byte) (same, rounded bool) {
 	return bytes.Equal(*a, *b), rounded
 }
 
+// holds reports a value of the source's that the target's column has a form for. a is scratch.
+func (p *valuePair) holds(src []byte, a *[]byte) bool {
+	if p.nothing(src) || (p.source.to.Kind == engine.KindText && !p.source.json) {
+		return true
+	}
+	var ok bool
+	*a, _, ok = p.source.convert((*a)[:0], src)
+	return ok
+}
+
 // rounds reports a value of the source's that the target's column keeps less of. a is scratch.
 func (p *valuePair) rounds(src []byte, a *[]byte) bool {
-	if p.null(src) || p.source.from == p.source.to {
+	if p.nothing(src) || p.source.from == p.source.to {
 		return false
 	}
 	var rounded, ok bool
@@ -144,7 +163,7 @@ func (p *valuePair) rounds(src []byte, a *[]byte) bool {
 // written is the source's value as the target is given it, nil for NULL. A value its kind cannot read is given as
 // it is, for the target to take or refuse.
 func (p *valuePair) written(src []byte) []byte {
-	if p.null(src) {
+	if p.nothing(src) {
 		return nil
 	}
 	if p.source.json || (p.source.to.Kind == engine.KindBytes && p.source.from.Kind == engine.KindBytes) {
@@ -188,13 +207,16 @@ func (c *converter) convert(out, v []byte) (_ []byte, rounded, ok bool) {
 		out, ok = appendUUID(out, v, c.from.Kind == engine.KindBytes)
 		return out, false, ok
 	case engine.KindBytes:
-		if c.from.Kind == engine.KindUUID {
-			text, ok := appendUUID(nil, v, false)
-			if !ok {
-				return out, false, false
+		if c.from.Kind == engine.KindWritten {
+			start := len(out)
+			if out, ok = appendWrittenBytes(out, v, c.to.Length == uuidBytes); ok && c.trim {
+				out = append(out[:start], bytes.TrimRight(out[start:], "\x00")...)
 			}
-			for _, part := range bytes.Split(text, []byte("-")) {
-				out, _ = hex.AppendDecode(out, part)
+			return out, false, ok
+		}
+		if c.from.Kind == engine.KindUUID {
+			if out, ok = appendUUIDBytes(out, v); !ok {
+				return out, false, false
 			}
 			if c.trim {
 				out = bytes.TrimRight(out, "\x00")
@@ -220,7 +242,44 @@ func (c *converter) convert(out, v []byte) (_ []byte, rounded, ok bool) {
 	return append(out, v...), false, true
 }
 
+func appendUUIDBytes(out, v []byte) ([]byte, bool) {
+	text, ok := appendUUID(nil, v, false)
+	if !ok {
+		return out, false
+	}
+	for _, part := range bytes.Split(text, []byte("-")) {
+		out, _ = hex.AppendDecode(out, part)
+	}
+	return out, true
+}
+
+func writtenBytes(v []byte) bool {
+	return len(v) >= 2 && (v[0] == '\\' || v[0] == '0') && (v[1] == 'x' || v[1] == 'X')
+}
+
+// appendWrittenBytes appends the bytes a file writes as \x or 0x and their hex, and where a column is of a UUID's
+// bytes, as one.
+func appendWrittenBytes(out, v []byte, uuid bool) ([]byte, bool) {
+	if !writtenBytes(v) {
+		if uuid {
+			return appendUUIDBytes(out, v)
+		}
+		return out, false
+	}
+	out, err := hex.AppendDecode(out, v[2:])
+	return out, err == nil
+}
+
 func (c *converter) bool(out, v []byte) (_ []byte, rounded, ok bool) {
+	if c.from.Kind == engine.KindWritten {
+		switch strings.ToLower(string(bytes.TrimSpace(v))) {
+		case "true", "t", "yes", "y", "1":
+			return append(out, "true"...), false, true
+		case "false", "f", "no", "n", "0":
+			return append(out, "false"...), false, true
+		}
+		return out, false, false
+	}
 	switch string(v) {
 	case "t", "true", "TRUE", "1":
 		return append(out, "true"...), false, true
@@ -277,6 +336,12 @@ func (c *converter) number(out, v []byte) (_ []byte, rounded, ok bool) {
 }
 
 func (c *converter) float(out, v []byte) (_ []byte, rounded, ok bool) {
+	if c.from.Kind == engine.KindWritten {
+		// Go reads more as a number than a file writes as one: 0x10, 1_000.
+		if v = bytes.TrimSpace(v); bytes.ContainsAny(v, "xXpP_") {
+			return out, false, false
+		}
+	}
 	f, err := strconv.ParseFloat(string(v), 64)
 	if err != nil {
 		return out, false, false
@@ -311,7 +376,7 @@ func (c *converter) float(out, v []byte) (_ []byte, rounded, ok bool) {
 	start := len(out)
 	out = strconv.AppendFloat(out, kept, 'g', -1, bits)
 	switch c.from.Kind {
-	case engine.KindNumber:
+	case engine.KindNumber, engine.KindWritten:
 		was, _, wasOK := appendNumber(nil, v, engine.AnyScale)
 		is, _, isOK := appendNumber(nil, out[start:], engine.AnyScale)
 		rounded = wasOK && isOK && !bytes.Equal(was, is)

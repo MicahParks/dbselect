@@ -81,6 +81,7 @@ export function RowsFilter({
   where,
   condition,
   filters,
+  disabled,
   onType,
   onApply,
   onClear,
@@ -92,6 +93,7 @@ export function RowsFilter({
   condition: string;
   /** filters counts the condition and the columns' own filters. */
   filters: number;
+  disabled?: boolean;
   onType: (where: string) => void;
   /** onApply reads the rows under next, or under what is typed. */
   onApply: (next?: string) => void;
@@ -134,6 +136,7 @@ export function RowsFilter({
         label={box.label}
         placeholder={box.placeholder}
         value={where}
+        disabled={disabled}
         with-clear
         onInput={(e) => onType(typed(e))}
         onwa-clear={() => onApply("")}

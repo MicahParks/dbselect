@@ -130,6 +130,13 @@ func (t *Tunnels) live(ctx context.Context, s *shared) (*login, error) {
 		}
 	}
 	c, err := dialTarget(ctx, s.target, via)
+	if err != nil && via != nil && via.dropped(ctx, err) {
+		var viaErr error
+		if via, viaErr = t.live(ctx, s.via.shared); viaErr != nil {
+			return nil, viaErr
+		}
+		c, err = dialTarget(ctx, s.target, via)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -206,10 +213,9 @@ func (h *Tunnel) DialContext(ctx context.Context, network, addr string) (net.Con
 		return nil, err
 	}
 	conn, err := c.DialContext(ctx, network, addr)
-	if err == nil || c.alive() {
+	if err == nil || !c.dropped(ctx, err) {
 		return conn, err
 	}
-	// The login dropped as the connection was asked for.
 	c, retryErr := h.tunnels.live(ctx, h.shared)
 	if retryErr != nil {
 		return nil, err

@@ -17,8 +17,8 @@ import { catalogQuery } from "~/lib/session";
 import { useWorkspace } from "~/workspace/context";
 import type { CompareView, Comparison } from "~/workspace/store";
 import { useFilePick } from "./file-pick";
-import { type SourceFile, sourceKind, type SourceKind } from "./files";
-import { type Picked, Sides } from "./sides";
+import { type FileSides, type SourceFile, sourceKind, type SourceKind } from "./files";
+import { type FilePick, type Picked, Sides } from "./sides";
 
 /** OFFERED is how many of the source's schemas a compare with none picked offers to start from. */
 const OFFERED = 6;
@@ -48,6 +48,7 @@ export interface Frame {
   /** picked is a compare with both schemas picked, and same one whose two schemas are one. */
   picked: boolean;
   same: boolean;
+  files: FileSides;
   onPick: (next: Picked) => void;
 }
 
@@ -70,6 +71,9 @@ export function CompareFrame({
   busy,
   locked = false,
   stage,
+  sourceFile,
+  targetFile,
+  onSwap,
   fileSchemas,
   children,
 }: {
@@ -81,6 +85,11 @@ export function CompareFrame({
   locked?: boolean;
   /** stage names what the pane shows under its head, where one view goes through several. */
   stage?: string;
+  /** sourceFile and targetFile pick a side's file, where the side is a connection of files. */
+  sourceFile?: FilePick;
+  targetFile?: FilePick;
+  /** onSwap swaps the sides, where that is more than their two schemas. */
+  onSwap?: () => void;
   /** fileSchemas are the schemas the source's file names, and the one compared, once it is read. */
   fileSchemas?: { schemas: string[]; schema: string };
   /** children are the view, given the way to ask for another file. */
@@ -129,15 +138,24 @@ export function CompareFrame({
     ask(sourceKind(asked));
   });
   const sourceSchemas = useSourceSchemas(source);
-  const swappable = frame.picked && !frame.same && !locked && (file?.kind.target ?? true);
-  const swap = () =>
-    source &&
-    onPick({
-      source: connection.id,
-      sourceSchema: comparison.targetSchema,
-      target: source.id,
-      targetSchema: comparison.sourceSchema,
-    });
+  // A file is never the target of a table, so a file and a table are not swapped.
+  const into = frame.files.source && !frame.files.target;
+  const swappable =
+    frame.picked &&
+    (onSwap !== undefined || !frame.same) &&
+    !locked &&
+    !(into && view === "data") &&
+    (file?.kind.target ?? true);
+  const swap =
+    onSwap ??
+    (() =>
+      source &&
+      onPick({
+        source: connection.id,
+        sourceSchema: comparison.targetSchema,
+        target: source.id,
+        targetSchema: comparison.sourceSchema,
+      }));
 
   useCommands((): Command[] => [
     ...(file
@@ -198,6 +216,8 @@ export function CompareFrame({
         sourceSchemas={sourceSchemas}
         targetSchemas={frame.targetSchemas}
         swappable={swappable}
+        sourceFile={sourceFile}
+        targetFile={targetFile}
         locked={locked}
         onPick={onPick}
         onSwap={swap}

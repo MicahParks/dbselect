@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"math"
+	"os"
 	"time"
 
 	"connectrpc.com/connect/v2"
@@ -39,17 +40,24 @@ func (s *Service) ExportQuery(ctx context.Context, req *dbselectv1.ExportQueryRe
 	if req.GetQueryId() == "" {
 		return connect.NewError(connect.CodeInvalidArgument, "query_id must name the export, which CancelQuery stops by it")
 	}
+	exporter, exports := conn.DB.(engine.RowExporter)
+	if req.HasRows() && !exports {
+		return connect.NewError(connect.CodeInvalidArgument, "rows are of a connection to data files; name a statement in sql")
+	}
 	buf := bufio.NewWriterSize(io.Discard, exportBuffer)
 	parquet := req.GetFormat() == dbselectv1.ExportFormat_EXPORT_FORMAT_PARQUET
 	var rows resultWriter
 	if !parquet {
-		if rows, err = resultfile.New(buf, resultfile.Options{Format: req.GetFormat(), Engine: conn.DB.Info().Engine, Table: req.GetTable()}); err != nil {
+		if rows, err = resultfile.New(buf, resultfile.Options{Format: req.GetFormat(), Engine: conn.DB.Info().Engine, Table: req.GetTable(), QuoteEmpty: req.HasRows()}); err != nil {
 			return connect.NewError(connect.CodeInvalidArgument, err.Error())
 		}
 	}
 	path, err := outfile.FullPath(req.GetPath())
 	if err != nil {
 		return exportFileError(err)
+	}
+	if err := keepsDataFiles(conn.DB, path); err != nil {
+		return err
 	}
 	file, finish, err := outfile.Create(path, path+".part", req.GetOverwrite())
 	if err != nil {
@@ -70,18 +78,22 @@ func (s *Service) ExportQuery(ctx context.Context, req *dbselectv1.ExportQueryRe
 	}
 
 	start := time.Now()
-	p := engine.ExecParams{QueryID: req.GetQueryId(), SQL: req.GetSql(), MaxRows: math.MaxInt, Single: true, CountAll: true, Commands: true}
-	p.ConfirmWrites = conn.ConfirmWrites && !req.GetWritesConfirmed()
-	p.ConfirmNoWhere = s.asksNoWhere(conn, req.GetWritesConfirmed())
-	if err := withParameters(&p, conn.DB, req.GetParameters(), req.GetAsWritten()); err != nil {
-		_ = finish(false)
-		return err
+	if req.HasRows() {
+		err = run.page(ctx, exporter, req)
+	} else {
+		p := engine.ExecParams{QueryID: req.GetQueryId(), SQL: req.GetSql(), MaxRows: math.MaxInt, Single: true, CountAll: true, Commands: true}
+		p.ConfirmWrites = conn.ConfirmWrites && !req.GetWritesConfirmed()
+		p.ConfirmNoWhere = s.asksNoWhere(conn, req.GetWritesConfirmed())
+		if err := withParameters(&p, conn.DB, req.GetParameters(), req.GetAsWritten()); err != nil {
+			_ = finish(false)
+			return err
+		}
+		if req.HasCursor() {
+			cursor := int(req.GetCursor())
+			p.Cursor = &cursor
+		}
+		err = run.ended(ctx, engine.Run(ctx, conn.DB, p, run.event))
 	}
-	if req.HasCursor() {
-		cursor := int(req.GetCursor())
-		p.Cursor = &cursor
-	}
-	err = run.ended(ctx, engine.Run(ctx, conn.DB, p, run.event))
 	if err == nil {
 		err = run.wrote(rows.End())
 	}
@@ -104,6 +116,28 @@ func (s *Service) ExportQuery(ctx context.Context, req *dbselectv1.ExportQueryRe
 		done.SetParquet(losses())
 	}
 	return stream.Send(dbselectv1.ExportQueryResponse_builder{Done: done}.Build())
+}
+
+// keepsDataFiles refuses to write over a file the connection reads, by path or by the name a file is written under
+// until it is whole.
+func keepsDataFiles(db engine.DB, path string) error {
+	d, ok := db.(engine.DataFiles)
+	if !ok {
+		return nil
+	}
+	open, _ := d.OpenFiles()
+	for _, name := range []string{path, path + ".part"} {
+		to, err := os.Stat(name)
+		if err != nil {
+			continue
+		}
+		for _, f := range open {
+			if from, err := os.Stat(f.GetPath()); err == nil && os.SameFile(from, to) {
+				return connect.NewError(connect.CodeInvalidArgument, fmt.Sprintf("%s is open in this connection: choose another file to write", name))
+			}
+		}
+	}
+	return nil
 }
 
 // exportFileError refuses a file an export cannot be written to.
@@ -141,6 +175,42 @@ type exportRun struct {
 	sent      time.Time
 }
 
+// page writes the rows a data file's grid pages through.
+func (e *exportRun) page(ctx context.Context, from engine.RowExporter, req *dbselectv1.ExportQueryRequest) error {
+	of := req.GetRows()
+	p := engine.RowsParams{Schema: of.GetSchema(), Name: of.GetName(), Sort: of.GetSort(), Filters: of.GetFilters(), Where: of.GetWhere()}
+	err := from.ExportRows(ctx, req.GetQueryId(), p, func(columns []*dbselectv1.ResultColumn, rows []*dbselectv1.Row) error {
+		if !e.columns {
+			e.columns = true
+			if err := e.wrote(e.rows.Columns(columns)); err != nil {
+				return err
+			}
+		}
+		return e.write(rows)
+	})
+	if errors.Is(err, context.Canceled) {
+		return connect.NewError(connect.CodeCanceled, "the export was cancelled")
+	}
+	return err
+}
+
+// write adds rows to the file, and says how far it is from time to time.
+func (e *exportRun) write(rows []*dbselectv1.Row) error {
+	if err := e.wrote(e.rows.Rows(rows)); err != nil {
+		return err
+	}
+	if time.Since(e.sent) < exportProgress {
+		return nil
+	}
+	e.sent = time.Now()
+	return e.send(dbselectv1.ExportQueryResponse_builder{
+		Progress: dbselectv1.ExportProgress_builder{
+			Rows:  proto.Uint64(e.rows.Count()),
+			Bytes: proto.Uint64(e.written()),
+		}.Build(),
+	}.Build())
+}
+
 // event writes a result's columns and rows to the file as they arrive. What it returns stops the statement.
 func (e *exportRun) event(event *dbselectv1.ExecuteQueryResponse) error {
 	switch {
@@ -151,19 +221,7 @@ func (e *exportRun) event(event *dbselectv1.ExecuteQueryResponse) error {
 		e.columns = true
 		return e.wrote(e.rows.Columns(event.GetColumns().GetColumns()))
 	case event.HasRows():
-		if err := e.wrote(e.rows.Rows(event.GetRows().GetRows())); err != nil {
-			return err
-		}
-		if time.Since(e.sent) < exportProgress {
-			return nil
-		}
-		e.sent = time.Now()
-		return e.send(dbselectv1.ExportQueryResponse_builder{
-			Progress: dbselectv1.ExportProgress_builder{
-				Rows:  proto.Uint64(e.rows.Count()),
-				Bytes: proto.Uint64(e.written()),
-			}.Build(),
-		}.Build())
+		return e.write(event.GetRows().GetRows())
 	case event.HasDone():
 		e.partial = event.GetDone().GetTruncated() || event.GetDone().GetRowCountCapped()
 	case event.HasFailed():

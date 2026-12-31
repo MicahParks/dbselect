@@ -16,6 +16,12 @@ interface DesktopBridge {
    * showing the files of an extension, and resolves to the path chosen, or to null when dismissed.
    */
   pickSaveFile(kind: SaveKind, defaultName: string, extension: string): Promise<string | null>;
+  /** pickDataFiles shows the OS file dialog for data files, several at once, and resolves to their paths. */
+  pickDataFiles(): Promise<string[]>;
+  /** pathOf is where a file dropped on the page is on this machine. */
+  pathOf(file: File): string;
+  /** onOpenFiles calls back with the files the system asked the app to open: its Open with, or a second start. */
+  onOpenFiles(open: (paths: string[]) => void): void;
   /** pickFolder shows the OS folder dialog and resolves to the folder's path, or to null when dismissed. */
   pickFolder(): Promise<string | null>;
   /** pathOf is where a file the page was given, chosen or dropped, is on this machine, or "" where it is on none. */

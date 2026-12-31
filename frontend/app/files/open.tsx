@@ -1,0 +1,357 @@
+import "@awesome.me/webawesome-pro/dist/components/button/button.js";
+import "@awesome.me/webawesome-pro/dist/components/dialog/dialog.js";
+import "@awesome.me/webawesome-pro/dist/components/textarea/textarea.js";
+import { faFileCsv } from "@fortawesome/sharp-solid-svg-icons/faFileCsv";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { useMutation } from "@tanstack/react-query";
+import { useEffect, useRef, useState } from "react";
+import { useLocation, useNavigate, useRevalidator } from "react-router";
+
+import { ErrorCallout } from "~/components/error-callout";
+import { type Command, useCommands } from "~/components/palette";
+import { type Connection, Engine } from "~/gen/dbselect/v1/connection_pb";
+import type { DataFile, UnopenedFile } from "~/gen/dbselect/v1/files_pb";
+import { client, queryClient } from "~/lib/api";
+import { desktop } from "~/lib/desktop";
+import { own, typed } from "~/lib/events";
+import { listenerSet } from "~/lib/listeners";
+import {
+  catalogQuery,
+  invalidateCatalog,
+  refreshSession,
+  rememberConnection,
+  useSession,
+} from "~/lib/session";
+import { countOf } from "~/lib/text";
+import { fileName, isFiles } from "./model";
+
+const asked = listenerSet();
+
+/** Purpose is what one file is asked for, where it is not to be opened beside others. */
+interface Purpose {
+  label: string;
+  action: string;
+  run: (path: string) => Promise<void>;
+}
+
+let wanted: Purpose | null = null;
+
+/** pickFile asks for one data file as openFiles does, and hands on its path. */
+export function pickFile(purpose: Purpose) {
+  wanted = purpose;
+  asked.notify();
+}
+
+/** openFiles asks for data files, from any screen: the OS's dialog in the desktop app, else a dialog for paths. */
+export function openFiles() {
+  asked.notify();
+}
+
+/**
+ * useSetFiles changes the files a connection has open and has everything that shows them read again. The connection,
+ * its tabs, and the files that stay are as they were.
+ */
+export function useSetFiles() {
+  const revalidator = useRevalidator();
+  return async (connection: Connection, files: Pick<DataFile, "path" | "csv">[]) => {
+    const response = await client.setOpenFiles({ connectionId: connection.id, files });
+    await refreshSession();
+    await Promise.all([
+      revalidator.revalidate(),
+      invalidateCatalog(connection.id),
+      queryClient.invalidateQueries({ queryKey: ["openFile", connection.id] }),
+    ]);
+    return response;
+  };
+}
+
+/** firstTable is the table of the first of paths, or of the connection's first file. */
+async function firstTable(connectionId: string, path?: string) {
+  const { schemas } = await queryClient.fetchQuery(catalogQuery(connectionId, false));
+  const schema = schemas[0];
+  const table = schema?.relations.find((r) => r.comment === path) ?? schema?.relations[0];
+  return schema && table
+    ? `/c/${connectionId}/t/${encodeURIComponent(schema.name)}/${encodeURIComponent(table.name)}`
+    : `/c/${connectionId}`;
+}
+
+/**
+ * FileOpener is how data files are opened from any screen: the Open CSV files dialog, Ctrl+O, a drop on the window,
+ * and the system's Open with. A workspace of files takes more into it, and anywhere else they open together as a
+ * connection of their own. What could not be opened is always said.
+ */
+export function FileOpener() {
+  const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const session = useSession();
+  const setFiles = useSetFiles();
+  const [typing, setTyping] = useState(false);
+  const [purpose, setPurpose] = useState<Purpose | null>(null);
+  const [paths, setPaths] = useState("");
+  const [unopened, setUnopened] = useState<UnopenedFile[]>([]);
+  const here = session.data?.connections.find(
+    (c) => pathname === `/c/${c.id}` || pathname.startsWith(`/c/${c.id}/`),
+  );
+  const into = here && isFiles(here) ? here : undefined;
+
+  const open = useMutation({
+    mutationFn: async ({ paths, purpose }: { paths: string[]; purpose?: Purpose | null }) => {
+      if (purpose) {
+        await purpose.run(paths[0]!);
+        return [];
+      }
+      const files = paths.map((path) => ({ path }) as DataFile);
+      if (into) {
+        const response = await setFiles(into, [...(into.files?.files ?? []), ...files]);
+        const added = response.connection?.files?.files[into.files?.files.length ?? 0];
+        const path = added?.path ?? paths[0];
+        await navigate(await firstTable(into.id, path), { viewTransition: true });
+        return response.unopenedFiles;
+      }
+      const response = await client.connect({
+        source: {
+          case: "fields",
+          value: { engine: Engine.FILES, target: { case: "files", value: { files } } },
+        },
+      });
+      await refreshSession();
+      if (response.connection) {
+        rememberConnection(response.connection.id);
+        await navigate(await firstTable(response.connection.id), { viewTransition: true });
+      }
+      return response.unopenedFiles;
+    },
+    onSuccess: (left) => {
+      setTyping(false);
+      setPaths("");
+      setUnopened(left);
+    },
+  });
+  const { mutate, reset } = open;
+
+  const ask = async () => {
+    reset();
+    const purpose = wanted;
+    wanted = null;
+    setPurpose(purpose);
+    const pick = desktop()?.pickDataFiles;
+    if (!pick) {
+      setTyping(true);
+      return;
+    }
+    const chosen = await pick();
+    if (chosen.length > 0) {
+      mutate({ paths: chosen, purpose });
+    }
+  };
+  // What the listeners below call, which outlive the render that made them.
+  const now = useRef({ ask, mutate });
+  now.current = { ask, mutate };
+
+  useEffect(() => asked.subscribe(() => void now.current.ask()), []);
+  useEffect(() => desktop()?.onOpenFiles?.((files) => now.current.mutate({ paths: files })), []);
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (
+        event.key.toLowerCase() === "o" &&
+        (event.ctrlKey || event.metaKey) &&
+        !event.shiftKey &&
+        !event.altKey
+      ) {
+        event.preventDefault();
+        void now.current.ask();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  useCommands((): Command[] => [
+    {
+      id: "open-files",
+      group: "Connections",
+      label: "Open CSV files…",
+      detail: "Ctrl+O",
+      icon: faFileCsv,
+      keywords: "tsv text file open drop",
+      run: () => void ask(),
+    },
+  ]);
+
+  const typedPaths = paths
+    .split("\n")
+    .map((p) => p.trim())
+    .filter((p) => p !== "");
+  const closed = () => {
+    setTyping(false);
+    reset();
+  };
+  // A drop or the OS's dialog has no dialog of the app's that its failure could be said in.
+  const failed = open.isError && !typing;
+  return (
+    <>
+      <DropVeil
+        into={here}
+        onFiles={(files) => {
+          reset();
+          mutate({ paths: files });
+        }}
+      />
+      <wa-dialog
+        label={purpose?.label ?? "Open CSV files"}
+        open={typing}
+        onwa-after-hide={own(closed)}
+        style={{ "--width": "36rem" }}
+      >
+        <form
+          className="wa-stack wa-gap-m"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (typedPaths.length > 0 && !open.isPending) {
+              mutate({ paths: typedPaths, purpose });
+            }
+          }}
+        >
+          <wa-textarea
+            autofocus
+            className="mono-value"
+            label={purpose ? "Path" : "Paths"}
+            placeholder={purpose ? "~/data/orders.csv" : "~/data/orders.csv\n~/data/customers.tsv"}
+            rows={purpose ? 1 : 4}
+            resize="auto"
+            spellcheck={false}
+            value={paths}
+            onInput={(e) => setPaths(typed(e))}
+          >
+            <span slot="hint">
+              {purpose ? "A file" : "One path a line,"} on the machine dbSelect runs on.{" "}
+              {!purpose && "Each file is a table, opened read-only: "}
+              {purpose ? "It is opened read-only: " : ""}dbSelect never writes to it.
+            </span>
+          </wa-textarea>
+          {open.isError && <ErrorCallout title="Nothing was opened" error={open.error} />}
+        </form>
+        <wa-button slot="footer" appearance="plain" onClick={() => setTyping(false)}>
+          Cancel
+        </wa-button>
+        <wa-button
+          slot="footer"
+          variant="brand"
+          className="cta"
+          disabled={typedPaths.length === 0}
+          loading={open.isPending}
+          onClick={() => mutate({ paths: typedPaths, purpose })}
+        >
+          {purpose?.action ?? "Open"}
+        </wa-button>
+      </wa-dialog>
+      <wa-dialog
+        label={
+          failed ? "The files were not opened" : `${countOf(unopened.length, "file")} not opened`
+        }
+        open={failed || unopened.length > 0}
+        onwa-after-hide={own(() => {
+          setUnopened([]);
+          reset();
+        })}
+      >
+        {failed ? (
+          <ErrorCallout title="Nothing was opened" error={open.error} />
+        ) : (
+          <ul className="unopened">
+            {unopened.map((file) => (
+              <li key={file.path}>
+                <strong className="mono" title={file.path}>
+                  {fileName(file.path)}
+                </strong>
+                <span>{file.reason}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+        <wa-button slot="footer" variant="brand" data-dialog="close">
+          Close
+        </wa-button>
+      </wa-dialog>
+    </>
+  );
+}
+
+/**
+ * A drag that has said nothing for this long has left the window: no event says so reliably. One held still speaks
+ * every 350 ms, give or take 200.
+ */
+const LEFT_MS = 700;
+
+/**
+ * DropVeil lies over the window while a file is dragged over it, and takes the drop. Only the desktop app knows
+ * where a dropped file is, so a browser has none. A dialog that takes a file keeps its own drop.
+ */
+function DropVeil({
+  into,
+  onFiles,
+}: {
+  into: Connection | undefined;
+  onFiles: (paths: string[]) => void;
+}) {
+  const [over, setOver] = useState(false);
+  const take = useRef(onFiles);
+  take.current = onFiles;
+  useEffect(() => {
+    const pathOf = desktop()?.pathOf;
+    if (!pathOf) {
+      return;
+    }
+    let timer = 0;
+    const ours = (event: DragEvent) =>
+      event.dataTransfer?.types.includes("Files") &&
+      document.querySelector("wa-dialog[open] wa-file-input") === null;
+    const onOver = (event: DragEvent) => {
+      if (!ours(event)) {
+        return;
+      }
+      event.preventDefault();
+      setOver(true);
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => setOver(false), LEFT_MS);
+    };
+    const onDrop = (event: DragEvent) => {
+      if (!ours(event)) {
+        return;
+      }
+      event.preventDefault();
+      window.clearTimeout(timer);
+      setOver(false);
+      const paths = [...(event.dataTransfer?.files ?? [])].map(pathOf).filter((p) => p !== "");
+      if (paths.length > 0) {
+        take.current(paths);
+      }
+    };
+    // Over an element new to it a drag only enters, and what does not take that is refused the drop.
+    window.addEventListener("dragenter", onOver);
+    window.addEventListener("dragover", onOver);
+    window.addEventListener("drop", onDrop);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("dragenter", onOver);
+      window.removeEventListener("dragover", onOver);
+      window.removeEventListener("drop", onDrop);
+    };
+  }, []);
+  if (!over) {
+    return null;
+  }
+  const adds = into !== undefined && isFiles(into);
+  return (
+    <div className="drop-veil" aria-hidden="true">
+      <div className="drop-veil-frame">
+        <FontAwesomeIcon icon={faFileCsv} />
+        <strong>{adds ? "Drop to add to these files" : "Drop to open"}</strong>
+        <p>CSV, TSV, and text files open read-only. dbSelect never writes to them.</p>
+        {into && !adds && (
+          <p>It opens as a table of its own. To load it into a table, use Import.</p>
+        )}
+      </div>
+    </div>
+  );
+}

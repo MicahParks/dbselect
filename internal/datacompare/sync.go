@@ -259,12 +259,12 @@ func (r *Result) Sync(ctx context.Context, sel Selection, progress func(table in
 	}
 	defer source.Close()
 	defer target.Close()
-	writer, err := r.Plan.Target.DB.DataWriter(ctx)
+	writer, err := r.Plan.Target.database().DataWriter(ctx)
 	if err != nil {
 		return nil, err
 	}
 	defer writer.Rollback()
-	s := &syncer{res: r, d: r.Plan.Target.DB.DataDialect(), source: source, target: target, writer: writer, rows: writer, works: works, progress: progress}
+	s := &syncer{res: r, d: r.Plan.Target.database().DataDialect(), source: source, target: target, writer: writer, rows: writer, works: works, progress: progress}
 	if err := s.write(ctx); err != nil {
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
@@ -311,7 +311,7 @@ func (r *Result) Script(ctx context.Context, sel Selection, header []string, to 
 	}
 	defer source.Close()
 	defer target.Close()
-	s := &syncer{res: r, d: r.Plan.Target.DB.DataDialect(), source: source, target: target, script: to, works: works, progress: progress}
+	s := &syncer{res: r, d: r.Plan.Target.database().DataDialect(), source: source, target: target, script: to, works: works, progress: progress}
 	if slices.ContainsFunc(works, func(w *work) bool { return !w.sure }) {
 		rows, err := r.Plan.Target.DB.DataReader(ctx, false)
 		if err != nil {
@@ -332,7 +332,7 @@ func (r *Result) Script(ctx context.Context, sel Selection, header []string, to 
 		if !w.kinds[Delete] {
 			continue
 		}
-		keys, err := r.Plan.Target.DB.Referencing(ctx, w.t.Target.Schema, w.t.Target.Name)
+		keys, err := r.Plan.Target.database().Referencing(ctx, w.t.Target.Schema, w.t.Target.Name)
 		if err != nil {
 			return nil, err
 		}
@@ -409,6 +409,9 @@ func (r *Result) works(sel Selection) ([]*work, error) {
 		if t.Target.NoSync != "" {
 			return nil, selectionError("%s cannot be synced: %s", name, t.Target.NoSync)
 		}
+		if why := tr.NoSync(); why != "" {
+			return nil, selectionError("%s cannot be synced: %s", name, why)
+		}
 		w := &work{r: tr, t: t, place: chosen.Table, rel: r.Plan.Target.relation(name), from: r.Plan.Target.from(t.Target), parent: -1, out: SyncedTable{Table: chosen.Table}}
 		for k, pick := range chosen.Picks {
 			w.all[k], w.ids[k] = pick.All, make(map[ID]bool, len(pick.IDs))
@@ -437,7 +440,7 @@ func (r *Result) works(sel Selection) ([]*work, error) {
 		w.sure = slices.Equal(slices.Sorted(slices.Values(t.KeyNames())), slices.Sorted(slices.Values(t.Target.Key)))
 		for _, c := range t.Columns {
 			if c.Left && c.Target.Always {
-				column := r.Plan.Target.DB.DataDialect().Quote(c.Target.Name)
+				column := r.Plan.Target.database().DataDialect().Quote(c.Target.Name)
 				w.still = append(w.still, column+" = "+column)
 			}
 		}
@@ -502,7 +505,7 @@ func (s *syncer) write(ctx context.Context) error {
 	for _, w := range s.works {
 		// A new row may take a unique value a row to delete still holds, which no key keeps from going first.
 		if w.kinds[Delete] && w.kinds[Insert] && w.t.Target.Unique && len(w.lateOut) == 0 {
-			keys, err := s.res.Plan.Target.DB.Referencing(ctx, w.t.Target.Schema, w.t.Target.Name)
+			keys, err := s.res.Plan.Target.database().Referencing(ctx, w.t.Target.Schema, w.t.Target.Name)
 			if err != nil {
 				return err
 			}
@@ -592,7 +595,7 @@ func (s *syncer) each(ctx context.Context, w *work, want [kinds]bool, links bool
 		digests[k] = sha256.New()
 	}
 	keep := first
-	_, err := w.t.merge(ctx, s.res.Plan, s.source, s.target, nil, func(d *diff) error {
+	_, err := w.t.merge(ctx, s.res.Plan, s.source, s.target, nil, nil, func(d *diff) error {
 		if !check[d.kind] {
 			return nil
 		}
@@ -955,7 +958,7 @@ func (s *syncer) unlink(ctx context.Context, w *work) error {
 func (s *syncer) deletes(ctx context.Context, w *work, lock bool) error {
 	var spreading []engine.ForeignKey
 	if s.writer != nil {
-		keys, err := s.res.Plan.Target.DB.Referencing(ctx, w.t.Target.Schema, w.t.Target.Name)
+		keys, err := s.res.Plan.Target.database().Referencing(ctx, w.t.Target.Schema, w.t.Target.Name)
 		if err != nil {
 			return err
 		}
@@ -1182,7 +1185,7 @@ func (s *syncer) reach(ctx context.Context, w *work, ops []*op, keys []engine.Fo
 	if len(keys) == 0 {
 		return nil
 	}
-	db, q := s.res.Plan.Target.DB, s.d.Quote
+	db, q := s.res.Plan.Target.database(), s.d.Quote
 	type step struct {
 		fk    engine.ForeignKey
 		outer *step

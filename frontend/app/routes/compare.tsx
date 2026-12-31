@@ -6,11 +6,12 @@ import { useLocation, useNavigate } from "react-router";
 
 import { forgetTab } from "~/compare/data-store";
 import { DataView } from "~/compare/data-view";
-import { sourceFile } from "~/compare/files";
+import { FILES_SCHEMA, sourceFile } from "~/compare/files";
 import { CompareFrame, type Frame } from "~/compare/frame";
 import type { Picked } from "~/compare/sides";
 import { StructureView } from "~/compare/structure-view";
 import { EmptyState } from "~/components/feedback";
+import { isFiles } from "~/files/model";
 import { Capability, type Connection } from "~/gen/dbselect/v1/connection_pb";
 import { can, lacks } from "~/lib/engine";
 import { catalogQuery, label, rememberConnection, useSession } from "~/lib/session";
@@ -31,6 +32,9 @@ const capabilities: Record<CompareView, Capability> = {
 
 /** named is a schema as a compare names it: by its connection too, where the other side's is another. */
 function named(connection: Connection | undefined, schema: string, other: Connection | undefined) {
+  if (connection && isFiles(connection)) {
+    return label(connection);
+  }
   return connection && other && connection.id !== other.id
     ? `${label(connection)}.${schema}`
     : schema;
@@ -70,18 +74,23 @@ export default function CompareTab() {
   const fallback =
     connection.defaultSchema || catalog.data?.schemas.find((s) => !s.system)?.name || "";
 
+  const from = [connection, ...peers].find((c) => c.id === (asked.source || connection.id));
+  const onlySchema = from && isFiles(from) ? FILES_SCHEMA : "";
   // The workspace's own connection as a source has no name, so one compare has one address.
   const comparison = useMemo<Comparison>(
     () => ({
       ...asked,
       source: asked.source === connection.id ? "" : asked.source,
+      sourceSchema: asked.sourceSchema || onlySchema,
       targetSchema: asked.targetSchema || fallback,
     }),
-    [asked, connection.id, fallback],
+    [asked, connection.id, fallback, onlySchema],
   );
   const href = compareHref(connection.id, comparison);
   const stale =
-    asked.source !== comparison.source || asked.targetSchema !== comparison.targetSchema;
+    asked.source !== comparison.source ||
+    asked.sourceSchema !== comparison.sourceSchema ||
+    asked.targetSchema !== comparison.targetSchema;
   useEffect(() => {
     if (stale) {
       void navigate(href, { replace: true });
@@ -109,13 +118,22 @@ export default function CompareTab() {
 
   /** pick opens the compare of other schemas in this one's place, in the workspace of whichever is its target. */
   const pick = (next: Picked) => {
+    // A file is a table of its own connection alone: another target has none of that name.
+    const crosses =
+      next.target !== connection.id &&
+      [connection, ...peers].some((c) => (c === connection || c.id === next.target) && isFiles(c));
     const to: Comparison = {
       source: next.source === next.target ? "" : next.source,
-      sourceSchema: next.sourceSchema,
+      // A connection of files has one schema, and a compare one address.
+      sourceSchema:
+        next.sourceSchema ||
+        ([connection, ...peers].some((c) => c.id === next.source && isFiles(c))
+          ? FILES_SCHEMA
+          : ""),
       targetSchema: next.targetSchema,
       ...(next.file ? { file: next.file } : {}),
       view: comparison.view,
-      table: comparison.table,
+      table: next.table ?? (crosses ? undefined : comparison.table),
     };
     const shown = store.snapshot().find((t) => tabShown(connection.id, t, location));
     if (shown) {
@@ -151,6 +169,7 @@ export default function CompareTab() {
     sourceName: file ? file.name : named(source, sourceSchema, connection),
     targetName: named(connection, targetSchema, source),
     picked,
+    files: { source: source !== undefined && isFiles(source), target: isFiles(connection) },
     same: picked && source?.id === connection.id && sourceSchema === targetSchema,
     onPick: pick,
   };

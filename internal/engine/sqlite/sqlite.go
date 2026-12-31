@@ -259,23 +259,7 @@ func opened(ctx context.Context, p engine.Params, file string, own, customers dr
 		d.db.SetMaxOpenConns(int(p.PoolSize))
 	}
 	d.db.SetConnMaxIdleTime(idleFor)
-	d.Runner = sqldb.New(d.db, customers, sqldb.Kit{
-		Dialect:     dialect,
-		Syntax:      sqlsplit.SQLite,
-		Column:      column,
-		ReadOnly:    readOnly,
-		Affected:    affected,
-		Transaction: transaction,
-		Describe:    describe,
-		// SQLite's limit before 3.32, which every build takes.
-		MaxParams:        999,
-		TransactionalDDL: true,
-		Explain:          d.explain,
-		Binder:           binder,
-		Typed:            d.typed,
-		RowKey:           d.rowKey,
-		Cascade:          d.cascader(),
-	})
+	d.Runner = sqldb.New(d.db, customers, d.kit())
 
 	// Reading the schema is what tells a database from any other file.
 	var version string
@@ -297,6 +281,26 @@ func opened(ctx context.Context, p engine.Params, file string, own, customers dr
 		ReadOnly:      p.ReadOnly,
 	}
 	return d, nil
+}
+
+func (d *DB) kit() sqldb.Kit {
+	return sqldb.Kit{
+		Dialect:     dialect,
+		Syntax:      sqlsplit.SQLite,
+		Column:      column,
+		ReadOnly:    readOnly,
+		Affected:    affected,
+		Transaction: transaction,
+		Describe:    describe,
+		// SQLite's limit before 3.32, which every build takes.
+		MaxParams:        999,
+		TransactionalDDL: true,
+		Explain:          d.explain,
+		Binder:           binder,
+		Typed:            d.typed,
+		RowKey:           d.rowKey,
+		Cascade:          d.cascader(),
+	}
 }
 
 func (d *DB) Info() engine.Info {

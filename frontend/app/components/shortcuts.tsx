@@ -24,6 +24,7 @@ const GROUPS: { title: string; keys: [string[], string][] }[] = [
     keys: [
       [["Ctrl", "K"], "Search tables, queries, and actions"],
       [["Ctrl", "P"], "The same search"],
+      [["Ctrl", "O"], "Open CSV files"],
     ],
   },
   {
@@ -45,6 +46,7 @@ const GROUPS: { title: string; keys: [string[], string][] }[] = [
     title: "Tables",
     keys: [
       [["Ctrl", "S"], "Commit the pending changes, or apply the structure's"],
+      [["Ctrl", "G"], "Go to a row of a CSV file by its number"],
       [["Right click"], "A cell's menu: view, edit, copy, filter"],
       [["Middle click"], "Close a tab"],
     ],

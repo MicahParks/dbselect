@@ -181,7 +181,10 @@ func (c *Connection) validate() error {
 		return errors.New("readOnly cannot be combined with pooler: a pooler lends each transaction whichever of its server connections is free, and a read-only session is a setting of one")
 	}
 	if rules.File {
-		return c.validateFile()
+		return c.validateFile(rules)
+	}
+	if c.Files != nil {
+		return errors.New(`files needs "engine": "files"`)
 	}
 	if err := c.validateSecret(); err != nil {
 		return err
@@ -508,10 +511,22 @@ func keeperOf(word string, command []string) (string, string) {
 	return word + "Store", "the keyring keeps"
 }
 
-// validateFile checks an entry for an engine that opens a file: a path or a URL, the SSH server that
+// validateFile checks an entry for an engine that opens a file or data files: a path or a URL, the SSH server that
 // holds it where it is not on this machine, and nothing of a database server's.
-func (c *Connection) validateFile() error {
+func (c *Connection) validateFile(rules engine.Traits) error {
 	switch {
+	case rules.Files && (c.URL != "" || c.File != ""):
+		return errors.New("data files are named by files, not by a url or a file")
+	case rules.Files && len(c.Files) == 0:
+		return errors.New("files is required")
+	case rules.Files && slices.ContainsFunc(c.Files, func(f DataFile) bool { return f.Path == "" }):
+		return errors.New("each of files needs its path")
+	case rules.Files && c.SSH != nil:
+		return errors.New("ssh does not apply to data files")
+	case rules.Files:
+		// The files are the whole of it.
+	case c.Files != nil:
+		return errors.New(`files needs "engine": "files"`)
 	case c.URL != "" && c.File != "":
 		return errors.New("set either url or file, not both")
 	case c.URL == "" && c.File == "":

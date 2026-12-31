@@ -37,6 +37,13 @@ type batch struct {
 	buf   []byte
 	// ends is where each value ends in buf, below zero for NULL.
 	ends []int
+	// numbers and malformed are a file's rows', a WrittenRow's.
+	numbers   []uint64
+	malformed []string
+}
+
+func (b *batch) clear() {
+	b.buf, b.ends, b.numbers, b.malformed = b.buf[:0], b.ends[:0], b.numbers[:0], b.malformed[:0]
 }
 
 func (b *batch) add(values [][]byte) {
@@ -88,6 +95,17 @@ func (e *KeyError) Error() string {
 	return fmt.Sprintf("%s in the %s: %s", strings.Join(e.Columns, ", "), e.Side, e.Reason)
 }
 
+// row is one row of a side, its values in the batch it was read in.
+type row struct {
+	values [][]byte
+	// key is the row's as the target's columns keep it.
+	key [][]byte
+	// again is a row whose key is the one before it's.
+	again bool
+	batch *batch
+	at    int
+}
+
 // side reads one side's rows in the key's order.
 type side struct {
 	table  *Table
@@ -95,32 +113,34 @@ type side struct {
 	out    chan *batch
 	free   chan *batch
 	// err is the read's own error, set before out closes.
-	err  error
-	cur  *batch
-	at   int
-	row  [][]byte
-	read uint64
-	// key is the row's key as the target's columns keep it, last the row's before it.
-	key, last [][]byte
-	begun     bool
-	ended     bool
+	err error
+	// batch is what is read from, and at the place in it of the row read last.
+	batch *batch
+	at    int
+	// row is the side's row, and ahead the one after it, whose batch is nil past the last.
+	*row
+	ahead *row
+	begun bool
+	read  uint64
+	// repeats lets a key stand for several rows, and aside is given a row whose key names none.
+	repeats bool
+	aside   func(s Skip, r *row) error
 }
 
 func (t *Table) open(ctx context.Context, wg *sync.WaitGroup, from Side, reader engine.DataReader, source bool) *side {
+	slot := func() *row { return &row{values: make([][]byte, len(t.compared)), key: make([][]byte, len(t.keys))} }
 	s := &side{
 		table: t, source: source,
-		out: make(chan *batch, ahead), free: make(chan *batch, ahead+2),
-		row: make([][]byte, len(t.compared)),
-		key: make([][]byte, len(t.keys)), last: make([][]byte, len(t.keys)),
+		out: make(chan *batch, ahead), free: make(chan *batch, ahead+3),
+		row: slot(), ahead: slot(),
 	}
-	st, columns := t.read(from, source, t.keys)
 	take := func() *batch {
 		select {
 		case b := <-s.free:
-			b.buf, b.ends = b.buf[:0], b.ends[:0]
+			b.clear()
 			return b
 		default:
-			return &batch{width: len(columns)}
+			return &batch{width: len(t.compared)}
 		}
 	}
 	wg.Go(func() {
@@ -134,11 +154,7 @@ func (t *Table) open(ctx context.Context, wg *sync.WaitGroup, from Side, reader 
 				return ctx.Err()
 			}
 		}
-		s.err = reader.ReadData(ctx, st, columns, func(values [][]byte) error {
-			if !taken(columns, values) {
-				return nil
-			}
-			b.add(values)
+		full := func() error {
 			if !b.full() {
 				return nil
 			}
@@ -147,7 +163,23 @@ func (t *Table) open(ctx context.Context, wg *sync.WaitGroup, from Side, reader 
 			}
 			b = take()
 			return nil
-		})
+		}
+		if w, ok := reader.(engine.WrittenReader); ok {
+			s.err = t.readWritten(ctx, w, func(r engine.WrittenRow) error {
+				b.add(r.Values)
+				b.numbers, b.malformed = append(b.numbers, r.Number), append(b.malformed, r.Malformed)
+				return full()
+			})
+		} else {
+			st, columns := t.read(from, source, t.keys)
+			s.err = reader.ReadData(ctx, st, columns, func(values [][]byte) error {
+				if !taken(columns, values) {
+					return nil
+				}
+				b.add(values)
+				return full()
+			})
+		}
 		if s.err == nil && b.rows() > 0 {
 			s.err = send()
 		}
@@ -178,61 +210,122 @@ func (s *side) name() string {
 // next moves to the side's next row, and is false after its last. A read that stopped early is an error, never an
 // end.
 func (s *side) next() (bool, error) {
-	if s.ended {
+	if !s.begun {
+		if err := s.fetch(); err != nil {
+			return false, err
+		}
+	}
+	was := s.row.batch
+	s.row, s.ahead = s.ahead, s.row
+	s.begun = true
+	if s.row.batch == nil {
+		s.ahead.batch = nil
 		return false, nil
 	}
-	if s.cur == nil || s.at+1 >= s.cur.rows() {
-		if s.cur != nil {
-			select {
-			case s.free <- s.cur:
-			default:
-			}
-		}
-		b, ok := <-s.out
-		if !ok {
-			s.ended, s.cur = true, nil
-			if s.err != nil {
-				return false, fmt.Errorf("the %s: %w", s.name(), s.err)
-			}
-			return false, nil
-		}
-		s.cur, s.at = b, -1
-	}
-	s.at++
-	s.cur.row(s.at, s.row)
+	s.release(was)
 	s.read++
-	return true, s.readKey()
+	return true, s.fetch()
 }
 
-func (s *side) readKey() error {
-	s.key, s.last = s.last, s.key
+// release lets a batch be used again once neither row is of it.
+func (s *side) release(b *batch) {
+	if b == nil || b == s.batch || b == s.row.batch {
+		return
+	}
+	select {
+	case s.free <- b:
+	default:
+	}
+}
+
+// fetch reads the row ahead.
+func (s *side) fetch() error {
+	for {
+		if s.batch == nil || s.at+1 >= s.batch.rows() {
+			b, ok := <-s.out
+			was := s.batch
+			s.batch, s.at = b, -1
+			s.release(was)
+			if !ok {
+				s.ahead.batch = nil
+				if s.err != nil {
+					return fmt.Errorf("the %s: %w", s.name(), s.err)
+				}
+				return nil
+			}
+		}
+		s.at++
+		s.ahead.batch, s.ahead.at = s.batch, s.at
+		s.batch.row(s.at, s.ahead.values)
+		ok, err := s.readKey()
+		if ok || err != nil {
+			return err
+		}
+	}
+}
+
+// readKey reads the key of the row ahead, and is false for a row it has set aside.
+func (s *side) readKey() (bool, error) {
 	order := 0
 	for i, k := range s.table.keys {
 		c := s.table.column(k)
-		value, conv := s.row[k], &c.key.target
+		value, conv := s.ahead.values[k], &c.key.target
 		if s.source {
 			conv = &c.key.source
 		}
-		if c.key.null(value) {
-			return s.keyError("some rows are NULL there, and a NULL names no row")
+		if c.key.null(value) || (s.source && c.key.nothing(value)) {
+			if s.aside != nil {
+				return false, s.aside(s.skip(k, "it has no value there, and the key names its row"), s.ahead)
+			}
+			return false, s.keyError("some rows are NULL there, and a NULL names no row")
 		}
 		var ok bool
-		if s.key[i], _, ok = conv.convert(s.key[i][:0], value); !ok {
-			return s.keyError(fmt.Sprintf("%q is not %s", cut(string(value), 80), names[c.Target.Type.Kind]))
+		if s.ahead.key[i], _, ok = conv.convert(s.ahead.key[i][:0], value); !ok {
+			if s.aside != nil {
+				return false, s.aside(s.skip(k, "it is not "+names[c.Target.Type.Kind]), s.ahead)
+			}
+			return false, s.keyError(fmt.Sprintf("%q is not %s", cut(string(value), 80), names[c.Target.Type.Kind]))
 		}
 		if order == 0 && s.begun {
-			order = c.compareKeys(s.last[i], s.key[i])
+			order = c.compareKeys(s.key[i], s.ahead.key[i])
 		}
 	}
+	s.ahead.again = s.begun && order == 0
 	switch {
-	case !s.begun:
-		s.begun = true
-	case order == 0:
-		return s.keyError(fmt.Sprintf("more than one row has %s, so the columns do not name one row", s.shown()))
+	case s.ahead.again && !s.repeats:
+		return false, s.keyError(fmt.Sprintf("more than one row has %s, so the columns do not name one row", s.shown()))
 	case order > 0:
-		return s.keyError(fmt.Sprintf("the database does not sort %s where the other side would, so the two cannot be read side by side", s.shown()))
+		return false, s.keyError(fmt.Sprintf("the database does not sort %s where the other side would, so the two cannot be read side by side", s.shown()))
 	}
-	return nil
+	return true, nil
+}
+
+// skip is the row ahead with the value at place i that keeps it from being compared.
+func (s *side) skip(i int, why string) Skip {
+	r := s.ahead
+	c := s.table.column(i)
+	column, name := c.Target, c.Target.Name
+	if s.source {
+		column = c.Source
+	}
+	out := Skip{Number: r.number(), Column: name, Reason: why, Key: true}
+	out.Value = s.table.value(column, r.values[i])
+	return out
+}
+
+// number is the row's place in its file, zero in a database.
+func (r *row) number() uint64 {
+	if r.batch == nil || r.batch.numbers == nil {
+		return 0
+	}
+	return r.batch.numbers[r.at]
+}
+
+func (r *row) malformed() string {
+	if r.batch.malformed == nil {
+		return ""
+	}
+	return r.batch.malformed[r.at]
 }
 
 func (s *side) shown() string {
@@ -242,7 +335,7 @@ func (s *side) shown() string {
 		if s.source {
 			c = s.table.column(k).Source
 		}
-		values[i] = showText(c, s.row[k], 80)
+		values[i] = showText(c, s.ahead.values[k], 80)
 	}
 	return strings.Join(values, ", ")
 }
@@ -266,6 +359,8 @@ type diff struct {
 	source, target [][]byte
 	// changed are the places of the values that differ, in an Update.
 	changed []int
+	// number is the row's place in the source's file, zero where it has none.
+	number uint64
 }
 
 // merged is what a merge counted.
@@ -277,8 +372,54 @@ type merged struct {
 	source, target uint64
 }
 
-// merge reads both sides of the pair to their end and hands on each row they do not share, in the key's order.
-func (t *Table) merge(ctx context.Context, p *Plan, source, target engine.DataReader, progress func(source, target uint64), on func(d *diff) error) (merged, error) {
+// asides are given what a compare with a file compares with nothing.
+type asides struct {
+	skip   func(s Skip, r *row) error
+	repeat func(r Repeat) error
+	// again is given every row of a repeated key, where it is set, before repeat is given the key.
+	again func(source bool, r *row) error
+}
+
+var ignored = &asides{skip: func(Skip, *row) error { return nil }, repeat: func(Repeat) error { return nil }}
+
+// again reports a row after this one of the same key.
+func (s *side) again() bool { return s.ahead.batch != nil && s.ahead.again }
+
+// gather reads every row of the side's key, and lists the first.
+func (s *side) gather(rows *[]RepeatedRow, each func(source bool, r *row) error) (n uint64, more bool, err error) {
+	for {
+		if each != nil {
+			if err := each(s.source, s.row); err != nil {
+				return n, false, err
+			}
+		}
+		if n++; len(*rows) < repeatedRows {
+			*rows = append(*rows, RepeatedRow{Number: s.number(), Values: s.table.values(s.source, s.values)})
+		}
+		again := s.again()
+		if more, err = s.next(); err != nil || !again {
+			return n, more, err
+		}
+	}
+}
+
+// unheld is why a file's row is not compared, and false where it is.
+func (t *Table) unheld(r *row, scratch *[]byte) (Skip, bool) {
+	if why := r.malformed(); why != "" {
+		return Skip{Number: r.number(), Reason: why}, true
+	}
+	for i, v := range r.values {
+		if c := t.column(i); !c.pair.holds(v, scratch) {
+			return Skip{Number: r.number(), Column: c.Target.Name, Value: t.value(c.Source, v), Reason: "it is not " + names[c.Target.Type.Kind]}, true
+		}
+	}
+	return Skip{}, false
+}
+
+// merge reads both sides of the pair to their end and hands on each row they do not share, in the key's order. Where
+// the source is a file, a key more than one row has and a value the target cannot hold do not end it: aside is given
+// them, and the target's rows of their keys are no difference.
+func (t *Table) merge(ctx context.Context, p *Plan, source, target engine.DataReader, progress func(source, target uint64), aside *asides, on func(d *diff) error) (merged, error) {
 	m := merged{rounded: make([]uint64, len(t.compared))}
 	// The readers are used again: both have let go of them before merge returns.
 	ctx, stop := context.WithCancel(ctx)
@@ -287,6 +428,17 @@ func (t *Table) merge(ctx context.Context, p *Plan, source, target engine.DataRe
 	defer stop()
 	src := t.open(ctx, &wg, p.Source, source, true)
 	dst := t.open(ctx, &wg, p.Target, target, false)
+	file := p.Source.written() != nil
+	if file {
+		if aside == nil {
+			aside = ignored
+		}
+		src.repeats, dst.repeats, src.aside = true, true, aside.skip
+		if progress != nil {
+			// The first row waits for the whole file to be sorted.
+			progress(0, 0)
+		}
+	}
 
 	var a, b []byte
 	d := &diff{}
@@ -315,21 +467,54 @@ func (t *Table) merge(ctx context.Context, p *Plan, source, target engine.DataRe
 				}
 			}
 		}
+		if file && (order <= 0 && src.again() || order >= 0 && dst.again()) {
+			var repeat Repeat
+			if order <= 0 {
+				if repeat.SourceRows, more, err = src.gather(&repeat.Source, aside.again); err != nil {
+					return m, err
+				}
+			}
+			if order >= 0 {
+				if repeat.TargetRows, left, err = dst.gather(&repeat.Target, aside.again); err != nil {
+					return m, err
+				}
+			}
+			if err := aside.repeat(repeat); err != nil {
+				return m, err
+			}
+			continue
+		}
+		if file && order <= 0 {
+			if skip, ok := t.unheld(src.row, &a); ok {
+				if err := aside.skip(skip, src.row); err != nil {
+					return m, err
+				}
+				if more, err = src.next(); err != nil {
+					return m, err
+				}
+				if order == 0 {
+					if left, err = dst.next(); err != nil {
+						return m, err
+					}
+				}
+				continue
+			}
+		}
 		d.source, d.target, d.changed = nil, nil, d.changed[:0]
 		switch {
 		case order < 0:
-			d.kind, d.source = Insert, src.row
+			d.kind, d.source, d.number = Insert, src.values, src.number()
 			for i := range t.compared {
-				if t.column(i).pair.rounds(src.row[i], &a) {
+				if t.column(i).pair.rounds(src.values[i], &a) {
 					m.rounded[i]++
 				}
 			}
 		case order > 0:
-			d.kind, d.target = Delete, dst.row
+			d.kind, d.target, d.number = Delete, dst.values, 0
 		default:
-			d.kind, d.source, d.target = Update, src.row, dst.row
+			d.kind, d.source, d.target, d.number = Update, src.values, dst.values, src.number()
 			for i := range t.compared {
-				same, rounded := t.column(i).pair.same(src.row[i], dst.row[i], &a, &b)
+				same, rounded := t.column(i).pair.same(src.values[i], dst.values[i], &a, &b)
 				if rounded {
 					m.rounded[i]++
 				}

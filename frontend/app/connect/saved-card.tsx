@@ -43,6 +43,9 @@ export function describe(c: SavedConnection): string {
   if (target.case === "file") {
     return target.value;
   }
+  if (target.case === "files") {
+    return target.value.files.map((f) => f.path).join(", ");
+  }
   if (target.case === "server") {
     const server = target.value;
     if (c.engine === Engine.DYNAMODB) {

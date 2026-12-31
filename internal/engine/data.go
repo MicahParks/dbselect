@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"time"
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
 )
@@ -27,6 +28,8 @@ const (
 	KindJSON
 	// KindOwn is a type of the engine's own, compared as its text and only with the same type of the same engine.
 	KindOwn
+	// KindWritten is text as a file has it, of no type of its own: every kind but KindOwn reads its own values from it.
+	KindWritten
 )
 
 const (
@@ -198,17 +201,97 @@ type MovedSequence struct {
 	Table, Column, Next string
 }
 
-// DataComparer is an engine whose tables' rows are compared with another database's, and written to match them.
-type DataComparer interface {
+// DataSource is an engine whose tables' rows are compared with another's: a DataComparer, or a WrittenSource.
+type DataSource interface {
 	DB
-	SchemaDiagrammer
-	DataDialect() DataDialect
 	DataTable(ctx context.Context, schema, name string) (DataTable, error)
-	// Referencing lists the foreign keys that point at a table, from any schema.
-	Referencing(ctx context.Context, schema, name string) ([]ForeignKey, error)
 	// DataReader opens a snapshot. beside is a reader that runs while a DataWriter of the same database holds its
 	// changes: it must not wait for them.
 	DataReader(ctx context.Context, beside bool) (DataReader, error)
+}
+
+// WrittenSource is a DataSource of files, whose values are KindWritten and which nothing writes: no target of a sync.
+// Its DataReader is a WrittenReader.
+type WrittenSource interface {
+	DataSource
+	DataTables() []string
+	// Opening tells one opening of a table's file from another: it equals what it was until the file is opened again.
+	Opening(table string) any
+	// MatchWritten compares a table of its own with one of another's. progress is given the share of the work done.
+	MatchWritten(ctx context.Context, table string, other WrittenSource, theirs string, how WrittenMatch, progress func(done float64)) (*WrittenMatched, error)
+}
+
+// WrittenReader reads rows no SQL sorts.
+type WrittenReader interface {
+	DataReader
+	// ReadWritten hands row each row that where keeps, in the order of the bytes key appends for it, and the file's own
+	// where those are alike. key is called from several goroutines at once, with the columns' values.
+	ReadWritten(ctx context.Context, table, where string, columns []string, key func(out []byte, values [][]byte) []byte, row func(r WrittenRow) error) error
+}
+
+// WrittenRow is a row of a file. Its values hold until the next is read.
+type WrittenRow struct {
+	Values [][]byte
+	// Number is the row's place in the file, from 1.
+	Number uint64
+	// Malformed says why its values may not be its columns' own; empty where they are.
+	Malformed string
+	// Missing are the places of the values the row has no field for, which are nil as an empty field's is.
+	Missing []int
+}
+
+// WrittenMatch is how two files' tables are compared.
+type WrittenMatch struct {
+	Columns []WrittenPair
+	// Key is the places in Columns of those that name one row. Without one, whole rows are compared, each as often as
+	// it is there.
+	Key []int
+	// Where and TheirWhere are the conditions of the rows compared, and Shown how many of each kind are listed.
+	Where, TheirWhere string
+	Shown             int
+	// Each is given every difference, and none is listed. A row of a repeated key is given by itself, as Repeated.
+	Each func(d WrittenDifference) error
+}
+
+// WrittenPair is a column of each. Numbers and Dates are how far apart two values may be and still be the same, nil
+// where they are compared as they are written.
+type WrittenPair struct {
+	Own, Other            string
+	Numbers               *float64
+	Dates                 *time.Duration
+	IgnoreCase, TrimSpace bool
+}
+
+// WrittenMatched is what a compare of two files found: the counts are exact, and the lists the first of each.
+type WrittenMatched struct {
+	Same, Different, OnlyOwn, OnlyOther, Repeated uint64
+	Differ, Own, Other                            []WrittenDifference
+	Repeats                                       []WrittenRepeat
+}
+
+// WrittenDifference is a row of each, or of one alone. Its values are the columns' of the match, and its own to keep.
+type WrittenDifference struct {
+	Own, Other *WrittenRow
+	// Times is how many such rows there are, above one where whole rows are compared.
+	Times uint64
+	// Changed are the places in Columns of the values that differ.
+	Changed  []int
+	Repeated bool
+}
+
+// WrittenRepeat is a key that more than one row of a side has: the first of its rows on each, and how many there are.
+type WrittenRepeat struct {
+	Own, Other         []WrittenRow
+	OwnRows, OtherRows uint64
+}
+
+// DataComparer is an engine whose tables' rows are compared with another database's, and written to match them.
+type DataComparer interface {
+	DataSource
+	SchemaDiagrammer
+	DataDialect() DataDialect
+	// Referencing lists the foreign keys that point at a table, from any schema.
+	Referencing(ctx context.Context, schema, name string) ([]ForeignKey, error)
 	DataWriter(ctx context.Context) (DataWriter, error)
 }
 

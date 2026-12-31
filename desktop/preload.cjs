@@ -7,6 +7,12 @@ contextBridge.exposeInMainWorld("dbselectDesktop", {
   pickFile: (kind) => ipcRenderer.invoke("pick-file", kind),
   pickSaveFile: (kind, defaultName, extension) =>
     ipcRenderer.invoke("pick-save-file", kind, defaultName, extension),
+  pickDataFiles: () => ipcRenderer.invoke("pick-data-files"),
+  pathOf: (file) => webUtils.getPathForFile(file),
+  onOpenFiles: (open) => {
+    ipcRenderer.on("open-files", (_event, paths) => open(paths));
+    ipcRenderer.send("takes-files");
+  },
   pickFolder: () => ipcRenderer.invoke("pick-folder"),
   pathOf: (file) => webUtils.getPathForFile(file),
   aiWritesWait: (count, id, connection) =>

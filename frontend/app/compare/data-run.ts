@@ -4,6 +4,7 @@ import {
   DataCascadesSchema,
   DataSyncRefusalSchema,
   type DataCascade,
+  type DataReport,
   type DataScript,
   type DataSyncDone,
   type DataSyncRefusal,
@@ -13,6 +14,7 @@ import {
 import type {
   CompareDataResponse,
   SyncDataResponse,
+  WriteDataReportResponse,
   WriteDataSyncResponse,
 } from "~/gen/dbselect/v1/dbselect_service_pb";
 import { reducer, running, type Lifecycle } from "~/tools/lifecycle";
@@ -29,7 +31,7 @@ export interface Run extends Lifecycle {
   /** results are each table's, by its place in tables: nothing until the table is compared. */
   results: readonly (DataTableResult | undefined)[];
   /** reading is the table being read and how many rows of each side are. */
-  reading?: { table: number; sourceRows: bigint; targetRows: bigint };
+  reading?: { table: number; sourceRows: bigint; targetRows: bigint; done: number };
   /** readTime is when the rows were read, in milliseconds, which only a compare that finished says. */
   readTime?: number;
   /** notes say why a side's rows may not all be of one moment. */
@@ -100,6 +102,30 @@ export function differing(result: DataTableResult): bigint {
   return result.inserts + result.updates + result.deletes;
 }
 
+/** aside is how many of a file's keys and rows are compared with nothing. */
+function aside(result: DataTableResult): bigint {
+  return result.repeatedKeys + result.notCompared;
+}
+
+/** progressOf is how much of a compare is done, in percent, or nothing where nothing says. */
+export function progressOf(run: Run): number | undefined {
+  if (run.tables.length === 0) {
+    return undefined;
+  }
+  const { reading } = run;
+  const table = reading && !run.results[reading.table] ? run.tables[reading.table] : undefined;
+  const share = (rows: bigint, of: number) => (of > 0 ? Math.min(1, Number(rows) / of) : 0);
+  const part =
+    !reading || !table
+      ? 0
+      : reading.done > 0
+        ? reading.done
+        : (share(reading.sourceRows, table.sourceRows) +
+            share(reading.targetRows, table.targetRows)) /
+          2;
+  return (100 * (compared(run) + part)) / run.tables.length;
+}
+
 /** Standing is where one table of a compare stands. */
 export type Standing = "unread" | "reading" | "differs" | "same" | "failed";
 
@@ -111,7 +137,7 @@ export function standing(run: Run, table: number): Standing {
   if (result.error !== "") {
     return "failed";
   }
-  return differing(result) > 0n ? "differs" : "same";
+  return differing(result) + aside(result) > 0n ? "differs" : "same";
 }
 
 /** Sections are a compare's tables by where they stand, each by its place in the compare. */
@@ -175,15 +201,18 @@ export const reduceSync = reducer<SyncRun, SyncDataResponse>({
   clean: (run) => run.done !== undefined,
 });
 
-/** ScriptRun is one writing of the checked rows as SQL, to a file or as text. */
+/** Wrote is what a writing of a compare tells: of its checked rows as SQL, or of a pair's report. */
+export type Wrote = WriteDataSyncResponse | WriteDataReportResponse;
+
+/** ScriptRun is one writing of the checked rows as SQL, to a file or as text, or of a report. */
 export interface ScriptRun extends Lifecycle {
   rows: bigint;
-  script?: DataScript;
+  script?: DataScript | DataReport;
 }
 
 export const idleScript: ScriptRun = { phase: "idle", startTime: 0, endTime: 0, rows: 0n };
 
-export const reduceScript = reducer<ScriptRun, WriteDataSyncResponse>({
+export const reduceScript = reducer<ScriptRun, Wrote>({
   idle: idleScript,
   told: (run, events) => {
     let next = run;

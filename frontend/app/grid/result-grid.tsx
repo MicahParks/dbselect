@@ -44,6 +44,10 @@ export interface ResultGridProps {
   total?: RowTotal | null;
   selectable?: boolean;
   label: string;
+  /** pagerEnd is drawn in the pager after its controls. */
+  pagerEnd?: ReactNode;
+  /** locked holds the pager on the page drawn: nothing more can be read. */
+  locked?: boolean;
   /** empty fills the grid when it has no rows, in place of "No rows.": what the state is and what ends it. */
   empty?: ReactNode;
   /** failure covers the grid while the rows it would show could not be read. */
@@ -86,6 +90,8 @@ export function ResultGrid({
   total,
   selectable,
   label,
+  pagerEnd,
+  locked,
   empty,
   failure,
   onCellClick,
@@ -204,6 +210,10 @@ export function ResultGrid({
         with-column-menu
         onwa-cell-click={(e) => {
           const detail = (e as CustomEvent<CellDetail>).detail;
+          // A file's row number is no cell of it.
+          if (Number.isNaN(colOf(detail))) {
+            return;
+          }
           handlers.current.onCellClick?.({
             row: detail.row,
             col: colOf(detail),
@@ -216,6 +226,9 @@ export function ResultGrid({
           }
           e.preventDefault();
           const detail = (e as CustomEvent<CellDetail>).detail;
+          if (Number.isNaN(colOf(detail))) {
+            return;
+          }
           handlers.current.onCellContextMenu(
             { row: detail.row, col: colOf(detail), rowIndex: detail.row.__i },
             detail.originalEvent ?? (e as unknown as MouseEvent),
@@ -247,6 +260,8 @@ export function ResultGrid({
           total={total}
           asked={asked}
           sizes={pageSizeOptions}
+          end={pagerEnd}
+          locked={locked}
           onPage={(page) => {
             if (grid.current) {
               grid.current.page = page;

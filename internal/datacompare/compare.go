@@ -7,6 +7,7 @@ import (
 	"encoding/binary"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"hash"
 	"slices"
 	"strings"
@@ -70,11 +71,41 @@ type Row struct {
 	Source, Target []Value
 	// Changed are the places of the columns that differ, in an Update.
 	Changed []int
+	// Number and TargetNumber are the row's places in the files, zero in a database, and Times how many such rows there
+	// are, above one where whole rows are compared.
+	Number, TargetNumber, Times uint64
+}
+
+// repeatedRows is how many rows of a repeated key are listed for each side.
+const repeatedRows = 20
+
+// Repeat is a key that more than one row of a side has: the first of its rows, and how many there are.
+type Repeat struct {
+	Source, Target         []RepeatedRow
+	SourceRows, TargetRows uint64
+}
+
+type RepeatedRow struct {
+	Number uint64
+	Values []Value
+}
+
+// Skip is a file's row that is not compared.
+type Skip struct {
+	Number uint64
+	// Column is the target's column that has no form for the Value; empty where the whole row is at fault.
+	Column string
+	Value  Value
+	Reason string
+	// Key is a row no key names: one of the target's may be the same.
+	Key bool
 }
 
 type Value struct {
 	Null bool
-	Text string
+	// Absent is a field a file's row does not have, which is no empty one.
+	Absent bool
+	Text   string
 	// Cut is a value longer than what is shown of it.
 	Cut bool
 }
@@ -88,9 +119,31 @@ type TableResult struct {
 	Err error
 	// Rounded counts, for each column compared, the source's values the target's column keeps less of.
 	Rounded []uint64
+	// Repeated and Skipped count the keys more than one row has and the rows not compared, of which Repeats and Skips
+	// are the first, and Unnamed those of them no key names. Only a compare with a file has any.
+	Repeated, Skipped, Unnamed uint64
+	Repeats                    []Repeat
+	Skips                      []Skip
 
 	found [kinds]ids
 	shown [kinds][]Row
+	// openings are the files compared as they were open then, nil for a database's table.
+	openings [2]any
+}
+
+// NoSync says why what was found cannot be written; empty where it can.
+func (r *TableResult) NoSync() string {
+	switch {
+	case r.Repeated == 1:
+		return "a key repeats, so a sync could write the wrong row: pick a key that is unique"
+	case r.Repeated > 0:
+		return fmt.Sprintf("%d keys repeat, so a sync could write the wrong row: pick a key that is unique", r.Repeated)
+	case r.Unnamed == 1:
+		return "a row of the file has no key the table could hold, so a sync could delete the row it means"
+	case r.Unnamed > 0:
+		return fmt.Sprintf("%d rows of the file have no key the table could hold, so a sync could delete the rows they mean", r.Unnamed)
+	}
+	return ""
 }
 
 // Count is how many differences of a kind the table has.
@@ -120,10 +173,16 @@ type Result struct {
 	bytes int
 }
 
+// Progress is the rows read of each side, or, of two files, the share of the work that is done.
+type Progress struct {
+	Source, Target uint64
+	Done           float64
+}
+
 // Compare compares the plan's tables one after another, each side in one snapshot where its database holds one.
-// progress is told how many rows of the table at a place have been read. A table that cannot be compared says so in
+// progress is told how far the table at a place is. A table that cannot be compared says so in
 // its result; an error is the whole compare's.
-func (p *Plan) Compare(ctx context.Context, progress func(table int, source, target uint64), done func(table int, r *TableResult) error) (*Result, error) {
+func (p *Plan) Compare(ctx context.Context, progress func(table int, p Progress), done func(table int, r *TableResult) error) (*Result, error) {
 	source, target, err := p.readers(ctx, false)
 	if err != nil {
 		return nil, err
@@ -140,14 +199,22 @@ func (p *Plan) Compare(ctx context.Context, progress func(table int, source, tar
 		}
 	}
 	for i, t := range p.Tables {
-		r := &TableResult{Table: t}
+		r := &TableResult{Table: t, openings: p.openings(t)}
 		out.Tables[i] = r
 		if t.Why == "" {
-			r.Err = out.compare(ctx, r, source, target, func(s, d uint64) {
-				if progress != nil {
-					progress(i, s, d)
-				}
-			})
+			if p.Target.written() != nil {
+				r.Err = out.match(ctx, r, func(done float64) {
+					if progress != nil {
+						progress(i, Progress{Done: done})
+					}
+				})
+			} else {
+				r.Err = out.compare(ctx, r, source, target, func(s, d uint64) {
+					if progress != nil {
+						progress(i, Progress{Source: s, Target: d})
+					}
+				})
+			}
 			if ctx.Err() != nil {
 				return nil, ctx.Err()
 			}
@@ -190,7 +257,24 @@ func (out *Result) compare(ctx context.Context, r *TableResult, source, target e
 	for k := range r.found {
 		r.found[k].digest = sha256.New()
 	}
-	m, err := r.Table.merge(ctx, out.Plan, source, target, progress, func(d *diff) error {
+	aside := &asides{skip: func(s Skip, _ *row) error {
+		if r.Skipped++; s.Key {
+			r.Unnamed++
+		}
+		if len(r.Skips) < ShownRows && out.keep(s.Value) {
+			r.Skips = append(r.Skips, s)
+		}
+		return nil
+	}, repeat: func(repeat Repeat) error {
+		if r.Repeated++; len(r.Repeats) < ShownRows && out.bytes < shownBytes {
+			for _, row := range slices.Concat(repeat.Source, repeat.Target) {
+				out.keep(row.Values...)
+			}
+			r.Repeats = append(r.Repeats, repeat)
+		}
+		return nil
+	}}
+	m, err := r.Table.merge(ctx, out.Plan, source, target, progress, aside, func(d *diff) error {
 		id := idOf(d)
 		found := &r.found[d.kind]
 		found.count++
@@ -206,11 +290,7 @@ func (out *Result) compare(ctx context.Context, r *TableResult, source, target e
 		}
 		if len(r.shown[d.kind]) < ShownRows && out.bytes < shownBytes {
 			row := r.Table.show(id, d)
-			for _, values := range [][]Value{row.Source, row.Target} {
-				for _, v := range values {
-					out.bytes += len(v.Text) + 32
-				}
-			}
+			out.keep(slices.Concat(row.Source, row.Target)...)
 			r.shown[d.kind] = append(r.shown[d.kind], row)
 		}
 		return nil
@@ -221,6 +301,7 @@ func (out *Result) compare(ctx context.Context, r *TableResult, source, target e
 			out.held -= len(r.found[k].held)
 			r.found[k], r.shown[k] = ids{}, nil
 		}
+		r.Repeated, r.Skipped, r.Unnamed, r.Repeats, r.Skips = 0, 0, 0, nil, nil
 		return err
 	}
 	for k := range r.found {
@@ -230,26 +311,40 @@ func (out *Result) compare(ctx context.Context, r *TableResult, source, target e
 	return nil
 }
 
-func (t *Table) show(id ID, d *diff) Row {
-	row := Row{ID: id, Changed: slices.Clone(d.changed)}
-	values := func(from [][]byte, column func(*Column) *engine.DataColumn) []Value {
-		if from == nil {
-			return nil
-		}
-		out := make([]Value, len(from))
-		for i, v := range from {
-			if v == nil {
-				out[i].Null = true
-				continue
-			}
-			text := showText(column(t.column(i)), v, shownValue+1)
-			out[i] = Value{Text: cut(text, shownValue), Cut: len(text) > shownValue}
-		}
-		return out
+// keep counts the values a compare keeps to show, and is false once it keeps too much.
+func (out *Result) keep(values ...Value) bool {
+	for _, v := range values {
+		out.bytes += len(v.Text) + 32
 	}
-	row.Source = values(d.source, func(c *Column) *engine.DataColumn { return c.Source })
-	row.Target = values(d.target, func(c *Column) *engine.DataColumn { return c.Target })
-	return row
+	return out.bytes < shownBytes
+}
+
+func (t *Table) show(id ID, d *diff) Row {
+	return Row{ID: id, Changed: slices.Clone(d.changed), Source: t.values(true, d.source), Target: t.values(false, d.target), Number: d.number, Times: 1}
+}
+
+// values are a row of a side's as they are shown.
+func (t *Table) values(source bool, from [][]byte) []Value {
+	if from == nil {
+		return nil
+	}
+	out := make([]Value, len(from))
+	for i, v := range from {
+		c := t.column(i).Target
+		if source {
+			c = t.column(i).Source
+		}
+		out[i] = t.value(c, v)
+	}
+	return out
+}
+
+func (*Table) value(c *engine.DataColumn, v []byte) Value {
+	if v == nil {
+		return Value{Null: true}
+	}
+	text := showText(c, v, shownValue+1)
+	return Value{Text: cut(text, shownValue), Cut: len(text) > shownValue}
 }
 
 // showText is a value as the app shows one, bytes as \x and their hex, no longer than it needs to be cut at limit.

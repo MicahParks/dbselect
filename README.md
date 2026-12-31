@@ -15,6 +15,8 @@ results onto dashboards, and let your AI coding agent query the connections you 
   MongoDB®, DynamoDB, Redis®, Valkey®, Elasticsearch, and OpenSearch. The
   [capability table](https://dbselect.app/docs/capabilities) shows what works on each one and the versions it is
   tested on.
+- **Files**: CSV files of any size, opened read-only: sorted, filtered, searched, joined with SQL, and compared with a
+  table or another file.
 - **Features**: a SQL editor, tables, import and export, schema editing with ER diagrams and schema compare, data
   compare and sync between two databases, charts and dashboards, query plans, server activity, and dump and restore.
   It connects through SSH tunnels, TLS, and Kerberos, and keeps passwords in your OS keyring. Read

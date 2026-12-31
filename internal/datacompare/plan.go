@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	"golang.org/x/sync/errgroup"
 
@@ -18,12 +19,47 @@ const planners = 4
 
 // Side is one schema of a compare.
 type Side struct {
-	DB     engine.DataComparer
+	DB     engine.DataSource
 	Schema string
 }
 
+// database is the side's own, where it is one and not files.
+func (s Side) database() engine.DataComparer { return s.DB.(engine.DataComparer) }
+
+// written is the side's files, nil where it is a database.
+func (s Side) written() engine.WrittenSource {
+	w, _ := s.DB.(engine.WrittenSource)
+	return w
+}
+
+// openings are the files of a pair as they are open now.
+func (p *Plan) openings(t *Table) (out [2]any) {
+	if w := p.Source.written(); w != nil && t.Source != nil {
+		out[0] = w.Opening(t.Source.Name)
+	}
+	if w := p.Target.written(); w != nil && t.Target != nil {
+		out[1] = w.Opening(t.Target.Name)
+	}
+	return out
+}
+
+func (s Side) tables(ctx context.Context) ([]string, error) {
+	if w := s.written(); w != nil {
+		return w.DataTables(), nil
+	}
+	d, err := s.database().SchemaDiagram(ctx, s.Schema)
+	if err != nil {
+		return nil, fmt.Errorf("failed to list the tables of %s: %w", s.Schema, err)
+	}
+	var names []string
+	for _, t := range d.GetTables() {
+		names = append(names, t.GetName())
+	}
+	return names, nil
+}
+
 func (s Side) relation(name string) string {
-	return s.DB.DataDialect().Quote(s.Schema, name)
+	return s.database().DataDialect().Quote(s.Schema, name)
 }
 
 // from is what the table's own rows are read from and changed in.
@@ -45,6 +81,19 @@ type Spec struct {
 	Key []string
 	// SourceWhere and TargetWhere are the conditions of the rows compared.
 	SourceWhere, TargetWhere string
+	// Whole compares whole rows, each as often as it is there, and Rules say how a column's values are compared. Only
+	// two files are compared by either.
+	Whole bool
+	Rules []Rule
+}
+
+// Rule is how the values of the target's column are compared with the source's: as numbers or moments no farther
+// apart than these, nil where they are as they are written, or without their case or the white space at their ends.
+type Rule struct {
+	Target                string
+	Numbers               *float64
+	Dates                 *time.Duration
+	IgnoreCase, TrimSpace bool
 }
 
 type ColumnPair struct{ Source, Target string }
@@ -67,6 +116,9 @@ type Table struct {
 	// places in compared of the key's.
 	compared []int
 	keys     []int
+	// whole and rules are the spec's, a rule for each column compared.
+	whole bool
+	rules []Rule
 }
 
 // Column is a pair of columns, or a column only one side has.
@@ -99,18 +151,22 @@ func specError(format string, args ...any) error {
 // NewPlan pairs the schemas' tables by name, and each pair of specs as it asks. With only, it plans the pairs of
 // specs and no other table.
 func NewPlan(ctx context.Context, source, target Side, specs []Spec, only bool) (*Plan, error) {
+	files := source.written() != nil && target.written() != nil
+	if target.written() != nil && !files {
+		return nil, specError("a file is never written, so it is the source of a compare with a table: swap the sides")
+	}
+	for _, s := range specs {
+		if !files && (s.Whole || len(s.Rules) > 0) {
+			return nil, specError("a table is compared by a key, and its values as its columns keep them")
+		}
+	}
 	names := make([][]string, 2)
 	g, gctx := errgroup.WithContext(ctx)
 	for i, side := range []Side{source, target} {
 		g.Go(func() error {
-			d, err := side.DB.SchemaDiagram(gctx, side.Schema)
-			if err != nil {
-				return fmt.Errorf("failed to list the tables of %s: %w", side.Schema, err)
-			}
-			for _, t := range d.GetTables() {
-				names[i] = append(names[i], t.GetName())
-			}
-			return nil
+			var err error
+			names[i], err = side.tables(gctx)
+			return err
 		})
 	}
 	if err := g.Wait(); err != nil {
@@ -254,12 +310,27 @@ func planTable(source, target *engine.DataTable, spec Spec, oneEngine bool) *Tab
 		t.Why = "no column of one can be compared with a column of the other"
 		return t
 	}
+	t.whole = spec.Whole
+	for i := range t.compared {
+		at := slices.IndexFunc(spec.Rules, func(r Rule) bool { return r.Target == t.column(i).Target.Name })
+		if at < 0 {
+			t.rules = append(t.rules, Rule{})
+			continue
+		}
+		t.rules = append(t.rules, spec.Rules[at])
+	}
+	if t.whole {
+		return t
+	}
 	key := spec.Key
 	if len(key) == 0 {
 		key = t.sharedKey()
 	}
 	if len(key) == 0 {
 		t.Why, t.NoKey = "the tables have no key both sides share: pick the columns that name one row", true
+		if t.column(0).Target.Type.Kind == engine.KindWritten {
+			t.Why = "a file has no key: pick the columns that name one row, or compare whole rows"
+		}
 		return t
 	}
 	if why := t.keyBy(key); why != "" {
@@ -387,7 +458,7 @@ func (t *Table) read(side Side, source bool, keys []int) (engine.DataStatement, 
 	if source {
 		table, where = t.Source, t.SourceWhere
 	}
-	d := side.DB.DataDialect()
+	d := side.database().DataDialect()
 	columns := make([]engine.DataColumn, len(t.compared))
 	selected := make([]string, len(t.compared))
 	for i := range t.compared {

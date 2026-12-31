@@ -276,3 +276,86 @@ func TestExportQuery(t *testing.T) {
 		})
 	}
 }
+
+// TestExportFileRows writes every row of a data file that its grid's filters keep, in the grid's order and as the
+// file has them, and nothing where the file could not be read to its end.
+func TestExportFileRows(t *testing.T) {
+	folder := t.TempDir()
+	write := func(name, text string) string {
+		path := filepath.Join(folder, name)
+		if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return path
+	}
+	var many strings.Builder
+	many.WriteString("id,price,note\n")
+	for i := range 12000 {
+		fmt.Fprintf(&many, "%d,%d.50,\"\"\n", i, i%100)
+	}
+	many.WriteString("12000,007,,left over\n")
+	orders := write("orders.csv", many.String())
+	broken := write("broken.csv", "id\n1\n2\n\"3\n4\n")
+	part := write("new.csv.part", "id\n1\n")
+	cfg := config.Default()
+	cfg.Connections = []config.Connection{{Name: "files", Engine: "files", Files: []config.DataFile{{Path: orders}, {Path: broken}, {Path: part}}}}
+	b := start(t, cfg).browser(t)
+	id := b.connect(t, saved("files")).GetId()
+	export := func(ctx context.Context, path, name string, change func(r *dbselectv1.GetRowsRequest_builder)) (exported, error) {
+		rows := dbselectv1.GetRowsRequest_builder{Schema: new("main"), Name: &name}
+		if change != nil {
+			change(&rows)
+		}
+		return b.export(ctx, dbselectv1.ExportQueryRequest_builder{
+			ConnectionId: &id, QueryId: new("x"), Path: &path, Overwrite: new(true),
+			Format: dbselectv1.ExportFormat_EXPORT_FORMAT_CSV.Enum(), Rows: rows.Build(),
+		}.Build())
+	}
+	read := func(path string) []string {
+		got, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return strings.Split(strings.TrimSuffix(string(got), "\r\n"), "\r\n")
+	}
+
+	all := filepath.Join(folder, "all.csv")
+	out, err := export(t.Context(), all, "orders", nil)
+	if lines := read(all); err != nil || out.done.GetRows() != 12001 || len(lines) != 12002 || lines[1] != `0,0.50,"",` || lines[12001] != "12000,007,,left over" {
+		t.Errorf("%d rows, the first %q and the last %q, %v", out.done.GetRows(), lines[1], lines[len(lines)-1], err)
+	}
+
+	some := filepath.Join(folder, "some.csv")
+	out, err = export(t.Context(), some, "orders", func(r *dbselectv1.GetRowsRequest_builder) {
+		r.Where = new("id >= 1000")
+		r.Filters = []*dbselectv1.ColumnFilter{dbselectv1.ColumnFilter_builder{Contains: new("99.5")}.Build()}
+		r.Sort = []*dbselectv1.SortKey{dbselectv1.SortKey_builder{Column: new("id"), Descending: new(true)}.Build()}
+		r.Offset, r.PageSize = proto.Uint64(50), proto.Uint32(25)
+	})
+	if lines := read(some); err != nil || out.done.GetRows() != 110 || lines[1] != `11999,99.50,"",` || lines[110] != `1099,99.50,"",` {
+		t.Errorf("%d rows kept, the first %q, %v", out.done.GetRows(), lines[1], err)
+	}
+
+	none := filepath.Join(folder, "none.csv")
+	out, err = export(t.Context(), none, "orders", func(r *dbselectv1.GetRowsRequest_builder) { r.Where = new("id < 0") })
+	if lines := read(none); err != nil || out.done == nil || out.done.GetRows() != 0 || len(lines) != 1 {
+		t.Errorf("%d lines for no row, %v", len(lines), err)
+	}
+
+	cut := filepath.Join(folder, "cut.csv")
+	if _, err := export(t.Context(), cut, "broken", nil); err == nil {
+		t.Error("a file that could not be read to its end was exported")
+	}
+	if _, err := os.Stat(cut); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("an export that failed left a file, %v", err)
+	}
+	if _, err := export(t.Context(), orders, "orders", nil); connect.CodeOf(err) != connect.CodeInvalidArgument {
+		t.Errorf("an export over the file it reads gave %v", err)
+	}
+	if _, err := export(t.Context(), strings.TrimSuffix(part, ".part"), "orders", nil); connect.CodeOf(err) != connect.CodeInvalidArgument {
+		t.Errorf("an export that would first be written over a file it reads gave %v", err)
+	}
+	if got, err := os.ReadFile(orders); err != nil || string(got) != many.String() {
+		t.Errorf("the file it reads was written, %v", err)
+	}
+}

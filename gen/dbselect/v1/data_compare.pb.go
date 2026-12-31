@@ -29,6 +29,10 @@ const (
 	DataDifferenceKind_DATA_DIFFERENCE_KIND_INSERT      DataDifferenceKind = 1
 	DataDifferenceKind_DATA_DIFFERENCE_KIND_UPDATE      DataDifferenceKind = 2
 	DataDifferenceKind_DATA_DIFFERENCE_KIND_DELETE      DataDifferenceKind = 3
+	// DATA_DIFFERENCE_KIND_REPEATED is a key that several rows of a side have, and DATA_DIFFERENCE_KIND_NOT_COMPARED a
+	// file's row the target cannot hold. A sync writes neither.
+	DataDifferenceKind_DATA_DIFFERENCE_KIND_REPEATED     DataDifferenceKind = 4
+	DataDifferenceKind_DATA_DIFFERENCE_KIND_NOT_COMPARED DataDifferenceKind = 5
 )
 
 // Enum value maps for DataDifferenceKind.
@@ -38,12 +42,16 @@ var (
 		1: "DATA_DIFFERENCE_KIND_INSERT",
 		2: "DATA_DIFFERENCE_KIND_UPDATE",
 		3: "DATA_DIFFERENCE_KIND_DELETE",
+		4: "DATA_DIFFERENCE_KIND_REPEATED",
+		5: "DATA_DIFFERENCE_KIND_NOT_COMPARED",
 	}
 	DataDifferenceKind_value = map[string]int32{
-		"DATA_DIFFERENCE_KIND_UNSPECIFIED": 0,
-		"DATA_DIFFERENCE_KIND_INSERT":      1,
-		"DATA_DIFFERENCE_KIND_UPDATE":      2,
-		"DATA_DIFFERENCE_KIND_DELETE":      3,
+		"DATA_DIFFERENCE_KIND_UNSPECIFIED":  0,
+		"DATA_DIFFERENCE_KIND_INSERT":       1,
+		"DATA_DIFFERENCE_KIND_UPDATE":       2,
+		"DATA_DIFFERENCE_KIND_DELETE":       3,
+		"DATA_DIFFERENCE_KIND_REPEATED":     4,
+		"DATA_DIFFERENCE_KIND_NOT_COMPARED": 5,
 	}
 )
 
@@ -79,6 +87,8 @@ type DataTableSpec struct {
 	xxx_hidden_Key         []string               `protobuf:"bytes,5,rep,name=key"`
 	xxx_hidden_SourceWhere *string                `protobuf:"bytes,6,opt,name=source_where,json=sourceWhere"`
 	xxx_hidden_TargetWhere *string                `protobuf:"bytes,7,opt,name=target_where,json=targetWhere"`
+	xxx_hidden_WholeRows   bool                   `protobuf:"varint,8,opt,name=whole_rows,json=wholeRows"`
+	xxx_hidden_Rules       *[]*DataColumnRule     `protobuf:"bytes,9,rep,name=rules"`
 	XXX_raceDetectHookData protoimpl.RaceDetectHookData
 	XXX_presence           [1]uint32
 	unknownFields          protoimpl.UnknownFields
@@ -173,14 +183,30 @@ func (x *DataTableSpec) GetTargetWhere() string {
 	return ""
 }
 
+func (x *DataTableSpec) GetWholeRows() bool {
+	if x != nil {
+		return x.xxx_hidden_WholeRows
+	}
+	return false
+}
+
+func (x *DataTableSpec) GetRules() []*DataColumnRule {
+	if x != nil {
+		if x.xxx_hidden_Rules != nil {
+			return *x.xxx_hidden_Rules
+		}
+	}
+	return nil
+}
+
 func (x *DataTableSpec) SetSource(v string) {
 	x.xxx_hidden_Source = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 7)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 9)
 }
 
 func (x *DataTableSpec) SetTarget(v string) {
 	x.xxx_hidden_Target = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 7)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 9)
 }
 
 func (x *DataTableSpec) SetColumns(v []*DataColumnPair) {
@@ -197,12 +223,21 @@ func (x *DataTableSpec) SetKey(v []string) {
 
 func (x *DataTableSpec) SetSourceWhere(v string) {
 	x.xxx_hidden_SourceWhere = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 7)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 9)
 }
 
 func (x *DataTableSpec) SetTargetWhere(v string) {
 	x.xxx_hidden_TargetWhere = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 6, 7)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 6, 9)
+}
+
+func (x *DataTableSpec) SetWholeRows(v bool) {
+	x.xxx_hidden_WholeRows = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 7, 9)
+}
+
+func (x *DataTableSpec) SetRules(v []*DataColumnRule) {
+	x.xxx_hidden_Rules = &v
 }
 
 func (x *DataTableSpec) HasSource() bool {
@@ -233,6 +268,13 @@ func (x *DataTableSpec) HasTargetWhere() bool {
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 6)
 }
 
+func (x *DataTableSpec) HasWholeRows() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 7)
+}
+
 func (x *DataTableSpec) ClearSource() {
 	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
 	x.xxx_hidden_Source = nil
@@ -253,6 +295,11 @@ func (x *DataTableSpec) ClearTargetWhere() {
 	x.xxx_hidden_TargetWhere = nil
 }
 
+func (x *DataTableSpec) ClearWholeRows() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 7)
+	x.xxx_hidden_WholeRows = false
+}
+
 type DataTableSpec_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
@@ -267,6 +314,11 @@ type DataTableSpec_builder struct {
 	// source_where and target_where are the conditions of the rows compared, in each side's SQL.
 	SourceWhere *string
 	TargetWhere *string
+	// whole_rows compares two files with no key: a row is the same as one alike in every column, and rows that repeat
+	// are counted.
+	WholeRows *bool
+	// rules say how a column of two files is compared; a column without one is compared as it is written.
+	Rules []*DataColumnRule
 }
 
 func (b0 DataTableSpec_builder) Build() *DataTableSpec {
@@ -274,23 +326,230 @@ func (b0 DataTableSpec_builder) Build() *DataTableSpec {
 	b, x := &b0, m0
 	_, _ = b, x
 	if b.Source != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 7)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 9)
 		x.xxx_hidden_Source = b.Source
 	}
 	if b.Target != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 7)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 9)
 		x.xxx_hidden_Target = b.Target
 	}
 	x.xxx_hidden_Columns = &b.Columns
 	x.xxx_hidden_LeftOut = b.LeftOut
 	x.xxx_hidden_Key = b.Key
 	if b.SourceWhere != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 7)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 9)
 		x.xxx_hidden_SourceWhere = b.SourceWhere
 	}
 	if b.TargetWhere != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 6, 7)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 6, 9)
 		x.xxx_hidden_TargetWhere = b.TargetWhere
+	}
+	if b.WholeRows != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 7, 9)
+		x.xxx_hidden_WholeRows = *b.WholeRows
+	}
+	x.xxx_hidden_Rules = &b.Rules
+	return m0
+}
+
+type DataColumnRule struct {
+	state                    protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Target        *string                `protobuf:"bytes,1,opt,name=target"`
+	xxx_hidden_NumbersWithin float64                `protobuf:"fixed64,2,opt,name=numbers_within,json=numbersWithin"`
+	xxx_hidden_SecondsWithin float64                `protobuf:"fixed64,3,opt,name=seconds_within,json=secondsWithin"`
+	xxx_hidden_IgnoreCase    bool                   `protobuf:"varint,4,opt,name=ignore_case,json=ignoreCase"`
+	xxx_hidden_TrimSpace     bool                   `protobuf:"varint,5,opt,name=trim_space,json=trimSpace"`
+	XXX_raceDetectHookData   protoimpl.RaceDetectHookData
+	XXX_presence             [1]uint32
+	unknownFields            protoimpl.UnknownFields
+	sizeCache                protoimpl.SizeCache
+}
+
+func (x *DataColumnRule) Reset() {
+	*x = DataColumnRule{}
+	mi := &file_dbselect_v1_data_compare_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DataColumnRule) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DataColumnRule) ProtoMessage() {}
+
+func (x *DataColumnRule) ProtoReflect() protoreflect.Message {
+	mi := &file_dbselect_v1_data_compare_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+func (x *DataColumnRule) GetTarget() string {
+	if x != nil {
+		if x.xxx_hidden_Target != nil {
+			return *x.xxx_hidden_Target
+		}
+		return ""
+	}
+	return ""
+}
+
+func (x *DataColumnRule) GetNumbersWithin() float64 {
+	if x != nil {
+		return x.xxx_hidden_NumbersWithin
+	}
+	return 0
+}
+
+func (x *DataColumnRule) GetSecondsWithin() float64 {
+	if x != nil {
+		return x.xxx_hidden_SecondsWithin
+	}
+	return 0
+}
+
+func (x *DataColumnRule) GetIgnoreCase() bool {
+	if x != nil {
+		return x.xxx_hidden_IgnoreCase
+	}
+	return false
+}
+
+func (x *DataColumnRule) GetTrimSpace() bool {
+	if x != nil {
+		return x.xxx_hidden_TrimSpace
+	}
+	return false
+}
+
+func (x *DataColumnRule) SetTarget(v string) {
+	x.xxx_hidden_Target = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 5)
+}
+
+func (x *DataColumnRule) SetNumbersWithin(v float64) {
+	x.xxx_hidden_NumbersWithin = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 5)
+}
+
+func (x *DataColumnRule) SetSecondsWithin(v float64) {
+	x.xxx_hidden_SecondsWithin = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 5)
+}
+
+func (x *DataColumnRule) SetIgnoreCase(v bool) {
+	x.xxx_hidden_IgnoreCase = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 5)
+}
+
+func (x *DataColumnRule) SetTrimSpace(v bool) {
+	x.xxx_hidden_TrimSpace = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 5)
+}
+
+func (x *DataColumnRule) HasTarget() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 0)
+}
+
+func (x *DataColumnRule) HasNumbersWithin() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 1)
+}
+
+func (x *DataColumnRule) HasSecondsWithin() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 2)
+}
+
+func (x *DataColumnRule) HasIgnoreCase() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 3)
+}
+
+func (x *DataColumnRule) HasTrimSpace() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 4)
+}
+
+func (x *DataColumnRule) ClearTarget() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
+	x.xxx_hidden_Target = nil
+}
+
+func (x *DataColumnRule) ClearNumbersWithin() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 1)
+	x.xxx_hidden_NumbersWithin = 0
+}
+
+func (x *DataColumnRule) ClearSecondsWithin() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 2)
+	x.xxx_hidden_SecondsWithin = 0
+}
+
+func (x *DataColumnRule) ClearIgnoreCase() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 3)
+	x.xxx_hidden_IgnoreCase = false
+}
+
+func (x *DataColumnRule) ClearTrimSpace() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 4)
+	x.xxx_hidden_TrimSpace = false
+}
+
+type DataColumnRule_builder struct {
+	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
+
+	// target is the target's name for the column.
+	Target *string
+	// numbers_within and seconds_within are how far apart two numbers, or two dates or times, still are the same. They
+	// are for a column of no key.
+	NumbersWithin *float64
+	SecondsWithin *float64
+	IgnoreCase    *bool
+	// trim_space passes over the white space at a value's ends.
+	TrimSpace *bool
+}
+
+func (b0 DataColumnRule_builder) Build() *DataColumnRule {
+	m0 := &DataColumnRule{}
+	b, x := &b0, m0
+	_, _ = b, x
+	if b.Target != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 5)
+		x.xxx_hidden_Target = b.Target
+	}
+	if b.NumbersWithin != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 5)
+		x.xxx_hidden_NumbersWithin = *b.NumbersWithin
+	}
+	if b.SecondsWithin != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 5)
+		x.xxx_hidden_SecondsWithin = *b.SecondsWithin
+	}
+	if b.IgnoreCase != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 5)
+		x.xxx_hidden_IgnoreCase = *b.IgnoreCase
+	}
+	if b.TrimSpace != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 5)
+		x.xxx_hidden_TrimSpace = *b.TrimSpace
 	}
 	return m0
 }
@@ -307,7 +566,7 @@ type DataColumnPair struct {
 
 func (x *DataColumnPair) Reset() {
 	*x = DataColumnPair{}
-	mi := &file_dbselect_v1_data_compare_proto_msgTypes[1]
+	mi := &file_dbselect_v1_data_compare_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -319,7 +578,7 @@ func (x *DataColumnPair) String() string {
 func (*DataColumnPair) ProtoMessage() {}
 
 func (x *DataColumnPair) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_data_compare_proto_msgTypes[1]
+	mi := &file_dbselect_v1_data_compare_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -428,7 +687,7 @@ type DataTable struct {
 
 func (x *DataTable) Reset() {
 	*x = DataTable{}
-	mi := &file_dbselect_v1_data_compare_proto_msgTypes[2]
+	mi := &file_dbselect_v1_data_compare_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -440,7 +699,7 @@ func (x *DataTable) String() string {
 func (*DataTable) ProtoMessage() {}
 
 func (x *DataTable) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_data_compare_proto_msgTypes[2]
+	mi := &file_dbselect_v1_data_compare_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -775,7 +1034,7 @@ type DataColumn struct {
 
 func (x *DataColumn) Reset() {
 	*x = DataColumn{}
-	mi := &file_dbselect_v1_data_compare_proto_msgTypes[3]
+	mi := &file_dbselect_v1_data_compare_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -787,7 +1046,7 @@ func (x *DataColumn) String() string {
 func (*DataColumn) ProtoMessage() {}
 
 func (x *DataColumn) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_data_compare_proto_msgTypes[3]
+	mi := &file_dbselect_v1_data_compare_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1013,7 +1272,7 @@ type DataCompareStarted struct {
 
 func (x *DataCompareStarted) Reset() {
 	*x = DataCompareStarted{}
-	mi := &file_dbselect_v1_data_compare_proto_msgTypes[4]
+	mi := &file_dbselect_v1_data_compare_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1025,7 +1284,7 @@ func (x *DataCompareStarted) String() string {
 func (*DataCompareStarted) ProtoMessage() {}
 
 func (x *DataCompareStarted) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_data_compare_proto_msgTypes[4]
+	mi := &file_dbselect_v1_data_compare_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1101,6 +1360,7 @@ type DataCompareProgress struct {
 	xxx_hidden_Table       uint32                 `protobuf:"varint,1,opt,name=table"`
 	xxx_hidden_SourceRows  uint64                 `protobuf:"varint,2,opt,name=source_rows,json=sourceRows"`
 	xxx_hidden_TargetRows  uint64                 `protobuf:"varint,3,opt,name=target_rows,json=targetRows"`
+	xxx_hidden_Done        float64                `protobuf:"fixed64,4,opt,name=done"`
 	XXX_raceDetectHookData protoimpl.RaceDetectHookData
 	XXX_presence           [1]uint32
 	unknownFields          protoimpl.UnknownFields
@@ -1109,7 +1369,7 @@ type DataCompareProgress struct {
 
 func (x *DataCompareProgress) Reset() {
 	*x = DataCompareProgress{}
-	mi := &file_dbselect_v1_data_compare_proto_msgTypes[5]
+	mi := &file_dbselect_v1_data_compare_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1121,7 +1381,7 @@ func (x *DataCompareProgress) String() string {
 func (*DataCompareProgress) ProtoMessage() {}
 
 func (x *DataCompareProgress) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_data_compare_proto_msgTypes[5]
+	mi := &file_dbselect_v1_data_compare_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1153,19 +1413,31 @@ func (x *DataCompareProgress) GetTargetRows() uint64 {
 	return 0
 }
 
+func (x *DataCompareProgress) GetDone() float64 {
+	if x != nil {
+		return x.xxx_hidden_Done
+	}
+	return 0
+}
+
 func (x *DataCompareProgress) SetTable(v uint32) {
 	x.xxx_hidden_Table = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 3)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 4)
 }
 
 func (x *DataCompareProgress) SetSourceRows(v uint64) {
 	x.xxx_hidden_SourceRows = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 3)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 4)
 }
 
 func (x *DataCompareProgress) SetTargetRows(v uint64) {
 	x.xxx_hidden_TargetRows = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 3)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 4)
+}
+
+func (x *DataCompareProgress) SetDone(v float64) {
+	x.xxx_hidden_Done = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 4)
 }
 
 func (x *DataCompareProgress) HasTable() bool {
@@ -1189,6 +1461,13 @@ func (x *DataCompareProgress) HasTargetRows() bool {
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 2)
 }
 
+func (x *DataCompareProgress) HasDone() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 3)
+}
+
 func (x *DataCompareProgress) ClearTable() {
 	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
 	x.xxx_hidden_Table = 0
@@ -1204,12 +1483,19 @@ func (x *DataCompareProgress) ClearTargetRows() {
 	x.xxx_hidden_TargetRows = 0
 }
 
+func (x *DataCompareProgress) ClearDone() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 3)
+	x.xxx_hidden_Done = 0
+}
+
 type DataCompareProgress_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
 	Table      *uint32
 	SourceRows *uint64
 	TargetRows *uint64
+	// done is the share of the work that is done, of two files, whose rows are not counted as they are read.
+	Done *float64
 }
 
 func (b0 DataCompareProgress_builder) Build() *DataCompareProgress {
@@ -1217,41 +1503,48 @@ func (b0 DataCompareProgress_builder) Build() *DataCompareProgress {
 	b, x := &b0, m0
 	_, _ = b, x
 	if b.Table != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 3)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 4)
 		x.xxx_hidden_Table = *b.Table
 	}
 	if b.SourceRows != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 3)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 4)
 		x.xxx_hidden_SourceRows = *b.SourceRows
 	}
 	if b.TargetRows != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 3)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 4)
 		x.xxx_hidden_TargetRows = *b.TargetRows
+	}
+	if b.Done != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 4)
+		x.xxx_hidden_Done = *b.Done
 	}
 	return m0
 }
 
 // DataTableResult is one table compared, by its place in the compare's tables.
 type DataTableResult struct {
-	state                  protoimpl.MessageState `protogen:"opaque.v1"`
-	xxx_hidden_Table       uint32                 `protobuf:"varint,1,opt,name=table"`
-	xxx_hidden_Same        uint64                 `protobuf:"varint,2,opt,name=same"`
-	xxx_hidden_Inserts     uint64                 `protobuf:"varint,3,opt,name=inserts"`
-	xxx_hidden_Updates     uint64                 `protobuf:"varint,4,opt,name=updates"`
-	xxx_hidden_Deletes     uint64                 `protobuf:"varint,5,opt,name=deletes"`
-	xxx_hidden_Error       *string                `protobuf:"bytes,6,opt,name=error"`
-	xxx_hidden_Refusal     *QueryError            `protobuf:"bytes,7,opt,name=refusal"`
-	xxx_hidden_KeyError    bool                   `protobuf:"varint,8,opt,name=key_error,json=keyError"`
-	xxx_hidden_Rounded     *[]*RoundedColumn      `protobuf:"bytes,9,rep,name=rounded"`
-	XXX_raceDetectHookData protoimpl.RaceDetectHookData
-	XXX_presence           [1]uint32
-	unknownFields          protoimpl.UnknownFields
-	sizeCache              protoimpl.SizeCache
+	state                   protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Table        uint32                 `protobuf:"varint,1,opt,name=table"`
+	xxx_hidden_Same         uint64                 `protobuf:"varint,2,opt,name=same"`
+	xxx_hidden_Inserts      uint64                 `protobuf:"varint,3,opt,name=inserts"`
+	xxx_hidden_Updates      uint64                 `protobuf:"varint,4,opt,name=updates"`
+	xxx_hidden_Deletes      uint64                 `protobuf:"varint,5,opt,name=deletes"`
+	xxx_hidden_Error        *string                `protobuf:"bytes,6,opt,name=error"`
+	xxx_hidden_Refusal      *QueryError            `protobuf:"bytes,7,opt,name=refusal"`
+	xxx_hidden_KeyError     bool                   `protobuf:"varint,8,opt,name=key_error,json=keyError"`
+	xxx_hidden_Rounded      *[]*RoundedColumn      `protobuf:"bytes,9,rep,name=rounded"`
+	xxx_hidden_RepeatedKeys uint64                 `protobuf:"varint,10,opt,name=repeated_keys,json=repeatedKeys"`
+	xxx_hidden_NotCompared  uint64                 `protobuf:"varint,11,opt,name=not_compared,json=notCompared"`
+	xxx_hidden_NoSyncReason *string                `protobuf:"bytes,12,opt,name=no_sync_reason,json=noSyncReason"`
+	XXX_raceDetectHookData  protoimpl.RaceDetectHookData
+	XXX_presence            [1]uint32
+	unknownFields           protoimpl.UnknownFields
+	sizeCache               protoimpl.SizeCache
 }
 
 func (x *DataTableResult) Reset() {
 	*x = DataTableResult{}
-	mi := &file_dbselect_v1_data_compare_proto_msgTypes[6]
+	mi := &file_dbselect_v1_data_compare_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1263,7 +1556,7 @@ func (x *DataTableResult) String() string {
 func (*DataTableResult) ProtoMessage() {}
 
 func (x *DataTableResult) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_data_compare_proto_msgTypes[6]
+	mi := &file_dbselect_v1_data_compare_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1342,34 +1635,58 @@ func (x *DataTableResult) GetRounded() []*RoundedColumn {
 	return nil
 }
 
+func (x *DataTableResult) GetRepeatedKeys() uint64 {
+	if x != nil {
+		return x.xxx_hidden_RepeatedKeys
+	}
+	return 0
+}
+
+func (x *DataTableResult) GetNotCompared() uint64 {
+	if x != nil {
+		return x.xxx_hidden_NotCompared
+	}
+	return 0
+}
+
+func (x *DataTableResult) GetNoSyncReason() string {
+	if x != nil {
+		if x.xxx_hidden_NoSyncReason != nil {
+			return *x.xxx_hidden_NoSyncReason
+		}
+		return ""
+	}
+	return ""
+}
+
 func (x *DataTableResult) SetTable(v uint32) {
 	x.xxx_hidden_Table = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 9)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 12)
 }
 
 func (x *DataTableResult) SetSame(v uint64) {
 	x.xxx_hidden_Same = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 9)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 12)
 }
 
 func (x *DataTableResult) SetInserts(v uint64) {
 	x.xxx_hidden_Inserts = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 9)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 12)
 }
 
 func (x *DataTableResult) SetUpdates(v uint64) {
 	x.xxx_hidden_Updates = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 9)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 12)
 }
 
 func (x *DataTableResult) SetDeletes(v uint64) {
 	x.xxx_hidden_Deletes = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 9)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 12)
 }
 
 func (x *DataTableResult) SetError(v string) {
 	x.xxx_hidden_Error = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 9)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 12)
 }
 
 func (x *DataTableResult) SetRefusal(v *QueryError) {
@@ -1378,11 +1695,26 @@ func (x *DataTableResult) SetRefusal(v *QueryError) {
 
 func (x *DataTableResult) SetKeyError(v bool) {
 	x.xxx_hidden_KeyError = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 7, 9)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 7, 12)
 }
 
 func (x *DataTableResult) SetRounded(v []*RoundedColumn) {
 	x.xxx_hidden_Rounded = &v
+}
+
+func (x *DataTableResult) SetRepeatedKeys(v uint64) {
+	x.xxx_hidden_RepeatedKeys = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 9, 12)
+}
+
+func (x *DataTableResult) SetNotCompared(v uint64) {
+	x.xxx_hidden_NotCompared = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 10, 12)
+}
+
+func (x *DataTableResult) SetNoSyncReason(v string) {
+	x.xxx_hidden_NoSyncReason = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 11, 12)
 }
 
 func (x *DataTableResult) HasTable() bool {
@@ -1441,6 +1773,27 @@ func (x *DataTableResult) HasKeyError() bool {
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 7)
 }
 
+func (x *DataTableResult) HasRepeatedKeys() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 9)
+}
+
+func (x *DataTableResult) HasNotCompared() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 10)
+}
+
+func (x *DataTableResult) HasNoSyncReason() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 11)
+}
+
 func (x *DataTableResult) ClearTable() {
 	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
 	x.xxx_hidden_Table = 0
@@ -1480,6 +1833,21 @@ func (x *DataTableResult) ClearKeyError() {
 	x.xxx_hidden_KeyError = false
 }
 
+func (x *DataTableResult) ClearRepeatedKeys() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 9)
+	x.xxx_hidden_RepeatedKeys = 0
+}
+
+func (x *DataTableResult) ClearNotCompared() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 10)
+	x.xxx_hidden_NotCompared = 0
+}
+
+func (x *DataTableResult) ClearNoSyncReason() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 11)
+	x.xxx_hidden_NoSyncReason = nil
+}
+
 type DataTableResult_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
@@ -1494,6 +1862,12 @@ type DataTableResult_builder struct {
 	// key_error is an error of the key's: columns that do not name one row.
 	KeyError *bool
 	Rounded  []*RoundedColumn
+	// repeated_keys are the keys that several rows of a side have, and not_compared a file's rows the target cannot
+	// hold. Only a compare with a file has either.
+	RepeatedKeys *uint64
+	NotCompared  *uint64
+	// no_sync_reason says why what was found cannot be written; empty where it can.
+	NoSyncReason *string
 }
 
 func (b0 DataTableResult_builder) Build() *DataTableResult {
@@ -1501,35 +1875,47 @@ func (b0 DataTableResult_builder) Build() *DataTableResult {
 	b, x := &b0, m0
 	_, _ = b, x
 	if b.Table != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 9)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 12)
 		x.xxx_hidden_Table = *b.Table
 	}
 	if b.Same != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 9)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 12)
 		x.xxx_hidden_Same = *b.Same
 	}
 	if b.Inserts != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 9)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 12)
 		x.xxx_hidden_Inserts = *b.Inserts
 	}
 	if b.Updates != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 9)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 12)
 		x.xxx_hidden_Updates = *b.Updates
 	}
 	if b.Deletes != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 9)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 12)
 		x.xxx_hidden_Deletes = *b.Deletes
 	}
 	if b.Error != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 9)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 12)
 		x.xxx_hidden_Error = b.Error
 	}
 	x.xxx_hidden_Refusal = b.Refusal
 	if b.KeyError != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 7, 9)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 7, 12)
 		x.xxx_hidden_KeyError = *b.KeyError
 	}
 	x.xxx_hidden_Rounded = &b.Rounded
+	if b.RepeatedKeys != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 9, 12)
+		x.xxx_hidden_RepeatedKeys = *b.RepeatedKeys
+	}
+	if b.NotCompared != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 10, 12)
+		x.xxx_hidden_NotCompared = *b.NotCompared
+	}
+	if b.NoSyncReason != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 11, 12)
+		x.xxx_hidden_NoSyncReason = b.NoSyncReason
+	}
 	return m0
 }
 
@@ -1546,7 +1932,7 @@ type RoundedColumn struct {
 
 func (x *RoundedColumn) Reset() {
 	*x = RoundedColumn{}
-	mi := &file_dbselect_v1_data_compare_proto_msgTypes[7]
+	mi := &file_dbselect_v1_data_compare_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1558,7 +1944,7 @@ func (x *RoundedColumn) String() string {
 func (*RoundedColumn) ProtoMessage() {}
 
 func (x *RoundedColumn) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_data_compare_proto_msgTypes[7]
+	mi := &file_dbselect_v1_data_compare_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1652,7 +2038,7 @@ type DataCompareDone struct {
 
 func (x *DataCompareDone) Reset() {
 	*x = DataCompareDone{}
-	mi := &file_dbselect_v1_data_compare_proto_msgTypes[8]
+	mi := &file_dbselect_v1_data_compare_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1664,7 +2050,7 @@ func (x *DataCompareDone) String() string {
 func (*DataCompareDone) ProtoMessage() {}
 
 func (x *DataCompareDone) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_data_compare_proto_msgTypes[8]
+	mi := &file_dbselect_v1_data_compare_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1727,21 +2113,26 @@ func (b0 DataCompareDone_builder) Build() *DataCompareDone {
 
 // DataDifference is one row the two sides do not share.
 type DataDifference struct {
-	state                  protoimpl.MessageState `protogen:"opaque.v1"`
-	xxx_hidden_Id          *string                `protobuf:"bytes,1,opt,name=id"`
-	xxx_hidden_Kind        DataDifferenceKind     `protobuf:"varint,2,opt,name=kind,enum=dbselect.v1.DataDifferenceKind"`
-	xxx_hidden_Source      *[]*DataValue          `protobuf:"bytes,3,rep,name=source"`
-	xxx_hidden_Target      *[]*DataValue          `protobuf:"bytes,4,rep,name=target"`
-	xxx_hidden_Changed     []uint32               `protobuf:"varint,5,rep,packed,name=changed"`
-	XXX_raceDetectHookData protoimpl.RaceDetectHookData
-	XXX_presence           [1]uint32
-	unknownFields          protoimpl.UnknownFields
-	sizeCache              protoimpl.SizeCache
+	state                   protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Id           *string                `protobuf:"bytes,1,opt,name=id"`
+	xxx_hidden_Kind         DataDifferenceKind     `protobuf:"varint,2,opt,name=kind,enum=dbselect.v1.DataDifferenceKind"`
+	xxx_hidden_Source       *[]*DataValue          `protobuf:"bytes,3,rep,name=source"`
+	xxx_hidden_Target       *[]*DataValue          `protobuf:"bytes,4,rep,name=target"`
+	xxx_hidden_Changed      []uint32               `protobuf:"varint,5,rep,packed,name=changed"`
+	xxx_hidden_SourceNumber uint64                 `protobuf:"varint,6,opt,name=source_number,json=sourceNumber"`
+	xxx_hidden_TargetNumber uint64                 `protobuf:"varint,7,opt,name=target_number,json=targetNumber"`
+	xxx_hidden_Times        uint64                 `protobuf:"varint,8,opt,name=times"`
+	xxx_hidden_Repeat       *DataRepeat            `protobuf:"bytes,9,opt,name=repeat"`
+	xxx_hidden_NotCompared  *DataNotCompared       `protobuf:"bytes,10,opt,name=not_compared,json=notCompared"`
+	XXX_raceDetectHookData  protoimpl.RaceDetectHookData
+	XXX_presence            [1]uint32
+	unknownFields           protoimpl.UnknownFields
+	sizeCache               protoimpl.SizeCache
 }
 
 func (x *DataDifference) Reset() {
 	*x = DataDifference{}
-	mi := &file_dbselect_v1_data_compare_proto_msgTypes[9]
+	mi := &file_dbselect_v1_data_compare_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1753,7 +2144,7 @@ func (x *DataDifference) String() string {
 func (*DataDifference) ProtoMessage() {}
 
 func (x *DataDifference) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_data_compare_proto_msgTypes[9]
+	mi := &file_dbselect_v1_data_compare_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1808,14 +2199,49 @@ func (x *DataDifference) GetChanged() []uint32 {
 	return nil
 }
 
+func (x *DataDifference) GetSourceNumber() uint64 {
+	if x != nil {
+		return x.xxx_hidden_SourceNumber
+	}
+	return 0
+}
+
+func (x *DataDifference) GetTargetNumber() uint64 {
+	if x != nil {
+		return x.xxx_hidden_TargetNumber
+	}
+	return 0
+}
+
+func (x *DataDifference) GetTimes() uint64 {
+	if x != nil {
+		return x.xxx_hidden_Times
+	}
+	return 0
+}
+
+func (x *DataDifference) GetRepeat() *DataRepeat {
+	if x != nil {
+		return x.xxx_hidden_Repeat
+	}
+	return nil
+}
+
+func (x *DataDifference) GetNotCompared() *DataNotCompared {
+	if x != nil {
+		return x.xxx_hidden_NotCompared
+	}
+	return nil
+}
+
 func (x *DataDifference) SetId(v string) {
 	x.xxx_hidden_Id = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 5)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 10)
 }
 
 func (x *DataDifference) SetKind(v DataDifferenceKind) {
 	x.xxx_hidden_Kind = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 5)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 10)
 }
 
 func (x *DataDifference) SetSource(v []*DataValue) {
@@ -1828,6 +2254,29 @@ func (x *DataDifference) SetTarget(v []*DataValue) {
 
 func (x *DataDifference) SetChanged(v []uint32) {
 	x.xxx_hidden_Changed = v
+}
+
+func (x *DataDifference) SetSourceNumber(v uint64) {
+	x.xxx_hidden_SourceNumber = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 10)
+}
+
+func (x *DataDifference) SetTargetNumber(v uint64) {
+	x.xxx_hidden_TargetNumber = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 6, 10)
+}
+
+func (x *DataDifference) SetTimes(v uint64) {
+	x.xxx_hidden_Times = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 7, 10)
+}
+
+func (x *DataDifference) SetRepeat(v *DataRepeat) {
+	x.xxx_hidden_Repeat = v
+}
+
+func (x *DataDifference) SetNotCompared(v *DataNotCompared) {
+	x.xxx_hidden_NotCompared = v
 }
 
 func (x *DataDifference) HasId() bool {
@@ -1844,6 +2293,41 @@ func (x *DataDifference) HasKind() bool {
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 1)
 }
 
+func (x *DataDifference) HasSourceNumber() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 5)
+}
+
+func (x *DataDifference) HasTargetNumber() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 6)
+}
+
+func (x *DataDifference) HasTimes() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 7)
+}
+
+func (x *DataDifference) HasRepeat() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_Repeat != nil
+}
+
+func (x *DataDifference) HasNotCompared() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_NotCompared != nil
+}
+
 func (x *DataDifference) ClearId() {
 	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
 	x.xxx_hidden_Id = nil
@@ -1852,6 +2336,29 @@ func (x *DataDifference) ClearId() {
 func (x *DataDifference) ClearKind() {
 	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 1)
 	x.xxx_hidden_Kind = DataDifferenceKind_DATA_DIFFERENCE_KIND_UNSPECIFIED
+}
+
+func (x *DataDifference) ClearSourceNumber() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 5)
+	x.xxx_hidden_SourceNumber = 0
+}
+
+func (x *DataDifference) ClearTargetNumber() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 6)
+	x.xxx_hidden_TargetNumber = 0
+}
+
+func (x *DataDifference) ClearTimes() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 7)
+	x.xxx_hidden_Times = 0
+}
+
+func (x *DataDifference) ClearRepeat() {
+	x.xxx_hidden_Repeat = nil
+}
+
+func (x *DataDifference) ClearNotCompared() {
+	x.xxx_hidden_NotCompared = nil
 }
 
 type DataDifference_builder struct {
@@ -1865,6 +2372,14 @@ type DataDifference_builder struct {
 	Target []*DataValue
 	// changed are the places in them of the values that differ.
 	Changed []uint32
+	// source_number and target_number are the row's places in the files, from 1 and zero in a database.
+	SourceNumber *uint64
+	TargetNumber *uint64
+	// times is how many such rows there are, above one where whole rows are compared.
+	Times *uint64
+	// repeat is set for a repeated key, and not_compared for a row that was not compared, and then nothing else is.
+	Repeat      *DataRepeat
+	NotCompared *DataNotCompared
 }
 
 func (b0 DataDifference_builder) Build() *DataDifference {
@@ -1872,16 +2387,427 @@ func (b0 DataDifference_builder) Build() *DataDifference {
 	b, x := &b0, m0
 	_, _ = b, x
 	if b.Id != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 5)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 10)
 		x.xxx_hidden_Id = b.Id
 	}
 	if b.Kind != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 5)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 10)
 		x.xxx_hidden_Kind = *b.Kind
 	}
 	x.xxx_hidden_Source = &b.Source
 	x.xxx_hidden_Target = &b.Target
 	x.xxx_hidden_Changed = b.Changed
+	if b.SourceNumber != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 10)
+		x.xxx_hidden_SourceNumber = *b.SourceNumber
+	}
+	if b.TargetNumber != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 6, 10)
+		x.xxx_hidden_TargetNumber = *b.TargetNumber
+	}
+	if b.Times != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 7, 10)
+		x.xxx_hidden_Times = *b.Times
+	}
+	x.xxx_hidden_Repeat = b.Repeat
+	x.xxx_hidden_NotCompared = b.NotCompared
+	return m0
+}
+
+// DataRepeat is a key that several rows of a side have: the first of its rows on each, and how many there are.
+type DataRepeat struct {
+	state                  protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Source      *[]*DataRepeatedRow    `protobuf:"bytes,1,rep,name=source"`
+	xxx_hidden_Target      *[]*DataRepeatedRow    `protobuf:"bytes,2,rep,name=target"`
+	xxx_hidden_SourceRows  uint64                 `protobuf:"varint,3,opt,name=source_rows,json=sourceRows"`
+	xxx_hidden_TargetRows  uint64                 `protobuf:"varint,4,opt,name=target_rows,json=targetRows"`
+	XXX_raceDetectHookData protoimpl.RaceDetectHookData
+	XXX_presence           [1]uint32
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
+}
+
+func (x *DataRepeat) Reset() {
+	*x = DataRepeat{}
+	mi := &file_dbselect_v1_data_compare_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DataRepeat) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DataRepeat) ProtoMessage() {}
+
+func (x *DataRepeat) ProtoReflect() protoreflect.Message {
+	mi := &file_dbselect_v1_data_compare_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+func (x *DataRepeat) GetSource() []*DataRepeatedRow {
+	if x != nil {
+		if x.xxx_hidden_Source != nil {
+			return *x.xxx_hidden_Source
+		}
+	}
+	return nil
+}
+
+func (x *DataRepeat) GetTarget() []*DataRepeatedRow {
+	if x != nil {
+		if x.xxx_hidden_Target != nil {
+			return *x.xxx_hidden_Target
+		}
+	}
+	return nil
+}
+
+func (x *DataRepeat) GetSourceRows() uint64 {
+	if x != nil {
+		return x.xxx_hidden_SourceRows
+	}
+	return 0
+}
+
+func (x *DataRepeat) GetTargetRows() uint64 {
+	if x != nil {
+		return x.xxx_hidden_TargetRows
+	}
+	return 0
+}
+
+func (x *DataRepeat) SetSource(v []*DataRepeatedRow) {
+	x.xxx_hidden_Source = &v
+}
+
+func (x *DataRepeat) SetTarget(v []*DataRepeatedRow) {
+	x.xxx_hidden_Target = &v
+}
+
+func (x *DataRepeat) SetSourceRows(v uint64) {
+	x.xxx_hidden_SourceRows = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 4)
+}
+
+func (x *DataRepeat) SetTargetRows(v uint64) {
+	x.xxx_hidden_TargetRows = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 4)
+}
+
+func (x *DataRepeat) HasSourceRows() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 2)
+}
+
+func (x *DataRepeat) HasTargetRows() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 3)
+}
+
+func (x *DataRepeat) ClearSourceRows() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 2)
+	x.xxx_hidden_SourceRows = 0
+}
+
+func (x *DataRepeat) ClearTargetRows() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 3)
+	x.xxx_hidden_TargetRows = 0
+}
+
+type DataRepeat_builder struct {
+	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
+
+	Source     []*DataRepeatedRow
+	Target     []*DataRepeatedRow
+	SourceRows *uint64
+	TargetRows *uint64
+}
+
+func (b0 DataRepeat_builder) Build() *DataRepeat {
+	m0 := &DataRepeat{}
+	b, x := &b0, m0
+	_, _ = b, x
+	x.xxx_hidden_Source = &b.Source
+	x.xxx_hidden_Target = &b.Target
+	if b.SourceRows != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 4)
+		x.xxx_hidden_SourceRows = *b.SourceRows
+	}
+	if b.TargetRows != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 4)
+		x.xxx_hidden_TargetRows = *b.TargetRows
+	}
+	return m0
+}
+
+type DataRepeatedRow struct {
+	state                  protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Number      uint64                 `protobuf:"varint,1,opt,name=number"`
+	xxx_hidden_Values      *[]*DataValue          `protobuf:"bytes,2,rep,name=values"`
+	XXX_raceDetectHookData protoimpl.RaceDetectHookData
+	XXX_presence           [1]uint32
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
+}
+
+func (x *DataRepeatedRow) Reset() {
+	*x = DataRepeatedRow{}
+	mi := &file_dbselect_v1_data_compare_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DataRepeatedRow) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DataRepeatedRow) ProtoMessage() {}
+
+func (x *DataRepeatedRow) ProtoReflect() protoreflect.Message {
+	mi := &file_dbselect_v1_data_compare_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+func (x *DataRepeatedRow) GetNumber() uint64 {
+	if x != nil {
+		return x.xxx_hidden_Number
+	}
+	return 0
+}
+
+func (x *DataRepeatedRow) GetValues() []*DataValue {
+	if x != nil {
+		if x.xxx_hidden_Values != nil {
+			return *x.xxx_hidden_Values
+		}
+	}
+	return nil
+}
+
+func (x *DataRepeatedRow) SetNumber(v uint64) {
+	x.xxx_hidden_Number = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 2)
+}
+
+func (x *DataRepeatedRow) SetValues(v []*DataValue) {
+	x.xxx_hidden_Values = &v
+}
+
+func (x *DataRepeatedRow) HasNumber() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 0)
+}
+
+func (x *DataRepeatedRow) ClearNumber() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
+	x.xxx_hidden_Number = 0
+}
+
+type DataRepeatedRow_builder struct {
+	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
+
+	Number *uint64
+	Values []*DataValue
+}
+
+func (b0 DataRepeatedRow_builder) Build() *DataRepeatedRow {
+	m0 := &DataRepeatedRow{}
+	b, x := &b0, m0
+	_, _ = b, x
+	if b.Number != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 2)
+		x.xxx_hidden_Number = *b.Number
+	}
+	x.xxx_hidden_Values = &b.Values
+	return m0
+}
+
+// DataNotCompared is a file's row the target cannot hold.
+type DataNotCompared struct {
+	state                  protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Number      uint64                 `protobuf:"varint,1,opt,name=number"`
+	xxx_hidden_Column      *string                `protobuf:"bytes,2,opt,name=column"`
+	xxx_hidden_Value       *DataValue             `protobuf:"bytes,3,opt,name=value"`
+	xxx_hidden_Reason      *string                `protobuf:"bytes,4,opt,name=reason"`
+	XXX_raceDetectHookData protoimpl.RaceDetectHookData
+	XXX_presence           [1]uint32
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
+}
+
+func (x *DataNotCompared) Reset() {
+	*x = DataNotCompared{}
+	mi := &file_dbselect_v1_data_compare_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DataNotCompared) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DataNotCompared) ProtoMessage() {}
+
+func (x *DataNotCompared) ProtoReflect() protoreflect.Message {
+	mi := &file_dbselect_v1_data_compare_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+func (x *DataNotCompared) GetNumber() uint64 {
+	if x != nil {
+		return x.xxx_hidden_Number
+	}
+	return 0
+}
+
+func (x *DataNotCompared) GetColumn() string {
+	if x != nil {
+		if x.xxx_hidden_Column != nil {
+			return *x.xxx_hidden_Column
+		}
+		return ""
+	}
+	return ""
+}
+
+func (x *DataNotCompared) GetValue() *DataValue {
+	if x != nil {
+		return x.xxx_hidden_Value
+	}
+	return nil
+}
+
+func (x *DataNotCompared) GetReason() string {
+	if x != nil {
+		if x.xxx_hidden_Reason != nil {
+			return *x.xxx_hidden_Reason
+		}
+		return ""
+	}
+	return ""
+}
+
+func (x *DataNotCompared) SetNumber(v uint64) {
+	x.xxx_hidden_Number = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 4)
+}
+
+func (x *DataNotCompared) SetColumn(v string) {
+	x.xxx_hidden_Column = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 4)
+}
+
+func (x *DataNotCompared) SetValue(v *DataValue) {
+	x.xxx_hidden_Value = v
+}
+
+func (x *DataNotCompared) SetReason(v string) {
+	x.xxx_hidden_Reason = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 4)
+}
+
+func (x *DataNotCompared) HasNumber() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 0)
+}
+
+func (x *DataNotCompared) HasColumn() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 1)
+}
+
+func (x *DataNotCompared) HasValue() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_Value != nil
+}
+
+func (x *DataNotCompared) HasReason() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 3)
+}
+
+func (x *DataNotCompared) ClearNumber() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
+	x.xxx_hidden_Number = 0
+}
+
+func (x *DataNotCompared) ClearColumn() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 1)
+	x.xxx_hidden_Column = nil
+}
+
+func (x *DataNotCompared) ClearValue() {
+	x.xxx_hidden_Value = nil
+}
+
+func (x *DataNotCompared) ClearReason() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 3)
+	x.xxx_hidden_Reason = nil
+}
+
+type DataNotCompared_builder struct {
+	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
+
+	Number *uint64
+	// column is the target's, and value the file's it has no form for; unset where the whole row is at fault.
+	Column *string
+	Value  *DataValue
+	Reason *string
+}
+
+func (b0 DataNotCompared_builder) Build() *DataNotCompared {
+	m0 := &DataNotCompared{}
+	b, x := &b0, m0
+	_, _ = b, x
+	if b.Number != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 4)
+		x.xxx_hidden_Number = *b.Number
+	}
+	if b.Column != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 4)
+		x.xxx_hidden_Column = b.Column
+	}
+	x.xxx_hidden_Value = b.Value
+	if b.Reason != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 4)
+		x.xxx_hidden_Reason = b.Reason
+	}
 	return m0
 }
 
@@ -1890,6 +2816,7 @@ type DataValue struct {
 	xxx_hidden_Null        bool                   `protobuf:"varint,1,opt,name=null"`
 	xxx_hidden_Text        *string                `protobuf:"bytes,2,opt,name=text"`
 	xxx_hidden_Truncated   bool                   `protobuf:"varint,3,opt,name=truncated"`
+	xxx_hidden_Absent      bool                   `protobuf:"varint,4,opt,name=absent"`
 	XXX_raceDetectHookData protoimpl.RaceDetectHookData
 	XXX_presence           [1]uint32
 	unknownFields          protoimpl.UnknownFields
@@ -1898,7 +2825,7 @@ type DataValue struct {
 
 func (x *DataValue) Reset() {
 	*x = DataValue{}
-	mi := &file_dbselect_v1_data_compare_proto_msgTypes[10]
+	mi := &file_dbselect_v1_data_compare_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1910,7 +2837,7 @@ func (x *DataValue) String() string {
 func (*DataValue) ProtoMessage() {}
 
 func (x *DataValue) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_data_compare_proto_msgTypes[10]
+	mi := &file_dbselect_v1_data_compare_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1945,19 +2872,31 @@ func (x *DataValue) GetTruncated() bool {
 	return false
 }
 
+func (x *DataValue) GetAbsent() bool {
+	if x != nil {
+		return x.xxx_hidden_Absent
+	}
+	return false
+}
+
 func (x *DataValue) SetNull(v bool) {
 	x.xxx_hidden_Null = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 3)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 4)
 }
 
 func (x *DataValue) SetText(v string) {
 	x.xxx_hidden_Text = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 3)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 4)
 }
 
 func (x *DataValue) SetTruncated(v bool) {
 	x.xxx_hidden_Truncated = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 3)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 4)
+}
+
+func (x *DataValue) SetAbsent(v bool) {
+	x.xxx_hidden_Absent = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 4)
 }
 
 func (x *DataValue) HasNull() bool {
@@ -1981,6 +2920,13 @@ func (x *DataValue) HasTruncated() bool {
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 2)
 }
 
+func (x *DataValue) HasAbsent() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 3)
+}
+
 func (x *DataValue) ClearNull() {
 	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
 	x.xxx_hidden_Null = false
@@ -1996,6 +2942,11 @@ func (x *DataValue) ClearTruncated() {
 	x.xxx_hidden_Truncated = false
 }
 
+func (x *DataValue) ClearAbsent() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 3)
+	x.xxx_hidden_Absent = false
+}
+
 type DataValue_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
@@ -2003,6 +2954,8 @@ type DataValue_builder struct {
 	Text *string
 	// truncated is a value longer than its text here.
 	Truncated *bool
+	// absent is a field a file's row does not have.
+	Absent *bool
 }
 
 func (b0 DataValue_builder) Build() *DataValue {
@@ -2010,16 +2963,20 @@ func (b0 DataValue_builder) Build() *DataValue {
 	b, x := &b0, m0
 	_, _ = b, x
 	if b.Null != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 3)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 4)
 		x.xxx_hidden_Null = *b.Null
 	}
 	if b.Text != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 3)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 4)
 		x.xxx_hidden_Text = b.Text
 	}
 	if b.Truncated != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 3)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 4)
 		x.xxx_hidden_Truncated = *b.Truncated
+	}
+	if b.Absent != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 4)
+		x.xxx_hidden_Absent = *b.Absent
 	}
 	return m0
 }
@@ -2037,7 +2994,7 @@ type DataTableSelection struct {
 
 func (x *DataTableSelection) Reset() {
 	*x = DataTableSelection{}
-	mi := &file_dbselect_v1_data_compare_proto_msgTypes[11]
+	mi := &file_dbselect_v1_data_compare_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2049,7 +3006,7 @@ func (x *DataTableSelection) String() string {
 func (*DataTableSelection) ProtoMessage() {}
 
 func (x *DataTableSelection) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_data_compare_proto_msgTypes[11]
+	mi := &file_dbselect_v1_data_compare_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2131,7 +3088,7 @@ type DataKindSelection struct {
 
 func (x *DataKindSelection) Reset() {
 	*x = DataKindSelection{}
-	mi := &file_dbselect_v1_data_compare_proto_msgTypes[12]
+	mi := &file_dbselect_v1_data_compare_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2143,7 +3100,7 @@ func (x *DataKindSelection) String() string {
 func (*DataKindSelection) ProtoMessage() {}
 
 func (x *DataKindSelection) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_data_compare_proto_msgTypes[12]
+	mi := &file_dbselect_v1_data_compare_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2286,7 +3243,7 @@ type DataCascade struct {
 
 func (x *DataCascade) Reset() {
 	*x = DataCascade{}
-	mi := &file_dbselect_v1_data_compare_proto_msgTypes[13]
+	mi := &file_dbselect_v1_data_compare_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2298,7 +3255,7 @@ func (x *DataCascade) String() string {
 func (*DataCascade) ProtoMessage() {}
 
 func (x *DataCascade) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_data_compare_proto_msgTypes[13]
+	mi := &file_dbselect_v1_data_compare_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2519,7 +3476,7 @@ type DataCascades struct {
 
 func (x *DataCascades) Reset() {
 	*x = DataCascades{}
-	mi := &file_dbselect_v1_data_compare_proto_msgTypes[14]
+	mi := &file_dbselect_v1_data_compare_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2531,7 +3488,7 @@ func (x *DataCascades) String() string {
 func (*DataCascades) ProtoMessage() {}
 
 func (x *DataCascades) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_data_compare_proto_msgTypes[14]
+	mi := &file_dbselect_v1_data_compare_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2585,7 +3542,7 @@ type DataSyncRefusal struct {
 
 func (x *DataSyncRefusal) Reset() {
 	*x = DataSyncRefusal{}
-	mi := &file_dbselect_v1_data_compare_proto_msgTypes[15]
+	mi := &file_dbselect_v1_data_compare_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2597,7 +3554,7 @@ func (x *DataSyncRefusal) String() string {
 func (*DataSyncRefusal) ProtoMessage() {}
 
 func (x *DataSyncRefusal) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_data_compare_proto_msgTypes[15]
+	mi := &file_dbselect_v1_data_compare_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2768,7 +3725,7 @@ type DataSyncProgress struct {
 
 func (x *DataSyncProgress) Reset() {
 	*x = DataSyncProgress{}
-	mi := &file_dbselect_v1_data_compare_proto_msgTypes[16]
+	mi := &file_dbselect_v1_data_compare_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2780,7 +3737,7 @@ func (x *DataSyncProgress) String() string {
 func (*DataSyncProgress) ProtoMessage() {}
 
 func (x *DataSyncProgress) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_data_compare_proto_msgTypes[16]
+	mi := &file_dbselect_v1_data_compare_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2874,7 +3831,7 @@ type DataSyncDone struct {
 
 func (x *DataSyncDone) Reset() {
 	*x = DataSyncDone{}
-	mi := &file_dbselect_v1_data_compare_proto_msgTypes[17]
+	mi := &file_dbselect_v1_data_compare_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2886,7 +3843,7 @@ func (x *DataSyncDone) String() string {
 func (*DataSyncDone) ProtoMessage() {}
 
 func (x *DataSyncDone) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_data_compare_proto_msgTypes[17]
+	mi := &file_dbselect_v1_data_compare_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2988,7 +3945,7 @@ type SyncedDataTable struct {
 
 func (x *SyncedDataTable) Reset() {
 	*x = SyncedDataTable{}
-	mi := &file_dbselect_v1_data_compare_proto_msgTypes[18]
+	mi := &file_dbselect_v1_data_compare_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3000,7 +3957,7 @@ func (x *SyncedDataTable) String() string {
 func (*SyncedDataTable) ProtoMessage() {}
 
 func (x *SyncedDataTable) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_data_compare_proto_msgTypes[18]
+	mi := &file_dbselect_v1_data_compare_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3213,7 +4170,7 @@ type MovedSequence struct {
 
 func (x *MovedSequence) Reset() {
 	*x = MovedSequence{}
-	mi := &file_dbselect_v1_data_compare_proto_msgTypes[19]
+	mi := &file_dbselect_v1_data_compare_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3225,7 +4182,7 @@ func (x *MovedSequence) String() string {
 func (*MovedSequence) ProtoMessage() {}
 
 func (x *MovedSequence) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_data_compare_proto_msgTypes[19]
+	mi := &file_dbselect_v1_data_compare_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3344,6 +4301,116 @@ func (b0 MovedSequence_builder) Build() *MovedSequence {
 	return m0
 }
 
+// DataReport is every difference of one pair written to a CSV file.
+type DataReport struct {
+	state                  protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Path        *string                `protobuf:"bytes,1,opt,name=path"`
+	xxx_hidden_Rows        uint64                 `protobuf:"varint,2,opt,name=rows"`
+	XXX_raceDetectHookData protoimpl.RaceDetectHookData
+	XXX_presence           [1]uint32
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
+}
+
+func (x *DataReport) Reset() {
+	*x = DataReport{}
+	mi := &file_dbselect_v1_data_compare_proto_msgTypes[24]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DataReport) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DataReport) ProtoMessage() {}
+
+func (x *DataReport) ProtoReflect() protoreflect.Message {
+	mi := &file_dbselect_v1_data_compare_proto_msgTypes[24]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+func (x *DataReport) GetPath() string {
+	if x != nil {
+		if x.xxx_hidden_Path != nil {
+			return *x.xxx_hidden_Path
+		}
+		return ""
+	}
+	return ""
+}
+
+func (x *DataReport) GetRows() uint64 {
+	if x != nil {
+		return x.xxx_hidden_Rows
+	}
+	return 0
+}
+
+func (x *DataReport) SetPath(v string) {
+	x.xxx_hidden_Path = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 2)
+}
+
+func (x *DataReport) SetRows(v uint64) {
+	x.xxx_hidden_Rows = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 2)
+}
+
+func (x *DataReport) HasPath() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 0)
+}
+
+func (x *DataReport) HasRows() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 1)
+}
+
+func (x *DataReport) ClearPath() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
+	x.xxx_hidden_Path = nil
+}
+
+func (x *DataReport) ClearRows() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 1)
+	x.xxx_hidden_Rows = 0
+}
+
+type DataReport_builder struct {
+	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
+
+	Path *string
+	// rows is how many differences there were, a repeated key being one.
+	Rows *uint64
+}
+
+func (b0 DataReport_builder) Build() *DataReport {
+	m0 := &DataReport{}
+	b, x := &b0, m0
+	_, _ = b, x
+	if b.Path != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 2)
+		x.xxx_hidden_Path = b.Path
+	}
+	if b.Rows != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 2)
+		x.xxx_hidden_Rows = *b.Rows
+	}
+	return m0
+}
+
 // DataScript is a sync written as SQL.
 type DataScript struct {
 	state                  protoimpl.MessageState `protogen:"opaque.v1"`
@@ -3358,7 +4425,7 @@ type DataScript struct {
 
 func (x *DataScript) Reset() {
 	*x = DataScript{}
-	mi := &file_dbselect_v1_data_compare_proto_msgTypes[20]
+	mi := &file_dbselect_v1_data_compare_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3370,7 +4437,7 @@ func (x *DataScript) String() string {
 func (*DataScript) ProtoMessage() {}
 
 func (x *DataScript) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_data_compare_proto_msgTypes[20]
+	mi := &file_dbselect_v1_data_compare_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3491,7 +4558,7 @@ var File_dbselect_v1_data_compare_proto protoreflect.FileDescriptor
 
 const file_dbselect_v1_data_compare_proto_rawDesc = "" +
 	"\n" +
-	"\x1edbselect/v1/data_compare.proto\x12\vdbselect.v1\x1a\x18dbselect/v1/result.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xe9\x01\n" +
+	"\x1edbselect/v1/data_compare.proto\x12\vdbselect.v1\x1a\x18dbselect/v1/result.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xbb\x02\n" +
 	"\rDataTableSpec\x12\x16\n" +
 	"\x06source\x18\x01 \x01(\tR\x06source\x12\x16\n" +
 	"\x06target\x18\x02 \x01(\tR\x06target\x125\n" +
@@ -3499,7 +4566,18 @@ const file_dbselect_v1_data_compare_proto_rawDesc = "" +
 	"\bleft_out\x18\x04 \x03(\tR\aleftOut\x12\x10\n" +
 	"\x03key\x18\x05 \x03(\tR\x03key\x12!\n" +
 	"\fsource_where\x18\x06 \x01(\tR\vsourceWhere\x12!\n" +
-	"\ftarget_where\x18\a \x01(\tR\vtargetWhere\"@\n" +
+	"\ftarget_where\x18\a \x01(\tR\vtargetWhere\x12\x1d\n" +
+	"\n" +
+	"whole_rows\x18\b \x01(\bR\twholeRows\x121\n" +
+	"\x05rules\x18\t \x03(\v2\x1b.dbselect.v1.DataColumnRuleR\x05rules\"\xb6\x01\n" +
+	"\x0eDataColumnRule\x12\x16\n" +
+	"\x06target\x18\x01 \x01(\tR\x06target\x12%\n" +
+	"\x0enumbers_within\x18\x02 \x01(\x01R\rnumbersWithin\x12%\n" +
+	"\x0eseconds_within\x18\x03 \x01(\x01R\rsecondsWithin\x12\x1f\n" +
+	"\vignore_case\x18\x04 \x01(\bR\n" +
+	"ignoreCase\x12\x1d\n" +
+	"\n" +
+	"trim_space\x18\x05 \x01(\bR\ttrimSpace\"@\n" +
 	"\x0eDataColumnPair\x12\x16\n" +
 	"\x06source\x18\x01 \x01(\tR\x06source\x12\x16\n" +
 	"\x06target\x18\x02 \x01(\tR\x06target\"\xf0\x02\n" +
@@ -3531,13 +4609,14 @@ const file_dbselect_v1_data_compare_proto_rawDesc = "" +
 	"\x12DataCompareStarted\x12\x1d\n" +
 	"\n" +
 	"compare_id\x18\x01 \x01(\tR\tcompareId\x12.\n" +
-	"\x06tables\x18\x02 \x03(\v2\x16.dbselect.v1.DataTableR\x06tables\"m\n" +
+	"\x06tables\x18\x02 \x03(\v2\x16.dbselect.v1.DataTableR\x06tables\"\x81\x01\n" +
 	"\x13DataCompareProgress\x12\x14\n" +
 	"\x05table\x18\x01 \x01(\rR\x05table\x12\x1f\n" +
 	"\vsource_rows\x18\x02 \x01(\x04R\n" +
 	"sourceRows\x12\x1f\n" +
 	"\vtarget_rows\x18\x03 \x01(\x04R\n" +
-	"targetRows\"\xa5\x02\n" +
+	"targetRows\x12\x12\n" +
+	"\x04done\x18\x04 \x01(\x01R\x04done\"\x93\x03\n" +
 	"\x0fDataTableResult\x12\x14\n" +
 	"\x05table\x18\x01 \x01(\rR\x05table\x12\x12\n" +
 	"\x04same\x18\x02 \x01(\x04R\x04same\x12\x18\n" +
@@ -3547,23 +4626,50 @@ const file_dbselect_v1_data_compare_proto_rawDesc = "" +
 	"\x05error\x18\x06 \x01(\tR\x05error\x121\n" +
 	"\arefusal\x18\a \x01(\v2\x17.dbselect.v1.QueryErrorR\arefusal\x12\x1b\n" +
 	"\tkey_error\x18\b \x01(\bR\bkeyError\x124\n" +
-	"\arounded\x18\t \x03(\v2\x1a.dbselect.v1.RoundedColumnR\arounded\"?\n" +
+	"\arounded\x18\t \x03(\v2\x1a.dbselect.v1.RoundedColumnR\arounded\x12#\n" +
+	"\rrepeated_keys\x18\n" +
+	" \x01(\x04R\frepeatedKeys\x12!\n" +
+	"\fnot_compared\x18\v \x01(\x04R\vnotCompared\x12$\n" +
+	"\x0eno_sync_reason\x18\f \x01(\tR\fnoSyncReason\"?\n" +
 	"\rRoundedColumn\x12\x16\n" +
 	"\x06column\x18\x01 \x01(\tR\x06column\x12\x16\n" +
 	"\x06values\x18\x02 \x01(\x04R\x06values\"`\n" +
 	"\x0fDataCompareDone\x127\n" +
 	"\tread_time\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\breadTime\x12\x14\n" +
-	"\x05notes\x18\x02 \x03(\tR\x05notes\"\xcf\x01\n" +
+	"\x05notes\x18\x02 \x03(\tR\x05notes\"\xa1\x03\n" +
 	"\x0eDataDifference\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x123\n" +
 	"\x04kind\x18\x02 \x01(\x0e2\x1f.dbselect.v1.DataDifferenceKindR\x04kind\x12.\n" +
 	"\x06source\x18\x03 \x03(\v2\x16.dbselect.v1.DataValueR\x06source\x12.\n" +
 	"\x06target\x18\x04 \x03(\v2\x16.dbselect.v1.DataValueR\x06target\x12\x18\n" +
-	"\achanged\x18\x05 \x03(\rR\achanged\"Q\n" +
+	"\achanged\x18\x05 \x03(\rR\achanged\x12#\n" +
+	"\rsource_number\x18\x06 \x01(\x04R\fsourceNumber\x12#\n" +
+	"\rtarget_number\x18\a \x01(\x04R\ftargetNumber\x12\x14\n" +
+	"\x05times\x18\b \x01(\x04R\x05times\x12/\n" +
+	"\x06repeat\x18\t \x01(\v2\x17.dbselect.v1.DataRepeatR\x06repeat\x12?\n" +
+	"\fnot_compared\x18\n" +
+	" \x01(\v2\x1c.dbselect.v1.DataNotComparedR\vnotCompared\"\xba\x01\n" +
+	"\n" +
+	"DataRepeat\x124\n" +
+	"\x06source\x18\x01 \x03(\v2\x1c.dbselect.v1.DataRepeatedRowR\x06source\x124\n" +
+	"\x06target\x18\x02 \x03(\v2\x1c.dbselect.v1.DataRepeatedRowR\x06target\x12\x1f\n" +
+	"\vsource_rows\x18\x03 \x01(\x04R\n" +
+	"sourceRows\x12\x1f\n" +
+	"\vtarget_rows\x18\x04 \x01(\x04R\n" +
+	"targetRows\"Y\n" +
+	"\x0fDataRepeatedRow\x12\x16\n" +
+	"\x06number\x18\x01 \x01(\x04R\x06number\x12.\n" +
+	"\x06values\x18\x02 \x03(\v2\x16.dbselect.v1.DataValueR\x06values\"\x87\x01\n" +
+	"\x0fDataNotCompared\x12\x16\n" +
+	"\x06number\x18\x01 \x01(\x04R\x06number\x12\x16\n" +
+	"\x06column\x18\x02 \x01(\tR\x06column\x12,\n" +
+	"\x05value\x18\x03 \x01(\v2\x16.dbselect.v1.DataValueR\x05value\x12\x16\n" +
+	"\x06reason\x18\x04 \x01(\tR\x06reason\"i\n" +
 	"\tDataValue\x12\x12\n" +
 	"\x04null\x18\x01 \x01(\bR\x04null\x12\x12\n" +
 	"\x04text\x18\x02 \x01(\tR\x04text\x12\x1c\n" +
-	"\ttruncated\x18\x03 \x01(\bR\ttruncated\"`\n" +
+	"\ttruncated\x18\x03 \x01(\bR\ttruncated\x12\x16\n" +
+	"\x06absent\x18\x04 \x01(\bR\x06absent\"`\n" +
 	"\x12DataTableSelection\x12\x14\n" +
 	"\x05table\x18\x01 \x01(\rR\x05table\x124\n" +
 	"\x05kinds\x18\x02 \x03(\v2\x1e.dbselect.v1.DataKindSelectionR\x05kinds\"\x80\x01\n" +
@@ -3606,68 +4712,86 @@ const file_dbselect_v1_data_compare_proto_rawDesc = "" +
 	"\rMovedSequence\x12\x14\n" +
 	"\x05table\x18\x01 \x01(\tR\x05table\x12\x16\n" +
 	"\x06column\x18\x02 \x01(\tR\x06column\x12\x12\n" +
-	"\x04next\x18\x03 \x01(\tR\x04next\"H\n" +
+	"\x04next\x18\x03 \x01(\tR\x04next\"4\n" +
+	"\n" +
+	"DataReport\x12\x12\n" +
+	"\x04path\x18\x01 \x01(\tR\x04path\x12\x12\n" +
+	"\x04rows\x18\x02 \x01(\x04R\x04rows\"H\n" +
 	"\n" +
 	"DataScript\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x12\x12\n" +
 	"\x04text\x18\x02 \x01(\tR\x04text\x12\x12\n" +
-	"\x04rows\x18\x03 \x01(\x04R\x04rows*\x9d\x01\n" +
+	"\x04rows\x18\x03 \x01(\x04R\x04rows*\xe7\x01\n" +
 	"\x12DataDifferenceKind\x12$\n" +
 	" DATA_DIFFERENCE_KIND_UNSPECIFIED\x10\x00\x12\x1f\n" +
 	"\x1bDATA_DIFFERENCE_KIND_INSERT\x10\x01\x12\x1f\n" +
 	"\x1bDATA_DIFFERENCE_KIND_UPDATE\x10\x02\x12\x1f\n" +
-	"\x1bDATA_DIFFERENCE_KIND_DELETE\x10\x03B\xa9\x01\n" +
+	"\x1bDATA_DIFFERENCE_KIND_DELETE\x10\x03\x12!\n" +
+	"\x1dDATA_DIFFERENCE_KIND_REPEATED\x10\x04\x12%\n" +
+	"!DATA_DIFFERENCE_KIND_NOT_COMPARED\x10\x05B\xa9\x01\n" +
 	"\x0fcom.dbselect.v1B\x10DataCompareProtoZ9github.com/MicahParks/dbselect/gen/dbselect/v1;dbselectv1\xa2\x02\x03DXX\xaa\x02\vDbselect.V1\xca\x02\vDbselect\\V1\xe2\x02\x17Dbselect\\V1\\GPBMetadata\xea\x02\fDbselect::V1b\beditionsp\xe9\a"
 
 var file_dbselect_v1_data_compare_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_dbselect_v1_data_compare_proto_msgTypes = make([]protoimpl.MessageInfo, 21)
+var file_dbselect_v1_data_compare_proto_msgTypes = make([]protoimpl.MessageInfo, 26)
 var file_dbselect_v1_data_compare_proto_goTypes = []any{
 	(DataDifferenceKind)(0),       // 0: dbselect.v1.DataDifferenceKind
 	(*DataTableSpec)(nil),         // 1: dbselect.v1.DataTableSpec
-	(*DataColumnPair)(nil),        // 2: dbselect.v1.DataColumnPair
-	(*DataTable)(nil),             // 3: dbselect.v1.DataTable
-	(*DataColumn)(nil),            // 4: dbselect.v1.DataColumn
-	(*DataCompareStarted)(nil),    // 5: dbselect.v1.DataCompareStarted
-	(*DataCompareProgress)(nil),   // 6: dbselect.v1.DataCompareProgress
-	(*DataTableResult)(nil),       // 7: dbselect.v1.DataTableResult
-	(*RoundedColumn)(nil),         // 8: dbselect.v1.RoundedColumn
-	(*DataCompareDone)(nil),       // 9: dbselect.v1.DataCompareDone
-	(*DataDifference)(nil),        // 10: dbselect.v1.DataDifference
-	(*DataValue)(nil),             // 11: dbselect.v1.DataValue
-	(*DataTableSelection)(nil),    // 12: dbselect.v1.DataTableSelection
-	(*DataKindSelection)(nil),     // 13: dbselect.v1.DataKindSelection
-	(*DataCascade)(nil),           // 14: dbselect.v1.DataCascade
-	(*DataCascades)(nil),          // 15: dbselect.v1.DataCascades
-	(*DataSyncRefusal)(nil),       // 16: dbselect.v1.DataSyncRefusal
-	(*DataSyncProgress)(nil),      // 17: dbselect.v1.DataSyncProgress
-	(*DataSyncDone)(nil),          // 18: dbselect.v1.DataSyncDone
-	(*SyncedDataTable)(nil),       // 19: dbselect.v1.SyncedDataTable
-	(*MovedSequence)(nil),         // 20: dbselect.v1.MovedSequence
-	(*DataScript)(nil),            // 21: dbselect.v1.DataScript
-	(*QueryError)(nil),            // 22: dbselect.v1.QueryError
-	(*timestamppb.Timestamp)(nil), // 23: google.protobuf.Timestamp
+	(*DataColumnRule)(nil),        // 2: dbselect.v1.DataColumnRule
+	(*DataColumnPair)(nil),        // 3: dbselect.v1.DataColumnPair
+	(*DataTable)(nil),             // 4: dbselect.v1.DataTable
+	(*DataColumn)(nil),            // 5: dbselect.v1.DataColumn
+	(*DataCompareStarted)(nil),    // 6: dbselect.v1.DataCompareStarted
+	(*DataCompareProgress)(nil),   // 7: dbselect.v1.DataCompareProgress
+	(*DataTableResult)(nil),       // 8: dbselect.v1.DataTableResult
+	(*RoundedColumn)(nil),         // 9: dbselect.v1.RoundedColumn
+	(*DataCompareDone)(nil),       // 10: dbselect.v1.DataCompareDone
+	(*DataDifference)(nil),        // 11: dbselect.v1.DataDifference
+	(*DataRepeat)(nil),            // 12: dbselect.v1.DataRepeat
+	(*DataRepeatedRow)(nil),       // 13: dbselect.v1.DataRepeatedRow
+	(*DataNotCompared)(nil),       // 14: dbselect.v1.DataNotCompared
+	(*DataValue)(nil),             // 15: dbselect.v1.DataValue
+	(*DataTableSelection)(nil),    // 16: dbselect.v1.DataTableSelection
+	(*DataKindSelection)(nil),     // 17: dbselect.v1.DataKindSelection
+	(*DataCascade)(nil),           // 18: dbselect.v1.DataCascade
+	(*DataCascades)(nil),          // 19: dbselect.v1.DataCascades
+	(*DataSyncRefusal)(nil),       // 20: dbselect.v1.DataSyncRefusal
+	(*DataSyncProgress)(nil),      // 21: dbselect.v1.DataSyncProgress
+	(*DataSyncDone)(nil),          // 22: dbselect.v1.DataSyncDone
+	(*SyncedDataTable)(nil),       // 23: dbselect.v1.SyncedDataTable
+	(*MovedSequence)(nil),         // 24: dbselect.v1.MovedSequence
+	(*DataReport)(nil),            // 25: dbselect.v1.DataReport
+	(*DataScript)(nil),            // 26: dbselect.v1.DataScript
+	(*QueryError)(nil),            // 27: dbselect.v1.QueryError
+	(*timestamppb.Timestamp)(nil), // 28: google.protobuf.Timestamp
 }
 var file_dbselect_v1_data_compare_proto_depIdxs = []int32{
-	2,  // 0: dbselect.v1.DataTableSpec.columns:type_name -> dbselect.v1.DataColumnPair
-	4,  // 1: dbselect.v1.DataTable.columns:type_name -> dbselect.v1.DataColumn
-	3,  // 2: dbselect.v1.DataCompareStarted.tables:type_name -> dbselect.v1.DataTable
-	22, // 3: dbselect.v1.DataTableResult.refusal:type_name -> dbselect.v1.QueryError
-	8,  // 4: dbselect.v1.DataTableResult.rounded:type_name -> dbselect.v1.RoundedColumn
-	23, // 5: dbselect.v1.DataCompareDone.read_time:type_name -> google.protobuf.Timestamp
-	0,  // 6: dbselect.v1.DataDifference.kind:type_name -> dbselect.v1.DataDifferenceKind
-	11, // 7: dbselect.v1.DataDifference.source:type_name -> dbselect.v1.DataValue
-	11, // 8: dbselect.v1.DataDifference.target:type_name -> dbselect.v1.DataValue
-	13, // 9: dbselect.v1.DataTableSelection.kinds:type_name -> dbselect.v1.DataKindSelection
-	0,  // 10: dbselect.v1.DataKindSelection.kind:type_name -> dbselect.v1.DataDifferenceKind
-	14, // 11: dbselect.v1.DataCascades.cascades:type_name -> dbselect.v1.DataCascade
-	0,  // 12: dbselect.v1.DataSyncRefusal.kind:type_name -> dbselect.v1.DataDifferenceKind
-	19, // 13: dbselect.v1.DataSyncDone.tables:type_name -> dbselect.v1.SyncedDataTable
-	20, // 14: dbselect.v1.DataSyncDone.moved_sequences:type_name -> dbselect.v1.MovedSequence
-	15, // [15:15] is the sub-list for method output_type
-	15, // [15:15] is the sub-list for method input_type
-	15, // [15:15] is the sub-list for extension type_name
-	15, // [15:15] is the sub-list for extension extendee
-	0,  // [0:15] is the sub-list for field type_name
+	3,  // 0: dbselect.v1.DataTableSpec.columns:type_name -> dbselect.v1.DataColumnPair
+	2,  // 1: dbselect.v1.DataTableSpec.rules:type_name -> dbselect.v1.DataColumnRule
+	5,  // 2: dbselect.v1.DataTable.columns:type_name -> dbselect.v1.DataColumn
+	4,  // 3: dbselect.v1.DataCompareStarted.tables:type_name -> dbselect.v1.DataTable
+	27, // 4: dbselect.v1.DataTableResult.refusal:type_name -> dbselect.v1.QueryError
+	9,  // 5: dbselect.v1.DataTableResult.rounded:type_name -> dbselect.v1.RoundedColumn
+	28, // 6: dbselect.v1.DataCompareDone.read_time:type_name -> google.protobuf.Timestamp
+	0,  // 7: dbselect.v1.DataDifference.kind:type_name -> dbselect.v1.DataDifferenceKind
+	15, // 8: dbselect.v1.DataDifference.source:type_name -> dbselect.v1.DataValue
+	15, // 9: dbselect.v1.DataDifference.target:type_name -> dbselect.v1.DataValue
+	12, // 10: dbselect.v1.DataDifference.repeat:type_name -> dbselect.v1.DataRepeat
+	14, // 11: dbselect.v1.DataDifference.not_compared:type_name -> dbselect.v1.DataNotCompared
+	13, // 12: dbselect.v1.DataRepeat.source:type_name -> dbselect.v1.DataRepeatedRow
+	13, // 13: dbselect.v1.DataRepeat.target:type_name -> dbselect.v1.DataRepeatedRow
+	15, // 14: dbselect.v1.DataRepeatedRow.values:type_name -> dbselect.v1.DataValue
+	15, // 15: dbselect.v1.DataNotCompared.value:type_name -> dbselect.v1.DataValue
+	17, // 16: dbselect.v1.DataTableSelection.kinds:type_name -> dbselect.v1.DataKindSelection
+	0,  // 17: dbselect.v1.DataKindSelection.kind:type_name -> dbselect.v1.DataDifferenceKind
+	18, // 18: dbselect.v1.DataCascades.cascades:type_name -> dbselect.v1.DataCascade
+	0,  // 19: dbselect.v1.DataSyncRefusal.kind:type_name -> dbselect.v1.DataDifferenceKind
+	23, // 20: dbselect.v1.DataSyncDone.tables:type_name -> dbselect.v1.SyncedDataTable
+	24, // 21: dbselect.v1.DataSyncDone.moved_sequences:type_name -> dbselect.v1.MovedSequence
+	22, // [22:22] is the sub-list for method output_type
+	22, // [22:22] is the sub-list for method input_type
+	22, // [22:22] is the sub-list for extension type_name
+	22, // [22:22] is the sub-list for extension extendee
+	0,  // [0:22] is the sub-list for field type_name
 }
 
 func init() { file_dbselect_v1_data_compare_proto_init() }
@@ -3682,7 +4806,7 @@ func file_dbselect_v1_data_compare_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_dbselect_v1_data_compare_proto_rawDesc), len(file_dbselect_v1_data_compare_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   21,
+			NumMessages:   26,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

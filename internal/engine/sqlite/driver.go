@@ -25,6 +25,8 @@ const busyFor = 5 * time.Second
 type connector struct {
 	file     string
 	readOnly bool
+	// host serves a database that is no file, in place of the two above.
+	host Host
 }
 
 var (
@@ -34,7 +36,10 @@ var (
 	_ driver.ConnBeginTx    = (*conn)(nil)
 )
 
-func (c connector) Connect(context.Context) (driver.Conn, error) {
+func (c connector) Connect(ctx context.Context) (driver.Conn, error) {
+	if c.host != nil {
+		return c.connectHosted(ctx)
+	}
 	flags := sqlite.OpenReadWrite
 	if c.readOnly {
 		flags = sqlite.OpenReadOnly
@@ -62,6 +67,32 @@ func (c connector) Open(string) (driver.Conn, error) {
 
 type conn struct {
 	raw *sqlite.Conn
+	// hosted is the host's part of a connection to a database that is no file, nil on one to a file.
+	hosted Hosted
+}
+
+// begin readies the connection for a statement, and end lets its context go.
+func (c *conn) begin(ctx context.Context) {
+	c.raw.SetInterrupt(ctx.Done())
+	if c.hosted != nil {
+		c.hosted.Begin(ctx)
+	}
+}
+
+func (c *conn) end() {
+	c.raw.SetInterrupt(nil)
+}
+
+// refused is the error of a statement: the host's own where it ended it.
+func (c *conn) refused(err error, query string) error {
+	out := refused(err, query)
+	if c.hosted == nil {
+		return out
+	}
+	if cause := c.hosted.Failed(); cause != nil {
+		out.message, out.cause = cause.Error(), cause
+	}
+	return out
 }
 
 func (c *conn) Prepare(string) (driver.Stmt, error) {
@@ -107,8 +138,8 @@ func (t tx) Rollback() error {
 }
 
 func (c *conn) ExecContext(ctx context.Context, query string, args []driver.NamedValue) (driver.Result, error) {
-	c.raw.SetInterrupt(ctx.Done())
-	defer c.raw.SetInterrupt(nil)
+	c.begin(ctx)
+	defer c.end()
 	stmt, err := c.prepare(query, args)
 	if err != nil {
 		return nil, err
@@ -117,7 +148,7 @@ func (c *conn) ExecContext(ctx context.Context, query string, args []driver.Name
 	for {
 		more, err := stmt.Step()
 		if err != nil {
-			return nil, refused(err, query)
+			return nil, c.refused(err, query)
 		}
 		if !more {
 			return driver.RowsAffected(c.raw.Changes()), nil
@@ -128,10 +159,10 @@ func (c *conn) ExecContext(ctx context.Context, query string, args []driver.Name
 // QueryContext runs any statement, one that returns no rows included: it is stepped once here, so the statement
 // has run, and failed if it will, before the rows are handed over.
 func (c *conn) QueryContext(ctx context.Context, query string, args []driver.NamedValue) (driver.Rows, error) {
-	c.raw.SetInterrupt(ctx.Done())
+	c.begin(ctx)
 	stmt, err := c.prepare(query, args)
 	if err != nil {
-		c.raw.SetInterrupt(nil)
+		c.end()
 		return nil, err
 	}
 	r := &rows{conn: c, stmt: stmt, query: query, columns: make([]string, stmt.ColumnCount())}
@@ -148,7 +179,7 @@ func (c *conn) QueryContext(ctx context.Context, query string, args []driver.Nam
 func (c *conn) prepare(query string, args []driver.NamedValue) (*sqlite.Stmt, error) {
 	stmt, _, err := c.raw.PrepareTransient(query)
 	if err != nil {
-		return nil, refused(err, query)
+		return nil, c.refused(err, query)
 	}
 	for _, arg := range args {
 		at := arg.Ordinal
@@ -237,7 +268,7 @@ func (r *rows) step() error {
 	more, err := r.stmt.Step()
 	if err != nil {
 		r.done = true
-		return refused(err, r.query)
+		return r.conn.refused(err, r.query)
 	}
 	r.waiting, r.done = more, !more
 	return nil
@@ -249,7 +280,7 @@ func (r *rows) Columns() []string {
 
 func (r *rows) Close() error {
 	_ = r.stmt.Finalize()
-	r.conn.raw.SetInterrupt(nil)
+	r.conn.end()
 	return nil
 }
 
@@ -271,6 +302,8 @@ func (r *rows) Next(dest []driver.Value) error {
 			blob := make([]byte, r.stmt.ColumnLen(i))
 			r.stmt.ColumnBytes(i, blob)
 			dest[i] = blob
+		case sqlite.TypeFloat:
+			dest[i] = r.conn.float(r.stmt, i)
 		default:
 			dest[i] = r.stmt.ColumnText(i)
 		}
@@ -303,15 +336,21 @@ type refusal struct {
 	message string
 	// position is the 1-based character in the statement the error points at, zero when it points at none.
 	position uint32
+	// cause is the host's error, where it ended the statement.
+	cause error
 }
 
 func (e *refusal) Error() string {
 	return e.message
 }
 
+func (e *refusal) Unwrap() error {
+	return e.cause
+}
+
 // refused turns the library's error for query into a refusal. The library exports the code and the offset; the
 // message is what follows the code's own text.
-func refused(err error, query string) error {
+func refused(err error, query string) *refusal {
 	out := &refusal{code: sqlite.ErrCode(err), message: err.Error()}
 	generic := out.code.Message()
 	if _, after, found := strings.Cut(out.message, generic+": "); found {

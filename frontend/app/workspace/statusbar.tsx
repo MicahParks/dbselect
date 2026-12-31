@@ -1,5 +1,6 @@
+import { isFiles } from "~/files/model";
 import { engineName } from "~/lib/engine";
-import { identity } from "~/lib/session";
+import { place } from "~/lib/session";
 import { openCount, useTransactions } from "./consoles";
 import { useChangedTableCount, useWorkspace } from "./context";
 
@@ -12,11 +13,10 @@ export function StatusBar() {
   return (
     <footer className="statusbar">
       <span className="statusbar-item truncate">
-        {engineName(connection.engine)} {connection.serverVersion}
+        {/* The version is that of the SQL a query over files is written in. */}
+        {isFiles(connection) ? "SQLite" : engineName(connection.engine)} {connection.serverVersion}
       </span>
-      <span className="statusbar-item statusbar-identity mono truncate">
-        {identity(connection)}
-      </span>
+      <span className="statusbar-item statusbar-identity mono truncate">{place(connection)}</span>
       <span className="statusbar-space" />
       {changed > 0 && (
         <span className="statusbar-item statusbar-pending">

@@ -98,7 +98,7 @@ func planConversion(ctx context.Context, req conversion) (*convert.Plan, error) 
 	return plan, nil
 }
 
-func conversionError(err error, sides ...engine.DataComparer) *connect.Error {
+func conversionError(err error, sides ...engine.DataSource) *connect.Error {
 	var refused *convert.Error
 	if errors.As(err, &refused) {
 		return connect.NewError(connect.CodeInvalidArgument, err.Error())

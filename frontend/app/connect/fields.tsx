@@ -1,3 +1,4 @@
+import "@awesome.me/webawesome-pro/dist/components/textarea/textarea.js";
 import "@awesome.me/webawesome-pro/dist/components/button/button.js";
 import "@awesome.me/webawesome-pro/dist/components/callout/callout.js";
 import "@awesome.me/webawesome-pro/dist/components/input/input.js";
@@ -426,6 +427,41 @@ export function FileField({ draft, set }: FieldsProps) {
       <span className="text-quiet" style={{ fontSize: "var(--wa-font-size-s)" }}>
         A path on this machine, to a file that exists.
       </span>
+    </div>
+  );
+}
+
+/** FilesField is a connection to data files: their paths, one a line, on the machine dbSelect runs on. */
+export function FilesField({ draft, set }: FieldsProps) {
+  const browse = async () => {
+    const chosen = (await desktop()?.pickDataFiles()) ?? [];
+    if (chosen.length > 0) {
+      const before = draft.files.split("\n").filter((path) => path.trim() !== "");
+      set({ files: [...new Set([...before, ...chosen])].join("\n") });
+    }
+  };
+  return (
+    <div className="file-field">
+      <wa-textarea
+        className="mono-value"
+        label="Files"
+        placeholder={"~/data/orders.csv\n~/data/customers.tsv"}
+        rows={3}
+        resize="auto"
+        spellcheck={false}
+        value={draft.files}
+        onInput={(e) => set({ files: typed(e) })}
+      >
+        <span slot="hint">
+          One path a line, on this machine. Each file is a table, opened read-only: dbSelect never
+          writes to it.
+        </span>
+      </wa-textarea>
+      {desktop()?.pickDataFiles && (
+        <wa-button appearance="outlined" onClick={() => void browse()}>
+          <FontAwesomeIcon icon={faFolderOpen} /> Browse…
+        </wa-button>
+      )}
     </div>
   );
 }

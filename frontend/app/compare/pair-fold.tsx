@@ -2,8 +2,11 @@ import "@awesome.me/webawesome-pro/dist/components/button/button.js";
 import "@awesome.me/webawesome-pro/dist/components/checkbox/checkbox.js";
 import "@awesome.me/webawesome-pro/dist/components/input/input.js";
 import "@awesome.me/webawesome-pro/dist/components/option/option.js";
+import "@awesome.me/webawesome-pro/dist/components/radio-group/radio-group.js";
+import "@awesome.me/webawesome-pro/dist/components/radio/radio.js";
 import "@awesome.me/webawesome-pro/dist/components/select/select.js";
 import type WaCheckbox from "@awesome.me/webawesome-pro/dist/components/checkbox/checkbox.js";
+import type WaRadioGroup from "@awesome.me/webawesome-pro/dist/components/radio-group/radio-group.js";
 import type WaSelect from "@awesome.me/webawesome-pro/dist/components/select/select.js";
 import { Link } from "react-router";
 
@@ -20,12 +23,14 @@ import {
   type Pair,
 } from "./data-plan";
 import type { DataCompare, DataState } from "./data-store";
+import type { FileSides } from "./files";
+import { Rules } from "./rules";
 
 /**
  * NameSelect picks one of several names, its label before it. An option is named by its place: a name may hold
  * a space, which a value cannot.
  */
-function NameSelect({
+export function NameSelect({
   label,
   of,
   placeholder,
@@ -89,6 +94,7 @@ export function PairFold({
   state,
   tables,
   structureHref,
+  files,
 }: {
   id: string;
   pair: Pair;
@@ -97,6 +103,7 @@ export function PairFold({
   state: DataState;
   tables: readonly DataTable[];
   structureHref: string | undefined;
+  files: FileSides;
 }) {
   const { table } = pair;
   const { narrowing } = state;
@@ -139,17 +146,38 @@ export function PairFold({
   const names = keyed.map((c) => c.target);
   const free = columns.flatMap((c) => (c.target === "" ? [c.source] : []));
   const differ = notCompared(table).length > 0;
+  const byKey = !narrow.wholeRows && (
+    <PickMany
+      size="s"
+      label={files.source ? "Key columns" : "Key"}
+      placeholder={
+        files.target || (table.needsKey && narrow.key.length === 0)
+          ? "Pick the columns that name one row"
+          : files.source
+            ? "The table's own key"
+            : "The key both tables have"
+      }
+      hint={
+        files.source
+          ? `What identifies a row on both sides. Rows are matched by it, in any order.${files.target ? "" : " Empty takes the table's own key."}`
+          : "The columns that name one row on both sides. Empty takes the key both tables have."
+      }
+      names={names}
+      picked={narrow.key.map((column) => names.indexOf(column))}
+      onPick={(places) => change({ key: places.map((place) => names[place]!) })}
+    />
+  );
   return (
     <div id={id} className="pair-fold enter" role="group" aria-label={`Narrowing of ${name}`}>
       <div className="pair-source">
         <NameSelect
-          label="Source table"
-          placeholder="Pick the source's table to compare it with"
+          label={files.source ? "Source file" : "Source table"}
+          placeholder={`Pick the source's ${files.source ? "file" : "table"} to compare it with`}
           names={sources}
           value={table.source}
           onPick={(source) => store.set({ narrowing: paired(narrowing, table.target, source) })}
         />
-        {narrow.byHand && (
+        {narrow.byHand && !files.target && (
           <wa-button
             size="s"
             appearance="outlined"
@@ -161,6 +189,25 @@ export function PairFold({
       </div>
       {table.source !== "" && (
         <>
+          {files.source && files.target && (
+            <wa-radio-group
+              size="s"
+              label="Compare by"
+              orientation="horizontal"
+              value={narrow.wholeRows ? "whole" : "key"}
+              onInput={(e) => change({ wholeRows: (e.target as WaRadioGroup).value === "whole" })}
+            >
+              <wa-radio value="key">Key</wa-radio>
+              <wa-radio value="whole">Whole rows</wa-radio>
+              {narrow.wholeRows && (
+                <span slot="hint">
+                  No key: a row matches one that is the same in every compared column. Repeats are
+                  counted, so 3 copies against 2 is 1 only in the source.
+                </span>
+              )}
+            </wa-radio-group>
+          )}
+          {files.source && byKey}
           <div className="pair-part">
             <h3 className="eyebrow">Columns compared</h3>
             <ul className="pair-columns" aria-label={`Columns of ${name}`}>
@@ -228,19 +275,10 @@ export function PairFold({
               </p>
             )}
           </div>
-          <PickMany
-            size="s"
-            label="Key"
-            placeholder={
-              table.needsKey && narrow.key.length === 0
-                ? "Pick the columns that name one row"
-                : "The key both tables have"
-            }
-            hint="The columns that name one row on both sides. Empty takes the key both tables have."
-            names={names}
-            picked={narrow.key.map((column) => names.indexOf(column))}
-            onPick={(places) => change({ key: places.map((place) => names[place]!) })}
-          />
+          {!files.source && byKey}
+          {files.source && files.target && (
+            <Rules table={table} narrow={narrow} onChange={(rules) => change({ rules })} />
+          )}
           <div className="pair-where">
             <wa-input
               size="s"
@@ -264,7 +302,8 @@ export function PairFold({
             ></wa-input>
           </div>
           <p className="stage-note">
-            Each condition is a WHERE in its side's own SQL: only the rows it finds are compared.
+            Each condition is a WHERE in its side's own SQL
+            {files.source && ", a file's in SQLite's"}: only the rows it finds are compared.
           </p>
         </>
       )}

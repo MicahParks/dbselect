@@ -15,6 +15,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
+	"github.com/MicahParks/dbselect/internal/config"
 )
 
 // compared is what a compare streamed.
@@ -247,4 +248,69 @@ func TestDataCompare(t *testing.T) {
 	}
 	_, err = b.db.ListDataDifferences(t.Context(), dbselectv1.ListDataDifferencesRequest_builder{CompareId: proto.String(r.id), Kind: insert.Enum()}.Build())
 	wantCode(t, err, connect.CodeNotFound)
+}
+
+func TestDataReport(t *testing.T) {
+	folder := t.TempDir()
+	write := func(name, text string) string {
+		path := filepath.Join(folder, name)
+		if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return path
+	}
+	a, b := write("a.csv", "id,v\n1,x\n2,\"\"\n3,z\n"), write("b.csv", "id,v\n1,\"x, y\"\n2,\n")
+	partial := write("c.csv.part", "id\n1\n")
+	cfg := config.Default()
+	cfg.Connections = []config.Connection{{Name: "files", Engine: "files", Files: []config.DataFile{{Path: a}, {Path: b}, {Path: partial}}}}
+	browser := start(t, cfg).browser(t)
+	side := dbselectv1.SchemaRef_builder{ConnectionId: proto.String(browser.connect(t, saved("files")).GetId()), Schema: proto.String("main")}.Build()
+	r, err := browser.compareData(t.Context(), side, side, dbselectv1.DataTableSpec_builder{Source: proto.String("a"), Target: proto.String("b"), Key: []string{"id"}}.Build())
+	if err != nil {
+		t.Fatal(err)
+	}
+	report := func(path string, overwrite bool) (*dbselectv1.DataReport, error) {
+		stream, err := browser.db.WriteDataReport(t.Context(), dbselectv1.WriteDataReportRequest_builder{CompareId: &r.id, Path: &path, Overwrite: &overwrite}.Build())
+		if err != nil {
+			return nil, err
+		}
+		var done *dbselectv1.DataReport
+		err = drain(stream, func(event *dbselectv1.WriteDataReportResponse) {
+			if event.HasDone() {
+				done = event.GetDone()
+			}
+		})
+		return done, err
+	}
+	to := filepath.Join(folder, "report.csv")
+	done, err := report(to, false)
+	if err != nil || done.GetRows() != 3 || done.GetPath() != to {
+		t.Fatalf("a report: %v, %v", done, err)
+	}
+	want := "difference,source row,target row,id,column,source value,target value,reason\r\n" +
+		"only in source,3,,3,,,,\r\ndifferent,1,1,1,v,x,\"x, y\",\r\ndifferent,2,2,2,v,\"\",,\r\n"
+	if text, err := os.ReadFile(to); err != nil || string(text) != want {
+		t.Errorf("the report is %q, %v; want %q", text, err, want)
+	}
+	_, err = report(to, false)
+	wantCode(t, err, connect.CodeAlreadyExists)
+	for _, path := range []string{a, b, filepath.Join(folder, "c.csv")} {
+		_, err = report(path, true)
+		wantCode(t, err, connect.CodeInvalidArgument)
+	}
+	if text, err := os.ReadFile(a); err != nil || string(text) != "id,v\n1,x\n2,\"\"\n3,z\n" {
+		t.Errorf("a file compared is now %q, %v", text, err)
+	}
+
+	// A file that changed since is no report, and leaves the file there as it was.
+	write("b.csv", "id,v\n1,x\n")
+	if _, err = report(to, true); err == nil {
+		t.Error("a report was written of a file that changed")
+	}
+	if text, err := os.ReadFile(to); err != nil || string(text) != want {
+		t.Errorf("a report that stopped left %q, %v", text, err)
+	}
+	if _, err := os.Stat(to + ".part"); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("a report that stopped left its part: %v", err)
+	}
 }

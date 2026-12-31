@@ -33,6 +33,11 @@
         "description": "Browse, filter, and sort rows; look at a value; stage edits and commit them together; delete what depends on a row; import and export."
       },
       {
+        "slug": "csv-files",
+        "title": "CSV files",
+        "description": "Open a CSV file of any size: browse, sort, filter, and search its rows, query files with SQL, and compare one with another file or a table."
+      },
+      {
         "slug": "schema",
         "title": "Schema",
         "description": "Read and change a table's columns, keys, indexes, triggers, and comments; edit views and sequences; create and drop tables; draw an ER diagram."

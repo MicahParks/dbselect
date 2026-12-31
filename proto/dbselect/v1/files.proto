@@ -1,0 +1,99 @@
+edition = "2024";
+
+package dbselect.v1;
+
+import "dbselect/v1/result.proto";
+import "google/protobuf/timestamp.proto";
+
+// DataFiles are files opened together as the tables of one read-only connection.
+message DataFiles {
+  repeated DataFile files = 1;
+}
+
+// DataFile is a file read as a table, by its path on the machine the app runs on.
+message DataFile {
+  string path = 1;
+  // csv is how a CSV file is read.
+  CsvLayout csv = 2;
+}
+
+// CsvLayout is how a CSV file's bytes are read as rows. In a request, an unset field is detected.
+message CsvLayout {
+  // delimiter is the one ASCII character between two fields.
+  string delimiter = 1;
+  // quote is the ASCII character around a field that holds a delimiter or a line break; set and empty, no field is
+  // quoted.
+  string quote = 2;
+  // header says the first row names the columns.
+  bool header = 3;
+  // encoding is its name in lower case, as "utf-8".
+  string encoding = 4;
+}
+
+// UnopenedFile is a file a connection opened without.
+message UnopenedFile {
+  string path = 1;
+  string reason = 2;
+}
+
+// OpenFile is a table's file as far as it has been read.
+message OpenFile {
+  // file has every part of its layout set, and detected what was found where the request set nothing.
+  DataFile file = 1;
+  CsvLayout detected = 2;
+  uint64 size = 3;
+  google.protobuf.Timestamp modify_time = 4;
+  // read_bytes are read of size, and rows found in them: every one once done.
+  uint64 read_bytes = 5;
+  uint64 rows = 6;
+  bool done = 7;
+  // error says why the file could not be read to its end.
+  string error = 8;
+  // changed says what happened to the file since it was opened, "was changed": nothing more is read from it. gone is
+  // a file no longer there, and current_size and current_modify_time are what it is now.
+  string changed = 9;
+  bool gone = 10;
+  uint64 current_size = 11;
+  google.protobuf.Timestamp current_modify_time = 12;
+  // fields is how many the header or the first row has; short_rows have fewer, long_rows more, and unreadable_rows
+  // bytes the encoding cannot read.
+  uint32 fields = 13;
+  uint64 short_rows = 14;
+  uint64 long_rows = 15;
+  uint64 unreadable_rows = 16;
+  // unclosed_row is where a quoted value begins that never closes, which error stands for; zero where none does.
+  uint64 unclosed_row = 17;
+}
+
+// FileProblem is a row that is not as the others are.
+message FileProblem {
+  RowProblem kind = 1;
+  // row is Row.number.
+  uint64 row = 2;
+  uint32 fields = 3;
+  // text is the row as the file has it, cut where truncated.
+  string text = 4;
+  bool truncated = 5;
+}
+
+// ColumnSummary is what a column of a data file holds, over every row.
+message ColumnSummary {
+  // null_rows have no value, and empty_rows empty text. Neither is in what follows.
+  uint64 null_rows = 1;
+  uint64 empty_rows = 2;
+  // distinct is how many values there are, as they are written: 1.5 and 1.50 are two.
+  uint64 distinct = 3;
+  // least and greatest are the first and the last value as a sort puts them, unset where there is none.
+  string least = 4;
+  string greatest = 5;
+  // sum is a column of numbers' alone, and sum_rounded one of values with exponents.
+  string sum = 6;
+  bool sum_rounded = 7;
+}
+
+// FilePreview is a file's first rows as a layout reads them.
+message FilePreview {
+  CsvLayout layout = 1;
+  CsvLayout detected = 2;
+  ResultSet result = 3;
+}

@@ -50,6 +50,8 @@ const (
 	Engine_ENGINE_OPENSEARCH    Engine = 15
 	// DynamoDB is reached by PartiQL over AWS's API: ServerTarget.aws names its region and how it signs in.
 	Engine_ENGINE_DYNAMODB Engine = 16
+	// Data files, as CSV, are opened by their paths as the read-only tables of one connection, with SQLite's SQL.
+	Engine_ENGINE_FILES Engine = 17
 )
 
 // Enum value maps for Engine.
@@ -72,6 +74,7 @@ var (
 		14: "ENGINE_ELASTICSEARCH",
 		15: "ENGINE_OPENSEARCH",
 		16: "ENGINE_DYNAMODB",
+		17: "ENGINE_FILES",
 	}
 	Engine_value = map[string]int32{
 		"ENGINE_UNSPECIFIED":   0,
@@ -91,6 +94,7 @@ var (
 		"ENGINE_ELASTICSEARCH": 14,
 		"ENGINE_OPENSEARCH":    15,
 		"ENGINE_DYNAMODB":      16,
+		"ENGINE_FILES":         17,
 	}
 )
 
@@ -739,6 +743,7 @@ type EngineTraits struct {
 	xxx_hidden_CreateOptions            *[]*CreateOption       `protobuf:"bytes,18,rep,name=create_options,json=createOptions"`
 	xxx_hidden_Dump                     *DumpTraits            `protobuf:"bytes,19,opt,name=dump"`
 	xxx_hidden_ExplainAnalyze           bool                   `protobuf:"varint,20,opt,name=explain_analyze,json=explainAnalyze"`
+	xxx_hidden_Files                    bool                   `protobuf:"varint,21,opt,name=files"`
 	xxx_hidden_ClientCommands           *[]*ClientCommand      `protobuf:"bytes,30,rep,name=client_commands,json=clientCommands"`
 	XXX_raceDetectHookData              protoimpl.RaceDetectHookData
 	XXX_presence                        [1]uint32
@@ -930,6 +935,13 @@ func (x *EngineTraits) GetExplainAnalyze() bool {
 	return false
 }
 
+func (x *EngineTraits) GetFiles() bool {
+	if x != nil {
+		return x.xxx_hidden_Files
+	}
+	return false
+}
+
 func (x *EngineTraits) GetClientCommands() []*ClientCommand {
 	if x != nil {
 		if x.xxx_hidden_ClientCommands != nil {
@@ -941,17 +953,17 @@ func (x *EngineTraits) GetClientCommands() []*ClientCommand {
 
 func (x *EngineTraits) SetEngine(v Engine) {
 	x.xxx_hidden_Engine = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 21)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 22)
 }
 
 func (x *EngineTraits) SetRequestedAs(v Engine) {
 	x.xxx_hidden_RequestedAs = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 21)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 22)
 }
 
 func (x *EngineTraits) SetFile(v bool) {
 	x.xxx_hidden_File = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 21)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 22)
 }
 
 func (x *EngineTraits) SetProtocols(v []*Protocol) {
@@ -960,37 +972,37 @@ func (x *EngineTraits) SetProtocols(v []*Protocol) {
 
 func (x *EngineTraits) SetDefaultPort(v uint32) {
 	x.xxx_hidden_DefaultPort = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 21)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 22)
 }
 
 func (x *EngineTraits) SetTlsPort(v uint32) {
 	x.xxx_hidden_TlsPort = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 21)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 22)
 }
 
 func (x *EngineTraits) SetKerberos(v bool) {
 	x.xxx_hidden_Kerberos = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 6, 21)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 6, 22)
 }
 
 func (x *EngineTraits) SetKerberosUsername(v bool) {
 	x.xxx_hidden_KerberosUsername = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 7, 21)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 7, 22)
 }
 
 func (x *EngineTraits) SetKerberosServicePrincipal(v string) {
 	x.xxx_hidden_KerberosServicePrincipal = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 8, 21)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 8, 22)
 }
 
 func (x *EngineTraits) SetJwt(v bool) {
 	x.xxx_hidden_Jwt = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 9, 21)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 9, 22)
 }
 
 func (x *EngineTraits) SetApiKey(v bool) {
 	x.xxx_hidden_ApiKey = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 10, 21)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 10, 22)
 }
 
 func (x *EngineTraits) SetTlsModes(v []string) {
@@ -999,22 +1011,22 @@ func (x *EngineTraits) SetTlsModes(v []string) {
 
 func (x *EngineTraits) SetClientCertificate(v bool) {
 	x.xxx_hidden_ClientCertificate = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 12, 21)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 12, 22)
 }
 
 func (x *EngineTraits) SetPooler(v bool) {
 	x.xxx_hidden_Pooler = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 13, 21)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 13, 22)
 }
 
 func (x *EngineTraits) SetEditorDialect(v string) {
 	x.xxx_hidden_EditorDialect = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 14, 21)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 14, 22)
 }
 
 func (x *EngineTraits) SetFormatDialect(v string) {
 	x.xxx_hidden_FormatDialect = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 15, 21)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 15, 22)
 }
 
 func (x *EngineTraits) SetSupport(v []*CapabilitySupport) {
@@ -1031,7 +1043,12 @@ func (x *EngineTraits) SetDump(v *DumpTraits) {
 
 func (x *EngineTraits) SetExplainAnalyze(v bool) {
 	x.xxx_hidden_ExplainAnalyze = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 19, 21)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 19, 22)
+}
+
+func (x *EngineTraits) SetFiles(v bool) {
+	x.xxx_hidden_Files = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 20, 22)
 }
 
 func (x *EngineTraits) SetClientCommands(v []*ClientCommand) {
@@ -1150,6 +1167,13 @@ func (x *EngineTraits) HasExplainAnalyze() bool {
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 19)
 }
 
+func (x *EngineTraits) HasFiles() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 20)
+}
+
 func (x *EngineTraits) ClearEngine() {
 	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
 	x.xxx_hidden_Engine = Engine_ENGINE_UNSPECIFIED
@@ -1229,6 +1253,11 @@ func (x *EngineTraits) ClearExplainAnalyze() {
 	x.xxx_hidden_ExplainAnalyze = false
 }
 
+func (x *EngineTraits) ClearFiles() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 20)
+	x.xxx_hidden_Files = false
+}
+
 type EngineTraits_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
@@ -1276,6 +1305,8 @@ type EngineTraits_builder struct {
 	// explain_analyze reports an engine whose EXPLAIN also runs the statement and reports what it did:
 	// EXPLAIN_MODE_ANALYZE, on an engine with CAPABILITY_EXPLAIN.
 	ExplainAnalyze *bool
+	// files reports an engine that opens the customer's own data files: ConnectionFields.files.
+	Files *bool
 	// client_commands are the commands of the engine's own client that a query tab's script may hold, as its editor
 	// completes them.
 	ClientCommands []*ClientCommand
@@ -1286,69 +1317,73 @@ func (b0 EngineTraits_builder) Build() *EngineTraits {
 	b, x := &b0, m0
 	_, _ = b, x
 	if b.Engine != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 21)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 22)
 		x.xxx_hidden_Engine = *b.Engine
 	}
 	if b.RequestedAs != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 21)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 22)
 		x.xxx_hidden_RequestedAs = *b.RequestedAs
 	}
 	if b.File != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 21)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 22)
 		x.xxx_hidden_File = *b.File
 	}
 	x.xxx_hidden_Protocols = &b.Protocols
 	if b.DefaultPort != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 21)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 22)
 		x.xxx_hidden_DefaultPort = *b.DefaultPort
 	}
 	if b.TlsPort != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 21)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 22)
 		x.xxx_hidden_TlsPort = *b.TlsPort
 	}
 	if b.Kerberos != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 6, 21)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 6, 22)
 		x.xxx_hidden_Kerberos = *b.Kerberos
 	}
 	if b.KerberosUsername != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 7, 21)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 7, 22)
 		x.xxx_hidden_KerberosUsername = *b.KerberosUsername
 	}
 	if b.KerberosServicePrincipal != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 8, 21)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 8, 22)
 		x.xxx_hidden_KerberosServicePrincipal = b.KerberosServicePrincipal
 	}
 	if b.Jwt != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 9, 21)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 9, 22)
 		x.xxx_hidden_Jwt = *b.Jwt
 	}
 	if b.ApiKey != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 10, 21)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 10, 22)
 		x.xxx_hidden_ApiKey = *b.ApiKey
 	}
 	x.xxx_hidden_TlsModes = b.TlsModes
 	if b.ClientCertificate != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 12, 21)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 12, 22)
 		x.xxx_hidden_ClientCertificate = *b.ClientCertificate
 	}
 	if b.Pooler != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 13, 21)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 13, 22)
 		x.xxx_hidden_Pooler = *b.Pooler
 	}
 	if b.EditorDialect != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 14, 21)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 14, 22)
 		x.xxx_hidden_EditorDialect = b.EditorDialect
 	}
 	if b.FormatDialect != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 15, 21)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 15, 22)
 		x.xxx_hidden_FormatDialect = b.FormatDialect
 	}
 	x.xxx_hidden_Support = &b.Support
 	x.xxx_hidden_CreateOptions = &b.CreateOptions
 	x.xxx_hidden_Dump = b.Dump
 	if b.ExplainAnalyze != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 19, 21)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 19, 22)
 		x.xxx_hidden_ExplainAnalyze = *b.ExplainAnalyze
+	}
+	if b.Files != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 20, 22)
+		x.xxx_hidden_Files = *b.Files
 	}
 	x.xxx_hidden_ClientCommands = &b.ClientCommands
 	return m0
@@ -3085,6 +3120,15 @@ func (x *ConnectionFields) GetFile() string {
 	return ""
 }
 
+func (x *ConnectionFields) GetFiles() *DataFiles {
+	if x != nil {
+		if x, ok := x.xxx_hidden_Target.(*connectionFields_Files); ok {
+			return x.Files
+		}
+	}
+	return nil
+}
+
 func (x *ConnectionFields) SetEngine(v Engine) {
 	x.xxx_hidden_Engine = v
 	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 2)
@@ -3100,6 +3144,14 @@ func (x *ConnectionFields) SetServer(v *ServerTarget) {
 
 func (x *ConnectionFields) SetFile(v string) {
 	x.xxx_hidden_Target = &connectionFields_File{v}
+}
+
+func (x *ConnectionFields) SetFiles(v *DataFiles) {
+	if v == nil {
+		x.xxx_hidden_Target = nil
+		return
+	}
+	x.xxx_hidden_Target = &connectionFields_Files{v}
 }
 
 func (x *ConnectionFields) HasEngine() bool {
@@ -3132,6 +3184,14 @@ func (x *ConnectionFields) HasFile() bool {
 	return ok
 }
 
+func (x *ConnectionFields) HasFiles() bool {
+	if x == nil {
+		return false
+	}
+	_, ok := x.xxx_hidden_Target.(*connectionFields_Files)
+	return ok
+}
+
 func (x *ConnectionFields) ClearEngine() {
 	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
 	x.xxx_hidden_Engine = Engine_ENGINE_UNSPECIFIED
@@ -3153,9 +3213,16 @@ func (x *ConnectionFields) ClearFile() {
 	}
 }
 
+func (x *ConnectionFields) ClearFiles() {
+	if _, ok := x.xxx_hidden_Target.(*connectionFields_Files); ok {
+		x.xxx_hidden_Target = nil
+	}
+}
+
 const ConnectionFields_Target_not_set_case case_ConnectionFields_Target = 0
 const ConnectionFields_Server_case case_ConnectionFields_Target = 2
 const ConnectionFields_File_case case_ConnectionFields_Target = 3
+const ConnectionFields_Files_case case_ConnectionFields_Target = 4
 
 func (x *ConnectionFields) WhichTarget() case_ConnectionFields_Target {
 	if x == nil {
@@ -3166,6 +3233,8 @@ func (x *ConnectionFields) WhichTarget() case_ConnectionFields_Target {
 		return ConnectionFields_Server_case
 	case *connectionFields_File:
 		return ConnectionFields_File_case
+	case *connectionFields_Files:
+		return ConnectionFields_Files_case
 	default:
 		return ConnectionFields_Target_not_set_case
 	}
@@ -3178,7 +3247,8 @@ type ConnectionFields_builder struct {
 	// Fields of oneof xxx_hidden_Target:
 	Server *ServerTarget
 	// file is a SQLite database's path on the machine the app runs on, or on the SSH server where ssh is set.
-	File *string
+	File  *string
+	Files *DataFiles
 	// -- end of xxx_hidden_Target
 }
 
@@ -3195,6 +3265,9 @@ func (b0 ConnectionFields_builder) Build() *ConnectionFields {
 	}
 	if b.File != nil {
 		x.xxx_hidden_Target = &connectionFields_File{*b.File}
+	}
+	if b.Files != nil {
+		x.xxx_hidden_Target = &connectionFields_Files{b.Files}
 	}
 	return m0
 }
@@ -3222,9 +3295,15 @@ type connectionFields_File struct {
 	File string `protobuf:"bytes,3,opt,name=file,oneof"`
 }
 
+type connectionFields_Files struct {
+	Files *DataFiles `protobuf:"bytes,4,opt,name=files,oneof"`
+}
+
 func (*connectionFields_Server) isConnectionFields_Target() {}
 
 func (*connectionFields_File) isConnectionFields_Target() {}
+
+func (*connectionFields_Files) isConnectionFields_Target() {}
 
 // ServerTarget is a server and how to sign in to it, in the connect form's order.
 type ServerTarget struct {
@@ -5289,6 +5368,7 @@ type Connection struct {
 	xxx_hidden_Capabilities     []Capability           `protobuf:"varint,15,rep,packed,name=capabilities,enum=dbselect.v1.Capability"`
 	xxx_hidden_Color            *string                `protobuf:"bytes,16,opt,name=color"`
 	xxx_hidden_ConfirmWrites    bool                   `protobuf:"varint,17,opt,name=confirm_writes,json=confirmWrites"`
+	xxx_hidden_Files            *DataFiles             `protobuf:"bytes,18,opt,name=files"`
 	XXX_raceDetectHookData      protoimpl.RaceDetectHookData
 	XXX_presence                [1]uint32
 	unknownFields               protoimpl.UnknownFields
@@ -5471,74 +5551,81 @@ func (x *Connection) GetConfirmWrites() bool {
 	return false
 }
 
+func (x *Connection) GetFiles() *DataFiles {
+	if x != nil {
+		return x.xxx_hidden_Files
+	}
+	return nil
+}
+
 func (x *Connection) SetId(v string) {
 	x.xxx_hidden_Id = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 17)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 18)
 }
 
 func (x *Connection) SetSavedName(v string) {
 	x.xxx_hidden_SavedName = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 17)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 18)
 }
 
 func (x *Connection) SetEngine(v Engine) {
 	x.xxx_hidden_Engine = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 17)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 18)
 }
 
 func (x *Connection) SetHost(v string) {
 	x.xxx_hidden_Host = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 17)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 18)
 }
 
 func (x *Connection) SetPort(v uint32) {
 	x.xxx_hidden_Port = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 17)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 18)
 }
 
 func (x *Connection) SetFile(v string) {
 	x.xxx_hidden_File = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 17)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 18)
 }
 
 func (x *Connection) SetDatabase(v string) {
 	x.xxx_hidden_Database = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 6, 17)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 6, 18)
 }
 
 func (x *Connection) SetUsername(v string) {
 	x.xxx_hidden_Username = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 7, 17)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 7, 18)
 }
 
 func (x *Connection) SetSshHost(v string) {
 	x.xxx_hidden_SshHost = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 8, 17)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 8, 18)
 }
 
 func (x *Connection) SetReadOnly(v bool) {
 	x.xxx_hidden_ReadOnly = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 9, 17)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 9, 18)
 }
 
 func (x *Connection) SetServerVersion(v string) {
 	x.xxx_hidden_ServerVersion = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 10, 17)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 10, 18)
 }
 
 func (x *Connection) SetDefaultSchema(v string) {
 	x.xxx_hidden_DefaultSchema = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 11, 17)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 11, 18)
 }
 
 func (x *Connection) SetPrivileged(v bool) {
 	x.xxx_hidden_Privileged = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 12, 17)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 12, 18)
 }
 
 func (x *Connection) SetOneChangeACommit(v bool) {
 	x.xxx_hidden_OneChangeACommit = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 13, 17)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 13, 18)
 }
 
 func (x *Connection) SetCapabilities(v []Capability) {
@@ -5547,12 +5634,16 @@ func (x *Connection) SetCapabilities(v []Capability) {
 
 func (x *Connection) SetColor(v string) {
 	x.xxx_hidden_Color = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 15, 17)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 15, 18)
 }
 
 func (x *Connection) SetConfirmWrites(v bool) {
 	x.xxx_hidden_ConfirmWrites = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 16, 17)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 16, 18)
+}
+
+func (x *Connection) SetFiles(v *DataFiles) {
+	x.xxx_hidden_Files = v
 }
 
 func (x *Connection) HasId() bool {
@@ -5667,6 +5758,13 @@ func (x *Connection) HasConfirmWrites() bool {
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 16)
 }
 
+func (x *Connection) HasFiles() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_Files != nil
+}
+
 func (x *Connection) ClearId() {
 	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
 	x.xxx_hidden_Id = nil
@@ -5747,6 +5845,10 @@ func (x *Connection) ClearConfirmWrites() {
 	x.xxx_hidden_ConfirmWrites = false
 }
 
+func (x *Connection) ClearFiles() {
+	x.xxx_hidden_Files = nil
+}
+
 type Connection_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
@@ -5774,6 +5876,8 @@ type Connection_builder struct {
 	// color and confirm_writes are the saved connection's, or the Connect once request's.
 	Color         *string
 	ConfirmWrites *bool
+	// files are the data files opened, on an engine whose traits say files.
+	Files *DataFiles
 }
 
 func (b0 Connection_builder) Build() *Connection {
@@ -5781,70 +5885,71 @@ func (b0 Connection_builder) Build() *Connection {
 	b, x := &b0, m0
 	_, _ = b, x
 	if b.Id != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 17)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 18)
 		x.xxx_hidden_Id = b.Id
 	}
 	if b.SavedName != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 17)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 18)
 		x.xxx_hidden_SavedName = b.SavedName
 	}
 	if b.Engine != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 17)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 18)
 		x.xxx_hidden_Engine = *b.Engine
 	}
 	if b.Host != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 17)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 18)
 		x.xxx_hidden_Host = b.Host
 	}
 	if b.Port != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 17)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 18)
 		x.xxx_hidden_Port = *b.Port
 	}
 	if b.File != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 17)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 18)
 		x.xxx_hidden_File = b.File
 	}
 	if b.Database != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 6, 17)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 6, 18)
 		x.xxx_hidden_Database = b.Database
 	}
 	if b.Username != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 7, 17)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 7, 18)
 		x.xxx_hidden_Username = b.Username
 	}
 	if b.SshHost != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 8, 17)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 8, 18)
 		x.xxx_hidden_SshHost = b.SshHost
 	}
 	if b.ReadOnly != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 9, 17)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 9, 18)
 		x.xxx_hidden_ReadOnly = *b.ReadOnly
 	}
 	if b.ServerVersion != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 10, 17)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 10, 18)
 		x.xxx_hidden_ServerVersion = b.ServerVersion
 	}
 	if b.DefaultSchema != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 11, 17)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 11, 18)
 		x.xxx_hidden_DefaultSchema = b.DefaultSchema
 	}
 	if b.Privileged != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 12, 17)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 12, 18)
 		x.xxx_hidden_Privileged = *b.Privileged
 	}
 	if b.OneChangeACommit != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 13, 17)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 13, 18)
 		x.xxx_hidden_OneChangeACommit = *b.OneChangeACommit
 	}
 	x.xxx_hidden_Capabilities = b.Capabilities
 	if b.Color != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 15, 17)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 15, 18)
 		x.xxx_hidden_Color = b.Color
 	}
 	if b.ConfirmWrites != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 16, 17)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 16, 18)
 		x.xxx_hidden_ConfirmWrites = *b.ConfirmWrites
 	}
+	x.xxx_hidden_Files = b.Files
 	return m0
 }
 
@@ -6056,13 +6161,13 @@ var File_dbselect_v1_connection_proto protoreflect.FileDescriptor
 
 const file_dbselect_v1_connection_proto_rawDesc = "" +
 	"\n" +
-	"\x1cdbselect/v1/connection.proto\x12\vdbselect.v1\x1a\x1edbselect/v1/table_change.proto\"\x90\x01\n" +
+	"\x1cdbselect/v1/connection.proto\x12\vdbselect.v1\x1a\x17dbselect/v1/files.proto\x1a\x1edbselect/v1/table_change.proto\"\x90\x01\n" +
 	"\x11CapabilitySupport\x127\n" +
 	"\n" +
 	"capability\x18\x01 \x01(\x0e2\x17.dbselect.v1.CapabilityR\n" +
 	"capability\x12.\n" +
 	"\asupport\x18\x02 \x01(\x0e2\x14.dbselect.v1.SupportR\asupport\x12\x12\n" +
-	"\x04note\x18\x03 \x01(\tR\x04note\"\xf5\x06\n" +
+	"\x04note\x18\x03 \x01(\tR\x04note\"\x8b\a\n" +
 	"\fEngineTraits\x12+\n" +
 	"\x06engine\x18\x01 \x01(\x0e2\x13.dbselect.v1.EngineR\x06engine\x126\n" +
 	"\frequested_as\x18\x02 \x01(\x0e2\x13.dbselect.v1.EngineR\vrequestedAs\x12\x12\n" +
@@ -6084,7 +6189,8 @@ const file_dbselect_v1_connection_proto_rawDesc = "" +
 	"\asupport\x18\x11 \x03(\v2\x1e.dbselect.v1.CapabilitySupportR\asupport\x12@\n" +
 	"\x0ecreate_options\x18\x12 \x03(\v2\x19.dbselect.v1.CreateOptionR\rcreateOptions\x12+\n" +
 	"\x04dump\x18\x13 \x01(\v2\x17.dbselect.v1.DumpTraitsR\x04dump\x12'\n" +
-	"\x0fexplain_analyze\x18\x14 \x01(\bR\x0eexplainAnalyze\x12C\n" +
+	"\x0fexplain_analyze\x18\x14 \x01(\bR\x0eexplainAnalyze\x12\x14\n" +
+	"\x05files\x18\x15 \x01(\bR\x05files\x12C\n" +
 	"\x0fclient_commands\x18\x1e \x03(\v2\x1a.dbselect.v1.ClientCommandR\x0eclientCommands\"c\n" +
 	"\rClientCommand\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x1c\n" +
@@ -6141,11 +6247,12 @@ const file_dbselect_v1_connection_proto_rawDesc = "" +
 	"\busername\x18\x01 \x01(\tR\busername\x12\x1a\n" +
 	"\bpassword\x18\x02 \x01(\tR\bpassword\x12A\n" +
 	"\x0epassword_store\x18\x03 \x01(\x0e2\x1a.dbselect.v1.PasswordStoreR\rpasswordStore\x12)\n" +
-	"\x10password_command\x18\x04 \x03(\tR\x0fpasswordCommand\"\x94\x01\n" +
+	"\x10password_command\x18\x04 \x03(\tR\x0fpasswordCommand\"\xc4\x01\n" +
 	"\x10ConnectionFields\x12+\n" +
 	"\x06engine\x18\x01 \x01(\x0e2\x13.dbselect.v1.EngineR\x06engine\x123\n" +
 	"\x06server\x18\x02 \x01(\v2\x19.dbselect.v1.ServerTargetH\x00R\x06server\x12\x14\n" +
-	"\x04file\x18\x03 \x01(\tH\x00R\x04fileB\b\n" +
+	"\x04file\x18\x03 \x01(\tH\x00R\x04file\x12.\n" +
+	"\x05files\x18\x04 \x01(\v2\x16.dbselect.v1.DataFilesH\x00R\x05filesB\b\n" +
 	"\x06target\"\xcb\x03\n" +
 	"\fServerTarget\x12\x1a\n" +
 	"\bprotocol\x18\x01 \x01(\tR\bprotocol\x121\n" +
@@ -6209,7 +6316,7 @@ const file_dbselect_v1_connection_proto_rawDesc = "" +
 	"\x10password_command\x18\x03 \x03(\tR\x0fpasswordCommand\"N\n" +
 	"\vCloneSource\x12#\n" +
 	"\rconnection_id\x18\x01 \x01(\tR\fconnectionId\x12\x1a\n" +
-	"\bdatabase\x18\x02 \x01(\tR\bdatabase\"\xab\x04\n" +
+	"\bdatabase\x18\x02 \x01(\tR\bdatabase\"\xd9\x04\n" +
 	"\n" +
 	"Connection\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +
@@ -6232,14 +6339,15 @@ const file_dbselect_v1_connection_proto_rawDesc = "" +
 	"\x13one_change_a_commit\x18\x0e \x01(\bR\x10oneChangeACommit\x12;\n" +
 	"\fcapabilities\x18\x0f \x03(\x0e2\x17.dbselect.v1.CapabilityR\fcapabilities\x12\x14\n" +
 	"\x05color\x18\x10 \x01(\tR\x05color\x12%\n" +
-	"\x0econfirm_writes\x18\x11 \x01(\bR\rconfirmWrites\"\x9a\x01\n" +
+	"\x0econfirm_writes\x18\x11 \x01(\bR\rconfirmWrites\x12,\n" +
+	"\x05files\x18\x12 \x01(\v2\x16.dbselect.v1.DataFilesR\x05files\"\x9a\x01\n" +
 	"\bDatabase\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
 	"\x05owner\x18\x02 \x01(\tR\x05owner\x12\x18\n" +
 	"\acurrent\x18\x03 \x01(\bR\acurrent\x12+\n" +
 	"\x11allow_connections\x18\x04 \x01(\bR\x10allowConnections\x12\x1d\n" +
 	"\n" +
-	"size_bytes\x18\x05 \x01(\x04R\tsizeBytes*\xee\x02\n" +
+	"size_bytes\x18\x05 \x01(\x04R\tsizeBytes*\x80\x03\n" +
 	"\x06Engine\x12\x16\n" +
 	"\x12ENGINE_UNSPECIFIED\x10\x00\x12\x15\n" +
 	"\x11ENGINE_POSTGRESQL\x10\x01\x12\x10\n" +
@@ -6258,7 +6366,8 @@ const file_dbselect_v1_connection_proto_rawDesc = "" +
 	"\x0eENGINE_MONGODB\x10\r\x12\x18\n" +
 	"\x14ENGINE_ELASTICSEARCH\x10\x0e\x12\x15\n" +
 	"\x11ENGINE_OPENSEARCH\x10\x0f\x12\x13\n" +
-	"\x0fENGINE_DYNAMODB\x10\x10*\xf5\t\n" +
+	"\x0fENGINE_DYNAMODB\x10\x10\x12\x10\n" +
+	"\fENGINE_FILES\x10\x11*\xf5\t\n" +
 	"\n" +
 	"Capability\x12\x1a\n" +
 	"\x16CAPABILITY_UNSPECIFIED\x10\x00\x12\x16\n" +
@@ -6366,6 +6475,7 @@ var file_dbselect_v1_connection_proto_goTypes = []any{
 	(*Connection)(nil),        // 27: dbselect.v1.Connection
 	(*Database)(nil),          // 28: dbselect.v1.Database
 	(*CreateOption)(nil),      // 29: dbselect.v1.CreateOption
+	(*DataFiles)(nil),         // 30: dbselect.v1.DataFiles
 }
 var file_dbselect_v1_connection_proto_depIdxs = []int32{
 	1,  // 0: dbselect.v1.CapabilitySupport.capability:type_name -> dbselect.v1.Capability
@@ -6389,22 +6499,24 @@ var file_dbselect_v1_connection_proto_depIdxs = []int32{
 	4,  // 18: dbselect.v1.McpLogin.password_store:type_name -> dbselect.v1.PasswordStore
 	0,  // 19: dbselect.v1.ConnectionFields.engine:type_name -> dbselect.v1.Engine
 	17, // 20: dbselect.v1.ConnectionFields.server:type_name -> dbselect.v1.ServerTarget
-	20, // 21: dbselect.v1.ServerTarget.oracle:type_name -> dbselect.v1.OracleTarget
-	18, // 22: dbselect.v1.ServerTarget.aws:type_name -> dbselect.v1.AwsTarget
-	22, // 23: dbselect.v1.ServerTarget.kerberos:type_name -> dbselect.v1.Kerberos
-	19, // 24: dbselect.v1.ServerTarget.client_certificate:type_name -> dbselect.v1.ClientCertificate
-	6,  // 25: dbselect.v1.Kerberos.credentials:type_name -> dbselect.v1.KerberosCredentials
-	24, // 26: dbselect.v1.SshTunnel.key_file:type_name -> dbselect.v1.SshKeyFile
-	25, // 27: dbselect.v1.SshTunnel.password:type_name -> dbselect.v1.SshPassword
-	4,  // 28: dbselect.v1.SshKeyFile.passphrase_store:type_name -> dbselect.v1.PasswordStore
-	4,  // 29: dbselect.v1.SshPassword.password_store:type_name -> dbselect.v1.PasswordStore
-	0,  // 30: dbselect.v1.Connection.engine:type_name -> dbselect.v1.Engine
-	1,  // 31: dbselect.v1.Connection.capabilities:type_name -> dbselect.v1.Capability
-	32, // [32:32] is the sub-list for method output_type
-	32, // [32:32] is the sub-list for method input_type
-	32, // [32:32] is the sub-list for extension type_name
-	32, // [32:32] is the sub-list for extension extendee
-	0,  // [0:32] is the sub-list for field type_name
+	30, // 21: dbselect.v1.ConnectionFields.files:type_name -> dbselect.v1.DataFiles
+	20, // 22: dbselect.v1.ServerTarget.oracle:type_name -> dbselect.v1.OracleTarget
+	18, // 23: dbselect.v1.ServerTarget.aws:type_name -> dbselect.v1.AwsTarget
+	22, // 24: dbselect.v1.ServerTarget.kerberos:type_name -> dbselect.v1.Kerberos
+	19, // 25: dbselect.v1.ServerTarget.client_certificate:type_name -> dbselect.v1.ClientCertificate
+	6,  // 26: dbselect.v1.Kerberos.credentials:type_name -> dbselect.v1.KerberosCredentials
+	24, // 27: dbselect.v1.SshTunnel.key_file:type_name -> dbselect.v1.SshKeyFile
+	25, // 28: dbselect.v1.SshTunnel.password:type_name -> dbselect.v1.SshPassword
+	4,  // 29: dbselect.v1.SshKeyFile.passphrase_store:type_name -> dbselect.v1.PasswordStore
+	4,  // 30: dbselect.v1.SshPassword.password_store:type_name -> dbselect.v1.PasswordStore
+	0,  // 31: dbselect.v1.Connection.engine:type_name -> dbselect.v1.Engine
+	1,  // 32: dbselect.v1.Connection.capabilities:type_name -> dbselect.v1.Capability
+	30, // 33: dbselect.v1.Connection.files:type_name -> dbselect.v1.DataFiles
+	34, // [34:34] is the sub-list for method output_type
+	34, // [34:34] is the sub-list for method input_type
+	34, // [34:34] is the sub-list for extension type_name
+	34, // [34:34] is the sub-list for extension extendee
+	0,  // [0:34] is the sub-list for field type_name
 }
 
 func init() { file_dbselect_v1_connection_proto_init() }
@@ -6412,6 +6524,7 @@ func file_dbselect_v1_connection_proto_init() {
 	if File_dbselect_v1_connection_proto != nil {
 		return
 	}
+	file_dbselect_v1_files_proto_init()
 	file_dbselect_v1_table_change_proto_init()
 	file_dbselect_v1_connection_proto_msgTypes[7].OneofWrappers = []any{
 		(*savedConnection_Fields)(nil),
@@ -6420,6 +6533,7 @@ func file_dbselect_v1_connection_proto_init() {
 	file_dbselect_v1_connection_proto_msgTypes[9].OneofWrappers = []any{
 		(*connectionFields_Server)(nil),
 		(*connectionFields_File)(nil),
+		(*connectionFields_Files)(nil),
 	}
 	file_dbselect_v1_connection_proto_msgTypes[16].OneofWrappers = []any{
 		(*sshTunnel_KeyFile)(nil),

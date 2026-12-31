@@ -36,6 +36,8 @@ export interface Exported {
   grid: RefObject<ResultGridHandle | null>;
   /** paged is a grid that draws a page of rows at a time: what its own CSV and copy would take of it is that page. */
   paged?: boolean;
+  /** onEvery opens the export of the rows of every page to a file, where no statement returns them. */
+  onEvery?: () => void;
 }
 
 const XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
@@ -53,7 +55,8 @@ export const ExportAll = createContext<(() => void) | undefined>(undefined);
  */
 export function exportTool(engine: Engine, what: Exported, keep?: number): Tool {
   const { columns, filename, table } = what;
-  const everyRow = use(ExportAll);
+  const rerun = use(ExportAll);
+  const everyRow = what.onEvery ?? rerun;
   const grid = () => what.grid.current?.grid();
   const all = () => (typeof what.rows === "function" ? what.rows() : what.rows);
   /** picked is the rows selected, or all of them where none is. */
@@ -186,7 +189,7 @@ export function exportTool(engine: Engine, what: Exported, keep?: number): Tool 
             {
               id: "all",
               label: "Export all rows to file…",
-              hint: "runs it again",
+              hint: what.onEvery ? "every page" : "runs it again",
               icon: faFileExport,
               onSelect: everyRow,
             },

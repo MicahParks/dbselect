@@ -6,7 +6,7 @@ import {
   DataTableSchema,
   type DataDifference,
 } from "~/gen/dbselect/v1/data_compare_pb";
-import { isLong, keyPlaces, keyText, shownPlaces, valueText } from "./data-rows";
+import { isLong, keyPlaces, keyText, rowNumber, shownPlaces, valueText } from "./data-rows";
 
 const table = create(DataTableSchema, {
   source: "plans",
@@ -45,6 +45,22 @@ describe("keyText", () => {
       target: [{ text: "8" }, { text: "Old" }, { null: true }, { text: "1" }],
     });
     expect(keyText(table, d, "delete")).toBe("region = NULL, id = 8");
+  });
+});
+
+describe("rowNumber", () => {
+  it("names a file's row by its place, in both files where it moved", () => {
+    const at = (sourceNumber: bigint, targetNumber: bigint) =>
+      rowNumber(create(DataDifferenceSchema, { sourceNumber, targetNumber }));
+    expect([at(0n, 0n), at(1200n, 0n), at(3n, 3n), at(4n, 3n)]).toEqual([
+      "",
+      "1,200",
+      "3",
+      "3 → 4",
+    ]);
+    const whole = create(DataTableSchema, { source: "a", target: "b" });
+    const d = create(DataDifferenceSchema, { sourceNumber: 9n });
+    expect(keyText(whole, d, "insert")).toBe("row 9");
   });
 });
 

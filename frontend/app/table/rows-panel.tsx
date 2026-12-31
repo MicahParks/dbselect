@@ -15,6 +15,8 @@ import { faTable } from "@fortawesome/sharp-solid-svg-icons/faTable";
 import { faTrash } from "@fortawesome/sharp-solid-svg-icons/faTrash";
 import { faTrashUndo } from "@fortawesome/sharp-solid-svg-icons/faTrashUndo";
 import { useMutation } from "@tanstack/react-query";
+import { create } from "@bufbuild/protobuf";
+import { Code, ConnectError } from "@connectrpc/connect";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { ErrorCallout } from "~/components/error-callout";
@@ -24,7 +26,8 @@ import { notify } from "~/components/toast";
 import { Toolbar, type ToolbarItem } from "~/components/toolbar";
 import { RelationKind, RowEdits, type RelationDetails } from "~/gen/dbselect/v1/catalog_pb";
 import { Capability } from "~/gen/dbselect/v1/connection_pb";
-import type { RowCount } from "~/gen/dbselect/v1/result_pb";
+import type { OpenFile } from "~/gen/dbselect/v1/files_pb";
+import { type ColumnFilter, ColumnFilterSchema, type RowCount } from "~/gen/dbselect/v1/result_pb";
 import {
   cellAbsent,
   cellEdited,
@@ -35,17 +38,23 @@ import {
   type GridRow,
 } from "~/grid/cells";
 import { CellMenu, type MenuAction, type MenuState } from "~/grid/cell-menu";
+import type { RowsFile } from "~/files/actions";
+import { FileNotice, STALE } from "~/files/file-notice";
+import { GoToRow, type GoToRowHandle } from "~/files/go-to-row";
+import { fileName, openFileQuery } from "~/files/model";
+import { SearchField } from "~/files/search-field";
 import { CellViewer, type ViewerCell, movedCell } from "~/grid/cell-viewer";
 import { exportTool } from "~/grid/export-tool";
 import { InsertDrawer } from "~/grid/insert-drawer";
 import { ResultGrid, type CellRef, type ResultGridHandle } from "~/grid/result-grid";
-import { client, errorMessage } from "~/lib/api";
+import { client, errorMessage, queryClient } from "~/lib/api";
 import { can, engineText, lacks, noRowKey } from "~/lib/engine";
 import { useMedia } from "~/lib/media";
 import { useNarrow } from "~/lib/narrow";
 import { pageSizes, useSettings } from "~/lib/settings";
 import { qualify } from "~/lib/syntax";
 import { formatCount } from "~/lib/text";
+import { openExport } from "~/tools/open";
 import { useWorkspace } from "~/workspace/context";
 import { columnFilters, sortKeys } from "./filters";
 import { ImportDialog } from "./import-dialog";
@@ -76,8 +85,28 @@ interface HeldCount {
 }
 
 /** countOf names the rows a count is of, which a page's number, size, and order do not change. */
-function countOf(filters: DataGridRequest["filters"], where: string, merged: boolean): string {
-  return JSON.stringify([filters, where, merged]);
+function countOf(
+  filters: DataGridRequest["filters"],
+  where: string,
+  search: string,
+  merged: boolean,
+): string {
+  return JSON.stringify([filters, where, search, merged]);
+}
+
+/** TYPING_MS is how long after the last letter typed a file is searched. */
+const TYPING_MS = 300;
+
+/** searching is the filter that any column may meet, which a file's search is. */
+function searching(text: string): ColumnFilter[] {
+  return text === ""
+    ? []
+    : [create(ColumnFilterSchema, { match: { case: "contains", value: text } })];
+}
+
+/** Found is a row to go to by its number in its file; each time it is asked for is another. */
+export interface Found {
+  row: number;
 }
 
 /**
@@ -89,11 +118,66 @@ const ONE_ROW = 60;
 const ONE_ROW_SHORT = 44;
 const SHORT = "(height < 30rem)";
 
+/** The grid has drawn the page a row is on by then. */
+const SCROLL_MS = 60;
+
+/** openedAs names one opening of a file: as it was on disk, and how it is read. */
+function openedAs(file: OpenFile): string {
+  const { delimiter, quote, header, encoding } = file.file?.csv ?? {};
+  const at = file.modifyTime;
+  return JSON.stringify([
+    String(at?.seconds),
+    at?.nanos,
+    String(file.size),
+    delimiter,
+    quote,
+    header,
+    encoding,
+  ]);
+}
+
+/** refreshFile asks what is known of a table's file now. */
+async function refreshFile(connectionId: string, table: string): Promise<OpenFile | undefined> {
+  const query = openFileQuery(connectionId, table);
+  await queryClient.invalidateQueries({ queryKey: query.queryKey });
+  return queryClient.fetchQuery(query).catch(() => undefined);
+}
+
+/**
+ * untilRead asks again for a page of a file whose answer outlives a request's time: the server reads on, and
+ * answers from where it is.
+ */
+async function untilRead<T>(ask: () => Promise<T>, signal: AbortSignal): Promise<T> {
+  for (;;) {
+    try {
+      return await ask();
+    } catch (err) {
+      const late = err instanceof ConnectError && err.code === Code.DeadlineExceeded;
+      if (!late || signal.aborted) {
+        throw err;
+      }
+    }
+  }
+}
+
 /**
  * RowsPanel browses a table's rows and collects its pending changes: edits, new rows, and deletions. `active`
- * is whether its tab is the one shown, which is when it offers its actions to the command palette.
+ * is whether its tab is the one shown, which is when it offers its actions to the command palette. A table that is
+ * a data file has `source`: its rows are searched, numbered, and gone to by number, and never written.
  */
-export function RowsPanel({ relation, active }: { relation: RelationDetails; active: boolean }) {
+export function RowsPanel({
+  relation,
+  active,
+  source,
+  goTo,
+}: {
+  relation: RelationDetails;
+  active: boolean;
+  source?: RowsFile;
+  goTo?: Found | null;
+}) {
+  const file = source?.file;
+  const stale = file !== undefined && file.changed !== "";
   const { connection, pending } = useWorkspace();
   const { schema, name } = relation;
   const table = tableId(schema, name);
@@ -115,9 +199,22 @@ export function RowsPanel({ relation, active }: { relation: RelationDetails; act
       ),
     [relation],
   );
+  // searched is the text every column is searched for, which the box may have moved on from.
+  const searched = useRef("");
+  const entered = useRef(false);
+  const [search, setSearch] = useState("");
+  const isFile = file !== undefined;
+  const digits = String(file?.rows ?? 0n).length;
   const columns = useMemo(
-    () => gridColumns(columnsInfo, { sortable: true, filterable: true, pending: true, enumLabels }),
-    [columnsInfo, enumLabels],
+    () =>
+      gridColumns(columnsInfo, {
+        sortable: !stale,
+        filterable: !stale,
+        pending: true,
+        enumLabels,
+        file: isFile ? { search: () => searched.current, digits } : undefined,
+      }),
+    [columnsInfo, enumLabels, isFile, stale, digits],
   );
   const keyColumns = useMemo(
     () => keyIndexes(columnNames, relation.rowKey),
@@ -152,9 +249,20 @@ export function RowsPanel({ relation, active }: { relation: RelationDetails; act
   const held = useRef<HeldCount | null>(null);
   const redraw = useRef(false);
   const counted = useMemo(
-    () => total && { rows: Number(total.value), estimated: !total.exact },
+    () =>
+      total && {
+        rows: Number(total.value),
+        estimated: !total.exact && !total.counting,
+        counting: total.counting,
+      },
     [total],
   );
+  const [ordered, setOrdered] = useState(true);
+  const goToField = useRef<GoToRowHandle>(null);
+  // found is the row last gone to, by its number in the file, and scrolled whether the grid has shown it.
+  const found = useRef<{ row: number; scrolled: boolean; sought?: boolean } | null>(null);
+  const isStale = useRef(stale);
+  isStale.current = stale;
   const settings = useSettings().data?.settings;
   const pageSize = settings?.defaultPageSize ?? 25;
   const sizes = useMemo(
@@ -189,12 +297,22 @@ export function RowsPanel({ relation, active }: { relation: RelationDetails; act
     async (req: DataGridRequest) => {
       lastRequest.current = req;
       setColumnsFiltered(req.filters.length);
+      setOrdered(
+        req.sort.length + req.filters.length === 0 &&
+          applied.current === "" &&
+          searched.current === "",
+      );
+      // Nothing more is read of a file that changed: what was read of it stays in sight.
+      if (isStale.current && loaded.current) {
+        return { rows: loaded.current.rows, total: loaded.current.total };
+      }
       const request = JSON.stringify([
         req.page,
         req.pageSize,
         req.sort,
         req.filters,
         applied.current,
+        searched.current,
         merged.current,
       ]);
       // A pending change redraws the page it was made on without reading it again.
@@ -209,28 +327,34 @@ export function RowsPanel({ relation, active }: { relation: RelationDetails; act
             req.sort,
             req.filters,
             applied.current,
+            searched.current,
             merged.current,
           ]);
           if (tokens.current.browse !== browse) {
             tokens.current = { browse, pages: new Map() };
           }
-          const counts = countOf(req.filters, applied.current, merged.current);
-          const resp = await client.getRows(
-            {
-              connectionId: connection.id,
-              schema,
-              name,
-              pageSize: req.pageSize,
-              offset: BigInt(offset),
-              sort: sortKeys(req.sort, columnsInfo),
-              filters: columnFilters(req.filters, columnsInfo),
-              where: applied.current,
-              merged: merged.current,
-              pageToken: tokens.current.pages.get(req.page) ?? "",
-              total: held.current?.of === counts ? held.current.rows : undefined,
-            },
-            { signal: req.signal },
-          );
+          const counts = countOf(req.filters, applied.current, searched.current, merged.current);
+          const ask = () =>
+            client.getRows(
+              {
+                connectionId: connection.id,
+                schema,
+                name,
+                pageSize: req.pageSize,
+                offset: BigInt(offset),
+                sort: sortKeys(req.sort, columnsInfo),
+                filters: [
+                  ...columnFilters(req.filters, columnsInfo),
+                  ...searching(searched.current),
+                ],
+                where: applied.current,
+                merged: merged.current,
+                pageToken: tokens.current.pages.get(req.page) ?? "",
+                total: held.current?.of === counts ? held.current.rows : undefined,
+              },
+              { signal: req.signal },
+            );
+          const resp = await (isFile ? untilRead(ask, req.signal) : ask());
           held.current = resp.total?.exact ? { of: counts, rows: resp.total.value } : null;
           if (tokens.current.browse === browse && resp.nextPageToken) {
             tokens.current.pages.set(req.page + 1, resp.nextPageToken);
@@ -244,10 +368,46 @@ export function RowsPanel({ relation, active }: { relation: RelationDetails; act
           setTotal(resp.total ?? null);
           setError(null);
         }
-        const rows = overlay(page.rows, columnNames, keyColumns, pending.changes(table));
+        const at = found.current;
+        const rows = isFile
+          ? page.rows.map((r) => (r.__n === at?.row ? { ...r, __found: 1 } : r))
+          : overlay(page.rows, columnNames, keyColumns, pending.changes(table));
         setShown(rows);
+        const place = at && !at.scrolled ? rows.findIndex((r) => r.__found) : -1;
+        if (at && place >= 0) {
+          at.scrolled = true;
+          window.setTimeout(
+            () => grid.current?.grid()?.scrollToIndex(place, { align: "center" }),
+            SCROLL_MS,
+          );
+        } else if (at && !at.scrolled && !at.sought && page.total >= at.row) {
+          // The grid knew of fewer pages when it was sent there: a filter's.
+          at.sought = true;
+          const to = Math.floor((at.row - 1) / req.pageSize);
+          window.setTimeout(() => {
+            const g = grid.current?.grid();
+            if (g && found.current === at) {
+              g.page = to;
+            }
+          });
+        }
+        if (isFile && !entered.current) {
+          // A file opened from another screen leaves nothing in focus: its rows take it, and the arrow keys work.
+          entered.current = true;
+          window.setTimeout(
+            () => document.activeElement === document.body && grid.current?.grid()?.focus(),
+            SCROLL_MS,
+          );
+        }
         return { rows, total: page.total };
       } catch (err) {
+        if (isFile && !req.signal.aborted) {
+          // The file may be the reason: what is known of it now says so, over the rows read before.
+          const now = await refreshFile(connection.id, name);
+          if (now && now.changed !== "" && loaded.current) {
+            return { rows: loaded.current.rows, total: loaded.current.total };
+          }
+        }
         if (!req.signal.aborted) {
           setError(err);
           setTotal(null);
@@ -255,14 +415,90 @@ export function RowsPanel({ relation, active }: { relation: RelationDetails; act
         throw err;
       }
     },
-    [connection.id, schema, name, columnsInfo, columnNames, keyColumns, pending, table],
+    [connection.id, schema, name, columnsInfo, columnNames, keyColumns, pending, table, isFile],
   );
 
   const read = () => {
-    loaded.current = null;
+    // The rows a file had are kept until others come: a file that changed has none to give in their place.
+    loaded.current = isFile && loaded.current ? { ...loaded.current, request: "" } : null;
     held.current = null;
     grid.current?.grid()?.reload();
   };
+
+  // A file read again, as it is on disk now or another way, has other rows.
+  const opened = file && openedAs(file);
+  const wasOpened = useRef(opened);
+  useEffect(() => {
+    if (opened !== wasOpened.current) {
+      wasOpened.current = opened;
+      read();
+    }
+  }, [opened]);
+
+  // The rows found so far are counted on while the file is read, and then for good.
+  const counting = total?.counting === true;
+  const rowsRead = file?.rows;
+  const doneReading = file?.done === true;
+  useEffect(() => {
+    if (counting && rowsRead !== undefined) {
+      setTotal({ value: rowsRead, exact: doneReading, counting: !doneReading } as RowCount);
+      if (loaded.current) {
+        loaded.current.total = Number(rowsRead);
+      }
+    }
+  }, [counting, rowsRead, doneReading]);
+
+  const goToRow = (row: number) => {
+    const g = grid.current?.grid();
+    if (!g) {
+      return;
+    }
+    found.current = { row, scrolled: false };
+    const page = Math.floor((row - 1) / g.pageSize);
+    if (g.page === page) {
+      redraw.current = true;
+      g.reload();
+    } else {
+      g.page = page;
+    }
+  };
+  /** showInOrder shows every row of the file in its order, and goes to one. */
+  const showInOrder = (row: number) => {
+    const g = grid.current?.grid();
+    if (!g) {
+      return;
+    }
+    g.filters = [];
+    g.sort = [];
+    applied.current = "";
+    searched.current = "";
+    setWhere("");
+    setCondition("");
+    setSearch("");
+    goToRow(row);
+    g.reload();
+  };
+  const goingTo = useRef(goTo);
+  useEffect(() => {
+    if (goTo && goTo !== goingTo.current) {
+      showInOrder(goTo.row);
+    }
+    goingTo.current = goTo;
+  }, [goTo]);
+
+  useEffect(() => {
+    if (!isFile || !active) {
+      return;
+    }
+    const onKey = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && !event.shiftKey && event.key.toLowerCase() === "g") {
+        event.preventDefault();
+        goToField.current?.focus();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [isFile, active]);
 
   const mounted = useRef(false);
   useEffect(() => {
@@ -280,12 +516,12 @@ export function RowsPanel({ relation, active }: { relation: RelationDetails; act
   const exact = useMutation({
     mutationFn: async () => {
       const filters = lastRequest.current?.filters ?? [];
-      const of = countOf(filters, applied.current, merged.current);
+      const of = countOf(filters, applied.current, searched.current, merged.current);
       const resp = await client.countRows({
         connectionId: connection.id,
         schema,
         name,
-        filters: columnFilters(filters, columnsInfo),
+        filters: [...columnFilters(filters, columnsInfo), ...searching(searched.current)],
         where: applied.current,
         merged: merged.current,
       });
@@ -322,8 +558,21 @@ export function RowsPanel({ relation, active }: { relation: RelationDetails; act
     if (g && g.filters.length > 0) {
       g.filters = [];
     }
+    searched.current = "";
+    setSearch("");
     apply("");
   };
+
+  const searchFor = (text: string) => {
+    if (text.trim() !== searched.current) {
+      searched.current = text.trim();
+      firstPage();
+    }
+  };
+  useEffect(() => {
+    const timer = window.setTimeout(() => searchFor(search), TYPING_MS);
+    return () => window.clearTimeout(timer);
+  }, [search]);
 
   const merge = (on: boolean) => {
     merged.current = on;
@@ -464,13 +713,29 @@ export function RowsPanel({ relation, active }: { relation: RelationDetails; act
   const viewedCell: CellRef | undefined =
     viewer && viewed ? { row: viewed, col: viewer.col, rowIndex: viewed.__i } : undefined;
 
-  const filters = columnsFiltered + (condition === "" ? 0 : 1);
+  const filters = columnsFiltered + (condition === "" ? 0 : 1) + (searched.current === "" ? 0 : 1);
   const exported = {
     columns: viewerColumns,
     rows: shown,
     filename: `${schema}.${name}`,
     table: qualified,
     grid,
+    onEvery: isFile
+      ? () =>
+          openExport({
+            sql: "",
+            rows: {
+              schema,
+              name,
+              sort: sortKeys(lastRequest.current?.sort ?? [], columnsInfo),
+              filters: [
+                ...columnFilters(lastRequest.current?.filters ?? [], columnsInfo),
+                ...searching(searched.current),
+              ],
+              where: applied.current,
+            },
+          })
+      : undefined,
   };
   const exporting = exportTool(connection.engine, exported, 4);
 
@@ -480,13 +745,42 @@ export function RowsPanel({ relation, active }: { relation: RelationDetails; act
       where={where}
       condition={condition}
       filters={filters}
+      disabled={stale}
       onType={setWhere}
       onApply={apply}
       onClear={clearFilters}
     />
   );
 
-  const tools: ToolbarItem[] = [
+  const refresh: ToolbarItem = {
+    id: "refresh",
+    label: "Refresh rows",
+    icon: faArrowsRotate,
+    iconOnly: true,
+    keep: 6,
+    disabled: stale,
+    why: stale ? STALE : undefined,
+    onSelect: read,
+  };
+  const fileTools: ToolbarItem[] = [
+    ...(wide ? [{ id: "filter", slot: filter, grow: true, basis: 16 }] : []),
+    {
+      id: "search",
+      slot: (
+        <SearchField
+          value={search}
+          disabled={stale}
+          onType={setSearch}
+          onSearch={() => searchFor(search)}
+        />
+      ),
+      grow: true,
+      basis: 12,
+    },
+    refresh,
+    exporting,
+  ];
+  const tableTools = (): ToolbarItem[] => [
     ...(wide ? [{ id: "filter", slot: filter, grow: true, basis: 20 }] : []),
     {
       id: "insert",
@@ -510,14 +804,7 @@ export function RowsPanel({ relation, active }: { relation: RelationDetails; act
       why: deleteReason || (selectedRows.length === 0 ? "Select rows to delete them" : ""),
       onSelect: deleteSelected,
     },
-    {
-      id: "refresh",
-      label: "Refresh rows",
-      icon: faArrowsRotate,
-      iconOnly: true,
-      keep: 6,
-      onSelect: read,
-    },
+    refresh,
     ...(relation.mergesRows
       ? [
           {
@@ -589,6 +876,8 @@ export function RowsPanel({ relation, active }: { relation: RelationDetails; act
       : []),
   ];
 
+  const tools = isFile ? fileTools : tableTools();
+
   useCommands((): Command[] => {
     if (!active) {
       return [];
@@ -596,6 +885,19 @@ export function RowsPanel({ relation, active }: { relation: RelationDetails; act
     const group = "This table's rows";
     const detail = `${schema}.${name}`;
     return [
+      ...(isFile && !stale
+        ? [
+            {
+              id: "rows:go-to",
+              group,
+              label: "Go to row…",
+              detail: "Ctrl+G",
+              icon: faHashtag,
+              keywords: "line number jump",
+              run: () => goToField.current?.focus(),
+            },
+          ]
+        : []),
       ...(insertReason === ""
         ? [
             {
@@ -701,7 +1003,17 @@ export function RowsPanel({ relation, active }: { relation: RelationDetails; act
             {columnsFiltered > 0 ? " under the columns' filters." : "."}
           </>
         )}
-        {condition === "" && "Nothing meets the columns' filters."}
+        {condition === "" &&
+          (searched.current === ""
+            ? "Nothing meets the columns' filters."
+            : `No column holds “${searched.current}”${columnsFiltered > 0 ? " under the columns' filters." : "."}`)}
+      </EmptyState>
+    ) : file ? (
+      <EmptyState icon={faTable} title="No rows">
+        {fileName(file.file?.path ?? "")}{" "}
+        {file.file?.csv?.header
+          ? "has a header row and nothing under it."
+          : "holds nothing but empty lines."}
       </EmptyState>
     ) : (
       <EmptyState
@@ -734,6 +1046,14 @@ export function RowsPanel({ relation, active }: { relation: RelationDetails; act
 
   return (
     <div ref={panel} className="rows-panel">
+      {source && (
+        <FileNotice
+          file={source.file}
+          onReopen={source.reopen}
+          onClose={source.close}
+          onReadAs={source.onReadAs}
+        />
+      )}
       {!wide && <div className="rows-filter-row">{filter}</div>}
       <Toolbar
         label="Rows"
@@ -744,12 +1064,13 @@ export function RowsPanel({ relation, active }: { relation: RelationDetails; act
             <>
               <span className="rows-total">
                 <strong>
-                  {total.exact ? "" : "~"}
+                  {total.exact || total.counting ? "" : "~"}
                   {formatCount(total.value)}
+                  {total.counting && "+"}
                 </strong>{" "}
                 {total.value === 1n ? "row" : "rows"}
               </span>
-              {!total.exact && wide && (
+              {!total.exact && !total.counting && wide && (
                 <wa-button
                   size="s"
                   appearance="plain"
@@ -772,7 +1093,22 @@ export function RowsPanel({ relation, active }: { relation: RelationDetails; act
         pageSize={pageSize}
         pageSizeOptions={sizes}
         total={counted}
-        selectable
+        selectable={!isFile}
+        locked={stale}
+        pagerEnd={
+          file && (
+            <GoToRow
+              ref={goToField}
+              name={fileName(file.file?.path ?? "")}
+              rows={Number(file.rows)}
+              counting={!file.done && file.error === ""}
+              ordered={ordered}
+              why={stale ? STALE : ""}
+              onGo={goToRow}
+              onClear={showInOrder}
+            />
+          )
+        }
         empty={empty}
         failure={
           error !== null && (

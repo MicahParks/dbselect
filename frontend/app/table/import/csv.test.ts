@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
 import { describe, expect, it } from "vitest";
 
 import { CsvParser, detectDelimiter, parseCsv, type Field } from "./csv";
@@ -46,6 +49,19 @@ describe("CsvParser", () => {
         got.push(...rows);
       }
       expect(got).toEqual(want);
+    });
+  }
+
+  // The rows a file opened as a table is read as, which an import of it reads the same.
+  const shared = JSON.parse(
+    readFileSync(
+      join(import.meta.dirname, "../../../../internal/csvfile/testdata/import.json"),
+      "utf8",
+    ),
+  ) as { name: string; text: string; delimiter: string; rows: Field[][] }[];
+  for (const { name, text, delimiter, rows } of shared) {
+    it(`as a file opened: ${name}`, () => {
+      expect(whole(text, delimiter)).toEqual(rows);
     });
   }
 

@@ -76,6 +76,8 @@ type Params struct {
 	// AWS is DynamoDB's region and sign-in: an access key whose ID is Username and whose secret is Password, else a
 	// profile. Host and Port are then an endpoint in place of the region's own.
 	AWS *AWS
+	// Files are the customer's data files, each a table, on an engine whose traits say Files.
+	Files []*dbselectv1.DataFile
 }
 
 // AWS is how a connection reaches an AWS region and signs in to it.
@@ -335,6 +337,29 @@ type DB interface {
 	Console(ctx context.Context) (Console, error)
 	// Cancel stops the statement running for queryID on any of the database's consoles.
 	Cancel(queryID string) bool
+}
+
+// DataFiles is a database whose tables are the customer's own data files.
+type DataFiles interface {
+	// OpenFiles are the files open, as the parameters named them, and those that could not be opened.
+	OpenFiles() ([]*dbselectv1.DataFile, []*dbselectv1.UnopenedFile)
+	OpenFile(table string) (*dbselectv1.OpenFile, error)
+	FileProblems(ctx context.Context, table string) ([]*dbselectv1.FileProblem, error)
+	SummarizeColumn(ctx context.Context, table, column string) (*dbselectv1.ColumnSummary, error)
+	// SetFiles changes the files open. One already open and asked for as it was is not read again, unless it changed on
+	// disk; one that was open and cannot be again is an error that changes nothing.
+	SetFiles(ctx context.Context, files []*dbselectv1.DataFile) error
+}
+
+// RowExporter reads every row a grid pages through, for rows that no statement returns as the grid shows them.
+type RowExporter interface {
+	// ExportRows hands send all of p's rows, whatever page p names, or fails. Cancel stops it by its query ID.
+	ExportRows(ctx context.Context, queryID string, p RowsParams, send func(columns []*dbselectv1.ResultColumn, rows []*dbselectv1.Row) error) error
+}
+
+// FilePreviewer is the Driver of a DataFiles.
+type FilePreviewer interface {
+	PreviewFile(ctx context.Context, file *dbselectv1.DataFile, rows int) (*dbselectv1.FilePreview, error)
 }
 
 // Editor edits a table's rows: inserts, and updates and deletes by row key.

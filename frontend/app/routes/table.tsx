@@ -5,36 +5,49 @@ import "@awesome.me/webawesome-pro/dist/components/dropdown/dropdown.js";
 import "@awesome.me/webawesome-pro/dist/components/skeleton/skeleton.js";
 import "@awesome.me/webawesome-pro/dist/components/tooltip/tooltip.js";
 import type { IconDefinition } from "@fortawesome/fontawesome-svg-core";
+import { faArrowsRotate } from "@fortawesome/sharp-solid-svg-icons/faArrowsRotate";
 import { faCodeCompare } from "@fortawesome/sharp-solid-svg-icons/faCodeCompare";
 import { faCopy } from "@fortawesome/sharp-solid-svg-icons/faCopy";
 import { faDiagramProject } from "@fortawesome/sharp-solid-svg-icons/faDiagramProject";
 import { faEllipsisVertical } from "@fortawesome/sharp-solid-svg-icons/faEllipsisVertical";
 import { faFileArrowDown } from "@fortawesome/sharp-solid-svg-icons/faFileArrowDown";
+import { faFileCsv } from "@fortawesome/sharp-solid-svg-icons/faFileCsv";
 import { faFileLines } from "@fortawesome/sharp-solid-svg-icons/faFileLines";
 import { faRightLongToLine } from "@fortawesome/sharp-solid-svg-icons/faRightLongToLine";
 import { faTable } from "@fortawesome/sharp-solid-svg-icons/faTable";
 import { faTableList } from "@fortawesome/sharp-solid-svg-icons/faTableList";
 import { faTableRows } from "@fortawesome/sharp-solid-svg-icons/faTableRows";
 import { faTerminal } from "@fortawesome/sharp-solid-svg-icons/faTerminal";
+import { faTriangleExclamation } from "@fortawesome/sharp-solid-svg-icons/faTriangleExclamation";
+import { faXmark } from "@fortawesome/sharp-solid-svg-icons/faXmark";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useId, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router";
 
 import { Busy } from "~/components/feedback";
 import { type Command, useCommands } from "~/components/palette";
 import { TabPanel, Tabs } from "~/components/tabs";
 import { notify } from "~/components/toast";
+import { compareFiles, compareWithFile } from "~/compare/files";
+import { useFileActions } from "~/files/actions";
+import { ColumnStatistics } from "~/files/column-statistics";
+import { FileFacts } from "~/files/file-facts";
+import { fileName, isFiles, malformed, readAt, useOpenFile } from "~/files/model";
+import { pickFile } from "~/files/open";
+import { ProblemsPanel } from "~/files/problems-panel";
+import { ReadAsDialog } from "~/files/read-as-dialog";
 import { RelationKind, type RelationDetails } from "~/gen/dbselect/v1/catalog_pb";
 import { Capability } from "~/gen/dbselect/v1/connection_pb";
+import { errorMessage } from "~/lib/api";
 import { can, speaksSql } from "~/lib/engine";
 import { selectedValue } from "~/lib/events";
-import { relationQuery } from "~/lib/session";
+import { catalogQuery, invalidateCatalog, relationQuery, useSession } from "~/lib/session";
 import { qualify } from "~/lib/syntax";
 import { formatBytes, formatCount } from "~/lib/text";
 import { pendingCount } from "~/table/pending";
 import { ReadFailure } from "~/table/read-failure";
-import { RowsPanel } from "~/table/rows-panel";
+import { type Found, RowsPanel } from "~/table/rows-panel";
 import { tableId, useChanges } from "~/table/store";
 import { structureCount } from "~/table/structure";
 import { StructurePanel } from "~/table/structure-panel";
@@ -64,7 +77,7 @@ const kindLabels: Record<RelationKind, string> = {
   [RelationKind.FOREIGN_TABLE]: "foreign table",
 };
 
-type View = "rows" | "structure";
+type View = "rows" | "structure" | "problems";
 
 function TableView({ schema, name }: { schema: string; name: string }) {
   const { connection } = useWorkspace();
@@ -112,12 +125,13 @@ function TableHead({
   icon?: IconDefinition;
   children?: ReactNode;
 }) {
+  const files = isFiles(useWorkspace().connection);
   return (
     <header className="pane-head table-head">
       <FontAwesomeIcon icon={icon} className="table-head-icon" fixedWidth />
-      <h1 className="pane-title table-title mono" title={`${schema}.${name}`}>
+      <h1 className="pane-title table-title mono" title={files ? name : `${schema}.${name}`}>
         <span className="truncate">
-          <span className="table-title-schema">{schema}.</span>
+          {!files && <span className="table-title-schema">{schema}.</span>}
           {name}
         </span>
       </h1>
@@ -146,6 +160,20 @@ function Described({ relation: r }: { relation: RelationDetails }) {
     }
   };
 
+  const file = useOpenFile(connection, name);
+  const fileActions = useFileActions(schema, name, file?.file?.path ?? "");
+  const [readingAs, setReadingAs] = useState(false);
+  const [found, setFound] = useState<Found | null>(null);
+  // A file's columns are what all of it holds, so they are read again once it is read to its end.
+  const reading = file !== undefined && !file.done && file.error === "";
+  const wasReading = useRef(false);
+  useEffect(() => {
+    if (wasReading.current && !reading) {
+      void invalidateCatalog(connection.id);
+    }
+    wasReading.current = reading;
+  }, [reading, connection.id]);
+
   const table = tableId(schema, name);
   const rowChanges = pendingCount(useChanges(pending, table));
   const structureChanges = structureCount(useChanges(structure, table));
@@ -168,6 +196,29 @@ function Described({ relation: r }: { relation: RelationDetails }) {
   const compares =
     can(connection, Capability.DATA_COMPARE) &&
     (r.kind === RelationKind.TABLE || r.kind === RelationKind.PARTITIONED_TABLE);
+  const catalog = useQuery({ ...catalogQuery(connection.id, false), enabled: file !== undefined });
+  const compareFile = () =>
+    void navigate(
+      compareFiles(
+        connection.id,
+        name,
+        catalog.data?.schemas.flatMap((s) => s.relations.map((other) => other.name)) ?? [],
+      ),
+    );
+  const session = useSession();
+  const compareFromFile = () =>
+    pickFile({
+      label: `Compare ${name} with a file`,
+      action: "Compare",
+      run: async (path) =>
+        navigate(
+          await compareWithFile(
+            { connectionId: connection.id, schema, table: name },
+            path,
+            session.data?.connections ?? [],
+          ),
+        ),
+    });
   const compareData = () =>
     void navigate(
       compareHref(connection.id, {
@@ -191,8 +242,16 @@ function Described({ relation: r }: { relation: RelationDetails }) {
     diagram: openDiagram,
     dump: dumpTable,
     document: documentTable,
-    compare: compareData,
+    compare: file ? compareFile : compareData,
+    "compare-file": compareFromFile,
     copy: copyName,
+    "read-as": () => setReadingAs(true),
+    reopen: () =>
+      void fileActions
+        .reopen()
+        .then(() => notify(`Opened ${fileName(file?.file?.path ?? "")} again`))
+        .catch((err: unknown) => notify(errorMessage(err), "danger", 6000)),
+    close: fileActions.close,
   };
 
   useCommands((): Command[] => {
@@ -269,7 +328,41 @@ function Described({ relation: r }: { relation: RelationDetails }) {
               detail,
               icon: faCodeCompare,
               keywords: "diff difference rows sync another schema staging production",
-              run: compareData,
+              run: file ? compareFile : compareData,
+            },
+            ...(file
+              ? []
+              : [
+                  {
+                    id: "table:compare-file",
+                    group,
+                    label: "Compare with a file…",
+                    detail,
+                    icon: faFileCsv,
+                    keywords: "diff difference rows sync csv tsv",
+                    run: compareFromFile,
+                  },
+                ]),
+          ]
+        : []),
+      ...(file
+        ? [
+            {
+              id: "table:read-as",
+              group,
+              label: "Read as…",
+              detail,
+              icon: faFileCsv,
+              keywords: "delimiter encoding header quote csv",
+              run: () => setReadingAs(true),
+            },
+            {
+              id: "table:close-file",
+              group,
+              label: "Close file",
+              detail,
+              icon: faXmark,
+              run: fileActions.close,
             },
           ]
         : []),
@@ -287,7 +380,7 @@ function Described({ relation: r }: { relation: RelationDetails }) {
   return (
     <div className="tab-pane table-pane">
       <TableHead schema={schema} name={name} icon={relationIcons[r.kind]}>
-        <span className="chip table-kind">{kindLabels[r.kind]}</span>
+        {!file && <span className="chip table-kind">{kindLabels[r.kind]}</span>}
         <Tabs
           label="Rows or structure"
           base={base}
@@ -307,24 +400,43 @@ function Described({ relation: r }: { relation: RelationDetails }) {
               icon: faTableList,
               count: structureChanges > 0 ? structureChanges : undefined,
             },
+            ...(file
+              ? [
+                  {
+                    name: "problems" as const,
+                    label: "Problems",
+                    icon: faTriangleExclamation,
+                    count: malformed(file) > 0n ? Number(malformed(file)) : undefined,
+                  },
+                ]
+              : []),
           ]}
         />
-        {r.comment && (
+        {file && (
+          <FileFacts
+            file={file}
+            onReadAs={() => setReadingAs(true)}
+            onProblems={() => show("problems")}
+          />
+        )}
+        {r.comment && !file && (
           <span className="table-comment truncate" title={r.comment}>
             {r.comment}
           </span>
         )}
-        <div className="pane-facts table-facts">
-          {r.estimatedRows >= 0 && (
-            <span title="The planner's estimate">
-              ~{formatCount(Math.round(r.estimatedRows))} rows
-            </span>
-          )}
-          {r.totalSizeBytes > 0n && (
-            <span title="The table and its indexes on disk">{formatBytes(r.totalSizeBytes)}</span>
-          )}
-          {r.owner !== "" && <span title="Owner">{r.owner}</span>}
-        </div>
+        {!file && (
+          <div className="pane-facts table-facts">
+            {r.estimatedRows >= 0 && (
+              <span title="The planner's estimate">
+                ~{formatCount(Math.round(r.estimatedRows))} rows
+              </span>
+            )}
+            {r.totalSizeBytes > 0n && (
+              <span title="The table and its indexes on disk">{formatBytes(r.totalSizeBytes)}</span>
+            )}
+            {r.owner !== "" && <span title="Owner">{r.owner}</span>}
+          </div>
+        )}
         <wa-dropdown
           className="table-menu"
           placement="bottom-end"
@@ -373,11 +485,45 @@ function Described({ relation: r }: { relation: RelationDetails }) {
           {compares && (
             <wa-dropdown-item value="compare">
               <FontAwesomeIcon slot="icon" icon={faCodeCompare} fixedWidth />
-              Compare data…
+              {file ? "Compare…" : "Compare data…"}
               <span slot="details" className="text-quiet">
-                with another schema's
+                {file ? "with another file or a table" : "with another schema's"}
               </span>
             </wa-dropdown-item>
+          )}
+          {compares && !file && (
+            <wa-dropdown-item value="compare-file">
+              <FontAwesomeIcon slot="icon" icon={faFileCsv} fixedWidth />
+              Compare with a file…
+              <span slot="details" className="text-quiet">
+                a CSV file
+              </span>
+            </wa-dropdown-item>
+          )}
+          {file && (
+            <>
+              <wa-dropdown-item value="read-as">
+                <FontAwesomeIcon slot="icon" icon={faFileCsv} fixedWidth />
+                Read as…
+                <span slot="details" className="text-quiet">
+                  another delimiter, encoding, or header
+                </span>
+              </wa-dropdown-item>
+              <wa-dropdown-item value="reopen">
+                <FontAwesomeIcon slot="icon" icon={faArrowsRotate} fixedWidth />
+                Open it again
+                <span slot="details" className="text-quiet">
+                  as it is on disk now
+                </span>
+              </wa-dropdown-item>
+              <wa-dropdown-item value="close">
+                <FontAwesomeIcon slot="icon" icon={faXmark} fixedWidth />
+                Close file
+                <span slot="details" className="text-quiet">
+                  closes it here; the file is not touched
+                </span>
+              </wa-dropdown-item>
+            </>
           )}
           {converts && (
             <wa-dropdown-item value="convert">
@@ -400,11 +546,58 @@ function Described({ relation: r }: { relation: RelationDetails }) {
         <wa-tooltip for={menu}>Table actions</wa-tooltip>
       </TableHead>
       <TabPanel base={base} name="rows" active={view === "rows"} className="table-panel">
-        <RowsPanel relation={r} active={view === "rows"} />
+        <RowsPanel
+          relation={r}
+          active={view === "rows"}
+          source={file && { file, ...fileActions, onReadAs: () => setReadingAs(true) }}
+          goTo={found}
+        />
       </TabPanel>
       <TabPanel base={base} name="structure" active={view === "structure"} className="table-panel">
-        <StructurePanel relation={r} shown={structureShown} />
+        <StructurePanel
+          relation={r}
+          shown={structureShown}
+          statistics={
+            file &&
+            ((narrow) => (
+              <ColumnStatistics
+                key={readAt(file)}
+                connectionId={connection.id}
+                table={name}
+                columns={r.columns.map((c) => c.name)}
+                tight={narrow}
+              />
+            ))
+          }
+        />
       </TabPanel>
+      {file && (
+        <>
+          <TabPanel
+            base={base}
+            name="problems"
+            active={view === "problems"}
+            className="table-panel"
+          >
+            <ProblemsPanel
+              connectionId={connection.id}
+              table={name}
+              file={file}
+              shown={view === "problems"}
+              onGoTo={(row) => {
+                show("rows");
+                setFound({ row });
+              }}
+            />
+          </TabPanel>
+          <ReadAsDialog
+            file={file}
+            open={readingAs}
+            onClose={() => setReadingAs(false)}
+            onRead={fileActions.readAs}
+          />
+        </>
+      )}
       {converts && (
         <TargetDialog
           open={converting}

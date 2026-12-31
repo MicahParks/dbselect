@@ -121,14 +121,29 @@ export function invalidateCatalog(connectionId: string) {
   ]);
 }
 
-/** identity names a database the same way across sessions, so tabs can be restored for it: a file by its path. */
+/**
+ * identity names a database the same way across sessions, so tabs can be restored for it: a file by its path, and
+ * data files opened together by all of theirs.
+ */
 export function identity(c: Connection): string {
+  const files = c.files?.files ?? [];
+  if (files.length > 0) {
+    return `files:${files.map((f) => f.path).join("|")}`;
+  }
   return c.file !== "" ? c.file : `${c.username}@${c.host}:${c.port}/${c.database}`;
+}
+
+/** place says where a connection goes: identity in words, for data files opened together their names. */
+export function place(c: Connection): string {
+  const files = c.files?.files ?? [];
+  return files.length > 0
+    ? c.file || files.map((f) => f.path.split(/[\\/]/).pop()).join(", ")
+    : identity(c);
 }
 
 /** label is the short name shown in the header switcher. */
 export function label(c: Connection): string {
-  return c.savedName || (c.file !== "" ? c.database : `${c.database} @ ${c.host}`);
+  return c.savedName || (c.file !== "" || c.files ? c.database : `${c.database} @ ${c.host}`);
 }
 
 const LAST_KEY = "dbselect.lastConnection";

@@ -105,7 +105,7 @@ func TestListEngines(t *testing.T) {
 	var names []dbselectv1.Engine
 	for _, e := range resp.GetEngines() {
 		names = append(names, e.GetEngine())
-		if file := e.GetEngine() == dbselectv1.Engine_ENGINE_SQLITE; e.GetFile() != file || (e.GetDefaultPort() == 0) != file {
+		if file := e.GetEngine() == dbselectv1.Engine_ENGINE_SQLITE || e.GetFiles(); e.GetFile() != file || (e.GetDefaultPort() == 0) != file {
 			t.Errorf("%v: file %v, port %d", e.GetEngine(), e.GetFile(), e.GetDefaultPort())
 		}
 		if mariadb := e.GetEngine() == dbselectv1.Engine_ENGINE_MARIADB; (e.GetRequestedAs() == dbselectv1.Engine_ENGINE_MYSQL) != mariadb {
@@ -117,7 +117,7 @@ func TestListEngines(t *testing.T) {
 			t.Errorf("%v: dialects %q, %q; %d capabilities declared", e.GetEngine(), e.GetEditorDialect(), e.GetFormatDialect(), len(e.GetSupport()))
 		}
 	}
-	want := []dbselectv1.Engine{dbselectv1.Engine_ENGINE_POSTGRESQL, dbselectv1.Engine_ENGINE_MYSQL, dbselectv1.Engine_ENGINE_MARIADB, dbselectv1.Engine_ENGINE_SQLITE, dbselectv1.Engine_ENGINE_SQLSERVER, dbselectv1.Engine_ENGINE_ORACLE, dbselectv1.Engine_ENGINE_CLICKHOUSE, dbselectv1.Engine_ENGINE_TRINO, dbselectv1.Engine_ENGINE_FIREBIRD, dbselectv1.Engine_ENGINE_COCKROACHDB, dbselectv1.Engine_ENGINE_REDIS, dbselectv1.Engine_ENGINE_VALKEY, dbselectv1.Engine_ENGINE_DYNAMODB, dbselectv1.Engine_ENGINE_MONGODB, dbselectv1.Engine_ENGINE_ELASTICSEARCH, dbselectv1.Engine_ENGINE_OPENSEARCH}
+	want := []dbselectv1.Engine{dbselectv1.Engine_ENGINE_POSTGRESQL, dbselectv1.Engine_ENGINE_MYSQL, dbselectv1.Engine_ENGINE_MARIADB, dbselectv1.Engine_ENGINE_SQLITE, dbselectv1.Engine_ENGINE_SQLSERVER, dbselectv1.Engine_ENGINE_ORACLE, dbselectv1.Engine_ENGINE_CLICKHOUSE, dbselectv1.Engine_ENGINE_TRINO, dbselectv1.Engine_ENGINE_FIREBIRD, dbselectv1.Engine_ENGINE_COCKROACHDB, dbselectv1.Engine_ENGINE_REDIS, dbselectv1.Engine_ENGINE_VALKEY, dbselectv1.Engine_ENGINE_DYNAMODB, dbselectv1.Engine_ENGINE_MONGODB, dbselectv1.Engine_ENGINE_ELASTICSEARCH, dbselectv1.Engine_ENGINE_OPENSEARCH, dbselectv1.Engine_ENGINE_FILES}
 	slices.Sort(want)
 	if !slices.Equal(names, want) {
 		t.Errorf("engines = %v, want %v", names, want)

@@ -9,7 +9,9 @@ import "@awesome.me/webawesome-pro/dist/components/tree/tree.js";
 import type WaTreeItem from "@awesome.me/webawesome-pro/dist/components/tree-item/tree-item.js";
 import { faArrowsRotate } from "@fortawesome/sharp-solid-svg-icons/faArrowsRotate";
 import { faBox } from "@fortawesome/sharp-solid-svg-icons/faBox";
+import { faCodeCompare } from "@fortawesome/sharp-solid-svg-icons/faCodeCompare";
 import { faEye } from "@fortawesome/sharp-solid-svg-icons/faEye";
+import { faFileCsv } from "@fortawesome/sharp-solid-svg-icons/faFileCsv";
 import { faFileImport } from "@fortawesome/sharp-solid-svg-icons/faFileImport";
 import { faFunction } from "@fortawesome/sharp-solid-svg-icons/faFunction";
 import { faLayerGroup } from "@fortawesome/sharp-solid-svg-icons/faLayerGroup";
@@ -28,6 +30,10 @@ import { type ReactNode, startTransition, useMemo, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router";
 
 import { ErrorCallout } from "~/components/error-callout";
+import { compareFiles } from "~/compare/files";
+import { FileChanged } from "~/files/file-changed";
+import { isFiles } from "~/files/model";
+import { openFiles } from "~/files/open";
 import { type Package, RelationKind, type Routine } from "~/gen/dbselect/v1/catalog_pb";
 import { Capability } from "~/gen/dbselect/v1/connection_pb";
 import { can, lacks } from "~/lib/engine";
@@ -54,6 +60,7 @@ export function Catalog() {
   const navigate = useNavigate();
   const params = useParams<{ schema?: string; name?: string; routine?: string }>();
   const [search] = useSearchParams();
+  const files = isFiles(connection);
   const [filter, setFilter] = useState("");
   const [includeSystem, setIncludeSystem] = useState(false);
   const catalog = useQuery(catalogQuery(connection.id, includeSystem));
@@ -93,6 +100,7 @@ export function Catalog() {
   };
 
   const needle = filter.trim().toLowerCase();
+  const tables = catalog.data?.schemas.flatMap((s) => s.relations.map((r) => r.name)) ?? [];
   const schemas = useMemo(
     () => filterSchemas(catalog.data?.schemas ?? [], needle),
     [catalog.data, needle],
@@ -129,6 +137,29 @@ export function Catalog() {
             <FontAwesomeIcon icon={faMagnifyingGlass} />
           </span>
         </wa-input>
+        {files && (
+          <>
+            <wa-button id="add-files" size="s" appearance="plain" onClick={openFiles}>
+              <FontAwesomeIcon icon={faPlus} />
+              <span className="wa-visually-hidden">Add files</span>
+            </wa-button>
+            <wa-tooltip for="add-files">Add files</wa-tooltip>
+            {tables.length > 1 && (
+              <>
+                <wa-button
+                  id="compare-files"
+                  size="s"
+                  appearance="plain"
+                  onClick={() => void navigate(compareFiles(connection.id, tables[0]!, tables))}
+                >
+                  <FontAwesomeIcon icon={faCodeCompare} />
+                  <span className="wa-visually-hidden">Compare files</span>
+                </wa-button>
+                <wa-tooltip for="compare-files">Compare files</wa-tooltip>
+              </>
+            )}
+          </>
+        )}
         {!connection.readOnly && (
           <>
             <wa-button
@@ -178,9 +209,11 @@ export function Catalog() {
               New table from a file…
             </wa-dropdown-item>
           )}
-          <wa-dropdown-item value="system" type="checkbox" checked={includeSystem}>
-            System schemas
-          </wa-dropdown-item>
+          {!files && (
+            <wa-dropdown-item value="system" type="checkbox" checked={includeSystem}>
+              System schemas
+            </wa-dropdown-item>
+          )}
         </wa-dropdown>
         <wa-tooltip for="catalog-options">Catalog options</wa-tooltip>
         <NewTableDialog
@@ -231,11 +264,12 @@ export function Catalog() {
                       title={rel.comment || undefined}
                     >
                       <FontAwesomeIcon
-                        icon={relationIcons[rel.kind]}
+                        icon={files ? faFileCsv : relationIcons[rel.kind]}
                         className="catalog-icon"
                         fixedWidth
                       />
                       <span className="catalog-item truncate">{rel.name}</span>
+                      {files && <FileChanged connectionId={connection.id} table={rel.name} />}
                     </wa-tree-item>
                   ))}
                   {schema.routines.length > 0 && (

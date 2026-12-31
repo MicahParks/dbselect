@@ -7,6 +7,7 @@ import (
 	"github.com/MicahParks/dbselect/internal/engine/clickhouse"
 	"github.com/MicahParks/dbselect/internal/engine/dynamodb"
 	"github.com/MicahParks/dbselect/internal/engine/elasticsearch"
+	"github.com/MicahParks/dbselect/internal/engine/files"
 	"github.com/MicahParks/dbselect/internal/engine/firebird"
 	"github.com/MicahParks/dbselect/internal/engine/mongodb"
 	"github.com/MicahParks/dbselect/internal/engine/mysql"
@@ -34,5 +35,6 @@ func All(tunnels *sshtunnel.Tunnels) engine.Drivers {
 		dbselectv1.Engine_ENGINE_ELASTICSEARCH: elasticsearch.Driver{Tunnels: tunnels},
 		dbselectv1.Engine_ENGINE_MONGODB:       mongodb.Driver{Tunnels: tunnels},
 		dbselectv1.Engine_ENGINE_REDIS:         redis.Driver{Tunnels: tunnels},
+		dbselectv1.Engine_ENGINE_FILES:         files.Driver{},
 	}
 }

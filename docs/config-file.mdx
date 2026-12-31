@@ -114,28 +114,38 @@ Each setting on the [settings pages](/docs/settings) is one top-level key. A dur
 
 ## Connection keys
 
-Each saved connection is an entry of `connections`, with a unique `name` and one of three targets.
+Each saved connection is an entry of `connections`, with a unique `name` and one of four targets.
 
-| Target   | Keys                                                                                                                                            |
-| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| A server | `engine`, `host`, `port`, `database`, `username`, `password`, `tlsMode`, and on ClickHouse® `protocol`                                          |
-| A URL    | `url`, whose scheme names the database, and `engine` for an `http://` or `https://` URL ([A connection URL](/docs/connecting#a-connection-url)) |
-| A file   | `file`, with `engine` set to `sqlite`                                                                                                           |
+| Target    | Keys                                                                                                                                            |
+| --------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| A server  | `engine`, `host`, `port`, `database`, `username`, `password`, `tlsMode`, and on ClickHouse® `protocol`                                          |
+| A URL     | `url`, whose scheme names the database, and `engine` for an `http://` or `https://` URL ([A connection URL](/docs/connecting#a-connection-url)) |
+| A file    | `file`, with `engine` set to `sqlite`                                                                                                           |
+| CSV files | `files`, with `engine` set to `files`                                                                                                           |
 
 ### A server
 
 These keys say where the server is and who signs in.
 
-| Key        | Holds                                                                                                                                                                                                                                            |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `engine`   | `postgresql`, `mysql`, `mariadb`, `sqlite`, `sqlserver`, `oracle`, `clickhouse`, `trino`, `firebird`, `cockroachdb`, `mongodb`, `dynamodb`, `redis`, `valkey`, `elasticsearch`, or `opensearch`. Left out, it's PostgreSQL, or the URL's scheme. |
-| `host`     | The server's host. On DynamoDB, an endpoint instead of the region's own, such as DynamoDB Local's.                                                                                                                                               |
-| `port`     | Left out, the database's default port. On Trino, that's `8443` under any `tlsMode` but `disable`. On ClickHouse, it follows `protocol` and `tlsMode`.                                                                                            |
-| `database` | Required on PostgreSQL and CockroachDB. Refused on DynamoDB, whose connection opens a region.                                                                                                                                                    |
-| `username` | Required, except with `kerberos`, `jwt`, or `clientCertificate`, and on DynamoDB, MongoDB, Redis®, Valkey®, Elasticsearch, and OpenSearch. Empty on Redis® and Valkey signs in as the `default` user. Refused beside `apiKey`.                   |
-| `password` | The password, in the file in plain text. Instead, `passwordStore` or `passwordCommand` keeps it elsewhere.                                                                                                                                       |
-| `tlsMode`  | One of the database's TLS modes ([Connecting](/docs/connecting)).                                                                                                                                                                                |
-| `protocol` | ClickHouse only: `native`, the default, or `http`.                                                                                                                                                                                               |
+| Key        | Holds                                                                                                                                                                                                                                                     |
+| ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `engine`   | `postgresql`, `mysql`, `mariadb`, `sqlite`, `sqlserver`, `oracle`, `clickhouse`, `trino`, `firebird`, `cockroachdb`, `mongodb`, `dynamodb`, `redis`, `valkey`, `elasticsearch`, `opensearch`, or `files`. Left out, it's PostgreSQL, or the URL's scheme. |
+| `host`     | The server's host. On DynamoDB, an endpoint instead of the region's own, such as DynamoDB Local's.                                                                                                                                                        |
+| `port`     | Left out, the database's default port. On Trino, that's `8443` under any `tlsMode` but `disable`. On ClickHouse, it follows `protocol` and `tlsMode`.                                                                                                     |
+| `database` | Required on PostgreSQL and CockroachDB. Refused on DynamoDB, whose connection opens a region.                                                                                                                                                             |
+| `username` | Required, except with `kerberos`, `jwt`, or `clientCertificate`, and on DynamoDB, MongoDB, Redis®, Valkey®, Elasticsearch, and OpenSearch. Empty on Redis® and Valkey signs in as the `default` user. Refused beside `apiKey`.                            |
+| `password` | The password, in the file in plain text. Instead, `passwordStore` or `passwordCommand` keeps it elsewhere.                                                                                                                                                |
+| `tlsMode`  | One of the database's TLS modes ([Connecting](/docs/connecting)).                                                                                                                                                                                         |
+| `protocol` | ClickHouse only: `native`, the default, or `http`.                                                                                                                                                                                                        |
+
+### CSV files
+
+`files` lists the [files](/docs/csv-files) a connection opens, each an object. dbSelect detects what `csv` leaves out.
+
+| Key    | Holds                                                                                                                     |
+| ------ | ------------------------------------------------------------------------------------------------------------------------- |
+| `path` | The file's path. A `~/` at its start is your home directory.                                                              |
+| `csv`  | How the file is read: `delimiter`, `quote`, empty for none, `header`, `true` or `false`, and `encoding`, such as `utf-8`. |
 
 ### Where the password is kept
 

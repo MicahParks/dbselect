@@ -16,7 +16,7 @@ import { Busy, EmptyState } from "~/components/feedback";
 import { type Command, useCommands } from "~/components/palette";
 import { Toolbar, type ToolbarItem } from "~/components/toolbar";
 import type { ListDataTablesResponse } from "~/gen/dbselect/v1/dbselect_service_pb";
-import { countOf, formatCount } from "~/lib/text";
+import { formatCount } from "~/lib/text";
 import {
   compareSpecs,
   isIncluded,
@@ -27,6 +27,7 @@ import {
 } from "./data-plan";
 import type { DataCompare, DataState, Sides } from "./data-store";
 import { FilterField } from "./filter-field";
+import { countPairs } from "./files";
 import type { Frame } from "./frame";
 import { PairItem } from "./pair-item";
 
@@ -57,6 +58,7 @@ export function DataSetup({
 }) {
   const { narrowing, included, needle, folds, run } = state;
   const { table } = frame.comparison;
+  const filed = frame.files.source || frame.files.target;
   const compareId = useId();
   const list = useRef<HTMLUListElement>(null);
   const shown = useMemo(() => shownPairs(pairs, needle), [pairs, needle]);
@@ -131,7 +133,7 @@ export function DataSetup({
           {
             id: "data:compare",
             group: "This compare",
-            label: `Compare ${countOf(chosen.length, "table")}`,
+            label: `Compare ${countPairs(chosen.length, frame.files)}`,
             detail: `${frame.sourceName} → ${frame.targetName}`,
             icon: faPlay,
             keywords: "rows data diff start run",
@@ -195,7 +197,7 @@ export function DataSetup({
           )
         }
       />
-      {table !== undefined && (
+      {table !== undefined && !frame.files.target && (
         <p className="pane-note data-scope">
           <span>
             Only <b className="mono">{table}</b> is listed.
@@ -205,7 +207,7 @@ export function DataSetup({
           </wa-button>
         </p>
       )}
-      {frame.same && (
+      {frame.same && !filed && (
         <p className="pane-note">
           The source and the target are one schema, so each table is paired with itself. Pair a
           table with another one, under Narrow, to compare the two.
@@ -266,7 +268,7 @@ export function DataSetup({
               </wa-button>
             }
           >
-            None of the {countOf(pairs.length, "table")} names “{needle.trim()}”.
+            None of the {countPairs(pairs.length, frame.files)} names “{needle.trim()}”.
           </EmptyState>
         ) : (
           <ul ref={list} className="diff-list" aria-label="Tables to compare">
@@ -278,6 +280,7 @@ export function DataSetup({
                 state={state}
                 tables={listing.data?.tables ?? []}
                 structureHref={structureHref}
+                files={frame.files}
               />
             ))}
           </ul>
@@ -287,13 +290,17 @@ export function DataSetup({
         <div className="compare-strip">
           <strong className="compare-count">
             {chosen.length === 0
-              ? "No table checked"
-              : `${countOf(chosen.length, "table")} to compare`}
+              ? frame.files.target
+                ? "No file checked"
+                : "No table checked"
+              : `${countPairs(chosen.length, frame.files)} to compare`}
           </strong>
           {chosen.length > 0 && (
             <span className="compare-why">
               {estimate === undefined
-                ? "Every row of each is read."
+                ? chosen.length === 1
+                  ? "Every row of it is read, on both sides."
+                  : "Every row of each is read."
                 : `About ${formatCount(estimate)} rows to read.`}
             </span>
           )}
@@ -314,7 +321,12 @@ export function DataSetup({
             <span slot="start">
               <FontAwesomeIcon icon={faPlay} />
             </span>
-            Compare {chosen.length === 0 ? "tables" : countOf(chosen.length, "table")}
+            Compare{" "}
+            {chosen.length === 0
+              ? frame.files.target
+                ? "files"
+                : "tables"
+              : countPairs(chosen.length, frame.files)}
           </wa-button>
           <wa-tooltip for={compareId}>
             {why ||

@@ -725,6 +725,38 @@ func TestParse(t *testing.T) {
 				}
 			},
 		},
+		"data files": {
+			json: `{"connections":[{"name":"a","engine":"files","files":[{"path":"~/orders.csv","csv":{"delimiter":";","quote":"","header":false}},{"path":"/data/b.tsv"}]}]}`,
+			check: func(t *testing.T, cfg Config) {
+				c := cfg.Connections[0]
+				if c.EngineOf() != dbselectv1.Engine_ENGINE_FILES || len(c.Files) != 2 || c.Files[0].Path != "~/orders.csv" || c.Files[1].CSV != nil {
+					t.Fatalf("connection = %+v", c)
+				}
+				if back := DataFilesOf(DataFilesProto(c.Files)); !reflect.DeepEqual(back, c.Files) {
+					t.Fatalf("read back %+v, want %+v", back, c.Files)
+				}
+			},
+		},
+		"data files need one": {
+			json:    `{"connections":[{"name":"a","engine":"files"}]}`,
+			wantErr: "files is required",
+		},
+		"each data file needs its path": {
+			json:    `{"connections":[{"name":"a","engine":"files","files":[{"csv":{"delimiter":","}}]}]}`,
+			wantErr: "each of files needs its path",
+		},
+		"data files are not a file": {
+			json:    `{"connections":[{"name":"a","engine":"files","file":"/data/a.csv"}]}`,
+			wantErr: "data files are named by files",
+		},
+		"another engine has no data files": {
+			json:    `{"connections":[{"name":"a","engine":"sqlite","file":"/data/a.db","files":[{"path":"/data/a.csv"}]}]}`,
+			wantErr: `files needs "engine": "files"`,
+		},
+		"a server has no data files": {
+			json:    `{"connections":[{"name":"a","engine":"postgresql","host":"h","database":"d","username":"u","files":[{"path":"/data/a.csv"}]}]}`,
+			wantErr: `files needs "engine": "files"`,
+		},
 		"a file by URL": {
 			json: `{"connections":[{"name":"a","url":"sqlite:/data/app.db"}]}`,
 			check: func(t *testing.T, cfg Config) {

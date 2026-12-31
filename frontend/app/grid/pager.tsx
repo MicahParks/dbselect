@@ -1,9 +1,10 @@
 import "@awesome.me/webawesome-pro/dist/components/option/option.js";
 import "@awesome.me/webawesome-pro/dist/components/pagination/pagination.js";
 import "@awesome.me/webawesome-pro/dist/components/select/select.js";
+import "@awesome.me/webawesome-pro/dist/components/spinner/spinner.js";
 import type WaPagination from "@awesome.me/webawesome-pro/dist/components/pagination/pagination.js";
 import type WaSelect from "@awesome.me/webawesome-pro/dist/components/select/select.js";
-import { useEffect, useRef } from "react";
+import { type ReactNode, useEffect, useRef } from "react";
 
 import { formatCount } from "~/lib/text";
 
@@ -11,6 +12,8 @@ import { formatCount } from "~/lib/text";
 export interface RowTotal {
   rows: number;
   estimated: boolean;
+  /** counting is a file still being read, with the rows found so far. */
+  counting?: boolean;
 }
 
 /** PageRef is a page by its number, from zero, and its size. */
@@ -26,7 +29,7 @@ export interface PageDrawn extends PageRef {
 
 /** pageRange says which rows a drawn page holds, and of how many: "26–50 of ~1,200". */
 export function pageRange(drawn: PageDrawn, total: RowTotal): string {
-  const of = `of ${total.estimated ? "~" : ""}${formatCount(total.rows)}`;
+  const of = `of ${total.estimated ? "~" : ""}${formatCount(total.rows)}${total.counting ? "+ · counting…" : ""}`;
   if (drawn.rows === 0) {
     return `0 ${of}`;
   }
@@ -40,6 +43,10 @@ interface PagerProps {
   /** asked is the page the grid was last asked for, which the controls show while its rows are read. */
   asked: PageRef;
   sizes: number[];
+  /** end is drawn after the controls. */
+  end?: ReactNode;
+  /** locked offers no other page. */
+  locked?: boolean;
   onPage: (page: number) => void;
   onPageSize: (pageSize: number) => void;
 }
@@ -49,7 +56,7 @@ interface PagerProps {
  * app's, not wa-data-grid's own, which words its range from the page asked for before that page's rows land, leaves
  * the counts unformatted, and cannot say that a count is an estimate.
  */
-export function Pager({ drawn, total, asked, sizes, onPage, onPageSize }: PagerProps) {
+export function Pager({ drawn, total, asked, sizes, end, locked, onPage, onPageSize }: PagerProps) {
   const pages = useRef<WaPagination>(null);
   // The control moves itself at a press. A grid that lands on another page, its last, moves it back.
   useEffect(() => {
@@ -59,8 +66,11 @@ export function Pager({ drawn, total, asked, sizes, onPage, onPageSize }: PagerP
   });
   return (
     <div className="pager">
-      <span className="pager-range">{pageRange(drawn, total)}</span>
-      {sizes.length > 1 && (
+      <span className="pager-range">
+        {total.counting && <wa-spinner></wa-spinner>}
+        {pageRange(drawn, total)}
+      </span>
+      {sizes.length > 1 && !locked && (
         <wa-select
           className="inline-label pager-size"
           label="Rows per page"
@@ -75,20 +85,24 @@ export function Pager({ drawn, total, asked, sizes, onPage, onPageSize }: PagerP
           ))}
         </wa-select>
       )}
-      <wa-pagination
-        ref={(el: WaPagination | null) => {
-          pages.current = el;
-        }}
-        className="pager-pages"
-        label="Pages"
-        appearance="plain"
-        with-edges
-        sibling-count={1}
-        total={total.rows}
-        page-size={asked.pageSize}
-        page={asked.page + 1}
-        onwa-page-change={(e) => onPage((e.target as WaPagination).page - 1)}
-      />
+      {end}
+      {!locked && (
+        <wa-pagination
+          ref={(el: WaPagination | null) => {
+            pages.current = el;
+          }}
+          className="pager-pages"
+          label="Pages"
+          appearance="plain"
+          // The last page is not known until the count ends.
+          with-edges={!total.counting}
+          sibling-count={1}
+          total={total.rows}
+          page-size={asked.pageSize}
+          page={asked.page + 1}
+          onwa-page-change={(e) => onPage((e.target as WaPagination).page - 1)}
+        />
+      )}
     </div>
   );
 }

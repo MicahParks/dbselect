@@ -97,6 +97,12 @@ func (s *Server) listConnections(_ context.Context, _ *mcp.CallToolRequest, _ st
 			continue
 		}
 		database := entry.Database
+		for i, file := range entry.Files {
+			if i > 0 {
+				database += ", "
+			}
+			database += filepath.Base(file.Path)
+		}
 		if entry.File != "" {
 			database = filepath.Base(entry.File)
 		}

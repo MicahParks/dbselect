@@ -1,0 +1,17 @@
+[
+  { "name": "plain rows", "text": "a,b\n1,2\n3,4\n", "delimiter": ",", "rows": [["a", "b"], ["1", "2"], ["3", "4"]] },
+  { "name": "no line ending at the end", "text": "a,b\n1,2", "delimiter": ",", "rows": [["a", "b"], ["1", "2"]] },
+  { "name": "an empty field is no value, and a quoted one empty text", "text": "a,,\"\"\n,\n", "delimiter": ",", "rows": [["a", null, ""], [null, null]] },
+  { "name": "a line of one quoted empty field is a row, and an empty line is none", "text": "a\n\n\"\"\n\nb\n", "delimiter": ",", "rows": [["a"], [""], ["b"]] },
+  { "name": "quotes hold delimiters, line breaks, and quotes written twice", "text": "\"a,b\",\"c\nd\",\"e\"\"f\"\n\"\"\"\",\"g\r\nh\",i\n", "delimiter": ",", "rows": [["a,b", "c\nd", "e\"f"], ["\"", "g\r\nh", "i"]] },
+  { "name": "a quote inside a field that does not begin with one is text", "text": "5\" pipe,a\"b\"c\nd,e\n", "delimiter": ",", "rows": [["5\" pipe", "a\"b\"c"], ["d", "e"]] },
+  { "name": "text after a closing quote is part of the value", "text": "\"a\"b,\"c\"\"d\"e\"f\n\"g\" ,h\n", "delimiter": ",", "rows": [["ab", "c\"de\"f"], ["g ", "h"]] },
+  { "name": "a carriage return alone ends a row", "text": "a,b\rc,d\r\re,f", "delimiter": ",", "rows": [["a", "b"], ["c", "d"], ["e", "f"]] },
+  { "name": "both line endings in one file", "text": "a,b\r\nc,d\ne,f\r\n", "delimiter": ",", "rows": [["a", "b"], ["c", "d"], ["e", "f"]] },
+  { "name": "rows of more and fewer fields", "text": "a,b,c\n1\n1,2,3,4\n", "delimiter": ",", "rows": [["a", "b", "c"], ["1"], ["1", "2", "3", "4"]] },
+  { "name": "a delimiter ends the file", "text": "a,b\nc,", "delimiter": ",", "rows": [["a", "b"], ["c", null]] },
+  { "name": "spaces are kept, and one before a quote makes it text", "text": " a , \"b\"\n", "delimiter": ",", "rows": [[" a ", " \"b\""]] },
+  { "name": "tabs", "text": "a\tb,c\n\"d\te\"\tf\n", "delimiter": "\t", "rows": [["a", "b,c"], ["d\te", "f"]] },
+  { "name": "pipes and text that is not ASCII", "text": "é|日本|😀\n\"ü|ü\"|ß|\n", "delimiter": "|", "rows": [["é", "日本", "😀"], ["ü|ü", "ß", null]] },
+  { "name": "values are as they are written", "text": "007,1.50,12345678901234567890,2026-01-05,1E5,+1\n", "delimiter": ",", "rows": [["007", "1.50", "12345678901234567890", "2026-01-05", "1E5", "+1"]] }
+]

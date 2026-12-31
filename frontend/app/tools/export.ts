@@ -5,6 +5,7 @@ import {
   ExportFormat,
   type ExportQueryRequestSchema,
   type ExportQueryResponse,
+  type GetRowsRequestSchema,
   type ParquetLosses,
 } from "~/gen/dbselect/v1/dbselect_service_pb";
 import { engineText, speaksSql } from "~/lib/engine";
@@ -20,6 +21,8 @@ export interface Statement {
   cursor?: number;
   /** text is the statement alone, where the page knows it, for the dialog to show. */
   text?: string;
+  /** rows are a data file's rows as its grid shows them, in place of sql. */
+  rows?: MessageInitShape<typeof GetRowsRequestSchema> & { name: string };
   /** parameters are the values for its :name parameters; asWritten sends the text as it stands. */
   parameters?: Parameters;
   asWritten?: boolean;
@@ -35,6 +38,11 @@ export function ranStatement(
   const from = utf16Index(sql, statement.offset);
   const to = utf16Index(sql, statement.offset + statement.length);
   return { sql, cursor: statement.offset, text: sql.slice(from, to) };
+}
+
+/** narrowed reports rows that are not all of their file's. */
+export function narrowed({ rows }: Statement): boolean {
+  return (rows?.filters?.length ?? 0) > 0 || (rows?.where ?? "") !== "";
 }
 
 /** shownText is the statement to show: itself where it is known, or SQL that is all of what runs. */
@@ -101,7 +109,7 @@ export function waitsFor({ format, table, path }: Options, picks: boolean): stri
 export function requestOf(
   connectionId: string,
   queryId: string,
-  { sql, cursor, parameters, asWritten = false }: Statement,
+  { sql, cursor, rows, parameters, asWritten = false }: Statement,
   { format, table, path, chosen }: Options,
   writesConfirmed = false,
 ): MessageInitShape<typeof ExportQueryRequestSchema> {
@@ -111,6 +119,7 @@ export function requestOf(
     queryId,
     sql,
     cursor,
+    rows,
     path: file,
     overwrite: chosen !== "" && file === chosen,
     format: format.format,

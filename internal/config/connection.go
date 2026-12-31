@@ -54,6 +54,8 @@ type Connection struct {
 	// File is the path of a database that is a file, in place of a host.
 	File     string `json:"file,omitempty"`
 	ReadOnly bool   `json:"readOnly,omitempty"`
+	// Files are data files, each opened as a table, on the engine "files".
+	Files []DataFile `json:"files,omitempty"`
 	// Pooler reaches the server through a connection pooler in transaction mode, on an engine that takes one.
 	Pooler bool `json:"pooler,omitempty"`
 	SSH    *SSH `json:"ssh,omitempty"`
@@ -121,7 +123,64 @@ func (c Connection) Params(cfg Config) engine.Params {
 		APIKey:            c.APIKey,
 		ClientCertificate: c.ClientCertificate.Params(),
 		AWS:               c.AWS.Params(),
+		Files:             DataFilesProto(c.Files),
 	}
+}
+
+// DataFile is a data file by its path, a leading ~ the home directory.
+type DataFile struct {
+	Path string `json:"path"`
+	// CSV is how a CSV file is read; what it leaves out is detected.
+	CSV *CSVLayout `json:"csv,omitempty"`
+}
+
+type CSVLayout struct {
+	Delimiter *string `json:"delimiter,omitempty"`
+	// Quote is empty for a file that quotes no field.
+	Quote    *string `json:"quote,omitempty"`
+	Header   *bool   `json:"header,omitempty"`
+	Encoding *string `json:"encoding,omitempty"`
+}
+
+// DataFilesProto is the files as a connection opens them.
+func DataFilesProto(files []DataFile) []*dbselectv1.DataFile {
+	var out []*dbselectv1.DataFile
+	for _, f := range files {
+		file := dbselectv1.DataFile_builder{Path: new(f.Path)}
+		if l := f.CSV; l != nil {
+			file.Csv = dbselectv1.CsvLayout_builder{Delimiter: l.Delimiter, Quote: l.Quote, Header: l.Header, Encoding: l.Encoding}.Build()
+		}
+		out = append(out, file.Build())
+	}
+	return out
+}
+
+// DataFilesOf is the files of a request to save them.
+func DataFilesOf(files []*dbselectv1.DataFile) []DataFile {
+	var out []DataFile
+	for _, f := range files {
+		file := DataFile{Path: strings.TrimSpace(f.GetPath())}
+		if l := f.GetCsv(); l != nil {
+			layout := CSVLayout{}
+			if l.HasDelimiter() {
+				layout.Delimiter = new(l.GetDelimiter())
+			}
+			if l.HasQuote() {
+				layout.Quote = new(l.GetQuote())
+			}
+			if l.HasHeader() {
+				layout.Header = new(l.GetHeader())
+			}
+			if l.HasEncoding() {
+				layout.Encoding = new(l.GetEncoding())
+			}
+			if layout != (CSVLayout{}) {
+				file.CSV = &layout
+			}
+		}
+		out = append(out, file)
+	}
+	return out
 }
 
 // KindRule says what a kind is, for a refusal to end with.

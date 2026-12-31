@@ -7,12 +7,14 @@ import {
   exportName,
   formatsOf,
   idle,
+  narrowed,
   ranStatement,
   reduce,
   requestOf,
   shownText,
   waitsFor,
   type Options,
+  type Statement,
   type Run,
 } from "./export";
 import { running, type Step } from "./lifecycle";
@@ -124,6 +126,30 @@ describe("waitsFor", () => {
     };
     for (const [name, tt] of Object.entries(tests)) {
       expect(waitsFor(tt.options, tt.picks), name).toBe(tt.want);
+    }
+  });
+});
+
+describe("narrowed", () => {
+  it("tells some of a file's rows from all of them", () => {
+    const rows = { schema: "main", name: "orders" };
+    const tests: Record<string, { statement: Statement; want: boolean }> = {
+      "a statement": { statement: { sql: "SELECT 1" }, want: false },
+      "every row": {
+        statement: { sql: "", rows: { ...rows, filters: [], where: "" } },
+        want: false,
+      },
+      "a search": {
+        statement: {
+          sql: "",
+          rows: { ...rows, filters: [{ match: { case: "contains", value: "a" } }] },
+        },
+        want: true,
+      },
+      "a condition": { statement: { sql: "", rows: { ...rows, where: "id = 1" } }, want: true },
+    };
+    for (const [name, tt] of Object.entries(tests)) {
+      expect(narrowed(tt.statement), name).toBe(tt.want);
     }
   });
 });

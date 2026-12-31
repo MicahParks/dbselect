@@ -6,6 +6,7 @@ import { faChevronDown } from "@fortawesome/sharp-solid-svg-icons/faChevronDown"
 import { faChevronRight } from "@fortawesome/sharp-solid-svg-icons/faChevronRight";
 import { faCircleCheck } from "@fortawesome/sharp-solid-svg-icons/faCircleCheck";
 import { faFilterSlash } from "@fortawesome/sharp-solid-svg-icons/faFilterSlash";
+import { faFloppyDisk } from "@fortawesome/sharp-solid-svg-icons/faFloppyDisk";
 import { faSliders } from "@fortawesome/sharp-solid-svg-icons/faSliders";
 import { faSquare } from "@fortawesome/sharp-solid-svg-icons/faSquare";
 import { faSquareCheck } from "@fortawesome/sharp-solid-svg-icons/faSquareCheck";
@@ -22,11 +23,13 @@ import { running } from "~/tools/lifecycle";
 import { Going } from "~/tools/run-view";
 import { DataBar } from "./data-bar";
 import { pairId, pairName } from "./data-plan";
-import { compared, differing, sameRows, sections } from "./data-run";
+import { compared, differing, progressOf, sameRows, sections } from "./data-run";
 import { checkedIn, rowsOf, setTables } from "./data-selection";
 import type { DataCompare, DataState } from "./data-store";
 import { FilterField } from "./filter-field";
 import { NotHeld } from "./not-held";
+import { ReportDialog } from "./report-dialog";
+import { countPairs } from "./files";
 import type { Frame } from "./frame";
 import { FailedItem, QuietItem, TableItem } from "./table-item";
 
@@ -107,14 +110,20 @@ export function DataResults({
   store,
   state,
   movesSequences,
+  onReopen,
 }: {
   frame: Frame;
   store: DataCompare;
   state: DataState;
   movesSequences: boolean;
+  /** onReopen opens the compare's files again as they are now, where a side has any, and compares. */
+  onReopen?: () => void;
 }) {
   const { run, selection, needle, sync } = state;
   const [unreadOpen, setUnreadOpen] = useState(false);
+  const [reporting, setReporting] = useState({ open: false, round: 0, place: 0 });
+  const { files } = frame;
+  const filed = files.source || files.target;
   const going = running(run);
   const held = run.phase === "done" && !state.lost;
   const parts = useMemo(() => sections(run, needle), [run, needle]);
@@ -122,7 +131,7 @@ export function DataResults({
   const checked = useMemo(() => checkedIn(selection, run), [selection, run]);
   const total = run.results.reduce((sum, r) => sum + (r ? differing(r) : 0n), 0n);
   const filtered = needle.trim() !== "";
-  const frozen = !held || running(sync) || every.differ.length === 0;
+  const frozen = files.target || !held || running(sync) || every.differ.length === 0;
   const check = (on: boolean, deletes = false) =>
     store.check(setTables(selection, parts.differ, on, deletes));
   const again = () => store.again();
@@ -135,20 +144,7 @@ export function DataResults({
   const shown = parts.failed.length + parts.differ.length + parts.same.length + parts.unread.length;
   const reading = run.reading && run.tables[run.reading.table];
 
-  const items: ToolbarItem[] = [
-    {
-      id: "filter",
-      grow: true,
-      basis: 9,
-      slot: (
-        <FilterField
-          label="Filter the tables"
-          placeholder="Filter by table…"
-          value={needle}
-          onChange={(next) => store.set({ needle: next })}
-        />
-      ),
-    },
+  const boxes: ToolbarItem[] = [
     {
       id: "all",
       label: "Check all",
@@ -165,6 +161,34 @@ export function DataResults({
       disabled: frozen,
       onSelect: () => check(false),
     },
+  ];
+  // A pair whose differences are all listed is reported too: a file is what others are sent.
+  const reports = (files.source && held ? every.differ : []).map((place) => ({
+    id: `report-${place}`,
+    label:
+      every.differ.length === 1
+        ? "Save report…"
+        : `Save report of ${pairName(run.tables[place]!)}…`,
+    icon: faFloppyDisk,
+    disabled: running(sync),
+    save: () => setReporting((last) => ({ open: true, round: last.round + 1, place })),
+  }));
+
+  const items: ToolbarItem[] = [
+    {
+      id: "filter",
+      grow: true,
+      basis: 9,
+      slot: (
+        <FilterField
+          label="Filter the tables"
+          placeholder="Filter by table…"
+          value={needle}
+          onChange={(next) => store.set({ needle: next })}
+        />
+      ),
+    },
+    ...(files.target ? [] : boxes),
     {
       id: "again",
       label: "Compare again",
@@ -175,23 +199,43 @@ export function DataResults({
     },
     {
       id: "tables",
-      label: "Change tables",
+      label: files.target ? "Change setup" : "Change tables",
       icon: faSliders,
       why: "Which tables are compared, and each one's columns, key, and conditions",
       onSelect: change,
     },
-    {
-      id: "deletes",
-      label: "Check deletes too",
-      icon: faTriangleExclamation,
-      place: "more",
-      why: "Every row that can be written, the rows only the target has deleted from it",
-      disabled: frozen,
-      onSelect: () => check(true, true),
-    },
+    ...reports.map(({ save, ...item }) => ({
+      ...item,
+      why: "Write every difference to a CSV file, not only those listed",
+      place: files.target ? undefined : ("more" as const),
+      onSelect: save,
+    })),
+    ...(files.target
+      ? []
+      : [
+          {
+            id: "deletes",
+            label: "Check deletes too",
+            icon: faTriangleExclamation,
+            place: "more" as const,
+            why: "Every row that can be written, the rows only the target has deleted from it",
+            disabled: frozen,
+            onSelect: () => check(true, true),
+          },
+        ]),
   ];
 
   useCommands((): Command[] => [
+    ...reports
+      .filter((r) => !r.disabled)
+      .map(({ id, label, icon, save }) => ({
+        id: `data:${id}`,
+        group: "This compare",
+        label,
+        icon,
+        keywords: "export csv file differences write",
+        run: save,
+      })),
     ...(going
       ? [
           {
@@ -261,6 +305,7 @@ export function DataResults({
           items={items}
           end={
             held &&
+            !files.target &&
             total > 0n && (
               <span role="status">
                 {formatCount(rowsOf(checked))} of {formatCount(total)} checked
@@ -271,18 +316,20 @@ export function DataResults({
       )}
       {going && (
         <div className="data-progress">
-          <Going
-            label="Comparing the rows"
-            value={run.tables.length === 0 ? undefined : (100 * compared(run)) / run.tables.length}
-          >
+          <Going label="Comparing the rows" value={progressOf(run)}>
             {run.phase === "cancelling"
               ? "Stopping…"
               : run.tables.length === 0
                 ? "Reading the tables…"
-                : `${formatCount(compared(run))} of ${countOf(run.tables.length, "table")} compared.`}
+                : `${formatCount(compared(run))} of ${countPairs(run.tables.length, files)} compared.`}
             {reading &&
               run.phase === "running" &&
-              ` ${pairName(reading)}: ${formatCount(run.reading?.sourceRows ?? 0n)} of the source's rows and ${formatCount(run.reading?.targetRows ?? 0n)} of the target's read.`}
+              (files.target
+                ? ` ${pairName(reading)}: ${Math.floor(100 * (run.reading?.done ?? 0))}% done.`
+                : files.source && run.reading?.sourceRows === 0n
+                  ? ` ${pairName(reading)}: the file is being put in the key's order.`
+                  : ` ${pairName(reading)}: ${formatCount(run.reading?.sourceRows ?? 0n)} of the source's rows and ${formatCount(run.reading?.targetRows ?? 0n)} of the target's read.`)}
+            {filed && " Nothing is listed until both sides are read to their end."}
           </Going>
           <wa-button
             size="s"
@@ -334,16 +381,25 @@ export function DataResults({
                   Compare again
                 </wa-button>
                 <wa-button appearance="outlined" onClick={change}>
-                  Change tables
+                  {files.target ? "Change setup" : "Change tables"}
                 </wa-button>
               </>
             }
           >
-            {run.tables.length === 1
-              ? `${pairName(run.tables[0]!)} holds`
-              : `Each of the ${formatCount(run.tables.length)} tables compared holds`}{" "}
-            the same rows in {frame.sourceName} and {frame.targetName}:{" "}
-            {countOf(Number(sameRows(run, every.same)), "row")}, in the columns compared.
+            {filed ? (
+              <>
+                {countOf(Number(sameRows(run, every.same)), "row")}, the same on both sides in the
+                columns compared.
+              </>
+            ) : (
+              <>
+                {run.tables.length === 1
+                  ? `${pairName(run.tables[0]!)} holds`
+                  : `Each of the ${formatCount(run.tables.length)} tables compared holds`}{" "}
+                the same rows in {frame.sourceName} and {frame.targetName}:{" "}
+                {countOf(Number(sameRows(run, every.same)), "row")}, in the columns compared.
+              </>
+            )}
           </EmptyState>
         ) : (
           shown === 0 &&
@@ -357,7 +413,7 @@ export function DataResults({
                 </wa-button>
               }
             >
-              None of the {countOf(run.tables.length, "table")} names “{needle.trim()}”.
+              None of the {countPairs(run.tables.length, files)} names “{needle.trim()}”.
             </EmptyState>
           )
         )}
@@ -369,7 +425,7 @@ export function DataResults({
             label="Tables that failed"
           >
             {parts.failed.map((place) => (
-              <FailedItem key={place} state={state} place={place} onFix={fix} />
+              <FailedItem key={place} state={state} place={place} onFix={fix} onReopen={onReopen} />
             ))}
           </Part>
         )}
@@ -381,7 +437,14 @@ export function DataResults({
             label="Tables that differ"
           >
             {parts.differ.map((place) => (
-              <TableItem key={place} store={store} state={state} place={place} held={held} />
+              <TableItem
+                key={place}
+                store={store}
+                state={state}
+                place={place}
+                held={held}
+                files={files}
+              />
             ))}
           </Part>
         )}
@@ -389,7 +452,7 @@ export function DataResults({
           <Fold
             open={unreadOpen}
             onToggle={() => setUnreadOpen(!unreadOpen)}
-            summary={`${countOf(parts.unread.length, "table")} ${going ? "still to compare" : "not compared"}`}
+            summary={`${countPairs(parts.unread.length, files)} ${going ? "still to compare" : "not compared"}`}
             label="Tables not compared yet"
           >
             {parts.unread.map((place) => (
@@ -401,7 +464,7 @@ export function DataResults({
           <Fold
             open={state.sameOpen}
             onToggle={() => store.set({ sameOpen: !state.sameOpen })}
-            summary={`${countOf(parts.same.length, "table")} the same: ${countOf(Number(sameRows(run, parts.same)), "row")}`}
+            summary={`${countPairs(parts.same.length, files)} the same: ${countOf(Number(sameRows(run, parts.same)), "row")}`}
             label="Tables that are the same"
           >
             {parts.same.map((place) => (
@@ -410,9 +473,16 @@ export function DataResults({
           </Fold>
         )}
       </div>
-      {held && every.differ.length > 0 && (
+      {held && !files.target && every.differ.length > 0 && (
         <DataBar frame={frame} store={store} state={state} movesSequences={movesSequences} />
       )}
+      <ReportDialog
+        {...reporting}
+        store={store}
+        state={state}
+        files={files}
+        onClose={() => setReporting((last) => ({ ...last, open: false }))}
+      />
       {state.lost && (
         <section className="compare-bar" aria-label="Checked rows">
           <div className="compare-bar-body">

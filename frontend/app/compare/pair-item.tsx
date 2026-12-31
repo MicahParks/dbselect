@@ -7,10 +7,11 @@ import { faChevronRight } from "@fortawesome/sharp-solid-svg-icons/faChevronRigh
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useId } from "react";
 
-import type { DataTable, RoundedColumn } from "~/gen/dbselect/v1/data_compare_pb";
+import type { DataTable, DataTableResult } from "~/gen/dbselect/v1/data_compare_pb";
 import { countOf, formatCount, listOf } from "~/lib/text";
 import { factsOf, isIncluded, narrowOf, notCompared, pairName, type Pair } from "./data-plan";
 import type { DataCompare, DataState } from "./data-store";
+import type { FileSides } from "./files";
 import { PairFold } from "./pair-fold";
 
 /** rowsText is the planners' estimate of each side's rows, where they gave one. */
@@ -28,28 +29,24 @@ function rowsText(table: DataTable): string {
  * TableNotes say what a sync of a table's rows will meet: what cannot be written to it, its triggers, and once
  * it is compared the columns that keep less than the source's values have.
  */
-export function TableNotes({
-  table,
-  rounded = [],
-}: {
-  table: DataTable;
-  rounded?: readonly RoundedColumn[];
-}) {
+export function TableNotes({ table, result }: { table: DataTable; result?: DataTableResult }) {
   const triggers = table.targetTriggers;
+  const rounded = result?.rounded ?? [];
+  const noSync = table.noSyncReason || (result?.noSyncReason ?? "");
   if (
     triggers.length === 0 &&
     rounded.length === 0 &&
-    table.noSyncReason === "" &&
+    noSync === "" &&
     table.noInsertReason === ""
   ) {
     return null;
   }
   return (
     <ul className="data-notes">
-      {table.noSyncReason !== "" && (
+      {noSync !== "" && (
         <li>
           <span className="chip chip-danger">no sync</span>
-          <span>Its rows are compared and none is written: {table.noSyncReason}.</span>
+          <span>Its rows are compared and none is written: {noSync}.</span>
         </li>
       )}
       {table.noInsertReason !== "" && (
@@ -95,6 +92,7 @@ export function PairItem({
   state,
   tables,
   structureHref,
+  files,
 }: {
   pair: Pair;
   store: DataCompare;
@@ -103,6 +101,7 @@ export function PairItem({
   tables: readonly DataTable[];
   /** structureHref is the compare's structure view, where its two engines are one. */
   structureHref: string | undefined;
+  files: FileSides;
 }) {
   const fold = useId();
   const { table, id, why } = pair;
@@ -158,13 +157,19 @@ export function PairItem({
           <span slot="start">
             <FontAwesomeIcon icon={open ? faChevronDown : faChevronRight} />
           </span>
-          {table.needsKey ? "Pick the key" : paired ? "Narrow" : "Pair a table"}
+          {table.needsKey
+            ? "Pick the key"
+            : paired
+              ? files.target
+                ? "How it is compared"
+                : "Narrow"
+              : "Pair a table"}
           <span className="wa-visually-hidden">
             {table.needsKey ? " of " : paired ? " " : " with "}
             {name}
           </span>
         </wa-button>
-        <TableNotes table={table} />
+        {!files.target && <TableNotes table={table} />}
       </div>
       {open && (
         <PairFold
@@ -175,6 +180,7 @@ export function PairItem({
           state={state}
           tables={tables}
           structureHref={structureHref}
+          files={files}
         />
       )}
     </li>

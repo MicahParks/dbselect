@@ -1,6 +1,7 @@
 import "@awesome.me/webawesome-pro/dist/components/button/button.js";
 import "@awesome.me/webawesome-pro/dist/components/input/input.js";
 import { faArrowRight } from "@fortawesome/sharp-solid-svg-icons/faArrowRight";
+import { faFileCsv } from "@fortawesome/sharp-solid-svg-icons/faFileCsv";
 import { faFileImport } from "@fortawesome/sharp-solid-svg-icons/faFileImport";
 import { faMagnifyingGlass } from "@fortawesome/sharp-solid-svg-icons/faMagnifyingGlass";
 import { faPlus } from "@fortawesome/sharp-solid-svg-icons/faPlus";
@@ -17,6 +18,7 @@ import { Screen } from "~/components/screen";
 import { notify } from "~/components/toast";
 import { PasswordDialog } from "~/connect/password-dialog";
 import { FILTER_FROM, SavedCard, type SavedAction, describe } from "~/connect/saved-card";
+import { openFiles } from "~/files/open";
 import { Capability, ExternalTool, type SavedConnection } from "~/gen/dbselect/v1/connection_pb";
 import { client, configClient } from "~/lib/api";
 import { chartsQuery } from "~/lib/charts";
@@ -153,6 +155,12 @@ export default function Connect({ loaderData }: Route.ComponentProps) {
               <FontAwesomeIcon icon={faFileImport} />
             </span>
             Import connections
+          </wa-button>
+          <wa-button appearance="outlined" onClick={openFiles}>
+            <span slot="start">
+              <FontAwesomeIcon icon={faFileCsv} />
+            </span>
+            Open CSV files
           </wa-button>
           <wa-button
             variant="brand"

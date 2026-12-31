@@ -1,20 +1,21 @@
 import { Code, ConnectError } from "@connectrpc/connect";
 import { redirect } from "react-router";
 
-import { PasswordStore } from "~/gen/dbselect/v1/connection_pb";
+import { Engine, PasswordStore } from "~/gen/dbselect/v1/connection_pb";
 import { configClient } from "~/lib/api";
 import { fetchEngines, fetchSavedConnections, fetchSession } from "~/lib/session";
 import { fetchSettings } from "~/lib/settings";
-import { copyName, newDraft, type Draft } from "./draft";
-import { draftOf } from "./entry";
+import { copyName, newDraft, withEngine, type Draft } from "./draft";
+import { draftOf, withFiles } from "./entry";
 
 /**
  * loadForm is the loader of the connection form's two routes. With a name it fills the form from that saved
  * connection: to edit it, or as a copy under a new name. A name that is no longer saved goes back to the list.
  * A new connection, a copy among them, keeps its password in the keyring on a machine that has one; a copy of a
- * connection whose password a command prints keeps the command.
+ * connection whose password a command prints keeps the command. With `open`, an open connection to data files, it is
+ * filled from those.
  */
-export async function loadForm(from: string | null, copy: boolean) {
+export async function loadForm(from: string | null, copy: boolean, open: string | null = null) {
   const session = await fetchSession();
   const [{ connections }, { engines }, settings] = await Promise.all([
     fetchSavedConnections(),
@@ -24,6 +25,11 @@ export async function loadForm(from: string | null, copy: boolean) {
   const keyring = { available: settings.keyringAvailable, error: settings.keyringError };
   let draft: Draft = newDraft(engines, keyring.available);
   let secretError = "";
+  // The data files open now, to be saved as a connection.
+  const files = session.connections.find((c) => c.id === open)?.files?.files;
+  if (files) {
+    draft = withFiles(withEngine(draft, Engine.FILES, engines), files);
+  }
   if (from !== null) {
     try {
       const response = await configClient.getSavedConnection({ name: from });

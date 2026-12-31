@@ -1,3 +1,5 @@
+import { spawn } from "node:child_process";
+import { once } from "node:events";
 import {
   copyFileSync,
   existsSync,
@@ -11,6 +13,7 @@ import { createServer } from "node:http";
 import { createRequire } from "node:module";
 import type { AddressInfo } from "node:net";
 import { dirname, join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 
 import {
   _electron as electron,
@@ -18,6 +21,7 @@ import {
   expect,
   type Page,
   test,
+  type TestInfo,
 } from "@playwright/test";
 
 import {
@@ -65,20 +69,24 @@ let configHome: string;
 const display = process.platform === "linux" ? ["--ozone-platform=x11"] : [];
 
 // launch starts the shell on the config file at config, its binary's and its own.
-async function launch(config: string): Promise<void> {
-  // Without WAYLAND_DISPLAY a toolkit beneath Electron does not find the compositor either.
-  const { WAYLAND_DISPLAY: _, ...inherited } = process.env;
-  const env = { ...inherited, DBSELECT_CONFIG: config, XDG_CONFIG_HOME: configHome };
+async function launch(config: string, ...files: string[]): Promise<void> {
   shell = await electron.launch({
     executablePath: electronPath,
-    args: [...display, desktopDir],
-    env,
+    args: [...display, desktopDir, ...files],
+    env: shellEnv(config),
   });
   // Electron shows an error nothing caught in a box that freezes the window, and no other check would see it.
   await shell.evaluate(() => {
     const thrown = ((globalThis as Record<string, unknown>).thrown = [] as string[]);
     process.on("uncaughtException", (error) => thrown.push(String(error.stack)));
   });
+}
+
+/** shellEnv is what the shell is started with: its config file, and a profile of its own. */
+function shellEnv(config: string) {
+  // Without WAYLAND_DISPLAY a toolkit beneath Electron does not find the compositor either.
+  const { WAYLAND_DISPLAY: _, ...inherited } = process.env;
+  return { ...inherited, DBSELECT_CONFIG: config, XDG_CONFIG_HOME: configHome };
 }
 
 test.beforeEach(async ({}, testInfo) => {
@@ -321,6 +329,104 @@ test("the OS file dialog opens a SQLite file", async () => {
   await connectOnce(window);
   await openTable(window, "main", "e2e_customers");
   await expect(window.getByText("customer_001")).toBeVisible();
+});
+
+/** csvFiles writes two CSV files under the test's own folder. */
+function csvFiles(testInfo: TestInfo): [string, string] {
+  const folder = testInfo.outputPath("files");
+  mkdirSync(folder, { recursive: true });
+  const paths: [string, string] = [join(folder, "my orders.csv"), join(folder, "customers.csv")];
+  writeFileSync(paths[0], "id,customer\n1,Ann\n2,Bob\n");
+  writeFileSync(paths[1], "name,city\nAnn,Paris\n");
+  return paths;
+}
+
+const fileTable = (window: Page, name: string) =>
+  window.getByRole("treeitem", { name, exact: true });
+
+const pageRange = (window: Page) => window.locator(".pager-range");
+
+test("the OS file dialog opens several CSV files together", async ({}, testInfo) => {
+  const window = await connectScreen();
+  const files = csvFiles(testInfo);
+  await shell.evaluate(({ dialog }, files) => {
+    dialog.showOpenDialog = ((_window: unknown, options: object) => {
+      Object.assign(globalThis, { options });
+      return Promise.resolve({ canceled: false, filePaths: files });
+    }) as unknown as typeof dialog.showOpenDialog;
+  }, files);
+  await window.getByRole("button", { name: "Open CSV files" }).click();
+  await expect(pageRange(window)).toHaveText("1–2 of 2");
+  await expect(fileTable(window, "my orders")).toBeVisible();
+  await expect(fileTable(window, "customers")).toBeVisible();
+  expect(
+    await shell.evaluate(() => (globalThis as unknown as { options: unknown }).options),
+  ).toMatchObject({
+    title: "Open CSV files",
+    properties: ["openFile", "multiSelections"],
+    filters: [
+      { name: "CSV and text files", extensions: ["csv", "tsv", "tab", "psv", "txt"] },
+      { name: "All files", extensions: ["*"] },
+    ],
+  });
+});
+
+test("a file dropped on the window opens, and one dropped on open files joins them", async ({}, testInfo) => {
+  const window = await connectScreen();
+  const [first, second] = csvFiles(testInfo);
+  const devtools = await window.context().newCDPSession(window);
+  const drag = (type: "dragEnter" | "dragOver" | "drop", file: string) =>
+    devtools.send("Input.dispatchDragEvent", {
+      type,
+      x: 400,
+      y: 300,
+      data: { items: [], files: [file], dragOperationsMask: 1 },
+    });
+  // A drag held over the window says so again and again, and the veil goes once it stops.
+  const drop = async (file: string, veil: string) => {
+    await drag("dragEnter", file);
+    let held = true;
+    const holding = (async () => {
+      while (held) {
+        await drag("dragOver", file);
+        await new Promise((resume) => setTimeout(resume, 50));
+      }
+    })();
+    await expect(window.getByText(veil, { exact: true })).toBeVisible();
+    held = false;
+    await holding;
+    await drag("drop", file);
+  };
+  await drop(first, "Drop to open");
+  await expect(pageRange(window)).toHaveText("1–2 of 2");
+  await expect(window.locator(".drop-veil")).toHaveCount(0);
+
+  await drop(second, "Drop to add to these files");
+  await expect(pageRange(window)).toHaveText("1–1 of 1");
+  await expect(fileTable(window, "my orders")).toBeVisible();
+});
+
+test("the files the shell is started with open, and a second start's join the first's window", async ({}, testInfo) => {
+  await shell.close();
+  const [first, second] = csvFiles(testInfo);
+  await launch(desktopConfigPath, first);
+  const window = await shell.firstWindow();
+  await expect(pageRange(window)).toHaveText("1–2 of 2");
+
+  // Playwright starts Electron without its sandbox on Linux, which a development install of it cannot have.
+  const unboxed = process.platform === "linux" ? ["--no-sandbox"] : [];
+  // The system's Open with names a file by its URL on some desktops.
+  const urls = ["file://elsewhere/gone.csv", pathToFileURL(second).href];
+  const again = spawn(electronPath, [...unboxed, ...display, desktopDir, ...urls], {
+    env: shellEnv(desktopConfigPath),
+    stdio: ["ignore", "ignore", "pipe"],
+  });
+  let said = "";
+  again.stderr.on("data", (text) => (said += text));
+  // It ends once it has handed its file over.
+  expect(await once(again, "exit"), said).toEqual([0, null]);
+  await expect(pageRange(window)).toHaveText("1–1 of 1");
+  await expect(fileTable(window, "my orders")).toBeVisible();
 });
 
 test("Browse… beside a client certificate and beside its key fills each from the OS file dialog", async () => {

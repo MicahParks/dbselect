@@ -21,6 +21,7 @@ import { WithValues } from "~/workspace/ran-with";
 import {
   exportName,
   formatsOf,
+  narrowed,
   requestOf,
   shownText,
   waitsFor,
@@ -68,11 +69,12 @@ function Form({ statement, exporting }: { statement: Statement; exporting: Expor
   const { connection, traits } = useWorkspace();
   const unit = useUnit();
   const { run } = exporting;
+  const { rows } = statement;
   const text = shownText(statement);
   const formats = useMemo(() => formatsOf(connection.engine), [connection.engine]);
   const [options, setOptions] = useState<Options>(() => ({
     format: formats[0]!,
-    table: sourceTable(text ?? "", traits?.editorDialect ?? "") ?? "table",
+    table: rows?.name ?? sourceTable(text ?? "", traits?.editorDialect ?? "") ?? "table",
     path: "",
     chosen: "",
   }));
@@ -80,7 +82,7 @@ function Form({ statement, exporting }: { statement: Statement; exporting: Expor
   const set = (change: Partial<Options>) => setOptions((now) => ({ ...now, ...change }));
 
   const pick = desktop()?.pickSaveFile;
-  const named = exportName(connection.database, format.extension);
+  const named = exportName(rows?.name ?? connection.database, format.extension);
   const askWrite = useAskWrite();
   const start = (writesConfirmed = false) => {
     if (!writesConfirmed) {
@@ -126,11 +128,22 @@ function Form({ statement, exporting }: { statement: Statement; exporting: Expor
             <span slot="icon">
               <FontAwesomeIcon icon={faCircleInfo} />
             </span>
-            dbSelect runs {text === undefined ? `the ${unit} at the cursor` : `this ${unit}`} again,
-            on a connection of its own, and writes every row to the file as it arrives. That run
-            sees nothing this tab has not committed, nor its temporary tables or session settings.
+            {rows ? (
+              <>
+                dbSelect writes every row of <strong>{rows.name}</strong>
+                {narrowed(statement) ? " that the search and the filters keep" : ""}, in the order
+                shown, with each value as the file has it.
+              </>
+            ) : (
+              <>
+                dbSelect runs {text === undefined ? `the ${unit} at the cursor` : `this ${unit}`}{" "}
+                again, on a connection of its own, and writes every row to the file as it arrives.
+                That run sees nothing this tab has not committed, nor its temporary tables or
+                session settings.
+              </>
+            )}
           </wa-callout>
-          {text !== undefined && (
+          {text !== undefined && !rows && (
             <SqlText text={text.trim()} label="What runs again" className="export-statement" />
           )}
           {statement.names && statement.names.length > 0 && statement.parameters && (
@@ -177,7 +190,9 @@ function Form({ statement, exporting }: { statement: Statement; exporting: Expor
                 ? "Stopping the export…"
                 : written
                   ? `${countOf(Number(run.rows), "row")}${run.bytes > 0n ? `, ${formatBytes(run.bytes)}` : ""} written.`
-                  : "Waiting for the database's first rows…"}
+                  : rows
+                    ? "Reading the file…"
+                    : "Waiting for the database's first rows…"}
             </Going>
           )}
           <Outcome

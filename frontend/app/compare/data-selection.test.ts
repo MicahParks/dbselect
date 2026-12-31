@@ -1,7 +1,7 @@
 import { create } from "@bufbuild/protobuf";
 import { describe, expect, it } from "vitest";
 
-import { DataDifferenceKind } from "~/gen/dbselect/v1/data_compare_pb";
+import { DataDifferenceKind, DataTableResultSchema } from "~/gen/dbselect/v1/data_compare_pb";
 import { CompareDataResponseSchema } from "~/gen/dbselect/v1/dbselect_service_pb";
 import { begun, reduceRun, type Run } from "./data-run";
 import {
@@ -71,6 +71,11 @@ describe("what starts checked", () => {
     expect(unsyncable(run.tables[3], "insert")).toMatch(/GENERATED ALWAYS/);
     expect(unsyncable(run.tables[3], "update")).toBe("");
     expect(unsyncable(run.tables[4], "delete")).toMatch(/no transaction/);
+    const repeats = create(DataTableResultSchema, { updates: 1n, noSyncReason: "a key repeats" });
+    expect(unsyncable(run.tables[0], "update", repeats)).toBe("a key repeats");
+    const refused = { ...run, results: [repeats] };
+    expect(checkedIn({}, refused).tables).toEqual([]);
+    expect(tableTicked({}, refused, 0)).toBe("off");
   });
 });
 
@@ -145,6 +150,7 @@ describe("kinds", () => {
     expect(countOfKind(run.results[0], "delete")).toBe(1);
     expect(countOfKind(undefined, "update")).toBe(0);
     expect(kindOf("delete")).toBe(DataDifferenceKind.DELETE);
+    expect(kindOf("repeated")).toBe(DataDifferenceKind.REPEATED);
     expect(kindNamed(DataDifferenceKind.INSERT)).toBe("insert");
     expect(kindNamed(DataDifferenceKind.UNSPECIFIED)).toBe("update");
   });

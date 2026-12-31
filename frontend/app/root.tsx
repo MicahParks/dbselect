@@ -15,6 +15,7 @@ import "./styles/grid.css";
 import "./styles/editor.css";
 import "./styles/query.css";
 import "./styles/table.css";
+import "./styles/files.css";
 import "./styles/structure.css";
 import "./styles/impact.css";
 import "./styles/charts.css";
@@ -52,6 +53,7 @@ import { ShortcutsDialog } from "./components/shortcuts";
 import { SupportDialog } from "./components/support-dialog";
 import { Toaster } from "./components/toast";
 import { UpdateDialog } from "./components/update";
+import { FileOpener } from "./files/open";
 import { queryClient } from "./lib/api";
 import { holdFoldMotion } from "./lib/folds";
 import { schemeScript } from "./lib/scheme";
@@ -92,6 +94,7 @@ export default function App() {
       <Outlet />
       <AppCommands />
       <Palette />
+      <FileOpener />
       <ShortcutsDialog />
       <Toaster />
       <LicenseDialog />

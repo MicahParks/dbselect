@@ -13,6 +13,16 @@ interface ColumnPair {
   target: string;
 }
 
+/** Rule is how a column of two files is compared: its numbers are kept as they are typed. */
+export interface Rule {
+  numbers: string;
+  seconds: string;
+  ignoreCase: boolean;
+  trimSpace: boolean;
+}
+
+export const NO_RULE: Rule = { numbers: "", seconds: "", ignoreCase: false, trimSpace: false };
+
 /**
  * Narrow is how the customer narrowed one pair of tables: the columns left out, the key's columns, a condition
  * for each side's rows, and the columns and the table paired by hand.
@@ -28,29 +38,35 @@ export interface Narrow {
   columns: readonly ColumnPair[];
   sourceWhere: string;
   targetWhere: string;
+  /** wholeRows compares two files with no key, and rules are how their columns are, by the target's names. */
+  wholeRows: boolean;
+  rules: Readonly<Record<string, Rule>>;
 }
+
+const unnarrowed = {
+  byHand: false,
+  leftOut: [],
+  key: [],
+  columns: [],
+  sourceWhere: "",
+  targetWhere: "",
+  wholeRows: false,
+  rules: {},
+} as const;
 
 /** Narrowing is every narrowed pair, by its table of the target. */
 export type Narrowing = Readonly<Record<string, Narrow>>;
 
 /** narrowOf is a pair's narrowing, or none of it. */
 export function narrowOf(narrowing: Narrowing, table: DataTable): Narrow {
-  return (
-    narrowing[table.target] ?? {
-      source: table.source,
-      byHand: false,
-      leftOut: [],
-      key: [],
-      columns: [],
-      sourceWhere: "",
-      targetWhere: "",
-    }
-  );
+  return narrowing[table.target] ?? { source: table.source, ...unnarrowed };
 }
 
 /** pairs reports a narrowing that changes how the tables or their columns pair, which a listing must be told. */
 function pairs(n: Narrow): boolean {
-  return n.byHand || n.leftOut.length > 0 || n.key.length > 0 || n.columns.length > 0;
+  return (
+    n.byHand || n.wholeRows || n.leftOut.length > 0 || n.key.length > 0 || n.columns.length > 0
+  );
 }
 
 /** narrowed is the narrowing with a pair's changed. A pair narrowed by nothing is not kept. */
@@ -61,7 +77,10 @@ export function narrowed(
 ): Narrowing {
   const next = { ...narrowOf(narrowing, table), ...change };
   const { [table.target]: _, ...rest } = narrowing;
-  return pairs(next) || next.sourceWhere !== "" || next.targetWhere !== ""
+  return pairs(next) ||
+    next.sourceWhere !== "" ||
+    next.targetWhere !== "" ||
+    Object.keys(next.rules).length > 0
     ? { ...rest, [table.target]: next }
     : rest;
 }
@@ -75,18 +94,7 @@ export function paired(narrowing: Narrowing, target: string, source: string): Na
   const rest = Object.fromEntries(
     Object.entries(narrowing).filter(([name, n]) => name !== target && n.source !== source),
   );
-  return {
-    ...rest,
-    [target]: {
-      source,
-      byHand: true,
-      leftOut: [],
-      key: [],
-      columns: [],
-      sourceWhere: "",
-      targetWhere: "",
-    },
-  };
+  return { ...rest, [target]: { ...unnarrowed, source, byHand: true } };
 }
 
 /** unpaired is the narrowing without a pair's: its table is paired by name again. */
@@ -107,8 +115,32 @@ export function listSpecs(narrowing: Narrowing): Spec[] {
       target,
       columns: [...n.columns],
       leftOut: [...n.leftOut],
-      key: [...n.key],
+      key: n.wholeRows ? [] : [...n.key],
+      wholeRows: n.wholeRows,
     }));
+}
+
+/** within is a distance as it was typed, or nothing where it is none. */
+function within(text: string): number | undefined {
+  const n = Number(text);
+  return text.trim() === "" || !Number.isFinite(n) || n < 0 ? undefined : n;
+}
+
+/** rulesOf are the rules a compare is asked with. A column that names a row, or is of one, has no distance. */
+export function rulesOf(table: DataTable, n: Narrow): NonNullable<Spec["rules"]> {
+  const compared = new Set(comparedColumns(table).map((c) => c.target));
+  return Object.entries(n.rules)
+    .filter(([target]) => compared.has(target))
+    .map(([target, rule]) => {
+      const near = !n.wholeRows && !table.key.includes(target);
+      return {
+        target,
+        numbersWithin: near ? within(rule.numbers) : undefined,
+        secondsWithin: near ? within(rule.seconds) : undefined,
+        ignoreCase: rule.ignoreCase,
+        trimSpace: rule.trimSpace,
+      };
+    });
 }
 
 /** Pair is a listed pair of tables as the screen draws it. */
@@ -194,7 +226,9 @@ export function compareSpecs(
         target: table.target,
         columns: [...n.columns],
         leftOut: [...n.leftOut],
-        key: [...n.key],
+        key: n.wholeRows ? [] : [...n.key],
+        wholeRows: n.wholeRows,
+        rules: rulesOf(table, n),
         sourceWhere: n.sourceWhere.trim(),
         targetWhere: n.targetWhere.trim(),
       };
@@ -221,8 +255,11 @@ export function notCompared(table: DataTable): DataColumn[] {
 export function factsOf(n: Narrow): string[] {
   return [
     n.leftOut.length > 0 ? `${countOf(n.leftOut.length, "column")} left out` : "",
-    n.key.length > 0 ? `key ${n.key.join(", ")}` : "",
+    n.wholeRows ? "whole rows" : n.key.length > 0 ? `key ${n.key.join(", ")}` : "",
     n.columns.length > 0 ? `${countOf(n.columns.length, "column")} paired by hand` : "",
+    Object.keys(n.rules).length > 0
+      ? `${countOf(Object.keys(n.rules).length, "column")} by a rule`
+      : "",
     n.sourceWhere.trim() !== "" ? "source WHERE" : "",
     n.targetWhere.trim() !== "" ? "target WHERE" : "",
   ].filter((fact) => fact !== "");

@@ -13,11 +13,12 @@ import {
   shell,
 } from "electron";
 import { execFile, spawn } from "node:child_process";
-import { mkdirSync, renameSync, writeFileSync } from "node:fs";
+import { mkdirSync, renameSync, statSync, writeFileSync } from "node:fs";
 import http2 from "node:http2";
 import path from "node:path";
 import { createInterface } from "node:readline";
 import { Duplex, Readable } from "node:stream";
+import { fileURLToPath } from "node:url";
 
 const BINARY_NAME = process.platform === "win32" ? "dbselect.exe" : "dbselect";
 const BINARY = app.isPackaged
@@ -310,6 +311,10 @@ const fileKinds = {
       extensions: ["dump", "sql", "bacpac", "archive", "fbk", "dmp", "gz"],
     },
   },
+  data: {
+    title: "Open CSV files",
+    filter: { name: "CSV and text files", extensions: ["csv", "tsv", "tab", "psv", "txt"] },
+  },
   dbml: {
     title: "Choose the DBML file",
     filter: { name: "DBML files", extensions: ["dbml"] },
@@ -348,7 +353,44 @@ function kindOf(kinds, kind) {
   return Object.hasOwn(kinds, kind) ? kinds[kind] : undefined;
 }
 
+// Files the system asked the app to open, kept until the page says that it takes them.
+let asked = [];
+let takesFiles = false;
+
+function openFiles(paths) {
+  if (paths.length === 0) return;
+  if (takesFiles && mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send("open-files", paths);
+  } else {
+    asked.push(...paths);
+  }
+}
+
+// The files a command line names, as the system's Open with starts the app.
+function filesOf(argv, cwd) {
+  return argv
+    .slice(1)
+    .filter((arg) => arg !== "" && !arg.startsWith("-"))
+    .map((arg) => fileOf(arg, cwd))
+    .filter((file) => file !== null);
+}
+
+// A URL that names another host, or a folder that can't be read, is no file to open and no reason to stop.
+function fileOf(arg, cwd) {
+  try {
+    const file = arg.startsWith("file://") ? fileURLToPath(arg) : path.resolve(cwd, arg);
+    return statSync(file).isFile() ? file : null;
+  } catch {
+    return null;
+  }
+}
+
 function answerFileDialog() {
+  ipcMain.on("takes-files", (event) => {
+    if (!event.senderFrame || !ours(event.senderFrame.url)) return;
+    takesFiles = true;
+    openFiles(asked.splice(0));
+  });
   answer("pick-file", async (window, kind) => {
     const asked = kindOf(fileKinds, kind);
     if (!asked) return null;
@@ -358,6 +400,15 @@ function answerFileDialog() {
       filters: [asked.filter, { name: "All files", extensions: ["*"] }],
     });
     return canceled ? null : (filePaths[0] ?? null);
+  });
+  answer("pick-data-files", async (window) => {
+    const { title, filter } = fileKinds.data;
+    const { canceled, filePaths } = await dialog.showOpenDialog(window, {
+      title,
+      properties: ["openFile", "multiSelections"],
+      filters: [filter, { name: "All files", extensions: ["*"] }],
+    });
+    return canceled ? [] : filePaths;
   });
   // A file to write: the OS's dialog names it and asks before it replaces one. The page gives the name to start
   // from, of which only its last part is taken, and the extension of the files to show.
@@ -472,6 +523,9 @@ function openWindow() {
     },
   });
   window.once("ready-to-show", () => window.show());
+  window.webContents.on("did-start-navigation", (details) => {
+    if (details.isMainFrame && !details.isSameDocument) takesFiles = false;
+  });
   // A restart's reload is over: the next unload asks again.
   window.webContents.on("did-finish-load", () => {
     restarting = false;
@@ -529,10 +583,17 @@ if (process.env.FLATPAK_ID) app.setDesktopName(`${process.env.FLATPAK_ID}.deskto
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
-  app.on("second-instance", () => {
+  app.on("second-instance", (_event, argv, cwd) => {
+    openFiles(filesOf(argv, cwd));
     if (mainWindow?.isMinimized()) mainWindow.restore();
     mainWindow?.focus();
   });
+  // macOS names each file by an event, which can come before the app is ready.
+  app.on("open-file", (event, file) => {
+    event.preventDefault();
+    openFiles([file]);
+  });
+  asked.push(...filesOf(process.argv, process.cwd()));
   app.on("window-all-closed", () => app.quit());
   app.on("before-quit", () => {
     quitting = true;

@@ -1,0 +1,264 @@
+/*
+ * Data files: the veil a file is dropped on, how a file is read, what is wrong with it, and the way to a row of it.
+ */
+
+.drop-veil {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  padding: var(--wa-space-l);
+  background-color: color-mix(in oklab, var(--wa-color-surface-default) 88%, transparent);
+  pointer-events: none;
+}
+
+.drop-veil-frame {
+  display: flex;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--wa-space-s);
+  border: var(--wa-border-width-l) dashed var(--wa-color-surface-border);
+  text-align: center;
+}
+
+.drop-veil-frame svg {
+  font-size: var(--wa-font-size-3xl);
+}
+
+.drop-veil-frame strong {
+  font-size: var(--wa-font-size-xl);
+}
+
+.drop-veil-frame p {
+  margin: 0;
+}
+
+.unopened {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-s);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.unopened li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--wa-space-s);
+  overflow-wrap: anywhere;
+}
+
+.file-statistics {
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  gap: var(--wa-space-m);
+}
+
+.file-statistics > :is(wa-data-grid, wa-callout) {
+  width: 100%;
+}
+
+/* How a table's file is read takes the head's room, and a narrow pane folds its parts into one chip. */
+.file-facts {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--wa-space-xs);
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--wa-font-size-s);
+  white-space: nowrap;
+}
+
+.file-facts > * {
+  flex: none;
+}
+
+.file-facts > .file-facts-short {
+  display: none;
+  min-width: 0;
+  flex: 0 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.file-notice {
+  flex: none;
+  border-radius: 0;
+}
+
+.file-notice-body {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wa-space-xs) var(--wa-space-m);
+}
+
+.file-notice-body p {
+  flex: 1 1 20rem;
+  margin: 0;
+}
+
+/* The box is disabled over a file that changed. Dimmed whole, its word would be too faint to read. */
+.rows-filter > wa-input::part(input-wrapper) {
+  opacity: 1;
+}
+
+.file-search {
+  flex: 1;
+  min-width: 0;
+}
+
+.go-to-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wa-space-2xs) var(--wa-space-s);
+}
+
+/* The field's own form-control part holds no label: the field itself is the row its label begins. */
+.go-to-row > wa-input {
+  display: flex;
+  width: 13rem;
+  flex-direction: row;
+  align-items: center;
+  gap: var(--wa-space-xs);
+}
+
+.go-to-row > wa-input::part(input-wrapper) {
+  flex: 1;
+  min-width: 0;
+}
+
+.go-to-row-note {
+  max-width: 28rem;
+  color: var(--wa-color-text-quiet);
+}
+
+.go-to-row-note.field-error {
+  color: var(--wa-color-danger-on-quiet);
+}
+
+.pager-range > wa-spinner {
+  margin-inline-end: var(--wa-space-2xs);
+  vertical-align: -0.15em;
+}
+
+.read-as-lead {
+  margin: 0;
+}
+
+.read-as-character {
+  width: 10rem;
+}
+
+.read-as-preview {
+  max-height: 18rem;
+  overflow: auto;
+  border: var(--db-frame);
+  scrollbar-width: thin;
+}
+
+.read-as-preview[data-busy="true"] {
+  opacity: 0.6;
+}
+
+.read-as-preview table {
+  border-collapse: collapse;
+  font-size: var(--db-font-size-data);
+}
+
+.read-as-preview :is(th, td) {
+  max-width: 20rem;
+  overflow: hidden;
+  padding: var(--wa-space-3xs) var(--wa-space-xs);
+  border-block-end: var(--db-rule);
+  border-inline-end: var(--db-rule);
+  text-align: start;
+  text-overflow: ellipsis;
+  white-space: pre;
+}
+
+.read-as-preview th {
+  position: sticky;
+  top: 0;
+  background-color: var(--wa-color-surface-lowered);
+}
+
+.read-as-count {
+  font-size: var(--wa-font-size-s);
+}
+
+.dialog-footer-start {
+  margin-inline-end: auto;
+}
+
+.problems {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-m);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.problem {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: var(--wa-space-3xs) var(--wa-space-s);
+}
+
+.problem-text {
+  grid-column: 1 / -1;
+  min-width: 0;
+  max-height: 10rem;
+  margin: 0;
+  overflow: auto;
+  padding: var(--wa-space-xs);
+  border: var(--db-rule);
+  background-color: var(--wa-color-surface-lowered);
+  font-size: var(--db-font-size-data);
+  scrollbar-width: thin;
+  white-space: pre;
+}
+
+.problem-cut {
+  grid-column: 1 / -1;
+  font-size: var(--wa-font-size-s);
+}
+
+@container content (width < 64rem) {
+  .file-facts-long {
+    display: none;
+  }
+
+  .file-facts > .file-facts-short {
+    display: block;
+  }
+}
+
+@container content (width < 40rem) {
+  .file-facts {
+    order: 2;
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+}
+
+@container (max-width: 30rem) {
+  .go-to-row,
+  .go-to-row > wa-input,
+  .pager:has(.go-to-row) > .pager-range {
+    width: 100%;
+  }
+}

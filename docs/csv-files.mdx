@@ -1,0 +1,129 @@
+Open a CSV file of any size and its rows are on the screen at once, to sort, filter, search, and query with SQL. Several files opened together are tables of one connection, so you can join them. Compare a file with another, or with a table. dbSelect only reads a file: it never writes to one.
+
+## Open files
+
+Files open from any screen, with no form to fill in.
+
+- Choose **Open CSV files** on the connect screen, or press <Kbd>Ctrl</Kbd>+<Kbd>O</Kbd> anywhere.
+- In the desktop app, drop files on the window, or use your system's **Open with**.
+
+The desktop app shows your system's file dialog, which takes several files at once. In a browser, type one path a line, on the machine dbSelect runs on.
+
+Each file is a table named after it, without its extension. A file that can't be opened is named with the reason, and the others open anyway.
+
+To open more files beside these, choose **Add files** (+) above the catalog, or drop them on the window. To close one, choose **Close file** under **Table actions** (⋮). The file on disk isn't touched.
+
+### Keep files as a connection
+
+Opened files are gone from dbSelect once you disconnect. To open them again with one click, choose **Save as a connection…** in the connection menu, and give them a name. The connection keeps the files' paths and how each is read, never their contents.
+
+## Check how a file is read
+
+dbSelect works out a file's delimiter, encoding, and quoting, and whether its first row names the columns. The head of the tab shows what it found.
+
+If a value looks wrong, choose **Read as…** and change one of them. A preview shows the first 20 rows as your choices read them.
+
+| Setting       | Choices                                                                                                       |
+| ------------- | ------------------------------------------------------------------------------------------------------------- |
+| **Delimiter** | Comma, tab, semicolon, pipe, or any other ASCII character                                                     |
+| **Encoding**  | UTF-8, UTF-16, Latin-1, Windows-1250, Windows-1251, Windows-1252, Shift JIS, EUC-JP, GB18030, Big5, or EUC-KR |
+| **Quoting**   | Double quotes, single quotes, or none                                                                         |
+| The first row | Whether it holds the column names. Without them, columns are named `column_1`, `column_2`, and so on.         |
+
+## Browse the rows
+
+The first rows show while dbSelect is still reading the file. Until it has read all of it, the count ends in **+** and says **counting…**. After that the count is exact.
+
+Values are shown as the file has them: `007` stays `007`, and `1.50` stays `1.50`. An empty field is `NULL`, and a quoted empty one, `""`, is empty text, as in an [import](/docs/tables#import-a-file).
+
+- **#** is the row's number in the file, counted from the first row under the column names. A sort or a filter doesn't change it.
+- **Search every column** shows the rows that hold the text anywhere, in upper or lower case.
+- The columns' own filters, sorting, and **WHERE** work as in any [table](/docs/tables#browse-the-rows).
+- **Go to row**, beside the pager, or <Kbd>Ctrl</Kbd>+<Kbd>G</Kbd>, goes to a row by its number.
+
+### Rows that don't fit
+
+No row is dropped. A row with too many or too few fields, or with bytes the encoding can't read, is shown with a mark beside its number.
+
+A field a row doesn't have reads **no field**, which isn't the same as `NULL`. Fields past the last column go in columns named `extra_1`, `extra_2`, and so on.
+
+**Problems** lists these rows by kind, each as the file has it, with **Go to row**. It lists the first 500 of each kind and counts them all.
+
+If a quote is never closed, everything after it is one field. dbSelect shows the rows before it and says where the quote opens. Choose **Read as…** and another **Quoting** to read past it.
+
+### Statistics of a column
+
+**Statistics**, on the **Structure** tab, counts each column's empty fields and distinct values, and gives its least and greatest. A column of numbers has its sum too, with no rounding unless a number is written with an exponent. Choose **Read statistics**: dbSelect then reads the whole file for each column.
+
+### A file that changes
+
+If a file changes on disk while it's open, dbSelect stops reading it, so no page mixes old rows with new. Choose **Open it again** to read the file as it is now.
+
+## Query files with SQL
+
+A query tab runs SQLite's SQL over the files. Join two of them by naming both:
+
+```sql
+SELECT c.city, sum(o.price) AS spent
+FROM orders AS o
+JOIN customers AS c ON c.name = o.customer
+GROUP BY c.city
+ORDER BY spent DESC
+```
+
+A column is a number, a date, or text by what the whole file holds in it. In a query's result, a number is written as SQLite writes it, so `1.50` is `1.5`.
+
+A query can only read, and only the files you opened: dbSelect refuses `ATTACH`, `VACUUM INTO`, and every write. To keep a result, choose [**Export all rows to file…**](/docs/sql-editor).
+
+A query over a large file reads all of it, which takes longer than the same sort or filter in the **Rows** tab.
+
+<Note>
+  dbSelect never writes a file's rows to disk, not even for a large sort. A query that would need
+  more than 2 GB of memory stops with an error instead.
+</Note>
+
+## Save every row shown
+
+To save more than the page on screen, choose **Export**, then **Export all rows to file…**. It writes every row that the filters and the search keep, in the order sorted.
+
+Choose CSV, JSON, or `INSERT` statements. Each value is written as the file has it. dbSelect never writes over a file that is open.
+
+## Compare a file
+
+A file can be compared with another file, or with a table of any database that [data compare](/docs/data-compare) reads. Rows are matched by a key, in any order.
+
+- **Two files**: open them together, then choose **Compare files** above the catalog, or **Compare…** under a file's **Table actions** (⋮).
+- **A file and a table**: open the table, choose **Compare with a file…** under its **Table actions**, and pick the file.
+
+A table's primary key is picked for you, and you can pick other columns. Columns are paired by name. Pair one with a column of another name, or uncheck it to leave it out.
+
+Values are compared as the table's column would store them, so `1.50` in the file is the same as `1.5` in a column of numbers. An empty field is `NULL`, and a quoted empty one is empty text.
+
+### Compare two files
+
+Two files have no key, so pick the columns that name one row, or choose **Whole rows** under **Compare by**. By whole rows, a row matches one that is the same in every compared column, and repeats are counted.
+
+Values are compared as they are written. To allow for less, give a column a rule under **Compare as**: a tolerance for its numbers or dates, or letter case or the white space at its ends ignored.
+
+### Read what differs
+
+Beside the rows that differ, two more groups can show:
+
+- **Repeated keys**: keys that more than one row of a side has. Their rows can't be matched one to one, so they are compared with nothing.
+- **Not compared**, against a table: rows that don't fit the file's columns, and values the table's column can't hold, each with the reason.
+
+To keep the result, choose **Save report…**. It compares the pair again and writes every difference to a CSV file, not only the ones listed.
+
+Each line is a value that differs, or a row on one side only, with a repeated key, or not compared. An empty field is `NULL` and `""` is empty text.
+
+If a file changes on disk during a compare, the compare stops and shows no result. Choose **Open it again and compare**.
+
+### Sync a table from a file
+
+With the file as the source, check the rows you want and [apply them](/docs/data-compare#sync-the-rows-you-choose) to the table. A sync is off while a key repeats, or can't be read as the table's column, since it could write the wrong row.
+
+A file is never written, so it can't be the side a sync changes.
+
+## Let AI clients read files
+
+Files you open are out of an AI client's reach. A saved connection starts with [AI access](/docs/ai-clients) off, and once you turn it on, the client can read the files of that connection and no other.

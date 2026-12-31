@@ -1,3 +1,4 @@
+import type { CsvLayout } from "~/gen/dbselect/v1/files_pb";
 import {
   Capability,
   Engine,
@@ -29,6 +30,9 @@ export interface Draft {
   /** protocol is one of the engine's protocols, on an engine with more than one: empty is its first. */
   protocol: string;
   file: string;
+  /** files are a connection to data files' paths, one a line, and layouts how each is read, by its path as typed. */
+  files: string;
+  layouts: Record<string, CsvLayout>;
   url: string;
   readOnly: boolean;
   /** confirmWrites asks before anything that may write runs on the connection from the app's window. */
@@ -179,6 +183,8 @@ export function newDraft(engines: EngineTraits[], keyring: boolean): Draft {
     tlsMode: "",
     protocol: "",
     file: "",
+    files: "",
+    layouts: {},
     url: "",
     readOnly: false,
     confirmWrites: false,

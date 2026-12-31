@@ -21,8 +21,20 @@ export interface Picked {
   sourceSchema: string;
   target: string;
   targetSchema: string;
+  /** table is the target's one table, where the pick names it. */
+  table?: string;
   /** file is the source where it is a file: source and sourceSchema are then empty. */
   file?: ComparedFile;
+}
+
+/** FilePick picks the file of a side whose connection is of files, in place of its schema. */
+export interface FilePick {
+  files: string[];
+  /** file is the one picked, or empty for every file. */
+  file: string;
+  /** every is what stands in the field while no file is picked. */
+  every: string;
+  onFile: (name: string) => void;
 }
 
 /**
@@ -41,6 +53,8 @@ export function Sides({
   targetSchemas,
   swappable,
   locked,
+  sourceFile,
+  targetFile,
   moving,
   engines = false,
   onPick,
@@ -64,6 +78,8 @@ export function Sides({
   swappable: boolean;
   /** locked holds both sides as they are. */
   locked: boolean;
+  sourceFile?: FilePick;
+  targetFile?: FilePick;
   /** moving says what a swap of two connections does, where it is not a compare that moves. */
   moving?: string;
   /** engines names each connection's engine beside its database, where the peers are of several. */
@@ -100,6 +116,7 @@ export function Sides({
         peers={peers}
         schema={comparison.sourceSchema}
         schemas={sourceSchemas}
+        pick={sourceFile}
         locked={locked}
         engines={engines}
         // Another connection's schemas are its own: the one picked here names none of them.
@@ -113,6 +130,7 @@ export function Sides({
         peers={peers}
         schema={comparison.targetSchema}
         schemas={targetSchemas}
+        pick={targetFile}
         locked={locked}
         engines={engines}
         onConnection={(id) =>
@@ -175,6 +193,7 @@ function Side({
   peers,
   schema,
   schemas,
+  pick,
   locked,
   engines,
   onConnection,
@@ -190,13 +209,17 @@ function Side({
   peers: Connection[];
   schema: string;
   schemas: string[] | undefined;
+  /** pick is of the side's files, where its connection is of files. */
+  pick?: FilePick;
   locked: boolean;
   engines: boolean;
   onConnection: (id: string) => void;
   onSchema: (schema: string) => void;
 }) {
   // A schema's name may hold a space, which a select's value cannot: an option is named by its place.
-  const options = withCurrent(schemas, schema);
+  const options = pick ? withCurrent(pick.files, pick.file) : withCurrent(schemas, schema);
+  const value = pick ? pick.file : schema;
+  const what = pick ? "file" : "schema";
   const current = file ? FILE + file.kind.format : (connection?.id ?? "");
   const several = fileSchemas !== undefined && fileSchemas.schemas.length > 1;
   return (
@@ -284,22 +307,25 @@ function Side({
       {!file && (
         <wa-select
           // The select keeps the label of the option it first showed: a side's schemas are another connection's.
-          key={connection?.id ?? ""}
+          key={`${connection?.id ?? ""} ${what} ${pick ? value : ""}`}
           size="s"
           className="inline-label compare-schema mono-value"
-          placeholder={schemas === undefined && connection ? "Reading…" : "Pick a schema"}
+          placeholder={
+            pick ? pick.every : schemas === undefined && connection ? "Reading…" : "Pick a schema"
+          }
           disabled={connection === undefined || locked}
-          value={schema === "" ? "" : String(options.indexOf(schema))}
+          value={value === "" ? "" : String(options.indexOf(value))}
           onInput={(e) => {
             const place = String((e.target as WaSelect).value ?? "");
             const next = place === "" ? undefined : options[Number(place)];
-            if (next !== undefined && next !== schema) {
-              onSchema(next);
+            if (next !== undefined && next !== value) {
+              (pick?.onFile ?? onSchema)(next);
             }
           }}
         >
           <span slot="label">
-            <span className="wa-visually-hidden">{name} </span>schema
+            <span className="wa-visually-hidden">{name} </span>
+            {what}
           </span>
           {options.map((s, i) => (
             <wa-option key={s} value={String(i)}>

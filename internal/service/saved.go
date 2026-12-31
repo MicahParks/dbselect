@@ -41,6 +41,10 @@ func savedProto(c config.Connection, secrets bool) *dbselectv1.SavedConnection {
 		if secrets {
 			b.Url = proto.String(c.URL)
 		}
+	case c.Files != nil:
+		b.Fields = dbselectv1.ConnectionFields_builder{
+			Engine: c.EngineOf().Enum(), Files: dbselectv1.DataFiles_builder{Files: config.DataFilesProto(c.Files)}.Build(),
+		}.Build()
 	case c.File != "":
 		b.Fields = dbselectv1.ConnectionFields_builder{Engine: c.EngineOf().Enum(), File: proto.String(c.File)}.Build()
 	default:
@@ -219,6 +223,8 @@ func savedConfig(msg *dbselectv1.SavedConnection) (config.Connection, error) {
 			c.AWS = awsOf(server.GetAws())
 		case dbselectv1.ConnectionFields_File_case:
 			c.File = strings.TrimSpace(fields.GetFile())
+		case dbselectv1.ConnectionFields_Files_case:
+			c.Files = config.DataFilesOf(fields.GetFiles().GetFiles())
 		default:
 			return config.Connection{}, connect.NewError(connect.CodeInvalidArgument, "the fields name no server and no file")
 		}

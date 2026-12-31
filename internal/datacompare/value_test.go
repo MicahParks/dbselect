@@ -1,6 +1,8 @@
 package datacompare
 
 import (
+	"bytes"
+	"strings"
 	"testing"
 
 	"github.com/MicahParks/dbselect/internal/engine"
@@ -30,6 +32,8 @@ func TestSame(t *testing.T) {
 	clock := engine.DataType{Kind: engine.KindTime, Fraction: 3}
 	ticks := engine.DataType{Kind: engine.KindTime, Fraction: 7}
 	precise := engine.DataType{Kind: engine.KindTimestamp, Fraction: 7}
+
+	file := engine.DataType{Kind: engine.KindWritten}
 
 	tests := map[string]struct {
 		from, to engine.DataType
@@ -90,6 +94,17 @@ func TestSame(t *testing.T) {
 		"a day's end in a timestamp":                 {from: stamp, to: stamp, src: "2026-01-31 24:00:00", dst: "2026-02-01 00:00:00", same: true, written: "2026-02-01 00:00:00"},
 		"JSON with more after it":                    {from: doc, to: doc, src: `{"a":1}`, dst: `{"a":1}}`, written: `{"a":1}`},
 		"a date no calendar has is left as written":  {from: date, to: date, src: "0000-00-00", dst: "2026-01-31", written: "0000-00-00"},
+		"a file's number":                            {from: file, to: cents, src: " 1.50", dst: "1.5", same: true, written: "1.5"},
+		"a file's number, more than a column keeps":  {from: file, to: cents, src: "1.005", dst: "1.01", same: true, rounded: true, written: "1.01"},
+		"a file's float":                             {from: file, to: double, src: "1e3", dst: "1000", same: true, written: "1000"},
+		"a file's text is as it stands":              {from: file, to: text, src: "1.50", dst: "1.5", written: "1.50"},
+		"a file's empty text in Oracle":              {from: file, to: varchar2, src: "", dst: "\x00NULL", same: true, written: "\x00NULL"},
+		"a file's boolean":                           {from: file, to: boolean, src: "Yes", dst: "t", same: true, written: "true"},
+		"a file's bytes":                             {from: file, to: raw, src: `\x00ff`, dst: "\x00\xff", same: true, written: "\x00\xff"},
+		"a file's empty bytes in Oracle":             {from: file, to: engine.DataType{Kind: engine.KindBytes, EmptyNull: true}, src: `\x`, dst: "\x00NULL", same: true, written: "\x00NULL"},
+		"a file's UUID for 16 bytes":                 {from: file, to: engine.DataType{Kind: engine.KindBytes, Length: 16}, src: "00000000-0000-0000-0000-0000000000ff", dst: strings.Repeat("\x00", 15) + "\xff", same: true, written: strings.Repeat("\x00", 15) + "\xff"},
+		"a file's moment with an offset":             {from: file, to: instant, src: "2026-01-31T12:00:00+02:00", dst: "2026-01-31 10:00:00+00", same: true, written: "2026-01-31 10:00:00"},
+		"a file's date":                              {from: file, to: stamp, src: "2026-01-31", dst: "2026-01-31 00:00:00", same: true, written: "2026-01-31 00:00:00"},
 		"a word in a column of numbers":              {from: number, to: number, src: "n/a", dst: "0", written: "n/a"},
 	}
 	value := func(s string) []byte {
@@ -126,6 +141,63 @@ func TestSame(t *testing.T) {
 	}
 }
 
+// TestHolds says which of a file's values a column has a form for.
+func TestHolds(t *testing.T) {
+	tests := map[string]struct {
+		to       engine.DataKind
+		yes, not []string
+	}{
+		"a number":  {to: engine.KindNumber, yes: []string{"1", "-1.5", "+2", "1e3", " 7 "}, not: []string{"", "abc", "1,204", "0x10", "1_000", "NaN", "1 2"}},
+		"a float":   {to: engine.KindFloat, yes: []string{"1", ".5", "1e3", "NaN", "-Infinity"}, not: []string{"", "0x10", "1_000", "one"}},
+		"a boolean": {to: engine.KindBool, yes: []string{"TRUE", "f", "no", "1"}, not: []string{"", "2", "maybe"}},
+		"a date":    {to: engine.KindDate, yes: []string{"2026-01-31", "2026-01-31 10:00:00"}, not: []string{"", "31/01/2026", "2026-02-30", "2026"}},
+		"a time":    {to: engine.KindTime, yes: []string{"10:00", "10:00:00.5"}, not: []string{"", "noon"}},
+		"a UUID":    {to: engine.KindUUID, yes: []string{"6F9619FF-8B86-D011-B42D-00C04FC964FF", "6f9619ff8b86d011b42d00c04fc964ff"}, not: []string{"", "6f9619ff"}},
+		"JSON":      {to: engine.KindJSON, yes: []string{`{"a": 1}`, "1", "null"}, not: []string{"", "{a: 1}", "word"}},
+		"bytes":     {to: engine.KindBytes, yes: []string{`\x`, `\x00FF`, "0xab"}, not: []string{"", "ab", `\x0`}},
+		"text":      {to: engine.KindText, yes: []string{"", "anything"}},
+	}
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			p := pairOf(engine.DataType{Kind: engine.KindWritten}, engine.DataType{Kind: tt.to, Scale: engine.AnyScale})
+			var scratch []byte
+			for _, v := range tt.yes {
+				if !p.holds([]byte(v), &scratch) {
+					t.Errorf("%q is held by no column", v)
+				}
+			}
+			for _, v := range tt.not {
+				if p.holds([]byte(v), &scratch) {
+					t.Errorf("%q is held as %q", v, scratch)
+				}
+			}
+		})
+	}
+}
+
+// TestOrdered holds the bytes a file's rows sort by to the order a merge reads its keys in.
+func TestOrdered(t *testing.T) {
+	values := map[engine.DataKind][]string{
+		engine.KindNumber: {"0", "1", "-1", "10", "9", "-10", "-9", "1.5", "1.25", "1.255", "-1.5", "-1.25", "-1.255", "0.5", "-0.5", "0.05", "123456789012345678901234567890", "-123456789012345678901234567890"},
+		engine.KindFloat:  {"0", "1", "-1", "1e+100", "-1e+100", "1e-10", "-1e-10", "NaN", "Infinity", "-Infinity", "2.5"},
+		engine.KindText:   {"", "a", "a\x00", "a\x00b", "a\x01", "ab", "b", "\xff", "é", "A"},
+	}
+	for kind, all := range values {
+		c := Column{Target: &engine.DataColumn{Type: engine.DataType{Kind: kind}}}
+		for _, a := range all {
+			for _, b := range all {
+				x, y := appendOrdered(nil, kind, []byte(a)), appendOrdered(nil, kind, []byte(b))
+				if got, want := bytes.Compare(x, y), c.compareKeys([]byte(a), []byte(b)); got != want {
+					t.Errorf("%q against %q sorts as %d, and not %d", a, b, got, want)
+				}
+				if a != b && bytes.HasPrefix(x, y) {
+					t.Errorf("%q begins with %q", a, b)
+				}
+			}
+		}
+	}
+}
+
 func TestUnreadable(t *testing.T) {
 	array := engine.DataType{Kind: engine.KindOwn, Own: "integer[]"}
 	tests := map[string]struct {
@@ -137,6 +209,8 @@ func TestUnreadable(t *testing.T) {
 		"an array across databases":          {from: array, to: array},
 		"an array and another":               {from: array, to: engine.DataType{Kind: engine.KindOwn, Own: "text[]"}, one: true},
 		"a number and text":                  {from: engine.DataType{Kind: engine.KindNumber}, to: engine.DataType{Kind: engine.KindText}},
+		"a file and a number":                {from: engine.DataType{Kind: engine.KindWritten}, to: engine.DataType{Kind: engine.KindNumber}, ok: true},
+		"a file and an array":                {from: engine.DataType{Kind: engine.KindWritten}, to: array},
 		"a UUID and 20 bytes":                {from: engine.DataType{Kind: engine.KindUUID}, to: engine.DataType{Kind: engine.KindBytes, Length: 20}},
 		"a column the engine cannot compare": {from: engine.DataType{Why: "no"}, to: array, one: true},
 	}

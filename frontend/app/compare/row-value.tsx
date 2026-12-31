@@ -3,7 +3,10 @@ import { valuesOf } from "./data-rows";
 import type { Kind } from "./data-selection";
 
 /** Value is one compared value: NULL told from empty text, and a value longer than its text here marked. */
-function Value({ value }: { value: DataValue | undefined }) {
+export function Value({ value }: { value: DataValue | undefined }) {
+  if (value?.absent) {
+    return <span className="row-absent">no field</span>;
+  }
   if (!value || value.null) {
     return <span className="row-absent">NULL</span>;
   }

@@ -451,6 +451,11 @@ func compare(t *testing.T, source, target place, specs ...datacompare.Spec) *dat
 	if err != nil {
 		t.Fatal(err)
 	}
+	return compared(t, plan)
+}
+
+func compared(t *testing.T, plan *datacompare.Plan) *datacompare.Result {
+	t.Helper()
 	for {
 		r, err := plan.Compare(t.Context(), nil, nil)
 		if err != nil {

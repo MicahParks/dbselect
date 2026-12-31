@@ -2,7 +2,7 @@ import { create } from "@bufbuild/protobuf";
 import type { TemplateResult } from "lit";
 import { describe, expect, it } from "vitest";
 
-import { RowSchema, TypeCategory } from "~/gen/dbselect/v1/result_pb";
+import { RowProblem, RowSchema, TypeCategory } from "~/gen/dbselect/v1/result_pb";
 import { cellAbsent, cellText, cellValue, gridColumns, toGridRows } from "./cells";
 
 describe("toGridRows", () => {
@@ -25,6 +25,27 @@ describe("toGridRows", () => {
       null,
       undefined,
     ]);
+  });
+});
+
+describe("a file's rows", () => {
+  it("carry their number in the file and what is wrong with them", () => {
+    const row = create(RowSchema, {
+      cells: [{ text: "1" }],
+      number: 7n,
+      problem: RowProblem.SHORT,
+    });
+    expect(toGridRows([row], 50)).toEqual([{ __i: 50, __n: 7, __problem: 2, c0: "1" }]);
+  });
+
+  it("are led by a column wide enough for the last one's number", () => {
+    const columns = [{ name: "id", category: TypeCategory.NUMBER }];
+    const width = (digits: number) => {
+      const file = { search: () => "", digits };
+      return gridColumns(columns, { sortable: true, filterable: true, pending: false, file })[0]
+        ?.width;
+    };
+    expect([width(1), width(4), width(8)]).toEqual([88, 88, 122]);
   });
 });
 

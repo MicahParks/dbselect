@@ -925,6 +925,75 @@
   gap: var(--wa-space-2xs);
 }
 
+/* A rule of a column of two files: its name, how far apart is still the same, and what does not count. */
+.pair-rule {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--wa-space-xs) var(--wa-space-m);
+  min-width: 0;
+  padding: var(--wa-space-xs) var(--wa-space-s) var(--wa-space-s);
+  border: var(--db-rule);
+}
+
+.pair-rule > .pair-rule-name {
+  flex: 1 1 100%;
+  overflow-wrap: anywhere;
+}
+
+.pair-rule > wa-input {
+  flex: 0 1 12rem;
+  min-width: 0;
+}
+
+.pair-rule > wa-switch {
+  min-height: var(--wa-form-control-height);
+  align-content: center;
+}
+
+.pair-rule > wa-button {
+  margin-inline-start: auto;
+}
+
+/* What a compare with a file sets aside: a line a key or a row, a key's own rows under it once it is open. */
+.aside-rows {
+  display: flex;
+  flex-direction: column;
+  max-height: 26rem;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  border: var(--db-rule);
+  background-color: var(--wa-color-surface-default);
+  list-style: none;
+  scrollbar-width: thin;
+}
+
+.aside-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--wa-space-3xs) var(--wa-space-s);
+  min-width: 0;
+  padding: var(--wa-space-2xs) var(--wa-space-s);
+  font-size: var(--wa-font-size-s);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.aside-row + .aside-row {
+  border-block-start: var(--db-rule);
+}
+
+.aside-row > wa-button {
+  margin-inline-start: calc(-1 * var(--wa-space-s));
+}
+
+.aside-whole {
+  flex: 1 1 100%;
+  min-width: 0;
+}
+
 /* The rows of other tables a sync's deletes reach, a line a table. */
 .cascade-list {
   display: flex;
@@ -1012,6 +1081,10 @@
   .pair-why {
     flex-basis: 100%;
     order: 1;
+  }
+
+  .pair-rule > wa-input {
+    flex-basis: 100%;
   }
 
   .pair-fold,

@@ -18,6 +18,8 @@ type Options struct {
 	Engine dbselectv1.Engine
 	// Table is what the INSERTs name, as the engine's SQL takes it: "table" where empty, the grid's own word.
 	Table string
+	// QuoteEmpty writes empty text as "" in a CSV file, so it is told from NULL, which is nothing.
+	QuoteEmpty bool
 }
 
 // Documents reports an engine whose rows are documents, which JSON writes as relaxed Extended JSON.
@@ -44,7 +46,7 @@ func New(w *bufio.Writer, o Options) (*Writer, error) {
 	var f format
 	switch o.Format {
 	case dbselectv1.ExportFormat_EXPORT_FORMAT_CSV:
-		f = &csv{}
+		f = &csv{quoteEmpty: o.QuoteEmpty}
 	case dbselectv1.ExportFormat_EXPORT_FORMAT_JSON:
 		f = &objects{}
 		if Documents(o.Engine) {
@@ -114,7 +116,11 @@ func value(cells []*dbselectv1.Cell, i int) (text string, null, absent bool) {
 
 // csv is RFC 4180: a header, CRLF line ends, NULL as nothing, and a field quoted where it holds a quote, a comma,
 // or a line break.
-type csv struct{ columns int }
+type csv struct {
+	columns int
+	// quoteEmpty tells empty text from NULL, by quotes.
+	quoteEmpty bool
+}
 
 func csvField(o *out, text string) {
 	if !strings.ContainsAny(text, "\",\r\n") {
@@ -142,7 +148,12 @@ func (c *csv) row(o *out, cells []*dbselectv1.Cell) {
 		if i > 0 {
 			o.str(",")
 		}
-		if text, null, _ := value(cells, i); !null {
+		text, null, _ := value(cells, i)
+		switch {
+		case null:
+		case text == "" && c.quoteEmpty:
+			o.str(`""`)
+		default:
 			csvField(o, text)
 		}
 	}

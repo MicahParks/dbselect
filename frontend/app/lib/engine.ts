@@ -365,6 +365,18 @@ const text: Record<Engine, EngineText> = {
     idType: "",
     keys: false,
   },
+  [Engine.FILES]: {
+    name: "CSV files",
+    choice: "CSV files",
+    database: "",
+    tlsLabel: "",
+    tlsDefault: "",
+    urlExample: "",
+    urlHint: "",
+    types: [],
+    idType: "",
+    keys: false,
+  },
 };
 
 // marks are each engine's two letters, drawn in a block where a connection is named.
@@ -386,6 +398,7 @@ const marks: Record<Engine, string> = {
   [Engine.VALKEY]: "VK",
   [Engine.ELASTICSEARCH]: "ES",
   [Engine.OPENSEARCH]: "OS",
+  [Engine.FILES]: "CS",
 };
 
 /** engineMark is an engine's two letters. */

@@ -10,11 +10,13 @@ import {
   listSpecs,
   narrowed,
   narrowOf,
+  NO_RULE,
   notCompared,
   paired,
   pairName,
   pairsOf,
   rowsToRead,
+  rulesOf,
   scoped,
   setIncluded,
   shownPairs,
@@ -72,9 +74,34 @@ describe("a pair's narrowing", () => {
       key: ["name"],
     });
     expect(listSpecs(narrowing)).toEqual([
-      { source: "settings", target: "settings", columns: [], leftOut: [], key: ["name"] },
+      {
+        source: "settings",
+        target: "settings",
+        columns: [],
+        leftOut: [],
+        key: ["name"],
+        wholeRows: false,
+      },
     ]);
     expect(listSpecs(narrowed({}, plans, { sourceWhere: "true" }))).toEqual([]);
+  });
+
+  it("compares two files by whole rows, or their columns by rules", () => {
+    const rules = {
+      id: { ...NO_RULE, numbers: "1", trimSpace: true },
+      name: { ...NO_RULE, numbers: " 0.5", seconds: "-1", ignoreCase: true },
+      legacy: { ...NO_RULE, ignoreCase: true },
+    };
+    // A key is matched as it is written, and a column that is not compared has no rule to be compared by.
+    expect(rulesOf(plans, { ...narrowOf({}, plans), rules })).toEqual([
+      { target: "id", ignoreCase: false, trimSpace: true },
+      { target: "name", numbersWithin: 0.5, ignoreCase: true, trimSpace: false },
+    ]);
+    const whole = narrowed({}, plans, { wholeRows: true, key: ["name"], rules });
+    expect(rulesOf(plans, whole.plans!).some((r) => r.numbersWithin !== undefined)).toBe(false);
+    expect(listSpecs(whole)).toMatchObject([{ wholeRows: true, key: [] }]);
+    expect(factsOf(whole.plans!)).toEqual(["whole rows", "3 columns by a rule"]);
+    expect(listSpecs(narrowed({}, plans, { rules }))).toEqual([]);
   });
 
   it("says what a shut fold holds", () => {
@@ -150,6 +177,8 @@ describe("the pairs of a listing", () => {
         columns: [{ source: "label", target: "name" }],
         leftOut: ["updated_at"],
         key: [],
+        wholeRows: false,
+        rules: [],
         sourceWhere: "id < 100",
         targetWhere: "",
       },
@@ -159,6 +188,8 @@ describe("the pairs of a listing", () => {
         columns: [],
         leftOut: [],
         key: [],
+        wholeRows: false,
+        rules: [],
         sourceWhere: "",
         targetWhere: "",
       },

@@ -22,6 +22,7 @@ import (
 	"github.com/MicahParks/dbselect/internal/datacompare"
 	"github.com/MicahParks/dbselect/internal/engine"
 	"github.com/MicahParks/dbselect/internal/outfile"
+	"github.com/MicahParks/dbselect/internal/resultfile"
 	"github.com/MicahParks/dbselect/internal/session"
 )
 
@@ -52,7 +53,7 @@ func planData(ctx context.Context, source, target *dbselectv1.SchemaRef, specs [
 		if ref.GetSchema() == "" {
 			return nil, connect.NewError(connect.CodeInvalidArgument, "a compare needs a schema on each side")
 		}
-		db, err := has[engine.DataComparer](conn.DB, "comparing data")
+		db, err := has[engine.DataSource](conn.DB, "comparing data")
 		if err != nil {
 			return nil, err
 		}
@@ -62,7 +63,17 @@ func planData(ctx context.Context, source, target *dbselectv1.SchemaRef, specs [
 	for i, s := range specs {
 		asked[i] = datacompare.Spec{
 			Source: s.GetSource(), Target: s.GetTarget(), Leave: s.GetLeftOut(), Key: s.GetKey(),
-			SourceWhere: s.GetSourceWhere(), TargetWhere: s.GetTargetWhere(),
+			SourceWhere: s.GetSourceWhere(), TargetWhere: s.GetTargetWhere(), Whole: s.GetWholeRows(),
+		}
+		for _, r := range s.GetRules() {
+			rule := datacompare.Rule{Target: r.GetTarget(), IgnoreCase: r.GetIgnoreCase(), TrimSpace: r.GetTrimSpace()}
+			if r.HasNumbersWithin() {
+				rule.Numbers = proto.Float64(r.GetNumbersWithin())
+			}
+			if r.HasSecondsWithin() {
+				rule.Dates = new(time.Duration(r.GetSecondsWithin() * float64(time.Second)))
+			}
+			asked[i].Rules = append(asked[i].Rules, rule)
 		}
 		for _, c := range s.GetColumns() {
 			asked[i].Columns = append(asked[i].Columns, datacompare.ColumnPair{Source: c.GetSource(), Target: c.GetTarget()})
@@ -80,7 +91,7 @@ func planData(ctx context.Context, source, target *dbselectv1.SchemaRef, specs [
 }
 
 // sideError is a failure either side's database may have caused, in the words of the one that knows it.
-func sideError(err error, sides ...engine.DataComparer) *connect.Error {
+func sideError(err error, sides ...engine.DataSource) *connect.Error {
 	for _, db := range sides {
 		if db.Describe(err) != nil {
 			return rpcError(db, err)
@@ -159,13 +170,15 @@ func (s *Service) CompareData(ctx context.Context, req *dbselectv1.CompareDataRe
 	ctx, stop := context.WithCancel(ctx)
 	defer stop()
 	var sent time.Time
-	result, err := plan.Compare(ctx, func(table int, source, target uint64) {
+	result, err := plan.Compare(ctx, func(table int, p datacompare.Progress) {
 		if time.Since(sent) < dataProgress {
 			return
 		}
 		sent = time.Now()
 		if stream.Send(dbselectv1.CompareDataResponse_builder{
-			Progress: dbselectv1.DataCompareProgress_builder{Table: proto.Uint32(uint32(table)), SourceRows: proto.Uint64(source), TargetRows: proto.Uint64(target)}.Build(),
+			Progress: dbselectv1.DataCompareProgress_builder{
+				Table: proto.Uint32(uint32(table)), SourceRows: proto.Uint64(p.Source), TargetRows: proto.Uint64(p.Target), Done: proto.Float64(p.Done),
+			}.Build(),
 		}.Build()) != nil {
 			stop()
 		}
@@ -188,11 +201,15 @@ func dataResult(plan *datacompare.Plan, table int, r *datacompare.TableResult) *
 		Inserts: proto.Uint64(r.Count(datacompare.Insert)),
 		Updates: proto.Uint64(r.Count(datacompare.Update)),
 		Deletes: proto.Uint64(r.Count(datacompare.Delete)),
+
+		RepeatedKeys: proto.Uint64(r.Repeated),
+		NotCompared:  proto.Uint64(r.Skipped),
+		NoSyncReason: proto.String(r.NoSync()),
 	}
 	if r.Err != nil {
 		var key *datacompare.KeyError
 		b.Error, b.KeyError = proto.String(r.Err.Error()), proto.Bool(errors.As(r.Err, &key))
-		for _, db := range []engine.DataComparer{plan.Source.DB, plan.Target.DB} {
+		for _, db := range []engine.DataSource{plan.Source.DB, plan.Target.DB} {
 			if b.Refusal = db.Describe(r.Err); b.Refusal != nil {
 				break
 			}
@@ -224,8 +241,19 @@ func (s *Service) ListDataDifferences(ctx context.Context, req *dbselectv1.ListD
 	if err != nil {
 		return nil, err
 	}
+	var listed []*dbselectv1.DataDifference
 	kind := slices.Index(differenceKinds[:], req.GetKind())
-	if int(req.GetTable()) >= len(r.Tables) || kind < 0 {
+	switch {
+	case int(req.GetTable()) >= len(r.Tables):
+		kind = -1
+	case req.GetKind() == dbselectv1.DataDifferenceKind_DATA_DIFFERENCE_KIND_REPEATED:
+		listed = dataRepeats(r.Tables[req.GetTable()].Repeats)
+	case req.GetKind() == dbselectv1.DataDifferenceKind_DATA_DIFFERENCE_KIND_NOT_COMPARED:
+		listed = dataSkips(r.Tables[req.GetTable()].Skips)
+	case kind >= 0:
+		listed = dataDifferences(r.Tables[req.GetTable()].Shown(datacompare.Kind(kind)), req.GetKind())
+	}
+	if kind < 0 && listed == nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, "the compare has no such table or kind")
 	}
 	size := int(req.GetPageSize())
@@ -239,34 +267,73 @@ func (s *Service) ListDataDifferences(ctx context.Context, req *dbselectv1.ListD
 			return nil, connect.NewError(connect.CodeInvalidArgument, "the page token is not one of this list's")
 		}
 	}
-	rows := r.Tables[req.GetTable()].Shown(datacompare.Kind(kind))
-	from = min(from, len(rows))
-	to := min(from+size, len(rows))
-	resp := dbselectv1.ListDataDifferencesResponse_builder{Listed: proto.Uint32(uint32(len(rows)))}.Build()
-	if to < len(rows) {
+	from = min(from, len(listed))
+	to := min(from+size, len(listed))
+	resp := dbselectv1.ListDataDifferencesResponse_builder{Listed: proto.Uint32(uint32(len(listed))), Differences: listed[from:to]}.Build()
+	if to < len(listed) {
 		resp.SetNextPageToken(strconv.Itoa(to))
 	}
-	out := make([]*dbselectv1.DataDifference, 0, to-from)
-	for _, row := range rows[from:to] {
+	return resp, nil
+}
+
+func dataDifferences(rows []datacompare.Row, kind dbselectv1.DataDifferenceKind) []*dbselectv1.DataDifference {
+	out := make([]*dbselectv1.DataDifference, 0, len(rows))
+	for _, row := range rows {
 		changed := make([]uint32, len(row.Changed))
 		for i, c := range row.Changed {
 			changed[i] = uint32(c)
 		}
 		out = append(out, dbselectv1.DataDifference_builder{
-			Id: proto.String(hex.EncodeToString(row.ID[:])), Kind: req.GetKind().Enum(),
+			Id: proto.String(hex.EncodeToString(row.ID[:])), Kind: kind.Enum(),
 			Source: dataValues(row.Source), Target: dataValues(row.Target), Changed: changed,
+			SourceNumber: proto.Uint64(row.Number), TargetNumber: proto.Uint64(row.TargetNumber), Times: proto.Uint64(row.Times),
 		}.Build())
 	}
-	resp.SetDifferences(out)
-	return resp, nil
+	return out
+}
+
+func dataRepeats(repeats []datacompare.Repeat) []*dbselectv1.DataDifference {
+	rows := func(from []datacompare.RepeatedRow) []*dbselectv1.DataRepeatedRow {
+		out := make([]*dbselectv1.DataRepeatedRow, len(from))
+		for i, r := range from {
+			out[i] = dbselectv1.DataRepeatedRow_builder{Number: proto.Uint64(r.Number), Values: dataValues(r.Values)}.Build()
+		}
+		return out
+	}
+	out := make([]*dbselectv1.DataDifference, len(repeats))
+	for i, r := range repeats {
+		out[i] = dbselectv1.DataDifference_builder{
+			Id: proto.String("repeat-" + strconv.Itoa(i)), Kind: dbselectv1.DataDifferenceKind_DATA_DIFFERENCE_KIND_REPEATED.Enum(),
+			Repeat: dbselectv1.DataRepeat_builder{Source: rows(r.Source), Target: rows(r.Target), SourceRows: proto.Uint64(r.SourceRows), TargetRows: proto.Uint64(r.TargetRows)}.Build(),
+		}.Build()
+	}
+	return out
+}
+
+func dataSkips(skips []datacompare.Skip) []*dbselectv1.DataDifference {
+	out := make([]*dbselectv1.DataDifference, len(skips))
+	for i, s := range skips {
+		b := dbselectv1.DataNotCompared_builder{Number: proto.Uint64(s.Number), Reason: proto.String(s.Reason)}
+		if s.Column != "" {
+			b.Column, b.Value = proto.String(s.Column), dataValue(s.Value)
+		}
+		out[i] = dbselectv1.DataDifference_builder{
+			Id: proto.String("row-" + strconv.FormatUint(s.Number, 10)), Kind: dbselectv1.DataDifferenceKind_DATA_DIFFERENCE_KIND_NOT_COMPARED.Enum(), NotCompared: b.Build(),
+		}.Build()
+	}
+	return out
 }
 
 func dataValues(values []datacompare.Value) []*dbselectv1.DataValue {
 	out := make([]*dbselectv1.DataValue, len(values))
 	for i, v := range values {
-		out[i] = dbselectv1.DataValue_builder{Null: proto.Bool(v.Null), Text: proto.String(v.Text), Truncated: proto.Bool(v.Cut)}.Build()
+		out[i] = dataValue(v)
 	}
 	return out
+}
+
+func dataValue(v datacompare.Value) *dbselectv1.DataValue {
+	return dbselectv1.DataValue_builder{Null: proto.Bool(v.Null), Text: proto.String(v.Text), Truncated: proto.Bool(v.Cut), Absent: proto.Bool(v.Absent)}.Build()
 }
 
 func dataSelection(tables []*dbselectv1.DataTableSelection) (datacompare.Selection, error) {
@@ -365,7 +432,7 @@ func syncError(plan *datacompare.Plan, err error) *connect.Error {
 	var refused *datacompare.RefusedError
 	var selected *datacompare.SelectionError
 	switch {
-	case errors.Is(err, datacompare.ErrReadOnly):
+	case errors.Is(err, datacompare.ErrReadOnly), errors.Is(err, datacompare.ErrReopened):
 		return connect.NewError(connect.CodeFailedPrecondition, err.Error())
 	case errors.As(err, &selected):
 		return connect.NewError(connect.CodeInvalidArgument, err.Error())
@@ -433,6 +500,9 @@ func (s *Service) WriteDataSync(ctx context.Context, req *dbselectv1.WriteDataSy
 		if path, err = outfile.FullPath(req.GetPath()); err != nil {
 			return exportFileError(err)
 		}
+		if err := keepsCompared(r, path); err != nil {
+			return err
+		}
 		if to, finish, err = createFile(path, req.GetOverwrite()); err != nil {
 			return exportFileError(err)
 		}
@@ -459,6 +529,75 @@ func (s *Service) WriteDataSync(ctx context.Context, req *dbselectv1.WriteDataSy
 	return stream.Send(dbselectv1.WriteDataSyncResponse_builder{
 		Done: dbselectv1.DataScript_builder{Path: proto.String(path), Text: proto.String(text.String()), Rows: proto.Uint64(rows)}.Build(),
 	}.Build())
+}
+
+func (s *Service) WriteDataReport(ctx context.Context, req *dbselectv1.WriteDataReportRequest, stream dbselectv1connect.DbSelectServiceWriteDataReportServerStream) error {
+	r, err := heldCompare(ctx, req.GetCompareId())
+	if err != nil {
+		return err
+	}
+	path, err := outfile.FullPath(req.GetPath())
+	if err != nil {
+		return exportFileError(err)
+	}
+	if err := keepsCompared(r, path); err != nil {
+		return err
+	}
+	file, finish, err := createFile(path, req.GetOverwrite())
+	if err != nil {
+		return exportFileError(err)
+	}
+	ctx, stop := context.WithCancel(ctx)
+	defer stop()
+	buf := bufio.NewWriterSize(file, exportBuffer)
+	found, err := writeReport(ctx, r, int(req.GetTable()), buf, syncProgress(stop, func(p *dbselectv1.DataSyncProgress) error {
+		return stream.Send(dbselectv1.WriteDataReportResponse_builder{Progress: p}.Build())
+	}))
+	if err == nil {
+		err = buf.Flush()
+	}
+	if ferr := finish(err == nil); err == nil {
+		err = ferr
+	}
+	if err != nil {
+		return syncError(r.Plan, err)
+	}
+	return stream.Send(dbselectv1.WriteDataReportResponse_builder{
+		Done: dbselectv1.DataReport_builder{Path: proto.String(path), Rows: proto.Uint64(found)}.Build(),
+	}.Build())
+}
+
+func writeReport(ctx context.Context, r *datacompare.Result, table int, to *bufio.Writer, progress func(table int, lines uint64)) (uint64, error) {
+	csv, err := resultfile.New(to, resultfile.Options{Format: dbselectv1.ExportFormat_EXPORT_FORMAT_CSV, QuoteEmpty: true})
+	if err != nil {
+		return 0, err
+	}
+	found, err := r.Report(ctx, table, func(names []string) error {
+		columns := make([]*dbselectv1.ResultColumn, len(names))
+		for i, name := range names {
+			columns[i] = dbselectv1.ResultColumn_builder{Name: proto.String(name)}.Build()
+		}
+		return csv.Columns(columns)
+	}, func(values []datacompare.Value) error {
+		cells := make([]*dbselectv1.Cell, len(values))
+		for i, v := range values {
+			cells[i] = dbselectv1.Cell_builder{Text: proto.String(v.Text), IsNull: proto.Bool(v.Null)}.Build()
+		}
+		progress(table, csv.Count()+1)
+		return csv.Rows([]*dbselectv1.Row{dbselectv1.Row_builder{Cells: cells}.Build()})
+	})
+	if err != nil {
+		return 0, err
+	}
+	return found, csv.End()
+}
+
+// keepsCompared refuses to write over a data file either side reads.
+func keepsCompared(r *datacompare.Result, path string) error {
+	if err := keepsDataFiles(r.Plan.Source.DB, path); err != nil {
+		return err
+	}
+	return keepsDataFiles(r.Plan.Target.DB, path)
 }
 
 func createFile(path string, overwrite bool) (io.Writer, func(ok bool) error, error) {

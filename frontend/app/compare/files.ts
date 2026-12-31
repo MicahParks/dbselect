@@ -1,5 +1,129 @@
+import { isFiles } from "~/files/model";
+import { type Connection, Engine } from "~/gen/dbselect/v1/connection_pb";
+import type { DataTable } from "~/gen/dbselect/v1/data_compare_pb";
+import type { DataFile } from "~/gen/dbselect/v1/files_pb";
+import { client, queryClient } from "~/lib/api";
 import type { FileKind } from "~/lib/desktop";
-import type { Comparison, SourceFormat } from "~/workspace/store";
+import { catalogQuery, refreshSession } from "~/lib/session";
+import { countOf } from "~/lib/text";
+import { compareHref, compareTabId, type Comparison, type SourceFormat } from "~/workspace/store";
+import { paired } from "./data-plan";
+import { dataCompare, placeOf } from "./data-store";
+
+/** FILES_SCHEMA is the one schema a connection of files has, each of them a table of it. */
+export const FILES_SCHEMA = "main";
+
+/** FileSides says which sides of a compare are files: one is only ever read, so nothing is written to it. */
+export interface FileSides {
+  source: boolean;
+  target: boolean;
+}
+
+/** Place is one table, or one file, of an open connection. */
+export interface Place {
+  connectionId: string;
+  schema: string;
+  table: string;
+}
+
+/** comparePair is the address of a compare of one table or file with one other, their pair set for it to show. */
+export function comparePair(target: Place, source: Place): string {
+  const comparison: Comparison = {
+    source: source.connectionId === target.connectionId ? "" : source.connectionId,
+    sourceSchema: source.schema,
+    targetSchema: target.schema,
+    view: "data",
+    table: target.table,
+  };
+  const store = dataCompare(
+    placeOf(target.connectionId, compareTabId(comparison), comparison.table),
+  );
+  const held = store.snapshot().narrowing[target.table];
+  if (held?.source !== source.table && !store.syncing) {
+    store.clear();
+    store.set({
+      narrowing: paired({}, target.table, source.table),
+      included: {},
+      folds: [target.table],
+    });
+  }
+  return compareHref(target.connectionId, comparison);
+}
+
+/** compareFiles is the address of a compare of one file of a connection with another of them, the first at first. */
+export function compareFiles(connectionId: string, file: string, files: readonly string[]): string {
+  const place = (table: string) => ({ connectionId, schema: FILES_SCHEMA, table });
+  const other = files.find((name) => name !== file);
+  return other === undefined
+    ? compareHref(connectionId, {
+        source: "",
+        sourceSchema: FILES_SCHEMA,
+        targetSchema: FILES_SCHEMA,
+        view: "data",
+      })
+    : comparePair(place(other), place(file));
+}
+
+async function fileAt(connectionId: string, path: string): Promise<Place | undefined> {
+  const { schemas } = await queryClient.fetchQuery(catalogQuery(connectionId, false));
+  for (const schema of schemas) {
+    const file = schema.relations.find((r) => r.comment === path);
+    if (file) {
+      return { connectionId, schema: schema.name, table: file.name };
+    }
+  }
+  return undefined;
+}
+
+/**
+ * compareWithFile is the address of a compare of a table with the file at a path, which is opened as a connection
+ * of its own where none of those open has it.
+ */
+export async function compareWithFile(
+  target: Place,
+  path: string,
+  connections: readonly Connection[],
+): Promise<string> {
+  for (const connection of connections.filter(isFiles)) {
+    const found = await fileAt(connection.id, path);
+    if (found) {
+      return comparePair(target, found);
+    }
+  }
+  const { connection, unopenedFiles } = await client.connect({
+    source: {
+      case: "fields",
+      value: {
+        engine: Engine.FILES,
+        target: { case: "files", value: { files: [{ path } as DataFile] } },
+      },
+    },
+  });
+  await refreshSession();
+  const opened =
+    connection && (await fileAt(connection.id, connection.files?.files[0]?.path ?? path));
+  if (!opened) {
+    throw new Error(unopenedFiles[0]?.reason || `${path} could not be opened`);
+  }
+  return comparePair(target, opened);
+}
+
+/** countPairs counts what is compared: tables, or pairs of files. */
+export function countPairs(count: number, files: FileSides): string {
+  return files.target ? countOf(count, "pair of files", "pairs of files") : countOf(count, "table");
+}
+
+/** sidesOf are the names a pair's two sides are told apart by. */
+export function sidesOf(table: DataTable, files: FileSides): { source: string; target: string } {
+  if (files.source !== files.target) {
+    return files.source
+      ? { source: "the file", target: "the table" }
+      : { source: "the table", target: "the file" };
+  }
+  return table.source === table.target
+    ? { source: "the source", target: "the target" }
+    : { source: table.source, target: table.target };
+}
 
 /** A SourceKind is one kind of file a compare may have on a side. */
 export interface SourceKind {

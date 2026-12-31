@@ -1,3 +1,5 @@
+import { writeFileSync } from "node:fs";
+
 import { expect, test } from "@playwright/test";
 
 import { savedSQLiteName } from "../playwright.config";
@@ -9,6 +11,7 @@ import {
   connectSaved,
   connectionMenu,
   openDialog,
+  openFiles,
   openSupport,
   openTable,
   pendingBar,
@@ -23,7 +26,7 @@ import { standIn } from "./stand-in";
 
 const localHosts = ["localhost", "127.0.0.1", "[::1]"];
 
-test("requests nothing from another host", async ({ page }) => {
+test("requests nothing from another host", async ({ page }, testInfo) => {
   const site = standIn("app");
   const remote: string[] = [];
   await page.route("**/*", (route) => {
@@ -65,6 +68,16 @@ test("requests nothing from another host", async ({ page }) => {
   await openTable(page, "main", "e2e_customers");
   await expect(page.getByText("customer_001")).toBeVisible();
   await page.waitForLoadState("networkidle");
+
+  const file = testInfo.outputPath("offline.csv");
+  writeFileSync(file, "id,name\n1,from a file\n");
+  await page.goto("/connect");
+  await openFiles(page, [file]);
+  await expect(page.getByText("from a file")).toBeVisible();
+  await page.getByRole("tab", { name: "Problems" }).click();
+  await expect(page.getByText("No problems found")).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  await connectSaved(page, savedSQLiteName);
 
   // What a saved connection's menu adds: a compare before its source is picked, and the two dialogs that look
   // for the database's own tools.

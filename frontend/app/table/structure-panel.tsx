@@ -62,7 +62,16 @@ const constraintKinds = [
  * indexes, triggers, and name, a view's query, and either's comment. shown is a Structure tab shown once: a
  * definition GetRelation left out is read only then.
  */
-export function StructurePanel({ relation, shown }: { relation: RelationDetails; shown: boolean }) {
+export function StructurePanel({
+  relation,
+  shown,
+  statistics,
+}: {
+  relation: RelationDetails;
+  shown: boolean;
+  /** statistics draws what the columns hold, for a data file's table. */
+  statistics?: (narrow: boolean) => ReactNode;
+}) {
   const { connection, store, pending, structure } = useWorkspace();
   const deferred = useQuery({
     ...relationDefinitionQuery(connection.id, relation.schema, relation.name),
@@ -216,6 +225,7 @@ export function StructurePanel({ relation, shown }: { relation: RelationDetails;
       count: formatCount(relation.columns.length),
       pending: changes.columns.size + changes.newColumns.length > 0,
     },
+    ...(statistics ? [{ id: "statistics", label: "Statistics", pending: false }] : []),
     ...(keysShown
       ? [
           {
@@ -488,6 +498,11 @@ export function StructurePanel({ relation, shown }: { relation: RelationDetails;
           <MetaGrid label="Columns" {...columnList} narrow={medium} />
           {!keysShown && fixedKeys}
         </Section>
+        {statistics && (
+          <Section part="statistics" headId={headId("statistics")} title="Statistics">
+            {statistics(narrow)}
+          </Section>
+        )}
         {keysShown && (
           <Section
             part="keys"

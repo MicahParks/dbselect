@@ -421,6 +421,23 @@ func TestTunnelsLogInAgainAfterTheFirstHopDrops(t *testing.T) {
 	}
 }
 
+// A dial right after a drop finds both logins still open, neither having heard of it yet.
+func TestTunnelsLogInAgainAsTheFirstHopDrops(t *testing.T) {
+	bastion, _, route := chain(t)
+	echoAddr := sshtest.NewEchoServer(t)
+	h, err := newTunnels().acquire(t.Context(), route)
+	if err != nil {
+		t.Fatalf("Failed to acquire the route: %v", err)
+	}
+	t.Cleanup(h.Close)
+	for range 20 {
+		bastion.Drop()
+		if err := echo(t, h, echoAddr); err != nil {
+			t.Fatalf("Failed to dial as the bastion dropped: %v", err)
+		}
+	}
+}
+
 func TestTunnelsRefuseAnUnknownInnerHostKey(t *testing.T) {
 	bastion, inner, route := chain(t)
 	route[1].KnownHostsFiles = []string{bastion.WriteKnownHosts(t)}

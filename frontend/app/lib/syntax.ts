@@ -53,10 +53,10 @@ export function bareIdent(engine: Engine, name: string): string {
 
 /**
  * filedSchemas is an engine whose schemas are where the app files its objects and not names its SQL takes:
- * Firebird 5's PUBLIC and SYSTEM, and DynamoDB's region.
+ * Firebird 5's PUBLIC and SYSTEM, DynamoDB's region, and the main of data files.
  */
 export function filedSchemas(engine: Engine): boolean {
-  return engine === Engine.FIREBIRD || engine === Engine.DYNAMODB;
+  return engine === Engine.FIREBIRD || engine === Engine.DYNAMODB || engine === Engine.FILES;
 }
 
 /** qualify is a relation's name as the engine's SQL names it: with its schema, but where the schema is filed. */

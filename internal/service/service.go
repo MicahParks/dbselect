@@ -79,6 +79,11 @@ func queryContext(ctx context.Context, store *config.Store) (context.Context, co
 
 func connectionProto(c *session.Conn) *dbselectv1.Connection {
 	info := c.DB.Info()
+	var files *dbselectv1.DataFiles
+	if db, ok := c.DB.(engine.DataFiles); ok {
+		open, _ := db.OpenFiles()
+		files = dbselectv1.DataFiles_builder{Files: open}.Build()
+	}
 	return dbselectv1.Connection_builder{
 		Id:               proto.String(c.ID),
 		SavedName:        proto.String(c.SavedName),
@@ -97,6 +102,7 @@ func connectionProto(c *session.Conn) *dbselectv1.Connection {
 		Privileged:       proto.Bool(info.Privileged),
 		Color:            proto.String(c.Color),
 		ConfirmWrites:    proto.Bool(c.ConfirmWrites),
+		Files:            files,
 	}.Build()
 }
 
@@ -135,6 +141,7 @@ func traitsProto(t engine.Traits) *dbselectv1.EngineTraits {
 	return dbselectv1.EngineTraits_builder{
 		Engine:                   t.Engine.Enum(),
 		File:                     proto.Bool(t.File),
+		Files:                    proto.Bool(t.Files),
 		DefaultPort:              proto.Uint32(t.DefaultPort),
 		TlsPort:                  proto.Uint32(t.TLSPort),
 		TlsModes:                 t.TLSModes,

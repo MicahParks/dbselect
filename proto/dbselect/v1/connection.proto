@@ -2,6 +2,7 @@ edition = "2024";
 
 package dbselect.v1;
 
+import "dbselect/v1/files.proto";
 import "dbselect/v1/table_change.proto";
 
 enum Engine {
@@ -32,6 +33,8 @@ enum Engine {
   ENGINE_OPENSEARCH = 15;
   // DynamoDB is reached by PartiQL over AWS's API: ServerTarget.aws names its region and how it signs in.
   ENGINE_DYNAMODB = 16;
+  // Data files, as CSV, are opened by their paths as the read-only tables of one connection, with SQLite's SQL.
+  ENGINE_FILES = 17;
 }
 
 // Capability is what an engine does beyond the core every engine has. The UI hides what a connection lacks.
@@ -205,6 +208,8 @@ message EngineTraits {
   // explain_analyze reports an engine whose EXPLAIN also runs the statement and reports what it did:
   // EXPLAIN_MODE_ANALYZE, on an engine with CAPABILITY_EXPLAIN.
   bool explain_analyze = 20;
+  // files reports an engine that opens the customer's own data files: ConnectionFields.files.
+  bool files = 21;
   // client_commands are the commands of the engine's own client that a query tab's script may hold, as its editor
   // completes them.
   repeated ClientCommand client_commands = 30;
@@ -331,6 +336,7 @@ message ConnectionFields {
     ServerTarget server = 2;
     // file is a SQLite database's path on the machine the app runs on, or on the SSH server where ssh is set.
     string file = 3;
+    DataFiles files = 4;
   }
 }
 
@@ -504,6 +510,8 @@ message Connection {
   // color and confirm_writes are the saved connection's, or the Connect once request's.
   string color = 16;
   bool confirm_writes = 17;
+  // files are the data files opened, on an engine whose traits say files.
+  DataFiles files = 18;
 }
 
 // Database is one of the server's databases.

@@ -34,8 +34,20 @@ message Cell {
   bool absent = 3;
 }
 
+// RowProblem is how a data file's row is not as its others are: more fields than the header, fewer, or bytes that the
+// encoding cannot read.
+enum RowProblem {
+  ROW_PROBLEM_UNSPECIFIED = 0;
+  ROW_PROBLEM_LONG = 1;
+  ROW_PROBLEM_SHORT = 2;
+  ROW_PROBLEM_UNREADABLE = 3;
+}
+
 message Row {
   repeated Cell cells = 1;
+  // number is the row's place in its data file, from 1; zero elsewhere. problem is what is wrong with it there.
+  uint64 number = 2;
+  RowProblem problem = 3;
 }
 
 // ParameterType is how the value of a :name placeholder is typed when it is bound.
@@ -241,6 +253,7 @@ message SortKey {
 }
 
 message ColumnFilter {
+  // column is empty only on a connection to files, with contains: any column may hold the text.
   string column = 1;
   oneof match {
     string contains = 2;
@@ -270,6 +283,8 @@ message ValueSet {
 message RowCount {
   uint64 value = 1;
   bool exact = 2;
+  // counting is a data file still being read, with the rows found so far for its value.
+  bool counting = 3;
 }
 
 message DistinctValue {
