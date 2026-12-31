@@ -1,6 +1,7 @@
 package postgres
 
 import (
+	"context"
 	"encoding/binary"
 	"io"
 	"net"
@@ -10,6 +11,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
 	"github.com/MicahParks/dbselect/internal/engine"
@@ -121,6 +123,43 @@ func TestCockroachCluster(t *testing.T) {
 
 	t.Run("activity, a cancel, and an end from another node", func(t *testing.T) {
 		cockroachCancels(t, nodes[0], nodes[1])
+	})
+
+	t.Run("lock waits between two nodes, from each", func(t *testing.T) {
+		for i, id := range ids {
+			t.Run("node "+id, func(t *testing.T) {
+				enginetest.LockWaits(t, cockroachChain(nodes[i], nodes[(i+1)%len(nodes)]))
+			})
+		}
+	})
+
+	t.Run("a schema change held open keeps the lock waits, not the sessions", func(t *testing.T) {
+		tx, err := nodes[0].pool.Begin(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = tx.Rollback(context.WithoutCancel(ctx)) }()
+		for _, statement := range []string{"SET LOCAL autocommit_before_ddl = off", "CREATE TABLE crtest.held_open (id INT8 PRIMARY KEY)"} {
+			if _, err := tx.Exec(ctx, statement); err != nil {
+				t.Fatalf("%s: %v", statement, err)
+			}
+		}
+		// The lock waits are read only once a statement has run a while.
+		slept := make(chan struct{})
+		go func() {
+			defer close(slept)
+			_, _ = nodes[2].pool.Exec(ctx, "SELECT pg_sleep(5)")
+		}()
+		defer func() { <-slept }()
+		time.Sleep(cockroachWaitsAfter + 500*time.Millisecond)
+		start := time.Now()
+		activity, err := nodes[1].Activity(ctx)
+		if err != nil || len(activity.Backends) < 2 {
+			t.Fatalf("%d sessions, %v", len(activity.Backends), err)
+		}
+		if took := time.Since(start); took < cockroachWaitsLimit || took > 2*cockroachWaitsLimit {
+			t.Errorf("took %s, not the limit %s", took, cockroachWaitsLimit)
+		}
 	})
 
 	t.Run("a console's cancel reaches its node", func(t *testing.T) {

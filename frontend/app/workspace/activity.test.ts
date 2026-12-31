@@ -41,6 +41,30 @@ describe("chainsOf", () => {
     expect(at(40n)).toBeUndefined();
   });
 
+  it("places sessions listed by a string id, which have no pid", () => {
+    const listed = (queryId: string, state: string, blockedByQueryIds: string[] = []) =>
+      sessionOf(
+        create(BackendActivitySchema, { queryId, state, client: true, blockedByQueryIds }),
+        0,
+      );
+    const last = "18f63434b18e29a2";
+    const first = "18f63434b16db4f9";
+    const holder = "18f63434b1229a50";
+    const sessions = [
+      listed(last, "active", [holder, first]),
+      listed(first, "active", [holder]),
+      listed(holder, "idle"),
+      listed("18f63434b1a2fc18", "active"),
+    ];
+    const chains = chainsOf(sessions);
+    const at = (id: string) => chains.get(sessions.find((s) => s.id === id)!.key);
+    expect(chains.size).toBe(3);
+    expect(at(holder)).toMatchObject({ blocking: 2, depth: 0, holders: [] });
+    expect(at(last)).toMatchObject({ blocking: 0, depth: 2 });
+    expect(at(last)?.holders.map((h) => h.id)).toEqual([holder, first]);
+    expect(at(last)?.root.id).toBe(holder);
+  });
+
   it("leaves out a holder that is not listed, and a session that names itself", () => {
     const sessions = [session(20, "active", [99]), session(30, "active", [30])];
     expect(chainsOf(sessions).size).toBe(0);

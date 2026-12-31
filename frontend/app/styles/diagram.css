@@ -481,6 +481,7 @@
   background: transparent;
   color: var(--wa-color-text-link);
   font-size: inherit;
+  text-align: start;
   text-decoration: underline;
   cursor: pointer;
 }

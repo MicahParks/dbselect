@@ -1504,7 +1504,7 @@ export enum Capability {
   DUMP_RESTORE = 30,
 
   /**
-   * The activity view's lock waits: BackendActivity.blocked_by.
+   * The activity view's lock waits: BackendActivity.blocked_by, or blocked_by_query_ids.
    *
    * @generated from enum value: CAPABILITY_LOCK_WAITS = 31;
    */

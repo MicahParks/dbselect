@@ -75,10 +75,10 @@ export function SessionRow({
             {s.blockedBy.length > 0 && (
               <span className="session-waits-for">
                 Waiting for{" "}
-                {s.blockedBy.map((pid, i) => {
-                  const holder = chain?.holders.find((h) => h.pid === pid);
+                {s.blockedBy.map((id, i) => {
+                  const holder = chain?.holders.find((h) => h.id === id);
                   return (
-                    <Fragment key={String(pid)}>
+                    <Fragment key={id}>
                       {i > 0 && ", "}
                       {holder ? (
                         <button
@@ -88,10 +88,10 @@ export function SessionRow({
                           title={`Show session ${holder.name}`}
                           onClick={() => onShow(holder)}
                         >
-                          {String(pid)}
+                          {id}
                         </button>
                       ) : (
-                        <span className="mono">{String(pid)}</span>
+                        <span className="mono">{id}</span>
                       )}
                     </Fragment>
                   );

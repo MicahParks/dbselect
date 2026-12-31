@@ -15,11 +15,13 @@ import (
 type Chain struct {
 	// DB lists the sessions and opens the chain's consoles, as a login that may read the server's lock waits.
 	DB engine.DB
+	// Other opens the waiting update's console where it is another node of DB's cluster; nil is DB.
+	Other engine.DB
 	// Make makes the table with its one row, committed, and Drop removes it.
 	Make, Drop []string
 	// Begin opens a console's transaction; empty where a statement opens one.
 	Begin string
-	// ID is a query of one cell: the session's own id, as BackendActivity.pid lists it.
+	// ID is a query of one cell: the session's own id, as BackendActivity's pid or query_id lists it.
 	ID string
 	// Update changes the row, so it holds the row's lock until its transaction ends, and waits for another's.
 	Update string
@@ -43,9 +45,9 @@ func LockWaits(t *testing.T, c Chain) {
 	ExecCommitted(t, c.DB, c.Make...)
 	t.Cleanup(func() { Try(t, c.DB, c.Drop...) })
 
-	session := func() (engine.Console, int64) {
+	session := func(db engine.DB) (engine.Console, string) {
 		t.Helper()
-		console, err := c.DB.Console(ctx)
+		console, err := db.Console(ctx)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -54,10 +56,9 @@ func LockWaits(t *testing.T, c Chain) {
 		if c.Begin != "" {
 			Run(t, console, c.Begin)
 		}
-		cell := Value(t, console, c.ID)
-		id, err := strconv.ParseInt(cell, 10, 64)
-		if err != nil {
-			t.Fatalf("%s: %q is no session id", c.ID, cell)
+		id := Value(t, console, c.ID)
+		if id == "" {
+			t.Fatalf("%s: no session id", c.ID)
 		}
 		return console, id
 	}
@@ -74,9 +75,9 @@ func LockWaits(t *testing.T, c Chain) {
 	}
 	// listed polls the listing until the session waits for what want accepts, and fails the test with what it
 	// last waited for.
-	listed := func(who string, id int64, want func([]int64) bool) {
+	listed := func(who, id string, want func([]string) bool) {
 		t.Helper()
-		var got []int64
+		var got []string
 		for deadline := time.Now().Add(15 * time.Second); time.Now().Before(deadline); time.Sleep(50 * time.Millisecond) {
 			activity, err := lister.Activity(ctx)
 			if err != nil {
@@ -84,19 +85,28 @@ func LockWaits(t *testing.T, c Chain) {
 			}
 			got = nil
 			for _, b := range activity.Backends {
-				if b.GetPid() == id {
-					got = b.GetBlockedBy()
+				switch id {
+				case strconv.FormatInt(b.GetPid(), 10):
+					for _, holder := range b.GetBlockedBy() {
+						got = append(got, strconv.FormatInt(holder, 10))
+					}
+				case b.GetQueryId():
+					got = b.GetBlockedByQueryIds()
 				}
 			}
 			if want(got) {
 				return
 			}
 		}
-		t.Errorf("%s, session %d, waits for %v", who, id, got)
+		t.Errorf("%s, session %s, waits for %v", who, id, got)
 	}
 
-	holder, a := session()
-	waiter, b := session()
+	other := c.Other
+	if other == nil {
+		other = c.DB
+	}
+	holder, a := session(c.DB)
+	waiter, b := session(other)
 	Run(t, holder, c.Update)
 	rollback := func(console engine.Console) {
 		if tx, ok := console.(engine.Transactor); ok {
@@ -114,20 +124,18 @@ func LockWaits(t *testing.T, c Chain) {
 		}
 	}()
 
-	listed("the waiting update", b, func(got []int64) bool { return slices.Equal(got, []int64{a}) })
-	listed("the holder", a, func(got []int64) bool { return len(got) == 0 })
+	listed("the waiting update", b, func(got []string) bool { return slices.Equal(got, []string{a}) })
+	listed("the holder", a, func(got []string) bool { return len(got) == 0 })
 	if len(c.Alter) == 0 {
 		return
 	}
-	changer, id := session()
+	changer, id := session(c.DB)
 	altered = waiting(changer, c.Alter...)
-	both := []int64{a, b}
-	slices.Sort(both)
-	listed("the waiting schema change", id, func(got []int64) bool {
-		if c.Every {
-			return slices.Equal(got, both)
+	listed("the waiting schema change", id, func(got []string) bool {
+		if c.Every && len(got) != 2 {
+			return false
 		}
-		return len(got) > 0 && !slices.ContainsFunc(got, func(holder int64) bool { return !slices.Contains(both, holder) })
+		return len(got) > 0 && !slices.ContainsFunc(got, func(holder string) bool { return holder != a && holder != b })
 	})
 }
 

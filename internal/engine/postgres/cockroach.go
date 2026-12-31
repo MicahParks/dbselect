@@ -45,7 +45,7 @@ var cockroachSupport = []engine.Support{
 	engine.Full(dbselectv1.Capability_CAPABILITY_ACTIVITY, ""),
 	engine.Full(dbselectv1.Capability_CAPABILITY_CANCEL_QUERY, ""),
 	engine.Full(dbselectv1.Capability_CAPABILITY_TERMINATE_SESSION, ""),
-	engine.TierTwo(dbselectv1.Capability_CAPABILITY_LOCK_WAITS),
+	engine.Partial(dbselectv1.Capability_CAPABILITY_LOCK_WAITS, "a statement's wait for a row, for a login with VIEWACTIVITY; a schema change's wait is tied to no session"),
 	engine.Full(dbselectv1.Capability_CAPABILITY_CASCADE_DELETE, ""),
 	engine.Full(dbselectv1.Capability_CAPABILITY_OTHER_DATABASES, ""),
 	engine.Full(dbselectv1.Capability_CAPABILITY_ALTER_COLUMN, ""),
@@ -214,7 +214,67 @@ func (d *DB) cockroachActivity(ctx context.Context) (engine.Activity, error) {
 	if err := rows.Err(); err != nil {
 		return engine.Activity{}, fmt.Errorf("failed to read activity: %w", err)
 	}
+	if slices.ContainsFunc(out, func(a *dbselectv1.BackendActivity) bool {
+		return a.HasQueryStartTime() && read.Sub(a.GetQueryStartTime().AsTime()) >= cockroachWaitsAfter
+	}) {
+		waits, err := d.cockroachWaits(ctx)
+		if err != nil {
+			return engine.Activity{}, fmt.Errorf("failed to read lock waits: %w", err)
+		}
+		for _, a := range out {
+			a.SetBlockedByQueryIds(engine.Holders(a.GetQueryId(), waits[a.GetQueryId()]))
+		}
+	}
 	return engine.Activity{Backends: out, ReadTime: read}, nil
+}
+
+// ListsLockWaits: cluster_locks names the transactions that hold a lock and those that wait for it.
+func (*Cockroach) ListsLockWaits() {}
+
+const (
+	// cockroachWaitsAfter is how long a statement runs before the lock waits are read: every range of the cluster
+	// answers for its locks, too much to ask at each refresh for waits that end by themselves.
+	cockroachWaitsAfter = time.Second
+	// cockroachWaitsLimit ends a read of the lock waits a cluster of many ranges is slow to answer, or one that
+	// waits itself: it reads every table's descriptor, which an open transaction's schema change locks.
+	cockroachWaitsLimit = 2 * time.Second
+)
+
+// cockroachWaitsSQL lists a waiting session's id and the id of a session that holds the lock it waits for, reading
+// the cluster's locks once. A login with VIEWACTIVITYREDACTED reads every key as empty, which pairs nothing.
+const cockroachWaitsSQL = `
+WITH locks AS MATERIALIZED (
+    SELECT lock_key, txn_id, granted FROM crdb_internal.cluster_locks WHERE contended AND lock_key <> ''
+), txns AS MATERIALIZED (
+    SELECT id, session_id FROM crdb_internal.cluster_transactions
+)
+SELECT w.session_id, h.session_id
+FROM locks p
+JOIN locks g ON g.lock_key = p.lock_key AND g.granted
+JOIN txns w ON w.id = p.txn_id
+JOIN txns h ON h.id = g.txn_id
+WHERE NOT p.granted`
+
+// cockroachWaits is each waiting session's holders by its id. A read the server refuses, as it does a login without
+// VIEWACTIVITY, or one ended at its limit adds none.
+func (d *DB) cockroachWaits(ctx context.Context) (map[string][]string, error) {
+	limited, cancel := context.WithTimeout(ctx, cockroachWaitsLimit)
+	defer cancel()
+	waits := make(map[string][]string)
+	var waiter, holder string
+	rows, _ := d.pool.Query(limited, cockroachWaitsSQL)
+	_, err := pgx.ForEachRow(rows, []any{&waiter, &holder}, func() error {
+		waits[waiter] = append(waits[waiter], holder)
+		return nil
+	})
+	var refused *pgconn.PgError
+	switch {
+	case err == nil, ctx.Err() != nil:
+		return waits, err
+	case limited.Err() != nil, errors.As(err, &refused):
+		return nil, nil
+	}
+	return nil, err
 }
 
 var errNoStatement = errors.New("the session is running no statement")

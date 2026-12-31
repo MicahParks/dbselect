@@ -51,6 +51,7 @@ import {
   browseCustomers,
   cascadeRoundTrip,
   chooseEngine,
+  cockroachLocks,
   connectOnce,
   connectSaved,
   deleteGamma,
@@ -1155,6 +1156,49 @@ for (const tab of urlTabs) {
     await expect(statusLine(page).getByText(tab.version)).toBeVisible();
   });
 }
+
+test("CockroachDB ties a lock's waiters to the session that blocks them, and ends it", async ({
+  page,
+}) => {
+  const locks = await cockroachLocks();
+  try {
+    await connectSaved(page, savedCockroachDBName);
+    await serverActivity(page);
+    const session = (id: string) =>
+      page.getByRole("row").filter({ has: page.getByRole("cell", { name: id, exact: true }) });
+    const holder = session(locks.holder);
+    await expect(holder).toContainText("Blocking 2");
+    await expect(page.getByText(/^\d+ blocked$/)).toBeVisible();
+    for (const id of locks.waiters) {
+      await expect(session(id)).toContainText(`Waiting for ${locks.holder}`);
+    }
+    await flip(page, "Active only");
+    await expect(holder).toBeVisible();
+
+    const link = { name: `Show session ${locks.holder}` };
+    await session(locks.waiters[0]!).getByRole("button", link).click();
+    await expect(holder).toBeFocused();
+    await expect(holder).toHaveAttribute("data-marked");
+
+    // A session's id is 32 digits: a narrow window's card holds two of them whole.
+    await page.setViewportSize({ width: 390, height: 844 });
+    const waiter = session(locks.waiters[1]!);
+    await waiter.scrollIntoViewIfNeeded();
+    expect(await waiter.evaluate((row) => row.scrollWidth <= row.clientWidth)).toBe(true);
+    await waiter.getByRole("button", link).click();
+    await expect(holder).toBeInViewport();
+
+    await holder.getByRole("button", { name: "Terminate" }).click();
+    await page
+      .locator("wa-dialog[open]")
+      .getByRole("button", { name: "Terminate", exact: true })
+      .click();
+    await expect(toast(page, `Terminated session ${locks.holder}`)).toBeVisible();
+    await expect(page.getByText(`Waiting for ${locks.holder}`)).toHaveCount(0, { timeout: 15_000 });
+  } finally {
+    await locks.release();
+  }
+});
 
 test("MySQL picked in the engine picker changes the form, and connects by fields", async ({
   page,

@@ -177,7 +177,7 @@ const (
 	Capability_CAPABILITY_ER_DIAGRAM     Capability = 28
 	Capability_CAPABILITY_SCHEMA_COMPARE Capability = 29
 	Capability_CAPABILITY_DUMP_RESTORE   Capability = 30
-	// The activity view's lock waits: BackendActivity.blocked_by.
+	// The activity view's lock waits: BackendActivity.blocked_by, or blocked_by_query_ids.
 	Capability_CAPABILITY_LOCK_WAITS   Capability = 31
 	Capability_CAPABILITY_DATA_COMPARE Capability = 32
 )

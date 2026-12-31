@@ -350,3 +350,12 @@ func TestRedactURL(t *testing.T) {
 		})
 	}
 }
+
+func TestHolders(t *testing.T) {
+	if got := Holders(3, []int64{10, 3, 0, 9, 10}); !slices.Equal(got, []int64{9, 10}) {
+		t.Errorf("by number: %v", got)
+	}
+	if got := Holders("c", []string{"b", "c", "", "a", "b"}); !slices.Equal(got, []string{"a", "b"}) {
+		t.Errorf("by name: %v", got)
+	}
+}

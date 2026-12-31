@@ -6,7 +6,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, type Download, type Locator, type Page } from "@playwright/test";
 import pg from "pg";
 
-import { databaseURL } from "../playwright.config";
+import { cockroachdbURL, databaseURL } from "../playwright.config";
 
 import {
   appMenu,
@@ -100,6 +100,44 @@ export async function pick(page: Page, field: string, option: string | RegExp) {
   await page.getByRole("option", { name: option, exact: typeof option === "string" }).click();
 }
 
+/** endable is a session a test may end from the activity view: it loses its connection, which is no failure. */
+async function endable(connectionString: string) {
+  const client = new pg.Client({ connectionString });
+  client.on("error", () => {});
+  await client.connect();
+  return client;
+}
+
+/**
+ * cockroachLocks holds a row of the compose CockroachDB in one session's open transaction, and has two others'
+ * updates wait for it. It answers their session ids, and release, which ends all three and drops the table.
+ */
+export async function cockroachLocks() {
+  const table = `e2e.locks_${randomBytes(4).toString("hex")}`;
+  const update = `UPDATE ${table} SET n = n + 1 WHERE id = 1`;
+  const clients = await Promise.all([1, 2, 3].map(() => endable(cockroachdbURL)));
+  const [holder, ...waiters] = clients;
+  await holder!.query(`CREATE TABLE ${table} (id INT8 PRIMARY KEY, n INT8 NOT NULL)`);
+  await holder!.query(`INSERT INTO ${table} VALUES (1, 0)`);
+  const ids: string[] = [];
+  for (const client of clients) {
+    ids.push((await client.query<{ session_id: string }>("SHOW session_id")).rows[0]!.session_id);
+  }
+  await holder!.query("BEGIN");
+  await holder!.query(update);
+  const waits = waiters.map((w) => w.query(update).catch(() => {}));
+  return {
+    holder: ids[0]!,
+    waiters: ids.slice(1),
+    release: async () => {
+      await holder!.query("ROLLBACK").catch(() => {});
+      await Promise.all(waits);
+      await waiters[0]!.query(`DROP TABLE ${table}`);
+      await Promise.all(clients.map((c) => c.end().catch(() => {})));
+    },
+  };
+}
+
 /**
  * lockChain makes a lock chain on the compose PostgreSQL, on a table in a schema of its own: one session updates
  * a row in a transaction it leaves open, a second's update of the row waits for it, and a third's ALTER TABLE
@@ -114,10 +152,7 @@ export async function lockChain() {
     `INSERT INTO ${table} VALUES (1, 0)`,
   );
   const session = async () => {
-    const client = new pg.Client({ connectionString: databaseURL });
-    // A session the test ends from the activity view loses its connection, which is no failure of the test.
-    client.on("error", () => {});
-    await client.connect();
+    const client = await endable(databaseURL);
     const backend = await client.query<{ pid: number }>("SELECT pg_backend_pid() AS pid");
     return { client, pid: backend.rows[0]!.pid };
   };

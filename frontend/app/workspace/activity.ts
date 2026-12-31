@@ -10,6 +10,8 @@ export interface Session {
   key: string;
   /** name is the session as its server names it: ClickHouse's query, Oracle's SID and serial, else its id. */
   name: string;
+  /** id is the session as another's blockedBy names it: its pid, or its queryId where it has no pid. */
+  id: string;
   pid: bigint;
   serial: bigint;
   queryId: string;
@@ -27,8 +29,8 @@ export interface Session {
   /** ran is how long its statement has run, in milliseconds, while it is active. */
   ran: number | null;
   query: string;
-  /** blockedBy are the sessions whose locks it waits for, by pid, on an engine that lists lock waits. */
-  blockedBy: bigint[];
+  /** blockedBy are the sessions whose locks it waits for, by id, on an engine that lists lock waits. */
+  blockedBy: string[];
 }
 
 /** Chain is a session's place among the lock waits: what it waits for, and what waits for it. */
@@ -66,6 +68,7 @@ export function sessionOf(b: BackendActivity, readAt: number): Session {
   return {
     key: `${name}:${b.backendStartTime?.seconds ?? ""}`,
     name,
+    id: b.queryId || String(b.pid),
     pid: b.pid,
     serial: b.serial,
     queryId: b.queryId,
@@ -81,7 +84,7 @@ export function sessionOf(b: BackendActivity, readAt: number): Session {
     wait: b.waitEventType ? `${b.waitEventType}: ${b.waitEvent}` : b.waitEvent,
     ran: b.state === "active" && started > 0 ? Math.max(0, readAt - started) : null,
     query: b.query,
-    blockedBy: b.blockedBy,
+    blockedBy: [...b.blockedBy.map(String), ...b.blockedByQueryIds],
   };
 }
 
@@ -91,14 +94,14 @@ export function sessionOf(b: BackendActivity, readAt: number): Session {
  * longest wait; sessions that wait for each other, a deadlock the server is about to end, lead to one of them.
  */
 export function chainsOf(sessions: Session[]): Map<string, Chain> {
-  const byPid = new Map(sessions.map((s) => [s.pid, s]));
+  const byId = new Map(sessions.map((s) => [s.id, s]));
   const holders = new Map<string, Session[]>();
   const waiters = new Map<string, Session[]>();
   for (const s of sessions) {
     const held = s.blockedBy
-      .map((pid) => byPid.get(pid))
+      .map((id) => byId.get(id))
       .filter((h): h is Session => h !== undefined && h !== s)
-      .sort((a, b) => (a.pid < b.pid ? -1 : 1));
+      .sort(byPid);
     if (held.length === 0) continue;
     holders.set(s.key, held);
     for (const h of held) {
@@ -168,7 +171,7 @@ function rank(s: Session): number {
   return s.state === "idle" ? 3 : 2;
 }
 
-/** byPid orders two sessions by id. */
+/** byPid orders two sessions by pid, those that have none by name. */
 function byPid(a: Session, b: Session): number {
   return a.pid === b.pid ? a.name.localeCompare(b.name) : a.pid < b.pid ? -1 : 1;
 }

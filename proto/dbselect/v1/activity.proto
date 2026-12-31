@@ -11,7 +11,8 @@ message BackendActivity {
   int64 pid = 1;
   // serial is Oracle's SERIAL#, so a SID taken by a later session is never ended for this one; zero elsewhere.
   int64 serial = 2;
-  // query_id is ClickHouse's running query, which it lists in place of a session; empty elsewhere.
+  // query_id is what an engine whose sessions have no number lists one by: CockroachDB's session id, or the running
+  // query ClickHouse lists in place of a session; empty elsewhere.
   string query_id = 3;
   string database = 4;
   string username = 5;
@@ -33,4 +34,6 @@ message BackendActivity {
   google.protobuf.Timestamp state_change_time = 17;
   // blocked_by are the sessions whose locks this one waits for, by pid: Oracle's SID.
   repeated int64 blocked_by = 18;
+  // blocked_by_query_ids are blocked_by on an engine that lists its sessions by query_id: CockroachDB.
+  repeated string blocked_by_query_ids = 19;
 }

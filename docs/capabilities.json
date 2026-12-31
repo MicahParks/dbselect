@@ -643,8 +643,8 @@
         "level": "full"
       },
       "lock_waits": {
-        "level": "none",
-        "note": "not yet built for this database"
+        "level": "partial",
+        "note": "a statement's wait for a row, for a login with VIEWACTIVITY; a schema change's wait is tied to no session"
       },
       "other_databases": {
         "level": "full"

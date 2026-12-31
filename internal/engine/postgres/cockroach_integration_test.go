@@ -555,6 +555,79 @@ func testCockroach(t *testing.T, raw string) {
 		cockroachCancels(t, db, db)
 	})
 
+	t.Run("lock waits", func(t *testing.T) {
+		enginetest.LockWaits(t, cockroachChain(db, db))
+	})
+
+	t.Run("a login that may not read the lock waits lists its sessions without them", func(t *testing.T) {
+		const redacted = "crtest_redacted"
+		admin := cockroachOpen(t, cockroachAs(t, raw, "dbselect_admin"))
+		create := "CREATE USER IF NOT EXISTS " + redacted
+		if db.pool.Config().ConnConfig.Password != "" {
+			create += " WITH PASSWORD 'dbselect'"
+		}
+		drop := []string{"DROP TABLE IF EXISTS crtest.unread", "REVOKE SYSTEM VIEWACTIVITYREDACTED FROM " + redacted, "REVOKE USAGE ON SCHEMA crtest FROM " + redacted, "DROP USER " + redacted}
+		t.Cleanup(func() { enginetest.Try(t, admin.wrap(), drop...) })
+		for _, statement := range []string{
+			create, "GRANT SYSTEM VIEWACTIVITYREDACTED TO " + redacted, "GRANT USAGE ON SCHEMA crtest TO " + redacted,
+			"CREATE TABLE crtest.unread (id INT8 PRIMARY KEY, n INT8 NOT NULL)", "INSERT INTO crtest.unread VALUES (1, 0)",
+			"GRANT SELECT ON TABLE crtest.unread TO " + redacted,
+		} {
+			if _, err := admin.pool.Exec(ctx, statement); err != nil {
+				t.Fatalf("%s: %v", statement, err)
+			}
+		}
+		const update = "UPDATE crtest.unread SET n = n + 1 WHERE id = 1"
+		holder, err := admin.pool.Begin(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := holder.Exec(ctx, update); err != nil {
+			t.Fatal(err)
+		}
+		updated := make(chan error, 1)
+		go func() {
+			_, err := admin.pool.Exec(context.WithoutCancel(ctx), update)
+			updated <- err
+		}()
+		defer func() {
+			_ = holder.Rollback(context.WithoutCancel(ctx))
+			if err := <-updated; err != nil {
+				t.Error(err)
+			}
+		}()
+		blocked := func(login string) (sessions, blocked int) {
+			t.Helper()
+			on := cockroachOpen(t, cockroachAs(t, raw, login))
+			// The lock waits are read only while a statement the login may see has run a while: its own.
+			sleeping, wake := context.WithCancel(ctx)
+			slept := make(chan struct{})
+			go func() {
+				defer close(slept)
+				_, _ = on.pool.Exec(sleeping, "SELECT pg_sleep(30)")
+			}()
+			time.Sleep(cockroachWaitsAfter + 500*time.Millisecond)
+			activity, err := on.Activity(ctx)
+			wake()
+			<-slept
+			if err != nil {
+				t.Fatalf("%s: %v", login, err)
+			}
+			for _, s := range activity.Backends {
+				blocked += len(s.GetBlockedByQueryIds())
+			}
+			return len(activity.Backends), blocked
+		}
+		if _, n := blocked("dbselect_admin"); n == 0 {
+			t.Fatal("an admin lists no lock wait")
+		}
+		for _, login := range []string{"dbselect_plain", redacted} {
+			if sessions, n := blocked(login); sessions == 0 || n > 0 {
+				t.Errorf("%s lists %d sessions and %d holders", login, sessions, n)
+			}
+		}
+	})
+
 	t.Run("a count limit", func(t *testing.T) {
 		start := time.Now()
 		got := collect(t, db, ctx, engine.ExecParams{SQL: "SELECT generate_series(1, 100000000)", MaxRows: 7, CountLimit: 50})
@@ -587,6 +660,20 @@ func testCockroach(t *testing.T, raw string) {
 	t.Run("the cascade walk", func(t *testing.T) {
 		enginetest.Cascade(t, enginetest.Cascades{DB: db.wrap()})
 	})
+}
+
+// cockroachChain is a lock chain listed and begun on db, whose waiter is on other: another node of its cluster, or
+// db again. A schema change waits for the leases of the table's old version, which no lock wait names.
+func cockroachChain(db, other *DB) enginetest.Chain {
+	return enginetest.Chain{
+		DB:     db.wrap(),
+		Other:  other.wrap(),
+		Make:   []string{"CREATE TABLE crtest.lock_chain (id INT8 PRIMARY KEY, n INT8 NOT NULL)", "INSERT INTO crtest.lock_chain VALUES (1, 0)"},
+		Drop:   []string{"DROP TABLE IF EXISTS crtest.lock_chain"},
+		Begin:  "BEGIN",
+		ID:     "SHOW session_id",
+		Update: "UPDATE crtest.lock_chain SET n = n + 1 WHERE id = 1",
+	}
 }
 
 // cockroachCancels runs a statement on a console of on, finds it in from's activity view on on's node, cancels it

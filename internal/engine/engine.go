@@ -481,15 +481,16 @@ type Activity struct {
 }
 
 // LockWaitLister is an ActivityLister whose sessions name the ones they wait on for a lock:
-// BackendActivity.blocked_by.
+// BackendActivity.blocked_by, or blocked_by_query_ids.
 type LockWaitLister interface{ ListsLockWaits() }
 
 // Holders are the sessions a lock wait names as BackendActivity.blocked_by lists them: each once, the lowest
 // first, and neither the waiter itself nor zero, which is no session.
-func Holders(waiter int64, ids []int64) []int64 {
-	var out []int64
+func Holders[ID int64 | string](waiter ID, ids []ID) []ID {
+	var out []ID
+	var none ID
 	for _, id := range ids {
-		if id != 0 && id != waiter {
+		if id != none && id != waiter {
 			out = append(out, id)
 		}
 	}

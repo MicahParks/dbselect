@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file dbselect/v1/activity.proto.
  */
 export const file_dbselect_v1_activity: GenFile = /*@__PURE__*/
-  fileDesc("ChpkYnNlbGVjdC92MS9hY3Rpdml0eS5wcm90bxILZGJzZWxlY3QudjEi0QMKD0JhY2tlbmRBY3Rpdml0eRILCgNwaWQYASABKAMSDgoGc2VyaWFsGAIgASgDEhAKCHF1ZXJ5X2lkGAMgASgJEhAKCGRhdGFiYXNlGAQgASgJEhAKCHVzZXJuYW1lGAUgASgJEhgKEGFwcGxpY2F0aW9uX25hbWUYBiABKAkSFgoOY2xpZW50X2FkZHJlc3MYByABKAkSFAoMYmFja2VuZF90eXBlGAggASgJEg4KBmNsaWVudBgJIAEoCBIPCgdpc19zZWxmGAogASgIEg0KBXF1ZXJ5GAsgASgJEg0KBXN0YXRlGAwgASgJEhcKD3dhaXRfZXZlbnRfdHlwZRgNIAEoCRISCgp3YWl0X2V2ZW50GA4gASgJEjYKEmJhY2tlbmRfc3RhcnRfdGltZRgPIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASNAoQcXVlcnlfc3RhcnRfdGltZRgQIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASNQoRc3RhdGVfY2hhbmdlX3RpbWUYESABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhIKCmJsb2NrZWRfYnkYEiADKANiCGVkaXRpb25zcOkH", [file_google_protobuf_timestamp]);
+  fileDesc("ChpkYnNlbGVjdC92MS9hY3Rpdml0eS5wcm90bxILZGJzZWxlY3QudjEi7wMKD0JhY2tlbmRBY3Rpdml0eRILCgNwaWQYASABKAMSDgoGc2VyaWFsGAIgASgDEhAKCHF1ZXJ5X2lkGAMgASgJEhAKCGRhdGFiYXNlGAQgASgJEhAKCHVzZXJuYW1lGAUgASgJEhgKEGFwcGxpY2F0aW9uX25hbWUYBiABKAkSFgoOY2xpZW50X2FkZHJlc3MYByABKAkSFAoMYmFja2VuZF90eXBlGAggASgJEg4KBmNsaWVudBgJIAEoCBIPCgdpc19zZWxmGAogASgIEg0KBXF1ZXJ5GAsgASgJEg0KBXN0YXRlGAwgASgJEhcKD3dhaXRfZXZlbnRfdHlwZRgNIAEoCRISCgp3YWl0X2V2ZW50GA4gASgJEjYKEmJhY2tlbmRfc3RhcnRfdGltZRgPIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASNAoQcXVlcnlfc3RhcnRfdGltZRgQIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASNQoRc3RhdGVfY2hhbmdlX3RpbWUYESABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhIKCmJsb2NrZWRfYnkYEiADKAMSHAoUYmxvY2tlZF9ieV9xdWVyeV9pZHMYEyADKAliCGVkaXRpb25zcOkH", [file_google_protobuf_timestamp]);
 
 /**
  * BackendActivity is one session on the server: a PostgreSQL backend, a MySQL or MariaDB thread, a SQL Server or an
@@ -36,7 +36,8 @@ export type BackendActivity = Message<"dbselect.v1.BackendActivity"> & {
   serial: bigint;
 
   /**
-   * query_id is ClickHouse's running query, which it lists in place of a session; empty elsewhere.
+   * query_id is what an engine whose sessions have no number lists one by: CockroachDB's session id, or the running
+   * query ClickHouse lists in place of a session; empty elsewhere.
    *
    * @generated from field: string query_id = 3;
    */
@@ -126,6 +127,13 @@ export type BackendActivity = Message<"dbselect.v1.BackendActivity"> & {
    * @generated from field: repeated int64 blocked_by = 18;
    */
   blockedBy: bigint[];
+
+  /**
+   * blocked_by_query_ids are blocked_by on an engine that lists its sessions by query_id: CockroachDB.
+   *
+   * @generated from field: repeated string blocked_by_query_ids = 19;
+   */
+  blockedByQueryIds: string[];
 };
 
 /**
