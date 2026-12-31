@@ -27,7 +27,7 @@ func (*PostgreSQL) DocumentsSchemas() {}
 
 // Comparison is PostgreSQL's, which CockroachDB is not given yet (Tier 2).
 func (*PostgreSQL) Comparison() engine.Comparison {
-	return engine.Comparison{IndexMethod: "btree", Identity: identityClause}
+	return engine.Comparison{IndexMethod: "btree", Identity: identityClause, Routines: comparedRoutines}
 }
 
 // identityClause makes a column an identity as Relation reads it: "always" or "by default".
@@ -119,7 +119,14 @@ func (d *DB) ApplyDDL(ctx context.Context, stmts []engine.Statement) (int, error
 	}
 	err := d.inTx(ctx, func(pc *pgconn.PgConn) error {
 		for _, st := range stmts {
-			if _, err := pc.Exec(ctx, st.SQL).ReadAll(); err != nil {
+			var err error
+			if st.Alone {
+				// The extended protocol refuses text of more than one statement.
+				_, err = pc.ExecParams(ctx, st.SQL, nil, nil, nil, nil).Close()
+			} else {
+				_, err = pc.Exec(ctx, st.SQL).ReadAll()
+			}
+			if err != nil {
 				return err
 			}
 		}

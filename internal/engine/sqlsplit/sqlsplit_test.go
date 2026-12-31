@@ -49,6 +49,10 @@ func TestSplit(t *testing.T) {
 				{"SELECT 2", 82, 8},
 			},
 		},
+		"the statements of BEGIN ATOMIC are its function's": {
+			sql:  "CREATE FUNCTION f(n int) RETURNS int BEGIN ATOMIC SELECT CASE n WHEN 1 THEN 2 END; SELECT 3; END; BEGIN; SELECT 2",
+			want: []Statement{{"CREATE FUNCTION f(n int) RETURNS int BEGIN ATOMIC SELECT CASE n WHEN 1 THEN 2 END; SELECT 3; END", 0, 96}, {"BEGIN", 98, 5}, {"SELECT 2", 105, 8}},
+		},
 		"tagged dollar quote": {
 			sql:  "SELECT $tag$a;$$b$tag$; SELECT 2",
 			want: []Statement{{"SELECT $tag$a;$$b$tag$", 0, 22}, {"SELECT 2", 24, 8}},

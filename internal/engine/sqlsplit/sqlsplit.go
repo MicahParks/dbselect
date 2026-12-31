@@ -32,6 +32,8 @@ type Syntax struct {
 	// DollarQuotes and EscapeStrings are PostgreSQL's $tag$…$tag$ and E'…'.
 	DollarQuotes  bool
 	EscapeStrings bool
+	// AtomicBodies keeps the semicolons of a CREATE FUNCTION's or PROCEDURE's BEGIN ATOMIC … END.
+	AtomicBodies bool
 	// HashComments lets # start a comment that runs to the end of the line.
 	HashComments bool
 	// NestedComments lets /* */ nest.
@@ -71,7 +73,7 @@ type Syntax struct {
 }
 
 var (
-	PostgreSQL = Syntax{DollarQuotes: true, EscapeStrings: true, NestedComments: true, MetaCommands: true}
+	PostgreSQL = Syntax{DollarQuotes: true, EscapeStrings: true, AtomicBodies: true, NestedComments: true, MetaCommands: true}
 	MySQL      = Syntax{Backticks: true, BackslashEscapes: true, StringQuotes: true, HashComments: true, CodeInComments: true, Blocks: true}
 	SQLite     = Syntax{Backticks: true, Brackets: true, Blocks: true}
 	TSQL       = Syntax{Brackets: true, NestedComments: true, GoBatches: true, BatchPrograms: true}
@@ -240,6 +242,17 @@ func divide(sql string, syntax Syntax, commands bool) ([]Item, error) {
 					ownsSemicolons = body && !closed
 				}
 				switch {
+				case syntax.AtomicBodies:
+					switch {
+					case words == 1:
+						create = word == "CREATE"
+					case !program:
+						program = create && !paren && words <= programWithin && (word == "FUNCTION" || word == "PROCEDURE")
+					case word == "BEGIN" && wordAfter(r, j) == "ATOMIC", word == "CASE" && depth > 0:
+						depth++
+					case word == "END" && depth > 0:
+						depth--
+					}
 				case !syntax.Blocks:
 				case words == 1:
 					create = word == "CREATE"

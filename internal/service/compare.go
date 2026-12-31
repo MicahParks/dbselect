@@ -42,17 +42,20 @@ func (s *Service) CompareSchemas(ctx context.Context, req *dbselectv1.CompareSch
 	var from, to *engine.SchemaSnapshot
 	g, gctx := errgroup.WithContext(ctx)
 	g.Go(func() (err error) {
-		_, from, err = readSchema(gctx, source, req.GetLive().GetSchema())
+		from, err = readCompared(gctx, source, req.GetLive().GetSchema())
 		return err
 	})
 	g.Go(func() (err error) {
-		_, to, err = readSchema(gctx, target, req.GetTarget().GetSchema())
+		to, err = readCompared(gctx, target, req.GetTarget().GetSchema())
 		return err
 	})
 	if err := g.Wait(); err != nil {
 		return nil, err
 	}
-	return dbselectv1.CompareSchemasResponse_builder{Differences: engine.Compare(from, to, comparer.Comparison())}.Build(), nil
+	return dbselectv1.CompareSchemasResponse_builder{
+		Differences: engine.Compare(from, to, comparer.Comparison()),
+		Uncompared:  engine.UncomparedRoutines(from, to),
+	}.Build(), nil
 }
 
 func (s *Service) ApplySchemaChanges(ctx context.Context, req *dbselectv1.ApplySchemaChangesRequest) (*dbselectv1.ApplySchemaChangesResponse, error) {
@@ -93,10 +96,33 @@ func (s *Service) ApplySchemaChanges(ctx context.Context, req *dbselectv1.ApplyS
 	case conn.ConfirmWrites && !req.GetWritesConfirmed():
 		return nil, writesError(engine.UnconfirmedDDL(stmts))
 	}
-	if err := s.applyDDL(ctx, conn, remake.Around(comparer), stmts, req.GetValidateOnly()); err != nil {
+	res := dbselectv1.ApplySchemaChangesResponse_builder{Statements: engine.Displays(stmts), Warnings: engine.Warnings(stmts)}.Build()
+	if req.GetValidateOnly() {
+		return res, nil
+	}
+	if err := s.applyDDL(ctx, conn, schemaApplier{remake.Around(comparer), conn.DB}, stmts, false); err != nil {
 		return nil, appliedError(err, req.GetChanges(), stmts)
 	}
-	return dbselectv1.ApplySchemaChangesResponse_builder{Statements: engine.Displays(stmts)}.Build(), nil
+	uncompiled, err := engine.Uncompiled(ctx, conn.DB, req.GetTarget().GetSchema(), req.GetChanges())
+	if err != nil {
+		// The changes are made whatever this read says.
+		s.l.WarnContext(ctx, "failed to read whether the routines compile",
+			"connection", conn.ID[:8],
+			"error", err,
+		)
+	}
+	res.SetWarnings(append(res.GetWarnings(), uncompiled...))
+	return res, nil
+}
+
+// schemaApplier applies the statements of a compare's plan, a routine's by its own save.
+type schemaApplier struct {
+	engine.DDLApplier
+	db engine.DB
+}
+
+func (a schemaApplier) ApplyDDL(ctx context.Context, stmts []engine.Statement) (int, error) {
+	return engine.ApplySchema(ctx, a.db, a.DDLApplier, stmts)
 }
 
 func (s *Service) AssessSchemaChanges(ctx context.Context, req *dbselectv1.AssessSchemaChangesRequest) (*dbselectv1.AssessSchemaChangesResponse, error) {
@@ -127,6 +153,15 @@ func readSchema(ctx context.Context, conn *session.Conn, schema string) (*dbsele
 		return nil, nil, schemaError(conn.DB, err)
 	}
 	return listed, snapshot, nil
+}
+
+// readCompared is a schema with its routines, as readSchema reads it.
+func readCompared(ctx context.Context, conn *session.Conn, schema string) (*engine.SchemaSnapshot, error) {
+	_, snapshot, err := engine.ReadCompared(ctx, conn.DB, schema)
+	if err != nil {
+		return nil, schemaError(conn.DB, err)
+	}
+	return snapshot, nil
 }
 
 // engineName is an engine as a person names it.

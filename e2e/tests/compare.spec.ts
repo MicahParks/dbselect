@@ -123,6 +123,82 @@ async function matched(page: Page, source: string, target: string) {
   await expectAccessible(page, "a compare of schemas that match");
 }
 
+test("a function is one difference with its two sources, and is changed with its grants kept", async ({
+  page,
+}, testInfo) => {
+  const statements = `
+    CREATE FUNCTION SRC.net_price(price numeric, rate numeric DEFAULT 0.2) RETURNS numeric LANGUAGE sql IMMUTABLE AS $$
+  -- rounded, as an invoice is
+  SELECT round(price / (1 + rate), 2)
+$$;
+    CREATE FUNCTION SRC.net_price(price text) RETURNS text LANGUAGE sql AS 'SELECT price';
+    CREATE FUNCTION SRC.order_count() RETURNS bigint LANGUAGE sql AS 'SELECT 1::bigint';
+    CREATE PROCEDURE SRC.close_day(IN day date) LANGUAGE plpgsql AS $$BEGIN PERFORM SRC.order_count(); END$$;
+    CREATE VIEW SRC.prices AS SELECT SRC.net_price(12) AS net;
+    CREATE AGGREGATE SRC.total(integer) (SFUNC = int4pl, STYPE = integer);
+    CREATE FUNCTION TGT.net_price(price numeric, rate numeric DEFAULT 0.2) RETURNS numeric LANGUAGE sql IMMUTABLE AS $$
+  SELECT price / (1 + rate)
+$$;
+    CREATE FUNCTION TGT.order_count() RETURNS integer LANGUAGE sql AS 'SELECT 1';
+    REVOKE ALL ON FUNCTION TGT.order_count() FROM PUBLIC;
+    GRANT EXECUTE ON FUNCTION TGT.order_count() TO pg_monitor;
+    CREATE FUNCTION TGT.old_price() RETURNS integer LANGUAGE sql AS 'SELECT 1';`;
+  await withSchemas(statements, async (source, target) => {
+    await connect(page);
+    const list = await compare(page, source, target);
+    await expect(box(page, /^Change function net_price\(numeric, numeric\)$/)).toBeChecked();
+    await expect(box(page, /^Add function net_price\(text\)$/)).toBeChecked();
+    await expect(box(page, /^Add procedure close_day\(date\)$/)).toBeChecked();
+    await expect(box(page, /^Drop function old_price\(\)$/)).not.toBeChecked();
+    await expect(list.getByText("dropped and made again, its grants put back")).toHaveCount(1);
+    await expect(page.getByText("belongs to the login that applies it")).toBeVisible();
+
+    await expect(page.getByText("1 function or procedure is not compared.")).toBeVisible();
+    await page.getByRole("button", { name: "Show why" }).click();
+    await expect(
+      page.getByRole("list", { name: "Functions and procedures not compared" }),
+    ).toContainText("total(integer)");
+
+    const sides = list.getByRole("button", {
+      name: "Show both sides of net_price(numeric, numeric)",
+    });
+    await sides.click();
+    await expect(list.getByText("The target has")).toBeVisible();
+    await expect(list).toContainText("SELECT price / (1 + rate)");
+    await expect(list).toContainText("-- rounded, as an invoice is");
+    for (const scheme of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme: scheme });
+      await expectAccessible(page, `a compare's functions and one's sources, ${scheme}`);
+      await page.screenshot({ path: testInfo.outputPath(`functions-${scheme}.png`) });
+    }
+    await page.emulateMedia({ colorScheme: null });
+    const size = page.viewportSize()!;
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(list.getByText("The target has")).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      390,
+    );
+    await expectAccessible(page, "a compare's functions at a phone's width");
+    await page.screenshot({ path: testInfo.outputPath("functions-390.png") });
+    await page.setViewportSize(size);
+
+    await flip(page, /^Drop function old_price\(\)$/, "checkbox");
+    await checkedChanges(page).getByRole("button", { name: "SQL", exact: true }).click();
+    const written = page.getByLabel("Statements of the checked changes");
+    await expect(written).toContainText(`DROP FUNCTION "${target}"."old_price"()`);
+    await expect(written).toContainText('TO "pg_monitor"');
+    await applyButton(page).click();
+    const asking = openDialog(page, `Apply to ${target}`);
+    await expect(asking).toContainText("function old_price()");
+    await asking.getByRole("button", { name: "Apply 6 changes" }).click();
+    await expect(toast(page, `Applied 6 changes to ${target}`)).toBeVisible();
+    await expect(page.getByRole("heading", { name: "The schemas match" })).toBeVisible();
+    await expect(page.getByText("1 function or procedure is not compared.")).toBeVisible();
+    await expectAccessible(page, "a compare of schemas that match but for what is not compared");
+    await page.screenshot({ path: testInfo.outputPath("functions-match.png") });
+  });
+});
+
 test("a change the database refuses is said in its words, changes nothing, and is answered by unticking it", async ({
   page,
 }) => {

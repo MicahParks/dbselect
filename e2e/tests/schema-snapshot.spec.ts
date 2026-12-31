@@ -122,7 +122,7 @@ test("a snapshot is a compare's source: its drops are listed unchecked, its SQL 
     await first.getByRole("button", { name: "Save snapshot" }).click();
     const asking = openDialog(page, `Apply to ${target}`);
     await expect(asking).toContainText(
-      "A view, a trigger, or a default in a file can carry any SQL",
+      "A view, a trigger, a function, or a default in a file can carry any SQL",
     );
     expect(existsSync(before)).toBe(true);
     const script = asking.getByLabel("Every statement that will run");

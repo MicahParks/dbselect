@@ -24,6 +24,9 @@ const kindWords: Record<SchemaObjectKind, string> = {
   [SchemaObjectKind.VIEW]: "view",
   [SchemaObjectKind.SEQUENCE]: "sequence",
   [SchemaObjectKind.ENUM]: "enum type",
+  [SchemaObjectKind.FUNCTION]: "function",
+  [SchemaObjectKind.PROCEDURE]: "procedure",
+  [SchemaObjectKind.PACKAGE]: "package",
 };
 
 export function kindWord(kind: SchemaObjectKind): string {
@@ -65,7 +68,7 @@ export function partOf(part: string): { kind: string; name: string } {
 }
 
 /**
- * grouped files the differences under their objects, tables first, then views, then sequences, each by name: the
+ * grouped files the differences under their objects, tables first, then views, sequences, and functions, each by name: the
  * response's own order is the order they are applied in, which is not the order they are read in. An object's
  * differences keep that order.
  */
@@ -189,6 +192,21 @@ export function droppedTables(differences: readonly SchemaDifference[]): string[
   return differences.flatMap((d) =>
     d.change?.change.case === "dropTable" ? [d.change.change.value] : [],
   );
+}
+
+/** makesRoutine is a difference whose change makes a function, a procedure, or a package the target lacks. */
+export function makesRoutine(d: SchemaDifference): boolean {
+  return d.change?.change.case === "createRoutine";
+}
+
+/** changesRoutine is a change of a routine the target has: some databases replace one only by dropping it. */
+export function changesRoutine(d: SchemaDifference): boolean {
+  return d.change?.change.case === "replaceRoutine";
+}
+
+/** remakes is a change that drops a routine and makes it again: another result, or another argument's name. */
+export function remakes(d: SchemaDifference): boolean {
+  return d.change?.change.case === "replaceRoutine" && d.change.change.value.remake;
 }
 
 /** described names a difference in a few words: "table orders", "column email of table users". */

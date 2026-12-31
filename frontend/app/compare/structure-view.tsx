@@ -29,6 +29,9 @@ import {
 } from "./file-notes";
 import { CompareFrame, type Frame, Unpicked } from "./frame";
 import { byHand } from "./model";
+import { RoutineNotes } from "./routine-notes";
+
+const ROUTINES = "function, and procedure";
 
 /**
  * StructureView is a compare's structure: what the target schema lacks or has otherwise than the source, each
@@ -69,6 +72,7 @@ export function StructureView({ frame }: { frame: Frame }) {
   const report = compare.data?.file;
   const problem = report?.problem;
   const differences = problem ? undefined : compare.data?.differences;
+  const uncompared = compare.data?.uncompared ?? [];
   const engine = engineName(connection.engine);
   const again = () => void compare.refetch();
   const notes = report?.snapshot ? (
@@ -194,6 +198,7 @@ export function StructureView({ frame }: { frame: Frame }) {
         ) : file && report && differences?.length === 0 ? (
           <div className="pane-scroll compare-scroll">
             {(snapshotSays(report) || report.leftOut.length + report.notes.length > 0) && notes}
+            <RoutineNotes uncompared={uncompared} differences={[]} />
             <EmptyState
               icon={file.kind.whole ? faCircleCheck : faEquals}
               title={
@@ -211,14 +216,15 @@ export function StructureView({ frame }: { frame: Frame }) {
               }
             >
               {file.kind.whole
-                ? "Every table, view, and sequence is as the file holds it: the columns, keys, checks, indexes, triggers, and comments are the same. Routines and enum types are not compared."
+                ? `Every table, view, sequence, ${ROUTINES} is as the file holds it. The tables' columns, keys, checks, indexes, triggers, and comments are the same too. Enum types are not compared.`
                 : report.leftOut.length + report.notes.length === 0 && (
                     <NotInFile report={report} targetName={targetName} />
                   )}
             </EmptyState>
           </div>
         ) : differences === undefined || differences.length === 0 ? (
-          <div className="pane-state">
+          <div className={uncompared.length > 0 ? "pane-scroll compare-scroll" : "pane-state"}>
+            <RoutineNotes uncompared={uncompared} differences={[]} />
             <EmptyState
               icon={faCircleCheck}
               title="The schemas match"
@@ -231,13 +237,15 @@ export function StructureView({ frame }: { frame: Frame }) {
                 </wa-button>
               }
             >
-              {targetName} has every table, view, and sequence of {sourceName}, and nothing more:
-              their columns, keys, checks, indexes, triggers, and comments are the same.
+              {targetName} has every table, view, sequence, {ROUTINES} of {sourceName}, and nothing
+              more. The tables' columns, keys, checks, indexes, triggers, and comments are the same
+              too.
             </EmptyState>
           </div>
         ) : (
           <Differences
             differences={differences}
+            uncompared={uncompared}
             targetName={targetName}
             targetSchema={targetSchema}
             comparing={compare.isFetching}

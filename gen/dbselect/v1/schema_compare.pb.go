@@ -135,6 +135,10 @@ const (
 	SchemaObjectKind_SCHEMA_OBJECT_KIND_VIEW        SchemaObjectKind = 2
 	SchemaObjectKind_SCHEMA_OBJECT_KIND_SEQUENCE    SchemaObjectKind = 3
 	SchemaObjectKind_SCHEMA_OBJECT_KIND_ENUM        SchemaObjectKind = 4
+	SchemaObjectKind_SCHEMA_OBJECT_KIND_FUNCTION    SchemaObjectKind = 5
+	SchemaObjectKind_SCHEMA_OBJECT_KIND_PROCEDURE   SchemaObjectKind = 6
+	// SCHEMA_OBJECT_KIND_PACKAGE is a package's specification and its body, one object.
+	SchemaObjectKind_SCHEMA_OBJECT_KIND_PACKAGE SchemaObjectKind = 7
 )
 
 // Enum value maps for SchemaObjectKind.
@@ -145,6 +149,9 @@ var (
 		2: "SCHEMA_OBJECT_KIND_VIEW",
 		3: "SCHEMA_OBJECT_KIND_SEQUENCE",
 		4: "SCHEMA_OBJECT_KIND_ENUM",
+		5: "SCHEMA_OBJECT_KIND_FUNCTION",
+		6: "SCHEMA_OBJECT_KIND_PROCEDURE",
+		7: "SCHEMA_OBJECT_KIND_PACKAGE",
 	}
 	SchemaObjectKind_value = map[string]int32{
 		"SCHEMA_OBJECT_KIND_UNSPECIFIED": 0,
@@ -152,6 +159,9 @@ var (
 		"SCHEMA_OBJECT_KIND_VIEW":        2,
 		"SCHEMA_OBJECT_KIND_SEQUENCE":    3,
 		"SCHEMA_OBJECT_KIND_ENUM":        4,
+		"SCHEMA_OBJECT_KIND_FUNCTION":    5,
+		"SCHEMA_OBJECT_KIND_PROCEDURE":   6,
+		"SCHEMA_OBJECT_KIND_PACKAGE":     7,
 	}
 )
 
@@ -2414,7 +2424,7 @@ type SchemaDifference_builder struct {
 	// id is stable for one pair of schemas: "table:users/column:email".
 	Id         *string
 	ObjectKind *SchemaObjectKind
-	// object is the table, view, or sequence; part is the column, key, index, or trigger, empty for the object.
+	// object is the table, view, sequence, or routine, one with overloads by its arguments; part is the column, key, index, or trigger, empty for the object.
 	Object     *string
 	Part       *string
 	Action     *DifferenceAction
@@ -2587,6 +2597,33 @@ func (x *SchemaChange) GetCreateEnum() *NewEnum {
 	return nil
 }
 
+func (x *SchemaChange) GetCreateRoutine() *RoutineChange {
+	if x != nil {
+		if x, ok := x.xxx_hidden_Change.(*schemaChange_CreateRoutine); ok {
+			return x.CreateRoutine
+		}
+	}
+	return nil
+}
+
+func (x *SchemaChange) GetReplaceRoutine() *RoutineChange {
+	if x != nil {
+		if x, ok := x.xxx_hidden_Change.(*schemaChange_ReplaceRoutine); ok {
+			return x.ReplaceRoutine
+		}
+	}
+	return nil
+}
+
+func (x *SchemaChange) GetDropRoutine() string {
+	if x != nil {
+		if x, ok := x.xxx_hidden_Change.(*schemaChange_DropRoutine); ok {
+			return x.DropRoutine
+		}
+	}
+	return ""
+}
+
 func (x *SchemaChange) SetCreateTable(v *NewTable) {
 	if v == nil {
 		x.xxx_hidden_Change = nil
@@ -2645,6 +2682,26 @@ func (x *SchemaChange) SetCreateEnum(v *NewEnum) {
 		return
 	}
 	x.xxx_hidden_Change = &schemaChange_CreateEnum{v}
+}
+
+func (x *SchemaChange) SetCreateRoutine(v *RoutineChange) {
+	if v == nil {
+		x.xxx_hidden_Change = nil
+		return
+	}
+	x.xxx_hidden_Change = &schemaChange_CreateRoutine{v}
+}
+
+func (x *SchemaChange) SetReplaceRoutine(v *RoutineChange) {
+	if v == nil {
+		x.xxx_hidden_Change = nil
+		return
+	}
+	x.xxx_hidden_Change = &schemaChange_ReplaceRoutine{v}
+}
+
+func (x *SchemaChange) SetDropRoutine(v string) {
+	x.xxx_hidden_Change = &schemaChange_DropRoutine{v}
 }
 
 func (x *SchemaChange) HasChange() bool {
@@ -2726,6 +2783,30 @@ func (x *SchemaChange) HasCreateEnum() bool {
 	return ok
 }
 
+func (x *SchemaChange) HasCreateRoutine() bool {
+	if x == nil {
+		return false
+	}
+	_, ok := x.xxx_hidden_Change.(*schemaChange_CreateRoutine)
+	return ok
+}
+
+func (x *SchemaChange) HasReplaceRoutine() bool {
+	if x == nil {
+		return false
+	}
+	_, ok := x.xxx_hidden_Change.(*schemaChange_ReplaceRoutine)
+	return ok
+}
+
+func (x *SchemaChange) HasDropRoutine() bool {
+	if x == nil {
+		return false
+	}
+	_, ok := x.xxx_hidden_Change.(*schemaChange_DropRoutine)
+	return ok
+}
+
 func (x *SchemaChange) ClearChange() {
 	x.xxx_hidden_Change = nil
 }
@@ -2784,6 +2865,24 @@ func (x *SchemaChange) ClearCreateEnum() {
 	}
 }
 
+func (x *SchemaChange) ClearCreateRoutine() {
+	if _, ok := x.xxx_hidden_Change.(*schemaChange_CreateRoutine); ok {
+		x.xxx_hidden_Change = nil
+	}
+}
+
+func (x *SchemaChange) ClearReplaceRoutine() {
+	if _, ok := x.xxx_hidden_Change.(*schemaChange_ReplaceRoutine); ok {
+		x.xxx_hidden_Change = nil
+	}
+}
+
+func (x *SchemaChange) ClearDropRoutine() {
+	if _, ok := x.xxx_hidden_Change.(*schemaChange_DropRoutine); ok {
+		x.xxx_hidden_Change = nil
+	}
+}
+
 const SchemaChange_Change_not_set_case case_SchemaChange_Change = 0
 const SchemaChange_CreateTable_case case_SchemaChange_Change = 1
 const SchemaChange_DropTable_case case_SchemaChange_Change = 2
@@ -2794,6 +2893,9 @@ const SchemaChange_CreateSequence_case case_SchemaChange_Change = 6
 const SchemaChange_DropSequence_case case_SchemaChange_Change = 7
 const SchemaChange_AlterSequence_case case_SchemaChange_Change = 8
 const SchemaChange_CreateEnum_case case_SchemaChange_Change = 9
+const SchemaChange_CreateRoutine_case case_SchemaChange_Change = 10
+const SchemaChange_ReplaceRoutine_case case_SchemaChange_Change = 11
+const SchemaChange_DropRoutine_case case_SchemaChange_Change = 12
 
 func (x *SchemaChange) WhichChange() case_SchemaChange_Change {
 	if x == nil {
@@ -2818,6 +2920,12 @@ func (x *SchemaChange) WhichChange() case_SchemaChange_Change {
 		return SchemaChange_AlterSequence_case
 	case *schemaChange_CreateEnum:
 		return SchemaChange_CreateEnum_case
+	case *schemaChange_CreateRoutine:
+		return SchemaChange_CreateRoutine_case
+	case *schemaChange_ReplaceRoutine:
+		return SchemaChange_ReplaceRoutine_case
+	case *schemaChange_DropRoutine:
+		return SchemaChange_DropRoutine_case
 	default:
 		return SchemaChange_Change_not_set_case
 	}
@@ -2836,6 +2944,10 @@ type SchemaChange_builder struct {
 	DropSequence   *string
 	AlterSequence  *SequenceChanges
 	CreateEnum     *NewEnum
+	CreateRoutine  *RoutineChange
+	ReplaceRoutine *RoutineChange
+	// drop_routine is a routine's id: RoutineDetails.id.
+	DropRoutine *string
 	// -- end of xxx_hidden_Change
 }
 
@@ -2869,6 +2981,15 @@ func (b0 SchemaChange_builder) Build() *SchemaChange {
 	}
 	if b.CreateEnum != nil {
 		x.xxx_hidden_Change = &schemaChange_CreateEnum{b.CreateEnum}
+	}
+	if b.CreateRoutine != nil {
+		x.xxx_hidden_Change = &schemaChange_CreateRoutine{b.CreateRoutine}
+	}
+	if b.ReplaceRoutine != nil {
+		x.xxx_hidden_Change = &schemaChange_ReplaceRoutine{b.ReplaceRoutine}
+	}
+	if b.DropRoutine != nil {
+		x.xxx_hidden_Change = &schemaChange_DropRoutine{*b.DropRoutine}
 	}
 	return m0
 }
@@ -2923,6 +3044,19 @@ type schemaChange_CreateEnum struct {
 	CreateEnum *NewEnum `protobuf:"bytes,9,opt,name=create_enum,json=createEnum,oneof"`
 }
 
+type schemaChange_CreateRoutine struct {
+	CreateRoutine *RoutineChange `protobuf:"bytes,10,opt,name=create_routine,json=createRoutine,oneof"`
+}
+
+type schemaChange_ReplaceRoutine struct {
+	ReplaceRoutine *RoutineChange `protobuf:"bytes,11,opt,name=replace_routine,json=replaceRoutine,oneof"`
+}
+
+type schemaChange_DropRoutine struct {
+	// drop_routine is a routine's id: RoutineDetails.id.
+	DropRoutine string `protobuf:"bytes,12,opt,name=drop_routine,json=dropRoutine,oneof"`
+}
+
 func (*schemaChange_CreateTable) isSchemaChange_Change() {}
 
 func (*schemaChange_DropTable) isSchemaChange_Change() {}
@@ -2941,6 +3075,399 @@ func (*schemaChange_AlterSequence) isSchemaChange_Change() {}
 
 func (*schemaChange_CreateEnum) isSchemaChange_Change() {}
 
+func (*schemaChange_CreateRoutine) isSchemaChange_Change() {}
+
+func (*schemaChange_ReplaceRoutine) isSchemaChange_Change() {}
+
+func (*schemaChange_DropRoutine) isSchemaChange_Change() {}
+
+// RoutineChange is a function, a procedure, or a package to make, or to give another source.
+type RoutineChange struct {
+	state                  protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Id          *string                `protobuf:"bytes,1,opt,name=id"`
+	xxx_hidden_Name        *string                `protobuf:"bytes,2,opt,name=name"`
+	xxx_hidden_Kind        RoutineKind            `protobuf:"varint,3,opt,name=kind,enum=dbselect.v1.RoutineKind"`
+	xxx_hidden_Source      *string                `protobuf:"bytes,4,opt,name=source"`
+	xxx_hidden_Body        *string                `protobuf:"bytes,5,opt,name=body"`
+	xxx_hidden_DropBody    bool                   `protobuf:"varint,6,opt,name=drop_body,json=dropBody"`
+	xxx_hidden_Remake      bool                   `protobuf:"varint,7,opt,name=remake"`
+	XXX_raceDetectHookData protoimpl.RaceDetectHookData
+	XXX_presence           [1]uint32
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
+}
+
+func (x *RoutineChange) Reset() {
+	*x = RoutineChange{}
+	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RoutineChange) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RoutineChange) ProtoMessage() {}
+
+func (x *RoutineChange) ProtoReflect() protoreflect.Message {
+	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+func (x *RoutineChange) GetId() string {
+	if x != nil {
+		if x.xxx_hidden_Id != nil {
+			return *x.xxx_hidden_Id
+		}
+		return ""
+	}
+	return ""
+}
+
+func (x *RoutineChange) GetName() string {
+	if x != nil {
+		if x.xxx_hidden_Name != nil {
+			return *x.xxx_hidden_Name
+		}
+		return ""
+	}
+	return ""
+}
+
+func (x *RoutineChange) GetKind() RoutineKind {
+	if x != nil {
+		if protoimpl.X.Present(&(x.XXX_presence[0]), 2) {
+			return x.xxx_hidden_Kind
+		}
+	}
+	return RoutineKind_ROUTINE_KIND_UNSPECIFIED
+}
+
+func (x *RoutineChange) GetSource() string {
+	if x != nil {
+		if x.xxx_hidden_Source != nil {
+			return *x.xxx_hidden_Source
+		}
+		return ""
+	}
+	return ""
+}
+
+func (x *RoutineChange) GetBody() string {
+	if x != nil {
+		if x.xxx_hidden_Body != nil {
+			return *x.xxx_hidden_Body
+		}
+		return ""
+	}
+	return ""
+}
+
+func (x *RoutineChange) GetDropBody() bool {
+	if x != nil {
+		return x.xxx_hidden_DropBody
+	}
+	return false
+}
+
+func (x *RoutineChange) GetRemake() bool {
+	if x != nil {
+		return x.xxx_hidden_Remake
+	}
+	return false
+}
+
+func (x *RoutineChange) SetId(v string) {
+	x.xxx_hidden_Id = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 7)
+}
+
+func (x *RoutineChange) SetName(v string) {
+	x.xxx_hidden_Name = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 7)
+}
+
+func (x *RoutineChange) SetKind(v RoutineKind) {
+	x.xxx_hidden_Kind = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 7)
+}
+
+func (x *RoutineChange) SetSource(v string) {
+	x.xxx_hidden_Source = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 7)
+}
+
+func (x *RoutineChange) SetBody(v string) {
+	x.xxx_hidden_Body = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 7)
+}
+
+func (x *RoutineChange) SetDropBody(v bool) {
+	x.xxx_hidden_DropBody = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 7)
+}
+
+func (x *RoutineChange) SetRemake(v bool) {
+	x.xxx_hidden_Remake = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 6, 7)
+}
+
+func (x *RoutineChange) HasId() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 0)
+}
+
+func (x *RoutineChange) HasName() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 1)
+}
+
+func (x *RoutineChange) HasKind() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 2)
+}
+
+func (x *RoutineChange) HasSource() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 3)
+}
+
+func (x *RoutineChange) HasBody() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 4)
+}
+
+func (x *RoutineChange) HasDropBody() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 5)
+}
+
+func (x *RoutineChange) HasRemake() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 6)
+}
+
+func (x *RoutineChange) ClearId() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
+	x.xxx_hidden_Id = nil
+}
+
+func (x *RoutineChange) ClearName() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 1)
+	x.xxx_hidden_Name = nil
+}
+
+func (x *RoutineChange) ClearKind() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 2)
+	x.xxx_hidden_Kind = RoutineKind_ROUTINE_KIND_UNSPECIFIED
+}
+
+func (x *RoutineChange) ClearSource() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 3)
+	x.xxx_hidden_Source = nil
+}
+
+func (x *RoutineChange) ClearBody() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 4)
+	x.xxx_hidden_Body = nil
+}
+
+func (x *RoutineChange) ClearDropBody() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 5)
+	x.xxx_hidden_DropBody = false
+}
+
+func (x *RoutineChange) ClearRemake() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 6)
+	x.xxx_hidden_Remake = false
+}
+
+type RoutineChange_builder struct {
+	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
+
+	// id is the routine's in the target, and for one to make the one it will have.
+	Id   *string
+	Name *string
+	Kind *RoutineKind
+	// source is the statement that makes it, a package's its specification's; empty leaves it as it is.
+	Source *string
+	// body is the statement that makes a package's body; empty leaves it as it is.
+	Body *string
+	// drop_body drops a package's body.
+	DropBody *bool
+	// remake is a source that cannot replace the routine where it is: it is dropped and made again.
+	Remake *bool
+}
+
+func (b0 RoutineChange_builder) Build() *RoutineChange {
+	m0 := &RoutineChange{}
+	b, x := &b0, m0
+	_, _ = b, x
+	if b.Id != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 7)
+		x.xxx_hidden_Id = b.Id
+	}
+	if b.Name != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 7)
+		x.xxx_hidden_Name = b.Name
+	}
+	if b.Kind != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 7)
+		x.xxx_hidden_Kind = *b.Kind
+	}
+	if b.Source != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 7)
+		x.xxx_hidden_Source = b.Source
+	}
+	if b.Body != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 7)
+		x.xxx_hidden_Body = b.Body
+	}
+	if b.DropBody != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 7)
+		x.xxx_hidden_DropBody = *b.DropBody
+	}
+	if b.Remake != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 6, 7)
+		x.xxx_hidden_Remake = *b.Remake
+	}
+	return m0
+}
+
+// UncomparedRoutine is a routine a compare passes over, on either side, and why.
+type UncomparedRoutine struct {
+	state                  protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Name        *string                `protobuf:"bytes,1,opt,name=name"`
+	xxx_hidden_Reason      *string                `protobuf:"bytes,2,opt,name=reason"`
+	XXX_raceDetectHookData protoimpl.RaceDetectHookData
+	XXX_presence           [1]uint32
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
+}
+
+func (x *UncomparedRoutine) Reset() {
+	*x = UncomparedRoutine{}
+	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UncomparedRoutine) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UncomparedRoutine) ProtoMessage() {}
+
+func (x *UncomparedRoutine) ProtoReflect() protoreflect.Message {
+	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+func (x *UncomparedRoutine) GetName() string {
+	if x != nil {
+		if x.xxx_hidden_Name != nil {
+			return *x.xxx_hidden_Name
+		}
+		return ""
+	}
+	return ""
+}
+
+func (x *UncomparedRoutine) GetReason() string {
+	if x != nil {
+		if x.xxx_hidden_Reason != nil {
+			return *x.xxx_hidden_Reason
+		}
+		return ""
+	}
+	return ""
+}
+
+func (x *UncomparedRoutine) SetName(v string) {
+	x.xxx_hidden_Name = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 2)
+}
+
+func (x *UncomparedRoutine) SetReason(v string) {
+	x.xxx_hidden_Reason = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 2)
+}
+
+func (x *UncomparedRoutine) HasName() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 0)
+}
+
+func (x *UncomparedRoutine) HasReason() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 1)
+}
+
+func (x *UncomparedRoutine) ClearName() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
+	x.xxx_hidden_Name = nil
+}
+
+func (x *UncomparedRoutine) ClearReason() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 1)
+	x.xxx_hidden_Reason = nil
+}
+
+type UncomparedRoutine_builder struct {
+	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
+
+	Name   *string
+	Reason *string
+}
+
+func (b0 UncomparedRoutine_builder) Build() *UncomparedRoutine {
+	m0 := &UncomparedRoutine{}
+	b, x := &b0, m0
+	_, _ = b, x
+	if b.Name != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 2)
+		x.xxx_hidden_Name = b.Name
+	}
+	if b.Reason != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 2)
+		x.xxx_hidden_Reason = b.Reason
+	}
+	return m0
+}
+
 // NewTable is made by its spec, then the changes in then: its other keys, checks, indexes, comments, triggers.
 type NewTable struct {
 	state                  protoimpl.MessageState `protogen:"opaque.v1"`
@@ -2955,7 +3482,7 @@ type NewTable struct {
 
 func (x *NewTable) Reset() {
 	*x = NewTable{}
-	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[13]
+	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2967,7 +3494,7 @@ func (x *NewTable) String() string {
 func (*NewTable) ProtoMessage() {}
 
 func (x *NewTable) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[13]
+	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3073,7 +3600,7 @@ type TableChanges struct {
 
 func (x *TableChanges) Reset() {
 	*x = TableChanges{}
-	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[14]
+	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3085,7 +3612,7 @@ func (x *TableChanges) String() string {
 func (*TableChanges) ProtoMessage() {}
 
 func (x *TableChanges) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[14]
+	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3166,7 +3693,7 @@ type StagedAgainst struct {
 
 func (x *StagedAgainst) Reset() {
 	*x = StagedAgainst{}
-	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[15]
+	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3178,7 +3705,7 @@ func (x *StagedAgainst) String() string {
 func (*StagedAgainst) ProtoMessage() {}
 
 func (x *StagedAgainst) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[15]
+	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3227,7 +3754,7 @@ type TablesChanged struct {
 
 func (x *TablesChanged) Reset() {
 	*x = TablesChanged{}
-	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[16]
+	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3239,7 +3766,7 @@ func (x *TablesChanged) String() string {
 func (*TablesChanged) ProtoMessage() {}
 
 func (x *TablesChanged) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[16]
+	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3290,7 +3817,7 @@ type ChangedTable struct {
 
 func (x *ChangedTable) Reset() {
 	*x = ChangedTable{}
-	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[17]
+	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3302,7 +3829,7 @@ func (x *ChangedTable) String() string {
 func (*ChangedTable) ProtoMessage() {}
 
 func (x *ChangedTable) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[17]
+	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3416,7 +3943,7 @@ type ChangesApplied struct {
 
 func (x *ChangesApplied) Reset() {
 	*x = ChangesApplied{}
-	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[18]
+	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3428,7 +3955,7 @@ func (x *ChangesApplied) String() string {
 func (*ChangesApplied) ProtoMessage() {}
 
 func (x *ChangesApplied) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[18]
+	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3522,7 +4049,7 @@ type NewEnum struct {
 
 func (x *NewEnum) Reset() {
 	*x = NewEnum{}
-	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[19]
+	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3534,7 +4061,7 @@ func (x *NewEnum) String() string {
 func (*NewEnum) ProtoMessage() {}
 
 func (x *NewEnum) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[19]
+	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3614,7 +4141,7 @@ type NewView struct {
 
 func (x *NewView) Reset() {
 	*x = NewView{}
-	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[20]
+	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3626,7 +4153,7 @@ func (x *NewView) String() string {
 func (*NewView) ProtoMessage() {}
 
 func (x *NewView) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[20]
+	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3725,7 +4252,7 @@ type NewSequence struct {
 
 func (x *NewSequence) Reset() {
 	*x = NewSequence{}
-	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[21]
+	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3737,7 +4264,7 @@ func (x *NewSequence) String() string {
 func (*NewSequence) ProtoMessage() {}
 
 func (x *NewSequence) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[21]
+	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3828,7 +4355,7 @@ type SequenceChanges struct {
 
 func (x *SequenceChanges) Reset() {
 	*x = SequenceChanges{}
-	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[22]
+	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3840,7 +4367,7 @@ func (x *SequenceChanges) String() string {
 func (*SequenceChanges) ProtoMessage() {}
 
 func (x *SequenceChanges) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[22]
+	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3998,7 +4525,7 @@ const file_dbselect_v1_schema_compare_proto_rawDesc = "" +
 	"\x06reason\x18\t \x01(\tR\x06reason\x12 \n" +
 	"\vdestructive\x18\n" +
 	" \x01(\bR\vdestructive\x12\x18\n" +
-	"\awithout\x18\v \x03(\tR\awithout\"\xf7\x03\n" +
+	"\awithout\x18\v \x03(\tR\awithout\"\xa8\x05\n" +
 	"\fSchemaChange\x12:\n" +
 	"\fcreate_table\x18\x01 \x01(\v2\x15.dbselect.v1.NewTableH\x00R\vcreateTable\x12\x1f\n" +
 	"\n" +
@@ -4012,8 +4539,23 @@ const file_dbselect_v1_schema_compare_proto_rawDesc = "" +
 	"\rdrop_sequence\x18\a \x01(\tH\x00R\fdropSequence\x12E\n" +
 	"\x0ealter_sequence\x18\b \x01(\v2\x1c.dbselect.v1.SequenceChangesH\x00R\ralterSequence\x127\n" +
 	"\vcreate_enum\x18\t \x01(\v2\x14.dbselect.v1.NewEnumH\x00R\n" +
-	"createEnumB\b\n" +
-	"\x06change\"z\n" +
+	"createEnum\x12C\n" +
+	"\x0ecreate_routine\x18\n" +
+	" \x01(\v2\x1a.dbselect.v1.RoutineChangeH\x00R\rcreateRoutine\x12E\n" +
+	"\x0freplace_routine\x18\v \x01(\v2\x1a.dbselect.v1.RoutineChangeH\x00R\x0ereplaceRoutine\x12#\n" +
+	"\fdrop_routine\x18\f \x01(\tH\x00R\vdropRoutineB\b\n" +
+	"\x06change\"\xc2\x01\n" +
+	"\rRoutineChange\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12,\n" +
+	"\x04kind\x18\x03 \x01(\x0e2\x18.dbselect.v1.RoutineKindR\x04kind\x12\x16\n" +
+	"\x06source\x18\x04 \x01(\tR\x06source\x12\x12\n" +
+	"\x04body\x18\x05 \x01(\tR\x04body\x12\x1b\n" +
+	"\tdrop_body\x18\x06 \x01(\bR\bdropBody\x12\x16\n" +
+	"\x06remake\x18\a \x01(\bR\x06remake\"?\n" +
+	"\x11UncomparedRoutine\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x16\n" +
+	"\x06reason\x18\x02 \x01(\tR\x06reason\"z\n" +
 	"\bNewTable\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12,\n" +
 	"\x05table\x18\x02 \x01(\v2\x16.dbselect.v1.TableSpecR\x05table\x12,\n" +
@@ -4058,13 +4600,16 @@ const file_dbselect_v1_schema_compare_proto_rawDesc = "" +
 	"$SCHEMA_FILE_ABSENCE_KIND_UNSPECIFIED\x10\x00\x12\"\n" +
 	"\x1eSCHEMA_FILE_ABSENCE_KIND_TABLE\x10\x01\x12#\n" +
 	"\x1fSCHEMA_FILE_ABSENCE_KIND_COLUMN\x10\x02\x12\"\n" +
-	"\x1eSCHEMA_FILE_ABSENCE_KIND_OTHER\x10\x03*\xaf\x01\n" +
+	"\x1eSCHEMA_FILE_ABSENCE_KIND_OTHER\x10\x03*\x92\x02\n" +
 	"\x10SchemaObjectKind\x12\"\n" +
 	"\x1eSCHEMA_OBJECT_KIND_UNSPECIFIED\x10\x00\x12\x1c\n" +
 	"\x18SCHEMA_OBJECT_KIND_TABLE\x10\x01\x12\x1b\n" +
 	"\x17SCHEMA_OBJECT_KIND_VIEW\x10\x02\x12\x1f\n" +
 	"\x1bSCHEMA_OBJECT_KIND_SEQUENCE\x10\x03\x12\x1b\n" +
-	"\x17SCHEMA_OBJECT_KIND_ENUM\x10\x04*\xa8\x01\n" +
+	"\x17SCHEMA_OBJECT_KIND_ENUM\x10\x04\x12\x1f\n" +
+	"\x1bSCHEMA_OBJECT_KIND_FUNCTION\x10\x05\x12 \n" +
+	"\x1cSCHEMA_OBJECT_KIND_PROCEDURE\x10\x06\x12\x1e\n" +
+	"\x1aSCHEMA_OBJECT_KIND_PACKAGE\x10\a*\xa8\x01\n" +
 	"\x10DifferenceAction\x12!\n" +
 	"\x1dDIFFERENCE_ACTION_UNSPECIFIED\x10\x00\x12\x19\n" +
 	"\x15DIFFERENCE_ACTION_ADD\x10\x01\x12\x1c\n" +
@@ -4079,7 +4624,7 @@ const file_dbselect_v1_schema_compare_proto_rawDesc = "" +
 	"\x0fcom.dbselect.v1B\x12SchemaCompareProtoZ9github.com/MicahParks/dbselect/gen/dbselect/v1;dbselectv1\xa2\x02\x03DXX\xaa\x02\vDbselect.V1\xca\x02\vDbselect\\V1\xe2\x02\x17Dbselect\\V1\\GPBMetadata\xea\x02\fDbselect::V1b\beditionsp\xe9\a"
 
 var file_dbselect_v1_schema_compare_proto_enumTypes = make([]protoimpl.EnumInfo, 5)
-var file_dbselect_v1_schema_compare_proto_msgTypes = make([]protoimpl.MessageInfo, 23)
+var file_dbselect_v1_schema_compare_proto_msgTypes = make([]protoimpl.MessageInfo, 25)
 var file_dbselect_v1_schema_compare_proto_goTypes = []any{
 	(SchemaFileProblemKind)(0),    // 0: dbselect.v1.SchemaFileProblemKind
 	(SchemaFileAbsenceKind)(0),    // 1: dbselect.v1.SchemaFileAbsenceKind
@@ -4099,22 +4644,25 @@ var file_dbselect_v1_schema_compare_proto_goTypes = []any{
 	(*SchemaFileNote)(nil),        // 15: dbselect.v1.SchemaFileNote
 	(*SchemaDifference)(nil),      // 16: dbselect.v1.SchemaDifference
 	(*SchemaChange)(nil),          // 17: dbselect.v1.SchemaChange
-	(*NewTable)(nil),              // 18: dbselect.v1.NewTable
-	(*TableChanges)(nil),          // 19: dbselect.v1.TableChanges
-	(*StagedAgainst)(nil),         // 20: dbselect.v1.StagedAgainst
-	(*TablesChanged)(nil),         // 21: dbselect.v1.TablesChanged
-	(*ChangedTable)(nil),          // 22: dbselect.v1.ChangedTable
-	(*ChangesApplied)(nil),        // 23: dbselect.v1.ChangesApplied
-	(*NewEnum)(nil),               // 24: dbselect.v1.NewEnum
-	(*NewView)(nil),               // 25: dbselect.v1.NewView
-	(*NewSequence)(nil),           // 26: dbselect.v1.NewSequence
-	(*SequenceChanges)(nil),       // 27: dbselect.v1.SequenceChanges
-	(*timestamppb.Timestamp)(nil), // 28: google.protobuf.Timestamp
-	(*TableSpec)(nil),             // 29: dbselect.v1.TableSpec
-	(*TableChange)(nil),           // 30: dbselect.v1.TableChange
-	(*RelationDetails)(nil),       // 31: dbselect.v1.RelationDetails
-	(*SequenceDetails)(nil),       // 32: dbselect.v1.SequenceDetails
-	(*SequenceChange)(nil),        // 33: dbselect.v1.SequenceChange
+	(*RoutineChange)(nil),         // 18: dbselect.v1.RoutineChange
+	(*UncomparedRoutine)(nil),     // 19: dbselect.v1.UncomparedRoutine
+	(*NewTable)(nil),              // 20: dbselect.v1.NewTable
+	(*TableChanges)(nil),          // 21: dbselect.v1.TableChanges
+	(*StagedAgainst)(nil),         // 22: dbselect.v1.StagedAgainst
+	(*TablesChanged)(nil),         // 23: dbselect.v1.TablesChanged
+	(*ChangedTable)(nil),          // 24: dbselect.v1.ChangedTable
+	(*ChangesApplied)(nil),        // 25: dbselect.v1.ChangesApplied
+	(*NewEnum)(nil),               // 26: dbselect.v1.NewEnum
+	(*NewView)(nil),               // 27: dbselect.v1.NewView
+	(*NewSequence)(nil),           // 28: dbselect.v1.NewSequence
+	(*SequenceChanges)(nil),       // 29: dbselect.v1.SequenceChanges
+	(*timestamppb.Timestamp)(nil), // 30: google.protobuf.Timestamp
+	(RoutineKind)(0),              // 31: dbselect.v1.RoutineKind
+	(*TableSpec)(nil),             // 32: dbselect.v1.TableSpec
+	(*TableChange)(nil),           // 33: dbselect.v1.TableChange
+	(*RelationDetails)(nil),       // 34: dbselect.v1.RelationDetails
+	(*SequenceDetails)(nil),       // 35: dbselect.v1.SequenceDetails
+	(*SequenceChange)(nil),        // 36: dbselect.v1.SequenceChange
 }
 var file_dbselect_v1_schema_compare_proto_depIdxs = []int32{
 	12, // 0: dbselect.v1.SchemaFileReport.problem:type_name -> dbselect.v1.SchemaFileProblem
@@ -4122,7 +4670,7 @@ var file_dbselect_v1_schema_compare_proto_depIdxs = []int32{
 	14, // 2: dbselect.v1.SchemaFileReport.left_out:type_name -> dbselect.v1.SchemaFileColumn
 	15, // 3: dbselect.v1.SchemaFileReport.notes:type_name -> dbselect.v1.SchemaFileNote
 	9,  // 4: dbselect.v1.SchemaFileReport.snapshot:type_name -> dbselect.v1.SnapshotHead
-	28, // 5: dbselect.v1.SnapshotHead.taken_time:type_name -> google.protobuf.Timestamp
+	30, // 5: dbselect.v1.SnapshotHead.taken_time:type_name -> google.protobuf.Timestamp
 	10, // 6: dbselect.v1.SnapshotHead.unread:type_name -> dbselect.v1.SnapshotGap
 	10, // 7: dbselect.v1.SnapshotContents.unread:type_name -> dbselect.v1.SnapshotGap
 	0,  // 8: dbselect.v1.SchemaFileProblem.kind:type_name -> dbselect.v1.SchemaFileProblemKind
@@ -4130,25 +4678,28 @@ var file_dbselect_v1_schema_compare_proto_depIdxs = []int32{
 	2,  // 10: dbselect.v1.SchemaDifference.object_kind:type_name -> dbselect.v1.SchemaObjectKind
 	3,  // 11: dbselect.v1.SchemaDifference.action:type_name -> dbselect.v1.DifferenceAction
 	17, // 12: dbselect.v1.SchemaDifference.change:type_name -> dbselect.v1.SchemaChange
-	18, // 13: dbselect.v1.SchemaChange.create_table:type_name -> dbselect.v1.NewTable
-	19, // 14: dbselect.v1.SchemaChange.alter_table:type_name -> dbselect.v1.TableChanges
-	25, // 15: dbselect.v1.SchemaChange.create_view:type_name -> dbselect.v1.NewView
-	26, // 16: dbselect.v1.SchemaChange.create_sequence:type_name -> dbselect.v1.NewSequence
-	27, // 17: dbselect.v1.SchemaChange.alter_sequence:type_name -> dbselect.v1.SequenceChanges
-	24, // 18: dbselect.v1.SchemaChange.create_enum:type_name -> dbselect.v1.NewEnum
-	29, // 19: dbselect.v1.NewTable.table:type_name -> dbselect.v1.TableSpec
-	30, // 20: dbselect.v1.NewTable.then:type_name -> dbselect.v1.TableChange
-	30, // 21: dbselect.v1.TableChanges.changes:type_name -> dbselect.v1.TableChange
-	31, // 22: dbselect.v1.StagedAgainst.tables:type_name -> dbselect.v1.RelationDetails
-	22, // 23: dbselect.v1.TablesChanged.tables:type_name -> dbselect.v1.ChangedTable
-	4,  // 24: dbselect.v1.ChangedTable.reason:type_name -> dbselect.v1.ChangedTableReason
-	32, // 25: dbselect.v1.NewSequence.sequence:type_name -> dbselect.v1.SequenceDetails
-	33, // 26: dbselect.v1.SequenceChanges.change:type_name -> dbselect.v1.SequenceChange
-	27, // [27:27] is the sub-list for method output_type
-	27, // [27:27] is the sub-list for method input_type
-	27, // [27:27] is the sub-list for extension type_name
-	27, // [27:27] is the sub-list for extension extendee
-	0,  // [0:27] is the sub-list for field type_name
+	20, // 13: dbselect.v1.SchemaChange.create_table:type_name -> dbselect.v1.NewTable
+	21, // 14: dbselect.v1.SchemaChange.alter_table:type_name -> dbselect.v1.TableChanges
+	27, // 15: dbselect.v1.SchemaChange.create_view:type_name -> dbselect.v1.NewView
+	28, // 16: dbselect.v1.SchemaChange.create_sequence:type_name -> dbselect.v1.NewSequence
+	29, // 17: dbselect.v1.SchemaChange.alter_sequence:type_name -> dbselect.v1.SequenceChanges
+	26, // 18: dbselect.v1.SchemaChange.create_enum:type_name -> dbselect.v1.NewEnum
+	18, // 19: dbselect.v1.SchemaChange.create_routine:type_name -> dbselect.v1.RoutineChange
+	18, // 20: dbselect.v1.SchemaChange.replace_routine:type_name -> dbselect.v1.RoutineChange
+	31, // 21: dbselect.v1.RoutineChange.kind:type_name -> dbselect.v1.RoutineKind
+	32, // 22: dbselect.v1.NewTable.table:type_name -> dbselect.v1.TableSpec
+	33, // 23: dbselect.v1.NewTable.then:type_name -> dbselect.v1.TableChange
+	33, // 24: dbselect.v1.TableChanges.changes:type_name -> dbselect.v1.TableChange
+	34, // 25: dbselect.v1.StagedAgainst.tables:type_name -> dbselect.v1.RelationDetails
+	24, // 26: dbselect.v1.TablesChanged.tables:type_name -> dbselect.v1.ChangedTable
+	4,  // 27: dbselect.v1.ChangedTable.reason:type_name -> dbselect.v1.ChangedTableReason
+	35, // 28: dbselect.v1.NewSequence.sequence:type_name -> dbselect.v1.SequenceDetails
+	36, // 29: dbselect.v1.SequenceChanges.change:type_name -> dbselect.v1.SequenceChange
+	30, // [30:30] is the sub-list for method output_type
+	30, // [30:30] is the sub-list for method input_type
+	30, // [30:30] is the sub-list for extension type_name
+	30, // [30:30] is the sub-list for extension extendee
+	0,  // [0:30] is the sub-list for field type_name
 }
 
 func init() { file_dbselect_v1_schema_compare_proto_init() }
@@ -4168,6 +4719,9 @@ func file_dbselect_v1_schema_compare_proto_init() {
 		(*schemaChange_DropSequence)(nil),
 		(*schemaChange_AlterSequence)(nil),
 		(*schemaChange_CreateEnum)(nil),
+		(*schemaChange_CreateRoutine)(nil),
+		(*schemaChange_ReplaceRoutine)(nil),
+		(*schemaChange_DropRoutine)(nil),
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
@@ -4175,7 +4729,7 @@ func file_dbselect_v1_schema_compare_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_dbselect_v1_schema_compare_proto_rawDesc), len(file_dbselect_v1_schema_compare_proto_rawDesc)),
 			NumEnums:      5,
-			NumMessages:   23,
+			NumMessages:   25,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

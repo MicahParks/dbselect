@@ -28,6 +28,10 @@ var (
 	_ engine.RoutineAlterer = (*DB)(nil)
 )
 
+// showsBodiesSQL is not zero for a login that ALL_OBJECTS lists every schema's package bodies to: one missing there is
+// one the package does not have.
+const showsBodiesSQL = `SELECT COUNT(*) FROM session_privs WHERE privilege = 'DEBUG ANY PROCEDURE'`
+
 // Each is a schema's, or the named objects' where %s is a condition on their names.
 const (
 	routineObjectsSQL = `
@@ -288,13 +292,21 @@ func (d *DB) readRoutines(ctx context.Context, schema string, names []string) ([
 		r.SetErrors(refusals[o])
 		out = append(out, r)
 	}
+	all := schema == d.info.Username
+	if !all && len(bodies) < len(packages) {
+		var n int
+		if err := d.db.QueryRowContext(ctx, showsBodiesSQL).Scan(&n); err != nil {
+			return nil, err
+		}
+		all = n > 0
+	}
 	for name, r := range packages {
 		o := objectKey{name, "PACKAGE BODY"}
 		why := unreadable[o]
 		if !bodies[name] {
 			why = "Oracle shows this login no body: it shows one to the package's owner, and to a login that may debug it"
-			if schema == d.info.Username {
-				why = "the package has no body"
+			if all {
+				why = engine.NoPackageBody
 			}
 		}
 		r.SetBody(statements[o].statement)
@@ -855,22 +867,32 @@ func (d *DB) PlanRoutine(_ context.Context, routine *dbselectv1.RoutineDetails, 
 	if packageOf(routine) != "" {
 		return engine.RoutinePlan{}, errors.New(routine.GetUneditable())
 	}
+	p, err := newSource(routine, part, source)
+	if err != nil {
+		return engine.RoutinePlan{}, err
+	}
+	statement := unslashed(p.Replacing(quote(routine.GetSchema())))
+	return engine.RoutinePlan{Statements: []engine.Statement{engine.DDL(statement)}, ID: routine.GetId()}, nil
+}
+
+// newSource is a source of a part of a routine, which must make that part of it and no other.
+func newSource(routine *dbselectv1.RoutineDetails, part dbselectv1.RoutinePart, source string) (engine.RoutineSource, error) {
 	p, err := engine.ParseRoutine(source, sqlsplit.Oracle)
 	if err != nil {
-		return engine.RoutinePlan{}, err
+		return p, err
 	}
-	err = p.SameRoutine(routine, part, func(n sqlsplit.Name, want string) bool {
+	return p, p.SameRoutine(routine, part, func(n sqlsplit.Name, want string) bool {
 		return n.Text == want || !n.Quoted && strings.ToUpper(n.Text) == want
 	})
-	if err != nil {
-		return engine.RoutinePlan{}, err
-	}
-	statement := strings.TrimSpace(p.Replacing(quote(routine.GetSchema())))
-	// SQL*Plus runs a block at a slash on a line of its own, which Oracle would compile.
+}
+
+// unslashed is a statement without the slash on a line of its own that has SQL*Plus run it, which Oracle would compile.
+func unslashed(statement string) string {
+	statement = strings.TrimSpace(statement)
 	if at := strings.LastIndex(statement, "\n"); at >= 0 && strings.TrimSpace(statement[at:]) == "/" {
 		statement = strings.TrimSpace(statement[:at])
 	}
-	return engine.RoutinePlan{Statements: []engine.Statement{engine.DDL(statement)}, ID: routine.GetId()}, nil
+	return statement
 }
 
 func (d *DB) ApplyRoutine(ctx context.Context, plan engine.RoutinePlan) error {

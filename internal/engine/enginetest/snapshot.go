@@ -58,12 +58,12 @@ func TakeSnapshot(t *testing.T, db engine.DB, schema string) ([]byte, *snapshot.
 // fromSnapshot are the differences between a file and a schema of db, as a compare from the file makes them.
 func fromSnapshot(t *testing.T, db engine.DB, source *snapshot.File, schema string) []*dbselectv1.SchemaDifference {
 	t.Helper()
-	target, err := engine.ReadSchema(t.Context(), db, schema)
+	_, target, err := engine.ReadCompared(t.Context(), db, schema)
 	if err != nil {
 		t.Fatal(err)
 	}
 	s := db.(engine.Snapshotter)
-	differences, absent := engine.CompareSnapshot(source, target, s.Comparison(), s.SnapshotWords(), engine.WordsOf(db))
+	differences, absent, _ := engine.CompareSnapshot(source, target, s.Comparison(), s.SnapshotWords(), engine.WordsOf(db))
 	for _, a := range absent {
 		t.Errorf("not in the file: %s", a.GetName())
 	}

@@ -11,7 +11,7 @@ import { SqlText } from "~/table/sql-text";
 import { described, droppedTables } from "./model";
 
 const ANYTHING =
-  "A view, a trigger, or a default in a file can carry any SQL: read every statement before you apply it. ";
+  "A view, a trigger, a function, or a default in a file can carry any SQL: read every statement before you apply it. ";
 
 /**
  * ApplyDialog asks before a compare's ticked changes drop something, may lose data, or block a table, and names each.
@@ -27,6 +27,7 @@ export function ApplyDialog({
   uses,
   loud,
   transactional,
+  warnings,
   script,
   onApply,
   onClose,
@@ -42,6 +43,8 @@ export function ApplyDialog({
   loud: Judged[];
   /** transactional is a target whose schema changes are applied whole or not at all. */
   transactional: boolean;
+  /** warnings are what the changes lose that no difference says. */
+  warnings: string[];
   /**
    * script is what the changes of a file run: the file's name, what is left out of it, whether it brings views and
    * triggers of its own, and every statement.
@@ -100,6 +103,7 @@ export function ApplyDialog({
               {targetName} while they run, for longer the larger the table is.{" "}
             </>
           )}
+          {warnings.map((w) => `${w} `)}
           {runs}
           <ApplyUses uses={uses} />
         </>

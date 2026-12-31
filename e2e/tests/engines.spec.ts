@@ -52,6 +52,7 @@ import {
 import {
   browseCustomers,
   cascadeRoundTrip,
+  checkedChanges,
   chooseEngine,
   cockroachLocks,
   committed,
@@ -74,9 +75,11 @@ import {
   insertRoundTrip,
   moreOptions,
   openDependency,
+  openDialog,
   openSchema,
   openTable,
   pendingBar,
+  pick,
   runQuery,
   searchPalette,
   serverActivity,
@@ -1572,6 +1575,45 @@ test("SQL Server shows each result set of a batch in a tab of its own", async ({
       "A saved chart draws a statement of one result set, and this one returns several.",
     ),
   ).toBeVisible();
+});
+
+test("MySQL changes a procedure from a snapshot, once it has said that its grants are lost where they cannot be read", async ({
+  page,
+}, testInfo) => {
+  const path = testInfo.outputPath("procedures.schema.json");
+  const made = (body: string) =>
+    `DROP PROCEDURE IF EXISTS e2e_compared;\nCREATE PROCEDURE e2e_compared(IN a int) SELECT ${body} AS given`;
+  await connectSaved(page, savedMySQLName);
+  await runQuery(page, made("a * 2"));
+  await connectionMenu(page, "Save schema snapshot…");
+  const saving = openDialog(page, "Save a schema snapshot");
+  await saving.getByRole("textbox", { name: "File" }).fill(path);
+  await saving.getByRole("button", { name: "Save snapshot" }).click();
+  await expect(toast(page, "Saved a snapshot")).toBeVisible();
+  await page.getByRole("link", { name: /^Query 1/ }).click();
+  await runQuery(page, made("a + a"));
+
+  await searchPalette(page, "Compare with a schema snapshot");
+  await page.keyboard.press("Enter");
+  const asking = openDialog(page, "Compare with a schema snapshot");
+  await asking.getByRole("textbox", { name: "schema snapshot's path" }).fill(path);
+  await asking.getByRole("button", { name: "Compare", exact: true }).click();
+  await pick(page, "Target schema", "dbselect");
+  const changed = page.getByRole("checkbox", { name: "Change procedure e2e_compared" });
+  await expect(changed).toBeChecked();
+  // Other specs make and drop tables of this database meanwhile.
+  await page.getByRole("button", { name: "Check none" }).click();
+  await flip(page, /^Change procedure e2e_compared$/, "checkbox");
+  await checkedChanges(page).getByRole("button", { name: "Apply 1 change" }).click();
+  const confirm = openDialog(page, "Apply to dbselect");
+  await expect(confirm).toContainText("This login may not read them (mysql.procs_priv)");
+  await expect(confirm.getByLabel("Every statement that will run")).toContainText("DROP PROCEDURE");
+  await expectAccessible(page, "what a changed procedure loses");
+  await confirm.getByRole("button", { name: "Apply 1 change" }).click();
+  await expect(toast(page, "Applied 1 change to dbselect")).toBeVisible();
+  await expect(changed).toHaveCount(0);
+  await page.getByRole("link", { name: /^Query 1/ }).click();
+  await runQuery(page, "DROP PROCEDURE e2e_compared");
 });
 
 /** openRoutine opens the tab of a routine the run before it made, a packaged one's from its package's branch. */

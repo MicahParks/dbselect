@@ -822,6 +822,8 @@ message CompareSchemasResponse {
   repeated SchemaDifference differences = 1;
   // file is what was read of a source that is a file.
   SchemaFileReport file = 2;
+  // uncompared are the routines of either side that are not compared.
+  repeated UncomparedRoutine uncompared = 3;
 }
 
 message SaveSchemaSnapshotRequest {
@@ -859,6 +861,9 @@ message ApplySchemaChangesRequest {
 
 message ApplySchemaChangesResponse {
   repeated string statements = 1;
+  // warnings are what the changes lose, or leave to be done: a routine whose grants are not put back, or, once applied,
+  // one that does not compile.
+  repeated string warnings = 2;
 }
 
 message ListDependenciesRequest {

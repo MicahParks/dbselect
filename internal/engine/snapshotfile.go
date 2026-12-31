@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"regexp"
 	"slices"
 	"strings"
@@ -176,10 +177,11 @@ func TakeSnapshot(ctx context.Context, db Snapshotter, schema string, taken time
 	}
 	for _, r := range routines {
 		saved := routineFile(r)
-		if saved.Source == "" {
+		// No login reads an aggregate's: it is among what LeavesOut says.
+		if saved.Source == "" && r.GetKind() != dbselectv1.RoutineKind_ROUTINE_KIND_AGGREGATE {
 			_ = unread(nil, saved.Kind, r.GetId(), "source")
 		}
-		if r.GetBodyUnreadable() != "" {
+		if hiddenBody(r) != "" {
 			_ = unread(nil, saved.Kind, r.GetId(), "body")
 		}
 		f.Routines = append(f.Routines, saved)
@@ -247,6 +249,36 @@ func ReadSnapshot(f *snapshot.File) *SchemaSnapshot {
 			Schema: new(f.Schema), Name: new(s.Name), DataType: new(s.Type), StartValue: new(s.Start), Increment: new(s.Increment),
 			MinValue: new(s.Min), MaxValue: new(s.Max), Cache: new(s.Cache), Cycle: new(s.Cycle), OwnedBy: new(s.OwnedBy),
 		}.Build())
+	}
+	for _, r := range f.Routines {
+		out.Routines = append(out.Routines, routineOf(f, r))
+	}
+	return out
+}
+
+func routineOf(f *snapshot.File, r snapshot.Routine) *dbselectv1.RoutineDetails {
+	out := dbselectv1.RoutineDetails_builder{
+		Id: new(r.ID), Schema: new(f.Schema), Name: new(r.Name), Kind: kindOf(routineWords, r.Kind).Enum(), ReturnType: new(r.Returns), Language: new(r.Language),
+		Extension: new(r.Extension), Comment: new(string(r.Comment)), Source: new(string(r.Source)), Body: new(string(r.Body)),
+	}.Build()
+	for _, a := range r.Arguments {
+		mode := dbselectv1.ArgumentMode_ARGUMENT_MODE_IN
+		if a.Mode != "" {
+			mode = kindOf(modeWords, a.Mode)
+		}
+		out.SetArguments(append(out.GetArguments(), dbselectv1.RoutineArgument_builder{
+			Name: new(a.Name), Mode: mode.Enum(), DataType: new(a.Type), HasDefault: new(a.Optional), DefaultValue: new(string(a.Default)), Variadic: new(a.Variadic),
+		}.Build()))
+	}
+	unread := func(part string) string {
+		if slices.ContainsFunc(f.Unread, func(g snapshot.Gap) bool { return g.Kind == r.Kind && g.Name == r.ID && g.Part == part }) {
+			return "it was not read when the snapshot was taken"
+		}
+		return ""
+	}
+	out.SetUnreadable(unread("source"))
+	if out.SetBodyUnreadable(unread("body")); out.GetBodyUnreadable() == "" && out.GetBody() == "" {
+		out.SetBodyUnreadable(NoPackageBody)
 	}
 	return out
 }
@@ -330,15 +362,15 @@ func VersionNumbers(version string, numbers int) string {
 // CompareSnapshot compares a file's schema with a database's, the file the source. What the file says it did not read
 // is taken out of both, never a difference, and named where the target has it. SQL the file supplies is held to the
 // place it stands in: a change that would run more than that is left to be made by hand.
-func CompareSnapshot(source *snapshot.File, target *SchemaSnapshot, c Comparison, words SnapshotWords, held FileWords) (differences []*dbselectv1.SchemaDifference, absent []*dbselectv1.SchemaFileAbsence) {
+func CompareSnapshot(source *snapshot.File, target *SchemaSnapshot, c Comparison, words SnapshotWords, held FileWords) (differences []*dbselectv1.SchemaDifference, absent []*dbselectv1.SchemaFileAbsence, uncompared []*dbselectv1.UncomparedRoutine) {
 	from, to := ReadSnapshot(source), cloneSchema(target)
 	absent = unread(source, from, to)
-	differences = Compare(from, to, c)
+	differences, uncompared = Compare(from, to, c), UncomparedRoutines(from, to)
 	relations := map[string]*dbselectv1.RelationDetails{}
 	for _, r := range from.Relations {
 		relations[r.GetName()] = r
 	}
-	h := holder{syntax: words.Syntax, words: held}
+	h := holder{syntax: words.Syntax, words: held, schema: target.Schema}
 	for _, d := range differences {
 		if !d.HasChange() {
 			continue
@@ -348,11 +380,11 @@ func CompareSnapshot(source *snapshot.File, target *SchemaSnapshot, c Comparison
 			d.SetReason(err.Error() + ", so it is made by hand")
 		}
 	}
-	return differences, absent
+	return differences, absent, uncompared
 }
 
 func cloneSchema(s *SchemaSnapshot) *SchemaSnapshot {
-	return &SchemaSnapshot{Schema: s.Schema, Relations: slices.Clone(s.Relations), Sequences: slices.Clone(s.Sequences)}
+	return &SchemaSnapshot{Schema: s.Schema, Relations: slices.Clone(s.Relations), Sequences: slices.Clone(s.Sequences), Routines: s.Routines}
 }
 
 // unread takes what a file did not read out of its own schema and the other's, and names what the other has of it.
@@ -400,6 +432,8 @@ func unread(f *snapshot.File, own, other *SchemaSnapshot) []*dbselectv1.SchemaFi
 			}
 			blank(own, g.Name[:i], clear)
 			found = blank(other, g.Name[:i], clear)
+		case slices.Contains(slices.Collect(maps.Values(routineWords)), g.Kind):
+			// ReadSnapshot says it of the routine.
 		case g.Part != "":
 			clear := func(r *dbselectv1.RelationDetails) bool {
 				had := r.GetViewQuery() != "" || !isTable(r) && r.GetDefinition() != ""
@@ -412,7 +446,10 @@ func unread(f *snapshot.File, own, other *SchemaSnapshot) []*dbselectv1.SchemaFi
 			blank(own, g.Name, clear)
 			found = blank(other, g.Name, clear)
 		case g.Kind == "routines of":
-			// A compare reads no routine, and the name is the schema's.
+			if len(other.Routines) > 0 {
+				absent = append(absent, dbselectv1.SchemaFileAbsence_builder{Kind: dbselectv1.SchemaFileAbsenceKind_SCHEMA_FILE_ABSENCE_KIND_OTHER.Enum(), Name: new("every function and procedure")}.Build())
+			}
+			own.Routines, other.Routines = nil, nil
 		default:
 			for _, s := range []*SchemaSnapshot{own, other} {
 				s.Relations = slices.DeleteFunc(s.Relations, func(r *dbselectv1.RelationDetails) bool {
@@ -434,10 +471,13 @@ func unread(f *snapshot.File, own, other *SchemaSnapshot) []*dbselectv1.SchemaFi
 }
 
 // holder keeps the SQL a file supplies to its place: a type is a type, a default and a check one expression, a view
-// one query, a trigger one statement. A query and a trigger may still say anything a query and a trigger can.
+// one query, a trigger one statement, a routine the one statement that makes the routine it is said to be. A query, a
+// trigger, and a routine may still say anything one can.
 type holder struct {
 	syntax sqlsplit.Syntax
 	words  FileWords
+	// schema is the target's.
+	schema string
 }
 
 func (h holder) change(c *dbselectv1.SchemaChange, relations map[string]*dbselectv1.RelationDetails) error {
@@ -462,6 +502,8 @@ func (h holder) change(c *dbselectv1.SchemaChange, relations map[string]*dbselec
 		}
 	case dbselectv1.SchemaChange_CreateView_case:
 		return h.query(c.GetCreateView().GetQuery())
+	case dbselectv1.SchemaChange_CreateRoutine_case, dbselectv1.SchemaChange_ReplaceRoutine_case:
+		return h.routine(changedRoutine(c))
 	case dbselectv1.SchemaChange_CreateSequence_case:
 		if err := h.dataType(c.GetCreateSequence().GetSequence().GetDataType()); err != nil {
 			return fmt.Errorf("its type is %w", err)
@@ -688,6 +730,38 @@ func (h holder) query(text string) error {
 	}
 	return nil
 }
+
+// routine holds each part of a routine to one CREATE of the routine it is of, in the target's schema, that names no
+// login to run it as: a snapshot holds none.
+func (h holder) routine(c *dbselectv1.RoutineChange) error {
+	named := dbselectv1.RoutineDetails_builder{Schema: new(h.schema), Name: new(c.GetName()), Kind: c.GetKind().Enum()}.Build()
+	for part, text := range map[dbselectv1.RoutinePart]string{
+		dbselectv1.RoutinePart_ROUTINE_PART_SOURCE: c.GetSource(), dbselectv1.RoutinePart_ROUTINE_PART_BODY: c.GetBody(),
+	} {
+		if text == "" {
+			continue
+		}
+		if err := h.one(text); err != nil {
+			return fmt.Errorf("the routine's text is not one statement: %w", err)
+		}
+		p, err := ParseRoutine(text, h.syntax)
+		if err == nil {
+			err = p.SameRoutine(named, part, func(n sqlsplit.Name, want string) bool { return strings.EqualFold(n.Text, want) })
+		}
+		if err != nil {
+			return fmt.Errorf("the routine's text does not create it: %w", err)
+		}
+		for _, word := range sqlsplit.Words(p.head, h.syntax, 8) {
+			if !slices.Contains(routineHead, strings.ToUpper(word)) {
+				return fmt.Errorf("the routine's text has %s before its name", word)
+			}
+		}
+	}
+	return nil
+}
+
+// routineHead stand between CREATE and a routine's name.
+var routineHead = []string{"FUNCTION", "PROCEDURE", "PROC", "PACKAGE", "BODY", "AGGREGATE", "EDITIONABLE", "NONEDITIONABLE"}
 
 func (h holder) trigger(text string) error {
 	if err := h.one(text); err != nil {

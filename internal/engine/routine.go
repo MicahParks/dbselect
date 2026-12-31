@@ -303,6 +303,11 @@ func (p RoutineSource) Named(name string) string {
 	return p.comments + p.create + p.head + " " + name + p.rest
 }
 
+// With is the statement with a clause right after its CREATE, as MySQL writes a definer.
+func (p RoutineSource) With(clause string) string {
+	return p.comments + p.create + p.or + " " + clause + p.head + p.name + p.rest
+}
+
 // qualified is the name as the source writes it, after schema where it names none.
 func (p RoutineSource) qualified(schema string) string {
 	if p.Schema.Text != "" || schema == "" {

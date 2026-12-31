@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"math"
 	"regexp"
 	"strconv"
 	"strings"
@@ -32,16 +33,18 @@ const (
 	// its packages there too.
 	readRoutinesSQL = `
 SELECT r.ROUTINE_TYPE, r.ROUTINE_NAME, COALESCE(r.DTD_IDENTIFIER, ''), COALESCE(r.ROUTINE_COMMENT, ''), r.ROUTINE_DEFINITION,
-       r.IS_DETERMINISTIC, r.SQL_DATA_ACCESS, r.SECURITY_TYPE, COALESCE(r.ROUTINE_BODY, ''), COALESCE(r.EXTERNAL_LANGUAGE, '')
-FROM information_schema.ROUTINES r
+       r.IS_DETERMINISTIC, r.SQL_DATA_ACCESS, r.SECURITY_TYPE, COALESCE(r.ROUTINE_BODY, ''), COALESCE(r.EXTERNAL_LANGUAGE, ''),
+       CASE WHEN r.COLLATION_NAME <> s.DEFAULT_COLLATION_NAME THEN CONCAT(' CHARSET ', r.CHARACTER_SET_NAME, ' COLLATE ', r.COLLATION_NAME) ELSE '' END
+FROM information_schema.ROUTINES r JOIN information_schema.SCHEMATA s ON s.SCHEMA_NAME = r.ROUTINE_SCHEMA
 WHERE r.ROUTINE_SCHEMA = ? AND r.ROUTINE_TYPE IN ('FUNCTION', 'PROCEDURE') AND (? = '' OR r.ROUTINE_TYPE = ? AND r.ROUTINE_NAME = ?)
 ORDER BY r.ROUTINE_NAME, r.ROUTINE_TYPE`
 
 	// parametersSQL leaves out a function's result, which it lists at position 0. %s is the default, where the
 	// server has any.
 	parametersSQL = `
-SELECT p.ROUTINE_TYPE, p.SPECIFIC_NAME, COALESCE(p.PARAMETER_NAME, ''), COALESCE(p.PARAMETER_MODE, 'IN'), p.DTD_IDENTIFIER, %s
-FROM information_schema.PARAMETERS p
+SELECT p.ROUTINE_TYPE, p.SPECIFIC_NAME, COALESCE(p.PARAMETER_NAME, ''), COALESCE(p.PARAMETER_MODE, 'IN'), p.DTD_IDENTIFIER, %s,
+       CASE WHEN p.COLLATION_NAME <> s.DEFAULT_COLLATION_NAME THEN CONCAT(' CHARSET ', p.CHARACTER_SET_NAME, ' COLLATE ', p.COLLATION_NAME) ELSE '' END
+FROM information_schema.PARAMETERS p JOIN information_schema.SCHEMATA s ON s.SCHEMA_NAME = p.SPECIFIC_SCHEMA
 WHERE p.SPECIFIC_SCHEMA = ? AND p.ORDINAL_POSITION > 0 AND (? = '' OR p.ROUTINE_TYPE = ? AND p.SPECIFIC_NAME = ?)
 ORDER BY p.SPECIFIC_NAME, p.ROUTINE_TYPE, p.ORDINAL_POSITION`
 
@@ -94,15 +97,11 @@ func (d *MySQL) readRoutines(ctx context.Context, schema, routineType, name stri
 	args := []any{schema, routineType, routineType, name}
 	var out []*dbselectv1.RoutineDetails
 	byID := map[string]*dbselectv1.RoutineDetails{}
-	type text struct {
-		characteristics []string
-		body            string
-	}
-	texts := map[string]text{}
+	texts := map[string]*routineText{}
 	err := d.each(ctx, readRoutinesSQL, args, func(rows *sql.Rows) error {
-		var routineType, name, returns, comment, deterministic, access, security, bodyLanguage, language string
+		var routineType, name, returns, comment, deterministic, access, security, bodyLanguage, language, collated string
 		var body sql.NullString
-		if err := rows.Scan(&routineType, &name, &returns, &comment, &body, &deterministic, &access, &security, &bodyLanguage, &language); err != nil {
+		if err := rows.Scan(&routineType, &name, &returns, &comment, &body, &deterministic, &access, &security, &bodyLanguage, &language, &collated); err != nil {
 			return err
 		}
 		kind := dbselectv1.RoutineKind_ROUTINE_KIND_FUNCTION
@@ -145,7 +144,7 @@ func (d *MySQL) readRoutines(ctx context.Context, schema, routineType, name stri
 		if comment != "" {
 			characteristics = append(characteristics, "COMMENT "+literal(comment))
 		}
-		out, byID[id], texts[id] = append(out, r), r, text{characteristics, body.String}
+		out, byID[id], texts[id] = append(out, r), r, &routineText{characteristics: characteristics, body: body.String, returns: collated}
 		return nil
 	})
 	if err != nil {
@@ -165,9 +164,9 @@ func (d *MySQL) readRoutines(ctx context.Context, schema, routineType, name stri
 		}
 	}
 	err = d.each(ctx, fmt.Sprintf(parametersSQL, defaults), args, func(rows *sql.Rows) error {
-		var routineType, name, parameter, mode, dataType string
+		var routineType, name, parameter, mode, dataType, collated string
 		var value sql.NullString
-		if err := rows.Scan(&routineType, &name, &parameter, &mode, &dataType, &value); err != nil {
+		if err := rows.Scan(&routineType, &name, &parameter, &mode, &dataType, &value, &collated); err != nil {
 			return err
 		}
 		r, ok := byID[routineID(routineType, name)]
@@ -194,6 +193,7 @@ func (d *MySQL) readRoutines(ctx context.Context, schema, routineType, name stri
 			a.DefaultValue = proto.String(value.String)
 		}
 		r.SetArguments(append(r.GetArguments(), a.Build()))
+		texts[r.GetId()].arguments = append(texts[r.GetId()].arguments, collated)
 		return nil
 	})
 	if err != nil {
@@ -201,18 +201,31 @@ func (d *MySQL) readRoutines(ctx context.Context, schema, routineType, name stri
 	}
 	for _, r := range out {
 		if r.GetUnreadable() == "" {
-			r.SetSource(assembled(r, texts[r.GetId()].characteristics, texts[r.GetId()].body))
+			r.SetSource(assembled(r, texts[r.GetId()]))
 		}
 	}
 	return out, nil
 }
 
+// routineText is what a routine's CREATE says beyond its details: arguments and returns are the collation of each that
+// is not the database's own.
+type routineText struct {
+	characteristics []string
+	body            string
+	arguments       []string
+	returns         string
+}
+
+// aggregates is the statement only an aggregate function of MariaDB's may hold, and each does. information_schema
+// lists it as any other function.
+const aggregates = "FETCH GROUP NEXT ROW"
+
 // assembled is a routine's CREATE from what information_schema says of it, its definer left out.
-func assembled(r *dbselectv1.RoutineDetails, characteristics []string, body string) string {
+func assembled(r *dbselectv1.RoutineDetails, made *routineText) string {
 	routineType, _, _ := strings.Cut(r.GetId(), " ")
 	var parameters []string
-	for _, a := range r.GetArguments() {
-		p := quote(a.GetName()) + " " + a.GetDataType()
+	for i, a := range r.GetArguments() {
+		p := quote(a.GetName()) + " " + a.GetDataType() + made.arguments[i]
 		if a.GetHasDefault() {
 			p += " DEFAULT " + a.GetDefaultValue()
 		}
@@ -227,15 +240,19 @@ func assembled(r *dbselectv1.RoutineDetails, characteristics []string, body stri
 		}
 		parameters = append(parameters, p)
 	}
-	text := "CREATE " + routineType + " " + quote(r.GetName()) + "(" + strings.Join(parameters, ", ") + ")"
+	create := "CREATE "
+	if words := sqlsplit.Words(made.body, sqlsplit.MySQL, math.MaxInt); strings.Contains(strings.ToUpper(strings.Join(words, " ")), aggregates) {
+		create += "AGGREGATE "
+	}
+	text := create + routineType + " " + quote(r.GetName()) + "(" + strings.Join(parameters, ", ") + ")"
 	if routineType == "FUNCTION" {
-		text += " RETURNS " + r.GetReturnType()
+		text += " RETURNS " + r.GetReturnType() + made.returns
 	}
 	text += "\n"
-	for _, c := range characteristics {
+	for _, c := range made.characteristics {
 		text += "    " + c + "\n"
 	}
-	return text + body
+	return text + made.body
 }
 
 // creation is a routine as SHOW CREATE writes it, and the settings it was made under.

@@ -90,6 +90,26 @@ func schemaIn(statements []string, schema string) []string {
 	return out
 }
 
+// shownDifferences are differences by id and action, "by hand" after one the app does not apply.
+func shownDifferences(ds []*dbselectv1.SchemaDifference) []string {
+	out := make([]string, len(ds))
+	for i, d := range ds {
+		out[i] = d.GetId() + " " + strings.ToLower(strings.TrimPrefix(d.GetAction().String(), "DIFFERENCE_ACTION_"))
+		if !d.HasChange() {
+			out[i] += " by hand"
+		}
+	}
+	return out
+}
+
+func differing(ds []*dbselectv1.SchemaDifference) string {
+	var lines []string
+	for _, d := range ds {
+		lines = append(lines, d.GetId()+": "+d.GetReason()+": "+d.GetSourceText()+" | "+d.GetTargetText())
+	}
+	return strings.Join(lines, "\n")
+}
+
 // CompareSuite compares the two schemas, expecting exactly the fixture's differences, plans and applies every difference the app
 // applies to the target, in one ApplyDDL, and compares again, expecting only those it does not.
 func CompareSuite(t *testing.T, c Comparing) {
@@ -111,38 +131,21 @@ func CompareSuite(t *testing.T, c Comparing) {
 	t.Run("dbml", func(t *testing.T) { DBMLRoundTrip(t, c.Source.(dbmlDB), c.SourceSchema, c.DBML) })
 	compare := func(t *testing.T) []*dbselectv1.SchemaDifference {
 		t.Helper()
-		source, err := engine.ReadSchema(ctx, c.Source, c.SourceSchema)
+		_, source, err := engine.ReadCompared(ctx, c.Source, c.SourceSchema)
 		if err != nil {
 			t.Fatal(err)
 		}
-		target, err := engine.ReadSchema(ctx, c.Target, c.TargetSchema)
+		_, target, err := engine.ReadCompared(ctx, c.Target, c.TargetSchema)
 		if err != nil {
 			t.Fatal(err)
 		}
 		return engine.Compare(source, target, comparer.Comparison())
 	}
-	shown := func(ds []*dbselectv1.SchemaDifference) []string {
-		out := make([]string, len(ds))
-		for i, d := range ds {
-			out[i] = d.GetId() + " " + strings.ToLower(strings.TrimPrefix(d.GetAction().String(), "DIFFERENCE_ACTION_"))
-			if !d.HasChange() {
-				out[i] += " by hand"
-			}
-		}
-		return out
-	}
-	differ := func(ds []*dbselectv1.SchemaDifference) string {
-		var lines []string
-		for _, d := range ds {
-			lines = append(lines, d.GetId()+": "+d.GetSourceText()+" | "+d.GetTargetText())
-		}
-		return strings.Join(lines, "\n")
-	}
 
 	first := compare(t)
 	t.Run("snapshot", func(t *testing.T) { Snapshots(t, c, first) })
-	if got, want := slices.Sorted(slices.Values(shown(first))), slices.Sorted(slices.Values(c.want())); !slices.Equal(got, want) {
-		t.Fatalf("got %q\nwant %q\n%s", got, want, differ(first))
+	if got, want := slices.Sorted(slices.Values(shownDifferences(first))), slices.Sorted(slices.Values(c.want())); !slices.Equal(got, want) {
+		t.Fatalf("got %q\nwant %q\n%s", got, want, differing(first))
 	}
 	var changes []*dbselectv1.SchemaChange
 	var byHand []string
@@ -166,7 +169,7 @@ func CompareSuite(t *testing.T, c Comparing) {
 		left = append(left, d.GetId())
 	}
 	if !slices.Equal(left, byHand) {
-		t.Fatalf("after these:\n%s\nleft %q, want %q\n%s", strings.Join(engine.Displays(stmts), "\n"), left, byHand, differ(second))
+		t.Fatalf("after these:\n%s\nleft %q, want %q\n%s", strings.Join(engine.Displays(stmts), "\n"), left, byHand, differing(second))
 	}
 	// The source's file makes again the table it has with a key, a reference, a check, and an index, and another of
 	// the engine's own types.

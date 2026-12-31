@@ -139,6 +139,10 @@ enum SchemaObjectKind {
   SCHEMA_OBJECT_KIND_VIEW = 2;
   SCHEMA_OBJECT_KIND_SEQUENCE = 3;
   SCHEMA_OBJECT_KIND_ENUM = 4;
+  SCHEMA_OBJECT_KIND_FUNCTION = 5;
+  SCHEMA_OBJECT_KIND_PROCEDURE = 6;
+  // SCHEMA_OBJECT_KIND_PACKAGE is a package's specification and its body, one object.
+  SCHEMA_OBJECT_KIND_PACKAGE = 7;
 }
 
 enum DifferenceAction {
@@ -154,7 +158,7 @@ message SchemaDifference {
   // id is stable for one pair of schemas: "table:users/column:email".
   string id = 1;
   SchemaObjectKind object_kind = 2;
-  // object is the table, view, or sequence; part is the column, key, index, or trigger, empty for the object.
+  // object is the table, view, sequence, or routine, one with overloads by its arguments; part is the column, key, index, or trigger, empty for the object.
   string object = 3;
   string part = 4;
   DifferenceAction action = 5;
@@ -180,7 +184,33 @@ message SchemaChange {
     string drop_sequence = 7;
     SequenceChanges alter_sequence = 8;
     NewEnum create_enum = 9;
+    RoutineChange create_routine = 10;
+    RoutineChange replace_routine = 11;
+    // drop_routine is a routine's id: RoutineDetails.id.
+    string drop_routine = 12;
   }
+}
+
+// RoutineChange is a function, a procedure, or a package to make, or to give another source.
+message RoutineChange {
+  // id is the routine's in the target, and for one to make the one it will have.
+  string id = 1;
+  string name = 2;
+  RoutineKind kind = 3;
+  // source is the statement that makes it, a package's its specification's; empty leaves it as it is.
+  string source = 4;
+  // body is the statement that makes a package's body; empty leaves it as it is.
+  string body = 5;
+  // drop_body drops a package's body.
+  bool drop_body = 6;
+  // remake is a source that cannot replace the routine where it is: it is dropped and made again.
+  bool remake = 7;
+}
+
+// UncomparedRoutine is a routine a compare passes over, on either side, and why.
+message UncomparedRoutine {
+  string name = 1;
+  string reason = 2;
 }
 
 // NewTable is made by its spec, then the changes in then: its other keys, checks, indexes, comments, triggers.

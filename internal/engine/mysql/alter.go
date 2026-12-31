@@ -26,7 +26,7 @@ func (*MySQL) DocumentsSchemas() {}
 func (*MySQL) Comparison() engine.Comparison {
 	return engine.Comparison{IndexMethod: "btree", Identity: func(identity string) (string, bool) {
 		return "AUTO_INCREMENT", identity == "auto_increment"
-	}}
+	}, Routines: comparedRoutines}
 }
 
 // definitions are a table's columns as the changes planned before leave them: what follows each one's name,

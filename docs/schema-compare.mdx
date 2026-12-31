@@ -12,7 +12,7 @@ Compare any two schemas of one database engine, such as staging and production o
   alt="The Compare tab's structure: source and target, differences marked add, change, rename, and drop, two unchecked, and the SQL open at the foot."
 />
 
-The tab lists each difference under the table, view, or sequence it belongs to. Its mark says what happens to the target:
+The tab lists each difference under the object it belongs to, such as a table or a function. Its mark says what happens to the target:
 
 | Mark | Means                                                                          |
 | ---- | ------------------------------------------------------------------------------ |
@@ -21,7 +21,7 @@ The tab lists each difference under the table, view, or sequence it belongs to. 
 | `-`  | The target has it and the source doesn't. It's dropped.                        |
 | ✎    | The target has the same key, check, or index under another name. It's renamed. |
 
-Beside each difference is what the target has and what it becomes, such as `varchar(100) → text`. A long one, such as a new table or a view's query, opens with **Show it**, or **Show both** if both sides have one.
+Beside each difference is what the target has and what it becomes, such as `varchar(100) → text`. A long one, such as a new table or a function's source, opens with **Show it**, or **Show both** if both sides have one.
 
 Type in the filter above the list to narrow it by table, column, or type. **Compare again** reads both schemas now. A comparison more than a minute old is read again when you come back to its tab.
 
@@ -86,7 +86,9 @@ What wasn't read when the snapshot was taken is never a difference. **Show them*
 - A snapshot from another major version of the database is compared, with a warning, since two versions may write the same SQL differently. A view saved from PostgreSQL 15 shows as changed on 16, which leaves the table's name off its columns.
 - A snapshot is only ever the source. To see what changed since you saved it, compare it with the schema today: what was added since shows as a drop.
 
-A file can carry any SQL in a view, a trigger, or a default. dbSelect leaves to you a type or a default that would run more than itself. It always shows every statement before it runs one, so apply only a file you trust.
+A file can carry any SQL in a view, a trigger, a function, or a default. A type or a default that would run more than itself is left to you. So is a function whose text does more than create it.
+
+dbSelect always shows every statement before it runs one, so apply only a file you trust.
 
 To keep the target's structure before you change it, check **Save a snapshot of … first**, at the foot of the tab. Nothing is applied until that file is written.
 
@@ -101,14 +103,35 @@ Schema compare covers what a table's **Structure** tab [can change](/docs/schema
 - its triggers
 - a view's query
 - a sequence's settings
+- the source of its functions and procedures, and of Oracle®'s packages
 
-A table, view, sequence, or trigger the target lacks is made. Schema compare leaves out functions and procedures, packages and types, and grants.
+What the target lacks is made. Schema compare leaves out grants, owners, and the types you make yourself.
 
 Tables, views, and sequences are matched by name, and so are their columns and triggers. Keys, foreign keys, checks, and indexes are matched by what they are: their columns and what they reference. Databases often make up their names (`SYS_C0012345`, `PK__users__3213E83F`), so two that differ only in name show as a rename.
 
 A renamed table or column isn't detected: it shows as one dropped and one added. To keep its rows, leave the drop unchecked and rename it yourself from its **Structure** tab.
 
 Types, defaults, checks, and queries are compared as the database writes them. Two versions of a database that write one thing two ways, such as `numeric(10,2)` and `decimal(10,2)`, show a difference.
+
+### Functions and procedures
+
+A function or a procedure is one difference: made, changed, or dropped. **Show both** opens its two sources.
+
+A package's specification and its body are one difference too. On PostgreSQL®, functions of one name are told apart by their arguments' types, so each overload is its own difference.
+
+The source is compared as the database gives it. Spaces at the end of a line, the last semicolon, and the schema's own name don't count. Every other space and every comment does.
+
+- **A change** keeps the function's grants and its owner.
+- **A new one** belongs to the login that applies it, and has the grants the target gives any new one.
+- **A drop** starts unchecked.
+
+Some aren't compared, and **Show why** names each one:
+
+- one that an extension made
+- an aggregate on PostgreSQL
+- one whose source your login can't read on either side
+
+Its comment on PostgreSQL, the login it runs as on MySQL and MariaDB®, and the SQL mode it was made under aren't compared.
 
 ## Apply the changes
 
@@ -123,7 +146,9 @@ Check the differences you want, then apply them to the target in one step.
   alt="The Apply confirmation naming a dropped column, with its Apply 6 changes button."
 />
 
-dbSelect runs the checked changes in the order they depend on each other. It makes a table before the foreign keys that reference it, and drops a foreign key before its table. Then the tab compares again.
+dbSelect runs the checked changes in the order they depend on each other. It makes a table before the foreign keys that reference it, and drops a foreign key before its table. A function is made after a table it needs, and before a view or a check that calls it.
+
+Then the tab compares again.
 
 A checked change that keeps others from a large table while it runs is marked **blocks writes** or **blocks reads and writes**. One dbSelect has no rule for is marked **locks not known**.
 
@@ -145,12 +170,18 @@ Some differences are marked **by hand**, can't be checked, and give the reason. 
 - a partitioned or a foreign table, made or dropped
 - a sequence's type or start
 - a table on one side that is a view on the other
+- a function on one side that is a procedure of the same name on the other, except on MySQL and MariaDB, where the two are separate
+- on SQL Server, a function that returns something else on each side: one value, the rows of one query, or a table it fills
 
 ### See what a change touches
 
 A difference that drops or retypes something in use shows **used by**, with a count. Open its row to see what the change stops at, takes along, or leaves broken, as on the [Structure tab](/docs/schema#what-a-change-would-break).
 
 PostgreSQL® refuses to change the type of a column a view uses. Turn on **Drop and remake these views** on that row, and dbSelect drops the views, changes the column, and makes them again as they were. [Retype a column a view uses](/docs/schema#retype-a-column-a-view-uses) lists what each view keeps, and which views stay by hand.
+
+PostgreSQL also can't replace a function with one that returns another type or renames an argument. dbSelect drops it, makes it again, and puts back its grants, owner, and comment.
+
+Drop a view or a check that uses such a function yourself first, since PostgreSQL refuses to drop the function while one does. SQL Server refuses any change to a function that a check, a default, or a view `WITH SCHEMABINDING` uses.
 
 ## Databases
 
@@ -159,7 +190,14 @@ Schema compare works on six databases, which differ in how **Apply** runs the ch
 | Database                       | Apply runs the changes                   | If the database refuses one                             |
 | ------------------------------ | ---------------------------------------- | ------------------------------------------------------- |
 | PostgreSQL, SQLite, SQL Server | in one transaction                       | None is applied.                                        |
-| MySQL, MariaDB®, Oracle®       | one at a time, each committed as it runs | The rest stop, and dbSelect says how many stay applied. |
+| MySQL, MariaDB, Oracle         | one at a time, each committed as it runs | The rest stop, and dbSelect says how many stay applied. |
+
+Functions differ too:
+
+- **MySQL** replaces a function by dropping it, so dbSelect first tries the new source and its grants on a copy. If the new one is still refused, the old one is put back with its grants. If your login can't read the grants (`mysql.procs_priv`), **Apply** asks first.
+- **PostgreSQL** makes functions without checking their bodies, so that two can call each other. If you run the script from **Open as SQL**, put it between `BEGIN` and `COMMIT`. `SET LOCAL check_function_bodies = off` works only there.
+- **Oracle** saves a function that doesn't compile. dbSelect compiles again those that call each other, and names any that still doesn't compile.
+- **SQLite** keeps no functions or procedures in a schema.
 
 The [capability table](/docs/capabilities) shows schema compare for every database.
 

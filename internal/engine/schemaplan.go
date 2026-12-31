@@ -71,7 +71,8 @@ func PlanSchemaAround(ctx context.Context, db DB, schema string, changes []*dbse
 	if len(changes) == 0 {
 		return nil, errors.New("nothing to change")
 	}
-	whole := comparer.Comparison().Whole
+	comparison := comparer.Comparison()
+	whole := comparison.Whole
 	declarer, declares := db.(KeyDeclarer)
 	steps, err := stepsOf(changes, whole, declares)
 	if err != nil {
@@ -90,6 +91,14 @@ func PlanSchemaAround(ctx context.Context, db DB, schema string, changes []*dbse
 		return nil, err
 	}
 	inOrder(steps, whole)
+	routines, err := plansOf(ctx, db, comparison.Routines, schema, changes)
+	if err != nil {
+		return nil, err
+	}
+	var early map[int]bool
+	if routines != nil {
+		steps, early = routines.byNeed(steps)
+	}
 
 	made := &planned{schema: schema, tables: map[string][]Statement{}, views: map[string]bool{}}
 	for _, s := range steps {
@@ -112,7 +121,7 @@ func PlanSchemaAround(ctx context.Context, db DB, schema string, changes []*dbse
 	}
 	ctx = context.WithValue(ctx, plannedKey{}, made)
 
-	var out []Statement
+	var out, last []Statement
 	// retypes are the groups that give a column a new type, which the remade views stand aside for.
 	retypes := map[string]bool{}
 	for _, s := range steps {
@@ -122,9 +131,23 @@ func PlanSchemaAround(ctx context.Context, db DB, schema string, changes []*dbse
 	}
 	aside, lastRetyped := false, 0
 	done := map[string]bool{}
+	begun := false
 	for i, s := range steps {
 		if s.alter == nil {
-			stmts, err := planOne(ctx, db, comparer, schema, s.change, made)
+			var stmts []Statement
+			if change := changedRoutine(s.change); change != nil || s.change.HasDropRoutine() {
+				stmts, err = routines.plan(ctx, s.change)
+				if before := comparison.Routines.Before; before != "" && change != nil && !begun {
+					stmts, begun = append([]Statement{DDL(before)}, stmts...), true
+				}
+				if early[s.place] && comparison.Routines.Compiles != nil {
+					again := DDL(comparison.Routines.Compiles(schema, change))
+					again.Change = s.place
+					last = append(last, again)
+				}
+			} else {
+				stmts, err = planOne(ctx, db, comparer, schema, s.change, made)
+			}
 			if err != nil {
 				return nil, err
 			}
@@ -169,7 +192,54 @@ func PlanSchemaAround(ctx context.Context, db DB, schema string, changes []*dbse
 			out = append(out, changing(remake.Make, lastRetyped)...)
 		}
 	}
-	return out, nil
+	return append(out, last...), nil
+}
+
+// Warnings are what a plan's statements lose, or leave to be done.
+func Warnings(stmts []Statement) []string {
+	var out []string
+	for _, st := range stmts {
+		if st.Save == nil {
+			continue
+		}
+		for _, w := range st.Save.Warnings {
+			if !slices.Contains(out, w) {
+				out = append(out, w)
+			}
+		}
+	}
+	return out
+}
+
+// ApplySchema runs a plan of PlanSchema's as ApplyDDL does, and each change of a routine that has a Save by
+// ApplyRoutine, whose refusal leaves the routine as it was. It returns how many statements stay applied.
+func ApplySchema(ctx context.Context, db DB, applier DDLApplier, stmts []Statement) (int, error) {
+	if len(stmts) == 0 {
+		return applier.ApplyDDL(ctx, stmts)
+	}
+	for start := 0; start < len(stmts); {
+		save := stmts[start].Save
+		end := start + 1
+		for end < len(stmts) && stmts[end].Save == save {
+			end++
+		}
+		if save == nil {
+			if applied, err := applier.ApplyDDL(ctx, stmts[start:end]); err != nil {
+				return start + applied, err
+			}
+			start = end
+			continue
+		}
+		alterer, ok := db.(RoutineAlterer)
+		if !ok {
+			return start, unsupported("changing a routine")
+		}
+		if err := alterer.ApplyRoutine(ctx, *save); err != nil {
+			return start, err
+		}
+		start = end
+	}
+	return len(stmts), nil
 }
 
 // inOrder sorts steps into the order they run in. A Whole engine's table changes run after the views that name the

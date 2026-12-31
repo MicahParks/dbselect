@@ -23,6 +23,8 @@ type SchemaSnapshot struct {
 	Schema    string
 	Relations []*dbselectv1.RelationDetails
 	Sequences []*dbselectv1.SequenceDetails
+	// Routines are its functions, procedures, and packages, read by ReadCompared alone.
+	Routines []*dbselectv1.RoutineDetails
 }
 
 // Comparison is what a compare must know of an engine beyond its catalog: SchemaComparer's.
@@ -38,6 +40,8 @@ type Comparison struct {
 	// Whole is an engine whose PlanAlter reads a table as it stands, so PlanSchema plans each table's changes in
 	// one call, after the views and triggers that name it change: SQLite's, which makes a table again.
 	Whole bool
+	// Routines is nil on an engine whose routines are not compared.
+	Routines *RoutineComparison
 }
 
 // readers is how many relations and sequences ReadSchema reads at once.
@@ -118,8 +122,8 @@ func ReadListed(ctx context.Context, db DB, listed *dbselectv1.Schema, each func
 
 // The order a schema's changes run in, which PlanSchema keeps and Compare lists differences in: what is dropped
 // first, then sequences, tables, columns, keys, checks, and indexes, foreign keys once the keys they reference
-// are there, views, comments, triggers, the drops that lose data, and last the tables' new names, since every
-// change before names a table as it was.
+// are there, routines, views, comments, triggers, the drops that lose data, and last the tables' new names, since
+// every change before names a table as it was. A request that changes a routine is put in order by byNeed after.
 const (
 	phaseDropForeignKeys = iota
 	phaseDropViews
@@ -130,11 +134,13 @@ const (
 	phaseColumns
 	phaseKeys
 	phaseForeignKeys
+	phaseRoutines
 	phaseViews
 	phaseComments
 	phaseTriggers
 	phaseDropColumns
 	phaseDropTables
+	phaseDropRoutines
 	phaseDropSequences
 	phaseRenameTables
 )
@@ -191,6 +197,10 @@ func schemaPhase(c *dbselectv1.SchemaChange) int {
 		return phaseSequences
 	case dbselectv1.SchemaChange_DropSequence_case:
 		return phaseDropSequences
+	case dbselectv1.SchemaChange_CreateRoutine_case, dbselectv1.SchemaChange_ReplaceRoutine_case:
+		return phaseRoutines
+	case dbselectv1.SchemaChange_DropRoutine_case:
+		return phaseDropRoutines
 	}
 	return phaseColumns
 }
@@ -247,6 +257,7 @@ func Compare(source, target *SchemaSnapshot, c Comparison) []*dbselectv1.SchemaD
 	k := &comparer{c: c, from: source.Schema, to: target.Schema, fromQualified: qualifier(source.Schema), toQualified: qualifier(target.Schema)}
 	k.relations(source.Relations, target.Relations)
 	k.sequences(source, target)
+	k.routines(source.Routines, target.Routines)
 	return k.ordered()
 }
 

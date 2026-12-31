@@ -15,6 +15,7 @@ import { faTriangleExclamation } from "@fortawesome/sharp-solid-svg-icons/faTria
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { keepPreviousData, useMutation, useQuery } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useId, useMemo, useRef, useState } from "react";
+import { Code, ConnectError } from "@connectrpc/connect";
 import { useLocation, useNavigate } from "react-router";
 
 import { ErrorCallout } from "~/components/error-callout";
@@ -24,7 +25,11 @@ import { notify } from "~/components/toast";
 import { Toolbar, type ToolbarItem } from "~/components/toolbar";
 import { UsesUnread, useCompareUses } from "~/dependencies/difference-uses";
 import { Capability } from "~/gen/dbselect/v1/connection_pb";
-import type { SchemaChange, SchemaDifference } from "~/gen/dbselect/v1/schema_compare_pb";
+import type {
+  SchemaChange,
+  SchemaDifference,
+  UncomparedRoutine,
+} from "~/gen/dbselect/v1/schema_compare_pb";
 import { alarms, type Judged, loudest } from "~/impact/impact";
 import { ImpactChips, ImpactList, ImpactUnread, speaks } from "~/impact/impact-list";
 import { useImpact } from "~/impact/use-impact";
@@ -41,7 +46,17 @@ import { tabHref } from "~/workspace/store";
 import { ApplyDialog } from "./apply-dialog";
 import { FilterField } from "./filter-field";
 import { GroupItem } from "./group-item";
-import { appliable, changesOf, chosen, grouped, matching, setAll, type Overrides } from "./model";
+import {
+  appliable,
+  changesOf,
+  changesRoutine,
+  chosen,
+  grouped,
+  matching,
+  setAll,
+  type Overrides,
+} from "./model";
+import { RoutineNotes } from "./routine-notes";
 
 /**
  * kept holds each compare's turned boxes while the workspace is open, by its place: a visit to another tab keeps
@@ -58,6 +73,7 @@ const snapshotFirst = new Set<string>();
  */
 export function Differences({
   differences,
+  uncompared,
   targetName,
   targetSchema,
   comparing,
@@ -66,6 +82,8 @@ export function Differences({
   fromFile,
 }: {
   differences: SchemaDifference[];
+  /** uncompared are the functions and procedures of either side that are in no difference. */
+  uncompared: UncomparedRoutine[];
   /** targetName is the target schema as the compare names it, by its connection too beside another's. */
   targetName: string;
   targetSchema: string;
@@ -120,18 +138,21 @@ export function Differences({
     }
     return byId;
   }, [impact.all, picked]);
-  const plan = (signal?: AbortSignal) =>
-    client
-      .applySchemaChanges({ target, changes, validateOnly: true, remakeViews }, { signal })
-      .then((response) => response.statements);
+  const planned = (signal?: AbortSignal) =>
+    client.applySchemaChanges({ target, changes, validateOnly: true, remakeViews }, { signal });
+  const plan = () => planned().then((response) => response.statements);
+  // A database that drops a routine to change it may lose its grants, which is said before anything is applied.
+  const weighed = picked.some(changesRoutine);
 
   const statements = useQuery({
     queryKey: ["compare-plan", target, picked.map((d) => d.id), remakeViews],
-    queryFn: ({ signal }) => plan(signal),
-    enabled: sqlOpen === 1 && picked.length > 0,
+    queryFn: ({ signal }) => planned(signal),
+    enabled: (sqlOpen === 1 || weighed) && picked.length > 0,
     placeholderData: keepPreviousData,
     gcTime: 0,
   });
+  const warnings = (weighed && statements.data?.warnings) || [];
+  const reading = impact.reading || (weighed && statements.isFetching);
   const openSql = useMutation({
     mutationFn: () => plan(),
     onSuccess: (lines) =>
@@ -141,7 +162,14 @@ export function Differences({
     // Every way here has asked where the connection confirms writes: useConfirmedWrite, or the name typed.
     mutationFn: (sent: SchemaChange[]) =>
       client.applySchemaChanges({ target, changes: sent, writesConfirmed: true, remakeViews }),
-    onSuccess: (_, sent) => notify(`Applied ${countOf(sent.length, "change")} to ${targetName}`),
+    onSuccess: (response, sent) => {
+      const applied = `Applied ${countOf(sent.length, "change")} to ${targetName}`;
+      if (response.warnings.length > 0) {
+        notify([`${applied}.`, ...response.warnings].join(" "), "warning", 15_000);
+      } else {
+        notify(applied);
+      }
+    },
     // Applied whole, in part, or not at all, the target is read again: the list is what is true of it now.
     onSettled: () => Promise.all([onCompare(), invalidateCatalog(connection.id)]),
   });
@@ -158,7 +186,7 @@ export function Differences({
   const [asked, setAsked] = useState(false);
   // What drops, may lose data, blocks a table, or makes views again is asked about by name: that dialog is the confirmation.
   const ask = () =>
-    risky.length > 0 || loud.length > 0 || remakeViews.length > 0 || fromFile
+    risky.length > 0 || loud.length > 0 || warnings.length > 0 || remakeViews.length > 0 || fromFile
       ? setConfirming(true)
       : confirmed({
           title: `Apply ${countOf(changes.length, "change")} to ${targetName}`,
@@ -179,18 +207,18 @@ export function Differences({
     ...(source ? [{ id: "source", of: "source", snapped: source }] : []),
     { id: "target", of: "target", snapped: { schema: targetSchema } },
   ];
-  const start = () => (impact.reading ? setAsked(true) : begin());
+  const start = () => (reading ? setAsked(true) : begin());
   const begun = useRef(begin);
   useEffect(() => {
     begun.current = begin;
   });
   useEffect(() => {
-    // Pressed before what the changes block was known, Apply goes on once it is.
-    if (asked && !impact.reading) {
+    // Pressed before what the changes block and lose was known, Apply goes on once it is.
+    if (asked && !reading) {
       setAsked(false);
       begun.current();
     }
-  }, [asked, impact.reading]);
+  }, [asked, reading]);
   const checkAll = (drops: boolean) => turn(setAll(shown, overrides, true, !drops));
   const checkNone = () => turn(setAll(shown, overrides, false));
   const filtered = needle.trim() !== "";
@@ -299,6 +327,7 @@ export function Differences({
   ]);
 
   const refusal = queryErrorOf(apply.error);
+  const lost = apply.error instanceof ConnectError && apply.error.code === Code.DataLoss;
   return (
     <>
       <Toolbar
@@ -312,6 +341,7 @@ export function Differences({
       />
       <div className="pane-scroll compare-scroll">
         {fromFile?.lead}
+        <RoutineNotes uncompared={uncompared} differences={differences} />
         <UsesUnread uses={uses} />
         {groups.length === 0 ? (
           <EmptyState
@@ -351,9 +381,11 @@ export function Differences({
             {apply.error && (
               <ErrorCallout
                 title={
-                  (refusal?.applied ?? 0) > 0
-                    ? `${targetName} was changed in part. The next statement was refused`
-                    : `Nothing was changed in ${targetName}`
+                  lost
+                    ? `A function or a procedure of ${targetName} was dropped and could not be put back`
+                    : (refusal?.applied ?? 0) > 0
+                      ? `${targetName} was changed in part. The next statement was refused`
+                      : `Nothing was changed in ${targetName}`
                 }
                 error={apply.error}
               />
@@ -388,7 +420,7 @@ export function Differences({
                   />
                 ) : statements.data ? (
                   <SqlText
-                    text={statements.data.join("\n")}
+                    text={statements.data.statements.join("\n")}
                     label="Statements of the checked changes"
                     className="compare-statements"
                   />
@@ -497,6 +529,7 @@ export function Differences({
         uses={uses}
         loud={loud}
         transactional={transactional}
+        warnings={warnings}
         script={
           fromFile && {
             file: fromFile.name,

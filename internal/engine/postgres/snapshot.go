@@ -16,6 +16,7 @@ func (*PostgreSQL) SnapshotWords() engine.SnapshotWords {
 			"rows", "grants and owners", "tablespaces", "which table a partition is of, and its bounds",
 			"a column's collation and storage", "comments on anything but a table, a view, and their columns",
 			"row-level security, rules, and extended statistics", "domains, composite types, and extensions",
+			"an aggregate's source",
 		},
 		// The app writes a table's and a view's from what the file holds already, but for the clauses of these.
 		Definition: func(r *dbselectv1.RelationDetails) string {

@@ -53,6 +53,11 @@ type Statement struct {
 	Display string
 	// Change is which of the changes planned together it makes, from 0.
 	Change int
+	// Save is the change of a routine it is a statement of, which ApplySchema runs whole by ApplyRoutine: what puts
+	// the routine back is in the plan and not among the statements.
+	Save *RoutinePlan
+	// Alone is a statement the server is to refuse where its text holds another after it.
+	Alone bool
 }
 
 // escape is the pattern's escape character: '!' unless the dialect says otherwise, where a backslash would depend

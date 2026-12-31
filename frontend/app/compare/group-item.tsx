@@ -22,6 +22,7 @@ import {
   isChecked,
   kindWord,
   partOf,
+  remakes,
   setAll,
   ticked,
   type Group,
@@ -200,6 +201,9 @@ function Row({
       )}
       {whole && d.action === DifferenceAction.ADD && (
         <span className="diff-text text-quiet">create</span>
+      )}
+      {remakes(d) && (
+        <span className="diff-text text-quiet">dropped and made again, its grants put back</span>
       )}
       {d.without.length > 0 && (
         <span className="chip chip-warning chip-name">without {d.without.join(", ")}</span>

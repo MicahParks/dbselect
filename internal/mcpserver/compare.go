@@ -19,7 +19,8 @@ func (s *Server) addCompareTools(server *mcp.Server) {
 		Name:  "compare_schemas",
 		Title: "Compare two schemas",
 		Description: "Compare two schemas of one engine, of one connection or of two, and list what the target lacks, has more of, or has otherwise than the source: " +
-			"tables with their columns, keys, foreign keys, checks, indexes, comments, and triggers, views, and sequences. Each difference says whether dbSelect can " +
+			"tables with their columns, keys, foreign keys, checks, indexes, comments, and triggers, views, sequences, and functions, procedures, and packages with " +
+			"their source. Each difference says whether dbSelect can " +
 			"apply it, and why not. statements are the DDL that would make the target the source, in the order it would run. Applies nothing: " +
 			"execute runs statements on a read-write connection.",
 		Annotations: reads("Compare two schemas"),
@@ -34,7 +35,7 @@ type compareSchemasIn struct {
 }
 
 type differenceOut struct {
-	ObjectKind  string `json:"object_kind" jsonschema:"table, view, or sequence"`
+	ObjectKind  string `json:"object_kind" jsonschema:"table, view, sequence, function, procedure, or package"`
 	Object      string `json:"object"`
 	Part        string `json:"part,omitempty" jsonschema:"the column, key, index, trigger, query, or comment that differs; empty for the object itself"`
 	Action      string `json:"action" jsonschema:"what the target needs: add, change, drop, or rename"`
@@ -48,6 +49,13 @@ type differenceOut struct {
 type compareSchemasOut struct {
 	Differences []differenceOut `json:"differences"`
 	Statements  []string        `json:"statements" jsonschema:"the DDL of every applicable difference, drops included, in the order it would run"`
+	Uncompared  []uncomparedOut `json:"uncompared,omitempty" jsonschema:"the routines of either side that are not compared"`
+	Warnings    []string        `json:"warnings,omitempty" jsonschema:"what the statements lose, or leave to be done"`
+}
+
+type uncomparedOut struct {
+	Name   string `json:"name"`
+	Reason string `json:"reason"`
 }
 
 func (s *Server) compareSchemas(ctx context.Context, _ *mcp.CallToolRequest, in compareSchemasIn) (*mcp.CallToolResult, compareSchemasOut, error) {
@@ -100,7 +108,10 @@ func (s *Server) compareSchemas(ctx context.Context, _ *mcp.CallToolRequest, in 
 				Destructive: d.GetDestructive(),
 			})
 		}
-		out.Statements = engine.Displays(stmts)
+		for _, r := range engine.UncomparedRoutines(from, to) {
+			out.Uncompared = append(out.Uncompared, uncomparedOut{Name: r.GetName(), Reason: r.GetReason()})
+		}
+		out.Statements, out.Warnings = engine.Displays(stmts), engine.Warnings(stmts)
 		return nil
 	})
 	return nil, out, err
@@ -108,7 +119,7 @@ func (s *Server) compareSchemas(ctx context.Context, _ *mcp.CallToolRequest, in 
 
 // snapshot is one side of a compare.
 func snapshot(ctx context.Context, db engine.DB, connection, schema string) (*engine.SchemaSnapshot, error) {
-	s, err := engine.ReadSchema(ctx, db, schema)
+	_, s, err := engine.ReadCompared(ctx, db, schema)
 	if errors.Is(err, engine.ErrSchemaNotFound) {
 		return nil, fmt.Errorf("%q has no schema named %q: list_tables names the ones there are", connection, schema)
 	}

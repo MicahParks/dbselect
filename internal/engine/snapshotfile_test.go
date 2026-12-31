@@ -98,7 +98,7 @@ func TestCompareSnapshotHolds(t *testing.T) {
 			if tt.syntax == (sqlsplit.Syntax{}) {
 				tt.syntax = sqlsplit.PostgreSQL
 			}
-			ds, absent := CompareSnapshot(tt.file, target, testComparison, SnapshotWords{Syntax: tt.syntax}, fileWords)
+			ds, absent, _ := CompareSnapshot(tt.file, target, testComparison, SnapshotWords{Syntax: tt.syntax}, fileWords)
 			if len(ds) != 1 || len(absent) != 0 {
 				t.Fatalf("got %q, absent %v", ids(ds), absent)
 			}
@@ -130,7 +130,7 @@ func TestCompareSnapshotUnread(t *testing.T) {
 			{Kind: "function", Name: "f()", Part: "source"}, {Kind: "routines of", Name: "extra"},
 		},
 	}
-	ds, absent := CompareSnapshot(file, target, testComparison, SnapshotWords{Syntax: sqlsplit.PostgreSQL}, fileWords)
+	ds, absent, _ := CompareSnapshot(file, target, testComparison, SnapshotWords{Syntax: sqlsplit.PostgreSQL}, fileWords)
 	if got, want := ids(ds), []string{"table:extra drop"}; !slices.Equal(got, want) {
 		t.Errorf("got %q, want %q", got, want)
 	}

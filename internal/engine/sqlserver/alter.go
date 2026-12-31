@@ -33,6 +33,7 @@ func (*DB) Comparison() engine.Comparison {
 		IndexMethod: "nonclustered",
 		Identity:    func(identity string) (string, bool) { return "IDENTITY", identity == "identity" },
 		Generated:   generatedName.MatchString,
+		Routines:    comparedRoutines,
 	}
 }
 

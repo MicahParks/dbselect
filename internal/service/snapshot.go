@@ -134,13 +134,14 @@ func (s *Service) compareSnapshot(ctx context.Context, req *dbselectv1.CompareSc
 	}
 	ctx, cancel := queryContext(ctx, s.store)
 	defer cancel()
-	_, to, err := readSchema(ctx, target, req.GetTarget().GetSchema())
+	to, err := readCompared(ctx, target, req.GetTarget().GetSchema())
 	if err != nil {
 		return nil, err
 	}
-	differences, absent := engine.CompareSnapshot(file, to, db.Comparison(), db.SnapshotWords(), engine.WordsOf(db))
+	differences, absent, uncompared := engine.CompareSnapshot(file, to, db.Comparison(), db.SnapshotWords(), engine.WordsOf(db))
 	return dbselectv1.CompareSchemasResponse_builder{
 		Differences: differences,
+		Uncompared:  uncompared,
 		File: dbselectv1.SchemaFileReport_builder{
 			Snapshot: engine.SnapshotHead(file, name, db.Info().ServerVersion, db.SnapshotWords()),
 			Absent:   absent,

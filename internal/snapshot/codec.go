@@ -233,8 +233,11 @@ func (f *File) check() error {
 		}
 	}
 	for _, r := range f.Routines {
-		if r.ID == "" || r.Name == "" {
+		if r.Name == "" {
 			return errors.New("a routine has no name")
+		}
+		if err := once("routine", r.ID, "a routine"); err != nil {
+			return err
 		}
 		if !slices.Contains(routineKinds, r.Kind) {
 			return fmt.Errorf("the routine %s is of no kind the format has: %q", r.Name, r.Kind)

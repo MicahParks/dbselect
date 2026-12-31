@@ -142,11 +142,11 @@ Each has a `name` and its `definition`, the database's own SQL.
 
 ## Sequences, enums, and routines
 
-These are the schema's other objects. A compare reads the sequences and passes over the enums and the routines.
+These are the schema's other objects. A compare reads the sequences and the routines, and passes over the enums.
 
 - **`sequences`** have a `name`, `type`, `start`, `increment`, `min`, `max`, `cache`, `cycle`, and `owned_by`, the column that owns it.
 - **`enums`** have a `name` and `labels`, in order.
-- **`routines`** have an `id`, which tells two of one name apart, a `name`, and a `kind`. Then come `arguments`, `returns`, `language`, `extension`, `comment`, `source`, and a package's `body`.
+- **`routines`** have an `id`, which tells two of one name apart, a `name`, and a `kind`. Then come `arguments`, `returns`, `language`, `extension`, `comment`, `source`, and a package's `body`. A compare leaves to you a routine whose `source` or `body` does anything but create it.
 - **An argument** has a `name`, `mode`, `type`, `optional`, `default`, and `variadic`.
 
 ## Versions of the format

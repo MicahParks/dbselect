@@ -511,10 +511,7 @@ func (d *PostgreSQL) PlanRoutine(ctx context.Context, routine *dbselectv1.Routin
 	if err != nil {
 		return engine.RoutinePlan{}, err
 	}
-	err = p.SameRoutine(routine, part, func(n sqlsplit.Name, want string) bool {
-		return n.Text == want || !n.Quoted && strings.ToLower(n.Text) == want
-	})
-	if err != nil {
+	if err := p.SameRoutine(routine, part, sameName); err != nil {
 		return engine.RoutinePlan{}, err
 	}
 	schema := routine.GetSchema()
@@ -639,35 +636,14 @@ func (d *PostgreSQL) planRemake(ctx context.Context, tx pgx.Tx, routine *dbselec
 	if err != nil {
 		return plan, err
 	}
-	target := p.Kind + " " + signature(schema, after[0])
-	var back []engine.Statement
-	if !was.ungranted {
-		if now.ungranted {
-			// PostgreSQL grants a new routine to everyone.
-			now.grants = []grant{{}}
-		}
-		for _, g := range now.grants {
-			if !slices.Contains(was.grants, g) {
-				back = append(back, engine.DDL("REVOKE ALL ON "+target+" FROM "+g.role()))
-			}
-		}
-		for _, g := range was.grants {
-			if slices.Contains(now.grants, g) {
-				continue
-			}
-			option := ""
-			if g.Option {
-				option = " WITH GRANT OPTION"
-			}
-			back = append(back, engine.DDL("GRANT EXECUTE ON "+target+" TO "+g.role()+option))
-		}
+	if now.ungranted {
+		// PostgreSQL grants a new routine to everyone.
+		now.grants = []grant{{}}
 	}
-	if comment := routine.GetComment(); comment != "" {
-		back = append(back, engine.DDL("COMMENT ON "+target+" IS "+engine.Literal(comment)))
+	if was.ungranted {
+		was.grants = now.grants
 	}
-	if !was.owned {
-		back = append(back, engine.DDL("ALTER "+target+" OWNER TO "+ident(was.owner)))
-	}
+	back := putBack(p.Kind+" "+signature(schema, after[0]), was, now.grants, routine.GetComment())
 	for _, st := range back {
 		if _, err := tx.Exec(ctx, st.SQL); err != nil {
 			return plan, &engine.RoutineRefused{What: "the old " + kind + "'s grants, comment, or owner cannot be put back on the new one", Err: err}

@@ -11,14 +11,17 @@ import {
   all,
   byHand,
   changesOf,
+  changesRoutine,
   chosen,
   described,
   droppedTables,
   grouped,
   inline,
   isChecked,
+  makesRoutine,
   matching,
   partOf,
+  remakes,
   setAll,
   ticked,
 } from "./model";
@@ -94,6 +97,42 @@ const differences = [
   }),
 ];
 const ids = (list: readonly SchemaDifference[]) => list.map((d) => d.id);
+
+describe("a function", () => {
+  const twice = (init: MessageInitShape<typeof SchemaDifferenceSchema>) =>
+    difference({
+      objectKind: SchemaObjectKind.FUNCTION,
+      object: "twice(integer)",
+      ...init,
+    });
+  const changed = twice({
+    id: "routine:twice(integer)",
+    action: DifferenceAction.CHANGE,
+    change: { change: { case: "replaceRoutine", value: { id: "twice(integer)", remake: true } } },
+  });
+  const made = twice({
+    id: "routine:twice(text)",
+    object: "twice(text)",
+    action: DifferenceAction.ADD,
+    change: { change: { case: "createRoutine", value: { id: "twice(text)" } } },
+  });
+
+  it("is named by its arguments, each overload a group of its own after the sequences", () => {
+    expect(
+      grouped([made, changed, ...differences])
+        .slice(-2)
+        .map((g) => g.object),
+    ).toEqual(["twice(integer)", "twice(text)"]);
+    expect(described(changed)).toBe("function twice(integer)");
+    expect(matching([changed, ...differences], "function twice")).toEqual([changed]);
+  });
+
+  it("is known by what its change does", () => {
+    expect([changed, made].map(remakes)).toEqual([true, false]);
+    expect([changed, made].map(changesRoutine)).toEqual([true, false]);
+    expect([changed, made].map(makesRoutine)).toEqual([false, true]);
+  });
+});
 
 describe("grouped", () => {
   it("files the differences under their objects, tables first and by name, each object's in the order applied", () => {
