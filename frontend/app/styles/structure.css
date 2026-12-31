@@ -482,6 +482,11 @@
   list-style: none;
 }
 
+.danger-facts > .chip {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 /* The SQL drawer: a hint, then an editor that takes the drawer's height. */
 .sql-drawer {
   --size: min(48rem, 100vw);

@@ -16,6 +16,7 @@ import "./styles/editor.css";
 import "./styles/query.css";
 import "./styles/table.css";
 import "./styles/structure.css";
+import "./styles/impact.css";
 import "./styles/charts.css";
 import "./styles/diagram.css";
 import "./styles/jobs.css";

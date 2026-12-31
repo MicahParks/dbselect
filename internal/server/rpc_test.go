@@ -90,6 +90,7 @@ var sqliteCapabilities = []dbselectv1.Capability{
 	dbselectv1.Capability_CAPABILITY_DUMP_RESTORE,
 	dbselectv1.Capability_CAPABILITY_DATA_COMPARE,
 	dbselectv1.Capability_CAPABILITY_SCHEMA_DOCUMENT,
+	dbselectv1.Capability_CAPABILITY_CHANGE_IMPACT,
 	dbselectv1.Capability_CAPABILITY_CONVERT,
 	dbselectv1.Capability_CAPABILITY_QUERY_PARAMETERS,
 	dbselectv1.Capability_CAPABILITY_INDEX_REPORT,
@@ -756,6 +757,35 @@ func TestSchemaChanges(t *testing.T) {
 	wantCode(t, err, connect.CodeNotFound)
 	_, err = b.db.DropTable(ctx, dbselectv1.DropTableRequest_builder{ConnectionId: conn, Schema: schema, Name: proto.String("made")}.Build())
 	wantCode(t, err, connect.CodeInvalidArgument)
+}
+
+func TestAssessSchemaChanges(t *testing.T) {
+	_, b, id := seeded(t)
+	assess := func(changes ...*dbselectv1.TableChange) (*dbselectv1.AssessSchemaChangesResponse, error) {
+		return b.db.AssessSchemaChanges(t.Context(), dbselectv1.AssessSchemaChangesRequest_builder{
+			Target: dbselectv1.SchemaRef_builder{ConnectionId: proto.String(id), Schema: proto.String("main")}.Build(),
+			Changes: []*dbselectv1.SchemaChange{dbselectv1.SchemaChange_builder{
+				AlterTable: dbselectv1.TableChanges_builder{Name: proto.String("people"), Changes: changes}.Build(),
+			}.Build()},
+		}.Build())
+	}
+	resp, err := assess(add("nick", "TEXT"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(resp.GetTables()) != 1 || resp.GetTables()[0].GetName() != "people" || len(resp.GetTables()[0].GetChanges()) != 1 {
+		t.Fatalf("assessed %v", resp)
+	}
+	if got := resp.GetTables()[0].GetChanges()[0]; got.GetWork() != dbselectv1.TableWork_TABLE_WORK_NONE {
+		t.Errorf("a column added = %v", got)
+	}
+	r, err := b.db.GetRelation(t.Context(), dbselectv1.GetRelationRequest_builder{ConnectionId: proto.String(id), Schema: proto.String("main"), Name: proto.String("people")}.Build())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := len(r.GetRelation().GetColumns()); got != 3 {
+		t.Errorf("assessing changed the table: %d columns", got)
+	}
 }
 
 func TestReadOnlyRefusesWrites(t *testing.T) {

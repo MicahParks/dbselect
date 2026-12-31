@@ -241,6 +241,12 @@
       "core": false
     },
     {
+      "id": "change_impact",
+      "group": "Structure",
+      "label": "Say what a structure change locks and rewrites before it is applied",
+      "core": false
+    },
+    {
       "id": "activity",
       "group": "Server",
       "label": "Server activity",
@@ -509,6 +515,10 @@
       "catalog": {
         "level": "full"
       },
+      "change_impact": {
+        "level": "none",
+        "note": "not yet built for this database"
+      },
       "charts": {
         "level": "full"
       },
@@ -692,6 +702,10 @@
       "catalog": {
         "level": "full"
       },
+      "change_impact": {
+        "level": "none",
+        "note": "not yet built for this database"
+      },
       "charts": {
         "level": "full"
       },
@@ -873,6 +887,10 @@
       },
       "catalog": {
         "level": "full"
+      },
+      "change_impact": {
+        "level": "not_applicable",
+        "note": "DynamoDB has no structure changes to weigh"
       },
       "charts": {
         "level": "full"
@@ -1069,6 +1087,10 @@
       "catalog": {
         "level": "full"
       },
+      "change_impact": {
+        "level": "not_applicable",
+        "note": "an index has no structure changes to weigh"
+      },
       "charts": {
         "level": "full"
       },
@@ -1256,6 +1278,10 @@
       "catalog": {
         "level": "full"
       },
+      "change_impact": {
+        "level": "none",
+        "note": "not yet built for this database"
+      },
       "charts": {
         "level": "full"
       },
@@ -1432,6 +1458,9 @@
         "note": "a table whose rows reference each other loses them deepest first, since InnoDB checks a foreign key at each row; rows in a cycle are refused"
       },
       "catalog": {
+        "level": "full"
+      },
+      "change_impact": {
         "level": "full"
       },
       "charts": {
@@ -1611,6 +1640,10 @@
       },
       "catalog": {
         "level": "full"
+      },
+      "change_impact": {
+        "level": "not_applicable",
+        "note": "a collection has no structure to change"
       },
       "charts": {
         "level": "full"
@@ -1797,6 +1830,9 @@
       "catalog": {
         "level": "full"
       },
+      "change_impact": {
+        "level": "full"
+      },
       "charts": {
         "level": "full"
       },
@@ -1973,6 +2009,10 @@
       },
       "catalog": {
         "level": "full"
+      },
+      "change_impact": {
+        "level": "not_applicable",
+        "note": "an index has no structure changes to weigh"
       },
       "charts": {
         "level": "full"
@@ -2162,6 +2202,9 @@
       "catalog": {
         "level": "full"
       },
+      "change_impact": {
+        "level": "full"
+      },
       "charts": {
         "level": "full"
       },
@@ -2331,6 +2374,9 @@
         "level": "full"
       },
       "catalog": {
+        "level": "full"
+      },
+      "change_impact": {
         "level": "full"
       },
       "charts": {
@@ -2507,6 +2553,10 @@
       },
       "catalog": {
         "level": "full"
+      },
+      "change_impact": {
+        "level": "not_applicable",
+        "note": "Redis has no tables to change"
       },
       "charts": {
         "level": "full"
@@ -2700,6 +2750,9 @@
       "catalog": {
         "level": "full"
       },
+      "change_impact": {
+        "level": "full"
+      },
       "charts": {
         "level": "full"
       },
@@ -2869,6 +2922,9 @@
         "level": "full"
       },
       "catalog": {
+        "level": "full"
+      },
+      "change_impact": {
         "level": "full"
       },
       "charts": {
@@ -3046,6 +3102,10 @@
       },
       "catalog": {
         "level": "full"
+      },
+      "change_impact": {
+        "level": "none",
+        "note": "not yet built for this database"
       },
       "charts": {
         "level": "full"
@@ -3240,6 +3300,10 @@
       },
       "catalog": {
         "level": "full"
+      },
+      "change_impact": {
+        "level": "not_applicable",
+        "note": "Redis has no tables to change"
       },
       "charts": {
         "level": "full"

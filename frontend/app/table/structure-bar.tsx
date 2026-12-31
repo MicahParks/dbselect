@@ -1,12 +1,15 @@
 import { faTriangleExclamation } from "@fortawesome/sharp-solid-svg-icons/faTriangleExclamation";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useMutation } from "@tanstack/react-query";
-import { useEffect } from "react";
+import { useEffect, useMemo } from "react";
 import { useNavigate } from "react-router";
 
 import { ErrorCallout } from "~/components/error-callout";
 import { notify } from "~/components/toast";
 import { Capability } from "~/gen/dbselect/v1/connection_pb";
+import { alarms, altering } from "~/impact/impact";
+import { BlocksLead, warnTitle } from "~/impact/impact-warning";
+import { useImpact } from "~/impact/use-impact";
 import { client } from "~/lib/api";
 import { can } from "~/lib/engine";
 import { invalidateCatalog } from "~/lib/session";
@@ -58,6 +61,19 @@ function Bar({
   const drops = structureDrops(changes);
   const transactional = can(connection, Capability.TRANSACTIONAL_DDL);
   const target = { connectionId: connection.id, schema, name };
+  const impact = useImpact(
+    schema,
+    useMemo(
+      () =>
+        altering(
+          name,
+          tableChanges(changes).map((p) => p.change),
+        ),
+      [name, changes],
+    ),
+    true,
+  );
+  const loud = alarms(impact.all);
 
   const apply = useMutation({
     mutationKey: applyKey(connection.id, table),
@@ -125,6 +141,7 @@ function Bar({
             )
           ).statements,
       }}
+      impact={impact}
       action={{
         label: "Apply",
         hint: transactional
@@ -134,20 +151,25 @@ function Bar({
         blocked:
           rows > 0 ? `Commit or discard this table's ${changesLabel(rows)} to its rows first.` : "",
         warns:
-          drops.length > 0
+          drops.length > 0 || loud.length > 0
             ? {
-                title: "Apply and drop",
-                body: (
-                  <p className="danger-lead">
-                    <FontAwesomeIcon icon={faTriangleExclamation} />
-                    <span>
-                      These changes drop {drops.join(", ")}. What is dropped is gone
-                      {transactional
-                        ? " once they are applied"
-                        : ", and this database cannot roll it back"}
-                      .
-                    </span>
-                  </p>
+                title: warnTitle(drops.length > 0, loud),
+                body: (see) => (
+                  <>
+                    {drops.length > 0 && (
+                      <p className="danger-lead">
+                        <FontAwesomeIcon icon={faTriangleExclamation} />
+                        <span>
+                          These changes drop {drops.join(", ")}. What is dropped is gone
+                          {transactional
+                            ? " once they are applied"
+                            : ", and this database cannot roll it back"}
+                          .
+                        </span>
+                      </p>
+                    )}
+                    {loud.length > 0 && <BlocksLead loud={loud} onSee={see} />}
+                  </>
                 ),
               }
             : undefined,

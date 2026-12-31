@@ -131,10 +131,11 @@ func (c *conns) get(ctx context.Context, name string, u use) (engine.DB, config.
 		// The dial is every waiting call's, so it does not end with the one that began it.
 		go func() {
 			db, err := c.dial(context.WithoutCancel(ctx), cfg, entry, k.use)
-			o.set(db, err)
 			if err != nil {
+				// Before its waiting calls hear of it, or their next one would find the failure still here.
 				c.forget(k, o)
 			}
+			o.set(db, err)
 		}()
 	}
 	o.used = time.Now()

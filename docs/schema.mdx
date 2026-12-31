@@ -42,7 +42,7 @@ Each change is staged, as a row edit is. A changed row is marked **EDITED**, **N
 **Restore** on a changed or dropped row takes its change back, and **Remove** takes back a new one. A pending comment, rename, or view query shows in a yellow note where it applies, with **Take back**.
 
 1. Choose **SQL**, on the pending bar under the structure, to see the statements.
-2. Choose **Apply**, or press <Kbd>Ctrl</Kbd>+<Kbd>S</Kbd>, to run them. A second prompt names each column, key, index, or trigger the changes drop.
+2. Choose **Apply**, or press <Kbd>Ctrl</Kbd>+<Kbd>S</Kbd>, to run them. A second prompt names each column, key, index, or trigger the changes drop, and each change that [blocks the table](#locks).
 
 On a connection with [**Confirm writes**](/docs/connecting#confirm-writes) on, **Apply** shows the statements first, whatever they change. A sequence's **Apply** and a new table's **Create table** do too.
 
@@ -54,6 +54,32 @@ Whether a refusal keeps the changes before it depends on the database:
 | --------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
 | PostgreSQL®, SQLite, SQL Server, Firebird                 | None of the changes is kept: they apply in one transaction.                                 |
 | MySQL, MariaDB®, Oracle®, CockroachDB, ClickHouse®, Trino | The changes before it stay applied, and the rest stay pending: each one commits as it runs. |
+
+### Locks
+
+Before **Apply** changes a table that exists, dbSelect says what each change blocks, what it does to the rows, and how large the table is. A change that only touches the catalog says nothing.
+
+- **blocks writes** or **blocks reads and writes**, in red on the pending bar, is a change that keeps others out while it checks or rewrites every row. **Apply** asks first.
+- **locks not known** is a change, a version, or a kind of table dbSelect has no rule for. It isn't a sign that the change is safe.
+
+Choose either one to read each statement with its lock and the table's size. On a small table, up to about 10 MB, the same facts show only under **SQL**.
+
+Where a gentler way exists, it's under the statement. For example, `CREATE INDEX CONCURRENTLY` on PostgreSQL® builds an index while others write.
+
+**Open as SQL** puts it in a new query tab without running it. Run it there, then discard the change on the **Structure** tab.
+
+Even an instant change waits for the transactions already open on its table, and everything that comes after waits behind it. Oracle refuses most changes at once instead (`ORA-00054`). Apply changes when no long transaction is running.
+
+dbSelect knows this for six databases, by rules measured on their own servers. A newer version is judged by the rules of the newest one measured, and an older one is **locks not known**.
+
+| Database                       | Measured on                                   | The table's size                                                |
+| ------------------------------ | --------------------------------------------- | --------------------------------------------------------------- |
+| [PostgreSQL](/docs/postgresql) | 14 to 19                                      | The server's estimate                                           |
+| [MySQL](/docs/mysql)           | 8.0 from 8.0.29, and 8.4, on InnoDB tables    | The server's estimate                                           |
+| [MariaDB®](/docs/mysql)        | 10.6, 10.11, 11.4, and 11.8, on InnoDB tables | The server's estimate                                           |
+| [SQL Server](/docs/sql-server) | 2019, 2022, and 2025, Developer edition       | The server's own count                                          |
+| [Oracle®](/docs/oracle)        | 18c, 21c, and 26ai                            | As of the last time its statistics were gathered, with the date |
+| [SQLite](/docs/sqlite)         | The version dbSelect ships with               | The whole file's size, since SQLite keeps none for a table      |
 
 ### Where databases differ
 

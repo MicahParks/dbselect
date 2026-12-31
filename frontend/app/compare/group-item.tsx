@@ -9,6 +9,7 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useId, useState } from "react";
 
 import { DifferenceAction, type SchemaDifference } from "~/gen/dbselect/v1/schema_compare_pb";
+import { blocks, type Judged } from "~/impact/impact";
 import { countOf } from "~/lib/text";
 import { SqlText } from "~/table/sql-text";
 import { Mark, type MarkAction } from "./mark";
@@ -43,11 +44,14 @@ const marks: Record<DifferenceAction, MarkAction> = {
 export function GroupItem({
   group,
   overrides,
+  impacts,
   disabled,
   onTurn,
 }: {
   group: Group;
   overrides: Overrides;
+  /** impacts are what the ticked differences lock and rewrite, by difference. */
+  impacts: ReadonlyMap<string, Judged>;
   disabled: boolean;
   onTurn: (next: Overrides) => void;
 }) {
@@ -57,6 +61,7 @@ export function GroupItem({
       difference={d}
       lone={lone}
       checked={isChecked(d, overrides)}
+      impact={impacts.get(d.id)}
       disabled={disabled}
       onToggle={(on) => onTurn({ ...overrides, [d.id]: on })}
     />
@@ -123,6 +128,7 @@ function Row({
   difference: d,
   lone,
   checked,
+  impact,
   disabled,
   onToggle,
 }: {
@@ -130,6 +136,7 @@ function Row({
   /** lone is a row that names its object: the object's own difference, or the only one it has. */
   lone: boolean;
   checked: boolean;
+  impact: Judged | undefined;
   disabled: boolean;
   onToggle: (on: boolean) => void;
 }) {
@@ -195,6 +202,10 @@ function Row({
           {d.action === DifferenceAction.DROP ? "drop" : "may lose data"}
         </span>
       )}
+      {impact?.level === "alarm" && (
+        <span className="chip chip-danger">blocks {blocks([impact])}</span>
+      )}
+      {impact?.level === "unknown" && <span className="chip">locks not known</span>}
       {!able && (
         <span className="diff-reason">
           <span className="chip">

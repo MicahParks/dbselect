@@ -93,6 +93,27 @@ func (s *Service) ApplySchemaChanges(ctx context.Context, req *dbselectv1.ApplyS
 	return dbselectv1.ApplySchemaChangesResponse_builder{Statements: engine.Displays(stmts)}.Build(), nil
 }
 
+func (s *Service) AssessSchemaChanges(ctx context.Context, req *dbselectv1.AssessSchemaChangesRequest) (*dbselectv1.AssessSchemaChangesResponse, error) {
+	conn, err := openConn(ctx, req.GetTarget().GetConnectionId())
+	if err != nil {
+		return nil, err
+	}
+	if _, err := has[engine.ImpactAssessor](conn.DB, "saying what a structure change locks"); err != nil {
+		return nil, err
+	}
+	if req.GetTarget().GetSchema() == "" {
+		return nil, connect.NewError(connect.CodeInvalidArgument, "the changes need the schema they change")
+	}
+	ctx, cancel := queryContext(ctx, s.store)
+	defer cancel()
+	tables, err := engine.AssessSchema(ctx, conn.DB, req.GetTarget().GetSchema(), req.GetChanges(), req.GetAsListed())
+	if err != nil {
+		return nil, planError(conn.DB, err)
+	}
+	_, together := conn.DB.(engine.TransactionalDDL)
+	return dbselectv1.AssessSchemaChangesResponse_builder{Tables: tables, OneTransaction: new(together)}.Build(), nil
+}
+
 // readSchema is a schema as the catalog lists it and all of it read, one the catalog does not list not_found.
 func readSchema(ctx context.Context, conn *session.Conn, schema string) (*dbselectv1.Schema, *engine.SchemaSnapshot, error) {
 	listed, snapshot, err := engine.ReadWhole(ctx, conn.DB, schema)

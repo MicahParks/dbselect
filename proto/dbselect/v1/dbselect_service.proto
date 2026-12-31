@@ -4,6 +4,7 @@ package dbselect.v1;
 
 import "dbselect/v1/activity.proto";
 import "dbselect/v1/catalog.proto";
+import "dbselect/v1/change_impact.proto";
 import "dbselect/v1/connection.proto";
 import "dbselect/v1/convert.proto";
 import "dbselect/v1/data_compare.proto";
@@ -87,6 +88,9 @@ service DbSelectService {
   rpc CompareSchemas(CompareSchemasRequest) returns (CompareSchemasResponse);
   // ApplySchemaChanges runs the changes on the target in dependency order, in one transaction where DDL rolls back.
   rpc ApplySchemaChanges(ApplySchemaChangesRequest) returns (ApplySchemaChangesResponse);
+  // AssessSchemaChanges says what ApplySchemaChanges, or AlterTable for one table, would lock, scan, and rewrite. It
+  // changes nothing (AIP-136).
+  rpc AssessSchemaChanges(AssessSchemaChangesRequest) returns (AssessSchemaChangesResponse);
   // ListDataTables pairs the tables of two schemas, of one engine or two, and says how each pair would be compared.
   rpc ListDataTables(ListDataTablesRequest) returns (ListDataTablesResponse);
   // CompareData compares every row of the pairs asked for, streaming its progress. The session holds the last few
@@ -772,6 +776,20 @@ message ApplySchemaChangesRequest {
 
 message ApplySchemaChangesResponse {
   repeated string statements = 1;
+}
+
+message AssessSchemaChangesRequest {
+  SchemaRef target = 1;
+  // changes are assessed where they alter a table that exists; the others lock nothing that holds rows for long.
+  repeated SchemaChange changes = 2;
+  // as_listed is changes run in the order given, as AlterTable runs a table's, and not in ApplySchemaChanges' order.
+  bool as_listed = 3;
+}
+
+message AssessSchemaChangesResponse {
+  repeated TableImpact tables = 1;
+  // one_transaction is an apply that keeps every lock it takes until its last change is done.
+  bool one_transaction = 2;
 }
 
 message ListDataTablesRequest {

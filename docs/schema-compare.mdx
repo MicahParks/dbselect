@@ -77,7 +77,7 @@ Check the differences you want, then apply them to the target in one step.
 
 1. Check the differences to apply. Drops, and changes that may lose data such as a column's new type, start unchecked.
 2. Open **SQL**, at the foot of the tab, to read the statements as you check and uncheck.
-3. Choose **Apply N changes**. If a drop or a change that may lose data is checked, dbSelect names each one and asks first. To drop one table, type its name. To drop several, type the target schema's name.
+3. Choose **Apply N changes**. If a drop, a change that may lose data, or a change that blocks a table is checked, dbSelect names each one and asks first. To drop one table, type its name. To drop several, type the target schema's name.
 
 <Shot
   name="compare-apply"
@@ -85,6 +85,10 @@ Check the differences you want, then apply them to the target in one step.
 />
 
 dbSelect runs the checked changes in the order they depend on each other. It makes a table before the foreign keys that reference it, and drops a foreign key before its table. Then the tab compares again.
+
+A checked change that keeps others from a large table while it runs is marked **blocks writes** or **blocks reads and writes**. One dbSelect has no rule for is marked **locks not known**.
+
+**SQL** shows each one's lock, the table's size in the target, and the gentler way where there is one. [Locks](/docs/schema#locks) says which databases and versions the rules cover.
 
 **Check all**, on the toolbar, checks every difference but the drops and the changes that may lose data, and **Check none** unchecks them all. **Check drops too**, under **More** (⋯), checks those as well. **Open as SQL**, at the foot, puts the statements in a new query tab without running them.
 

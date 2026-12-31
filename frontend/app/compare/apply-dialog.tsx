@@ -3,14 +3,15 @@ import { useQuery } from "@tanstack/react-query";
 import { ErrorCallout } from "~/components/error-callout";
 import { Busy } from "~/components/feedback";
 import type { SchemaDifference } from "~/gen/dbselect/v1/schema_compare_pb";
+import { blockedFact, type Judged } from "~/impact/impact";
 import { countOf } from "~/lib/text";
 import { SqlText } from "~/table/sql-text";
 import { DangerDialog } from "./danger-dialog";
 import { described, droppedTables } from "./model";
 
 /**
- * ApplyDialog asks before a compare's ticked changes drop something or may lose data, and names each. A table's
- * drop takes its name typed, as the Structure tab's does; several take the target schema's, which is also what a
+ * ApplyDialog asks before a compare's ticked changes drop something, may lose data, or block a table, and names each.
+ * A table's drop takes its name typed, as the Structure tab's does; several take the target schema's, which is also what a
  * compare pointed the wrong way round would get wrong. Changes that come from a file are always asked about, with
  * the whole script to read.
  */
@@ -19,6 +20,7 @@ export function ApplyDialog({
   targetName,
   targetSchema,
   picked,
+  loud,
   transactional,
   script,
   onApply,
@@ -29,6 +31,8 @@ export function ApplyDialog({
   targetSchema: string;
   /** picked are the ticked differences, every one that Apply sends. */
   picked: SchemaDifference[];
+  /** loud are the changes that block a table as they run. */
+  loud: Judged[];
   /** transactional is a target whose schema changes are applied whole or not at all. */
   transactional: boolean;
   /** script is what the changes of a file run: the file's name, what is left out of it, and every statement. */
@@ -47,9 +51,15 @@ export function ApplyDialog({
     gcTime: 0,
     staleTime: 0,
   });
+  const held =
+    risky.length > 0
+      ? ", and what is dropped is gone once they are"
+      : loud.length > 0
+        ? ", and every lock is held to its end"
+        : "";
   const runs = transactional
-    ? "They run in one transaction, all applied or none"
-    : "They run one statement at a time and this database cannot roll a schema change back: a refusal leaves those before it applied";
+    ? `They run in one transaction, all applied or none${held}.`
+    : "They run one statement at a time and this database cannot roll a schema change back: a refusal leaves those before it applied.";
   return (
     <DangerDialog
       open={open}
@@ -60,22 +70,30 @@ export function ApplyDialog({
           {script && risky.length === 0 && (
             <>
               This SQL comes from <span className="mono">{script.file}</span>: read it before it
-              runs in {targetName}. {runs}.
+              runs in {targetName}.{" "}
             </>
           )}
           {risky.length > 0 && (
             <>
               {countOf(risky.length, "of these changes drops", "of these changes drop")} something
               or may lose data in {targetName}.{" "}
-              {transactional
-                ? "They run in one transaction, all applied or none, and what is dropped is gone once they are."
-                : "They run one statement at a time and this database cannot roll a schema change back: a refusal leaves those before it applied."}
             </>
           )}
+          {loud.length > 0 && (
+            <>
+              {countOf(loud.length, "of these changes blocks", "of these changes block")} a table in{" "}
+              {targetName} while they run, for longer the larger the table is.{" "}
+            </>
+          )}
+          {runs}
         </>
       }
-      facts={risky.map(described)}
-      factsLabel="What is dropped or may lose data"
+      facts={[...risky.map(described), ...loud.map((j) => blockedFact(j, true))]}
+      factsLabel={
+        loud.length > 0
+          ? "What is dropped, may lose data, or blocks a table"
+          : "What is dropped or may lose data"
+      }
       typed={
         tables.length === 0
           ? undefined

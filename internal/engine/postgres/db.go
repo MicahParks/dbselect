@@ -130,6 +130,7 @@ var support = []engine.Support{
 	engine.Full(dbselectv1.Capability_CAPABILITY_DATA_COMPARE, ""),
 	engine.Full(dbselectv1.Capability_CAPABILITY_CONVERT, ""),
 	engine.Full(dbselectv1.Capability_CAPABILITY_SCHEMA_DOCUMENT, ""),
+	engine.Full(dbselectv1.Capability_CAPABILITY_CHANGE_IMPACT, ""),
 	engine.Partial(dbselectv1.Capability_CAPABILITY_SERVER_JOBS, "pg_cron's jobs, in the one database where it is installed"),
 	engine.None(dbselectv1.Capability_CAPABILITY_RUN_SERVER_JOB, "pg_cron runs a job on its schedule alone"),
 	engine.Full(dbselectv1.Capability_CAPABILITY_QUERY_PARAMETERS, ""),

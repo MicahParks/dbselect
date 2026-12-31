@@ -1,10 +1,11 @@
 import "@awesome.me/webawesome-pro/dist/components/button/button.js";
 import "@awesome.me/webawesome-pro/dist/components/tooltip/tooltip.js";
+import { create } from "@bufbuild/protobuf";
 import { ConnectError } from "@connectrpc/connect";
 import { faTriangleExclamation } from "@fortawesome/sharp-solid-svg-icons/faTriangleExclamation";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useMutation } from "@tanstack/react-query";
-import { useId, useState } from "react";
+import { type ReactNode, useId, useMemo, useState } from "react";
 
 import { DangerDialog } from "~/compare/danger-dialog";
 import { ErrorCallout } from "~/components/error-callout";
@@ -14,8 +15,12 @@ import type { DiagramForeignKey } from "~/gen/dbselect/v1/diagram_pb";
 import {
   type ChangedTable,
   ChangesAppliedSchema,
+  SchemaChangeSchema,
   TablesChangedSchema,
 } from "~/gen/dbselect/v1/schema_compare_pb";
+import { alarms, blockedFact } from "~/impact/impact";
+import { warnTitle } from "~/impact/impact-warning";
+import { useImpact } from "~/impact/use-impact";
 import { client, errorMessage, writesToConfirm } from "~/lib/api";
 import { downloadFile } from "~/lib/download";
 import { can } from "~/lib/engine";
@@ -64,6 +69,36 @@ export function designKey(connectionId: string, schema: string): readonly string
   return ["apply-design", connectionId, schema];
 }
 
+/** Told is one thing Apply warns of, with what does it. */
+function Told({
+  label,
+  lead,
+  facts,
+  children,
+}: {
+  label: string;
+  lead: string;
+  facts: readonly string[];
+  children: ReactNode;
+}) {
+  return (
+    <div className="danger-lead">
+      <FontAwesomeIcon icon={faTriangleExclamation} />
+      <div>
+        {lead}
+        <ul className="er-dropped-keys" aria-label={label}>
+          {facts.map((what) => (
+            <li key={what} className="chip chip-danger chip-name">
+              {what}
+            </li>
+          ))}
+        </ul>
+        {children}
+      </div>
+    </div>
+  );
+}
+
 /** DesignBar is a schema's staged changes: their count, their statements, Discard, Save as SQL, and Apply. */
 export function DesignBar({
   designer,
@@ -87,7 +122,14 @@ export function DesignBar({
   const tables = [...staged.dropped];
   const named = tables.length === 1 ? tables[0]! : schema;
   const [dropping, setDropping] = useState(false);
-  const { changes, parts } = planOf(staged, keys);
+  const { changes, parts } = useMemo(() => planOf(staged, keys), [staged, keys]);
+  const impact = useImpact(
+    schema,
+    useMemo(() => changes.map((c) => create(SchemaChangeSchema, c)), [changes]),
+    false,
+  );
+  const loud = alarms(impact.all);
+  const blocking = loud.map((j) => blockedFact(j, true));
   const target = { connectionId: connection.id, schema };
   const transactional = can(connection, Capability.TRANSACTIONAL_DDL);
   const statements = async (signal?: AbortSignal) =>
@@ -185,6 +227,8 @@ export function DesignBar({
           </>
         }
         plan={{ key: [target, changes], statements }}
+        impact={impact}
+        several
         action={{
           label: "Apply",
           hint: transactional
@@ -193,28 +237,30 @@ export function DesignBar({
           busy: isPending,
           blocked,
           warns:
-            drops.length > 0
+            drops.length > 0 || loud.length > 0
               ? {
-                  title: "Apply and drop",
-                  body: (
-                    <div className="danger-lead">
-                      <FontAwesomeIcon icon={faTriangleExclamation} />
-                      <div>
-                        These changes drop:
-                        <ul className="er-dropped-keys" aria-label="Dropped">
-                          {drops.map((what) => (
-                            <li key={what} className="chip chip-danger chip-name">
-                              {what}
-                            </li>
-                          ))}
-                        </ul>
-                        What is dropped is gone
-                        {transactional
-                          ? " once they are applied"
-                          : ", and this database cannot roll it back"}
-                        .
-                      </div>
-                    </div>
+                  title: warnTitle(drops.length > 0, loud),
+                  body: () => (
+                    <>
+                      {drops.length > 0 && (
+                        <Told label="Dropped" facts={drops} lead="These changes drop:">
+                          What is dropped is gone
+                          {transactional
+                            ? " once they are applied"
+                            : ", and this database cannot roll it back"}
+                          .
+                        </Told>
+                      )}
+                      {loud.length > 0 && (
+                        <Told
+                          label="What blocks a table"
+                          facts={blocking}
+                          lead="These keep others from a table as they run:"
+                        >
+                          How long it lasts grows with the table.
+                        </Told>
+                      )}
+                    </>
                   ),
                 }
               : undefined,
@@ -276,8 +322,8 @@ export function DesignBar({
             ? "These run in one transaction, all applied or none, and what is dropped is gone once they are."
             : "These run one statement at a time and this database cannot roll a schema change back: a refusal leaves those before it applied."
         }
-        facts={drops}
-        factsLabel="What is dropped"
+        facts={[...drops, ...blocking]}
+        factsLabel={blocking.length > 0 ? "What is dropped, or blocks a table" : "What is dropped"}
         typed={{
           name: named,
           label:

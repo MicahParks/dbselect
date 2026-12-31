@@ -182,6 +182,8 @@ const (
 	Capability_CAPABILITY_DATA_COMPARE Capability = 32
 	// A schema's documentation as one HTML or Markdown file.
 	Capability_CAPABILITY_SCHEMA_DOCUMENT Capability = 33
+	// What a structure change locks, scans, and rewrites, said before it is applied.
+	Capability_CAPABILITY_CHANGE_IMPACT Capability = 39
 	// The jobs the server itself runs, with their history, each enabled and disabled.
 	Capability_CAPABILITY_SERVER_JOBS Capability = 40
 	// Running one of the server's jobs now, outside its schedule.
@@ -237,6 +239,7 @@ var (
 		31: "CAPABILITY_LOCK_WAITS",
 		32: "CAPABILITY_DATA_COMPARE",
 		33: "CAPABILITY_SCHEMA_DOCUMENT",
+		39: "CAPABILITY_CHANGE_IMPACT",
 		40: "CAPABILITY_SERVER_JOBS",
 		41: "CAPABILITY_RUN_SERVER_JOB",
 		42: "CAPABILITY_CONVERT",
@@ -281,6 +284,7 @@ var (
 		"CAPABILITY_LOCK_WAITS":         31,
 		"CAPABILITY_DATA_COMPARE":       32,
 		"CAPABILITY_SCHEMA_DOCUMENT":    33,
+		"CAPABILITY_CHANGE_IMPACT":      39,
 		"CAPABILITY_SERVER_JOBS":        40,
 		"CAPABILITY_RUN_SERVER_JOB":     41,
 		"CAPABILITY_CONVERT":            42,
@@ -6254,7 +6258,7 @@ const file_dbselect_v1_connection_proto_rawDesc = "" +
 	"\x0eENGINE_MONGODB\x10\r\x12\x18\n" +
 	"\x14ENGINE_ELASTICSEARCH\x10\x0e\x12\x15\n" +
 	"\x11ENGINE_OPENSEARCH\x10\x0f\x12\x13\n" +
-	"\x0fENGINE_DYNAMODB\x10\x10*\xd7\t\n" +
+	"\x0fENGINE_DYNAMODB\x10\x10*\xf5\t\n" +
 	"\n" +
 	"Capability\x12\x1a\n" +
 	"\x16CAPABILITY_UNSPECIFIED\x10\x00\x12\x16\n" +
@@ -6291,7 +6295,8 @@ const file_dbselect_v1_connection_proto_rawDesc = "" +
 	"\x17CAPABILITY_DUMP_RESTORE\x10\x1e\x12\x19\n" +
 	"\x15CAPABILITY_LOCK_WAITS\x10\x1f\x12\x1b\n" +
 	"\x17CAPABILITY_DATA_COMPARE\x10 \x12\x1e\n" +
-	"\x1aCAPABILITY_SCHEMA_DOCUMENT\x10!\x12\x1a\n" +
+	"\x1aCAPABILITY_SCHEMA_DOCUMENT\x10!\x12\x1c\n" +
+	"\x18CAPABILITY_CHANGE_IMPACT\x10'\x12\x1a\n" +
 	"\x16CAPABILITY_SERVER_JOBS\x10(\x12\x1d\n" +
 	"\x19CAPABILITY_RUN_SERVER_JOB\x10)\x12\x16\n" +
 	"\x12CAPABILITY_CONVERT\x10*\x12\x17\n" +

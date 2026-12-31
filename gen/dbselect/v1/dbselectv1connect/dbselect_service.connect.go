@@ -111,6 +111,9 @@ const (
 	// DbSelectServiceApplySchemaChangesProcedure is the procedure name of the DbSelectService's
 	// ApplySchemaChanges RPC.
 	DbSelectServiceApplySchemaChangesProcedure = "/dbselect.v1.DbSelectService/ApplySchemaChanges"
+	// DbSelectServiceAssessSchemaChangesProcedure is the procedure name of the DbSelectService's
+	// AssessSchemaChanges RPC.
+	DbSelectServiceAssessSchemaChangesProcedure = "/dbselect.v1.DbSelectService/AssessSchemaChanges"
 	// DbSelectServiceListDataTablesProcedure is the procedure name of the DbSelectService's
 	// ListDataTables RPC.
 	DbSelectServiceListDataTablesProcedure = "/dbselect.v1.DbSelectService/ListDataTables"
@@ -454,6 +457,13 @@ var (
 			Procedure:  DbSelectServiceApplySchemaChangesProcedure,
 		}
 	})
+	dbSelectServiceAssessSchemaChangesSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_dbselect_v1_dbselect_service_proto.Services().ByName("DbSelectService").Methods().ByName("AssessSchemaChanges"),
+			Procedure:  DbSelectServiceAssessSchemaChangesProcedure,
+		}
+	})
 	dbSelectServiceListDataTablesSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -771,6 +781,9 @@ type DbSelectServiceClient interface {
 	CompareSchemas(context.Context, *v1.CompareSchemasRequest) (*v1.CompareSchemasResponse, error)
 	// ApplySchemaChanges runs the changes on the target in dependency order, in one transaction where DDL rolls back.
 	ApplySchemaChanges(context.Context, *v1.ApplySchemaChangesRequest) (*v1.ApplySchemaChangesResponse, error)
+	// AssessSchemaChanges says what ApplySchemaChanges, or AlterTable for one table, would lock, scan, and rewrite. It
+	// changes nothing (AIP-136).
+	AssessSchemaChanges(context.Context, *v1.AssessSchemaChangesRequest) (*v1.AssessSchemaChangesResponse, error)
 	// ListDataTables pairs the tables of two schemas, of one engine or two, and says how each pair would be compared.
 	ListDataTables(context.Context, *v1.ListDataTablesRequest) (*v1.ListDataTablesResponse, error)
 	// CompareData compares every row of the pairs asked for, streaming its progress. The session holds the last few
@@ -1232,6 +1245,9 @@ type DbSelectServiceHandler interface {
 	CompareSchemas(context.Context, *v1.CompareSchemasRequest) (*v1.CompareSchemasResponse, error)
 	// ApplySchemaChanges runs the changes on the target in dependency order, in one transaction where DDL rolls back.
 	ApplySchemaChanges(context.Context, *v1.ApplySchemaChangesRequest) (*v1.ApplySchemaChangesResponse, error)
+	// AssessSchemaChanges says what ApplySchemaChanges, or AlterTable for one table, would lock, scan, and rewrite. It
+	// changes nothing (AIP-136).
+	AssessSchemaChanges(context.Context, *v1.AssessSchemaChangesRequest) (*v1.AssessSchemaChangesResponse, error)
 	// ListDataTables pairs the tables of two schemas, of one engine or two, and says how each pair would be compared.
 	ListDataTables(context.Context, *v1.ListDataTablesRequest) (*v1.ListDataTablesResponse, error)
 	// CompareData compares every row of the pairs asked for, streaming its progress. The session holds the last few
@@ -1348,6 +1364,7 @@ func RegisterDbSelectServiceHandler(server *connect.Server, svc DbSelectServiceH
 		connect.Method{Spec: dbSelectServiceAlterRoutineSpec(), Handler: adapter.alterRoutine},
 		connect.Method{Spec: dbSelectServiceCompareSchemasSpec(), Handler: adapter.compareSchemas},
 		connect.Method{Spec: dbSelectServiceApplySchemaChangesSpec(), Handler: adapter.applySchemaChanges},
+		connect.Method{Spec: dbSelectServiceAssessSchemaChangesSpec(), Handler: adapter.assessSchemaChanges},
 		connect.Method{Spec: dbSelectServiceListDataTablesSpec(), Handler: adapter.listDataTables},
 		connect.Method{Spec: dbSelectServiceCompareDataSpec(), Handler: adapter.compareData},
 		connect.Method{Spec: dbSelectServiceListDataDifferencesSpec(), Handler: adapter.listDataDifferences},
@@ -1761,6 +1778,10 @@ func (UnimplementedDbSelectServiceHandler) ApplySchemaChanges(context.Context, *
 	return nil, connect.NewError(connect.CodeUnimplemented, "dbselect.v1.DbSelectService.ApplySchemaChanges is not implemented")
 }
 
+func (UnimplementedDbSelectServiceHandler) AssessSchemaChanges(context.Context, *v1.AssessSchemaChangesRequest) (*v1.AssessSchemaChangesResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "dbselect.v1.DbSelectService.AssessSchemaChanges is not implemented")
+}
+
 func (UnimplementedDbSelectServiceHandler) ListDataTables(context.Context, *v1.ListDataTablesRequest) (*v1.ListDataTablesResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "dbselect.v1.DbSelectService.ListDataTables is not implemented")
 }
@@ -2168,6 +2189,14 @@ func (c *dbSelectServiceClient) CompareSchemas(ctx context.Context, req *v1.Comp
 func (c *dbSelectServiceClient) ApplySchemaChanges(ctx context.Context, req *v1.ApplySchemaChangesRequest) (*v1.ApplySchemaChangesResponse, error) {
 	var res v1.ApplySchemaChangesResponse
 	if err := c.client.CallUnary(ctx, dbSelectServiceApplySchemaChangesSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *dbSelectServiceClient) AssessSchemaChanges(ctx context.Context, req *v1.AssessSchemaChangesRequest) (*v1.AssessSchemaChangesResponse, error) {
+	var res v1.AssessSchemaChangesResponse
+	if err := c.client.CallUnary(ctx, dbSelectServiceAssessSchemaChangesSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -2837,6 +2866,18 @@ func (h dbSelectServiceHandler) applySchemaChanges(ctx context.Context, _ connec
 		return err
 	}
 	res, err := h.svc.ApplySchemaChanges(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h dbSelectServiceHandler) assessSchemaChanges(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.AssessSchemaChangesRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.AssessSchemaChanges(ctx, &req)
 	if err != nil {
 		return err
 	}

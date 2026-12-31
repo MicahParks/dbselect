@@ -1,0 +1,71 @@
+edition = "2024";
+
+package dbselect.v1;
+
+import "google/protobuf/timestamp.proto";
+
+// Blocking is what other sessions cannot do with a table while a change runs.
+enum Blocking {
+  // No measured rule covers the change, so it is not known.
+  BLOCKING_UNSPECIFIED = 0;
+  BLOCKING_NONE = 1;
+  BLOCKING_WRITES = 2;
+  BLOCKING_READS_AND_WRITES = 3;
+}
+
+// TableWork is what a change does with a table's rows, which is how long it takes.
+enum TableWork {
+  // No measured rule covers the change, so it is not known.
+  TABLE_WORK_UNSPECIFIED = 0;
+  // NONE changes the catalog alone, whatever the table's size.
+  TABLE_WORK_NONE = 1;
+  // SCAN reads every row to check it.
+  TABLE_WORK_SCAN = 2;
+  // INDEX reads every row to build an index.
+  TABLE_WORK_INDEX = 3;
+  // REWRITE writes every row again.
+  TABLE_WORK_REWRITE = 4;
+}
+
+// GentlerWay is another way to the same end that blocks less, which the customer runs by hand.
+message GentlerWay {
+  string advice = 1;
+  // statements are to copy; Apply does not run them.
+  repeated string statements = 2;
+}
+
+// ChangeImpact is what one change to a table blocks, and does with its rows.
+message ChangeImpact {
+  // change is the change in a few words: "add index on email".
+  string change = 1;
+  Blocking blocking = 2;
+  TableWork work = 3;
+  // lock is the lock's name in the database's own words; empty where it has none.
+  string lock = 4;
+  // reason says why, in a sentence or two.
+  string reason = 5;
+  // gentler is unset where there is no gentler way.
+  GentlerWay gentler = 6;
+  // statements are the ones that make the change, as AlterTable and ApplySchemaChanges write them. An engine that
+  // makes a table's changes together has them all on the change that does the most.
+  repeated string statements = 7;
+  // change_index is the request's change this one belongs to.
+  uint32 change_index = 8;
+}
+
+// TableImpact is what the changes to one table do, in the order they run.
+message TableImpact {
+  string schema = 1;
+  string name = 2;
+  repeated ChangeImpact changes = 3;
+  // estimated_rows is the server's own estimate, unset where it keeps none.
+  double estimated_rows = 4;
+  // size_bytes is the table's size without its indexes, unset where the server keeps none.
+  uint64 size_bytes = 5;
+  // estimate_time is when the server counted estimated_rows, on an engine that keeps a count until the next.
+  google.protobuf.Timestamp estimate_time = 6;
+  // file_size_bytes is the whole database's size, on an engine that keeps no table's: SQLite's.
+  uint64 file_size_bytes = 7;
+  // small is a table whose every row is read or written in a moment, so what blocks it meanwhile is no alarm.
+  bool small = 8;
+}

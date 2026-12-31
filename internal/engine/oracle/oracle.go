@@ -133,6 +133,7 @@ var support = []engine.Support{
 	engine.Full(dbselectv1.Capability_CAPABILITY_DATA_COMPARE, ""),
 	engine.Full(dbselectv1.Capability_CAPABILITY_CONVERT, ""),
 	engine.Full(dbselectv1.Capability_CAPABILITY_SCHEMA_DOCUMENT, ""),
+	engine.Full(dbselectv1.Capability_CAPABILITY_CHANGE_IMPACT, ""),
 	engine.Full(dbselectv1.Capability_CAPABILITY_SERVER_JOBS, "Oracle Scheduler's jobs"),
 	engine.Full(dbselectv1.Capability_CAPABILITY_RUN_SERVER_JOB, "DBMS_SCHEDULER.RUN_JOB"),
 	engine.Full(dbselectv1.Capability_CAPABILITY_QUERY_PARAMETERS, ""),

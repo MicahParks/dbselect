@@ -98,6 +98,8 @@ enum Capability {
   CAPABILITY_DATA_COMPARE = 32;
   // A schema's documentation as one HTML or Markdown file.
   CAPABILITY_SCHEMA_DOCUMENT = 33;
+  // What a structure change locks, scans, and rewrites, said before it is applied.
+  CAPABILITY_CHANGE_IMPACT = 39;
   // The jobs the server itself runs, with their history, each enabled and disabled.
   CAPABILITY_SERVER_JOBS = 40;
   // Running one of the server's jobs now, outside its schedule.

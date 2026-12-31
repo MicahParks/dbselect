@@ -338,11 +338,7 @@ func (a Alterer) Plan(changes []*dbselectv1.TableChange) ([]Statement, error) {
 			if a.CreateIndex == nil {
 				return nil, unsupported("creating an index on a table that exists")
 			}
-			name := index.GetName()
-			if name == "" {
-				name = a.Table + "_" + strings.Join(index.GetColumns(), "_") + "_idx"
-			}
-			sql = []string{a.CreateIndex(name, index.GetUnique()) + " (" + a.Dialect.Columns(index.GetColumns()) + ")"}
+			sql = []string{a.CreateIndex(AddedIndexName(a.Table, index), index.GetUnique()) + " (" + a.Dialect.Columns(index.GetColumns()) + ")"}
 		case dbselectv1.TableChange_DropIndex_case:
 			if change.GetDropIndex() == "" {
 				return nil, errors.New("an index to drop needs its name")

@@ -11,7 +11,7 @@ import { faTerminal } from "@fortawesome/sharp-solid-svg-icons/faTerminal";
 import { faTriangleExclamation } from "@fortawesome/sharp-solid-svg-icons/faTriangleExclamation";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { keepPreviousData, useMutation, useQuery } from "@tanstack/react-query";
-import { type ReactNode, useEffect, useId, useMemo, useState } from "react";
+import { type ReactNode, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 
 import { ErrorCallout } from "~/components/error-callout";
@@ -21,6 +21,9 @@ import { notify } from "~/components/toast";
 import { Toolbar, type ToolbarItem } from "~/components/toolbar";
 import { Capability } from "~/gen/dbselect/v1/connection_pb";
 import type { SchemaChange, SchemaDifference } from "~/gen/dbselect/v1/schema_compare_pb";
+import { alarms, type Judged, loudest } from "~/impact/impact";
+import { ImpactChips, ImpactList, ImpactUnread, speaks } from "~/impact/impact-list";
+import { useImpact } from "~/impact/use-impact";
 import { client, queryErrorOf } from "~/lib/api";
 import { can } from "~/lib/engine";
 import { usePersistedNumber } from "~/lib/persist";
@@ -92,6 +95,17 @@ export function Differences({
   const risky = picked.filter((d) => d.destructive);
   const transactional = can(connection, Capability.TRANSACTIONAL_DDL);
   const target = { connectionId: connection.id, schema: targetSchema };
+  const impact = useImpact(targetSchema, changes, false);
+  const loud = alarms(impact.all);
+  const impacts = useMemo(() => {
+    // Each ticked difference is one change of the request, in its order.
+    const byId = new Map<string, Judged>();
+    for (const [index, j] of loudest(impact.all)) {
+      const d = picked[index];
+      if (d) byId.set(d.id, j);
+    }
+    return byId;
+  }, [impact.all, picked]);
   const plan = (signal?: AbortSignal) =>
     client
       .applySchemaChanges({ target, changes, validateOnly: true }, { signal })
@@ -127,9 +141,10 @@ export function Differences({
   }, [overrides, resetApply, resetOpen]);
 
   const confirmed = useConfirmedWrite();
-  // What drops or may lose data is asked about by name: that dialog is the confirmation.
-  const start = () =>
-    risky.length > 0 || fromFile
+  const [asked, setAsked] = useState(false);
+  // What drops, may lose data, or blocks a table is asked about by name: that dialog is the confirmation.
+  const begin = () =>
+    risky.length > 0 || loud.length > 0 || fromFile
       ? setConfirming(true)
       : confirmed({
           title: `Apply ${countOf(changes.length, "change")} to ${targetName}`,
@@ -138,6 +153,18 @@ export function Differences({
           statements: plan,
           run: () => apply.mutate(changes),
         });
+  const start = () => (impact.reading ? setAsked(true) : begin());
+  const begun = useRef(begin);
+  useEffect(() => {
+    begun.current = begin;
+  });
+  useEffect(() => {
+    // Pressed before what the changes block was known, Apply goes on once it is.
+    if (asked && !impact.reading) {
+      setAsked(false);
+      begun.current();
+    }
+  }, [asked, impact.reading]);
   const checkAll = (drops: boolean) => turn(setAll(shown, overrides, true, !drops));
   const checkNone = () => turn(setAll(shown, overrides, false));
   const filtered = needle.trim() !== "";
@@ -270,6 +297,7 @@ export function Differences({
                 key={group.key}
                 group={group}
                 overrides={overrides}
+                impacts={impacts}
                 disabled={working}
                 onTurn={turn}
               />
@@ -303,6 +331,16 @@ export function Differences({
             )}
             {sqlOpen === 1 && (
               <div id={fold} className="compare-sql">
+                <ImpactUnread impact={impact} />
+                {speaks(impact) && (
+                  <ImpactList
+                    impact={impact}
+                    label="What the checked changes block"
+                    loudOnly
+                    where={` in ${targetName}`}
+                    after="uncheck it here"
+                  />
+                )}
                 {picked.length === 0 ? (
                   <p className="stage-note">Check a difference to read its statements.</p>
                 ) : statements.error ? (
@@ -337,6 +375,12 @@ export function Differences({
               {risky.length} destructive
             </span>
           )}
+          <ImpactChips
+            impact={impact}
+            open={sqlOpen === 1}
+            onToggle={() => setSqlOpen(sqlOpen === 1 ? 0 : 1)}
+            counted
+          />
           <wa-button
             size="s"
             appearance="plain"
@@ -375,7 +419,7 @@ export function Differences({
                 variant="brand"
                 className="cta"
                 disabled={picked.length === 0 || comparing}
-                loading={apply.isPending}
+                loading={apply.isPending || asked}
                 onClick={start}
               >
                 Apply {picked.length === 0 ? "changes" : countOf(picked.length, "change")}
@@ -396,6 +440,7 @@ export function Differences({
         targetName={targetName}
         targetSchema={targetSchema}
         picked={picked}
+        loud={loud}
         transactional={transactional}
         script={fromFile && { file: fromFile.name, leaves: fromFile.leaves, statements: plan }}
         onApply={() => {

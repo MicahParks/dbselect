@@ -146,6 +146,7 @@ var capabilities = []struct {
 	{dbselectv1.Capability_CAPABILITY_LOCK_WAITS, is[LockWaitLister]},
 	{dbselectv1.Capability_CAPABILITY_DATA_COMPARE, is[DataComparer]},
 	{dbselectv1.Capability_CAPABILITY_SCHEMA_DOCUMENT, is[SchemaDocumenter]},
+	{dbselectv1.Capability_CAPABILITY_CHANGE_IMPACT, is[ImpactAssessor]},
 	{dbselectv1.Capability_CAPABILITY_SERVER_JOBS, is[JobKeeper]},
 	{dbselectv1.Capability_CAPABILITY_RUN_SERVER_JOB, is[JobRunner]},
 	{dbselectv1.Capability_CAPABILITY_CONVERT, is[Converter]},

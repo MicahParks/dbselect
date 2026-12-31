@@ -36,9 +36,11 @@ func Planned(ctx context.Context, schema, name string) (made []Statement, view, 
 
 // step is one change PlanSchema plans: a table's change, or another of a schema's.
 type step struct {
-	phase int
-	// place is the change's among all of the request's, a table's each counted: Statement.Change.
+	// index is the change's among those asked for, and place its among all of the request's, a table's each counted:
+	// Statement.Change.
+	index  int
 	place  int
+	phase  int
 	table  string
 	alter  *dbselectv1.TableChange
 	change *dbselectv1.SchemaChange
@@ -81,16 +83,7 @@ func PlanSchema(ctx context.Context, db DB, schema string, changes []*dbselectv1
 	if err := Refused(db, alters); err != nil {
 		return nil, err
 	}
-	// A Whole engine's table changes run after the views that name the table change, each table's in one call.
-	position := func(s step) int {
-		if whole && s.alter != nil && !s.alter.HasSetViewQuery() && !s.alter.HasRenameTable() {
-			return phaseDropColumns
-		}
-		return s.phase
-	}
-	slices.SortStableFunc(steps, func(a, b step) int {
-		return cmp.Or(cmp.Compare(position(a), position(b)), cmp.Compare(a.phase, b.phase))
-	})
+	inOrder(steps, whole)
 
 	made := &planned{schema: schema, tables: map[string][]Statement{}, views: map[string]bool{}}
 	for _, s := range steps {
@@ -152,6 +145,20 @@ func PlanSchema(ctx context.Context, db DB, schema string, changes []*dbselectv1
 	return out, nil
 }
 
+// inOrder sorts steps into the order they run in. A Whole engine's table changes run after the views that name the
+// table change, each table's in one call.
+func inOrder(steps []step, whole bool) {
+	position := func(s step) int {
+		if whole && s.alter != nil && !s.alter.HasSetViewQuery() && !s.alter.HasRenameTable() {
+			return phaseDropColumns
+		}
+		return s.phase
+	}
+	slices.SortStableFunc(steps, func(a, b step) int {
+		return cmp.Or(cmp.Compare(position(a), position(b)), cmp.Compare(a.phase, b.phase))
+	})
+}
+
 // AppliedChanges are the changes of a plan of PlanSchema's that are wholly applied once its first applied
 // statements are, each by its place. One the engine makes with no statement is applied.
 func AppliedChanges(changes []*dbselectv1.SchemaChange, stmts []Statement, applied int) []uint32 {
@@ -190,19 +197,21 @@ func places(changes []*dbselectv1.SchemaChange) int {
 // declares a table's keys as it makes it, a new table's keys and checks are of its spec's step.
 func stepsOf(changes []*dbselectv1.SchemaChange, whole, declares bool) ([]step, error) {
 	var steps []step
+	var index int
 	place := -1
 	alter := func(table string, c *dbselectv1.TableChange) {
 		place++
 		if whole && c.HasReplaceTrigger() {
 			r := c.GetReplaceTrigger()
 			steps = append(steps,
-				step{phase: phaseDropTriggers, place: place, table: table, alter: dbselectv1.TableChange_builder{DropTrigger: new(r.GetName())}.Build()},
-				step{phase: phaseTriggers, place: place, table: table, alter: dbselectv1.TableChange_builder{AddTrigger: new(r.GetDefinition())}.Build()})
+				step{phase: phaseDropTriggers, index: index, place: place, table: table, alter: dbselectv1.TableChange_builder{DropTrigger: new(r.GetName())}.Build()},
+				step{phase: phaseTriggers, index: index, place: place, table: table, alter: dbselectv1.TableChange_builder{AddTrigger: new(r.GetDefinition())}.Build()})
 			return
 		}
-		steps = append(steps, step{phase: tablePhase(c), place: place, table: table, alter: c})
+		steps = append(steps, step{phase: tablePhase(c), index: index, place: place, table: table, alter: c})
 	}
-	for _, c := range changes {
+	for i, c := range changes {
+		index = i
 		switch c.WhichChange() {
 		case dbselectv1.SchemaChange_CreateTable_case:
 			create := c.GetCreateTable()
@@ -211,7 +220,7 @@ func stepsOf(changes []*dbselectv1.SchemaChange, whole, declares bool) ([]step, 
 			}
 			place++
 			made := len(steps)
-			steps = append(steps, step{phase: phaseCreateTables, place: place, change: c})
+			steps = append(steps, step{phase: phaseCreateTables, index: index, place: place, change: c})
 			for _, then := range create.GetThen() {
 				if declares && then.HasAddConstraint() {
 					place++
@@ -232,7 +241,7 @@ func stepsOf(changes []*dbselectv1.SchemaChange, whole, declares bool) ([]step, 
 			return nil, errors.New("a change is empty")
 		default:
 			place++
-			steps = append(steps, step{phase: schemaPhase(c), place: place, change: c})
+			steps = append(steps, step{phase: schemaPhase(c), index: index, place: place, change: c})
 		}
 	}
 	return steps, nil
@@ -288,7 +297,7 @@ func renamed(ctx context.Context, db DB, comparer SchemaComparer, schema string,
 			return nil, err
 		}
 		for _, c := range replaced {
-			out = append(out, step{phase: tablePhase(c), place: s.place, table: s.table, alter: c})
+			out = append(out, step{phase: tablePhase(c), index: s.index, place: s.place, table: s.table, alter: c})
 		}
 	}
 	return out, nil

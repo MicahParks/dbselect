@@ -1,0 +1,87 @@
+/* The statements of a structure change, each with what it blocks and the gentler way there is. */
+.impact-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-m);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.impact-list > li {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-2xs);
+  min-width: 0;
+}
+
+.impact-list :is(p, .ddl),
+.impact-foot {
+  margin: 0;
+}
+
+.impact-list .ddl {
+  flex: none;
+  max-height: 9rem;
+}
+
+.impact-line {
+  display: flex;
+  gap: var(--wa-space-xs);
+}
+
+.impact-line > svg {
+  flex: none;
+  margin-block-start: 0.2em;
+}
+
+.impact-line[data-level="alarm"] > svg {
+  color: var(--wa-color-danger-on-quiet);
+}
+
+.impact-line[data-level="quiet"] {
+  color: var(--wa-color-text-quiet);
+}
+
+.impact-size {
+  font-family: var(--wa-font-family-code);
+  font-size: var(--wa-font-size-xs);
+}
+
+.impact-gentler {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-2xs);
+  padding-inline-start: var(--wa-space-s);
+  border-inline-start: var(--db-rule);
+}
+
+.impact-gentler .eyebrow {
+  margin-inline-end: var(--wa-space-2xs);
+}
+
+.impact-open {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wa-space-2xs) var(--wa-space-s);
+}
+
+.impact-foot {
+  font-size: var(--wa-font-size-xs);
+}
+
+.impact-see {
+  align-self: start;
+}
+
+/* In a narrow pane the chips take a row of their own under the count, and the size a line. */
+@container content (width < 40rem) {
+  .impact-size {
+    display: block;
+  }
+
+  .impact-open wa-button {
+    flex-basis: 100%;
+  }
+}

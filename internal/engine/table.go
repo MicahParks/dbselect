@@ -88,6 +88,7 @@ var Features = []Feature{
 	{ID: "er_diagram", Group: "Structure", Label: "An ER diagram of a schema", Capability: dbselectv1.Capability_CAPABILITY_ER_DIAGRAM},
 	{ID: "schema_document", Group: "Structure", Label: "Document schemas as an HTML page or Markdown", Capability: dbselectv1.Capability_CAPABILITY_SCHEMA_DOCUMENT},
 	{ID: "schema_compare", Group: "Structure", Label: "Compare two schemas and apply the difference", Capability: dbselectv1.Capability_CAPABILITY_SCHEMA_COMPARE},
+	{ID: "change_impact", Group: "Structure", Label: "Say what a structure change locks and rewrites before it is applied", Capability: dbselectv1.Capability_CAPABILITY_CHANGE_IMPACT},
 	{ID: "activity", Group: "Server", Label: "Server activity", Capability: dbselectv1.Capability_CAPABILITY_ACTIVITY},
 	{ID: "lock_waits", Group: "Server", Label: "Which session blocks which", Capability: dbselectv1.Capability_CAPABILITY_LOCK_WAITS},
 	{ID: "index_report", Group: "Server", Label: "A report of unused and duplicate indexes, foreign keys without one, and the slowest queries", Capability: dbselectv1.Capability_CAPABILITY_INDEX_REPORT},
