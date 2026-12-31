@@ -158,7 +158,7 @@ type chartOut struct {
 
 func (s *Server) createChart(ctx context.Context, _ *mcp.CallToolRequest, in createChartIn) (*mcp.CallToolResult, chartOut, error) {
 	var out chartOut
-	err := s.call(ctx, "create_chart", in.Connection, func(ctx context.Context, db engine.DB, _ config.Connection) error {
+	err := s.call(ctx, "create_chart", in.Connection, func(ctx context.Context, db engine.DB, entry config.Connection) error {
 		var on chart.Dashboard
 		if in.DashboardID != "" {
 			var err error
@@ -170,7 +170,7 @@ func (s *Server) createChart(ctx context.Context, _ *mcp.CallToolRequest, in cre
 			}
 		}
 		c := in.chart()
-		drawn, err := s.drawable(ctx, db, c)
+		drawn, err := s.drawable(ctx, db, entry, c)
 		if err != nil {
 			return err
 		}
@@ -194,7 +194,7 @@ func (s *Server) createChart(ctx context.Context, _ *mcp.CallToolRequest, in cre
 
 func (s *Server) updateChart(ctx context.Context, _ *mcp.CallToolRequest, in updateChartIn) (*mcp.CallToolResult, chartOut, error) {
 	var out chartOut
-	err := s.call(ctx, "update_chart", in.Connection, func(ctx context.Context, db engine.DB, _ config.Connection) error {
+	err := s.call(ctx, "update_chart", in.Connection, func(ctx context.Context, db engine.DB, entry config.Connection) error {
 		old, ok := s.charts.Get(in.ID)
 		if !ok || !s.offered(old.Connection) {
 			return fmt.Errorf("no chart has the id %q: list_charts names the ones there are", in.ID)
@@ -204,7 +204,7 @@ func (s *Server) updateChart(ctx context.Context, _ *mcp.CallToolRequest, in upd
 		}
 		c := in.chart()
 		c.ID = in.ID
-		drawn, err := s.drawable(ctx, db, c)
+		drawn, err := s.drawable(ctx, db, entry, c)
 		if err != nil {
 			return err
 		}
@@ -241,7 +241,10 @@ func (s *Server) listCharts(_ context.Context, _ *mcp.CallToolRequest, in listCh
 
 // drawable runs the chart's statement, as a read-only query where the engine has one, and checks that the result
 // holds what the chart names, so a model learns of a mistake now and not from its owner. It returns the first rows.
-func (s *Server) drawable(ctx context.Context, db engine.DB, c config.Chart) (*result, error) {
+func (s *Server) drawable(ctx context.Context, db engine.DB, entry config.Connection, c config.Chart) (*result, error) {
+	if entry.MCP == config.MCPApproveWrites && !s.refusesWrites(db) {
+		return nil, fmt.Errorf("%q asks dbSelect's owner before each statement, since its database cannot refuse every write in one that reads, and a chart's runs again each time it is drawn: no chart can be made there. execute reads the rows, once they approve it", entry.Name)
+	}
 	if err := c.Validate(s.store.Config().Connections); err != nil {
 		return nil, err
 	}

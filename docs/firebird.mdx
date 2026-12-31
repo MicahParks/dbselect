@@ -148,6 +148,8 @@ Three things still change the database inside one, since each writes outside tha
 - `ALTER SEQUENCE … RESTART`
 - `RDB$PROFILER`, which writes its tables
 
+Because of them, every statement waits for you with **Approve each write**, a read too.
+
 A login with the system privilege `MONITOR_ANY_ATTACHMENT` can end other attachments, so the bar at the top of the workspace marks it **AI read-only: privileged login** ([What read-only means](/docs/ai-clients#what-read-only-means)).
 
 When that matters, give AI clients a user that can't write. **Read-only login for AI clients…**, in the connection menu, writes the script that makes one.

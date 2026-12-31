@@ -27,6 +27,7 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router";
 
 import { forgetConnection, syncingIn } from "~/compare/data-store";
+import { AiWritesBadge } from "~/components/ai-writes";
 import { AppMenu, PaletteButton } from "~/components/app-menu";
 import { Mark } from "~/components/brand";
 import { ConfirmDialog } from "~/components/confirm-dialog";
@@ -120,7 +121,9 @@ export function TopBar({
   const saved = useSavedConnections();
   const entry = saved.data?.connections.find((c) => c.name === connection.savedName);
   // An AI login of its own is not the window's, so the window's privilege says nothing of it.
-  const aiReadOnly = entry?.mcpAccess === McpAccess.READ_ONLY && !entry.mcpLogin;
+  const aiReadOnly =
+    (entry?.mcpAccess === McpAccess.READ_ONLY || entry?.mcpAccess === McpAccess.APPROVE_WRITES) &&
+    !entry.mcpLogin;
   const [aiLogin, setAILogin] = useState(false);
   const aiLoginOffered = can(connection, Capability.READ_ONLY_LOGIN) && connection.savedName !== "";
   const connections = session.data?.connections ?? [connection];
@@ -530,6 +533,7 @@ export function TopBar({
         )}
       </div>
       <div className="topbar-end">
+        <AiWritesBadge />
         <UpdateBadge />
         <LicenseBadge />
         <PaletteButton />

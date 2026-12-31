@@ -31,6 +31,7 @@ type Services struct {
 	SavedQuery dbselectv1connect.SavedQueryServiceHandler
 	Reporting  dbselectv1connect.ReportingServiceHandler
 	Update     dbselectv1connect.UpdateServiceHandler
+	Approval   dbselectv1connect.ApprovalServiceHandler
 }
 
 // App is the SPA and the RPCs: what the desktop shell's window reaches through its pipe, and a dev build's browser
@@ -47,6 +48,7 @@ func App(sessions *session.Manager, services Services, dist fs.FS, interceptors 
 	dbselectv1connect.RegisterSavedQueryServiceHandler(rpc, services.SavedQuery)
 	dbselectv1connect.RegisterReportingServiceHandler(rpc, services.Reporting)
 	dbselectv1connect.RegisterUpdateServiceHandler(rpc, services.Update)
+	dbselectv1connect.RegisterApprovalServiceHandler(rpc, services.Approval)
 
 	api := http.NewServeMux()
 	connecthttp.Mount(api, rpc)
@@ -60,6 +62,7 @@ func App(sessions *session.Manager, services Services, dist fs.FS, interceptors 
 		dbselectv1connect.SavedQueryServiceName,
 		dbselectv1connect.ReportingServiceName,
 		dbselectv1connect.UpdateServiceName,
+		dbselectv1connect.ApprovalServiceName,
 	} {
 		mux.Handle("/"+service+"/", noStore(api))
 	}
@@ -96,8 +99,10 @@ func noStore(next http.Handler) http.Handler {
 	})
 }
 
-// polled are the procedures a screen polls, which do not count as use of its session.
+// polled are the procedures a screen polls, or watches for as long as it is open, which do not count as use of its
+// session.
 var polled = []string{
+	dbselectv1connect.ApprovalServiceWatchApprovalsProcedure,
 	dbselectv1connect.ChartServiceListChartsProcedure,
 	dbselectv1connect.DashboardServiceListDashboardsProcedure,
 	dbselectv1connect.ReportingServiceGetReportingProcedure,

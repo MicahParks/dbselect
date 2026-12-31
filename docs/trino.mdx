@@ -148,9 +148,11 @@ Trino holds no connection, so each item is a query, named by its id. **Cancel** 
 
 ## AI clients
 
-AI access to a Trino connection can be **Off**, **Read-only**, or **Read and write**.
+AI access to a Trino connection can be **Off**, **Read-only**, **Approve each write**, or **Read and write**.
 
 **Read-only** runs the statement in a read-only transaction, so Trino refuses a write and a change of structure. A chart's statement runs the same way. As for **Read-only** connections, `DROP CATALOG` still runs on a server whose catalogs are managed in SQL.
+
+With **Approve each write**, every statement waits for you, a read too, because of `DROP CATALOG`.
 
 For certainty, give AI clients an [AI login](/docs/ai-clients#a-login-of-its-own) that can't write. Trino has no **Read-only login for AI clients…**, since logins come from the server's authenticator and reads from its access control. Make the login there, and give it as the AI login.
 

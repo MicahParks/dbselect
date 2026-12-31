@@ -141,9 +141,9 @@ func (c *Connection) validate() error {
 		return fmt.Errorf("engine %q is not one of %v", c.Engine, names)
 	}
 	switch {
-	case c.MCP != "" && c.MCP != MCPReadOnly && c.MCP != MCPReadWrite:
-		return fmt.Errorf("mcp %q is not one of [%s %s]", c.MCP, MCPReadOnly, MCPReadWrite)
-	case c.MCP == MCPReadWrite && c.ReadOnly:
+	case c.MCP != "" && c.MCP != MCPReadOnly && c.MCP != MCPApproveWrites && c.MCP != MCPReadWrite:
+		return fmt.Errorf("mcp %q is not one of [%s %s %s]", c.MCP, MCPReadOnly, MCPApproveWrites, MCPReadWrite)
+	case (c.MCP == MCPApproveWrites || c.MCP == MCPReadWrite) && c.ReadOnly:
 		return fmt.Errorf("mcp %q cannot be combined with readOnly: an AI client would write where no session may", c.MCP)
 	}
 	if c.Color != "" && !ValidColor(c.Color) {

@@ -156,6 +156,7 @@ func TestMcpAccessOfASavedConnection(t *testing.T) {
 	}{
 		{access: dbselectv1.McpAccess_MCP_ACCESS_READ_ONLY, wantFile: `"mcp": "readOnly"`},
 		{access: dbselectv1.McpAccess_MCP_ACCESS_READ_WRITE, wantFile: `"mcp": "readWrite"`},
+		{access: dbselectv1.McpAccess_MCP_ACCESS_APPROVE_WRITES, wantFile: `"mcp": "approveWrites"`},
 		{access: dbselectv1.McpAccess_MCP_ACCESS_READ_ONLY, readOnly: true, wantFile: `"mcp": "readOnly"`},
 		{access: dbselectv1.McpAccess_MCP_ACCESS_UNSPECIFIED},
 	}
@@ -169,10 +170,12 @@ func TestMcpAccessOfASavedConnection(t *testing.T) {
 		}
 	}
 
-	_, err := save("notes", dbselectv1.McpAccess_MCP_ACCESS_READ_WRITE, true)
-	wantCode(t, err, connect.CodeInvalidArgument)
-	if !strings.Contains(err.Error(), "readOnly") {
-		t.Errorf("err = %v", err)
+	for _, access := range []dbselectv1.McpAccess{dbselectv1.McpAccess_MCP_ACCESS_READ_WRITE, dbselectv1.McpAccess_MCP_ACCESS_APPROVE_WRITES} {
+		_, err := save("notes", access, true)
+		wantCode(t, err, connect.CodeInvalidArgument)
+		if !strings.Contains(err.Error(), "readOnly") {
+			t.Errorf("%v: err = %v", access, err)
+		}
 	}
 }
 

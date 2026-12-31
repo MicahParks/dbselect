@@ -18,6 +18,13 @@ interface DesktopBridge {
   pickSaveFile(kind: SaveKind, defaultName: string, extension: string): Promise<string | null>;
   /** pickFolder shows the OS folder dialog and resolves to the folder's path, or to null when dismissed. */
   pickFolder(): Promise<string | null>;
+  /**
+   * aiWritesWait says how many writes of AI clients wait to be approved, and which is the newest and for which
+   * connection, for the shell to tell of while its window is behind others.
+   */
+  aiWritesWait(count: number, id: string, connection: string): void;
+  /** onReviewAiWrites runs review with a request's id when the customer clicks what the shell told of it. */
+  onReviewAiWrites(review: (id: string) => void): () => void;
 }
 
 declare global {

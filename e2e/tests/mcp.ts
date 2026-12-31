@@ -90,3 +90,30 @@ export async function startBridge(entry: Entry) {
       }),
   };
 }
+
+/**
+ * answerApprovals answers the window's watch of what AI clients ask to write with these requests, on a connection of
+ * the first saved, set to have its writes approved: what a spec needs of a server every other spec shares.
+ */
+export async function answerApprovals(page: Page, approvals: object[]) {
+  await page.route(/\/dbselect\.v1\.ConfigService\/ListSavedConnections\b/, async (route) => {
+    const response = await route.fetch();
+    const body = await response.json();
+    body.connections[0].mcpAccess = "MCP_ACCESS_APPROVE_WRITES";
+    await route.fulfill({ response, json: body });
+  });
+  const frame = (flags: number, message: object) => {
+    const data = Buffer.from(JSON.stringify(message));
+    const head = Buffer.alloc(5);
+    head.writeUInt8(flags);
+    head.writeUInt32BE(data.length, 1);
+    return Buffer.concat([head, data]);
+  };
+  const END = 2;
+  await page.route(/\/dbselect\.v1\.ApprovalService\/WatchApprovals\b/, (route) =>
+    route.fulfill({
+      contentType: "application/connect+json",
+      body: Buffer.concat([frame(0, { approvals }), frame(END, {})]),
+    }),
+  );
+}

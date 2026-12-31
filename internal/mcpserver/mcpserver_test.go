@@ -18,6 +18,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
+	"github.com/MicahParks/dbselect/internal/approval"
 	"github.com/MicahParks/dbselect/internal/chart"
 	"github.com/MicahParks/dbselect/internal/config"
 	"github.com/MicahParks/dbselect/internal/engine"
@@ -81,6 +82,8 @@ type testServer struct {
 	store *config.Store
 	// secrets stands in for the machine's keyring: a file of the test's own.
 	secrets secret.Store
+	// logged is what the server logged.
+	logged *lockedBuffer
 }
 
 func start(t *testing.T, cfg config.Config) *testServer {
@@ -92,11 +95,35 @@ func startWith(t *testing.T, cfg config.Config, drivers engine.Drivers) *testSer
 	t.Helper()
 	store := config.New(filepath.Join(t.TempDir(), "config.json"), cfg)
 	secrets := secret.File(filepath.Join(t.TempDir(), "keyring.json"))
-	s := New(store, secrets, drivers, chart.New(store), nil, slog.New(slog.DiscardHandler))
+	return startAsking(t, store, secrets, drivers, approval.New())
+}
+
+func startAsking(t *testing.T, store *config.Store, secrets secret.Store, drivers engine.Drivers, approvals *approval.Broker) *testServer {
+	t.Helper()
+	logged := &lockedBuffer{}
+	s := New(store, secrets, drivers, chart.New(store), approvals, nil, slog.New(slog.NewTextHandler(logged, &slog.HandlerOptions{Level: slog.LevelDebug})))
 	t.Cleanup(s.conns.closeAll)
 	ts := httptest.NewServer(s.Handler())
 	t.Cleanup(ts.Close)
-	return &testServer{Server: s, url: ts.URL, store: store, secrets: secrets}
+	return &testServer{Server: s, url: ts.URL, store: store, secrets: secrets, logged: logged}
+}
+
+// lockedBuffer is a buffer calls log to at once.
+type lockedBuffer struct {
+	mu   sync.Mutex
+	text strings.Builder
+}
+
+func (b *lockedBuffer) Write(p []byte) (int, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.text.Write(p)
+}
+
+func (b *lockedBuffer) String() string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.text.String()
 }
 
 // client is an AI client's session with the server.
@@ -675,7 +702,7 @@ func TestDial(t *testing.T) {
 	get := func(ctx context.Context, s *testServer) chan got {
 		out := make(chan got, 1)
 		go func() {
-			db, _, err := s.conns.get(ctx, "notes")
+			db, _, err := s.conns.get(ctx, "notes", toRead)
 			out <- got{db, err}
 		}()
 		return out
@@ -882,7 +909,7 @@ func TestAccessFollowsTheConfig(t *testing.T) {
 	if text, failed := call(t, session, "query", map[string]any{"connection": "ledger", "sql": "SELECT 1"}, nil); failed {
 		t.Errorf("a read after read-only: %s", text)
 	}
-	if !s.conns.open["ledger"].db.Info().ReadOnly {
+	if !s.conns.open[key{name: "ledger"}].db.Info().ReadOnly {
 		t.Error("the database was not opened again read-only")
 	}
 

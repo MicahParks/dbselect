@@ -116,9 +116,10 @@ func storeOf(command []string, store string) dbselectv1.PasswordStore {
 
 // mcpAccess is each value of a connection's mcp key as the API carries it.
 var mcpAccess = map[string]dbselectv1.McpAccess{
-	"":                  dbselectv1.McpAccess_MCP_ACCESS_UNSPECIFIED,
-	config.MCPReadOnly:  dbselectv1.McpAccess_MCP_ACCESS_READ_ONLY,
-	config.MCPReadWrite: dbselectv1.McpAccess_MCP_ACCESS_READ_WRITE,
+	"":                      dbselectv1.McpAccess_MCP_ACCESS_UNSPECIFIED,
+	config.MCPReadOnly:      dbselectv1.McpAccess_MCP_ACCESS_READ_ONLY,
+	config.MCPApproveWrites: dbselectv1.McpAccess_MCP_ACCESS_APPROVE_WRITES,
+	config.MCPReadWrite:     dbselectv1.McpAccess_MCP_ACCESS_READ_WRITE,
 }
 
 // passwordStores is each value of a connection's passwordStore key as the API carries it. An entry with a

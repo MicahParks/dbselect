@@ -86,10 +86,18 @@ func (m *MCP) Status() (string, error) {
 	return m.url, m.err
 }
 
-// Close stops the listener and every call on it.
+// closeGrace is how long a quitting app lets an answer already given reach its client.
+const closeGrace = time.Second
+
+// Close stops the listener, and every call on it that has not answered within closeGrace.
 func (m *MCP) Close() {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	if m.srv != nil {
+		ctx, cancel := context.WithTimeout(context.Background(), closeGrace)
+		defer cancel()
+		_ = m.srv.Shutdown(ctx)
+	}
 	m.stop()
 	m.addr, m.url = "", ""
 }

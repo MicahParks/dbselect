@@ -20,6 +20,7 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
+	"github.com/MicahParks/dbselect/internal/approval"
 	"github.com/MicahParks/dbselect/internal/chart"
 	"github.com/MicahParks/dbselect/internal/config"
 	"github.com/MicahParks/dbselect/internal/engine/drivers"
@@ -221,7 +222,10 @@ func run(l *slog.Logger, tail *report.Tailer, configPath, site string, secrets s
 	tunnels := sshtunnel.NewTunnels(l)
 	drivers := drivers.All(tunnels)
 	charts := chart.New(store)
-	mcp := mcpserver.New(store, secrets, drivers, charts, reporter{reports, usage}, l)
+	approvals := approval.New()
+	// A quit refuses what waits for a person, before the calls that wait are cut off.
+	context.AfterFunc(ctx, approvals.Close)
+	mcp := mcpserver.New(store, secrets, drivers, charts, approvals, reporter{reports, usage}, l)
 	mcpDone := make(chan struct{})
 	go func() {
 		defer close(mcpDone)
@@ -241,10 +245,12 @@ func run(l *slog.Logger, tail *report.Tailer, configPath, site string, secrets s
 		SavedQuery: service.NewSavedQuery(store, l),
 		Reporting:  service.NewReporting(store, reports, usage, sender, updates, licenses.Key, l),
 		Update:     service.NewUpdate(updates),
+		Approval:   service.NewApproval(approvals),
 	}, webui.FS(), reports.Recover, usage.Intercept)
 	err = serve(ctx, app, func() time.Duration { return store.Config().ShutdownTimeout.Std() })
 	stop()
 	l.InfoContext(ctx, "shutting down")
+	approvals.Close()
 	listener.Close()
 	<-janitorDone
 	<-mcpDone

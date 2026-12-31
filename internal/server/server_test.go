@@ -2,6 +2,7 @@ package server
 
 import (
 	"cmp"
+	"context"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -172,6 +173,20 @@ func TestPollingDoesNotHoldASession(t *testing.T) {
 		},
 		"ListDashboards": func(t *testing.T, b *browser) error {
 			_, err := b.dashboards.ListDashboards(t.Context(), &dbselectv1.ListDashboardsRequest{})
+			return err
+		},
+		"WatchApprovals": func(t *testing.T, b *browser) error {
+			ctx, cancel := context.WithCancel(t.Context())
+			stream, err := b.approvals.WatchApprovals(ctx, &dbselectv1.WatchApprovalsRequest{})
+			if err != nil {
+				cancel()
+				return err
+			}
+			t.Cleanup(func() {
+				cancel()
+				_ = stream.Close()
+			})
+			_, err = stream.Receive()
 			return err
 		},
 	}

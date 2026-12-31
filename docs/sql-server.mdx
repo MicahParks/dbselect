@@ -150,7 +150,7 @@ SQL Server can't hold a statement read-only, so AI clients get **Read-only** onl
 
 **Read-only login for AI clients…**, in the connection menu, writes the script that makes one: a login whose user is a member of `db_datareader`. Then `query` runs one statement at a time as that login.
 
-Without an AI login, AI access is **Off** or **Read and write**. `query` refuses to run, and a chart's statement runs as the SQL editor runs it.
+Without an AI login, AI access is **Off**, **Approve each write**, where every statement waits for you, or **Read and write**. `query` refuses to run. On **Read and write**, a chart's statement runs as the SQL editor runs it.
 
 ## Capabilities
 

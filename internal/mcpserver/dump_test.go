@@ -7,6 +7,9 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
+	"github.com/MicahParks/dbselect/internal/config"
 )
 
 // fakeSQLite is a program that answers as the sqlite3 shell: its version, and on its standard output a dump.
@@ -122,4 +125,67 @@ func TestDumpDatabase(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(filepath.Dir(folder), "escaped.sql")); err == nil {
 		t.Error("A dump escaped its folder.")
 	}
+}
+
+// A dump reads what an AI client may read, and writes a file: a person approves it as they do a write.
+func TestApproveADump(t *testing.T) {
+	folder := t.TempDir()
+	cfg := asking(t)
+	cfg.MCPDumpFolder = folder
+	cfg.ToolPaths = map[string]string{"sqlite3": fakeSQLite(t)}
+	s := start(t, cfg)
+	p, session := s.person(t), s.client(t)
+	args := map[string]any{"connection": "guarded", "file_name": "people", "tables": []map[string]any{{"schema": "main", "name": "people"}, {"schema": "main", "name": "two\nlines"}}}
+	file := filepath.Join(folder, "people.sql")
+
+	refused := begin(t, session, "dump_database", args)
+	asked := p.waits(t)
+	want := "Dump part of the database to a new file.\nFile on this machine: " + file + "\nContent: structure and data\nFormat: sql\nTable: main.people\nTable: \"main.two\\nlines\""
+	if asked.Kind != dbselectv1.ApprovalKind_APPROVAL_KIND_DUMP || asked.Text != want {
+		t.Errorf("the window shows %v %q, want %q", asked.Kind, asked.Text, want)
+	}
+	if err := p.approvals.Refuse(asked.ID, ""); err != nil {
+		t.Fatal(err)
+	}
+	if a := <-refused; !a.failed || !strings.Contains(a.text, "refused this request") {
+		t.Errorf("failed = %v: %s", a.failed, a.text)
+	}
+	if entries, _ := os.ReadDir(folder); len(entries) != 0 {
+		t.Errorf("a refused dump left %v", entries)
+	}
+
+	// Moving the folder after the request was shown would write a file nobody was shown.
+	moved := begin(t, session, "dump_database", args)
+	asked = p.waits(t)
+	_, err := s.store.Update(func(c *config.Config) error {
+		c.MCPDumpFolder = t.TempDir()
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := p.approvals.Approve(asked.ID, asked.Text); err == nil {
+		t.Error("an approval was taken for another folder")
+	}
+	if a := <-moved; !a.failed || !strings.Contains(a.text, "Nothing ran") {
+		t.Errorf("failed = %v: %s", a.failed, a.text)
+	}
+
+	_, err = s.store.Update(func(c *config.Config) error {
+		c.MCPDumpFolder = folder
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	approved := begin(t, session, "dump_database", args)
+	asked = p.waits(t)
+	p.approve(t, asked)
+	if a := <-approved; a.failed {
+		t.Fatal(a.text)
+	}
+	if _, err := os.Stat(file); err != nil {
+		t.Error(err)
+	}
+	p.became(t, asked.ID, dbselectv1.ApprovalState_APPROVAL_STATE_DONE)
 }

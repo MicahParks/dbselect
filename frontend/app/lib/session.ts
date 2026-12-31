@@ -59,6 +59,10 @@ const enginesQuery = queryOptions({
   staleTime: Infinity,
 });
 
+export function useEngines() {
+  return useQuery(enginesQuery);
+}
+
 export function fetchEngines() {
   return queryClient.ensureQueryData(enginesQuery);
 }

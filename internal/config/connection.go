@@ -11,8 +11,10 @@ import (
 
 // The values of a connection's mcp key. Without the key an AI client is not offered the connection.
 const (
-	MCPReadOnly  = "readOnly"
-	MCPReadWrite = "readWrite"
+	MCPReadOnly = "readOnly"
+	// MCPApproveWrites reads as MCPReadOnly does, and puts each write to the person at the app's window.
+	MCPApproveWrites = "approveWrites"
+	MCPReadWrite     = "readWrite"
 )
 
 // The tools an import reads connections from, as a connection's importedFrom names them.
@@ -65,7 +67,7 @@ type Connection struct {
 	ClientCertificate *ClientCertificate `json:"clientCertificate,omitempty"`
 	// AWS is DynamoDB's region and profile; Host and Port are then an endpoint in place of the region's own.
 	AWS *AWS `json:"aws,omitempty"`
-	// MCP is MCPReadOnly or MCPReadWrite.
+	// MCP is MCPReadOnly, MCPApproveWrites, or MCPReadWrite.
 	MCP string `json:"mcp,omitempty"`
 	// MCPLogin is the login an AI client's calls sign in as, in place of the entry's own.
 	MCPLogin *Login `json:"mcpLogin,omitempty"`

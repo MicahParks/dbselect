@@ -617,6 +617,12 @@ func (d Drivers) Supports(e dbselectv1.Engine, capability dbselectv1.Capability)
 	return ok && supported(declared(t, capability).Level)
 }
 
+// SupportsFully reports a capability an engine's driver declares with nothing left out.
+func (d Drivers) SupportsFully(e dbselectv1.Engine, capability dbselectv1.Capability) bool {
+	t, ok := d.TraitsOf(e)
+	return ok && declared(t, capability).Level == dbselectv1.Support_SUPPORT_FULL
+}
+
 // For finds the engine's driver. MariaDB is reached through MySQL's, CockroachDB through PostgreSQL's, Valkey
 // through Redis's, and OpenSearch through Elasticsearch's.
 func (d Drivers) For(e dbselectv1.Engine) (Driver, bool) {

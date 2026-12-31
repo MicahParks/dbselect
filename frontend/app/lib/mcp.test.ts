@@ -12,6 +12,7 @@ import {
   accessAllowed,
   addCommand,
   aiReadOnly,
+  asksToRead,
   allowedAccess,
   desktopConfig,
   newPassword,
@@ -20,12 +21,15 @@ import {
 describe("AI access", () => {
   const off = McpAccess.UNSPECIFIED;
   const ro = McpAccess.READ_ONLY;
+  const ask = McpAccess.APPROVE_WRITES;
   const rw = McpAccess.READ_WRITE;
 
   it.each([
     [off, false, false, true],
     [ro, false, true, true],
     [ro, false, false, false],
+    [ask, false, false, true],
+    [ask, true, true, false],
     [rw, false, false, true],
     [rw, true, true, false],
   ])("allows %s on read-only %s, enforced %s: %s", (level, readOnly, enforced, want) => {
@@ -33,6 +37,9 @@ describe("AI access", () => {
   });
 
   it.each([
+    [ask, true, true, ro],
+    [ask, true, false, off],
+    [ask, false, false, ask],
     [rw, true, true, ro],
     [rw, true, false, off],
     [ro, false, false, off],
@@ -61,6 +68,22 @@ describe("AI access", () => {
     expect(aiReadOnly(engines, Engine.MYSQL)).toBe(false);
     expect(aiReadOnly(engines, Engine.MARIADB)).toBe(false);
     expect(aiReadOnly(engines, Engine.SQLITE)).toBe(false);
+  });
+
+  it("asks for a read too where the engine's read-only leaves a write out", () => {
+    const engines = [
+      create(EngineTraitsSchema, {
+        engine: Engine.POSTGRESQL,
+        support: [{ capability: Capability.AI_READ_ONLY, support: Support.FULL }],
+      }),
+      create(EngineTraitsSchema, {
+        engine: Engine.TRINO,
+        support: [{ capability: Capability.AI_READ_ONLY, support: Support.PARTIAL }],
+      }),
+    ];
+    expect(asksToRead(engines, Engine.POSTGRESQL)).toBe(false);
+    expect(asksToRead(engines, Engine.TRINO)).toBe(true);
+    expect(asksToRead(engines, Engine.REDIS)).toBe(true);
   });
 });
 

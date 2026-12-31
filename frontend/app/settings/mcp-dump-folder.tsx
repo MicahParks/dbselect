@@ -62,7 +62,8 @@ function Folder({ settings }: { settings: Settings }) {
         hint={
           <>
             The one folder the dump tool writes in for an AI client, on a connection turned on for
-            read and write: each dump is a new file there, and none is ever replaced.{" "}
+            read and write, or for approving each write, where you approve each dump too. Each dump
+            is a new file there, and none is ever replaced.{" "}
             <strong>Until a folder is set, the dump tool is refused.</strong>
           </>
         }

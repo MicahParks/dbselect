@@ -132,7 +132,7 @@ A dump or a restore needs a saved connection. dbSelect refuses these, with the r
 
 ## AI clients
 
-An AI client dumps with the `dump_database` tool, on a connection [turned on](/docs/ai-clients#turn-a-connection-on) for read and write. It signs in as the connection's [AI login](/docs/ai-clients#a-login-of-its-own), if it has one.
+An AI client dumps with the `dump_database` tool, on a connection [turned on](/docs/ai-clients#turn-a-connection-on) for read and write. On a connection with [Approve each write](/docs/ai-clients#approve-each-write), you approve the dump first. It signs in as the connection's [AI login](/docs/ai-clients#a-login-of-its-own), if it has one.
 
 The client names only the file. dbSelect writes it in the **Dump folder** set in **Menu** > **Settings** > **AI clients** ([Settings](/docs/settings#ai-clients)), never over a file already there. Until a folder is set, the tool is refused.
 

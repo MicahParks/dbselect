@@ -2,6 +2,7 @@ import { ConnectError, createClient } from "@connectrpc/connect";
 import { createConnectTransport } from "@connectrpc/connect-web";
 import { QueryClient } from "@tanstack/react-query";
 
+import { ApprovalService } from "~/gen/dbselect/v1/approval_service_pb";
 import { ChartService } from "~/gen/dbselect/v1/chart_service_pb";
 import { ConfigService } from "~/gen/dbselect/v1/config_service_pb";
 import { DashboardService } from "~/gen/dbselect/v1/dashboard_service_pb";
@@ -34,6 +35,8 @@ export const savedQueryClient = createClient(SavedQueryService, transport);
 export const reportingClient = createClient(ReportingService, transport);
 
 export const updateClient = createClient(UpdateService, transport);
+
+export const approvalClient = createClient(ApprovalService, transport);
 
 export const queryClient = new QueryClient({
   defaultOptions: {

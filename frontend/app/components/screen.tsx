@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 
+import { AiWritesBadge } from "./ai-writes";
 import { AppMenu, PaletteButton } from "./app-menu";
 import { Copyright, Wordmark } from "./brand";
 import { CrashCallout } from "./crash-callout";
@@ -29,6 +30,7 @@ export function Screen({
         </Link>
         {bar}
         <div className="appbar-end">
+          <AiWritesBadge />
           <UpdateBadge />
           <LicenseBadge />
           <PaletteButton />

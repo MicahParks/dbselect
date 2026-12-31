@@ -55,7 +55,7 @@ func (s *Server) compareSchemas(ctx context.Context, _ *mcp.CallToolRequest, in 
 	err := s.call(ctx, "compare_schemas", in.SourceConnection, func(ctx context.Context, source engine.DB, _ config.Connection) error {
 		target := source
 		if in.TargetConnection != in.SourceConnection {
-			db, _, err := s.conns.get(ctx, in.TargetConnection)
+			db, _, err := s.conns.get(ctx, in.TargetConnection, toRead)
 			if err != nil {
 				return err
 			}

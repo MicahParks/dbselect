@@ -72,20 +72,24 @@ func TestParse(t *testing.T) {
 		"a first day that is not a day":      {json: `{"license":{"free":"free-trial","trialStart":"Nov 19"}}`, wantErr: "is not a day written as 2026-11-19"},
 		"licenseKey moved into license":      {json: `{"licenseKey":"DBSELECT-1.a.b"}`, wantErr: "unknown field"},
 		"a connection turned on for an AI client": {
-			json: `{"connections":[{"name":"a","engine":"sqlite","file":"/data/app.db","mcp":"readWrite"},{"name":"b","engine":"sqlite","file":"/data/app.db","readOnly":true,"mcp":"readOnly"}]}`,
+			json: `{"connections":[{"name":"a","engine":"sqlite","file":"/data/app.db","mcp":"readWrite"},{"name":"b","engine":"sqlite","file":"/data/app.db","readOnly":true,"mcp":"readOnly"},{"name":"c","engine":"sqlite","file":"/data/app.db","mcp":"approveWrites"}]}`,
 			check: func(t *testing.T, cfg Config) {
-				if cfg.Connections[0].MCP != MCPReadWrite || cfg.Connections[1].MCP != MCPReadOnly {
+				if cfg.Connections[0].MCP != MCPReadWrite || cfg.Connections[1].MCP != MCPReadOnly || cfg.Connections[2].MCP != MCPApproveWrites {
 					t.Fatalf("connections = %+v", cfg.Connections)
 				}
 			},
 		},
 		"an access level that is not one": {
 			json:    `{"connections":[{"name":"a","engine":"sqlite","file":"/data/app.db","mcp":"admin"}]}`,
-			wantErr: `mcp "admin" is not one of [readOnly readWrite]`,
+			wantErr: `mcp "admin" is not one of [readOnly approveWrites readWrite]`,
 		},
 		"an AI client may not write where no session may": {
 			json:    `{"connections":[{"name":"a","engine":"sqlite","file":"/data/app.db","readOnly":true,"mcp":"readWrite"}]}`,
 			wantErr: `mcp "readWrite" cannot be combined with readOnly`,
+		},
+		"nor ask to write there": {
+			json:    `{"connections":[{"name":"a","engine":"sqlite","file":"/data/app.db","readOnly":true,"mcp":"approveWrites"}]}`,
+			wantErr: `mcp "approveWrites" cannot be combined with readOnly`,
 		},
 		"a saved chart": {
 			json: `{"connections":[{"name":"a","engine":"sqlite","file":"/data/app.db"}],"charts":[{"id":"c1","title":"Scores","connection":"a","sql":"SELECT name, score FROM people","type":"bar","x":"name","y":["score"],"created":"2026-11-14T12:00:00Z"}]}`,

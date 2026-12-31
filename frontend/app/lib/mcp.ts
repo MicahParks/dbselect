@@ -3,15 +3,22 @@ import {
   type Engine,
   type EngineTraits,
   McpAccess,
+  Support,
 } from "~/gen/dbselect/v1/connection_pb";
 import { supports } from "./engine";
 
 /** accessLevels are what a saved connection's AI access may be, the least first. */
-export const accessLevels = [McpAccess.UNSPECIFIED, McpAccess.READ_ONLY, McpAccess.READ_WRITE];
+export const accessLevels = [
+  McpAccess.UNSPECIFIED,
+  McpAccess.READ_ONLY,
+  McpAccess.APPROVE_WRITES,
+  McpAccess.READ_WRITE,
+];
 
 export const accessText: Record<McpAccess, string> = {
   [McpAccess.UNSPECIFIED]: "Off",
   [McpAccess.READ_ONLY]: "Read-only",
+  [McpAccess.APPROVE_WRITES]: "Approve each write",
   [McpAccess.READ_WRITE]: "Read and write",
 };
 
@@ -24,7 +31,18 @@ export function aiReadOnly(engines: EngineTraits[], engine: Engine): boolean {
 }
 
 /**
- * accessAllowed reports a level a saved connection may be given: no writing on a read-only connection, and
+ * asksToRead reports an engine that lets some write through a statement run read-only, or runs none so: with Approve
+ * each write, a read waits for the customer there too.
+ */
+export function asksToRead(engines: EngineTraits[], engine: Engine): boolean {
+  const traits = engines.find((t) => t.engine === engine);
+  return !traits?.support.some(
+    (s) => s.capability === Capability.AI_READ_ONLY && s.support === Support.FULL,
+  );
+}
+
+/**
+ * accessAllowed reports a level a saved connection may be given: no writing on a read-only connection, asked or not, and
  * read-only only where it is guarded, by an engine whose database enforces it (aiReadOnly) or by an AI login of
  * its own. The server holds the same rules.
  */
@@ -32,6 +50,7 @@ export function accessAllowed(level: McpAccess, readOnly: boolean, guarded: bool
   switch (level) {
     case McpAccess.READ_ONLY:
       return guarded;
+    case McpAccess.APPROVE_WRITES:
     case McpAccess.READ_WRITE:
       return !readOnly;
     default:

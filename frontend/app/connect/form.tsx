@@ -19,7 +19,8 @@ import { McpAccess, PasswordStore, type EngineTraits } from "~/gen/dbselect/v1/c
 import { client, configClient } from "~/lib/api";
 import { engineMark, engineText } from "~/lib/engine";
 import { typed } from "~/lib/events";
-import { accessAllowed, accessText, accessLevels, aiReadOnly } from "~/lib/mcp";
+import { useMedia } from "~/lib/media";
+import { accessAllowed, accessText, accessLevels, aiReadOnly, asksToRead } from "~/lib/mcp";
 import { useOpened } from "~/lib/session";
 import {
   choiceOf,
@@ -79,6 +80,7 @@ export function ConnectionForm({
 }) {
   const navigate = useNavigate();
   const opened = useOpened();
+  const narrow = useMedia("(width < 34rem)");
   const [draft, setDraft] = useState(initial);
   const [editing, setEditing] = useState(initialEditing);
   const set = (patch: Partial<Draft>) =>
@@ -249,7 +251,7 @@ export function ConnectionForm({
           <h2 className="eyebrow">AI clients</h2>
           <wa-radio-group
             label="AI access"
-            orientation="horizontal"
+            orientation={narrow ? "vertical" : "horizontal"}
             value={String(draft.mcpAccess)}
             onInput={(e) =>
               set({ mcpAccess: Number((e.target as WaRadioGroup).value) as McpAccess })
@@ -267,9 +269,12 @@ export function ConnectionForm({
             ))}
             <span slot="hint">
               What an AI client, such as Claude Code or Cursor, may do with the saved connection
-              through dbSelect's MCP server. Off keeps it out of the client's sight.
+              through dbSelect's MCP server. Off keeps it out of the client's sight. Approve each
+              write shows you the exact SQL first, and runs it only when you say.
               {!enforced &&
                 ` ${engineText(draft.engine).name} cannot enforce read-only for an AI client, so read-only is offered only with an AI login of its own that cannot write, under More options.`}
+              {asksToRead(engines, draft.engine) &&
+                ` Approve each write asks you for a read too, since ${engineText(draft.engine).name} can't refuse every write in one.`}
             </span>
           </wa-radio-group>
         </section>

@@ -11,6 +11,7 @@ import (
 	"sync"
 	"syscall"
 
+	"github.com/modelcontextprotocol/go-sdk/jsonrpc"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/MicahParks/dbselect/internal/config"
@@ -67,7 +68,7 @@ func listedTools(ctx context.Context) ([]*mcp.Tool, error) {
 		return nil, err
 	}
 	defer func() { _ = served.Close() }()
-	session, err := bridgeClient().Connect(ctx, clientSide, nil)
+	session, err := bridgeClient(nil).Connect(ctx, clientSide, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -82,8 +83,8 @@ func listedTools(ctx context.Context) ([]*mcp.Tool, error) {
 	return tools, nil
 }
 
-func bridgeClient() *mcp.Client {
-	return mcp.NewClient(&mcp.Implementation{Name: "dbselect-bridge", Title: "dbSelect bridge", Version: version()}, nil)
+func bridgeClient(options *mcp.ClientOptions) *mcp.Client {
+	return mcp.NewClient(&mcp.Implementation{Name: "dbselect-bridge", Title: "dbSelect bridge", Version: version()}, options)
 }
 
 // Run serves the one client on in and out until it leaves or ctx ends.
@@ -102,8 +103,15 @@ func (b *Bridge) call(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallT
 		return b.unanswered(ctx, "", fmt.Sprintf("dbSelect's address could not be read: %v.", err)), nil
 	}
 	target := at.URL
-	sent := &tracker{base: http.DefaultTransport, token: at.Token}
-	session, err := bridgeClient().Connect(ctx, &mcp.StreamableClientTransport{
+	sent := &tracker{base: http.DefaultTransport, token: at.Token, client: introduced(req)}
+	token := req.Params.GetProgressToken()
+	var options *mcp.ClientOptions
+	if token != nil {
+		options = &mcp.ClientOptions{ProgressNotificationHandler: func(ctx context.Context, told *mcp.ProgressNotificationClientRequest) {
+			_ = req.Session.NotifyProgress(ctx, told.Params)
+		}}
+	}
+	session, err := bridgeClient(options).Connect(ctx, &mcp.StreamableClientTransport{
 		Endpoint:             target,
 		HTTPClient:           &http.Client{Transport: sent},
 		MaxRetries:           -1,
@@ -116,6 +124,9 @@ func (b *Bridge) call(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallT
 	params := &mcp.CallToolParams{Name: req.Params.Name}
 	if len(req.Params.Arguments) > 0 {
 		params.Arguments = req.Params.Arguments
+	}
+	if token != nil {
+		params.SetProgressToken(token)
 	}
 	result, err := session.CallTool(ctx, params)
 	if err != nil {
@@ -130,6 +141,7 @@ func (b *Bridge) failed(ctx context.Context, target string, sent *tracker, err e
 		return nil, ctx.Err()
 	}
 	status, transportErr := sent.outcome()
+	var said *jsonrpc.Error
 	origin := target
 	if u, parseErr := url.Parse(target); parseErr == nil {
 		origin = u.Scheme + "://" + u.Host
@@ -141,6 +153,8 @@ func (b *Bridge) failed(ctx context.Context, target string, sent *tracker, err e
 		return b.unanswered(ctx, origin, fmt.Sprintf("dbSelect at %s could not be reached: %v.", origin, transportErr)), nil
 	case status >= http.StatusBadRequest:
 		return b.unanswered(ctx, origin, fmt.Sprintf("dbSelect at %s refused the call: %v.", origin, err)), nil
+	case !errors.As(err, &said):
+		return b.unanswered(ctx, origin, fmt.Sprintf("dbSelect at %s closed before it answered. A write that still waited to be approved did not run.", origin)), nil
 	}
 	return nil, err
 }
@@ -158,6 +172,8 @@ func (b *Bridge) unanswered(ctx context.Context, origin, text string) *mcp.CallT
 type tracker struct {
 	base  http.RoundTripper
 	token string
+	// client is the name of the AI client the call is carried for, for the window to show.
+	client string
 
 	mu     sync.Mutex
 	status int
@@ -165,9 +181,12 @@ type tracker struct {
 }
 
 func (c *tracker) RoundTrip(req *http.Request) (*http.Response, error) {
+	req = req.Clone(req.Context())
 	if c.token != "" {
-		req = req.Clone(req.Context())
 		req.Header.Set("Authorization", "Bearer "+c.token)
+	}
+	if c.client != "" {
+		req.Header.Set(clientHeader, c.client)
 	}
 	resp, err := c.base.RoundTrip(req)
 	c.mu.Lock()

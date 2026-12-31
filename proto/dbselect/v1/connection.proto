@@ -124,7 +124,10 @@ enum McpAccess {
   MCP_ACCESS_UNSPECIFIED = 0;
   // One statement runs at a time, where the engine lets it write nothing.
   MCP_ACCESS_READ_ONLY = 1;
-  MCP_ACCESS_READ_WRITE = 2;
+  // A read runs as at MCP_ACCESS_READ_ONLY, and a write waits until the person at the app's window approves it. On
+  // an engine that cannot run a statement read-only, every statement waits.
+  MCP_ACCESS_APPROVE_WRITES = 2;
+  MCP_ACCESS_READ_WRITE = 3;
 }
 
 // PasswordStore is where a saved connection's password is kept.
@@ -241,7 +244,7 @@ message SavedConnection {
     // url may embed credentials: ListSavedConnections and PreviewImport leave it empty.
     string url = 3;
   }
-  // mcp_access cannot be read-write on a read_only entry.
+  // mcp_access cannot be approve-writes or read-write on a read_only entry.
   McpAccess mcp_access = 4;
   // password_store is where the password, or the url that embeds one, is kept. An entry without either is
   // saved to the config file unless it asks for PASSWORD_STORE_COMMAND.

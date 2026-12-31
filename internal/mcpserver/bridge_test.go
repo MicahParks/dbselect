@@ -16,6 +16,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/MicahParks/dbselect/internal/approval"
 	"github.com/MicahParks/dbselect/internal/config"
 	"github.com/MicahParks/dbselect/internal/secret"
 )
@@ -28,6 +29,17 @@ func at(url string) func() (Target, error) {
 // bridged is an AI client's session with a bridge it started, over pipes as over stdio.
 func bridged(t *testing.T, target func() (Target, error)) *mcp.ClientSession {
 	t.Helper()
+	session, err := mcp.NewClient(&mcp.Implementation{Name: "test", Version: "1"}, nil).Connect(t.Context(), bridgeTo(t, target), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = session.Close() })
+	return session
+}
+
+// bridgeTo starts a bridge and is its client's end of the pipes.
+func bridgeTo(t *testing.T, target func() (Target, error)) mcp.Transport {
+	t.Helper()
 	bridge, err := NewBridge(t.Context(), target, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
@@ -36,17 +48,12 @@ func bridged(t *testing.T, target func() (Target, error)) *mcp.ClientSession {
 	clientReads, bridgeWrites := io.Pipe()
 	done := make(chan error, 1)
 	go func() { done <- bridge.Run(t.Context(), bridgeReads, bridgeWrites) }()
-	session, err := mcp.NewClient(&mcp.Implementation{Name: "test", Version: "1"}, nil).Connect(t.Context(), &mcp.IOTransport{Reader: clientReads, Writer: clientWrites}, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
 	t.Cleanup(func() {
-		_ = session.Close()
 		if err := <-done; err != nil && !errors.Is(err, context.Canceled) {
 			t.Errorf("the bridge left its client with %v", err)
 		}
 	})
-	return session
+	return &mcp.IOTransport{Reader: clientReads, Writer: clientWrites}
 }
 
 func listed(t *testing.T, session *mcp.ClientSession) []string {
@@ -137,7 +144,7 @@ func TestBridgeBeforeTheApp(t *testing.T) {
 	}
 
 	store := config.New(filepath.Join(t.TempDir(), "config.json"), offered(t))
-	app := New(store, secret.File(filepath.Join(t.TempDir(), "keyring.json")), drivers, nil, nil, slog.New(slog.DiscardHandler))
+	app := New(store, secret.File(filepath.Join(t.TempDir(), "keyring.json")), drivers, nil, approval.New(), nil, slog.New(slog.DiscardHandler))
 	t.Cleanup(app.conns.closeAll)
 	listener, err = net.Listen("tcp", address)
 	if err != nil {

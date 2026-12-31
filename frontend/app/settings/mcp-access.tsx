@@ -15,6 +15,7 @@ import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import { useNavigate } from "react-router";
 
+import { openDecidedAiWrites } from "~/components/ai-writes";
 import { ErrorCallout } from "~/components/error-callout";
 import { EmptyState } from "~/components/feedback";
 import { notify } from "~/components/toast";
@@ -27,7 +28,8 @@ import { FILTER_FROM } from "~/connect/saved-card";
 import { configClient } from "~/lib/api";
 import { engineMark, engineName } from "~/lib/engine";
 import { typed } from "~/lib/events";
-import { accessAllowed, accessLevels, accessText, aiReadOnly } from "~/lib/mcp";
+import { useMedia } from "~/lib/media";
+import { accessAllowed, accessLevels, accessText, aiReadOnly, asksToRead } from "~/lib/mcp";
 import { McpDumpFolder } from "./mcp-dump-folder";
 import { Step } from "./step";
 
@@ -50,6 +52,7 @@ export function McpAccessList({
   onChanged: () => void;
 }) {
   const navigate = useNavigate();
+  const narrow = useMedia("(width < 34rem)");
   const [filter, setFilter] = useState("");
   // A radio group keeps the level picked in it. A save that failed draws each again, with the level that is saved.
   const [failures, setFailures] = useState(0);
@@ -96,8 +99,10 @@ export function McpAccessList({
     >
       <p className="step-lead">
         An AI client sees a saved connection only once it is turned on here. Read-only runs one
-        statement at a time and the database refuses a write; read and write lets the client change
-        data and structure. A change applies to its next call.
+        statement at a time and the database refuses a write. Approve each write lets the client
+        read the same way, and holds every write in dbSelect's window until you approve or refuse
+        it. Read and write lets the client change data and structure unasked. A change applies to
+        its next call.
       </p>
       {saved.length === 0 ? (
         <div className="settings-empty">
@@ -138,6 +143,8 @@ export function McpAccessList({
           <ul className="access-list" aria-label="AI access of each saved connection">
             {shown.map((c) => {
               const enforced = aiReadOnly(engines, c.engine);
+              const asking =
+                asksToRead(engines, c.engine) && c.mcpAccess === McpAccess.APPROVE_WRITES;
               const guarded = enforced || c.mcpLogin !== undefined;
               const failed = change.isError && change.variables.name === c.name;
               return (
@@ -165,10 +172,13 @@ export function McpAccessList({
                         </span>
                       )}
                     </span>
-                    {(!guarded || c.readOnly) && (
+                    {(!guarded || c.readOnly || asking) && (
                       <span className="access-row-why">
                         {!guarded &&
                           `${engineName(c.engine)} cannot enforce read-only for an AI client: Read-only is offered once the connection has an AI login of its own. `}
+                        {asking &&
+                          !c.readOnly &&
+                          "Approve each write asks you for a read too: the database can't refuse every write in one. "}
                         {c.readOnly &&
                           "The connection is read-only: an AI client cannot be given writing."}
                       </span>
@@ -178,7 +188,7 @@ export function McpAccessList({
                     key={`${c.name} ${failures}`}
                     className="access-levels label-hidden"
                     label={`AI access to ${c.name}`}
-                    orientation="horizontal"
+                    orientation={narrow ? "vertical" : "horizontal"}
                     size="s"
                     value={String(c.mcpAccess)}
                     disabled={change.isPending}
@@ -217,6 +227,13 @@ export function McpAccessList({
             <p className="text-quiet form-note">No saved connection matches “{filter.trim()}”.</p>
           )}
         </>
+      )}
+      {saved.some((c) => c.mcpAccess === McpAccess.APPROVE_WRITES) && (
+        <div className="form-actions">
+          <wa-button appearance="plain" onClick={openDecidedAiWrites}>
+            AI writes…
+          </wa-button>
+        </div>
       )}
       <McpDumpFolder />
       <wa-callout variant="neutral">

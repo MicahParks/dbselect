@@ -1,0 +1,118 @@
+edition = "2024";
+
+package dbselect.v1;
+
+import "dbselect/v1/connection.proto";
+import "google/protobuf/timestamp.proto";
+
+// ApprovalService shows the writes AI clients ask for on connections of MCP_ACCESS_APPROVE_WRITES, and takes the
+// decision of the person at the window. The app's window alone reaches it: the MCP server's port never serves it.
+service ApprovalService {
+  // WatchApprovals returns this run's requests, then again after each change, until the window leaves. A request waits
+  // for a window that is yet to open as for one that is. It does not count as use of a browser's session.
+  rpc WatchApprovals(WatchApprovalsRequest) returns (stream WatchApprovalsResponse);
+  // DecideApproval approves or refuses one request that waits (AIP-136). One already decided, expired, or withdrawn
+  // is failed_precondition.
+  rpc DecideApproval(DecideApprovalRequest) returns (DecideApprovalResponse);
+  // StopApproval stops an approved write that runs. What it had done and could not take back stays.
+  rpc StopApproval(StopApprovalRequest) returns (StopApprovalResponse);
+}
+
+enum ApprovalKind {
+  APPROVAL_KIND_UNSPECIFIED = 0;
+  // Statements the client sent through the tool that writes.
+  APPROVAL_KIND_STATEMENTS = 1;
+  // A dump of the database to a new file on this machine, or on the database's server.
+  APPROVAL_KIND_DUMP = 2;
+}
+
+enum ApprovalState {
+  APPROVAL_STATE_UNSPECIFIED = 0;
+  APPROVAL_STATE_WAITING = 1;
+  // Approved, and running now.
+  APPROVAL_STATE_RUNNING = 2;
+  // Approved, and it ran to its end.
+  APPROVAL_STATE_DONE = 3;
+  // Approved, and it did not run to its end: refused by the database, stopped, or not reached. What ran of it stays.
+  APPROVAL_STATE_FAILED = 4;
+  APPROVAL_STATE_REFUSED = 5;
+  // Nobody decided by expire_time.
+  APPROVAL_STATE_EXPIRED = 6;
+  // The client stopped waiting before it was decided.
+  APPROVAL_STATE_WITHDRAWN = 7;
+  // dbSelect quit before it was decided.
+  APPROVAL_STATE_CLOSED = 8;
+  // The connection changed before it was approved.
+  APPROVAL_STATE_CHANGED = 9;
+}
+
+// Approval is one write an AI client asked for. It is kept in memory until dbSelect stops, and holds no row.
+message Approval {
+  // id is random, and told to the window alone.
+  string id = 1;
+  ApprovalKind kind = 2;
+  ApprovalState state = 3;
+  // connection is the saved connection's name.
+  string connection = 4;
+  Engine engine = 5;
+  // host, database, and username are the session's the write runs on, as its database reports them.
+  string host = 6;
+  string database = 7;
+  string username = 8;
+  // client is what the AI client calls itself, which nothing proves.
+  string client = 9;
+  // text is what runs, to the character: the client's SQL, or what a dump does in words.
+  string text = 10;
+  google.protobuf.Timestamp create_time = 11;
+  google.protobuf.Timestamp expire_time = 12;
+  // decide_time is when it stopped waiting, whichever way.
+  google.protobuf.Timestamp decide_time = 13;
+  // reason is what the person said as they refused it, for the client to read.
+  string reason = 14;
+  // outcomes are what each statement that ran did, in order.
+  repeated StatementOutcome outcomes = 15;
+  // failure is why an approved request did not run to its end, where no statement's outcome says it.
+  string failure = 16;
+}
+
+message StatementOutcome {
+  // statement is its number in the text, from 1.
+  uint32 statement = 1;
+  // command is the database's tag for what ran, such as "UPDATE 3".
+  string command = 2;
+  uint64 rows_affected = 3;
+  // error is the database's refusal of the statement, the last to run.
+  string error = 4;
+}
+
+message WatchApprovalsRequest {}
+
+message WatchApprovalsResponse {
+  // approvals are this run's, the newest first: every one that waits, and the last ones decided.
+  repeated Approval approvals = 1;
+}
+
+message DecideApprovalRequest {
+  string id = 1;
+  // text is the text the window showed. An approval of any other than the request's own is refused.
+  string text = 2;
+  oneof decision {
+    ApproveDecision approve = 3;
+    RefuseDecision refuse = 4;
+  }
+}
+
+message ApproveDecision {}
+
+message RefuseDecision {
+  // reason is optional, and passed to the client as it is.
+  string reason = 1;
+}
+
+message DecideApprovalResponse {}
+
+message StopApprovalRequest {
+  string id = 1;
+}
+
+message StopApprovalResponse {}

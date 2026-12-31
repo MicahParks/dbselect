@@ -40,6 +40,34 @@ export function sameSpot(text: string, formatted: string, offset: number): numbe
   return spot;
 }
 
+// What does not print and could make a text read as another: controls but the tab and the line's end, marks that turn
+// the direction of what follows, characters of no width, and those no font knows.
+const UNSEEN = /\r(?!\n)|[^\P{C}\t\r\n]|[\u2028\u2029\u115f\u1160\u3164\uffa0]/gu;
+
+/** Shown is a run of a text: its own characters, or the code points of ones that do not show, as "U+202E". */
+export interface Shown {
+  text: string;
+  unseen: boolean;
+}
+
+/** revealed is text with every character that does not show written as its code point. */
+export function revealed(text: string): Shown[] {
+  const runs: Shown[] = [];
+  let at = 0;
+  for (const match of text.matchAll(UNSEEN)) {
+    if (match.index > at) {
+      runs.push({ text: text.slice(at, match.index), unseen: false });
+    }
+    const code = match[0].codePointAt(0) ?? 0;
+    runs.push({ text: `U+${code.toString(16).toUpperCase().padStart(4, "0")}`, unseen: true });
+    at = match.index + match[0].length;
+  }
+  if (at < text.length) {
+    runs.push({ text: text.slice(at), unseen: false });
+  }
+  return runs;
+}
+
 const formatter = new Intl.NumberFormat();
 
 export function formatCount(n: number | bigint): string {

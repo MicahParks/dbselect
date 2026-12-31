@@ -97,9 +97,11 @@ The SQL plugin runs a statement as searches, which OpenSearch describes by their
 
 ## AI clients
 
-An AI client's access to an OpenSearch connection can be **Off**, **Read-only**, or **Read and write**.
+An AI client's access to an OpenSearch connection can be **Off**, **Read-only**, **Approve each write**, or **Read and write**.
 
-The last two work the same: OpenSearch's SQL writes nothing, so a write is refused either way. An older cluster that turns on `plugins.sql.delete.enabled` lets a `DELETE` run under either. A chart's statement runs the same way.
+**Read-only** and **Read and write** work the same: OpenSearch's SQL writes nothing, so a write is refused either way. An older cluster that turns on `plugins.sql.delete.enabled` lets a `DELETE` run under either. A chart's statement runs the same way.
+
+With **Approve each write**, every statement waits for you, a read too.
 
 dbSelect never hands the password or the API key to an AI client, which reaches the cluster only through the SQL dbSelect sends.
 

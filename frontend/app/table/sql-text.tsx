@@ -4,11 +4,17 @@ import { type ReactNode, useMemo } from "react";
 
 import { sqlDialect } from "~/editor/dialects";
 import { sqlHighlightStyle } from "~/editor/theme";
+import type { Engine } from "~/gen/dbselect/v1/connection_pb";
 import { speaksSql } from "~/lib/engine";
+import { revealed } from "~/lib/text";
 import { useWorkspace } from "~/workspace/context";
 
 /** colored is SQL as spans of the editor's token classes, so a statement read is colored as one typed is. */
-function colored(text: string, dialect: SQLDialect): ReactNode[] {
+function colored(
+  text: string,
+  dialect: SQLDialect,
+  written: (code: string) => ReactNode = (code) => code,
+): ReactNode[] {
   const parts: ReactNode[] = [];
   highlightCode(
     text,
@@ -17,10 +23,10 @@ function colored(text: string, dialect: SQLDialect): ReactNode[] {
     (code, classes) =>
       parts.push(
         classes === "" ? (
-          code
+          written(code)
         ) : (
           <span key={parts.length} className={classes}>
-            {code}
+            {written(code)}
           </span>
         ),
       ),
@@ -52,6 +58,47 @@ export function SqlText({
   );
   return (
     <pre className={`ddl ${className}`.trim()} aria-label={label} tabIndex={0}>
+      {shown}
+    </pre>
+  );
+}
+
+/** seen writes each character that does not show as its code point, marked, so a text cannot read as another. */
+function seen(code: string): ReactNode {
+  return revealed(code).map((run, i) =>
+    run.unseen ? (
+      <mark key={i} className="unseen">
+        {run.text}
+      </mark>
+    ) : (
+      <span key={i}>{run.text}</span>
+    ),
+  );
+}
+
+/**
+ * AskedSql is what an AI client asks to run, whole, outside of a workspace: colored as SqlText is, with every
+ * character that does not show written out.
+ */
+export default function AskedSql({
+  text,
+  engine,
+  dialect,
+  label,
+}: {
+  text: string;
+  /** engine is unspecified for a text that is no SQL. */
+  engine: Engine | undefined;
+  dialect: string;
+  label: string;
+}) {
+  const sql = engine !== undefined && speaksSql(engine);
+  const shown = useMemo(
+    () => (sql ? colored(text, sqlDialect(dialect), seen) : seen(text)),
+    [text, dialect, sql],
+  );
+  return (
+    <pre className="ddl asked-sql" aria-label={label} tabIndex={0}>
       {shown}
     </pre>
   );

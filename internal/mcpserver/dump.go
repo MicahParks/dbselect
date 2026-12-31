@@ -5,13 +5,16 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"google.golang.org/protobuf/proto"
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
+	"github.com/MicahParks/dbselect/internal/approval"
 	"github.com/MicahParks/dbselect/internal/config"
 	"github.com/MicahParks/dbselect/internal/engine"
 	"github.com/MicahParks/dbselect/internal/nativetool"
@@ -19,10 +22,11 @@ import (
 
 func (s *Server) addDumpTools(server *mcp.Server) {
 	mcp.AddTool(server, &mcp.Tool{
-		Name:  "dump_database",
+		Name:  toolDump,
 		Title: "Dump a database to a file",
 		Description: "Dump a database by its engine's own tool (pg_dump, mysqldump, mariadb-dump, sqlite3, sqlpackage, Oracle's Data Pump, mongodump, or gbak, " +
-			"as installed on this machine) into a new file in the folder dbSelect's owner set for AI clients. Works only on a connection whose access is read-write, " +
+			"as installed on this machine) into a new file in the folder dbSelect's owner set for AI clients. Works only on a connection whose access is read-write or " +
+			"read-write-with-approval, where the call waits until dbSelect's owner approves or refuses the dump, " +
 			"and never overwrites a file: a name taken is refused. The whole database, or chosen schemas or tables where the engine's tool can. " +
 			"format is one of the engine's: custom (the default) or plain for PostgreSQL, archive (the default) or gzip for MongoDB; each other engine has one. " +
 			"Oracle's Data Pump writes the file on the database server, in DATA_PUMP_DIR, and returns server_file. The call ends when the dump does. " +
@@ -37,7 +41,7 @@ type tableIn struct {
 }
 
 type dumpDatabaseIn struct {
-	Connection string    `json:"connection" jsonschema:"the name of a connection whose access is read-write, from list_connections"`
+	Connection string    `json:"connection" jsonschema:"the name of a connection whose access is read-write or read-write-with-approval, from list_connections"`
 	FileName   string    `json:"file_name" jsonschema:"the new file's name alone, with no folder: dbSelect adds the format's extension and writes it in the folder its owner set"`
 	Schemas    []string  `json:"schemas,omitempty" jsonschema:"the schemas to dump, as list_tables names them; none, with no tables, is the whole database"`
 	Tables     []tableIn `json:"tables,omitempty" jsonschema:"the tables to dump"`
@@ -62,19 +66,19 @@ var contents = map[string]dbselectv1.DumpContent{
 
 // dumpDatabase dumps as the AI login, where the connection names one, with no request timeout: a dump runs to its
 // end or the client's cancel.
-func (s *Server) dumpDatabase(ctx context.Context, _ *mcp.CallToolRequest, in dumpDatabaseIn) (*mcp.CallToolResult, dumpDatabaseOut, error) {
+func (s *Server) dumpDatabase(ctx context.Context, req *mcp.CallToolRequest, in dumpDatabaseIn) (*mcp.CallToolResult, dumpDatabaseOut, error) {
 	start := time.Now()
-	out, err := s.dump(ctx, in)
-	s.logCall(ctx, "dump_database", in.Connection, start, err)
+	out, err := s.dump(ctx, req, in)
+	s.logCall(ctx, toolDump, in.Connection, start, err)
 	return nil, out, err
 }
 
-func (s *Server) dump(ctx context.Context, in dumpDatabaseIn) (dumpDatabaseOut, error) {
-	db, entry, err := s.conns.get(ctx, in.Connection)
+func (s *Server) dump(ctx context.Context, call *mcp.CallToolRequest, in dumpDatabaseIn) (dumpDatabaseOut, error) {
+	db, entry, err := s.conns.get(ctx, in.Connection, toRead)
 	if err != nil {
 		return dumpDatabaseOut{}, err
 	}
-	if entry.MCP != config.MCPReadWrite {
+	if entry.MCP != config.MCPReadWrite && entry.MCP != config.MCPApproveWrites {
 		return dumpDatabaseOut{}, fmt.Errorf("%q is read-only for AI clients, and a dump writes a file on this machine. Its owner can set its AI access to read and write in dbSelect", entry.Name)
 	}
 	cfg := s.store.Config()
@@ -88,8 +92,7 @@ func (s *Server) dump(ctx context.Context, in dumpDatabaseIn) (dumpDatabaseOut, 
 	if !ok {
 		return dumpDatabaseOut{}, fmt.Errorf("content %q is none of schema_and_data, schema_only, and data_only", in.Content)
 	}
-	tools, ok := db.(engine.DumpRestorer)
-	if !ok {
+	if _, ok := db.(engine.DumpRestorer); !ok {
 		return dumpDatabaseOut{}, fmt.Errorf("dbSelect runs no dump tool for %s", engine.Name(db.Info().Engine))
 	}
 	traits, _ := s.conns.drivers.TraitsOf(db.Info().Engine)
@@ -105,7 +108,75 @@ func (s *Server) dump(ctx context.Context, in dumpDatabaseIn) (dumpDatabaseOut, 
 	if traits.Dump.GetServerFile() {
 		path = name
 	}
+	d := dumping{in: in, path: path, content: content, format: format, traits: traits}
+	if entry.MCP == config.MCPReadWrite {
+		return s.runDump(ctx, cfg, entry, db, d)
+	}
+	ask := approval.Request{
+		Kind:      dbselectv1.ApprovalKind_APPROVAL_KIND_DUMP,
+		Text:      d.words(),
+		Unchanged: func() bool { return s.store.Config().MCPDumpFolder == cfg.MCPDumpFolder },
+	}
+	var out dumpDatabaseOut
+	err = s.approved(ctx, call, toRead, db, entry, ask, func(ctx context.Context, db engine.DB, _ string) ([]approval.Outcome, error) {
+		done, err := s.runDump(ctx, cfg, entry, db, d)
+		out = done
+		return nil, err
+	})
+	return out, err
+}
 
+// dumping is one dump a client asked for, its arguments checked.
+type dumping struct {
+	in      dumpDatabaseIn
+	path    string
+	content dbselectv1.DumpContent
+	format  *dbselectv1.DumpFormat
+	traits  engine.Traits
+}
+
+// contentWords are what a dump holds, for the person who approves it.
+var contentWords = map[dbselectv1.DumpContent]string{
+	dbselectv1.DumpContent_DUMP_CONTENT_SCHEMA_AND_DATA: "structure and data",
+	dbselectv1.DumpContent_DUMP_CONTENT_SCHEMA_ONLY:     "structure alone",
+	dbselectv1.DumpContent_DUMP_CONTENT_DATA_ONLY:       "data alone",
+}
+
+// words say what the dump does, for the person who approves it.
+func (d dumping) words() string {
+	what, where := "the whole database", "File on this machine"
+	if len(d.in.Schemas)+len(d.in.Tables) > 0 {
+		what = "part of the database"
+	}
+	if d.traits.Dump.GetServerFile() {
+		where = "File on the database server"
+	}
+	var b strings.Builder
+	fmt.Fprintf(&b, "Dump %s to a new file.\n%s: %s\nContent: %s\nFormat: %s", what, where, oneLine(d.path), contentWords[d.content], d.format.GetId())
+	for _, schema := range d.in.Schemas {
+		fmt.Fprintf(&b, "\nSchema: %s", oneLine(schema))
+	}
+	for _, t := range d.in.Tables {
+		fmt.Fprintf(&b, "\nTable: %s", oneLine(strings.TrimPrefix(t.Schema+"."+t.Name, ".")))
+	}
+	return b.String()
+}
+
+// oneLine is a name as it is, quoted where a line break or another character that does not print would let it pass
+// for more than a name.
+func oneLine(name string) string {
+	if strings.ContainsFunc(name, func(r rune) bool { return !unicode.IsPrint(r) }) {
+		return strconv.Quote(name)
+	}
+	return name
+}
+
+// runDump runs the engine's tool on db, which entry opened.
+func (s *Server) runDump(ctx context.Context, cfg config.Config, entry config.Connection, db engine.DB, d dumping) (dumpDatabaseOut, error) {
+	tools, ok := db.(engine.DumpRestorer)
+	if !ok {
+		return dumpDatabaseOut{}, fmt.Errorf("dbSelect runs no dump tool for %s", engine.Name(db.Info().Engine))
+	}
 	rctx, cancel := context.WithTimeout(ctx, cfg.ConnectTimeout.Std())
 	resolved, err := entry.ForAI().Resolved(rctx, s.conns.secrets)
 	cancel()
@@ -116,18 +187,18 @@ func (s *Server) dump(ctx context.Context, in dumpDatabaseIn) (dumpDatabaseOut, 
 		Params:  resolved.Params(cfg),
 		Info:    db.Info(),
 		Tools:   tools,
-		Traits:  traits,
+		Traits:  d.traits,
 		Tunnel:  nativetool.TunnelOf(db),
 		Locator: nativetool.System(cfg.ToolPaths),
 		L:       s.l,
 	}
 	req := dbselectv1.DumpDatabaseRequest_builder{
-		Path:    &path,
-		Schemas: in.Schemas,
-		Content: content.Enum(),
-		Format:  proto.String(format.GetId()),
+		Path:    &d.path,
+		Schemas: d.in.Schemas,
+		Content: d.content.Enum(),
+		Format:  proto.String(d.format.GetId()),
 	}
-	for _, t := range in.Tables {
+	for _, t := range d.in.Tables {
 		req.Tables = append(req.Tables, dbselectv1.TableName_builder{Schema: &t.Schema, Name: &t.Name}.Build())
 	}
 	done, err := job.Dump(ctx, req.Build(), func(*dbselectv1.ToolRunEvent) {})

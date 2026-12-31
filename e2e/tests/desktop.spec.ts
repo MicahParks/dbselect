@@ -719,6 +719,51 @@ test("a binary killed mid-query ends the query's run instead of leaving it runni
   await closed;
 });
 
+/** Told is what the spec reads and sends of Electron's Notification. */
+interface Told {
+  title: string;
+  body: string;
+  emit(event: string): void;
+}
+
+/** Shelled is a page the shell's preload script gave its bridge. */
+interface Shelled {
+  dbselectDesktop: { aiWritesWait(count: number, id: string, connection: string): void };
+}
+
+test("a write an AI client asks for behind other windows is told of once, by its connection alone, and a click opens it", async () => {
+  const window = await connectScreen();
+  await shell.evaluate(({ BrowserWindow, Notification }) => {
+    const told: { title: string; body: string }[] = [];
+    Object.assign(globalThis, { told });
+    Notification.isSupported = () => true;
+    Notification.prototype.show = function (this: Told) {
+      told.push({ title: this.title, body: this.body });
+      Object.assign(globalThis, { last: this });
+    };
+    for (const w of BrowserWindow.getAllWindows()) w.isFocused = () => false;
+  });
+  const wait = (count: number, id: string, connection: string) =>
+    window.evaluate(
+      ([count, id, connection]) =>
+        (globalThis as unknown as Shelled).dbselectDesktop.aiWritesWait(count, id, connection),
+      [count, id, connection] as const,
+    );
+  const told = () => shell.evaluate(() => (globalThis as unknown as { told: object[] }).told);
+  await wait(1, "one", "prod");
+  await wait(2, "two", "staging");
+  await wait(1, "two", "staging");
+  await wait(0, "", "");
+  await expect.poll(told).toEqual(
+    ["prod", "staging"].map((name) => ({
+      title: `An AI client asks to write on ${name}`,
+      body: "Nothing has run. Open dbSelect to approve or refuse.",
+    })),
+  );
+  await shell.evaluate(() => (globalThis as unknown as { last: Told }).last.emit("click"));
+  await expect(openDialog(window, "AI writes").getByText("Nothing waiting")).toBeVisible();
+});
+
 test("quitting stops the binary", async () => {
   await connectScreen();
   expect(await listening(desktopPort)).toBe(true);

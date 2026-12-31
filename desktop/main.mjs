@@ -7,6 +7,7 @@ import {
   ipcMain,
   Menu,
   nativeTheme,
+  Notification,
   protocol,
   session,
   shell,
@@ -56,6 +57,9 @@ let quitting = false;
 let restarting = false;
 let mainWindow;
 let docsWindow;
+// The notification of an AI client's write that waits, and the last request one was shown for.
+let writeNotice;
+let noticedWrite = "";
 
 function fail(message, detail) {
   dialog.showErrorBox(message, detail);
@@ -377,6 +381,47 @@ function answerFileDialog() {
   });
 }
 
+function dropWriteNotice() {
+  writeNotice?.close();
+  writeNotice = undefined;
+}
+
+function raise(window) {
+  if (window.isMinimized()) window.restore();
+  window.show();
+  window.focus();
+}
+
+// The page says how many writes of AI clients wait to be approved, and the newest. Behind other windows the shell
+// tells of each one once, by its connection's name alone: a notification may show on a locked screen, so neither the
+// SQL nor a host is ever in it. Clicking it opens the request, and approves nothing.
+function answerWaitingWrites() {
+  answer("ai-writes-wait", (window, count, id, connection) => {
+    const waits = Number.isInteger(count) && count > 0;
+    app.setBadgeCount(waits ? count : 0);
+    if (!waits) {
+      dropWriteNotice();
+      window.flashFrame(false);
+      return;
+    }
+    if (window.isFocused() || id === noticedWrite) return;
+    noticedWrite = id;
+    window.flashFrame(true);
+    if (!Notification.isSupported()) return;
+    dropWriteNotice();
+    writeNotice = new Notification({
+      title: `An AI client asks to write on ${String(connection).slice(0, 80)}`,
+      body: "Nothing has run. Open dbSelect to approve or refuse.",
+      icon: ICON,
+    });
+    writeNotice.on("click", () => {
+      raise(window);
+      window.webContents.send("review-ai-writes", id);
+    });
+    writeNotice.show();
+  });
+}
+
 // A window stays on the app, and opens no other but the docs, in a window of their own. A link to the site
 // opens in the system's browser, never in a window of the app.
 function guard(window) {
@@ -429,6 +474,10 @@ function openWindow() {
   });
   // The docs' window does not keep the app open: closing this one quits, and the binary stops.
   window.once("closed", () => app.quit());
+  window.on("focus", () => {
+    window.flashFrame(false);
+    dropWriteNotice();
+  });
   guard(window);
   mainWindow = window;
   // A page with pending changes refuses to unload. A browser asks; Electron keeps the window open and says
@@ -467,6 +516,9 @@ protocol.registerSchemesAsPrivileged([
 // Beside the binary's default config file, not in Electron's default, named for productName.
 app.setPath("userData", path.join(app.getPath("appData"), "dbselect", "desktop"));
 
+// Windows shows a notification only of an app it knows by the ID its shortcut was installed under.
+if (process.platform === "win32") app.setAppUserModelId("app.dbselect.desktop");
+
 // A Flatpak's desktop file is named for its ID, which the window's app ID and WM_CLASS must match.
 if (process.env.FLATPAK_ID) app.setDesktopName(`${process.env.FLATPAK_ID}.desktop`);
 
@@ -499,6 +551,7 @@ if (!app.requestSingleInstanceLock()) {
       protocol.handle(SCHEME, forward);
       stayOffline();
       answerFileDialog();
+      answerWaitingWrites();
       openWindow();
     })
     .catch((error) => fail("dbSelect could not start", error.message));

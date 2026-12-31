@@ -21,6 +21,7 @@ import "./styles/diagram.css";
 import "./styles/compare.css";
 import "./styles/tools.css";
 import "./styles/settings.css";
+import "./styles/ai-writes.css";
 
 import { config } from "@fortawesome/fontawesome-svg-core";
 import { QueryClientProvider } from "@tanstack/react-query";
@@ -35,6 +36,7 @@ import {
 } from "react-router";
 
 import type { Route } from "./+types/root";
+import { AiWrites } from "./components/ai-writes";
 import { useAppCommands } from "./components/app-menu";
 import { Wordmark } from "./components/brand";
 import { LicenseDialog } from "./components/license";
@@ -89,6 +91,7 @@ export default function App() {
       <Toaster />
       <LicenseDialog />
       <UpdateDialog />
+      <AiWrites />
       <ReportingDialog />
       <SupportDialog />
     </QueryClientProvider>

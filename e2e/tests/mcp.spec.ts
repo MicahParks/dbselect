@@ -47,7 +47,7 @@ async function offer(page: Page, mcpAccess: string) {
   });
 }
 
-/** access is a saved connection's row on the AI clients page, which holds its three levels as radios. */
+/** access is a saved connection's row on the AI clients page, which holds its levels as radios. */
 function access(page: Page, name: string) {
   return page
     .getByRole("list", { name: "AI access of each saved connection" })
@@ -201,7 +201,7 @@ test("a save that fails leaves the row at the access that is saved", async ({ pa
 test("the connection form gives read and write, and a read-only connection takes it back", async ({
   page,
 }) => {
-  // The form's AI access is three radios, drawn as buttons.
+  // The form's AI access is a row of radios, drawn as buttons.
   const level = (name: string) => page.getByRole("radio", { name, exact: true });
   await page.goto("/connect");
   await more(page, savedConnectionName, "Edit");
@@ -249,6 +249,109 @@ test("the connection form gives read and write, and a read-only connection takes
   });
   expect(refused.failed).toBe(true);
   expect(refused.text).toContain("read-only for AI clients");
+});
+
+test("each write an AI client asks for waits in the window until it is approved or refused", async ({
+  page,
+}) => {
+  const table = "approve_e2e";
+  await postgres(`DROP TABLE IF EXISTS ${table}`);
+  const exists = async () =>
+    (await postgres(`SELECT to_regclass('${table}') IS NOT NULL AS made`))[0]?.made;
+  await page.goto("/settings/mcp");
+  await access(page, savedConnectionName)
+    .getByRole("radio", { name: "Approve each write" })
+    .click();
+  await expect(
+    toast(page, `AI access to ${savedConnectionName}: Approve each write`),
+  ).toBeVisible();
+  expect(saved()).toMatchObject({ mcp: "approveWrites" });
+  const entry = await desktopEntry(page);
+  const [one, two] = [await startBridge(entry), await startBridge(entry)];
+  const execute = (client: typeof one, sql: string) =>
+    client.tool("execute", { connection: savedConnectionName, sql });
+
+  // A read asks nobody, and a write sent as a read is refused by the database.
+  const read = await one.tool("query", { connection: savedConnectionName, sql: "SELECT 41 + 1" });
+  expect(read.failed, read.text).toBe(false);
+  const hidden = await one.tool("query", {
+    connection: savedConnectionName,
+    sql: `CREATE TABLE ${table} (id int)`,
+  });
+  expect(hidden.failed).toBe(true);
+  const notice = page.getByRole("complementary", { name: "AI writes" });
+  await expect(notice).toHaveCount(0);
+
+  // An arrival opens nothing and takes no focus: what is typed goes on where it was.
+  const server = page.getByRole("tab", { name: "Claude Desktop" });
+  await server.focus();
+  const sql = `CREATE TABLE ${table} (id int);\nINSERT INTO ${table} VALUES (1), (2) -- \u202eboth`;
+  const refused = execute(one, sql);
+  await expect(notice).toContainText("AI write waiting");
+  await expect(notice).toContainText(`e2e asks to write on ${savedConnectionName}`);
+  await expect(server).toBeFocused();
+  await expect(page).toHaveTitle(/^\(1\) /);
+  await expect(page.getByRole("button", { name: "1 AI write waiting" })).toBeVisible();
+  const dialog = openDialog(page, "AI writes");
+  await expect(dialog).toHaveCount(0);
+
+  await notice.getByRole("button", { name: "Review" }).click();
+  const text = dialog.getByLabel("What will run");
+  await expect(text).toHaveText(
+    `CREATE TABLE ${table} (id int);\nINSERT INTO ${table} VALUES (1), (2) -- U+202Eboth`,
+  );
+  await expect(dialog.getByText("This text holds characters that do not show")).toBeVisible();
+  // Approve waits for a moment after the request comes into view, and no key is bound to it.
+  const approve = dialog.getByRole("button", { name: "Approve and run" });
+  await expect(approve).toBeDisabled();
+  await expect(approve).toBeEnabled();
+  await expect(dialog.locator("wa-button", { hasText: "Close" })).toBeFocused();
+  expect(await exists()).toBe(false);
+  await dialog.getByRole("textbox", { name: /^Reason/ }).fill("use another name");
+  await dialog.getByRole("button", { name: "Refuse", exact: true }).click();
+  const told = await refused;
+  expect(told.failed).toBe(true);
+  expect(told.text).toContain(`Nothing ran on "${savedConnectionName}"`);
+  expect(told.text).toContain("They said: use another name");
+  await expect(dialog.getByText(/You refused it at .*use another name/)).toBeVisible();
+  expect(await exists()).toBe(false);
+
+  // The same text again is another request, and another client's waits beside it.
+  const approved = execute(one, sql);
+  const list = dialog.getByRole("list", { name: "Waiting AI writes" });
+  await expect(list.getByRole("listitem")).toHaveCount(1);
+  const other = execute(two, `DROP TABLE ${table}`).catch(() => undefined);
+  await expect(list.getByRole("listitem")).toHaveCount(2);
+  await dialog.getByRole("button", { name: "Next waiting (2)" }).click();
+  await expect(text).toContainText("INSERT INTO");
+  await approve.click();
+  const ran = await approved;
+  expect(ran.failed, ran.text).toBe(false);
+  expect(ran.output.results).toMatchObject([
+    { statement: 1, command: "CREATE TABLE" },
+    { statement: 2, command: "INSERT 0 2", rows_affected: 2 },
+  ]);
+  await expect(dialog.getByRole("list", { name: "What each statement did" })).toContainText(
+    "INSERT 0 2",
+  );
+  expect(await exists()).toBe(true);
+
+  // The other still waits, and goes with its client.
+  await expect(list.getByRole("listitem")).toHaveCount(1);
+  await two.leave();
+  await other;
+  await expect(list).toHaveCount(0);
+  await dialog.getByRole("tab", { name: /^Decided/ }).click();
+  const record = dialog.locator("wa-details");
+  await expect(record).toHaveCount(3);
+  await expect(record.nth(0)).toContainText("withdrawn");
+  await expect(record.nth(1)).toContainText("ran");
+  await expect(record.nth(2)).toContainText("refused");
+  await record.nth(1).click();
+  await expect(record.nth(1)).toContainText("It ran, and e2e was sent the result.");
+  expect(await exists()).toBe(true);
+  await one.leave();
+  await postgres(`DROP TABLE ${table}`);
 });
 
 test("Claude Desktop's command reaches the app through the bridge, which stays up without it", async ({

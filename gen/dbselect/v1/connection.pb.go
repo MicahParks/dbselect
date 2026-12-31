@@ -342,8 +342,11 @@ const (
 	// The connection is not offered to an AI client.
 	McpAccess_MCP_ACCESS_UNSPECIFIED McpAccess = 0
 	// One statement runs at a time, where the engine lets it write nothing.
-	McpAccess_MCP_ACCESS_READ_ONLY  McpAccess = 1
-	McpAccess_MCP_ACCESS_READ_WRITE McpAccess = 2
+	McpAccess_MCP_ACCESS_READ_ONLY McpAccess = 1
+	// A read runs as at MCP_ACCESS_READ_ONLY, and a write waits until the person at the app's window approves it. On
+	// an engine that cannot run a statement read-only, every statement waits.
+	McpAccess_MCP_ACCESS_APPROVE_WRITES McpAccess = 2
+	McpAccess_MCP_ACCESS_READ_WRITE     McpAccess = 3
 )
 
 // Enum value maps for McpAccess.
@@ -351,12 +354,14 @@ var (
 	McpAccess_name = map[int32]string{
 		0: "MCP_ACCESS_UNSPECIFIED",
 		1: "MCP_ACCESS_READ_ONLY",
-		2: "MCP_ACCESS_READ_WRITE",
+		2: "MCP_ACCESS_APPROVE_WRITES",
+		3: "MCP_ACCESS_READ_WRITE",
 	}
 	McpAccess_value = map[string]int32{
-		"MCP_ACCESS_UNSPECIFIED": 0,
-		"MCP_ACCESS_READ_ONLY":   1,
-		"MCP_ACCESS_READ_WRITE":  2,
+		"MCP_ACCESS_UNSPECIFIED":    0,
+		"MCP_ACCESS_READ_ONLY":      1,
+		"MCP_ACCESS_APPROVE_WRITES": 2,
+		"MCP_ACCESS_READ_WRITE":     3,
 	}
 )
 
@@ -2514,7 +2519,7 @@ type SavedConnection_builder struct {
 	// url may embed credentials: ListSavedConnections and PreviewImport leave it empty.
 	Url *string
 	// -- end of xxx_hidden_Source
-	// mcp_access cannot be read-write on a read_only entry.
+	// mcp_access cannot be approve-writes or read-write on a read_only entry.
 	McpAccess *McpAccess
 	// password_store is where the password, or the url that embeds one, is kept. An entry without either is
 	// saved to the config file unless it asks for PASSWORD_STORE_COMMAND.
@@ -6053,11 +6058,12 @@ const file_dbselect_v1_connection_proto_rawDesc = "" +
 	"\fSUPPORT_FULL\x10\x01\x12\x13\n" +
 	"\x0fSUPPORT_PARTIAL\x10\x02\x12\x10\n" +
 	"\fSUPPORT_NONE\x10\x03\x12\x1a\n" +
-	"\x16SUPPORT_NOT_APPLICABLE\x10\x04*\\\n" +
+	"\x16SUPPORT_NOT_APPLICABLE\x10\x04*{\n" +
 	"\tMcpAccess\x12\x1a\n" +
 	"\x16MCP_ACCESS_UNSPECIFIED\x10\x00\x12\x18\n" +
-	"\x14MCP_ACCESS_READ_ONLY\x10\x01\x12\x19\n" +
-	"\x15MCP_ACCESS_READ_WRITE\x10\x02*g\n" +
+	"\x14MCP_ACCESS_READ_ONLY\x10\x01\x12\x1d\n" +
+	"\x19MCP_ACCESS_APPROVE_WRITES\x10\x02\x12\x19\n" +
+	"\x15MCP_ACCESS_READ_WRITE\x10\x03*g\n" +
 	"\rPasswordStore\x12\x1e\n" +
 	"\x1aPASSWORD_STORE_UNSPECIFIED\x10\x00\x12\x1a\n" +
 	"\x16PASSWORD_STORE_KEYRING\x10\x01\x12\x1a\n" +

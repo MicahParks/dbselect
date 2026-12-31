@@ -17,6 +17,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	reportv1 "github.com/MicahParks/dbselect/gen/dbselect/report/v1"
+	"github.com/MicahParks/dbselect/internal/approval"
 	"github.com/MicahParks/dbselect/internal/chart"
 	"github.com/MicahParks/dbselect/internal/config"
 	"github.com/MicahParks/dbselect/internal/engine"
@@ -29,7 +30,7 @@ const Path = "/mcp"
 
 const instructions = `dbSelect is a SQL client. These tools reach the databases its owner turned on for AI access, under the names the owner saved them with.
 
-list_connections names them, with each one's engine and access level. list_tables and describe_table show a database's structure; schema_diagram writes a schema's tables and foreign keys as a Mermaid or PlantUML ER diagram. query runs one read-only statement and returns its rows. execute runs statements that write, on a connection whose access is read-write. create_chart draws a statement's result as a chart inside dbSelect, where its owner sees it, and says where to find it; create_dashboard gathers charts on one screen.
+list_connections names them, with each one's engine and access level. list_tables and describe_table show a database's structure; schema_diagram writes a schema's tables and foreign keys as a Mermaid or PlantUML ER diagram. query runs one read-only statement and returns its rows. execute runs statements that write, on a connection whose access is read-write, or read-write-with-approval, where dbSelect shows each request to its owner and the call waits for the answer. create_chart draws a statement's result as a chart inside dbSelect, where its owner sees it, and says where to find it; create_dashboard gathers charts on one screen.
 
 SQL is written in the connection's own dialect.`
 
@@ -40,6 +41,9 @@ type Server struct {
 	l        *slog.Logger
 	conns    *conns
 	handler  http.Handler
+	// approvals takes a write to the person at the window, on a connection whose writes are approved there.
+	approvals *approval.Broker
+	inflight  inflight
 }
 
 // Reporter is told what crash reports and usage analytics take from the MCP server: a call that panicked, a tool
@@ -57,9 +61,10 @@ func (noReporter) Count(reportv1.Feature) {}
 func (noReporter) Engine(string)          {}
 
 // New serves the saved connections of store whose mcp key is set, reading from secrets the passwords the keyring
-// keeps, and tells reporter, when there is one, what crash reports and usage analytics count. The handler follows
-// the config the store started with for what a running listener cannot change, and the config now for the rest.
-func New(store *config.Store, secrets secret.Store, drivers engine.Drivers, charts *chart.Store, reporter Reporter, l *slog.Logger) *Server {
+// keeps, and tells reporter, when there is one, what crash reports and usage analytics count. approvals takes the
+// writes a person must approve to the window. The handler follows the config the store started with for what a
+// running listener cannot change, and the config now for the rest.
+func New(store *config.Store, secrets secret.Store, drivers engine.Drivers, charts *chart.Store, approvals *approval.Broker, reporter Reporter, l *slog.Logger) *Server {
 	if reporter == nil {
 		reporter = noReporter{}
 	}
@@ -68,15 +73,23 @@ func New(store *config.Store, secrets secret.Store, drivers engine.Drivers, char
 		charts:   charts,
 		reporter: reporter,
 		l:        l,
-		conns:    &conns{store: store, secrets: secrets, drivers: drivers, reporter: reporter, l: l, open: make(map[string]*opened)},
+		conns:    &conns{store: store, secrets: secrets, drivers: drivers, reporter: reporter, l: l, open: make(map[key]*opened)},
+
+		approvals: approvals,
 	}
 	server := s.definition()
 	server.AddReceivingMiddleware(s.recovered, s.counted)
-	streamable := mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return server }, &mcp.StreamableHTTPOptions{
+	served := func(*http.Request) *mcp.Server { return server }
+	streamable := mcp.NewStreamableHTTPHandler(served, &mcp.StreamableHTTPOptions{
 		// No tool keeps anything for a client between calls: connections are the server's, by saved name.
 		Stateless:                    true,
 		JSONResponse:                 true,
 		PropagateRequestCancellation: true,
+	})
+	waiting := mcp.NewStreamableHTTPHandler(served, &mcp.StreamableHTTPOptions{
+		Stateless:                    true,
+		PropagateRequestCancellation: true,
+		StreamKeepAlive:              progressEvery,
 	})
 	s.handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		cfg := store.Config()
@@ -87,6 +100,12 @@ func New(store *config.Store, secrets secret.Store, drivers engine.Drivers, char
 		if cfg.MCPAuth && !bearer(r, cfg.MCPToken) {
 			w.Header().Set("WWW-Authenticate", `Bearer realm="dbSelect"`)
 			http.Error(w, "dbSelect's MCP server needs its token, sent as Authorization: Bearer <token>. Copy it from dbSelect's settings, under AI clients.", http.StatusUnauthorized)
+			return
+		}
+		messages := peek(r)
+		defer s.inflight.begin(r, messages)()
+		if waits(cfg, messages) {
+			waiting.ServeHTTP(noStore{w}, r)
 			return
 		}
 		streamable.ServeHTTP(noStore{w}, r)

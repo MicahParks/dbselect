@@ -170,7 +170,7 @@ A query is named by its id. **Cancel** stops it with `KILL QUERY`, and another u
 
 ## AI clients
 
-AI access to a ClickHouse connection can be **Off**, **Read-only**, or **Read and write**.
+AI access to a ClickHouse connection can be **Off**, **Read-only**, **Approve each write**, or **Read and write**.
 
 **Read-only** sets `readonly` on the statement, which the statement can't change, so ClickHouse refuses a write and DDL. A chart's statement runs the same way. For a user that also can't write, **Read-only login for AI clients…**, in the connection menu, writes the script that makes one.
 

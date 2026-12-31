@@ -48,11 +48,12 @@ Set its level in either place:
   alt="Step 2 of the AI clients settings, filtered: five saved connections at their levels, two with a level unavailable and the reason why."
 />
 
-| Level              | An AI client can                                                         |
-| ------------------ | ------------------------------------------------------------------------ |
-| **Off**            | not see the connection at all                                            |
-| **Read-only**      | read the structure, and run statements the database refuses to let write |
-| **Read and write** | also run statements that change data and structure                       |
+| Level                  | An AI client can                                                         |
+| ---------------------- | ------------------------------------------------------------------------ |
+| **Off**                | not see the connection at all                                            |
+| **Read-only**          | read the structure, and run statements the database refuses to let write |
+| **Approve each write** | read the same way, and ask you for each write in dbSelect's window       |
+| **Read and write**     | also run statements that change data and structure, without asking you   |
 
 A change applies to the client's next call, so turning a connection off stops it at once. On the connect screen, a card with AI access on carries a chip, such as "AI read-only".
 
@@ -173,7 +174,7 @@ Where the table says none, **Read-only** needs an [AI login](#a-login-of-its-own
 
 Read-only stops what the database itself calls a write. It doesn't stop what a login's privileges allow outside the tables. That includes a function with effects, `COPY … TO PROGRAM`, reading or writing the server's files, and ending other sessions.
 
-While a connection is read-only for AI clients, the bar at the top of the workspace marks such a login with **AI read-only: privileged login**. Only these databases mark one.
+While a connection is on **Read-only** or **Approve each write** for AI clients, the bar at the top of the workspace marks such a login with **AI read-only: privileged login**. Only these databases mark one.
 
 | Database       | Marked when the login is or holds                                                                                                              |
 | -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -244,23 +245,23 @@ Elsewhere, make the login on the server and give it as the AI login:
 
 An AI client works through these tools. Reading and writing are separate tools, so your client can ask before each `execute` and let `query` through.
 
-| Tool                 | Does                                                                                                                                                      |
-| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `list_connections`   | names the connections turned on, with each one's kind of database, database name, and access level                                                        |
-| `list_tables`        | lists schemas with their tables and views, estimated rows, and column names                                                                               |
-| `describe_table`     | describes a table or view: columns, keys, foreign keys, indexes, and a view's definition                                                                  |
-| `schema_diagram`     | writes a schema's ER diagram as Mermaid or PlantUML, every table or those named, for a README or a doc ([Schema](/docs/schema#see-a-schema-s-er-diagram)) |
-| `query`              | runs one statement that reads, read-only, and returns its rows                                                                                            |
-| `execute`            | runs statements that write, on a connection with **Read and write**                                                                                       |
-| `create_chart`       | draws a statement's result as a chart in dbSelect and tells you where to find it                                                                          |
-| `update_chart`       | changes a chart it made, until you save it                                                                                                                |
-| `list_charts`        | names the charts of the connections turned on                                                                                                             |
-| `create_dashboard`   | gathers charts of one connection on a dashboard in dbSelect and tells you where it is                                                                     |
-| `update_dashboard`   | changes a dashboard it made, its tiles and their sizes, until you save it                                                                                 |
-| `list_dashboards`    | names the dashboards of the connections turned on, with their charts                                                                                      |
-| `list_saved_queries` | names the queries you saved for the connections turned on, and for every connection, with their SQL                                                       |
-| `compare_schemas`    | lists what one schema lacks or has otherwise than another, with the statements, and runs none ([Schema compare](/docs/schema-compare))                    |
-| `dump_database`      | dumps a connection with **Read and write** to a new file in your **Dump folder**, never over one ([Dump and restore](/docs/dump-and-restore))             |
+| Tool                 | Does                                                                                                                                                                                               |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `list_connections`   | names the connections turned on, with each one's kind of database, database name, and access level                                                                                                 |
+| `list_tables`        | lists schemas with their tables and views, estimated rows, and column names                                                                                                                        |
+| `describe_table`     | describes a table or view: columns, keys, foreign keys, indexes, and a view's definition                                                                                                           |
+| `schema_diagram`     | writes a schema's ER diagram as Mermaid or PlantUML, every table or those named, for a README or a doc ([Schema](/docs/schema#see-a-schema-s-er-diagram))                                          |
+| `query`              | runs one statement that reads, read-only, and returns its rows                                                                                                                                     |
+| `execute`            | runs statements that write, on a connection with **Read and write**, or once you approve them on one with **Approve each write**                                                                   |
+| `create_chart`       | draws a statement's result as a chart in dbSelect and tells you where to find it                                                                                                                   |
+| `update_chart`       | changes a chart it made, until you save it                                                                                                                                                         |
+| `list_charts`        | names the charts of the connections turned on                                                                                                                                                      |
+| `create_dashboard`   | gathers charts of one connection on a dashboard in dbSelect and tells you where it is                                                                                                              |
+| `update_dashboard`   | changes a dashboard it made, its tiles and their sizes, until you save it                                                                                                                          |
+| `list_dashboards`    | names the dashboards of the connections turned on, with their charts                                                                                                                               |
+| `list_saved_queries` | names the queries you saved for the connections turned on, and for every connection, with their SQL                                                                                                |
+| `compare_schemas`    | lists what one schema lacks or has otherwise than another, with the statements, and runs none ([Schema compare](/docs/schema-compare))                                                             |
+| `dump_database`      | dumps a connection with **Read and write**, or with **Approve each write** once you approve it, to a new file in your **Dump folder**, never over one ([Dump and restore](/docs/dump-and-restore)) |
 
 An AI client reads your saved queries and can run one with `query` or `execute`. It can't save, change, or delete one ([Save a query](/docs/sql-editor#save-a-query)).
 
@@ -268,13 +269,53 @@ An AI client reads your saved queries and can run one with `query` or `execute`.
 
 ### Run statements
 
-`query` always runs read-only, even on a connection with **Read and write**. On a database that can't enforce read-only, `query` runs only on a **Read-only** connection with an AI login, one statement at a time. On any other connection there it refuses, and tells the client to use `execute`, which reads too.
+`query` always runs read-only, even on a connection with **Approve each write** or **Read and write**. On a database that can't enforce read-only, `query` runs only on a **Read-only** connection with an AI login, one statement at a time. On any other connection there it refuses, and tells the client to use `execute`, which reads too.
 
 Both tools return a list of results, each numbered by its statement. A statement that returns none gives one entry with what it did.
 
 A statement that returns several results, such as a procedure that selects twice or a SQL Server batch, gives an entry for each. Each entry is numbered by result too.
 
 `execute` runs its statements in order, and stops at the first one the database refuses. It reports each statement that ran, since those stay done unless the SQL opened a transaction. A transaction must begin and end inside one `execute`: one left open is rolled back when the call ends.
+
+## Approve each write
+
+On a connection with **Approve each write**, an AI client reads as it does with **Read-only**, and asks you before it writes. What it sends to `execute` or `dump_database` waits in dbSelect's window until you approve or refuse it.
+
+The database decides what is a write. A write sent to `query` is refused by the database, even one hidden in a function or a common table expression. The client can then send it to `execute`, which always asks.
+
+Some databases can't refuse every write in a statement that reads, so there every statement waits for you, a read too:
+
+- OpenSearch, Trino, and Firebird, whose read-only statement still lets some writes through
+- SQL Server, Oracle, MongoDB, and DynamoDB, which have no read-only statement
+- Redis and Valkey, which run any command the login may
+
+There `query` is refused and tells the client to use `execute`. An AI client can't draw a chart there either, since a chart's statement runs again each time you open it.
+
+When a write arrives, a notice says which client asks and for which connection, and **AI writes waiting** shows at the top of every screen. If dbSelect is behind other windows, a system notification names the connection, never the SQL.
+
+1. Choose **Review** in the notice.
+2. Read the SQL. It's the whole text, exactly as it will run. A character that doesn't show, such as one that reverses the text after it, is written out as its code.
+3. Choose **Approve and run**, or **Refuse**. A reason you type goes to the client when you refuse, so it can send something better.
+
+Each approval is for one request. The same SQL sent again asks again. If the connection's settings change while a request waits, it's refused.
+
+dbSelect starts nothing on the database until you approve, so a waiting write locks nothing. For the same reason, the window can't show which rows it would change.
+
+The client's name is what the client calls itself, and dbSelect can't check it.
+
+### When nobody answers
+
+A request waits for 5 minutes, then expires. Nothing runs, and the client is told that nobody answered. A request also ends if the client stops waiting, or if you quit dbSelect.
+
+Your AI client also limits how long a call may take. dbSelect tells it every 10 seconds that the call is waiting, and some clients then wait on. Others stop, and the request is withdrawn with nothing run.
+
+Codex stops after 60 seconds by default. To let it wait, set `tool_timeout_sec` to `300` for dbSelect in Codex's `config.toml`.
+
+### See what you decided
+
+**Menu** > **AI writes** lists what waits. Its **Decided** tab lists what AI clients asked and what became of it.
+
+dbSelect keeps the last 200 in memory until it closes, and never writes them to a file or a log. Rows are never part of the list.
 
 ## Each call stands alone
 
@@ -294,10 +335,11 @@ An AI client's calls are bounded so that one call can't hold your database or fl
 | Limit         | What happens                                                                                                                                                                                                                                                                                                         |
 | ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Rows          | `query` returns 100 rows unless the client asks for more, and `execute` returns 100. A statement is stopped at **Rows kept from a query** (10,000 by default, [General](/docs/settings#general)), and `query` returns no more than that. The answer names the setting, so the client can tell you where to raise it. |
-| Time          | Each call is bounded by **Request timeout** (2 minutes by default). When it runs out, the statement is stopped on the database.                                                                                                                                                                                      |
+| Time          | Each call is bounded by **Request timeout** (2 minutes by default). When it runs out, the statement is stopped on the database. The time a write waits for you doesn't count.                                                                                                                                        |
 | Exact numbers | A number too precise for JSON, such as a 64-bit integer past 2^53 or a long decimal, comes back as text, so the client sees the database's exact digits.                                                                                                                                                             |
 | Long values   | A value longer than 2,000 characters is cut, and says so where it ends.                                                                                                                                                                                                                                              |
 | Long results  | Once a call's results pass 100,000 characters, they stop taking rows, and say so where they end.                                                                                                                                                                                                                     |
+| Approvals     | At most 20 requests wait for you at once, each with at most 64 KB of SQL. The next one is refused until you answer some.                                                                                                                                                                                             |
 | Many tables   | `list_tables` leaves out column names past 200 tables, unless the client names a schema.                                                                                                                                                                                                                             |
 
 ## Charts an AI client draws

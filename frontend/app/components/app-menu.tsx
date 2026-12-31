@@ -10,6 +10,7 @@ import { faCircleHalfStroke } from "@fortawesome/sharp-solid-svg-icons/faCircleH
 import { faGear } from "@fortawesome/sharp-solid-svg-icons/faGear";
 import { faKeyboard } from "@fortawesome/sharp-solid-svg-icons/faKeyboard";
 import { faLightbulb } from "@fortawesome/sharp-solid-svg-icons/faLightbulb";
+import { faMicrochipAi } from "@fortawesome/sharp-solid-svg-icons/faMicrochipAi";
 import { faMagnifyingGlass } from "@fortawesome/sharp-solid-svg-icons/faMagnifyingGlass";
 import { faPlug } from "@fortawesome/sharp-solid-svg-icons/faPlug";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
@@ -19,6 +20,7 @@ import { SupportType } from "~/gen/dbselect/report/v1/report_service_pb";
 import { selectedValue } from "~/lib/events";
 import { type Scheme, chooseScheme, useScheme } from "~/lib/scheme";
 import { TOOLS_SETTINGS } from "~/lib/tools";
+import { openAiWrites } from "./ai-writes";
 import { openLicenseDialog } from "./license";
 import { type Command, openPalette, paletteKey, useCommands } from "./palette";
 import { openShortcuts } from "./shortcuts";
@@ -55,6 +57,8 @@ export function AppMenu() {
         const value = selectedValue(e);
         if (value === "settings") {
           void navigate("/settings", { viewTransition: true });
+        } else if (value === "ai-writes") {
+          openAiWrites();
         } else if (value === "shortcuts") {
           openShortcuts();
         } else if (value === "license") {
@@ -79,6 +83,10 @@ export function AppMenu() {
       <wa-dropdown-item href="/docs" target="_blank">
         <FontAwesomeIcon slot="icon" icon={faBook} fixedWidth />
         Docs
+      </wa-dropdown-item>
+      <wa-dropdown-item value="ai-writes">
+        <FontAwesomeIcon slot="icon" icon={faMicrochipAi} fixedWidth />
+        AI writes
       </wa-dropdown-item>
       <wa-dropdown-item value="shortcuts">
         <FontAwesomeIcon slot="icon" icon={faKeyboard} fixedWidth />

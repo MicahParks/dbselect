@@ -25,6 +25,7 @@ import (
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
 	"github.com/MicahParks/dbselect/gen/dbselect/v1/dbselectv1connect"
+	"github.com/MicahParks/dbselect/internal/approval"
 	"github.com/MicahParks/dbselect/internal/chart"
 	"github.com/MicahParks/dbselect/internal/config"
 	"github.com/MicahParks/dbselect/internal/engine"
@@ -59,9 +60,10 @@ INSERT INTO nokey VALUES ('x');
 CREATE VIEW scores AS SELECT name, score FROM people`
 
 type testServer struct {
-	url      string
-	sessions *session.Manager
-	store    *config.Store
+	approvals *approval.Broker
+	url       string
+	sessions  *session.Manager
+	store     *config.Store
 	// secrets stands in for the machine's keyring: a file of the test's own.
 	secrets secret.Store
 	mcp     *MCP
@@ -133,7 +135,9 @@ func serve(t *testing.T, cfg config.Config, drivers engine.Drivers, secrets secr
 		stopSending()
 		<-sent
 	})
-	mcp := mcpserver.New(store, secrets, drivers, charts, nil, l)
+	approvals := approval.New()
+	t.Cleanup(approvals.Close)
+	mcp := mcpserver.New(store, secrets, drivers, charts, approvals, nil, l)
 	t.Cleanup(func() {
 		ctx, cancel := context.WithCancel(context.Background())
 		cancel()
@@ -152,11 +156,12 @@ func serve(t *testing.T, cfg config.Config, drivers engine.Drivers, secrets secr
 		SavedQuery: service.NewSavedQuery(store, l),
 		Reporting:  service.NewReporting(store, reports, usage, sender, updates, licenses.Key, l),
 		Update:     service.NewUpdate(updates),
+		Approval:   service.NewApproval(approvals),
 	}, dist, reports.Recover, usage.Intercept)
 	// The app behind LoopbackOnly, as a dev build serves it to a browser; the shell's pipe serves it bare.
 	ts := httptest.NewServer(LoopbackOnly(app))
 	t.Cleanup(ts.Close)
-	return &testServer{url: ts.URL, sessions: sessions, store: store, secrets: secrets, mcp: listener, reports: reports, usage: usage, sender: sender, updates: updates, releaseKey: releaseKey}
+	return &testServer{approvals: approvals, url: ts.URL, sessions: sessions, store: store, secrets: secrets, mcp: listener, reports: reports, usage: usage, sender: sender, updates: updates, releaseKey: releaseKey}
 }
 
 // cookieRecorder keeps every Set-Cookie line the server sends, which the jar alone would hide.
@@ -194,6 +199,7 @@ type browser struct {
 	queries    dbselectv1connect.SavedQueryServiceClient
 	reporting  dbselectv1connect.ReportingServiceClient
 	update     dbselectv1connect.UpdateServiceClient
+	approvals  dbselectv1connect.ApprovalServiceClient
 	cookies    *cookieRecorder
 }
 
@@ -214,6 +220,7 @@ func (s *testServer) browser(t *testing.T) *browser {
 		queries:    dbselectv1connect.NewSavedQueryServiceClient(client),
 		reporting:  dbselectv1connect.NewReportingServiceClient(client),
 		update:     dbselectv1connect.NewUpdateServiceClient(client),
+		approvals:  dbselectv1connect.NewApprovalServiceClient(client),
 		cookies:    recorder,
 	}
 }

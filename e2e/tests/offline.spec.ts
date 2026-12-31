@@ -3,6 +3,7 @@ import { expect, test } from "@playwright/test";
 import { savedSQLiteName } from "../playwright.config";
 import {
   answerLicense,
+  appMenu,
   askReporting,
   connect,
   connectSaved,
@@ -72,6 +73,14 @@ test("requests nothing from another host", async ({ page }) => {
     await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
     await expect(dialog).toHaveCount(0);
   }
+  await page.waitForLoadState("networkidle");
+
+  await appMenu(page, "AI writes");
+  const writes = openDialog(page, "AI writes");
+  await expect(writes.getByText("Nothing waiting")).toBeVisible();
+  await writes.getByRole("tab", { name: "Decided" }).click();
+  await page.keyboard.press("Escape");
+  await expect(writes).toHaveCount(0);
   await page.waitForLoadState("networkidle");
 
   await askReporting(page);

@@ -169,8 +169,8 @@ export function MoreOptions({
           <span slot="hint">
             dbSelect asks before it runs anything that may write on this connection from its window:
             a statement in the SQL editor, a commit of edited rows, a change to a table's structure,
-            an import, a restore. It shows what will run first. AI clients are not asked: their
-            access is set on the AI clients page.
+            an import, a restore. It shows what will run first. AI clients are not asked here: their
+            writes are held by Approve each write, on the AI clients page.
           </span>
         </wa-switch>
 

@@ -19,7 +19,29 @@ import (
 // applicationName tags an AI client's server sessions apart from a browser's in an activity view.
 const applicationName = "dbselect/mcp"
 
-// conns holds the databases opened for AI clients, one for each saved connection in use. They belong to the
+// use is what a call opens a saved connection for. On one whose writes are approved, a read's database is opened as
+// one of a read-only connection is, and an approved write's apart from it.
+type use int
+
+const (
+	toRead use = iota
+	toWrite
+)
+
+// key names an open database. Only a connection whose writes are approved has one of each use.
+type key struct {
+	name string
+	use  use
+}
+
+func keyOf(entry config.Connection, u use) key {
+	if entry.MCP != config.MCPApproveWrites {
+		u = toRead
+	}
+	return key{name: entry.Name, use: u}
+}
+
+// conns holds the databases opened for AI clients, for each saved connection in use. They belong to the
 // server, not to a client: MCP has no session to own them.
 type conns struct {
 	store    *config.Store
@@ -29,7 +51,7 @@ type conns struct {
 	l        *slog.Logger
 
 	mu   sync.Mutex
-	open map[string]*opened
+	open map[key]*opened
 }
 
 var errClosed = errors.New("the connection was closed while it was being opened: call again")
@@ -83,9 +105,9 @@ func (o *opened) close() {
 	}
 }
 
-// get is the open database of the saved connection called name. It is opened on first use, and again after its
-// entry changed, so a new access level or password applies to the next call.
-func (c *conns) get(ctx context.Context, name string) (engine.DB, config.Connection, error) {
+// get is the open database of the saved connection called name, for a use. It is opened on first use, and again
+// after its entry changed, so a new access level or password applies to the next call.
+func (c *conns) get(ctx context.Context, name string, u use) (engine.DB, config.Connection, error) {
 	cfg := c.store.Config()
 	entry, ok := cfg.Connection(name)
 	if !ok || entry.MCP == "" {
@@ -94,21 +116,22 @@ func (c *conns) get(ctx context.Context, name string) (engine.DB, config.Connect
 	if entry.MCP == config.MCPReadOnly && entry.MCPLogin == nil && !c.drivers.Supports(entry.EngineOf(), dbselectv1.Capability_CAPABILITY_AI_READ_ONLY) {
 		return nil, config.Connection{}, fmt.Errorf("%q is read-only for AI clients, which its database cannot enforce. Its owner can give it an AI login that cannot write, or set its AI access to read and write, or off, in dbSelect", name)
 	}
+	k := keyOf(entry, u)
 	c.mu.Lock()
-	o := c.open[name]
+	o := c.open[k]
 	if o != nil && !reflect.DeepEqual(o.entry, entry) {
 		go o.close()
 		o = nil
 	}
 	if o == nil {
 		o = &opened{entry: entry, dialed: make(chan struct{})}
-		c.open[name] = o
+		c.open[k] = o
 		// The dial is every waiting call's, so it does not end with the one that began it.
 		go func() {
-			db, err := c.dial(context.WithoutCancel(ctx), cfg, entry)
+			db, err := c.dial(context.WithoutCancel(ctx), cfg, entry, k.use)
 			o.set(db, err)
 			if err != nil {
-				c.forget(name, o)
+				c.forget(k, o)
 			}
 		}()
 	}
@@ -127,23 +150,26 @@ func (c *conns) get(ctx context.Context, name string) (engine.DB, config.Connect
 	return db, entry, nil
 }
 
-// reopen closes the database opened for name, so its next call dials again: for a secret that changed in the
+// reopen closes the databases opened for name, so its next call dials again: for a secret that changed in the
 // keyring under an entry that did not.
 func (c *conns) reopen(name string) {
-	c.mu.Lock()
-	o := c.open[name]
-	delete(c.open, name)
-	c.mu.Unlock()
-	if o != nil {
-		o.close()
+	for _, u := range []use{toRead, toWrite} {
+		k := key{name: name, use: u}
+		c.mu.Lock()
+		o := c.open[k]
+		delete(c.open, k)
+		c.mu.Unlock()
+		if o != nil {
+			o.close()
+		}
 	}
 }
 
-// forget drops o from the open databases, unless another has taken its name since.
-func (c *conns) forget(name string, o *opened) {
+// forget drops o from the open databases, unless another has taken its place since.
+func (c *conns) forget(k key, o *opened) {
 	c.mu.Lock()
-	if c.open[name] == o {
-		delete(c.open, name)
+	if c.open[k] == o {
+		delete(c.open, k)
 	}
 	c.mu.Unlock()
 }
@@ -160,7 +186,7 @@ func notOffered(name string) error {
 	return fmt.Errorf("no connection named %q is turned on for AI access: list_connections names the ones that are", name)
 }
 
-func (c *conns) dial(ctx context.Context, cfg config.Config, entry config.Connection) (engine.DB, error) {
+func (c *conns) dial(ctx context.Context, cfg config.Config, entry config.Connection, u use) (engine.DB, error) {
 	ctx, cancel := context.WithTimeout(ctx, cfg.ConnectTimeout.Std())
 	defer cancel()
 	resolved, err := entry.ForAI().Resolved(ctx, c.secrets)
@@ -169,8 +195,10 @@ func (c *conns) dial(ctx context.Context, cfg config.Config, entry config.Connec
 	}
 	params := resolved.Params(cfg)
 	// A read-only session where the engine holds one and AI read-only too. Elsewhere read-only access stands on the
-	// AI login: Oracle's session, which a statement turns off, kept 18c, which refuses one, from opening.
-	params.ReadOnly = params.ReadOnly || entry.MCP == config.MCPReadOnly &&
+	// AI login: Oracle's session, which a statement turns off, kept 18c, which refuses one, from opening. A pooler
+	// holds no session, and each statement's own guard holds through one.
+	readOnly := entry.MCP == config.MCPReadOnly || entry.MCP == config.MCPApproveWrites && u == toRead
+	params.ReadOnly = params.ReadOnly || readOnly && !params.Pooler &&
 		c.drivers.Supports(params.Engine, dbselectv1.Capability_CAPABILITY_AI_READ_ONLY) &&
 		c.drivers.Supports(params.Engine, dbselectv1.Capability_CAPABILITY_READ_ONLY_SESSION)
 	params.ApplicationName = applicationName
@@ -204,10 +232,10 @@ func (c *conns) sweep(idle time.Duration) {
 	cfg := c.store.Config()
 	var stale []*opened
 	c.mu.Lock()
-	for name, o := range c.open {
-		entry, _ := cfg.Connection(name)
+	for k, o := range c.open {
+		entry, _ := cfg.Connection(k.name)
 		if time.Since(o.used) > idle || !reflect.DeepEqual(o.entry, entry) {
-			delete(c.open, name)
+			delete(c.open, k)
 			stale = append(stale, o)
 		}
 	}
@@ -220,7 +248,7 @@ func (c *conns) sweep(idle time.Duration) {
 func (c *conns) closeAll() {
 	c.mu.Lock()
 	all := c.open
-	c.open = make(map[string]*opened)
+	c.open = make(map[key]*opened)
 	c.mu.Unlock()
 	for _, o := range all {
 		o.close()

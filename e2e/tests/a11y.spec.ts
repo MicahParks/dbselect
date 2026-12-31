@@ -23,6 +23,7 @@ import {
   stageEdit,
   structureBar,
 } from "./helpers";
+import { answerApprovals } from "./mcp";
 
 // Each settings page is named in the list as its own heading names it.
 const settingsPages = ["General", "AI clients", "Privacy", "Config file"];
@@ -129,6 +130,64 @@ for (const colorScheme of ["light", "dark"] as const) {
       await expectAccessible(page, "the confirm before a write");
       await ask.getByRole("button", { name: "Cancel" }).click();
       await expect(ask).toHaveCount(0);
+    });
+
+    test("the writes AI clients ask for, waiting and decided", async ({ page }) => {
+      const at = (minutes: number) => new Date(Date.now() + minutes * 60_000).toISOString();
+      const asked = {
+        kind: "APPROVAL_KIND_STATEMENTS",
+        connection: "prod",
+        engine: "ENGINE_POSTGRESQL",
+        host: "db.example.com",
+        database: "shop",
+        username: "app",
+        client: "robot 2.1",
+        createTime: at(-1),
+        expireTime: at(4),
+      };
+      const decided = { ...asked, decideTime: at(0) };
+      await answerApprovals(page, [
+        { ...asked, id: "5", state: "APPROVAL_STATE_WAITING", text: "DELETE FROM b -- \u202eall" },
+        { ...asked, id: "4", state: "APPROVAL_STATE_WAITING", text: "UPDATE a SET b = 1" },
+        {
+          ...decided,
+          id: "3",
+          state: "APPROVAL_STATE_FAILED",
+          text: "SELECT 1; SELECT x",
+          outcomes: [
+            { statement: 1, command: "SELECT 1" },
+            { statement: 2, error: "no such column" },
+          ],
+        },
+        { ...decided, id: "2", state: "APPROVAL_STATE_EXPIRED", text: "DROP TABLE a" },
+        {
+          ...decided,
+          id: "1",
+          state: "APPROVAL_STATE_REFUSED",
+          text: "DROP TABLE b",
+          reason: "no",
+        },
+      ]);
+      await page.goto("/connect");
+      const notice = page.getByRole("complementary", { name: "AI writes" });
+      await expect(notice).toContainText("2 AI writes waiting");
+      await expectAccessible(page, "the notice of an AI client's write");
+      await notice.getByRole("button", { name: "Review" }).click();
+      const dialog = openDialog(page, "AI writes");
+      await dialog
+        .getByRole("list", { name: "Waiting AI writes" })
+        .getByRole("button", { name: /DELETE/ })
+        .click();
+      await expect(dialog.getByRole("button", { name: "Approve and run" })).toBeEnabled();
+      await expectAccessible(page, "an AI client's write that waits");
+      await dialog.getByRole("tab", { name: "Decided" }).click();
+      await dialog.locator("wa-details").first().click();
+      await expect(dialog.getByText("no such column")).toBeVisible();
+      await expectAccessible(page, "the AI writes that were decided");
+      await page.setViewportSize({ width: 390, height: 780 });
+      await dialog.getByRole("tab", { name: /^Waiting/ }).click();
+      await expect(dialog.getByRole("list", { name: "Waiting AI writes" })).toBeVisible();
+      await expectAccessible(page, "the AI writes that wait, on a narrow window");
     });
 
     test("the settings pages and an import's choices", async ({ page }) => {

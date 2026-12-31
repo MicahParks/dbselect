@@ -94,9 +94,9 @@ They come from the task API, each named by its task's id. A REST client keeps no
 
 ## AI clients
 
-An AI client's access to an Elasticsearch connection can be **Off**, **Read-only**, or **Read and write**.
+An AI client's access to an Elasticsearch connection can be **Off**, **Read-only**, **Approve each write**, or **Read and write**.
 
-The last two work the same, since Elasticsearch's SQL has no statement that writes, so a write is refused either way. A chart's statement runs the same way.
+The last three read the same, since Elasticsearch's SQL has no statement that writes, so a write is refused at each. With **Approve each write**, a statement sent to `execute` waits for you first. A chart's statement runs the same way.
 
 dbSelect never hands the password or the API key to an AI client, which reaches the cluster only through the SQL dbSelect sends.
 

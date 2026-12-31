@@ -1,0 +1,262 @@
+/*
+ * The writes AI clients ask for: a notice at the foot of the window, a badge at the top of every screen, and the
+ * dialog where each is approved or refused beside the whole of what will run.
+ */
+.ai-writes-badge {
+  height: 1.5rem;
+}
+
+.ai-write-notice {
+  position: fixed;
+  z-index: 20;
+  inset-inline-end: var(--wa-space-m);
+  inset-block-end: calc(var(--db-status-height) + var(--wa-space-m));
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-xs);
+  width: min(24rem, calc(100vw - 2 * var(--wa-space-s)));
+  padding: var(--wa-space-s) var(--wa-space-m);
+  border-block-start: var(--db-band) solid var(--wa-color-warning-border-loud);
+  box-shadow: var(--wa-shadow-m);
+}
+
+.ai-write-notice p,
+.ai-writes-dialog p {
+  margin: 0;
+}
+
+.ai-write-who {
+  overflow-wrap: anywhere;
+}
+
+.ai-write-excerpt {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--wa-color-text-quiet);
+  font-size: var(--wa-font-size-s);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.ai-write-notice-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-2xs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ai-write-notice-list > li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--wa-space-xs);
+  min-width: 0;
+}
+
+.ai-write-notice-foot {
+  display: flex;
+  align-items: center;
+  gap: var(--wa-space-2xs);
+}
+
+.ai-write-notice-foot > :first-child {
+  margin-inline-end: auto;
+}
+
+.ai-writes-dialog {
+  --width: min(60rem, calc(100vw - 2 * var(--wa-space-s)));
+}
+
+.ai-writes-dialog[data-mark-ink]::part(header) {
+  box-shadow: inset 0 var(--db-band) 0 0 var(--db-mark);
+}
+
+.ai-writes-dialog > [role="tabpanel"]:not([hidden]) {
+  margin-block-start: var(--wa-space-m);
+}
+
+.ai-writes-waiting[data-list="true"] {
+  display: grid;
+  grid-template-columns: minmax(0, 18rem) minmax(0, 1fr);
+  gap: var(--wa-space-m);
+}
+
+.ai-writes-list > ul {
+  display: flex;
+  flex-direction: column;
+  max-height: 60vh;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  border: var(--db-frame);
+  list-style: none;
+  scrollbar-width: thin;
+}
+
+.ai-writes-list > wa-button {
+  margin-block-end: var(--wa-space-xs);
+}
+
+.ai-writes-list li + li {
+  border-block-start: var(--db-rule);
+}
+
+.ai-writes-list button {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-3xs);
+  box-sizing: border-box;
+  width: 100%;
+  padding: var(--wa-space-xs) var(--wa-space-s);
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: var(--wa-font-size-s);
+  text-align: start;
+  cursor: pointer;
+}
+
+.ai-writes-list button:hover {
+  background-color: var(--wa-color-neutral-fill-quiet);
+}
+
+.ai-writes-list button[aria-current="true"] {
+  background-color: var(--wa-color-brand-fill-quiet);
+  box-shadow: inset var(--db-band) 0 0 0 var(--wa-color-brand-fill-loud);
+}
+
+.ai-writes-list button > .mono {
+  max-width: 100%;
+}
+
+.ai-writes-list-head {
+  display: flex;
+  align-items: center;
+  gap: var(--wa-space-xs);
+  min-width: 0;
+  max-width: 100%;
+}
+
+.ai-write-detail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-s);
+  min-width: 0;
+}
+
+.ai-write-detail > wa-button {
+  align-self: start;
+}
+
+.ai-write-facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wa-space-2xs) var(--wa-space-m);
+  font-size: var(--wa-font-size-s);
+  overflow-wrap: anywhere;
+}
+
+.asked-sql {
+  max-height: min(20rem, 38vh);
+  margin: 0;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+/* A character that does not show, written as its code point. */
+.unseen {
+  padding: 0 0.2em;
+  border: var(--db-rule-width) solid var(--wa-color-danger-border-loud);
+  background-color: var(--wa-color-danger-fill-quiet);
+  color: var(--wa-color-danger-on-quiet);
+  font-size: 0.85em;
+}
+
+.ai-write-outcome {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-xs);
+}
+
+.ai-write-outcome > ol {
+  max-height: 10rem;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  font-size: var(--wa-font-size-s);
+  list-style: none;
+}
+
+.ai-writes-decided {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-s);
+}
+
+.ai-writes-record {
+  border: var(--db-frame);
+}
+
+.ai-writes-record-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wa-space-2xs) var(--wa-space-xs);
+  min-width: 0;
+  font-size: var(--wa-font-size-s);
+}
+
+.ai-writes-record-sql {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+.ai-writes-record-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-s);
+}
+
+@media (width < 48rem) {
+  .ai-writes-badge-words {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .ai-write-notice {
+    inset-inline: var(--wa-space-s);
+    inset-block-end: var(--wa-space-s);
+    width: auto;
+  }
+
+  .ai-write-excerpt {
+    -webkit-line-clamp: 1;
+  }
+
+  .ai-writes-waiting[data-list="true"] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* Refuse and Approve share a row in halves, and Close is under them, where no thumb reaches for an answer. */
+  .ai-writes-dialog::part(footer) {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .ai-writes-close {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+}

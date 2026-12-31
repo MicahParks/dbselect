@@ -65,11 +65,11 @@ To use another copy of a tool, type its full path in its row and save. In the de
 
 AI clients sets up dbSelect's MCP server in three numbered steps. Nothing here waits for **Save**: each setting is saved as you set it, and the server follows at once.
 
-| Step                                    | What you set                                                                                      | Explained in                                                                      |
-| --------------------------------------- | ------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| 1. **Turn on the server**               | **MCP server**, **Listen address**, and **Require the token**                                     | [Turn on the server](/docs/ai-clients#turn-on-the-server)                         |
-| 2. **Choose what AI clients may reach** | each saved connection's level, **Off**, **Read-only**, or **Read and write**, and **Dump folder** | [Turn a connection on](/docs/ai-clients#turn-a-connection-on)                     |
-| 3. **Connect your client**              | nothing: it shows the text each client needs, and the token                                       | [Add dbSelect to your AI client](/docs/ai-clients#add-dbselect-to-your-ai-client) |
+| Step                                    | What you set                                                                                                              | Explained in                                                                      |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| 1. **Turn on the server**               | **MCP server**, **Listen address**, and **Require the token**                                                             | [Turn on the server](/docs/ai-clients#turn-on-the-server)                         |
+| 2. **Choose what AI clients may reach** | each saved connection's level, **Off**, **Read-only**, **Approve each write**, or **Read and write**, and **Dump folder** | [Turn a connection on](/docs/ai-clients#turn-a-connection-on)                     |
+| 3. **Connect your client**              | nothing: it shows the text each client needs, and the token                                                               | [Add dbSelect to your AI client](/docs/ai-clients#add-dbselect-to-your-ai-client) |
 
 **Dump folder** is the one folder where the `dump_database` tool writes for an AI client. Each dump is a new file there, and none is ever replaced. It's empty at first, and until you set it the tool is refused.
 
