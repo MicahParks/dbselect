@@ -16,6 +16,7 @@ import type { Impact } from "~/impact/use-impact";
 import { useSaveKey } from "~/lib/save-key";
 import { useAskWrite } from "~/workspace/confirm-writes";
 import { useWorkspace } from "~/workspace/context";
+import { SqlText } from "./sql-text";
 import { changesLabel } from "./store";
 
 /**
@@ -216,13 +217,11 @@ export function ChangesBar({
                 after="discard this change here"
               />
             ) : statements.data ? (
-              <pre
+              <SqlText
                 className="changes-sql enter"
-                aria-label={`Statements of the ${name.toLowerCase()}`}
-                tabIndex={0}
-              >
-                {statements.data.join("\n")}
-              </pre>
+                label={`Statements of the ${name.toLowerCase()}`}
+                text={statements.data.join("\n")}
+              />
             ) : (
               <Busy>Writing the statements…</Busy>
             ))}

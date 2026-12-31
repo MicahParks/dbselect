@@ -185,7 +185,9 @@ message TestDataParent {
   string table = 4;
   // filled is a parent the same fill adds rows to.
   bool filled = 5;
+  // held_rows is how many the parent holds, the planner's estimate where held_estimated.
   uint64 held_rows = 6;
+  bool held_estimated = 7;
 }
 
 message TestDataColumn {
@@ -255,6 +257,8 @@ message TestDataCount {
   uint64 held_rows = 2;
   uint64 rows = 3;
   uint64 duration_millis = 4;
+  // held_estimated is a held_rows of the planner's, not counted.
+  bool held_estimated = 5;
 }
 
 message TestDataDone {

@@ -38,9 +38,11 @@ A foreign key points at rows that exist: the ones the fill adds to the table it 
 
 **Rows are counted** gives a table a number of rows for each row of a table it references, such as up to 10 orders for each customer. If a referenced table is left out and empty, the plan offers to add it.
 
+If no generator makes a column's type, every row gets the column's default. Without a default, the column stays `NULL`. A note under the column says which.
+
 Some columns can't be filled as planned. Each is marked **can't fill**, with the reason and a way past it:
 
-- a type that no generator makes
+- a type that no generator makes, on a column that needs a value and has no default its rows can share
 - a unique column that holds fewer values than the rows you asked for
 - a foreign key with nothing to point at
 

@@ -62,7 +62,10 @@ func TestCreate(t *testing.T) {
 }
 
 func TestFullPath(t *testing.T) {
-	full := filepath.Join(t.TempDir(), "rows.csv")
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	full := filepath.Join(home, "rows.csv")
 	tests := map[string]struct {
 		path string
 		want string
@@ -70,6 +73,7 @@ func TestFullPath(t *testing.T) {
 	}{
 		"a full path":            {path: full, want: full},
 		"a full path is cleaned": {path: filepath.Join(filepath.Dir(full), "x", "..", "rows.csv"), want: full},
+		"a path in the home":     {path: "~/rows.csv", want: full},
 		"a relative path":        {path: "rows.csv", err: ErrPath},
 		"no path":                {err: ErrPath},
 	}

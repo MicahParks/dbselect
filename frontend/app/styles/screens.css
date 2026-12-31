@@ -285,6 +285,7 @@
 
 /* A failure, where it happened. */
 .error-callout {
+  scroll-margin-block-end: var(--wa-space-m);
   animation: db-shake var(--wa-transition-slow) linear;
 }
 

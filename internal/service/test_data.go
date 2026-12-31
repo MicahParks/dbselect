@@ -179,7 +179,7 @@ func testDataPlan(p *testdata.Plan, typed string) *dbselectv1.TestDataPlan {
 		for _, parent := range t.Parents {
 			b.Parents = append(b.Parents, dbselectv1.TestDataParent_builder{
 				ForeignKey: proto.String(parent.ForeignKey), Columns: parent.Columns, Schema: proto.String(parent.Schema), Table: proto.String(parent.Table),
-				Filled: proto.Bool(parent.Filled), HeldRows: proto.Uint64(parent.Held),
+				Filled: proto.Bool(parent.Filled), HeldRows: proto.Uint64(parent.Held), HeldEstimated: proto.Bool(parent.HeldEstimated),
 			}.Build())
 		}
 		for _, c := range t.Columns {
@@ -315,7 +315,7 @@ func testDataCounts(counts []testdata.Count) []*dbselectv1.TestDataCount {
 	out := make([]*dbselectv1.TestDataCount, len(counts))
 	for i, c := range counts {
 		out[i] = dbselectv1.TestDataCount_builder{
-			Table: proto.String(c.Table), HeldRows: proto.Uint64(c.Held), Rows: proto.Uint64(c.Rows), DurationMillis: proto.Uint64(uint64(c.Took.Milliseconds())),
+			Table: proto.String(c.Table), HeldRows: proto.Uint64(c.Held), HeldEstimated: proto.Bool(c.HeldEstimated), Rows: proto.Uint64(c.Rows), DurationMillis: proto.Uint64(uint64(c.Took.Milliseconds())),
 		}.Build()
 	}
 	return out

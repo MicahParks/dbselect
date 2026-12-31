@@ -2330,17 +2330,18 @@ func (b0 TestDataTable_builder) Build() *TestDataTable {
 
 // TestDataParent is a foreign key of a table.
 type TestDataParent struct {
-	state                  protoimpl.MessageState `protogen:"opaque.v1"`
-	xxx_hidden_ForeignKey  *string                `protobuf:"bytes,1,opt,name=foreign_key,json=foreignKey"`
-	xxx_hidden_Columns     []string               `protobuf:"bytes,2,rep,name=columns"`
-	xxx_hidden_Schema      *string                `protobuf:"bytes,3,opt,name=schema"`
-	xxx_hidden_Table       *string                `protobuf:"bytes,4,opt,name=table"`
-	xxx_hidden_Filled      bool                   `protobuf:"varint,5,opt,name=filled"`
-	xxx_hidden_HeldRows    uint64                 `protobuf:"varint,6,opt,name=held_rows,json=heldRows"`
-	XXX_raceDetectHookData protoimpl.RaceDetectHookData
-	XXX_presence           [1]uint32
-	unknownFields          protoimpl.UnknownFields
-	sizeCache              protoimpl.SizeCache
+	state                    protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_ForeignKey    *string                `protobuf:"bytes,1,opt,name=foreign_key,json=foreignKey"`
+	xxx_hidden_Columns       []string               `protobuf:"bytes,2,rep,name=columns"`
+	xxx_hidden_Schema        *string                `protobuf:"bytes,3,opt,name=schema"`
+	xxx_hidden_Table         *string                `protobuf:"bytes,4,opt,name=table"`
+	xxx_hidden_Filled        bool                   `protobuf:"varint,5,opt,name=filled"`
+	xxx_hidden_HeldRows      uint64                 `protobuf:"varint,6,opt,name=held_rows,json=heldRows"`
+	xxx_hidden_HeldEstimated bool                   `protobuf:"varint,7,opt,name=held_estimated,json=heldEstimated"`
+	XXX_raceDetectHookData   protoimpl.RaceDetectHookData
+	XXX_presence             [1]uint32
+	unknownFields            protoimpl.UnknownFields
+	sizeCache                protoimpl.SizeCache
 }
 
 func (x *TestDataParent) Reset() {
@@ -2419,9 +2420,16 @@ func (x *TestDataParent) GetHeldRows() uint64 {
 	return 0
 }
 
+func (x *TestDataParent) GetHeldEstimated() bool {
+	if x != nil {
+		return x.xxx_hidden_HeldEstimated
+	}
+	return false
+}
+
 func (x *TestDataParent) SetForeignKey(v string) {
 	x.xxx_hidden_ForeignKey = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 6)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 7)
 }
 
 func (x *TestDataParent) SetColumns(v []string) {
@@ -2430,22 +2438,27 @@ func (x *TestDataParent) SetColumns(v []string) {
 
 func (x *TestDataParent) SetSchema(v string) {
 	x.xxx_hidden_Schema = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 6)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 7)
 }
 
 func (x *TestDataParent) SetTable(v string) {
 	x.xxx_hidden_Table = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 6)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 7)
 }
 
 func (x *TestDataParent) SetFilled(v bool) {
 	x.xxx_hidden_Filled = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 6)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 7)
 }
 
 func (x *TestDataParent) SetHeldRows(v uint64) {
 	x.xxx_hidden_HeldRows = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 6)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 7)
+}
+
+func (x *TestDataParent) SetHeldEstimated(v bool) {
+	x.xxx_hidden_HeldEstimated = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 6, 7)
 }
 
 func (x *TestDataParent) HasForeignKey() bool {
@@ -2483,6 +2496,13 @@ func (x *TestDataParent) HasHeldRows() bool {
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 5)
 }
 
+func (x *TestDataParent) HasHeldEstimated() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 6)
+}
+
 func (x *TestDataParent) ClearForeignKey() {
 	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
 	x.xxx_hidden_ForeignKey = nil
@@ -2508,6 +2528,11 @@ func (x *TestDataParent) ClearHeldRows() {
 	x.xxx_hidden_HeldRows = 0
 }
 
+func (x *TestDataParent) ClearHeldEstimated() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 6)
+	x.xxx_hidden_HeldEstimated = false
+}
+
 type TestDataParent_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
@@ -2516,8 +2541,10 @@ type TestDataParent_builder struct {
 	Schema     *string
 	Table      *string
 	// filled is a parent the same fill adds rows to.
-	Filled   *bool
-	HeldRows *uint64
+	Filled *bool
+	// held_rows is how many the parent holds, the planner's estimate where held_estimated.
+	HeldRows      *uint64
+	HeldEstimated *bool
 }
 
 func (b0 TestDataParent_builder) Build() *TestDataParent {
@@ -2525,25 +2552,29 @@ func (b0 TestDataParent_builder) Build() *TestDataParent {
 	b, x := &b0, m0
 	_, _ = b, x
 	if b.ForeignKey != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 6)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 7)
 		x.xxx_hidden_ForeignKey = b.ForeignKey
 	}
 	x.xxx_hidden_Columns = b.Columns
 	if b.Schema != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 6)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 7)
 		x.xxx_hidden_Schema = b.Schema
 	}
 	if b.Table != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 6)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 7)
 		x.xxx_hidden_Table = b.Table
 	}
 	if b.Filled != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 6)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 7)
 		x.xxx_hidden_Filled = *b.Filled
 	}
 	if b.HeldRows != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 6)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 7)
 		x.xxx_hidden_HeldRows = *b.HeldRows
+	}
+	if b.HeldEstimated != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 6, 7)
+		x.xxx_hidden_HeldEstimated = *b.HeldEstimated
 	}
 	return m0
 }
@@ -3464,6 +3495,7 @@ type TestDataCount struct {
 	xxx_hidden_HeldRows       uint64                 `protobuf:"varint,2,opt,name=held_rows,json=heldRows"`
 	xxx_hidden_Rows           uint64                 `protobuf:"varint,3,opt,name=rows"`
 	xxx_hidden_DurationMillis uint64                 `protobuf:"varint,4,opt,name=duration_millis,json=durationMillis"`
+	xxx_hidden_HeldEstimated  bool                   `protobuf:"varint,5,opt,name=held_estimated,json=heldEstimated"`
 	XXX_raceDetectHookData    protoimpl.RaceDetectHookData
 	XXX_presence              [1]uint32
 	unknownFields             protoimpl.UnknownFields
@@ -3526,24 +3558,36 @@ func (x *TestDataCount) GetDurationMillis() uint64 {
 	return 0
 }
 
+func (x *TestDataCount) GetHeldEstimated() bool {
+	if x != nil {
+		return x.xxx_hidden_HeldEstimated
+	}
+	return false
+}
+
 func (x *TestDataCount) SetTable(v string) {
 	x.xxx_hidden_Table = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 4)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 5)
 }
 
 func (x *TestDataCount) SetHeldRows(v uint64) {
 	x.xxx_hidden_HeldRows = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 4)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 5)
 }
 
 func (x *TestDataCount) SetRows(v uint64) {
 	x.xxx_hidden_Rows = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 4)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 5)
 }
 
 func (x *TestDataCount) SetDurationMillis(v uint64) {
 	x.xxx_hidden_DurationMillis = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 4)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 5)
+}
+
+func (x *TestDataCount) SetHeldEstimated(v bool) {
+	x.xxx_hidden_HeldEstimated = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 5)
 }
 
 func (x *TestDataCount) HasTable() bool {
@@ -3574,6 +3618,13 @@ func (x *TestDataCount) HasDurationMillis() bool {
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 3)
 }
 
+func (x *TestDataCount) HasHeldEstimated() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 4)
+}
+
 func (x *TestDataCount) ClearTable() {
 	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
 	x.xxx_hidden_Table = nil
@@ -3594,6 +3645,11 @@ func (x *TestDataCount) ClearDurationMillis() {
 	x.xxx_hidden_DurationMillis = 0
 }
 
+func (x *TestDataCount) ClearHeldEstimated() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 4)
+	x.xxx_hidden_HeldEstimated = false
+}
+
 type TestDataCount_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
@@ -3601,6 +3657,8 @@ type TestDataCount_builder struct {
 	HeldRows       *uint64
 	Rows           *uint64
 	DurationMillis *uint64
+	// held_estimated is a held_rows of the planner's, not counted.
+	HeldEstimated *bool
 }
 
 func (b0 TestDataCount_builder) Build() *TestDataCount {
@@ -3608,20 +3666,24 @@ func (b0 TestDataCount_builder) Build() *TestDataCount {
 	b, x := &b0, m0
 	_, _ = b, x
 	if b.Table != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 4)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 5)
 		x.xxx_hidden_Table = b.Table
 	}
 	if b.HeldRows != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 4)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 5)
 		x.xxx_hidden_HeldRows = *b.HeldRows
 	}
 	if b.Rows != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 4)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 5)
 		x.xxx_hidden_Rows = *b.Rows
 	}
 	if b.DurationMillis != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 4)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 5)
 		x.xxx_hidden_DurationMillis = *b.DurationMillis
+	}
+	if b.HeldEstimated != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 5)
+		x.xxx_hidden_HeldEstimated = *b.HeldEstimated
 	}
 	return m0
 }
@@ -4087,7 +4149,7 @@ const file_dbselect_v1_test_data_proto_rawDesc = "" +
 	"sampleRows\x12\x18\n" +
 	"\arefusal\x18\f \x01(\tR\arefusal\x126\n" +
 	"\aproblem\x18\r \x01(\v2\x1c.dbselect.v1.TestDataProblemR\aproblem\x12\x14\n" +
-	"\x05notes\x18\x0e \x03(\tR\x05notes\"\xae\x01\n" +
+	"\x05notes\x18\x0e \x03(\tR\x05notes\"\xd5\x01\n" +
 	"\x0eTestDataParent\x12\x1f\n" +
 	"\vforeign_key\x18\x01 \x01(\tR\n" +
 	"foreignKey\x12\x18\n" +
@@ -4095,7 +4157,8 @@ const file_dbselect_v1_test_data_proto_rawDesc = "" +
 	"\x06schema\x18\x03 \x01(\tR\x06schema\x12\x14\n" +
 	"\x05table\x18\x04 \x01(\tR\x05table\x12\x16\n" +
 	"\x06filled\x18\x05 \x01(\bR\x06filled\x12\x1b\n" +
-	"\theld_rows\x18\x06 \x01(\x04R\bheldRows\"\xac\x04\n" +
+	"\theld_rows\x18\x06 \x01(\x04R\bheldRows\x12%\n" +
+	"\x0eheld_estimated\x18\a \x01(\bR\rheldEstimated\"\xac\x04\n" +
 	"\x0eTestDataColumn\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x12\n" +
 	"\x04type\x18\x02 \x01(\tR\x04type\x12-\n" +
@@ -4130,12 +4193,13 @@ const file_dbselect_v1_test_data_proto_rawDesc = "" +
 	"\x04rows\x18\x03 \x01(\x04R\x04rows\"^\n" +
 	"\x0fTestDataStarted\x12\x17\n" +
 	"\afill_id\x18\x01 \x01(\tR\x06fillId\x122\n" +
-	"\x06tables\x18\x02 \x03(\v2\x1a.dbselect.v1.TestDataCountR\x06tables\"\x7f\n" +
+	"\x06tables\x18\x02 \x03(\v2\x1a.dbselect.v1.TestDataCountR\x06tables\"\xa6\x01\n" +
 	"\rTestDataCount\x12\x14\n" +
 	"\x05table\x18\x01 \x01(\tR\x05table\x12\x1b\n" +
 	"\theld_rows\x18\x02 \x01(\x04R\bheldRows\x12\x12\n" +
 	"\x04rows\x18\x03 \x01(\x04R\x04rows\x12'\n" +
-	"\x0fduration_millis\x18\x04 \x01(\x04R\x0edurationMillis\"\xd5\x01\n" +
+	"\x0fduration_millis\x18\x04 \x01(\x04R\x0edurationMillis\x12%\n" +
+	"\x0eheld_estimated\x18\x05 \x01(\bR\rheldEstimated\"\xd5\x01\n" +
 	"\fTestDataDone\x122\n" +
 	"\x06tables\x18\x01 \x03(\v2\x1a.dbselect.v1.TestDataCountR\x06tables\x12'\n" +
 	"\x0fduration_millis\x18\x02 \x01(\x04R\x0edurationMillis\x12\x1a\n" +

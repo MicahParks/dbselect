@@ -143,7 +143,7 @@ func (t *Table) keep(ctx context.Context, c *Column) error {
 	if err != nil || p == nil {
 		return err
 	}
-	p.Message = "A unique " + c.Type + " made this way holds at most " + grouped(p.Most) + " more values, and " + grouped(t.Rows) + " rows are asked for."
+	p.Message = "A unique " + c.Type + " made this way holds " + more(p.Most, "value") + ", and " + grouped(t.Rows) + " rows are asked for."
 	c.Problem = p
 	return nil
 }
@@ -167,7 +167,7 @@ func (t *Table) pair(ctx context.Context, key []string, columns []*Column, first
 	if err != nil || p == nil {
 		return err
 	}
-	p.Message = first.toName + " and " + second.toName + " that share their " + second.names[second.shared[0]] + " give at most " + grouped(p.Most) + " more pairs, and " + grouped(t.Rows) + " rows are asked for."
+	p.Message = first.toName + " and " + second.toName + " that share their " + second.names[second.shared[0]] + " give " + more(p.Most, "pair") + ", and " + grouped(t.Rows) + " rows are asked for."
 	t.Problem = p
 	return nil
 }
@@ -223,9 +223,9 @@ func (t *Table) product(ctx context.Context, key []string, columns []*Column, li
 		names = append(names, c.Name)
 	}
 	if len(names) == 1 {
-		p.Message = strings.Join(key, ", ") + " is unique, and " + names[0] + " will hold " + grouped(size) + " rows, so " + t.Name + " takes at most " + grouped(p.Most) + " more."
+		p.Message = strings.Join(key, ", ") + " is unique, and " + names[0] + " will hold " + grouped(size) + " rows, so " + t.Name + " takes " + more(p.Most, "") + "."
 	} else {
-		p.Message = strings.Join(names, " × ") + " gives at most " + grouped(p.Most) + " more pairs, and " + grouped(t.Rows) + " rows are asked for."
+		p.Message = strings.Join(names, " × ") + " gives " + more(p.Most, "pair") + ", and " + grouped(t.Rows) + " rows are asked for."
 	}
 	t.Problem = p
 	return nil
@@ -357,6 +357,20 @@ func (t *Table) retry(ctx context.Context, key []string, columns []*Column) erro
 		}
 	}
 	return nil
+}
+
+// more is how many more there may be of a thing.
+func more(n uint64, one string) string {
+	switch {
+	case one != "" && n != 1:
+		one = " " + one + "s"
+	case one != "":
+		one = " " + one
+	}
+	if n == 0 {
+		return "no more" + one
+	}
+	return "at most " + grouped(n) + " more" + one
 }
 
 // grouped writes a count with a comma each three digits.

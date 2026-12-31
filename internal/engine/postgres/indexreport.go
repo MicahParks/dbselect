@@ -627,6 +627,9 @@ func older(version string, major, minor int) bool {
 }
 
 func (d *PostgreSQL) QueryTexts(ctx context.Context, _ bool, queries []*engine.QueryCounter) error {
+	if len(queries) == 0 {
+		return nil
+	}
 	ids := make([]int64, 0, len(queries))
 	byKey := make(map[string]*engine.QueryCounter, len(queries))
 	for _, q := range queries {

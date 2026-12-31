@@ -213,6 +213,11 @@
   width: 11rem;
 }
 
+/* Fill stands at the end of its line, the second one too. */
+.gen-pane .compare-strip > .cta {
+  margin-inline-start: auto;
+}
+
 .gen-kept {
   color: var(--wa-color-success-on-quiet);
 }
@@ -240,6 +245,33 @@
   }
 }
 
+@container content (width < 56rem) {
+  /* A column's name takes a line of its own too, where beside its generator it would break within a word. */
+  .gen-column {
+    grid-template-columns: minmax(0, 1fr) 8rem 7rem;
+  }
+
+  .gen-name,
+  .gen-database,
+  .gen-settings,
+  .gen-under,
+  .gen-column > .gen-samples {
+    grid-column: 1 / -1;
+  }
+
+  .gen-column > .gen-samples {
+    grid-row: 3;
+  }
+
+  .gen-table > .gen-columns-count {
+    display: none;
+  }
+
+  .gen-seed > wa-input {
+    width: 6.5rem;
+  }
+}
+
 @container content (width < 44rem) {
   .gen-table > wa-checkbox {
     min-width: 0;
@@ -254,14 +286,12 @@
     grid-template-columns: minmax(0, 1fr) auto;
   }
 
-  .gen-name,
-  .gen-database,
-  .gen-generator,
-  .gen-settings,
-  .gen-under,
-  .gen-column > .gen-samples {
-    grid-row: auto;
+  .gen-generator {
     grid-column: 1 / -1;
+  }
+
+  .gen-column > .gen-samples {
+    grid-row: 4;
   }
 
   .gen-samples {

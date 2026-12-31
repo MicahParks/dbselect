@@ -177,6 +177,48 @@ test("a fill that is cancelled keeps no row, and its tab is not closed under it 
   });
 });
 
+test("a fill whose end was lost has its rows counted, where the planner's estimate is older", async ({
+  page,
+}) => {
+  const old = `
+    CREATE TABLE SRC.towns (id integer PRIMARY KEY, name text NOT NULL) WITH (autovacuum_enabled = false);
+    INSERT INTO SRC.towns SELECT n, 'town ' || n FROM generate_series(1, 7) n;
+    ANALYZE SRC.towns;`;
+  await withSchemas(old, async (schema) => {
+    // With its counters gone, the estimate is the ANALYZE's until the fill, and only what was added after it.
+    await postgres(`SELECT pg_stat_reset_single_table_counters('${schema}.towns'::regclass)`);
+    await connect(page);
+    await plan(page, schema, "towns");
+    // The rows are committed, and the message that says so never arrives.
+    await page.route("**/FillTestData", async (route) => {
+      const response = await route.fetch();
+      const body = await response.body();
+      const kept: Buffer[] = [];
+      for (let at = 0; at < body.length;) {
+        const end = at + 5 + body.readUInt32BE(at + 1);
+        const message = body.subarray(at, end);
+        if (!message.includes('"done"')) {
+          kept.push(message);
+        }
+        at = end;
+      }
+      await route.fulfill({ response, body: Buffer.concat(kept) });
+    });
+    await rows(page, "towns").fill("5");
+    await bar(page).getByRole("button", { name: "Fill 1 table…" }).click();
+    const ask = openDialog(page, "Fill 1 table in dbselect @ localhost");
+    await ask.getByRole("textbox", { name: /^Type dbselect/ }).fill("dbselect");
+    await ask.getByRole("button", { name: "Fill 1 table" }).click();
+    await expect(page.getByText("cannot say how the fill ended")).toBeVisible();
+    await page.getByRole("button", { name: "Count the rows" }).click();
+    await expect(
+      page
+        .getByRole("table", { name: "The rows there before and now" })
+        .getByRole("row", { name: /towns/ }),
+    ).toHaveText(/^towns\s*7\s*12$/);
+  });
+});
+
 test("what cannot be filled says why and the way on, and a refused row leaves every table as it was", async ({
   page,
 }) => {

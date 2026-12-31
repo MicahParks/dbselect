@@ -245,6 +245,18 @@
   list-style: none;
 }
 
+/* A kind of many words goes on to a second line in a narrow dialog. */
+.dbml-left wa-button {
+  max-width: 100%;
+}
+
+.dbml-left wa-button::part(base) {
+  height: auto;
+  min-height: var(--wa-form-control-height);
+  white-space: normal;
+  text-align: start;
+}
+
 .dbml-names {
   overflow: auto;
   max-height: 10rem;

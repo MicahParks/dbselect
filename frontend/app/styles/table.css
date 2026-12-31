@@ -288,15 +288,7 @@
 
 .changes-sql {
   flex: none;
-  margin: 0;
   max-height: 12rem;
-  padding: var(--wa-space-s);
-  overflow: auto;
-  border: var(--db-frame);
-  background-color: var(--wa-color-surface-lowered);
-  font-family: var(--wa-font-family-code);
-  font-size: var(--db-font-size-data);
-  white-space: pre;
 }
 
 .changes-note {

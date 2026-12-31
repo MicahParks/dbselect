@@ -65,7 +65,7 @@
   width: 100%;
 }
 
-/* How a table's file is read takes the head's room, and a narrow pane folds its parts into one chip. */
+/* How a table's file is read takes the head's room, and a narrow pane makes one button of its parts. */
 .file-facts {
   display: flex;
   flex: 1 1 0;
@@ -82,10 +82,29 @@
   flex: none;
 }
 
+/* One line high, so a part with no room for all of it wraps out of sight instead of being cut. */
 .file-facts > .file-facts-short {
   display: none;
-  min-width: 0;
   flex: 0 1 auto;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--wa-space-2xs);
+  min-width: 0;
+  height: calc(1lh + 2 * var(--wa-border-width-s));
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-family: inherit;
+  font-size: var(--wa-font-size-2xs);
+  line-height: 1.7;
+  cursor: pointer;
+}
+
+.file-facts-short > .chip {
+  display: block;
+  padding-inline: var(--wa-space-2xs);
   overflow: hidden;
   text-overflow: ellipsis;
 }
@@ -308,7 +327,14 @@
   }
 
   .file-facts > .file-facts-short {
-    display: block;
+    display: flex;
+  }
+}
+
+/* The Problems tab beside it counts the same rows. */
+@container content (40rem <= width < 56rem) {
+  .file-facts-bad {
+    display: none;
   }
 }
 

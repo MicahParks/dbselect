@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+
+	"github.com/MicahParks/dbselect/internal/homedir"
 )
 
 var (
@@ -22,13 +24,14 @@ func (e pathError) Error() string { return string(e) }
 
 func (pathError) Is(target error) bool { return target == ErrPath }
 
-// FullPath is path cleaned, refused where it is not a full one: a relative path would be the app's working
-// directory's, which the customer never chose.
+// FullPath is path cleaned, a leading ~/ taken as the home directory, and refused where it is not a full one: a
+// relative path would be the app's working directory's, which the customer never chose.
 func FullPath(path string) (string, error) {
-	if path == "" || !filepath.IsAbs(path) {
-		return "", pathError(fmt.Sprintf("the file must be named by its full path, not %q", path))
+	full := homedir.Expand(path)
+	if !filepath.IsAbs(full) {
+		return "", pathError(fmt.Sprintf("the file must be named by its full path, or one that starts with ~/, not %q", path))
 	}
-	return filepath.Clean(path), nil
+	return filepath.Clean(full), nil
 }
 
 // Create opens part for a writer of final, refusing a final path that exists unless overwrite. Without overwrite,

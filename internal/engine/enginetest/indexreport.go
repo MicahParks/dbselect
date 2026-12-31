@@ -283,6 +283,9 @@ func SlowQueries(t *testing.T, s Slow) {
 		if len(before.Gaps) != 1 || !strings.Contains(before.Gaps[0].GetMessage(), s.Off) || before.Gaps[0].GetRemedy() == "" || len(before.Queries) > 0 {
 			t.Errorf("a server that keeps no counters: %v", before.Gaps)
 		}
+		if err := lister.QueryTexts(ctx, true, nil); err != nil {
+			t.Errorf("the texts of no statement: %v", err)
+		}
 		return
 	}
 	if len(before.Gaps) > 0 {

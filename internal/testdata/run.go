@@ -36,9 +36,10 @@ const (
 
 // Count is one table of a fill.
 type Count struct {
-	Table      string
-	Held, Rows uint64
-	Took       time.Duration
+	Table         string
+	Held, Rows    uint64
+	HeldEstimated bool
+	Took          time.Duration
 }
 
 // NotReady is a plan with a problem.
@@ -99,7 +100,7 @@ func Fill(ctx context.Context, facts *Facts, recipe Recipe, watch Watch) ([]Coun
 	counts := make([]Count, len(whole.Order))
 	small := true
 	for i, t := range whole.Order {
-		counts[i] = Count{Table: t.Name, Held: t.Held, Rows: t.Rows}
+		counts[i] = Count{Table: t.Name, Held: t.Held, HeldEstimated: t.HeldEstimated, Rows: t.Rows}
 		small = small && t.Rows <= triedRows
 	}
 	if watch.Started != nil {
@@ -335,7 +336,7 @@ func (r *run) load(ctx context.Context, w engine.FillWriter, p *Plan, stage Stag
 			return &Refused{Table: t.Name, Err: err}
 		}
 		if counts != nil {
-			counts[i] = Count{Table: t.Name, Held: t.Held, Rows: t.Rows, Took: time.Since(began)}
+			counts[i] = Count{Table: t.Name, Held: t.Held, HeldEstimated: t.HeldEstimated, Rows: t.Rows, Took: time.Since(began)}
 		}
 	}
 	for _, l := range p.late {

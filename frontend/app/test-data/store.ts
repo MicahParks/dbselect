@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 
-import type { TestDataPlan } from "~/gen/dbselect/v1/test_data_pb";
+import type { TestDataPlan, TestDataTable } from "~/gen/dbselect/v1/test_data_pb";
 import { client } from "~/lib/api";
 import { listenerSet } from "~/lib/listeners";
 import { invalidateCatalog } from "~/lib/session";
@@ -63,7 +63,7 @@ export interface TestDataState {
   said: string;
   run: Run;
   /** counted are the rows of each table read again after a connection was lost, by its name. */
-  counted: Readonly<Record<string, bigint>> | undefined;
+  counted: Readonly<Record<string, TestDataTable>> | undefined;
   counting: boolean;
   countError: unknown;
   saving: Saving | undefined;
@@ -380,6 +380,7 @@ export class TestData {
   /** count reads how many rows each table holds now, after a connection was lost. */
   async count(): Promise<void> {
     const { place } = this;
+    const { recipe, run } = this.state;
     if (!place) {
       return;
     }
@@ -387,11 +388,16 @@ export class TestData {
     try {
       const { plan } = await client.planTestData({
         ...place,
-        recipe: { seed: this.state.recipe.seed, today: this.state.recipe.today },
+        // A table left out of a recipe is not counted: it has the planner's estimate.
+        recipe: {
+          seed: recipe.seed,
+          today: recipe.today,
+          tables: run.tables.map((t) => ({ table: t.table, count: { case: "rows", value: 0n } })),
+        },
         refresh: true,
       });
       this.set({
-        counted: Object.fromEntries((plan?.tables ?? []).map((t) => [t.name, t.heldRows])),
+        counted: Object.fromEntries((plan?.tables ?? []).map((t) => [t.name, t])),
       });
     } catch (error) {
       this.set({ countError: error });

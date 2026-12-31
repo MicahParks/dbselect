@@ -39,6 +39,11 @@ export function CellText({ cell }: { cell: Cell | undefined }) {
   return cell.text === "" ? <span className="row-absent">empty</span> : <>{cell.text}</>;
 }
 
+/** isDefault reports a column left to its own default, whose values only the database knows. */
+export function isDefault(column: TestDataColumn): boolean {
+  return column.generator?.id === "default";
+}
+
 /** Ways are the buttons that put right what cannot be filled. */
 export function Ways({ ways, onWay }: { ways: readonly Way[]; onWay: (way: Way) => void }) {
   return ways.map((way) => (
@@ -68,7 +73,7 @@ function Samples({
       </div>
     );
   }
-  return cells.length === 0 ? (
+  return cells.length === 0 || isDefault(column) ? (
     <span></span>
   ) : (
     <ul className="gen-samples" aria-label={`Samples of ${column.name}`}>
@@ -143,6 +148,7 @@ export function ColumnItem({
   // Where a sequence goes on from is the plan's to find each time, so it is kept only once it is typed.
   const generator: Generator = { ...holds, start: "", ...mine?.generator };
   const set = info !== undefined && settings !== TestDataSettings.NONE;
+  const allNull = chosen === "null";
   const wrong = column.problem;
   const open = set && (opened.includes(key) || (wrong?.setting ?? "") !== "");
   const change = (choice: ColumnEdit) =>
@@ -191,9 +197,9 @@ export function ColumnItem({
         label="NULL"
         of={`percent in ${column.name}`}
         className="gen-null"
-        value={mine?.nullPercent ?? column.nullPercent}
+        value={allNull ? 100 : (mine?.nullPercent ?? column.nullPercent)}
         max={100}
-        disabled={!column.nullable}
+        disabled={!column.nullable || allNull}
         end="%"
         onCount={(nullPercent) => change({ ...mine, nullPercent })}
       />

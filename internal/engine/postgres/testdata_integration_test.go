@@ -37,6 +37,7 @@ func testFill(t *testing.T, url string) {
 			"on_day date", "at_time time", "at_zone time with time zone", "made timestamp", "made_tz timestamptz(3)", "span interval", "cash money", "ip inet", "net cidr", "mac macaddr", "mac8 macaddr8",
 			"p point", "l line", "s lseg", "b box", "pa path", "po polygon", "ci2 circle", "words tsvector", "q tsquery", "x xml", "bits bit(5)", "bitsv bit varying(6)",
 			"r4 int4range", "r8 int8range", "rn numrange", "rd daterange", "rt tsrange", "rz tstzrange", "tags text[]", "nums integer[]", "keys uuid[]",
+			"at_lsn pg_lsn", "from_lsn pg_lsn NOT NULL DEFAULT '0/0'",
 			"mood {schema}.fill_mood NOT NULL", "amount {schema}.fill_amount", "doubled integer GENERATED ALWAYS AS (small * 2) STORED",
 		},
 		Extra: []string{

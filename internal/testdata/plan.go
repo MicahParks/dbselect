@@ -69,6 +69,7 @@ type Parent struct {
 	Columns                   []string
 	Filled                    bool
 	Held                      uint64
+	HeldEstimated             bool
 }
 
 type Column struct {
@@ -526,6 +527,15 @@ func (t *Table) choose() {
 		}
 		c.Problem = setting("follows", "%s is made from a column that is made from it.", c.Name)
 		c.Generator.Follows = nil
+	}
+	for c, guess := range guessed {
+		switch {
+		case !guess:
+		case c.Generator.ID == genDefault:
+			c.Notes = append(c.Notes, fmt.Sprintf("No generator makes a value of %s, so every row gets the column's default.", c.Type))
+		case c.Generator.ID == genNull:
+			c.Notes = append(c.Notes, fmt.Sprintf("No generator makes a value of %s, so every row leaves it NULL.", c.Type))
+		}
 	}
 	for _, c := range t.Columns {
 		if c.Kind != KindNumber || c.typed.Kind == engine.KindFloat || c.typed.Scale != engine.AnyScale {

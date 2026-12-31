@@ -99,7 +99,8 @@ var hints = []hint{
 	{name: like(`(ship|sold|bill(ed)?|deliver(ed)?|contact|customer|employee|full|display|person|author|owner|driver|patient|teacher|student|recipient|cardholder|holder|manager|assignee|reviewer|reporter)_?(to_?)?name$|^(author|assignee|recipient|contact|reviewer|owner)$`), kinds: texts, make: only(genFullName)},
 	{name: like(`(^|_)ext(ension)?$`), kinds: texts, make: matching(`[1-9][0-9]{2}`)},
 	{name: like(`phone|mobile|(^|_)(cell|fax|tel)($|_)`), kinds: texts, make: only("phone")},
-	{name: like(`courtesy|salutation|honorific|^(name_)?prefix$`), kinds: texts, make: oneOfThese("Mr.", "Ms.", "Mx.", "Dr.")},
+	{name: like(`^prefix$`), table: people, kinds: texts, make: oneOfThese("Mr.", "Ms.", "Mx.", "Dr.")},
+	{name: like(`courtesy|salutation|honorific|^name_prefix$`), kinds: texts, make: oneOfThese("Mr.", "Ms.", "Mx.", "Dr.")},
 	{name: like(`job|occupation|profession|contact_title|position_title|^role_title$`), kinds: texts, make: only("job_title")},
 	{name: like(`^title$`), table: people, kinds: texts, make: only("job_title")},
 	{name: like(`dep(artmen)?t(_?name)?$`), kinds: texts, make: only("department")},
@@ -206,6 +207,8 @@ var ahead = like(`expir|due|valid_(to|until)|renew|next_|scheduled`)
 const (
 	usualDays = 730
 	usualNull = 10
+	// perParentRows stand for a count by a parent's rows, which is not known until every column has its generator.
+	perParentRows = 1_000_000
 )
 
 // guess is the generator a column's type, keys, checks, and name say, and how much of it is NULL.
@@ -222,13 +225,29 @@ func (t *Table) guess(c *Column, today int64) (Generator, uint32) {
 		g = Generator{ID: genKey, Parents: ParentsBoth, Spread: SpreadEven}
 	}
 	switch g.ID {
-	case genEmail, genUsername, genFullName, "first_name", "last_name", genTitle, "product", "company", genBoolean, genPassword, "city", "country":
+	case genEmail, genUsername, genFullName, "first_name", "last_name", genTitle, "product", "company", genBoolean, genPassword, "city", "country",
+		genDefault, genNull:
 		null = 0
 	}
 	if c.Key || c.Unique && t.oneNull {
 		null = 0
 	}
 	return g, null
+}
+
+// scarce reports values too few for a column that holds none twice.
+func (t *Table) scarce(c *Column, m made) bool {
+	if !c.Unique && !(c.Key && len(t.facts.rel.GetPrimaryKey()) == 1) || m.apart || m.values == nil {
+		return false
+	}
+	rows := uint64(usualRows)
+	switch {
+	case t.spec.PerParent != nil:
+		rows = perParentRows
+	case t.spec.Rows != nil:
+		rows = *t.spec.Rows
+	}
+	return m.values.size() < t.Held+rows
 }
 
 func (t *Table) named(c *Column, today int64) (Generator, int) {
@@ -275,13 +294,16 @@ func (t *Table) named(c *Column, today int64) (Generator, int) {
 		if g.ID == genMoment && c.Kind == KindDate {
 			g.ID = genDate
 		}
-		if _, p := t.build(c, g); p != nil {
+		if m, p := t.build(c, g); p != nil || t.scarce(c, m) {
 			continue
 		}
 		return g, h.null
 	}
 	g := t.byKind(c)
 	c.clamp(t, &g)
+	if m, p := t.build(c, g); c.Kind == KindNumber && c.ruled.from == nil && c.ruled.to == nil && p == nil && t.scarce(c, m) {
+		g = Generator{ID: genSequence, Step: "1"}
+	}
 	return g, 0
 }
 
@@ -363,8 +385,8 @@ func (t *Table) byKind(c *Column) Generator {
 	case KindBytes:
 		return only(genBytes)
 	case KindOwn:
-		if _, p := t.build(c, only(genOwn)); p != nil && c.HasDefault {
-			return only(genDefault)
+		if _, p := t.build(c, only(genOwn)); p != nil {
+			return c.left()
 		}
 		return only(genOwn)
 	case KindNumber:
@@ -380,10 +402,22 @@ func (t *Table) byKind(c *Column) Generator {
 	switch {
 	case c.most == 36:
 		return only(genUUID)
-	case c.most > 0 && c.most < 12, c.Key:
+	case c.most > 0 && c.most < 12, c.Key, c.Unique:
 		return only("code")
 	case c.most == 0 || c.most > 300:
 		return worded(6, 20)
 	}
 	return worded(2, 6)
+}
+
+// left is what a column of a type no generator makes is left to: its default, or NULL. One that holds no value twice is
+// not left to a default, which may be the same in every row.
+func (c *Column) left() Generator {
+	switch {
+	case c.HasDefault && !c.Unique && !c.Key:
+		return only(genDefault)
+	case c.Nullable && !c.Key && !(c.Unique && c.table.oneNull):
+		return only(genNull)
+	}
+	return only(genOwn)
 }

@@ -463,7 +463,7 @@ func (d *dbmlWriter) indexLine(table string, i *dbselectv1.Index) (string, bool)
 		return "", false
 	}
 	if descendingEnd.MatchString(i.GetDefinition()) {
-		d.omit("index's descendingEnd order", "indexes' descendingEnd order", name)
+		d.omit("index's descending order", "indexes' descending order", name)
 	}
 	if len(i.GetInclude()) > 0 {
 		d.omit("index's included columns", "indexes' included columns", name)

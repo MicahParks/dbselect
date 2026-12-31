@@ -35,6 +35,7 @@ import {
   type Standing,
 } from "./run";
 import type { TestData, TestDataState } from "./store";
+import { heldText } from "./table-item";
 
 /** RunRow is one table of a fill under way: its name, where it stands, and how many of its rows are written. */
 function RunRow({ run, place, standing }: { run: Run; place: number; standing: Standing }) {
@@ -406,8 +407,8 @@ export function FillView({
                 tables={run.tables}
                 cells={(t) => [
                   t.table,
-                  formatCount(t.heldRows),
-                  counted[t.table] === undefined ? "" : formatCount(counted[t.table]!),
+                  heldText(t),
+                  counted[t.table] === undefined ? "" : heldText(counted[t.table]!),
                 ]}
               />
             )}
@@ -449,9 +450,9 @@ export function FillView({
                 >
                   {t.table}
                 </Link>,
-                formatCount(t.heldRows),
+                heldText(t),
                 formatCount(t.rows),
-                formatCount(t.heldRows + t.rows),
+                heldText({ ...t, heldRows: t.heldRows + t.rows }),
               ]}
             />
           </>

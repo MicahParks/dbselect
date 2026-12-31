@@ -17,7 +17,7 @@ import type {
 } from "~/gen/dbselect/v1/test_data_pb";
 import { countOf, formatCount, listOf } from "~/lib/text";
 import { SqlText } from "~/table/sql-text";
-import { CellText, ColumnItem, Ways } from "./column-item";
+import { CellText, ColumnItem, isDefault, Ways } from "./column-item";
 import { CountField } from "./count-field";
 import {
   blockedIn,
@@ -184,8 +184,7 @@ function Meets({
           <span>
             {parent.schema === schema ? parent.table : `${parent.schema}.${parent.table}`} is not in
             the plan, so <span className="mono">{listOf(parent.columns)}</span>{" "}
-            {parent.columns.length === 1 ? "points" : "point"} at its{" "}
-            {countOf(Number(parent.heldRows), "row")}.
+            {parent.columns.length === 1 ? "points" : "point"} at its {heldRows(parent)}.
           </span>
           {parent.schema === schema && (
             <wa-button
@@ -270,6 +269,8 @@ function SampleRows({
                     <td key={c.name} className="mono" title={row.cells[place]?.text}>
                       {c.databaseFills !== "" && row.cells[place]?.isNull !== false ? (
                         <span className="row-absent">{c.databaseFills}</span>
+                      ) : isDefault(c) ? (
+                        <span className="row-absent">its default</span>
                       ) : (
                         <CellText cell={row.cells[place]} />
                       )}
@@ -363,7 +364,9 @@ export function TableItem({ shown, store, state, generators, schema, onReveal }:
           </span>
         )}
         {mine > 0 && <span className="chip">{formatCount(mine)} yours</span>}
-        <span className="chip chip-quiet">{countOf(table.columns.length, "column")}</span>
+        <span className="chip chip-quiet gen-columns-count">
+          {countOf(table.columns.length, "column")}
+        </span>
         {!refused && (
           <wa-button
             size="s"

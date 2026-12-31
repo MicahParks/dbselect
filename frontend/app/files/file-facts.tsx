@@ -8,7 +8,7 @@ import { deletedText, malformed, malformedText, readWords, unsureOf } from "./mo
 
 /**
  * FileFacts are how a table's file is read, a chip for each part, its size, and how many of its rows are malformed.
- * In a narrow pane how it is read is one chip.
+ * In a narrow pane how it is read is one button, of the parts that fit.
  */
 export function FileFacts({
   file,
@@ -21,17 +21,22 @@ export function FileFacts({
 }) {
   const words = readWords(file);
   const deleted = deletedText(file);
-  const short = [...words.slice(0, 3), ...(deleted === "" ? [] : [deleted])].join(" · ");
+  const short = [...words.slice(0, 3), ...(deleted === "" ? [] : [deleted])];
   const bad = malformed(file);
   return (
     <div className="file-facts">
       <button
         type="button"
-        className="chip chip-menu file-facts-short"
-        title={short}
+        className="file-facts-short"
+        title={short.join(" · ")}
         onClick={onReadAs}
       >
-        {short}
+        {short.map((word, i) => (
+          <span key={word} className="chip chip-menu">
+            {i > 0 && <span className="wa-visually-hidden"> · </span>}
+            {word}
+          </span>
+        ))}
       </button>
       {words.map((word) => (
         <span key={word} className="chip file-facts-long">
@@ -64,7 +69,11 @@ export function FileFacts({
         </span>
       )}
       {bad > 0n && (
-        <button type="button" className="chip chip-warning chip-menu" onClick={onProblems}>
+        <button
+          type="button"
+          className="chip chip-warning chip-menu file-facts-bad"
+          onClick={onProblems}
+        >
           <FontAwesomeIcon icon={faTriangleExclamation} /> {formatCount(bad)}
           {file.done ? "" : "+"} {malformedText(file)}
         </button>

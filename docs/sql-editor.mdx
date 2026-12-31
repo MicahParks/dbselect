@@ -507,7 +507,7 @@ An export holds every row the result keeps, in the grid's order, whichever page 
 
 1. Choose **Export** > **Export all rows to file…** above the result. You can also find it by name with <Kbd>Ctrl</Kbd>+<Kbd>K</Kbd>, which takes the statement at the cursor.
 2. Choose a **Format**. For **SQL**, check the **Table name** the `INSERT` statements fill, quoted as the database needs it.
-3. Under **File**, choose **Choose file…**, or type a full path.
+3. Under **File**, choose **Choose file…**, or type a path that is full or starts with `~/`.
 4. Choose **Export**.
 
 dbSelect runs the statement again on a separate connection, so the tab stays free for other work. That run doesn't see what the tab hasn't committed, its temporary tables, or its session settings. A statement that changes rows changes them again, so on a connection with [**Confirm writes**](/docs/connecting#confirm-writes) on, dbSelect asks before it exports one.

@@ -9,6 +9,9 @@ import { speaksSql } from "~/lib/engine";
 import { revealed } from "~/lib/text";
 import { useWorkspace } from "~/workspace/context";
 
+// A longer text, the statements of thousands of changed rows, is drawn plain: each word colored is an element.
+const COLORED = 200_000;
+
 /** colored is SQL as spans of the editor's token classes, so a statement read is colored as one typed is. */
 function colored(
   text: string,
@@ -71,7 +74,7 @@ export function SqlText({
 }) {
   const { connection, traits } = useWorkspace();
   const dialect = written ?? traits?.editorDialect ?? "";
-  const sql = speaksSql(connection.engine);
+  const sql = speaksSql(connection.engine) && text.length <= COLORED;
   const shown = useMemo(() => {
     const written = mark ? (code: string) => marked(code, mark) : unseen ? seen : undefined;
     return sql ? colored(text, sqlDialect(dialect), written) : (written?.(text) ?? text);

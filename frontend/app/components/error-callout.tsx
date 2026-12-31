@@ -1,6 +1,7 @@
 import "@awesome.me/webawesome-pro/dist/components/button/button.js";
 import "@awesome.me/webawesome-pro/dist/components/callout/callout.js";
 import "@awesome.me/webawesome-pro/dist/components/copy-button/copy-button.js";
+import type WaCallout from "@awesome.me/webawesome-pro/dist/components/callout/callout.js";
 import { faArrowRotateRight } from "@fortawesome/sharp-solid-svg-icons/faArrowRotateRight";
 import { faCircleExclamation } from "@fortawesome/sharp-solid-svg-icons/faCircleExclamation";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
@@ -9,6 +10,13 @@ import { Fragment, type ReactNode } from "react";
 import type { QueryError } from "~/gen/dbselect/v1/result_pb";
 import { errorMessage, queryErrorOf } from "~/lib/api";
 import { formatCount } from "~/lib/text";
+
+/** inSight scrolls a dialog to its failure: a dialog's button is always in sight, and its last lines may not be. */
+function inSight(callout: WaCallout | null) {
+  if (callout?.closest("wa-dialog")) {
+    requestAnimationFrame(() => callout.scrollIntoView({ block: "nearest" }));
+  }
+}
 
 /**
  * ErrorCallout shows a failure where it happened: what was being done, the database's or the server's own words,
@@ -35,7 +43,7 @@ export function ErrorCallout({
   const qe = details ?? queryErrorOf(error);
   const message = errorMessage(error);
   return (
-    <wa-callout variant="danger" className="error-callout" role="alert">
+    <wa-callout ref={inSight} variant="danger" className="error-callout" role="alert">
       <span slot="icon">
         <FontAwesomeIcon icon={faCircleExclamation} />
       </span>

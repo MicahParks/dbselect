@@ -68,9 +68,9 @@ func (t *Table) link() {
 		t.links = append(t.links, l)
 		parent := Parent{ForeignKey: l.name, Schema: l.toFacts.schema, Table: l.toName, Columns: l.names}
 		if l.to != nil {
-			parent.Filled, parent.Held = l.to.Filled, l.to.Held
+			parent.Filled, parent.Held, parent.HeldEstimated = l.to.Filled, l.to.Held, l.to.HeldEstimated
 		} else if l.toFacts.data.Rows > 0 {
-			parent.Held = uint64(l.toFacts.data.Rows)
+			parent.Held, parent.HeldEstimated = uint64(l.toFacts.data.Rows), true
 		}
 		t.Parents = append(t.Parents, parent)
 	}

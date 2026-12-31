@@ -342,7 +342,7 @@ type QueryLister interface {
 	// QueryCounters reads every statement's counters, with no text. live asks for the counters that move as a
 	// statement ends, where the engine also keeps a slower history.
 	QueryCounters(ctx context.Context, live bool) (*QueryCounters, error)
-	// QueryTexts sets the text of the statements given.
+	// QueryTexts sets the text of the statements given. Given none, it asks the server nothing.
 	QueryTexts(ctx context.Context, live bool, queries []*QueryCounter) error
 }
 
