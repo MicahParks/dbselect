@@ -311,9 +311,26 @@ const fileKinds = {
       extensions: ["dump", "sql", "bacpac", "archive", "fbk", "dmp", "gz"],
     },
   },
+  // Data files, and a database's dump, which opens by itself.
   data: {
-    title: "Open CSV files",
-    filter: { name: "CSV and text files", extensions: ["csv", "tsv", "tab", "psv", "txt"] },
+    title: "Open data files or a database dump",
+    filter: {
+      name: "Data files and database dumps",
+      extensions: [
+        "csv",
+        "tsv",
+        "tab",
+        "psv",
+        "txt",
+        "sql",
+        "dump",
+        "gz",
+        "zst",
+        "lz4",
+        "backup",
+        "dmp",
+      ],
+    },
   },
   dbml: {
     title: "Choose the DBML file",

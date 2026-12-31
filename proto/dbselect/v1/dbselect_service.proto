@@ -11,6 +11,7 @@ import "dbselect/v1/data_compare.proto";
 import "dbselect/v1/database_tools.proto";
 import "dbselect/v1/dependency.proto";
 import "dbselect/v1/diagram.proto";
+import "dbselect/v1/dump.proto";
 import "dbselect/v1/files.proto";
 import "dbselect/v1/index_report.proto";
 import "dbselect/v1/pipeline.proto";
@@ -222,6 +223,17 @@ service DbSelectService {
   rpc SummarizeFileColumn(SummarizeFileColumnRequest) returns (SummarizeFileColumnResponse);
   // PreviewFile reads a data file's first rows by a layout: a POST, since it names a path.
   rpc PreviewFile(PreviewFileRequest) returns (PreviewFileResponse);
+  // FindDumps says which of some paths are a database's dump, which opens by itself and not among data files: a POST,
+  // since it names paths.
+  rpc FindDumps(FindDumpsRequest) returns (FindDumpsResponse);
+  // GetDump reports how far a connection's dump has been read, and what is in it.
+  rpc GetDump(GetDumpRequest) returns (GetDumpResponse);
+  // ListDumpItems lists what of one kind in a dump is no table's row, the first few hundred.
+  rpc ListDumpItems(ListDumpItemsRequest) returns (ListDumpItemsResponse);
+  // GetDumpDefinition reads the statements that make one of a dump's objects, as the dump has them.
+  rpc GetDumpDefinition(GetDumpDefinitionRequest) returns (GetDumpDefinitionResponse);
+  // SetDumpReading stops the read through a dump, or goes on with it.
+  rpc SetDumpReading(SetDumpReadingRequest) returns (SetDumpReadingResponse);
 }
 
 message GetSessionRequest {}
@@ -1783,4 +1795,57 @@ message SetServerJobEnabledRequest {
 message SetServerJobEnabledResponse {
   // message is what the server said, where it said anything.
   string message = 1;
+}
+
+message FindDumpsRequest {
+  repeated string paths = 1;
+}
+
+message FindDumpsResponse {
+  // paths are those of the request's that are dumps, as it named them.
+  repeated string paths = 1;
+}
+
+message GetDumpRequest {
+  string connection_id = 1;
+}
+
+message GetDumpResponse {
+  Dump dump = 1;
+}
+
+message ListDumpItemsRequest {
+  string connection_id = 1;
+  DumpItemKind kind = 2;
+}
+
+message ListDumpItemsResponse {
+  repeated DumpItem items = 1;
+}
+
+message GetDumpDefinitionRequest {
+  string connection_id = 1;
+  string schema = 2;
+  // One of the catalog's: a relation's name, a sequence's, or a routine's id.
+  oneof object {
+    string relation = 3;
+    string sequence = 4;
+    string routine = 5;
+  }
+}
+
+message GetDumpDefinitionResponse {
+  // definition is empty where the dump holds none.
+  string definition = 1;
+  // line is where it begins, zero in an archive.
+  uint64 line = 2;
+}
+
+message SetDumpReadingRequest {
+  string connection_id = 1;
+  bool reading = 2;
+}
+
+message SetDumpReadingResponse {
+  Dump dump = 1;
 }

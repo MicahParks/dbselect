@@ -117,8 +117,10 @@ var (
 
 // held are the files open together at one time, closed once a change has retired them and no call reads them.
 type held struct {
-	db      *filedb.DB
-	source  *source
+	db     *filedb.DB
+	source *source
+	// dump is the one file open, where it is a dump.
+	dump    *dumpSource
 	users   int
 	retired bool
 }
@@ -168,6 +170,9 @@ func (s *source) kept(path string, layout *dbselectv1.CsvLayout) int {
 
 // Open opens each file it can. It fails where it can open none.
 func (Driver) Open(ctx context.Context, p engine.Params) (engine.DB, error) {
+	if db, ok, err := openDump(ctx, p.Files); ok {
+		return db, err
+	}
 	h, unopened, err := openAll(ctx, p.Files, nil)
 	if err != nil {
 		return nil, err
@@ -209,7 +214,7 @@ func openAll(ctx context.Context, files []*dbselectv1.DataFile, before *source) 
 		if at := before.kept(path, file.GetCsv()); at >= 0 && before.open[at].status().Changed == nil {
 			f = before.open[at]
 		} else {
-			o, err := openCSV(path, name, file.GetCsv())
+			o, err := openBeside(path, name, file)
 			if err != nil {
 				refused := dbselectv1.UnopenedFile_builder{Path: proto.String(file.GetPath()), Reason: proto.String(reason(err))}.Build()
 				unopened = append(unopened, refused)
@@ -249,6 +254,11 @@ func (d *DB) SetFiles(ctx context.Context, files []*dbselectv1.DataFile) error {
 	if err != nil {
 		return err
 	}
+	return d.replace(before, next, unopened)
+}
+
+// replace has the connection read next from now on.
+func (d *DB) replace(before, next *held, unopened []*dbselectv1.UnopenedFile) error {
 	d.mu.Lock()
 	if d.closed || d.current != before {
 		d.mu.Unlock()

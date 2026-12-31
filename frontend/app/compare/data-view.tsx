@@ -1,6 +1,7 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import "@awesome.me/webawesome-pro/dist/components/button/button.js";
 import { faFileCsv } from "@fortawesome/sharp-solid-svg-icons/faFileCsv";
+import { faFileZipper } from "@fortawesome/sharp-solid-svg-icons/faFileZipper";
 import { faRightLeft } from "@fortawesome/sharp-solid-svg-icons/faRightLeft";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useMemo } from "react";
@@ -8,7 +9,7 @@ import { useNavigate } from "react-router";
 
 import { EmptyState } from "~/components/feedback";
 import { notify } from "~/components/toast";
-import { isFiles } from "~/files/model";
+import { isDataFiles, isDump } from "~/files/model";
 import { openFiles, useSetFiles } from "~/files/open";
 import { Capability, type Connection } from "~/gen/dbselect/v1/connection_pb";
 import { client, errorMessage } from "~/lib/api";
@@ -59,7 +60,9 @@ export function DataView({ frame }: { frame: Frame }) {
   const sourceFiles = useFiles(source, files.source);
   const targetFiles = useFiles(connection, files.target);
   // A file is never written, so no table is compared into one, and one connection's files are told apart first.
-  const backwards = picked && files.target && !files.source;
+  const dumped = isDump(connection);
+  const aimless = dumped && source?.id === connection.id;
+  const backwards = picked && !aimless && (dumped || (files.target && !files.source));
   const unpaired = frame.same && files.target && table === undefined;
   const specs = useMemo(() => listSpecs(state.narrowing), [state.narrowing]);
   // Listing reads both catalogs and no row. A pairing or a key changed lists again, and what was listed stays
@@ -67,7 +70,7 @@ export function DataView({ frame }: { frame: Frame }) {
   const listing = useQuery({
     queryKey: ["data-tables", sides, specs],
     queryFn: ({ signal }) => client.listDataTables({ ...sides, specs }, { signal }),
-    enabled: picked && !backwards && !unpaired,
+    enabled: picked && !aimless && !backwards && !unpaired,
     placeholderData: keepPreviousData,
     staleTime: 60_000,
     refetchOnWindowFocus: false,
@@ -160,7 +163,7 @@ export function DataView({ frame }: { frame: Frame }) {
   const reopen = async () => {
     try {
       for (const side of new Set([source, connection])) {
-        if (side && isFiles(side)) {
+        if (side && isDataFiles(side)) {
           await setFiles(side, side.files?.files ?? []);
         }
       }
@@ -172,15 +175,17 @@ export function DataView({ frame }: { frame: Frame }) {
 
   const stage = !picked
     ? "unpicked"
-    : backwards
-      ? "backwards"
-      : unpaired
-        ? "unpaired"
-        : sync.phase === "done"
-          ? "synced"
-          : run.phase === "idle" || state.editing
-            ? "setup"
-            : "results";
+    : aimless
+      ? "aimless"
+      : backwards
+        ? "backwards"
+        : unpaired
+          ? "unpaired"
+          : sync.phase === "done"
+            ? "synced"
+            : run.phase === "idle" || state.editing
+              ? "setup"
+              : "results";
   const differ = useMemo(() => sections(run, "").differ.length, [run]);
   return (
     <CompareFrame
@@ -221,6 +226,13 @@ export function DataView({ frame }: { frame: Frame }) {
           press Compare, and nothing is written until you say so. The source is a schema of this
           connection or of any other open one, of this engine or another, or an open CSV file.
         </Unpicked>
+      ) : stage === "aimless" ? (
+        <div className="pane-state">
+          <EmptyState icon={faFileZipper} title="Pick what the dump is compared with">
+            A dump is never written, so it is the source. Pick an open connection to a database, and
+            its schema, as the target above. Its rows can then be brought back from the dump.
+          </EmptyState>
+        </div>
       ) : stage === "backwards" ? (
         <div className="pane-state">
           <EmptyState

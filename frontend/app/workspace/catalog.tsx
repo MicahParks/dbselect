@@ -31,8 +31,9 @@ import { useNavigate, useParams, useSearchParams } from "react-router";
 
 import { ErrorCallout } from "~/components/error-callout";
 import { compareFiles } from "~/compare/files";
+import { DumpHead, DumpMark } from "~/dump/status";
 import { FileChanged } from "~/files/file-changed";
-import { isFiles } from "~/files/model";
+import { isDataFiles, isDump, isFiles } from "~/files/model";
 import { openFiles } from "~/files/open";
 import { type Package, RelationKind, type Routine } from "~/gen/dbselect/v1/catalog_pb";
 import { Capability } from "~/gen/dbselect/v1/connection_pb";
@@ -60,7 +61,8 @@ export function Catalog() {
   const navigate = useNavigate();
   const params = useParams<{ schema?: string; name?: string; routine?: string }>();
   const [search] = useSearchParams();
-  const files = isFiles(connection);
+  const files = isDataFiles(connection);
+  const dump = isDump(connection);
   const [filter, setFilter] = useState("");
   const [includeSystem, setIncludeSystem] = useState(false);
   const catalog = useQuery(catalogQuery(connection.id, includeSystem));
@@ -73,9 +75,9 @@ export function Catalog() {
     can(connection, Capability.IMPORT) &&
     typesColumns(connection.engine);
   // A sequence opens in a tab of its own where the connection reads and changes one.
-  const sequences = can(connection, Capability.ALTER_SEQUENCES);
+  const sequences = dump || can(connection, Capability.ALTER_SEQUENCES);
   // A routine opens in one where the connection reads its source, and a package's in the package's.
-  const routines = can(connection, Capability.ROUTINES);
+  const routines = dump || can(connection, Capability.ROUTINES);
   const routineOf = (schema: string, routineId: string, call?: string) => ({
     "data-schema": routines && routineId !== "" ? schema : undefined,
     "data-routine": routines && routineId !== "" ? routineId : undefined,
@@ -209,7 +211,7 @@ export function Catalog() {
               New table from a file…
             </wa-dropdown-item>
           )}
-          {!files && (
+          {!isFiles(connection) && (
             <wa-dropdown-item value="system" type="checkbox" checked={includeSystem}>
               System schemas
             </wa-dropdown-item>
@@ -228,6 +230,7 @@ export function Catalog() {
       </div>
       <div className="sidebar-scroll">
         <nav className="catalog" aria-label="Database catalog">
+          {dump && <DumpHead />}
           {catalog.isPending && (
             <div className="wa-stack wa-gap-s" style={{ padding: "var(--wa-space-s)" }}>
               <wa-skeleton effect="sheen"></wa-skeleton>
@@ -238,7 +241,7 @@ export function Catalog() {
           {catalog.error && <ErrorCallout title="Catalog unavailable" error={catalog.error} />}
           {catalog.isSuccess && schemas.length === 0 && (
             <p className="text-quiet" style={{ padding: "var(--wa-space-s)" }}>
-              {needle ? "Nothing matches." : "No schemas to show."}
+              {needle ? "Nothing matches." : dump ? "No table yet." : "No schemas to show."}
             </p>
           )}
           {schemas.length > 0 && (
@@ -270,6 +273,7 @@ export function Catalog() {
                       />
                       <span className="catalog-item truncate">{rel.name}</span>
                       {files && <FileChanged connectionId={connection.id} table={rel.name} />}
+                      {dump && <DumpMark schema={schema.name} name={rel.name} />}
                     </wa-tree-item>
                   ))}
                   {schema.routines.length > 0 && (

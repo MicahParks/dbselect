@@ -1,0 +1,341 @@
+/*
+ * A database dump opened without a server: the read through it, This dump, and what is said over a table that is not
+ * all there.
+ */
+
+.dump-sections {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-l);
+}
+
+.dump-sections > * {
+  flex: none;
+}
+
+.dump-part {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-s);
+  min-width: 0;
+}
+
+.dump-part h2:focus-visible,
+.dump-pane .pane-title:focus-visible {
+  outline: var(--wa-focus-ring);
+  outline-offset: var(--wa-focus-ring-offset);
+}
+
+.dump-verdict {
+  display: flex;
+  align-items: baseline;
+  gap: var(--wa-space-s);
+  margin: 0;
+  font-weight: var(--wa-font-weight-semibold);
+}
+
+.dump-verdict[data-tone="good"] svg {
+  color: var(--wa-color-success-on-quiet);
+}
+
+.dump-verdict[data-tone="bad"] svg {
+  color: var(--wa-color-danger-on-quiet);
+}
+
+.fact-tiles.dump-tiles {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.dump-skeleton-tiles {
+  --border-radius: 0;
+  height: 7rem;
+}
+
+.dump-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--wa-space-2xs) var(--wa-space-xs);
+}
+
+.dump-kind {
+  margin: 0;
+  font-size: var(--wa-font-size-s);
+}
+
+.dump-folds {
+  border-block-end: var(--db-rule);
+}
+
+.dump-folds > .dump-fold {
+  border-block-start: var(--db-rule);
+}
+
+.dump-fold::part(header) {
+  padding: var(--wa-space-xs) 0;
+  font-size: var(--wa-font-size-s);
+  font-weight: var(--wa-font-weight-normal);
+}
+
+.dump-fold::part(content) {
+  padding: 0 0 var(--wa-space-s);
+}
+
+/* Shown as a statement is elsewhere, under the line it is on. */
+.dump-folds .problem {
+  font-size: var(--wa-font-size-s);
+}
+
+.dump-folds .problem > .ddl {
+  grid-column: 1 / -1;
+  max-height: 20rem;
+}
+
+.dump-lost {
+  max-height: 12rem;
+  margin: 0;
+  overflow: auto;
+  padding: 0;
+  font-size: var(--wa-font-size-s);
+  list-style: none;
+  scrollbar-width: thin;
+}
+
+.dump-callout-words {
+  flex: 1 1 20rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.dump-search {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-s);
+}
+
+.dump-search-form {
+  display: flex;
+  align-items: center;
+  gap: var(--wa-space-xs);
+  max-width: 36rem;
+}
+
+.dump-found {
+  display: flex;
+  flex-direction: column;
+  max-width: 36rem;
+  margin: 0;
+  padding: 0;
+  font-size: var(--wa-font-size-s);
+  list-style: none;
+}
+
+.dump-found li {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--wa-space-m);
+  padding-block: var(--wa-space-2xs);
+  border-block-end: var(--db-rule);
+  overflow-wrap: anywhere;
+}
+
+.dump-found a {
+  min-width: 0;
+  color: var(--wa-color-text-link);
+}
+
+.dump-found li > span {
+  flex: none;
+}
+
+.dump-unsearched {
+  margin: 0;
+}
+
+/* What a table of a dump waits for, over its grid. */
+.dump-wait {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--wa-space-2xs) var(--wa-space-m);
+  padding: var(--wa-space-xs) var(--wa-space-s);
+  border-block-end: var(--db-rule);
+  background-color: var(--wa-color-surface-lowered);
+}
+
+.open-dump {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wa-space-2xs) var(--wa-space-s);
+  font-size: var(--wa-font-size-s);
+}
+
+/* The way to This dump, over the catalog's tree. */
+.catalog-dump {
+  display: flex;
+  align-items: center;
+  gap: var(--wa-space-xs);
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 2rem;
+  padding: var(--wa-space-2xs) var(--wa-space-s);
+  border: 0;
+  border-block-end: var(--db-rule);
+  background-color: transparent;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--wa-font-size-s);
+  font-weight: var(--wa-font-weight-semibold);
+  text-align: start;
+}
+
+.catalog-dump:hover {
+  background-color: var(--wa-color-surface-lowered);
+}
+
+.catalog wa-tree-item:has(> .dump-mark)::part(label) {
+  flex: 1;
+}
+
+.catalog wa-tree-item:state(selected) > .dump-mark:not(.chip-warning, .chip-danger) {
+  border-color: currentColor;
+  color: inherit;
+}
+
+.dump-mark {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--wa-space-3xs);
+  margin-inline-start: auto;
+}
+
+.tab-count {
+  color: var(--wa-color-warning-on-quiet);
+  font-family: var(--wa-font-family-code);
+  font-size: var(--wa-font-size-2xs);
+  font-weight: var(--wa-font-weight-bold);
+}
+
+/* What is true of a dump keeps its place in the bar, and the file's path gives way. */
+@media (width >= 56rem) {
+  .topbar-chips:has(.dump-chip) {
+    flex-shrink: 0;
+    flex-basis: auto;
+  }
+}
+
+.topbar-chips .dump-chip {
+  min-height: 0;
+  color: inherit;
+}
+
+.topbar-chips .dump-chip.chip-danger {
+  color: var(--wa-color-danger-on-quiet);
+}
+
+.dump-read {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--wa-space-xs);
+}
+
+.dump-read > wa-progress-bar {
+  --track-height: 0.375rem;
+  flex: none;
+  width: 6rem;
+}
+
+.dump-read-action {
+  flex: none;
+  padding: 0 var(--wa-space-2xs);
+  border: var(--wa-border-width-s) solid currentColor;
+  background-color: transparent;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  font-weight: var(--wa-font-weight-semibold);
+}
+
+.dump-read-action:hover {
+  background-color: oklch(100% 0 0 / 0.14);
+}
+
+.dump-read-action:disabled {
+  cursor: default;
+  opacity: 0.7;
+}
+
+@container content (width < 48rem) {
+  .fact-tiles.dump-tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (width < 80rem) {
+  .dump-read-longest {
+    display: none;
+  }
+}
+
+/* A compact window has no status line, but for a read that can be stopped. */
+@media (width < 56rem), (height < 30rem) {
+  .statusbar:has(.dump-read) {
+    display: flex;
+    height: auto;
+    min-height: 2.75rem;
+  }
+
+  .statusbar:has(.dump-read) > :not(.dump-read, .wa-visually-hidden),
+  .dump-read-long {
+    display: none;
+  }
+
+  .dump-read {
+    flex: 1;
+  }
+
+  .dump-read > wa-progress-bar {
+    flex: 1;
+    width: auto;
+  }
+
+  .dump-read-action {
+    min-width: 2.75rem;
+    min-height: 2.25rem;
+  }
+}
+
+/*
+ * A very narrow bar has room for the file's name and the one chip most needed, in words. Beside the license's badge it
+ * has room for "cut short" alone: how far a read is stands in the status bar too.
+ */
+@media (width < 30rem) {
+  .topbar-chips .dump-chip {
+    font-size: var(--wa-font-size-2xs);
+    gap: var(--wa-space-2xs);
+    padding-inline: var(--wa-space-xs);
+  }
+
+  .topbar-chips .dump-chip ~ .chip,
+  .topbar-chips .dump-chip svg,
+  .topbar:has(.license-badge) .dump-chip:not(.chip-danger) {
+    display: none;
+  }
+
+  .topbar-chips:has(.dump-chip) {
+    flex: none;
+  }
+
+  .topbar:has(.license-badge):has(.dump-chip.chip-danger) .engine-mark {
+    display: none;
+  }
+
+  .topbar:has(.dump-chip.chip-danger) .license-badge {
+    max-width: 4.25rem;
+  }
+}

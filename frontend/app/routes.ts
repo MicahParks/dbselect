@@ -22,6 +22,7 @@ export default [
     route("t/:schema/:name", "routes/table.tsx"),
     route("s/:schema/:name", "routes/sequence.tsx"),
     route("r/:schema/:routine", "routes/routine.tsx"),
+    route("dump", "routes/dump.tsx"),
     route("activity", "routes/activity.tsx"),
     route("jobs", "routes/jobs.tsx"),
     route("index-report", "routes/index-report.tsx"),

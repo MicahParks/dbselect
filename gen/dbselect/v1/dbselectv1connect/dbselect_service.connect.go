@@ -277,6 +277,19 @@ const (
 	// DbSelectServicePreviewFileProcedure is the procedure name of the DbSelectService's PreviewFile
 	// RPC.
 	DbSelectServicePreviewFileProcedure = "/dbselect.v1.DbSelectService/PreviewFile"
+	// DbSelectServiceFindDumpsProcedure is the procedure name of the DbSelectService's FindDumps RPC.
+	DbSelectServiceFindDumpsProcedure = "/dbselect.v1.DbSelectService/FindDumps"
+	// DbSelectServiceGetDumpProcedure is the procedure name of the DbSelectService's GetDump RPC.
+	DbSelectServiceGetDumpProcedure = "/dbselect.v1.DbSelectService/GetDump"
+	// DbSelectServiceListDumpItemsProcedure is the procedure name of the DbSelectService's
+	// ListDumpItems RPC.
+	DbSelectServiceListDumpItemsProcedure = "/dbselect.v1.DbSelectService/ListDumpItems"
+	// DbSelectServiceGetDumpDefinitionProcedure is the procedure name of the DbSelectService's
+	// GetDumpDefinition RPC.
+	DbSelectServiceGetDumpDefinitionProcedure = "/dbselect.v1.DbSelectService/GetDumpDefinition"
+	// DbSelectServiceSetDumpReadingProcedure is the procedure name of the DbSelectService's
+	// SetDumpReading RPC.
+	DbSelectServiceSetDumpReadingProcedure = "/dbselect.v1.DbSelectService/SetDumpReading"
 )
 
 var (
@@ -906,6 +919,41 @@ var (
 			Procedure:  DbSelectServicePreviewFileProcedure,
 		}
 	})
+	dbSelectServiceFindDumpsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_dbselect_v1_dbselect_service_proto.Services().ByName("DbSelectService").Methods().ByName("FindDumps"),
+			Procedure:  DbSelectServiceFindDumpsProcedure,
+		}
+	})
+	dbSelectServiceGetDumpSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_dbselect_v1_dbselect_service_proto.Services().ByName("DbSelectService").Methods().ByName("GetDump"),
+			Procedure:  DbSelectServiceGetDumpProcedure,
+		}
+	})
+	dbSelectServiceListDumpItemsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_dbselect_v1_dbselect_service_proto.Services().ByName("DbSelectService").Methods().ByName("ListDumpItems"),
+			Procedure:  DbSelectServiceListDumpItemsProcedure,
+		}
+	})
+	dbSelectServiceGetDumpDefinitionSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_dbselect_v1_dbselect_service_proto.Services().ByName("DbSelectService").Methods().ByName("GetDumpDefinition"),
+			Procedure:  DbSelectServiceGetDumpDefinitionProcedure,
+		}
+	})
+	dbSelectServiceSetDumpReadingSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_dbselect_v1_dbselect_service_proto.Services().ByName("DbSelectService").Methods().ByName("SetDumpReading"),
+			Procedure:  DbSelectServiceSetDumpReadingProcedure,
+		}
+	})
 )
 
 // DbSelectServiceClient is a client for the dbselect.v1.DbSelectService service.
@@ -1099,6 +1147,17 @@ type DbSelectServiceClient interface {
 	SummarizeFileColumn(context.Context, *v1.SummarizeFileColumnRequest) (*v1.SummarizeFileColumnResponse, error)
 	// PreviewFile reads a data file's first rows by a layout: a POST, since it names a path.
 	PreviewFile(context.Context, *v1.PreviewFileRequest) (*v1.PreviewFileResponse, error)
+	// FindDumps says which of some paths are a database's dump, which opens by itself and not among data files: a POST,
+	// since it names paths.
+	FindDumps(context.Context, *v1.FindDumpsRequest) (*v1.FindDumpsResponse, error)
+	// GetDump reports how far a connection's dump has been read, and what is in it.
+	GetDump(context.Context, *v1.GetDumpRequest) (*v1.GetDumpResponse, error)
+	// ListDumpItems lists what of one kind in a dump is no table's row, the first few hundred.
+	ListDumpItems(context.Context, *v1.ListDumpItemsRequest) (*v1.ListDumpItemsResponse, error)
+	// GetDumpDefinition reads the statements that make one of a dump's objects, as the dump has them.
+	GetDumpDefinition(context.Context, *v1.GetDumpDefinitionRequest) (*v1.GetDumpDefinitionResponse, error)
+	// SetDumpReading stops the read through a dump, or goes on with it.
+	SetDumpReading(context.Context, *v1.SetDumpReadingRequest) (*v1.SetDumpReadingResponse, error)
 }
 
 // NewDbSelectServiceClient constructs a client for the dbselect.v1.DbSelectService service.
@@ -1696,6 +1755,17 @@ type DbSelectServiceHandler interface {
 	SummarizeFileColumn(context.Context, *v1.SummarizeFileColumnRequest) (*v1.SummarizeFileColumnResponse, error)
 	// PreviewFile reads a data file's first rows by a layout: a POST, since it names a path.
 	PreviewFile(context.Context, *v1.PreviewFileRequest) (*v1.PreviewFileResponse, error)
+	// FindDumps says which of some paths are a database's dump, which opens by itself and not among data files: a POST,
+	// since it names paths.
+	FindDumps(context.Context, *v1.FindDumpsRequest) (*v1.FindDumpsResponse, error)
+	// GetDump reports how far a connection's dump has been read, and what is in it.
+	GetDump(context.Context, *v1.GetDumpRequest) (*v1.GetDumpResponse, error)
+	// ListDumpItems lists what of one kind in a dump is no table's row, the first few hundred.
+	ListDumpItems(context.Context, *v1.ListDumpItemsRequest) (*v1.ListDumpItemsResponse, error)
+	// GetDumpDefinition reads the statements that make one of a dump's objects, as the dump has them.
+	GetDumpDefinition(context.Context, *v1.GetDumpDefinitionRequest) (*v1.GetDumpDefinitionResponse, error)
+	// SetDumpReading stops the read through a dump, or goes on with it.
+	SetDumpReading(context.Context, *v1.SetDumpReadingRequest) (*v1.SetDumpReadingResponse, error)
 }
 
 // RegisterDbSelectServiceHandler registers svc as the dbselect.v1.DbSelectService implementation on
@@ -1792,6 +1862,11 @@ func RegisterDbSelectServiceHandler(server *connect.Server, svc DbSelectServiceH
 		connect.Method{Spec: dbSelectServiceListFileProblemsSpec(), Handler: adapter.listFileProblems},
 		connect.Method{Spec: dbSelectServiceSummarizeFileColumnSpec(), Handler: adapter.summarizeFileColumn},
 		connect.Method{Spec: dbSelectServicePreviewFileSpec(), Handler: adapter.previewFile},
+		connect.Method{Spec: dbSelectServiceFindDumpsSpec(), Handler: adapter.findDumps},
+		connect.Method{Spec: dbSelectServiceGetDumpSpec(), Handler: adapter.getDump},
+		connect.Method{Spec: dbSelectServiceListDumpItemsSpec(), Handler: adapter.listDumpItems},
+		connect.Method{Spec: dbSelectServiceGetDumpDefinitionSpec(), Handler: adapter.getDumpDefinition},
+		connect.Method{Spec: dbSelectServiceSetDumpReadingSpec(), Handler: adapter.setDumpReading},
 	)
 }
 
@@ -2455,6 +2530,26 @@ func (UnimplementedDbSelectServiceHandler) SummarizeFileColumn(context.Context, 
 
 func (UnimplementedDbSelectServiceHandler) PreviewFile(context.Context, *v1.PreviewFileRequest) (*v1.PreviewFileResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "dbselect.v1.DbSelectService.PreviewFile is not implemented")
+}
+
+func (UnimplementedDbSelectServiceHandler) FindDumps(context.Context, *v1.FindDumpsRequest) (*v1.FindDumpsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "dbselect.v1.DbSelectService.FindDumps is not implemented")
+}
+
+func (UnimplementedDbSelectServiceHandler) GetDump(context.Context, *v1.GetDumpRequest) (*v1.GetDumpResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "dbselect.v1.DbSelectService.GetDump is not implemented")
+}
+
+func (UnimplementedDbSelectServiceHandler) ListDumpItems(context.Context, *v1.ListDumpItemsRequest) (*v1.ListDumpItemsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "dbselect.v1.DbSelectService.ListDumpItems is not implemented")
+}
+
+func (UnimplementedDbSelectServiceHandler) GetDumpDefinition(context.Context, *v1.GetDumpDefinitionRequest) (*v1.GetDumpDefinitionResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "dbselect.v1.DbSelectService.GetDumpDefinition is not implemented")
+}
+
+func (UnimplementedDbSelectServiceHandler) SetDumpReading(context.Context, *v1.SetDumpReadingRequest) (*v1.SetDumpReadingResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "dbselect.v1.DbSelectService.SetDumpReading is not implemented")
 }
 
 type dbSelectServiceClient struct {
@@ -3168,6 +3263,46 @@ func (c *dbSelectServiceClient) SummarizeFileColumn(ctx context.Context, req *v1
 func (c *dbSelectServiceClient) PreviewFile(ctx context.Context, req *v1.PreviewFileRequest) (*v1.PreviewFileResponse, error) {
 	var res v1.PreviewFileResponse
 	if err := c.client.CallUnary(ctx, dbSelectServicePreviewFileSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *dbSelectServiceClient) FindDumps(ctx context.Context, req *v1.FindDumpsRequest) (*v1.FindDumpsResponse, error) {
+	var res v1.FindDumpsResponse
+	if err := c.client.CallUnary(ctx, dbSelectServiceFindDumpsSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *dbSelectServiceClient) GetDump(ctx context.Context, req *v1.GetDumpRequest) (*v1.GetDumpResponse, error) {
+	var res v1.GetDumpResponse
+	if err := c.client.CallUnary(ctx, dbSelectServiceGetDumpSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *dbSelectServiceClient) ListDumpItems(ctx context.Context, req *v1.ListDumpItemsRequest) (*v1.ListDumpItemsResponse, error) {
+	var res v1.ListDumpItemsResponse
+	if err := c.client.CallUnary(ctx, dbSelectServiceListDumpItemsSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *dbSelectServiceClient) GetDumpDefinition(ctx context.Context, req *v1.GetDumpDefinitionRequest) (*v1.GetDumpDefinitionResponse, error) {
+	var res v1.GetDumpDefinitionResponse
+	if err := c.client.CallUnary(ctx, dbSelectServiceGetDumpDefinitionSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *dbSelectServiceClient) SetDumpReading(ctx context.Context, req *v1.SetDumpReadingRequest) (*v1.SetDumpReadingResponse, error) {
+	var res v1.SetDumpReadingResponse
+	if err := c.client.CallUnary(ctx, dbSelectServiceSetDumpReadingSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -4161,6 +4296,66 @@ func (h dbSelectServiceHandler) previewFile(ctx context.Context, _ connect.Spec,
 		return err
 	}
 	res, err := h.svc.PreviewFile(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h dbSelectServiceHandler) findDumps(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.FindDumpsRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.FindDumps(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h dbSelectServiceHandler) getDump(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.GetDumpRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.GetDump(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h dbSelectServiceHandler) listDumpItems(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListDumpItemsRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListDumpItems(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h dbSelectServiceHandler) getDumpDefinition(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.GetDumpDefinitionRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.GetDumpDefinition(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h dbSelectServiceHandler) setDumpReading(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.SetDumpReadingRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.SetDumpReading(ctx, &req)
 	if err != nil {
 		return err
 	}

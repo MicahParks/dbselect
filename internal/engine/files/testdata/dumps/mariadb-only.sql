@@ -1,0 +1,13 @@
+CREATE SEQUENCE counter START WITH 100 INCREMENT BY 5 MINVALUE -10 CACHE 3 CYCLE;
+SELECT NEXTVAL(counter), NEXTVAL(counter);
+CREATE TABLE only_here (id INT PRIMARY KEY, address INET6, packed TEXT COMPRESSED, hidden INT INVISIBLE DEFAULT 7);
+INSERT INTO only_here (id, address, packed, hidden) VALUES (1, '2001:db8::ff00:42:8329', 'packed', 8), (2, '::ffff:192.0.2.128', NULL, NULL);
+CREATE TABLE versioned (id INT PRIMARY KEY, note TEXT) WITH SYSTEM VERSIONING;
+INSERT INTO versioned VALUES (1, 'old'), (2, 'kept');
+UPDATE versioned SET note = 'new' WHERE id = 1;
+/*!100700 CREATE TABLE identified (id UUID PRIMARY KEY, note TEXT) */;
+/*!100700 INSERT INTO identified VALUES ('a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11', 'a') */;
+/*!101000 ALTER TABLE only_here ADD COLUMN short INET4 */;
+/*!101000 UPDATE only_here SET short = '192.0.2.1' WHERE id = 1 */;
+/*!110700 CREATE TABLE vectors (id INT PRIMARY KEY, v VECTOR(3) NOT NULL) */;
+/*!110700 INSERT INTO vectors VALUES (1, VEC_FromText('[1.5,-2,0]')) */;

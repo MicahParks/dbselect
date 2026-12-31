@@ -24,9 +24,11 @@ import { Toolbar, type Tool, type ToolbarItem } from "~/components/toolbar";
 import { dependencyParts, DependencySections } from "~/dependencies/dependency-sections";
 import { rowChips, useTableDependents } from "~/dependencies/table-changes";
 import { useShown } from "~/dependencies/touched-block";
+import { dumpDefinitionQuery } from "~/dump/definition";
+import { NOT_WRITTEN, useDump } from "~/dump/model";
+import { isDump } from "~/files/model";
 import { ConstraintKind, RelationKind, type RelationDetails } from "~/gen/dbselect/v1/catalog_pb";
 import { Capability, Engine } from "~/gen/dbselect/v1/connection_pb";
-import type { GetRelationDefinitionResponse } from "~/gen/dbselect/v1/dbselect_service_pb";
 import { MetaGrid } from "~/grid/meta-grid";
 import { can, canAlterConstraint, engineText, lacks } from "~/lib/engine";
 import { useNarrow } from "~/lib/narrow";
@@ -62,6 +64,9 @@ const constraintKinds = [
   ConstraintKind.CHECK,
 ];
 
+/** AS_WRITTEN heads a dump's own text of a table, which is no server's of it. */
+const AS_WRITTEN = "As the dump wrote it";
+
 /**
  * StructurePanel draws a relation's structure and collects the pending changes to it: a table's columns, keys,
  * indexes, triggers, and name, a view's query, and either's comment. shown is a Structure tab shown once: a
@@ -81,6 +86,12 @@ export function StructurePanel({
   const deferred = useQuery({
     ...relationDefinitionQuery(connection.id, relation.schema, relation.name),
     enabled: relation.definitionDeferred && shown,
+  });
+  const inDump = isDump(connection);
+  const dump = useDump(connection);
+  const written = useQuery({
+    ...dumpDefinitionQuery(connection.id, relation.schema, "relation", relation.name),
+    enabled: inDump && shown,
   });
   const navigate = useNavigate();
   const uid = useId();
@@ -110,13 +121,15 @@ export function StructurePanel({
     relation.kind === RelationKind.TABLE || relation.kind === RelationKind.PARTITIONED_TABLE;
   const isView =
     relation.kind === RelationKind.VIEW || relation.kind === RelationKind.MATERIALIZED_VIEW;
-  const writeReason = connection.readOnly
-    ? "This session is read-only."
-    : isView
-      ? "A view's columns follow its query."
-      : !isTable
-        ? "Only a table's structure can be changed."
-        : "";
+  const writeReason = inDump
+    ? NOT_WRITTEN
+    : connection.readOnly
+      ? "This session is read-only."
+      : isView
+        ? "A view's columns follow its query."
+        : !isTable
+          ? "Only a table's structure can be changed."
+          : "";
   const writable = !connection.readOnly && (isTable || isView);
   const comments = writable && can(connection, Capability.ALTER_COMMENTS);
   const queryEditable =
@@ -277,7 +290,11 @@ export function StructurePanel({
     ...(relation.partitions.length > 0
       ? [{ id: "partitions", label: "Partitions", count: partitionCount, pending: false }]
       : []),
-    { id: "definition", label: "Definition", pending: changes.viewQuery !== null },
+    {
+      id: "definition",
+      label: inDump ? AS_WRITTEN : "Definition",
+      pending: changes.viewQuery !== null,
+    },
   ];
   const [current, show] = useCurrentPart(scroller, parts.map((p) => p.id).join(" "));
   const headId = (part: string) => `${uid}${part}`;
@@ -634,8 +651,16 @@ export function StructurePanel({
         )}
         <Definition
           headId={headId("definition")}
-          relation={relation}
-          deferred={deferred}
+          title={inDump ? AS_WRITTEN : "Definition"}
+          definition={
+            inDump
+              ? written.data?.definition
+              : relation.definitionDeferred
+                ? deferred.data?.definition
+                : relation.definition
+          }
+          late={inDump ? written : relation.definitionDeferred ? deferred : undefined}
+          dialect={dump?.dialect}
           onEdit={queryEditable ? editQuery : undefined}
         >
           {changes.viewQuery !== null && (
@@ -726,24 +751,29 @@ export function StructurePanel({
  */
 function Definition({
   headId,
-  relation,
-  deferred,
+  title,
+  definition,
+  late,
+  dialect,
   onEdit,
   children,
 }: {
   headId: string;
-  relation: RelationDetails;
-  deferred: UseQueryResult<GetRelationDefinitionResponse>;
+  title: string;
+  /** definition is undefined until it is read. */
+  definition: string | undefined;
+  /** late is what reads it, where the relation came without it. */
+  late?: UseQueryResult;
+  /** dialect is a dump's, whose text is not its connection's. */
+  dialect?: string;
   onEdit?: () => void;
   children?: ReactNode;
 }) {
-  const failed = relation.definitionDeferred && deferred.error;
-  const definition = relation.definitionDeferred ? deferred.data?.definition : relation.definition;
   return (
     <Section
       part="definition"
       headId={headId}
-      title="Definition"
+      title={title}
       head={
         <div className="section-head-actions">
           {onEdit && (
@@ -760,12 +790,12 @@ function Definition({
         </div>
       }
     >
-      {failed ? (
+      {late?.error ? (
         <ErrorCallout
           title="The definition could not be read"
-          error={deferred.error}
-          onRetry={() => void deferred.refetch()}
-          retrying={deferred.isFetching}
+          error={late.error}
+          onRetry={() => void late.refetch()}
+          retrying={late.isFetching}
         />
       ) : definition === undefined ? (
         <div className="ddl ddl-reading" role="status" aria-label="Reading the definition">
@@ -773,8 +803,10 @@ function Definition({
           <wa-skeleton effect="sheen" style={{ width: "62%" }}></wa-skeleton>
           <wa-skeleton effect="sheen" style={{ width: "54%" }}></wa-skeleton>
         </div>
+      ) : definition === "" && dialect !== undefined ? (
+        <p className="section-note">This dump holds no definition of it.</p>
       ) : (
-        <SqlText text={definition} />
+        <SqlText text={definition} dialect={dialect} />
       )}
       {children}
     </Section>

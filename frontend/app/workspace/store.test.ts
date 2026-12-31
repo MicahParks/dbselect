@@ -389,6 +389,7 @@ describe("tabHref", () => {
       { id: "activity", kind: "activity" },
       { id: "jobs", kind: "jobs" },
       { id: "index-report", kind: "index-report" },
+      { id: "dump", kind: "dump" },
     ];
     expect(tabs.map((tab) => tabHref("c1", tab))).toEqual([
       "/c/c1/q/q1",
@@ -396,6 +397,7 @@ describe("tabHref", () => {
       "/c/c1/activity",
       "/c/c1/jobs",
       "/c/c1/index-report",
+      "/c/c1/dump",
     ]);
   });
 });

@@ -36,6 +36,8 @@ Restore a dump into the connection's database, with the tool that reads that dat
 4. Turn on any of the tool's **Options**.
 5. Choose **Restore**.
 
+To see what a dump of PostgreSQL®, MySQL, or MariaDB® holds before you restore it, choose **Look inside it first**, which [opens the dump](/docs/dump-files) without restoring it.
+
 <Shot
   name="restore-dialog"
   alt="The Restore dialog naming the database it restores into, with its host and user, and All or nothing turned on."
@@ -50,18 +52,18 @@ Restore a dump into the connection's database, with the tool that reads that dat
 
 One option decides how a restore ends after an error. Its default is in parentheses:
 
-| Database        | Option                           | With it on                                                                                                                       |
-| --------------- | -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| PostgreSQL®     | **All or nothing** (on)          | One transaction that stops at the first error, leaving the database as it was. Off, errors are reported and the restore goes on. |
-| MySQL, MariaDB® | **Go on past errors** (off)      | Errors are reported and the restore goes on. Off, it stops there. Each statement commits as it runs.                             |
-| SQLite          | **Stop at the first error** (on) | The restore stops at the first statement SQLite refuses. A dump of schema and data is one transaction, so it keeps nothing.      |
+| Database       | Option                           | With it on                                                                                                                       |
+| -------------- | -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| PostgreSQL     | **All or nothing** (on)          | One transaction that stops at the first error, leaving the database as it was. Off, errors are reported and the restore goes on. |
+| MySQL, MariaDB | **Go on past errors** (off)      | Errors are reported and the restore goes on. Off, it stops there. Each statement commits as it runs.                             |
+| SQLite         | **Stop at the first error** (on) | The restore stops at the first statement SQLite refuses. A dump of schema and data is one transaction, so it keeps nothing.      |
 
 ### Bring back only the lost rows
 
 A restore brings back everything the dump holds. To bring back only some rows, compare the dump with the live database instead:
 
-1. Restore the dump into a new database.
-2. Choose **Compare data…** in the live database's connection menu, and pick the new one as the **Source**.
+1. [Open the dump](/docs/dump-files), and let dbSelect read it to its end. If it's one dbSelect can't open, restore it into a new database.
+2. Choose **Compare data…** in the live database's connection menu, and pick the dump, or the new database, as the **Source**.
 3. Check only the rows you lost, then apply them ([Data compare](/docs/data-compare)).
 
 ### Databases that restore their own way

@@ -126,6 +126,8 @@ interface FileCells {
   search: () => string;
   /** digits is how many its last row's number has. */
   digits: number;
+  /** generated are the columns a dump holds no values for, whose cells say so. */
+  generated?: readonly string[];
 }
 
 export interface ColumnOptions {
@@ -161,7 +163,7 @@ export function gridColumns(
       sortUndefined: "last",
     };
     if (file) {
-      def.formatter = writtenFormatter(file);
+      def.formatter = writtenFormatter(file, file.generated?.includes(col.name) ?? false);
       def.cellClass = (value) => (value === undefined ? "pg-no-field" : "");
     } else if (opts.pending) {
       def.formatter = pendingFormatter(absentFormatter(formatterFor(col.category)), i);
@@ -219,10 +221,10 @@ const numberColumn: DataGridColumn = {
 };
 
 /** writtenFormatter draws a value as its file has it, the text searched for marked in it. */
-function writtenFormatter(file: FileCells): Formatter {
+function writtenFormatter(file: FileCells, generated: boolean): Formatter {
   return (value) => {
     if (value === undefined) {
-      return noFieldCell;
+      return generated ? generatedCell : noFieldCell;
     }
     if (value === null) {
       return nullCell;
@@ -298,6 +300,7 @@ function formatterFor(category: TypeCategory): Formatter {
 const nullCell = html`<span class="pg-null">NULL</span>`;
 const defaultCell = html`<span class="pg-null">default</span>`;
 const noFieldCell = html`<span class="pg-null">no field</span>`;
+const generatedCell = html`<span class="pg-null">generated</span>`;
 
 const grouping = new Intl.NumberFormat();
 

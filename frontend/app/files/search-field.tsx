@@ -6,13 +6,18 @@ import { typed } from "~/lib/events";
 
 /** SearchField is the text every column of a file is searched for. */
 export function SearchField({
+  label = "Search every column",
   value,
   disabled,
+  why = "",
   onType,
   onSearch,
 }: {
+  label?: string;
   value: string;
   disabled: boolean;
+  /** why is why it is disabled, where nothing else on the screen says so. */
+  why?: string;
   onType: (text: string) => void;
   onSearch: () => void;
 }) {
@@ -21,12 +26,13 @@ export function SearchField({
       className="label-hidden file-search"
       type="search"
       size="s"
-      label="Search every column"
-      placeholder="Search every column"
+      label={label}
+      placeholder={label}
       with-clear
       autocomplete="off"
       spellcheck={false}
       disabled={disabled}
+      title={why || undefined}
       value={value}
       onInput={(e) => onType(typed(e))}
       onKeyDown={(e) => {

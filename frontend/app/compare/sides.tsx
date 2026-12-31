@@ -9,8 +9,8 @@ import { faRightLeft } from "@fortawesome/sharp-solid-svg-icons/faRightLeft";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { type RefObject, useId } from "react";
 
+import { kindOf } from "~/dump/model";
 import type { Connection } from "~/gen/dbselect/v1/connection_pb";
-import { engineName } from "~/lib/engine";
 import { label } from "~/lib/session";
 import type { ComparedFile, Comparison } from "~/workspace/store";
 import { type SourceFile, sourceKind, type SourceKind, sourceKinds } from "./files";
@@ -250,7 +250,7 @@ function Side({
           <wa-option key={c.id} value={c.id} label={label(c)}>
             {label(c)}
             <span slot="end" className="text-quiet mono compare-database">
-              {engines ? `${engineName(c.engine)} · ${c.database}` : c.database}
+              {engines ? `${kindOf(c)} · ${c.database}` : c.database}
             </span>
           </wa-option>
         ))}

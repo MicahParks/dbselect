@@ -105,6 +105,14 @@ type DataColumn struct {
 	As func(value []byte) ([]byte, bool)
 	// Exact is the column read and written as it is stored, for a pair with one whose Exact has the same Own.
 	Exact *DataColumn
+	// Native is what a KindWritten's text is on the server that wrote it, for a pair with a column of that type there.
+	Native *NativeType
+}
+
+// NativeType is a KindOwn's type of an engine.
+type NativeType struct {
+	Engine dbselectv1.Engine
+	Own    string
 }
 
 // DataTable is a table as a compare plans it.
@@ -219,6 +227,13 @@ type WrittenSource interface {
 	Opening(table string) any
 	// MatchWritten compares a table of its own with one of another's. progress is given the share of the work done.
 	MatchWritten(ctx context.Context, table string, other WrittenSource, theirs string, how WrittenMatch, progress func(done float64)) (*WrittenMatched, error)
+}
+
+// SchemaSource is a DataSource of several schemas whose tables' rows are read a schema at a time.
+type SchemaSource interface {
+	DataSource
+	// InSchema is the source of one schema alone, a WrittenSource.
+	InSchema(schema string) DataSource
 }
 
 // WrittenReader reads rows no SQL sorts.

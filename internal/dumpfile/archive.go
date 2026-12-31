@@ -1,0 +1,599 @@
+package dumpfile
+
+import (
+	"bufio"
+	"bytes"
+	"context"
+	"encoding/binary"
+	"errors"
+	"fmt"
+	"io"
+	"time"
+)
+
+const (
+	archiveMagic = "PGDMP"
+	// The versions of the custom format that are read: PostgreSQL 9.0's to 19's.
+	oldestArchive = 12
+	newestArchive = 16
+	// longestText is the most of one of the list's texts, and longestList of them all.
+	longestText = 64 << 20
+	longestList = 256 << 20
+	maxEntries  = 1_000_000
+)
+
+// The kinds of a block, and what an entry says of its place.
+const (
+	dataBlock  = 1
+	blobsBlock = 3
+	placeSet   = 2
+	placeNone  = 3
+)
+
+// archive reads pg_dump's custom format: a list of what is in it, then the rows of each table, in blocks.
+type archive struct {
+	r       *bufio.Reader
+	at      int64
+	size    int64
+	held    int64
+	version int
+	integer int
+	offset  int
+	how     packing
+}
+
+func (a *archive) read(p []byte) error {
+	n, err := io.ReadFull(a.r, p)
+	a.at += int64(n)
+	if errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) {
+		return errUnfinished
+	}
+	return err
+}
+
+func (a *archive) byte() (byte, error) {
+	var b [1]byte
+	err := a.read(b[:])
+	return b[0], err
+}
+
+// number is a sign, then the bytes of an integer, the lowest first.
+func (a *archive) number() (int64, error) {
+	var b [9]byte
+	if err := a.read(b[:1+a.integer]); err != nil {
+		return 0, err
+	}
+	n := int64(binary.LittleEndian.Uint64(b[1:]))
+	if b[0] != 0 {
+		n = -n
+	}
+	return n, nil
+}
+
+// text is a string after its length, which is below zero where there is none.
+func (a *archive) text() (string, bool, error) {
+	n, err := a.number()
+	if err != nil || n < 0 {
+		return "", false, err
+	}
+	if a.held += n; n > longestText || a.held > longestList {
+		return "", false, errors.New("its list of tables is longer than dbSelect holds")
+	}
+	if n > a.size-a.at {
+		return "", false, errUnfinished
+	}
+	b := make([]byte, n)
+	err = a.read(b)
+	return string(b), true, err
+}
+
+// texts reads several, and is empty for one that is not there.
+func (a *archive) texts(into ...*string) error {
+	for _, t := range into {
+		var err error
+		if *t, _, err = a.text(); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// entry is one of the list's.
+type entry struct {
+	id                     int64
+	tag, what, sql         string
+	copy, schema           string
+	place                  int64
+	placed, data, unplaced bool
+}
+
+func (d *Dump) openArchive() error {
+	a := &archive{r: bufio.NewReaderSize(d.source.section(0, nil), 64<<10), size: d.source.size}
+	d.facts.Format, d.facts.Lists, d.marked = "custom archive", true, true
+	entries, err := a.head(&d.facts)
+	if errors.Is(err, errUnfinished) {
+		return refuse("is a pg_dump archive cut short in its list of tables: nothing in it can be read")
+	}
+	if err != nil {
+		return err
+	}
+	d.facts.Compression = string(a.how)
+	if a.how == zlibbed {
+		d.facts.Compression = string(gzipped)
+	}
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	st := &state{}
+	byID := map[int64]*Table{}
+	for _, e := range entries {
+		if err := d.takeEntry(a, e, st, byID); err != nil {
+			return err
+		}
+	}
+	if err := readable(postgres, st.encoding); err != nil {
+		return refuse("%s", err)
+	}
+	any := false
+	for _, t := range d.tables {
+		t.state = st
+		any = any || t.lazy
+		t.none = !t.lazy
+	}
+	d.facts.StructureOnly = !any && len(d.tables) > 0
+	for _, t := range d.tables {
+		if t.none && !t.empty() && any {
+			d.note(NoRows, 0, t.Name, nil)
+		}
+	}
+	d.background(func() error { return d.walk(a, entries, byID) })
+	return nil
+}
+
+func (a *archive) head(facts *Facts) ([]entry, error) {
+	var h [8]byte
+	if err := a.read(h[:]); err != nil {
+		return nil, err
+	}
+	major, minor := int(h[5]), int(h[6])
+	a.version = minor
+	switch {
+	case major > 1 || minor > newestArchive:
+		return nil, refuse("is a pg_dump archive of version %d.%d, newer than this dbSelect reads. Update dbSelect", major, minor)
+	case major < 1 || minor < oldestArchive:
+		return nil, refuse("is a pg_dump archive of version %d.%d, older than dbSelect reads", major, minor)
+	}
+	var sizes [3]byte
+	if err := a.read(sizes[:]); err != nil {
+		return nil, err
+	}
+	a.integer, a.offset = int(sizes[0]), int(sizes[1])
+	if a.integer < 1 || a.integer > 8 || a.offset < 1 || a.offset > 8 {
+		return nil, refuse("is a pg_dump archive whose header is damaged")
+	}
+	if sizes[2] != 1 {
+		return nil, refuse("is a pg_dump archive of another layout than the custom format's")
+	}
+	if a.version >= 15 {
+		how, err := a.byte()
+		if err != nil {
+			return nil, err
+		}
+		if int(how) > 3 {
+			return nil, refuse("is a pg_dump archive compressed in a way dbSelect does not know")
+		}
+		a.how = []packing{unpacked, zlibbed, lz4ed, zstded}[how]
+	} else {
+		level, err := a.number()
+		if err != nil {
+			return nil, err
+		}
+		a.how = zlibbed
+		if level == 0 {
+			a.how = unpacked
+		}
+	}
+	var made [7]int64
+	for i := range made {
+		var err error
+		if made[i], err = a.number(); err != nil {
+			return nil, err
+		}
+	}
+	facts.MadeAt = time.Date(int(1900+made[5]), time.Month(made[4]+1), int(made[3]), int(made[2]), int(made[1]), int(made[0]), 0, time.UTC).Format("2006-01-02 15:04:05")
+	var server, tool string
+	if err := a.texts(&facts.Database, &server, &tool); err != nil {
+		return nil, err
+	}
+	facts.Database, facts.Server, facts.MadeBy = valid([]byte(facts.Database)), "PostgreSQL "+valid([]byte(server)), "pg_dump "+valid([]byte(tool))
+	n, err := a.number()
+	if err != nil {
+		return nil, err
+	}
+	if n < 0 || n > maxEntries {
+		return nil, refuse("is a pg_dump archive whose list of tables is damaged")
+	}
+	var out []entry
+	for range n {
+		e, err := a.entry()
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, e)
+	}
+	return out, nil
+}
+
+func (a *archive) entry() (entry, error) {
+	var e entry
+	var err error
+	if e.id, err = a.number(); err != nil {
+		return e, err
+	}
+	dumped, err := a.number()
+	if err != nil {
+		return e, err
+	}
+	var oid, table, drop, space, method, owner, oids string
+	if err := a.texts(&table, &oid, &e.tag, &e.what); err != nil {
+		return e, err
+	}
+	if _, err := a.number(); err != nil {
+		return e, err
+	}
+	if err := a.texts(&e.sql, &drop, &e.copy, &e.schema, &space); err != nil {
+		return e, err
+	}
+	if a.version >= 14 {
+		if err := a.texts(&method); err != nil {
+			return e, err
+		}
+	}
+	if a.version >= 16 {
+		if _, err := a.number(); err != nil {
+			return e, err
+		}
+	}
+	if err := a.texts(&owner, &oids); err != nil {
+		return e, err
+	}
+	for {
+		_, more, err := a.text()
+		if err != nil {
+			return e, err
+		}
+		if !more {
+			break
+		}
+	}
+	flag, err := a.byte()
+	if err != nil {
+		return e, err
+	}
+	var b [8]byte
+	if err := a.read(b[:a.offset]); err != nil {
+		return e, err
+	}
+	switch flag {
+	case placeSet:
+		e.place, e.placed = int64(binary.LittleEndian.Uint64(b[:])), true
+		if e.place < 0 {
+			return e, refuse("is a pg_dump archive whose list of tables is damaged")
+		}
+	case placeNone:
+	case 1:
+		e.unplaced = dumped != 0
+	default:
+		return e, refuse("is a pg_dump archive whose list of tables is damaged")
+	}
+	e.data = e.placed || e.unplaced
+	return e, nil
+}
+
+// takeEntry takes in one of the list's entries. It is called under the lock.
+func (d *Dump) takeEntry(a *archive, e entry, st *state, byID map[int64]*Table) error {
+	if e.what == "TABLE DATA" || e.what == "BLOBS" || e.what == "BLOB" || e.what == "BLOB METADATA" || e.what == "LARGE OBJECT" || e.what == "BLOB COMMENTS" {
+		if e.what != "TABLE DATA" {
+			d.note(LargeObject, 0, e.tag, []byte(e.sql))
+			return nil
+		}
+		t := d.byName[key(st.database, e.schema, e.tag)]
+		names, columns := []string(nil), []string(nil)
+		if e.copy != "" {
+			r := newReader(overText([]byte(e.copy+"\n")), postgres, *st)
+			it, err := r.next()
+			if err != nil || it.kind != itemRows || r.body == nil || r.body.unreadable {
+				d.note(Statement, 0, e.tag, []byte(e.copy))
+				return nil
+			}
+			names, columns = it.name, r.body.columns
+		}
+		if len(names) > 0 {
+			// Its rows may be loaded through the table it is a part of.
+			if through := d.table(names, st); through != nil && through != t && t != nil {
+				d.attachRows(through, t)
+			}
+		}
+		if t == nil {
+			t = &Table{dump: d}
+			t.Schema, t.Name = e.schema, valid([]byte(e.tag))
+			for _, name := range columns {
+				t.Columns = append(t.Columns, Column{Name: valid([]byte(name))})
+			}
+			d.facts.DataOnly = true
+			if e.copy == "" {
+				d.note(Statement, 0, e.tag+": rows with neither a definition nor the names of their columns", nil)
+				return nil
+			}
+			if err := d.addTable(t); err != nil {
+				return err
+			}
+		}
+		if t.lazy {
+			d.note(Statement, 0, "a second set of rows for "+t.Name, nil)
+			return nil
+		}
+		t.lazy, t.reached = true, true
+		t.copied, t.copies = e.copy != "", columns
+		t.stream = &blocks{source: d.source, archive: *a, dump: d, id: e.id, place: e.place, placed: e.placed}
+		byID[e.id] = t
+		return nil
+	}
+	if e.sql == "" {
+		return nil
+	}
+	s := newScanner(bytes.NewReader([]byte(e.sql)), 0, longestStatement)
+	r := newReader(s, postgres, *st)
+	for {
+		it, err := r.next()
+		if err != nil {
+			d.note(Statement, 0, e.what+" "+e.tag, []byte(e.sql))
+			return nil
+		}
+		switch it.kind {
+		case itemEnd:
+			*st = r.state
+			if st.encoding != "" {
+				d.facts.Encoding = encodingName(postgres, st.encoding)
+			}
+			return nil
+		case itemStatement:
+			it.line = 0
+			// An old dump names a table without its schema, which its entry has.
+			if st.schema = e.schema; st.schema == "" {
+				st.schema = r.state.schema
+			}
+			own := r.state
+			own.schema = st.schema
+			if err := d.statement(r.decode(it.text), it, &own); err != nil {
+				return err
+			}
+		case itemRows:
+			d.note(Statement, 0, e.what+" "+e.tag, []byte(e.sql))
+			return nil
+		}
+	}
+}
+
+// attachRows has a table show rows that the dump holds under one of its parts, which are both's already where the dump
+// says it is one.
+func (d *Dump) attachRows(parent, part *Table) {
+	if part.parent == nil {
+		d.attach(parent, part)
+	}
+}
+
+// walk reads the archive's blocks: every one where the list does not say where each is, for a pipe can't be gone back
+// in, else those of the last, whose end is the archive's.
+func (d *Dump) walk(a *archive, entries []entry, byID map[int64]*Table) error {
+	first := a.at
+	var last entry
+	unplaced, beyond := false, false
+	for _, e := range entries {
+		if e.placed && e.place >= last.place {
+			last = e
+		}
+		unplaced = unplaced || e.unplaced
+		if e.placed && e.place >= d.source.size {
+			beyond = true
+			d.mu.Lock()
+			if t := byID[e.id]; t != nil {
+				t.missing = true
+			}
+			d.mu.Unlock()
+		}
+	}
+	if beyond {
+		d.done.Store(d.source.size)
+		return errUnfinished
+	}
+	found := map[int64]bool{}
+	at := first
+	if !unplaced {
+		if !last.placed {
+			d.done.Store(d.source.size)
+			d.mu.Lock()
+			d.ended = true
+			d.mu.Unlock()
+			return nil
+		}
+		at = last.place
+	}
+	w := *a
+	w.r, w.at = bufio.NewReaderSize(&until{d.ctx, d.source.section(at, nil)}, 256<<10), at
+	left := func(err error) error {
+		d.mu.Lock()
+		defer d.mu.Unlock()
+		for _, e := range entries {
+			if t := byID[e.id]; t != nil && e.unplaced && !found[e.id] {
+				t.missing = true
+			}
+		}
+		d.wake()
+		return err
+	}
+	for w.at < d.source.size {
+		if err := d.unlessStopped(); err != nil {
+			return err
+		}
+		start := w.at
+		kind, err := w.byte()
+		if err != nil {
+			return left(err)
+		}
+		id, err := w.number()
+		if err != nil {
+			return left(err)
+		}
+		if t := byID[id]; t != nil && !found[id] {
+			d.mu.Lock()
+			t.stream.(*blocks).found(start)
+			d.reading(t)
+			d.wake()
+			d.mu.Unlock()
+		}
+		found[id] = true
+		switch kind {
+		case dataBlock:
+			err = w.skipChunks(d)
+		case blobsBlock:
+			for {
+				var oid int64
+				if oid, err = w.number(); err != nil || oid == 0 {
+					break
+				}
+				if err = w.skipChunks(d); err != nil {
+					break
+				}
+			}
+		default:
+			d.mu.Lock()
+			d.note(UnknownBlock, 0, fmt.Sprintf("a block of kind %d at byte %d", kind, start), nil)
+			d.mu.Unlock()
+			return left(fmt.Errorf("a block at byte %d is of a kind dbSelect does not know", start))
+		}
+		if err != nil {
+			d.mu.Lock()
+			if t := byID[id]; t != nil && errors.Is(err, errUnfinished) {
+				t.short, t.finished = true, true
+			}
+			d.mu.Unlock()
+			return left(err)
+		}
+	}
+	d.done.Store(d.source.size)
+	if unplaced && len(found) == 0 && len(byID) > 0 {
+		return left(errUnfinished)
+	}
+	d.mu.Lock()
+	d.ended = true
+	d.mu.Unlock()
+	for _, e := range entries {
+		if e.unplaced && byID[e.id] != nil && !found[e.id] {
+			return left(errUnfinished)
+		}
+	}
+	return nil
+}
+
+// skipChunks reads past a block's chunks, which end with one of no length.
+func (a *archive) skipChunks(d *Dump) error {
+	for {
+		n, err := a.number()
+		if err != nil {
+			return err
+		}
+		if n == 0 {
+			return nil
+		}
+		if n < 0 || n > a.size-a.at {
+			if n < 0 {
+				return errors.New("a block's length is damaged")
+			}
+			a.at = a.size
+			return errUnfinished
+		}
+		if n > int64(a.r.Buffered()) {
+			// Past what is held, the file is entered again further on.
+			a.at += n
+			a.r.Reset(&until{d.ctx, d.source.section(a.at, nil)})
+		} else if _, err := a.r.Discard(int(n)); err != nil {
+			return err
+		} else {
+			a.at += n
+		}
+		d.done.Store(a.at)
+	}
+}
+
+// blocks is the rows of one table in an archive.
+type blocks struct {
+	*source
+	archive archive
+	dump    *Dump
+	id      int64
+	place   int64
+	placed  bool
+}
+
+func (*blocks) seeks() bool { return false }
+
+func (b *blocks) found(at int64) { b.place, b.placed = at, true }
+
+func (b *blocks) open(ctx context.Context, _ int64) (io.ReadCloser, int64, error) {
+	if err := b.dump.wait(ctx, func() (bool, error) {
+		if !b.placed && b.dump.state != Reading && b.dump.state != Stopped {
+			return false, errUnfinished
+		}
+		if !b.placed && b.dump.state == Stopped {
+			return false, ErrStopped
+		}
+		return b.placed, nil
+	}); err != nil {
+		return nil, 0, err
+	}
+	a := b.archive
+	a.r, a.at = bufio.NewReaderSize(&until{ctx, b.section(b.place, nil)}, 64<<10), b.place
+	kind, err := a.byte()
+	if err != nil {
+		return nil, 0, err
+	}
+	id, err := a.number()
+	if err != nil {
+		return nil, 0, err
+	}
+	if kind != dataBlock || id != b.id {
+		return nil, 0, errors.New("the archive's list names a place that is another's")
+	}
+	r, err := unpack(&chunks{a: &a}, a.how)
+	return r, 0, err
+}
+
+// chunks reads a block's chunks as one.
+type chunks struct {
+	a    *archive
+	left int64
+	done bool
+}
+
+func (c *chunks) Read(p []byte) (int, error) {
+	for c.left == 0 {
+		if c.done {
+			return 0, io.EOF
+		}
+		n, err := c.a.number()
+		if err != nil {
+			return 0, err
+		}
+		if n < 0 || n > c.a.size-c.a.at {
+			return 0, errUnfinished
+		}
+		c.left, c.done = n, n == 0
+	}
+	n, err := c.a.r.Read(p[:min(int64(len(p)), c.left)])
+	c.a.at += int64(n)
+	c.left -= int64(n)
+	if errors.Is(err, io.EOF) {
+		err = errUnfinished
+	}
+	return n, err
+}

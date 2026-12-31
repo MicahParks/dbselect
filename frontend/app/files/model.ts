@@ -105,5 +105,16 @@ export function openFileQuery(connectionId: string, table: string) {
 
 /** useOpenFile is the file a table of the connection reads, or undefined where the connection has no files. */
 export function useOpenFile(connection: Connection, table: string): OpenFile | undefined {
-  return useQuery({ ...openFileQuery(connection.id, table), enabled: isFiles(connection) }).data;
+  return useQuery({ ...openFileQuery(connection.id, table), enabled: isDataFiles(connection) })
+    .data;
+}
+
+/** isDump reports a connection that is one database dump, whose tables are read out of it. */
+export function isDump(connection: Connection): boolean {
+  return connection.files?.files[0]?.dump ?? false;
+}
+
+/** isDataFiles reports a connection each of whose tables is a file of its own, which a dump's are not. */
+export function isDataFiles(connection: Connection): boolean {
+  return isFiles(connection) && !isDump(connection);
 }

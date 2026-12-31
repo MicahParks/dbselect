@@ -98,6 +98,11 @@
         "description": "Dump a database, schema, or table to a file and restore one, with the database's own tools: pg_dump, mysqldump, sqlpackage, and more."
       },
       {
+        "slug": "dump-files",
+        "title": "Dump files",
+        "description": "Open a PostgreSQL®, MySQL, or MariaDB® dump without a server: browse, search, and query its tables, and bring lost rows back from it."
+      },
+      {
         "slug": "scheduled-jobs",
         "title": "Scheduled jobs",
         "description": "See the jobs your database server runs, how each last went, and why one failed, then run, disable, or enable it."

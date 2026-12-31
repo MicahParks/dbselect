@@ -46,6 +46,7 @@ import { openExport } from "~/tools/open";
 import { useAskWrite } from "~/workspace/confirm-writes";
 import { isOpen, useTransaction } from "~/workspace/consoles";
 import { useUnit, useWorkspace } from "~/workspace/context";
+import { DumpSqlChip } from "~/dump/query-words";
 import { EditorHints } from "~/workspace/editor-hints";
 import { markFor, placeOf } from "~/workspace/error-place";
 import { pushHistory } from "~/workspace/history";
@@ -763,6 +764,7 @@ function QueryView({ tab }: { tab: QueryTabModel }) {
         items={items}
         end={
           <>
+            <DumpSqlChip />
             <EditorHints
               status={hints}
               onNext={() => editor.current?.nextPlace()}

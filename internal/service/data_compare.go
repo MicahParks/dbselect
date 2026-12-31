@@ -57,6 +57,9 @@ func planData(ctx context.Context, source, target *dbselectv1.SchemaRef, specs [
 		if err != nil {
 			return nil, err
 		}
+		if s, ok := db.(engine.SchemaSource); ok {
+			db = s.InSchema(ref.GetSchema())
+		}
 		sides[i] = datacompare.Side{DB: db, Schema: ref.GetSchema()}
 	}
 	asked := make([]datacompare.Spec, len(specs))

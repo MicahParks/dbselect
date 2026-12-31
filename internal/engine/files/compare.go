@@ -201,6 +201,9 @@ func malformed(r *csvfile.Row, fields int) string {
 }
 
 func (d *DB) MatchWritten(ctx context.Context, table string, other engine.WrittenSource, theirs string, how engine.WrittenMatch, progress func(done float64)) (*engine.WrittenMatched, error) {
+	if _, dump := other.(*dumpSchema); dump {
+		return nil, errDumpBesideFile
+	}
 	o, ok := other.(*DB)
 	if !ok {
 		return nil, errors.New("only two files are compared with each other")

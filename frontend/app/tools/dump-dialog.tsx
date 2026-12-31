@@ -23,6 +23,7 @@ import {
   dumpDirectory,
   useTools,
 } from "./parts";
+import { OpenDump, opensDump } from "./open-dump";
 import { useToolRun, type ToolRun } from "./run";
 import { RunView } from "./run-view";
 import { FormatField, RunFooter, ToolDialog } from "./tool-dialog";
@@ -284,6 +285,13 @@ function Form({
                   {run.bytes > 0n && `, ${formatBytes(run.bytes)}`}.
                 </strong>{" "}
                 The file is <span className="mono tool-file">{file}</span>.
+                {opensDump(connection.engine, formatId) && (
+                  <OpenDump
+                    path={file}
+                    label="Open the dump"
+                    why="Read it back to see that it is whole"
+                  />
+                )}
               </span>
             )
           }

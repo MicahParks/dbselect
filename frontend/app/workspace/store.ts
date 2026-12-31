@@ -81,6 +81,12 @@ export interface RoutineTab {
   body?: RoutineDraft;
 }
 
+/** DumpTab is what a database dump is, for a connection that is one. */
+export interface DumpTab {
+  id: string;
+  kind: "dump";
+}
+
 export interface ActivityTab {
   id: string;
   kind: "activity";
@@ -186,6 +192,7 @@ export type Tab =
   | TableTab
   | SequenceTab
   | RoutineTab
+  | DumpTab
   | ActivityTab
   | JobsTab
   | IndexReportTab
@@ -249,6 +256,7 @@ function keptId(tab: Kept): string {
   return tab.kind === "chart" ? tab.chartId : tab.dashboardId;
 }
 
+const DUMP_TAB_ID = "dump";
 const ACTIVITY_TAB_ID = "activity";
 const JOBS_TAB_ID = "jobs";
 const INDEX_REPORT_TAB_ID = "index-report";
@@ -349,6 +357,10 @@ export class WorkspaceStore {
       tabs: this.state.tabs.filter((t) => t.id !== tab.id).map((t) => (t.id === from ? tab : t)),
     });
     return tab;
+  }
+
+  openDump(): DumpTab {
+    return this.openOnce({ id: DUMP_TAB_ID, kind: "dump" });
   }
 
   openActivity(): ActivityTab {
@@ -721,6 +733,7 @@ function isTab(v: unknown): v is Tab {
           (key) => typeof (t as RoutineTab)[key] === "string",
         ) && [(t as RoutineTab).source, (t as RoutineTab).body].every(isDraft)
       );
+    case "dump":
     case "activity":
     case "jobs":
     case "index-report":
@@ -777,6 +790,8 @@ export function tabHref(connectionId: string, tab: Tab): string {
       return `/c/${connectionId}/s/${encodeURIComponent(tab.schema)}/${encodeURIComponent(tab.name)}`;
     case "routine":
       return routineHref(connectionId, tab.schema, tab.routineId);
+    case "dump":
+      return dumpHref(connectionId);
     case "activity":
       return `/c/${connectionId}/activity`;
     case "jobs":
@@ -796,6 +811,11 @@ export function tabHref(connectionId: string, tab: Tab): string {
     case "dashboard":
       return dashboardHref(connectionId, tab.dashboardId);
   }
+}
+
+/** dumpHref is the tab that says what a connection's dump is. */
+export function dumpHref(connectionId: string): string {
+  return `/c/${connectionId}/dump`;
 }
 
 /** hrefAfter is where the workspace goes once a tab closes: the tab shown in its place, or no tab. */
@@ -954,6 +974,8 @@ export function tabTitle(tab: Tab): string {
       return `${tab.schema}.${tab.name}`;
     case "routine":
       return tab.title;
+    case "dump":
+      return "This dump";
     case "activity":
       return "Activity";
     case "jobs":

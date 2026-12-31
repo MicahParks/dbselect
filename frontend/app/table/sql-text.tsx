@@ -54,6 +54,7 @@ export function SqlText({
   text,
   label,
   className = "",
+  dialect: written,
   mark,
   unseen = false,
 }: {
@@ -61,13 +62,15 @@ export function SqlText({
   /** label names the block for assistive technology and for a spec. */
   label?: string;
   className?: string;
+  /** dialect is the text's own, where it is not the connection's. */
+  dialect?: string;
   /** mark is a global pattern whose finds are marked: a name the text is shown for. */
   mark?: RegExp;
   /** unseen writes out each character that does not show, for SQL that comes from a file. */
   unseen?: boolean;
 }) {
   const { connection, traits } = useWorkspace();
-  const dialect = traits?.editorDialect ?? "";
+  const dialect = written ?? traits?.editorDialect ?? "";
   const sql = speaksSql(connection.engine);
   const shown = useMemo(() => {
     const written = mark ? (code: string) => marked(code, mark) : unseen ? seen : undefined;

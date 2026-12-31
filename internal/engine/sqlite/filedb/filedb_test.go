@@ -85,12 +85,12 @@ func openTables(t *testing.T, list ...Table) *DB {
 }
 
 func orders() (*memory, *memory) {
-	people := literal([]Column{{"id", Integer}, {"name", Text}, {"height", Real}, {"born", Date}},
+	people := literal([]Column{{Name: "id", Type: Integer}, {Name: "name", Type: Text}, {Name: "height", Type: Real}, {Name: "born", Type: Date}},
 		[]Value{IntegerValue(1), str("Ann"), RealValue(1.7), str("1990-01-31")},
 		[]Value{IntegerValue(2), str("Bob"), RealValue(0.1234567890123456), {}},
 		[]Value{IntegerValue(3), {}, RealValue(2), str("1980-12-01")})
 	people.name = "people"
-	list := literal([]Column{{"person", Text}, {"Total price", Real}},
+	list := literal([]Column{{Name: "person", Type: Text}, {Name: "Total price", Type: Real}},
 		[]Value{str("1"), RealValue(10.5)}, []Value{str("2"), RealValue(20)}, []Value{str("1"), RealValue(4)}, []Value{{}, RealValue(1)}, []Value{str("x"), RealValue(9)})
 	list.name = "my orders"
 	return people, list
@@ -202,7 +202,7 @@ func TestRefused(t *testing.T) {
 
 func numbers(name string, count int64) *memory {
 	return &memory{
-		name: name, columns: []Column{{"id", Integer}, {"label", Text}}, count: count,
+		name: name, columns: []Column{{Name: "id", Type: Integer}, {Name: "label", Type: Text}}, count: count,
 		row: func(n int64) []Value { return []Value{IntegerValue(n * 7919 % count), str(fmt.Sprintf("row %d", n))} },
 	}
 }
@@ -217,6 +217,17 @@ func TestJoin(t *testing.T) {
 	}
 	if a.scans+b.scans > 4 {
 		t.Errorf("the tables were read %d and %d times", a.scans, b.scans)
+	}
+}
+
+// TestJoinOrder reads through the table that is too long to be looked up in, whichever is named first.
+func TestJoinOrder(t *testing.T) {
+	d := openTables(t, numbers("long", 70_000_000), numbers("short", 100_000))
+	for _, from := range []string{"long JOIN short", "short JOIN long"} {
+		rows, refused := run(t, d, engine.ExecParams{SQL: "EXPLAIN QUERY PLAN SELECT count(*) FROM " + from + " ON long.id = short.id", MaxRows: 10})
+		if refused != nil || len(rows) != 2 || !strings.Contains(rows[0], "SCAN long") {
+			t.Errorf("%s: %q, %v", from, rows, refused)
+		}
 	}
 }
 

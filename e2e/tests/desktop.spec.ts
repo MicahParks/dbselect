@@ -362,10 +362,26 @@ test("the OS file dialog opens several CSV files together", async ({}, testInfo)
   expect(
     await shell.evaluate(() => (globalThis as unknown as { options: unknown }).options),
   ).toMatchObject({
-    title: "Open CSV files",
+    title: "Open data files or a database dump",
     properties: ["openFile", "multiSelections"],
     filters: [
-      { name: "CSV and text files", extensions: ["csv", "tsv", "tab", "psv", "txt"] },
+      {
+        name: "Data files and database dumps",
+        extensions: [
+          "csv",
+          "tsv",
+          "tab",
+          "psv",
+          "txt",
+          "sql",
+          "dump",
+          "gz",
+          "zst",
+          "lz4",
+          "backup",
+          "dmp",
+        ],
+      },
       { name: "All files", extensions: ["*"] },
     ],
   });

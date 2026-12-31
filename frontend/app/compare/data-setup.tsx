@@ -15,8 +15,11 @@ import { ErrorCallout } from "~/components/error-callout";
 import { Busy, EmptyState } from "~/components/feedback";
 import { type Command, useCommands } from "~/components/palette";
 import { Toolbar, type ToolbarItem } from "~/components/toolbar";
+import { unfinished, useDump } from "~/dump/model";
+import { overCut } from "~/dump/over-cut";
 import type { ListDataTablesResponse } from "~/gen/dbselect/v1/dbselect_service_pb";
 import { formatCount } from "~/lib/text";
+import { useWorkspace } from "~/workspace/context";
 import {
   compareSpecs,
   isIncluded,
@@ -68,13 +71,20 @@ export function DataSetup({
   // A narrowing just changed is still being read: what is listed is not yet what would be compared.
   const reading = listing.isFetching;
   const held = run.phase !== "idle";
+  const { connection } = useWorkspace();
+  const sourceDump = useDump(frame.source);
+  const targetDump = useDump(connection);
+  const unread = unfinished(sourceDump) || unfinished(targetDump);
   const why =
     chosen.length === 0
       ? "Check a table to compare it"
       : reading
         ? "The tables are being read again"
-        : "";
-  const start = () => store.compare(sides, compareSpecs(pairs, narrowing, included));
+        : unread;
+  const start = () =>
+    overCut([frame.source, connection], "compare", () =>
+      store.compare(sides, compareSpecs(pairs, narrowing, included)),
+    );
   const check = (on: boolean) => store.set({ included: setIncluded(shown, included, on) });
   const filtered = needle.trim() !== "";
 

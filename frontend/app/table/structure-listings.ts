@@ -126,8 +126,11 @@ export function columnListing(
             },
           ]
         : [];
+      // A dump's column says that it is generated, and its statement how.
       const storedDefault = c.generated
-        ? `generated: ${c.generated}`
+        ? c.generated === "generated"
+          ? c.generated
+          : `generated: ${c.generated}`
         : c.identity
           ? `identity (${c.identity})`
           : c.defaultValue;

@@ -86,6 +86,7 @@ type DataFile struct {
 	state                  protoimpl.MessageState `protogen:"opaque.v1"`
 	xxx_hidden_Path        *string                `protobuf:"bytes,1,opt,name=path"`
 	xxx_hidden_Csv         *CsvLayout             `protobuf:"bytes,2,opt,name=csv"`
+	xxx_hidden_Dump        bool                   `protobuf:"varint,10,opt,name=dump"`
 	XXX_raceDetectHookData protoimpl.RaceDetectHookData
 	XXX_presence           [1]uint32
 	unknownFields          protoimpl.UnknownFields
@@ -134,13 +135,25 @@ func (x *DataFile) GetCsv() *CsvLayout {
 	return nil
 }
 
+func (x *DataFile) GetDump() bool {
+	if x != nil {
+		return x.xxx_hidden_Dump
+	}
+	return false
+}
+
 func (x *DataFile) SetPath(v string) {
 	x.xxx_hidden_Path = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 2)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 3)
 }
 
 func (x *DataFile) SetCsv(v *CsvLayout) {
 	x.xxx_hidden_Csv = v
+}
+
+func (x *DataFile) SetDump(v bool) {
+	x.xxx_hidden_Dump = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 3)
 }
 
 func (x *DataFile) HasPath() bool {
@@ -157,6 +170,13 @@ func (x *DataFile) HasCsv() bool {
 	return x.xxx_hidden_Csv != nil
 }
 
+func (x *DataFile) HasDump() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 2)
+}
+
 func (x *DataFile) ClearPath() {
 	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
 	x.xxx_hidden_Path = nil
@@ -166,12 +186,19 @@ func (x *DataFile) ClearCsv() {
 	x.xxx_hidden_Csv = nil
 }
 
+func (x *DataFile) ClearDump() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 2)
+	x.xxx_hidden_Dump = false
+}
+
 type DataFile_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
 	Path *string
 	// csv is how a CSV file is read.
 	Csv *CsvLayout
+	// dump is a database's dump, whose tables are the connection's: set by the server alone, on a connection.
+	Dump *bool
 }
 
 func (b0 DataFile_builder) Build() *DataFile {
@@ -179,10 +206,14 @@ func (b0 DataFile_builder) Build() *DataFile {
 	b, x := &b0, m0
 	_, _ = b, x
 	if b.Path != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 2)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 3)
 		x.xxx_hidden_Path = b.Path
 	}
 	x.xxx_hidden_Csv = b.Csv
+	if b.Dump != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 3)
+		x.xxx_hidden_Dump = *b.Dump
+	}
 	return m0
 }
 
@@ -1625,10 +1656,12 @@ const file_dbselect_v1_files_proto_rawDesc = "" +
 	"\n" +
 	"\x17dbselect/v1/files.proto\x12\vdbselect.v1\x1a\x18dbselect/v1/result.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"8\n" +
 	"\tDataFiles\x12+\n" +
-	"\x05files\x18\x01 \x03(\v2\x15.dbselect.v1.DataFileR\x05files\"H\n" +
+	"\x05files\x18\x01 \x03(\v2\x15.dbselect.v1.DataFileR\x05files\"\\\n" +
 	"\bDataFile\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x12(\n" +
-	"\x03csv\x18\x02 \x01(\v2\x16.dbselect.v1.CsvLayoutR\x03csv\"s\n" +
+	"\x03csv\x18\x02 \x01(\v2\x16.dbselect.v1.CsvLayoutR\x03csv\x12\x12\n" +
+	"\x04dump\x18\n" +
+	" \x01(\bR\x04dump\"s\n" +
 	"\tCsvLayout\x12\x1c\n" +
 	"\tdelimiter\x18\x01 \x01(\tR\tdelimiter\x12\x14\n" +
 	"\x05quote\x18\x02 \x01(\tR\x05quote\x12\x16\n" +

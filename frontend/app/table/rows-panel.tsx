@@ -16,8 +16,6 @@ import { faTable } from "@fortawesome/sharp-solid-svg-icons/faTable";
 import { faTrash } from "@fortawesome/sharp-solid-svg-icons/faTrash";
 import { faTrashUndo } from "@fortawesome/sharp-solid-svg-icons/faTrashUndo";
 import { useMutation } from "@tanstack/react-query";
-import { create } from "@bufbuild/protobuf";
-import { Code, ConnectError } from "@connectrpc/connect";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { ErrorCallout } from "~/components/error-callout";
@@ -27,8 +25,9 @@ import { notify } from "~/components/toast";
 import { Toolbar, type ToolbarItem } from "~/components/toolbar";
 import { RelationKind, RowEdits, type RelationDetails } from "~/gen/dbselect/v1/catalog_pb";
 import { Capability } from "~/gen/dbselect/v1/connection_pb";
+import type { Dump, DumpTable } from "~/gen/dbselect/v1/dump_pb";
 import type { OpenFile } from "~/gen/dbselect/v1/files_pb";
-import { type ColumnFilter, ColumnFilterSchema, type RowCount } from "~/gen/dbselect/v1/result_pb";
+import type { RowCount } from "~/gen/dbselect/v1/result_pb";
 import {
   cellAbsent,
   cellEdited,
@@ -39,11 +38,23 @@ import {
   type GridRow,
 } from "~/grid/cells";
 import { CellMenu, type MenuAction, type MenuState } from "~/grid/cell-menu";
+import {
+  barren,
+  dumpQuery,
+  isAwaited,
+  partialWhy,
+  NOT_WRITTEN,
+  standingOf,
+  unfinished,
+} from "~/dump/model";
+import { overCut } from "~/dump/over-cut";
+import { TableNotice } from "~/dump/table-notice";
 import type { RowsFile } from "~/files/actions";
 import { FileNotice, STALE } from "~/files/file-notice";
 import { GoToRow, type GoToRowHandle } from "~/files/go-to-row";
 import { fileName, openFileQuery } from "~/files/model";
 import { SearchField } from "~/files/search-field";
+import { searching, untilRead } from "~/files/until-read";
 import { CellViewer, type ViewerCell, movedCell } from "~/grid/cell-viewer";
 import { exportTool } from "~/grid/export-tool";
 import { InsertDrawer } from "~/grid/insert-drawer";
@@ -99,13 +110,6 @@ function countOf(
 /** TYPING_MS is how long after the last letter typed a file is searched. */
 const TYPING_MS = 300;
 
-/** searching is the filter that any column may meet, which a file's search is. */
-function searching(text: string): ColumnFilter[] {
-  return text === ""
-    ? []
-    : [create(ColumnFilterSchema, { match: { case: "contains", value: text } })];
-}
-
 /** Found is a row to go to by its number in its file; each time it is asked for is another. */
 export interface Found {
   row: number;
@@ -119,6 +123,8 @@ export interface Found {
 const ONE_ROW = 60;
 const ONE_ROW_SHORT = 44;
 const SHORT = "(height < 30rem)";
+
+const COUNTING_MS = 1000;
 
 /** The grid has drawn the page a row is on by then. */
 const SCROLL_MS = 60;
@@ -145,41 +151,39 @@ async function refreshFile(connectionId: string, table: string): Promise<OpenFil
   return queryClient.fetchQuery(query).catch(() => undefined);
 }
 
-/**
- * untilRead asks again for a page of a file whose answer outlives a request's time: the server reads on, and
- * answers from where it is.
- */
-async function untilRead<T>(ask: () => Promise<T>, signal: AbortSignal): Promise<T> {
-  for (;;) {
-    try {
-      return await ask();
-    } catch (err) {
-      const late = err instanceof ConnectError && err.code === Code.DeadlineExceeded;
-      if (!late || signal.aborted) {
-        throw err;
-      }
-    }
-  }
+/** refreshDump asks how far a connection's dump is read now. */
+async function refreshDump(connectionId: string): Promise<Dump | undefined> {
+  return (
+    (await queryClient
+      .fetchQuery({ ...dumpQuery(connectionId), staleTime: 0 })
+      .catch(() => null)) ?? undefined
+  );
 }
 
 /**
  * RowsPanel browses a table's rows and collects its pending changes: edits, new rows, and deletions. `active`
  * is whether its tab is the one shown, which is when it offers its actions to the command palette. A table that is
- * a data file has `source`: its rows are searched, numbered, and gone to by number, and never written.
+ * a data file has `source`: its rows are searched, numbered, and gone to by number, and never written. One read out
+ * of a dump has `dumped`, and is the same but for what is said of its file. `searchFirst` is searched for from the
+ * start.
  */
 export function RowsPanel({
   relation,
   active,
   source,
+  dumped,
+  searchFirst = "",
   goTo,
 }: {
   relation: RelationDetails;
   active: boolean;
   source?: RowsFile;
+  dumped?: { dump: Dump; table: DumpTable };
+  searchFirst?: string;
   goTo?: Found | null;
 }) {
   const file = source?.file;
-  const stale = file !== undefined && file.changed !== "";
+  const stale = (file?.changed ?? dumped?.dump.changed ?? "") !== "";
   const { connection, pending } = useWorkspace();
   const { schema, name } = relation;
   const table = tableId(schema, name);
@@ -202,21 +206,28 @@ export function RowsPanel({
     [relation],
   );
   // searched is the text every column is searched for, which the box may have moved on from.
-  const searched = useRef("");
+  const searched = useRef(searchFirst);
   const entered = useRef(false);
-  const [search, setSearch] = useState("");
-  const isFile = file !== undefined;
-  const digits = String(file?.rows ?? 0n).length;
+  const [search, setSearch] = useState(searchFirst);
+  const isFile = file !== undefined || dumped !== undefined;
+  const rowsRead = file?.rows ?? dumped?.table.rows;
+  const digits = String(rowsRead ?? 0n).length;
+  const generated = dumped?.table.generatedColumns.join("\n");
+  // Of a table not all read, the rows there are browsed, and nothing is answered as if they were all.
+  const partial = dumped ? partialWhy(dumped.dump, dumped.table) : "";
+  const fixed = stale || partial !== "";
   const columns = useMemo(
     () =>
       gridColumns(columnsInfo, {
-        sortable: !stale,
-        filterable: !stale,
+        sortable: !fixed,
+        filterable: !fixed,
         pending: true,
         enumLabels,
-        file: isFile ? { search: () => searched.current, digits } : undefined,
+        file: isFile
+          ? { search: () => searched.current, digits, generated: generated?.split("\n") }
+          : undefined,
       }),
-    [columnsInfo, enumLabels, isFile, stale, digits],
+    [columnsInfo, enumLabels, isFile, fixed, digits, generated],
   );
   const keyColumns = useMemo(
     () => keyIndexes(columnNames, relation.rowKey),
@@ -263,8 +274,14 @@ export function RowsPanel({
   const goToField = useRef<GoToRowHandle>(null);
   // found is the row last gone to, by its number in the file, and scrolled whether the grid has shown it.
   const found = useRef<{ row: number; scrolled: boolean; sought?: boolean } | null>(null);
+  const isDumped = dumped !== undefined;
   const isStale = useRef(stale);
   isStale.current = stale;
+  // A dump's table whose rows are not in it, or not reached by a read that stopped, has none to ask for.
+  const none = dumped ? barren(dumped.dump, dumped.table) : "";
+  const noRows = useRef(none);
+  noRows.current = none;
+  const [asking, setAsking] = useState(false);
   const settings = useSettings().data?.settings;
   const pageSize = settings?.defaultPageSize ?? 25;
   const sizes = useMemo(
@@ -281,11 +298,13 @@ export function RowsPanel({
     relation.kind === RelationKind.FOREIGN_TABLE;
 
   // An import inserts and finds no row again, so it needs no row key.
-  const writeReason = connection.readOnly
-    ? "This session is read-only."
-    : !isTable
-      ? "Only tables can be edited."
-      : "";
+  const writeReason = dumped
+    ? NOT_WRITTEN
+    : connection.readOnly
+      ? "This session is read-only."
+      : !isTable
+        ? "Only tables can be edited."
+        : "";
   const importReason = writeReason || lacks(connection, Capability.IMPORT);
   const fills =
     can(connection, Capability.TEST_DATA) &&
@@ -313,6 +332,12 @@ export function RowsPanel({
       if (isStale.current && loaded.current) {
         return { rows: loaded.current.rows, total: loaded.current.total };
       }
+      if (noRows.current !== "") {
+        setTotal(null);
+        setError(null);
+        setShown([]);
+        return { rows: [], total: 0 };
+      }
       const request = JSON.stringify([
         req.page,
         req.pageSize,
@@ -325,6 +350,7 @@ export function RowsPanel({
       // A pending change redraws the page it was made on without reading it again.
       const drawn = redraw.current && loaded.current?.request === request ? loaded.current : null;
       redraw.current = false;
+      setAsking(!drawn);
       try {
         let page = drawn;
         if (!page) {
@@ -410,7 +436,9 @@ export function RowsPanel({
       } catch (err) {
         if (isFile && !req.signal.aborted) {
           // The file may be the reason: what is known of it now says so, over the rows read before.
-          const now = await refreshFile(connection.id, name);
+          const now = isDumped
+            ? await refreshDump(connection.id)
+            : await refreshFile(connection.id, name);
           if (now && now.changed !== "" && loaded.current) {
             return { rows: loaded.current.rows, total: loaded.current.total };
           }
@@ -420,9 +448,24 @@ export function RowsPanel({
           setTotal(null);
         }
         throw err;
+      } finally {
+        if (!req.signal.aborted) {
+          setAsking(false);
+        }
       }
     },
-    [connection.id, schema, name, columnsInfo, columnNames, keyColumns, pending, table, isFile],
+    [
+      connection.id,
+      schema,
+      name,
+      columnsInfo,
+      columnNames,
+      keyColumns,
+      pending,
+      table,
+      isFile,
+      isDumped,
+    ],
   );
 
   const read = () => {
@@ -444,8 +487,9 @@ export function RowsPanel({
 
   // The rows found so far are counted on while the file is read, and then for good.
   const counting = total?.counting === true;
-  const rowsRead = file?.rows;
-  const doneReading = file?.done === true;
+  const standing = dumped && standingOf(dumped.dump, dumped.table);
+  const doneReading =
+    file?.done ?? !(standing === "reading" || standing === "listed" || standing === "unreached");
   useEffect(() => {
     if (counting && rowsRead !== undefined) {
       setTotal({ value: rowsRead, exact: doneReading, counting: !doneReading } as RowCount);
@@ -454,6 +498,44 @@ export function RowsPanel({
       }
     }
   }, [counting, rowsRead, doneReading]);
+
+  // A read that was stopped ends a little further on than where it was told to: the grid and the notice count alike.
+  useEffect(() => {
+    if (partial === "" || !total || rowsRead === undefined || total.value === rowsRead) {
+      return;
+    }
+    if (total.value > rowsRead) {
+      void refreshDump(connection.id);
+      return;
+    }
+    setTotal({ value: rowsRead, exact: true, counting: false } as RowCount);
+    if (loaded.current) {
+      loaded.current.total = Number(rowsRead);
+    }
+  }, [partial, total?.value, rowsRead, connection.id]);
+
+  // A dump is asked how far it is while a table of it is counted, which an archive's own list starts no read of.
+  useEffect(() => {
+    if (!isDumped || !counting) {
+      return;
+    }
+    const timer = window.setInterval(() => void refreshDump(connection.id), COUNTING_MS);
+    return () => window.clearInterval(timer);
+  }, [isDumped, counting, connection.id]);
+  // The page drawn is read again when the read has come to rows it has room for, or to the table's end.
+  const comeTo = dumped && `${none === ""} ${doneReading}`;
+  const wasAt = useRef({ comeTo, rowsRead });
+  useEffect(() => {
+    if (comeTo === undefined || asking) {
+      return;
+    }
+    const was = wasAt.current;
+    wasAt.current = { comeTo, rowsRead };
+    const short = shown.length < (lastRequest.current?.pageSize ?? 0);
+    if (was.comeTo !== comeTo || (short && was.rowsRead !== rowsRead)) {
+      read();
+    }
+  }, [comeTo, rowsRead, asking]);
 
   const goToRow = (row: number) => {
     const g = grid.current?.grid();
@@ -729,20 +811,23 @@ export function RowsPanel({
     grid,
     onEvery: isFile
       ? () =>
-          openExport({
-            sql: "",
-            rows: {
-              schema,
-              name,
-              sort: sortKeys(lastRequest.current?.sort ?? [], columnsInfo),
-              filters: [
-                ...columnFilters(lastRequest.current?.filters ?? [], columnsInfo),
-                ...searching(searched.current),
-              ],
-              where: applied.current,
-            },
-          })
+          overCut([connection], "export", () =>
+            openExport({
+              sql: "",
+              rows: {
+                schema,
+                name,
+                sort: sortKeys(lastRequest.current?.sort ?? [], columnsInfo),
+                filters: [
+                  ...columnFilters(lastRequest.current?.filters ?? [], columnsInfo),
+                  ...searching(searched.current),
+                ],
+                where: applied.current,
+              },
+            }),
+          )
       : undefined,
+    everyWhy: partial || unfinished(dumped?.dump),
   };
   const exporting = exportTool(connection.engine, exported, 4);
 
@@ -752,7 +837,7 @@ export function RowsPanel({
       where={where}
       condition={condition}
       filters={filters}
-      disabled={stale}
+      disabled={fixed}
       onType={setWhere}
       onApply={apply}
       onClear={clearFilters}
@@ -776,7 +861,8 @@ export function RowsPanel({
       slot: (
         <SearchField
           value={search}
-          disabled={stale}
+          disabled={fixed}
+          why={partial}
           onType={setSearch}
           onSearch={() => searchFor(search)}
         />
@@ -784,6 +870,27 @@ export function RowsPanel({
       grow: true,
       basis: 12,
     },
+    // A dump's rows are looked for where a table's are changed, and each says why they are not.
+    ...(dumped
+      ? [
+          {
+            id: "insert",
+            label: "Insert",
+            icon: faPlus,
+            keep: 1,
+            disabled: true,
+            why: NOT_WRITTEN,
+          },
+          {
+            id: "delete",
+            label: "Delete",
+            icon: faTrash,
+            keep: 0,
+            disabled: true,
+            why: NOT_WRITTEN,
+          },
+        ]
+      : []),
     refresh,
     exporting,
   ];
@@ -1017,7 +1124,7 @@ export function RowsPanel({
   });
 
   const empty =
-    filters > 0 ? (
+    filters > 0 && none === "" ? (
       <EmptyState
         icon={faFilterSlash}
         title="No rows match"
@@ -1040,6 +1147,10 @@ export function RowsPanel({
           (searched.current === ""
             ? "Nothing meets the columns' filters."
             : `No column holds “${searched.current}”${columnsFiltered > 0 ? " under the columns' filters." : "."}`)}
+      </EmptyState>
+    ) : dumped ? (
+      <EmptyState icon={faTable} title={none === "" ? "No rows" : "No rows in the file"}>
+        {none || `The dump holds ${name} with nothing in it.`}
       </EmptyState>
     ) : file ? (
       <EmptyState icon={faTable} title="No rows">
@@ -1092,6 +1203,20 @@ export function RowsPanel({
           onReadAs={source.onReadAs}
         />
       )}
+      {dumped && (
+        <TableNotice
+          dump={dumped.dump}
+          table={dumped.table}
+          waits={asking && !ordered && isAwaited(dumped.dump, dumped.table)}
+          onCancel={() => {
+            const g = grid.current?.grid();
+            if (g) {
+              g.sort = [];
+            }
+            clearFilters();
+          }}
+        />
+      )}
       {!wide && <div className="rows-filter-row">{filter}</div>}
       <Toolbar
         label="Rows"
@@ -1134,12 +1259,12 @@ export function RowsPanel({
         selectable={!isFile}
         locked={stale}
         pagerEnd={
-          file && (
+          isFile && (
             <GoToRow
               ref={goToField}
-              name={fileName(file.file?.path ?? "")}
-              rows={Number(file.rows)}
-              counting={!file.done && file.error === ""}
+              name={file ? fileName(file.file?.path ?? "") : name}
+              rows={Number(rowsRead ?? 0n)}
+              counting={!doneReading && (file?.error ?? "") === ""}
               ordered={ordered}
               why={stale ? STALE : ""}
               onGo={goToRow}

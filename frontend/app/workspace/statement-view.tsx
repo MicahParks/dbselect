@@ -14,6 +14,7 @@ import { use, useId, useMemo, useRef, useState } from "react";
 
 import { ChartExport } from "~/chart/chart-export";
 import type { ChartViewHandle } from "~/chart/chart-view";
+import { DumpRefusal, RunWaits } from "~/dump/query-words";
 import { ViewSwitch, type View } from "~/chart/view-switch";
 import { ErrorCallout } from "~/components/error-callout";
 import { Busy, EmptyState } from "~/components/feedback";
@@ -139,6 +140,7 @@ export function StatementView({
               Go to line {formatCount(place.line)}, column {formatCount(place.column)}
             </wa-button>
           )}
+          <DumpRefusal error={failure} />
         </ErrorCallout>
       </div>
     );
@@ -151,7 +153,7 @@ export function StatementView({
       <div className="results-state">
         {reading ? (
           <div className="results-wait">
-            <Busy>Waiting for the database</Busy>
+            <RunWaits sql={ranStatement(run.sql, statement).text || run.sql} />
           </div>
         ) : stopped ? (
           <EmptyState icon={faCircleStop} title="Stopped">

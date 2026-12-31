@@ -25,6 +25,8 @@ type Hosted interface {
 	Begin(ctx context.Context)
 	// Failed is why the host ended the statement begun last, nil where SQLite did or it went on.
 	Failed() error
+	// Again reports that a statement SQLite refused may be taken now: the host has since made what it named.
+	Again(err error) bool
 }
 
 // OpenHosted opens a database whose tables a host serves. It holds no transaction, and its host alone holds it

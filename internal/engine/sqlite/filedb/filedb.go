@@ -19,7 +19,6 @@ import (
 // DB is a source open as a read-only connection.
 type DB struct {
 	source Source
-	tables []Table
 	info   engine.Info
 	sql    *sqlite.DB
 
@@ -31,8 +30,8 @@ type DB struct {
 }
 
 type where struct {
-	table, condition string
-	rows             *RowSet
+	schema, table, condition string
+	rows                     *RowSet
 }
 
 var (
@@ -45,8 +44,11 @@ var (
 
 // Open serves a source, which it closes with itself.
 func Open(ctx context.Context, source Source) (*DB, error) {
-	d := &DB{source: source, tables: source.Tables(), info: source.Info(), exports: map[string]context.CancelFunc{}}
-	d.info.DefaultSchema, d.info.ReadOnly, d.info.ServerVersion = sqlite.Schema, true, zombiezen.Version
+	d := &DB{source: source, info: source.Info(), exports: map[string]context.CancelFunc{}}
+	d.info.ReadOnly, d.info.ServerVersion = true, zombiezen.Version
+	if d.info.DefaultSchema == "" {
+		d.info.DefaultSchema = sqlite.Schema
+	}
 	var err error
 	if d.sql, err = sqlite.OpenHosted(ctx, d.host, d.info); err != nil {
 		return nil, err
@@ -97,16 +99,24 @@ func Describe(err error) *dbselectv1.QueryError {
 }
 
 func (d *DB) table(schema, name string) (Table, error) {
-	i := slices.IndexFunc(d.tables, func(t Table) bool { return t.Name() == name })
-	if schema != sqlite.Schema || i < 0 {
+	tables := d.source.Tables()
+	i := slices.IndexFunc(tables, func(t Table) bool { return t.Name() == name && schemaOf(t) == schema })
+	if i < 0 {
 		return nil, fmt.Errorf("%w: %s.%s", engine.ErrRelationNotFound, schema, name)
 	}
-	return d.tables[i], nil
+	return tables[i], nil
+}
+
+func schemaOf(t Table) string {
+	if p, ok := t.(Placed); ok {
+		return p.Schema()
+	}
+	return sqlite.Schema
 }
 
 func (d *DB) Catalog(context.Context, bool) ([]*dbselectv1.Schema, error) {
 	schema := dbselectv1.Schema_builder{Name: proto.String(sqlite.Schema)}.Build()
-	for _, t := range d.tables {
+	for _, t := range d.source.Tables() {
 		relation := dbselectv1.Relation_builder{
 			Name:          proto.String(t.Name()),
 			Kind:          dbselectv1.RelationKind_RELATION_KIND_TABLE.Enum(),
@@ -142,8 +152,8 @@ func (d *DB) Relation(_ context.Context, schema, name string) (*dbselectv1.Relat
 		r.SetColumns(append(r.GetColumns(), dbselectv1.ColumnDetails_builder{
 			Name:     proto.String(c.Name),
 			Ordinal:  proto.Uint32(uint32(i + 1)),
-			DataType: proto.String(types[c.Type].declared),
-			Category: types[c.Type].category.Enum(),
+			DataType: proto.String(c.declared()),
+			Category: c.category().Enum(),
 			Nullable: proto.Bool(true),
 		}.Build()))
 	}
@@ -155,6 +165,9 @@ func definition(t Table, name string) string {
 	lines := make([]string, len(columns))
 	for i, c := range columns {
 		lines[i] = "    " + quote(c.Name) + " " + types[c.Type].declared
+		if c.Type == Decimal {
+			lines[i] = "    " + quote(c.Name) + " TEXT COLLATE " + byNumber
+		}
 	}
 	return "CREATE TABLE " + quote(name) + " (\n" + strings.Join(lines, ",\n") + "\n)"
 }
@@ -167,8 +180,8 @@ func ResultColumns(columns []Column) []*dbselectv1.ResultColumn {
 	for _, c := range columns {
 		out = append(out, dbselectv1.ResultColumn_builder{
 			Name:     proto.String(c.Name),
-			DataType: proto.String(strings.ToLower(types[c.Type].declared)),
-			Category: types[c.Type].category.Enum(),
+			DataType: proto.String(strings.ToLower(c.declared())),
+			Category: c.category().Enum(),
 		}.Build())
 	}
 	return out
@@ -341,7 +354,7 @@ func (d *DB) where(ctx context.Context, t Table, condition string, q *Query) err
 	}
 	q.Condition = condition
 	d.mu.Lock()
-	i := slices.IndexFunc(d.wheres, func(w where) bool { return w.table == t.Name() && w.condition == condition })
+	i := slices.IndexFunc(d.wheres, func(w where) bool { return w.table == t.Name() && w.schema == schemaOf(t) && w.condition == condition })
 	if i >= 0 {
 		q.Where = d.wheres[i].rows
 	}
@@ -349,13 +362,13 @@ func (d *DB) where(ctx context.Context, t Table, condition string, q *Query) err
 	if q.Where != nil {
 		return nil
 	}
-	rows, err := d.Matching(ctx, t.Name(), condition)
+	rows, err := d.matching(ctx, t, condition)
 	if err != nil {
 		return err
 	}
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	d.wheres = append(d.wheres, where{table: t.Name(), condition: condition, rows: rows})
+	d.wheres = append(d.wheres, where{schema: schemaOf(t), table: t.Name(), condition: condition, rows: rows})
 	if len(d.wheres) > keptWheres {
 		d.wheres = d.wheres[1:]
 	}
@@ -365,15 +378,31 @@ func (d *DB) where(ctx context.Context, t Table, condition string, q *Query) err
 
 // Matching is the rows of a table a condition in SQL holds for.
 func (d *DB) Matching(ctx context.Context, name, condition string) (*RowSet, error) {
-	t, err := d.table(sqlite.Schema, name)
+	return d.MatchingOf(ctx, sqlite.Schema, name, condition)
+}
+
+// MatchingOf is Matching for a table of any schema.
+func (d *DB) MatchingOf(ctx context.Context, schema, name, condition string) (*RowSet, error) {
+	t, err := d.table(schema, name)
 	if err != nil {
 		return nil, err
 	}
+	return d.matching(ctx, t, condition)
+}
+
+func (d *DB) matching(ctx context.Context, t Table, condition string) (*RowSet, error) {
 	if err := t.Ready(ctx); err != nil {
 		return nil, failed(ctx, err)
 	}
 	set := &RowSet{bits: make([]uint64, t.Count()/64+1)}
+	// A column may have one of the names SQLite has for a row's own number.
+	number := "rowid"
+	for _, other := range []string{"_rowid_", "oid"} {
+		if slices.ContainsFunc(t.Columns(), func(c Column) bool { return strings.EqualFold(c.Name, number) }) {
+			number = other
+		}
+	}
 	// On a line of its own, so a comment that ends the condition does not take what follows.
-	err = d.sql.EachInteger(ctx, "SELECT rowid FROM "+quote(name)+" WHERE ("+condition+"\n)", func(id int64) { set.add(id - 1) })
+	err := d.sql.EachInteger(ctx, "SELECT "+number+" FROM "+d.qualified(t)+" WHERE ("+condition+"\n)", func(id int64) { set.add(id - 1) })
 	return set, err
 }

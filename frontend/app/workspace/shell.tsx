@@ -12,6 +12,8 @@ import { useLocation } from "react-router";
 import { CrashCallout } from "~/components/crash-callout";
 import { COMPACT, useMedia } from "~/lib/media";
 import { usePersistedNumber } from "~/lib/persist";
+import { OverCut } from "~/dump/over-cut";
+import { DumpWatch } from "~/dump/status";
 import { Sidebar } from "./sidebar";
 import { StatusBar } from "./statusbar";
 import { TabStrip } from "./tabstrip";
@@ -108,6 +110,8 @@ export function Shell({ children }: { children: ReactNode }) {
         <div className="shell-content">{children}</div>
       </main>
       <StatusBar />
+      <DumpWatch />
+      <OverCut />
     </div>
   );
 }

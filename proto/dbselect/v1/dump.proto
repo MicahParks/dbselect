@@ -1,0 +1,139 @@
+edition = "2024";
+
+package dbselect.v1;
+
+// Dump is a database dump open as a connection of its own, as far as it has been read. Nothing in it is ever run.
+message Dump {
+  string path = 1;
+  // made_by, server, database, and made_at are as the file states them, "pg_dump 18.1" and "PostgreSQL 16.4", and
+  // empty where it does not.
+  string made_by = 2;
+  string server = 3;
+  string database = 4;
+  string made_at = 5;
+  // format is "plain SQL" or "custom archive", and compression "gzip", "zstd", "lz4", or "none".
+  string format = 6;
+  string compression = 7;
+  // encoding is the text's, as "UTF-8".
+  string encoding = 8;
+  // dialect is whose SQL its statements are, an EngineTraits.editor_dialect.
+  string dialect = 9;
+  // size and read_bytes are the file's on disk.
+  uint64 size = 10;
+  uint64 read_bytes = 11;
+  DumpState state = 12;
+  // lists_tables is an archive that says where each table is, so each opens at once and nothing is read ahead.
+  bool lists_tables = 13;
+  // structure_only is a dump made without rows, and data_only one made without definitions.
+  bool structure_only = 14;
+  bool data_only = 15;
+  // reading is the table the read is in, as schema.name, and the one a dump cut short ends in; empty between tables.
+  string reading = 16;
+  // end_line is the line a dump cut short ends at, zero in an archive.
+  uint64 end_line = 17;
+  // error says why the file could not be read on: "gzip: invalid checksum".
+  string error = 18;
+  // changed says what happened to the file since it was opened, "was changed", and gone that it is no longer there.
+  string changed = 19;
+  bool gone = 20;
+  // tables are those met so far, in the file's order.
+  repeated DumpTable tables = 21;
+  uint64 rows = 22;
+  uint32 views = 23;
+  uint32 routines = 24;
+  uint32 sequences = 25;
+  uint32 indexes = 26;
+  // statements are how many the file holds, as far as it is read.
+  uint64 statements = 27;
+  // passed_over is what was understood and left out on purpose, and not_understood what was not.
+  repeated DumpItemCount passed_over = 28;
+  repeated DumpItemCount not_understood = 29;
+}
+
+enum DumpState {
+  DUMP_STATE_UNSPECIFIED = 0;
+  DUMP_STATE_READING = 1;
+  // STOPPED is a read the customer stopped, which SetDumpReading goes on with.
+  DUMP_STATE_STOPPED = 2;
+  // WHOLE is a file that ends as its tool ends one.
+  DUMP_STATE_WHOLE = 3;
+  // CUT is one that ends before that.
+  DUMP_STATE_CUT = 4;
+  // DAMAGED is one that could not be read past a place: Dump.error says why.
+  DUMP_STATE_DAMAGED = 5;
+  // UNMARKED is one whose tool marks no end, so whether it is whole can't be told.
+  DUMP_STATE_UNMARKED = 6;
+}
+
+message DumpTable {
+  string schema = 1;
+  string name = 2;
+  DumpTableState state = 3;
+  // rows are found so far: every one where the state is WHOLE.
+  uint64 rows = 4;
+  // written_name is the name as the dump has it, where SQL here needs another: SQLite takes Orders and orders for one.
+  string written_name = 5;
+  // error says why its rows can't be read on.
+  string error = 6;
+  // generated_columns have no values in a dump.
+  repeated string generated_columns = 7;
+}
+
+enum DumpTableState {
+  DUMP_TABLE_STATE_UNSPECIFIED = 0;
+  DUMP_TABLE_STATE_WHOLE = 1;
+  // READING has some rows read, and is read on.
+  DUMP_TABLE_STATE_READING = 2;
+  // NOT_REACHED is a table whose rows the read has not come to.
+  DUMP_TABLE_STATE_NOT_REACHED = 3;
+  // LISTED is an archive's table that is read when it is asked for.
+  DUMP_TABLE_STATE_LISTED = 4;
+  // CUT is one the file ends in, and MISSING one whose rows would come after that.
+  DUMP_TABLE_STATE_CUT = 5;
+  DUMP_TABLE_STATE_MISSING = 6;
+  // NO_ROWS is one the dump holds the structure of alone.
+  DUMP_TABLE_STATE_NO_ROWS = 7;
+}
+
+enum DumpItemKind {
+  DUMP_ITEM_KIND_UNSPECIFIED = 0;
+  // Passed over.
+  DUMP_ITEM_KIND_CLIENT_COMMAND = 1;
+  DUMP_ITEM_KIND_SETTING = 2;
+  // GRANT is a grant or an owner.
+  DUMP_ITEM_KIND_GRANT = 3;
+  DUMP_ITEM_KIND_COMMENT = 4;
+  // NO_ROWS is a table with structure and no rows, and GENERATED a column a dump holds no values of.
+  DUMP_ITEM_KIND_NO_ROWS = 5;
+  DUMP_ITEM_KIND_GENERATED = 6;
+  DUMP_ITEM_KIND_LARGE_OBJECT = 7;
+  // SECRET is a statement that holds one, shown without it.
+  DUMP_ITEM_KIND_SECRET = 8;
+  // DEFINITION is one that is no table's, view's, or routine's: an extension, a domain, a policy.
+  DUMP_ITEM_KIND_DEFINITION = 9;
+  // Not understood.
+  DUMP_ITEM_KIND_STATEMENT = 10;
+  // TYPE is a column whose type is not known: its values are shown as written.
+  DUMP_ITEM_KIND_TYPE = 11;
+  DUMP_ITEM_KIND_BLOCK = 12;
+  // ROW is a row with more values than its table has columns, or fewer.
+  DUMP_ITEM_KIND_ROW = 13;
+  // NAME is a table renamed here, since another's name differs by the case of its letters alone.
+  DUMP_ITEM_KIND_NAME = 14;
+}
+
+message DumpItemCount {
+  DumpItemKind kind = 1;
+  uint64 count = 2;
+}
+
+// DumpItem is one thing in a dump that is not a table's row.
+message DumpItem {
+  // line is where it begins, zero in an archive.
+  uint64 line = 1;
+  // title says what it is, "orders.shape is a geometry"; empty where text says all.
+  string title = 2;
+  // text is its source, secrets hidden, cut where truncated.
+  string text = 3;
+  bool truncated = 4;
+}

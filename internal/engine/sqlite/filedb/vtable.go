@@ -36,10 +36,11 @@ func (d *DB) connect(s *session) zombiezen.VTableConnectFunc {
 			return nil, nil, errors.New("a table is named by its place")
 		}
 		i, err := strconv.Atoi(o.Args[0])
-		if err != nil || i < 0 || i >= len(d.tables) {
+		tables := d.source.Tables()
+		if err != nil || i < 0 || i >= len(tables) {
 			return nil, nil, fmt.Errorf("there is no table %q", o.Args[0])
 		}
-		t := &table{Table: d.tables[i], session: s, columns: d.tables[i].Columns()}
+		t := &table{Table: tables[i], session: s, columns: tables[i].Columns()}
 		return t, &zombiezen.VTableConfig{Declaration: definition(t, "t")}, nil
 	}
 }
@@ -56,9 +57,14 @@ const (
 	byValue
 )
 
+// lookedUpBytes is about what a row takes in an index.
+const lookedUpBytes = 48
+
 // BestIndex offers a row by its id, and a column's value looked up: SQLite makes no index of its own for a virtual
 // table, so a join would read one of the two to its end for every row of the other.
 func (t *table) BestIndex(in *zombiezen.IndexInputs) (*zombiezen.IndexOutputs, error) {
+	// A plan made by how many rows are read so far would be another table's. Filter says why one has not all of them.
+	_ = t.Ready(t.session.ctx)
 	count := float64(max(t.Count(), 1))
 	out := &zombiezen.IndexOutputs{EstimatedCost: count, EstimatedRows: int64(count)}
 	for i, c := range in.Constraints {
@@ -71,8 +77,12 @@ func (t *table) BestIndex(in *zombiezen.IndexInputs) (*zombiezen.IndexOutputs, e
 			id.Num, cost, rows = byOneRow, 10, 1
 		case c.Column == -1 && (c.Op == zombiezen.IndexConstraintGE || c.Op == zombiezen.IndexConstraintGT):
 			id.Num, cost, rows = byRow, count/2, count/2
-		case c.Column >= 0 && c.Op == zombiezen.IndexConstraintEq && c.Collation == "BINARY":
+		case c.Column >= 0 && c.Op == zombiezen.IndexConstraintEq && (c.Collation == "BINARY" || c.Collation == byNumber):
 			id.Num, cost, rows = byValue, 20+math.Log2(count), 1+math.Sqrt(count)/10
+			if count*lookedUpBytes > float64(indexMemory) {
+				// Too long to be looked up in: it is to be the table read through, where there is a choice.
+				cost = count / 2
+			}
 			id.String = strconv.Itoa(c.Column) + " " + strconv.FormatUint(in.ColumnsUsed, 10)
 		default:
 			continue

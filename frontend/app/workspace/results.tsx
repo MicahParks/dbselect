@@ -5,9 +5,10 @@ import { faTriangleExclamation } from "@fortawesome/sharp-solid-svg-icons/faTria
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 
 import { ErrorCallout } from "~/components/error-callout";
-import { Busy, EmptyState } from "~/components/feedback";
+import { EmptyState } from "~/components/feedback";
 import { TabPanel, Tabs } from "~/components/tabs";
 import { ExplainMode } from "~/gen/dbselect/v1/dbselect_service_pb";
+import { DumpSqlLine, RunWaits } from "~/dump/query-words";
 import { ExportAll } from "~/grid/export-tool";
 import { ranStatement } from "~/tools/export";
 import { openExport } from "~/tools/open";
@@ -98,7 +99,7 @@ export function ResultsPane({
               </dl>
             }
           >
-            Each {unit}'s rows arrive here as the database sends them.
+            <DumpSqlLine fallback={`Each ${unit}'s rows arrive here as the database sends them.`} />
           </EmptyState>
         </div>
       ) : run.error ? (
@@ -115,7 +116,7 @@ export function ResultsPane({
         <div className="results-state">
           {run.status === "running" ? (
             <div className="results-wait">
-              <Busy>Waiting for the database</Busy>
+              <RunWaits sql={run.sql} />
             </div>
           ) : run.status === "cancelled" ? (
             <EmptyState icon={faCircleStop} title="Cancelled">

@@ -1,0 +1,99 @@
+Open a database dump and look inside it, with no server and nothing restored. Browse its tables, query them with SQL, and compare them with a live database. dbSelect only reads the file: nothing in it runs, and it's never changed.
+
+## Open a dump
+
+A dump opens the way a [CSV file](/docs/csv-files) does, from any screen, as a separate read-only connection.
+
+- Press <Kbd>Ctrl</Kbd>+<Kbd>K</Kbd> and choose **Open a database dump…**, or press <Kbd>Ctrl</Kbd>+<Kbd>O</Kbd>.
+- In the desktop app, drop the file on the window.
+- In the **Restore** dialog, choose **Look inside it first**. After a dump, choose **Open the dump** to check that it's whole.
+
+### What opens
+
+These dumps open, of PostgreSQL®, MySQL, and MariaDB®:
+
+| Made by                     | Forms                                                                                     |
+| --------------------------- | ----------------------------------------------------------------------------------------- |
+| `pg_dump`                   | Plain SQL, and the custom format, uncompressed or compressed with gzip, LZ4, or Zstandard |
+| `pg_dumpall`                | Plain SQL                                                                                 |
+| `mysqldump`, `mariadb-dump` | Plain SQL                                                                                 |
+
+A plain SQL dump also opens compressed, as a `.gz`, `.zst`, or `.lz4` file.
+
+These don't open: `pg_dump`'s directory and tar formats, `mongodump` archives, Oracle® Data Pump files, SQL Server `.bacpac` files, and encrypted dumps. dbSelect says which one a file is.
+
+## See what the file is
+
+**This dump**, the first tab, shows what made the file, from which server, and whether it's whole.
+
+- **Read** counts the tables, rows, views, functions, sequences, and indexes in the file.
+- **Passed over** lists what dbSelect understood and left out on purpose, such as settings, grants, and `psql` commands. Open a line to see each one as the file has it.
+- **Not understood** lists the statements and column types dbSelect doesn't know, each with its line. The rows around them are still read.
+
+Passwords and other secrets in a dump read `•••• hidden`, and nothing in dbSelect shows them.
+
+### A dump that is cut short
+
+A backup that ran out of disk space ends too early, and every tab opens with that warning. It names the table the file stops in, and the tables after it that have no rows.
+
+Tables read whole work as usual. The table the file stops in shows the rows that are there. Filters, searches, exports, and queries refuse it, since the answer would come from only part of it.
+
+## Browse the tables
+
+A plain SQL dump is read once, from its first byte, and a table can be used as soon as its rows are read. The bar at the foot of the window shows how far the read is.
+
+- While a table is being read, its rows show as they come, and the count ends in **+**.
+- A table further on in the file waits until the read reaches it.
+- A filter, a sort, or a search waits until the table is read whole.
+
+**Stop reading** ends the read early and keeps what was read. **Read the rest** goes on from there. A custom-format file that lists where its tables are needs no wait: each table opens at once.
+
+Browsing works as in a [CSV file](/docs/csv-files#browse-the-rows), with **Search every column** and **Go to row**. A generated column's cells read **generated** where the dump holds no values for it.
+
+### Search every table
+
+To find a value without knowing its table, type it under **Search every table** on **This dump**. dbSelect searches one table after another. Each table that holds the value is listed with its count of rows: choose one to see them.
+
+### Views, functions, and sequences
+
+A dump holds the text of a view or a function, and no rows for it. Choose one in the catalog to read its definition. The **Structure** tab of a table ends with the statements that make the table, as the dump wrote them.
+
+## Query a dump with SQL
+
+A query tab runs SQLite's SQL over the dump's tables, whichever database the dump came from. Name a table with its schema or without:
+
+```sql
+SELECT c.name, count(*) AS orders
+FROM public.orders AS o
+JOIN customers AS c ON c.id = o.customer_id
+GROUP BY c.name
+ORDER BY orders DESC
+```
+
+A query waits until the tables it names are read whole. Functions and types that only your database has, such as `now()` or `::date`, aren't available. A query can only read.
+
+If two tables' names differ only in upper and lower case, one gets another name here, listed under **Not understood**.
+
+## Bring back lost rows
+
+Compare the dump with the live database, and write only the rows you choose.
+
+1. Open the dump, and let dbSelect read it to its end.
+2. Open the live table and choose **Compare with a file…** under its **Table actions** (⋮).
+3. Give the dump's path. dbSelect pairs the table with the one of the same name in the dump.
+4. Check the rows you want back, then [apply them](/docs/data-compare#sync-the-rows-you-choose).
+
+For several tables at once, choose **Compare data…** in the live database's connection menu, and pick the dump as the **Source**.
+
+A dump is compared with a live database's tables, not with a CSV file or another dump.
+
+<Note>
+  Comparing and exporting every row are off until the whole dump is read, since only its end says
+  whether it's complete.
+</Note>
+
+## What stays on your machine
+
+dbSelect reads the dump where it lies and keeps no copy of its rows on disk. Closing the dump forgets it, and opening it again reads it again.
+
+If the file changes on disk while it's open, dbSelect stops reading it. Choose **Open it again** to read it as it is now.

@@ -46,6 +46,8 @@ export interface Exported {
   onExport?: () => void;
   /** onEvery opens the export of the rows of every page to a file, where no statement returns them. */
   onEvery?: () => void;
+  /** everyWhy is why that export is off now, empty where it is not. */
+  everyWhy?: string;
 }
 
 const XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
@@ -198,7 +200,8 @@ export function exportTool(engine: Engine, what: Exported, keep?: number): Tool 
             {
               id: "all",
               label: "Export all rows to file…",
-              hint: what.onEvery ? "every page" : "runs it again",
+              hint: what.everyWhy || (what.onEvery ? "every page" : "runs it again"),
+              disabled: (what.everyWhy ?? "") !== "",
               icon: faFileExport,
               onSelect: everyRow,
             },

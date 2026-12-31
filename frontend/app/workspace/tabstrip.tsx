@@ -9,6 +9,7 @@ import { faCodeCompare } from "@fortawesome/sharp-solid-svg-icons/faCodeCompare"
 import { faDiagramProject } from "@fortawesome/sharp-solid-svg-icons/faDiagramProject";
 import { faFlaskVial } from "@fortawesome/sharp-solid-svg-icons/faFlaskVial";
 import { faFunction } from "@fortawesome/sharp-solid-svg-icons/faFunction";
+import { faFileZipper } from "@fortawesome/sharp-solid-svg-icons/faFileZipper";
 import { faHeartPulse } from "@fortawesome/sharp-solid-svg-icons/faHeartPulse";
 import { faListOl } from "@fortawesome/sharp-solid-svg-icons/faListOl";
 import { faMagnifyingGlassChart } from "@fortawesome/sharp-solid-svg-icons/faMagnifyingGlassChart";
@@ -27,6 +28,7 @@ import { ConvertMark } from "~/convert/mark";
 import { convertingIn, forgetConversion } from "~/convert/store";
 import { ConfirmDialog } from "~/components/confirm-dialog";
 import { notify } from "~/components/toast";
+import { NotUnderstoodCount } from "~/dump/status";
 import { ChartType } from "~/gen/dbselect/v1/chart_pb";
 import { TransactionState } from "~/gen/dbselect/v1/result_pb";
 import { selectedValue } from "~/lib/events";
@@ -47,6 +49,7 @@ const icons = {
   table: faTable,
   sequence: faListOl,
   routine: faFunction,
+  dump: faFileZipper,
   activity: faHeartPulse,
   jobs: faCalendarClock,
   "index-report": faMagnifyingGlassChart,
@@ -226,6 +229,7 @@ export function TabStrip() {
               {isOpen(transactions.get(tab.id)) && (
                 <TransactionMark failed={transactions.get(tab.id) === TransactionState.FAILED} />
               )}
+              {tab.kind === "dump" && <NotUnderstoodCount />}
               {tab.kind === "convert" && (
                 <ConvertMark connectionId={connection.id} tabId={tab.id} />
               )}

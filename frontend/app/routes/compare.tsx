@@ -11,7 +11,7 @@ import { CompareFrame, type Frame } from "~/compare/frame";
 import type { Picked } from "~/compare/sides";
 import { StructureView } from "~/compare/structure-view";
 import { EmptyState } from "~/components/feedback";
-import { isFiles } from "~/files/model";
+import { isDataFiles, isDump, isFiles } from "~/files/model";
 import { Capability, type Connection } from "~/gen/dbselect/v1/connection_pb";
 import { can, lacks } from "~/lib/engine";
 import { catalogQuery, label, rememberConnection, useSession } from "~/lib/session";
@@ -32,7 +32,7 @@ const capabilities: Record<CompareView, Capability> = {
 
 /** named is a schema as a compare names it: by its connection too, where the other side's is another. */
 function named(connection: Connection | undefined, schema: string, other: Connection | undefined) {
-  if (connection && isFiles(connection)) {
+  if (connection && isDataFiles(connection)) {
     return label(connection);
   }
   return connection && other && connection.id !== other.id
@@ -48,6 +48,11 @@ function openLabel(
 ) {
   const tab = store.snapshot().find((t) => tabShown(connectionId, t, location));
   return tab?.kind === "compare" ? tab.sourceLabel : "";
+}
+
+/** fileBeside reports a pair of files with a dump in it: a dump is compared with a database's tables alone. */
+function fileBeside(a: Connection, b: Connection) {
+  return isFiles(a) && isFiles(b) && (isDump(a) || isDump(b));
 }
 
 /**
@@ -67,7 +72,7 @@ export default function CompareTab() {
   // Rows are compared across engines; a structure within one, though a source picked for its rows stays named.
   const peers = (useSession().data?.connections ?? [connection]).filter((c) =>
     view === "data"
-      ? can(c, Capability.DATA_COMPARE)
+      ? can(c, Capability.DATA_COMPARE) && (c.id === connection.id || !fileBeside(c, connection))
       : c.engine === connection.engine || c.id === asked.source,
   );
   const catalog = useQuery(catalogQuery(connection.id, false));
@@ -75,7 +80,7 @@ export default function CompareTab() {
     connection.defaultSchema || catalog.data?.schemas.find((s) => !s.system)?.name || "";
 
   const from = [connection, ...peers].find((c) => c.id === (asked.source || connection.id));
-  const onlySchema = from && isFiles(from) ? FILES_SCHEMA : "";
+  const onlySchema = from && isDataFiles(from) ? FILES_SCHEMA : "";
   // The workspace's own connection as a source has no name, so one compare has one address.
   const comparison = useMemo<Comparison>(
     () => ({
@@ -121,13 +126,15 @@ export default function CompareTab() {
     // A file is a table of its own connection alone: another target has none of that name.
     const crosses =
       next.target !== connection.id &&
-      [connection, ...peers].some((c) => (c === connection || c.id === next.target) && isFiles(c));
+      [connection, ...peers].some(
+        (c) => (c === connection || c.id === next.target) && isDataFiles(c),
+      );
     const to: Comparison = {
       source: next.source === next.target ? "" : next.source,
       // A connection of files has one schema, and a compare one address.
       sourceSchema:
         next.sourceSchema ||
-        ([connection, ...peers].some((c) => c.id === next.source && isFiles(c))
+        ([connection, ...peers].some((c) => c.id === next.source && isDataFiles(c))
           ? FILES_SCHEMA
           : ""),
       targetSchema: next.targetSchema,
@@ -169,7 +176,7 @@ export default function CompareTab() {
     sourceName: file ? file.name : named(source, sourceSchema, connection),
     targetName: named(connection, targetSchema, source),
     picked,
-    files: { source: source !== undefined && isFiles(source), target: isFiles(connection) },
+    files: { source: source !== undefined && isDataFiles(source), target: isDataFiles(connection) },
     same: picked && source?.id === connection.id && sourceSchema === targetSchema,
     onPick: pick,
   };

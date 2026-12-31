@@ -11,6 +11,7 @@ import (
 
 	"golang.org/x/sync/errgroup"
 
+	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
 	"github.com/MicahParks/dbselect/internal/engine"
 )
 
@@ -198,7 +199,7 @@ func NewPlan(ctx context.Context, source, target Side, specs []Spec, only bool) 
 				}
 				sides[n] = &t
 			}
-			p.Tables[i] = planTable(sides[0], sides[1], spec, oneEngine)
+			p.Tables[i] = planTable(sides[0], sides[1], spec, oneEngine, target.DB.Info().Engine)
 			return nil
 		})
 	}
@@ -290,7 +291,7 @@ func pairNames(source, target []string) map[string]string {
 	return out
 }
 
-func planTable(source, target *engine.DataTable, spec Spec, oneEngine bool) *Table {
+func planTable(source, target *engine.DataTable, spec Spec, oneEngine bool, engineOf dbselectv1.Engine) *Table {
 	t := &Table{Source: source, Target: target, SourceWhere: spec.SourceWhere, TargetWhere: spec.TargetWhere}
 	switch {
 	case source == nil:
@@ -300,7 +301,7 @@ func planTable(source, target *engine.DataTable, spec Spec, oneEngine bool) *Tab
 		t.Why = "the target has no such table"
 		return t
 	}
-	t.pairColumns(spec, oneEngine)
+	t.pairColumns(spec, oneEngine, engineOf)
 	for i, c := range t.Columns {
 		if c.Why == "" {
 			t.compared = append(t.compared, i)
@@ -339,7 +340,7 @@ func planTable(source, target *engine.DataTable, spec Spec, oneEngine bool) *Tab
 	return t
 }
 
-func (t *Table) pairColumns(spec Spec, oneEngine bool) {
+func (t *Table) pairColumns(spec Spec, oneEngine bool, engineOf dbselectv1.Engine) {
 	asked := map[string]string{}
 	used := map[string]bool{}
 	for _, c := range spec.Columns {
@@ -371,6 +372,7 @@ func (t *Table) pairColumns(spec Spec, oneEngine bool) {
 			c.Source = &t.Source.Columns[at]
 			paired[name] = true
 		}
+		own := false
 		inKey := slices.Contains(spec.Key, target.Name) || (len(spec.Key) == 0 && slices.Contains(t.Target.Key, target.Name))
 		switch {
 		case c.Source == nil:
@@ -382,10 +384,16 @@ func (t *Table) pairColumns(spec Spec, oneEngine bool) {
 		case target.Fixed != "" && !inKey:
 			c.Why = target.Fixed
 		default:
+			if n := c.Source.Native; n != nil && n.Engine == engineOf && target.Type.Kind == engine.KindOwn && n.Own == target.Type.Own {
+				// The text of the target's own type, as its own engine wrote it.
+				same := *c.Source
+				same.Type = target.Type
+				c.Source, own = &same, true
+			}
 			if s, t := c.Source.Exact, target.Exact; oneEngine && s != nil && t != nil && s.Type.Own == t.Type.Own {
 				c.Source, c.Target = s, t
 			}
-			c.Why = unreadable(c.Source.Type, c.Target.Type, oneEngine)
+			c.Why = unreadable(c.Source.Type, c.Target.Type, oneEngine || own)
 		}
 		if c.Why == "" {
 			c.pair, c.key = pairOf(c.Source.Type, c.Target.Type), keyPairOf(c.Source.Type, c.Target.Type)

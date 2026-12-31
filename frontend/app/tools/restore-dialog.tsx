@@ -27,6 +27,7 @@ import {
 } from "./parts";
 import { useToolRun, type ToolRun } from "./run";
 import { RunView } from "./run-view";
+import { OpenDump, opensDump } from "./open-dump";
 import { FormatField, RunFooter, ToolDialog } from "./tool-dialog";
 
 /**
@@ -238,6 +239,13 @@ function Form({
               }
               onChange={name}
               onChoose={pick ? () => void choose() : undefined}
+            />
+          )}
+          {opensDump(connection.engine, formatId) && !dump.serverFile && file !== "" && (
+            <OpenDump
+              path={file}
+              label="Look inside it first"
+              why="Opens the dump read-only, without a server and without restoring it"
             />
           )}
           {formats.length > 1 && (

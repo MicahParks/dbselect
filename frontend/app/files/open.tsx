@@ -1,6 +1,7 @@
 import "@awesome.me/webawesome-pro/dist/components/button/button.js";
 import "@awesome.me/webawesome-pro/dist/components/dialog/dialog.js";
 import "@awesome.me/webawesome-pro/dist/components/textarea/textarea.js";
+import { faFileZipper } from "@fortawesome/sharp-solid-svg-icons/faFileZipper";
 import { faFileCsv } from "@fortawesome/sharp-solid-svg-icons/faFileCsv";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useMutation } from "@tanstack/react-query";
@@ -9,9 +10,10 @@ import { useLocation, useNavigate, useRevalidator } from "react-router";
 
 import { ErrorCallout } from "~/components/error-callout";
 import { type Command, useCommands } from "~/components/palette";
+import { openDumpFile, openDumps } from "~/dump/open";
 import { type Connection, Engine } from "~/gen/dbselect/v1/connection_pb";
 import type { DataFile, UnopenedFile } from "~/gen/dbselect/v1/files_pb";
-import { client, queryClient } from "~/lib/api";
+import { client, errorMessage, queryClient } from "~/lib/api";
 import { desktop } from "~/lib/desktop";
 import { own, typed } from "~/lib/events";
 import { listenerSet } from "~/lib/listeners";
@@ -23,7 +25,8 @@ import {
   useSession,
 } from "~/lib/session";
 import { countOf } from "~/lib/text";
-import { fileName, isFiles } from "./model";
+import { dumpHref } from "~/workspace/store";
+import { fileName, isDataFiles, isDump } from "./model";
 
 const asked = listenerSet();
 
@@ -32,6 +35,8 @@ interface Purpose {
   label: string;
   action: string;
   run: (path: string) => Promise<void>;
+  /** example is a path as one is typed. */
+  example?: string;
 }
 
 let wanted: Purpose | null = null;
@@ -39,6 +44,14 @@ let wanted: Purpose | null = null;
 /** pickFile asks for one data file as openFiles does, and hands on its path. */
 export function pickFile(purpose: Purpose) {
   wanted = purpose;
+  asked.notify();
+}
+
+let given: string[] | null = null;
+
+/** openPaths opens files by their paths, from any screen, as a drop of them does. */
+export function openPaths(paths: string[]) {
+  given = paths;
   asked.notify();
 }
 
@@ -78,7 +91,7 @@ async function firstTable(connectionId: string, path?: string) {
 /**
  * FileOpener is how data files are opened from any screen: the Open CSV files dialog, Ctrl+O, a drop on the window,
  * and the system's Open with. A workspace of files takes more into it, and anywhere else they open together as a
- * connection of their own. What could not be opened is always said.
+ * connection of their own. A database dump among them always opens by itself. What could not be opened is always said.
  */
 export function FileOpener() {
   const navigate = useNavigate();
@@ -92,7 +105,30 @@ export function FileOpener() {
   const here = session.data?.connections.find(
     (c) => pathname === `/c/${c.id}` || pathname.startsWith(`/c/${c.id}/`),
   );
-  const into = here && isFiles(here) ? here : undefined;
+  const into = here && isDataFiles(here) ? here : undefined;
+
+  const openRest = async (paths: string[]) => {
+    const files = paths.map((path) => ({ path }) as DataFile);
+    if (into) {
+      const response = await setFiles(into, [...(into.files?.files ?? []), ...files]);
+      const added = response.connection?.files?.files[into.files?.files.length ?? 0];
+      const path = added?.path ?? paths[0];
+      await navigate(await firstTable(into.id, path), { viewTransition: true });
+      return response.unopenedFiles;
+    }
+    const response = await client.connect({
+      source: {
+        case: "fields",
+        value: { engine: Engine.FILES, target: { case: "files", value: { files } } },
+      },
+    });
+    await refreshSession();
+    if (response.connection) {
+      rememberConnection(response.connection.id);
+      await navigate(await firstTable(response.connection.id), { viewTransition: true });
+    }
+    return response.unopenedFiles;
+  };
 
   const open = useMutation({
     mutationFn: async ({ paths, purpose }: { paths: string[]; purpose?: Purpose | null }) => {
@@ -100,26 +136,22 @@ export function FileOpener() {
         await purpose.run(paths[0]!);
         return [];
       }
-      const files = paths.map((path) => ({ path }) as DataFile);
-      if (into) {
-        const response = await setFiles(into, [...(into.files?.files ?? []), ...files]);
-        const added = response.connection?.files?.files[into.files?.files.length ?? 0];
-        const path = added?.path ?? paths[0];
-        await navigate(await firstTable(into.id, path), { viewTransition: true });
-        return response.unopenedFiles;
+      const dumps = (await client.findDumps({ paths })).paths;
+      if (dumps.length === 0) {
+        return openRest(paths);
       }
-      const response = await client.connect({
-        source: {
-          case: "fields",
-          value: { engine: Engine.FILES, target: { case: "files", value: { files } } },
-        },
-      });
-      await refreshSession();
-      if (response.connection) {
-        rememberConnection(response.connection.id);
-        await navigate(await firstTable(response.connection.id), { viewTransition: true });
+      const { opened, refused } = await openDumps(dumps);
+      if (opened) {
+        await navigate(dumpHref(opened.id), { viewTransition: true });
       }
-      return response.unopenedFiles;
+      const rest = paths.filter((path) => !dumps.includes(path));
+      if (rest.length === 0) {
+        return refused;
+      }
+      const left = await openRest(rest).catch((err: unknown) =>
+        rest.map((path) => ({ path, reason: errorMessage(err) }) as UnopenedFile),
+      );
+      return [...refused, ...left];
     },
     onSuccess: (left) => {
       setTyping(false);
@@ -148,7 +180,19 @@ export function FileOpener() {
   const now = useRef({ ask, mutate });
   now.current = { ask, mutate };
 
-  useEffect(() => asked.subscribe(() => void now.current.ask()), []);
+  useEffect(
+    () =>
+      asked.subscribe(() => {
+        const paths = given;
+        given = null;
+        if (paths) {
+          now.current.mutate({ paths });
+        } else {
+          void now.current.ask();
+        }
+      }),
+    [],
+  );
   useEffect(() => desktop()?.onOpenFiles?.((files) => now.current.mutate({ paths: files })), []);
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -176,7 +220,21 @@ export function FileOpener() {
       keywords: "tsv text file open drop",
       run: () => void ask(),
     },
+    {
+      id: "open-dump",
+      group: "Connections",
+      label: "Open a database dump…",
+      icon: faFileZipper,
+      keywords: "pg_dump mysqldump mariadb backup sql dmp restore",
+      run: () => pickFile(dumpPurpose),
+    },
   ]);
+  const dumpPurpose: Purpose = {
+    label: "Open a database dump",
+    action: "Open",
+    example: "~/backups/shop.sql.gz",
+    run: async (path) => navigate(await openDumpFile(path), { viewTransition: true }),
+  };
 
   const typedPaths = paths
     .split("\n")
@@ -216,7 +274,11 @@ export function FileOpener() {
             autofocus
             className="mono-value"
             label={purpose ? "Path" : "Paths"}
-            placeholder={purpose ? "~/data/orders.csv" : "~/data/orders.csv\n~/data/customers.tsv"}
+            placeholder={
+              purpose
+                ? (purpose.example ?? "~/data/orders.csv")
+                : "~/data/orders.csv\n~/data/customers.tsv"
+            }
             rows={purpose ? 1 : 4}
             resize="auto"
             spellcheck={false}
@@ -341,14 +403,15 @@ function DropVeil({
   if (!over) {
     return null;
   }
-  const adds = into !== undefined && isFiles(into);
+  const adds = into !== undefined && isDataFiles(into);
   return (
     <div className="drop-veil" aria-hidden="true">
       <div className="drop-veil-frame">
         <FontAwesomeIcon icon={faFileCsv} />
         <strong>{adds ? "Drop to add to these files" : "Drop to open"}</strong>
         <p>CSV, TSV, and text files open read-only. dbSelect never writes to them.</p>
-        {into && !adds && (
+        <p>A database dump opens by itself, read-only. Nothing in it runs.</p>
+        {into && !adds && !isDump(into) && (
           <p>It opens as a table of its own. To load it into a table, use Import.</p>
         )}
       </div>

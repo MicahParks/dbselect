@@ -1,4 +1,5 @@
-import { isFiles } from "~/files/model";
+import { meetTable, openDumps } from "~/dump/open";
+import { isDataFiles, isDump } from "~/files/model";
 import { type Connection, Engine } from "~/gen/dbselect/v1/connection_pb";
 import type { DataTable } from "~/gen/dbselect/v1/data_compare_pb";
 import type { DataFile } from "~/gen/dbselect/v1/files_pb";
@@ -84,7 +85,11 @@ export async function compareWithFile(
   path: string,
   connections: readonly Connection[],
 ): Promise<string> {
-  for (const connection of connections.filter(isFiles)) {
+  const { paths } = await client.findDumps({ paths: [path] });
+  if (paths.length > 0) {
+    return compareWithDump(target, path, connections);
+  }
+  for (const connection of connections.filter(isDataFiles)) {
     const found = await fileAt(connection.id, path);
     if (found) {
       return comparePair(target, found);
@@ -106,6 +111,24 @@ export async function compareWithFile(
     throw new Error(unopenedFiles[0]?.reason || `${path} could not be opened`);
   }
   return comparePair(target, opened);
+}
+
+/** compareWithDump compares a table with the one of its name in a dump, which is opened where it is not. */
+async function compareWithDump(
+  target: Place,
+  path: string,
+  connections: readonly Connection[],
+): Promise<string> {
+  const open = connections.find((c) => isDump(c) && c.files?.files[0]?.path === path);
+  const { opened, refused } = open ? { opened: open, refused: [] } : await openDumps([path]);
+  if (!opened) {
+    throw new Error(refused[0]?.reason || `${path} could not be opened`);
+  }
+  const met = await meetTable(opened.id, target.table);
+  if (!met) {
+    throw new Error(`${fileName(path)} is open, and has no table named ${target.table}`);
+  }
+  return comparePair(target, { connectionId: opened.id, schema: met.schema, table: met.name });
 }
 
 /** countPairs counts what is compared: tables, or pairs of files. */

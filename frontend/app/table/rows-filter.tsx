@@ -149,6 +149,7 @@ export function RowsFilter({
         size="s"
         type="submit"
         appearance="outlined"
+        disabled={disabled}
         variant={where.trim() === condition ? "neutral" : "brand"}
       >
         Apply

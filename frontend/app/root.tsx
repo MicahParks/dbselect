@@ -17,6 +17,7 @@ import "./styles/query.css";
 import "./styles/many.css";
 import "./styles/table.css";
 import "./styles/files.css";
+import "./styles/dump.css";
 import "./styles/structure.css";
 import "./styles/dependencies.css";
 import "./styles/impact.css";

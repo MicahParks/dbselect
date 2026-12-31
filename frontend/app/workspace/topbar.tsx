@@ -45,7 +45,9 @@ import { type Command, useCommands } from "~/components/palette";
 import { notify } from "~/components/toast";
 import { Reasoned } from "~/components/toolbar";
 import { UpdateBadge } from "~/components/update";
-import { isFiles } from "~/files/model";
+import { DumpChips } from "~/dump/status";
+import { DUMP_MARK, unfinished, useDump } from "~/dump/model";
+import { isDump, isFiles } from "~/files/model";
 import { Capability, McpAccess } from "~/gen/dbselect/v1/connection_pb";
 import { client, errorMessage } from "~/lib/api";
 import { can, engineMark, lacks } from "~/lib/engine";
@@ -204,8 +206,11 @@ export function TopBar({
       compareHref(connection.id, { source: "", sourceSchema: "", targetSchema: diagramSchema }),
       { state: { file: format } },
     );
-  const compareWhy = lacks(connection, Capability.SCHEMA_COMPARE);
-  const dataWhy = lacks(connection, Capability.DATA_COMPARE);
+  // What a server alone has is not drawn for a dump's file, and what takes all of one waits for its end.
+  const dumped = isDump(connection);
+  const unread = unfinished(useDump(connection));
+  const compareWhy = lacks(connection, Capability.SCHEMA_COMPARE) || unread;
+  const dataWhy = lacks(connection, Capability.DATA_COMPARE) || unread;
   // A conversion opens with this connection as its target, which is what it writes.
   const openConvert = () =>
     void navigate(
@@ -458,7 +463,7 @@ export function TopBar({
     {
       id: "ws:disconnect",
       group: "This connection",
-      label: "Disconnect",
+      label: dumped ? "Close this dump" : "Disconnect",
       detail: label(connection),
       icon: faRightFromBracket,
       keywords: "close log out",
@@ -547,7 +552,7 @@ export function TopBar({
         >
           <span className="connection-switch-face">
             <span className="engine-mark" aria-hidden="true">
-              {engineMark(connection.engine)}
+              {dumped ? DUMP_MARK : engineMark(connection.engine)}
             </span>
             <span className="connection-switch-text">
               <strong className="truncate">{label(connection)}</strong>
@@ -656,20 +661,24 @@ export function TopBar({
           <FontAwesomeIcon slot="icon" icon={faTableRows} fixedWidth />
           <Reasoned why={dataWhy}>Compare data…</Reasoned>
         </wa-dropdown-item>
-        <wa-dropdown-item value="test-data" disabled={fillWhy !== "" || diagramSchema === ""}>
-          <FontAwesomeIcon slot="icon" icon={faFlaskVial} fixedWidth />
-          <Reasoned why={fillWhy}>Generate test data…</Reasoned>
-        </wa-dropdown-item>
+        {!dumped && (
+          <wa-dropdown-item value="test-data" disabled={fillWhy !== "" || diagramSchema === ""}>
+            <FontAwesomeIcon slot="icon" icon={faFlaskVial} fixedWidth />
+            <Reasoned why={fillWhy}>Generate test data…</Reasoned>
+          </wa-dropdown-item>
+        )}
         {compareWhy === "" && (
           <wa-dropdown-item value="snapshot" disabled={diagramSchema === ""}>
             <FontAwesomeIcon slot="icon" icon={faCameraRetro} fixedWidth />
             Save schema snapshot…
           </wa-dropdown-item>
         )}
-        <wa-dropdown-item value="convert" disabled={convertWhy !== ""}>
-          <FontAwesomeIcon slot="icon" icon={faRightLongToLine} fixedWidth />
-          <Reasoned why={convertWhy}>Convert a database…</Reasoned>
-        </wa-dropdown-item>
+        {!dumped && (
+          <wa-dropdown-item value="convert" disabled={convertWhy !== ""}>
+            <FontAwesomeIcon slot="icon" icon={faRightLongToLine} fixedWidth />
+            <Reasoned why={convertWhy}>Convert a database…</Reasoned>
+          </wa-dropdown-item>
+        )}
         {diagrams && (
           <wa-dropdown-item value="dbml" disabled={diagramSchema === ""}>
             <FontAwesomeIcon slot="icon" icon={faFileExport} fixedWidth />
@@ -682,18 +691,22 @@ export function TopBar({
             Document schema…
           </wa-dropdown-item>
         )}
-        <wa-dropdown-item value="dump" disabled={dumpWhy !== ""}>
-          <FontAwesomeIcon slot="icon" icon={faFileArrowDown} fixedWidth />
-          <Reasoned why={dumpWhy}>Dump…</Reasoned>
-        </wa-dropdown-item>
-        <wa-dropdown-item value="restore" disabled={restoreWhy !== ""}>
-          <FontAwesomeIcon slot="icon" icon={faFileArrowUp} fixedWidth />
-          <Reasoned why={restoreWhy}>Restore…</Reasoned>
-        </wa-dropdown-item>
+        {!dumped && (
+          <>
+            <wa-dropdown-item value="dump" disabled={dumpWhy !== ""}>
+              <FontAwesomeIcon slot="icon" icon={faFileArrowDown} fixedWidth />
+              <Reasoned why={dumpWhy}>Dump…</Reasoned>
+            </wa-dropdown-item>
+            <wa-dropdown-item value="restore" disabled={restoreWhy !== ""}>
+              <FontAwesomeIcon slot="icon" icon={faFileArrowUp} fixedWidth />
+              <Reasoned why={restoreWhy}>Restore…</Reasoned>
+            </wa-dropdown-item>
+          </>
+        )}
         <wa-divider></wa-divider>
         <wa-dropdown-item value="disconnect" variant="danger">
           <FontAwesomeIcon slot="icon" icon={faRightFromBracket} fixedWidth />
-          Disconnect
+          {dumped ? "Close this dump" : "Disconnect"}
         </wa-dropdown-item>
       </wa-dropdown>
       <div
@@ -703,6 +716,7 @@ export function TopBar({
           event.currentTarget.scrollTop = 0;
         }}
       >
+        <DumpChips />
         {connection.readOnly && (
           <span className="chip chip-warning">
             <FontAwesomeIcon icon={faLock} /> read-only

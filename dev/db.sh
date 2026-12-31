@@ -31,6 +31,7 @@ declare -A newest=(
     [kerberos]=""
     [datacompare]="mysql mariadb sqlserver oracle"
     [convert]="mysql mariadb sqlserver oracle"
+    [files]="mysql mariadb"
 )
 declare -A older=(
     [postgres]="postgres-14 postgres-15 postgres-16 postgres-17 postgres-18 pgbouncer pgbouncer-prepared supavisor cockroachdb-n1 cockroachdb-n2 cockroachdb-n3"
@@ -42,6 +43,7 @@ declare -A older=(
     [kerberos]="kdc-trust"
     [datacompare]="postgres-14 postgres-15 postgres-16 postgres-17 postgres-18 mysql-8-0 mariadb-10-6 mariadb-10-11 mariadb-11-4 sqlserver-2019 sqlserver-2022 oracle-21 oracle-18"
     [convert]="postgres-14 postgres-15 postgres-16 postgres-17 postgres-18 mysql-8-0 mariadb-10-6 mariadb-10-11 mariadb-11-4 sqlserver-2019 sqlserver-2022 oracle-21 oracle-18"
+    [files]="postgres-14 postgres-15 postgres-16 postgres-17 postgres-18 mysql-8-0 mariadb-10-6 mariadb-10-11 mariadb-11-4"
     [mongodb]="mongodb-tls mongodb-config mongodb-shard mongodb-shard1 mongodb-mongos"
     [elasticsearch]="elasticsearch-insecure opensearch-secure"
 )

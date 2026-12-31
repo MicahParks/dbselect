@@ -24,6 +24,21 @@ type Source interface {
 	Close()
 }
 
+// Growing is a Source that finds its tables as it reads: Tables returns more of them each time, after those before, and
+// the columns of each are final. A statement that names one not found yet waits for it.
+type Growing interface {
+	Source
+	// Grown returns once there are more than n tables, and is false once no more will come.
+	Grown(ctx context.Context, n int) (bool, error)
+}
+
+// Placed is a Table of a schema other than main. SQLite holds few schemas at once: a table of any more is named with
+// its own in main, as "schema.table".
+type Placed interface {
+	Table
+	Schema() string
+}
+
 // Table is one table of a source. Any number of calls may read it at once.
 type Table interface {
 	Name() string
@@ -53,6 +68,23 @@ type Rows interface {
 type Column struct {
 	Name string
 	Type Type
+	// Declared is the type's name where the source has one of its own, and Category what its values are shown as.
+	Declared string
+	Category dbselectv1.TypeCategory
+}
+
+func (c Column) declared() string {
+	if c.Declared != "" {
+		return c.Declared
+	}
+	return types[c.Type].declared
+}
+
+func (c Column) category() dbselectv1.TypeCategory {
+	if c.Category != dbselectv1.TypeCategory_TYPE_CATEGORY_UNSPECIFIED {
+		return c.Category
+	}
+	return types[c.Type].category
 }
 
 // Type is what a column's values are.
@@ -68,6 +100,8 @@ const (
 	Date
 	Timestamp
 	Blob
+	// Decimal is a number as text, every digit kept: SQL compares and sorts it by its value, and adds it as a float.
+	Decimal
 )
 
 var types = map[Type]struct {
@@ -81,6 +115,7 @@ var types = map[Type]struct {
 	Date:      {"DATE", dbselectv1.TypeCategory_TYPE_CATEGORY_DATETIME},
 	Timestamp: {"TIMESTAMP", dbselectv1.TypeCategory_TYPE_CATEGORY_DATETIME},
 	Blob:      {"BLOB", dbselectv1.TypeCategory_TYPE_CATEGORY_BINARY},
+	Decimal:   {"DECIMAL", dbselectv1.TypeCategory_TYPE_CATEGORY_NUMBER},
 }
 
 // Value is one value: NULL where it is the zero Value.

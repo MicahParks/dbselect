@@ -189,6 +189,9 @@ func (c *conn) QueryContext(ctx context.Context, query string, args []driver.Nam
 
 func (c *conn) prepare(query string, args []driver.NamedValue) (*sqlite.Stmt, error) {
 	stmt, _, err := c.raw.PrepareTransient(query)
+	for err != nil && c.hosted != nil && c.hosted.Again(err) {
+		stmt, _, err = c.raw.PrepareTransient(query)
+	}
 	if err != nil {
 		return nil, c.refused(err, query)
 	}

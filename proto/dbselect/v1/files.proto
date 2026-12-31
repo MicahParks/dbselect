@@ -15,6 +15,8 @@ message DataFile {
   string path = 1;
   // csv is how a CSV file is read.
   CsvLayout csv = 2;
+  // dump is a database's dump, whose tables are the connection's: set by the server alone, on a connection.
+  bool dump = 10;
 }
 
 // CsvLayout is how a CSV file's bytes are read as rows. In a request, an unset field is detected.

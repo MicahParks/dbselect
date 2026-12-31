@@ -24,17 +24,19 @@ import { faXmark } from "@fortawesome/sharp-solid-svg-icons/faXmark";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { useNavigate } from "react-router";
+import { useLocation, useNavigate } from "react-router";
 
 import { Busy } from "~/components/feedback";
 import { type Command, useCommands } from "~/components/palette";
 import { TabPanel, Tabs } from "~/components/tabs";
 import { notify } from "~/components/toast";
 import { compareFiles, compareWithFile } from "~/compare/files";
+import { DefinitionPane } from "~/dump/definition";
+import { partialWhy, tableOf, unfinished, useDump } from "~/dump/model";
 import { useFileActions } from "~/files/actions";
 import { ColumnStatistics } from "~/files/column-statistics";
 import { FileFacts } from "~/files/file-facts";
-import { fileName, isFiles, malformed, readAt, useOpenFile } from "~/files/model";
+import { fileName, isDataFiles, isDump, malformed, readAt, useOpenFile } from "~/files/model";
 import { pickFile } from "~/files/open";
 import { ProblemsPanel } from "~/files/problems-panel";
 import { ReadAsDialog } from "~/files/read-as-dialog";
@@ -107,10 +109,21 @@ function TableView({ schema, name }: { schema: string; name: string }) {
         <ReadFailure
           title={`${schema}.${name} could not be described`}
           query={relation}
-          gone="The database has no table or view of this name now."
+          gone={
+            isDump(connection)
+              ? "The dump has no table or view of this name."
+              : "The database has no table or view of this name now."
+          }
         />
       </div>
     );
+  }
+  const { kind } = relation.data.relation;
+  if (
+    isDump(connection) &&
+    (kind === RelationKind.VIEW || kind === RelationKind.MATERIALIZED_VIEW)
+  ) {
+    return <DefinitionPane schema={schema} kind="relation" value={name} />;
   }
   return <Described relation={relation.data.relation} />;
 }
@@ -127,7 +140,7 @@ function TableHead({
   icon?: IconDefinition;
   children?: ReactNode;
 }) {
-  const files = isFiles(useWorkspace().connection);
+  const files = isDataFiles(useWorkspace().connection);
   return (
     <header className="pane-head table-head">
       <FontAwesomeIcon icon={icon} className="table-head-icon" fixedWidth />
@@ -163,6 +176,11 @@ function Described({ relation: r }: { relation: RelationDetails }) {
   };
 
   const file = useOpenFile(connection, name);
+  const inDump = isDump(connection);
+  const dump = useDump(connection);
+  const dumpedTable = dump && tableOf(dump, schema, name);
+  // A search of every table of a dump leads here with what it searched for.
+  const { state: sent } = useLocation() as { state: { search?: string } | null };
   const fileActions = useFileActions(schema, name, file?.file?.path ?? "");
   const [readingAs, setReadingAs] = useState(false);
   const [found, setFound] = useState<Found | null>(null);
@@ -221,16 +239,19 @@ function Described({ relation: r }: { relation: RelationDetails }) {
           ),
         ),
     });
+  // A dump is never written, so its table is the source, and the target is what is still to pick.
   const compareData = () =>
     void navigate(
       compareHref(connection.id, {
         source: "",
-        sourceSchema: "",
+        sourceSchema: inDump ? schema : "",
         targetSchema: schema,
         view: "data",
         table: name,
       }),
     );
+  // What takes all of a dump waits for its end, which says whether it is whole.
+  const unread = (dump && dumpedTable && partialWhy(dump, dumpedTable)) || unfinished(dump);
 
   // A table is converted from here, its source's side: the dialog picks the database it is made in.
   const converts =
@@ -327,7 +348,7 @@ function Described({ relation: r }: { relation: RelationDetails }) {
             },
           ]
         : []),
-      ...(compares
+      ...(compares && unread === ""
         ? [
             {
               id: "table:compare-data",
@@ -338,7 +359,7 @@ function Described({ relation: r }: { relation: RelationDetails }) {
               keywords: "diff difference rows sync another schema staging production",
               run: file ? compareFile : compareData,
             },
-            ...(file
+            ...(file || inDump
               ? []
               : [
                   {
@@ -432,7 +453,7 @@ function Described({ relation: r }: { relation: RelationDetails }) {
             {r.comment}
           </span>
         )}
-        {!file && (
+        {!file && !inDump && (
           <div className="pane-facts table-facts">
             {r.estimatedRows >= 0 && (
               <span title="The planner's estimate">
@@ -500,20 +521,25 @@ function Described({ relation: r }: { relation: RelationDetails }) {
             </wa-dropdown-item>
           )}
           {compares && (
-            <wa-dropdown-item value="compare">
+            <wa-dropdown-item value="compare" disabled={unread !== ""}>
               <FontAwesomeIcon slot="icon" icon={faCodeCompare} fixedWidth />
-              {file ? "Compare…" : "Compare data…"}
+              {inDump ? "Compare with a table…" : file ? "Compare…" : "Compare data…"}
               <span slot="details" className="text-quiet">
-                {file ? "with another file or a table" : "with another schema's"}
+                {unread ||
+                  (inDump
+                    ? "to find what it has and the dump does not"
+                    : file
+                      ? "with another file or a table"
+                      : "with another schema's")}
               </span>
             </wa-dropdown-item>
           )}
-          {compares && !file && (
+          {compares && !file && !inDump && (
             <wa-dropdown-item value="compare-file">
               <FontAwesomeIcon slot="icon" icon={faFileCsv} fixedWidth />
               Compare with a file…
               <span slot="details" className="text-quiet">
-                a CSV file
+                a CSV file, or a dump
               </span>
             </wa-dropdown-item>
           )}
@@ -566,9 +592,12 @@ function Described({ relation: r }: { relation: RelationDetails }) {
       </TableHead>
       <TabPanel base={base} name="rows" active={view === "rows"} className="table-panel">
         <RowsPanel
+          key={inDump && dumpedTable ? "dumped" : "table"}
           relation={r}
           active={view === "rows"}
           source={file && { file, ...fileActions, onReadAs: () => setReadingAs(true) }}
+          dumped={dump && dumpedTable && { dump, table: dumpedTable }}
+          searchFirst={sent?.search}
           goTo={found}
         />
       </TabPanel>
