@@ -2283,6 +2283,258 @@ test.describe("MongoDB", () => {
     await deleteGamma(page);
   });
 
+  test.describe("a pipeline's stages", () => {
+    const pipeline = [
+      "// The report.",
+      "db.e2e_customers.aggregate([",
+      "  {$match: {_id: {$lte: 100}}}, // the first",
+      "  {$group: {_id: null, n: {$sum: 1}}},",
+      "  {$project: {_id: 0, n: 1}}",
+      "], {allowDiskUse: true})",
+    ].join("\n");
+
+    const stage = (page: Page, n: number) => page.locator(".stage-card").nth(n - 1);
+    const out = (page: Page, n: number) => stage(page, n).locator(".stage-out");
+    const text = async (page: Page) => {
+      await page.getByRole("button", { name: "Back to the text" }).click();
+      const lines = await page.locator(".query-editor > .sql-editor .cm-line").allTextContents();
+      await page.getByRole("button", { name: "Stages", exact: true }).click();
+      await expect(stage(page, 1)).toBeVisible();
+      return lines.join("\n");
+    };
+    const leave = async (page: Page) => {
+      const back = page.getByRole("button", { name: "Back to the text" }).first();
+      if (await back.isVisible()) {
+        await back.click();
+      }
+    };
+    const open = async (page: Page, sql: string) => {
+      await leave(page);
+      await typeSql(page, page.locator(".query-pane"), sql);
+      await page.getByRole("button", { name: "Stages", exact: true }).click();
+    };
+    const names = (page: Page) => page.locator(".stage-name");
+
+    test("are edited, turned off, and undone in step with the text", async ({ page }) => {
+      await open(page, pipeline);
+      await expect(names(page)).toHaveText(["$match", "$group", "$project"]);
+      await expect(out(page, 1)).toContainText(
+        "100 documents of e2e_customers pass stage 1, all read. 10 of 100 out.",
+      );
+      await expect(out(page, 3).getByRole("button", { name: /^Document 1/ })).toContainText(
+        '{"n": 100}',
+      );
+
+      await stage(page, 1).getByText("100", { exact: true }).dblclick();
+      await page.keyboard.type("50");
+      await expect(out(page, 3).getByRole("button", { name: /^Document 1/ })).toContainText(
+        '{"n": 50}',
+      );
+      await expect.poll(() => text(page)).toBe(pipeline.replace("100", "50"));
+
+      await stage(page, 2).getByRole("switch").press("Space");
+      await expect(stage(page, 2).getByText("off", { exact: true })).toBeVisible();
+      await expect(out(page, 3)).toContainText("10 of 50 out");
+      await expect
+        .poll(() => text(page))
+        .toBe(pipeline.replace("100", "50").replace("  {$group", "  // {$group"));
+
+      await stage(page, 1).locator(".cm-content").focus();
+      await page.keyboard.press("ControlOrMeta+z");
+      await expect(stage(page, 2).getByText("off", { exact: true })).toHaveCount(0);
+      await page.keyboard.press("ControlOrMeta+z");
+      await expect.poll(() => text(page)).toBe(pipeline);
+
+      // Run is the whole pipeline's, and to a stage the ones down to it.
+      await page.getByRole("button", { name: "Run", exact: true }).click();
+      await expect(page.locator(".query-results").getByText("AGGREGATE 1").first()).toBeVisible();
+      await out(page, 1).getByRole("button", { name: "Run to here" }).click();
+      await expect(page.locator(".query-results").getByText("AGGREGATE 100").first()).toBeVisible();
+    });
+
+    test("are moved by the keyboard and the pointer, added, and removed", async ({ page }) => {
+      // Tall enough for every stage: a drag does not begin on a grip that is scrolled as it is pressed.
+      await page.setViewportSize({ width: 1280, height: 2400 });
+      await open(page, pipeline);
+      const grip = page.getByRole("button", { name: "Move stage 3, $project" });
+      await grip.focus();
+      await page.keyboard.press("Alt+ArrowUp");
+      await expect(names(page)).toHaveText(["$match", "$project", "$group"]);
+      await expect(page.getByRole("button", { name: "Move stage 2, $project" })).toBeFocused();
+      await expect(page.getByText("$project is now stage 2 of 3.")).toBeAttached();
+
+      await page
+        .getByRole("button", { name: "Move stage 3, $group" })
+        .dragTo(page.getByRole("button", { name: "Move stage 1, $match" }));
+      await expect(names(page)).toHaveText(["$group", "$match", "$project"]);
+      await expect
+        .poll(() => text(page))
+        .toBe(
+          [
+            "// The report.",
+            "db.e2e_customers.aggregate([",
+            "  {$group: {_id: null, n: {$sum: 1}}},",
+            "  {$match: {_id: {$lte: 100}}}, // the first",
+            "  {$project: {_id: 0, n: 1}}",
+            "], {allowDiskUse: true})",
+          ].join("\n"),
+        );
+
+      const add = page.getByRole("combobox", { name: "Add a stage" });
+      await add.click();
+      await add.fill("$lim");
+      await page.getByRole("option", { name: /^\$limit/ }).click();
+      await expect(names(page)).toHaveText(["$group", "$match", "$project", "$limit"]);
+      // The new stage's place is selected, to be typed over.
+      await page.keyboard.type("3");
+      await expect.poll(() => text(page)).toContain("  { $limit: 3 }\n], {allowDiskUse");
+
+      await stage(page, 4).getByRole("button", { name: "More for stage 4" }).click();
+      await page.getByRole("menuitem", { name: "Remove" }).click();
+      await expect(names(page)).toHaveText(["$group", "$match", "$project"]);
+      await page
+        .getByText("Removed stage 4, $limit.")
+        .getByRole("button", { name: "Undo" })
+        .click();
+      await expect(names(page)).toHaveText(["$group", "$match", "$project", "$limit"]);
+    });
+
+    test("preview a sample that says it is one, or the whole, and never a write", async ({
+      page,
+    }) => {
+      const many = "e2e_stages";
+      await runQuery(
+        page,
+        `db.aggregate([{$documents: [{}]}, {$set: {_id: {$range: [0, 1500]}}}, {$unwind: "$_id"}, {$set: {third: {$mod: ["$_id", 3]}}}, {$out: "${many}"}])`,
+      );
+      await expect(page.getByText(/^AGGREGATE/).first()).toBeVisible();
+      await open(
+        page,
+        `db.${many}.aggregate([{$group: {_id: "$third", n: {$sum: 1}}}, {$sort: {_id: 1}}, {$match: {_id: 7}}, {$out: "${many}_out"}, {$limit: 1}])`,
+      );
+      await expect(out(page, 2)).toContainText(
+        `3 of 3 out, from the first 1,000 documents of ${many}.`,
+      );
+      await expect(out(page, 2)).toContainText(
+        `Worked out from the 1,000 read, not from all of ${many}.`,
+      );
+      await expect(out(page, 2).getByRole("button", { name: /^Document 1/ })).toContainText(
+        '{"_id": 0, "n": 334}',
+      );
+      await expect(out(page, 3)).toContainText("came out. All of e2e_stages may give some.");
+      await expect(out(page, 4)).toContainText(
+        `$out replaces ${many}_out with what reaches this stage. A preview never runs it: only Run does.`,
+      );
+      await expect(out(page, 5)).toContainText("Stage 4 writes, so a preview stops before it");
+
+      await out(page, 3).getByRole("button", { name: "Read the whole collection" }).click();
+      await expect(out(page, 2).getByRole("button", { name: /^Document 1/ })).toContainText(
+        '{"_id": 0, "n": 500}',
+      );
+      await expect(out(page, 2)).not.toContainText("sample");
+
+      await open(page, `db.${many}.aggregate([{$match: {}}])`);
+      await expect(out(page, 1)).toContainText("The first 10 out.");
+      await out(page, 1)
+        .getByRole("button", { name: /^Count/ })
+        .click();
+      await expect(out(page, 1)).toContainText("10 of 1,500 out.");
+
+      await out(page, 1)
+        .getByRole("button", { name: /^Document 2 / })
+        .click();
+      await expect(page.locator(".cell-viewer")).toContainText('"third": 1');
+      await page.keyboard.press("Escape");
+      await leave(page);
+      await runQuery(page, `db.${many}.drop()`);
+    });
+
+    test("say what is wrong with one, and keep the rest", async ({ page }) => {
+      await open(page, pipeline.replace("$group", "$grup"));
+      await expect(out(page, 1)).toContainText("10 of 100 out");
+      await expect(out(page, 2)).toContainText("Stage 2 was refused");
+      await expect(out(page, 2)).toContainText("Unrecognized pipeline stage name: '$grup'");
+      await expect(out(page, 3)).toContainText("Stage 2 was refused, so nothing reaches this one.");
+
+      const second = stage(page, 2).locator(".cm-content");
+      await second.click();
+      await page.keyboard.press("ControlOrMeta+End");
+      await page.keyboard.press("Backspace");
+      await expect(stage(page, 2).getByText("can’t be read")).toBeVisible();
+      await expect(out(page, 1)).toContainText("10 of 100 out");
+      await expect(out(page, 3)).toContainText("Waits on stage 2.");
+      await expect(stage(page, 1).getByRole("switch")).toBeDisabled();
+      await page.keyboard.press("ControlOrMeta+z");
+      await expect(stage(page, 2).getByText("can’t be read")).toHaveCount(0);
+      await expect.poll(() => text(page)).toBe(pipeline.replace("$group", "$grup"));
+
+      // Never rewritten: a text that holds no pipeline, or one that cannot be read, says so.
+      await open(page, "db.e2e_customers.find({})");
+      await expect(page.getByText("No pipeline at the cursor")).toBeVisible();
+      await open(page, "db.e2e_customers.aggregate([{$match: {a: 1}, {$limit: 1}])");
+      await expect(page.getByText("This pipeline can’t be read")).toBeVisible();
+      await page.getByRole("button", { name: "Show it in the text" }).click();
+      await expect(page.locator(".query-editor > .sql-editor .cm-content")).toBeFocused();
+    });
+
+    test("begin from nothing, and from the pipeline picked of several", async ({ page }) => {
+      await page.locator(".query-pane .cm-content").click();
+      await page.getByRole("button", { name: "Stages", exact: true }).click();
+      await page.getByRole("combobox", { name: "Collection" }).fill("e2e_customers");
+      await page.getByRole("button", { name: "Start a pipeline" }).click();
+      await expect(page.getByText("No stage yet: every document of e2e_customers")).toBeVisible();
+      const add = page.getByRole("combobox", { name: "Add a stage" });
+      await add.fill("$coun");
+      await page.getByRole("option", { name: /^\$count/ }).click();
+      await expect(out(page, 1)).toContainText('{"count": 120}');
+
+      await open(
+        page,
+        "db.e2e_customers.aggregate([{$skip: 119}])\ndb.e2e_customers.aggregate([{$limit: 2}])",
+      );
+      await expect(names(page)).toHaveText(["$limit"]);
+      await page.getByRole("combobox", { name: "Pipeline" }).click();
+      await page.getByRole("option", { name: /^line 1 / }).click();
+      await expect(names(page)).toHaveText(["$skip"]);
+      await page.getByRole("button", { name: "Run", exact: true }).click();
+      await expect(page.locator(".query-results").getByText("AGGREGATE 1").first()).toBeVisible();
+
+      await page.setViewportSize({ width: 390, height: 844 });
+      for (const name of ["Pipeline", "Previews read"]) {
+        await expect(page.getByRole("combobox", { name })).toBeInViewport({ ratio: 1 });
+      }
+    });
+
+    for (const colorScheme of ["light", "dark"] as const) {
+      test(`are accessible in the ${colorScheme} scheme, wide and at 390 pixels`, async ({
+        page,
+      }) => {
+        await page.emulateMedia({ colorScheme });
+        await open(
+          page,
+          pipeline
+            .replace("  {$group", "  // {$group")
+            .replace("n: 1}}\n", 'n: 1}},\n  {$grup: 1},\n  {$out: "e2e_never"}\n'),
+        );
+        await expect(out(page, 4)).toContainText("Unrecognized pipeline stage name");
+        // axe takes a label scrolled out of the list for a hidden one.
+        const add = page.getByRole("combobox", { name: "Add a stage" });
+        await add.scrollIntoViewIfNeeded();
+        await expectAccessible(page, "the stages", ".stages");
+        await page.setViewportSize({ width: 390, height: 844 });
+        await expect(out(page, 1)).toContainText("10 of 100 out");
+        await out(page, 1).getByText("10 documents").click();
+        await expect(out(page, 1).getByRole("button", { name: /^Document 10 / })).toBeVisible();
+        await add.scrollIntoViewIfNeeded();
+        await expectAccessible(page, "the stages at 390 pixels", ".stages");
+        const wider = await page.evaluate(
+          () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
+        );
+        expect(wider).toBe(false);
+      });
+    }
+  });
+
   test("imports a CSV file, and keeps nothing of one the database refuses", async ({ page }) => {
     await importRoundTrip(page, schema, "e2e_imports");
   });

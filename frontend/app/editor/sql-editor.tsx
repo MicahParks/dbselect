@@ -6,7 +6,15 @@ import {
   completionKeymap,
   type CompletionSource,
 } from "@codemirror/autocomplete";
-import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
+import {
+  defaultKeymap,
+  history,
+  historyKeymap,
+  indentWithTab,
+  isolateHistory,
+  redo,
+  undo,
+} from "@codemirror/commands";
 import {
   keywordCompletionSource,
   schemaCompletionSource,
@@ -14,7 +22,7 @@ import {
 } from "@codemirror/lang-sql";
 import { indentOnInput } from "@codemirror/language";
 import { searchKeymap } from "@codemirror/search";
-import { Compartment, EditorState, type Extension } from "@codemirror/state";
+import { Compartment, EditorSelection, EditorState, type Extension } from "@codemirror/state";
 import {
   EditorView,
   highlightActiveLine,
@@ -24,7 +32,7 @@ import {
 } from "@codemirror/view";
 import { useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from "react";
 
-import { codePointIndex, sameSpot } from "~/lib/text";
+import { changeBetween, codePointIndex, sameSpot, type Change } from "~/lib/text";
 import type { OfferedSnippet } from "./built-in-snippets";
 import { sqlDialect } from "./dialects";
 import { formatSql } from "./format";
@@ -69,6 +77,18 @@ export interface SqlEditorHandle {
   setValue(value: string): void;
   reveal(at: number): void;
   focus(): void;
+  /**
+   * splice is a change made in a part of the text drawn elsewhere, with the cursor it leaves and what typed it. The
+   * three go together: a cursor set apart would end the step the history joins keys into.
+   */
+  splice(change: Change, cursor: number, event: string): void;
+  /** rewrite makes the text another by the smallest change, as one step to undo. */
+  rewrite(value: string): void;
+  undo(): void;
+  redo(): void;
+  /** cursor and setCursor are where a run finds its statement. */
+  cursor(): number;
+  setCursor(at: number): void;
 }
 
 /**
@@ -305,6 +325,30 @@ export function SqlEditor({
     },
     focus() {
       view.current?.focus();
+    },
+    splice(change, cursor, userEvent) {
+      view.current?.dispatch({ changes: change, selection: { anchor: cursor }, userEvent });
+    },
+    rewrite(next) {
+      const v = view.current;
+      const now = v?.state.doc.toString();
+      if (v && now !== undefined && now !== next) {
+        v.dispatch({
+          changes: changeBetween(now, next),
+          annotations: isolateHistory.of("full"),
+          userEvent: "input.rewrite",
+        });
+      }
+    },
+    undo: () => void (view.current && undo(view.current)),
+    redo: () => void (view.current && redo(view.current)),
+    cursor: () => view.current?.state.selection.main.head ?? 0,
+    setCursor(at) {
+      const v = view.current;
+      const anchor = Math.min(at, v?.state.doc.length ?? 0);
+      if (v && !v.state.selection.eq(EditorSelection.single(anchor))) {
+        v.dispatch({ selection: { anchor } });
+      }
     },
   }));
 

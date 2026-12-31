@@ -88,6 +88,42 @@ MongoDB keeps no estimates. **Explain analyze** runs the query and adds each sta
 
 Ending a find or an aggregate with `.explain()` does the same. On a sharded cluster, each shard's plan is under its name, below the stage that merges what the shards return.
 
+### Build a pipeline stage by stage
+
+**Stages**, on the query tab's toolbar, shows the `aggregate([…])` at the cursor as a list of its stages, each with the documents that come out of it.
+
+1. In a query tab, write an `aggregate([…])`, or start with an empty tab.
+2. Click **Stages**. For an empty tab, enter a collection and click **Start a pipeline**.
+3. Under **Add a stage**, pick an operator. The list holds the stages your server's version has. <Kbd>Tab</Kbd> goes from one place of the new stage to the next.
+4. Edit a stage where it stands. The documents of that stage, and of those after it, are read again once you stop typing.
+5. Click **Run** to run the whole pipeline. Its rows, chart, export, and plan are the same as from the text.
+
+The stages are the query's own text, and each change is the smallest edit of that text. Your comments, quoting, and layout stay as they were outside the stage you change, and <Kbd>Ctrl</Kbd>+<Kbd>Z</Kbd> takes back the last change in either view. **Back to the text** shows it.
+
+| To                     | Do this                                                                                                                                           |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Turn a stage off       | Use its **On** switch. The text keeps the stage as a `//` comment, and a stage you comment out by hand shows as off                               |
+| Move a stage           | Drag its grip, press <Kbd>Alt</Kbd>+<Kbd>Up</Kbd> or <Kbd>Alt</Kbd>+<Kbd>Down</Kbd> on the grip, or use **Move up** and **Move down** in its menu |
+| Run part of a pipeline | **Run to here** runs the stages down to that one, over the whole collection. **Explain to here** shows their plan                                 |
+| Copy or remove a stage | **Duplicate, turned off** and **Remove**, in its menu                                                                                             |
+| Read a whole document  | Click it                                                                                                                                          |
+
+When the statement at the cursor is no `aggregate([…])`, or can't be read, dbSelect shows the reason and leaves the text as it is.
+
+#### What a preview reads
+
+A preview reads a sample: the first 1,000 documents of the collection that pass the `$match` stages the pipeline begins with. A total or a `$lookup` worked out from a sample isn't the collection's, so each stage names what its documents come from.
+
+**Previews read** changes the sample:
+
+- **The first 1,000 documents**
+- **A random 1,000 documents**, the same ones for every stage until you click **Preview again**
+- **The whole collection**, where **Count** on a stage counts everything that comes out of it
+
+A preview never writes. dbSelect doesn't send `$out` or `$merge` for a preview, nor a stage that holds one, such as a `$facet`. The stages after it show the reason they hold no documents.
+
+Each stage's preview stops after 10 seconds, and typing stops the one that is running. Previews run outside the tab's transaction, so they don't see what it hasn't committed. To read a stage only when you ask, turn off **Preview as I type** in the bar's menu.
+
 ## Tables and editing
 
 Each database is a schema in the sidebar, each collection or view a table, and each document a row.

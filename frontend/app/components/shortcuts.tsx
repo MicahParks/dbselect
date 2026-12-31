@@ -43,6 +43,13 @@ const GROUPS: { title: string; keys: [string[], string][] }[] = [
     ],
   },
   {
+    title: "Pipeline stages",
+    keys: [
+      [["Alt", "Up"], "On a stage's grip, move it up"],
+      [["Alt", "Down"], "On a stage's grip, move it down"],
+    ],
+  },
+  {
     title: "Tables",
     keys: [
       [["Ctrl", "S"], "Commit the pending changes, or apply the structure's"],

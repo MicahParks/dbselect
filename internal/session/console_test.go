@@ -31,10 +31,11 @@ func (d *consoles) Console(context.Context) (engine.Console, error) {
 	return c, nil
 }
 
-// fakeConsole runs words: BEGIN opens a transaction, END ends it, LOSE loses the connection, and WAIT waits for
-// the run's context to end.
+// fakeConsole runs words: BEGIN opens a transaction, END ends it, USE takes it to the database other, LOSE loses the
+// connection, and WAIT waits for the run's context to end.
 type fakeConsole struct {
 	tx      dbselectv1.TransactionState
+	current string
 	lost    bool
 	closed  bool
 	runs    []string
@@ -48,6 +49,8 @@ func (c *fakeConsole) Execute(ctx context.Context, p engine.ExecParams, _ engine
 		c.tx = open
 	case "END":
 		c.tx = none
+	case "USE":
+		c.current = "other"
 	case "LOSE":
 		c.lost, c.tx = true, none
 	case "WAIT":
@@ -62,6 +65,7 @@ func (c *fakeConsole) Commit(context.Context) error             { c.tx = none; r
 func (c *fakeConsole) Rollback(context.Context) error           { c.tx = none; return nil }
 func (c *fakeConsole) Lost() bool                               { return c.lost }
 func (c *fakeConsole) Close()                                   { c.closed = true }
+func (c *fakeConsole) CurrentDatabase() string                  { return c.current }
 
 func run(conn *Conn, id, sql string) error {
 	return conn.UseConsole(context.Background(), id, true, func(ctx context.Context, console engine.Console) error {
@@ -119,6 +123,38 @@ func TestConsoles(t *testing.T) {
 		}
 		if err := run(c, "tab", "SELECT"); err != nil {
 			t.Errorf("a request afterwards: %v", err)
+		}
+	})
+
+	t.Run("its database is known without a request, while one runs too, and is the connection's own once lost", func(t *testing.T) {
+		db := &consoles{waiting: make(chan struct{})}
+		c := &Conn{DB: db}
+		if got := c.ConsoleDatabase("tab"); got != "" {
+			t.Errorf("before a run: %q", got)
+		}
+		if err := run(c, "tab", "USE"); err != nil {
+			t.Fatal(err)
+		}
+		ctx, cancel := context.WithCancel(context.Background())
+		done := make(chan error, 1)
+		go func() {
+			done <- c.UseConsole(ctx, "tab", true, func(ctx context.Context, console engine.Console) error {
+				return console.Execute(ctx, engine.ExecParams{SQL: "WAIT"}, nil)
+			})
+		}()
+		<-db.waiting
+		if got := c.ConsoleDatabase("tab"); got != "other" {
+			t.Errorf("while one runs: %q", got)
+		}
+		cancel()
+		if err := <-done; err != nil {
+			t.Fatal(err)
+		}
+		if err := run(c, "tab", "LOSE"); err != nil {
+			t.Fatal(err)
+		}
+		if got := c.ConsoleDatabase("tab"); got != "" {
+			t.Errorf("once lost: %q", got)
 		}
 	})
 

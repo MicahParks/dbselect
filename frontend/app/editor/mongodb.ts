@@ -238,6 +238,27 @@ const operators = [
   "$collStats",
   "$indexStats",
   "$currentOp",
+  "$graphLookup",
+  "$redact",
+  "$geoNear",
+  "$searchMeta",
+  "$vectorSearch",
+  "$rankFusion",
+  "$scoreFusion",
+  "$score",
+  "$changeStream",
+  "$changeStreamSplitLargeEvent",
+  "$planCacheStats",
+  "$listSearchIndexes",
+  "$listCatalog",
+  "$listClusterCatalog",
+  "$listLocalSessions",
+  "$listSessions",
+  "$listSampledQueries",
+  "$querySettings",
+  "$queryStats",
+  "$shardedDataDistribution",
+  "$listExtensions",
   // Expressions and accumulators.
   "$sum",
   "$avg",
@@ -332,8 +353,11 @@ function where(statement: string, catalog: MongoCatalog): { database: string; co
   return { database, collection: byName?.[1] ?? byDot?.[1] ?? "" };
 }
 
-/** mongoCompletion offers what the cursor may take: a collection after db., a method after it, an operator after $, and a collection's fields at a key. */
-export function mongoCompletion(catalog: MongoCatalog | undefined) {
+/**
+ * mongoCompletion offers what the cursor may take: a collection after db., a method after it, an operator after $, and
+ * a collection's fields at a key. lead is the statement before a document that holds only a part of it.
+ */
+export function mongoCompletion(catalog: MongoCatalog | undefined, lead?: () => string) {
   return (context: CompletionContext): CompletionResult | null => {
     const cat = catalog ?? { schemas: [], defaultSchema: "" };
     const line = context.state.sliceDoc(0, context.pos);
@@ -368,7 +392,7 @@ export function mongoCompletion(catalog: MongoCatalog | undefined) {
       return { from, options: named(collectionMethods, "method"), validFor: /^\w*$/ };
     }
     if (/[{,]\s*$/.test(before)) {
-      const { database, collection } = where(statement, cat);
+      const { database, collection } = where(lead?.() ?? statement, cat);
       return {
         from,
         options: [...fields(cat, database, collection), ...operatorOptions],
@@ -386,9 +410,9 @@ export function mongoCompletion(catalog: MongoCatalog | undefined) {
 }
 
 /** mongodb is the language with its completion over the catalog. */
-export function mongodb(catalog: MongoCatalog | undefined): LanguageSupport {
+export function mongodb(catalog: MongoCatalog | undefined, lead?: () => string): LanguageSupport {
   return new LanguageSupport(
     language,
-    language.data.of({ autocomplete: mongoCompletion(catalog) }),
+    language.data.of({ autocomplete: mongoCompletion(catalog, lead) }),
   );
 }

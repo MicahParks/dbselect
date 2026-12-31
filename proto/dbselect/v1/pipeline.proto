@@ -1,0 +1,149 @@
+edition = "2024";
+
+package dbselect.v1;
+
+import "dbselect/v1/result.proto";
+
+// Pipeline is the aggregate([…]) at a query tab's cursor, read as its stages. Every offset and length in it counts
+// Unicode characters of the tab's whole text.
+message Pipeline {
+  // refusal is why the text has no stages to show, and a pipeline with one has none.
+  PipelineRefusal refusal = 1;
+  // fault says why, or where the text cannot be read.
+  PipelineFault fault = 2;
+  // offset and length are the statement's.
+  uint32 offset = 3;
+  uint32 length = 4;
+  // database is the one the statement names, empty where it is the console's own.
+  string database = 5;
+  // collection is empty for an aggregate of the database itself.
+  string collection = 6;
+  // stages_offset and stages_length are what the pipeline's brackets hold.
+  uint32 stages_offset = 7;
+  uint32 stages_length = 8;
+  repeated PipelineStage stages = 9;
+  // rest is what else the statement holds, which the stages do not show.
+  repeated PipelineRest rest = 10;
+}
+
+enum PipelineRefusal {
+  PIPELINE_REFUSAL_UNSPECIFIED = 0;
+  // EMPTY is a text with no statement.
+  PIPELINE_REFUSAL_EMPTY = 1;
+  // OTHER is a statement that is not an aggregate([…]).
+  PIPELINE_REFUSAL_OTHER = 2;
+  // UNREADABLE is an aggregate that cannot be read as its stages.
+  PIPELINE_REFUSAL_UNREADABLE = 3;
+}
+
+message PipelineFault {
+  string message = 1;
+  uint32 offset = 2;
+}
+
+// PipelineRest is the options after a pipeline, or a method after the aggregate.
+message PipelineRest {
+  // name is "options", or the method as ".explain()".
+  string name = 1;
+  uint32 offset = 2;
+}
+
+message PipelineStage {
+  // offset and length are the stage's own text: its braces, or the lines of the comment that holds a stage turned
+  // off, with the comments that belong to it, on the lines before and after it on its last line.
+  uint32 offset = 1;
+  uint32 length = 2;
+  // braces_offset and braces_length are the braces alone, or the turned off lines.
+  uint32 braces_offset = 3;
+  uint32 braces_length = 4;
+  // operator is $match and the rest, empty where the entry cannot be read, or is no stage.
+  string operator = 5;
+  // off is a stage kept in the text as a comment, which a run passes over.
+  bool off = 6;
+  // fault is why the entry cannot be read. While a stage has one, no other change of the text is made than its
+  // removal.
+  PipelineFault fault = 7;
+  // writes is a stage that writes a collection: $out or $merge, or one with either within its own pipelines.
+  bool writes = 8;
+  // writes_into is the collection it writes, where the stage names it.
+  string writes_into = 9;
+  // reads are the other collections the stage reads.
+  repeated string reads = 10;
+}
+
+// PipelinePlace is where a text holds an aggregate([…]).
+message PipelinePlace {
+  uint32 offset = 1;
+  // line counts from 1.
+  uint32 line = 2;
+  string database = 3;
+  string collection = 4;
+}
+
+// PipelineEdit is one change of a pipeline's text: of the stage it names, and of the commas around it.
+message PipelineEdit {
+  // stage is the stage's place in Pipeline.stages, and for insert the place the new one takes.
+  uint32 stage = 1;
+  oneof change {
+    // off turns the stage off, or on again.
+    bool off = 2;
+    // move_to is the place the stage takes.
+    uint32 move_to = 3;
+    // insert is a new stage's text.
+    string insert = 4;
+    // duplicate writes the stage again after itself, turned off.
+    bool duplicate = 5;
+    bool remove = 6;
+    // all_on turns every stage on, whatever stage names.
+    bool all_on = 7;
+  }
+}
+
+// PipelineOperator is a stage a pipeline may hold.
+message PipelineOperator {
+  string name = 1;
+  string summary = 2;
+  // template is a new stage's text, its places to fill written ${name}.
+  string template = 3;
+  // note is where it runs, for one that not every server or pipeline takes.
+  string note = 4;
+}
+
+// PipelineSample is which documents of its source a preview reads. The cut is after the $match stages a pipeline
+// begins with, so they can use an index and leave something to look at.
+enum PipelineSample {
+  PIPELINE_SAMPLE_UNSPECIFIED = 0;
+  // FIRST is the first documents the server finds.
+  PIPELINE_SAMPLE_FIRST = 1;
+  PIPELINE_SAMPLE_RANDOM = 2;
+  PIPELINE_SAMPLE_WHOLE = 3;
+}
+
+// PipelinePreview is some of the documents that come out of a stage, or why none were read.
+message PipelinePreview {
+  // documents are the first out, in Extended JSON.
+  repeated string documents = 1;
+  // more is set where further documents come out.
+  bool more = 2;
+  // out is how many come out of what was read, unset where it was not counted.
+  uint64 out = 3;
+  // out_capped is an out at which the count stopped.
+  bool out_capped = 4;
+  PipelineSample sample = 5;
+  // sample_size is the most documents of the source a sample reads.
+  uint32 sample_size = 6;
+  // read is how many documents of the source were read, where that is known.
+  uint32 read = 7;
+  // read_all is a sample that held every document there is.
+  bool read_all = 8;
+  // cut is how many of the pipeline's first stages the sample is taken after.
+  uint32 cut = 9;
+  // error is the database's refusal, and stage the first stage the pipeline is refused with, unset where it is
+  // refused before any.
+  QueryError error = 10;
+  uint32 stage = 11;
+  // writes is set where stage writes a collection: nothing was sent.
+  bool writes = 12;
+  // timed_out is a preview the time limit stopped.
+  bool timed_out = 13;
+}

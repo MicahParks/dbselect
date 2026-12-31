@@ -40,6 +40,30 @@ export function sameSpot(text: string, formatted: string, offset: number): numbe
   return spot;
 }
 
+/** Change is one replacement in a text. */
+export interface Change {
+  from: number;
+  to: number;
+  insert: string;
+}
+
+/** changeBetween is the smallest single replacement that makes one text the other. */
+export function changeBetween(before: string, after: string): Change {
+  const shorter = Math.min(before.length, after.length);
+  let from = 0;
+  while (from < shorter && before[from] === after[from]) {
+    from++;
+  }
+  let tail = 0;
+  while (
+    tail < shorter - from &&
+    before[before.length - 1 - tail] === after[after.length - 1 - tail]
+  ) {
+    tail++;
+  }
+  return { from, to: before.length - tail, insert: after.slice(from, after.length - tail) };
+}
+
 // What does not print and could make a text read as another: controls but the tab and the line's end, marks that turn
 // the direction of what follows, characters of no width, and those no font knows.
 const UNSEEN = /\r(?!\n)|[^\P{C}\t\r\n]|[\u2028\u2029\u115f\u1160\u3164\uffa0]/gu;

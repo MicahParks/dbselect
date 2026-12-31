@@ -211,6 +211,11 @@ func (c *console) failedIn(err error) {
 	}
 }
 
+// CurrentDatabase is the one a use chose, or the connection's.
+func (c *console) CurrentDatabase() string {
+	return c.database
+}
+
 func (c *console) transaction() dbselectv1.TransactionState {
 	c.mu.Lock()
 	defer c.mu.Unlock()

@@ -71,12 +71,8 @@ const phrases = EditorState.phrases.of({
   close: "Close",
 });
 
-/**
- * common is what the SQL and the JSON editor share: the gutter, the selection, the search panel along the top, the
- * error's underline, the theme.
- */
-export const common: Extension[] = [
-  lineNumbers(),
+/** shared is what every editor has: the selection, the search panel along the top, the error's underline, the theme. */
+export const shared: Extension[] = [
   drawSelection(),
   bracketMatching(),
   highlightSelectionMatches(),
@@ -86,6 +82,9 @@ export const common: Extension[] = [
   errorField,
   theme,
 ];
+
+/** common is what the SQL and the JSON editor share: the gutter beside it. */
+export const common: Extension[] = [lineNumbers(), ...shared];
 
 /** createView mounts an editor on doc in host. */
 export function createView(host: HTMLElement, doc: string, extensions: Extension[]): EditorView {

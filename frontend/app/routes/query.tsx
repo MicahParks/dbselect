@@ -13,6 +13,7 @@ import { faForward } from "@fortawesome/sharp-solid-svg-icons/faForward";
 import { faHashtag } from "@fortawesome/sharp-solid-svg-icons/faHashtag";
 import { faIndent } from "@fortawesome/sharp-solid-svg-icons/faIndent";
 import { faKeyboard } from "@fortawesome/sharp-solid-svg-icons/faKeyboard";
+import { faLayerGroup } from "@fortawesome/sharp-solid-svg-icons/faLayerGroup";
 import { faPlay } from "@fortawesome/sharp-solid-svg-icons/faPlay";
 import { faStop } from "@fortawesome/sharp-solid-svg-icons/faStop";
 import { faTableColumns } from "@fortawesome/sharp-solid-svg-icons/faTableColumns";
@@ -38,6 +39,8 @@ import { useMedia } from "~/lib/media";
 import { usePersistedNumber } from "~/lib/persist";
 import { identity } from "~/lib/session";
 import { countOf } from "~/lib/text";
+import { shownAt } from "~/pipeline/model";
+import { PipelineView } from "~/pipeline/pipeline-view";
 import { SnippetDrawer } from "~/settings/snippet-drawer";
 import { openExport } from "~/tools/open";
 import { useAskWrite } from "~/workspace/confirm-writes";
@@ -95,6 +98,24 @@ function QueryView({ tab }: { tab: QueryTabModel }) {
   const explains = can(connection, Capability.EXPLAIN);
   const analyzes = explains && (traits?.explainAnalyze ?? false);
   const editor = useRef<SqlEditorHandle>(null);
+  const pipelines = traits?.editorDialect === "MongoDB";
+  const stages = pipelines && (tab.stages ?? false);
+  // The editor stays drawn under the stages, unseen: it holds the text they are parts of, and its history.
+  const backToText = (at?: number) => {
+    store.updateQuery(tab.id, { stages: false });
+    window.setTimeout(() => {
+      if (at === undefined) {
+        editor.current?.focus();
+      } else {
+        editor.current?.reveal(at);
+      }
+    });
+  };
+  const showStages = () => {
+    shownAt.delete(tab.id);
+    editor.current?.setCursor(editor.current.cursor());
+    store.updateQuery(tab.id, { stages: true });
+  };
   const [needs, setNeeds] = useState<Needs | null>(null);
   const many = useMany(tab, setNeeds, (target) => start(target, ExplainMode.UNSPECIFIED, given));
   const alone = useRun(tab.id);
@@ -121,12 +142,16 @@ function QueryView({ tab }: { tab: QueryTabModel }) {
   const beside = useMedia(BESIDE);
   const [split, setSplit] = usePersistedNumber("dbselect.querySplit", 40);
   const [splitBeside, setSplitBeside] = usePersistedNumber("dbselect.querySplitBeside", 45);
+  const [splitStages, setSplitStages] = usePersistedNumber("dbselect.querySplitStages", 65);
   const inTransaction = isOpen(useTransaction(connection.id, tab.id));
   const [refused, setRefused] = useState<Refusal | null>(null);
   const errorMark = useMemo(() => markFor(run), [run]);
   const place = useMemo(
-    () => placeOf(run, errorMark, tab.sql, (at) => editor.current?.reveal(at)),
-    [run, errorMark, tab.sql],
+    () =>
+      placeOf(run, errorMark, tab.sql, (at) =>
+        stages ? backToText(at) : editor.current?.reveal(at),
+      ),
+    [run, errorMark, tab.sql, stages],
   );
   const empty = tab.sql.trim() === "";
   const {
@@ -229,8 +254,13 @@ function QueryView({ tab }: { tab: QueryTabModel }) {
     } else {
       start(target, explain, given);
     }
-    if (!fromStrip && matchMedia("(pointer: fine)").matches) {
+    if (!fromStrip && !stages && matchMedia("(pointer: fine)").matches) {
       editor.current.focus();
+    }
+  };
+  const runTo = (statement: { text: string; offset: number }, explain: boolean) => {
+    if (!running && !conflicted) {
+      start(statement, explain ? ExplainMode.PLAN : ExplainMode.UNSPECIFIED);
     }
   };
   const again = () => {
@@ -398,6 +428,18 @@ function QueryView({ tab }: { tab: QueryTabModel }) {
               icon: faIndent,
               keywords: "lay out indent pretty beautify",
               run: format,
+            },
+          ]
+        : []),
+      ...(pipelines
+        ? [
+            {
+              id: "query:stages",
+              group,
+              label: stages ? "Show the pipeline as text" : "Show the pipeline as stages",
+              icon: faLayerGroup,
+              keywords: "aggregate aggregation builder stage preview",
+              run: () => (stages ? backToText() : showStages()),
             },
           ]
         : []),
@@ -607,6 +649,21 @@ function QueryView({ tab }: { tab: QueryTabModel }) {
           },
         ]
       : []),
+    ...(pipelines
+      ? [
+          {
+            id: "stages",
+            label: "Stages",
+            icon: faLayerGroup,
+            keep: 4,
+            appearance: stages ? ("outlined" as const) : undefined,
+            why: stages
+              ? "Back to the text"
+              : "The aggregate at the cursor as a list of stages, each with the documents it gives",
+            onSelect: () => (stages ? backToText() : showStages()),
+          },
+        ]
+      : []),
     {
       id: "history",
       label: "History",
@@ -735,12 +792,27 @@ function QueryView({ tab }: { tab: QueryTabModel }) {
       <wa-split-panel
         className="query-split"
         orientation={beside ? "horizontal" : "vertical"}
-        position={beside ? splitBeside : split}
+        position={beside ? splitBeside : stages ? splitStages : split}
         onwa-reposition={own((e) =>
-          (beside ? setSplitBeside : setSplit)((e.currentTarget as WaSplitPanel).position),
+          (beside ? setSplitBeside : stages ? setSplitStages : setSplit)(
+            (e.currentTarget as WaSplitPanel).position,
+          ),
         )}
       >
-        <div slot="start" className="query-editor">
+        <div slot="start" className="query-editor" data-stages={stages}>
+          {stages && (
+            <PipelineView
+              tab={tab}
+              editor={editor}
+              catalog={completion.catalog}
+              explains={explains}
+              inTransaction={inTransaction}
+              onRun={execute}
+              onRunTo={runTo}
+              onSave={save}
+              onLeave={backToText}
+            />
+          )}
           <SqlEditor
             ref={editor}
             dialect={traits?.editorDialect ?? ""}
@@ -761,7 +833,7 @@ function QueryView({ tab }: { tab: QueryTabModel }) {
             helpers={helpers}
             onHelperStatus={setHints}
             errorMark={place ? errorMark : null}
-            autoFocus
+            autoFocus={!stages}
           />
           {parameters.length > 0 && (
             <ParamStrip

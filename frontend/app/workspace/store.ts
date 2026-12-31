@@ -28,6 +28,14 @@ export interface QueryTab {
   lost?: string;
   /** asWritten sends the text as it stands: a :name in it is the database's, and none is asked for. */
   asWritten?: boolean;
+  /** stages shows the aggregate at the cursor as its stages, in the editor's place. */
+  stages?: boolean;
+  /** previews is what a stage's preview reads: the first documents where it is unset. */
+  previews?: "first" | "random" | "whole";
+  /** previewsWait reads a stage's preview only when it is asked for, not as the text changes. */
+  previewsWait?: boolean;
+  /** previewsHidden draws the stages without what comes out of them. */
+  previewsHidden?: boolean;
   /** on are the databases Run runs on, where they are not the connection's own alone. */
   on?: DatabaseRef[];
 }
@@ -606,12 +614,7 @@ export class WorkspaceStore {
     return this.close(dashboardTabId(dashboardId));
   }
 
-  updateQuery(
-    id: string,
-    patch: Partial<
-      Pick<QueryTab, "title" | "sql" | "savedId" | "asWritten" | "base" | "lost" | "on">
-    >,
-  ): void {
+  updateQuery(id: string, patch: Partial<Omit<QueryTab, "id" | "kind">>): void {
     const tabs = this.state.tabs.map((t) =>
       t.id === id && t.kind === "query" ? { ...t, ...patch } : t,
     );

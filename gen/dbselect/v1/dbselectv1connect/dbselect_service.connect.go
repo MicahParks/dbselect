@@ -197,6 +197,18 @@ const (
 	// DbSelectServiceListPlaceholdersProcedure is the procedure name of the DbSelectService's
 	// ListPlaceholders RPC.
 	DbSelectServiceListPlaceholdersProcedure = "/dbselect.v1.DbSelectService/ListPlaceholders"
+	// DbSelectServiceReadPipelineProcedure is the procedure name of the DbSelectService's ReadPipeline
+	// RPC.
+	DbSelectServiceReadPipelineProcedure = "/dbselect.v1.DbSelectService/ReadPipeline"
+	// DbSelectServiceEditPipelineProcedure is the procedure name of the DbSelectService's EditPipeline
+	// RPC.
+	DbSelectServiceEditPipelineProcedure = "/dbselect.v1.DbSelectService/EditPipeline"
+	// DbSelectServicePreviewPipelineProcedure is the procedure name of the DbSelectService's
+	// PreviewPipeline RPC.
+	DbSelectServicePreviewPipelineProcedure = "/dbselect.v1.DbSelectService/PreviewPipeline"
+	// DbSelectServiceListPipelineOperatorsProcedure is the procedure name of the DbSelectService's
+	// ListPipelineOperators RPC.
+	DbSelectServiceListPipelineOperatorsProcedure = "/dbselect.v1.DbSelectService/ListPipelineOperators"
 	// DbSelectServiceExportQueryProcedure is the procedure name of the DbSelectService's ExportQuery
 	// RPC.
 	DbSelectServiceExportQueryProcedure = "/dbselect.v1.DbSelectService/ExportQuery"
@@ -705,6 +717,34 @@ var (
 			Procedure:  DbSelectServiceListPlaceholdersProcedure,
 		}
 	})
+	dbSelectServiceReadPipelineSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_dbselect_v1_dbselect_service_proto.Services().ByName("DbSelectService").Methods().ByName("ReadPipeline"),
+			Procedure:  DbSelectServiceReadPipelineProcedure,
+		}
+	})
+	dbSelectServiceEditPipelineSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_dbselect_v1_dbselect_service_proto.Services().ByName("DbSelectService").Methods().ByName("EditPipeline"),
+			Procedure:  DbSelectServiceEditPipelineProcedure,
+		}
+	})
+	dbSelectServicePreviewPipelineSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_dbselect_v1_dbselect_service_proto.Services().ByName("DbSelectService").Methods().ByName("PreviewPipeline"),
+			Procedure:  DbSelectServicePreviewPipelineProcedure,
+		}
+	})
+	dbSelectServiceListPipelineOperatorsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_dbselect_v1_dbselect_service_proto.Services().ByName("DbSelectService").Methods().ByName("ListPipelineOperators"),
+			Procedure:  DbSelectServiceListPipelineOperatorsProcedure,
+		}
+	})
 	dbSelectServiceExportQuerySpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeServer,
@@ -1002,6 +1042,15 @@ type DbSelectServiceClient interface {
 	// CAPABILITY_QUERY_PARAMETERS. It reads the text alone and asks the database nothing. It is no GET, whose URL
 	// would hold the query.
 	ListPlaceholders(context.Context, *v1.ListPlaceholdersRequest) (*v1.ListPlaceholdersResponse, error)
+	// ReadPipeline reads the aggregate([…]) at a query tab's cursor as its stages, on MongoDB (AIP-136). It reads the
+	// text alone and asks the database nothing. It is no GET, whose URL would hold the query.
+	ReadPipeline(context.Context, *v1.ReadPipelineRequest) (*v1.ReadPipelineResponse, error)
+	// EditPipeline writes one change of a pipeline into its text, and changes nothing else of it (AIP-136).
+	EditPipeline(context.Context, *v1.EditPipelineRequest) (*v1.EditPipelineResponse, error)
+	// PreviewPipeline reads some of the documents that come out of a stage (AIP-136). It never sends a stage that
+	// writes, and stops at a time limit. Closing the request stops it.
+	PreviewPipeline(context.Context, *v1.PreviewPipelineRequest) (*v1.PreviewPipelineResponse, error)
+	ListPipelineOperators(context.Context, *v1.ListPipelineOperatorsRequest) (*v1.ListPipelineOperatorsResponse, error)
 	// ExportQuery streams one statement's every row to a file on this machine; CancelQuery stops it.
 	ExportQuery(context.Context, *v1.ExportQueryRequest) (DbSelectServiceExportQueryClientStream, error)
 	// RunOnMany runs one statement that reads on many databases, a few at a time, each on a connection of its own that
@@ -1590,6 +1639,15 @@ type DbSelectServiceHandler interface {
 	// CAPABILITY_QUERY_PARAMETERS. It reads the text alone and asks the database nothing. It is no GET, whose URL
 	// would hold the query.
 	ListPlaceholders(context.Context, *v1.ListPlaceholdersRequest) (*v1.ListPlaceholdersResponse, error)
+	// ReadPipeline reads the aggregate([…]) at a query tab's cursor as its stages, on MongoDB (AIP-136). It reads the
+	// text alone and asks the database nothing. It is no GET, whose URL would hold the query.
+	ReadPipeline(context.Context, *v1.ReadPipelineRequest) (*v1.ReadPipelineResponse, error)
+	// EditPipeline writes one change of a pipeline into its text, and changes nothing else of it (AIP-136).
+	EditPipeline(context.Context, *v1.EditPipelineRequest) (*v1.EditPipelineResponse, error)
+	// PreviewPipeline reads some of the documents that come out of a stage (AIP-136). It never sends a stage that
+	// writes, and stops at a time limit. Closing the request stops it.
+	PreviewPipeline(context.Context, *v1.PreviewPipelineRequest) (*v1.PreviewPipelineResponse, error)
+	ListPipelineOperators(context.Context, *v1.ListPipelineOperatorsRequest) (*v1.ListPipelineOperatorsResponse, error)
 	// ExportQuery streams one statement's every row to a file on this machine; CancelQuery stops it.
 	ExportQuery(context.Context, *v1.ExportQueryRequest, DbSelectServiceExportQueryServerStream) error
 	// RunOnMany runs one statement that reads on many databases, a few at a time, each on a connection of its own that
@@ -1707,6 +1765,10 @@ func RegisterDbSelectServiceHandler(server *connect.Server, svc DbSelectServiceH
 		connect.Method{Spec: dbSelectServiceCancelToolRunSpec(), Handler: adapter.cancelToolRun},
 		connect.Method{Spec: dbSelectServiceExecuteQuerySpec(), Handler: adapter.executeQuery},
 		connect.Method{Spec: dbSelectServiceListPlaceholdersSpec(), Handler: adapter.listPlaceholders},
+		connect.Method{Spec: dbSelectServiceReadPipelineSpec(), Handler: adapter.readPipeline},
+		connect.Method{Spec: dbSelectServiceEditPipelineSpec(), Handler: adapter.editPipeline},
+		connect.Method{Spec: dbSelectServicePreviewPipelineSpec(), Handler: adapter.previewPipeline},
+		connect.Method{Spec: dbSelectServiceListPipelineOperatorsSpec(), Handler: adapter.listPipelineOperators},
 		connect.Method{Spec: dbSelectServiceExportQuerySpec(), Handler: adapter.exportQuery},
 		connect.Method{Spec: dbSelectServiceRunOnManySpec(), Handler: adapter.runOnMany},
 		connect.Method{Spec: dbSelectServiceEncodeParquetSpec(), Handler: adapter.encodeParquet},
@@ -2285,6 +2347,22 @@ func (UnimplementedDbSelectServiceHandler) ExecuteQuery(context.Context, *v1.Exe
 
 func (UnimplementedDbSelectServiceHandler) ListPlaceholders(context.Context, *v1.ListPlaceholdersRequest) (*v1.ListPlaceholdersResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "dbselect.v1.DbSelectService.ListPlaceholders is not implemented")
+}
+
+func (UnimplementedDbSelectServiceHandler) ReadPipeline(context.Context, *v1.ReadPipelineRequest) (*v1.ReadPipelineResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "dbselect.v1.DbSelectService.ReadPipeline is not implemented")
+}
+
+func (UnimplementedDbSelectServiceHandler) EditPipeline(context.Context, *v1.EditPipelineRequest) (*v1.EditPipelineResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "dbselect.v1.DbSelectService.EditPipeline is not implemented")
+}
+
+func (UnimplementedDbSelectServiceHandler) PreviewPipeline(context.Context, *v1.PreviewPipelineRequest) (*v1.PreviewPipelineResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "dbselect.v1.DbSelectService.PreviewPipeline is not implemented")
+}
+
+func (UnimplementedDbSelectServiceHandler) ListPipelineOperators(context.Context, *v1.ListPipelineOperatorsRequest) (*v1.ListPipelineOperatorsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "dbselect.v1.DbSelectService.ListPipelineOperators is not implemented")
 }
 
 func (UnimplementedDbSelectServiceHandler) ExportQuery(context.Context, *v1.ExportQueryRequest, DbSelectServiceExportQueryServerStream) error {
@@ -2874,6 +2952,38 @@ func (c *dbSelectServiceClient) ExecuteQuery(ctx context.Context, req *v1.Execut
 func (c *dbSelectServiceClient) ListPlaceholders(ctx context.Context, req *v1.ListPlaceholdersRequest) (*v1.ListPlaceholdersResponse, error) {
 	var res v1.ListPlaceholdersResponse
 	if err := c.client.CallUnary(ctx, dbSelectServiceListPlaceholdersSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *dbSelectServiceClient) ReadPipeline(ctx context.Context, req *v1.ReadPipelineRequest) (*v1.ReadPipelineResponse, error) {
+	var res v1.ReadPipelineResponse
+	if err := c.client.CallUnary(ctx, dbSelectServiceReadPipelineSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *dbSelectServiceClient) EditPipeline(ctx context.Context, req *v1.EditPipelineRequest) (*v1.EditPipelineResponse, error) {
+	var res v1.EditPipelineResponse
+	if err := c.client.CallUnary(ctx, dbSelectServiceEditPipelineSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *dbSelectServiceClient) PreviewPipeline(ctx context.Context, req *v1.PreviewPipelineRequest) (*v1.PreviewPipelineResponse, error) {
+	var res v1.PreviewPipelineResponse
+	if err := c.client.CallUnary(ctx, dbSelectServicePreviewPipelineSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *dbSelectServiceClient) ListPipelineOperators(ctx context.Context, req *v1.ListPipelineOperatorsRequest) (*v1.ListPipelineOperatorsResponse, error) {
+	var res v1.ListPipelineOperatorsResponse
+	if err := c.client.CallUnary(ctx, dbSelectServiceListPipelineOperatorsSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -3739,6 +3849,54 @@ func (h dbSelectServiceHandler) listPlaceholders(ctx context.Context, _ connect.
 		return err
 	}
 	res, err := h.svc.ListPlaceholders(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h dbSelectServiceHandler) readPipeline(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ReadPipelineRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ReadPipeline(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h dbSelectServiceHandler) editPipeline(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.EditPipelineRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.EditPipeline(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h dbSelectServiceHandler) previewPipeline(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.PreviewPipelineRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.PreviewPipeline(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h dbSelectServiceHandler) listPipelineOperators(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListPipelineOperatorsRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListPipelineOperators(ctx, &req)
 	if err != nil {
 		return err
 	}

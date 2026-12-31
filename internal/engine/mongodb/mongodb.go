@@ -61,6 +61,8 @@ type DB struct {
 
 	mu      sync.Mutex
 	sampled map[string]sample
+	// drawn are the samples a pipeline's previews read, the newest last.
+	drawn []drawn
 }
 
 // ReplicaSet is a database on a replica set or a sharded cluster, which holds transactions: a console's, a

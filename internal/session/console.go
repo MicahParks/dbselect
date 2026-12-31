@@ -37,6 +37,8 @@ type openConsole struct {
 
 	// tx is the console's transaction after its last request, for a listing that does not wait on a running one.
 	tx atomic.Int32
+	// database is an engine.Placed console's after its last request.
+	database atomic.Pointer[string]
 }
 
 // Console is one console's id and its transaction.
@@ -103,6 +105,12 @@ func (c *Conn) UseConsole(ctx context.Context, id string, open bool, use func(ct
 		o.console = nil
 	}
 	o.tx.Store(int32(txOf(o.console)))
+	if placed, ok := o.console.(engine.Placed); ok {
+		database := placed.CurrentDatabase()
+		o.database.Store(&database)
+	} else {
+		o.database.Store(nil)
+	}
 	return err
 }
 
@@ -138,6 +146,19 @@ func (c *Conn) Consoles() []Console {
 		out = append(out, Console{ID: id, Transaction: dbselectv1.TransactionState(c.consoles[id].tx.Load())})
 	}
 	return out
+}
+
+// ConsoleDatabase is the database a statement of the tab's console runs in, empty for the connection's own: that of
+// the console's last request, without waiting on a running one.
+func (c *Conn) ConsoleDatabase(id string) string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if o := c.consoles[id]; o != nil {
+		if database := o.database.Load(); database != nil {
+			return *database
+		}
+	}
+	return ""
 }
 
 // CloseConsole closes the tab's console, which rolls back what is open. A request using it is stopped, and

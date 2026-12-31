@@ -13,6 +13,7 @@ import "dbselect/v1/dependency.proto";
 import "dbselect/v1/diagram.proto";
 import "dbselect/v1/files.proto";
 import "dbselect/v1/index_report.proto";
+import "dbselect/v1/pipeline.proto";
 import "dbselect/v1/result.proto";
 import "dbselect/v1/routine.proto";
 import "dbselect/v1/schema_compare.proto";
@@ -164,6 +165,15 @@ service DbSelectService {
   // CAPABILITY_QUERY_PARAMETERS. It reads the text alone and asks the database nothing. It is no GET, whose URL
   // would hold the query.
   rpc ListPlaceholders(ListPlaceholdersRequest) returns (ListPlaceholdersResponse);
+  // ReadPipeline reads the aggregate([…]) at a query tab's cursor as its stages, on MongoDB (AIP-136). It reads the
+  // text alone and asks the database nothing. It is no GET, whose URL would hold the query.
+  rpc ReadPipeline(ReadPipelineRequest) returns (ReadPipelineResponse);
+  // EditPipeline writes one change of a pipeline into its text, and changes nothing else of it (AIP-136).
+  rpc EditPipeline(EditPipelineRequest) returns (EditPipelineResponse);
+  // PreviewPipeline reads some of the documents that come out of a stage (AIP-136). It never sends a stage that
+  // writes, and stops at a time limit. Closing the request stops it.
+  rpc PreviewPipeline(PreviewPipelineRequest) returns (PreviewPipelineResponse);
+  rpc ListPipelineOperators(ListPipelineOperatorsRequest) returns (ListPipelineOperatorsResponse);
   // ExportQuery streams one statement's every row to a file on this machine; CancelQuery stops it.
   rpc ExportQuery(ExportQueryRequest) returns (stream ExportQueryResponse);
   // RunOnMany runs one statement that reads on many databases, a few at a time, each on a connection of its own that
@@ -1270,6 +1280,64 @@ message ListPlaceholdersRequest {
 message ListPlaceholdersResponse {
   // placeholders are in the order of the text, one for each place a name stands.
   repeated Placeholder placeholders = 1;
+}
+
+// ReadPipelineRequest is a query tab's whole text, as it is typed.
+message ReadPipelineRequest {
+  string connection_id = 1;
+  string sql = 2;
+  // cursor picks the statement as ExecuteQueryRequest's does.
+  uint32 cursor = 3;
+}
+
+message ReadPipelineResponse {
+  Pipeline pipeline = 1;
+  // pipelines are every aggregate the text holds, in its order.
+  repeated PipelinePlace pipelines = 2;
+}
+
+message EditPipelineRequest {
+  string connection_id = 1;
+  string sql = 2;
+  uint32 cursor = 3;
+  PipelineEdit edit = 4;
+}
+
+message EditPipelineResponse {
+  // sql is the whole text as changed, and pipeline is it read again.
+  string sql = 1;
+  Pipeline pipeline = 2;
+}
+
+message PreviewPipelineRequest {
+  string connection_id = 1;
+  // console_id is the query tab's, whose current database the statement runs in.
+  string console_id = 2;
+  string sql = 3;
+  uint32 cursor = 4;
+  // stage is the stage whose documents are asked for.
+  uint32 stage = 5;
+  PipelineSample sample = 6;
+  // draw_again takes a new sample in place of the one kept.
+  bool draw_again = 7;
+  // count reads to the end of the whole collection to count what comes out. A sample is always counted.
+  bool count = 8;
+}
+
+message PreviewPipelineResponse {
+  PipelinePreview preview = 1;
+}
+
+message ListPipelineOperatorsRequest {
+  string connection_id = 1;
+}
+
+message ListPipelineOperatorsResponse {
+  // operators are those the connection's server has.
+  repeated PipelineOperator operators = 1;
+  // sample_size and time_limit_seconds bound every preview.
+  uint32 sample_size = 2;
+  uint32 time_limit_seconds = 3;
 }
 
 // Placeholder is a :name in a query, where a value is bound.
