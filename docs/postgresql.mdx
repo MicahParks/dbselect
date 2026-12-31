@@ -96,7 +96,7 @@ END;
 $$ LANGUAGE plpgsql;
 ```
 
-psql's backslash commands, such as `\d`, are refused, since they belong to psql, not to PostgreSQL. The sidebar and a table's **Structure** tab show what they would.
+`psql`'s backslash commands work here too ([psql commands](#psql-commands)).
 
 Each query tab keeps its own session, so a `SET`, a temporary table, an advisory lock, or an open transaction lasts until the tab closes. Through a connection pooler, only a transaction does.
 
@@ -107,6 +107,39 @@ A refused statement is marked where PostgreSQL reports the error.
 **Explain** shows the plan as a tree, and **Raw plan** shows PostgreSQL's own JSON. **Explain analyze** runs the statement with `ANALYZE` and `BUFFERS`, then rolls it back. Inside an open transaction, only that statement is taken back.
 
 A step is named as PostgreSQL's text plans name it, such as `Parallel Seq Scan` or `Finalize GroupAggregate`. A typed `EXPLAIN` is drawn as a plan too, unless it names a `FORMAT` ([SQL editor](/docs/sql-editor#run-your-own-explain)).
+
+### psql commands
+
+A script written for `psql` runs as it is, with its commands, its variables, and the rows under a `COPY … FROM stdin`. [Run a script as it is](/docs/sql-editor#run-a-script-as-it-is) says how a run treats them.
+
+| Command                                                      | What dbSelect does                                                                                    |
+| ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------- |
+| `\d`, `\d name`                                              | Lists relations, or describes one: its columns, then its indexes, constraints, triggers, and policies |
+| `\dt`, `\dv`, `\dm`, `\di`, `\ds`, `\dE`                     | Lists relations of a kind, or of several, as in `\dtv`                                                |
+| `\dn`, `\df`, `\dT`, `\dD`, `\dx`                            | Lists schemas, functions, types, domains, or extensions                                               |
+| `\du`, `\dg`, `\dp`, `\z`, `\l`                              | Lists roles, privileges, or databases                                                                 |
+| `\sf`, `\sv`, `\conninfo`                                    | Shows a function's or a view's source, or the connection                                              |
+| `\set`, `\unset`, `\prompt`                                  | Sets a variable, forgets it, or leaves it to be asked for                                             |
+| `\echo`, `\qecho`, `\warn`                                   | Writes a line in **Messages**                                                                         |
+| `\g`, `\q`                                                   | Ends a statement, or the script                                                                       |
+| `\x`, `\pset`, `\timing`, `\a`, `\t`, `\encoding`            | Nothing: passed over                                                                                  |
+| `\i`, `\ir`, `\o`, `\copy`, `\w`, `\e`, `\g file`, `\!`      | Refused: they reach a file or a shell, and so do backquotes                                           |
+| `\c`                                                         | Refused: a query tab stays on its connection                                                          |
+| `\gexec`, `\gset`, `\if`, `\watch`, `\crosstabview`, `\bind` | Refused, with what to do instead                                                                      |
+
+A describing command takes `psql`'s patterns, such as `\dt sales.*`. Add `+` for more columns, or `S` to list PostgreSQL's own objects too.
+
+A variable goes where `psql` puts it:
+
+| Write     | It's sent as                                                                             |
+| --------- | ---------------------------------------------------------------------------------------- |
+| `:'name'` | a parameter that holds the text                                                          |
+| `:name`   | a parameter, if the variable is a number, a string in quotes, `true`, `false`, or `null` |
+| `:"name"` | the name of a table, a column, or another object, in quotes                              |
+
+dbSelect never pastes a variable's text into a statement. If a script puts part of a query in one, as `\set filter 'id > 5'`, nothing runs until you write that part out.
+
+A run always stops at the first statement that fails, as `psql` does with `ON_ERROR_STOP` on.
 
 ### Plan measures
 

@@ -1455,6 +1455,7 @@ type StatementStarted struct {
 	xxx_hidden_Index       uint32                 `protobuf:"varint,1,opt,name=index"`
 	xxx_hidden_Offset      uint32                 `protobuf:"varint,2,opt,name=offset"`
 	xxx_hidden_Length      uint32                 `protobuf:"varint,3,opt,name=length"`
+	xxx_hidden_Scripted    bool                   `protobuf:"varint,8,opt,name=scripted"`
 	XXX_raceDetectHookData protoimpl.RaceDetectHookData
 	XXX_presence           [1]uint32
 	unknownFields          protoimpl.UnknownFields
@@ -1507,19 +1508,31 @@ func (x *StatementStarted) GetLength() uint32 {
 	return 0
 }
 
+func (x *StatementStarted) GetScripted() bool {
+	if x != nil {
+		return x.xxx_hidden_Scripted
+	}
+	return false
+}
+
 func (x *StatementStarted) SetIndex(v uint32) {
 	x.xxx_hidden_Index = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 3)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 4)
 }
 
 func (x *StatementStarted) SetOffset(v uint32) {
 	x.xxx_hidden_Offset = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 3)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 4)
 }
 
 func (x *StatementStarted) SetLength(v uint32) {
 	x.xxx_hidden_Length = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 3)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 4)
+}
+
+func (x *StatementStarted) SetScripted(v bool) {
+	x.xxx_hidden_Scripted = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 4)
 }
 
 func (x *StatementStarted) HasIndex() bool {
@@ -1543,6 +1556,13 @@ func (x *StatementStarted) HasLength() bool {
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 2)
 }
 
+func (x *StatementStarted) HasScripted() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 3)
+}
+
 func (x *StatementStarted) ClearIndex() {
 	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
 	x.xxx_hidden_Index = 0
@@ -1558,12 +1578,20 @@ func (x *StatementStarted) ClearLength() {
 	x.xxx_hidden_Length = 0
 }
 
+func (x *StatementStarted) ClearScripted() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 3)
+	x.xxx_hidden_Scripted = false
+}
+
 type StatementStarted_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
 	Index  *uint32
 	Offset *uint32
 	Length *uint32
+	// scripted is one that runs in its script alone: a command of the database's own client, or a statement that takes a
+	// variable the script sets.
+	Scripted *bool
 }
 
 func (b0 StatementStarted_builder) Build() *StatementStarted {
@@ -1571,16 +1599,20 @@ func (b0 StatementStarted_builder) Build() *StatementStarted {
 	b, x := &b0, m0
 	_, _ = b, x
 	if b.Index != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 3)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 4)
 		x.xxx_hidden_Index = *b.Index
 	}
 	if b.Offset != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 3)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 4)
 		x.xxx_hidden_Offset = *b.Offset
 	}
 	if b.Length != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 3)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 4)
 		x.xxx_hidden_Length = *b.Length
+	}
+	if b.Scripted != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 4)
+		x.xxx_hidden_Scripted = *b.Scripted
 	}
 	return m0
 }
@@ -3174,6 +3206,7 @@ type StatementFailed struct {
 	state                  protoimpl.MessageState `protogen:"opaque.v1"`
 	xxx_hidden_Index       uint32                 `protobuf:"varint,1,opt,name=index"`
 	xxx_hidden_Error       *QueryError            `protobuf:"bytes,2,opt,name=error"`
+	xxx_hidden_Refused     bool                   `protobuf:"varint,8,opt,name=refused"`
 	XXX_raceDetectHookData protoimpl.RaceDetectHookData
 	XXX_presence           [1]uint32
 	unknownFields          protoimpl.UnknownFields
@@ -3219,13 +3252,25 @@ func (x *StatementFailed) GetError() *QueryError {
 	return nil
 }
 
+func (x *StatementFailed) GetRefused() bool {
+	if x != nil {
+		return x.xxx_hidden_Refused
+	}
+	return false
+}
+
 func (x *StatementFailed) SetIndex(v uint32) {
 	x.xxx_hidden_Index = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 2)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 3)
 }
 
 func (x *StatementFailed) SetError(v *QueryError) {
 	x.xxx_hidden_Error = v
+}
+
+func (x *StatementFailed) SetRefused(v bool) {
+	x.xxx_hidden_Refused = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 3)
 }
 
 func (x *StatementFailed) HasIndex() bool {
@@ -3242,6 +3287,13 @@ func (x *StatementFailed) HasError() bool {
 	return x.xxx_hidden_Error != nil
 }
 
+func (x *StatementFailed) HasRefused() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 2)
+}
+
 func (x *StatementFailed) ClearIndex() {
 	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
 	x.xxx_hidden_Index = 0
@@ -3251,11 +3303,18 @@ func (x *StatementFailed) ClearError() {
 	x.xxx_hidden_Error = nil
 }
 
+func (x *StatementFailed) ClearRefused() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 2)
+	x.xxx_hidden_Refused = false
+}
+
 type StatementFailed_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
 	Index *uint32
 	Error *QueryError
+	// refused is a run dbselect refused before its first statement, for this one.
+	Refused *bool
 }
 
 func (b0 StatementFailed_builder) Build() *StatementFailed {
@@ -3263,10 +3322,14 @@ func (b0 StatementFailed_builder) Build() *StatementFailed {
 	b, x := &b0, m0
 	_, _ = b, x
 	if b.Index != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 2)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 3)
 		x.xxx_hidden_Index = *b.Index
 	}
 	x.xxx_hidden_Error = b.Error
+	if b.Refused != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 3)
+		x.xxx_hidden_Refused = *b.Refused
+	}
 	return m0
 }
 
@@ -5052,11 +5115,12 @@ const file_dbselect_v1_result_proto_rawDesc = "" +
 	"parameters\"<\n" +
 	"\rSentParameter\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x17\n" +
-	"\asent_as\x18\x02 \x01(\tR\x06sentAs\"X\n" +
+	"\asent_as\x18\x02 \x01(\tR\x06sentAs\"t\n" +
 	"\x10StatementStarted\x12\x14\n" +
 	"\x05index\x18\x01 \x01(\rR\x05index\x12\x16\n" +
 	"\x06offset\x18\x02 \x01(\rR\x06offset\x12\x16\n" +
-	"\x06length\x18\x03 \x01(\rR\x06length\"r\n" +
+	"\x06length\x18\x03 \x01(\rR\x06length\x12\x1a\n" +
+	"\bscripted\x18\b \x01(\bR\bscripted\"r\n" +
 	"\rResultColumns\x12\x14\n" +
 	"\x05index\x18\x01 \x01(\rR\x05index\x12\x16\n" +
 	"\x06result\x18\x02 \x01(\rR\x06result\x123\n" +
@@ -5115,10 +5179,11 @@ const file_dbselect_v1_result_proto_rawDesc = "" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\x01R\x05value\x12)\n" +
 	"\x04unit\x18\x03 \x01(\x0e2\x15.dbselect.v1.PlanUnitR\x04unit\x12\x14\n" +
-	"\x05total\x18\x04 \x01(\x01R\x05total\"V\n" +
+	"\x05total\x18\x04 \x01(\x01R\x05total\"p\n" +
 	"\x0fStatementFailed\x12\x14\n" +
 	"\x05index\x18\x01 \x01(\rR\x05index\x12-\n" +
-	"\x05error\x18\x02 \x01(\v2\x17.dbselect.v1.QueryErrorR\x05error\"\xbc\x01\n" +
+	"\x05error\x18\x02 \x01(\v2\x17.dbselect.v1.QueryErrorR\x05error\x12\x18\n" +
+	"\arefused\x18\b \x01(\bR\arefused\"\xbc\x01\n" +
 	"\tQueryDone\x12\x1c\n" +
 	"\tcancelled\x18\x01 \x01(\bR\tcancelled\x12?\n" +
 	"\vtransaction\x18\x02 \x01(\x0e2\x1d.dbselect.v1.TransactionStateR\vtransaction\x12'\n" +

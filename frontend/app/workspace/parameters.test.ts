@@ -8,6 +8,7 @@ import {
   forgetParameters,
   mayHold,
   parametersOf,
+  placeholder,
   requested,
   setParameter,
   stillAsked,
@@ -52,9 +53,18 @@ describe("mayHold", () => {
       ["SELECT a[1:2], '12:30'", false],
       ["SELECT :a", true],
       ["SELECT :ñ", true],
+      [`SELECT :'a', :"b"`, true],
+      ["SELECT &a", true],
+      ["SELECT a & 1 & b[1]", false],
     ] as const) {
       expect(mayHold(sql), sql).toBe(want);
     }
+  });
+});
+
+describe("placeholder", () => {
+  it("writes a name as the text does", () => {
+    expect([placeholder("a"), placeholder("&a")]).toEqual([":a", "&a"]);
   });
 });
 

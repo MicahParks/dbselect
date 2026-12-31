@@ -20,6 +20,7 @@ import (
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
 	"github.com/MicahParks/dbselect/internal/engine"
+	"github.com/MicahParks/dbselect/internal/engine/sqlsplit"
 )
 
 // CockroachDefaultPort is the port a CockroachDB node listens on for SQL.
@@ -37,6 +38,7 @@ func cockroachTraits() engine.Traits {
 		FormatDialect:  "postgresql",
 		ExplainAnalyze: true,
 		Support:        cockroachSupport,
+		ClientCommands: sqlsplit.PsqlHelp,
 	}
 }
 

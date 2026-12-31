@@ -9,6 +9,7 @@ import (
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
 	"github.com/MicahParks/dbselect/internal/engine"
+	"github.com/MicahParks/dbselect/internal/engine/sqlsplit"
 )
 
 // console is one connection outside the pool: a database/sql pool of its own that never opens a second, so a
@@ -140,7 +141,7 @@ func (c *console) Execute(ctx context.Context, p engine.ExecParams, send engine.
 		return engine.ErrConnectionLost
 	}
 	r := c.r
-	stmts, err := p.Statements(r.kit.Syntax)
+	items, err := p.Script(r.kit.Syntax)
 	if err != nil {
 		return err
 	}
@@ -154,10 +155,13 @@ func (c *console) Execute(ctx context.Context, p engine.ExecParams, send engine.
 	idle := !c.stale && c.tx == dbselectv1.TransactionState_TRANSACTION_STATE_NONE
 	c.stale = true
 	start := time.Now()
-	stopped, err := engine.EachStatement(stmts, send, func(index uint32, sql string) error {
-		bound, err := p.Bind(sql, r.kit.Binder)
+	stopped, err := engine.EachItem(items, send, func(index uint32, it sqlsplit.Item) error {
+		if it.Command != nil {
+			return r.answer(qctx, c.conn, run, index, it.Command, p, send)
+		}
+		bound, err := p.Bind(it, r.kit.Binder)
 		if err != nil {
-			return r.failer(qctx, run, index, sql, send)(err)
+			return r.failer(qctx, run, index, it.SQL, send)(err)
 		}
 		args := bound.Args
 		if r.kit.BoundArgs != nil {
@@ -166,14 +170,37 @@ func (c *console) Execute(ctx context.Context, p engine.ExecParams, send engine.
 		if p.ReadOnly || r.kit.ReadOnlyEach {
 			return r.runReadOnly(qctx, c.conn, run, index, bound.SQL, args, p, bound.Send(send))
 		}
-		return r.runStatement(qctx, c.conn, run, index, bound.SQL, args, p, !idle || index > 0, bound.Send(send))
+		return engine.Repeat(it, index, bound.Send(send), func(send engine.Send) error {
+			return r.runStatement(qctx, c.conn, run, index, bound.SQL, args, p, !idle || index > 0 || it.Repeat > 1, send)
+		})
 	})
 	if err != nil {
 		return err
 	}
 	cancelled := stopped && run.Cancelled(qctx)
 	c.refresh(ctx)
-	return send(engine.Finished(start, cancelled, len(stmts), c.tx))
+	return send(engine.Finished(start, cancelled, engine.StatementCount(items), c.tx))
+}
+
+// answer runs what answers a command of the engine's own client, on the tab's own connection.
+func (r *Runner) answer(ctx context.Context, conn *sql.Conn, run *engine.Running, index uint32, cmd *sqlsplit.Command, p engine.ExecParams, send engine.Send) error {
+	send = engine.Described(send)
+	fail := r.failer(ctx, run, index, cmd.Name, send)
+	if r.kit.Answer == nil {
+		return fail(fmt.Errorf("%w %s", engine.ErrUnsupported, cmd.Name))
+	}
+	answers, err := r.kit.Answer(ctx, conn, cmd)
+	if err != nil {
+		return fail(err)
+	}
+	j := engine.Join(index, send)
+	j.Tag = cmd.Name
+	for i, a := range answers {
+		if err := r.runStatement(ctx, conn, run, index, a.Query, a.Args, engine.ExecParams{MaxRows: p.MaxRows, CountAll: p.CountAll}, true, j.Part(i == len(answers)-1, a.Optional)); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // Cancel asks the connection running queryID to stop. It reports whether such a query was running.

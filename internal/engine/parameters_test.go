@@ -33,6 +33,10 @@ var dollars = Binder{
 	Unread:   []string{"unread"},
 }
 
+func only(sql string) sqlsplit.Item {
+	return sqlsplit.Items([]sqlsplit.Statement{{SQL: sql, Length: len([]rune(sql))}}, sqlsplit.PostgreSQL)[0]
+}
+
 func TestBind(t *testing.T) {
 	each := dollars
 	each.Each = true
@@ -54,7 +58,7 @@ func TestBind(t *testing.T) {
 		"beside others":    {"SELECT 'né', :a || 'é'", dollars, params, "SELECT 'né', $1 || 'é'", []any{"x'; --"}, []int{0}},
 	} {
 		t.Run(name, func(t *testing.T) {
-			got, err := ExecParams{Parameters: tt.params}.Bind(tt.sql, tt.binder)
+			got, err := ExecParams{Parameters: tt.params}.Bind(only(tt.sql), tt.binder)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -87,7 +91,7 @@ func TestBoundSend(t *testing.T) {
 		"a definition":      {"CREATE VIEW v AS SELECT :first", "", 0, 0, "takes no parameters"},
 	} {
 		t.Run(name, func(t *testing.T) {
-			b, err := ExecParams{Parameters: params}.Bind(tt.sql, dollars)
+			b, err := ExecParams{Parameters: params}.Bind(only(tt.sql), dollars)
 			if err != nil {
 				t.Fatal(err)
 			}

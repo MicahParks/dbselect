@@ -27,6 +27,7 @@ import { selectedValue, typed } from "~/lib/events";
 import {
   choiceOf,
   parameterOf,
+  placeholder,
   TYPES,
   type Asked,
   type Needs,
@@ -143,8 +144,8 @@ export function ParamStrip({
             Nothing ran.{" "}
             {missing.length === 1 ? (
               <>
-                <code>:{missing[0]}</code> has no value: type one, or choose NULL or Empty text from
-                its menu.
+                <code>{placeholder(missing[0]!)}</code> has no value: type one, or choose NULL or
+                Empty text from its menu.
               </>
             ) : (
               <>
@@ -176,7 +177,7 @@ function Names({ names }: { names: string[] }) {
   return names.map((name, i) => (
     <Fragment key={name}>
       {i > 0 && ", "}
-      <code>:{name}</code>
+      <code>{placeholder(name)}</code>
     </Fragment>
   ));
 }
@@ -185,7 +186,8 @@ function Names({ names }: { names: string[] }) {
 function Unreadable({ name, value }: { name: string; value: Parameter }) {
   const is = (
     <>
-      <code>:{name}</code> is {choiceOf(value.type).label}, and <code>{value.text}</code>
+      <code>{placeholder(name)}</code> is {choiceOf(value.type).label}, and{" "}
+      <code>{value.text}</code>
     </>
   );
   switch (value.type) {
@@ -212,17 +214,18 @@ function warningOf(
     case Misplacement.NAME:
       return (
         <>
-          <code>:{name}</code> stands where a name goes. A parameter carries a value, never a
-          table's or a column's name: type the name into the query.
+          <code>{placeholder(name)}</code> stands where a name goes. A parameter carries a value,
+          never a table's or a column's name: type the name into the query.
         </>
       );
     case Misplacement.LIST:
       return value.blank === undefined && value.text.includes(",") ? (
         <>
-          <code>:{name}</code> is sent as one value, so <code>IN (:{name})</code> matches{" "}
-          <code>{value.text}</code> as a whole and no list. Write one parameter for each value:{" "}
+          <code>{placeholder(name)}</code> is sent as one value, so{" "}
+          <code>IN ({placeholder(name)})</code> matches <code>{value.text}</code> as a whole and no
+          list. Write one parameter for each value:{" "}
           <code>
-            IN (:{name}1, :{name}2)
+            IN ({placeholder(name)}1, {placeholder(name)}2)
           </code>
           .
         </>
@@ -292,7 +295,7 @@ function Field({
         ref={ref}
         size="s"
         className="mono-value label-hidden"
-        label={`Value of :${name}`}
+        label={`Value of ${placeholder(name)}`}
         autocomplete="off"
         autocapitalize="off"
         spellcheck={false}
@@ -304,12 +307,13 @@ function Field({
         onKeyDown={onKeyDown}
       >
         <span slot="start" className="mono query-param-name" aria-hidden="true">
-          {warned && <FontAwesomeIcon icon={faTriangleExclamation} />}:{name}
+          {warned && <FontAwesomeIcon icon={faTriangleExclamation} />}
+          {placeholder(name)}
         </span>
       </wa-input>
       <wa-dropdown size="s" placement="bottom-end" onwa-select={pick}>
         <wa-button slot="trigger" size="s" appearance="plain" with-caret>
-          <span className="wa-visually-hidden">Type of :{name}, </span>
+          <span className="wa-visually-hidden">Type of {placeholder(name)}, </span>
           {word}
         </wa-button>
         <span className="eyebrow menu-label">Send as</span>

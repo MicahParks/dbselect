@@ -12,7 +12,7 @@ import {
   type WritesNeedConfirming,
   type WriteWithoutWhere,
 } from "~/gen/dbselect/v1/dbselect_service_pb";
-import { countOf } from "~/lib/text";
+import { countOf, formatCount } from "~/lib/text";
 import type { WriteAsk } from "./confirm-writes";
 import type { Parameters } from "./parameters";
 import { WithValues } from "./ran-with";
@@ -96,10 +96,16 @@ export function askOf(
   words: RunWords,
   run: () => void,
 ): WriteAsk {
-  const noteOf = ({ parameters }: StatementText) =>
-    parameters.length > 0 && words.values ? (
-      <WithValues names={parameters} values={words.values} />
-    ) : undefined;
+  const noteOf = ({ parameters, repeat }: StatementText) => (
+    <>
+      {repeat > 1 && (
+        <span className="with-values text-quiet">runs {formatCount(repeat)} times, by its GO </span>
+      )}
+      {parameters.length > 0 && words.values && (
+        <WithValues names={parameters} values={words.values} />
+      )}
+    </>
+  );
   if (statements.length > 0) {
     return {
       title: words.title,

@@ -44,7 +44,7 @@ import { numbered, type ResultView } from "./views";
 
 function failureOf(error: QueryError): ConnectError {
   return new ConnectError(
-    `${error.severity || "ERROR"}: ${error.message}`,
+    error.severity ? `${error.severity}: ${error.message}` : error.message,
     Code.Unknown,
     undefined,
     [{ desc: QueryErrorSchema, value: error }],
@@ -127,7 +127,13 @@ export function StatementView({
     return (
       <div className="results-state">
         <ErrorCallout
-          title={alone ? `The ${unit} failed` : `${numbered(unit, statement.index)} failed`}
+          title={
+            statement.refused
+              ? "Nothing ran"
+              : alone
+                ? `The ${unit} failed`
+                : `${numbered(unit, statement.index)} failed`
+          }
           error={failure}
         >
           {place && (
@@ -214,7 +220,11 @@ export function StatementView({
         {reading ? " so far" : ""}
       </span>
       {status === "done" && statement.commandTag && (
-        <span className="chip chip-success result-tag">{statement.commandTag}</span>
+        <span
+          className={`chip chip-success result-tag${statement.scripted ? " result-tag-command" : ""}`}
+        >
+          {statement.commandTag}
+        </span>
       )}
       {statement.status === "done" && (
         <span className="result-duration mono">{formatDuration(statement.durationMs)}</span>
@@ -316,9 +326,11 @@ export function StatementView({
               blocked={
                 shown.several
                   ? "A saved chart draws a statement of one result set, and this one returns several."
-                  : statement.parameters.length > 0
-                    ? "A saved chart can't ask for a value. Put the value into the query."
-                    : undefined
+                  : statement.scripted
+                    ? "A saved chart runs one SQL statement by itself. This is a command, or takes a variable the script sets."
+                    : statement.parameters.length > 0
+                      ? "A saved chart can't ask for a value. Put the value into the query."
+                      : undefined
               }
             />
           </ChartOptions>

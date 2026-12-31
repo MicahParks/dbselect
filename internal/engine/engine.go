@@ -178,8 +178,12 @@ type ExecParams struct {
 	// placeholder Parameters lacks. Unset with no Parameters, no placeholder is looked for: the text is sent as it
 	// stands.
 	AskParameters bool
-	// placeholders finds a statement's, where WithSyntax gave the syntax that says so.
-	placeholders func(sql string) []sqlsplit.Placeholder
+	// Commands reads SQL as the engine's own client would, its commands among the statements (Script): the SQL
+	// editor's runs alone. Unset, a command is text the database refuses.
+	Commands bool
+	// divided says SQL is divided by a SQL syntax, WithSyntax's, which tells a statement's placeholders.
+	divided bool
+	syntax  sqlsplit.Syntax
 	// locksRows tells a read that locks the rows it reads, where WithSyntax gave the syntax that says so.
 	locksRows func(sql string) bool
 	// withoutWhere are a statement's writes with no WHERE, where WithSyntax gave the syntax that says so.
@@ -198,8 +202,8 @@ func (p ExecParams) WithSyntax(syntax sqlsplit.Syntax) ExecParams {
 		p.MayWrite = func(sql string) bool { return MayWrite(sql, syntax) }
 	}
 	p.locksRows = func(sql string) bool { return LocksRows(sql, syntax) }
+	p.divided, p.syntax = true, syntax
 	p.withoutWhere = func(sql string) []NoWhere { return WithoutWhere(sql, syntax) }
-	p.placeholders = func(sql string) []sqlsplit.Placeholder { return sqlsplit.Placeholders(sql, syntax) }
 	return p
 }
 
@@ -222,6 +226,8 @@ type WritesNeedConfirming struct {
 	Statements []sqlsplit.Statement
 	// Parameters are the names of each one's placeholders, where the run binds them.
 	Parameters [][]string
+	// Repeats are how many times each statement runs, by its GO's count: zero and one are once.
+	Repeats []int
 	// NoWhere are the UPDATEs and DELETEs with no WHERE, on any connection.
 	NoWhere []NoWhere
 }
@@ -265,26 +271,39 @@ func (p ExecParams) Pick(stmts []sqlsplit.Statement) ([]sqlsplit.Statement, erro
 	if (p.ReadOnly || p.Single) && len(stmts) > 1 {
 		return nil, ErrManyStatements
 	}
-	if needed := p.needed(stmts); needed != nil {
-		return nil, needed
+	if err := p.judge(sqlsplit.Items(stmts, p.syntax)); err != nil {
+		return nil, err
+	}
+	return stmts, nil
+}
+
+// judge refuses a run of items before any of it runs: one that needs a value, and one that may write where the
+// customer is asked first. It judges what the database is sent: the block SQL*Plus's EXECUTE makes.
+func (p ExecParams) judge(items []sqlsplit.Item) error {
+	if needed := p.needed(items); needed != nil {
+		return needed
 	}
 	var refusal WritesNeedConfirming
-	for _, s := range stmts {
-		if p.ConfirmWrites && p.Writes(s.SQL) {
-			refusal.Statements = append(refusal.Statements, s)
-			refusal.Parameters = append(refusal.Parameters, p.names(s.SQL))
+	for _, it := range items {
+		if it.Command != nil {
+			continue
+		}
+		if p.ConfirmWrites && p.Writes(it.SQL) {
+			refusal.Statements = append(refusal.Statements, it.Statement)
+			refusal.Parameters = append(refusal.Parameters, p.names(it))
+			refusal.Repeats = append(refusal.Repeats, it.Repeat)
 		}
 		if p.ConfirmNoWhere && p.withoutWhere != nil {
-			for _, found := range p.withoutWhere(s.SQL) {
-				found.Statement, found.Parameters = s, p.names(s.SQL)
+			for _, found := range p.withoutWhere(it.SQL) {
+				found.Statement, found.Parameters, found.Repeat = it.Statement, p.names(it), it.Repeat
 				refusal.NoWhere = append(refusal.NoWhere, found)
 			}
 		}
 	}
 	if len(refusal.Statements)+len(refusal.NoWhere) > 0 {
-		return nil, &refusal
+		return &refusal
 	}
-	return stmts, nil
+	return nil
 }
 
 // ChartParams runs a chart's one statement: read-only on a ReadOnlyQuerier, and on another engine as the SQL

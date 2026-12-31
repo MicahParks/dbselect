@@ -714,6 +714,7 @@ function QueryView({ tab }: { tab: QueryTabModel }) {
             onSave={save}
             schema={completion.schema}
             otherSchemas={completion.otherSchemas}
+            commands={completion.commands}
             catalog={completion.catalog}
             keyspace={completion.keyspace}
             helpers={helpers}

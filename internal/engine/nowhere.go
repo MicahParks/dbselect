@@ -16,9 +16,11 @@ type NoWhere struct {
 	Table string
 	// EveryRow is one that nothing else narrows either: no join, no second table, no LIMIT or TOP, no partition.
 	EveryRow bool
-	// Statement is the statement that holds it, where Pick found it, and Parameters its placeholders' names.
+	// Statement is the statement that holds it, where a run was judged, Parameters its placeholders' names, and Repeat
+	// how many times it runs, as in WritesNeedConfirming.
 	Statement  sqlsplit.Statement
 	Parameters []string
+	Repeat     int
 }
 
 var (

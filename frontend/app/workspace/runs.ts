@@ -42,10 +42,23 @@ export interface StatementRun {
   rowsAffected: bigint;
   durationMs: bigint;
   error?: QueryError;
+  /** scripted is one that runs in its script alone: a command, or a statement that takes a variable the script sets. */
+  scripted: boolean;
+  /** refused is the one a run was refused for before it began: nothing ran. */
+  refused?: boolean;
   /** plan is the statement's plan when it ran under EXPLAIN, in place of rows. */
   plan?: Plan;
   /** parameters are the names of the values it was bound, of its run's. */
   parameters: string[];
+}
+
+/** Said is a command of the database's own client that asked nothing of the database, and what the run says of it. */
+interface Said {
+  offset: number;
+  length: number;
+  text: string;
+  /** passed is one that did nothing here. */
+  passed: boolean;
 }
 
 /** RunOptions are how a run reads and what the customer has agreed to: RunStore.start. */
@@ -73,6 +86,8 @@ export interface QueryRun {
   asWritten: boolean;
   status: "running" | "done" | "cancelled" | "failed";
   statements: StatementRun[];
+  /** said are the script's commands that ran beside its statements, in their order. */
+  said: Said[];
   statementCount?: number;
   durationMs?: bigint;
   startedAt: number;
@@ -257,6 +272,7 @@ class RunStore {
                     offset: s.offset,
                     length: s.length,
                     status: "running",
+                    scripted: s.scripted,
                     results: [],
                     rowsAffected: 0n,
                     durationMs: 0n,
@@ -346,9 +362,16 @@ class RunStore {
           case "failed":
             patchStatement(
               event.event.value.index,
-              { status: "failed", error: event.event.value.error },
+              {
+                status: "failed",
+                error: event.event.value.error,
+                refused: event.event.value.refused,
+              },
               true,
             );
+            break;
+          case "said":
+            update({ said: [...run.said, event.event.value] });
             break;
           case "finished": {
             const f = event.event.value;
@@ -422,6 +445,7 @@ function started(tabId: string, sql: string): QueryRun {
     asWritten: false,
     status: "running",
     statements: [],
+    said: [],
     startedAt: Date.now(),
   };
 }
@@ -436,8 +460,11 @@ export function useRun(tabId: string): QueryRun | undefined {
   );
 }
 
-/** statementSql is a statement's own text, of all its run was sent. */
-function statementSql(run: QueryRun, statement: StatementRun): string {
+/** statementSql is a statement's or a command's own text, of all its run was sent. */
+export function statementSql(
+  run: Pick<QueryRun, "sql">,
+  statement: Pick<StatementRun, "offset" | "length">,
+): string {
   return run.sql.slice(
     utf16Index(run.sql, statement.offset),
     utf16Index(run.sql, statement.offset + statement.length),
@@ -446,6 +473,6 @@ function statementSql(run: QueryRun, statement: StatementRun): string {
 
 /** ranSql is the text a run executed: the statement at its cursor, or all it was sent. */
 export function ranSql(run: QueryRun): string {
-  const first = run.statements[0];
+  const first = run.statements[0] ?? run.said[0];
   return run.cursor === undefined || !first ? run.sql : statementSql(run, first);
 }

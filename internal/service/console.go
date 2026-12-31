@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"errors"
+	"time"
 
 	"connectrpc.com/connect/v2"
 	"google.golang.org/protobuf/proto"
@@ -26,7 +27,7 @@ func (s *Service) ExecuteQuery(ctx context.Context, req *dbselectv1.ExecuteQuery
 			return err
 		}
 	}
-	p := engine.ExecParams{QueryID: req.GetQueryId(), SQL: req.GetSql(), MaxRows: s.maxRows(req.GetMaxRows()), Explain: req.GetExplain(), Plans: true, CountAll: req.GetCountAll()}
+	p := engine.ExecParams{QueryID: req.GetQueryId(), SQL: req.GetSql(), MaxRows: s.maxRows(req.GetMaxRows()), Explain: req.GetExplain(), Plans: true, CountAll: req.GetCountAll(), Commands: true}
 	if err := withParameters(&p, conn.DB, req.GetParameters(), req.GetAsWritten()); err != nil {
 		return err
 	}
@@ -38,7 +39,15 @@ func (s *Service) ExecuteQuery(ctx context.Context, req *dbselectv1.ExecuteQuery
 		p.Cursor = &cursor
 	}
 	err = conn.UseConsole(ctx, req.GetConsoleId(), true, func(ctx context.Context, console engine.Console) error {
-		return console.Execute(ctx, p, stream.Send)
+		err := console.Execute(ctx, p, stream.Send)
+		var refused *engine.CommandsRefused
+		if !errors.As(err, &refused) {
+			return err
+		}
+		if err := engine.RefusedEvents(refused, stream.Send); err != nil {
+			return err
+		}
+		return stream.Send(engine.Finished(time.Now(), false, 0, engine.TransactionOf(console)))
 	})
 	if err != nil {
 		return rpcError(conn.DB, err)

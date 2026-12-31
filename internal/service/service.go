@@ -120,6 +120,10 @@ func keyOf[E comparable](values map[string]E, value E) string {
 }
 
 func traitsProto(t engine.Traits) *dbselectv1.EngineTraits {
+	commands := make([]*dbselectv1.ClientCommand, len(t.ClientCommands))
+	for i, h := range t.ClientCommands {
+		commands[i] = dbselectv1.ClientCommand_builder{Name: proto.String(h.Command), Arguments: proto.String(h.Args), Description: proto.String(h.Does)}.Build()
+	}
 	support := make([]*dbselectv1.CapabilitySupport, len(t.Support))
 	for i, s := range t.Support {
 		support[i] = dbselectv1.CapabilitySupport_builder{
@@ -149,5 +153,6 @@ func traitsProto(t engine.Traits) *dbselectv1.EngineTraits {
 		ApiKey:                   proto.Bool(t.APIKey),
 		Pooler:                   proto.Bool(t.Pooler),
 		Dump:                     t.Dump,
+		ClientCommands:           commands,
 	}.Build()
 }

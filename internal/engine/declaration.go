@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
+	"github.com/MicahParks/dbselect/internal/engine/sqlsplit"
 )
 
 // Traits is what the client needs to know about an engine before a connection is open.
@@ -64,6 +65,8 @@ type Traits struct {
 	CreateOptions []*dbselectv1.CreateOption
 	// Protocols are the values Params.Protocol takes, the default first: none on an engine with one.
 	Protocols []*dbselectv1.Protocol
+	// ClientCommands are the commands of the engine's own client that the SQL editor completes.
+	ClientCommands []sqlsplit.Help
 	// Dump is what the dialog of a dump and a restore offers, on an engine with CAPABILITY_DUMP_RESTORE.
 	Dump *dbselectv1.DumpTraits
 }

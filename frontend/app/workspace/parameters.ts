@@ -122,9 +122,14 @@ export function askedOf(
 
 const SETTLED_AFTER = 300;
 
-/** mayHold spares the server a text that names nothing after a colon. */
+/** mayHold spares the server a text that names nothing after a colon or an ampersand. */
 export function mayHold(sql: string): boolean {
-  return /:[\p{L}_]/u.test(sql);
+  return /(:['"]?|&)[\p{L}_]/u.test(sql);
+}
+
+/** placeholder is a parameter's name as the text writes it: SQL*Plus's holds its own &. */
+export function placeholder(name: string): string {
+  return name.startsWith("&") ? name : `:${name}`;
 }
 
 /** useAsked are the parameters of a tab's text as it is typed, a pause behind the last key; on is whether to look. */

@@ -34,7 +34,7 @@ func LocksRows(sql string, syntax sqlsplit.Syntax) bool {
 
 // MayWrite reports a statement that may change what the database holds, by its words outside quotes and
 // comments in syntax: all but one that begins as a read and holds no word that writes. An EXPLAIN without
-// ANALYZE runs nothing. A function a query calls is not seen, so it guards against a slip, not a writer.
+// ANALYZE runs nothing, and a PL/SQL block runs whatever it calls. A function a query calls is not seen, so it guards against a slip, not a writer.
 func MayWrite(sql string, syntax sqlsplit.Syntax) bool {
 	words := sqlsplit.Words(sql, syntax, 1<<20)
 	if len(words) == 0 {
@@ -44,6 +44,9 @@ func MayWrite(sql string, syntax sqlsplit.Syntax) bool {
 		words[i] = strings.ToUpper(words[i])
 	}
 	if !slices.Contains(readLeads, words[0]) {
+		return true
+	}
+	if syntax.SlashUnits && (words[0] == "BEGIN" || words[0] == "DECLARE") {
 		return true
 	}
 	if words[0] == "EXPLAIN" && !slices.Contains(words, "ANALYZE") {

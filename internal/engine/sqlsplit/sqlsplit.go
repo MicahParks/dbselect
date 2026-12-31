@@ -59,6 +59,13 @@ type Syntax struct {
 	SetTerm bool
 	// Ternary is a ? b : c, whose colon is no placeholder's.
 	Ternary bool
+
+	// quoted takes psql's :'name' and :"name" for placeholders, and ampersand SQL*Plus's &name, where it is not zero:
+	// a script's alone.
+	quoted    bool
+	ampersand rune
+	// defined are the variables the script has set above the statement.
+	defined *variables
 }
 
 var (
@@ -91,8 +98,22 @@ var (
 const programWithin = 8
 
 func Split(sql string, syntax Syntax) ([]Statement, error) {
-	r := []rune(sql)
+	items, err := divide(sql, syntax, false)
+	if err != nil {
+		return nil, err
+	}
 	var out []Statement
+	for _, it := range items {
+		out = append(out, it.Statement)
+	}
+	return out, nil
+}
+
+// divide splits sql into statements and, with commands, the commands of the engine's own client: without, a command
+// of psql's is ErrMetaCommand, and any other is its statement's text.
+func divide(sql string, syntax Syntax, commands bool) ([]Item, error) {
+	r := []rune(sql)
+	read := &client{r: r, syntax: syntax}
 	term := []rune{';'}
 	i := 0
 	for i < len(r) {
@@ -104,6 +125,7 @@ func Split(sql string, syntax Syntax) ([]Statement, error) {
 		}
 		start := i
 		end := -1
+		repeat := 0
 		token := false
 		words := 0
 		create, program, ownsSemicolons, paren := false, false, false, false
@@ -112,6 +134,12 @@ func Split(sql string, syntax Syntax) ([]Statement, error) {
 		depth := 0
 		for i < len(r) && end < 0 {
 			c := r[i]
+			if commands && !token {
+				if next := read.command(i); next > i {
+					i = next
+					break
+				}
+			}
 			switch {
 			case string(term) != ";" && runesAt(r, i, term):
 				end = i
@@ -148,7 +176,20 @@ func Split(sql string, syntax Syntax) ([]Statement, error) {
 				i = skipDollar(r, i)
 				token = true
 			case c == '\\' && !token && syntax.MetaCommands:
-				return nil, fmt.Errorf("%w: %s", ErrMetaCommand, line(r, i))
+				if !commands {
+					return nil, fmt.Errorf("%w: %s", ErrMetaCommand, line(r, i))
+				}
+				token = true
+				i++
+			case c == '\\' && syntax.MetaCommands && commands:
+				if next := read.within(i); next > i {
+					end = i
+					i = next
+					break
+				}
+				i++
+			case commands && syntax.GoBatches && (c == ':' || c == '!') && read.within(i) > i:
+				i = skipLine(r, i)
 			case c == '_' || unicode.IsLetter(c):
 				j := i
 				for j < len(r) && identRune(r[j]) {
@@ -158,7 +199,15 @@ func Split(sql string, syntax Syntax) ([]Statement, error) {
 				if syntax.GoBatches && word == "GO" && aloneOnLine(r, i, j) {
 					end = i
 					i = skipLine(r, j)
+					repeat = 1
 					break
+				}
+				if commands && syntax.GoBatches && word == "GO" {
+					if repeat = goCount(r, i, j); repeat > 0 {
+						end = i
+						i = skipLine(r, j)
+						break
+					}
 				}
 				words++
 				if (syntax.BatchPrograms || syntax.SlashUnits) && words <= len(lead) {
@@ -214,17 +263,25 @@ func Split(sql string, syntax Syntax) ([]Statement, error) {
 		if end < 0 {
 			end = len(r)
 		}
-		if !token {
-			continue
-		}
 		text := strings.TrimRightFunc(string(r[start:end]), unicode.IsSpace)
+		if !token {
+			text = ""
+		}
 		if next, ok := setTerm(text); ok && syntax.SetTerm {
 			term = []rune(next)
 			continue
 		}
-		out = append(out, Statement{SQL: text, Offset: start, Length: len([]rune(text))})
+		if text != "" {
+			i = read.statement(Item{Statement: Statement{SQL: text, Offset: start, Length: len([]rune(text))}}, i, commands)
+		}
+		if repeat > 0 {
+			if repeat > 1 {
+				read.repeat(end, repeat)
+			}
+			read.batch = len(read.out)
+		}
 	}
-	return out, nil
+	return read.out, nil
 }
 
 // At is the statement holding the character offset cursor, or else the last one before it, or else the first.

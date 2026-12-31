@@ -16,6 +16,7 @@ import (
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
 	"github.com/MicahParks/dbselect/internal/engine"
+	"github.com/MicahParks/dbselect/internal/engine/sqlsplit"
 	"github.com/MicahParks/dbselect/internal/kerberos"
 	"github.com/MicahParks/dbselect/internal/sshtunnel"
 )
@@ -97,6 +98,7 @@ func (Driver) Traits() []engine.Traits {
 		ExplainAnalyze:           true,
 		Support:                  support,
 		Dump:                     dumpTraits,
+		ClientCommands:           sqlsplit.PsqlHelp,
 	}, cockroachTraits()}
 }
 

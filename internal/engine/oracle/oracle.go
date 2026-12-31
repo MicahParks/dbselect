@@ -164,7 +164,7 @@ func (d *DB) Describe(err error) *dbselectv1.QueryError {
 }
 
 func describe(err error) *dbselectv1.QueryError {
-	if errors.Is(err, errSettings) || errors.Is(err, errAnalyze) {
+	if errors.Is(err, errSettings) || errors.Is(err, errAnalyze) || errors.Is(err, errCommand) {
 		return dbselectv1.QueryError_builder{Message: proto.String(err.Error())}.Build()
 	}
 	if qe := kerberos.Describe(err); qe != nil {
@@ -261,6 +261,7 @@ func (dr Driver) open(ctx context.Context, p engine.Params, service string) (*DB
 		Typed:          d.typed,
 		RowKey:         d.rowKey,
 		Cascade:        d.cascader(),
+		Answer:         answer,
 	})
 
 	var version, database, schema, user string

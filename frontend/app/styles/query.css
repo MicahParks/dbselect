@@ -383,6 +383,50 @@ span.editor-hint-keys:not(.chip) {
   overflow-wrap: anywhere;
 }
 
+/* What a script's commands said: each with its text and its line. */
+.run-messages {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: var(--wa-space-2xs) 0;
+  overflow-y: auto;
+  list-style: none;
+  font-size: var(--wa-font-size-s);
+  animation: db-fade var(--wa-transition-normal) linear both;
+}
+
+.run-message {
+  display: flex;
+  align-items: baseline;
+  gap: var(--wa-space-s);
+  margin: 0;
+  padding: var(--wa-space-2xs) var(--wa-space-s);
+}
+
+.run-message-said {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--wa-space-3xs) var(--wa-space-m);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.run-message-passed {
+  color: var(--wa-color-text-quiet);
+}
+
+.run-message-line {
+  flex: none;
+  min-width: 3ch;
+  text-align: end;
+}
+
+/* A psql command's letters differ by case. */
+.result-tag.result-tag-command {
+  text-transform: none;
+}
+
 /* A run of several statements: a tab each, numbered, in a strip that scrolls sideways. */
 .results-strip {
   display: flex;

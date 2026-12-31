@@ -60,7 +60,7 @@ Only SQL Server on Windows accepts it, since SQL Server on Linux refuses NTLM fr
 
 Statements split on semicolons, except inside quotes, brackets, and comments (which nest). T-SQL adds three rules:
 
-- A line holding only `GO` ends a batch, as in sqlcmd and SQL Server Management Studio. `GO 5` is sent to the server, which refuses it.
+- A line holding only `GO` ends a batch, as in sqlcmd and SQL Server Management Studio. `GO 5` runs the batch five times.
 - A procedure, function, or trigger runs to the end of its batch when you create or alter it, as T-SQL requires.
 - Semicolons are optional in T-SQL, so two statements typed without one between them are sent together, as one.
 
@@ -75,6 +75,23 @@ EXEC touch 7;
 ```
 
 Every result of a batch or a procedure gets its own tab, `1.1` and `1.2` ([Several results from one statement](/docs/sql-editor#several-results-from-one-statement)). A count of the rows an `UPDATE` changed inside the batch isn't a result.
+
+### sqlcmd commands
+
+A script written for sqlcmd, or for SQL Server Management Studio's SQLCMD mode, runs if it needs no file or shell.
+
+| Command                                    | What dbSelect does                                                                   |
+| ------------------------------------------ | ------------------------------------------------------------------------------------ |
+| `GO 5`                                     | Runs the batch five times as one statement, and stops at the first run that fails    |
+| `:exit`, `:quit`                           | Ends the script                                                                      |
+| `:on error`, `:xml`, `:list`               | Nothing: passed over                                                                 |
+| `:r`, `:out`, `:error`, `:perftrace`, `!!` | Refused: they reach a file or a shell                                                |
+| `:connect`                                 | Refused: a query tab stays on its connection                                         |
+| `:setvar`                                  | Refused: write [`:name`](/docs/sql-editor#run-a-query-with-different-values) instead |
+
+The first 100 results of a repeated batch are shown, and the rows it changed are counted over every run. [Run a script as it is](/docs/sql-editor#run-a-script-as-it-is) says how a run treats commands.
+
+### Transactions and long results
 
 In a transaction you open with `BEGIN TRANSACTION`, an error that dooms it marks it failed, and only **Rollback** ends it. A cancelled statement keeps the transaction. SQL Server reports a refused statement's line, not its position, so the editor marks that line.
 

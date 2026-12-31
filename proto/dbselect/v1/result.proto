@@ -101,6 +101,9 @@ message StatementStarted {
   uint32 index = 1;
   uint32 offset = 2;
   uint32 length = 3;
+  // scripted is one that runs in its script alone: a command of the database's own client, or a statement that takes a
+  // variable the script sets.
+  bool scripted = 8;
 }
 
 message ResultColumns {
@@ -211,6 +214,8 @@ enum PlanWarning {
 message StatementFailed {
   uint32 index = 1;
   QueryError error = 2;
+  // refused is a run dbselect refused before its first statement, for this one.
+  bool refused = 8;
 }
 
 message QueryDone {

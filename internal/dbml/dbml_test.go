@@ -273,7 +273,7 @@ func TestParseHostile(t *testing.T) {
 			} else if len(err.Error()) > 400 {
 				t.Fatalf("an error of %d bytes", len(err.Error()))
 			}
-			if took := time.Since(start); took > 10*time.Second {
+			if took := time.Since(start); took > 5*time.Second {
 				t.Fatalf("took %s", took)
 			}
 		})

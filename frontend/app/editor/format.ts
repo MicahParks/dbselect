@@ -26,6 +26,25 @@ const dialects: Record<string, DialectOptions> = {
 /** slashLine is a line holding / alone: SQL*Plus's end of a statement, which Oracle's splitter keeps. */
 const slashLine = /^[ \t]*\/[ \t]*$/m;
 
+/** sqlplusLine starts with a command of SQL*Plus's, whose end is its line's, and not with what PL/SQL or SQL has. */
+const sqlplusLine =
+  /^\s*(?:@|(?:acc(?:ept)?|break|btitle|clear|col(?:umn)?|comp(?:ute)?|conn(?:ect)?|def(?:ine)?|desc(?:ribe)?|exec|execute(?!\s+immediate)|host|pau(?:se)?|print|pro(?:mpt)?|rem(?:ark)?|set(?!\s+(?:transaction|role|constraints?)\b)|sho(?:w)?|spo(?:ol)?|start|timing|ttitle|undef(?:ine)?|var(?:iable)?|whenever)(?=\s|$)(?!\s*:=))/i;
+
+/** sqlplusCommand is the first word of a SQL*Plus command that stands where a statement would start. */
+function sqlplusCommand(text: string): string | undefined {
+  let starts = true;
+  for (const line of text.split("\n")) {
+    if (line.trim() === "" || /^\s*--/.test(line)) {
+      continue;
+    }
+    if (starts && sqlplusLine.test(line)) {
+      return line.trim().split(/\s/)[0];
+    }
+    starts = /;\s*(?:--.*)?$/.test(line) || slashLine.test(line);
+  }
+  return undefined;
+}
+
 /** canFormat reports a dialect Format can lay out. */
 export function canFormat(dialect: string): boolean {
   return Object.hasOwn(dialects, dialect);
@@ -39,6 +58,12 @@ export function canFormat(dialect: string): boolean {
 export function formatSql(text: string, dialect: string): string {
   if (!canFormat(dialect)) {
     throw new Error("there is no formatter for this database's SQL");
+  }
+  const command = dialect === "plsql" ? sqlplusCommand(text) : undefined;
+  if (command) {
+    throw new Error(
+      `${command} is a SQL*Plus command, which ends with its line: select the statements to format`,
+    );
   }
   const format = (part: string) =>
     formatDialect(part, { dialect: dialects[dialect]!, keywordCase: "upper", tabWidth: 2 });

@@ -107,7 +107,7 @@ func (c *console) Close() {
 // execute splits p.SQL into statements and runs them in order on pc, reporting progress through send. SQL
 // failures are events, not errors; the returned error is for transport problems only.
 func (d *DB) execute(ctx context.Context, pc *pgconn.PgConn, p engine.ExecParams, send engine.Send) error {
-	stmts, err := p.Statements(sqlsplit.PostgreSQL)
+	items, err := p.Script(sqlsplit.PostgreSQL)
 	if err != nil {
 		return err
 	}
@@ -118,11 +118,17 @@ func (d *DB) execute(ctx context.Context, pc *pgconn.PgConn, p engine.ExecParams
 	defer d.runs.Add(p.QueryID, r)()
 
 	start := time.Now()
-	stopped, err := engine.EachStatement(stmts, send, func(index uint32, sql string) error {
-		if refused := d.refused(sql, p, pc); refused != nil {
+	stopped, err := engine.EachItem(items, send, func(index uint32, it sqlsplit.Item) error {
+		if it.Command != nil {
+			return d.answer(qctx, pc, index, it.Command, p, send)
+		}
+		if refused := d.refused(it.SQL, p, pc); refused != nil {
 			return failer(qctx, index, send)(refused)
 		}
-		bound, err := p.Bind(sql, binder)
+		if it.Input != nil {
+			return d.copyIn(qctx, pc, index, it.SQL, *it.Input, send)
+		}
+		bound, err := p.Bind(it, binder)
 		if err != nil {
 			return failer(qctx, index, send)(err)
 		}
@@ -134,7 +140,7 @@ func (d *DB) execute(ctx context.Context, pc *pgconn.PgConn, p engine.ExecParams
 	if err != nil {
 		return err
 	}
-	return send(engine.Finished(start, stopped && r.Cancelled(qctx), len(stmts), transaction(pc)))
+	return send(engine.Finished(start, stopped && r.Cancelled(qctx), engine.StatementCount(items), transaction(pc)))
 }
 
 // refused is why a connection through a pooler refuses a statement it would run, nil where it runs it.

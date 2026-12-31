@@ -735,6 +735,7 @@ type EngineTraits struct {
 	xxx_hidden_CreateOptions            *[]*CreateOption       `protobuf:"bytes,18,rep,name=create_options,json=createOptions"`
 	xxx_hidden_Dump                     *DumpTraits            `protobuf:"bytes,19,opt,name=dump"`
 	xxx_hidden_ExplainAnalyze           bool                   `protobuf:"varint,20,opt,name=explain_analyze,json=explainAnalyze"`
+	xxx_hidden_ClientCommands           *[]*ClientCommand      `protobuf:"bytes,30,rep,name=client_commands,json=clientCommands"`
 	XXX_raceDetectHookData              protoimpl.RaceDetectHookData
 	XXX_presence                        [1]uint32
 	unknownFields                       protoimpl.UnknownFields
@@ -925,19 +926,28 @@ func (x *EngineTraits) GetExplainAnalyze() bool {
 	return false
 }
 
+func (x *EngineTraits) GetClientCommands() []*ClientCommand {
+	if x != nil {
+		if x.xxx_hidden_ClientCommands != nil {
+			return *x.xxx_hidden_ClientCommands
+		}
+	}
+	return nil
+}
+
 func (x *EngineTraits) SetEngine(v Engine) {
 	x.xxx_hidden_Engine = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 20)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 21)
 }
 
 func (x *EngineTraits) SetRequestedAs(v Engine) {
 	x.xxx_hidden_RequestedAs = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 20)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 21)
 }
 
 func (x *EngineTraits) SetFile(v bool) {
 	x.xxx_hidden_File = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 20)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 21)
 }
 
 func (x *EngineTraits) SetProtocols(v []*Protocol) {
@@ -946,37 +956,37 @@ func (x *EngineTraits) SetProtocols(v []*Protocol) {
 
 func (x *EngineTraits) SetDefaultPort(v uint32) {
 	x.xxx_hidden_DefaultPort = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 20)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 21)
 }
 
 func (x *EngineTraits) SetTlsPort(v uint32) {
 	x.xxx_hidden_TlsPort = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 20)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 21)
 }
 
 func (x *EngineTraits) SetKerberos(v bool) {
 	x.xxx_hidden_Kerberos = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 6, 20)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 6, 21)
 }
 
 func (x *EngineTraits) SetKerberosUsername(v bool) {
 	x.xxx_hidden_KerberosUsername = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 7, 20)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 7, 21)
 }
 
 func (x *EngineTraits) SetKerberosServicePrincipal(v string) {
 	x.xxx_hidden_KerberosServicePrincipal = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 8, 20)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 8, 21)
 }
 
 func (x *EngineTraits) SetJwt(v bool) {
 	x.xxx_hidden_Jwt = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 9, 20)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 9, 21)
 }
 
 func (x *EngineTraits) SetApiKey(v bool) {
 	x.xxx_hidden_ApiKey = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 10, 20)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 10, 21)
 }
 
 func (x *EngineTraits) SetTlsModes(v []string) {
@@ -985,22 +995,22 @@ func (x *EngineTraits) SetTlsModes(v []string) {
 
 func (x *EngineTraits) SetClientCertificate(v bool) {
 	x.xxx_hidden_ClientCertificate = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 12, 20)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 12, 21)
 }
 
 func (x *EngineTraits) SetPooler(v bool) {
 	x.xxx_hidden_Pooler = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 13, 20)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 13, 21)
 }
 
 func (x *EngineTraits) SetEditorDialect(v string) {
 	x.xxx_hidden_EditorDialect = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 14, 20)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 14, 21)
 }
 
 func (x *EngineTraits) SetFormatDialect(v string) {
 	x.xxx_hidden_FormatDialect = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 15, 20)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 15, 21)
 }
 
 func (x *EngineTraits) SetSupport(v []*CapabilitySupport) {
@@ -1017,7 +1027,11 @@ func (x *EngineTraits) SetDump(v *DumpTraits) {
 
 func (x *EngineTraits) SetExplainAnalyze(v bool) {
 	x.xxx_hidden_ExplainAnalyze = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 19, 20)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 19, 21)
+}
+
+func (x *EngineTraits) SetClientCommands(v []*ClientCommand) {
+	x.xxx_hidden_ClientCommands = &v
 }
 
 func (x *EngineTraits) HasEngine() bool {
@@ -1258,6 +1272,9 @@ type EngineTraits_builder struct {
 	// explain_analyze reports an engine whose EXPLAIN also runs the statement and reports what it did:
 	// EXPLAIN_MODE_ANALYZE, on an engine with CAPABILITY_EXPLAIN.
 	ExplainAnalyze *bool
+	// client_commands are the commands of the engine's own client that a query tab's script may hold, as its editor
+	// completes them.
+	ClientCommands []*ClientCommand
 }
 
 func (b0 EngineTraits_builder) Build() *EngineTraits {
@@ -1265,69 +1282,216 @@ func (b0 EngineTraits_builder) Build() *EngineTraits {
 	b, x := &b0, m0
 	_, _ = b, x
 	if b.Engine != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 20)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 21)
 		x.xxx_hidden_Engine = *b.Engine
 	}
 	if b.RequestedAs != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 20)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 21)
 		x.xxx_hidden_RequestedAs = *b.RequestedAs
 	}
 	if b.File != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 20)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 21)
 		x.xxx_hidden_File = *b.File
 	}
 	x.xxx_hidden_Protocols = &b.Protocols
 	if b.DefaultPort != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 20)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 21)
 		x.xxx_hidden_DefaultPort = *b.DefaultPort
 	}
 	if b.TlsPort != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 20)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 21)
 		x.xxx_hidden_TlsPort = *b.TlsPort
 	}
 	if b.Kerberos != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 6, 20)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 6, 21)
 		x.xxx_hidden_Kerberos = *b.Kerberos
 	}
 	if b.KerberosUsername != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 7, 20)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 7, 21)
 		x.xxx_hidden_KerberosUsername = *b.KerberosUsername
 	}
 	if b.KerberosServicePrincipal != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 8, 20)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 8, 21)
 		x.xxx_hidden_KerberosServicePrincipal = b.KerberosServicePrincipal
 	}
 	if b.Jwt != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 9, 20)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 9, 21)
 		x.xxx_hidden_Jwt = *b.Jwt
 	}
 	if b.ApiKey != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 10, 20)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 10, 21)
 		x.xxx_hidden_ApiKey = *b.ApiKey
 	}
 	x.xxx_hidden_TlsModes = b.TlsModes
 	if b.ClientCertificate != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 12, 20)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 12, 21)
 		x.xxx_hidden_ClientCertificate = *b.ClientCertificate
 	}
 	if b.Pooler != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 13, 20)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 13, 21)
 		x.xxx_hidden_Pooler = *b.Pooler
 	}
 	if b.EditorDialect != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 14, 20)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 14, 21)
 		x.xxx_hidden_EditorDialect = b.EditorDialect
 	}
 	if b.FormatDialect != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 15, 20)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 15, 21)
 		x.xxx_hidden_FormatDialect = b.FormatDialect
 	}
 	x.xxx_hidden_Support = &b.Support
 	x.xxx_hidden_CreateOptions = &b.CreateOptions
 	x.xxx_hidden_Dump = b.Dump
 	if b.ExplainAnalyze != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 19, 20)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 19, 21)
 		x.xxx_hidden_ExplainAnalyze = *b.ExplainAnalyze
+	}
+	x.xxx_hidden_ClientCommands = &b.ClientCommands
+	return m0
+}
+
+type ClientCommand struct {
+	state                  protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Name        *string                `protobuf:"bytes,1,opt,name=name"`
+	xxx_hidden_Arguments   *string                `protobuf:"bytes,2,opt,name=arguments"`
+	xxx_hidden_Description *string                `protobuf:"bytes,3,opt,name=description"`
+	XXX_raceDetectHookData protoimpl.RaceDetectHookData
+	XXX_presence           [1]uint32
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
+}
+
+func (x *ClientCommand) Reset() {
+	*x = ClientCommand{}
+	mi := &file_dbselect_v1_connection_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ClientCommand) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ClientCommand) ProtoMessage() {}
+
+func (x *ClientCommand) ProtoReflect() protoreflect.Message {
+	mi := &file_dbselect_v1_connection_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+func (x *ClientCommand) GetName() string {
+	if x != nil {
+		if x.xxx_hidden_Name != nil {
+			return *x.xxx_hidden_Name
+		}
+		return ""
+	}
+	return ""
+}
+
+func (x *ClientCommand) GetArguments() string {
+	if x != nil {
+		if x.xxx_hidden_Arguments != nil {
+			return *x.xxx_hidden_Arguments
+		}
+		return ""
+	}
+	return ""
+}
+
+func (x *ClientCommand) GetDescription() string {
+	if x != nil {
+		if x.xxx_hidden_Description != nil {
+			return *x.xxx_hidden_Description
+		}
+		return ""
+	}
+	return ""
+}
+
+func (x *ClientCommand) SetName(v string) {
+	x.xxx_hidden_Name = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 3)
+}
+
+func (x *ClientCommand) SetArguments(v string) {
+	x.xxx_hidden_Arguments = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 3)
+}
+
+func (x *ClientCommand) SetDescription(v string) {
+	x.xxx_hidden_Description = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 3)
+}
+
+func (x *ClientCommand) HasName() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 0)
+}
+
+func (x *ClientCommand) HasArguments() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 1)
+}
+
+func (x *ClientCommand) HasDescription() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 2)
+}
+
+func (x *ClientCommand) ClearName() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
+	x.xxx_hidden_Name = nil
+}
+
+func (x *ClientCommand) ClearArguments() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 1)
+	x.xxx_hidden_Arguments = nil
+}
+
+func (x *ClientCommand) ClearDescription() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 2)
+	x.xxx_hidden_Description = nil
+}
+
+type ClientCommand_builder struct {
+	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
+
+	// name is the command as it is typed: \dt.
+	Name *string
+	// arguments are what it takes after it.
+	Arguments   *string
+	Description *string
+}
+
+func (b0 ClientCommand_builder) Build() *ClientCommand {
+	m0 := &ClientCommand{}
+	b, x := &b0, m0
+	_, _ = b, x
+	if b.Name != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 3)
+		x.xxx_hidden_Name = b.Name
+	}
+	if b.Arguments != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 3)
+		x.xxx_hidden_Arguments = b.Arguments
+	}
+	if b.Description != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 3)
+		x.xxx_hidden_Description = b.Description
 	}
 	return m0
 }
@@ -1349,7 +1513,7 @@ type DumpTraits struct {
 
 func (x *DumpTraits) Reset() {
 	*x = DumpTraits{}
-	mi := &file_dbselect_v1_connection_proto_msgTypes[2]
+	mi := &file_dbselect_v1_connection_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1361,7 +1525,7 @@ func (x *DumpTraits) String() string {
 func (*DumpTraits) ProtoMessage() {}
 
 func (x *DumpTraits) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_connection_proto_msgTypes[2]
+	mi := &file_dbselect_v1_connection_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1578,7 +1742,7 @@ type DumpFormat struct {
 
 func (x *DumpFormat) Reset() {
 	*x = DumpFormat{}
-	mi := &file_dbselect_v1_connection_proto_msgTypes[3]
+	mi := &file_dbselect_v1_connection_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1590,7 +1754,7 @@ func (x *DumpFormat) String() string {
 func (*DumpFormat) ProtoMessage() {}
 
 func (x *DumpFormat) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_connection_proto_msgTypes[3]
+	mi := &file_dbselect_v1_connection_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1725,7 +1889,7 @@ type DumpSwitch struct {
 
 func (x *DumpSwitch) Reset() {
 	*x = DumpSwitch{}
-	mi := &file_dbselect_v1_connection_proto_msgTypes[4]
+	mi := &file_dbselect_v1_connection_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1737,7 +1901,7 @@ func (x *DumpSwitch) String() string {
 func (*DumpSwitch) ProtoMessage() {}
 
 func (x *DumpSwitch) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_connection_proto_msgTypes[4]
+	mi := &file_dbselect_v1_connection_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1932,7 +2096,7 @@ type Protocol struct {
 
 func (x *Protocol) Reset() {
 	*x = Protocol{}
-	mi := &file_dbselect_v1_connection_proto_msgTypes[5]
+	mi := &file_dbselect_v1_connection_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1944,7 +2108,7 @@ func (x *Protocol) String() string {
 func (*Protocol) ProtoMessage() {}
 
 func (x *Protocol) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_connection_proto_msgTypes[5]
+	mi := &file_dbselect_v1_connection_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2149,7 +2313,7 @@ type SavedConnection struct {
 
 func (x *SavedConnection) Reset() {
 	*x = SavedConnection{}
-	mi := &file_dbselect_v1_connection_proto_msgTypes[6]
+	mi := &file_dbselect_v1_connection_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2161,7 +2325,7 @@ func (x *SavedConnection) String() string {
 func (*SavedConnection) ProtoMessage() {}
 
 func (x *SavedConnection) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_connection_proto_msgTypes[6]
+	mi := &file_dbselect_v1_connection_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2671,7 +2835,7 @@ func (b0 SavedConnection_builder) Build() *SavedConnection {
 type case_SavedConnection_Source protoreflect.FieldNumber
 
 func (x case_SavedConnection_Source) String() string {
-	md := file_dbselect_v1_connection_proto_msgTypes[6].Descriptor()
+	md := file_dbselect_v1_connection_proto_msgTypes[7].Descriptor()
 	if x == 0 {
 		return "not set"
 	}
@@ -2710,7 +2874,7 @@ type McpLogin struct {
 
 func (x *McpLogin) Reset() {
 	*x = McpLogin{}
-	mi := &file_dbselect_v1_connection_proto_msgTypes[7]
+	mi := &file_dbselect_v1_connection_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2722,7 +2886,7 @@ func (x *McpLogin) String() string {
 func (*McpLogin) ProtoMessage() {}
 
 func (x *McpLogin) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_connection_proto_msgTypes[7]
+	mi := &file_dbselect_v1_connection_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2867,7 +3031,7 @@ type ConnectionFields struct {
 
 func (x *ConnectionFields) Reset() {
 	*x = ConnectionFields{}
-	mi := &file_dbselect_v1_connection_proto_msgTypes[8]
+	mi := &file_dbselect_v1_connection_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2879,7 +3043,7 @@ func (x *ConnectionFields) String() string {
 func (*ConnectionFields) ProtoMessage() {}
 
 func (x *ConnectionFields) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_connection_proto_msgTypes[8]
+	mi := &file_dbselect_v1_connection_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3034,7 +3198,7 @@ func (b0 ConnectionFields_builder) Build() *ConnectionFields {
 type case_ConnectionFields_Target protoreflect.FieldNumber
 
 func (x case_ConnectionFields_Target) String() string {
-	md := file_dbselect_v1_connection_proto_msgTypes[8].Descriptor()
+	md := file_dbselect_v1_connection_proto_msgTypes[9].Descriptor()
 	if x == 0 {
 		return "not set"
 	}
@@ -3082,7 +3246,7 @@ type ServerTarget struct {
 
 func (x *ServerTarget) Reset() {
 	*x = ServerTarget{}
-	mi := &file_dbselect_v1_connection_proto_msgTypes[9]
+	mi := &file_dbselect_v1_connection_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3094,7 +3258,7 @@ func (x *ServerTarget) String() string {
 func (*ServerTarget) ProtoMessage() {}
 
 func (x *ServerTarget) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_connection_proto_msgTypes[9]
+	mi := &file_dbselect_v1_connection_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3519,7 +3683,7 @@ type AwsTarget struct {
 
 func (x *AwsTarget) Reset() {
 	*x = AwsTarget{}
-	mi := &file_dbselect_v1_connection_proto_msgTypes[10]
+	mi := &file_dbselect_v1_connection_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3531,7 +3695,7 @@ func (x *AwsTarget) String() string {
 func (*AwsTarget) ProtoMessage() {}
 
 func (x *AwsTarget) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_connection_proto_msgTypes[10]
+	mi := &file_dbselect_v1_connection_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3668,7 +3832,7 @@ type ClientCertificate struct {
 
 func (x *ClientCertificate) Reset() {
 	*x = ClientCertificate{}
-	mi := &file_dbselect_v1_connection_proto_msgTypes[11]
+	mi := &file_dbselect_v1_connection_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3680,7 +3844,7 @@ func (x *ClientCertificate) String() string {
 func (*ClientCertificate) ProtoMessage() {}
 
 func (x *ClientCertificate) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_connection_proto_msgTypes[11]
+	mi := &file_dbselect_v1_connection_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3783,7 +3947,7 @@ type OracleTarget struct {
 
 func (x *OracleTarget) Reset() {
 	*x = OracleTarget{}
-	mi := &file_dbselect_v1_connection_proto_msgTypes[12]
+	mi := &file_dbselect_v1_connection_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3795,7 +3959,7 @@ func (x *OracleTarget) String() string {
 func (*OracleTarget) ProtoMessage() {}
 
 func (x *OracleTarget) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_connection_proto_msgTypes[12]
+	mi := &file_dbselect_v1_connection_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3933,7 +4097,7 @@ type TnsAlias struct {
 
 func (x *TnsAlias) Reset() {
 	*x = TnsAlias{}
-	mi := &file_dbselect_v1_connection_proto_msgTypes[13]
+	mi := &file_dbselect_v1_connection_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3945,7 +4109,7 @@ func (x *TnsAlias) String() string {
 func (*TnsAlias) ProtoMessage() {}
 
 func (x *TnsAlias) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_connection_proto_msgTypes[13]
+	mi := &file_dbselect_v1_connection_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4142,7 +4306,7 @@ type Kerberos struct {
 
 func (x *Kerberos) Reset() {
 	*x = Kerberos{}
-	mi := &file_dbselect_v1_connection_proto_msgTypes[14]
+	mi := &file_dbselect_v1_connection_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4154,7 +4318,7 @@ func (x *Kerberos) String() string {
 func (*Kerberos) ProtoMessage() {}
 
 func (x *Kerberos) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_connection_proto_msgTypes[14]
+	mi := &file_dbselect_v1_connection_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4424,7 +4588,7 @@ type SshTunnel struct {
 
 func (x *SshTunnel) Reset() {
 	*x = SshTunnel{}
-	mi := &file_dbselect_v1_connection_proto_msgTypes[15]
+	mi := &file_dbselect_v1_connection_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4436,7 +4600,7 @@ func (x *SshTunnel) String() string {
 func (*SshTunnel) ProtoMessage() {}
 
 func (x *SshTunnel) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_connection_proto_msgTypes[15]
+	mi := &file_dbselect_v1_connection_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4675,7 +4839,7 @@ func (b0 SshTunnel_builder) Build() *SshTunnel {
 type case_SshTunnel_SignIn protoreflect.FieldNumber
 
 func (x case_SshTunnel_SignIn) String() string {
-	md := file_dbselect_v1_connection_proto_msgTypes[15].Descriptor()
+	md := file_dbselect_v1_connection_proto_msgTypes[16].Descriptor()
 	if x == 0 {
 		return "not set"
 	}
@@ -4716,7 +4880,7 @@ type SshKeyFile struct {
 
 func (x *SshKeyFile) Reset() {
 	*x = SshKeyFile{}
-	mi := &file_dbselect_v1_connection_proto_msgTypes[16]
+	mi := &file_dbselect_v1_connection_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4728,7 +4892,7 @@ func (x *SshKeyFile) String() string {
 func (*SshKeyFile) ProtoMessage() {}
 
 func (x *SshKeyFile) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_connection_proto_msgTypes[16]
+	mi := &file_dbselect_v1_connection_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4876,7 +5040,7 @@ type SshPassword struct {
 
 func (x *SshPassword) Reset() {
 	*x = SshPassword{}
-	mi := &file_dbselect_v1_connection_proto_msgTypes[17]
+	mi := &file_dbselect_v1_connection_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4888,7 +5052,7 @@ func (x *SshPassword) String() string {
 func (*SshPassword) ProtoMessage() {}
 
 func (x *SshPassword) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_connection_proto_msgTypes[17]
+	mi := &file_dbselect_v1_connection_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5002,7 +5166,7 @@ type CloneSource struct {
 
 func (x *CloneSource) Reset() {
 	*x = CloneSource{}
-	mi := &file_dbselect_v1_connection_proto_msgTypes[18]
+	mi := &file_dbselect_v1_connection_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5014,7 +5178,7 @@ func (x *CloneSource) String() string {
 func (*CloneSource) ProtoMessage() {}
 
 func (x *CloneSource) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_connection_proto_msgTypes[18]
+	mi := &file_dbselect_v1_connection_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5129,7 +5293,7 @@ type Connection struct {
 
 func (x *Connection) Reset() {
 	*x = Connection{}
-	mi := &file_dbselect_v1_connection_proto_msgTypes[19]
+	mi := &file_dbselect_v1_connection_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5141,7 +5305,7 @@ func (x *Connection) String() string {
 func (*Connection) ProtoMessage() {}
 
 func (x *Connection) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_connection_proto_msgTypes[19]
+	mi := &file_dbselect_v1_connection_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5696,7 +5860,7 @@ type Database struct {
 
 func (x *Database) Reset() {
 	*x = Database{}
-	mi := &file_dbselect_v1_connection_proto_msgTypes[20]
+	mi := &file_dbselect_v1_connection_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5708,7 +5872,7 @@ func (x *Database) String() string {
 func (*Database) ProtoMessage() {}
 
 func (x *Database) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_connection_proto_msgTypes[20]
+	mi := &file_dbselect_v1_connection_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5894,7 +6058,7 @@ const file_dbselect_v1_connection_proto_rawDesc = "" +
 	"capability\x18\x01 \x01(\x0e2\x17.dbselect.v1.CapabilityR\n" +
 	"capability\x12.\n" +
 	"\asupport\x18\x02 \x01(\x0e2\x14.dbselect.v1.SupportR\asupport\x12\x12\n" +
-	"\x04note\x18\x03 \x01(\tR\x04note\"\xb0\x06\n" +
+	"\x04note\x18\x03 \x01(\tR\x04note\"\xf5\x06\n" +
 	"\fEngineTraits\x12+\n" +
 	"\x06engine\x18\x01 \x01(\x0e2\x13.dbselect.v1.EngineR\x06engine\x126\n" +
 	"\frequested_as\x18\x02 \x01(\x0e2\x13.dbselect.v1.EngineR\vrequestedAs\x12\x12\n" +
@@ -5916,7 +6080,12 @@ const file_dbselect_v1_connection_proto_rawDesc = "" +
 	"\asupport\x18\x11 \x03(\v2\x1e.dbselect.v1.CapabilitySupportR\asupport\x12@\n" +
 	"\x0ecreate_options\x18\x12 \x03(\v2\x19.dbselect.v1.CreateOptionR\rcreateOptions\x12+\n" +
 	"\x04dump\x18\x13 \x01(\v2\x17.dbselect.v1.DumpTraitsR\x04dump\x12'\n" +
-	"\x0fexplain_analyze\x18\x14 \x01(\bR\x0eexplainAnalyze\"\x9e\x02\n" +
+	"\x0fexplain_analyze\x18\x14 \x01(\bR\x0eexplainAnalyze\x12C\n" +
+	"\x0fclient_commands\x18\x1e \x03(\v2\x1a.dbselect.v1.ClientCommandR\x0eclientCommands\"c\n" +
+	"\rClientCommand\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x1c\n" +
+	"\targuments\x18\x02 \x01(\tR\targuments\x12 \n" +
+	"\vdescription\x18\x03 \x01(\tR\vdescription\"\x9e\x02\n" +
 	"\n" +
 	"DumpTraits\x121\n" +
 	"\aformats\x18\x01 \x03(\v2\x17.dbselect.v1.DumpFormatR\aformats\x123\n" +
@@ -6160,7 +6329,7 @@ const file_dbselect_v1_connection_proto_rawDesc = "" +
 	"\x0fcom.dbselect.v1B\x0fConnectionProtoZ9github.com/MicahParks/dbselect/gen/dbselect/v1;dbselectv1\xa2\x02\x03DXX\xaa\x02\vDbselect.V1\xca\x02\vDbselect\\V1\xe2\x02\x17Dbselect\\V1\\GPBMetadata\xea\x02\fDbselect::V1b\beditionsp\xe9\a"
 
 var file_dbselect_v1_connection_proto_enumTypes = make([]protoimpl.EnumInfo, 7)
-var file_dbselect_v1_connection_proto_msgTypes = make([]protoimpl.MessageInfo, 21)
+var file_dbselect_v1_connection_proto_msgTypes = make([]protoimpl.MessageInfo, 22)
 var file_dbselect_v1_connection_proto_goTypes = []any{
 	(Engine)(0),               // 0: dbselect.v1.Engine
 	(Capability)(0),           // 1: dbselect.v1.Capability
@@ -6171,64 +6340,66 @@ var file_dbselect_v1_connection_proto_goTypes = []any{
 	(KerberosCredentials)(0),  // 6: dbselect.v1.KerberosCredentials
 	(*CapabilitySupport)(nil), // 7: dbselect.v1.CapabilitySupport
 	(*EngineTraits)(nil),      // 8: dbselect.v1.EngineTraits
-	(*DumpTraits)(nil),        // 9: dbselect.v1.DumpTraits
-	(*DumpFormat)(nil),        // 10: dbselect.v1.DumpFormat
-	(*DumpSwitch)(nil),        // 11: dbselect.v1.DumpSwitch
-	(*Protocol)(nil),          // 12: dbselect.v1.Protocol
-	(*SavedConnection)(nil),   // 13: dbselect.v1.SavedConnection
-	(*McpLogin)(nil),          // 14: dbselect.v1.McpLogin
-	(*ConnectionFields)(nil),  // 15: dbselect.v1.ConnectionFields
-	(*ServerTarget)(nil),      // 16: dbselect.v1.ServerTarget
-	(*AwsTarget)(nil),         // 17: dbselect.v1.AwsTarget
-	(*ClientCertificate)(nil), // 18: dbselect.v1.ClientCertificate
-	(*OracleTarget)(nil),      // 19: dbselect.v1.OracleTarget
-	(*TnsAlias)(nil),          // 20: dbselect.v1.TnsAlias
-	(*Kerberos)(nil),          // 21: dbselect.v1.Kerberos
-	(*SshTunnel)(nil),         // 22: dbselect.v1.SshTunnel
-	(*SshKeyFile)(nil),        // 23: dbselect.v1.SshKeyFile
-	(*SshPassword)(nil),       // 24: dbselect.v1.SshPassword
-	(*CloneSource)(nil),       // 25: dbselect.v1.CloneSource
-	(*Connection)(nil),        // 26: dbselect.v1.Connection
-	(*Database)(nil),          // 27: dbselect.v1.Database
-	(*CreateOption)(nil),      // 28: dbselect.v1.CreateOption
+	(*ClientCommand)(nil),     // 9: dbselect.v1.ClientCommand
+	(*DumpTraits)(nil),        // 10: dbselect.v1.DumpTraits
+	(*DumpFormat)(nil),        // 11: dbselect.v1.DumpFormat
+	(*DumpSwitch)(nil),        // 12: dbselect.v1.DumpSwitch
+	(*Protocol)(nil),          // 13: dbselect.v1.Protocol
+	(*SavedConnection)(nil),   // 14: dbselect.v1.SavedConnection
+	(*McpLogin)(nil),          // 15: dbselect.v1.McpLogin
+	(*ConnectionFields)(nil),  // 16: dbselect.v1.ConnectionFields
+	(*ServerTarget)(nil),      // 17: dbselect.v1.ServerTarget
+	(*AwsTarget)(nil),         // 18: dbselect.v1.AwsTarget
+	(*ClientCertificate)(nil), // 19: dbselect.v1.ClientCertificate
+	(*OracleTarget)(nil),      // 20: dbselect.v1.OracleTarget
+	(*TnsAlias)(nil),          // 21: dbselect.v1.TnsAlias
+	(*Kerberos)(nil),          // 22: dbselect.v1.Kerberos
+	(*SshTunnel)(nil),         // 23: dbselect.v1.SshTunnel
+	(*SshKeyFile)(nil),        // 24: dbselect.v1.SshKeyFile
+	(*SshPassword)(nil),       // 25: dbselect.v1.SshPassword
+	(*CloneSource)(nil),       // 26: dbselect.v1.CloneSource
+	(*Connection)(nil),        // 27: dbselect.v1.Connection
+	(*Database)(nil),          // 28: dbselect.v1.Database
+	(*CreateOption)(nil),      // 29: dbselect.v1.CreateOption
 }
 var file_dbselect_v1_connection_proto_depIdxs = []int32{
 	1,  // 0: dbselect.v1.CapabilitySupport.capability:type_name -> dbselect.v1.Capability
 	2,  // 1: dbselect.v1.CapabilitySupport.support:type_name -> dbselect.v1.Support
 	0,  // 2: dbselect.v1.EngineTraits.engine:type_name -> dbselect.v1.Engine
 	0,  // 3: dbselect.v1.EngineTraits.requested_as:type_name -> dbselect.v1.Engine
-	12, // 4: dbselect.v1.EngineTraits.protocols:type_name -> dbselect.v1.Protocol
+	13, // 4: dbselect.v1.EngineTraits.protocols:type_name -> dbselect.v1.Protocol
 	7,  // 5: dbselect.v1.EngineTraits.support:type_name -> dbselect.v1.CapabilitySupport
-	28, // 6: dbselect.v1.EngineTraits.create_options:type_name -> dbselect.v1.CreateOption
-	9,  // 7: dbselect.v1.EngineTraits.dump:type_name -> dbselect.v1.DumpTraits
-	10, // 8: dbselect.v1.DumpTraits.formats:type_name -> dbselect.v1.DumpFormat
-	11, // 9: dbselect.v1.DumpTraits.switches:type_name -> dbselect.v1.DumpSwitch
-	15, // 10: dbselect.v1.SavedConnection.fields:type_name -> dbselect.v1.ConnectionFields
-	3,  // 11: dbselect.v1.SavedConnection.mcp_access:type_name -> dbselect.v1.McpAccess
-	4,  // 12: dbselect.v1.SavedConnection.password_store:type_name -> dbselect.v1.PasswordStore
-	22, // 13: dbselect.v1.SavedConnection.ssh:type_name -> dbselect.v1.SshTunnel
-	14, // 14: dbselect.v1.SavedConnection.mcp_login:type_name -> dbselect.v1.McpLogin
-	0,  // 15: dbselect.v1.SavedConnection.engine:type_name -> dbselect.v1.Engine
-	5,  // 16: dbselect.v1.SavedConnection.imported_from:type_name -> dbselect.v1.ExternalTool
-	4,  // 17: dbselect.v1.McpLogin.password_store:type_name -> dbselect.v1.PasswordStore
-	0,  // 18: dbselect.v1.ConnectionFields.engine:type_name -> dbselect.v1.Engine
-	16, // 19: dbselect.v1.ConnectionFields.server:type_name -> dbselect.v1.ServerTarget
-	19, // 20: dbselect.v1.ServerTarget.oracle:type_name -> dbselect.v1.OracleTarget
-	17, // 21: dbselect.v1.ServerTarget.aws:type_name -> dbselect.v1.AwsTarget
-	21, // 22: dbselect.v1.ServerTarget.kerberos:type_name -> dbselect.v1.Kerberos
-	18, // 23: dbselect.v1.ServerTarget.client_certificate:type_name -> dbselect.v1.ClientCertificate
-	6,  // 24: dbselect.v1.Kerberos.credentials:type_name -> dbselect.v1.KerberosCredentials
-	23, // 25: dbselect.v1.SshTunnel.key_file:type_name -> dbselect.v1.SshKeyFile
-	24, // 26: dbselect.v1.SshTunnel.password:type_name -> dbselect.v1.SshPassword
-	4,  // 27: dbselect.v1.SshKeyFile.passphrase_store:type_name -> dbselect.v1.PasswordStore
-	4,  // 28: dbselect.v1.SshPassword.password_store:type_name -> dbselect.v1.PasswordStore
-	0,  // 29: dbselect.v1.Connection.engine:type_name -> dbselect.v1.Engine
-	1,  // 30: dbselect.v1.Connection.capabilities:type_name -> dbselect.v1.Capability
-	31, // [31:31] is the sub-list for method output_type
-	31, // [31:31] is the sub-list for method input_type
-	31, // [31:31] is the sub-list for extension type_name
-	31, // [31:31] is the sub-list for extension extendee
-	0,  // [0:31] is the sub-list for field type_name
+	29, // 6: dbselect.v1.EngineTraits.create_options:type_name -> dbselect.v1.CreateOption
+	10, // 7: dbselect.v1.EngineTraits.dump:type_name -> dbselect.v1.DumpTraits
+	9,  // 8: dbselect.v1.EngineTraits.client_commands:type_name -> dbselect.v1.ClientCommand
+	11, // 9: dbselect.v1.DumpTraits.formats:type_name -> dbselect.v1.DumpFormat
+	12, // 10: dbselect.v1.DumpTraits.switches:type_name -> dbselect.v1.DumpSwitch
+	16, // 11: dbselect.v1.SavedConnection.fields:type_name -> dbselect.v1.ConnectionFields
+	3,  // 12: dbselect.v1.SavedConnection.mcp_access:type_name -> dbselect.v1.McpAccess
+	4,  // 13: dbselect.v1.SavedConnection.password_store:type_name -> dbselect.v1.PasswordStore
+	23, // 14: dbselect.v1.SavedConnection.ssh:type_name -> dbselect.v1.SshTunnel
+	15, // 15: dbselect.v1.SavedConnection.mcp_login:type_name -> dbselect.v1.McpLogin
+	0,  // 16: dbselect.v1.SavedConnection.engine:type_name -> dbselect.v1.Engine
+	5,  // 17: dbselect.v1.SavedConnection.imported_from:type_name -> dbselect.v1.ExternalTool
+	4,  // 18: dbselect.v1.McpLogin.password_store:type_name -> dbselect.v1.PasswordStore
+	0,  // 19: dbselect.v1.ConnectionFields.engine:type_name -> dbselect.v1.Engine
+	17, // 20: dbselect.v1.ConnectionFields.server:type_name -> dbselect.v1.ServerTarget
+	20, // 21: dbselect.v1.ServerTarget.oracle:type_name -> dbselect.v1.OracleTarget
+	18, // 22: dbselect.v1.ServerTarget.aws:type_name -> dbselect.v1.AwsTarget
+	22, // 23: dbselect.v1.ServerTarget.kerberos:type_name -> dbselect.v1.Kerberos
+	19, // 24: dbselect.v1.ServerTarget.client_certificate:type_name -> dbselect.v1.ClientCertificate
+	6,  // 25: dbselect.v1.Kerberos.credentials:type_name -> dbselect.v1.KerberosCredentials
+	24, // 26: dbselect.v1.SshTunnel.key_file:type_name -> dbselect.v1.SshKeyFile
+	25, // 27: dbselect.v1.SshTunnel.password:type_name -> dbselect.v1.SshPassword
+	4,  // 28: dbselect.v1.SshKeyFile.passphrase_store:type_name -> dbselect.v1.PasswordStore
+	4,  // 29: dbselect.v1.SshPassword.password_store:type_name -> dbselect.v1.PasswordStore
+	0,  // 30: dbselect.v1.Connection.engine:type_name -> dbselect.v1.Engine
+	1,  // 31: dbselect.v1.Connection.capabilities:type_name -> dbselect.v1.Capability
+	32, // [32:32] is the sub-list for method output_type
+	32, // [32:32] is the sub-list for method input_type
+	32, // [32:32] is the sub-list for extension type_name
+	32, // [32:32] is the sub-list for extension extendee
+	0,  // [0:32] is the sub-list for field type_name
 }
 
 func init() { file_dbselect_v1_connection_proto_init() }
@@ -6237,15 +6408,15 @@ func file_dbselect_v1_connection_proto_init() {
 		return
 	}
 	file_dbselect_v1_table_change_proto_init()
-	file_dbselect_v1_connection_proto_msgTypes[6].OneofWrappers = []any{
+	file_dbselect_v1_connection_proto_msgTypes[7].OneofWrappers = []any{
 		(*savedConnection_Fields)(nil),
 		(*savedConnection_Url)(nil),
 	}
-	file_dbselect_v1_connection_proto_msgTypes[8].OneofWrappers = []any{
+	file_dbselect_v1_connection_proto_msgTypes[9].OneofWrappers = []any{
 		(*connectionFields_Server)(nil),
 		(*connectionFields_File)(nil),
 	}
-	file_dbselect_v1_connection_proto_msgTypes[15].OneofWrappers = []any{
+	file_dbselect_v1_connection_proto_msgTypes[16].OneofWrappers = []any{
 		(*sshTunnel_KeyFile)(nil),
 		(*sshTunnel_Password)(nil),
 	}
@@ -6255,7 +6426,7 @@ func file_dbselect_v1_connection_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_dbselect_v1_connection_proto_rawDesc), len(file_dbselect_v1_connection_proto_rawDesc)),
 			NumEnums:      7,
-			NumMessages:   21,
+			NumMessages:   22,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

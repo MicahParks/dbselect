@@ -136,6 +136,25 @@ describe("formatSql", () => {
     }
   });
 
+  it("refuses a script with SQL*Plus's commands, whose lines it would join", () => {
+    const scripts: Record<string, string> = {
+      "set echo off\nprompt hi\nselect 1 from dual;": "set",
+      "select 1 from dual;\n-- then\nEXEC tidy(1)": "EXEC",
+      "begin\n  null;\nend;\n/\n@next.sql": "@next.sql",
+    };
+    for (const [sql, command] of Object.entries(scripts)) {
+      expect(() => formatSql(sql, "plsql")).toThrow(`${command} is a SQL*Plus command`);
+    }
+    for (const sql of [
+      "select id from t order by id\ndesc;",
+      "begin\n  tidy;\n  execute immediate 'drop table t';\nend;",
+      "set transaction read only;\nselect 1 from dual;",
+      "select 1 from t\nstart with id = 1\nconnect by prior id = up;",
+    ]) {
+      expect(() => formatSql(sql, "plsql")).not.toThrow();
+    }
+  });
+
   it("refuses text it cannot read, with the reason on one line", () => {
     const refusals: Record<string, RegExp> = {
       "select 'unterminated": /^Parse error: Unexpected "'untermina" at line 1 column 8$/,

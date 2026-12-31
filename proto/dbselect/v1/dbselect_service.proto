@@ -1125,6 +1125,8 @@ message StatementText {
   string sql = 3;
   // parameters are the names of its placeholders, where the run binds them.
   repeated string parameters = 4;
+  // repeat is how many times it runs, by its batch's GO: zero is once.
+  uint32 repeat = 8;
 }
 
 message ExportQueryRequest {
@@ -1209,7 +1211,20 @@ message ExecuteQueryResponse {
     StatementFailed failed = 5;
     QueryDone finished = 6;
     ResultDone result_done = 7;
+    CommandSaid said = 12;
   }
+}
+
+// CommandSaid is a command of the database's own client in a script, psql's or SQL*Plus's, that asks nothing of the
+// database: it stands between the statements and has no index.
+message CommandSaid {
+  // offset and length are its place in the request's sql, in code points.
+  uint32 offset = 1;
+  uint32 length = 2;
+  // text is the line it says, or why it was passed over.
+  string text = 3;
+  // passed is one that shapes only what its client prints, and did nothing here.
+  bool passed = 4;
 }
 
 message CancelQueryRequest {

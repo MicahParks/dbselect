@@ -101,6 +101,31 @@ SELECT * FROM items WHERE id = 7;
 
 A `/` right after a statement's semicolon does nothing, where SQL\*Plus would run the statement again. A quoted literal such as `q'[it's]'` may hold anything up to its closing bracket.
 
+### SQL\*Plus commands
+
+A script written for SQL\*Plus runs as it is, with its settings, its `&` variables, and `EXECUTE`. [Run a script as it is](/docs/sql-editor#run-a-script-as-it-is) says how a run treats them.
+
+| Command                                                                   | What dbSelect does                                                                       |
+| ------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `DESCRIBE name`                                                           | Lists a table's or view's columns, or the arguments of a procedure, function, or package |
+| `EXECUTE statement`                                                       | Runs `BEGIN statement; END;`                                                             |
+| `SHOW ERRORS`                                                             | Lists the compilation errors of your schema, or of one object, as `PROCEDURE name`       |
+| `SHOW USER`, `SHOW CON_NAME`, `SHOW PARAMETERS`                           | Answers from the database. Parameters need a login that can read `V$PARAMETER`           |
+| `DEFINE`, `UNDEFINE`, `ACCEPT`                                            | Sets a variable, forgets it, or leaves it to be asked for                                |
+| `PROMPT`                                                                  | Writes a line in **Messages**                                                            |
+| `EXIT`, `QUIT`                                                            | Ends the script. Its writes still wait for **Commit**                                    |
+| `SET`, `COLUMN`, `BREAK`, `COMPUTE`, `TTITLE`, `CLEAR`, `PAUSE`, `TIMING` | Nothing: passed over. `SET DEFINE OFF` does make `&` plain text                          |
+| `WHENEVER … EXIT`                                                         | Nothing: a run always stops at the first statement that fails                            |
+| `@file`, `@@file`, `START`, `SPOOL`, `GET`, `SAVE`, `HOST`, `!`           | Refused: they reach a file or a shell                                                    |
+| `CONNECT`                                                                 | Refused: a query tab stays on its connection                                             |
+| `VARIABLE`, `PRINT`, `WHENEVER SQLERROR CONTINUE`, `SET AUTOCOMMIT ON`    | Refused, with what to do instead                                                         |
+
+SQL\*Plus's short forms work too, such as `DESC`, `EXEC`, and `COL`. dbSelect doesn't show what `DBMS_OUTPUT` holds, so `SET SERVEROUTPUT ON` is passed over.
+
+`&name` and `&&name` are sent as a parameter where they stand for a whole value, or anywhere inside a string in quotes. Anywhere else, SQL\*Plus would paste text into the statement, such as a table's name. dbSelect never does: it refuses the run and says where.
+
+Inside a string, an `&` in the middle of a word is text, as in `'R&D'`, unless the script defines that variable.
+
 ### Transactions
 
 Autocommit is off in a query tab, as in SQL Developer: a write opens a transaction that waits for **Commit** or **Rollback**. A DDL statement commits whatever is open, before and after it runs, by Oracle's rule.

@@ -81,6 +81,26 @@ Values stay in memory until you close the tab or reload the page. dbSelect never
 
 [Capabilities](/docs/capabilities) lists the databases that take parameters.
 
+### Run a script as it is
+
+A script written for your database's own command-line client runs in a query tab with the client's commands left in it. Paste it, then choose **Run all**.
+
+| Database                                                          | The client | Such as                                   |
+| ----------------------------------------------------------------- | ---------- | ----------------------------------------- |
+| [PostgreSQL](/docs/postgresql#psql-commands), and CockroachDB too | `psql`     | `\d orders`, `\set`, rows under a `COPY`  |
+| [Oracle](/docs/oracle#sql-plus-commands)                          | SQL\*Plus  | `DESCRIBE`, `EXECUTE`, `DEFINE`, `PROMPT` |
+| [SQL Server](/docs/sql-server#sqlcmd-commands)                    | sqlcmd     | `GO 5`                                    |
+
+Each command does one of three things:
+
+- **It runs.** A command that describes something, such as `\dt`, answers with rows in its own tab. One that sets a variable gives its value to the statements under it.
+- **It's passed over**, if it only changes what the client prints. The **Messages** tab, after the results, lists each with its line and why.
+- **It's refused**, if it needs a file, a shell, or another connection. Then nothing in the run runs, and dbSelect names the command, its line, and what to do instead.
+
+A variable the script sets is sent as a parameter, like a value you type under the editor. If the script never sets it, dbSelect asks for it there.
+
+**Confirm writes** asks about what the database is sent, so `EXECUTE tidy` counts as a write and `GO 5` says it runs five times. An AI client's calls and saved charts take no commands.
+
 ### Confirm a statement that writes
 
 On a connection with [**Confirm writes**](/docs/connecting#confirm-writes) on, a run that holds a statement that may write stops before anything runs.
@@ -121,6 +141,8 @@ If the database says where the error is, the editor marks the spot, and a button
 ## Write with completion
 
 The editor completes keywords in upper case and the open database's names: its schemas, tables, views, and columns.
+
+On PostgreSQL and CockroachDB, a backslash at the start of a line lists `psql`'s commands, each with what it does.
 
 Press <Kbd>Ctrl</Kbd>+<Kbd>Space</Kbd> to ask for completion at any point. Tables in the connection's default schema complete without their schema's name.
 
@@ -192,7 +214,9 @@ To comment out the selected lines, press <Kbd>Ctrl</Kbd>+<Kbd>/</Kbd>. Press it 
 
 **Format**, or <Kbd>Shift</Kbd>+<Kbd>Alt</Kbd>+<Kbd>F</Kbd>, lays out the selection in the database's dialect, or the whole editor when nothing is selected.
 
-Keywords go to upper case, and the rest stays as you typed it. One undo puts the text back. Where dbSelect has no formatter for the database's language, **Format** is off or missing ([Capabilities](/docs/capabilities)).
+Keywords go to upper case, and the rest stays as you typed it. One undo puts the text back.
+
+A script that holds `psql` or SQL\*Plus commands isn't formatted: select its statements. Where dbSelect has no formatter for the database's language, **Format** is off or missing ([Capabilities](/docs/capabilities)).
 
 ## Read the results
 

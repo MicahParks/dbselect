@@ -12,6 +12,7 @@ import { ExportAll } from "~/grid/export-tool";
 import { ranStatement } from "~/tools/export";
 import { openExport } from "~/tools/open";
 import { useUnit } from "./context";
+import { Messages } from "./messages";
 import type { ErrorPlace } from "./error-place";
 import type { QueryRun, StatementRun } from "./runs";
 import { StatementView } from "./statement-view";
@@ -108,6 +109,8 @@ export function ResultsPane({
             onRetry={onRetry}
           />
         </div>
+      ) : run.statements.length === 0 && run.said.length > 0 ? (
+        <Messages run={run} />
       ) : run.statements.length === 0 ? (
         <div className="results-state">
           {run.status === "running" ? (
@@ -130,6 +133,8 @@ export function ResultsPane({
     </section>
   );
 }
+
+const MESSAGES = "messages";
 
 function tabText(view: ResultView, unit: string): string {
   const { statement } = view;
@@ -171,9 +176,13 @@ function Statements({
   const unit = useUnit();
   const views = resultViews(run.statements);
   const [picked, setPicked] = useState<{ run: string; key: string }>();
-  const chosen = picked?.run === run.queryId ? views.find((v) => v.key === picked.key) : undefined;
-  const shown = (chosen ?? views.find((v) => v.status === "failed") ?? views[0]!).key;
-  const several = views.length > 1;
+  const says = run.said.length > 0;
+  const chosen = picked?.run === run.queryId ? picked.key : undefined;
+  const shown =
+    chosen !== undefined && (views.some((v) => v.key === chosen) || (says && chosen === MESSAGES))
+      ? chosen
+      : (views.find((v) => v.status === "failed") ?? views[0]!).key;
+  const several = views.length > 1 || says;
   const strip = useRef<HTMLDivElement>(null);
   useEffect(() => {
     strip.current
@@ -197,18 +206,26 @@ function Statements({
           className="results-tabs"
           active={shown}
           onChange={(key) => setPicked({ run: run.queryId, key })}
-          tabs={views.map((v) => ({
-            name: v.key,
-            label: `${v.number} ${tabText(v, unit)}`,
-            icon:
-              v.status === "failed"
-                ? faTriangleExclamation
-                : v.status === "running" && live
-                  ? faSpinnerThird
-                  : undefined,
-          }))}
+          tabs={[
+            ...views.map((v) => ({
+              name: v.key,
+              label: `${v.number} ${tabText(v, unit)}`,
+              icon:
+                v.status === "failed"
+                  ? faTriangleExclamation
+                  : v.status === "running" && live
+                    ? faSpinnerThird
+                    : undefined,
+            })),
+            ...(says ? [{ name: MESSAGES, label: "Messages" }] : []),
+          ]}
         />
       </div>
+      {says && (
+        <TabPanel base={base} name={MESSAGES} active={shown === MESSAGES} className="results-panel">
+          <Messages run={run} />
+        </TabPanel>
+      )}
       {views.map((v) => (
         <TabPanel
           key={v.key}

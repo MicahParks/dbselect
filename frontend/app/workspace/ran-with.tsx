@@ -2,7 +2,7 @@ import "@awesome.me/webawesome-pro/dist/components/tooltip/tooltip.js";
 import { Fragment, useId } from "react";
 
 import { countOf } from "~/lib/text";
-import { parameterOf, valueText, type Parameters } from "./parameters";
+import { parameterOf, placeholder, valueText, type Parameters } from "./parameters";
 
 const SHOWN = 24;
 const EACH = 3;
@@ -29,10 +29,11 @@ export function RanWith({ names, values }: { names: string[]; values: Parameters
                 className="chip chip-quiet chip-name mono ran-with-each"
                 tabIndex={0}
               >
-                :{name} {letters.length > SHOWN ? `${letters.slice(0, SHOWN).join("")}…` : value}
+                {placeholder(name)}{" "}
+                {letters.length > SHOWN ? `${letters.slice(0, SHOWN).join("")}…` : value}
               </span>
               <wa-tooltip for={`${uid}${i}`}>
-                :{name} was {value}
+                {placeholder(name)} was {value}
               </wa-tooltip>
             </Fragment>
           );
@@ -48,7 +49,7 @@ export function RanWith({ names, values }: { names: string[]; values: Parameters
         <span className="ran-with-list mono">
           {said.map(({ name, value }) => (
             <span key={name}>
-              :{name} {value}
+              {placeholder(name)} {value}
             </span>
           ))}
         </span>
@@ -64,7 +65,8 @@ export function WithValues({ names, values }: { names: string[]; values: Paramet
       with{" "}
       {names.map((name, i) => (
         <Fragment key={name}>
-          {i > 0 && ", "}:{name} = {valueText(parameterOf(values, name))}
+          {i > 0 && ", "}
+          {placeholder(name)} = {valueText(parameterOf(values, name))}
         </Fragment>
       ))}
     </span>

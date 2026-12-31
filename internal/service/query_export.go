@@ -70,7 +70,7 @@ func (s *Service) ExportQuery(ctx context.Context, req *dbselectv1.ExportQueryRe
 	}
 
 	start := time.Now()
-	p := engine.ExecParams{QueryID: req.GetQueryId(), SQL: req.GetSql(), MaxRows: math.MaxInt, Single: true, CountAll: true}
+	p := engine.ExecParams{QueryID: req.GetQueryId(), SQL: req.GetSql(), MaxRows: math.MaxInt, Single: true, CountAll: true, Commands: true}
 	p.ConfirmWrites = conn.ConfirmWrites && !req.GetWritesConfirmed()
 	p.ConfirmNoWhere = s.asksNoWhere(conn, req.GetWritesConfirmed())
 	if err := withParameters(&p, conn.DB, req.GetParameters(), req.GetAsWritten()); err != nil {

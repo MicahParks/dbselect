@@ -203,6 +203,17 @@ message EngineTraits {
   // explain_analyze reports an engine whose EXPLAIN also runs the statement and reports what it did:
   // EXPLAIN_MODE_ANALYZE, on an engine with CAPABILITY_EXPLAIN.
   bool explain_analyze = 20;
+  // client_commands are the commands of the engine's own client that a query tab's script may hold, as its editor
+  // completes them.
+  repeated ClientCommand client_commands = 30;
+}
+
+message ClientCommand {
+  // name is the command as it is typed: \dt.
+  string name = 1;
+  // arguments are what it takes after it.
+  string arguments = 2;
+  string description = 3;
 }
 
 message DumpTraits {

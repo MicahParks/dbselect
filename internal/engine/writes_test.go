@@ -27,6 +27,8 @@ func TestMayWrite(t *testing.T) {
 		"an explain":                    {sql: "EXPLAIN DELETE FROM t", syntax: sqlsplit.PostgreSQL},
 		"an explain analyze of a read":  {sql: "EXPLAIN (ANALYZE, BUFFERS) SELECT * FROM t", syntax: sqlsplit.PostgreSQL},
 		"an explain analyze of a write": {sql: "EXPLAIN ANALYZE DELETE FROM t", syntax: sqlsplit.PostgreSQL, want: true},
+		"a PL/SQL block that calls":     {sql: "BEGIN tidy(1); END;", syntax: sqlsplit.Oracle, want: true},
+		"a PL/SQL block that declares":  {sql: "DECLARE n NUMBER; BEGIN tidy(n); END;", syntax: sqlsplit.Oracle, want: true},
 		"a batch that writes later":     {sql: "DECLARE @n int = 1\nUPDATE t SET a = @n", syntax: sqlsplit.TSQL, want: true},
 		"a procedure":                   {sql: "CALL refresh()", syntax: sqlsplit.MySQL, want: true},
 		"a show":                        {sql: "SHOW TABLES", syntax: sqlsplit.MySQL},

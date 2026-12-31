@@ -101,6 +101,16 @@ type Kit struct {
 	// CanStop reports whether query, a statement that only reads, may end so on conn, on a driver that Drains: nil
 	// where every one may. held is a connection that may hold a transaction.
 	CanStop func(ctx context.Context, conn *sql.Conn, query string, held bool) (bool, error)
+	// Answer is the queries that answer a command of the engine's own client, as SQL*Plus's DESCRIBE.
+	Answer func(ctx context.Context, conn *sql.Conn, cmd *sqlsplit.Command) ([]Answer, error)
+}
+
+// Answer is a query of ours, or one of several, that answers a client's command.
+type Answer struct {
+	Query string
+	Args  []any
+	// Optional is one left out where it returns no rows.
+	Optional bool
 }
 
 // Savepoints set, release, and roll back to a savepoint, each with %s for its name. An empty Release is a

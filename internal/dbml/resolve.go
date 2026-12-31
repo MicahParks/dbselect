@@ -14,6 +14,9 @@ func (p *parser) resolve() {
 	p.openSchema()
 	for _, b := range p.tables {
 		p.inject(b)
+		if p.err != nil {
+			return
+		}
 	}
 	tables := p.byName()
 	p.types()
@@ -139,7 +142,9 @@ func (p *parser) inject(b *body) {
 				p.fail(inner.partial, "a partial holds no other partial")
 				return
 			}
-			p.spend(part.partial, inner.column)
+			if p.spend(part.partial, inner.column); p.err != nil {
+				return
+			}
 			best[inner.column.Name] = i
 		}
 		if partial.Note != "" {

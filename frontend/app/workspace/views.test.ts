@@ -27,6 +27,7 @@ function statement(
     offset: 0,
     length: 0,
     status,
+    scripted: false,
     results,
     rowsAffected: 0n,
     durationMs: 0n,

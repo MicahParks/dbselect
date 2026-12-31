@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file dbselect/v1/connection.proto.
  */
 export const file_dbselect_v1_connection: GenFile = /*@__PURE__*/
-  fileDesc("ChxkYnNlbGVjdC92MS9jb25uZWN0aW9uLnByb3RvEgtkYnNlbGVjdC52MSJ1ChFDYXBhYmlsaXR5U3VwcG9ydBIrCgpjYXBhYmlsaXR5GAEgASgOMhcuZGJzZWxlY3QudjEuQ2FwYWJpbGl0eRIlCgdzdXBwb3J0GAIgASgOMhQuZGJzZWxlY3QudjEuU3VwcG9ydBIMCgRub3RlGAMgASgJIsAECgxFbmdpbmVUcmFpdHMSIwoGZW5naW5lGAEgASgOMhMuZGJzZWxlY3QudjEuRW5naW5lEikKDHJlcXVlc3RlZF9hcxgCIAEoDjITLmRic2VsZWN0LnYxLkVuZ2luZRIMCgRmaWxlGAMgASgIEigKCXByb3RvY29scxgEIAMoCzIVLmRic2VsZWN0LnYxLlByb3RvY29sEhQKDGRlZmF1bHRfcG9ydBgFIAEoDRIQCgh0bHNfcG9ydBgGIAEoDRIQCghrZXJiZXJvcxgHIAEoCBIZChFrZXJiZXJvc191c2VybmFtZRgIIAEoCBIiChprZXJiZXJvc19zZXJ2aWNlX3ByaW5jaXBhbBgJIAEoCRILCgNqd3QYCiABKAgSDwoHYXBpX2tleRgLIAEoCBIRCgl0bHNfbW9kZXMYDCADKAkSGgoSY2xpZW50X2NlcnRpZmljYXRlGA0gASgIEg4KBnBvb2xlchgOIAEoCBIWCg5lZGl0b3JfZGlhbGVjdBgPIAEoCRIWCg5mb3JtYXRfZGlhbGVjdBgQIAEoCRIvCgdzdXBwb3J0GBEgAygLMh4uZGJzZWxlY3QudjEuQ2FwYWJpbGl0eVN1cHBvcnQSMQoOY3JlYXRlX29wdGlvbnMYEiADKAsyGS5kYnNlbGVjdC52MS5DcmVhdGVPcHRpb24SJQoEZHVtcBgTIAEoCzIXLmRic2VsZWN0LnYxLkR1bXBUcmFpdHMSFwoPZXhwbGFpbl9hbmFseXplGBQgASgIIswBCgpEdW1wVHJhaXRzEigKB2Zvcm1hdHMYASADKAsyFy5kYnNlbGVjdC52MS5EdW1wRm9ybWF0EikKCHN3aXRjaGVzGAIgAygLMhcuZGJzZWxlY3QudjEuRHVtcFN3aXRjaBIPCgdzY2hlbWFzGAMgASgIEg4KBnRhYmxlcxgEIAEoCBITCgtzZXJ2ZXJfZmlsZRgFIAEoCBIcChRyZXN0b3JlX25ld19kYXRhYmFzZRgGIAEoCBIVCg13aG9sZV9jb250ZW50GAcgASgIIjoKCkR1bXBGb3JtYXQSCgoCaWQYASABKAkSDQoFbGFiZWwYAiABKAkSEQoJZXh0ZW5zaW9uGAMgASgJIlkKCkR1bXBTd2l0Y2gSCgoCaWQYASABKAkSDQoFbGFiZWwYAiABKAkSEwoLZGVzY3JpcHRpb24YAyABKAkSDwoHcmVzdG9yZRgEIAEoCBIKCgJvbhgFIAEoCCJhCghQcm90b2NvbBIMCgRuYW1lGAEgASgJEg0KBWxhYmVsGAIgASgJEhQKDGRlZmF1bHRfcG9ydBgDIAEoDRIQCgh0bHNfcG9ydBgEIAEoDRIQCghrZXJiZXJvcxgFIAEoCCLhAwoPU2F2ZWRDb25uZWN0aW9uEgwKBG5hbWUYASABKAkSLwoGZmllbGRzGAIgASgLMh0uZGJzZWxlY3QudjEuQ29ubmVjdGlvbkZpZWxkc0gAEg0KA3VybBgDIAEoCUgAEioKCm1jcF9hY2Nlc3MYBCABKA4yFi5kYnNlbGVjdC52MS5NY3BBY2Nlc3MSMgoOcGFzc3dvcmRfc3RvcmUYBSABKA4yGi5kYnNlbGVjdC52MS5QYXNzd29yZFN0b3JlEhgKEHBhc3N3b3JkX2NvbW1hbmQYBiADKAkSIwoDc3NoGAcgASgLMhYuZGJzZWxlY3QudjEuU3NoVHVubmVsEg4KBnBvb2xlchgIIAEoCBIRCglyZWFkX29ubHkYCSABKAgSKAoJbWNwX2xvZ2luGAogASgLMhUuZGJzZWxlY3QudjEuTWNwTG9naW4SIwoGZW5naW5lGAsgASgOMhMuZGJzZWxlY3QudjEuRW5naW5lEg0KBWNvbG9yGAwgASgJEhYKDmNvbmZpcm1fd3JpdGVzGA0gASgIEjAKDWltcG9ydGVkX2Zyb20YDiABKA4yGS5kYnNlbGVjdC52MS5FeHRlcm5hbFRvb2wSDAoEa2luZBgPIAEoCUIICgZzb3VyY2UifAoITWNwTG9naW4SEAoIdXNlcm5hbWUYASABKAkSEAoIcGFzc3dvcmQYAiABKAkSMgoOcGFzc3dvcmRfc3RvcmUYAyABKA4yGi5kYnNlbGVjdC52MS5QYXNzd29yZFN0b3JlEhgKEHBhc3N3b3JkX2NvbW1hbmQYBCADKAkifgoQQ29ubmVjdGlvbkZpZWxkcxIjCgZlbmdpbmUYASABKA4yEy5kYnNlbGVjdC52MS5FbmdpbmUSKwoGc2VydmVyGAIgASgLMhkuZGJzZWxlY3QudjEuU2VydmVyVGFyZ2V0SAASDgoEZmlsZRgDIAEoCUgAQggKBnRhcmdldCLXAgoMU2VydmVyVGFyZ2V0EhAKCHByb3RvY29sGAEgASgJEikKBm9yYWNsZRgCIAEoCzIZLmRic2VsZWN0LnYxLk9yYWNsZVRhcmdldBIjCgNhd3MYAyABKAsyFi5kYnNlbGVjdC52MS5Bd3NUYXJnZXQSDAoEaG9zdBgEIAEoCRIMCgRwb3J0GAUgASgNEhAKCGRhdGFiYXNlGAYgASgJEicKCGtlcmJlcm9zGAcgASgLMhUuZGJzZWxlY3QudjEuS2VyYmVyb3MSCwoDand0GAggASgIEg8KB2FwaV9rZXkYCSABKAgSEAoIdXNlcm5hbWUYCiABKAkSEAoIcGFzc3dvcmQYCyABKAkSEAoIdGxzX21vZGUYDCABKAkSOgoSY2xpZW50X2NlcnRpZmljYXRlGA0gASgLMh4uZGJzZWxlY3QudjEuQ2xpZW50Q2VydGlmaWNhdGUiQwoJQXdzVGFyZ2V0Eg4KBnJlZ2lvbhgBIAEoCRIVCg1zZXNzaW9uX3Rva2VuGAIgASgJEg8KB3Byb2ZpbGUYAyABKAkiNQoRQ2xpZW50Q2VydGlmaWNhdGUSEwoLY2VydGlmaWNhdGUYASABKAkSCwoDa2V5GAIgASgJIkQKDE9yYWNsZVRhcmdldBIRCgl0bnNfYWRtaW4YASABKAkSEQoJdG5zX2FsaWFzGAIgASgJEg4KBndhbGxldBgDIAEoCSJSCghUbnNBbGlhcxIMCgRuYW1lGAEgASgJEgwKBGhvc3QYAiABKAkSDAoEcG9ydBgDIAEoDRIPCgdzZXJ2aWNlGAQgASgJEgsKA3RscxgFIAEoCCKrAQoIS2VyYmVyb3MSNQoLY3JlZGVudGlhbHMYASABKA4yIC5kYnNlbGVjdC52MS5LZXJiZXJvc0NyZWRlbnRpYWxzEhEKCXByaW5jaXBhbBgCIAEoCRINCgVyZWFsbRgDIAEoCRIOCgZrZXl0YWIYBCABKAkSCwoDa2RjGAUgASgJEg4KBmNvbmZpZxgGIAEoCRIZChFzZXJ2aWNlX3ByaW5jaXBhbBgHIAEoCSKpAQoJU3NoVHVubmVsEgwKBGhvc3QYASABKAkSDAoEcG9ydBgCIAEoDRIMCgR1c2VyGAMgASgJEgwKBGp1bXAYBCADKAkSKwoIa2V5X2ZpbGUYBSABKAsyFy5kYnNlbGVjdC52MS5Tc2hLZXlGaWxlSAASLAoIcGFzc3dvcmQYBiABKAsyGC5kYnNlbGVjdC52MS5Tc2hQYXNzd29yZEgAQgkKB3NpZ25faW4igAEKClNzaEtleUZpbGUSDAoEcGF0aBgBIAEoCRISCgpwYXNzcGhyYXNlGAIgASgJEjQKEHBhc3NwaHJhc2Vfc3RvcmUYAyABKA4yGi5kYnNlbGVjdC52MS5QYXNzd29yZFN0b3JlEhoKEnBhc3NwaHJhc2VfY29tbWFuZBgEIAMoCSJtCgtTc2hQYXNzd29yZBIQCghwYXNzd29yZBgBIAEoCRIyCg5wYXNzd29yZF9zdG9yZRgCIAEoDjIaLmRic2VsZWN0LnYxLlBhc3N3b3JkU3RvcmUSGAoQcGFzc3dvcmRfY29tbWFuZBgDIAMoCSI2CgtDbG9uZVNvdXJjZRIVCg1jb25uZWN0aW9uX2lkGAEgASgJEhAKCGRhdGFiYXNlGAIgASgJIvsCCgpDb25uZWN0aW9uEgoKAmlkGAEgASgJEhIKCnNhdmVkX25hbWUYAiABKAkSIwoGZW5naW5lGAMgASgOMhMuZGJzZWxlY3QudjEuRW5naW5lEgwKBGhvc3QYBCABKAkSDAoEcG9ydBgFIAEoDRIMCgRmaWxlGAYgASgJEhAKCGRhdGFiYXNlGAcgASgJEhAKCHVzZXJuYW1lGAggASgJEhAKCHNzaF9ob3N0GAkgASgJEhEKCXJlYWRfb25seRgKIAEoCBIWCg5zZXJ2ZXJfdmVyc2lvbhgLIAEoCRIWCg5kZWZhdWx0X3NjaGVtYRgMIAEoCRISCgpwcml2aWxlZ2VkGA0gASgIEhsKE29uZV9jaGFuZ2VfYV9jb21taXQYDiABKAgSLQoMY2FwYWJpbGl0aWVzGA8gAygOMhcuZGJzZWxlY3QudjEuQ2FwYWJpbGl0eRINCgVjb2xvchgQIAEoCRIWCg5jb25maXJtX3dyaXRlcxgRIAEoCCJnCghEYXRhYmFzZRIMCgRuYW1lGAEgASgJEg0KBW93bmVyGAIgASgJEg8KB2N1cnJlbnQYAyABKAgSGQoRYWxsb3dfY29ubmVjdGlvbnMYBCABKAgSEgoKc2l6ZV9ieXRlcxgFIAEoBCruAgoGRW5naW5lEhYKEkVOR0lORV9VTlNQRUNJRklFRBAAEhUKEUVOR0lORV9QT1NUR1JFU1FMEAESEAoMRU5HSU5FX01ZU1FMEAISEgoORU5HSU5FX01BUklBREIQAxIRCg1FTkdJTkVfU1FMSVRFEAQSFAoQRU5HSU5FX1NRTFNFUlZFUhAFEhEKDUVOR0lORV9PUkFDTEUQBhIVChFFTkdJTkVfQ0xJQ0tIT1VTRRAHEhAKDEVOR0lORV9UUklOTxAIEhMKD0VOR0lORV9GSVJFQklSRBAJEhYKEkVOR0lORV9DT0NLUk9BQ0hEQhAKEhAKDEVOR0lORV9SRURJUxALEhEKDUVOR0lORV9WQUxLRVkQDBISCg5FTkdJTkVfTU9OR09EQhANEhgKFEVOR0lORV9FTEFTVElDU0VBUkNIEA4SFQoRRU5HSU5FX09QRU5TRUFSQ0gQDxITCg9FTkdJTkVfRFlOQU1PREIQECrXCQoKQ2FwYWJpbGl0eRIaChZDQVBBQklMSVRZX1VOU1BFQ0lGSUVEEAASFgoSQ0FQQUJJTElUWV9FWFBMQUlOEAESFwoTQ0FQQUJJTElUWV9BQ1RJVklUWRACEh0KGUNBUEFCSUxJVFlfQ0FTQ0FERV9ERUxFVEUQAxIeChpDQVBBQklMSVRZX09USEVSX0RBVEFCQVNFUxAEEhsKF0NBUEFCSUxJVFlfQUxURVJfQ09MVU1OEAUSGQoVQ0FQQUJJTElUWV9BTFRFUl9LRVlTEAYSIAocQ0FQQUJJTElUWV9UUkFOU0FDVElPTkFMX0RETBAHEhMKD0NBUEFCSUxJVFlfRURJVBAIEhUKEUNBUEFCSUxJVFlfSU1QT1JUEAkSGwoXQ0FQQUJJTElUWV9DUkVBVEVfVEFCTEUQChIaChZDQVBBQklMSVRZX0FMVEVSX1RBQkxFEAsSGQoVQ0FQQUJJTElUWV9EUk9QX1RBQkxFEAwSGwoXQ0FQQUJJTElUWV9UUkFOU0FDVElPTlMQDRIbChdDQVBBQklMSVRZX0FJX1JFQURfT05MWRAOEiAKHENBUEFCSUxJVFlfUkVBRF9PTkxZX1NFU1NJT04QDxIbChdDQVBBQklMSVRZX0NBTkNFTF9RVUVSWRAQEiAKHENBUEFCSUxJVFlfVEVSTUlOQVRFX1NFU1NJT04QERIhCh1DQVBBQklMSVRZX0FMVEVSX0ZPUkVJR05fS0VZUxASEhsKF0NBUEFCSUxJVFlfQUxURVJfQ0hFQ0tTEBMSGwoXQ0FQQUJJTElUWV9DUkVBVEVfSU5ERVgQFBIbChdDQVBBQklMSVRZX1JFTkFNRV9UQUJMRRAVEh4KGkNBUEFCSUxJVFlfUkVBRF9PTkxZX0xPR0lOEBYSHQoZQ0FQQUJJTElUWV9BTFRFUl9DT01NRU5UUxAXEhoKFkNBUEFCSUxJVFlfQUxURVJfVklFV1MQGBIdChlDQVBBQklMSVRZX0FMVEVSX1RSSUdHRVJTEBkSHwobQ0FQQUJJTElUWV9ESVNBQkxFX1RSSUdHRVJTEBoSHgoaQ0FQQUJJTElUWV9BTFRFUl9TRVFVRU5DRVMQGxIZChVDQVBBQklMSVRZX0VSX0RJQUdSQU0QHBIdChlDQVBBQklMSVRZX1NDSEVNQV9DT01QQVJFEB0SGwoXQ0FQQUJJTElUWV9EVU1QX1JFU1RPUkUQHhIZChVDQVBBQklMSVRZX0xPQ0tfV0FJVFMQHxIbChdDQVBBQklMSVRZX0RBVEFfQ09NUEFSRRAgEh4KGkNBUEFCSUxJVFlfU0NIRU1BX0RPQ1VNRU5UECESGgoWQ0FQQUJJTElUWV9TRVJWRVJfSk9CUxAoEh0KGUNBUEFCSUxJVFlfUlVOX1NFUlZFUl9KT0IQKRIWChJDQVBBQklMSVRZX0NPTlZFUlQQKhIXChNDQVBBQklMSVRZX1JPVVRJTkVTECQSGwoXQ0FQQUJJTElUWV9SVU5fUk9VVElORVMQJRIdChlDQVBBQklMSVRZX0FMVEVSX1JPVVRJTkVTECYSHwobQ0FQQUJJTElUWV9RVUVSWV9QQVJBTUVURVJTECMSGwoXQ0FQQUJJTElUWV9JTkRFWF9SRVBPUlQQIip3CgdTdXBwb3J0EhcKE1NVUFBPUlRfVU5TUEVDSUZJRUQQABIQCgxTVVBQT1JUX0ZVTEwQARITCg9TVVBQT1JUX1BBUlRJQUwQAhIQCgxTVVBQT1JUX05PTkUQAxIaChZTVVBQT1JUX05PVF9BUFBMSUNBQkxFEAQqewoJTWNwQWNjZXNzEhoKFk1DUF9BQ0NFU1NfVU5TUEVDSUZJRUQQABIYChRNQ1BfQUNDRVNTX1JFQURfT05MWRABEh0KGU1DUF9BQ0NFU1NfQVBQUk9WRV9XUklURVMQAhIZChVNQ1BfQUNDRVNTX1JFQURfV1JJVEUQAypnCg1QYXNzd29yZFN0b3JlEh4KGlBBU1NXT1JEX1NUT1JFX1VOU1BFQ0lGSUVEEAASGgoWUEFTU1dPUkRfU1RPUkVfS0VZUklORxABEhoKFlBBU1NXT1JEX1NUT1JFX0NPTU1BTkQQAiqmAQoMRXh0ZXJuYWxUb29sEh0KGUVYVEVSTkFMX1RPT0xfVU5TUEVDSUZJRUQQABIjCh9FWFRFUk5BTF9UT09MX0FaVVJFX0RBVEFfU1RVRElPEAESGgoWRVhURVJOQUxfVE9PTF9EQVRBR1JJUBACEhkKFUVYVEVSTkFMX1RPT0xfREJFQVZFUhADEhsKF0VYVEVSTkFMX1RPT0xfVEFCTEVQTFVTEAQqpgEKE0tlcmJlcm9zQ3JlZGVudGlhbHMSJAogS0VSQkVST1NfQ1JFREVOVElBTFNfVU5TUEVDSUZJRUQQABIlCiFLRVJCRVJPU19DUkVERU5USUFMU19USUNLRVRfQ0FDSEUQARIhCh1LRVJCRVJPU19DUkVERU5USUFMU19QQVNTV09SRBACEh8KG0tFUkJFUk9TX0NSRURFTlRJQUxTX0tFWVRBQhADYghlZGl0aW9uc3DpBw", [file_dbselect_v1_table_change]);
+  fileDesc("ChxkYnNlbGVjdC92MS9jb25uZWN0aW9uLnByb3RvEgtkYnNlbGVjdC52MSJ1ChFDYXBhYmlsaXR5U3VwcG9ydBIrCgpjYXBhYmlsaXR5GAEgASgOMhcuZGJzZWxlY3QudjEuQ2FwYWJpbGl0eRIlCgdzdXBwb3J0GAIgASgOMhQuZGJzZWxlY3QudjEuU3VwcG9ydBIMCgRub3RlGAMgASgJIvUECgxFbmdpbmVUcmFpdHMSIwoGZW5naW5lGAEgASgOMhMuZGJzZWxlY3QudjEuRW5naW5lEikKDHJlcXVlc3RlZF9hcxgCIAEoDjITLmRic2VsZWN0LnYxLkVuZ2luZRIMCgRmaWxlGAMgASgIEigKCXByb3RvY29scxgEIAMoCzIVLmRic2VsZWN0LnYxLlByb3RvY29sEhQKDGRlZmF1bHRfcG9ydBgFIAEoDRIQCgh0bHNfcG9ydBgGIAEoDRIQCghrZXJiZXJvcxgHIAEoCBIZChFrZXJiZXJvc191c2VybmFtZRgIIAEoCBIiChprZXJiZXJvc19zZXJ2aWNlX3ByaW5jaXBhbBgJIAEoCRILCgNqd3QYCiABKAgSDwoHYXBpX2tleRgLIAEoCBIRCgl0bHNfbW9kZXMYDCADKAkSGgoSY2xpZW50X2NlcnRpZmljYXRlGA0gASgIEg4KBnBvb2xlchgOIAEoCBIWCg5lZGl0b3JfZGlhbGVjdBgPIAEoCRIWCg5mb3JtYXRfZGlhbGVjdBgQIAEoCRIvCgdzdXBwb3J0GBEgAygLMh4uZGJzZWxlY3QudjEuQ2FwYWJpbGl0eVN1cHBvcnQSMQoOY3JlYXRlX29wdGlvbnMYEiADKAsyGS5kYnNlbGVjdC52MS5DcmVhdGVPcHRpb24SJQoEZHVtcBgTIAEoCzIXLmRic2VsZWN0LnYxLkR1bXBUcmFpdHMSFwoPZXhwbGFpbl9hbmFseXplGBQgASgIEjMKD2NsaWVudF9jb21tYW5kcxgeIAMoCzIaLmRic2VsZWN0LnYxLkNsaWVudENvbW1hbmQiRQoNQ2xpZW50Q29tbWFuZBIMCgRuYW1lGAEgASgJEhEKCWFyZ3VtZW50cxgCIAEoCRITCgtkZXNjcmlwdGlvbhgDIAEoCSLMAQoKRHVtcFRyYWl0cxIoCgdmb3JtYXRzGAEgAygLMhcuZGJzZWxlY3QudjEuRHVtcEZvcm1hdBIpCghzd2l0Y2hlcxgCIAMoCzIXLmRic2VsZWN0LnYxLkR1bXBTd2l0Y2gSDwoHc2NoZW1hcxgDIAEoCBIOCgZ0YWJsZXMYBCABKAgSEwoLc2VydmVyX2ZpbGUYBSABKAgSHAoUcmVzdG9yZV9uZXdfZGF0YWJhc2UYBiABKAgSFQoNd2hvbGVfY29udGVudBgHIAEoCCI6CgpEdW1wRm9ybWF0EgoKAmlkGAEgASgJEg0KBWxhYmVsGAIgASgJEhEKCWV4dGVuc2lvbhgDIAEoCSJZCgpEdW1wU3dpdGNoEgoKAmlkGAEgASgJEg0KBWxhYmVsGAIgASgJEhMKC2Rlc2NyaXB0aW9uGAMgASgJEg8KB3Jlc3RvcmUYBCABKAgSCgoCb24YBSABKAgiYQoIUHJvdG9jb2wSDAoEbmFtZRgBIAEoCRINCgVsYWJlbBgCIAEoCRIUCgxkZWZhdWx0X3BvcnQYAyABKA0SEAoIdGxzX3BvcnQYBCABKA0SEAoIa2VyYmVyb3MYBSABKAgi4QMKD1NhdmVkQ29ubmVjdGlvbhIMCgRuYW1lGAEgASgJEi8KBmZpZWxkcxgCIAEoCzIdLmRic2VsZWN0LnYxLkNvbm5lY3Rpb25GaWVsZHNIABINCgN1cmwYAyABKAlIABIqCgptY3BfYWNjZXNzGAQgASgOMhYuZGJzZWxlY3QudjEuTWNwQWNjZXNzEjIKDnBhc3N3b3JkX3N0b3JlGAUgASgOMhouZGJzZWxlY3QudjEuUGFzc3dvcmRTdG9yZRIYChBwYXNzd29yZF9jb21tYW5kGAYgAygJEiMKA3NzaBgHIAEoCzIWLmRic2VsZWN0LnYxLlNzaFR1bm5lbBIOCgZwb29sZXIYCCABKAgSEQoJcmVhZF9vbmx5GAkgASgIEigKCW1jcF9sb2dpbhgKIAEoCzIVLmRic2VsZWN0LnYxLk1jcExvZ2luEiMKBmVuZ2luZRgLIAEoDjITLmRic2VsZWN0LnYxLkVuZ2luZRINCgVjb2xvchgMIAEoCRIWCg5jb25maXJtX3dyaXRlcxgNIAEoCBIwCg1pbXBvcnRlZF9mcm9tGA4gASgOMhkuZGJzZWxlY3QudjEuRXh0ZXJuYWxUb29sEgwKBGtpbmQYDyABKAlCCAoGc291cmNlInwKCE1jcExvZ2luEhAKCHVzZXJuYW1lGAEgASgJEhAKCHBhc3N3b3JkGAIgASgJEjIKDnBhc3N3b3JkX3N0b3JlGAMgASgOMhouZGJzZWxlY3QudjEuUGFzc3dvcmRTdG9yZRIYChBwYXNzd29yZF9jb21tYW5kGAQgAygJIn4KEENvbm5lY3Rpb25GaWVsZHMSIwoGZW5naW5lGAEgASgOMhMuZGJzZWxlY3QudjEuRW5naW5lEisKBnNlcnZlchgCIAEoCzIZLmRic2VsZWN0LnYxLlNlcnZlclRhcmdldEgAEg4KBGZpbGUYAyABKAlIAEIICgZ0YXJnZXQi1wIKDFNlcnZlclRhcmdldBIQCghwcm90b2NvbBgBIAEoCRIpCgZvcmFjbGUYAiABKAsyGS5kYnNlbGVjdC52MS5PcmFjbGVUYXJnZXQSIwoDYXdzGAMgASgLMhYuZGJzZWxlY3QudjEuQXdzVGFyZ2V0EgwKBGhvc3QYBCABKAkSDAoEcG9ydBgFIAEoDRIQCghkYXRhYmFzZRgGIAEoCRInCghrZXJiZXJvcxgHIAEoCzIVLmRic2VsZWN0LnYxLktlcmJlcm9zEgsKA2p3dBgIIAEoCBIPCgdhcGlfa2V5GAkgASgIEhAKCHVzZXJuYW1lGAogASgJEhAKCHBhc3N3b3JkGAsgASgJEhAKCHRsc19tb2RlGAwgASgJEjoKEmNsaWVudF9jZXJ0aWZpY2F0ZRgNIAEoCzIeLmRic2VsZWN0LnYxLkNsaWVudENlcnRpZmljYXRlIkMKCUF3c1RhcmdldBIOCgZyZWdpb24YASABKAkSFQoNc2Vzc2lvbl90b2tlbhgCIAEoCRIPCgdwcm9maWxlGAMgASgJIjUKEUNsaWVudENlcnRpZmljYXRlEhMKC2NlcnRpZmljYXRlGAEgASgJEgsKA2tleRgCIAEoCSJECgxPcmFjbGVUYXJnZXQSEQoJdG5zX2FkbWluGAEgASgJEhEKCXRuc19hbGlhcxgCIAEoCRIOCgZ3YWxsZXQYAyABKAkiUgoIVG5zQWxpYXMSDAoEbmFtZRgBIAEoCRIMCgRob3N0GAIgASgJEgwKBHBvcnQYAyABKA0SDwoHc2VydmljZRgEIAEoCRILCgN0bHMYBSABKAgiqwEKCEtlcmJlcm9zEjUKC2NyZWRlbnRpYWxzGAEgASgOMiAuZGJzZWxlY3QudjEuS2VyYmVyb3NDcmVkZW50aWFscxIRCglwcmluY2lwYWwYAiABKAkSDQoFcmVhbG0YAyABKAkSDgoGa2V5dGFiGAQgASgJEgsKA2tkYxgFIAEoCRIOCgZjb25maWcYBiABKAkSGQoRc2VydmljZV9wcmluY2lwYWwYByABKAkiqQEKCVNzaFR1bm5lbBIMCgRob3N0GAEgASgJEgwKBHBvcnQYAiABKA0SDAoEdXNlchgDIAEoCRIMCgRqdW1wGAQgAygJEisKCGtleV9maWxlGAUgASgLMhcuZGJzZWxlY3QudjEuU3NoS2V5RmlsZUgAEiwKCHBhc3N3b3JkGAYgASgLMhguZGJzZWxlY3QudjEuU3NoUGFzc3dvcmRIAEIJCgdzaWduX2luIoABCgpTc2hLZXlGaWxlEgwKBHBhdGgYASABKAkSEgoKcGFzc3BocmFzZRgCIAEoCRI0ChBwYXNzcGhyYXNlX3N0b3JlGAMgASgOMhouZGJzZWxlY3QudjEuUGFzc3dvcmRTdG9yZRIaChJwYXNzcGhyYXNlX2NvbW1hbmQYBCADKAkibQoLU3NoUGFzc3dvcmQSEAoIcGFzc3dvcmQYASABKAkSMgoOcGFzc3dvcmRfc3RvcmUYAiABKA4yGi5kYnNlbGVjdC52MS5QYXNzd29yZFN0b3JlEhgKEHBhc3N3b3JkX2NvbW1hbmQYAyADKAkiNgoLQ2xvbmVTb3VyY2USFQoNY29ubmVjdGlvbl9pZBgBIAEoCRIQCghkYXRhYmFzZRgCIAEoCSL7AgoKQ29ubmVjdGlvbhIKCgJpZBgBIAEoCRISCgpzYXZlZF9uYW1lGAIgASgJEiMKBmVuZ2luZRgDIAEoDjITLmRic2VsZWN0LnYxLkVuZ2luZRIMCgRob3N0GAQgASgJEgwKBHBvcnQYBSABKA0SDAoEZmlsZRgGIAEoCRIQCghkYXRhYmFzZRgHIAEoCRIQCgh1c2VybmFtZRgIIAEoCRIQCghzc2hfaG9zdBgJIAEoCRIRCglyZWFkX29ubHkYCiABKAgSFgoOc2VydmVyX3ZlcnNpb24YCyABKAkSFgoOZGVmYXVsdF9zY2hlbWEYDCABKAkSEgoKcHJpdmlsZWdlZBgNIAEoCBIbChNvbmVfY2hhbmdlX2FfY29tbWl0GA4gASgIEi0KDGNhcGFiaWxpdGllcxgPIAMoDjIXLmRic2VsZWN0LnYxLkNhcGFiaWxpdHkSDQoFY29sb3IYECABKAkSFgoOY29uZmlybV93cml0ZXMYESABKAgiZwoIRGF0YWJhc2USDAoEbmFtZRgBIAEoCRINCgVvd25lchgCIAEoCRIPCgdjdXJyZW50GAMgASgIEhkKEWFsbG93X2Nvbm5lY3Rpb25zGAQgASgIEhIKCnNpemVfYnl0ZXMYBSABKAQq7gIKBkVuZ2luZRIWChJFTkdJTkVfVU5TUEVDSUZJRUQQABIVChFFTkdJTkVfUE9TVEdSRVNRTBABEhAKDEVOR0lORV9NWVNRTBACEhIKDkVOR0lORV9NQVJJQURCEAMSEQoNRU5HSU5FX1NRTElURRAEEhQKEEVOR0lORV9TUUxTRVJWRVIQBRIRCg1FTkdJTkVfT1JBQ0xFEAYSFQoRRU5HSU5FX0NMSUNLSE9VU0UQBxIQCgxFTkdJTkVfVFJJTk8QCBITCg9FTkdJTkVfRklSRUJJUkQQCRIWChJFTkdJTkVfQ09DS1JPQUNIREIQChIQCgxFTkdJTkVfUkVESVMQCxIRCg1FTkdJTkVfVkFMS0VZEAwSEgoORU5HSU5FX01PTkdPREIQDRIYChRFTkdJTkVfRUxBU1RJQ1NFQVJDSBAOEhUKEUVOR0lORV9PUEVOU0VBUkNIEA8SEwoPRU5HSU5FX0RZTkFNT0RCEBAq1wkKCkNhcGFiaWxpdHkSGgoWQ0FQQUJJTElUWV9VTlNQRUNJRklFRBAAEhYKEkNBUEFCSUxJVFlfRVhQTEFJThABEhcKE0NBUEFCSUxJVFlfQUNUSVZJVFkQAhIdChlDQVBBQklMSVRZX0NBU0NBREVfREVMRVRFEAMSHgoaQ0FQQUJJTElUWV9PVEhFUl9EQVRBQkFTRVMQBBIbChdDQVBBQklMSVRZX0FMVEVSX0NPTFVNThAFEhkKFUNBUEFCSUxJVFlfQUxURVJfS0VZUxAGEiAKHENBUEFCSUxJVFlfVFJBTlNBQ1RJT05BTF9EREwQBxITCg9DQVBBQklMSVRZX0VESVQQCBIVChFDQVBBQklMSVRZX0lNUE9SVBAJEhsKF0NBUEFCSUxJVFlfQ1JFQVRFX1RBQkxFEAoSGgoWQ0FQQUJJTElUWV9BTFRFUl9UQUJMRRALEhkKFUNBUEFCSUxJVFlfRFJPUF9UQUJMRRAMEhsKF0NBUEFCSUxJVFlfVFJBTlNBQ1RJT05TEA0SGwoXQ0FQQUJJTElUWV9BSV9SRUFEX09OTFkQDhIgChxDQVBBQklMSVRZX1JFQURfT05MWV9TRVNTSU9OEA8SGwoXQ0FQQUJJTElUWV9DQU5DRUxfUVVFUlkQEBIgChxDQVBBQklMSVRZX1RFUk1JTkFURV9TRVNTSU9OEBESIQodQ0FQQUJJTElUWV9BTFRFUl9GT1JFSUdOX0tFWVMQEhIbChdDQVBBQklMSVRZX0FMVEVSX0NIRUNLUxATEhsKF0NBUEFCSUxJVFlfQ1JFQVRFX0lOREVYEBQSGwoXQ0FQQUJJTElUWV9SRU5BTUVfVEFCTEUQFRIeChpDQVBBQklMSVRZX1JFQURfT05MWV9MT0dJThAWEh0KGUNBUEFCSUxJVFlfQUxURVJfQ09NTUVOVFMQFxIaChZDQVBBQklMSVRZX0FMVEVSX1ZJRVdTEBgSHQoZQ0FQQUJJTElUWV9BTFRFUl9UUklHR0VSUxAZEh8KG0NBUEFCSUxJVFlfRElTQUJMRV9UUklHR0VSUxAaEh4KGkNBUEFCSUxJVFlfQUxURVJfU0VRVUVOQ0VTEBsSGQoVQ0FQQUJJTElUWV9FUl9ESUFHUkFNEBwSHQoZQ0FQQUJJTElUWV9TQ0hFTUFfQ09NUEFSRRAdEhsKF0NBUEFCSUxJVFlfRFVNUF9SRVNUT1JFEB4SGQoVQ0FQQUJJTElUWV9MT0NLX1dBSVRTEB8SGwoXQ0FQQUJJTElUWV9EQVRBX0NPTVBBUkUQIBIeChpDQVBBQklMSVRZX1NDSEVNQV9ET0NVTUVOVBAhEhoKFkNBUEFCSUxJVFlfU0VSVkVSX0pPQlMQKBIdChlDQVBBQklMSVRZX1JVTl9TRVJWRVJfSk9CECkSFgoSQ0FQQUJJTElUWV9DT05WRVJUECoSFwoTQ0FQQUJJTElUWV9ST1VUSU5FUxAkEhsKF0NBUEFCSUxJVFlfUlVOX1JPVVRJTkVTECUSHQoZQ0FQQUJJTElUWV9BTFRFUl9ST1VUSU5FUxAmEh8KG0NBUEFCSUxJVFlfUVVFUllfUEFSQU1FVEVSUxAjEhsKF0NBUEFCSUxJVFlfSU5ERVhfUkVQT1JUECIqdwoHU3VwcG9ydBIXChNTVVBQT1JUX1VOU1BFQ0lGSUVEEAASEAoMU1VQUE9SVF9GVUxMEAESEwoPU1VQUE9SVF9QQVJUSUFMEAISEAoMU1VQUE9SVF9OT05FEAMSGgoWU1VQUE9SVF9OT1RfQVBQTElDQUJMRRAEKnsKCU1jcEFjY2VzcxIaChZNQ1BfQUNDRVNTX1VOU1BFQ0lGSUVEEAASGAoUTUNQX0FDQ0VTU19SRUFEX09OTFkQARIdChlNQ1BfQUNDRVNTX0FQUFJPVkVfV1JJVEVTEAISGQoVTUNQX0FDQ0VTU19SRUFEX1dSSVRFEAMqZwoNUGFzc3dvcmRTdG9yZRIeChpQQVNTV09SRF9TVE9SRV9VTlNQRUNJRklFRBAAEhoKFlBBU1NXT1JEX1NUT1JFX0tFWVJJTkcQARIaChZQQVNTV09SRF9TVE9SRV9DT01NQU5EEAIqpgEKDEV4dGVybmFsVG9vbBIdChlFWFRFUk5BTF9UT09MX1VOU1BFQ0lGSUVEEAASIwofRVhURVJOQUxfVE9PTF9BWlVSRV9EQVRBX1NUVURJTxABEhoKFkVYVEVSTkFMX1RPT0xfREFUQUdSSVAQAhIZChVFWFRFUk5BTF9UT09MX0RCRUFWRVIQAxIbChdFWFRFUk5BTF9UT09MX1RBQkxFUExVUxAEKqYBChNLZXJiZXJvc0NyZWRlbnRpYWxzEiQKIEtFUkJFUk9TX0NSRURFTlRJQUxTX1VOU1BFQ0lGSUVEEAASJQohS0VSQkVST1NfQ1JFREVOVElBTFNfVElDS0VUX0NBQ0hFEAESIQodS0VSQkVST1NfQ1JFREVOVElBTFNfUEFTU1dPUkQQAhIfChtLRVJCRVJPU19DUkVERU5USUFMU19LRVlUQUIQA2IIZWRpdGlvbnNw6Qc", [file_dbselect_v1_table_change]);
 
 /**
  * @generated from message dbselect.v1.CapabilitySupport
@@ -191,6 +191,14 @@ export type EngineTraits = Message<"dbselect.v1.EngineTraits"> & {
    * @generated from field: bool explain_analyze = 20;
    */
   explainAnalyze: boolean;
+
+  /**
+   * client_commands are the commands of the engine's own client that a query tab's script may hold, as its editor
+   * completes them.
+   *
+   * @generated from field: repeated dbselect.v1.ClientCommand client_commands = 30;
+   */
+  clientCommands: ClientCommand[];
 };
 
 /**
@@ -199,6 +207,37 @@ export type EngineTraits = Message<"dbselect.v1.EngineTraits"> & {
  */
 export const EngineTraitsSchema: GenMessage<EngineTraits> = /*@__PURE__*/
   messageDesc(file_dbselect_v1_connection, 1);
+
+/**
+ * @generated from message dbselect.v1.ClientCommand
+ */
+export type ClientCommand = Message<"dbselect.v1.ClientCommand"> & {
+  /**
+   * name is the command as it is typed: \dt.
+   *
+   * @generated from field: string name = 1;
+   */
+  name: string;
+
+  /**
+   * arguments are what it takes after it.
+   *
+   * @generated from field: string arguments = 2;
+   */
+  arguments: string;
+
+  /**
+   * @generated from field: string description = 3;
+   */
+  description: string;
+};
+
+/**
+ * Describes the message dbselect.v1.ClientCommand.
+ * Use `create(ClientCommandSchema)` to create a new message.
+ */
+export const ClientCommandSchema: GenMessage<ClientCommand> = /*@__PURE__*/
+  messageDesc(file_dbselect_v1_connection, 2);
 
 /**
  * @generated from message dbselect.v1.DumpTraits
@@ -256,7 +295,7 @@ export type DumpTraits = Message<"dbselect.v1.DumpTraits"> & {
  * Use `create(DumpTraitsSchema)` to create a new message.
  */
 export const DumpTraitsSchema: GenMessage<DumpTraits> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_connection, 2);
+  messageDesc(file_dbselect_v1_connection, 3);
 
 /**
  * @generated from message dbselect.v1.DumpFormat
@@ -285,7 +324,7 @@ export type DumpFormat = Message<"dbselect.v1.DumpFormat"> & {
  * Use `create(DumpFormatSchema)` to create a new message.
  */
 export const DumpFormatSchema: GenMessage<DumpFormat> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_connection, 3);
+  messageDesc(file_dbselect_v1_connection, 4);
 
 /**
  * @generated from message dbselect.v1.DumpSwitch
@@ -326,7 +365,7 @@ export type DumpSwitch = Message<"dbselect.v1.DumpSwitch"> & {
  * Use `create(DumpSwitchSchema)` to create a new message.
  */
 export const DumpSwitchSchema: GenMessage<DumpSwitch> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_connection, 4);
+  messageDesc(file_dbselect_v1_connection, 5);
 
 /**
  * Protocol is one way to reach an engine's server.
@@ -375,7 +414,7 @@ export type Protocol = Message<"dbselect.v1.Protocol"> & {
  * Use `create(ProtocolSchema)` to create a new message.
  */
 export const ProtocolSchema: GenMessage<Protocol> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_connection, 5);
+  messageDesc(file_dbselect_v1_connection, 6);
 
 /**
  * SavedConnection is one entry of the config file's connections, in the connect form's order.
@@ -502,7 +541,7 @@ export type SavedConnection = Message<"dbselect.v1.SavedConnection"> & {
  * Use `create(SavedConnectionSchema)` to create a new message.
  */
 export const SavedConnectionSchema: GenMessage<SavedConnection> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_connection, 6);
+  messageDesc(file_dbselect_v1_connection, 7);
 
 /**
  * McpLogin is a username and its password, kept as an entry's password is, in a keyring item of its own.
@@ -540,7 +579,7 @@ export type McpLogin = Message<"dbselect.v1.McpLogin"> & {
  * Use `create(McpLoginSchema)` to create a new message.
  */
 export const McpLoginSchema: GenMessage<McpLogin> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_connection, 7);
+  messageDesc(file_dbselect_v1_connection, 8);
 
 /**
  * @generated from message dbselect.v1.ConnectionFields
@@ -576,7 +615,7 @@ export type ConnectionFields = Message<"dbselect.v1.ConnectionFields"> & {
  * Use `create(ConnectionFieldsSchema)` to create a new message.
  */
 export const ConnectionFieldsSchema: GenMessage<ConnectionFields> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_connection, 8);
+  messageDesc(file_dbselect_v1_connection, 9);
 
 /**
  * ServerTarget is a server and how to sign in to it, in the connect form's order.
@@ -677,7 +716,7 @@ export type ServerTarget = Message<"dbselect.v1.ServerTarget"> & {
  * Use `create(ServerTargetSchema)` to create a new message.
  */
 export const ServerTargetSchema: GenMessage<ServerTarget> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_connection, 9);
+  messageDesc(file_dbselect_v1_connection, 10);
 
 /**
  * AwsTarget is how a connection reaches an AWS region and signs in to it.
@@ -713,7 +752,7 @@ export type AwsTarget = Message<"dbselect.v1.AwsTarget"> & {
  * Use `create(AwsTargetSchema)` to create a new message.
  */
 export const AwsTargetSchema: GenMessage<AwsTarget> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_connection, 10);
+  messageDesc(file_dbselect_v1_connection, 11);
 
 /**
  * ClientCertificate is a certificate the client presents under TLS and its key, PEM files on this machine. None of
@@ -742,7 +781,7 @@ export type ClientCertificate = Message<"dbselect.v1.ClientCertificate"> & {
  * Use `create(ClientCertificateSchema)` to create a new message.
  */
 export const ClientCertificateSchema: GenMessage<ClientCertificate> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_connection, 11);
+  messageDesc(file_dbselect_v1_connection, 12);
 
 /**
  * OracleTarget is a TNS alias, in place of the host, port, and database, and a wallet, beside either.
@@ -777,7 +816,7 @@ export type OracleTarget = Message<"dbselect.v1.OracleTarget"> & {
  * Use `create(OracleTargetSchema)` to create a new message.
  */
 export const OracleTargetSchema: GenMessage<OracleTarget> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_connection, 12);
+  messageDesc(file_dbselect_v1_connection, 13);
 
 /**
  * TnsAlias is one entry of a tnsnames.ora, its first address and its service as the picker shows them.
@@ -820,7 +859,7 @@ export type TnsAlias = Message<"dbselect.v1.TnsAlias"> & {
  * Use `create(TnsAliasSchema)` to create a new message.
  */
 export const TnsAliasSchema: GenMessage<TnsAlias> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_connection, 13);
+  messageDesc(file_dbselect_v1_connection, 14);
 
 /**
  * Kerberos is how a connection gets its Kerberos ticket; the server names its own principal. None of it is secret.
@@ -882,7 +921,7 @@ export type Kerberos = Message<"dbselect.v1.Kerberos"> & {
  * Use `create(KerberosSchema)` to create a new message.
  */
 export const KerberosSchema: GenMessage<Kerberos> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_connection, 14);
+  messageDesc(file_dbselect_v1_connection, 15);
 
 /**
  * SshTunnel is the SSH server a database is reached through, or that holds a SQLite file. It signs in through the
@@ -943,7 +982,7 @@ export type SshTunnel = Message<"dbselect.v1.SshTunnel"> & {
  * Use `create(SshTunnelSchema)` to create a new message.
  */
 export const SshTunnelSchema: GenMessage<SshTunnel> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_connection, 15);
+  messageDesc(file_dbselect_v1_connection, 16);
 
 /**
  * SshKeyFile is a private key's path on the app's machine and its passphrase, kept as an entry's password is, in a
@@ -982,7 +1021,7 @@ export type SshKeyFile = Message<"dbselect.v1.SshKeyFile"> & {
  * Use `create(SshKeyFileSchema)` to create a new message.
  */
 export const SshKeyFileSchema: GenMessage<SshKeyFile> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_connection, 16);
+  messageDesc(file_dbselect_v1_connection, 17);
 
 /**
  * SshPassword is the password every hop signs in with, by the password method and keyboard-interactive, kept as an
@@ -1016,7 +1055,7 @@ export type SshPassword = Message<"dbselect.v1.SshPassword"> & {
  * Use `create(SshPasswordSchema)` to create a new message.
  */
 export const SshPasswordSchema: GenMessage<SshPassword> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_connection, 17);
+  messageDesc(file_dbselect_v1_connection, 18);
 
 /**
  * CloneSource reuses an open connection's credentials and tunnel against another database on the same server.
@@ -1040,7 +1079,7 @@ export type CloneSource = Message<"dbselect.v1.CloneSource"> & {
  * Use `create(CloneSourceSchema)` to create a new message.
  */
 export const CloneSourceSchema: GenMessage<CloneSource> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_connection, 18);
+  messageDesc(file_dbselect_v1_connection, 19);
 
 /**
  * Connection is an open connection, as the session holds it.
@@ -1151,7 +1190,7 @@ export type Connection = Message<"dbselect.v1.Connection"> & {
  * Use `create(ConnectionSchema)` to create a new message.
  */
 export const ConnectionSchema: GenMessage<Connection> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_connection, 19);
+  messageDesc(file_dbselect_v1_connection, 20);
 
 /**
  * Database is one of the server's databases.
@@ -1194,7 +1233,7 @@ export type Database = Message<"dbselect.v1.Database"> & {
  * Use `create(DatabaseSchema)` to create a new message.
  */
 export const DatabaseSchema: GenMessage<Database> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_connection, 20);
+  messageDesc(file_dbselect_v1_connection, 21);
 
 /**
  * @generated from enum dbselect.v1.Engine

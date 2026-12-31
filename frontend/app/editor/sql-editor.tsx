@@ -81,6 +81,7 @@ function languageOf(
   otherSchemas?: CompletionSource,
   catalog?: MongoCatalog,
   keyspace?: Keyspace,
+  commands?: CompletionSource,
   helpers?: Extension,
 ): Extension {
   const named = (language: Extension, shown: string, label: string) => [
@@ -99,6 +100,7 @@ function languageOf(
     schema ? schemaCompletionSource({ dialect: spoken, schema }) : undefined,
     keywordCompletionSource(spoken, true),
     otherSchemas,
+    commands,
   ].filter((source) => source !== undefined);
   return named(
     [
@@ -129,6 +131,8 @@ interface SqlEditorProps {
   schema?: SQLNamespace;
   /** otherSchemas completes the relations schema leaves to their schemas' own lists, each with its schema. */
   otherSchemas?: CompletionSource;
+  /** commands completes those of the engine's own client. */
+  commands?: CompletionSource;
   /** catalog completes the MongoDB console's names, in place of schema. */
   catalog?: MongoCatalog;
   /** keyspace is what Redis's completion asks the connection for. */
@@ -153,6 +157,7 @@ export function SqlEditor({
   onSave,
   schema,
   otherSchemas,
+  commands,
   catalog,
   keyspace,
   helpers,
@@ -183,7 +188,9 @@ export function SqlEditor({
       highlightActiveLine(),
       sqlHighlighting,
       EditorState.readOnly.of(readOnly),
-      language.current.of(languageOf(dialect, schema, otherSchemas, catalog, keyspace, help)),
+      language.current.of(
+        languageOf(dialect, schema, otherSchemas, catalog, keyspace, commands, help),
+      ),
       keymap.of([
         { key: "Mod-Enter", run: () => (callbacks.current.onRun(false), true) },
         { key: "Mod-Shift-Enter", run: () => (callbacks.current.onRun(true), true) },
@@ -217,10 +224,10 @@ export function SqlEditor({
   useEffect(() => {
     view.current?.dispatch({
       effects: language.current.reconfigure(
-        languageOf(dialect, schema, otherSchemas, catalog, keyspace, help),
+        languageOf(dialect, schema, otherSchemas, catalog, keyspace, commands, help),
       ),
     });
-  }, [schema, otherSchemas, catalog, dialect, keyspace, help]);
+  }, [schema, otherSchemas, catalog, dialect, keyspace, commands, help]);
 
   useEffect(() => {
     const v = view.current;

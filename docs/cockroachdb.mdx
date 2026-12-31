@@ -34,6 +34,8 @@ cockroachdb://reader:secret@node1,node2,node3/app?sslmode=verify-full
 
 Statements split as on [PostgreSQL](/docs/postgresql): on semicolons, except inside quotes, comments, and dollar-quoted bodies.
 
+`psql`'s commands work as they do there, from `\d` to `\set` ([psql commands](/docs/postgresql#psql-commands)).
+
 After a statement fails inside a transaction, only **Rollback** ends it, as on PostgreSQL. A schema change inside a tab's transaction commits that transaction first, as CockroachDB does unless `autocommit_before_ddl` is off.
 
 **Cancel** reaches the statement on a cluster behind a load balancer too, whichever node the balancer hands the request to.

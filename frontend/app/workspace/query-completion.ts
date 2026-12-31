@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 
 import { completionSchema, otherSchemas } from "~/editor/completion";
+import { clientCommands } from "~/editor/client-commands";
 import type { MongoCatalog } from "~/editor/mongodb";
 import { keyLimit, keyLookup, redisDialect, type KeyHit, type Keyspace } from "~/editor/redis";
 import { client } from "~/lib/api";
@@ -19,6 +20,7 @@ import { useWorkspace } from "./context";
 export function useQueryCompletion(): {
   schema: SQLNamespace;
   otherSchemas: CompletionSource | undefined;
+  commands: CompletionSource | undefined;
   catalog: MongoCatalog;
   keyspace: Keyspace | undefined;
 } {
@@ -53,7 +55,11 @@ export function useQueryCompletion(): {
     () => (redis ? { databases: catalog.data?.schemas.map((s) => s.name) ?? [], keys } : undefined),
     [redis, catalog.data, keys],
   );
-  return { schema, otherSchemas: others, catalog: mongoCatalog, keyspace };
+  const commands = useMemo(
+    () => clientCommands(traits?.clientCommands ?? []),
+    [traits?.clientCommands],
+  );
+  return { schema, otherSchemas: others, commands, catalog: mongoCatalog, keyspace };
 }
 
 /** findKeys reads at most keyLimit of the keys a pattern matches in a logical database, with their types. */

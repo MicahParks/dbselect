@@ -32,6 +32,7 @@ func rpcError(db engine.DB, err error) *connect.Error {
 	var cerr *connect.Error
 	var writes *engine.WritesNeedConfirming
 	var needed *engine.ParametersNeeded
+	var refused *engine.CommandsRefused
 	switch {
 	case errors.As(err, &cerr):
 		return cerr
@@ -39,6 +40,8 @@ func rpcError(db engine.DB, err error) *connect.Error {
 		return writesError(writes)
 	case errors.As(err, &needed):
 		return parametersError(needed)
+	case errors.As(err, &refused):
+		return connect.NewError(connect.CodeInvalidArgument, refused.Error())
 	case errors.Is(err, engine.ErrRelationNotFound), errors.Is(err, engine.ErrSequenceNotFound), errors.Is(err, engine.ErrRoutineNotFound):
 		return connect.NewError(connect.CodeNotFound, err.Error())
 	case errors.Is(err, engine.ErrNoRowKey), errors.Is(err, engine.ErrInsertOnly), errors.Is(err, engine.ErrCycle), errors.Is(err, engine.ErrSessionChanged):
@@ -62,12 +65,13 @@ func rpcError(db engine.DB, err error) *connect.Error {
 // no WHERE for the client to show before it asks again.
 func writesError(w *engine.WritesNeedConfirming) *connect.Error {
 	cerr := connect.NewError(connect.CodeFailedPrecondition, w.Error())
-	text := func(s sqlsplit.Statement, parameters []string) *dbselectv1.StatementText {
+	text := func(s sqlsplit.Statement, parameters []string, repeat int) *dbselectv1.StatementText {
 		return dbselectv1.StatementText_builder{
 			Offset:     proto.Uint32(uint32(s.Offset)),
 			Length:     proto.Uint32(uint32(s.Length)),
 			Sql:        proto.String(s.SQL),
 			Parameters: parameters,
+			Repeat:     proto.Uint32(uint32(repeat)),
 		}.Build()
 	}
 	var b dbselectv1.WritesNeedConfirming_builder
@@ -76,11 +80,15 @@ func writesError(w *engine.WritesNeedConfirming) *connect.Error {
 		if i < len(w.Parameters) {
 			parameters = w.Parameters[i]
 		}
-		b.Statements = append(b.Statements, text(s, parameters))
+		var repeat int
+		if i < len(w.Repeats) {
+			repeat = w.Repeats[i]
+		}
+		b.Statements = append(b.Statements, text(s, parameters, repeat))
 	}
 	for _, n := range w.NoWhere {
 		b.WithoutWhere = append(b.WithoutWhere, dbselectv1.WriteWithoutWhere_builder{
-			Statement: text(n.Statement, n.Parameters),
+			Statement: text(n.Statement, n.Parameters, n.Repeat),
 			Write:     n.Verb.Enum(),
 			Table:     proto.String(n.Table),
 			EveryRow:  proto.Bool(n.EveryRow),
