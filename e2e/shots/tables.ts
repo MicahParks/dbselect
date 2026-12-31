@@ -18,7 +18,7 @@ async function columnMenu(page: Page, column: string, item: string) {
 }
 
 // The grid has more columns than a window shows whole: the ones a picture can spare leave it by their own menus.
-async function hide(page: Page, ...columns: string[]) {
+export async function hide(page: Page, ...columns: string[]) {
   for (const column of columns) {
     await columnMenu(page, column, "Hide column");
     await header(page, column).waitFor({ state: "detached" });

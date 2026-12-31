@@ -30,15 +30,21 @@ import { appBinary, startApp, startDatabases } from "./shots/app.ts";
 import { shots as charts } from "./shots/charts.ts";
 import { shots as connect } from "./shots/connect.ts";
 import { loadDemo } from "./shots/demo.ts";
+import { shots as documents } from "./shots/documents.ts";
 import { shots as editor } from "./shots/editor.ts";
 import { shots as engines } from "./shots/engines.ts";
+import { shots as files } from "./shots/files.ts";
+import { shots as fleet } from "./shots/fleet.ts";
 import { shots as hero } from "./shots/hero.ts";
+import { shots as moves } from "./shots/moves.ts";
 import { shots as schema } from "./shots/schema.ts";
+import { shots as scripts } from "./shots/scripts.ts";
 import { shots as settings } from "./shots/settings.ts";
 import { shots as shell } from "./shots/shell.ts";
 import { capture, type Pins, SCALE, type Scheme, type Shot } from "./shots/stage.ts";
 import { shots as tables } from "./shots/tables.ts";
 import { shots as tools } from "./shots/tools.ts";
+import { shots as writes } from "./shots/writes.ts";
 
 const MODULES = {
   hero,
@@ -52,6 +58,12 @@ const MODULES = {
   tools,
   connect,
   engines,
+  moves,
+  files,
+  writes,
+  documents,
+  fleet,
+  scripts,
 };
 const SCHEMES: Scheme[] = ["light", "dark"];
 const FLAGS = ["only", "shot", "scheme", "out", "binary"] as const;
@@ -140,7 +152,7 @@ async function take(shot: Shot, scheme: Scheme) {
     binary,
     mkdtempSync(join(scratch, "instance-")),
     { ...ports, mcp: shot.mcpPort ?? ports.mcp },
-    { config: shot.config, installed: shot.installed },
+    { config: shot.config, installed: shot.installed, home: shot.home },
   );
   try {
     const failed = join(tmpdir(), `dbselect-shots-failed-${shot.name}-${scheme}.png`);
@@ -153,6 +165,7 @@ async function take(shot: Shot, scheme: Scheme) {
     return { scheme, png, entry };
   } finally {
     await app.stop();
+    await shot.after?.();
   }
 }
 

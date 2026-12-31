@@ -28,13 +28,14 @@ export function startDatabases(root: string, engines: string[]) {
 }
 
 function caller(endpoint: string, token: string) {
-  return async (tool: string, args: object = {}): Promise<unknown> => {
+  return async (tool: string, args: object = {}, client?: string): Promise<unknown> => {
     const response = await fetch(endpoint, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
         Accept: "application/json, text/event-stream",
         Authorization: `Bearer ${token}`,
+        ...(client && { "User-Agent": client }),
       },
       body: JSON.stringify({
         jsonrpc: "2.0",
@@ -58,11 +59,34 @@ function caller(endpoint: string, token: string) {
 
 export type App = Awaited<ReturnType<typeof startApp>>;
 
+// The home directory of an instance that has one.
+export const HOME = "/home/dana";
+
 // The program that serves an instance, and its arguments. Tools it finds installed are the shims named, bound by
 // bubblewrap over /usr/local/bin for this process alone, so a screen prints an install's path, not a scratch
-// directory's. bubblewrap passes no signal on: the instance is stopped as a process group of its own, and
-// --die-with-parent stops it with the harness.
-function command(binary: string, dir: string, args: string[], installed?: string[]) {
+// directory's. An instance at home has its directory as HOME, the only one under /home, so the full path of a file it
+// opened is one a customer would have. bubblewrap passes no signal on: the instance is stopped as a process group of
+// its own, and --die-with-parent stops it with the harness.
+function command(binary: string, dir: string, args: string[], installed?: string[], home = false) {
+  if (home) {
+    const moved = "/home/.dbselect";
+    const binds = ["--tmpfs", "/home", "--bind", dir, HOME, "--ro-bind", binary, moved];
+    return {
+      program: "bwrap",
+      args: [
+        "--die-with-parent",
+        "--dev-bind",
+        "/",
+        "/",
+        ...binds,
+        "--chdir",
+        HOME,
+        moved,
+        ...args,
+      ],
+      group: true,
+    };
+  }
   if (!installed) return { program: binary, args, group: false };
   const bin = join(dir, "usr-local-bin");
   mkdirSync(bin);
@@ -92,7 +116,7 @@ export async function startApp(
   binary: string,
   dir: string,
   ports: { ui: number; mcp: number },
-  options: { config?: (config: Config) => Config; installed?: string[] } = {},
+  options: { config?: (config: Config) => Config; installed?: string[]; home?: boolean } = {},
 ) {
   const ui = `localhost:${ports.ui}`;
   const endpoint = `http://localhost:${ports.mcp}/mcp`;
@@ -108,11 +132,14 @@ export async function startApp(
     dir,
     ["-ui", ui, "-site", "", "-keyring", "keyring.json"],
     options.installed,
+    options.home,
   );
   const child = spawn(program, args, {
     cwd: dir,
     env: {
       ...process.env,
+      ...(options.home && { HOME }),
+      TZ: "UTC",
       DBSELECT_CONFIG: writeConfig(dir, `localhost:${ports.mcp}`, token, options.config),
     },
     stdio: ["ignore", "pipe", "pipe"],

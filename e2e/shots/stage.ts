@@ -69,7 +69,14 @@ export type Shot = {
   // The database tools the instance finds installed, by their names in dev/tools: each a shim run from its server's
   // image, found in /usr/local/bin. It needs bubblewrap (bwrap).
   installed?: string[];
+  // The instance's directory is its HOME, /home/dana, for a screen that prints a file's full path. It needs bwrap too.
+  home?: boolean;
+  // The page watches for the writes AI clients ask for, by a request that stays open.
+  watching?: boolean;
   scene: (stage: Stage) => Promise<void>;
+  // Takes back what the scene made outside its instance's own directory, a server's database or jobs, whether or not
+  // the picture was taken.
+  after?: () => Promise<void>;
 };
 
 export type Stage = ReturnType<typeof stageOf>;
@@ -79,13 +86,13 @@ export const SCALE = 2;
 // The demo's last day, at a standstill: a screen that prints the time, as a chart's "ran" does, prints this one.
 const NOW = new Date("2026-10-31T16:20:00Z");
 
-function stageOf(page: Page, app: App) {
+function stageOf(page: Page, app: App, watching?: boolean) {
   const tabs = page.getByRole("navigation", { name: "Open tabs" });
   const pane = page.locator(".query-pane");
   const editor = pane.getByRole("textbox", { name: /editor$/ });
 
   async function settled() {
-    await arrived(page);
+    await arrived(page, watching);
     await page.evaluate(() => document.fonts.ready);
   }
 
@@ -118,7 +125,7 @@ function stageOf(page: Page, app: App) {
     expand,
     mcp: app.mcp,
 
-    async workspace(connection: ConnectionName, ...schemas: string[]) {
+    async workspace(connection: ConnectionName | (string & {}), ...schemas: string[]) {
       await connectSaved(page, connection);
       for (const schema of schemas) await expand(schema);
     },
@@ -227,7 +234,7 @@ export async function capture(
   );
   try {
     await page.clock.setFixedTime(NOW);
-    const stage = stageOf(page, app);
+    const stage = stageOf(page, app, shot.watching);
     await shot.scene(stage);
     if (!shot.keepPointer) await page.mouse.move(0, 0);
     await stage.settled();

@@ -19,6 +19,11 @@ The tables are made in a schema or database that already exists. dbSelect never 
 
 The plan is everything the conversion will do, before anything is written.
 
+<Shot
+  name="convert-plan"
+  alt="The plan to convert the billing schema to MySQL: what is left behind, and four tables, with the columns of plans open."
+/>
+
 - **Types.** Each column gets the target type that holds all its values, and you can type another. The plan notes a column whose type changes meaning, such as a time zone the target doesn't keep.
 - **Names.** Names take the target's own case, such as `ORDER_ID` on Oracle®, or stay exactly as they are. Two names that would become one stop the plan until you rename one.
 - **Rows.** A `WHERE` on a table copies only the rows that match. A column can be left out.

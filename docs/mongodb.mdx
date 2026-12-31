@@ -98,6 +98,11 @@ Ending a find or an aggregate with `.explain()` does the same. On a sharded clus
 4. Edit a stage where it stands. The documents of that stage, and of those after it, are read again once you stop typing.
 5. Click **Run** to run the whole pipeline. Its rows, chart, export, and plan are the same as from the text.
 
+<Shot
+  name="mongodb-stages"
+  alt="A pipeline's $group and $set stages, each with the documents that come out of it, above the whole pipeline's rows."
+/>
+
 The stages are the query's own text, and each change is the smallest edit of that text. Your comments, quoting, and layout stay as they were outside the stage you change, and <Kbd>Ctrl</Kbd>+<Kbd>Z</Kbd> takes back the last change in either view. **Back to the text** shows it.
 
 | To                     | Do this                                                                                                                                           |

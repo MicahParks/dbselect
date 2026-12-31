@@ -21,6 +21,11 @@ A bar at the top jumps to each section, counts what it holds, and marks a sectio
 
 Both cover views, foreign keys, triggers, routines, indexes, checks, and generated columns, in every schema of the database. Open a row to read its source, and to see what uses that thing in turn. To list only what uses one column, pick it at **For**.
 
+<Shot
+  name="used-by"
+  alt="What uses the monitors table: a view, keys, foreign keys, a check, indexes, and a sequence, each with the columns it uses."
+/>
+
 Each row says how dbSelect knows:
 
 - **recorded**: the database keeps this itself.
@@ -108,7 +113,7 @@ Change a table's columns, keys, and indexes on its **Structure** tab, then apply
 
 <Shot
   name="structure-changes"
-  alt="The Structure tab of app.monitors with a changed default, a new column, and a new index staged, and their statements shown."
+  alt="The Structure tab of app.monitors with a changed default, a new column, and a new comment staged, and their statements shown."
 />
 
 - **Add column** is on the bar. It asks for the column's **Name**, **Type**, and **Default**, and whether it **Takes NULL**. Write the type as the database does, or pick one of its usual types under **Common**.
@@ -149,6 +154,11 @@ Before **Apply** changes a table that exists, dbSelect says what each change blo
 
 - **blocks writes** or **blocks reads and writes**, in red on the pending bar, is a change that keeps others out while it checks or rewrites every row. **Apply** asks first.
 - **locks not known** is a change, a version, or a kind of table dbSelect has no rule for. It isn't a sign that the change is safe.
+
+<Shot
+  name="table-impact-apply"
+  alt="The question before Apply: nothing can read or write app.check_rollups, 51 MB, while the table is rewritten."
+/>
 
 Choose either one to read each statement with its lock and the table's size. On a small table, up to about 10 MB, the same facts show only under **SQL**.
 
@@ -358,6 +368,11 @@ Turn on **Design**, on the diagram's toolbar, to build a schema by drawing it. E
 - **Drop a table** with **Drop table**, in the form. The foreign keys that reference it are dropped with it, and named.
 - **Undo** and **Redo** take back a step and do it again, as <Kbd>Ctrl</Kbd>+<Kbd>Z</Kbd> and <Kbd>Ctrl</Kbd>+<Kbd>Shift</Kbd>+<Kbd>Z</Kbd> do.
 
+<Shot
+  name="er-design"
+  alt="Design on: a new table with a dashed foreign key to monitors, its form beside the diagram, and the SQL of both changes below."
+/>
+
 What waits is drawn over what the database has:
 
 - A table says **NEW**, **CHANGED**, or **DROPPED**. A new one's frame is dashed.
@@ -436,6 +451,11 @@ Write a schema's documentation to one file with **Document schema…**, in the c
 1. Under **What to document**, keep the whole schema, or choose **Schemas** or **Tables** and pick them. **Document this table…**, under a table's **Table actions**, starts on that table.
 2. Choose a **Format**.
 3. Name the **File**, then choose **Document**.
+
+<Shot
+  name="schema-document-dialog"
+  alt="The Document app dialog: all of the schema chosen, HTML as the format, the counts of what it will hold, and the file's path."
+/>
 
 | Format       | What you get                                                                                                                         |
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------------ |

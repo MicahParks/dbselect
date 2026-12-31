@@ -7,7 +7,7 @@
 # NAME.Dockerfile beside this script on first use. A --version is kept by the image's id, since the app asks for one each
 # time it lists a tool, and starting a container for it takes seconds on a busy machine.
 set -euo pipefail
-dir=$(cd "$(dirname "$0")" && pwd)
+dir=$(dirname "$(readlink -f "$0")")
 image=$1 program=$2
 shift 2
 

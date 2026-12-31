@@ -9,7 +9,7 @@ import { STAGING } from "./demo.ts";
 import { dialogBox, type Shot, type Stage, unfocus } from "./stage.ts";
 
 // acme-staging opens the staging server's database, whose app schema is a release ahead of production's.
-function staging(config: Config): Config {
+export function staging(config: Config): Config {
   return {
     ...config,
     connections: config.connections.map((c) =>
@@ -85,18 +85,14 @@ async function plansCompared(stage: Stage) {
 
 export const shots: Shot[] = [
   {
-    // The sidebar is put away so the statements' lines fit the bar's SQL. At this height the seven differences end
-    // just above the bar, the drop of status_page_host among them unchecked, as a drop starts.
+    // The sidebar is put away so each difference has its line. At this height the seven end just above the bar, the
+    // drop of status_page_host among them unchecked, as a drop starts.
     name: "compare-tab",
-    viewport: { width: 1024, height: 1000 },
+    viewport: { width: 1024, height: 740 },
     config: staging,
     scene: async (stage) => {
-      const { page } = stage;
       await compare(stage);
-      const bar = checkedChanges(page);
-      await bar.getByRole("button", { name: "SQL", exact: true }).click();
-      await bar.getByLabel("Statements of the checked changes").waitFor();
-      await unfocus(page);
+      await unfocus(stage.page);
     },
   },
   {

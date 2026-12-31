@@ -17,7 +17,7 @@ type Connection = {
   file?: string;
   readOnly?: boolean;
   ssh?: { host: string; user: string };
-  mcp?: "readOnly" | "readWrite";
+  mcp?: "readOnly" | "readWrite" | "approveWrites";
 };
 
 const elsewhere = { password: "never-opened" };
@@ -86,6 +86,14 @@ const CONNECTIONS = [
   },
   { name: "edge-cache", engine: "sqlite", file: "/var/lib/acme/edge-cache.sqlite3" },
 ] as const satisfies readonly Connection[];
+
+// A connection more on the instance a shot starts, first among the saved ones.
+export function withConnection(connection: Connection) {
+  return (config: Config): Config => ({
+    ...config,
+    connections: [connection, ...config.connections],
+  });
+}
 
 export type ConnectionName = (typeof CONNECTIONS)[number]["name"];
 

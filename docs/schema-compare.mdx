@@ -9,7 +9,7 @@ Compare any two schemas of one database engine, such as staging and production o
 
 <Shot
   name="compare-tab"
-  alt="The Compare tab's structure: source and target, differences marked add, change, rename, and drop, two unchecked, and the SQL open at the foot."
+  alt="The Compare tab's structure: source and target, and seven differences marked add, change, rename, and drop, two of them unchecked."
 />
 
 The tab lists each difference under the object it belongs to, such as a table or a function. Its mark says what happens to the target:
@@ -58,6 +58,11 @@ A schema snapshot is a file of one schema's structure, to compare a schema with 
 1. Choose **Save schema snapshot…** in the connection menu and pick the **Schema**. In a compare, **Save snapshot of source…** and **Save snapshot of target…** are under **More** (⋯).
 2. Read what's written, and what isn't.
 3. Under **File**, give the file's path, and choose **Save snapshot**.
+
+<Shot
+  name="schema-snapshot-save"
+  alt="The Save schema snapshot dialog: the schema to save, what the file holds and what it doesn't, and the file's path."
+/>
 
 The same structure always writes the same text, so a commit shows only what changed. If only the date would change, dbSelect leaves the file as it was.
 

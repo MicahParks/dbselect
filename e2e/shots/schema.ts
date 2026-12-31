@@ -19,7 +19,8 @@ async function diagramOf(stage: Stage) {
 }
 
 // app.monitors' Structure tab with the sidebar hidden and three changes staged, a column added, a default changed,
-// and an index, the bar's SQL open on their statements and the page back at the columns.
+// and the table's comment, and the bar's SQL open on their statements. None of the three reads or rewrites the rows:
+// a change that does is followed by what it locks, which would leave the columns no room.
 async function structure(stage: Stage) {
   const { page } = stage;
   await stage.workspace("acme-prod", "app");
@@ -51,10 +52,12 @@ async function structure(stage: Stage) {
   await drawer.getByRole("button", { name: "Save column" }).click();
   await drawer.waitFor({ state: "hidden" });
 
-  await page.getByRole("button", { name: "Add index" }).click();
+  await page.getByRole("button", { name: "Edit comment" }).click();
   const dialog = page.locator("wa-dialog[open]");
-  await dialog.getByRole("textbox", { name: "Columns" }).fill("account_id, region");
-  await dialog.getByRole("button", { name: "Add index" }).click();
+  await dialog
+    .getByRole("textbox", { name: "Comment" })
+    .fill("An endpoint, port, host, or cron job an account watches.");
+  await dialog.getByRole("button", { name: "Save comment" }).click();
   await dialog.waitFor({ state: "hidden" });
 
   const bar = page.getByRole("region", { name: "Pending structure changes" });
@@ -63,7 +66,7 @@ async function structure(stage: Stage) {
   const statements = bar.getByLabel("Statements of the pending structure changes");
   await statements.getByText("SET DEFAULT 30").waitFor();
 
-  // Staging the index left the page at Indexes: the bar's own jump takes it back to the columns. The jump stops
+  // Staging the comment left the page at Overview: the bar's own jump takes it back to the columns. The jump stops
   // a fraction of a pixel short of where the bar counts Columns as the section in sight, so the wheel takes it
   // the rest of the way, which also shows the listing's lower frame clear of the bar.
   const sections = page.getByRole("group", { name: "Sections" });

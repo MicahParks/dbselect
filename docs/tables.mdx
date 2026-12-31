@@ -238,6 +238,11 @@ After a commit in the grid, a strip under the rows says what was committed and o
 2. Review the pending bar. The opposite changes are staged: edited cells with their old values, deleted rows to insert again with their old keys, and new rows to delete.
 3. Choose **Commit** to write them, or **Discard** to leave the table as it is.
 
+<Shot
+  name="undo-commit"
+  alt="The users table after a commit, with a strip under its rows: Committed 3 changes, 3 rows edited, and the button Undo commit."
+/>
+
 Nothing is written until you commit. The undo is a commit like any other, so it can be undone too.
 
 A row that changed after your commit is never overwritten. dbSelect leaves it out when it stages the undo and lists it under **Left as they are**. It checks each row again in the transaction that writes it: if one has changed by then, the commit is refused, the row is named, and nothing is written.

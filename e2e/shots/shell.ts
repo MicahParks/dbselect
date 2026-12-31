@@ -43,7 +43,7 @@ async function license(page: Page, choice: RegExp) {
 // little left of the menu, over the sidebar's edge.
 const connectionMenu: Shot = {
   name: "connection-menu",
-  viewport: { width: 1024, height: 640 },
+  viewport: { width: 1024, height: 900 },
   scene: async (stage) => {
     const { page } = stage;
     await stage.workspace("acme-prod");

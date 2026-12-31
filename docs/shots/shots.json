@@ -1,7 +1,15 @@
 {
   "ai-access": {
     "width": 724,
-    "height": 919
+    "height": 1000
+  },
+  "ai-approve": {
+    "width": 856,
+    "height": 548
+  },
+  "ai-approve-window": {
+    "width": 1280,
+    "height": 720
   },
   "ai-chart": {
     "width": 1280,
@@ -29,7 +37,7 @@
   },
   "cascade-delete": {
     "width": 726,
-    "height": 575
+    "height": 596
   },
   "chart-export-menu": {
     "width": 1024,
@@ -61,7 +69,7 @@
   },
   "clickhouse-create-options": {
     "width": 872,
-    "height": 299
+    "height": 298
   },
   "command-palette": {
     "width": 640,
@@ -69,11 +77,11 @@
   },
   "compare-apply": {
     "width": 544,
-    "height": 276
+    "height": 300
   },
   "compare-tab": {
     "width": 1024,
-    "height": 1000
+    "height": 740
   },
   "confirm-writes": {
     "width": 1024,
@@ -85,7 +93,7 @@
   },
   "connect-engines": {
     "width": 720,
-    "height": 289
+    "height": 337
   },
   "connect-failed": {
     "width": 468,
@@ -93,7 +101,7 @@
   },
   "connect-form": {
     "width": 1280,
-    "height": 1257
+    "height": 1384
   },
   "connect-kerberos": {
     "width": 712,
@@ -117,7 +125,7 @@
   },
   "connect-sqlite": {
     "width": 720,
-    "height": 547
+    "height": 674
   },
   "connect-ssh": {
     "width": 676,
@@ -129,7 +137,15 @@
   },
   "connection-menu": {
     "width": 321,
-    "height": 580
+    "height": 826
+  },
+  "convert-plan": {
+    "width": 1024,
+    "height": 760
+  },
+  "convert-window": {
+    "width": 1280,
+    "height": 680
   },
   "dashboard": {
     "width": 1024,
@@ -142,6 +158,10 @@
       "tile": [2.3, 21.6],
       "tile-menu": [44, 22]
     }
+  },
+  "dashboard-html-window": {
+    "width": 1280,
+    "height": 842
   },
   "data-compare": {
     "width": 1024,
@@ -159,9 +179,29 @@
     "width": 1280,
     "height": 720
   },
+  "dbml-compare-window": {
+    "width": 1280,
+    "height": 720
+  },
+  "dbml-export": {
+    "width": 672,
+    "height": 536
+  },
+  "dependencies-window": {
+    "width": 1280,
+    "height": 690
+  },
   "dump-dialog": {
     "width": 672,
     "height": 898
+  },
+  "dump-file": {
+    "width": 1024,
+    "height": 760
+  },
+  "dump-file-window": {
+    "width": 1280,
+    "height": 720
   },
   "editor-activity": {
     "width": 1280,
@@ -199,9 +239,25 @@
     "width": 1300,
     "height": 791
   },
+  "er-design": {
+    "width": 1024,
+    "height": 860
+  },
+  "er-design-window": {
+    "width": 1280,
+    "height": 860
+  },
   "er-diagram": {
     "width": 1024,
     "height": 880
+  },
+  "files-query-window": {
+    "width": 1280,
+    "height": 720
+  },
+  "files-table": {
+    "width": 1024,
+    "height": 632
   },
   "hero-chart": {
     "width": 1280,
@@ -219,6 +275,22 @@
     "width": 1280,
     "height": 855
   },
+  "import-connections": {
+    "width": 704,
+    "height": 547
+  },
+  "import-connections-window": {
+    "width": 1280,
+    "height": 1100
+  },
+  "index-report": {
+    "width": 1024,
+    "height": 860
+  },
+  "index-report-window": {
+    "width": 1280,
+    "height": 804
+  },
   "license-choose": {
     "width": 608,
     "height": 674
@@ -226,6 +298,14 @@
   "license-key": {
     "width": 608,
     "height": 836
+  },
+  "many-databases": {
+    "width": 1024,
+    "height": 640
+  },
+  "many-databases-window": {
+    "width": 1280,
+    "height": 720
   },
   "mongodb-collection": {
     "width": 1024,
@@ -235,9 +315,21 @@
     "width": 726,
     "height": 530
   },
+  "mongodb-stages": {
+    "width": 1024,
+    "height": 860
+  },
+  "mongodb-stages-window": {
+    "width": 1280,
+    "height": 860
+  },
   "new-connection": {
     "width": 736,
-    "height": 1197
+    "height": 1324
+  },
+  "parameters-window": {
+    "width": 1280,
+    "height": 720
   },
   "password-store": {
     "width": 716,
@@ -249,7 +341,19 @@
   },
   "pg-pooler": {
     "width": 720,
-    "height": 1078
+    "height": 1099
+  },
+  "psql-script": {
+    "width": 1024,
+    "height": 704
+  },
+  "psql-script-window": {
+    "width": 1280,
+    "height": 720
+  },
+  "query-parameters": {
+    "width": 1024,
+    "height": 570
   },
   "query-plan": {
     "width": 1024,
@@ -261,14 +365,14 @@
     "pins": {
       "editor": [26.8, 27.9],
       "run": [27.5, 12.1],
-      "more": [88.4, 12.1],
+      "more": [87.2, 12.1],
       "switch": [71.1, 49.6],
       "result": [26.8, 54.6],
       "status": [1.2, 96.9]
     }
   },
   "query-transaction": {
-    "width": 724,
+    "width": 712,
     "height": 410
   },
   "redis-console": {
@@ -285,7 +389,7 @@
   },
   "restore-dialog": {
     "width": 672,
-    "height": 902
+    "height": 960
   },
   "result-chart": {
     "width": 1024,
@@ -299,6 +403,14 @@
     "width": 1024,
     "height": 747
   },
+  "scheduled-jobs-history": {
+    "width": 1024,
+    "height": 860
+  },
+  "scheduled-jobs-window": {
+    "width": 1280,
+    "height": 590
+  },
   "schema-diagram": {
     "width": 1280,
     "height": 880
@@ -307,15 +419,31 @@
     "width": 1280,
     "height": 720
   },
+  "schema-document-dialog": {
+    "width": 672,
+    "height": 638
+  },
+  "schema-document-window": {
+    "width": 1280,
+    "height": 720
+  },
   "schema-drop-table": {
     "width": 544,
-    "height": 354
+    "height": 592
   },
   "schema-new-table": {
     "width": 960,
     "height": 718
   },
   "schema-sequence": {
+    "width": 1280,
+    "height": 720
+  },
+  "schema-snapshot-save": {
+    "width": 672,
+    "height": 674
+  },
+  "schema-snapshot-window": {
     "width": 1280,
     "height": 720
   },
@@ -333,11 +461,19 @@
   },
   "settings-export": {
     "width": 709,
-    "height": 851
+    "height": 995
   },
   "settings-general": {
     "width": 1024,
     "height": 803
+  },
+  "slowest-queries-window": {
+    "width": 1280,
+    "height": 725
+  },
+  "sqlite-ssh-window": {
+    "width": 1280,
+    "height": 728
   },
   "structure-changes": {
     "width": 1024,
@@ -346,6 +482,14 @@
   "table-column-filter": {
     "width": 604,
     "height": 324
+  },
+  "table-impact-apply": {
+    "width": 544,
+    "height": 316
+  },
+  "table-impact-window": {
+    "width": 1280,
+    "height": 802
   },
   "table-import": {
     "width": 832,
@@ -373,7 +517,7 @@
   },
   "tables-cascade-list": {
     "width": 1006,
-    "height": 554
+    "height": 566
   },
   "tables-export": {
     "width": 1024,
@@ -394,6 +538,26 @@
   "tables-staged": {
     "width": 1280,
     "height": 640
+  },
+  "test-data-plan": {
+    "width": 1024,
+    "height": 900
+  },
+  "test-data-window": {
+    "width": 1280,
+    "height": 720
+  },
+  "undo-commit": {
+    "width": 1024,
+    "height": 520
+  },
+  "undo-commit-window": {
+    "width": 1280,
+    "height": 560
+  },
+  "used-by": {
+    "width": 718,
+    "height": 469
   },
   "workspace": {
     "width": 1024,

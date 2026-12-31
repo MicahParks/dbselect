@@ -180,10 +180,11 @@ export async function openTable(page: Page, schema: string, table: string) {
 
 /**
  * settled waits for what is arriving to arrive: a tab fades in and a note slides in, and axe measures text at
- * the contrast it has then. What moves for as long as something waits, a busy bar's stripes, never ends.
+ * the contrast it has then. What moves for as long as something waits, a busy bar's stripes, never ends. A page that
+ * watches for something keeps a request open, so its network is never idle and is not waited for.
  */
-export async function settled(page: Page) {
-  await page.waitForLoadState("networkidle");
+export async function settled(page: Page, watching = false) {
+  if (!watching) await page.waitForLoadState("networkidle");
   await page.waitForFunction(() =>
     document
       .getAnimations()

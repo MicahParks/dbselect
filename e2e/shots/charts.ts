@@ -17,11 +17,11 @@ export async function chartOf(page: Page) {
 export async function pick(
   page: Page,
   select: string,
-  option: string,
+  option: string | RegExp,
   within: Locator | Page = page,
 ) {
   await within.getByRole("combobox", { name: select, exact: true }).click();
-  await page.getByRole("option", { name: option, exact: true }).click();
+  await page.getByRole("option", { name: option, exact: typeof option === "string" }).click();
 }
 
 // A drag of whatever the locator finds, by the pointer, as a hand would move a divider or a column's edge.

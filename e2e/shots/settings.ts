@@ -81,7 +81,7 @@ export const shots: Shot[] = [
     // The export section whole: three of the four connections ticked, settings included, and the line under it
     // that says what the file will hold.
     name: "settings-export",
-    viewport: { width: 1024, height: 1500 },
+    viewport: { width: 1024, height: 1740 },
     config: four,
     clip: (page) => page.getByRole("region", { name: "Export" }),
     margin: 16,

@@ -27,6 +27,11 @@ These don't open: `mongodump` archives, Oracle® Data Pump files, SQL Server `.b
 
 **This dump**, the first tab, shows what made the file, from which server, and whether it's whole.
 
+<Shot
+  name="dump-file"
+  alt="This dump for a 41 MB file: it's whole, what made it, 13 tables and 864,942 rows, and a search for Hartwell found in four tables."
+/>
+
 - **Read** counts the tables, rows, views, functions, sequences, and indexes in the file.
 - **Passed over** lists what dbSelect understood and left out on purpose, such as settings, grants, and `psql` commands. Open a line to see each one as the file has it.
 - **Not understood** lists the statements and column types dbSelect doesn't know, each with its line. The rows around them are still read.

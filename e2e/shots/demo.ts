@@ -1,6 +1,6 @@
 // Loads the demo, Acme Inc's uptime-monitoring product, into the compose databases: demo.sql into the PostgreSQL
 // database acme; acme_staging, its staging server's database for the schema compare, as a copy of acme that
-// demo-staging.sql takes a release ahead; and seeds.ts's documents and keys, drawn from acme, into MongoDB and
+// demo-staging.sql takes a release ahead; a database for each region, as a copy demo-region.sql cuts down to it; and seeds.ts's documents and keys, drawn from acme, into MongoDB and
 // Redis. Each is loaded only when missing or when its source's hash changed, and only over what carries this
 // script's mark.
 import { execFile } from "node:child_process";
@@ -27,6 +27,8 @@ export const MONGODB = { ...POSTGRES, port: 27018 };
 export const REDIS = { ...POSTGRES, port: 6380, database: "2" };
 // The staging server's database, on the same PostgreSQL: acme's copy, its app schema a release ahead.
 export const STAGING = "acme_staging";
+// The regions' databases, copies of acme that each keep its own region's accounts.
+export const REGIONS = ["acme_ap", "acme_eu", "acme_us"];
 
 // The mark is a key a real keyspace would hold, since the picture of the keys shows it.
 const REDIS_MARK = "deploy:revision";
@@ -35,7 +37,7 @@ function hashOf(text: string): string {
   return createHash("sha256").update(text).digest("hex").slice(0, 12);
 }
 
-function owner(application = "just shots", database = POSTGRES.database) {
+export function owner(application = "just shots", database = POSTGRES.database) {
   return new pg.Client({
     host: POSTGRES.host,
     port: POSTGRES.port,
@@ -44,6 +46,17 @@ function owner(application = "just shots", database = POSTGRES.database) {
     password: POSTGRES.password,
     application_name: application,
   });
+}
+
+// Runs statements in one of the demo's databases as the server's superuser: what its owner, acme, may not do.
+export async function asSuperuser(database: string, ...statements: string[]) {
+  const client = new pg.Client({ connectionString: ADMIN.replace(/postgres$/, database) });
+  await client.connect();
+  try {
+    for (const statement of statements) await client.query(statement);
+  } finally {
+    await client.end();
+  }
 }
 
 async function stateOf(admin: pg.Client, database: string) {
@@ -100,7 +113,8 @@ async function loadPostgres(admin: pg.Client, database: string, file: string, te
   await client.connect();
   try {
     await client.query(sql);
-    await client.query("VACUUM (ANALYZE)");
+    // A copy is cut down from its template's size: rewritten, its tables are as large as the rows they keep.
+    await client.query(template === undefined ? "VACUUM (ANALYZE)" : "VACUUM (FULL, ANALYZE)");
   } finally {
     await client.end();
   }
@@ -257,11 +271,14 @@ export async function loadDemo(root: string, run: string): Promise<() => Promise
     // One run at a time checks and loads: runs side by side would each find the demo missing and load it.
     await admin.query("SELECT pg_advisory_lock(hashtext($1))", [MARK]);
     await loadPostgres(admin, POSTGRES.database, "demo.sql");
-    await loadPostgres(admin, STAGING, "demo-staging.sql", POSTGRES.database);
+    for (const database of [STAGING, ...REGIONS]) {
+      const file = database === STAGING ? "demo-staging.sql" : "demo-region.sql";
+      await loadPostgres(admin, database, file, POSTGRES.database);
+    }
     const seed = await accounts();
     await loadMongo(root, seed);
     await loadRedis(root, seed);
-    const holds = [POSTGRES.database, STAGING].map((database) =>
+    const holds = [POSTGRES.database, STAGING, ...REGIONS].map((database) =>
       owner(`just shots ${run}`, database),
     );
     for (const hold of holds) await hold.connect();
