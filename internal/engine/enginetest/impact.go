@@ -11,7 +11,8 @@ import (
 
 // ImpactCase is a schema change whose rule a suite holds to what it measures as the server makes the change.
 type ImpactCase struct {
-	Table  string
+	Table string
+	// Change nil is the table's drop.
 	Change *dbselectv1.TableChange
 	// Unknown is a change no rule covers, which must say so.
 	Unknown bool
@@ -115,6 +116,26 @@ func RenameColumn(name, to string) *dbselectv1.TableChange {
 
 func ColumnComment(name, comment string) *dbselectv1.TableChange {
 	return dbselectv1.TableChange_builder{SetColumnComment: dbselectv1.ColumnComment_builder{Name: new(name), Comment: new(comment)}.Build()}.Build()
+}
+
+func ReplaceTrigger(name, definition string) *dbselectv1.TableChange {
+	return dbselectv1.TableChange_builder{ReplaceTrigger: dbselectv1.TriggerReplacement_builder{Name: new(name), Definition: new(definition)}.Build()}.Build()
+}
+
+// Plan is a case's statements: its change's, or the table's drop's.
+func Plan(t *testing.T, db engine.SchemaComparer, schema string, c ImpactCase) []engine.Statement {
+	t.Helper()
+	var stmts []engine.Statement
+	var err error
+	if c.Change == nil {
+		stmts, err = db.PlanDrop(schema, c.Table)
+	} else {
+		stmts, err = db.PlanAlter(t.Context(), schema, c.Table, []*dbselectv1.TableChange{c.Change})
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	return stmts
 }
 
 // Judge is the rule's impact of one change, held to the engine's declaration of the capability.

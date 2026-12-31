@@ -147,6 +147,8 @@ func (a assessing) judge(c *dbselectv1.TableChange) *dbselectv1.ChangeImpact {
 		return engine.NotKnown("dbSelect has no rule for this change to a view.")
 	case a.sort != "heap":
 		return engine.NotKnown("dbSelect has not measured what a change to a table of this kind (" + a.sort + ") locks.")
+	case c == nil:
+		return instant()
 	}
 	switch c.WhichChange() {
 	case dbselectv1.TableChange_AddColumn_case:

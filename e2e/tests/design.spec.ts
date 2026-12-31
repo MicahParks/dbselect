@@ -300,6 +300,79 @@ test("a table the database changed since is refused by name, and what no longer 
   });
 });
 
+// The larger table is past the size under which a rewrite is over in a moment.
+const large = `
+  CREATE TABLE SRC.orders (id integer PRIMARY KEY, qty integer, note text);
+  CREATE TABLE SRC.regions (id integer PRIMARY KEY, name text);
+  INSERT INTO SRC.orders SELECT i, i, repeat('x', 200) FROM generate_series(1, 60000) i;
+  ANALYZE SRC.orders;`;
+
+test("a staged change that blocks a large table is marked and listed under the statements, and asked about before Apply", async ({
+  page,
+}) => {
+  await withSchemas(large, async (schema) => {
+    const diagram = await designing(page, schema);
+    const statements = bar(page).getByLabel("Statements of the pending diagram changes");
+    const blocking = bar(page).getByRole("list", {
+      name: "What the pending diagram changes block",
+    });
+    const asking = page.locator("wa-dialog[open]");
+
+    // A new table and a new name are the catalog's alone: nothing is said of either.
+    await page.getByRole("button", { name: "Add table" }).click();
+    await expect(panel(page).getByLabel("Table name")).toBeFocused();
+    await page.keyboard.type("sellers");
+    await diagram.getByRole("button", { name: "Design regions" }).click();
+    const renamed = page.waitForResponse(
+      (r) =>
+        r.url().includes("AssessSchemaChanges") &&
+        !!r.request().postData()?.includes("renameTable"),
+    );
+    await panel(page).getByLabel("Table name").fill("areas");
+    await panel(page).getByLabel("Name of new column").focus();
+    expect((await renamed).ok()).toBe(true);
+    await bar(page).getByRole("button", { name: "SQL", exact: true }).click();
+    await expect(statements).toContainText("RENAME TO");
+    await expect(bar(page).getByText(/block|not known/i)).toHaveCount(0);
+
+    await diagram.getByRole("button", { name: "Design orders" }).click();
+    await panel(page).getByLabel("Type of qty").fill("bigint");
+    const chip = bar(page).getByRole("button", { name: "1 blocks a table" });
+    await expect(chip).toHaveAttribute("aria-expanded", "true");
+    await expect(statements).toContainText("CREATE TABLE");
+    await expect(blocking.getByRole("listitem")).toHaveCount(1);
+    await expect(blocking).toContainText("Blocks reads and writes while it rewrites the table");
+    await expect(blocking).toContainText("about 60,000 rows");
+    for (const scheme of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme: scheme });
+      await expectAccessible(page, `what a design blocks, ${scheme}`);
+    }
+    await page.emulateMedia({ colorScheme: null });
+
+    // Closed, or its drawer covers the question once the page is narrow.
+    await panel(page).getByLabel("Table name").focus();
+    await page.keyboard.press("Escape");
+    await expect(panel(page)).toHaveCount(0);
+    const apply = bar(page).getByRole("button", { name: "Apply", exact: true });
+    await apply.click();
+    await expect(asking.getByRole("list", { name: "What blocks a table" })).toContainText(
+      /^orders: change column qty's type blocks reads and writes · \d+ MB$/,
+    );
+    const wide = page.viewportSize()!;
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(asking.getByText(/^orders: change column/)).toBeInViewport({ ratio: 1 });
+    await page.setViewportSize(wide);
+    await asking.getByRole("button", { name: "Cancel" }).click();
+    await expect(asking).toHaveCount(0);
+    expect(await columnsOf(schema, "orders")).toContain("qty integer");
+    await apply.click();
+    await asking.getByRole("button", { name: "Apply", exact: true }).click();
+    await expect(toast(page, "Applied 3 structure changes")).toBeVisible();
+    expect(await columnsOf(schema, "orders")).toContain("qty bigint");
+    expect(await columnsOf(schema, "areas")).toHaveLength(2);
+  });
+});
+
 test("a refused design changes nothing, and a read-only session saves its SQL but applies none", async ({
   page,
 }) => {

@@ -121,6 +121,8 @@ Where a gentler way exists, it's under the statement. For example, `CREATE INDEX
 
 Even an instant change waits for the transactions already open on its table, and everything that comes after waits behind it. Oracle refuses most changes at once instead (`ORA-00054`). Apply changes when no long transaction is running.
 
+SQLite reads a whole table or index to drop it, and locks the file meanwhile. The **Structure** tab, a schema compare, and the diagram's **Design** say so when the file is large. The other five databases drop a table at once.
+
 dbSelect knows this for six databases, by rules measured on their own servers. A newer version is judged by the rules of the newest one measured, and an older one is **locks not known**.
 
 | Database                       | Measured on                                   | The table's size                                                |

@@ -126,11 +126,11 @@ var impactCases = map[string]et.ImpactCase{
 	"add a trigger": {Change: dbselectv1.TableChange_builder{
 		AddTrigger: new("CREATE TRIGGER z BEFORE UPDATE ON dbselect_impact.t FOR EACH ROW EXECUTE FUNCTION dbselect_impact.touch()"),
 	}.Build()},
-	"replace a trigger": {Change: dbselectv1.TableChange_builder{ReplaceTrigger: dbselectv1.TriggerReplacement_builder{
-		Name: new("t_touch"), Definition: new("CREATE TRIGGER t_touch AFTER UPDATE ON dbselect_impact.t FOR EACH ROW EXECUTE FUNCTION dbselect_impact.touch()"),
-	}.Build()}.Build()},
+	"replace a trigger": {Change: et.ReplaceTrigger("t_touch", "CREATE TRIGGER t_touch AFTER UPDATE ON dbselect_impact.t FOR EACH ROW EXECUTE FUNCTION dbselect_impact.touch()")},
 	"drop a trigger":    {Change: dbselectv1.TableChange_builder{DropTrigger: new("t_touch")}.Build()},
 	"disable a trigger": {Change: dbselectv1.TableChange_builder{SetTriggerEnabled: dbselectv1.TriggerEnabled_builder{Name: new("t_touch")}.Build()}.Build()},
+	"drop the table":    {},
+	"comment on a view": {Table: "v", Change: dbselectv1.TableChange_builder{SetComment: new("c")}.Build()},
 	"change a view":     {Table: "v", Change: dbselectv1.TableChange_builder{SetViewQuery: new("SELECT id FROM dbselect_impact.parent WHERE id > 1")}.Build()},
 
 	"partitioned: add a column":         {Table: "parted", Change: et.AddColumn("x", "integer", "5", false)},
@@ -143,6 +143,8 @@ var impactCases = map[string]et.ImpactCase{
 	"partitioned: add a check":          {Table: "parted", Change: et.AddCheck("", "qty > 0")},
 	"partitioned: add a foreign key":    {Table: "parted", Change: et.AddForeignKey("", "parent_id", "dbselect_impact", "parent", "id")},
 	"partitioned: drop a column":        {Table: "parted", Change: dbselectv1.TableChange_builder{DropColumn: new("qty")}.Build()},
+	"partitioned: rename the table":     {Table: "parted", Change: dbselectv1.TableChange_builder{RenameTable: new("z")}.Build()},
+	"partitioned: drop the table":       {Table: "parted"},
 	"partitioned: comment on the table": {Table: "parted", Change: dbselectv1.TableChange_builder{SetComment: new("c")}.Build()},
 }
 
@@ -173,11 +175,7 @@ func testImpact(t *testing.T, url string) {
 				c.Table = "t"
 			}
 			impact := et.Judge(t, db, "dbselect_impact", c.Table, c.Change).GetChanges()[0]
-			stmts, err := db.PlanAlter(ctx, "dbselect_impact", c.Table, []*dbselectv1.TableChange{c.Change})
-			if err != nil {
-				t.Fatal(err)
-			}
-			got, lock := measureImpact(t, db, c.Table, stmts)
+			got, lock := measureImpact(t, db, c.Table, et.Plan(t, db, "dbselect_impact", c))
 			et.CheckImpact(t, c, impact, got)
 			if !c.Unknown && !strings.HasPrefix(name, "rename an index") && impact.GetLock() != lock {
 				t.Errorf("the rule names %q, and the server took %q", impact.GetLock(), lock)
@@ -222,7 +220,8 @@ func measureImpact(t *testing.T, db *PostgreSQL, table string, stmts []engine.St
 		t.Fatal(err)
 	}
 	got := et.Measured{Blocking: blocksNothing, Work: dbselectv1.TableWork_TABLE_WORK_NONE}
-	if before != after {
+	// A table dropped has no file left.
+	if before != after && after != "" {
 		got.Work = rewrites
 	} else if scansAfter > scansBefore {
 		got.Work = scans

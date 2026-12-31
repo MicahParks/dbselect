@@ -95,6 +95,9 @@ var impactCases = map[string]et.ImpactCase{
 	"add a trigger":                   {Change: dbselectv1.TableChange_builder{AddTrigger: new("CREATE TRIGGER impact_z BEFORE DELETE ON impact_t FOR EACH ROW BEGIN NULL; END;")}.Build()},
 	"drop a trigger":                  {Change: dbselectv1.TableChange_builder{DropTrigger: new("IMPACT_TOUCH")}.Build()},
 	"disable a trigger":               {Change: dbselectv1.TableChange_builder{SetTriggerEnabled: dbselectv1.TriggerEnabled_builder{Name: new("IMPACT_TOUCH")}.Build()}.Build()},
+	"replace a trigger":               {Change: et.ReplaceTrigger("IMPACT_TOUCH", "CREATE TRIGGER impact_touch BEFORE UPDATE ON impact_t FOR EACH ROW BEGIN NULL; END;")},
+	"drop the table":                  {Undo: []string{"PURGE TABLE impact_t"}},
+	"comment on a view":               {Table: "IMPACT_V", Change: dbselectv1.TableChange_builder{SetComment: new("c")}.Build()},
 	"change a view":                   {Table: "IMPACT_V", Change: dbselectv1.TableChange_builder{SetViewQuery: new("SELECT id FROM impact_parent WHERE id > 1")}.Build()},
 }
 
@@ -128,15 +131,13 @@ func TestImpact(t *testing.T) {
 					c.Table = "IMPACT_T"
 				}
 				impact := et.Judge(t, db, "DBSELECT", c.Table, c.Change).GetChanges()[0]
-				stmts, err := db.PlanAlter(t.Context(), "DBSELECT", c.Table, []*dbselectv1.TableChange{c.Change})
-				if err != nil {
-					t.Fatal(err)
-				}
+				stmts := et.Plan(t, db, "DBSELECT", c)
 				if fresh = c.Unknown; c.Unknown {
 					et.CheckImpact(t, c, impact, et.Measured{})
 					return
 				}
 				got := et.Measured{Blocking: blocksNothing, Work: workOf(t, db, stmts)}
+				runAll(t, db.db, c.Undo...)
 				if got.Work != dbselectv1.TableWork_TABLE_WORK_NONE {
 					runAll(t, db.db, impactSetup...)
 					if refusedBesideWrite(t, db, stmts[0].SQL) {

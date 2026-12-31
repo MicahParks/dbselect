@@ -872,6 +872,11 @@
   list-style: none;
 }
 
+.er-dropped-keys > .chip {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 .er-applied {
   max-height: 8rem;
   margin: 0;

@@ -123,6 +123,36 @@ func (d design) keys(t *testing.T) []string {
 	return out
 }
 
+// assessed holds the engine to a rule for each change to a table that exists: each impact names its statements, the
+// rename and the drop among them, and none is not known.
+func (d design) assessed(t *testing.T, changes []*dbselectv1.SchemaChange) {
+	t.Helper()
+	if _, ok := d.DB.(engine.ImpactAssessor); !ok {
+		return
+	}
+	tables, err := engine.AssessSchema(t.Context(), d.DB, d.Schema, changes, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	said := map[string]bool{}
+	for _, table := range tables {
+		for _, c := range table.GetChanges() {
+			said[table.GetName()+": "+c.GetChange()] = true
+			if c.GetWork() == dbselectv1.TableWork_TABLE_WORK_UNSPECIFIED || c.GetBlocking() == dbselectv1.Blocking_BLOCKING_UNSPECIFIED {
+				t.Errorf("%s: %s is not known: %s", table.GetName(), c.GetChange(), c.GetReason())
+			}
+		}
+	}
+	for _, want := range []string{d.name("dsn_live") + ": rename the table", d.name("dsn_gone") + ": drop the table"} {
+		if !said[want] {
+			t.Errorf("nothing is said of %q among %v", want, said)
+		}
+	}
+	if len(tables) != 3 {
+		t.Errorf("%d tables are assessed, want the three that exist", len(tables))
+	}
+}
+
 // DesignSuite plans and applies changes to many tables as one: two new tables whose foreign keys make a cycle, a
 // table that exists changed, renamed, and referencing one of them, and a table dropped with the key that references
 // it. Then one that the database refuses midway, and one whose tables changed since it was staged.
@@ -161,6 +191,7 @@ func DesignSuite(t *testing.T, fixture Designing) {
 	if got := d.changedSince(t, changes, was...); len(got) > 0 {
 		t.Fatalf("a schema nothing changed differs: %q", got)
 	}
+	d.assessed(t, changes)
 	stmts, err := engine.PlanSchema(ctx, d.DB, d.Schema, changes)
 	if err != nil {
 		t.Fatal(err)

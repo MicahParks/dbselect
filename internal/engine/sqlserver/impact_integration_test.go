@@ -24,7 +24,7 @@ const (
 
 var impactDrop = []string{
 	"DROP VIEW IF EXISTS impact.v",
-	"DROP TABLE IF EXISTS impact.t, impact.heap, impact.other, impact.lone, impact.temporary, impact.squeezed, impact.wide, impact.parent",
+	"DROP TABLE IF EXISTS impact.large, impact.t, impact.heap, impact.other, impact.lone, impact.temporary, impact.squeezed, impact.wide, impact.parent",
 }
 
 var impactSetup = append(impactDrop[:2:2],
@@ -101,7 +101,14 @@ var impactCases = map[string]et.ImpactCase{
 	"add a trigger":                      {Change: dbselectv1.TableChange_builder{AddTrigger: new("CREATE TRIGGER impact.z ON impact.t AFTER DELETE AS RETURN")}.Build()},
 	"drop a trigger":                     {Change: dbselectv1.TableChange_builder{DropTrigger: new("t_touch")}.Build()},
 	"disable a trigger":                  {Change: dbselectv1.TableChange_builder{SetTriggerEnabled: dbselectv1.TriggerEnabled_builder{Name: new("t_touch")}.Build()}.Build()},
-	"change a view":                      {Table: "v", Change: dbselectv1.TableChange_builder{SetViewQuery: new("SELECT id FROM impact.parent WHERE id > 1")}.Build()},
+	"replace a trigger":                  {Change: et.ReplaceTrigger("t_touch", "CREATE TRIGGER impact.t_touch ON impact.t AFTER UPDATE AS RETURN")},
+	// Its drop reads some 400 pages of the catalog, whatever its size, so it has many more.
+	"drop the table": {Table: "large", Setup: []string{
+		"CREATE TABLE impact.large (id INT NOT NULL PRIMARY KEY, pad CHAR(200) NOT NULL DEFAULT 'x')",
+		"INSERT INTO impact.large (id) SELECT TOP 100000 ROW_NUMBER() OVER (ORDER BY (SELECT 1)) FROM sys.all_columns a CROSS JOIN sys.all_columns b",
+	}},
+	"comment on a view": {Table: "v", Change: dbselectv1.TableChange_builder{SetComment: new("c")}.Build()},
+	"change a view":     {Table: "v", Change: dbselectv1.TableChange_builder{SetViewQuery: new("SELECT id FROM impact.parent WHERE id > 1")}.Build()},
 }
 
 func runAll(t *testing.T, db *sql.DB, statements ...string) {
@@ -125,11 +132,9 @@ func TestImpact(t *testing.T) {
 				if c.Table == "" {
 					c.Table = "t"
 				}
+				runAll(t, db.db, c.Setup...)
 				impact := et.Judge(t, db, "impact", c.Table, c.Change).GetChanges()[0]
-				stmts, err := db.PlanAlter(t.Context(), "impact", c.Table, []*dbselectv1.TableChange{c.Change})
-				if err != nil {
-					t.Fatal(err)
-				}
+				stmts := et.Plan(t, db, "impact", c)
 				// The first run reads the catalog's pages and compiles, so the second is measured.
 				measureImpact(t, db, c.Table, stmts)
 				got, lock := measureImpact(t, db, c.Table, stmts)

@@ -15,7 +15,8 @@ type ImpactAssessor interface {
 	TableAlterer
 	// Assess judges each of a table's changes by itself, in their order, and reads the table's size. It is by rules
 	// the engine's suite measured on every version it runs against, so a change, a version, or a table no rule covers
-	// is NotKnown, never harmless. It changes nothing. A table that is not there is ErrRelationNotFound.
+	// is NotKnown, never harmless. It changes nothing. A table that is not there is ErrRelationNotFound. A nil change
+	// is the table's drop.
 	Assess(ctx context.Context, schema, name string, changes []*dbselectv1.TableChange) (*dbselectv1.TableImpact, error)
 }
 
@@ -79,7 +80,7 @@ const (
 // AssessSchema is what a schema's changes do to the tables they alter, each table's in the order PlanSchema runs
 // them, or as they are listed. On an engine that applies them in one transaction, a change also blocks what a lock
 // taken before it on its table does, since each is held to the end. A table the changes make is empty, so what is added
-// to it is left out.
+// to it is left out, as is what is done to a view, a sequence, or an enum: none has rows of its own.
 func AssessSchema(ctx context.Context, db DB, schema string, changes []*dbselectv1.SchemaChange, asListed bool) ([]*dbselectv1.TableImpact, error) {
 	assessor, ok := db.(ImpactAssessor)
 	if !ok {
@@ -101,7 +102,12 @@ func AssessSchema(ctx context.Context, db DB, schema string, changes []*dbselect
 			made[c.GetCreateTable().GetName()] = true
 		}
 	}
-	steps = slices.DeleteFunc(steps, func(s step) bool { return s.alter == nil || made[s.table] })
+	for i, s := range steps {
+		if s.change.HasDropTable() {
+			steps[i].table = s.change.GetDropTable()
+		}
+	}
+	steps = slices.DeleteFunc(steps, func(s step) bool { return !s.change.HasDropTable() && (s.alter == nil || made[s.table]) })
 	if steps, err = renamed(ctx, db, comparer, schema, steps); err != nil {
 		return nil, err
 	}
@@ -111,8 +117,10 @@ func AssessSchema(ctx context.Context, db DB, schema string, changes []*dbselect
 	var tables []string
 	byTable := map[string][]step{}
 	for _, s := range steps {
-		if err := Refused(db, []*dbselectv1.TableChange{s.alter}); err != nil {
-			return nil, err
+		if s.alter != nil {
+			if err := Refused(db, []*dbselectv1.TableChange{s.alter}); err != nil {
+				return nil, err
+			}
 		}
 		if byTable[s.table] == nil {
 			tables = append(tables, s.table)
@@ -135,7 +143,7 @@ func AssessSchema(ctx context.Context, db DB, schema string, changes []*dbselect
 			c.SetChange(ChangeWords(alters[i]))
 			c.SetChangeIndex(uint32(byTable[name][i].index))
 		}
-		if err := statementsOf(ctx, assessor, schema, name, alters, judged, whole); err != nil {
+		if err := statementsOf(ctx, comparer, schema, name, alters, judged, whole); err != nil {
 			return nil, err
 		}
 		if together {
@@ -154,17 +162,39 @@ func AssessSchema(ctx context.Context, db DB, schema string, changes []*dbselect
 }
 
 // statementsOf gives each change's impact the statements that make it. A Whole engine plans them together, so its worst
-// impact has them all.
-func statementsOf(ctx context.Context, alterer TableAlterer, schema, name string, alters []*dbselectv1.TableChange, impacts []*dbselectv1.ChangeImpact, whole bool) error {
+// impact has them all, but for the table's drop.
+func statementsOf(ctx context.Context, comparer SchemaComparer, schema, name string, alters []*dbselectv1.TableChange, impacts []*dbselectv1.ChangeImpact, whole bool) error {
 	if whole {
-		stmts, err := alterer.PlanAlter(ctx, schema, name, alters)
+		var together []*dbselectv1.TableChange
+		var theirs []*dbselectv1.ChangeImpact
+		for i, c := range alters {
+			if c == nil {
+				stmts, err := comparer.PlanDrop(schema, name)
+				if err != nil {
+					return err
+				}
+				impacts[i].SetStatements(Displays(stmts))
+				continue
+			}
+			together, theirs = append(together, c), append(theirs, impacts[i])
+		}
+		if len(together) == 0 {
+			return nil
+		}
+		stmts, err := comparer.PlanAlter(ctx, schema, name, together)
 		if err == nil {
-			Worst(impacts...).SetStatements(Displays(stmts))
+			Worst(theirs...).SetStatements(Displays(stmts))
 		}
 		return err
 	}
 	for i, c := range alters {
-		stmts, err := alterer.PlanAlter(ctx, schema, name, []*dbselectv1.TableChange{c})
+		var stmts []Statement
+		var err error
+		if c == nil {
+			stmts, err = comparer.PlanDrop(schema, name)
+		} else {
+			stmts, err = comparer.PlanAlter(ctx, schema, name, []*dbselectv1.TableChange{c})
+		}
 		if err != nil {
 			return err
 		}
@@ -194,8 +224,11 @@ func hold(changes []*dbselectv1.ChangeImpact, kept string) {
 	}
 }
 
-// ChangeWords is a change in a few words.
+// ChangeWords is a change in a few words. A nil one is the table's drop.
 func ChangeWords(c *dbselectv1.TableChange) string {
+	if c == nil {
+		return "drop the table"
+	}
 	list := func(columns []string) string { return strings.Join(columns, ", ") }
 	switch c.WhichChange() {
 	case dbselectv1.TableChange_AddColumn_case:

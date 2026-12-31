@@ -39,10 +39,12 @@ var impactCases = map[string]et.ImpactCase{
 	"drop a check":               {Change: et.DropConstraint(dbselectv1.ConstraintKind_CONSTRAINT_KIND_CHECK, "positive")},
 	"add an index":               {Change: et.AddIndex("", false, "qty")},
 	"add a unique index":         {Change: et.AddIndex("t_uni", true, "qty")},
-	"drop an index":              {Change: dbselectv1.TableChange_builder{DropIndex: new("t_keyed")}.Build()},
+	"drop an index":              {Setup: []string{"CREATE INDEX t_pad ON t (pad)"}, Change: dbselectv1.TableChange_builder{DropIndex: new("t_pad")}.Build()},
 	"rename the table":           {Change: dbselectv1.TableChange_builder{RenameTable: new("z")}.Build()},
 	"add a trigger":              {Change: dbselectv1.TableChange_builder{AddTrigger: new("CREATE TRIGGER z BEFORE DELETE ON t BEGIN SELECT 1; END")}.Build()},
 	"drop a trigger":             {Change: dbselectv1.TableChange_builder{DropTrigger: new("touch")}.Build()},
+	"replace a trigger":          {Change: et.ReplaceTrigger("touch", "CREATE TRIGGER touch BEFORE DELETE ON t BEGIN SELECT 1; END")},
+	"drop the table":             {},
 	"change a view":              {Table: "v", Change: dbselectv1.TableChange_builder{SetViewQuery: new("SELECT id FROM t WHERE id > 1")}.Build()},
 }
 
@@ -79,17 +81,18 @@ func TestImpact(t *testing.T) {
 				if _, err := db.db.ExecContext(t.Context(), "PRAGMA journal_mode = "+journal); err != nil {
 					t.Fatal(err)
 				}
+				for _, s := range c.Setup {
+					if _, err := db.db.ExecContext(t.Context(), s); err != nil {
+						t.Fatal(err)
+					}
+				}
 				table := et.Judge(t, db, "main", c.Table, c.Change)
 				if table.GetFileSizeBytes() < 1<<20 || table.HasEstimatedRows() || table.HasSizeBytes() {
 					t.Errorf("the size read is %v", table)
 				}
 				impact := table.GetChanges()[0]
 				c.Gentle = journal == "delete" && !engine.Harmless(impact)
-				stmts, err := db.PlanAlter(t.Context(), "main", c.Table, []*dbselectv1.TableChange{c.Change})
-				if err != nil {
-					t.Fatal(err)
-				}
-				et.CheckImpact(t, c, impact, measureImpact(t, db, open(t, file, false), file, journal, stmts, impact))
+				et.CheckImpact(t, c, impact, measureImpact(t, db, open(t, file, false), file, journal, et.Plan(t, db, "main", c), impact))
 			})
 		}
 	}
@@ -190,7 +193,8 @@ func measureImpact(t *testing.T, db, other *DB, file, journal string, stmts []en
 	switch {
 	case log.Size() > whole.Size()*8/10:
 		got.Work = rewrites
-	case after-before > whole.Size()*8/10:
+	// The index dropped is nearly as large as its table.
+	case after-before > whole.Size()*4/10:
 		got.Work = dbselectv1.TableWork_TABLE_WORK_SCAN
 	}
 	return got
@@ -203,8 +207,10 @@ func TestAssessSchema(t *testing.T) {
 	alter := func(table string, change *dbselectv1.TableChange) *dbselectv1.SchemaChange {
 		return dbselectv1.SchemaChange_builder{AlterTable: dbselectv1.TableChanges_builder{Name: new(table), Changes: []*dbselectv1.TableChange{change}}.Build()}.Build()
 	}
-	if _, err := db.db.ExecContext(t.Context(), "CREATE TABLE impact (id INTEGER PRIMARY KEY, qty INTEGER)"); err != nil {
-		t.Fatal(err)
+	for _, s := range []string{"CREATE TABLE impact (id INTEGER PRIMARY KEY, qty INTEGER)", "CREATE TABLE gone (id INTEGER PRIMARY KEY)"} {
+		if _, err := db.db.ExecContext(t.Context(), s); err != nil {
+			t.Fatal(err)
+		}
 	}
 	changes := []*dbselectv1.SchemaChange{
 		dbselectv1.SchemaChange_builder{CreateTable: dbselectv1.NewTable_builder{Name: new("made"), Table: dbselectv1.TableSpec_builder{
@@ -213,13 +219,23 @@ func TestAssessSchema(t *testing.T) {
 		alter("made", et.AddIndex("", false, "id")),
 		alter("impact", et.AddColumn("x", "INTEGER", "", true)),
 		alter("impact", et.Retype("qty", "TEXT")),
+		dbselectv1.SchemaChange_builder{DropTable: new("gone")}.Build(),
 	}
 	for _, asListed := range []bool{false, true} {
 		tables, err := engine.AssessSchema(t.Context(), db, "main", changes, asListed)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if len(tables) != 1 || tables[0].GetName() != "impact" || !tables[0].GetSmall() || len(tables[0].GetChanges()) != 2 {
+		i := slices.IndexFunc(tables, func(t *dbselectv1.TableImpact) bool { return t.GetName() == "gone" })
+		if len(tables) != 2 || i < 0 {
+			t.Fatalf("the tables are %v", tables)
+		}
+		drop := tables[i].GetChanges()
+		if len(drop) != 1 || drop[0].GetChange() != "drop the table" || drop[0].GetChangeIndex() != 4 || drop[0].GetWork() != scans || !slices.Equal(drop[0].GetStatements(), []string{`DROP TABLE "main"."gone";`}) {
+			t.Errorf("the drop is %v", drop)
+		}
+		tables = slices.Delete(tables, i, i+1)
+		if tables[0].GetName() != "impact" || !tables[0].GetSmall() || len(tables[0].GetChanges()) != 2 {
 			t.Fatalf("the tables are %v", tables)
 		}
 		for _, c := range tables[0].GetChanges() {

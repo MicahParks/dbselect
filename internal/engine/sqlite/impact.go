@@ -20,6 +20,7 @@ const (
 	blocksWrites = dbselectv1.Blocking_BLOCKING_WRITES
 	blocksAll    = dbselectv1.Blocking_BLOCKING_READS_AND_WRITES
 
+	scans    = dbselectv1.TableWork_TABLE_WORK_SCAN
 	indexes  = dbselectv1.TableWork_TABLE_WORK_INDEX
 	rewrites = dbselectv1.TableWork_TABLE_WORK_REWRITE
 
@@ -70,6 +71,9 @@ func judge(c *dbselectv1.TableChange, virtual bool, works func(dbselectv1.TableW
 	if virtual {
 		return engine.NotKnown("The table is a virtual one, and what a change to it does is its module's to say.")
 	}
+	if c == nil {
+		return works(scans, "It reads the whole table to free its pages.")
+	}
 	switch c.WhichChange() {
 	case dbselectv1.TableChange_AddColumn_case:
 		column := c.GetAddColumn()
@@ -84,7 +88,9 @@ func judge(c *dbselectv1.TableChange, virtual bool, works func(dbselectv1.TableW
 		return works(rewrites, "SQLite changes this only by making the table again and copying every row.")
 	case dbselectv1.TableChange_AddIndex_case:
 		return works(indexes, "It reads every row to build the index.")
-	case dbselectv1.TableChange_DropIndex_case, dbselectv1.TableChange_RenameColumn_case, dbselectv1.TableChange_RenameTable_case,
+	case dbselectv1.TableChange_DropIndex_case:
+		return works(scans, "It reads the whole index to free its pages.")
+	case dbselectv1.TableChange_RenameColumn_case, dbselectv1.TableChange_RenameTable_case,
 		dbselectv1.TableChange_SetViewQuery_case, dbselectv1.TableChange_AddTrigger_case, dbselectv1.TableChange_ReplaceTrigger_case, dbselectv1.TableChange_DropTrigger_case:
 		return engine.Instant(blocksWrites, wholeFile)
 	}

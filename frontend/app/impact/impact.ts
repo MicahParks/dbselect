@@ -107,7 +107,7 @@ export function shortSize(table: TableImpact): string {
 const meanwhile: Record<TableWork, string> = {
   [TableWork.UNSPECIFIED]: "",
   [TableWork.NONE]: "",
-  [TableWork.SCAN]: "while it checks every row",
+  [TableWork.SCAN]: "while it reads every row",
   [TableWork.INDEX]: "while it builds the index",
   [TableWork.REWRITE]: "while it rewrites the table",
 };
@@ -115,7 +115,7 @@ const meanwhile: Record<TableWork, string> = {
 const works: Record<TableWork, string> = {
   [TableWork.UNSPECIFIED]: "",
   [TableWork.NONE]: "Changes the catalog",
-  [TableWork.SCAN]: "Checks every row",
+  [TableWork.SCAN]: "Reads every row",
   [TableWork.INDEX]: "Builds an index",
   [TableWork.REWRITE]: "Rewrites the table",
 };

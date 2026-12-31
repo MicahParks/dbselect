@@ -165,6 +165,8 @@ func (a assessing) judge(ctx context.Context, c *dbselectv1.TableChange) (*dbsel
 		return engine.NotKnown("dbSelect has no rule for this change to a view."), nil
 	case a.unmeasured != "":
 		return engine.NotKnown("dbSelect has not measured what a change to a " + a.unmeasured + " table locks."), nil
+	case c == nil:
+		return instant(), nil
 	}
 	switch c.WhichChange() {
 	case dbselectv1.TableChange_AddColumn_case:

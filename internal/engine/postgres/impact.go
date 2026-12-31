@@ -166,6 +166,9 @@ func (a assessing) judge(ctx context.Context, c *dbselectv1.TableChange) (*dbsel
 }
 
 func (a assessing) rule(ctx context.Context, c *dbselectv1.TableChange) (*dbselectv1.ChangeImpact, error) {
+	if c == nil {
+		return instant(accessExclusive), nil
+	}
 	rel := ident(a.schema, a.name)
 	alter := "ALTER TABLE " + rel + " "
 	switch c.WhichChange() {

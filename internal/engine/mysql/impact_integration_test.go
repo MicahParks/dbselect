@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/go-sql-driver/mysql"
 
@@ -168,6 +169,102 @@ func TestImpact(t *testing.T) {
 	}
 }
 
+// TestImpactCatalog holds the changes made by statements that take no ALGORITHM to the catalog alone: the session reads
+// and writes far fewer rows than the table has, and the table stays the one it was.
+func TestImpactCatalog(t *testing.T) {
+	const rows = 8192
+	for name, server := range servers {
+		t.Run(name, func(t *testing.T) {
+			db := open(t, server.env, false)
+			conn, err := db.db.Conn(t.Context())
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer func() { _ = conn.Close() }()
+			run := func(statements ...string) {
+				t.Helper()
+				for _, s := range statements {
+					if _, err := conn.ExecContext(context.WithoutCancel(t.Context()), s); err != nil {
+						t.Fatalf("%s: %v", s, err)
+					}
+				}
+			}
+			drop := []string{"DROP VIEW IF EXISTS impact_v", "DROP TABLE IF EXISTS impact_many"}
+			t.Cleanup(func() {
+				for _, s := range drop {
+					_, _ = db.db.ExecContext(context.Background(), s)
+				}
+			})
+			run(drop...)
+			run("CREATE TABLE impact_many (id INT AUTO_INCREMENT PRIMARY KEY, pad CHAR(200))", "INSERT INTO impact_many (pad) VALUES ('x')")
+			for n := 1; n < rows; n *= 2 {
+				run("INSERT INTO impact_many (pad) SELECT pad FROM impact_many")
+			}
+			run("CREATE TRIGGER impact_seen BEFORE UPDATE ON impact_many FOR EACH ROW SET NEW.pad = 'y'", "CREATE VIEW impact_v AS SELECT id FROM impact_many")
+			root := rootOf(t, server.env)
+			tables := "INNODB_TABLES"
+			if db.info.Engine == dbselectv1.Engine_ENGINE_MARIADB {
+				tables = "INNODB_SYS_TABLES"
+			}
+			state := func() (table, touched int) {
+				t.Helper()
+				if err := root.QueryRowContext(t.Context(), "SELECT COALESCE(MAX(TABLE_ID), 0) FROM information_schema."+tables+" WHERE NAME = ?", schema+"/impact_many").Scan(&table); err != nil {
+					t.Fatal(err)
+				}
+				counted, err := conn.QueryContext(t.Context(), "SHOW SESSION STATUS WHERE Variable_name LIKE 'Handler\\_read%' OR Variable_name IN ('Handler_write', 'Handler_update', 'Handler_delete')")
+				if err != nil {
+					t.Fatal(err)
+				}
+				defer func() { _ = counted.Close() }()
+				for counted.Next() {
+					var name string
+					var n int
+					if err := counted.Scan(&name, &n); err != nil {
+						t.Fatal(err)
+					}
+					touched += n
+				}
+				if err := counted.Err(); err != nil {
+					t.Fatal(err)
+				}
+				return table, touched
+			}
+			_, before := state()
+			run("DO (SELECT COUNT(pad) FROM impact_many)")
+			if _, after := state(); after-before < rows {
+				t.Fatalf("reading the whole table counts %d rows", after-before)
+			}
+			// In this order: the trigger added is replaced, then dropped, and the table goes last.
+			for _, c := range []et.ImpactCase{
+				{Table: "impact_many", Change: dbselectv1.TableChange_builder{AddTrigger: new("CREATE TRIGGER impact_z BEFORE DELETE ON impact_many FOR EACH ROW SET @x = 1")}.Build()},
+				{Table: "impact_many", Change: et.ReplaceTrigger("impact_z", "CREATE TRIGGER impact_z BEFORE DELETE ON impact_many FOR EACH ROW SET @x = 2")},
+				{Table: "impact_many", Change: dbselectv1.TableChange_builder{DropTrigger: new("impact_z")}.Build()},
+				{Table: "impact_v", Change: dbselectv1.TableChange_builder{SetViewQuery: new("SELECT id FROM impact_many WHERE id > 1")}.Build()},
+				{Table: "impact_many"},
+			} {
+				t.Run(engine.ChangeWords(c.Change), func(t *testing.T) {
+					impact := et.Judge(t, db.wrap(), schema, c.Table, c.Change).GetChanges()[0]
+					stmts := et.Plan(t, db.wrap().(engine.SchemaComparer), schema, c)
+					was, before := state()
+					for _, st := range stmts {
+						run(st.SQL)
+					}
+					is, after := state()
+					t.Logf("%d rows of %d", after-before, rows)
+					got := et.Measured{Blocking: blocksNothing, Work: none}
+					switch {
+					case is != was && c.Change != nil:
+						got.Work = rewrites
+					case after-before > rows/2:
+						got.Work = dbselectv1.TableWork_TABLE_WORK_SCAN
+					}
+					et.CheckImpact(t, c, impact, got)
+				})
+			}
+		})
+	}
+}
+
 // TestImpactVersions adds columns until MySQL keeps no more versions of a table's rows, and measures the next one.
 func TestImpactVersions(t *testing.T) {
 	for name, server := range servers {
@@ -319,13 +416,77 @@ func TestImpactUnasked(t *testing.T) {
 					if err != nil {
 						t.Fatal(err)
 					}
-					through, took := et.During(t, db.db, stmts[0].SQL, "UPDATE impact_large SET touched = 1 WHERE id = 1")
-					t.Logf("%d writes in %v, blocking %v", through, took, impact.GetBlocking())
+					through := writesDuring(t, db.db, stmts[0].SQL, "UPDATE impact_large SET touched = 1 WHERE id = 1")
+					t.Logf("%d writes, blocking %v", through, impact.GetBlocking())
 					if (through > 0) != (impact.GetBlocking() == blocksNothing) {
-						t.Errorf("%d writes went through in %v, and the rule says %v", through, took, impact.GetBlocking())
+						t.Errorf("%d writes went through, and the rule says %v", through, impact.GetBlocking())
 					}
 				})
 			}
 		})
+	}
+}
+
+// writesDuring counts another session's writes that began and ended while the server said it was copying or altering the
+// table. A busy server takes long to begin and to end a statement, so time does not tell its work from its edges.
+func writesDuring(t *testing.T, db *sql.DB, statement, write string) int {
+	t.Helper()
+	conn, err := db.Conn(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = conn.Close() }()
+	var id int64
+	if err := conn.QueryRowContext(t.Context(), "SELECT CONNECTION_ID()").Scan(&id); err != nil {
+		t.Fatal(err)
+	}
+	working := func() bool {
+		var stage string
+		if err := db.QueryRowContext(t.Context(), "SELECT COALESCE(MAX(STATE), '') FROM information_schema.PROCESSLIST WHERE ID = ?", id).Scan(&stage); err != nil {
+			t.Error(err)
+		}
+		return strings.EqualFold(stage, "copy to tmp table") || strings.EqualFold(stage, "altering table")
+	}
+	done, seen := make(chan error, 1), make(chan bool, 1)
+	ended := make(chan struct{})
+	go func() {
+		_, err := conn.ExecContext(t.Context(), statement)
+		close(ended)
+		done <- err
+	}()
+	// A write kept out waits until the statement ends, so another session looks for its work.
+	go func() {
+		worked := false
+		for {
+			select {
+			case <-ended:
+				seen <- worked
+				return
+			case <-time.After(5 * time.Millisecond):
+				worked = worked || working()
+			}
+		}
+	}()
+	through := 0
+	for {
+		before := working()
+		if _, err := db.ExecContext(t.Context(), write); err != nil {
+			t.Fatal(err)
+		}
+		if before && working() {
+			through++
+		}
+		select {
+		case err := <-done:
+			if err != nil {
+				t.Fatalf("%s: %v", statement, err)
+			}
+			if !<-seen {
+				t.Errorf("%s was never seen at work", statement)
+			}
+			return through
+		// Without a pause MySQL 8.0 hardly catches up with the writes it must repeat.
+		case <-time.After(5 * time.Millisecond):
+		}
 	}
 }

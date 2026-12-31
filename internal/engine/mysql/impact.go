@@ -161,6 +161,8 @@ func (a assessing) judge(c *dbselectv1.TableChange) *dbselectv1.ChangeImpact {
 		return engine.NotKnown("dbSelect has not measured what a change to a partitioned table locks here.")
 	case strings.EqualFold(a.rowFormat, "Compressed"):
 		return engine.NotKnown("dbSelect has not measured what a change to a compressed table locks.")
+	case c == nil:
+		return instant()
 	}
 	switch c.WhichChange() {
 	case dbselectv1.TableChange_AddColumn_case:
