@@ -214,7 +214,7 @@ export const sqliteFile = join(dir, "e2e.db");
  */
 export const toolsDir =
   process.env.DBSELECT_TEST_TOOLS ?? join(import.meta.dirname, "..", "dev", "tools");
-const toolPaths = Object.fromEntries(
+export const toolPaths = Object.fromEntries(
   ["pg_dump", "pg_restore", "psql", "sqlite3"].map((name) => [name, join(toolsDir, name)]),
 );
 
@@ -333,7 +333,8 @@ const server = (listenPort: number, config: string, site: StandInSite, home?: st
   reuseExistingServer: false,
 });
 
-const configSpecs = /(imports|mcp|queries|reporting|saved|settings|snippets|transfer)\.spec\.ts$/;
+const configSpecs =
+  /(folder|imports|mcp|queries|reporting|saved|settings|snippets|transfer)\.spec\.ts$/;
 const chartsSpec = /charts\.spec\.ts$/;
 const engineSpec = /engines\.spec\.ts$/;
 /**

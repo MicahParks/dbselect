@@ -33,7 +33,7 @@ A card's **More** menu (⋮) has:
 | **Connect read-only** | Opens the connection read-only this time only: the database refuses every write until you disconnect. It's off, with the reason, if the database can't hold a session read-only or the connection goes through a pooler. |
 | **Edit**              | Opens the connection form.                                                                                                                                                                                               |
 | **Duplicate**         | Opens the form filled in from this card, for a new name.                                                                                                                                                                 |
-| **Delete**            | Removes the connection, with its saved queries, dashboards, and charts, and its stored password. It asks first. A database it has open stays open.                                                                       |
+| **Delete**            | Removes the connection, with its saved queries, dashboards, and charts, and its stored password. Those [kept as files](/docs/saved-files) stay. It asks first. A database it has open stays open.                        |
 
 Around the cards:
 
@@ -57,15 +57,16 @@ The connection form is the same for a new connection and an edit.
 
 **More options** holds what most connections never change. Shut, it shows in chips what's set inside. It opens by itself on a connection that already has one of them set.
 
-| Option                                    | What it does                                                                                                    |
-| ----------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| **Store password in**                     | Where a saved connection's password is kept ([Where a password is kept](#where-a-password-is-kept)).            |
-| **SSH tunnel**                            | Reaches the database through an SSH server ([Reach a database through SSH](#reach-a-database-through-ssh)).     |
-| **Through a connection pooler**           | On PostgreSQL, for PgBouncer, Supavisor, or RDS Proxy in transaction mode ([Hosted](/docs/postgresql#hosted)).  |
-| **Read-only**                             | Opens the saved connection read-only every time ([Read-only connections](#read-only-connections)).              |
-| **Confirm writes**                        | Asks before anything that may write runs on the connection ([Confirm writes](#confirm-writes)).                 |
-| **Color**                                 | Marks the connection's card and its window ([Mark a connection with a color](#mark-a-connection-with-a-color)). |
-| **AI clients sign in as their own login** | Gives AI clients their own username and password ([AI login](/docs/ai-clients#a-login-of-its-own)).             |
+| Option                                    | What it does                                                                                                                                              |
+| ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Store password in**                     | Where a saved connection's password is kept ([Where a password is kept](#where-a-password-is-kept)).                                                      |
+| **SSH tunnel**                            | Reaches the database through an SSH server ([Reach a database through SSH](#reach-a-database-through-ssh)).                                               |
+| **Through a connection pooler**           | On PostgreSQL, for PgBouncer, Supavisor, or RDS Proxy in transaction mode ([Hosted](/docs/postgresql#hosted)).                                            |
+| **Read-only**                             | Opens the saved connection read-only every time ([Read-only connections](#read-only-connections)).                                                        |
+| **Confirm writes**                        | Asks before anything that may write runs on the connection ([Confirm writes](#confirm-writes)).                                                           |
+| **Color**                                 | Marks the connection's card and its window ([Mark a connection with a color](#mark-a-connection-with-a-color)).                                           |
+| **Kind**                                  | A word for what the connection opens, such as `billing`, which matches it to files ([Saved work as files](/docs/saved-files#match-files-to-connections)). |
+| **AI clients sign in as their own login** | Gives AI clients their own username and password ([AI login](/docs/ai-clients#a-login-of-its-own)).                                                       |
 
 ### Save or connect
 

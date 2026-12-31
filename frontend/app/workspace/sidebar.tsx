@@ -4,6 +4,8 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useState } from "react";
 
 import { TabPanel, Tabs } from "~/components/tabs";
+import { FolderStatus } from "~/gen/dbselect/v1/folder_pb";
+import { useFolder } from "~/lib/folder";
 import { persist, persisted } from "~/lib/persist";
 import { Catalog } from "./catalog";
 import { ChartList, useConnectionCharts } from "./chart-list";
@@ -30,6 +32,7 @@ export function Sidebar() {
   };
   const queries = useOfferedQueries();
   const { charts, dashboards } = useConnectionCharts();
+  const missing = useFolder()?.status === FolderStatus.MISSING;
   const kept = queries.length + charts.length + dashboards.length;
   return (
     <>
@@ -56,7 +59,7 @@ export function Sidebar() {
         <div className="sidebar-scroll">
           <QueryList />
           <ChartList />
-          {kept === 0 && (
+          {kept === 0 && !missing && (
             <div className="sidebar-empty">
               <FontAwesomeIcon icon={faBookmark} />
               <p>

@@ -21,7 +21,8 @@ type Chart struct {
 	Created time.Time `json:"created,omitzero"`
 }
 
-// ChartSpec is how a chart's result is drawn. It names the result's columns, never their positions.
+// ChartSpec is how a chart's result is drawn. It names the result's columns, never their positions. The order of its
+// fields is the order of a chart file's keys, so a new one goes at the end.
 type ChartSpec struct {
 	// Type is one of ChartTypes.
 	Type string `json:"type"`
@@ -136,7 +137,7 @@ func (c Chart) validate(connections []Connection) error {
 	case strings.TrimSpace(c.SQL) == "":
 		return errors.New("sql is required")
 	}
-	return c.ChartSpec.validate()
+	return c.ChartSpec.Validate()
 }
 
 func (s ChartSpec) round() bool {
@@ -164,7 +165,8 @@ func (s ChartSpec) rightColumns() []string {
 	return right
 }
 
-func (s ChartSpec) validate() error {
+// Validate checks how a chart is drawn, wherever the chart is kept.
+func (s ChartSpec) Validate() error {
 	switch {
 	case !slices.Contains(ChartTypes, s.Type):
 		return fmt.Errorf("type %q is not one of %v", s.Type, ChartTypes)

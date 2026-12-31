@@ -29,6 +29,7 @@ type Services struct {
 	Chart      dbselectv1connect.ChartServiceHandler
 	Dashboard  dbselectv1connect.DashboardServiceHandler
 	SavedQuery dbselectv1connect.SavedQueryServiceHandler
+	Folder     dbselectv1connect.FolderServiceHandler
 	Snippet    dbselectv1connect.SnippetServiceHandler
 	Reporting  dbselectv1connect.ReportingServiceHandler
 	Update     dbselectv1connect.UpdateServiceHandler
@@ -47,6 +48,7 @@ func App(sessions *session.Manager, services Services, dist fs.FS, interceptors 
 	dbselectv1connect.RegisterChartServiceHandler(rpc, services.Chart)
 	dbselectv1connect.RegisterDashboardServiceHandler(rpc, services.Dashboard)
 	dbselectv1connect.RegisterSavedQueryServiceHandler(rpc, services.SavedQuery)
+	dbselectv1connect.RegisterFolderServiceHandler(rpc, services.Folder)
 	dbselectv1connect.RegisterSnippetServiceHandler(rpc, services.Snippet)
 	dbselectv1connect.RegisterReportingServiceHandler(rpc, services.Reporting)
 	dbselectv1connect.RegisterUpdateServiceHandler(rpc, services.Update)
@@ -62,6 +64,7 @@ func App(sessions *session.Manager, services Services, dist fs.FS, interceptors 
 		dbselectv1connect.ChartServiceName,
 		dbselectv1connect.DashboardServiceName,
 		dbselectv1connect.SavedQueryServiceName,
+		dbselectv1connect.FolderServiceName,
 		dbselectv1connect.SnippetServiceName,
 		dbselectv1connect.ReportingServiceName,
 		dbselectv1connect.UpdateServiceName,
@@ -108,6 +111,8 @@ var polled = []string{
 	dbselectv1connect.ApprovalServiceWatchApprovalsProcedure,
 	dbselectv1connect.ChartServiceListChartsProcedure,
 	dbselectv1connect.DashboardServiceListDashboardsProcedure,
+	dbselectv1connect.SavedQueryServiceListSavedQueriesProcedure,
+	dbselectv1connect.FolderServiceGetFolderProcedure,
 	dbselectv1connect.ReportingServiceGetReportingProcedure,
 	dbselectv1connect.UpdateServiceGetUpdateProcedure,
 }
@@ -122,8 +127,8 @@ func (i *sessionInterceptor) intercept(next connect.ServerFunc) connect.ServerFu
 		if !ok {
 			return connect.NewError(connect.CodeInternal, "the call carries no headers")
 		}
-		// A screen polls the chart and dashboard lists to show what an AI client just made, and the reports
-		// to show what went. That is not a customer at work, and must not keep an idle session and its databases
+		// A screen polls the lists of what is saved to show what an AI client just made or what changed in the
+		// folder, and the reports to show what went. That is not a customer at work, and must not keep an idle session and its databases
 		// open.
 		used := !slices.Contains(polled, spec.Procedure)
 		sess := i.lookup(info.RequestHeader(), used)

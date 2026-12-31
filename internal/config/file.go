@@ -28,6 +28,7 @@ const (
 	keySnippets     = "snippets"
 	keyMCPToken     = "mcpToken"
 	keyReporting    = "reporting"
+	keySavedFolder  = "savedFolder"
 )
 
 // ErrInvalid marks a config the rules refuse. Its text names the key and the problem, for whoever wrote it.
@@ -222,7 +223,7 @@ func (c Config) Export(ctx context.Context, choice Export, secrets secret.Store)
 		switch key {
 		case keyVersion, keyConnections, keyCharts, keyDashboards, keySavedQueries, keySnippets, keyLicense:
 			return !isDefault
-		case keyMCPToken, keyReporting:
+		case keyMCPToken, keyReporting, keySavedFolder:
 			return false
 		}
 		return choice.Settings
@@ -267,7 +268,7 @@ func ParseImport(data []byte, build string) (Import, error) {
 	if err := validateConnections(cfg.Connections); err != nil {
 		return Import{}, Invalid(err)
 	}
-	for _, key := range []string{keyVersion, keyConnections, keyLicense, keyCharts, keyDashboards, keySavedQueries, keySnippets, keyMCPToken, keyReporting} {
+	for _, key := range []string{keyVersion, keyConnections, keyLicense, keyCharts, keyDashboards, keySavedQueries, keySnippets, keyMCPToken, keyReporting, keySavedFolder} {
 		delete(keys, key)
 	}
 	return Import{

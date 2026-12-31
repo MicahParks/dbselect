@@ -35,6 +35,7 @@ export function draftOf(saved: SavedConnection, engines: EngineTraits[]): Draft 
     port: String(traitsOf(engines, saved.engine)?.defaultPort ?? ""),
     readOnly: saved.readOnly,
     confirmWrites: saved.confirmWrites,
+    kind: saved.kind,
     color: saved.color,
     pooler: saved.pooler,
     mcpAccess: saved.mcpAccess,
@@ -276,6 +277,7 @@ export function savedOf(
   return {
     name: draft.name.trim(),
     ...targetOf(command ? { ...draft, password: "" } : draft, engines),
+    kind: draft.kind,
     mcpAccess: draft.mcpAccess,
     passwordStore: store ? PasswordStore.UNSPECIFIED : draft.passwordStore,
     passwordCommand: command ? splitCommand(draft.passwordCommand) : [],

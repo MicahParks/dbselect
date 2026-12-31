@@ -2,14 +2,21 @@ edition = "2024";
 
 package dbselect.v1;
 
-// SavedQuery is a query saved from the SQL editor, kept in the config file and opened into a query tab.
+import "dbselect/v1/folder.proto";
+
+// SavedQuery is a query saved from the SQL editor, kept in the config file or as a file of the folder, and opened into
+// a query tab.
 message SavedQuery {
   // id is given by the server. Output only.
   string id = 1;
   // name is required and holds no control character.
   string name = 2;
-  // connection names the saved connection it belongs to; empty offers it on every connection.
+  // connection names the saved connection it belongs to; empty offers it on every connection. It is empty on one of
+  // the folder, whose file says which connections it is for.
   string connection = 3;
-  // sql is required: one statement or several, as typed.
+  // sql is required: one statement or several, as typed. It is the whole file's text where the file is in conflict or
+  // broken, for the customer to mend.
   string sql = 4;
+  // file is set on a query kept in the folder.
+  FolderFile file = 5;
 }

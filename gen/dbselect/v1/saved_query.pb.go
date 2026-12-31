@@ -20,13 +20,15 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
-// SavedQuery is a query saved from the SQL editor, kept in the config file and opened into a query tab.
+// SavedQuery is a query saved from the SQL editor, kept in the config file or as a file of the folder, and opened into
+// a query tab.
 type SavedQuery struct {
 	state                  protoimpl.MessageState `protogen:"opaque.v1"`
 	xxx_hidden_Id          *string                `protobuf:"bytes,1,opt,name=id"`
 	xxx_hidden_Name        *string                `protobuf:"bytes,2,opt,name=name"`
 	xxx_hidden_Connection  *string                `protobuf:"bytes,3,opt,name=connection"`
 	xxx_hidden_Sql         *string                `protobuf:"bytes,4,opt,name=sql"`
+	xxx_hidden_File        *FolderFile            `protobuf:"bytes,5,opt,name=file"`
 	XXX_raceDetectHookData protoimpl.RaceDetectHookData
 	XXX_presence           [1]uint32
 	unknownFields          protoimpl.UnknownFields
@@ -98,24 +100,35 @@ func (x *SavedQuery) GetSql() string {
 	return ""
 }
 
+func (x *SavedQuery) GetFile() *FolderFile {
+	if x != nil {
+		return x.xxx_hidden_File
+	}
+	return nil
+}
+
 func (x *SavedQuery) SetId(v string) {
 	x.xxx_hidden_Id = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 4)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 5)
 }
 
 func (x *SavedQuery) SetName(v string) {
 	x.xxx_hidden_Name = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 4)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 5)
 }
 
 func (x *SavedQuery) SetConnection(v string) {
 	x.xxx_hidden_Connection = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 4)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 5)
 }
 
 func (x *SavedQuery) SetSql(v string) {
 	x.xxx_hidden_Sql = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 4)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 5)
+}
+
+func (x *SavedQuery) SetFile(v *FolderFile) {
+	x.xxx_hidden_File = v
 }
 
 func (x *SavedQuery) HasId() bool {
@@ -146,6 +159,13 @@ func (x *SavedQuery) HasSql() bool {
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 3)
 }
 
+func (x *SavedQuery) HasFile() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_File != nil
+}
+
 func (x *SavedQuery) ClearId() {
 	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
 	x.xxx_hidden_Id = nil
@@ -166,6 +186,10 @@ func (x *SavedQuery) ClearSql() {
 	x.xxx_hidden_Sql = nil
 }
 
+func (x *SavedQuery) ClearFile() {
+	x.xxx_hidden_File = nil
+}
+
 type SavedQuery_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
@@ -173,10 +197,14 @@ type SavedQuery_builder struct {
 	Id *string
 	// name is required and holds no control character.
 	Name *string
-	// connection names the saved connection it belongs to; empty offers it on every connection.
+	// connection names the saved connection it belongs to; empty offers it on every connection. It is empty on one of
+	// the folder, whose file says which connections it is for.
 	Connection *string
-	// sql is required: one statement or several, as typed.
+	// sql is required: one statement or several, as typed. It is the whole file's text where the file is in conflict or
+	// broken, for the customer to mend.
 	Sql *string
+	// file is set on a query kept in the folder.
+	File *FolderFile
 }
 
 func (b0 SavedQuery_builder) Build() *SavedQuery {
@@ -184,21 +212,22 @@ func (b0 SavedQuery_builder) Build() *SavedQuery {
 	b, x := &b0, m0
 	_, _ = b, x
 	if b.Id != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 4)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 5)
 		x.xxx_hidden_Id = b.Id
 	}
 	if b.Name != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 4)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 5)
 		x.xxx_hidden_Name = b.Name
 	}
 	if b.Connection != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 4)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 5)
 		x.xxx_hidden_Connection = b.Connection
 	}
 	if b.Sql != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 4)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 5)
 		x.xxx_hidden_Sql = b.Sql
 	}
+	x.xxx_hidden_File = b.File
 	return m0
 }
 
@@ -206,7 +235,7 @@ var File_dbselect_v1_saved_query_proto protoreflect.FileDescriptor
 
 const file_dbselect_v1_saved_query_proto_rawDesc = "" +
 	"\n" +
-	"\x1ddbselect/v1/saved_query.proto\x12\vdbselect.v1\"b\n" +
+	"\x1ddbselect/v1/saved_query.proto\x12\vdbselect.v1\x1a\x18dbselect/v1/folder.proto\"\x8f\x01\n" +
 	"\n" +
 	"SavedQuery\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
@@ -214,19 +243,22 @@ const file_dbselect_v1_saved_query_proto_rawDesc = "" +
 	"\n" +
 	"connection\x18\x03 \x01(\tR\n" +
 	"connection\x12\x10\n" +
-	"\x03sql\x18\x04 \x01(\tR\x03sqlB\xa8\x01\n" +
+	"\x03sql\x18\x04 \x01(\tR\x03sql\x12+\n" +
+	"\x04file\x18\x05 \x01(\v2\x17.dbselect.v1.FolderFileR\x04fileB\xa8\x01\n" +
 	"\x0fcom.dbselect.v1B\x0fSavedQueryProtoZ9github.com/MicahParks/dbselect/gen/dbselect/v1;dbselectv1\xa2\x02\x03DXX\xaa\x02\vDbselect.V1\xca\x02\vDbselect\\V1\xe2\x02\x17Dbselect\\V1\\GPBMetadata\xea\x02\fDbselect::V1b\beditionsp\xe9\a"
 
 var file_dbselect_v1_saved_query_proto_msgTypes = make([]protoimpl.MessageInfo, 1)
 var file_dbselect_v1_saved_query_proto_goTypes = []any{
 	(*SavedQuery)(nil), // 0: dbselect.v1.SavedQuery
+	(*FolderFile)(nil), // 1: dbselect.v1.FolderFile
 }
 var file_dbselect_v1_saved_query_proto_depIdxs = []int32{
-	0, // [0:0] is the sub-list for method output_type
-	0, // [0:0] is the sub-list for method input_type
-	0, // [0:0] is the sub-list for extension type_name
-	0, // [0:0] is the sub-list for extension extendee
-	0, // [0:0] is the sub-list for field type_name
+	1, // 0: dbselect.v1.SavedQuery.file:type_name -> dbselect.v1.FolderFile
+	1, // [1:1] is the sub-list for method output_type
+	1, // [1:1] is the sub-list for method input_type
+	1, // [1:1] is the sub-list for extension type_name
+	1, // [1:1] is the sub-list for extension extendee
+	0, // [0:1] is the sub-list for field type_name
 }
 
 func init() { file_dbselect_v1_saved_query_proto_init() }
@@ -234,6 +266,7 @@ func file_dbselect_v1_saved_query_proto_init() {
 	if File_dbselect_v1_saved_query_proto != nil {
 		return
 	}
+	file_dbselect_v1_folder_proto_init()
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{

@@ -21,6 +21,7 @@ import (
 	"github.com/MicahParks/dbselect/internal/chart"
 	"github.com/MicahParks/dbselect/internal/config"
 	"github.com/MicahParks/dbselect/internal/engine"
+	"github.com/MicahParks/dbselect/internal/folder"
 	"github.com/MicahParks/dbselect/internal/license"
 	"github.com/MicahParks/dbselect/internal/secret"
 )
@@ -37,6 +38,7 @@ SQL is written in the connection's own dialect.`
 type Server struct {
 	store    *config.Store
 	charts   *chart.Store
+	folder   *folder.Folder
 	reporter Reporter
 	l        *slog.Logger
 	conns    *conns
@@ -64,13 +66,14 @@ func (noReporter) Engine(string)          {}
 // keeps, and tells reporter, when there is one, what crash reports and usage analytics count. approvals takes the
 // writes a person must approve to the window. The handler follows the config the store started with for what a
 // running listener cannot change, and the config now for the rest.
-func New(store *config.Store, secrets secret.Store, drivers engine.Drivers, charts *chart.Store, approvals *approval.Broker, reporter Reporter, l *slog.Logger) *Server {
+func New(store *config.Store, secrets secret.Store, drivers engine.Drivers, charts *chart.Store, files *folder.Folder, approvals *approval.Broker, reporter Reporter, l *slog.Logger) *Server {
 	if reporter == nil {
 		reporter = noReporter{}
 	}
 	s := &Server{
 		store:    store,
 		charts:   charts,
+		folder:   files,
 		reporter: reporter,
 		l:        l,
 		conns:    &conns{store: store, secrets: secrets, drivers: drivers, reporter: reporter, l: l, open: make(map[key]*opened)},

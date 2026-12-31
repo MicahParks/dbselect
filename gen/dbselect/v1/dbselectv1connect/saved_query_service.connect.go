@@ -72,10 +72,12 @@ var (
 
 // SavedQueryServiceClient is a client for the dbselect.v1.SavedQueryService service.
 type SavedQueryServiceClient interface {
-	// ListSavedQueries returns every saved query, in the file's order (AIP-132).
+	// ListSavedQueries returns every saved query, in the file's order, and then the folder's by path (AIP-132). It does
+	// not count as use of a browser's session, so a screen may poll it.
 	ListSavedQueries(context.Context, *v1.ListSavedQueriesRequest) (*v1.ListSavedQueriesResponse, error)
 	CreateSavedQuery(context.Context, *v1.CreateSavedQueryRequest) (*v1.CreateSavedQueryResponse, error)
-	// UpdateSavedQuery replaces the saved query with the same id (AIP-134).
+	// UpdateSavedQuery replaces the saved query with the same id (AIP-134). One of the folder is written only over the
+	// revision its file names.
 	UpdateSavedQuery(context.Context, *v1.UpdateSavedQueryRequest) (*v1.UpdateSavedQueryResponse, error)
 	DeleteSavedQuery(context.Context, *v1.DeleteSavedQueryRequest) (*v1.DeleteSavedQueryResponse, error)
 }
@@ -88,10 +90,12 @@ func NewSavedQueryServiceClient(client *connect.Client) SavedQueryServiceClient 
 
 // SavedQueryServiceHandler is an implementation of the dbselect.v1.SavedQueryService service.
 type SavedQueryServiceHandler interface {
-	// ListSavedQueries returns every saved query, in the file's order (AIP-132).
+	// ListSavedQueries returns every saved query, in the file's order, and then the folder's by path (AIP-132). It does
+	// not count as use of a browser's session, so a screen may poll it.
 	ListSavedQueries(context.Context, *v1.ListSavedQueriesRequest) (*v1.ListSavedQueriesResponse, error)
 	CreateSavedQuery(context.Context, *v1.CreateSavedQueryRequest) (*v1.CreateSavedQueryResponse, error)
-	// UpdateSavedQuery replaces the saved query with the same id (AIP-134).
+	// UpdateSavedQuery replaces the saved query with the same id (AIP-134). One of the folder is written only over the
+	// revision its file names.
 	UpdateSavedQuery(context.Context, *v1.UpdateSavedQueryRequest) (*v1.UpdateSavedQueryResponse, error)
 	DeleteSavedQuery(context.Context, *v1.DeleteSavedQueryRequest) (*v1.DeleteSavedQueryResponse, error)
 }

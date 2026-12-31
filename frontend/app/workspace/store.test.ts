@@ -145,6 +145,40 @@ describe("WorkspaceStore", () => {
     ]);
   });
 
+  it("follows a file's text until its tab is edited, and says which file is gone", () => {
+    const store = new WorkspaceStore("db");
+    const file = { id: "queries/eu/a b.sql", name: "A", sql: "SELECT 1" };
+    const tab = store.openSaved(file);
+    expect(tab).toMatchObject({ id: "s-queries-eu-a-b-sql", base: "SELECT 1" });
+    expect(store.syncFiles([file])).toEqual([]);
+    expect(store.syncFiles([{ ...file, sql: "SELECT 2" }])).toEqual([file.id]);
+    expect(store.tab(tab.id)).toMatchObject({ sql: "SELECT 2", base: "SELECT 2" });
+    // Edited, the tab keeps its text, and its base still tells what it read.
+    store.updateQuery(tab.id, { sql: "SELECT mine" });
+    expect(store.syncFiles([{ ...file, sql: "SELECT 3" }])).toEqual([]);
+    expect(store.tab(tab.id)).toMatchObject({ sql: "SELECT mine", base: "SELECT 2" });
+    // The file saying what the tab does is no change.
+    expect(store.syncFiles([{ ...file, sql: "SELECT mine" }])).toEqual([]);
+    expect(store.tab(tab.id)).toMatchObject({ base: "SELECT mine" });
+    store.moved("query", file.id, "queries/b.sql", "B");
+    expect(store.tab(tab.id)).toMatchObject({ savedId: "queries/b.sql", title: "B" });
+    store.syncSaved(new Map(), (id) => id === "queries/b.sql");
+    expect(store.snapshot()).toEqual([
+      { id: tab.id, kind: "query", title: "B", sql: "SELECT mine", lost: "queries/b.sql" },
+    ]);
+  });
+
+  it("gives a chart's tab the id its file has, in its place in the strip", () => {
+    const store = new WorkspaceStore("db");
+    store.openChart("c1", "Revenue");
+    const query = store.newQueryTab();
+    const tab = store.moved("chart", "c1", "charts/revenue one.json");
+    expect(store.snapshot()).toEqual([tab, query]);
+    expect(tab).toMatchObject({ chartId: "charts/revenue one.json", title: "Revenue" });
+    expect(tabHref("abc", tab!)).toBe("/c/abc/chart/charts%2Frevenue%20one.json");
+    expect(store.moved("chart", "c1", "charts/x.json")).toBeUndefined();
+  });
+
   it("updates only the query tab named", () => {
     const store = new WorkspaceStore("db");
     const query = store.newQueryTab();

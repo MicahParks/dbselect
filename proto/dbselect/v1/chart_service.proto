@@ -3,9 +3,10 @@ edition = "2024";
 package dbselect.v1;
 
 import "dbselect/v1/chart.proto";
+import "dbselect/v1/folder.proto";
 import "dbselect/v1/result.proto";
 
-// ChartService keeps charts: the ones saved in the config file, and the ones in memory that a screen or an AI client
+// ChartService keeps charts: the ones saved in the config file or in the folder, and the ones in memory that a screen or an AI client
 // made.
 service ChartService {
   // ListCharts returns every chart, the unsaved first with the newest leading. It does not count as use of a
@@ -15,7 +16,8 @@ service ChartService {
   }
   rpc GetChart(GetChartRequest) returns (GetChartResponse);
   rpc CreateChart(CreateChartRequest) returns (CreateChartResponse);
-  // UpdateChart replaces the chart with the same id. An unsaved chart may become saved, never the reverse.
+  // UpdateChart replaces the chart with the same id. An unsaved chart may become saved, never the reverse. One of the
+  // folder is written only over the revision its file names, and one that becomes a file has a new id.
   rpc UpdateChart(UpdateChartRequest) returns (UpdateChartResponse);
   rpc DeleteChart(DeleteChartRequest) returns (DeleteChartResponse);
   // RunChart runs the chart's statement as a read-only query, on an open connection to the chart's saved
@@ -27,6 +29,8 @@ message ListChartsRequest {}
 
 message ListChartsResponse {
   repeated Chart charts = 1;
+  // folder_missing reports a folder that could not be read, so what it holds is not in the list, and is not gone.
+  bool folder_missing = 2;
 }
 
 message GetChartRequest {
@@ -39,6 +43,8 @@ message GetChartResponse {
 
 message CreateChartRequest {
   Chart chart = 1;
+  // place keeps a saved chart as a file of the folder; unset, in the config file.
+  FilePlace place = 2;
 }
 
 message CreateChartResponse {
@@ -47,6 +53,8 @@ message CreateChartResponse {
 
 message UpdateChartRequest {
   Chart chart = 1;
+  // place keeps an unsaved chart that becomes saved as a file of the folder; unset, in the config file.
+  FilePlace place = 2;
 }
 
 message UpdateChartResponse {
@@ -55,6 +63,8 @@ message UpdateChartResponse {
 
 message DeleteChartRequest {
   string id = 1;
+  // revision is that of the file, for a chart of the folder.
+  string revision = 2;
 }
 
 message DeleteChartResponse {}
@@ -62,6 +72,9 @@ message DeleteChartResponse {}
 message RunChartRequest {
   string id = 1;
   string connection_id = 2;
+  // revision is that of the file, for a chart of the folder: a statement changed since the screen read it is refused,
+  // not run unseen.
+  string revision = 3;
 }
 
 message RunChartResponse {

@@ -6,6 +6,8 @@ import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegen
 import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
 import type { Chart } from "./chart_pb";
 import { file_dbselect_v1_chart } from "./chart_pb";
+import type { FilePlace } from "./folder_pb";
+import { file_dbselect_v1_folder } from "./folder_pb";
 import type { ResultSet } from "./result_pb";
 import { file_dbselect_v1_result } from "./result_pb";
 import type { Message } from "@bufbuild/protobuf";
@@ -14,7 +16,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file dbselect/v1/chart_service.proto.
  */
 export const file_dbselect_v1_chart_service: GenFile = /*@__PURE__*/
-  fileDesc("Ch9kYnNlbGVjdC92MS9jaGFydF9zZXJ2aWNlLnByb3RvEgtkYnNlbGVjdC52MSITChFMaXN0Q2hhcnRzUmVxdWVzdCI4ChJMaXN0Q2hhcnRzUmVzcG9uc2USIgoGY2hhcnRzGAEgAygLMhIuZGJzZWxlY3QudjEuQ2hhcnQiHQoPR2V0Q2hhcnRSZXF1ZXN0EgoKAmlkGAEgASgJIjUKEEdldENoYXJ0UmVzcG9uc2USIQoFY2hhcnQYASABKAsyEi5kYnNlbGVjdC52MS5DaGFydCI3ChJDcmVhdGVDaGFydFJlcXVlc3QSIQoFY2hhcnQYASABKAsyEi5kYnNlbGVjdC52MS5DaGFydCI4ChNDcmVhdGVDaGFydFJlc3BvbnNlEiEKBWNoYXJ0GAEgASgLMhIuZGJzZWxlY3QudjEuQ2hhcnQiNwoSVXBkYXRlQ2hhcnRSZXF1ZXN0EiEKBWNoYXJ0GAEgASgLMhIuZGJzZWxlY3QudjEuQ2hhcnQiOAoTVXBkYXRlQ2hhcnRSZXNwb25zZRIhCgVjaGFydBgBIAEoCzISLmRic2VsZWN0LnYxLkNoYXJ0IiAKEkRlbGV0ZUNoYXJ0UmVxdWVzdBIKCgJpZBgBIAEoCSIVChNEZWxldGVDaGFydFJlc3BvbnNlIjQKD1J1bkNoYXJ0UmVxdWVzdBIKCgJpZBgBIAEoCRIVCg1jb25uZWN0aW9uX2lkGAIgASgJInUKEFJ1bkNoYXJ0UmVzcG9uc2USJgoGcmVzdWx0GAEgASgLMhYuZGJzZWxlY3QudjEuUmVzdWx0U2V0EhEKCXJvd19jb3VudBgCIAEoBBIRCgl0cnVuY2F0ZWQYAyABKAgSEwoLZHVyYXRpb25fbXMYBCABKAQy6gMKDENoYXJ0U2VydmljZRJSCgpMaXN0Q2hhcnRzEh4uZGJzZWxlY3QudjEuTGlzdENoYXJ0c1JlcXVlc3QaHy5kYnNlbGVjdC52MS5MaXN0Q2hhcnRzUmVzcG9uc2UiA5ACARJHCghHZXRDaGFydBIcLmRic2VsZWN0LnYxLkdldENoYXJ0UmVxdWVzdBodLmRic2VsZWN0LnYxLkdldENoYXJ0UmVzcG9uc2USUAoLQ3JlYXRlQ2hhcnQSHy5kYnNlbGVjdC52MS5DcmVhdGVDaGFydFJlcXVlc3QaIC5kYnNlbGVjdC52MS5DcmVhdGVDaGFydFJlc3BvbnNlElAKC1VwZGF0ZUNoYXJ0Eh8uZGJzZWxlY3QudjEuVXBkYXRlQ2hhcnRSZXF1ZXN0GiAuZGJzZWxlY3QudjEuVXBkYXRlQ2hhcnRSZXNwb25zZRJQCgtEZWxldGVDaGFydBIfLmRic2VsZWN0LnYxLkRlbGV0ZUNoYXJ0UmVxdWVzdBogLmRic2VsZWN0LnYxLkRlbGV0ZUNoYXJ0UmVzcG9uc2USRwoIUnVuQ2hhcnQSHC5kYnNlbGVjdC52MS5SdW5DaGFydFJlcXVlc3QaHS5kYnNlbGVjdC52MS5SdW5DaGFydFJlc3BvbnNlYghlZGl0aW9uc3DpBw", [file_dbselect_v1_chart, file_dbselect_v1_result]);
+  fileDesc("Ch9kYnNlbGVjdC92MS9jaGFydF9zZXJ2aWNlLnByb3RvEgtkYnNlbGVjdC52MSITChFMaXN0Q2hhcnRzUmVxdWVzdCJQChJMaXN0Q2hhcnRzUmVzcG9uc2USIgoGY2hhcnRzGAEgAygLMhIuZGJzZWxlY3QudjEuQ2hhcnQSFgoOZm9sZGVyX21pc3NpbmcYAiABKAgiHQoPR2V0Q2hhcnRSZXF1ZXN0EgoKAmlkGAEgASgJIjUKEEdldENoYXJ0UmVzcG9uc2USIQoFY2hhcnQYASABKAsyEi5kYnNlbGVjdC52MS5DaGFydCJeChJDcmVhdGVDaGFydFJlcXVlc3QSIQoFY2hhcnQYASABKAsyEi5kYnNlbGVjdC52MS5DaGFydBIlCgVwbGFjZRgCIAEoCzIWLmRic2VsZWN0LnYxLkZpbGVQbGFjZSI4ChNDcmVhdGVDaGFydFJlc3BvbnNlEiEKBWNoYXJ0GAEgASgLMhIuZGJzZWxlY3QudjEuQ2hhcnQiXgoSVXBkYXRlQ2hhcnRSZXF1ZXN0EiEKBWNoYXJ0GAEgASgLMhIuZGJzZWxlY3QudjEuQ2hhcnQSJQoFcGxhY2UYAiABKAsyFi5kYnNlbGVjdC52MS5GaWxlUGxhY2UiOAoTVXBkYXRlQ2hhcnRSZXNwb25zZRIhCgVjaGFydBgBIAEoCzISLmRic2VsZWN0LnYxLkNoYXJ0IjIKEkRlbGV0ZUNoYXJ0UmVxdWVzdBIKCgJpZBgBIAEoCRIQCghyZXZpc2lvbhgCIAEoCSIVChNEZWxldGVDaGFydFJlc3BvbnNlIkYKD1J1bkNoYXJ0UmVxdWVzdBIKCgJpZBgBIAEoCRIVCg1jb25uZWN0aW9uX2lkGAIgASgJEhAKCHJldmlzaW9uGAMgASgJInUKEFJ1bkNoYXJ0UmVzcG9uc2USJgoGcmVzdWx0GAEgASgLMhYuZGJzZWxlY3QudjEuUmVzdWx0U2V0EhEKCXJvd19jb3VudBgCIAEoBBIRCgl0cnVuY2F0ZWQYAyABKAgSEwoLZHVyYXRpb25fbXMYBCABKAQy6gMKDENoYXJ0U2VydmljZRJSCgpMaXN0Q2hhcnRzEh4uZGJzZWxlY3QudjEuTGlzdENoYXJ0c1JlcXVlc3QaHy5kYnNlbGVjdC52MS5MaXN0Q2hhcnRzUmVzcG9uc2UiA5ACARJHCghHZXRDaGFydBIcLmRic2VsZWN0LnYxLkdldENoYXJ0UmVxdWVzdBodLmRic2VsZWN0LnYxLkdldENoYXJ0UmVzcG9uc2USUAoLQ3JlYXRlQ2hhcnQSHy5kYnNlbGVjdC52MS5DcmVhdGVDaGFydFJlcXVlc3QaIC5kYnNlbGVjdC52MS5DcmVhdGVDaGFydFJlc3BvbnNlElAKC1VwZGF0ZUNoYXJ0Eh8uZGJzZWxlY3QudjEuVXBkYXRlQ2hhcnRSZXF1ZXN0GiAuZGJzZWxlY3QudjEuVXBkYXRlQ2hhcnRSZXNwb25zZRJQCgtEZWxldGVDaGFydBIfLmRic2VsZWN0LnYxLkRlbGV0ZUNoYXJ0UmVxdWVzdBogLmRic2VsZWN0LnYxLkRlbGV0ZUNoYXJ0UmVzcG9uc2USRwoIUnVuQ2hhcnQSHC5kYnNlbGVjdC52MS5SdW5DaGFydFJlcXVlc3QaHS5kYnNlbGVjdC52MS5SdW5DaGFydFJlc3BvbnNlYghlZGl0aW9uc3DpBw", [file_dbselect_v1_chart, file_dbselect_v1_folder, file_dbselect_v1_result]);
 
 /**
  * @generated from message dbselect.v1.ListChartsRequest
@@ -37,6 +39,13 @@ export type ListChartsResponse = Message<"dbselect.v1.ListChartsResponse"> & {
    * @generated from field: repeated dbselect.v1.Chart charts = 1;
    */
   charts: Chart[];
+
+  /**
+   * folder_missing reports a folder that could not be read, so what it holds is not in the list, and is not gone.
+   *
+   * @generated from field: bool folder_missing = 2;
+   */
+  folderMissing: boolean;
 };
 
 /**
@@ -88,6 +97,13 @@ export type CreateChartRequest = Message<"dbselect.v1.CreateChartRequest"> & {
    * @generated from field: dbselect.v1.Chart chart = 1;
    */
   chart?: Chart | undefined;
+
+  /**
+   * place keeps a saved chart as a file of the folder; unset, in the config file.
+   *
+   * @generated from field: dbselect.v1.FilePlace place = 2;
+   */
+  place?: FilePlace | undefined;
 };
 
 /**
@@ -122,6 +138,13 @@ export type UpdateChartRequest = Message<"dbselect.v1.UpdateChartRequest"> & {
    * @generated from field: dbselect.v1.Chart chart = 1;
    */
   chart?: Chart | undefined;
+
+  /**
+   * place keeps an unsaved chart that becomes saved as a file of the folder; unset, in the config file.
+   *
+   * @generated from field: dbselect.v1.FilePlace place = 2;
+   */
+  place?: FilePlace | undefined;
 };
 
 /**
@@ -156,6 +179,13 @@ export type DeleteChartRequest = Message<"dbselect.v1.DeleteChartRequest"> & {
    * @generated from field: string id = 1;
    */
   id: string;
+
+  /**
+   * revision is that of the file, for a chart of the folder.
+   *
+   * @generated from field: string revision = 2;
+   */
+  revision: string;
 };
 
 /**
@@ -191,6 +221,14 @@ export type RunChartRequest = Message<"dbselect.v1.RunChartRequest"> & {
    * @generated from field: string connection_id = 2;
    */
   connectionId: string;
+
+  /**
+   * revision is that of the file, for a chart of the folder: a statement changed since the screen read it is refused,
+   * not run unseen.
+   *
+   * @generated from field: string revision = 3;
+   */
+  revision: string;
 };
 
 /**
@@ -235,7 +273,7 @@ export const RunChartResponseSchema: GenMessage<RunChartResponse> = /*@__PURE__*
   messageDesc(file_dbselect_v1_chart_service, 11);
 
 /**
- * ChartService keeps charts: the ones saved in the config file, and the ones in memory that a screen or an AI client
+ * ChartService keeps charts: the ones saved in the config file or in the folder, and the ones in memory that a screen or an AI client
  * made.
  *
  * @generated from service dbselect.v1.ChartService
@@ -269,7 +307,8 @@ export const ChartService: GenService<{
     output: typeof CreateChartResponseSchema;
   },
   /**
-   * UpdateChart replaces the chart with the same id. An unsaved chart may become saved, never the reverse.
+   * UpdateChart replaces the chart with the same id. An unsaved chart may become saved, never the reverse. One of the
+   * folder is written only over the revision its file names, and one that becomes a file has a new id.
    *
    * @generated from rpc dbselect.v1.ChartService.UpdateChart
    */

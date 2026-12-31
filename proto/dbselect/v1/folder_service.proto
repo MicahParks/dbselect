@@ -1,0 +1,112 @@
+edition = "2024";
+
+package dbselect.v1;
+
+import "dbselect/v1/folder.proto";
+
+// FolderService chooses the folder that keeps saved queries, charts, and dashboards as files, and moves what is saved
+// into it and back. It runs no Git.
+service FolderService {
+  // GetFolder returns the folder as it is now. It does not count as use of a browser's session, so a screen may poll
+  // it.
+  rpc GetFolder(GetFolderRequest) returns (GetFolderResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // SetFolder chooses the folder, or with an empty path stops using one. It moves nothing.
+  rpc SetFolder(SetFolderRequest) returns (SetFolderResponse);
+  // PlanMoveToFolder returns what MoveToFolder would write. It writes nothing.
+  rpc PlanMoveToFolder(PlanMoveToFolderRequest) returns (PlanMoveToFolderResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // MoveToFolder writes what the config file keeps as files and takes it out of the config file, all or none.
+  rpc MoveToFolder(MoveToFolderRequest) returns (MoveToFolderResponse);
+  // MoveToConfig copies what the folder holds into the config file and stops using the folder. It deletes no file.
+  rpc MoveToConfig(MoveToConfigRequest) returns (MoveToConfigResponse);
+  // SetConnectionKind gives a saved connection a kind, or with an empty one takes it away.
+  rpc SetConnectionKind(SetConnectionKindRequest) returns (SetConnectionKindResponse);
+  // MoveQueryFile renames a query kept in the folder and moves its file to the name's own, in a subfolder.
+  rpc MoveQueryFile(MoveQueryFileRequest) returns (MoveQueryFileResponse);
+}
+
+message GetFolderRequest {}
+
+message GetFolderResponse {
+  Folder folder = 1;
+}
+
+message SetFolderRequest {
+  string path = 1;
+  // create makes the folder where it is not there.
+  bool create = 2;
+}
+
+message SetFolderResponse {
+  Folder folder = 1;
+}
+
+message PlanMoveToFolderRequest {}
+
+// MoveItem is one thing the config file keeps, and the file it would become.
+message MoveItem {
+  // id is its id in the config file.
+  string id = 1;
+  string name = 2;
+  // connection is empty for a query of every connection.
+  string connection = 3;
+  // path is under the folder; its first part says whether it is a query, a chart, or a dashboard.
+  string path = 4;
+  // problem is why it stays in the config file.
+  string problem = 5;
+  // beside is the free path it takes when it is asked for beside the file that has its name.
+  string beside = 6;
+  // renamed reports a name no file can bear, which is kept inside the file.
+  bool renamed = 7;
+}
+
+message PlanMoveToFolderResponse {
+  repeated MoveItem items = 1;
+  // unsaved_count is the charts and dashboards in memory alone, which no move takes.
+  uint32 unsaved_count = 2;
+}
+
+message MoveToFolderRequest {
+  // ids are the items to move; none is all of them.
+  repeated string ids = 1;
+  // kinds are the kinds to give connections that have none, by the connection's name. A connection keeps its kind.
+  map<string, string> kinds = 2;
+  // every_connection names the connections whose files name no kind.
+  repeated string every_connection = 3;
+  // beside are the items to write beside the file that has their name.
+  repeated string beside = 4;
+}
+
+message MoveToFolderResponse {
+  uint32 moved_count = 1;
+  // left_count is what stays in the config file.
+  uint32 left_count = 2;
+}
+
+message MoveToConfigRequest {}
+
+message MoveToConfigResponse {
+  uint32 moved_count = 1;
+}
+
+message SetConnectionKindRequest {
+  string connection = 1;
+  string kind = 2;
+}
+
+message SetConnectionKindResponse {}
+
+message MoveQueryFileRequest {
+  string id = 1;
+  string revision = 2;
+  string name = 3;
+  string subfolder = 4;
+}
+
+message MoveQueryFileResponse {
+  // id is the query's new one: its file's path.
+  string id = 1;
+}

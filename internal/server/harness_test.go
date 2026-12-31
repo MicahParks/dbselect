@@ -30,6 +30,7 @@ import (
 	"github.com/MicahParks/dbselect/internal/config"
 	"github.com/MicahParks/dbselect/internal/engine"
 	"github.com/MicahParks/dbselect/internal/engine/drivers"
+	"github.com/MicahParks/dbselect/internal/folder"
 	"github.com/MicahParks/dbselect/internal/license"
 	"github.com/MicahParks/dbselect/internal/mcpserver"
 	"github.com/MicahParks/dbselect/internal/report"
@@ -103,7 +104,8 @@ func serve(t *testing.T, cfg config.Config, drivers engine.Drivers, secrets secr
 	}
 	sessions := session.NewManager(session.IdleOf(store))
 	t.Cleanup(sessions.CloseAll)
-	charts := chart.New(store)
+	files := folder.New(store)
+	charts := chart.New(store, files)
 	reports, err := report.Open(store, nil, l)
 	if err != nil {
 		t.Fatal(err)
@@ -137,7 +139,7 @@ func serve(t *testing.T, cfg config.Config, drivers engine.Drivers, secrets secr
 	})
 	approvals := approval.New()
 	t.Cleanup(approvals.Close)
-	mcp := mcpserver.New(store, secrets, drivers, charts, approvals, nil, l)
+	mcp := mcpserver.New(store, secrets, drivers, charts, files, approvals, nil, l)
 	t.Cleanup(func() {
 		ctx, cancel := context.WithCancel(context.Background())
 		cancel()
@@ -153,7 +155,8 @@ func serve(t *testing.T, cfg config.Config, drivers engine.Drivers, secrets secr
 		Config:     service.NewConfig(store, secrets, mcp.Reopen, licenses, charts, drivers, testMCPCommand, listener.Status, l),
 		Chart:      service.NewChart(store, charts, l),
 		Dashboard:  service.NewDashboard(store, charts, l),
-		SavedQuery: service.NewSavedQuery(store, l),
+		SavedQuery: service.NewSavedQuery(store, files, l),
+		Folder:     service.NewFolder(store, files, charts, l),
 		Snippet:    service.NewSnippet(store, l),
 		Reporting:  service.NewReporting(store, reports, usage, sender, updates, licenses.Key, l),
 		Update:     service.NewUpdate(updates),
@@ -198,6 +201,7 @@ type browser struct {
 	charts     dbselectv1connect.ChartServiceClient
 	dashboards dbselectv1connect.DashboardServiceClient
 	queries    dbselectv1connect.SavedQueryServiceClient
+	folders    dbselectv1connect.FolderServiceClient
 	snippets   dbselectv1connect.SnippetServiceClient
 	reporting  dbselectv1connect.ReportingServiceClient
 	update     dbselectv1connect.UpdateServiceClient
@@ -220,6 +224,7 @@ func (s *testServer) browser(t *testing.T) *browser {
 		charts:     dbselectv1connect.NewChartServiceClient(client),
 		dashboards: dbselectv1connect.NewDashboardServiceClient(client),
 		queries:    dbselectv1connect.NewSavedQueryServiceClient(client),
+		folders:    dbselectv1connect.NewFolderServiceClient(client),
 		snippets:   dbselectv1connect.NewSnippetServiceClient(client),
 		reporting:  dbselectv1connect.NewReportingServiceClient(client),
 		update:     dbselectv1connect.NewUpdateServiceClient(client),

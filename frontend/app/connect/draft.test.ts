@@ -243,6 +243,7 @@ describe("a saved connection through the form", () => {
     engine: Engine.MARIADB,
     readOnly: true,
     confirmWrites: true,
+    kind: "billing",
     color: "#dc2626",
     mcpAccess: McpAccess.READ_ONLY,
     ssh: { host: "bastion", port: 2222, user: "ops" },
@@ -278,6 +279,7 @@ describe("a saved connection through the form", () => {
       tlsMode: "required",
       readOnly: true,
       confirmWrites: true,
+      kind: "billing",
       color: "#dc2626",
       mcpAccess: McpAccess.READ_ONLY,
       ssh: true,
@@ -294,6 +296,7 @@ describe("a saved connection through the form", () => {
     expect(saved.name).toBe("warehouse");
     expect(saved.readOnly).toBe(true);
     expect(saved.confirmWrites).toBe(true);
+    expect(saved.kind).toBe("billing");
     expect(saved.color).toBe("#dc2626");
     expect(saved.mcpAccess).toBe(McpAccess.READ_ONLY);
   });

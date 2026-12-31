@@ -4,6 +4,8 @@
 
 import type { GenEnum, GenFile, GenMessage } from "@bufbuild/protobuf/codegenv2";
 import { enumDesc, fileDesc, messageDesc } from "@bufbuild/protobuf/codegenv2";
+import type { FolderFile } from "./folder_pb";
+import { file_dbselect_v1_folder } from "./folder_pb";
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
 import type { Message } from "@bufbuild/protobuf";
@@ -12,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file dbselect/v1/dashboard.proto.
  */
 export const file_dbselect_v1_dashboard: GenFile = /*@__PURE__*/
-  fileDesc("ChtkYnNlbGVjdC92MS9kYXNoYm9hcmQucHJvdG8SC2Ric2VsZWN0LnYxIj0KBFRpbGUSEAoIY2hhcnRfaWQYASABKAkSIwoEc2l6ZRgCIAEoDjIVLmRic2VsZWN0LnYxLlRpbGVTaXplIswBCglEYXNoYm9hcmQSCgoCaWQYASABKAkSDQoFdGl0bGUYAiABKAkSEgoKY29ubmVjdGlvbhgDIAEoCRIgCgV0aWxlcxgEIAMoCzIRLmRic2VsZWN0LnYxLlRpbGUSLgoHcmVmcmVzaBgFIAEoDjIdLmRic2VsZWN0LnYxLkRhc2hib2FyZFJlZnJlc2gSDQoFc2F2ZWQYBiABKAgSLwoLY3JlYXRlX3RpbWUYByABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wKmIKCFRpbGVTaXplEhkKFVRJTEVfU0laRV9VTlNQRUNJRklFRBAAEhIKDlRJTEVfU0laRV9XSURFEAESEgoOVElMRV9TSVpFX1RBTEwQAhITCg9USUxFX1NJWkVfTEFSR0UQAyroAQoQRGFzaGJvYXJkUmVmcmVzaBIhCh1EQVNIQk9BUkRfUkVGUkVTSF9VTlNQRUNJRklFRBAAEiQKIERBU0hCT0FSRF9SRUZSRVNIX1RISVJUWV9TRUNPTkRTEAESIAocREFTSEJPQVJEX1JFRlJFU0hfT05FX01JTlVURRACEiIKHkRBU0hCT0FSRF9SRUZSRVNIX0ZJVkVfTUlOVVRFUxADEiUKIURBU0hCT0FSRF9SRUZSRVNIX0ZJRlRFRU5fTUlOVVRFUxAEEh4KGkRBU0hCT0FSRF9SRUZSRVNIX09ORV9IT1VSEAViCGVkaXRpb25zcOkH", [file_google_protobuf_timestamp]);
+  fileDesc("ChtkYnNlbGVjdC92MS9kYXNoYm9hcmQucHJvdG8SC2Ric2VsZWN0LnYxIj0KBFRpbGUSEAoIY2hhcnRfaWQYASABKAkSIwoEc2l6ZRgCIAEoDjIVLmRic2VsZWN0LnYxLlRpbGVTaXplIvMBCglEYXNoYm9hcmQSCgoCaWQYASABKAkSDQoFdGl0bGUYAiABKAkSEgoKY29ubmVjdGlvbhgDIAEoCRIgCgV0aWxlcxgEIAMoCzIRLmRic2VsZWN0LnYxLlRpbGUSLgoHcmVmcmVzaBgFIAEoDjIdLmRic2VsZWN0LnYxLkRhc2hib2FyZFJlZnJlc2gSDQoFc2F2ZWQYBiABKAgSLwoLY3JlYXRlX3RpbWUYByABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEiUKBGZpbGUYCCABKAsyFy5kYnNlbGVjdC52MS5Gb2xkZXJGaWxlKmIKCFRpbGVTaXplEhkKFVRJTEVfU0laRV9VTlNQRUNJRklFRBAAEhIKDlRJTEVfU0laRV9XSURFEAESEgoOVElMRV9TSVpFX1RBTEwQAhITCg9USUxFX1NJWkVfTEFSR0UQAyroAQoQRGFzaGJvYXJkUmVmcmVzaBIhCh1EQVNIQk9BUkRfUkVGUkVTSF9VTlNQRUNJRklFRBAAEiQKIERBU0hCT0FSRF9SRUZSRVNIX1RISVJUWV9TRUNPTkRTEAESIAocREFTSEJPQVJEX1JFRlJFU0hfT05FX01JTlVURRACEiIKHkRBU0hCT0FSRF9SRUZSRVNIX0ZJVkVfTUlOVVRFUxADEiUKIURBU0hCT0FSRF9SRUZSRVNIX0ZJRlRFRU5fTUlOVVRFUxAEEh4KGkRBU0hCT0FSRF9SRUZSRVNIX09ORV9IT1VSEAViCGVkaXRpb25zcOkH", [file_dbselect_v1_folder, file_google_protobuf_timestamp]);
 
 /**
  * Tile is one chart on a dashboard.
@@ -76,8 +78,8 @@ export type Dashboard = Message<"dbselect.v1.Dashboard"> & {
   refresh: DashboardRefresh;
 
   /**
-   * saved dashboards are in the config file, and hold saved charts alone. The others live until the server
-   * stops.
+   * saved dashboards are in the config file or in the folder, and hold charts saved in the same place alone. The
+   * others live until the server stops.
    *
    * @generated from field: bool saved = 6;
    */
@@ -89,6 +91,14 @@ export type Dashboard = Message<"dbselect.v1.Dashboard"> & {
    * @generated from field: google.protobuf.Timestamp create_time = 7;
    */
   createTime?: Timestamp | undefined;
+
+  /**
+   * file is set on a dashboard kept in the folder, whose connection is empty. Its tiles may name charts that are not
+   * there.
+   *
+   * @generated from field: dbselect.v1.FolderFile file = 8;
+   */
+  file?: FolderFile | undefined;
 };
 
 /**

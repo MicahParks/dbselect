@@ -61,7 +61,10 @@ type Config struct {
 	SavedQueries []SavedQuery `json:"savedQueries"`
 	// Snippets are the customer's own snippets of the SQL editor. The built-in ones are the editor's.
 	Snippets []Snippet `json:"snippets"`
-	License  License   `json:"license"`
+	// SavedFolder keeps saved queries, charts, and dashboards as files, in place of their keys above: the folder package
+	// reads and writes it. It is this machine's own path, so no export carries it and no import sets it. Empty is none.
+	SavedFolder string  `json:"savedFolder"`
+	License     License `json:"license"`
 	// Reporting is the customer's answer to the reporting screen: each copy's own, so no export carries it.
 	Reporting Reporting `json:"reporting"`
 }

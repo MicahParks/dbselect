@@ -36,6 +36,11 @@ const SETTINGS = [
   { to: "/settings", label: "General", keywords: "limits page size rows timeout advanced" },
   { to: "/settings/snippets", label: "Snippets", keywords: "sql editor templates abbreviations" },
   { to: "/settings/mcp", label: "AI clients", keywords: "mcp claude cursor token server" },
+  {
+    to: "/settings/folder",
+    label: "Folder",
+    keywords: "git repository files sql share team saved queries charts dashboards",
+  },
   { to: "/settings/reporting", label: "Privacy", keywords: "crash reports analytics reporting" },
   {
     to: "/settings/transfer",

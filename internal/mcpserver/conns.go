@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"reflect"
+	"slices"
 	"sync"
 	"time"
 
@@ -13,6 +14,7 @@ import (
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
 	"github.com/MicahParks/dbselect/internal/config"
 	"github.com/MicahParks/dbselect/internal/engine"
+	"github.com/MicahParks/dbselect/internal/folder"
 	"github.com/MicahParks/dbselect/internal/secret"
 )
 
@@ -178,6 +180,17 @@ func (c *conns) forget(k key, o *opened) {
 func (s *Server) offered(name string) bool {
 	entry, ok := s.store.Config().Connection(name)
 	return ok && entry.MCP != ""
+}
+
+// offeredOf are the connections turned on among those a file of the folder is for, only the one asked for where one is.
+// A file that was not read whole is for none.
+func (s *Server) offeredOf(file folder.File, only string) []string {
+	if file.State != folder.Read {
+		return nil
+	}
+	return slices.DeleteFunc(slices.Clone(file.Connections), func(name string) bool {
+		return !s.offered(name) || only != "" && name != only
+	})
 }
 
 // notOffered answers a name that is not saved and one that is turned off alike: which it is is not the

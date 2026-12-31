@@ -1,3 +1,4 @@
+import { faArrowsRotate } from "@fortawesome/sharp-solid-svg-icons/faArrowsRotate";
 import { faEye } from "@fortawesome/sharp-solid-svg-icons/faEye";
 import { faFileCode } from "@fortawesome/sharp-solid-svg-icons/faFileCode";
 import { faFunction } from "@fortawesome/sharp-solid-svg-icons/faFunction";
@@ -9,6 +10,7 @@ import { type Command, useCommands } from "~/components/palette";
 import { RelationKind, type Schema } from "~/gen/dbselect/v1/catalog_pb";
 import { Capability, type Connection } from "~/gen/dbselect/v1/connection_pb";
 import { can } from "~/lib/engine";
+import { refreshSaved, subfolderOf, useFolder } from "~/lib/folder";
 import { label, rememberConnection } from "~/lib/session";
 import { chartIconOf, dashboardIcon, useConnectionCharts } from "./chart-list";
 import { useWorkspace } from "./context";
@@ -24,6 +26,7 @@ export function useOpenCommands(connections: Connection[], schemas: Schema[] | u
   const navigate = useNavigate();
   const queries = useOfferedQueries();
   const { charts, dashboards } = useConnectionCharts();
+  const folder = useFolder();
   useCommands((): Command[] => [
     ...connections
       .filter((c) => c.id !== connection.id)
@@ -38,10 +41,23 @@ export function useOpenCommands(connections: Connection[], schemas: Schema[] | u
           void navigate(`/c/${c.id}`, { viewTransition: true });
         },
       })),
+    ...(folder
+      ? [
+          {
+            id: "ws:folder:read",
+            group: "Saved queries",
+            label: "Read the folder again",
+            icon: faArrowsRotate,
+            keywords: "refresh reload git pull files",
+            run: () => void refreshSaved(),
+          },
+        ]
+      : []),
     ...queries.map((q) => ({
       id: `ws:query:${q.id}`,
       group: "Saved queries",
       label: q.name,
+      detail: q.file ? subfolderOf(q.id) : undefined,
       icon: faFileCode,
       run: () => {
         store.openSaved(q);

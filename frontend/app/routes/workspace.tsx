@@ -2,10 +2,12 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef } from "react";
 import { Outlet, redirect, type ShouldRevalidateFunctionArgs, useParams } from "react-router";
 
-import type { SavedQuery } from "~/gen/dbselect/v1/saved_query_pb";
+import { notify } from "~/components/toast";
+import type { ListSavedQueriesResponse } from "~/gen/dbselect/v1/saved_query_service_pb";
 import { queryClient } from "~/lib/api";
 import { chartsQuery } from "~/lib/charts";
 import { dashboardsQuery } from "~/lib/dashboards";
+import { fileName, isFileId, movedIds } from "~/lib/folder";
 import { savedQueriesQuery } from "~/lib/saved-queries";
 import { fetchEngines, fetchSession, identity, rememberConnection } from "~/lib/session";
 import { fetchSettings } from "~/lib/settings";
@@ -37,9 +39,12 @@ export async function clientLoader({ params }: Route.ClientLoaderArgs) {
   return {
     connection,
     traits,
-    chartIds: charts?.charts.map((c) => c.id),
-    dashboardIds: dashboards?.dashboards.map((d) => d.id),
-    savedIds: saved?.savedQueries.map((q) => q.id),
+    charts: charts && { ids: charts.charts.map((c) => c.id), missing: charts.folderMissing },
+    dashboards: dashboards && {
+      ids: dashboards.dashboards.map((d) => d.id),
+      missing: dashboards.folderMissing,
+    },
+    saved: saved && { ids: saved.savedQueries.map((q) => q.id), missing: saved.folderMissing },
   };
 }
 
@@ -63,34 +68,52 @@ export function shouldRevalidate({
 }
 
 export default function Workspace({ loaderData }: Route.ComponentProps) {
-  const { connection, traits, chartIds, dashboardIds, savedIds } = loaderData;
+  const { connection, traits, charts, dashboards, saved } = loaderData;
   const store = useMemo(() => {
     const s = new WorkspaceStore(identity(connection));
-    if (chartIds) {
-      s.closeGone("chart", missing(chartIds));
+    for (const [from, to] of movedIds()) {
+      const kinds = [
+        ["query", saved],
+        ["chart", charts],
+        ["dashboard", dashboards],
+      ] as const;
+      for (const [kind, listed] of kinds) {
+        if (listed?.ids.includes(to) && !listed.ids.includes(from)) {
+          s.moved(kind, from, to);
+        }
+      }
     }
-    if (dashboardIds) {
-      s.closeGone("dashboard", missing(dashboardIds));
+    if (charts) {
+      s.closeGone("chart", gone(charts));
     }
-    if (savedIds) {
-      s.syncSaved(new Map(), missing(savedIds));
+    if (dashboards) {
+      s.closeGone("dashboard", gone(dashboards));
+    }
+    if (saved) {
+      s.syncSaved(new Map(), gone(saved));
     }
     return s;
-  }, [connection, chartIds, dashboardIds, savedIds]);
+  }, [connection, charts, dashboards, saved]);
   const params = useParams();
   useClosingGone(
     store,
     "chart",
-    useQuery(chartsQuery).data?.charts.map((c) => c.id),
+    useQuery({
+      ...chartsQuery,
+      select: (data) => ({ ids: data.charts.map((c) => c.id), missing: data.folderMissing }),
+    }).data,
     params.chartId,
   );
   useClosingGone(
     store,
     "dashboard",
-    useQuery(dashboardsQuery).data?.dashboards.map((d) => d.id),
+    useQuery({
+      ...dashboardsQuery,
+      select: (data) => ({ ids: data.dashboards.map((d) => d.id), missing: data.folderMissing }),
+    }).data,
     params.dashboardId,
   );
-  useSyncingSaved(store, useQuery(savedQueriesQuery).data?.savedQueries);
+  useSyncingSaved(store, useQuery(savedQueriesQuery).data);
   const stores = tableStores(connection.id);
   const workspace = useMemo(
     () => ({ connection, traits, store, ...stores }),
@@ -129,27 +152,40 @@ export default function Workspace({ loaderData }: Route.ComponentProps) {
   );
 }
 
-/** missing reports an id the list does not hold. */
-function missing(ids: string[]): (id: string) => boolean {
+/** Listed is the ids of a list. missing is a folder that could not be read: what it holds is not listed, nor gone. */
+interface Listed {
+  ids: string[];
+  missing: boolean;
+}
+
+/** gone reports an id the list does not hold and would. */
+function gone({ ids, missing }: Listed): (id: string) => boolean {
   const listed = new Set(ids);
-  return (id) => !listed.has(id);
+  return (id) => !listed.has(id) && !(missing && isFileId(id));
 }
 
 /**
  * useSyncingSaved names each tab linked to a saved query as the query is named now, and unlinks the tab of a saved
- * query deleted while the workspace is open. Only one seen in the list and then gone is unlinked, as useClosingGone
- * closes.
+ * query deleted while the workspace is open. A tab linked to a file follows the file's text. Only one seen in the list
+ * and then gone is unlinked, as useClosingGone closes.
  */
-function useSyncingSaved(store: WorkspaceStore, listed: SavedQuery[] | undefined) {
+function useSyncingSaved(store: WorkspaceStore, listed: ListSavedQueriesResponse | undefined) {
   const seen = useRef<Set<string> | null>(null);
   useEffect(() => {
     if (listed === undefined) {
       return;
     }
-    const names = new Map(listed.map((q) => [q.id, q.name]));
+    const names = new Map(listed.savedQueries.map((q) => [q.id, q.name]));
+    if (listed.folderMissing) {
+      store.syncSaved(names, () => false);
+      return;
+    }
     const before = seen.current;
     seen.current = new Set(names.keys());
     store.syncSaved(names, (id) => before !== null && before.has(id) && !names.has(id));
+    for (const path of store.syncFiles(listed.savedQueries.filter((q) => q.file))) {
+      notify(`${fileName(path)} changed on disk and was read again.`, "neutral");
+    }
   }, [listed, store]);
 }
 
@@ -161,16 +197,17 @@ function useSyncingSaved(store: WorkspaceStore, listed: SavedQuery[] | undefined
 function useClosingGone(
   store: WorkspaceStore,
   kind: "chart" | "dashboard",
-  listed: string[] | undefined,
+  listed: Listed | undefined,
   shown: string | undefined,
 ) {
   const seen = useRef<Set<string> | null>(null);
-  const key = listed?.join(" ");
+  // While the folder is missing nothing is taken for gone, and what was seen stays seen.
+  const key = listed?.missing ? undefined : listed?.ids.join("\n");
   useEffect(() => {
     if (key === undefined) {
       return;
     }
-    const ids = new Set(key.split(" "));
+    const ids = new Set(key.split("\n"));
     const before = seen.current;
     seen.current = ids;
     if (before) {

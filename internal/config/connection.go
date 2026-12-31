@@ -2,6 +2,8 @@ package config
 
 import (
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
 	"github.com/MicahParks/dbselect/internal/engine"
@@ -73,6 +75,9 @@ type Connection struct {
 	MCPLogin *Login `json:"mcpLogin,omitempty"`
 	// Color marks every window of the connection: "#rrggbb".
 	Color string `json:"color,omitempty"`
+	// Kind is a word for what the entry connects to, such as billing: a file in SavedFolder names it in place of the
+	// entry's own name, and several entries may share one.
+	Kind string `json:"kind,omitempty"`
 	// ConfirmWrites asks before anything that may write runs on the connection from the app's window.
 	ConfirmWrites bool `json:"confirmWrites,omitempty"`
 	// ImportedFrom is the tool an import read the entry from, one of ImportTools, until its password is saved or
@@ -117,6 +122,18 @@ func (c Connection) Params(cfg Config) engine.Params {
 		ClientCertificate: c.ClientCertificate.Params(),
 		AWS:               c.AWS.Params(),
 	}
+}
+
+// KindRule says what a kind is, for a refusal to end with.
+const KindRule = "a kind is a word such as billing, at most 40 letters, digits, spaces, hyphens, and underscores"
+
+// ValidKind reports a kind as the config file and a saved file keep one. It has no place for a dot, a colon, a slash,
+// or an at sign, so no host, URL, or login is one: a file with a kind is shared.
+func ValidKind(kind string) bool {
+	return kind != "" && utf8.RuneCountInString(kind) <= 40 && strings.TrimSpace(kind) == kind &&
+		!strings.ContainsFunc(kind, func(r rune) bool {
+			return r != ' ' && r != '-' && r != '_' && !unicode.IsLetter(r) && !unicode.IsDigit(r) && !unicode.IsMark(r)
+		})
 }
 
 // ValidColor reports a connection's color as the file keeps one: "#rrggbb".

@@ -51,20 +51,34 @@ func (d Dashboard) validate(connections []Connection, charts []Chart) error {
 		return errors.New("title is required")
 	case !slices.ContainsFunc(connections, func(conn Connection) bool { return conn.Name == d.Connection }):
 		return fmt.Errorf("connection %q is not a saved connection", d.Connection)
-	case d.Refresh != "" && !slices.Contains(DashboardRefreshes, d.Refresh):
-		return fmt.Errorf("refresh %q is not one of %v", d.Refresh, DashboardRefreshes)
 	}
 	for i, tile := range d.Tiles {
 		at := slices.IndexFunc(charts, func(c Chart) bool { return c.ID == tile.Chart })
 		switch {
-		case tile.Size != "" && !slices.Contains(TileSizes, tile.Size):
-			return fmt.Errorf("tiles[%d]: size %q is not one of %v", i, tile.Size, TileSizes)
 		case at < 0:
 			return fmt.Errorf("tiles[%d]: chart %q is not a chart here", i, tile.Chart)
 		case charts[at].Connection != d.Connection:
 			return fmt.Errorf("tiles[%d]: chart %q is of the connection %q, not %q", i, charts[at].Title, charts[at].Connection, d.Connection)
 		case slices.ContainsFunc(d.Tiles[:i], func(t Tile) bool { return t.Chart == tile.Chart }):
 			return fmt.Errorf("tiles[%d]: chart %q is on the dashboard already", i, charts[at].Title)
+		}
+	}
+	return d.ValidateLayout()
+}
+
+// ValidateLayout checks a dashboard's refresh and its tiles by themselves, whatever charts there are.
+func (d Dashboard) ValidateLayout() error {
+	if d.Refresh != "" && !slices.Contains(DashboardRefreshes, d.Refresh) {
+		return fmt.Errorf("refresh %q is not one of %v", d.Refresh, DashboardRefreshes)
+	}
+	for i, tile := range d.Tiles {
+		switch {
+		case tile.Chart == "":
+			return fmt.Errorf("tiles[%d]: chart is required", i)
+		case tile.Size != "" && !slices.Contains(TileSizes, tile.Size):
+			return fmt.Errorf("tiles[%d]: size %q is not one of %v", i, tile.Size, TileSizes)
+		case slices.ContainsFunc(d.Tiles[:i], func(t Tile) bool { return t.Chart == tile.Chart }):
+			return fmt.Errorf("tiles[%d]: chart %q is on the dashboard already", i, tile.Chart)
 		}
 	}
 	return nil

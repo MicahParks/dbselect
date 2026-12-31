@@ -249,6 +249,7 @@ type Dashboard struct {
 	xxx_hidden_Refresh     DashboardRefresh       `protobuf:"varint,5,opt,name=refresh,enum=dbselect.v1.DashboardRefresh"`
 	xxx_hidden_Saved       bool                   `protobuf:"varint,6,opt,name=saved"`
 	xxx_hidden_CreateTime  *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=create_time,json=createTime"`
+	xxx_hidden_File        *FolderFile            `protobuf:"bytes,8,opt,name=file"`
 	XXX_raceDetectHookData protoimpl.RaceDetectHookData
 	XXX_presence           [1]uint32
 	unknownFields          protoimpl.UnknownFields
@@ -342,19 +343,26 @@ func (x *Dashboard) GetCreateTime() *timestamppb.Timestamp {
 	return nil
 }
 
+func (x *Dashboard) GetFile() *FolderFile {
+	if x != nil {
+		return x.xxx_hidden_File
+	}
+	return nil
+}
+
 func (x *Dashboard) SetId(v string) {
 	x.xxx_hidden_Id = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 7)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 8)
 }
 
 func (x *Dashboard) SetTitle(v string) {
 	x.xxx_hidden_Title = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 7)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 8)
 }
 
 func (x *Dashboard) SetConnection(v string) {
 	x.xxx_hidden_Connection = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 7)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 8)
 }
 
 func (x *Dashboard) SetTiles(v []*Tile) {
@@ -363,16 +371,20 @@ func (x *Dashboard) SetTiles(v []*Tile) {
 
 func (x *Dashboard) SetRefresh(v DashboardRefresh) {
 	x.xxx_hidden_Refresh = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 7)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 8)
 }
 
 func (x *Dashboard) SetSaved(v bool) {
 	x.xxx_hidden_Saved = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 7)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 8)
 }
 
 func (x *Dashboard) SetCreateTime(v *timestamppb.Timestamp) {
 	x.xxx_hidden_CreateTime = v
+}
+
+func (x *Dashboard) SetFile(v *FolderFile) {
+	x.xxx_hidden_File = v
 }
 
 func (x *Dashboard) HasId() bool {
@@ -417,6 +429,13 @@ func (x *Dashboard) HasCreateTime() bool {
 	return x.xxx_hidden_CreateTime != nil
 }
 
+func (x *Dashboard) HasFile() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_File != nil
+}
+
 func (x *Dashboard) ClearId() {
 	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
 	x.xxx_hidden_Id = nil
@@ -446,6 +465,10 @@ func (x *Dashboard) ClearCreateTime() {
 	x.xxx_hidden_CreateTime = nil
 }
 
+func (x *Dashboard) ClearFile() {
+	x.xxx_hidden_File = nil
+}
+
 type Dashboard_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
@@ -457,11 +480,14 @@ type Dashboard_builder struct {
 	// tiles each hold a chart of the connection, once.
 	Tiles   []*Tile
 	Refresh *DashboardRefresh
-	// saved dashboards are in the config file, and hold saved charts alone. The others live until the server
-	// stops.
+	// saved dashboards are in the config file or in the folder, and hold charts saved in the same place alone. The
+	// others live until the server stops.
 	Saved *bool
 	// Output only.
 	CreateTime *timestamppb.Timestamp
+	// file is set on a dashboard kept in the folder, whose connection is empty. Its tiles may name charts that are not
+	// there.
+	File *FolderFile
 }
 
 func (b0 Dashboard_builder) Build() *Dashboard {
@@ -469,27 +495,28 @@ func (b0 Dashboard_builder) Build() *Dashboard {
 	b, x := &b0, m0
 	_, _ = b, x
 	if b.Id != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 7)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 8)
 		x.xxx_hidden_Id = b.Id
 	}
 	if b.Title != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 7)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 8)
 		x.xxx_hidden_Title = b.Title
 	}
 	if b.Connection != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 7)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 8)
 		x.xxx_hidden_Connection = b.Connection
 	}
 	x.xxx_hidden_Tiles = &b.Tiles
 	if b.Refresh != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 7)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 8)
 		x.xxx_hidden_Refresh = *b.Refresh
 	}
 	if b.Saved != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 7)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 8)
 		x.xxx_hidden_Saved = *b.Saved
 	}
 	x.xxx_hidden_CreateTime = b.CreateTime
+	x.xxx_hidden_File = b.File
 	return m0
 }
 
@@ -497,10 +524,10 @@ var File_dbselect_v1_dashboard_proto protoreflect.FileDescriptor
 
 const file_dbselect_v1_dashboard_proto_rawDesc = "" +
 	"\n" +
-	"\x1bdbselect/v1/dashboard.proto\x12\vdbselect.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"L\n" +
+	"\x1bdbselect/v1/dashboard.proto\x12\vdbselect.v1\x1a\x18dbselect/v1/folder.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"L\n" +
 	"\x04Tile\x12\x19\n" +
 	"\bchart_id\x18\x01 \x01(\tR\achartId\x12)\n" +
-	"\x04size\x18\x02 \x01(\x0e2\x15.dbselect.v1.TileSizeR\x04size\"\x86\x02\n" +
+	"\x04size\x18\x02 \x01(\x0e2\x15.dbselect.v1.TileSizeR\x04size\"\xb3\x02\n" +
 	"\tDashboard\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x1e\n" +
@@ -511,7 +538,8 @@ const file_dbselect_v1_dashboard_proto_rawDesc = "" +
 	"\arefresh\x18\x05 \x01(\x0e2\x1d.dbselect.v1.DashboardRefreshR\arefresh\x12\x14\n" +
 	"\x05saved\x18\x06 \x01(\bR\x05saved\x12;\n" +
 	"\vcreate_time\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\n" +
-	"createTime*b\n" +
+	"createTime\x12+\n" +
+	"\x04file\x18\b \x01(\v2\x17.dbselect.v1.FolderFileR\x04file*b\n" +
 	"\bTileSize\x12\x19\n" +
 	"\x15TILE_SIZE_UNSPECIFIED\x10\x00\x12\x12\n" +
 	"\x0eTILE_SIZE_WIDE\x10\x01\x12\x12\n" +
@@ -534,17 +562,19 @@ var file_dbselect_v1_dashboard_proto_goTypes = []any{
 	(*Tile)(nil),                  // 2: dbselect.v1.Tile
 	(*Dashboard)(nil),             // 3: dbselect.v1.Dashboard
 	(*timestamppb.Timestamp)(nil), // 4: google.protobuf.Timestamp
+	(*FolderFile)(nil),            // 5: dbselect.v1.FolderFile
 }
 var file_dbselect_v1_dashboard_proto_depIdxs = []int32{
 	0, // 0: dbselect.v1.Tile.size:type_name -> dbselect.v1.TileSize
 	2, // 1: dbselect.v1.Dashboard.tiles:type_name -> dbselect.v1.Tile
 	1, // 2: dbselect.v1.Dashboard.refresh:type_name -> dbselect.v1.DashboardRefresh
 	4, // 3: dbselect.v1.Dashboard.create_time:type_name -> google.protobuf.Timestamp
-	4, // [4:4] is the sub-list for method output_type
-	4, // [4:4] is the sub-list for method input_type
-	4, // [4:4] is the sub-list for extension type_name
-	4, // [4:4] is the sub-list for extension extendee
-	0, // [0:4] is the sub-list for field type_name
+	5, // 4: dbselect.v1.Dashboard.file:type_name -> dbselect.v1.FolderFile
+	5, // [5:5] is the sub-list for method output_type
+	5, // [5:5] is the sub-list for method input_type
+	5, // [5:5] is the sub-list for extension type_name
+	5, // [5:5] is the sub-list for extension extendee
+	0, // [0:5] is the sub-list for field type_name
 }
 
 func init() { file_dbselect_v1_dashboard_proto_init() }
@@ -552,6 +582,7 @@ func file_dbselect_v1_dashboard_proto_init() {
 	if File_dbselect_v1_dashboard_proto != nil {
 		return
 	}
+	file_dbselect_v1_folder_proto_init()
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{

@@ -64,10 +64,13 @@ func (b0 ListChartsRequest_builder) Build() *ListChartsRequest {
 }
 
 type ListChartsResponse struct {
-	state             protoimpl.MessageState `protogen:"opaque.v1"`
-	xxx_hidden_Charts *[]*Chart              `protobuf:"bytes,1,rep,name=charts"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	state                    protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Charts        *[]*Chart              `protobuf:"bytes,1,rep,name=charts"`
+	xxx_hidden_FolderMissing bool                   `protobuf:"varint,2,opt,name=folder_missing,json=folderMissing"`
+	XXX_raceDetectHookData   protoimpl.RaceDetectHookData
+	XXX_presence             [1]uint32
+	unknownFields            protoimpl.UnknownFields
+	sizeCache                protoimpl.SizeCache
 }
 
 func (x *ListChartsResponse) Reset() {
@@ -104,14 +107,40 @@ func (x *ListChartsResponse) GetCharts() []*Chart {
 	return nil
 }
 
+func (x *ListChartsResponse) GetFolderMissing() bool {
+	if x != nil {
+		return x.xxx_hidden_FolderMissing
+	}
+	return false
+}
+
 func (x *ListChartsResponse) SetCharts(v []*Chart) {
 	x.xxx_hidden_Charts = &v
+}
+
+func (x *ListChartsResponse) SetFolderMissing(v bool) {
+	x.xxx_hidden_FolderMissing = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 2)
+}
+
+func (x *ListChartsResponse) HasFolderMissing() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 1)
+}
+
+func (x *ListChartsResponse) ClearFolderMissing() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 1)
+	x.xxx_hidden_FolderMissing = false
 }
 
 type ListChartsResponse_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
 	Charts []*Chart
+	// folder_missing reports a folder that could not be read, so what it holds is not in the list, and is not gone.
+	FolderMissing *bool
 }
 
 func (b0 ListChartsResponse_builder) Build() *ListChartsResponse {
@@ -119,6 +148,10 @@ func (b0 ListChartsResponse_builder) Build() *ListChartsResponse {
 	b, x := &b0, m0
 	_, _ = b, x
 	x.xxx_hidden_Charts = &b.Charts
+	if b.FolderMissing != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 2)
+		x.xxx_hidden_FolderMissing = *b.FolderMissing
+	}
 	return m0
 }
 
@@ -271,6 +304,7 @@ func (b0 GetChartResponse_builder) Build() *GetChartResponse {
 type CreateChartRequest struct {
 	state            protoimpl.MessageState `protogen:"opaque.v1"`
 	xxx_hidden_Chart *Chart                 `protobuf:"bytes,1,opt,name=chart"`
+	xxx_hidden_Place *FilePlace             `protobuf:"bytes,2,opt,name=place"`
 	unknownFields    protoimpl.UnknownFields
 	sizeCache        protoimpl.SizeCache
 }
@@ -307,8 +341,19 @@ func (x *CreateChartRequest) GetChart() *Chart {
 	return nil
 }
 
+func (x *CreateChartRequest) GetPlace() *FilePlace {
+	if x != nil {
+		return x.xxx_hidden_Place
+	}
+	return nil
+}
+
 func (x *CreateChartRequest) SetChart(v *Chart) {
 	x.xxx_hidden_Chart = v
+}
+
+func (x *CreateChartRequest) SetPlace(v *FilePlace) {
+	x.xxx_hidden_Place = v
 }
 
 func (x *CreateChartRequest) HasChart() bool {
@@ -318,14 +363,27 @@ func (x *CreateChartRequest) HasChart() bool {
 	return x.xxx_hidden_Chart != nil
 }
 
+func (x *CreateChartRequest) HasPlace() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_Place != nil
+}
+
 func (x *CreateChartRequest) ClearChart() {
 	x.xxx_hidden_Chart = nil
+}
+
+func (x *CreateChartRequest) ClearPlace() {
+	x.xxx_hidden_Place = nil
 }
 
 type CreateChartRequest_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
 	Chart *Chart
+	// place keeps a saved chart as a file of the folder; unset, in the config file.
+	Place *FilePlace
 }
 
 func (b0 CreateChartRequest_builder) Build() *CreateChartRequest {
@@ -333,6 +391,7 @@ func (b0 CreateChartRequest_builder) Build() *CreateChartRequest {
 	b, x := &b0, m0
 	_, _ = b, x
 	x.xxx_hidden_Chart = b.Chart
+	x.xxx_hidden_Place = b.Place
 	return m0
 }
 
@@ -407,6 +466,7 @@ func (b0 CreateChartResponse_builder) Build() *CreateChartResponse {
 type UpdateChartRequest struct {
 	state            protoimpl.MessageState `protogen:"opaque.v1"`
 	xxx_hidden_Chart *Chart                 `protobuf:"bytes,1,opt,name=chart"`
+	xxx_hidden_Place *FilePlace             `protobuf:"bytes,2,opt,name=place"`
 	unknownFields    protoimpl.UnknownFields
 	sizeCache        protoimpl.SizeCache
 }
@@ -443,8 +503,19 @@ func (x *UpdateChartRequest) GetChart() *Chart {
 	return nil
 }
 
+func (x *UpdateChartRequest) GetPlace() *FilePlace {
+	if x != nil {
+		return x.xxx_hidden_Place
+	}
+	return nil
+}
+
 func (x *UpdateChartRequest) SetChart(v *Chart) {
 	x.xxx_hidden_Chart = v
+}
+
+func (x *UpdateChartRequest) SetPlace(v *FilePlace) {
+	x.xxx_hidden_Place = v
 }
 
 func (x *UpdateChartRequest) HasChart() bool {
@@ -454,14 +525,27 @@ func (x *UpdateChartRequest) HasChart() bool {
 	return x.xxx_hidden_Chart != nil
 }
 
+func (x *UpdateChartRequest) HasPlace() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_Place != nil
+}
+
 func (x *UpdateChartRequest) ClearChart() {
 	x.xxx_hidden_Chart = nil
+}
+
+func (x *UpdateChartRequest) ClearPlace() {
+	x.xxx_hidden_Place = nil
 }
 
 type UpdateChartRequest_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
 	Chart *Chart
+	// place keeps an unsaved chart that becomes saved as a file of the folder; unset, in the config file.
+	Place *FilePlace
 }
 
 func (b0 UpdateChartRequest_builder) Build() *UpdateChartRequest {
@@ -469,6 +553,7 @@ func (b0 UpdateChartRequest_builder) Build() *UpdateChartRequest {
 	b, x := &b0, m0
 	_, _ = b, x
 	x.xxx_hidden_Chart = b.Chart
+	x.xxx_hidden_Place = b.Place
 	return m0
 }
 
@@ -543,6 +628,7 @@ func (b0 UpdateChartResponse_builder) Build() *UpdateChartResponse {
 type DeleteChartRequest struct {
 	state                  protoimpl.MessageState `protogen:"opaque.v1"`
 	xxx_hidden_Id          *string                `protobuf:"bytes,1,opt,name=id"`
+	xxx_hidden_Revision    *string                `protobuf:"bytes,2,opt,name=revision"`
 	XXX_raceDetectHookData protoimpl.RaceDetectHookData
 	XXX_presence           [1]uint32
 	unknownFields          protoimpl.UnknownFields
@@ -584,9 +670,24 @@ func (x *DeleteChartRequest) GetId() string {
 	return ""
 }
 
+func (x *DeleteChartRequest) GetRevision() string {
+	if x != nil {
+		if x.xxx_hidden_Revision != nil {
+			return *x.xxx_hidden_Revision
+		}
+		return ""
+	}
+	return ""
+}
+
 func (x *DeleteChartRequest) SetId(v string) {
 	x.xxx_hidden_Id = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 1)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 2)
+}
+
+func (x *DeleteChartRequest) SetRevision(v string) {
+	x.xxx_hidden_Revision = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 2)
 }
 
 func (x *DeleteChartRequest) HasId() bool {
@@ -596,15 +697,29 @@ func (x *DeleteChartRequest) HasId() bool {
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 0)
 }
 
+func (x *DeleteChartRequest) HasRevision() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 1)
+}
+
 func (x *DeleteChartRequest) ClearId() {
 	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
 	x.xxx_hidden_Id = nil
+}
+
+func (x *DeleteChartRequest) ClearRevision() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 1)
+	x.xxx_hidden_Revision = nil
 }
 
 type DeleteChartRequest_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
 	Id *string
+	// revision is that of the file, for a chart of the folder.
+	Revision *string
 }
 
 func (b0 DeleteChartRequest_builder) Build() *DeleteChartRequest {
@@ -612,8 +727,12 @@ func (b0 DeleteChartRequest_builder) Build() *DeleteChartRequest {
 	b, x := &b0, m0
 	_, _ = b, x
 	if b.Id != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 1)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 2)
 		x.xxx_hidden_Id = b.Id
+	}
+	if b.Revision != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 2)
+		x.xxx_hidden_Revision = b.Revision
 	}
 	return m0
 }
@@ -665,6 +784,7 @@ type RunChartRequest struct {
 	state                   protoimpl.MessageState `protogen:"opaque.v1"`
 	xxx_hidden_Id           *string                `protobuf:"bytes,1,opt,name=id"`
 	xxx_hidden_ConnectionId *string                `protobuf:"bytes,2,opt,name=connection_id,json=connectionId"`
+	xxx_hidden_Revision     *string                `protobuf:"bytes,3,opt,name=revision"`
 	XXX_raceDetectHookData  protoimpl.RaceDetectHookData
 	XXX_presence            [1]uint32
 	unknownFields           protoimpl.UnknownFields
@@ -716,14 +836,29 @@ func (x *RunChartRequest) GetConnectionId() string {
 	return ""
 }
 
+func (x *RunChartRequest) GetRevision() string {
+	if x != nil {
+		if x.xxx_hidden_Revision != nil {
+			return *x.xxx_hidden_Revision
+		}
+		return ""
+	}
+	return ""
+}
+
 func (x *RunChartRequest) SetId(v string) {
 	x.xxx_hidden_Id = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 2)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 3)
 }
 
 func (x *RunChartRequest) SetConnectionId(v string) {
 	x.xxx_hidden_ConnectionId = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 2)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 3)
+}
+
+func (x *RunChartRequest) SetRevision(v string) {
+	x.xxx_hidden_Revision = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 3)
 }
 
 func (x *RunChartRequest) HasId() bool {
@@ -740,6 +875,13 @@ func (x *RunChartRequest) HasConnectionId() bool {
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 1)
 }
 
+func (x *RunChartRequest) HasRevision() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 2)
+}
+
 func (x *RunChartRequest) ClearId() {
 	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
 	x.xxx_hidden_Id = nil
@@ -750,11 +892,19 @@ func (x *RunChartRequest) ClearConnectionId() {
 	x.xxx_hidden_ConnectionId = nil
 }
 
+func (x *RunChartRequest) ClearRevision() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 2)
+	x.xxx_hidden_Revision = nil
+}
+
 type RunChartRequest_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
 	Id           *string
 	ConnectionId *string
+	// revision is that of the file, for a chart of the folder: a statement changed since the screen read it is refused,
+	// not run unseen.
+	Revision *string
 }
 
 func (b0 RunChartRequest_builder) Build() *RunChartRequest {
@@ -762,12 +912,16 @@ func (b0 RunChartRequest_builder) Build() *RunChartRequest {
 	b, x := &b0, m0
 	_, _ = b, x
 	if b.Id != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 2)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 3)
 		x.xxx_hidden_Id = b.Id
 	}
 	if b.ConnectionId != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 2)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 3)
 		x.xxx_hidden_ConnectionId = b.ConnectionId
+	}
+	if b.Revision != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 3)
+		x.xxx_hidden_Revision = b.Revision
 	}
 	return m0
 }
@@ -937,28 +1091,33 @@ var File_dbselect_v1_chart_service_proto protoreflect.FileDescriptor
 
 const file_dbselect_v1_chart_service_proto_rawDesc = "" +
 	"\n" +
-	"\x1fdbselect/v1/chart_service.proto\x12\vdbselect.v1\x1a\x17dbselect/v1/chart.proto\x1a\x18dbselect/v1/result.proto\"\x13\n" +
-	"\x11ListChartsRequest\"@\n" +
+	"\x1fdbselect/v1/chart_service.proto\x12\vdbselect.v1\x1a\x17dbselect/v1/chart.proto\x1a\x18dbselect/v1/folder.proto\x1a\x18dbselect/v1/result.proto\"\x13\n" +
+	"\x11ListChartsRequest\"g\n" +
 	"\x12ListChartsResponse\x12*\n" +
-	"\x06charts\x18\x01 \x03(\v2\x12.dbselect.v1.ChartR\x06charts\"!\n" +
+	"\x06charts\x18\x01 \x03(\v2\x12.dbselect.v1.ChartR\x06charts\x12%\n" +
+	"\x0efolder_missing\x18\x02 \x01(\bR\rfolderMissing\"!\n" +
 	"\x0fGetChartRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"<\n" +
 	"\x10GetChartResponse\x12(\n" +
-	"\x05chart\x18\x01 \x01(\v2\x12.dbselect.v1.ChartR\x05chart\">\n" +
+	"\x05chart\x18\x01 \x01(\v2\x12.dbselect.v1.ChartR\x05chart\"l\n" +
 	"\x12CreateChartRequest\x12(\n" +
-	"\x05chart\x18\x01 \x01(\v2\x12.dbselect.v1.ChartR\x05chart\"?\n" +
+	"\x05chart\x18\x01 \x01(\v2\x12.dbselect.v1.ChartR\x05chart\x12,\n" +
+	"\x05place\x18\x02 \x01(\v2\x16.dbselect.v1.FilePlaceR\x05place\"?\n" +
 	"\x13CreateChartResponse\x12(\n" +
-	"\x05chart\x18\x01 \x01(\v2\x12.dbselect.v1.ChartR\x05chart\">\n" +
+	"\x05chart\x18\x01 \x01(\v2\x12.dbselect.v1.ChartR\x05chart\"l\n" +
 	"\x12UpdateChartRequest\x12(\n" +
-	"\x05chart\x18\x01 \x01(\v2\x12.dbselect.v1.ChartR\x05chart\"?\n" +
+	"\x05chart\x18\x01 \x01(\v2\x12.dbselect.v1.ChartR\x05chart\x12,\n" +
+	"\x05place\x18\x02 \x01(\v2\x16.dbselect.v1.FilePlaceR\x05place\"?\n" +
 	"\x13UpdateChartResponse\x12(\n" +
-	"\x05chart\x18\x01 \x01(\v2\x12.dbselect.v1.ChartR\x05chart\"$\n" +
+	"\x05chart\x18\x01 \x01(\v2\x12.dbselect.v1.ChartR\x05chart\"@\n" +
 	"\x12DeleteChartRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\"\x15\n" +
-	"\x13DeleteChartResponse\"F\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1a\n" +
+	"\brevision\x18\x02 \x01(\tR\brevision\"\x15\n" +
+	"\x13DeleteChartResponse\"b\n" +
 	"\x0fRunChartRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12#\n" +
-	"\rconnection_id\x18\x02 \x01(\tR\fconnectionId\"\x9e\x01\n" +
+	"\rconnection_id\x18\x02 \x01(\tR\fconnectionId\x12\x1a\n" +
+	"\brevision\x18\x03 \x01(\tR\brevision\"\x9e\x01\n" +
 	"\x10RunChartResponse\x12.\n" +
 	"\x06result\x18\x01 \x01(\v2\x16.dbselect.v1.ResultSetR\x06result\x12\x1b\n" +
 	"\trow_count\x18\x02 \x01(\x04R\browCount\x12\x1c\n" +
@@ -990,33 +1149,36 @@ var file_dbselect_v1_chart_service_proto_goTypes = []any{
 	(*RunChartRequest)(nil),     // 10: dbselect.v1.RunChartRequest
 	(*RunChartResponse)(nil),    // 11: dbselect.v1.RunChartResponse
 	(*Chart)(nil),               // 12: dbselect.v1.Chart
-	(*ResultSet)(nil),           // 13: dbselect.v1.ResultSet
+	(*FilePlace)(nil),           // 13: dbselect.v1.FilePlace
+	(*ResultSet)(nil),           // 14: dbselect.v1.ResultSet
 }
 var file_dbselect_v1_chart_service_proto_depIdxs = []int32{
 	12, // 0: dbselect.v1.ListChartsResponse.charts:type_name -> dbselect.v1.Chart
 	12, // 1: dbselect.v1.GetChartResponse.chart:type_name -> dbselect.v1.Chart
 	12, // 2: dbselect.v1.CreateChartRequest.chart:type_name -> dbselect.v1.Chart
-	12, // 3: dbselect.v1.CreateChartResponse.chart:type_name -> dbselect.v1.Chart
-	12, // 4: dbselect.v1.UpdateChartRequest.chart:type_name -> dbselect.v1.Chart
-	12, // 5: dbselect.v1.UpdateChartResponse.chart:type_name -> dbselect.v1.Chart
-	13, // 6: dbselect.v1.RunChartResponse.result:type_name -> dbselect.v1.ResultSet
-	0,  // 7: dbselect.v1.ChartService.ListCharts:input_type -> dbselect.v1.ListChartsRequest
-	2,  // 8: dbselect.v1.ChartService.GetChart:input_type -> dbselect.v1.GetChartRequest
-	4,  // 9: dbselect.v1.ChartService.CreateChart:input_type -> dbselect.v1.CreateChartRequest
-	6,  // 10: dbselect.v1.ChartService.UpdateChart:input_type -> dbselect.v1.UpdateChartRequest
-	8,  // 11: dbselect.v1.ChartService.DeleteChart:input_type -> dbselect.v1.DeleteChartRequest
-	10, // 12: dbselect.v1.ChartService.RunChart:input_type -> dbselect.v1.RunChartRequest
-	1,  // 13: dbselect.v1.ChartService.ListCharts:output_type -> dbselect.v1.ListChartsResponse
-	3,  // 14: dbselect.v1.ChartService.GetChart:output_type -> dbselect.v1.GetChartResponse
-	5,  // 15: dbselect.v1.ChartService.CreateChart:output_type -> dbselect.v1.CreateChartResponse
-	7,  // 16: dbselect.v1.ChartService.UpdateChart:output_type -> dbselect.v1.UpdateChartResponse
-	9,  // 17: dbselect.v1.ChartService.DeleteChart:output_type -> dbselect.v1.DeleteChartResponse
-	11, // 18: dbselect.v1.ChartService.RunChart:output_type -> dbselect.v1.RunChartResponse
-	13, // [13:19] is the sub-list for method output_type
-	7,  // [7:13] is the sub-list for method input_type
-	7,  // [7:7] is the sub-list for extension type_name
-	7,  // [7:7] is the sub-list for extension extendee
-	0,  // [0:7] is the sub-list for field type_name
+	13, // 3: dbselect.v1.CreateChartRequest.place:type_name -> dbselect.v1.FilePlace
+	12, // 4: dbselect.v1.CreateChartResponse.chart:type_name -> dbselect.v1.Chart
+	12, // 5: dbselect.v1.UpdateChartRequest.chart:type_name -> dbselect.v1.Chart
+	13, // 6: dbselect.v1.UpdateChartRequest.place:type_name -> dbselect.v1.FilePlace
+	12, // 7: dbselect.v1.UpdateChartResponse.chart:type_name -> dbselect.v1.Chart
+	14, // 8: dbselect.v1.RunChartResponse.result:type_name -> dbselect.v1.ResultSet
+	0,  // 9: dbselect.v1.ChartService.ListCharts:input_type -> dbselect.v1.ListChartsRequest
+	2,  // 10: dbselect.v1.ChartService.GetChart:input_type -> dbselect.v1.GetChartRequest
+	4,  // 11: dbselect.v1.ChartService.CreateChart:input_type -> dbselect.v1.CreateChartRequest
+	6,  // 12: dbselect.v1.ChartService.UpdateChart:input_type -> dbselect.v1.UpdateChartRequest
+	8,  // 13: dbselect.v1.ChartService.DeleteChart:input_type -> dbselect.v1.DeleteChartRequest
+	10, // 14: dbselect.v1.ChartService.RunChart:input_type -> dbselect.v1.RunChartRequest
+	1,  // 15: dbselect.v1.ChartService.ListCharts:output_type -> dbselect.v1.ListChartsResponse
+	3,  // 16: dbselect.v1.ChartService.GetChart:output_type -> dbselect.v1.GetChartResponse
+	5,  // 17: dbselect.v1.ChartService.CreateChart:output_type -> dbselect.v1.CreateChartResponse
+	7,  // 18: dbselect.v1.ChartService.UpdateChart:output_type -> dbselect.v1.UpdateChartResponse
+	9,  // 19: dbselect.v1.ChartService.DeleteChart:output_type -> dbselect.v1.DeleteChartResponse
+	11, // 20: dbselect.v1.ChartService.RunChart:output_type -> dbselect.v1.RunChartResponse
+	15, // [15:21] is the sub-list for method output_type
+	9,  // [9:15] is the sub-list for method input_type
+	9,  // [9:9] is the sub-list for extension type_name
+	9,  // [9:9] is the sub-list for extension extendee
+	0,  // [0:9] is the sub-list for field type_name
 }
 
 func init() { file_dbselect_v1_chart_service_proto_init() }
@@ -1025,6 +1187,7 @@ func file_dbselect_v1_chart_service_proto_init() {
 		return
 	}
 	file_dbselect_v1_chart_proto_init()
+	file_dbselect_v1_folder_proto_init()
 	file_dbselect_v1_result_proto_init()
 	type x struct{}
 	out := protoimpl.TypeBuilder{

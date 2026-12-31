@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/MicahParks/dbselect/internal/config"
+	"github.com/MicahParks/dbselect/internal/folder"
 )
 
 func newStore(t *testing.T) (*Store, *config.Store) {
@@ -20,7 +21,7 @@ func newStore(t *testing.T) (*Store, *config.Store) {
 		{Name: "ledger", Engine: "sqlite", File: "/data/ledger.db"},
 	}
 	file := config.New(filepath.Join(t.TempDir(), "config.json"), cfg)
-	s := New(file)
+	s := New(file, folder.New(file))
 	now := time.Date(2026, 11, 14, 12, 0, 0, 0, time.UTC)
 	s.now = func() time.Time {
 		now = now.Add(time.Minute)
@@ -46,7 +47,7 @@ func titles(charts []Chart) string {
 
 func TestCreateAndList(t *testing.T) {
 	s, file := newStore(t)
-	first, err := s.Create(bars("first"), false)
+	first, err := s.Create(bars("first"), false, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -56,11 +57,11 @@ func TestCreateAndList(t *testing.T) {
 	if _, err := os.Stat(file.Path()); !errors.Is(err, os.ErrNotExist) {
 		t.Errorf("an unsaved chart wrote the config file: %v", err)
 	}
-	kept, err := s.Create(bars("kept"), true)
+	kept, err := s.Create(bars("kept"), true, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	second, err := s.Create(bars("second"), false)
+	second, err := s.Create(bars("second"), false, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -91,7 +92,7 @@ func TestCreateAndList(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got := titles(New(reopened).List()); got != "kept*" {
+		if got := titles(New(reopened, folder.New(reopened)).List()); got != "kept*" {
 			t.Errorf("list = %s", got)
 		}
 	})
@@ -134,7 +135,7 @@ func TestRules(t *testing.T) {
 				s, file := newStore(t)
 				c := bars("rules")
 				tt.change(&c)
-				_, err := s.Create(c, saved)
+				_, err := s.Create(c, saved, nil)
 				if tt.wantErr == "" {
 					if err != nil {
 						t.Fatal(err)
@@ -154,13 +155,13 @@ func TestRules(t *testing.T) {
 
 func TestUnsavedChartsAreCapped(t *testing.T) {
 	s, _ := newStore(t)
-	kept, err := s.Create(bars("kept"), true)
+	kept, err := s.Create(bars("kept"), true, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	var first Chart
 	for i := range unsavedLimit + 3 {
-		c, err := s.Create(bars("unsaved"), false)
+		c, err := s.Create(bars("unsaved"), false, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -181,18 +182,18 @@ func TestUnsavedChartsAreCapped(t *testing.T) {
 
 func TestUpdate(t *testing.T) {
 	s, file := newStore(t)
-	made, err := s.Create(bars("draft"), false)
+	made, err := s.Create(bars("draft"), false, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	other, err := s.Create(bars("other"), false)
+	other, err := s.Create(bars("other"), false, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	lines := made.Chart
 	lines.Title, lines.Type, lines.Created = "lines", config.ChartLine, time.Time{}
-	got, err := s.Update(lines, false)
+	got, err := s.Update(lines, false, nil, "")
 	if err != nil || got.Title != "lines" || got.Type != config.ChartLine || got.Saved || !got.Created.Equal(made.Created) {
 		t.Fatalf("update = %+v, %v", got, err)
 	}
@@ -203,10 +204,10 @@ func TestUpdate(t *testing.T) {
 	t.Run("a chart the rules refuse is left as it was", func(t *testing.T) {
 		bad := lines
 		bad.Y = nil
-		if _, err := s.Update(bad, false); !errors.Is(err, config.ErrInvalid) {
+		if _, err := s.Update(bad, false, nil, ""); !errors.Is(err, config.ErrInvalid) {
 			t.Fatalf("err = %v", err)
 		}
-		if _, err := s.Update(bad, true); !errors.Is(err, config.ErrInvalid) {
+		if _, err := s.Update(bad, true, nil, ""); !errors.Is(err, config.ErrInvalid) {
 			t.Fatalf("saving it: err = %v", err)
 		}
 		if got, _ := s.Get(made.ID); !slices.Equal(got.Y, []string{"score"}) || got.Saved {
@@ -215,7 +216,7 @@ func TestUpdate(t *testing.T) {
 	})
 
 	t.Run("saving moves it to the config file", func(t *testing.T) {
-		saved, err := s.Update(lines, true)
+		saved, err := s.Update(lines, true, nil, "")
 		if err != nil || !saved.Saved {
 			t.Fatalf("save = %+v, %v", saved, err)
 		}
@@ -230,13 +231,13 @@ func TestUpdate(t *testing.T) {
 	t.Run("a saved chart is changed in the file and never unsaved", func(t *testing.T) {
 		renamed := lines
 		renamed.Title = "renamed"
-		if got, err := s.Update(renamed, true); err != nil || got.Title != "renamed" {
+		if got, err := s.Update(renamed, true, nil, ""); err != nil || got.Title != "renamed" {
 			t.Fatalf("update = %+v, %v", got, err)
 		}
 		if got := file.Config().Charts; len(got) != 1 || got[0].Title != "renamed" {
 			t.Errorf("the config holds %+v", got)
 		}
-		if _, err := s.Update(renamed, false); !errors.Is(err, config.ErrInvalid) || !strings.Contains(err.Error(), "stays saved") {
+		if _, err := s.Update(renamed, false, nil, ""); !errors.Is(err, config.ErrInvalid) || !strings.Contains(err.Error(), "stays saved") {
 			t.Errorf("err = %v", err)
 		}
 	})
@@ -244,7 +245,7 @@ func TestUpdate(t *testing.T) {
 	t.Run("a chart that is not there", func(t *testing.T) {
 		gone := lines
 		gone.ID = "nope"
-		if _, err := s.Update(gone, false); !errors.Is(err, ErrNotFound) {
+		if _, err := s.Update(gone, false, nil, ""); !errors.Is(err, ErrNotFound) {
 			t.Errorf("err = %v", err)
 		}
 	})
@@ -255,14 +256,14 @@ func TestUpdate(t *testing.T) {
 
 func TestDelete(t *testing.T) {
 	s, file := newStore(t)
-	unsaved, _ := s.Create(bars("unsaved"), false)
-	saved, _ := s.Create(bars("saved"), true)
-	left, _ := s.Create(bars("left"), true)
+	unsaved, _ := s.Create(bars("unsaved"), false, nil)
+	saved, _ := s.Create(bars("saved"), true, nil)
+	left, _ := s.Create(bars("left"), true, nil)
 	for _, id := range []string{unsaved.ID, saved.ID} {
-		if err := s.Delete(id); err != nil {
+		if err := s.Delete(id, ""); err != nil {
 			t.Fatal(err)
 		}
-		if err := s.Delete(id); !errors.Is(err, ErrNotFound) {
+		if err := s.Delete(id, ""); !errors.Is(err, ErrNotFound) {
 			t.Errorf("a second delete: err = %v", err)
 		}
 	}
@@ -276,10 +277,10 @@ func TestDelete(t *testing.T) {
 
 func TestUnsavedChartsFollowTheirConnection(t *testing.T) {
 	s, _ := newStore(t)
-	onNotes, _ := s.Create(bars("on notes"), false)
+	onNotes, _ := s.Create(bars("on notes"), false, nil)
 	onLedger := bars("on ledger")
 	onLedger.Connection = "ledger"
-	if _, err := s.Create(onLedger, false); err != nil {
+	if _, err := s.Create(onLedger, false, nil); err != nil {
 		t.Fatal(err)
 	}
 

@@ -33,6 +33,8 @@ export interface Draft {
   readOnly: boolean;
   /** confirmWrites asks before anything that may write runs on the connection from the app's window. */
   confirmWrites: boolean;
+  /** kind is a word for what the connection opens, which a file of the folder names: empty for none. */
+  kind: string;
   /** color marks every window of the connection: "#rrggbb", or empty for none. */
   color: string;
   /** pooler reaches the server through a connection pooler in transaction mode, on an engine whose traits take one. */
@@ -180,6 +182,7 @@ export function newDraft(engines: EngineTraits[], keyring: boolean): Draft {
     url: "",
     readOnly: false,
     confirmWrites: false,
+    kind: "",
     color: "",
     pooler: false,
     mcpAccess: McpAccess.UNSPECIFIED,

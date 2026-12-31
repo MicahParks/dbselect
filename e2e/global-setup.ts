@@ -1,3 +1,6 @@
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+
 import {
   clickhouseURL,
   cockroachdbURL,
@@ -22,6 +25,7 @@ import {
   sqlserverURL,
   sqlserverVersions,
   standInPort,
+  toolPaths,
   trinoURL,
   valkeyURL,
 } from "./playwright.config";
@@ -73,6 +77,8 @@ export default async function globalSetup() {
   seedSQLite(sqliteFile);
   await Promise.all([
     seedPostgres(databaseURL),
+    // The shims keep a tool's version once asked, so no spec waits for a container to start before a dialog lists it.
+    ...Object.values(toolPaths).map((tool) => promisify(execFile)(tool, ["--version"])),
     ...(Object.keys(seeds) as Engine[]).filter(selected).flatMap((e) => seeds[e]()),
   ]);
   return startStandIn(standInPort);

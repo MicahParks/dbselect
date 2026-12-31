@@ -36,7 +36,7 @@ export function ChartStatement({
       </pre>
       <dl className="facts">
         <dt>Runs on</dt>
-        <dd>{chart.connection}</dd>
+        <dd>{chart.connection || connection.savedName}</dd>
         <dt>How</dt>
         <dd>
           {can(connection, Capability.AI_READ_ONLY)
@@ -45,9 +45,15 @@ export function ChartStatement({
         </dd>
         <dt>Kept</dt>
         <dd>
-          {chart.saved
-            ? "In dbSelect's config file."
-            : "In memory, until it is saved or dbSelect stops."}
+          {chart.file ? (
+            <>
+              In the folder, as <span className="mono">{chart.file.path}</span>.
+            </>
+          ) : chart.saved ? (
+            "In dbSelect's config file."
+          ) : (
+            "In memory, until it is saved or dbSelect stops."
+          )}
         </dd>
       </dl>
     </div>

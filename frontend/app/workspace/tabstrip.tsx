@@ -58,13 +58,18 @@ export function TabStrip() {
   const savedSql = new Map(
     useQuery(savedQueriesQuery).data?.savedQueries.map((q) => [q.id, q.sql]) ?? [],
   );
-  // A tab linked to a saved query is marked while its text is not what Save last kept.
-  const edited = (tab: Tab) =>
-    unsavedSource(tab) ||
-    (tab.kind === "query" &&
-      tab.savedId !== undefined &&
-      savedSql.has(tab.savedId) &&
-      savedSql.get(tab.savedId) !== tab.sql);
+  // A tab linked to a saved query is marked while its text is not what Save last kept, or what its file last held
+  // while the folder is missing.
+  const edited = (tab: Tab) => {
+    if (unsavedSource(tab)) {
+      return true;
+    }
+    if (tab.kind !== "query" || tab.savedId === undefined) {
+      return false;
+    }
+    const kept = savedSql.get(tab.savedId) ?? tab.base;
+    return kept !== undefined && kept !== tab.sql;
+  };
 
   const pendingOf = (tab: Tab) => {
     if (tab.kind !== "table" && tab.kind !== "sequence") {

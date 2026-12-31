@@ -25,7 +25,9 @@ type listSavedQueriesIn struct {
 type savedQueryOut struct {
 	Name       string `json:"name"`
 	Connection string `json:"connection,omitempty" jsonschema:"the connection it was saved for; left out, it is offered on every connection"`
-	SQL        string `json:"sql"`
+	// Connections are those a query kept in the folder is for.
+	Connections []string `json:"connections,omitempty" jsonschema:"the connections a query of dbSelect's folder of files is for"`
+	SQL         string   `json:"sql"`
 }
 
 type listSavedQueriesOut struct {
@@ -47,6 +49,11 @@ func (s *Server) listSavedQueries(_ context.Context, _ *mcp.CallToolRequest, in 
 			continue
 		}
 		out.Queries = append(out.Queries, savedQueryOut{Name: q.Name, Connection: q.Connection, SQL: q.SQL})
+	}
+	for _, q := range s.folder.List().Queries {
+		if on := s.offeredOf(q.File, in.Connection); len(on) > 0 {
+			out.Queries = append(out.Queries, savedQueryOut{Name: q.Name, Connections: on, SQL: q.SQL})
+		}
 	}
 	return nil, out, nil
 }

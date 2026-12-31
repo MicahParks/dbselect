@@ -71,6 +71,31 @@
   border-bottom: var(--db-rule);
 }
 
+/* What is true of a tab's file, and the ways on, which wrap under it where the window is narrow. */
+.file-callout {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--wa-space-2xs) var(--wa-space-m);
+}
+
+.file-callout > :first-child {
+  flex: 1 1 18rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.file-callout-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--wa-space-2xs);
+}
+
+.file-line {
+  overflow-wrap: anywhere;
+}
+
 /* What stands in a tab's place while it has nothing to show: a wait, a failure, an empty state. */
 .pane-state {
   flex: 1;
@@ -94,7 +119,8 @@
   margin: 0;
 }
 
-.pane-state .empty-state .form-actions {
+.pane-state .empty-state .form-actions,
+.tile-body .empty-state .form-actions {
   justify-content: center;
 }
 

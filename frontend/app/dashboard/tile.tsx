@@ -7,13 +7,13 @@ import { faArrowUp } from "@fortawesome/sharp-solid-svg-icons/faArrowUp";
 import { faArrowsRotate } from "@fortawesome/sharp-solid-svg-icons/faArrowsRotate";
 import { faChartSimple } from "@fortawesome/sharp-solid-svg-icons/faChartSimple";
 import { faEllipsisVertical } from "@fortawesome/sharp-solid-svg-icons/faEllipsisVertical";
+import { faFileCode } from "@fortawesome/sharp-solid-svg-icons/faFileCode";
 import { faGripDotsVertical } from "@fortawesome/sharp-solid-svg-icons/faGripDotsVertical";
 import { faLinkSlash } from "@fortawesome/sharp-solid-svg-icons/faLinkSlash";
 import { faUpRightAndDownLeftFromCenter } from "@fortawesome/sharp-solid-svg-icons/faUpRightAndDownLeftFromCenter";
 import { faUpRightFromSquare } from "@fortawesome/sharp-solid-svg-icons/faUpRightFromSquare";
 import { faXmark } from "@fortawesome/sharp-solid-svg-icons/faXmark";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { useQuery } from "@tanstack/react-query";
 import { useImperativeHandle, useMemo, useRef, type DragEvent, type Ref } from "react";
 import { Link, useNavigate } from "react-router";
 
@@ -24,8 +24,10 @@ import { EmptyState } from "~/components/feedback";
 import type { Chart } from "~/gen/dbselect/v1/chart_pb";
 import type { TileSize } from "~/gen/dbselect/v1/dashboard_pb";
 import type { ResultSet } from "~/gen/dbselect/v1/result_pb";
-import { chartRunQuery } from "~/lib/charts";
+import { drawn } from "~/chart/saved-tab";
 import { selectedValue } from "~/lib/events";
+import { isFileId } from "~/lib/folder";
+import { useChartRun } from "~/lib/kept";
 import { useWorkspace } from "~/workspace/context";
 import { chartHref } from "~/workspace/store";
 import { exportTileOf, pictureSize, type ExportedTile } from "./export";
@@ -48,6 +50,7 @@ export function Tile({
   chart,
   first,
   last,
+  freshWaits,
   refetchInterval,
   dropping,
   dragging,
@@ -63,6 +66,8 @@ export function Tile({
   chart: Chart | null | undefined;
   first: boolean;
   last: boolean;
+  /** freshWaits holds a file's chart that was never run here, on a dashboard whose file gained it. */
+  freshWaits: boolean;
   refetchInterval: number | false;
   dropping: boolean;
   /** dragging is this tile while it is carried. */
@@ -81,9 +86,14 @@ export function Tile({
   const article = useRef<HTMLElement>(null);
   const view = useRef<ChartViewHandle>(null);
   const title = chart?.title ?? (chart === null ? "A chart that is gone" : "Loading…");
-  const run = useQuery({
-    ...chartRunQuery(tile.chartId, connection.id, chart?.sql ?? ""),
-    enabled: !!chart,
+  const readable = !!chart && drawn(chart.file, chart.sql !== "");
+  const {
+    run,
+    waiting,
+    start: runNow,
+  } = useChartRun(chart, connection.id, {
+    enabled: readable,
+    freshWaits,
     refetchInterval,
   });
   useImperativeHandle(ref, () => ({
@@ -170,7 +180,7 @@ export function Tile({
             } else if (value === "open") {
               open();
             } else if (value === "run") {
-              void run.refetch();
+              runNow();
             }
           }}
         >
@@ -182,7 +192,7 @@ export function Tile({
             <FontAwesomeIcon slot="icon" icon={faUpRightFromSquare} fixedWidth />
             Open the chart
           </wa-dropdown-item>
-          <wa-dropdown-item value="run" disabled={!chart}>
+          <wa-dropdown-item value="run" disabled={!readable}>
             <FontAwesomeIcon slot="icon" icon={faArrowsRotate} fixedWidth />
             Run this chart again
           </wa-dropdown-item>
@@ -225,18 +235,46 @@ export function Tile({
         {chart === null && (
           <EmptyState
             icon={faLinkSlash}
-            title="This chart was deleted"
+            title={isFileId(tile.chartId) ? "This chart's file is gone" : "This chart was deleted"}
             actions={
               <wa-button size="s" appearance="outlined" onClick={() => onChange({ remove: true })}>
                 Remove its tile
               </wa-button>
             }
           >
-            Remove its tile, then save the dashboard.
+            {isFileId(tile.chartId) ? (
+              <>
+                There is no <span className="mono file-line">{tile.chartId}</span> in the folder.
+              </>
+            ) : (
+              "Remove its tile, then save the dashboard."
+            )}
           </EmptyState>
         )}
         {chart &&
-          (run.error ? (
+          (!readable ? (
+            <ErrorCallout
+              title="This chart's file cannot be read"
+              error={new Error(chart.file?.problem)}
+            />
+          ) : waiting ? (
+            <EmptyState
+              icon={faFileCode}
+              title="Its statement changed on disk"
+              actions={
+                <>
+                  <wa-button size="s" appearance="outlined" onClick={runNow}>
+                    Run it
+                  </wa-button>
+                  <wa-button size="s" appearance="plain" onClick={open}>
+                    Open the chart
+                  </wa-button>
+                </>
+              }
+            >
+              It is not one you ran here, so it was not run.
+            </EmptyState>
+          ) : run.error ? (
             <ErrorCallout
               title="The chart's statement failed"
               error={run.error}

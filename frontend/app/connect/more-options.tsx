@@ -1,4 +1,5 @@
 import "@awesome.me/webawesome-pro/dist/components/details/details.js";
+import "@awesome.me/webawesome-pro/dist/components/input/input.js";
 import "@awesome.me/webawesome-pro/dist/components/select/select.js";
 import "@awesome.me/webawesome-pro/dist/components/switch/switch.js";
 import type WaSelect from "@awesome.me/webawesome-pro/dist/components/select/select.js";
@@ -7,7 +8,7 @@ import { useState } from "react";
 
 import { PasswordStore, type EngineTraits } from "~/gen/dbselect/v1/connection_pb";
 import { engineText } from "~/lib/engine";
-import { own } from "~/lib/events";
+import { own, typed } from "~/lib/events";
 import { colorText, markOf } from "~/lib/mark";
 import { AILoginFields } from "./ai-login";
 import { ColorField } from "./color-field";
@@ -54,6 +55,7 @@ export function MoreOptions({
       draft.pooler ||
       draft.readOnly ||
       draft.confirmWrites ||
+      draft.kind !== "" ||
       draft.color !== "" ||
       draft.aiLogin ||
       draft.passwordStore === PasswordStore.COMMAND,
@@ -174,6 +176,21 @@ export function MoreOptions({
           </span>
         </wa-switch>
 
+        <wa-input
+          label="Kind"
+          className="mono-value"
+          placeholder="billing"
+          autocomplete="off"
+          spellcheck={false}
+          value={draft.kind}
+          onInput={(e) => set({ kind: typed(e) })}
+        >
+          <span slot="hint">
+            A word for what it connects to. A query, a chart, or a dashboard kept as a file names it
+            in place of the connection, so the file is offered on every connection of the kind.
+          </span>
+        </wa-input>
+
         <ColorField color={draft.color} onChange={(color) => set({ color })} />
 
         <AILoginFields
@@ -217,6 +234,9 @@ function moreSummary(
   }
   if (draft.confirmWrites) {
     words.push("confirm writes");
+  }
+  if (draft.kind.trim() !== "") {
+    words.push(`kind ${draft.kind.trim()}`);
   }
   if (draft.aiLogin) {
     words.push("AI login");

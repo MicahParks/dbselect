@@ -387,6 +387,104 @@
   font-size: var(--wa-font-size-s);
 }
 
+/* The Folder page: a kind for each connection's files, the files a move writes, and the files to mend. */
+.move-kind {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--wa-space-xs) var(--wa-space-m);
+}
+
+.move-kind wa-input {
+  flex: 1 1 16rem;
+  max-width: 28rem;
+}
+
+.move-kind wa-checkbox {
+  margin-block-start: calc(var(--wa-font-size-s) * 2.4);
+}
+
+.move-table {
+  max-height: 24rem;
+}
+
+.move-name,
+.move-file,
+.file-list-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wa-space-2xs) var(--wa-space-xs);
+  min-width: 0;
+}
+
+.move-table td {
+  vertical-align: top;
+}
+
+.move-table wa-select {
+  max-width: 24rem;
+  padding-block: var(--wa-space-2xs);
+}
+
+.folder-note {
+  display: block;
+}
+
+.file-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.file-list li {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-3xs);
+  padding: var(--wa-space-xs) 0;
+  border-bottom: var(--db-rule);
+}
+
+.file-list .kind-row {
+  flex-flow: row wrap;
+  align-items: center;
+  gap: var(--wa-space-xs) var(--wa-space-m);
+}
+
+.file-list-text {
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+
+.kind-select {
+  flex: 0 1 16rem;
+}
+
+@media (width < 40rem) {
+  .move-table table,
+  .move-table tbody,
+  .move-table tr,
+  .move-table td {
+    display: block;
+    white-space: normal;
+  }
+
+  .move-table thead {
+    display: none;
+  }
+
+  .move-table td:first-child {
+    padding-block-end: 0;
+    border-bottom: 0;
+  }
+
+  .move-kind wa-checkbox {
+    margin-block-start: 0;
+  }
+}
+
 /* What an AI client may do with each saved connection: its mark, its name, and the three levels. */
 .access-filter {
   max-width: 22rem;

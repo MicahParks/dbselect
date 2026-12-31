@@ -40,6 +40,9 @@ func (c *Config) validate() error {
 	if err := validateTools(c.ToolPaths, c.MCPDumpFolder); err != nil {
 		return err
 	}
+	if c.SavedFolder != "" && !filepath.IsAbs(c.SavedFolder) {
+		return fmt.Errorf("savedFolder %q is not a full path", c.SavedFolder)
+	}
 	if c.PoolSize < 1 {
 		return fmt.Errorf("poolSize must be at least 1, got %d", c.PoolSize)
 	}
@@ -148,6 +151,9 @@ func (c *Connection) validate() error {
 		return fmt.Errorf("mcp %q is not one of [%s %s %s]", c.MCP, MCPReadOnly, MCPApproveWrites, MCPReadWrite)
 	case (c.MCP == MCPApproveWrites || c.MCP == MCPReadWrite) && c.ReadOnly:
 		return fmt.Errorf("mcp %q cannot be combined with readOnly: an AI client would write where no session may", c.MCP)
+	}
+	if c.Kind != "" && !ValidKind(c.Kind) {
+		return fmt.Errorf("kind %q is not a kind: %s", c.Kind, KindRule)
 	}
 	if c.Color != "" && !ValidColor(c.Color) {
 		return fmt.Errorf("color %q is not a color as #rrggbb, such as #d92d20", c.Color)

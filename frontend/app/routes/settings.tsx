@@ -3,6 +3,7 @@ import type { IconDefinition } from "@fortawesome/fontawesome-svg-core";
 import { faArrowLeft } from "@fortawesome/sharp-solid-svg-icons/faArrowLeft";
 import { faBolt } from "@fortawesome/sharp-solid-svg-icons/faBolt";
 import { faFileExport } from "@fortawesome/sharp-solid-svg-icons/faFileExport";
+import { faFolderTree } from "@fortawesome/sharp-solid-svg-icons/faFolderTree";
 import { faGaugeHigh } from "@fortawesome/sharp-solid-svg-icons/faGaugeHigh";
 import { faMicrochipAi } from "@fortawesome/sharp-solid-svg-icons/faMicrochipAi";
 import { faRotate } from "@fortawesome/sharp-solid-svg-icons/faRotate";
@@ -23,6 +24,7 @@ const pages: { to: string; label: string; icon: IconDefinition }[] = [
   { to: "/settings", label: "General", icon: faGaugeHigh },
   { to: "/settings/snippets", label: "Snippets", icon: faBolt },
   { to: "/settings/mcp", label: "AI clients", icon: faMicrochipAi },
+  { to: "/settings/folder", label: "Folder", icon: faFolderTree },
   { to: "/settings/reporting", label: "Privacy", icon: faShieldHalved },
   { to: "/settings/transfer", label: "Config file", icon: faFileExport },
 ];

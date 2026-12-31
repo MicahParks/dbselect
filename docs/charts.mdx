@@ -103,9 +103,11 @@ Save a chart to keep its statement and options, so it runs again each time you o
 
 The chart opens in its own tab. It's kept in dbSelect's config file with its saved connection, and travels in an [export](/docs/settings#export-and-import) when you include charts.
 
+To review and share charts and dashboards with a team, keep them as files in a folder instead, such as a Git repository ([Saved work as files](/docs/saved-files)).
+
 A statement that returns several results, such as a procedure's, can be drawn and exported but not saved. On a database opened with **Connect once**, dbSelect offers no **Save chart**, since a chart belongs to a saved connection.
 
-Renaming the connection keeps its charts, and deleting it deletes them.
+Renaming the connection keeps its charts, and deleting it deletes them. A chart kept as a file stays.
 
 ## Open a chart again
 
@@ -185,7 +187,7 @@ The **Refresh** menu runs every tile's statement again, each on its own, while t
 
 **Run again** runs every tile at once. After you change the title, the tiles, or the refresh, choose **Save changes**. **Delete**, under **More**, removes the dashboard and keeps its charts.
 
-Dashboards are kept and exported with their connection, as charts are. A saved dashboard holds only saved charts, so saving it saves any unsaved chart on it. Deleting a chart takes it off every dashboard.
+Dashboards are kept and exported with their connection, or kept as files, as charts are. A saved dashboard holds only saved charts, so saving it saves any unsaved chart on it. Deleting a chart takes it off every dashboard.
 
 To show a dashboard to someone without dbSelect, [send it as a file](#send-a-dashboard).
 
@@ -276,6 +278,8 @@ A chart's statement runs read-only wherever the database can enforce it, whoever
 There, the database refuses the statement if it tries to write. Where the database can't hold a statement read-only, the statement runs as the SQL editor would run it.
 
 A chart is drawn without asking. So on a connection with [**Confirm writes**](/docs/connecting#confirm-writes) on, such a database doesn't run a chart whose statement may write. The chart shows the reason instead of its drawing.
+
+A chart [kept as a file](/docs/saved-files#what-a-file-may-run) is held to that on every connection, with **Confirm writes** on or off.
 
 The [capability table](/docs/capabilities) shows which databases enforce it, in its row "Read-only AI access the database enforces", with a note where that is partial. A chart's **Statement** view says which applies to its connection.
 

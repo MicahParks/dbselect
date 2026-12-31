@@ -3,7 +3,7 @@ import "@awesome.me/webawesome-pro/dist/components/dialog/dialog.js";
 import "@awesome.me/webawesome-pro/dist/components/input/input.js";
 import { faFloppyDisk } from "@fortawesome/sharp-solid-svg-icons/faFloppyDisk";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { useNavigate } from "react-router";
 
@@ -11,25 +11,37 @@ import { ErrorCallout } from "~/components/error-callout";
 import { notify } from "~/components/toast";
 import { Capability } from "~/gen/dbselect/v1/connection_pb";
 import { chartClient } from "~/lib/api";
-import { refreshCharts } from "~/lib/charts";
+import { chartsQuery, refreshCharts } from "~/lib/charts";
 import { can } from "~/lib/engine";
 import { useWorkspace } from "~/workspace/context";
+import { usePlace } from "~/workspace/place";
 import { tabHref } from "~/workspace/store";
 import { own, typed } from "~/lib/events";
 import { specInit, type Spec } from "./spec";
 
 /**
- * SaveChart keeps a result's chart: its statement and its spec, under a title, in the config file. blocked is why
- * this result's chart cannot be kept.
+ * SaveChart keeps a result's chart: its statement and its spec, under a title, in the config file or the folder.
+ * blocked is why this result's chart cannot be kept.
  */
 export function SaveChart({ sql, spec, blocked }: { sql: string; spec: Spec; blocked?: string }) {
   const { connection, store } = useWorkspace();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const [title, setTitle] = useState("");
+  const [saving, setSaving] = useState(false);
+  const listed = useQuery({ ...chartsQuery, enabled: open }).data?.charts ?? [];
+  const placing = usePlace(
+    "charts",
+    title,
+    listed.map((c) => c.id),
+    saving,
+  );
   const save = useMutation({
-    mutationFn: () =>
+    onMutate: () => setSaving(true),
+    onSettled: () => setSaving(false),
+    mutationFn: async () =>
       chartClient.createChart({
+        place: await placing.place(),
         chart: {
           title: title.trim(),
           connection: connection.savedName,
@@ -48,7 +60,7 @@ export function SaveChart({ sql, spec, blocked }: { sql: string; spec: Spec; blo
     },
   });
   const submit = () => {
-    if (title.trim() !== "" && !save.isPending) {
+    if (title.trim() !== "" && !placing.refused && !save.isPending) {
       save.mutate();
     }
   };
@@ -93,12 +105,19 @@ export function SaveChart({ sql, spec, blocked }: { sql: string; spec: Spec; blo
         >
           <wa-input label="Title" value={title} onInput={(e) => setTitle(typed(e))}>
             <span slot="hint">
-              Saved with its statement in dbSelect's config file, under {connection.savedName}. It
-              is run again
-              {can(connection, Capability.AI_READ_ONLY) ? ", read-only," : ", as written,"} each
-              time the chart is opened.
+              {placing.hint ?? (
+                <>
+                  Saved with its statement in dbSelect's config file, under {connection.savedName}.
+                </>
+              )}{" "}
+              <span className="folder-note">
+                It is run again
+                {can(connection, Capability.AI_READ_ONLY) ? ", read-only," : ", as written,"} each
+                time the chart is opened.
+              </span>
             </span>
           </wa-input>
+          {placing.fields}
           {save.error && <ErrorCallout title="The chart was not saved" error={save.error} />}
         </form>
         <wa-button slot="footer" appearance="plain" onClick={() => setOpen(false)}>
@@ -107,7 +126,7 @@ export function SaveChart({ sql, spec, blocked }: { sql: string; spec: Spec; blo
         <wa-button
           slot="footer"
           variant="brand"
-          disabled={title.trim() === ""}
+          disabled={title.trim() === "" || placing.refused}
           loading={save.isPending}
           onClick={submit}
         >

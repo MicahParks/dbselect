@@ -14,6 +14,7 @@ import (
 	"github.com/MicahParks/dbselect/internal/config"
 	"github.com/MicahParks/dbselect/internal/engine"
 	"github.com/MicahParks/dbselect/internal/engine/sqlsplit"
+	"github.com/MicahParks/dbselect/internal/folder"
 	"github.com/MicahParks/dbselect/internal/session"
 )
 
@@ -113,15 +114,23 @@ func withQueryError(cerr *connect.Error, qe *dbselectv1.QueryError) *connect.Err
 	return cerr
 }
 
-// saveError answers a failed change to the config: the caller's own error, a config the rules refuse, or a
+// saveError answers a failed change to the config or the folder: the caller's own error, what the rules refuse, or a
 // file that could not be read or written.
 func saveError(ctx context.Context, l *slog.Logger, store *config.Store, err error) error {
 	var cerr *connect.Error
 	switch {
 	case errors.As(err, &cerr):
 		return cerr
-	case errors.Is(err, config.ErrInvalid):
+	case errors.Is(err, config.ErrInvalid), errors.Is(err, folder.ErrInvalid):
 		return connect.NewError(connect.CodeInvalidArgument, err.Error())
+	case errors.Is(err, folder.ErrExists):
+		return connect.NewError(connect.CodeAlreadyExists, err.Error())
+	case errors.Is(err, folder.ErrChanged):
+		return connect.NewError(connect.CodeAborted, err.Error())
+	case errors.Is(err, folder.ErrNotFound):
+		return connect.NewError(connect.CodeNotFound, err.Error())
+	case errors.Is(err, folder.ErrUnavailable):
+		return connect.NewError(connect.CodeFailedPrecondition, err.Error())
 	}
 	l.ErrorContext(ctx, "the config file was not saved",
 		"path", store.Path(),

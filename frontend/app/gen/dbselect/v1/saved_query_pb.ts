@@ -4,16 +4,19 @@
 
 import type { GenFile, GenMessage } from "@bufbuild/protobuf/codegenv2";
 import { fileDesc, messageDesc } from "@bufbuild/protobuf/codegenv2";
+import type { FolderFile } from "./folder_pb";
+import { file_dbselect_v1_folder } from "./folder_pb";
 import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file dbselect/v1/saved_query.proto.
  */
 export const file_dbselect_v1_saved_query: GenFile = /*@__PURE__*/
-  fileDesc("Ch1kYnNlbGVjdC92MS9zYXZlZF9xdWVyeS5wcm90bxILZGJzZWxlY3QudjEiRwoKU2F2ZWRRdWVyeRIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEhIKCmNvbm5lY3Rpb24YAyABKAkSCwoDc3FsGAQgASgJYghlZGl0aW9uc3DpBw");
+  fileDesc("Ch1kYnNlbGVjdC92MS9zYXZlZF9xdWVyeS5wcm90bxILZGJzZWxlY3QudjEibgoKU2F2ZWRRdWVyeRIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEhIKCmNvbm5lY3Rpb24YAyABKAkSCwoDc3FsGAQgASgJEiUKBGZpbGUYBSABKAsyFy5kYnNlbGVjdC52MS5Gb2xkZXJGaWxlYghlZGl0aW9uc3DpBw", [file_dbselect_v1_folder]);
 
 /**
- * SavedQuery is a query saved from the SQL editor, kept in the config file and opened into a query tab.
+ * SavedQuery is a query saved from the SQL editor, kept in the config file or as a file of the folder, and opened into
+ * a query tab.
  *
  * @generated from message dbselect.v1.SavedQuery
  */
@@ -33,18 +36,27 @@ export type SavedQuery = Message<"dbselect.v1.SavedQuery"> & {
   name: string;
 
   /**
-   * connection names the saved connection it belongs to; empty offers it on every connection.
+   * connection names the saved connection it belongs to; empty offers it on every connection. It is empty on one of
+   * the folder, whose file says which connections it is for.
    *
    * @generated from field: string connection = 3;
    */
   connection: string;
 
   /**
-   * sql is required: one statement or several, as typed.
+   * sql is required: one statement or several, as typed. It is the whole file's text where the file is in conflict or
+   * broken, for the customer to mend.
    *
    * @generated from field: string sql = 4;
    */
   sql: string;
+
+  /**
+   * file is set on a query kept in the folder.
+   *
+   * @generated from field: dbselect.v1.FolderFile file = 5;
+   */
+  file?: FolderFile | undefined;
 };
 
 /**

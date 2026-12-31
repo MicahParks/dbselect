@@ -26,7 +26,7 @@ import {
 import { answerApprovals } from "./mcp";
 
 // Each settings page is named in the list as its own heading names it.
-const settingsPages = ["General", "Snippets", "AI clients", "Privacy", "Config file"];
+const settingsPages = ["General", "Snippets", "AI clients", "Folder", "Privacy", "Config file"];
 
 for (const colorScheme of ["light", "dark"] as const) {
   test.describe(`in the ${colorScheme} scheme`, () => {
@@ -190,9 +190,10 @@ for (const colorScheme of ["light", "dark"] as const) {
       await expectAccessible(page, "the AI writes that wait, on a narrow window");
     });
 
-    test("the settings pages and an import's choices", async ({ page }) => {
-      await page.goto("/settings");
-      for (const name of settingsPages) {
+    // A test a page, since a tier is as long as its longest test.
+    for (const name of settingsPages) {
+      test(`the ${name} settings`, async ({ page }) => {
+        await page.goto("/settings");
         await page.getByRole("link", { name, exact: true }).click();
         await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
         if (name === "General") {
@@ -203,37 +204,30 @@ for (const colorScheme of ["light", "dark"] as const) {
           await expect(page.getByText(/^Shutdown timeout must be a duration/)).toBeVisible();
         }
         await expectAccessible(page, `the ${name} settings`);
-        if (name === "General") {
-          await page.getByRole("button", { name: "Discard", exact: true }).click();
-        }
         if (name === "Snippets") {
           await page.getByRole("button", { name: "New snippet" }).click();
           const drawer = page.locator("wa-drawer[open]");
           await drawer.getByRole("textbox", { name: "Letters" }).fill("two words");
           await expect(drawer.getByText(/^Letters, digits, and _ only/)).toBeVisible();
           await expectAccessible(page, "a snippet's drawer");
-          await drawer.getByRole("button", { name: "Cancel" }).click();
-          await openDialog(page, "Discard this snippet's edits?")
-            .getByRole("button", { name: "Discard" })
-            .click();
-          await expect(drawer).toHaveCount(0);
         }
-      }
-
-      // Reading a file changes nothing, so this is safe on the server every spec shares.
-      await page.locator("wa-file-input input[type=file]").setInputFiles({
-        name: "dbselect-config.json",
-        mimeType: "application/json",
-        buffer: Buffer.from(
-          JSON.stringify({
-            poolSize: 2,
-            connections: [{ name: "from-a-file", url: "postgres://h/d" }],
-          }),
-        ),
+        if (name === "Config file") {
+          // Reading a file changes nothing, so this is safe on the server every spec shares.
+          await page.locator("wa-file-input input[type=file]").setInputFiles({
+            name: "dbselect-config.json",
+            mimeType: "application/json",
+            buffer: Buffer.from(
+              JSON.stringify({
+                poolSize: 2,
+                connections: [{ name: "from-a-file", url: "postgres://h/d" }],
+              }),
+            ),
+          });
+          await expect(page.getByRole("checkbox", { name: /from-a-file/ })).toBeVisible();
+          await expectAccessible(page, "an import's choices");
+        }
       });
-      await expect(page.getByRole("checkbox", { name: /from-a-file/ })).toBeVisible();
-      await expectAccessible(page, "an import's choices");
-    });
+    }
 
     // The workspace's scans are two tests, since a tier is as long as its longest test: eleven scans in one
     // took 30 s alone and 47 s on a busy machine (2026-11-27).

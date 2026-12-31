@@ -24,6 +24,7 @@ import (
 	"github.com/MicahParks/dbselect/internal/chart"
 	"github.com/MicahParks/dbselect/internal/config"
 	"github.com/MicahParks/dbselect/internal/engine/drivers"
+	"github.com/MicahParks/dbselect/internal/folder"
 	"github.com/MicahParks/dbselect/internal/hostcmd"
 	"github.com/MicahParks/dbselect/internal/license"
 	"github.com/MicahParks/dbselect/internal/mcpserver"
@@ -221,11 +222,12 @@ func run(l *slog.Logger, tail *report.Tailer, configPath, site string, secrets s
 
 	tunnels := sshtunnel.NewTunnels(l)
 	drivers := drivers.All(tunnels)
-	charts := chart.New(store)
+	files := folder.New(store)
+	charts := chart.New(store, files)
 	approvals := approval.New()
 	// A quit refuses what waits for a person, before the calls that wait are cut off.
 	context.AfterFunc(ctx, approvals.Close)
-	mcp := mcpserver.New(store, secrets, drivers, charts, approvals, reporter{reports, usage}, l)
+	mcp := mcpserver.New(store, secrets, drivers, charts, files, approvals, reporter{reports, usage}, l)
 	mcpDone := make(chan struct{})
 	go func() {
 		defer close(mcpDone)
@@ -242,7 +244,8 @@ func run(l *slog.Logger, tail *report.Tailer, configPath, site string, secrets s
 		Config:     service.NewConfig(store, secrets, mcp.Reopen, licenses, charts, drivers, bridgeCommand(hostcmd.Detect().AppID, store), listener.Status, l),
 		Chart:      service.NewChart(store, charts, l),
 		Dashboard:  service.NewDashboard(store, charts, l),
-		SavedQuery: service.NewSavedQuery(store, l),
+		SavedQuery: service.NewSavedQuery(store, files, l),
+		Folder:     service.NewFolder(store, files, charts, l),
 		Snippet:    service.NewSnippet(store, l),
 		Reporting:  service.NewReporting(store, reports, usage, sender, updates, licenses.Key, l),
 		Update:     service.NewUpdate(updates),

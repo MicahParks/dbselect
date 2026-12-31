@@ -1,0 +1,84 @@
+edition = "2024";
+
+package dbselect.v1;
+
+import "dbselect/v1/connection.proto";
+
+// FileState is how a file of the folder could be read. Only a file that was read whole is drawn or offered to an AI
+// client.
+enum FileState {
+  FILE_STATE_UNSPECIFIED = 0;
+  // Git's conflict marks are in it.
+  FILE_STATE_CONFLICT = 1;
+  // Its head, or its JSON, cannot be read.
+  FILE_STATE_BROKEN = 2;
+  // A later dbSelect wrote it: it is read as far as this one knows how, and never written.
+  FILE_STATE_NEWER = 3;
+  // It was not opened: a link, or a file past the size limit.
+  FILE_STATE_UNREAD = 4;
+}
+
+// FolderFile is the file of a query, a chart, or a dashboard kept in the folder. Its path is also the id of what it
+// keeps.
+message FolderFile {
+  // path is under the folder, with slashes on every system.
+  string path = 1;
+  // revision names the bytes read. An update or a delete is made over the revision its caller read, or refused as
+  // aborted.
+  string revision = 2;
+  // kind is a word for the connections the file is for, which a saved connection may carry; empty is any.
+  string kind = 3;
+  // engine is the one its statement is written for; unspecified is any.
+  Engine engine = 4;
+  // connections are the saved connections here it is for: of its kind, and of its engine or one much like it.
+  repeated string connections = 5;
+  FileState state = 6;
+  // problem is why the file was not read whole. On one that was, it is why another system could not hold it.
+  string problem = 7;
+}
+
+// FilePlace is where a new file goes in the folder, and which connections it is for.
+message FilePlace {
+  // subfolder is under queries, charts, or dashboards, with slashes between; empty is the top.
+  string subfolder = 1;
+  string kind = 2;
+  Engine engine = 3;
+}
+
+// FolderStatus is how the folder stands.
+enum FolderStatus {
+  // No folder is set: what is saved is kept in the config file.
+  FOLDER_STATUS_UNSPECIFIED = 0;
+  FOLDER_STATUS_READY = 1;
+  // Its files are read and none can be written.
+  FOLDER_STATUS_READ_ONLY = 2;
+  // It is not there, or cannot be opened.
+  FOLDER_STATUS_MISSING = 3;
+}
+
+// FolderKind is a kind the folder's files name, and the saved connections here that carry it.
+message FolderKind {
+  string kind = 1;
+  repeated string connections = 2;
+  uint32 file_count = 3;
+}
+
+// Folder is the folder that keeps saved queries, charts, and dashboards as files.
+message Folder {
+  string path = 1;
+  FolderStatus status = 2;
+  // notes say why the folder cannot be used, or what in it was not read.
+  repeated string notes = 3;
+  // git reports a folder in a Git repository. dbSelect runs no Git.
+  bool git = 4;
+  uint32 query_count = 5;
+  uint32 chart_count = 6;
+  uint32 dashboard_count = 7;
+  // mending are the files with a problem: the ones not read whole, and the ones another system could not hold.
+  repeated FolderFile mending = 8;
+  // subfolders are those of queries, charts, and dashboards.
+  repeated string subfolders = 9;
+  repeated FolderKind kinds = 10;
+  // staying are the files MoveToConfig would leave out.
+  repeated string staying = 11;
+}

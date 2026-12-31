@@ -4,7 +4,8 @@
 # tool reaches the compose databases and a forwarded port as an installed one would; it runs as this user, with the
 # directories of the absolute paths its arguments name mounted at the same paths (the run's 0600 files, the dump),
 # and the variables a tool reads its connection from passed in. An image dbselect-tools-NAME is built from
-# NAME.Dockerfile beside this script on first use.
+# NAME.Dockerfile beside this script on first use. A --version is kept by the image's id, since the app asks for one each
+# time it lists a tool, and starting a container for it takes seconds on a busy machine.
 set -euo pipefail
 dir=$(cd "$(dirname "$0")" && pwd)
 image=$1 program=$2
@@ -12,6 +13,21 @@ shift 2
 
 if [[ $image == dbselect-tools-* ]] && ! docker image inspect "$image" > /dev/null 2>&1; then
     docker build -q -t "$image" -f "$dir/${image#dbselect-tools-}.Dockerfile" "$dir" > /dev/null
+fi
+
+if [ $# -eq 1 ] && [ "$1" = --version ]; then
+    id=$(docker image inspect -f '{{.Id}}' "$image" 2> /dev/null || true)
+    kept=$dir/../../.dev/tool-versions/$program-${id#sha256:}
+    if [ -n "$id" ] && [ -s "$kept" ]; then
+        exec cat "$kept"
+    fi
+    said=$(docker run --rm -i --entrypoint "$program" "$image" --version)
+    if [ -n "$id" ]; then
+        mkdir -p "${kept%/*}"
+        echo "$said" > "$kept.$$" && mv "$kept.$$" "$kept"
+    fi
+    echo "$said"
+    exit
 fi
 
 mounts=()

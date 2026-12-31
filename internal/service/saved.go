@@ -33,6 +33,7 @@ func savedProto(c config.Connection, secrets bool) *dbselectv1.SavedConnection {
 		Color:           proto.String(c.Color),
 		ConfirmWrites:   proto.Bool(c.ConfirmWrites),
 		ImportedFrom:    externalTools[c.ImportedFrom].Enum(),
+		Kind:            proto.String(c.Kind),
 	}
 	switch {
 	case c.URL != "":
@@ -164,6 +165,7 @@ func savedConfig(msg *dbselectv1.SavedConnection) (config.Connection, error) {
 		Pooler:        msg.GetPooler(),
 		Color:         strings.ToLower(strings.TrimSpace(msg.GetColor())),
 		ConfirmWrites: msg.GetConfirmWrites(),
+		Kind:          strings.TrimSpace(msg.GetKind()),
 	}
 	if c.Name == "" {
 		return config.Connection{}, connect.NewError(connect.CodeInvalidArgument, "a saved connection needs a name")

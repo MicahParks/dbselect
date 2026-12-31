@@ -1,0 +1,340 @@
+dbSelect can keep your saved queries, charts, and dashboards as files in a folder you pick, instead of in its config file. Make that folder a Git repository, and your team can review, share, and restore them.
+
+A query is a plain `.sql` file, and a chart or a dashboard is JSON. Commit, pull, and push are yours: dbSelect reads and writes the files, and never runs Git.
+
+## Choose the folder
+
+Pick the folder in the settings, and saved work can go there from then on.
+
+1. Open **Settings** > **Folder**.
+2. Under **Choose the folder**, type a full path. In the desktop app, **Browse…** picks one.
+3. Choose **Apply**.
+
+dbSelect then counts the queries, charts, and dashboards it found there. If the folder isn't there yet, **Create it** makes it.
+
+Choosing a folder moves nothing. What the config file holds stays there, and stays listed, until you [move it](#move-saved-work-into-the-folder).
+
+The folder's path belongs to this machine, so each person on a team picks their own clone. No [export](/docs/settings#export-and-import) carries the path, or what the folder holds.
+
+### A folder outside your home
+
+In the Flatpak, dbSelect reaches only your home directory. To keep the folder elsewhere, let dbSelect reach it, then start dbSelect again:
+
+```sh
+flatpak override --user --filesystem=/srv/queries app.dbselect.dbSelect
+```
+
+## Move saved work into the folder
+
+Move what the config file already holds into the folder, after you see each file it becomes.
+
+1. Under **Move what is saved into it**, read the list: each item, and the path of its file.
+2. For each connection, type its [kind](#match-files-to-connections), such as `billing`, or tick **Every connection**.
+3. Choose the **Move** button, which names how many it moves.
+
+Either all of it moves, or none does. If a file can't be written, dbSelect takes back the ones it wrote, and the config file keeps everything.
+
+- **A file of that name is there.** The item stays in the config file, unless you choose to write it beside that file, under a name such as `now-2.sql`.
+- **A dashboard and its charts move together.** If one of them stays, they all do.
+- **An unsaved chart or dashboard**, as an AI client makes, stays where it is.
+
+Your connections stay in the config file, with the kinds you gave them.
+
+### Move it back
+
+**Go back**, on the same page, has two ways out, and neither deletes a file:
+
+| Choice                              | What happens                                                                       |
+| ----------------------------------- | ---------------------------------------------------------------------------------- |
+| **Move back into the config file…** | The files are copied into the config file, and dbSelect no longer uses the folder. |
+| **Stop using the folder**           | The folder's items leave the sidebar. The config file isn't changed.               |
+
+In the config file a chart belongs to one connection. So a chart that is for several goes to the first of them, and one that is for none stays a file. A file that can't be read stays a file too.
+
+A query goes to the connection of its kind if there is exactly one. Any other query is offered on every connection.
+
+## Save into the folder
+
+Once a folder is set, what you save becomes a file in it, and the dialog shows the path as you type the name.
+
+- **Folder** is the subfolder: pick one, type a new one, or leave it empty for the top.
+- **For** says which connections the file is for: every one, or those of this connection's [kind](#match-files-to-connections).
+
+The file is named after what you typed, in lower case, with hyphens between words. So "Q3: revenue/costs" is `q3-revenue-costs.sql`, a name every system can hold, and the name you typed is kept inside the file.
+
+**Rename…**, in a query's menu in the sidebar, changes the name and the file's name with it, and **Move to…** changes its subfolder. A new title for a chart or a dashboard keeps its file's name.
+
+A dashboard in the folder holds only charts in the folder. Saving it saves its unsaved charts there too.
+
+## Match files to connections
+
+A file never names a connection, because a teammate's has another name. It can give a kind instead: a word for what it connects to.
+
+Give your production and staging copies of one database the kind `billing`, and every file of that kind is offered on both. A teammate does the same with their connections, whatever they're named.
+
+A file is offered on a saved connection if both of these hold:
+
+- The file has no kind, or the connection has the same one. Capital letters don't matter.
+- The file names no engine, or the connection has it, or one much like it.
+
+These engines count as alike:
+
+| A file for    | Is offered on |
+| ------------- | ------------- |
+| MySQL         | MariaDB®      |
+| PostgreSQL®   | CockroachDB   |
+| Redis®        | Valkey®       |
+| Elasticsearch | OpenSearch    |
+
+Each holds in the other direction too.
+
+A connection has one kind, and several connections can share it. Set it when you move saved work, or later as **Kind** in the connection's form. A kind is at most 40 letters and digits, with spaces, hyphens, and underscores between them.
+
+**Kinds with no connection**, on the settings page, lists each kind the files name and no connection here has. **Use it for** gives the kind to a connection you pick, and changes no file.
+
+## What no file holds
+
+No connection, host, login, or password is written to the folder. A kind takes no dot, colon, slash, or `@`, so no address or URL fits in one.
+
+<Warning>
+  A statement is written as you typed it. A password, a token, or a customer's data inside its SQL
+  is in the file, for everyone who can read the folder.
+</Warning>
+
+## How the folder is laid out
+
+dbSelect reads three folders in the one you pick, and nothing else in it.
+
+```text
+queries/
+  by-hand.sql
+  finance/
+    monthly-revenue.sql
+charts/
+  monthly-revenue.json
+  finance/
+    refunds.json
+dashboards/
+  billing.json
+```
+
+Each may hold subfolders. dbSelect skips a name that begins with a dot and a file with another extension, and never follows a link.
+
+You can put a README, a license, or a workflow beside them. dbSelect never opens those, and no AI client can reach them through it.
+
+## The query file
+
+A query's file is its SQL, after a head of comments that any other tool ignores.
+
+```sql
+-- dbselect: 1
+-- name: Monthly revenue
+-- engine: postgresql
+-- kind: billing
+
+-- Refunds are negative, so they subtract.
+SELECT date_trunc('month', paid_at) AS month,
+       sum(amount) AS revenue
+FROM payments
+WHERE amount <> 0
+GROUP BY 1
+ORDER BY 1;
+```
+
+The head is the comments from the first line to the first blank one, each `-- key: value`. The first line must be `-- dbselect: 1`, or the file has no head.
+
+| Key        | Holds                                                                                                                      |
+| ---------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `dbselect` | The number of the format, `1`. Required, and first.                                                                        |
+| `name`     | The query's name, as the sidebar lists it. Left out, it's the file's name without `.sql`.                                  |
+| `engine`   | The database the SQL is written for, by its name in [the config file](/docs/config-file#a-server). Left out, any database. |
+| `kind`     | The [kind](#match-files-to-connections) of connection it's for. Left out, every connection.                                |
+
+A head holds a key only once. Everything after the blank line is the query, its comments included.
+
+### A file with no head
+
+A `.sql` file you write by hand needs no head. It's a query named for its file, offered on every connection:
+
+```sql
+SELECT count(*) FROM payments;
+```
+
+dbSelect adds a head only when there's something to put in it, such as a new name.
+
+## The chart file
+
+A chart's file is a JSON object with the chart's title, its statement, and how it's drawn.
+
+{/* prettier-ignore */}
+```json
+{
+  "dbselect": 1,
+  "title": "Monthly revenue",
+  "engine": "postgresql",
+  "kind": "billing",
+  "sql": [
+    "SELECT date_trunc('month', paid_at) AS month,",
+    "       sum(amount) AS revenue,",
+    "       count(*) AS payments",
+    "FROM payments",
+    "WHERE amount <> 0",
+    "GROUP BY 1",
+    "ORDER BY 1"
+  ],
+  "type": "bar",
+  "x": "month",
+  "y": [
+    "revenue",
+    "payments"
+  ],
+  "stacked": true,
+  "columns": [
+    {
+      "column": "revenue",
+      "format": {
+        "style": "currency",
+        "currency": "USD",
+        "decimals": 0,
+        "compact": true
+      }
+    },
+    {
+      "column": "payments",
+      "type": "line",
+      "rightAxis": true
+    }
+  ],
+  "tooltip": [
+    "payments"
+  ],
+  "xAxis": {
+    "title": "Month"
+  },
+  "leftAxis": {
+    "title": "Revenue",
+    "min": 0
+  },
+  "rightAxis": {
+    "max": 1500.5
+  },
+  "references": [
+    {
+      "label": "Target",
+      "value": 100000,
+      "to": 120000
+    }
+  ],
+  "legend": "bottom",
+  "lineShape": "smooth"
+}
+```
+
+| Key                 | Holds                                                                                             |
+| ------------------- | ------------------------------------------------------------------------------------------------- |
+| `dbselect`          | The number of the format, `1`. Required.                                                          |
+| `title`             | The chart's title. Required.                                                                      |
+| `engine`, `kind`    | As in [a query's head](#the-query-file).                                                          |
+| `sql`               | The statement, a string for each of its lines. One string is read too. Required.                  |
+| `type` and the rest | How the chart is drawn, by the [drawing keys](/docs/config-file#other-keys) the config file uses. |
+
+A chart has no id. Its path is its identity, so a copy of the file is another chart.
+
+## The dashboard file
+
+A dashboard's file lists its charts in order, each by the path of the chart's file.
+
+```json
+{
+  "dbselect": 1,
+  "title": "Billing",
+  "engine": "postgresql",
+  "kind": "billing",
+  "refresh": "5m",
+  "tiles": [
+    {
+      "chart": "monthly-revenue",
+      "size": "wide"
+    },
+    {
+      "chart": "finance/refunds"
+    }
+  ]
+}
+```
+
+| Key              | Holds                                                                                                                                                 |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `dbselect`       | The number of the format, `1`. Required.                                                                                                              |
+| `title`          | The dashboard's title. Required.                                                                                                                      |
+| `engine`, `kind` | As in [a query's head](#the-query-file).                                                                                                              |
+| `refresh`        | `30s`, `1m`, `5m`, `15m`, or `1h`. Left out, it's off.                                                                                                |
+| `tiles`          | The charts, each once: `chart` is its path under `charts/` without `.json`, and `size` is `wide`, `tall`, or `large`. A tile with no `size` is small. |
+
+If you rename a chart's file outside dbSelect, change the dashboards that hold it too. Until then its tile stays and shows that the chart is gone. Deleting a chart in dbSelect takes its tiles off the folder's dashboards.
+
+## What every version keeps
+
+These rules hold for every version of dbSelect that has the folder, so what you commit today stays readable.
+
+- **Every later version reads format 1.** The number goes up only if an earlier version would misread the file.
+- **A key dbSelect doesn't know is kept.** It's written back after the known ones, at any depth, so a teammate's older dbSelect loses nothing.
+- **A new key comes after every other.** Two versions of dbSelect write the same file the same way.
+- **The same content is the same bytes.** Keys have one order, each on its own line, indented by two spaces. A key that holds its default is left out.
+- **Saving what didn't change writes nothing**, even over a file you laid out by hand.
+- **Files are UTF-8 with LF line ends and a final newline.** A file checked out with CRLF line ends or a byte order mark is read the same.
+
+## Changes made outside dbSelect
+
+A pull, a checkout, or an edit in another program shows in dbSelect within a few seconds.
+
+An open tab you haven't edited takes the new text. If you have, dbSelect replaces nothing and asks:
+
+- **Keep mine** keeps your text, to save over the file.
+- **Take the file's** drops your edits.
+- **Open the file's in a new tab** shows both.
+
+A save never writes over a file that changed after you opened it without asking first. If the file was deleted, the tab keeps its text, and saving makes a new file.
+
+### Files that can't be read
+
+A file with a problem stays in the list with what is wrong, by its line where there is one, and dbSelect changes nothing in it. **Files to mend**, on the settings page, lists them all.
+
+| The file                          | What dbSelect does                                                                   |
+| --------------------------------- | ------------------------------------------------------------------------------------ |
+| has Git's conflict marks          | Opens a query as text to mend, with **Run** off. A chart or a dashboard isn't drawn. |
+| has a head or JSON it can't read  | Opens a query as text to mend. A chart or a dashboard names the line and the reason. |
+| was written by a newer dbSelect   | Opens and runs it as far as this version can, and never saves it.                    |
+| is a link, or is larger than 1 MB | Lists it, and doesn't open it.                                                       |
+
+A query you mend in dbSelect is saved only once the whole file can be read. Mend a chart or a dashboard in your editor.
+
+### A folder that can't be used
+
+If the folder is missing, dbSelect shows where it looked. Nothing is taken for deleted, and open tabs keep their text.
+
+A read-only folder is listed and opened, and nothing in it can be saved, renamed, or moved. dbSelect never saves to the config file instead without telling you.
+
+## What a file may run
+
+Nothing in the folder runs by itself, since whoever can push to it can change what a file says.
+
+- **A query** runs only when you run it.
+- **A chart or a dashboard** runs when you open it, only on a connection it's for. If its statement changed since you last ran it, dbSelect waits for you to choose **Run it**. A chart added to a dashboard you opened before waits too.
+- **A chart's statement is held read-only** by the database, as [any chart's is](/docs/charts#what-a-chart-s-statement-may-do). On a database that can't do that, a statement that may write isn't run.
+
+An [AI client](/docs/ai-clients#what-the-ai-client-can-do) sees the folder's queries, charts, and dashboards for the connections you turned on for it. It can't change them, and no tool takes a file's path.
+
+## Limits and names
+
+dbSelect reads a folder within these limits, and names what it left out.
+
+| Limit      | Value                                                   |
+| ---------- | ------------------------------------------------------- |
+| One file   | 1 MB                                                    |
+| All files  | 5,000 files, 64 MB in total                             |
+| Subfolders | 7 levels under `queries/`, `charts/`, and `dashboards/` |
+
+Two files whose names differ only by capital letters are one file on Windows and macOS. dbSelect refuses to make such a pair, and marks one it finds. It marks a name Windows can't hold too, such as `a:b.sql`.
+
+While it saves, dbSelect holds a file named `.dbselect.lock` in the folder, so two copies of it never write at once. Add `.dbselect*` to your `.gitignore`, in case a crash leaves one behind.

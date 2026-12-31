@@ -1,0 +1,60 @@
+{
+  "dbselect": 1,
+  "title": "Monthly revenue",
+  "engine": "postgresql",
+  "kind": "billing",
+  "sql": [
+    "SELECT date_trunc('month', paid_at) AS month,",
+    "       sum(amount) AS revenue,",
+    "       count(*) AS payments",
+    "FROM payments",
+    "WHERE amount <> 0",
+    "GROUP BY 1",
+    "ORDER BY 1"
+  ],
+  "type": "bar",
+  "x": "month",
+  "y": [
+    "revenue",
+    "payments"
+  ],
+  "stacked": true,
+  "columns": [
+    {
+      "column": "revenue",
+      "format": {
+        "style": "currency",
+        "currency": "USD",
+        "decimals": 0,
+        "compact": true
+      }
+    },
+    {
+      "column": "payments",
+      "type": "line",
+      "rightAxis": true
+    }
+  ],
+  "tooltip": [
+    "payments"
+  ],
+  "xAxis": {
+    "title": "Month"
+  },
+  "leftAxis": {
+    "title": "Revenue",
+    "min": 0
+  },
+  "rightAxis": {
+    "max": 1500.5
+  },
+  "references": [
+    {
+      "label": "Target",
+      "value": 100000,
+      "to": 120000
+    }
+  ],
+  "legend": "bottom",
+  "lineShape": "smooth"
+}

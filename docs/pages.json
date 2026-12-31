@@ -48,6 +48,11 @@
         "description": "Draw any query result as one of nine chart types, from bars and lines to radar and bubble charts, save it, and gather charts on dashboards."
       },
       {
+        "slug": "saved-files",
+        "title": "Saved work as files",
+        "description": "Keep saved queries, charts, and dashboards as files in a folder, such as a Git repository, and what each file holds."
+      },
+      {
         "slug": "ai-clients",
         "title": "AI clients",
         "description": "Let Claude, Cursor, VS Code, and other AI clients query and chart the connections you turn on, read-only or read and write."
@@ -75,7 +80,7 @@
       {
         "slug": "settings",
         "title": "Settings",
-        "description": "The four settings pages: limits and timeouts, AI clients, privacy, and the config file's passwords, export, and import."
+        "description": "The five settings pages: limits and timeouts, AI clients, the folder, privacy, and the config file's passwords, export, and import."
       }
     ]
   },

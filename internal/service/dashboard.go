@@ -9,7 +9,6 @@ import (
 
 	"connectrpc.com/connect/v2"
 	"google.golang.org/protobuf/proto"
-	"google.golang.org/protobuf/types/known/timestamppb"
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
 	"github.com/MicahParks/dbselect/gen/dbselect/v1/dbselectv1connect"
@@ -52,7 +51,7 @@ func (s *DashboardService) ListDashboards(_ context.Context, _ *dbselectv1.ListD
 	for i, d := range dashboards {
 		out[i] = dashboardProto(d)
 	}
-	return dbselectv1.ListDashboardsResponse_builder{Dashboards: out}.Build(), nil
+	return dbselectv1.ListDashboardsResponse_builder{Dashboards: out, FolderMissing: proto.Bool(s.charts.FolderMissing())}.Build(), nil
 }
 
 func (s *DashboardService) GetDashboard(_ context.Context, req *dbselectv1.GetDashboardRequest) (*dbselectv1.GetDashboardResponse, error) {
@@ -64,7 +63,7 @@ func (s *DashboardService) GetDashboard(_ context.Context, req *dbselectv1.GetDa
 }
 
 func (s *DashboardService) CreateDashboard(ctx context.Context, req *dbselectv1.CreateDashboardRequest) (*dbselectv1.CreateDashboardResponse, error) {
-	d, err := s.charts.CreateDashboard(dashboardConfig(req.GetDashboard()), req.GetDashboard().GetSaved())
+	d, err := s.charts.CreateDashboard(dashboardConfig(req.GetDashboard()), req.GetDashboard().GetSaved(), placeOf(req.HasPlace(), req.GetPlace()))
 	if err != nil {
 		return nil, saveError(ctx, s.l, s.store, err)
 	}
@@ -77,7 +76,7 @@ func (s *DashboardService) CreateDashboard(ctx context.Context, req *dbselectv1.
 }
 
 func (s *DashboardService) UpdateDashboard(ctx context.Context, req *dbselectv1.UpdateDashboardRequest) (*dbselectv1.UpdateDashboardResponse, error) {
-	d, err := s.charts.UpdateDashboard(dashboardConfig(req.GetDashboard()), req.GetDashboard().GetSaved())
+	d, err := s.charts.UpdateDashboard(dashboardConfig(req.GetDashboard()), req.GetDashboard().GetSaved(), placeOf(req.HasPlace(), req.GetPlace()), req.GetDashboard().GetFile().GetRevision())
 	if errors.Is(err, chart.ErrNoDashboard) {
 		return nil, errNoDashboard()
 	}
@@ -92,7 +91,7 @@ func (s *DashboardService) UpdateDashboard(ctx context.Context, req *dbselectv1.
 }
 
 func (s *DashboardService) DeleteDashboard(ctx context.Context, req *dbselectv1.DeleteDashboardRequest) (*dbselectv1.DeleteDashboardResponse, error) {
-	err := s.charts.DeleteDashboard(req.GetId())
+	err := s.charts.DeleteDashboard(req.GetId(), req.GetRevision())
 	if errors.Is(err, chart.ErrNoDashboard) {
 		return nil, errNoDashboard()
 	}
@@ -117,7 +116,8 @@ func dashboardProto(d chart.Dashboard) *dbselectv1.Dashboard {
 		Tiles:      tiles,
 		Refresh:    dashboardRefreshes[d.Refresh].Enum(),
 		Saved:      proto.Bool(d.Saved),
-		CreateTime: timestamppb.New(d.Created),
+		CreateTime: createTime(d.Created),
+		File:       fileProto(d.File),
 	}.Build()
 }
 

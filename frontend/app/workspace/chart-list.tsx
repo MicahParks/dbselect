@@ -9,9 +9,12 @@ import { faGrid2 } from "@fortawesome/sharp-solid-svg-icons/faGrid2";
 import { useQuery } from "@tanstack/react-query";
 
 import { type Chart, ChartType } from "~/gen/dbselect/v1/chart_pb";
+import type { FolderFile } from "~/gen/dbselect/v1/folder_pb";
 import { chartsQuery } from "~/lib/charts";
 import { dashboardsQuery } from "~/lib/dashboards";
+import { type Badge, runsOn, stateBadge, useFolder } from "~/lib/folder";
 import { useWorkspace } from "./context";
+import { filed } from "./filed";
 import { SideList } from "./side-list";
 import { chartHref, dashboardHref } from "./store";
 
@@ -39,8 +42,8 @@ export const dashboardIcon = faGrid2;
 export function useConnectionCharts() {
   const { connection } = useWorkspace();
   const enabled = connection.savedName !== "";
-  const mine = <T extends { connection: string }>(all: T[] | undefined) =>
-    (all ?? []).filter((c) => c.connection === connection.savedName);
+  const mine = <T extends { connection: string; file?: FolderFile }>(all: T[] | undefined) =>
+    (all ?? []).filter((c) => runsOn(c, connection));
   return {
     charts: mine(useQuery({ ...chartsQuery, enabled }).data?.charts),
     dashboards: mine(useQuery({ ...dashboardsQuery, enabled }).data?.dashboards),
@@ -54,30 +57,47 @@ export function useConnectionCharts() {
 export function ChartList() {
   const { connection, store } = useWorkspace();
   const { charts, dashboards } = useConnectionCharts();
+  const folder = useFolder() !== undefined;
+  const badge = (kept: { saved: boolean; file?: FolderFile }): Badge | undefined =>
+    !kept.saved
+      ? { text: "unsaved" }
+      : kept.file
+        ? stateBadge(kept.file)
+        : folder
+          ? { text: "config" }
+          : undefined;
+  const drawnDashboards = filed(
+    "dashboards",
+    dashboards,
+    (d) => ({
+      id: d.id,
+      title: d.title,
+      hint: d.file?.path,
+      href: dashboardHref(connection.id, d.id),
+      icon: dashboardIcon,
+      badge: badge(d),
+      open: () => store.openDashboard(d.id, d.title),
+    }),
+    folder,
+  );
+  const drawnCharts = filed(
+    "charts",
+    charts,
+    (c) => ({
+      id: c.id,
+      title: c.title,
+      hint: c.file?.path,
+      href: chartHref(connection.id, c.id),
+      icon: chartIconOf(c),
+      badge: badge(c),
+      open: () => store.openChart(c.id, c.title),
+    }),
+    folder,
+  );
   return (
     <>
-      <SideList
-        label="Dashboards"
-        items={dashboards.map((d) => ({
-          id: d.id,
-          title: d.title,
-          href: dashboardHref(connection.id, d.id),
-          icon: dashboardIcon,
-          badge: d.saved ? undefined : "unsaved",
-          open: () => store.openDashboard(d.id, d.title),
-        }))}
-      />
-      <SideList
-        label="Charts"
-        items={charts.map((c) => ({
-          id: c.id,
-          title: c.title,
-          href: chartHref(connection.id, c.id),
-          icon: chartIconOf(c),
-          badge: c.saved ? undefined : "unsaved",
-          open: () => store.openChart(c.id, c.title),
-        }))}
-      />
+      <SideList label="Dashboards" items={drawnDashboards.top} groups={drawnDashboards.groups} />
+      <SideList label="Charts" items={drawnCharts.top} groups={drawnCharts.groups} />
     </>
   );
 }

@@ -2,16 +2,19 @@ edition = "2024";
 
 package dbselect.v1;
 
+import "dbselect/v1/folder.proto";
 import "dbselect/v1/saved_query.proto";
 
-// SavedQueryService keeps the queries saved from the SQL editor, in the config file (AIP-121).
+// SavedQueryService keeps the queries saved from the SQL editor, in the config file or in the folder (AIP-121).
 service SavedQueryService {
-  // ListSavedQueries returns every saved query, in the file's order (AIP-132).
+  // ListSavedQueries returns every saved query, in the file's order, and then the folder's by path (AIP-132). It does
+  // not count as use of a browser's session, so a screen may poll it.
   rpc ListSavedQueries(ListSavedQueriesRequest) returns (ListSavedQueriesResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
   rpc CreateSavedQuery(CreateSavedQueryRequest) returns (CreateSavedQueryResponse);
-  // UpdateSavedQuery replaces the saved query with the same id (AIP-134).
+  // UpdateSavedQuery replaces the saved query with the same id (AIP-134). One of the folder is written only over the
+  // revision its file names.
   rpc UpdateSavedQuery(UpdateSavedQueryRequest) returns (UpdateSavedQueryResponse);
   rpc DeleteSavedQuery(DeleteSavedQueryRequest) returns (DeleteSavedQueryResponse);
 }
@@ -20,10 +23,14 @@ message ListSavedQueriesRequest {}
 
 message ListSavedQueriesResponse {
   repeated SavedQuery saved_queries = 1;
+  // folder_missing reports a folder that could not be read, so what it holds is not in the list, and is not gone.
+  bool folder_missing = 2;
 }
 
 message CreateSavedQueryRequest {
   SavedQuery saved_query = 1;
+  // place keeps the query as a file of the folder; unset, in the config file.
+  FilePlace place = 2;
 }
 
 message CreateSavedQueryResponse {
@@ -40,6 +47,8 @@ message UpdateSavedQueryResponse {
 
 message DeleteSavedQueryRequest {
   string id = 1;
+  // revision is that of the file, for a query of the folder.
+  string revision = 2;
 }
 
 message DeleteSavedQueryResponse {}

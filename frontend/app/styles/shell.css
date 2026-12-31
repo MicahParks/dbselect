@@ -507,6 +507,58 @@
   padding: var(--wa-space-2xs) var(--wa-space-s);
 }
 
+.side-list-head {
+  display: flex;
+  align-items: center;
+  padding-inline-end: var(--wa-space-2xs);
+}
+
+.side-list-status {
+  display: flex;
+  align-items: center;
+  gap: var(--wa-space-2xs);
+  margin-inline-start: auto;
+}
+
+/* A subfolder, or what is kept elsewhere: a row that opens and shuts the rows under it. */
+.side-group-row {
+  display: flex;
+  align-items: center;
+  gap: var(--wa-space-xs);
+  width: 100%;
+  padding: var(--wa-space-2xs) var(--wa-space-s);
+  border: 0;
+  background: none;
+  color: var(--wa-color-text-quiet);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.side-group-row:hover {
+  background-color: var(--wa-color-neutral-fill-quiet);
+}
+
+.side-group-row:focus-visible {
+  outline-offset: calc(-1 * var(--wa-focus-ring-width));
+}
+
+.side-group .side-link {
+  padding-inline-start: var(--wa-space-xl);
+}
+
+/* The folder could not be read: why, in the lists' place. */
+.side-missing {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--wa-space-2xs);
+  padding: var(--wa-space-s);
+  border-top: var(--db-rule);
+  font-size: var(--wa-font-size-s);
+  overflow-wrap: anywhere;
+}
+
 .side-list ul {
   list-style: none;
   margin: 0;

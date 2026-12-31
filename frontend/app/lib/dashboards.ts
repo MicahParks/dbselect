@@ -1,7 +1,7 @@
 import { queryOptions } from "@tanstack/react-query";
 
 import { dashboardClient, queryClient } from "./api";
-import { POLL } from "./charts";
+import { POLL } from "./folder";
 
 // The list is the server's: an AI client adds to it, and another browser may save or delete.
 export const dashboardsQuery = queryOptions({

@@ -64,10 +64,13 @@ func (b0 ListSavedQueriesRequest_builder) Build() *ListSavedQueriesRequest {
 }
 
 type ListSavedQueriesResponse struct {
-	state                   protoimpl.MessageState `protogen:"opaque.v1"`
-	xxx_hidden_SavedQueries *[]*SavedQuery         `protobuf:"bytes,1,rep,name=saved_queries,json=savedQueries"`
-	unknownFields           protoimpl.UnknownFields
-	sizeCache               protoimpl.SizeCache
+	state                    protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_SavedQueries  *[]*SavedQuery         `protobuf:"bytes,1,rep,name=saved_queries,json=savedQueries"`
+	xxx_hidden_FolderMissing bool                   `protobuf:"varint,2,opt,name=folder_missing,json=folderMissing"`
+	XXX_raceDetectHookData   protoimpl.RaceDetectHookData
+	XXX_presence             [1]uint32
+	unknownFields            protoimpl.UnknownFields
+	sizeCache                protoimpl.SizeCache
 }
 
 func (x *ListSavedQueriesResponse) Reset() {
@@ -104,14 +107,40 @@ func (x *ListSavedQueriesResponse) GetSavedQueries() []*SavedQuery {
 	return nil
 }
 
+func (x *ListSavedQueriesResponse) GetFolderMissing() bool {
+	if x != nil {
+		return x.xxx_hidden_FolderMissing
+	}
+	return false
+}
+
 func (x *ListSavedQueriesResponse) SetSavedQueries(v []*SavedQuery) {
 	x.xxx_hidden_SavedQueries = &v
+}
+
+func (x *ListSavedQueriesResponse) SetFolderMissing(v bool) {
+	x.xxx_hidden_FolderMissing = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 2)
+}
+
+func (x *ListSavedQueriesResponse) HasFolderMissing() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 1)
+}
+
+func (x *ListSavedQueriesResponse) ClearFolderMissing() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 1)
+	x.xxx_hidden_FolderMissing = false
 }
 
 type ListSavedQueriesResponse_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
 	SavedQueries []*SavedQuery
+	// folder_missing reports a folder that could not be read, so what it holds is not in the list, and is not gone.
+	FolderMissing *bool
 }
 
 func (b0 ListSavedQueriesResponse_builder) Build() *ListSavedQueriesResponse {
@@ -119,12 +148,17 @@ func (b0 ListSavedQueriesResponse_builder) Build() *ListSavedQueriesResponse {
 	b, x := &b0, m0
 	_, _ = b, x
 	x.xxx_hidden_SavedQueries = &b.SavedQueries
+	if b.FolderMissing != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 2)
+		x.xxx_hidden_FolderMissing = *b.FolderMissing
+	}
 	return m0
 }
 
 type CreateSavedQueryRequest struct {
 	state                 protoimpl.MessageState `protogen:"opaque.v1"`
 	xxx_hidden_SavedQuery *SavedQuery            `protobuf:"bytes,1,opt,name=saved_query,json=savedQuery"`
+	xxx_hidden_Place      *FilePlace             `protobuf:"bytes,2,opt,name=place"`
 	unknownFields         protoimpl.UnknownFields
 	sizeCache             protoimpl.SizeCache
 }
@@ -161,8 +195,19 @@ func (x *CreateSavedQueryRequest) GetSavedQuery() *SavedQuery {
 	return nil
 }
 
+func (x *CreateSavedQueryRequest) GetPlace() *FilePlace {
+	if x != nil {
+		return x.xxx_hidden_Place
+	}
+	return nil
+}
+
 func (x *CreateSavedQueryRequest) SetSavedQuery(v *SavedQuery) {
 	x.xxx_hidden_SavedQuery = v
+}
+
+func (x *CreateSavedQueryRequest) SetPlace(v *FilePlace) {
+	x.xxx_hidden_Place = v
 }
 
 func (x *CreateSavedQueryRequest) HasSavedQuery() bool {
@@ -172,14 +217,27 @@ func (x *CreateSavedQueryRequest) HasSavedQuery() bool {
 	return x.xxx_hidden_SavedQuery != nil
 }
 
+func (x *CreateSavedQueryRequest) HasPlace() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_Place != nil
+}
+
 func (x *CreateSavedQueryRequest) ClearSavedQuery() {
 	x.xxx_hidden_SavedQuery = nil
+}
+
+func (x *CreateSavedQueryRequest) ClearPlace() {
+	x.xxx_hidden_Place = nil
 }
 
 type CreateSavedQueryRequest_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
 	SavedQuery *SavedQuery
+	// place keeps the query as a file of the folder; unset, in the config file.
+	Place *FilePlace
 }
 
 func (b0 CreateSavedQueryRequest_builder) Build() *CreateSavedQueryRequest {
@@ -187,6 +245,7 @@ func (b0 CreateSavedQueryRequest_builder) Build() *CreateSavedQueryRequest {
 	b, x := &b0, m0
 	_, _ = b, x
 	x.xxx_hidden_SavedQuery = b.SavedQuery
+	x.xxx_hidden_Place = b.Place
 	return m0
 }
 
@@ -397,6 +456,7 @@ func (b0 UpdateSavedQueryResponse_builder) Build() *UpdateSavedQueryResponse {
 type DeleteSavedQueryRequest struct {
 	state                  protoimpl.MessageState `protogen:"opaque.v1"`
 	xxx_hidden_Id          *string                `protobuf:"bytes,1,opt,name=id"`
+	xxx_hidden_Revision    *string                `protobuf:"bytes,2,opt,name=revision"`
 	XXX_raceDetectHookData protoimpl.RaceDetectHookData
 	XXX_presence           [1]uint32
 	unknownFields          protoimpl.UnknownFields
@@ -438,9 +498,24 @@ func (x *DeleteSavedQueryRequest) GetId() string {
 	return ""
 }
 
+func (x *DeleteSavedQueryRequest) GetRevision() string {
+	if x != nil {
+		if x.xxx_hidden_Revision != nil {
+			return *x.xxx_hidden_Revision
+		}
+		return ""
+	}
+	return ""
+}
+
 func (x *DeleteSavedQueryRequest) SetId(v string) {
 	x.xxx_hidden_Id = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 1)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 2)
+}
+
+func (x *DeleteSavedQueryRequest) SetRevision(v string) {
+	x.xxx_hidden_Revision = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 2)
 }
 
 func (x *DeleteSavedQueryRequest) HasId() bool {
@@ -450,15 +525,29 @@ func (x *DeleteSavedQueryRequest) HasId() bool {
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 0)
 }
 
+func (x *DeleteSavedQueryRequest) HasRevision() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 1)
+}
+
 func (x *DeleteSavedQueryRequest) ClearId() {
 	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
 	x.xxx_hidden_Id = nil
+}
+
+func (x *DeleteSavedQueryRequest) ClearRevision() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 1)
+	x.xxx_hidden_Revision = nil
 }
 
 type DeleteSavedQueryRequest_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
 	Id *string
+	// revision is that of the file, for a query of the folder.
+	Revision *string
 }
 
 func (b0 DeleteSavedQueryRequest_builder) Build() *DeleteSavedQueryRequest {
@@ -466,8 +555,12 @@ func (b0 DeleteSavedQueryRequest_builder) Build() *DeleteSavedQueryRequest {
 	b, x := &b0, m0
 	_, _ = b, x
 	if b.Id != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 1)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 2)
 		x.xxx_hidden_Id = b.Id
+	}
+	if b.Revision != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 2)
+		x.xxx_hidden_Revision = b.Revision
 	}
 	return m0
 }
@@ -519,13 +612,15 @@ var File_dbselect_v1_saved_query_service_proto protoreflect.FileDescriptor
 
 const file_dbselect_v1_saved_query_service_proto_rawDesc = "" +
 	"\n" +
-	"%dbselect/v1/saved_query_service.proto\x12\vdbselect.v1\x1a\x1ddbselect/v1/saved_query.proto\"\x19\n" +
-	"\x17ListSavedQueriesRequest\"X\n" +
+	"%dbselect/v1/saved_query_service.proto\x12\vdbselect.v1\x1a\x18dbselect/v1/folder.proto\x1a\x1ddbselect/v1/saved_query.proto\"\x19\n" +
+	"\x17ListSavedQueriesRequest\"\x7f\n" +
 	"\x18ListSavedQueriesResponse\x12<\n" +
-	"\rsaved_queries\x18\x01 \x03(\v2\x17.dbselect.v1.SavedQueryR\fsavedQueries\"S\n" +
+	"\rsaved_queries\x18\x01 \x03(\v2\x17.dbselect.v1.SavedQueryR\fsavedQueries\x12%\n" +
+	"\x0efolder_missing\x18\x02 \x01(\bR\rfolderMissing\"\x81\x01\n" +
 	"\x17CreateSavedQueryRequest\x128\n" +
 	"\vsaved_query\x18\x01 \x01(\v2\x17.dbselect.v1.SavedQueryR\n" +
-	"savedQuery\"T\n" +
+	"savedQuery\x12,\n" +
+	"\x05place\x18\x02 \x01(\v2\x16.dbselect.v1.FilePlaceR\x05place\"T\n" +
 	"\x18CreateSavedQueryResponse\x128\n" +
 	"\vsaved_query\x18\x01 \x01(\v2\x17.dbselect.v1.SavedQueryR\n" +
 	"savedQuery\"S\n" +
@@ -534,9 +629,10 @@ const file_dbselect_v1_saved_query_service_proto_rawDesc = "" +
 	"savedQuery\"T\n" +
 	"\x18UpdateSavedQueryResponse\x128\n" +
 	"\vsaved_query\x18\x01 \x01(\v2\x17.dbselect.v1.SavedQueryR\n" +
-	"savedQuery\")\n" +
+	"savedQuery\"E\n" +
 	"\x17DeleteSavedQueryRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\"\x1a\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1a\n" +
+	"\brevision\x18\x02 \x01(\tR\brevision\"\x1a\n" +
 	"\x18DeleteSavedQueryResponse2\x9c\x03\n" +
 	"\x11SavedQueryService\x12d\n" +
 	"\x10ListSavedQueries\x12$.dbselect.v1.ListSavedQueriesRequest\x1a%.dbselect.v1.ListSavedQueriesResponse\"\x03\x90\x02\x01\x12_\n" +
@@ -556,26 +652,28 @@ var file_dbselect_v1_saved_query_service_proto_goTypes = []any{
 	(*DeleteSavedQueryRequest)(nil),  // 6: dbselect.v1.DeleteSavedQueryRequest
 	(*DeleteSavedQueryResponse)(nil), // 7: dbselect.v1.DeleteSavedQueryResponse
 	(*SavedQuery)(nil),               // 8: dbselect.v1.SavedQuery
+	(*FilePlace)(nil),                // 9: dbselect.v1.FilePlace
 }
 var file_dbselect_v1_saved_query_service_proto_depIdxs = []int32{
-	8, // 0: dbselect.v1.ListSavedQueriesResponse.saved_queries:type_name -> dbselect.v1.SavedQuery
-	8, // 1: dbselect.v1.CreateSavedQueryRequest.saved_query:type_name -> dbselect.v1.SavedQuery
-	8, // 2: dbselect.v1.CreateSavedQueryResponse.saved_query:type_name -> dbselect.v1.SavedQuery
-	8, // 3: dbselect.v1.UpdateSavedQueryRequest.saved_query:type_name -> dbselect.v1.SavedQuery
-	8, // 4: dbselect.v1.UpdateSavedQueryResponse.saved_query:type_name -> dbselect.v1.SavedQuery
-	0, // 5: dbselect.v1.SavedQueryService.ListSavedQueries:input_type -> dbselect.v1.ListSavedQueriesRequest
-	2, // 6: dbselect.v1.SavedQueryService.CreateSavedQuery:input_type -> dbselect.v1.CreateSavedQueryRequest
-	4, // 7: dbselect.v1.SavedQueryService.UpdateSavedQuery:input_type -> dbselect.v1.UpdateSavedQueryRequest
-	6, // 8: dbselect.v1.SavedQueryService.DeleteSavedQuery:input_type -> dbselect.v1.DeleteSavedQueryRequest
-	1, // 9: dbselect.v1.SavedQueryService.ListSavedQueries:output_type -> dbselect.v1.ListSavedQueriesResponse
-	3, // 10: dbselect.v1.SavedQueryService.CreateSavedQuery:output_type -> dbselect.v1.CreateSavedQueryResponse
-	5, // 11: dbselect.v1.SavedQueryService.UpdateSavedQuery:output_type -> dbselect.v1.UpdateSavedQueryResponse
-	7, // 12: dbselect.v1.SavedQueryService.DeleteSavedQuery:output_type -> dbselect.v1.DeleteSavedQueryResponse
-	9, // [9:13] is the sub-list for method output_type
-	5, // [5:9] is the sub-list for method input_type
-	5, // [5:5] is the sub-list for extension type_name
-	5, // [5:5] is the sub-list for extension extendee
-	0, // [0:5] is the sub-list for field type_name
+	8,  // 0: dbselect.v1.ListSavedQueriesResponse.saved_queries:type_name -> dbselect.v1.SavedQuery
+	8,  // 1: dbselect.v1.CreateSavedQueryRequest.saved_query:type_name -> dbselect.v1.SavedQuery
+	9,  // 2: dbselect.v1.CreateSavedQueryRequest.place:type_name -> dbselect.v1.FilePlace
+	8,  // 3: dbselect.v1.CreateSavedQueryResponse.saved_query:type_name -> dbselect.v1.SavedQuery
+	8,  // 4: dbselect.v1.UpdateSavedQueryRequest.saved_query:type_name -> dbselect.v1.SavedQuery
+	8,  // 5: dbselect.v1.UpdateSavedQueryResponse.saved_query:type_name -> dbselect.v1.SavedQuery
+	0,  // 6: dbselect.v1.SavedQueryService.ListSavedQueries:input_type -> dbselect.v1.ListSavedQueriesRequest
+	2,  // 7: dbselect.v1.SavedQueryService.CreateSavedQuery:input_type -> dbselect.v1.CreateSavedQueryRequest
+	4,  // 8: dbselect.v1.SavedQueryService.UpdateSavedQuery:input_type -> dbselect.v1.UpdateSavedQueryRequest
+	6,  // 9: dbselect.v1.SavedQueryService.DeleteSavedQuery:input_type -> dbselect.v1.DeleteSavedQueryRequest
+	1,  // 10: dbselect.v1.SavedQueryService.ListSavedQueries:output_type -> dbselect.v1.ListSavedQueriesResponse
+	3,  // 11: dbselect.v1.SavedQueryService.CreateSavedQuery:output_type -> dbselect.v1.CreateSavedQueryResponse
+	5,  // 12: dbselect.v1.SavedQueryService.UpdateSavedQuery:output_type -> dbselect.v1.UpdateSavedQueryResponse
+	7,  // 13: dbselect.v1.SavedQueryService.DeleteSavedQuery:output_type -> dbselect.v1.DeleteSavedQueryResponse
+	10, // [10:14] is the sub-list for method output_type
+	6,  // [6:10] is the sub-list for method input_type
+	6,  // [6:6] is the sub-list for extension type_name
+	6,  // [6:6] is the sub-list for extension extendee
+	0,  // [0:6] is the sub-list for field type_name
 }
 
 func init() { file_dbselect_v1_saved_query_service_proto_init() }
@@ -583,6 +681,7 @@ func file_dbselect_v1_saved_query_service_proto_init() {
 	if File_dbselect_v1_saved_query_service_proto != nil {
 		return
 	}
+	file_dbselect_v1_folder_proto_init()
 	file_dbselect_v1_saved_query_proto_init()
 	type x struct{}
 	out := protoimpl.TypeBuilder{

@@ -3,10 +3,11 @@ edition = "2024";
 package dbselect.v1;
 
 import "dbselect/v1/dashboard.proto";
+import "dbselect/v1/folder.proto";
 import "dbselect/v1/result.proto";
 import "google/protobuf/timestamp.proto";
 
-// DashboardService keeps dashboards: the ones saved in the config file, and the ones in memory that an AI client made.
+// DashboardService keeps dashboards: the ones saved in the config file or in the folder, and the ones in memory that an AI client made.
 service DashboardService {
   // ListDashboards returns every dashboard, the unsaved first with the newest leading. It does not count as use
   // of a browser's session, so a screen may poll it.
@@ -30,6 +31,8 @@ message ListDashboardsRequest {}
 
 message ListDashboardsResponse {
   repeated Dashboard dashboards = 1;
+  // folder_missing reports a folder that could not be read, so what it holds is not in the list, and is not gone.
+  bool folder_missing = 2;
 }
 
 message GetDashboardRequest {
@@ -42,6 +45,8 @@ message GetDashboardResponse {
 
 message CreateDashboardRequest {
   Dashboard dashboard = 1;
+  // place keeps a saved dashboard as a file of the folder; unset, in the config file.
+  FilePlace place = 2;
 }
 
 message CreateDashboardResponse {
@@ -50,6 +55,8 @@ message CreateDashboardResponse {
 
 message UpdateDashboardRequest {
   Dashboard dashboard = 1;
+  // place keeps an unsaved dashboard that becomes saved as a file of the folder; unset, in the config file.
+  FilePlace place = 2;
 }
 
 message UpdateDashboardResponse {
@@ -58,6 +65,8 @@ message UpdateDashboardResponse {
 
 message DeleteDashboardRequest {
   string id = 1;
+  // revision is that of the file, for a dashboard of the folder.
+  string revision = 2;
 }
 
 message DeleteDashboardResponse {}

@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/MicahParks/dbselect/internal/config"
+	"github.com/MicahParks/dbselect/internal/folder"
 )
 
 // board is a dashboard of notes holding the charts, each a small tile.
@@ -50,7 +51,7 @@ func tilesOf(t *testing.T, s *Store, id string) []string {
 
 func mustCreate(t *testing.T, s *Store, c config.Chart, saved bool) Chart {
 	t.Helper()
-	made, err := s.Create(c, saved)
+	made, err := s.Create(c, saved, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -59,7 +60,7 @@ func mustCreate(t *testing.T, s *Store, c config.Chart, saved bool) Chart {
 
 func mustBoard(t *testing.T, s *Store, d config.Dashboard, saved bool) Dashboard {
 	t.Helper()
-	made, err := s.CreateDashboard(d, saved)
+	made, err := s.CreateDashboard(d, saved, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -103,7 +104,7 @@ func TestCreateAndListDashboards(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got := boards(New(reopened).ListDashboards()); got != "held*" {
+		if got := boards(New(reopened, folder.New(reopened)).ListDashboards()); got != "held*" {
 			t.Errorf("dashboards = %s", got)
 		}
 	})
@@ -153,7 +154,7 @@ func TestDashboardRulesInTheStore(t *testing.T) {
 				onLedger := mustCreate(t, s, other, false)
 				d := board("rules", draft.ID)
 				tt.change(&d, onLedger.ID)
-				_, err := s.CreateDashboard(d, saved)
+				_, err := s.CreateDashboard(d, saved, nil)
 				if !errors.Is(err, config.ErrInvalid) || !strings.Contains(err.Error(), tt.wantErr) {
 					t.Fatalf("saved = %v: err = %v, want %q", saved, err, tt.wantErr)
 				}
@@ -200,7 +201,7 @@ func TestSavingADashboard(t *testing.T) {
 	t.Run("an unsaved dashboard is changed in memory", func(t *testing.T) {
 		changed := made.Dashboard
 		changed.Title, changed.Created = "changed", made.Created.AddDate(1, 0, 0)
-		got, err := s.UpdateDashboard(changed, false)
+		got, err := s.UpdateDashboard(changed, false, nil, "")
 		if err != nil || got.Saved || got.Title != "changed" || !got.Created.Equal(made.Created) {
 			t.Fatalf("update = %+v, %v", got, err)
 		}
@@ -213,7 +214,7 @@ func TestSavingADashboard(t *testing.T) {
 		bad := made.Dashboard
 		bad.Tiles = []config.Tile{{Chart: a.ID}, {Chart: "nope"}}
 		for _, saved := range []bool{false, true} {
-			if _, err := s.UpdateDashboard(bad, saved); !errors.Is(err, config.ErrInvalid) {
+			if _, err := s.UpdateDashboard(bad, saved, nil, ""); !errors.Is(err, config.ErrInvalid) {
 				t.Fatalf("saved = %v: err = %v", saved, err)
 			}
 		}
@@ -229,7 +230,7 @@ func TestSavingADashboard(t *testing.T) {
 	saving.Title = "saved"
 	saving.Tiles = []config.Tile{{Chart: a.ID, Size: config.TileWide}, {Chart: kept.ID}, {Chart: b.ID}}
 	t.Run("saving it saves its unsaved charts in the same write", func(t *testing.T) {
-		got, err := s.UpdateDashboard(saving, true)
+		got, err := s.UpdateDashboard(saving, true, nil, "")
 		if err != nil || !got.Saved || got.ID != made.ID || !got.Created.Equal(made.Created) {
 			t.Fatalf("save = %+v, %v", got, err)
 		}
@@ -249,7 +250,7 @@ func TestSavingADashboard(t *testing.T) {
 		before := readConfig(t, file)
 		unsaving := saving
 		unsaving.Title = "unsaved again"
-		if _, err := s.UpdateDashboard(unsaving, false); !errors.Is(err, config.ErrInvalid) || !strings.Contains(err.Error(), "stays saved") {
+		if _, err := s.UpdateDashboard(unsaving, false, nil, ""); !errors.Is(err, config.ErrInvalid) || !strings.Contains(err.Error(), "stays saved") {
 			t.Errorf("err = %v", err)
 		}
 		if after := readConfig(t, file); after != before {
@@ -264,7 +265,7 @@ func TestSavingADashboard(t *testing.T) {
 		later := mustCreate(t, s, bars("later"), false)
 		more := saving
 		more.Tiles = append(slices.Clone(saving.Tiles), config.Tile{Chart: later.ID, Size: config.TileLarge})
-		if _, err := s.UpdateDashboard(more, true); err != nil {
+		if _, err := s.UpdateDashboard(more, true, nil, ""); err != nil {
 			t.Fatal(err)
 		}
 		if got, _ := s.Get(later.ID); !got.Saved {
@@ -287,7 +288,7 @@ func TestSavingADashboard(t *testing.T) {
 		gone := saving
 		gone.ID = "nope"
 		for _, saved := range []bool{false, true} {
-			if _, err := s.UpdateDashboard(gone, saved); !errors.Is(err, ErrNoDashboard) {
+			if _, err := s.UpdateDashboard(gone, saved, nil, ""); !errors.Is(err, ErrNoDashboard) {
 				t.Errorf("saved = %v: err = %v", saved, err)
 			}
 		}
@@ -301,10 +302,10 @@ func TestDeleteDashboard(t *testing.T) {
 	saved := mustBoard(t, s, board("saved", kept.ID), true)
 	left := mustBoard(t, s, board("left"), true)
 	for _, id := range []string{unsaved.ID, saved.ID} {
-		if err := s.DeleteDashboard(id); err != nil {
+		if err := s.DeleteDashboard(id, ""); err != nil {
 			t.Fatal(err)
 		}
-		if err := s.DeleteDashboard(id); !errors.Is(err, ErrNoDashboard) {
+		if err := s.DeleteDashboard(id, ""); !errors.Is(err, ErrNoDashboard) {
 			t.Errorf("a second delete: err = %v", err)
 		}
 	}
@@ -328,7 +329,7 @@ func TestDeleteUntiles(t *testing.T) {
 	saved := mustBoard(t, s, board("saved", other.ID, kept.ID), true)
 	unsaved := mustBoard(t, s, board("unsaved", kept.ID, draft.ID, other.ID), false)
 
-	if err := s.Delete(kept.ID); err != nil {
+	if err := s.Delete(kept.ID, ""); err != nil {
 		t.Fatal(err)
 	}
 	if got := tilesOf(t, s, saved.ID); !slices.Equal(got, []string{other.ID}) {
@@ -341,7 +342,7 @@ func TestDeleteUntiles(t *testing.T) {
 		t.Errorf("the config file still names the chart:\n%s", readConfig(t, file))
 	}
 
-	if err := s.Delete(draft.ID); err != nil {
+	if err := s.Delete(draft.ID, ""); err != nil {
 		t.Fatal(err)
 	}
 	if got := tilesOf(t, s, unsaved.ID); !slices.Equal(got, []string{other.ID}) {
@@ -468,10 +469,10 @@ func TestAChartMovedIsUntiled(t *testing.T) {
 		d := mustBoard(t, s, board("board", draft.ID, stays.ID), false)
 		renamed := stays.Chart
 		renamed.Title = "renamed"
-		if _, err := s.Update(renamed, false); err != nil {
+		if _, err := s.Update(renamed, false, nil, ""); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := s.Update(moved(draft), false); err != nil {
+		if _, err := s.Update(moved(draft), false, nil, ""); err != nil {
 			t.Fatal(err)
 		}
 		if got := tilesOf(t, s, d.ID); !slices.Equal(got, []string{stays.ID}) {
@@ -483,7 +484,7 @@ func TestAChartMovedIsUntiled(t *testing.T) {
 		s, _ := newStore(t)
 		draft := mustCreate(t, s, bars("draft"), false)
 		d := mustBoard(t, s, board("board", draft.ID), false)
-		if _, err := s.Update(moved(draft), true); err != nil {
+		if _, err := s.Update(moved(draft), true, nil, ""); err != nil {
 			t.Fatal(err)
 		}
 		if got := tilesOf(t, s, d.ID); len(got) != 0 {
@@ -497,7 +498,7 @@ func TestAChartMovedIsUntiled(t *testing.T) {
 		stays := mustCreate(t, s, bars("stays"), true)
 		saved := mustBoard(t, s, board("saved", kept.ID, stays.ID), true)
 		unsaved := mustBoard(t, s, board("unsaved", stays.ID, kept.ID), false)
-		if _, err := s.Update(moved(kept), true); err != nil {
+		if _, err := s.Update(moved(kept), true, nil, ""); err != nil {
 			t.Fatal(err)
 		}
 		if got := tilesOf(t, s, saved.ID); !slices.Equal(got, []string{stays.ID}) {

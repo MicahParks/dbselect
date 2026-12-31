@@ -3,6 +3,7 @@ import { faArrowRight } from "@fortawesome/sharp-solid-svg-icons/faArrowRight";
 import { faArrowsRotate } from "@fortawesome/sharp-solid-svg-icons/faArrowsRotate";
 import { faBracketsCurly } from "@fortawesome/sharp-solid-svg-icons/faBracketsCurly";
 import { faChartSimple } from "@fortawesome/sharp-solid-svg-icons/faChartSimple";
+import { faFileCode } from "@fortawesome/sharp-solid-svg-icons/faFileCode";
 import { faFloppyDisk } from "@fortawesome/sharp-solid-svg-icons/faFloppyDisk";
 import { faPlug } from "@fortawesome/sharp-solid-svg-icons/faPlug";
 import { faTableCells } from "@fortawesome/sharp-solid-svg-icons/faTableCells";
@@ -17,7 +18,7 @@ import { AdvancedOptions, advancedText, withAdvanced } from "~/chart/advanced";
 import { ChartExport } from "~/chart/chart-export";
 import { ChartOptions } from "~/chart/chart-options";
 import { ChartSkeleton, ChartView, type ChartViewHandle } from "~/chart/chart-view";
-import { GoneTab, TitleHead } from "~/chart/saved-tab";
+import { drawn, GoneTab, TitleHead, UnreadFile } from "~/chart/saved-tab";
 import { ChartStatement } from "~/chart/statement";
 import { cellsOf, specInit, specOf, type Spec } from "~/chart/spec";
 import { ConfirmDialog } from "~/components/confirm-dialog";
@@ -29,16 +30,21 @@ import { notify } from "~/components/toast";
 import { Toolbar, type ToolbarItem } from "~/components/toolbar";
 import { useAddToDashboard } from "~/dashboard/add-to-dashboard";
 import type { Chart } from "~/gen/dbselect/v1/chart_pb";
+import { FileState } from "~/gen/dbselect/v1/folder_pb";
 import { gridColumns, toGridRows } from "~/grid/cells";
 import { ResultGrid } from "~/grid/result-grid";
 import { chartClient } from "~/lib/api";
-import { chartQuery, chartRunQuery, refreshCharts } from "~/lib/charts";
+import { chartQuery, refreshCharts } from "~/lib/charts";
 import { refreshDashboards } from "~/lib/dashboards";
 import { fileNameOf } from "~/lib/download";
+import { fileName, runsOn, useFolderReady } from "~/lib/folder";
+import { type Held, useChartRun, useHeld } from "~/lib/kept";
 import { useSaveKey } from "~/lib/save-key";
 import { countOf, formatDuration } from "~/lib/text";
 import { chartIcons } from "~/workspace/chart-list";
 import { useWorkspace } from "~/workspace/context";
+import { defaultPlace } from "~/workspace/place";
+import { ChangedOnDisk, OverwriteDialog } from "~/workspace/query-file";
 import { hrefAfter, tabHref } from "~/workspace/store";
 import type { Route } from "./+types/chart";
 
@@ -77,13 +83,44 @@ export default function ChartTab({ params }: Route.ComponentProps) {
       </GoneTab>
     );
   }
-  // A saved change comes back as a new chart: the page starts over from it.
-  return (
-    <ChartPage key={`${chart.id}:${JSON.stringify(specInit(specOf(chart.spec)))}`} chart={chart} />
-  );
+  if (chart.file && !drawn(chart.file, chart.sql !== "")) {
+    return (
+      <UnreadFile
+        noun="chart"
+        file={chart.file}
+        reading={found.isFetching}
+        onRead={() => void found.refetch()}
+      />
+    );
+  }
+  return <HeldChart key={chart.id} chart={chart} />;
 }
 
-function ChartPage({ chart }: { chart: Chart }) {
+/** keyOf changes whenever a chart is drawn another way, and for a file's with its title and its statement too. */
+function keyOf(chart: Chart): string {
+  return JSON.stringify([
+    chart.id,
+    specInit(specOf(chart.spec)),
+    ...(chart.file ? [chart.title, chart.sql] : []),
+  ]);
+}
+
+function HeldChart({ chart }: { chart: Chart }) {
+  const page = useHeld(chart, keyOf);
+  // A saved change comes back as a new chart: the page starts over from it.
+  return <ChartPage key={keyOf(page.held)} chart={page.held} latest={chart} page={page} />;
+}
+
+function ChartPage({
+  chart,
+  latest,
+  page,
+}: {
+  chart: Chart;
+  /** latest is the chart as it is saved now, which for a file may not be what the page was opened on. */
+  latest: Chart;
+  page: Held<Chart>;
+}) {
   const { connection, store } = useWorkspace();
   const navigate = useNavigate();
   const [title, setTitle] = useState(chart.title);
@@ -100,8 +137,9 @@ function ChartPage({ chart }: { chart: Chart }) {
   const [view, setView] = useState<View>("chart");
   const [deleting, setDeleting] = useState(false);
   const image = useRef<ChartViewHandle>(null);
-  const mine = connection.savedName === chart.connection;
-  const run = useQuery({ ...chartRunQuery(chart.id, connection.id, chart.sql), enabled: mine });
+  const mine = runsOn(chart, connection);
+  const { run, waiting: waitsToRun, start } = useChartRun(chart, connection.id, { enabled: mine });
+  const folderReady = useFolderReady();
   const columns = useMemo(() => run.data?.result?.columns ?? [], [run.data]);
   const rows = useMemo(() => run.data?.result?.rows ?? [], [run.data]);
   const cells = useMemo(() => cellsOf(rows), [rows]);
@@ -115,10 +153,14 @@ function ChartPage({ chart }: { chart: Chart }) {
   const changed =
     title.trim() !== chart.title ||
     JSON.stringify(specInit(spec)) !== JSON.stringify(specInit(specOf(chart.spec)));
+  const { onEdited } = page;
+  useEffect(() => onEdited(changed), [onEdited, changed]);
+  const [asking, setAsking] = useState(false);
 
   const save = useMutation({
-    mutationFn: () =>
+    mutationFn: async () =>
       chartClient.updateChart({
+        place: chart.saved ? undefined : await defaultPlace(connection, folderReady),
         chart: {
           id: chart.id,
           title: title.trim(),
@@ -126,15 +168,32 @@ function ChartPage({ chart }: { chart: Chart }) {
           sql: chart.sql,
           spec: specInit(spec),
           saved: true,
+          file: latest.file,
         },
       }),
-    onSuccess: async (response) => {
+    onSuccess: async ({ chart: kept }) => {
+      setAsking(false);
+      notify(`Saved ${kept?.title ?? chart.title}`);
+      if (kept && kept.id !== chart.id) {
+        // It became a file, and is known by its path.
+        const tab = store.moved("chart", chart.id, kept.id, kept.title);
+        await Promise.all([refreshCharts(), refreshDashboards()]);
+        if (tab) {
+          await navigate(tabHref(connection.id, tab), { replace: true });
+        }
+        return;
+      }
       await refreshCharts(chart.id);
-      notify(`Saved ${response.chart?.title ?? chart.title}`);
+      page.take();
+    },
+    onError: () => {
+      setAsking(false);
+      void refreshCharts(chart.id);
     },
   });
+  const changedOnDisk = page.changed && !save.isPending;
   const remove = useMutation({
-    mutationFn: () => chartClient.deleteChart({ id: chart.id }),
+    mutationFn: () => chartClient.deleteChart({ id: chart.id, revision: latest.file?.revision }),
     onSuccess: async () => {
       setDeleting(false);
       const next = store.closeChart(chart.id);
@@ -151,16 +210,23 @@ function ChartPage({ chart }: { chart: Chart }) {
       ? "A chart needs a title"
       : advancedError !== undefined
         ? "The Advanced settings are not valid"
-        : chart.saved && !changed
-          ? "Nothing has changed since it was saved"
-          : "";
+        : chart.file?.state === FileState.NEWER
+          ? "A newer dbSelect wrote this file. Saving it here could drop what this version does not know."
+          : chart.saved && !changed
+            ? "Nothing has changed since it was saved"
+            : "";
   const saveNow = () => {
-    if (unsavable === "" && !save.isPending) {
+    if (unsavable !== "" || save.isPending) {
+      return;
+    }
+    if (changedOnDisk) {
+      setAsking(true);
+    } else {
       save.mutate();
     }
   };
   useSaveKey(saveNow);
-  const runAgain = () => void run.refetch();
+  const runAgain = start;
   const openInQuery = () => void navigate(tabHref(connection.id, store.newQueryTab(chart.sql)));
   const askDelete = () => {
     remove.reset();
@@ -231,7 +297,11 @@ function ChartPage({ chart }: { chart: Chart }) {
       appearance: "accent",
       disabled: unsavable !== "",
       loading: save.isPending,
-      why: unsavable || "Keep the chart, its title, and its options in the config file",
+      why:
+        unsavable ||
+        (chart.file
+          ? `Write the chart to ${fileName(chart.file.path)}`
+          : `Keep the chart, its title, and its options in ${!chart.saved && folderReady ? "the folder" : "the config file"}`),
       hint: "Ctrl+S",
       onSelect: saveNow,
     },
@@ -285,11 +355,16 @@ function ChartPage({ chart }: { chart: Chart }) {
     <div className="pane-state">
       <EmptyState
         icon={faPlug}
-        title={`This chart is ${chart.connection}'s`}
+        title={
+          chart.file ? "This chart is for other connections" : `This chart is ${chart.connection}'s`
+        }
         actions={
           <wa-button
             variant="brand"
-            onClick={() => void navigate(`/charts/${chart.id}`, { viewTransition: true })}
+            disabled={chart.file?.connections.length === 0}
+            onClick={() =>
+              void navigate(`/charts/${encodeURIComponent(chart.id)}`, { viewTransition: true })
+            }
           >
             Open it there
             <span slot="end">
@@ -298,8 +373,28 @@ function ChartPage({ chart }: { chart: Chart }) {
           </wa-button>
         }
       >
-        A chart runs on the saved connection it was made on, which this tab's connection was not
-        opened from.
+        {chart.file
+          ? "Its file names a kind of connection or a database that this one is not."
+          : "A chart runs on the saved connection it was made on, which this tab's connection was not opened from."}
+      </EmptyState>
+    </div>
+  ) : waitsToRun ? (
+    <div className="pane-state">
+      <EmptyState
+        icon={faFileCode}
+        title="The chart's statement changed on disk"
+        actions={
+          <>
+            <wa-button variant="brand" onClick={runAgain}>
+              Run it
+            </wa-button>
+            <wa-button appearance="plain" onClick={() => setView("statement")}>
+              See the statement
+            </wa-button>
+          </>
+        }
+      >
+        It is not the one you last ran here, so it was not run.
       </EmptyState>
     </div>
   ) : run.isPending ? (
@@ -341,7 +436,7 @@ function ChartPage({ chart }: { chart: Chart }) {
     </div>
   ) : null;
 
-  const base = `chart-${chart.id}`;
+  const base = `chart-${chart.id.replace(/\W+/g, "-")}`;
   const ran = run.data && (
     <>
       <span>
@@ -377,9 +472,12 @@ function ChartPage({ chart }: { chart: Chart }) {
       <Toolbar label="Chart" items={tools} />
       {!chart.saved && (
         <p className="pane-note pane-note-highlight">
-          This chart is kept in memory and goes when dbSelect stops. Save it to keep it in the
-          config file.
+          This chart is kept in memory and goes when dbSelect stops. Save it to keep it in the{" "}
+          {folderReady ? "folder" : "config file"}.
         </p>
+      )}
+      {changedOnDisk && chart.file && (
+        <ChangedOnDisk path={chart.file.path} onKeep={page.keep} onTake={page.take} />
       )}
       {run.data?.truncated && (
         <p className="pane-note">
@@ -437,6 +535,13 @@ function ChartPage({ chart }: { chart: Chart }) {
       </TabPanel>
 
       {board.dialog}
+      <OverwriteDialog
+        path={chart.file?.path ?? ""}
+        open={asking}
+        busy={save.isPending}
+        onConfirm={() => save.mutate()}
+        onCancel={() => setAsking(false)}
+      />
       <ConfirmDialog
         open={deleting}
         title={`Delete ${chart.title}?`}
@@ -446,9 +551,16 @@ function ChartPage({ chart }: { chart: Chart }) {
         onCancel={() => setDeleting(false)}
       >
         <p style={{ margin: 0 }}>
-          {chart.saved
-            ? "The chart leaves dbSelect's config file, and every dashboard it is on. Its statement is not kept anywhere else."
-            : "The chart was never saved, and is gone for good, from every dashboard it is on too."}
+          {chart.file ? (
+            <>
+              The file <span className="mono">{chart.file.path}</span> is deleted from the folder,
+              and the chart from every dashboard there.
+            </>
+          ) : chart.saved ? (
+            "The chart leaves dbSelect's config file, and every dashboard it is on. Its statement is not kept anywhere else."
+          ) : (
+            "The chart was never saved, and is gone for good, from every dashboard it is on too."
+          )}
         </p>
         {remove.error && <ErrorCallout title="The chart was not deleted" error={remove.error} />}
       </ConfirmDialog>

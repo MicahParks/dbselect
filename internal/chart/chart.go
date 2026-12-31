@@ -1,5 +1,5 @@
-// Package chart holds every chart and dashboard: the ones a customer saved, which live in the config file, and the
-// ones not saved, which live here in memory until the server stops.
+// Package chart holds every chart and dashboard: the ones a customer saved, which live in the config file or in the
+// folder, and the ones not saved, which live here in memory until the server stops.
 package chart
 
 import (
@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/MicahParks/dbselect/internal/config"
+	"github.com/MicahParks/dbselect/internal/folder"
 )
 
 // unsavedLimit is how many charts are kept unsaved. One more drops the oldest: an AI client makes them freely.
@@ -24,12 +25,32 @@ var (
 
 type Chart struct {
 	config.Chart
-	// Saved reports a chart of the config file.
+	// Saved reports a chart of the config file or of the folder.
 	Saved bool
+	// File is the chart's file where the folder keeps it: its Connection is then empty, and File says which it is for.
+	File *folder.File
+}
+
+// On reports a chart that runs on the saved connection.
+func (c Chart) On(connection string) bool {
+	if c.File != nil {
+		return slices.Contains(c.File.Connections, connection)
+	}
+	return c.Connection == connection
+}
+
+// Drawable reports a chart that was read whole. A file with Git's marks, or a broken one, is listed and never run.
+func (c Chart) Drawable() bool {
+	return c.SQL != ""
+}
+
+func filed(c folder.Chart) Chart {
+	return Chart{Chart: c.Chart, Saved: true, File: &c.File}
 }
 
 type Store struct {
 	config *config.Store
+	folder *folder.Folder
 	now    func() time.Time
 
 	// mu also orders a save against the config: a chart is never in both places.
@@ -40,11 +61,12 @@ type Store struct {
 	dashboards []config.Dashboard
 }
 
-func New(cfg *config.Store) *Store {
-	return &Store{config: cfg, now: time.Now}
+func New(cfg *config.Store, files *folder.Folder) *Store {
+	return &Store{config: cfg, folder: files, now: time.Now}
 }
 
-// List is every chart: the unsaved with the newest first, then the saved as the file orders them.
+// List is every chart: the unsaved with the newest first, then the saved as the config file orders them, then the
+// folder's by path.
 func (s *Store) List() []Chart {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -54,6 +76,9 @@ func (s *Store) List() []Chart {
 	}
 	for _, c := range s.config.Config().Charts {
 		out = append(out, Chart{Chart: c, Saved: true})
+	}
+	for _, c := range s.folder.List().Charts {
+		out = append(out, filed(c))
 	}
 	return out
 }
@@ -72,14 +97,21 @@ func (s *Store) get(id string) (Chart, bool) {
 	if i := index(saved, id); i >= 0 {
 		return Chart{Chart: saved[i], Saved: true}, true
 	}
+	if c, err := s.folder.Chart(id); err == nil {
+		return filed(c), true
+	}
 	return Chart{}, false
 }
 
-// Create keeps a new chart under an id of its own: in the config file when saved, in memory otherwise. A chart
-// the rules refuse is config.ErrInvalid.
-func (s *Store) Create(c config.Chart, saved bool) (Chart, error) {
+// Create keeps a new chart under an id of its own: when saved, in the folder where place says, else in the config
+// file, and in memory otherwise. A chart the rules refuse is config.ErrInvalid.
+func (s *Store) Create(c config.Chart, saved bool, place *folder.Place) (Chart, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if saved && place != nil {
+		made, err := s.folder.CreateChart(c, *place)
+		return filed(made), err
+	}
 	if saved {
 		c.ID = newID()
 		c.Created = s.now().UTC().Truncate(time.Second)
@@ -106,8 +138,8 @@ func (s *Store) create(c config.Chart) (Chart, error) {
 }
 
 // Update replaces the chart with c's id, keeping when it was made. An unsaved chart becomes saved when saved is
-// set; a saved one never goes back.
-func (s *Store) Update(c config.Chart, saved bool) (Chart, error) {
+// set, in the folder where place says; a saved one never goes back. A chart of the folder is written over revision.
+func (s *Store) Update(c config.Chart, saved bool, place *folder.Place, revision string) (Chart, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	old, ok := s.get(c.ID)
@@ -118,6 +150,17 @@ func (s *Store) Update(c config.Chart, saved bool) (Chart, error) {
 	switch {
 	case old.Saved && !saved:
 		return Chart{}, config.Invalid(errUnsave)
+	case old.File != nil:
+		kept, err := s.folder.UpdateChart(revision, c)
+		return filed(kept), err
+	case !old.Saved && saved && place != nil:
+		made, err := s.folder.CreateChart(c, *place)
+		if err != nil {
+			return Chart{}, err
+		}
+		s.unsaved = slices.DeleteFunc(s.unsaved, func(u config.Chart) bool { return u.ID == c.ID })
+		s.renumber(map[string]string{c.ID: made.Path})
+		return filed(made), nil
 	case saved:
 		kept, err := s.save(c)
 		if err == nil {
@@ -151,8 +194,40 @@ func (s *Store) save(c config.Chart) (Chart, error) {
 	return Chart{Chart: c, Saved: true}, err
 }
 
-// Delete removes the chart, and its tiles from every dashboard in the same save.
-func (s *Store) Delete(id string) error {
+// Renumbered tells the unsaved dashboards the new ids of charts that became files, by their old.
+func (s *Store) Renumbered(ids map[string]string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.renumber(ids)
+}
+
+func (s *Store) renumber(ids map[string]string) {
+	for i, d := range s.dashboards {
+		tiles := slices.Clone(d.Tiles)
+		for at, t := range tiles {
+			if id, ok := ids[t.Chart]; ok {
+				tiles[at].Chart = id
+			}
+		}
+		s.dashboards[i].Tiles = tiles
+	}
+}
+
+// FolderMissing reports a folder that could not be read, whose charts and dashboards the lists then lack.
+func (s *Store) FolderMissing() bool {
+	return s.folder.List().Status == folder.Missing
+}
+
+// Unsaved is how many charts and dashboards are in memory alone.
+func (s *Store) Unsaved() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return len(s.unsaved) + len(s.dashboards)
+}
+
+// Delete removes the chart, and its tiles from every dashboard in the same save. One of the folder is deleted over
+// revision.
+func (s *Store) Delete(id, revision string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if i := index(s.unsaved, id); i >= 0 {
@@ -161,7 +236,14 @@ func (s *Store) Delete(id string) error {
 		return nil
 	}
 	if index(s.config.Config().Charts, id) < 0 {
-		return ErrNotFound
+		if _, err := s.folder.Chart(id); err != nil {
+			return ErrNotFound
+		}
+		err := s.folder.DeleteChart(id, revision)
+		if err == nil {
+			s.untile(id)
+		}
+		return err
 	}
 	_, err := s.config.Update(func(cfg *config.Config) error {
 		cfg.Charts = slices.DeleteFunc(cfg.Charts, func(c config.Chart) bool { return c.ID == id })

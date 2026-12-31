@@ -1413,6 +1413,7 @@ type Chart struct {
 	xxx_hidden_Spec        *ChartSpec             `protobuf:"bytes,5,opt,name=spec"`
 	xxx_hidden_Saved       bool                   `protobuf:"varint,6,opt,name=saved"`
 	xxx_hidden_CreateTime  *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=create_time,json=createTime"`
+	xxx_hidden_File        *FolderFile            `protobuf:"bytes,8,opt,name=file"`
 	XXX_raceDetectHookData protoimpl.RaceDetectHookData
 	XXX_presence           [1]uint32
 	unknownFields          protoimpl.UnknownFields
@@ -1505,24 +1506,31 @@ func (x *Chart) GetCreateTime() *timestamppb.Timestamp {
 	return nil
 }
 
+func (x *Chart) GetFile() *FolderFile {
+	if x != nil {
+		return x.xxx_hidden_File
+	}
+	return nil
+}
+
 func (x *Chart) SetId(v string) {
 	x.xxx_hidden_Id = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 7)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 8)
 }
 
 func (x *Chart) SetTitle(v string) {
 	x.xxx_hidden_Title = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 7)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 8)
 }
 
 func (x *Chart) SetConnection(v string) {
 	x.xxx_hidden_Connection = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 7)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 8)
 }
 
 func (x *Chart) SetSql(v string) {
 	x.xxx_hidden_Sql = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 7)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 8)
 }
 
 func (x *Chart) SetSpec(v *ChartSpec) {
@@ -1531,11 +1539,15 @@ func (x *Chart) SetSpec(v *ChartSpec) {
 
 func (x *Chart) SetSaved(v bool) {
 	x.xxx_hidden_Saved = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 7)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 8)
 }
 
 func (x *Chart) SetCreateTime(v *timestamppb.Timestamp) {
 	x.xxx_hidden_CreateTime = v
+}
+
+func (x *Chart) SetFile(v *FolderFile) {
+	x.xxx_hidden_File = v
 }
 
 func (x *Chart) HasId() bool {
@@ -1587,6 +1599,13 @@ func (x *Chart) HasCreateTime() bool {
 	return x.xxx_hidden_CreateTime != nil
 }
 
+func (x *Chart) HasFile() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_File != nil
+}
+
 func (x *Chart) ClearId() {
 	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
 	x.xxx_hidden_Id = nil
@@ -1620,6 +1639,10 @@ func (x *Chart) ClearCreateTime() {
 	x.xxx_hidden_CreateTime = nil
 }
 
+func (x *Chart) ClearFile() {
+	x.xxx_hidden_File = nil
+}
+
 type Chart_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
@@ -1631,10 +1654,12 @@ type Chart_builder struct {
 	// sql is one statement, run as a read-only query.
 	Sql  *string
 	Spec *ChartSpec
-	// saved charts are in the config file. The others live until the server stops.
+	// saved charts are in the config file or in the folder. The others live until the server stops.
 	Saved *bool
 	// Output only.
 	CreateTime *timestamppb.Timestamp
+	// file is set on a chart kept in the folder, whose connection is empty.
+	File *FolderFile
 }
 
 func (b0 Chart_builder) Build() *Chart {
@@ -1642,27 +1667,28 @@ func (b0 Chart_builder) Build() *Chart {
 	b, x := &b0, m0
 	_, _ = b, x
 	if b.Id != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 7)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 8)
 		x.xxx_hidden_Id = b.Id
 	}
 	if b.Title != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 7)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 8)
 		x.xxx_hidden_Title = b.Title
 	}
 	if b.Connection != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 7)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 8)
 		x.xxx_hidden_Connection = b.Connection
 	}
 	if b.Sql != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 7)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 8)
 		x.xxx_hidden_Sql = b.Sql
 	}
 	x.xxx_hidden_Spec = b.Spec
 	if b.Saved != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 7)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 8)
 		x.xxx_hidden_Saved = *b.Saved
 	}
 	x.xxx_hidden_CreateTime = b.CreateTime
+	x.xxx_hidden_File = b.File
 	return m0
 }
 
@@ -1670,7 +1696,7 @@ var File_dbselect_v1_chart_proto protoreflect.FileDescriptor
 
 const file_dbselect_v1_chart_proto_rawDesc = "" +
 	"\n" +
-	"\x17dbselect/v1/chart.proto\x12\vdbselect.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\xa4\x01\n" +
+	"\x17dbselect/v1/chart.proto\x12\vdbselect.v1\x1a\x18dbselect/v1/folder.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xa4\x01\n" +
 	"\fNumberFormat\x12.\n" +
 	"\x05style\x18\x01 \x01(\x0e2\x18.dbselect.v1.NumberStyleR\x05style\x12\x1a\n" +
 	"\bcurrency\x18\x02 \x01(\tR\bcurrency\x12\x12\n" +
@@ -1716,7 +1742,7 @@ const file_dbselect_v1_chart_proto_rawDesc = "" +
 	"references\x123\n" +
 	"\x06legend\x18\x0e \x01(\x0e2\x1b.dbselect.v1.LegendPositionR\x06legend\x125\n" +
 	"\n" +
-	"line_shape\x18\x0f \x01(\x0e2\x16.dbselect.v1.LineShapeR\tlineShape\"\xde\x01\n" +
+	"line_shape\x18\x0f \x01(\x0e2\x16.dbselect.v1.LineShapeR\tlineShape\"\x8b\x02\n" +
 	"\x05Chart\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x1e\n" +
@@ -1727,7 +1753,8 @@ const file_dbselect_v1_chart_proto_rawDesc = "" +
 	"\x04spec\x18\x05 \x01(\v2\x16.dbselect.v1.ChartSpecR\x04spec\x12\x14\n" +
 	"\x05saved\x18\x06 \x01(\bR\x05saved\x12;\n" +
 	"\vcreate_time\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\n" +
-	"createTime*\xf2\x01\n" +
+	"createTime\x12+\n" +
+	"\x04file\x18\b \x01(\v2\x17.dbselect.v1.FolderFileR\x04file*\xf2\x01\n" +
 	"\tChartType\x12\x1a\n" +
 	"\x16CHART_TYPE_UNSPECIFIED\x10\x00\x12\x12\n" +
 	"\x0eCHART_TYPE_BAR\x10\x01\x12\x13\n" +
@@ -1772,6 +1799,7 @@ var file_dbselect_v1_chart_proto_goTypes = []any{
 	(*ChartSpec)(nil),             // 8: dbselect.v1.ChartSpec
 	(*Chart)(nil),                 // 9: dbselect.v1.Chart
 	(*timestamppb.Timestamp)(nil), // 10: google.protobuf.Timestamp
+	(*FolderFile)(nil),            // 11: dbselect.v1.FolderFile
 }
 var file_dbselect_v1_chart_proto_depIdxs = []int32{
 	3,  // 0: dbselect.v1.NumberFormat.style:type_name -> dbselect.v1.NumberStyle
@@ -1787,11 +1815,12 @@ var file_dbselect_v1_chart_proto_depIdxs = []int32{
 	2,  // 10: dbselect.v1.ChartSpec.line_shape:type_name -> dbselect.v1.LineShape
 	8,  // 11: dbselect.v1.Chart.spec:type_name -> dbselect.v1.ChartSpec
 	10, // 12: dbselect.v1.Chart.create_time:type_name -> google.protobuf.Timestamp
-	13, // [13:13] is the sub-list for method output_type
-	13, // [13:13] is the sub-list for method input_type
-	13, // [13:13] is the sub-list for extension type_name
-	13, // [13:13] is the sub-list for extension extendee
-	0,  // [0:13] is the sub-list for field type_name
+	11, // 13: dbselect.v1.Chart.file:type_name -> dbselect.v1.FolderFile
+	14, // [14:14] is the sub-list for method output_type
+	14, // [14:14] is the sub-list for method input_type
+	14, // [14:14] is the sub-list for extension type_name
+	14, // [14:14] is the sub-list for extension extendee
+	0,  // [0:14] is the sub-list for field type_name
 }
 
 func init() { file_dbselect_v1_chart_proto_init() }
@@ -1799,6 +1828,7 @@ func file_dbselect_v1_chart_proto_init() {
 	if File_dbselect_v1_chart_proto != nil {
 		return
 	}
+	file_dbselect_v1_folder_proto_init()
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{

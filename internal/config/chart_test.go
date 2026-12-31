@@ -184,7 +184,7 @@ func TestChartSpecRules(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			s := ChartSpec{Type: ChartBar, X: "month", Y: []string{"revenue", "orders"}}
 			tt.change(&s)
-			err := s.validate()
+			err := s.Validate()
 			switch {
 			case tt.wantErr == "" && err != nil:
 				t.Fatal(err)

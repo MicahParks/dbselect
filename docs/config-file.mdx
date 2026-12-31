@@ -1,4 +1,4 @@
-dbSelect keeps everything you save in one JSON file, the config file. Every part of it has a screen, so you never need to edit it, but you can.
+dbSelect keeps what you save in one JSON file, the config file. Every part of it has a screen, so you never need to edit it, but you can.
 
 ## Where the config file lives
 
@@ -73,30 +73,31 @@ dbSelect checks the whole file when it starts, and stops with a message naming t
 
 Each setting on the [settings pages](/docs/settings) is one top-level key. A duration is a string such as `"30s"`, `"5m"`, or `"1h30m"`.
 
-| Key                      | Default            | Setting                                                                                                                                                               |
-| ------------------------ | ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `defaultPageSize`        | `25`               | **Rows per page**, from 1 to `maxPageSize`                                                                                                                            |
-| `maxPageSize`            | `1000`             | **Largest page**                                                                                                                                                      |
-| `maxQueryRows`           | `10000`            | **Rows kept from a query**                                                                                                                                            |
-| `exactCountThreshold`    | `100000`           | **Exact count threshold**                                                                                                                                             |
-| `poolSize`               | `4`                | **Connections per database**                                                                                                                                          |
-| `connectTimeout`         | `"10s"`            | **Connect timeout**                                                                                                                                                   |
-| `queryTimeout`           | `"2m"`             | **Request timeout**                                                                                                                                                   |
-| `transactionIdleTimeout` | `"15m"`            | **Idle transaction timeout**                                                                                                                                          |
-| `sessionIdleTimeout`     | `"1h"`             | **Idle timeout**, under **Advanced timeouts**                                                                                                                         |
-| `sessionSweepInterval`   | `"1m"`             | **Session sweep interval**, under **Advanced timeouts**. Read only when dbSelect starts.                                                                              |
-| `shutdownTimeout`        | `"10s"`            | **Shutdown timeout**, under **Advanced timeouts**                                                                                                                     |
-| `completeSnippets`       | `true`             | **Snippets**, under **SQL editor**                                                                                                                                    |
-| `completeStar`           | `true`             | **Expand \* to columns**, under **SQL editor**                                                                                                                        |
-| `completeJoins`          | `true`             | **Joins from foreign keys**, under **SQL editor**                                                                                                                     |
-| `confirmNoWhere`         | `true`             | **Ask before an UPDATE or DELETE with no WHERE**, under **SQL editor**                                                                                                |
-| `snippetsOff`            | none               | The built-in [snippets](/docs/settings#snippets) that are off, by their letters, such as `["upd", "del"]`                                                             |
-| `toolPaths`              | none               | **Database tools**: a tool's name and its full path, such as `{"pg_dump": "/usr/lib/postgresql/18/bin/pg_dump"}`. The names are in the next table.                    |
-| `mcpEnabled`             | `false`            | **MCP server**, in step 1 of **AI clients**                                                                                                                           |
-| `mcpListenAddr`          | `"localhost:7432"` | **Listen address**: a host and port of this machine's own                                                                                                             |
-| `mcpAuth`                | `true`             | **Require the token**                                                                                                                                                 |
-| `mcpToken`               | made for you       | The token in step 3 of **AI clients**, made when the server is first on. One written by hand is at least 32 characters. No export carries it, and no import takes it. |
-| `mcpDumpFolder`          | empty              | **Dump folder**, in step 2 of **AI clients**: a full path. Empty refuses `dump_database`.                                                                             |
+| Key                      | Default            | Setting                                                                                                                                                                                         |
+| ------------------------ | ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `defaultPageSize`        | `25`               | **Rows per page**, from 1 to `maxPageSize`                                                                                                                                                      |
+| `maxPageSize`            | `1000`             | **Largest page**                                                                                                                                                                                |
+| `maxQueryRows`           | `10000`            | **Rows kept from a query**                                                                                                                                                                      |
+| `exactCountThreshold`    | `100000`           | **Exact count threshold**                                                                                                                                                                       |
+| `poolSize`               | `4`                | **Connections per database**                                                                                                                                                                    |
+| `connectTimeout`         | `"10s"`            | **Connect timeout**                                                                                                                                                                             |
+| `queryTimeout`           | `"2m"`             | **Request timeout**                                                                                                                                                                             |
+| `transactionIdleTimeout` | `"15m"`            | **Idle transaction timeout**                                                                                                                                                                    |
+| `sessionIdleTimeout`     | `"1h"`             | **Idle timeout**, under **Advanced timeouts**                                                                                                                                                   |
+| `sessionSweepInterval`   | `"1m"`             | **Session sweep interval**, under **Advanced timeouts**. Read only when dbSelect starts.                                                                                                        |
+| `shutdownTimeout`        | `"10s"`            | **Shutdown timeout**, under **Advanced timeouts**                                                                                                                                               |
+| `completeSnippets`       | `true`             | **Snippets**, under **SQL editor**                                                                                                                                                              |
+| `completeStar`           | `true`             | **Expand \* to columns**, under **SQL editor**                                                                                                                                                  |
+| `completeJoins`          | `true`             | **Joins from foreign keys**, under **SQL editor**                                                                                                                                               |
+| `confirmNoWhere`         | `true`             | **Ask before an UPDATE or DELETE with no WHERE**, under **SQL editor**                                                                                                                          |
+| `snippetsOff`            | none               | The built-in [snippets](/docs/settings#snippets) that are off, by their letters, such as `["upd", "del"]`                                                                                       |
+| `toolPaths`              | none               | **Database tools**: a tool's name and its full path, such as `{"pg_dump": "/usr/lib/postgresql/18/bin/pg_dump"}`. The names are in the next table.                                              |
+| `mcpEnabled`             | `false`            | **MCP server**, in step 1 of **AI clients**                                                                                                                                                     |
+| `mcpListenAddr`          | `"localhost:7432"` | **Listen address**: a host and port of this machine's own                                                                                                                                       |
+| `mcpAuth`                | `true`             | **Require the token**                                                                                                                                                                           |
+| `mcpToken`               | made for you       | The token in step 3 of **AI clients**, made when the server is first on. One written by hand is at least 32 characters. No export carries it, and no import takes it.                           |
+| `mcpDumpFolder`          | empty              | **Dump folder**, in step 2 of **AI clients**: a full path. Empty refuses `dump_database`.                                                                                                       |
+| `savedFolder`            | empty              | **Folder**, on the **Folder** page: the full path of the folder that keeps [saved work as files](/docs/saved-files). Empty keeps it in this file. No export carries it, and no import takes it. |
 
 `poolSize`, `maxPageSize`, and `maxQueryRows` are at least 1, and `exactCountThreshold` may be 0. A duration is more than zero.
 
@@ -175,6 +176,7 @@ These keys hold the rest of a connection's form.
 | `readOnly`      | `true` opens the connection read-only every time. Refused beside `pooler`, and beside `mcp` `approveWrites` or `readWrite`.                                                                                                                                                                                                                       |
 | `confirmWrites` | `true` asks before anything that may write runs on the connection ([Confirm writes](/docs/connecting#confirm-writes)).                                                                                                                                                                                                                            |
 | `color`         | The connection's color, as `#rrggbb`, such as `#dc2626` ([Mark a connection with a color](/docs/connecting#mark-a-connection-with-a-color)).                                                                                                                                                                                                      |
+| `kind`          | A word for what the connection opens, such as `billing`, at most 40 letters, digits, spaces, hyphens, and underscores. Files of that kind are offered on it ([Match files to connections](/docs/saved-files#match-files-to-connections)).                                                                                                         |
 | `importedFrom`  | The tool the connection was imported from: `azureDataStudio`, `datagrip`, `dbeaver`, or `tableplus`. dbSelect asks for its password at the first connect, then removes the key ([Import from another tool](/docs/connecting#import-from-another-tool)).                                                                                           |
 | `pooler`        | PostgreSQL: `true` reaches the server through a connection pooler in transaction mode ([Hosted](/docs/postgresql#hosted)).                                                                                                                                                                                                                        |
 | `ssh`           | The SSH tunnel ([SSH tunnels](/docs/ssh)): `host`, and optionally `port`, `user`, `jump` (a list of jump hosts), and `keyFile` or `password`. Beside a SQLite `file`, the server that holds it.                                                                                                                                                   |
@@ -185,7 +187,7 @@ These keys hold the rest of a connection's form.
 
 ## Other keys
 
-The rest of the file holds what you save from the workspace, your license, your answer about reports, and the version that last used it.
+The rest of the file holds what you save from the workspace, your license, your answer about reports, and the version that last used it. Saved work you keep [as files](/docs/saved-files) isn't here.
 
 | Key            | Holds                                                                                                                                                                                                                                                                                       |
 | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

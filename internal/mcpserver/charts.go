@@ -147,6 +147,7 @@ type chartOut struct {
 	ID             string   `json:"id"`
 	Title          string   `json:"title"`
 	Connection     string   `json:"connection"`
+	Connections    []string `json:"connections,omitempty" jsonschema:"every connection a chart of dbSelect's folder of files is for"`
 	Type           string   `json:"type"`
 	Saved          bool     `json:"saved" jsonschema:"whether dbSelect's owner saved the chart; one not saved lasts until dbSelect stops"`
 	Where          string   `json:"where,omitempty" jsonschema:"where the chart is in dbSelect: tell the user, so they go and look at it"`
@@ -176,7 +177,7 @@ func (s *Server) createChart(ctx context.Context, _ *mcp.CallToolRequest, in cre
 		}
 		var made chart.Chart
 		if in.DashboardID == "" {
-			made, err = s.charts.Create(c, false)
+			made, err = s.charts.Create(c, false, nil)
 		} else {
 			made, on, err = s.charts.CreateOnDashboard(c, in.DashboardID)
 		}
@@ -196,7 +197,7 @@ func (s *Server) updateChart(ctx context.Context, _ *mcp.CallToolRequest, in upd
 	var out chartOut
 	err := s.call(ctx, "update_chart", in.Connection, func(ctx context.Context, db engine.DB, entry config.Connection) error {
 		old, ok := s.charts.Get(in.ID)
-		if !ok || !s.offered(old.Connection) {
+		if !ok || !s.offers(old) {
 			return fmt.Errorf("no chart has the id %q: list_charts names the ones there are", in.ID)
 		}
 		if old.Saved {
@@ -208,7 +209,7 @@ func (s *Server) updateChart(ctx context.Context, _ *mcp.CallToolRequest, in upd
 		if err != nil {
 			return err
 		}
-		kept, err := s.charts.Update(c, false)
+		kept, err := s.charts.Update(c, false, nil, "")
 		if err != nil {
 			return err
 		}
@@ -232,11 +233,28 @@ func (s *Server) listCharts(_ context.Context, _ *mcp.CallToolRequest, in listCh
 		return nil, out, notOffered(in.Connection)
 	}
 	for _, c := range s.charts.List() {
+		if c.File != nil {
+			if on := s.offeredOf(*c.File, in.Connection); len(on) > 0 {
+				c.Connection = on[0]
+				listed := chartOf(c, nil)
+				listed.Connections = on
+				out.Charts = append(out.Charts, listed)
+			}
+			continue
+		}
 		if s.offered(c.Connection) && (in.Connection == "" || c.Connection == in.Connection) {
 			out.Charts = append(out.Charts, chartOf(c, nil))
 		}
 	}
 	return nil, out, nil
+}
+
+// offers reports a chart of a connection turned on.
+func (s *Server) offers(c chart.Chart) bool {
+	if c.File != nil {
+		return len(s.offeredOf(*c.File, "")) > 0
+	}
+	return s.offered(c.Connection)
 }
 
 // drawable runs the chart's statement, as a read-only query where the engine has one, and checks that the result

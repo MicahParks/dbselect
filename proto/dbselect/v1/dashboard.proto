@@ -2,6 +2,7 @@ edition = "2024";
 
 package dbselect.v1;
 
+import "dbselect/v1/folder.proto";
 import "google/protobuf/timestamp.proto";
 
 // TileSize is a tile's place in a dashboard's four columns.
@@ -43,9 +44,12 @@ message Dashboard {
   // tiles each hold a chart of the connection, once.
   repeated Tile tiles = 4;
   DashboardRefresh refresh = 5;
-  // saved dashboards are in the config file, and hold saved charts alone. The others live until the server
-  // stops.
+  // saved dashboards are in the config file or in the folder, and hold charts saved in the same place alone. The
+  // others live until the server stops.
   bool saved = 6;
   // Output only.
   google.protobuf.Timestamp create_time = 7;
+  // file is set on a dashboard kept in the folder, whose connection is empty. Its tiles may name charts that are not
+  // there.
+  FolderFile file = 8;
 }

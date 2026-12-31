@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/MicahParks/dbselect/internal/config"
+	"github.com/MicahParks/dbselect/internal/folder"
 )
 
 // dashboardLimit is how many dashboards are kept unsaved. One more drops the oldest, as for charts.
@@ -20,11 +21,26 @@ var (
 
 type Dashboard struct {
 	config.Dashboard
-	// Saved reports a dashboard of the config file.
+	// Saved reports a dashboard of the config file or of the folder.
 	Saved bool
+	// File is the dashboard's file where the folder keeps it, as a Chart's is.
+	File *folder.File
 }
 
-// ListDashboards is every dashboard: the unsaved with the newest first, then the saved as the file orders them.
+// On reports a dashboard whose charts run on the saved connection.
+func (d Dashboard) On(connection string) bool {
+	if d.File != nil {
+		return slices.Contains(d.File.Connections, connection)
+	}
+	return d.Connection == connection
+}
+
+func filedDashboard(d folder.Dashboard) Dashboard {
+	return Dashboard{Dashboard: d.Dashboard, Saved: true, File: &d.File}
+}
+
+// ListDashboards is every dashboard: the unsaved with the newest first, then the saved as the config file orders
+// them, then the folder's by path.
 func (s *Store) ListDashboards() []Dashboard {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -34,6 +50,9 @@ func (s *Store) ListDashboards() []Dashboard {
 	}
 	for _, d := range s.config.Config().Dashboards {
 		out = append(out, Dashboard{Dashboard: d, Saved: true})
+	}
+	for _, d := range s.folder.List().Dashboards {
+		out = append(out, filedDashboard(d))
 	}
 	return out
 }
@@ -52,14 +71,22 @@ func (s *Store) getDashboard(id string) (Dashboard, bool) {
 	if i := dashboardIndex(saved, id); i >= 0 {
 		return Dashboard{Dashboard: saved[i], Saved: true}, true
 	}
+	if d, err := s.folder.Dashboard(id); err == nil {
+		return filedDashboard(d), true
+	}
 	return Dashboard{}, false
 }
 
-// CreateDashboard keeps a new dashboard under an id of its own: in the config file when saved, with the unsaved
-// charts it holds, and in memory otherwise. A dashboard the rules refuse is config.ErrInvalid.
-func (s *Store) CreateDashboard(d config.Dashboard, saved bool) (Dashboard, error) {
+// CreateDashboard keeps a new dashboard under an id of its own: when saved, with the unsaved charts it holds, in the
+// folder where place says, else in the config file, and in memory otherwise. A dashboard the rules refuse is
+// config.ErrInvalid.
+func (s *Store) CreateDashboard(d config.Dashboard, saved bool, place *folder.Place) (Dashboard, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if saved && place != nil {
+		made, ids, err := s.folder.CreateDashboard(d, s.unsavedOn(d), *place)
+		return s.became(made, ids, "", err)
+	}
 	d.ID = newID()
 	d.Created = s.now().UTC().Truncate(time.Second)
 	if saved {
@@ -76,8 +103,9 @@ func (s *Store) CreateDashboard(d config.Dashboard, saved bool) (Dashboard, erro
 }
 
 // UpdateDashboard replaces the dashboard with d's id, keeping when it was made. An unsaved dashboard becomes saved
-// when saved is set, and a saved one never goes back; saving moves the unsaved charts it holds into the file.
-func (s *Store) UpdateDashboard(d config.Dashboard, saved bool) (Dashboard, error) {
+// when saved is set, in the folder where place says, and a saved one never goes back; saving moves the unsaved charts
+// it holds along. A dashboard of the folder is written over revision.
+func (s *Store) UpdateDashboard(d config.Dashboard, saved bool, place *folder.Place, revision string) (Dashboard, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	old, ok := s.getDashboard(d.ID)
@@ -88,6 +116,12 @@ func (s *Store) UpdateDashboard(d config.Dashboard, saved bool) (Dashboard, erro
 	switch {
 	case old.Saved && !saved:
 		return Dashboard{}, config.Invalid(errUnsaveDashboard)
+	case old.File != nil:
+		kept, ids, err := s.folder.UpdateDashboard(revision, d, s.unsavedOn(d))
+		return s.became(kept, ids, "", err)
+	case !old.Saved && saved && place != nil:
+		made, ids, err := s.folder.CreateDashboard(d, s.unsavedOn(d), *place)
+		return s.became(made, ids, d.ID, err)
 	case saved:
 		return s.saveDashboard(d)
 	}
@@ -96,6 +130,29 @@ func (s *Store) UpdateDashboard(d config.Dashboard, saved bool) (Dashboard, erro
 	}
 	s.dashboards[dashboardIndex(s.dashboards, d.ID)] = d
 	return Dashboard{Dashboard: d}, nil
+}
+
+// unsavedOn are the unsaved charts a dashboard holds.
+func (s *Store) unsavedOn(d config.Dashboard) []config.Chart {
+	var out []config.Chart
+	for _, t := range d.Tiles {
+		if i := index(s.unsaved, t.Chart); i >= 0 {
+			out = append(out, s.unsaved[i])
+		}
+	}
+	return out
+}
+
+// became is a dashboard the folder now keeps. It lets go of the unsaved one it was, and of the charts that became
+// files with it.
+func (s *Store) became(d folder.Dashboard, ids map[string]string, was string, err error) (Dashboard, error) {
+	if err != nil {
+		return Dashboard{}, err
+	}
+	s.unsaved = slices.DeleteFunc(s.unsaved, func(c config.Chart) bool { return ids[c.ID] != "" })
+	s.dashboards = slices.DeleteFunc(s.dashboards, func(u config.Dashboard) bool { return u.ID == was })
+	s.renumber(ids)
+	return filedDashboard(d), nil
 }
 
 // CreateOnDashboard keeps a new unsaved chart and adds it to the end of an unsaved dashboard of its connection,
@@ -124,7 +181,8 @@ func (s *Store) CreateOnDashboard(c config.Chart, dashboardID string) (Chart, Da
 	return made, Dashboard{Dashboard: tiled}, nil
 }
 
-func (s *Store) DeleteDashboard(id string) error {
+// DeleteDashboard removes the dashboard, and never its charts. One of the folder is deleted over revision.
+func (s *Store) DeleteDashboard(id, revision string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if i := dashboardIndex(s.dashboards, id); i >= 0 {
@@ -132,7 +190,10 @@ func (s *Store) DeleteDashboard(id string) error {
 		return nil
 	}
 	if dashboardIndex(s.config.Config().Dashboards, id) < 0 {
-		return ErrNoDashboard
+		if _, err := s.folder.Dashboard(id); err != nil {
+			return ErrNoDashboard
+		}
+		return s.folder.DeleteDashboard(id, revision)
 	}
 	_, err := s.config.Update(func(cfg *config.Config) error {
 		cfg.Dashboards = slices.DeleteFunc(cfg.Dashboards, func(d config.Dashboard) bool { return d.ID == id })
@@ -141,10 +202,18 @@ func (s *Store) DeleteDashboard(id string) error {
 	return err
 }
 
-// validateUnsaved checks a dashboard kept in memory, whose tiles may hold charts saved or not.
+// validateUnsaved checks a dashboard kept in memory, whose tiles may hold charts saved or not, the folder's for its
+// connection among them.
 func (s *Store) validateUnsaved(d config.Dashboard) error {
 	cfg := s.config.Config()
-	return d.Validate(cfg.Connections, slices.Concat(cfg.Charts, s.unsaved))
+	charts := slices.Concat(cfg.Charts, s.unsaved)
+	for _, c := range s.folder.List().Charts {
+		if f := filed(c); f.On(d.Connection) {
+			f.Connection = d.Connection
+			charts = append(charts, f.Chart)
+		}
+	}
+	return d.Validate(cfg.Connections, charts)
 }
 
 // saveDashboard writes d into the config file, in place of a saved dashboard with its id, and the unsaved charts

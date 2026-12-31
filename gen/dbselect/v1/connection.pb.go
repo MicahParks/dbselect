@@ -2128,6 +2128,7 @@ type SavedConnection struct {
 	xxx_hidden_Color           *string                  `protobuf:"bytes,12,opt,name=color"`
 	xxx_hidden_ConfirmWrites   bool                     `protobuf:"varint,13,opt,name=confirm_writes,json=confirmWrites"`
 	xxx_hidden_ImportedFrom    ExternalTool             `protobuf:"varint,14,opt,name=imported_from,json=importedFrom,enum=dbselect.v1.ExternalTool"`
+	xxx_hidden_Kind            *string                  `protobuf:"bytes,15,opt,name=kind"`
 	XXX_raceDetectHookData     protoimpl.RaceDetectHookData
 	XXX_presence               [1]uint32
 	unknownFields              protoimpl.UnknownFields
@@ -2275,9 +2276,19 @@ func (x *SavedConnection) GetImportedFrom() ExternalTool {
 	return ExternalTool_EXTERNAL_TOOL_UNSPECIFIED
 }
 
+func (x *SavedConnection) GetKind() string {
+	if x != nil {
+		if x.xxx_hidden_Kind != nil {
+			return *x.xxx_hidden_Kind
+		}
+		return ""
+	}
+	return ""
+}
+
 func (x *SavedConnection) SetName(v string) {
 	x.xxx_hidden_Name = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 13)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 14)
 }
 
 func (x *SavedConnection) SetFields(v *ConnectionFields) {
@@ -2294,12 +2305,12 @@ func (x *SavedConnection) SetUrl(v string) {
 
 func (x *SavedConnection) SetMcpAccess(v McpAccess) {
 	x.xxx_hidden_McpAccess = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 13)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 14)
 }
 
 func (x *SavedConnection) SetPasswordStore(v PasswordStore) {
 	x.xxx_hidden_PasswordStore = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 13)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 14)
 }
 
 func (x *SavedConnection) SetPasswordCommand(v []string) {
@@ -2312,12 +2323,12 @@ func (x *SavedConnection) SetSsh(v *SshTunnel) {
 
 func (x *SavedConnection) SetPooler(v bool) {
 	x.xxx_hidden_Pooler = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 6, 13)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 6, 14)
 }
 
 func (x *SavedConnection) SetReadOnly(v bool) {
 	x.xxx_hidden_ReadOnly = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 7, 13)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 7, 14)
 }
 
 func (x *SavedConnection) SetMcpLogin(v *McpLogin) {
@@ -2326,22 +2337,27 @@ func (x *SavedConnection) SetMcpLogin(v *McpLogin) {
 
 func (x *SavedConnection) SetEngine(v Engine) {
 	x.xxx_hidden_Engine = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 9, 13)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 9, 14)
 }
 
 func (x *SavedConnection) SetColor(v string) {
 	x.xxx_hidden_Color = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 10, 13)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 10, 14)
 }
 
 func (x *SavedConnection) SetConfirmWrites(v bool) {
 	x.xxx_hidden_ConfirmWrites = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 11, 13)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 11, 14)
 }
 
 func (x *SavedConnection) SetImportedFrom(v ExternalTool) {
 	x.xxx_hidden_ImportedFrom = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 12, 13)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 12, 14)
+}
+
+func (x *SavedConnection) SetKind(v string) {
+	x.xxx_hidden_Kind = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 13, 14)
 }
 
 func (x *SavedConnection) HasName() bool {
@@ -2444,6 +2460,13 @@ func (x *SavedConnection) HasImportedFrom() bool {
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 12)
 }
 
+func (x *SavedConnection) HasKind() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 13)
+}
+
 func (x *SavedConnection) ClearName() {
 	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
 	x.xxx_hidden_Name = nil
@@ -2513,6 +2536,11 @@ func (x *SavedConnection) ClearImportedFrom() {
 	x.xxx_hidden_ImportedFrom = ExternalTool_EXTERNAL_TOOL_UNSPECIFIED
 }
 
+func (x *SavedConnection) ClearKind() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 13)
+	x.xxx_hidden_Kind = nil
+}
+
 const SavedConnection_Source_not_set_case case_SavedConnection_Source = 0
 const SavedConnection_Fields_case case_SavedConnection_Source = 2
 const SavedConnection_Url_case case_SavedConnection_Source = 3
@@ -2567,6 +2595,9 @@ type SavedConnection_builder struct {
 	// imported_from is the tool ImportToolConnections read the entry from, until the entry is next saved: its password
 	// did not come with it, and its username may be missing. A request's is ignored.
 	ImportedFrom *ExternalTool
+	// kind is a word for what the entry connects to, such as billing, which a file of the folder names in place of the
+	// entry. Several entries may share one.
+	Kind *string
 }
 
 func (b0 SavedConnection_builder) Build() *SavedConnection {
@@ -2574,7 +2605,7 @@ func (b0 SavedConnection_builder) Build() *SavedConnection {
 	b, x := &b0, m0
 	_, _ = b, x
 	if b.Name != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 13)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 14)
 		x.xxx_hidden_Name = b.Name
 	}
 	if b.Fields != nil {
@@ -2584,39 +2615,43 @@ func (b0 SavedConnection_builder) Build() *SavedConnection {
 		x.xxx_hidden_Source = &savedConnection_Url{*b.Url}
 	}
 	if b.McpAccess != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 13)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 14)
 		x.xxx_hidden_McpAccess = *b.McpAccess
 	}
 	if b.PasswordStore != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 13)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 14)
 		x.xxx_hidden_PasswordStore = *b.PasswordStore
 	}
 	x.xxx_hidden_PasswordCommand = b.PasswordCommand
 	x.xxx_hidden_Ssh = b.Ssh
 	if b.Pooler != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 6, 13)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 6, 14)
 		x.xxx_hidden_Pooler = *b.Pooler
 	}
 	if b.ReadOnly != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 7, 13)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 7, 14)
 		x.xxx_hidden_ReadOnly = *b.ReadOnly
 	}
 	x.xxx_hidden_McpLogin = b.McpLogin
 	if b.Engine != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 9, 13)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 9, 14)
 		x.xxx_hidden_Engine = *b.Engine
 	}
 	if b.Color != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 10, 13)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 10, 14)
 		x.xxx_hidden_Color = b.Color
 	}
 	if b.ConfirmWrites != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 11, 13)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 11, 14)
 		x.xxx_hidden_ConfirmWrites = *b.ConfirmWrites
 	}
 	if b.ImportedFrom != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 12, 13)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 12, 14)
 		x.xxx_hidden_ImportedFrom = *b.ImportedFrom
+	}
+	if b.Kind != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 13, 14)
+		x.xxx_hidden_Kind = b.Kind
 	}
 	return m0
 }
@@ -5897,7 +5932,7 @@ const file_dbselect_v1_connection_proto_rawDesc = "" +
 	"\x05label\x18\x02 \x01(\tR\x05label\x12!\n" +
 	"\fdefault_port\x18\x03 \x01(\rR\vdefaultPort\x12\x19\n" +
 	"\btls_port\x18\x04 \x01(\rR\atlsPort\x12\x1a\n" +
-	"\bkerberos\x18\x05 \x01(\bR\bkerberos\"\xde\x04\n" +
+	"\bkerberos\x18\x05 \x01(\bR\bkerberos\"\xf2\x04\n" +
 	"\x0fSavedConnection\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x127\n" +
 	"\x06fields\x18\x02 \x01(\v2\x1d.dbselect.v1.ConnectionFieldsH\x00R\x06fields\x12\x12\n" +
@@ -5914,7 +5949,8 @@ const file_dbselect_v1_connection_proto_rawDesc = "" +
 	"\x06engine\x18\v \x01(\x0e2\x13.dbselect.v1.EngineR\x06engine\x12\x14\n" +
 	"\x05color\x18\f \x01(\tR\x05color\x12%\n" +
 	"\x0econfirm_writes\x18\r \x01(\bR\rconfirmWrites\x12>\n" +
-	"\rimported_from\x18\x0e \x01(\x0e2\x19.dbselect.v1.ExternalToolR\fimportedFromB\b\n" +
+	"\rimported_from\x18\x0e \x01(\x0e2\x19.dbselect.v1.ExternalToolR\fimportedFrom\x12\x12\n" +
+	"\x04kind\x18\x0f \x01(\tR\x04kindB\b\n" +
 	"\x06source\"\xb0\x01\n" +
 	"\bMcpLogin\x12\x1a\n" +
 	"\busername\x18\x01 \x01(\tR\busername\x12\x1a\n" +

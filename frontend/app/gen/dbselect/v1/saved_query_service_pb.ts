@@ -4,6 +4,8 @@
 
 import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
 import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
+import type { FilePlace } from "./folder_pb";
+import { file_dbselect_v1_folder } from "./folder_pb";
 import type { SavedQuery } from "./saved_query_pb";
 import { file_dbselect_v1_saved_query } from "./saved_query_pb";
 import type { Message } from "@bufbuild/protobuf";
@@ -12,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file dbselect/v1/saved_query_service.proto.
  */
 export const file_dbselect_v1_saved_query_service: GenFile = /*@__PURE__*/
-  fileDesc("CiVkYnNlbGVjdC92MS9zYXZlZF9xdWVyeV9zZXJ2aWNlLnByb3RvEgtkYnNlbGVjdC52MSIZChdMaXN0U2F2ZWRRdWVyaWVzUmVxdWVzdCJKChhMaXN0U2F2ZWRRdWVyaWVzUmVzcG9uc2USLgoNc2F2ZWRfcXVlcmllcxgBIAMoCzIXLmRic2VsZWN0LnYxLlNhdmVkUXVlcnkiRwoXQ3JlYXRlU2F2ZWRRdWVyeVJlcXVlc3QSLAoLc2F2ZWRfcXVlcnkYASABKAsyFy5kYnNlbGVjdC52MS5TYXZlZFF1ZXJ5IkgKGENyZWF0ZVNhdmVkUXVlcnlSZXNwb25zZRIsCgtzYXZlZF9xdWVyeRgBIAEoCzIXLmRic2VsZWN0LnYxLlNhdmVkUXVlcnkiRwoXVXBkYXRlU2F2ZWRRdWVyeVJlcXVlc3QSLAoLc2F2ZWRfcXVlcnkYASABKAsyFy5kYnNlbGVjdC52MS5TYXZlZFF1ZXJ5IkgKGFVwZGF0ZVNhdmVkUXVlcnlSZXNwb25zZRIsCgtzYXZlZF9xdWVyeRgBIAEoCzIXLmRic2VsZWN0LnYxLlNhdmVkUXVlcnkiJQoXRGVsZXRlU2F2ZWRRdWVyeVJlcXVlc3QSCgoCaWQYASABKAkiGgoYRGVsZXRlU2F2ZWRRdWVyeVJlc3BvbnNlMpwDChFTYXZlZFF1ZXJ5U2VydmljZRJkChBMaXN0U2F2ZWRRdWVyaWVzEiQuZGJzZWxlY3QudjEuTGlzdFNhdmVkUXVlcmllc1JlcXVlc3QaJS5kYnNlbGVjdC52MS5MaXN0U2F2ZWRRdWVyaWVzUmVzcG9uc2UiA5ACARJfChBDcmVhdGVTYXZlZFF1ZXJ5EiQuZGJzZWxlY3QudjEuQ3JlYXRlU2F2ZWRRdWVyeVJlcXVlc3QaJS5kYnNlbGVjdC52MS5DcmVhdGVTYXZlZFF1ZXJ5UmVzcG9uc2USXwoQVXBkYXRlU2F2ZWRRdWVyeRIkLmRic2VsZWN0LnYxLlVwZGF0ZVNhdmVkUXVlcnlSZXF1ZXN0GiUuZGJzZWxlY3QudjEuVXBkYXRlU2F2ZWRRdWVyeVJlc3BvbnNlEl8KEERlbGV0ZVNhdmVkUXVlcnkSJC5kYnNlbGVjdC52MS5EZWxldGVTYXZlZFF1ZXJ5UmVxdWVzdBolLmRic2VsZWN0LnYxLkRlbGV0ZVNhdmVkUXVlcnlSZXNwb25zZWIIZWRpdGlvbnNw6Qc", [file_dbselect_v1_saved_query]);
+  fileDesc("CiVkYnNlbGVjdC92MS9zYXZlZF9xdWVyeV9zZXJ2aWNlLnByb3RvEgtkYnNlbGVjdC52MSIZChdMaXN0U2F2ZWRRdWVyaWVzUmVxdWVzdCJiChhMaXN0U2F2ZWRRdWVyaWVzUmVzcG9uc2USLgoNc2F2ZWRfcXVlcmllcxgBIAMoCzIXLmRic2VsZWN0LnYxLlNhdmVkUXVlcnkSFgoOZm9sZGVyX21pc3NpbmcYAiABKAgibgoXQ3JlYXRlU2F2ZWRRdWVyeVJlcXVlc3QSLAoLc2F2ZWRfcXVlcnkYASABKAsyFy5kYnNlbGVjdC52MS5TYXZlZFF1ZXJ5EiUKBXBsYWNlGAIgASgLMhYuZGJzZWxlY3QudjEuRmlsZVBsYWNlIkgKGENyZWF0ZVNhdmVkUXVlcnlSZXNwb25zZRIsCgtzYXZlZF9xdWVyeRgBIAEoCzIXLmRic2VsZWN0LnYxLlNhdmVkUXVlcnkiRwoXVXBkYXRlU2F2ZWRRdWVyeVJlcXVlc3QSLAoLc2F2ZWRfcXVlcnkYASABKAsyFy5kYnNlbGVjdC52MS5TYXZlZFF1ZXJ5IkgKGFVwZGF0ZVNhdmVkUXVlcnlSZXNwb25zZRIsCgtzYXZlZF9xdWVyeRgBIAEoCzIXLmRic2VsZWN0LnYxLlNhdmVkUXVlcnkiNwoXRGVsZXRlU2F2ZWRRdWVyeVJlcXVlc3QSCgoCaWQYASABKAkSEAoIcmV2aXNpb24YAiABKAkiGgoYRGVsZXRlU2F2ZWRRdWVyeVJlc3BvbnNlMpwDChFTYXZlZFF1ZXJ5U2VydmljZRJkChBMaXN0U2F2ZWRRdWVyaWVzEiQuZGJzZWxlY3QudjEuTGlzdFNhdmVkUXVlcmllc1JlcXVlc3QaJS5kYnNlbGVjdC52MS5MaXN0U2F2ZWRRdWVyaWVzUmVzcG9uc2UiA5ACARJfChBDcmVhdGVTYXZlZFF1ZXJ5EiQuZGJzZWxlY3QudjEuQ3JlYXRlU2F2ZWRRdWVyeVJlcXVlc3QaJS5kYnNlbGVjdC52MS5DcmVhdGVTYXZlZFF1ZXJ5UmVzcG9uc2USXwoQVXBkYXRlU2F2ZWRRdWVyeRIkLmRic2VsZWN0LnYxLlVwZGF0ZVNhdmVkUXVlcnlSZXF1ZXN0GiUuZGJzZWxlY3QudjEuVXBkYXRlU2F2ZWRRdWVyeVJlc3BvbnNlEl8KEERlbGV0ZVNhdmVkUXVlcnkSJC5kYnNlbGVjdC52MS5EZWxldGVTYXZlZFF1ZXJ5UmVxdWVzdBolLmRic2VsZWN0LnYxLkRlbGV0ZVNhdmVkUXVlcnlSZXNwb25zZWIIZWRpdGlvbnNw6Qc", [file_dbselect_v1_folder, file_dbselect_v1_saved_query]);
 
 /**
  * @generated from message dbselect.v1.ListSavedQueriesRequest
@@ -35,6 +37,13 @@ export type ListSavedQueriesResponse = Message<"dbselect.v1.ListSavedQueriesResp
    * @generated from field: repeated dbselect.v1.SavedQuery saved_queries = 1;
    */
   savedQueries: SavedQuery[];
+
+  /**
+   * folder_missing reports a folder that could not be read, so what it holds is not in the list, and is not gone.
+   *
+   * @generated from field: bool folder_missing = 2;
+   */
+  folderMissing: boolean;
 };
 
 /**
@@ -52,6 +61,13 @@ export type CreateSavedQueryRequest = Message<"dbselect.v1.CreateSavedQueryReque
    * @generated from field: dbselect.v1.SavedQuery saved_query = 1;
    */
   savedQuery?: SavedQuery | undefined;
+
+  /**
+   * place keeps the query as a file of the folder; unset, in the config file.
+   *
+   * @generated from field: dbselect.v1.FilePlace place = 2;
+   */
+  place?: FilePlace | undefined;
 };
 
 /**
@@ -120,6 +136,13 @@ export type DeleteSavedQueryRequest = Message<"dbselect.v1.DeleteSavedQueryReque
    * @generated from field: string id = 1;
    */
   id: string;
+
+  /**
+   * revision is that of the file, for a query of the folder.
+   *
+   * @generated from field: string revision = 2;
+   */
+  revision: string;
 };
 
 /**
@@ -143,13 +166,14 @@ export const DeleteSavedQueryResponseSchema: GenMessage<DeleteSavedQueryResponse
   messageDesc(file_dbselect_v1_saved_query_service, 7);
 
 /**
- * SavedQueryService keeps the queries saved from the SQL editor, in the config file (AIP-121).
+ * SavedQueryService keeps the queries saved from the SQL editor, in the config file or in the folder (AIP-121).
  *
  * @generated from service dbselect.v1.SavedQueryService
  */
 export const SavedQueryService: GenService<{
   /**
-   * ListSavedQueries returns every saved query, in the file's order (AIP-132).
+   * ListSavedQueries returns every saved query, in the file's order, and then the folder's by path (AIP-132). It does
+   * not count as use of a browser's session, so a screen may poll it.
    *
    * @generated from rpc dbselect.v1.SavedQueryService.ListSavedQueries
    */
@@ -167,7 +191,8 @@ export const SavedQueryService: GenService<{
     output: typeof CreateSavedQueryResponseSchema;
   },
   /**
-   * UpdateSavedQuery replaces the saved query with the same id (AIP-134).
+   * UpdateSavedQuery replaces the saved query with the same id (AIP-134). One of the folder is written only over the
+   * revision its file names.
    *
    * @generated from rpc dbselect.v1.SavedQueryService.UpdateSavedQuery
    */

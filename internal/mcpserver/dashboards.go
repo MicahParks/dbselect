@@ -69,13 +69,14 @@ type updateDashboardIn struct {
 }
 
 type dashboardOut struct {
-	ID         string    `json:"id"`
-	Title      string    `json:"title"`
-	Connection string    `json:"connection"`
-	Saved      bool      `json:"saved" jsonschema:"whether dbSelect's owner saved the dashboard; one not saved lasts until dbSelect stops"`
-	Refresh    string    `json:"refresh,omitempty"`
-	Tiles      []tileOut `json:"tiles"`
-	Where      string    `json:"where,omitempty" jsonschema:"where the dashboard is in dbSelect: tell the user, so they go and look at it"`
+	ID          string    `json:"id"`
+	Title       string    `json:"title"`
+	Connection  string    `json:"connection"`
+	Connections []string  `json:"connections,omitempty" jsonschema:"every connection a dashboard of dbSelect's folder of files is for"`
+	Saved       bool      `json:"saved" jsonschema:"whether dbSelect's owner saved the dashboard; one not saved lasts until dbSelect stops"`
+	Refresh     string    `json:"refresh,omitempty"`
+	Tiles       []tileOut `json:"tiles"`
+	Where       string    `json:"where,omitempty" jsonschema:"where the dashboard is in dbSelect: tell the user, so they go and look at it"`
 }
 
 type tileOut struct {
@@ -92,7 +93,7 @@ func (s *Server) createDashboard(_ context.Context, _ *mcp.CallToolRequest, in d
 	if err != nil {
 		return nil, dashboardOut{}, err
 	}
-	made, err := s.charts.CreateDashboard(d, false)
+	made, err := s.charts.CreateDashboard(d, false, nil)
 	if err != nil {
 		return nil, dashboardOut{}, err
 	}
@@ -112,7 +113,7 @@ func (s *Server) updateDashboard(_ context.Context, _ *mcp.CallToolRequest, in u
 		return nil, dashboardOut{}, err
 	}
 	d.ID = old.ID
-	kept, err := s.charts.UpdateDashboard(d, false)
+	kept, err := s.charts.UpdateDashboard(d, false, nil, "")
 	if err != nil {
 		return nil, dashboardOut{}, err
 	}
@@ -133,6 +134,15 @@ func (s *Server) listDashboards(_ context.Context, _ *mcp.CallToolRequest, in li
 		return nil, out, notOffered(in.Connection)
 	}
 	for _, d := range s.charts.ListDashboards() {
+		if d.File != nil {
+			if on := s.offeredOf(*d.File, in.Connection); len(on) > 0 {
+				d.Connection = on[0]
+				listed := s.dashboardOf(d, false)
+				listed.Connections = on
+				out.Dashboards = append(out.Dashboards, listed)
+			}
+			continue
+		}
 		if s.offered(d.Connection) && (in.Connection == "" || d.Connection == in.Connection) {
 			out.Dashboards = append(out.Dashboards, s.dashboardOf(d, false))
 		}
@@ -143,7 +153,7 @@ func (s *Server) listDashboards(_ context.Context, _ *mcp.CallToolRequest, in li
 // unsavedDashboard is a dashboard a tool may change: one of a connection turned on, which its owner has not saved.
 func (s *Server) unsavedDashboard(id string) (chart.Dashboard, error) {
 	d, ok := s.charts.GetDashboard(id)
-	if !ok || !s.offered(d.Connection) {
+	if !ok || d.File == nil && !s.offered(d.Connection) || d.File != nil && len(s.offeredOf(*d.File, "")) == 0 {
 		return chart.Dashboard{}, fmt.Errorf("no dashboard has the id %q: list_dashboards names the ones there are", id)
 	}
 	if d.Saved {
@@ -160,7 +170,11 @@ func (s *Server) dashboardOf(d chart.Dashboard, where bool) dashboardOut {
 		if size == "" {
 			size = tileSmall
 		}
-		c, _ := s.charts.Get(t.Chart)
+		// A file's tiles can name a chart of a connection that is not turned on.
+		c, ok := s.charts.Get(t.Chart)
+		if !ok || !s.offers(c) {
+			c.Title = ""
+		}
 		out.Tiles = append(out.Tiles, tileOut{ChartID: t.Chart, Title: c.Title, Size: size})
 	}
 	if where {

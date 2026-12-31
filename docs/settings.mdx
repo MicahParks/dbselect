@@ -11,6 +11,7 @@ You can also find a page by name in the command palette (<Kbd>Ctrl</Kbd>+<Kbd>K<
 | [General](#general)         | limits, the SQL editor's help, and a dump and a restore's database tools |
 | [Snippets](#snippets)       | the snippets you write, and the built-in ones                            |
 | [AI clients](#ai-clients)   | the MCP server, each connection's AI access, and how to connect a client |
+| [Folder](#folder)           | the folder that keeps saved queries, charts, and dashboards as files     |
 | [Privacy](#privacy)         | crash reports, usage analytics, and update checks                        |
 | [Config file](#config-file) | passwords kept in the file, export, and import                           |
 
@@ -104,6 +105,10 @@ AI clients sets up dbSelect's MCP server in three numbered steps. Nothing here w
 
 To set it, type a full path and choose **Apply**, or pick the folder with **Browse…** in the desktop app.
 
+### Folder
+
+**Folder** keeps your saved queries, charts, and dashboards as files in a folder you pick, such as a Git repository. Its steps choose the folder, move what is saved into it, and move it back. [Saved work as files](/docs/saved-files) covers each, and what the files hold.
+
 ### Privacy
 
 **Privacy** holds the three switches dbSelect asks about on its first start: **Crash reports**, **Usage analytics**, and **Check for updates**. Each is saved as you turn it, and turning off a report's switch deletes what of its kind waits to be sent. [Privacy and offline](/docs/privacy) explains the rest of the page: what is sent, your install ID, and each report.
@@ -155,6 +160,8 @@ A password command is exported either way, as written, and never run for an expo
   With **Include passwords** on, the file holds every password in plain text. Whoever has the file
   can read them.
 </Warning>
+
+What you keep [as files](/docs/saved-files) isn't in the config file, so no export holds it.
 
 The exported file is a config file. Another dbSelect can import it, or [run on it](/docs/config-file#where-the-config-file-lives).
 

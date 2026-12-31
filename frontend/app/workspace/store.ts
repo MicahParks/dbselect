@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 
+import { isFileId } from "~/lib/folder";
 import { fileName } from "~/compare/files";
 import { listenerSet } from "~/lib/listeners";
 import { persist, persisted } from "~/lib/persist";
@@ -12,8 +13,19 @@ export interface QueryTab {
   sql: string;
   /** savedId links the tab to a saved query: the tab bears its name, and Save overwrites its SQL. */
   savedId?: string;
+  /** base is the text of the linked query's file as this tab last read or wrote it: another text now is a change. */
+  base?: string;
+  /** lost is the file the tab was linked to, which is no longer in the folder. */
+  lost?: string;
   /** asWritten sends the text as it stands: a :name in it is the database's, and none is asked for. */
   asWritten?: boolean;
+}
+
+/** SavedText is a saved query as a tab opens it. */
+interface SavedText {
+  id: string;
+  name: string;
+  sql: string;
 }
 
 export interface TableTab {
@@ -279,22 +291,79 @@ export class WorkspaceStore {
     if (linked) {
       return linked.id;
     }
-    let id = `s-${savedId}`;
+    const first = `s-${savedId.replace(/[^\p{L}\p{N}]+/gu, "-")}`;
+    let id = first;
     for (let n = 2; this.tab(id); n++) {
-      id = `s-${savedId}-${n}`;
+      id = `${first}-${n}`;
     }
     return id;
   }
 
   /** openSaved is the saved query's tab: the one linked to it, else a new one holding its SQL under its name. */
-  openSaved(saved: { id: string; name: string; sql: string }): QueryTab {
+  openSaved(saved: SavedText): QueryTab {
     return this.openOnce({
       id: this.savedTabId(saved.id),
       kind: "query",
       title: saved.name,
       sql: saved.sql,
       savedId: saved.id,
+      ...(isFileId(saved.id) ? { base: saved.sql } : {}),
     });
+  }
+
+  /**
+   * syncFiles gives each tab linked to a file the file's text as it is now, unless the tab was edited: that one keeps
+   * its own, and its base tells that the file changed. It returns the names of the queries read again.
+   */
+  syncFiles(files: SavedText[]): string[] {
+    const reread: string[] = [];
+    const now = new Map(files.map((q) => [q.id, q]));
+    let changed = false;
+    const tabs = this.state.tabs.map((t) => {
+      const file = t.kind === "query" && t.savedId !== undefined ? now.get(t.savedId) : undefined;
+      if (t.kind !== "query" || !file || t.base === file.sql) {
+        return t;
+      }
+      if (t.base !== undefined && t.sql !== file.sql && t.sql !== t.base) {
+        return t;
+      }
+      changed = true;
+      if (t.base !== undefined && t.sql !== file.sql) {
+        reread.push(t.savedId!);
+        return { ...t, sql: file.sql, base: file.sql };
+      }
+      return { ...t, base: file.sql };
+    });
+    if (changed) {
+      this.commit({ ...this.state, tabs });
+    }
+    return reread;
+  }
+
+  /** moved gives the tab of what a saved query, a chart, or a dashboard was the id it has now. */
+  moved(kind: "query" | Kept["kind"], from: string, to: string, named?: string): Tab | undefined {
+    let found: Tab | undefined;
+    const tabs = this.state.tabs.map((t): Tab => {
+      if (t.kind !== kind || (t.kind === "query" ? t.savedId : keptId(t as Kept)) !== from) {
+        return t;
+      }
+      const title = named ?? (t as QueryTab | Kept).title;
+      found =
+        t.kind === "query"
+          ? { ...t, savedId: to, title }
+          : kind === "chart"
+            ? { id: chartTabId(to), kind, chartId: to, title }
+            : { id: dashboardTabId(to), kind: "dashboard", dashboardId: to, title };
+      return found;
+    });
+    if (found) {
+      const { id } = found;
+      this.commit({
+        ...this.state,
+        tabs: tabs.filter((t, at) => t.id !== id || tabs.findIndex((o) => o.id === id) === at),
+      });
+    }
+    return found;
   }
 
   /**
@@ -309,7 +378,13 @@ export class WorkspaceStore {
       }
       if (gone(t.savedId)) {
         changed = true;
-        return { id: t.id, kind: t.kind, title: t.title, sql: t.sql };
+        return {
+          id: t.id,
+          kind: t.kind,
+          title: t.title,
+          sql: t.sql,
+          ...(isFileId(t.savedId) ? { lost: t.savedId } : {}),
+        };
       }
       const name = names.get(t.savedId);
       if (name !== undefined && name !== t.title) {
@@ -427,7 +502,7 @@ export class WorkspaceStore {
 
   updateQuery(
     id: string,
-    patch: Partial<Pick<QueryTab, "title" | "sql" | "savedId" | "asWritten">>,
+    patch: Partial<Pick<QueryTab, "title" | "sql" | "savedId" | "asWritten" | "base" | "lost">>,
   ): void {
     const tabs = this.state.tabs.map((t) =>
       t.id === id && t.kind === "query" ? { ...t, ...patch } : t,
@@ -499,7 +574,9 @@ function isTab(v: unknown): v is Tab {
       return (
         typeof (t as QueryTab).title === "string" &&
         typeof (t as QueryTab).sql === "string" &&
-        ["string", "undefined"].includes(typeof (t as QueryTab).savedId)
+        (["savedId", "base", "lost"] as const).every((key) =>
+          ["string", "undefined"].includes(typeof (t as QueryTab)[key]),
+        )
       );
     case "table":
       return typeof (t as TableTab).schema === "string" && typeof (t as TableTab).name === "string";
@@ -581,7 +658,7 @@ export function hrefAfter(connectionId: string, next: Tab | undefined): string {
 
 /** queryHref is a query tab on an open connection, whether or not the tab is open yet. */
 export function queryHref(connectionId: string, tabId: string): string {
-  return `/c/${connectionId}/q/${tabId}`;
+  return `/c/${connectionId}/q/${encodeURIComponent(tabId)}`;
 }
 
 /** routineHref is a routine's tab, or a package's, on the routine of it that call names where one is. */
@@ -680,12 +757,12 @@ export function tabShown(
 
 /** chartHref is a chart's tab on an open connection, whether or not the tab is open yet. */
 export function chartHref(connectionId: string, chartId: string): string {
-  return `/c/${connectionId}/chart/${chartId}`;
+  return `/c/${connectionId}/chart/${encodeURIComponent(chartId)}`;
 }
 
 /** dashboardHref is a dashboard's tab on an open connection, whether or not the tab is open yet. */
 export function dashboardHref(connectionId: string, dashboardId: string): string {
-  return `/c/${connectionId}/dashboard/${dashboardId}`;
+  return `/c/${connectionId}/dashboard/${encodeURIComponent(dashboardId)}`;
 }
 
 export function tabTitle(tab: Tab): string {

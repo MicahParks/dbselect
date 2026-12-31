@@ -12,6 +12,7 @@ export default [
     index("routes/settings-general.tsx"),
     route("snippets", "routes/settings-snippets.tsx"),
     route("mcp", "routes/settings-mcp.tsx"),
+    route("folder", "routes/settings-folder.tsx"),
     route("reporting", "routes/settings-reporting.tsx"),
     route("transfer", "routes/settings-transfer.tsx"),
   ]),

@@ -5,8 +5,10 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import type { ReactNode } from "react";
 import { useNavigate } from "react-router";
 
+import { notify } from "~/components/toast";
 import { ErrorCallout } from "~/components/error-callout";
 import { EmptyState } from "~/components/feedback";
+import { FileState, type FolderFile } from "~/gen/dbselect/v1/folder_pb";
 import { useWorkspace } from "~/workspace/context";
 import { hrefAfter, type Tab } from "~/workspace/store";
 
@@ -69,9 +71,63 @@ export function GoneTab({
   );
 }
 
+/** drawn reports what was read of a file: nothing is ever drawn from half of one. */
+export function drawn(file: FolderFile | undefined, whole: boolean): boolean {
+  return (
+    file === undefined ||
+    file.state === FileState.UNSPECIFIED ||
+    (file.state === FileState.NEWER && whole)
+  );
+}
+
+/** UnreadFile is a chart's or a dashboard's tab whose file cannot be read: why, and where it is. */
+export function UnreadFile({
+  noun,
+  file,
+  reading,
+  onRead,
+}: {
+  noun: "chart" | "dashboard";
+  file: FolderFile;
+  reading: boolean;
+  onRead: () => void;
+}) {
+  return (
+    <div className="tab-pane">
+      <div className="pane-state">
+        <ErrorCallout
+          title={`This ${noun}'s file cannot be read`}
+          error={new Error(`${file.path}: ${file.problem}`)}
+        >
+          <p className="form-note">
+            {file.state === FileState.NEWER
+              ? "Update dbSelect to open it."
+              : "Mend it in your editor. dbSelect leaves the file as it is."}
+          </p>
+          <wa-button size="s" appearance="outlined" loading={reading} onClick={onRead}>
+            Read it again
+          </wa-button>
+          <wa-button
+            size="s"
+            appearance="plain"
+            onClick={() =>
+              void navigator.clipboard.writeText(file.path).then(
+                () => notify("Copied the path"),
+                () => notify("The path was not copied", "danger", 6000),
+              )
+            }
+          >
+            Copy path
+          </wa-button>
+        </ErrorCallout>
+      </div>
+    </div>
+  );
+}
+
 /**
  * TitleHead opens a chart's or a dashboard's head: its icon, its title to edit, and a chip while what the tab
- * shows is not what the config file keeps.
+ * shows is not what is saved.
  */
 export function TitleHead({
   icon,

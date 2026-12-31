@@ -21,8 +21,15 @@ export async function clientLoader({ params }: Route.ClientLoaderArgs) {
   let name = "";
   try {
     const { chart } = await chartClient.getChart({ id: params.chartId });
-    name = chart?.connection ?? "";
-    let connection = session.connections.find((c) => c.savedName === name);
+    // A file's chart is for every connection of its kind: one that is open, else the first.
+    const names = chart?.file ? chart.file.connections : [chart?.connection ?? ""];
+    let connection = session.connections.find(
+      (c) => c.savedName !== "" && names.includes(c.savedName),
+    );
+    name = connection?.savedName ?? names[0] ?? "";
+    if (name === "") {
+      throw new Error("No saved connection here is of the kind the chart's file is for.");
+    }
     if (!connection) {
       const opened = await client.connect({ source: { case: "savedName", value: name } });
       await refreshSession();

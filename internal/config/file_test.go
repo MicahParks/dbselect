@@ -1061,6 +1061,59 @@ func TestExport(t *testing.T) {
 	}
 }
 
+// The folder is this machine's own path, so no export carries it and no import sets it. A connection's kind is a word,
+// and goes with the connection.
+func TestSavedFolderStays(t *testing.T) {
+	cfg := exported(t)
+	cfg.SavedFolder = filepath.Join(t.TempDir(), "work")
+	cfg.Connections[0].Kind = "billing"
+	data, err := cfg.Export(t.Context(), Export{Connections: []string{"fields"}, Settings: true}, keyring(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(data), "savedFolder") || !strings.Contains(string(data), `"kind": "billing"`) {
+		t.Errorf("exported\n%s", data)
+	}
+	imported, err := ParseImport([]byte(`{"savedFolder": "/theirs", "poolSize": 4}`), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := imported.ApplySettings(&cfg); err != nil {
+		t.Fatal(err)
+	}
+	if cfg.SavedFolder == "/theirs" || cfg.PoolSize != 4 {
+		t.Errorf("the import set the folder %q and the pool size %d", cfg.SavedFolder, cfg.PoolSize)
+	}
+}
+
+func TestKind(t *testing.T) {
+	for kind, want := range map[string]bool{
+		"billing":               true,
+		"web shop_2":            true,
+		"Köln-Süd":              true,
+		"db.example.com":        false,
+		"me@db":                 false,
+		"localhost:5432":        false,
+		"a/b":                   false,
+		" padded":               false,
+		"two\nlines":            false,
+		strings.Repeat("a", 41): false,
+	} {
+		if got := ValidKind(kind); got != want {
+			t.Errorf("ValidKind(%q) = %v", kind, got)
+		}
+	}
+	cfg := exported(t)
+	cfg.Connections[0].Kind = "db.example.com"
+	if err := cfg.validate(); err == nil || !strings.Contains(err.Error(), "kind") {
+		t.Errorf("a config with a host for a kind: %v", err)
+	}
+	cfg.Connections[0].Kind, cfg.SavedFolder = "", "work"
+	if err := cfg.validate(); err == nil || !strings.HasPrefix(err.Error(), "savedFolder ") {
+		t.Errorf("a config with half a path: %v", err)
+	}
+}
+
 func TestImport(t *testing.T) {
 	source := exported(t)
 	t.Run("a whole export lands on another config", func(t *testing.T) {

@@ -282,6 +282,9 @@ message SavedConnection {
   // imported_from is the tool ImportToolConnections read the entry from, until the entry is next saved: its password
   // did not come with it, and its username may be missing. A request's is ignored.
   ExternalTool imported_from = 14;
+  // kind is a word for what the entry connects to, such as billing, which a file of the folder names in place of the
+  // entry. Several entries may share one.
+  string kind = 15;
 }
 
 // ExternalTool is a database tool whose saved connections dbSelect imports.

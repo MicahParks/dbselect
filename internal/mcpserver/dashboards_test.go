@@ -202,7 +202,7 @@ func TestUpdateDashboard(t *testing.T) {
 	// Its owner saved it from a screen: the MCP server never writes the config file.
 	t.Run("a dashboard its owner saved", func(t *testing.T) {
 		kept, _ := s.charts.GetDashboard(made.ID)
-		if _, err := s.charts.UpdateDashboard(kept.Dashboard, true); err != nil {
+		if _, err := s.charts.UpdateDashboard(kept.Dashboard, true, nil, ""); err != nil {
 			t.Fatal(err)
 		}
 		before, err := os.ReadFile(s.store.Path())
@@ -234,7 +234,7 @@ func TestListDashboards(t *testing.T) {
 	}
 	// One its owner saved on a connection turned on, and one on a connection that is not.
 	for _, connection := range []string{"notes", "private"} {
-		if _, err := s.charts.CreateDashboard(config.Dashboard{Title: "Saved on " + connection, Connection: connection}, true); err != nil {
+		if _, err := s.charts.CreateDashboard(config.Dashboard{Title: "Saved on " + connection, Connection: connection}, true, nil); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -298,7 +298,7 @@ func TestCreateChartOnADashboard(t *testing.T) {
 		t.Errorf("tiles = %+v", kept.Tiles)
 	}
 
-	saved, err := s.charts.CreateDashboard(config.Dashboard{Title: "Saved", Connection: "notes"}, true)
+	saved, err := s.charts.CreateDashboard(config.Dashboard{Title: "Saved", Connection: "notes"}, true, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -306,7 +306,7 @@ func TestCreateChartOnADashboard(t *testing.T) {
 	if text, failed := call(t, session, "create_dashboard", map[string]any{"connection": "ledger", "title": "Ledger's"}, &onLedger); failed {
 		t.Fatal(text)
 	}
-	private, err := s.charts.CreateDashboard(config.Dashboard{Title: "Private", Connection: "private"}, false)
+	private, err := s.charts.CreateDashboard(config.Dashboard{Title: "Private", Connection: "private"}, false, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -6,6 +6,8 @@ import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobu
 import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
 import type { Dashboard, TileSize } from "./dashboard_pb";
 import { file_dbselect_v1_dashboard } from "./dashboard_pb";
+import type { FilePlace } from "./folder_pb";
+import { file_dbselect_v1_folder } from "./folder_pb";
 import type { ResultSet } from "./result_pb";
 import { file_dbselect_v1_result } from "./result_pb";
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
@@ -16,7 +18,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file dbselect/v1/dashboard_service.proto.
  */
 export const file_dbselect_v1_dashboard_service: GenFile = /*@__PURE__*/
-  fileDesc("CiNkYnNlbGVjdC92MS9kYXNoYm9hcmRfc2VydmljZS5wcm90bxILZGJzZWxlY3QudjEiFwoVTGlzdERhc2hib2FyZHNSZXF1ZXN0IkQKFkxpc3REYXNoYm9hcmRzUmVzcG9uc2USKgoKZGFzaGJvYXJkcxgBIAMoCzIWLmRic2VsZWN0LnYxLkRhc2hib2FyZCIhChNHZXREYXNoYm9hcmRSZXF1ZXN0EgoKAmlkGAEgASgJIkEKFEdldERhc2hib2FyZFJlc3BvbnNlEikKCWRhc2hib2FyZBgBIAEoCzIWLmRic2VsZWN0LnYxLkRhc2hib2FyZCJDChZDcmVhdGVEYXNoYm9hcmRSZXF1ZXN0EikKCWRhc2hib2FyZBgBIAEoCzIWLmRic2VsZWN0LnYxLkRhc2hib2FyZCJEChdDcmVhdGVEYXNoYm9hcmRSZXNwb25zZRIpCglkYXNoYm9hcmQYASABKAsyFi5kYnNlbGVjdC52MS5EYXNoYm9hcmQiQwoWVXBkYXRlRGFzaGJvYXJkUmVxdWVzdBIpCglkYXNoYm9hcmQYASABKAsyFi5kYnNlbGVjdC52MS5EYXNoYm9hcmQiRAoXVXBkYXRlRGFzaGJvYXJkUmVzcG9uc2USKQoJZGFzaGJvYXJkGAEgASgLMhYuZGJzZWxlY3QudjEuRGFzaGJvYXJkIiQKFkRlbGV0ZURhc2hib2FyZFJlcXVlc3QSCgoCaWQYASABKAkiGQoXRGVsZXRlRGFzaGJvYXJkUmVzcG9uc2UilAEKFkV4cG9ydERhc2hib2FyZFJlcXVlc3QSDQoFdGl0bGUYASABKAkSEgoKY29ubmVjdGlvbhgCIAEoCRIaChJpbmNsdWRlX2Nvbm5lY3Rpb24YAyABKAgSEwoLaW5jbHVkZV9zcWwYBCABKAgSJgoFdGlsZXMYBSADKAsyFy5kYnNlbGVjdC52MS5FeHBvcnRUaWxlIpoCCgpFeHBvcnRUaWxlEg0KBXRpdGxlGAEgASgJEiMKBHNpemUYAiABKA4yFS5kYnNlbGVjdC52MS5UaWxlU2l6ZRIlCgVzdGF0ZRgDIAEoDjIWLmRic2VsZWN0LnYxLlRpbGVTdGF0ZRILCgNzcWwYBCABKAkSKAoEdGltZRgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDQoFbGlnaHQYBiABKAwSDAoEZGFyaxgHIAEoDBITCgtkZXNjcmlwdGlvbhgIIAEoCRINCgVub3RlcxgJIAMoCRImCgZyZXN1bHQYCiABKAsyFi5kYnNlbGVjdC52MS5SZXN1bHRTZXQSEQoJcm93X2NvdW50GAsgASgEIicKF0V4cG9ydERhc2hib2FyZFJlc3BvbnNlEgwKBGh0bWwYASABKAkqaAoJVGlsZVN0YXRlEhoKFlRJTEVfU1RBVEVfVU5TUEVDSUZJRUQQABITCg9USUxFX1NUQVRFX1JFQUQQARIVChFUSUxFX1NUQVRFX0ZBSUxFRBACEhMKD1RJTEVfU1RBVEVfR09ORRADMr8EChBEYXNoYm9hcmRTZXJ2aWNlEl4KDkxpc3REYXNoYm9hcmRzEiIuZGJzZWxlY3QudjEuTGlzdERhc2hib2FyZHNSZXF1ZXN0GiMuZGJzZWxlY3QudjEuTGlzdERhc2hib2FyZHNSZXNwb25zZSIDkAIBElMKDEdldERhc2hib2FyZBIgLmRic2VsZWN0LnYxLkdldERhc2hib2FyZFJlcXVlc3QaIS5kYnNlbGVjdC52MS5HZXREYXNoYm9hcmRSZXNwb25zZRJcCg9DcmVhdGVEYXNoYm9hcmQSIy5kYnNlbGVjdC52MS5DcmVhdGVEYXNoYm9hcmRSZXF1ZXN0GiQuZGJzZWxlY3QudjEuQ3JlYXRlRGFzaGJvYXJkUmVzcG9uc2USXAoPVXBkYXRlRGFzaGJvYXJkEiMuZGJzZWxlY3QudjEuVXBkYXRlRGFzaGJvYXJkUmVxdWVzdBokLmRic2VsZWN0LnYxLlVwZGF0ZURhc2hib2FyZFJlc3BvbnNlElwKD0RlbGV0ZURhc2hib2FyZBIjLmRic2VsZWN0LnYxLkRlbGV0ZURhc2hib2FyZFJlcXVlc3QaJC5kYnNlbGVjdC52MS5EZWxldGVEYXNoYm9hcmRSZXNwb25zZRJcCg9FeHBvcnREYXNoYm9hcmQSIy5kYnNlbGVjdC52MS5FeHBvcnREYXNoYm9hcmRSZXF1ZXN0GiQuZGJzZWxlY3QudjEuRXhwb3J0RGFzaGJvYXJkUmVzcG9uc2ViCGVkaXRpb25zcOkH", [file_dbselect_v1_dashboard, file_dbselect_v1_result, file_google_protobuf_timestamp]);
+  fileDesc("CiNkYnNlbGVjdC92MS9kYXNoYm9hcmRfc2VydmljZS5wcm90bxILZGJzZWxlY3QudjEiFwoVTGlzdERhc2hib2FyZHNSZXF1ZXN0IlwKFkxpc3REYXNoYm9hcmRzUmVzcG9uc2USKgoKZGFzaGJvYXJkcxgBIAMoCzIWLmRic2VsZWN0LnYxLkRhc2hib2FyZBIWCg5mb2xkZXJfbWlzc2luZxgCIAEoCCIhChNHZXREYXNoYm9hcmRSZXF1ZXN0EgoKAmlkGAEgASgJIkEKFEdldERhc2hib2FyZFJlc3BvbnNlEikKCWRhc2hib2FyZBgBIAEoCzIWLmRic2VsZWN0LnYxLkRhc2hib2FyZCJqChZDcmVhdGVEYXNoYm9hcmRSZXF1ZXN0EikKCWRhc2hib2FyZBgBIAEoCzIWLmRic2VsZWN0LnYxLkRhc2hib2FyZBIlCgVwbGFjZRgCIAEoCzIWLmRic2VsZWN0LnYxLkZpbGVQbGFjZSJEChdDcmVhdGVEYXNoYm9hcmRSZXNwb25zZRIpCglkYXNoYm9hcmQYASABKAsyFi5kYnNlbGVjdC52MS5EYXNoYm9hcmQiagoWVXBkYXRlRGFzaGJvYXJkUmVxdWVzdBIpCglkYXNoYm9hcmQYASABKAsyFi5kYnNlbGVjdC52MS5EYXNoYm9hcmQSJQoFcGxhY2UYAiABKAsyFi5kYnNlbGVjdC52MS5GaWxlUGxhY2UiRAoXVXBkYXRlRGFzaGJvYXJkUmVzcG9uc2USKQoJZGFzaGJvYXJkGAEgASgLMhYuZGJzZWxlY3QudjEuRGFzaGJvYXJkIjYKFkRlbGV0ZURhc2hib2FyZFJlcXVlc3QSCgoCaWQYASABKAkSEAoIcmV2aXNpb24YAiABKAkiGQoXRGVsZXRlRGFzaGJvYXJkUmVzcG9uc2UilAEKFkV4cG9ydERhc2hib2FyZFJlcXVlc3QSDQoFdGl0bGUYASABKAkSEgoKY29ubmVjdGlvbhgCIAEoCRIaChJpbmNsdWRlX2Nvbm5lY3Rpb24YAyABKAgSEwoLaW5jbHVkZV9zcWwYBCABKAgSJgoFdGlsZXMYBSADKAsyFy5kYnNlbGVjdC52MS5FeHBvcnRUaWxlIpoCCgpFeHBvcnRUaWxlEg0KBXRpdGxlGAEgASgJEiMKBHNpemUYAiABKA4yFS5kYnNlbGVjdC52MS5UaWxlU2l6ZRIlCgVzdGF0ZRgDIAEoDjIWLmRic2VsZWN0LnYxLlRpbGVTdGF0ZRILCgNzcWwYBCABKAkSKAoEdGltZRgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDQoFbGlnaHQYBiABKAwSDAoEZGFyaxgHIAEoDBITCgtkZXNjcmlwdGlvbhgIIAEoCRINCgVub3RlcxgJIAMoCRImCgZyZXN1bHQYCiABKAsyFi5kYnNlbGVjdC52MS5SZXN1bHRTZXQSEQoJcm93X2NvdW50GAsgASgEIicKF0V4cG9ydERhc2hib2FyZFJlc3BvbnNlEgwKBGh0bWwYASABKAkqaAoJVGlsZVN0YXRlEhoKFlRJTEVfU1RBVEVfVU5TUEVDSUZJRUQQABITCg9USUxFX1NUQVRFX1JFQUQQARIVChFUSUxFX1NUQVRFX0ZBSUxFRBACEhMKD1RJTEVfU1RBVEVfR09ORRADMr8EChBEYXNoYm9hcmRTZXJ2aWNlEl4KDkxpc3REYXNoYm9hcmRzEiIuZGJzZWxlY3QudjEuTGlzdERhc2hib2FyZHNSZXF1ZXN0GiMuZGJzZWxlY3QudjEuTGlzdERhc2hib2FyZHNSZXNwb25zZSIDkAIBElMKDEdldERhc2hib2FyZBIgLmRic2VsZWN0LnYxLkdldERhc2hib2FyZFJlcXVlc3QaIS5kYnNlbGVjdC52MS5HZXREYXNoYm9hcmRSZXNwb25zZRJcCg9DcmVhdGVEYXNoYm9hcmQSIy5kYnNlbGVjdC52MS5DcmVhdGVEYXNoYm9hcmRSZXF1ZXN0GiQuZGJzZWxlY3QudjEuQ3JlYXRlRGFzaGJvYXJkUmVzcG9uc2USXAoPVXBkYXRlRGFzaGJvYXJkEiMuZGJzZWxlY3QudjEuVXBkYXRlRGFzaGJvYXJkUmVxdWVzdBokLmRic2VsZWN0LnYxLlVwZGF0ZURhc2hib2FyZFJlc3BvbnNlElwKD0RlbGV0ZURhc2hib2FyZBIjLmRic2VsZWN0LnYxLkRlbGV0ZURhc2hib2FyZFJlcXVlc3QaJC5kYnNlbGVjdC52MS5EZWxldGVEYXNoYm9hcmRSZXNwb25zZRJcCg9FeHBvcnREYXNoYm9hcmQSIy5kYnNlbGVjdC52MS5FeHBvcnREYXNoYm9hcmRSZXF1ZXN0GiQuZGJzZWxlY3QudjEuRXhwb3J0RGFzaGJvYXJkUmVzcG9uc2ViCGVkaXRpb25zcOkH", [file_dbselect_v1_dashboard, file_dbselect_v1_folder, file_dbselect_v1_result, file_google_protobuf_timestamp]);
 
 /**
  * @generated from message dbselect.v1.ListDashboardsRequest
@@ -39,6 +41,13 @@ export type ListDashboardsResponse = Message<"dbselect.v1.ListDashboardsResponse
    * @generated from field: repeated dbselect.v1.Dashboard dashboards = 1;
    */
   dashboards: Dashboard[];
+
+  /**
+   * folder_missing reports a folder that could not be read, so what it holds is not in the list, and is not gone.
+   *
+   * @generated from field: bool folder_missing = 2;
+   */
+  folderMissing: boolean;
 };
 
 /**
@@ -90,6 +99,13 @@ export type CreateDashboardRequest = Message<"dbselect.v1.CreateDashboardRequest
    * @generated from field: dbselect.v1.Dashboard dashboard = 1;
    */
   dashboard?: Dashboard | undefined;
+
+  /**
+   * place keeps a saved dashboard as a file of the folder; unset, in the config file.
+   *
+   * @generated from field: dbselect.v1.FilePlace place = 2;
+   */
+  place?: FilePlace | undefined;
 };
 
 /**
@@ -124,6 +140,13 @@ export type UpdateDashboardRequest = Message<"dbselect.v1.UpdateDashboardRequest
    * @generated from field: dbselect.v1.Dashboard dashboard = 1;
    */
   dashboard?: Dashboard | undefined;
+
+  /**
+   * place keeps an unsaved dashboard that becomes saved as a file of the folder; unset, in the config file.
+   *
+   * @generated from field: dbselect.v1.FilePlace place = 2;
+   */
+  place?: FilePlace | undefined;
 };
 
 /**
@@ -158,6 +181,13 @@ export type DeleteDashboardRequest = Message<"dbselect.v1.DeleteDashboardRequest
    * @generated from field: string id = 1;
    */
   id: string;
+
+  /**
+   * revision is that of the file, for a dashboard of the folder.
+   *
+   * @generated from field: string revision = 2;
+   */
+  revision: string;
 };
 
 /**
@@ -359,7 +389,7 @@ export const TileStateSchema: GenEnum<TileState> = /*@__PURE__*/
   enumDesc(file_dbselect_v1_dashboard_service, 0);
 
 /**
- * DashboardService keeps dashboards: the ones saved in the config file, and the ones in memory that an AI client made.
+ * DashboardService keeps dashboards: the ones saved in the config file or in the folder, and the ones in memory that an AI client made.
  *
  * @generated from service dbselect.v1.DashboardService
  */

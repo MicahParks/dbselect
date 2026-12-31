@@ -24,6 +24,7 @@ import (
 	"github.com/MicahParks/dbselect/internal/engine"
 	"github.com/MicahParks/dbselect/internal/engine/enginetest"
 	"github.com/MicahParks/dbselect/internal/engine/sqlite"
+	"github.com/MicahParks/dbselect/internal/folder"
 	"github.com/MicahParks/dbselect/internal/secret"
 )
 
@@ -101,7 +102,8 @@ func startWith(t *testing.T, cfg config.Config, drivers engine.Drivers) *testSer
 func startAsking(t *testing.T, store *config.Store, secrets secret.Store, drivers engine.Drivers, approvals *approval.Broker) *testServer {
 	t.Helper()
 	logged := &lockedBuffer{}
-	s := New(store, secrets, drivers, chart.New(store), approvals, nil, slog.New(slog.NewTextHandler(logged, &slog.HandlerOptions{Level: slog.LevelDebug})))
+	files := folder.New(store)
+	s := New(store, secrets, drivers, chart.New(store, files), files, approvals, nil, slog.New(slog.NewTextHandler(logged, &slog.HandlerOptions{Level: slog.LevelDebug})))
 	t.Cleanup(s.conns.closeAll)
 	ts := httptest.NewServer(s.Handler())
 	t.Cleanup(ts.Close)
@@ -1187,7 +1189,7 @@ func TestUpdateChart(t *testing.T) {
 	// Its owner saved it from a screen: the MCP server never writes the config file.
 	t.Run("a chart its owner saved", func(t *testing.T) {
 		kept, _ := s.charts.Get(made.ID)
-		if _, err := s.charts.Update(kept.Chart, true); err != nil {
+		if _, err := s.charts.Update(kept.Chart, true, nil, ""); err != nil {
 			t.Fatal(err)
 		}
 		before, err := os.ReadFile(s.store.Path())
@@ -1233,7 +1235,7 @@ func TestListCharts(t *testing.T) {
 	// One its owner saved on a connection turned on, and one on a connection that is not.
 	for _, connection := range []string{"notes", "private"} {
 		c := config.Chart{Title: "Saved on " + connection, Connection: connection, SQL: "SELECT 1 AS a, 2 AS b", Type: config.ChartBar, X: "a", Y: []string{"b"}}
-		if _, err := s.charts.Create(c, true); err != nil {
+		if _, err := s.charts.Create(c, true, nil); err != nil {
 			t.Fatal(err)
 		}
 	}

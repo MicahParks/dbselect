@@ -13,6 +13,7 @@ import {
   type ParametersNeeded,
   type WritesNeedConfirming,
 } from "~/gen/dbselect/v1/dbselect_service_pb";
+import { FolderService } from "~/gen/dbselect/v1/folder_service_pb";
 import { LicenseService } from "~/gen/dbselect/v1/license_service_pb";
 import { ReportingService } from "~/gen/dbselect/v1/reporting_service_pb";
 import { QueryErrorSchema, type QueryError } from "~/gen/dbselect/v1/result_pb";
@@ -34,6 +35,8 @@ export const chartClient = createClient(ChartService, transport);
 export const dashboardClient = createClient(DashboardService, transport);
 
 export const savedQueryClient = createClient(SavedQueryService, transport);
+
+export const folderClient = createClient(FolderService, transport);
 
 export const snippetClient = createClient(SnippetService, transport);
 

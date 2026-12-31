@@ -144,7 +144,7 @@ func TestBridgeBeforeTheApp(t *testing.T) {
 	}
 
 	store := config.New(filepath.Join(t.TempDir(), "config.json"), offered(t))
-	app := New(store, secret.File(filepath.Join(t.TempDir(), "keyring.json")), drivers, nil, approval.New(), nil, slog.New(slog.DiscardHandler))
+	app := New(store, secret.File(filepath.Join(t.TempDir(), "keyring.json")), drivers, nil, nil, approval.New(), nil, slog.New(slog.DiscardHandler))
 	t.Cleanup(app.conns.closeAll)
 	listener, err = net.Listen("tcp", address)
 	if err != nil {

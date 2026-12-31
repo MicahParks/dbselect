@@ -1,9 +1,9 @@
 import { queryOptions } from "@tanstack/react-query";
 
+import type { Chart } from "~/gen/dbselect/v1/chart_pb";
+import type { FolderFile } from "~/gen/dbselect/v1/folder_pb";
 import { chartClient, queryClient } from "./api";
-
-/** POLL is how often a screen asks for the charts and dashboards, to show one an AI client has just made. */
-export const POLL = 5_000;
+import { isFileId, POLL } from "./folder";
 
 // The list is the server's: an AI client adds to it, and another browser may save or delete.
 export const chartsQuery = queryOptions({
@@ -18,14 +18,18 @@ export function chartQuery(id: string) {
     queryKey: ["chart", id],
     queryFn: () => chartClient.getChart({ id }),
     staleTime: 0,
+    refetchInterval: isFileId(id) ? POLL : false,
   });
 }
 
 /** chartRunQuery is a chart's rows, run on an open connection. It is run again only when asked. */
-export function chartRunQuery(id: string, connectionId: string, sql: string) {
+export function chartRunQuery(
+  { id, sql, file }: Pick<Chart, "id" | "sql"> & { file?: FolderFile },
+  connectionId: string,
+) {
   return queryOptions({
     queryKey: ["chartRun", id, connectionId, sql],
-    queryFn: () => chartClient.runChart({ id, connectionId }),
+    queryFn: () => chartClient.runChart({ id, connectionId, revision: file?.revision }),
     staleTime: Infinity,
   });
 }

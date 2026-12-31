@@ -91,7 +91,8 @@ type ChartServiceClient interface {
 	ListCharts(context.Context, *v1.ListChartsRequest) (*v1.ListChartsResponse, error)
 	GetChart(context.Context, *v1.GetChartRequest) (*v1.GetChartResponse, error)
 	CreateChart(context.Context, *v1.CreateChartRequest) (*v1.CreateChartResponse, error)
-	// UpdateChart replaces the chart with the same id. An unsaved chart may become saved, never the reverse.
+	// UpdateChart replaces the chart with the same id. An unsaved chart may become saved, never the reverse. One of the
+	// folder is written only over the revision its file names, and one that becomes a file has a new id.
 	UpdateChart(context.Context, *v1.UpdateChartRequest) (*v1.UpdateChartResponse, error)
 	DeleteChart(context.Context, *v1.DeleteChartRequest) (*v1.DeleteChartResponse, error)
 	// RunChart runs the chart's statement as a read-only query, on an open connection to the chart's saved
@@ -112,7 +113,8 @@ type ChartServiceHandler interface {
 	ListCharts(context.Context, *v1.ListChartsRequest) (*v1.ListChartsResponse, error)
 	GetChart(context.Context, *v1.GetChartRequest) (*v1.GetChartResponse, error)
 	CreateChart(context.Context, *v1.CreateChartRequest) (*v1.CreateChartResponse, error)
-	// UpdateChart replaces the chart with the same id. An unsaved chart may become saved, never the reverse.
+	// UpdateChart replaces the chart with the same id. An unsaved chart may become saved, never the reverse. One of the
+	// folder is written only over the revision its file names, and one that becomes a file has a new id.
 	UpdateChart(context.Context, *v1.UpdateChartRequest) (*v1.UpdateChartResponse, error)
 	DeleteChart(context.Context, *v1.DeleteChartRequest) (*v1.DeleteChartResponse, error)
 	// RunChart runs the chart's statement as a read-only query, on an open connection to the chart's saved

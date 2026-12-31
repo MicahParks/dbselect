@@ -7,6 +7,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { type ReactNode, useState } from "react";
 import { useNavigate } from "react-router";
 
+import { drawn } from "~/chart/saved-tab";
 import { ErrorCallout } from "~/components/error-callout";
 import { notify } from "~/components/toast";
 import type { Tool } from "~/components/toolbar";
@@ -17,7 +18,9 @@ import { autofocus } from "~/lib/autofocus";
 import { refreshCharts } from "~/lib/charts";
 import { dashboardsQuery, refreshDashboards } from "~/lib/dashboards";
 import { own, typed } from "~/lib/events";
+import { runsOn, useFolderReady } from "~/lib/folder";
 import { useWorkspace } from "~/workspace/context";
+import { defaultPlace } from "~/workspace/place";
 import { tabHref } from "~/workspace/store";
 import { added, tilesOf } from "./layout";
 
@@ -35,9 +38,25 @@ export function useAddToDashboard(chart: Chart): {
   const navigate = useNavigate();
   const [naming, setNaming] = useState(false);
   const [title, setTitle] = useState("");
+  const folderReady = useFolderReady();
+  // A saved dashboard holds what is kept where it is, and the unsaved charts it takes along.
   const dashboards = (useQuery(dashboardsQuery).data?.dashboards ?? []).filter(
-    (d) => d.connection === chart.connection,
+    (d) =>
+      runsOn(d, connection) &&
+      drawn(d.file, true) &&
+      (!d.saved || !chart.saved || (d.file === undefined) === (chart.file === undefined)),
   );
+  /** follow gives the chart's tab the id it has once it became a file with the dashboard. */
+  const follow = async (d: Dashboard | undefined) => {
+    const now = d?.tiles.at(-1)?.chartId;
+    if (now !== undefined && now !== chart.id) {
+      const tab = store.moved("chart", chart.id, now, chart.title);
+      await Promise.all([refreshDashboards(), refreshCharts()]);
+      return tab;
+    }
+    await Promise.all([refreshDashboards(), refreshCharts(chart.id)]);
+    return undefined;
+  };
   const holds = (d: Dashboard) => d.tiles.some((t) => t.chartId === chart.id);
 
   const add = useMutation({
@@ -50,10 +69,14 @@ export function useAddToDashboard(chart: Chart): {
           tiles: added(tilesOf(d.tiles), chart.id),
           refresh: d.refresh,
           saved: d.saved,
+          file: d.file,
         },
       }),
-    onSuccess: async (_, d) => {
-      await Promise.all([refreshDashboards(), refreshCharts(chart.id)]);
+    onSuccess: async ({ dashboard }, d) => {
+      const tab = await follow(dashboard);
+      if (tab) {
+        await navigate(tabHref(connection.id, tab), { replace: true });
+      }
       notify(
         d.saved && !chart.saved
           ? `Added to ${d.title}, and saved the chart with it`
@@ -63,8 +86,9 @@ export function useAddToDashboard(chart: Chart): {
     onError: (error) => notify(`The chart was not added: ${errorMessage(error)}`, "danger", 6000),
   });
   const make = useMutation({
-    mutationFn: () =>
+    mutationFn: async () =>
       dashboardClient.createDashboard({
+        place: await defaultPlace(connection, folderReady && (!chart.saved || !!chart.file)),
         dashboard: {
           title: title.trim(),
           connection: chart.connection,
@@ -74,7 +98,7 @@ export function useAddToDashboard(chart: Chart): {
       }),
     onSuccess: async ({ dashboard }) => {
       setNaming(false);
-      await Promise.all([refreshDashboards(), refreshCharts(chart.id)]);
+      await follow(dashboard);
       if (dashboard) {
         notify(`Saved ${dashboard.title}`);
         await navigate(tabHref(connection.id, store.openDashboard(dashboard.id, dashboard.title)));

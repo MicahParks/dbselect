@@ -1,0 +1,16 @@
+{
+  "dbselect": 1,
+  "title": "Billing",
+  "engine": "postgresql",
+  "kind": "billing",
+  "refresh": "5m",
+  "tiles": [
+    {
+      "chart": "monthly-revenue",
+      "size": "wide"
+    },
+    {
+      "chart": "finance/refunds"
+    }
+  ]
+}

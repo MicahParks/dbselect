@@ -2,6 +2,7 @@ edition = "2024";
 
 package dbselect.v1;
 
+import "dbselect/v1/folder.proto";
 import "google/protobuf/timestamp.proto";
 
 enum ChartType {
@@ -130,8 +131,10 @@ message Chart {
   // sql is one statement, run as a read-only query.
   string sql = 4;
   ChartSpec spec = 5;
-  // saved charts are in the config file. The others live until the server stops.
+  // saved charts are in the config file or in the folder. The others live until the server stops.
   bool saved = 6;
   // Output only.
   google.protobuf.Timestamp create_time = 7;
+  // file is set on a chart kept in the folder, whose connection is empty.
+  FolderFile file = 8;
 }

@@ -15,7 +15,7 @@ import { useIsFetching, useMutation, useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 
-import { GoneTab, TitleHead } from "~/chart/saved-tab";
+import { drawn, GoneTab, TitleHead, UnreadFile } from "~/chart/saved-tab";
 import { ConfirmDialog } from "~/components/confirm-dialog";
 import { ErrorCallout } from "~/components/error-callout";
 import { Busy, EmptyState } from "~/components/feedback";
@@ -39,16 +39,28 @@ import { tileStateOf } from "~/dashboard/export";
 import { ExportDashboard } from "~/dashboard/export-dialog";
 import { Tile, type TileChange, type TileHandle } from "~/dashboard/tile";
 import { TileState } from "~/gen/dbselect/v1/dashboard_service_pb";
+import { FileState } from "~/gen/dbselect/v1/folder_pb";
 import type { RunChartResponse } from "~/gen/dbselect/v1/chart_service_pb";
 import type { Dashboard, DashboardRefresh } from "~/gen/dbselect/v1/dashboard_pb";
 import { dashboardClient, queryClient } from "~/lib/api";
 import { chartRunQuery, chartsQuery, refreshCharts } from "~/lib/charts";
 import { dashboardsQuery, refreshDashboards } from "~/lib/dashboards";
 import { selectedValue } from "~/lib/events";
+import {
+  fileName,
+  openedBefore,
+  rememberOpened,
+  rememberRan,
+  runsOn,
+  useFolderReady,
+} from "~/lib/folder";
+import { type Held, useHeld } from "~/lib/kept";
 import { useSaveKey } from "~/lib/save-key";
 import { countOf } from "~/lib/text";
 import { chartIconOf, dashboardIcon } from "~/workspace/chart-list";
 import { useWorkspace } from "~/workspace/context";
+import { defaultPlace } from "~/workspace/place";
+import { ChangedOnDisk, OverwriteDialog } from "~/workspace/query-file";
 import { hrefAfter, tabHref } from "~/workspace/store";
 import type { Route } from "./+types/dashboard";
 
@@ -92,11 +104,42 @@ export default function DashboardTab({ params }: Route.ComponentProps) {
       </GoneTab>
     );
   }
-  // A change on the server, a save or an AI client's chart, comes back as a new dashboard: the page starts over.
-  return <DashboardPage key={dashboardKey(dashboard)} dashboard={dashboard} />;
+  if (dashboard.file && !drawn(dashboard.file, true)) {
+    return (
+      <UnreadFile
+        noun="dashboard"
+        file={dashboard.file}
+        reading={list.isFetching}
+        onRead={() => void list.refetch()}
+      />
+    );
+  }
+  return <HeldDashboard key={dashboard.id} dashboard={dashboard} />;
 }
 
-function DashboardPage({ dashboard }: { dashboard: Dashboard }) {
+function HeldDashboard({ dashboard }: { dashboard: Dashboard }) {
+  const page = useHeld(dashboard, dashboardKey);
+  // A change on the server, a save or an AI client's chart, comes back as a new dashboard: the page starts over.
+  return (
+    <DashboardPage
+      key={dashboardKey(page.held)}
+      dashboard={page.held}
+      latest={dashboard}
+      page={page}
+    />
+  );
+}
+
+function DashboardPage({
+  dashboard,
+  latest,
+  page,
+}: {
+  dashboard: Dashboard;
+  /** latest is the dashboard as it is saved now, which for a file may not be what the page was opened on. */
+  latest: Dashboard;
+  page: Held<Dashboard>;
+}) {
   const { connection, store } = useWorkspace();
   const navigate = useNavigate();
   const [title, setTitle] = useState(dashboard.title);
@@ -109,7 +152,16 @@ function DashboardPage({ dashboard }: { dashboard: Dashboard }) {
   const [deleting, setDeleting] = useState(false);
   const [exporting, setExporting] = useState(false);
   const handles = useRef(new Map<string, TileHandle>());
-  const mine = connection.savedName === dashboard.connection;
+  const mine = runsOn(dashboard, connection);
+  const owner = dashboard.file ? connection.savedName : dashboard.connection;
+  const folderReady = useFolderReady();
+  // Opening a dashboard runs its charts, once: a chart its file gains after that waits to be run.
+  const [opened] = useState(() => dashboard.file !== undefined && openedBefore(dashboard.id));
+  useEffect(() => {
+    if (dashboard.file && mine) {
+      rememberOpened(dashboard.id);
+    }
+  }, [dashboard, mine]);
   const charts = useQuery({ ...chartsQuery, enabled: mine });
   const chartOf = (id: string) => {
     if (!charts.data) {
@@ -117,13 +169,27 @@ function DashboardPage({ dashboard }: { dashboard: Dashboard }) {
     }
     return charts.data.charts.find((c) => c.id === id) ?? null;
   };
-  const own = (charts.data?.charts ?? []).filter((c) => c.connection === dashboard.connection);
+  // A saved dashboard holds what is kept where it is, and the unsaved charts it takes along.
+  const own = (charts.data?.charts ?? []).filter(
+    (c) =>
+      runsOn(c, connection) &&
+      drawn(c.file, c.sql !== "") &&
+      (!dashboard.saved || !c.saved || (c.file === undefined) === (dashboard.file === undefined)),
+  );
   const addable = own.filter((c) => !tiles.some((t) => t.chartId === c.id));
   const holdsUnsaved = tiles.some((t) => chartOf(t.chartId)?.saved === false);
   const changed =
     title.trim() !== dashboard.title ||
     refresh !== dashboard.refresh ||
     !sameTiles(tiles, tilesOf(dashboard.tiles));
+  const { onEdited } = page;
+  useEffect(() => onEdited(changed), [onEdited, changed]);
+  const [asking, setAsking] = useState(false);
+  // An unsaved dashboard of charts the config file keeps is kept with them.
+  const intoFolder =
+    !dashboard.saved &&
+    folderReady &&
+    !tiles.some(({ chartId }) => chartOf(chartId)?.saved && !chartOf(chartId)?.file);
 
   const ran = (key: readonly unknown[]) =>
     key[0] === "chartRun" && key[2] === connection.id && tiles.some((t) => t.chartId === key[1]);
@@ -134,7 +200,7 @@ function DashboardPage({ dashboard }: { dashboard: Dashboard }) {
   const shownTiles = () =>
     tiles.map(({ chartId }) => {
       const chart = chartOf(chartId);
-      const { queryKey } = chartRunQuery(chartId, connection.id, chart?.sql ?? "");
+      const { queryKey } = chartRunQuery(chart ?? { id: chartId, sql: "" }, connection.id);
       const run = queryClient.getQueryState<RunChartResponse>(queryKey);
       const state = tileStateOf(chart, { data: run?.data, error: run?.error });
       return { state, rows: state === TileState.READ ? (run?.data?.result?.rows.length ?? 0) : 0 };
@@ -165,13 +231,18 @@ function DashboardPage({ dashboard }: { dashboard: Dashboard }) {
     }
   };
   const add = (id: string) => {
+    const chart = chartOf(id);
+    if (chart) {
+      rememberRan(chart);
+    }
     setTiles(added(tiles, id));
     setFlashed(id);
   };
 
   const save = useMutation({
-    mutationFn: () =>
+    mutationFn: async () =>
       dashboardClient.updateDashboard({
+        place: await defaultPlace(connection, intoFolder),
         dashboard: {
           id: dashboard.id,
           title: title.trim(),
@@ -179,15 +250,39 @@ function DashboardPage({ dashboard }: { dashboard: Dashboard }) {
           tiles,
           refresh,
           saved: true,
+          file: latest.file,
         },
       }),
-    onSuccess: async (response) => {
+    onSuccess: async ({ dashboard: kept }) => {
+      setAsking(false);
+      notify(`Saved ${kept?.title ?? dashboard.title}`);
+      // What became a file is known by its path.
+      tiles.forEach(({ chartId }, i) => {
+        const now = kept?.tiles[i]?.chartId;
+        if (now !== undefined && now !== chartId) {
+          store.moved("chart", chartId, now, chartOf(chartId)?.title ?? "");
+        }
+      });
+      if (kept && kept.id !== dashboard.id) {
+        const tab = store.moved("dashboard", dashboard.id, kept.id, kept.title);
+        await Promise.all([refreshDashboards(), refreshCharts()]);
+        if (tab) {
+          await navigate(tabHref(connection.id, tab), { replace: true });
+        }
+        return;
+      }
       await Promise.all([refreshDashboards(), refreshCharts()]);
-      notify(`Saved ${response.dashboard?.title ?? dashboard.title}`);
+      page.take();
+    },
+    onError: () => {
+      setAsking(false);
+      void refreshDashboards();
     },
   });
+  const changedOnDisk = page.changed && !save.isPending;
   const remove = useMutation({
-    mutationFn: () => dashboardClient.deleteDashboard({ id: dashboard.id }),
+    mutationFn: () =>
+      dashboardClient.deleteDashboard({ id: dashboard.id, revision: latest.file?.revision }),
     onSuccess: async () => {
       setDeleting(false);
       const next = store.closeDashboard(dashboard.id);
@@ -201,11 +296,18 @@ function DashboardPage({ dashboard }: { dashboard: Dashboard }) {
   const unsavable =
     title.trim() === ""
       ? "A dashboard needs a title"
-      : dashboard.saved && !changed
-        ? "Nothing has changed since it was saved"
-        : "";
+      : dashboard.file?.state === FileState.NEWER
+        ? "A newer dbSelect wrote this file. Saving it here could drop what this version does not know."
+        : dashboard.saved && !changed
+          ? "Nothing has changed since it was saved"
+          : "";
   const saveNow = () => {
-    if (unsavable === "" && !save.isPending) {
+    if (unsavable !== "" || save.isPending) {
+      return;
+    }
+    if (changedOnDisk) {
+      setAsking(true);
+    } else {
       save.mutate();
     }
   };
@@ -274,7 +376,7 @@ function DashboardPage({ dashboard }: { dashboard: Dashboard }) {
       : [
           {
             id: "none",
-            label: `Every chart of ${dashboard.connection} is on it`,
+            label: `Every chart of ${owner} is on it`,
             disabled: true,
             onSelect: () => undefined,
           },
@@ -289,7 +391,11 @@ function DashboardPage({ dashboard }: { dashboard: Dashboard }) {
       appearance: "accent",
       disabled: unsavable !== "",
       loading: save.isPending,
-      why: unsavable || "Keep the dashboard, and the unsaved charts it holds, in the config file",
+      why:
+        unsavable ||
+        (dashboard.file
+          ? `Write the dashboard to ${fileName(dashboard.file.path)}`
+          : `Keep the dashboard, and the unsaved charts it holds, in ${intoFolder ? "the folder" : "the config file"}`),
       hint: "Ctrl+S",
       onSelect: saveNow,
     },
@@ -370,14 +476,18 @@ function DashboardPage({ dashboard }: { dashboard: Dashboard }) {
       />
       {!dashboard.saved && (
         <p className="pane-note pane-note-highlight">
-          This dashboard is kept in memory and goes when dbSelect stops. Save it to keep it in the
-          config file, with the unsaved charts it holds.
+          This dashboard is kept in memory and goes when dbSelect stops. Save it to keep it in the{" "}
+          {intoFolder ? "folder" : "config file"}, with the unsaved charts it holds.
         </p>
       )}
       {dashboard.saved && holdsUnsaved && (
         <p className="pane-note pane-note-highlight">
-          Saving keeps the unsaved charts it holds in the config file too.
+          Saving keeps the unsaved charts it holds in the{" "}
+          {dashboard.file ? "folder" : "config file"} too.
         </p>
+      )}
+      {changedOnDisk && dashboard.file && (
+        <ChangedOnDisk path={dashboard.file.path} onKeep={page.keep} onTake={page.take} />
       )}
       {save.error && (
         <div className="pane-alert">
@@ -393,7 +503,11 @@ function DashboardPage({ dashboard }: { dashboard: Dashboard }) {
         <div className="pane-state">
           <EmptyState
             icon={faPlug}
-            title={`This dashboard is ${dashboard.connection}'s`}
+            title={
+              dashboard.file
+                ? "This dashboard is for other connections"
+                : `This dashboard is ${dashboard.connection}'s`
+            }
             actions={
               <wa-button
                 appearance="outlined"
@@ -403,8 +517,9 @@ function DashboardPage({ dashboard }: { dashboard: Dashboard }) {
               </wa-button>
             }
           >
-            Its charts run on the saved connection it was made on, which this tab's connection was
-            not opened from. Open that connection to see it.
+            {dashboard.file
+              ? "Its file names a kind of connection or a database that this one is not."
+              : "Its charts run on the saved connection it was made on, which this tab's connection was not opened from. Open that connection to see it."}
           </EmptyState>
         </div>
       ) : tiles.length === 0 ? (
@@ -422,8 +537,8 @@ function DashboardPage({ dashboard }: { dashboard: Dashboard }) {
                 </wa-button>
               }
             >
-              {dashboard.connection} has no chart yet. Run a query, show its result as a chart, and
-              save it: then add it here.
+              {owner} has no chart yet. Run a query, show its result as a chart, and save it: then
+              add it here.
             </EmptyState>
           ) : (
             <EmptyState
@@ -464,6 +579,7 @@ function DashboardPage({ dashboard }: { dashboard: Dashboard }) {
                 chart={chartOf(tile.chartId)}
                 first={index === 0}
                 last={index === tiles.length - 1}
+                freshWaits={opened}
                 refetchInterval={refreshMs(refresh)}
                 dropping={over === index && dragged !== undefined && dragged !== index}
                 dragging={dragged === index}
@@ -492,13 +608,20 @@ function DashboardPage({ dashboard }: { dashboard: Dashboard }) {
       {exporting && (
         <ExportDashboard
           title={title.trim() || dashboard.title}
-          connection={dashboard.connection}
+          connection={owner}
           tiles={shownTiles()}
           exported={exported}
           onRun={runAgain}
           onClose={() => setExporting(false)}
         />
       )}
+      <OverwriteDialog
+        path={dashboard.file?.path ?? ""}
+        open={asking}
+        busy={save.isPending}
+        onConfirm={() => save.mutate()}
+        onCancel={() => setAsking(false)}
+      />
       <ConfirmDialog
         open={deleting}
         title={`Delete ${dashboard.title}?`}
@@ -508,9 +631,16 @@ function DashboardPage({ dashboard }: { dashboard: Dashboard }) {
         onCancel={() => setDeleting(false)}
       >
         <p style={{ margin: 0 }}>
-          {dashboard.saved
-            ? "The dashboard leaves dbSelect's config file. Its charts stay."
-            : "The dashboard was never saved, and is gone for good. Its charts stay."}
+          {dashboard.file ? (
+            <>
+              The file <span className="mono">{dashboard.file.path}</span> is deleted from the
+              folder. Its charts stay.
+            </>
+          ) : dashboard.saved ? (
+            "The dashboard leaves dbSelect's config file. Its charts stay."
+          ) : (
+            "The dashboard was never saved, and is gone for good. Its charts stay."
+          )}
         </p>
         {remove.error && (
           <ErrorCallout title="The dashboard was not deleted" error={remove.error} />

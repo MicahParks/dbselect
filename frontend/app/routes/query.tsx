@@ -30,6 +30,7 @@ import type { HelperStatus } from "~/editor/helpers";
 import { SqlEditor, type RunTarget, type SqlEditorHandle } from "~/editor/sql-editor";
 import { Capability } from "~/gen/dbselect/v1/connection_pb";
 import { ExplainMode, Misplacement } from "~/gen/dbselect/v1/dbselect_service_pb";
+import { FileState } from "~/gen/dbselect/v1/folder_pb";
 import { can, engineName, speaksSql } from "~/lib/engine";
 import { own } from "~/lib/events";
 import { useLasting } from "~/lib/lasting";
@@ -58,6 +59,7 @@ import {
 import { useQueryCompletion } from "~/workspace/query-completion";
 import { useQueryHelpers } from "~/workspace/query-helpers";
 import { ResultsPane } from "~/workspace/results";
+import { firstMark, OverwriteDialog, QueryFileNotice } from "~/workspace/query-file";
 import { askOf, endsOf } from "~/workspace/run-ask";
 import { QueryStatus } from "~/workspace/query-status";
 import {
@@ -130,6 +132,10 @@ function QueryView({ tab }: { tab: QueryTabModel }) {
   const empty = tab.sql.trim() === "";
   const {
     linked,
+    changed: changedOnDisk,
+    asking: replacing,
+    setAsking: setReplacing,
+    overwrite,
     savable,
     why: saveReason,
     overwriting,
@@ -138,6 +144,17 @@ function QueryView({ tab }: { tab: QueryTabModel }) {
     naming,
     setNaming,
   } = useSaveQuery(tab);
+
+  // The file's text can replace the tab's while it is shown: the editor owns its own after it is drawn.
+  const inEditor = useRef(tab.sql);
+  useEffect(() => {
+    if (tab.sql !== inEditor.current) {
+      inEditor.current = tab.sql;
+      editor.current?.setValue(tab.sql);
+    }
+  }, [tab.sql]);
+  const conflicted = linked?.file?.state === FileState.CONFLICT && firstMark(tab.sql) >= 0;
+  const unrunnable = empty || conflicted;
 
   const binds = isSql && can(connection, Capability.QUERY_PARAMETERS);
   const asking = binds && !tab.asWritten;
@@ -195,7 +212,7 @@ function QueryView({ tab }: { tab: QueryTabModel }) {
     });
   };
   const execute = (all: boolean, explain = ExplainMode.UNSPECIFIED, fromStrip = false) => {
-    if (running || !editor.current) {
+    if (running || conflicted || !editor.current) {
       return;
     }
     const target = editor.current.runTarget(all);
@@ -492,7 +509,7 @@ function QueryView({ tab }: { tab: QueryTabModel }) {
             className="cta"
             variant="brand"
             size="s"
-            disabled={empty}
+            disabled={unrunnable}
             loading={waiting}
             onClick={() => execute(false)}
           >
@@ -502,9 +519,11 @@ function QueryView({ tab }: { tab: QueryTabModel }) {
             Run
           </wa-button>
           <wa-tooltip for={`${uid}run`}>
-            {empty
-              ? `Type a ${unit} to run`
-              : `The selection, or the ${unit} at the cursor (Ctrl+Enter)`}
+            {conflicted
+              ? "Resolve the conflict marks first"
+              : empty
+                ? `Type a ${unit} to run`
+                : `The selection, or the ${unit} at the cursor (Ctrl+Enter)`}
           </wa-tooltip>
         </>
       ),
@@ -514,8 +533,8 @@ function QueryView({ tab }: { tab: QueryTabModel }) {
       label: "Run all",
       icon: faForward,
       keep: 5,
-      disabled: waiting || empty,
-      why: `every ${unit}`,
+      disabled: waiting || unrunnable,
+      why: conflicted ? "resolve the conflict marks first" : `every ${unit}`,
       hint: "Ctrl+Shift+Enter",
       onSelect: () => execute(true),
     },
@@ -526,7 +545,7 @@ function QueryView({ tab }: { tab: QueryTabModel }) {
             label: "Explain",
             icon: faDiagramSubtask,
             keep: 4,
-            disabled: waiting || empty,
+            disabled: waiting || unrunnable,
             ...(analyzes
               ? {
                   choices: [
@@ -662,6 +681,16 @@ function QueryView({ tab }: { tab: QueryTabModel }) {
           </>
         }
       />
+      <QueryFileNotice
+        tab={tab}
+        linked={linked}
+        changed={changedOnDisk}
+        onKeep={() => store.updateQuery(tab.id, { base: linked?.sql })}
+        onTake={() => store.updateQuery(tab.id, { base: linked?.sql, sql: linked?.sql ?? "" })}
+        onOpen={() => void navigate(tabHref(connection.id, store.newQueryTab(linked?.sql ?? "")))}
+        onReveal={(at) => editor.current?.reveal(at)}
+        onDismissLost={() => store.updateQuery(tab.id, { lost: undefined })}
+      />
       <wa-split-panel
         className="query-split"
         orientation={beside ? "horizontal" : "vertical"}
@@ -676,7 +705,10 @@ function QueryView({ tab }: { tab: QueryTabModel }) {
             dialect={traits?.editorDialect ?? ""}
             formatDialect={traits?.formatDialect ?? ""}
             value={tab.sql}
-            onChange={(sql) => store.updateQuery(tab.id, { sql })}
+            onChange={(sql) => {
+              inEditor.current = sql;
+              store.updateQuery(tab.id, { sql });
+            }}
             onRun={execute}
             onFormat={format}
             onSave={save}
@@ -746,6 +778,13 @@ function QueryView({ tab }: { tab: QueryTabModel }) {
           void navigate(tabHref(connection.id, store.newQueryTab(sql)));
         }}
       />
+      <OverwriteDialog
+        path={linked?.file?.path ?? ""}
+        open={replacing}
+        busy={overwriting}
+        onConfirm={overwrite}
+        onCancel={() => setReplacing(false)}
+      />
       {isSql && (
         <SnippetDrawer
           open={keeping !== undefined}
@@ -763,7 +802,12 @@ function QueryView({ tab }: { tab: QueryTabModel }) {
           name={naming}
           onClose={() => setNaming(null)}
           onSaved={(q) => {
-            store.updateQuery(tab.id, { savedId: q.id, title: q.name });
+            store.updateQuery(tab.id, {
+              savedId: q.id,
+              title: q.name,
+              base: q.file ? q.sql : undefined,
+              lost: undefined,
+            });
             setNaming(null);
           }}
         />

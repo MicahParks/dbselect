@@ -431,7 +431,7 @@ History keeps the latest 200 statements of each database, on this machine, until
 
 ## Save a query
 
-Save a query to keep its SQL under a name in dbSelect's config file, ready to open again.
+Save a query to keep its SQL under a name, ready to open again.
 
 1. Choose **Save** on the query toolbar, or press <Kbd>Ctrl</Kbd>+<Kbd>S</Kbd>.
 2. Type a **Name**. The dialog shows the start of what it saves.
@@ -439,6 +439,8 @@ Save a query to keep its SQL under a name in dbSelect's config file, ready to op
 4. Choose **Save**.
 
 Without **Every connection**, a saved query belongs to the connection it was saved from and is listed only there. A query saved from a connection opened with **Connect once** is offered on every connection.
+
+Saved queries are kept in dbSelect's config file. To share them with a team, keep them as `.sql` files in a folder instead, such as a Git repository ([Saved work as files](/docs/saved-files)).
 
 ### Open a saved query
 
@@ -455,7 +457,7 @@ Click a query to open it in its own tab, named after it and linked to it. The ta
 
 A query's menu in the sidebar has **Rename…** and **Delete…**. A tab the query was open in keeps its SQL.
 
-Renaming a connection keeps its saved queries with it, and deleting a connection deletes them. AI clients can read the saved queries of the connections turned on for them ([What the AI client can do](/docs/ai-clients#what-the-ai-client-can-do)).
+Renaming a connection keeps its saved queries with it, and deleting a connection deletes them, except those kept as files. AI clients can read the saved queries of the connections turned on for them ([What the AI client can do](/docs/ai-clients#what-the-ai-client-can-do)).
 
 ## Export a result
 

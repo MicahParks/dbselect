@@ -115,10 +115,13 @@ func (b0 ListDashboardsRequest_builder) Build() *ListDashboardsRequest {
 }
 
 type ListDashboardsResponse struct {
-	state                 protoimpl.MessageState `protogen:"opaque.v1"`
-	xxx_hidden_Dashboards *[]*Dashboard          `protobuf:"bytes,1,rep,name=dashboards"`
-	unknownFields         protoimpl.UnknownFields
-	sizeCache             protoimpl.SizeCache
+	state                    protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Dashboards    *[]*Dashboard          `protobuf:"bytes,1,rep,name=dashboards"`
+	xxx_hidden_FolderMissing bool                   `protobuf:"varint,2,opt,name=folder_missing,json=folderMissing"`
+	XXX_raceDetectHookData   protoimpl.RaceDetectHookData
+	XXX_presence             [1]uint32
+	unknownFields            protoimpl.UnknownFields
+	sizeCache                protoimpl.SizeCache
 }
 
 func (x *ListDashboardsResponse) Reset() {
@@ -155,14 +158,40 @@ func (x *ListDashboardsResponse) GetDashboards() []*Dashboard {
 	return nil
 }
 
+func (x *ListDashboardsResponse) GetFolderMissing() bool {
+	if x != nil {
+		return x.xxx_hidden_FolderMissing
+	}
+	return false
+}
+
 func (x *ListDashboardsResponse) SetDashboards(v []*Dashboard) {
 	x.xxx_hidden_Dashboards = &v
+}
+
+func (x *ListDashboardsResponse) SetFolderMissing(v bool) {
+	x.xxx_hidden_FolderMissing = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 2)
+}
+
+func (x *ListDashboardsResponse) HasFolderMissing() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 1)
+}
+
+func (x *ListDashboardsResponse) ClearFolderMissing() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 1)
+	x.xxx_hidden_FolderMissing = false
 }
 
 type ListDashboardsResponse_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
 	Dashboards []*Dashboard
+	// folder_missing reports a folder that could not be read, so what it holds is not in the list, and is not gone.
+	FolderMissing *bool
 }
 
 func (b0 ListDashboardsResponse_builder) Build() *ListDashboardsResponse {
@@ -170,6 +199,10 @@ func (b0 ListDashboardsResponse_builder) Build() *ListDashboardsResponse {
 	b, x := &b0, m0
 	_, _ = b, x
 	x.xxx_hidden_Dashboards = &b.Dashboards
+	if b.FolderMissing != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 2)
+		x.xxx_hidden_FolderMissing = *b.FolderMissing
+	}
 	return m0
 }
 
@@ -322,6 +355,7 @@ func (b0 GetDashboardResponse_builder) Build() *GetDashboardResponse {
 type CreateDashboardRequest struct {
 	state                protoimpl.MessageState `protogen:"opaque.v1"`
 	xxx_hidden_Dashboard *Dashboard             `protobuf:"bytes,1,opt,name=dashboard"`
+	xxx_hidden_Place     *FilePlace             `protobuf:"bytes,2,opt,name=place"`
 	unknownFields        protoimpl.UnknownFields
 	sizeCache            protoimpl.SizeCache
 }
@@ -358,8 +392,19 @@ func (x *CreateDashboardRequest) GetDashboard() *Dashboard {
 	return nil
 }
 
+func (x *CreateDashboardRequest) GetPlace() *FilePlace {
+	if x != nil {
+		return x.xxx_hidden_Place
+	}
+	return nil
+}
+
 func (x *CreateDashboardRequest) SetDashboard(v *Dashboard) {
 	x.xxx_hidden_Dashboard = v
+}
+
+func (x *CreateDashboardRequest) SetPlace(v *FilePlace) {
+	x.xxx_hidden_Place = v
 }
 
 func (x *CreateDashboardRequest) HasDashboard() bool {
@@ -369,14 +414,27 @@ func (x *CreateDashboardRequest) HasDashboard() bool {
 	return x.xxx_hidden_Dashboard != nil
 }
 
+func (x *CreateDashboardRequest) HasPlace() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_Place != nil
+}
+
 func (x *CreateDashboardRequest) ClearDashboard() {
 	x.xxx_hidden_Dashboard = nil
+}
+
+func (x *CreateDashboardRequest) ClearPlace() {
+	x.xxx_hidden_Place = nil
 }
 
 type CreateDashboardRequest_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
 	Dashboard *Dashboard
+	// place keeps a saved dashboard as a file of the folder; unset, in the config file.
+	Place *FilePlace
 }
 
 func (b0 CreateDashboardRequest_builder) Build() *CreateDashboardRequest {
@@ -384,6 +442,7 @@ func (b0 CreateDashboardRequest_builder) Build() *CreateDashboardRequest {
 	b, x := &b0, m0
 	_, _ = b, x
 	x.xxx_hidden_Dashboard = b.Dashboard
+	x.xxx_hidden_Place = b.Place
 	return m0
 }
 
@@ -458,6 +517,7 @@ func (b0 CreateDashboardResponse_builder) Build() *CreateDashboardResponse {
 type UpdateDashboardRequest struct {
 	state                protoimpl.MessageState `protogen:"opaque.v1"`
 	xxx_hidden_Dashboard *Dashboard             `protobuf:"bytes,1,opt,name=dashboard"`
+	xxx_hidden_Place     *FilePlace             `protobuf:"bytes,2,opt,name=place"`
 	unknownFields        protoimpl.UnknownFields
 	sizeCache            protoimpl.SizeCache
 }
@@ -494,8 +554,19 @@ func (x *UpdateDashboardRequest) GetDashboard() *Dashboard {
 	return nil
 }
 
+func (x *UpdateDashboardRequest) GetPlace() *FilePlace {
+	if x != nil {
+		return x.xxx_hidden_Place
+	}
+	return nil
+}
+
 func (x *UpdateDashboardRequest) SetDashboard(v *Dashboard) {
 	x.xxx_hidden_Dashboard = v
+}
+
+func (x *UpdateDashboardRequest) SetPlace(v *FilePlace) {
+	x.xxx_hidden_Place = v
 }
 
 func (x *UpdateDashboardRequest) HasDashboard() bool {
@@ -505,14 +576,27 @@ func (x *UpdateDashboardRequest) HasDashboard() bool {
 	return x.xxx_hidden_Dashboard != nil
 }
 
+func (x *UpdateDashboardRequest) HasPlace() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_Place != nil
+}
+
 func (x *UpdateDashboardRequest) ClearDashboard() {
 	x.xxx_hidden_Dashboard = nil
+}
+
+func (x *UpdateDashboardRequest) ClearPlace() {
+	x.xxx_hidden_Place = nil
 }
 
 type UpdateDashboardRequest_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
 	Dashboard *Dashboard
+	// place keeps an unsaved dashboard that becomes saved as a file of the folder; unset, in the config file.
+	Place *FilePlace
 }
 
 func (b0 UpdateDashboardRequest_builder) Build() *UpdateDashboardRequest {
@@ -520,6 +604,7 @@ func (b0 UpdateDashboardRequest_builder) Build() *UpdateDashboardRequest {
 	b, x := &b0, m0
 	_, _ = b, x
 	x.xxx_hidden_Dashboard = b.Dashboard
+	x.xxx_hidden_Place = b.Place
 	return m0
 }
 
@@ -594,6 +679,7 @@ func (b0 UpdateDashboardResponse_builder) Build() *UpdateDashboardResponse {
 type DeleteDashboardRequest struct {
 	state                  protoimpl.MessageState `protogen:"opaque.v1"`
 	xxx_hidden_Id          *string                `protobuf:"bytes,1,opt,name=id"`
+	xxx_hidden_Revision    *string                `protobuf:"bytes,2,opt,name=revision"`
 	XXX_raceDetectHookData protoimpl.RaceDetectHookData
 	XXX_presence           [1]uint32
 	unknownFields          protoimpl.UnknownFields
@@ -635,9 +721,24 @@ func (x *DeleteDashboardRequest) GetId() string {
 	return ""
 }
 
+func (x *DeleteDashboardRequest) GetRevision() string {
+	if x != nil {
+		if x.xxx_hidden_Revision != nil {
+			return *x.xxx_hidden_Revision
+		}
+		return ""
+	}
+	return ""
+}
+
 func (x *DeleteDashboardRequest) SetId(v string) {
 	x.xxx_hidden_Id = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 1)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 2)
+}
+
+func (x *DeleteDashboardRequest) SetRevision(v string) {
+	x.xxx_hidden_Revision = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 2)
 }
 
 func (x *DeleteDashboardRequest) HasId() bool {
@@ -647,15 +748,29 @@ func (x *DeleteDashboardRequest) HasId() bool {
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 0)
 }
 
+func (x *DeleteDashboardRequest) HasRevision() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 1)
+}
+
 func (x *DeleteDashboardRequest) ClearId() {
 	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
 	x.xxx_hidden_Id = nil
+}
+
+func (x *DeleteDashboardRequest) ClearRevision() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 1)
+	x.xxx_hidden_Revision = nil
 }
 
 type DeleteDashboardRequest_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
 	Id *string
+	// revision is that of the file, for a dashboard of the folder.
+	Revision *string
 }
 
 func (b0 DeleteDashboardRequest_builder) Build() *DeleteDashboardRequest {
@@ -663,8 +778,12 @@ func (b0 DeleteDashboardRequest_builder) Build() *DeleteDashboardRequest {
 	b, x := &b0, m0
 	_, _ = b, x
 	if b.Id != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 1)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 2)
 		x.xxx_hidden_Id = b.Id
+	}
+	if b.Revision != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 2)
+		x.xxx_hidden_Revision = b.Revision
 	}
 	return m0
 }
@@ -1359,26 +1478,30 @@ var File_dbselect_v1_dashboard_service_proto protoreflect.FileDescriptor
 
 const file_dbselect_v1_dashboard_service_proto_rawDesc = "" +
 	"\n" +
-	"#dbselect/v1/dashboard_service.proto\x12\vdbselect.v1\x1a\x1bdbselect/v1/dashboard.proto\x1a\x18dbselect/v1/result.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x17\n" +
-	"\x15ListDashboardsRequest\"P\n" +
+	"#dbselect/v1/dashboard_service.proto\x12\vdbselect.v1\x1a\x1bdbselect/v1/dashboard.proto\x1a\x18dbselect/v1/folder.proto\x1a\x18dbselect/v1/result.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x17\n" +
+	"\x15ListDashboardsRequest\"w\n" +
 	"\x16ListDashboardsResponse\x126\n" +
 	"\n" +
 	"dashboards\x18\x01 \x03(\v2\x16.dbselect.v1.DashboardR\n" +
-	"dashboards\"%\n" +
+	"dashboards\x12%\n" +
+	"\x0efolder_missing\x18\x02 \x01(\bR\rfolderMissing\"%\n" +
 	"\x13GetDashboardRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"L\n" +
 	"\x14GetDashboardResponse\x124\n" +
-	"\tdashboard\x18\x01 \x01(\v2\x16.dbselect.v1.DashboardR\tdashboard\"N\n" +
+	"\tdashboard\x18\x01 \x01(\v2\x16.dbselect.v1.DashboardR\tdashboard\"|\n" +
 	"\x16CreateDashboardRequest\x124\n" +
-	"\tdashboard\x18\x01 \x01(\v2\x16.dbselect.v1.DashboardR\tdashboard\"O\n" +
+	"\tdashboard\x18\x01 \x01(\v2\x16.dbselect.v1.DashboardR\tdashboard\x12,\n" +
+	"\x05place\x18\x02 \x01(\v2\x16.dbselect.v1.FilePlaceR\x05place\"O\n" +
 	"\x17CreateDashboardResponse\x124\n" +
-	"\tdashboard\x18\x01 \x01(\v2\x16.dbselect.v1.DashboardR\tdashboard\"N\n" +
+	"\tdashboard\x18\x01 \x01(\v2\x16.dbselect.v1.DashboardR\tdashboard\"|\n" +
 	"\x16UpdateDashboardRequest\x124\n" +
-	"\tdashboard\x18\x01 \x01(\v2\x16.dbselect.v1.DashboardR\tdashboard\"O\n" +
+	"\tdashboard\x18\x01 \x01(\v2\x16.dbselect.v1.DashboardR\tdashboard\x12,\n" +
+	"\x05place\x18\x02 \x01(\v2\x16.dbselect.v1.FilePlaceR\x05place\"O\n" +
 	"\x17UpdateDashboardResponse\x124\n" +
-	"\tdashboard\x18\x01 \x01(\v2\x16.dbselect.v1.DashboardR\tdashboard\"(\n" +
+	"\tdashboard\x18\x01 \x01(\v2\x16.dbselect.v1.DashboardR\tdashboard\"D\n" +
 	"\x16DeleteDashboardRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\"\x19\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1a\n" +
+	"\brevision\x18\x02 \x01(\tR\brevision\"\x19\n" +
 	"\x17DeleteDashboardResponse\"\xcd\x01\n" +
 	"\x16ExportDashboardRequest\x12\x14\n" +
 	"\x05title\x18\x01 \x01(\tR\x05title\x12\x1e\n" +
@@ -1437,39 +1560,42 @@ var file_dbselect_v1_dashboard_service_proto_goTypes = []any{
 	(*ExportTile)(nil),              // 12: dbselect.v1.ExportTile
 	(*ExportDashboardResponse)(nil), // 13: dbselect.v1.ExportDashboardResponse
 	(*Dashboard)(nil),               // 14: dbselect.v1.Dashboard
-	(TileSize)(0),                   // 15: dbselect.v1.TileSize
-	(*timestamppb.Timestamp)(nil),   // 16: google.protobuf.Timestamp
-	(*ResultSet)(nil),               // 17: dbselect.v1.ResultSet
+	(*FilePlace)(nil),               // 15: dbselect.v1.FilePlace
+	(TileSize)(0),                   // 16: dbselect.v1.TileSize
+	(*timestamppb.Timestamp)(nil),   // 17: google.protobuf.Timestamp
+	(*ResultSet)(nil),               // 18: dbselect.v1.ResultSet
 }
 var file_dbselect_v1_dashboard_service_proto_depIdxs = []int32{
 	14, // 0: dbselect.v1.ListDashboardsResponse.dashboards:type_name -> dbselect.v1.Dashboard
 	14, // 1: dbselect.v1.GetDashboardResponse.dashboard:type_name -> dbselect.v1.Dashboard
 	14, // 2: dbselect.v1.CreateDashboardRequest.dashboard:type_name -> dbselect.v1.Dashboard
-	14, // 3: dbselect.v1.CreateDashboardResponse.dashboard:type_name -> dbselect.v1.Dashboard
-	14, // 4: dbselect.v1.UpdateDashboardRequest.dashboard:type_name -> dbselect.v1.Dashboard
-	14, // 5: dbselect.v1.UpdateDashboardResponse.dashboard:type_name -> dbselect.v1.Dashboard
-	12, // 6: dbselect.v1.ExportDashboardRequest.tiles:type_name -> dbselect.v1.ExportTile
-	15, // 7: dbselect.v1.ExportTile.size:type_name -> dbselect.v1.TileSize
-	0,  // 8: dbselect.v1.ExportTile.state:type_name -> dbselect.v1.TileState
-	16, // 9: dbselect.v1.ExportTile.time:type_name -> google.protobuf.Timestamp
-	17, // 10: dbselect.v1.ExportTile.result:type_name -> dbselect.v1.ResultSet
-	1,  // 11: dbselect.v1.DashboardService.ListDashboards:input_type -> dbselect.v1.ListDashboardsRequest
-	3,  // 12: dbselect.v1.DashboardService.GetDashboard:input_type -> dbselect.v1.GetDashboardRequest
-	5,  // 13: dbselect.v1.DashboardService.CreateDashboard:input_type -> dbselect.v1.CreateDashboardRequest
-	7,  // 14: dbselect.v1.DashboardService.UpdateDashboard:input_type -> dbselect.v1.UpdateDashboardRequest
-	9,  // 15: dbselect.v1.DashboardService.DeleteDashboard:input_type -> dbselect.v1.DeleteDashboardRequest
-	11, // 16: dbselect.v1.DashboardService.ExportDashboard:input_type -> dbselect.v1.ExportDashboardRequest
-	2,  // 17: dbselect.v1.DashboardService.ListDashboards:output_type -> dbselect.v1.ListDashboardsResponse
-	4,  // 18: dbselect.v1.DashboardService.GetDashboard:output_type -> dbselect.v1.GetDashboardResponse
-	6,  // 19: dbselect.v1.DashboardService.CreateDashboard:output_type -> dbselect.v1.CreateDashboardResponse
-	8,  // 20: dbselect.v1.DashboardService.UpdateDashboard:output_type -> dbselect.v1.UpdateDashboardResponse
-	10, // 21: dbselect.v1.DashboardService.DeleteDashboard:output_type -> dbselect.v1.DeleteDashboardResponse
-	13, // 22: dbselect.v1.DashboardService.ExportDashboard:output_type -> dbselect.v1.ExportDashboardResponse
-	17, // [17:23] is the sub-list for method output_type
-	11, // [11:17] is the sub-list for method input_type
-	11, // [11:11] is the sub-list for extension type_name
-	11, // [11:11] is the sub-list for extension extendee
-	0,  // [0:11] is the sub-list for field type_name
+	15, // 3: dbselect.v1.CreateDashboardRequest.place:type_name -> dbselect.v1.FilePlace
+	14, // 4: dbselect.v1.CreateDashboardResponse.dashboard:type_name -> dbselect.v1.Dashboard
+	14, // 5: dbselect.v1.UpdateDashboardRequest.dashboard:type_name -> dbselect.v1.Dashboard
+	15, // 6: dbselect.v1.UpdateDashboardRequest.place:type_name -> dbselect.v1.FilePlace
+	14, // 7: dbselect.v1.UpdateDashboardResponse.dashboard:type_name -> dbselect.v1.Dashboard
+	12, // 8: dbselect.v1.ExportDashboardRequest.tiles:type_name -> dbselect.v1.ExportTile
+	16, // 9: dbselect.v1.ExportTile.size:type_name -> dbselect.v1.TileSize
+	0,  // 10: dbselect.v1.ExportTile.state:type_name -> dbselect.v1.TileState
+	17, // 11: dbselect.v1.ExportTile.time:type_name -> google.protobuf.Timestamp
+	18, // 12: dbselect.v1.ExportTile.result:type_name -> dbselect.v1.ResultSet
+	1,  // 13: dbselect.v1.DashboardService.ListDashboards:input_type -> dbselect.v1.ListDashboardsRequest
+	3,  // 14: dbselect.v1.DashboardService.GetDashboard:input_type -> dbselect.v1.GetDashboardRequest
+	5,  // 15: dbselect.v1.DashboardService.CreateDashboard:input_type -> dbselect.v1.CreateDashboardRequest
+	7,  // 16: dbselect.v1.DashboardService.UpdateDashboard:input_type -> dbselect.v1.UpdateDashboardRequest
+	9,  // 17: dbselect.v1.DashboardService.DeleteDashboard:input_type -> dbselect.v1.DeleteDashboardRequest
+	11, // 18: dbselect.v1.DashboardService.ExportDashboard:input_type -> dbselect.v1.ExportDashboardRequest
+	2,  // 19: dbselect.v1.DashboardService.ListDashboards:output_type -> dbselect.v1.ListDashboardsResponse
+	4,  // 20: dbselect.v1.DashboardService.GetDashboard:output_type -> dbselect.v1.GetDashboardResponse
+	6,  // 21: dbselect.v1.DashboardService.CreateDashboard:output_type -> dbselect.v1.CreateDashboardResponse
+	8,  // 22: dbselect.v1.DashboardService.UpdateDashboard:output_type -> dbselect.v1.UpdateDashboardResponse
+	10, // 23: dbselect.v1.DashboardService.DeleteDashboard:output_type -> dbselect.v1.DeleteDashboardResponse
+	13, // 24: dbselect.v1.DashboardService.ExportDashboard:output_type -> dbselect.v1.ExportDashboardResponse
+	19, // [19:25] is the sub-list for method output_type
+	13, // [13:19] is the sub-list for method input_type
+	13, // [13:13] is the sub-list for extension type_name
+	13, // [13:13] is the sub-list for extension extendee
+	0,  // [0:13] is the sub-list for field type_name
 }
 
 func init() { file_dbselect_v1_dashboard_service_proto_init() }
@@ -1478,6 +1604,7 @@ func file_dbselect_v1_dashboard_service_proto_init() {
 		return
 	}
 	file_dbselect_v1_dashboard_proto_init()
+	file_dbselect_v1_folder_proto_init()
 	file_dbselect_v1_result_proto_init()
 	type x struct{}
 	out := protoimpl.TypeBuilder{
