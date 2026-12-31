@@ -133,6 +133,10 @@ message RelationDetails {
   uint64 size_bytes = 23;
   uint64 total_size_bytes = 24;
   double estimated_rows = 25;
+  // options are a PostgreSQL relation's storage parameters, as its WITH writes them, and access_method its table
+  // access method where that is not heap.
+  string options = 26;
+  string access_method = 27;
 }
 
 // SequenceDetails is a sequence's settings. Numbers are decimal text: Oracle's reach 28 digits, SQL Server's 38.
@@ -182,6 +186,8 @@ message ColumnDetails {
   string identity = 9;
   string generated = 10;
   repeated string enum_labels = 11;
+  // default_name is the constraint that is the default, where the engine keeps it as one: SQL Server's.
+  string default_name = 12;
 }
 
 message Constraint {

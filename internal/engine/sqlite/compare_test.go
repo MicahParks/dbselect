@@ -60,4 +60,5 @@ func TestCompare(t *testing.T) {
 			"CREATE VIEW cmp_old_v AS SELECT id FROM cmp_old",
 		},
 	})
+	t.Run("kept snapshot", func(t *testing.T) { enginetest.KeptSnapshot(t, file("kept.db"), Schema, nil) })
 }

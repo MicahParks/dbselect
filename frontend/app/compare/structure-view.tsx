@@ -18,7 +18,15 @@ import { label } from "~/lib/session";
 import { countOf } from "~/lib/text";
 import { useWorkspace } from "~/workspace/context";
 import { Differences } from "./differences";
-import { FileNotes, FileProblem, leavesOut, NotInFile } from "./file-notes";
+import {
+  FileNotes,
+  FileProblem,
+  leavesOut,
+  NotInFile,
+  SnapshotFacts,
+  SnapshotNotes,
+  snapshotSays,
+} from "./file-notes";
 import { CompareFrame, type Frame, Unpicked } from "./frame";
 import { byHand } from "./model";
 
@@ -43,9 +51,11 @@ export function StructureView({ frame }: { frame: Frame }) {
     queryFn: ({ signal }) =>
       client.compareSchemas(
         {
-          source: file
-            ? { case: file.kind.format, value: { path: file.path, schema: file.schema } }
-            : { case: "live", value: { connectionId: source?.id, schema: sourceSchema } },
+          source: !file
+            ? { case: "live", value: { connectionId: source?.id, schema: sourceSchema } }
+            : file.kind.format === "snapshot"
+              ? { case: "snapshot", value: { path: file.path } }
+              : { case: "dbml", value: { path: file.path, schema: file.schema } },
           target: { connectionId: connection.id, schema: targetSchema },
         },
         { signal },
@@ -61,6 +71,16 @@ export function StructureView({ frame }: { frame: Frame }) {
   const differences = problem ? undefined : compare.data?.differences;
   const engine = engineName(connection.engine);
   const again = () => void compare.refetch();
+  const notes = report?.snapshot ? (
+    <SnapshotNotes
+      report={report}
+      targetName={targetName}
+      targetVersion={connection.serverVersion}
+    />
+  ) : (
+    file &&
+    report && <FileNotes file={file} report={report} targetName={targetName} engine={engine} />
+  );
 
   useCommands((): Command[] => [
     ...(compare.isEnabled
@@ -84,7 +104,9 @@ export function StructureView({ frame }: { frame: Frame }) {
       frame={frame}
       busy={compare.isFetching}
       fileSchemas={
-        report && !problem ? { schemas: report.schemas, schema: report.schema } : undefined
+        report && !problem && !report.snapshot
+          ? { schemas: report.schemas, schema: report.schema }
+          : undefined
       }
       facts={
         <>
@@ -92,6 +114,7 @@ export function StructureView({ frame }: { frame: Frame }) {
             <span>{countOf(differences.length, "difference")}</span>
           )}
           {made > 0 && <span>{made} made by hand</span>}
+          {report?.snapshot && <SnapshotFacts head={report.snapshot} />}
           {differences && (
             <span>
               {file ? "file read" : "read at"}{" "}
@@ -129,7 +152,7 @@ export function StructureView({ frame }: { frame: Frame }) {
             dbSelect lists what {targetSchema === "" ? "the target" : <b>{targetSchema}</b>} lacks
             or has otherwise than the source, and writes the statements that bring it to the source:
             nothing runs until you say so. The source is a schema of this connection or of any other
-            open {engineName(connection.engine)} connection, or a DBML file.
+            open {engineName(connection.engine)} connection, or a file: a schema snapshot, or DBML.
           </Unpicked>
         ) : same ? (
           <div className="pane-state">
@@ -170,12 +193,14 @@ export function StructureView({ frame }: { frame: Frame }) {
           </div>
         ) : file && report && differences?.length === 0 ? (
           <div className="pane-scroll compare-scroll">
-            {report.leftOut.length + report.notes.length > 0 && (
-              <FileNotes file={file} report={report} targetName={targetName} engine={engine} />
-            )}
+            {(snapshotSays(report) || report.leftOut.length + report.notes.length > 0) && notes}
             <EmptyState
-              icon={faEquals}
-              title={`${targetName} has everything the file says`}
+              icon={file.kind.whole ? faCircleCheck : faEquals}
+              title={
+                file.kind.whole
+                  ? `${targetName} matches the snapshot`
+                  : `${targetName} has everything the file says`
+              }
               actions={
                 <wa-button appearance="outlined" loading={compare.isFetching} onClick={again}>
                   <span slot="start">
@@ -185,9 +210,11 @@ export function StructureView({ frame }: { frame: Frame }) {
                 </wa-button>
               }
             >
-              {report.leftOut.length + report.notes.length === 0 && (
-                <NotInFile report={report} targetName={targetName} />
-              )}
+              {file.kind.whole
+                ? "Every table, view, and sequence is as the file holds it: the columns, keys, checks, indexes, triggers, and comments are the same. Routines and enum types are not compared."
+                : report.leftOut.length + report.notes.length === 0 && (
+                    <NotInFile report={report} targetName={targetName} />
+                  )}
             </EmptyState>
           </div>
         ) : differences === undefined || differences.length === 0 ? (
@@ -215,19 +242,14 @@ export function StructureView({ frame }: { frame: Frame }) {
             targetSchema={targetSchema}
             comparing={compare.isFetching}
             onCompare={() => compare.refetch()}
+            source={source && { connectionId: source.id, schema: sourceSchema }}
             fromFile={
               file && report
                 ? {
                     name: file.name,
-                    lead: (
-                      <FileNotes
-                        file={file}
-                        report={report}
-                        targetName={targetName}
-                        engine={engine}
-                      />
-                    ),
+                    lead: notes,
                     leaves: leavesOut(report, engine),
+                    whole: file.kind.whole,
                   }
                 : undefined
             }

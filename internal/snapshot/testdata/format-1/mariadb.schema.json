@@ -1,0 +1,508 @@
+{
+  "dbselect_schema_snapshot": 1,
+  "engine": "mariadb",
+  "server_version": "11.8.9",
+  "schema": "dbselect_kept",
+  "taken": "2026-12-31T12:00:00Z",
+  "saved_by": "test",
+  "leaves_out": [
+    "rows",
+    "grants and definers",
+    "scheduled events",
+    "the order of a table's triggers"
+  ],
+  "tables": [
+    {
+      "name": "everything",
+      "kind": "table",
+      "comment": [
+        "one line",
+        "and another\r",
+        "\twith a tab, \"quotes\", a \\ and é ✓"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint(20) unsigned",
+          "identity": "auto_increment"
+        },
+        {
+          "name": "part",
+          "type": "tinyint(4)"
+        },
+        {
+          "name": "Unit Price",
+          "type": "decimal(10,2)",
+          "nullable": true,
+          "default": "-1.50",
+          "comment": "in <euros> & cents"
+        },
+        {
+          "name": "note",
+          "type": "varchar(40)",
+          "nullable": true,
+          "default": "'it''s \\\\ \"one\"'"
+        },
+        {
+          "name": "body",
+          "type": "text",
+          "nullable": true,
+          "default": "'text'"
+        },
+        {
+          "name": "state",
+          "type": "enum('new','it''s \"done\"','1')",
+          "default": "'new'",
+          "enum_labels": [
+            "new",
+            "it's \"done\"",
+            "1"
+          ]
+        },
+        {
+          "name": "tags",
+          "type": "set('a','b')",
+          "nullable": true,
+          "default": "NULL",
+          "enum_labels": [
+            "a",
+            "b"
+          ]
+        },
+        {
+          "name": "data",
+          "type": "longtext",
+          "nullable": true,
+          "default": "NULL"
+        },
+        {
+          "name": "made",
+          "type": "timestamp",
+          "nullable": true,
+          "default": "current_timestamp()"
+        },
+        {
+          "name": "fixed",
+          "type": "char(3)",
+          "nullable": true,
+          "default": "NULL"
+        },
+        {
+          "name": "day",
+          "type": "date",
+          "nullable": true,
+          "default": "'2026-01-31'"
+        },
+        {
+          "name": "parent_id",
+          "type": "int(11)",
+          "nullable": true,
+          "default": "NULL"
+        },
+        {
+          "name": "key_id",
+          "type": "char(36)",
+          "nullable": true,
+          "default": "uuid()"
+        },
+        {
+          "name": "amount",
+          "type": "int(11)",
+          "nullable": true,
+          "default": "(1 + 2)"
+        },
+        {
+          "name": "total",
+          "type": "int(11)",
+          "nullable": true,
+          "generated": "`part` * 2"
+        },
+        {
+          "name": "hidden",
+          "type": "int(11)",
+          "nullable": true,
+          "default": "NULL"
+        }
+      ],
+      "primary_key": [
+        "id",
+        "part"
+      ],
+      "constraints": [
+        {
+          "name": "PRIMARY",
+          "kind": "primary_key",
+          "columns": [
+            "id",
+            "part"
+          ],
+          "definition": "PRIMARY KEY (`id`, `part`)"
+        },
+        {
+          "name": "everything_day",
+          "kind": "unique",
+          "columns": [
+            "day"
+          ],
+          "definition": "UNIQUE (`day`)"
+        },
+        {
+          "name": "everything_pair",
+          "kind": "unique",
+          "columns": [
+            "part",
+            "fixed"
+          ],
+          "definition": "UNIQUE (`part`, `fixed`)"
+        },
+        {
+          "name": "everything_parent_fk",
+          "kind": "foreign_key",
+          "columns": [
+            "parent_id"
+          ],
+          "references": {
+            "schema": "dbselect_kept",
+            "table": "parent",
+            "columns": [
+              "id"
+            ]
+          },
+          "on_delete": "SET NULL",
+          "on_update": "CASCADE",
+          "definition": "FOREIGN KEY (`parent_id`) REFERENCES `dbselect_kept`.`parent` (`id`) ON DELETE SET NULL ON UPDATE CASCADE"
+        },
+        {
+          "name": "data",
+          "kind": "check",
+          "columns": [
+            "data"
+          ],
+          "check": "json_valid(`data`)",
+          "definition": "CHECK (json_valid(`data`))"
+        },
+        {
+          "name": "everything_kind",
+          "kind": "check",
+          "columns": [
+            "fixed",
+            "part",
+            "day"
+          ],
+          "check": "`fixed` in ('a','b') or `part` > 0 and `day` is not null",
+          "definition": "CHECK (`fixed` in ('a','b') or `part` > 0 and `day` is not null)"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "PRIMARY",
+          "columns": [
+            "id",
+            "part"
+          ],
+          "unique": true,
+          "primary": true,
+          "method": "btree",
+          "definition": "PRIMARY KEY (`id`, `part`) USING BTREE"
+        },
+        {
+          "name": "everything_body",
+          "columns": [
+            "body"
+          ],
+          "method": "btree",
+          "definition": "KEY `everything_body` (`body`) USING BTREE"
+        },
+        {
+          "name": "everything_day",
+          "columns": [
+            "day"
+          ],
+          "unique": true,
+          "method": "btree",
+          "definition": "UNIQUE KEY `everything_day` (`day`) USING BTREE"
+        },
+        {
+          "name": "everything_pair",
+          "columns": [
+            "part",
+            "fixed"
+          ],
+          "unique": true,
+          "method": "btree",
+          "definition": "UNIQUE KEY `everything_pair` (`part`, `fixed`) USING BTREE"
+        },
+        {
+          "name": "everything_parent_fk",
+          "columns": [
+            "parent_id"
+          ],
+          "method": "btree",
+          "definition": "KEY `everything_parent_fk` (`parent_id`) USING BTREE"
+        },
+        {
+          "name": "everything_words",
+          "columns": [
+            "note"
+          ],
+          "method": "fulltext",
+          "definition": "KEY `everything_words` (`note`) USING FULLTEXT"
+        }
+      ],
+      "triggers": [
+        {
+          "name": "everything_touch",
+          "definition": [
+            "CREATE TRIGGER `dbselect_kept`.`everything_touch` BEFORE INSERT ON `dbselect_kept`.`everything` FOR EACH ROW BEGIN",
+            "  SET NEW.note = COALESCE(NEW.note, ''); -- a semicolon; and a quote '",
+            "END"
+          ]
+        }
+      ],
+      "definition": [
+        "CREATE TABLE `everything` (",
+        "  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,",
+        "  `part` tinyint(4) NOT NULL,",
+        "  `Unit Price` decimal(10,2) DEFAULT -1.50 COMMENT 'in <euros> & cents',",
+        "  `note` varchar(40) DEFAULT 'it''s \\\\ \"one\"',",
+        "  `body` text DEFAULT 'text',",
+        "  `state` enum('new','it''s \"done\"','1') NOT NULL DEFAULT 'new',",
+        "  `tags` set('a','b') DEFAULT NULL,",
+        "  `data` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_bin DEFAULT NULL CHECK (json_valid(`data`)),",
+        "  `made` timestamp NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),",
+        "  `fixed` char(3) DEFAULT NULL,",
+        "  `day` date DEFAULT '2026-01-31',",
+        "  `parent_id` int(11) DEFAULT NULL,",
+        "  `key_id` char(36) DEFAULT uuid(),",
+        "  `amount` int(11) DEFAULT (1 + 2),",
+        "  `total` int(11) GENERATED ALWAYS AS (`part` * 2) STORED,",
+        "  `hidden` int(11) DEFAULT NULL INVISIBLE,",
+        "  PRIMARY KEY (`id`,`part`),",
+        "  UNIQUE KEY `everything_pair` (`part`,`fixed`),",
+        "  UNIQUE KEY `everything_day` (`day`),",
+        "  KEY `everything_body` (`body`(20)),",
+        "  KEY `everything_parent_fk` (`parent_id`),",
+        "  FULLTEXT KEY `everything_words` (`note`),",
+        "  CONSTRAINT `everything_parent_fk` FOREIGN KEY (`parent_id`) REFERENCES `parent` (`id`) ON DELETE SET NULL ON UPDATE CASCADE,",
+        "  CONSTRAINT `everything_kind` CHECK (`fixed` in ('a','b') or `part` > 0 and `day` is not null)",
+        ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='one line\\nand another\\r\\n\twith a tab, \"quotes\", a \\\\ and é ✓';"
+      ]
+    },
+    {
+      "name": "odd ` name.é",
+      "kind": "table",
+      "columns": [
+        {
+          "name": "a b",
+          "type": "int(11)",
+          "nullable": true,
+          "default": "NULL"
+        },
+        {
+          "name": "SELECT",
+          "type": "text",
+          "nullable": true,
+          "default": "NULL"
+        }
+      ],
+      "definition": [
+        "CREATE TABLE `odd `` name.é` (",
+        "  `a b` int(11) DEFAULT NULL,",
+        "  `SELECT` text DEFAULT NULL",
+        ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;"
+      ]
+    },
+    {
+      "name": "parent",
+      "kind": "table",
+      "columns": [
+        {
+          "name": "id",
+          "type": "int(11)",
+          "identity": "auto_increment"
+        },
+        {
+          "name": "code",
+          "type": "varchar(20)"
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "constraints": [
+        {
+          "name": "PRIMARY",
+          "kind": "primary_key",
+          "columns": [
+            "id"
+          ],
+          "definition": "PRIMARY KEY (`id`)"
+        },
+        {
+          "name": "code",
+          "kind": "unique",
+          "columns": [
+            "code"
+          ],
+          "definition": "UNIQUE (`code`)"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "PRIMARY",
+          "columns": [
+            "id"
+          ],
+          "unique": true,
+          "primary": true,
+          "method": "btree",
+          "definition": "PRIMARY KEY (`id`) USING BTREE"
+        },
+        {
+          "name": "code",
+          "columns": [
+            "code"
+          ],
+          "unique": true,
+          "method": "btree",
+          "definition": "UNIQUE KEY `code` (`code`) USING BTREE"
+        }
+      ],
+      "definition": [
+        "CREATE TABLE `parent` (",
+        "  `id` int(11) NOT NULL AUTO_INCREMENT,",
+        "  `code` varchar(20) NOT NULL,",
+        "  PRIMARY KEY (`id`),",
+        "  UNIQUE KEY `code` (`code`)",
+        ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;"
+      ]
+    },
+    {
+      "name": "versioned",
+      "kind": "table",
+      "columns": [
+        {
+          "name": "id",
+          "type": "int(11)"
+        },
+        {
+          "name": "note",
+          "type": "text",
+          "nullable": true,
+          "default": "NULL"
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "constraints": [
+        {
+          "name": "PRIMARY",
+          "kind": "primary_key",
+          "columns": [
+            "id",
+            "row_end"
+          ],
+          "definition": "PRIMARY KEY (`id`, `row_end`)"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "PRIMARY",
+          "columns": [
+            "id"
+          ],
+          "unique": true,
+          "primary": true,
+          "method": "btree",
+          "definition": "PRIMARY KEY (`id`) USING BTREE"
+        }
+      ],
+      "definition": [
+        "CREATE TABLE `versioned` (",
+        "  `id` int(11) NOT NULL,",
+        "  `note` text DEFAULT NULL,",
+        "  PRIMARY KEY (`id`)",
+        ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci WITH SYSTEM VERSIONING;"
+      ]
+    }
+  ],
+  "views": [
+    {
+      "name": "noted",
+      "kind": "view",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint(20) unsigned",
+          "default": "0"
+        },
+        {
+          "name": "note",
+          "type": "varchar(40)",
+          "nullable": true,
+          "default": "'it''s \\\\ \"one\"'"
+        }
+      ],
+      "query": "select `dbselect_kept`.`everything`.`id` AS `id`,`dbselect_kept`.`everything`.`note` AS `note` from `dbselect_kept`.`everything` where `dbselect_kept`.`everything`.`note` is not null",
+      "definition": "CREATE ALGORITHM=UNDEFINED SQL SECURITY INVOKER VIEW `dbselect_kept`.`noted` AS select `dbselect_kept`.`everything`.`id` AS `id`,`dbselect_kept`.`everything`.`note` AS `note` from `dbselect_kept`.`everything` where `dbselect_kept`.`everything`.`note` is not null WITH CASCADED CHECK OPTION;"
+    }
+  ],
+  "sequences": [
+    {
+      "name": "tickets",
+      "type": "bigint",
+      "start": "20",
+      "increment": "5",
+      "min": "10",
+      "max": "9000",
+      "cache": "1000",
+      "cycle": true
+    }
+  ],
+  "routines": [
+    {
+      "id": "FUNCTION add_two",
+      "name": "add_two",
+      "kind": "function",
+      "arguments": [
+        {
+          "name": "a",
+          "type": "int(11)"
+        },
+        {
+          "name": "b",
+          "type": "int(11)"
+        }
+      ],
+      "returns": "int(11)",
+      "language": "SQL",
+      "source": [
+        "CREATE FUNCTION `add_two`(`a` int(11), `b` int(11)) RETURNS int(11)",
+        "    DETERMINISTIC",
+        "RETURN a + b"
+      ]
+    },
+    {
+      "id": "PROCEDURE nothing",
+      "name": "nothing",
+      "kind": "procedure",
+      "arguments": [
+        {
+          "name": "a",
+          "type": "int(11)"
+        },
+        {
+          "name": "b",
+          "mode": "out",
+          "type": "int(11)"
+        }
+      ],
+      "language": "SQL",
+      "source": [
+        "CREATE PROCEDURE `nothing`(IN `a` int(11), OUT `b` int(11))",
+        "SET b = a"
+      ]
+    }
+  ]
+}

@@ -1,11 +1,14 @@
 /**
  * FileKind is what a file picked is for, which names the OS file dialog and the files it shows first: a database
- * that is a file, a client certificate and its key, a dump to restore, a database's own tool, a schema as DBML.
+ * that is a file, a client certificate and its key, a dump to restore, a database's own tool, a schema as DBML, a schema's snapshot.
  */
-export type FileKind = "database" | "certificate" | "key" | "dump" | "tool" | "dbml";
+export type FileKind = "database" | "certificate" | "key" | "dump" | "tool" | "dbml" | "snapshot";
 
-/** SaveKind is what a file saved is, which titles the OS save dialog: a dump, or a statement's rows exported. */
-type SaveKind = "dump" | "export";
+/**
+ * SaveKind is what a file saved is, which titles the OS save dialog: a dump, a statement's rows exported, or a
+ * schema's snapshot.
+ */
+export type SaveKind = "dump" | "export" | "snapshot";
 
 /** DesktopBridge is what the desktop shell's preload script adds to the page. A browser has none of it. */
 interface DesktopBridge {

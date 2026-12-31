@@ -5,6 +5,7 @@ import "@awesome.me/webawesome-pro/dist/components/dropdown/dropdown.js";
 import "@awesome.me/webawesome-pro/dist/components/tooltip/tooltip.js";
 import { faArrowRightArrowLeft } from "@fortawesome/sharp-solid-svg-icons/faArrowRightArrowLeft";
 import { faArrowsRotate } from "@fortawesome/sharp-solid-svg-icons/faArrowsRotate";
+import { faCameraRetro } from "@fortawesome/sharp-solid-svg-icons/faCameraRetro";
 import { faCalendarClock } from "@fortawesome/sharp-solid-svg-icons/faCalendarClock";
 import { faCodeCompare } from "@fortawesome/sharp-solid-svg-icons/faCodeCompare";
 import { faDiagramProject } from "@fortawesome/sharp-solid-svg-icons/faDiagramProject";
@@ -68,13 +69,21 @@ import { DocumentDialog } from "~/tools/document-dialog";
 import { DumpDialog } from "~/tools/dump-dialog";
 import { ExportDialog } from "~/tools/export-dialog";
 import type { Table } from "~/tools/model";
-import { openDbml, openDocument, openDump, openRestore, useToolDialog } from "~/tools/open";
+import {
+  openDbml,
+  openDocument,
+  openDump,
+  openRestore,
+  openSnapshot,
+  useToolDialog,
+} from "~/tools/open";
+import { SnapshotDialog } from "~/tools/snapshot-dialog";
 import { RestoreDialog } from "~/tools/restore-dialog";
 import { AILoginDialog } from "./ai-login-dialog";
 import { openCount, useTransactions } from "./consoles";
 import { useChangedTableCount, useWorkspace } from "./context";
 import { useOpenCommands } from "./open-commands";
-import { compareHref, convertHref, tabHref, type CompareView } from "./store";
+import { compareHref, convertHref, tabHref, type CompareView, type SourceFormat } from "./store";
 
 const NO_TABLES: Table[] = [];
 
@@ -183,10 +192,10 @@ export function TopBar({
       }),
     );
   // The compare's pane asks for the file, so its answer opens in the tab it is for.
-  const compareFile = () =>
+  const compareFile = (format: SourceFormat) =>
     void navigate(
       compareHref(connection.id, { source: "", sourceSchema: "", targetSchema: diagramSchema }),
-      { state: { file: "dbml" } },
+      { state: { file: format } },
     );
   const compareWhy = lacks(connection, Capability.SCHEMA_COMPARE);
   const dataWhy = lacks(connection, Capability.DATA_COMPARE);
@@ -199,6 +208,7 @@ export function TopBar({
     lacks(connection, Capability.CONVERT) ||
     (connection.readOnly ? "This session is read-only, so nothing is converted into it." : "");
   const documents = can(connection, Capability.SCHEMA_DOCUMENT);
+  const saveSnapshot = () => openSnapshot({ schema: diagramSchema, choice: true });
   const documentSchema = () => openDocument({ schema: diagramSchema });
   // A database's own tool is given a saved connection's settings, which Connect once keeps none of.
   const toolsWhy = lacks(connection, Capability.DUMP_RESTORE);
@@ -309,7 +319,24 @@ export function TopBar({
             detail: diagramSchema,
             icon: faFileCode,
             keywords: "dbdiagram import read create tables from file",
-            run: compareFile,
+            run: () => compareFile("dbml"),
+          },
+          {
+            id: "ws:compare-snapshot",
+            group: "This connection",
+            label: "Compare with a schema snapshot…",
+            detail: diagramSchema,
+            icon: faFileCode,
+            keywords: "diff file saved structure json git",
+            run: () => compareFile("snapshot"),
+          },
+          {
+            id: "ws:snapshot",
+            group: "This connection",
+            label: `Save snapshot of ${diagramSchema}…`,
+            icon: faCameraRetro,
+            keywords: "schema structure file json git compare export",
+            run: saveSnapshot,
           },
           {
             id: "ws:compare",
@@ -465,6 +492,8 @@ export function TopBar({
             documentSchema();
           } else if (value === "dbml") {
             openDbml(diagramSchema);
+          } else if (value === "snapshot") {
+            saveSnapshot();
           } else if (value === "compare") {
             openCompare();
           } else if (value === "compare-data") {
@@ -603,6 +632,12 @@ export function TopBar({
           <FontAwesomeIcon slot="icon" icon={faTableRows} fixedWidth />
           <Reasoned why={dataWhy}>Compare data…</Reasoned>
         </wa-dropdown-item>
+        {compareWhy === "" && (
+          <wa-dropdown-item value="snapshot" disabled={diagramSchema === ""}>
+            <FontAwesomeIcon slot="icon" icon={faCameraRetro} fixedWidth />
+            Save schema snapshot…
+          </wa-dropdown-item>
+        )}
         <wa-dropdown-item value="convert" disabled={convertWhy !== ""}>
           <FontAwesomeIcon slot="icon" icon={faRightLongToLine} fixedWidth />
           <Reasoned why={convertWhy}>Convert a database…</Reasoned>
@@ -706,6 +741,11 @@ export function TopBar({
         open={tool.asked?.kind === "dbml"}
         round={tool.round}
         schema={tool.asked?.kind === "dbml" ? tool.asked.schema : undefined}
+      />
+      <SnapshotDialog
+        open={tool.asked?.kind === "snapshot"}
+        round={tool.round}
+        snapped={tool.asked?.kind === "snapshot" ? tool.asked.snapped : undefined}
       />
       <ExportDialog
         open={tool.asked?.kind === "export"}

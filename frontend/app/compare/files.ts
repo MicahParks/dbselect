@@ -137,6 +137,8 @@ export interface SourceKind {
   pick: FileKind;
   /** target is a kind Apply could write to; the others are only ever the source. */
   target: boolean;
+  /** whole is a kind that holds all of a schema, so what it lacks is a drop. */
+  whole: boolean;
 }
 
 /** sourceKinds are the files a compare reads. */
@@ -149,6 +151,17 @@ export const sourceKinds: SourceKind[] = [
     extensions: [".dbml"],
     pick: "dbml",
     target: false,
+    whole: false,
+  },
+  {
+    format: "snapshot",
+    label: "a schema snapshot",
+    noun: "schema snapshot",
+    item: "A schema snapshot…",
+    extensions: [".schema.json"],
+    pick: "snapshot",
+    target: false,
+    whole: true,
   },
 ];
 

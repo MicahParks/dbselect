@@ -1,5 +1,7 @@
 import "@awesome.me/webawesome-pro/dist/components/button/button.js";
 import "@awesome.me/webawesome-pro/dist/components/callout/callout.js";
+import "@awesome.me/webawesome-pro/dist/components/relative-time/relative-time.js";
+import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { faArrowsRotate } from "@fortawesome/sharp-solid-svg-icons/faArrowsRotate";
 import { faChevronDown } from "@fortawesome/sharp-solid-svg-icons/faChevronDown";
 import { faChevronRight } from "@fortawesome/sharp-solid-svg-icons/faChevronRight";
@@ -15,6 +17,7 @@ import {
   type SchemaFileProblem,
   SchemaFileProblemKind,
   type SchemaFileReport,
+  type SnapshotHead,
 } from "~/gen/dbselect/v1/schema_compare_pb";
 import { countOf, listOf } from "~/lib/text";
 import type { SourceFile } from "./files";
@@ -100,16 +103,36 @@ export function FileProblem({
       </EmptyState>
     );
   }
+  const place =
+    problem.line > 0 &&
+    (problem.column > 0
+      ? `Line ${problem.line}, column ${problem.column}: `
+      : `Line ${problem.line}: `);
+  const said = problem.message.charAt(0).toUpperCase() + problem.message.slice(1);
   return (
     <wa-callout variant="danger" className="enter file-problem" role="alert">
       <span slot="icon">
         <FontAwesomeIcon icon={faTriangleExclamation} />
       </span>
-      <strong>The file could not be read as {file.kind.label}</strong>
-      <p className="mono file-problem-text">
-        {problem.line > 0 && `Line ${problem.line}, column ${problem.column}: `}
-        {problem.message}
-      </p>
+      {problem.kind === SchemaFileProblemKind.NEWER ? (
+        <>
+          <strong>This snapshot is newer than this dbSelect</strong>
+          <p className="file-problem-text">{said}. Update dbSelect to read it.</p>
+        </>
+      ) : problem.kind === SchemaFileProblemKind.OTHER_ENGINE ? (
+        <>
+          <strong>{said}</strong>
+          <p className="file-problem-text">A compare is between two schemas of one engine.</p>
+        </>
+      ) : (
+        <>
+          <strong>The file could not be read as {file.kind.label}</strong>
+          <p className="mono file-problem-text">
+            {place}
+            {problem.message}
+          </p>
+        </>
+      )}
       <div className="wa-cluster wa-gap-xs">
         {again}
         {choose("Choose another file", false)}
@@ -136,9 +159,12 @@ function absences(report: SchemaFileReport): string {
 export function NotInFile({
   report,
   targetName,
+  whole = false,
 }: {
   report: SchemaFileReport;
   targetName: string;
+  /** whole is a file that holds all of a schema but what could not be read for it. */
+  whole?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const list = useId();
@@ -149,8 +175,9 @@ export function NotInFile({
     <>
       <p className="file-absent">
         <span>
-          {absences(report)} {report.absent.length === 1 ? "is" : "are"} in{" "}
-          <span className="mono">{targetName}</span> and not in the file.
+          {whole ? countOf(report.absent.length, "thing") : absences(report)}{" "}
+          {report.absent.length === 1 ? "is" : "are"} in <span className="mono">{targetName}</span>{" "}
+          and {whole ? "can't be compared with this file" : "not in the file"}.
         </span>
         <wa-button
           size="s"
@@ -242,6 +269,75 @@ export function FileNotes({
             ))}
           </ul>
         </wa-callout>
+      )}
+    </div>
+  );
+}
+
+/** SnapshotFacts are what a snapshot says of itself, for the compare's head: its server, its schema, and its age. */
+export function SnapshotFacts({ head }: { head: SnapshotHead }) {
+  const taken = head.takenTime && timestampDate(head.takenTime);
+  return (
+    <>
+      <span className="chip">
+        {head.engine} {/^[0-9.]*/.exec(head.serverVersion)?.[0]}
+      </span>
+      <span className="chip chip-name mono">{head.schema}</span>
+      {taken && (
+        <span className="chip" title={taken.toLocaleString()}>
+          taken <wa-relative-time date={taken.toISOString()} numeric="always"></wa-relative-time>
+        </span>
+      )}
+    </>
+  );
+}
+
+/** snapshotSays reports a snapshot of which something is to be said over its differences. */
+export function snapshotSays(report: SchemaFileReport): boolean {
+  return report.snapshot?.otherVersion || (report.snapshot?.unread.length ?? 0) > 0;
+}
+
+/**
+ * SnapshotNotes are over the differences a snapshot makes: that another major version of the server wrote it, and
+ * what could not be read when it was taken, which is never a difference.
+ */
+export function SnapshotNotes({
+  report,
+  targetName,
+  targetVersion,
+}: {
+  report: SchemaFileReport;
+  targetName: string;
+  targetVersion: string;
+}) {
+  const head = report.snapshot;
+  if (!head || !snapshotSays(report)) {
+    return null;
+  }
+  const unread = head.unread.length;
+  return (
+    <div className="file-notes">
+      {head.otherVersion && (
+        <wa-callout variant="warning">
+          <span slot="icon">
+            <FontAwesomeIcon icon={faTriangleExclamation} />
+          </span>
+          <p>
+            The snapshot is from {head.engine} {/^[0-9.]*/.exec(head.serverVersion)?.[0]} and{" "}
+            <span className="mono">{targetName}</span> runs {/^[0-9.]*/.exec(targetVersion)?.[0]}.
+            Each prints some SQL its own way, so a few differences below may be the versions' and
+            not yours.
+          </p>
+        </wa-callout>
+      )}
+      {unread > 0 && (
+        <div className="file-note">
+          <p>
+            {countOf(unread, "thing was", "things were")} not read when this snapshot was taken.{" "}
+            {unread === 1 ? "It is" : "They are"} not compared.
+          </p>
+          <NotInFile report={report} targetName={targetName} whole />
+        </div>
       )}
     </div>
   );

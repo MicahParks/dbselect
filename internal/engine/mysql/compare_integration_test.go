@@ -64,7 +64,7 @@ func TestCompare(t *testing.T) {
 					"CREATE TRIGGER {schema}.cmp_trg BEFORE INSERT ON {schema}.cmp_t FOR EACH ROW SET NEW.qty = COALESCE(NEW.qty, 1)",
 					"CREATE VIEW {schema}.cmp_v AS SELECT id, note FROM {schema}.cmp_t WHERE note IS NOT NULL",
 					`CREATE TABLE {schema}.cmp_new (id int AUTO_INCREMENT PRIMARY KEY, label varchar(30) NOT NULL DEFAULT 'x', parent_id int,
-						CONSTRAINT cmp_new_label_key UNIQUE (label), CONSTRAINT cmp_new_label_check CHECK (char_length(label) > 0),
+						CONSTRAINT cmp_new_label_key UNIQUE (label), CONSTRAINT cmp_new_label_check CHECK (char_length(label) > 0 AND label <> 'none'),
 						CONSTRAINT cmp_new_parent_fk FOREIGN KEY (parent_id) REFERENCES {schema}.cmp_parent (id),
 						INDEX cmp_new_parent_idx (parent_id)) COMMENT = 'new'`,
 					"CREATE VIEW {schema}.cmp_new_v AS SELECT id, label FROM {schema}.cmp_new",
@@ -80,6 +80,9 @@ func TestCompare(t *testing.T) {
 					"CREATE TABLE {schema}.cmp_old (id int)",
 					"CREATE VIEW {schema}.cmp_old_v AS SELECT id FROM {schema}.cmp_old",
 				}, target...),
+			})
+			t.Run("kept snapshot", func(t *testing.T) {
+				enginetest.KeptSnapshot(t, db, "dbselect_kept", []string{"DROP DATABASE IF EXISTS {schema}"})
 			})
 		})
 	}

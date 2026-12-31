@@ -8,13 +8,15 @@ import type { RelationDetails, SequenceDetails } from "./catalog_pb";
 import { file_dbselect_v1_catalog } from "./catalog_pb";
 import type { SequenceChange, TableChange, TableSpec } from "./table_change_pb";
 import { file_dbselect_v1_table_change } from "./table_change_pb";
+import type { Timestamp } from "@bufbuild/protobuf/wkt";
+import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
 import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file dbselect/v1/schema_compare.proto.
  */
 export const file_dbselect_v1_schema_compare: GenFile = /*@__PURE__*/
-  fileDesc("CiBkYnNlbGVjdC92MS9zY2hlbWFfY29tcGFyZS5wcm90bxILZGJzZWxlY3QudjEiMgoJU2NoZW1hUmVmEhUKDWNvbm5lY3Rpb25faWQYASABKAkSDgoGc2NoZW1hGAIgASgJIigKCERibWxGaWxlEgwKBHBhdGgYASABKAkSDgoGc2NoZW1hGAIgASgJIvEBChBTY2hlbWFGaWxlUmVwb3J0Ei8KB3Byb2JsZW0YASABKAsyHi5kYnNlbGVjdC52MS5TY2hlbWFGaWxlUHJvYmxlbRIPCgdzY2hlbWFzGAIgAygJEg4KBnNjaGVtYRgDIAEoCRIuCgZhYnNlbnQYBCADKAsyHi5kYnNlbGVjdC52MS5TY2hlbWFGaWxlQWJzZW5jZRIvCghsZWZ0X291dBgFIAMoCzIdLmRic2VsZWN0LnYxLlNjaGVtYUZpbGVDb2x1bW4SKgoFbm90ZXMYBiADKAsyGy5kYnNlbGVjdC52MS5TY2hlbWFGaWxlTm90ZSJ0ChFTY2hlbWFGaWxlUHJvYmxlbRIwCgRraW5kGAEgASgOMiIuZGJzZWxlY3QudjEuU2NoZW1hRmlsZVByb2JsZW1LaW5kEg8KB21lc3NhZ2UYAiABKAkSDAoEbGluZRgDIAEoDRIOCgZjb2x1bW4YBCABKA0iUwoRU2NoZW1hRmlsZUFic2VuY2USMAoEa2luZBgBIAEoDjIiLmRic2VsZWN0LnYxLlNjaGVtYUZpbGVBYnNlbmNlS2luZBIMCgRuYW1lGAIgASgJIm4KEFNjaGVtYUZpbGVDb2x1bW4SDQoFdGFibGUYASABKAkSDgoGY29sdW1uGAIgASgJEgwKBHRleHQYAyABKAkSDgoGcmVhc29uGAQgASgJEgwKBGxpbmUYBSABKA0SDwoHZGVmYXVsdBgGIAEoCCIsCg5TY2hlbWFGaWxlTm90ZRIMCgRsaW5lGAEgASgNEgwKBHRleHQYAiABKAkiqgIKEFNjaGVtYURpZmZlcmVuY2USCgoCaWQYASABKAkSMgoLb2JqZWN0X2tpbmQYAiABKA4yHS5kYnNlbGVjdC52MS5TY2hlbWFPYmplY3RLaW5kEg4KBm9iamVjdBgDIAEoCRIMCgRwYXJ0GAQgASgJEi0KBmFjdGlvbhgFIAEoDjIdLmRic2VsZWN0LnYxLkRpZmZlcmVuY2VBY3Rpb24SEwoLc291cmNlX3RleHQYBiABKAkSEwoLdGFyZ2V0X3RleHQYByABKAkSKQoGY2hhbmdlGAggASgLMhkuZGJzZWxlY3QudjEuU2NoZW1hQ2hhbmdlEg4KBnJlYXNvbhgJIAEoCRITCgtkZXN0cnVjdGl2ZRgKIAEoCBIPCgd3aXRob3V0GAsgAygJIoQDCgxTY2hlbWFDaGFuZ2USLQoMY3JlYXRlX3RhYmxlGAEgASgLMhUuZGJzZWxlY3QudjEuTmV3VGFibGVIABIUCgpkcm9wX3RhYmxlGAIgASgJSAASMAoLYWx0ZXJfdGFibGUYAyABKAsyGS5kYnNlbGVjdC52MS5UYWJsZUNoYW5nZXNIABIrCgtjcmVhdGVfdmlldxgEIAEoCzIULmRic2VsZWN0LnYxLk5ld1ZpZXdIABITCglkcm9wX3ZpZXcYBSABKAlIABIzCg9jcmVhdGVfc2VxdWVuY2UYBiABKAsyGC5kYnNlbGVjdC52MS5OZXdTZXF1ZW5jZUgAEhcKDWRyb3Bfc2VxdWVuY2UYByABKAlIABI2Cg5hbHRlcl9zZXF1ZW5jZRgIIAEoCzIcLmRic2VsZWN0LnYxLlNlcXVlbmNlQ2hhbmdlc0gAEisKC2NyZWF0ZV9lbnVtGAkgASgLMhQuZGJzZWxlY3QudjEuTmV3RW51bUgAQggKBmNoYW5nZSJnCghOZXdUYWJsZRIMCgRuYW1lGAEgASgJEiUKBXRhYmxlGAIgASgLMhYuZGJzZWxlY3QudjEuVGFibGVTcGVjEiYKBHRoZW4YAyADKAsyGC5kYnNlbGVjdC52MS5UYWJsZUNoYW5nZSJHCgxUYWJsZUNoYW5nZXMSDAoEbmFtZRgBIAEoCRIpCgdjaGFuZ2VzGAIgAygLMhguZGJzZWxlY3QudjEuVGFibGVDaGFuZ2UiPQoNU3RhZ2VkQWdhaW5zdBIsCgZ0YWJsZXMYASADKAsyHC5kYnNlbGVjdC52MS5SZWxhdGlvbkRldGFpbHMiOgoNVGFibGVzQ2hhbmdlZBIpCgZ0YWJsZXMYASADKAsyGS5kYnNlbGVjdC52MS5DaGFuZ2VkVGFibGUiXgoMQ2hhbmdlZFRhYmxlEgwKBG5hbWUYASABKAkSLwoGcmVhc29uGAIgASgOMh8uZGJzZWxlY3QudjEuQ2hhbmdlZFRhYmxlUmVhc29uEg8KB2RpZmZlcnMYAyADKAkiRgoOQ2hhbmdlc0FwcGxpZWQSEgoKc3RhdGVtZW50cxgBIAMoCRIPCgdhcHBsaWVkGAIgASgNEg8KB2NoYW5nZXMYAyADKA0iJwoHTmV3RW51bRIMCgRuYW1lGAEgASgJEg4KBmxhYmVscxgCIAMoCSImCgdOZXdWaWV3EgwKBG5hbWUYASABKAkSDQoFcXVlcnkYAiABKAkiSwoLTmV3U2VxdWVuY2USDAoEbmFtZRgBIAEoCRIuCghzZXF1ZW5jZRgCIAEoCzIcLmRic2VsZWN0LnYxLlNlcXVlbmNlRGV0YWlscyJMCg9TZXF1ZW5jZUNoYW5nZXMSDAoEbmFtZRgBIAEoCRIrCgZjaGFuZ2UYAiABKAsyGy5kYnNlbGVjdC52MS5TZXF1ZW5jZUNoYW5nZSqxAQoVU2NoZW1hRmlsZVByb2JsZW1LaW5kEigKJFNDSEVNQV9GSUxFX1BST0JMRU1fS0lORF9VTlNQRUNJRklFRBAAEiEKHVNDSEVNQV9GSUxFX1BST0JMRU1fS0lORF9HT05FEAESJwojU0NIRU1BX0ZJTEVfUFJPQkxFTV9LSU5EX1VOUkVBREFCTEUQAhIiCh5TQ0hFTUFfRklMRV9QUk9CTEVNX0tJTkRfRU1QVFkQAyquAQoVU2NoZW1hRmlsZUFic2VuY2VLaW5kEigKJFNDSEVNQV9GSUxFX0FCU0VOQ0VfS0lORF9VTlNQRUNJRklFRBAAEiIKHlNDSEVNQV9GSUxFX0FCU0VOQ0VfS0lORF9UQUJMRRABEiMKH1NDSEVNQV9GSUxFX0FCU0VOQ0VfS0lORF9DT0xVTU4QAhIiCh5TQ0hFTUFfRklMRV9BQlNFTkNFX0tJTkRfT1RIRVIQAyqvAQoQU2NoZW1hT2JqZWN0S2luZBIiCh5TQ0hFTUFfT0JKRUNUX0tJTkRfVU5TUEVDSUZJRUQQABIcChhTQ0hFTUFfT0JKRUNUX0tJTkRfVEFCTEUQARIbChdTQ0hFTUFfT0JKRUNUX0tJTkRfVklFVxACEh8KG1NDSEVNQV9PQkpFQ1RfS0lORF9TRVFVRU5DRRADEhsKF1NDSEVNQV9PQkpFQ1RfS0lORF9FTlVNEAQqqAEKEERpZmZlcmVuY2VBY3Rpb24SIQodRElGRkVSRU5DRV9BQ1RJT05fVU5TUEVDSUZJRUQQABIZChVESUZGRVJFTkNFX0FDVElPTl9BREQQARIcChhESUZGRVJFTkNFX0FDVElPTl9DSEFOR0UQAhIaChZESUZGRVJFTkNFX0FDVElPTl9EUk9QEAMSHAoYRElGRkVSRU5DRV9BQ1RJT05fUkVOQU1FEAQqnAEKEkNoYW5nZWRUYWJsZVJlYXNvbhIkCiBDSEFOR0VEX1RBQkxFX1JFQVNPTl9VTlNQRUNJRklFRBAAEiAKHENIQU5HRURfVEFCTEVfUkVBU09OX0RJRkZFUlMQARIdChlDSEFOR0VEX1RBQkxFX1JFQVNPTl9HT05FEAISHwobQ0hBTkdFRF9UQUJMRV9SRUFTT05fRVhJU1RTEANiCGVkaXRpb25zcOkH", [file_dbselect_v1_catalog, file_dbselect_v1_table_change]);
+  fileDesc("CiBkYnNlbGVjdC92MS9zY2hlbWFfY29tcGFyZS5wcm90bxILZGJzZWxlY3QudjEiMgoJU2NoZW1hUmVmEhUKDWNvbm5lY3Rpb25faWQYASABKAkSDgoGc2NoZW1hGAIgASgJIigKCERibWxGaWxlEgwKBHBhdGgYASABKAkSDgoGc2NoZW1hGAIgASgJIhwKDFNuYXBzaG90RmlsZRIMCgRwYXRoGAEgASgJIp4CChBTY2hlbWFGaWxlUmVwb3J0Ei8KB3Byb2JsZW0YASABKAsyHi5kYnNlbGVjdC52MS5TY2hlbWFGaWxlUHJvYmxlbRIPCgdzY2hlbWFzGAIgAygJEg4KBnNjaGVtYRgDIAEoCRIuCgZhYnNlbnQYBCADKAsyHi5kYnNlbGVjdC52MS5TY2hlbWFGaWxlQWJzZW5jZRIvCghsZWZ0X291dBgFIAMoCzIdLmRic2VsZWN0LnYxLlNjaGVtYUZpbGVDb2x1bW4SKgoFbm90ZXMYBiADKAsyGy5kYnNlbGVjdC52MS5TY2hlbWFGaWxlTm90ZRIrCghzbmFwc2hvdBgHIAEoCzIZLmRic2VsZWN0LnYxLlNuYXBzaG90SGVhZCK3AQoMU25hcHNob3RIZWFkEg4KBmVuZ2luZRgBIAEoCRIWCg5zZXJ2ZXJfdmVyc2lvbhgCIAEoCRIOCgZzY2hlbWEYAyABKAkSLgoKdGFrZW5fdGltZRgEIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASFQoNb3RoZXJfdmVyc2lvbhgFIAEoCBIoCgZ1bnJlYWQYBiADKAsyGC5kYnNlbGVjdC52MS5TbmFwc2hvdEdhcCI3CgtTbmFwc2hvdEdhcBIMCgRraW5kGAEgASgJEgwKBG5hbWUYAiABKAkSDAoEcGFydBgDIAEoCSLUAQoQU25hcHNob3RDb250ZW50cxIOCgZ0YWJsZXMYASABKA0SDQoFdmlld3MYAiABKA0SDAoEa2V5cxgDIAEoDRIPCgdpbmRleGVzGAQgASgNEhAKCHRyaWdnZXJzGAUgASgNEhEKCXNlcXVlbmNlcxgGIAEoDRINCgVlbnVtcxgHIAEoDRIQCghyb3V0aW5lcxgIIAEoDRIoCgZ1bnJlYWQYCSADKAsyGC5kYnNlbGVjdC52MS5TbmFwc2hvdEdhcBISCgpsZWF2ZXNfb3V0GAogAygJInQKEVNjaGVtYUZpbGVQcm9ibGVtEjAKBGtpbmQYASABKA4yIi5kYnNlbGVjdC52MS5TY2hlbWFGaWxlUHJvYmxlbUtpbmQSDwoHbWVzc2FnZRgCIAEoCRIMCgRsaW5lGAMgASgNEg4KBmNvbHVtbhgEIAEoDSJTChFTY2hlbWFGaWxlQWJzZW5jZRIwCgRraW5kGAEgASgOMiIuZGJzZWxlY3QudjEuU2NoZW1hRmlsZUFic2VuY2VLaW5kEgwKBG5hbWUYAiABKAkibgoQU2NoZW1hRmlsZUNvbHVtbhINCgV0YWJsZRgBIAEoCRIOCgZjb2x1bW4YAiABKAkSDAoEdGV4dBgDIAEoCRIOCgZyZWFzb24YBCABKAkSDAoEbGluZRgFIAEoDRIPCgdkZWZhdWx0GAYgASgIIiwKDlNjaGVtYUZpbGVOb3RlEgwKBGxpbmUYASABKA0SDAoEdGV4dBgCIAEoCSKqAgoQU2NoZW1hRGlmZmVyZW5jZRIKCgJpZBgBIAEoCRIyCgtvYmplY3Rfa2luZBgCIAEoDjIdLmRic2VsZWN0LnYxLlNjaGVtYU9iamVjdEtpbmQSDgoGb2JqZWN0GAMgASgJEgwKBHBhcnQYBCABKAkSLQoGYWN0aW9uGAUgASgOMh0uZGJzZWxlY3QudjEuRGlmZmVyZW5jZUFjdGlvbhITCgtzb3VyY2VfdGV4dBgGIAEoCRITCgt0YXJnZXRfdGV4dBgHIAEoCRIpCgZjaGFuZ2UYCCABKAsyGS5kYnNlbGVjdC52MS5TY2hlbWFDaGFuZ2USDgoGcmVhc29uGAkgASgJEhMKC2Rlc3RydWN0aXZlGAogASgIEg8KB3dpdGhvdXQYCyADKAkihAMKDFNjaGVtYUNoYW5nZRItCgxjcmVhdGVfdGFibGUYASABKAsyFS5kYnNlbGVjdC52MS5OZXdUYWJsZUgAEhQKCmRyb3BfdGFibGUYAiABKAlIABIwCgthbHRlcl90YWJsZRgDIAEoCzIZLmRic2VsZWN0LnYxLlRhYmxlQ2hhbmdlc0gAEisKC2NyZWF0ZV92aWV3GAQgASgLMhQuZGJzZWxlY3QudjEuTmV3Vmlld0gAEhMKCWRyb3BfdmlldxgFIAEoCUgAEjMKD2NyZWF0ZV9zZXF1ZW5jZRgGIAEoCzIYLmRic2VsZWN0LnYxLk5ld1NlcXVlbmNlSAASFwoNZHJvcF9zZXF1ZW5jZRgHIAEoCUgAEjYKDmFsdGVyX3NlcXVlbmNlGAggASgLMhwuZGJzZWxlY3QudjEuU2VxdWVuY2VDaGFuZ2VzSAASKwoLY3JlYXRlX2VudW0YCSABKAsyFC5kYnNlbGVjdC52MS5OZXdFbnVtSABCCAoGY2hhbmdlImcKCE5ld1RhYmxlEgwKBG5hbWUYASABKAkSJQoFdGFibGUYAiABKAsyFi5kYnNlbGVjdC52MS5UYWJsZVNwZWMSJgoEdGhlbhgDIAMoCzIYLmRic2VsZWN0LnYxLlRhYmxlQ2hhbmdlIkcKDFRhYmxlQ2hhbmdlcxIMCgRuYW1lGAEgASgJEikKB2NoYW5nZXMYAiADKAsyGC5kYnNlbGVjdC52MS5UYWJsZUNoYW5nZSI9Cg1TdGFnZWRBZ2FpbnN0EiwKBnRhYmxlcxgBIAMoCzIcLmRic2VsZWN0LnYxLlJlbGF0aW9uRGV0YWlscyI6Cg1UYWJsZXNDaGFuZ2VkEikKBnRhYmxlcxgBIAMoCzIZLmRic2VsZWN0LnYxLkNoYW5nZWRUYWJsZSJeCgxDaGFuZ2VkVGFibGUSDAoEbmFtZRgBIAEoCRIvCgZyZWFzb24YAiABKA4yHy5kYnNlbGVjdC52MS5DaGFuZ2VkVGFibGVSZWFzb24SDwoHZGlmZmVycxgDIAMoCSJGCg5DaGFuZ2VzQXBwbGllZBISCgpzdGF0ZW1lbnRzGAEgAygJEg8KB2FwcGxpZWQYAiABKA0SDwoHY2hhbmdlcxgDIAMoDSInCgdOZXdFbnVtEgwKBG5hbWUYASABKAkSDgoGbGFiZWxzGAIgAygJIiYKB05ld1ZpZXcSDAoEbmFtZRgBIAEoCRINCgVxdWVyeRgCIAEoCSJLCgtOZXdTZXF1ZW5jZRIMCgRuYW1lGAEgASgJEi4KCHNlcXVlbmNlGAIgASgLMhwuZGJzZWxlY3QudjEuU2VxdWVuY2VEZXRhaWxzIkwKD1NlcXVlbmNlQ2hhbmdlcxIMCgRuYW1lGAEgASgJEisKBmNoYW5nZRgCIAEoCzIbLmRic2VsZWN0LnYxLlNlcXVlbmNlQ2hhbmdlKoACChVTY2hlbWFGaWxlUHJvYmxlbUtpbmQSKAokU0NIRU1BX0ZJTEVfUFJPQkxFTV9LSU5EX1VOU1BFQ0lGSUVEEAASIQodU0NIRU1BX0ZJTEVfUFJPQkxFTV9LSU5EX0dPTkUQARInCiNTQ0hFTUFfRklMRV9QUk9CTEVNX0tJTkRfVU5SRUFEQUJMRRACEiIKHlNDSEVNQV9GSUxFX1BST0JMRU1fS0lORF9FTVBUWRADEiIKHlNDSEVNQV9GSUxFX1BST0JMRU1fS0lORF9ORVdFUhAEEikKJVNDSEVNQV9GSUxFX1BST0JMRU1fS0lORF9PVEhFUl9FTkdJTkUQBSquAQoVU2NoZW1hRmlsZUFic2VuY2VLaW5kEigKJFNDSEVNQV9GSUxFX0FCU0VOQ0VfS0lORF9VTlNQRUNJRklFRBAAEiIKHlNDSEVNQV9GSUxFX0FCU0VOQ0VfS0lORF9UQUJMRRABEiMKH1NDSEVNQV9GSUxFX0FCU0VOQ0VfS0lORF9DT0xVTU4QAhIiCh5TQ0hFTUFfRklMRV9BQlNFTkNFX0tJTkRfT1RIRVIQAyqvAQoQU2NoZW1hT2JqZWN0S2luZBIiCh5TQ0hFTUFfT0JKRUNUX0tJTkRfVU5TUEVDSUZJRUQQABIcChhTQ0hFTUFfT0JKRUNUX0tJTkRfVEFCTEUQARIbChdTQ0hFTUFfT0JKRUNUX0tJTkRfVklFVxACEh8KG1NDSEVNQV9PQkpFQ1RfS0lORF9TRVFVRU5DRRADEhsKF1NDSEVNQV9PQkpFQ1RfS0lORF9FTlVNEAQqqAEKEERpZmZlcmVuY2VBY3Rpb24SIQodRElGRkVSRU5DRV9BQ1RJT05fVU5TUEVDSUZJRUQQABIZChVESUZGRVJFTkNFX0FDVElPTl9BREQQARIcChhESUZGRVJFTkNFX0FDVElPTl9DSEFOR0UQAhIaChZESUZGRVJFTkNFX0FDVElPTl9EUk9QEAMSHAoYRElGRkVSRU5DRV9BQ1RJT05fUkVOQU1FEAQqnAEKEkNoYW5nZWRUYWJsZVJlYXNvbhIkCiBDSEFOR0VEX1RBQkxFX1JFQVNPTl9VTlNQRUNJRklFRBAAEiAKHENIQU5HRURfVEFCTEVfUkVBU09OX0RJRkZFUlMQARIdChlDSEFOR0VEX1RBQkxFX1JFQVNPTl9HT05FEAISHwobQ0hBTkdFRF9UQUJMRV9SRUFTT05fRVhJU1RTEANiCGVkaXRpb25zcOkH", [file_dbselect_v1_catalog, file_dbselect_v1_table_change, file_google_protobuf_timestamp]);
 
 /**
  * @generated from message dbselect.v1.SchemaRef
@@ -67,7 +69,28 @@ export const DbmlFileSchema: GenMessage<DbmlFile> = /*@__PURE__*/
   messageDesc(file_dbselect_v1_schema_compare, 1);
 
 /**
- * SchemaFileReport is what a compare read of its source's file, beside the differences.
+ * SnapshotFile is a schema snapshot on this machine as a side of a compare, read again each time.
+ *
+ * @generated from message dbselect.v1.SnapshotFile
+ */
+export type SnapshotFile = Message<"dbselect.v1.SnapshotFile"> & {
+  /**
+   * path is the file's full path.
+   *
+   * @generated from field: string path = 1;
+   */
+  path: string;
+};
+
+/**
+ * Describes the message dbselect.v1.SnapshotFile.
+ * Use `create(SnapshotFileSchema)` to create a new message.
+ */
+export const SnapshotFileSchema: GenMessage<SnapshotFile> = /*@__PURE__*/
+  messageDesc(file_dbselect_v1_schema_compare, 2);
+
+/**
+ * SchemaFileReport is what a compare read of a side's file, beside the differences.
  *
  * @generated from message dbselect.v1.SchemaFileReport
  */
@@ -111,6 +134,13 @@ export type SchemaFileReport = Message<"dbselect.v1.SchemaFileReport"> & {
    * @generated from field: repeated dbselect.v1.SchemaFileNote notes = 6;
    */
   notes: SchemaFileNote[];
+
+  /**
+   * snapshot is a schema snapshot's head, unset for another file.
+   *
+   * @generated from field: dbselect.v1.SnapshotHead snapshot = 7;
+   */
+  snapshot?: SnapshotHead | undefined;
 };
 
 /**
@@ -118,7 +148,158 @@ export type SchemaFileReport = Message<"dbselect.v1.SchemaFileReport"> & {
  * Use `create(SchemaFileReportSchema)` to create a new message.
  */
 export const SchemaFileReportSchema: GenMessage<SchemaFileReport> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_schema_compare, 2);
+  messageDesc(file_dbselect_v1_schema_compare, 3);
+
+/**
+ * SnapshotHead is what a schema snapshot says of itself.
+ *
+ * @generated from message dbselect.v1.SnapshotHead
+ */
+export type SnapshotHead = Message<"dbselect.v1.SnapshotHead"> & {
+  /**
+   * engine is the database's name as a person writes it, and server_version its server's.
+   *
+   * @generated from field: string engine = 1;
+   */
+  engine: string;
+
+  /**
+   * @generated from field: string server_version = 2;
+   */
+  serverVersion: string;
+
+  /**
+   * @generated from field: string schema = 3;
+   */
+  schema: string;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp taken_time = 4;
+   */
+  takenTime?: Timestamp | undefined;
+
+  /**
+   * other_version is a snapshot of another major version of the engine than the other side's.
+   *
+   * @generated from field: bool other_version = 5;
+   */
+  otherVersion: boolean;
+
+  /**
+   * unread is what the login could not read when the snapshot was taken, none of it compared.
+   *
+   * @generated from field: repeated dbselect.v1.SnapshotGap unread = 6;
+   */
+  unread: SnapshotGap[];
+};
+
+/**
+ * Describes the message dbselect.v1.SnapshotHead.
+ * Use `create(SnapshotHeadSchema)` to create a new message.
+ */
+export const SnapshotHeadSchema: GenMessage<SnapshotHead> = /*@__PURE__*/
+  messageDesc(file_dbselect_v1_schema_compare, 4);
+
+/**
+ * SnapshotGap is one thing a snapshot does not hold.
+ *
+ * @generated from message dbselect.v1.SnapshotGap
+ */
+export type SnapshotGap = Message<"dbselect.v1.SnapshotGap"> & {
+  /**
+   * kind is a relation's, a sequence's, or a routine's, in words: "table", "view", "sequence", "function".
+   *
+   * @generated from field: string kind = 1;
+   */
+  kind: string;
+
+  /**
+   * @generated from field: string name = 2;
+   */
+  name: string;
+
+  /**
+   * part is what of it was not read: "query", "definition", "source", or "body"; empty for all of it.
+   *
+   * @generated from field: string part = 3;
+   */
+  part: string;
+};
+
+/**
+ * Describes the message dbselect.v1.SnapshotGap.
+ * Use `create(SnapshotGapSchema)` to create a new message.
+ */
+export const SnapshotGapSchema: GenMessage<SnapshotGap> = /*@__PURE__*/
+  messageDesc(file_dbselect_v1_schema_compare, 5);
+
+/**
+ * SnapshotContents is what a schema snapshot holds, and what it does not.
+ *
+ * @generated from message dbselect.v1.SnapshotContents
+ */
+export type SnapshotContents = Message<"dbselect.v1.SnapshotContents"> & {
+  /**
+   * @generated from field: uint32 tables = 1;
+   */
+  tables: number;
+
+  /**
+   * @generated from field: uint32 views = 2;
+   */
+  views: number;
+
+  /**
+   * keys are primary, unique, and foreign keys; indexes are those that are not a key's.
+   *
+   * @generated from field: uint32 keys = 3;
+   */
+  keys: number;
+
+  /**
+   * @generated from field: uint32 indexes = 4;
+   */
+  indexes: number;
+
+  /**
+   * @generated from field: uint32 triggers = 5;
+   */
+  triggers: number;
+
+  /**
+   * @generated from field: uint32 sequences = 6;
+   */
+  sequences: number;
+
+  /**
+   * @generated from field: uint32 enums = 7;
+   */
+  enums: number;
+
+  /**
+   * @generated from field: uint32 routines = 8;
+   */
+  routines: number;
+
+  /**
+   * @generated from field: repeated dbselect.v1.SnapshotGap unread = 9;
+   */
+  unread: SnapshotGap[];
+
+  /**
+   * leaves_out are the kinds of thing no snapshot of the engine holds, in words.
+   *
+   * @generated from field: repeated string leaves_out = 10;
+   */
+  leavesOut: string[];
+};
+
+/**
+ * Describes the message dbselect.v1.SnapshotContents.
+ * Use `create(SnapshotContentsSchema)` to create a new message.
+ */
+export const SnapshotContentsSchema: GenMessage<SnapshotContents> = /*@__PURE__*/
+  messageDesc(file_dbselect_v1_schema_compare, 6);
 
 /**
  * @generated from message dbselect.v1.SchemaFileProblem
@@ -152,7 +333,7 @@ export type SchemaFileProblem = Message<"dbselect.v1.SchemaFileProblem"> & {
  * Use `create(SchemaFileProblemSchema)` to create a new message.
  */
 export const SchemaFileProblemSchema: GenMessage<SchemaFileProblem> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_schema_compare, 3);
+  messageDesc(file_dbselect_v1_schema_compare, 7);
 
 /**
  * @generated from message dbselect.v1.SchemaFileAbsence
@@ -176,7 +357,7 @@ export type SchemaFileAbsence = Message<"dbselect.v1.SchemaFileAbsence"> & {
  * Use `create(SchemaFileAbsenceSchema)` to create a new message.
  */
 export const SchemaFileAbsenceSchema: GenMessage<SchemaFileAbsence> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_schema_compare, 4);
+  messageDesc(file_dbselect_v1_schema_compare, 8);
 
 /**
  * SchemaFileColumn is a column whose type or default the target's engine does not take.
@@ -224,7 +405,7 @@ export type SchemaFileColumn = Message<"dbselect.v1.SchemaFileColumn"> & {
  * Use `create(SchemaFileColumnSchema)` to create a new message.
  */
 export const SchemaFileColumnSchema: GenMessage<SchemaFileColumn> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_schema_compare, 5);
+  messageDesc(file_dbselect_v1_schema_compare, 9);
 
 /**
  * @generated from message dbselect.v1.SchemaFileNote
@@ -246,7 +427,7 @@ export type SchemaFileNote = Message<"dbselect.v1.SchemaFileNote"> & {
  * Use `create(SchemaFileNoteSchema)` to create a new message.
  */
 export const SchemaFileNoteSchema: GenMessage<SchemaFileNote> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_schema_compare, 6);
+  messageDesc(file_dbselect_v1_schema_compare, 10);
 
 /**
  * SchemaDifference is one thing the target lacks, has more of, or has otherwise.
@@ -325,7 +506,7 @@ export type SchemaDifference = Message<"dbselect.v1.SchemaDifference"> & {
  * Use `create(SchemaDifferenceSchema)` to create a new message.
  */
 export const SchemaDifferenceSchema: GenMessage<SchemaDifference> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_schema_compare, 7);
+  messageDesc(file_dbselect_v1_schema_compare, 11);
 
 /**
  * @generated from message dbselect.v1.SchemaChange
@@ -396,7 +577,7 @@ export type SchemaChange = Message<"dbselect.v1.SchemaChange"> & {
  * Use `create(SchemaChangeSchema)` to create a new message.
  */
 export const SchemaChangeSchema: GenMessage<SchemaChange> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_schema_compare, 8);
+  messageDesc(file_dbselect_v1_schema_compare, 12);
 
 /**
  * NewTable is made by its spec, then the changes in then: its other keys, checks, indexes, comments, triggers.
@@ -425,7 +606,7 @@ export type NewTable = Message<"dbselect.v1.NewTable"> & {
  * Use `create(NewTableSchema)` to create a new message.
  */
 export const NewTableSchema: GenMessage<NewTable> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_schema_compare, 9);
+  messageDesc(file_dbselect_v1_schema_compare, 13);
 
 /**
  * @generated from message dbselect.v1.TableChanges
@@ -447,7 +628,7 @@ export type TableChanges = Message<"dbselect.v1.TableChanges"> & {
  * Use `create(TableChangesSchema)` to create a new message.
  */
 export const TableChangesSchema: GenMessage<TableChanges> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_schema_compare, 10);
+  messageDesc(file_dbselect_v1_schema_compare, 14);
 
 /**
  * StagedAgainst is the schema as its reader had it when changes were staged: every table they alter or drop, as
@@ -467,7 +648,7 @@ export type StagedAgainst = Message<"dbselect.v1.StagedAgainst"> & {
  * Use `create(StagedAgainstSchema)` to create a new message.
  */
 export const StagedAgainstSchema: GenMessage<StagedAgainst> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_schema_compare, 11);
+  messageDesc(file_dbselect_v1_schema_compare, 15);
 
 /**
  * TablesChanged is a refusal's detail: the tables that are not as the changes were staged against, nothing having
@@ -487,7 +668,7 @@ export type TablesChanged = Message<"dbselect.v1.TablesChanged"> & {
  * Use `create(TablesChangedSchema)` to create a new message.
  */
 export const TablesChangedSchema: GenMessage<TablesChanged> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_schema_compare, 12);
+  messageDesc(file_dbselect_v1_schema_compare, 16);
 
 /**
  * @generated from message dbselect.v1.ChangedTable
@@ -516,7 +697,7 @@ export type ChangedTable = Message<"dbselect.v1.ChangedTable"> & {
  * Use `create(ChangedTableSchema)` to create a new message.
  */
 export const ChangedTableSchema: GenMessage<ChangedTable> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_schema_compare, 13);
+  messageDesc(file_dbselect_v1_schema_compare, 17);
 
 /**
  * ChangesApplied is a refusal's detail beside QueryError, where the engine's DDL does not roll back and some ran.
@@ -550,7 +731,7 @@ export type ChangesApplied = Message<"dbselect.v1.ChangesApplied"> & {
  * Use `create(ChangesAppliedSchema)` to create a new message.
  */
 export const ChangesAppliedSchema: GenMessage<ChangesApplied> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_schema_compare, 14);
+  messageDesc(file_dbselect_v1_schema_compare, 18);
 
 /**
  * NewEnum is an enum type to create, on an engine that has them.
@@ -574,7 +755,7 @@ export type NewEnum = Message<"dbselect.v1.NewEnum"> & {
  * Use `create(NewEnumSchema)` to create a new message.
  */
 export const NewEnumSchema: GenMessage<NewEnum> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_schema_compare, 15);
+  messageDesc(file_dbselect_v1_schema_compare, 19);
 
 /**
  * @generated from message dbselect.v1.NewView
@@ -596,7 +777,7 @@ export type NewView = Message<"dbselect.v1.NewView"> & {
  * Use `create(NewViewSchema)` to create a new message.
  */
 export const NewViewSchema: GenMessage<NewView> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_schema_compare, 16);
+  messageDesc(file_dbselect_v1_schema_compare, 20);
 
 /**
  * @generated from message dbselect.v1.NewSequence
@@ -618,7 +799,7 @@ export type NewSequence = Message<"dbselect.v1.NewSequence"> & {
  * Use `create(NewSequenceSchema)` to create a new message.
  */
 export const NewSequenceSchema: GenMessage<NewSequence> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_schema_compare, 17);
+  messageDesc(file_dbselect_v1_schema_compare, 21);
 
 /**
  * @generated from message dbselect.v1.SequenceChanges
@@ -640,7 +821,7 @@ export type SequenceChanges = Message<"dbselect.v1.SequenceChanges"> & {
  * Use `create(SequenceChangesSchema)` to create a new message.
  */
 export const SequenceChangesSchema: GenMessage<SequenceChanges> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_schema_compare, 18);
+  messageDesc(file_dbselect_v1_schema_compare, 22);
 
 /**
  * @generated from enum dbselect.v1.SchemaFileProblemKind
@@ -671,6 +852,20 @@ export enum SchemaFileProblemKind {
    * @generated from enum value: SCHEMA_FILE_PROBLEM_KIND_EMPTY = 3;
    */
   EMPTY = 3,
+
+  /**
+   * SCHEMA_FILE_PROBLEM_KIND_NEWER is a snapshot of a format a later version of the app writes.
+   *
+   * @generated from enum value: SCHEMA_FILE_PROBLEM_KIND_NEWER = 4;
+   */
+  NEWER = 4,
+
+  /**
+   * SCHEMA_FILE_PROBLEM_KIND_OTHER_ENGINE is a snapshot of another engine than the other side's.
+   *
+   * @generated from enum value: SCHEMA_FILE_PROBLEM_KIND_OTHER_ENGINE = 5;
+   */
+  OTHER_ENGINE = 5,
 }
 
 /**

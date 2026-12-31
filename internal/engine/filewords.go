@@ -173,16 +173,15 @@ func textEnd(text string, backslash bool) int {
 	return -1
 }
 
-// introduced is a text as MySQL's catalog writes it in an expression: its character set before it, its quotes
-// escaped.
-var introduced = regexp.MustCompile(`\b_[a-z0-9]+\\'((?:[^'\\]|\\\\)*)\\'`)
+// introduced is a text as MySQL's catalog writes it in an expression: its character set before it.
+var introduced = regexp.MustCompile(`\b_[a-z0-9]+('(?:[^'\\]|\\.|'')*')`)
 
 // plain is an expression of the catalog's as a person writes it.
 func (w FileWords) plain(sql string) string {
 	if !w.Backslash {
 		return sql
 	}
-	return introduced.ReplaceAllString(sql, "'$1'")
+	return introduced.ReplaceAllString(sql, "$1")
 }
 
 // textOf is what a quoted text says.

@@ -319,6 +319,10 @@ const fileKinds = {
     title: "Choose the DBML file",
     filter: { name: "DBML files", extensions: ["dbml"] },
   },
+  snapshot: {
+    title: "Choose the schema snapshot",
+    filter: { name: "Schema snapshots", extensions: ["json"] },
+  },
   // A database's own tool, which Windows knows by its extension and the others by nothing.
   tool: {
     title: "Choose the database tool",
@@ -333,6 +337,7 @@ const fileKinds = {
 const saveKinds = {
   dump: { title: "Save the dump as", files: "Database dumps" },
   export: { title: "Export the rows to", files: "Exported rows" },
+  snapshot: { title: "Save the schema snapshot as", files: "Schema snapshots" },
 };
 
 // A file's extension as the page gives it for a save: a dot, then letters, digits, and dots, as ".sql.gz".

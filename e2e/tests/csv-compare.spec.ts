@@ -193,8 +193,10 @@ test("two files are compared by a key, by rules, and by whole rows", async ({ pa
   await accessible(page, "the rows of two files that differ");
 
   await page.getByRole("button", { name: "Swap" }).click();
-  await expect(page.getByRole("combobox", { name: "Source file" })).toHaveValue("before");
-  await expect(page.getByRole("combobox", { name: "Target file" })).toHaveValue("now");
+  // The setup, open again, has a Source file of its own.
+  const sides = page.locator(".compare-sides");
+  await expect(sides.getByRole("combobox", { name: "Source file" })).toHaveValue("before");
+  await expect(sides.getByRole("combobox", { name: "Target file" })).toHaveValue("now");
 });
 
 test("a report has every difference of two files, and writes over neither", async ({ page }) => {
@@ -254,7 +256,9 @@ test("a table's own menu compares it with a file, and a files workspace two of i
     await asked.fill(path);
     await page.getByRole("button", { name: "Compare", exact: true }).click();
     await page.waitForURL(/\/compare\?/);
-    await expect(page.getByRole("combobox", { name: "Source file" }).first()).toHaveValue("march");
+    await expect(
+      page.locator(".compare-sides").getByRole("combobox", { name: "Source file" }),
+    ).toHaveValue("march");
     await page.getByRole("button", { name: "Compare 1 table" }).click();
     await expect(page.getByRole("checkbox", { name: "1 update of march → orders" })).toBeChecked();
     await expect(page.getByText("1 row not compared")).toBeVisible();
@@ -263,6 +267,8 @@ test("a table's own menu compares it with a file, and a files workspace two of i
   await page.goto("/connect");
   await open(page, { march: "id\n1\n", april: "id\n1\n2\n" });
   await page.getByRole("button", { name: "Compare files" }).click();
-  await expect(page.getByRole("combobox", { name: "Source file" }).first()).toHaveValue("march");
+  await expect(
+    page.locator(".compare-sides").getByRole("combobox", { name: "Source file" }),
+  ).toHaveValue("march");
   await expect(page.getByRole("combobox", { name: "Target file" })).toHaveValue("april");
 });

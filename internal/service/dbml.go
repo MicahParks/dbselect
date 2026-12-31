@@ -87,48 +87,60 @@ func (s *Service) compareDBML(ctx context.Context, req *dbselectv1.CompareSchema
 
 // readDBML reads the file at path, or is what keeps it from being compared.
 func readDBML(path string) (*dbml.File, *dbselectv1.SchemaFileProblem, error) {
-	path, err := outfile.FullPath(path)
-	if err != nil {
-		return nil, nil, connect.NewError(connect.CodeInvalidArgument, err.Error())
+	text, problem, err := readSideFile(path, dbml.MaxSize)
+	if text == nil {
+		return nil, problem, err
 	}
-	problem := func(kind dbselectv1.SchemaFileProblemKind, message string) (*dbml.File, *dbselectv1.SchemaFileProblem, error) {
-		return nil, dbselectv1.SchemaFileProblem_builder{Kind: kind.Enum(), Message: new(message)}.Build(), nil
-	}
-	const unreadable = dbselectv1.SchemaFileProblemKind_SCHEMA_FILE_PROBLEM_KIND_UNREADABLE
-	// A pipe or a device would be read without end.
-	info, err := os.Stat(path)
-	switch {
-	case errors.Is(err, fs.ErrNotExist):
-		return problem(dbselectv1.SchemaFileProblemKind_SCHEMA_FILE_PROBLEM_KIND_GONE, "the file is not there")
-	case err != nil:
-		return problem(unreadable, err.Error())
-	case !info.Mode().IsRegular():
-		return problem(unreadable, "it is not a file")
-	}
-	in, err := os.Open(path)
-	if err != nil {
-		return problem(unreadable, err.Error())
-	}
-	defer in.Close()
-	text, err := io.ReadAll(io.LimitReader(in, dbml.MaxSize+1))
-	switch {
-	case err != nil:
-		return problem(unreadable, err.Error())
-	case !utf8.Valid(text):
-		return problem(unreadable, "it is not UTF-8 text")
+	if !utf8.Valid(text) {
+		return nil, fileProblem(unreadable, "it is not UTF-8 text"), nil
 	}
 	file, err := dbml.Parse(string(text))
 	var place *dbml.Error
 	switch {
 	case errors.As(err, &place):
-		_, found, _ := problem(unreadable, place.Message)
+		found := fileProblem(unreadable, place.Message)
 		found.SetLine(uint32(place.Line))
 		found.SetColumn(uint32(place.Column))
 		return nil, found, nil
 	case err != nil:
-		return problem(unreadable, err.Error())
+		return nil, fileProblem(unreadable, err.Error()), nil
 	case len(file.Tables) == 0:
-		return problem(dbselectv1.SchemaFileProblemKind_SCHEMA_FILE_PROBLEM_KIND_EMPTY, "the file names no table")
+		return nil, fileProblem(dbselectv1.SchemaFileProblemKind_SCHEMA_FILE_PROBLEM_KIND_EMPTY, "the file names no table"), nil
 	}
 	return file, nil, nil
+}
+
+const unreadable = dbselectv1.SchemaFileProblemKind_SCHEMA_FILE_PROBLEM_KIND_UNREADABLE
+
+func fileProblem(kind dbselectv1.SchemaFileProblemKind, message string) *dbselectv1.SchemaFileProblem {
+	return dbselectv1.SchemaFileProblem_builder{Kind: kind.Enum(), Message: new(message)}.Build()
+}
+
+// readSideFile reads a compare's file, at most a byte more than limit of it, or is what keeps it from being read.
+// The text is nil unless it was read.
+func readSideFile(path string, limit int64) ([]byte, *dbselectv1.SchemaFileProblem, error) {
+	path, err := outfile.FullPath(path)
+	if err != nil {
+		return nil, nil, connect.NewError(connect.CodeInvalidArgument, err.Error())
+	}
+	// A pipe or a device would be read without end.
+	info, err := os.Stat(path)
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		return nil, fileProblem(dbselectv1.SchemaFileProblemKind_SCHEMA_FILE_PROBLEM_KIND_GONE, "the file is not there"), nil
+	case err != nil:
+		return nil, fileProblem(unreadable, err.Error()), nil
+	case !info.Mode().IsRegular():
+		return nil, fileProblem(unreadable, "it is not a file"), nil
+	}
+	in, err := os.Open(path)
+	if err != nil {
+		return nil, fileProblem(unreadable, err.Error()), nil
+	}
+	defer in.Close()
+	text, err := io.ReadAll(io.LimitReader(in, limit+1))
+	if err != nil {
+		return nil, fileProblem(unreadable, err.Error()), nil
+	}
+	return text, nil, nil
 }

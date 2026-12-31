@@ -21,7 +21,8 @@ import { Busy } from "~/components/feedback";
 import { Capability, type DumpSwitch, type Engine } from "~/gen/dbselect/v1/connection_pb";
 import type { DatabaseTool } from "~/gen/dbselect/v1/database_tools_pb";
 import { engineText, partly } from "~/lib/engine";
-import { desktop } from "~/lib/desktop";
+import { autofocus } from "~/lib/autofocus";
+import { desktop, type SaveKind } from "~/lib/desktop";
 import { typed } from "~/lib/events";
 import { toolsQuery, TOOLS_SETTINGS } from "~/lib/tools";
 import { useWorkspace } from "~/workspace/context";
@@ -199,6 +200,7 @@ export function PathField({
   hint,
   onChange,
   onChoose,
+  first = false,
 }: {
   label: string;
   placeholder: string;
@@ -207,10 +209,13 @@ export function PathField({
   onChange: (value: string) => void;
   /** onChoose opens the OS's dialog; a browser has none, and the button is not drawn. */
   onChoose?: () => void;
+  /** first takes the focus as the dialog opens. */
+  first?: boolean;
 }) {
   return (
     <div className="tool-path">
       <wa-input
+        ref={first ? autofocus : undefined}
         label={label}
         className="mono-value"
         placeholder={placeholder}
@@ -235,21 +240,27 @@ export function PathField({
 
 /** SavePath is the file an export writes: typed, or named through the OS's save dialog where the shell has one. */
 export function SavePath({
+  kind = "export",
   named,
   extension,
   value,
   onChange,
+  first,
 }: {
+  /** kind titles the OS's dialog. */
+  kind?: SaveKind;
   /** named is the name the file is offered. */
   named: string;
   extension: string;
   value: string;
   /** onChange takes the path, and chosen too where the save dialog gave it, which asked before replacing a file. */
   onChange: (change: { path: string; chosen?: string }) => void;
+  /** first takes the focus as the dialog opens. */
+  first?: boolean;
 }) {
   const pick = desktop()?.pickSaveFile;
   const choose = async () => {
-    const picked = await pick?.("export", named, extension);
+    const picked = await pick?.(kind, named, extension);
     if (picked) {
       onChange({ path: picked, chosen: picked });
     }
@@ -265,6 +276,7 @@ export function SavePath({
           : "A path on the machine dbSelect runs on. A file that is already there is never replaced."
       }
       onChange={(path) => onChange({ path })}
+      first={first}
       onChoose={pick ? () => void choose() : undefined}
     />
   );

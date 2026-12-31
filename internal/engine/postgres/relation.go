@@ -114,6 +114,8 @@ func (d *DB) Relation(ctx context.Context, schema, name string) (*dbselectv1.Rel
 	r.SetComment(comment)
 	r.SetOwner(owner)
 	r.SetTablespace(tablespace)
+	r.SetOptions(clauses.options)
+	r.SetAccessMethod(clauses.accessMethod)
 	r.SetSizeBytes(uint64(max(size, 0)))
 	r.SetTotalSizeBytes(uint64(max(totalSize, 0)))
 	if d.cockroach && relkind == "r" {

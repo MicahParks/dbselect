@@ -1,0 +1,336 @@
+{
+  "dbselect_schema_snapshot": 1,
+  "engine": "sqlite",
+  "server_version": "3.54.1",
+  "schema": "main",
+  "taken": "2026-12-31T12:00:00Z",
+  "saved_by": "test",
+  "leaves_out": [
+    "rows",
+    "the database's own settings (PRAGMA)"
+  ],
+  "tables": [
+    {
+      "name": "everything",
+      "kind": "table",
+      "columns": [
+        {
+          "name": "id",
+          "type": "INTEGER"
+        },
+        {
+          "name": "part",
+          "type": "INT",
+          "nullable": true
+        },
+        {
+          "name": "Unit Price",
+          "type": "DECIMAL(10,2)",
+          "nullable": true,
+          "default": "-1.50"
+        },
+        {
+          "name": "note",
+          "type": "TEXT",
+          "nullable": true,
+          "default": "'it''s \\ one'"
+        },
+        {
+          "name": "any_value",
+          "nullable": true
+        },
+        {
+          "name": "code",
+          "type": "VARCHAR(20)",
+          "nullable": true
+        },
+        {
+          "name": "made",
+          "type": "TEXT",
+          "nullable": true,
+          "default": "CURRENT_TIMESTAMP"
+        },
+        {
+          "name": "day",
+          "type": "TEXT",
+          "nullable": true,
+          "default": "date('now')"
+        },
+        {
+          "name": "parent_id",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "total",
+          "type": "INTEGER",
+          "nullable": true,
+          "generated": "stored"
+        }
+      ],
+      "primary_key": [
+        "id",
+        "part"
+      ],
+      "constraints": [
+        {
+          "name": "everything_pk",
+          "kind": "primary_key",
+          "columns": [
+            "id",
+            "part"
+          ],
+          "definition": "PRIMARY KEY (\"id\", \"part\")"
+        },
+        {
+          "name": "everything_pair",
+          "kind": "unique",
+          "columns": [
+            "part",
+            "code"
+          ],
+          "definition": "UNIQUE (\"part\", \"code\")"
+        },
+        {
+          "name": "everything_parent_fk",
+          "kind": "foreign_key",
+          "columns": [
+            "parent_id"
+          ],
+          "references": {
+            "schema": "main",
+            "table": "parent",
+            "columns": [
+              "id"
+            ]
+          },
+          "on_delete": "SET NULL",
+          "on_update": "CASCADE",
+          "definition": "FOREIGN KEY (\"parent_id\") REFERENCES \"main\".\"parent\" (\"id\") ON DELETE SET NULL ON UPDATE CASCADE"
+        },
+        {
+          "name": "everything_kind",
+          "kind": "check",
+          "columns": [
+            "code",
+            "part",
+            "day"
+          ],
+          "check": "code IN ('a', 'b') OR (part > 0 AND day IS NOT NULL)",
+          "definition": "CHECK (code IN ('a', 'b') OR (part > 0 AND day IS NOT NULL))"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "everything_day",
+          "columns": [
+            "day"
+          ],
+          "unique": true,
+          "method": "btree",
+          "definition": "CREATE UNIQUE INDEX everything_day ON everything (day) WHERE part > 0"
+        },
+        {
+          "name": "everything_lower",
+          "columns": [
+            "(expression)"
+          ],
+          "method": "btree",
+          "definition": "CREATE INDEX everything_lower ON everything (lower(note))"
+        },
+        {
+          "name": "everything_pair",
+          "columns": [
+            "part",
+            "code"
+          ],
+          "unique": true,
+          "method": "btree",
+          "definition": "UNIQUE (\"part\", \"code\")"
+        },
+        {
+          "name": "everything_pk",
+          "columns": [
+            "id",
+            "part"
+          ],
+          "unique": true,
+          "primary": true,
+          "method": "btree",
+          "definition": "PRIMARY KEY (\"id\", \"part\")"
+        }
+      ],
+      "triggers": [
+        {
+          "name": "everything_touch",
+          "definition": [
+            "CREATE TRIGGER everything_touch AFTER UPDATE ON everything BEGIN",
+            "  UPDATE everything SET note = 'u' WHERE id = NEW.id AND note = '';",
+            "END"
+          ]
+        }
+      ],
+      "definition": [
+        "CREATE TABLE everything (id INTEGER NOT NULL, part int, \"Unit Price\" DECIMAL(10,2) DEFAULT -1.50, note TEXT DEFAULT 'it''s \\ one', any_value,",
+        "  code VARCHAR(20) COLLATE NOCASE, made TEXT DEFAULT CURRENT_TIMESTAMP, day TEXT DEFAULT (date('now')), parent_id INTEGER,",
+        "  total INTEGER GENERATED ALWAYS AS (part * 2) STORED,",
+        "  CONSTRAINT everything_pk PRIMARY KEY (id, part), CONSTRAINT everything_pair UNIQUE (part, code),",
+        "  CONSTRAINT everything_parent_fk FOREIGN KEY (parent_id) REFERENCES parent (id) ON UPDATE CASCADE ON DELETE SET NULL,",
+        "  -- a comment; with a quote '",
+        "  CONSTRAINT everything_kind CHECK (code IN ('a', 'b') OR (part > 0 AND day IS NOT NULL)));"
+      ]
+    },
+    {
+      "name": "exact",
+      "kind": "table",
+      "columns": [
+        {
+          "name": "a",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "b",
+          "type": "TEXT",
+          "nullable": true
+        }
+      ],
+      "definition": "CREATE TABLE exact (a INTEGER, b TEXT) STRICT;"
+    },
+    {
+      "name": "odd \" name.é",
+      "kind": "table",
+      "columns": [
+        {
+          "name": " a b",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "SELECT",
+          "type": "TEXT",
+          "nullable": true
+        }
+      ],
+      "definition": "CREATE TABLE \"odd \"\" name.é\" (\" a b\" integer, \"SELECT\" text);"
+    },
+    {
+      "name": "pairs",
+      "kind": "table",
+      "columns": [
+        {
+          "name": "a",
+          "type": "INTEGER"
+        },
+        {
+          "name": "b",
+          "type": "INTEGER"
+        }
+      ],
+      "primary_key": [
+        "a",
+        "b"
+      ],
+      "constraints": [
+        {
+          "name": "sqlite_autoindex_pairs_1",
+          "kind": "primary_key",
+          "columns": [
+            "a",
+            "b"
+          ],
+          "definition": "PRIMARY KEY (\"a\", \"b\")"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_pairs_1",
+          "columns": [
+            "a",
+            "b"
+          ],
+          "unique": true,
+          "primary": true,
+          "method": "btree",
+          "definition": "PRIMARY KEY (\"a\", \"b\")"
+        }
+      ],
+      "definition": "CREATE TABLE pairs (a INTEGER, b INTEGER, PRIMARY KEY (a, b)) WITHOUT ROWID;"
+    },
+    {
+      "name": "parent",
+      "kind": "table",
+      "columns": [
+        {
+          "name": "id",
+          "type": "INTEGER",
+          "nullable": true,
+          "identity": "rowid"
+        },
+        {
+          "name": "code",
+          "type": "TEXT"
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "constraints": [
+        {
+          "name": "parent_pkey",
+          "kind": "primary_key",
+          "columns": [
+            "id"
+          ],
+          "definition": "PRIMARY KEY (\"id\")"
+        },
+        {
+          "name": "sqlite_autoindex_parent_1",
+          "kind": "unique",
+          "columns": [
+            "code"
+          ],
+          "definition": "UNIQUE (\"code\")"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sqlite_autoindex_parent_1",
+          "columns": [
+            "code"
+          ],
+          "unique": true,
+          "method": "btree",
+          "definition": "UNIQUE (\"code\")"
+        }
+      ],
+      "definition": "CREATE TABLE parent (id INTEGER PRIMARY KEY AUTOINCREMENT, code TEXT NOT NULL UNIQUE);"
+    }
+  ],
+  "views": [
+    {
+      "name": "noted",
+      "kind": "view",
+      "columns": [
+        {
+          "name": "id",
+          "type": "INTEGER",
+          "nullable": true
+        },
+        {
+          "name": "note",
+          "type": "TEXT",
+          "nullable": true
+        }
+      ],
+      "query": [
+        "SELECT id, note",
+        "FROM everything WHERE note IS NOT NULL"
+      ],
+      "definition": [
+        "CREATE VIEW noted AS SELECT id, note",
+        "FROM everything WHERE note IS NOT NULL;"
+      ]
+    }
+  ]
+}

@@ -1,6 +1,9 @@
 import "@awesome.me/webawesome-pro/dist/components/button/button.js";
+import "@awesome.me/webawesome-pro/dist/components/checkbox/checkbox.js";
+import type WaCheckbox from "@awesome.me/webawesome-pro/dist/components/checkbox/checkbox.js";
 import "@awesome.me/webawesome-pro/dist/components/tooltip/tooltip.js";
 import { faArrowsRotate } from "@fortawesome/sharp-solid-svg-icons/faArrowsRotate";
+import { faCameraRetro } from "@fortawesome/sharp-solid-svg-icons/faCameraRetro";
 import { faChevronDown } from "@fortawesome/sharp-solid-svg-icons/faChevronDown";
 import { faChevronRight } from "@fortawesome/sharp-solid-svg-icons/faChevronRight";
 import { faFilterSlash } from "@fortawesome/sharp-solid-svg-icons/faFilterSlash";
@@ -30,6 +33,7 @@ import { usePersistedNumber } from "~/lib/persist";
 import { invalidateCatalog } from "~/lib/session";
 import { countOf } from "~/lib/text";
 import { SqlText } from "~/table/sql-text";
+import { openSnapshot, type Snapped } from "~/tools/open";
 import { useConfirmedWrite } from "~/workspace/confirm-writes";
 import { useWorkspace } from "~/workspace/context";
 import { tabHref } from "~/workspace/store";
@@ -44,6 +48,9 @@ import { appliable, changesOf, chosen, grouped, matching, setAll, type Overrides
  */
 const kept = new Map<string, Overrides>();
 
+/** snapshotFirst are the compares whose target is saved to a file before anything is applied to it, by place. */
+const snapshotFirst = new Set<string>();
+
 /**
  * Differences are a compare's result: every difference under its object with a box, ticked but for what drops or
  * may lose data, and under them what the ticked ones come to, their statements, Open as SQL, and Apply.
@@ -54,6 +61,7 @@ export function Differences({
   targetSchema,
   comparing,
   onCompare,
+  source,
   fromFile,
 }: {
   differences: SchemaDifference[];
@@ -63,11 +71,13 @@ export function Differences({
   /** comparing is true while the schemas are read again. */
   comparing: boolean;
   onCompare: () => Promise<unknown>;
+  /** source is the source where it is a connection's schema. */
+  source: { connectionId: string; schema: string } | undefined;
   /**
    * fromFile is a source that is a file: its name, what is said of it over the list, and what Apply leaves out of
    * it. Its SQL is not of a database the customer has, so all of it is shown before any runs.
    */
-  fromFile?: { name: string; lead: ReactNode; leaves: string };
+  fromFile?: { name: string; lead: ReactNode; leaves: string; whole: boolean };
 }) {
   const { connection, store } = useWorkspace();
   const navigate = useNavigate();
@@ -84,6 +94,7 @@ export function Differences({
   );
   const [sqlOpen, setSqlOpen] = usePersistedNumber("dbselect.compareSql", 0);
   const [confirming, setConfirming] = useState(false);
+  const [saving, setSaving] = useState(() => snapshotFirst.has(place));
   const fold = useId();
   const applyId = useId();
 
@@ -143,7 +154,7 @@ export function Differences({
   const confirmed = useConfirmedWrite();
   const [asked, setAsked] = useState(false);
   // What drops, may lose data, or blocks a table is asked about by name: that dialog is the confirmation.
-  const begin = () =>
+  const ask = () =>
     risky.length > 0 || loud.length > 0 || fromFile
       ? setConfirming(true)
       : confirmed({
@@ -153,6 +164,18 @@ export function Differences({
           statements: plan,
           run: () => apply.mutate(changes),
         });
+  // The file is written before anything is asked, and nothing is applied where it is not.
+  const begin = () => {
+    if (saving) {
+      openSnapshot({ schema: targetSchema, onSaved: ask });
+    } else {
+      ask();
+    }
+  };
+  const snapshots: { id: string; of: string; snapped: Snapped }[] = [
+    ...(source ? [{ id: "source", of: "source", snapped: source }] : []),
+    { id: "target", of: "target", snapped: { schema: targetSchema } },
+  ];
   const start = () => (impact.reading ? setAsked(true) : begin());
   const begun = useRef(begin);
   useEffect(() => {
@@ -217,6 +240,14 @@ export function Differences({
       disabled: working,
       onSelect: () => checkAll(true),
     },
+    ...snapshots.map(({ id, of, snapped }): ToolbarItem => ({
+      id: `snapshot-${id}`,
+      label: `Save snapshot of ${of}…`,
+      icon: faCameraRetro,
+      place: "more",
+      why: `The structure of ${snapped.schema}, in a file to compare with later`,
+      onSelect: () => openSnapshot(snapped),
+    })),
   ];
 
   useCommands((): Command[] => [
@@ -399,6 +430,24 @@ export function Differences({
               This session is read-only, so nothing is applied from it.
             </span>
           )}
+          {!connection.readOnly && (
+            <wa-checkbox
+              size="s"
+              checked={saving}
+              disabled={working}
+              onInput={(e) => {
+                const on = (e.target as WaCheckbox).checked;
+                setSaving(on);
+                if (on) {
+                  snapshotFirst.add(place);
+                } else {
+                  snapshotFirst.delete(place);
+                }
+              }}
+            >
+              Save a snapshot of {targetName} first
+            </wa-checkbox>
+          )}
           <wa-button
             size="s"
             appearance="outlined"
@@ -442,7 +491,14 @@ export function Differences({
         picked={picked}
         loud={loud}
         transactional={transactional}
-        script={fromFile && { file: fromFile.name, leaves: fromFile.leaves, statements: plan }}
+        script={
+          fromFile && {
+            file: fromFile.name,
+            leaves: fromFile.leaves,
+            whole: fromFile.whole,
+            statements: plan,
+          }
+        }
         onApply={() => {
           setConfirming(false);
           apply.mutate(changes);

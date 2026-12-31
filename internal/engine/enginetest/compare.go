@@ -140,6 +140,7 @@ func CompareSuite(t *testing.T, c Comparing) {
 	}
 
 	first := compare(t)
+	t.Run("snapshot", func(t *testing.T) { Snapshots(t, c, first) })
 	if got, want := slices.Sorted(slices.Values(shown(first))), slices.Sorted(slices.Values(c.want())); !slices.Equal(got, want) {
 		t.Fatalf("got %q\nwant %q\n%s", got, want, differ(first))
 	}

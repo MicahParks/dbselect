@@ -31,7 +31,7 @@ WHERE o.object_id = OBJECT_ID(@p1) AND o.type IN ('U', 'V')`
 
 	columnsSQL = `
 SELECT c.name, c.column_id, TYPE_NAME(c.user_type_id), c.max_length, c.precision, c.scale, c.is_nullable,
-       c.is_identity, COALESCE(dc.definition, ''), COALESCE(cc.definition, ''),
+       c.is_identity, COALESCE(dc.definition, ''), COALESCE(dc.name, ''), COALESCE(cc.definition, ''),
        COALESCE((SELECT CAST(ep.value AS NVARCHAR(4000)) FROM sys.extended_properties ep
                  WHERE ep.class = 1 AND ep.major_id = c.object_id AND ep.minor_id = c.column_id AND ep.name = 'MS_Description'), ''),
        CAST(CASE WHEN EXISTS (SELECT 1 FROM sys.indexes i
@@ -126,11 +126,11 @@ func (d *DB) Relation(ctx context.Context, schema, name string) (*dbselectv1.Rel
 	}
 
 	err = d.each(ctx, columnsSQL, target, func(rows *sql.Rows) error {
-		var columnName, dataType, defaultValue, computed, columnComment string
+		var columnName, dataType, defaultValue, defaultName, computed, columnComment string
 		var ordinal uint32
 		var maxLength, precision, scale int
 		var nullable, identity, primary bool
-		if err := rows.Scan(&columnName, &ordinal, &dataType, &maxLength, &precision, &scale, &nullable, &identity, &defaultValue, &computed, &columnComment, &primary); err != nil {
+		if err := rows.Scan(&columnName, &ordinal, &dataType, &maxLength, &precision, &scale, &nullable, &identity, &defaultValue, &defaultName, &computed, &columnComment, &primary); err != nil {
 			return err
 		}
 		declared := typeName(dataType, maxLength, precision, scale)
@@ -148,6 +148,7 @@ func (d *DB) Relation(ctx context.Context, schema, name string) (*dbselectv1.Rel
 			c.SetGenerated(computed)
 		case defaultValue != "":
 			c.SetDefaultValue(defaultValue)
+			c.SetDefaultName(defaultName)
 		}
 		if identity {
 			c.SetIdentity("identity")

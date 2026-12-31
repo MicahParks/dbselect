@@ -2,7 +2,6 @@ package service
 
 import (
 	"context"
-	"errors"
 	"fmt"
 
 	"connectrpc.com/connect/v2"
@@ -14,8 +13,11 @@ import (
 )
 
 func (s *Service) CompareSchemas(ctx context.Context, req *dbselectv1.CompareSchemasRequest) (*dbselectv1.CompareSchemasResponse, error) {
-	if req.HasDbml() {
+	switch {
+	case req.HasDbml():
 		return s.compareDBML(ctx, req)
+	case req.HasSnapshot():
+		return s.compareSnapshot(ctx, req)
 	}
 	source, err := openConn(ctx, req.GetLive().GetConnectionId())
 	if err != nil {
@@ -117,11 +119,8 @@ func (s *Service) AssessSchemaChanges(ctx context.Context, req *dbselectv1.Asses
 // readSchema is a schema as the catalog lists it and all of it read, one the catalog does not list not_found.
 func readSchema(ctx context.Context, conn *session.Conn, schema string) (*dbselectv1.Schema, *engine.SchemaSnapshot, error) {
 	listed, snapshot, err := engine.ReadWhole(ctx, conn.DB, schema)
-	if errors.Is(err, engine.ErrSchemaNotFound) {
-		return nil, nil, connect.NewError(connect.CodeNotFound, err.Error())
-	}
 	if err != nil {
-		return nil, nil, rpcError(conn.DB, err)
+		return nil, nil, schemaError(conn.DB, err)
 	}
 	return listed, snapshot, nil
 }

@@ -43,18 +43,21 @@ export function SqlText({
   text,
   label,
   className = "",
+  unseen = false,
 }: {
   text: string;
   /** label names the block for assistive technology and for a spec. */
   label?: string;
   className?: string;
+  /** unseen writes out each character that does not show, for SQL that comes from a file. */
+  unseen?: boolean;
 }) {
   const { connection, traits } = useWorkspace();
   const dialect = traits?.editorDialect ?? "";
   const sql = speaksSql(connection.engine);
   const shown = useMemo(
-    () => (sql ? colored(text, sqlDialect(dialect)) : text),
-    [text, dialect, sql],
+    () => (sql ? colored(text, sqlDialect(dialect), unseen ? seen : undefined) : text),
+    [text, dialect, sql, unseen],
   );
   return (
     <pre className={`ddl ${className}`.trim()} aria-label={label} tabIndex={0}>

@@ -76,4 +76,7 @@ func testCompare(t *testing.T, url string) {
 			"CREATE SEQUENCE {schema}.cmp_old_seq",
 		},
 	})
+	t.Run("kept snapshot", func(t *testing.T) {
+		enginetest.KeptSnapshot(t, db, "dbselect_kept", []string{"DROP SCHEMA IF EXISTS {schema} CASCADE"})
+	})
 }

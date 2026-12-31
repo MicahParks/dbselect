@@ -103,7 +103,9 @@ export interface DiagramTab {
 export type CompareView = "structure" | "data";
 
 /** SourceFormat is what a file that stands for a schema is written in. */
-export type SourceFormat = "dbml";
+export type SourceFormat = "dbml" | "snapshot";
+
+const sourceFormats: SourceFormat[] = ["dbml", "snapshot"];
 
 /** ComparedFile is a file as a compare's source, read from its path each time. */
 export interface ComparedFile {
@@ -764,7 +766,7 @@ function isComparedFile(file: unknown): boolean {
   return (
     f === undefined ||
     (typeof f === "object" &&
-      f.format === "dbml" &&
+      sourceFormats.includes(f.format) &&
       typeof f.path === "string" &&
       ["string", "undefined"].includes(typeof f.schema))
   );
@@ -805,10 +807,11 @@ export function compareHref(connectionId: string, c: Comparison): string {
 /** comparisonOf is the comparison a compare's query names. */
 export function comparisonOf(search: string): Comparison {
   const query = new URLSearchParams(search);
-  const path = query.get("dbml");
+  const format = sourceFormats.find((f) => query.get(f)) ?? "dbml";
+  const path = query.get(format);
   const schema = query.get("schema");
   return {
-    ...(path ? { file: { format: "dbml", path, ...(schema === null ? {} : { schema }) } } : {}),
+    ...(path ? { file: { format, path, ...(schema === null ? {} : { schema }) } } : {}),
     source: query.get(COMPARE_KEYS.source) ?? "",
     sourceSchema: query.get(COMPARE_KEYS.sourceSchema) ?? "",
     targetSchema: query.get(COMPARE_KEYS.targetSchema) ?? "",

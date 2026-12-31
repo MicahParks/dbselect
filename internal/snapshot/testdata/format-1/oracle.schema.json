@@ -1,0 +1,414 @@
+{
+  "dbselect_schema_snapshot": 1,
+  "engine": "oracle",
+  "server_version": "26ai (23.26.4.0.0)",
+  "schema": "DBSELECT_KEPT",
+  "taken": "2026-12-31T12:00:00Z",
+  "saved_by": "test",
+  "leaves_out": [
+    "rows",
+    "grants",
+    "tablespaces and storage",
+    "synonyms, object types, and jobs"
+  ],
+  "tables": [
+    {
+      "name": "DAYS",
+      "kind": "table",
+      "columns": [
+        {
+          "name": "ID",
+          "type": "NUMBER(10)",
+          "nullable": true
+        },
+        {
+          "name": "DAY",
+          "type": "DATE"
+        }
+      ],
+      "definition": [
+        "CREATE TABLE \"DBSELECT_KEPT\".\"DAYS\" ",
+        "   (\t\"ID\" NUMBER(10,0), ",
+        "\t\"DAY\" DATE NOT NULL ENABLE",
+        "   ) ",
+        "  PARTITION BY RANGE (\"DAY\") ",
+        " (PARTITION \"P2026\"  VALUES LESS THAN (TO_DATE(' 2027-01-01 00:00:00', 'SYYYY-MM-DD HH24:MI:SS', 'NLS_CALENDAR=GREGORIAN')) , ",
+        " PARTITION \"LATER\"  VALUES LESS THAN (MAXVALUE) )"
+      ]
+    },
+    {
+      "name": "EVERYTHING",
+      "kind": "table",
+      "comment": [
+        "one line",
+        "and another, \"quotes\", a \\ and é ✓"
+      ],
+      "columns": [
+        {
+          "name": "ID",
+          "type": "NUMBER",
+          "identity": "identity"
+        },
+        {
+          "name": "PART",
+          "type": "NUMBER(4)"
+        },
+        {
+          "name": "Unit Price",
+          "type": "NUMBER(10,2)",
+          "nullable": true,
+          "default": "-1.50",
+          "comment": "in <euros> & cents"
+        },
+        {
+          "name": "NOTE",
+          "type": "VARCHAR2(40)",
+          "nullable": true,
+          "default": "'it''s \\ one'"
+        },
+        {
+          "name": "BODY",
+          "type": "CLOB",
+          "nullable": true
+        },
+        {
+          "name": "CODE",
+          "type": "VARCHAR2(20 CHAR)",
+          "nullable": true
+        },
+        {
+          "name": "MADE",
+          "type": "TIMESTAMP(3) WITH TIME ZONE",
+          "nullable": true,
+          "default": "SYSTIMESTAMP"
+        },
+        {
+          "name": "DAY",
+          "type": "DATE",
+          "nullable": true,
+          "default": "DATE '2026-01-31'"
+        },
+        {
+          "name": "RAW_KEY",
+          "type": "RAW(16)",
+          "nullable": true
+        },
+        {
+          "name": "SPAN",
+          "type": "INTERVAL DAY(3) TO SECOND(4)",
+          "nullable": true
+        },
+        {
+          "name": "PARENT_ID",
+          "type": "NUMBER(10)",
+          "nullable": true
+        },
+        {
+          "name": "TOTAL",
+          "type": "NUMBER",
+          "nullable": true,
+          "generated": "\"PART\"*2"
+        }
+      ],
+      "primary_key": [
+        "ID",
+        "PART"
+      ],
+      "constraints": [
+        {
+          "name": "EVERYTHING_PK",
+          "kind": "primary_key",
+          "columns": [
+            "ID",
+            "PART"
+          ],
+          "definition": "PRIMARY KEY (\"ID\", \"PART\")"
+        },
+        {
+          "name": "EVERYTHING_PAIR",
+          "kind": "unique",
+          "columns": [
+            "PART",
+            "CODE"
+          ],
+          "definition": "UNIQUE (\"PART\", \"CODE\")"
+        },
+        {
+          "name": "EVERYTHING_PARENT_FK",
+          "kind": "foreign_key",
+          "columns": [
+            "PARENT_ID"
+          ],
+          "references": {
+            "schema": "DBSELECT_KEPT",
+            "table": "PARENT",
+            "columns": [
+              "ID"
+            ]
+          },
+          "on_delete": "SET NULL",
+          "definition": "FOREIGN KEY (\"PARENT_ID\") REFERENCES \"DBSELECT_KEPT\".\"PARENT\" (\"ID\") ON DELETE SET NULL"
+        },
+        {
+          "name": "EVERYTHING_KIND",
+          "kind": "check",
+          "columns": [
+            "DAY",
+            "CODE",
+            "PART"
+          ],
+          "check": "code IN ('a', 'b') OR (part > 0 AND day IS NOT NULL)",
+          "definition": "CHECK (code IN ('a', 'b') OR (part > 0 AND day IS NOT NULL))"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "EVERYTHING_DAY",
+          "columns": [
+            "DAY"
+          ],
+          "unique": true,
+          "method": "normal",
+          "definition": "CREATE UNIQUE INDEX \"DBSELECT_KEPT\".\"EVERYTHING_DAY\" ON \"DBSELECT_KEPT\".\"EVERYTHING\" (\"DAY\")"
+        },
+        {
+          "name": "EVERYTHING_LOWER",
+          "columns": [
+            "LOWER(\"NOTE\")"
+          ],
+          "method": "function-based normal",
+          "definition": "CREATE INDEX \"DBSELECT_KEPT\".\"EVERYTHING_LOWER\" ON \"DBSELECT_KEPT\".\"EVERYTHING\" (LOWER(\"NOTE\"))"
+        },
+        {
+          "name": "EVERYTHING_PAIR",
+          "columns": [
+            "PART",
+            "CODE"
+          ],
+          "unique": true,
+          "method": "normal",
+          "definition": "CREATE UNIQUE INDEX \"DBSELECT_KEPT\".\"EVERYTHING_PAIR\" ON \"DBSELECT_KEPT\".\"EVERYTHING\" (\"PART\", \"CODE\")"
+        },
+        {
+          "name": "EVERYTHING_PK",
+          "columns": [
+            "ID",
+            "PART"
+          ],
+          "unique": true,
+          "primary": true,
+          "method": "normal",
+          "definition": "PRIMARY KEY (\"ID\", \"PART\")"
+        }
+      ],
+      "triggers": [
+        {
+          "name": "EVERYTHING_OFF",
+          "disabled": true,
+          "definition": [
+            "CREATE OR REPLACE TRIGGER DBSELECT_KEPT.everything_off AFTER DELETE ON DBSELECT_KEPT.everything",
+            "BEGIN NULL; END;"
+          ]
+        },
+        {
+          "name": "EVERYTHING_TOUCH",
+          "definition": [
+            "CREATE OR REPLACE TRIGGER DBSELECT_KEPT.everything_touch BEFORE INSERT OR UPDATE ON DBSELECT_KEPT.everything FOR EACH ROW",
+            "BEGIN",
+            "  :NEW.note := NVL(:NEW.note, ' '); -- a semicolon; and a quote '",
+            "END;"
+          ]
+        }
+      ],
+      "definition": [
+        "CREATE TABLE \"DBSELECT_KEPT\".\"EVERYTHING\" ",
+        "   (\t\"ID\" NUMBER GENERATED BY DEFAULT AS IDENTITY MINVALUE 1 MAXVALUE 9999999999999999999999999999 INCREMENT BY 1 CACHE 20 NOORDER  NOCYCLE  NOKEEP  NOSCALE  NOT NULL ENABLE, ",
+        "\t\"PART\" NUMBER(4,0), ",
+        "\t\"Unit Price\" NUMBER(10,2) DEFAULT -1.50, ",
+        "\t\"NOTE\" VARCHAR2(40) DEFAULT 'it''s \\ one', ",
+        "\t\"BODY\" CLOB, ",
+        "\t\"CODE\" VARCHAR2(20 CHAR), ",
+        "\t\"MADE\" TIMESTAMP (3) WITH TIME ZONE DEFAULT SYSTIMESTAMP, ",
+        "\t\"DAY\" DATE DEFAULT DATE '2026-01-31', ",
+        "\t\"RAW_KEY\" RAW(16), ",
+        "\t\"SPAN\" INTERVAL DAY (3) TO SECOND (4), ",
+        "\t\"PARENT_ID\" NUMBER(10,0), ",
+        "\t\"TOTAL\" NUMBER GENERATED ALWAYS AS (\"PART\"*2) VIRTUAL , ",
+        "\t CONSTRAINT \"EVERYTHING_KIND\" CHECK (code IN ('a', 'b') OR (part > 0 AND day IS NOT NULL)) ENABLE, ",
+        "\t CONSTRAINT \"EVERYTHING_PK\" PRIMARY KEY (\"ID\", \"PART\")",
+        "  USING INDEX  ENABLE, ",
+        "\t CONSTRAINT \"EVERYTHING_PAIR\" UNIQUE (\"PART\", \"CODE\")",
+        "  USING INDEX  ENABLE, ",
+        "\t CONSTRAINT \"EVERYTHING_PARENT_FK\" FOREIGN KEY (\"PARENT_ID\")",
+        "\t  REFERENCES \"DBSELECT_KEPT\".\"PARENT\" (\"ID\") ON DELETE SET NULL ENABLE",
+        "   )"
+      ]
+    },
+    {
+      "name": "PARENT",
+      "kind": "table",
+      "columns": [
+        {
+          "name": "ID",
+          "type": "NUMBER(10)"
+        },
+        {
+          "name": "CODE",
+          "type": "VARCHAR2(20)"
+        }
+      ],
+      "primary_key": [
+        "ID"
+      ],
+      "constraints": [
+        {
+          "name": "PARENT_PK",
+          "kind": "primary_key",
+          "columns": [
+            "ID"
+          ],
+          "definition": "PRIMARY KEY (\"ID\")"
+        },
+        {
+          "name": "PARENT_CODE",
+          "kind": "unique",
+          "columns": [
+            "CODE"
+          ],
+          "definition": "UNIQUE (\"CODE\")"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "PARENT_CODE",
+          "columns": [
+            "CODE"
+          ],
+          "unique": true,
+          "method": "normal",
+          "definition": "CREATE UNIQUE INDEX \"DBSELECT_KEPT\".\"PARENT_CODE\" ON \"DBSELECT_KEPT\".\"PARENT\" (\"CODE\")"
+        },
+        {
+          "name": "PARENT_PK",
+          "columns": [
+            "ID"
+          ],
+          "unique": true,
+          "primary": true,
+          "method": "normal",
+          "definition": "PRIMARY KEY (\"ID\")"
+        }
+      ],
+      "definition": [
+        "CREATE TABLE \"DBSELECT_KEPT\".\"PARENT\" ",
+        "   (\t\"ID\" NUMBER(10,0), ",
+        "\t\"CODE\" VARCHAR2(20) NOT NULL ENABLE, ",
+        "\t CONSTRAINT \"PARENT_PK\" PRIMARY KEY (\"ID\")",
+        "  USING INDEX  ENABLE, ",
+        "\t CONSTRAINT \"PARENT_CODE\" UNIQUE (\"CODE\")",
+        "  USING INDEX  ENABLE",
+        "   )"
+      ]
+    },
+    {
+      "name": "odd name.é",
+      "kind": "table",
+      "columns": [
+        {
+          "name": " a b",
+          "type": "NUMBER(*,0)",
+          "nullable": true
+        },
+        {
+          "name": "SELECT",
+          "type": "CLOB",
+          "nullable": true
+        }
+      ],
+      "definition": [
+        "CREATE TABLE \"DBSELECT_KEPT\".\"odd name.é\" ",
+        "   (\t\" a b\" NUMBER(*,0), ",
+        "\t\"SELECT\" CLOB",
+        "   )"
+      ]
+    }
+  ],
+  "views": [
+    {
+      "name": "NOTED",
+      "kind": "view",
+      "columns": [
+        {
+          "name": "ID",
+          "type": "NUMBER",
+          "identity": "identity"
+        },
+        {
+          "name": "NOTE",
+          "type": "VARCHAR2(40)",
+          "nullable": true
+        }
+      ],
+      "query": "SELECT id, note FROM DBSELECT_KEPT.everything WHERE note IS NOT NULL WITH READ ONLY"
+    }
+  ],
+  "sequences": [
+    {
+      "name": "ISEQ$$_106257",
+      "type": "NUMBER",
+      "increment": "1",
+      "min": "1",
+      "max": "9999999999999999999999999999",
+      "cache": "20",
+      "owned_by": "DBSELECT_KEPT.EVERYTHING.ID"
+    },
+    {
+      "name": "TICKETS",
+      "type": "NUMBER",
+      "increment": "5",
+      "min": "10",
+      "max": "9000",
+      "cache": "7",
+      "cycle": true
+    }
+  ],
+  "routines": [
+    {
+      "id": "ADD_TWO",
+      "name": "ADD_TWO",
+      "kind": "function",
+      "arguments": [
+        {
+          "name": "A",
+          "type": "NUMBER"
+        },
+        {
+          "name": "B",
+          "type": "NUMBER",
+          "optional": true
+        }
+      ],
+      "returns": "NUMBER",
+      "language": "PL/SQL",
+      "source": "CREATE OR REPLACE FUNCTION add_two(a NUMBER, b NUMBER DEFAULT 2) RETURN NUMBER IS BEGIN RETURN a + b; END;"
+    },
+    {
+      "id": "NOTHING",
+      "name": "NOTHING",
+      "kind": "procedure",
+      "arguments": [
+        {
+          "name": "A",
+          "type": "NUMBER"
+        },
+        {
+          "name": "B",
+          "mode": "out",
+          "type": "NUMBER"
+        }
+      ],
+      "language": "PL/SQL",
+      "source": "CREATE OR REPLACE PROCEDURE nothing(a IN NUMBER, b OUT NUMBER) IS BEGIN b := a; END;"
+    }
+  ]
+}

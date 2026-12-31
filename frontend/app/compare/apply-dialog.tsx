@@ -9,6 +9,9 @@ import { SqlText } from "~/table/sql-text";
 import { DangerDialog } from "./danger-dialog";
 import { described, droppedTables } from "./model";
 
+const ANYTHING =
+  "A view, a trigger, or a default in a file can carry any SQL: read every statement before you apply it. ";
+
 /**
  * ApplyDialog asks before a compare's ticked changes drop something, may lose data, or block a table, and names each.
  * A table's drop takes its name typed, as the Structure tab's does; several take the target schema's, which is also what a
@@ -35,8 +38,11 @@ export function ApplyDialog({
   loud: Judged[];
   /** transactional is a target whose schema changes are applied whole or not at all. */
   transactional: boolean;
-  /** script is what the changes of a file run: the file's name, what is left out of it, and every statement. */
-  script?: { file: string; leaves: string; statements: () => Promise<string[]> };
+  /**
+   * script is what the changes of a file run: the file's name, what is left out of it, whether it brings views and
+   * triggers of its own, and every statement.
+   */
+  script?: { file: string; leaves: string; whole: boolean; statements: () => Promise<string[]> };
   onApply: () => void;
   onClose: () => void;
 }) {
@@ -58,8 +64,8 @@ export function ApplyDialog({
         ? ", and every lock is held to its end"
         : "";
   const runs = transactional
-    ? `They run in one transaction, all applied or none${held}.`
-    : "They run one statement at a time and this database cannot roll a schema change back: a refusal leaves those before it applied.";
+    ? `The changes run in one transaction, all applied or none${held}.`
+    : "The changes run one statement at a time and this database cannot roll a schema change back: a refusal leaves those before it applied.";
   return (
     <DangerDialog
       open={open}
@@ -69,14 +75,19 @@ export function ApplyDialog({
           {script?.leaves && <>{script.leaves} </>}
           {script && risky.length === 0 && (
             <>
-              This SQL comes from <span className="mono">{script.file}</span>: read it before it
-              runs in {targetName}.{" "}
+              This SQL comes from <span className="mono">{script.file}</span>
+              {script.whole ? `. ${ANYTHING}` : `: read it before it runs in ${targetName}. `}
             </>
           )}
           {risky.length > 0 && (
             <>
               {countOf(risky.length, "of these changes drops", "of these changes drop")} something
               or may lose data in {targetName}.{" "}
+              {script?.whole && (
+                <>
+                  This SQL comes from <span className="mono">{script.file}</span>. {ANYTHING}
+                </>
+              )}
             </>
           )}
           {loud.length > 0 && (
@@ -122,6 +133,7 @@ export function ApplyDialog({
             text={planned.data.join("\n")}
             label="Every statement that will run"
             className="compare-statements"
+            unseen
           />
         ) : (
           <Busy>Writing the statements…</Busy>

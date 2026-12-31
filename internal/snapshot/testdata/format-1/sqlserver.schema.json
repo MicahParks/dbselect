@@ -1,0 +1,343 @@
+{
+  "dbselect_schema_snapshot": 1,
+  "engine": "sqlserver",
+  "server_version": "2025 (17.0.5065.9)",
+  "schema": "dbselect_kept",
+  "taken": "2026-12-31T12:00:00Z",
+  "saved_by": "test",
+  "leaves_out": [
+    "rows",
+    "grants and owners",
+    "filegroups and partition schemes",
+    "collations, and an identity's seed",
+    "types and synonyms",
+    "extended properties but the comments on a table, a view, and their columns"
+  ],
+  "tables": [
+    {
+      "name": "everything",
+      "kind": "table",
+      "comment": "one line, a tab\t\"quotes\", a \\ and é ✓",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "identity": "identity"
+        },
+        {
+          "name": "part",
+          "type": "smallint"
+        },
+        {
+          "name": "Unit Price",
+          "type": "decimal(10,2)",
+          "nullable": true,
+          "default": "((-1.50))",
+          "default_name": "everything_price",
+          "comment": "in <euros> & cents"
+        },
+        {
+          "name": "note",
+          "type": "nvarchar(40)",
+          "nullable": true,
+          "default": "(N'it''s \\ one')",
+          "default_name": "everything_note"
+        },
+        {
+          "name": "body",
+          "type": "nvarchar(max)",
+          "nullable": true
+        },
+        {
+          "name": "code",
+          "type": "varchar(20)",
+          "nullable": true
+        },
+        {
+          "name": "made",
+          "type": "datetime2(3)",
+          "nullable": true,
+          "default": "(sysutcdatetime())",
+          "default_name": "everything_made"
+        },
+        {
+          "name": "day",
+          "type": "date",
+          "nullable": true,
+          "default": "('2026-01-31')",
+          "default_name": "everything_first"
+        },
+        {
+          "name": "key",
+          "type": "uniqueidentifier",
+          "nullable": true,
+          "default": "(newid())",
+          "default_name": "everything_key"
+        },
+        {
+          "name": "cash",
+          "type": "money",
+          "nullable": true
+        },
+        {
+          "name": "ticket",
+          "type": "int",
+          "nullable": true,
+          "default": "(NEXT VALUE FOR [dbselect_kept].[tickets])",
+          "default_name": "everything_ticket"
+        },
+        {
+          "name": "parent_id",
+          "type": "int",
+          "nullable": true
+        },
+        {
+          "name": "total",
+          "type": "int",
+          "nullable": true,
+          "generated": "([part]*(2))"
+        }
+      ],
+      "primary_key": [
+        "id",
+        "part"
+      ],
+      "constraints": [
+        {
+          "name": "everything_pk",
+          "kind": "primary_key",
+          "columns": [
+            "id",
+            "part"
+          ],
+          "definition": "PRIMARY KEY ([id], [part])"
+        },
+        {
+          "name": "everything_pair",
+          "kind": "unique",
+          "columns": [
+            "part",
+            "code"
+          ],
+          "definition": "UNIQUE ([part], [code])"
+        },
+        {
+          "name": "everything_parent_fk",
+          "kind": "foreign_key",
+          "columns": [
+            "parent_id"
+          ],
+          "references": {
+            "schema": "dbselect_kept",
+            "table": "parent",
+            "columns": [
+              "id"
+            ]
+          },
+          "on_delete": "SET NULL",
+          "on_update": "CASCADE",
+          "definition": "FOREIGN KEY ([parent_id]) REFERENCES [dbselect_kept].[parent] ([id]) ON DELETE SET NULL ON UPDATE CASCADE"
+        },
+        {
+          "name": "everything_kind",
+          "kind": "check",
+          "columns": [
+            "code",
+            "part",
+            "day"
+          ],
+          "check": "([code]='b' OR [code]='a' OR [part]>(0) AND [day] IS NOT NULL)",
+          "definition": "CHECK (([code]='b' OR [code]='a' OR [part]>(0) AND [day] IS NOT NULL))"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "everything_day",
+          "columns": [
+            "day"
+          ],
+          "unique": true,
+          "method": "nonclustered",
+          "definition": "CREATE UNIQUE NONCLUSTERED INDEX [everything_day] ON [dbselect_kept].[everything] ([day]) WHERE ([part]>(0))"
+        },
+        {
+          "name": "everything_pair",
+          "columns": [
+            "part",
+            "code"
+          ],
+          "unique": true,
+          "method": "nonclustered",
+          "definition": "CREATE UNIQUE NONCLUSTERED INDEX [everything_pair] ON [dbselect_kept].[everything] ([part], [code])"
+        },
+        {
+          "name": "everything_pk",
+          "columns": [
+            "id",
+            "part"
+          ],
+          "unique": true,
+          "primary": true,
+          "method": "clustered",
+          "definition": "PRIMARY KEY CLUSTERED ([id], [part])"
+        }
+      ],
+      "triggers": [
+        {
+          "name": "everything_off",
+          "disabled": true,
+          "definition": "CREATE TRIGGER dbselect_kept.everything_off ON dbselect_kept.everything AFTER DELETE AS SET NOCOUNT ON"
+        },
+        {
+          "name": "everything_touch",
+          "definition": [
+            "CREATE TRIGGER dbselect_kept.everything_touch ON dbselect_kept.everything AFTER INSERT, UPDATE AS",
+            "BEGIN",
+            "  SET NOCOUNT ON; -- a semicolon; and a quote '",
+            "END"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "odd ] name.é",
+      "kind": "table",
+      "columns": [
+        {
+          "name": " a b",
+          "type": "int",
+          "nullable": true
+        },
+        {
+          "name": "SELECT",
+          "type": "text",
+          "nullable": true
+        }
+      ]
+    },
+    {
+      "name": "parent",
+      "kind": "table",
+      "columns": [
+        {
+          "name": "id",
+          "type": "int",
+          "identity": "identity"
+        },
+        {
+          "name": "code",
+          "type": "varchar(20)"
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "constraints": [
+        {
+          "name": "parent_pk",
+          "kind": "primary_key",
+          "columns": [
+            "id"
+          ],
+          "definition": "PRIMARY KEY ([id])"
+        },
+        {
+          "name": "parent_code",
+          "kind": "unique",
+          "columns": [
+            "code"
+          ],
+          "definition": "UNIQUE ([code])"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "parent_code",
+          "columns": [
+            "code"
+          ],
+          "unique": true,
+          "method": "nonclustered",
+          "definition": "CREATE UNIQUE NONCLUSTERED INDEX [parent_code] ON [dbselect_kept].[parent] ([code])"
+        },
+        {
+          "name": "parent_pk",
+          "columns": [
+            "id"
+          ],
+          "unique": true,
+          "primary": true,
+          "method": "clustered",
+          "definition": "PRIMARY KEY CLUSTERED ([id])"
+        }
+      ]
+    }
+  ],
+  "views": [
+    {
+      "name": "noted",
+      "kind": "view",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "identity": "identity"
+        },
+        {
+          "name": "note",
+          "type": "nvarchar(40)",
+          "nullable": true
+        }
+      ],
+      "query": "SELECT id, note FROM dbselect_kept.everything WHERE note IS NOT NULL",
+      "definition": "CREATE VIEW dbselect_kept.noted WITH SCHEMABINDING AS SELECT id, note FROM dbselect_kept.everything WHERE note IS NOT NULL"
+    }
+  ],
+  "sequences": [
+    {
+      "name": "tickets",
+      "type": "int",
+      "start": "20",
+      "increment": "5",
+      "min": "10",
+      "max": "9000",
+      "cache": "7",
+      "cycle": true
+    }
+  ],
+  "routines": [
+    {
+      "id": "add_two",
+      "name": "add_two",
+      "kind": "function",
+      "arguments": [
+        {
+          "name": "@a",
+          "type": "int"
+        },
+        {
+          "name": "@b",
+          "type": "int",
+          "optional": true,
+          "default": "2"
+        }
+      ],
+      "returns": "int",
+      "language": "SQL",
+      "source": "CREATE FUNCTION dbselect_kept.add_two(@a int, @b int = 2) RETURNS int AS BEGIN RETURN @a + @b END"
+    },
+    {
+      "id": "nothing",
+      "name": "nothing",
+      "kind": "procedure",
+      "arguments": [
+        {
+          "name": "@a",
+          "type": "int"
+        }
+      ],
+      "language": "SQL",
+      "source": "CREATE PROCEDURE dbselect_kept.nothing @a int AS SELECT @a AS a"
+    }
+  ]
+}

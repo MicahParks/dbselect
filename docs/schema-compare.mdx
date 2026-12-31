@@ -51,6 +51,45 @@ Types are the target database's own. `int` and `integer` are one type on Postgre
 
 A file of more than 4 MB isn't read. If a file isn't DBML, dbSelect says at which line and column.
 
+## Save a schema snapshot
+
+A schema snapshot is a file of one schema's structure, to compare a schema with later. Keep one with each release, or in Git beside your code.
+
+1. Choose **Save schema snapshot…** in the connection menu and pick the **Schema**. In a compare, **Save snapshot of source…** and **Save snapshot of target…** are under **More** (⋯).
+2. Read what's written, and what isn't.
+3. Under **File**, give the file's path, and choose **Save snapshot**.
+
+The same structure always writes the same text, so a commit shows only what changed. If only the date would change, dbSelect leaves the file as it was.
+
+A snapshot holds no rows, no host, and no login, and it isn't a backup. What your login can't read is named in the file as not read.
+
+<Warning>
+  The file holds the SQL text of defaults, checks, views, triggers, and routines, and every comment.
+  Read it for a secret before you commit it or send it to anyone.
+</Warning>
+
+[Schema snapshot file](/docs/schema-snapshot-file) describes every key in it.
+
+## Compare with a schema snapshot
+
+A snapshot can be the source, so dbSelect lists what the target needs to be as the schema was when you saved it.
+
+1. Under **Source**, choose **A schema snapshot…**, or press <Kbd>Ctrl</Kbd>+<Kbd>K</Kbd> and find **Compare with a schema snapshot…**. Pick the file.
+2. Pick the **Target**.
+3. Check the changes, choose **Apply N changes**, and read the whole script before you confirm it.
+
+Unlike a DBML file, a snapshot is a whole schema: what the target has and the snapshot doesn't is a drop, which starts unchecked.
+
+What wasn't read when the snapshot was taken is never a difference. **Show them** lists what the target has of it.
+
+- A snapshot of another database engine is refused.
+- A snapshot from another major version of the database is compared, with a warning, since two versions may write the same SQL differently. A view saved from PostgreSQL 15 shows as changed on 16, which leaves the table's name off its columns.
+- A snapshot is only ever the source. To see what changed since you saved it, compare it with the schema today: what was added since shows as a drop.
+
+A file can carry any SQL in a view, a trigger, or a default. dbSelect leaves to you a type or a default that would run more than itself. It always shows every statement before it runs one, so apply only a file you trust.
+
+To keep the target's structure before you change it, check **Save a snapshot of … first**, at the foot of the tab. Nothing is applied until that file is written.
+
 ## What it compares
 
 Schema compare covers what a table's **Structure** tab [can change](/docs/schema#change-a-table-s-structure), on both sides:
@@ -122,4 +161,4 @@ The [capability table](/docs/capabilities) shows schema compare for every databa
 
 ## AI clients
 
-An AI client compares two schemas with the `compare_schemas` tool. It returns the differences and the statements, and never runs them. Both connections must be [turned on for AI clients](/docs/ai-clients#turn-a-connection-on), read-only or read and write.
+An AI client compares two schemas with the `compare_schemas` tool. It returns the differences and the statements, and never runs them, and it can't read or save a snapshot. Both connections must be [turned on for AI clients](/docs/ai-clients#turn-a-connection-on), read-only or read and write.

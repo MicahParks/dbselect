@@ -4,6 +4,7 @@ package dbselect.v1;
 
 import "dbselect/v1/catalog.proto";
 import "dbselect/v1/table_change.proto";
+import "google/protobuf/timestamp.proto";
 
 message SchemaRef {
   string connection_id = 1;
@@ -18,7 +19,13 @@ message DbmlFile {
   string schema = 2;
 }
 
-// SchemaFileReport is what a compare read of its source's file, beside the differences.
+// SnapshotFile is a schema snapshot on this machine as a side of a compare, read again each time.
+message SnapshotFile {
+  // path is the file's full path.
+  string path = 1;
+}
+
+// SchemaFileReport is what a compare read of a side's file, beside the differences.
 message SchemaFileReport {
   // problem is why the file was not compared; the rest is then unset.
   SchemaFileProblem problem = 1;
@@ -31,6 +38,46 @@ message SchemaFileReport {
   repeated SchemaFileColumn left_out = 5;
   // notes are what else of the file is not compared.
   repeated SchemaFileNote notes = 6;
+  // snapshot is a schema snapshot's head, unset for another file.
+  SnapshotHead snapshot = 7;
+}
+
+// SnapshotHead is what a schema snapshot says of itself.
+message SnapshotHead {
+  // engine is the database's name as a person writes it, and server_version its server's.
+  string engine = 1;
+  string server_version = 2;
+  string schema = 3;
+  google.protobuf.Timestamp taken_time = 4;
+  // other_version is a snapshot of another major version of the engine than the other side's.
+  bool other_version = 5;
+  // unread is what the login could not read when the snapshot was taken, none of it compared.
+  repeated SnapshotGap unread = 6;
+}
+
+// SnapshotGap is one thing a snapshot does not hold.
+message SnapshotGap {
+  // kind is a relation's, a sequence's, or a routine's, in words: "table", "view", "sequence", "function".
+  string kind = 1;
+  string name = 2;
+  // part is what of it was not read: "query", "definition", "source", or "body"; empty for all of it.
+  string part = 3;
+}
+
+// SnapshotContents is what a schema snapshot holds, and what it does not.
+message SnapshotContents {
+  uint32 tables = 1;
+  uint32 views = 2;
+  // keys are primary, unique, and foreign keys; indexes are those that are not a key's.
+  uint32 keys = 3;
+  uint32 indexes = 4;
+  uint32 triggers = 5;
+  uint32 sequences = 6;
+  uint32 enums = 7;
+  uint32 routines = 8;
+  repeated SnapshotGap unread = 9;
+  // leaves_out are the kinds of thing no snapshot of the engine holds, in words.
+  repeated string leaves_out = 10;
 }
 
 message SchemaFileProblem {
@@ -49,6 +96,10 @@ enum SchemaFileProblemKind {
   SCHEMA_FILE_PROBLEM_KIND_UNREADABLE = 2;
   // SCHEMA_FILE_PROBLEM_KIND_EMPTY is one with no table.
   SCHEMA_FILE_PROBLEM_KIND_EMPTY = 3;
+  // SCHEMA_FILE_PROBLEM_KIND_NEWER is a snapshot of a format a later version of the app writes.
+  SCHEMA_FILE_PROBLEM_KIND_NEWER = 4;
+  // SCHEMA_FILE_PROBLEM_KIND_OTHER_ENGINE is a snapshot of another engine than the other side's.
+  SCHEMA_FILE_PROBLEM_KIND_OTHER_ENGINE = 5;
 }
 
 message SchemaFileAbsence {

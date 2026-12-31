@@ -1,0 +1,160 @@
+A schema snapshot is one JSON file that holds the structure of one schema. [Schema compare](/docs/schema-compare#save-a-schema-snapshot) saves it and reads it.
+
+## An example
+
+This is a small snapshot of a PostgreSQL® schema with one table, its index, and a view.
+
+```json
+{
+  "dbselect_schema_snapshot": 1,
+  "engine": "postgresql",
+  "server_version": "17.2",
+  "schema": "public",
+  "taken": "2026-12-31T12:00:00Z",
+  "saved_by": "1.4.0",
+  "leaves_out": ["rows", "grants and owners"],
+  "tables": [
+    {
+      "name": "orders",
+      "kind": "table",
+      "comment": "What was bought",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "identity": "always"
+        },
+        {
+          "name": "total",
+          "type": "numeric(10,2)",
+          "nullable": true,
+          "default": "0"
+        }
+      ],
+      "primary_key": ["id"],
+      "constraints": [
+        {
+          "name": "orders_pkey",
+          "kind": "primary_key",
+          "columns": ["id"],
+          "definition": "PRIMARY KEY (id)"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "orders_total",
+          "columns": ["total"],
+          "method": "btree",
+          "definition": "CREATE INDEX orders_total ON public.orders USING btree (total)"
+        }
+      ]
+    }
+  ],
+  "views": [
+    {
+      "name": "big_orders",
+      "kind": "view",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": true
+        }
+      ],
+      "query": ["SELECT id", "   FROM public.orders", "  WHERE total > 1000;"]
+    }
+  ]
+}
+```
+
+## How it's written
+
+The same structure always writes the same text, so two files compare line by line.
+
+- The file is UTF-8, with one property on a line and two spaces for each level.
+- The keys are always in the order this page lists them.
+- Tables, views, and every other object are in order of name. Columns stay in the table's own order.
+- A property that is empty, false, or none is left out.
+- Text of several lines, such as a view's query, is a list of its lines. Text of one line is a string.
+- A name the database made up, such as Oracle's `SYS_C0012345`, is written as it is. It can differ between two databases of one structure, and a compare doesn't count that.
+- A sequence's numbers are strings, since they can be larger than JSON's numbers.
+
+Types, defaults, and SQL are written exactly as the database gives them.
+
+## The head
+
+The head says what the file is and where it's from, never which server or login.
+
+| Key                        | Holds                                                                                 |
+| -------------------------- | ------------------------------------------------------------------------------------- |
+| `dbselect_schema_snapshot` | the format's number, always first                                                     |
+| `engine`                   | `postgresql`, `mysql`, `mariadb`, `sqlite`, `sqlserver`, or `oracle`                  |
+| `server_version`           | the database server's version                                                         |
+| `schema`                   | the schema's name                                                                     |
+| `taken`                    | when it was saved, in UTC                                                             |
+| `saved_by`                 | the version of dbSelect that saved it                                                 |
+| `leaves_out`               | the kinds of thing no snapshot of this engine holds                                   |
+| `unread`                   | what the login couldn't read, each with its `kind`, its `name`, and its `part` if any |
+
+A compare takes what `unread` names as unknown: it's never a difference and never dropped.
+
+## Tables and views
+
+`tables` and `views` are lists of the same shape.
+
+| Key             | Holds                                                                         |
+| --------------- | ----------------------------------------------------------------------------- |
+| `name`          | its name                                                                      |
+| `kind`          | `table`, `partitioned_table`, `foreign_table`, `view`, or `materialized_view` |
+| `comment`       | its comment                                                                   |
+| `columns`       | its columns                                                                   |
+| `primary_key`   | the primary key's columns                                                     |
+| `constraints`   | its keys, checks, and exclusions                                              |
+| `indexes`       | its indexes, a key's included                                                 |
+| `triggers`      | its triggers                                                                  |
+| `options`       | its storage options or a view's, on PostgreSQL                                |
+| `access_method` | its access method, on PostgreSQL                                              |
+| `query`         | a view's query                                                                |
+| `definition`    | its whole `CREATE` statement, if the other keys can't say all of it           |
+
+### Columns
+
+Every column has a `name`, and a `type` unless SQLite has none for it.
+
+| Key            | Holds                                               |
+| -------------- | --------------------------------------------------- |
+| `nullable`     | true if it takes NULL                               |
+| `default`      | its default                                         |
+| `default_name` | the name of the default's constraint, on SQL Server |
+| `identity`     | which kind of identity it is, or `auto_increment`   |
+| `generated`    | a generated column's expression, or how it's kept   |
+| `enum_labels`  | an enum's labels, in order                          |
+| `comment`      | its comment                                         |
+
+### Constraints, indexes, and triggers
+
+Each has a `name` and its `definition`, the database's own SQL.
+
+- **A constraint** has a `kind`: `primary_key`, `unique`, `foreign_key`, `check`, or `exclusion`. It has its `columns`, and a check its `check`.
+- **A foreign key** also has `references`, with a `schema`, a `table`, and `columns`, and what it does in `on_delete` and `on_update`.
+- **An index** has its `columns` and its `method`. `unique` and `primary` are true if it's one.
+- **A trigger** has `disabled`, true if it's off.
+
+## Sequences, enums, and routines
+
+These are the schema's other objects. A compare reads the sequences and passes over the enums and the routines.
+
+- **`sequences`** have a `name`, `type`, `start`, `increment`, `min`, `max`, `cache`, `cycle`, and `owned_by`, the column that owns it.
+- **`enums`** have a `name` and `labels`, in order.
+- **`routines`** have an `id`, which tells two of one name apart, a `name`, and a `kind`. Then come `arguments`, `returns`, `language`, `extension`, `comment`, `source`, and a package's `body`.
+- **An argument** has a `name`, `mode`, `type`, `optional`, `default`, and `variadic`.
+
+## Versions of the format
+
+The format's number is 1. Every later version of dbSelect reads every format before its own.
+
+- A file of a newer format than your dbSelect reads is refused, with both numbers.
+- A key the format doesn't have is refused by name, so a misspelled key is never passed over.
+- A key given twice, two objects of one kind with one name, a file cut short, and a file of more than 64 MB are refused.
+
+A program of yours can read the file by this page. If it writes one, dbSelect reads it like any other.

@@ -22,10 +22,11 @@ SELECT s.name, CAST(CASE WHEN %s THEN 1 ELSE 0 END AS BIT)
 FROM sys.schemas s
 ORDER BY s.name`
 
+	// COALESCE runs a subquery twice, and a table dropped between the two is NULL: ISNULL runs it once.
 	relationsSQL = `
 SELECT SCHEMA_NAME(o.schema_id), o.name, RTRIM(o.type),
-       COALESCE((SELECT SUM(p.rows) FROM sys.partitions p WHERE p.object_id = o.object_id AND p.index_id IN (0, 1)), -1),
-       COALESCE((SELECT CAST(ep.value AS NVARCHAR(4000)) FROM sys.extended_properties ep
+       ISNULL((SELECT SUM(p.rows) FROM sys.partitions p WHERE p.object_id = o.object_id AND p.index_id IN (0, 1)), -1),
+       ISNULL((SELECT CAST(ep.value AS NVARCHAR(4000)) FROM sys.extended_properties ep
                  WHERE ep.class = 1 AND ep.major_id = o.object_id AND ep.minor_id = 0 AND ep.name = 'MS_Description'), ''),
        COALESCE(TYPE_NAME(seq.user_type_id), '')
 FROM sys.all_objects o
@@ -42,8 +43,8 @@ ORDER BY 1, 2, c.column_id`
 
 	routinesSQL = `
 SELECT SCHEMA_NAME(o.schema_id), o.name, RTRIM(o.type),
-       COALESCE((SELECT TYPE_NAME(p.user_type_id) FROM sys.all_parameters p WHERE p.object_id = o.object_id AND p.parameter_id = 0), ''),
-       COALESCE((SELECT STRING_AGG(CAST(p.name + ' ' + TYPE_NAME(p.user_type_id) AS NVARCHAR(MAX)), ', ') WITHIN GROUP (ORDER BY p.parameter_id)
+       ISNULL((SELECT TYPE_NAME(p.user_type_id) FROM sys.all_parameters p WHERE p.object_id = o.object_id AND p.parameter_id = 0), ''),
+       ISNULL((SELECT STRING_AGG(CAST(p.name + ' ' + TYPE_NAME(p.user_type_id) AS NVARCHAR(MAX)), ', ') WITHIN GROUP (ORDER BY p.parameter_id)
                  FROM sys.all_parameters p WHERE p.object_id = o.object_id AND p.parameter_id > 0), '')
 FROM sys.all_objects o
 WHERE o.type IN ('P', 'PC', 'FN', 'IF', 'TF', 'FS', 'FT') AND (@p1 = 1 OR NOT %s)

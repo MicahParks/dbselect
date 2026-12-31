@@ -81,4 +81,11 @@ func testCompare(t *testing.T, _, url string) {
 			"CREATE SEQUENCE {schema}.cmp_old_seq AS bigint START WITH 1 INCREMENT BY 1",
 		},
 	})
+	t.Run("kept snapshot", func(t *testing.T) {
+		enginetest.KeptSnapshot(t, db, "dbselect_kept", []string{
+			"DROP VIEW IF EXISTS {schema}.noted", "DROP TABLE IF EXISTS {schema}.everything", "DROP TABLE IF EXISTS {schema}.parent",
+			"DROP TABLE IF EXISTS {schema}.[odd ]] name.é]", "DROP FUNCTION IF EXISTS {schema}.add_two", "DROP PROCEDURE IF EXISTS {schema}.nothing",
+			"DROP SEQUENCE IF EXISTS {schema}.tickets", "DROP SCHEMA IF EXISTS {schema}",
+		})
+	})
 }

@@ -132,7 +132,7 @@ func (d *DB) Relation(ctx context.Context, schema, name string) (*dbselectv1.Rel
 		}.Build()
 		switch {
 		case generation != "":
-			c.SetGenerated(generation)
+			c.SetGenerated(d.expression(generation))
 		case defaultValue.Valid:
 			c.SetDefaultValue(d.defaultOf(defaultValue.String, columnType, extra))
 		}
@@ -183,7 +183,7 @@ func (d *DB) Relation(ctx context.Context, schema, name string) (*dbselectv1.Rel
 				Kind:             constraintKinds[constraintType].Enum(),
 				ReferencedSchema: proto.String(refSchema),
 				ReferencedTable:  proto.String(refTable),
-				Definition:       proto.String(check),
+				Definition:       proto.String(d.expression(check)),
 			}.Build()
 			onDelete, onUpdate = deleteRule, updateRule
 		}
@@ -272,6 +272,18 @@ func (d *DB) Relation(ctx context.Context, schema, name string) (*dbselectv1.Rel
 	return r, nil
 }
 
+// printed is what MySQL's information_schema writes for a character of an expression's text.
+var printed = strings.NewReplacer(`\\`, `\`, `\'`, `'`, `\n`, "\n", `\r`, "\r", `\0`, "\x00")
+
+// expression is an expression of the information_schema as the server takes it back. MySQL's is escaped once more
+// than SQL is, _utf8mb4\'a\' for _utf8mb4'a'; MariaDB's is not.
+func (d *DB) expression(text string) string {
+	if d.info.Engine == dbselectv1.Engine_ENGINE_MARIADB {
+		return text
+	}
+	return printed.Replace(text)
+}
+
 // currentTime is a default MySQL takes without the parentheses of an expression.
 var currentTime = regexp.MustCompile(`(?i)^(current_timestamp|now|localtime|localtimestamp|current_date|current_time)(\(\d*\))?$`)
 
@@ -285,7 +297,7 @@ func (d *DB) defaultOf(value, columnType, extra string) string {
 		if currentTime.MatchString(value) {
 			return value
 		}
-		return "(" + value + ")"
+		return "(" + d.expression(value) + ")"
 	case strings.HasPrefix(value, "b'") || strings.HasPrefix(value, "0x"):
 		return value
 	}

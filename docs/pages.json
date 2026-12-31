@@ -193,6 +193,11 @@
         "description": "Where dbSelect's config file lives, what every key in it means, and how to edit it by hand while dbSelect runs."
       },
       {
+        "slug": "schema-snapshot-file",
+        "title": "Schema snapshot file",
+        "description": "The JSON file a schema snapshot is saved as: every key in it, what it leaves out, and how later versions of dbSelect read it."
+      },
+      {
         "slug": "license",
         "title": "License",
         "description": "Who needs a license key, what a key covers, the Free Trial, when a key's updates end, and what happens when a key is revoked."

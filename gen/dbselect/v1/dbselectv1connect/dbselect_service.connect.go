@@ -111,6 +111,9 @@ const (
 	// DbSelectServiceApplySchemaChangesProcedure is the procedure name of the DbSelectService's
 	// ApplySchemaChanges RPC.
 	DbSelectServiceApplySchemaChangesProcedure = "/dbselect.v1.DbSelectService/ApplySchemaChanges"
+	// DbSelectServiceSaveSchemaSnapshotProcedure is the procedure name of the DbSelectService's
+	// SaveSchemaSnapshot RPC.
+	DbSelectServiceSaveSchemaSnapshotProcedure = "/dbselect.v1.DbSelectService/SaveSchemaSnapshot"
 	// DbSelectServiceAssessSchemaChangesProcedure is the procedure name of the DbSelectService's
 	// AssessSchemaChanges RPC.
 	DbSelectServiceAssessSchemaChangesProcedure = "/dbselect.v1.DbSelectService/AssessSchemaChanges"
@@ -473,6 +476,13 @@ var (
 			StreamType: connect.StreamTypeUnary,
 			Schema:     v1.File_dbselect_v1_dbselect_service_proto.Services().ByName("DbSelectService").Methods().ByName("ApplySchemaChanges"),
 			Procedure:  DbSelectServiceApplySchemaChangesProcedure,
+		}
+	})
+	dbSelectServiceSaveSchemaSnapshotSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_dbselect_v1_dbselect_service_proto.Services().ByName("DbSelectService").Methods().ByName("SaveSchemaSnapshot"),
+			Procedure:  DbSelectServiceSaveSchemaSnapshotProcedure,
 		}
 	})
 	dbSelectServiceAssessSchemaChangesSpec = sync.OnceValue(func() connect.Spec {
@@ -841,6 +851,9 @@ type DbSelectServiceClient interface {
 	CompareSchemas(context.Context, *v1.CompareSchemasRequest) (*v1.CompareSchemasResponse, error)
 	// ApplySchemaChanges runs the changes on the target in dependency order, in one transaction where DDL rolls back.
 	ApplySchemaChanges(context.Context, *v1.ApplySchemaChangesRequest) (*v1.ApplySchemaChangesResponse, error)
+	// SaveSchemaSnapshot writes a schema's structure to a file on this machine, which a compare reads as a side
+	// (AIP-136).
+	SaveSchemaSnapshot(context.Context, *v1.SaveSchemaSnapshotRequest) (*v1.SaveSchemaSnapshotResponse, error)
 	// AssessSchemaChanges says what ApplySchemaChanges, or AlterTable for one table, would lock, scan, and rewrite. It
 	// changes nothing (AIP-136).
 	AssessSchemaChanges(context.Context, *v1.AssessSchemaChangesRequest) (*v1.AssessSchemaChangesResponse, error)
@@ -1341,6 +1354,9 @@ type DbSelectServiceHandler interface {
 	CompareSchemas(context.Context, *v1.CompareSchemasRequest) (*v1.CompareSchemasResponse, error)
 	// ApplySchemaChanges runs the changes on the target in dependency order, in one transaction where DDL rolls back.
 	ApplySchemaChanges(context.Context, *v1.ApplySchemaChangesRequest) (*v1.ApplySchemaChangesResponse, error)
+	// SaveSchemaSnapshot writes a schema's structure to a file on this machine, which a compare reads as a side
+	// (AIP-136).
+	SaveSchemaSnapshot(context.Context, *v1.SaveSchemaSnapshotRequest) (*v1.SaveSchemaSnapshotResponse, error)
 	// AssessSchemaChanges says what ApplySchemaChanges, or AlterTable for one table, would lock, scan, and rewrite. It
 	// changes nothing (AIP-136).
 	AssessSchemaChanges(context.Context, *v1.AssessSchemaChangesRequest) (*v1.AssessSchemaChangesResponse, error)
@@ -1475,6 +1491,7 @@ func RegisterDbSelectServiceHandler(server *connect.Server, svc DbSelectServiceH
 		connect.Method{Spec: dbSelectServiceAlterRoutineSpec(), Handler: adapter.alterRoutine},
 		connect.Method{Spec: dbSelectServiceCompareSchemasSpec(), Handler: adapter.compareSchemas},
 		connect.Method{Spec: dbSelectServiceApplySchemaChangesSpec(), Handler: adapter.applySchemaChanges},
+		connect.Method{Spec: dbSelectServiceSaveSchemaSnapshotSpec(), Handler: adapter.saveSchemaSnapshot},
 		connect.Method{Spec: dbSelectServiceAssessSchemaChangesSpec(), Handler: adapter.assessSchemaChanges},
 		connect.Method{Spec: dbSelectServiceListDataTablesSpec(), Handler: adapter.listDataTables},
 		connect.Method{Spec: dbSelectServiceCompareDataSpec(), Handler: adapter.compareData},
@@ -1909,6 +1926,10 @@ func (UnimplementedDbSelectServiceHandler) CompareSchemas(context.Context, *v1.C
 
 func (UnimplementedDbSelectServiceHandler) ApplySchemaChanges(context.Context, *v1.ApplySchemaChangesRequest) (*v1.ApplySchemaChangesResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "dbselect.v1.DbSelectService.ApplySchemaChanges is not implemented")
+}
+
+func (UnimplementedDbSelectServiceHandler) SaveSchemaSnapshot(context.Context, *v1.SaveSchemaSnapshotRequest) (*v1.SaveSchemaSnapshotResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "dbselect.v1.DbSelectService.SaveSchemaSnapshot is not implemented")
 }
 
 func (UnimplementedDbSelectServiceHandler) AssessSchemaChanges(context.Context, *v1.AssessSchemaChangesRequest) (*v1.AssessSchemaChangesResponse, error) {
@@ -2346,6 +2367,14 @@ func (c *dbSelectServiceClient) CompareSchemas(ctx context.Context, req *v1.Comp
 func (c *dbSelectServiceClient) ApplySchemaChanges(ctx context.Context, req *v1.ApplySchemaChangesRequest) (*v1.ApplySchemaChangesResponse, error) {
 	var res v1.ApplySchemaChangesResponse
 	if err := c.client.CallUnary(ctx, dbSelectServiceApplySchemaChangesSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *dbSelectServiceClient) SaveSchemaSnapshot(ctx context.Context, req *v1.SaveSchemaSnapshotRequest) (*v1.SaveSchemaSnapshotResponse, error) {
+	var res v1.SaveSchemaSnapshotResponse
+	if err := c.client.CallUnary(ctx, dbSelectServiceSaveSchemaSnapshotSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -3071,6 +3100,18 @@ func (h dbSelectServiceHandler) applySchemaChanges(ctx context.Context, _ connec
 		return err
 	}
 	res, err := h.svc.ApplySchemaChanges(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h dbSelectServiceHandler) saveSchemaSnapshot(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.SaveSchemaSnapshotRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.SaveSchemaSnapshot(ctx, &req)
 	if err != nil {
 		return err
 	}

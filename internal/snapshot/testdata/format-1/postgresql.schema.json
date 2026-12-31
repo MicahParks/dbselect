@@ -1,0 +1,533 @@
+{
+  "dbselect_schema_snapshot": 1,
+  "engine": "postgresql",
+  "server_version": "19.0 (Debian 19.0-2.pgdg13+1)",
+  "schema": "dbselect_kept",
+  "taken": "2026-12-31T12:00:00Z",
+  "saved_by": "test",
+  "leaves_out": [
+    "rows",
+    "grants and owners",
+    "tablespaces",
+    "which table a partition is of, and its bounds",
+    "a column's collation and storage",
+    "comments on anything but a table, a view, and their columns",
+    "row-level security, rules, and extended statistics",
+    "domains, composite types, and extensions"
+  ],
+  "tables": [
+    {
+      "name": "days",
+      "kind": "partitioned_table",
+      "columns": [
+        {
+          "name": "id",
+          "type": "integer",
+          "nullable": true
+        },
+        {
+          "name": "day",
+          "type": "date"
+        }
+      ],
+      "definition": [
+        "CREATE TABLE \"dbselect_kept\".\"days\" (",
+        "    \"id\" integer,",
+        "    \"day\" date NOT NULL",
+        ") PARTITION BY RANGE (day);",
+        ""
+      ]
+    },
+    {
+      "name": "days_2026",
+      "kind": "table",
+      "columns": [
+        {
+          "name": "id",
+          "type": "integer",
+          "nullable": true
+        },
+        {
+          "name": "day",
+          "type": "date"
+        }
+      ]
+    },
+    {
+      "name": "everything",
+      "kind": "table",
+      "comment": [
+        "one line",
+        "and another\r",
+        "\twith a tab, \"quotes\", a \\ and é ✓"
+      ],
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "identity": "always"
+        },
+        {
+          "name": "part",
+          "type": "smallint"
+        },
+        {
+          "name": "Unit Price",
+          "type": "numeric(10,2)",
+          "nullable": true,
+          "default": "'-1.50'::numeric",
+          "comment": "in <euros> & cents"
+        },
+        {
+          "name": "note",
+          "type": "text",
+          "nullable": true,
+          "default": [
+            "'it''s",
+            "one'::text"
+          ]
+        },
+        {
+          "name": "state",
+          "type": "dbselect_kept.mood",
+          "default": "'a|b'::dbselect_kept.mood",
+          "enum_labels": [
+            "it's fine",
+            "a|b",
+            "\"quoted\"",
+            ""
+          ]
+        },
+        {
+          "name": "moods",
+          "type": "dbselect_kept.mood[]",
+          "nullable": true
+        },
+        {
+          "name": "tags",
+          "type": "text[]",
+          "nullable": true,
+          "default": "'{}'::text[]"
+        },
+        {
+          "name": "data",
+          "type": "jsonb",
+          "default": "'{\"a\": [1]}'::jsonb"
+        },
+        {
+          "name": "ticket",
+          "type": "integer",
+          "nullable": true,
+          "default": "nextval('dbselect_kept.tickets'::regclass)"
+        },
+        {
+          "name": "made",
+          "type": "timestamp(3) with time zone",
+          "nullable": true,
+          "default": "now()"
+        },
+        {
+          "name": "parent_id",
+          "type": "integer",
+          "nullable": true
+        },
+        {
+          "name": "total",
+          "type": "numeric",
+          "nullable": true,
+          "generated": "(part * 2)"
+        },
+        {
+          "name": "during",
+          "type": "tstzrange",
+          "nullable": true
+        }
+      ],
+      "primary_key": [
+        "id",
+        "part"
+      ],
+      "constraints": [
+        {
+          "name": "everything_pkey",
+          "kind": "primary_key",
+          "columns": [
+            "id",
+            "part"
+          ],
+          "definition": "PRIMARY KEY (id, part)"
+        },
+        {
+          "name": "everything_pair",
+          "kind": "unique",
+          "columns": [
+            "part",
+            "note"
+          ],
+          "definition": "UNIQUE (part, note)"
+        },
+        {
+          "name": "everything_parent_fk",
+          "kind": "foreign_key",
+          "columns": [
+            "parent_id"
+          ],
+          "references": {
+            "schema": "dbselect_kept",
+            "table": "parent",
+            "columns": [
+              "id"
+            ]
+          },
+          "on_delete": "SET NULL",
+          "on_update": "CASCADE",
+          "definition": "FOREIGN KEY (parent_id) REFERENCES dbselect_kept.parent(id) ON UPDATE CASCADE ON DELETE SET NULL"
+        },
+        {
+          "name": "everything_kind",
+          "kind": "check",
+          "columns": [
+            "note",
+            "part",
+            "ticket"
+          ],
+          "check": "(note = ANY (ARRAY['a'::text, 'b'::text])) OR part > 0 AND ticket IS NOT NULL",
+          "definition": "CHECK ((note = ANY (ARRAY['a'::text, 'b'::text])) OR part > 0 AND ticket IS NOT NULL)"
+        },
+        {
+          "name": "everything_during",
+          "kind": "exclusion",
+          "columns": [
+            "during"
+          ],
+          "definition": "EXCLUDE USING gist (during WITH &&)"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "everything_data",
+          "columns": [
+            "data"
+          ],
+          "method": "gin",
+          "definition": "CREATE INDEX everything_data ON dbselect_kept.everything USING gin (data)"
+        },
+        {
+          "name": "everything_day",
+          "columns": [
+            "made"
+          ],
+          "unique": true,
+          "method": "btree",
+          "definition": "CREATE UNIQUE INDEX everything_day ON dbselect_kept.everything USING btree (made) WHERE (part > 0)"
+        },
+        {
+          "name": "everything_during",
+          "columns": [
+            "during"
+          ],
+          "method": "gist",
+          "definition": "CREATE INDEX everything_during ON dbselect_kept.everything USING gist (during)"
+        },
+        {
+          "name": "everything_lower",
+          "columns": [
+            "lower(note)"
+          ],
+          "method": "btree",
+          "definition": "CREATE INDEX everything_lower ON dbselect_kept.everything USING btree (lower(note)) INCLUDE (part)"
+        },
+        {
+          "name": "everything_pair",
+          "columns": [
+            "part",
+            "note"
+          ],
+          "unique": true,
+          "method": "btree",
+          "definition": "CREATE UNIQUE INDEX everything_pair ON dbselect_kept.everything USING btree (part, note)"
+        },
+        {
+          "name": "everything_pkey",
+          "columns": [
+            "id",
+            "part"
+          ],
+          "unique": true,
+          "primary": true,
+          "method": "btree",
+          "definition": "CREATE UNIQUE INDEX everything_pkey ON dbselect_kept.everything USING btree (id, part)"
+        }
+      ],
+      "triggers": [
+        {
+          "name": "everything_off",
+          "disabled": true,
+          "definition": "CREATE TRIGGER everything_off AFTER DELETE ON dbselect_kept.everything FOR EACH ROW EXECUTE FUNCTION dbselect_kept.touch()"
+        },
+        {
+          "name": "everything_touch",
+          "definition": "CREATE TRIGGER everything_touch BEFORE INSERT OR UPDATE ON dbselect_kept.everything FOR EACH ROW WHEN (new.part > 0) EXECUTE FUNCTION dbselect_kept.touch()"
+        }
+      ],
+      "options": "fillfactor=70"
+    },
+    {
+      "name": "odd \" name.é",
+      "kind": "table",
+      "columns": [
+        {
+          "name": " a b",
+          "type": "integer",
+          "nullable": true
+        },
+        {
+          "name": "SELECT",
+          "type": "text",
+          "nullable": true
+        }
+      ]
+    },
+    {
+      "name": "parent",
+      "kind": "table",
+      "columns": [
+        {
+          "name": "id",
+          "type": "integer"
+        },
+        {
+          "name": "code",
+          "type": "character varying(20)"
+        }
+      ],
+      "primary_key": [
+        "id"
+      ],
+      "constraints": [
+        {
+          "name": "parent_pkey",
+          "kind": "primary_key",
+          "columns": [
+            "id"
+          ],
+          "definition": "PRIMARY KEY (id)"
+        },
+        {
+          "name": "parent_code_key",
+          "kind": "unique",
+          "columns": [
+            "code"
+          ],
+          "definition": "UNIQUE (code)"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "parent_code_key",
+          "columns": [
+            "code"
+          ],
+          "unique": true,
+          "method": "btree",
+          "definition": "CREATE UNIQUE INDEX parent_code_key ON dbselect_kept.parent USING btree (code)"
+        },
+        {
+          "name": "parent_pkey",
+          "columns": [
+            "id"
+          ],
+          "unique": true,
+          "primary": true,
+          "method": "btree",
+          "definition": "CREATE UNIQUE INDEX parent_pkey ON dbselect_kept.parent USING btree (id)"
+        }
+      ]
+    }
+  ],
+  "views": [
+    {
+      "name": "counted",
+      "kind": "materialized_view",
+      "columns": [
+        {
+          "name": "state",
+          "type": "dbselect_kept.mood",
+          "nullable": true,
+          "enum_labels": [
+            "it's fine",
+            "a|b",
+            "\"quoted\"",
+            ""
+          ]
+        },
+        {
+          "name": "n",
+          "type": "bigint",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "counted_state",
+          "columns": [
+            "state"
+          ],
+          "unique": true,
+          "method": "btree",
+          "definition": "CREATE UNIQUE INDEX counted_state ON dbselect_kept.counted USING btree (state)"
+        }
+      ],
+      "definition": [
+        "CREATE MATERIALIZED VIEW \"dbselect_kept\".\"counted\" AS",
+        " SELECT state,",
+        "    count(*) AS n",
+        "   FROM dbselect_kept.everything",
+        "  GROUP BY state;",
+        "",
+        "CREATE UNIQUE INDEX counted_state ON dbselect_kept.counted USING btree (state);",
+        ""
+      ]
+    },
+    {
+      "name": "noted",
+      "kind": "view",
+      "comment": "the noted",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": true
+        },
+        {
+          "name": "note",
+          "type": "text",
+          "nullable": true
+        }
+      ],
+      "options": "security_barrier=true",
+      "query": [
+        "SELECT id,",
+        "    note",
+        "   FROM dbselect_kept.everything",
+        "  WHERE note IS NOT NULL;"
+      ]
+    }
+  ],
+  "sequences": [
+    {
+      "name": "everything_id_seq",
+      "type": "bigint",
+      "start": "1",
+      "increment": "1",
+      "min": "1",
+      "max": "9223372036854775807",
+      "cache": "1",
+      "owned_by": "dbselect_kept.everything.id"
+    },
+    {
+      "name": "tickets",
+      "type": "integer",
+      "start": "20",
+      "increment": "5",
+      "min": "10",
+      "max": "9000",
+      "cache": "1",
+      "cycle": true
+    }
+  ],
+  "enums": [
+    {
+      "name": "mood",
+      "labels": [
+        "it's fine",
+        "a|b",
+        "\"quoted\"",
+        ""
+      ]
+    }
+  ],
+  "routines": [
+    {
+      "id": "add(integer, integer)",
+      "name": "add",
+      "kind": "function",
+      "arguments": [
+        {
+          "name": "a",
+          "type": "integer"
+        },
+        {
+          "name": "b",
+          "type": "integer",
+          "optional": true,
+          "default": "2"
+        }
+      ],
+      "returns": "integer",
+      "language": "sql",
+      "source": [
+        "CREATE OR REPLACE FUNCTION dbselect_kept.add(a integer, b integer DEFAULT 2)",
+        " RETURNS integer",
+        " LANGUAGE sql",
+        " IMMUTABLE",
+        "AS $function$SELECT a + b$function$",
+        ""
+      ]
+    },
+    {
+      "id": "add(text, text)",
+      "name": "add",
+      "kind": "function",
+      "arguments": [
+        {
+          "name": "a",
+          "type": "text"
+        },
+        {
+          "name": "b",
+          "type": "text"
+        }
+      ],
+      "returns": "text",
+      "language": "sql",
+      "source": [
+        "CREATE OR REPLACE FUNCTION dbselect_kept.add(a text, b text)",
+        " RETURNS text",
+        " LANGUAGE sql",
+        "AS $function$SELECT a || b$function$",
+        ""
+      ]
+    },
+    {
+      "id": "nothing()",
+      "name": "nothing",
+      "kind": "procedure",
+      "language": "sql",
+      "source": [
+        "CREATE OR REPLACE PROCEDURE dbselect_kept.nothing()",
+        " LANGUAGE sql",
+        "AS $procedure$SELECT 1$procedure$",
+        ""
+      ]
+    },
+    {
+      "id": "touch()",
+      "name": "touch",
+      "kind": "function",
+      "returns": "trigger",
+      "language": "plpgsql",
+      "source": [
+        "CREATE OR REPLACE FUNCTION dbselect_kept.touch()",
+        " RETURNS trigger",
+        " LANGUAGE plpgsql",
+        "AS $function$",
+        "BEGIN",
+        "  NEW.note := coalesce(NEW.note, ''); -- a semicolon; and a quote '",
+        "  RETURN NEW;",
+        "END$function$",
+        ""
+      ]
+    }
+  ]
+}

@@ -89,6 +89,9 @@ service DbSelectService {
   rpc CompareSchemas(CompareSchemasRequest) returns (CompareSchemasResponse);
   // ApplySchemaChanges runs the changes on the target in dependency order, in one transaction where DDL rolls back.
   rpc ApplySchemaChanges(ApplySchemaChangesRequest) returns (ApplySchemaChangesResponse);
+  // SaveSchemaSnapshot writes a schema's structure to a file on this machine, which a compare reads as a side
+  // (AIP-136).
+  rpc SaveSchemaSnapshot(SaveSchemaSnapshotRequest) returns (SaveSchemaSnapshotResponse);
   // AssessSchemaChanges says what ApplySchemaChanges, or AlterTable for one table, would lock, scan, and rewrite. It
   // changes nothing (AIP-136).
   rpc AssessSchemaChanges(AssessSchemaChangesRequest) returns (AssessSchemaChangesResponse);
@@ -769,6 +772,7 @@ message CompareSchemasRequest {
   oneof source {
     SchemaRef live = 1;
     DbmlFile dbml = 3;
+    SnapshotFile snapshot = 4;
   }
   SchemaRef target = 2;
 }
@@ -777,6 +781,24 @@ message CompareSchemasResponse {
   repeated SchemaDifference differences = 1;
   // file is what was read of a source that is a file.
   SchemaFileReport file = 2;
+}
+
+message SaveSchemaSnapshotRequest {
+  string connection_id = 1;
+  string schema = 2;
+  // path is the file's full path.
+  string path = 3;
+  // overwrite replaces a file that is there, which only the OS's save dialog may ask for.
+  bool overwrite = 4;
+  // validate_only reads the schema and writes nothing (AIP-163).
+  bool validate_only = 5;
+}
+
+message SaveSchemaSnapshotResponse {
+  string path = 1;
+  // unchanged is a file that holds this structure already, and was left as it is.
+  bool unchanged = 2;
+  SnapshotContents contents = 3;
 }
 
 message ApplySchemaChangesRequest {

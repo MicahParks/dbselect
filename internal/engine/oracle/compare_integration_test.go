@@ -72,4 +72,7 @@ func testCompare(t *testing.T, s server) {
 			"CREATE SEQUENCE {schema}.cmp_old_seq",
 		},
 	})
+	t.Run("kept snapshot", func(t *testing.T) {
+		enginetest.KeptSnapshot(t, db, "DBSELECT_KEPT", []string{"DROP USER {schema} CASCADE"})
+	})
 }

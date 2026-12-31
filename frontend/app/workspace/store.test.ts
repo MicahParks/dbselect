@@ -265,7 +265,7 @@ describe("a compare's place", () => {
         source: string;
         sourceSchema: string;
         targetSchema: string;
-        file?: { format: "dbml"; path: string; schema?: string };
+        file?: { format: "dbml" | "snapshot"; path: string; schema?: string };
         view?: "data";
         table?: string;
         want: string;
@@ -311,6 +311,13 @@ describe("a compare's place", () => {
         targetSchema: "live",
         file: { format: "dbml", path: "/my files/a&b.dbml" },
         want: "/c/c1/compare?to=live&dbml=%2Fmy+files%2Fa%26b.dbml",
+      },
+      "a snapshot": {
+        source: "",
+        sourceSchema: "",
+        targetSchema: "live",
+        file: { format: "snapshot", path: "/v1.schema.json" },
+        want: "/c/c1/compare?to=live&snapshot=%2Fv1.schema.json",
       },
       "a file's tables that name no schema": {
         source: "",
