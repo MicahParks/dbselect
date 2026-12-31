@@ -17,6 +17,7 @@ import {
   stageEdit,
   toast,
   toolDialog,
+  unfold,
 } from "./helpers";
 import { standIn } from "./stand-in";
 
@@ -102,7 +103,7 @@ test("requests nothing from another host", async ({ page }) => {
   await form.getByRole("textbox", { name: /^Title/ }).fill("Offline, but for this");
   await form.getByRole("textbox", { name: /^Text/ }).fill("Sent to the stand-in.");
   for (const fold of ["the app version", "the operating system", "the log"]) {
-    await form.getByText(`Show ${fold}`).click();
+    await unfold(form, `Show ${fold}`);
     await expect(form.getByLabel(fold.replace(/^the/, "The"))).toBeVisible();
   }
   await form.getByRole("button", { name: "Send" }).click();

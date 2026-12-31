@@ -299,10 +299,17 @@ export const parquetFixture = resolve(
   "../../internal/parquetfile/testdata/kinds.parquet",
 );
 
-/** withPaths stands in for the desktop shell, which alone tells where a file chosen is: every one is in folder. */
+/**
+ * withPaths stands in for the desktop shell, which alone tells where a file chosen is: every one is in folder. What else
+ * the page tells the shell goes nowhere.
+ */
 export async function withPaths(page: Page, folder: string) {
   const standIn = (folder: string) => {
-    const shell = { pathOf: (file: File) => `${folder}/${file.name}` };
+    const shell = {
+      pathOf: (file: File) => `${folder}/${file.name}`,
+      aiWritesWait: () => undefined,
+      onReviewAiWrites: () => () => undefined,
+    };
     (window as unknown as Record<string, unknown>).dbselectDesktop = shell;
   };
   await page.addInitScript(standIn, folder);
