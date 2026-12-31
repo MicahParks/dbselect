@@ -2214,6 +2214,1428 @@ func (b0 ImportConfigResponse_builder) Build() *ImportConfigResponse {
 	return m0
 }
 
+type FindToolConnectionsRequest struct {
+	state                  protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Passwords   bool                   `protobuf:"varint,1,opt,name=passwords"`
+	XXX_raceDetectHookData protoimpl.RaceDetectHookData
+	XXX_presence           [1]uint32
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
+}
+
+func (x *FindToolConnectionsRequest) Reset() {
+	*x = FindToolConnectionsRequest{}
+	mi := &file_dbselect_v1_config_service_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FindToolConnectionsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FindToolConnectionsRequest) ProtoMessage() {}
+
+func (x *FindToolConnectionsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_dbselect_v1_config_service_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+func (x *FindToolConnectionsRequest) GetPasswords() bool {
+	if x != nil {
+		return x.xxx_hidden_Passwords
+	}
+	return false
+}
+
+func (x *FindToolConnectionsRequest) SetPasswords(v bool) {
+	x.xxx_hidden_Passwords = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 1)
+}
+
+func (x *FindToolConnectionsRequest) HasPasswords() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 0)
+}
+
+func (x *FindToolConnectionsRequest) ClearPasswords() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
+	x.xxx_hidden_Passwords = false
+}
+
+type FindToolConnectionsRequest_builder struct {
+	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
+
+	// passwords opens the files a tool keeps passwords in, DBeaver's alone, and reads those a file of connections
+	// holds. The answer says only which connections have one.
+	Passwords *bool
+}
+
+func (b0 FindToolConnectionsRequest_builder) Build() *FindToolConnectionsRequest {
+	m0 := &FindToolConnectionsRequest{}
+	b, x := &b0, m0
+	_, _ = b, x
+	if b.Passwords != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 1)
+		x.xxx_hidden_Passwords = *b.Passwords
+	}
+	return m0
+}
+
+type FindToolConnectionsResponse struct {
+	state             protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Files  *[]*ToolFile           `protobuf:"bytes,1,rep,name=files"`
+	xxx_hidden_Places *[]*ToolPlace          `protobuf:"bytes,2,rep,name=places"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
+}
+
+func (x *FindToolConnectionsResponse) Reset() {
+	*x = FindToolConnectionsResponse{}
+	mi := &file_dbselect_v1_config_service_proto_msgTypes[21]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FindToolConnectionsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FindToolConnectionsResponse) ProtoMessage() {}
+
+func (x *FindToolConnectionsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_dbselect_v1_config_service_proto_msgTypes[21]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+func (x *FindToolConnectionsResponse) GetFiles() []*ToolFile {
+	if x != nil {
+		if x.xxx_hidden_Files != nil {
+			return *x.xxx_hidden_Files
+		}
+	}
+	return nil
+}
+
+func (x *FindToolConnectionsResponse) GetPlaces() []*ToolPlace {
+	if x != nil {
+		if x.xxx_hidden_Places != nil {
+			return *x.xxx_hidden_Places
+		}
+	}
+	return nil
+}
+
+func (x *FindToolConnectionsResponse) SetFiles(v []*ToolFile) {
+	x.xxx_hidden_Files = &v
+}
+
+func (x *FindToolConnectionsResponse) SetPlaces(v []*ToolPlace) {
+	x.xxx_hidden_Places = &v
+}
+
+type FindToolConnectionsResponse_builder struct {
+	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
+
+	// files are in ExternalTool's order.
+	Files []*ToolFile
+	// places are where the files were looked for.
+	Places []*ToolPlace
+}
+
+func (b0 FindToolConnectionsResponse_builder) Build() *FindToolConnectionsResponse {
+	m0 := &FindToolConnectionsResponse{}
+	b, x := &b0, m0
+	_, _ = b, x
+	x.xxx_hidden_Files = &b.Files
+	x.xxx_hidden_Places = &b.Places
+	return m0
+}
+
+type ToolPlace struct {
+	state                  protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Tool        ExternalTool           `protobuf:"varint,1,opt,name=tool,enum=dbselect.v1.ExternalTool"`
+	xxx_hidden_Paths       []string               `protobuf:"bytes,2,rep,name=paths"`
+	XXX_raceDetectHookData protoimpl.RaceDetectHookData
+	XXX_presence           [1]uint32
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
+}
+
+func (x *ToolPlace) Reset() {
+	*x = ToolPlace{}
+	mi := &file_dbselect_v1_config_service_proto_msgTypes[22]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ToolPlace) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ToolPlace) ProtoMessage() {}
+
+func (x *ToolPlace) ProtoReflect() protoreflect.Message {
+	mi := &file_dbselect_v1_config_service_proto_msgTypes[22]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+func (x *ToolPlace) GetTool() ExternalTool {
+	if x != nil {
+		if protoimpl.X.Present(&(x.XXX_presence[0]), 0) {
+			return x.xxx_hidden_Tool
+		}
+	}
+	return ExternalTool_EXTERNAL_TOOL_UNSPECIFIED
+}
+
+func (x *ToolPlace) GetPaths() []string {
+	if x != nil {
+		return x.xxx_hidden_Paths
+	}
+	return nil
+}
+
+func (x *ToolPlace) SetTool(v ExternalTool) {
+	x.xxx_hidden_Tool = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 2)
+}
+
+func (x *ToolPlace) SetPaths(v []string) {
+	x.xxx_hidden_Paths = v
+}
+
+func (x *ToolPlace) HasTool() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 0)
+}
+
+func (x *ToolPlace) ClearTool() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
+	x.xxx_hidden_Tool = ExternalTool_EXTERNAL_TOOL_UNSPECIFIED
+}
+
+type ToolPlace_builder struct {
+	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
+
+	Tool  *ExternalTool
+	Paths []string
+}
+
+func (b0 ToolPlace_builder) Build() *ToolPlace {
+	m0 := &ToolPlace{}
+	b, x := &b0, m0
+	_, _ = b, x
+	if b.Tool != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 2)
+		x.xxx_hidden_Tool = *b.Tool
+	}
+	x.xxx_hidden_Paths = b.Paths
+	return m0
+}
+
+// ToolFile is one file of a tool's connections.
+type ToolFile struct {
+	state                   protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Tool         ExternalTool           `protobuf:"varint,1,opt,name=tool,enum=dbselect.v1.ExternalTool"`
+	xxx_hidden_Path         *string                `protobuf:"bytes,2,opt,name=path"`
+	xxx_hidden_DisplayPath  *string                `protobuf:"bytes,3,opt,name=display_path,json=displayPath"`
+	xxx_hidden_Error        *string                `protobuf:"bytes,4,opt,name=error"`
+	xxx_hidden_PasswordNote *string                `protobuf:"bytes,5,opt,name=password_note,json=passwordNote"`
+	xxx_hidden_Connections  *[]*ToolConnection     `protobuf:"bytes,6,rep,name=connections"`
+	XXX_raceDetectHookData  protoimpl.RaceDetectHookData
+	XXX_presence            [1]uint32
+	unknownFields           protoimpl.UnknownFields
+	sizeCache               protoimpl.SizeCache
+}
+
+func (x *ToolFile) Reset() {
+	*x = ToolFile{}
+	mi := &file_dbselect_v1_config_service_proto_msgTypes[23]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ToolFile) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ToolFile) ProtoMessage() {}
+
+func (x *ToolFile) ProtoReflect() protoreflect.Message {
+	mi := &file_dbselect_v1_config_service_proto_msgTypes[23]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+func (x *ToolFile) GetTool() ExternalTool {
+	if x != nil {
+		if protoimpl.X.Present(&(x.XXX_presence[0]), 0) {
+			return x.xxx_hidden_Tool
+		}
+	}
+	return ExternalTool_EXTERNAL_TOOL_UNSPECIFIED
+}
+
+func (x *ToolFile) GetPath() string {
+	if x != nil {
+		if x.xxx_hidden_Path != nil {
+			return *x.xxx_hidden_Path
+		}
+		return ""
+	}
+	return ""
+}
+
+func (x *ToolFile) GetDisplayPath() string {
+	if x != nil {
+		if x.xxx_hidden_DisplayPath != nil {
+			return *x.xxx_hidden_DisplayPath
+		}
+		return ""
+	}
+	return ""
+}
+
+func (x *ToolFile) GetError() string {
+	if x != nil {
+		if x.xxx_hidden_Error != nil {
+			return *x.xxx_hidden_Error
+		}
+		return ""
+	}
+	return ""
+}
+
+func (x *ToolFile) GetPasswordNote() string {
+	if x != nil {
+		if x.xxx_hidden_PasswordNote != nil {
+			return *x.xxx_hidden_PasswordNote
+		}
+		return ""
+	}
+	return ""
+}
+
+func (x *ToolFile) GetConnections() []*ToolConnection {
+	if x != nil {
+		if x.xxx_hidden_Connections != nil {
+			return *x.xxx_hidden_Connections
+		}
+	}
+	return nil
+}
+
+func (x *ToolFile) SetTool(v ExternalTool) {
+	x.xxx_hidden_Tool = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 6)
+}
+
+func (x *ToolFile) SetPath(v string) {
+	x.xxx_hidden_Path = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 6)
+}
+
+func (x *ToolFile) SetDisplayPath(v string) {
+	x.xxx_hidden_DisplayPath = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 6)
+}
+
+func (x *ToolFile) SetError(v string) {
+	x.xxx_hidden_Error = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 6)
+}
+
+func (x *ToolFile) SetPasswordNote(v string) {
+	x.xxx_hidden_PasswordNote = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 6)
+}
+
+func (x *ToolFile) SetConnections(v []*ToolConnection) {
+	x.xxx_hidden_Connections = &v
+}
+
+func (x *ToolFile) HasTool() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 0)
+}
+
+func (x *ToolFile) HasPath() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 1)
+}
+
+func (x *ToolFile) HasDisplayPath() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 2)
+}
+
+func (x *ToolFile) HasError() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 3)
+}
+
+func (x *ToolFile) HasPasswordNote() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 4)
+}
+
+func (x *ToolFile) ClearTool() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
+	x.xxx_hidden_Tool = ExternalTool_EXTERNAL_TOOL_UNSPECIFIED
+}
+
+func (x *ToolFile) ClearPath() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 1)
+	x.xxx_hidden_Path = nil
+}
+
+func (x *ToolFile) ClearDisplayPath() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 2)
+	x.xxx_hidden_DisplayPath = nil
+}
+
+func (x *ToolFile) ClearError() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 3)
+	x.xxx_hidden_Error = nil
+}
+
+func (x *ToolFile) ClearPasswordNote() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 4)
+	x.xxx_hidden_PasswordNote = nil
+}
+
+type ToolFile_builder struct {
+	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
+
+	Tool *ExternalTool
+	// path is empty for a file the customer chose.
+	Path *string
+	// display_path is path with the home directory as ~.
+	DisplayPath *string
+	// error is why the file was not read; connections is then empty.
+	Error *string
+	// password_note is why no password was read where they were asked for.
+	PasswordNote *string
+	Connections  []*ToolConnection
+}
+
+func (b0 ToolFile_builder) Build() *ToolFile {
+	m0 := &ToolFile{}
+	b, x := &b0, m0
+	_, _ = b, x
+	if b.Tool != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 6)
+		x.xxx_hidden_Tool = *b.Tool
+	}
+	if b.Path != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 6)
+		x.xxx_hidden_Path = b.Path
+	}
+	if b.DisplayPath != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 6)
+		x.xxx_hidden_DisplayPath = b.DisplayPath
+	}
+	if b.Error != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 6)
+		x.xxx_hidden_Error = b.Error
+	}
+	if b.PasswordNote != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 6)
+		x.xxx_hidden_PasswordNote = b.PasswordNote
+	}
+	x.xxx_hidden_Connections = &b.Connections
+	return m0
+}
+
+type ToolConnection struct {
+	state                  protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Id          *string                `protobuf:"bytes,1,opt,name=id"`
+	xxx_hidden_Connection  *SavedConnection       `protobuf:"bytes,2,opt,name=connection"`
+	xxx_hidden_Database    *string                `protobuf:"bytes,3,opt,name=database"`
+	xxx_hidden_Folder      *string                `protobuf:"bytes,4,opt,name=folder"`
+	xxx_hidden_LeftOut     []string               `protobuf:"bytes,5,rep,name=left_out,json=leftOut"`
+	xxx_hidden_Notes       []string               `protobuf:"bytes,6,rep,name=notes"`
+	xxx_hidden_Problem     *string                `protobuf:"bytes,7,opt,name=problem"`
+	xxx_hidden_HasPassword bool                   `protobuf:"varint,8,opt,name=has_password,json=hasPassword"`
+	xxx_hidden_SaveName    *string                `protobuf:"bytes,9,opt,name=save_name,json=saveName"`
+	xxx_hidden_SavedAs     *string                `protobuf:"bytes,10,opt,name=saved_as,json=savedAs"`
+	xxx_hidden_AlsoIn      ExternalTool           `protobuf:"varint,11,opt,name=also_in,json=alsoIn,enum=dbselect.v1.ExternalTool"`
+	XXX_raceDetectHookData protoimpl.RaceDetectHookData
+	XXX_presence           [1]uint32
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
+}
+
+func (x *ToolConnection) Reset() {
+	*x = ToolConnection{}
+	mi := &file_dbselect_v1_config_service_proto_msgTypes[24]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ToolConnection) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ToolConnection) ProtoMessage() {}
+
+func (x *ToolConnection) ProtoReflect() protoreflect.Message {
+	mi := &file_dbselect_v1_config_service_proto_msgTypes[24]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+func (x *ToolConnection) GetId() string {
+	if x != nil {
+		if x.xxx_hidden_Id != nil {
+			return *x.xxx_hidden_Id
+		}
+		return ""
+	}
+	return ""
+}
+
+func (x *ToolConnection) GetConnection() *SavedConnection {
+	if x != nil {
+		return x.xxx_hidden_Connection
+	}
+	return nil
+}
+
+func (x *ToolConnection) GetDatabase() string {
+	if x != nil {
+		if x.xxx_hidden_Database != nil {
+			return *x.xxx_hidden_Database
+		}
+		return ""
+	}
+	return ""
+}
+
+func (x *ToolConnection) GetFolder() string {
+	if x != nil {
+		if x.xxx_hidden_Folder != nil {
+			return *x.xxx_hidden_Folder
+		}
+		return ""
+	}
+	return ""
+}
+
+func (x *ToolConnection) GetLeftOut() []string {
+	if x != nil {
+		return x.xxx_hidden_LeftOut
+	}
+	return nil
+}
+
+func (x *ToolConnection) GetNotes() []string {
+	if x != nil {
+		return x.xxx_hidden_Notes
+	}
+	return nil
+}
+
+func (x *ToolConnection) GetProblem() string {
+	if x != nil {
+		if x.xxx_hidden_Problem != nil {
+			return *x.xxx_hidden_Problem
+		}
+		return ""
+	}
+	return ""
+}
+
+func (x *ToolConnection) GetHasPassword() bool {
+	if x != nil {
+		return x.xxx_hidden_HasPassword
+	}
+	return false
+}
+
+func (x *ToolConnection) GetSaveName() string {
+	if x != nil {
+		if x.xxx_hidden_SaveName != nil {
+			return *x.xxx_hidden_SaveName
+		}
+		return ""
+	}
+	return ""
+}
+
+func (x *ToolConnection) GetSavedAs() string {
+	if x != nil {
+		if x.xxx_hidden_SavedAs != nil {
+			return *x.xxx_hidden_SavedAs
+		}
+		return ""
+	}
+	return ""
+}
+
+func (x *ToolConnection) GetAlsoIn() ExternalTool {
+	if x != nil {
+		if protoimpl.X.Present(&(x.XXX_presence[0]), 10) {
+			return x.xxx_hidden_AlsoIn
+		}
+	}
+	return ExternalTool_EXTERNAL_TOOL_UNSPECIFIED
+}
+
+func (x *ToolConnection) SetId(v string) {
+	x.xxx_hidden_Id = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 11)
+}
+
+func (x *ToolConnection) SetConnection(v *SavedConnection) {
+	x.xxx_hidden_Connection = v
+}
+
+func (x *ToolConnection) SetDatabase(v string) {
+	x.xxx_hidden_Database = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 11)
+}
+
+func (x *ToolConnection) SetFolder(v string) {
+	x.xxx_hidden_Folder = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 11)
+}
+
+func (x *ToolConnection) SetLeftOut(v []string) {
+	x.xxx_hidden_LeftOut = v
+}
+
+func (x *ToolConnection) SetNotes(v []string) {
+	x.xxx_hidden_Notes = v
+}
+
+func (x *ToolConnection) SetProblem(v string) {
+	x.xxx_hidden_Problem = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 6, 11)
+}
+
+func (x *ToolConnection) SetHasPassword(v bool) {
+	x.xxx_hidden_HasPassword = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 7, 11)
+}
+
+func (x *ToolConnection) SetSaveName(v string) {
+	x.xxx_hidden_SaveName = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 8, 11)
+}
+
+func (x *ToolConnection) SetSavedAs(v string) {
+	x.xxx_hidden_SavedAs = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 9, 11)
+}
+
+func (x *ToolConnection) SetAlsoIn(v ExternalTool) {
+	x.xxx_hidden_AlsoIn = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 10, 11)
+}
+
+func (x *ToolConnection) HasId() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 0)
+}
+
+func (x *ToolConnection) HasConnection() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_Connection != nil
+}
+
+func (x *ToolConnection) HasDatabase() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 2)
+}
+
+func (x *ToolConnection) HasFolder() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 3)
+}
+
+func (x *ToolConnection) HasProblem() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 6)
+}
+
+func (x *ToolConnection) HasHasPassword() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 7)
+}
+
+func (x *ToolConnection) HasSaveName() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 8)
+}
+
+func (x *ToolConnection) HasSavedAs() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 9)
+}
+
+func (x *ToolConnection) HasAlsoIn() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 10)
+}
+
+func (x *ToolConnection) ClearId() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
+	x.xxx_hidden_Id = nil
+}
+
+func (x *ToolConnection) ClearConnection() {
+	x.xxx_hidden_Connection = nil
+}
+
+func (x *ToolConnection) ClearDatabase() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 2)
+	x.xxx_hidden_Database = nil
+}
+
+func (x *ToolConnection) ClearFolder() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 3)
+	x.xxx_hidden_Folder = nil
+}
+
+func (x *ToolConnection) ClearProblem() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 6)
+	x.xxx_hidden_Problem = nil
+}
+
+func (x *ToolConnection) ClearHasPassword() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 7)
+	x.xxx_hidden_HasPassword = false
+}
+
+func (x *ToolConnection) ClearSaveName() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 8)
+	x.xxx_hidden_SaveName = nil
+}
+
+func (x *ToolConnection) ClearSavedAs() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 9)
+	x.xxx_hidden_SavedAs = nil
+}
+
+func (x *ToolConnection) ClearAlsoIn() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 10)
+	x.xxx_hidden_AlsoIn = ExternalTool_EXTERNAL_TOOL_UNSPECIFIED
+}
+
+type ToolConnection_builder struct {
+	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
+
+	// id tells the connection from the others of its file, and changes when the tool's entry does.
+	Id *string
+	// connection is the entry an import saves, without its password or its URL.
+	Connection *SavedConnection
+	// database is the tool's word for a database dbSelect does not connect to.
+	Database *string
+	// folder is the tool's own, its parents before it.
+	Folder *string
+	// left_out names the settings dbSelect does not take, as the tool wrote them.
+	LeftOut []string
+	// notes are sentences on what dbSelect takes in another way than the tool had it.
+	Notes []string
+	// problem is why the connection cannot be imported, empty for one that can.
+	Problem *string
+	// has_password is a password that comes with the connection.
+	HasPassword *bool
+	// save_name is the name an import saves it under: its own, or, where that is taken, one that names the tool too.
+	SaveName *string
+	// saved_as is the saved connection that opens the same database as the same user.
+	SavedAs *string
+	// also_in is a tool earlier in the answer that has the same connection.
+	AlsoIn *ExternalTool
+}
+
+func (b0 ToolConnection_builder) Build() *ToolConnection {
+	m0 := &ToolConnection{}
+	b, x := &b0, m0
+	_, _ = b, x
+	if b.Id != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 11)
+		x.xxx_hidden_Id = b.Id
+	}
+	x.xxx_hidden_Connection = b.Connection
+	if b.Database != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 11)
+		x.xxx_hidden_Database = b.Database
+	}
+	if b.Folder != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 11)
+		x.xxx_hidden_Folder = b.Folder
+	}
+	x.xxx_hidden_LeftOut = b.LeftOut
+	x.xxx_hidden_Notes = b.Notes
+	if b.Problem != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 6, 11)
+		x.xxx_hidden_Problem = b.Problem
+	}
+	if b.HasPassword != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 7, 11)
+		x.xxx_hidden_HasPassword = *b.HasPassword
+	}
+	if b.SaveName != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 8, 11)
+		x.xxx_hidden_SaveName = b.SaveName
+	}
+	if b.SavedAs != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 9, 11)
+		x.xxx_hidden_SavedAs = b.SavedAs
+	}
+	if b.AlsoIn != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 10, 11)
+		x.xxx_hidden_AlsoIn = *b.AlsoIn
+	}
+	return m0
+}
+
+type ReadToolConnectionsRequest struct {
+	state                  protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Content     []byte                 `protobuf:"bytes,1,opt,name=content"`
+	xxx_hidden_Passwords   bool                   `protobuf:"varint,2,opt,name=passwords"`
+	XXX_raceDetectHookData protoimpl.RaceDetectHookData
+	XXX_presence           [1]uint32
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
+}
+
+func (x *ReadToolConnectionsRequest) Reset() {
+	*x = ReadToolConnectionsRequest{}
+	mi := &file_dbselect_v1_config_service_proto_msgTypes[25]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReadToolConnectionsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReadToolConnectionsRequest) ProtoMessage() {}
+
+func (x *ReadToolConnectionsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_dbselect_v1_config_service_proto_msgTypes[25]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+func (x *ReadToolConnectionsRequest) GetContent() []byte {
+	if x != nil {
+		return x.xxx_hidden_Content
+	}
+	return nil
+}
+
+func (x *ReadToolConnectionsRequest) GetPasswords() bool {
+	if x != nil {
+		return x.xxx_hidden_Passwords
+	}
+	return false
+}
+
+func (x *ReadToolConnectionsRequest) SetContent(v []byte) {
+	if v == nil {
+		v = []byte{}
+	}
+	x.xxx_hidden_Content = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 2)
+}
+
+func (x *ReadToolConnectionsRequest) SetPasswords(v bool) {
+	x.xxx_hidden_Passwords = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 2)
+}
+
+func (x *ReadToolConnectionsRequest) HasContent() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 0)
+}
+
+func (x *ReadToolConnectionsRequest) HasPasswords() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 1)
+}
+
+func (x *ReadToolConnectionsRequest) ClearContent() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
+	x.xxx_hidden_Content = nil
+}
+
+func (x *ReadToolConnectionsRequest) ClearPasswords() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 1)
+	x.xxx_hidden_Passwords = false
+}
+
+type ReadToolConnectionsRequest_builder struct {
+	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
+
+	Content   []byte
+	Passwords *bool
+}
+
+func (b0 ReadToolConnectionsRequest_builder) Build() *ReadToolConnectionsRequest {
+	m0 := &ReadToolConnectionsRequest{}
+	b, x := &b0, m0
+	_, _ = b, x
+	if b.Content != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 2)
+		x.xxx_hidden_Content = b.Content
+	}
+	if b.Passwords != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 2)
+		x.xxx_hidden_Passwords = *b.Passwords
+	}
+	return m0
+}
+
+type ReadToolConnectionsResponse struct {
+	state           protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_File *ToolFile              `protobuf:"bytes,1,opt,name=file"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *ReadToolConnectionsResponse) Reset() {
+	*x = ReadToolConnectionsResponse{}
+	mi := &file_dbselect_v1_config_service_proto_msgTypes[26]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReadToolConnectionsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReadToolConnectionsResponse) ProtoMessage() {}
+
+func (x *ReadToolConnectionsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_dbselect_v1_config_service_proto_msgTypes[26]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+func (x *ReadToolConnectionsResponse) GetFile() *ToolFile {
+	if x != nil {
+		return x.xxx_hidden_File
+	}
+	return nil
+}
+
+func (x *ReadToolConnectionsResponse) SetFile(v *ToolFile) {
+	x.xxx_hidden_File = v
+}
+
+func (x *ReadToolConnectionsResponse) HasFile() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_File != nil
+}
+
+func (x *ReadToolConnectionsResponse) ClearFile() {
+	x.xxx_hidden_File = nil
+}
+
+type ReadToolConnectionsResponse_builder struct {
+	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
+
+	File *ToolFile
+}
+
+func (b0 ReadToolConnectionsResponse_builder) Build() *ReadToolConnectionsResponse {
+	m0 := &ReadToolConnectionsResponse{}
+	b, x := &b0, m0
+	_, _ = b, x
+	x.xxx_hidden_File = b.File
+	return m0
+}
+
+type ImportToolConnectionsRequest struct {
+	state                  protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Selections  *[]*ToolSelection      `protobuf:"bytes,1,rep,name=selections"`
+	xxx_hidden_Passwords   bool                   `protobuf:"varint,2,opt,name=passwords"`
+	XXX_raceDetectHookData protoimpl.RaceDetectHookData
+	XXX_presence           [1]uint32
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
+}
+
+func (x *ImportToolConnectionsRequest) Reset() {
+	*x = ImportToolConnectionsRequest{}
+	mi := &file_dbselect_v1_config_service_proto_msgTypes[27]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ImportToolConnectionsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ImportToolConnectionsRequest) ProtoMessage() {}
+
+func (x *ImportToolConnectionsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_dbselect_v1_config_service_proto_msgTypes[27]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+func (x *ImportToolConnectionsRequest) GetSelections() []*ToolSelection {
+	if x != nil {
+		if x.xxx_hidden_Selections != nil {
+			return *x.xxx_hidden_Selections
+		}
+	}
+	return nil
+}
+
+func (x *ImportToolConnectionsRequest) GetPasswords() bool {
+	if x != nil {
+		return x.xxx_hidden_Passwords
+	}
+	return false
+}
+
+func (x *ImportToolConnectionsRequest) SetSelections(v []*ToolSelection) {
+	x.xxx_hidden_Selections = &v
+}
+
+func (x *ImportToolConnectionsRequest) SetPasswords(v bool) {
+	x.xxx_hidden_Passwords = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 2)
+}
+
+func (x *ImportToolConnectionsRequest) HasPasswords() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 1)
+}
+
+func (x *ImportToolConnectionsRequest) ClearPasswords() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 1)
+	x.xxx_hidden_Passwords = false
+}
+
+type ImportToolConnectionsRequest_builder struct {
+	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
+
+	Selections []*ToolSelection
+	// passwords is as the files were read with, for the ids to match, and saves the passwords found.
+	Passwords *bool
+}
+
+func (b0 ImportToolConnectionsRequest_builder) Build() *ImportToolConnectionsRequest {
+	m0 := &ImportToolConnectionsRequest{}
+	b, x := &b0, m0
+	_, _ = b, x
+	x.xxx_hidden_Selections = &b.Selections
+	if b.Passwords != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 2)
+		x.xxx_hidden_Passwords = *b.Passwords
+	}
+	return m0
+}
+
+// ToolSelection is the connections to import from one file.
+type ToolSelection struct {
+	state           protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_File isToolSelection_File   `protobuf_oneof:"file"`
+	xxx_hidden_Ids  []string               `protobuf:"bytes,3,rep,name=ids"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *ToolSelection) Reset() {
+	*x = ToolSelection{}
+	mi := &file_dbselect_v1_config_service_proto_msgTypes[28]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ToolSelection) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ToolSelection) ProtoMessage() {}
+
+func (x *ToolSelection) ProtoReflect() protoreflect.Message {
+	mi := &file_dbselect_v1_config_service_proto_msgTypes[28]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+func (x *ToolSelection) GetPath() string {
+	if x != nil {
+		if x, ok := x.xxx_hidden_File.(*toolSelection_Path); ok {
+			return x.Path
+		}
+	}
+	return ""
+}
+
+func (x *ToolSelection) GetContent() []byte {
+	if x != nil {
+		if x, ok := x.xxx_hidden_File.(*toolSelection_Content); ok {
+			return x.Content
+		}
+	}
+	return nil
+}
+
+func (x *ToolSelection) GetIds() []string {
+	if x != nil {
+		return x.xxx_hidden_Ids
+	}
+	return nil
+}
+
+func (x *ToolSelection) SetPath(v string) {
+	x.xxx_hidden_File = &toolSelection_Path{v}
+}
+
+func (x *ToolSelection) SetContent(v []byte) {
+	if v == nil {
+		v = []byte{}
+	}
+	x.xxx_hidden_File = &toolSelection_Content{v}
+}
+
+func (x *ToolSelection) SetIds(v []string) {
+	x.xxx_hidden_Ids = v
+}
+
+func (x *ToolSelection) HasFile() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_File != nil
+}
+
+func (x *ToolSelection) HasPath() bool {
+	if x == nil {
+		return false
+	}
+	_, ok := x.xxx_hidden_File.(*toolSelection_Path)
+	return ok
+}
+
+func (x *ToolSelection) HasContent() bool {
+	if x == nil {
+		return false
+	}
+	_, ok := x.xxx_hidden_File.(*toolSelection_Content)
+	return ok
+}
+
+func (x *ToolSelection) ClearFile() {
+	x.xxx_hidden_File = nil
+}
+
+func (x *ToolSelection) ClearPath() {
+	if _, ok := x.xxx_hidden_File.(*toolSelection_Path); ok {
+		x.xxx_hidden_File = nil
+	}
+}
+
+func (x *ToolSelection) ClearContent() {
+	if _, ok := x.xxx_hidden_File.(*toolSelection_Content); ok {
+		x.xxx_hidden_File = nil
+	}
+}
+
+const ToolSelection_File_not_set_case case_ToolSelection_File = 0
+const ToolSelection_Path_case case_ToolSelection_File = 1
+const ToolSelection_Content_case case_ToolSelection_File = 2
+
+func (x *ToolSelection) WhichFile() case_ToolSelection_File {
+	if x == nil {
+		return ToolSelection_File_not_set_case
+	}
+	switch x.xxx_hidden_File.(type) {
+	case *toolSelection_Path:
+		return ToolSelection_Path_case
+	case *toolSelection_Content:
+		return ToolSelection_Content_case
+	default:
+		return ToolSelection_File_not_set_case
+	}
+}
+
+type ToolSelection_builder struct {
+	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
+
+	// Fields of oneof xxx_hidden_File:
+	// path is one FindToolConnections returned.
+	Path *string
+	// content is a file ReadToolConnections read.
+	Content []byte
+	// -- end of xxx_hidden_File
+	Ids []string
+}
+
+func (b0 ToolSelection_builder) Build() *ToolSelection {
+	m0 := &ToolSelection{}
+	b, x := &b0, m0
+	_, _ = b, x
+	if b.Path != nil {
+		x.xxx_hidden_File = &toolSelection_Path{*b.Path}
+	}
+	if b.Content != nil {
+		x.xxx_hidden_File = &toolSelection_Content{b.Content}
+	}
+	x.xxx_hidden_Ids = b.Ids
+	return m0
+}
+
+type case_ToolSelection_File protoreflect.FieldNumber
+
+func (x case_ToolSelection_File) String() string {
+	md := file_dbselect_v1_config_service_proto_msgTypes[28].Descriptor()
+	if x == 0 {
+		return "not set"
+	}
+	return protoimpl.X.MessageFieldStringOf(md, protoreflect.FieldNumber(x))
+}
+
+type isToolSelection_File interface {
+	isToolSelection_File()
+}
+
+type toolSelection_Path struct {
+	// path is one FindToolConnections returned.
+	Path string `protobuf:"bytes,1,opt,name=path,oneof"`
+}
+
+type toolSelection_Content struct {
+	// content is a file ReadToolConnections read.
+	Content []byte `protobuf:"bytes,2,opt,name=content,oneof"`
+}
+
+func (*toolSelection_Path) isToolSelection_File() {}
+
+func (*toolSelection_Content) isToolSelection_File() {}
+
+type ImportToolConnectionsResponse struct {
+	state                    protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Connections   *[]*SavedConnection    `protobuf:"bytes,1,rep,name=connections"`
+	xxx_hidden_PasswordCount uint32                 `protobuf:"varint,2,opt,name=password_count,json=passwordCount"`
+	xxx_hidden_PasswordStore PasswordStore          `protobuf:"varint,3,opt,name=password_store,json=passwordStore,enum=dbselect.v1.PasswordStore"`
+	XXX_raceDetectHookData   protoimpl.RaceDetectHookData
+	XXX_presence             [1]uint32
+	unknownFields            protoimpl.UnknownFields
+	sizeCache                protoimpl.SizeCache
+}
+
+func (x *ImportToolConnectionsResponse) Reset() {
+	*x = ImportToolConnectionsResponse{}
+	mi := &file_dbselect_v1_config_service_proto_msgTypes[29]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ImportToolConnectionsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ImportToolConnectionsResponse) ProtoMessage() {}
+
+func (x *ImportToolConnectionsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_dbselect_v1_config_service_proto_msgTypes[29]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+func (x *ImportToolConnectionsResponse) GetConnections() []*SavedConnection {
+	if x != nil {
+		if x.xxx_hidden_Connections != nil {
+			return *x.xxx_hidden_Connections
+		}
+	}
+	return nil
+}
+
+func (x *ImportToolConnectionsResponse) GetPasswordCount() uint32 {
+	if x != nil {
+		return x.xxx_hidden_PasswordCount
+	}
+	return 0
+}
+
+func (x *ImportToolConnectionsResponse) GetPasswordStore() PasswordStore {
+	if x != nil {
+		if protoimpl.X.Present(&(x.XXX_presence[0]), 2) {
+			return x.xxx_hidden_PasswordStore
+		}
+	}
+	return PasswordStore_PASSWORD_STORE_UNSPECIFIED
+}
+
+func (x *ImportToolConnectionsResponse) SetConnections(v []*SavedConnection) {
+	x.xxx_hidden_Connections = &v
+}
+
+func (x *ImportToolConnectionsResponse) SetPasswordCount(v uint32) {
+	x.xxx_hidden_PasswordCount = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 3)
+}
+
+func (x *ImportToolConnectionsResponse) SetPasswordStore(v PasswordStore) {
+	x.xxx_hidden_PasswordStore = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 3)
+}
+
+func (x *ImportToolConnectionsResponse) HasPasswordCount() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 1)
+}
+
+func (x *ImportToolConnectionsResponse) HasPasswordStore() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 2)
+}
+
+func (x *ImportToolConnectionsResponse) ClearPasswordCount() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 1)
+	x.xxx_hidden_PasswordCount = 0
+}
+
+func (x *ImportToolConnectionsResponse) ClearPasswordStore() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 2)
+	x.xxx_hidden_PasswordStore = PasswordStore_PASSWORD_STORE_UNSPECIFIED
+}
+
+type ImportToolConnectionsResponse_builder struct {
+	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
+
+	// connections are the entries as ListSavedConnections returns them.
+	Connections []*SavedConnection
+	// password_count counts the passwords saved with them, and password_store is where.
+	PasswordCount *uint32
+	PasswordStore *PasswordStore
+}
+
+func (b0 ImportToolConnectionsResponse_builder) Build() *ImportToolConnectionsResponse {
+	m0 := &ImportToolConnectionsResponse{}
+	b, x := &b0, m0
+	_, _ = b, x
+	x.xxx_hidden_Connections = &b.Connections
+	if b.PasswordCount != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 3)
+		x.xxx_hidden_PasswordCount = *b.PasswordCount
+	}
+	if b.PasswordStore != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 3)
+		x.xxx_hidden_PasswordStore = *b.PasswordStore
+	}
+	return m0
+}
+
 type GetMcpTokenRequest struct {
 	state         protoimpl.MessageState `protogen:"opaque.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -2222,7 +3644,7 @@ type GetMcpTokenRequest struct {
 
 func (x *GetMcpTokenRequest) Reset() {
 	*x = GetMcpTokenRequest{}
-	mi := &file_dbselect_v1_config_service_proto_msgTypes[20]
+	mi := &file_dbselect_v1_config_service_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2234,7 +3656,7 @@ func (x *GetMcpTokenRequest) String() string {
 func (*GetMcpTokenRequest) ProtoMessage() {}
 
 func (x *GetMcpTokenRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_config_service_proto_msgTypes[20]
+	mi := &file_dbselect_v1_config_service_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2268,7 +3690,7 @@ type GetMcpTokenResponse struct {
 
 func (x *GetMcpTokenResponse) Reset() {
 	*x = GetMcpTokenResponse{}
-	mi := &file_dbselect_v1_config_service_proto_msgTypes[21]
+	mi := &file_dbselect_v1_config_service_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2280,7 +3702,7 @@ func (x *GetMcpTokenResponse) String() string {
 func (*GetMcpTokenResponse) ProtoMessage() {}
 
 func (x *GetMcpTokenResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_config_service_proto_msgTypes[21]
+	mi := &file_dbselect_v1_config_service_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2344,7 +3766,7 @@ type RegenerateMcpTokenRequest struct {
 
 func (x *RegenerateMcpTokenRequest) Reset() {
 	*x = RegenerateMcpTokenRequest{}
-	mi := &file_dbselect_v1_config_service_proto_msgTypes[22]
+	mi := &file_dbselect_v1_config_service_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2356,7 +3778,7 @@ func (x *RegenerateMcpTokenRequest) String() string {
 func (*RegenerateMcpTokenRequest) ProtoMessage() {}
 
 func (x *RegenerateMcpTokenRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_config_service_proto_msgTypes[22]
+	mi := &file_dbselect_v1_config_service_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2390,7 +3812,7 @@ type RegenerateMcpTokenResponse struct {
 
 func (x *RegenerateMcpTokenResponse) Reset() {
 	*x = RegenerateMcpTokenResponse{}
-	mi := &file_dbselect_v1_config_service_proto_msgTypes[23]
+	mi := &file_dbselect_v1_config_service_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2402,7 +3824,7 @@ func (x *RegenerateMcpTokenResponse) String() string {
 func (*RegenerateMcpTokenResponse) ProtoMessage() {}
 
 func (x *RegenerateMcpTokenResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_config_service_proto_msgTypes[23]
+	mi := &file_dbselect_v1_config_service_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2465,7 +3887,7 @@ type MovePasswordsToKeyringRequest struct {
 
 func (x *MovePasswordsToKeyringRequest) Reset() {
 	*x = MovePasswordsToKeyringRequest{}
-	mi := &file_dbselect_v1_config_service_proto_msgTypes[24]
+	mi := &file_dbselect_v1_config_service_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2477,7 +3899,7 @@ func (x *MovePasswordsToKeyringRequest) String() string {
 func (*MovePasswordsToKeyringRequest) ProtoMessage() {}
 
 func (x *MovePasswordsToKeyringRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_config_service_proto_msgTypes[24]
+	mi := &file_dbselect_v1_config_service_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2511,7 +3933,7 @@ type MovePasswordsToKeyringResponse struct {
 
 func (x *MovePasswordsToKeyringResponse) Reset() {
 	*x = MovePasswordsToKeyringResponse{}
-	mi := &file_dbselect_v1_config_service_proto_msgTypes[25]
+	mi := &file_dbselect_v1_config_service_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2523,7 +3945,7 @@ func (x *MovePasswordsToKeyringResponse) String() string {
 func (*MovePasswordsToKeyringResponse) ProtoMessage() {}
 
 func (x *MovePasswordsToKeyringResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_config_service_proto_msgTypes[25]
+	mi := &file_dbselect_v1_config_service_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2662,7 +4084,56 @@ const file_dbselect_v1_config_service_proto_rawDesc = "" +
 	"\bsettings\x18\x04 \x01(\bR\bsettings\x12\x16\n" +
 	"\x06charts\x18\x05 \x01(\bR\x06charts\x12#\n" +
 	"\rsaved_queries\x18\x06 \x01(\bR\fsavedQueries\"\x16\n" +
-	"\x14ImportConfigResponse\"\x14\n" +
+	"\x14ImportConfigResponse\":\n" +
+	"\x1aFindToolConnectionsRequest\x12\x1c\n" +
+	"\tpasswords\x18\x01 \x01(\bR\tpasswords\"z\n" +
+	"\x1bFindToolConnectionsResponse\x12+\n" +
+	"\x05files\x18\x01 \x03(\v2\x15.dbselect.v1.ToolFileR\x05files\x12.\n" +
+	"\x06places\x18\x02 \x03(\v2\x16.dbselect.v1.ToolPlaceR\x06places\"P\n" +
+	"\tToolPlace\x12-\n" +
+	"\x04tool\x18\x01 \x01(\x0e2\x19.dbselect.v1.ExternalToolR\x04tool\x12\x14\n" +
+	"\x05paths\x18\x02 \x03(\tR\x05paths\"\xea\x01\n" +
+	"\bToolFile\x12-\n" +
+	"\x04tool\x18\x01 \x01(\x0e2\x19.dbselect.v1.ExternalToolR\x04tool\x12\x12\n" +
+	"\x04path\x18\x02 \x01(\tR\x04path\x12!\n" +
+	"\fdisplay_path\x18\x03 \x01(\tR\vdisplayPath\x12\x14\n" +
+	"\x05error\x18\x04 \x01(\tR\x05error\x12#\n" +
+	"\rpassword_note\x18\x05 \x01(\tR\fpasswordNote\x12=\n" +
+	"\vconnections\x18\x06 \x03(\v2\x1b.dbselect.v1.ToolConnectionR\vconnections\"\xec\x02\n" +
+	"\x0eToolConnection\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12<\n" +
+	"\n" +
+	"connection\x18\x02 \x01(\v2\x1c.dbselect.v1.SavedConnectionR\n" +
+	"connection\x12\x1a\n" +
+	"\bdatabase\x18\x03 \x01(\tR\bdatabase\x12\x16\n" +
+	"\x06folder\x18\x04 \x01(\tR\x06folder\x12\x19\n" +
+	"\bleft_out\x18\x05 \x03(\tR\aleftOut\x12\x14\n" +
+	"\x05notes\x18\x06 \x03(\tR\x05notes\x12\x18\n" +
+	"\aproblem\x18\a \x01(\tR\aproblem\x12!\n" +
+	"\fhas_password\x18\b \x01(\bR\vhasPassword\x12\x1b\n" +
+	"\tsave_name\x18\t \x01(\tR\bsaveName\x12\x19\n" +
+	"\bsaved_as\x18\n" +
+	" \x01(\tR\asavedAs\x122\n" +
+	"\aalso_in\x18\v \x01(\x0e2\x19.dbselect.v1.ExternalToolR\x06alsoIn\"T\n" +
+	"\x1aReadToolConnectionsRequest\x12\x18\n" +
+	"\acontent\x18\x01 \x01(\fR\acontent\x12\x1c\n" +
+	"\tpasswords\x18\x02 \x01(\bR\tpasswords\"H\n" +
+	"\x1bReadToolConnectionsResponse\x12)\n" +
+	"\x04file\x18\x01 \x01(\v2\x15.dbselect.v1.ToolFileR\x04file\"x\n" +
+	"\x1cImportToolConnectionsRequest\x12:\n" +
+	"\n" +
+	"selections\x18\x01 \x03(\v2\x1a.dbselect.v1.ToolSelectionR\n" +
+	"selections\x12\x1c\n" +
+	"\tpasswords\x18\x02 \x01(\bR\tpasswords\"[\n" +
+	"\rToolSelection\x12\x14\n" +
+	"\x04path\x18\x01 \x01(\tH\x00R\x04path\x12\x1a\n" +
+	"\acontent\x18\x02 \x01(\fH\x00R\acontent\x12\x10\n" +
+	"\x03ids\x18\x03 \x03(\tR\x03idsB\x06\n" +
+	"\x04file\"\xc9\x01\n" +
+	"\x1dImportToolConnectionsResponse\x12>\n" +
+	"\vconnections\x18\x01 \x03(\v2\x1c.dbselect.v1.SavedConnectionR\vconnections\x12%\n" +
+	"\x0epassword_count\x18\x02 \x01(\rR\rpasswordCount\x12A\n" +
+	"\x0epassword_store\x18\x03 \x01(\x0e2\x1a.dbselect.v1.PasswordStoreR\rpasswordStore\"\x14\n" +
 	"\x12GetMcpTokenRequest\"+\n" +
 	"\x13GetMcpTokenResponse\x12\x14\n" +
 	"\x05token\x18\x01 \x01(\tR\x05token\"\x1b\n" +
@@ -2672,8 +4143,7 @@ const file_dbselect_v1_config_service_proto_rawDesc = "" +
 	"\x1dMovePasswordsToKeyringRequest\"A\n" +
 	"\x1eMovePasswordsToKeyringResponse\x12\x1f\n" +
 	"\vmoved_count\x18\x01 \x01(\rR\n" +
-	"movedCount2\x98\n" +
-	"\n" +
+	"movedCount2\xdc\f\n" +
 	"\rConfigService\x12p\n" +
 	"\x14ListSavedConnections\x12(.dbselect.v1.ListSavedConnectionsRequest\x1a).dbselect.v1.ListSavedConnectionsResponse\"\x03\x90\x02\x01\x12e\n" +
 	"\x12GetSavedConnection\x12&.dbselect.v1.GetSavedConnectionRequest\x1a'.dbselect.v1.GetSavedConnectionResponse\x12n\n" +
@@ -2684,13 +4154,16 @@ const file_dbselect_v1_config_service_proto_rawDesc = "" +
 	"\x0eUpdateSettings\x12\".dbselect.v1.UpdateSettingsRequest\x1a#.dbselect.v1.UpdateSettingsResponse\x12S\n" +
 	"\fExportConfig\x12 .dbselect.v1.ExportConfigRequest\x1a!.dbselect.v1.ExportConfigResponse\x12V\n" +
 	"\rPreviewImport\x12!.dbselect.v1.PreviewImportRequest\x1a\".dbselect.v1.PreviewImportResponse\x12S\n" +
-	"\fImportConfig\x12 .dbselect.v1.ImportConfigRequest\x1a!.dbselect.v1.ImportConfigResponse\x12P\n" +
+	"\fImportConfig\x12 .dbselect.v1.ImportConfigRequest\x1a!.dbselect.v1.ImportConfigResponse\x12h\n" +
+	"\x13FindToolConnections\x12'.dbselect.v1.FindToolConnectionsRequest\x1a(.dbselect.v1.FindToolConnectionsResponse\x12h\n" +
+	"\x13ReadToolConnections\x12'.dbselect.v1.ReadToolConnectionsRequest\x1a(.dbselect.v1.ReadToolConnectionsResponse\x12n\n" +
+	"\x15ImportToolConnections\x12).dbselect.v1.ImportToolConnectionsRequest\x1a*.dbselect.v1.ImportToolConnectionsResponse\x12P\n" +
 	"\vGetMcpToken\x12\x1f.dbselect.v1.GetMcpTokenRequest\x1a .dbselect.v1.GetMcpTokenResponse\x12e\n" +
 	"\x12RegenerateMcpToken\x12&.dbselect.v1.RegenerateMcpTokenRequest\x1a'.dbselect.v1.RegenerateMcpTokenResponse\x12q\n" +
 	"\x16MovePasswordsToKeyring\x12*.dbselect.v1.MovePasswordsToKeyringRequest\x1a+.dbselect.v1.MovePasswordsToKeyringResponseB\xab\x01\n" +
 	"\x0fcom.dbselect.v1B\x12ConfigServiceProtoZ9github.com/MicahParks/dbselect/gen/dbselect/v1;dbselectv1\xa2\x02\x03DXX\xaa\x02\vDbselect.V1\xca\x02\vDbselect\\V1\xe2\x02\x17Dbselect\\V1\\GPBMetadata\xea\x02\fDbselect::V1b\beditionsp\xe9\a"
 
-var file_dbselect_v1_config_service_proto_msgTypes = make([]protoimpl.MessageInfo, 26)
+var file_dbselect_v1_config_service_proto_msgTypes = make([]protoimpl.MessageInfo, 36)
 var file_dbselect_v1_config_service_proto_goTypes = []any{
 	(*ListSavedConnectionsRequest)(nil),    // 0: dbselect.v1.ListSavedConnectionsRequest
 	(*ListSavedConnectionsResponse)(nil),   // 1: dbselect.v1.ListSavedConnectionsResponse
@@ -2712,60 +4185,89 @@ var file_dbselect_v1_config_service_proto_goTypes = []any{
 	(*PreviewImportResponse)(nil),          // 17: dbselect.v1.PreviewImportResponse
 	(*ImportConfigRequest)(nil),            // 18: dbselect.v1.ImportConfigRequest
 	(*ImportConfigResponse)(nil),           // 19: dbselect.v1.ImportConfigResponse
-	(*GetMcpTokenRequest)(nil),             // 20: dbselect.v1.GetMcpTokenRequest
-	(*GetMcpTokenResponse)(nil),            // 21: dbselect.v1.GetMcpTokenResponse
-	(*RegenerateMcpTokenRequest)(nil),      // 22: dbselect.v1.RegenerateMcpTokenRequest
-	(*RegenerateMcpTokenResponse)(nil),     // 23: dbselect.v1.RegenerateMcpTokenResponse
-	(*MovePasswordsToKeyringRequest)(nil),  // 24: dbselect.v1.MovePasswordsToKeyringRequest
-	(*MovePasswordsToKeyringResponse)(nil), // 25: dbselect.v1.MovePasswordsToKeyringResponse
-	(*SavedConnection)(nil),                // 26: dbselect.v1.SavedConnection
-	(*Settings)(nil),                       // 27: dbselect.v1.Settings
-	(*v1.License)(nil),                     // 28: dbselect.license.v1.License
+	(*FindToolConnectionsRequest)(nil),     // 20: dbselect.v1.FindToolConnectionsRequest
+	(*FindToolConnectionsResponse)(nil),    // 21: dbselect.v1.FindToolConnectionsResponse
+	(*ToolPlace)(nil),                      // 22: dbselect.v1.ToolPlace
+	(*ToolFile)(nil),                       // 23: dbselect.v1.ToolFile
+	(*ToolConnection)(nil),                 // 24: dbselect.v1.ToolConnection
+	(*ReadToolConnectionsRequest)(nil),     // 25: dbselect.v1.ReadToolConnectionsRequest
+	(*ReadToolConnectionsResponse)(nil),    // 26: dbselect.v1.ReadToolConnectionsResponse
+	(*ImportToolConnectionsRequest)(nil),   // 27: dbselect.v1.ImportToolConnectionsRequest
+	(*ToolSelection)(nil),                  // 28: dbselect.v1.ToolSelection
+	(*ImportToolConnectionsResponse)(nil),  // 29: dbselect.v1.ImportToolConnectionsResponse
+	(*GetMcpTokenRequest)(nil),             // 30: dbselect.v1.GetMcpTokenRequest
+	(*GetMcpTokenResponse)(nil),            // 31: dbselect.v1.GetMcpTokenResponse
+	(*RegenerateMcpTokenRequest)(nil),      // 32: dbselect.v1.RegenerateMcpTokenRequest
+	(*RegenerateMcpTokenResponse)(nil),     // 33: dbselect.v1.RegenerateMcpTokenResponse
+	(*MovePasswordsToKeyringRequest)(nil),  // 34: dbselect.v1.MovePasswordsToKeyringRequest
+	(*MovePasswordsToKeyringResponse)(nil), // 35: dbselect.v1.MovePasswordsToKeyringResponse
+	(*SavedConnection)(nil),                // 36: dbselect.v1.SavedConnection
+	(*Settings)(nil),                       // 37: dbselect.v1.Settings
+	(*v1.License)(nil),                     // 38: dbselect.license.v1.License
+	(ExternalTool)(0),                      // 39: dbselect.v1.ExternalTool
+	(PasswordStore)(0),                     // 40: dbselect.v1.PasswordStore
 }
 var file_dbselect_v1_config_service_proto_depIdxs = []int32{
-	26, // 0: dbselect.v1.ListSavedConnectionsResponse.connections:type_name -> dbselect.v1.SavedConnection
-	26, // 1: dbselect.v1.GetSavedConnectionResponse.connection:type_name -> dbselect.v1.SavedConnection
-	26, // 2: dbselect.v1.CreateSavedConnectionRequest.connection:type_name -> dbselect.v1.SavedConnection
-	26, // 3: dbselect.v1.CreateSavedConnectionResponse.connection:type_name -> dbselect.v1.SavedConnection
-	26, // 4: dbselect.v1.UpdateSavedConnectionRequest.connection:type_name -> dbselect.v1.SavedConnection
-	26, // 5: dbselect.v1.UpdateSavedConnectionResponse.connection:type_name -> dbselect.v1.SavedConnection
-	27, // 6: dbselect.v1.GetSettingsResponse.settings:type_name -> dbselect.v1.Settings
-	27, // 7: dbselect.v1.GetSettingsResponse.defaults:type_name -> dbselect.v1.Settings
-	27, // 8: dbselect.v1.UpdateSettingsRequest.settings:type_name -> dbselect.v1.Settings
-	27, // 9: dbselect.v1.UpdateSettingsResponse.settings:type_name -> dbselect.v1.Settings
-	26, // 10: dbselect.v1.PreviewImportResponse.connections:type_name -> dbselect.v1.SavedConnection
-	28, // 11: dbselect.v1.PreviewImportResponse.license:type_name -> dbselect.license.v1.License
-	0,  // 12: dbselect.v1.ConfigService.ListSavedConnections:input_type -> dbselect.v1.ListSavedConnectionsRequest
-	2,  // 13: dbselect.v1.ConfigService.GetSavedConnection:input_type -> dbselect.v1.GetSavedConnectionRequest
-	4,  // 14: dbselect.v1.ConfigService.CreateSavedConnection:input_type -> dbselect.v1.CreateSavedConnectionRequest
-	6,  // 15: dbselect.v1.ConfigService.UpdateSavedConnection:input_type -> dbselect.v1.UpdateSavedConnectionRequest
-	8,  // 16: dbselect.v1.ConfigService.DeleteSavedConnection:input_type -> dbselect.v1.DeleteSavedConnectionRequest
-	10, // 17: dbselect.v1.ConfigService.GetSettings:input_type -> dbselect.v1.GetSettingsRequest
-	12, // 18: dbselect.v1.ConfigService.UpdateSettings:input_type -> dbselect.v1.UpdateSettingsRequest
-	14, // 19: dbselect.v1.ConfigService.ExportConfig:input_type -> dbselect.v1.ExportConfigRequest
-	16, // 20: dbselect.v1.ConfigService.PreviewImport:input_type -> dbselect.v1.PreviewImportRequest
-	18, // 21: dbselect.v1.ConfigService.ImportConfig:input_type -> dbselect.v1.ImportConfigRequest
-	20, // 22: dbselect.v1.ConfigService.GetMcpToken:input_type -> dbselect.v1.GetMcpTokenRequest
-	22, // 23: dbselect.v1.ConfigService.RegenerateMcpToken:input_type -> dbselect.v1.RegenerateMcpTokenRequest
-	24, // 24: dbselect.v1.ConfigService.MovePasswordsToKeyring:input_type -> dbselect.v1.MovePasswordsToKeyringRequest
-	1,  // 25: dbselect.v1.ConfigService.ListSavedConnections:output_type -> dbselect.v1.ListSavedConnectionsResponse
-	3,  // 26: dbselect.v1.ConfigService.GetSavedConnection:output_type -> dbselect.v1.GetSavedConnectionResponse
-	5,  // 27: dbselect.v1.ConfigService.CreateSavedConnection:output_type -> dbselect.v1.CreateSavedConnectionResponse
-	7,  // 28: dbselect.v1.ConfigService.UpdateSavedConnection:output_type -> dbselect.v1.UpdateSavedConnectionResponse
-	9,  // 29: dbselect.v1.ConfigService.DeleteSavedConnection:output_type -> dbselect.v1.DeleteSavedConnectionResponse
-	11, // 30: dbselect.v1.ConfigService.GetSettings:output_type -> dbselect.v1.GetSettingsResponse
-	13, // 31: dbselect.v1.ConfigService.UpdateSettings:output_type -> dbselect.v1.UpdateSettingsResponse
-	15, // 32: dbselect.v1.ConfigService.ExportConfig:output_type -> dbselect.v1.ExportConfigResponse
-	17, // 33: dbselect.v1.ConfigService.PreviewImport:output_type -> dbselect.v1.PreviewImportResponse
-	19, // 34: dbselect.v1.ConfigService.ImportConfig:output_type -> dbselect.v1.ImportConfigResponse
-	21, // 35: dbselect.v1.ConfigService.GetMcpToken:output_type -> dbselect.v1.GetMcpTokenResponse
-	23, // 36: dbselect.v1.ConfigService.RegenerateMcpToken:output_type -> dbselect.v1.RegenerateMcpTokenResponse
-	25, // 37: dbselect.v1.ConfigService.MovePasswordsToKeyring:output_type -> dbselect.v1.MovePasswordsToKeyringResponse
-	25, // [25:38] is the sub-list for method output_type
-	12, // [12:25] is the sub-list for method input_type
-	12, // [12:12] is the sub-list for extension type_name
-	12, // [12:12] is the sub-list for extension extendee
-	0,  // [0:12] is the sub-list for field type_name
+	36, // 0: dbselect.v1.ListSavedConnectionsResponse.connections:type_name -> dbselect.v1.SavedConnection
+	36, // 1: dbselect.v1.GetSavedConnectionResponse.connection:type_name -> dbselect.v1.SavedConnection
+	36, // 2: dbselect.v1.CreateSavedConnectionRequest.connection:type_name -> dbselect.v1.SavedConnection
+	36, // 3: dbselect.v1.CreateSavedConnectionResponse.connection:type_name -> dbselect.v1.SavedConnection
+	36, // 4: dbselect.v1.UpdateSavedConnectionRequest.connection:type_name -> dbselect.v1.SavedConnection
+	36, // 5: dbselect.v1.UpdateSavedConnectionResponse.connection:type_name -> dbselect.v1.SavedConnection
+	37, // 6: dbselect.v1.GetSettingsResponse.settings:type_name -> dbselect.v1.Settings
+	37, // 7: dbselect.v1.GetSettingsResponse.defaults:type_name -> dbselect.v1.Settings
+	37, // 8: dbselect.v1.UpdateSettingsRequest.settings:type_name -> dbselect.v1.Settings
+	37, // 9: dbselect.v1.UpdateSettingsResponse.settings:type_name -> dbselect.v1.Settings
+	36, // 10: dbselect.v1.PreviewImportResponse.connections:type_name -> dbselect.v1.SavedConnection
+	38, // 11: dbselect.v1.PreviewImportResponse.license:type_name -> dbselect.license.v1.License
+	23, // 12: dbselect.v1.FindToolConnectionsResponse.files:type_name -> dbselect.v1.ToolFile
+	22, // 13: dbselect.v1.FindToolConnectionsResponse.places:type_name -> dbselect.v1.ToolPlace
+	39, // 14: dbselect.v1.ToolPlace.tool:type_name -> dbselect.v1.ExternalTool
+	39, // 15: dbselect.v1.ToolFile.tool:type_name -> dbselect.v1.ExternalTool
+	24, // 16: dbselect.v1.ToolFile.connections:type_name -> dbselect.v1.ToolConnection
+	36, // 17: dbselect.v1.ToolConnection.connection:type_name -> dbselect.v1.SavedConnection
+	39, // 18: dbselect.v1.ToolConnection.also_in:type_name -> dbselect.v1.ExternalTool
+	23, // 19: dbselect.v1.ReadToolConnectionsResponse.file:type_name -> dbselect.v1.ToolFile
+	28, // 20: dbselect.v1.ImportToolConnectionsRequest.selections:type_name -> dbselect.v1.ToolSelection
+	36, // 21: dbselect.v1.ImportToolConnectionsResponse.connections:type_name -> dbselect.v1.SavedConnection
+	40, // 22: dbselect.v1.ImportToolConnectionsResponse.password_store:type_name -> dbselect.v1.PasswordStore
+	0,  // 23: dbselect.v1.ConfigService.ListSavedConnections:input_type -> dbselect.v1.ListSavedConnectionsRequest
+	2,  // 24: dbselect.v1.ConfigService.GetSavedConnection:input_type -> dbselect.v1.GetSavedConnectionRequest
+	4,  // 25: dbselect.v1.ConfigService.CreateSavedConnection:input_type -> dbselect.v1.CreateSavedConnectionRequest
+	6,  // 26: dbselect.v1.ConfigService.UpdateSavedConnection:input_type -> dbselect.v1.UpdateSavedConnectionRequest
+	8,  // 27: dbselect.v1.ConfigService.DeleteSavedConnection:input_type -> dbselect.v1.DeleteSavedConnectionRequest
+	10, // 28: dbselect.v1.ConfigService.GetSettings:input_type -> dbselect.v1.GetSettingsRequest
+	12, // 29: dbselect.v1.ConfigService.UpdateSettings:input_type -> dbselect.v1.UpdateSettingsRequest
+	14, // 30: dbselect.v1.ConfigService.ExportConfig:input_type -> dbselect.v1.ExportConfigRequest
+	16, // 31: dbselect.v1.ConfigService.PreviewImport:input_type -> dbselect.v1.PreviewImportRequest
+	18, // 32: dbselect.v1.ConfigService.ImportConfig:input_type -> dbselect.v1.ImportConfigRequest
+	20, // 33: dbselect.v1.ConfigService.FindToolConnections:input_type -> dbselect.v1.FindToolConnectionsRequest
+	25, // 34: dbselect.v1.ConfigService.ReadToolConnections:input_type -> dbselect.v1.ReadToolConnectionsRequest
+	27, // 35: dbselect.v1.ConfigService.ImportToolConnections:input_type -> dbselect.v1.ImportToolConnectionsRequest
+	30, // 36: dbselect.v1.ConfigService.GetMcpToken:input_type -> dbselect.v1.GetMcpTokenRequest
+	32, // 37: dbselect.v1.ConfigService.RegenerateMcpToken:input_type -> dbselect.v1.RegenerateMcpTokenRequest
+	34, // 38: dbselect.v1.ConfigService.MovePasswordsToKeyring:input_type -> dbselect.v1.MovePasswordsToKeyringRequest
+	1,  // 39: dbselect.v1.ConfigService.ListSavedConnections:output_type -> dbselect.v1.ListSavedConnectionsResponse
+	3,  // 40: dbselect.v1.ConfigService.GetSavedConnection:output_type -> dbselect.v1.GetSavedConnectionResponse
+	5,  // 41: dbselect.v1.ConfigService.CreateSavedConnection:output_type -> dbselect.v1.CreateSavedConnectionResponse
+	7,  // 42: dbselect.v1.ConfigService.UpdateSavedConnection:output_type -> dbselect.v1.UpdateSavedConnectionResponse
+	9,  // 43: dbselect.v1.ConfigService.DeleteSavedConnection:output_type -> dbselect.v1.DeleteSavedConnectionResponse
+	11, // 44: dbselect.v1.ConfigService.GetSettings:output_type -> dbselect.v1.GetSettingsResponse
+	13, // 45: dbselect.v1.ConfigService.UpdateSettings:output_type -> dbselect.v1.UpdateSettingsResponse
+	15, // 46: dbselect.v1.ConfigService.ExportConfig:output_type -> dbselect.v1.ExportConfigResponse
+	17, // 47: dbselect.v1.ConfigService.PreviewImport:output_type -> dbselect.v1.PreviewImportResponse
+	19, // 48: dbselect.v1.ConfigService.ImportConfig:output_type -> dbselect.v1.ImportConfigResponse
+	21, // 49: dbselect.v1.ConfigService.FindToolConnections:output_type -> dbselect.v1.FindToolConnectionsResponse
+	26, // 50: dbselect.v1.ConfigService.ReadToolConnections:output_type -> dbselect.v1.ReadToolConnectionsResponse
+	29, // 51: dbselect.v1.ConfigService.ImportToolConnections:output_type -> dbselect.v1.ImportToolConnectionsResponse
+	31, // 52: dbselect.v1.ConfigService.GetMcpToken:output_type -> dbselect.v1.GetMcpTokenResponse
+	33, // 53: dbselect.v1.ConfigService.RegenerateMcpToken:output_type -> dbselect.v1.RegenerateMcpTokenResponse
+	35, // 54: dbselect.v1.ConfigService.MovePasswordsToKeyring:output_type -> dbselect.v1.MovePasswordsToKeyringResponse
+	39, // [39:55] is the sub-list for method output_type
+	23, // [23:39] is the sub-list for method input_type
+	23, // [23:23] is the sub-list for extension type_name
+	23, // [23:23] is the sub-list for extension extendee
+	0,  // [0:23] is the sub-list for field type_name
 }
 
 func init() { file_dbselect_v1_config_service_proto_init() }
@@ -2775,13 +4277,17 @@ func file_dbselect_v1_config_service_proto_init() {
 	}
 	file_dbselect_v1_connection_proto_init()
 	file_dbselect_v1_settings_proto_init()
+	file_dbselect_v1_config_service_proto_msgTypes[28].OneofWrappers = []any{
+		(*toolSelection_Path)(nil),
+		(*toolSelection_Content)(nil),
+	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_dbselect_v1_config_service_proto_rawDesc), len(file_dbselect_v1_config_service_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   26,
+			NumMessages:   36,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

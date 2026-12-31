@@ -32,6 +32,7 @@ func savedProto(c config.Connection, secrets bool) *dbselectv1.SavedConnection {
 		PasswordCommand: c.PasswordCommand,
 		Color:           proto.String(c.Color),
 		ConfirmWrites:   proto.Bool(c.ConfirmWrites),
+		ImportedFrom:    externalTools[c.ImportedFrom].Enum(),
 	}
 	switch {
 	case c.URL != "":

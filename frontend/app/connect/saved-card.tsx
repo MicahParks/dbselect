@@ -15,7 +15,12 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 
 import { ErrorCallout } from "~/components/error-callout";
 import { Elapsed } from "~/components/feedback";
-import { Engine, McpAccess, type SavedConnection } from "~/gen/dbselect/v1/connection_pb";
+import {
+  Engine,
+  ExternalTool,
+  McpAccess,
+  type SavedConnection,
+} from "~/gen/dbselect/v1/connection_pb";
 import { engineMark, engineName } from "~/lib/engine";
 import { selectedValue } from "~/lib/events";
 import { markOf } from "~/lib/mark";
@@ -141,6 +146,9 @@ export function SavedCard({
         {describe(c)}
       </p>
       <div className="connection-card-chips">
+        {c.importedFrom !== ExternalTool.UNSPECIFIED && (
+          <span className="chip chip-highlight">needs password</span>
+        )}
         {c.readOnly && (
           <span className="chip chip-warning">
             <FontAwesomeIcon icon={faLock} /> read-only

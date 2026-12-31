@@ -5,6 +5,7 @@ import { docsRoutes } from "../../docs/routes.mts";
 export default [
   index("routes/home.tsx"),
   route("connect", "routes/connect.tsx"),
+  route("connect/import", "routes/connection-import.tsx"),
   route("connect/new", "routes/connection-new.tsx"),
   route("connect/edit/:name", "routes/connection-edit.tsx"),
   route("settings", "routes/settings.tsx", [

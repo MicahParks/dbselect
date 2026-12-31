@@ -309,15 +309,29 @@ export const managedServers: Record<string, { config: string; keyring: string; m
   charts: { config: chartsConfigPath, keyring: keyringOf(chartsConfigPath), mcp: chartsMcpURL },
 };
 
-const server = (listenPort: number, config: string, site: StandInSite) => ({
+/**
+ * toolsHome is the home directory of the config project's server, where an import looks for other database tools' files:
+ * a spec's own, never those of the machine it runs on.
+ */
+export const toolsHome = join(dir, "home");
+
+const server = (listenPort: number, config: string, site: StandInSite, home?: string) => ({
   // The dev build, which also serves the app to a browser at -ui; `just build` produces it.
   command: `../bin/dbselect-dev -ui localhost:${listenPort} -keyring ${keyringOf(config)} -site ${siteOf(site)}`,
   url: `http://localhost:${listenPort}`,
-  env: { DBSELECT_CONFIG: config },
+  env: {
+    DBSELECT_CONFIG: config,
+    ...(home !== undefined && {
+      HOME: home,
+      XDG_CONFIG_HOME: join(home, ".config"),
+      HOST_XDG_CONFIG_HOME: "",
+      DBEAVER_DATA: "",
+    }),
+  },
   reuseExistingServer: false,
 });
 
-const configSpecs = /(mcp|queries|reporting|saved|settings|transfer)\.spec\.ts$/;
+const configSpecs = /(imports|mcp|queries|reporting|saved|settings|transfer)\.spec\.ts$/;
 const chartsSpec = /charts\.spec\.ts$/;
 const engineSpec = /engines\.spec\.ts$/;
 /**
@@ -343,7 +357,7 @@ export default defineConfig({
   },
   webServer: [
     server(port, configPath, "app"),
-    server(configPort, managedConfigPath, "config"),
+    server(configPort, managedConfigPath, "config", toolsHome),
     server(chartsPort, chartsConfigPath, "charts"),
   ],
   // A worker takes the first test in this order that may run, so the projects whose tests run one at a time come

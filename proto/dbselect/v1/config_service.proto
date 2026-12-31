@@ -33,6 +33,13 @@ service ConfigService {
   rpc PreviewImport(PreviewImportRequest) returns (PreviewImportResponse);
   // ImportConfig takes the chosen parts of a config file into the app's.
   rpc ImportConfig(ImportConfigRequest) returns (ImportConfigResponse);
+  // FindToolConnections looks for the connections other database tools saved, in each tool's own places alone, and
+  // returns none of their passwords.
+  rpc FindToolConnections(FindToolConnectionsRequest) returns (FindToolConnectionsResponse);
+  // ReadToolConnections reads the connections of a tool's file the customer chose, as FindToolConnections does.
+  rpc ReadToolConnections(ReadToolConnectionsRequest) returns (ReadToolConnectionsResponse);
+  // ImportToolConnections reads the files again and saves the chosen connections, all or none.
+  rpc ImportToolConnections(ImportToolConnectionsRequest) returns (ImportToolConnectionsResponse);
   // GetMcpToken returns the token an MCP client sends, AIP-131 on a singleton. A POST: its answer is a secret.
   rpc GetMcpToken(GetMcpTokenRequest) returns (GetMcpTokenResponse);
   // RegenerateMcpToken replaces the token, refusing every client that holds the old one (AIP-136).
@@ -176,6 +183,97 @@ message ImportConfigRequest {
 }
 
 message ImportConfigResponse {}
+
+message FindToolConnectionsRequest {
+  // passwords opens the files a tool keeps passwords in, DBeaver's alone, and reads those a file of connections
+  // holds. The answer says only which connections have one.
+  bool passwords = 1;
+}
+
+message FindToolConnectionsResponse {
+  // files are in ExternalTool's order.
+  repeated ToolFile files = 1;
+  // places are where the files were looked for.
+  repeated ToolPlace places = 2;
+}
+
+message ToolPlace {
+  ExternalTool tool = 1;
+  repeated string paths = 2;
+}
+
+// ToolFile is one file of a tool's connections.
+message ToolFile {
+  ExternalTool tool = 1;
+  // path is empty for a file the customer chose.
+  string path = 2;
+  // display_path is path with the home directory as ~.
+  string display_path = 3;
+  // error is why the file was not read; connections is then empty.
+  string error = 4;
+  // password_note is why no password was read where they were asked for.
+  string password_note = 5;
+  repeated ToolConnection connections = 6;
+}
+
+message ToolConnection {
+  // id tells the connection from the others of its file, and changes when the tool's entry does.
+  string id = 1;
+  // connection is the entry an import saves, without its password or its URL.
+  SavedConnection connection = 2;
+  // database is the tool's word for a database dbSelect does not connect to.
+  string database = 3;
+  // folder is the tool's own, its parents before it.
+  string folder = 4;
+  // left_out names the settings dbSelect does not take, as the tool wrote them.
+  repeated string left_out = 5;
+  // notes are sentences on what dbSelect takes in another way than the tool had it.
+  repeated string notes = 6;
+  // problem is why the connection cannot be imported, empty for one that can.
+  string problem = 7;
+  // has_password is a password that comes with the connection.
+  bool has_password = 8;
+  // save_name is the name an import saves it under: its own, or, where that is taken, one that names the tool too.
+  string save_name = 9;
+  // saved_as is the saved connection that opens the same database as the same user.
+  string saved_as = 10;
+  // also_in is a tool earlier in the answer that has the same connection.
+  ExternalTool also_in = 11;
+}
+
+message ReadToolConnectionsRequest {
+  bytes content = 1;
+  bool passwords = 2;
+}
+
+message ReadToolConnectionsResponse {
+  ToolFile file = 1;
+}
+
+message ImportToolConnectionsRequest {
+  repeated ToolSelection selections = 1;
+  // passwords is as the files were read with, for the ids to match, and saves the passwords found.
+  bool passwords = 2;
+}
+
+// ToolSelection is the connections to import from one file.
+message ToolSelection {
+  oneof file {
+    // path is one FindToolConnections returned.
+    string path = 1;
+    // content is a file ReadToolConnections read.
+    bytes content = 2;
+  }
+  repeated string ids = 3;
+}
+
+message ImportToolConnectionsResponse {
+  // connections are the entries as ListSavedConnections returns them.
+  repeated SavedConnection connections = 1;
+  // password_count counts the passwords saved with them, and password_store is where.
+  uint32 password_count = 2;
+  PasswordStore password_store = 3;
+}
 
 message GetMcpTokenRequest {}
 

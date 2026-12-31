@@ -1,0 +1,9 @@
+<application>
+  <component name="SshConfigs">
+    <configs>
+      <sshConfig authType="KEY_PAIR" host="bastion.example.com" id="h-bastion" keyPath="$USER_HOME$/.ssh/id_ed25519" port="22" nameFormat="DESCRIPTIVE" username="ops">
+        <option name="customName" value="Bastion" />
+      </sshConfig>
+    </configs>
+  </component>
+</application>

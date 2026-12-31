@@ -599,6 +599,60 @@
   display: block;
 }
 
+/* The import of other tools' connections. */
+.import-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-s);
+  min-width: 0;
+}
+
+.import-path {
+  display: block;
+  font-size: var(--wa-font-size-s);
+  overflow-wrap: anywhere;
+}
+
+.import-none {
+  margin: 0;
+}
+
+.import-passwords {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-s);
+}
+
+.import-passwords > p {
+  margin: 0;
+}
+
+.password-dialog-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-m);
+}
+
+.password-dialog-body > p {
+  margin: 0;
+}
+
+.password-dialog-actions {
+  justify-content: flex-end;
+}
+
+@media (width < 40rem) {
+  .password-dialog-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  /* The brand button comes first where the two wrap, the other under it. */
+  .page-head-actions {
+    flex-wrap: wrap-reverse;
+  }
+}
+
 /* The Privacy page's lists: what waits, what went, and the crashes kept. */
 .never-sent {
   display: flex;

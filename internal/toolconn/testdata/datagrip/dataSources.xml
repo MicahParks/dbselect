@@ -1,0 +1,178 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project version="4">
+  <component name="DataSourceManagerImpl" format="xml" multifile-model="true">
+    <data-source source="LOCAL" name="app" group="Work/Live" uuid="u-pg">
+      <driver-ref>postgresql</driver-ref>
+      <synchronize>true</synchronize>
+      <jdbc-driver>com.example.Driver</jdbc-driver>
+      <jdbc-url>jdbc:postgresql://pg.example.com:5432/app</jdbc-url>
+      <driver-properties>
+        <property name="ApplicationName" value="DataGrip" />
+        <property name="prepareThreshold" value="0" />
+        <property name="password" value="inline-hunter2" />
+      </driver-properties>
+      <working-dir>$ProjectFileDir$</working-dir>
+    </data-source>
+    <data-source source="LOCAL" name="inline" uuid="u-inline">
+      <driver-ref>postgresql</driver-ref>
+      <synchronize>true</synchronize>
+      <jdbc-driver>com.example.Driver</jdbc-driver>
+      <jdbc-url>jdbc:postgresql://pg.example.com/app?user=reader&amp;password=inline-hunter2&amp;ssl=true</jdbc-url>
+      <working-dir>$ProjectFileDir$</working-dir>
+    </data-source>
+    <data-source source="LOCAL" name="cockroach" uuid="u-crdb">
+      <driver-ref>cockroach</driver-ref>
+      <synchronize>true</synchronize>
+      <jdbc-driver>com.example.Driver</jdbc-driver>
+      <jdbc-url>jdbc:postgresql://crdb.example.com:26257/bank?sslmode=require</jdbc-url>
+      <working-dir>$ProjectFileDir$</working-dir>
+    </data-source>
+    <data-source source="LOCAL" name="greenplum" uuid="u-gp">
+      <driver-ref>greenplum</driver-ref>
+      <synchronize>true</synchronize>
+      <jdbc-driver>com.example.Driver</jdbc-driver>
+      <jdbc-url>jdbc:postgresql://gp.example.com:5432/wh</jdbc-url>
+      <working-dir>$ProjectFileDir$</working-dir>
+    </data-source>
+    <data-source source="LOCAL" name="shop" uuid="u-my">
+      <driver-ref>mysql.8</driver-ref>
+      <synchronize>true</synchronize>
+      <jdbc-driver>com.example.Driver</jdbc-driver>
+      <jdbc-url>jdbc:mysql://my.example.com:3306/shop?sslMode=VERIFY_CA</jdbc-url>
+      <working-dir>$ProjectFileDir$</working-dir>
+    </data-source>
+    <data-source source="LOCAL" name="cluster" uuid="u-my2">
+      <driver-ref>mysql.8</driver-ref>
+      <synchronize>true</synchronize>
+      <jdbc-driver>com.example.Driver</jdbc-driver>
+      <jdbc-url>jdbc:mysql:loadbalance://a.example.com,b.example.com/shop</jdbc-url>
+      <working-dir>$ProjectFileDir$</working-dir>
+    </data-source>
+    <data-source source="LOCAL" name="maria" uuid="u-maria">
+      <driver-ref>mariadb</driver-ref>
+      <synchronize>true</synchronize>
+      <jdbc-driver>com.example.Driver</jdbc-driver>
+      <jdbc-url>jdbc:mariadb://maria.example.com:3306/shop?useSSL=true</jdbc-url>
+      <working-dir>$ProjectFileDir$</working-dir>
+    </data-source>
+    <data-source source="LOCAL" name="notes" uuid="u-lite">
+      <driver-ref>sqlite.xerial</driver-ref>
+      <synchronize>true</synchronize>
+      <jdbc-driver>com.example.Driver</jdbc-driver>
+      <jdbc-url>jdbc:sqlite:$PROJECT_DIR$/notes.db</jdbc-url>
+      <working-dir>$ProjectFileDir$</working-dir>
+    </data-source>
+    <data-source source="LOCAL" name="home-notes" uuid="u-lite2">
+      <driver-ref>sqlite.xerial</driver-ref>
+      <synchronize>true</synchronize>
+      <jdbc-driver>com.example.Driver</jdbc-driver>
+      <jdbc-url>jdbc:sqlite:$USER_HOME$/notes.db</jdbc-url>
+      <working-dir>$ProjectFileDir$</working-dir>
+    </data-source>
+    <data-source source="LOCAL" name="memory" uuid="u-lite3">
+      <driver-ref>sqlite.xerial</driver-ref>
+      <synchronize>true</synchronize>
+      <jdbc-driver>com.example.Driver</jdbc-driver>
+      <jdbc-url>jdbc:sqlite::memory:</jdbc-url>
+      <working-dir>$ProjectFileDir$</working-dir>
+    </data-source>
+    <data-source source="LOCAL" name="orders" uuid="u-ms">
+      <driver-ref>sqlserver.ms</driver-ref>
+      <synchronize>true</synchronize>
+      <jdbc-driver>com.example.Driver</jdbc-driver>
+      <jdbc-url>jdbc:sqlserver://sql.example.com:1433;database=orders;applicationIntent=ReadOnly</jdbc-url>
+      <working-dir>$ProjectFileDir$</working-dir>
+    </data-source>
+    <data-source source="LOCAL" name="orders-plain" uuid="u-ms2">
+      <driver-ref>sqlserver.ms</driver-ref>
+      <synchronize>true</synchronize>
+      <jdbc-driver>com.example.Driver</jdbc-driver>
+      <jdbc-url>jdbc:sqlserver://sql.example.com\REPORTS:1444;databaseName={orders};encrypt=false</jdbc-url>
+      <working-dir>$ProjectFileDir$</working-dir>
+    </data-source>
+    <data-source source="LOCAL" name="orders-jtds" uuid="u-ms3">
+      <driver-ref>sqlserver.jtds</driver-ref>
+      <synchronize>true</synchronize>
+      <jdbc-driver>com.example.Driver</jdbc-driver>
+      <jdbc-url>jdbc:jtds:sqlserver://sql.example.com:1433/orders;domain=CORP;useNTLMv2=true</jdbc-url>
+      <working-dir>$ProjectFileDir$</working-dir>
+    </data-source>
+    <data-source source="LOCAL" name="orders-windows" uuid="u-ms4">
+      <driver-ref>sqlserver.ms</driver-ref>
+      <synchronize>true</synchronize>
+      <jdbc-driver>com.example.Driver</jdbc-driver>
+      <jdbc-url>jdbc:sqlserver://sql.example.com;integratedSecurity=true</jdbc-url>
+      <working-dir>$ProjectFileDir$</working-dir>
+    </data-source>
+    <data-source source="LOCAL" name="billing" uuid="u-ora">
+      <driver-ref>oracle</driver-ref>
+      <synchronize>true</synchronize>
+      <jdbc-driver>com.example.Driver</jdbc-driver>
+      <jdbc-url>jdbc:oracle:thin:@//ora.example.com:1521/BILLING</jdbc-url>
+      <working-dir>$ProjectFileDir$</working-dir>
+    </data-source>
+    <data-source source="LOCAL" name="billing-sid" uuid="u-ora2">
+      <driver-ref>oracle</driver-ref>
+      <synchronize>true</synchronize>
+      <jdbc-driver>com.example.Driver</jdbc-driver>
+      <jdbc-url>jdbc:oracle:thin:reader/inline-hunter2@ora.example.com:1521:ORCL</jdbc-url>
+      <working-dir>$ProjectFileDir$</working-dir>
+    </data-source>
+    <data-source source="LOCAL" name="billing-tls" uuid="u-ora3">
+      <driver-ref>oracle</driver-ref>
+      <synchronize>true</synchronize>
+      <jdbc-driver>com.example.Driver</jdbc-driver>
+      <jdbc-url>jdbc:oracle:thin:@(DESCRIPTION=(ADDRESS=(PROTOCOL=tcps)(HOST=ora.example.com)(PORT=2484))(CONNECT_DATA=(SERVICE_NAME=billing)))</jdbc-url>
+      <working-dir>$ProjectFileDir$</working-dir>
+    </data-source>
+    <data-source source="LOCAL" name="events" uuid="u-ch">
+      <driver-ref>clickhouse</driver-ref>
+      <synchronize>true</synchronize>
+      <jdbc-driver>com.example.Driver</jdbc-driver>
+      <jdbc-url>jdbc:clickhouse://ch.example.com:8443/events?ssl=true</jdbc-url>
+      <working-dir>$ProjectFileDir$</working-dir>
+    </data-source>
+    <data-source source="LOCAL" name="lake" uuid="u-trino">
+      <driver-ref>trino</driver-ref>
+      <synchronize>true</synchronize>
+      <jdbc-driver>com.example.Driver</jdbc-driver>
+      <jdbc-url>jdbc:trino://trino.example.com:8443/hive?SSL=true&amp;SSLVerification=CA</jdbc-url>
+      <working-dir>$ProjectFileDir$</working-dir>
+    </data-source>
+    <data-source source="LOCAL" name="documents" uuid="u-mongo">
+      <driver-ref>mongo</driver-ref>
+      <synchronize>true</synchronize>
+      <jdbc-driver>com.example.Driver</jdbc-driver>
+      <jdbc-url>mongodb://doc.example.com:27017/app</jdbc-url>
+      <working-dir>$ProjectFileDir$</working-dir>
+    </data-source>
+    <data-source source="LOCAL" name="replicas" uuid="u-mongo2">
+      <driver-ref>mongo</driver-ref>
+      <synchronize>true</synchronize>
+      <jdbc-driver>com.example.Driver</jdbc-driver>
+      <jdbc-url>mongodb://reader:inline-hunter2@a.example.com:27017,b.example.com:27017/app?replicaSet=rs0</jdbc-url>
+      <working-dir>$ProjectFileDir$</working-dir>
+    </data-source>
+    <data-source source="LOCAL" name="cache" uuid="u-redis">
+      <driver-ref>redis</driver-ref>
+      <synchronize>true</synchronize>
+      <jdbc-driver>com.example.Driver</jdbc-driver>
+      <jdbc-url>jdbc:redis://cache.example.com:6379/2</jdbc-url>
+      <working-dir>$ProjectFileDir$</working-dir>
+    </data-source>
+    <data-source source="LOCAL" name="lakehouse" uuid="u-snow">
+      <driver-ref>snowflake</driver-ref>
+      <synchronize>true</synchronize>
+      <jdbc-driver>com.example.Driver</jdbc-driver>
+      <jdbc-url>jdbc:snowflake://acme.snowflakecomputing.com/?db=wh</jdbc-url>
+      <working-dir>$ProjectFileDir$</working-dir>
+    </data-source>
+    <data-source source="LOCAL" name="empty" uuid="u-empty">
+      <driver-ref>postgresql</driver-ref>
+      <synchronize>true</synchronize>
+      <jdbc-driver>com.example.Driver</jdbc-driver>
+      <jdbc-url></jdbc-url>
+      <working-dir>$ProjectFileDir$</working-dir>
+    </data-source>
+  </component>
+</project>

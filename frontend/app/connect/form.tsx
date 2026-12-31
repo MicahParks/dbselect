@@ -148,6 +148,14 @@ export function ConnectionForm({
           <p className="text-quiet">
             Save it to connect again with one click, or connect once and save nothing.
           </p>
+          {editing === undefined && (
+            <p className="text-quiet">
+              Coming from another tool?{" "}
+              <Link to="/connect/import" viewTransition>
+                Import its connections.
+              </Link>
+            </p>
+          )}
         </div>
       </div>
 

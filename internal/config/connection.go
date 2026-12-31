@@ -15,6 +15,17 @@ const (
 	MCPReadWrite = "readWrite"
 )
 
+// The tools an import reads connections from, as a connection's importedFrom names them.
+const (
+	ImportAzureDataStudio = "azureDataStudio"
+	ImportDataGrip        = "datagrip"
+	ImportDBeaver         = "dbeaver"
+	ImportTablePlus       = "tableplus"
+)
+
+// ImportTools are the values of a connection's importedFrom, in the order an import lists them.
+var ImportTools = []string{ImportAzureDataStudio, ImportDataGrip, ImportDBeaver, ImportTablePlus}
+
 // Connection is one saved connection. Password is plain text, so the Store writes the file for its owner alone;
 // with PasswordStore the keyring keeps the secret, with PasswordCommand a command prints it, and the file holds
 // none.
@@ -62,6 +73,9 @@ type Connection struct {
 	Color string `json:"color,omitempty"`
 	// ConfirmWrites asks before anything that may write runs on the connection from the app's window.
 	ConfirmWrites bool `json:"confirmWrites,omitempty"`
+	// ImportedFrom is the tool an import read the entry from, one of ImportTools, until its password is saved or
+	// said to be none: the window asks at the first connect. Until then its username may be missing too.
+	ImportedFrom string `json:"importedFrom,omitempty"`
 
 	// aiLogin marks an entry ForAI made, whose own secret is its AI login's.
 	aiLogin bool

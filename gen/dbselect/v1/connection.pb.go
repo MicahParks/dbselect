@@ -426,6 +426,57 @@ func (x PasswordStore) Number() protoreflect.EnumNumber {
 	return protoreflect.EnumNumber(x)
 }
 
+// ExternalTool is a database tool whose saved connections dbSelect imports.
+type ExternalTool int32
+
+const (
+	ExternalTool_EXTERNAL_TOOL_UNSPECIFIED       ExternalTool = 0
+	ExternalTool_EXTERNAL_TOOL_AZURE_DATA_STUDIO ExternalTool = 1
+	ExternalTool_EXTERNAL_TOOL_DATAGRIP          ExternalTool = 2
+	ExternalTool_EXTERNAL_TOOL_DBEAVER           ExternalTool = 3
+	ExternalTool_EXTERNAL_TOOL_TABLEPLUS         ExternalTool = 4
+)
+
+// Enum value maps for ExternalTool.
+var (
+	ExternalTool_name = map[int32]string{
+		0: "EXTERNAL_TOOL_UNSPECIFIED",
+		1: "EXTERNAL_TOOL_AZURE_DATA_STUDIO",
+		2: "EXTERNAL_TOOL_DATAGRIP",
+		3: "EXTERNAL_TOOL_DBEAVER",
+		4: "EXTERNAL_TOOL_TABLEPLUS",
+	}
+	ExternalTool_value = map[string]int32{
+		"EXTERNAL_TOOL_UNSPECIFIED":       0,
+		"EXTERNAL_TOOL_AZURE_DATA_STUDIO": 1,
+		"EXTERNAL_TOOL_DATAGRIP":          2,
+		"EXTERNAL_TOOL_DBEAVER":           3,
+		"EXTERNAL_TOOL_TABLEPLUS":         4,
+	}
+)
+
+func (x ExternalTool) Enum() *ExternalTool {
+	p := new(ExternalTool)
+	*p = x
+	return p
+}
+
+func (x ExternalTool) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (ExternalTool) Descriptor() protoreflect.EnumDescriptor {
+	return file_dbselect_v1_connection_proto_enumTypes[5].Descriptor()
+}
+
+func (ExternalTool) Type() protoreflect.EnumType {
+	return &file_dbselect_v1_connection_proto_enumTypes[5]
+}
+
+func (x ExternalTool) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
 // KerberosCredentials are how the principal proves itself to the key distribution center.
 type KerberosCredentials int32
 
@@ -465,11 +516,11 @@ func (x KerberosCredentials) String() string {
 }
 
 func (KerberosCredentials) Descriptor() protoreflect.EnumDescriptor {
-	return file_dbselect_v1_connection_proto_enumTypes[5].Descriptor()
+	return file_dbselect_v1_connection_proto_enumTypes[6].Descriptor()
 }
 
 func (KerberosCredentials) Type() protoreflect.EnumType {
-	return &file_dbselect_v1_connection_proto_enumTypes[5]
+	return &file_dbselect_v1_connection_proto_enumTypes[6]
 }
 
 func (x KerberosCredentials) Number() protoreflect.EnumNumber {
@@ -2046,6 +2097,7 @@ type SavedConnection struct {
 	xxx_hidden_Engine          Engine                   `protobuf:"varint,11,opt,name=engine,enum=dbselect.v1.Engine"`
 	xxx_hidden_Color           *string                  `protobuf:"bytes,12,opt,name=color"`
 	xxx_hidden_ConfirmWrites   bool                     `protobuf:"varint,13,opt,name=confirm_writes,json=confirmWrites"`
+	xxx_hidden_ImportedFrom    ExternalTool             `protobuf:"varint,14,opt,name=imported_from,json=importedFrom,enum=dbselect.v1.ExternalTool"`
 	XXX_raceDetectHookData     protoimpl.RaceDetectHookData
 	XXX_presence               [1]uint32
 	unknownFields              protoimpl.UnknownFields
@@ -2184,9 +2236,18 @@ func (x *SavedConnection) GetConfirmWrites() bool {
 	return false
 }
 
+func (x *SavedConnection) GetImportedFrom() ExternalTool {
+	if x != nil {
+		if protoimpl.X.Present(&(x.XXX_presence[0]), 12) {
+			return x.xxx_hidden_ImportedFrom
+		}
+	}
+	return ExternalTool_EXTERNAL_TOOL_UNSPECIFIED
+}
+
 func (x *SavedConnection) SetName(v string) {
 	x.xxx_hidden_Name = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 12)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 13)
 }
 
 func (x *SavedConnection) SetFields(v *ConnectionFields) {
@@ -2203,12 +2264,12 @@ func (x *SavedConnection) SetUrl(v string) {
 
 func (x *SavedConnection) SetMcpAccess(v McpAccess) {
 	x.xxx_hidden_McpAccess = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 12)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 13)
 }
 
 func (x *SavedConnection) SetPasswordStore(v PasswordStore) {
 	x.xxx_hidden_PasswordStore = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 12)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 13)
 }
 
 func (x *SavedConnection) SetPasswordCommand(v []string) {
@@ -2221,12 +2282,12 @@ func (x *SavedConnection) SetSsh(v *SshTunnel) {
 
 func (x *SavedConnection) SetPooler(v bool) {
 	x.xxx_hidden_Pooler = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 6, 12)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 6, 13)
 }
 
 func (x *SavedConnection) SetReadOnly(v bool) {
 	x.xxx_hidden_ReadOnly = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 7, 12)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 7, 13)
 }
 
 func (x *SavedConnection) SetMcpLogin(v *McpLogin) {
@@ -2235,17 +2296,22 @@ func (x *SavedConnection) SetMcpLogin(v *McpLogin) {
 
 func (x *SavedConnection) SetEngine(v Engine) {
 	x.xxx_hidden_Engine = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 9, 12)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 9, 13)
 }
 
 func (x *SavedConnection) SetColor(v string) {
 	x.xxx_hidden_Color = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 10, 12)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 10, 13)
 }
 
 func (x *SavedConnection) SetConfirmWrites(v bool) {
 	x.xxx_hidden_ConfirmWrites = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 11, 12)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 11, 13)
+}
+
+func (x *SavedConnection) SetImportedFrom(v ExternalTool) {
+	x.xxx_hidden_ImportedFrom = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 12, 13)
 }
 
 func (x *SavedConnection) HasName() bool {
@@ -2341,6 +2407,13 @@ func (x *SavedConnection) HasConfirmWrites() bool {
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 11)
 }
 
+func (x *SavedConnection) HasImportedFrom() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 12)
+}
+
 func (x *SavedConnection) ClearName() {
 	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
 	x.xxx_hidden_Name = nil
@@ -2405,6 +2478,11 @@ func (x *SavedConnection) ClearConfirmWrites() {
 	x.xxx_hidden_ConfirmWrites = false
 }
 
+func (x *SavedConnection) ClearImportedFrom() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 12)
+	x.xxx_hidden_ImportedFrom = ExternalTool_EXTERNAL_TOOL_UNSPECIFIED
+}
+
 const SavedConnection_Source_not_set_case case_SavedConnection_Source = 0
 const SavedConnection_Fields_case case_SavedConnection_Source = 2
 const SavedConnection_Url_case case_SavedConnection_Source = 3
@@ -2456,6 +2534,9 @@ type SavedConnection_builder struct {
 	Color *string
 	// confirm_writes asks before anything that may write runs on the connection.
 	ConfirmWrites *bool
+	// imported_from is the tool ImportToolConnections read the entry from, until the entry is next saved: its password
+	// did not come with it, and its username may be missing. A request's is ignored.
+	ImportedFrom *ExternalTool
 }
 
 func (b0 SavedConnection_builder) Build() *SavedConnection {
@@ -2463,7 +2544,7 @@ func (b0 SavedConnection_builder) Build() *SavedConnection {
 	b, x := &b0, m0
 	_, _ = b, x
 	if b.Name != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 12)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 13)
 		x.xxx_hidden_Name = b.Name
 	}
 	if b.Fields != nil {
@@ -2473,35 +2554,39 @@ func (b0 SavedConnection_builder) Build() *SavedConnection {
 		x.xxx_hidden_Source = &savedConnection_Url{*b.Url}
 	}
 	if b.McpAccess != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 12)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 13)
 		x.xxx_hidden_McpAccess = *b.McpAccess
 	}
 	if b.PasswordStore != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 12)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 13)
 		x.xxx_hidden_PasswordStore = *b.PasswordStore
 	}
 	x.xxx_hidden_PasswordCommand = b.PasswordCommand
 	x.xxx_hidden_Ssh = b.Ssh
 	if b.Pooler != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 6, 12)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 6, 13)
 		x.xxx_hidden_Pooler = *b.Pooler
 	}
 	if b.ReadOnly != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 7, 12)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 7, 13)
 		x.xxx_hidden_ReadOnly = *b.ReadOnly
 	}
 	x.xxx_hidden_McpLogin = b.McpLogin
 	if b.Engine != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 9, 12)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 9, 13)
 		x.xxx_hidden_Engine = *b.Engine
 	}
 	if b.Color != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 10, 12)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 10, 13)
 		x.xxx_hidden_Color = b.Color
 	}
 	if b.ConfirmWrites != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 11, 12)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 11, 13)
 		x.xxx_hidden_ConfirmWrites = *b.ConfirmWrites
+	}
+	if b.ImportedFrom != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 12, 13)
+		x.xxx_hidden_ImportedFrom = *b.ImportedFrom
 	}
 	return m0
 }
@@ -5781,7 +5866,7 @@ const file_dbselect_v1_connection_proto_rawDesc = "" +
 	"\x05label\x18\x02 \x01(\tR\x05label\x12!\n" +
 	"\fdefault_port\x18\x03 \x01(\rR\vdefaultPort\x12\x19\n" +
 	"\btls_port\x18\x04 \x01(\rR\atlsPort\x12\x1a\n" +
-	"\bkerberos\x18\x05 \x01(\bR\bkerberos\"\x9e\x04\n" +
+	"\bkerberos\x18\x05 \x01(\bR\bkerberos\"\xde\x04\n" +
 	"\x0fSavedConnection\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x127\n" +
 	"\x06fields\x18\x02 \x01(\v2\x1d.dbselect.v1.ConnectionFieldsH\x00R\x06fields\x12\x12\n" +
@@ -5797,7 +5882,8 @@ const file_dbselect_v1_connection_proto_rawDesc = "" +
 	" \x01(\v2\x15.dbselect.v1.McpLoginR\bmcpLogin\x12+\n" +
 	"\x06engine\x18\v \x01(\x0e2\x13.dbselect.v1.EngineR\x06engine\x12\x14\n" +
 	"\x05color\x18\f \x01(\tR\x05color\x12%\n" +
-	"\x0econfirm_writes\x18\r \x01(\bR\rconfirmWritesB\b\n" +
+	"\x0econfirm_writes\x18\r \x01(\bR\rconfirmWrites\x12>\n" +
+	"\rimported_from\x18\x0e \x01(\x0e2\x19.dbselect.v1.ExternalToolR\fimportedFromB\b\n" +
 	"\x06source\"\xb0\x01\n" +
 	"\bMcpLogin\x12\x1a\n" +
 	"\busername\x18\x01 \x01(\tR\busername\x12\x1a\n" +
@@ -5971,6 +6057,12 @@ const file_dbselect_v1_connection_proto_rawDesc = "" +
 	"\x1aPASSWORD_STORE_UNSPECIFIED\x10\x00\x12\x1a\n" +
 	"\x16PASSWORD_STORE_KEYRING\x10\x01\x12\x1a\n" +
 	"\x16PASSWORD_STORE_COMMAND\x10\x02*\xa6\x01\n" +
+	"\fExternalTool\x12\x1d\n" +
+	"\x19EXTERNAL_TOOL_UNSPECIFIED\x10\x00\x12#\n" +
+	"\x1fEXTERNAL_TOOL_AZURE_DATA_STUDIO\x10\x01\x12\x1a\n" +
+	"\x16EXTERNAL_TOOL_DATAGRIP\x10\x02\x12\x19\n" +
+	"\x15EXTERNAL_TOOL_DBEAVER\x10\x03\x12\x1b\n" +
+	"\x17EXTERNAL_TOOL_TABLEPLUS\x10\x04*\xa6\x01\n" +
 	"\x13KerberosCredentials\x12$\n" +
 	" KERBEROS_CREDENTIALS_UNSPECIFIED\x10\x00\x12%\n" +
 	"!KERBEROS_CREDENTIALS_TICKET_CACHE\x10\x01\x12!\n" +
@@ -5978,7 +6070,7 @@ const file_dbselect_v1_connection_proto_rawDesc = "" +
 	"\x1bKERBEROS_CREDENTIALS_KEYTAB\x10\x03B\xa8\x01\n" +
 	"\x0fcom.dbselect.v1B\x0fConnectionProtoZ9github.com/MicahParks/dbselect/gen/dbselect/v1;dbselectv1\xa2\x02\x03DXX\xaa\x02\vDbselect.V1\xca\x02\vDbselect\\V1\xe2\x02\x17Dbselect\\V1\\GPBMetadata\xea\x02\fDbselect::V1b\beditionsp\xe9\a"
 
-var file_dbselect_v1_connection_proto_enumTypes = make([]protoimpl.EnumInfo, 6)
+var file_dbselect_v1_connection_proto_enumTypes = make([]protoimpl.EnumInfo, 7)
 var file_dbselect_v1_connection_proto_msgTypes = make([]protoimpl.MessageInfo, 21)
 var file_dbselect_v1_connection_proto_goTypes = []any{
 	(Engine)(0),               // 0: dbselect.v1.Engine
@@ -5986,66 +6078,68 @@ var file_dbselect_v1_connection_proto_goTypes = []any{
 	(Support)(0),              // 2: dbselect.v1.Support
 	(McpAccess)(0),            // 3: dbselect.v1.McpAccess
 	(PasswordStore)(0),        // 4: dbselect.v1.PasswordStore
-	(KerberosCredentials)(0),  // 5: dbselect.v1.KerberosCredentials
-	(*CapabilitySupport)(nil), // 6: dbselect.v1.CapabilitySupport
-	(*EngineTraits)(nil),      // 7: dbselect.v1.EngineTraits
-	(*DumpTraits)(nil),        // 8: dbselect.v1.DumpTraits
-	(*DumpFormat)(nil),        // 9: dbselect.v1.DumpFormat
-	(*DumpSwitch)(nil),        // 10: dbselect.v1.DumpSwitch
-	(*Protocol)(nil),          // 11: dbselect.v1.Protocol
-	(*SavedConnection)(nil),   // 12: dbselect.v1.SavedConnection
-	(*McpLogin)(nil),          // 13: dbselect.v1.McpLogin
-	(*ConnectionFields)(nil),  // 14: dbselect.v1.ConnectionFields
-	(*ServerTarget)(nil),      // 15: dbselect.v1.ServerTarget
-	(*AwsTarget)(nil),         // 16: dbselect.v1.AwsTarget
-	(*ClientCertificate)(nil), // 17: dbselect.v1.ClientCertificate
-	(*OracleTarget)(nil),      // 18: dbselect.v1.OracleTarget
-	(*TnsAlias)(nil),          // 19: dbselect.v1.TnsAlias
-	(*Kerberos)(nil),          // 20: dbselect.v1.Kerberos
-	(*SshTunnel)(nil),         // 21: dbselect.v1.SshTunnel
-	(*SshKeyFile)(nil),        // 22: dbselect.v1.SshKeyFile
-	(*SshPassword)(nil),       // 23: dbselect.v1.SshPassword
-	(*CloneSource)(nil),       // 24: dbselect.v1.CloneSource
-	(*Connection)(nil),        // 25: dbselect.v1.Connection
-	(*Database)(nil),          // 26: dbselect.v1.Database
-	(*CreateOption)(nil),      // 27: dbselect.v1.CreateOption
+	(ExternalTool)(0),         // 5: dbselect.v1.ExternalTool
+	(KerberosCredentials)(0),  // 6: dbselect.v1.KerberosCredentials
+	(*CapabilitySupport)(nil), // 7: dbselect.v1.CapabilitySupport
+	(*EngineTraits)(nil),      // 8: dbselect.v1.EngineTraits
+	(*DumpTraits)(nil),        // 9: dbselect.v1.DumpTraits
+	(*DumpFormat)(nil),        // 10: dbselect.v1.DumpFormat
+	(*DumpSwitch)(nil),        // 11: dbselect.v1.DumpSwitch
+	(*Protocol)(nil),          // 12: dbselect.v1.Protocol
+	(*SavedConnection)(nil),   // 13: dbselect.v1.SavedConnection
+	(*McpLogin)(nil),          // 14: dbselect.v1.McpLogin
+	(*ConnectionFields)(nil),  // 15: dbselect.v1.ConnectionFields
+	(*ServerTarget)(nil),      // 16: dbselect.v1.ServerTarget
+	(*AwsTarget)(nil),         // 17: dbselect.v1.AwsTarget
+	(*ClientCertificate)(nil), // 18: dbselect.v1.ClientCertificate
+	(*OracleTarget)(nil),      // 19: dbselect.v1.OracleTarget
+	(*TnsAlias)(nil),          // 20: dbselect.v1.TnsAlias
+	(*Kerberos)(nil),          // 21: dbselect.v1.Kerberos
+	(*SshTunnel)(nil),         // 22: dbselect.v1.SshTunnel
+	(*SshKeyFile)(nil),        // 23: dbselect.v1.SshKeyFile
+	(*SshPassword)(nil),       // 24: dbselect.v1.SshPassword
+	(*CloneSource)(nil),       // 25: dbselect.v1.CloneSource
+	(*Connection)(nil),        // 26: dbselect.v1.Connection
+	(*Database)(nil),          // 27: dbselect.v1.Database
+	(*CreateOption)(nil),      // 28: dbselect.v1.CreateOption
 }
 var file_dbselect_v1_connection_proto_depIdxs = []int32{
 	1,  // 0: dbselect.v1.CapabilitySupport.capability:type_name -> dbselect.v1.Capability
 	2,  // 1: dbselect.v1.CapabilitySupport.support:type_name -> dbselect.v1.Support
 	0,  // 2: dbselect.v1.EngineTraits.engine:type_name -> dbselect.v1.Engine
 	0,  // 3: dbselect.v1.EngineTraits.requested_as:type_name -> dbselect.v1.Engine
-	11, // 4: dbselect.v1.EngineTraits.protocols:type_name -> dbselect.v1.Protocol
-	6,  // 5: dbselect.v1.EngineTraits.support:type_name -> dbselect.v1.CapabilitySupport
-	27, // 6: dbselect.v1.EngineTraits.create_options:type_name -> dbselect.v1.CreateOption
-	8,  // 7: dbselect.v1.EngineTraits.dump:type_name -> dbselect.v1.DumpTraits
-	9,  // 8: dbselect.v1.DumpTraits.formats:type_name -> dbselect.v1.DumpFormat
-	10, // 9: dbselect.v1.DumpTraits.switches:type_name -> dbselect.v1.DumpSwitch
-	14, // 10: dbselect.v1.SavedConnection.fields:type_name -> dbselect.v1.ConnectionFields
+	12, // 4: dbselect.v1.EngineTraits.protocols:type_name -> dbselect.v1.Protocol
+	7,  // 5: dbselect.v1.EngineTraits.support:type_name -> dbselect.v1.CapabilitySupport
+	28, // 6: dbselect.v1.EngineTraits.create_options:type_name -> dbselect.v1.CreateOption
+	9,  // 7: dbselect.v1.EngineTraits.dump:type_name -> dbselect.v1.DumpTraits
+	10, // 8: dbselect.v1.DumpTraits.formats:type_name -> dbselect.v1.DumpFormat
+	11, // 9: dbselect.v1.DumpTraits.switches:type_name -> dbselect.v1.DumpSwitch
+	15, // 10: dbselect.v1.SavedConnection.fields:type_name -> dbselect.v1.ConnectionFields
 	3,  // 11: dbselect.v1.SavedConnection.mcp_access:type_name -> dbselect.v1.McpAccess
 	4,  // 12: dbselect.v1.SavedConnection.password_store:type_name -> dbselect.v1.PasswordStore
-	21, // 13: dbselect.v1.SavedConnection.ssh:type_name -> dbselect.v1.SshTunnel
-	13, // 14: dbselect.v1.SavedConnection.mcp_login:type_name -> dbselect.v1.McpLogin
+	22, // 13: dbselect.v1.SavedConnection.ssh:type_name -> dbselect.v1.SshTunnel
+	14, // 14: dbselect.v1.SavedConnection.mcp_login:type_name -> dbselect.v1.McpLogin
 	0,  // 15: dbselect.v1.SavedConnection.engine:type_name -> dbselect.v1.Engine
-	4,  // 16: dbselect.v1.McpLogin.password_store:type_name -> dbselect.v1.PasswordStore
-	0,  // 17: dbselect.v1.ConnectionFields.engine:type_name -> dbselect.v1.Engine
-	15, // 18: dbselect.v1.ConnectionFields.server:type_name -> dbselect.v1.ServerTarget
-	18, // 19: dbselect.v1.ServerTarget.oracle:type_name -> dbselect.v1.OracleTarget
-	16, // 20: dbselect.v1.ServerTarget.aws:type_name -> dbselect.v1.AwsTarget
-	20, // 21: dbselect.v1.ServerTarget.kerberos:type_name -> dbselect.v1.Kerberos
-	17, // 22: dbselect.v1.ServerTarget.client_certificate:type_name -> dbselect.v1.ClientCertificate
-	5,  // 23: dbselect.v1.Kerberos.credentials:type_name -> dbselect.v1.KerberosCredentials
-	22, // 24: dbselect.v1.SshTunnel.key_file:type_name -> dbselect.v1.SshKeyFile
-	23, // 25: dbselect.v1.SshTunnel.password:type_name -> dbselect.v1.SshPassword
-	4,  // 26: dbselect.v1.SshKeyFile.passphrase_store:type_name -> dbselect.v1.PasswordStore
-	4,  // 27: dbselect.v1.SshPassword.password_store:type_name -> dbselect.v1.PasswordStore
-	0,  // 28: dbselect.v1.Connection.engine:type_name -> dbselect.v1.Engine
-	1,  // 29: dbselect.v1.Connection.capabilities:type_name -> dbselect.v1.Capability
-	30, // [30:30] is the sub-list for method output_type
-	30, // [30:30] is the sub-list for method input_type
-	30, // [30:30] is the sub-list for extension type_name
-	30, // [30:30] is the sub-list for extension extendee
-	0,  // [0:30] is the sub-list for field type_name
+	5,  // 16: dbselect.v1.SavedConnection.imported_from:type_name -> dbselect.v1.ExternalTool
+	4,  // 17: dbselect.v1.McpLogin.password_store:type_name -> dbselect.v1.PasswordStore
+	0,  // 18: dbselect.v1.ConnectionFields.engine:type_name -> dbselect.v1.Engine
+	16, // 19: dbselect.v1.ConnectionFields.server:type_name -> dbselect.v1.ServerTarget
+	19, // 20: dbselect.v1.ServerTarget.oracle:type_name -> dbselect.v1.OracleTarget
+	17, // 21: dbselect.v1.ServerTarget.aws:type_name -> dbselect.v1.AwsTarget
+	21, // 22: dbselect.v1.ServerTarget.kerberos:type_name -> dbselect.v1.Kerberos
+	18, // 23: dbselect.v1.ServerTarget.client_certificate:type_name -> dbselect.v1.ClientCertificate
+	6,  // 24: dbselect.v1.Kerberos.credentials:type_name -> dbselect.v1.KerberosCredentials
+	23, // 25: dbselect.v1.SshTunnel.key_file:type_name -> dbselect.v1.SshKeyFile
+	24, // 26: dbselect.v1.SshTunnel.password:type_name -> dbselect.v1.SshPassword
+	4,  // 27: dbselect.v1.SshKeyFile.passphrase_store:type_name -> dbselect.v1.PasswordStore
+	4,  // 28: dbselect.v1.SshPassword.password_store:type_name -> dbselect.v1.PasswordStore
+	0,  // 29: dbselect.v1.Connection.engine:type_name -> dbselect.v1.Engine
+	1,  // 30: dbselect.v1.Connection.capabilities:type_name -> dbselect.v1.Capability
+	31, // [31:31] is the sub-list for method output_type
+	31, // [31:31] is the sub-list for method input_type
+	31, // [31:31] is the sub-list for extension type_name
+	31, // [31:31] is the sub-list for extension extendee
+	0,  // [0:31] is the sub-list for field type_name
 }
 
 func init() { file_dbselect_v1_connection_proto_init() }
@@ -6071,7 +6165,7 @@ func file_dbselect_v1_connection_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_dbselect_v1_connection_proto_rawDesc), len(file_dbselect_v1_connection_proto_rawDesc)),
-			NumEnums:      6,
+			NumEnums:      7,
 			NumMessages:   21,
 			NumExtensions: 0,
 			NumServices:   0,

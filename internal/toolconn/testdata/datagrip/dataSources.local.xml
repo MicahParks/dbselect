@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project version="4">
+  <component name="dataSourceStorageLocal" created-in="DB-243.21565.196">
+    <data-source name="any" uuid="u-pg">
+      <secret-storage>master_key</secret-storage>
+      <user-name>reader</user-name>
+      <ssh-properties>
+        <enabled>true</enabled>
+        <ssh-config-id>h-bastion</ssh-config-id>
+      </ssh-properties>
+      <ssl-config>
+        <ca-cert>$USER_HOME$/pg.pem</ca-cert>
+        <enabled>true</enabled>
+        <mode>REQUIRE</mode>
+      </ssl-config>
+    </data-source>
+    <data-source name="any" uuid="u-crdb">
+      <secret-storage>master_key</secret-storage>
+      <user-name>reader</user-name>
+    </data-source>
+    <data-source name="any" uuid="u-my">
+      <secret-storage>master_key</secret-storage>
+      <user-name>reader</user-name>
+      <ssh-properties>
+        <enabled>true</enabled>
+        <proxy-host>old.example.com</proxy-host>
+        <proxy-port>2222</proxy-port>
+        <user>ops</user>
+        <auth-type>PASSWORD</auth-type>
+      </ssh-properties>
+    </data-source>
+    <data-source name="any" uuid="u-maria">
+      <secret-storage>master_key</secret-storage>
+      <user-name>reader</user-name>
+      <ssh-properties>
+        <enabled>true</enabled>
+        <ssh-config-id>h-gone</ssh-config-id>
+      </ssh-properties>
+    </data-source>
+    <data-source name="any" uuid="u-ms">
+      <secret-storage>master_key</secret-storage>
+      <user-name>reader</user-name>
+    </data-source>
+    <data-source name="any" uuid="u-ms2">
+      <secret-storage>master_key</secret-storage>
+      <user-name>reader</user-name>
+    </data-source>
+    <data-source name="any" uuid="u-ms3">
+      <secret-storage>master_key</secret-storage>
+      <user-name>reader</user-name>
+    </data-source>
+    <data-source name="any" uuid="u-ora">
+      <secret-storage>master_key</secret-storage>
+      <user-name>reader</user-name>
+    </data-source>
+    <data-source name="any" uuid="u-ora3">
+      <secret-storage>master_key</secret-storage>
+      <user-name>reader</user-name>
+    </data-source>
+    <data-source name="any" uuid="u-ch">
+      <secret-storage>master_key</secret-storage>
+      <user-name>reader</user-name>
+    </data-source>
+    <data-source name="any" uuid="u-trino">
+      <secret-storage>master_key</secret-storage>
+      <user-name>reader</user-name>
+    </data-source>
+  </component>
+</project>

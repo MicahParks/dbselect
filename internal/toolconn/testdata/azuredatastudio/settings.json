@@ -1,0 +1,45 @@
+{
+  // Settings of the editor itself.
+  "workbench.colorTheme": "Default Dark Azure Data Studio",
+  "datasource.connectionGroups": [
+    { "name": "ROOT", "id": "root" },
+    { "name": "Servers", "id": "g1", "parentId": "root", "color": "#A1634D", "description": "" },
+    { "name": "Reports", "id": "g2", "parentId": "g1" },
+  ],
+  "datasource.connections": [
+    {
+      "options": {
+        "connectionName": "orders",
+        "server": "tcp:sql.example.com,14330",
+        "database": "orders",
+        "authenticationType": "SqlLogin",
+        "user": "reader",
+        "password": "",
+        "applicationName": "azdata",
+        "applicationIntent": "ReadOnly",
+        "connectRetryCount": 3
+      },
+      "groupId": "g2",
+      "providerName": "MSSQL",
+      "savePassword": true,
+      "id": "c1"
+    },
+    {
+      "options": { "connectionName": "self-signed", "server": "10.0.0.5", "user": "sa", "password": "inline-hunter2", "encrypt": "true", "trustServerCertificate": true },
+      "groupId": "root", "providerName": "MSSQL", "id": "c2"
+    },
+    {
+      "options": { "connectionName": "plain", "server": ".", "user": "sa", "encrypt": "false" },
+      "groupId": "g1", "providerName": "MSSQL", "id": "c3"
+    },
+    { "options": { "connectionName": "strict", "server": "sql.example.com", "user": "sa", "encrypt": "strict" }, "providerName": "MSSQL", "id": "c4" },
+    { "options": { "connectionName": "windows", "server": "sql.example.com", "authenticationType": "Integrated" }, "providerName": "MSSQL", "id": "c5" },
+    { "options": { "connectionName": "entra", "server": "sql.example.com", "authenticationType": "AzureMFA", "user": "ada@example.com" }, "providerName": "MSSQL", "id": "c6" },
+    { "options": { "connectionName": "instance", "server": "SQLBOX\\REPORTS", "user": "sa" }, "providerName": "MSSQL", "id": "c7" },
+    { "options": { "connectionName": "localdb", "server": "(localdb)\\MSSQLLocalDB", "authenticationType": "Integrated" }, "providerName": "MSSQL", "id": "c8" },
+    { "options": { "connectionName": "pg", "host": "pg.example.com", "dbname": "app", "user": "reader", "port": 5433, "sslmode": "verify_ca", "sslrootcert": "/etc/ssl/pg.pem" }, "providerName": "PGSQL", "id": "c9" },
+    { "options": { "connectionName": "pg-root", "host": "pg.example.com", "user": "reader", "sslmode": "require", "sslrootcert": "/etc/ssl/pg.pem" }, "providerName": "PGSQL", "id": "c10" },
+    { "options": { "connectionName": "my", "host": "my.example.com", "dbname": "app", "user": "reader" }, "providerName": "MySQL", "id": "c11" },
+    { "options": { "server": "kusto.example.com", "database": "logs", "user": "reader" }, "providerName": "KUSTO", "id": "c12" }
+  ]
+}

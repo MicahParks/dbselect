@@ -7,6 +7,7 @@ import { faFileImport } from "@fortawesome/sharp-solid-svg-icons/faFileImport";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useMutation } from "@tanstack/react-query";
 import { useRef, useState } from "react";
+import { Link } from "react-router";
 
 import { ErrorCallout } from "~/components/error-callout";
 import { Busy } from "~/components/feedback";
@@ -126,7 +127,11 @@ export function ImportConfig({ onImported }: { onImported: () => void }) {
           Read a file dbSelect exported, or any dbSelect config file, and save what you tick. A
           connection that runs a command for a password or a passphrase shows the command: dbSelect
           runs it on this machine each time it opens the connection, so untick one whose command you
-          do not know.
+          do not know. Connections of Azure Data Studio, DBeaver, DataGrip, or TablePlus are{" "}
+          <Link to="/connect/import" viewTransition>
+            imported from the Connect screen
+          </Link>
+          .
         </p>
         <wa-file-input
           key={round}

@@ -2,7 +2,7 @@ You open a database from the connect screen: a saved connection with one click, 
 
 ## The connect screen
 
-**Connect to a database** shows your saved connections as cards, with **New connection** to add one.
+**Connect to a database** shows your saved connections as cards, with **New connection** to add one and **Import connections** to [bring them from another tool](#import-from-another-tool).
 
 <Shot
   name="saved-connections"
@@ -15,7 +15,7 @@ Each card shows the connection's name and database, and where it goes:
 - a file's path for SQLite
 - "connection URL" for one saved as a URL, whose text is never shown
 
-Chips mark a connection that's read-only, one that goes through an SSH tunnel, and one an AI client may use.
+A connection you imported from another tool says **needs password** until you connect to it. Other chips mark one that's read-only, one that goes through an SSH tunnel, and one an AI client may use.
 
 Choose **Connect** to open the connection. While it connects, the card counts the seconds and offers **Cancel**.
 
@@ -78,6 +78,58 @@ Three buttons stay in reach at the foot of the form, however long it is.
 | **Connect once**   | Opens what the form holds and saves nothing. dbSelect keeps it in memory for your session only.                                                   |
 
 Pressing <Kbd>Enter</Kbd> in the form chooses **Save & connect**, or **Connect once** when **Name** is empty. A saved connection is written to dbSelect's config file, and its password to wherever **Store password in** says.
+
+## Import from another tool
+
+**Import connections**, on the connect screen, saves the connections that another database tool keeps on your computer.
+
+1. On the connect screen, choose **Import connections**. dbSelect looks in each tool's usual place.
+2. Tick the connections to bring. One you've already saved starts unticked.
+3. Choose **Import**.
+
+dbSelect looks only when you open this screen. It never changes another tool's files, and never replaces a connection you've saved: one whose name is taken gets the tool's name after it.
+
+| Tool              | What dbSelect reads                                                              |
+| ----------------- | -------------------------------------------------------------------------------- |
+| Azure Data Studio | `settings.json`, with the SQL Server, PostgreSQL, and MySQL connections it holds |
+| DataGrip          | `dataSources.xml` in its settings and its projects, and `sshConfigs.xml`         |
+| DBeaver           | `data-sources.json` in each project of its workspace                             |
+| TablePlus         | `Connections.plist`, on macOS and Windows                                        |
+
+For a file somewhere else, such as another computer's, choose it under **From a file**. A chosen file is read by itself: DataGrip's usernames and SSH servers are in files beside it, so they don't come.
+
+### What comes with a connection
+
+A connection brings:
+
+- its name, server, and database
+- its username, if the tool's file has it
+- its TLS mode
+- its SSH tunnel, with jump hosts and the key file's path
+- its color and read-only setting, and [**Confirm writes**](#confirm-writes) on one the tool marks as production
+
+What dbSelect doesn't take is listed under the connection before you import it:
+
+- **Left out** names the tool's own options, such as a driver property or a certificate file.
+- A sentence covers each setting that dbSelect takes another way.
+- A connection to a database dbSelect doesn't connect to stays behind.
+
+If a tool's TLS mode has no exact match, the connection gets the next stricter one. TablePlus doesn't document its file, so check the TLS mode of a connection from it.
+
+### Passwords from another tool
+
+**Bring saved passwords** is off each time you open the screen, and dbSelect then reads no password.
+
+| **Bring saved passwords** | What dbSelect reads                                                                                                 |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Off                       | No password. DBeaver's `credentials-config.json` isn't opened, and a password written in a connection is dropped.   |
+| On                        | The passwords in DBeaver's `credentials-config.json`, and any written in a connections file or in a connection URL. |
+
+dbSelect never reads another tool's passwords from your system's keyring, and never asks for a master password. A DBeaver project that has one brings no passwords, and a line under its file tells you.
+
+A password you bring goes in your system's keyring, or in the config file if your system has none. For every other connection, dbSelect asks for the password the first time you connect, and for the username if the tool's file doesn't have it. **Keep it in** chooses where it's kept.
+
+DBeaver keeps most usernames with its passwords, so they come only with **Bring saved passwords** on.
 
 ## Fill in the fields
 

@@ -51,6 +51,15 @@ const (
 	ConfigServicePreviewImportProcedure = "/dbselect.v1.ConfigService/PreviewImport"
 	// ConfigServiceImportConfigProcedure is the procedure name of the ConfigService's ImportConfig RPC.
 	ConfigServiceImportConfigProcedure = "/dbselect.v1.ConfigService/ImportConfig"
+	// ConfigServiceFindToolConnectionsProcedure is the procedure name of the ConfigService's
+	// FindToolConnections RPC.
+	ConfigServiceFindToolConnectionsProcedure = "/dbselect.v1.ConfigService/FindToolConnections"
+	// ConfigServiceReadToolConnectionsProcedure is the procedure name of the ConfigService's
+	// ReadToolConnections RPC.
+	ConfigServiceReadToolConnectionsProcedure = "/dbselect.v1.ConfigService/ReadToolConnections"
+	// ConfigServiceImportToolConnectionsProcedure is the procedure name of the ConfigService's
+	// ImportToolConnections RPC.
+	ConfigServiceImportToolConnectionsProcedure = "/dbselect.v1.ConfigService/ImportToolConnections"
 	// ConfigServiceGetMcpTokenProcedure is the procedure name of the ConfigService's GetMcpToken RPC.
 	ConfigServiceGetMcpTokenProcedure = "/dbselect.v1.ConfigService/GetMcpToken"
 	// ConfigServiceRegenerateMcpTokenProcedure is the procedure name of the ConfigService's
@@ -134,6 +143,27 @@ var (
 			Procedure:  ConfigServiceImportConfigProcedure,
 		}
 	})
+	configServiceFindToolConnectionsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_dbselect_v1_config_service_proto.Services().ByName("ConfigService").Methods().ByName("FindToolConnections"),
+			Procedure:  ConfigServiceFindToolConnectionsProcedure,
+		}
+	})
+	configServiceReadToolConnectionsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_dbselect_v1_config_service_proto.Services().ByName("ConfigService").Methods().ByName("ReadToolConnections"),
+			Procedure:  ConfigServiceReadToolConnectionsProcedure,
+		}
+	})
+	configServiceImportToolConnectionsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_dbselect_v1_config_service_proto.Services().ByName("ConfigService").Methods().ByName("ImportToolConnections"),
+			Procedure:  ConfigServiceImportToolConnectionsProcedure,
+		}
+	})
 	configServiceGetMcpTokenSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -180,6 +210,13 @@ type ConfigServiceClient interface {
 	PreviewImport(context.Context, *v1.PreviewImportRequest) (*v1.PreviewImportResponse, error)
 	// ImportConfig takes the chosen parts of a config file into the app's.
 	ImportConfig(context.Context, *v1.ImportConfigRequest) (*v1.ImportConfigResponse, error)
+	// FindToolConnections looks for the connections other database tools saved, in each tool's own places alone, and
+	// returns none of their passwords.
+	FindToolConnections(context.Context, *v1.FindToolConnectionsRequest) (*v1.FindToolConnectionsResponse, error)
+	// ReadToolConnections reads the connections of a tool's file the customer chose, as FindToolConnections does.
+	ReadToolConnections(context.Context, *v1.ReadToolConnectionsRequest) (*v1.ReadToolConnectionsResponse, error)
+	// ImportToolConnections reads the files again and saves the chosen connections, all or none.
+	ImportToolConnections(context.Context, *v1.ImportToolConnectionsRequest) (*v1.ImportToolConnectionsResponse, error)
 	// GetMcpToken returns the token an MCP client sends, AIP-131 on a singleton. A POST: its answer is a secret.
 	GetMcpToken(context.Context, *v1.GetMcpTokenRequest) (*v1.GetMcpTokenResponse, error)
 	// RegenerateMcpToken replaces the token, refusing every client that holds the old one (AIP-136).
@@ -217,6 +254,13 @@ type ConfigServiceHandler interface {
 	PreviewImport(context.Context, *v1.PreviewImportRequest) (*v1.PreviewImportResponse, error)
 	// ImportConfig takes the chosen parts of a config file into the app's.
 	ImportConfig(context.Context, *v1.ImportConfigRequest) (*v1.ImportConfigResponse, error)
+	// FindToolConnections looks for the connections other database tools saved, in each tool's own places alone, and
+	// returns none of their passwords.
+	FindToolConnections(context.Context, *v1.FindToolConnectionsRequest) (*v1.FindToolConnectionsResponse, error)
+	// ReadToolConnections reads the connections of a tool's file the customer chose, as FindToolConnections does.
+	ReadToolConnections(context.Context, *v1.ReadToolConnectionsRequest) (*v1.ReadToolConnectionsResponse, error)
+	// ImportToolConnections reads the files again and saves the chosen connections, all or none.
+	ImportToolConnections(context.Context, *v1.ImportToolConnectionsRequest) (*v1.ImportToolConnectionsResponse, error)
 	// GetMcpToken returns the token an MCP client sends, AIP-131 on a singleton. A POST: its answer is a secret.
 	GetMcpToken(context.Context, *v1.GetMcpTokenRequest) (*v1.GetMcpTokenResponse, error)
 	// RegenerateMcpToken replaces the token, refusing every client that holds the old one (AIP-136).
@@ -240,6 +284,9 @@ func RegisterConfigServiceHandler(server *connect.Server, svc ConfigServiceHandl
 		connect.Method{Spec: configServiceExportConfigSpec(), Handler: adapter.exportConfig},
 		connect.Method{Spec: configServicePreviewImportSpec(), Handler: adapter.previewImport},
 		connect.Method{Spec: configServiceImportConfigSpec(), Handler: adapter.importConfig},
+		connect.Method{Spec: configServiceFindToolConnectionsSpec(), Handler: adapter.findToolConnections},
+		connect.Method{Spec: configServiceReadToolConnectionsSpec(), Handler: adapter.readToolConnections},
+		connect.Method{Spec: configServiceImportToolConnectionsSpec(), Handler: adapter.importToolConnections},
 		connect.Method{Spec: configServiceGetMcpTokenSpec(), Handler: adapter.getMcpToken},
 		connect.Method{Spec: configServiceRegenerateMcpTokenSpec(), Handler: adapter.regenerateMcpToken},
 		connect.Method{Spec: configServiceMovePasswordsToKeyringSpec(), Handler: adapter.movePasswordsToKeyring},
@@ -287,6 +334,18 @@ func (UnimplementedConfigServiceHandler) PreviewImport(context.Context, *v1.Prev
 
 func (UnimplementedConfigServiceHandler) ImportConfig(context.Context, *v1.ImportConfigRequest) (*v1.ImportConfigResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "dbselect.v1.ConfigService.ImportConfig is not implemented")
+}
+
+func (UnimplementedConfigServiceHandler) FindToolConnections(context.Context, *v1.FindToolConnectionsRequest) (*v1.FindToolConnectionsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "dbselect.v1.ConfigService.FindToolConnections is not implemented")
+}
+
+func (UnimplementedConfigServiceHandler) ReadToolConnections(context.Context, *v1.ReadToolConnectionsRequest) (*v1.ReadToolConnectionsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "dbselect.v1.ConfigService.ReadToolConnections is not implemented")
+}
+
+func (UnimplementedConfigServiceHandler) ImportToolConnections(context.Context, *v1.ImportToolConnectionsRequest) (*v1.ImportToolConnectionsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "dbselect.v1.ConfigService.ImportToolConnections is not implemented")
 }
 
 func (UnimplementedConfigServiceHandler) GetMcpToken(context.Context, *v1.GetMcpTokenRequest) (*v1.GetMcpTokenResponse, error) {
@@ -380,6 +439,30 @@ func (c *configServiceClient) PreviewImport(ctx context.Context, req *v1.Preview
 func (c *configServiceClient) ImportConfig(ctx context.Context, req *v1.ImportConfigRequest) (*v1.ImportConfigResponse, error) {
 	var res v1.ImportConfigResponse
 	if err := c.client.CallUnary(ctx, configServiceImportConfigSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *configServiceClient) FindToolConnections(ctx context.Context, req *v1.FindToolConnectionsRequest) (*v1.FindToolConnectionsResponse, error) {
+	var res v1.FindToolConnectionsResponse
+	if err := c.client.CallUnary(ctx, configServiceFindToolConnectionsSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *configServiceClient) ReadToolConnections(ctx context.Context, req *v1.ReadToolConnectionsRequest) (*v1.ReadToolConnectionsResponse, error) {
+	var res v1.ReadToolConnectionsResponse
+	if err := c.client.CallUnary(ctx, configServiceReadToolConnectionsSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *configServiceClient) ImportToolConnections(ctx context.Context, req *v1.ImportToolConnectionsRequest) (*v1.ImportToolConnectionsResponse, error) {
+	var res v1.ImportToolConnectionsResponse
+	if err := c.client.CallUnary(ctx, configServiceImportToolConnectionsSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -525,6 +608,42 @@ func (h configServiceHandler) importConfig(ctx context.Context, _ connect.Spec, 
 		return err
 	}
 	res, err := h.svc.ImportConfig(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h configServiceHandler) findToolConnections(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.FindToolConnectionsRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.FindToolConnections(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h configServiceHandler) readToolConnections(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ReadToolConnectionsRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ReadToolConnections(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h configServiceHandler) importToolConnections(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ImportToolConnectionsRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ImportToolConnections(ctx, &req)
 	if err != nil {
 		return err
 	}

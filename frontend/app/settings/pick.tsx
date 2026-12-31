@@ -9,9 +9,12 @@ import { engineMark, engineName } from "~/lib/engine";
  */
 export function Pick({
   connection: c,
+  database,
   children,
 }: {
   connection: SavedConnection;
+  /** database names a database dbSelect has no engine for, in the engine's place. */
+  database?: string;
   children?: ReactNode;
 }) {
   return (
@@ -20,7 +23,7 @@ export function Pick({
         {engineMark(c.engine)}
       </span>
       <span className="pick-name">{c.name}</span>{" "}
-      <span className="text-quiet pick-detail">{engineName(c.engine)}</span>
+      <span className="text-quiet pick-detail">{database ?? engineName(c.engine)}</span>
       {children}
     </span>
   );

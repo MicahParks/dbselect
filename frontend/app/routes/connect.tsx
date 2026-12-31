@@ -1,6 +1,7 @@
 import "@awesome.me/webawesome-pro/dist/components/button/button.js";
 import "@awesome.me/webawesome-pro/dist/components/input/input.js";
 import { faArrowRight } from "@fortawesome/sharp-solid-svg-icons/faArrowRight";
+import { faFileImport } from "@fortawesome/sharp-solid-svg-icons/faFileImport";
 import { faMagnifyingGlass } from "@fortawesome/sharp-solid-svg-icons/faMagnifyingGlass";
 import { faPlus } from "@fortawesome/sharp-solid-svg-icons/faPlus";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
@@ -14,8 +15,9 @@ import { EmptyState } from "~/components/feedback";
 import { type Command, useCommands } from "~/components/palette";
 import { Screen } from "~/components/screen";
 import { notify } from "~/components/toast";
+import { PasswordDialog } from "~/connect/password-dialog";
 import { FILTER_FROM, SavedCard, type SavedAction, describe } from "~/connect/saved-card";
-import { Capability, type SavedConnection } from "~/gen/dbselect/v1/connection_pb";
+import { Capability, ExternalTool, type SavedConnection } from "~/gen/dbselect/v1/connection_pb";
 import { client, configClient } from "~/lib/api";
 import { chartsQuery } from "~/lib/charts";
 import { dashboardsQuery } from "~/lib/dashboards";
@@ -62,6 +64,19 @@ export default function Connect({ loaderData }: Route.ComponentProps) {
     },
     onSuccess: (response) => opened(response.connection),
   });
+  // An imported connection is asked for its password before it is first opened.
+  const [asking, setAsking] = useState<{ connection: SavedConnection; readOnly: boolean }>();
+  const start = (name: string, readOnly: boolean) => {
+    const imported = saved.find(
+      (c) => c.name === name && c.importedFrom !== ExternalTool.UNSPECIFIED,
+    );
+    if (imported) {
+      connect.reset();
+      setAsking({ connection: imported, readOnly });
+    } else {
+      connect.mutate({ name, readOnly });
+    }
+  };
   const cancel = () => {
     attempt.current?.abort();
     connect.reset();
@@ -83,7 +98,7 @@ export default function Connect({ loaderData }: Route.ComponentProps) {
         : "";
   const act = (name: string, action: SavedAction) => {
     if (action === "read-only") {
-      connect.mutate({ name, readOnly: true });
+      start(name, true);
     } else if (action === "edit") {
       void navigate(`/connect/edit/${encodeURIComponent(name)}`, { viewTransition: true });
     } else if (action === "duplicate") {
@@ -94,16 +109,25 @@ export default function Connect({ loaderData }: Route.ComponentProps) {
     }
   };
 
-  useCommands((): Command[] =>
-    saved.map((c) => ({
+  const toImport = () => void navigate("/connect/import", { viewTransition: true });
+  useCommands((): Command[] => [
+    ...saved.map((c) => ({
       id: `connect:${c.name}`,
       group: "Connect to",
       label: c.name,
       detail: engineName(c.engine),
       keywords: describe(c),
-      run: () => connect.mutate({ name: c.name, readOnly: false }),
+      run: () => start(c.name, false),
     })),
-  );
+    {
+      id: "connect-import",
+      group: "Connect to",
+      label: "Import connections from another tool",
+      icon: faFileImport,
+      keywords: "Azure Data Studio DBeaver DataGrip TablePlus",
+      run: toImport,
+    },
+  ]);
 
   const needle = filter.trim().toLowerCase();
   const shown = saved.filter(
@@ -123,16 +147,24 @@ export default function Connect({ loaderData }: Route.ComponentProps) {
           </p>
           <h1>Connect to a database</h1>
         </div>
-        <wa-button
-          variant="brand"
-          className="cta"
-          onClick={() => void navigate("/connect/new", { viewTransition: true })}
-        >
-          <span slot="start">
-            <FontAwesomeIcon icon={faPlus} />
-          </span>
-          New connection
-        </wa-button>
+        <div className="form-actions page-head-actions">
+          <wa-button appearance="outlined" onClick={toImport}>
+            <span slot="start">
+              <FontAwesomeIcon icon={faFileImport} />
+            </span>
+            Import connections
+          </wa-button>
+          <wa-button
+            variant="brand"
+            className="cta"
+            onClick={() => void navigate("/connect/new", { viewTransition: true })}
+          >
+            <span slot="start">
+              <FontAwesomeIcon icon={faPlus} />
+            </span>
+            New connection
+          </wa-button>
+        </div>
       </div>
 
       {open.length > 0 && (
@@ -175,7 +207,7 @@ export default function Connect({ loaderData }: Route.ComponentProps) {
             disabled={connect.isPending}
             error={failed === c.name ? connect.error : undefined}
             readOnlyReason={readOnlyReason(c)}
-            onConnect={() => connect.mutate({ name: c.name, readOnly: false })}
+            onConnect={() => start(c.name, false)}
             onCancel={cancel}
             onAction={(action) => act(c.name, action)}
           />
@@ -196,6 +228,21 @@ export default function Connect({ loaderData }: Route.ComponentProps) {
               Clear the filter
             </wa-button>
           }
+        />
+      )}
+
+      {asking && (
+        <PasswordDialog
+          key={asking.connection.name}
+          connection={asking.connection}
+          readOnly={asking.readOnly}
+          onOpened={opened}
+          onClose={(changed) => {
+            setAsking(undefined);
+            if (changed) {
+              void revalidator.revalidate();
+            }
+          }}
         />
       )}
 

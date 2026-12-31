@@ -263,6 +263,18 @@ message SavedConnection {
   string color = 12;
   // confirm_writes asks before anything that may write runs on the connection.
   bool confirm_writes = 13;
+  // imported_from is the tool ImportToolConnections read the entry from, until the entry is next saved: its password
+  // did not come with it, and its username may be missing. A request's is ignored.
+  ExternalTool imported_from = 14;
+}
+
+// ExternalTool is a database tool whose saved connections dbSelect imports.
+enum ExternalTool {
+  EXTERNAL_TOOL_UNSPECIFIED = 0;
+  EXTERNAL_TOOL_AZURE_DATA_STUDIO = 1;
+  EXTERNAL_TOOL_DATAGRIP = 2;
+  EXTERNAL_TOOL_DBEAVER = 3;
+  EXTERNAL_TOOL_TABLEPLUS = 4;
 }
 
 // McpLogin is a username and its password, kept as an entry's password is, in a keyring item of its own.

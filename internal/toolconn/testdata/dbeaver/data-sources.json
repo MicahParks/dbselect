@@ -1,0 +1,455 @@
+{
+	"folders": {
+		"Work": {},
+		"Work/Live": {}
+	},
+	"connections": {
+		"pg-1": {
+			"provider": "postgresql",
+			"driver": "postgres-jdbc",
+			"name": "app",
+			"save-password": true,
+			"folder": "Work/Live",
+			"configuration": {
+				"configurationType": "MANUAL",
+				"auth-model": "native",
+				"host": "pg.example.com",
+				"port": "5432",
+				"database": "app",
+				"url": "jdbc:postgresql://pg.example.com:5432/app",
+				"type": "prod",
+				"color": "217,45,32",
+				"events": {
+					"AFTER_CONNECT": {
+						"command": "touch /tmp/ran",
+						"enabled": true
+					}
+				},
+				"handlers": {
+					"ssh_tunnel": {
+						"type": "TUNNEL",
+						"enabled": true,
+						"save-password": true,
+						"user": "ops",
+						"properties": {
+							"host": "bastion.example.com",
+							"port": 22,
+							"authType": "PUBLIC_KEY",
+							"keyPath": "/home/ada/.ssh/id_ed25519",
+							"implementation": "sshj",
+							"jumpServer0.enabled": true,
+							"jumpServer0.host": "jump.example.com",
+							"jumpServer0.port": 2222,
+							"jumpServer0.name": "hop",
+							"jumpServer0.authType": "AGENT",
+							"jumpServer1.enabled": false,
+							"jumpServer1.host": "unused.example.com"
+						}
+					},
+					"postgre_ssl": {
+						"type": "CONFIG",
+						"enabled": true,
+						"save-password": true,
+						"properties": {
+							"sslMode": "verify-ca",
+							"ssl.ca.cert": "/etc/ssl/pg.pem"
+						}
+					}
+				}
+			}
+		},
+		"pg-2": {
+			"provider": "postgresql",
+			"driver": "postgres-jdbc",
+			"name": "timescale",
+			"save-password": true,
+			"configuration": {
+				"configurationType": "MANUAL",
+				"auth-model": "native",
+				"host": "pg.example.com",
+				"port": "5432",
+				"database": "metrics",
+				"user": "reader",
+				"password": "inline-hunter2",
+				"handlers": {
+					"postgre_ssl": {
+						"type": "CONFIG",
+						"enabled": true,
+						"save-password": true,
+						"properties": {}
+					}
+				}
+			}
+		},
+		"pg-3": {
+			"provider": "postgresql",
+			"driver": "postgres-cockroach-jdbc",
+			"name": "cockroach",
+			"save-password": true,
+			"configuration": {
+				"configurationType": "MANUAL",
+				"auth-model": "native",
+				"host": "crdb.example.com",
+				"port": "26257",
+				"database": "bank",
+				"user": "reader"
+			}
+		},
+		"pg-4": {
+			"provider": "postgresql",
+			"driver": "greenplum-jdbc",
+			"name": "warehouse",
+			"save-password": true,
+			"configuration": {
+				"configurationType": "MANUAL",
+				"auth-model": "native",
+				"host": "gp.example.com",
+				"port": "5432",
+				"database": "wh"
+			}
+		},
+		"pg-5": {
+			"provider": "postgresql",
+			"driver": "postgres-jdbc",
+			"name": "by-profile",
+			"save-password": true,
+			"configuration": {
+				"configurationType": "MANUAL",
+				"auth-model": "native",
+				"host": "pg.example.com",
+				"port": "5432",
+				"database": "app",
+				"user": "reader",
+				"config-profile": "office"
+			}
+		},
+		"my-1": {
+			"provider": "mysql",
+			"driver": "mysql8",
+			"name": "shop",
+			"save-password": true,
+			"read-only": true,
+			"configuration": {
+				"configurationType": "MANUAL",
+				"auth-model": "native",
+				"host": "my.example.com",
+				"port": "3306",
+				"database": "shop",
+				"user": "reader",
+				"handlers": {
+					"mysql_ssl": {
+						"type": "CONFIG",
+						"enabled": true,
+						"save-password": true,
+						"properties": {
+							"ssl.require": "true",
+							"ssl.verify.server": "false"
+						}
+					}
+				},
+				"properties": {
+					"connectTimeout": "20000",
+					"useCompression": "true"
+				}
+			}
+		},
+		"my-2": {
+			"provider": "mysql",
+			"driver": "mysql8",
+			"name": "shop-verified",
+			"save-password": true,
+			"configuration": {
+				"configurationType": "MANUAL",
+				"auth-model": "native",
+				"host": "my.example.com",
+				"port": "3306",
+				"database": "shop",
+				"user": "reader",
+				"handlers": {
+					"mysql_ssl": {
+						"type": "CONFIG",
+						"enabled": true,
+						"save-password": true,
+						"properties": {
+							"ssl.require": "false",
+							"ssl.verify.server": "true"
+						}
+					}
+				}
+			}
+		},
+		"my-3": {
+			"provider": "mysql",
+			"driver": "mariaDB",
+			"name": "maria",
+			"save-password": true,
+			"configuration": {
+				"configurationType": "MANUAL",
+				"auth-model": "native",
+				"host": "maria.example.com",
+				"port": "3306",
+				"database": "shop",
+				"user": "reader"
+			}
+		},
+		"lite": {
+			"provider": "sqlite",
+			"driver": "sqlite_jdbc",
+			"name": "notes",
+			"save-password": true,
+			"configuration": {
+				"configurationType": "MANUAL",
+				"auth-model": "native",
+				"database": "/home/ada/notes.db",
+				"url": "jdbc:sqlite:/home/ada/notes.db"
+			}
+		},
+		"lite-2": {
+			"provider": "sqlite",
+			"driver": "sqlite_jdbc",
+			"name": "sample",
+			"save-password": true,
+			"configuration": {
+				"configurationType": "MANUAL",
+				"auth-model": "native",
+				"database": "${workspace}/sample.db",
+				"url": "jdbc:sqlite:${workspace}/sample.db"
+			}
+		},
+		"ms-1": {
+			"provider": "sqlserver",
+			"driver": "microsoft",
+			"name": "orders",
+			"save-password": true,
+			"configuration": {
+				"configurationType": "MANUAL",
+				"auth-model": "native",
+				"host": "sql.example.com",
+				"port": "1433",
+				"database": "orders",
+				"user": "sa",
+				"handlers": {
+					"mssql_ssl": {
+						"type": "CONFIG",
+						"enabled": true,
+						"save-password": true,
+						"properties": {}
+					}
+				},
+				"provider-properties": {
+					"sslTrustServerCertificate": "true",
+					"@dbeaver-show-all-schemas@": "false"
+				}
+			}
+		},
+		"ms-2": {
+			"provider": "sqlserver",
+			"driver": "microsoft",
+			"name": "windows",
+			"save-password": true,
+			"configuration": {
+				"configurationType": "MANUAL",
+				"auth-model": "sqlserver_windows",
+				"host": "sql.example.com",
+				"port": "1433",
+				"database": "orders"
+			}
+		},
+		"ms-3": {
+			"provider": "sqlserver",
+			"driver": "azure",
+			"name": "entra",
+			"save-password": true,
+			"configuration": {
+				"configurationType": "MANUAL",
+				"auth-model": "sqlserver_mfa",
+				"host": "sql.example.com",
+				"port": "1433",
+				"database": "orders"
+			}
+		},
+		"ora-1": {
+			"provider": "oracle",
+			"driver": "oracle_thin",
+			"name": "billing",
+			"save-password": true,
+			"configuration": {
+				"configurationType": "MANUAL",
+				"auth-model": "native",
+				"host": "ora.example.com",
+				"port": "1521",
+				"database": "BILLING",
+				"user": "reader",
+				"provider-properties": {
+					"@dbeaver-connection-type@": "BASIC",
+					"@dbeaver-sid-service@": "SERVICE"
+				}
+			}
+		},
+		"ora-2": {
+			"provider": "oracle",
+			"driver": "oracle_thin",
+			"name": "billing-sid",
+			"save-password": true,
+			"configuration": {
+				"configurationType": "MANUAL",
+				"auth-model": "native",
+				"host": "ora.example.com",
+				"port": "1521",
+				"database": "ORCL",
+				"user": "reader",
+				"provider-properties": {
+					"@dbeaver-sid-service@": "SID"
+				}
+			}
+		},
+		"ora-3": {
+			"provider": "oracle",
+			"driver": "oracle_thin",
+			"name": "billing-tns",
+			"save-password": true,
+			"configuration": {
+				"configurationType": "MANUAL",
+				"auth-model": "native",
+				"database": "BILLING_HIGH",
+				"user": "reader",
+				"provider-properties": {
+					"@dbeaver-connection-type@": "TNS",
+					"@dbeaver-tns-path@": "/opt/oracle/network/admin"
+				}
+			}
+		},
+		"ch": {
+			"provider": "clickhouse",
+			"driver": "com_clickhouse",
+			"name": "events",
+			"save-password": true,
+			"configuration": {
+				"configurationType": "MANUAL",
+				"auth-model": "native",
+				"host": "ch.example.com",
+				"port": "8443",
+				"database": "events",
+				"user": "reader",
+				"handlers": {
+					"clickhouse-ssl": {
+						"type": "CONFIG",
+						"enabled": true,
+						"save-password": true,
+						"properties": {
+							"ssl.mode": "strict"
+						}
+					}
+				}
+			}
+		},
+		"trino": {
+			"provider": "generic",
+			"driver": "trino_jdbc",
+			"name": "lake",
+			"save-password": true,
+			"configuration": {
+				"configurationType": "MANUAL",
+				"auth-model": "native",
+				"host": "trino.example.com",
+				"port": "8443",
+				"database": "hive",
+				"user": "reader",
+				"properties": {
+					"SSL": "true"
+				}
+			}
+		},
+		"fb": {
+			"provider": "jaybird",
+			"driver": "jaybird",
+			"name": "ledger",
+			"save-password": true,
+			"configuration": {
+				"configurationType": "MANUAL",
+				"auth-model": "native",
+				"host": "fb.example.com",
+				"port": "3050",
+				"database": "/data/ledger.fdb",
+				"user": "sysdba"
+			}
+		},
+		"es": {
+			"provider": "elasticsearch",
+			"driver": "elastic_search_jdbc",
+			"name": "search",
+			"save-password": true,
+			"configuration": {
+				"configurationType": "URL",
+				"auth-model": "native",
+				"url": "jdbc:es://https://es.example.com:9200/",
+				"user": "elastic"
+			}
+		},
+		"os": {
+			"provider": "generic",
+			"driver": "opensearch",
+			"name": "logs",
+			"save-password": true,
+			"configuration": {
+				"configurationType": "URL",
+				"auth-model": "native",
+				"url": "jdbc:opensearch://https://os.example.com:9200",
+				"user": "reader"
+			}
+		},
+		"mongo": {
+			"provider": "mongodb",
+			"driver": "mongo-pro",
+			"name": "documents",
+			"save-password": true,
+			"configuration": {
+				"configurationType": "URL",
+				"auth-model": "native",
+				"url": "mongodb+srv://reader:inline-hunter2@cluster.example.com/app?retryWrites=true"
+			}
+		},
+		"redis": {
+			"provider": "redis",
+			"driver": "redis-pro",
+			"name": "cache",
+			"save-password": true,
+			"configuration": {
+				"configurationType": "URL",
+				"auth-model": "native",
+				"url": "jdbc:redis://cache.example.com:6380/2",
+				"user": ""
+			}
+		},
+		"snow": {
+			"provider": "snowflake",
+			"driver": "snowflake_jdbc",
+			"name": "lakehouse",
+			"save-password": true,
+			"configuration": {
+				"configurationType": "MANUAL",
+				"auth-model": "native",
+				"host": "acme.snowflakecomputing.com",
+				"port": "443",
+				"database": "wh"
+			}
+		}
+	},
+	"network-profiles": {
+		"office": {
+			"name": "office",
+			"handlers": {
+				"ssh_tunnel": {
+					"type": "TUNNEL",
+					"enabled": true,
+					"user": "ops",
+					"properties": {
+						"host": "office.example.com",
+						"port": 22,
+						"authType": "PASSWORD"
+					}
+				}
+			}
+		}
+	}
+}

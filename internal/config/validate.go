@@ -124,6 +124,16 @@ func validateConnections(connections []Connection) error {
 	return nil
 }
 
+// Checked is the entry held to the file's rules for one connection, a server given its engine's port where it names
+// none.
+func (c Connection) Checked() (Connection, error) {
+	one := []Connection{c}
+	if err := validateConnections(one); err != nil {
+		return Connection{}, Invalid(err)
+	}
+	return one[0], nil
+}
+
 func (c *Connection) validate() error {
 	if _, ok := engine.ByName(c.Engine); c.Engine != "" && !ok {
 		names := engine.Names()
@@ -144,6 +154,15 @@ func (c *Connection) validate() error {
 	}
 	if len(c.PasswordCommand) == 0 {
 		c.PasswordCommand = nil
+	}
+	if c.ImportedFrom != "" && !slices.Contains(ImportTools, c.ImportedFrom) {
+		return fmt.Errorf("importedFrom %q is not one of %v", c.ImportedFrom, ImportTools)
+	}
+	if c.PasswordStore != "" || c.PasswordCommand != nil || c.inFile() {
+		// A tunnel's password may still be missing: that too is asked for.
+		if s, ok := c.sshSecret(); !ok || !s.password || s.value != "" || s.store != "" || s.command != nil {
+			c.ImportedFrom = ""
+		}
 	}
 	rules, _ := traits.TraitsOf(c.EngineOf())
 	switch {
@@ -210,7 +229,7 @@ func (c *Connection) validate() error {
 			return fmt.Errorf("kerberos.servicePrincipal does not apply to %s, whose server names its own", cmp.Or(rules.Name, c.Engine))
 		case c.Kerberos != nil && c.Username != "" && !rules.KerberosUsername:
 			return errors.New("username does not apply to a Kerberos sign-in: the server maps the principal to its user")
-		case c.Kerberos == nil && !c.JWT && c.ClientCertificate == nil && c.Username == "" && !dynamo && !defaultUser && !rules.Anonymous:
+		case c.Kerberos == nil && !c.JWT && c.ClientCertificate == nil && c.Username == "" && c.ImportedFrom == "" && !dynamo && !defaultUser && !rules.Anonymous:
 			return errors.New("username is required")
 		}
 		if err := c.Kerberos.validate(); err != nil {

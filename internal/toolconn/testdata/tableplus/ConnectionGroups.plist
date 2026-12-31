@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<array>
+	<dict>
+		<key>ID</key>
+		<string>G1</string>
+		<key>Name</key>
+		<string>Work</string>
+		<key>GroupID</key>
+		<string></string>
+		<key>Connections</key>
+		<array/>
+	</dict>
+	<dict>
+		<key>ID</key>
+		<string>G2</string>
+		<key>Name</key>
+		<string>Live</string>
+		<key>GroupID</key>
+		<string>G1</string>
+		<key>Connections</key>
+		<array/>
+	</dict>
+</array>
+</plist>
