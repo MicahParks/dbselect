@@ -9,6 +9,8 @@ import (
 	"strconv"
 	"strings"
 
+	goora "github.com/sijms/go-ora/v3"
+
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
 	"github.com/MicahParks/dbselect/internal/engine"
 	"github.com/MicahParks/dbselect/internal/engine/sqldb"
@@ -157,6 +159,7 @@ func dataColumn(declared string) engine.DataColumn {
 	name, modifiers, _ := strings.Cut(declared, "(")
 	name = strings.TrimSpace(name)
 	inside, after, _ := strings.Cut(modifiers, ")")
+	after, _, _ = strings.Cut(after, "(")
 	name = strings.TrimSpace(name + " " + strings.TrimSpace(after))
 	first, second, both := strings.Cut(inside, ",")
 	precision, err := strconv.Atoi(strings.TrimSpace(first))
@@ -347,4 +350,46 @@ func (d *DB) SequenceScript(schema, name string, columns []string) (string, bool
 		fmt.Fprintf(&b, moveIdentityScript, engine.Literal(schema), engine.Literal(name), engine.Literal(column), c, table, alter("YES"), alter("NO"))
 	}
 	return b.String(), true
+}
+
+const ownSettingsSQL = `
+SELECT SESSIONTIMEZONE,
+       (SELECT value FROM nls_session_parameters WHERE parameter = 'NLS_SORT'),
+       (SELECT value FROM nls_session_parameters WHERE parameter = 'NLS_COMP')
+FROM dual`
+
+func (d *DB) EditTx(ctx context.Context) (engine.EditTx, error) {
+	return d.EditConn(ctx, sqldb.EditSpec{
+		DataSpec: sqldb.DataSpec{Ready: holdTransactions},
+		Settings: func(ctx context.Context, conn *sql.Conn) ([]string, []string, error) {
+			var zone, sort, comp string
+			if err := conn.QueryRowContext(ctx, ownSettingsSQL).Scan(&zone, &sort, &comp); err != nil {
+				return nil, nil, fmt.Errorf("failed to read the session's settings: %w", err)
+			}
+			own := "ALTER SESSION SET TIME_ZONE = " + engine.Literal(zone) + " NLS_SORT = " + engine.Literal(sort) + " NLS_COMP = " + engine.Literal(comp)
+			return []string{dataSession}, []string{own}, nil
+		},
+		InsertRow: insertRow,
+	})
+}
+
+// insertRow finds the row by the ROWID its insert returns, so a key that a trigger or a sequence makes is known too.
+func insertRow(ctx context.Context, c *sqldb.EditConn, rel string, st engine.Statement, key []engine.DataColumn) ([][]byte, int64, error) {
+	var rowid string
+	args := append(engine.DataArgs(st), goora.Out{Dest: &rowid, Size: 100})
+	result, err := c.Conn().ExecContext(ctx, st.SQL+" RETURNING ROWIDTOCHAR(ROWID) INTO "+dialect.Param(len(args)), args...)
+	if err != nil {
+		return nil, 0, err
+	}
+	changed, err := result.RowsAffected()
+	if err != nil || rowid == "" {
+		return nil, changed, err
+	}
+	var values [][]byte
+	read := engine.DataStatement{SQL: "SELECT " + dialect.ReadColumns(key) + " FROM " + rel + " WHERE ROWID = CHARTOROWID(:1)", Args: []any{rowid}}
+	err = c.ReadData(ctx, read, key, func(row [][]byte) error {
+		values = engine.CloneValues(row)
+		return nil
+	})
+	return values, changed, err
 }

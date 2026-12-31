@@ -8,6 +8,7 @@ import (
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
 	"github.com/MicahParks/dbselect/internal/engine"
+	"github.com/MicahParks/dbselect/internal/undo"
 )
 
 // database is an engine.DB of which only Close is called.
@@ -132,6 +133,15 @@ func TestImport(t *testing.T) {
 			t.Fatalf("rolled back %d times, closed = %t", tx.rolledBack, db.closed)
 		}
 	})
+}
+
+func TestCloseForgetsUndos(t *testing.T) {
+	c := &Conn{DB: &database{}}
+	c.Undos.Hold(&undo.Commit{ID: "held", Rows: []undo.Row{{}}})
+	c.Close()
+	if _, ok := c.Undos.Find("held"); ok {
+		t.Error("a closed connection still holds the old values of its commits")
+	}
 }
 
 func TestSweepImports(t *testing.T) {

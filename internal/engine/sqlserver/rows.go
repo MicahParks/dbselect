@@ -17,7 +17,7 @@ const estimateSQL = `SELECT SUM(rows) FROM sys.partitions WHERE object_id = OBJE
 // columnTypesSQL names a relation's columns and their system types: SQL Server 2025's json, which the server sends
 // go-mssqldb as nvarchar, since the driver does not say it reads the type, and bytes, which the dialect reads from
 // their hex.
-const columnTypesSQL = `SELECT name, TYPE_NAME(system_type_id) FROM sys.columns WHERE object_id = OBJECT_ID(@p1)`
+const columnTypesSQL = `SELECT name, COALESCE(TYPE_NAME(system_type_id), TYPE_NAME(user_type_id)) FROM sys.columns WHERE object_id = OBJECT_ID(@p1)`
 
 func (d *DB) Rows(ctx context.Context, p engine.RowsParams) (*dbselectv1.ResultSet, *dbselectv1.RowCount, error) {
 	rel := quote(p.Schema, p.Name)

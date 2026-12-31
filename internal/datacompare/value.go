@@ -164,6 +164,12 @@ func (p *valuePair) written(src []byte) []byte {
 	return out
 }
 
+// Writer turns a column's value as ReadData reads it into what its Write takes, nil for NULL.
+func Writer(t engine.DataType) func(value []byte) []byte {
+	p := pairOf(t, t)
+	return p.written
+}
+
 // convert appends v to out in the one form its kind has, as the target's column keeps it. rounded is a value the
 // column keeps less of; ok is false for a value its kind cannot read.
 func (c *converter) convert(out, v []byte) (_ []byte, rounded, ok bool) {

@@ -45,6 +45,9 @@ service DbSelectService {
   rpc ListDistinctValues(ListDistinctValuesRequest) returns (ListDistinctValuesResponse);
   // CommitChanges runs one table's pending changes in one transaction: the deletes, the updates, then the inserts.
   rpc CommitChanges(CommitChangesRequest) returns (CommitChangesResponse);
+  // StageUndo reads the rows of an earlier commit as they are now and returns the changes that put them back, for a
+  // CommitChanges to run. It writes nothing.
+  rpc StageUndo(StageUndoRequest) returns (StageUndoResponse);
   // PreviewDelete reports every row that referencing foreign keys would require deleting alongside the given rows.
   rpc PreviewDelete(PreviewDeleteRequest) returns (PreviewDeleteResponse);
   // BeginImport opens the transaction a file's rows are inserted in. A connection has one import at a time.
@@ -300,6 +303,18 @@ message CommitChangesRequest {
   bool cascade = 7;
   // validate_only returns the statements and runs nothing (AIP-163). It cannot be set with cascade.
   bool validate_only = 8;
+  // undoes are rows of earlier commits put back first, in the same transaction: each must still be as its commit left
+  // it, or nothing is changed. It cannot be set with cascade.
+  repeated RowUndo undoes = 9;
+}
+
+// RowUndo is a row of an earlier commit to put back.
+message RowUndo {
+  string undo_id = 1;
+  // row is its place in the commit, StagedRow.row.
+  uint32 row = 2;
+  // columns are those of an updated row to set to their old values: every one that StageUndo returned when empty.
+  repeated string columns = 3;
 }
 
 message CommitChangesResponse {
@@ -309,6 +324,59 @@ message CommitChangesResponse {
   uint64 rows_affected = 2;
   // dependents lists the tables a cascade touched with the rows actually deleted from each.
   repeated DependentRows dependents = 3;
+  // undo is what of the commit can be put back, unset on an engine whose commits cannot be undone.
+  CommitUndo undo = 4;
+}
+
+// CommitUndo is what of a commit can be put back. Its old values stay with the connection, in memory alone.
+message CommitUndo {
+  // undo_id names the commit to StageUndo: empty where nothing can be put back, for the reason in why.
+  string undo_id = 1;
+  string why = 2;
+  // missing are the rows that cannot be put back.
+  repeated LeftRow missing = 3;
+  // triggers is a table with triggers, whose own writes no undo puts back.
+  bool triggers = 4;
+  // dropped are earlier commits no longer held: those this one put back whole, and those let go to hold its values.
+  repeated string dropped = 5;
+}
+
+// LeftRow is a row that an undo leaves as it is.
+message LeftRow {
+  // label names the row by its key: id = 42.
+  string label = 1;
+  // why goes on from the label: was changed after the commit.
+  string why = 2;
+}
+
+message StageUndoRequest {
+  string connection_id = 1;
+  string undo_id = 2;
+}
+
+message StageUndoResponse {
+  repeated StagedRow rows = 1;
+  repeated LeftRow left = 2;
+}
+
+enum StagedKind {
+  STAGED_KIND_UNSPECIFIED = 0;
+  // A row the commit inserted, to delete.
+  STAGED_KIND_DELETE = 1;
+  // A row the commit updated, to set to its old values.
+  STAGED_KIND_UPDATE = 2;
+  // A row the commit deleted, to insert again.
+  STAGED_KIND_INSERT = 3;
+}
+
+// StagedRow is one change that puts a row back.
+message StagedRow {
+  uint32 row = 1;
+  StagedKind kind = 2;
+  // key finds the row as it is now; for a row to insert again, it is the key it had.
+  RowKey key = 3;
+  // values are what the row gets back, for the client to show: a RowUndo writes them as they were read.
+  repeated CellChange values = 4;
 }
 
 message PreviewDeleteRequest {

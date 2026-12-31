@@ -63,6 +63,8 @@ const (
 	// DbSelectServiceCommitChangesProcedure is the procedure name of the DbSelectService's
 	// CommitChanges RPC.
 	DbSelectServiceCommitChangesProcedure = "/dbselect.v1.DbSelectService/CommitChanges"
+	// DbSelectServiceStageUndoProcedure is the procedure name of the DbSelectService's StageUndo RPC.
+	DbSelectServiceStageUndoProcedure = "/dbselect.v1.DbSelectService/StageUndo"
 	// DbSelectServicePreviewDeleteProcedure is the procedure name of the DbSelectService's
 	// PreviewDelete RPC.
 	DbSelectServicePreviewDeleteProcedure = "/dbselect.v1.DbSelectService/PreviewDelete"
@@ -266,6 +268,13 @@ var (
 			StreamType: connect.StreamTypeUnary,
 			Schema:     v1.File_dbselect_v1_dbselect_service_proto.Services().ByName("DbSelectService").Methods().ByName("CommitChanges"),
 			Procedure:  DbSelectServiceCommitChangesProcedure,
+		}
+	})
+	dbSelectServiceStageUndoSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_dbselect_v1_dbselect_service_proto.Services().ByName("DbSelectService").Methods().ByName("StageUndo"),
+			Procedure:  DbSelectServiceStageUndoProcedure,
 		}
 	})
 	dbSelectServicePreviewDeleteSpec = sync.OnceValue(func() connect.Spec {
@@ -527,6 +536,9 @@ type DbSelectServiceClient interface {
 	ListDistinctValues(context.Context, *v1.ListDistinctValuesRequest) (*v1.ListDistinctValuesResponse, error)
 	// CommitChanges runs one table's pending changes in one transaction: the deletes, the updates, then the inserts.
 	CommitChanges(context.Context, *v1.CommitChangesRequest) (*v1.CommitChangesResponse, error)
+	// StageUndo reads the rows of an earlier commit as they are now and returns the changes that put them back, for a
+	// CommitChanges to run. It writes nothing.
+	StageUndo(context.Context, *v1.StageUndoRequest) (*v1.StageUndoResponse, error)
 	// PreviewDelete reports every row that referencing foreign keys would require deleting alongside the given rows.
 	PreviewDelete(context.Context, *v1.PreviewDeleteRequest) (*v1.PreviewDeleteResponse, error)
 	// BeginImport opens the transaction a file's rows are inserted in. A connection has one import at a time.
@@ -789,6 +801,9 @@ type DbSelectServiceHandler interface {
 	ListDistinctValues(context.Context, *v1.ListDistinctValuesRequest) (*v1.ListDistinctValuesResponse, error)
 	// CommitChanges runs one table's pending changes in one transaction: the deletes, the updates, then the inserts.
 	CommitChanges(context.Context, *v1.CommitChangesRequest) (*v1.CommitChangesResponse, error)
+	// StageUndo reads the rows of an earlier commit as they are now and returns the changes that put them back, for a
+	// CommitChanges to run. It writes nothing.
+	StageUndo(context.Context, *v1.StageUndoRequest) (*v1.StageUndoResponse, error)
 	// PreviewDelete reports every row that referencing foreign keys would require deleting alongside the given rows.
 	PreviewDelete(context.Context, *v1.PreviewDeleteRequest) (*v1.PreviewDeleteResponse, error)
 	// BeginImport opens the transaction a file's rows are inserted in. A connection has one import at a time.
@@ -872,6 +887,7 @@ func RegisterDbSelectServiceHandler(server *connect.Server, svc DbSelectServiceH
 		connect.Method{Spec: dbSelectServiceCountRowsSpec(), Handler: adapter.countRows},
 		connect.Method{Spec: dbSelectServiceListDistinctValuesSpec(), Handler: adapter.listDistinctValues},
 		connect.Method{Spec: dbSelectServiceCommitChangesSpec(), Handler: adapter.commitChanges},
+		connect.Method{Spec: dbSelectServiceStageUndoSpec(), Handler: adapter.stageUndo},
 		connect.Method{Spec: dbSelectServicePreviewDeleteSpec(), Handler: adapter.previewDelete},
 		connect.Method{Spec: dbSelectServiceBeginImportSpec(), Handler: adapter.beginImport},
 		connect.Method{Spec: dbSelectServiceImportRowsSpec(), Handler: adapter.importRows},
@@ -1096,6 +1112,10 @@ func (UnimplementedDbSelectServiceHandler) ListDistinctValues(context.Context, *
 
 func (UnimplementedDbSelectServiceHandler) CommitChanges(context.Context, *v1.CommitChangesRequest) (*v1.CommitChangesResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "dbselect.v1.DbSelectService.CommitChanges is not implemented")
+}
+
+func (UnimplementedDbSelectServiceHandler) StageUndo(context.Context, *v1.StageUndoRequest) (*v1.StageUndoResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "dbselect.v1.DbSelectService.StageUndo is not implemented")
 }
 
 func (UnimplementedDbSelectServiceHandler) PreviewDelete(context.Context, *v1.PreviewDeleteRequest) (*v1.PreviewDeleteResponse, error) {
@@ -1349,6 +1369,14 @@ func (c *dbSelectServiceClient) ListDistinctValues(ctx context.Context, req *v1.
 func (c *dbSelectServiceClient) CommitChanges(ctx context.Context, req *v1.CommitChangesRequest) (*v1.CommitChangesResponse, error) {
 	var res v1.CommitChangesResponse
 	if err := c.client.CallUnary(ctx, dbSelectServiceCommitChangesSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *dbSelectServiceClient) StageUndo(ctx context.Context, req *v1.StageUndoRequest) (*v1.StageUndoResponse, error) {
+	var res v1.StageUndoResponse
+	if err := c.client.CallUnary(ctx, dbSelectServiceStageUndoSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -1790,6 +1818,18 @@ func (h dbSelectServiceHandler) commitChanges(ctx context.Context, _ connect.Spe
 		return err
 	}
 	res, err := h.svc.CommitChanges(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h dbSelectServiceHandler) stageUndo(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.StageUndoRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.StageUndo(ctx, &req)
 	if err != nil {
 		return err
 	}

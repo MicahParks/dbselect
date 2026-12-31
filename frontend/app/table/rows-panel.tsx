@@ -40,7 +40,7 @@ import { exportTool } from "~/grid/export-tool";
 import { InsertDrawer } from "~/grid/insert-drawer";
 import { ResultGrid, type CellRef, type ResultGridHandle } from "~/grid/result-grid";
 import { client, errorMessage } from "~/lib/api";
-import { engineText, lacks, noRowKey } from "~/lib/engine";
+import { can, engineText, lacks, noRowKey } from "~/lib/engine";
 import { useMedia } from "~/lib/media";
 import { useNarrow } from "~/lib/narrow";
 import { pageSizes, useSettings } from "~/lib/settings";
@@ -49,7 +49,9 @@ import { formatCount } from "~/lib/text";
 import { useWorkspace } from "~/workspace/context";
 import { columnFilters, sortKeys } from "./filters";
 import { ImportDialog } from "./import-dialog";
-import { insertId, keyIndexes, overlay, rowKey, rowKeyId } from "./pending";
+import { insertId, keyIndexes, overlay, pendingCount, rowKey, rowKeyId } from "./pending";
+import { CommittedBar, useUndoCommit } from "./committed-bar";
+import { choiceLabel, committedLabel, timeOf } from "./committed";
 import { PendingBar } from "./pending-bar";
 import { conditionBox, keyPattern, narrowed, RowsFilter } from "./rows-filter";
 import { tableId, useChanges } from "./store";
@@ -123,6 +125,7 @@ export function RowsPanel({ relation, active }: { relation: RelationDetails; act
   );
 
   const panel = useRef<HTMLDivElement>(null);
+  const undo = useUndoCommit(schema, name, relation.rowKey, panel);
   const wide = !useNarrow(panel, useMedia(SHORT) ? ONE_ROW_SHORT : ONE_ROW);
   const grid = useRef<ResultGridHandle>(null);
   const [where, setWhere] = useState("");
@@ -547,6 +550,30 @@ export function RowsPanel({ relation, active }: { relation: RelationDetails; act
       why: importReason || "a CSV or JSON file",
       onSelect: () => setImporting(true),
     },
+    ...(can(connection, Capability.DATA_COMPARE)
+      ? [
+          {
+            id: "undo-commit",
+            label: "Undo commit",
+            icon: faArrowRotateLeft,
+            place: "more" as const,
+            disabled: undo.undoable.length === 0 || undo.stage.isPending,
+            why:
+              undo.undoable.length === 0
+                ? "Nothing committed here since you connected"
+                : "stage the opposite changes for review",
+            ...(undo.undoable.length > 1
+              ? {
+                  choices: undo.undoable.map((c) => ({
+                    id: c.undoId,
+                    label: choiceLabel(c),
+                    onSelect: () => undo.stage.mutate(c),
+                  })),
+                }
+              : { onSelect: () => undo.undoable[0] && undo.stage.mutate(undo.undoable[0]) }),
+          },
+        ]
+      : []),
     ...(!wide && total && !total.exact
       ? [
           {
@@ -591,6 +618,19 @@ export function RowsPanel({ relation, active }: { relation: RelationDetails; act
         keywords: "reload read again",
         run: read,
       },
+      ...(undo.undoable[0]
+        ? [
+            {
+              id: "rows:undo-commit",
+              group,
+              label: `Undo commit of ${detail}`,
+              detail: `${committedLabel(undo.undoable[0].count)} at ${timeOf(undo.undoable[0].at)}`,
+              icon: faArrowRotateLeft,
+              keywords: "revert put back old values",
+              run: () => undo.undoable[0] && undo.stage.mutate(undo.undoable[0]),
+            },
+          ]
+        : []),
       ...(importReason === ""
         ? [
             {
@@ -749,7 +789,14 @@ export function RowsPanel({ relation, active }: { relation: RelationDetails; act
         onCellContextMenu={(cell, event) => setMenu({ cell, x: event.clientX, y: event.clientY })}
         onSelectionChange={setSelected}
       />
-      <PendingBar schema={schema} name={name} changes={changes} onCommitted={read} />
+      <PendingBar
+        schema={schema}
+        name={name}
+        changes={changes}
+        keyed={relation.rowKey.length > 0}
+        onCommitted={read}
+      />
+      {pendingCount(changes) === 0 && <CommittedBar undo={undo} />}
       <CellMenu
         state={menu}
         columns={viewerColumns}

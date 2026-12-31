@@ -2,7 +2,15 @@
 // PostgreSQL and engines.spec.ts on every engine, and the steps they are made of. helpers.ts re-exports them.
 import { expect, type Locator, type Page } from "@playwright/test";
 
-import { openTable, pagerRange, pendingBar, structureBar, structureMenu, toast } from "./screens";
+import {
+  committed,
+  openTable,
+  pagerRange,
+  pendingBar,
+  structureBar,
+  structureMenu,
+  toast,
+} from "./screens";
 
 /** stageEdit gives the cell that shows text a new value, which waits as a pending change. */
 export async function stageEdit(page: Page, text: string, value: string) {
@@ -61,7 +69,7 @@ export async function editRoundTrip(page: Page, schema: string, table: string) {
   await expect(sql).toContainText("VALUES ('gamma', 7)");
 
   await bar.getByRole("button", { name: "Commit", exact: true }).click();
-  await expect(toast(page, "Committed 2 pending changes")).toBeVisible();
+  await expect(committed(page, 2)).toBeVisible();
   await expect(bar).not.toBeVisible();
   await expect(page.getByText("alpha-edited")).toBeVisible();
   await expect(page.getByText("gamma")).toBeVisible();
@@ -71,7 +79,7 @@ export async function editRoundTrip(page: Page, schema: string, table: string) {
   await expect(bar.getByText("1 row deleted")).toBeVisible();
   await expect(page.getByText("gamma")).toBeVisible();
   await page.keyboard.press("ControlOrMeta+s");
-  await expect(toast(page, "Committed 1 pending change")).toBeVisible();
+  await expect(committed(page, 1)).toBeVisible();
   await expect(page.getByText("gamma")).not.toBeVisible();
 }
 
@@ -98,7 +106,7 @@ export async function insertRoundTrip(page: Page, schema: string, table: string)
     "VALUES ('gamma', 7)",
   );
   await bar.getByRole("button", { name: "Commit", exact: true }).click();
-  await expect(toast(page, "Committed 1 pending change")).toBeVisible();
+  await expect(committed(page, 1)).toBeVisible();
   await expect(bar).not.toBeVisible();
   await expect(page.getByText("gamma", { exact: true })).toBeVisible();
 }
@@ -528,6 +536,6 @@ export async function deleteGamma(page: Page) {
   await page.getByRole("row").filter({ hasText: "gamma" }).locator("wa-checkbox").click();
   await page.getByRole("button", { name: /Delete 1/ }).click();
   await page.keyboard.press("ControlOrMeta+s");
-  await expect(toast(page, "Committed 1 pending change")).toBeVisible();
+  await expect(committed(page, 1)).toBeVisible();
   await expect(page.getByText("gamma")).not.toBeVisible();
 }

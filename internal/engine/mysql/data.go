@@ -129,7 +129,10 @@ func dataColumn(declared string) engine.DataColumn {
 		}
 	}
 	switch name {
-	case "tinyint", "smallint", "mediumint", "int", "bigint", "year":
+	case "year":
+		// The text 0 is the year 2000, where the number is the year 0000.
+		return engine.DataColumn{Type: engine.DataType{Kind: engine.KindNumber}, Write: func(param string) string { return "(" + param + " + 0)" }}
+	case "tinyint", "smallint", "mediumint", "int", "bigint":
 		return engine.DataColumn{Type: engine.DataType{Kind: engine.KindNumber}}
 	case "decimal":
 		return engine.DataColumn{Type: engine.DataType{Kind: engine.KindNumber, Scale: scale}}
@@ -233,4 +236,42 @@ func (d *DB) DataWriter(ctx context.Context) (engine.DataWriter, error) {
 		// Not READ WRITE, which would write on a connection opened read-only.
 		"START TRANSACTION",
 	}})
+}
+
+// EditTx is a transaction as an edit's is, with the settings that read a TIMESTAMP in UTC and write what is read.
+func (d *DB) EditTx(ctx context.Context) (engine.EditTx, error) {
+	return d.EditConn(ctx, sqldb.EditSpec{
+		DataSpec: sqldb.DataSpec{Setup: []string{
+			"SET @dbselect_modes = @@SESSION.sql_mode, @dbselect_zone = @@SESSION.time_zone",
+			"START TRANSACTION",
+		}},
+		Settings: func(context.Context, *sql.Conn) ([]string, []string, error) {
+			return []string{"SET SESSION sql_mode = CONCAT(@dbselect_modes, '," + dataModes + "'), time_zone = '+00:00'"},
+				[]string{"SET SESSION sql_mode = @dbselect_modes, time_zone = @dbselect_zone"}, nil
+		},
+		InsertRow: insertRow,
+	})
+}
+
+// insertRow reads the number an AUTO_INCREMENT column gave the row. LAST_INSERT_ID is cleared first: an insert that
+// makes no number leaves the one before it.
+func insertRow(ctx context.Context, c *sqldb.EditConn, _ string, st engine.Statement, key []engine.DataColumn) ([][]byte, int64, error) {
+	numbered := len(key) == 1 && key[0].Identity
+	if numbered {
+		if _, err := c.Conn().ExecContext(ctx, "DO LAST_INSERT_ID(0)"); err != nil {
+			return nil, 0, err
+		}
+	}
+	changed, err := c.ExecData(ctx, []engine.DataStatement{{SQL: st.SQL, Args: engine.DataArgs(st)}})
+	if err != nil {
+		return nil, 0, err
+	}
+	if !numbered {
+		return nil, changed[0], nil
+	}
+	var id string
+	if err := c.Conn().QueryRowContext(ctx, "SELECT CAST(LAST_INSERT_ID() AS CHAR)").Scan(&id); err != nil || id == "0" {
+		return nil, changed[0], err
+	}
+	return [][]byte{[]byte(id)}, changed[0], nil
 }

@@ -4,6 +4,7 @@ import {
   browseCustomers,
   cascadeRoundTrip,
   chooseFile,
+  committed,
   connect,
   discardPending,
   dropTable,
@@ -309,7 +310,78 @@ test("commits the deletion of a referenced row with its dependents after a previ
   page,
 }) => {
   await cascadeRoundTrip(page, "e2e", "editable", "dependents", 3);
-  await expect(toast(page, "Committed 1 pending change: 3 rows across 2 tables")).toBeVisible();
+  await expect(committed(page, 1).filter({ hasText: ": 3 rows across 2 tables" })).toBeVisible();
+});
+
+test("undoes a commit, and leaves a row changed since as it is", async ({ page }) => {
+  const rows = () => postgres("SELECT id, label, qty FROM e2e.undoing ORDER BY id");
+  await postgres(
+    "DROP TABLE IF EXISTS e2e.undoing",
+    "CREATE TABLE e2e.undoing (id serial PRIMARY KEY, label text NOT NULL, qty numeric)",
+    "INSERT INTO e2e.undoing (label, qty) VALUES ('first', 1.50), ('second', 2), ('third', 3)",
+  );
+  const before = await rows();
+  try {
+    await connect(page);
+    await openTable(page, "e2e", "undoing");
+    const more = page.getByRole("toolbar", { name: "Rows" }).getByRole("button", { name: "More" });
+    const undo = page.getByRole("menuitem", { name: "Undo commit" });
+    await more.click();
+    await expect(undo).toHaveAttribute("aria-disabled", "true");
+    await page.keyboard.press("Escape");
+
+    const bar = pendingBar(page);
+    const commit = bar.getByRole("button", { name: "Commit", exact: true });
+    const last = page.getByRole("region", { name: "Last commit" });
+    const change = async () => {
+      await stageEdit(page, "first", "edited");
+      const second = page.getByRole("row").filter({ hasText: "second" });
+      await second.getByText("second", { exact: true }).click({ button: "right" });
+      await page.getByRole("menuitem", { name: "Delete row" }).click();
+      await commit.click();
+      await expect(committed(page, 2)).toBeVisible();
+      await expect(page.getByText("second", { exact: true })).toHaveCount(0);
+    };
+
+    // Staged, an undo has written nothing. Committed, the table is as it was.
+    await change();
+    await expect(last).toContainText("Undo is kept until you disconnect.");
+    const changed = await rows();
+    await last.getByRole("button", { name: "Undo commit" }).click();
+    await expect(bar.getByText("2 pending changes", { exact: true })).toBeVisible();
+    await expect(bar).toContainText("Nothing is written until you commit them.");
+    await expect(page.getByText("second", { exact: true })).toBeVisible();
+    expect(await rows()).toEqual(changed);
+    await commit.click();
+    await expect(committed(page, 2)).toBeVisible();
+    expect(await rows()).toEqual(before);
+
+    // A row changed once the undo is staged refuses the commit, and nothing of it is written.
+    await change();
+    await last.getByRole("button", { name: "Undo commit" }).click();
+    await expect(bar.getByText("2 pending changes", { exact: true })).toBeVisible();
+    await postgres("UPDATE e2e.undoing SET qty = 9 WHERE id = 1");
+    const theirs = await rows();
+    await commit.click();
+    await expect(bar.getByText("Nothing was changed")).toBeVisible();
+    await expect(bar).toContainText("id = 1");
+    expect(await rows()).toEqual(theirs);
+
+    // Staged again, it is left out, and the rest is put back.
+    await discardPending(page, bar);
+    await last.getByRole("button", { name: "Undo commit" }).click();
+    await expect(bar).toContainText("These undo 1 of the 2 changes committed");
+    await expect(bar.getByRole("cell", { name: "id = 1", exact: true })).toBeVisible();
+    await commit.click();
+    await expect(committed(page, 1)).toBeVisible();
+    expect(await rows()).toEqual([{ id: 1, label: "edited", qty: "9" }, ...before.slice(1)]);
+
+    // Only the first row is left to undo of that commit, and nothing can put it back.
+    await last.getByRole("button", { name: "Dismiss" }).click();
+    await expect(last).toHaveCount(0);
+  } finally {
+    await postgres("DROP TABLE e2e.undoing");
+  }
 });
 
 test("a connection that confirms writes shows a commit's statements, and commits only once confirmed", async ({
@@ -334,7 +406,7 @@ test("a connection that confirms writes shows a commit's statements, and commits
 
   await page.keyboard.press("ControlOrMeta+s");
   await ask.getByRole("button", { name: "Commit", exact: true }).click();
-  await expect(toast(page, "Committed 1 pending change")).toBeVisible();
+  await expect(committed(page, 1)).toBeVisible();
   await expect(bar).not.toBeVisible();
   expect(await held()).toEqual([{ label: "confirmed" }]);
 });
@@ -419,7 +491,7 @@ test("edits a JSON value in the editor, which refuses what is not JSON", async (
     `'{"id":9007199254740993,"tags":["a","b"],"price":1.10}'`,
   );
   await bar.getByRole("button", { name: "Commit", exact: true }).click();
-  await expect(toast(page, "Committed 1 pending change")).toBeVisible();
+  await expect(committed(page, 1)).toBeVisible();
   await expect(
     row.getByText('{"id": 9007199254740993, "tags": ["a", "b"], "price": 1.10}'),
   ).toBeVisible();

@@ -229,6 +229,38 @@
   font-size: var(--wa-font-size-s);
 }
 
+/* A commit no longer waits, so its strip is paper with the plain frame. */
+.changes-bar-done,
+.wa-dark .changes-bar-done {
+  border-top: var(--db-frame);
+  background-color: var(--wa-color-surface-default);
+}
+
+.changes-bar-done > .changes-strip {
+  --wa-color-neutral-on-quiet: initial;
+  --wa-color-neutral-border-loud: initial;
+  --wa-color-neutral-fill-quiet: initial;
+  color: var(--wa-color-text-normal);
+}
+
+.changes-reading {
+  display: flex;
+  align-items: center;
+  gap: var(--wa-space-s);
+}
+
+/* In a narrow pane the count and the strip's buttons share the first row, and what they are said of follows. */
+@container content (width < 40rem) {
+  .changes-bar-done :is(.changes-parts, .changes-kept) {
+    order: 1;
+    flex-basis: 100%;
+  }
+
+  .changes-bar-done .chip {
+    order: 1;
+  }
+}
+
 .changes-count {
   font-weight: var(--wa-font-weight-bold);
 }

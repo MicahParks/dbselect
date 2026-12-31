@@ -13,6 +13,7 @@ import (
 	"github.com/MicahParks/dbselect/internal/config"
 	"github.com/MicahParks/dbselect/internal/datacompare"
 	"github.com/MicahParks/dbselect/internal/engine"
+	"github.com/MicahParks/dbselect/internal/undo"
 )
 
 // Marks are what a connection's windows show and ask, the saved connection's as it was opened or a Connect once
@@ -29,6 +30,8 @@ type Conn struct {
 	Marks
 	Opened time.Time
 	DB     engine.DB
+	// Undos are the old values of the connection's commits, which end with it.
+	Undos undo.Held
 
 	mu sync.Mutex
 	// imp is the connection's one open import, which holds a transaction between requests.

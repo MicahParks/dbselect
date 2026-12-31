@@ -15,7 +15,15 @@ import { countOf, formatCount } from "~/lib/text";
 import { useConfirmedWrite } from "~/workspace/confirm-writes";
 import { useWorkspace } from "~/workspace/context";
 import { ChangesBar } from "./changes-bar";
-import { commitRequest, pendingCount, pendingSteps, type PendingChanges } from "./pending";
+import {
+  commitRequest,
+  pendingCount,
+  pendingSteps,
+  type PendingChanges,
+  undoneIds,
+} from "./pending";
+import { committedLabel, timeOf, useCommitted } from "./committed";
+import { LeftRows } from "./left-rows";
 import { applyEach, changesLabel, Refused, tableId } from "./store";
 
 function parts(changes: PendingChanges): string {
@@ -35,6 +43,8 @@ export function PendingBar(props: {
   schema: string;
   name: string;
   changes: PendingChanges;
+  /** keyed is a table with a row key, whose commits are said in a strip that offers their undo. */
+  keyed: boolean;
   onCommitted: () => void;
 }) {
   return pendingCount(props.changes) === 0 ? null : <Bar {...props} />;
@@ -44,17 +54,22 @@ function Bar({
   schema,
   name,
   changes,
+  keyed,
   onCommitted,
 }: {
   schema: string;
   name: string;
   changes: PendingChanges;
+  keyed: boolean;
   onCommitted: () => void;
 }) {
-  const { connection, pending } = useWorkspace();
+  const { connection, committed, pending } = useWorkspace();
   const table = tableId(schema, name);
+  const { staged } = useCommitted(committed, table);
+  const undone = undoneIds(changes);
   const count = pendingCount(changes);
   const together = !connection.oneChangeACommit;
+  const undoes = can(connection, Capability.DATA_COMPARE);
   const request = useMemo(
     () => ({ connectionId: connection.id, schema, name, ...commitRequest(changes) }),
     [connection.id, schema, name, changes],
@@ -66,7 +81,8 @@ function Bar({
     mutationFn: async (cascade: boolean) => {
       if (together || cascade) {
         const resp = await client.commitChanges({ ...request, cascade });
-        return { committed: count, rows: resp.rowsAffected, dependents: resp.dependents };
+        const { rowsAffected, dependents, undo } = resp;
+        return { committed: count, rows: rowsAffected, dependents, undo };
       }
       const committed = await applyEach(
         pendingSteps(changes),
@@ -74,15 +90,22 @@ function Bar({
           client.commitChanges({ connectionId: connection.id, schema, name, ...step.request }),
         (step) => pending.settle(table, step),
       );
-      return { committed, rows: BigInt(committed), dependents: [] as DependentRows[] };
+      return {
+        committed,
+        rows: BigInt(committed),
+        dependents: [] as DependentRows[],
+        undo: undefined,
+      };
     },
-    onSuccess: ({ committed, rows, dependents }) => {
+    onSuccess: ({ committed: n, rows, dependents, undo }) => {
       const tables = dependents.filter((d) => d.rowCount > 0n).length;
-      notify(
-        tables > 1
-          ? `Committed ${changesLabel(committed)}: ${formatCount(rows)} rows across ${tables} tables`
-          : `Committed ${changesLabel(committed)}`,
-      );
+      const reached = tables > 1 ? `: ${formatCount(rows)} rows across ${tables} tables` : "";
+      if (undo && keyed) {
+        const commit = { at: new Date(), count: n, parts: parts(changes), rows: reached };
+        committed.add(table, undo, commit, undone);
+      } else {
+        notify(committedLabel(n) + reached);
+      }
       pending.discard(table);
       onCommitted();
     },
@@ -119,7 +142,8 @@ function Bar({
 
   const blockedByKey =
     can(connection, Capability.CASCADE_DELETE) &&
-    changes.deletes.size > 0 &&
+    request.deletes.length > 0 &&
+    request.undoes.length === 0 &&
     queryErrorOf(commit.error)?.referenced === true;
   const dependentTotal = dependents?.reduce((sum, d) => sum + Number(d.rowCount), 0) ?? 0;
   const refused = commit.error instanceof Refused ? commit.error : null;
@@ -154,6 +178,17 @@ function Bar({
       }}
       onDiscard={() => pending.discard(table)}
     >
+      {staged && undone.has(staged.undoId) && (
+        <>
+          <p className="changes-note">
+            {staged.count === staged.of
+              ? `These undo the commit of ${timeOf(staged.at)}. `
+              : `These undo ${formatCount(staged.count)} of the ${countOf(staged.of, "change")} committed at ${timeOf(staged.at)}. `}
+            Nothing is written until you commit them. Discard leaves the table as it is.
+          </p>
+          <LeftRows left={staged.left} />
+        </>
+      )}
       {!together && (
         <p className="changes-note">
           This database holds no transaction, so each change is committed alone as it is sent. A
@@ -237,6 +272,8 @@ function Bar({
             sets NULL or a default on delete is left to the database: its rows stay. Everything runs
             in one transaction, deepest tables first, and is rolled back if any table loses a
             different number of rows.
+            {undoes &&
+              " Undo commit can’t bring the dependent rows back: dbSelect never reads them."}
           </p>
           {commit.error && <ErrorCallout title="Nothing was changed" error={commit.error} />}
           <div className="form-actions">
@@ -250,15 +287,20 @@ function Bar({
                   confirmLabel: "Commit and delete",
                   lead: `This commits ${changesLabel(count)} to ${schema}.${name} and, in the same transaction, first deletes the rows that reference the deleted ones:`,
                   warning: (
-                    <ul className="danger-facts" aria-label="What the delete reaches">
-                      {dependents
-                        .filter((d) => d.rowCount > 0n)
-                        .map((d, i) => (
-                          <li key={i} className="chip chip-danger chip-name">
-                            {countOf(Number(d.rowCount), "row")} of {d.schema}.{d.name}
-                          </li>
-                        ))}
-                    </ul>
+                    <>
+                      <ul className="danger-facts" aria-label="What the delete reaches">
+                        {dependents
+                          .filter((d) => d.rowCount > 0n)
+                          .map((d, i) => (
+                            <li key={i} className="chip chip-danger chip-name">
+                              {countOf(Number(d.rowCount), "row")} of {d.schema}.{d.name}
+                            </li>
+                          ))}
+                      </ul>
+                      {undoes && (
+                        <p className="changes-note">Undo commit can’t bring these rows back.</p>
+                      )}
+                    </>
                   ),
                   run: () => commit.mutate(true),
                 })

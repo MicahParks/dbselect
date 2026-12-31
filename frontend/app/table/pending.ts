@@ -1,3 +1,4 @@
+import { type StagedRow, StagedKind } from "~/gen/dbselect/v1/dbselect_service_pb";
 import { cellText, field, markRow, type GridRow } from "~/grid/cells";
 import { TableStore, withEntry } from "./store";
 
@@ -11,25 +12,45 @@ export interface Key {
   cells: KeyCell[];
 }
 
-/** Values are cells by column: text, null for NULL, and undefined for a field removed from its document. */
-type Values = ReadonlyMap<string, string | null | undefined>;
+/** Value is a cell: text, null for NULL, and undefined for a field removed from its document. */
+type Value = string | null | undefined;
+
+/** Values are cells by column. */
+type Values = ReadonlyMap<string, Value>;
+
+/**
+ * Undone is the row of an earlier commit that a change puts back. The server holds the old values and writes them
+ * as they were read: values are what they look like here, which tells one the customer has set since.
+ */
+interface Undone {
+  undoId: string;
+  row: number;
+  key: Key;
+  values: Values;
+}
 
 interface PendingUpdate {
   key: Key;
   /** cells holds the new value of each changed column, by name. */
   cells: Values;
+  undone?: Undone;
+}
+
+interface PendingDelete extends Key {
+  undone?: Undone;
 }
 
 interface PendingInsert {
   id: number;
   /** values holds the columns the row sets; the rest take their defaults. */
   values: Values;
+  undone?: Undone;
 }
 
 /** PendingChanges is one table's edits that are not committed. It is never changed: a new edit makes a new one. */
 export interface PendingChanges {
   updates: ReadonlyMap<string, PendingUpdate>;
-  deletes: ReadonlyMap<string, Key>;
+  deletes: ReadonlyMap<string, PendingDelete>;
   inserts: readonly PendingInsert[];
 }
 
@@ -54,11 +75,51 @@ export function commitRequest(c: PendingChanges) {
           ? { text: "", isNull: false, absent: true }
           : { text: value ?? "", isNull: value === null },
     }));
+  /** own are the cells of a change that are the customer's, not an undo's. */
+  const own = (values: Values, undone?: Undone): Values =>
+    new Map([...values].filter(([column, value]) => !restores(undone, column, value)));
+  const undoes: { undoId: string; row: number; columns: string[] }[] = [];
+  const updates: { key: Key; changes: ReturnType<typeof changes> }[] = [];
+  for (const d of c.deletes.values()) {
+    if (d.undone) {
+      undoes.push({ undoId: d.undone.undoId, row: d.undone.row, columns: [] });
+    }
+  }
+  for (const u of c.updates.values()) {
+    const columns = [...u.cells].filter(([k, v]) => restores(u.undone, k, v)).map(([k]) => k);
+    if (u.undone && columns.length > 0) {
+      undoes.push({ undoId: u.undone.undoId, row: u.undone.row, columns });
+    }
+    const rest = own(u.cells, u.undone);
+    if (rest.size > 0) {
+      updates.push({ key: u.key, changes: changes(rest) });
+    }
+  }
+  for (const i of c.inserts) {
+    if (i.undone) {
+      undoes.push({ undoId: i.undone.undoId, row: i.undone.row, columns: [] });
+      const rest = own(i.values, i.undone);
+      if (rest.size > 0) {
+        updates.push({ key: i.undone.key, changes: changes(rest) });
+      }
+    }
+  }
   return {
-    deletes: [...c.deletes.values()],
-    updates: [...c.updates.values()].map((u) => ({ key: u.key, changes: changes(u.cells) })),
-    inserts: c.inserts.map((i) => ({ values: changes(i.values) })),
+    deletes: [...c.deletes.values()].filter((d) => !d.undone).map(({ cells }) => ({ cells })),
+    updates,
+    inserts: c.inserts.filter((i) => !i.undone).map((i) => ({ values: changes(i.values) })),
+    undoes,
   };
+}
+
+function restores(undone: Undone | undefined, column: string, value: Value): boolean {
+  return undone !== undefined && undone.values.has(column) && undone.values.get(column) === value;
+}
+
+/** undoneIds are the earlier commits that pending changes put rows of back. */
+export function undoneIds(c: PendingChanges): Set<string> {
+  const all = [...c.deletes.values(), ...c.updates.values(), ...c.inserts];
+  return new Set(all.flatMap((change) => (change.undone ? [change.undone.undoId] : [])));
 }
 
 /** PendingStep is one change as CommitChanges takes it alone: a stored row's, by its key's id, or a new row's. */
@@ -116,13 +177,65 @@ export class PendingStore extends TableStore<PendingChanges> {
     this.put(table, { ...c, inserts: [...c.inserts, { id: this.lastInsert, values }] });
   }
 
-  /** setInsertCell sets one column of a new row; undefined leaves it to its default. */
+  /**
+   * setInsertCell sets one column of a new row; undefined leaves it to its default, or in a row that an undo puts back
+   * to its old value.
+   */
   setInsertCell(table: string, id: number, column: string, value: string | null | undefined) {
     const c = this.changes(table);
     const inserts = c.inserts.map((i) =>
-      i.id === id ? { id, values: withEntry(i.values, column, value) } : i,
+      i.id === id
+        ? {
+            ...i,
+            values: withEntry(
+              i.values,
+              column,
+              value === undefined ? i.undone?.values.get(column) : value,
+            ),
+          }
+        : i,
     );
     this.put(table, { ...c, inserts });
+  }
+
+  /**
+   * stageUndo adds the changes that put an earlier commit's rows back, and returns the keys of the rows it leaves out,
+   * since each has a change pending already.
+   */
+  stageUndo(table: string, undoId: string, rows: readonly StagedRow[]): Key[] {
+    const c = this.changes(table);
+    const updates = new Map(c.updates);
+    const deletes = new Map(c.deletes);
+    const inserts = [...c.inserts];
+    const left: Key[] = [];
+    for (const staged of rows) {
+      const key: Key = {
+        cells: (staged.key?.cells ?? []).map((k) => ({ text: k.text, isNull: k.isNull })),
+      };
+      const values = new Map(
+        staged.values.map((v) => [v.column, v.value?.isNull ? null : (v.value?.text ?? null)]),
+      );
+      const id = keyId(key);
+      const undone: Undone = { undoId, row: staged.row, key, values };
+      if (staged.kind === StagedKind.INSERT) {
+        if (inserts.some((i) => i.undone && keyId(i.undone.key) === id)) {
+          left.push(key);
+          continue;
+        }
+        this.lastInsert += 1;
+        inserts.push({ id: this.lastInsert, values, undone });
+      } else if (updates.has(id) || deletes.has(id)) {
+        left.push(key);
+      } else if (staged.kind === StagedKind.UPDATE) {
+        updates.set(id, { key, cells: values, undone });
+      } else {
+        deletes.set(id, { ...key, undone });
+      }
+    }
+    if (left.length < rows.length) {
+      this.put(table, { updates, deletes, inserts });
+    }
+    return left;
   }
 
   removeInserts(table: string, ids: number[]) {
@@ -176,7 +289,8 @@ export class PendingStore extends TableStore<PendingChanges> {
   /** putCells sets a stored row's edited cells; none takes its update away. */
   private putCells(table: string, id: string, key: Key, cells: Values) {
     const c = this.changes(table);
-    const update = cells.size === 0 ? undefined : { key, cells };
+    const undone = c.updates.get(id)?.undone;
+    const update = cells.size === 0 ? undefined : { key, cells, ...(undone && { undone }) };
     this.put(table, { ...c, updates: withEntry(c.updates, id, update) });
   }
 }

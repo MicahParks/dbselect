@@ -201,6 +201,13 @@ export function toast(page: Page, text: string) {
   return page.locator("wa-toast-item").filter({ hasText: text });
 }
 
+/** committed is what says a table's changes were committed: the strip under its rows, or a toast without an undo. */
+export function committed(page: Page, count: number) {
+  return page
+    .locator("wa-toast-item, .changes-bar-done")
+    .filter({ hasText: `Committed ${count} ${count === 1 ? "change" : "changes"}` });
+}
+
 /**
  * openDialog is the open dialog of this title: its wa-dialog, since its content is slotted, not inside the dialog
  * element a role locator finds in its shadow root.

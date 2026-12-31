@@ -287,3 +287,8 @@ func (d *DB) DataWriter(ctx context.Context) (engine.DataWriter, error) {
 	}
 	return d.DataConn(ctx, sqldb.DataSpec{Setup: []string{"PRAGMA cache_spill = " + spill, "BEGIN IMMEDIATE"}})
 }
+
+// EditTx takes the write lock at once, as an edit's transaction does.
+func (d *DB) EditTx(ctx context.Context) (engine.EditTx, error) {
+	return d.EditConn(ctx, sqldb.EditSpec{DataSpec: sqldb.DataSpec{Setup: []string{"BEGIN IMMEDIATE"}}})
+}

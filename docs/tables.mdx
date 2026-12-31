@@ -224,6 +224,41 @@ dbSelect asks before you lose staged changes: when you close the table's tab, wh
 
 On a database that holds no transaction, such as [MongoDB](/docs/mongodb) on a standalone server, the pending bar notes that each change is committed as it's sent. There a refused change leaves the ones before it committed.
 
+### Undo a commit
+
+After a commit in the grid, a strip under the rows says what was committed and offers **Undo commit**. It's offered on these databases:
+
+- [PostgreSQL](/docs/postgresql)
+- [MySQL and MariaDB](/docs/mysql)
+- [SQLite](/docs/sqlite)
+- [SQL Server](/docs/sql-server)
+- [Oracle](/docs/oracle)
+
+1. Choose **Undo commit**, on the strip or under **More** on the toolbar. After several commits, **More** lists each by its time.
+2. Review the pending bar. The opposite changes are staged: edited cells with their old values, deleted rows to insert again with their old keys, and new rows to delete.
+3. Choose **Commit** to write them, or **Discard** to leave the table as it is.
+
+Nothing is written until you commit. The undo is a commit like any other, so it can be undone too.
+
+A row that changed after your commit is never overwritten. dbSelect leaves it out when it stages the undo and lists it under **Left as they are**. It checks each row again in the transaction that writes it: if one has changed by then, the commit is refused, the row is named, and nothing is written.
+
+Some commits and rows can't be put back, and the strip says which and why:
+
+- a commit of more than 1,000 rows or 64 MB, or one that deleted dependent rows
+- a table without a primary or unique key
+- a delete whose foreign keys also deleted or changed rows of other tables
+- a new row whose key dbSelect can't be sure of, such as one a SQL Server or MySQL default makes with `NEWID()` or `UUID()`
+- a deleted row with a value the database won't take back, such as an Oracle `GENERATED ALWAYS` identity
+
+A generated column is computed again by the database, and a SQL Server `rowversion` gets a new value. What a trigger wrote elsewhere isn't put back.
+
+An import, a data sync, and a statement in the SQL editor aren't undone this way.
+
+<Note>
+  The old values stay in dbSelect's memory until you disconnect, and are never written to disk. Past
+  64 MB on one connection, the oldest commit can no longer be undone.
+</Note>
+
 ### Tables you cannot edit
 
 dbSelect finds each row it changes or deletes by a key: the primary key, or else a unique key whose columns can't be NULL. On a table without one, **Edit** and **Delete** are off, with the reason. **Insert** still works, since a new row needs no key.
@@ -273,7 +308,9 @@ A key whose action is `SET NULL` or `SET DEFAULT` is left to the database and is
 
 Each step opens once the one before it is done. A CSV file's delimiter is detected from its first rows. You can change it under **Delimiter**, and set **First row is a header** and **Empty fields are NULL**.
 
-dbSelect reads the whole file first, so a column that only a later row has is listed too. Columns are matched by name to start with, whatever their case, each shown with its value in the first row. A CSV file without a header is matched in the table's column order. Table columns that receive nothing take their defaults.
+dbSelect reads the whole file first, so a column that only a later row has is listed too.
+
+Columns are matched by name to start with, whatever their case, each shown with its value in the first row. A CSV file without a header is matched in the table's column order. Table columns that receive nothing take their defaults.
 
 The file can be any size: it's read and sent a piece at a time. While the import runs, the dialog shows how many of the file's rows are sent, and the seconds.
 

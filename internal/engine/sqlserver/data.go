@@ -243,7 +243,8 @@ func (d *DB) dataColumn(name string, length, precision, scale int) engine.DataCo
 	case "hierarchyid", "geometry", "geography":
 		return own("CONVERT(VARCHAR(MAX), CONVERT(VARBINARY(MAX), %s), 2)", "CONVERT("+name+", CONVERT(VARBINARY(MAX), %s, 2))")
 	case "timestamp", "rowversion":
-		return engine.DataColumn{Type: engine.DataType{Why: "SQL Server writes it at every change"}}
+		const why = "SQL Server writes it at every change"
+		return engine.DataColumn{Type: engine.DataType{Why: why}, Computed: why}
 	}
 	return engine.DataColumn{Type: engine.DataType{Why: "dbSelect does not compare " + name}}
 }
@@ -322,4 +323,23 @@ const utf8From = 15
 func sortsUTF8(major string, engineEdition int) bool {
 	n, _ := strconv.Atoi(major)
 	return n >= utf8From || engineEdition == 5 || engineEdition == 8
+}
+
+func (d *DB) EditTx(ctx context.Context) (engine.EditTx, error) {
+	return d.EditConn(ctx, sqldb.EditSpec{
+		DataSpec:  sqldb.DataSpec{Setup: []string{"BEGIN TRANSACTION"}, Exec: execData},
+		InsertRow: insertRow,
+	})
+}
+
+// insertRow reads the number an identity column gave the row, in the insert's own batch, whose scope a trigger's
+// inserts are not in. OUTPUT would say more, and SQL Server refuses it on a table with triggers.
+func insertRow(ctx context.Context, c *sqldb.EditConn, _ string, st engine.Statement, key []engine.DataColumn) ([][]byte, int64, error) {
+	var changed int64
+	var id sql.NullString
+	err := c.Conn().QueryRowContext(ctx, st.SQL+";\nSELECT CAST(@@ROWCOUNT AS BIGINT), CONVERT(NVARCHAR(50), SCOPE_IDENTITY())", engine.DataArgs(st)...).Scan(&changed, &id)
+	if err != nil || !id.Valid || len(key) != 1 || !key[0].Identity {
+		return nil, changed, err
+	}
+	return [][]byte{[]byte(id.String)}, changed, nil
 }

@@ -339,6 +339,113 @@ func TestCommitChanges(t *testing.T) {
 	wantCode(t, err, connect.CodeFailedPrecondition)
 }
 
+func TestUndoCommit(t *testing.T) {
+	_, b, id := seeded(t)
+	ctx := t.Context()
+	on := func() dbselectv1.CommitChangesRequest_builder {
+		return dbselectv1.CommitChangesRequest_builder{ConnectionId: proto.String(id), Schema: proto.String("main"), Name: proto.String("people")}
+	}
+	rename := func(id, name string) []*dbselectv1.RowUpdate {
+		return []*dbselectv1.RowUpdate{dbselectv1.RowUpdate_builder{Key: key(id), Changes: []*dbselectv1.CellChange{set("name", name)}}.Build()}
+	}
+	stage := func(undoID string) (*dbselectv1.StageUndoResponse, error) {
+		return b.db.StageUndo(ctx, dbselectv1.StageUndoRequest_builder{ConnectionId: proto.String(id), UndoId: proto.String(undoID)}.Build())
+	}
+	// undoes are the rows of a stage as a client sends them back.
+	undoes := func(undoID string, staged *dbselectv1.StageUndoResponse) []*dbselectv1.RowUndo {
+		var out []*dbselectv1.RowUndo
+		for _, r := range staged.GetRows() {
+			out = append(out, dbselectv1.RowUndo_builder{UndoId: proto.String(undoID), Row: proto.Uint32(r.GetRow())}.Build())
+		}
+		return out
+	}
+	commit := func(req dbselectv1.CommitChangesRequest_builder) *dbselectv1.CommitUndo {
+		t.Helper()
+		resp, err := b.db.CommitChanges(ctx, req.Build())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if resp.GetUndo().GetUndoId() == "" {
+			t.Fatalf("no undo: %v", resp.GetUndo())
+		}
+		return resp.GetUndo()
+	}
+	before := names(t, b, id)
+
+	every := on()
+	every.Updates = rename("1", "Ada L.")
+	every.Deletes = []*dbselectv1.RowKey{key("2")}
+	every.Inserts = []*dbselectv1.NewRow{dbselectv1.NewRow_builder{Values: []*dbselectv1.CellChange{set("name", "Barbara")}}.Build()}
+	first := commit(every).GetUndoId()
+	after := names(t, b, id)
+
+	staged, err := stage(first)
+	if err != nil || len(staged.GetRows()) != 3 || len(staged.GetLeft()) != 0 {
+		t.Fatalf("staged %v, %v", staged, err)
+	}
+	undo := on()
+	undo.Undoes = undoes(first, staged)
+	undo.ValidateOnly = proto.Bool(true)
+	planned, err := b.db.CommitChanges(ctx, undo.Build())
+	if err != nil || len(planned.GetStatements()) != 3 {
+		t.Fatalf("the undo's statements = %v, %v", planned, err)
+	}
+	if got := names(t, b, id); !slices.Equal(got, after) {
+		t.Fatalf("an undo only staged wrote %v", got)
+	}
+
+	cascade := on()
+	cascade.Undoes, cascade.Cascade = undo.Undoes, proto.Bool(true)
+	_, err = b.db.CommitChanges(ctx, cascade.Build())
+	wantCode(t, err, connect.CodeInvalidArgument)
+	elsewhere := on()
+	elsewhere.Name, elsewhere.Undoes = proto.String("scores"), undo.Undoes
+	_, err = b.db.CommitChanges(ctx, elsewhere.Build())
+	wantCode(t, err, connect.CodeInvalidArgument)
+	beyond := on()
+	beyond.Undoes = []*dbselectv1.RowUndo{dbselectv1.RowUndo_builder{UndoId: proto.String(first), Row: proto.Uint32(99)}.Build()}
+	if _, err = b.db.CommitChanges(ctx, beyond.Build()); err == nil {
+		t.Error("a row the commit does not have was put back")
+	}
+
+	undo.ValidateOnly = nil
+	redo := commit(undo)
+	if got := names(t, b, id); !slices.Equal(got, before) {
+		t.Errorf("after the undo: %v, want %v", got, before)
+	}
+	if !slices.Equal(redo.GetDropped(), []string{first}) {
+		t.Errorf("a commit put back whole is still held: %v dropped", redo.GetDropped())
+	}
+	_, err = stage(first)
+	wantCode(t, err, connect.CodeNotFound)
+
+	// A row changed once it is staged refuses the whole commit, and one changed before is left out.
+	again := on()
+	again.Updates = append(rename("1", "Ada again"), rename("3", "Linus again")...)
+	second := commit(again).GetUndoId()
+	if staged, err = stage(second); err != nil {
+		t.Fatal(err)
+	}
+	theirs := on()
+	theirs.Updates = rename("1", "Theirs")
+	commit(theirs)
+	changed := names(t, b, id)
+	late := on()
+	late.Undoes = undoes(second, staged)
+	_, err = b.db.CommitChanges(ctx, late.Build())
+	wantCode(t, err, connect.CodeFailedPrecondition)
+	if !strings.Contains(err.Error(), "id = 1 was changed after the commit") {
+		t.Errorf("the refusal does not name the row: %v", err)
+	}
+	if got := names(t, b, id); !slices.Equal(got, changed) {
+		t.Errorf("a refused undo wrote %v, want %v", got, changed)
+	}
+	staged, err = stage(second)
+	if err != nil || len(staged.GetRows()) != 1 || len(staged.GetLeft()) != 1 || staged.GetLeft()[0].GetLabel() != "id = 1" {
+		t.Errorf("staged %v, %v, want the row changed left out", staged, err)
+	}
+}
+
 // importing sends an import's requests for one connection's people.
 type importing struct {
 	b    *browser

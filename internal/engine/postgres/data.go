@@ -388,3 +388,56 @@ func (d *PostgreSQL) SequenceScript(schema, name string, columns []string) (stri
 	}
 	return b.String(), false
 }
+
+// editConn is the transaction of a commit that can be undone.
+type editConn struct {
+	*dataConn
+	names, own []string
+}
+
+// ownSettingsSQL reads the settings dataSession changes as the connection has them, and setSettingsSQL puts them back.
+const (
+	ownSettingsSQL = `
+SELECT s.name, pg_catalog.current_setting(s.name)
+FROM pg_catalog.pg_settings s
+WHERE s.name IN ('TimeZone', 'DateStyle', 'IntervalStyle', 'extra_float_digits', 'bytea_output', 'lc_monetary', 'statement_timeout',
+                 'idle_in_transaction_session_timeout', 'transaction_timeout')`
+	setSettingsSQL = `
+SELECT pg_catalog.set_config(s.name, s.value, true)
+FROM ROWS FROM (pg_catalog.unnest($1::text[]), pg_catalog.unnest($2::text[])) s (name, value)`
+)
+
+func (d *PostgreSQL) EditTx(ctx context.Context) (engine.EditTx, error) {
+	c, err := d.dataConn(ctx, "BEGIN")
+	if err != nil {
+		return nil, err
+	}
+	e := &editConn{dataConn: c}
+	rows := c.conn.PgConn().ExecParams(ctx, ownSettingsSQL, nil, nil, nil, nil).Read()
+	if rows.Err != nil {
+		c.Close()
+		return nil, fmt.Errorf("failed to read the session's settings: %w", rows.Err)
+	}
+	for _, row := range rows.Rows {
+		e.names, e.own = append(e.names, string(row[0])), append(e.own, string(row[1]))
+	}
+	if err := e.ForData(ctx); err != nil {
+		c.Close()
+		return nil, err
+	}
+	return e, nil
+}
+
+func (e *editConn) ForData(ctx context.Context) error {
+	_, err := e.conn.PgConn().Exec(ctx, dataSession).ReadAll()
+	return err
+}
+
+func (e *editConn) ForEdit(ctx context.Context) error {
+	_, err := e.conn.Exec(ctx, setSettingsSQL, pgx.QueryExecModeExec, e.names, e.own)
+	return err
+}
+
+func (e *editConn) InsertRow(ctx context.Context, _ string, st engine.Statement, key []engine.DataColumn) ([][]byte, int64, error) {
+	return engine.Returning(ctx, e, dialect, st, key)
+}

@@ -52,6 +52,7 @@ import {
   cascadeRoundTrip,
   chooseEngine,
   cockroachLocks,
+  committed,
   connectOnce,
   connectSaved,
   deleteGamma,
@@ -660,7 +661,7 @@ for (const engine of engines) {
       await bar.getByRole("button", { name: "SQL" }).click();
       await expect(bar.getByLabel("Statements of the pending changes")).toContainText(bytes);
       await bar.getByRole("button", { name: "Commit", exact: true }).click();
-      await expect(toast(page, "Committed 1 pending change")).toBeVisible();
+      await expect(committed(page, 1)).toBeVisible();
       await expect(page.getByText("alpha-edited", { exact: true })).toBeVisible();
       await cascadeRoundTrip(page, engine.schema, "e2e_uuids", "e2e_uuid_kids", 3);
     });
@@ -887,7 +888,7 @@ test.describe("Redis edits and commands", () => {
       await expect(commands).toContainText(command);
     }
     await bar.getByRole("button", { name: "Commit", exact: true }).click();
-    await expect(toast(page, "Committed 5 pending changes")).toBeVisible();
+    await expect(committed(page, 5)).toBeVisible();
     await expect(bar).not.toBeVisible();
 
     await expect(page.getByText("4 rows").first()).toBeVisible();
@@ -1813,7 +1814,7 @@ test.describe("DynamoDB", () => {
     await expect(sql).toContainText(`SET "label" = 'alpha-edited' WHERE "id" = 'a'`);
     await expect(sql).toContainText(`VALUE {'id': 'c', 'label': 'gamma', 'qty': 7}`);
     await bar.getByRole("button", { name: "Commit", exact: true }).click();
-    await expect(toast(page, "Committed 2 pending changes")).toBeVisible();
+    await expect(committed(page, 2)).toBeVisible();
     await expect(page.getByText("alpha-edited")).toBeVisible();
     await expect(page.getByText("gamma")).toBeVisible();
 
@@ -1826,9 +1827,9 @@ test.describe("DynamoDB", () => {
       .getByText("2", { exact: true })
       .click({ button: "right" });
     await page.getByRole("menuitem", { name: "Unset field" }).click();
-    await toastGone(page, "Committed 1 pending change");
+    await expect(committed(page, 1)).toHaveCount(0);
     await page.keyboard.press("ControlOrMeta+s");
-    await expect(toast(page, "Committed 1 pending change")).toBeVisible();
+    await expect(committed(page, 1)).toBeVisible();
     await expect(
       page.getByRole("row").filter({ hasText: "beta" }).getByText("absent"),
     ).toBeVisible();
@@ -1949,14 +1950,14 @@ test.describe("MongoDB", () => {
     );
     await expect(commands).toContainText('db.e2e_editable.insertOne({label: "gamma", qty: 7})');
     await bar.getByRole("button", { name: "Commit", exact: true }).click();
-    await expect(toast(page, "Committed 2 pending changes")).toBeVisible();
+    await expect(committed(page, 2)).toBeVisible();
     await expect(page.getByText("gamma")).toBeVisible();
 
     await page.getByText("beta", { exact: true }).click({ button: "right" });
     await page.getByRole("menuitem", { name: "Unset field" }).click();
     await expect(bar.getByText("1 pending change", { exact: true })).toBeVisible();
     await page.keyboard.press("ControlOrMeta+s");
-    await expect(toast(page, "Committed 1 pending change")).toBeVisible();
+    await expect(committed(page, 1)).toBeVisible();
     await expect(page.getByText("beta", { exact: true })).not.toBeVisible();
     await expect(page.getByText("absent", { exact: true })).toBeVisible();
 

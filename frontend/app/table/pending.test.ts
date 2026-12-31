@@ -1,5 +1,7 @@
+import { create } from "@bufbuild/protobuf";
 import { describe, expect, it } from "vitest";
 
+import { StagedKind, StagedRowSchema } from "~/gen/dbselect/v1/dbselect_service_pb";
 import { cellAbsent, cellEdited, cellUnset, cellValue, rowState, type GridRow } from "~/grid/cells";
 import {
   commitRequest,
@@ -11,6 +13,7 @@ import {
   pendingSteps,
   PendingStore,
   rowKeyId,
+  undoneIds,
   type Key,
 } from "./pending";
 import { applyEach, Refused, tableId } from "./store";
@@ -70,6 +73,7 @@ describe("PendingStore", () => {
       deletes: [key("7"), key("8")],
       updates: [],
       inserts: [],
+      undoes: [],
     });
 
     store.revertRow(table, keyId(key("7")));
@@ -144,8 +148,8 @@ describe("one change at a time", () => {
       1,
     ]);
     expect(steps.map((s) => s.request)).toEqual([
-      { deletes: [key("8")], updates: [], inserts: [] },
-      { deletes: [key("9")], updates: [], inserts: [] },
+      { deletes: [key("8")], updates: [], inserts: [], undoes: [] },
+      { deletes: [key("9")], updates: [], inserts: [], undoes: [] },
       {
         deletes: [],
         updates: [
@@ -155,11 +159,13 @@ describe("one change at a time", () => {
           },
         ],
         inserts: [],
+        undoes: [],
       },
       {
         deletes: [],
         updates: [],
         inserts: [{ values: [{ column: "status", value: { text: "new", isNull: false } }] }],
+        undoes: [],
       },
     ]);
   });
@@ -264,5 +270,85 @@ describe("overlay", () => {
       "deleted",
       "",
     ]);
+  });
+});
+
+describe("an undo", () => {
+  const staged = (
+    row: number,
+    kind: StagedKind,
+    id: string,
+    values: Record<string, string | null>,
+  ) =>
+    create(StagedRowSchema, {
+      row,
+      kind,
+      key: key(id),
+      values: Object.entries(values).map(([column, value]) => ({
+        column,
+        value: { text: value ?? "", isNull: value === null },
+      })),
+    });
+  const rows = [
+    staged(0, StagedKind.INSERT, "2", { id: "2", note: null }),
+    staged(1, StagedKind.UPDATE, "1", { status: "old", note: "long" }),
+    staged(2, StagedKind.DELETE, "9", {}),
+  ];
+
+  it("stages changes that name the commit's rows, not their values", () => {
+    const store = new PendingStore();
+    expect(store.stageUndo(table, "u", rows)).toEqual([]);
+    expect(pendingCount(store.changes(table))).toBe(3);
+    expect([...undoneIds(store.changes(table))]).toEqual(["u"]);
+    expect(commitRequest(store.changes(table))).toEqual({
+      deletes: [],
+      updates: [],
+      inserts: [],
+      undoes: [
+        { undoId: "u", row: 2, columns: [] },
+        { undoId: "u", row: 1, columns: ["status", "note"] },
+        { undoId: "u", row: 0, columns: [] },
+      ],
+    });
+  });
+
+  it("sends a value set since as the customer's own, and no column taken out", () => {
+    const store = new PendingStore();
+    store.stageUndo(table, "u", rows);
+    store.setCell(table, key("1"), "status", "mine", "new");
+    store.setCell(table, key("1"), "note", "now", "now");
+    const [insert] = store.changes(table).inserts;
+    store.setInsertCell(table, insert!.id, "note", "mine");
+    expect(commitRequest(store.changes(table))).toEqual({
+      deletes: [],
+      updates: [
+        { key: key("1"), changes: [{ column: "status", value: { text: "mine", isNull: false } }] },
+        { key: key("2"), changes: [{ column: "note", value: { text: "mine", isNull: false } }] },
+      ],
+      inserts: [],
+      undoes: [
+        { undoId: "u", row: 2, columns: [] },
+        { undoId: "u", row: 0, columns: [] },
+      ],
+    });
+    // A column left to its default gets its old value back, since the row is one that was there.
+    store.setInsertCell(table, insert!.id, "note", undefined);
+    expect(store.changes(table).inserts[0]?.values.get("note")).toBeNull();
+  });
+
+  it("leaves out a row that has a change pending, and changes nothing of it", () => {
+    const store = new PendingStore();
+    store.setCell(table, key("1"), "status", "mine", "new");
+    store.delete(table, [key("9")]);
+    expect(store.stageUndo(table, "u", rows)).toEqual([key("1"), key("9")]);
+    expect(store.stageUndo(table, "u", rows)).toEqual([key("2"), key("1"), key("9")]);
+    expect(commitRequest(store.changes(table))).toEqual({
+      deletes: [key("9")],
+      updates: [
+        { key: key("1"), changes: [{ column: "status", value: { text: "mine", isNull: false } }] },
+      ],
+      inserts: [],
+      undoes: [{ undoId: "u", row: 0, columns: [] }],
+    });
   });
 });
