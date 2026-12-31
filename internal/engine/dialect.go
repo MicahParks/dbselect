@@ -418,6 +418,19 @@ func Literal(s string) string {
 	return "'" + strings.ReplaceAll(s, "'", "''") + "'"
 }
 
+// Marks are characters the text does not hold, one to stand in it for each thing a literal cannot: the signs given, or
+// others where it holds them.
+func Marks(text string, signs ...string) []string {
+	next := '\uE000'
+	for i := range signs {
+		for strings.Contains(text, signs[i]) {
+			signs[i] = string(next)
+			next++
+		}
+	}
+	return signs
+}
+
 // WithNumbers is d for a relation whose columns of numbers are those named: a value bound for one is shown as the
 // number it is, where its text is a number, and bound as text all the same.
 func (d Dialect) WithNumbers(columns []string) Dialect {

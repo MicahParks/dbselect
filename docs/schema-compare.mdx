@@ -9,7 +9,7 @@ Compare any two schemas of one database engine, such as staging and production o
 
 <Shot
   name="compare-tab"
-  alt="The Compare schemas tab: source and target, differences marked add, change, rename, and drop, two unchecked, and the SQL open at the foot."
+  alt="The Compare tab's structure: source and target, differences marked add, change, rename, and drop, two unchecked, and the SQL open at the foot."
 />
 
 The tab lists each difference under the table, view, or sequence it belongs to. Its mark says what happens to the target:
@@ -24,6 +24,8 @@ The tab lists each difference under the table, view, or sequence it belongs to. 
 Beside each difference is what the target has and what it becomes, such as `varchar(100) → text`. A long one, such as a new table or a view's query, opens with **Show it**, or **Show both** if both sides have one.
 
 Type in the filter above the list to narrow it by table, column, or type. **Compare again** reads both schemas now. A comparison more than a minute old is read again when you come back to its tab.
+
+**Data**, at the top of the tab, compares the same two schemas' rows instead ([Data compare](/docs/data-compare)).
 
 **Swap** turns the comparison around. Since **Apply** changes the target, a target on another connection moves the comparison to that connection's workspace.
 

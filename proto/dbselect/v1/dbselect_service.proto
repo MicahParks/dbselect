@@ -5,6 +5,7 @@ package dbselect.v1;
 import "dbselect/v1/activity.proto";
 import "dbselect/v1/catalog.proto";
 import "dbselect/v1/connection.proto";
+import "dbselect/v1/data_compare.proto";
 import "dbselect/v1/database_tools.proto";
 import "dbselect/v1/diagram.proto";
 import "dbselect/v1/result.proto";
@@ -62,6 +63,20 @@ service DbSelectService {
   rpc CompareSchemas(CompareSchemasRequest) returns (CompareSchemasResponse);
   // ApplySchemaChanges runs the changes on the target in dependency order, in one transaction where DDL rolls back.
   rpc ApplySchemaChanges(ApplySchemaChangesRequest) returns (ApplySchemaChangesResponse);
+  // ListDataTables pairs the tables of two schemas, of one engine or two, and says how each pair would be compared.
+  rpc ListDataTables(ListDataTablesRequest) returns (ListDataTablesResponse);
+  // CompareData compares every row of the pairs asked for, streaming its progress. The session holds the last few
+  // compares, for the calls below. Closing the stream stops it.
+  rpc CompareData(CompareDataRequest) returns (stream CompareDataResponse);
+  // ListDataDifferences lists the differences a compare keeps to show, a table's first few hundred of each kind.
+  rpc ListDataDifferences(ListDataDifferencesRequest) returns (ListDataDifferencesResponse);
+  // SyncData writes a compare's selected differences to the target in one transaction. It keeps nothing where a row
+  // is not as it was compared, where the database refuses one, or where a delete reaches rows not agreed to.
+  rpc SyncData(SyncDataRequest) returns (stream SyncDataResponse);
+  // WriteDataSync writes the same as a script of the target's SQL, to a file on this machine or as text.
+  rpc WriteDataSync(WriteDataSyncRequest) returns (stream WriteDataSyncResponse);
+  // DeleteDataCompare lets go of a compare. It succeeds on one no longer held.
+  rpc DeleteDataCompare(DeleteDataCompareRequest) returns (DeleteDataCompareResponse);
   // ListDatabaseTools finds the tools a dump and a restore run: a connection's, or every engine's.
   rpc ListDatabaseTools(ListDatabaseToolsRequest) returns (ListDatabaseToolsResponse);
   // DumpDatabase runs the engine's own dump tool on a saved connection, streaming its progress.
@@ -405,6 +420,90 @@ message ApplySchemaChangesRequest {
 message ApplySchemaChangesResponse {
   repeated string statements = 1;
 }
+
+message ListDataTablesRequest {
+  SchemaRef source = 1;
+  SchemaRef target = 2;
+  repeated DataTableSpec specs = 3;
+  // specs_only lists the pairs of specs and no other table.
+  bool specs_only = 4;
+}
+
+message ListDataTablesResponse {
+  repeated DataTable tables = 1;
+  // moves_sequences is a target whose sequences a sync offers to move past the numbers it inserts.
+  bool moves_sequences = 2;
+}
+
+message CompareDataRequest {
+  SchemaRef source = 1;
+  SchemaRef target = 2;
+  repeated DataTableSpec specs = 3;
+}
+
+message CompareDataResponse {
+  oneof event {
+    DataCompareStarted started = 1;
+    DataCompareProgress progress = 2;
+    DataTableResult result = 3;
+    DataCompareDone done = 4;
+  }
+}
+
+message ListDataDifferencesRequest {
+  string compare_id = 1;
+  uint32 table = 2;
+  DataDifferenceKind kind = 3;
+  int32 page_size = 4;
+  string page_token = 5;
+}
+
+message ListDataDifferencesResponse {
+  repeated DataDifference differences = 1;
+  string next_page_token = 2;
+  // listed is how many of the kind every page together lists: the first of them, where there are many or they are
+  // long.
+  uint32 listed = 3;
+}
+
+message SyncDataRequest {
+  string compare_id = 1;
+  repeated DataTableSelection tables = 2;
+  bool move_sequences = 3;
+  // agreed_cascades are the rows beside those selected that may be lost or changed, as DataCascades listed them.
+  repeated DataCascade agreed_cascades = 4;
+}
+
+message SyncDataResponse {
+  oneof event {
+    DataSyncProgress progress = 1;
+    DataSyncDone done = 2;
+  }
+}
+
+message WriteDataSyncRequest {
+  string compare_id = 1;
+  repeated DataTableSelection tables = 2;
+  // path is the file written; empty returns the script as text, refused where it is too long for an editor.
+  string path = 3;
+  // overwrite replaces a file at path, which the OS save dialog has asked about.
+  bool overwrite = 4;
+  // move_sequences ends the script by moving the target's sequences past the numbers it inserts.
+  bool move_sequences = 5;
+}
+
+message WriteDataSyncResponse {
+  oneof event {
+    DataSyncProgress progress = 1;
+    DataScript done = 2;
+  }
+}
+
+message DeleteDataCompareRequest {
+  string compare_id = 1;
+}
+
+message DeleteDataCompareResponse {}
 
 message ListDatabaseToolsRequest {
   // connection_id lists that connection's tools, fitted to its server; empty lists every engine's.

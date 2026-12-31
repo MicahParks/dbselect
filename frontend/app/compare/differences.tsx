@@ -1,11 +1,9 @@
 import "@awesome.me/webawesome-pro/dist/components/button/button.js";
-import "@awesome.me/webawesome-pro/dist/components/input/input.js";
 import "@awesome.me/webawesome-pro/dist/components/tooltip/tooltip.js";
 import { faArrowsRotate } from "@fortawesome/sharp-solid-svg-icons/faArrowsRotate";
 import { faChevronDown } from "@fortawesome/sharp-solid-svg-icons/faChevronDown";
 import { faChevronRight } from "@fortawesome/sharp-solid-svg-icons/faChevronRight";
 import { faFilterSlash } from "@fortawesome/sharp-solid-svg-icons/faFilterSlash";
-import { faMagnifyingGlass } from "@fortawesome/sharp-solid-svg-icons/faMagnifyingGlass";
 import { faPlay } from "@fortawesome/sharp-solid-svg-icons/faPlay";
 import { faSquare } from "@fortawesome/sharp-solid-svg-icons/faSquare";
 import { faSquareCheck } from "@fortawesome/sharp-solid-svg-icons/faSquareCheck";
@@ -25,7 +23,6 @@ import { Capability } from "~/gen/dbselect/v1/connection_pb";
 import type { SchemaChange, SchemaDifference } from "~/gen/dbselect/v1/schema_compare_pb";
 import { client, queryErrorOf } from "~/lib/api";
 import { can } from "~/lib/engine";
-import { typed } from "~/lib/events";
 import { usePersistedNumber } from "~/lib/persist";
 import { invalidateCatalog } from "~/lib/session";
 import { countOf } from "~/lib/text";
@@ -34,6 +31,7 @@ import { useConfirmedWrite } from "~/workspace/confirm-writes";
 import { useWorkspace } from "~/workspace/context";
 import { tabHref } from "~/workspace/store";
 import { ApplyDialog } from "./apply-dialog";
+import { FilterField } from "./filter-field";
 import { GroupItem } from "./group-item";
 import { appliable, changesOf, chosen, grouped, matching, setAll, type Overrides } from "./model";
 
@@ -71,7 +69,10 @@ export function Differences({
     kept.set(place, next);
     setOverrides(next);
   };
-  const [needle, setNeedle] = useState("");
+  // The data view sends a table here to see how its two sides are built: the filter starts on it.
+  const [needle, setNeedle] = useState(
+    () => (location.state as { needle?: string } | null)?.needle ?? "",
+  );
   const [sqlOpen, setSqlOpen] = usePersistedNumber("dbselect.compareSql", 0);
   const [confirming, setConfirming] = useState(false);
   const fold = useId();
@@ -139,20 +140,12 @@ export function Differences({
       grow: true,
       basis: 9,
       slot: (
-        <wa-input
-          size="s"
+        <FilterField
           label="Filter the differences"
-          className="label-hidden"
           placeholder="Filter by table, column, or type…"
-          type="search"
-          with-clear
           value={needle}
-          onInput={(e) => setNeedle(typed(e))}
-        >
-          <span slot="start">
-            <FontAwesomeIcon icon={faMagnifyingGlass} />
-          </span>
-        </wa-input>
+          onChange={setNeedle}
+        />
       ),
     },
     {

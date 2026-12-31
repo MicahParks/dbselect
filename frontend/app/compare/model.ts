@@ -151,28 +151,36 @@ export function setAll(
   return next;
 }
 
+/**
+ * finds is a filter's test of a text: every word of the needle is in it, whatever its case. A needle of no words
+ * finds everything.
+ */
+export function finds(needle: string): (text: string) => boolean {
+  const words = needle.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  return (text) => {
+    const lower = text.toLowerCase();
+    return words.every((word) => lower.includes(word));
+  };
+}
+
 /** matching are the differences a filter's words find, in an object's name, a part's, or either side's text. */
 export function matching(
   differences: readonly SchemaDifference[],
   needle: string,
 ): SchemaDifference[] {
-  const words = needle.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  if (words.length === 0) {
-    return [...differences];
-  }
-  return differences.filter((d) => {
-    const text = [
-      kindWord(d.objectKind),
-      d.object,
-      d.part,
-      d.sourceText,
-      d.targetText,
-      actionWord(d.action),
-    ]
-      .join(" ")
-      .toLowerCase();
-    return words.every((word) => text.includes(word));
-  });
+  const found = finds(needle);
+  return differences.filter((d) =>
+    found(
+      [
+        kindWord(d.objectKind),
+        d.object,
+        d.part,
+        d.sourceText,
+        d.targetText,
+        actionWord(d.action),
+      ].join(" "),
+    ),
+  );
 }
 
 /** droppedTables are the tables the differences drop, each with every row in it. */

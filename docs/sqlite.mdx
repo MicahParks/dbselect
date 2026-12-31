@@ -94,6 +94,8 @@ A key of bytes, such as one filled by `randomblob(16)`, finds its row like any o
 
 SQLite has no server, so there is no **Server activity** and nothing to cancel but your own statements. A file is one database, so there is no **Switch database**.
 
+**Compare data…**, in the connection menu, finds the rows that differ from another file's or another database's, and syncs the ones you choose ([Data compare](/docs/data-compare)).
+
 ## AI clients
 
 SQLite enforces read-only for an AI client. Each statement of its `query` tool runs by itself, with `PRAGMA query_only` on and attaching other databases switched off, and both are put back after.

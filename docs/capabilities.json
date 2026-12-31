@@ -97,6 +97,12 @@
       "core": false
     },
     {
+      "id": "data_compare",
+      "group": "Data",
+      "label": "Compare two databases' rows and sync them",
+      "core": false
+    },
+    {
       "id": "create_table",
       "group": "Structure",
       "label": "Create a table",
@@ -456,6 +462,10 @@
         "level": "partial",
         "note": "of any table engine, a MergeTree's with its sorting key and partitions; a TTL and codecs are written in the SQL editor, and ClickHouse has no unique or foreign keys"
       },
+      "data_compare": {
+        "level": "none",
+        "note": "not yet built for this database"
+      },
       "disable_triggers": {
         "level": "none",
         "note": "not yet built for this database"
@@ -597,6 +607,10 @@
       },
       "create_table": {
         "level": "full"
+      },
+      "data_compare": {
+        "level": "none",
+        "note": "not yet built for this database"
       },
       "disable_triggers": {
         "level": "none",
@@ -742,6 +756,10 @@
       "create_table": {
         "level": "none",
         "note": "a table is made in the AWS console or by the AWS CLI: PartiQL has no DDL"
+      },
+      "data_compare": {
+        "level": "not_applicable",
+        "note": "DynamoDB reads no table in the order of its keys"
       },
       "disable_triggers": {
         "level": "not_applicable",
@@ -898,6 +916,10 @@
         "level": "none",
         "note": "an index is made through the REST API, not SQL"
       },
+      "data_compare": {
+        "level": "not_applicable",
+        "note": "an index has no row key and no transaction a sync could write in"
+      },
       "disable_triggers": {
         "level": "not_applicable",
         "note": "an index has no triggers"
@@ -1043,6 +1065,10 @@
       "create_table": {
         "level": "full"
       },
+      "data_compare": {
+        "level": "none",
+        "note": "not yet built for this database"
+      },
       "disable_triggers": {
         "level": "none",
         "note": "not yet built for this database"
@@ -1180,6 +1206,9 @@
         "level": "full"
       },
       "create_table": {
+        "level": "full"
+      },
+      "data_compare": {
         "level": "full"
       },
       "disable_triggers": {
@@ -1327,6 +1356,10 @@
         "level": "none",
         "note": "a collection is made by its first insert, or by createCollection in the console"
       },
+      "data_compare": {
+        "level": "not_applicable",
+        "note": "a collection has no columns to compare"
+      },
       "disable_triggers": {
         "level": "not_applicable",
         "note": "MongoDB has no triggers"
@@ -1468,6 +1501,9 @@
         "level": "full"
       },
       "create_table": {
+        "level": "full"
+      },
+      "data_compare": {
         "level": "full"
       },
       "disable_triggers": {
@@ -1613,6 +1649,10 @@
       "create_table": {
         "level": "none",
         "note": "an index is made through the REST API, not SQL"
+      },
+      "data_compare": {
+        "level": "not_applicable",
+        "note": "an index has no row key and no transaction a sync could write in"
       },
       "disable_triggers": {
         "level": "not_applicable",
@@ -1760,6 +1800,9 @@
       "create_table": {
         "level": "full"
       },
+      "data_compare": {
+        "level": "full"
+      },
       "disable_triggers": {
         "level": "full"
       },
@@ -1893,6 +1936,9 @@
         "level": "full"
       },
       "create_table": {
+        "level": "full"
+      },
+      "data_compare": {
         "level": "full"
       },
       "disable_triggers": {
@@ -2035,6 +2081,10 @@
       "create_table": {
         "level": "not_applicable",
         "note": "a logical database's keys are one table, which a key's insert and delete change"
+      },
+      "data_compare": {
+        "level": "not_applicable",
+        "note": "Redis has no tables to compare"
       },
       "disable_triggers": {
         "level": "not_applicable",
@@ -2186,6 +2236,9 @@
       "create_table": {
         "level": "full"
       },
+      "data_compare": {
+        "level": "full"
+      },
       "disable_triggers": {
         "level": "none",
         "note": "a trigger cannot be disabled, only dropped"
@@ -2319,6 +2372,9 @@
         "level": "full"
       },
       "create_table": {
+        "level": "full"
+      },
+      "data_compare": {
         "level": "full"
       },
       "disable_triggers": {
@@ -2462,6 +2518,10 @@
       "create_table": {
         "level": "partial",
         "note": "columns alone, where the catalog's connector makes tables: Trino has no keys"
+      },
+      "data_compare": {
+        "level": "none",
+        "note": "not yet built for this database"
       },
       "disable_triggers": {
         "level": "none",
@@ -2616,6 +2676,10 @@
       "create_table": {
         "level": "not_applicable",
         "note": "a logical database's keys are one table, which a key's insert and delete change"
+      },
+      "data_compare": {
+        "level": "not_applicable",
+        "note": "Redis has no tables to compare"
       },
       "disable_triggers": {
         "level": "not_applicable",

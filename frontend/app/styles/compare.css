@@ -370,3 +370,573 @@
     max-height: 9rem;
   }
 }
+
+/* The head: on a narrow pane the switch between the two views takes a line of its own, whole. */
+.compare-head {
+  flex-wrap: wrap;
+}
+
+.compare-head > .view-switch {
+  flex: none;
+}
+
+/*
+ * A data compare: the pairs of tables before it, each one's narrowing folded under it, then the tables by where
+ * they stand, the rows that differ under each, and what the checked rows come to.
+ */
+
+/* One table was asked for: the note says so, and holds the way to all of them. */
+.data-scope {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wa-space-2xs) var(--wa-space-s);
+}
+
+/* A pair's row: what narrows it stands at its far side, and what a sync will meet takes a line of its own. */
+.pair-rows {
+  font-variant-numeric: tabular-nums;
+}
+
+.diff-more {
+  margin-inline-start: auto;
+}
+
+/* Why a pair is not compared wraps in what its row has left, so the way to answer it stays on the row's first line. */
+.pair-why {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+.data-notes,
+.table-failure {
+  flex: 1 1 100%;
+  min-width: 0;
+}
+
+.data-notes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-3xs);
+  margin: 0;
+  padding: 0 0 var(--wa-space-3xs) calc(var(--wa-space-l) + var(--wa-space-2xs));
+  color: var(--wa-color-text-quiet);
+  list-style: none;
+}
+
+.data-notes > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--wa-space-3xs) var(--wa-space-xs);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* A pair's narrowing, along the rule its row hangs from. */
+.pair-fold {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-m);
+  margin-inline-start: calc(var(--wa-space-s) + 0.5rem);
+  padding: var(--wa-space-s) var(--wa-space-m) var(--wa-space-m);
+  border-inline-start: var(--db-rule);
+}
+
+.pair-source {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wa-space-xs) var(--wa-space-s);
+}
+
+.pair-select {
+  flex: 0 1 26rem;
+  min-width: 0;
+}
+
+.pair-part {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-xs);
+  min-width: 0;
+}
+
+/* The columns, as many across as fit: a wide table's are scanned, not scrolled past. */
+.pair-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+  gap: 0 var(--wa-space-l);
+  max-height: 18rem;
+  margin: 0;
+  padding: var(--wa-space-2xs) var(--wa-space-s);
+  overflow-y: auto;
+  border: var(--db-rule);
+  list-style: none;
+  scrollbar-width: thin;
+}
+
+.pair-column {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: start;
+  align-items: center;
+  gap: var(--wa-space-3xs) var(--wa-space-xs);
+  min-width: 0;
+  min-height: 2rem;
+  font-size: var(--wa-font-size-s);
+}
+
+.pair-column > wa-checkbox {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.pair-type {
+  color: var(--wa-color-text-quiet);
+  font-size: var(--wa-font-size-xs);
+  overflow-wrap: anywhere;
+}
+
+.pair-reason {
+  flex: 1 1 100%;
+  padding-inline-start: calc(var(--wa-space-l) + var(--wa-space-2xs));
+  color: var(--wa-color-text-quiet);
+  font-size: var(--wa-font-size-xs);
+}
+
+.pair-column > .pair-select {
+  flex: 1 1 100%;
+}
+
+.pair-where {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  gap: var(--wa-space-s) var(--wa-space-m);
+}
+
+/* A compare under way: how far along it is, what it reads now, and the way to stop it. */
+.data-progress {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wa-space-xs) var(--wa-space-m);
+  padding: var(--wa-space-xs) var(--wa-space-s);
+  border-bottom: var(--db-rule);
+  background-color: var(--wa-color-surface-lowered);
+}
+
+.data-progress > .tool-progress,
+.sync-going > .tool-progress {
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+
+.sync-going {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wa-space-xs) var(--wa-space-m);
+}
+
+/* The compared tables, part by part: each part's name over its frame. */
+.data-results {
+  gap: var(--wa-space-m);
+}
+
+.data-part {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-2xs);
+  min-width: 0;
+}
+
+.data-fold {
+  align-self: start;
+}
+
+/* A table that differs: its box, its name, which opens its rows, then a box a kind with the kind's exact count. */
+.table-row {
+  gap: var(--wa-space-3xs) var(--wa-space-m);
+  min-height: var(--db-strip-height);
+}
+
+.table-row > wa-button.table-name {
+  margin-inline-start: calc(-1 * var(--wa-space-s));
+}
+
+.table-kinds {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wa-space-3xs) var(--wa-space-m);
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.table-same {
+  margin-inline-start: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.table-failure {
+  padding-block: var(--wa-space-2xs) var(--wa-space-xs);
+}
+
+/* A table's rows, under it along its rule. */
+.rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-xs);
+  min-width: 0;
+  margin-inline-start: calc(var(--wa-space-s) + 0.5rem);
+  padding: var(--wa-space-xs) var(--wa-space-s) var(--wa-space-s);
+  border-inline-start: var(--db-rule);
+}
+
+.rows-head,
+.rows-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wa-space-2xs) var(--wa-space-m);
+  font-size: var(--wa-font-size-s);
+}
+
+.rows-says,
+.rows-foot {
+  color: var(--wa-color-text-quiet);
+}
+
+.rows-failed {
+  color: var(--wa-color-danger-on-quiet);
+}
+
+.rows-note {
+  display: flex;
+  align-items: baseline;
+  gap: var(--wa-space-xs);
+  margin: 0;
+  color: var(--wa-color-text-quiet);
+  font-size: var(--wa-font-size-s);
+}
+
+.rows-note > .chip {
+  flex: none;
+}
+
+.rows-scroll {
+  container-type: inline-size;
+  max-height: 26rem;
+  overflow-y: auto;
+  background-color: var(--wa-color-surface-default);
+}
+
+.rows-table thead th {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 2;
+}
+
+/* A row's own head is a cell of it, not a head of the table. */
+.compare-pane .data-table tbody th {
+  border-bottom: var(--db-rule);
+  background-color: transparent;
+  font-weight: var(--wa-font-weight-normal);
+}
+
+.compare-pane .data-table tbody tr:last-child th {
+  border-bottom: 0;
+}
+
+/* The columns keep to their values, and what the table has left is the last one's: nothing is stretched. */
+.rows-table .rows-rest {
+  width: 100%;
+  padding: 0;
+}
+
+/* The key stays in sight while a wide row is read across. */
+.rows-table .rows-key {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 1;
+  max-width: 45cqi;
+  padding-block: 0;
+  border-inline-end: var(--db-rule);
+}
+
+.rows-table tbody .rows-key {
+  background-color: var(--wa-color-surface-default);
+}
+
+.rows-table thead .rows-key {
+  z-index: 3;
+  padding-block: var(--wa-space-2xs);
+}
+
+.rows-key-cell {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--wa-space-xs);
+  min-width: 0;
+}
+
+.rows-key-cell > wa-checkbox {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* What a sync writes is tinted as a pending change is; a row unticked is not written, and is not tinted. */
+.rows-table[data-kind="insert"] tbody tr:not([data-off], .rows-whole) > * {
+  background-image: linear-gradient(var(--db-pending-inserted), var(--db-pending-inserted));
+}
+
+.rows-table[data-kind="delete"] tbody tr:not([data-off], .rows-whole) > * {
+  background-image: linear-gradient(var(--db-pending-deleted), var(--db-pending-deleted));
+}
+
+.rows-table[data-kind="delete"] tbody tr:not([data-off], .rows-whole) > td {
+  text-decoration: line-through;
+  text-decoration-color: var(--wa-color-danger-border-loud);
+}
+
+.rows-table tbody tr:not([data-off]) > td[data-changed] {
+  background-color: var(--db-pending-edited);
+}
+
+.rows-table tbody tr[data-off] > td {
+  color: var(--wa-color-text-quiet);
+}
+
+/* A value keeps to one line in a row and is cut where it is long: the row whole holds all of it. */
+.rows-table tr:not(.rows-whole) > td .row-text {
+  display: inline-block;
+  max-width: 16rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: bottom;
+  white-space: nowrap;
+}
+
+.row-change {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--wa-space-xs);
+  min-width: 0;
+  max-width: 100%;
+}
+
+.rows-table tr:not(.rows-whole) > td .row-change {
+  flex-wrap: nowrap;
+}
+
+/* The value a sync writes over is struck: the strike is set on the text itself, since a cut value is a box of its own. */
+.row-was {
+  color: var(--wa-color-text-quiet);
+}
+
+.row-was .row-text,
+.row-was .row-absent {
+  text-decoration: line-through;
+}
+
+/* On the tint of a change quiet text is too faint in the dark scheme: there the strike and the weight tell the two. */
+[data-changed] :is(.row-was, .row-absent, .row-cut, dt) {
+  color: inherit;
+}
+
+.row-new {
+  font-weight: var(--wa-font-weight-semibold);
+}
+
+.row-absent {
+  color: var(--wa-color-text-quiet);
+  font-style: italic;
+}
+
+.row-cut {
+  margin-inline-start: var(--wa-space-2xs);
+  vertical-align: baseline;
+}
+
+/* A row whole, a column to a tile: read down where it cannot be read across. */
+.rows-table .rows-whole > td {
+  max-width: none;
+  padding: 0;
+  white-space: normal;
+  background-color: var(--wa-color-surface-lowered);
+}
+
+.row-record {
+  position: sticky;
+  inset-inline-start: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+  box-sizing: border-box;
+  width: 100cqi;
+  max-width: 100%;
+  margin: 0;
+  padding: var(--wa-space-2xs) var(--wa-space-s) var(--wa-space-s);
+}
+
+.row-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-3xs);
+  min-width: 0;
+  padding: var(--wa-space-2xs) var(--wa-space-xs);
+  border-block-end: var(--db-rule);
+}
+
+.row-field[data-changed] {
+  background-color: var(--db-pending-edited);
+}
+
+.row-field > dt {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wa-space-3xs) var(--wa-space-xs);
+  color: var(--wa-color-text-quiet);
+  font-size: var(--wa-font-size-xs);
+  overflow-wrap: anywhere;
+}
+
+.row-field > dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+/* A long value scrolls in a box of its own, the old one over the new, so neither pushes the other out of sight. */
+.row-field [data-long] {
+  display: block;
+  max-height: 7rem;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+
+.row-field .row-change:has([data-long]) {
+  flex-direction: column;
+  gap: var(--wa-space-2xs);
+}
+
+/* The rows of other tables a sync's deletes reach, a line a table. */
+.cascade-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-xs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cascade-list > li {
+  display: flex;
+  align-items: baseline;
+  gap: var(--wa-space-xs);
+}
+
+.cascade-list > li > .chip {
+  flex: none;
+}
+
+.cascade-list > li > :last-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* What a sync wrote. */
+.data-synced {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-m);
+  width: min(100%, 52rem);
+  margin-inline: auto;
+}
+
+.data-synced-title {
+  display: flex;
+  align-items: baseline;
+  gap: var(--wa-space-s);
+  margin: 0;
+  font-size: var(--wa-font-size-l);
+  line-height: var(--wa-line-height-condensed);
+  overflow-wrap: anywhere;
+}
+
+.data-synced-title > svg {
+  flex: none;
+  color: var(--wa-color-success-on-quiet);
+}
+
+.not-held .form-actions,
+.data-results wa-callout .form-actions,
+.compare-bar-body wa-callout .form-actions {
+  margin-block-start: var(--wa-space-xs);
+}
+
+/* The two ways the checked rows leave as SQL. */
+.data-ways {
+  display: flex;
+  flex: none;
+  gap: var(--wa-space-2xs) var(--wa-space-s);
+}
+
+/* A bar with no room for what the checked rows are by kind says how many, which the boxes above break down. */
+@container content (width < 68rem) {
+  .data-summary {
+    display: none;
+  }
+}
+
+/* On a phone the count and Apply keep the first line, and the two SQL ways share the one under it. */
+@container content (width < 36rem) {
+  .data-ways {
+    flex: 1 1 100%;
+    order: 1;
+  }
+
+  .data-ways > wa-button {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+}
+
+@container content (width < 40rem) {
+  /* The reason takes the line under the name, and the way to answer it stays beside the name. */
+  .pair-why {
+    flex-basis: 100%;
+    order: 1;
+  }
+
+  .pair-fold,
+  .rows {
+    margin-inline-start: var(--wa-space-2xs);
+    padding-inline: var(--wa-space-s) 0;
+  }
+
+  .table-same {
+    margin-inline-start: 0;
+  }
+
+  .rows-scroll {
+    max-height: 70cqb;
+  }
+}
+
+@media (height < 30rem) {
+  .compare-pane > .data-progress {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 2;
+  }
+
+  .compare-pane .rows-scroll {
+    max-height: none;
+  }
+}

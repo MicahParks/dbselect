@@ -87,6 +87,7 @@ var sqliteCapabilities = []dbselectv1.Capability{
 	dbselectv1.Capability_CAPABILITY_ER_DIAGRAM,
 	dbselectv1.Capability_CAPABILITY_SCHEMA_COMPARE,
 	dbselectv1.Capability_CAPABILITY_DUMP_RESTORE,
+	dbselectv1.Capability_CAPABILITY_DATA_COMPARE,
 }
 
 func TestListEngines(t *testing.T) {

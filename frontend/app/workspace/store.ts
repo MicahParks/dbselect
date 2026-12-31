@@ -52,6 +52,9 @@ export interface DiagramTab {
   schema: string;
 }
 
+/** CompareView is what a compare shows of its two schemas: how they are built, or the rows they hold. */
+export type CompareView = "structure" | "data";
+
 /** Comparison is two schemas compared: the source's, and the target's, which is of the workspace's own connection. */
 export interface Comparison {
   /** source is the source's connection, or empty for the workspace's own. */
@@ -59,9 +62,13 @@ export interface Comparison {
   /** sourceSchema is empty until a source is picked. */
   sourceSchema: string;
   targetSchema: string;
+  /** view is what is shown of the two; the structure where it is unset. */
+  view?: CompareView;
+  /** table is the one table of the target the data view compares, where it compares one alone. */
+  table?: string;
 }
 
-/** CompareTab is a schema compare, one a pair of schemas, in the workspace of its target. */
+/** CompareTab is a compare of two schemas, one a pair of them, in the workspace of its target. */
 export interface CompareTab extends Comparison {
   id: string;
   kind: "compare";
@@ -95,7 +102,8 @@ function diagramTabId(schema: string): string {
   return `er:${schema}`;
 }
 
-function compareTabId(c: Comparison): string {
+/** compareTabId names a compare's tab by its two schemas alone: its view and its table are what the tab shows. */
+export function compareTabId(c: Comparison): string {
   return `cmp:${c.source}/${c.sourceSchema}>${c.targetSchema}`;
 }
 
@@ -226,8 +234,9 @@ export class WorkspaceStore {
   }
 
   /**
-   * openCompare is the comparison's tab, opened if it was not, under its source's name as it is now. It takes the
-   * place of the tab `replacing` names, the one whose schemas were just picked again, so the strip keeps its order.
+   * openCompare is the comparison's tab, opened if it was not, under its source's name as it is now and on the view
+   * and the table it shows now. It takes the place of the tab `replacing` names, the one whose schemas were just
+   * picked again, so the strip keeps its order.
    */
   openCompare(c: Comparison, sourceLabel: string, replacing?: string): CompareTab {
     const tab: CompareTab = {
@@ -237,11 +246,18 @@ export class WorkspaceStore {
       sourceSchema: c.sourceSchema,
       targetSchema: c.targetSchema,
       sourceLabel,
+      ...(c.view === "data" ? { view: c.view } : {}),
+      ...(c.table ? { table: c.table } : {}),
     };
     const existing = this.tab(tab.id);
     const replaced = replacing !== undefined && replacing !== tab.id && this.tab(replacing);
     const open =
-      existing?.kind === "compare" && existing.sourceLabel === sourceLabel ? existing : tab;
+      existing?.kind === "compare" &&
+      existing.sourceLabel === sourceLabel &&
+      existing.view === tab.view &&
+      existing.table === tab.table
+        ? existing
+        : tab;
     if (open === existing && !replaced) {
       return open;
     }
@@ -387,8 +403,12 @@ function isTab(v: unknown): v is Tab {
     case "diagram":
       return typeof (t as DiagramTab).schema === "string";
     case "compare":
-      return (["source", "sourceLabel", "sourceSchema", "targetSchema"] as const).every(
-        (key) => typeof (t as CompareTab)[key] === "string",
+      return (
+        (["source", "sourceLabel", "sourceSchema", "targetSchema"] as const).every(
+          (key) => typeof (t as CompareTab)[key] === "string",
+        ) &&
+        [undefined, "data"].includes((t as CompareTab).view) &&
+        ["string", "undefined"].includes(typeof (t as CompareTab).table)
       );
     case "chart":
       return (
@@ -448,15 +468,24 @@ export function diagramHref(connectionId: string, schema: string, focus?: string
 const COMPARE_KEYS = { source: "source", sourceSchema: "from", targetSchema: "to" } as const;
 
 /**
- * compareHref is a schema compare in its target's workspace. Its schemas are its query, each left out while it
- * is empty: a compare opens before its source is picked.
+ * compareHref is a compare in its target's workspace. Its schemas are its query, each left out while it is
+ * empty: a compare opens before its source is picked. The data view and its one table are named there too.
  */
 export function compareHref(connectionId: string, c: Comparison): string {
   const query = new URLSearchParams();
-  for (const [field, key] of Object.entries(COMPARE_KEYS) as [keyof Comparison, string][]) {
+  for (const [field, key] of Object.entries(COMPARE_KEYS) as [
+    keyof typeof COMPARE_KEYS,
+    string,
+  ][]) {
     if (c[field] !== "") {
       query.set(key, c[field]);
     }
+  }
+  if (c.view === "data") {
+    query.set("view", c.view);
+  }
+  if (c.table) {
+    query.set("table", c.table);
   }
   const text = query.toString();
   return `/c/${connectionId}/compare${text === "" ? "" : `?${text}`}`;
@@ -469,6 +498,8 @@ export function comparisonOf(search: string): Comparison {
     source: query.get(COMPARE_KEYS.source) ?? "",
     sourceSchema: query.get(COMPARE_KEYS.sourceSchema) ?? "",
     targetSchema: query.get(COMPARE_KEYS.targetSchema) ?? "",
+    ...(query.get("view") === "data" ? { view: "data" as const } : {}),
+    ...(query.get("table") ? { table: query.get("table")! } : {}),
   };
 }
 
@@ -511,10 +542,16 @@ export function tabTitle(tab: Tab): string {
       return "Activity";
     case "diagram":
       return `${tab.schema} diagram`;
-    case "compare":
-      return tab.sourceSchema === ""
-        ? "Compare schemas"
-        : `${tab.sourceLabel === "" ? "" : `${tab.sourceLabel}.`}${tab.sourceSchema} → ${tab.targetSchema}`;
+    case "compare": {
+      const pair =
+        tab.sourceSchema === ""
+          ? ""
+          : `${tab.sourceLabel === "" ? "" : `${tab.sourceLabel}.`}${tab.sourceSchema} → ${tab.targetSchema}`;
+      if (tab.table) {
+        return pair === "" ? `Compare ${tab.table}` : `${tab.table}: ${pair}`;
+      }
+      return pair === "" ? "Compare schemas" : pair;
+    }
     case "chart":
     case "dashboard":
       return tab.title;

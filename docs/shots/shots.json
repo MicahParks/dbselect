@@ -129,7 +129,7 @@
   },
   "connection-menu": {
     "width": 321,
-    "height": 545
+    "height": 580
   },
   "dashboard": {
     "width": 1024,
@@ -142,6 +142,22 @@
       "tile": [2.3, 21.6],
       "tile-menu": [44, 22]
     }
+  },
+  "data-compare": {
+    "width": 1024,
+    "height": 560
+  },
+  "data-compare-apply": {
+    "width": 544,
+    "height": 354
+  },
+  "data-compare-narrow": {
+    "width": 1024,
+    "height": 850
+  },
+  "data-compare-window": {
+    "width": 1280,
+    "height": 720
   },
   "dump-dialog": {
     "width": 672,

@@ -15,10 +15,10 @@ results onto dashboards, and let your AI coding agent query the connections you 
   MongoDB®, DynamoDB, Redis®, Valkey®, Elasticsearch, and OpenSearch. The
   [capability table](https://dbselect.app/docs/capabilities) shows what works on each one and the versions it is
   tested on.
-- **Features**: a SQL editor, tables, import and export, schema editing with ER diagrams and schema compare, charts
-  and dashboards, query plans, server activity, and dump and restore. It connects through SSH tunnels, TLS, and
-  Kerberos, and keeps passwords in your OS keyring. Read [the docs](https://dbselect.app/docs) to learn if your use
-  case is covered.
+- **Features**: a SQL editor, tables, import and export, schema editing with ER diagrams and schema compare, data
+  compare and sync between two databases, charts and dashboards, query plans, server activity, and dump and restore.
+  It connects through SSH tunnels, TLS, and Kerberos, and keeps passwords in your OS keyring. Read
+  [the docs](https://dbselect.app/docs) to learn if your use case is covered.
 - **AI agents**: any MCP client can list tables, run SQL, and draw charts, but only on the saved connections you turn
   on, each read-only or read and write. No model runs inside dbSelect, and it sends nothing to an AI provider.
 - **Network**: dbSelect listens only on your machine, and connects only to the databases and SSH hosts you name and to

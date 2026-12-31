@@ -1,0 +1,417 @@
+// Package datacompare compares the rows of two schemas, of one engine or of two, and writes one to match the other.
+// It reads both sides in the order of a key they share and merges the two, a batch of each in memory at a time.
+package datacompare
+
+import (
+	"context"
+	"fmt"
+	"slices"
+	"strings"
+
+	"golang.org/x/sync/errgroup"
+
+	"github.com/MicahParks/dbselect/internal/engine"
+)
+
+// planners is how many tables are read from the catalogs at once.
+const planners = 4
+
+// Side is one schema of a compare.
+type Side struct {
+	DB     engine.DataComparer
+	Schema string
+}
+
+func (s Side) relation(name string) string {
+	return s.DB.DataDialect().Quote(s.Schema, name)
+}
+
+// from is what the table's own rows are read from and changed in.
+func (s Side) from(t *engine.DataTable) string {
+	if t.Only {
+		return "ONLY " + s.relation(t.Name)
+	}
+	return s.relation(t.Name)
+}
+
+// Spec is what the customer asks of one pair of tables.
+type Spec struct {
+	Source, Target string
+	// Columns pair a source's column with a target's; a column not among them is paired by its name.
+	Columns []ColumnPair
+	// Leave are the target's columns left out.
+	Leave []string
+	// Key is the target's columns that name one row, the key both tables have where empty.
+	Key []string
+	// SourceWhere and TargetWhere are the conditions of the rows compared.
+	SourceWhere, TargetWhere string
+}
+
+type ColumnPair struct{ Source, Target string }
+
+// Table is a pair of tables, or a table only one side has.
+type Table struct {
+	// Source and Target are nil on the side that lacks the table.
+	Source, Target *engine.DataTable
+	Columns        []Column
+	// Key is the places in Columns of the columns that name one row.
+	Key []int
+	// Why says why the pair is not compared; empty where it is.
+	Why string
+	// NoKey is a pair whose columns are to be picked before it is compared.
+	NoKey bool
+
+	SourceWhere, TargetWhere string
+
+	// compared are the places in Columns of the columns compared, the order both sides are read in, and keys the
+	// places in compared of the key's.
+	compared []int
+	keys     []int
+}
+
+// Column is a pair of columns, or a column only one side has.
+type Column struct {
+	// Source and Target are nil on the side that lacks the column.
+	Source, Target *engine.DataColumn
+	// Why says why the column is not compared; empty where it is.
+	Why string
+	// Left is a column left out as the customer asked.
+	Left bool
+
+	pair, key valuePair
+}
+
+// Plan is the tables of two schemas, paired.
+type Plan struct {
+	Source, Target Side
+	Tables         []*Table
+}
+
+// SpecError is a spec the two schemas cannot be compared by.
+type SpecError struct{ reason string }
+
+func (e *SpecError) Error() string { return e.reason }
+
+func specError(format string, args ...any) error {
+	return &SpecError{reason: fmt.Sprintf(format, args...)}
+}
+
+// NewPlan pairs the schemas' tables by name, and each pair of specs as it asks. With only, it plans the pairs of
+// specs and no other table.
+func NewPlan(ctx context.Context, source, target Side, specs []Spec, only bool) (*Plan, error) {
+	names := make([][]string, 2)
+	g, gctx := errgroup.WithContext(ctx)
+	for i, side := range []Side{source, target} {
+		g.Go(func() error {
+			d, err := side.DB.SchemaDiagram(gctx, side.Schema)
+			if err != nil {
+				return fmt.Errorf("failed to list the tables of %s: %w", side.Schema, err)
+			}
+			for _, t := range d.GetTables() {
+				names[i] = append(names[i], t.GetName())
+			}
+			return nil
+		})
+	}
+	if err := g.Wait(); err != nil {
+		return nil, err
+	}
+	pairs, err := pairTables(names[0], names[1], specs, only)
+	if err != nil {
+		return nil, err
+	}
+	p := &Plan{Source: source, Target: target, Tables: make([]*Table, len(pairs))}
+	oneEngine := source.DB.Info().Engine == target.DB.Info().Engine
+	g, gctx = errgroup.WithContext(ctx)
+	g.SetLimit(planners)
+	for i, spec := range pairs {
+		g.Go(func() error {
+			var sides [2]*engine.DataTable
+			for n, side := range []Side{source, target} {
+				name := []string{spec.Source, spec.Target}[n]
+				if name == "" {
+					continue
+				}
+				if spec.Source == "" || spec.Target == "" {
+					sides[n] = &engine.DataTable{Schema: side.Schema, Name: name, Rows: -1}
+					continue
+				}
+				t, err := side.DB.DataTable(gctx, side.Schema, name)
+				if err != nil {
+					return fmt.Errorf("failed to read %s.%s: %w", side.Schema, name, err)
+				}
+				sides[n] = &t
+			}
+			p.Tables[i] = planTable(sides[0], sides[1], spec, oneEngine)
+			return nil
+		})
+	}
+	if err := g.Wait(); err != nil {
+		return nil, err
+	}
+	return p, nil
+}
+
+// pairTables pairs the two lists as specs ask, then by name, then by a name alike in all but its case where one
+// table on each side has it. The pairs come in the target's order, and the source's tables without a pair last.
+func pairTables(source, target []string, specs []Spec, only bool) ([]Spec, error) {
+	asked := map[string]Spec{}
+	used := map[string]bool{}
+	for _, s := range specs {
+		if !slices.Contains(source, s.Source) {
+			return nil, specError("the source has no table %q", s.Source)
+		}
+		if !slices.Contains(target, s.Target) {
+			return nil, specError("the target has no table %q", s.Target)
+		}
+		if _, again := asked[s.Target]; again || used[s.Source] {
+			return nil, specError("a table is paired with one other alone: %q with %q", s.Source, s.Target)
+		}
+		asked[s.Target], used[s.Source] = s, true
+	}
+	if only {
+		return specs, nil
+	}
+	var free []string
+	for _, name := range source {
+		if !used[name] {
+			free = append(free, name)
+		}
+	}
+	var rest []string
+	for _, name := range target {
+		if _, ok := asked[name]; !ok {
+			rest = append(rest, name)
+		}
+	}
+	pairs := pairNames(free, rest)
+	out := make([]Spec, 0, len(target))
+	for _, name := range target {
+		spec, ok := asked[name]
+		if !ok {
+			spec = Spec{Source: pairs[name], Target: name}
+			used[spec.Source] = true
+		}
+		out = append(out, spec)
+	}
+	for _, name := range source {
+		if !used[name] {
+			out = append(out, Spec{Source: name})
+		}
+	}
+	return out, nil
+}
+
+// pairNames is the source's name for each of the target's: the same, else the one alike in all but its case.
+func pairNames(source, target []string) map[string]string {
+	out := make(map[string]string, len(target))
+	taken := map[string]bool{}
+	for _, name := range target {
+		if slices.Contains(source, name) {
+			out[name], taken[name] = name, true
+		}
+	}
+	folded := map[string][]string{}
+	for _, name := range source {
+		if !taken[name] {
+			folded[strings.ToLower(name)] = append(folded[strings.ToLower(name)], name)
+		}
+	}
+	wanted := map[string]int{}
+	for _, name := range target {
+		if _, ok := out[name]; !ok {
+			wanted[strings.ToLower(name)]++
+		}
+	}
+	for _, name := range target {
+		if _, ok := out[name]; ok {
+			continue
+		}
+		if like := folded[strings.ToLower(name)]; len(like) == 1 && wanted[strings.ToLower(name)] == 1 {
+			out[name] = like[0]
+		}
+	}
+	return out
+}
+
+func planTable(source, target *engine.DataTable, spec Spec, oneEngine bool) *Table {
+	t := &Table{Source: source, Target: target, SourceWhere: spec.SourceWhere, TargetWhere: spec.TargetWhere}
+	switch {
+	case source == nil:
+		t.Why = "the source has no such table"
+		return t
+	case target == nil:
+		t.Why = "the target has no such table"
+		return t
+	}
+	t.pairColumns(spec, oneEngine)
+	for i, c := range t.Columns {
+		if c.Why == "" {
+			t.compared = append(t.compared, i)
+		}
+	}
+	if len(t.compared) == 0 {
+		t.Why = "no column of one can be compared with a column of the other"
+		return t
+	}
+	key := spec.Key
+	if len(key) == 0 {
+		key = t.sharedKey()
+	}
+	if len(key) == 0 {
+		t.Why, t.NoKey = "the tables have no key both sides share: pick the columns that name one row", true
+		return t
+	}
+	if why := t.keyBy(key); why != "" {
+		t.Why, t.NoKey = why, true
+	}
+	return t
+}
+
+func (t *Table) pairColumns(spec Spec, oneEngine bool) {
+	asked := map[string]string{}
+	used := map[string]bool{}
+	for _, c := range spec.Columns {
+		if c.Target != "" && c.Source != "" {
+			asked[c.Target], used[c.Source] = c.Source, true
+		}
+	}
+	names := func(d *engine.DataTable, skip func(string) bool) []string {
+		var out []string
+		for _, c := range d.Columns {
+			if !skip(c.Name) {
+				out = append(out, c.Name)
+			}
+		}
+		return out
+	}
+	byName := pairNames(
+		names(t.Source, func(n string) bool { return used[n] }),
+		names(t.Target, func(n string) bool { _, ok := asked[n]; return ok }))
+	paired := map[string]bool{}
+	for i := range t.Target.Columns {
+		target := &t.Target.Columns[i]
+		name, ok := asked[target.Name]
+		if !ok {
+			name, ok = byName[target.Name]
+		}
+		c := Column{Target: target}
+		if at := slices.IndexFunc(t.Source.Columns, func(s engine.DataColumn) bool { return s.Name == name }); ok && at >= 0 {
+			c.Source = &t.Source.Columns[at]
+			paired[name] = true
+		}
+		inKey := slices.Contains(spec.Key, target.Name) || (len(spec.Key) == 0 && slices.Contains(t.Target.Key, target.Name))
+		switch {
+		case c.Source == nil:
+			c.Why = "the source has no such column"
+		case slices.Contains(spec.Leave, target.Name):
+			c.Why, c.Left = "left out", true
+		case target.Computed != "":
+			c.Why = target.Computed
+		case target.Fixed != "" && !inKey:
+			c.Why = target.Fixed
+		default:
+			if s, t := c.Source.Exact, target.Exact; oneEngine && s != nil && t != nil && s.Type.Own == t.Type.Own {
+				c.Source, c.Target = s, t
+			}
+			c.Why = unreadable(c.Source.Type, c.Target.Type, oneEngine)
+		}
+		if c.Why == "" {
+			c.pair, c.key = pairOf(c.Source.Type, c.Target.Type), keyPairOf(c.Source.Type, c.Target.Type)
+		}
+		t.Columns = append(t.Columns, c)
+	}
+	for i := range t.Source.Columns {
+		if s := &t.Source.Columns[i]; !paired[s.Name] {
+			t.Columns = append(t.Columns, Column{Source: s, Why: "the target has no such column"})
+		}
+	}
+}
+
+// sharedKey is the target's key where the source has a column for each of its columns, else the source's.
+func (t *Table) sharedKey() []string {
+	complete := func(key []string, side func(Column) *engine.DataColumn) []string {
+		var out []string
+		for _, name := range key {
+			i := slices.IndexFunc(t.Columns, func(c Column) bool { return side(c) != nil && side(c).Name == name })
+			if i < 0 || t.Columns[i].Why != "" {
+				return nil
+			}
+			out = append(out, t.Columns[i].Target.Name)
+		}
+		return out
+	}
+	if key := complete(t.Target.Key, func(c Column) *engine.DataColumn { return c.Target }); len(key) > 0 {
+		return key
+	}
+	return complete(t.Source.Key, func(c Column) *engine.DataColumn { return c.Source })
+}
+
+// keyBy keys the pair by the target's columns named, or says why it cannot.
+func (t *Table) keyBy(key []string) string {
+	for _, name := range key {
+		i := slices.IndexFunc(t.Columns, func(c Column) bool { return c.Target != nil && c.Target.Name == name })
+		switch {
+		case i < 0:
+			return fmt.Sprintf("the target has no column %s to name a row by", name)
+		case t.Columns[i].Why != "":
+			return fmt.Sprintf("%s cannot name a row: %s", name, t.Columns[i].Why)
+		case t.Columns[i].Target.Type.Kind == engine.KindJSON || t.Columns[i].Source.Type.Kind == engine.KindJSON:
+			return fmt.Sprintf("%s cannot name a row: JSON has no order", name)
+		}
+		t.Key = append(t.Key, i)
+		t.keys = append(t.keys, slices.Index(t.compared, i))
+	}
+	return ""
+}
+
+// column is the pair at place i of the columns compared.
+func (t *Table) column(i int) *Column { return &t.Columns[t.compared[i]] }
+
+// isKey reports whether place i of the columns compared is of the key.
+func (t *Table) isKey(i int) bool { return slices.Contains(t.keys, i) }
+
+// KeyNames are the target's names for the key's columns.
+func (t *Table) KeyNames() []string {
+	out := make([]string, len(t.Key))
+	for i, k := range t.Key {
+		out[i] = t.Columns[k].Target.Name
+	}
+	return out
+}
+
+// read is the statement that reads one side's rows in the key's order, and the columns it selects.
+func (t *Table) read(side Side, source bool) (engine.DataStatement, []engine.DataColumn) {
+	table, where := t.Target, t.TargetWhere
+	if source {
+		table, where = t.Source, t.SourceWhere
+	}
+	d := side.DB.DataDialect()
+	columns := make([]engine.DataColumn, len(t.compared))
+	selected := make([]string, len(t.compared))
+	for i := range t.compared {
+		c := t.column(i)
+		columns[i] = *c.Target
+		if source {
+			columns[i] = *c.Source
+		}
+		selected[i] = render(columns[i].Read, d.Quote(columns[i].Name))
+	}
+	order := make([]string, len(t.keys))
+	for i, k := range t.keys {
+		order[i] = render(columns[k].Order, d.Quote(columns[k].Name))
+	}
+	sql := "SELECT " + strings.Join(selected, ", ") + " FROM " + side.from(table)
+	if strings.TrimSpace(where) != "" {
+		// On a line of its own, so a comment that ends it does not take what follows.
+		sql += " WHERE (" + where + "\n)"
+	}
+	return engine.DataStatement{SQL: sql + " ORDER BY " + strings.Join(order, ", ")}, columns
+}
+
+func render(with func(string) string, expr string) string {
+	if with == nil {
+		return expr
+	}
+	return with(expr)
+}

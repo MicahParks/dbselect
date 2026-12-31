@@ -1,0 +1,236 @@
+package mysql
+
+import (
+	"bytes"
+	"context"
+	"database/sql"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"regexp"
+	"strconv"
+	"strings"
+
+	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
+	"github.com/MicahParks/dbselect/internal/engine"
+	"github.com/MicahParks/dbselect/internal/engine/sqldb"
+)
+
+var _ engine.DataComparer = (*MySQL)(nil)
+
+// dataModes are what a sync's session adds to its own: a value a column cannot hold is refused rather than cut to
+// fit, and a zero given to an AUTO_INCREMENT column is a zero.
+const dataModes = "STRICT_ALL_TABLES,NO_AUTO_VALUE_ON_ZERO"
+
+// escapes write text on one line, since the mysql shell reads a line break of two characters as one.
+var escapes = strings.NewReplacer(`\`, `\\`, "\r", `\r`, "\n", `\n`, "\x00", `\0`)
+
+var dataDialect = engine.DataDialect{
+	Dialect:     dialect,
+	MaxParams:   65535,
+	InsertBatch: 500,
+	Savepoints:  engine.Savepoints{Set: "SAVEPOINT dbselect_sync", Release: "RELEASE SAVEPOINT dbselect_sync", RollbackTo: "ROLLBACK TO SAVEPOINT dbselect_sync"},
+	LockClause:  " FOR UPDATE",
+	Literal: func(c engine.DataColumn, value []byte) (string, error) {
+		literal := engine.Literal(escapes.Replace(string(value)))
+		switch c.Type.Kind {
+		case engine.KindBytes:
+			if len(value) == 0 {
+				return "''", nil
+			}
+			return "0x" + hex.EncodeToString(value), nil
+		case engine.KindNumber:
+			if engine.Numeral(string(value)) {
+				literal = string(value)
+			}
+		}
+		if c.Write != nil {
+			literal = c.Write(literal)
+		}
+		return literal, nil
+	},
+	Script: engine.DataScript{
+		Begin: []string{
+			"SET @dbselect_modes = @@SESSION.sql_mode, @dbselect_zone = @@SESSION.time_zone",
+			"SET SESSION sql_mode = '" + dataModes + "', time_zone = '+00:00'",
+			"SET NAMES utf8mb4",
+			"START TRANSACTION",
+		},
+		End: []string{"COMMIT", "SET SESSION sql_mode = @dbselect_modes, time_zone = @dbselect_zone"},
+	},
+}
+
+func (*DB) DataDialect() engine.DataDialect { return dataDialect }
+
+// dataTableSQL is whether a table's storage engine holds a transaction, and dataColumnsSQL its columns that an
+// update changes by itself.
+const (
+	dataTableSQL = `
+SELECT COALESCE(e.TRANSACTIONS, ''), COALESCE(t.ENGINE, '')
+FROM information_schema.TABLES t LEFT JOIN information_schema.ENGINES e ON e.ENGINE = t.ENGINE
+WHERE t.TABLE_SCHEMA = ? AND t.TABLE_NAME = ?`
+	dataColumnsSQL = `
+SELECT COLUMN_NAME FROM information_schema.COLUMNS
+WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ? AND EXTRA LIKE '%on update%'`
+)
+
+func (d *DB) DataTable(ctx context.Context, schema, name string) (engine.DataTable, error) {
+	r, err := d.Relation(ctx, schema, name)
+	if err != nil {
+		return engine.DataTable{}, err
+	}
+	always := map[string]bool{}
+	err = d.each(ctx, dataColumnsSQL, []any{schema, name}, func(rows *sql.Rows) error {
+		var column string
+		err := rows.Scan(&column)
+		always[column] = true
+		return err
+	})
+	if err != nil {
+		return engine.DataTable{}, fmt.Errorf("failed to read the table's columns: %w", err)
+	}
+	t := engine.DataTableOf(r, func(c *dbselectv1.ColumnDetails) engine.DataColumn {
+		out := dataColumn(c.GetDataType())
+		out.Identity, out.Always = c.GetIdentity() != "", always[c.GetName()]
+		return out
+	})
+	var transactions, storage string
+	if err := d.db.QueryRowContext(ctx, dataTableSQL, schema, name).Scan(&transactions, &storage); err != nil {
+		return engine.DataTable{}, fmt.Errorf("failed to read the table's storage engine: %w", err)
+	}
+	if transactions != "YES" {
+		t.NoSync = fmt.Sprintf("its storage engine, %s, holds no transaction, so a sync that stopped would keep part of its changes", storage)
+		t.Moves = fmt.Sprintf("%s has no snapshot: a row written while it was read may be missed or read twice", storage)
+	}
+	return t, nil
+}
+
+func bytewise(expr string) string { return "CAST(CONVERT(" + expr + " USING utf8mb4) AS BINARY)" }
+
+var modifier = regexp.MustCompile(`\(([^)]*)\)`)
+
+func dataColumn(declared string) engine.DataColumn {
+	name := strings.ToLower(declared)
+	args := ""
+	if m := modifier.FindStringSubmatch(name); m != nil {
+		args = m[1]
+	}
+	if i := strings.IndexAny(name, "( "); i >= 0 {
+		name = name[:i]
+	}
+	first, second, _ := strings.Cut(args, ",")
+	length, _ := strconv.Atoi(first)
+	scale, _ := strconv.Atoi(second)
+	hexed := func(own string) engine.DataColumn {
+		return engine.DataColumn{
+			Type:  engine.DataType{Kind: engine.KindOwn, Own: own},
+			Read:  func(expr string) string { return "HEX(" + expr + ")" },
+			Write: func(param string) string { return "UNHEX(" + param + ")" },
+		}
+	}
+	switch name {
+	case "tinyint", "smallint", "mediumint", "int", "bigint", "year":
+		return engine.DataColumn{Type: engine.DataType{Kind: engine.KindNumber}}
+	case "decimal":
+		return engine.DataColumn{Type: engine.DataType{Kind: engine.KindNumber, Scale: scale}}
+	case "bit":
+		read := func(expr string) string { return "(" + expr + " + 0)" }
+		if length <= 1 {
+			return engine.DataColumn{
+				Type: engine.DataType{Kind: engine.KindBool}, Read: read,
+				Write: func(param string) string { return "(" + param + " = 'true')" },
+				Refuse: func(value []byte) error {
+					if text := string(value); text != "true" && text != "false" {
+						return errors.New("it is not a boolean")
+					}
+					return nil
+				},
+			}
+		}
+		return engine.DataColumn{
+			Type: engine.DataType{Kind: engine.KindNumber}, Read: read,
+			Write: func(param string) string { return "CAST(" + param + " AS UNSIGNED)" },
+			// A cast reads a negative number as one from the greatest down.
+			Refuse: func(value []byte) error {
+				if bytes.HasPrefix(value, []byte("-")) {
+					return errors.New("bits hold no negative number")
+				}
+				return nil
+			},
+		}
+	case "float":
+		// A float's own text stops at six digits: as a double, it has them all.
+		return engine.DataColumn{
+			Type: engine.DataType{Kind: engine.KindFloat, Bits: 32},
+			Read: func(expr string) string { return "(" + expr + " + 0E0)" },
+		}
+	case "double":
+		return engine.DataColumn{Type: engine.DataType{Kind: engine.KindFloat, Bits: 64}}
+	case "char":
+		return engine.DataColumn{Type: engine.DataType{Kind: engine.KindText, Padded: true}, Order: bytewise}
+	case "varchar", "tinytext", "text", "mediumtext", "longtext", "enum", "set":
+		return engine.DataColumn{Type: engine.DataType{Kind: engine.KindText}, Order: bytewise}
+	case "binary":
+		return engine.DataColumn{
+			Type: engine.DataType{Kind: engine.KindBytes, Length: max(length, 1), Padded: true},
+			// The zeros it is filled with are compared.
+			Match: func(param string) string { return fmt.Sprintf("CAST(%s AS BINARY(%d))", param, max(length, 1)) },
+		}
+	case "varbinary":
+		return engine.DataColumn{Type: engine.DataType{Kind: engine.KindBytes, Length: length}}
+	case "tinyblob", "blob", "mediumblob", "longblob":
+		return engine.DataColumn{Type: engine.DataType{Kind: engine.KindBytes}}
+	case "date":
+		return engine.DataColumn{Type: engine.DataType{Kind: engine.KindDate}}
+	case "time":
+		return engine.DataColumn{Type: engine.DataType{Kind: engine.KindTime, Fraction: length}}
+	case "datetime":
+		return engine.DataColumn{Type: engine.DataType{Kind: engine.KindTimestamp, Fraction: length}}
+	case "timestamp":
+		return engine.DataColumn{Type: engine.DataType{Kind: engine.KindInstant, Fraction: length}}
+	case "json":
+		return engine.DataColumn{Type: engine.DataType{Kind: engine.KindJSON}}
+	case "uuid":
+		return engine.DataColumn{
+			Type:  engine.DataType{Kind: engine.KindUUID},
+			Order: func(expr string) string { return "CAST(" + expr + " AS CHAR)" },
+		}
+	case "inet4", "inet6":
+		return engine.DataColumn{Type: engine.DataType{Kind: engine.KindOwn, Own: name}, Order: func(expr string) string { return "CAST(" + expr + " AS CHAR)" }}
+	case "geometry", "point", "linestring", "polygon", "multipoint", "multilinestring", "multipolygon", "geometrycollection", "geomcollection", "vector":
+		return hexed(name)
+	}
+	return engine.DataColumn{Type: engine.DataType{Why: "dbSelect does not compare " + declared}}
+}
+
+func (d *DB) Referencing(ctx context.Context, schema, name string) ([]engine.ForeignKey, error) {
+	return d.cascader().Referencing(ctx, schema, name)
+}
+
+// patience lifts the server's limits on how long a session may wait or run: a side waits for the other's rows.
+func (d *DB) patience() string {
+	pause := strconv.Itoa(sqldb.Pause)
+	set := "SET SESSION time_zone = '+00:00', net_write_timeout = " + pause + ", net_read_timeout = " + pause + ", wait_timeout = " + pause
+	if d.info.Engine == dbselectv1.Engine_ENGINE_MARIADB {
+		return set + ", max_statement_time = 0, idle_transaction_timeout = 0, idle_readonly_transaction_timeout = 0, idle_write_transaction_timeout = 0"
+	}
+	return set + ", max_execution_time = 0"
+}
+
+func (d *DB) DataReader(ctx context.Context, _ bool) (engine.DataReader, error) {
+	return d.DataConn(ctx, sqldb.DataSpec{Setup: []string{
+		d.patience(),
+		"SET SESSION TRANSACTION ISOLATION LEVEL REPEATABLE READ",
+		"START TRANSACTION WITH CONSISTENT SNAPSHOT, READ ONLY",
+	}})
+}
+
+func (d *DB) DataWriter(ctx context.Context) (engine.DataWriter, error) {
+	return d.DataConn(ctx, sqldb.DataSpec{Setup: []string{
+		d.patience(),
+		"SET SESSION sql_mode = CONCAT(@@SESSION.sql_mode, '," + dataModes + "')",
+		"SET SESSION TRANSACTION ISOLATION LEVEL READ COMMITTED",
+		// Not READ WRITE, which would write on a connection opened read-only.
+		"START TRANSACTION",
+	}})
+}

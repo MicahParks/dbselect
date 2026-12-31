@@ -1,0 +1,350 @@
+package oracle
+
+import (
+	"context"
+	"database/sql"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"strconv"
+	"strings"
+
+	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
+	"github.com/MicahParks/dbselect/internal/engine"
+	"github.com/MicahParks/dbselect/internal/engine/sqldb"
+)
+
+var (
+	_ engine.DataComparer  = (*DB)(nil)
+	_ engine.SequenceMover = (*DB)(nil)
+)
+
+const (
+	dateFormat  = "'YYYY-MM-DD HH24:MI:SS'"
+	stampFormat = "'YYYY-MM-DD HH24:MI:SS.FF9'"
+	zonedFormat = "'YYYY-MM-DD HH24:MI:SS.FF9 TZH:TZM'"
+	// literalBytes is the longest text one literal of Oracle's SQL holds, and rawBytes the most bytes HEXTORAW reads.
+	literalBytes = 4000
+	rawBytes     = 2000
+	// lineBytes is the longest piece of a literal a script's line holds: SQL*Plus drops a line past 2,499 characters.
+	lineBytes = 1000
+)
+
+var dataDialect = engine.DataDialect{
+	Dialect:     dialect,
+	MaxParams:   maxParams,
+	InsertBatch: 200,
+	Savepoints:  engine.Savepoints{Set: "SAVEPOINT dbselect_sync", RollbackTo: "ROLLBACK TO SAVEPOINT dbselect_sync"},
+	LockClause:  " FOR UPDATE",
+	Literal: func(c engine.DataColumn, value []byte) (string, error) {
+		switch c.Type.Kind {
+		case engine.KindBytes:
+			if len(value) > rawBytes {
+				return "", fmt.Errorf("%s holds %d bytes, and Oracle's SQL writes no more than %d: apply the sync instead", c.Name, len(value), rawBytes)
+			}
+			return "HEXTORAW(" + pieces(hex.EncodeToString(value)) + ")", nil
+		case engine.KindNumber:
+			if engine.Numeral(string(value)) {
+				return string(value), nil
+			}
+		}
+		literal := longLiteral(string(value))
+		if c.Write != nil {
+			literal = c.Write(literal)
+		}
+		return literal, nil
+	},
+	Script: engine.DataScript{
+		Note:  "In SQL*Plus and SQLcl, run SET DEFINE OFF and WHENEVER SQLERROR EXIT ROLLBACK first: they read an ampersand as a variable, and go on after an error. SQL*Plus reads this, which is UTF-8, by NLS_LANG: set it to .AL32UTF8.",
+		Begin: []string{"ALTER SESSION SET NLS_NUMERIC_CHARACTERS = '.,'"},
+		End:   []string{"COMMIT"},
+	},
+}
+
+// longLiteral writes text as one value, or as the parts of a CLOB where it is longer than a value holds.
+func longLiteral(text string) string {
+	if len(text) <= literalBytes {
+		return pieces(text)
+	}
+	var parts []string
+	for len(text) > 0 {
+		part := upTo(text, literalBytes)
+		parts, text = append(parts, "TO_CLOB("+pieces(part)+")"), text[len(part):]
+	}
+	return strings.Join(parts, " ||\n")
+}
+
+// upTo is text's first bytes, no more than most, to the end of a character.
+func upTo(text string, most int) string {
+	end := min(most, len(text))
+	for end > 0 && end < len(text) && text[end]&0xC0 == 0x80 {
+		end--
+	}
+	return text[:end]
+}
+
+// pieces writes text in literals no longer than a line, and apart at a line break that SQL*Plus would misread.
+func pieces(text string) string {
+	var out []string
+	start := 0
+	cut := func(end int) {
+		for start < end {
+			piece := upTo(text[start:end], lineBytes)
+			out, start = append(out, engine.Literal(piece)), start+len(piece)
+		}
+	}
+	for i := range len(text) {
+		switch {
+		case text[i] != '\n':
+		case i > start && text[i-1] == '\r':
+			// SQL*Plus drops it.
+			cut(i - 1)
+			out, start = append(out, "CHR(13)", "CHR(10)"), i+1
+		case misread(text[:i], text[i+1:]):
+			cut(i)
+			out, start = append(out, "CHR(10)"), i+1
+		}
+	}
+	cut(len(text))
+	if len(out) == 0 {
+		return "''"
+	}
+	return strings.Join(out, " ||\n")
+}
+
+// misread reports a line break that no value may hold in a script SQL*Plus runs, which reads one by its lines: a
+// semicolon that ends a line, an empty line, and one of a slash or a point end the statement, a hyphen joins a line
+// to the next, and a number sign begins a command.
+func misread(before, after string) bool {
+	line := strings.TrimRight(before[strings.LastIndexByte(before, '\n')+1:], " \t\r")
+	next, _, _ := strings.Cut(after, "\n")
+	next = strings.Trim(next, " \t\r")
+	return strings.HasSuffix(line, ";") || strings.HasSuffix(line, "-") || next == "" || next == "/" || next == "." || next[0] == '#'
+}
+
+func (*DB) DataDialect() engine.DataDialect { return dataDialect }
+
+const alwaysIdentitySQL = `
+SELECT column_name FROM all_tab_identity_cols WHERE owner = :1 AND table_name = :2 AND generation_type = 'ALWAYS'`
+
+func (d *DB) DataTable(ctx context.Context, schema, name string) (engine.DataTable, error) {
+	r, err := d.Relation(ctx, schema, name)
+	if err != nil {
+		return engine.DataTable{}, err
+	}
+	always := ""
+	err = d.db.QueryRowContext(ctx, alwaysIdentitySQL, schema, name).Scan(&always)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return engine.DataTable{}, fmt.Errorf("failed to read the table's identity: %w", err)
+	}
+	t := engine.DataTableOf(r, func(c *dbselectv1.ColumnDetails) engine.DataColumn {
+		out := dataColumn(c.GetDataType())
+		out.Identity = c.GetIdentity() != ""
+		if c.GetName() == always && always != "" {
+			out.Fixed = "Oracle updates no identity made GENERATED ALWAYS"
+		}
+		return out
+	})
+	if always != "" {
+		t.NoInsert = "its identity column " + always + " is GENERATED ALWAYS, which Oracle gives no number but its own"
+	}
+	return t, nil
+}
+
+func inCharset(expr string) string { return "TO_CHAR(" + expr + ")" }
+
+func dataColumn(declared string) engine.DataColumn {
+	name, modifiers, _ := strings.Cut(declared, "(")
+	name = strings.TrimSpace(name)
+	inside, after, _ := strings.Cut(modifiers, ")")
+	name = strings.TrimSpace(name + " " + strings.TrimSpace(after))
+	first, second, both := strings.Cut(inside, ",")
+	precision, err := strconv.Atoi(strings.TrimSpace(first))
+	if err != nil {
+		precision = -1
+	}
+	scale := engine.AnyScale
+	if n, err := strconv.Atoi(second); both && err == nil && n >= 0 {
+		scale = n
+	} else if !both && precision >= 0 {
+		scale = 0
+	}
+	fraction := 6
+	if precision >= 0 {
+		fraction = precision
+	}
+	in := func(function, format string) func(string) string {
+		return func(param string) string { return function + "(" + param + ", " + format + ")" }
+	}
+	switch name {
+	case "NUMBER":
+		return engine.DataColumn{Type: engine.DataType{Kind: engine.KindNumber, Scale: scale}}
+	case "FLOAT":
+		return engine.DataColumn{Type: engine.DataType{Kind: engine.KindNumber, Scale: engine.AnyScale}}
+	case "BINARY_FLOAT", "BINARY_DOUBLE":
+		bits := 64
+		if name == "BINARY_FLOAT" {
+			bits = 32
+		}
+		return engine.DataColumn{
+			Type:  engine.DataType{Kind: engine.KindFloat, Bits: bits},
+			Write: func(param string) string { return "TO_" + name + "(REPLACE(" + param + ", 'Infinity', 'INF'))" },
+		}
+	case "BOOLEAN":
+		return engine.DataColumn{
+			Type:  engine.DataType{Kind: engine.KindBool},
+			Write: func(param string) string { return "TO_BOOLEAN(" + param + ")" },
+		}
+	case "VARCHAR2":
+		return engine.DataColumn{Type: engine.DataType{Kind: engine.KindText, EmptyNull: true}}
+	case "CHAR", "NCHAR":
+		out := engine.DataColumn{
+			Type: engine.DataType{Kind: engine.KindText, EmptyNull: true, Padded: true},
+			// Only two CHARs are compared without the spaces one is filled with.
+			Match: func(param string) string { return "CAST(" + param + " AS " + name + "(1000))" },
+		}
+		if name == "NCHAR" {
+			out.Order = inCharset
+		}
+		return out
+	case "NVARCHAR2":
+		return engine.DataColumn{Type: engine.DataType{Kind: engine.KindText, EmptyNull: true}, Order: inCharset}
+	case "CLOB", "NCLOB", "LONG":
+		return engine.DataColumn{Type: engine.DataType{Kind: engine.KindText, EmptyNull: true}, Alone: true}
+	case "RAW":
+		return engine.DataColumn{Type: engine.DataType{Kind: engine.KindBytes, Length: max(precision, 0), EmptyNull: true}}
+	case "BLOB":
+		// go-ora reads an empty one as NULL, as the grid shows it.
+		return engine.DataColumn{Type: engine.DataType{Kind: engine.KindBytes, EmptyNull: true}, Alone: true}
+	case "DATE":
+		return engine.DataColumn{Type: engine.DataType{Kind: engine.KindTimestamp}, Write: in("TO_DATE", dateFormat)}
+	case "TIMESTAMP":
+		return engine.DataColumn{Type: engine.DataType{Kind: engine.KindTimestamp, Fraction: fraction}, Write: in("TO_TIMESTAMP", stampFormat)}
+	case "TIMESTAMP WITH TIME ZONE":
+		return engine.DataColumn{
+			Type: engine.DataType{Kind: engine.KindInstant, Fraction: fraction, Zoned: true},
+			Read: in("TO_CHAR", zonedFormat), Write: in("TO_TIMESTAMP_TZ", zonedFormat),
+			Order: func(expr string) string { return expr },
+		}
+	case "TIMESTAMP WITH LOCAL TIME ZONE":
+		return engine.DataColumn{
+			Type:  engine.DataType{Kind: engine.KindInstant, Fraction: fraction},
+			Read:  in("TO_CHAR", stampFormat),
+			Write: func(param string) string { return "FROM_TZ(TO_TIMESTAMP(" + param + ", " + stampFormat + "), 'UTC')" },
+		}
+	case "JSON":
+		return engine.DataColumn{
+			Type: engine.DataType{Kind: engine.KindJSON}, Alone: true,
+			Write: func(param string) string { return "JSON(" + param + ")" },
+		}
+	case "XMLTYPE":
+		return engine.DataColumn{
+			Type: engine.DataType{Kind: engine.KindOwn, Own: name}, Alone: true,
+			Read:  func(expr string) string { return "XMLSERIALIZE(CONTENT " + expr + " AS CLOB)" },
+			Write: func(param string) string { return "XMLTYPE(" + param + ")" },
+		}
+	case "VECTOR":
+		return engine.DataColumn{
+			Type: engine.DataType{Kind: engine.KindOwn, Own: name}, Alone: true,
+			Read:  func(expr string) string { return "FROM_VECTOR(" + expr + " RETURNING CLOB)" },
+			Write: func(param string) string { return "TO_VECTOR(" + param + ")" },
+		}
+	case "INTERVAL YEAR TO MONTH", "INTERVAL DAY TO SECOND", "INTERVAL YEAR", "INTERVAL DAY":
+		return engine.DataColumn{Type: engine.DataType{Kind: engine.KindOwn, Own: name}, Order: inCharset}
+	}
+	return engine.DataColumn{Type: engine.DataType{Why: "dbSelect does not compare " + declared}}
+}
+
+func (d *DB) Referencing(ctx context.Context, schema, name string) ([]engine.ForeignKey, error) {
+	return d.cascader().Referencing(ctx, schema, name)
+}
+
+// dataSession reads instants in UTC, and sorts and compares text by its bytes, as Oracle's own indexes hold it.
+const dataSession = "ALTER SESSION SET TIME_ZONE = '+00:00' NLS_SORT = BINARY NLS_COMP = BINARY"
+
+func (d *DB) DataReader(ctx context.Context, _ bool) (engine.DataReader, error) {
+	return d.DataConn(ctx, sqldb.DataSpec{Ready: holdTransactions, Setup: []string{dataSession, "SET TRANSACTION READ ONLY"}})
+}
+
+func (d *DB) DataWriter(ctx context.Context) (engine.DataWriter, error) {
+	return d.DataConn(ctx, sqldb.DataSpec{Ready: holdTransactions, Setup: []string{dataSession}})
+}
+
+// identitySequenceSQL is the sequence behind an identity column that takes a number it is given: the first number no
+// session has reserved, less those a session may still hold.
+const identitySequenceSQL = `
+SELECT s.last_number - s.cache_size, c.default_on_null
+FROM all_tab_identity_cols i
+JOIN all_sequences s ON s.sequence_owner = i.owner AND s.sequence_name = i.sequence_name
+JOIN all_tab_cols c ON c.owner = i.owner AND c.table_name = i.table_name AND c.column_name = i.column_name
+WHERE i.owner = :1 AND i.table_name = :2 AND i.column_name = :3 AND i.generation_type = 'BY DEFAULT' AND s.increment_by > 0`
+
+const moveIdentitySQL = "ALTER TABLE %s MODIFY (%s GENERATED BY DEFAULT%s AS IDENTITY (START WITH LIMIT VALUE))"
+
+func onDefault(onNull string) string {
+	if onNull == "YES" {
+		return " ON NULL"
+	}
+	return ""
+}
+
+// MoveSequences moves them once the sync has committed: Oracle's DDL would commit it halfway.
+func (d *DB) MoveSequences(ctx context.Context, w engine.DataWriter, schema, name string, columns []string) ([]engine.MovedSequence, error) {
+	if w != nil {
+		return nil, nil
+	}
+	var moved []engine.MovedSequence
+	for _, column := range columns {
+		var from int64
+		var onNull string
+		err := d.db.QueryRowContext(ctx, identitySequenceSQL, schema, name, column).Scan(&from, &onNull)
+		if errors.Is(err, sql.ErrNoRows) {
+			continue
+		}
+		if err != nil {
+			return moved, err
+		}
+		var greatest sql.NullInt64
+		if err := d.db.QueryRowContext(ctx, "SELECT MAX("+quote(column)+") FROM "+quote(schema, name)).Scan(&greatest); err != nil {
+			return moved, err
+		}
+		if !greatest.Valid || greatest.Int64 < from {
+			continue
+		}
+		_, err = d.db.ExecContext(ctx, fmt.Sprintf(moveIdentitySQL, quote(schema, name), quote(column), onDefault(onNull)))
+		if err != nil {
+			return moved, err
+		}
+		moved = append(moved, engine.MovedSequence{Table: name, Column: column, Next: strconv.FormatInt(greatest.Int64+1, 10)})
+	}
+	return moved, nil
+}
+
+// moveIdentityScript does what MoveSequences does, in one block a client runs whole.
+const moveIdentityScript = `BEGIN
+  FOR i IN (
+    SELECT c.default_on_null
+    FROM all_tab_identity_cols i
+    JOIN all_sequences s ON s.sequence_owner = i.owner AND s.sequence_name = i.sequence_name
+    JOIN all_tab_cols c ON c.owner = i.owner AND c.table_name = i.table_name AND c.column_name = i.column_name
+    WHERE i.owner = %s AND i.table_name = %s AND i.column_name = %s
+      AND i.generation_type = 'BY DEFAULT' AND s.increment_by > 0
+      AND s.last_number - s.cache_size <= (SELECT MAX(%s) FROM %s)
+  ) LOOP
+    EXECUTE IMMEDIATE CASE i.default_on_null WHEN 'YES' THEN %s ELSE %s END;
+  END LOOP;
+END;
+/
+`
+
+func (d *DB) SequenceScript(schema, name string, columns []string) (string, bool) {
+	var b strings.Builder
+	for _, column := range columns {
+		table, c := quote(schema, name), quote(column)
+		alter := func(onNull string) string {
+			return engine.Literal(fmt.Sprintf(moveIdentitySQL, table, c, onDefault(onNull)))
+		}
+		fmt.Fprintf(&b, moveIdentityScript, engine.Literal(schema), engine.Literal(name), engine.Literal(column), c, table, alter("YES"), alter("NO"))
+	}
+	return b.String(), true
+}

@@ -117,6 +117,10 @@ func (d *DB) ApplyCascade(ctx context.Context, schema, name string, c engine.Cha
 	return total + uint64(len(rest)), append(log, engine.Displays(rest)...), walk.Dependents(), nil
 }
 
+type queryer interface {
+	Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error)
+}
+
 // cascadeConn runs a walk's statements on the transaction's connection.
 type cascadeConn struct {
 	pc *pgconn.PgConn
@@ -154,7 +158,7 @@ func (c cascadeConn) Texts(ctx context.Context, query string, args []*dbselectv1
 	return out, nil
 }
 
-func referencingKeys(ctx context.Context, tx pgx.Tx, schema, name string) ([]engine.ForeignKey, error) {
+func referencingKeys(ctx context.Context, tx queryer, schema, name string) ([]engine.ForeignKey, error) {
 	rows, err := tx.Query(ctx, referencingSQL, schema, name)
 	if err != nil {
 		return nil, err

@@ -142,6 +142,7 @@ var support = []engine.Support{
 	engine.Full(dbselectv1.Capability_CAPABILITY_READ_ONLY_LOGIN, ""),
 	engine.Full(dbselectv1.Capability_CAPABILITY_ER_DIAGRAM, ""),
 	engine.Full(dbselectv1.Capability_CAPABILITY_SCHEMA_COMPARE, ""),
+	engine.Full(dbselectv1.Capability_CAPABILITY_DATA_COMPARE, ""),
 	engine.Full(dbselectv1.Capability_CAPABILITY_DUMP_RESTORE, ""),
 	engine.Partial(dbselectv1.Capability_CAPABILITY_READ_ONLY_SESSION, "SET SESSION TRANSACTION READ ONLY, which the session itself can turn off"),
 	engine.Full(dbselectv1.Capability_CAPABILITY_CANCEL_QUERY, ""),

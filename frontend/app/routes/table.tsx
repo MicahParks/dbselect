@@ -5,6 +5,7 @@ import "@awesome.me/webawesome-pro/dist/components/dropdown/dropdown.js";
 import "@awesome.me/webawesome-pro/dist/components/skeleton/skeleton.js";
 import "@awesome.me/webawesome-pro/dist/components/tooltip/tooltip.js";
 import type { IconDefinition } from "@fortawesome/fontawesome-svg-core";
+import { faCodeCompare } from "@fortawesome/sharp-solid-svg-icons/faCodeCompare";
 import { faCopy } from "@fortawesome/sharp-solid-svg-icons/faCopy";
 import { faDiagramProject } from "@fortawesome/sharp-solid-svg-icons/faDiagramProject";
 import { faEllipsisVertical } from "@fortawesome/sharp-solid-svg-icons/faEllipsisVertical";
@@ -38,7 +39,7 @@ import { StructurePanel } from "~/table/structure-panel";
 import { openDump } from "~/tools/open";
 import { relationIcons } from "~/workspace/catalog";
 import { useWorkspace } from "~/workspace/context";
-import { diagramHref, tabHref } from "~/workspace/store";
+import { compareHref, diagramHref, tabHref } from "~/workspace/store";
 import type { Route } from "./+types/table";
 
 export default function TableTab({ params }: Route.ComponentProps) {
@@ -158,11 +159,26 @@ function Described({ relation: r }: { relation: RelationDetails }) {
   const dumps = can(connection, Capability.DUMP_RESTORE) && traits?.dump?.tables === true;
   const dumpWhy = connection.savedName === "" ? "save the connection to dump it" : "";
   const dumpTable = () => openDump([{ schema, name }]);
+  // A table's rows are compared with another schema's, this table's schema the target and the source to pick.
+  const compares =
+    can(connection, Capability.DATA_COMPARE) &&
+    (r.kind === RelationKind.TABLE || r.kind === RelationKind.PARTITIONED_TABLE);
+  const compareData = () =>
+    void navigate(
+      compareHref(connection.id, {
+        source: "",
+        sourceSchema: "",
+        targetSchema: schema,
+        view: "data",
+        table: name,
+      }),
+    );
 
   const actions: Record<string, () => void> = {
     query: openQuery,
     diagram: openDiagram,
     dump: dumpTable,
+    compare: compareData,
     copy: copyName,
   };
 
@@ -215,6 +231,19 @@ function Described({ relation: r }: { relation: RelationDetails }) {
               icon: faFileArrowDown,
               keywords: "backup export pg_dump mysqldump file",
               run: dumpTable,
+            },
+          ]
+        : []),
+      ...(compares
+        ? [
+            {
+              id: "table:compare-data",
+              group,
+              label: "Compare data…",
+              detail,
+              icon: faCodeCompare,
+              keywords: "diff difference rows sync another schema staging production",
+              run: compareData,
             },
           ]
         : []),
@@ -306,7 +335,16 @@ function Described({ relation: r }: { relation: RelationDetails }) {
               </span>
             </wa-dropdown-item>
           )}
-          {(queries || diagrams || dumps) && <wa-divider></wa-divider>}
+          {compares && (
+            <wa-dropdown-item value="compare">
+              <FontAwesomeIcon slot="icon" icon={faCodeCompare} fixedWidth />
+              Compare data…
+              <span slot="details" className="text-quiet">
+                with another schema's
+              </span>
+            </wa-dropdown-item>
+          )}
+          {(queries || diagrams || dumps || compares) && <wa-divider></wa-divider>}
           <wa-dropdown-item value="copy">
             <FontAwesomeIcon slot="icon" icon={faCopy} fixedWidth />
             Copy name

@@ -117,7 +117,8 @@ func (i *sessionInterceptor) intercept(next connect.ServerFunc) connect.ServerFu
 		// A screen polls the chart and dashboard lists to show what an AI client just made, and the reports
 		// to show what went. That is not a customer at work, and must not keep an idle session and its databases
 		// open.
-		sess := i.lookup(info.RequestHeader(), !slices.Contains(polled, spec.Procedure))
+		used := !slices.Contains(polled, spec.Procedure)
+		sess := i.lookup(info.RequestHeader(), used)
 		created := false
 		if sess == nil && spec.Procedure == dbselectv1connect.DbSelectServiceConnectProcedure {
 			sess = i.sessions.Create()
@@ -126,6 +127,9 @@ func (i *sessionInterceptor) intercept(next connect.ServerFunc) connect.ServerFu
 		}
 		if sess != nil {
 			ctx = session.NewContext(ctx, sess)
+			if used {
+				defer i.sessions.Hold(sess.ID)()
+			}
 		}
 		err := next(ctx, spec, stream)
 		if created && err != nil {

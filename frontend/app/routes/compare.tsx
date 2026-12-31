@@ -1,38 +1,32 @@
 import "@awesome.me/webawesome-pro/dist/components/button/button.js";
-import "@awesome.me/webawesome-pro/dist/components/skeleton/skeleton.js";
-import { faArrowsRotate } from "@fortawesome/sharp-solid-svg-icons/faArrowsRotate";
-import { faCircleCheck } from "@fortawesome/sharp-solid-svg-icons/faCircleCheck";
 import { faCodeCompare } from "@fortawesome/sharp-solid-svg-icons/faCodeCompare";
-import { faEquals } from "@fortawesome/sharp-solid-svg-icons/faEquals";
-import { faPlugCircleXmark } from "@fortawesome/sharp-solid-svg-icons/faPlugCircleXmark";
-import { faRightLeft } from "@fortawesome/sharp-solid-svg-icons/faRightLeft";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useQuery } from "@tanstack/react-query";
-import { type ReactNode, useEffect, useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import { useLocation, useNavigate } from "react-router";
 
-import { Differences } from "~/compare/differences";
-import { byHand } from "~/compare/model";
-import { type Picked, Sides } from "~/compare/sides";
-import { ErrorCallout } from "~/components/error-callout";
-import { Busy, EmptyState } from "~/components/feedback";
-import { type Command, useCommands } from "~/components/palette";
+import { forgetTab } from "~/compare/data-store";
+import { DataView } from "~/compare/data-view";
+import { CompareFrame, type Frame } from "~/compare/frame";
+import type { Picked } from "~/compare/sides";
+import { StructureView } from "~/compare/structure-view";
+import { EmptyState } from "~/components/feedback";
 import { Capability, type Connection } from "~/gen/dbselect/v1/connection_pb";
-import { client } from "~/lib/api";
-import { can, engineName, lacks } from "~/lib/engine";
+import { can, lacks } from "~/lib/engine";
 import { catalogQuery, label, rememberConnection, useSession } from "~/lib/session";
-import { countOf } from "~/lib/text";
 import { useWorkspace } from "~/workspace/context";
 import {
   compareHref,
   comparisonOf,
   tabShown,
+  type CompareView,
   type Comparison,
   type WorkspaceStore,
 } from "~/workspace/store";
 
-/** OFFERED is how many of the source's schemas a compare with none picked offers to start from. */
-const OFFERED = 6;
+const capabilities: Record<CompareView, Capability> = {
+  structure: Capability.SCHEMA_COMPARE,
+  data: Capability.DATA_COMPARE,
+};
 
 /** named is a schema as a compare names it: by its connection too, where the other side's is another. */
 function named(connection: Connection | undefined, schema: string, other: Connection | undefined) {
@@ -52,18 +46,22 @@ function openLabel(
 }
 
 /**
- * CompareTab is a schema compare: what the target schema lacks or has otherwise than the source, each difference
- * with a box, and the statements that bring the target to the source. It is a tab of its target's workspace,
- * since that is the database its statements change: picking another connection's schema as the target, or
- * swapping the sides of two connections, moves it to that connection's workspace.
+ * CompareTab compares two schemas, in one of two views its address names: their structure, or the rows of their
+ * tables. It is a tab of its target's workspace, since that is the database a compare changes: picking another
+ * connection's schema as the target, or swapping the sides of two connections, moves it to that connection's
+ * workspace.
  */
 export default function CompareTab() {
   const { connection, store } = useWorkspace();
   const navigate = useNavigate();
   const location = useLocation();
   const asked = useMemo(() => comparisonOf(location.search), [location.search]);
-  const peers = (useSession().data?.connections ?? [connection]).filter(
-    (c) => c.engine === connection.engine,
+  const view = asked.view ?? "structure";
+  // Rows are compared across engines; a structure within one, though a source picked for its rows stays named.
+  const peers = (useSession().data?.connections ?? [connection]).filter((c) =>
+    view === "data"
+      ? can(c, Capability.DATA_COMPARE)
+      : c.engine === connection.engine || c.id === asked.source,
   );
   const catalog = useQuery(catalogQuery(connection.id, false));
   const fallback =
@@ -72,8 +70,8 @@ export default function CompareTab() {
   // The workspace's own connection as a source has no name, so one compare has one address.
   const comparison = useMemo<Comparison>(
     () => ({
+      ...asked,
       source: asked.source === connection.id ? "" : asked.source,
-      sourceSchema: asked.sourceSchema,
       targetSchema: asked.targetSchema || fallback,
     }),
     [asked, connection.id, fallback],
@@ -109,8 +107,14 @@ export default function CompareTab() {
       source: next.source === next.target ? "" : next.source,
       sourceSchema: next.sourceSchema,
       targetSchema: next.targetSchema,
+      view: comparison.view,
+      table: comparison.table,
     };
     const shown = store.snapshot().find((t) => tabShown(connection.id, t, location));
+    if (shown) {
+      // The rows compared were of the schemas the tab had: they are let go of with them.
+      forgetTab(connection.id, shown.id);
+    }
     if (next.target === connection.id) {
       const peer = peers.find((c) => c.id === to.source);
       store.openCompare(to, peer ? label(peer) : "", shown?.id);
@@ -123,244 +127,54 @@ export default function CompareTab() {
     rememberConnection(next.target);
     void navigate(compareHref(next.target, to), { viewTransition: true });
   };
+  const show = (next: CompareView) =>
+    void navigate(compareHref(connection.id, { ...comparison, view: next }), { replace: true });
 
-  if (!can(connection, Capability.SCHEMA_COMPARE)) {
-    return (
-      <div className="tab-pane compare-pane">
-        <Head />
-        <div className="pane-state">
-          <EmptyState icon={faCodeCompare} title="No schema compare on this connection">
-            {lacks(connection, Capability.SCHEMA_COMPARE)}
-          </EmptyState>
-        </div>
-      </div>
-    );
-  }
-  return (
-    <Compared
-      key={href}
-      comparison={comparison}
-      source={source}
-      peers={peers}
-      targetSchemas={catalog.data?.schemas.map((s) => s.name)}
-      onPick={pick}
-    />
-  );
-}
-
-function Head({ children }: { children?: ReactNode }) {
-  return (
-    <header className="pane-head">
-      <FontAwesomeIcon icon={faCodeCompare} className="pane-icon" />
-      <h1 className="pane-title pane-title-fixed">Compare schemas</h1>
-      {children}
-    </header>
-  );
-}
-
-function Compared({
-  comparison,
-  source,
-  peers,
-  targetSchemas,
-  onPick,
-}: {
-  comparison: Comparison;
-  /** source is the source's connection, or nothing once it has closed. */
-  source: Connection | undefined;
-  peers: Connection[];
-  targetSchemas: string[] | undefined;
-  onPick: (next: Picked) => void;
-}) {
-  const { connection } = useWorkspace();
   const { sourceSchema, targetSchema } = comparison;
-  const sourceCatalog = useQuery({
-    ...catalogQuery(source?.id ?? "", false),
-    enabled: source !== undefined,
-  });
-  const sourceSchemas = sourceCatalog.data?.schemas.map((s) => s.name);
-
   const picked = source !== undefined && sourceSchema !== "" && targetSchema !== "";
-  const same = picked && source.id === connection.id && sourceSchema === targetSchema;
-  const sourceName = named(source, sourceSchema, connection);
-  const targetName = named(connection, targetSchema, source);
-  const compare = useQuery({
-    queryKey: ["compare", source?.id, sourceSchema, connection.id, targetSchema],
-    queryFn: ({ signal }) =>
-      client.compareSchemas(
-        {
-          source: { connectionId: source?.id, schema: sourceSchema },
-          target: { connectionId: connection.id, schema: targetSchema },
-        },
-        { signal },
-      ),
-    enabled: picked && !same,
-    // A compare is what the two schemas were when they were read, and its statements are written from that: a
-    // tab come back to after a minute reads them again, and the head says when they were read.
-    staleTime: 60_000,
-    refetchOnWindowFocus: false,
-  });
-  const differences = compare.data?.differences;
-  const again = () => void compare.refetch();
-  const swap = () =>
-    source &&
-    onPick({
-      source: connection.id,
-      sourceSchema: targetSchema,
-      target: source.id,
-      targetSchema: sourceSchema,
-    });
+  const frame: Frame = {
+    view,
+    onView: show,
+    comparison,
+    source,
+    peers,
+    targetSchemas: catalog.data?.schemas.map((s) => s.name),
+    sourceName: named(source, sourceSchema, connection),
+    targetName: named(connection, targetSchema, source),
+    picked,
+    same: picked && source.id === connection.id && sourceSchema === targetSchema,
+    onPick: pick,
+  };
 
-  useCommands((): Command[] => [
-    ...(picked && !same
-      ? [
-          {
-            id: "compare:again",
-            group: "This compare",
-            label: "Compare again",
-            detail: `${sourceName} → ${targetName}`,
-            icon: faArrowsRotate,
-            keywords: "refresh reload read schemas diff",
-            run: again,
-          },
-          {
-            id: "compare:swap",
-            group: "This compare",
-            label: "Swap source and target",
-            detail: `${targetName} → ${sourceName}`,
-            icon: faRightLeft,
-            keywords: "reverse direction",
-            run: swap,
-          },
-        ]
-      : []),
-  ]);
-
-  // The source's first schemas, where a compare most often starts: staging beside live in one database.
-  const offered = (sourceSchemas ?? [])
-    .filter((s) => source?.id !== connection.id || s !== targetSchema)
-    .slice(0, OFFERED);
-  const made = differences ? byHand(differences) : 0;
-
-  return (
-    <div
-      className="tab-pane compare-pane"
-      data-busy={compare.isFetching ? "true" : undefined}
-      aria-busy={compare.isFetching}
-    >
-      <Head>
-        <div className="pane-facts">
-          {differences && differences.length > 0 && (
-            <span>{countOf(differences.length, "difference")}</span>
-          )}
-          {made > 0 && <span>{made} made by hand</span>}
-          {differences && (
-            <span>read at {new Date(compare.dataUpdatedAt).toLocaleTimeString()}</span>
-          )}
-        </div>
-      </Head>
-      <Sides
-        comparison={comparison}
-        target={connection}
-        source={source}
-        peers={peers}
-        sourceSchemas={sourceSchemas}
-        targetSchemas={targetSchemas}
-        swappable={picked && !same}
-        onPick={onPick}
-        onSwap={swap}
-      />
-      {source === undefined ? (
-        <div className="pane-state">
-          <EmptyState icon={faPlugCircleXmark} title="The source's connection has closed">
-            A compare reads both schemas as they are now, so both connections stay open. Pick an
-            open connection as the source above, or open that database again from the connection's
-            menu, All connections.
-          </EmptyState>
-        </div>
-      ) : sourceSchema === "" || targetSchema === "" ? (
+  const other = view === "data" ? "structure" : "data";
+  if (!can(connection, capabilities[view])) {
+    return (
+      <CompareFrame frame={frame} busy={false}>
         <div className="pane-state">
           <EmptyState
             icon={faCodeCompare}
-            title={targetSchema === "" ? "Pick the two schemas" : "Pick the source schema"}
-            actions={offered.map((schema) => (
-              <wa-button
-                key={schema}
-                size="s"
-                appearance="outlined"
-                className="mono"
-                onClick={() =>
-                  onPick({
-                    source: source.id,
-                    sourceSchema: schema,
-                    target: connection.id,
-                    targetSchema,
-                  })
-                }
-              >
-                {schema}
-              </wa-button>
-            ))}
-          >
-            dbSelect lists what {targetSchema === "" ? "the target" : <b>{targetSchema}</b>} lacks
-            or has otherwise than the source, and writes the statements that bring it to the source:
-            nothing runs until you say so. The source is a schema of this connection or of any other
-            open {engineName(connection.engine)} connection.
-          </EmptyState>
-        </div>
-      ) : same ? (
-        <div className="pane-state">
-          <EmptyState icon={faEquals} title="The source and the target are one schema">
-            Pick another schema on either side: a schema has no difference from itself.
-          </EmptyState>
-        </div>
-      ) : compare.isPending ? (
-        <div className="pane-state compare-reading">
-          <Busy>
-            Reading {sourceName} and {targetName}…
-          </Busy>
-          <div className="compare-skeleton" aria-hidden="true">
-            {Array.from({ length: 6 }, (_, i) => (
-              <wa-skeleton key={i} effect="sheen"></wa-skeleton>
-            ))}
-          </div>
-        </div>
-      ) : compare.error ? (
-        <div className="pane-state">
-          <ErrorCallout
-            title="The schemas could not be compared"
-            error={compare.error}
-            onRetry={again}
-            retrying={compare.isFetching}
-          />
-        </div>
-      ) : differences === undefined || differences.length === 0 ? (
-        <div className="pane-state">
-          <EmptyState
-            icon={faCircleCheck}
-            title="The schemas match"
+            title={
+              view === "data"
+                ? "No data compare on this connection"
+                : "No schema compare on this connection"
+            }
             actions={
-              <wa-button appearance="outlined" loading={compare.isFetching} onClick={again}>
-                <span slot="start">
-                  <FontAwesomeIcon icon={faArrowsRotate} />
-                </span>
-                Compare again
-              </wa-button>
+              can(connection, capabilities[other]) && (
+                <wa-button appearance="outlined" onClick={() => show(other)}>
+                  Compare the {other}
+                </wa-button>
+              )
             }
           >
-            {targetName} has every table, view, and sequence of {sourceName}, and nothing more:
-            their columns, keys, checks, indexes, triggers, and comments are the same.
+            {lacks(connection, capabilities[view])}
           </EmptyState>
         </div>
-      ) : (
-        <Differences
-          differences={differences}
-          targetName={targetName}
-          targetSchema={targetSchema}
-          comparing={compare.isFetching}
-          onCompare={() => compare.refetch()}
-        />
-      )}
-    </div>
+      </CompareFrame>
+    );
+  }
+  return view === "data" ? (
+    <DataView key={href} frame={frame} />
+  ) : (
+    <StructureView key={href} frame={frame} />
   );
 }

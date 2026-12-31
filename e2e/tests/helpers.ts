@@ -71,6 +71,36 @@ export async function postgresIn(
 }
 
 /**
+ * withSchemas makes two schemas of a test's own in the compose PostgreSQL, SRC and TGT in the statements given,
+ * runs the test's body on their names, and drops them however it ends: the server is every session's.
+ */
+export async function withSchemas(
+  statements: string,
+  body: (source: string, target: string) => Promise<void>,
+) {
+  const tag = randomBytes(4).toString("hex");
+  const source = `cmp_src_${tag}`;
+  const target = `cmp_tgt_${tag}`;
+  await postgres(
+    `CREATE SCHEMA ${source}; CREATE SCHEMA ${target}; ` +
+      statements.replaceAll("SRC", source).replaceAll("TGT", target),
+  );
+  try {
+    await body(source, target);
+  } finally {
+    await postgres(
+      `DROP SCHEMA IF EXISTS ${source} CASCADE; DROP SCHEMA IF EXISTS ${target} CASCADE`,
+    );
+  }
+}
+
+/** pick picks an option of a select, as one of a compare's four fields. */
+export async function pick(page: Page, field: string, option: string | RegExp) {
+  await page.getByRole("combobox", { name: field }).click();
+  await page.getByRole("option", { name: option, exact: typeof option === "string" }).click();
+}
+
+/**
  * lockChain makes a lock chain on the compose PostgreSQL, on a table in a schema of its own: one session updates
  * a row in a transaction it leaves open, a second's update of the row waits for it, and a third's ALTER TABLE
  * waits behind both. It answers each one's backend pid, and release, which ends all three and drops the schema.

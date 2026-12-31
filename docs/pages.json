@@ -58,6 +58,11 @@
         "description": "Compare two schemas of one database engine, see each difference, and apply the changes to the target or open them as SQL."
       },
       {
+        "slug": "data-compare",
+        "title": "Data compare",
+        "description": "Compare the rows of two databases, even of two different engines, and sync the inserts, updates, and deletes you choose."
+      },
+      {
         "slug": "dump-and-restore",
         "title": "Dump and restore",
         "description": "Dump a database, schema, or table to a file and restore one, with the database's own tools: pg_dump, mysqldump, sqlpackage, and more."

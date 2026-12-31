@@ -1,0 +1,207 @@
+edition = "2024";
+
+package dbselect.v1;
+
+import "dbselect/v1/result.proto";
+import "google/protobuf/timestamp.proto";
+
+// DataTableSpec asks for one of the source's tables compared with one of the target's.
+message DataTableSpec {
+  string source = 1;
+  string target = 2;
+  // columns pair columns by hand; the rest are paired by name.
+  repeated DataColumnPair columns = 3;
+  // left_out are the target's columns that are not compared.
+  repeated string left_out = 4;
+  // key is the target's columns that name one row; empty takes the key both tables have.
+  repeated string key = 5;
+  // source_where and target_where are the conditions of the rows compared, in each side's SQL.
+  string source_where = 6;
+  string target_where = 7;
+}
+
+message DataColumnPair {
+  string source = 1;
+  string target = 2;
+}
+
+// DataTable is a pair of tables as a compare would read it, or a table one side lacks.
+message DataTable {
+  // source and target are empty on the side that lacks the table.
+  string source = 1;
+  string target = 2;
+  repeated DataColumn columns = 3;
+  // key is the target's names of the columns that name one row.
+  repeated string key = 4;
+  // reason says why the pair is not compared; empty where it is.
+  string reason = 5;
+  // needs_key is a pair compared once its key is picked.
+  bool needs_key = 6;
+  // source_rows and target_rows are the planners' estimates, negative where there is none.
+  double source_rows = 7;
+  double target_rows = 8;
+  // target_triggers fire as a sync writes.
+  repeated string target_triggers = 9;
+  // no_sync_reason says why nothing can be written to the target, no_insert_reason why no row can be inserted.
+  string no_sync_reason = 10;
+  string no_insert_reason = 11;
+}
+
+// DataColumn is a pair of columns, or a column one side lacks.
+message DataColumn {
+  string source = 1;
+  string target = 2;
+  string source_type = 3;
+  string target_type = 4;
+  // reason says why the pair is not compared; empty where it is.
+  string reason = 5;
+  // left_out is a column not compared because the spec leaves it out.
+  bool left_out = 6;
+}
+
+// DataDifferenceKind is what a sync does to the target's row.
+enum DataDifferenceKind {
+  DATA_DIFFERENCE_KIND_UNSPECIFIED = 0;
+  DATA_DIFFERENCE_KIND_INSERT = 1;
+  DATA_DIFFERENCE_KIND_UPDATE = 2;
+  DATA_DIFFERENCE_KIND_DELETE = 3;
+}
+
+message DataCompareStarted {
+  // compare_id names the compare while the session holds it.
+  string compare_id = 1;
+  repeated DataTable tables = 2;
+}
+
+message DataCompareProgress {
+  uint32 table = 1;
+  uint64 source_rows = 2;
+  uint64 target_rows = 3;
+}
+
+// DataTableResult is one table compared, by its place in the compare's tables.
+message DataTableResult {
+  uint32 table = 1;
+  uint64 same = 2;
+  uint64 inserts = 3;
+  uint64 updates = 4;
+  uint64 deletes = 5;
+  // error says why the table was not compared to its end, and leaves every count zero.
+  string error = 6;
+  QueryError refusal = 7;
+  // key_error is an error of the key's: columns that do not name one row.
+  bool key_error = 8;
+  repeated RoundedColumn rounded = 9;
+}
+
+// RoundedColumn is a target's column that keeps less of some of the source's values than they have.
+message RoundedColumn {
+  string column = 1;
+  uint64 values = 2;
+}
+
+message DataCompareDone {
+  google.protobuf.Timestamp read_time = 1;
+  // notes say why a side's rows may not all be of one moment.
+  repeated string notes = 2;
+}
+
+// DataDifference is one row the two sides do not share.
+message DataDifference {
+  string id = 1;
+  DataDifferenceKind kind = 2;
+  // source and target hold a value for each column compared, in the order of the table's columns that have no
+  // reason; empty on the side that lacks the row.
+  repeated DataValue source = 3;
+  repeated DataValue target = 4;
+  // changed are the places in them of the values that differ.
+  repeated uint32 changed = 5;
+}
+
+message DataValue {
+  bool null = 1;
+  string text = 2;
+  // truncated is a value longer than its text here.
+  bool truncated = 3;
+}
+
+// DataTableSelection is what a sync writes of one table.
+message DataTableSelection {
+  uint32 table = 1;
+  repeated DataKindSelection kinds = 2;
+}
+
+// DataKindSelection is every difference of a kind but those of ids, or those alone.
+message DataKindSelection {
+  DataDifferenceKind kind = 1;
+  bool all = 2;
+  repeated string ids = 3;
+  // rows is how many the customer was shown that they are: a sync of any other number is refused.
+  uint64 rows = 4;
+}
+
+// DataCascade is rows a sync's deletes reach through a foreign key that none of its differences names.
+message DataCascade {
+  string schema = 1;
+  string table = 2;
+  string constraint = 3;
+  // on_delete is what the key does to them: "cascade", "set null", or "set default".
+  string on_delete = 4;
+  uint64 rows = 5;
+  // more is a chain of keys longer than was followed.
+  bool more = 6;
+}
+
+// DataCascades is the detail of a sync refused until its request agrees to them.
+message DataCascades {
+  repeated DataCascade cascades = 1;
+}
+
+// DataSyncRefusal is the detail of a sync refused for a table's rows.
+message DataSyncRefusal {
+  string table = 1;
+  DataDifferenceKind kind = 2;
+  // key is the row's, "id = 7" a column; empty where the row is not known.
+  repeated string key = 3;
+  // changed is a refusal since rows are not as they were compared, and changed_rows how many, zero where not known.
+  bool changed = 4;
+  uint64 changed_rows = 5;
+}
+
+message DataSyncProgress {
+  uint32 table = 1;
+  uint64 rows = 2;
+}
+
+message DataSyncDone {
+  repeated SyncedDataTable tables = 1;
+  repeated MovedSequence moved_sequences = 2;
+  // sequence_error says why a sequence was not moved; the rows are written all the same.
+  string sequence_error = 3;
+}
+
+message SyncedDataTable {
+  uint32 table = 1;
+  uint64 inserts = 2;
+  uint64 updates = 3;
+  uint64 deletes = 4;
+  // new_differences came after the compare and were left alone.
+  uint64 new_differences = 5;
+  // altered are the rows a trigger of the target's changed as they were written.
+  uint64 altered = 6;
+}
+
+// MovedSequence is a sequence moved past the numbers a sync inserted.
+message MovedSequence {
+  string table = 1;
+  string column = 2;
+  string next = 3;
+}
+
+// DataScript is a sync written as SQL.
+message DataScript {
+  // path is the file written, and text the script where none was.
+  string path = 1;
+  string text = 2;
+  uint64 rows = 3;
+}

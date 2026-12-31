@@ -273,6 +273,7 @@ Turn on **Confirm writes** in the connection form, under **More options**. While
 | An import                                         | The file, the table, and the number of rows.                                                    |
 | A restore                                         | The dump and the database it goes into.                                                         |
 | A schema compare's **Apply**                      | The statements it runs.                                                                         |
+| A data compare's **Apply**                        | The number of rows it inserts, updates, and deletes.                                            |
 
 A step that already makes you type a name, such as **Drop table…**, asks once, not twice. A chart can't ask, so a chart that may write isn't run ([Charts](/docs/charts#what-a-chart-s-statement-may-do)).
 
@@ -306,6 +307,7 @@ You can keep several databases open, and move between them with the connection m
 | **Server activity**                 | Shows what is running on the server ([Server activity](/docs/sql-editor#see-what-is-running-on-the-server)).               |
 | **Read-only login for AI clients…** | Writes the script that makes a login AI clients can't write with ([AI login](/docs/ai-clients#a-login-of-its-own)).        |
 | **Compare schemas…**                | Compares two schemas, and applies the differences ([Schema compare](/docs/schema-compare)).                                |
+| **Compare data…**                   | Compares two schemas' rows, and syncs the ones you choose ([Data compare](/docs/data-compare)).                            |
 | **Dump…**, **Restore…**             | Dumps the database to a file, or restores one into it ([Dump and restore](/docs/dump-and-restore)).                        |
 | **Disconnect**                      | Closes the database. It asks first when a table has changes you haven't committed, or a query tab has an open transaction. |
 

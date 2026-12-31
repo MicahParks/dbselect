@@ -33,11 +33,26 @@ export interface Words {
   kept: string;
 }
 
-/** Going is a run while it goes: a bar, what it says of itself, and the seconds. */
-export function Going({ label, children }: { label: string; children: ReactNode }) {
+/**
+ * Going is a run while it goes: a bar, what it says of itself, and the seconds. `value` is how far along it is
+ * out of a hundred, where the run knows.
+ */
+export function Going({
+  label,
+  value,
+  children,
+}: {
+  label: string;
+  value?: number;
+  children: ReactNode;
+}) {
   return (
     <div className="tool-progress enter">
-      <wa-progress-bar label={label} indeterminate></wa-progress-bar>
+      <wa-progress-bar
+        label={label}
+        indeterminate={value === undefined}
+        value={value}
+      ></wa-progress-bar>
       <span className="tool-progress-text" role="status">
         <span>{children}</span>
         <Elapsed />

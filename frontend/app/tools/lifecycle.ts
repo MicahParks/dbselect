@@ -20,6 +20,44 @@ export type Step<E> =
   | { type: "closed"; time: number; cancelled: boolean; error?: unknown }
   | { type: "reset" };
 
+/** FLUSH is how often a stream's events are handed on, in milliseconds: a run may send hundreds a second. */
+const FLUSH = 80;
+
+/**
+ * follow reads a stream to its end. Its events are handed on together every FLUSH milliseconds, so a fast one
+ * draws no more often than that, and `closed` is told how it ended once the last of them are.
+ */
+export function follow<E>(
+  stream: AsyncIterable<E>,
+  told: (events: readonly E[]) => void,
+  closed: (error?: unknown) => void,
+): void {
+  let waiting: E[] = [];
+  const flush = () => {
+    if (waiting.length > 0) {
+      told(waiting);
+      waiting = [];
+    }
+  };
+  const timer = setInterval(flush, FLUSH);
+  const end = (error?: unknown) => {
+    clearInterval(timer);
+    flush();
+    closed(error);
+  };
+  void (async () => {
+    try {
+      for await (const event of stream) {
+        waiting.push(event);
+      }
+    } catch (error) {
+      end(error);
+      return;
+    }
+    end();
+  })();
+}
+
 /** Kind is one kind of run: what it is before it starts, what its events tell, and whether it ended as it should. */
 interface Kind<R extends Lifecycle, E> {
   idle: R;

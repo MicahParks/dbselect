@@ -75,6 +75,8 @@ type DB struct {
 	info   engine.Info
 	driver Driver
 	params engine.Params
+	// utf8 is a server whose collations sort text by its code points (bytewise).
+	utf8 bool
 }
 
 var _ engine.DB = (*DB)(nil)
@@ -121,6 +123,7 @@ var support = []engine.Support{
 	engine.Full(dbselectv1.Capability_CAPABILITY_READ_ONLY_LOGIN, ""),
 	engine.Full(dbselectv1.Capability_CAPABILITY_ER_DIAGRAM, ""),
 	engine.Full(dbselectv1.Capability_CAPABILITY_SCHEMA_COMPARE, ""),
+	engine.Full(dbselectv1.Capability_CAPABILITY_DATA_COMPARE, ""),
 	engine.Partial(dbselectv1.Capability_CAPABILITY_DUMP_RESTORE, "sqlpackage's .bacpac, of the schema and the data together, imported into a database that holds nothing yet"),
 	engine.None(dbselectv1.Capability_CAPABILITY_READ_ONLY_SESSION, noReadOnly),
 	engine.None(dbselectv1.Capability_CAPABILITY_CANCEL_QUERY, "SQL Server ends a session with KILL, and cannot cancel its statement alone"),
@@ -243,10 +246,12 @@ func (dr Driver) open(ctx context.Context, p engine.Params, database string) (*D
 	})
 
 	var version, major, current, schema, user string
-	if err := d.db.QueryRowContext(ctx, infoSQL).Scan(&version, &major, &current, &schema, &user); err != nil {
+	var edition int
+	if err := d.db.QueryRowContext(ctx, infoSQL).Scan(&version, &major, &current, &schema, &user, &edition); err != nil {
 		d.Close()
 		return nil, err
 	}
+	d.utf8 = sortsUTF8(major, edition)
 	if year, ok := years[major]; ok {
 		version = year + " (" + version + ")"
 	}
@@ -275,7 +280,7 @@ var years = map[string]string{"12": "2014", "13": "2016", "14": "2017", "15": "2
 const infoSQL = `
 SELECT CAST(SERVERPROPERTY('ProductVersion') AS NVARCHAR(128)),
        CAST(SERVERPROPERTY('ProductMajorVersion') AS NVARCHAR(16)),
-       DB_NAME(), COALESCE(SCHEMA_NAME(), ''), SUSER_SNAME()`
+       DB_NAME(), COALESCE(SCHEMA_NAME(), ''), SUSER_SNAME(), CAST(SERVERPROPERTY('EngineEdition') AS INT)`
 
 // tunneled dials through the SSH tunnel and has the server's name resolved at its far end.
 type tunneled struct {

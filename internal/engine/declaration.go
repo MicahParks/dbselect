@@ -141,6 +141,7 @@ var capabilities = []struct {
 	{dbselectv1.Capability_CAPABILITY_SCHEMA_COMPARE, is[SchemaComparer]},
 	{dbselectv1.Capability_CAPABILITY_DUMP_RESTORE, is[DumpRestorer]},
 	{dbselectv1.Capability_CAPABILITY_LOCK_WAITS, is[LockWaitLister]},
+	{dbselectv1.Capability_CAPABILITY_DATA_COMPARE, is[DataComparer]},
 }
 
 func is[T any](db DB) bool {

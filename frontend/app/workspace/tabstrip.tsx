@@ -17,6 +17,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 
+import { forgetTab, syncingIn } from "~/compare/data-store";
 import { ConfirmDialog } from "~/components/confirm-dialog";
 import { notify } from "~/components/toast";
 import { ChartType } from "~/gen/dbselect/v1/chart_pb";
@@ -73,6 +74,9 @@ export function TabStrip() {
     if (tab.kind === "query") {
       closeConsole(connection.id, tab.id);
     }
+    if (tab.kind === "compare") {
+      forgetTab(connection.id, tab.id);
+    }
     return next;
   };
   const visit = (tab: Tab | undefined) =>
@@ -85,7 +89,9 @@ export function TabStrip() {
     }
   };
   const shown = tabs.find((tab) => tabShown(connection.id, tab, location));
-  const holds = (tab: Tab) => pendingOf(tab) > 0 || isOpen(transactions.get(tab.id));
+  // A compare's sync is one transaction, which closing its tab stops.
+  const syncs = (tab: Tab) => tab.kind === "compare" && syncingIn(connection.id, tab.id);
+  const holds = (tab: Tab) => pendingOf(tab) > 0 || isOpen(transactions.get(tab.id)) || syncs(tab);
   const close = (tab: Tab) => {
     if (holds(tab)) {
       setClosing(tab);
@@ -108,7 +114,7 @@ export function TabStrip() {
     }
     if (kept.length > 0) {
       notify(
-        `${kept.length === 1 ? "1 tab stays" : `${kept.length} tabs stay`}: pending changes or an open transaction.`,
+        `${kept.length === 1 ? "1 tab stays" : `${kept.length} tabs stay`}: pending changes, an open transaction, or a sync under way.`,
         "warning",
         5000,
       );
@@ -233,7 +239,13 @@ export function TabStrip() {
       <ConfirmDialog
         open={closing !== null}
         title={closing ? `Close ${tabTitle(closing)}` : "Close"}
-        confirmLabel={closing?.kind === "query" ? "Roll back and close" : "Discard and close"}
+        confirmLabel={
+          closing?.kind === "query"
+            ? "Roll back and close"
+            : closing?.kind === "compare"
+              ? "Stop the sync and close"
+              : "Discard and close"
+        }
         onConfirm={() => {
           if (closing?.kind === "table" || closing?.kind === "sequence") {
             pending.discard(tableId(closing.schema, closing.name));
@@ -249,7 +261,9 @@ export function TabStrip() {
         <p style={{ margin: 0 }}>
           {closing?.kind === "query"
             ? "This tab's open transaction will be rolled back: what it changed is not kept."
-            : `${closing ? changesLabel(pendingOf(closing)) : "Pending changes"} of this ${closing?.kind === "sequence" ? "sequence" : "table"} will be lost. The database is not changed.`}
+            : closing?.kind === "compare"
+              ? "This compare is writing rows to its target. Closing the tab stops the sync: it is one transaction, rolled back unless it has ended."
+              : `${closing ? changesLabel(pendingOf(closing)) : "Pending changes"} of this ${closing?.kind === "sequence" ? "sequence" : "table"} will be lost. The database is not changed.`}
         </p>
       </ConfirmDialog>
     </nav>

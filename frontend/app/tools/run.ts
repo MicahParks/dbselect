@@ -4,11 +4,8 @@ import type { ToolRunEvent } from "~/gen/dbselect/v1/database_tools_pb";
 import type { ExportQueryResponse } from "~/gen/dbselect/v1/dbselect_service_pb";
 import { client } from "~/lib/api";
 import * as exported from "./export";
-import type { Lifecycle, Step } from "./lifecycle";
+import { follow, type Lifecycle, type Step } from "./lifecycle";
 import * as tool from "./model";
-
-/** FLUSH is how often a run's events are drawn, in milliseconds: a tool may write hundreds of lines a second. */
-const FLUSH = 80;
 
 /** GRACE is how long a run the server was asked to stop has to end its own stream, in milliseconds. */
 const GRACE = 5000;
@@ -55,30 +52,14 @@ function useRun<R extends Lifecycle, E>(
     const mine: Live = { id: crypto.randomUUID(), stop: new AbortController(), cancelled: false };
     live.current = mine;
     dispatch({ type: "start", time: Date.now() });
-    let waiting: E[] = [];
-    const flush = () => {
-      if (waiting.length > 0) {
-        dispatch({ type: "events", events: waiting });
-        waiting = [];
-      }
-    };
-    const timer = setInterval(flush, FLUSH);
-    const closed = (error?: unknown) => {
-      clearInterval(timer);
-      flush();
-      live.current = null;
-      dispatch({ type: "closed", time: Date.now(), cancelled: mine.cancelled, error });
-    };
-    void (async () => {
-      try {
-        for await (const event of open(mine.id, mine.stop.signal)) {
-          waiting.push(event);
-        }
-        closed();
-      } catch (error) {
-        closed(error);
-      }
-    })();
+    follow(
+      open(mine.id, mine.stop.signal),
+      (events) => dispatch({ type: "events", events }),
+      (error) => {
+        live.current = null;
+        dispatch({ type: "closed", time: Date.now(), cancelled: mine.cancelled, error });
+      },
+    );
   }, []);
 
   const cancel = useCallback(() => {

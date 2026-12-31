@@ -1,6 +1,6 @@
 // The shots of the database tools: a schema compare of Acme's staging server against production, with the
-// statements its checked differences come to and Apply's confirmation of a drop, and the Dump and Restore dialogs
-// filled in, each run by the database's own tool. Nothing is applied, dumped, or restored.
+// statements its checked differences come to and Apply's confirmation of a drop, a data compare of the two, and the
+// Dump and Restore dialogs filled in, each run by the database's own tool. Nothing is applied, dumped, or restored.
 import { fileURLToPath } from "node:url";
 import { checkedChanges, connectionMenu, toolDialog } from "../tests/screens.ts";
 import { pick } from "./charts.ts";
@@ -44,19 +44,43 @@ async function toolScene(stage: Stage, connection: ConnectionName, item: "Dump�
   await unfocus(page);
 }
 
-// staging's app schema compared with production's, in production's workspace, since Apply changes the target.
-async function compare(stage: Stage) {
+// A schema of staging's compared with production's, in production's workspace, since Apply changes the target.
+async function sides(stage: Stage, item: "Compare schemas…" | "Compare data…", schema: string) {
   const { page } = stage;
   await stage.workspace("acme-staging");
   await stage.workspace("acme-prod");
   await page.getByRole("button", { name: "Sidebar", exact: true }).click();
-  await connectionMenu(page, "Compare schemas…");
+  await connectionMenu(page, item);
   await page.waitForURL(/\/compare\?/);
   // A connection's option names its database after it.
   await page.getByRole("combobox", { name: "Source connection" }).click();
   await page.getByRole("option", { name: /^acme-staging\b/ }).click();
-  await pick(page, "Source schema", "app");
-  await page.getByRole("list", { name: "Differences", exact: true }).waitFor();
+  if (schema !== "app") await pick(page, "Target schema", schema);
+  await pick(page, "Source schema", schema);
+}
+
+async function compare(stage: Stage) {
+  await sides(stage, "Compare schemas…", "app");
+  await stage.page.getByRole("list", { name: "Differences", exact: true }).waitFor();
+}
+
+// The rows of a schema compared, table by table, once every table is read.
+async function compareRows(stage: Stage, schema: string) {
+  const { page } = stage;
+  await sides(stage, "Compare data…", schema);
+  await page.getByRole("button", { name: /^Compare \d+ tables$/ }).click();
+  await page.getByRole("list", { name: "Tables that differ" }).waitFor();
+  await page.getByRole("region", { name: "Checked rows" }).waitFor();
+}
+
+async function plansCompared(stage: Stage) {
+  const { page } = stage;
+  await compareRows(stage, "billing");
+  await page.getByRole("button", { name: "Rows of plans" }).click();
+  const rows = page.getByRole("group", { name: "Rows of plans", exact: true });
+  await rows.getByText("Updates", { exact: true }).click();
+  await rows.getByRole("table", { name: "Updates of plans" }).waitFor();
+  await unfocus(page);
 }
 
 export const shots: Shot[] = [
@@ -90,6 +114,62 @@ export const shots: Shot[] = [
       await page
         .locator("wa-dialog[open]")
         .getByRole("button", { name: /^Apply \d+ changes/ })
+        .waitFor();
+    },
+    clip: dialogBox,
+  },
+  {
+    // Staging's plans, a release ahead: one more and two changed, whose changed columns alone are drawn.
+    name: "data-compare",
+    viewport: { width: 1024, height: 560 },
+    config: staging,
+    scene: plansCompared,
+  },
+  {
+    // The same for the site, as wide as its other windows, with the three tables that are the same listed.
+    name: "data-compare-window",
+    viewport: { width: 1280, height: 720 },
+    config: staging,
+    scene: async (stage) => {
+      const { page } = stage;
+      await plansCompared(stage);
+      await page.getByRole("button", { name: /tables the same/ }).click();
+      await page.getByRole("list", { name: "Tables that are the same" }).waitFor();
+      await unfocus(page);
+    },
+  },
+  {
+    // The narrowing of monitors, whose every setting has something in it: a column left out and a WHERE a side.
+    name: "data-compare-narrow",
+    viewport: { width: 1024, height: 850 },
+    config: staging,
+    scene: async (stage) => {
+      const { page } = stage;
+      await sides(stage, "Compare data…", "app");
+      await page.getByRole("searchbox", { name: "Filter the tables" }).fill("monitors");
+      await page.getByRole("button", { name: /^Narrow monitors/ }).click();
+      const narrowing = page.getByRole("group", { name: "Narrowing of monitors", exact: true });
+      await narrowing.getByRole("textbox", { name: "Source rows where" }).fill("account_id <= 40");
+      await narrowing.getByRole("textbox", { name: "Target rows where" }).fill("account_id <= 40");
+      await unfocus(page);
+    },
+  },
+  {
+    // Production's four newest API keys, which staging lacks, checked to be deleted.
+    name: "data-compare-apply",
+    viewport: { width: 1024, height: 900 },
+    config: staging,
+    scene: async (stage) => {
+      const { page } = stage;
+      await compareRows(stage, "app");
+      await page.getByRole("checkbox", { name: "4 deletes from api_keys" }).press("Space");
+      await page
+        .getByRole("region", { name: "Checked rows" })
+        .getByRole("button", { name: /^Apply/ })
+        .click();
+      await page
+        .locator("wa-dialog[open]")
+        .getByRole("textbox", { name: /^Type api_keys / })
         .waitFor();
     },
     clip: dialogBox,

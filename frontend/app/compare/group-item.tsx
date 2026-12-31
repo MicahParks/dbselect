@@ -1,21 +1,17 @@
 import "@awesome.me/webawesome-pro/dist/components/button/button.js";
 import "@awesome.me/webawesome-pro/dist/components/checkbox/checkbox.js";
 import type WaCheckbox from "@awesome.me/webawesome-pro/dist/components/checkbox/checkbox.js";
-import type { IconDefinition } from "@fortawesome/fontawesome-svg-core";
 import { faArrowRight } from "@fortawesome/sharp-solid-svg-icons/faArrowRight";
 import { faChevronDown } from "@fortawesome/sharp-solid-svg-icons/faChevronDown";
 import { faChevronRight } from "@fortawesome/sharp-solid-svg-icons/faChevronRight";
 import { faHand } from "@fortawesome/sharp-solid-svg-icons/faHand";
-import { faMinus } from "@fortawesome/sharp-solid-svg-icons/faMinus";
-import { faPen } from "@fortawesome/sharp-solid-svg-icons/faPen";
-import { faPlus } from "@fortawesome/sharp-solid-svg-icons/faPlus";
-import { faTilde } from "@fortawesome/sharp-solid-svg-icons/faTilde";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useId, useState } from "react";
 
 import { DifferenceAction, type SchemaDifference } from "~/gen/dbselect/v1/schema_compare_pb";
 import { countOf } from "~/lib/text";
 import { SqlText } from "~/table/sql-text";
+import { Mark, type MarkAction } from "./mark";
 import {
   actionWord,
   all,
@@ -30,12 +26,12 @@ import {
   type Overrides,
 } from "./model";
 
-const marks: Record<DifferenceAction, { icon: IconDefinition; action: string }> = {
-  [DifferenceAction.UNSPECIFIED]: { icon: faTilde, action: "change" },
-  [DifferenceAction.ADD]: { icon: faPlus, action: "add" },
-  [DifferenceAction.CHANGE]: { icon: faTilde, action: "change" },
-  [DifferenceAction.DROP]: { icon: faMinus, action: "drop" },
-  [DifferenceAction.RENAME]: { icon: faPen, action: "rename" },
+const marks: Record<DifferenceAction, MarkAction> = {
+  [DifferenceAction.UNSPECIFIED]: "change",
+  [DifferenceAction.ADD]: "add",
+  [DifferenceAction.CHANGE]: "change",
+  [DifferenceAction.DROP]: "drop",
+  [DifferenceAction.RENAME]: "rename",
 };
 
 /**
@@ -101,7 +97,7 @@ export function GroupItem({
             }}
           >
             <span className="diff-name">
-              <Mark action={DifferenceAction.CHANGE} />
+              <Mark action="change" />
               <span className="wa-visually-hidden">Every change of </span>
               <span className="diff-kind">{kindWord(group.kind)}</span>{" "}
               <span className="diff-object mono">{group.object}</span>
@@ -116,14 +112,6 @@ export function GroupItem({
         ))}
       </ul>
     </li>
-  );
-}
-
-function Mark({ action }: { action: DifferenceAction }) {
-  return (
-    <span className="diff-mark" data-action={marks[action].action} aria-hidden="true">
-      <FontAwesomeIcon icon={marks[action].icon} />
-    </span>
   );
 }
 
@@ -154,7 +142,7 @@ function Row({
   const whole = d.part === "";
   const both = d.sourceText !== "" && d.targetText !== "";
   return (
-    <div className="diff" data-action={marks[d.action].action} data-off={able ? undefined : "true"}>
+    <div className="diff" data-action={marks[d.action]} data-off={able ? undefined : "true"}>
       <wa-checkbox
         size="s"
         checked={checked}
@@ -162,7 +150,7 @@ function Row({
         onInput={(e) => onToggle((e.target as WaCheckbox).checked)}
       >
         <span className="diff-name">
-          <Mark action={d.action} />
+          <Mark action={marks[d.action]} />
           <span className="wa-visually-hidden">{actionWord(d.action)} </span>
           <span className="diff-kind">{lone ? object : part.kind}</span>{" "}
           <span className="diff-object mono">{lone ? d.object : part.name}</span>

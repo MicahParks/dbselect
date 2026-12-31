@@ -112,6 +112,7 @@ var support = []engine.Support{
 	engine.Full(dbselectv1.Capability_CAPABILITY_READ_ONLY_LOGIN, "an IAM policy that reads the region's tables, to attach to the AI login's user"),
 	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_ER_DIAGRAM, "DynamoDB has no foreign keys"),
 	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_SCHEMA_COMPARE, "DynamoDB has no columns to compare"),
+	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_DATA_COMPARE, "DynamoDB reads no table in the order of its keys"),
 	engine.NoDumpTool(),
 	engine.None(dbselectv1.Capability_CAPABILITY_READ_ONLY_SESSION, noSession+": sign in with an access key whose IAM policy cannot write"),
 	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_CANCEL_QUERY, noSession),

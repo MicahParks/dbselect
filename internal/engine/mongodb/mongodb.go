@@ -141,6 +141,7 @@ var support = []engine.Support{
 	engine.None(dbselectv1.Capability_CAPABILITY_LOCK_WAITS, "$currentOp says an operation waits for a lock, not which operation holds it"),
 	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_ER_DIAGRAM, noKeys),
 	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_SCHEMA_COMPARE, "a collection has no columns to compare"),
+	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_DATA_COMPARE, "a collection has no columns to compare"),
 	engine.Full(dbselectv1.Capability_CAPABILITY_DUMP_RESTORE, ""),
 	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_ALTER_COMMENTS, "MongoDB keeps no comment on a collection or a field"),
 	engine.TierTwo(dbselectv1.Capability_CAPABILITY_ALTER_VIEWS),

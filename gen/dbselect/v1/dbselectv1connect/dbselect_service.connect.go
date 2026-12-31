@@ -93,6 +93,23 @@ const (
 	// DbSelectServiceApplySchemaChangesProcedure is the procedure name of the DbSelectService's
 	// ApplySchemaChanges RPC.
 	DbSelectServiceApplySchemaChangesProcedure = "/dbselect.v1.DbSelectService/ApplySchemaChanges"
+	// DbSelectServiceListDataTablesProcedure is the procedure name of the DbSelectService's
+	// ListDataTables RPC.
+	DbSelectServiceListDataTablesProcedure = "/dbselect.v1.DbSelectService/ListDataTables"
+	// DbSelectServiceCompareDataProcedure is the procedure name of the DbSelectService's CompareData
+	// RPC.
+	DbSelectServiceCompareDataProcedure = "/dbselect.v1.DbSelectService/CompareData"
+	// DbSelectServiceListDataDifferencesProcedure is the procedure name of the DbSelectService's
+	// ListDataDifferences RPC.
+	DbSelectServiceListDataDifferencesProcedure = "/dbselect.v1.DbSelectService/ListDataDifferences"
+	// DbSelectServiceSyncDataProcedure is the procedure name of the DbSelectService's SyncData RPC.
+	DbSelectServiceSyncDataProcedure = "/dbselect.v1.DbSelectService/SyncData"
+	// DbSelectServiceWriteDataSyncProcedure is the procedure name of the DbSelectService's
+	// WriteDataSync RPC.
+	DbSelectServiceWriteDataSyncProcedure = "/dbselect.v1.DbSelectService/WriteDataSync"
+	// DbSelectServiceDeleteDataCompareProcedure is the procedure name of the DbSelectService's
+	// DeleteDataCompare RPC.
+	DbSelectServiceDeleteDataCompareProcedure = "/dbselect.v1.DbSelectService/DeleteDataCompare"
 	// DbSelectServiceListDatabaseToolsProcedure is the procedure name of the DbSelectService's
 	// ListDatabaseTools RPC.
 	DbSelectServiceListDatabaseToolsProcedure = "/dbselect.v1.DbSelectService/ListDatabaseTools"
@@ -325,6 +342,48 @@ var (
 			Procedure:  DbSelectServiceApplySchemaChangesProcedure,
 		}
 	})
+	dbSelectServiceListDataTablesSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_dbselect_v1_dbselect_service_proto.Services().ByName("DbSelectService").Methods().ByName("ListDataTables"),
+			Procedure:  DbSelectServiceListDataTablesProcedure,
+		}
+	})
+	dbSelectServiceCompareDataSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeServer,
+			Schema:     v1.File_dbselect_v1_dbselect_service_proto.Services().ByName("DbSelectService").Methods().ByName("CompareData"),
+			Procedure:  DbSelectServiceCompareDataProcedure,
+		}
+	})
+	dbSelectServiceListDataDifferencesSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_dbselect_v1_dbselect_service_proto.Services().ByName("DbSelectService").Methods().ByName("ListDataDifferences"),
+			Procedure:  DbSelectServiceListDataDifferencesProcedure,
+		}
+	})
+	dbSelectServiceSyncDataSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeServer,
+			Schema:     v1.File_dbselect_v1_dbselect_service_proto.Services().ByName("DbSelectService").Methods().ByName("SyncData"),
+			Procedure:  DbSelectServiceSyncDataProcedure,
+		}
+	})
+	dbSelectServiceWriteDataSyncSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeServer,
+			Schema:     v1.File_dbselect_v1_dbselect_service_proto.Services().ByName("DbSelectService").Methods().ByName("WriteDataSync"),
+			Procedure:  DbSelectServiceWriteDataSyncProcedure,
+		}
+	})
+	dbSelectServiceDeleteDataCompareSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_dbselect_v1_dbselect_service_proto.Services().ByName("DbSelectService").Methods().ByName("DeleteDataCompare"),
+			Procedure:  DbSelectServiceDeleteDataCompareProcedure,
+		}
+	})
 	dbSelectServiceListDatabaseToolsSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -477,6 +536,20 @@ type DbSelectServiceClient interface {
 	CompareSchemas(context.Context, *v1.CompareSchemasRequest) (*v1.CompareSchemasResponse, error)
 	// ApplySchemaChanges runs the changes on the target in dependency order, in one transaction where DDL rolls back.
 	ApplySchemaChanges(context.Context, *v1.ApplySchemaChangesRequest) (*v1.ApplySchemaChangesResponse, error)
+	// ListDataTables pairs the tables of two schemas, of one engine or two, and says how each pair would be compared.
+	ListDataTables(context.Context, *v1.ListDataTablesRequest) (*v1.ListDataTablesResponse, error)
+	// CompareData compares every row of the pairs asked for, streaming its progress. The session holds the last few
+	// compares, for the calls below. Closing the stream stops it.
+	CompareData(context.Context, *v1.CompareDataRequest) (DbSelectServiceCompareDataClientStream, error)
+	// ListDataDifferences lists the differences a compare keeps to show, a table's first few hundred of each kind.
+	ListDataDifferences(context.Context, *v1.ListDataDifferencesRequest) (*v1.ListDataDifferencesResponse, error)
+	// SyncData writes a compare's selected differences to the target in one transaction. It keeps nothing where a row
+	// is not as it was compared, where the database refuses one, or where a delete reaches rows not agreed to.
+	SyncData(context.Context, *v1.SyncDataRequest) (DbSelectServiceSyncDataClientStream, error)
+	// WriteDataSync writes the same as a script of the target's SQL, to a file on this machine or as text.
+	WriteDataSync(context.Context, *v1.WriteDataSyncRequest) (DbSelectServiceWriteDataSyncClientStream, error)
+	// DeleteDataCompare lets go of a compare. It succeeds on one no longer held.
+	DeleteDataCompare(context.Context, *v1.DeleteDataCompareRequest) (*v1.DeleteDataCompareResponse, error)
 	// ListDatabaseTools finds the tools a dump and a restore run: a connection's, or every engine's.
 	ListDatabaseTools(context.Context, *v1.ListDatabaseToolsRequest) (*v1.ListDatabaseToolsResponse, error)
 	// DumpDatabase runs the engine's own dump tool on a saved connection, streaming its progress.
@@ -508,6 +581,68 @@ type DbSelectServiceClient interface {
 // Multiple service clients may share a single connect.Client.
 func NewDbSelectServiceClient(client *connect.Client) DbSelectServiceClient {
 	return &dbSelectServiceClient{client: client}
+}
+
+// DbSelectServiceCompareDataClientStream is the client stream for the DbSelectService's CompareData
+// RPC.
+type DbSelectServiceCompareDataClientStream struct {
+	stream connect.ClientStream
+}
+
+// Receive returns the next response message from the server.
+func (s DbSelectServiceCompareDataClientStream) Receive() (*v1.CompareDataResponse, error) {
+	var res v1.CompareDataResponse
+	if err := s.stream.Receive(&res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+// Close releases the stream's resources. It is idempotent and is typically deferred to clean up a
+// stream abandoned before io.EOF.
+func (s DbSelectServiceCompareDataClientStream) Close() error {
+	return s.stream.Close()
+}
+
+// DbSelectServiceSyncDataClientStream is the client stream for the DbSelectService's SyncData RPC.
+type DbSelectServiceSyncDataClientStream struct {
+	stream connect.ClientStream
+}
+
+// Receive returns the next response message from the server.
+func (s DbSelectServiceSyncDataClientStream) Receive() (*v1.SyncDataResponse, error) {
+	var res v1.SyncDataResponse
+	if err := s.stream.Receive(&res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+// Close releases the stream's resources. It is idempotent and is typically deferred to clean up a
+// stream abandoned before io.EOF.
+func (s DbSelectServiceSyncDataClientStream) Close() error {
+	return s.stream.Close()
+}
+
+// DbSelectServiceWriteDataSyncClientStream is the client stream for the DbSelectService's
+// WriteDataSync RPC.
+type DbSelectServiceWriteDataSyncClientStream struct {
+	stream connect.ClientStream
+}
+
+// Receive returns the next response message from the server.
+func (s DbSelectServiceWriteDataSyncClientStream) Receive() (*v1.WriteDataSyncResponse, error) {
+	var res v1.WriteDataSyncResponse
+	if err := s.stream.Receive(&res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+// Close releases the stream's resources. It is idempotent and is typically deferred to clean up a
+// stream abandoned before io.EOF.
+func (s DbSelectServiceWriteDataSyncClientStream) Close() error {
+	return s.stream.Close()
 }
 
 // DbSelectServiceDumpDatabaseClientStream is the client stream for the DbSelectService's
@@ -639,6 +774,20 @@ type DbSelectServiceHandler interface {
 	CompareSchemas(context.Context, *v1.CompareSchemasRequest) (*v1.CompareSchemasResponse, error)
 	// ApplySchemaChanges runs the changes on the target in dependency order, in one transaction where DDL rolls back.
 	ApplySchemaChanges(context.Context, *v1.ApplySchemaChangesRequest) (*v1.ApplySchemaChangesResponse, error)
+	// ListDataTables pairs the tables of two schemas, of one engine or two, and says how each pair would be compared.
+	ListDataTables(context.Context, *v1.ListDataTablesRequest) (*v1.ListDataTablesResponse, error)
+	// CompareData compares every row of the pairs asked for, streaming its progress. The session holds the last few
+	// compares, for the calls below. Closing the stream stops it.
+	CompareData(context.Context, *v1.CompareDataRequest, DbSelectServiceCompareDataServerStream) error
+	// ListDataDifferences lists the differences a compare keeps to show, a table's first few hundred of each kind.
+	ListDataDifferences(context.Context, *v1.ListDataDifferencesRequest) (*v1.ListDataDifferencesResponse, error)
+	// SyncData writes a compare's selected differences to the target in one transaction. It keeps nothing where a row
+	// is not as it was compared, where the database refuses one, or where a delete reaches rows not agreed to.
+	SyncData(context.Context, *v1.SyncDataRequest, DbSelectServiceSyncDataServerStream) error
+	// WriteDataSync writes the same as a script of the target's SQL, to a file on this machine or as text.
+	WriteDataSync(context.Context, *v1.WriteDataSyncRequest, DbSelectServiceWriteDataSyncServerStream) error
+	// DeleteDataCompare lets go of a compare. It succeeds on one no longer held.
+	DeleteDataCompare(context.Context, *v1.DeleteDataCompareRequest) (*v1.DeleteDataCompareResponse, error)
 	// ListDatabaseTools finds the tools a dump and a restore run: a connection's, or every engine's.
 	ListDatabaseTools(context.Context, *v1.ListDatabaseToolsRequest) (*v1.ListDatabaseToolsResponse, error)
 	// DumpDatabase runs the engine's own dump tool on a saved connection, streaming its progress.
@@ -697,6 +846,12 @@ func RegisterDbSelectServiceHandler(server *connect.Server, svc DbSelectServiceH
 		connect.Method{Spec: dbSelectServiceAlterSequenceSpec(), Handler: adapter.alterSequence},
 		connect.Method{Spec: dbSelectServiceCompareSchemasSpec(), Handler: adapter.compareSchemas},
 		connect.Method{Spec: dbSelectServiceApplySchemaChangesSpec(), Handler: adapter.applySchemaChanges},
+		connect.Method{Spec: dbSelectServiceListDataTablesSpec(), Handler: adapter.listDataTables},
+		connect.Method{Spec: dbSelectServiceCompareDataSpec(), Handler: adapter.compareData},
+		connect.Method{Spec: dbSelectServiceListDataDifferencesSpec(), Handler: adapter.listDataDifferences},
+		connect.Method{Spec: dbSelectServiceSyncDataSpec(), Handler: adapter.syncData},
+		connect.Method{Spec: dbSelectServiceWriteDataSyncSpec(), Handler: adapter.writeDataSync},
+		connect.Method{Spec: dbSelectServiceDeleteDataCompareSpec(), Handler: adapter.deleteDataCompare},
 		connect.Method{Spec: dbSelectServiceListDatabaseToolsSpec(), Handler: adapter.listDatabaseTools},
 		connect.Method{Spec: dbSelectServiceDumpDatabaseSpec(), Handler: adapter.dumpDatabase},
 		connect.Method{Spec: dbSelectServiceRestoreDatabaseSpec(), Handler: adapter.restoreDatabase},
@@ -713,6 +868,53 @@ func RegisterDbSelectServiceHandler(server *connect.Server, svc DbSelectServiceH
 		connect.Method{Spec: dbSelectServiceGenerateReadOnlyLoginScriptSpec(), Handler: adapter.generateReadOnlyLoginScript},
 		connect.Method{Spec: dbSelectServiceListTnsAliasesSpec(), Handler: adapter.listTnsAliases},
 	)
+}
+
+// DbSelectServiceCompareDataServerStream is the server stream for the DbSelectService's CompareData
+// RPC.
+type DbSelectServiceCompareDataServerStream struct {
+	stream connect.ServerStream
+}
+
+// SendHeaders flushes the response headers without a message. The first Send does this implicitly.
+func (s DbSelectServiceCompareDataServerStream) SendHeaders() error {
+	return s.stream.SendHeaders()
+}
+
+// Send sends a response message to the client.
+func (s DbSelectServiceCompareDataServerStream) Send(res *v1.CompareDataResponse) error {
+	return s.stream.Send(res)
+}
+
+// DbSelectServiceSyncDataServerStream is the server stream for the DbSelectService's SyncData RPC.
+type DbSelectServiceSyncDataServerStream struct {
+	stream connect.ServerStream
+}
+
+// SendHeaders flushes the response headers without a message. The first Send does this implicitly.
+func (s DbSelectServiceSyncDataServerStream) SendHeaders() error {
+	return s.stream.SendHeaders()
+}
+
+// Send sends a response message to the client.
+func (s DbSelectServiceSyncDataServerStream) Send(res *v1.SyncDataResponse) error {
+	return s.stream.Send(res)
+}
+
+// DbSelectServiceWriteDataSyncServerStream is the server stream for the DbSelectService's
+// WriteDataSync RPC.
+type DbSelectServiceWriteDataSyncServerStream struct {
+	stream connect.ServerStream
+}
+
+// SendHeaders flushes the response headers without a message. The first Send does this implicitly.
+func (s DbSelectServiceWriteDataSyncServerStream) SendHeaders() error {
+	return s.stream.SendHeaders()
+}
+
+// Send sends a response message to the client.
+func (s DbSelectServiceWriteDataSyncServerStream) Send(res *v1.WriteDataSyncResponse) error {
+	return s.stream.Send(res)
 }
 
 // DbSelectServiceDumpDatabaseServerStream is the server stream for the DbSelectService's
@@ -884,6 +1086,30 @@ func (UnimplementedDbSelectServiceHandler) CompareSchemas(context.Context, *v1.C
 
 func (UnimplementedDbSelectServiceHandler) ApplySchemaChanges(context.Context, *v1.ApplySchemaChangesRequest) (*v1.ApplySchemaChangesResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "dbselect.v1.DbSelectService.ApplySchemaChanges is not implemented")
+}
+
+func (UnimplementedDbSelectServiceHandler) ListDataTables(context.Context, *v1.ListDataTablesRequest) (*v1.ListDataTablesResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "dbselect.v1.DbSelectService.ListDataTables is not implemented")
+}
+
+func (UnimplementedDbSelectServiceHandler) CompareData(context.Context, *v1.CompareDataRequest, DbSelectServiceCompareDataServerStream) error {
+	return connect.NewError(connect.CodeUnimplemented, "dbselect.v1.DbSelectService.CompareData is not implemented")
+}
+
+func (UnimplementedDbSelectServiceHandler) ListDataDifferences(context.Context, *v1.ListDataDifferencesRequest) (*v1.ListDataDifferencesResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "dbselect.v1.DbSelectService.ListDataDifferences is not implemented")
+}
+
+func (UnimplementedDbSelectServiceHandler) SyncData(context.Context, *v1.SyncDataRequest, DbSelectServiceSyncDataServerStream) error {
+	return connect.NewError(connect.CodeUnimplemented, "dbselect.v1.DbSelectService.SyncData is not implemented")
+}
+
+func (UnimplementedDbSelectServiceHandler) WriteDataSync(context.Context, *v1.WriteDataSyncRequest, DbSelectServiceWriteDataSyncServerStream) error {
+	return connect.NewError(connect.CodeUnimplemented, "dbselect.v1.DbSelectService.WriteDataSync is not implemented")
+}
+
+func (UnimplementedDbSelectServiceHandler) DeleteDataCompare(context.Context, *v1.DeleteDataCompareRequest) (*v1.DeleteDataCompareResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "dbselect.v1.DbSelectService.DeleteDataCompare is not implemented")
 }
 
 func (UnimplementedDbSelectServiceHandler) ListDatabaseTools(context.Context, *v1.ListDatabaseToolsRequest) (*v1.ListDatabaseToolsResponse, error) {
@@ -1153,6 +1379,54 @@ func (c *dbSelectServiceClient) CompareSchemas(ctx context.Context, req *v1.Comp
 func (c *dbSelectServiceClient) ApplySchemaChanges(ctx context.Context, req *v1.ApplySchemaChangesRequest) (*v1.ApplySchemaChangesResponse, error) {
 	var res v1.ApplySchemaChangesResponse
 	if err := c.client.CallUnary(ctx, dbSelectServiceApplySchemaChangesSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *dbSelectServiceClient) ListDataTables(ctx context.Context, req *v1.ListDataTablesRequest) (*v1.ListDataTablesResponse, error) {
+	var res v1.ListDataTablesResponse
+	if err := c.client.CallUnary(ctx, dbSelectServiceListDataTablesSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *dbSelectServiceClient) CompareData(ctx context.Context, req *v1.CompareDataRequest) (DbSelectServiceCompareDataClientStream, error) {
+	stream, err := c.client.CallServerStream(ctx, dbSelectServiceCompareDataSpec(), req)
+	if err != nil {
+		return DbSelectServiceCompareDataClientStream{}, err
+	}
+	return DbSelectServiceCompareDataClientStream{stream: stream}, nil
+}
+
+func (c *dbSelectServiceClient) ListDataDifferences(ctx context.Context, req *v1.ListDataDifferencesRequest) (*v1.ListDataDifferencesResponse, error) {
+	var res v1.ListDataDifferencesResponse
+	if err := c.client.CallUnary(ctx, dbSelectServiceListDataDifferencesSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *dbSelectServiceClient) SyncData(ctx context.Context, req *v1.SyncDataRequest) (DbSelectServiceSyncDataClientStream, error) {
+	stream, err := c.client.CallServerStream(ctx, dbSelectServiceSyncDataSpec(), req)
+	if err != nil {
+		return DbSelectServiceSyncDataClientStream{}, err
+	}
+	return DbSelectServiceSyncDataClientStream{stream: stream}, nil
+}
+
+func (c *dbSelectServiceClient) WriteDataSync(ctx context.Context, req *v1.WriteDataSyncRequest) (DbSelectServiceWriteDataSyncClientStream, error) {
+	stream, err := c.client.CallServerStream(ctx, dbSelectServiceWriteDataSyncSpec(), req)
+	if err != nil {
+		return DbSelectServiceWriteDataSyncClientStream{}, err
+	}
+	return DbSelectServiceWriteDataSyncClientStream{stream: stream}, nil
+}
+
+func (c *dbSelectServiceClient) DeleteDataCompare(ctx context.Context, req *v1.DeleteDataCompareRequest) (*v1.DeleteDataCompareResponse, error) {
+	var res v1.DeleteDataCompareResponse
+	if err := c.client.CallUnary(ctx, dbSelectServiceDeleteDataCompareSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -1586,6 +1860,66 @@ func (h dbSelectServiceHandler) applySchemaChanges(ctx context.Context, _ connec
 		return err
 	}
 	res, err := h.svc.ApplySchemaChanges(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h dbSelectServiceHandler) listDataTables(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListDataTablesRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListDataTables(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h dbSelectServiceHandler) compareData(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.CompareDataRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	return h.svc.CompareData(ctx, &req, DbSelectServiceCompareDataServerStream{stream: stream})
+}
+
+func (h dbSelectServiceHandler) listDataDifferences(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListDataDifferencesRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListDataDifferences(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h dbSelectServiceHandler) syncData(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.SyncDataRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	return h.svc.SyncData(ctx, &req, DbSelectServiceSyncDataServerStream{stream: stream})
+}
+
+func (h dbSelectServiceHandler) writeDataSync(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.WriteDataSyncRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	return h.svc.WriteDataSync(ctx, &req, DbSelectServiceWriteDataSyncServerStream{stream: stream})
+}
+
+func (h dbSelectServiceHandler) deleteDataCompare(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.DeleteDataCompareRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.DeleteDataCompare(ctx, &req)
 	if err != nil {
 		return err
 	}

@@ -150,6 +150,7 @@ var support = []engine.Support{
 	engine.None(dbselectv1.Capability_CAPABILITY_READ_ONLY_LOGIN, "logins are the server's authenticator's and reads its access control's: make the login there and give it as the AI login"),
 	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_ER_DIAGRAM, "Trino has no foreign keys"),
 	engine.TierTwo(dbselectv1.Capability_CAPABILITY_SCHEMA_COMPARE),
+	engine.TierTwo(dbselectv1.Capability_CAPABILITY_DATA_COMPARE),
 	engine.NoDumpTool(),
 	engine.Partial(dbselectv1.Capability_CAPABILITY_READ_ONLY_SESSION, "each statement in a read-only transaction of its own, which the session cannot leave; DROP CATALOG passes, as for an AI client"),
 	engine.Full(dbselectv1.Capability_CAPABILITY_CANCEL_QUERY, "system.runtime.kill_query, another user's where the server's access control allows"),

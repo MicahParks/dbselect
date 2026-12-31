@@ -1,0 +1,229 @@
+import type { MessageInitShape } from "@bufbuild/protobuf";
+
+import type { DataColumn, DataTable, DataTableSpecSchema } from "~/gen/dbselect/v1/data_compare_pb";
+import { countOf } from "~/lib/text";
+import { finds } from "./model";
+
+/** Spec is one pair of tables as a compare is asked for it. */
+export type Spec = MessageInitShape<typeof DataTableSpecSchema>;
+
+/** ColumnPair is a source column paired by hand with a target column of another name. */
+interface ColumnPair {
+  source: string;
+  target: string;
+}
+
+/**
+ * Narrow is how the customer narrowed one pair of tables: the columns left out, the key's columns, a condition
+ * for each side's rows, and the columns and the table paired by hand.
+ */
+export interface Narrow {
+  /** source is the pair's table of the source: a spec names both tables. */
+  source: string;
+  /** byHand is a source table the customer picked, where pairing by name gave another, or none. */
+  byHand: boolean;
+  /** leftOut and key are the target's names. An empty key takes the one both tables have. */
+  leftOut: readonly string[];
+  key: readonly string[];
+  columns: readonly ColumnPair[];
+  sourceWhere: string;
+  targetWhere: string;
+}
+
+/** Narrowing is every narrowed pair, by its table of the target. */
+export type Narrowing = Readonly<Record<string, Narrow>>;
+
+/** narrowOf is a pair's narrowing, or none of it. */
+export function narrowOf(narrowing: Narrowing, table: DataTable): Narrow {
+  return (
+    narrowing[table.target] ?? {
+      source: table.source,
+      byHand: false,
+      leftOut: [],
+      key: [],
+      columns: [],
+      sourceWhere: "",
+      targetWhere: "",
+    }
+  );
+}
+
+/** pairs reports a narrowing that changes how the tables or their columns pair, which a listing must be told. */
+function pairs(n: Narrow): boolean {
+  return n.byHand || n.leftOut.length > 0 || n.key.length > 0 || n.columns.length > 0;
+}
+
+/** narrowed is the narrowing with a pair's changed. A pair narrowed by nothing is not kept. */
+export function narrowed(
+  narrowing: Narrowing,
+  table: DataTable,
+  change: Partial<Narrow>,
+): Narrowing {
+  const next = { ...narrowOf(narrowing, table), ...change };
+  const { [table.target]: _, ...rest } = narrowing;
+  return pairs(next) || next.sourceWhere !== "" || next.targetWhere !== ""
+    ? { ...rest, [table.target]: next }
+    : rest;
+}
+
+/**
+ * paired is the narrowing with a target's table compared with a source's table of another name. The pair starts
+ * unnarrowed, since its columns are another table's, and a pair that held that source table lets go of it: a
+ * table is paired with one other alone.
+ */
+export function paired(narrowing: Narrowing, target: string, source: string): Narrowing {
+  const rest = Object.fromEntries(
+    Object.entries(narrowing).filter(([name, n]) => name !== target && n.source !== source),
+  );
+  return {
+    ...rest,
+    [target]: {
+      source,
+      byHand: true,
+      leftOut: [],
+      key: [],
+      columns: [],
+      sourceWhere: "",
+      targetWhere: "",
+    },
+  };
+}
+
+/** unpaired is the narrowing without a pair's: its table is paired by name again. */
+export function unpaired(narrowing: Narrowing, target: string): Narrowing {
+  const { [target]: _, ...rest } = narrowing;
+  return rest;
+}
+
+/**
+ * listSpecs are the pairs a listing is asked with: those whose narrowing changes how tables and columns pair. A
+ * condition changes nothing a listing says, so typing one asks the server nothing.
+ */
+export function listSpecs(narrowing: Narrowing): Spec[] {
+  return Object.entries(narrowing)
+    .filter(([, n]) => pairs(n))
+    .map(([target, n]) => ({
+      source: n.source,
+      target,
+      columns: [...n.columns],
+      leftOut: [...n.leftOut],
+      key: [...n.key],
+    }));
+}
+
+/** Pair is a listed pair of tables as the screen draws it. */
+export interface Pair {
+  table: DataTable;
+  /** id names the pair in the list: the target's table, or the source's where the target has none. */
+  id: string;
+  /** why says why the pair is not compared; empty where it is. */
+  why: string;
+}
+
+/** pairId names a pair in the list: the target's table, or the source's where the target has none. */
+export function pairId(table: DataTable): string {
+  return table.target === "" ? `source ${table.source}` : table.target;
+}
+
+/**
+ * pairsOf are a listing's pairs. Within one schema a table is paired with itself, which would read it twice to
+ * find nothing: such a pair is compared only once it is paired with another table.
+ */
+export function pairsOf(tables: readonly DataTable[], oneSchema: boolean): Pair[] {
+  return tables.map((table) => ({
+    table,
+    id: pairId(table),
+    why:
+      table.reason ||
+      (oneSchema && table.source === table.target
+        ? "this is one table on both sides: pair it with another table to compare the two"
+        : ""),
+  }));
+}
+
+/** pairName is a pair as it is named: its table, or the source's and the target's where their names differ. */
+export function pairName(table: DataTable): string {
+  if (table.source === table.target || table.source === "") {
+    return table.target;
+  }
+  return table.target === "" ? table.source : `${table.source} → ${table.target}`;
+}
+
+/** Included are the pairs the customer has turned on or off, by id: the rest are compared where they can be. */
+export type Included = Readonly<Record<string, boolean>>;
+
+/** isIncluded reports a pair a compare would read. */
+export function isIncluded(pair: Pair, included: Included): boolean {
+  return pair.why === "" && (included[pair.id] ?? true);
+}
+
+/** setIncluded turns the pairs that can be compared on or off. */
+export function setIncluded(pairs: readonly Pair[], included: Included, on: boolean): Included {
+  const next = { ...included };
+  for (const pair of pairs) {
+    if (pair.why === "") {
+      next[pair.id] = on;
+    }
+  }
+  return next;
+}
+
+/** shownPairs are the pairs a filter's words find in either table's name. */
+export function shownPairs(pairs: readonly Pair[], needle: string): Pair[] {
+  const found = finds(needle);
+  return pairs.filter((pair) => found(`${pair.table.source} ${pair.table.target}`));
+}
+
+/** scoped are the pairs of one target table, where the compare is of one table alone. */
+export function scoped(tables: readonly DataTable[], table: string | undefined): DataTable[] {
+  return table === undefined ? [...tables] : tables.filter((t) => t.target === table);
+}
+
+/** compareSpecs are the pairs a compare is asked for: each one included, with its narrowing. */
+export function compareSpecs(
+  pairs: readonly Pair[],
+  narrowing: Narrowing,
+  included: Included,
+): Spec[] {
+  return pairs
+    .filter((pair) => isIncluded(pair, included))
+    .map(({ table }) => {
+      const n = narrowOf(narrowing, table);
+      return {
+        source: table.source,
+        target: table.target,
+        columns: [...n.columns],
+        leftOut: [...n.leftOut],
+        key: [...n.key],
+        sourceWhere: n.sourceWhere.trim(),
+        targetWhere: n.targetWhere.trim(),
+      };
+    });
+}
+
+/** rowsToRead is the planners' estimate of the rows a compare of the pairs reads, or nothing where none gave one. */
+export function rowsToRead(tables: readonly DataTable[]): number | undefined {
+  const known = tables.flatMap((t) => [t.sourceRows, t.targetRows]).filter((rows) => rows >= 0);
+  return known.length === 0 ? undefined : Math.round(known.reduce((sum, rows) => sum + rows, 0));
+}
+
+/** comparedColumns are the pairs of columns a difference's values stand for, in their order. */
+export function comparedColumns(table: DataTable): DataColumn[] {
+  return table.columns.filter((c) => c.reason === "");
+}
+
+/** notCompared are the columns a compare leaves out for a reason of its own, not the customer's. */
+export function notCompared(table: DataTable): DataColumn[] {
+  return table.columns.filter((c) => c.reason !== "" && !c.leftOut);
+}
+
+/** factsOf says what a pair's narrowing holds in a few words each, for a fold that is shut. */
+export function factsOf(n: Narrow): string[] {
+  return [
+    n.leftOut.length > 0 ? `${countOf(n.leftOut.length, "column")} left out` : "",
+    n.key.length > 0 ? `key ${n.key.join(", ")}` : "",
+    n.columns.length > 0 ? `${countOf(n.columns.length, "column")} paired by hand` : "",
+    n.sourceWhere.trim() !== "" ? "source WHERE" : "",
+    n.targetWhere.trim() !== "" ? "target WHERE" : "",
+  ].filter((fact) => fact !== "");
+}

@@ -32,6 +32,7 @@ export function Sides({
   sourceSchemas,
   targetSchemas,
   swappable,
+  locked,
   onPick,
   onSwap,
 }: {
@@ -45,6 +46,8 @@ export function Sides({
   sourceSchemas: string[] | undefined;
   targetSchemas: string[] | undefined;
   swappable: boolean;
+  /** locked holds both sides as they are. */
+  locked: boolean;
   onPick: (next: Picked) => void;
   onSwap: () => void;
 }) {
@@ -64,6 +67,7 @@ export function Sides({
         peers={peers}
         schema={comparison.sourceSchema}
         schemas={sourceSchemas}
+        locked={locked}
         // Another connection's schemas are its own: the one picked here names none of them.
         onConnection={(id) => onPick({ ...now, source: id, sourceSchema: "" })}
         onSchema={(schema) => onPick({ ...now, sourceSchema: schema })}
@@ -75,6 +79,7 @@ export function Sides({
         peers={peers}
         schema={comparison.targetSchema}
         schemas={targetSchemas}
+        locked={locked}
         onConnection={(id) => onPick({ ...now, target: id, targetSchema: "" })}
         onSchema={(schema) => onPick({ ...now, targetSchema: schema })}
       />
@@ -112,6 +117,7 @@ function Side({
   peers,
   schema,
   schemas,
+  locked,
   onConnection,
   onSchema,
 }: {
@@ -120,6 +126,7 @@ function Side({
   peers: Connection[];
   schema: string;
   schemas: string[] | undefined;
+  locked: boolean;
   onConnection: (id: string) => void;
   onSchema: (schema: string) => void;
 }) {
@@ -131,6 +138,7 @@ function Side({
         size="s"
         className="inline-label compare-connection"
         placeholder="Closed: pick another"
+        disabled={locked}
         value={connection?.id ?? ""}
         onInput={(e) => {
           const id = String((e.target as WaSelect).value ?? "");
@@ -158,7 +166,7 @@ function Side({
         size="s"
         className="inline-label compare-schema mono-value"
         placeholder={schemas === undefined && connection ? "Reading…" : "Pick a schema"}
-        disabled={connection === undefined}
+        disabled={connection === undefined || locked}
         value={schema === "" ? "" : String(options.indexOf(schema))}
         onInput={(e) => {
           const place = String((e.target as WaSelect).value ?? "");

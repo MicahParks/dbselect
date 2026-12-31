@@ -129,6 +129,7 @@ var support = []engine.Support{
 	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_LOCK_WAITS, "a client waits on no other's lock: the server runs one command at a time"),
 	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_ER_DIAGRAM, noKeys),
 	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_SCHEMA_COMPARE, "Redis has no columns to compare"),
+	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_DATA_COMPARE, "Redis has no tables to compare"),
 	engine.NoDumpTool(),
 	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_ALTER_COMMENTS, "Redis keeps no comment on a key"),
 	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_ALTER_VIEWS, "Redis has no views"),

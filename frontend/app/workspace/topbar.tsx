@@ -16,6 +16,7 @@ import { faRightFromBracket } from "@fortawesome/sharp-solid-svg-icons/faRightFr
 import { faServer } from "@fortawesome/sharp-solid-svg-icons/faServer";
 import { faShieldCheck } from "@fortawesome/sharp-solid-svg-icons/faShieldCheck";
 import { faSidebar } from "@fortawesome/sharp-solid-svg-icons/faSidebar";
+import { faTableRows } from "@fortawesome/sharp-solid-svg-icons/faTableRows";
 import { faTerminal } from "@fortawesome/sharp-solid-svg-icons/faTerminal";
 import { faTriangleExclamation } from "@fortawesome/sharp-solid-svg-icons/faTriangleExclamation";
 import { faUserLock } from "@fortawesome/sharp-solid-svg-icons/faUserLock";
@@ -24,6 +25,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router";
 
+import { forgetConnection, syncingIn } from "~/compare/data-store";
 import { AppMenu, PaletteButton } from "~/components/app-menu";
 import { Mark } from "~/components/brand";
 import { ConfirmDialog } from "~/components/confirm-dialog";
@@ -59,7 +61,7 @@ import { AILoginDialog } from "./ai-login-dialog";
 import { openCount, useTransactions } from "./consoles";
 import { useChangedTableCount, useWorkspace } from "./context";
 import { useOpenCommands } from "./open-commands";
-import { compareHref, tabHref } from "./store";
+import { compareHref, tabHref, type CompareView } from "./store";
 
 const NO_TABLES: Table[] = [];
 
@@ -93,6 +95,7 @@ export function TopBar({
     mutationFn: () => client.disconnect({ connectionId: connection.id }),
     onSettled: async () => {
       forgetStores(connection.id);
+      forgetConnection(connection.id);
       await refreshSession();
       await navigate("/", { viewTransition: true });
     },
@@ -100,8 +103,17 @@ export function TopBar({
   const unsaved = useChangedTableCount(workspace) > 0;
   const transactions = openCount(useTransactions(connection.id));
   const [confirming, setConfirming] = useState(false);
-  const askDisconnect = () =>
-    unsaved || transactions > 0 ? setConfirming(true) : disconnect.mutate();
+  // A data sync this connection is a side of, which closing the connection stops.
+  const [syncing, setSyncing] = useState(false);
+  const askDisconnect = () => {
+    const writing = syncingIn(connection.id);
+    setSyncing(writing);
+    if (unsaved || transactions > 0 || writing) {
+      setConfirming(true);
+    } else {
+      disconnect.mutate();
+    }
+  };
 
   const saved = useSavedConnections();
   const entry = saved.data?.connections.find((c) => c.name === connection.savedName);
@@ -131,11 +143,17 @@ export function TopBar({
   const diagrams = can(connection, Capability.ER_DIAGRAM);
   const activity = can(connection, Capability.ACTIVITY);
   // A compare opens on this connection's schema as its target, its source still to pick.
-  const openCompare = () =>
+  const openCompare = (view?: CompareView) =>
     void navigate(
-      compareHref(connection.id, { source: "", sourceSchema: "", targetSchema: diagramSchema }),
+      compareHref(connection.id, {
+        source: "",
+        sourceSchema: "",
+        targetSchema: diagramSchema,
+        view,
+      }),
     );
   const compareWhy = lacks(connection, Capability.SCHEMA_COMPARE);
+  const dataWhy = lacks(connection, Capability.DATA_COMPARE);
   // A database's own tool is given a saved connection's settings, which Connect once keeps none of.
   const toolsWhy = lacks(connection, Capability.DUMP_RESTORE);
   const once = connection.savedName === "";
@@ -195,7 +213,20 @@ export function TopBar({
             detail: diagramSchema,
             icon: faCodeCompare,
             keywords: "diff difference migrate ddl staging production sync",
-            run: openCompare,
+            run: () => openCompare(),
+          },
+        ]
+      : []),
+    ...(dataWhy === ""
+      ? [
+          {
+            id: "ws:compare-data",
+            group: "This connection",
+            label: "Compare data…",
+            detail: diagramSchema,
+            icon: faTableRows,
+            keywords: "diff difference rows sync staging production copy tables",
+            run: () => openCompare("data"),
           },
         ]
       : []),
@@ -296,6 +327,8 @@ export function TopBar({
             openActivity();
           } else if (value === "compare") {
             openCompare();
+          } else if (value === "compare-data") {
+            openCompare("data");
           } else if (value === "dump") {
             openDump();
           } else if (value === "restore") {
@@ -408,6 +441,10 @@ export function TopBar({
           <FontAwesomeIcon slot="icon" icon={faCodeCompare} fixedWidth />
           <Reasoned why={compareWhy}>Compare schemas…</Reasoned>
         </wa-dropdown-item>
+        <wa-dropdown-item value="compare-data" disabled={dataWhy !== ""}>
+          <FontAwesomeIcon slot="icon" icon={faTableRows} fixedWidth />
+          <Reasoned why={dataWhy}>Compare data…</Reasoned>
+        </wa-dropdown-item>
         <wa-dropdown-item value="dump" disabled={dumpWhy !== ""}>
           <FontAwesomeIcon slot="icon" icon={faFileArrowDown} fixedWidth />
           <Reasoned why={dumpWhy}>Dump…</Reasoned>
@@ -493,7 +530,13 @@ export function TopBar({
       <ConfirmDialog
         open={confirming}
         title="Disconnect"
-        confirmLabel={unsaved ? "Discard and disconnect" : "Roll back and disconnect"}
+        confirmLabel={
+          unsaved
+            ? "Discard and disconnect"
+            : transactions > 0
+              ? "Roll back and disconnect"
+              : "Stop the sync and disconnect"
+        }
         busy={disconnect.isPending}
         onConfirm={() => disconnect.mutate()}
         onCancel={() => setConfirming(false)}
@@ -509,6 +552,12 @@ export function TopBar({
             {transactions === 1
               ? "A query tab's open transaction will be rolled back."
               : `${transactions} query tabs' open transactions will be rolled back.`}
+          </p>
+        )}
+        {syncing && (
+          <p style={{ margin: 0 }}>
+            A data sync that reads or writes this connection is under way. Disconnecting stops it:
+            it is one transaction, rolled back unless it has ended.
           </p>
         )}
       </ConfirmDialog>

@@ -72,6 +72,34 @@ func TestManagerSweep(t *testing.T) {
 	}
 }
 
+func TestHold(t *testing.T) {
+	now := time.Unix(0, 0)
+	hour := func() time.Duration { return time.Hour }
+	m := NewManager(Idle{Session: hour, Import: hour, Transaction: hour})
+	m.now = func() time.Time { return now }
+	s := m.Create()
+	first, second := m.Hold(s.ID), m.Hold(s.ID)
+	now = now.Add(2 * time.Hour)
+	first()
+	now = now.Add(2 * time.Hour)
+	if n := m.Sweep(); n != 0 {
+		t.Fatal("a session was closed under a request still running")
+	}
+	if _, ok := m.Get(s.ID, false); !ok {
+		t.Fatal("a session was lost under a request still running")
+	}
+	second()
+	now = now.Add(time.Hour)
+	if n := m.Sweep(); n != 0 {
+		t.Fatal("the idle time was not counted from the request's end")
+	}
+	now = now.Add(time.Second)
+	if n := m.Sweep(); n != 1 {
+		t.Fatalf("Sweep = %d after an idle hour, want 1", n)
+	}
+	m.Hold("gone")()
+}
+
 func TestSessionConns(t *testing.T) {
 	s := &Session{ID: "s"}
 	a := s.Add("a", nil, "saved", Marks{})

@@ -18,18 +18,21 @@ import { formatCount } from "~/lib/text";
 export function ErrorCallout({
   title,
   error,
+  details,
   onRetry,
   retrying,
   children,
 }: {
   title: string;
   error: unknown;
+  /** details are the database's own, where they came beside the error and not within it. */
+  details?: QueryError;
   /** onRetry does again what failed. */
   onRetry?: () => void;
   retrying?: boolean;
   children?: ReactNode;
 }) {
-  const qe = queryErrorOf(error);
+  const qe = details ?? queryErrorOf(error);
   const message = errorMessage(error);
   return (
     <wa-callout variant="danger" className="error-callout" role="alert">

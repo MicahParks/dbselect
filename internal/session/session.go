@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/MicahParks/dbselect/internal/config"
+	"github.com/MicahParks/dbselect/internal/datacompare"
 	"github.com/MicahParks/dbselect/internal/engine"
 )
 
@@ -43,6 +44,47 @@ type Session struct {
 
 	mu    sync.Mutex
 	conns []*Conn
+	// compares are the last few data compares, the one used last at the end.
+	compares []*DataCompare
+}
+
+// maxCompares is how many data compares a session holds: each keeps up to some 50 MB of what it found.
+const maxCompares = 4
+
+// DataCompare is a compare of two connections' rows, held for the sync that may follow.
+type DataCompare struct {
+	ID string
+	// Source and Target are the connections' ids, which may be one.
+	Source, Target string
+	Result         *datacompare.Result
+}
+
+// HoldCompare keeps a compare, and lets go of the one unused longest where there are too many.
+func (s *Session) HoldCompare(c *DataCompare) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.compares = append(s.compares, c); len(s.compares) > maxCompares {
+		s.compares = slices.Delete(s.compares, 0, 1)
+	}
+}
+
+// Compare finds a compare still held.
+func (s *Session) Compare(id string) (*DataCompare, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	i := slices.IndexFunc(s.compares, func(c *DataCompare) bool { return c.ID == id })
+	if i < 0 {
+		return nil, false
+	}
+	c := s.compares[i]
+	s.compares = append(slices.Delete(s.compares, i, i+1), c)
+	return c, true
+}
+
+func (s *Session) DropCompare(id string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.compares = slices.DeleteFunc(s.compares, func(c *DataCompare) bool { return c.ID == id })
 }
 
 func (s *Session) Add(id string, db engine.DB, savedName string, marks Marks) *Conn {
@@ -74,6 +116,7 @@ func (s *Session) Remove(id string) (*Conn, bool) {
 	}
 	c := s.conns[i]
 	s.conns = slices.Delete(s.conns, i, i+1)
+	s.compares = slices.DeleteFunc(s.compares, func(d *DataCompare) bool { return d.Source == id || d.Target == id })
 	return c, true
 }
 
@@ -86,7 +129,7 @@ func (s *Session) Conns() []*Conn {
 func (s *Session) close() {
 	s.mu.Lock()
 	conns := s.conns
-	s.conns = nil
+	s.conns, s.compares = nil, nil
 	s.mu.Unlock()
 	for _, c := range conns {
 		c.Close()
@@ -96,6 +139,12 @@ func (s *Session) close() {
 type entry struct {
 	sess     *Session
 	lastUsed time.Time
+	// running is how many requests use the session now: while one does, it is not idle.
+	running int
+}
+
+func (e *entry) idle(now time.Time, limit time.Duration) bool {
+	return e.running == 0 && now.Sub(e.lastUsed) > limit
 }
 
 // Idle is how long each thing a session holds may go without a request. Each is asked at every sweep, so a
@@ -155,7 +204,7 @@ func (m *Manager) Get(id string, used bool) (*Session, bool) {
 	if !ok {
 		return nil, false
 	}
-	if m.now().Sub(e.lastUsed) > m.idle.Session() {
+	if e.idle(m.now(), m.idle.Session()) {
 		delete(m.sessions, id)
 		go e.sess.close()
 		return nil, false
@@ -164,6 +213,24 @@ func (m *Manager) Get(id string, used bool) (*Session, bool) {
 		e.lastUsed = m.now()
 	}
 	return e.sess, true
+}
+
+// Hold keeps the session in use until release is called, however long that is: a compare or an export of a large
+// table is one request.
+func (m *Manager) Hold(id string) (release func()) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	e, ok := m.sessions[id]
+	if !ok {
+		return func() {}
+	}
+	e.running++
+	return func() {
+		m.mu.Lock()
+		defer m.mu.Unlock()
+		e.running--
+		e.lastUsed = m.now()
+	}
 }
 
 func (m *Manager) Delete(id string) {
@@ -183,7 +250,7 @@ func (m *Manager) Sweep() int {
 	m.mu.Lock()
 	var expired, live []*entry
 	for id, e := range m.sessions {
-		if m.now().Sub(e.lastUsed) > idle {
+		if e.idle(m.now(), idle) {
 			expired = append(expired, e)
 			delete(m.sessions, id)
 		} else {

@@ -212,7 +212,14 @@ describe("a compare's place", () => {
   it("is one path, its schemas the query, each left out while it is empty", () => {
     const tests: Record<
       string,
-      { source: string; sourceSchema: string; targetSchema: string; want: string }
+      {
+        source: string;
+        sourceSchema: string;
+        targetSchema: string;
+        view?: "data";
+        table?: string;
+        want: string;
+      }
     > = {
       "nothing picked": { source: "", sourceSchema: "", targetSchema: "", want: "/c/c1/compare" },
       "the target alone": {
@@ -233,11 +240,46 @@ describe("a compare's place", () => {
         targetSchema: "live",
         want: "/c/c1/compare?source=c2&from=live&to=live",
       },
+      "the data of two schemas": {
+        source: "c2",
+        sourceSchema: "next",
+        targetSchema: "live",
+        view: "data",
+        want: "/c/c1/compare?source=c2&from=next&to=live&view=data",
+      },
+      "the data of one table, its source not picked": {
+        source: "",
+        sourceSchema: "",
+        targetSchema: "live",
+        view: "data",
+        table: "order lines",
+        want: "/c/c1/compare?to=live&view=data&table=order+lines",
+      },
     };
     for (const [name, { want, ...comparison }] of Object.entries(tests)) {
       expect(compareHref("c1", comparison), name).toBe(want);
       expect(comparisonOf(want.slice(want.indexOf("?") + 1)), name).toEqual(comparison);
     }
+  });
+
+  it("keeps one tab for the two views of a pair of schemas, named for the table it is narrowed to", () => {
+    const s = store();
+    const pair = { source: "", sourceSchema: "next", targetSchema: "live" };
+    const structure = s.openCompare(pair, "");
+    const data = s.openCompare({ ...pair, view: "data" }, "");
+    expect(data.id).toBe(structure.id);
+    expect(s.snapshot().map((tab) => tabHref("c1", tab))).toEqual([
+      "/c/c1/compare?from=next&to=live&view=data",
+    ]);
+    expect(tabTitle(data)).toBe("next → live");
+    expect(tabShown("c1", data, { pathname: "/c/c1/compare", search: "?from=next&to=live" })).toBe(
+      true,
+    );
+    const one = s.openCompare({ ...pair, view: "data", table: "plans" }, "");
+    expect([one.id, tabTitle(one)]).toEqual([structure.id, "plans: next → live"]);
+    expect(tabTitle(s.openCompare({ ...pair, sourceSchema: "", table: "plans" }, ""))).toBe(
+      "Compare plans",
+    );
   });
 
   it("tells one compare's tab from another's by the query, and any other tab by its path", () => {

@@ -56,6 +56,14 @@ One option decides how a restore ends after an error. Its default is in parenthe
 | MySQL, MariaDB® | **Go on past errors** (off)      | Errors are reported and the restore goes on. Off, it stops there. Each statement commits as it runs.                             |
 | SQLite          | **Stop at the first error** (on) | The restore stops at the first statement SQLite refuses. A dump of schema and data is one transaction, so it keeps nothing.      |
 
+### Bring back only the lost rows
+
+A restore brings back everything the dump holds. To bring back only some rows, compare the dump with the live database instead:
+
+1. Restore the dump into a new database.
+2. Choose **Compare data…** in the live database's connection menu, and pick the new one as the **Source**.
+3. Check only the rows you lost, then apply them ([Data compare](/docs/data-compare)).
+
 ### Databases that restore their own way
 
 Four databases restore differently from the steps above:

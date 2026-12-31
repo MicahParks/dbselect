@@ -453,6 +453,7 @@ const lacking: Partial<Record<Capability, string>> = {
   [Capability.ALTER_TABLE]: "dbSelect does not change this database's tables",
   [Capability.DROP_TABLE]: "dbSelect does not drop this database's tables",
   [Capability.SCHEMA_COMPARE]: "dbSelect does not compare this database's schemas",
+  [Capability.DATA_COMPARE]: "dbSelect does not compare this database's rows",
   [Capability.DUMP_RESTORE]: "dbSelect does not run this database's dump and restore tools",
 };
 

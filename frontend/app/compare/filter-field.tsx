@@ -1,0 +1,35 @@
+import "@awesome.me/webawesome-pro/dist/components/input/input.js";
+import { faMagnifyingGlass } from "@fortawesome/sharp-solid-svg-icons/faMagnifyingGlass";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+
+import { typed } from "~/lib/events";
+
+/** FilterField is a bar's filter: a search field named for assistive technology, its placeholder for the eye. */
+export function FilterField({
+  label,
+  placeholder,
+  value,
+  onChange,
+}: {
+  label: string;
+  placeholder: string;
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <wa-input
+      size="s"
+      label={label}
+      className="label-hidden"
+      placeholder={placeholder}
+      type="search"
+      with-clear
+      value={value}
+      onInput={(e) => onChange(typed(e))}
+    >
+      <span slot="start">
+        <FontAwesomeIcon icon={faMagnifyingGlass} />
+      </span>
+    </wa-input>
+  );
+}

@@ -1,8 +1,5 @@
-import "@awesome.me/webawesome-pro/dist/components/combobox/combobox.js";
-import "@awesome.me/webawesome-pro/dist/components/option/option.js";
 import "@awesome.me/webawesome-pro/dist/components/radio-group/radio-group.js";
 import "@awesome.me/webawesome-pro/dist/components/radio/radio.js";
-import type WaCombobox from "@awesome.me/webawesome-pro/dist/components/combobox/combobox.js";
 import type WaRadioGroup from "@awesome.me/webawesome-pro/dist/components/radio-group/radio-group.js";
 import { faFileArrowDown } from "@fortawesome/sharp-solid-svg-icons/faFileArrowDown";
 import { useQuery } from "@tanstack/react-query";
@@ -20,6 +17,7 @@ import {
   ExtraArguments,
   PartlyNote,
   PathField,
+  PickMany,
   Switches,
   ToolsNote,
   dumpDirectory,
@@ -40,47 +38,6 @@ const contents: [DumpContent, string][] = [
   [DumpContent.SCHEMA_ONLY, "Schema only"],
   [DumpContent.DATA_ONLY, "Data only"],
 ];
-
-/**
- * PickMany picks several of many names by typing: a schema's or a table's. An option is named by its place, since
- * a name may hold a space, which a value cannot.
- */
-function PickMany({
-  label,
-  placeholder,
-  names,
-  picked,
-  onPick,
-}: {
-  label: string;
-  placeholder: string;
-  names: string[];
-  /** picked are the places of the names picked, in the order they were. */
-  picked: number[];
-  onPick: (places: number[]) => void;
-}) {
-  return (
-    <wa-combobox
-      label={label}
-      placeholder={placeholder}
-      className="mono-value"
-      multiple
-      with-clear
-      max-options-visible={0}
-      value={picked.filter((place) => place >= 0).map(String)}
-      onInput={(e) => {
-        const value = (e.target as WaCombobox).value;
-        onPick((Array.isArray(value) ? value : []).map(Number));
-      }}
-    >
-      {names.map((name, place) => (
-        <wa-option key={name} value={String(place)} className="mono">
-          {name}
-        </wa-option>
-      ))}
-    </wa-combobox>
-  );
-}
 
 /**
  * DumpDialog writes a dump of the connection's database with the database's own tool: what to dump, its content

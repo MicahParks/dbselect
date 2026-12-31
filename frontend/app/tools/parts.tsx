@@ -1,8 +1,11 @@
 import "@awesome.me/webawesome-pro/dist/components/button/button.js";
 import "@awesome.me/webawesome-pro/dist/components/callout/callout.js";
 import "@awesome.me/webawesome-pro/dist/components/checkbox/checkbox.js";
+import "@awesome.me/webawesome-pro/dist/components/combobox/combobox.js";
 import "@awesome.me/webawesome-pro/dist/components/input/input.js";
+import "@awesome.me/webawesome-pro/dist/components/option/option.js";
 import type WaCheckbox from "@awesome.me/webawesome-pro/dist/components/checkbox/checkbox.js";
+import type WaCombobox from "@awesome.me/webawesome-pro/dist/components/combobox/combobox.js";
 import { faCheck } from "@fortawesome/sharp-solid-svg-icons/faCheck";
 import { faCircleInfo } from "@fortawesome/sharp-solid-svg-icons/faCircleInfo";
 import { faFolderOpen } from "@fortawesome/sharp-solid-svg-icons/faFolderOpen";
@@ -226,5 +229,52 @@ export function PathField({
         </wa-button>
       )}
     </div>
+  );
+}
+
+/**
+ * PickMany picks several of many names by typing: a schema's, a table's, or a column's. An option is named by
+ * its place, since a name may hold a space, which a value cannot.
+ */
+export function PickMany({
+  label,
+  placeholder,
+  hint,
+  size,
+  names,
+  picked,
+  onPick,
+}: {
+  label: string;
+  placeholder: string;
+  hint?: string;
+  size?: "s" | "m";
+  names: string[];
+  /** picked are the places of the names picked, in the order they were. */
+  picked: number[];
+  onPick: (places: number[]) => void;
+}) {
+  return (
+    <wa-combobox
+      label={label}
+      placeholder={placeholder}
+      hint={hint}
+      size={size}
+      className="mono-value"
+      multiple
+      with-clear
+      max-options-visible={0}
+      value={picked.filter((place) => place >= 0).map(String)}
+      onInput={(e) => {
+        const value = (e.target as WaCombobox).value;
+        onPick((Array.isArray(value) ? value : []).map(Number));
+      }}
+    >
+      {names.map((name, place) => (
+        <wa-option key={name} value={String(place)} className="mono">
+          {name}
+        </wa-option>
+      ))}
+    </wa-combobox>
   );
 }

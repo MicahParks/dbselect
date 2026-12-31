@@ -152,8 +152,12 @@ func (c *conn) prepare(query string, args []driver.NamedValue) (*sqlite.Stmt, er
 			stmt.BindNull(arg.Ordinal)
 		case string:
 			stmt.BindText(arg.Ordinal, v)
+		case []byte:
+			stmt.BindBytes(arg.Ordinal, v)
 		case int64:
 			stmt.BindInt64(arg.Ordinal, v)
+		case float64:
+			stmt.BindFloat(arg.Ordinal, v)
 		default:
 			_ = stmt.Finalize()
 			return nil, fmt.Errorf("sqlite: a %T parameter is not supported", v)

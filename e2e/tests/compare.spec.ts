@@ -1,4 +1,3 @@
-import { randomBytes } from "node:crypto";
 import { rmSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 
@@ -13,39 +12,10 @@ import {
   expectAccessible,
   flip,
   openDialog,
-  postgres,
+  pick,
   toast,
+  withSchemas,
 } from "./helpers";
-
-/**
- * withSchemas makes two schemas of a test's own in the compose PostgreSQL, SRC and TGT in the statements given,
- * runs the test's body on their names, and drops them however it ends: the server is every session's.
- */
-async function withSchemas(
-  statements: string,
-  body: (source: string, target: string) => Promise<void>,
-) {
-  const tag = randomBytes(4).toString("hex");
-  const source = `cmp_src_${tag}`;
-  const target = `cmp_tgt_${tag}`;
-  await postgres(
-    `CREATE SCHEMA ${source}; CREATE SCHEMA ${target}; ` +
-      statements.replaceAll("SRC", source).replaceAll("TGT", target),
-  );
-  try {
-    await body(source, target);
-  } finally {
-    await postgres(
-      `DROP SCHEMA IF EXISTS ${source} CASCADE; DROP SCHEMA IF EXISTS ${target} CASCADE`,
-    );
-  }
-}
-
-/** pick picks an option of one of a compare's four fields. */
-async function pick(page: Page, field: string, option: string | RegExp) {
-  await page.getByRole("combobox", { name: field }).click();
-  await page.getByRole("option", { name: option, exact: typeof option === "string" }).click();
-}
 
 /** openAsSQL opens the checked changes' statements in a query tab, unrun, and sees statement among them. */
 async function openAsSQL(page: Page, statement: string) {

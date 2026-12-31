@@ -114,6 +114,8 @@ A MariaDB statement waiting for a metadata lock, such as an `ALTER TABLE`, names
 
 There's no **Switch database**, since every database on the server is already a schema in the sidebar, and you can query across them.
 
+**Compare data…**, in the same menu, finds the rows that differ from another database's, and syncs the ones you choose ([Data compare](/docs/data-compare)).
+
 ## AI clients
 
 MySQL and MariaDB enforce read-only for an AI client. Its `query` tool runs each statement by itself in a session set to `SET SESSION TRANSACTION READ ONLY`. That holds even for a statement that would otherwise commit first and then write.

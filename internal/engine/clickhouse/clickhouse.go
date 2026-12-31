@@ -150,6 +150,7 @@ var support = []engine.Support{
 	engine.Full(dbselectv1.Capability_CAPABILITY_READ_ONLY_LOGIN, ""),
 	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_ER_DIAGRAM, "ClickHouse has no foreign keys"),
 	engine.TierTwo(dbselectv1.Capability_CAPABILITY_SCHEMA_COMPARE),
+	engine.TierTwo(dbselectv1.Capability_CAPABILITY_DATA_COMPARE),
 	engine.NoDumpTool(),
 	engine.Full(dbselectv1.Capability_CAPABILITY_READ_ONLY_SESSION, "readonly on every statement, which the session cannot change"),
 	engine.Full(dbselectv1.Capability_CAPABILITY_CANCEL_QUERY, "KILL QUERY, which needs SELECT on system.processes"),

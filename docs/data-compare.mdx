@@ -1,0 +1,128 @@
+Data compare finds the rows that differ between two databases, then syncs the ones you choose. It reads every row, and the two can be different database engines, such as MySQL and PostgreSQL®.
+
+## Compare two databases' rows
+
+Compare any two schemas whose connections are open, such as staging and production.
+
+1. Choose **Compare data…** in the connection menu, under the connection's name at the top left. To compare one table, choose it under that table's **Table actions** instead.
+2. Under **Source**, pick an open connection and one of its schemas: the rows as they should be. The **Target** is this connection, and the one a sync changes.
+3. Uncheck a table to leave it out. Tables are paired by name, and each line shows the key that names its rows.
+4. Choose **Compare N tables**.
+
+<Shot
+  name="data-compare"
+  alt="The Compare tab's data: the plans table with an insert and two updates, its updates open, and each changed value beside the one it replaces."
+/>
+
+dbSelect reads every row of both sides. It doesn't load the tables into memory, so their size only affects how long a compare takes. The compare continues while you work in another tab.
+
+**Structure** and **Data**, at the top of the tab, switch between the two schemas' tables and their rows. [Schema compare](/docs/schema-compare) covers **Structure**, which needs two databases of the same engine.
+
+## Read the differences
+
+Each table that differs has an exact count for each kind of row, and a box to choose it.
+
+| Mark | Kind   | What a sync does to the target                  | Starts    |
+| ---- | ------ | ----------------------------------------------- | --------- |
+| `+`  | Insert | Adds a row only the source has.                 | Checked   |
+| `~`  | Update | Changes a row both have to the source's values. | Checked   |
+| `-`  | Delete | Deletes a row only the target has.              | Unchecked |
+
+Choose a table's name to see its rows. An update shows only the columns that differ, with the target's value struck out before the source's. **All columns** shows the rest, and the arrow beside a key opens the whole row.
+
+Uncheck a row to leave it out. To sync only a few rows, uncheck their kind and then check each row.
+
+Up to 500 rows of each kind in a table are listed, fewer if they're long. The rest are counted, and are synced only with their whole kind.
+
+Tables whose rows are the same are counted together on one line. A table that can't be compared is listed first, with the reason.
+
+## Choose what is compared
+
+Choose **Narrow** beside a table, before you compare or after **Change tables**, to compare less of it or to pair it differently.
+
+<Shot
+  name="data-compare-narrow"
+  alt="The monitors table's narrowing open: its source table, the columns compared, its key, and a WHERE for each side."
+/>
+
+| Setting                                      | What it does                                                                          |
+| -------------------------------------------- | ------------------------------------------------------------------------------------- |
+| **Source table**                             | Pairs the table with one of another name.                                             |
+| **Columns compared**                         | Leaves a column out, such as `updated_at`, or pairs it with one of another name.      |
+| **Key**                                      | Picks the columns that name one row. A table with no primary or unique key needs one. |
+| **Source rows where**, **Target rows where** | Compares only the rows that match, in each database's own SQL.                        |
+
+If the columns you pick as a key name two rows, that table's compare stops with an error.
+
+A `WHERE` on only one side makes the other side's extra rows look like inserts or deletes, so narrow both sides the same way.
+
+## Sync the rows you choose
+
+Check the rows you want, then write them to the target in one step.
+
+1. Check the kinds and rows to sync. To check every delete, choose **Check deletes too** under **More** (⋯).
+2. Choose **Apply N rows**. If a delete is checked, dbSelect names each table and how many rows it loses. Type the table's name, or the target schema's if there are several.
+3. If a delete reaches rows in other tables through a foreign key, dbSelect counts them and asks again before anything is written.
+
+<Shot
+  name="data-compare-apply"
+  alt="The Apply confirmation for four deletes from api_keys, with a field to type the table's name."
+/>
+
+On a read-only connection the tab compares but has no **Apply**. A connection that [confirms writes](/docs/connecting#confirm-writes) asks before every sync.
+
+PostgreSQL and Oracle® don't move a sequence past the numbers a sync inserts. **Move sequences** does, so the next new row doesn't collide with one of them. It starts checked.
+
+### Save the sync as SQL
+
+**Save as SQL file…** writes the checked rows as a script for the target's database. **Open as SQL** puts a script of up to 1 MiB in a new query tab. Neither runs it.
+
+The script doesn't check that a row is still as it was compared, so run it soon. For `sqlcmd`, SQL\*Plus, and `sqlite3`, its first lines name the options that stop it at an error.
+
+## What keeps the target safe
+
+A sync writes only what you reviewed, and keeps all of it or none.
+
+- **The source is never written.** Only the target changes.
+- **One transaction holds every table.** If the database refuses a row, or you cancel, nothing is kept. dbSelect names the table and the row.
+- **A row that changed since the compare stops the sync.** Compare again to see it as it is now.
+- **Each written row is read back.** If the target would keep another value, such as text cut to the column's length, nothing is kept.
+- **Rows are written in the order foreign keys need**, even if two tables reference each other.
+- **Triggers on the target fire** as they would for any write. dbSelect never turns one off, and counts the rows a trigger changed.
+- **Your data stays on your machine.** dbSelect writes rows to disk only in a file you save.
+
+## How values are compared
+
+A source value is compared as the target's column would store it, so every difference is one a sync can end.
+
+If the target's column stores less, such as `numeric(10,2)` receiving `1.005`, the values are compared after rounding. The table names the column and counts the values that lose something.
+
+| Values                          | Count as the same if                                                                     |
+| ------------------------------- | ---------------------------------------------------------------------------------------- |
+| Numbers                         | They're the same number: `1.50` and `1.5` match.                                         |
+| Booleans                        | `true` matches `1`, and `false` matches `0`.                                             |
+| Text                            | They're the same characters, case and accents included, whatever the column's collation. |
+| Fixed-length text               | They match after the spaces that pad them.                                               |
+| Timestamps with a time zone     | They name the same moment. If both columns store an offset, the offsets must match too.  |
+| JSON                            | They hold the same JSON, whatever the order of its keys.                                 |
+| Empty text, if a side is Oracle | Both are empty or `NULL`, since Oracle stores empty text as `NULL`.                      |
+
+Generated columns, and SQL Server's `rowversion`, are left out, since only the database writes them. Arrays, ranges, intervals, and spatial and XML types are compared only between two databases of the same engine. Any column left out is listed with the reason.
+
+## Databases
+
+Data compare works on six databases, in any pairing. Each limits a compare or a sync in its own way.
+
+| Database        | What to know                                                                                                                                                                                              |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| PostgreSQL      | A sync also moves a sequence past the numbers it inserts, in the same transaction. A table that others inherit from is compared without their rows.                                                       |
+| MySQL, MariaDB® | A MyISAM table is compared but not synced, since it has no transactions. A row written while it's read may be missed or read twice.                                                                       |
+| SQLite          | Between two files, a value is compared as it's stored, so the text `5` and the number `5` differ. A sync of a file without a write-ahead log holds its changes in memory until it commits.                |
+| SQL Server      | A compare reads every table at one moment only if the database allows snapshot isolation. Otherwise a row written during the compare may be missed or read twice, and the tab says so.                    |
+| Oracle          | An empty `BLOB` counts as `NULL`. A `GENERATED ALWAYS` identity takes no inserted number, so its table takes no inserts. Sequences move right after the sync commits, since moving one commits by itself. |
+
+The [capability table](/docs/capabilities) shows data compare for every database.
+
+## AI clients
+
+An AI client has no tool for data compare. Through the MCP server, it can still [query both databases](/docs/ai-clients) itself.
