@@ -313,7 +313,7 @@ const fileKinds = {
   },
   // Data files, and a database's dump, which opens by itself.
   data: {
-    title: "Open data files or a database dump",
+    title: "Open files",
     filter: {
       name: "Data files and database dumps",
       extensions: [
@@ -322,6 +322,13 @@ const fileKinds = {
         "tab",
         "psv",
         "txt",
+        "xlsx",
+        "xlsm",
+        "json",
+        "jsonl",
+        "ndjson",
+        "geojson",
+        "dbf",
         "sql",
         "dump",
         "gz",

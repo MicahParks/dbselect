@@ -2,8 +2,8 @@
 // @generated from file dbselect/v1/files.proto (package dbselect.v1, edition 2024)
 /* eslint-disable */
 
-import type { GenFile, GenMessage } from "@bufbuild/protobuf/codegenv2";
-import { fileDesc, messageDesc } from "@bufbuild/protobuf/codegenv2";
+import type { GenEnum, GenFile, GenMessage } from "@bufbuild/protobuf/codegenv2";
+import { enumDesc, fileDesc, messageDesc } from "@bufbuild/protobuf/codegenv2";
 import type { ResultSet, RowProblem } from "./result_pb";
 import { file_dbselect_v1_result } from "./result_pb";
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
@@ -14,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file dbselect/v1/files.proto.
  */
 export const file_dbselect_v1_files: GenFile = /*@__PURE__*/
-  fileDesc("ChdkYnNlbGVjdC92MS9maWxlcy5wcm90bxILZGJzZWxlY3QudjEiMQoJRGF0YUZpbGVzEiQKBWZpbGVzGAEgAygLMhUuZGJzZWxlY3QudjEuRGF0YUZpbGUiSwoIRGF0YUZpbGUSDAoEcGF0aBgBIAEoCRIjCgNjc3YYAiABKAsyFi5kYnNlbGVjdC52MS5Dc3ZMYXlvdXQSDAoEZHVtcBgKIAEoCCJPCglDc3ZMYXlvdXQSEQoJZGVsaW1pdGVyGAEgASgJEg0KBXF1b3RlGAIgASgJEg4KBmhlYWRlchgDIAEoCBIQCghlbmNvZGluZxgEIAEoCSIsCgxVbm9wZW5lZEZpbGUSDAoEcGF0aBgBIAEoCRIOCgZyZWFzb24YAiABKAkiqwMKCE9wZW5GaWxlEiMKBGZpbGUYASABKAsyFS5kYnNlbGVjdC52MS5EYXRhRmlsZRIoCghkZXRlY3RlZBgCIAEoCzIWLmRic2VsZWN0LnYxLkNzdkxheW91dBIMCgRzaXplGAMgASgEEi8KC21vZGlmeV90aW1lGAQgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBISCgpyZWFkX2J5dGVzGAUgASgEEgwKBHJvd3MYBiABKAQSDAoEZG9uZRgHIAEoCBINCgVlcnJvchgIIAEoCRIPCgdjaGFuZ2VkGAkgASgJEgwKBGdvbmUYCiABKAgSFAoMY3VycmVudF9zaXplGAsgASgEEjcKE2N1cnJlbnRfbW9kaWZ5X3RpbWUYDCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEg4KBmZpZWxkcxgNIAEoDRISCgpzaG9ydF9yb3dzGA4gASgEEhEKCWxvbmdfcm93cxgPIAEoBBIXCg91bnJlYWRhYmxlX3Jvd3MYECABKAQSFAoMdW5jbG9zZWRfcm93GBEgASgEInIKC0ZpbGVQcm9ibGVtEiUKBGtpbmQYASABKA4yFy5kYnNlbGVjdC52MS5Sb3dQcm9ibGVtEgsKA3JvdxgCIAEoBBIOCgZmaWVsZHMYAyABKA0SDAoEdGV4dBgEIAEoCRIRCgl0cnVuY2F0ZWQYBSABKAgiiwEKDUNvbHVtblN1bW1hcnkSEQoJbnVsbF9yb3dzGAEgASgEEhIKCmVtcHR5X3Jvd3MYAiABKAQSEAoIZGlzdGluY3QYAyABKAQSDQoFbGVhc3QYBCABKAkSEAoIZ3JlYXRlc3QYBSABKAkSCwoDc3VtGAYgASgJEhMKC3N1bV9yb3VuZGVkGAcgASgIIocBCgtGaWxlUHJldmlldxImCgZsYXlvdXQYASABKAsyFi5kYnNlbGVjdC52MS5Dc3ZMYXlvdXQSKAoIZGV0ZWN0ZWQYAiABKAsyFi5kYnNlbGVjdC52MS5Dc3ZMYXlvdXQSJgoGcmVzdWx0GAMgASgLMhYuZGJzZWxlY3QudjEuUmVzdWx0U2V0YghlZGl0aW9uc3DpBw", [file_dbselect_v1_result, file_google_protobuf_timestamp]);
+  fileDesc("ChdkYnNlbGVjdC92MS9maWxlcy5wcm90bxILZGJzZWxlY3QudjEiMQoJRGF0YUZpbGVzEiQKBWZpbGVzGAEgAygLMhUuZGJzZWxlY3QudjEuRGF0YUZpbGUixgEKCERhdGFGaWxlEgwKBHBhdGgYASABKAkSIwoDY3N2GAIgASgLMhYuZGJzZWxlY3QudjEuQ3N2TGF5b3V0EiUKBGpzb24YAyABKAsyFy5kYnNlbGVjdC52MS5Kc29uTGF5b3V0Ei0KCHdvcmtib29rGAQgASgLMhsuZGJzZWxlY3QudjEuV29ya2Jvb2tMYXlvdXQSIwoDZGJmGAUgASgLMhYuZGJzZWxlY3QudjEuRGJmTGF5b3V0EgwKBGR1bXAYCiABKAgiTwoKSnNvbkxheW91dBIjCgRyb3dzGAEgASgOMhUuZGJzZWxlY3QudjEuSnNvblJvd3MSDAoEcGF0aBgCIAEoCRIOCgZsZXZlbHMYAyABKA0iPAoJSnNvbkFycmF5EgwKBHBhdGgYASABKAkSEAoIZWxlbWVudHMYAiABKAQSDwoHb2JqZWN0cxgDIAEoBCI6Cg5Xb3JrYm9va0xheW91dBIoCgZzaGVldHMYASADKAsyGC5kYnNlbGVjdC52MS5TaGVldExheW91dCJoCgtTaGVldExheW91dBIMCgRuYW1lGAEgASgJEg0KBXJhbmdlGAIgASgJEhIKCmhlYWRlcl9yb3cYAyABKA0SEwoLaGVhZGVyX3Jvd3MYBCABKA0SEwoLZmlsbF9tZXJnZWQYBSABKAgi8AEKClNoZWV0RmFjdHMSEAoId29ya2Jvb2sYASABKAkSEAoIcG9zaXRpb24YAiABKA0SDgoGc2hlZXRzGAMgASgNEg0KBXJhbmdlGAQgASgJEg4KBmhpZGRlbhgFIAEoCBIRCglkYXRlczE5MDQYBiABKAgSDgoGbWFjcm9zGAcgASgIEiYKBW5hbWVzGAggAygLMhcuZGJzZWxlY3QudjEuTmFtZWRSYW5nZRIQCghsZWZ0X291dBgJIAEoDRISCgplbXB0eV9yb3dzGAogASgEEg4KBmFjdGl2ZRgLIAEoCBIOCgZvdGhlcnMYDCABKA0iKQoKTmFtZWRSYW5nZRIMCgRuYW1lGAEgASgJEg0KBXJhbmdlGAIgASgJIkcKCURiZkxheW91dBIQCghlbmNvZGluZxgBIAEoCRIoCgdkZWxldGVkGAIgASgOMhcuZGJzZWxlY3QudjEuRGJmRGVsZXRlZCKZAQoIRGJmRmFjdHMSDwoHdmVyc2lvbhgBIAEoCRIVCg1lbmNvZGluZ19mcm9tGAIgASgJEhQKDGRlbGV0ZWRfcm93cxgDIAEoBBIRCglzaGFwZWZpbGUYBCABKAgSFAoMbWlzc2luZ19tZW1vGAUgASgJEhQKDG1lbW9fY29sdW1ucxgGIAMoCRIQCghwcm9taXNlZBgHIAEoBCJPCglDc3ZMYXlvdXQSEQoJZGVsaW1pdGVyGAEgASgJEg0KBXF1b3RlGAIgASgJEg4KBmhlYWRlchgDIAEoCBIQCghlbmNvZGluZxgEIAEoCSIsCgxVbm9wZW5lZEZpbGUSDAoEcGF0aBgBIAEoCRIOCgZyZWFzb24YAiABKAkipQYKCE9wZW5GaWxlEiMKBGZpbGUYASABKAsyFS5kYnNlbGVjdC52MS5EYXRhRmlsZRIoCghkZXRlY3RlZBgCIAEoCzIWLmRic2VsZWN0LnYxLkNzdkxheW91dBIMCgRzaXplGAMgASgEEi8KC21vZGlmeV90aW1lGAQgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBISCgpyZWFkX2J5dGVzGAUgASgEEgwKBHJvd3MYBiABKAQSDAoEZG9uZRgHIAEoCBINCgVlcnJvchgIIAEoCRIPCgdjaGFuZ2VkGAkgASgJEgwKBGdvbmUYCiABKAgSFAoMY3VycmVudF9zaXplGAsgASgEEjcKE2N1cnJlbnRfbW9kaWZ5X3RpbWUYDCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEg4KBmZpZWxkcxgNIAEoDRISCgpzaG9ydF9yb3dzGA4gASgEEhEKCWxvbmdfcm93cxgPIAEoBBIXCg91bnJlYWRhYmxlX3Jvd3MYECABKAQSFAoMdW5jbG9zZWRfcm93GBEgASgEEi4KDWRldGVjdGVkX2pzb24YEiABKAsyFy5kYnNlbGVjdC52MS5Kc29uTGF5b3V0EiYKBmFycmF5cxgTIAMoCzIWLmRic2VsZWN0LnYxLkpzb25BcnJheRInCgVzaGVldBgUIAEoCzIYLmRic2VsZWN0LnYxLlNoZWV0TGF5b3V0EjAKDmRldGVjdGVkX3NoZWV0GBUgASgLMhguZGJzZWxlY3QudjEuU2hlZXRMYXlvdXQSLAoLc2hlZXRfZmFjdHMYFiABKAsyFy5kYnNlbGVjdC52MS5TaGVldEZhY3RzEiwKDGRldGVjdGVkX2RiZhgXIAEoCzIWLmRic2VsZWN0LnYxLkRiZkxheW91dBIoCglkYmZfZmFjdHMYGCABKAsyFS5kYnNlbGVjdC52MS5EYmZGYWN0cxImCgZpc3N1ZXMYGSADKAsyFi5kYnNlbGVjdC52MS5GaWxlSXNzdWUSFwoPbmFtZWRfb3RoZXJ3aXNlGBogASgJIkUKCUZpbGVJc3N1ZRIKCgJpZBgBIAEoCRINCgV0aXRsZRgCIAEoCRIOCgZkZXRhaWwYAyABKAkSDQoFY291bnQYBCABKAQikQEKC0ZpbGVQcm9ibGVtEiUKBGtpbmQYASABKA4yFy5kYnNlbGVjdC52MS5Sb3dQcm9ibGVtEgsKA3JvdxgCIAEoBBIOCgZmaWVsZHMYAyABKA0SDAoEdGV4dBgEIAEoCRIRCgl0cnVuY2F0ZWQYBSABKAgSDQoFaXNzdWUYBiABKAkSDgoGY29sdW1uGAcgASgJIosBCg1Db2x1bW5TdW1tYXJ5EhEKCW51bGxfcm93cxgBIAEoBBISCgplbXB0eV9yb3dzGAIgASgEEhAKCGRpc3RpbmN0GAMgASgEEg0KBWxlYXN0GAQgASgJEhAKCGdyZWF0ZXN0GAUgASgJEgsKA3N1bRgGIAEoCRITCgtzdW1fcm91bmRlZBgHIAEoCCKHAQoLRmlsZVByZXZpZXcSJgoGbGF5b3V0GAEgASgLMhYuZGJzZWxlY3QudjEuQ3N2TGF5b3V0EigKCGRldGVjdGVkGAIgASgLMhYuZGJzZWxlY3QudjEuQ3N2TGF5b3V0EiYKBnJlc3VsdBgDIAEoCzIWLmRic2VsZWN0LnYxLlJlc3VsdFNldCqRAQoISnNvblJvd3MSGQoVSlNPTl9ST1dTX1VOU1BFQ0lGSUVEEAASEwoPSlNPTl9ST1dTX0FSUkFZEAESEwoPSlNPTl9ST1dTX0xJTkVTEAISFAoQSlNPTl9ST1dTX1ZBTFVFUxADEhQKEEpTT05fUk9XU19JTlNJREUQBBIUChBKU09OX1JPV1NfT0JKRUNUEAUqcAoKRGJmRGVsZXRlZBIbChdEQkZfREVMRVRFRF9VTlNQRUNJRklFRBAAEhkKFURCRl9ERUxFVEVEX0xFQVZFX09VVBABEhQKEERCRl9ERUxFVEVEX1NIT1cQAhIUChBEQkZfREVMRVRFRF9PTkxZEANiCGVkaXRpb25zcOkH", [file_dbselect_v1_result, file_google_protobuf_timestamp]);
 
 /**
  * DataFiles are files opened together as the tables of one read-only connection.
@@ -47,11 +47,27 @@ export type DataFile = Message<"dbselect.v1.DataFile"> & {
   path: string;
 
   /**
-   * csv is how a CSV file is read.
+   * csv is how a CSV file is read, json a JSON file, workbook an Excel workbook, and dbf a dBASE file. One at most is
+   * set, and is what the file is read as; with none, that is found.
    *
    * @generated from field: dbselect.v1.CsvLayout csv = 2;
    */
   csv?: CsvLayout | undefined;
+
+  /**
+   * @generated from field: dbselect.v1.JsonLayout json = 3;
+   */
+  json?: JsonLayout | undefined;
+
+  /**
+   * @generated from field: dbselect.v1.WorkbookLayout workbook = 4;
+   */
+  workbook?: WorkbookLayout | undefined;
+
+  /**
+   * @generated from field: dbselect.v1.DbfLayout dbf = 5;
+   */
+  dbf?: DbfLayout | undefined;
 
   /**
    * dump is a database's dump, whose tables are the connection's: set by the server alone, on a connection.
@@ -67,6 +83,328 @@ export type DataFile = Message<"dbselect.v1.DataFile"> & {
  */
 export const DataFileSchema: GenMessage<DataFile> = /*@__PURE__*/
   messageDesc(file_dbselect_v1_files, 1);
+
+/**
+ * JsonLayout is how a JSON file is read. In a request, an unset field is detected.
+ *
+ * @generated from message dbselect.v1.JsonLayout
+ */
+export type JsonLayout = Message<"dbselect.v1.JsonLayout"> & {
+  /**
+   * @generated from field: dbselect.v1.JsonRows rows = 1;
+   */
+  rows: JsonRows;
+
+  /**
+   * path is where the array is under INSIDE, the names that lead to it joined by dots.
+   *
+   * @generated from field: string path = 2;
+   */
+  path: string;
+
+  /**
+   * levels is how many levels of nested objects become columns, zero none: a nested value is then JSON in one column.
+   *
+   * @generated from field: uint32 levels = 3;
+   */
+  levels: number;
+};
+
+/**
+ * Describes the message dbselect.v1.JsonLayout.
+ * Use `create(JsonLayoutSchema)` to create a new message.
+ */
+export const JsonLayoutSchema: GenMessage<JsonLayout> = /*@__PURE__*/
+  messageDesc(file_dbselect_v1_files, 2);
+
+/**
+ * JsonArray is an array inside a JSON file.
+ *
+ * @generated from message dbselect.v1.JsonArray
+ */
+export type JsonArray = Message<"dbselect.v1.JsonArray"> & {
+  /**
+   * @generated from field: string path = 1;
+   */
+  path: string;
+
+  /**
+   * elements is how many it holds, and objects how many of those are objects.
+   *
+   * @generated from field: uint64 elements = 2;
+   */
+  elements: bigint;
+
+  /**
+   * @generated from field: uint64 objects = 3;
+   */
+  objects: bigint;
+};
+
+/**
+ * Describes the message dbselect.v1.JsonArray.
+ * Use `create(JsonArraySchema)` to create a new message.
+ */
+export const JsonArraySchema: GenMessage<JsonArray> = /*@__PURE__*/
+  messageDesc(file_dbselect_v1_files, 3);
+
+/**
+ * WorkbookLayout is how a workbook is read, by the sheets that are read another way than detected.
+ *
+ * @generated from message dbselect.v1.WorkbookLayout
+ */
+export type WorkbookLayout = Message<"dbselect.v1.WorkbookLayout"> & {
+  /**
+   * @generated from field: repeated dbselect.v1.SheetLayout sheets = 1;
+   */
+  sheets: SheetLayout[];
+};
+
+/**
+ * Describes the message dbselect.v1.WorkbookLayout.
+ * Use `create(WorkbookLayoutSchema)` to create a new message.
+ */
+export const WorkbookLayoutSchema: GenMessage<WorkbookLayout> = /*@__PURE__*/
+  messageDesc(file_dbselect_v1_files, 4);
+
+/**
+ * SheetLayout is how a workbook's sheet is read. In a request, an unset field but name is detected.
+ *
+ * @generated from message dbselect.v1.SheetLayout
+ */
+export type SheetLayout = Message<"dbselect.v1.SheetLayout"> & {
+  /**
+   * @generated from field: string name = 1;
+   */
+  name: string;
+
+  /**
+   * range is the cells read, "B3:H1204"; empty is all that are in use.
+   *
+   * @generated from field: string range = 2;
+   */
+  range: string;
+
+  /**
+   * header_row is the sheet's row that names the columns, zero for none, and header_rows how many from it on do.
+   *
+   * @generated from field: uint32 header_row = 3;
+   */
+  headerRow: number;
+
+  /**
+   * @generated from field: uint32 header_rows = 4;
+   */
+  headerRows: number;
+
+  /**
+   * fill_merged gives a merged cell's value to every cell it covers.
+   *
+   * @generated from field: bool fill_merged = 5;
+   */
+  fillMerged: boolean;
+};
+
+/**
+ * Describes the message dbselect.v1.SheetLayout.
+ * Use `create(SheetLayoutSchema)` to create a new message.
+ */
+export const SheetLayoutSchema: GenMessage<SheetLayout> = /*@__PURE__*/
+  messageDesc(file_dbselect_v1_files, 5);
+
+/**
+ * SheetFacts are what a table's sheet is.
+ *
+ * @generated from message dbselect.v1.SheetFacts
+ */
+export type SheetFacts = Message<"dbselect.v1.SheetFacts"> & {
+  /**
+   * workbook is its file's name without the folder, position its place among the sheets, from 1, and sheets how many.
+   *
+   * @generated from field: string workbook = 1;
+   */
+  workbook: string;
+
+  /**
+   * @generated from field: uint32 position = 2;
+   */
+  position: number;
+
+  /**
+   * @generated from field: uint32 sheets = 3;
+   */
+  sheets: number;
+
+  /**
+   * range is the cells read, whatever the layout says.
+   *
+   * @generated from field: string range = 4;
+   */
+  range: string;
+
+  /**
+   * @generated from field: bool hidden = 5;
+   */
+  hidden: boolean;
+
+  /**
+   * @generated from field: bool dates1904 = 6;
+   */
+  dates1904: boolean;
+
+  /**
+   * macros says that the workbook holds some, which are not run.
+   *
+   * @generated from field: bool macros = 7;
+   */
+  macros: boolean;
+
+  /**
+   * names are the ranges the workbook gives a name on this sheet.
+   *
+   * @generated from field: repeated dbselect.v1.NamedRange names = 8;
+   */
+  names: NamedRange[];
+
+  /**
+   * left_out are the rows above the header, and empty_rows those with no cell filled.
+   *
+   * @generated from field: uint32 left_out = 9;
+   */
+  leftOut: number;
+
+  /**
+   * @generated from field: uint64 empty_rows = 10;
+   */
+  emptyRows: bigint;
+
+  /**
+   * active says that it is the sheet Excel last showed, and others how many of the workbook's hold a chart or a macro
+   * and no cells: they are no tables.
+   *
+   * @generated from field: bool active = 11;
+   */
+  active: boolean;
+
+  /**
+   * @generated from field: uint32 others = 12;
+   */
+  others: number;
+};
+
+/**
+ * Describes the message dbselect.v1.SheetFacts.
+ * Use `create(SheetFactsSchema)` to create a new message.
+ */
+export const SheetFactsSchema: GenMessage<SheetFacts> = /*@__PURE__*/
+  messageDesc(file_dbselect_v1_files, 6);
+
+/**
+ * @generated from message dbselect.v1.NamedRange
+ */
+export type NamedRange = Message<"dbselect.v1.NamedRange"> & {
+  /**
+   * @generated from field: string name = 1;
+   */
+  name: string;
+
+  /**
+   * @generated from field: string range = 2;
+   */
+  range: string;
+};
+
+/**
+ * Describes the message dbselect.v1.NamedRange.
+ * Use `create(NamedRangeSchema)` to create a new message.
+ */
+export const NamedRangeSchema: GenMessage<NamedRange> = /*@__PURE__*/
+  messageDesc(file_dbselect_v1_files, 7);
+
+/**
+ * DbfLayout is how a dBASE file is read. In a request, an unset field is detected.
+ *
+ * @generated from message dbselect.v1.DbfLayout
+ */
+export type DbfLayout = Message<"dbselect.v1.DbfLayout"> & {
+  /**
+   * encoding is its name in lower case, as "cp850".
+   *
+   * @generated from field: string encoding = 1;
+   */
+  encoding: string;
+
+  /**
+   * @generated from field: dbselect.v1.DbfDeleted deleted = 2;
+   */
+  deleted: DbfDeleted;
+};
+
+/**
+ * Describes the message dbselect.v1.DbfLayout.
+ * Use `create(DbfLayoutSchema)` to create a new message.
+ */
+export const DbfLayoutSchema: GenMessage<DbfLayout> = /*@__PURE__*/
+  messageDesc(file_dbselect_v1_files, 8);
+
+/**
+ * DbfFacts are what a dBASE file is.
+ *
+ * @generated from message dbselect.v1.DbfFacts
+ */
+export type DbfFacts = Message<"dbselect.v1.DbfFacts"> & {
+  /**
+   * version is the kind of file its header names, "dBASE IV".
+   *
+   * @generated from field: string version = 1;
+   */
+  version: string;
+
+  /**
+   * encoding_from is what states the encoding: "the file", or a .cpg file's name; empty where nothing does.
+   *
+   * @generated from field: string encoding_from = 2;
+   */
+  encodingFrom: string;
+
+  /**
+   * @generated from field: uint64 deleted_rows = 3;
+   */
+  deletedRows: bigint;
+
+  /**
+   * shapefile says that the shapes the rows belong to are beside the file.
+   *
+   * @generated from field: bool shapefile = 4;
+   */
+  shapefile: boolean;
+
+  /**
+   * missing_memo is the memo file that is not beside it, and memo_columns the ones it holds.
+   *
+   * @generated from field: string missing_memo = 5;
+   */
+  missingMemo: string;
+
+  /**
+   * @generated from field: repeated string memo_columns = 6;
+   */
+  memoColumns: string[];
+
+  /**
+   * promised is how many rows the header says there are, where the file holds fewer whole ones.
+   *
+   * @generated from field: uint64 promised = 7;
+   */
+  promised: bigint;
+};
+
+/**
+ * Describes the message dbselect.v1.DbfFacts.
+ * Use `create(DbfFactsSchema)` to create a new message.
+ */
+export const DbfFactsSchema: GenMessage<DbfFacts> = /*@__PURE__*/
+  messageDesc(file_dbselect_v1_files, 9);
 
 /**
  * CsvLayout is how a CSV file's bytes are read as rows. In a request, an unset field is detected.
@@ -109,7 +447,7 @@ export type CsvLayout = Message<"dbselect.v1.CsvLayout"> & {
  * Use `create(CsvLayoutSchema)` to create a new message.
  */
 export const CsvLayoutSchema: GenMessage<CsvLayout> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_files, 2);
+  messageDesc(file_dbselect_v1_files, 10);
 
 /**
  * UnopenedFile is a file a connection opened without.
@@ -133,7 +471,7 @@ export type UnopenedFile = Message<"dbselect.v1.UnopenedFile"> & {
  * Use `create(UnopenedFileSchema)` to create a new message.
  */
 export const UnopenedFileSchema: GenMessage<UnopenedFile> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_files, 3);
+  messageDesc(file_dbselect_v1_files, 11);
 
 /**
  * OpenFile is a table's file as far as it has been read.
@@ -239,6 +577,61 @@ export type OpenFile = Message<"dbselect.v1.OpenFile"> & {
    * @generated from field: uint64 unclosed_row = 17;
    */
   unclosedRow: bigint;
+
+  /**
+   * What follows is of a file that is not CSV. The detected ones are what was found where the request set nothing.
+   *
+   * @generated from field: dbselect.v1.JsonLayout detected_json = 18;
+   */
+  detectedJson?: JsonLayout | undefined;
+
+  /**
+   * arrays are those inside a JSON file of one object.
+   *
+   * @generated from field: repeated dbselect.v1.JsonArray arrays = 19;
+   */
+  arrays: JsonArray[];
+
+  /**
+   * sheet is how the table's sheet is read, every part set.
+   *
+   * @generated from field: dbselect.v1.SheetLayout sheet = 20;
+   */
+  sheet?: SheetLayout | undefined;
+
+  /**
+   * @generated from field: dbselect.v1.SheetLayout detected_sheet = 21;
+   */
+  detectedSheet?: SheetLayout | undefined;
+
+  /**
+   * @generated from field: dbselect.v1.SheetFacts sheet_facts = 22;
+   */
+  sheetFacts?: SheetFacts | undefined;
+
+  /**
+   * @generated from field: dbselect.v1.DbfLayout detected_dbf = 23;
+   */
+  detectedDbf?: DbfLayout | undefined;
+
+  /**
+   * @generated from field: dbselect.v1.DbfFacts dbf_facts = 24;
+   */
+  dbfFacts?: DbfFacts | undefined;
+
+  /**
+   * issues are what is worth a look in what was read.
+   *
+   * @generated from field: repeated dbselect.v1.FileIssue issues = 25;
+   */
+  issues: FileIssue[];
+
+  /**
+   * named_otherwise is set where the file's name says another kind than it is, "xls, holds text".
+   *
+   * @generated from field: string named_otherwise = 26;
+   */
+  namedOtherwise: string;
 };
 
 /**
@@ -246,7 +639,43 @@ export type OpenFile = Message<"dbselect.v1.OpenFile"> & {
  * Use `create(OpenFileSchema)` to create a new message.
  */
 export const OpenFileSchema: GenMessage<OpenFile> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_files, 4);
+  messageDesc(file_dbselect_v1_files, 12);
+
+/**
+ * FileIssue is one kind of thing worth a look in a file.
+ *
+ * @generated from message dbselect.v1.FileIssue
+ */
+export type FileIssue = Message<"dbselect.v1.FileIssue"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string title = 2;
+   */
+  title: string;
+
+  /**
+   * detail explains it, and count is how many rows or cells it is true of.
+   *
+   * @generated from field: string detail = 3;
+   */
+  detail: string;
+
+  /**
+   * @generated from field: uint64 count = 4;
+   */
+  count: bigint;
+};
+
+/**
+ * Describes the message dbselect.v1.FileIssue.
+ * Use `create(FileIssueSchema)` to create a new message.
+ */
+export const FileIssueSchema: GenMessage<FileIssue> = /*@__PURE__*/
+  messageDesc(file_dbselect_v1_files, 13);
 
 /**
  * FileProblem is a row that is not as the others are.
@@ -282,6 +711,18 @@ export type FileProblem = Message<"dbselect.v1.FileProblem"> & {
    * @generated from field: bool truncated = 5;
    */
   truncated: boolean;
+
+  /**
+   * issue is the FileIssue the row is of, in a file that is not CSV, and column where in the row it is.
+   *
+   * @generated from field: string issue = 6;
+   */
+  issue: string;
+
+  /**
+   * @generated from field: string column = 7;
+   */
+  column: string;
 };
 
 /**
@@ -289,7 +730,7 @@ export type FileProblem = Message<"dbselect.v1.FileProblem"> & {
  * Use `create(FileProblemSchema)` to create a new message.
  */
 export const FileProblemSchema: GenMessage<FileProblem> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_files, 5);
+  messageDesc(file_dbselect_v1_files, 14);
 
 /**
  * ColumnSummary is what a column of a data file holds, over every row.
@@ -346,7 +787,7 @@ export type ColumnSummary = Message<"dbselect.v1.ColumnSummary"> & {
  * Use `create(ColumnSummarySchema)` to create a new message.
  */
 export const ColumnSummarySchema: GenMessage<ColumnSummary> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_files, 6);
+  messageDesc(file_dbselect_v1_files, 15);
 
 /**
  * FilePreview is a file's first rows as a layout reads them.
@@ -365,6 +806,8 @@ export type FilePreview = Message<"dbselect.v1.FilePreview"> & {
   detected?: CsvLayout | undefined;
 
   /**
+   * result is the rows as a table. A sheet's are its own, with its letters for columns.
+   *
    * @generated from field: dbselect.v1.ResultSet result = 3;
    */
   result?: ResultSet | undefined;
@@ -375,5 +818,93 @@ export type FilePreview = Message<"dbselect.v1.FilePreview"> & {
  * Use `create(FilePreviewSchema)` to create a new message.
  */
 export const FilePreviewSchema: GenMessage<FilePreview> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_files, 7);
+  messageDesc(file_dbselect_v1_files, 16);
+
+/**
+ * JsonRows is what of a JSON file is a row.
+ *
+ * @generated from enum dbselect.v1.JsonRows
+ */
+export enum JsonRows {
+  /**
+   * @generated from enum value: JSON_ROWS_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * ARRAY is the elements of the array that the file is.
+   *
+   * @generated from enum value: JSON_ROWS_ARRAY = 1;
+   */
+  ARRAY = 1,
+
+  /**
+   * LINES is each line.
+   *
+   * @generated from enum value: JSON_ROWS_LINES = 2;
+   */
+  LINES = 2,
+
+  /**
+   * VALUES is each of several values that follow one another, over any number of lines.
+   *
+   * @generated from enum value: JSON_ROWS_VALUES = 3;
+   */
+  VALUES = 3,
+
+  /**
+   * INSIDE is the elements of an array inside the file's one object, by its path.
+   *
+   * @generated from enum value: JSON_ROWS_INSIDE = 4;
+   */
+  INSIDE = 4,
+
+  /**
+   * OBJECT is the one object, as one row.
+   *
+   * @generated from enum value: JSON_ROWS_OBJECT = 5;
+   */
+  OBJECT = 5,
+}
+
+/**
+ * Describes the enum dbselect.v1.JsonRows.
+ */
+export const JsonRowsSchema: GenEnum<JsonRows> = /*@__PURE__*/
+  enumDesc(file_dbselect_v1_files, 0);
+
+/**
+ * DbfDeleted is what becomes of the rows a dBASE file marks deleted.
+ *
+ * @generated from enum dbselect.v1.DbfDeleted
+ */
+export enum DbfDeleted {
+  /**
+   * @generated from enum value: DBF_DELETED_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: DBF_DELETED_LEAVE_OUT = 1;
+   */
+  LEAVE_OUT = 1,
+
+  /**
+   * SHOW and ONLY have a column "deleted" say which they are.
+   *
+   * @generated from enum value: DBF_DELETED_SHOW = 2;
+   */
+  SHOW = 2,
+
+  /**
+   * @generated from enum value: DBF_DELETED_ONLY = 3;
+   */
+  ONLY = 3,
+}
+
+/**
+ * Describes the enum dbselect.v1.DbfDeleted.
+ */
+export const DbfDeletedSchema: GenEnum<DbfDeleted> = /*@__PURE__*/
+  enumDesc(file_dbselect_v1_files, 1);
 

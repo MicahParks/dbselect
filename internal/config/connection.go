@@ -1,6 +1,7 @@
 package config
 
 import (
+	"fmt"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -132,6 +133,83 @@ type DataFile struct {
 	Path string `json:"path"`
 	// CSV is how a CSV file is read; what it leaves out is detected.
 	CSV *CSVLayout `json:"csv,omitempty"`
+	// JSON, Workbook, and DBF are how a JSON file, an Excel workbook, and a dBASE file are.
+	JSON     *JSONLayout     `json:"json,omitempty"`
+	Workbook *WorkbookLayout `json:"workbook,omitempty"`
+	DBF      *DBFLayout      `json:"dbf,omitempty"`
+}
+
+type JSONLayout struct {
+	// Rows is "array", "lines", "values", "inside", or "object", and Path the array's under "inside".
+	Rows   string  `json:"rows,omitempty"`
+	Path   *string `json:"path,omitempty"`
+	Levels *uint32 `json:"levels,omitempty"`
+}
+
+type WorkbookLayout struct {
+	Sheets []SheetLayout `json:"sheets"`
+}
+
+type SheetLayout struct {
+	Name string `json:"name"`
+	// Range is the cells read, "B3:H1204", or a name the workbook gives some.
+	Range string `json:"range,omitempty"`
+	// HeaderRow is the sheet's row that names the columns, zero for none, and HeaderRows how many from it on do.
+	HeaderRow  *uint32 `json:"headerRow,omitempty"`
+	HeaderRows *uint32 `json:"headerRows,omitempty"`
+	FillMerged bool    `json:"fillMerged,omitempty"`
+}
+
+type DBFLayout struct {
+	Encoding string `json:"encoding,omitempty"`
+	// Deleted is "leave-out", "show", or "only".
+	Deleted string `json:"deleted,omitempty"`
+}
+
+var (
+	jsonRows = map[string]dbselectv1.JsonRows{
+		"array": dbselectv1.JsonRows_JSON_ROWS_ARRAY, "lines": dbselectv1.JsonRows_JSON_ROWS_LINES, "values": dbselectv1.JsonRows_JSON_ROWS_VALUES,
+		"inside": dbselectv1.JsonRows_JSON_ROWS_INSIDE, "object": dbselectv1.JsonRows_JSON_ROWS_OBJECT,
+	}
+	dbfDeleted = map[string]dbselectv1.DbfDeleted{
+		"leave-out": dbselectv1.DbfDeleted_DBF_DELETED_LEAVE_OUT, "show": dbselectv1.DbfDeleted_DBF_DELETED_SHOW, "only": dbselectv1.DbfDeleted_DBF_DELETED_ONLY,
+	}
+)
+
+// wordOf is what the config file calls a value.
+func wordOf[V comparable](words map[string]V, value V) string {
+	for word, v := range words {
+		if v == value {
+			return word
+		}
+	}
+	return ""
+}
+
+func set[V any](v V, has bool) *V {
+	if !has {
+		return nil
+	}
+	return &v
+}
+
+func (f DataFile) validate() error {
+	kinds := 0
+	for _, has := range []bool{f.CSV != nil, f.JSON != nil, f.Workbook != nil, f.DBF != nil} {
+		if has {
+			kinds++
+		}
+	}
+	if kinds > 1 {
+		return fmt.Errorf("%s is read one way, as csv, json, workbook, or dbf", f.Path)
+	}
+	if f.JSON != nil && f.JSON.Rows != "" && jsonRows[f.JSON.Rows] == 0 {
+		return fmt.Errorf("json.rows of %s is array, lines, values, inside, or object", f.Path)
+	}
+	if f.DBF != nil && f.DBF.Deleted != "" && dbfDeleted[f.DBF.Deleted] == 0 {
+		return fmt.Errorf("dbf.deleted of %s is leave-out, show, or only", f.Path)
+	}
+	return nil
 }
 
 type CSVLayout struct {
@@ -149,6 +227,29 @@ func DataFilesProto(files []DataFile) []*dbselectv1.DataFile {
 		file := dbselectv1.DataFile_builder{Path: new(f.Path)}
 		if l := f.CSV; l != nil {
 			file.Csv = dbselectv1.CsvLayout_builder{Delimiter: l.Delimiter, Quote: l.Quote, Header: l.Header, Encoding: l.Encoding}.Build()
+		}
+		if l := f.JSON; l != nil {
+			layout := dbselectv1.JsonLayout_builder{Path: l.Path, Levels: l.Levels}
+			if rows := jsonRows[l.Rows]; rows != 0 {
+				layout.Rows = &rows
+			}
+			file.Json = layout.Build()
+		}
+		if l := f.Workbook; l != nil {
+			layout := dbselectv1.WorkbookLayout_builder{}
+			for _, s := range l.Sheets {
+				layout.Sheets = append(layout.Sheets, dbselectv1.SheetLayout_builder{
+					Name: new(s.Name), Range: set(s.Range, s.Range != ""), HeaderRow: s.HeaderRow, HeaderRows: s.HeaderRows, FillMerged: set(true, s.FillMerged),
+				}.Build())
+			}
+			file.Workbook = layout.Build()
+		}
+		if l := f.DBF; l != nil {
+			layout := dbselectv1.DbfLayout_builder{Encoding: set(l.Encoding, l.Encoding != "")}
+			if deleted := dbfDeleted[l.Deleted]; deleted != 0 {
+				layout.Deleted = &deleted
+			}
+			file.Dbf = layout.Build()
 		}
 		out = append(out, file.Build())
 	}
@@ -176,6 +277,26 @@ func DataFilesOf(files []*dbselectv1.DataFile) []DataFile {
 			}
 			if layout != (CSVLayout{}) {
 				file.CSV = &layout
+			}
+		}
+		if l := f.GetJson(); l != nil {
+			layout := JSONLayout{Rows: wordOf(jsonRows, l.GetRows()), Path: set(l.GetPath(), l.HasPath() && l.GetPath() != ""), Levels: set(l.GetLevels(), l.HasLevels())}
+			if layout != (JSONLayout{}) {
+				file.JSON = &layout
+			}
+		}
+		if l := f.GetWorkbook(); len(l.GetSheets()) > 0 {
+			file.Workbook = &WorkbookLayout{}
+			for _, s := range l.GetSheets() {
+				file.Workbook.Sheets = append(file.Workbook.Sheets, SheetLayout{
+					Name: s.GetName(), Range: s.GetRange(), HeaderRow: set(s.GetHeaderRow(), s.HasHeaderRow()), HeaderRows: set(s.GetHeaderRows(), s.HasHeaderRows()), FillMerged: s.GetFillMerged(),
+				})
+			}
+		}
+		if l := f.GetDbf(); l != nil {
+			layout := DBFLayout{Encoding: l.GetEncoding(), Deleted: wordOf(dbfDeleted, l.GetDeleted())}
+			if layout != (DBFLayout{}) {
+				file.DBF = &layout
 			}
 		}
 		out = append(out, file)

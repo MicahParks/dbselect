@@ -352,6 +352,8 @@ type DataFiles interface {
 	OpenFile(table string) (*dbselectv1.OpenFile, error)
 	FileProblems(ctx context.Context, table string) ([]*dbselectv1.FileProblem, error)
 	SummarizeColumn(ctx context.Context, table, column string) (*dbselectv1.ColumnSummary, error)
+	// FindRow is how many rows come before a table's first whose Row.number is number or more, and whether it is that.
+	FindRow(ctx context.Context, table string, number uint64) (place uint64, found bool, err error)
 	// SetFiles changes the files open. One already open and asked for as it was is not read again, unless it changed on
 	// disk; one that was open and cannot be again is an error that changes nothing.
 	SetFiles(ctx context.Context, files []*dbselectv1.DataFile) error

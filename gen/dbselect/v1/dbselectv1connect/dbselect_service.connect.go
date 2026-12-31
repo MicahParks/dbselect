@@ -274,6 +274,9 @@ const (
 	// DbSelectServiceSummarizeFileColumnProcedure is the procedure name of the DbSelectService's
 	// SummarizeFileColumn RPC.
 	DbSelectServiceSummarizeFileColumnProcedure = "/dbselect.v1.DbSelectService/SummarizeFileColumn"
+	// DbSelectServiceFindFileRowProcedure is the procedure name of the DbSelectService's FindFileRow
+	// RPC.
+	DbSelectServiceFindFileRowProcedure = "/dbselect.v1.DbSelectService/FindFileRow"
 	// DbSelectServicePreviewFileProcedure is the procedure name of the DbSelectService's PreviewFile
 	// RPC.
 	DbSelectServicePreviewFileProcedure = "/dbselect.v1.DbSelectService/PreviewFile"
@@ -912,6 +915,13 @@ var (
 			Procedure:  DbSelectServiceSummarizeFileColumnProcedure,
 		}
 	})
+	dbSelectServiceFindFileRowSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_dbselect_v1_dbselect_service_proto.Services().ByName("DbSelectService").Methods().ByName("FindFileRow"),
+			Procedure:  DbSelectServiceFindFileRowProcedure,
+		}
+	})
 	dbSelectServicePreviewFileSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -1145,6 +1155,8 @@ type DbSelectServiceClient interface {
 	ListFileProblems(context.Context, *v1.ListFileProblemsRequest) (*v1.ListFileProblemsResponse, error)
 	// SummarizeFileColumn reads the whole of a table's data file for what one of its columns holds.
 	SummarizeFileColumn(context.Context, *v1.SummarizeFileColumnRequest) (*v1.SummarizeFileColumnResponse, error)
+	// FindFileRow finds the place of a row of a table's data file by its number, which rows left out make another.
+	FindFileRow(context.Context, *v1.FindFileRowRequest) (*v1.FindFileRowResponse, error)
 	// PreviewFile reads a data file's first rows by a layout: a POST, since it names a path.
 	PreviewFile(context.Context, *v1.PreviewFileRequest) (*v1.PreviewFileResponse, error)
 	// FindDumps says which of some paths are a database's dump, which opens by itself and not among data files: a POST,
@@ -1753,6 +1765,8 @@ type DbSelectServiceHandler interface {
 	ListFileProblems(context.Context, *v1.ListFileProblemsRequest) (*v1.ListFileProblemsResponse, error)
 	// SummarizeFileColumn reads the whole of a table's data file for what one of its columns holds.
 	SummarizeFileColumn(context.Context, *v1.SummarizeFileColumnRequest) (*v1.SummarizeFileColumnResponse, error)
+	// FindFileRow finds the place of a row of a table's data file by its number, which rows left out make another.
+	FindFileRow(context.Context, *v1.FindFileRowRequest) (*v1.FindFileRowResponse, error)
 	// PreviewFile reads a data file's first rows by a layout: a POST, since it names a path.
 	PreviewFile(context.Context, *v1.PreviewFileRequest) (*v1.PreviewFileResponse, error)
 	// FindDumps says which of some paths are a database's dump, which opens by itself and not among data files: a POST,
@@ -1861,6 +1875,7 @@ func RegisterDbSelectServiceHandler(server *connect.Server, svc DbSelectServiceH
 		connect.Method{Spec: dbSelectServiceGetOpenFileSpec(), Handler: adapter.getOpenFile},
 		connect.Method{Spec: dbSelectServiceListFileProblemsSpec(), Handler: adapter.listFileProblems},
 		connect.Method{Spec: dbSelectServiceSummarizeFileColumnSpec(), Handler: adapter.summarizeFileColumn},
+		connect.Method{Spec: dbSelectServiceFindFileRowSpec(), Handler: adapter.findFileRow},
 		connect.Method{Spec: dbSelectServicePreviewFileSpec(), Handler: adapter.previewFile},
 		connect.Method{Spec: dbSelectServiceFindDumpsSpec(), Handler: adapter.findDumps},
 		connect.Method{Spec: dbSelectServiceGetDumpSpec(), Handler: adapter.getDump},
@@ -2526,6 +2541,10 @@ func (UnimplementedDbSelectServiceHandler) ListFileProblems(context.Context, *v1
 
 func (UnimplementedDbSelectServiceHandler) SummarizeFileColumn(context.Context, *v1.SummarizeFileColumnRequest) (*v1.SummarizeFileColumnResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "dbselect.v1.DbSelectService.SummarizeFileColumn is not implemented")
+}
+
+func (UnimplementedDbSelectServiceHandler) FindFileRow(context.Context, *v1.FindFileRowRequest) (*v1.FindFileRowResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "dbselect.v1.DbSelectService.FindFileRow is not implemented")
 }
 
 func (UnimplementedDbSelectServiceHandler) PreviewFile(context.Context, *v1.PreviewFileRequest) (*v1.PreviewFileResponse, error) {
@@ -3255,6 +3274,14 @@ func (c *dbSelectServiceClient) ListFileProblems(ctx context.Context, req *v1.Li
 func (c *dbSelectServiceClient) SummarizeFileColumn(ctx context.Context, req *v1.SummarizeFileColumnRequest) (*v1.SummarizeFileColumnResponse, error) {
 	var res v1.SummarizeFileColumnResponse
 	if err := c.client.CallUnary(ctx, dbSelectServiceSummarizeFileColumnSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *dbSelectServiceClient) FindFileRow(ctx context.Context, req *v1.FindFileRowRequest) (*v1.FindFileRowResponse, error) {
+	var res v1.FindFileRowResponse
+	if err := c.client.CallUnary(ctx, dbSelectServiceFindFileRowSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -4284,6 +4311,18 @@ func (h dbSelectServiceHandler) summarizeFileColumn(ctx context.Context, _ conne
 		return err
 	}
 	res, err := h.svc.SummarizeFileColumn(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h dbSelectServiceHandler) findFileRow(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.FindFileRowRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.FindFileRow(ctx, &req)
 	if err != nil {
 		return err
 	}

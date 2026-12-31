@@ -445,7 +445,7 @@ export function FilesField({ draft, set }: FieldsProps) {
       <wa-textarea
         className="mono-value"
         label="Files"
-        placeholder={"~/data/orders.csv\n~/data/customers.tsv"}
+        placeholder={"~/data/orders.csv\n~/data/customers.xlsx"}
         rows={3}
         resize="auto"
         spellcheck={false}
@@ -453,8 +453,8 @@ export function FilesField({ draft, set }: FieldsProps) {
         onInput={(e) => set({ files: typed(e) })}
       >
         <span slot="hint">
-          One path a line, on this machine. Each file is a table, opened read-only: dbSelect never
-          writes to it. A database dump is a connection by itself.
+          One path a line, on this machine. Each file is a table, and each sheet of a workbook,
+          opened read-only: dbSelect never writes to it. A database dump is a connection by itself.
         </span>
       </wa-textarea>
       {desktop()?.pickDataFiles && (

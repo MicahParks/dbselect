@@ -175,9 +175,9 @@ test("open files are saved as a connection, and one is added to them and closed"
   await page.goto("/connect");
   await openFiles(page, [first]);
   await expect(range(page)).toHaveText("1–1 of 1");
-  await searchPalette(page, "Open CSV files");
+  await searchPalette(page, "Open files");
   await page.keyboard.press("Enter");
-  const dialog = openDialog(page, "Open CSV files");
+  const dialog = openDialog(page, "Open files");
   await dialog.getByRole("textbox", { name: "Paths" }).fill(second);
   await dialog.getByRole("button", { name: "Open", exact: true }).click();
   await expect(page.getByRole("heading", { name: "b", exact: true })).toBeVisible();
@@ -252,8 +252,8 @@ for (const colorScheme of ["light", "dark"] as const) {
         "orders.csv": orders.join("\n") + "\n",
       }) as [string];
       await page.goto("/connect");
-      await page.getByRole("button", { name: "Open CSV files" }).click();
-      const asked = openDialog(page, "Open CSV files");
+      await page.getByRole("button", { name: "Open files" }).click();
+      const asked = openDialog(page, "Open files");
       await expect(asked.getByRole("textbox", { name: "Paths" })).toBeVisible();
       await expectAccessible(page, "the dialog for files' paths");
       await shoot("paths");

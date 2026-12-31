@@ -773,6 +773,32 @@ func TestParse(t *testing.T) {
 				}
 			},
 		},
+		"data files of every kind": {
+			json: `{"connections":[{"name":"a","engine":"files","files":[{"path":"a.json","json":{"rows":"inside","path":"data.items","levels":0}},` +
+				`{"path":"b.xlsx","workbook":{"sheets":[{"name":"Q1","range":"B3:H40","headerRow":0,"headerRows":2,"fillMerged":true},{"name":"Q2","headerRow":4}]}},` +
+				`{"path":"c.dbf","dbf":{"encoding":"cp850","deleted":"show"}}]}]}`,
+			check: func(t *testing.T, cfg Config) {
+				c := cfg.Connections[0]
+				if c.Files[0].JSON == nil || len(c.Files[1].Workbook.Sheets) != 2 || c.Files[2].DBF.Deleted != "show" {
+					t.Fatalf("connection = %+v", c)
+				}
+				if back := DataFilesOf(DataFilesProto(c.Files)); !reflect.DeepEqual(back, c.Files) {
+					t.Fatalf("read back %+v, want %+v", back, c.Files)
+				}
+			},
+		},
+		"a data file is read one way": {
+			json:    `{"connections":[{"name":"a","engine":"files","files":[{"path":"a","csv":{"header":true},"json":{"rows":"lines"}}]}]}`,
+			wantErr: "a is read one way, as csv, json, workbook, or dbf",
+		},
+		"rows of JSON are of a kind": {
+			json:    `{"connections":[{"name":"a","engine":"files","files":[{"path":"a","json":{"rows":"row"}}]}]}`,
+			wantErr: "json.rows of a is array, lines, values, inside, or object",
+		},
+		"deleted rows are left out or shown": {
+			json:    `{"connections":[{"name":"a","engine":"files","files":[{"path":"a","dbf":{"deleted":"yes"}}]}]}`,
+			wantErr: "dbf.deleted of a is leave-out, show, or only",
+		},
 		"data files need one": {
 			json:    `{"connections":[{"name":"a","engine":"files"}]}`,
 			wantErr: "files is required",

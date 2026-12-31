@@ -1,8 +1,24 @@
 import { create } from "@bufbuild/protobuf";
 import { describe, expect, it } from "vitest";
 
-import { ColumnSummarySchema, CsvLayoutSchema } from "~/gen/dbselect/v1/files_pb";
-import { fieldsText, fileName, layoutWords, summaryRow } from "./model";
+import {
+  ColumnSummarySchema,
+  CsvLayoutSchema,
+  DbfDeleted,
+  JsonRows,
+  OpenFileSchema,
+} from "~/gen/dbselect/v1/files_pb";
+import {
+  fieldsText,
+  fileName,
+  layoutWords,
+  malformed,
+  malformedText,
+  rangeProblem,
+  readWords,
+  summaryRow,
+  unsureOf,
+} from "./model";
 
 describe("fileName", () => {
   it.each([
@@ -33,6 +49,79 @@ describe("layoutWords", () => {
       "no header row",
       "not quoted",
     ]);
+  });
+});
+
+describe("readWords and unsureOf", () => {
+  const array = { path: "data.items", elements: 3n, objects: 3n };
+  it.each([
+    {
+      name: "a JSON file of lines",
+      file: { file: { json: { rows: JsonRows.LINES } } },
+      words: ["JSON lines", "nested values stay JSON"],
+      unsure: [],
+    },
+    {
+      name: "one of several arrays",
+      file: {
+        file: { json: { rows: JsonRows.INSIDE, path: "data.items", levels: 1 } },
+        arrays: [array, { ...array, path: "errors" }],
+      },
+      words: ["rows from data.items", "nested objects are columns"],
+      unsure: ["1 of 2 arrays"],
+    },
+    {
+      name: "a sheet",
+      file: {
+        sheet: { name: "Q1", headerRow: 3, headerRows: 2 },
+        sheetFacts: { position: 2, sheets: 5, range: "A3:H1204", dates1904: true },
+        namedOtherwise: ".csv, holds an Excel workbook",
+      },
+      words: ["Q1, sheet 2 of 5", "A3:H1204", "header rows 3–4", "1904 dates"],
+      unsure: ["named .csv, holds an Excel workbook"],
+    },
+    {
+      name: "a dBASE file that states its encoding",
+      file: {
+        file: { dbf: { encoding: "cp850", deleted: DbfDeleted.LEAVE_OUT } },
+        detectedDbf: { encoding: "cp850" },
+        dbfFacts: { version: "dBASE IV", encodingFrom: "the file" },
+      },
+      words: ["dBASE IV", "CP850, Western Europe, from the file"],
+      unsure: [],
+    },
+    {
+      name: "a dBASE file that does not",
+      file: {
+        file: { dbf: { encoding: "windows-1252" } },
+        detectedDbf: { encoding: "windows-1252" },
+        dbfFacts: { version: "dBASE III" },
+      },
+      words: ["dBASE III"],
+      unsure: ["encoding not stated, read as Windows-1252"],
+    },
+  ])("of $name", ({ file, words, unsure }) => {
+    const opened = create(OpenFileSchema, file);
+    expect(readWords(opened)).toEqual(words);
+    expect(unsureOf(opened).map(({ text, rest = "" }) => text + rest)).toEqual(unsure);
+  });
+});
+
+describe("malformed", () => {
+  it("counts what is worth a look in a sheet as cells", () => {
+    const sheet = { sheet: { name: "S" }, issues: [{ count: 2n }, { count: 1n }] };
+    const file = create(OpenFileSchema, sheet);
+    expect([malformed(file), malformedText(file)]).toEqual([3n, "cells to check"]);
+  });
+});
+
+describe("rangeProblem", () => {
+  const names = [{ name: "Sales_2024" }];
+  it.each(["B3:H1204", "$b$3:$h$40", "C7", "A:C", "3:20", "sales_2024", ""])("takes %s", (text) => {
+    expect(rangeProblem(text, names)).toBe("");
+  });
+  it.each(["B3:H", "3", "B0:C2", "Sales", "ABCD1"])("refuses %s", (text) => {
+    expect(rangeProblem(text, names)).toBe(`${text} is not a range.`);
   });
 });
 

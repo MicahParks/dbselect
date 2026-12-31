@@ -19,16 +19,19 @@ const (
 	// Date is 2026-01-31, and Timestamp that, a space or a T, and a time, with an offset or not.
 	Date
 	Timestamp
+	// Boolean is true or false, and JSON a value of that form. Only a format that says so has them.
+	Boolean
+	JSON
 )
 
 func (k Kind) String() string {
-	return [...]string{"text", "integer", "number", "date", "timestamp"}[k]
+	return [...]string{"text", "integer", "number", "date", "timestamp", "boolean", "json"}[k]
 }
 
 // kinds are the kinds a value, or all of a column's, may be: a bit each.
 type kinds uint8
 
-const allKinds = kinds(1<<Integer | 1<<Number | 1<<Date | 1<<Timestamp)
+const allKinds = kinds(1<<Integer | 1<<Number | 1<<Date | 1<<Timestamp | 1<<Boolean | 1<<JSON)
 
 // kind is the narrowest of them, text where there is none.
 func (k kinds) kind() Kind {

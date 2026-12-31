@@ -6,12 +6,17 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useMutation } from "@tanstack/react-query";
 
 import { ErrorCallout } from "~/components/error-callout";
-import type { OpenFile } from "~/gen/dbselect/v1/files_pb";
+import { DbfDeleted, type OpenFile } from "~/gen/dbselect/v1/files_pb";
 import { formatBytes, formatCount } from "~/lib/text";
 import { fileName } from "./model";
 
 /** STALE is why nothing more is read of a file that changed on disk. */
 export const STALE = "The file changed on disk. Open it again to read it.";
+
+/** leftOut is how many whole records of a dBASE file are not among its rows. */
+function leftOut(file: OpenFile): bigint {
+  return file.file?.dbf?.deleted === DbfDeleted.LEAVE_OUT ? (file.dbfFacts?.deletedRows ?? 0n) : 0n;
+}
 
 /**
  * FileNotice says above the grid what stops a file from being read to its end: it changed on disk since it was
@@ -85,6 +90,44 @@ export function FileNotice({
             Read as…
           </wa-button>
         </div>
+      </wa-callout>
+    );
+  }
+  const { missingMemo = "", memoColumns = [], promised = 0n } = file.dbfFacts ?? {};
+  if (file.error === "" && (missingMemo !== "" || promised > file.rows + leftOut(file))) {
+    return (
+      <wa-callout variant="warning" className="file-notice" role="status">
+        <span slot="icon">
+          <FontAwesomeIcon icon={faTriangleExclamation} />
+        </span>
+        <div className="file-notice-body">
+          {missingMemo !== "" ? (
+            <p>
+              <strong>
+                {missingMemo} is not beside {name}
+              </strong>
+              , so its memo {memoColumns.length === 1 ? "column" : "columns"} (
+              <span className="mono">{memoColumns.join(", ")}</span>) can't be read. Put it there,
+              and open the file again.
+            </p>
+          ) : (
+            <p>
+              The header of {name} promises {formatCount(promised)} records, and the file holds{" "}
+              {formatCount(file.rows + leftOut(file))} whole ones, which are shown.
+            </p>
+          )}
+          {missingMemo !== "" && (
+            <wa-button
+              size="s"
+              appearance="outlined"
+              loading={reopen.isPending}
+              onClick={() => reopen.mutate()}
+            >
+              Open it again
+            </wa-button>
+          )}
+        </div>
+        {reopen.error && <ErrorCallout title={`${name} was not opened`} error={reopen.error} />}
       </wa-callout>
     );
   }

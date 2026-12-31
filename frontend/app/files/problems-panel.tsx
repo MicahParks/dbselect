@@ -8,7 +8,7 @@ import type { OpenFile } from "~/gen/dbselect/v1/files_pb";
 import { RowProblem } from "~/gen/dbselect/v1/result_pb";
 import { client } from "~/lib/api";
 import { countOf, formatCount } from "~/lib/text";
-import { ENCODINGS, fieldsText, malformed, nameOf } from "./model";
+import { ENCODINGS, fieldsText, kindOf, malformed, nameOf } from "./model";
 
 /** percentRead is how much of a file is read, never all of it before it is. */
 function percentRead(file: OpenFile): number {
@@ -52,12 +52,15 @@ export function ProblemsPanel({
       count: file.unreadableRows,
     },
   ].filter((k) => k.count > 0n);
+  const csv = kindOf(file) === "csv";
   if (bad === 0n) {
     return (
       <div className="pane-scroll">
         {file.done ? (
           <EmptyState icon={faCircleCheck} title="No problems found">
-            Every row has {countOf(file.fields, "field")}, and every byte reads as {encoding}.
+            {csv
+              ? `Every row has ${countOf(file.fields, "field")}, and every byte reads as ${encoding}.`
+              : "Every row was read, and nothing in it is worth a look."}
           </EmptyState>
         ) : (
           <p className="text-quiet">
@@ -113,6 +116,57 @@ export function ProblemsPanel({
             </ul>
             {rows.length > 0 && count > BigInt(rows.length) && (
               <p className="text-quiet">and {formatCount(count - BigInt(rows.length))} more</p>
+            )}
+          </section>
+        );
+      })}
+      {file.issues.map((issue) => {
+        const rows = list.data?.problems.filter((p) => p.issue === issue.id) ?? [];
+        return (
+          <section key={issue.id} className="wa-stack wa-gap-s">
+            <header className="section-head">
+              <h2 className="eyebrow">{issue.title}</h2>
+              <span className="chip chip-warning">
+                {formatCount(issue.count)}
+                {file.done ? "" : "+"}
+              </span>
+            </header>
+            <p className="text-quiet problem-detail">{issue.detail}</p>
+            <ul className="problems">
+              {rows.map((p) => (
+                <li key={`${p.row} ${p.column}`} className="problem">
+                  <span className="problem-what">
+                    <strong>Row {formatCount(p.row)}</strong>
+                    {p.column !== "" && (
+                      <>
+                        , <span className="mono">{p.column}</span>
+                      </>
+                    )}
+                  </span>
+                  <wa-button
+                    size="s"
+                    appearance="plain"
+                    disabled={file.changed !== ""}
+                    onClick={() => onGoTo(Number(p.row))}
+                  >
+                    Go to row<span className="wa-visually-hidden"> {formatCount(p.row)}</span>
+                  </wa-button>
+                  {p.text !== "" && (
+                    <pre
+                      className="problem-text"
+                      tabIndex={0}
+                      aria-label={`Row ${p.row}${p.column && `, ${p.column}`} as the file has it`}
+                    >
+                      {p.text}
+                    </pre>
+                  )}
+                </li>
+              ))}
+            </ul>
+            {rows.length > 0 && issue.count > BigInt(rows.length) && (
+              <p className="text-quiet">
+                and {formatCount(issue.count - BigInt(rows.length))} more
+              </p>
             )}
           </section>
         );

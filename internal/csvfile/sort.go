@@ -26,7 +26,7 @@ const (
 	// entrySize is an entry's bytes in memory.
 	entrySize = 32
 	// carriedSize is about what a carried row takes beside its key and its bytes.
-	carriedSize = 16
+	carriedSize = 24
 )
 
 // entry is a row as it is sorted: the first 16 bytes of its key, where the rest of it is, and the byte it begins at.
@@ -199,7 +199,7 @@ func (s *sorter) divide(ctx context.Context) ([]part, error) {
 	var failed error
 	for range f.options.Workers {
 		wg.Go(func() {
-			b, m := newBuffer(f.layout), f.matcher(s.filters)
+			b, m := f.newBuffer(), f.matcher(s.filters)
 			var own []bound
 			for ctx.Err() == nil {
 				i := int(next.Add(1)-1) * step
@@ -297,8 +297,9 @@ func (f *File) few(b *buffer, from mark, n int, fn func(r *Row) error) error {
 		b.mask(0)
 		b.clean = false
 		r := Row{b: b, Number: from.row}
+		b.cells.Label, b.cells.Counted, b.cells.End = from.label, true, false
 		done := 0
-		for at := 0; done < n && at < len(b.view); {
+		for at := 0; done < n && at < len(b.view) && !b.cells.End; {
 			next, ok, err := b.next(at, to == f.end)
 			if err != nil {
 				return f.odd(err)
@@ -307,7 +308,7 @@ func (f *File) few(b *buffer, from mark, n int, fn func(r *Row) error) error {
 				break
 			}
 			if !b.blank() {
-				r.Offset, r.scratch = from.off+int64(at)*int64(b.unit), r.scratch[:0]
+				r.moved(from.off + int64(at)*int64(b.unit))
 				if err := fn(&r); err != nil {
 					return err
 				}
@@ -316,7 +317,7 @@ func (f *File) few(b *buffer, from mark, n int, fn func(r *Row) error) error {
 			}
 			at = next
 		}
-		if done > 0 || to == f.end {
+		if done > 0 || to == f.end || b.cells.End {
 			return nil
 		}
 	}
@@ -363,7 +364,7 @@ func (s *sorter) gather(ctx context.Context, p part) ([]batch, error) {
 			}
 			if s.carry {
 				raw := r.raw()
-				w.held.rest = binary.AppendUvarint(w.held.rest, uint64(r.Number))
+				w.held.rest = binary.AppendUvarint(binary.AppendUvarint(w.held.rest, uint64(r.Number)), uint64(r.Label))
 				w.held.rest = append(binary.AppendUvarint(w.held.rest, uint64(len(raw))), raw...)
 			}
 			w.held.entries = append(w.held.entries, e)
@@ -570,7 +571,7 @@ func (s *sorter) emit(ctx context.Context, p part, fn func(r *Row) error) error 
 	close(turn[0])
 	var mu sync.Mutex
 	var failed error
-	b := newBuffer(s.f.layout)
+	b := s.f.newBuffer()
 	r := Row{b: b}
 	rows := int64(0)
 	_, err = s.shares(ctx, batches, func(ctx context.Context, i int, x share) (err error) {
@@ -593,14 +594,18 @@ func (s *sorter) emit(ctx context.Context, p part, fn func(r *Row) error) error 
 			_, after := e.rest(batches)
 			number, size := binary.Uvarint(after)
 			after = after[size:]
+			label, size := binary.Uvarint(after)
+			after = after[size:]
 			n, size := binary.Uvarint(after)
 			b.raw = after[size : size+int(n)]
 			b.mask(0)
 			b.clean = false
+			b.cells.Label, b.cells.Counted = int64(label)-1, true
 			if _, _, err := b.next(0, true); err != nil {
 				return err
 			}
-			r.Number, r.Offset, r.scratch = int64(number), e.off, r.scratch[:0]
+			r.Number = int64(number)
+			r.moved(e.off)
 			if err := fn(&r); err != nil {
 				return err
 			}

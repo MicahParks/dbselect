@@ -5,7 +5,7 @@ import "@awesome.me/webawesome-pro/dist/components/radio-group/radio-group.js";
 import "@awesome.me/webawesome-pro/dist/components/radio/radio.js";
 import type WaRadioGroup from "@awesome.me/webawesome-pro/dist/components/radio-group/radio-group.js";
 import { faArrowLeft } from "@fortawesome/sharp-solid-svg-icons/faArrowLeft";
-import { faFileCsv } from "@fortawesome/sharp-solid-svg-icons/faFileCsv";
+import { faFolderOpen } from "@fortawesome/sharp-solid-svg-icons/faFolderOpen";
 import { faTriangleExclamation } from "@fortawesome/sharp-solid-svg-icons/faTriangleExclamation";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useMutation } from "@tanstack/react-query";
@@ -174,9 +174,9 @@ export function ConnectionForm({
           <div className="page-head-actions">
             <wa-button appearance="outlined" onClick={openFiles}>
               <span slot="start">
-                <FontAwesomeIcon icon={faFileCsv} />
+                <FontAwesomeIcon icon={faFolderOpen} />
               </span>
-              Open CSV files
+              Open files
             </wa-button>
           </div>
         )}

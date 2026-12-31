@@ -92,6 +92,9 @@ type Stats struct {
 	// with fewer and with more, and Unreadable those with bytes the encoding cannot read.
 	Fields                  int
 	Short, Long, Unreadable int64
+	// Found are the rows of each ProblemKind of a format's own, and LeftOut those that only count in the numbers.
+	Found   [problemKinds]int64
+	LeftOut int64
 	// Problems lists the first of each kind, each in the file's order.
 	Problems []Problem
 }
@@ -104,14 +107,20 @@ const (
 	Long ProblemKind = iota
 	Short
 	Unreadable
+	// FormatProblem is the first of the kinds that a format gives a meaning of its own.
+	FormatProblem
 )
+
+const problemKinds = FormatProblem + 8
 
 // Problem is a row that is not as the others are. One that is so in two ways is two of them.
 type Problem struct {
-	// Row is its Row.Number.
-	Row    int64
-	Kind   ProblemKind
-	Fields int
+	// Row is its Row.Number, and Label its Row.Label.
+	Row, Label int64
+	Kind       ProblemKind
+	Fields     int
+	// Column is where a problem of a format's own is, below zero where it is the row's.
+	Column int
 }
 
 // File is an open file. Any number of calls may read it at once.
@@ -127,6 +136,9 @@ type File struct {
 	start, end int64
 	header     [][]byte
 	fields     int
+	// data is what the rows are read from, and content the format they are in where it is not CSV.
+	data    io.ReaderAt
+	content *Content
 
 	stop    context.CancelCauseFunc
 	running sync.WaitGroup
@@ -150,7 +162,7 @@ func Open(path string, o Options) (*File, error) {
 	if err != nil {
 		return nil, err
 	}
-	f := &File{path: path, file: file, options: o, grown: make(chan struct{}), indexed: make(chan struct{})}
+	f := &File{path: path, file: file, data: file, options: o, grown: make(chan struct{}), indexed: make(chan struct{})}
 	if err := f.open(); err != nil {
 		_ = file.Close()
 		return nil, err
@@ -275,7 +287,7 @@ func (f *File) read(b *buffer, from, to int64) error {
 }
 
 func (f *File) readAt(p []byte, at int64) error {
-	n, err := f.file.ReadAt(p, at)
+	n, err := f.data.ReadAt(p, at)
 	if n == len(p) {
 		return nil
 	}
@@ -335,12 +347,22 @@ func (f *File) Modified() time.Time { return f.stat.ModTime() }
 func (f *File) Columns() []Column {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	names := columnNames(f.header, len(f.index.kinds))
+	header := f.header
+	if f.content != nil {
+		header = [][]byte{}
+		for _, name := range slices.Concat(f.content.Names, f.index.names) {
+			header = append(header, []byte(name))
+		}
+	}
+	names := columnNames(header, len(f.index.kinds))
 	out := make([]Column, len(names))
 	for i, name := range names {
 		out[i].Name = name
 		if f.index.seen[i] {
 			out[i].Kind = f.index.kinds[i].kind()
+		}
+		if f.content != nil && i < len(f.content.Kinds) {
+			out[i].Kind = f.content.Kinds[i]
 		}
 	}
 	return out
@@ -351,8 +373,13 @@ func (f *File) Stats() Stats {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	x := &f.index
+	fields, read := f.fields, x.read
+	if f.content != nil {
+		// What is read may be more than the file is long.
+		fields, read = len(x.kinds), int64(float64(x.read)/float64(max(1, f.end))*float64(f.stat.Size()))
+	}
 	return Stats{
-		Size: f.stat.Size(), Read: x.read, Rows: x.rows, Done: x.done, Err: x.err, Fields: f.fields,
+		Found: x.found, LeftOut: x.leftOut, Size: f.stat.Size(), Read: read, Rows: x.rows, Done: x.done, Err: x.err, Fields: fields,
 		Short: x.short, Long: x.long, Unreadable: x.unreadable, Problems: slices.Concat(x.problems[:]...),
 	}
 }

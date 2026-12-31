@@ -47,6 +47,7 @@ import {
   pngOf,
   runQuery,
   savedCard,
+  searchPalette,
   exportedSize,
   stageEdit,
   toast,
@@ -355,14 +356,14 @@ test("the OS file dialog opens several CSV files together", async ({}, testInfo)
       return Promise.resolve({ canceled: false, filePaths: files });
     }) as unknown as typeof dialog.showOpenDialog;
   }, files);
-  await window.getByRole("button", { name: "Open CSV files" }).click();
+  await window.getByRole("button", { name: "Open files" }).click();
   await expect(pageRange(window)).toHaveText("1–2 of 2");
   await expect(fileTable(window, "my orders")).toBeVisible();
   await expect(fileTable(window, "customers")).toBeVisible();
   expect(
     await shell.evaluate(() => (globalThis as unknown as { options: unknown }).options),
   ).toMatchObject({
-    title: "Open data files or a database dump",
+    title: "Open files",
     properties: ["openFile", "multiSelections"],
     filters: [
       {
@@ -373,6 +374,13 @@ test("the OS file dialog opens several CSV files together", async ({}, testInfo)
           "tab",
           "psv",
           "txt",
+          "xlsx",
+          "xlsm",
+          "json",
+          "jsonl",
+          "ndjson",
+          "geojson",
+          "dbf",
           "sql",
           "dump",
           "gz",
@@ -385,6 +393,19 @@ test("the OS file dialog opens several CSV files together", async ({}, testInfo)
       { name: "All files", extensions: ["*"] },
     ],
   });
+});
+
+test("a folder opens every data file directly in it", async ({}, testInfo) => {
+  const window = await connectScreen();
+  const [first] = csvFiles(testInfo);
+  writeFileSync(join(dirname(first), "events.json"), '[{"id":1},{"id":2},{"id":3}]');
+  await answerOpenDialogs({ "Choose a folder": dirname(first) });
+  await searchPalette(window, "Open a folder");
+  await window.keyboard.press("Enter");
+  await expect(fileTable(window, "customers")).toBeVisible();
+  await expect(fileTable(window, "my orders")).toBeVisible();
+  await fileTable(window, "events").click();
+  await expect(pageRange(window)).toHaveText("1–3 of 3");
 });
 
 test("a file dropped on the window opens, and one dropped on open files joins them", async ({}, testInfo) => {

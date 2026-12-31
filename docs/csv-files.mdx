@@ -1,15 +1,35 @@
-Open a CSV file of any size and its rows are on the screen at once, to sort, filter, search, and query with SQL. Several files opened together are tables of one connection, so you can join them. Compare a file with another, or with a table. dbSelect only reads a file: it never writes to one.
+Open a CSV, Excel, JSON, or dBASE file and its rows are on the screen, to sort, filter, search, and query with SQL. Several files opened together are tables of one connection, so you can join them, whatever their kinds. dbSelect only reads a file: it never writes to one.
 
 ## Open files
 
 Files open from any screen, with no form to fill in.
 
-- Choose **Open CSV files** on the connect screen, or press <Kbd>Ctrl</Kbd>+<Kbd>O</Kbd> anywhere.
+- Choose **Open files** on the connect screen, or press <Kbd>Ctrl</Kbd>+<Kbd>O</Kbd> anywhere.
 - In the desktop app, drop files on the window, or use your system's **Open with**.
 
 The desktop app shows your system's file dialog, which takes several files at once. In a browser, type one path a line, on the machine dbSelect runs on.
 
-Each file is a table named after it, without its extension. A file that can't be opened is named with the reason, and the others open anyway. A database dump opens by itself, as [Dump files](/docs/dump-files) says.
+To open the data files directly in a folder, drop the folder on the window or type its path. You can also choose **Open a folder…** in the [command palette](/docs#search-with-the-command-palette). Up to 500 files open, and `.txt` files are skipped.
+
+Each file is a table named after it, without its extension. A workbook of several sheets is [a table for each sheet](#read-an-excel-workbook). A file that can't be opened is named with the reason, and the others open anyway. A database dump opens by itself, as [Dump files](/docs/dump-files) says.
+
+### Files dbSelect opens
+
+| Kind  | Usual extensions                                      |
+| ----- | ----------------------------------------------------- |
+| Text  | `.csv`, `.tsv`, `.tab`, `.psv`, and `.txt`            |
+| Excel | `.xlsx`, and `.xlsm`, whose macros are never run      |
+| JSON  | `.json`, `.jsonl`, `.ndjson`, and `.geojson`          |
+| dBASE | `.dbf` of dBASE III and IV, FoxPro, and Visual FoxPro |
+
+dbSelect goes by what a file holds, not only by its name. Many websites export plain text under the name `.xls`: such a file opens as text, with a warning at the head of the tab.
+
+These don't open as they are:
+
+- A workbook with a password to open it. Save a copy without the password in Excel.
+- `.xls`, `.xlsb`, and `.ods` workbooks. Save them as `.xlsx` in Excel or LibreOffice.
+
+### Add or close files
 
 To open more files beside these, choose **Add files** (+) above the catalog, or drop them on the window. To close one, choose **Close file** under **Table actions** (⋮). The file on disk isn't touched.
 
@@ -19,9 +39,9 @@ Opened files are gone from dbSelect once you disconnect. To open them again with
 
 ## Check how a file is read
 
-dbSelect works out a file's delimiter, encoding, and quoting, and whether its first row names the columns. The head of the tab shows what it found.
+dbSelect works out how to read each file, and the head of the tab shows what it found. If a value looks wrong, choose **Read as…** and change it. A preview shows the first rows as your choices read them.
 
-If a value looks wrong, choose **Read as…** and change one of them. A preview shows the first 20 rows as your choices read them.
+For a CSV or other text file, these are the choices:
 
 | Setting       | Choices                                                                                                       |
 | ------------- | ------------------------------------------------------------------------------------------------------------- |
@@ -30,20 +50,93 @@ If a value looks wrong, choose **Read as…** and change one of them. A preview 
 | **Quoting**   | Double quotes, single quotes, or none                                                                         |
 | The first row | Whether it holds the column names. Without them, columns are named `column_1`, `column_2`, and so on.         |
 
+## Read an Excel workbook
+
+Each sheet of a workbook is a table. The sheet `Q1` of `orders.xlsx` is `orders_Q1`, and a workbook's only sheet is `orders`. Hidden sheets, rows, and columns are data, so they are shown.
+
+**#** is the sheet's own row number, so a row you find here is on the same row in Excel. A row with no cell filled is left out, and its number is skipped.
+
+A cell shows the value the file stores, not the way Excel draws it:
+
+| The cell holds                        | dbSelect shows                                                                   |
+| ------------------------------------- | -------------------------------------------------------------------------------- |
+| A date or a time                      | `2024-03-01`, `2024-03-01 14:30:00`, or `14:30:00`                               |
+| A number                              | The number itself, with no currency, percent, or rounding: 5% is `0.05`          |
+| A number whose format is `00000`      | The padded text, such as `01234`                                                 |
+| A formula                             | Its last result, as the file stores it. dbSelect calculates nothing.             |
+| An error, or a formula with no result | The error's name, such as `#N/A`, or **not calculated**. Both are `NULL` in SQL. |
+
+Excel stores 19.99 as `19.989999999999998`. They are the same number to it, so dbSelect shows the shorter one.
+
+### Choose the cells to read
+
+dbSelect finds the header row and reads every cell in use. For a sheet laid out another way, choose **Read as…**:
+
+- **Range**: only some cells, such as `B3:H1204`, or a named range or table of the workbook.
+- **Header**: the row the header starts at, and how many rows it takes. Several are joined into one name, such as `2024 Q1`. Rows above it are left out.
+- **Repeat a merged cell's value**: the value is in every cell it covers, instead of only the first.
+
+### Cells to check
+
+Excel changes some values as it saves them, and dbSelect can't bring back what the file no longer holds. **Problems** lists the cells where that may have happened:
+
+- numbers of more than 15 digits that end in zeros, which Excel may have rounded
+- a column of codes where some have lost their leading zeros
+- texts that look like dates, in a column of dates
+- dates before 1 March 1900, which Excel counts by a day that never was
+- formulas with no stored result, and Excel's errors
+
+A workbook is unpacked before all of it can be read, so it takes longer than a CSV file of its size. The texts its cells share are held in memory, up to 512 MB. Past that, the sheet stops with an error.
+
+## Read a JSON file
+
+A row is an element of the file's array, or a line of a file with one value a line. If the file is one object, dbSelect takes the array inside it that holds the most objects. An object with no such array is one row.
+
+The columns are the keys of every row, not only of the first ones. A key that a row doesn't have reads **no field**, which isn't the same as `NULL`. Numbers keep every digit the file has.
+
+To take another array, choose **Read as…**, then an array by its path, such as `data.items`.
+
+### Nested values
+
+An object or an array inside a row is one column that holds JSON. To take a value out of it in SQL, use `->>`:
+
+```sql
+SELECT id, address ->> '$.city' AS city
+FROM customers
+```
+
+To make columns of nested objects instead, choose **Read as…** and how many levels. The columns are named by path, such as `address.city`. An array always stays JSON.
+
+### JSON that is broken
+
+In a file with one value a line, a line that isn't JSON is still a row, marked **not JSON**, and **Problems** lists it. Anywhere else, dbSelect shows the rows before the fault, with the line and column where the file stops being JSON.
+
+## Read a dBASE file
+
+The file names its own columns and their types. Text loses the spaces that pad it, and a field that holds no date is `NULL`.
+
+- **Memo files** (`.dbt` and `.fpt`) are read from beside the file, by the same name. If one is missing, its cells read **no memo file**, and the rest of the table opens.
+- **Deleted rows** are left out and counted, as dBASE and FoxPro do. Choose **Read as…** to show them, with a `deleted` column that tells which they are, or to show only them.
+- **#** is the record's number in the file. Deleted records keep theirs, so numbers are skipped where rows are left out.
+
+### The encoding of its text
+
+dbSelect takes the encoding from the file, or from a `.cpg` file beside it. If neither has one, it reads the text as Windows-1252 and warns you. If letters look wrong, choose **Read as…** and another **Encoding**: older files often use a DOS one, such as CP437 or CP850.
+
 ## Browse the rows
 
 The first rows show while dbSelect is still reading the file. Until it has read all of it, the count ends in **+** and says **counting…**. After that the count is exact.
 
-Values are shown as the file has them: `007` stays `007`, and `1.50` stays `1.50`. An empty field is `NULL`, and a quoted empty one, `""`, is empty text, as in an [import](/docs/tables#import-a-file).
+Values are shown as the file has them: `007` stays `007`, and `1.50` stays `1.50`. In a CSV file, an empty field is `NULL`, and a quoted empty one, `""`, is empty text, as in an [import](/docs/tables#import-a-file).
 
-- **#** is the row's number in the file, counted from the first row under the column names. A sort or a filter doesn't change it.
+- **#** is the row's number in the file. In a CSV file, it counts from the first row under the column names. A sort or a filter doesn't change it.
 - **Search every column** shows the rows that hold the text anywhere, in upper or lower case.
 - The columns' own filters, sorting, and **WHERE** work as in any [table](/docs/tables#browse-the-rows).
 - **Go to row**, beside the pager, or <Kbd>Ctrl</Kbd>+<Kbd>G</Kbd>, goes to a row by its number.
 
 ### Rows that don't fit
 
-No row is dropped. A row with too many or too few fields, or with bytes the encoding can't read, is shown with a mark beside its number.
+No row of a CSV file is dropped. One with too many or too few fields, or with bytes the encoding can't read, is shown with a mark beside its number.
 
 A field a row doesn't have reads **no field**, which isn't the same as `NULL`. Fields past the last column go in columns named `extra_1`, `extra_2`, and so on.
 
@@ -61,7 +154,7 @@ If a file changes on disk while it's open, dbSelect stops reading it, so no page
 
 ## Query files with SQL
 
-A query tab runs SQLite's SQL over the files. Join two of them by naming both:
+A query tab runs SQLite's SQL over the files. Join two of them by naming both, even an Excel sheet and a CSV file:
 
 ```sql
 SELECT c.city, sum(o.price) AS spent
@@ -71,7 +164,7 @@ GROUP BY c.city
 ORDER BY spent DESC
 ```
 
-A column is a number, a date, or text by what the whole file holds in it. In a query's result, a number is written as SQLite writes it, so `1.50` is `1.5`.
+A column is a number, a date, or text by what the whole file holds in it. Quote a name with a space or a dot in it, such as `"orders_Q1 2024"`. In a query's result, a number is written as SQLite writes it, so `1.50` is `1.5`.
 
 A query can only read, and only the files you opened: dbSelect refuses `ATTACH`, `VACUUM INTO`, and every write. To keep a result, choose [**Export all rows to file…**](/docs/sql-editor).
 

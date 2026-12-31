@@ -23,7 +23,7 @@
       <li>Draw any result as a chart, and gather charts on dashboards</li>
       <li>Change a schema, compare two, and dump and restore a database with its own tools</li>
       <li>Compare the rows of two databases, even of two different engines, and sync the ones you choose</li>
-      <li>Open CSV files of any size, read-only, and sort, search, and join them with SQL</li>
+      <li>Open CSV, Excel, JSON, and dBASE files, read-only, and sort, search, and join them with SQL</li>
       <li>Reach a database through SSH, with jump hosts and your SSH agent</li>
       <li>Keep passwords in the keyring, or behind your password manager's command</li>
     </ul>

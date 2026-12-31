@@ -19,6 +19,18 @@ export function field(col: number): string {
   return `c${col}`;
 }
 
+function noteField(col: number): string {
+  return `note${col}`;
+}
+
+/** cellNote is why a data file's cell has no value: an error of Excel's, or a line that is not JSON. */
+function cellNote(row: Record<string, unknown>, col: number): string {
+  if (row.__problem === RowProblem.NOT_JSON) {
+    return "not JSON";
+  }
+  return String(row[noteField(col)] ?? "");
+}
+
 export function toGridRows(rows: Row[], offset = 0): GridRow[] {
   return rows.map((row, i) => {
     const out: GridRow = { __i: offset + i };
@@ -29,6 +41,9 @@ export function toGridRows(rows: Row[], offset = 0): GridRow[] {
     row.cells.forEach((cell, j) => {
       if (!cell.absent) {
         out[field(j)] = cell.isNull ? null : cell.text;
+      }
+      if (cell.note !== "") {
+        out[noteField(j)] = cell.note;
       }
     });
     return out;
@@ -82,8 +97,12 @@ function lackingOf(row: GridRow): string {
   return String(row.__lacking ?? "absent");
 }
 
-/** cellAbsence is what a cell without text holds: a new row's default, a field its document lacks, or NULL. */
+/** cellAbsence is what a cell without text holds: a note why, a new row's default, a field its document lacks, or NULL. */
 export function cellAbsence(row: GridRow, col: number): string {
+  const note = cellNote(row, col);
+  if (note !== "") {
+    return note;
+  }
   return cellUnset(row, col) ? "default" : cellAbsent(row, col) ? lackingOf(row) : "NULL";
 }
 
@@ -163,8 +182,9 @@ export function gridColumns(
       sortUndefined: "last",
     };
     if (file) {
-      def.formatter = writtenFormatter(file, file.generated?.includes(col.name) ?? false);
-      def.cellClass = (value) => (value === undefined ? "pg-no-field" : "");
+      def.formatter = writtenFormatter(file, i, file.generated?.includes(col.name) ?? false);
+      def.cellClass = (value, row) =>
+        value === undefined || cellNote(row, i) !== "" ? "pg-no-field" : "";
     } else if (opts.pending) {
       def.formatter = pendingFormatter(absentFormatter(formatterFor(col.category)), i);
       def.cellClass = (_value, row) => (cellEdited(row as GridRow, i) ? "pg-edited" : "");
@@ -193,6 +213,7 @@ const problemText: Partial<Record<RowProblem, string>> = {
   [RowProblem.LONG]: "too many fields",
   [RowProblem.SHORT]: "too few fields",
   [RowProblem.UNREADABLE]: "bytes the encoding cannot read",
+  [RowProblem.NOT_JSON]: "not JSON",
 };
 
 /** numberColumn is a row's number in its file, which a filter and a sort leave as it is, and whether it is malformed. */
@@ -212,6 +233,9 @@ const numberColumn: DataGridColumn = {
   formatter: (value, row) => {
     const problem = problemText[Number(row.__problem) as RowProblem];
     const number = grouping.format(Number(value));
+    if (row.__deleted) {
+      return html`<del aria-label=${`Row ${number}: marked deleted`}>${number}</del>`;
+    }
     return problem
       ? html`<span role="img" aria-label=${`Row ${number}: ${problem}`} title=${problem}
           ><span class="pg-warn" aria-hidden="true">▲</span> ${number}</span
@@ -221,8 +245,12 @@ const numberColumn: DataGridColumn = {
 };
 
 /** writtenFormatter draws a value as its file has it, the text searched for marked in it. */
-function writtenFormatter(file: FileCells, generated: boolean): Formatter {
-  return (value) => {
+function writtenFormatter(file: FileCells, col: number, generated: boolean): Formatter {
+  const drawn: Formatter = (value, row) => {
+    const note = cellNote(row, col);
+    if (note !== "") {
+      return html`<span class="pg-null">${note}</span>`;
+    }
     if (value === undefined) {
       return generated ? generatedCell : noFieldCell;
     }
@@ -238,6 +266,8 @@ function writtenFormatter(file: FileCells, generated: boolean): Formatter {
     const end = at + needle.length;
     return html`${text.slice(0, at)}<mark>${text.slice(at, end)}</mark>${text.slice(end)}`;
   };
+  return (value, row) =>
+    row.__deleted ? html`<del>${drawn(value, row)}</del>` : drawn(value, row);
 }
 
 type Formatter = NonNullable<DataGridColumn["formatter"]>;
@@ -268,6 +298,9 @@ function absentFormatter(base: Formatter): Formatter {
 /** rowClass names a row's pending state for cellSheet. */
 export function rowClass(row: GridRow): string {
   const state = rowState(row);
+  if (row.__deleted) {
+    return "pg-row-deleted";
+  }
   return state === "deleted" || state === "inserted"
     ? `pg-row-${state}`
     : row.__found

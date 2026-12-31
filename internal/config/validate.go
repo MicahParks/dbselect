@@ -528,6 +528,11 @@ func (c *Connection) validateFile(rules engine.Traits) error {
 		return errors.New("ssh does not apply to data files")
 	case rules.Files:
 		// The files are the whole of it.
+		for _, f := range c.Files {
+			if err := f.validate(); err != nil {
+				return err
+			}
+		}
 	case c.Files != nil:
 		return errors.New(`files needs "engine": "files"`)
 	case c.URL != "" && c.File != "":

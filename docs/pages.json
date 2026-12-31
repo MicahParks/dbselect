@@ -34,8 +34,8 @@
       },
       {
         "slug": "csv-files",
-        "title": "CSV files",
-        "description": "Open a CSV file of any size: browse, sort, filter, and search its rows, query files with SQL, and compare one with another file or a table."
+        "title": "CSV, Excel, and other files",
+        "description": "Open CSV, Excel, JSON, and dBASE files as tables: sort, filter, and search their rows, join them with SQL, and compare one with a table."
       },
       {
         "slug": "schema",

@@ -26,7 +26,7 @@ import { Toolbar, type ToolbarItem } from "~/components/toolbar";
 import { RelationKind, RowEdits, type RelationDetails } from "~/gen/dbselect/v1/catalog_pb";
 import { Capability } from "~/gen/dbselect/v1/connection_pb";
 import type { Dump, DumpTable } from "~/gen/dbselect/v1/dump_pb";
-import type { OpenFile } from "~/gen/dbselect/v1/files_pb";
+import { DbfDeleted, JsonRows, type OpenFile } from "~/gen/dbselect/v1/files_pb";
 import type { RowCount } from "~/gen/dbselect/v1/result_pb";
 import {
   cellAbsent,
@@ -52,7 +52,7 @@ import { TableNotice } from "~/dump/table-notice";
 import type { RowsFile } from "~/files/actions";
 import { FileNotice, STALE } from "~/files/file-notice";
 import { GoToRow, type GoToRowHandle } from "~/files/go-to-row";
-import { fileName, openFileQuery } from "~/files/model";
+import { fileName, kindOf, openFileQuery, readAt } from "~/files/model";
 import { SearchField } from "~/files/search-field";
 import { searching, untilRead } from "~/files/until-read";
 import { CellViewer, type ViewerCell, movedCell } from "~/grid/cell-viewer";
@@ -129,19 +129,23 @@ const COUNTING_MS = 1000;
 /** The grid has drawn the page a row is on by then. */
 const SCROLL_MS = 60;
 
-/** openedAs names one opening of a file: as it was on disk, and how it is read. */
-function openedAs(file: OpenFile): string {
-  const { delimiter, quote, header, encoding } = file.file?.csv ?? {};
-  const at = file.modifyTime;
-  return JSON.stringify([
-    String(at?.seconds),
-    at?.nanos,
-    String(file.size),
-    delimiter,
-    quote,
-    header,
-    encoding,
-  ]);
+/** noRows says what a file without a row holds. */
+function noRows(file: OpenFile): string {
+  const name = fileName(file.file?.path ?? "");
+  if (file.sheet) {
+    return file.sheet.headerRow === 0
+      ? `${file.sheet.name} of ${name} holds no cell.`
+      : `${file.sheet.name} of ${name} has a header row and nothing under it.`;
+  }
+  if (file.file?.json) {
+    return file.file.json.rows === JsonRows.ARRAY
+      ? `${name} is an empty array.`
+      : `${name} holds no element.`;
+  }
+  if (file.file?.dbf) {
+    return `${name} holds no record${file.dbfFacts?.deletedRows ? " that is not deleted" : ""}.`;
+  }
+  return `${name} ${file.file?.csv?.header ? "has a header row and nothing under it." : "holds nothing but empty lines."}`;
 }
 
 /** refreshFile asks what is known of a table's file now. */
@@ -210,6 +214,11 @@ export function RowsPanel({
   const entered = useRef(false);
   const [search, setSearch] = useState(searchFirst);
   const isFile = file !== undefined || dumped !== undefined;
+  // Every format but CSV numbers its rows as the file does, the ones that are left out too.
+  const skips = file !== undefined && kindOf(file) !== "csv";
+  const marked = file?.file?.dbf !== undefined && file.file.dbf.deleted !== DbfDeleted.LEAVE_OUT;
+  const marksDeleted = useRef(marked);
+  marksDeleted.current = marked;
   const rowsRead = file?.rows ?? dumped?.table.rows;
   const digits = String(rowsRead ?? 0n).length;
   const generated = dumped?.table.generatedColumns.join("\n");
@@ -273,14 +282,19 @@ export function RowsPanel({
   const [ordered, setOrdered] = useState(true);
   const goToField = useRef<GoToRowHandle>(null);
   // found is the row last gone to, by its number in the file, and scrolled whether the grid has shown it.
-  const found = useRef<{ row: number; scrolled: boolean; sought?: boolean } | null>(null);
+  const found = useRef<{
+    row: number;
+    place: number;
+    scrolled: boolean;
+    sought?: boolean;
+  } | null>(null);
   const isDumped = dumped !== undefined;
   const isStale = useRef(stale);
   isStale.current = stale;
   // A dump's table whose rows are not in it, or not reached by a read that stopped, has none to ask for.
   const none = dumped ? barren(dumped.dump, dumped.table) : "";
-  const noRows = useRef(none);
-  noRows.current = none;
+  const unread = useRef(none);
+  unread.current = none;
   const [asking, setAsking] = useState(false);
   const settings = useSettings().data?.settings;
   const pageSize = settings?.defaultPageSize ?? 25;
@@ -332,7 +346,7 @@ export function RowsPanel({
       if (isStale.current && loaded.current) {
         return { rows: loaded.current.rows, total: loaded.current.total };
       }
-      if (noRows.current !== "") {
+      if (unread.current !== "") {
         setTotal(null);
         setError(null);
         setShown([]);
@@ -392,9 +406,14 @@ export function RowsPanel({
           if (tokens.current.browse === browse && resp.nextPageToken) {
             tokens.current.pages.set(req.page + 1, resp.nextPageToken);
           }
+          const rows = toGridRows(resp.result?.rows ?? [], offset);
+          if (marksDeleted.current) {
+            // The first column of a dBASE file with its deleted rows says which they are.
+            rows.forEach((r) => (r.__deleted = r.c0 === "true" ? 1 : null));
+          }
           page = {
             request,
-            rows: toGridRows(resp.result?.rows ?? [], offset),
+            rows,
             total: Number(resp.total?.value ?? 0),
           };
           loaded.current = page;
@@ -413,10 +432,10 @@ export function RowsPanel({
             () => grid.current?.grid()?.scrollToIndex(place, { align: "center" }),
             SCROLL_MS,
           );
-        } else if (at && !at.scrolled && !at.sought && page.total >= at.row) {
+        } else if (at && !at.scrolled && !at.sought && page.total > at.place) {
           // The grid knew of fewer pages when it was sent there: a filter's.
           at.sought = true;
-          const to = Math.floor((at.row - 1) / req.pageSize);
+          const to = Math.floor(at.place / req.pageSize);
           window.setTimeout(() => {
             const g = grid.current?.grid();
             if (g && found.current === at) {
@@ -476,7 +495,7 @@ export function RowsPanel({
   };
 
   // A file read again, as it is on disk now or another way, has other rows.
-  const opened = file && openedAs(file);
+  const opened = file && readAt(file);
   const wasOpened = useRef(opened);
   useEffect(() => {
     if (opened !== wasOpened.current) {
@@ -537,19 +556,38 @@ export function RowsPanel({
     }
   }, [comeTo, rowsRead, asking]);
 
-  const goToRow = (row: number) => {
+  /** goToRow is false where no row has the number. */
+  const goToRow = async (row: number): Promise<boolean> => {
+    let place = row - 1;
+    if (skips) {
+      try {
+        const at = await client.findFileRow({
+          connectionId: connection.id,
+          table: name,
+          number: BigInt(row),
+        });
+        if (!at.found) {
+          return false;
+        }
+        place = Number(at.place);
+      } catch (err) {
+        notify(errorMessage(err), "danger", 6000);
+        return true;
+      }
+    }
     const g = grid.current?.grid();
     if (!g) {
-      return;
+      return true;
     }
-    found.current = { row, scrolled: false };
-    const page = Math.floor((row - 1) / g.pageSize);
+    found.current = { row, place, scrolled: false };
+    const page = Math.floor(place / g.pageSize);
     if (g.page === page) {
       redraw.current = true;
       g.reload();
     } else {
       g.page = page;
     }
+    return true;
   };
   /** showInOrder shows every row of the file in its order, and goes to one. */
   const showInOrder = (row: number) => {
@@ -564,7 +602,7 @@ export function RowsPanel({
     setWhere("");
     setCondition("");
     setSearch("");
-    goToRow(row);
+    void goToRow(row);
     g.reload();
   };
   const goingTo = useRef(goTo);
@@ -1153,11 +1191,11 @@ export function RowsPanel({
         {none || `The dump holds ${name} with nothing in it.`}
       </EmptyState>
     ) : file ? (
-      <EmptyState icon={faTable} title="No rows">
-        {fileName(file.file?.path ?? "")}{" "}
-        {file.file?.csv?.header
-          ? "has a header row and nothing under it."
-          : "holds nothing but empty lines."}
+      <EmptyState
+        icon={faTable}
+        title={file.sheet?.headerRow === 0 ? "This sheet is empty" : "No rows"}
+      >
+        {noRows(file)}
       </EmptyState>
     ) : (
       <EmptyState
@@ -1267,6 +1305,7 @@ export function RowsPanel({
               counting={!doneReading && (file?.error ?? "") === ""}
               ordered={ordered}
               why={stale ? STALE : ""}
+              skips={skips}
               onGo={goToRow}
               onClear={showInOrder}
             />

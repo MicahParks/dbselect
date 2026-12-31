@@ -80,6 +80,24 @@ func (s *Service) SummarizeFileColumn(ctx context.Context, req *dbselectv1.Summa
 	return dbselectv1.SummarizeFileColumnResponse_builder{Summary: summary}.Build(), nil
 }
 
+func (s *Service) FindFileRow(ctx context.Context, req *dbselectv1.FindFileRowRequest) (*dbselectv1.FindFileRowResponse, error) {
+	conn, err := openConn(ctx, req.GetConnectionId())
+	if err != nil {
+		return nil, err
+	}
+	files, err := has[engine.DataFiles](conn.DB, "data files")
+	if err != nil {
+		return nil, err
+	}
+	ctx, cancel := queryContext(ctx, s.store)
+	defer cancel()
+	place, found, err := files.FindRow(ctx, req.GetTable(), req.GetNumber())
+	if err != nil {
+		return nil, rpcError(conn.DB, err)
+	}
+	return dbselectv1.FindFileRowResponse_builder{Place: &place, Found: &found}.Build(), nil
+}
+
 func (s *Service) PreviewFile(ctx context.Context, req *dbselectv1.PreviewFileRequest) (*dbselectv1.PreviewFileResponse, error) {
 	driver, _ := s.drivers.For(dbselectv1.Engine_ENGINE_FILES)
 	previewer, ok := driver.(engine.FilePreviewer)

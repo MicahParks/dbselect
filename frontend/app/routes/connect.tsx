@@ -1,7 +1,7 @@
 import "@awesome.me/webawesome-pro/dist/components/button/button.js";
 import "@awesome.me/webawesome-pro/dist/components/input/input.js";
 import { faArrowRight } from "@fortawesome/sharp-solid-svg-icons/faArrowRight";
-import { faFileCsv } from "@fortawesome/sharp-solid-svg-icons/faFileCsv";
+import { faFolderOpen } from "@fortawesome/sharp-solid-svg-icons/faFolderOpen";
 import { faFileImport } from "@fortawesome/sharp-solid-svg-icons/faFileImport";
 import { faMagnifyingGlass } from "@fortawesome/sharp-solid-svg-icons/faMagnifyingGlass";
 import { faPlus } from "@fortawesome/sharp-solid-svg-icons/faPlus";
@@ -160,9 +160,9 @@ export default function Connect({ loaderData }: Route.ComponentProps) {
           </wa-button>
           <wa-button appearance="outlined" onClick={openFiles}>
             <span slot="start">
-              <FontAwesomeIcon icon={faFileCsv} />
+              <FontAwesomeIcon icon={faFolderOpen} />
             </span>
-            Open CSV files
+            Open files
           </wa-button>
           <wa-button
             variant="brand"

@@ -19,6 +19,7 @@ export function GoToRow({
   name,
   rows,
   counting,
+  skips,
   ordered,
   why,
   onGo,
@@ -30,27 +31,31 @@ export function GoToRow({
   /** rows are those of the file found so far, every one once counting is over. */
   rows: number;
   counting: boolean;
+  /** skips says that some numbers have no row, so that the last row's is not how many there are. */
+  skips: boolean;
   /** ordered is false while a filter, a search, or a sort shows the rows otherwise than the file has them. */
   ordered: boolean;
   /** why the field is disabled; empty where it is not. */
   why: string;
-  onGo: (row: number) => void;
+  /** onGo is false where no row has the number. */
+  onGo: (row: number) => Promise<boolean>;
   /** onClear shows the file's own rows in their order, and goes to one. */
   onClear: (row: number) => void;
 }) {
   const field = useRef<WaInput>(null);
   const [value, setValue] = useState("");
   const [wanted, setWanted] = useState<number | null>(null);
+  const [missing, setMissing] = useState<number | null>(null);
   useImperativeHandle(ref, () => ({ focus: () => field.current?.focus() }));
 
-  const reached = wanted !== null && wanted <= rows;
+  const reached = wanted !== null && (wanted <= rows || (skips && !counting));
   const waiting = wanted !== null && !reached && counting;
   const past = wanted !== null && !reached && !counting;
   const go = useRef(onGo);
   go.current = onGo;
   useEffect(() => {
     if (wanted !== null && reached && ordered) {
-      go.current(wanted);
+      void go.current(wanted).then((found) => found || setMissing(wanted));
       setWanted(null);
     }
   }, [wanted, reached, ordered]);
@@ -76,6 +81,7 @@ export function GoToRow({
         onInput={(e) => {
           setValue(typed(e));
           setWanted(null);
+          setMissing(null);
         }}
         onKeyDown={(e) => {
           if (e.key === "Escape") {
@@ -83,10 +89,16 @@ export function GoToRow({
           } else if (e.key === "Enter") {
             e.preventDefault();
             const row = Number(value);
+            setMissing(null);
             setWanted(Number.isSafeInteger(row) && row > 0 ? row : null);
           }
         }}
       ></wa-input>
+      {missing !== null && (
+        <span className="go-to-row-note field-error" role="status">
+          No row here is number {formatCount(missing)}.
+        </span>
+      )}
       {wanted !== null && (
         <span className={past ? "go-to-row-note field-error" : "go-to-row-note"} role="status">
           {waiting &&

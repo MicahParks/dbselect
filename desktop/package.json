@@ -63,7 +63,11 @@
       "category": "Development",
       "mimeTypes": [
         "text/csv",
-        "text/tab-separated-values"
+        "text/tab-separated-values",
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "application/vnd.ms-excel.sheet.macroEnabled.12",
+        "application/vnd.dbf",
+        "application/x-dbf"
       ],
       "synopsis": "A database client",
       "description": "dbSelect, a database client for PostgreSQL, MySQL, MariaDB, SQLite, SQL Server, Oracle, and more, with an MCP server for AI clients.",
@@ -160,6 +164,48 @@
         {
           "ext": "tsv",
           "name": "TSV file",
+          "role": "Viewer",
+          "rank": "Alternate"
+        },
+        {
+          "ext": "xlsx",
+          "name": "Excel workbook",
+          "role": "Viewer",
+          "rank": "Alternate"
+        },
+        {
+          "ext": "xlsm",
+          "name": "Excel workbook with macros",
+          "role": "Viewer",
+          "rank": "Alternate"
+        },
+        {
+          "ext": "json",
+          "name": "JSON file",
+          "role": "Viewer",
+          "rank": "Alternate"
+        },
+        {
+          "ext": "jsonl",
+          "name": "JSON Lines file",
+          "role": "Viewer",
+          "rank": "Alternate"
+        },
+        {
+          "ext": "ndjson",
+          "name": "JSON Lines file",
+          "role": "Viewer",
+          "rank": "Alternate"
+        },
+        {
+          "ext": "geojson",
+          "name": "GeoJSON file",
+          "role": "Viewer",
+          "rank": "Alternate"
+        },
+        {
+          "ext": "dbf",
+          "name": "dBASE file",
           "role": "Viewer",
           "rank": "Alternate"
         }

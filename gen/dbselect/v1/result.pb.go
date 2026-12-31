@@ -97,6 +97,8 @@ const (
 	RowProblem_ROW_PROBLEM_LONG        RowProblem = 1
 	RowProblem_ROW_PROBLEM_SHORT       RowProblem = 2
 	RowProblem_ROW_PROBLEM_UNREADABLE  RowProblem = 3
+	// NOT_JSON is a line of JSON lines that does not read as JSON.
+	RowProblem_ROW_PROBLEM_NOT_JSON RowProblem = 4
 )
 
 // Enum value maps for RowProblem.
@@ -106,12 +108,14 @@ var (
 		1: "ROW_PROBLEM_LONG",
 		2: "ROW_PROBLEM_SHORT",
 		3: "ROW_PROBLEM_UNREADABLE",
+		4: "ROW_PROBLEM_NOT_JSON",
 	}
 	RowProblem_value = map[string]int32{
 		"ROW_PROBLEM_UNSPECIFIED": 0,
 		"ROW_PROBLEM_LONG":        1,
 		"ROW_PROBLEM_SHORT":       2,
 		"ROW_PROBLEM_UNREADABLE":  3,
+		"ROW_PROBLEM_NOT_JSON":    4,
 	}
 )
 
@@ -557,6 +561,7 @@ type Cell struct {
 	xxx_hidden_Text        *string                `protobuf:"bytes,1,opt,name=text"`
 	xxx_hidden_IsNull      bool                   `protobuf:"varint,2,opt,name=is_null,json=isNull"`
 	xxx_hidden_Absent      bool                   `protobuf:"varint,3,opt,name=absent"`
+	xxx_hidden_Note        *string                `protobuf:"bytes,4,opt,name=note"`
 	XXX_raceDetectHookData protoimpl.RaceDetectHookData
 	XXX_presence           [1]uint32
 	unknownFields          protoimpl.UnknownFields
@@ -612,19 +617,34 @@ func (x *Cell) GetAbsent() bool {
 	return false
 }
 
+func (x *Cell) GetNote() string {
+	if x != nil {
+		if x.xxx_hidden_Note != nil {
+			return *x.xxx_hidden_Note
+		}
+		return ""
+	}
+	return ""
+}
+
 func (x *Cell) SetText(v string) {
 	x.xxx_hidden_Text = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 3)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 4)
 }
 
 func (x *Cell) SetIsNull(v bool) {
 	x.xxx_hidden_IsNull = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 3)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 4)
 }
 
 func (x *Cell) SetAbsent(v bool) {
 	x.xxx_hidden_Absent = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 3)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 4)
+}
+
+func (x *Cell) SetNote(v string) {
+	x.xxx_hidden_Note = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 4)
 }
 
 func (x *Cell) HasText() bool {
@@ -648,6 +668,13 @@ func (x *Cell) HasAbsent() bool {
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 2)
 }
 
+func (x *Cell) HasNote() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 3)
+}
+
 func (x *Cell) ClearText() {
 	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
 	x.xxx_hidden_Text = nil
@@ -663,6 +690,11 @@ func (x *Cell) ClearAbsent() {
 	x.xxx_hidden_Absent = false
 }
 
+func (x *Cell) ClearNote() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 3)
+	x.xxx_hidden_Note = nil
+}
+
 type Cell_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
@@ -670,6 +702,8 @@ type Cell_builder struct {
 	IsNull *bool
 	// absent is a field the row's document lacks, which is not NULL; in a CellChange it removes the field.
 	Absent *bool
+	// note says why a data file's cell has no value where it is not that the file gives none: "#N/A", "not calculated".
+	Note *string
 }
 
 func (b0 Cell_builder) Build() *Cell {
@@ -677,16 +711,20 @@ func (b0 Cell_builder) Build() *Cell {
 	b, x := &b0, m0
 	_, _ = b, x
 	if b.Text != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 3)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 4)
 		x.xxx_hidden_Text = b.Text
 	}
 	if b.IsNull != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 3)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 4)
 		x.xxx_hidden_IsNull = *b.IsNull
 	}
 	if b.Absent != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 3)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 4)
 		x.xxx_hidden_Absent = *b.Absent
+	}
+	if b.Note != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 4)
+		x.xxx_hidden_Note = b.Note
 	}
 	return m0
 }
@@ -794,7 +832,7 @@ type Row_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
 	Cells []*Cell
-	// number is the row's place in its data file, from 1; zero elsewhere. problem is what is wrong with it there.
+	// number is the row's in its data file, as whoever made the file counts it; zero elsewhere. problem is what is wrong with it there.
 	Number  *uint64
 	Problem *RowProblem
 }
@@ -5226,11 +5264,12 @@ const file_dbselect_v1_result_proto_rawDesc = "" +
 	"\tdata_type\x18\x02 \x01(\tR\bdataType\x125\n" +
 	"\bcategory\x18\x03 \x01(\x0e2\x19.dbselect.v1.TypeCategoryR\bcategory\x12\x1c\n" +
 	"\tprecision\x18\x04 \x01(\rR\tprecision\x12\x14\n" +
-	"\x05scale\x18\x05 \x01(\rR\x05scale\"K\n" +
+	"\x05scale\x18\x05 \x01(\rR\x05scale\"_\n" +
 	"\x04Cell\x12\x12\n" +
 	"\x04text\x18\x01 \x01(\tR\x04text\x12\x17\n" +
 	"\ais_null\x18\x02 \x01(\bR\x06isNull\x12\x16\n" +
-	"\x06absent\x18\x03 \x01(\bR\x06absent\"y\n" +
+	"\x06absent\x18\x03 \x01(\bR\x06absent\x12\x12\n" +
+	"\x04note\x18\x04 \x01(\tR\x04note\"y\n" +
 	"\x03Row\x12'\n" +
 	"\x05cells\x18\x01 \x03(\v2\x11.dbselect.v1.CellR\x05cells\x12\x16\n" +
 	"\x06number\x18\x02 \x01(\x04R\x06number\x121\n" +
@@ -5402,13 +5441,14 @@ const file_dbselect_v1_result_proto_rawDesc = "" +
 	"\x12TYPE_CATEGORY_UUID\x10\b\x12\x16\n" +
 	"\x12TYPE_CATEGORY_ENUM\x10\t\x12\x17\n" +
 	"\x13TYPE_CATEGORY_OTHER\x10\n" +
-	"*r\n" +
+	"*\x8c\x01\n" +
 	"\n" +
 	"RowProblem\x12\x1b\n" +
 	"\x17ROW_PROBLEM_UNSPECIFIED\x10\x00\x12\x14\n" +
 	"\x10ROW_PROBLEM_LONG\x10\x01\x12\x15\n" +
 	"\x11ROW_PROBLEM_SHORT\x10\x02\x12\x1a\n" +
-	"\x16ROW_PROBLEM_UNREADABLE\x10\x03*\xcf\x01\n" +
+	"\x16ROW_PROBLEM_UNREADABLE\x10\x03\x12\x18\n" +
+	"\x14ROW_PROBLEM_NOT_JSON\x10\x04*\xcf\x01\n" +
 	"\rParameterType\x12\x1e\n" +
 	"\x1aPARAMETER_TYPE_UNSPECIFIED\x10\x00\x12\x17\n" +
 	"\x13PARAMETER_TYPE_AUTO\x10\x01\x12\x17\n" +

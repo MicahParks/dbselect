@@ -16,10 +16,26 @@ import (
 	"github.com/MicahParks/dbselect/internal/engine/sqlite/filedb"
 )
 
-// csvTable is a CSV file as a table.
+// csvTable is a CSV file as a table, or rows of another format that the same reader pages, filters, and sorts.
 type csvTable struct {
 	name string
 	file *csvfile.File
+	// format is what the rows are in, nil for CSV.
+	format format
+	// named says that a row of the format names its own columns, and so may lack one.
+	named bool
+}
+
+// format is what a table's file is where it is not CSV.
+type format interface {
+	// describe adds what the format knows of the file.
+	describe(t *csvTable, out *dbselectv1.OpenFile_builder)
+	// issue names a kind of problem as describe does, empty where it is none.
+	issue(kind csvfile.ProblemKind) string
+	// malformed says why a row was not read as it was written, empty where it was.
+	malformed(r *csvfile.Row) string
+	// failure says why the file could not be read to its end.
+	failure(t *csvTable, err error) string
 }
 
 var _ filedb.Streamer = (*csvTable)(nil)
@@ -79,7 +95,18 @@ func layoutProto(l csvfile.Layout) *dbselectv1.CsvLayout {
 	}.Build()
 }
 
-func (t *csvTable) close() { _ = t.file.Close() }
+func (t *csvTable) close()              { _ = t.file.Close() }
+func (t *csvTable) tables() []fileTable { return []fileTable{t} }
+func (t *csvTable) changed() error      { return t.file.Changed() }
+
+func (t *csvTable) place(ctx context.Context, number uint64) (uint64, bool, error) {
+	at, err := t.file.Labelled(ctx, int64(min(number, 1<<62)))
+	if err != nil || at == t.file.Stats().Rows {
+		return uint64(at), false, err
+	}
+	label, err := t.file.Label(ctx, at)
+	return uint64(at), err == nil && label == int64(number), err
+}
 
 func (t *csvTable) Name() string    { return t.name }
 func (t *csvTable) Comment() string { return t.file.Path() }
@@ -89,6 +116,7 @@ func (t *csvTable) Ready(ctx context.Context) error { return t.file.Wait(ctx) }
 
 var columnTypes = map[csvfile.Kind]filedb.Type{
 	csvfile.Text: filedb.Text, csvfile.Integer: filedb.Integer, csvfile.Number: filedb.Real, csvfile.Date: filedb.Date, csvfile.Timestamp: filedb.Timestamp,
+	csvfile.Boolean: filedb.Boolean, csvfile.JSON: filedb.JSON,
 }
 
 func (t *csvTable) Columns() []filedb.Column {
@@ -128,11 +156,16 @@ func (r *csvRows) Value(column int) filedb.Value {
 		if n, err := strconv.ParseFloat(string(v), 64); err == nil {
 			return filedb.RealValue(n)
 		}
+	case csvfile.Boolean:
+		if v[0] == 't' {
+			return filedb.IntegerValue(1)
+		}
+		return filedb.IntegerValue(0)
 	}
 	return filedb.TextValue(v)
 }
 
-func (t *csvTable) place(column string) (int, error) {
+func (t *csvTable) column(column string) (int, error) {
 	i := slices.IndexFunc(t.file.Columns(), func(c csvfile.Column) bool { return c.Name == column })
 	if i < 0 {
 		return 0, fmt.Errorf("the file has no column %q", column)
@@ -141,7 +174,7 @@ func (t *csvTable) place(column string) (int, error) {
 }
 
 func (t *csvTable) summarize(ctx context.Context, column string) (*dbselectv1.ColumnSummary, error) {
-	at, err := t.place(column)
+	at, err := t.column(column)
 	if err != nil {
 		return nil, err
 	}
@@ -158,7 +191,7 @@ func (t *csvTable) summarize(ctx context.Context, column string) (*dbselectv1.Co
 // query is the grid's query as the reader takes it.
 func (t *csvTable) query(q filedb.Query) (csvfile.Query, error) {
 	out := csvfile.Query{Key: q.Condition}
-	place := t.place
+	place := t.column
 	for _, f := range q.Filters {
 		filter := csvfile.Filter{Column: csvfile.AnyColumn}
 		var err error
@@ -220,7 +253,7 @@ func (t *csvTable) Page(ctx context.Context, q filedb.Query, offset uint64, limi
 	var rows []*dbselectv1.Row
 	widest := 0
 	total, err := t.file.Select(ctx, query, int64(offset), int(limit), func(r *csvfile.Row) error {
-		rows = append(rows, rowProto(r, fields))
+		rows = append(rows, t.rowProto(r, fields))
 		widest = max(widest, r.Len())
 		return nil
 	})
@@ -233,7 +266,11 @@ func (t *csvTable) Page(ctx context.Context, q filedb.Query, offset uint64, limi
 	}
 	width := max(len(t.file.Columns()), widest)
 	for _, row := range rows {
-		pad(row, width)
+		t.pad(row, width)
+	}
+	if s := t.file.Stats(); total < 0 && t.format != nil && s.Err != nil {
+		// What was read before the row that can't be is all there is.
+		total = s.Rows
 	}
 	if total < 0 {
 		return rows, dbselectv1.RowCount_builder{Value: proto.Uint64(uint64(max(t.file.Stats().Rows, int64(offset)+int64(len(rows))))), Counting: proto.Bool(true)}.Build(), nil
@@ -252,8 +289,8 @@ func (t *csvTable) Each(ctx context.Context, q filedb.Query, send func(rows []*d
 	fields, width := t.file.Stats().Fields, len(t.file.Columns())
 	rows := make([]*dbselectv1.Row, 0, eachBatch)
 	err = t.file.Each(ctx, query, func(r *csvfile.Row) error {
-		row := rowProto(r, fields)
-		pad(row, width)
+		row := t.rowProto(r, fields)
+		t.pad(row, width)
 		if rows = append(rows, row); len(rows) < eachBatch {
 			return nil
 		}
@@ -268,7 +305,10 @@ func (t *csvTable) Each(ctx context.Context, q filedb.Query, send func(rows []*d
 }
 
 // rowProto is a row's values as the file has them: no number is rendered again.
-func rowProto(r *csvfile.Row, fields int) *dbselectv1.Row {
+func (t *csvTable) rowProto(r *csvfile.Row, fields int) *dbselectv1.Row {
+	if t.format != nil {
+		return t.foreignRow(r)
+	}
 	cells := make([]*dbselectv1.Cell, r.Len())
 	for i := range cells {
 		if v := r.Value(i); v != nil {
@@ -290,9 +330,16 @@ func rowProto(r *csvfile.Row, fields int) *dbselectv1.Row {
 }
 
 // pad gives a row a cell for each column past its last field: one with no field, which is not one with no value.
-func pad(row *dbselectv1.Row, width int) {
+func (t *csvTable) pad(row *dbselectv1.Row, width int) {
+	lacks := dbselectv1.Cell_builder{Absent: proto.Bool(true)}
+	switch {
+	case row.GetProblem() == dbselectv1.RowProblem_ROW_PROBLEM_NOT_JSON:
+		lacks.Note = proto.String("not JSON")
+	case t.format != nil && !t.named:
+		lacks = dbselectv1.Cell_builder{IsNull: proto.Bool(true)}
+	}
 	for len(row.GetCells()) < width {
-		row.SetCells(append(row.GetCells(), dbselectv1.Cell_builder{Absent: proto.Bool(true)}.Build()))
+		row.SetCells(append(row.GetCells(), lacks.Build()))
 	}
 }
 
@@ -340,7 +387,15 @@ func (t *csvTable) status() dbselectv1.OpenFile_builder {
 		LongRows:       proto.Uint64(uint64(s.Long)),
 		UnreadableRows: proto.Uint64(uint64(s.Unreadable)),
 	}
-	if s.Err != nil {
+	if t.format != nil {
+		out.File, out.Detected = nil, nil
+		t.format.describe(t, &out)
+	} else if other := namedOtherwise(t.file.Path(), kindCSV); other != "" {
+		out.NamedOtherwise = &other
+	}
+	if s.Err != nil && t.format != nil {
+		out.Error = proto.String(t.format.failure(t, s.Err))
+	} else if s.Err != nil {
 		out.Error = proto.String(s.Err.Error())
 		if row, ok := errors.AsType[*csvfile.RowError](s.Err); ok && errors.Is(row.Err, csvfile.ErrUnclosed) {
 			out.UnclosedRow = proto.Uint64(uint64(row.Row))
@@ -370,6 +425,9 @@ var problemKinds = map[csvfile.ProblemKind]dbselectv1.RowProblem{
 
 func (t *csvTable) problems(ctx context.Context) ([]*dbselectv1.FileProblem, error) {
 	var out []*dbselectv1.FileProblem
+	if t.format != nil {
+		return t.issues(ctx)
+	}
 	for _, p := range t.file.Stats().Problems {
 		problem := dbselectv1.FileProblem_builder{Kind: problemKinds[p.Kind].Enum(), Row: proto.Uint64(uint64(p.Row + 1)), Fields: proto.Uint32(uint32(p.Fields))}
 		err := t.file.Page(ctx, p.Row, 1, func(r *csvfile.Row) error {
@@ -394,7 +452,7 @@ func previewCSV(ctx context.Context, path string, layout *dbselectv1.CsvLayout, 
 	fields, widest := t.file.Stats().Fields, 0
 	var rows []*dbselectv1.Row
 	err = t.file.Page(ctx, 0, limit, func(r *csvfile.Row) error {
-		rows = append(rows, rowProto(r, fields))
+		rows = append(rows, t.rowProto(r, fields))
 		widest = max(widest, r.Len())
 		return nil
 	})
@@ -404,7 +462,7 @@ func previewCSV(ctx context.Context, path string, layout *dbselectv1.CsvLayout, 
 	columns := t.Columns()
 	columns = columns[:min(len(columns), max(widest, fields))]
 	for _, row := range rows {
-		pad(row, len(columns))
+		t.pad(row, len(columns))
 	}
 	return dbselectv1.FilePreview_builder{
 		Layout: layoutProto(t.file.Layout()), Detected: layoutProto(t.file.Detected()),

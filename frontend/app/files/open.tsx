@@ -2,7 +2,7 @@ import "@awesome.me/webawesome-pro/dist/components/button/button.js";
 import "@awesome.me/webawesome-pro/dist/components/dialog/dialog.js";
 import "@awesome.me/webawesome-pro/dist/components/textarea/textarea.js";
 import { faFileZipper } from "@fortawesome/sharp-solid-svg-icons/faFileZipper";
-import { faFileCsv } from "@fortawesome/sharp-solid-svg-icons/faFileCsv";
+import { faFolderOpen } from "@fortawesome/sharp-solid-svg-icons/faFolderOpen";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useMutation } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
@@ -26,7 +26,7 @@ import {
 } from "~/lib/session";
 import { countOf } from "~/lib/text";
 import { dumpHref } from "~/workspace/store";
-import { fileName, isDataFiles, isDump } from "./model";
+import { fileName, isDataFiles, isDump, openFileQuery } from "./model";
 
 const asked = listenerSet();
 
@@ -66,7 +66,10 @@ export function openFiles() {
  */
 export function useSetFiles() {
   const revalidator = useRevalidator();
-  return async (connection: Connection, files: Pick<DataFile, "path" | "csv">[]) => {
+  return async (
+    connection: Connection,
+    files: Pick<DataFile, "path" | "csv" | "json" | "workbook" | "dbf">[],
+  ) => {
     const response = await client.setOpenFiles({ connectionId: connection.id, files });
     await refreshSession();
     await Promise.all([
@@ -78,18 +81,31 @@ export function useSetFiles() {
   };
 }
 
+/** MOST_ASKED is how many of a workbook's sheets are asked whether they were shown last. */
+const MOST_ASKED = 100;
+
 /** firstTable is the table of the first of paths, or of the connection's first file. */
 async function firstTable(connectionId: string, path?: string) {
   const { schemas } = await queryClient.fetchQuery(catalogQuery(connectionId, false));
   const schema = schemas[0];
-  const table = schema?.relations.find((r) => r.comment === path) ?? schema?.relations[0];
+  const tables = schema?.relations ?? [];
+  const from = path ?? tables[0]?.comment;
+  const sheets = tables.filter((r) => r.comment === from).slice(0, MOST_ASKED);
+  let table = sheets[0] ?? tables[0];
+  if (sheets.length > 1) {
+    // A workbook opens at the sheet that Excel showed last.
+    const files = await Promise.all(
+      sheets.map((s) => queryClient.fetchQuery(openFileQuery(connectionId, s.name))),
+    );
+    table = sheets[files.findIndex((f) => f?.sheetFacts?.active)] ?? table;
+  }
   return schema && table
     ? `/c/${connectionId}/t/${encodeURIComponent(schema.name)}/${encodeURIComponent(table.name)}`
     : `/c/${connectionId}`;
 }
 
 /**
- * FileOpener is how data files are opened from any screen: the Open CSV files dialog, Ctrl+O, a drop on the window,
+ * FileOpener is how data files are opened from any screen: the Open files dialog, Ctrl+O, a drop on the window,
  * and the system's Open with. A workspace of files takes more into it, and anywhere else they open together as a
  * connection of their own. A database dump among them always opens by itself. What could not be opened is always said.
  */
@@ -176,6 +192,17 @@ export function FileOpener() {
       mutate({ paths: chosen, purpose });
     }
   };
+  const askFolder = async () => {
+    const pick = desktop()?.pickFolder;
+    if (!pick) {
+      return ask();
+    }
+    const folder = await pick();
+    if (folder) {
+      reset();
+      mutate({ paths: [folder] });
+    }
+  };
   // What the listeners below call, which outlive the render that made them.
   const now = useRef({ ask, mutate });
   now.current = { ask, mutate };
@@ -214,11 +241,21 @@ export function FileOpener() {
     {
       id: "open-files",
       group: "Connections",
-      label: "Open CSV files…",
+      label: "Open files…",
       detail: "Ctrl+O",
-      icon: faFileCsv,
-      keywords: "tsv text file open drop",
+      icon: faFolderOpen,
+      keywords:
+        "csv tsv text file open drop excel xlsx workbook sheet json ndjson jsonl dbf dbase foxpro shapefile",
       run: () => void ask(),
+    },
+    {
+      id: "open-folder",
+      group: "Connections",
+      label: "Open a folder…",
+      detail: "every data file directly in it",
+      icon: faFolderOpen,
+      keywords: "files csv excel json dbf directory",
+      run: () => void askFolder(),
     },
     {
       id: "open-dump",
@@ -256,7 +293,7 @@ export function FileOpener() {
         }}
       />
       <wa-dialog
-        label={purpose?.label ?? "Open CSV files"}
+        label={purpose?.label ?? "Open files"}
         open={typing}
         onwa-after-hide={own(closed)}
         style={{ "--width": "36rem" }}
@@ -277,7 +314,7 @@ export function FileOpener() {
             placeholder={
               purpose
                 ? (purpose.example ?? "~/data/orders.csv")
-                : "~/data/orders.csv\n~/data/customers.tsv"
+                : "~/data/orders.csv\n~/data/customers.xlsx"
             }
             rows={purpose ? 1 : 4}
             resize="auto"
@@ -286,9 +323,9 @@ export function FileOpener() {
             onInput={(e) => setPaths(typed(e))}
           >
             <span slot="hint">
-              {purpose ? "A file" : "One path a line,"} on the machine dbSelect runs on.{" "}
-              {!purpose && "Each file is a table, opened read-only: "}
-              {purpose ? "It is opened read-only: " : ""}dbSelect never writes to it.
+              {purpose
+                ? "A file on the machine dbSelect runs on. It is opened read-only: dbSelect never writes to it."
+                : "One path a line, on the machine dbSelect runs on. A folder opens the data files directly in it. Each file is a table, and each sheet of a workbook, opened read-only: dbSelect never writes to it."}
             </span>
           </wa-textarea>
           {open.isError && <ErrorCallout title="Nothing was opened" error={open.error} />}
@@ -407,9 +444,9 @@ function DropVeil({
   return (
     <div className="drop-veil" aria-hidden="true">
       <div className="drop-veil-frame">
-        <FontAwesomeIcon icon={faFileCsv} />
+        <FontAwesomeIcon icon={faFolderOpen} />
         <strong>{adds ? "Drop to add to these files" : "Drop to open"}</strong>
-        <p>CSV, TSV, and text files open read-only. dbSelect never writes to them.</p>
+        <p>CSV, Excel, JSON, and dBASE files open read-only. dbSelect never writes to them.</p>
         <p>A database dump opens by itself, read-only. Nothing in it runs.</p>
         {into && !adds && !isDump(into) && (
           <p>It opens as a table of its own. To load it into a table, use Import.</p>

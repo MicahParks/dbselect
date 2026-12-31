@@ -224,7 +224,7 @@ export function DataView({ frame }: { frame: Frame }) {
           )}{" "}
           with the source's, and writes the rows you check to the target. No row is read until you
           press Compare, and nothing is written until you say so. The source is a schema of this
-          connection or of any other open one, of this engine or another, or an open CSV file.
+          connection or of any other open one, of this engine or another, or an open file.
         </Unpicked>
       ) : stage === "aimless" ? (
         <div className="pane-state">

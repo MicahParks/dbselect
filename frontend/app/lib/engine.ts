@@ -366,8 +366,8 @@ const text: Record<Engine, EngineText> = {
     keys: false,
   },
   [Engine.FILES]: {
-    name: "CSV files",
-    choice: "CSV files",
+    name: "Data files",
+    choice: "Data files",
     database: "",
     tlsLabel: "",
     tlsDefault: "",

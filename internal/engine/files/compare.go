@@ -29,7 +29,7 @@ const (
 
 // writtenTable is an open file whose rows are compared as it has them.
 type writtenTable interface {
-	opened
+	fileTable
 	// opening is WrittenSource.Opening, and keeps no file in memory.
 	opening() any
 	// readWritten is WrittenReader.ReadWritten of the rows in where, every row where it is nil.
@@ -61,8 +61,10 @@ func (d *DB) DataTables() []string {
 	defer release()
 	var out []string
 	for _, f := range h.source.open {
-		if _, ok := f.opened.(writtenTable); ok {
-			out = append(out, f.Name())
+		for _, t := range f.tables() {
+			if _, ok := t.(writtenTable); ok {
+				out = append(out, t.Name())
+			}
 		}
 	}
 	return out
@@ -178,13 +180,16 @@ func (t *csvTable) readWritten(ctx context.Context, where *filedb.RowSet, column
 		for i, at := range places {
 			out.Values[i] = r.Value(at)
 		}
-		out.Number, out.Malformed = uint64(r.Number+1), malformed(r, fields)
+		out.Number, out.Malformed = uint64(r.Label), t.malformed(r, fields)
 		return row(out)
 	})
 }
 
 // malformed says why a row's fields may stand under other columns than their own, or not read as they were written.
-func malformed(r *csvfile.Row, fields int) string {
+func (t *csvTable) malformed(r *csvfile.Row, fields int) string {
+	if t.format != nil {
+		return t.format.malformed(r)
+	}
 	n := r.Len()
 	extra := false
 	for i := fields; i < n && !extra; i++ {
@@ -333,11 +338,11 @@ func writtenRows(ctx context.Context, f *csvfile.File, offsets []int64, places [
 		values := make([][]byte, len(places))
 		for j, at := range places {
 			values[j] = r.Value(at)
-			if at >= r.Len() {
+			if !r.Has(at) {
 				out[i].Missing = append(out[i].Missing, j)
 			}
 		}
-		out[i].Values, out[i].Number = engine.CloneValues(values), uint64(r.Number+1)
+		out[i].Values, out[i].Number = engine.CloneValues(values), uint64(r.Label)
 		return nil
 	})
 	return out, err

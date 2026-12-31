@@ -32,17 +32,12 @@ const listWait = 2 * time.Second
 
 func (Driver) IsDump(path string) bool { return dumpfile.Is(absolute(path)) }
 
-// openBeside opens a file as one of several, which a dump is not.
-func openBeside(path, name string, file *dbselectv1.DataFile) (*csvTable, error) {
-	if !file.HasCsv() && dumpfile.Is(path) {
-		return nil, errors.New("is a database dump, which opens as a connection of its own")
-	}
-	return openCSV(path, name, file.GetCsv())
-}
-
 // openDump opens a dump where it is the one file asked for, and is false where that is something else.
 func openDump(ctx context.Context, files []*dbselectv1.DataFile) (engine.DB, bool, error) {
-	if len(files) != 1 || files[0].HasCsv() || !dumpfile.Is(absolute(files[0].GetPath())) {
+	if len(files) != 1 {
+		return nil, false, nil
+	}
+	if _, given := layoutKind(files[0]); given || !dumpfile.Is(absolute(files[0].GetPath())) {
 		return nil, false, nil
 	}
 	h, err := holdDump(ctx, files[0].GetPath())
@@ -406,6 +401,10 @@ func (d *dumpDB) FileProblems(context.Context, string) ([]*dbselectv1.FileProble
 
 func (d *dumpDB) SummarizeColumn(context.Context, string, string) (*dbselectv1.ColumnSummary, error) {
 	return nil, errAlone
+}
+
+func (*dumpDB) FindRow(context.Context, string, uint64) (uint64, bool, error) {
+	return 0, false, errAlone
 }
 
 // SetFiles reads the same dump again from its start.

@@ -36,7 +36,17 @@ import { partialWhy, tableOf, unfinished, useDump } from "~/dump/model";
 import { useFileActions } from "~/files/actions";
 import { ColumnStatistics } from "~/files/column-statistics";
 import { FileFacts } from "~/files/file-facts";
-import { fileName, isDataFiles, isDump, malformed, readAt, useOpenFile } from "~/files/model";
+import {
+  fileIcon,
+  type FileKind,
+  fileName,
+  isDataFiles,
+  isDump,
+  kindOf,
+  malformed,
+  readAt,
+  useOpenFile,
+} from "~/files/model";
 import { pickFile } from "~/files/open";
 import { ProblemsPanel } from "~/files/problems-panel";
 import { ReadAsDialog } from "~/files/read-as-dialog";
@@ -129,6 +139,13 @@ function TableView({ schema, name }: { schema: string; name: string }) {
 }
 
 /** TableHead is the first row of a table's tab: what it is, and whatever the tab puts beside its name. */
+const readAsWords: Record<FileKind, string> = {
+  csv: "another delimiter, encoding, or header",
+  json: "another array, or nested values as columns",
+  sheet: "another range or header",
+  dbf: "another encoding, or its deleted rows",
+};
+
 function TableHead({
   schema,
   name,
@@ -368,7 +385,7 @@ function Described({ relation: r }: { relation: RelationDetails }) {
                     label: "Compare with a file…",
                     detail,
                     icon: faFileCsv,
-                    keywords: "diff difference rows sync csv tsv",
+                    keywords: "diff difference rows sync csv tsv excel xlsx json dbf",
                     run: compareFromFile,
                   },
                 ]),
@@ -381,8 +398,8 @@ function Described({ relation: r }: { relation: RelationDetails }) {
               group,
               label: "Read as…",
               detail,
-              icon: faFileCsv,
-              keywords: "delimiter encoding header quote csv",
+              icon: fileIcon(file.file?.path ?? ""),
+              keywords: "delimiter encoding header quote csv range sheet array nested deleted",
               run: () => setReadingAs(true),
             },
             {
@@ -539,17 +556,17 @@ function Described({ relation: r }: { relation: RelationDetails }) {
               <FontAwesomeIcon slot="icon" icon={faFileCsv} fixedWidth />
               Compare with a file…
               <span slot="details" className="text-quiet">
-                a CSV file, or a dump
+                CSV, Excel, JSON, dBASE, or a dump
               </span>
             </wa-dropdown-item>
           )}
           {file && (
             <>
               <wa-dropdown-item value="read-as">
-                <FontAwesomeIcon slot="icon" icon={faFileCsv} fixedWidth />
+                <FontAwesomeIcon slot="icon" icon={fileIcon(file.file?.path ?? "")} fixedWidth />
                 Read as…
                 <span slot="details" className="text-quiet">
-                  another delimiter, encoding, or header
+                  {readAsWords[kindOf(file)]}
                 </span>
               </wa-dropdown-item>
               <wa-dropdown-item value="reopen">
@@ -563,7 +580,9 @@ function Described({ relation: r }: { relation: RelationDetails }) {
                 <FontAwesomeIcon slot="icon" icon={faXmark} fixedWidth />
                 Close file
                 <span slot="details" className="text-quiet">
-                  closes it here; the file is not touched
+                  {(file.sheetFacts?.sheets ?? 1) > 1
+                    ? "every sheet of it; the file is not touched"
+                    : "closes it here; the file is not touched"}
                 </span>
               </wa-dropdown-item>
             </>

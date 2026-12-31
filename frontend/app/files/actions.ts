@@ -1,10 +1,16 @@
+import { create } from "@bufbuild/protobuf";
 import { useMutation } from "@tanstack/react-query";
 import { useNavigate } from "react-router";
 
 import { notify } from "~/components/toast";
-import type { DataFile, OpenFile } from "~/gen/dbselect/v1/files_pb";
-import { client, errorMessage } from "~/lib/api";
-import { refreshSession } from "~/lib/session";
+import {
+  type DataFile,
+  DataFileSchema,
+  type OpenFile,
+  WorkbookLayoutSchema,
+} from "~/gen/dbselect/v1/files_pb";
+import { client, errorMessage, queryClient } from "~/lib/api";
+import { catalogQuery, refreshSession } from "~/lib/session";
 import { useWorkspace } from "~/workspace/context";
 import { tabHref } from "~/workspace/store";
 import { fileName } from "./model";
@@ -24,6 +30,25 @@ export interface RowsFile extends FileActions {
   onReadAs: () => void;
 }
 
+/**
+ * withSheets is a file read another way. A workbook's other sheets stay as they are, and a sheet given by its name
+ * alone is detected again.
+ */
+function withSheets(before: DataFile, after: DataFile): DataFile {
+  const [sheet] = after.workbook?.sheets ?? [];
+  if (!sheet) {
+    return after;
+  }
+  const sheets = (before.workbook?.sheets ?? []).filter((s) => s.name !== sheet.name);
+  if (sheet.range !== "" || sheet.headerRows !== 0) {
+    sheets.push(sheet);
+  }
+  return create(DataFileSchema, {
+    path: before.path,
+    workbook: sheets.length > 0 ? create(WorkbookLayoutSchema, { sheets }) : undefined,
+  });
+}
+
 /** useFileActions are the actions of a table's file, by the file's path. */
 export function useFileActions(schema: string, table: string, path: string): FileActions {
   const { connection, store } = useWorkspace();
@@ -34,6 +59,12 @@ export function useFileActions(schema: string, table: string, path: string): Fil
     mutationFn: async () => {
       const left = files.filter((f) => f.path !== path);
       if (left.length > 0) {
+        const { schemas } = await queryClient.fetchQuery(catalogQuery(connection.id, false));
+        const tables = schemas.flatMap((s) => s.relations.filter((r) => r.comment === path));
+        // The other sheets of a workbook close with it, the one shown last.
+        for (const other of tables.filter((r) => r.name !== table)) {
+          store.closeTable(schema, other.name);
+        }
         const next = store.closeTable(schema, table);
         await navigate(next ? tabHref(connection.id, next) : `/c/${connection.id}`);
         await setFiles(connection, left);
@@ -51,7 +82,7 @@ export function useFileActions(schema: string, table: string, path: string): Fil
     readAs: (file) =>
       setFiles(
         connection,
-        files.map((f) => (f.path === file.path ? file : f)),
+        files.map((f) => (f.path === file.path ? withSheets(f, file) : f)),
       ),
     close: () => closing.mutate(),
   };

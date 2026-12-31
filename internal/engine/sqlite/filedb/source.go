@@ -100,6 +100,8 @@ const (
 	Date
 	Timestamp
 	Blob
+	// JSON is text of that form.
+	JSON
 	// Decimal is a number as text, every digit kept: SQL compares and sorts it by its value, and adds it as a float.
 	Decimal
 )
@@ -115,6 +117,7 @@ var types = map[Type]struct {
 	Date:      {"DATE", dbselectv1.TypeCategory_TYPE_CATEGORY_DATETIME},
 	Timestamp: {"TIMESTAMP", dbselectv1.TypeCategory_TYPE_CATEGORY_DATETIME},
 	Blob:      {"BLOB", dbselectv1.TypeCategory_TYPE_CATEGORY_BINARY},
+	JSON:      {"JSON", dbselectv1.TypeCategory_TYPE_CATEGORY_JSON},
 	Decimal:   {"DECIMAL", dbselectv1.TypeCategory_TYPE_CATEGORY_NUMBER},
 }
 

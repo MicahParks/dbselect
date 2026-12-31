@@ -249,7 +249,7 @@ async function openDump(page: Page, path: string, name: string) {
   await openFiles(page, [path]);
   await expect(page).toHaveURL(/\/c\/[^/]+\/dump$/);
   // A dialog on its way out keeps the focus, and what is typed with it.
-  await expect(openDialog(page, "Open CSV files")).toHaveCount(0);
+  await expect(openDialog(page, "Open files")).toHaveCount(0);
   await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible();
 }
 

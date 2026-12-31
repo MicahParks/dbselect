@@ -45,7 +45,7 @@ func (f *File) matcher(filters []Filter) *matcher {
 		case filter.Contains != "":
 			n := newNeedle(filter.Contains)
 			// A quote in a value may be doubled in the file, and only ASCII is written alike in every encoding.
-			raw := n.exact && codecs[f.layout.Encoding].unit == 1 && (f.layout.Quote == 0 || !strings.ContainsRune(filter.Contains, rune(f.layout.Quote)))
+			raw := f.content == nil && n.exact && codecs[f.layout.Encoding].unit == 1 && (f.layout.Quote == 0 || !strings.ContainsRune(filter.Contains, rune(f.layout.Quote)))
 			if raw && m.needle == nil {
 				m.needle = n
 			}

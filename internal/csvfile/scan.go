@@ -22,14 +22,14 @@ func (f *File) walk(b *buffer, from, to mark, fn func(r *Row) error) error {
 	b.mask(0)
 	b.clean = b.plain() && utf8.Valid(b.raw)
 	r := Row{b: b, Number: from.row}
-	for at := 0; at < len(b.view); {
+	b.cells.Label, b.cells.Counted, b.cells.End = from.label, true, false
+	for at := 0; at < len(b.view) && !b.cells.End; {
 		next, _, err := b.next(at, true)
 		if err != nil {
 			return f.odd(err)
 		}
 		if !b.blank() {
-			r.Offset = from.off + int64(at)*int64(b.unit)
-			r.scratch = r.scratch[:0]
+			r.moved(from.off + int64(at)*int64(b.unit))
 			if err := fn(&r); err != nil {
 				return err
 			}
@@ -41,6 +41,14 @@ func (f *File) walk(b *buffer, from, to mark, fn func(r *Row) error) error {
 		return f.odd(errMoved)
 	}
 	return nil
+}
+
+// moved readies the row for its values, once its Number is set.
+func (r *Row) moved(offset int64) {
+	r.Offset, r.scratch, r.Label = offset, r.scratch[:0], r.Number+1
+	if r.b.foreign != nil {
+		r.Label = r.b.cells.Label
+	}
 }
 
 var errMoved = &ChangedError{How: "was changed"}
@@ -68,7 +76,7 @@ func (f *File) parallel(ctx context.Context, fn func(ctx context.Context, worker
 	count := len(f.segments) - 1
 	for w := range min(f.options.Workers, count) {
 		wg.Go(func() {
-			b := newBuffer(f.layout)
+			b := f.newBuffer()
 			for ctx.Err() == nil {
 				i := int(next.Add(1) - 1)
 				if i >= count {
@@ -95,13 +103,17 @@ func (f *File) parallel(ctx context.Context, fn func(ctx context.Context, worker
 type block struct {
 	buffer
 	fields []field
-	rows   []blockRow
-	err    error
+	// values are the rows' where they are not CSV.
+	values []Cell
+	// row is what the reader fills, of which values are copies.
+	row  []Cell
+	rows []blockRow
+	err  error
 }
 
 type blockRow struct {
-	number, offset int64
-	from, to       int
+	number, label, offset int64
+	from, to              int
 }
 
 // Rows reads a file's rows in its order.
@@ -142,7 +154,7 @@ func (f *File) scan(ctx context.Context, segments []mark, from int64) *Rows {
 		r.ready[i] = make(chan *block, 1)
 	}
 	for range min(ahead, len(r.ready)) {
-		r.free <- &block{buffer: *newBuffer(f.layout)}
+		r.free <- &block{buffer: *f.newBuffer()}
 	}
 	var next atomic.Int64
 	for range min(ahead, len(r.ready), f.options.Workers) {
@@ -169,12 +181,31 @@ func (f *File) scan(ctx context.Context, segments []mark, from int64) *Rows {
 func (b *block) load(f *File, from, to mark) {
 	// The last row handed over left the buffer a slice of the block's fields.
 	b.buffer.fields, b.fields, b.rows = nil, b.fields[:0], b.rows[:0]
+	if b.foreign != nil {
+		b.loadForeign(f, from, to)
+		return
+	}
 	b.err = f.each(&b.buffer, from, to, func(r *Row) error {
 		at := len(b.fields)
 		b.fields = append(b.fields, b.buffer.fields...)
-		b.rows = append(b.rows, blockRow{number: r.Number, offset: r.Offset, from: at, to: len(b.fields)})
+		b.rows = append(b.rows, blockRow{number: r.Number, label: r.Label, offset: r.Offset, from: at, to: len(b.fields)})
 		return nil
 	})
+}
+
+func (b *block) loadForeign(f *File, from, to mark) {
+	c := &b.cells
+	clear(b.values)
+	b.values, c.Buf, c.keep = b.values[:0], c.Buf[:0], true
+	c.cells, c.set = b.row, c.set[:0]
+	clear(c.cells)
+	b.err = f.each(&b.buffer, from, to, func(r *Row) error {
+		at := len(b.values)
+		b.values = append(b.values, c.cells...)
+		b.rows = append(b.rows, blockRow{number: r.Number, label: r.Label, offset: r.Offset, from: at, to: len(b.values)})
+		return nil
+	})
+	b.row = c.cells
 }
 
 // Next moves to the next row. It is false after the last, and where the file could not be read on: Err says which.
@@ -208,8 +239,12 @@ func (r *Rows) Next(ctx context.Context) bool {
 		if row.number < r.skip {
 			continue
 		}
-		r.cur.Number, r.cur.Offset, r.cur.scratch = row.number, row.offset, r.cur.scratch[:0]
-		r.cur.b.fields = r.block.fields[row.from:row.to]
+		r.cur.Number, r.cur.Label, r.cur.Offset, r.cur.scratch = row.number, row.label, row.offset, r.cur.scratch[:0]
+		if r.cur.b.foreign != nil {
+			r.cur.b.cells.cells = r.block.values[row.from:row.to:row.to]
+		} else {
+			r.cur.b.fields = r.block.fields[row.from:row.to]
+		}
 		return true
 	}
 	return false
@@ -233,14 +268,21 @@ func (f *File) Page(ctx context.Context, from int64, limit int, fn func(r *Row) 
 	if err := f.unchanged(); err != nil {
 		return err
 	}
+	if f.content != nil {
+		var err error
+		if limit, err = f.covered(ctx, from, limit); err != nil || limit == 0 {
+			return err
+		}
+	}
 	start, err := f.reach(ctx, from)
 	if err != nil {
 		return err
 	}
-	b := newBuffer(f.layout)
+	b := f.newBuffer()
 	r := Row{b: b, Number: start.row}
+	b.cells.Label, b.cells.Counted = start.label, true
 	at, read := start.off, 0
-	for left := limit; left > 0 && at < f.end; {
+	for left := limit; left > 0 && at < f.end && !b.cells.End; {
 		// Read a piece at a time, more of it where one row is longer.
 		size := min(int64(max(read*4, pieceSize/4)), f.end-at)
 		if err := f.read(b, at, at+size); err != nil {
@@ -249,7 +291,7 @@ func (f *File) Page(ctx context.Context, from int64, limit int, fn func(r *Row) 
 		b.mask(0)
 		b.clean = b.plain() && utf8.Valid(b.raw)
 		last, i := at+size == f.end, 0
-		for left > 0 && i < len(b.view) {
+		for left > 0 && i < len(b.view) && !b.cells.End {
 			next, ok, err := b.next(i, last)
 			if err != nil {
 				return &RowError{Row: r.Number + 1, Err: err}
@@ -259,7 +301,7 @@ func (f *File) Page(ctx context.Context, from int64, limit int, fn func(r *Row) 
 			}
 			if !b.blank() {
 				if r.Number >= from {
-					r.Offset, r.scratch = at+int64(i*b.unit), r.scratch[:0]
+					r.moved(at + int64(i*b.unit))
 					if err := fn(&r); err != nil {
 						return err
 					}
@@ -294,7 +336,7 @@ func (f *File) reach(ctx context.Context, row int64) (mark, error) {
 		case err != nil:
 			return mark{}, err
 		case done:
-			return mark{off: f.end, row: rows}, nil
+			return mark{off: x.end, row: rows}, nil
 		}
 		select {
 		case <-grown:
@@ -313,7 +355,7 @@ func (f *File) At(ctx context.Context, offsets []int64, fn func(i int, r *Row) e
 	if err := f.unchanged(); err != nil {
 		return err
 	}
-	b, marks := newBuffer(f.layout), f.index.marks
+	b, marks := f.newBuffer(), f.index.marks
 	for i, offset := range offsets {
 		if err := ctx.Err(); err != nil {
 			return err
@@ -323,7 +365,7 @@ func (f *File) At(ctx context.Context, offsets []int64, fn func(i int, r *Row) e
 		if n < 0 {
 			return fmt.Errorf("no row begins at %d", offset)
 		}
-		next := mark{off: f.end, row: f.index.rows}
+		next := mark{off: f.index.end, row: f.index.rows}
 		if n+1 < len(marks) {
 			next = marks[n+1]
 		}

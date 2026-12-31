@@ -221,6 +221,8 @@ service DbSelectService {
   rpc ListFileProblems(ListFileProblemsRequest) returns (ListFileProblemsResponse);
   // SummarizeFileColumn reads the whole of a table's data file for what one of its columns holds.
   rpc SummarizeFileColumn(SummarizeFileColumnRequest) returns (SummarizeFileColumnResponse);
+  // FindFileRow finds the place of a row of a table's data file by its number, which rows left out make another.
+  rpc FindFileRow(FindFileRowRequest) returns (FindFileRowResponse);
   // PreviewFile reads a data file's first rows by a layout: a POST, since it names a path.
   rpc PreviewFile(PreviewFileRequest) returns (PreviewFileResponse);
   // FindDumps says which of some paths are a database's dump, which opens by itself and not among data files: a POST,
@@ -1726,6 +1728,19 @@ message ListFileProblemsRequest {
 
 message ListFileProblemsResponse {
   repeated FileProblem problems = 1;
+}
+
+message FindFileRowRequest {
+  string connection_id = 1;
+  string table = 2;
+  // number is Row.number.
+  uint64 number = 3;
+}
+
+message FindFileRowResponse {
+  // place is how many rows come before it, or before the first with a higher number where there is none of that one.
+  uint64 place = 1;
+  bool found = 2;
 }
 
 message SummarizeFileColumnRequest {

@@ -22,14 +22,24 @@ import (
 	"github.com/MicahParks/dbselect/internal/homedir"
 )
 
-// opened is a file open as a table, whatever its format.
+// opened is an open file, whatever its format: a table, or several.
 type opened interface {
+	// tables are always the same, in the file's order.
+	tables() []fileTable
+	// changed is an error where the file is not as it was when it was opened.
+	changed() error
+	close()
+}
+
+// fileTable is a table of a file.
+type fileTable interface {
 	filedb.Table
-	// status is all of an OpenFile but its path.
+	// status is the whole of its OpenFile.
 	status() dbselectv1.OpenFile_builder
 	problems(ctx context.Context) ([]*dbselectv1.FileProblem, error)
 	summarize(ctx context.Context, column string) (*dbselectv1.ColumnSummary, error)
-	close()
+	// place is how many rows come before the first whose number is number or more, and whether there is one of that.
+	place(ctx context.Context, number uint64) (uint64, bool, error)
 }
 
 type Driver struct{}
@@ -125,16 +135,17 @@ type held struct {
 	retired bool
 }
 
-// source is the files open together. tables and files are in one order.
+// source is the files open together. open and files are in one order.
 type source struct {
-	tables []filedb.Table
-	open   []*shared
-	files  []*dbselectv1.DataFile
+	open  []*shared
+	files []*dbselectv1.DataFile
 }
 
 // shared is a file that a connection's files before and after a change may both hold.
 type shared struct {
 	opened
+	// name is what its tables are named for.
+	name  string
 	users atomic.Int32
 }
 
@@ -144,7 +155,15 @@ func (s *shared) release() {
 	}
 }
 
-func (s *source) Tables() []filedb.Table { return s.tables }
+func (s *source) Tables() []filedb.Table {
+	var out []filedb.Table
+	for _, f := range s.open {
+		for _, t := range f.tables() {
+			out = append(out, t)
+		}
+	}
+	return out
+}
 
 func (s *source) Info() engine.Info {
 	info := engine.Info{Engine: dbselectv1.Engine_ENGINE_FILES, Database: fmt.Sprintf("%d files", len(s.files))}
@@ -162,10 +181,8 @@ func (s *source) Close() {
 }
 
 // kept is the place of a file already open that a request asks for again as it is, below zero where there is none.
-func (s *source) kept(path string, layout *dbselectv1.CsvLayout) int {
-	return slices.IndexFunc(s.files, func(f *dbselectv1.DataFile) bool {
-		return f.GetPath() == path && proto.Equal(f.GetCsv(), layout)
-	})
+func (s *source) kept(file *dbselectv1.DataFile) int {
+	return slices.IndexFunc(s.files, func(f *dbselectv1.DataFile) bool { return proto.Equal(f, file) })
 }
 
 // Open opens each file it can. It fails where it can open none.
@@ -189,17 +206,19 @@ func openAll(ctx context.Context, files []*dbselectv1.DataFile, before *source) 
 	if before == nil {
 		before = &source{}
 	}
+	files, unopened := inFolders(files)
 	s := &source{}
 	taken, names, seen := map[string]bool{}, map[string]string{}, map[string]bool{}
 	for i, f := range before.files {
-		names[f.GetPath()] = before.open[i].Name()
+		names[f.GetPath()] = before.open[i].name
 	}
 	for _, file := range files {
 		if name, ok := names[absolute(file.GetPath())]; ok {
 			taken[strings.ToLower(name)] = true
 		}
 	}
-	var unopened, lost []*dbselectv1.UnopenedFile
+	used := func(name string) bool { return taken[strings.ToLower(name)] }
+	var lost []*dbselectv1.UnopenedFile
 	for _, file := range files {
 		path := absolute(file.GetPath())
 		if seen[path] {
@@ -210,26 +229,34 @@ func openAll(ctx context.Context, files []*dbselectv1.DataFile, before *source) 
 		if !wasOpen {
 			name = tableName(path, taken)
 		}
+		given := file.GetPath()
+		file = proto.CloneOf(file)
+		file.SetPath(path)
 		var f *shared
-		if at := before.kept(path, file.GetCsv()); at >= 0 && before.open[at].status().Changed == nil {
+		if at := before.kept(file); at >= 0 && before.open[at].changed() == nil {
 			f = before.open[at]
 		} else {
-			o, err := openBeside(path, name, file)
+			o, err := openFile(file, name, func(name string) string {
+				name = unique(name, used)
+				taken[strings.ToLower(name)] = true
+				return name
+			})
 			if err != nil {
-				refused := dbselectv1.UnopenedFile_builder{Path: proto.String(file.GetPath()), Reason: proto.String(reason(err))}.Build()
+				refused := dbselectv1.UnopenedFile_builder{Path: &given, Reason: proto.String(reason(err))}.Build()
 				unopened = append(unopened, refused)
 				if wasOpen {
 					lost = append(lost, refused)
 				}
 				continue
 			}
-			f = &shared{opened: o}
+			f = &shared{opened: o, name: name}
 		}
 		f.users.Add(1)
 		taken[strings.ToLower(name)] = true
-		file = proto.CloneOf(file)
-		file.SetPath(path)
-		s.open, s.tables, s.files = append(s.open, f), append(s.tables, f.opened), append(s.files, file)
+		for _, t := range f.tables() {
+			taken[strings.ToLower(t.Name())] = true
+		}
+		s.open, s.files = append(s.open, f), append(s.files, file)
 	}
 	if len(lost) > 0 {
 		unopened = lost
@@ -485,11 +512,7 @@ func tableName(path string, taken map[string]bool) string {
 		// SQLite keeps these names for itself.
 		name = "file_" + name
 	}
-	unique := name
-	for n := 2; taken[strings.ToLower(unique)]; n++ {
-		unique = fmt.Sprintf("%s_%d", name, n)
-	}
-	return unique
+	return unique(name, func(name string) bool { return taken[strings.ToLower(name)] })
 }
 
 func (d *DB) Describe(err error) *dbselectv1.QueryError { return describe(err) }
@@ -500,11 +523,13 @@ func (d *DB) OpenFiles() ([]*dbselectv1.DataFile, []*dbselectv1.UnopenedFile) {
 	return d.current.source.files, d.unopened
 }
 
-// file is the file a table reads.
-func (h *held) file(table string) (opened, error) {
+// file is the table of a file by its name.
+func (h *held) file(table string) (fileTable, error) {
 	for _, f := range h.source.open {
-		if f.Name() == table {
-			return f.opened, nil
+		for _, t := range f.tables() {
+			if t.Name() == table {
+				return t, nil
+			}
 		}
 	}
 	return nil, fmt.Errorf("%w: %s", engine.ErrRelationNotFound, table)
@@ -530,6 +555,16 @@ func (d *DB) FileProblems(ctx context.Context, table string) ([]*dbselectv1.File
 	return f.problems(ctx)
 }
 
+func (d *DB) FindRow(ctx context.Context, table string, number uint64) (uint64, bool, error) {
+	h, release := d.hold()
+	defer release()
+	f, err := h.file(table)
+	if err != nil {
+		return 0, false, err
+	}
+	return f.place(ctx, number)
+}
+
 func (d *DB) SummarizeColumn(ctx context.Context, table, column string) (*dbselectv1.ColumnSummary, error) {
 	h, release := d.hold()
 	defer release()
@@ -541,9 +576,12 @@ func (d *DB) SummarizeColumn(ctx context.Context, table, column string) (*dbsele
 }
 
 func (Driver) PreviewFile(ctx context.Context, file *dbselectv1.DataFile, rows int) (*dbselectv1.FilePreview, error) {
-	preview, err := previewCSV(ctx, absolute(file.GetPath()), file.GetCsv(), rows)
+	path := file.GetPath()
+	file = proto.CloneOf(file)
+	file.SetPath(absolute(path))
+	preview, err := previewFile(ctx, file, rows)
 	if err == nil {
 		return preview, nil
 	}
-	return nil, &openError{files: []*dbselectv1.UnopenedFile{dbselectv1.UnopenedFile_builder{Path: proto.String(file.GetPath()), Reason: proto.String(reason(err))}.Build()}}
+	return nil, &openError{files: []*dbselectv1.UnopenedFile{dbselectv1.UnopenedFile_builder{Path: &path, Reason: proto.String(reason(err))}.Build()}}
 }

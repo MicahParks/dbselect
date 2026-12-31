@@ -155,6 +155,9 @@ func (f *File) Select(ctx context.Context, q Query, from int64, limit int, fn fu
 			return 0, fmt.Errorf("the file has no column %d to sort by", o.Column)
 		}
 	}
+	if f.content != nil {
+		fn = bounded(fn)
+	}
 	if len(q.Filters) == 0 && len(q.Order) == 0 {
 		if err := f.Page(ctx, from, limit, fn); err != nil {
 			return 0, err
@@ -172,7 +175,7 @@ func (f *File) Select(ctx context.Context, q Query, from int64, limit int, fn fu
 		return found.sorted.total, f.sortedPage(ctx, found.sorted, from, limit, fn)
 	}
 	k := found.filtered
-	m, b := f.matcher(q.Filters), newBuffer(f.layout)
+	m, b := f.matcher(q.Filters), f.newBuffer()
 	i := max(0, sort.Search(len(k.before), func(i int) bool { return k.before[i] > from })-1)
 	for left := limit; left > 0 && i < len(k.before)-1; i++ {
 		if k.before[i] == k.before[i+1] {
@@ -194,4 +197,24 @@ func (f *File) Select(ctx context.Context, q Query, from int64, limit int, fn fu
 		}
 	}
 	return k.total(), f.unchanged()
+}
+
+// selectedBytes is what the values of one Select may take.
+const selectedBytes = 256 << 20
+
+var errSelected = fmt.Errorf("these rows hold more than %d MB: read fewer at a time", selectedBytes>>20)
+
+// bounded holds the rows given to fn to selectedBytes. Values that rows share take no place in the file, so a small
+// one could otherwise fill the memory.
+func bounded(fn func(r *Row) error) func(r *Row) error {
+	held := 0
+	return func(r *Row) error {
+		for _, i := range r.b.cells.set {
+			held += len(r.b.cells.cells[i].Text)
+		}
+		if held > selectedBytes {
+			return errSelected
+		}
+		return fn(r)
+	}
 }

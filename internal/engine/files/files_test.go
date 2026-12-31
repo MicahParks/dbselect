@@ -59,10 +59,10 @@ func TestDeclares(t *testing.T) {
 
 func TestOpen(t *testing.T) {
 	folder := t.TempDir()
-	missing := filepath.Join(folder, "missing.csv")
+	missing, nothing := filepath.Join(folder, "missing.csv"), t.TempDir()
 	db := open(t,
 		file(t, folder, "orders.csv", orders), file(t, folder, "a/Orders.tsv", "x\ty\n1\t2\n"), file(t, folder, "sqlite_master.csv", "a\n1\n"),
-		file(t, folder, "empty.csv", ""), dbselectv1.DataFile_builder{Path: &missing}.Build(), dbselectv1.DataFile_builder{Path: &folder}.Build())
+		file(t, folder, "empty.csv", ""), dbselectv1.DataFile_builder{Path: &missing}.Build(), dbselectv1.DataFile_builder{Path: &nothing}.Build())
 	catalog, err := db.Catalog(t.Context(), false)
 	if err != nil {
 		t.Fatal(err)
@@ -78,7 +78,7 @@ func TestOpen(t *testing.T) {
 	if len(opened) != 3 || len(unopened) != 3 {
 		t.Fatalf("%d files are open and %d are not", len(opened), len(unopened))
 	}
-	for i, want := range []string{"it is empty", "there is no such file", "it is not a file"} {
+	for i, want := range []string{"it is a folder with no data file directly in it", "it is empty", "there is no such file"} {
 		if got := unopened[i].GetReason(); got != want {
 			t.Errorf("%s was not opened: %q, want %q", unopened[i].GetPath(), got, want)
 		}

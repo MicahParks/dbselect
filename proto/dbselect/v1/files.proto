@@ -13,10 +13,123 @@ message DataFiles {
 // DataFile is a file read as a table, by its path on the machine the app runs on.
 message DataFile {
   string path = 1;
-  // csv is how a CSV file is read.
+  // csv is how a CSV file is read, json a JSON file, workbook an Excel workbook, and dbf a dBASE file. One at most is
+  // set, and is what the file is read as; with none, that is found.
   CsvLayout csv = 2;
+  JsonLayout json = 3;
+  WorkbookLayout workbook = 4;
+  DbfLayout dbf = 5;
   // dump is a database's dump, whose tables are the connection's: set by the server alone, on a connection.
   bool dump = 10;
+}
+
+// JsonRows is what of a JSON file is a row.
+enum JsonRows {
+  JSON_ROWS_UNSPECIFIED = 0;
+  // ARRAY is the elements of the array that the file is.
+  JSON_ROWS_ARRAY = 1;
+  // LINES is each line.
+  JSON_ROWS_LINES = 2;
+  // VALUES is each of several values that follow one another, over any number of lines.
+  JSON_ROWS_VALUES = 3;
+  // INSIDE is the elements of an array inside the file's one object, by its path.
+  JSON_ROWS_INSIDE = 4;
+  // OBJECT is the one object, as one row.
+  JSON_ROWS_OBJECT = 5;
+}
+
+// JsonLayout is how a JSON file is read. In a request, an unset field is detected.
+message JsonLayout {
+  JsonRows rows = 1;
+  // path is where the array is under INSIDE, the names that lead to it joined by dots.
+  string path = 2;
+  // levels is how many levels of nested objects become columns, zero none: a nested value is then JSON in one column.
+  uint32 levels = 3;
+}
+
+// JsonArray is an array inside a JSON file.
+message JsonArray {
+  string path = 1;
+  // elements is how many it holds, and objects how many of those are objects.
+  uint64 elements = 2;
+  uint64 objects = 3;
+}
+
+// WorkbookLayout is how a workbook is read, by the sheets that are read another way than detected.
+message WorkbookLayout {
+  repeated SheetLayout sheets = 1;
+}
+
+// SheetLayout is how a workbook's sheet is read. In a request, an unset field but name is detected.
+message SheetLayout {
+  string name = 1;
+  // range is the cells read, "B3:H1204"; empty is all that are in use.
+  string range = 2;
+  // header_row is the sheet's row that names the columns, zero for none, and header_rows how many from it on do.
+  uint32 header_row = 3;
+  uint32 header_rows = 4;
+  // fill_merged gives a merged cell's value to every cell it covers.
+  bool fill_merged = 5;
+}
+
+// SheetFacts are what a table's sheet is.
+message SheetFacts {
+  // workbook is its file's name without the folder, position its place among the sheets, from 1, and sheets how many.
+  string workbook = 1;
+  uint32 position = 2;
+  uint32 sheets = 3;
+  // range is the cells read, whatever the layout says.
+  string range = 4;
+  bool hidden = 5;
+  bool dates1904 = 6;
+  // macros says that the workbook holds some, which are not run.
+  bool macros = 7;
+  // names are the ranges the workbook gives a name on this sheet.
+  repeated NamedRange names = 8;
+  // left_out are the rows above the header, and empty_rows those with no cell filled.
+  uint32 left_out = 9;
+  uint64 empty_rows = 10;
+  // active says that it is the sheet Excel last showed, and others how many of the workbook's hold a chart or a macro
+  // and no cells: they are no tables.
+  bool active = 11;
+  uint32 others = 12;
+}
+
+message NamedRange {
+  string name = 1;
+  string range = 2;
+}
+
+// DbfLayout is how a dBASE file is read. In a request, an unset field is detected.
+message DbfLayout {
+  // encoding is its name in lower case, as "cp850".
+  string encoding = 1;
+  DbfDeleted deleted = 2;
+}
+
+// DbfDeleted is what becomes of the rows a dBASE file marks deleted.
+enum DbfDeleted {
+  DBF_DELETED_UNSPECIFIED = 0;
+  DBF_DELETED_LEAVE_OUT = 1;
+  // SHOW and ONLY have a column "deleted" say which they are.
+  DBF_DELETED_SHOW = 2;
+  DBF_DELETED_ONLY = 3;
+}
+
+// DbfFacts are what a dBASE file is.
+message DbfFacts {
+  // version is the kind of file its header names, "dBASE IV".
+  string version = 1;
+  // encoding_from is what states the encoding: "the file", or a .cpg file's name; empty where nothing does.
+  string encoding_from = 2;
+  uint64 deleted_rows = 3;
+  // shapefile says that the shapes the rows belong to are beside the file.
+  bool shapefile = 4;
+  // missing_memo is the memo file that is not beside it, and memo_columns the ones it holds.
+  string missing_memo = 5;
+  repeated string memo_columns = 6;
+  // promised is how many rows the header says there are, where the file holds fewer whole ones.
+  uint64 promised = 7;
 }
 
 // CsvLayout is how a CSV file's bytes are read as rows. In a request, an unset field is detected.
@@ -65,6 +178,29 @@ message OpenFile {
   uint64 unreadable_rows = 16;
   // unclosed_row is where a quoted value begins that never closes, which error stands for; zero where none does.
   uint64 unclosed_row = 17;
+  // What follows is of a file that is not CSV. The detected ones are what was found where the request set nothing.
+  JsonLayout detected_json = 18;
+  // arrays are those inside a JSON file of one object.
+  repeated JsonArray arrays = 19;
+  // sheet is how the table's sheet is read, every part set.
+  SheetLayout sheet = 20;
+  SheetLayout detected_sheet = 21;
+  SheetFacts sheet_facts = 22;
+  DbfLayout detected_dbf = 23;
+  DbfFacts dbf_facts = 24;
+  // issues are what is worth a look in what was read.
+  repeated FileIssue issues = 25;
+  // named_otherwise is set where the file's name says another kind than it is, "xls, holds text".
+  string named_otherwise = 26;
+}
+
+// FileIssue is one kind of thing worth a look in a file.
+message FileIssue {
+  string id = 1;
+  string title = 2;
+  // detail explains it, and count is how many rows or cells it is true of.
+  string detail = 3;
+  uint64 count = 4;
 }
 
 // FileProblem is a row that is not as the others are.
@@ -76,6 +212,9 @@ message FileProblem {
   // text is the row as the file has it, cut where truncated.
   string text = 4;
   bool truncated = 5;
+  // issue is the FileIssue the row is of, in a file that is not CSV, and column where in the row it is.
+  string issue = 6;
+  string column = 7;
 }
 
 // ColumnSummary is what a column of a data file holds, over every row.
@@ -97,5 +236,6 @@ message ColumnSummary {
 message FilePreview {
   CsvLayout layout = 1;
   CsvLayout detected = 2;
+  // result is the rows as a table. A sheet's are its own, with its letters for columns.
   ResultSet result = 3;
 }

@@ -421,7 +421,7 @@ func (r *rower) rest(row *Row, values []float64) (uint64, []float64) {
 // append appends a row's value of a pair. A field the row has not is another than one with no value.
 func (r *rower) append(out []byte, p Pair, row *Row) []byte {
 	i := r.column(p)
-	if i >= row.Len() {
+	if !row.Has(i) {
 		return append(out, 3)
 	}
 	return p.append(out, row.Value(i))
@@ -508,13 +508,13 @@ func (f *File) Pick(ctx context.Context, offsets []int64, fn func(i int, r *Row)
 		order[i] = i
 	}
 	slices.SortFunc(order, func(x, y int) int { return cmp.Compare(offsets[x], offsets[y]) })
-	b, marks := newBuffer(f.layout), f.index.marks
+	b, marks := f.newBuffer(), f.index.marks
 	for i := 0; i < len(order); {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
 		n, _ := slices.BinarySearchFunc(marks, offsets[order[i]]+1, func(m mark, off int64) int { return cmp.Compare(m.off, off) })
-		next := mark{off: f.end, row: f.index.rows}
+		next := mark{off: f.index.end, row: f.index.rows}
 		if n < len(marks) {
 			next = marks[n]
 		}

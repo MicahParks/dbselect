@@ -193,6 +193,67 @@
   background-color: var(--wa-color-surface-lowered);
 }
 
+.read-as-why {
+  display: block;
+  font-size: var(--wa-font-size-s);
+}
+
+.read-as-range {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr));
+  align-items: start;
+  gap: var(--wa-space-m);
+}
+
+.read-as-nothing {
+  margin: 0;
+  padding: var(--wa-space-s);
+}
+
+/* A sheet's own letters and numbers stay in sight as its cells scroll. */
+.read-as-sheet th[scope="row"] {
+  z-index: 1;
+  left: 0;
+  padding: 0;
+  text-align: end;
+}
+
+.read-as-sheet thead th {
+  z-index: 2;
+  text-align: center;
+}
+
+.read-as-sheet th > button {
+  min-width: 3rem;
+  padding: var(--wa-space-3xs) var(--wa-space-xs);
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  text-align: end;
+}
+
+.read-as-sheet th > button:hover {
+  text-decoration: underline;
+}
+
+.read-as-mark {
+  padding-inline-end: var(--wa-space-xs);
+  font-family: var(--wa-font-family-body);
+  font-size: var(--wa-font-size-xs);
+  font-weight: var(--wa-font-weight-normal);
+}
+
+.read-as-sheet tr[data-row="above"] :is(td, th) {
+  color: var(--wa-color-text-quiet);
+}
+
+.read-as-sheet tr[data-row="header"] :is(td, th) {
+  background-color: var(--wa-color-text-normal);
+  color: var(--wa-color-surface-default);
+}
+
 .read-as-count {
   font-size: var(--wa-font-size-s);
 }
@@ -229,6 +290,11 @@
   font-size: var(--db-font-size-data);
   scrollbar-width: thin;
   white-space: pre;
+}
+
+.problem-detail {
+  max-width: 48rem;
+  margin: 0;
 }
 
 .problem-cut {

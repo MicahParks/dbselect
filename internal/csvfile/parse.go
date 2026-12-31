@@ -35,6 +35,11 @@ type buffer struct {
 	// clean says that every byte of raw is text its encoding reads.
 	clean  bool
 	fields []field
+
+	// foreign reads the rows where they are not CSV, and cells is the one read last, raw's bytes from and to.
+	foreign  RowReader
+	cells    Cells
+	from, to int
 }
 
 func newBuffer(l Layout) *buffer {
@@ -45,7 +50,7 @@ func newBuffer(l Layout) *buffer {
 
 // mask makes the view of raw, which begins a character at from.
 func (b *buffer) mask(from int) {
-	if !b.masks(b.layout) {
+	if b.foreign != nil || !b.masks(b.layout) {
 		b.view = b.raw
 		return
 	}
@@ -60,6 +65,9 @@ func (b *buffer) mask(from int) {
 // next reads the row at a place in the view and returns where the one after it begins. It is not ok where the view
 // ends before the row does; last says that the view ends the file.
 func (b *buffer) next(at int, last bool) (after int, ok bool, err error) {
+	if b.foreign != nil {
+		return b.readForeign(at, last)
+	}
 	v, i, quote := b.view, at, b.layout.Quote
 	b.fields = b.fields[:0]
 	for {
@@ -123,6 +131,9 @@ func (b *buffer) next(at int, last bool) (after int, ok bool, err error) {
 
 // blank reports the row read last as an empty line, which is no row.
 func (b *buffer) blank() bool {
+	if b.foreign != nil {
+		return b.cells.None || b.cells.LeftOut || b.cells.End
+	}
 	return len(b.fields) == 1 && b.fields[0].form == 0 && b.fields[0].start == b.fields[0].end
 }
 
@@ -130,6 +141,8 @@ func (b *buffer) blank() bool {
 type Row struct {
 	// Number is the row's place in the file, from 0, the header not counted.
 	Number int64
+	// Label is its number as whoever reads the file counts it.
+	Label int64
 	// Offset is the byte it begins at.
 	Offset  int64
 	b       *buffer
@@ -137,11 +150,41 @@ type Row struct {
 }
 
 // Len is how many fields the row has, whatever its file's others have.
-func (r *Row) Len() int { return len(r.b.fields) }
+func (r *Row) Len() int {
+	if r.b.foreign != nil {
+		return len(r.b.cells.cells)
+	}
+	return len(r.b.fields)
+}
+
+// Has reports a field the row has, though it may have no value.
+func (r *Row) Has(i int) bool {
+	if r.b.foreign == nil {
+		return i < len(r.b.fields)
+	}
+	_, set := r.Cell(i)
+	return set || !r.b.cells.named
+}
+
+// Cell is a value of a file that is not CSV, and whether the row has it.
+func (r *Row) Cell(i int) (Cell, bool) {
+	if i >= len(r.b.cells.cells) {
+		return Cell{}, false
+	}
+	c := r.b.cells.cells[i]
+	return c, c.set
+}
+
+// Problems are what is wrong with a row of a file that is not CSV.
+func (r *Row) Problems() []CellProblem { return r.b.cells.Problems }
 
 // Value is a field's text in UTF-8, and nil where the row has no such field or gives it no value: an empty field that
 // is not quoted. A quoted empty field is empty text.
 func (r *Row) Value(i int) []byte {
+	if r.b.foreign != nil {
+		c, _ := r.Cell(i)
+		return c.Text
+	}
 	if i >= len(r.b.fields) {
 		return nil
 	}
@@ -177,13 +220,16 @@ func (r *Row) Text(limit int) (string, bool) {
 }
 
 // Readable reports a row whose every byte is text in the file's encoding.
-func (r *Row) Readable() bool { return r.b.clean || r.b.readable(r.raw()) }
+func (r *Row) Readable() bool { return r.b.foreign != nil || r.b.clean || r.b.readable(r.raw()) }
 
 // plain reports a file in UTF-8, whose bytes are its text.
 func (b *buffer) plain() bool { return b.unit == 1 && b.single == nil && b.multi == nil }
 
 // raw is the row's bytes as the file has them, without its line ending.
 func (r *Row) raw() []byte {
+	if r.b.foreign != nil {
+		return r.b.raw[r.b.from:r.b.to]
+	}
 	first, last := r.b.fields[0], r.b.fields[len(r.b.fields)-1]
 	from, to := first.start, last.end
 	if first.form&quoted != 0 && first.form&trailed == 0 {

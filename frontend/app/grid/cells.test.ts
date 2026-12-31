@@ -3,7 +3,7 @@ import type { TemplateResult } from "lit";
 import { describe, expect, it } from "vitest";
 
 import { RowProblem, RowSchema, TypeCategory } from "~/gen/dbselect/v1/result_pb";
-import { cellAbsent, cellText, cellValue, gridColumns, toGridRows } from "./cells";
+import { cellAbsence, cellAbsent, cellText, cellValue, gridColumns, toGridRows } from "./cells";
 
 describe("toGridRows", () => {
   it("keys cells by column, NULL as null, and numbers rows from the offset", () => {
@@ -36,6 +36,18 @@ describe("a file's rows", () => {
       problem: RowProblem.SHORT,
     });
     expect(toGridRows([row], 50)).toEqual([{ __i: 50, __n: 7, __problem: 2, c0: "1" }]);
+  });
+
+  it("says why a data file's cell has no value", () => {
+    const cells = [{ text: "1" }, { isNull: true, note: "#N/A" }, { isNull: true }];
+    const [row] = toGridRows([create(RowSchema, { number: 7n, cells })]);
+    expect([1, 2].map((col) => cellAbsence(row!, col))).toEqual(["#N/A", "NULL"]);
+    const bad = create(RowSchema, {
+      number: 8n,
+      problem: RowProblem.NOT_JSON,
+      cells: [{ absent: true }],
+    });
+    expect(cellAbsence(toGridRows([bad])[0]!, 0)).toBe("not JSON");
   });
 
   it("are led by a column wide enough for the last one's number", () => {

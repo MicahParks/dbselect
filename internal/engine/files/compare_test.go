@@ -120,6 +120,38 @@ func TestMatchWritten(t *testing.T) {
 	}
 }
 
+// A sheet, a JSON file, and a CSV file of the same rows are the same, each row by its own file's number.
+func TestMatchWrittenOfKinds(t *testing.T) {
+	folder := t.TempDir()
+	csv := open(t, file(t, folder, "a.csv", "id,name\n1,Ann\n2,Bob\n3,Cy\n"))
+	json := open(t, file(t, folder, "a.json", `[{"name":"Bob","id":2},{"id":1,"name":"Ann"},{"id":3,"name":"Cyd"}]`))
+	sheet := open(t, file(t, folder, "a.xlsx", string(bookOf(t, "", "", nil, aSheet{name: "S", rows: row(2, textCell("A2", "id"), textCell("B2", "name")) +
+		row(4, cell("A4", 0, "3"), textCell("B4", "Cyd")) + row(7, cell("A7", 0, "1"), textCell("B7", "Ann")) + row(8, cell("A8", 0, "2"), textCell("B8", "Bob"))}))))
+	how := engine.WrittenMatch{Columns: []engine.WrittenPair{{Own: "id", Other: "id"}, {Own: "name", Other: "name"}}, Key: []int{0}, Shown: 10}
+	for name, other := range map[string]struct {
+		db   engine.DB
+		want string
+	}{
+		"a JSON file": {json, `3: "3" "Cyd"`},
+		"a sheet":     {sheet, `4: "3" "Cyd"`},
+	} {
+		found, err := csv.MatchWritten(t.Context(), "a", other.db.(engine.WrittenSource), "a", how, func(float64) {})
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if found.Same != 2 || found.Different != 1 || found.OnlyOwn+found.OnlyOther != 0 {
+			t.Fatalf("%s: found %+v", name, found)
+		}
+		if got := written(*found.Differ[0].Other); got != other.want {
+			t.Errorf("%s: the row that differs is %s, want %s", name, got, other.want)
+		}
+	}
+	found, err := sheet.MatchWritten(t.Context(), "a", json, "a", how, func(float64) {})
+	if err != nil || found.Same != 3 {
+		t.Errorf("a sheet with a JSON file: %+v, %v", found, err)
+	}
+}
+
 // unread is a file that is still being read.
 type unread struct{ writtenTable }
 
@@ -127,6 +159,10 @@ func (unread) Ready(ctx context.Context) error {
 	<-ctx.Done()
 	return ctx.Err()
 }
+
+func (u unread) tables() []fileTable { return []fileTable{u} }
+func (unread) changed() error        { return nil }
+func (u unread) close()              { u.writtenTable.(*csvTable).close() }
 
 func TestDataTableOfAFileStillRead(t *testing.T) {
 	db := open(t, file(t, t.TempDir(), "a.csv", "k,v\n1,2\n"))

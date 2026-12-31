@@ -533,7 +533,9 @@ func (t *dumpTable) pad(rows []*dbselectv1.Row) {
 		width = max(width, len(row.GetCells()))
 	}
 	for _, row := range rows {
-		pad(row, width)
+		for len(row.GetCells()) < width {
+			row.SetCells(append(row.GetCells(), dbselectv1.Cell_builder{Absent: proto.Bool(true)}.Build()))
+		}
 	}
 }
 

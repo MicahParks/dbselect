@@ -32,6 +32,8 @@ message Cell {
   bool is_null = 2;
   // absent is a field the row's document lacks, which is not NULL; in a CellChange it removes the field.
   bool absent = 3;
+  // note says why a data file's cell has no value where it is not that the file gives none: "#N/A", "not calculated".
+  string note = 4;
 }
 
 // RowProblem is how a data file's row is not as its others are: more fields than the header, fewer, or bytes that the
@@ -41,11 +43,13 @@ enum RowProblem {
   ROW_PROBLEM_LONG = 1;
   ROW_PROBLEM_SHORT = 2;
   ROW_PROBLEM_UNREADABLE = 3;
+  // NOT_JSON is a line of JSON lines that does not read as JSON.
+  ROW_PROBLEM_NOT_JSON = 4;
 }
 
 message Row {
   repeated Cell cells = 1;
-  // number is the row's place in its data file, from 1; zero elsewhere. problem is what is wrong with it there.
+  // number is the row's in its data file, as whoever made the file counts it; zero elsewhere. problem is what is wrong with it there.
   uint64 number = 2;
   RowProblem problem = 3;
 }

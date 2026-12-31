@@ -10,8 +10,8 @@ import (
 	"sync/atomic"
 )
 
-// mark is where a row begins, at the byte off, and its number.
-type mark struct{ off, row int64 }
+// mark is where a row begins, at the byte off, its number, and the label of the row before it.
+type mark struct{ off, row, label int64 }
 
 // index is what one read of the whole file finds: its rows' marks, so any row is found near one and any part of the
 // file is read from a row's true beginning.
@@ -26,12 +26,22 @@ type index struct {
 	seen                    []bool
 	short, long, unreadable int64
 	problems                problems
+	// end is where the last row does, and label the last row's. ended says that a reader found what ends them.
+	end, label int64
+	ended      bool
+	// names are the columns that rows named, in the order they were met, and columns their places. columns is never
+	// changed, but replaced.
+	names   []string
+	columns map[string]int
+	tallies [][tallies]int64
+	found   [problemKinds]int64
+	leftOut int64
 	// again is how many times a guess at where a piece's rows begin was wrong.
 	again int
 }
 
 // problems are the first rows of each kind.
-type problems [Unreadable + 1][]Problem
+type problems [problemKinds][]Problem
 
 func (p *problems) add(problem Problem) {
 	if list := &p[problem.Kind]; len(*list) < shownProblems {
@@ -42,14 +52,22 @@ func (p *problems) add(problem Problem) {
 // piece is what a worker finds in one piece of the file, its rows numbered from 0.
 type piece struct {
 	// first is where its first row begins, below zero where none does, and next where the row after its last does.
-	first, next             int64
+	first, next int64
+	// end is where the rows do, where they end in the piece before the file does.
+	end                     int64
 	rows                    int64
 	marks                   []mark
 	kinds                   []kinds
 	seen                    []bool
 	short, long, unreadable int64
 	problems                problems
-	err                     error
+	// names are the columns its rows named, and label its last row's.
+	names   []string
+	tallies [][tallies]int64
+	found   [problemKinds]int64
+	leftOut int64
+	label   int64
+	err     error
 	// errRow is how many of its rows came before the one that err is of.
 	errRow int64
 }
@@ -65,7 +83,12 @@ const (
 	byLines
 	// byNone waits for the piece ahead.
 	byNone
+	// byFormat asks the content.
+	byFormat
 )
+
+// ErrUncounted is a RowReader's that has to know the numbers of the rows before the one it is at.
+var ErrUncounted = errors.New("the rows before it are not counted")
 
 // wrongGuesses is how many a way of guessing may make, less one for each run of right ones, before the next is taken.
 const wrongGuesses = 6
@@ -75,28 +98,46 @@ const wrongGuesses = 6
 func (f *File) build(ctx context.Context) {
 	defer close(f.indexed)
 	pos, how, wrong, size := f.start, byQuotes, 0, f.options.piece
-	if f.layout.Quote == 0 {
+	var err error
+	switch {
+	case f.content != nil:
+		if how = byFormat; f.content.Begin == nil {
+			how = byNone
+		}
+		if f.content.Prepare != nil {
+			err = f.content.Prepare(ctx, func(n int64) {
+				// Half of the work is the rows, which can be read once all of it is ready.
+				f.mu.Lock()
+				defer f.mu.Unlock()
+				f.index.read = n / 2
+			})
+		}
+	case f.layout.Quote == 0:
 		how = byLines
 	}
-	var err error
 	for pos < f.end && err == nil {
 		workers := f.options.Workers
 		if how == byNone {
 			workers = 1
 		}
 		from := pos
-		if pos, err = f.run(ctx, pos, how, workers); err == nil && pos < f.end && how != byNone {
+		if pos, err = f.run(ctx, pos, how, workers); errors.Is(err, ErrUncounted) && how == byFormat {
+			err, how = nil, byNone
+		} else if err == nil && pos < f.end && how != byNone {
 			f.index.again++
 			if wrong++; pos-from > 256*size {
 				wrong = 1
 			}
 			if wrong > wrongGuesses {
-				how, wrong = how+1, 0
+				how, wrong = min(how+1, byNone), 0
 			}
 		}
 	}
 	if err == nil {
 		err = f.unchanged()
+	}
+	if err == nil && f.content != nil && f.content.Unended != nil && !f.index.ended {
+		err = &RowError{Row: f.index.rows + 1, Err: f.content.Unended}
 	}
 	if ctx.Err() != nil {
 		err = context.Cause(ctx)
@@ -104,9 +145,14 @@ func (f *File) build(ctx context.Context) {
 	f.mu.Lock()
 	x := &f.index
 	x.done, x.err = err == nil, err
+	if f.content == nil {
+		x.end = f.end
+	}
 	if err == nil {
 		x.read = f.stat.Size()
-		if odd := f.stat.Size() - f.end; odd > 0 && x.rows > 0 {
+		if f.content != nil {
+			x.read = f.end
+		} else if odd := f.stat.Size() - f.end; odd > 0 && x.rows > 0 {
 			// Half a UTF-16 character ends the file.
 			x.unreadable++
 			x.problems.add(Problem{Row: x.rows - 1, Kind: Unreadable})
@@ -128,7 +174,7 @@ func (f *File) cut() {
 			last = m.off
 		}
 	}
-	f.segments = append(f.segments, mark{off: f.end, row: f.index.rows})
+	f.segments = append(f.segments, mark{off: f.index.end, row: f.index.rows})
 }
 
 // run reads the pieces from the row that begins at pos, on as many workers, until the file's end or the first wrong
@@ -158,13 +204,16 @@ func (f *File) run(ctx context.Context, pos int64, how guess, workers int) (int6
 	for range cap(free) {
 		free <- struct{}{}
 	}
+	label := f.index.label
 	var taken atomic.Int64
 	var wg sync.WaitGroup
 	defer wg.Wait()
 	defer stop()
 	for range int(min(int64(workers), count)) {
 		wg.Go(func() {
-			b := newBuffer(f.layout)
+			b := f.newBuffer()
+			// Its pieces name their own columns.
+			b.cells.fixed, b.cells.columns = !b.cells.named, nil
 			for {
 				select {
 				case <-free:
@@ -175,7 +224,14 @@ func (f *File) run(ctx context.Context, pos int64, how guess, workers int) (int6
 				if i >= count {
 					return
 				}
+				b.cells.Label, b.cells.Counted = 0, false
+				if i == 0 {
+					b.cells.Label, b.cells.Counted = label, true
+				}
 				p := f.piece(ctx, b, i, first+i, begin, how, at(i).inside, at(i+1).inside)
+				if f.content != nil {
+					p.names, p.label = slices.Clone(b.cells.found), b.cells.counts()
+				}
 				at(i).piece <- p
 			}
 		})
@@ -190,18 +246,27 @@ func (f *File) run(ctx context.Context, pos int64, how guess, workers int) (int6
 		end := min((first+i+1)*size, f.end)
 		if pos < end {
 			if p.first != pos {
-				if p.err != nil && errors.As(p.err, new(*ChangedError)) {
+				if p.err != nil && (errors.As(p.err, new(*ChangedError)) || errors.Is(p.err, ErrUncounted)) {
 					return pos, p.err
 				}
 				return pos, nil
 			}
 			if p.err != nil {
+				if f.content != nil && !errors.Is(p.err, ErrUncounted) && !errors.As(p.err, new(*ChangedError)) {
+					// The rows before the one that can't be read are shown.
+					if err := f.add(p, end); err != nil {
+						return pos, err
+					}
+					return pos, &RowError{Row: f.index.rows + 1, Err: p.err}
+				}
 				if errors.Is(p.err, ErrUnclosed) || errors.Is(p.err, errTooLong) {
 					p.err = &RowError{Row: f.index.rows + p.errRow + 1, Err: p.err}
 				}
 				return pos, p.err
 			}
-			f.add(p, end)
+			if err := f.add(p, end); err != nil {
+				return pos, err
+			}
 			pos = p.next
 		} else if p.err != nil && errors.As(p.err, new(*ChangedError)) {
 			return pos, p.err
@@ -212,12 +277,29 @@ func (f *File) run(ctx context.Context, pos int64, how guess, workers int) (int6
 }
 
 // add appends a piece to the index.
-func (f *File) add(p *piece, read int64) {
+func (f *File) add(p *piece, read int64) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	x := &f.index
 	for _, m := range p.marks {
-		x.marks = append(x.marks, mark{off: m.off, row: x.rows + m.row})
+		x.marks = append(x.marks, mark{off: m.off, row: x.rows + m.row, label: x.counted(m.label)})
+	}
+	if f.content != nil {
+		if err := x.addForeign(p); err != nil {
+			return err
+		}
+		x.leftOut += p.leftOut
+		x.label, x.end = x.counted(p.label), min(p.next, f.end)
+		if p.next >= f.end && p.end > 0 {
+			x.end, x.ended = p.end, true
+		}
+		x.rows, x.read = x.rows+p.rows, f.end/2+read/2
+		if f.content.Prepare == nil {
+			x.read = read
+		}
+		close(f.grown)
+		f.grown = make(chan struct{})
+		return nil
 	}
 	if x.rows == 0 && x.read == 0 {
 		// The whole file says what the columns are, not its start.
@@ -245,6 +327,7 @@ func (f *File) add(p *piece, read int64) {
 	x.read = read
 	close(f.grown)
 	f.grown = make(chan struct{})
+	return nil
 }
 
 // tail is how much more is read at once of a row that goes on past its piece.
@@ -256,6 +339,9 @@ func (f *File) piece(ctx context.Context, b *buffer, i, place, pos int64, how gu
 	unit := int64(b.unit)
 	start, end := place*f.options.piece, min((place+1)*f.options.piece, f.end)
 	from := max(start-unit, f.start)
+	if f.content != nil {
+		from = max(start-max(1, f.content.Behind), f.start)
+	}
 	if i == 0 {
 		from = pos
 	}
@@ -288,7 +374,12 @@ func (f *File) piece(ctx context.Context, b *buffer, i, place, pos int64, how gu
 	}
 	at := 0
 	if i > 0 {
-		if at = firstRow(b.view, lead, quotedAt, f.layout.Quote, how); at < 0 {
+		if how == byFormat {
+			at = f.content.Begin(b.raw, lead, from+int64(lead))
+		} else {
+			at = firstRow(b.view, lead, quotedAt, f.layout.Quote, how)
+		}
+		if at < 0 {
 			return p
 		}
 	}
@@ -299,12 +390,13 @@ func (f *File) piece(ctx context.Context, b *buffer, i, place, pos int64, how gu
 	b.clean = false
 	limit := int((end - from) / unit)
 	row := Row{b: b}
-	clean := b.unit == 1 && b.readable(b.raw[at:]) && b.multi == nil
+	label := b.cells.counts()
+	clean := f.content == nil && b.unit == 1 && b.readable(b.raw[at:]) && b.multi == nil
 	for sinceMark := int64(markEvery); at < limit; {
 		last := from+int64(len(b.raw)) == f.end
 		next, whole, err := b.next(at, last)
 		if err != nil {
-			p.err, p.errRow = err, p.rows
+			p.err, p.errRow, p.next = err, p.rows, from+int64(at)*unit
 			return p
 		}
 		if !whole {
@@ -312,6 +404,9 @@ func (f *File) piece(ctx context.Context, b *buffer, i, place, pos int64, how gu
 			more := max(min(tail, f.options.piece), int64(len(b.raw))-int64(at)*unit)
 			if more > longestRow {
 				p.err, p.errRow = errTooLong, p.rows
+				if f.content != nil {
+					p.err, p.next = errLongRow, from+int64(at)*unit
+				}
 				return p
 			}
 			had := len(b.raw)
@@ -327,17 +422,29 @@ func (f *File) piece(ctx context.Context, b *buffer, i, place, pos int64, how gu
 			clean = false
 			continue
 		}
+		if b.cells.End {
+			p.end, p.next = from+int64(next)*unit, f.end
+			return p
+		}
 		if b.blank() {
-			at = next
+			if b.cells.LeftOut {
+				p.leftOut++
+			}
+			at, label = next, b.cells.counts()
 			continue
 		}
 		off := from + int64(at)*unit
 		if sinceMark >= markEvery || off-p.marks[len(p.marks)-1].off >= markBytes {
-			p.marks = append(p.marks, mark{off: off, row: p.rows})
+			p.marks = append(p.marks, mark{off: off, row: p.rows, label: label})
 			sinceMark = 0
 		}
 		sinceMark++
-		f.look(p, &row, clean)
+		if f.content != nil {
+			p.lookForeign(&row)
+			label = b.cells.counts()
+		} else {
+			f.look(p, &row, clean)
+		}
 		p.rows++
 		at = next
 	}

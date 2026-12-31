@@ -11,7 +11,6 @@ import { faArrowsRotate } from "@fortawesome/sharp-solid-svg-icons/faArrowsRotat
 import { faBox } from "@fortawesome/sharp-solid-svg-icons/faBox";
 import { faCodeCompare } from "@fortawesome/sharp-solid-svg-icons/faCodeCompare";
 import { faEye } from "@fortawesome/sharp-solid-svg-icons/faEye";
-import { faFileCsv } from "@fortawesome/sharp-solid-svg-icons/faFileCsv";
 import { faFileImport } from "@fortawesome/sharp-solid-svg-icons/faFileImport";
 import { faFunction } from "@fortawesome/sharp-solid-svg-icons/faFunction";
 import { faLayerGroup } from "@fortawesome/sharp-solid-svg-icons/faLayerGroup";
@@ -33,9 +32,14 @@ import { ErrorCallout } from "~/components/error-callout";
 import { compareFiles } from "~/compare/files";
 import { DumpHead, DumpMark } from "~/dump/status";
 import { FileChanged } from "~/files/file-changed";
-import { isDataFiles, isDump, isFiles } from "~/files/model";
+import { fileIcon, fileName, isDataFiles, isDump, isFiles } from "~/files/model";
 import { openFiles } from "~/files/open";
-import { type Package, RelationKind, type Routine } from "~/gen/dbselect/v1/catalog_pb";
+import {
+  type Package,
+  type Relation,
+  RelationKind,
+  type Routine,
+} from "~/gen/dbselect/v1/catalog_pb";
 import { Capability } from "~/gen/dbselect/v1/connection_pb";
 import { can, lacks } from "~/lib/engine";
 import { typed } from "~/lib/events";
@@ -258,24 +262,49 @@ export function Catalog() {
                   expanded={needle !== "" || schemas.length === 1 || schema.name === "public"}
                   empty={schemaSize(schema) === 0}
                 >
-                  {schema.relations.map((rel) => (
-                    <wa-tree-item
-                      key={rel.name}
-                      data-schema={schema.name}
-                      data-name={rel.name}
-                      selected={params.schema === schema.name && params.name === rel.name}
-                      title={rel.comment || undefined}
-                    >
-                      <FontAwesomeIcon
-                        icon={files ? faFileCsv : relationIcons[rel.kind]}
-                        className="catalog-icon"
-                        fixedWidth
-                      />
-                      <span className="catalog-item truncate">{rel.name}</span>
-                      {files && <FileChanged connectionId={connection.id} table={rel.name} />}
-                      {dump && <DumpMark schema={schema.name} name={rel.name} />}
-                    </wa-tree-item>
-                  ))}
+                  {byWorkbook(files, schema.relations).map(({ path, relations }) => {
+                    const leaves = relations.map((rel) => (
+                      <wa-tree-item
+                        key={rel.name}
+                        data-schema={schema.name}
+                        data-name={rel.name}
+                        selected={params.schema === schema.name && params.name === rel.name}
+                        title={rel.comment || undefined}
+                      >
+                        <FontAwesomeIcon
+                          icon={files ? fileIcon(rel.comment) : relationIcons[rel.kind]}
+                          className="catalog-icon"
+                          fixedWidth
+                        />
+                        <span className="catalog-item truncate">{rel.name}</span>
+                        {files && <FileChanged connectionId={connection.id} table={rel.name} />}
+                        {dump && <DumpMark schema={schema.name} name={rel.name} />}
+                      </wa-tree-item>
+                    ));
+                    return path === "" ? (
+                      leaves
+                    ) : (
+                      <Branch
+                        key={path}
+                        label={
+                          <>
+                            <FontAwesomeIcon
+                              icon={fileIcon(path)}
+                              className="catalog-icon"
+                              fixedWidth
+                            />
+                            <span className="catalog-item truncate" title={path}>
+                              {fileName(path)}
+                            </span>
+                          </>
+                        }
+                        count={relations.length}
+                        expanded
+                      >
+                        {leaves}
+                      </Branch>
+                    );
+                  })}
                   {schema.routines.length > 0 && (
                     <Branch
                       label={<GroupLabel icon={faFunction}>Functions</GroupLabel>}
@@ -363,6 +392,26 @@ export function Catalog() {
       </div>
     </>
   );
+}
+
+/** byWorkbook puts together the sheets of each workbook that has several, under its path. */
+function byWorkbook(files: boolean, relations: Relation[]) {
+  if (!files) {
+    return [{ path: "", relations }];
+  }
+  const all = new Map<string, Relation[]>();
+  for (const rel of relations) {
+    const sheets = all.get(rel.comment);
+    if (sheets) {
+      sheets.push(rel);
+    } else {
+      all.set(rel.comment, [rel]);
+    }
+  }
+  return [...all].map(([path, group]) => ({
+    path: group.length > 1 ? path : "",
+    relations: group,
+  }));
 }
 
 // A branch draws its items once first expanded, in a transition so its spinner shows: pg_catalog holds thousands.

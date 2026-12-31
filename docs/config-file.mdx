@@ -116,12 +116,12 @@ Each setting on the [settings pages](/docs/settings) is one top-level key. A dur
 
 Each saved connection is an entry of `connections`, with a unique `name` and one of four targets.
 
-| Target    | Keys                                                                                                                                            |
-| --------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| A server  | `engine`, `host`, `port`, `database`, `username`, `password`, `tlsMode`, and on ClickHouse® `protocol`                                          |
-| A URL     | `url`, whose scheme names the database, and `engine` for an `http://` or `https://` URL ([A connection URL](/docs/connecting#a-connection-url)) |
-| A file    | `file`, with `engine` set to `sqlite`                                                                                                           |
-| CSV files | `files`, with `engine` set to `files`                                                                                                           |
+| Target     | Keys                                                                                                                                            |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| A server   | `engine`, `host`, `port`, `database`, `username`, `password`, `tlsMode`, and on ClickHouse® `protocol`                                          |
+| A URL      | `url`, whose scheme names the database, and `engine` for an `http://` or `https://` URL ([A connection URL](/docs/connecting#a-connection-url)) |
+| A file     | `file`, with `engine` set to `sqlite`                                                                                                           |
+| Data files | `files`, with `engine` set to `files`                                                                                                           |
 
 ### A server
 
@@ -138,14 +138,35 @@ These keys say where the server is and who signs in.
 | `tlsMode`  | One of the database's TLS modes ([Connecting](/docs/connecting)).                                                                                                                                                                                         |
 | `protocol` | ClickHouse only: `native`, the default, or `http`.                                                                                                                                                                                                        |
 
-### CSV files
+### Data files
 
-`files` lists the [files](/docs/csv-files) a connection opens, each an object. dbSelect detects what `csv` leaves out.
+`files` lists the [files](/docs/csv-files) a connection opens, each an object. How a file is read is one of `csv`, `json`, `workbook`, and `dbf`, by its kind. dbSelect detects what it leaves out.
 
-| Key    | Holds                                                                                                                     |
-| ------ | ------------------------------------------------------------------------------------------------------------------------- |
-| `path` | The file's path. A `~/` at its start is your home directory.                                                              |
-| `csv`  | How the file is read: `delimiter`, `quote`, empty for none, `header`, `true` or `false`, and `encoding`, such as `utf-8`. |
+| Key        | Holds                                                                                                                                                                                            |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `path`     | The file's path. A `~/` at its start is your home directory.                                                                                                                                     |
+| `csv`      | How the file is read: `delimiter`, `quote`, empty for none, `header`, `true` or `false`, and `encoding`, such as `utf-8`.                                                                        |
+| `json`     | How a JSON file is read: `rows`, which is `array`, `lines`, `values`, `inside`, or `object`; `path`, the array's under `inside`; and `levels`, how many levels of nested objects become columns. |
+| `workbook` | How an Excel workbook is read: `sheets`, a list of the ones read another way than detected.                                                                                                      |
+| `dbf`      | How a dBASE file is read: `encoding`, such as `cp850`, and `deleted`, which is `leave-out`, `show`, or `only`.                                                                                   |
+
+`rows` says what a row of the table is:
+
+- `array`: an element of the array that the file is
+- `lines`: a line
+- `values`: one of several values that follow each other, over any number of lines
+- `inside`: an element of an array inside the file's one object
+- `object`: that one object
+
+An entry of `sheets` has these keys:
+
+| Key          | Holds                                                                     |
+| ------------ | ------------------------------------------------------------------------- |
+| `name`       | The sheet's name.                                                         |
+| `range`      | The cells to read, such as `B3:H1204`, or a name the workbook gives them. |
+| `headerRow`  | The sheet's row that names the columns, or `0` for none.                  |
+| `headerRows` | How many rows from it on do, `1` unless it's set.                         |
+| `fillMerged` | `true` puts a merged cell's value in every cell it covers.                |
 
 ### Where the password is kept
 
