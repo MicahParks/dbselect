@@ -22,6 +22,8 @@ services:
       - ident_file=/etc/postgresql/pg_ident.conf
       - -c
       - krb_server_keyfile=/kerberos/postgres.keytab
+      - -c
+      - shared_preload_libraries=pg_stat_statements
     environment:
       POSTGRES_USER: dbselect
       POSTGRES_PASSWORD: dbselect
@@ -40,10 +42,13 @@ services:
       interval: 2s
       timeout: 2s
       retries: 15
-  # The older versions most servers run, under the profile versions: each is postgres's but for its image and port.
+  # The older versions most servers run, under the profile versions: each is postgres's but for its image and port. The
+  # oldest does not count its statements, so that the slow query report is tried on such a server too.
   postgres-14:
     <<: *postgres
     image: postgres:14
+    command: ["postgres", "-c", "max_connections=500", "-c", "hba_file=/etc/postgresql/pg_hba.conf",
+              "-c", "ident_file=/etc/postgresql/pg_ident.conf", "-c", "krb_server_keyfile=/kerberos/postgres.keytab"]
     profiles: [versions]
     ports:
       - "5414:5432"
@@ -156,6 +161,7 @@ services:
       retries: 60
   mariadb: &mariadb
     image: mariadb:11.8
+    command: ["--event-scheduler=ON"]
     environment:
       MARIADB_ROOT_PASSWORD: dbselect
       MARIADB_DATABASE: dbselect
@@ -178,6 +184,8 @@ services:
   mariadb-10-6:
     <<: *mariadb
     image: mariadb:10.6
+    # MariaDB's default: its events are listed and do not run.
+    command: []
     profiles: [versions]
     ports:
       - "3310:3306"
@@ -195,12 +203,13 @@ services:
       - "3312:3306"
   sqlserver: &sqlserver
     image: mcr.microsoft.com/mssql/server:2025-latest
-    environment:
+    environment: &sqlserver-environment
       ACCEPT_EULA: "Y"
       MSSQL_PID: Developer
       MSSQL_SA_PASSWORD: Dbselect-sa-1
       # Without a limit each server's cache grows into 80% of the machine's memory.
       MSSQL_MEMORY_LIMIT_MB: "2048"
+      MSSQL_AGENT_ENABLED: "true"
     ports:
       - "1434:1433"
     healthcheck:
@@ -212,6 +221,10 @@ services:
   sqlserver-2019:
     <<: *sqlserver
     image: mcr.microsoft.com/mssql/server:2019-latest
+    # Its Agent is stopped, as on a server where nobody turned it on.
+    environment:
+      <<: *sqlserver-environment
+      MSSQL_AGENT_ENABLED: "false"
     profiles: [versions]
     ports:
       - "1436:1433"

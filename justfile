@@ -232,7 +232,7 @@ test-db engines="all" *args:
     pkgs=(./...)
     [ "$1" = all ] || read -ra pkgs <<< "$(for e in ${1//,/ }; do [ -d "internal/engine/$e" ] && printf './internal/engine/%s ' "$e" || printf './internal/%s ' "$e"; done)"
     shift
-    {{test_env}} {{versions_env}} DBSELECT_TEST_SSH='{{ssh_dir}}' go test "${pkgs[@]}" "$@"
+    {{test_env}} {{versions_env}} DBSELECT_TEST_SSH='{{ssh_dir}}' go test -timeout 30m "${pkgs[@]}" "$@"
 
 # Playwright on the app's own screens, on PostgreSQL and SQLite (`just e2e tables.spec.ts -g JSON`).
 [positional-arguments]

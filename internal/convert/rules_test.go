@@ -26,7 +26,7 @@ func TestRules(t *testing.T) {
 		unread bool
 	}{
 		"a list in PostgreSQL": {engine: postgres, text: `((status)::text = ANY ((ARRAY['new'::character varying, 'it''s'::character varying])::text[]))`, want: list},
-		"a list in MySQL":      {engine: mysql, text: "(`status` in (_utf8mb4\\'new\\',_utf8mb4\\'it\\\\\\'s\\'))", want: list},
+		"a list in MySQL":      {engine: mysql, text: "(`status` in (_utf8mb4'new',_utf8mb4'it\\'s'))", want: list},
 		"a list in MariaDB":    {engine: mariadb, text: "`status` in ('new','it''s')", want: list},
 		"a list in SQLite":     {engine: sqlite, text: `status IN ('new', 'it''s')`, want: list},
 		"a list in SQL Server": {engine: sqlserver, text: `([status]='new' OR [status]='it''s')`, want: list},

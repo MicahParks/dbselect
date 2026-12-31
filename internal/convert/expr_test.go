@@ -36,7 +36,7 @@ func TestExpressions(t *testing.T) {
 		"PostgreSQL's casts":         {text: "((n >= (0)::numeric) AND ((label)::text <> ''::text))", want: `("N" >= 0 AND "LABEL" <> '')`},
 		"PostgreSQL's list":          {text: "((label)::text = ANY ((ARRAY['a'::character varying, 'it''s'::character varying])::text[]))", want: `"LABEL" IN ('a', 'it''s')`},
 		"SQL Server's names":         {text: "([label]=N'b' OR [label]='a')", want: `("LABEL" = 'b' OR "LABEL" = 'a')`},
-		"MySQL's escaped quotes":     {text: checkEscapes.Replace("(`label` in (_utf8mb4\\'it\\\\\\'s\\',_utf8mb4\\'a\\'))"), backslashes: true, want: `"LABEL" IN ('it''s', 'a')`},
+		"MySQL's escaped quotes":     {text: "(`label` in (_utf8mb4'it\\'s',_utf8mb4'a'))", backslashes: true, want: `"LABEL" IN ('it''s', 'a')`},
 		"a length and a truth":       {text: "((length(label) > 0) OR live)", want: `((LEN("LABEL")) > 0 OR "LIVE" = TRUE)`},
 		"a boolean kept as a number": {text: "bit = true", want: `"BIT" = 1`},
 		"not in":                     {text: "n NOT IN (1, 2)", want: `NOT ("N" IN (1, 2))`},

@@ -525,9 +525,6 @@ func (p *Plan) writer(t *Table) *writer {
 
 // condition is a check's condition in the target's SQL, or why there is none.
 func (p *Plan) condition(t *Table, condition string) (check, why string) {
-	if p.Source.DB.Info().Engine == dbselectv1.Engine_ENGINE_MYSQL {
-		condition = checkEscapes.Replace(condition)
-	}
 	columns := make([]string, len(t.Columns))
 	same := p.oneEngine()
 	for i, c := range t.Columns {

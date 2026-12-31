@@ -678,8 +678,4 @@ func (w *writer) value(e *expr, c *Column) string {
 	return w.fail("it has no translation")
 }
 
-// checkEscapes turns a check as MySQL's information_schema tells it, with its quotes and backslashes escaped, back
-// into what was written.
-var checkEscapes = strings.NewReplacer(`\\`, `\`, `\'`, "'")
-
 func unhex(text string) ([]byte, error) { return hex.DecodeString(text) }
