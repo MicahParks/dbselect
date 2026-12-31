@@ -156,7 +156,8 @@ message EngineTraits {
   Engine engine = 1;
   // requested_as is the engine a request names to reach this one: MySQL's for MariaDB.
   Engine requested_as = 2;
-  // file reports an engine that opens a file on the app's machine, with no host, user, TLS, or SSH tunnel.
+  // file reports an engine that opens a file on the app's machine, or over SSH on a server, with
+  // no host, user, or TLS of its own.
   bool file = 3;
   // protocols are the values ServerTarget.protocol takes, the default first; empty on an engine with one.
   repeated Protocol protocols = 4;
@@ -306,7 +307,7 @@ message ConnectionFields {
   Engine engine = 1;
   oneof target {
     ServerTarget server = 2;
-    // file is a SQLite database's path on the machine the app runs on.
+    // file is a SQLite database's path on the machine the app runs on, or on the SSH server where ssh is set.
     string file = 3;
   }
 }
@@ -410,7 +411,8 @@ enum KerberosCredentials {
   KERBEROS_CREDENTIALS_KEYTAB = 3;
 }
 
-// SshTunnel signs in through the SSH agent, with a key file, or with a password; every hop signs in alike.
+// SshTunnel is the SSH server a database is reached through, or that holds a SQLite file. It signs in through the
+// SSH agent, with a key file, or with a password; every hop signs in alike.
 message SshTunnel {
   string host = 1;
   uint32 port = 2;
@@ -461,7 +463,7 @@ message Connection {
   Engine engine = 3;
   string host = 4;
   uint32 port = 5;
-  // file is a SQLite database's path; host, port, and username are then empty.
+  // file is a SQLite database's path, on ssh_host where that is set; host, port, and username are then empty.
   string file = 6;
   string database = 7;
   string username = 8;

@@ -1205,7 +1205,8 @@ type EngineTraits_builder struct {
 	Engine *Engine
 	// requested_as is the engine a request names to reach this one: MySQL's for MariaDB.
 	RequestedAs *Engine
-	// file reports an engine that opens a file on the app's machine, with no host, user, TLS, or SSH tunnel.
+	// file reports an engine that opens a file on the app's machine, or over SSH on a server, with
+	// no host, user, or TLS of its own.
 	File *bool
 	// protocols are the values ServerTarget.protocol takes, the default first; empty on an engine with one.
 	Protocols   []*Protocol
@@ -2961,7 +2962,7 @@ type ConnectionFields_builder struct {
 	Engine *Engine
 	// Fields of oneof xxx_hidden_Target:
 	Server *ServerTarget
-	// file is a SQLite database's path on the machine the app runs on.
+	// file is a SQLite database's path on the machine the app runs on, or on the SSH server where ssh is set.
 	File *string
 	// -- end of xxx_hidden_Target
 }
@@ -3002,7 +3003,7 @@ type connectionFields_Server struct {
 }
 
 type connectionFields_File struct {
-	// file is a SQLite database's path on the machine the app runs on.
+	// file is a SQLite database's path on the machine the app runs on, or on the SSH server where ssh is set.
 	File string `protobuf:"bytes,3,opt,name=file,oneof"`
 }
 
@@ -4359,7 +4360,8 @@ func (b0 Kerberos_builder) Build() *Kerberos {
 	return m0
 }
 
-// SshTunnel signs in through the SSH agent, with a key file, or with a password; every hop signs in alike.
+// SshTunnel is the SSH server a database is reached through, or that holds a SQLite file. It signs in through the
+// SSH agent, with a key file, or with a password; every hop signs in alike.
 type SshTunnel struct {
 	state                  protoimpl.MessageState `protogen:"opaque.v1"`
 	xxx_hidden_Host        *string                `protobuf:"bytes,1,opt,name=host"`
@@ -5538,7 +5540,7 @@ type Connection_builder struct {
 	Engine    *Engine
 	Host      *string
 	Port      *uint32
-	// file is a SQLite database's path; host, port, and username are then empty.
+	// file is a SQLite database's path, on ssh_host where that is set; host, port, and username are then empty.
 	File          *string
 	Database      *string
 	Username      *string

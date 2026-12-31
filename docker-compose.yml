@@ -788,9 +788,9 @@ services:
   ssh-bastion:
     # The SSH tunnel's OpenSSH servers, under the profile ssh, which only `dev/db.sh -a sshtunnel` starts: this jump
     # host on :2231, and ssh-target behind it, reached by its service's name alone, which forwards to PostgreSQL 19 by
-    # its own. Each signs dbselect in by a key alone, and dbpassword by its password, dbselect, as well. The jump host
-    # makes the keys once into the ssh volume and keeps them; dev/db.sh copies the client keys and known_hosts to
-    # .dev/ssh.
+    # its own, and holds sqlite3. Each signs dbselect in by a key alone, as dbfish and dbtcsh, whose login shells are
+    # fish and tcsh, and dbpassword by its password, dbselect, as well. The jump host makes the keys once into the ssh
+    # volume and keeps them; dev/db.sh copies the client keys and known_hosts to .dev/ssh.
     image: alpine:3.24
     profiles: [ssh]
     command: ["sh", "/ssh-init.sh", "bastion"]
@@ -1089,7 +1089,7 @@ configs:
   ssh-init:
     content: |
       set -e
-      apk add --no-cache openssh > /dev/null
+      apk add --no-cache openssh sqlite fish tcsh > /dev/null
       if [ "$$1" = bastion ] && [ ! -f /ssh/ready ]; then
         rm -rf /ssh/*
         for server in bastion target; do
@@ -1111,6 +1111,10 @@ configs:
         touch /ssh/ready
       fi
       id dbselect > /dev/null 2>&1 || { adduser -D dbselect && echo 'dbselect:*' | chpasswd -e > /dev/null 2>&1; }
+      for shell in /usr/bin/fish /bin/tcsh; do
+        user=db$${shell##*/}
+        id $$user > /dev/null 2>&1 || { adduser -D -s $$shell $$user && echo "$$user:*" | chpasswd -e > /dev/null 2>&1; }
+      done
       id dbpassword > /dev/null 2>&1 || { adduser -D dbpassword && echo 'dbpassword:dbselect' | chpasswd > /dev/null 2>&1; }
       printf 'HostKey /ssh/%s/ssh_host_%s_key\n' "$$1" ed25519 "$$1" ecdsa "$$1" rsa > /etc/ssh/sshd_config
       printf '%s\n' 'AuthorizedKeysFile /ssh/authorized_keys' 'PasswordAuthentication no' \

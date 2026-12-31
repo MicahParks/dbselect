@@ -81,7 +81,14 @@ func step(detail string) *dbselectv1.PlanNode {
 	if verb != "SCAN" && verb != "SEARCH" {
 		return n
 	}
+	// SQLite before 3.36 writes SCAN TABLE pets AS x where a later one writes SCAN x.
 	table, more, _ := strings.Cut(rest, " ")
+	if named, ok := strings.CutPrefix(rest, "TABLE "); ok {
+		table, more, _ = strings.Cut(named, " ")
+		if alias, ok := strings.CutPrefix(more, "AS "); ok {
+			table, more, _ = strings.Cut(alias, " ")
+		}
+	}
 	n.SetOperation(verb)
 	n.SetRelation(table)
 	n.SetDetail(more)

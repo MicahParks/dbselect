@@ -17,6 +17,7 @@ func TestCompare(t *testing.T) {
 		}
 		return open(t, path, false)
 	}
+	needs(t, file("any.db"), 35, "drops no column")
 	enginetest.CompareSuite(t, enginetest.Comparing{
 		Source:       file("source.db"),
 		Target:       file("target.db"),

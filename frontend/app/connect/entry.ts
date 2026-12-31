@@ -206,9 +206,9 @@ function targetOf(draft: Draft, engines: EngineTraits[]) {
         : ({ case: "fields", value: fieldsOf(draft, traits) } as const),
     // An http:// or https:// URL names no engine: it is the one picked above the form.
     engine: draft.source === "url" ? draft.engine : undefined,
-    ssh: tunneled(draft, engines)
+    ssh: tunneled(draft)
       ? {
-          host: draft.sshHost,
+          host: draft.sshHost.trim(),
           port: Number.parseInt(draft.sshPort, 10) || 0,
           user: draft.sshUser,
           jump: splitJump(draft.sshJump),

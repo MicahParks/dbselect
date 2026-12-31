@@ -50,7 +50,7 @@ export function MoreOptions({
   // It starts open on what already holds one, so an edit shows what it is changing.
   const [open, setOpen] = useState(
     () =>
-      draft.ssh ||
+      (draft.ssh && !traitsOf(engines, draft.engine)?.file) ||
       draft.pooler ||
       draft.readOnly ||
       draft.confirmWrites ||

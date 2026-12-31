@@ -8,10 +8,11 @@ import { faArrowLeft } from "@fortawesome/sharp-solid-svg-icons/faArrowLeft";
 import { faTriangleExclamation } from "@fortawesome/sharp-solid-svg-icons/faTriangleExclamation";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useMutation } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
 
 import { ErrorCallout } from "~/components/error-callout";
+import { Busy } from "~/components/feedback";
 import { Screen } from "~/components/screen";
 import { TabPanel, Tabs } from "~/components/tabs";
 import { notify } from "~/components/toast";
@@ -26,15 +27,17 @@ import {
   choiceOf,
   choices,
   commanded,
+  fileKept,
   guarded,
   sshCommanded,
   traitsOf,
+  unplaced,
   withEngine,
   withTarget,
   type Draft,
 } from "./draft";
 import { connectOf, savedOf } from "./entry";
-import { FileField, ServerFields, UrlField } from "./fields";
+import { BesideApp, FileField, FilePlace, ServerFields, UrlField } from "./fields";
 import { MoreOptions } from "./more-options";
 
 /** What the form's three buttons do: save and open, save, or open without saving. */
@@ -93,8 +96,9 @@ export function ConnectionForm({
   const inKeyring = !traits?.file && draft.passwordStore === PasswordStore.KEYRING;
   // A command is a saved connection's: Connect once has no entry to run one for.
   const byCommand = commanded(draft, engines);
-  const sshByCommand = sshCommanded(draft, engines);
+  const sshByCommand = sshCommanded(draft);
   const once = !byCommand && !sshByCommand;
+  const serverless = unplaced(draft, engines);
 
   const run = useMutation({
     mutationFn: async (action: Action) => {
@@ -126,11 +130,16 @@ export function ConnectionForm({
     },
   });
   const act = (action: Action) => {
-    if (!run.isPending && (action !== "once" || once)) {
+    if (!run.isPending && !serverless && (action !== "once" || once)) {
       run.mutate(action);
     }
   };
   const failed = run.error instanceof Failed ? run.error : undefined;
+  // The bar over the form's foot would hide what is only brought to the edge.
+  const failure = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    failure.current?.scrollIntoView({ block: "center" });
+  }, [failed]);
 
   return (
     <Screen
@@ -216,6 +225,8 @@ export function ConnectionForm({
             <span slot="hint">What the connection is saved as. Connect once needs none.</span>
           </wa-input>
 
+          {traits?.file && <FilePlace draft={draft} set={set} keyring={keyring.available} />}
+
           {showUrl && (
             <Tabs
               label="How the connection is given"
@@ -245,6 +256,7 @@ export function ConnectionForm({
               <UrlField draft={draft} set={set} password={!byCommand} />
             </TabPanel>
           )}
+          {traits?.file && draft.ssh && <BesideApp />}
         </section>
 
         <section className="form-section">
@@ -290,27 +302,35 @@ export function ConnectionForm({
         />
 
         {failed && (
-          <ErrorCallout
-            title={failed.title}
-            error={failed.reason}
-            onRetry={() => run.variables && act(run.variables)}
-          />
+          <div ref={failure}>
+            <ErrorCallout
+              title={failed.title}
+              error={failed.reason}
+              onRetry={() => run.variables && act(run.variables)}
+            />
+          </div>
         )}
 
         <div className="form-bar">
+          {run.isPending && run.variables !== "save" && traits?.file && draft.ssh && (
+            <Busy>
+              Opening {(draft.source === "url" ? draft.url : draft.file).split("/").at(-1)} on{" "}
+              {draft.sshHost.trim()}…
+            </Busy>
+          )}
           <div className="form-actions">
             <wa-button
               type="submit"
               variant="brand"
               className="cta"
-              disabled={!named}
+              disabled={!named || serverless}
               loading={run.isPending && run.variables === "saveAndConnect"}
             >
               Save &amp; connect
             </wa-button>
             <wa-button
               appearance="outlined"
-              disabled={!named}
+              disabled={!named || serverless}
               loading={run.isPending && run.variables === "save"}
               onClick={() => act("save")}
             >
@@ -318,23 +338,29 @@ export function ConnectionForm({
             </wa-button>
             <wa-button
               appearance="plain"
-              disabled={!once}
+              disabled={!once || serverless}
               loading={run.isPending && run.variables === "once"}
               onClick={() => act("once")}
             >
               Connect once
             </wa-button>
           </div>
-          {!named && (
-            <p className="text-quiet form-note form-why">Name the connection to save it.</p>
+          {(serverless || !named) && (
+            <p className="text-quiet form-note form-why">
+              {serverless
+                ? "Give the SSH server that holds the file."
+                : "Name the connection to save it."}
+            </p>
           )}
           <p className="text-quiet form-note form-fine">
             {byCommand
               ? "A saved connection is written to dbSelect's config file with its command, and no password. Connect once runs no command: save the connection to open it."
               : `${
-                  inKeyring
-                    ? "A saved connection is written to dbSelect's config file, and its password to this machine's keyring."
-                    : "A saved connection is written to dbSelect's config file, its password in plain text."
+                  traits?.file
+                    ? fileKept(draft)
+                    : inKeyring
+                      ? "A saved connection is written to dbSelect's config file, and its password to this machine's keyring."
+                      : "A saved connection is written to dbSelect's config file, its password in plain text."
                 } ${
                   once
                     ? "Connect once keeps it in dbSelect's memory alone and writes it nowhere."

@@ -89,8 +89,12 @@ type tx struct {
 	conn *conn
 }
 
+// Commit leaves no transaction behind: one the file's readers kept from ending is rolled back.
 func (t tx) Commit() error {
 	_, err := t.conn.ExecContext(context.Background(), "COMMIT", nil)
+	if err != nil {
+		_ = t.Rollback()
+	}
 	return err
 }
 
@@ -147,17 +151,23 @@ func (c *conn) prepare(query string, args []driver.NamedValue) (*sqlite.Stmt, er
 		return nil, refused(err, query)
 	}
 	for _, arg := range args {
+		at := arg.Ordinal
+		if arg.Name != "" {
+			// A ? or @name beside it takes a number too, and stays NULL.
+			for at = 1; at <= stmt.BindParamCount() && stmt.BindParamName(at) != ":"+arg.Name; at++ {
+			}
+		}
 		switch v := arg.Value.(type) {
 		case nil:
-			stmt.BindNull(arg.Ordinal)
+			stmt.BindNull(at)
 		case string:
-			stmt.BindText(arg.Ordinal, v)
+			stmt.BindText(at, v)
 		case []byte:
-			stmt.BindBytes(arg.Ordinal, v)
+			stmt.BindBytes(at, v)
 		case int64:
-			stmt.BindInt64(arg.Ordinal, v)
+			stmt.BindInt64(at, v)
 		case float64:
-			stmt.BindFloat(arg.Ordinal, v)
+			stmt.BindFloat(at, v)
 		default:
 			_ = stmt.Finalize()
 			return nil, fmt.Errorf("sqlite: a %T parameter is not supported", v)
@@ -169,6 +179,15 @@ func (c *conn) prepare(query string, args []driver.NamedValue) (*sqlite.Stmt, er
 // readOnly brackets a read-only query. SQLite has no read-only transaction: query_only refuses a write, and a
 // limit of no attached databases refuses ATTACH, which would open another file to read.
 func readOnly(ctx context.Context, c *sql.Conn) (func(context.Context) error, error) {
+	var restore func(context.Context) error
+	var err error
+	far(c, func(f *farConn) { restore, err = f.holdReadOnly(ctx) })
+	if restore != nil {
+		return func(ctx context.Context) (err error) {
+			far(c, func(*farConn) { err = restore(ctx) })
+			return err
+		}, err
+	}
 	limit := func(databases int32) (was int32) {
 		_ = c.Raw(func(driverConn any) error {
 			was = driverConn.(*conn).raw.Limit(sqlite.LimitAttached, databases)
@@ -186,14 +205,20 @@ func readOnly(ctx context.Context, c *sql.Conn) (func(context.Context) error, er
 
 // transaction reads whether the connection is out of autocommit mode, which is SQLite's open transaction.
 func transaction(_ context.Context, c *sql.Conn) (dbselectv1.TransactionState, error) {
-	state := dbselectv1.TransactionState_TRANSACTION_STATE_NONE
-	err := c.Raw(func(driverConn any) error {
-		if !driverConn.(*conn).raw.AutocommitEnabled() {
-			state = dbselectv1.TransactionState_TRANSACTION_STATE_OPEN
+	open := false
+	err := c.Raw(func(driverConn any) (err error) {
+		switch driverConn := driverConn.(type) {
+		case *conn:
+			open = !driverConn.raw.AutocommitEnabled()
+		case *farConn:
+			open, err = driverConn.transaction()
 		}
-		return nil
+		return err
 	})
-	return state, err
+	if open {
+		return dbselectv1.TransactionState_TRANSACTION_STATE_OPEN, err
+	}
+	return dbselectv1.TransactionState_TRANSACTION_STATE_NONE, err
 }
 
 type rows struct {

@@ -77,7 +77,7 @@ func (c *DataConn) ReadData(ctx context.Context, st engine.DataStatement, column
 	// A driver that drains its rows as they close is stopped first.
 	ctx, stop := context.WithCancel(ctx)
 	defer stop()
-	rows, err := c.conn.QueryContext(ctx, st.SQL, st.Args...)
+	rows, err := c.conn.QueryContext(Exactly(ctx), st.SQL, st.Args...)
 	if err != nil {
 		return err
 	}

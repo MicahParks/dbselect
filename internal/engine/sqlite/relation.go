@@ -22,6 +22,12 @@ FROM main.sqlite_master m
 LEFT JOIN pragma_table_list l ON l.schema = 'main' AND l.name = m.name
 WHERE m.name = ? AND m.type IN ('table', 'view')`
 
+	// SQLite lists its tables from 3.37.
+	olderRelationSQL = `
+SELECT type, COALESCE(sql, ''), 0, CASE WHEN type = 'table' AND sql LIKE 'CREATE VIRTUAL %' THEN 'virtual' ELSE type END
+FROM main.sqlite_master
+WHERE name = ? AND type IN ('table', 'view')`
+
 	foreignKeysSQL = `
 SELECT id, "table", "from", COALESCE("to", ''), on_delete, on_update
 FROM pragma_foreign_key_list(?, 'main')
@@ -71,12 +77,19 @@ func (d *DB) lookup(ctx context.Context, schema, name string) (relationRow, erro
 	}
 	var r relationRow
 	var listed string
-	err := d.db.QueryRowContext(ctx, relationSQL, name).Scan(&r.kind, &r.definition, &r.withoutRowID, &listed)
+	query := relationSQL
+	if d.minor < 37 {
+		query = olderRelationSQL
+	}
+	err := d.db.QueryRowContext(ctx, query, name).Scan(&r.kind, &r.definition, &r.withoutRowID, &listed)
 	if errors.Is(err, sql.ErrNoRows) {
 		return relationRow{}, notFound(schema, name)
 	}
 	if err != nil {
 		return relationRow{}, fmt.Errorf("failed to look up the relation: %w", err)
+	}
+	if def, err := parseDefinition(r.definition); d.minor < 37 && err == nil {
+		r.withoutRowID = listed == "table" && def.withoutRowID()
 	}
 	r.rowID = listed == "table" && !r.withoutRowID
 	return r, nil

@@ -1,12 +1,14 @@
-A SQLite database is a file, and dbSelect opens it by its path on your machine. Each value is shown as the text SQLite holds, so you see what the file contains.
+A SQLite database is a file, and dbSelect opens it by its path, on your machine or on a server you reach over SSH. Each value is shown as the text SQLite holds, so you see what the file contains.
 
 ## Versions
 
-dbSelect carries its own SQLite, version 3.54. Nothing else needs to be installed.
+dbSelect carries its own SQLite, version 3.54. For a file on your machine, nothing else needs to be installed.
+
+A file on a server is opened by the server's own `sqlite3`, version 3.31 or newer. dbSelect is tested with 3.31 through 3.55.
 
 ## Connecting
 
-Pick **SQLite** on the connection form, then type the file's path in **Database file**. In the desktop app, **Browse…** opens your system's file dialog instead.
+Pick **SQLite** on the connection form, then type the file's path in **Database file**. In the desktop app, **Browse…** opens your system's file dialog instead. For a file on a server, see [Open a file on a server](#open-a-file-on-a-server).
 
 <Shot
   name="connect-sqlite"
@@ -17,11 +19,60 @@ A path that starts with `~/` is in your home directory. A relative path is taken
 
 The file must already exist. dbSelect never creates a database, so a mistyped path is an error rather than a new empty file.
 
-A file needs no host, login, TLS, or SSH tunnel, so the form asks for none. In the [config file](/docs/config-file#connection-keys), a connection can also be a `sqlite:` URL and its path, such as `sqlite:~/data/notes.db`.
+A file on your machine needs no host or login, so the form asks for none. In the [config file](/docs/config-file#connection-keys), a connection can also be a `sqlite:` URL and its path, such as `sqlite:~/data/notes.db`.
 
 **Read-only** opens the file read-only, so SQLite itself refuses every write.
 
 Every connection turns on foreign keys (`PRAGMA foreign_keys = ON`), so edits obey the schema's foreign keys and their actions. While another program holds a lock on the file, dbSelect waits up to 5 seconds for it.
+
+## Open a file on a server
+
+dbSelect opens a file on a server by running that server's own `sqlite3` over SSH. Nothing is copied to your machine, so nothing can be written back over the rows an app has changed since.
+
+1. In the connection form, pick **SQLite**, and set **The file is** to **On a server, over SSH**.
+2. Name the server in **SSH host**, and choose how to sign in, as for an [SSH tunnel](/docs/ssh). Aliases, jump hosts, and host keys work the same way.
+3. Type the file's path in **File on the server**: absolute, or from the SSH user's home directory, such as `~/app.db`.
+
+If the server has no `sqlite3`, install it with the server's package manager:
+
+```sh
+sudo apt install sqlite3
+```
+
+The package is `sqlite` on Red Hat Enterprise Linux, Fedora, and Alpine.
+
+<Note>
+  Sign in as the user your app runs as. SQLite keeps files beside the database while it's open, and
+  ones made by another user can shut your app out.
+</Note>
+
+If the SSH user can't write to the file or its directory, the connection opens read-only.
+
+### Beside a running app
+
+SQLite's own locks keep dbSelect and your app apart, with a write-ahead log or without. The two take turns:
+
+- While you have an uncommitted change, your app can't write, and may fail with "database is locked".
+- While your app writes, dbSelect waits up to 5 seconds for it.
+
+Turn on **Read-only**, under **More options**, to be sure that nothing is written from dbSelect.
+
+If the SSH connection drops during a transaction, the server's `sqlite3` rolls it back, and the next statement's error tells you. When your network fails without closing the connection, the file stays locked until the server's SSH daemon notices.
+
+### What differs on a server
+
+A file on a server opens in the same tables, SQL editor, and structure tab as one on your machine. These differ:
+
+| What                               | On a server                                                                                 |
+| ---------------------------------- | ------------------------------------------------------------------------------------------- |
+| Cancelling a statement             | Ends its session. Inside a transaction, everything not yet committed is rolled back.        |
+| Dumping and restoring              | Not offered. Run `sqlite3` on the server instead.                                           |
+| Undoing an edit, dropping a column | Needs the server's `sqlite3` 3.35 or newer.                                                 |
+| An AI client's `query`, charts     | Needs `sqlite3` 3.40.1 or newer, unless the connection is **Read-only**.                    |
+| A database in UTF-16               | Needs `sqlite3` 3.40 or newer.                                                              |
+| Functions of the `sqlite3` program | Refused, since `writefile()`, `edit()`, and the like reach the server's files and programs. |
+| Dot commands, such as `.import`    | Refused: the SQL editor runs SQL only.                                                      |
+| `CREATE TABLE` from a query        | Takes no [`:name` values](/docs/sql-editor#run-a-query-with-different-values).              |
 
 ## In the SQL editor
 

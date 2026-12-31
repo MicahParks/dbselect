@@ -163,6 +163,8 @@ func freeName(name, tool string, taken func(string) bool) string {
 func opens(c config.Connection) string {
 	at := []string{c.EngineOf().String()}
 	switch {
+	case c.File != "" && c.SSH != nil:
+		return strings.Join(append(at, strings.ToLower(c.SSH.Host), c.File), "\x00")
 	case c.File != "":
 		return strings.Join(append(at, homedir.Expand(c.File)), "\x00")
 	case c.Oracle != nil && c.Oracle.TNSAlias != "":

@@ -2,11 +2,13 @@ package sshtunnel_test
 
 import (
 	"fmt"
+	"io"
 	"log/slog"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -15,6 +17,7 @@ import (
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
 	"github.com/MicahParks/dbselect/internal/engine"
 	"github.com/MicahParks/dbselect/internal/engine/postgres"
+	"github.com/MicahParks/dbselect/internal/engine/sqlite"
 	"github.com/MicahParks/dbselect/internal/sshtest"
 	"github.com/MicahParks/dbselect/internal/sshtunnel"
 )
@@ -117,6 +120,118 @@ Host *
 			}
 			if !slices.ContainsFunc(schemas, func(s *dbselectv1.Schema) bool { return s.GetName() == "public" }) {
 				t.Errorf("the catalog holds no public schema: %v", schemas)
+			}
+		})
+	}
+}
+
+// TestOpenSSHFile opens a SQLite file on ssh-target, behind the jump host, by its own sqlite3, as users whose login
+// shells are Alpine's, fish, and tcsh.
+func TestOpenSSHFile(t *testing.T) {
+	dir := os.Getenv(sshEnv)
+	if dir == "" {
+		t.Skipf("%s is not set", sshEnv)
+	}
+	home := t.TempDir()
+	if err := os.Mkdir(filepath.Join(home, ".ssh"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	known, err := os.ReadFile(filepath.Join(dir, "known_hosts"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(home, ".ssh", "known_hosts"), known, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("HOME", home)
+	t.Setenv("SSH_AUTH_SOCK", "")
+
+	const file = `it's $(touch ran) "a" ;touch ran; & %41 \0101 !!.db`
+	for _, user := range []string{"dbselect", "dbfish", "dbtcsh"} {
+		t.Run(user, func(t *testing.T) {
+			tunnels := sshtunnel.NewTunnels(slog.New(slog.DiscardHandler))
+			route := sshtunnel.Params{Host: "ssh-target", User: user, Jump: []string{"dbselect@localhost:2231"}, Key: &sshtunnel.Key{Path: filepath.Join(dir, "id_rsa")}}
+			tunnel, err := tunnels.Acquire(t.Context(), route)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer tunnel.Close()
+			there := func(command, input string) string {
+				t.Helper()
+				p, err := tunnel.Start(t.Context(), command)
+				if err != nil {
+					t.Fatal(err)
+				}
+				defer p.Close()
+				_, _ = p.Stdin.Write([]byte(input))
+				_ = p.Stdin.Close()
+				out, _ := io.ReadAll(p.Stdout)
+				said, _ := io.ReadAll(p.Stderr)
+				return string(out) + string(said)
+			}
+			if said := there(`exec /bin/sh -c 'cd; rm -f *.db* ran; IFS= read -r f; exec sqlite3 "./$f" "PRAGMA journal_mode = WAL; CREATE TABLE t (v); INSERT INTO t VALUES (1)"'`, file+"\n"); said != "wal\n" {
+				t.Fatalf("the file was not made: %s", said)
+			}
+
+			opened, err := sqlite.Driver{Tunnels: tunnels}.Open(t.Context(), engine.Params{File: "~/" + file, SSH: &route})
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer opened.Close()
+			count := func() uint64 {
+				t.Helper()
+				n, err := opened.Count(t.Context(), "main", "t", nil, "")
+				if err != nil {
+					t.Fatal(err)
+				}
+				return n
+			}
+			execute := func(console engine.Console, sql string) string {
+				t.Helper()
+				failed := ""
+				if err := console.Execute(t.Context(), engine.ExecParams{QueryID: sql, SQL: sql, MaxRows: 1}, func(e *dbselectv1.ExecuteQueryResponse) error {
+					failed += e.GetFailed().GetError().GetMessage()
+					return nil
+				}); err != nil {
+					t.Fatal(err)
+				}
+				return failed
+			}
+			console, err := opened.Console(t.Context())
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer console.Close()
+			if failed := execute(console, "INSERT INTO t VALUES ('é')"); failed != "" || count() != 2 {
+				t.Errorf("a write: %q, %d rows", failed, count())
+			}
+
+			const forever = "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n) SELECT COUNT(*) FROM n"
+			go func() {
+				for !opened.Cancel(forever) {
+					time.Sleep(50 * time.Millisecond)
+				}
+			}()
+			if failed := execute(console, forever); failed != "the statement was cancelled" {
+				t.Errorf("a cancel: %q", failed)
+			}
+			if left := there("ps -o user,args | grep '^"+user+".*sqlite3 .*mode=rw' | grep -vc grep", ""); left != "1\n" {
+				t.Errorf("sqlite3 left running after the cancel, beside the pool's own: %s", left)
+			}
+
+			if failed := execute(console, "BEGIN") + execute(console, "INSERT INTO t VALUES ('lost')"); failed != "" {
+				t.Fatal(failed)
+			}
+			// A session's command is the child of its login's sshd.
+			there("exec /bin/sh -c 'kill -9 $PPID'", "")
+			if failed := execute(console, "INSERT INTO t VALUES ('alone')"); !strings.Contains(failed, "rolled back") {
+				t.Errorf("a write after the login dropped: %q", failed)
+			}
+			if n := count(); n != 2 {
+				t.Errorf("%d rows after the login dropped", n)
+			}
+			if said := there("exec /bin/sh -c 'cd; ls | grep -c ran$; rm -f *.db*'", ""); said != "0\n" {
+				t.Errorf("a path ran a command: %s", said)
 			}
 		})
 	}

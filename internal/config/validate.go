@@ -252,37 +252,43 @@ func (c *Connection) validate() error {
 		}
 	}
 
-	if c.SSH != nil {
-		if c.SSH.Host == "" {
-			return errors.New("ssh.host is required when ssh is set")
+	return c.validateSSH()
+}
+
+// validateSSH checks the SSH server an entry is reached through, or whose file it opens.
+func (c *Connection) validateSSH() error {
+	if c.SSH == nil {
+		return nil
+	}
+	if c.SSH.Host == "" {
+		return errors.New("ssh.host is required when ssh is set")
+	}
+	if slices.ContainsFunc(c.SSH.Jump, func(hop string) bool { return strings.TrimSpace(hop) == "" }) {
+		return errors.New("ssh.jump holds an empty host: each element is one jump host")
+	}
+	if len(c.SSH.Jump) == 0 {
+		c.SSH.Jump = nil
+	}
+	if c.SSH.KeyFile != nil && c.SSH.Password != nil {
+		return errors.New("ssh.keyFile cannot be combined with ssh.password: the tunnel signs in one way")
+	}
+	if k := c.SSH.KeyFile; k != nil {
+		if err := k.validate(); err != nil {
+			return fmt.Errorf("ssh.keyFile: %w", err)
 		}
-		if slices.ContainsFunc(c.SSH.Jump, func(hop string) bool { return strings.TrimSpace(hop) == "" }) {
-			return errors.New("ssh.jump holds an empty host: each element is one jump host")
+	}
+	if p := c.SSH.Password; p != nil {
+		if len(p.PasswordCommand) == 0 {
+			p.PasswordCommand = nil
 		}
-		if len(c.SSH.Jump) == 0 {
-			c.SSH.Jump = nil
+		if err := validatePlace("password", p.Password, p.PasswordStore, p.PasswordCommand); err != nil {
+			return fmt.Errorf("ssh.password: %w", err)
 		}
-		if c.SSH.KeyFile != nil && c.SSH.Password != nil {
-			return errors.New("ssh.keyFile cannot be combined with ssh.password: the tunnel signs in one way")
-		}
-		if k := c.SSH.KeyFile; k != nil {
-			if err := k.validate(); err != nil {
-				return fmt.Errorf("ssh.keyFile: %w", err)
-			}
-		}
-		if p := c.SSH.Password; p != nil {
-			if len(p.PasswordCommand) == 0 {
-				p.PasswordCommand = nil
-			}
-			if err := validatePlace("password", p.Password, p.PasswordStore, p.PasswordCommand); err != nil {
-				return fmt.Errorf("ssh.password: %w", err)
-			}
-		}
-		// Resolving now turns an unusable SSH host or route into a startup error. A key's availability is
-		// deliberately not checked, since an agent or a key file may appear later.
-		if _, err := sshtunnel.Resolve(*c.SSH.Params()); err != nil {
-			return fmt.Errorf("ssh: %w", err)
-		}
+	}
+	// Resolving now turns an unusable SSH host or route into a startup error. A key's availability is
+	// deliberately not checked, since an agent or a key file may appear later.
+	if _, err := sshtunnel.Resolve(*c.SSH.Params()); err != nil {
+		return fmt.Errorf("ssh: %w", err)
 	}
 	return nil
 }
@@ -496,7 +502,8 @@ func keeperOf(word string, command []string) (string, string) {
 	return word + "Store", "the keyring keeps"
 }
 
-// validateFile checks an entry for an engine that opens a file: a path or a URL, and nothing of a server's.
+// validateFile checks an entry for an engine that opens a file: a path or a URL, the SSH server that
+// holds it where it is not on this machine, and nothing of a database server's.
 func (c *Connection) validateFile() error {
 	switch {
 	case c.URL != "" && c.File != "":
@@ -507,7 +514,6 @@ func (c *Connection) validateFile() error {
 	if name, set := firstSet(append(c.serverFields(),
 		field{"passwordStore", c.PasswordStore != ""},
 		field{"passwordCommand", c.PasswordCommand != nil},
-		field{"ssh", c.SSH != nil},
 		field{"kerberos", c.Kerberos != nil},
 		field{"oracle", c.Oracle != nil},
 		field{"jwt", c.JWT},
@@ -518,7 +524,7 @@ func (c *Connection) validateFile() error {
 	)); set {
 		return fmt.Errorf("%s does not apply to a database that is a file", name)
 	}
-	return nil
+	return c.validateSSH()
 }
 
 type field struct {

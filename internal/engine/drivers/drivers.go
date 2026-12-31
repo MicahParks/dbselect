@@ -24,7 +24,7 @@ func All(tunnels *sshtunnel.Tunnels) engine.Drivers {
 	return engine.Drivers{
 		dbselectv1.Engine_ENGINE_POSTGRESQL:    postgres.Driver{Tunnels: tunnels},
 		dbselectv1.Engine_ENGINE_MYSQL:         mysql.Driver{Tunnels: tunnels},
-		dbselectv1.Engine_ENGINE_SQLITE:        sqlite.Driver{},
+		dbselectv1.Engine_ENGINE_SQLITE:        sqlite.Driver{Tunnels: tunnels},
 		dbselectv1.Engine_ENGINE_SQLSERVER:     sqlserver.Driver{Tunnels: tunnels},
 		dbselectv1.Engine_ENGINE_ORACLE:        oracle.Driver{Tunnels: tunnels},
 		dbselectv1.Engine_ENGINE_CLICKHOUSE:    clickhouse.Driver{Tunnels: tunnels},

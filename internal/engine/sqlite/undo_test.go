@@ -66,6 +66,7 @@ func TestUndoSlow(t *testing.T) {
 
 func TestUndo(t *testing.T) {
 	db, _ := prepared(t)
+	needs(t, db, 35, "has no RETURNING")
 	enginetest.Undo(t, enginetest.Undos{
 		DB:     db,
 		Schema: Schema,

@@ -54,6 +54,9 @@ func (d *DB) PlanAlter(ctx context.Context, schema, name string, changes []*dbse
 	if err != nil {
 		return nil, err
 	}
+	if d.minor < 35 && slices.ContainsFunc(changes, (*dbselectv1.TableChange).HasDropColumn) {
+		return nil, &refusal{code: sqlite.ResultError, message: "the server's SQLite, " + d.info.ServerVersion + ", cannot drop a column: 3.35 or later can"}
+	}
 	a := engine.Alterer{
 		Dialect: dialect,
 		Rel:     rel,

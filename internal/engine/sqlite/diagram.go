@@ -10,7 +10,9 @@ import (
 )
 
 const diagramColumnsSQL = `
-SELECT m.name, c.name, c.type, CASE WHEN c."notnull" = 0 THEN 1 ELSE 0 END, CASE WHEN c.pk > 0 THEN 1 ELSE 0 END
+SELECT m.name, c.name,
+       CASE WHEN c.hidden > 1 AND c.type LIKE '%generated always' THEN trim(substr(c.type, 1, length(c.type) - 16)) ELSE c.type END,
+       CASE WHEN c."notnull" = 0 THEN 1 ELSE 0 END, CASE WHEN c.pk > 0 THEN 1 ELSE 0 END
 FROM main.sqlite_master m, pragma_table_xinfo(m.name, 'main') c
 WHERE m.type = 'table' AND m.name NOT LIKE 'sqlite\_%' ESCAPE '\' AND c.hidden <> 1
 ORDER BY m.name, c.cid`

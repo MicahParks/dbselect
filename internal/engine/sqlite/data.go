@@ -50,13 +50,22 @@ func (d *DB) DataTable(ctx context.Context, schema, name string) (engine.DataTab
 		return engine.DataTable{}, err
 	}
 	return engine.DataTableOf(r, func(c *dbselectv1.ColumnDetails) engine.DataColumn {
-		return dataColumn(c.GetDataType())
+		out := dataColumn(c.GetDataType())
+		if d.far {
+			stored := *out.Exact
+			stored.Read = d.farRead(stored.Read)
+			out.Exact = &stored
+			if out.Read != nil {
+				out.Read = d.farRead(out.Read)
+			}
+		}
+		return out
 	}), nil
 }
 
 // exact reads a float to its last digit, where SQLite's own text stops at the 15th.
 func exact(expr string) string {
-	return "CASE typeof(" + expr + ") WHEN 'real' THEN printf('%!.17g', " + expr + ") ELSE " + expr + " END"
+	return "CASE typeof(" + expr + ") WHEN 'real' THEN " + printed + expr + ") ELSE " + expr + " END"
 }
 
 // stored is a column as SQLite keeps it, whatever its type says: each value in the class it was given, told by the
@@ -65,7 +74,7 @@ func stored(affinity string) engine.DataColumn {
 	return engine.DataColumn{
 		Type: engine.DataType{Kind: engine.KindOwn, Own: affinity},
 		Read: func(expr string) string {
-			return "CASE typeof(" + expr + ") WHEN 'blob' THEN " + expr + " WHEN 'real' THEN 'r' || printf('%!.17g', " + expr + " + 0.0)" +
+			return "CASE typeof(" + expr + ") WHEN 'blob' THEN " + expr + " WHEN 'real' THEN 'r' || " + printed + expr + " + 0.0)" +
 				" ELSE substr(typeof(" + expr + "), 1, 1) || " + expr + " END"
 		},
 		Tagged:  true,

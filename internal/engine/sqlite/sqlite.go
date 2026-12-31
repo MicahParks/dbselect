@@ -4,11 +4,13 @@ package sqlite
 import (
 	"context"
 	"database/sql"
+	"database/sql/driver"
 	"errors"
 	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -19,6 +21,7 @@ import (
 	"github.com/MicahParks/dbselect/internal/engine/sqldb"
 	"github.com/MicahParks/dbselect/internal/engine/sqlsplit"
 	"github.com/MicahParks/dbselect/internal/homedir"
+	"github.com/MicahParks/dbselect/internal/sshtunnel"
 )
 
 // Schema is the one schema of the catalog: the file itself, as SQLite names it.
@@ -46,7 +49,10 @@ func quote(parts ...string) string {
 	return strings.Join(quoted, ".")
 }
 
-type Driver struct{}
+// Driver opens a file where dbSelect runs, or on a server through its own sqlite3, over SSH.
+type Driver struct {
+	Tunnels *sshtunnel.Tunnels
+}
 
 var _ engine.Driver = Driver{}
 
@@ -55,6 +61,12 @@ type DB struct {
 	*sqldb.Runner
 	db   *sql.DB
 	info engine.Info
+	// tunnel is the login a file on a server is reached by, nil for a file here.
+	tunnel *sshtunnel.Tunnel
+	// far is a file reached through a server's sqlite3, and bits one that has ieee754(), which gives a float exactly.
+	far, bits bool
+	// minor is the version's second number: 45 of 3.45.1.
+	minor int
 }
 
 var _ engine.DB = (*DB)(nil)
@@ -151,13 +163,13 @@ func describe(err error) *dbselectv1.QueryError {
 }
 
 // Open opens a file that exists: a mistyped path is an error, never a new database.
-func (Driver) Open(ctx context.Context, p engine.Params) (engine.DB, error) {
+func (dr Driver) Open(ctx context.Context, p engine.Params) (engine.DB, error) {
+	if p.SSH != nil {
+		return dr.openFar(ctx, p)
+	}
 	file, err := path(p)
 	if err != nil {
 		return nil, err
-	}
-	if p.SSH != nil {
-		return nil, fmt.Errorf("%w: a file is opened where dbSelect runs, never through an SSH tunnel", errFile)
 	}
 	stat, err := os.Stat(file)
 	switch {
@@ -168,14 +180,82 @@ func (Driver) Open(ctx context.Context, p engine.Params) (engine.DB, error) {
 	case stat.IsDir():
 		return nil, fmt.Errorf("%w: %s is a directory", errFile, file)
 	}
-
 	source := connector{file: file, readOnly: p.ReadOnly}
-	d := &DB{db: sql.OpenDB(source)}
+	return opened(ctx, p, file, source, source)
+}
+
+// openFar opens a file on the server p.SSH reaches.
+func (dr Driver) openFar(ctx context.Context, p engine.Params) (engine.DB, error) {
+	file := named(p)
+	if file == "" {
+		return nil, engine.ErrNoTarget
+	}
+	tunnel, err := dr.Tunnels.Acquire(ctx, *p.SSH)
+	if err != nil {
+		return nil, err
+	}
+	d, err := openFar(ctx, p, file, farStarter(tunnel))
+	if err != nil {
+		tunnel.Close()
+		return nil, err
+	}
+	d.tunnel = tunnel
+	d.info.SSHHost = p.SSH.Host
+	return d, nil
+}
+
+func openFar(ctx context.Context, p engine.Params, file string, start starter) (*DB, error) {
+	own := farConnector{start: start, file: file, readOnly: p.ReadOnly}
+	customers := own
+	customers.whole = true
+	if p.PoolSize <= 0 || p.PoolSize > farSessions {
+		p.PoolSize = farSessions
+	}
+	d, err := opened(ctx, p, file, own, customers)
+	if err != nil {
+		return nil, err
+	}
+	d.far = true
+	// Where this user may not write the file, SQLite opens it to read.
+	err = d.onShell(ctx, func(s *shell) { d.info.ReadOnly = d.info.ReadOnly || !s.writable })
+	if err != nil {
+		d.Close()
+		return nil, err
+	}
+	var encoding, one string
+	d.bits = d.db.QueryRowContext(ctx, "SELECT ieee754(1.0)").Scan(&one) == nil && one == "ieee754(1,0)"
+	err = d.db.QueryRowContext(ctx, "PRAGMA encoding").Scan(&encoding)
+	if err == nil && encoding != "UTF-8" && d.minor < 40 {
+		err = fmt.Errorf("%w: the file holds its text as %s, whose blobs the server's sqlite3, %s, does not write as they are: 3.40 or later does", errFile, encoding, d.info.ServerVersion)
+	}
+	if err != nil {
+		d.Close()
+		return nil, err
+	}
+	return d, nil
+}
+
+// onShell gives fn a session of the pool.
+func (d *DB) onShell(ctx context.Context, fn func(*shell)) error {
+	conn, err := d.db.Conn(ctx)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = conn.Close() }()
+	return conn.Raw(func(c any) error {
+		fn(c.(*farConn).s)
+		return nil
+	})
+}
+
+// opened is file's DB: its pool opens connections with own, and its consoles with customers.
+func opened(ctx context.Context, p engine.Params, file string, own, customers driver.Connector) (*DB, error) {
+	d := &DB{db: sql.OpenDB(own)}
 	if p.PoolSize > 0 {
 		d.db.SetMaxOpenConns(int(p.PoolSize))
 	}
 	d.db.SetConnMaxIdleTime(idleFor)
-	d.Runner = sqldb.New(d.db, source, sqldb.Kit{
+	d.Runner = sqldb.New(d.db, customers, sqldb.Kit{
 		Dialect:     dialect,
 		Syntax:      sqlsplit.SQLite,
 		Column:      column,
@@ -196,10 +276,13 @@ func (Driver) Open(ctx context.Context, p engine.Params) (engine.DB, error) {
 	// Reading the schema is what tells a database from any other file.
 	var version string
 	var objects int
-	err = d.db.QueryRowContext(ctx, "SELECT sqlite_version(), (SELECT COUNT(*) FROM sqlite_master)").Scan(&version, &objects)
+	err := d.db.QueryRowContext(ctx, "SELECT sqlite_version(), (SELECT COUNT(*) FROM sqlite_master)").Scan(&version, &objects)
 	if err != nil {
 		d.Close()
 		return nil, err
+	}
+	if parts := strings.Split(version, "."); len(parts) > 1 {
+		d.minor, _ = strconv.Atoi(parts[1])
 	}
 	d.info = engine.Info{
 		Engine:        dbselectv1.Engine_ENGINE_SQLITE,
@@ -216,17 +299,28 @@ func (d *DB) Info() engine.Info {
 	return d.info
 }
 
+// Lacks is the dump and the restore of a file on a server, which this machine's sqlite3 cannot open.
+func (d *DB) Lacks(capability dbselectv1.Capability) bool {
+	return d.far && capability == dbselectv1.Capability_CAPABILITY_DUMP_RESTORE
+}
+
 func (d *DB) Close() {
 	_ = d.db.Close()
+	d.tunnel.Close()
+}
+
+// named is the path the parameters name, as it was written.
+func named(p engine.Params) string {
+	if p.URL == "" {
+		return p.File
+	}
+	_, file, _ := strings.Cut(p.URL, ":")
+	return strings.TrimPrefix(file, "//")
 }
 
 // path is the file the parameters name, absolute. A URL is sqlite: and a path; a leading ~/ is the home directory.
 func path(p engine.Params) (string, error) {
-	file := p.File
-	if p.URL != "" {
-		_, file, _ = strings.Cut(p.URL, ":")
-		file = strings.TrimPrefix(file, "//")
-	}
+	file := named(p)
 	if file == "" {
 		return "", engine.ErrNoTarget
 	}

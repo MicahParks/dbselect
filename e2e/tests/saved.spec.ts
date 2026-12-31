@@ -317,6 +317,69 @@ test("an SSH tunnel through jump hosts signs in with a key file, its passphrase 
   expect(keyringFile()).not.toHaveProperty("\u0000ssh\u0000through-jumps");
 });
 
+test("a SQLite file on a server is saved with the SSH server that holds it, and never looked for here", async ({
+  page,
+}) => {
+  await forget(page, "on-a-server");
+  await page.goto("/connect/new");
+  await page.getByRole("textbox", { name: "Name", exact: true }).fill("on-a-server");
+  await chooseEngine(page, "SQLite");
+  const place = page.getByRole("combobox", { name: "The file is" });
+  await expect(place).toHaveValue("On this machine");
+  await page.getByRole("textbox", { name: "Database file" }).fill(sqliteFile);
+  const save = page.getByRole("button", { name: "Save", exact: true });
+  await expect(save).toBeEnabled();
+
+  await place.click();
+  await page.getByRole("option", { name: "On a server, over SSH" }).click();
+  await expect(page.getByRole("textbox", { name: "Database file" })).toHaveCount(0);
+  await expect(page.getByText("If an app is writing to this file")).toBeVisible();
+  for (const name of ["Save", "Save & connect", "Connect once"]) {
+    await expect(page.getByRole("button", { name, exact: true })).toBeDisabled();
+  }
+  await expect(page.getByText("Give the SSH server that holds the file.")).toBeVisible();
+
+  await page.getByRole("textbox", { name: "SSH host" }).fill("app-server.invalid");
+  await page.getByRole("textbox", { name: "SSH user" }).fill("www-data");
+  const file = page.getByRole("textbox", { name: "File on the server" });
+  await expect(page.getByText("A path on app-server.invalid")).toBeVisible();
+  await file.fill("/var/lib/app/app.db");
+  await moreOptions(page);
+  await expect(page.getByText("SSH tunnel", { exact: true })).toHaveCount(0);
+  await save.click();
+  await expect(toast(page, "Saved on-a-server")).toBeVisible();
+  const card = savedCard(page, "on-a-server");
+  await expect(card).toContainText("ssh app-server.invalid");
+  await expect(card).toContainText("/var/lib/app/app.db");
+  expect(configFile().connections).toContainEqual({
+    name: "on-a-server",
+    engine: "sqlite",
+    file: "/var/lib/app/app.db",
+    ssh: { host: "app-server.invalid", user: "www-data" },
+  });
+
+  await card.getByRole("button", { name: "Connect", exact: true }).click();
+  await expect(card.getByText("Connection failed")).toBeVisible();
+  await expect(card).toContainText("app-server.invalid");
+
+  await more(page, "on-a-server", "Edit");
+  await page.getByRole("button", { name: "Connect once" }).click();
+  await expect(page.getByRole("alert").getByText("Connection failed")).toBeInViewport();
+  await expect(place).toHaveValue("On a server, over SSH");
+  await expect(file).toHaveValue("/var/lib/app/app.db");
+  await place.click();
+  await page.getByRole("option", { name: "On this machine" }).click();
+  await page.getByRole("textbox", { name: "Database file" }).fill(sqliteFile);
+  await toastGone(page, "Saved on-a-server");
+  await save.click();
+  await expect(toast(page, "Saved on-a-server")).toBeVisible();
+  expect(configFile().connections).toContainEqual({
+    name: "on-a-server",
+    engine: "sqlite",
+    file: sqliteFile,
+  });
+});
+
 test("an SSH tunnel signs in with a password kept in the keyring, and a command for it is a saved connection's", async ({
   page,
 }) => {

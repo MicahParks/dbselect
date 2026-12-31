@@ -117,7 +117,7 @@ type txConn struct {
 var _ engine.KeptConn = txConn{}
 
 func (c txConn) Values(ctx context.Context, query string, args []any) ([][]any, error) {
-	rows, err := c.tx.QueryContext(ctx, query, args...)
+	rows, err := c.tx.QueryContext(Exactly(ctx), query, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -160,7 +160,7 @@ func (c txConn) Count(ctx context.Context, query string, args []*dbselectv1.Cell
 }
 
 func (c txConn) Texts(ctx context.Context, query string, args []*dbselectv1.Cell, limit int) ([][]string, error) {
-	rows, err := c.tx.QueryContext(ctx, query, Args(args)...)
+	rows, err := c.tx.QueryContext(Exactly(ctx), query, Args(args)...)
 	if err != nil {
 		return nil, err
 	}

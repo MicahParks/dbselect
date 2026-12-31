@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"database/sql/driver"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -22,7 +23,11 @@ func (r *Runner) failer(ctx context.Context, run *engine.Running, index uint32, 
 	return func(err error) error {
 		qe := r.kit.Describe(err)
 		if run.Cancelled(ctx) {
-			qe = dbselectv1.QueryError_builder{Message: proto.String("the statement was cancelled")}.Build()
+			message := "the statement was cancelled"
+			if errors.Is(err, engine.ErrConnectionLost) {
+				message += ": " + err.Error()
+			}
+			qe = dbselectv1.QueryError_builder{Message: proto.String(message)}.Build()
 		}
 		if qe == nil {
 			qe = dbselectv1.QueryError_builder{Message: proto.String(err.Error())}.Build()
@@ -114,7 +119,7 @@ func (r *Runner) runStatement(ctx context.Context, conn *sql.Conn, run *engine.R
 	// stop ends the statement on the server and keeps the connection.
 	sctx, stop := context.WithCancel(ctx)
 	defer stop()
-	rows, done, err := open(sctx, conn, r.kit.Prepares, query, args)
+	rows, done, err := open(context.WithValue(sctx, rowsReadKey{}, limit.rows), conn, r.kit.Prepares, query, args)
 	if err != nil {
 		return fail(err)
 	}
@@ -246,6 +251,24 @@ type stopAt struct {
 	rows int
 	each bool
 }
+
+type rowsReadKey struct{}
+
+// RowsRead is the most rows of a statement's result its caller reads, or 0 for all of them: for a driver that cannot
+// stop a result it has begun to read.
+func RowsRead(ctx context.Context) int {
+	rows, _ := ctx.Value(rowsReadKey{}).(int)
+	return rows
+}
+
+type exactlyKey struct{}
+
+// Exactly marks a read of a table's own values, for a driver that has a cheaper way to read what it need not carry to
+// the last byte.
+func Exactly(ctx context.Context) context.Context { return context.WithValue(ctx, exactlyKey{}, true) }
+
+// IsExact reports a ctx of Exactly.
+func IsExact(ctx context.Context) bool { return ctx.Value(exactlyKey{}) != nil }
 
 // stream sends one result set's columns and its rows, p.MaxRows of them. total counts the statement's rows across
 // its result sets; a count that is capped reached limit, the rows past it not read.

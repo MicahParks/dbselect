@@ -10,6 +10,7 @@ import (
 	"io"
 	"net"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -23,7 +24,8 @@ import (
 )
 
 // Server is an SSH server that accepts its own client key, any it is told to authorize, and a password it is told
-// to take, and forwards direct-tcpip channels, paired with an agent holding its client key.
+// to take, forwards direct-tcpip channels, and runs commands where it is told to, paired with an agent holding its
+// client key.
 type Server struct {
 	// Addr is the "host:port" the SSH server listens on.
 	Addr string
@@ -44,6 +46,19 @@ type Server struct {
 	logins   int
 	forwards int
 	conns    []net.Conn
+	// login is the shell a command is given to, nil for a server that opens no session.
+	login    []string
+	env      []string
+	sessions int
+	most     int
+}
+
+// Run lets a client run commands, each given to login as sshd gives one to a user's login shell, with env, no more than
+// most of them at a time.
+func (s *Server) Run(most int, env []string, login ...string) {
+	s.mu.Lock()
+	s.most, s.env, s.login = most, env, login
+	s.mu.Unlock()
 }
 
 // NewServer starts an SSH server and its agent, both stopped on cleanup.
@@ -369,8 +384,12 @@ func (s *Server) serve(conn net.Conn, cfg *ssh.ServerConfig) {
 	go ssh.DiscardRequests(reqs)
 
 	for newChan := range chans {
+		if newChan.ChannelType() == "session" {
+			s.session(newChan)
+			continue
+		}
 		if newChan.ChannelType() != "direct-tcpip" {
-			_ = newChan.Reject(ssh.UnknownChannelType, "only direct-tcpip is supported")
+			_ = newChan.Reject(ssh.UnknownChannelType, "only direct-tcpip and session are supported")
 			continue
 		}
 		var payload struct {
@@ -406,4 +425,65 @@ func (s *Server) serve(conn net.Conn, cfg *ssh.ServerConfig) {
 			target.Close()
 		}()
 	}
+}
+
+// session runs a channel's one command.
+func (s *Server) session(newChan ssh.NewChannel) {
+	s.mu.Lock()
+	login, env, open := s.login, s.env, s.login != nil && s.sessions < s.most
+	if open {
+		s.sessions++
+	}
+	s.mu.Unlock()
+	if !open {
+		_ = newChan.Reject(ssh.Prohibited, "open failed")
+		return
+	}
+	channel, reqs, err := newChan.Accept()
+	if err != nil {
+		return
+	}
+	go func() {
+		var cmd *exec.Cmd
+		ended := make(chan struct{})
+		for req := range reqs {
+			var payload struct{ Text string }
+			_ = ssh.Unmarshal(req.Payload, &payload)
+			if req.Type != "exec" || cmd != nil {
+				if req.Type == "signal" && cmd != nil && payload.Text == "KILL" {
+					_ = cmd.Process.Kill()
+				} else if req.Type == "signal" && cmd != nil {
+					_ = cmd.Process.Signal(os.Interrupt)
+				}
+				_ = req.Reply(req.Type == "signal", nil)
+				continue
+			}
+			cmd = exec.Command(login[0], append(slices.Clone(login[1:]), "-c", payload.Text)...)
+			cmd.Env, cmd.Stdout, cmd.Stderr = env, channel, channel.Stderr()
+			in, _ := cmd.StdinPipe()
+			if err := cmd.Start(); err != nil {
+				_ = req.Reply(false, nil)
+				break
+			}
+			_ = req.Reply(true, nil)
+			go func() {
+				_, _ = io.Copy(in, channel)
+				_ = in.Close()
+			}()
+			go func() {
+				defer close(ended)
+				_ = cmd.Wait()
+				status := struct{ Code uint32 }{uint32(max(cmd.ProcessState.ExitCode(), 0))}
+				_, _ = channel.SendRequest("exit-status", false, ssh.Marshal(&status))
+				_ = channel.Close()
+			}()
+		}
+		if cmd != nil && cmd.Process != nil {
+			<-ended
+		}
+		_ = channel.Close()
+		s.mu.Lock()
+		s.sessions--
+		s.mu.Unlock()
+	}()
 }

@@ -1,6 +1,7 @@
 package sqlite
 
 import (
+	"fmt"
 	"strings"
 
 	"google.golang.org/protobuf/proto"
@@ -35,7 +36,7 @@ func (*DB) ToolNames() []string {
 // PlanDump runs the sqlite3 shell on the file, read only, its .dump, .dump --data-only, or .schema on its standard
 // output: chosen tables with their indexes and triggers.
 func (*DB) PlanDump(t engine.ToolTarget, d *dbselectv1.DumpDatabaseRequest) (engine.Invocation, error) {
-	file, err := path(t.Params)
+	file, err := dumped(t.Params)
 	if err != nil {
 		return engine.Invocation{}, err
 	}
@@ -79,9 +80,17 @@ func indexesOf(tables []*dbselectv1.TableName) string {
 		strings.Join(names, ", ") + ") ORDER BY type = 'trigger', name"
 }
 
+// dumped is the file a dump or a restore opens with this machine's sqlite3.
+func dumped(p engine.Params) (string, error) {
+	if p.SSH != nil {
+		return "", fmt.Errorf("%w a dump or a restore of a file on a server: run sqlite3 there", engine.ErrUnsupported)
+	}
+	return path(p)
+}
+
 // PlanRestore runs the sqlite3 shell on the file, the dump read from its standard input.
 func (*DB) PlanRestore(t engine.ToolTarget, r *dbselectv1.RestoreDatabaseRequest) (engine.Invocation, error) {
-	file, err := path(t.Params)
+	file, err := dumped(t.Params)
 	if err != nil {
 		return engine.Invocation{}, err
 	}

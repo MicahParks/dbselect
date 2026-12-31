@@ -150,6 +150,11 @@ var capabilities = []struct {
 	{dbselectv1.Capability_CAPABILITY_INDEX_REPORT, is[IndexReporter]},
 }
 
+// Lacking is a DB that leaves out some of what its methods say it has, as a file on a server is not dumped.
+type Lacking interface {
+	Lacks(capability dbselectv1.Capability) bool
+}
+
 func is[T any](db DB) bool {
 	_, ok := db.(T)
 	return ok
@@ -158,8 +163,9 @@ func is[T any](db DB) bool {
 // Capabilities reads what db implements, so an engine cannot report a capability it does not have.
 func Capabilities(db DB) []dbselectv1.Capability {
 	var out []dbselectv1.Capability
+	lacking, _ := db.(Lacking)
 	for _, c := range capabilities {
-		if c.has(db) {
+		if c.has(db) && (lacking == nil || !lacking.Lacks(c.capability)) {
 			out = append(out, c.capability)
 		}
 	}

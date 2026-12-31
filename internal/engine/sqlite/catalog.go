@@ -14,9 +14,11 @@ import (
 const (
 	relationsSQL = `SELECT name, type FROM main.sqlite_master WHERE type IN ('table', 'view') ORDER BY name`
 
-	// A hidden column of a virtual table is left out, as SELECT * leaves it out.
+	// A hidden column of a virtual table is left out, as SELECT * leaves it out. SQLite before 3.36 ends a generated
+	// column's type with these words.
 	columnsSQL = `
-SELECT name, type, "notnull", dflt_value, pk, hidden
+SELECT name, CASE WHEN hidden > 1 AND type LIKE '%generated always' THEN trim(substr(type, 1, length(type) - 16)) ELSE type END,
+       "notnull", dflt_value, pk, hidden
 FROM pragma_table_xinfo(?, 'main')
 WHERE hidden <> 1
 ORDER BY cid`

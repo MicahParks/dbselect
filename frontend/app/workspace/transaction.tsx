@@ -95,7 +95,12 @@ export function TransactionControls({
               <FontAwesomeIcon icon={faCheck} />
               <span className="query-transaction-label">Commit</span>
             </wa-button>
-            <wa-tooltip for={`${uid}commit`}>Keep what this tab changed</wa-tooltip>
+            <wa-tooltip for={`${uid}commit`}>
+              Keep what this tab changed
+              {connection.file !== "" &&
+                connection.sshHost !== "" &&
+                `. Until you commit or roll back a change, an app on ${connection.sshHost} cannot write to this file`}
+            </wa-tooltip>
           </>
         )}
         <wa-button

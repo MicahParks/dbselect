@@ -63,7 +63,8 @@ export type EngineTraits = Message<"dbselect.v1.EngineTraits"> & {
   requestedAs: Engine;
 
   /**
-   * file reports an engine that opens a file on the app's machine, with no host, user, TLS, or SSH tunnel.
+   * file reports an engine that opens a file on the app's machine, or over SSH on a server, with
+   * no host, user, or TLS of its own.
    *
    * @generated from field: bool file = 3;
    */
@@ -553,7 +554,7 @@ export type ConnectionFields = Message<"dbselect.v1.ConnectionFields"> & {
     case: "server";
   } | {
     /**
-     * file is a SQLite database's path on the machine the app runs on.
+     * file is a SQLite database's path on the machine the app runs on, or on the SSH server where ssh is set.
      *
      * @generated from field: string file = 3;
      */
@@ -876,7 +877,8 @@ export const KerberosSchema: GenMessage<Kerberos> = /*@__PURE__*/
   messageDesc(file_dbselect_v1_connection, 14);
 
 /**
- * SshTunnel signs in through the SSH agent, with a key file, or with a password; every hop signs in alike.
+ * SshTunnel is the SSH server a database is reached through, or that holds a SQLite file. It signs in through the
+ * SSH agent, with a key file, or with a password; every hop signs in alike.
  *
  * @generated from message dbselect.v1.SshTunnel
  */
@@ -1064,7 +1066,7 @@ export type Connection = Message<"dbselect.v1.Connection"> & {
   port: number;
 
   /**
-   * file is a SQLite database's path; host, port, and username are then empty.
+   * file is a SQLite database's path, on ssh_host where that is set; host, port, and username are then empty.
    *
    * @generated from field: string file = 6;
    */

@@ -1,8 +1,10 @@
 import "@awesome.me/webawesome-pro/dist/components/button/button.js";
+import "@awesome.me/webawesome-pro/dist/components/callout/callout.js";
 import "@awesome.me/webawesome-pro/dist/components/input/input.js";
 import "@awesome.me/webawesome-pro/dist/components/option/option.js";
 import "@awesome.me/webawesome-pro/dist/components/select/select.js";
 import type WaSelect from "@awesome.me/webawesome-pro/dist/components/select/select.js";
+import { faCircleInfo } from "@fortawesome/sharp-solid-svg-icons/faCircleInfo";
 import { faFolderOpen } from "@fortawesome/sharp-solid-svg-icons/faFolderOpen";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import type { CSSProperties } from "react";
@@ -15,6 +17,7 @@ import { AwsFields } from "./aws-fields";
 import { certifies, cloudTarget, keyed, kerberosOver, takesPassword, withPort } from "./draft";
 import type { FieldsProps } from "./field-group";
 import { KerberosFields } from "./kerberos-fields";
+import { SshServer } from "./ssh-fields";
 import { TnsFields } from "./tns-fields";
 
 /** DOCS_COMMAND is the docs' section on writing a password command, with each password manager's. */
@@ -358,8 +361,59 @@ function FilePath({
   );
 }
 
-/** FileField is a database that is a file: its path, on the machine dbSelect runs on. */
+/**
+ * FilePlace is where a database that is a file is: on the machine dbSelect runs on, or on a server, with the SSH
+ * server that holds it.
+ */
+export function FilePlace({ draft, set, keyring }: FieldsProps & { keyring: boolean }) {
+  return (
+    <>
+      <wa-select
+        label="The file is"
+        value={draft.ssh ? "server" : "here"}
+        onInput={(e) => set({ ssh: (e.target as WaSelect).value === "server" })}
+      >
+        <wa-option value="here">On this machine</wa-option>
+        <wa-option value="server">On a server, over SSH</wa-option>
+      </wa-select>
+      {draft.ssh && (
+        <div className="wa-stack wa-gap-m" role="group" aria-labelledby="ssh-server">
+          <div className="wa-stack wa-gap-2xs">
+            <h3 id="ssh-server" className="wa-heading-m" style={{ margin: 0 }}>
+              SSH server
+            </h3>
+            <p className="text-quiet" style={{ margin: 0, fontSize: "var(--wa-font-size-s)" }}>
+              The server that holds the file. dbSelect signs in as it does for a tunnel, and checks
+              its host key the same way.
+            </p>
+          </div>
+          <SshServer draft={draft} set={set} keyring={keyring} />
+        </div>
+      )}
+    </>
+  );
+}
+
+/** FileField is a database that is a file: its path, on the machine dbSelect runs on or on the SSH server. */
 export function FileField({ draft, set }: FieldsProps) {
+  if (draft.ssh) {
+    return (
+      <wa-input
+        label="File on the server"
+        placeholder="/var/lib/app/app.db"
+        value={draft.file}
+        className="mono-value"
+        autocomplete="off"
+        spellcheck={false}
+        onInput={(e) => set({ file: typed(e) })}
+      >
+        <span slot="hint">
+          A path on {draft.sshHost.trim() || "the server"}: absolute, or from the SSH user's home
+          (~/app.db).
+        </span>
+      </wa-input>
+    );
+  }
   return (
     <div className="wa-stack wa-gap-xs">
       <FilePath
@@ -373,6 +427,32 @@ export function FileField({ draft, set }: FieldsProps) {
         A path on this machine, to a file that exists.
       </span>
     </div>
+  );
+}
+
+/** BesideApp says what a file on a server and the app that writes to it are to each other. */
+export function BesideApp() {
+  return (
+    <wa-callout variant="neutral">
+      <span slot="icon">
+        <FontAwesomeIcon icon={faCircleInfo} />
+      </span>
+      <strong>If an app is writing to this file</strong>
+      <div className="wa-stack wa-gap-xs">
+        <p style={{ margin: 0 }}>
+          dbSelect runs the server's own sqlite3 beside your app, so the file's locks and its
+          write-ahead log are kept. Nothing is copied here and nothing is written back over the
+          app's rows.
+        </p>
+        <p style={{ margin: 0 }}>
+          The two take turns. While a change of yours is uncommitted, the app cannot write and may
+          fail with “database is locked”; while the app writes, yours waits.
+        </p>
+        <p style={{ margin: 0 }}>
+          To be sure nothing is written from here, turn on Read-only under More options.
+        </p>
+      </div>
+    </wa-callout>
   );
 }
 

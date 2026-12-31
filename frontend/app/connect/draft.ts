@@ -337,6 +337,8 @@ export function withEngine(draft: Draft, engine: Engine, engines: EngineTraits[]
   const traits = traitsOf(engines, engine);
   // DynamoDB's host is an endpoint, AWS's own where it is empty.
   const dynamo = engine === Engine.DYNAMODB;
+  // A tunnel's server is not one that holds a file, nor the other way around.
+  const alike = (traits?.file ?? false) === (traitsOf(engines, draft.engine)?.file ?? false);
   const host = dynamo
     ? ""
     : draft.engine === Engine.DYNAMODB && draft.host === ""
@@ -351,6 +353,7 @@ export function withEngine(draft: Draft, engine: Engine, engines: EngineTraits[]
       tlsMode: "",
       protocol: "",
       source: traits?.file ? "fields" : draft.source,
+      ssh: draft.ssh && alike,
       kerberos: draft.kerberos && kerberosOver(traits, ""),
       jwt: draft.jwt && (traits?.jwt ?? false),
       apiKey: draft.apiKey && (traits?.apiKey ?? false),
@@ -436,20 +439,42 @@ export function copyName(name: string, taken: string[]): string {
   }
 }
 
-/** tunneled reports a draft that goes through an SSH tunnel: one named, on an engine with a server. */
-export function tunneled(draft: Draft, engines: EngineTraits[]): boolean {
-  return !traitsOf(engines, draft.engine)?.file && draft.ssh && draft.sshHost !== "";
+/** tunneled reports a draft that signs in to an SSH server: one named, the way to a database or to its file. */
+export function tunneled(draft: Draft): boolean {
+  return draft.ssh && draft.sshHost.trim() !== "";
+}
+
+/** unplaced reports a file said to be on a server, and no server named: it would be looked for on this machine. */
+export function unplaced(draft: Draft, engines: EngineTraits[]): boolean {
+  return (traitsOf(engines, draft.engine)?.file ?? false) && draft.ssh && !tunneled(draft);
+}
+
+/** fileKept is where a saved connection to a file goes, and with it the secret of the SSH server that holds the file. */
+export function fileKept(draft: Draft): string {
+  const saved = "A saved connection is written to dbSelect's config file";
+  if (!tunneled(draft) || draft.sshSignIn === "agent") {
+    return `${saved}.`;
+  }
+  const [secret, store] =
+    draft.sshSignIn === "key"
+      ? ["key's passphrase", draft.sshPassphraseStore]
+      : ["password", draft.sshPasswordStore];
+  switch (store) {
+    case PasswordStore.COMMAND:
+      return `${saved}, with the command that prints its SSH ${secret}.`;
+    case PasswordStore.KEYRING:
+      return `${saved}, and its SSH ${secret} to this machine's keyring.`;
+    default:
+      return `${saved}, its SSH ${secret} in plain text.`;
+  }
 }
 
 /**
  * sshCommanded is what a command prints of a draft's SSH tunnel, its key's passphrase or its password, which
  * Connect once runs none of; undefined where no command prints either.
  */
-export function sshCommanded(
-  draft: Draft,
-  engines: EngineTraits[],
-): "passphrase" | "password" | undefined {
-  if (!tunneled(draft, engines)) {
+export function sshCommanded(draft: Draft): "passphrase" | "password" | undefined {
+  if (!tunneled(draft)) {
     return undefined;
   }
   if (draft.sshSignIn === "key" && draft.sshPassphraseStore === PasswordStore.COMMAND) {

@@ -23,6 +23,8 @@ type Consoles struct {
 	Sleep string
 	// Cancelled is the transaction a cancelled statement leaves: failed on PostgreSQL, open on the others.
 	Cancelled dbselectv1.TransactionState
+	// CancelLoses is a database that ends the console with the statement it cancels, and its transaction with it.
+	CancelLoses bool
 	// ReadsWait is an engine whose read of a row another transaction has written waits for that transaction to
 	// end, CockroachDB's serializable read: the suite sees the read wait where the others see no row.
 	ReadsWait bool
@@ -258,6 +260,15 @@ func Console(t *testing.T, c Consoles) {
 			}
 		case <-time.After(10 * time.Second):
 			t.Fatal("the cancel did not stop the statement")
+		}
+		if c.CancelLoses {
+			if !console.Lost() || console.Transaction() != none {
+				t.Fatalf("lost = %v, transaction = %s", console.Lost(), console.Transaction())
+			}
+			if n := count(t); n != 0 {
+				t.Errorf("%d rows after the session ended", n)
+			}
+			return
 		}
 		if console.Lost() || console.Transaction() != c.Cancelled {
 			t.Fatalf("lost = %v, transaction = %s, want %s", console.Lost(), console.Transaction(), c.Cancelled)

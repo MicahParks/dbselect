@@ -51,7 +51,7 @@ func (d *DB) Rows(ctx context.Context, p engine.RowsParams) (*dbselectv1.ResultS
 	}
 	page := dialect.Page(p, key, count)
 	query := "SELECT " + selected + " FROM " + rel + where + page.OrderBy + fmt.Sprintf(" LIMIT %d OFFSET %d", page.Limit, page.Offset)
-	result, err := d.ReadAll(ctx, d.db, query, args...)
+	result, err := d.ReadAll(sqldb.Exactly(ctx), d.db, query, args...)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -102,7 +102,7 @@ func (d *DB) DistinctValues(ctx context.Context, schema, name, column string, li
 	}
 	query := fmt.Sprintf("SELECT %s, COUNT(*) FROM %s GROUP BY 1 ORDER BY 2 DESC, 1 LIMIT %d",
 		dialect.Text(quote(column)), rel, limit+1)
-	result, err := d.ReadAll(ctx, d.db, query)
+	result, err := d.ReadAll(sqldb.Exactly(ctx), d.db, query)
 	if err != nil {
 		return nil, false, err
 	}

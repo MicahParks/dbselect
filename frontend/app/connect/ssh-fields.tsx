@@ -40,124 +40,129 @@ export function SshFields({ draft, set, keyring }: FieldsProps & { keyring: bool
           signs in with your ssh-agent's keys, a key file, or a password, and its host key is
           checked against known_hosts.
         </p>
-        <div className="field-grid">
+        <SshServer draft={draft} set={set} keyring={keyring} />
+      </div>
+    </wa-details>
+  );
+}
+
+/** SshServer is an SSH server and the way in to it. */
+export function SshServer({ draft, set, keyring }: FieldsProps & { keyring: boolean }) {
+  return (
+    <div className="field-grid">
+      <wa-input
+        label="SSH host"
+        placeholder="bastion.example.com"
+        value={draft.sshHost}
+        style={{ gridColumn: "span 2" }}
+        onInput={(e) => set({ sshHost: typed(e) })}
+      >
+        <span slot="hint">A host name or a Host alias from this machine's ~/.ssh/config.</span>
+      </wa-input>
+      <wa-input
+        label="SSH port"
+        type="number"
+        min={1}
+        max={65535}
+        placeholder="22"
+        value={draft.sshPort}
+        onInput={(e) => set({ sshPort: typed(e) })}
+      ></wa-input>
+      <wa-input
+        label="SSH user"
+        value={draft.sshUser}
+        style={{ gridColumn: "span 3" }}
+        onInput={(e) => set({ sshUser: typed(e) })}
+      >
+        <span slot="hint">Empty uses the alias's User, then the account running dbSelect.</span>
+      </wa-input>
+      <wa-input
+        label="Jump hosts"
+        placeholder="ops@edge.example.com:2222, bastion2"
+        value={draft.sshJump}
+        autocomplete="off"
+        spellcheck={false}
+        style={{ gridColumn: "span 3" }}
+        onInput={(e) => set({ sshJump: typed(e) })}
+      >
+        <span slot="hint">
+          The hosts the SSH host is reached through, first hop first, comma separated, each
+          user@host:port or an alias. Empty uses the alias's ProxyJump or ProxyCommand.
+        </span>
+      </wa-input>
+      <wa-radio-group
+        label="Sign in with"
+        orientation="horizontal"
+        value={draft.sshSignIn}
+        style={{ gridColumn: "span 3" }}
+        onInput={(e) => set({ sshSignIn: (e.target as WaRadioGroup).value as Draft["sshSignIn"] })}
+      >
+        <wa-radio value="agent">SSH agent</wa-radio>
+        <wa-radio value="key">Key file</wa-radio>
+        <wa-radio value="password">Password</wa-radio>
+        <span slot="hint">{SIGN_IN_HINTS[draft.sshSignIn]}</span>
+      </wa-radio-group>
+      {draft.sshSignIn === "key" && (
+        <>
           <wa-input
-            label="SSH host"
-            placeholder="bastion.example.com"
-            value={draft.sshHost}
-            style={{ gridColumn: "span 2" }}
-            onInput={(e) => set({ sshHost: typed(e) })}
-          >
-            <span slot="hint">A host name or a Host alias from the server's ~/.ssh/config.</span>
-          </wa-input>
-          <wa-input
-            label="SSH port"
-            type="number"
-            min={1}
-            max={65535}
-            placeholder="22"
-            value={draft.sshPort}
-            onInput={(e) => set({ sshPort: typed(e) })}
-          ></wa-input>
-          <wa-input
-            label="SSH user"
-            value={draft.sshUser}
-            style={{ gridColumn: "span 3" }}
-            onInput={(e) => set({ sshUser: typed(e) })}
-          >
-            <span slot="hint">Empty uses the alias's User, then the account running dbSelect.</span>
-          </wa-input>
-          <wa-input
-            label="Jump hosts"
-            placeholder="ops@edge.example.com:2222, bastion2"
-            value={draft.sshJump}
+            label="Key file"
+            placeholder="~/.ssh/id_ed25519"
+            value={draft.sshKeyFile}
+            className="mono-value"
             autocomplete="off"
             spellcheck={false}
             style={{ gridColumn: "span 3" }}
-            onInput={(e) => set({ sshJump: typed(e) })}
+            onInput={(e) => set({ sshKeyFile: typed(e) })}
           >
-            <span slot="hint">
-              The hosts the SSH host is reached through, first hop first, comma separated, each
-              user@host:port or an alias. Empty uses the alias's ProxyJump or ProxyCommand.
-            </span>
+            <span slot="hint">A private key's path on this machine, OpenSSH or PEM.</span>
           </wa-input>
-          <wa-radio-group
-            label="Sign in with"
-            orientation="horizontal"
-            value={draft.sshSignIn}
-            style={{ gridColumn: "span 3" }}
-            onInput={(e) =>
-              set({ sshSignIn: (e.target as WaRadioGroup).value as Draft["sshSignIn"] })
+          <SecretFields
+            labels={{
+              value: "Passphrase",
+              store: "Its passphrase in",
+              command: "Passphrase command",
+            }}
+            hint="Empty for a key that has none."
+            placeholder="op read op://Prod/ssh-key/password"
+            secret={{
+              value: draft.sshPassphrase,
+              store: draft.sshPassphraseStore,
+              command: draft.sshPassphraseCommand,
+            }}
+            keyring={keyring}
+            set={(s) =>
+              set({
+                sshPassphrase: s.value,
+                sshPassphraseStore: s.store,
+                sshPassphraseCommand: s.command,
+              })
             }
-          >
-            <wa-radio value="agent">SSH agent</wa-radio>
-            <wa-radio value="key">Key file</wa-radio>
-            <wa-radio value="password">Password</wa-radio>
-            <span slot="hint">{SIGN_IN_HINTS[draft.sshSignIn]}</span>
-          </wa-radio-group>
-          {draft.sshSignIn === "key" && (
-            <>
-              <wa-input
-                label="Key file"
-                placeholder="~/.ssh/id_ed25519"
-                value={draft.sshKeyFile}
-                className="mono-value"
-                autocomplete="off"
-                spellcheck={false}
-                style={{ gridColumn: "span 3" }}
-                onInput={(e) => set({ sshKeyFile: typed(e) })}
-              >
-                <span slot="hint">A private key's path on this machine, OpenSSH or PEM.</span>
-              </wa-input>
-              <SecretFields
-                labels={{
-                  value: "Passphrase",
-                  store: "Its passphrase in",
-                  command: "Passphrase command",
-                }}
-                hint="Empty for a key that has none."
-                placeholder="op read op://Prod/ssh-key/password"
-                secret={{
-                  value: draft.sshPassphrase,
-                  store: draft.sshPassphraseStore,
-                  command: draft.sshPassphraseCommand,
-                }}
-                keyring={keyring}
-                set={(s) =>
-                  set({
-                    sshPassphrase: s.value,
-                    sshPassphraseStore: s.store,
-                    sshPassphraseCommand: s.command,
-                  })
-                }
-              />
-            </>
-          )}
-          {draft.sshSignIn === "password" && (
-            <SecretFields
-              labels={{
-                value: "SSH password",
-                store: "SSH password in",
-                command: "SSH password command",
-              }}
-              placeholder="op read op://Prod/bastion/password"
-              secret={{
-                value: draft.sshPassword,
-                store: draft.sshPasswordStore,
-                command: draft.sshPasswordCommand,
-              }}
-              keyring={keyring}
-              set={(s) =>
-                set({
-                  sshPassword: s.value,
-                  sshPasswordStore: s.store,
-                  sshPasswordCommand: s.command,
-                })
-              }
-            />
-          )}
-        </div>
-      </div>
-    </wa-details>
+          />
+        </>
+      )}
+      {draft.sshSignIn === "password" && (
+        <SecretFields
+          labels={{
+            value: "SSH password",
+            store: "SSH password in",
+            command: "SSH password command",
+          }}
+          placeholder="op read op://Prod/bastion/password"
+          secret={{
+            value: draft.sshPassword,
+            store: draft.sshPasswordStore,
+            command: draft.sshPasswordCommand,
+          }}
+          keyring={keyring}
+          set={(s) =>
+            set({
+              sshPassword: s.value,
+              sshPasswordStore: s.store,
+              sshPasswordCommand: s.command,
+            })
+          }
+        />
+      )}
+    </div>
   );
 }

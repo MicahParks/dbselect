@@ -237,7 +237,7 @@ func TestRebuild(t *testing.T) {
 			return addConstraint(dbselectv1.ConstraintSpec_builder{Kind: dbselectv1.ConstraintKind_CONSTRAINT_KIND_UNIQUE.Enum(), Columns: columns})
 		}
 		_, err := alter(ctx, db, "people", unique("mood"))
-		refusedWith(t, db, err, "SQLITE_CONSTRAINT_UNIQUE", "people.mood")
+		refusedWith(t, db, err, uniqueCode(db), "people.mood")
 
 		if _, err := alter(ctx, db, "people", unique("born"), dropConstraint("sqlite_autoindex_people_1", dbselectv1.ConstraintKind_CONSTRAINT_KIND_UNIQUE)); err != nil {
 			t.Fatal(err)
@@ -364,6 +364,7 @@ func TestRebuild(t *testing.T) {
 
 	t.Run("a column dropped with its index, or refused for a view or a trigger", func(t *testing.T) {
 		db, _ := prepared(t)
+		needs(t, db, 35, "drops no column")
 		ctx := t.Context()
 		drop := func(column string) *dbselectv1.TableChange {
 			return dbselectv1.TableChange_builder{DropColumn: proto.String(column)}.Build()
@@ -388,6 +389,7 @@ func TestRebuild(t *testing.T) {
 
 	t.Run("a rename runs first, and a change finds the column by its old name", func(t *testing.T) {
 		db, _ := prepared(t)
+		needs(t, db, 35, "refuses the rename beside a generated column")
 		ctx := t.Context()
 		if _, err := alter(ctx, db, "pets",
 			dropConstraint("pets_owner_id_fkey", dbselectv1.ConstraintKind_CONSTRAINT_KIND_FOREIGN_KEY),

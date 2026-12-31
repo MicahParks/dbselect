@@ -16,7 +16,6 @@ import (
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
 	"github.com/MicahParks/dbselect/internal/engine"
 	"github.com/MicahParks/dbselect/internal/engine/enginetest"
-	"github.com/MicahParks/dbselect/internal/sshtunnel"
 )
 
 var setup = []string{
@@ -51,7 +50,11 @@ var setup = []string{
 
 func open(t *testing.T, file string, readOnly bool) *DB {
 	t.Helper()
-	db, err := Driver{}.Open(t.Context(), engine.Params{File: file, PoolSize: 4, ReadOnly: readOnly})
+	p := engine.Params{File: file, PoolSize: 4, ReadOnly: readOnly}
+	if shell := os.Getenv(shellEnv); shell != "" {
+		return openShellOn(t, p, shell)
+	}
+	db, err := Driver{}.Open(t.Context(), p)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -782,7 +785,7 @@ func TestImport(t *testing.T) {
 		rows[176] = row("name-3", "1")
 		err = imp.Insert(ctx, rows)
 		var refused *engine.RowError
-		if !errors.As(err, &refused) || refused.Row != 777 || db.Describe(refused.Err).GetCode() != "SQLITE_CONSTRAINT_UNIQUE" {
+		if !errors.As(err, &refused) || refused.Row != 777 || db.Describe(refused.Err).GetCode() != uniqueCode(db) {
 			t.Fatalf("err = %v", err)
 		}
 		if got := count(t, db); got != before {
@@ -909,6 +912,7 @@ func TestAlter(t *testing.T) {
 			t.Errorf("indexes = %v", got)
 		}
 
+		needs(t, db, 35, "drops no column")
 		n, err = alter(ctx, db, "pets",
 			dbselectv1.TableChange_builder{DropIndex: proto.String("pets_chip_idx")}.Build(),
 			dbselectv1.TableChange_builder{DropColumn: proto.String("chip")}.Build(),
@@ -1012,7 +1016,7 @@ func TestExecute(t *testing.T) {
 	}
 
 	got = run(t, db, engine.ExecParams{SQL: "INSERT INTO people (name) VALUES ('Ada')", MaxRows: 10})
-	if failed := got[1].GetFailed().GetError(); failed.GetCode() != "SQLITE_CONSTRAINT_UNIQUE" || failed.GetMessage() != "UNIQUE constraint failed: people.name" {
+	if failed := got[1].GetFailed().GetError(); failed.GetCode() != uniqueCode(db) || failed.GetMessage() != "UNIQUE constraint failed: people.name" {
 		t.Errorf("a duplicate: %v", failed)
 	}
 
@@ -1026,7 +1030,7 @@ func TestExecute(t *testing.T) {
 	}
 
 	got = run(t, db, engine.ExecParams{SQL: `SELECT "nobody"`, MaxRows: 10})
-	if failed := got[1].GetFailed().GetError(); !strings.HasPrefix(failed.GetMessage(), `no such column: "nobody"`) {
+	if failed := got[1].GetFailed().GetError(); !strings.HasPrefix(strings.ReplaceAll(failed.GetMessage(), `"`, ""), "no such column: nobody") {
 		t.Errorf("a double-quoted name is a name: %v", failed)
 	}
 
@@ -1203,6 +1207,7 @@ func TestReadOnlyQuery(t *testing.T) {
 	}
 
 	t.Run("what a statement sets does not reach the next", func(t *testing.T) {
+		needsReadOnly(t, db)
 		if got := on(t, engine.ExecParams{SQL: "PRAGMA query_only = OFF", MaxRows: 10, ReadOnly: true}); strings.Contains(got.kinds(), "failed") {
 			t.Errorf("events = %v", got)
 		}
@@ -1212,6 +1217,7 @@ func TestReadOnlyQuery(t *testing.T) {
 	})
 
 	t.Run("a read", func(t *testing.T) {
+		needsReadOnly(t, db)
 		got := run(t, db, engine.ExecParams{SQL: "SELECT name FROM people ORDER BY id", MaxRows: 2, ReadOnly: true, CountAll: true})
 		if got.kinds() != "started columns rows done finished" {
 			t.Fatalf("events = %s: %v", got.kinds(), got)
@@ -1235,6 +1241,7 @@ func TestReadOnlyQuery(t *testing.T) {
 // the console it ran on.
 func TestRun(t *testing.T) {
 	db, _ := prepared(t)
+	needsReadOnly(t, db)
 	if got := run(t, db, engine.ExecParams{SQL: "BEGIN", MaxRows: 1, ReadOnly: true}); got.kinds() != "started done finished" {
 		t.Fatalf("BEGIN: %s: %v", got.kinds(), got)
 	}
@@ -1267,6 +1274,10 @@ func TestParameters(t *testing.T) {
 
 func TestConsole(t *testing.T) {
 	db, _ := prepared(t)
+	returning := "WITH RECURSIVE n (i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 10) INSERT INTO nokey (v) SELECT 'console' FROM n RETURNING v"
+	if db.minor < 35 {
+		returning = ""
+	}
 	enginetest.Console(t, enginetest.Consoles{
 		DB:        db,
 		Schema:    Schema,
@@ -1274,8 +1285,10 @@ func TestConsole(t *testing.T) {
 		Table:     "nokey",
 		Sleep:     "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n) SELECT COUNT(*) FROM n",
 		Cancelled: dbselectv1.TransactionState_TRANSACTION_STATE_OPEN,
-		Many:      enginetest.Reads{SQL: "WITH RECURSIVE n (i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 200000) SELECT i FROM n", Rows: 200000},
-		Returning: "WITH RECURSIVE n (i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 10) INSERT INTO nokey (v) SELECT 'console' FROM n RETURNING v",
+		// The sqlite3 shell leaves with the statement it is interrupted in.
+		CancelLoses: db.far,
+		Many:        enginetest.Reads{SQL: "WITH RECURSIVE n (i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 200000) SELECT i FROM n", Rows: 200000},
+		Returning:   returning,
 	})
 }
 
@@ -1300,6 +1313,12 @@ func TestCountLimit(t *testing.T) {
 	}
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {
+			if strings.Contains(tt.params.SQL, "RETURNING") {
+				needs(t, db, 35, "has no RETURNING")
+			}
+			if tt.params.ReadOnly {
+				needsReadOnly(t, db)
+			}
 			got := run(t, db, tt.params)
 			if got.kinds() != "started columns rows done finished" {
 				t.Fatalf("events = %s: %v", got.kinds(), got)
@@ -1334,7 +1353,6 @@ func TestOpenRefusals(t *testing.T) {
 		"no file":             {params: engine.Params{}, wantErr: engine.ErrNoTarget},
 		"a file that is not":  {params: engine.Params{File: filepath.Join(dir, "typo.db")}, wantErr: errFile},
 		"a directory":         {params: engine.Params{File: dir}, wantErr: errFile},
-		"an SSH tunnel":       {params: engine.Params{File: empty, SSH: &sshtunnel.Params{Host: "h"}}, wantErr: errFile},
 		"not a database":      {params: engine.Params{File: notes}, wantCode: "SQLITE_NOTADB"},
 		"not a database, URL": {params: engine.Params{URL: "sqlite://" + notes}, wantCode: "SQLITE_NOTADB"},
 	}

@@ -741,9 +741,18 @@ func TestParse(t *testing.T) {
 			json:    `{"connections":[{"name":"a","engine":"sqlite","file":"/data/app.db","username":"u"}]}`,
 			wantErr: "username does not apply to a database that is a file",
 		},
-		"a file is not reached through SSH": {
-			json:    `{"connections":[{"name":"a","engine":"sqlite","file":"/data/app.db","ssh":{"host":"h"}}]}`,
-			wantErr: "ssh does not apply to a database that is a file",
+		"a file over SSH needs the host": {
+			json:    `{"connections":[{"name":"a","engine":"sqlite","file":"/data/app.db","ssh":{}}]}`,
+			wantErr: "ssh.host is required",
+		},
+		"a file on a server is where the server's user has it": {
+			json: `{"connections":[{"name":"a","engine":"sqlite","file":"~/app.db","ssh":{"host":"app","user":"www-data"}}]}`,
+			check: func(t *testing.T, cfg Config) {
+				p := cfg.Connections[0].Params(cfg)
+				if p.File != "~/app.db" || p.SSH == nil || p.SSH.Host != "app" || p.SSH.User != "www-data" {
+					t.Fatalf("file = %q, ssh = %+v", p.File, p.SSH)
+				}
+			},
 		},
 		"a server engine takes no file": {
 			json:    `{"connections":[{"name":"a","host":"h","database":"d","username":"u","file":"/data/app.db"}]}`,

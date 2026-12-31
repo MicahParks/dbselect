@@ -9,6 +9,7 @@ import {
   McpAccess,
   PasswordStore,
   SavedConnectionSchema,
+  SshTunnelSchema,
   Support,
   TnsAliasSchema,
 } from "~/gen/dbselect/v1/connection_pb";
@@ -19,6 +20,7 @@ import {
   commanded,
   copyName,
   derivedPrincipal,
+  fileKept,
   holdsReadOnly,
   kerberosOver,
   guarded,
@@ -26,6 +28,7 @@ import {
   loginable,
   newDraft,
   sshCommanded,
+  unplaced,
   takesPassword,
   traitsOf,
   withAILogin,
@@ -312,7 +315,7 @@ describe("a saved connection through the form", () => {
     });
   });
 
-  it("reads a file and sends no tunnel with one", () => {
+  it("reads a file, on this machine or on an SSH server", () => {
     const file = create(SavedConnectionSchema, {
       name: "notes",
       engine: Engine.SQLITE,
@@ -321,16 +324,57 @@ describe("a saved connection through the form", () => {
         value: { engine: Engine.SQLITE, target: { case: "file", value: "/data/notes.db" } },
       },
     });
-    const draft = { ...draftOf(file, engines), ssh: true, sshHost: "bastion" };
-    expect(draft.file).toBe("/data/notes.db");
-    expect(savedOf(draft, engines)).toMatchObject({
-      name: "notes",
-      ssh: undefined,
-      source: {
-        case: "fields",
-        value: { engine: Engine.SQLITE, target: { case: "file", value: "/data/notes.db" } },
+    const here = draftOf(file, engines);
+    expect(here.file).toBe("/data/notes.db");
+    const source = {
+      case: "fields",
+      value: { engine: Engine.SQLITE, target: { case: "file", value: "/data/notes.db" } },
+    };
+    expect(savedOf(here, engines)).toMatchObject({ name: "notes", ssh: undefined, source });
+    const there = { ...here, ssh: true, sshHost: " app.example.com " };
+    expect(savedOf(there, engines)).toMatchObject({ ssh: { host: "app.example.com" }, source });
+    const ssh = create(SshTunnelSchema, { host: "app.example.com" });
+    const saved = create(SavedConnectionSchema, { ...file, ssh });
+    expect(draftOf(saved, engines)).toMatchObject({ ssh: true, sshHost: "app.example.com" });
+  });
+
+  it("does not look on this machine for a file on a server not yet named", () => {
+    const draft = withEngine(newDraft(engines, true), Engine.SQLITE, engines);
+    expect(unplaced(draft, engines)).toBe(false);
+    expect(unplaced({ ...draft, ssh: true }, engines)).toBe(true);
+    expect(unplaced({ ...draft, ssh: true, sshHost: " " }, engines)).toBe(true);
+    expect(unplaced({ ...draft, ssh: true, sshHost: "app" }, engines)).toBe(false);
+  });
+
+  it("says where a file's connection and its SSH secret are kept", () => {
+    const file = withEngine(newDraft(engines, true), Engine.SQLITE, engines);
+    const there: Draft = { ...file, ssh: true, sshHost: "app" };
+    const tests: Record<string, { draft: Draft; want: string }> = {
+      "on this machine": { draft: { ...file, sshSignIn: "password" }, want: "config file." },
+      "by the agent": { draft: there, want: "config file." },
+      "a passphrase in the keyring": {
+        draft: { ...there, sshSignIn: "key", sshPassphraseStore: PasswordStore.KEYRING },
+        want: "its SSH key's passphrase to this machine's keyring.",
       },
-    });
+      "a password in the config file": {
+        draft: { ...there, sshSignIn: "password", sshPasswordStore: PasswordStore.UNSPECIFIED },
+        want: "its SSH password in plain text.",
+      },
+      "a password a command prints": {
+        draft: { ...there, sshSignIn: "password", sshPasswordStore: PasswordStore.COMMAND },
+        want: "the command that prints its SSH password.",
+      },
+    };
+    for (const [name, { draft, want }] of Object.entries(tests)) {
+      expect(fileKept(draft), name).toContain(want);
+    }
+  });
+
+  it("takes a tunnel's server for no file's, nor a file's for a tunnel's", () => {
+    const tunnel = { ...newDraft(engines, true), ssh: true, sshHost: "bastion" };
+    const file = withEngine(tunnel, Engine.SQLITE, engines);
+    expect(file).toMatchObject({ ssh: false, sshHost: "bastion" });
+    expect(withEngine({ ...file, ssh: true }, Engine.POSTGRESQL, engines).ssh).toBe(false);
   });
 
   it("leaves an SSH port that was not set empty", () => {
@@ -542,7 +586,7 @@ describe("an SSH tunnel through jump hosts with a key file", () => {
         passphraseCommand: ["op", "read", "op://Prod/ssh key/password"],
       },
     });
-    expect(sshCommanded(command, engines)).toBe("passphrase");
+    expect(sshCommanded(command)).toBe("passphrase");
   });
 
   it.each([
@@ -565,7 +609,7 @@ describe("an SSH tunnel through jump hosts with a key file", () => {
       undefined,
     ],
   ])("runs an SSH command only once saved: %s is %s", (_, patch, want) => {
-    expect(sshCommanded({ ...keyed, ...patch }, engines)).toBe(want);
+    expect(sshCommanded({ ...keyed, ...patch })).toBe(want);
   });
 });
 
