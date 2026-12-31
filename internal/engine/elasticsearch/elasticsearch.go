@@ -146,6 +146,7 @@ func support(e dbselectv1.Engine) []engine.Support {
 		engine.NotApplicable(dbselectv1.Capability_CAPABILITY_SCHEMA_COMPARE, "an index has no columns to change"),
 		engine.NotApplicable(dbselectv1.Capability_CAPABILITY_DATA_COMPARE, "an index has no row key and no transaction a sync could write in"),
 		engine.TierTwo(dbselectv1.Capability_CAPABILITY_SCHEMA_DOCUMENT),
+		engine.TierTwo(dbselectv1.Capability_CAPABILITY_INDEX_REPORT),
 		engine.NoDumpTool(),
 		engine.None(dbselectv1.Capability_CAPABILITY_ALTER_COMMENTS, "a mapping's _meta is changed through the REST API, not SQL"),
 		engine.None(dbselectv1.Capability_CAPABILITY_ALTER_VIEWS, "an alias is changed through the REST API, not SQL"),

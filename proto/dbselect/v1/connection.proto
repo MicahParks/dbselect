@@ -98,6 +98,8 @@ enum Capability {
   CAPABILITY_DATA_COMPARE = 32;
   // A schema's documentation as one HTML or Markdown file.
   CAPABILITY_SCHEMA_DOCUMENT = 33;
+  // A report of the indexes no query reads, the duplicate ones, the foreign keys with none, and the slowest queries.
+  CAPABILITY_INDEX_REPORT = 34;
 }
 
 // Support is how much of a capability an engine has.

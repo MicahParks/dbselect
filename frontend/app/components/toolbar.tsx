@@ -23,6 +23,8 @@ export interface ToolChoice {
   danger?: boolean;
   /** checked marks the choice in effect, where the choices are one setting's values: each then says true or false. */
   checked?: boolean;
+  /** stays keeps the menu open once it is picked, where several are picked in a row. */
+  stays?: boolean;
   onSelect: () => void;
 }
 
@@ -165,6 +167,9 @@ export function Toolbar({
       }
       const choice = tool.choices?.find((c) => `${tool.id}/${c.id}` === value);
       if (choice) {
+        if (choice.stays) {
+          event.preventDefault();
+        }
         choice.onSelect();
         return;
       }

@@ -144,6 +144,7 @@ var support = []engine.Support{
 	engine.Full(dbselectv1.Capability_CAPABILITY_SCHEMA_COMPARE, ""),
 	engine.Full(dbselectv1.Capability_CAPABILITY_DATA_COMPARE, ""),
 	engine.Full(dbselectv1.Capability_CAPABILITY_SCHEMA_DOCUMENT, ""),
+	engine.Full(dbselectv1.Capability_CAPABILITY_INDEX_REPORT, "which indexes are used and the slowest queries from performance_schema, for a login that may read it"),
 	engine.Full(dbselectv1.Capability_CAPABILITY_DUMP_RESTORE, ""),
 	engine.Partial(dbselectv1.Capability_CAPABILITY_READ_ONLY_SESSION, "SET SESSION TRANSACTION READ ONLY, which the session itself can turn off"),
 	engine.Full(dbselectv1.Capability_CAPABILITY_CANCEL_QUERY, ""),

@@ -154,6 +154,12 @@ const (
 	// DbSelectServiceCancelBackendProcedure is the procedure name of the DbSelectService's
 	// CancelBackend RPC.
 	DbSelectServiceCancelBackendProcedure = "/dbselect.v1.DbSelectService/CancelBackend"
+	// DbSelectServiceRunIndexReportProcedure is the procedure name of the DbSelectService's
+	// RunIndexReport RPC.
+	DbSelectServiceRunIndexReportProcedure = "/dbselect.v1.DbSelectService/RunIndexReport"
+	// DbSelectServiceMeasureQueriesProcedure is the procedure name of the DbSelectService's
+	// MeasureQueries RPC.
+	DbSelectServiceMeasureQueriesProcedure = "/dbselect.v1.DbSelectService/MeasureQueries"
 	// DbSelectServiceGenerateReadOnlyLoginScriptProcedure is the procedure name of the
 	// DbSelectService's GenerateReadOnlyLoginScript RPC.
 	DbSelectServiceGenerateReadOnlyLoginScriptProcedure = "/dbselect.v1.DbSelectService/GenerateReadOnlyLoginScript"
@@ -494,6 +500,20 @@ var (
 			Procedure:  DbSelectServiceCancelBackendProcedure,
 		}
 	})
+	dbSelectServiceRunIndexReportSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeServer,
+			Schema:     v1.File_dbselect_v1_dbselect_service_proto.Services().ByName("DbSelectService").Methods().ByName("RunIndexReport"),
+			Procedure:  DbSelectServiceRunIndexReportProcedure,
+		}
+	})
+	dbSelectServiceMeasureQueriesSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_dbselect_v1_dbselect_service_proto.Services().ByName("DbSelectService").Methods().ByName("MeasureQueries"),
+			Procedure:  DbSelectServiceMeasureQueriesProcedure,
+		}
+	})
 	dbSelectServiceGenerateReadOnlyLoginScriptSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -594,6 +614,12 @@ type DbSelectServiceClient interface {
 	CloseConsole(context.Context, *v1.CloseConsoleRequest) (*v1.CloseConsoleResponse, error)
 	ListActivity(context.Context, *v1.ListActivityRequest) (*v1.ListActivityResponse, error)
 	CancelBackend(context.Context, *v1.CancelBackendRequest) (*v1.CancelBackendResponse, error)
+	// RunIndexReport reads the catalog and the statistics the database already keeps, streaming its steps (AIP-136). It
+	// reads no table, runs no plan, and changes nothing. Closing the stream stops it.
+	RunIndexReport(context.Context, *v1.RunIndexReportRequest) (DbSelectServiceRunIndexReportClientStream, error)
+	// MeasureQueries reads the counters of the statements the server has run twice, an interval apart, and returns
+	// what ran between (AIP-136). Closing the request stops it.
+	MeasureQueries(context.Context, *v1.MeasureQueriesRequest) (*v1.MeasureQueriesResponse, error)
 	// GenerateReadOnlyLoginScript writes the SQL that makes a login able to read the open connection's database and
 	// nothing else, for the customer to run (AIP-136): a POST, since it carries the password.
 	GenerateReadOnlyLoginScript(context.Context, *v1.GenerateReadOnlyLoginScriptRequest) (*v1.GenerateReadOnlyLoginScriptResponse, error)
@@ -775,6 +801,27 @@ func (s DbSelectServiceExportQueryClientStream) Close() error {
 	return s.stream.Close()
 }
 
+// DbSelectServiceRunIndexReportClientStream is the client stream for the DbSelectService's
+// RunIndexReport RPC.
+type DbSelectServiceRunIndexReportClientStream struct {
+	stream connect.ClientStream
+}
+
+// Receive returns the next response message from the server.
+func (s DbSelectServiceRunIndexReportClientStream) Receive() (*v1.RunIndexReportResponse, error) {
+	var res v1.RunIndexReportResponse
+	if err := s.stream.Receive(&res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+// Close releases the stream's resources. It is idempotent and is typically deferred to clean up a
+// stream abandoned before io.EOF.
+func (s DbSelectServiceRunIndexReportClientStream) Close() error {
+	return s.stream.Close()
+}
+
 // DbSelectServiceHandler is an implementation of the dbselect.v1.DbSelectService service.
 type DbSelectServiceHandler interface {
 	// GetSession lists the session's open connections.
@@ -859,6 +906,12 @@ type DbSelectServiceHandler interface {
 	CloseConsole(context.Context, *v1.CloseConsoleRequest) (*v1.CloseConsoleResponse, error)
 	ListActivity(context.Context, *v1.ListActivityRequest) (*v1.ListActivityResponse, error)
 	CancelBackend(context.Context, *v1.CancelBackendRequest) (*v1.CancelBackendResponse, error)
+	// RunIndexReport reads the catalog and the statistics the database already keeps, streaming its steps (AIP-136). It
+	// reads no table, runs no plan, and changes nothing. Closing the stream stops it.
+	RunIndexReport(context.Context, *v1.RunIndexReportRequest, DbSelectServiceRunIndexReportServerStream) error
+	// MeasureQueries reads the counters of the statements the server has run twice, an interval apart, and returns
+	// what ran between (AIP-136). Closing the request stops it.
+	MeasureQueries(context.Context, *v1.MeasureQueriesRequest) (*v1.MeasureQueriesResponse, error)
 	// GenerateReadOnlyLoginScript writes the SQL that makes a login able to read the open connection's database and
 	// nothing else, for the customer to run (AIP-136): a POST, since it carries the password.
 	GenerateReadOnlyLoginScript(context.Context, *v1.GenerateReadOnlyLoginScriptRequest) (*v1.GenerateReadOnlyLoginScriptResponse, error)
@@ -919,6 +972,8 @@ func RegisterDbSelectServiceHandler(server *connect.Server, svc DbSelectServiceH
 		connect.Method{Spec: dbSelectServiceCloseConsoleSpec(), Handler: adapter.closeConsole},
 		connect.Method{Spec: dbSelectServiceListActivitySpec(), Handler: adapter.listActivity},
 		connect.Method{Spec: dbSelectServiceCancelBackendSpec(), Handler: adapter.cancelBackend},
+		connect.Method{Spec: dbSelectServiceRunIndexReportSpec(), Handler: adapter.runIndexReport},
+		connect.Method{Spec: dbSelectServiceMeasureQueriesSpec(), Handler: adapter.measureQueries},
 		connect.Method{Spec: dbSelectServiceGenerateReadOnlyLoginScriptSpec(), Handler: adapter.generateReadOnlyLoginScript},
 		connect.Method{Spec: dbSelectServiceListTnsAliasesSpec(), Handler: adapter.listTnsAliases},
 	)
@@ -1048,6 +1103,22 @@ func (s DbSelectServiceExportQueryServerStream) SendHeaders() error {
 
 // Send sends a response message to the client.
 func (s DbSelectServiceExportQueryServerStream) Send(res *v1.ExportQueryResponse) error {
+	return s.stream.Send(res)
+}
+
+// DbSelectServiceRunIndexReportServerStream is the server stream for the DbSelectService's
+// RunIndexReport RPC.
+type DbSelectServiceRunIndexReportServerStream struct {
+	stream connect.ServerStream
+}
+
+// SendHeaders flushes the response headers without a message. The first Send does this implicitly.
+func (s DbSelectServiceRunIndexReportServerStream) SendHeaders() error {
+	return s.stream.SendHeaders()
+}
+
+// Send sends a response message to the client.
+func (s DbSelectServiceRunIndexReportServerStream) Send(res *v1.RunIndexReportResponse) error {
 	return s.stream.Send(res)
 }
 
@@ -1240,6 +1311,14 @@ func (UnimplementedDbSelectServiceHandler) ListActivity(context.Context, *v1.Lis
 
 func (UnimplementedDbSelectServiceHandler) CancelBackend(context.Context, *v1.CancelBackendRequest) (*v1.CancelBackendResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "dbselect.v1.DbSelectService.CancelBackend is not implemented")
+}
+
+func (UnimplementedDbSelectServiceHandler) RunIndexReport(context.Context, *v1.RunIndexReportRequest, DbSelectServiceRunIndexReportServerStream) error {
+	return connect.NewError(connect.CodeUnimplemented, "dbselect.v1.DbSelectService.RunIndexReport is not implemented")
+}
+
+func (UnimplementedDbSelectServiceHandler) MeasureQueries(context.Context, *v1.MeasureQueriesRequest) (*v1.MeasureQueriesResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "dbselect.v1.DbSelectService.MeasureQueries is not implemented")
 }
 
 func (UnimplementedDbSelectServiceHandler) GenerateReadOnlyLoginScript(context.Context, *v1.GenerateReadOnlyLoginScriptRequest) (*v1.GenerateReadOnlyLoginScriptResponse, error) {
@@ -1625,6 +1704,22 @@ func (c *dbSelectServiceClient) ListActivity(ctx context.Context, req *v1.ListAc
 func (c *dbSelectServiceClient) CancelBackend(ctx context.Context, req *v1.CancelBackendRequest) (*v1.CancelBackendResponse, error) {
 	var res v1.CancelBackendResponse
 	if err := c.client.CallUnary(ctx, dbSelectServiceCancelBackendSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *dbSelectServiceClient) RunIndexReport(ctx context.Context, req *v1.RunIndexReportRequest) (DbSelectServiceRunIndexReportClientStream, error) {
+	stream, err := c.client.CallServerStream(ctx, dbSelectServiceRunIndexReportSpec(), req)
+	if err != nil {
+		return DbSelectServiceRunIndexReportClientStream{}, err
+	}
+	return DbSelectServiceRunIndexReportClientStream{stream: stream}, nil
+}
+
+func (c *dbSelectServiceClient) MeasureQueries(ctx context.Context, req *v1.MeasureQueriesRequest) (*v1.MeasureQueriesResponse, error) {
+	var res v1.MeasureQueriesResponse
+	if err := c.client.CallUnary(ctx, dbSelectServiceMeasureQueriesSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -2174,6 +2269,26 @@ func (h dbSelectServiceHandler) cancelBackend(ctx context.Context, _ connect.Spe
 		return err
 	}
 	res, err := h.svc.CancelBackend(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h dbSelectServiceHandler) runIndexReport(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.RunIndexReportRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	return h.svc.RunIndexReport(ctx, &req, DbSelectServiceRunIndexReportServerStream{stream: stream})
+}
+
+func (h dbSelectServiceHandler) measureQueries(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.MeasureQueriesRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.MeasureQueries(ctx, &req)
 	if err != nil {
 		return err
 	}

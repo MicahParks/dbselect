@@ -8,10 +8,12 @@ import "dbselect/v1/connection.proto";
 import "dbselect/v1/data_compare.proto";
 import "dbselect/v1/database_tools.proto";
 import "dbselect/v1/diagram.proto";
+import "dbselect/v1/index_report.proto";
 import "dbselect/v1/result.proto";
 import "dbselect/v1/schema_compare.proto";
 import "dbselect/v1/schema_document.proto";
 import "dbselect/v1/table_change.proto";
+import "google/protobuf/duration.proto";
 import "google/protobuf/timestamp.proto";
 
 // DbSelectService is the web UI's API. A cookie names the browser session, which holds database connections
@@ -103,6 +105,12 @@ service DbSelectService {
   rpc CloseConsole(CloseConsoleRequest) returns (CloseConsoleResponse);
   rpc ListActivity(ListActivityRequest) returns (ListActivityResponse);
   rpc CancelBackend(CancelBackendRequest) returns (CancelBackendResponse);
+  // RunIndexReport reads the catalog and the statistics the database already keeps, streaming its steps (AIP-136). It
+  // reads no table, runs no plan, and changes nothing. Closing the stream stops it.
+  rpc RunIndexReport(RunIndexReportRequest) returns (stream RunIndexReportResponse);
+  // MeasureQueries reads the counters of the statements the server has run twice, an interval apart, and returns
+  // what ran between (AIP-136). Closing the request stops it.
+  rpc MeasureQueries(MeasureQueriesRequest) returns (MeasureQueriesResponse);
   // GenerateReadOnlyLoginScript writes the SQL that makes a login able to read the open connection's database and
   // nothing else, for the customer to run (AIP-136): a POST, since it carries the password.
   rpc GenerateReadOnlyLoginScript(GenerateReadOnlyLoginScriptRequest) returns (GenerateReadOnlyLoginScriptResponse);
@@ -822,6 +830,31 @@ message ListActivityResponse {
   repeated BackendActivity backends = 1;
   // read_time is when the sessions were read, on the clock their times are on: unset where the engine reads none.
   google.protobuf.Timestamp read_time = 2;
+}
+
+message RunIndexReportRequest {
+  string connection_id = 1;
+  // schemas are the ones whose indexes are read.
+  repeated string schemas = 2;
+  // replicas are saved connections to the server's replicas, by name, whose index use is counted too.
+  repeated string replicas = 3;
+}
+
+message RunIndexReportResponse {
+  oneof event {
+    IndexReportProgress progress = 1;
+    IndexReport report = 2;
+  }
+}
+
+message MeasureQueriesRequest {
+  string connection_id = 1;
+  // interval is the time between the two reads: a minute where unset, ten minutes at most.
+  google.protobuf.Duration interval = 2;
+}
+
+message MeasureQueriesResponse {
+  QueryStatistics queries = 1;
 }
 
 message CancelBackendRequest {

@@ -12,6 +12,7 @@ import { faFileArrowUp } from "@fortawesome/sharp-solid-svg-icons/faFileArrowUp"
 import { faFileLines } from "@fortawesome/sharp-solid-svg-icons/faFileLines";
 import { faHeartPulse } from "@fortawesome/sharp-solid-svg-icons/faHeartPulse";
 import { faLock } from "@fortawesome/sharp-solid-svg-icons/faLock";
+import { faMagnifyingGlassChart } from "@fortawesome/sharp-solid-svg-icons/faMagnifyingGlassChart";
 import { faPlug } from "@fortawesome/sharp-solid-svg-icons/faPlug";
 import { faRightFromBracket } from "@fortawesome/sharp-solid-svg-icons/faRightFromBracket";
 import { faServer } from "@fortawesome/sharp-solid-svg-icons/faServer";
@@ -53,6 +54,7 @@ import {
   useSession,
 } from "~/lib/session";
 import { changesLabel } from "~/table/store";
+import { forgetReport } from "~/report/store";
 import { forgetStores } from "~/table/stores";
 import { DocumentDialog } from "~/tools/document-dialog";
 import { DumpDialog } from "~/tools/dump-dialog";
@@ -99,6 +101,7 @@ export function TopBar({
     onSettled: async () => {
       forgetStores(connection.id);
       forgetConnection(connection.id);
+      forgetReport(connection.id);
       await refreshSession();
       await navigate("/", { viewTransition: true });
     },
@@ -147,6 +150,8 @@ export function TopBar({
   const openActivity = () => void navigate(tabHref(connection.id, store.openActivity()));
   const diagrams = can(connection, Capability.ER_DIAGRAM);
   const activity = can(connection, Capability.ACTIVITY);
+  const openIndexReport = () => void navigate(tabHref(connection.id, store.openIndexReport()));
+  const indexReports = can(connection, Capability.INDEX_REPORT);
   // A compare opens on this connection's schema as its target, its source still to pick.
   const openCompare = (view?: CompareView) =>
     void navigate(
@@ -208,6 +213,18 @@ export function TopBar({
             icon: faHeartPulse,
             keywords: "sessions processes running queries cancel terminate",
             run: openActivity,
+          },
+        ]
+      : []),
+    ...(indexReports
+      ? [
+          {
+            id: "ws:index-report",
+            group: "This connection",
+            label: "Index report",
+            icon: faMagnifyingGlassChart,
+            keywords: "unused duplicate missing index slow queries foreign key advisor",
+            run: openIndexReport,
           },
         ]
       : []),
@@ -345,6 +362,8 @@ export function TopBar({
             openDiagram();
           } else if (value === "activity") {
             openActivity();
+          } else if (value === "index-report") {
+            openIndexReport();
           } else if (value === "document") {
             documentSchema();
           } else if (value === "compare") {
@@ -446,6 +465,12 @@ export function TopBar({
           <wa-dropdown-item value="activity">
             <FontAwesomeIcon slot="icon" icon={faHeartPulse} fixedWidth />
             Server activity
+          </wa-dropdown-item>
+        )}
+        {indexReports && (
+          <wa-dropdown-item value="index-report">
+            <FontAwesomeIcon slot="icon" icon={faMagnifyingGlassChart} fixedWidth />
+            Index report
           </wa-dropdown-item>
         )}
         {aiLoginOffered && (

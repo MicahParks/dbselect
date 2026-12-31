@@ -131,6 +131,7 @@ var support = []engine.Support{
 	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_SCHEMA_COMPARE, "Redis has no columns to compare"),
 	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_DATA_COMPARE, "Redis has no tables to compare"),
 	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_SCHEMA_DOCUMENT, "Redis has no tables to document"),
+	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_INDEX_REPORT, "Redis indexes every key by its name"),
 	engine.NoDumpTool(),
 	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_ALTER_COMMENTS, "Redis keeps no comment on a key"),
 	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_ALTER_VIEWS, "Redis has no views"),

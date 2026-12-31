@@ -46,6 +46,12 @@ export async function serverActivity(page: Page) {
   await page.waitForURL(/\/activity$/);
 }
 
+/** indexReport opens the index report from the connection's menu, which reads nothing until it is run. */
+export async function indexReport(page: Page) {
+  await connectionMenu(page, "Index report");
+  await page.waitForURL(/\/index-report$/);
+}
+
 /** searchPalette opens the command palette from the keyboard and searches it for tables, queries, and actions. */
 export async function searchPalette(page: Page, text: string) {
   await page.keyboard.press("ControlOrMeta+k");

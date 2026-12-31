@@ -63,6 +63,11 @@
         "description": "Compare the rows of two databases, even of two different engines, and sync the inserts, updates, and deletes you choose."
       },
       {
+        "slug": "index-report",
+        "title": "Index report",
+        "description": "Find unused and duplicate indexes, foreign keys without an index, and the slowest queries, and save the statements as SQL."
+      },
+      {
         "slug": "dump-and-restore",
         "title": "Dump and restore",
         "description": "Dump a database, schema, or table to a file and restore one, with the database's own tools: pg_dump, mysqldump, sqlpackage, and more."

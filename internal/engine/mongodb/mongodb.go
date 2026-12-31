@@ -143,6 +143,7 @@ var support = []engine.Support{
 	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_SCHEMA_COMPARE, "a collection has no columns to compare"),
 	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_DATA_COMPARE, "a collection has no columns to compare"),
 	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_SCHEMA_DOCUMENT, "a collection declares no fields, so a document would describe a sample of its rows"),
+	engine.TierTwo(dbselectv1.Capability_CAPABILITY_INDEX_REPORT),
 	engine.Full(dbselectv1.Capability_CAPABILITY_DUMP_RESTORE, ""),
 	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_ALTER_COMMENTS, "MongoDB keeps no comment on a collection or a field"),
 	engine.TierTwo(dbselectv1.Capability_CAPABILITY_ALTER_VIEWS),

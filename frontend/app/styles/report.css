@@ -1,0 +1,236 @@
+/* The index report: a long pane of sections, each a list of findings or a table, over the bar of what is checked. */
+.report-scroll {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-xl);
+}
+
+.report-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-s);
+  min-width: 0;
+}
+
+.report-section .section-head > h2 {
+  font-size: var(--wa-font-size-m);
+  scroll-margin-top: var(--wa-space-l);
+}
+
+/* What is being read, and the way out of it, over whatever was read before. */
+.report-wait {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wa-space-xs) var(--wa-space-m);
+  padding: var(--wa-space-xs) var(--wa-space-s);
+  border-bottom: var(--db-rule);
+  font-size: var(--wa-font-size-s);
+}
+
+/* A part that was not read, with the statement that would allow it. */
+.report-gap {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-2xs);
+  min-width: 0;
+}
+
+.report-gap p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.finding-side-head {
+  display: flex;
+  align-items: center;
+  gap: var(--wa-space-2xs);
+  min-height: 1.75rem;
+}
+
+.finding {
+  align-items: baseline;
+}
+
+.finding-table {
+  overflow-wrap: anywhere;
+}
+
+/* A finding with no statement has no box: its name keeps a box's place. */
+.finding-unboxed {
+  padding-inline-start: 1.6rem;
+}
+
+.finding-facts {
+  display: inline-flex;
+  flex: 1 1 18rem;
+  flex-wrap: wrap;
+  gap: var(--wa-space-3xs) var(--wa-space-xs);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.finding-facts .mono {
+  font-size: var(--db-font-size-data);
+}
+
+.finding-actions {
+  display: inline-flex;
+  flex: none;
+  margin-inline-start: auto;
+}
+
+/* The slowest statements: three figures, the statement on one line, and the way to its plan. */
+.slow {
+  display: grid;
+  grid-template-columns: max-content repeat(3, max-content) minmax(8rem, 1fr) max-content;
+  border: var(--db-frame);
+  background-color: var(--wa-color-surface-default);
+  font-size: var(--wa-font-size-s);
+}
+
+.slow-group,
+.slow-row {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+}
+
+.slow-row + .slow-row,
+.slow-group + .slow-group {
+  border-top: var(--db-rule);
+}
+
+.slow-head {
+  background-color: var(--wa-color-surface-lowered);
+  font-family: var(--wa-font-family-code);
+  font-size: var(--db-font-size-data);
+  font-weight: var(--wa-font-weight-bold);
+}
+
+.slow-cell {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  padding: var(--wa-space-2xs) var(--wa-space-s);
+}
+
+.slow-figure {
+  justify-content: flex-end;
+  font-variant-numeric: tabular-nums;
+}
+
+.slow-figure .mono {
+  font-size: var(--db-font-size-data);
+}
+
+.slow-label,
+.slow-sort {
+  display: none;
+}
+
+.slow-sql {
+  width: 100%;
+  overflow: hidden;
+  padding: var(--wa-space-2xs) 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: var(--db-font-size-data);
+  text-align: start;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.slow-sql:hover {
+  color: var(--wa-color-text-link);
+}
+
+@container content (width < 48rem) {
+  .slow,
+  .slow-group {
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* The columns' names are a table's: each figure of a block says its own, and the order is a field of the head. */
+  .slow-head {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .slow-row:not(.slow-head) {
+    display: grid;
+    grid-template-columns: max-content repeat(3, minmax(0, 1fr));
+    grid-template-areas:
+      "box query query query"
+      ". total mean calls"
+      ". open open open";
+    gap: var(--wa-space-2xs) var(--wa-space-xs);
+    padding: var(--wa-space-s);
+  }
+
+  .slow-row:not(.slow-head) .slow-cell {
+    padding: 0;
+  }
+
+  .slow-box {
+    grid-area: box;
+  }
+
+  .slow-query {
+    grid-area: query;
+  }
+
+  .slow-row:not(.slow-head) .slow-figure:nth-child(2) {
+    grid-area: total;
+  }
+
+  .slow-row:not(.slow-head) .slow-figure:nth-child(3) {
+    grid-area: mean;
+  }
+
+  .slow-row:not(.slow-head) .slow-figure:nth-child(4) {
+    grid-area: calls;
+  }
+
+  .slow-open {
+    grid-area: open;
+  }
+
+  .slow-row:not(.slow-head) .slow-figure {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: flex-start;
+  }
+
+  .slow-label {
+    display: block;
+    color: var(--wa-color-text-quiet);
+    font-size: var(--wa-font-size-2xs);
+  }
+
+  .slow-sort {
+    display: block;
+    width: 11rem;
+  }
+}
+
+@container content (width < 40rem) {
+  .report-tab > .pane-head {
+    flex-wrap: wrap;
+  }
+
+  .finding-actions {
+    margin-inline-start: 0;
+  }
+
+  .report-bar wa-button.cta {
+    flex: 1 1 100%;
+  }
+}

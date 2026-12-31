@@ -31,6 +31,11 @@ export interface ActivityTab {
   kind: "activity";
 }
 
+export interface IndexReportTab {
+  id: string;
+  kind: "index-report";
+}
+
 export interface ChartTab {
   id: string;
   kind: "chart";
@@ -81,6 +86,7 @@ export type Tab =
   | TableTab
   | SequenceTab
   | ActivityTab
+  | IndexReportTab
   | ChartTab
   | DashboardTab
   | DiagramTab
@@ -124,6 +130,7 @@ function keptId(tab: Kept): string {
 }
 
 const ACTIVITY_TAB_ID = "activity";
+const INDEX_REPORT_TAB_ID = "index-report";
 
 /** WorkspaceStore holds one connection's open tabs, persisted per database identity. */
 export class WorkspaceStore {
@@ -167,6 +174,10 @@ export class WorkspaceStore {
 
   openActivity(): ActivityTab {
     return this.openOnce({ id: ACTIVITY_TAB_ID, kind: "activity" });
+  }
+
+  openIndexReport(): IndexReportTab {
+    return this.openOnce({ id: INDEX_REPORT_TAB_ID, kind: "index-report" });
   }
 
   /** savedTabId is the tab a saved query opens in: the one linked to it, else the one openSaved makes. */
@@ -399,6 +410,7 @@ function isTab(v: unknown): v is Tab {
         typeof (t as SequenceTab).schema === "string" && typeof (t as SequenceTab).name === "string"
       );
     case "activity":
+    case "index-report":
       return true;
     case "diagram":
       return typeof (t as DiagramTab).schema === "string";
@@ -438,6 +450,8 @@ export function tabHref(connectionId: string, tab: Tab): string {
       return `/c/${connectionId}/s/${encodeURIComponent(tab.schema)}/${encodeURIComponent(tab.name)}`;
     case "activity":
       return `/c/${connectionId}/activity`;
+    case "index-report":
+      return `/c/${connectionId}/index-report`;
     case "diagram":
       return diagramHref(connectionId, tab.schema);
     case "compare":
@@ -540,6 +554,8 @@ export function tabTitle(tab: Tab): string {
       return `${tab.schema}.${tab.name}`;
     case "activity":
       return "Activity";
+    case "index-report":
+      return "Index report";
     case "diagram":
       return `${tab.schema} diagram`;
     case "compare": {

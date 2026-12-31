@@ -20,6 +20,7 @@ export default [
     route("t/:schema/:name", "routes/table.tsx"),
     route("s/:schema/:name", "routes/sequence.tsx"),
     route("activity", "routes/activity.tsx"),
+    route("index-report", "routes/index-report.tsx"),
     route("er/:schema", "routes/diagram.tsx"),
     route("compare", "routes/compare.tsx"),
     route("chart/:chartId", "routes/chart.tsx"),

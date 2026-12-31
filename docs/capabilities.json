@@ -223,6 +223,12 @@
       "core": false
     },
     {
+      "id": "index_report",
+      "group": "Server",
+      "label": "A report of unused and duplicate indexes, foreign keys without one, and the slowest queries",
+      "core": false
+    },
+    {
       "id": "cancel_query",
       "group": "Server",
       "label": "Cancel another session's statement",
@@ -506,6 +512,10 @@
         "level": "partial",
         "note": "the rows wait in a temporary table until Commit moves them in one INSERT … SELECT, which ClickHouse may apply in part if it fails"
       },
+      "index_report": {
+        "level": "none",
+        "note": "not yet built for this database"
+      },
       "lock_waits": {
         "level": "none",
         "note": "system.processes does not say what a query waits for"
@@ -651,6 +661,10 @@
       },
       "import": {
         "level": "full"
+      },
+      "index_report": {
+        "level": "none",
+        "note": "not yet built for this database"
       },
       "lock_waits": {
         "level": "partial",
@@ -809,6 +823,10 @@
       "import": {
         "level": "none",
         "note": "a DynamoDB transaction holds 100 changes, so no file's rows go in all or none"
+      },
+      "index_report": {
+        "level": "none",
+        "note": "not yet built for this database"
       },
       "lock_waits": {
         "level": "not_applicable",
@@ -973,6 +991,10 @@
         "level": "none",
         "note": "its SQL cannot write: documents are written through the REST API"
       },
+      "index_report": {
+        "level": "none",
+        "note": "not yet built for this database"
+      },
       "lock_waits": {
         "level": "not_applicable",
         "note": "a search takes no lock another waits for"
@@ -1123,6 +1145,10 @@
       "import": {
         "level": "full"
       },
+      "index_report": {
+        "level": "none",
+        "note": "not yet built for this database"
+      },
       "lock_waits": {
         "level": "none",
         "note": "Firebird's monitoring tables do not say which attachment a waiting one waits for"
@@ -1266,6 +1292,10 @@
       "import": {
         "level": "partial",
         "note": "a table whose storage engine has no transactions, as MyISAM, keeps the rows before a refused one"
+      },
+      "index_report": {
+        "level": "full",
+        "note": "which indexes are used and the slowest queries from performance_schema, for a login that may read it"
       },
       "lock_waits": {
         "level": "partial",
@@ -1422,6 +1452,10 @@
         "level": "partial",
         "note": "inserted as each part arrives, so other clients see it before the end; a refused import deletes the documents it inserted"
       },
+      "index_report": {
+        "level": "none",
+        "note": "not yet built for this database"
+      },
       "lock_waits": {
         "level": "none",
         "note": "$currentOp says an operation waits for a lock, not which operation holds it"
@@ -1568,6 +1602,10 @@
       "import": {
         "level": "partial",
         "note": "a table whose storage engine has no transactions, as MyISAM, keeps the rows before a refused one"
+      },
+      "index_report": {
+        "level": "full",
+        "note": "which indexes are used and the slowest queries from performance_schema, for a login that may read it"
       },
       "lock_waits": {
         "level": "full",
@@ -1725,6 +1763,10 @@
         "level": "none",
         "note": "its SQL cannot write: documents are written through the REST API"
       },
+      "index_report": {
+        "level": "none",
+        "note": "not yet built for this database"
+      },
       "lock_waits": {
         "level": "not_applicable",
         "note": "a search takes no lock another waits for"
@@ -1874,6 +1916,10 @@
       "import": {
         "level": "full"
       },
+      "index_report": {
+        "level": "full",
+        "note": "which indexes are used and the slowest queries for a login with SELECT_CATALOG_ROLE; no view of a paid pack is read"
+      },
       "lock_waits": {
         "level": "full",
         "note": "V$SESSION's BLOCKING_SESSION"
@@ -2011,6 +2057,10 @@
       },
       "import": {
         "level": "full"
+      },
+      "index_report": {
+        "level": "full",
+        "note": "the slowest queries from pg_stat_statements, a library the server must load"
       },
       "lock_waits": {
         "level": "full",
@@ -2167,6 +2217,10 @@
         "level": "none",
         "note": "keys are loaded by redis-cli --pipe"
       },
+      "index_report": {
+        "level": "not_applicable",
+        "note": "Redis indexes every key by its name"
+      },
       "lock_waits": {
         "level": "not_applicable",
         "note": "a client waits on no other's lock: the server runs one command at a time"
@@ -2318,6 +2372,10 @@
       "import": {
         "level": "full"
       },
+      "index_report": {
+        "level": "partial",
+        "note": "duplicate indexes and foreign keys with none: SQLite counts neither what reads an index nor how long a query takes"
+      },
       "lock_waits": {
         "level": "not_applicable",
         "note": "a file has no server"
@@ -2458,6 +2516,10 @@
       },
       "import": {
         "level": "full"
+      },
+      "index_report": {
+        "level": "full",
+        "note": "which indexes are used, the slowest queries, and SQL Server's own suggestions of missing indexes, for a login with VIEW SERVER STATE"
       },
       "lock_waits": {
         "level": "full",
@@ -2613,6 +2675,10 @@
       "import": {
         "level": "none",
         "note": "most connectors write only outside a transaction, and Trino has no temporary table to hold the rows in"
+      },
+      "index_report": {
+        "level": "not_applicable",
+        "note": "Trino has no indexes"
       },
       "lock_waits": {
         "level": "none",
@@ -2775,6 +2841,10 @@
       "import": {
         "level": "none",
         "note": "keys are loaded by redis-cli --pipe"
+      },
+      "index_report": {
+        "level": "not_applicable",
+        "note": "Redis indexes every key by its name"
       },
       "lock_waits": {
         "level": "not_applicable",

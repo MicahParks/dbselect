@@ -140,6 +140,8 @@ There's no **Cancel**: SQL Server can't stop another session's statement and lea
 
 A session waiting for a lock names the session it waits behind, from `sys.dm_exec_requests` ([SQL editor](/docs/sql-editor#find-what-blocks-a-session)). SQL Server names one session for each waiter, even if several hold the lock.
 
+**Index report**, in the connection menu, finds unused and duplicate indexes, those SQL Server suggests, and the slowest queries ([Index report](/docs/index-report)). It needs the permission that shows other sessions.
+
 **Switch database**, in the connection menu, opens another database on the server with the same login. It lists every database on the server, and opens one that's online and that the login can access.
 
 **Compare data…**, in the same menu, finds the rows that differ from another database's, and syncs the ones you choose ([Data compare](/docs/data-compare)).

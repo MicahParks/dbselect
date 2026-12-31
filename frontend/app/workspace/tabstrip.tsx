@@ -8,6 +8,7 @@ import { faCodeCompare } from "@fortawesome/sharp-solid-svg-icons/faCodeCompare"
 import { faDiagramProject } from "@fortawesome/sharp-solid-svg-icons/faDiagramProject";
 import { faHeartPulse } from "@fortawesome/sharp-solid-svg-icons/faHeartPulse";
 import { faListOl } from "@fortawesome/sharp-solid-svg-icons/faListOl";
+import { faMagnifyingGlassChart } from "@fortawesome/sharp-solid-svg-icons/faMagnifyingGlassChart";
 import { faPlus } from "@fortawesome/sharp-solid-svg-icons/faPlus";
 import { faTable } from "@fortawesome/sharp-solid-svg-icons/faTable";
 import { faTerminal } from "@fortawesome/sharp-solid-svg-icons/faTerminal";
@@ -35,6 +36,7 @@ const icons = {
   table: faTable,
   sequence: faListOl,
   activity: faHeartPulse,
+  "index-report": faMagnifyingGlassChart,
   diagram: faDiagramProject,
   compare: faCodeCompare,
   chart: chartIcons[ChartType.UNSPECIFIED],

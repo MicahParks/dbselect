@@ -90,6 +90,7 @@ var sqliteCapabilities = []dbselectv1.Capability{
 	dbselectv1.Capability_CAPABILITY_DUMP_RESTORE,
 	dbselectv1.Capability_CAPABILITY_DATA_COMPARE,
 	dbselectv1.Capability_CAPABILITY_SCHEMA_DOCUMENT,
+	dbselectv1.Capability_CAPABILITY_INDEX_REPORT,
 }
 
 func TestListEngines(t *testing.T) {
@@ -1199,6 +1200,14 @@ func TestCoreAlone(t *testing.T) {
 		},
 		"ExportSchemaDocument": func(ctx context.Context) error {
 			_, err := b.document(ctx, dbselectv1.ExportSchemaDocumentRequest_builder{ConnectionId: conn, Path: proto.String(filepath.Join(t.TempDir(), "schema.html"))}.Build(), nil)
+			return err
+		},
+		"RunIndexReport": func(ctx context.Context) error {
+			_, err := b.indexReport(ctx, dbselectv1.RunIndexReportRequest_builder{ConnectionId: conn, Schemas: []string{"main"}}.Build())
+			return err
+		},
+		"MeasureQueries": func(ctx context.Context) error {
+			_, err := b.db.MeasureQueries(ctx, dbselectv1.MeasureQueriesRequest_builder{ConnectionId: conn}.Build())
 			return err
 		},
 		"GenerateReadOnlyLoginScript": func(ctx context.Context) error {

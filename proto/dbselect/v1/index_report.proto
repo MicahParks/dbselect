@@ -1,0 +1,202 @@
+edition = "2024";
+
+package dbselect.v1;
+
+import "google/protobuf/timestamp.proto";
+
+// IndexReportStep is a part of an index report as it is read.
+enum IndexReportStep {
+  INDEX_REPORT_STEP_UNSPECIFIED = 0;
+  INDEX_REPORT_STEP_INDEXES = 1;
+  INDEX_REPORT_STEP_INDEX_USE = 2;
+  INDEX_REPORT_STEP_FOREIGN_KEYS = 3;
+  INDEX_REPORT_STEP_MISSING_INDEXES = 4;
+  INDEX_REPORT_STEP_QUERIES = 5;
+  // Index use on a replica, IndexReportProgress.replica.
+  INDEX_REPORT_STEP_REPLICA = 6;
+}
+
+message IndexReportProgress {
+  IndexReportStep step = 1;
+  // replica is the saved connection being read, on INDEX_REPORT_STEP_REPLICA.
+  string replica = 2;
+}
+
+// IndexReport is what the catalog and the statistics a database keeps say of its indexes, when they were read.
+message IndexReport {
+  // read_time is on the server's clock, as every other time of the report is.
+  google.protobuf.Timestamp read_time = 1;
+  repeated string schemas = 2;
+  // index_use is how much is known of which indexes were read.
+  IndexUse index_use = 3;
+  repeated IndexFinding findings = 4;
+  // queries is unset on an engine that keeps no counters of its statements.
+  QueryStatistics queries = 5;
+  // gaps are the parts that could not be read.
+  repeated ReportGap gaps = 6;
+  // notes are what else the reader must know of the counters, a sentence each.
+  repeated string notes = 7;
+  // table_count and index_count are what was read.
+  uint32 table_count = 8;
+  uint32 index_count = 9;
+  // forms are the ways the engine's statements can be written, IndexStatement.form, the plain one first.
+  repeated IndexStatementForm forms = 10;
+}
+
+// IndexUse is how much is known of which indexes were read.
+message IndexUse {
+  // kept is an engine that counts it: SQLite keeps nothing.
+  bool kept = 1;
+  // read is unset where the login or a setting kept it from being read: gaps says which.
+  bool read = 2;
+  // since_time is when the youngest of the counters read began, unset where the server does not say.
+  google.protobuf.Timestamp since_time = 3;
+  // counted are the servers whose counters were read, the connection's own and each replica asked for.
+  uint32 counted = 4;
+  // replicas is how many replicas the server says are attached to it.
+  uint32 replicas = 5;
+  // held says why no DROP rests on the counters, a sentence, empty where one may.
+  string held = 6;
+  // young is counters too young to call an index unused by.
+  bool young = 7;
+}
+
+// ReportGap is a part of an index report that could not be read.
+message ReportGap {
+  IndexReportStep step = 1;
+  // server is the replica it is of, empty for the connection's own server.
+  string server = 2;
+  // message is the database's own, or what is missing.
+  string message = 3;
+  // remedy is the statement or setting that would allow it, which dbSelect never runs, empty where none is known.
+  string remedy = 4;
+  // setting is a remedy that changes a setting, not a grant.
+  bool setting = 5;
+  // cost is what the remedy costs, a sentence, empty where it costs nothing.
+  string cost = 6;
+}
+
+enum IndexFindingKind {
+  INDEX_FINDING_KIND_UNSPECIFIED = 0;
+  // An index no query has read.
+  INDEX_FINDING_KIND_UNUSED = 1;
+  // An index of the same columns as another.
+  INDEX_FINDING_KIND_DUPLICATE = 2;
+  // An index whose columns are the start of another's.
+  INDEX_FINDING_KIND_REDUNDANT = 3;
+  // A foreign key whose columns begin no index.
+  INDEX_FINDING_KIND_FOREIGN_KEY = 4;
+  // An index the server itself suggests.
+  INDEX_FINDING_KIND_MISSING = 5;
+  // An index that cannot be read, its build unfinished or disabled.
+  INDEX_FINDING_KIND_INVALID = 6;
+}
+
+message IndexFinding {
+  IndexFindingKind kind = 1;
+  string schema = 2;
+  string table = 3;
+  // index is the index found, or the one to make.
+  string index = 4;
+  // columns are the index's key, or the foreign key's columns.
+  repeated string columns = 5;
+  // size_bytes and the counts below are unset where the server does not say.
+  uint64 size_bytes = 6;
+  uint64 table_rows = 7;
+  uint64 table_bytes = 8;
+  // uses is how often a query read the index, on every server counted.
+  uint64 uses = 9;
+  // writes is how often a change of the table's rows kept the index up to date.
+  uint64 writes = 10;
+  google.protobuf.Timestamp last_use_time = 11;
+  // definition is the statement that makes the index as it is.
+  string definition = 12;
+  // covering_index is the index that is kept in its place, with its definition.
+  string covering_index = 13;
+  string covering_definition = 14;
+  // foreign_keys are the constraints the index would serve, all of the same columns.
+  repeated string foreign_keys = 15;
+  string referenced_schema = 16;
+  string referenced_table = 17;
+  // parent_deletes is how many rows were deleted from the referenced table since the counters began.
+  uint64 parent_deletes = 18;
+  // seeks is how often the server would have used the index it suggests, and benefit its own estimate of the gain, for
+  // an order alone.
+  uint64 seeks = 19;
+  double benefit = 20;
+  // included are the columns the index to make carries beside its key.
+  repeated string included = 21;
+  // early is an index that cannot be judged yet, held saying why.
+  bool early = 22;
+  // held says why the finding has no statement, a sentence, empty where it has one.
+  string held = 23;
+  // cautions are what the counters cannot see, a sentence each.
+  repeated string cautions = 24;
+  // statements is one for each form that applies, the plain one first.
+  repeated IndexStatement statements = 25;
+}
+
+enum IndexStatementForm {
+  INDEX_STATEMENT_FORM_UNSPECIFIED = 0;
+  // As a migration tool that opens a transaction can run it.
+  INDEX_STATEMENT_FORM_PLAIN = 1;
+  // PostgreSQL's CONCURRENTLY, which runs in no transaction.
+  INDEX_STATEMENT_FORM_CONCURRENTLY = 2;
+  // SQL Server's and Oracle's ONLINE, their dearer editions' alone.
+  INDEX_STATEMENT_FORM_ONLINE = 3;
+  // The index hidden from the planner before it is dropped: INVISIBLE, or MariaDB's IGNORED.
+  INDEX_STATEMENT_FORM_HIDE = 4;
+}
+
+enum IndexAction {
+  INDEX_ACTION_UNSPECIFIED = 0;
+  INDEX_ACTION_CREATE = 1;
+  // The index is hidden, or built again in place.
+  INDEX_ACTION_CHANGE = 2;
+  INDEX_ACTION_DROP = 3;
+}
+
+// IndexStatement is a statement for the customer to run: dbSelect runs none.
+message IndexStatement {
+  IndexStatementForm form = 1;
+  IndexAction action = 2;
+  string sql = 3;
+  // undo takes it back.
+  string undo = 4;
+}
+
+// QueryStatistics is what a server's counters say of the statements it has run.
+message QueryStatistics {
+  // since_time is when the counters began, or the first of the two reads of a measured interval; unset where the
+  // server does not say.
+  google.protobuf.Timestamp since_time = 1;
+  google.protobuf.Timestamp read_time = 2;
+  // queries are the slowest by total time, by mean, and by calls, each once.
+  repeated QueryStatistic queries = 3;
+  // dropped is how often the server let go of its least run statements to keep others, and unlisted the calls it
+  // counts together under no text.
+  uint64 dropped = 4;
+  uint64 unlisted = 5;
+  // source is where the counters were read, in the server's own words.
+  string source = 6;
+  // whole_server is a list of every database's statements.
+  bool whole_server = 7;
+}
+
+message QueryStatistic {
+  // id is the server's own for the statement.
+  string id = 1;
+  // query is the statement, its values left out where the server leaves them out.
+  string query = 2;
+  // sample is the statement as it once ran, its values in it, where the server keeps one.
+  string sample = 3;
+  string database = 4;
+  string username = 5;
+  uint64 calls = 6;
+  double total_millis = 7;
+  double mean_millis = 8;
+  // max_millis is unset where the server does not keep it.
+  double max_millis = 9;
+  uint64 rows = 10;
+  google.protobuf.Timestamp last_run_time = 11;
+}
