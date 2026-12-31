@@ -69,7 +69,7 @@ var impactCases = map[string]et.ImpactCase{
 	"varchar to (max)":                   {Change: et.Retype("email", "varchar(max)"), Gentle: true},
 	"(max) to varchar":                   {Change: et.Retype("free", "varchar(100)"), Unknown: true},
 	"varchar to nvarchar":                {Change: et.Retype("email", "nvarchar(50)"), Gentle: true},
-	"another collation":                  {Change: et.Retype("sorted", "varchar(40)"), Unknown: true},
+	"widen another collation":            {Change: et.Retype("sorted", "varchar(40)")},
 	"integer to bigint":                  {Change: et.Retype("qty", "bigint"), Gentle: true},
 	"integer to bigint under a default":  {Change: et.Retype("defaulted", "bigint"), Gentle: true},
 	"the same integer":                   {Change: et.Retype("qty", "int")},

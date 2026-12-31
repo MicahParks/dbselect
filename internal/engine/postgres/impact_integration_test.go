@@ -97,7 +97,7 @@ var impactCases = map[string]et.ImpactCase{
 	"widen a char":                       {Change: et.Retype("fixed", "char(10)")},
 	"char to text":                       {Change: et.Retype("fixed", "text")},
 	"a type with a collation":            {Change: et.Retype("note", `text COLLATE "C"`), Unknown: true},
-	"a type that drops a collation":      {Change: et.Retype("sorted", "varchar(40)"), Unknown: true},
+	"widen another collation":            {Change: et.Retype("sorted", "varchar(40)")},
 	"an array's elements":                {Change: et.Retype("list", "varchar(20)[]"), Unknown: true},
 	"an interval's precision":            {Change: et.Retype("span", "interval(6)"), Unknown: true},
 	"set NOT NULL":                       {Change: et.SetNullable("qty", false), Gentle: true},

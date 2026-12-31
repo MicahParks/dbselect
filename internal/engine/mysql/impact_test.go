@@ -57,7 +57,7 @@ func TestJudge(t *testing.T) {
 		"narrowed on MariaDB 10":                {on: server(true, 10, 11, 0), change: et.Retype("email", "varchar(9)"), work: rewrites, blocking: blocksWrites},
 		"narrowed on MariaDB 11.1":              {on: server(true, 11, 1, 0), change: et.Retype("email", "varchar(9)"), work: unknown},
 		"narrowed beside a cascade":             {on: with(maria, func(a *assessing) { a.cascades = true }), change: et.Retype("email", "varchar(9)"), work: rewrites, blocking: blocksWrites},
-		"widened in another collation":          {on: mysql, change: et.Retype("other", "varchar(60)"), work: unknown},
+		"widened in another collation":          {on: mysql, change: et.Retype("other", "varchar(60)"), work: none, blocking: blocksNothing},
 		"a label appended":                      {on: mysql, change: et.Retype("state", "enum('new','paid','sent')"), work: none, blocking: blocksNothing},
 		"a label put first":                     {on: mysql, change: et.Retype("state", "enum('sent','new','paid')"), work: rewrites, blocking: blocksWrites},
 		"a generated column's type":             {on: mysql, change: et.Retype("generated", "bigint"), work: unknown},

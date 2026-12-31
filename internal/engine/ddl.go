@@ -230,6 +230,8 @@ type Alterer struct {
 	RenameTable func(to string) string
 	// RenameColumn is what follows ALTER TABLE and the table to rename a column: RENAME COLUMN where nil.
 	RenameColumn func(column, to string) string
+	// BeforeDropColumn are the statements a column's drop needs before it, none where nil.
+	BeforeDropColumn func(column string) ([]string, error)
 	// Rename is the whole statement that renames a column, or the table where column is empty, for an engine
 	// with no ALTER TABLE for either: SQL Server's sp_rename. It replaces RenameTable.
 	Rename func(column, to string) string
@@ -282,7 +284,13 @@ func (a Alterer) Plan(changes []*dbselectv1.TableChange) ([]Statement, error) {
 			if drop == "" {
 				drop = "DROP COLUMN "
 			}
-			sql = []string{alter + drop + a.Dialect.Quote(change.GetDropColumn())}
+			if a.BeforeDropColumn != nil {
+				var err error
+				if sql, err = a.BeforeDropColumn(change.GetDropColumn()); err != nil {
+					return nil, err
+				}
+			}
+			sql = append(sql, alter+drop+a.Dialect.Quote(change.GetDropColumn()))
 		case dbselectv1.TableChange_RenameColumn_case:
 			rename := change.GetRenameColumn()
 			if rename.GetName() == "" || rename.GetNewName() == "" {
@@ -338,7 +346,7 @@ func (a Alterer) Plan(changes []*dbselectv1.TableChange) ([]Statement, error) {
 			if a.CreateIndex == nil {
 				return nil, unsupported("creating an index on a table that exists")
 			}
-			sql = []string{a.CreateIndex(AddedIndexName(a.Table, index), index.GetUnique()) + " (" + a.Dialect.Columns(index.GetColumns()) + ")"}
+			sql = []string{a.CreateIndex(AddedIndexName(a.Table, index), index.GetUnique()) + IndexColumns(a.Dialect, index)}
 		case dbselectv1.TableChange_DropIndex_case:
 			if change.GetDropIndex() == "" {
 				return nil, errors.New("an index to drop needs its name")
@@ -488,4 +496,25 @@ func CreateIndex(unique bool) string {
 		return "CREATE UNIQUE INDEX "
 	}
 	return "CREATE INDEX "
+}
+
+// IndexColumns is what follows an index's table: its columns, and those it only holds.
+func IndexColumns(d Dialect, index *dbselectv1.IndexSpec) string {
+	columns := " (" + d.Columns(index.GetColumns()) + ")"
+	if len(index.GetInclude()) > 0 {
+		columns += " INCLUDE (" + d.Columns(index.GetInclude()) + ")"
+	}
+	return columns
+}
+
+// NameNow is the name that the column c changes has in the table as it stands, before the changes ahead of c rename it.
+func NameNow(changes []*dbselectv1.TableChange, c *dbselectv1.AlterColumn) string {
+	name := c.GetName()
+	ahead := slices.IndexFunc(changes, func(change *dbselectv1.TableChange) bool { return change.GetAlterColumn() == c })
+	for _, change := range slices.Backward(changes[:max(ahead, 0)]) {
+		if rename := change.GetRenameColumn(); rename.GetNewName() == name {
+			name = rename.GetName()
+		}
+	}
+	return name
 }

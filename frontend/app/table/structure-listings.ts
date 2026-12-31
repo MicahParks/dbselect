@@ -16,6 +16,12 @@ const constraintLabels: Record<ConstraintKind, string> = {
 /** yesNo is a flag as the schema editor says it, in a listing and in a fact tile. */
 export const yesNo = (on: boolean) => (on ? "yes" : "no");
 
+/** indexColumns are an index's columns, then those it only holds, as its statement writes them. */
+const indexColumns = ({ columns, include }: { columns: string[]; include: string[] }) =>
+  [columns.join(", "), include.length > 0 ? `INCLUDE (${include.join(", ")})` : ""]
+    .filter(Boolean)
+    .join(" ");
+
 /** changed keeps the parts of was that differ from now: what an edited row shows struck beside its new values. */
 function changed(was: Record<string, string>, now: Record<string, unknown>) {
   return Object.fromEntries(Object.entries(was).filter(([field, value]) => now[field] !== value));
@@ -355,7 +361,7 @@ export function indexListing(
         name: i.name,
         method: i.method,
         flags: [i.primary ? "primary" : "", i.unique ? "unique" : ""].filter(Boolean).join(", "),
-        columns: i.columns.join(", "),
+        columns: indexColumns(i),
         size: formatBytes(i.sizeBytes),
         definition: i.definition,
         state: dropped ? "deleted" : "",

@@ -273,6 +273,12 @@ func (p *Plan) objects(ctx context.Context, t *Table, names *namer) {
 			where, suffix, kind = p.several(t, i.GetColumns()), "key", "unique index"
 		}
 		index(kind, dbselectv1.IndexSpec_builder{Name: new(names.give(scope, i.GetName(), t.Target, columns, suffix)), Columns: columns, Unique: new(i.GetUnique())}.Build(), where)
+		if len(i.GetInclude()) > 0 {
+			left("included columns", i.GetName(), "the index is made on its own columns alone", strings.Join(i.GetInclude(), ", "))
+		}
+	}
+	if t.from.GetUnreadable() != "" {
+		left("definition", t.Source, t.from.GetUnreadable(), "")
 	}
 	for _, i := range other {
 		left("index", i.GetName(), "it is no plain list of columns: a condition, an expression, an order, or a method of the source's own", i.GetDefinition())
@@ -297,6 +303,9 @@ func (p *Plan) objects(ctx context.Context, t *Table, names *namer) {
 		switch c.GetKind() {
 		case dbselectv1.ConstraintKind_CONSTRAINT_KIND_CHECK:
 			condition := engine.CheckCondition(c)
+			if condition == "" {
+				continue
+			}
 			check, why := p.condition(t, condition)
 			if why != "" {
 				left("check", c.GetName(), why, condition)

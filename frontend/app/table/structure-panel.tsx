@@ -233,6 +233,7 @@ export function StructurePanel({
   const overview =
     comments ||
     relation.comment !== "" ||
+    relation.unreadable !== "" ||
     stored ||
     changes.rename !== "" ||
     changes.comment !== null;
@@ -490,6 +491,7 @@ export function StructurePanel({
             ) : (
               comments && <p className="section-note">No comment.</p>
             )}
+            {relation.unreadable !== "" && <p className="section-note">{relation.unreadable}</p>}
             {changes.comment !== null && (
               <p className="pending-note">
                 <span>

@@ -137,7 +137,7 @@ Each has a `name` and its `definition`, the database's own SQL.
 
 - **A constraint** has a `kind`: `primary_key`, `unique`, `foreign_key`, `check`, or `exclusion`. It has its `columns`, and a check its `check`.
 - **A foreign key** also has `references`, with a `schema`, a `table`, and `columns`, and what it does in `on_delete` and `on_update`.
-- **An index** has its `columns` and its `method`. `unique` and `primary` are true if it's one.
+- **An index** has its `columns`, those it only holds in `include`, and its `method`. `unique` and `primary` are true if it's one.
 - **A trigger** has `disabled`, true if it's off.
 
 ## Sequences, enums, and routines

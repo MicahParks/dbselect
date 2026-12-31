@@ -137,6 +137,9 @@ message RelationDetails {
   // access method where that is not heap.
   string options = 26;
   string access_method = 27;
+  // unreadable is a sentence on the parts of the relation the login may not read, which are left blank; empty where it
+  // read all of it.
+  string unreadable = 28;
 }
 
 // SequenceDetails is a sequence's settings. Numbers are decimal text: Oracle's reach 28 digits, SQL Server's 38.
@@ -214,6 +217,8 @@ message Index {
   string method = 5;
   string definition = 6;
   uint64 size_bytes = 7;
+  // include are the columns the index holds beside its own, and is not ordered by.
+  repeated string include = 8;
 }
 
 message Trigger {

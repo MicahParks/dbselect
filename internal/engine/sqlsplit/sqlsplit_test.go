@@ -57,6 +57,202 @@ func TestSplit(t *testing.T) {
 			sql:  "SELECT $tag$a;$$b$tag$; SELECT 2",
 			want: []Statement{{"SELECT $tag$a;$$b$tag$", 0, 22}, {"SELECT 2", 24, 8}},
 		},
+		"a routine's SQL body keeps its semicolons": {
+			sql: `CREATE OR REPLACE FUNCTION f(a int) RETURNS int BEGIN ATOMIC INSERT INTO t VALUES (a); SELECT a; END; SELECT 2`,
+			want: []Statement{
+				{`CREATE OR REPLACE FUNCTION f(a int) RETURNS int BEGIN ATOMIC INSERT INTO t VALUES (a); SELECT a; END`, 0, 100},
+				{`SELECT 2`, 102, 8},
+			},
+		},
+		"a procedure's SQL body, a comment in its BEGIN ATOMIC": {
+			sql: `create procedure p() begin /* ; */ atomic
+ delete from t; -- END;
+ end ; select 2`,
+			want: []Statement{
+				{`create procedure p() begin /* ; */ atomic
+ delete from t; -- END;
+ end`, 0, 70},
+				{`select 2`, 73, 8},
+			},
+		},
+		"an END in a SQL body that closes no body": {
+			sql: `CREATE FUNCTION f() RETURNS int BEGIN ATOMIC SELECT CASE WHEN x THEN (CASE 1 WHEN 1 THEN 2 END) END FROM t; SELECT 1 AS end; SELECT t.end, 'END;', $$; END;$$, "end;" FROM t; END; SELECT 2`,
+			want: []Statement{
+				{`CREATE FUNCTION f() RETURNS int BEGIN ATOMIC SELECT CASE WHEN x THEN (CASE 1 WHEN 1 THEN 2 END) END FROM t; SELECT 1 AS end; SELECT t.end, 'END;', $$; END;$$, "end;" FROM t; END`, 0, 177},
+				{`SELECT 2`, 179, 8},
+			},
+		},
+		"an empty SQL body": {
+			sql: `CREATE PROCEDURE p() BEGIN ATOMIC END; SELECT 2`,
+			want: []Statement{
+				{`CREATE PROCEDURE p() BEGIN ATOMIC END`, 0, 37},
+				{`SELECT 2`, 39, 8},
+			},
+		},
+		"a SQL body with no END goes on": {
+			sql: `CREATE FUNCTION f() RETURNS int BEGIN ATOMIC SELECT 1; SELECT 2`,
+			want: []Statement{
+				{`CREATE FUNCTION f() RETURNS int BEGIN ATOMIC SELECT 1; SELECT 2`, 0, 63},
+			},
+		},
+		"a routine of names begin and atomic has no body": {
+			sql: `CREATE FUNCTION f(begin atomic) RETURNS int RETURN 1; SELECT 2`,
+			want: []Statement{
+				{`CREATE FUNCTION f(begin atomic) RETURNS int RETURN 1`, 0, 52},
+				{`SELECT 2`, 54, 8},
+			},
+		},
+		"BEGIN outside a routine is a transaction's": {
+			sql: `BEGIN; CREATE TABLE f (a int); END; SELECT 2`,
+			want: []Statement{
+				{`BEGIN`, 0, 5},
+				{`CREATE TABLE f (a int)`, 7, 22},
+				{`END`, 31, 3},
+				{`SELECT 2`, 36, 8},
+			},
+		},
+		"a rule keeps the semicolons in its parentheses": {
+			sql: `CREATE OR REPLACE RULE r AS ON INSERT TO t DO ALSO (INSERT INTO a VALUES (new.id); -- );
+ DELETE FROM b WHERE (c = ')')); SELECT 2`,
+			want: []Statement{
+				{`CREATE OR REPLACE RULE r AS ON INSERT TO t DO ALSO (INSERT INTO a VALUES (new.id); -- );
+ DELETE FROM b WHERE (c = ')'))`, 0, 120},
+				{`SELECT 2`, 122, 8},
+			},
+		},
+		"a rule of one command": {
+			sql: `CREATE RULE r AS ON DELETE TO t DO INSTEAD NOTHING; SELECT 2`,
+			want: []Statement{
+				{`CREATE RULE r AS ON DELETE TO t DO INSTEAD NOTHING`, 0, 50},
+				{`SELECT 2`, 52, 8},
+			},
+		},
+		"a parenthesis left open elsewhere ends at its semicolon": {
+			sql: `SELECT (1; SELECT 2`,
+			want: []Statement{
+				{`SELECT (1`, 0, 9},
+				{`SELECT 2`, 11, 8},
+			},
+		},
+		"a T-SQL variable's statements are one": {
+			syntax: TSQL,
+			sql:    `SELECT 0; DECLARE @id INT = 5; SELECT @ID; /* @id; */ DELETE FROM t WHERE id = 7; SELECT 2`,
+			want: []Statement{
+				{`SELECT 0`, 0, 8},
+				{`DECLARE @id INT = 5; SELECT @ID`, 10, 31},
+				{`/* @id; */ DELETE FROM t WHERE id = 7`, 43, 37},
+				{`SELECT 2`, 82, 8},
+			},
+		},
+		"what stands between a T-SQL variable's uses is with them": {
+			syntax: TSQL,
+			sql:    `DECLARE @a INT, @b INT = (SELECT 1); SELECT 1; SET @b = 2; SELECT 3`,
+			want: []Statement{
+				{`DECLARE @a INT, @b INT = (SELECT 1); SELECT 1; SET @b = 2`, 0, 57},
+				{`SELECT 3`, 59, 8},
+			},
+		},
+		"T-SQL variables that overlap are one": {
+			syntax: TSQL,
+			sql:    `DECLARE @a INT = 1; DECLARE @b INT = @a; SELECT 1; SELECT @b; SELECT 2`,
+			want: []Statement{
+				{`DECLARE @a INT = 1; DECLARE @b INT = @a; SELECT 1; SELECT @b`, 0, 60},
+				{`SELECT 2`, 62, 8},
+			},
+		},
+		"T-SQL variables that do not are apart, and one declared again is another": {
+			syntax: TSQL,
+			sql:    `DECLARE @a INT = 1; SELECT @a; DECLARE @a INT = 2; SELECT @a`,
+			want: []Statement{
+				{`DECLARE @a INT = 1; SELECT @a`, 0, 29},
+				{`DECLARE @a INT = 2; SELECT @a`, 31, 29},
+			},
+		},
+		"a T-SQL variable after a DECLARE with no semicolon": {
+			syntax: TSQL,
+			sql:    `DECLARE @a INT = 1; DECLARE @b INT SELECT @b, @a; SELECT 2`,
+			want: []Statement{
+				{`DECLARE @a INT = 1; DECLARE @b INT SELECT @b, @a`, 0, 48},
+				{`SELECT 2`, 50, 8},
+			},
+		},
+		"a T-SQL variable ends with its batch": {
+			syntax: TSQL,
+			sql: `DECLARE @a INT = 1; SELECT 1;
+GO
+SELECT @a; SELECT 2`,
+			want: []Statement{
+				{`DECLARE @a INT = 1`, 0, 18},
+				{`SELECT 1`, 20, 8},
+				{`SELECT @a`, 33, 9},
+				{`SELECT 2`, 44, 8},
+			},
+		},
+		"a T-SQL name in quotes, a server's variable, and a parameter are not the variable": {
+			syntax: TSQL,
+			sql:    `DECLARE @a INT = 1; SELECT '@a', [@a]; SELECT @@ROWCOUNT; EXEC p @b = 1`,
+			want: []Statement{
+				{`DECLARE @a INT = 1`, 0, 18},
+				{`SELECT '@a', [@a]`, 20, 17},
+				{`SELECT @@ROWCOUNT`, 39, 17},
+				{`EXEC p @b = 1`, 58, 13},
+			},
+		},
+		"a T-SQL cursor's statements are one": {
+			syntax: TSQL,
+			sql:    `DECLARE c CURSOR LOCAL FOR SELECT id FROM t; OPEN c; FETCH NEXT FROM c; CLOSE c; DEALLOCATE [c]; SELECT c FROM t`,
+			want: []Statement{
+				{`DECLARE c CURSOR LOCAL FOR SELECT id FROM t; OPEN c; FETCH NEXT FROM c; CLOSE c; DEALLOCATE [c]`, 0, 95},
+				{`SELECT c FROM t`, 97, 15},
+			},
+		},
+		"a T-SQL block is one": {
+			syntax: TSQL,
+			sql:    `WHILE @@TRANCOUNT > 0 BEGIN COMMIT; SELECT CASE WHEN 1 = 1 THEN 1 END; END; SELECT 2`,
+			want: []Statement{
+				{`WHILE @@TRANCOUNT > 0 BEGIN COMMIT; SELECT CASE WHEN 1 = 1 THEN 1 END; END`, 0, 74},
+				{`SELECT 2`, 76, 8},
+			},
+		},
+		"a T-SQL TRY and its CATCH are one": {
+			syntax: TSQL,
+			sql:    `BEGIN TRY SELECT 1; END TRY BEGIN CATCH THROW; END CATCH; SELECT 2`,
+			want: []Statement{
+				{`BEGIN TRY SELECT 1; END TRY BEGIN CATCH THROW; END CATCH`, 0, 56},
+				{`SELECT 2`, 58, 8},
+			},
+		},
+		"a T-SQL ELSE goes with its IF": {
+			syntax: TSQL,
+			sql: `IF 1 = 1 SELECT 1; -- or
+ELSE SELECT 2; SELECT 3`,
+			want: []Statement{
+				{`IF 1 = 1 SELECT 1; -- or
+ELSE SELECT 2`, 0, 38},
+				{`SELECT 3`, 40, 8},
+			},
+		},
+		"a T-SQL transaction is no block": {
+			syntax: TSQL,
+			sql:    `BEGIN TRAN; DELETE FROM t; COMMIT; BEGIN /* a */ TRANSACTION x; ROLLBACK`,
+			want: []Statement{
+				{`BEGIN TRAN`, 0, 10},
+				{`DELETE FROM t`, 12, 13},
+				{`COMMIT`, 27, 6},
+				{`BEGIN /* a */ TRANSACTION x`, 35, 27},
+				{`ROLLBACK`, 64, 8},
+			},
+		},
+		"a T-SQL block with no END ends with its batch": {
+			syntax: TSQL,
+			sql: `BEGIN SELECT 1;
+GO
+SELECT 2`,
+			want: []Statement{
+				{`BEGIN SELECT 1;`, 0, 15},
+				{`SELECT 2`, 19, 8},
+			},
+		},
 		"positional parameter is not a dollar quote": {
 			sql:  "SELECT $1; SELECT 2",
 			want: []Statement{{"SELECT $1", 0, 9}, {"SELECT 2", 11, 8}},

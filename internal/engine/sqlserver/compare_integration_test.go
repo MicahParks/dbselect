@@ -37,7 +37,7 @@ func testCompare(t *testing.T, _, url string) {
 			"CREATE TABLE {schema}.cmp_parent (id int PRIMARY KEY, code varchar(20) NOT NULL)",
 			"CREATE SEQUENCE {schema}.cmp_seq AS bigint START WITH 1 INCREMENT BY 1",
 		},
-		DBML: []string{"partial indexes: cmp_t_expr_idx on cmp_t", "sequences: cmp_new_seq, cmp_seq", "triggers: cmp_trg on cmp_t", "views: cmp_new_v, cmp_v"},
+		DBML: []string{"indexes' included columns: cmp_t_qty_idx on cmp_t", "partial indexes: cmp_t_expr_idx on cmp_t", "sequences: cmp_new_seq, cmp_seq", "triggers: cmp_trg on cmp_t", "views: cmp_new_v, cmp_v"},
 		Types: []string{
 			`CREATE TABLE {schema}.cmp_types (id bigint NOT NULL IDENTITY, part smallint NOT NULL, [Unit Price] decimal(10,2) DEFAULT -1.50, note nvarchar(40) DEFAULT N'it''s \ one',
 				body nvarchar(max), code varchar(20), fixed char(3), made datetime2 DEFAULT sysutcdatetime(), at datetimeoffset(3), hour time, day date DEFAULT '2026-01-31',
@@ -53,7 +53,7 @@ func testCompare(t *testing.T, _, url string) {
 				CONSTRAINT cmp_t_parent_fk FOREIGN KEY (parent_id) REFERENCES {schema}.cmp_parent (id) ON DELETE CASCADE,
 				CONSTRAINT cmp_t_qty_check CHECK (qty >= 0))`,
 			"CREATE INDEX cmp_t_note_index ON {schema}.cmp_t (note)",
-			"CREATE INDEX cmp_t_qty_idx ON {schema}.cmp_t (qty)",
+			"CREATE INDEX cmp_t_qty_idx ON {schema}.cmp_t (qty) INCLUDE (note)",
 			// SQL Server indexes no expression: a filtered index the editor cannot make either.
 			"CREATE INDEX cmp_t_expr_idx ON {schema}.cmp_t (note) WHERE note IS NOT NULL",
 			"CREATE TRIGGER {schema}.cmp_trg ON {schema}.cmp_t AFTER INSERT, UPDATE AS SET NOCOUNT ON",

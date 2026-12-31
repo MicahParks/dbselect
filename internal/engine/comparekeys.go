@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"cmp"
 	"fmt"
 	"regexp"
 	"slices"
@@ -92,7 +93,26 @@ func (k *comparer) constraintKey(c *dbselectv1.Constraint, source bool) string {
 	case dbselectv1.ConstraintKind_CONSTRAINT_KIND_EXCLUSION:
 		key += "\x00" + k.read(c.GetDefinition(), source)
 	}
+	if byHandKey(c) == byHandIncluding {
+		key += includeClause.FindString(c.GetDefinition())
+	}
 	return key
+}
+
+// includeClause is the columns a key of PostgreSQL's holds beside its own.
+var includeClause = regexp.MustCompile(`\) INCLUDE \(.+\)`)
+
+// byHandKey says why the app does not make a constraint; empty for one it does.
+func byHandKey(c *dbselectv1.Constraint) string {
+	switch c.GetKind() {
+	case dbselectv1.ConstraintKind_CONSTRAINT_KIND_EXCLUSION:
+		return byHandExclusion
+	case dbselectv1.ConstraintKind_CONSTRAINT_KIND_PRIMARY_KEY, dbselectv1.ConstraintKind_CONSTRAINT_KIND_UNIQUE:
+		if includeClause.MatchString(c.GetDefinition()) {
+			return byHandIncluding
+		}
+	}
+	return ""
 }
 
 // constraintSpec is the source's constraint as the target adds it, named name unless the database chose it.
@@ -176,9 +196,6 @@ func (k *comparer) constraints(s, t *dbselectv1.RelationDetails) {
 	add := func(c *dbselectv1.Constraint, name string) *dbselectv1.TableChange {
 		return dbselectv1.TableChange_builder{AddConstraint: k.constraintSpec(c, name)}.Build()
 	}
-	exclusion := func(c *dbselectv1.Constraint) bool {
-		return c.GetKind() == dbselectv1.ConstraintKind_CONSTRAINT_KIND_EXCLUSION
-	}
 	sc, tc := s.GetConstraints(), t.GetConstraints()
 	named := func(c *dbselectv1.Constraint) string { return c.GetKind().String() + "\x00" + c.GetName() }
 	_, renamed, changed, added, dropped := matched(sc, tc, k.constraintKey, named)
@@ -197,8 +214,8 @@ func (k *comparer) constraints(s, t *dbselectv1.RelationDetails) {
 		c, old := sc[p[0]], tc[p[1]]
 		d := difference{kind: kind, object: table, id: id + constraintID(c), part: constraintPart(c),
 			action: dbselectv1.DifferenceAction_DIFFERENCE_ACTION_CHANGE, source: c.GetDefinition(), target: old.GetDefinition()}
-		if exclusion(c) || exclusion(old) {
-			d.reason, d.phase = byHandExclusion, phaseKeys
+		if why := cmp.Or(byHandKey(c), byHandKey(old)); why != "" {
+			d.reason, d.phase = why, phaseKeys
 		} else {
 			d.change = alterTable(table, dropConstraint(old), add(c, c.GetName()))
 		}
@@ -208,8 +225,8 @@ func (k *comparer) constraints(s, t *dbselectv1.RelationDetails) {
 		c := sc[i]
 		d := difference{kind: kind, object: table, id: id + constraintID(c), part: constraintPart(c),
 			action: dbselectv1.DifferenceAction_DIFFERENCE_ACTION_ADD, source: c.GetDefinition()}
-		if exclusion(c) {
-			d.reason, d.phase = byHandExclusion, phaseKeys
+		if why := byHandKey(c); why != "" {
+			d.reason, d.phase = why, phaseKeys
 		} else {
 			d.change = alterTable(table, add(c, c.GetName()))
 		}
@@ -241,7 +258,7 @@ func (k *comparer) indexes(r *dbselectv1.RelationDetails) []*dbselectv1.Index {
 		for n, c := range i.GetColumns() {
 			columns[n] = unquoted(c)
 		}
-		if i.GetPrimary() || keyNames[i.GetName()] || i.GetUnique() && slices.Contains(keyColumns, strings.Join(columns, "\x00")) {
+		if i.GetPrimary() || keyNames[i.GetName()] || i.GetUnique() && len(i.GetInclude()) == 0 && slices.Contains(keyColumns, strings.Join(columns, "\x00")) {
 			continue
 		}
 		out = append(out, i)
@@ -275,7 +292,12 @@ func (k *comparer) indexKey(i *dbselectv1.Index, source bool) string {
 	for n, c := range i.GetColumns() {
 		parts[n] = k.read(unquoted(c), source)
 	}
-	return fmt.Sprint(i.GetUnique()) + "\x00" + strings.ToLower(i.GetMethod()) + "\x00" + strings.Join(parts, "\x00") + "\x00" + k.read(predicate(i), source)
+	key := fmt.Sprint(i.GetUnique()) + "\x00" + strings.ToLower(i.GetMethod()) + "\x00" + strings.Join(parts, "\x00") + "\x00" + k.read(predicate(i), source)
+	if len(i.GetInclude()) > 0 {
+		// The order of the columns an index holds beside its own says nothing.
+		key += "\x00include\x00" + strings.Join(slices.Sorted(slices.Values(i.GetInclude())), "\x00")
+	}
+	return key
 }
 
 // indexSpec is an index as the editor makes it, or nil for one it cannot: on an expression, partial, or of a
@@ -291,7 +313,7 @@ func (k *comparer) indexSpec(r *dbselectv1.RelationDetails, i *dbselectv1.Index)
 			return nil
 		}
 	}
-	return dbselectv1.IndexSpec_builder{Name: new(i.GetName()), Columns: columns, Unique: new(i.GetUnique())}.Build()
+	return dbselectv1.IndexSpec_builder{Name: new(i.GetName()), Columns: columns, Unique: new(i.GetUnique()), Include: i.GetInclude()}.Build()
 }
 
 // indexDifferences are the indexes of a table both schemas have, matched by what they are.
@@ -408,4 +430,14 @@ func (k *comparer) triggers(s, t *dbselectv1.RelationDetails) {
 			action: dbselectv1.DifferenceAction_DIFFERENCE_ACTION_DROP, target: tr.GetDefinition(), destructive: true,
 			change: alterTable(table, dbselectv1.TableChange_builder{DropTrigger: new(tr.GetName())}.Build())})
 	}
+}
+
+// unread is a table a login could not read all of: what is blank would show as a difference, and be planned away.
+func (k *comparer) unread(s, t *dbselectv1.RelationDetails) {
+	d := difference{kind: objectKind(s), object: s.GetName(), id: objectID(s), action: dbselectv1.DifferenceAction_DIFFERENCE_ACTION_CHANGE,
+		source: summary(s), target: summary(t), reason: "it is not compared. " + cmp.Or(s.GetUnreadable(), t.GetUnreadable()), phase: phaseCreateTables}
+	if t == nil {
+		d.action = dbselectv1.DifferenceAction_DIFFERENCE_ACTION_ADD
+	}
+	k.add(d)
 }

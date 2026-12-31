@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
+	"slices"
 	"strings"
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
@@ -115,12 +117,17 @@ func (d *DB) PlanAlter(ctx context.Context, schema, name string, changes []*dbse
 			}
 			if c.HasDefaultValue() {
 				expression := strings.TrimSpace(c.GetDefaultValue())
-				if current, err := columns.of(c.GetName()); err == nil {
+				current, err := columns.of(c.GetName())
+				if err == nil {
 					columns.written[c.GetName()] = redefault(current, expression)
 				}
-				if expression == "" {
+				switch {
+				case err == nil && d.info.Engine == dbselectv1.Engine_ENGINE_MARIADB && updatesItself(current):
+					// MariaDB's SET DEFAULT and DROP DEFAULT take the ON UPDATE away too.
+					sql = append(sql, alter+"MODIFY COLUMN "+column+" "+columns.written[c.GetName()])
+				case expression == "":
 					sql = append(sql, alter+"ALTER COLUMN "+column+" DROP DEFAULT")
-				} else {
+				default:
 					sql = append(sql, alter+"ALTER COLUMN "+column+" SET DEFAULT "+expression)
 				}
 			}
@@ -176,7 +183,8 @@ func columnDefinition(declared, column string) (string, bool) {
 }
 
 // redefine is a column's definition with its type or its nullability changed, and the rest kept: an
-// AUTO_INCREMENT, a comment, a default. A character set and a collation belong to the type, and go with it.
+// AUTO_INCREMENT, a comment, a default. A character set and a collation follow the old type, and go with it only where
+// the new one is not text or names its own.
 func redefine(definition string, c *dbselectv1.AlterColumn) string {
 	words := attributes(definition)
 	is := func(i int, word string) bool { return i >= 0 && i < len(words) && strings.EqualFold(words[i], word) }
@@ -192,23 +200,34 @@ func redefine(definition string, c *dbselectv1.AlterColumn) string {
 			text += 3
 		} else if is(text, "COLLATE") {
 			text += 2
+		} else if text < len(words) && strings.HasPrefix(words[text], "/*") && strings.Contains(words[text], "COMPRESSED") {
+			text++
 		} else {
 			break
 		}
 	}
 	text = min(text, len(words))
-	charset, rest := words[end:text], words[text:]
+	charset, rest := words[end:text:text], words[text:]
 	if c.HasDataType() {
-		dataType, charset = []string{strings.TrimSpace(c.GetDataType())}, nil
+		dataType = []string{strings.TrimSpace(c.GetDataType())}
+		if !takesCharset(dataType[0]) {
+			charset = nil
+		}
 	}
 	if !c.HasNullable() {
-		return strings.Join(append(append(dataType, charset...), rest...), " ")
+		return strings.Join(slices.Concat(dataType, charset, rest), " ")
 	}
 
 	nullability := "NULL"
 	if !c.GetNullable() {
 		nullability = "NOT NULL"
 	}
+	// A generated column says whether it takes NULL after its expression.
+	generated := 0
+	if len(rest) > 0 && strings.EqualFold(rest[0], "GENERATED") {
+		generated = 1 + slices.IndexFunc(rest, func(w string) bool { return strings.EqualFold(w, "VIRTUAL") || strings.EqualFold(w, "STORED") })
+	}
+	expression, rest := rest[:generated:generated], rest[generated:]
 	kept := make([]string, 0, len(rest))
 	for i := 0; i < len(rest); i++ {
 		word := func(n int, word string) bool { return n < len(rest) && strings.EqualFold(rest[n], word) }
@@ -226,7 +245,28 @@ func redefine(definition string, c *dbselectv1.AlterColumn) string {
 			kept = append(kept, rest[i])
 		}
 	}
-	return strings.Join(append(append(append(dataType, charset...), nullability), kept...), " ")
+	return strings.Join(slices.Concat(dataType, charset, expression, []string{nullability}, kept), " ")
+}
+
+// charsetTypes are the types that hold text in a character set of the column's choosing, by their first word. NCHAR,
+// NVARCHAR, and NATIONAL have one of their own.
+var charsetTypes = []string{"char", "character", "varchar", "varcharacter", "tinytext", "text", "mediumtext", "longtext", "long", "enum", "set"}
+
+// takesCharset reports a type of text that says nothing of a character set or a collation itself.
+func takesCharset(dataType string) bool {
+	words := sqlsplit.Words(dataType, sqlsplit.MySQL, math.MaxInt)
+	if len(words) == 0 || !slices.Contains(charsetTypes, strings.ToLower(words[0])) {
+		return false
+	}
+	return !slices.ContainsFunc(words[1:], func(w string) bool {
+		return slices.Contains([]string{"CHARACTER", "CHARSET", "COLLATE", "BINARY", "VARBINARY", "ASCII", "UNICODE", "BYTE"}, strings.ToUpper(w))
+	})
+}
+
+// updatesItself reports a column's definition with an ON UPDATE.
+func updatesItself(definition string) bool {
+	words := attributes(definition)
+	return slices.ContainsFunc(words, func(w string) bool { return strings.EqualFold(w, "UPDATE") })
 }
 
 // redefault is a column's definition with its default replaced, or taken out where expression is empty.

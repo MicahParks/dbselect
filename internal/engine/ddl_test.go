@@ -99,6 +99,7 @@ func TestAlterer(t *testing.T) {
 		"an engine that changes no column in place":    {alterer: core, changes: []*dbselectv1.TableChange{alterColumn}, unsupported: true},
 		"an engine that adds no key to a table":        {alterer: core, changes: []*dbselectv1.TableChange{constraint(check)}, unsupported: true},
 		"an engine that drops no key":                  {alterer: core, changes: []*dbselectv1.TableChange{dbselectv1.TableChange_builder{DropConstraint: &dbselectv1.DropConstraint{}}.Build()}, unsupported: true},
+		"an index that holds other columns":            {alterer: core, changes: []*dbselectv1.TableChange{dbselectv1.TableChange_builder{AddIndex: dbselectv1.IndexSpec_builder{Name: proto.String("i"), Columns: []string{"a"}, Include: []string{"b", "c"}}.Build()}.Build()}, want: []string{`CREATE INDEX "i" ON "s"."t" ("a") INCLUDE ("b", "c");`}},
 		"what such an engine does":                     {alterer: core, changes: []*dbselectv1.TableChange{index("i", false, "a")}, want: []string{`CREATE INDEX "i" ON "s"."t" ("a");`}},
 		"nothing":                                      {alterer: whole, wantErr: true},
 		"an empty change":                              {alterer: whole, changes: []*dbselectv1.TableChange{{}}, wantErr: true},

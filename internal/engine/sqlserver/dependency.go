@@ -175,7 +175,6 @@ FROM sys.tables t WHERE t.object_id = @history OR t.history_table_id = @p1;`
 	// @p3 is a batch that is never run: SQL Server says what type it returns.
 	retypeSQL = `
 SELECT c.system_type_id, c.max_length, c.precision, c.scale,
-       CAST(CASE WHEN c.collation_name <> CAST(DATABASEPROPERTYEX(DB_NAME(), 'Collation') AS SYSNAME) THEN 1 ELSE 0 END AS BIT),
        COALESCE(n.system_type_id, 0), COALESCE(n.max_length, 0), COALESCE(n.precision, 0), COALESCE(n.scale, 0)
 FROM sys.columns c
 LEFT JOIN (SELECT TOP (1) system_type_id, max_length, precision, scale FROM sys.dm_exec_describe_first_result_set(@p3, NULL, 0)) n ON 1 = 1
@@ -397,17 +396,15 @@ func (d *DB) weigh(ctx context.Context, q engine.DependencyQuery, o dependencyOb
 		return c, nil
 	}
 	var was, is struct{ id, length, precision, scale int }
-	var collated bool
 	err := d.db.QueryRowContext(ctx, retypeSQL, o.id, q.Column, "DECLARE @c "+q.Change.DataType+"; SELECT @c AS c").
-		Scan(&was.id, &was.length, &was.precision, &was.scale, &collated, &is.id, &is.length, &is.precision, &is.scale)
+		Scan(&was.id, &was.length, &was.precision, &was.scale, &is.id, &is.length, &is.precision, &is.scale)
 	if errors.Is(err, sql.ErrNoRows) {
 		return c, fmt.Errorf("%w: column %s of %s.%s", engine.ErrRelationNotFound, q.Column, o.schema, o.name)
 	}
 	const varbinary, varchar, nvarchar = 165, 167, 231
 	switch {
-	// ALTER COLUMN gives a type with no COLLATE the database's collation, whatever the column had. A max is another
-	// type to an index and a check.
-	case err != nil || collated || was.id != is.id || was.length < 0 != (is.length < 0):
+	// A max is another type to an index and a check.
+	case err != nil || was.id != is.id || was.length < 0 != (is.length < 0):
 		c.to = otherType
 	case was == is:
 		c.to = sameType
@@ -917,7 +914,7 @@ func (d *DB) parts(ctx context.Context, o dependencyObject, change dependencyCha
 	}
 
 	// A default, a statistic made by hand, and a partitioned table's scheme use nothing, and are named only where they
-	// stand in the way. A default steps aside for a new type.
+	// stand in the way, but a default, which goes with its column and steps aside for a new type.
 	for _, b := range order {
 		allowed := grown
 		on := blocked[b]
@@ -932,10 +929,11 @@ func (d *DB) parts(ctx context.Context, o dependencyObject, change dependencyCha
 			continue
 		}
 		dep := recordedDependency(otherObject(b.kind, o.schema, o.name, b.name), on, "", "")
+		dep.SetEffect(stops)
 		if b.kind == defaultType {
 			dep.SetSource("DEFAULT " + texts[b])
+			dep.SetEffect(goes)
 		}
-		dep.SetEffect(stops)
 		out = append(out, dep)
 	}
 	return out, nil

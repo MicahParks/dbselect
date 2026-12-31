@@ -56,6 +56,8 @@ message IndexSpec {
   string name = 1;
   repeated string columns = 2;
   bool unique = 3;
+  // include are the columns the index holds beside its own, where the engine has such an index.
+  repeated string include = 4;
 }
 
 // TableChange is one change to a table's or a view's structure.

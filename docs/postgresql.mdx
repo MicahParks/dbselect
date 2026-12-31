@@ -96,6 +96,8 @@ END;
 $$ LANGUAGE plpgsql;
 ```
 
+A body written in SQL, between `BEGIN ATOMIC` and `END`, keeps its semicolons too, and so do the statements in parentheses after a rule's `DO`.
+
 `psql`'s backslash commands work here too ([psql commands](#psql-commands)).
 
 Each query tab keeps its own session, so a `SET`, a temporary table, an advisory lock, or an open transaction lasts until the tab closes. Through a connection pooler, only a transaction does.

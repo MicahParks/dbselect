@@ -104,6 +104,7 @@ type Index struct {
 	Primary    bool     `json:"primary,omitzero"`
 	Method     string   `json:"method,omitempty"`
 	Definition Text     `json:"definition,omitempty"`
+	Include    []string `json:"include,omitempty"`
 }
 
 type Trigger struct {

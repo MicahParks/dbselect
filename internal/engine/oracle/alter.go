@@ -38,7 +38,39 @@ func (*DB) Comparison() engine.Comparison {
 	}
 }
 
-const nullableSQL = `SELECT nullable FROM all_tab_cols WHERE owner = :1 AND table_name = :2 AND column_name = :3`
+// A column as MODIFY finds it. An identity's default is its sequence, which MODIFY keeps.
+const columnSQL = `SELECT nullable, CASE WHEN identity_column = 'YES' THEN 'NO' ELSE default_on_null END, %s, data_default
+FROM all_tab_cols WHERE owner = :1 AND table_name = :2 AND column_name = :3`
+
+// alteredColumn is a column as MODIFY finds it. onNull is its DEFAULT ON NULL clause, up to the value, or empty.
+type alteredColumn struct {
+	nullable     bool
+	onNull       string
+	defaultValue string
+}
+
+func (d *DB) alteredColumn(ctx context.Context, schema, table, name string) (alteredColumn, error) {
+	// DEFAULT ON NULL FOR INSERT AND UPDATE is 23ai's.
+	onUpdate := "'NO'"
+	if d.major >= 23 {
+		onUpdate = "default_on_null_upd"
+	}
+	var nullable, onNull, forUpdate string
+	var value sql.NullString
+	err := d.db.QueryRowContext(ctx, fmt.Sprintf(columnSQL, onUpdate), schema, table, name).Scan(&nullable, &onNull, &forUpdate, &value)
+	if err != nil {
+		return alteredColumn{}, fmt.Errorf("failed to read the column: %w", err)
+	}
+	c := alteredColumn{nullable: nullable == "Y", defaultValue: strings.TrimSpace(value.String)}
+	switch {
+	case onNull != "YES":
+	case forUpdate == "YES":
+		c.onNull = "DEFAULT ON NULL FOR INSERT AND UPDATE "
+	default:
+		c.onNull = "DEFAULT ON NULL "
+	}
+	return c, nil
+}
 
 // PlanAlter plans changes Oracle commits one at a time. An index and a key live in the table's schema, and a
 // column changes in one MODIFY: its type, its default, and whether it takes NULL, which Oracle refuses to set to
@@ -62,30 +94,39 @@ func (d *DB) PlanAlter(ctx context.Context, schema, name string, changes []*dbse
 		},
 		RenameTable: func(to string) string { return "RENAME TO " + quote(to) },
 		AlterColumn: func(c *dbselectv1.AlterColumn) ([]string, error) {
+			column, err := d.alteredColumn(ctx, schema, name, engine.NameNow(changes, c))
+			switch {
+			// A column that a change before this one adds is not in the table yet, and is changed as asked.
+			case errors.Is(err, sql.ErrNoRows) && !c.HasNullable():
+			case errors.Is(err, sql.ErrNoRows):
+				return nil, fmt.Errorf("column %s is not in %s.%s", c.GetName(), schema, name)
+			case err != nil:
+				return nil, err
+			}
 			var parts []string
 			if c.HasDataType() {
 				parts = append(parts, strings.TrimSpace(c.GetDataType()))
 			}
+			value := column.defaultValue
 			if c.HasDefaultValue() {
-				value := strings.TrimSpace(c.GetDefaultValue())
-				if value == "" {
-					value = "NULL"
-				}
+				value = strings.TrimSpace(c.GetDefaultValue())
+			}
+			// Oracle takes ON NULL away, and NOT NULL with it, with a default written without it, and before 23ai with
+			// a new type. A column is made to take NULL by leaving it out.
+			keepsOnNull := column.onNull != "" && value != "" && (!c.HasNullable() || !c.GetNullable())
+			switch {
+			case keepsOnNull && (c.HasDataType() || c.HasDefaultValue()):
+				parts = append(parts, column.onNull+value)
+			case c.HasDefaultValue() && value == "":
+				parts = append(parts, "DEFAULT NULL")
+			case c.HasDefaultValue(), column.onNull != "" && !keepsOnNull:
 				parts = append(parts, "DEFAULT "+value)
 			}
 			if c.HasNullable() {
-				var nullable string
-				err := d.db.QueryRowContext(ctx, nullableSQL, schema, name, c.GetName()).Scan(&nullable)
-				if errors.Is(err, sql.ErrNoRows) {
-					return nil, fmt.Errorf("column %s is not in %s.%s", c.GetName(), schema, name)
-				}
-				if err != nil {
-					return nil, fmt.Errorf("failed to read the column: %w", err)
-				}
 				switch {
-				case c.GetNullable() && nullable == "N":
+				case c.GetNullable() && !column.nullable:
 					parts = append(parts, "NULL")
-				case !c.GetNullable() && nullable == "Y":
+				case !c.GetNullable() && column.nullable:
 					parts = append(parts, "NOT NULL")
 				}
 			}

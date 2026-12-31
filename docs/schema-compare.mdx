@@ -164,7 +164,8 @@ Some differences are marked **by hand**, can't be checked, and give the reason. 
 
 - a change to an identity or a generated column
 - an index on an expression, a partial index, or one of a method other than the default
-- an exclusion constraint
+- an exclusion constraint, or a PostgreSQL key that includes other columns
+- a SQL Server table whose defaults or checks the login can't read
 - a materialized view
 - a view whose query dbSelect can't read to replace
 - a partitioned or a foreign table, made or dropped

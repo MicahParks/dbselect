@@ -173,6 +173,9 @@ func Read(ctx context.Context, db Database, engineName string, parts []*dbselect
 	}
 	for i, s := range chosen {
 		for _, rel := range snapshots[i].Relations {
+			if rel.GetUnreadable() != "" {
+				r.unread = append(r.unread, s.GetName()+"."+rel.GetName())
+			}
 			r.place(table{s.GetName(), rel.GetName()})
 		}
 	}
@@ -251,6 +254,8 @@ type reader struct {
 	diagrams map[string]*dbselectv1.SchemaDiagram
 	incoming map[table][]incoming
 	refused  []string
+	// unread are the tables whose expressions the login may not read.
+	unread []string
 	// keyless are the schemas whose keys the database refused.
 	keyless []string
 }
@@ -569,7 +574,7 @@ func (r *reader) count() {
 			r.doc.LeftOut = append(r.doc.LeftOut, LeftOut{Count: n, What: what, Names: names})
 		}
 	}
-	var triggers, queries, columns, relations, keys, indexes, expressions, routines int
+	var triggers, queries, columns, relations, keys, expressions, routines int
 	for _, s := range r.doc.Schemas {
 		for _, rel := range slices.Concat(s.Tables, s.Views) {
 			if rel.Comment == "" {
@@ -590,9 +595,6 @@ func (r *reader) count() {
 			}
 			keys += len(rel.ForeignKeys)
 			for _, i := range rel.Indexes {
-				if !i.Primary {
-					indexes++
-				}
 				if i.Definition == "" && slices.Contains(i.Columns, "(expression)") || strings.Contains(i.Definition, "(expression)") {
 					expressions++
 				}
@@ -605,6 +607,8 @@ func (r *reader) count() {
 	}
 	slices.SortFunc(r.refused, byName)
 	r.doc.Refused = len(r.refused)
+	slices.SortFunc(r.unread, byName)
+	add(len(r.unread), "table whose defaults and checks the login may not read", "tables whose defaults and checks the login may not read", r.unread...)
 	add(len(r.refused), "object the database refused to show", "objects the database refused to show", r.refused...)
 	add(len(r.keyless), "schema whose foreign keys the database refused to show", "schemas whose foreign keys the database refused to show", r.keyless...)
 	add(queries, "view whose query the database did not give", "views whose query the database did not give")
@@ -614,7 +618,6 @@ func (r *reader) count() {
 		add(keys, "foreign key's ON UPDATE action, where it has one", "foreign keys' ON UPDATE actions, where they have one")
 	case dbselectv1.Engine_ENGINE_SQLSERVER:
 		add(keys, "foreign key's ON UPDATE action, where it has one", "foreign keys' ON UPDATE actions, where they have one")
-		add(indexes, "index's included columns, where it has any", "indexes' included columns, where they have any")
 	}
 	add(expressions, "index on an expression whose text is not read", "indexes on an expression whose text is not read")
 	add(routines, "routine's source", "routines' source")

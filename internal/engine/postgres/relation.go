@@ -65,7 +65,10 @@ ORDER BY CASE con.contype WHEN 'p' THEN 0 WHEN 'u' THEN 1 WHEN 'f' THEN 2 WHEN '
 const indexesSQL = `
 SELECT ci.relname, pg_catalog.pg_get_indexdef(i.indexrelid), i.indisunique, i.indisprimary, am.amname,
        pg_catalog.pg_relation_size(i.indexrelid),
-       ARRAY(SELECT pg_catalog.pg_get_indexdef(i.indexrelid, k, true) FROM generate_series(1, i.indnkeyatts) k)
+       ARRAY(SELECT pg_catalog.pg_get_indexdef(i.indexrelid, k, true) FROM generate_series(1, i.indnkeyatts) k),
+       ARRAY(SELECT a.attname::text FROM unnest(i.indkey) WITH ORDINALITY k(num, at)
+             JOIN pg_catalog.pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = k.num
+             WHERE k.at > i.indnkeyatts ORDER BY k.at)
 FROM pg_catalog.pg_index i
 JOIN pg_catalog.pg_class ci ON ci.oid = i.indexrelid
 JOIN pg_catalog.pg_am am ON am.oid = ci.relam
@@ -216,8 +219,8 @@ func (d *DB) Relation(ctx context.Context, schema, name string) (*dbselectv1.Rel
 		var idxName, definition, method string
 		var unique, primary bool
 		var idxSize int64
-		var columns []string
-		if err := row.Scan(&idxName, &definition, &unique, &primary, &method, &idxSize, &columns); err != nil {
+		var columns, include []string
+		if err := row.Scan(&idxName, &definition, &unique, &primary, &method, &idxSize, &columns, &include); err != nil {
 			return err
 		}
 		r.SetIndexes(append(r.GetIndexes(), dbselectv1.Index_builder{
@@ -228,6 +231,7 @@ func (d *DB) Relation(ctx context.Context, schema, name string) (*dbselectv1.Rel
 			Method:     proto.String(method),
 			Columns:    columns,
 			SizeBytes:  proto.Uint64(uint64(max(idxSize, 0))),
+			Include:    include,
 		}.Build()))
 		return nil
 	})

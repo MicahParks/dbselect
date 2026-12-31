@@ -182,7 +182,7 @@ func (a assessing) rule(ctx context.Context, c *dbselectv1.TableChange) (*dbsele
 		index := c.GetAddIndex()
 		return engine.Gentler(works(indexes, share, "It reads every row to build the index."),
 			"CREATE INDEX CONCURRENTLY lets writes go on. It can't run inside a transaction, so run it by itself. If it fails, drop the invalid index it leaves and run it again.",
-			strings.Replace(engine.CreateIndex(index.GetUnique()), "INDEX ", "INDEX CONCURRENTLY ", 1)+ident(engine.AddedIndexName(a.name, index))+" ON "+rel+" ("+dialect.Columns(index.GetColumns())+");"), nil
+			strings.Replace(engine.CreateIndex(index.GetUnique()), "INDEX ", "INDEX CONCURRENTLY ", 1)+ident(engine.AddedIndexName(a.name, index))+" ON "+rel+engine.IndexColumns(dialect, index)+";"), nil
 	case dbselectv1.TableChange_RenameIndex_case, dbselectv1.TableChange_SetComment_case, dbselectv1.TableChange_SetColumnComment_case:
 		return instant(shareUpdateExclusive), nil
 	case dbselectv1.TableChange_AddTrigger_case, dbselectv1.TableChange_SetTriggerEnabled_case:
@@ -329,7 +329,7 @@ func (a assessing) retype(ctx context.Context, from impactColumn, dataType strin
 	}
 	texts := (to.oid == textOID || to.oid == varcharOID) && (from.oid == textOID || from.oid == varcharOID)
 	switch {
-	case to.kind != "d" && to.collation != from.collation:
+	case to.kind != "d" && to.collation != from.collation && (to.collation == 0 || from.collation == 0):
 		return engine.NotKnown("The column's collation changes with its type, and dbSelect has not measured that."), nil
 	case (from.indexed || from.foreign) && to.oid != from.oid && !texts:
 		return engine.NotKnown("The column is in an index or a foreign key, and dbSelect has not measured whether it is built again."), nil

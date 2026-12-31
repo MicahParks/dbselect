@@ -152,6 +152,9 @@ func TakeSnapshot(ctx context.Context, db Snapshotter, schema string, taken time
 		saved := relationFile(r, words)
 		kind := kinds[r.GetName()]
 		switch {
+		case r.GetUnreadable() != "":
+			_ = unread(nil, kind, r.GetName(), "")
+			continue
 		case isTable(r):
 			f.Tables = append(f.Tables, saved)
 		case saved.Query == "" && saved.Definition == "":
@@ -216,7 +219,7 @@ func relationFile(r *dbselectv1.RelationDetails, words SnapshotWords) snapshot.R
 	}
 	for _, i := range r.GetIndexes() {
 		out.Indexes = append(out.Indexes, snapshot.Index{
-			Name: i.GetName(), Columns: i.GetColumns(), Unique: i.GetUnique(), Primary: i.GetPrimary(), Method: i.GetMethod(), Definition: snapshot.Text(i.GetDefinition()),
+			Name: i.GetName(), Columns: i.GetColumns(), Unique: i.GetUnique(), Primary: i.GetPrimary(), Method: i.GetMethod(), Definition: snapshot.Text(i.GetDefinition()), Include: i.GetInclude(),
 		})
 	}
 	for _, t := range r.GetTriggers() {
@@ -308,7 +311,7 @@ func relationOf(schema string, r snapshot.Relation) *dbselectv1.RelationDetails 
 	}
 	for _, i := range r.Indexes {
 		out.SetIndexes(append(out.GetIndexes(), dbselectv1.Index_builder{
-			Name: new(i.Name), Columns: i.Columns, Unique: new(i.Unique), Primary: new(i.Primary), Method: new(i.Method), Definition: new(string(i.Definition)),
+			Name: new(i.Name), Columns: i.Columns, Unique: new(i.Unique), Primary: new(i.Primary), Method: new(i.Method), Definition: new(string(i.Definition)), Include: i.Include,
 		}.Build()))
 	}
 	for _, t := range r.Triggers {

@@ -285,6 +285,9 @@ func TestImpactMeanwhile(t *testing.T) {
 						runAll(t, db.db, c.undo...)
 						t.Logf("%s: %d in %v, with waits of %v for the log and %v for a lock, of %s", last, n, took.Round(time.Millisecond), log.Round(time.Millisecond), lock.Round(time.Millisecond), other)
 						switch {
+						case other == read && lock > took/2:
+							// One got in before the statement had its lock, and the next waited for it.
+							missed++
 						case n > 0:
 							if got++; got == needed {
 								return true

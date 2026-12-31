@@ -144,6 +144,8 @@ type client struct {
 	out    []Item
 	// batch is the index in out of the first item after the last GO.
 	batch int
+	// declares is set by a DECLARE since the last GO.
+	declares bool
 	// refused are the commands within the statement being read that a run cannot hold.
 	refused []Item
 }

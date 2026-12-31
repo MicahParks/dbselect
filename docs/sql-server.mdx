@@ -58,11 +58,13 @@ Only SQL Server on Windows accepts it, since SQL Server on Linux refuses NTLM fr
 
 ## In the SQL editor
 
-Statements split on semicolons, except inside quotes, brackets, and comments (which nest). T-SQL adds three rules:
+Statements split on semicolons, except inside quotes, brackets, and comments (which nest). T-SQL adds five rules:
 
 - A line holding only `GO` ends a batch, as in sqlcmd and SQL Server Management Studio. `GO 5` runs the batch five times.
 - A procedure, function, or trigger runs to the end of its batch when you create or alter it, as T-SQL requires.
 - Semicolons are optional in T-SQL, so two statements typed without one between them are sent together, as one.
+- A variable lives for one batch, so everything from its `DECLARE` to the last statement that uses it is one statement. A cursor and a table variable count too.
+- A `BEGIN … END` block, a `TRY` with its `CATCH`, and an `IF` with its `ELSE` are each one statement.
 
 ```sql
 CREATE OR ALTER PROCEDURE touch @id int AS
@@ -72,6 +74,14 @@ BEGIN
 END
 GO
 EXEC touch 7;
+```
+
+So this runs whole, wherever the cursor is in it:
+
+```sql
+DECLARE @since date = '2026-01-01';
+SELECT COUNT(*) FROM items WHERE updated_at >= @since;
+SELECT TOP (10) * FROM items WHERE updated_at >= @since;
 ```
 
 Every result of a batch or a procedure gets its own tab, `1.1` and `1.2` ([Several results from one statement](/docs/sql-editor#several-results-from-one-statement)). A count of the rows an `UPDATE` changed inside the batch isn't a result.

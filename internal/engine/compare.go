@@ -218,6 +218,7 @@ const (
 	byHandStart      = "a sequence's start is changed by hand"
 	byHandQuery      = "this view's query is not one the app reads to replace"
 	byHandIdentities = "a table with an identity column of this kind is made by hand"
+	byHandIncluding  = "a key that includes other columns is made by hand"
 )
 
 // difference is a SchemaDifference before it is built, with when it runs and, for a view, the query its order
@@ -457,6 +458,8 @@ func (k *comparer) relations(source, target []*dbselectv1.RelationDetails) {
 	for _, name := range names(src, tgt) {
 		s, t := src[name], tgt[name]
 		switch {
+		case s != nil && (s.GetUnreadable() != "" || t.GetUnreadable() != ""):
+			k.unread(s, t)
 		case t == nil:
 			k.added(s)
 		case s == nil:
@@ -560,12 +563,12 @@ func (k *comparer) newTable(s *dbselectv1.RelationDetails, d difference) {
 	}
 	var then []*dbselectv1.TableChange
 	for _, c := range s.GetConstraints() {
-		switch c.GetKind() {
-		case dbselectv1.ConstraintKind_CONSTRAINT_KIND_PRIMARY_KEY:
-		case dbselectv1.ConstraintKind_CONSTRAINT_KIND_EXCLUSION:
+		why := byHandKey(c)
+		switch {
+		case why != "":
 			k.add(difference{kind: d.kind, object: table, id: d.id + "/" + constraintID(c), part: constraintPart(c),
-				action: d.action, source: c.GetDefinition(), reason: byHandExclusion, phase: phaseKeys})
-		default:
+				action: d.action, source: c.GetDefinition(), reason: why, phase: phaseKeys})
+		case c.GetKind() != dbselectv1.ConstraintKind_CONSTRAINT_KIND_PRIMARY_KEY:
 			then = append(then, dbselectv1.TableChange_builder{AddConstraint: k.constraintSpec(c, c.GetName())}.Build())
 		}
 	}

@@ -411,6 +411,47 @@ func TestCompare(t *testing.T) {
 				}
 			},
 		},
+		"columns an index and a key only hold": {
+			change: func(a, b *SchemaSnapshot) {
+				holding := func(name, definition string, include ...string) *dbselectv1.Index {
+					i := indexOn(name, false, definition, "c")
+					i.SetInclude(include)
+					return i
+				}
+				of := func(definition string) *dbselectv1.Constraint {
+					c := constraintOf("t_held", dbselectv1.ConstraintKind_CONSTRAINT_KIND_UNIQUE, "c")
+					c.SetDefinition(definition)
+					return c
+				}
+				s, t := relationIn(a, "t"), relationIn(b, "t")
+				s.SetIndexes(append(s.GetIndexes(), holding("t_holds", "s", "id", "name"), holding("t_alike", "s", "name", "id", "c")))
+				t.SetIndexes(append(t.GetIndexes(), holding("t_holds", "t"), holding("t_alike", "t", "c", "id", "name")))
+				s.SetConstraints(append(s.GetConstraints(), of("UNIQUE (c) INCLUDE (id)")))
+				t.SetConstraints(append(t.GetConstraints(), of("UNIQUE (c)")))
+			},
+			want: []string{"table:t/index:t_holds change", "table:t/key:t_held change by hand"},
+			check: func(t *testing.T, ds []*dbselectv1.SchemaDifference) {
+				add := differenceOf(t, ds, "table:t/index:t_holds").GetChange().GetAlterTable().GetChanges()[1].GetAddIndex()
+				if want := []string{"id", "name"}; !slices.Equal(add.GetInclude(), want) || !slices.Equal(add.GetColumns(), []string{"c"}) {
+					t.Errorf("the index is made on %v, including %v", add.GetColumns(), add.GetInclude())
+				}
+			},
+		},
+		"a table the login may not read all of": {
+			change: func(a, b *SchemaSnapshot) {
+				relationIn(a, "t").SetUnreadable("Not its checks.")
+				relationIn(a, "t").SetConstraints(nil)
+				n := tableOf("a", "n", columnOf("id", "integer", false, ""))
+				n.SetUnreadable("Not its defaults.")
+				a.Relations = append(a.Relations, n)
+			},
+			want: []string{"table:n add by hand", "table:t change by hand"},
+			check: func(t *testing.T, ds []*dbselectv1.SchemaDifference) {
+				if d := differenceOf(t, ds, "table:t"); d.GetReason() != "it is not compared. Not its checks." {
+					t.Errorf("reason %q", d.GetReason())
+				}
+			},
+		},
 	}
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {

@@ -224,6 +224,7 @@ type indexOut struct {
 	Name    string   `json:"name"`
 	Columns []string `json:"columns"`
 	Unique  bool     `json:"unique,omitempty"`
+	Include []string `json:"include,omitempty"`
 }
 
 type describeTableOut struct {
@@ -282,7 +283,7 @@ func (s *Server) describeTable(ctx context.Context, _ *mcp.CallToolRequest, in d
 		}
 		for _, index := range relation.GetIndexes() {
 			if !index.GetPrimary() {
-				out.Indexes = append(out.Indexes, indexOut{Name: index.GetName(), Columns: index.GetColumns(), Unique: index.GetUnique()})
+				out.Indexes = append(out.Indexes, indexOut{Name: index.GetName(), Columns: index.GetColumns(), Unique: index.GetUnique(), Include: index.GetInclude()})
 			}
 		}
 		switch relation.GetKind() {

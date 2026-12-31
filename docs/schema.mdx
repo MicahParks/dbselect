@@ -75,7 +75,7 @@ Change a table's columns, keys, and indexes on its **Structure** tab, then apply
 />
 
 - **Add column** is on the bar. It asks for the column's **Name**, **Type**, and **Default**, and whether it **Takes NULL**. Write the type as the database does, or pick one of its usual types under **Common**.
-- **Edit**, on a column, changes the same things and its comment. **Drop** removes the column.
+- **Edit**, on a column, changes the same things and its comment. A new type keeps the column's collation, if the type holds text. **Drop** removes the column, and on SQL Server its default first.
 - **Add key**, at **Keys and constraints**, adds a key or a check. It offers the kinds the database adds to a table that exists: **Primary key**, **Unique key**, **Foreign key**, and **Check**. Where a database adds only checks, it's **Add check**.
 - **Add index**, at **Indexes**, adds an index on the columns you list, in order. Turn on **Unique** to make no two rows share their values.
 - **Drop** removes a key, a constraint, or an index, if the database can drop it.

@@ -17,6 +17,8 @@ const declared = "CREATE TABLE `people` (\n" +
 	"  `seen` timestamp NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,\n" +
 	"  `extra` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_bin DEFAULT NULL CHECK (json_valid(`extra`)),\n" +
 	"  `hidden` int DEFAULT (1 + 2) /*!80023 INVISIBLE */,\n" +
+	"  `packed` varchar(100) /*M!100301 COMPRESSED*/ CHARACTER SET latin1 COLLATE latin1_swedish_ci DEFAULT 'q',\n" +
+	"  `total` int GENERATED ALWAYS AS ((`id` + 1)) STORED COMMENT 'gen',\n" +
 	"  PRIMARY KEY (`id`),\n" +
 	"  UNIQUE KEY `people_name` (`na``me`)\n" +
 	") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4"
@@ -68,9 +70,33 @@ func TestRedefine(t *testing.T) {
 			column: "id", change: change("bigint", nil),
 			want: "bigint NOT NULL AUTO_INCREMENT",
 		},
-		"a type drops the old type's character set, and keeps the default and the comment": {
+		"a type of text keeps the character set, the default, and the comment": {
 			column: "na`me", change: change(" text ", nil),
-			want: "text NOT NULL DEFAULT 'it''s, (new)' COMMENT 'full, name'",
+			want: "text CHARACTER SET latin1 COLLATE latin1_bin NOT NULL DEFAULT 'it''s, (new)' COMMENT 'full, name'",
+		},
+		"a type of text that names a collation has its own": {
+			column: "na`me", change: change("varchar(120) COLLATE utf8mb4_bin", nil),
+			want: "varchar(120) COLLATE utf8mb4_bin NOT NULL DEFAULT 'it''s, (new)' COMMENT 'full, name'",
+		},
+		"a type of a character set of its own drops the old one": {
+			column: "na`me", change: change("nvarchar(120)", nil),
+			want: "nvarchar(120) NOT NULL DEFAULT 'it''s, (new)' COMMENT 'full, name'",
+		},
+		"a type that is not text drops the character set": {
+			column: "na`me", change: change("varbinary(100)", nil),
+			want: "varbinary(100) NOT NULL DEFAULT 'it''s, (new)' COMMENT 'full, name'",
+		},
+		"an ENUM of labels that name a character set keeps it": {
+			column: "na`me", change: change("enum('binary', 'collate')", nil),
+			want: "enum('binary', 'collate') CHARACTER SET latin1 COLLATE latin1_bin NOT NULL DEFAULT 'it''s, (new)' COMMENT 'full, name'",
+		},
+		"a compressed column stays one": {
+			column: "packed", change: change("varchar(200)", proto.Bool(false)),
+			want: "varchar(200) /*M!100301 COMPRESSED*/ CHARACTER SET latin1 COLLATE latin1_swedish_ci NOT NULL DEFAULT 'q'",
+		},
+		"a generated column says whether it takes NULL after its expression": {
+			column: "total", change: change("bigint", proto.Bool(false)),
+			want: "bigint GENERATED ALWAYS AS ((`id` + 1)) STORED NOT NULL COMMENT 'gen'",
 		},
 		"a type replaces its unsigned": {
 			column: "score", change: change("decimal(8,3)", nil),

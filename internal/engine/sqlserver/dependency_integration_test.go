@@ -352,7 +352,7 @@ func dependencyChanges() []enginetest.DependencyChange {
 			Of: orders, Column: "total",
 			Want: []string{
 				"check deps.orders.orders_total (total) recorded stops",
-				"default deps.orders.orders_total_df (total) recorded stops",
+				"default deps.orders.orders_total_df (total) recorded goes",
 				"index deps.orders.orders_open (status, total) recorded stops",
 				"generated column deps.orders.twice (total) recorded stops",
 				"view deps.bound_orders (total) recorded stops",
@@ -365,7 +365,7 @@ func dependencyChanges() []enginetest.DependencyChange {
 				"procedure deps.list_all (total) recorded unknown",
 				"synonym deps.sales recorded",
 			},
-			Unblock: [][]string{drop("deps.orders", "orders_total"), drop("deps.orders", "orders_total_df"), {"DROP INDEX orders_open ON deps.orders"}, {"ALTER TABLE deps.orders DROP COLUMN twice"}, boundView, boundFunction},
+			Unblock: [][]string{drop("deps.orders", "orders_total"), {"DROP INDEX orders_open ON deps.orders"}, {"ALTER TABLE deps.orders DROP COLUMN twice"}, boundView, boundFunction},
 			Use:     of("deps.open_orders", "deps.all_orders", "deps.spent", "deps.orders_of", "deps.lines_total", "deps.sales"),
 		},
 		{
@@ -390,7 +390,7 @@ func dependencyChanges() []enginetest.DependencyChange {
 				"foreign key deps.customers.customers_latest (id) recorded stops",
 				"foreign key deps.Order Lines.lines_order (id) recorded stops",
 				"key deps.orders.orders_pk (id) recorded stops",
-				"default deps.orders.orders_id_df (id) recorded stops",
+				"default deps.orders.orders_id_df (id) recorded goes",
 				"view deps.bound_orders (id) recorded stops",
 				"view deps.open_orders (id) recorded breaks",
 				"view deps.all_orders (id) recorded breaks",
@@ -402,7 +402,7 @@ func dependencyChanges() []enginetest.DependencyChange {
 				"procedure deps.list_all (id) recorded unknown",
 				"synonym deps.sales recorded",
 			},
-			Unblock: [][]string{drop("deps.orders", "orders_parent"), drop("deps.customers", "customers_latest"), drop("deps.[Order Lines]", "lines_order"), drop("deps.orders", "orders_pk"), drop("deps.orders", "orders_id_df"), boundView},
+			Unblock: [][]string{drop("deps.orders", "orders_parent"), drop("deps.customers", "customers_latest"), drop("deps.[Order Lines]", "lines_order"), drop("deps.orders", "orders_pk"), boundView},
 			Use:     of("deps.open_orders", "deps.all_orders", "deps.orders_of", "deps.mark_paid", "deps.staged", "deps2.report", "deps.lines_total"),
 		},
 		{

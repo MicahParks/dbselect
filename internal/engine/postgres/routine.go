@@ -24,8 +24,11 @@ var (
 )
 
 // routineIDSQL is a routine's id: its name and the types it takes, which are what PostgreSQL tells overloads by. A
-// function and a procedure share their names.
-const routineIDSQL = `p.proname || '(' || pg_catalog.oidvectortypes(p.proargtypes) || ')'`
+// function and a procedure share their names. CockroachDB's own functions may take a type its pg_type does not hold,
+// which its oidvectortypes refuses.
+const routineIDSQL = `p.proname || '(' || CASE WHEN EXISTS (
+         SELECT 1 FROM unnest(p.proargtypes) AS a(t) WHERE NOT EXISTS (SELECT 1 FROM pg_catalog.pg_type y WHERE y.oid = a.t))
+       THEN pg_catalog.pg_get_function_identity_arguments(p.oid) ELSE pg_catalog.oidvectortypes(p.proargtypes) END || ')'`
 
 // refcursor is the type of a cursor's name.
 const refcursor = "refcursor"

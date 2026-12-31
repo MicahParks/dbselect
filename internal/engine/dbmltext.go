@@ -465,6 +465,9 @@ func (d *dbmlWriter) indexLine(table string, i *dbselectv1.Index) (string, bool)
 	if descendingEnd.MatchString(i.GetDefinition()) {
 		d.omit("index's descendingEnd order", "indexes' descendingEnd order", name)
 	}
+	if len(i.GetInclude()) > 0 {
+		d.omit("index's included columns", "indexes' included columns", name)
+	}
 	kind := ""
 	if i.GetUnique() {
 		kind = "unique"

@@ -158,7 +158,10 @@
           ],
           "unique": true,
           "method": "nonclustered",
-          "definition": "CREATE UNIQUE NONCLUSTERED INDEX [everything_day] ON [dbselect_kept].[everything] ([day]) WHERE ([part]>(0))"
+          "definition": "CREATE UNIQUE NONCLUSTERED INDEX [everything_day] ON [dbselect_kept].[everything] ([day] DESC) INCLUDE ([note]) WHERE ([part]>(0))",
+          "include": [
+            "note"
+          ]
         },
         {
           "name": "everything_pair",

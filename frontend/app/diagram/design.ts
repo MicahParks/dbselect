@@ -200,7 +200,9 @@ export function columnCascade(
         .map(foreignKey),
     ],
     indexes: relation.indexes
-      .filter((i) => i.columns.includes(column) && !own.some((c) => c.name === i.name))
+      .filter(
+        (i) => [...i.columns, ...i.include].includes(column) && !own.some((c) => c.name === i.name),
+      )
       .map((i) => i.name),
   };
 }

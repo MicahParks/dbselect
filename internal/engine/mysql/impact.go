@@ -315,7 +315,7 @@ func (a assessing) retype(from impactColumn, dataType string) *dbselectv1.Change
 	if enumType.MatchString(dataType) && enumType.MatchString(from.dataType) {
 		labels, more := enumLabels(from.dataType), enumLabels(dataType)
 		switch {
-		case from.collation != a.collation || len(more) > 255 || len(labels) > 255:
+		case len(more) > 255 || len(labels) > 255:
 			return engine.NotKnown("dbSelect has not measured this change of an ENUM.")
 		case len(more) >= len(labels) && slices.Equal(more[:len(labels)], labels):
 			return instant()
@@ -327,12 +327,6 @@ func (a assessing) retype(from impactColumn, dataType string) *dbselectv1.Change
 	switch {
 	case !wasPlain || !isPlain:
 		return engine.NotKnown("dbSelect has no rule for a change between these types.")
-	case from.collation != "" && from.collation != a.collation:
-		// The type is declared without the column's own character set, so the column takes the table's.
-		if strings.HasPrefix(is, "varchar") || strings.HasPrefix(is, "char") || strings.HasSuffix(is, "text") {
-			return engine.NotKnown("The column's collation is not the table's, and dbSelect has not measured changing both.")
-		}
-		return copied()
 	case was == is:
 		return instant()
 	}

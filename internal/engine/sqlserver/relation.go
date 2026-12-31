@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"google.golang.org/protobuf/proto"
@@ -32,6 +33,8 @@ WHERE o.object_id = OBJECT_ID(@p1) AND o.type IN ('U', 'V')`
 	columnsSQL = `
 SELECT c.name, c.column_id, TYPE_NAME(c.user_type_id), c.max_length, c.precision, c.scale, c.is_nullable,
        c.is_identity, COALESCE(dc.definition, ''), COALESCE(dc.name, ''), COALESCE(cc.definition, ''),
+       CAST(CASE WHEN c.default_object_id <> 0 AND dc.definition IS NULL THEN 1 ELSE 0 END AS BIT),
+       CAST(CASE WHEN c.is_computed = 1 AND cc.definition IS NULL THEN 1 ELSE 0 END AS BIT),
        COALESCE((SELECT CAST(ep.value AS NVARCHAR(4000)) FROM sys.extended_properties ep
                  WHERE ep.class = 1 AND ep.major_id = c.object_id AND ep.minor_id = c.column_id AND ep.name = 'MS_Description'), ''),
        CAST(CASE WHEN EXISTS (SELECT 1 FROM sys.indexes i
@@ -57,17 +60,20 @@ FROM sys.foreign_keys fk
 JOIN sys.foreign_key_columns fkc ON fkc.constraint_object_id = fk.object_id
 WHERE fk.parent_object_id = @p1
 UNION ALL
-SELECT cc.name, 'C', COALESCE(COL_NAME(cc.parent_object_id, NULLIF(cc.parent_column_id, 0)), ''), '', '', '', '', '', cc.definition, 1
+SELECT cc.name, 'C', COALESCE(COL_NAME(cc.parent_object_id, NULLIF(cc.parent_column_id, 0)), ''), '', '', '', '', '', COALESCE(cc.definition, ''), 1
 FROM sys.check_constraints cc
 WHERE cc.parent_object_id = @p1
 ORDER BY 1, 10`
 
 	indexesSQL = `
-SELECT i.name, i.is_unique, i.is_primary_key, LOWER(i.type_desc), COL_NAME(ic.object_id, ic.column_id), COALESCE(i.filter_definition, '')
+SELECT i.name, i.is_unique, i.is_primary_key, LOWER(i.type_desc), COALESCE(COL_NAME(ic.object_id, ic.column_id), ''),
+       COALESCE(i.filter_definition, ''), CAST(CASE WHEN i.has_filter = 1 AND i.filter_definition IS NULL THEN 1 ELSE 0 END AS BIT),
+       COALESCE(ic.is_included_column, 0), COALESCE(ic.is_descending_key, 0)
 FROM sys.indexes i
-JOIN sys.index_columns ic ON ic.object_id = i.object_id AND ic.index_id = i.index_id AND ic.is_included_column = 0
+LEFT JOIN sys.index_columns ic ON ic.object_id = i.object_id AND ic.index_id = i.index_id
+     AND i.type <> 5 AND (ic.key_ordinal > 0 OR ic.is_included_column = 1 OR i.type NOT IN (1, 2))
 WHERE i.object_id = @p1 AND i.type > 0
-ORDER BY i.name, ic.key_ordinal`
+ORDER BY i.name, ic.is_included_column, ic.key_ordinal, ic.index_column_id`
 
 	triggersSQL = `
 SELECT t.name, COALESCE(OBJECT_DEFINITION(t.object_id), ''), t.is_disabled
@@ -111,6 +117,7 @@ func (d *DB) Relation(ctx context.Context, schema, name string) (*dbselectv1.Rel
 		return nil, fmt.Errorf("failed to look up the relation: %w", err)
 	}
 	target := []any{id}
+	hidden := map[string]bool{}
 	r := dbselectv1.RelationDetails_builder{
 		Schema:         proto.String(schema),
 		Name:           proto.String(name),
@@ -129,10 +136,13 @@ func (d *DB) Relation(ctx context.Context, schema, name string) (*dbselectv1.Rel
 		var columnName, dataType, defaultValue, defaultName, computed, columnComment string
 		var ordinal uint32
 		var maxLength, precision, scale int
-		var nullable, identity, primary bool
-		if err := rows.Scan(&columnName, &ordinal, &dataType, &maxLength, &precision, &scale, &nullable, &identity, &defaultValue, &defaultName, &computed, &columnComment, &primary); err != nil {
+		var nullable, identity, primary, defaultHidden, computedHidden bool
+		if err := rows.Scan(&columnName, &ordinal, &dataType, &maxLength, &precision, &scale, &nullable, &identity, &defaultValue, &defaultName, &computed,
+			&defaultHidden, &computedHidden, &columnComment, &primary); err != nil {
 			return err
 		}
+		hidden["defaults"] = hidden["defaults"] || defaultHidden
+		hidden["computed columns"] = hidden["computed columns"] || computedHidden
 		declared := typeName(dataType, maxLength, precision, scale)
 		c := dbselectv1.ColumnDetails_builder{
 			Name:       proto.String(columnName),
@@ -190,6 +200,7 @@ func (d *DB) Relation(ctx context.Context, schema, name string) (*dbselectv1.Rel
 				constraint.SetOnUpdate(strings.ReplaceAll(updateRule, "_", " "))
 			case "C":
 				constraint.SetCheck(check)
+				hidden["checks"] = hidden["checks"] || check == ""
 			}
 			if onDelete == "NO ACTION" {
 				onDelete = ""
@@ -209,13 +220,14 @@ func (d *DB) Relation(ctx context.Context, schema, name string) (*dbselectv1.Rel
 	finish()
 
 	var index *dbselectv1.Index
-	filters := map[string]string{}
+	filters, descending := map[string]string{}, map[string][]string{}
 	err = d.each(ctx, indexesSQL, target, func(rows *sql.Rows) error {
 		var indexName, method, columnName, filter string
-		var unique, primary bool
-		if err := rows.Scan(&indexName, &unique, &primary, &method, &columnName, &filter); err != nil {
+		var unique, primary, filterHidden, included, descends bool
+		if err := rows.Scan(&indexName, &unique, &primary, &method, &columnName, &filter, &filterHidden, &included, &descends); err != nil {
 			return err
 		}
+		hidden["indexes' filters"] = hidden["indexes' filters"] || filterHidden
 		if index == nil || index.GetName() != indexName {
 			index = dbselectv1.Index_builder{
 				Name:    proto.String(indexName),
@@ -226,7 +238,18 @@ func (d *DB) Relation(ctx context.Context, schema, name string) (*dbselectv1.Rel
 			filters[indexName] = filter
 			r.SetIndexes(append(r.GetIndexes(), index))
 		}
+		switch {
+		case columnName == "":
+			return nil
+		// A columnstore's columns are all marked as included, and are the ones it is on.
+		case included && !strings.HasSuffix(method, "columnstore"):
+			index.SetInclude(append(index.GetInclude(), columnName))
+			return nil
+		}
 		index.SetColumns(append(index.GetColumns(), columnName))
+		if descends {
+			descending[indexName] = append(descending[indexName], columnName)
+		}
 		if primary {
 			r.SetPrimaryKey(index.GetColumns())
 		}
@@ -237,7 +260,7 @@ func (d *DB) Relation(ctx context.Context, schema, name string) (*dbselectv1.Rel
 	}
 	rel := quote(schema, name)
 	for _, index := range r.GetIndexes() {
-		index.SetDefinition(indexDefinition(rel, index, filters[index.GetName()]))
+		index.SetDefinition(indexDefinition(rel, index, descending[index.GetName()], filters[index.GetName()]))
 	}
 
 	err = d.each(ctx, triggersSQL, target, func(rows *sql.Rows) error {
@@ -262,6 +285,7 @@ func (d *DB) Relation(ctx context.Context, schema, name string) (*dbselectv1.Rel
 		return nil, err
 	}
 	r.SetRowKey(key)
+	r.SetUnreadable(unreadable(hidden))
 	engine.CheckColumns(r, sqlsplit.TSQL)
 	return r, nil
 }
@@ -283,9 +307,44 @@ func (d *DB) rowKey(ctx context.Context, schema, name string) ([]string, error) 
 	return columns, nil
 }
 
-func indexDefinition(rel string, i *dbselectv1.Index, filter string) string {
+// unreadable says which parts of a table the login may see and not read.
+func unreadable(hidden map[string]bool) string {
+	var parts []string
+	for _, part := range []string{"defaults", "computed columns", "checks", "indexes' filters"} {
+		if hidden[part] {
+			parts = append(parts, part)
+		}
+	}
+	if len(parts) == 0 {
+		return ""
+	}
+	last := len(parts) - 1
+	if last > 0 {
+		parts[last] = "and " + parts[last]
+	}
+	separator := " "
+	if last > 1 {
+		separator = ", "
+	}
+	return "This login may not read the expressions of the table's " + strings.Join(parts, separator) + ": it needs VIEW DEFINITION on the table."
+}
+
+func indexDefinition(rel string, i *dbselectv1.Index, descending []string, filter string) string {
 	method := strings.ToUpper(i.GetMethod())
-	columns := " (" + dialect.Columns(i.GetColumns()) + ")"
+	columns := ""
+	if len(i.GetColumns()) > 0 {
+		parts := make([]string, len(i.GetColumns()))
+		for n, c := range i.GetColumns() {
+			parts[n] = dialect.Quote(c)
+			if slices.Contains(descending, c) {
+				parts[n] += " DESC"
+			}
+		}
+		columns = " (" + strings.Join(parts, ", ") + ")"
+	}
+	if len(i.GetInclude()) > 0 {
+		columns += " INCLUDE (" + dialect.Columns(i.GetInclude()) + ")"
+	}
 	if i.GetPrimary() {
 		return "PRIMARY KEY " + method + columns
 	}

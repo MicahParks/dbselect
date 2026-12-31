@@ -32,8 +32,6 @@ type Syntax struct {
 	// DollarQuotes and EscapeStrings are PostgreSQL's $tag$…$tag$ and E'…'.
 	DollarQuotes  bool
 	EscapeStrings bool
-	// AtomicBodies keeps the semicolons of a CREATE FUNCTION's or PROCEDURE's BEGIN ATOMIC … END.
-	AtomicBodies bool
 	// HashComments lets # start a comment that runs to the end of the line.
 	HashComments bool
 	// NestedComments lets /* */ nest.
@@ -50,6 +48,12 @@ type Syntax struct {
 	// BatchPrograms runs a CREATE or ALTER of a PROCEDURE, FUNCTION, or TRIGGER to its batch's end, as T-SQL
 	// does: its semicolons are its own.
 	BatchPrograms bool
+	// BatchBlocks keeps the semicolons between BEGIN and END, and the one before an ELSE, and joins the statements of
+	// a batch that use what another of them declares, since a T-SQL variable is gone with the text that declared it.
+	BatchBlocks bool
+	// SQLBodies keeps the semicolons of a PostgreSQL CREATE FUNCTION's or PROCEDURE's BEGIN ATOMIC … END, and those
+	// in the parentheses of a CREATE RULE.
+	SQLBodies bool
 	// QQuotes are Oracle's q'[…]' strings, closed by the character that pairs with the one after the quote.
 	QQuotes bool
 	// SlashUnits ends a statement at a line that holds / alone, as SQL*Plus runs its buffer, and runs a PL/SQL
@@ -73,10 +77,10 @@ type Syntax struct {
 }
 
 var (
-	PostgreSQL = Syntax{DollarQuotes: true, EscapeStrings: true, AtomicBodies: true, NestedComments: true, MetaCommands: true}
+	PostgreSQL = Syntax{DollarQuotes: true, EscapeStrings: true, NestedComments: true, MetaCommands: true, SQLBodies: true}
 	MySQL      = Syntax{Backticks: true, BackslashEscapes: true, StringQuotes: true, HashComments: true, CodeInComments: true, Blocks: true}
 	SQLite     = Syntax{Backticks: true, Brackets: true, Blocks: true}
-	TSQL       = Syntax{Brackets: true, NestedComments: true, GoBatches: true, BatchPrograms: true}
+	TSQL       = Syntax{Brackets: true, NestedComments: true, GoBatches: true, BatchPrograms: true, BatchBlocks: true}
 	Oracle     = Syntax{QQuotes: true, SlashUnits: true}
 	ClickHouse = Syntax{Backticks: true, BackslashEscapes: true, EscapedNames: true, DollarQuotes: true, HashComments: true, NestedComments: true, Ternary: true}
 	Trino      = Syntax{Blocks: true}
@@ -97,6 +101,8 @@ var (
 	plsqlUnits    = []string{"PROCEDURE", "FUNCTION", "PACKAGE", "TRIGGER", "TYPE", "LIBRARY", "JAVA"}
 	psqlStarts    = []string{"CREATE", "ALTER", "RECREATE", "EXECUTE"}
 	psqlUnits     = []string{"PROCEDURE", "FUNCTION", "TRIGGER", "PACKAGE", "BLOCK"}
+	// notBlocks follow a BEGIN that no END closes.
+	notBlocks = []string{"TRAN", "TRANSACTION", "DISTRIBUTED", "DIALOG", "CONVERSATION"}
 )
 
 const programWithin = 8
@@ -136,6 +142,7 @@ func divide(sql string, syntax Syntax, commands bool) ([]Item, error) {
 		body, closed := false, false
 		var lead [7]string
 		depth := 0
+		var sqlBody sqlBody
 		for i < len(r) && end < 0 {
 			c := r[i]
 			if commands && !token {
@@ -149,7 +156,7 @@ func divide(sql string, syntax Syntax, commands bool) ([]Item, error) {
 				end = i
 				i += len(term)
 			case c == ';' && string(term) == ";":
-				if depth == 0 && !ownsSemicolons {
+				if depth == 0 && !ownsSemicolons && !sqlBody.holds(i) && (!syntax.BatchBlocks || nextWord(r, i+1, syntax) != "ELSE") {
 					end = i
 				}
 				i++
@@ -223,6 +230,19 @@ func divide(sql string, syntax Syntax, commands bool) ([]Item, error) {
 						ownsSemicolons = ownsSemicolons || isPLSQLUnit(lead[:words])
 					}
 				}
+				if syntax.SQLBodies {
+					sqlBody.word(r, i, j, words, word, syntax)
+				}
+				if syntax.BatchBlocks {
+					switch {
+					case word == "BEGIN" && !slices.Contains(notBlocks, nextWord(r, j, syntax)), word == "CASE":
+						depth++
+					case word == "END" && depth > 0 && nextWord(r, j, syntax) != "CONVERSATION":
+						depth--
+					case word == "DECLARE":
+						read.declares = true
+					}
+				}
 				if syntax.PSQL {
 					switch {
 					case words == 1:
@@ -242,17 +262,6 @@ func divide(sql string, syntax Syntax, commands bool) ([]Item, error) {
 					ownsSemicolons = body && !closed
 				}
 				switch {
-				case syntax.AtomicBodies:
-					switch {
-					case words == 1:
-						create = word == "CREATE"
-					case !program:
-						program = create && !paren && words <= programWithin && (word == "FUNCTION" || word == "PROCEDURE")
-					case word == "BEGIN" && wordAfter(r, j) == "ATOMIC", word == "CASE" && depth > 0:
-						depth++
-					case word == "END" && depth > 0:
-						depth--
-					}
 				case !syntax.Blocks:
 				case words == 1:
 					create = word == "CREATE"
@@ -266,8 +275,12 @@ func divide(sql string, syntax Syntax, commands bool) ([]Item, error) {
 				token = true
 				i = j
 			default:
-				if c == '(' {
+				switch c {
+				case '(':
 					paren = true
+					sqlBody.parens++
+				case ')':
+					sqlBody.parens--
 				}
 				if !unicode.IsSpace(c) {
 					token = true
@@ -290,12 +303,14 @@ func divide(sql string, syntax Syntax, commands bool) ([]Item, error) {
 			i = read.statement(Item{Statement: Statement{SQL: text, Offset: start, Length: len([]rune(text))}}, i, commands)
 		}
 		if repeat > 0 {
+			read.join()
 			if repeat > 1 {
 				read.repeat(end, repeat)
 			}
 			read.batch = len(read.out)
 		}
 	}
+	read.join()
 	return read.out, nil
 }
 
@@ -719,6 +734,11 @@ func wordAfter(r []rune, i int) string {
 		j++
 	}
 	return strings.ToUpper(string(r[i:j]))
+}
+
+// nextWord is wordAfter past comments too.
+func nextWord(r []rune, i int, syntax Syntax) string {
+	return wordAfter(r, skipSpace(r, i, syntax))
 }
 
 func at(r []rune, i int) rune {

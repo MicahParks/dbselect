@@ -44,6 +44,8 @@ var setup = []string{
 	"DROP PROCEDURE IF EXISTS greet",
 	"DROP SEQUENCE IF EXISTS tickets",
 	"DROP PROCEDURE IF EXISTS twice",
+	// The browser specs make it on the same server.
+	"DROP PROCEDURE IF EXISTS e2e_routine",
 	"DROP TABLE IF EXISTS pets, people, nokey, codes, audit, imported, altered, renamed, made, console_rows, docs",
 	`CREATE TABLE people (
 		id INT IDENTITY(1, 1) CONSTRAINT people_pk PRIMARY KEY,

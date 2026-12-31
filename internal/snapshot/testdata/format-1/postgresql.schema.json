@@ -235,7 +235,10 @@
             "lower(note)"
           ],
           "method": "btree",
-          "definition": "CREATE INDEX everything_lower ON dbselect_kept.everything USING btree (lower(note)) INCLUDE (part)"
+          "definition": "CREATE INDEX everything_lower ON dbselect_kept.everything USING btree (lower(note)) INCLUDE (part)",
+          "include": [
+            "part"
+          ]
         },
         {
           "name": "everything_pair",

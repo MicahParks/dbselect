@@ -1388,7 +1388,7 @@ func viewReadings(text string) []reading {
 // retype is a column's type and the one it is given.
 type retype struct {
 	from, to columnType
-	// table and column are their collations: a new type written without one takes the table's.
+	// table and column are their collations: a new type of text keeps the column's, unless it names one.
 	table, column string
 }
 
@@ -1460,10 +1460,13 @@ func (r *dependencyReader) retype(ctx context.Context, details *dbselectv1.Relat
 	if err != nil {
 		return t, fmt.Errorf("failed to read the column's collation: %w", err)
 	}
+	if t.column != "" && takesCharset(r.q.Change.DataType) {
+		t.table = t.column
+	}
 	return t, nil
 }
 
-// recollates is a new type that takes the table's collation from a column that has another.
+// recollates is a new type that takes another collation than the column has.
 func (t retype) recollates() bool { return t.column != "" && t.column != t.table }
 
 // same is a new type that changes nothing.

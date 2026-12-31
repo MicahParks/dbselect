@@ -25,7 +25,7 @@ func testCompare(t *testing.T, url string) {
 			"CREATE SEQUENCE {schema}.cmp_seq",
 			"CREATE TYPE {schema}.cmp_mood AS ENUM ('it''s fine', 'a|b')",
 		},
-		DBML: []string{"functions and procedures: cmp_touch", "sequences: cmp_new_seq, cmp_seq", "triggers: cmp_trg on cmp_t", "views: cmp_new_v, cmp_v"},
+		DBML: []string{"functions and procedures: cmp_touch", "indexes' included columns: cmp_t_qty_idx on cmp_t", "sequences: cmp_new_seq, cmp_seq", "triggers: cmp_trg on cmp_t", "views: cmp_new_v, cmp_v"},
 		Made: []string{"enum:cmp state", "table:cmp_t/index:cmp_t_expr_idx", "table:cmp_types/index:cmp_types_key"},
 		Types: []string{
 			`CREATE TYPE {schema}."cmp state" AS ENUM ('new', 'it''s "done"', '1')`,
@@ -47,7 +47,7 @@ func testCompare(t *testing.T, url string) {
 				CONSTRAINT cmp_t_parent_fk FOREIGN KEY (parent_id) REFERENCES {schema}.cmp_parent (id) ON DELETE CASCADE,
 				CONSTRAINT cmp_t_qty_check CHECK (qty >= 0))`,
 			"CREATE INDEX cmp_t_note_index ON {schema}.cmp_t (note)",
-			"CREATE INDEX cmp_t_qty_idx ON {schema}.cmp_t (qty)",
+			"CREATE INDEX cmp_t_qty_idx ON {schema}.cmp_t (qty) INCLUDE (note)",
 			"CREATE INDEX cmp_t_expr_idx ON {schema}.cmp_t (lower(note))",
 			"CREATE TRIGGER cmp_trg BEFORE INSERT OR UPDATE ON {schema}.cmp_t FOR EACH ROW EXECUTE FUNCTION {schema}.cmp_touch()",
 			"COMMENT ON TABLE {schema}.cmp_t IS 'compared'",

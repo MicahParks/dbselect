@@ -64,7 +64,7 @@ var impactCases = map[string]et.ImpactCase{
 	"widen a short varchar past 255":  {Change: et.Retype("tiny", "varchar(100)")},
 	"narrow a varchar":                {Change: et.Retype("email", "varchar(40)")},
 	"widen a varbinary":               {Change: et.Retype("bytes", "varbinary(200)")},
-	"widen another character set":     {Change: et.Retype("latin", "varchar(60)"), Unknown: true},
+	"widen another character set":     {Change: et.Retype("latin", "varchar(60)")},
 	"TEXT to MEDIUMTEXT":              {Change: et.Retype("note", "mediumtext")},
 	"integer to BIGINT":               {Change: et.Retype("qty", "bigint")},
 	"the same integer":                {Change: et.Retype("qty", "INTEGER")},
@@ -384,8 +384,8 @@ func TestImpactUnasked(t *testing.T) {
 		"a new type":  et.Retype("qty", "bigint"),
 		"NOT NULL":    et.SetNullable("qty", false),
 		"an index":    et.AddIndex("impact_uni", false, "pad"),
-		"a check":     et.AddCheck("impact_added", "qty >= 0"),
-		"foreign key": et.AddForeignKey("impact_added_fk", "fk", schema, "impact_large_parent", "id"),
+		"a check":     et.AddCheck("impact_large_added", "qty >= 0"),
+		"foreign key": et.AddForeignKey("impact_large_added_fk", "fk", schema, "impact_large_parent", "id"),
 	}
 	for name, server := range servers {
 		t.Run(name, func(t *testing.T) {

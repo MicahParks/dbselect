@@ -60,14 +60,14 @@ LEFT JOIN sys.tables t ON t.object_id = o.object_id
 WHERE o.object_id = OBJECT_ID(@p1) AND o.type IN ('U', 'V')`
 
 const impactColumnsSQL = `
-SELECT c.name, TYPE_NAME(c.user_type_id), c.max_length, c.precision, c.scale, c.is_nullable, COALESCE(c.collation_name, ''),
+SELECT c.name, TYPE_NAME(c.user_type_id), c.max_length, c.precision, c.scale, c.is_nullable,
        CAST(CASE WHEN c.is_computed = 1 OR c.is_identity = 1 OR c.is_sparse = 1 OR c.user_type_id <> c.system_type_id THEN 1 ELSE 0 END AS BIT)
 FROM sys.columns c WHERE c.object_id = @p1`
 
 const impactIndexesSQL = `SELECT i.name, i.type FROM sys.indexes i WHERE i.object_id = @p1 AND i.name IS NOT NULL`
 
 type impactColumn struct {
-	dataType, collation         string
+	dataType                    string
 	maxLength, precision, scale int
 	nullable, special           bool
 }
@@ -102,7 +102,7 @@ func (d *DB) Assess(ctx context.Context, schema, name string, changes []*dbselec
 	err = d.each(ctx, impactColumnsSQL, []any{id}, func(rows *sql.Rows) error {
 		var column string
 		var c impactColumn
-		if err := rows.Scan(&column, &c.dataType, &c.maxLength, &c.precision, &c.scale, &c.nullable, &c.collation, &c.special); err != nil {
+		if err := rows.Scan(&column, &c.dataType, &c.maxLength, &c.precision, &c.scale, &c.nullable, &c.special); err != nil {
 			return err
 		}
 		a.columns[column] = c
@@ -182,7 +182,7 @@ func (a assessing) judge(ctx context.Context, c *dbselectv1.TableChange) (*dbsel
 	case dbselectv1.TableChange_AddIndex_case:
 		i := c.GetAddIndex()
 		impact := engine.Known(blocksWrites, indexes, shared, "It reads every row to build the index.")
-		return a.online(impact, engine.CreateIndex(i.GetUnique())+quote(engine.AddedIndexName(a.name, i))+" ON "+a.rel+" ("+dialect.Columns(i.GetColumns())+") WITH (ONLINE = ON);"), nil
+		return a.online(impact, engine.CreateIndex(i.GetUnique())+quote(engine.AddedIndexName(a.name, i))+" ON "+a.rel+engine.IndexColumns(dialect, i)+" WITH (ONLINE = ON);"), nil
 	case dbselectv1.TableChange_DropColumn_case, dbselectv1.TableChange_RenameColumn_case, dbselectv1.TableChange_RenameIndex_case,
 		dbselectv1.TableChange_RenameConstraint_case, dbselectv1.TableChange_RenameTable_case, dbselectv1.TableChange_SetComment_case,
 		dbselectv1.TableChange_SetColumnComment_case, dbselectv1.TableChange_AddTrigger_case, dbselectv1.TableChange_ReplaceTrigger_case,
@@ -288,8 +288,6 @@ func (a assessing) alterColumn(ctx context.Context, change *dbselectv1.TableChan
 	switch {
 	case column.special || !wasPlain || !isPlain:
 		return engine.NotKnown("dbSelect has no rule for a change to a column of this type or with these attributes."), nil
-	case column.collation != "" && column.collation != a.collation:
-		return engine.NotKnown("The column's collation is not the database's, and dbSelect has not measured changing both."), nil
 	}
 	reason := ""
 	switch {
