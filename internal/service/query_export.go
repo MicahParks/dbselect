@@ -8,6 +8,7 @@ import (
 	"io"
 	"math"
 	"os"
+	"path/filepath"
 	"time"
 
 	"connectrpc.com/connect/v2"
@@ -134,6 +135,14 @@ func keepsDataFiles(db engine.DB, path string) error {
 		for _, f := range open {
 			if from, err := os.Stat(f.GetPath()); err == nil && os.SameFile(from, to) {
 				return connect.NewError(connect.CodeInvalidArgument, fmt.Sprintf("%s is open in this connection: choose another file to write", name))
+			}
+		}
+		// A dump may be a folder, each file in it a table's rows.
+		if dump, ok := db.(engine.DumpFile); ok {
+			folder, err := os.Stat(dump.Dump().GetPath())
+			beside, err2 := os.Stat(filepath.Dir(name))
+			if err == nil && err2 == nil && folder.IsDir() && os.SameFile(folder, beside) {
+				return connect.NewError(connect.CodeInvalidArgument, fmt.Sprintf("%s is a file of the dump open in this connection: choose another file to write", name))
 			}
 		}
 	}

@@ -21,6 +21,10 @@ func readAll(t *testing.T, content []byte) {
 	if err := os.WriteFile(path, content, 0o600); err != nil {
 		t.Fatal(err)
 	}
+	readPath(t, path)
+}
+
+func readPath(t *testing.T, path string) {
 	d, err := Open(path)
 	if err != nil {
 		return

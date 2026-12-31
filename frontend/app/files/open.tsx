@@ -192,15 +192,16 @@ export function FileOpener() {
       mutate({ paths: chosen, purpose });
     }
   };
-  const askFolder = async () => {
+  const askFolder = async (purpose: Purpose | null = null) => {
     const pick = desktop()?.pickFolder;
     if (!pick) {
+      wanted = purpose;
       return ask();
     }
     const folder = await pick();
     if (folder) {
       reset();
-      mutate({ paths: [folder] });
+      mutate({ paths: [folder], purpose });
     }
   };
   // What the listeners below call, which outlive the render that made them.
@@ -252,7 +253,7 @@ export function FileOpener() {
       id: "open-folder",
       group: "Connections",
       label: "Open a folder…",
-      detail: "every data file directly in it",
+      detail: "every data file directly in it, or pg_dump's folder",
       icon: faFolderOpen,
       keywords: "files csv excel json dbf directory",
       run: () => void askFolder(),
@@ -264,6 +265,15 @@ export function FileOpener() {
       icon: faFileZipper,
       keywords: "pg_dump mysqldump mariadb backup sql dmp restore",
       run: () => pickFile(dumpPurpose),
+    },
+    {
+      id: "open-dump-folder",
+      group: "Connections",
+      label: "Open a dump folder…",
+      detail: "pg_dump -Fd",
+      icon: faFolderOpen,
+      keywords: "pg_dump directory parallel jobs toc.dat backup restore",
+      run: () => void askFolder({ ...dumpPurpose, example: "~/backups/shop" }),
     },
   ]);
   const dumpPurpose: Purpose = {
@@ -324,8 +334,8 @@ export function FileOpener() {
           >
             <span slot="hint">
               {purpose
-                ? "A file on the machine dbSelect runs on. It is opened read-only: dbSelect never writes to it."
-                : "One path a line, on the machine dbSelect runs on. A folder opens the data files directly in it. Each file is a table, and each sheet of a workbook, opened read-only: dbSelect never writes to it."}
+                ? "A file, or pg_dump's folder, on the machine dbSelect runs on. It is opened read-only: dbSelect never writes to it."
+                : "One path a line, on the machine dbSelect runs on. A folder opens the data files directly in it, or the dump it is. Each file is a table, and each sheet of a workbook, opened read-only: dbSelect never writes to it."}
             </span>
           </wa-textarea>
           {open.isError && <ErrorCallout title="Nothing was opened" error={open.error} />}

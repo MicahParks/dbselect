@@ -55,6 +55,10 @@ import {
 } from "./helpers";
 
 const desktopDir = resolve(import.meta.dirname, "../../desktop");
+const dumpFolder = resolve(
+  import.meta.dirname,
+  "../../internal/engine/files/testdata/dumps/small-folder",
+);
 const electronPath = createRequire(join(desktopDir, "package.json"))("electron") as string;
 // The window's page, which the shell serves from the binary through a pipe.
 const appURL = /^dbselect:\/\/app\//;
@@ -388,6 +392,8 @@ test("the OS file dialog opens several CSV files together", async ({}, testInfo)
           "lz4",
           "backup",
           "dmp",
+          "tar",
+          "dat",
         ],
       },
       { name: "All files", extensions: ["*"] },
@@ -406,6 +412,14 @@ test("a folder opens every data file directly in it", async ({}, testInfo) => {
   await expect(fileTable(window, "my orders")).toBeVisible();
   await fileTable(window, "events").click();
   await expect(pageRange(window)).toHaveText("1–3 of 3");
+});
+
+test("a dump's folder opens by the folder dialog, as a dump", async () => {
+  const window = await connectScreen();
+  await answerOpenDialogs({ "Choose a folder": dumpFolder });
+  await searchPalette(window, "Open a dump folder");
+  await window.keyboard.press("Enter");
+  await expect(window.getByText("Whole: it ends as pg_dump ends a dump.")).toBeVisible();
 });
 
 test("a file dropped on the window opens, and one dropped on open files joins them", async ({}, testInfo) => {

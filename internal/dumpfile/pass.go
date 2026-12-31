@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"regexp"
 	"slices"
 	"strings"
@@ -415,7 +416,7 @@ func (d *Dump) comments(text string) {
 
 // index reads through an archive's entry once, for how many rows it holds and where. It is called under the lock.
 func (d *Dump) index(t *Table) {
-	if !t.lazy || t.indexing || t.settled || d.closed {
+	if !t.lazy || t.stream == nil || t.indexing || t.settled || d.closed {
 		return
 	}
 	t.indexing = true
@@ -431,11 +432,15 @@ func (d *Dump) index(t *Table) {
 		case errors.Is(err, context.Canceled):
 		default:
 			t.finished = true
+			if t.member != nil {
+				err = fmt.Errorf("%s: %w", t.file, err)
+				t.short = true
+			}
 			if t.err == nil {
 				t.err = err
 			}
 		}
-		if changed := d.source.changed(); changed != nil && !d.closed {
+		if changed := t.changed(); changed != nil && !d.closed {
 			t.err = changed
 			t.finished = true
 		}
@@ -458,6 +463,15 @@ func (d *Dump) entry(ctx context.Context, t *Table) error {
 		p.body = &b
 		if err := p.rowsOf(t, 0, 0, inside); err != nil {
 			return err
+		}
+		if t.member != nil {
+			// The sum a compressed file ends with is told only at its end.
+			if err := p.failed(); err != nil {
+				return err
+			}
+			if _, err := io.Copy(io.Discard, raw); err != nil {
+				return err
+			}
 		}
 		d.mu.Lock()
 		t.settled = true

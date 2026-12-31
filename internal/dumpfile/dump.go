@@ -8,6 +8,7 @@ package dumpfile
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -57,6 +58,9 @@ type Dump struct {
 	reads  sync.WaitGroup
 	// done is how much of the file the read through it has read.
 	done atomic.Int64
+	// members are the files of a folder or a tar, whose list is the source or in it, and total their size.
+	members *members
+	total   int64
 
 	mu sync.Mutex
 	// news is closed, and made again, when something a call may wait for has happened.
@@ -138,12 +142,17 @@ var (
 	ofScript   = regexp.MustCompile(`(?mi)^\s*(CREATE\s+(UNLOGGED\s+)?TABLE|INSERT\s+INTO|COPY\s+\S+.*\sFROM\s+stdin)\s*`)
 )
 
+// inTar reports a tar as pg_dump writes it, its list the first file.
+func inTar(raw []byte) bool {
+	return len(raw) > 262 && string(raw[257:262]) == "ustar" && bytes.HasPrefix(raw, []byte(listName+"\x00"))
+}
+
 // otherFormat names a file that is a dump of a kind that is not read, by its first bytes.
 func otherFormat(path string, raw []byte) string {
 	ext := strings.ToLower(filepath.Ext(path))
 	switch {
-	case len(raw) > 262 && string(raw[257:262]) == "ustar" && (bytes.HasPrefix(raw, []byte("toc.dat\x00")) || ext == ".tar"):
-		return "is a pg_dump tar archive, which dbSelect does not read yet"
+	case ext == ".tar" && len(raw) > 262 && string(raw[257:262]) == "ustar" && !inTar(raw):
+		return "is a tar archive that pg_dump did not write: unpack it first"
 	case bytes.HasPrefix(raw, []byte{0x6d, 0xe2, 0x99, 0x81}):
 		return "is a mongodump archive"
 	case ext == ".bacpac":
@@ -163,8 +172,6 @@ func folder(path string) string {
 		return err == nil
 	}
 	switch {
-	case has("toc.dat"):
-		return "is a pg_dump directory archive, which dbSelect does not read yet"
 	case has("@.json"):
 		return "is a MySQL Shell dump, which dbSelect does not read yet"
 	case has("metadata"):
@@ -173,16 +180,32 @@ func folder(path string) string {
 	return ""
 }
 
+// hasList reports a folder that pg_dump wrote. Other programs too may name a file of theirs as it names its list.
+func hasList(path string) bool {
+	info, err := os.Lstat(filepath.Join(path, listName))
+	if err != nil {
+		return false
+	}
+	f, err := os.Open(filepath.Join(path, listName))
+	if err != nil || !info.Mode().IsRegular() {
+		return err == nil
+	}
+	defer f.Close()
+	head := make([]byte, len(archiveMagic))
+	n, _ := io.ReadFull(f, head)
+	return strings.HasPrefix(archiveMagic, string(head[:n]))
+}
+
 // Is reports a file that reads as a dump, though Open may refuse it by name.
 func Is(path string) bool {
 	if info, err := os.Stat(path); err == nil && info.IsDir() {
-		return folder(path) != ""
+		return hasList(path) || folder(path) != ""
 	}
 	raw, text, how, err := start(path)
 	if raw == nil {
 		return false
 	}
-	if otherFormat(path, raw) != "" || bytes.HasPrefix(raw, []byte(archiveMagic)) {
+	if otherFormat(path, raw) != "" || inTar(raw) || bytes.HasPrefix(raw, []byte(archiveMagic)) {
 		return true
 	}
 	if err != nil {
@@ -198,11 +221,18 @@ func Is(path string) bool {
 
 // Open opens a dump and begins to read it. It returns once its list of tables, or its first bytes, are read.
 func Open(path string) (*Dump, error) {
+	var beside *members
 	if info, err := os.Stat(path); err == nil && info.IsDir() {
-		if why := folder(path); why != "" {
-			return nil, refuse("%s", why)
+		if !hasList(path) {
+			return nil, refuse("%s", cmp.Or(folder(path), "is a folder that is no dump"))
 		}
-		return nil, refuse("is a folder that is no dump")
+		path = filepath.Join(path, listName)
+	}
+	if filepath.Base(path) == listName {
+		if info, err := os.Lstat(path); err == nil && !info.Mode().IsRegular() {
+			return nil, refuse("holds toc.dat, which is a link or no file: dbSelect reads only the files pg_dump wrote there")
+		}
+		beside = &members{format: "directory archive", folder: filepath.Dir(path), named: map[string]bool{}}
 	}
 	raw, text, how, err := start(path)
 	if err != nil {
@@ -214,7 +244,8 @@ func Open(path string) (*Dump, error) {
 	if why := otherFormat(path, raw); why != "" {
 		return nil, refuse("%s", why)
 	}
-	custom := bytes.HasPrefix(raw, []byte(archiveMagic))
+	isTar := inTar(raw)
+	custom := isTar || bytes.HasPrefix(raw, []byte(archiveMagic))
 	if !custom {
 		switch {
 		case bytes.HasPrefix(text, []byte(archiveMagic)):
@@ -240,6 +271,20 @@ func Open(path string) (*Dump, error) {
 	}
 	d.ctx, d.stop = context.WithCancel(context.Background())
 	d.facts.Compression = string(how)
+	if custom {
+		// A custom archive may be called toc.dat too: its header says what it is.
+		if len(raw) > formatAt && raw[formatAt] == besideFormat {
+			d.members = beside
+		}
+		if isTar {
+			d.members, err = openTar(s)
+		}
+	}
+	if err != nil {
+		d.stop()
+		_ = s.file.Close()
+		return nil, err
+	}
 	if custom {
 		err = d.openArchive()
 	} else {

@@ -48,6 +48,9 @@ func ended(t testing.TB, d *Dump) Status {
 			t.Fatalf("Grown: %v", err)
 		}
 		if !more {
+			if d.members != nil {
+				_ = d.wait(ctx, func() (bool, error) { return d.state != Reading, nil })
+			}
 			return d.Status()
 		}
 		n = len(d.Tables())

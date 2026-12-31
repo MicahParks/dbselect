@@ -20,6 +20,7 @@ import {
   cutTable,
   dumpQuery,
   foundSoFar,
+  cutByFile,
   isBroken,
   isUnsettled,
   lostTables,
@@ -276,7 +277,8 @@ function verdictOf(dump: Dump) {
 
 /** Broken says over the whole tab where a dump breaks off, and which tables have no rows for it. */
 function Broken({ dump }: { dump: Dump }) {
-  const lost = lostTables(dump);
+  const byFile = cutByFile(dump);
+  const lost = byFile ? dump.tables.filter((t) => t.error !== "") : lostTables(dump);
   const cut = cutTable(dump);
   return (
     <DumpCallout variant="danger">
@@ -290,7 +292,13 @@ function Broken({ dump }: { dump: Dump }) {
           </>
         ) : (
           <>
-            <strong>{nameOf(dump)} is cut short.</strong> It ends
+            <strong>{nameOf(dump)} is cut short.</strong>
+          </>
+        )}
+        {dump.state === DumpState.CUT && !byFile && (
+          <>
+            {" "}
+            It ends
             {dump.endLine > 0n && ` at line ${formatCount(dump.endLine)}`}
             {cut !== "" && (
               <>
@@ -305,11 +313,16 @@ function Broken({ dump }: { dump: Dump }) {
       {lost.length > 0 && (
         <wa-details appearance="plain" className="dump-fold">
           <span slot="summary">
-            {countOf(lost.length, "table has", "tables have")} no rows here
+            {byFile
+              ? `${countOf(lost.length, "table")} not whole here`
+              : `${countOf(lost.length, "table has", "tables have")} no rows here`}
           </span>
           <ul className="dump-lost mono">
             {lost.map((t) => (
-              <li key={`${t.schema}.${t.name}`}>{t.name}</li>
+              <li key={`${t.schema}.${t.name}`}>
+                {t.name}
+                {t.error !== "" && `: ${t.error}`}
+              </li>
             ))}
           </ul>
         </wa-details>
@@ -343,7 +356,7 @@ function Tiles({ dump }: { dump: Dump }) {
 }
 
 function readWhole(dump: Dump): string {
-  return dump.listsTables
+  return dump.format === "custom archive"
     ? "each table as it is opened"
     : isBroken(dump)
       ? `${formatBytes(dump.readBytes)}, as far as it goes`

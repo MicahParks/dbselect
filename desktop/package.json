@@ -208,6 +208,12 @@
           "name": "dBASE file",
           "role": "Viewer",
           "rank": "Alternate"
+        },
+        {
+          "ext": "dump",
+          "name": "Database dump",
+          "role": "Viewer",
+          "rank": "Alternate"
         }
       ],
       "hardenedRuntime": true,

@@ -1,4 +1,12 @@
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  cpSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
 
@@ -603,6 +611,42 @@ test("a custom format archive opens, and every row of its table is written to a 
     "4,note 4,0.40",
   ]);
   expect(lines).toHaveLength(61);
+});
+
+test("a pg_dump folder opens as one dump, and a file that is not there cuts its own table alone", async ({
+  page,
+}, testInfo) => {
+  const own = join(import.meta.dirname, "../../internal/engine/files/testdata/dumps/small-folder");
+  const folder = testInfo.outputPath("shop");
+  cpSync(own, folder, { recursive: true });
+  await openDump(page, folder, "shop");
+  await expect(page.getByText("Whole: it ends as pg_dump ends a dump.")).toBeVisible();
+  await expect(tile(page, "Format")).toContainText("directory archive");
+  await expect(tile(page, "Compression")).toContainText("gzip");
+  await openTable(page, "public", "middle");
+  await expect(range(page)).toHaveText("1–25 of 60");
+
+  // The largest of its files has the rows of middle.
+  const files = readdirSync(folder).filter((name) => name !== "toc.dat");
+  const size = (name: string) => statSync(join(folder, name)).size;
+  const [largest] = files.sort((a, b) => size(b) - size(a));
+  rmSync(join(folder, largest!));
+  await openDump(page, join(folder, "toc.dat"), "shop");
+  await expect(page.getByText("shop is cut short.")).toBeVisible();
+  await expect(page.getByText("1 table has no rows.")).toBeVisible();
+  await page.getByText("1 table not whole here").click();
+  await expect(
+    page.getByText(`middle: its file ${largest!.replace(".gz", "")} is not in the dump`),
+  ).toBeVisible();
+  await openTable(page, "public", "middle");
+  await expect(
+    page.getByText(
+      `middle has no rows here: its file ${largest!.replace(".gz", "")} is not in the dump.`,
+    ),
+  ).toBeVisible();
+  await openTable(page, "public", "first");
+  await expect(page.getByText("The dump is cut short in another table.")).toBeVisible();
+  await expect(range(page)).toHaveText("1–3 of 3");
 });
 
 test("a dump is saved as a connection, and opens again from its card", async ({

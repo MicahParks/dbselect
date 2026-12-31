@@ -22,7 +22,13 @@ type Status struct {
 	Tables []TableStatus
 }
 
-func (d *Dump) Path() string { return d.source.path }
+// Path is the dump's file, or the folder it is.
+func (d *Dump) Path() string {
+	if d.members != nil && d.members.tar == nil {
+		return d.members.folder
+	}
+	return d.source.path
+}
 
 // Postgres reports a dump of PostgreSQL's, else it is MySQL's or MariaDB's.
 func (d *Dump) Postgres() bool { return d.sql == postgres }
@@ -32,8 +38,12 @@ func (d *Dump) Status() Status {
 	changed := d.source.changed()
 	d.mu.Lock()
 	defer d.mu.Unlock()
+	size := d.source.size
+	if d.members != nil {
+		size = d.total
+	}
 	out := Status{
-		Facts: d.facts, State: d.state, Err: d.err, Changed: changed, Size: d.source.size, Read: min(d.done.Load(), d.source.size),
+		Facts: d.facts, State: d.state, Err: d.err, Changed: changed, Size: size, Read: min(d.done.Load(), size),
 		Statements: d.statements, Indexes: d.indexes, Counts: map[ItemKind]int64{},
 	}
 	if d.state != Reading && d.state != Stopped {
@@ -97,7 +107,7 @@ func (d *Dump) Grown(ctx context.Context, n int) (bool, error) {
 		if more = len(d.tables) > n; more {
 			return true, nil
 		}
-		if d.state == Stopped {
+		if d.state == Stopped && !d.facts.Lists {
 			return false, ErrStopped
 		}
 		return d.state != Reading || d.facts.Lists, nil
@@ -165,4 +175,22 @@ func (t *Table) Partition() bool {
 }
 
 // Changed is an error where the file is not as it was when it was opened: what was read of it just now may be another's.
-func (t *Table) Changed() error { return t.dump.source.changed() }
+func (t *Table) Changed() error {
+	if err := t.changed(); err != nil || t.dump.members == nil {
+		return err
+	}
+	for _, part := range t.Parts {
+		if err := part.Changed(); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// changed is Changed of the table's own rows.
+func (t *Table) changed() error {
+	if err := t.dump.source.changed(); err != nil || t.member == nil {
+		return err
+	}
+	return t.member.changed()
+}

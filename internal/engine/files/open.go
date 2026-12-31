@@ -102,7 +102,8 @@ func inFolders(files []*dbselectv1.DataFile) (out []*dbselectv1.DataFile, unopen
 	known := slices.Concat([]string{".csv", ".tsv", ".tab", ".psv"}, jsonNames, bookNames, dbfNames)
 	for _, file := range files {
 		path := absolute(file.GetPath())
-		if stat, err := os.Stat(path); err != nil || !stat.IsDir() {
+		if stat, err := os.Stat(path); err != nil || !stat.IsDir() || dumpfile.Is(path) {
+			// openFile refuses a folder that is a dump, which opens alone.
 			out = append(out, file)
 			continue
 		}

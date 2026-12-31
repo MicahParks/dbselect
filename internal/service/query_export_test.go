@@ -5,6 +5,8 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -13,6 +15,7 @@ import (
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
 	"github.com/MicahParks/dbselect/internal/engine"
+	"github.com/MicahParks/dbselect/internal/engine/files"
 	"github.com/MicahParks/dbselect/internal/resultfile"
 )
 
@@ -103,5 +106,28 @@ func TestExportRun(t *testing.T) {
 				t.Errorf("ended = %v, want code %v", got, tt.want)
 			}
 		})
+	}
+}
+
+// TestKeepsDumpFolder refuses to write over any file of a dump that is a folder, whichever of its paths opened it.
+func TestKeepsDumpFolder(t *testing.T) {
+	folder := t.TempDir()
+	if err := os.CopyFS(folder, os.DirFS("../engine/files/testdata/dumps/small-folder")); err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{folder, filepath.Join(folder, "toc.dat")} {
+		db, err := files.Driver{}.Open(t.Context(), engine.Params{Files: []*dbselectv1.DataFile{dbselectv1.DataFile_builder{Path: &path}.Build()}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer db.Close()
+		for name, refused := range map[string]bool{"toc.dat": true, "3476.dat.gz": true, "new.csv": false} {
+			if err := keepsDataFiles(db, filepath.Join(folder, name)); (err != nil) != refused {
+				t.Errorf("%s of %s: %v", name, path, err)
+			}
+		}
+		if err := keepsDataFiles(db, filepath.Join(t.TempDir(), "3476.dat.gz")); err != nil {
+			t.Errorf("a file elsewhere: %v", err)
+		}
 	}
 }

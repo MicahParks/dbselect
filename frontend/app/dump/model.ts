@@ -138,10 +138,31 @@ export function cutTable(dump: Dump): string {
   return dump.tables.find((t) => t.state === DumpTableState.CUT)?.name ?? bareName(dump.reading);
 }
 
+/** cutByFile reports a dump of a file for each table, some of which are cut short or not there: their errors say so. */
+export function cutByFile(dump: Dump): boolean {
+  return (
+    dump.state === DumpState.CUT &&
+    dump.tables.some((t) => t.error !== "" && partialWhy(dump, t) !== "")
+  );
+}
+
 /** missingWords say what of a dump that breaks off is not in it: "orders is missing rows and 7 tables have none". */
 export function missingWords(dump: Dump): string {
-  const cut = cutTable(dump);
   const lost = lostTables(dump).length;
+  if (cutByFile(dump)) {
+    const cuts = dump.tables.filter((t) => t.state === DumpTableState.CUT);
+    return `${listOf([
+      ...(cuts.length === 0
+        ? []
+        : [
+            cuts.length === 1
+              ? `${cuts[0]!.name} is missing rows`
+              : `${countOf(cuts.length, "table")} are missing rows`,
+          ]),
+      ...(lost === 0 ? [] : [`${countOf(lost, "table has", "tables have")} no rows`]),
+    ])}.`;
+  }
+  const cut = cutTable(dump);
   const parts = [
     ...(cut === "" ? [] : [`${cut} is missing rows`]),
     ...(lost === 0
@@ -161,7 +182,9 @@ export function barren(dump: Dump, table: DumpTable): string {
     case "missing":
       return dump.state === DumpState.DAMAGED
         ? `The dump can't be read as far as ${table.name}'s rows.`
-        : `The dump is cut short before ${table.name}'s rows.`;
+        : table.error !== ""
+          ? `${table.name} has no rows here: ${table.error}.`
+          : `The dump is cut short before ${table.name}'s rows.`;
     case "no-rows":
       return dump.structureOnly
         ? "This dump holds structure and no table's rows."

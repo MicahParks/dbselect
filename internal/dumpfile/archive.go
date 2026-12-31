@@ -22,6 +22,14 @@ const (
 	maxEntries  = 1_000_000
 )
 
+// The formats an archive's header names: a folder's list and a tar's say the same.
+const (
+	customFormat = 1
+	besideFormat = 3
+	// formatAt is the place of the format in an archive.
+	formatAt = 10
+)
+
 // The kinds of a block, and what an entry says of its place.
 const (
 	dataBlock  = 1
@@ -40,6 +48,8 @@ type archive struct {
 	integer int
 	offset  int
 	how     packing
+	// members are the files beside the list that have the rows, nil in the custom format.
+	members *members
 }
 
 func (a *archive) read(p []byte) error {
@@ -105,11 +115,23 @@ type entry struct {
 	copy, schema           string
 	place                  int64
 	placed, data, unplaced bool
+	// file is the one its rows are in, beside the list.
+	file string
 }
 
 func (d *Dump) openArchive() error {
-	a := &archive{r: bufio.NewReaderSize(d.source.section(0, nil), 64<<10), size: d.source.size}
+	a := &archive{r: bufio.NewReaderSize(d.source.section(0, nil), 64<<10), size: d.source.size, members: d.members}
 	d.facts.Format, d.facts.Lists, d.marked = "custom archive", true, true
+	if m := d.members; m != nil {
+		d.facts.Format = m.format
+		if m.tar != nil {
+			list, ok := m.inTar[listName]
+			if !ok {
+				return refuse("is a tar archive without pg_dump's list of tables: unpack it first")
+			}
+			a.r, a.size = bufio.NewReaderSize(io.NewSectionReader(d.source.file, list.at, list.size), 64<<10), list.size
+		}
+	}
 	entries, err := a.head(&d.facts)
 	if errors.Is(err, errUnfinished) {
 		return refuse("is a pg_dump archive cut short in its list of tables: nothing in it can be read")
@@ -120,6 +142,10 @@ func (d *Dump) openArchive() error {
 	d.facts.Compression = string(a.how)
 	if a.how == zlibbed {
 		d.facts.Compression = string(gzipped)
+	}
+	if d.members != nil {
+		// Each file says by its name how it is packed.
+		d.facts.Compression = string(unpacked)
 	}
 	d.mu.Lock()
 	defer d.mu.Unlock()
@@ -145,7 +171,27 @@ func (d *Dump) openArchive() error {
 			d.note(NoRows, 0, t.Name, nil)
 		}
 	}
-	d.background(func() error { return d.walk(a, entries, byID) })
+	if d.members == nil {
+		d.background(func() error { return d.walk(a, entries, byID) })
+		return nil
+	}
+	var tables []*Table
+	d.total = a.size
+	d.done.Store(a.size)
+	for _, e := range entries {
+		t := byID[e.id]
+		if t == nil {
+			continue
+		}
+		tables = append(tables, t)
+		if t.member != nil {
+			d.total += t.member.size
+			if t.member.how != unpacked {
+				d.facts.Compression = string(t.member.how)
+			}
+		}
+	}
+	d.background(func() error { return d.readMembers(tables) })
 	return nil
 }
 
@@ -170,8 +216,11 @@ func (a *archive) head(facts *Facts) ([]entry, error) {
 	if a.integer < 1 || a.integer > 8 || a.offset < 1 || a.offset > 8 {
 		return nil, refuse("is a pg_dump archive whose header is damaged")
 	}
-	if sizes[2] != 1 {
-		return nil, refuse("is a pg_dump archive of another layout than the custom format's")
+	switch {
+	case a.members == nil && sizes[2] == besideFormat:
+		return nil, refuse("is the list of a pg_dump folder, under another name than toc.dat. Open the folder")
+	case a.members == nil && sizes[2] != customFormat, a.members != nil && sizes[2] != besideFormat:
+		return nil, refuse("is a pg_dump archive of a layout dbSelect does not know")
 	}
 	if a.version >= 15 {
 		how, err := a.byte()
@@ -265,6 +314,9 @@ func (a *archive) entry() (entry, error) {
 			break
 		}
 	}
+	if a.members != nil {
+		return e, a.texts(&e.file)
+	}
 	flag, err := a.byte()
 	if err != nil {
 		return e, err
@@ -334,8 +386,21 @@ func (d *Dump) takeEntry(a *archive, e entry, st *state, byID map[int64]*Table) 
 		}
 		t.lazy, t.reached = true, true
 		t.copied, t.copies = e.copy != "", columns
-		t.stream = &blocks{source: d.source, archive: *a, dump: d, id: e.id, place: e.place, placed: e.placed}
 		byID[e.id] = t
+		if a.members != nil {
+			m, err := a.members.find(e.file)
+			if err != nil {
+				return err
+			}
+			if t.file = e.file; m == nil {
+				t.missing = true
+				return nil
+			}
+			m.inserts = !t.copied
+			t.stream, t.member, t.file = m, m, m.name
+			return nil
+		}
+		t.stream = &blocks{source: d.source, archive: *a, dump: d, id: e.id, place: e.place, placed: e.placed}
 		return nil
 	}
 	if e.sql == "" {

@@ -9,7 +9,16 @@ import { Busy } from "~/components/feedback";
 import { type Dump, DumpState, type DumpTable } from "~/gen/dbselect/v1/dump_pb";
 import { formatCount } from "~/lib/text";
 import { useWorkspace } from "~/workspace/context";
-import { bareName, brokeAt, isBroken, nameOf, percentOf, standingOf, waitingFor } from "./model";
+import {
+  bareName,
+  brokeAt,
+  cutByFile,
+  isBroken,
+  nameOf,
+  percentOf,
+  standingOf,
+  waitingFor,
+} from "./model";
 import { useDumpActions } from "./reading";
 
 /** DumpCallout says over what is shown of a dump that not all of it is there, and why. */
@@ -96,6 +105,7 @@ export function TableNotice({
           {nameOf(dump)} can't be read past {brokeAt(dump)}%: {dump.error}.
         </>
       ) : null;
+    const itsFile = table.error === "" ? null : `${table.error.replace(/^i/, "I")}.`;
     return (
       <DumpCallout variant="danger">
         {standing === "cut" ? (
@@ -103,19 +113,26 @@ export function TableNotice({
             <strong>
               {name} stops at row {formatCount(table.rows)}.
             </strong>{" "}
-            {damaged ?? "The dump is cut short here, and the rows after it are not in the file."}{" "}
+            {damaged ??
+              itsFile ??
+              "The dump is cut short here, and the rows after it are not in the file."}{" "}
             What is here is shown in the file's order: a filter, a sort, a search, or an export
             would answer from a part of it.
           </p>
         ) : standing === "missing" ? (
           <p>
             <strong>{name} has no rows here.</strong>{" "}
-            {damaged ?? "The dump is cut short before them."}
+            {damaged ?? itsFile ?? "The dump is cut short before them."}
           </p>
         ) : (
           <p>
-            <strong>{damaged ?? "The dump is cut short after this table."}</strong> {name} was read
-            whole.
+            <strong>
+              {damaged ??
+                (cutByFile(dump)
+                  ? "The dump is cut short in another table."
+                  : "The dump is cut short after this table.")}
+            </strong>{" "}
+            {name} was read whole.
           </p>
         )}
       </DumpCallout>

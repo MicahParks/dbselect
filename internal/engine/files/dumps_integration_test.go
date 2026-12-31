@@ -1,9 +1,12 @@
 package files_test
 
 import (
+	"archive/tar"
 	"bytes"
 	"compress/gzip"
 	"context"
+	"errors"
+	"io"
 	"net/url"
 	"os"
 	"os/exec"
@@ -63,6 +66,8 @@ type realDump struct {
 	from, to int
 	// seekable has the tool write a file, where it can go back to note where each table is, not a pipe.
 	seekable bool
+	// folder has the tool write a folder.
+	folder bool
 	// packed reads the file again through gzip and zstd.
 	packed bool
 	// all is a dump by pg_dumpall.
@@ -101,6 +106,20 @@ var postgresDumps = []realDump{
 	{name: "custom-zstd.dump", args: []string{"-Fc", "--compress=zstd"}, from: 16, seekable: true},
 	{name: "custom-lz4-pipe.dump", args: []string{"-Fc", "--compress=lz4"}, from: 16},
 	{name: "custom-zstd-pipe.dump", args: []string{"-Fc", "--compress=zstd"}, from: 16},
+	{name: "folder", args: []string{"-Fd"}, folder: true},
+	{name: "folder-jobs", args: []string{"-Fd", "-j", "3", "-Z0"}, folder: true},
+	{name: "folder-inserts", args: []string{"-Fd", "--inserts"}, folder: true},
+	{name: "folder-root", args: []string{"-Fd", "--load-via-partition-root"}, folder: true},
+	{name: "folder-schema", args: []string{"-Fd", "--schema-only"}, folder: true, noRows: true},
+	{name: "folder-data", args: []string{"-Fd", "--data-only"}, folder: true, noTables: true},
+	{name: "folder-gzip", args: []string{"-Fd", "--compress=gzip"}, from: 16, folder: true},
+	{name: "folder-lz4", args: []string{"-Fd", "--compress=lz4"}, from: 16, folder: true},
+	{name: "folder-zstd", args: []string{"-Fd", "--compress=zstd"}, from: 16, folder: true},
+	{name: "folder-latin1", args: []string{"-Fd", "-E", "LATIN1", "-t", "public.accents"}, databases: []string{second}, tables: []string{"accents"}, folder: true},
+	{name: "tar.tar", args: []string{"-Ft"}, seekable: true},
+	{name: "tar-pipe.tar", args: []string{"-Ft"}},
+	{name: "tar-inserts.tar", args: []string{"-Ft", "--inserts"}, seekable: true},
+	{name: "tar-schema.tar", args: []string{"-Ft", "--schema-only"}, seekable: true, noRows: true},
 	{name: "selected.sql", args: []string{"-t", "app.customers", "-t", "app.orders", "-t", "app.many"}, tables: []string{"app.customers", "app.orders", "app.many"}},
 	{name: "latin1.sql", args: []string{"-E", "LATIN1", "-t", "public.accents"}, databases: []string{second}, tables: []string{"accents"}},
 	{name: "latin1-custom.dump", args: []string{"-Fc", "-E", "LATIN1", "-t", "public.accents"}, databases: []string{second}, tables: []string{"accents"}, seekable: true},
@@ -917,6 +936,33 @@ func (r realDump) make(t *testing.T, folder, at string, args []string) (string, 
 		args = append(append([]string{"env"}, r.env...), args...)
 	}
 	var content []byte
+	if r.folder {
+		const inside = "/tmp/open_dumps_folder"
+		within(t, at, nil, "rm", "-rf", inside)
+		within(t, at, nil, append(args, "-f", inside)...)
+		files := tar.NewReader(bytes.NewReader(within(t, at, nil, "tar", "-cf", "-", "-C", inside, ".")))
+		within(t, at, nil, "rm", "-rf", inside)
+		if err := os.MkdirAll(path, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		for {
+			h, err := files.Next()
+			if errors.Is(err, io.EOF) {
+				return path, nil
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if h.Typeflag != tar.TypeReg {
+				continue
+			}
+			content, err := io.ReadAll(files)
+			if err != nil {
+				t.Fatal(err)
+			}
+			writeFile(t, filepath.Join(path, filepath.Base(h.Name)), content)
+		}
+	}
 	if r.seekable {
 		const inside = "/tmp/open_dumps"
 		within(t, at, nil, append(args, "-f", inside)...)

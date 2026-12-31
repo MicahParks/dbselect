@@ -722,6 +722,10 @@ func (d *dumpDB) Dump() *dbselectv1.Dump {
 		}
 		if t.Err != nil {
 			table.Error = proto.String(t.Err.Error())
+		} else if t.File != "" && t.State == dumpfile.TableMissing {
+			table.Error = proto.String("its file " + t.File + " is not in the dump")
+		} else if t.File != "" && t.State == dumpfile.TableCut {
+			table.Error = proto.String("its file " + t.File + " ends early")
 		}
 		for j, c := range own.columns {
 			if own.Table.Columns[j].Generated {

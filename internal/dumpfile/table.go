@@ -32,9 +32,17 @@ type CutError struct {
 	Rows  int64
 	// Missing is one none of whose rows are in the file.
 	Missing bool
+	// File is the one of a folder's or a tar's that its rows are in.
+	File string
 }
 
 func (e *CutError) Error() string {
+	switch {
+	case e.File != "" && e.Missing:
+		return fmt.Sprintf("the dump is cut short: it lacks %s, the file of the rows of %s", e.File, e.Table)
+	case e.File != "":
+		return fmt.Sprintf("the dump is cut short in %s, after row %d, where its file %s ends: its rows can be browsed, and nothing that needs every one of them is answered", e.Table, e.Rows, e.File)
+	}
 	if e.Missing {
 		return fmt.Sprintf("the dump is cut short before the rows of %s", e.Table)
 	}
@@ -82,6 +90,9 @@ type Table struct {
 	lazy, indexing, copied bool
 	copies                 []string
 	state                  *state
+	// file is the one its rows are in, where that is not the dump's own, and member that file where it is there.
+	file   string
+	member *member
 }
 
 // empty is a table no dump holds rows for.
@@ -107,13 +118,15 @@ type TableStatus struct {
 	State TableState
 	Rows  int64
 	Err   error
+	// File is the one of a folder's or a tar's that its rows are in.
+	File string
 	// Odd is how many of its rows have another number of values than it has columns.
 	Odd int64
 }
 
 // status is called under the lock.
 func (t *Table) status() TableStatus {
-	out := TableStatus{Table: t, Rows: t.count, Err: t.err, Odd: t.odd}
+	out := TableStatus{Table: t, Rows: t.count, Err: t.err, Odd: t.odd, File: t.file}
 	switch {
 	case t.missing:
 		out.State = TableMissing
@@ -122,7 +135,9 @@ func (t *Table) status() TableStatus {
 	case t.settled:
 		out.State = TableWhole
 	case t.lazy && !t.indexing:
-		out.State = TableListed
+		if out.State = TableListed; t.member != nil && t.dump.state == Stopped {
+			out.State = TableNotReached
+		}
 	case t.started || t.lazy:
 		out.State = TableReading
 	case t.none || t.foreign:
@@ -162,15 +177,17 @@ func (t *Table) status() TableStatus {
 
 // ready reports a table whose rows are all known. It is called under the lock.
 func (t *Table) ready() (bool, error) {
-	t.dump.index(t)
+	if t.member == nil || t.dump.state != Stopped {
+		t.dump.index(t)
+	}
 	if t.err != nil {
 		return false, t.err
 	}
 	switch {
 	case t.short:
-		return false, &CutError{Table: t.Name, Rows: t.count}
+		return false, &CutError{Table: t.Name, Rows: t.count, File: t.file}
 	case t.missing:
-		return false, &CutError{Table: t.Name, Missing: true}
+		return false, &CutError{Table: t.Name, Missing: true, File: t.file}
 	}
 	for _, part := range t.Parts {
 		if ok, err := part.ready(); !ok || err != nil {
@@ -185,7 +202,7 @@ func (t *Table) ready() (bool, error) {
 
 // stopped is ErrStopped for one that a stopped read had yet to come to.
 func (t *Table) stopped() error {
-	if t.dump.state == Stopped && !t.lazy {
+	if t.dump.state == Stopped && (!t.lazy || t.member != nil) {
 		return ErrStopped
 	}
 	return nil
@@ -311,7 +328,7 @@ func (r *Rows) wrong(err error) error {
 	if r.ctx.Err() != nil {
 		return r.ctx.Err()
 	}
-	if changed := r.table.dump.source.changed(); changed != nil {
+	if changed := r.table.changed(); changed != nil {
 		return changed
 	}
 	if errors.Is(err, errUnfinished) || errors.Is(err, io.EOF) {
@@ -426,7 +443,7 @@ func (r *Rows) Next(ctx context.Context) bool {
 	}
 	if r.at >= len(r.extents) || r.left == 0 && r.at == len(r.extents)-1 {
 		r.end()
-		if r.err = r.table.dump.source.changed(); r.err != nil {
+		if r.err = r.table.changed(); r.err != nil {
 			return false
 		}
 		if r.err = r.part(0); r.err != nil || r.inner == nil {
@@ -444,7 +461,7 @@ func (r *Rows) Next(ctx context.Context) bool {
 	}
 	// Every so often, a file cut and grown again, which reads as rows all the same.
 	if r.next%(1<<16) == 0 {
-		if r.err = r.table.dump.source.changed(); r.err != nil {
+		if r.err = r.table.changed(); r.err != nil {
 			return false
 		}
 	}

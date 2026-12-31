@@ -336,6 +336,8 @@ const fileKinds = {
         "lz4",
         "backup",
         "dmp",
+        "tar",
+        "dat",
       ],
     },
   },

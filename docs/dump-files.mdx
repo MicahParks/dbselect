@@ -5,22 +5,23 @@ Open a database dump and look inside it, with no server and nothing restored. Br
 A dump opens the way a [CSV file](/docs/csv-files) does, from any screen, as a separate read-only connection.
 
 - Press <Kbd>Ctrl</Kbd>+<Kbd>K</Kbd> and choose **Open a database dump…**, or press <Kbd>Ctrl</Kbd>+<Kbd>O</Kbd>.
-- In the desktop app, drop the file on the window.
+- To open a folder `pg_dump -Fd` wrote, choose **Open a dump folder…** in the same place. Its `toc.dat` opens it too.
+- In the desktop app, drop the file or the folder on the window.
 - In the **Restore** dialog, choose **Look inside it first**. After a dump, choose **Open the dump** to check that it's whole.
 
 ### What opens
 
 These dumps open, of PostgreSQL®, MySQL, and MariaDB®:
 
-| Made by                     | Forms                                                                                     |
-| --------------------------- | ----------------------------------------------------------------------------------------- |
-| `pg_dump`                   | Plain SQL, and the custom format, uncompressed or compressed with gzip, LZ4, or Zstandard |
-| `pg_dumpall`                | Plain SQL                                                                                 |
-| `mysqldump`, `mariadb-dump` | Plain SQL                                                                                 |
+| Made by                     | Forms                                                                                                         |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `pg_dump`                   | Plain SQL, and the custom (`-Fc`), directory (`-Fd`), and tar (`-Ft`) formats, with any compression they have |
+| `pg_dumpall`                | Plain SQL                                                                                                     |
+| `mysqldump`, `mariadb-dump` | Plain SQL                                                                                                     |
 
 A plain SQL dump also opens compressed, as a `.gz`, `.zst`, or `.lz4` file.
 
-These don't open: `pg_dump`'s directory and tar formats, `mongodump` archives, Oracle® Data Pump files, SQL Server `.bacpac` files, and encrypted dumps. dbSelect says which one a file is.
+These don't open: `mongodump` archives, Oracle® Data Pump files, SQL Server `.bacpac` files, and encrypted dumps. dbSelect says which one a file is. Unpack a directory-format dump that was put into a `.tar` file first.
 
 ## See what the file is
 
@@ -38,6 +39,8 @@ A backup that ran out of disk space ends too early, and every tab opens with tha
 
 Tables read whole work as usual. The table the file stops in shows the rows that are there. Filters, searches, exports, and queries refuse it, since the answer would come from only part of it.
 
+A folder has a file for each table. When one ends early or isn't there, only its own table is cut short, and dbSelect names the file.
+
 ## Browse the tables
 
 A plain SQL dump is read once, from its first byte, and a table can be used as soon as its rows are read. The bar at the foot of the window shows how far the read is.
@@ -46,7 +49,9 @@ A plain SQL dump is read once, from its first byte, and a table can be used as s
 - A table further on in the file waits until the read reaches it.
 - A filter, a sort, or a search waits until the table is read whole.
 
-**Stop reading** ends the read early and keeps what was read. **Read the rest** goes on from there. A custom-format file that lists where its tables are needs no wait: each table opens at once.
+**Stop reading** ends the read early and keeps what was read. **Read the rest** goes on from there.
+
+A custom-format file that lists where its tables are needs no wait: each table opens at once. So does each table of a folder or a tar file, while dbSelect reads them all once to tell whether the dump is whole.
 
 Browsing works as in a [CSV file](/docs/csv-files#browse-the-rows), with **Search every column** and **Go to row**. A generated column's cells read **generated** where the dump holds no values for it.
 

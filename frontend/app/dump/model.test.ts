@@ -91,6 +91,21 @@ describe("a dump cut short", () => {
     expect(missingWords(dumpOf(DumpState.CUT, tables))).toBe(words);
   });
 
+  it("names the tables whose own files are cut short or not there", () => {
+    const dump = dumpOf(DumpState.CUT, [
+      ["customers", WHOLE],
+      ["orders", CUT],
+      ["lines", CUT],
+      ["invoices", MISSING],
+    ]);
+    dump.tables[1]!.error = "its file 1.dat ends early";
+    dump.tables[3]!.error = "its file 3.dat is not in the dump";
+    expect(missingWords(dump)).toBe("2 tables are missing rows and 1 table has no rows.");
+    expect(barren(dump, dump.tables[3]!)).toBe(
+      "invoices has no rows here: its file 3.dat is not in the dump.",
+    );
+  });
+
   it("answers for the tables read whole alone, and its search says so of the others", () => {
     const dump = dumpOf(DumpState.CUT, [
       ["customers", WHOLE],
