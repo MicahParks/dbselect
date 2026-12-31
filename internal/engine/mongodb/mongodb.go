@@ -143,6 +143,7 @@ var support = []engine.Support{
 	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_SCHEMA_COMPARE, "a collection has no columns to compare"),
 	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_DATA_COMPARE, "a collection has no columns to compare"),
 	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_CONVERT, "a collection has no columns to make elsewhere"),
+	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_TEST_DATA, "a collection has no columns to make values for"),
 	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_SCHEMA_DOCUMENT, "a collection declares no fields, so a document would describe a sample of its rows"),
 	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_CHANGE_IMPACT, "a collection has no structure to change"),
 	engine.TierTwo(dbselectv1.Capability_CAPABILITY_SERVER_JOBS),

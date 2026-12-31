@@ -92,6 +92,7 @@ var sqliteCapabilities = []dbselectv1.Capability{
 	dbselectv1.Capability_CAPABILITY_SCHEMA_DOCUMENT,
 	dbselectv1.Capability_CAPABILITY_CHANGE_IMPACT,
 	dbselectv1.Capability_CAPABILITY_CONVERT,
+	dbselectv1.Capability_CAPABILITY_TEST_DATA,
 	dbselectv1.Capability_CAPABILITY_QUERY_PARAMETERS,
 	dbselectv1.Capability_CAPABILITY_INDEX_REPORT,
 	dbselectv1.Capability_CAPABILITY_DEPENDENCIES,

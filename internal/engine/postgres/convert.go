@@ -347,6 +347,10 @@ func (d *PostgreSQL) BulkLoad(ctx context.Context, schema, name string, columns 
 	if err != nil {
 		return nil, err
 	}
+	return c.copyInto(ctx, schema, name, columns), nil
+}
+
+func (c *dataConn) copyInto(ctx context.Context, schema, name string, columns []engine.DataColumn) *bulkLoad {
 	names := make([]string, len(columns))
 	l := &bulkLoad{c: c, rows: make(chan []byte, 4), free: make(chan []byte, 5), ended: make(chan struct{}), bytes: make([]bool, len(columns)), open: true}
 	for i, column := range columns {
@@ -359,7 +363,7 @@ func (d *PostgreSQL) BulkLoad(ctx context.Context, schema, name string, columns 
 		defer close(l.ended)
 		_, l.err = c.conn.PgConn().CopyFrom(copying, &chunks{of: l}, sql)
 	}()
-	return l, nil
+	return l
 }
 
 // chunks reads a load's rows as one stream.
@@ -461,6 +465,21 @@ func appendCopyText(out, v []byte) []byte {
 }
 
 func (l *bulkLoad) Commit(ctx context.Context) error {
+	if err := l.End(ctx); err != nil {
+		l.c.Close()
+		return err
+	}
+	return l.c.Commit(ctx)
+}
+
+func (l *bulkLoad) Rollback() {
+	if l.open {
+		l.Stop()
+		l.c.Close()
+	}
+}
+
+func (l *bulkLoad) End(context.Context) error {
 	if !l.open {
 		return errors.New("the load has ended")
 	}
@@ -468,14 +487,10 @@ func (l *bulkLoad) Commit(ctx context.Context) error {
 	close(l.rows)
 	<-l.ended
 	l.stop()
-	if l.err != nil {
-		l.c.Close()
-		return l.err
-	}
-	return l.c.Commit(ctx)
+	return l.err
 }
 
-func (l *bulkLoad) Rollback() {
+func (l *bulkLoad) Stop() {
 	if !l.open {
 		return
 	}
@@ -483,5 +498,4 @@ func (l *bulkLoad) Rollback() {
 	l.stop()
 	close(l.rows)
 	<-l.ended
-	l.c.Close()
 }

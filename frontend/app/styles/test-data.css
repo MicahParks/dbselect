@@ -1,0 +1,284 @@
+/*
+ * Test data: a schema's tables with how many rows each is given, their columns a line each with what makes their
+ * values, and the fill. It stands on a compare's lists and a conversion's frames.
+ */
+
+/* An input has no frame of its own around its label and its field, as a select has, so its label is set beside it here. */
+.gen-pane wa-input.inline-label {
+  display: flex;
+  flex-flow: row wrap;
+  align-items: center;
+  column-gap: var(--wa-space-xs);
+}
+
+.gen-pane wa-input.inline-label::part(base) {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+}
+
+.gen-pane wa-input.inline-label::part(hint) {
+  flex: 1 1 100%;
+}
+
+.gen-pane .view-switch wa-radio .chip {
+  margin-inline-start: var(--wa-space-2xs);
+  vertical-align: middle;
+}
+
+/* The names take one width, so the counts beside them stand in a column. */
+.gen-table > wa-checkbox {
+  min-width: 10rem;
+}
+
+.gen-count,
+.gen-null,
+.gen-short {
+  flex: none;
+}
+
+.gen-count {
+  width: 10rem;
+}
+
+.gen-short {
+  width: 11rem;
+}
+
+.gen-counted {
+  flex: 0 1 26rem;
+  min-width: 0;
+}
+
+.gen-notes {
+  padding-inline-start: 0;
+  font-size: var(--wa-font-size-s);
+}
+
+.gen-check {
+  flex: 1 1 100%;
+  margin: 0;
+}
+
+/* The columns, a line each: what it is, what makes its values, how often it is NULL, and three of them. */
+.gen-columns {
+  margin: 0;
+  padding: 0;
+  border: var(--db-rule);
+  list-style: none;
+}
+
+.gen-column {
+  display: grid;
+  grid-template-columns: minmax(0, 16rem) 19rem 8rem minmax(0, 1fr) 7rem;
+  align-items: center;
+  gap: var(--wa-space-3xs) var(--wa-space-s);
+  padding: var(--wa-space-2xs) var(--wa-space-s);
+  font-size: var(--wa-font-size-s);
+}
+
+.gen-column + .gen-column {
+  border-top: var(--db-rule);
+}
+
+.gen-name,
+.gen-database,
+.gen-yours,
+.gen-connection,
+.gen-seed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wa-space-3xs) var(--wa-space-xs);
+  min-width: 0;
+}
+
+.gen-name {
+  overflow-wrap: anywhere;
+}
+
+.gen-database {
+  grid-column: 2 / -1;
+}
+
+.gen-more {
+  justify-self: end;
+}
+
+/* What is under a column's line starts where its generator does. */
+.gen-settings,
+.gen-under {
+  grid-column: 2 / -1;
+}
+
+.gen-under.data-notes {
+  padding-inline-start: 0;
+}
+
+.gen-settings {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  gap: var(--wa-space-xs) var(--wa-space-m);
+  padding-block: var(--wa-space-2xs);
+}
+
+.gen-settings > .field-error {
+  flex: 1 1 100%;
+}
+
+.gen-field {
+  flex: 0 1 16rem;
+  min-width: 0;
+}
+
+.gen-pick {
+  flex: 0 1 24rem;
+  min-width: 0;
+}
+
+.gen-choices {
+  flex: 1 1 20rem;
+  max-width: 32rem;
+}
+
+/* Three values, on white as data is, each cut where it is long. */
+.gen-samples {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--wa-space-2xs);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  font-size: var(--db-font-size-data);
+  list-style: none;
+}
+
+.gen-samples > li {
+  overflow: hidden;
+  padding: var(--wa-space-3xs) var(--wa-space-2xs);
+  border: var(--db-rule);
+  background-color: var(--wa-color-surface-default);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gen-samples > wa-skeleton {
+  height: 1.25rem;
+}
+
+.gen-rows,
+.gen-counts {
+  background-color: var(--wa-color-surface-default);
+}
+
+.gen-rows td {
+  overflow: hidden;
+  max-width: 18rem;
+  text-overflow: ellipsis;
+}
+
+.gen-counts {
+  overflow: auto;
+  max-height: 40vh;
+}
+
+/* The three facts of where it writes fill their row. */
+.gen-pane .fact-tiles {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10.5rem), 1fr));
+}
+
+/* A name wraps before the counts beside it leave the dialog. */
+.gen-counts td:first-child {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.gen-counts tfoot :is(th, td) {
+  border-top: var(--db-frame);
+  border-bottom: 0;
+  background-color: transparent;
+}
+
+.gen-many {
+  border-top: var(--db-rule);
+  border-bottom: 0;
+}
+
+.gen-seed {
+  flex-wrap: nowrap;
+}
+
+.gen-seed > wa-input {
+  width: 11rem;
+}
+
+.gen-kept {
+  color: var(--wa-color-success-on-quiet);
+}
+
+.gen-refusal {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-s);
+  min-width: 0;
+}
+
+.gen-fact {
+  display: contents;
+}
+
+@container content (width < 68rem) {
+  /* The samples take a line of their own, under what makes them. */
+  .gen-column {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 19rem) 8rem 7rem;
+  }
+
+  .gen-column > .gen-samples {
+    grid-row: 2;
+    grid-column: 2 / -1;
+  }
+}
+
+@container content (width < 44rem) {
+  .gen-table > wa-checkbox {
+    min-width: 0;
+  }
+
+  .gen-pane .pair-fold {
+    padding-inline-end: var(--wa-space-2xs);
+  }
+
+  /* A column is a block: its name, its generator, NULL and Settings on a line, then its samples, one a line. */
+  .gen-column {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .gen-name,
+  .gen-database,
+  .gen-generator,
+  .gen-settings,
+  .gen-under,
+  .gen-column > .gen-samples {
+    grid-row: auto;
+    grid-column: 1 / -1;
+  }
+
+  .gen-samples {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .gen-field,
+  .gen-pick,
+  .gen-counted {
+    flex-basis: 100%;
+  }
+
+  .gen-seed {
+    flex: 1 1 100%;
+  }
+
+  .gen-seed > wa-input {
+    flex: 1;
+  }
+}

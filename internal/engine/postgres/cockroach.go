@@ -70,6 +70,7 @@ var cockroachSupport = []engine.Support{
 	engine.TierTwo(dbselectv1.Capability_CAPABILITY_SCHEMA_COMPARE),
 	engine.TierTwo(dbselectv1.Capability_CAPABILITY_DATA_COMPARE),
 	engine.TierTwo(dbselectv1.Capability_CAPABILITY_CONVERT),
+	engine.TierTwo(dbselectv1.Capability_CAPABILITY_TEST_DATA),
 	engine.TierTwo(dbselectv1.Capability_CAPABILITY_SCHEMA_DOCUMENT),
 	engine.TierTwo(dbselectv1.Capability_CAPABILITY_CHANGE_IMPACT),
 	engine.TierTwo(dbselectv1.Capability_CAPABILITY_SERVER_JOBS),

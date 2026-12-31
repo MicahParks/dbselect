@@ -26,6 +26,7 @@ import "./styles/jobs.css";
 import "./styles/routine.css";
 import "./styles/compare.css";
 import "./styles/convert.css";
+import "./styles/test-data.css";
 import "./styles/report.css";
 import "./styles/tools.css";
 import "./styles/settings.css";

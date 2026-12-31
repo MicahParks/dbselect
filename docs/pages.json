@@ -83,6 +83,11 @@
         "description": "Move a schema's tables and rows from one database engine to another, decide on values that don't fit, and prove that every row arrived."
       },
       {
+        "slug": "test-data",
+        "title": "Test data",
+        "description": "Fill one table or a whole schema with made-up rows that fit its keys and checks, in one transaction, or save them as SQL."
+      },
+      {
         "slug": "index-report",
         "title": "Index report",
         "description": "Find unused and duplicate indexes, foreign keys without an index, and the slowest queries, and save the statements as SQL."

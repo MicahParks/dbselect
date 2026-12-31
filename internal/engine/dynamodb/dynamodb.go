@@ -114,6 +114,7 @@ var support = []engine.Support{
 	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_SCHEMA_COMPARE, "DynamoDB has no columns to compare"),
 	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_DATA_COMPARE, "DynamoDB reads no table in the order of its keys"),
 	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_CONVERT, "DynamoDB declares only a table's keys, so there are no columns to make elsewhere"),
+	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_TEST_DATA, "DynamoDB declares only a table's keys, so there are no columns to make values for"),
 	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_SCHEMA_DOCUMENT, "DynamoDB declares only a table's keys, so its other attributes would be a sample of its rows"),
 	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_CHANGE_IMPACT, "DynamoDB has no structure changes to weigh"),
 	engine.TierTwo(dbselectv1.Capability_CAPABILITY_SERVER_JOBS),

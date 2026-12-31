@@ -169,11 +169,20 @@ type bulkLoad struct {
 
 // BulkLoad checks no foreign key as it goes: a table may reference one filled after it.
 func (d *DB) BulkLoad(ctx context.Context, schema, name string, columns []engine.DataColumn) (engine.BulkLoad, error) {
-	rel, err := relation(schema, name)
+	conn, err := d.DataConn(ctx, sqldb.DataSpec{Setup: []string{"PRAGMA foreign_keys = OFF", "BEGIN IMMEDIATE"}})
 	if err != nil {
 		return nil, err
 	}
-	conn, err := d.DataConn(ctx, sqldb.DataSpec{Setup: []string{"PRAGMA foreign_keys = OFF", "BEGIN IMMEDIATE"}})
+	l, err := newLoad(conn, schema, name, columns)
+	if err != nil {
+		conn.Rollback()
+		return nil, err
+	}
+	return l, nil
+}
+
+func newLoad(conn *sqldb.DataConn, schema, name string, columns []engine.DataColumn) (*bulkLoad, error) {
+	rel, err := relation(schema, name)
 	if err != nil {
 		return nil, err
 	}
@@ -188,7 +197,6 @@ func (d *DB) BulkLoad(ctx context.Context, schema, name string, columns []engine
 		return refusedBy(err, insert)
 	})
 	if err != nil {
-		conn.Rollback()
 		return nil, err
 	}
 	return l, nil

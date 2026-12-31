@@ -146,6 +146,7 @@ func support(e dbselectv1.Engine) []engine.Support {
 		engine.NotApplicable(dbselectv1.Capability_CAPABILITY_SCHEMA_COMPARE, "an index has no columns to change"),
 		engine.NotApplicable(dbselectv1.Capability_CAPABILITY_DATA_COMPARE, "an index has no row key and no transaction a sync could write in"),
 		engine.NotApplicable(dbselectv1.Capability_CAPABILITY_CONVERT, "an index has no row key and no foreign keys to make elsewhere"),
+		engine.NotApplicable(dbselectv1.Capability_CAPABILITY_TEST_DATA, "an index has no foreign keys and no transaction to keep every row or none"),
 		engine.TierTwo(dbselectv1.Capability_CAPABILITY_SCHEMA_DOCUMENT),
 		engine.NotApplicable(dbselectv1.Capability_CAPABILITY_CHANGE_IMPACT, "an index has no structure changes to weigh"),
 		engine.TierTwo(dbselectv1.Capability_CAPABILITY_SERVER_JOBS),

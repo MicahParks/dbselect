@@ -7,7 +7,7 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useMutation } from "@tanstack/react-query";
 import { type ReactNode, useId, useMemo, useState } from "react";
 
-import { DangerDialog } from "~/compare/danger-dialog";
+import { DangerDialog } from "~/components/danger-dialog";
 import { ErrorCallout } from "~/components/error-callout";
 import { notify } from "~/components/toast";
 import { Capability } from "~/gen/dbselect/v1/connection_pb";

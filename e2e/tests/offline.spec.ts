@@ -61,6 +61,9 @@ test("requests nothing from another host", async ({ page }, testInfo) => {
 
   await serverActivity(page);
   await page.waitForLoadState("networkidle");
+  await connectionMenu(page, "Generate test data…");
+  await expect(page.getByRole("heading", { name: /^Test data for / })).toBeVisible();
+  await page.waitForLoadState("networkidle");
   await connectionMenu(page, "Scheduled jobs");
   await expect(page.getByRole("heading", { name: "No scheduled jobs here" })).toBeVisible();
 

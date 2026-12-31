@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-import { DangerDialog } from "~/compare/danger-dialog";
+import { DangerDialog } from "~/components/danger-dialog";
 import { notify } from "~/components/toast";
 import { errorMessage } from "~/lib/api";
 import { countOf } from "~/lib/text";

@@ -3,12 +3,15 @@ import "@awesome.me/webawesome-pro/dist/components/radio/radio.js";
 import type WaRadioGroup from "@awesome.me/webawesome-pro/dist/components/radio-group/radio-group.js";
 import type { IconDefinition } from "@fortawesome/fontawesome-svg-core";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import type { ReactNode } from "react";
 
 /** A ViewChoice is one way a thing is shown: what a switch calls it, and its icon. */
 export interface ViewChoice<V extends string> {
   view: V;
   label: string;
   icon: IconDefinition;
+  /** chip is what there is to say of it now: a count, how it ended. */
+  chip?: ReactNode;
   /** why is the reason it cannot be chosen, where it cannot. */
   why?: string;
 }
@@ -48,6 +51,7 @@ export function ViewSwitch<V extends string>({
         >
           <FontAwesomeIcon icon={choice.icon} />{" "}
           <span className="view-switch-label">{choice.label}</span>
+          {choice.chip}
         </wa-radio>
       ))}
     </wa-radio-group>

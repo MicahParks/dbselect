@@ -194,6 +194,8 @@ const (
 	Capability_CAPABILITY_RUN_SERVER_JOB Capability = 41
 	// A schema's tables made in another database, of the engine's own or of another, with their rows.
 	Capability_CAPABILITY_CONVERT Capability = 42
+	// Made-up rows added to a table, or to a schema's tables, in one transaction.
+	Capability_CAPABILITY_TEST_DATA Capability = 44
 	// Reading the source of functions, procedures, and packages.
 	Capability_CAPABILITY_ROUTINES Capability = 36
 	// Running a routine from its arguments' values.
@@ -251,6 +253,7 @@ var (
 		40: "CAPABILITY_SERVER_JOBS",
 		41: "CAPABILITY_RUN_SERVER_JOB",
 		42: "CAPABILITY_CONVERT",
+		44: "CAPABILITY_TEST_DATA",
 		36: "CAPABILITY_ROUTINES",
 		37: "CAPABILITY_RUN_ROUTINES",
 		38: "CAPABILITY_ALTER_ROUTINES",
@@ -298,6 +301,7 @@ var (
 		"CAPABILITY_SERVER_JOBS":        40,
 		"CAPABILITY_RUN_SERVER_JOB":     41,
 		"CAPABILITY_CONVERT":            42,
+		"CAPABILITY_TEST_DATA":          44,
 		"CAPABILITY_ROUTINES":           36,
 		"CAPABILITY_RUN_ROUTINES":       37,
 		"CAPABILITY_ALTER_ROUTINES":     38,
@@ -6375,7 +6379,7 @@ const file_dbselect_v1_connection_proto_rawDesc = "" +
 	"\x14ENGINE_ELASTICSEARCH\x10\x0e\x12\x15\n" +
 	"\x11ENGINE_OPENSEARCH\x10\x0f\x12\x13\n" +
 	"\x0fENGINE_DYNAMODB\x10\x10\x12\x10\n" +
-	"\fENGINE_FILES\x10\x11*\xae\n" +
+	"\fENGINE_FILES\x10\x11*\xc8\n" +
 	"\n" +
 	"\n" +
 	"Capability\x12\x1a\n" +
@@ -6417,7 +6421,8 @@ const file_dbselect_v1_connection_proto_rawDesc = "" +
 	"\x18CAPABILITY_CHANGE_IMPACT\x10'\x12\x1a\n" +
 	"\x16CAPABILITY_SERVER_JOBS\x10(\x12\x1d\n" +
 	"\x19CAPABILITY_RUN_SERVER_JOB\x10)\x12\x16\n" +
-	"\x12CAPABILITY_CONVERT\x10*\x12\x17\n" +
+	"\x12CAPABILITY_CONVERT\x10*\x12\x18\n" +
+	"\x14CAPABILITY_TEST_DATA\x10,\x12\x17\n" +
 	"\x13CAPABILITY_ROUTINES\x10$\x12\x1b\n" +
 	"\x17CAPABILITY_RUN_ROUTINES\x10%\x12\x1d\n" +
 	"\x19CAPABILITY_ALTER_ROUTINES\x10&\x12\x1f\n" +

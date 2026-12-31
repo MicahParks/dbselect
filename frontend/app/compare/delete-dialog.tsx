@@ -1,3 +1,4 @@
+import { DangerDialog } from "~/components/danger-dialog";
 import { countOf, formatCount } from "~/lib/text";
 import { pairName } from "./data-plan";
 import type { Run } from "./data-run";
@@ -9,7 +10,6 @@ import {
   type Checked,
   type Selection,
 } from "./data-selection";
-import { DangerDialog } from "./danger-dialog";
 
 /**
  * DeleteDialog asks before a sync deletes rows of the target, and names each table and how many. One table's

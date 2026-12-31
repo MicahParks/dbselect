@@ -441,6 +441,8 @@ type bulkLoad struct {
 	rows    int
 	since   int
 	limit   int
+	// whole is a load of a transaction that commits all of its tables together.
+	whole bool
 }
 
 func (d *DB) BulkLoad(ctx context.Context, schema, name string, columns []engine.DataColumn) (engine.BulkLoad, error) {
@@ -455,6 +457,15 @@ func (d *DB) BulkLoad(ctx context.Context, schema, name string, columns []engine
 	if err != nil {
 		return nil, err
 	}
+	l, err := newLoad(ctx, conn, schema, name, columns)
+	if err != nil {
+		conn.Rollback()
+		return nil, err
+	}
+	return l, nil
+}
+
+func newLoad(ctx context.Context, conn *sqldb.DataConn, schema, name string, columns []engine.DataColumn) (*bulkLoad, error) {
 	names := make([]string, len(columns))
 	for i, c := range columns {
 		names[i] = quote(c.Name)
@@ -462,7 +473,6 @@ func (d *DB) BulkLoad(ctx context.Context, schema, name string, columns []engine
 	l := &bulkLoad{conn: conn, columns: columns, head: "INSERT INTO " + quote(schema, name) + " (" + strings.Join(names, ", ") + ") VALUES "}
 	var packet int
 	if err := conn.Conn().QueryRowContext(ctx, "SELECT @@max_allowed_packet").Scan(&packet); err != nil {
-		conn.Rollback()
 		return nil, fmt.Errorf("failed to read max_allowed_packet: %w", err)
 	}
 	l.limit = min(loadBytes, packet/2)
@@ -529,7 +539,7 @@ func (l *bulkLoad) flush(ctx context.Context) error {
 		return err
 	}
 	l.rows, l.since = 0, l.since+len(l.sql)
-	if l.since < commitBytes {
+	if l.whole || l.since < commitBytes {
 		return nil
 	}
 	l.since = 0

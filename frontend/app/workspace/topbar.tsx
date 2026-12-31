@@ -14,6 +14,7 @@ import { faFileArrowUp } from "@fortawesome/sharp-solid-svg-icons/faFileArrowUp"
 import { faFileCode } from "@fortawesome/sharp-solid-svg-icons/faFileCode";
 import { faFileExport } from "@fortawesome/sharp-solid-svg-icons/faFileExport";
 import { faFileLines } from "@fortawesome/sharp-solid-svg-icons/faFileLines";
+import { faFlaskVial } from "@fortawesome/sharp-solid-svg-icons/faFlaskVial";
 import { faFloppyDisk } from "@fortawesome/sharp-solid-svg-icons/faFloppyDisk";
 import { faHeartPulse } from "@fortawesome/sharp-solid-svg-icons/faHeartPulse";
 import { faLock } from "@fortawesome/sharp-solid-svg-icons/faLock";
@@ -64,6 +65,8 @@ import {
 import { changesLabel } from "~/table/store";
 import { forgetReport } from "~/report/store";
 import { forgetStores } from "~/table/stores";
+import { testDataWhy, useOpenTestData } from "~/test-data/entry";
+import { fillingIn, forgetTestData } from "~/test-data/store";
 import { DbmlDialog } from "~/tools/dbml-dialog";
 import { DocumentDialog } from "~/tools/document-dialog";
 import { DumpDialog } from "~/tools/dump-dialog";
@@ -119,6 +122,7 @@ export function TopBar({
       forgetStores(connection.id);
       forgetConnection(connection.id);
       forgetConversions(connection.id);
+      forgetTestData(connection.id);
       forgetReport(connection.id);
       await refreshSession();
       await navigate("/", { viewTransition: true });
@@ -130,12 +134,15 @@ export function TopBar({
   // A data sync this connection is a side of, which closing the connection stops.
   const [syncing, setSyncing] = useState(false);
   const [converting, setConverting] = useState(false);
+  const [filling, setFilling] = useState(false);
   const askDisconnect = () => {
     const writing = syncingIn(connection.id);
     const moving = convertingIn(connection.id);
     setSyncing(writing);
     setConverting(moving);
-    if (unsaved || transactions > 0 || writing || moving) {
+    const fills = fillingIn(connection.id);
+    setFilling(fills);
+    if (unsaved || transactions > 0 || writing || moving || fills) {
       setConfirming(true);
     } else {
       disconnect.mutate();
@@ -207,6 +214,8 @@ export function TopBar({
   const convertWhy =
     lacks(connection, Capability.CONVERT) ||
     (connection.readOnly ? "This session is read-only, so nothing is converted into it." : "");
+  const fillWhy = testDataWhy(connection);
+  const openTestData = useOpenTestData(connection);
   const documents = can(connection, Capability.SCHEMA_DOCUMENT);
   const saveSnapshot = () => openSnapshot({ schema: diagramSchema, choice: true });
   const documentSchema = () => openDocument({ schema: diagramSchema });
@@ -362,6 +371,19 @@ export function TopBar({
           },
         ]
       : []),
+    ...(fillWhy === "" && diagramSchema !== ""
+      ? [
+          {
+            id: "ws:test-data",
+            group: "This connection",
+            label: "Generate test data",
+            detail: diagramSchema,
+            icon: faFlaskVial,
+            keywords: "mock fake seed dummy sample fill rows",
+            run: () => openTestData(diagramSchema),
+          },
+        ]
+      : []),
     ...(convertWhy === ""
       ? [
           {
@@ -498,6 +520,8 @@ export function TopBar({
             openCompare();
           } else if (value === "compare-data") {
             openCompare("data");
+          } else if (value === "test-data") {
+            openTestData(diagramSchema);
           } else if (value === "convert") {
             openConvert();
           } else if (value === "dump") {
@@ -632,6 +656,10 @@ export function TopBar({
           <FontAwesomeIcon slot="icon" icon={faTableRows} fixedWidth />
           <Reasoned why={dataWhy}>Compare data…</Reasoned>
         </wa-dropdown-item>
+        <wa-dropdown-item value="test-data" disabled={fillWhy !== "" || diagramSchema === ""}>
+          <FontAwesomeIcon slot="icon" icon={faFlaskVial} fixedWidth />
+          <Reasoned why={fillWhy}>Generate test data…</Reasoned>
+        </wa-dropdown-item>
         {compareWhy === "" && (
           <wa-dropdown-item value="snapshot" disabled={diagramSchema === ""}>
             <FontAwesomeIcon slot="icon" icon={faCameraRetro} fixedWidth />
@@ -760,7 +788,9 @@ export function TopBar({
             ? "Discard and disconnect"
             : transactions > 0
               ? "Roll back and disconnect"
-              : "Stop the sync and disconnect"
+              : filling
+                ? "Stop the fill and disconnect"
+                : "Stop the sync and disconnect"
         }
         busy={disconnect.isPending}
         onConfirm={() => disconnect.mutate()}
@@ -777,6 +807,12 @@ export function TopBar({
             {transactions === 1
               ? "A query tab's open transaction will be rolled back."
               : `${transactions} query tabs' open transactions will be rolled back.`}
+          </p>
+        )}
+        {filling && (
+          <p style={{ margin: 0 }}>
+            Test data is being filled into this connection. Disconnecting stops the fill, and
+            nothing of it is kept: every table goes back to as it was.
           </p>
         )}
         {converting && (

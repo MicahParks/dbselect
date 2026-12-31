@@ -354,6 +354,31 @@ for (const colorScheme of ["light", "dark"] as const) {
       });
     });
 
+    test("a plan of test data, its last question, and what was filled", async ({ page }) => {
+      const plans = `
+        CREATE TABLE SRC.plans (id integer PRIMARY KEY, name text NOT NULL, seats integer);
+        INSERT INTO SRC.plans VALUES (1, 'free', 1);`;
+      await withSchemas(plans, async (schema) => {
+        await connect(page);
+        await openTable(page, schema, "plans");
+        await page.getByRole("button", { name: "Table actions" }).click();
+        await page.getByRole("menuitem", { name: "Generate test data…" }).click();
+        await expect(page.getByRole("list", { name: "Samples of seats" })).toBeVisible();
+        await page.getByRole("button", { name: "Settings of seats" }).click();
+        await page.getByRole("button", { name: "Sample rows of plans" }).click();
+        await expectAccessible(page, "a plan of test data");
+
+        await page.getByRole("button", { name: "Fill 1 table…" }).click();
+        const ask = page.locator("wa-dialog[open]");
+        const name = ask.getByRole("textbox", { name: /^Type dbselect/ });
+        await name.fill("dbselect");
+        await expectAccessible(page, "the question before a fill");
+        await ask.getByRole("button", { name: "Fill 1 table" }).click();
+        await expect(page.getByRole("heading", { name: "Filled 1 table" })).toBeVisible();
+        await expectAccessible(page, "what a fill added");
+      });
+    });
+
     test("a table's structure, a new table, and the activity view", async ({ page }) => {
       test.slow();
       await connect(page);

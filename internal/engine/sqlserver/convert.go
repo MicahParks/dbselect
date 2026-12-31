@@ -395,6 +395,7 @@ type bulkLoad struct {
 	values  []func(v []byte) (any, error)
 	bulk    *mssql.Bulk
 	pending int
+	options mssql.BulkOptions
 }
 
 func (d *DB) BulkLoad(ctx context.Context, schema, name string, columns []engine.DataColumn) (engine.BulkLoad, error) {
@@ -409,15 +410,24 @@ func (d *DB) BulkLoad(ctx context.Context, schema, name string, columns []engine
 	if err != nil {
 		return nil, err
 	}
+	if l := newLoad(conn, rel, columns); l != nil {
+		l.options = mssql.BulkOptions{KeepNulls: true, Tablock: true}
+		return l, nil
+	}
+	return &sqldb.InsertLoad{Conn: conn, Dialect: dataDialect, Rel: rel, Columns: columns}, nil
+}
+
+// newLoad is nil where the bulk copy does not take a column's type.
+func newLoad(conn *sqldb.DataConn, rel string, columns []engine.DataColumn) *bulkLoad {
 	l := &bulkLoad{conn: conn, table: rel}
 	for _, c := range columns {
 		value := bulkValue(c)
 		if value == nil {
-			return &sqldb.InsertLoad{Conn: conn, Dialect: dataDialect, Rel: rel, Columns: columns}, nil
+			return nil
 		}
 		l.names, l.values = append(l.names, c.Name), append(l.values, value)
 	}
-	return l, nil
+	return l
 }
 
 const (
@@ -478,7 +488,7 @@ func (l *bulkLoad) Load(ctx context.Context, rows [][][]byte) error {
 		for _, row := range rows {
 			if l.bulk == nil {
 				l.bulk = conn.CreateBulkContext(ctx, l.table, l.names)
-				l.bulk.Options = mssql.BulkOptions{KeepNulls: true, Tablock: true}
+				l.bulk.Options = l.options
 			}
 			for i, v := range row {
 				values[i] = nil

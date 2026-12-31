@@ -7,6 +7,7 @@ import { faCalendarClock } from "@fortawesome/sharp-solid-svg-icons/faCalendarCl
 import { faChevronDown } from "@fortawesome/sharp-solid-svg-icons/faChevronDown";
 import { faCodeCompare } from "@fortawesome/sharp-solid-svg-icons/faCodeCompare";
 import { faDiagramProject } from "@fortawesome/sharp-solid-svg-icons/faDiagramProject";
+import { faFlaskVial } from "@fortawesome/sharp-solid-svg-icons/faFlaskVial";
 import { faFunction } from "@fortawesome/sharp-solid-svg-icons/faFunction";
 import { faHeartPulse } from "@fortawesome/sharp-solid-svg-icons/faHeartPulse";
 import { faListOl } from "@fortawesome/sharp-solid-svg-icons/faListOl";
@@ -30,8 +31,12 @@ import { ChartType } from "~/gen/dbselect/v1/chart_pb";
 import { TransactionState } from "~/gen/dbselect/v1/result_pb";
 import { selectedValue } from "~/lib/events";
 import { savedQueriesQuery } from "~/lib/saved-queries";
+import { countOf } from "~/lib/text";
 import { stagedCount } from "~/diagram/design";
 import { changesLabel, tableId, useChangedTables } from "~/table/store";
+import { TestDataMark } from "~/test-data/mark";
+import { readRecipe, yours } from "~/test-data/model";
+import { fillingIn, forgetTestData } from "~/test-data/store";
 import { closeConsole, isOpen, useTransactions } from "./consoles";
 import { chartIcons, dashboardIcon } from "./chart-list";
 import { useWorkspace } from "./context";
@@ -48,6 +53,7 @@ const icons = {
   diagram: faDiagramProject,
   compare: faCodeCompare,
   convert: faRightLongToLine,
+  "test-data": faFlaskVial,
   chart: chartIcons[ChartType.UNSPECIFIED],
   dashboard: dashboardIcon,
 };
@@ -103,6 +109,9 @@ export function TabStrip() {
     if (tab.kind === "convert") {
       forgetConversion(connection.id, tab.id);
     }
+    if (tab.kind === "test-data") {
+      forgetTestData(connection.id, tab.id);
+    }
     return next;
   };
   const visit = (tab: Tab | undefined) =>
@@ -118,9 +127,14 @@ export function TabStrip() {
   // A compare's sync is one transaction, which closing its tab stops.
   const syncs = (tab: Tab) =>
     (tab.kind === "compare" && syncingIn(connection.id, tab.id)) ||
-    (tab.kind === "convert" && convertingIn(connection.id, tab.id));
+    (tab.kind === "convert" && convertingIn(connection.id, tab.id)) ||
+    (tab.kind === "test-data" && fillingIn(connection.id, tab.id));
   const holds = (tab: Tab) =>
-    pendingOf(tab) > 0 || isOpen(transactions.get(tab.id)) || syncs(tab) || unsavedSource(tab);
+    pendingOf(tab) > 0 ||
+    isOpen(transactions.get(tab.id)) ||
+    syncs(tab) ||
+    unsavedSource(tab) ||
+    planned(tab) > 0;
   const close = (tab: Tab) => {
     if (holds(tab)) {
       setClosing(tab);
@@ -143,7 +157,7 @@ export function TabStrip() {
     }
     if (kept.length > 0) {
       notify(
-        `${kept.length === 1 ? "1 tab stays" : `${kept.length} tabs stay`}: pending changes, unsaved source, an open transaction, or a sync under way.`,
+        `${kept.length === 1 ? "1 tab stays" : `${kept.length} tabs stay`}: pending changes, unsaved source, a plan changed by hand, an open transaction, or a sync under way.`,
         "warning",
         5000,
       );
@@ -215,6 +229,9 @@ export function TabStrip() {
               {tab.kind === "convert" && (
                 <ConvertMark connectionId={connection.id} tabId={tab.id} />
               )}
+              {tab.kind === "test-data" && (
+                <TestDataMark connectionId={connection.id} tabId={tab.id} />
+              )}
             </Link>
             <button
               type="button"
@@ -275,7 +292,7 @@ export function TabStrip() {
         </wa-dropdown>
       )}
       <ConfirmDialog
-        open={closing !== null}
+        open={closing !== null && closing.kind !== "test-data"}
         title={closing ? `Close ${tabTitle(closing)}` : "Close"}
         confirmLabel={
           closing?.kind === "query"
@@ -312,7 +329,54 @@ export function TabStrip() {
                   : `${closing ? changesLabel(pendingOf(closing)) : "Pending changes"} of this ${closing?.kind === "sequence" ? "sequence" : "table"} will be lost. The database is not changed.`}
         </p>
       </ConfirmDialog>
+      <CloseTestData
+        tab={closing?.kind === "test-data" ? closing : undefined}
+        filling={closing !== null && syncs(closing)}
+        onClose={() => {
+          if (closing) {
+            closeNow(closing);
+          }
+          setClosing(null);
+        }}
+        onKeep={() => setClosing(null)}
+      />
     </nav>
+  );
+}
+
+/** planned counts the columns of a test data tab's plan that were changed by hand. */
+function planned(tab: Tab): number {
+  return tab.kind === "test-data" ? yours(readRecipe(tab.recipe)) : 0;
+}
+
+/** CloseTestData asks before a test data tab is closed: over the fill it stops, else over the changes it loses. */
+function CloseTestData({
+  tab,
+  filling,
+  onClose,
+  onKeep,
+}: {
+  tab: Tab | undefined;
+  filling: boolean;
+  onClose: () => void;
+  onKeep: () => void;
+}) {
+  const changes = tab ? planned(tab) : 0;
+  return (
+    <ConfirmDialog
+      open={tab !== undefined}
+      title={filling ? "Stop the fill?" : "Close this plan?"}
+      confirmLabel={filling ? "Stop and close" : "Close and lose them"}
+      cancelLabel={filling ? "Keep filling" : "Keep it open"}
+      onConfirm={onClose}
+      onCancel={onKeep}
+    >
+      <p style={{ margin: 0 }}>
+        {filling
+          ? "Nothing is kept: every table goes back to as it was."
+          : `Its ${countOf(changes, "changed column")} and its seed are kept only in this tab.`}
+      </p>
+    </ConfirmDialog>
   );
 }
 

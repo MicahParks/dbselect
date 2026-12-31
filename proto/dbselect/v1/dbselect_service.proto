@@ -19,6 +19,7 @@ import "dbselect/v1/schema_compare.proto";
 import "dbselect/v1/schema_document.proto";
 import "dbselect/v1/server_job.proto";
 import "dbselect/v1/table_change.proto";
+import "dbselect/v1/test_data.proto";
 import "google/protobuf/duration.proto";
 import "google/protobuf/timestamp.proto";
 
@@ -136,6 +137,20 @@ service DbSelectService {
   rpc DropConvertedTables(DropConvertedTablesRequest) returns (DropConvertedTablesResponse);
   // WriteConversionReport writes what a conversion made, left behind, and proved to an HTML file on this machine.
   rpc WriteConversionReport(WriteConversionReportRequest) returns (WriteConversionReportResponse);
+  // ListTestDataGenerators lists what makes a column's values.
+  rpc ListTestDataGenerators(ListTestDataGeneratorsRequest) returns (ListTestDataGeneratorsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  // PlanTestData says how a recipe would fill a schema's tables, guessing what it leaves open. It writes nothing.
+  rpc PlanTestData(PlanTestDataRequest) returns (PlanTestDataResponse);
+  // FillTestData adds a recipe's rows in one transaction, which keeps all of them or none. Closing the stream stops
+  // it as CancelTestDataFill does.
+  rpc FillTestData(FillTestDataRequest) returns (stream FillTestDataResponse);
+  // CancelTestDataFill stops a fill, which keeps nothing. It succeeds on one that has ended.
+  rpc CancelTestDataFill(CancelTestDataFillRequest) returns (CancelTestDataFillResponse);
+  // WriteTestData writes a recipe's rows as a script of the database's SQL to a file on this machine, and none to the
+  // database. Closing the stream stops it and leaves no file.
+  rpc WriteTestData(WriteTestDataRequest) returns (stream WriteTestDataResponse);
   // ListDatabaseTools finds the tools a dump and a restore run: a connection's, or every engine's.
   rpc ListDatabaseTools(ListDatabaseToolsRequest) returns (ListDatabaseToolsResponse);
   // DumpDatabase runs the engine's own dump tool on a saved connection, streaming its progress.
@@ -1062,6 +1077,72 @@ message WriteConversionReportRequest {
 
 message WriteConversionReportResponse {
   string path = 1;
+}
+
+message ListTestDataGeneratorsRequest {}
+
+message ListTestDataGeneratorsResponse {
+  repeated TestDataGeneratorInfo generators = 1;
+}
+
+message PlanTestDataRequest {
+  string connection_id = 1;
+  string schema = 2;
+  TestDataRecipe recipe = 3;
+  // sampled names the tables whose first rows are made too.
+  repeated string sampled = 4;
+  // refresh reads the schema and its tables' counts again, in place of what an earlier plan of the session read.
+  bool refresh = 5;
+}
+
+message PlanTestDataResponse {
+  TestDataPlan plan = 1;
+}
+
+message FillTestDataRequest {
+  string connection_id = 1;
+  string schema = 2;
+  TestDataRecipe recipe = 3;
+  // writes_confirmed is the fill agreed to; it is refused without it on every connection.
+  bool writes_confirmed = 4;
+  // typed_name is the connection's name as it was typed, or its database's where it has none. It is asked for where a
+  // table filled holds rows, and on a connection that confirms writes.
+  string typed_name = 5;
+}
+
+message FillTestDataResponse {
+  oneof event {
+    TestDataStarted started = 1;
+    TestDataProgress progress = 2;
+    TestDataDone done = 3;
+  }
+}
+
+message CancelTestDataFillRequest {
+  string fill_id = 1;
+}
+
+message CancelTestDataFillResponse {}
+
+message WriteTestDataRequest {
+  string connection_id = 1;
+  string schema = 2;
+  TestDataRecipe recipe = 3;
+  string path = 4;
+  // overwrite replaces a file at path, which the OS save dialog has asked about.
+  bool overwrite = 5;
+}
+
+message WriteTestDataResponse {
+  oneof event {
+    TestDataProgress progress = 1;
+    WrittenTestData done = 2;
+  }
+}
+
+message WrittenTestData {
+  string path = 1;
+  uint64 rows = 2;
 }
 
 message ListDatabaseToolsRequest {

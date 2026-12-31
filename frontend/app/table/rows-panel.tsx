@@ -10,6 +10,7 @@ import { faFileImport } from "@fortawesome/sharp-solid-svg-icons/faFileImport";
 import { faFilterCircleXmark } from "@fortawesome/sharp-solid-svg-icons/faFilterCircleXmark";
 import { faFilterSlash } from "@fortawesome/sharp-solid-svg-icons/faFilterSlash";
 import { faHashtag } from "@fortawesome/sharp-solid-svg-icons/faHashtag";
+import { faFlaskVial } from "@fortawesome/sharp-solid-svg-icons/faFlaskVial";
 import { faPlus } from "@fortawesome/sharp-solid-svg-icons/faPlus";
 import { faTable } from "@fortawesome/sharp-solid-svg-icons/faTable";
 import { faTrash } from "@fortawesome/sharp-solid-svg-icons/faTrash";
@@ -54,6 +55,7 @@ import { useNarrow } from "~/lib/narrow";
 import { pageSizes, useSettings } from "~/lib/settings";
 import { qualify } from "~/lib/syntax";
 import { formatCount } from "~/lib/text";
+import { testDataWhy, useOpenTestData } from "~/test-data/entry";
 import { openExport } from "~/tools/open";
 import { useWorkspace } from "~/workspace/context";
 import { columnFilters, sortKeys } from "./filters";
@@ -285,6 +287,11 @@ export function RowsPanel({
       ? "Only tables can be edited."
       : "";
   const importReason = writeReason || lacks(connection, Capability.IMPORT);
+  const fills =
+    can(connection, Capability.TEST_DATA) &&
+    (relation.kind === RelationKind.TABLE || relation.kind === RelationKind.PARTITIONED_TABLE);
+  const fillReason = testDataWhy(connection);
+  const openTestData = useOpenTestData(connection);
   // A new row needs no row key; a change or a deletion finds its row by one.
   const insertReason =
     writeReason ||
@@ -837,6 +844,19 @@ export function RowsPanel({
       why: importReason || "a CSV or JSON file",
       onSelect: () => setImporting(true),
     },
+    ...(fills
+      ? [
+          {
+            id: "test-data",
+            label: "Generate test data…",
+            icon: faFlaskVial,
+            place: "more" as const,
+            disabled: fillReason !== "",
+            why: fillReason || "made-up rows, added to this table",
+            onSelect: () => openTestData(schema, name),
+          },
+        ]
+      : []),
     ...(can(connection, Capability.DATA_COMPARE)
       ? [
           {
@@ -946,6 +966,19 @@ export function RowsPanel({
             },
           ]
         : []),
+      ...(fills && fillReason === ""
+        ? [
+            {
+              id: "rows:test-data",
+              group,
+              label: "Generate test data…",
+              detail,
+              icon: faFlaskVial,
+              keywords: "mock fake seed dummy sample fill rows",
+              run: () => openTestData(schema, name),
+            },
+          ]
+        : []),
       ...(filters > 0
         ? [
             {
@@ -1030,6 +1063,11 @@ export function RowsPanel({
               {importReason === "" && (
                 <wa-button size="s" appearance="plain" onClick={() => setImporting(true)}>
                   Import a file…
+                </wa-button>
+              )}
+              {fills && fillReason === "" && (
+                <wa-button size="s" appearance="plain" onClick={() => openTestData(schema, name)}>
+                  Generate test data…
                 </wa-button>
               )}
             </>

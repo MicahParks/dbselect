@@ -1,0 +1,283 @@
+edition = "2024";
+
+package dbselect.v1;
+
+import "dbselect/v1/result.proto";
+
+// TestDataRecipe is what a fill makes: the tables, their counts, and their generators. Its seed and its day give the
+// same rows again.
+message TestDataRecipe {
+  string seed = 1;
+  // today is the day a range of dates counts back from, as 2026-12-31; empty is the plan's to set.
+  string today = 2;
+  repeated TestDataTableSpec tables = 3;
+}
+
+// TestDataTableSpec is one table and what of its plan the customer chose.
+message TestDataTableSpec {
+  string table = 1;
+  // left_out keeps what was chosen for a table that is not filled.
+  bool left_out = 2;
+  oneof count {
+    uint64 rows = 3;
+    TestDataPerParent per_parent = 4;
+  }
+  // columns are those that were chosen; the plan guesses the rest.
+  repeated TestDataColumnSpec columns = 5;
+}
+
+// TestDataPerParent counts a table's rows by those of a table it references.
+message TestDataPerParent {
+  // foreign_key is the name of the key whose parent counts them, as TestDataParent has it.
+  string foreign_key = 1;
+  uint32 from = 2;
+  uint32 to = 3;
+}
+
+message TestDataColumnSpec {
+  string column = 1;
+  // generator is unset where the guess stands.
+  TestDataGenerator generator = 2;
+  // null_percent is unset where the guess stands.
+  uint32 null_percent = 3;
+}
+
+enum TestDataSpread {
+  TEST_DATA_SPREAD_UNSPECIFIED = 0;
+  TEST_DATA_SPREAD_EVEN = 1;
+  // SKEWED has a few values come up often.
+  TEST_DATA_SPREAD_SKEWED = 2;
+}
+
+// TestDataParents is which of a parent's rows a foreign key points at.
+enum TestDataParents {
+  TEST_DATA_PARENTS_UNSPECIFIED = 0;
+  TEST_DATA_PARENTS_BOTH = 1;
+  // NEW are those the same fill adds, and HELD those there before it.
+  TEST_DATA_PARENTS_NEW = 2;
+  TEST_DATA_PARENTS_HELD = 3;
+}
+
+// TestDataGenerator makes one column's values. A setting its kind has none of is ignored, and one it has and that is
+// left empty is the plan's to set.
+message TestDataGenerator {
+  // id is TestDataGeneratorInfo's.
+  string id = 1;
+  // value is the fixed value.
+  string value = 2;
+  repeated TestDataChoice choices = 3;
+  // from and to end a range of numbers, dates, or times, both in it.
+  string from = 4;
+  string to = 5;
+  // last_days is a range of dates that ends on the recipe's day, in place of from and to.
+  uint32 last_days = 6;
+  TestDataSpread spread = 7;
+  // start and step number a sequence; an empty start goes on from the highest value there.
+  string start = 8;
+  string step = 9;
+  // pattern is a regular expression the values match.
+  string pattern = 10;
+  uint32 min_words = 11;
+  uint32 max_words = 12;
+  // table and column are where the values are picked from.
+  string table = 13;
+  string column = 14;
+  TestDataParents parents = 15;
+  // follows are the columns of the row the value is made from: an email's names, the date a later one comes after.
+  repeated string follows = 16;
+}
+
+message TestDataChoice {
+  string value = 1;
+  // weight is how often it comes up beside the others; zero is one.
+  uint32 weight = 2;
+}
+
+// TestDataKind is what a column's values are, which says which generators suit it.
+enum TestDataKind {
+  TEST_DATA_KIND_UNSPECIFIED = 0;
+  TEST_DATA_KIND_TEXT = 1;
+  TEST_DATA_KIND_NUMBER = 2;
+  TEST_DATA_KIND_BOOLEAN = 3;
+  TEST_DATA_KIND_DATE = 4;
+  TEST_DATA_KIND_TIME = 5;
+  TEST_DATA_KIND_MOMENT = 6;
+  TEST_DATA_KIND_UUID = 7;
+  TEST_DATA_KIND_JSON = 8;
+  TEST_DATA_KIND_BYTES = 9;
+  // OWN is a type of the database's own.
+  TEST_DATA_KIND_OWN = 10;
+}
+
+// TestDataSettings is which of a generator's fields it reads.
+enum TestDataSettings {
+  TEST_DATA_SETTINGS_UNSPECIFIED = 0;
+  TEST_DATA_SETTINGS_NONE = 1;
+  TEST_DATA_SETTINGS_VALUE = 2;
+  // CHOICES reads choices.
+  TEST_DATA_SETTINGS_CHOICES = 3;
+  // NUMBERS reads from, to, and spread.
+  TEST_DATA_SETTINGS_NUMBERS = 4;
+  // DATES reads from and to, or last_days, and spread.
+  TEST_DATA_SETTINGS_DATES = 5;
+  // SEQUENCE reads start and step.
+  TEST_DATA_SETTINGS_SEQUENCE = 6;
+  TEST_DATA_SETTINGS_PATTERN = 7;
+  // WORDS reads min_words and max_words.
+  TEST_DATA_SETTINGS_WORDS = 8;
+  // COLUMN reads table and column.
+  TEST_DATA_SETTINGS_COLUMN = 9;
+  // PARENTS reads parents and spread.
+  TEST_DATA_SETTINGS_PARENTS = 10;
+}
+
+message TestDataGeneratorInfo {
+  string id = 1;
+  // label is what the customer picks: "Email", "Number in a range".
+  string label = 2;
+  // kinds are those of the columns it suits.
+  repeated TestDataKind kinds = 3;
+  TestDataSettings settings = 4;
+  // version goes up when the values a seed gives change.
+  uint32 version = 5;
+}
+
+// TestDataPlan is a schema's tables as a recipe would fill them.
+message TestDataPlan {
+  // tables are every table of the schema, those the recipe leaves out among them.
+  repeated TestDataTable tables = 1;
+  // order names the tables filled, a parent before those that point at it.
+  repeated string order = 2;
+  string today = 3;
+  // typed_name is what FillTestDataRequest.typed_name must hold, empty where nothing is typed.
+  string typed_name = 4;
+}
+
+message TestDataTable {
+  string name = 1;
+  // filled is a table of the recipe that is not left out.
+  bool filled = 2;
+  // rows is how many the fill adds.
+  uint64 rows = 3;
+  TestDataPerParent per_parent = 4;
+  // held_rows is how many the table holds, the planner's estimate where held_estimated.
+  uint64 held_rows = 5;
+  bool held_estimated = 6;
+  repeated TestDataParent parents = 7;
+  repeated string triggers = 8;
+  // unread_checks are the checks the plan cannot follow, in the database's SQL.
+  repeated string unread_checks = 9;
+  repeated TestDataColumn columns = 10;
+  // sample_rows are the first the fill would write, a cell a column, for a table PlanTestDataRequest.sampled names.
+  repeated Row sample_rows = 11;
+  // refusal says why the table cannot be filled at all; empty where it can.
+  string refusal = 12;
+  // problem is the row count's own.
+  TestDataProblem problem = 13;
+  repeated string notes = 14;
+}
+
+// TestDataParent is a foreign key of a table.
+message TestDataParent {
+  string foreign_key = 1;
+  repeated string columns = 2;
+  string schema = 3;
+  string table = 4;
+  // filled is a parent the same fill adds rows to.
+  bool filled = 5;
+  uint64 held_rows = 6;
+}
+
+message TestDataColumn {
+  string name = 1;
+  string type = 2;
+  TestDataKind kind = 3;
+  bool nullable = 4;
+  bool key = 5;
+  bool unique = 6;
+  // references is the table a foreign key of the column points at; empty where none does.
+  string references = 7;
+  // database_fills says why the database alone writes the column: "identity", "generated"; empty where the fill does.
+  string database_fills = 8;
+  TestDataGenerator generator = 9;
+  // guess is the plan's own, which generator is where the recipe names none.
+  TestDataGenerator guess = 10;
+  uint32 null_percent = 11;
+  uint32 guessed_null_percent = 12;
+  TestDataProblem problem = 13;
+  repeated string notes = 14;
+  // has_default is a column the generator "default" may leave to the database.
+  bool has_default = 15;
+}
+
+// TestDataProblem is why a column or a count cannot be filled as it is planned, and the ways on.
+message TestDataProblem {
+  string message = 1;
+  // setting names the field of the generator the message is of, as "from"; empty where it is of none.
+  string setting = 2;
+  // most_rows is the count that would do; zero where no other count does.
+  uint64 most_rows = 3;
+  // add_table is a parent that would do once it is filled too.
+  string add_table = 4;
+  // generators are ids that would do in its place: "fixed", "null", "default".
+  repeated string generators = 5;
+}
+
+// TestDataStage is what a fill does with a table.
+enum TestDataStage {
+  TEST_DATA_STAGE_UNSPECIFIED = 0;
+  // TRYING writes the first rows of every table, and keeps none.
+  TEST_DATA_STAGE_TRYING = 1;
+  TEST_DATA_STAGE_ROWS = 2;
+  // KEYS sets the foreign keys of a cycle, once every table has its rows.
+  TEST_DATA_STAGE_KEYS = 3;
+  // COMMITTING ends the transaction: the fill can no longer be cancelled.
+  TEST_DATA_STAGE_COMMITTING = 4;
+}
+
+message TestDataProgress {
+  TestDataStage stage = 1;
+  // table is its place in TestDataStarted.tables.
+  uint32 table = 2;
+  // rows is how many of the table's are written.
+  uint64 rows = 3;
+}
+
+message TestDataStarted {
+  // fill_id names the fill for CancelTestDataFill.
+  string fill_id = 1;
+  // tables are in the order they are filled, with the rows each holds and is given.
+  repeated TestDataCount tables = 2;
+}
+
+message TestDataCount {
+  string table = 1;
+  uint64 held_rows = 2;
+  uint64 rows = 3;
+  uint64 duration_millis = 4;
+}
+
+message TestDataDone {
+  // tables hold what was added. Where the fill was refused or cancelled nothing was, and they are empty.
+  repeated TestDataCount tables = 1;
+  uint64 duration_millis = 2;
+  bool canceled = 3;
+  TestDataRefusal refusal = 4;
+  // notes are what the customer should know of a fill that was kept.
+  repeated string notes = 5;
+}
+
+// TestDataRefusal is why nothing was kept.
+message TestDataRefusal {
+  // message is the database's own.
+  string message = 1;
+  // table is the one being filled; empty where it was none.
+  string table = 2;
+  // trying is a refusal of the first rows, before the fill itself.
+  bool trying = 3;
+  // row counts the refused row from 1, zero where it is not known, and values are its own by column.
+  uint64 row = 4;
+  repeated CellChange values = 5;
+  // unknown is a connection lost as the fill was committed, so whether it was kept is not known.
+  bool unknown = 6;
+}

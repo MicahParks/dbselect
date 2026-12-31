@@ -1,0 +1,94 @@
+Test data fills one table, or every table of a schema, with rows dbSelect makes up. The rows follow the schema's keys, types, and checks, so a new screen or a slow query has something to run on.
+
+## Fill a table or a schema
+
+Each fill starts from a plan, and nothing is written until you confirm it.
+
+1. Choose **Generate test data…**. In the connection menu, it plans every table of the schema. Under a table's **Table actions**, it plans only that table.
+2. Set each table's **Rows**. Uncheck a table to leave it out, or use **Rows for all** to give every checked table the same count.
+3. Choose **Show columns** to see what each column gets, with three samples.
+4. Choose **Fill**, followed by the number of tables.
+5. Check the connection and the counts, type the name if you're asked, and choose **Fill** again.
+
+Rows are only added. dbSelect never deletes a row to make room, and never turns off a trigger or a constraint.
+
+## Choose what a column gets
+
+dbSelect guesses a generator for each column from its name, its type, and its checks. A column named `email` gets addresses, and one with a list of allowed values gets values from that list.
+
+To use another, pick it under **Generator**. Only those that suit the column's type are listed. **Settings** opens what a generator lets you change, such as a range, a pattern, or a list.
+
+| Generator                     | What it makes                                                                 |
+| ----------------------------- | ----------------------------------------------------------------------------- |
+| **Fixed value**               | The same value in every row                                                   |
+| **One of a list**             | A value from your list, one a line. A number after a comma makes one likelier |
+| **Number in a range**         | A number between two others                                                   |
+| **Date in a range**           | A day between two others, or in the last days before today                    |
+| **Sequence**                  | Numbers in order, which go on from the highest one there                      |
+| **Pattern**                   | Text that matches a regular expression                                        |
+| **A column of another table** | A value that another table holds                                              |
+
+**NULL** is the percentage of rows left `NULL`. A column you changed is marked **yours**, and the button beside it goes back to the guess. **Back to the guesses…**, under **More**, undoes every change at once.
+
+Values that look personal belong to nobody. Email addresses use domains reserved for examples, such as `example.com`, phone numbers are ones kept for fiction, and card numbers are ones made for testing.
+
+## Keep the tables consistent
+
+A foreign key points at rows that exist: the ones the fill adds to the table it references, the ones already there, or both. A table is filled after the ones it references. Tables that reference each other in a circle are filled if one of those keys can be `NULL`, or can wait for the commit.
+
+**Rows are counted** gives a table a number of rows for each row of a table it references, such as up to 10 orders for each customer. If a referenced table is left out and empty, the plan offers to add it.
+
+Some columns can't be filled as planned. Each is marked **can't fill**, with the reason and a way past it:
+
+- a type that no generator makes
+- a unique column that holds fewer values than the rows you asked for
+- a foreign key with nothing to point at
+
+**Fill** stays off until none is left. A check that dbSelect can't read is marked **check not read**. The fill itself shows whether the rows pass it.
+
+## Get the same rows again
+
+The **Seed** decides every value. With the same seed, the same plan, and the same rows already there, a fill gives the same rows. **New seed** makes other values.
+
+Dates in the last days before today count back from the day you opened the plan.
+
+Your plan stays in its tab, as a query does, and is there the next time you open the connection. Closing the tab loses it, and dbSelect asks first if you changed a column.
+
+## Confirm and fill
+
+The last question names the connection, its host, and its database, and lists how many rows each table holds and gets.
+
+If a table already holds rows, or the connection [confirms writes](/docs/connecting#confirm-writes), type the connection's name to go on. For a connection you haven't saved, that's the database's name. A read-only connection is never filled.
+
+If a table gets more than 100 rows, dbSelect first tries 100 rows a table and rolls them back, so a refused row shows within seconds. Then it adds every row in one transaction. If the database refuses a row, or you choose **Cancel the fill**, nothing is kept and every table is as it was.
+
+<Note>
+  A large fill is one large transaction. The database's log grows with it, and the new rows stay
+  locked until it ends.
+</Note>
+
+Triggers run for every row, as they would for your app. The plan names them, because one that sends email or calls another service would do so here too, even for the rows tried first and rolled back.
+
+## Save the rows as SQL
+
+**Save as SQL…** writes the same rows to a file as `INSERT` statements, and adds none to the database. Use it to keep a set of rows in version control, or to load them somewhere dbSelect doesn't connect to.
+
+A plan can't be saved if a table in it references numbers that only the database gives, such as an Oracle `GENERATED ALWAYS` identity's.
+
+## Databases
+
+Test data works on six databases.
+
+| Database        | What to know                                                                                                                    |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| PostgreSQL®     | A sequence behind a key is moved past the numbers added, in the same transaction.                                               |
+| MySQL, MariaDB® | A MyISAM table can't be filled, since it can't roll back.                                                                       |
+| SQLite          | A fill holds the file's write lock until it ends, so other programs can't write to it.                                          |
+| SQL Server      | dbSelect writes an identity column's numbers itself, so the login needs `ALTER` on that table.                                  |
+| Oracle®         | Oracle numbers a `GENERATED ALWAYS` identity itself. Sequences move right after the commit, since moving one commits by itself. |
+
+The [capability table](/docs/capabilities) shows test data for every database.
+
+## AI clients
+
+An AI client has no tool for test data. Through the MCP server, it can still [insert rows](/docs/ai-clients) itself, if you let it write.

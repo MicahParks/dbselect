@@ -469,6 +469,7 @@ const lacking: Partial<Record<Capability, string>> = {
   [Capability.DATA_COMPARE]: "dbSelect does not compare this database's rows",
   [Capability.RUN_ON_MANY]: "dbSelect runs a query on one of these databases at a time",
   [Capability.CONVERT]: "dbSelect does not convert this database",
+  [Capability.TEST_DATA]: "dbSelect does not fill this database with test data",
   [Capability.DUMP_RESTORE]: "dbSelect does not run this database's dump and restore tools",
 };
 

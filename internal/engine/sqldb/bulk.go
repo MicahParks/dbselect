@@ -20,7 +20,21 @@ type InsertLoad struct {
 	full  string
 }
 
-var _ engine.BulkLoad = (*InsertLoad)(nil)
+var (
+	_ engine.BulkLoad   = (*InsertLoad)(nil)
+	_ engine.RowLoad    = (*InsertLoad)(nil)
+	_ engine.FillWriter = (*FillConn)(nil)
+)
+
+// FillConn is a fill's transaction, whose loads Open opens on it.
+type FillConn struct {
+	*DataConn
+	Open func(ctx context.Context, schema, name string, columns []engine.DataColumn) (engine.RowLoad, error)
+}
+
+func (c *FillConn) FillTable(ctx context.Context, schema, name string, columns []engine.DataColumn) (engine.RowLoad, error) {
+	return c.Open(ctx, schema, name, columns)
+}
 
 func (l *InsertLoad) Load(ctx context.Context, rows [][][]byte) error {
 	if l.batch == 0 {
@@ -84,6 +98,11 @@ func Arg(c *engine.DataColumn, v []byte) (any, error) {
 	}
 	return string(v), nil
 }
+
+// End and Stop have nothing to do: each batch was written as it came.
+func (*InsertLoad) End(context.Context) error { return nil }
+
+func (*InsertLoad) Stop() {}
 
 func (l *InsertLoad) Commit(ctx context.Context) error {
 	if l.Conn == nil {

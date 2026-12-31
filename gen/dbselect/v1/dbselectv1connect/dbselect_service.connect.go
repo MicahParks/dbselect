@@ -164,6 +164,21 @@ const (
 	// DbSelectServiceWriteConversionReportProcedure is the procedure name of the DbSelectService's
 	// WriteConversionReport RPC.
 	DbSelectServiceWriteConversionReportProcedure = "/dbselect.v1.DbSelectService/WriteConversionReport"
+	// DbSelectServiceListTestDataGeneratorsProcedure is the procedure name of the DbSelectService's
+	// ListTestDataGenerators RPC.
+	DbSelectServiceListTestDataGeneratorsProcedure = "/dbselect.v1.DbSelectService/ListTestDataGenerators"
+	// DbSelectServicePlanTestDataProcedure is the procedure name of the DbSelectService's PlanTestData
+	// RPC.
+	DbSelectServicePlanTestDataProcedure = "/dbselect.v1.DbSelectService/PlanTestData"
+	// DbSelectServiceFillTestDataProcedure is the procedure name of the DbSelectService's FillTestData
+	// RPC.
+	DbSelectServiceFillTestDataProcedure = "/dbselect.v1.DbSelectService/FillTestData"
+	// DbSelectServiceCancelTestDataFillProcedure is the procedure name of the DbSelectService's
+	// CancelTestDataFill RPC.
+	DbSelectServiceCancelTestDataFillProcedure = "/dbselect.v1.DbSelectService/CancelTestDataFill"
+	// DbSelectServiceWriteTestDataProcedure is the procedure name of the DbSelectService's
+	// WriteTestData RPC.
+	DbSelectServiceWriteTestDataProcedure = "/dbselect.v1.DbSelectService/WriteTestData"
 	// DbSelectServiceListDatabaseToolsProcedure is the procedure name of the DbSelectService's
 	// ListDatabaseTools RPC.
 	DbSelectServiceListDatabaseToolsProcedure = "/dbselect.v1.DbSelectService/ListDatabaseTools"
@@ -612,6 +627,42 @@ var (
 			Procedure:  DbSelectServiceWriteConversionReportProcedure,
 		}
 	})
+	dbSelectServiceListTestDataGeneratorsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType:       connect.StreamTypeUnary,
+			Schema:           v1.File_dbselect_v1_dbselect_service_proto.Services().ByName("DbSelectService").Methods().ByName("ListTestDataGenerators"),
+			Procedure:        DbSelectServiceListTestDataGeneratorsProcedure,
+			IdempotencyLevel: connect.IdempotencyNoSideEffects,
+		}
+	})
+	dbSelectServicePlanTestDataSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_dbselect_v1_dbselect_service_proto.Services().ByName("DbSelectService").Methods().ByName("PlanTestData"),
+			Procedure:  DbSelectServicePlanTestDataProcedure,
+		}
+	})
+	dbSelectServiceFillTestDataSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeServer,
+			Schema:     v1.File_dbselect_v1_dbselect_service_proto.Services().ByName("DbSelectService").Methods().ByName("FillTestData"),
+			Procedure:  DbSelectServiceFillTestDataProcedure,
+		}
+	})
+	dbSelectServiceCancelTestDataFillSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_dbselect_v1_dbselect_service_proto.Services().ByName("DbSelectService").Methods().ByName("CancelTestDataFill"),
+			Procedure:  DbSelectServiceCancelTestDataFillProcedure,
+		}
+	})
+	dbSelectServiceWriteTestDataSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeServer,
+			Schema:     v1.File_dbselect_v1_dbselect_service_proto.Services().ByName("DbSelectService").Methods().ByName("WriteTestData"),
+			Procedure:  DbSelectServiceWriteTestDataProcedure,
+		}
+	})
 	dbSelectServiceListDatabaseToolsSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -926,6 +977,18 @@ type DbSelectServiceClient interface {
 	DropConvertedTables(context.Context, *v1.DropConvertedTablesRequest) (*v1.DropConvertedTablesResponse, error)
 	// WriteConversionReport writes what a conversion made, left behind, and proved to an HTML file on this machine.
 	WriteConversionReport(context.Context, *v1.WriteConversionReportRequest) (*v1.WriteConversionReportResponse, error)
+	// ListTestDataGenerators lists what makes a column's values.
+	ListTestDataGenerators(context.Context, *v1.ListTestDataGeneratorsRequest) (*v1.ListTestDataGeneratorsResponse, error)
+	// PlanTestData says how a recipe would fill a schema's tables, guessing what it leaves open. It writes nothing.
+	PlanTestData(context.Context, *v1.PlanTestDataRequest) (*v1.PlanTestDataResponse, error)
+	// FillTestData adds a recipe's rows in one transaction, which keeps all of them or none. Closing the stream stops
+	// it as CancelTestDataFill does.
+	FillTestData(context.Context, *v1.FillTestDataRequest) (DbSelectServiceFillTestDataClientStream, error)
+	// CancelTestDataFill stops a fill, which keeps nothing. It succeeds on one that has ended.
+	CancelTestDataFill(context.Context, *v1.CancelTestDataFillRequest) (*v1.CancelTestDataFillResponse, error)
+	// WriteTestData writes a recipe's rows as a script of the database's SQL to a file on this machine, and none to the
+	// database. Closing the stream stops it and leaves no file.
+	WriteTestData(context.Context, *v1.WriteTestDataRequest) (DbSelectServiceWriteTestDataClientStream, error)
 	// ListDatabaseTools finds the tools a dump and a restore run: a connection's, or every engine's.
 	ListDatabaseTools(context.Context, *v1.ListDatabaseToolsRequest) (*v1.ListDatabaseToolsResponse, error)
 	// DumpDatabase runs the engine's own dump tool on a saved connection, streaming its progress.
@@ -1225,6 +1288,48 @@ func (s DbSelectServiceProveConversionClientStream) Close() error {
 	return s.stream.Close()
 }
 
+// DbSelectServiceFillTestDataClientStream is the client stream for the DbSelectService's
+// FillTestData RPC.
+type DbSelectServiceFillTestDataClientStream struct {
+	stream connect.ClientStream
+}
+
+// Receive returns the next response message from the server.
+func (s DbSelectServiceFillTestDataClientStream) Receive() (*v1.FillTestDataResponse, error) {
+	var res v1.FillTestDataResponse
+	if err := s.stream.Receive(&res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+// Close releases the stream's resources. It is idempotent and is typically deferred to clean up a
+// stream abandoned before io.EOF.
+func (s DbSelectServiceFillTestDataClientStream) Close() error {
+	return s.stream.Close()
+}
+
+// DbSelectServiceWriteTestDataClientStream is the client stream for the DbSelectService's
+// WriteTestData RPC.
+type DbSelectServiceWriteTestDataClientStream struct {
+	stream connect.ClientStream
+}
+
+// Receive returns the next response message from the server.
+func (s DbSelectServiceWriteTestDataClientStream) Receive() (*v1.WriteTestDataResponse, error) {
+	var res v1.WriteTestDataResponse
+	if err := s.stream.Receive(&res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+// Close releases the stream's resources. It is idempotent and is typically deferred to clean up a
+// stream abandoned before io.EOF.
+func (s DbSelectServiceWriteTestDataClientStream) Close() error {
+	return s.stream.Close()
+}
+
 // DbSelectServiceDumpDatabaseClientStream is the client stream for the DbSelectService's
 // DumpDatabase RPC.
 type DbSelectServiceDumpDatabaseClientStream struct {
@@ -1460,6 +1565,18 @@ type DbSelectServiceHandler interface {
 	DropConvertedTables(context.Context, *v1.DropConvertedTablesRequest) (*v1.DropConvertedTablesResponse, error)
 	// WriteConversionReport writes what a conversion made, left behind, and proved to an HTML file on this machine.
 	WriteConversionReport(context.Context, *v1.WriteConversionReportRequest) (*v1.WriteConversionReportResponse, error)
+	// ListTestDataGenerators lists what makes a column's values.
+	ListTestDataGenerators(context.Context, *v1.ListTestDataGeneratorsRequest) (*v1.ListTestDataGeneratorsResponse, error)
+	// PlanTestData says how a recipe would fill a schema's tables, guessing what it leaves open. It writes nothing.
+	PlanTestData(context.Context, *v1.PlanTestDataRequest) (*v1.PlanTestDataResponse, error)
+	// FillTestData adds a recipe's rows in one transaction, which keeps all of them or none. Closing the stream stops
+	// it as CancelTestDataFill does.
+	FillTestData(context.Context, *v1.FillTestDataRequest, DbSelectServiceFillTestDataServerStream) error
+	// CancelTestDataFill stops a fill, which keeps nothing. It succeeds on one that has ended.
+	CancelTestDataFill(context.Context, *v1.CancelTestDataFillRequest) (*v1.CancelTestDataFillResponse, error)
+	// WriteTestData writes a recipe's rows as a script of the database's SQL to a file on this machine, and none to the
+	// database. Closing the stream stops it and leaves no file.
+	WriteTestData(context.Context, *v1.WriteTestDataRequest, DbSelectServiceWriteTestDataServerStream) error
 	// ListDatabaseTools finds the tools a dump and a restore run: a connection's, or every engine's.
 	ListDatabaseTools(context.Context, *v1.ListDatabaseToolsRequest) (*v1.ListDatabaseToolsResponse, error)
 	// DumpDatabase runs the engine's own dump tool on a saved connection, streaming its progress.
@@ -1579,6 +1696,11 @@ func RegisterDbSelectServiceHandler(server *connect.Server, svc DbSelectServiceH
 		connect.Method{Spec: dbSelectServiceProveConversionSpec(), Handler: adapter.proveConversion},
 		connect.Method{Spec: dbSelectServiceDropConvertedTablesSpec(), Handler: adapter.dropConvertedTables},
 		connect.Method{Spec: dbSelectServiceWriteConversionReportSpec(), Handler: adapter.writeConversionReport},
+		connect.Method{Spec: dbSelectServiceListTestDataGeneratorsSpec(), Handler: adapter.listTestDataGenerators},
+		connect.Method{Spec: dbSelectServicePlanTestDataSpec(), Handler: adapter.planTestData},
+		connect.Method{Spec: dbSelectServiceFillTestDataSpec(), Handler: adapter.fillTestData},
+		connect.Method{Spec: dbSelectServiceCancelTestDataFillSpec(), Handler: adapter.cancelTestDataFill},
+		connect.Method{Spec: dbSelectServiceWriteTestDataSpec(), Handler: adapter.writeTestData},
 		connect.Method{Spec: dbSelectServiceListDatabaseToolsSpec(), Handler: adapter.listDatabaseTools},
 		connect.Method{Spec: dbSelectServiceDumpDatabaseSpec(), Handler: adapter.dumpDatabase},
 		connect.Method{Spec: dbSelectServiceRestoreDatabaseSpec(), Handler: adapter.restoreDatabase},
@@ -1783,6 +1905,38 @@ func (s DbSelectServiceProveConversionServerStream) SendHeaders() error {
 
 // Send sends a response message to the client.
 func (s DbSelectServiceProveConversionServerStream) Send(res *v1.ProveConversionResponse) error {
+	return s.stream.Send(res)
+}
+
+// DbSelectServiceFillTestDataServerStream is the server stream for the DbSelectService's
+// FillTestData RPC.
+type DbSelectServiceFillTestDataServerStream struct {
+	stream connect.ServerStream
+}
+
+// SendHeaders flushes the response headers without a message. The first Send does this implicitly.
+func (s DbSelectServiceFillTestDataServerStream) SendHeaders() error {
+	return s.stream.SendHeaders()
+}
+
+// Send sends a response message to the client.
+func (s DbSelectServiceFillTestDataServerStream) Send(res *v1.FillTestDataResponse) error {
+	return s.stream.Send(res)
+}
+
+// DbSelectServiceWriteTestDataServerStream is the server stream for the DbSelectService's
+// WriteTestData RPC.
+type DbSelectServiceWriteTestDataServerStream struct {
+	stream connect.ServerStream
+}
+
+// SendHeaders flushes the response headers without a message. The first Send does this implicitly.
+func (s DbSelectServiceWriteTestDataServerStream) SendHeaders() error {
+	return s.stream.SendHeaders()
+}
+
+// Send sends a response message to the client.
+func (s DbSelectServiceWriteTestDataServerStream) Send(res *v1.WriteTestDataResponse) error {
 	return s.stream.Send(res)
 }
 
@@ -2087,6 +2241,26 @@ func (UnimplementedDbSelectServiceHandler) DropConvertedTables(context.Context, 
 
 func (UnimplementedDbSelectServiceHandler) WriteConversionReport(context.Context, *v1.WriteConversionReportRequest) (*v1.WriteConversionReportResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "dbselect.v1.DbSelectService.WriteConversionReport is not implemented")
+}
+
+func (UnimplementedDbSelectServiceHandler) ListTestDataGenerators(context.Context, *v1.ListTestDataGeneratorsRequest) (*v1.ListTestDataGeneratorsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "dbselect.v1.DbSelectService.ListTestDataGenerators is not implemented")
+}
+
+func (UnimplementedDbSelectServiceHandler) PlanTestData(context.Context, *v1.PlanTestDataRequest) (*v1.PlanTestDataResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "dbselect.v1.DbSelectService.PlanTestData is not implemented")
+}
+
+func (UnimplementedDbSelectServiceHandler) FillTestData(context.Context, *v1.FillTestDataRequest, DbSelectServiceFillTestDataServerStream) error {
+	return connect.NewError(connect.CodeUnimplemented, "dbselect.v1.DbSelectService.FillTestData is not implemented")
+}
+
+func (UnimplementedDbSelectServiceHandler) CancelTestDataFill(context.Context, *v1.CancelTestDataFillRequest) (*v1.CancelTestDataFillResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "dbselect.v1.DbSelectService.CancelTestDataFill is not implemented")
+}
+
+func (UnimplementedDbSelectServiceHandler) WriteTestData(context.Context, *v1.WriteTestDataRequest, DbSelectServiceWriteTestDataServerStream) error {
+	return connect.NewError(connect.CodeUnimplemented, "dbselect.v1.DbSelectService.WriteTestData is not implemented")
 }
 
 func (UnimplementedDbSelectServiceHandler) ListDatabaseTools(context.Context, *v1.ListDatabaseToolsRequest) (*v1.ListDatabaseToolsResponse, error) {
@@ -2615,6 +2789,46 @@ func (c *dbSelectServiceClient) WriteConversionReport(ctx context.Context, req *
 		return nil, err
 	}
 	return &res, nil
+}
+
+func (c *dbSelectServiceClient) ListTestDataGenerators(ctx context.Context, req *v1.ListTestDataGeneratorsRequest) (*v1.ListTestDataGeneratorsResponse, error) {
+	var res v1.ListTestDataGeneratorsResponse
+	if err := c.client.CallUnary(ctx, dbSelectServiceListTestDataGeneratorsSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *dbSelectServiceClient) PlanTestData(ctx context.Context, req *v1.PlanTestDataRequest) (*v1.PlanTestDataResponse, error) {
+	var res v1.PlanTestDataResponse
+	if err := c.client.CallUnary(ctx, dbSelectServicePlanTestDataSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *dbSelectServiceClient) FillTestData(ctx context.Context, req *v1.FillTestDataRequest) (DbSelectServiceFillTestDataClientStream, error) {
+	stream, err := c.client.CallServerStream(ctx, dbSelectServiceFillTestDataSpec(), req)
+	if err != nil {
+		return DbSelectServiceFillTestDataClientStream{}, err
+	}
+	return DbSelectServiceFillTestDataClientStream{stream: stream}, nil
+}
+
+func (c *dbSelectServiceClient) CancelTestDataFill(ctx context.Context, req *v1.CancelTestDataFillRequest) (*v1.CancelTestDataFillResponse, error) {
+	var res v1.CancelTestDataFillResponse
+	if err := c.client.CallUnary(ctx, dbSelectServiceCancelTestDataFillSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *dbSelectServiceClient) WriteTestData(ctx context.Context, req *v1.WriteTestDataRequest) (DbSelectServiceWriteTestDataClientStream, error) {
+	stream, err := c.client.CallServerStream(ctx, dbSelectServiceWriteTestDataSpec(), req)
+	if err != nil {
+		return DbSelectServiceWriteTestDataClientStream{}, err
+	}
+	return DbSelectServiceWriteTestDataClientStream{stream: stream}, nil
 }
 
 func (c *dbSelectServiceClient) ListDatabaseTools(ctx context.Context, req *v1.ListDatabaseToolsRequest) (*v1.ListDatabaseToolsResponse, error) {
@@ -3417,6 +3631,58 @@ func (h dbSelectServiceHandler) writeConversionReport(ctx context.Context, _ con
 		return err
 	}
 	return stream.Send(res)
+}
+
+func (h dbSelectServiceHandler) listTestDataGenerators(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListTestDataGeneratorsRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListTestDataGenerators(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h dbSelectServiceHandler) planTestData(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.PlanTestDataRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.PlanTestData(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h dbSelectServiceHandler) fillTestData(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.FillTestDataRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	return h.svc.FillTestData(ctx, &req, DbSelectServiceFillTestDataServerStream{stream: stream})
+}
+
+func (h dbSelectServiceHandler) cancelTestDataFill(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.CancelTestDataFillRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.CancelTestDataFill(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h dbSelectServiceHandler) writeTestData(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.WriteTestDataRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	return h.svc.WriteTestData(ctx, &req, DbSelectServiceWriteTestDataServerStream{stream: stream})
 }
 
 func (h dbSelectServiceHandler) listDatabaseTools(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {

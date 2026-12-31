@@ -164,6 +164,15 @@ export interface ConvertTab extends Conversion {
   sourceLabel: string;
 }
 
+/** TestDataTab is a schema's plan of made-up rows, one a schema. */
+export interface TestDataTab {
+  id: string;
+  kind: "test-data";
+  schema: string;
+  /** recipe is what was chosen there, as text only that tab reads. */
+  recipe?: string;
+}
+
 export type Tab =
   | QueryTab
   | TableTab
@@ -176,7 +185,8 @@ export type Tab =
   | DashboardTab
   | DiagramTab
   | CompareTab
-  | ConvertTab;
+  | ConvertTab
+  | TestDataTab;
 
 /** Kept are the tabs of what the server keeps, which close when it is gone. */
 type Kept = ChartTab | DashboardTab;
@@ -205,6 +215,10 @@ export function compareTabId(c: Comparison): string {
 /** convertTabId names a conversion's tab by its two schemas. */
 export function convertTabId(c: Conversion): string {
   return `cnv:${c.source}/${c.sourceSchema}>${c.targetSchema}`;
+}
+
+export function testDataTabId(schema: string): string {
+  return `gen:${schema}`;
 }
 
 function sequenceTabId(schema: string, name: string): string {
@@ -530,6 +544,18 @@ export class WorkspaceStore {
     return this.placed(tab, (open) => open.sourceLabel === sourceLabel, replacing);
   }
 
+  openTestData(schema: string): TestDataTab {
+    return this.openOnce({ id: testDataTabId(schema), kind: "test-data", schema });
+  }
+
+  /** keepRecipe keeps what was chosen in a test data tab, so a reload and a new connection find it. */
+  keepRecipe(id: string, recipe: string): void {
+    const tabs = this.state.tabs.map((t) =>
+      t.id === id && t.kind === "test-data" ? { ...t, recipe } : t,
+    );
+    this.commit({ ...this.state, tabs });
+  }
+
   /** openChart is the chart's tab, opened if it was not, under the chart's title as it is now. */
   openChart(chartId: string, title: string): ChartTab {
     return this.openKept({ id: chartTabId(chartId), kind: "chart", chartId, title });
@@ -711,6 +737,11 @@ function isTab(v: unknown): v is Tab {
       return (["source", "sourceLabel", "sourceSchema", "targetSchema"] as const).every(
         (key) => typeof (t as ConvertTab)[key] === "string",
       );
+    case "test-data":
+      return (
+        typeof (t as TestDataTab).schema === "string" &&
+        ["string", "undefined"].includes(typeof (t as TestDataTab).recipe)
+      );
     case "chart":
       return (
         typeof (t as ChartTab).chartId === "string" && typeof (t as ChartTab).title === "string"
@@ -755,6 +786,8 @@ export function tabHref(connectionId: string, tab: Tab): string {
       return compareHref(connectionId, tab);
     case "convert":
       return convertHref(connectionId, tab);
+    case "test-data":
+      return testDataHref(connectionId, tab.schema);
     case "chart":
       return chartHref(connectionId, tab.chartId);
     case "dashboard":
@@ -787,6 +820,11 @@ export function routineHref(
 export function diagramHref(connectionId: string, schema: string, focus?: string): string {
   const href = `/c/${connectionId}/er/${encodeURIComponent(schema)}`;
   return focus === undefined ? href : `${href}?focus=${encodeURIComponent(focus)}`;
+}
+
+/** testDataHref is a schema's plan of made-up rows. */
+export function testDataHref(connectionId: string, schema: string): string {
+  return `/c/${connectionId}/test-data/${encodeURIComponent(schema)}`;
 }
 
 /** isComparedFile reports a stored tab's file as one this version reads, or as none. */
@@ -938,6 +976,8 @@ export function tabTitle(tab: Tab): string {
       return tab.sourceSchema === ""
         ? "Convert a database"
         : `Convert ${tab.sourceLabel === "" ? "" : `${tab.sourceLabel}.`}${tab.sourceSchema} → ${tab.targetSchema}`;
+    case "test-data":
+      return `Test data · ${tab.schema}`;
     case "chart":
     case "dashboard":
       return tab.title;

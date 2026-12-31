@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 
+import { DangerDialog } from "~/components/danger-dialog";
 import { ErrorCallout } from "~/components/error-callout";
 import { Busy } from "~/components/feedback";
 import { ApplyUses, type CompareUses } from "~/dependencies/difference-uses";
@@ -7,7 +8,6 @@ import type { SchemaDifference } from "~/gen/dbselect/v1/schema_compare_pb";
 import { blockedFact, type Judged } from "~/impact/impact";
 import { countOf } from "~/lib/text";
 import { SqlText } from "~/table/sql-text";
-import { DangerDialog } from "./danger-dialog";
 import { described, droppedTables } from "./model";
 
 const ANYTHING =

@@ -121,6 +121,12 @@
       "core": false
     },
     {
+      "id": "test_data",
+      "group": "Data",
+      "label": "Fill tables with made-up rows, all of them or none",
+      "core": false
+    },
+    {
       "id": "create_table",
       "group": "Structure",
       "label": "Create a table",
@@ -652,6 +658,10 @@
         "level": "none",
         "note": "ClickHouse cannot end a connection: KILL QUERY stops its statement"
       },
+      "test_data": {
+        "level": "none",
+        "note": "not yet built for this database"
+      },
       "tls": {
         "level": "full"
       },
@@ -838,6 +848,10 @@
       },
       "terminate_session": {
         "level": "full"
+      },
+      "test_data": {
+        "level": "none",
+        "note": "not yet built for this database"
       },
       "tls": {
         "level": "full"
@@ -1044,6 +1058,10 @@
       "terminate_session": {
         "level": "not_applicable",
         "note": "DynamoDB keeps no session: each statement is a request of its own"
+      },
+      "test_data": {
+        "level": "not_applicable",
+        "note": "DynamoDB declares only a table's keys, so there are no columns to make values for"
       },
       "tls": {
         "level": "full",
@@ -1252,6 +1270,10 @@
         "level": "not_applicable",
         "note": "a REST client keeps no session: each request is one of its own"
       },
+      "test_data": {
+        "level": "not_applicable",
+        "note": "an index has no foreign keys and no transaction to keep every row or none"
+      },
       "tls": {
         "level": "full"
       },
@@ -1443,6 +1465,10 @@
       "terminate_session": {
         "level": "full"
       },
+      "test_data": {
+        "level": "none",
+        "note": "not yet built for this database"
+      },
       "tls": {
         "level": "full",
         "note": "Firebird's wire encryption, keyed by the login: no certificate"
@@ -1621,6 +1647,9 @@
         "note": "through the SSH agent"
       },
       "terminate_session": {
+        "level": "full"
+      },
+      "test_data": {
         "level": "full"
       },
       "tls": {
@@ -1826,6 +1855,10 @@
         "level": "none",
         "note": "MongoDB ends no other client's connection"
       },
+      "test_data": {
+        "level": "not_applicable",
+        "note": "a collection has no columns to make values for"
+      },
       "tls": {
         "level": "full"
       },
@@ -2006,6 +2039,9 @@
         "note": "through the SSH agent"
       },
       "terminate_session": {
+        "level": "full"
+      },
+      "test_data": {
         "level": "full"
       },
       "tls": {
@@ -2213,6 +2249,10 @@
         "level": "not_applicable",
         "note": "a REST client keeps no session: each request is one of its own"
       },
+      "test_data": {
+        "level": "not_applicable",
+        "note": "an index has no foreign keys and no transaction to keep every row or none"
+      },
       "tls": {
         "level": "full"
       },
@@ -2399,6 +2439,9 @@
         "level": "full",
         "note": "ALTER SYSTEM KILL SESSION, which needs ALTER SYSTEM"
       },
+      "test_data": {
+        "level": "full"
+      },
       "tls": {
         "level": "full"
       },
@@ -2573,6 +2616,9 @@
         "note": "through the SSH agent"
       },
       "terminate_session": {
+        "level": "full"
+      },
+      "test_data": {
         "level": "full"
       },
       "tls": {
@@ -2780,6 +2826,10 @@
         "level": "full",
         "note": "CLIENT KILL ID"
       },
+      "test_data": {
+        "level": "not_applicable",
+        "note": "Redis has no tables to fill"
+      },
       "tls": {
         "level": "full"
       },
@@ -2968,6 +3018,9 @@
         "level": "not_applicable",
         "note": "a file has no server"
       },
+      "test_data": {
+        "level": "full"
+      },
       "tls": {
         "level": "not_applicable",
         "note": "a file on the app's machine"
@@ -3145,6 +3198,9 @@
         "note": "through the SSH agent"
       },
       "terminate_session": {
+        "level": "full"
+      },
+      "test_data": {
         "level": "full"
       },
       "tls": {
@@ -3352,6 +3408,10 @@
         "level": "none",
         "note": "Trino holds no connection to end: killing a query stops it"
       },
+      "test_data": {
+        "level": "none",
+        "note": "not yet built for this database"
+      },
       "tls": {
         "level": "full"
       },
@@ -3557,6 +3617,10 @@
       "terminate_session": {
         "level": "full",
         "note": "CLIENT KILL ID"
+      },
+      "test_data": {
+        "level": "not_applicable",
+        "note": "Redis has no tables to fill"
       },
       "tls": {
         "level": "full"

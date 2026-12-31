@@ -17,6 +17,7 @@ export function ConfirmDialog({
   title,
   children,
   confirmLabel,
+  cancelLabel = "Cancel",
   variant = "danger",
   busy,
   width,
@@ -27,6 +28,7 @@ export function ConfirmDialog({
   title: string;
   children: ReactNode;
   confirmLabel: string;
+  cancelLabel?: string;
   variant?: "danger" | "brand";
   busy?: boolean;
   /** width overrides the dialog's --width custom property, e.g. "44rem". A narrow window still holds it. */
@@ -64,7 +66,7 @@ export function ConfirmDialog({
         onClick={onCancel}
         disabled={busy}
       >
-        Cancel
+        {cancelLabel}
       </wa-button>
       <wa-button
         slot="footer"

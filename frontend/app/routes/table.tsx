@@ -13,6 +13,7 @@ import { faEllipsisVertical } from "@fortawesome/sharp-solid-svg-icons/faEllipsi
 import { faFileArrowDown } from "@fortawesome/sharp-solid-svg-icons/faFileArrowDown";
 import { faFileCsv } from "@fortawesome/sharp-solid-svg-icons/faFileCsv";
 import { faFileLines } from "@fortawesome/sharp-solid-svg-icons/faFileLines";
+import { faFlaskVial } from "@fortawesome/sharp-solid-svg-icons/faFlaskVial";
 import { faRightLongToLine } from "@fortawesome/sharp-solid-svg-icons/faRightLongToLine";
 import { faTable } from "@fortawesome/sharp-solid-svg-icons/faTable";
 import { faTableList } from "@fortawesome/sharp-solid-svg-icons/faTableList";
@@ -51,6 +52,7 @@ import { type Found, RowsPanel } from "~/table/rows-panel";
 import { tableId, useChanges } from "~/table/store";
 import { structureCount } from "~/table/structure";
 import { StructurePanel } from "~/table/structure-panel";
+import { testDataWhy, useOpenTestData } from "~/test-data/entry";
 import { openDocument, openDump } from "~/tools/open";
 import { relationIcons } from "~/workspace/catalog";
 import { useWorkspace } from "~/workspace/context";
@@ -235,12 +237,18 @@ function Described({ relation: r }: { relation: RelationDetails }) {
     can(connection, Capability.CONVERT) &&
     (r.kind === RelationKind.TABLE || r.kind === RelationKind.PARTITIONED_TABLE);
   const [converting, setConverting] = useState(false);
+  const openTestData = useOpenTestData(connection);
+  const fills =
+    can(connection, Capability.TEST_DATA) &&
+    (r.kind === RelationKind.TABLE || r.kind === RelationKind.PARTITIONED_TABLE);
+  const fillWhy = testDataWhy(connection);
 
   const actions: Record<string, () => void> = {
     convert: () => setConverting(true),
     query: openQuery,
     diagram: openDiagram,
     dump: dumpTable,
+    "test-data": () => openTestData(schema, name),
     document: documentTable,
     compare: file ? compareFile : compareData,
     "compare-file": compareFromFile,
@@ -482,6 +490,15 @@ function Described({ relation: r }: { relation: RelationDetails }) {
               </span>
             </wa-dropdown-item>
           )}
+          {fills && (
+            <wa-dropdown-item value="test-data" disabled={fillWhy !== ""}>
+              <FontAwesomeIcon slot="icon" icon={faFlaskVial} fixedWidth />
+              Generate test data…
+              <span slot="details" className="text-quiet">
+                {fillWhy === "" ? "made-up rows, added to it" : "this session is read-only"}
+              </span>
+            </wa-dropdown-item>
+          )}
           {compares && (
             <wa-dropdown-item value="compare">
               <FontAwesomeIcon slot="icon" icon={faCodeCompare} fixedWidth />
@@ -534,7 +551,9 @@ function Described({ relation: r }: { relation: RelationDetails }) {
               </span>
             </wa-dropdown-item>
           )}
-          {(queries || diagrams || dumps || compares || converts) && <wa-divider></wa-divider>}
+          {(queries || diagrams || dumps || fills || compares || converts) && (
+            <wa-divider></wa-divider>
+          )}
           <wa-dropdown-item value="copy">
             <FontAwesomeIcon slot="icon" icon={faCopy} fixedWidth />
             Copy name

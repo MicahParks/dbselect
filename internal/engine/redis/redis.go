@@ -131,6 +131,7 @@ var support = []engine.Support{
 	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_SCHEMA_COMPARE, "Redis has no columns to compare"),
 	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_DATA_COMPARE, "Redis has no tables to compare"),
 	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_CONVERT, "Redis has no tables to convert"),
+	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_TEST_DATA, "Redis has no tables to fill"),
 	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_SCHEMA_DOCUMENT, "Redis has no tables to document"),
 	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_CHANGE_IMPACT, "Redis has no tables to change"),
 	engine.TierTwo(dbselectv1.Capability_CAPABILITY_SERVER_JOBS),

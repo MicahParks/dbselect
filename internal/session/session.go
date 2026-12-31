@@ -13,6 +13,7 @@ import (
 	"github.com/MicahParks/dbselect/internal/config"
 	"github.com/MicahParks/dbselect/internal/datacompare"
 	"github.com/MicahParks/dbselect/internal/engine"
+	"github.com/MicahParks/dbselect/internal/testdata"
 	"github.com/MicahParks/dbselect/internal/undo"
 )
 
@@ -42,6 +43,8 @@ type Conn struct {
 	consoles map[string]*openConsole
 	// run is the connection's one dump or restore by the database's own tool.
 	run *toolRun
+	// facts are what the plans of test data have read of each schema.
+	facts map[string]*testdata.Facts
 }
 
 type Session struct {
@@ -52,6 +55,7 @@ type Session struct {
 	// compares are the last few data compares, the one used last at the end.
 	compares    []*DataCompare
 	conversions []*Conversion
+	fills       []*TestDataFill
 }
 
 // maxCompares is how many data compares a session holds: each keeps up to some 50 MB of what it found.
@@ -124,6 +128,7 @@ func (s *Session) Remove(id string) (*Conn, bool) {
 	s.conns = slices.Delete(s.conns, i, i+1)
 	s.compares = slices.DeleteFunc(s.compares, func(d *DataCompare) bool { return d.Source == id || d.Target == id })
 	s.endConversions(id)
+	s.endFills(id)
 	return c, true
 }
 

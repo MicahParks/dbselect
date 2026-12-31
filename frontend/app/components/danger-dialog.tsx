@@ -15,8 +15,8 @@ export interface Typed {
 }
 
 /**
- * DangerDialog asks before a compare writes what cannot be taken back, and names each such thing. Where it asks
- * for a name typed, nothing runs until the name is.
+ * DangerDialog asks before a write that cannot be taken back, and names each thing that is lost. Where it asks for a
+ * name typed, nothing runs until the name is.
  */
 export function DangerDialog({
   open,
