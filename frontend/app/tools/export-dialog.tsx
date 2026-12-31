@@ -16,6 +16,7 @@ import { countOf, formatBytes } from "~/lib/text";
 import { SqlText } from "~/table/sql-text";
 import { useAskWrite } from "~/workspace/confirm-writes";
 import { useUnit, useWorkspace } from "~/workspace/context";
+import { WithValues } from "~/workspace/ran-with";
 import {
   exportName,
   formatsOf,
@@ -98,6 +99,13 @@ function Form({ statement, exporting }: { statement: Statement; exporting: Expor
             confirmLabel: "Export it",
             lead: `This ${unit} may write, and nothing has run yet. The export runs it again, writes and all:`,
             statements: writes.map((w) => w.sql),
+            notes: writes.map(
+              (w) =>
+                w.parameters.length > 0 &&
+                statement.parameters && (
+                  <WithValues names={w.parameters} values={statement.parameters} />
+                ),
+            ),
             run: () => start(true),
           });
         }
@@ -122,6 +130,9 @@ function Form({ statement, exporting }: { statement: Statement; exporting: Expor
           </wa-callout>
           {text !== undefined && (
             <SqlText text={text.trim()} label="What runs again" className="export-statement" />
+          )}
+          {statement.names && statement.names.length > 0 && statement.parameters && (
+            <WithValues names={statement.names} values={statement.parameters} />
           )}
           <FormatField
             formats={formats}

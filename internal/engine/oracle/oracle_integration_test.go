@@ -951,6 +951,27 @@ func testServer(t *testing.T, s server) {
 		}
 	})
 
+	t.Run("parameters", func(t *testing.T) {
+		yes := "1"
+		if db.booleans {
+			yes = "true"
+		}
+		enginetest.BindsParameters(t, enginetest.Parameters{
+			DB:          db,
+			From:        " FROM dual",
+			Table:       "NOKEY",
+			Decimal:     "12345678901234567890.123456789",
+			Exponent:    "1500",
+			True:        yes,
+			Date:        "2026-01-31 00:00:00",
+			DateTime:    "2026-01-31 14:30:00",
+			Zoned:       "2026-01-31 14:30:00.25 +02:00",
+			EmptyIsNull: true,
+			Explains:    true,
+			Limit:       "SELECT v FROM nokey FETCH FIRST :n ROWS ONLY",
+		})
+	})
+
 	t.Run("a console", func(t *testing.T) {
 		enginetest.Console(t, enginetest.Consoles{
 			DB:        db,

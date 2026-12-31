@@ -151,7 +151,11 @@ function exportAll(run: QueryRun, view: ResultView): (() => void) | undefined {
   if (run.explain !== ExplainMode.UNSPECIFIED || view.several || !view.result) {
     return undefined;
   }
-  return () => openExport(ranStatement(run.sql, view.statement));
+  // The file is of the result it is asked for on, whatever the fields hold by now.
+  const { parameters, asWritten } = run;
+  const names = view.statement.parameters;
+  return () =>
+    openExport({ ...ranStatement(run.sql, view.statement), parameters, asWritten, names });
 }
 
 function Statements({

@@ -8,6 +8,7 @@ import {
 } from "~/gen/dbselect/v1/dbselect_service_pb";
 import { engineText, speaksSql } from "~/lib/engine";
 import { utf16Index } from "~/lib/text";
+import { requested, type Parameters } from "~/workspace/parameters";
 import { reducer, type Lifecycle } from "./lifecycle";
 import { fileName } from "./model";
 
@@ -18,6 +19,11 @@ export interface Statement {
   cursor?: number;
   /** text is the statement alone, where the page knows it, for the dialog to show. */
   text?: string;
+  /** parameters are the values for its :name parameters; asWritten sends the text as it stands. */
+  parameters?: Parameters;
+  asWritten?: boolean;
+  /** names are those of the parameters it is sent, where the page knows them, for the dialog to show. */
+  names?: string[];
 }
 
 /** ranStatement is a statement of a run as an export runs it again: the run's SQL, picked by where it starts. */
@@ -93,7 +99,7 @@ export function waitsFor({ format, table, path }: Options, picks: boolean): stri
 export function requestOf(
   connectionId: string,
   queryId: string,
-  { sql, cursor }: Statement,
+  { sql, cursor, parameters, asWritten = false }: Statement,
   { format, table, path, chosen }: Options,
   writesConfirmed = false,
 ): MessageInitShape<typeof ExportQueryRequestSchema> {
@@ -108,6 +114,8 @@ export function requestOf(
     format: format.format,
     table: format.format === ExportFormat.SQL ? table.trim() : "",
     writesConfirmed,
+    parameters: parameters && !asWritten ? requested(parameters) : [],
+    asWritten,
   };
 }
 

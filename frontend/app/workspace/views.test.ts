@@ -22,7 +22,16 @@ function statement(
   status: StatementRun["status"],
   results: ResultRun[],
 ): StatementRun {
-  return { index, offset: 0, length: 0, status, results, rowsAffected: 0n, durationMs: 0n };
+  return {
+    index,
+    offset: 0,
+    length: 0,
+    status,
+    results,
+    rowsAffected: 0n,
+    durationMs: 0n,
+    parameters: [],
+  };
 }
 
 describe("resultViews", () => {

@@ -28,11 +28,14 @@ func errUnsupported(what string) *connect.Error {
 func rpcError(db engine.DB, err error) *connect.Error {
 	var cerr *connect.Error
 	var writes *engine.WritesNeedConfirming
+	var needed *engine.ParametersNeeded
 	switch {
 	case errors.As(err, &cerr):
 		return cerr
 	case errors.As(err, &writes):
 		return writesError(writes)
+	case errors.As(err, &needed):
+		return parametersError(needed)
 	case errors.Is(err, engine.ErrRelationNotFound), errors.Is(err, engine.ErrSequenceNotFound):
 		return connect.NewError(connect.CodeNotFound, err.Error())
 	case errors.Is(err, engine.ErrNoRowKey), errors.Is(err, engine.ErrInsertOnly), errors.Is(err, engine.ErrCycle), errors.Is(err, engine.ErrSessionChanged):
@@ -57,14 +60,28 @@ func rpcError(db engine.DB, err error) *connect.Error {
 func writesError(w *engine.WritesNeedConfirming) *connect.Error {
 	cerr := connect.NewError(connect.CodeFailedPrecondition, w.Error())
 	var stmts []*dbselectv1.StatementText
-	for _, s := range w.Statements {
-		stmts = append(stmts, dbselectv1.StatementText_builder{
+	for i, s := range w.Statements {
+		text := dbselectv1.StatementText_builder{
 			Offset: proto.Uint32(uint32(s.Offset)),
 			Length: proto.Uint32(uint32(s.Length)),
 			Sql:    proto.String(s.SQL),
-		}.Build())
+		}
+		if i < len(w.Parameters) {
+			text.Parameters = w.Parameters[i]
+		}
+		stmts = append(stmts, text.Build())
 	}
 	if detail, derr := connectproto.NewErrorDetail(dbselectv1.WritesNeedConfirming_builder{Statements: stmts}.Build()); derr == nil {
+		cerr = cerr.WithDetail(detail)
+	}
+	return cerr
+}
+
+// parametersError refuses a run whose placeholders need values, with their names for the client to ask by.
+func parametersError(needed *engine.ParametersNeeded) *connect.Error {
+	cerr := connect.NewError(connect.CodeFailedPrecondition, needed.Error())
+	detail, derr := connectproto.NewErrorDetail(dbselectv1.ParametersNeeded_builder{Missing: needed.Missing, Unreadable: needed.Unreadable}.Build())
+	if derr == nil {
 		cerr = cerr.WithDetail(detail)
 	}
 	return cerr

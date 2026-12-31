@@ -741,6 +741,24 @@ func server(t *testing.T, protocol string) {
 		}
 	})
 
+	t.Run("parameters", func(t *testing.T) {
+		if _, err := db.db.ExecContext(ctx, "CREATE OR REPLACE TABLE bound (v String) ENGINE = MergeTree ORDER BY v"); err != nil {
+			t.Fatal(err)
+		}
+		enginetest.BindsParameters(t, enginetest.Parameters{
+			DB:       db,
+			Table:    "bound",
+			Decimal:  "12345678901234567890.123456789",
+			Exponent: "1500",
+			True:     "true",
+			Date:     "2026-01-31",
+			DateTime: "2026-01-31 14:30:00",
+			Zoned:    "2026-01-31 12:30:00.25",
+			Explains: true,
+			Limit:    "SELECT v FROM bound LIMIT :n",
+		})
+	})
+
 	t.Run("a console holds no transaction", func(t *testing.T) {
 		enginetest.Console(t, enginetest.Consoles{
 			DB:     db,

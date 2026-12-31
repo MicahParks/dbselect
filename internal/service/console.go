@@ -31,6 +31,9 @@ func (s *Service) ExecuteQuery(ctx context.Context, req *dbselectv1.ExecuteQuery
 		maxRows = limit
 	}
 	p := engine.ExecParams{QueryID: req.GetQueryId(), SQL: req.GetSql(), MaxRows: maxRows, Explain: req.GetExplain(), Plans: true, CountAll: req.GetCountAll()}
+	if err := withParameters(&p, conn.DB, req.GetParameters(), req.GetAsWritten()); err != nil {
+		return err
+	}
 	// A plan alone runs nothing, so it asks nothing.
 	p.ConfirmWrites = conn.ConfirmWrites && !req.GetWritesConfirmed() && req.GetExplain() != dbselectv1.ExplainMode_EXPLAIN_MODE_PLAN
 	if req.HasCursor() {
@@ -44,6 +47,36 @@ func (s *Service) ExecuteQuery(ctx context.Context, req *dbselectv1.ExecuteQuery
 		return rpcError(conn.DB, err)
 	}
 	return nil
+}
+
+// withParameters has p bind the values given for its placeholders, and refuse one without a value, on an engine that
+// binds them. On any other, and for a query sent as it is written, a :name is the text's own.
+func withParameters(p *engine.ExecParams, db engine.DB, parameters []*dbselectv1.QueryParameter, asWritten bool) error {
+	_, binds := db.(engine.ParameterBinder)
+	switch {
+	case asWritten, !binds && len(parameters) == 0:
+		return nil
+	case !binds:
+		return errUnsupported("a query's parameters")
+	}
+	p.Parameters, p.AskParameters = parameters, true
+	return nil
+}
+
+func (s *Service) ListPlaceholders(ctx context.Context, req *dbselectv1.ListPlaceholdersRequest) (*dbselectv1.ListPlaceholdersResponse, error) {
+	conn, err := openConn(ctx, req.GetConnectionId())
+	if err != nil {
+		return nil, err
+	}
+	binder, err := has[engine.ParameterBinder](conn.DB, "a query's parameters")
+	if err != nil {
+		return nil, err
+	}
+	var out []*dbselectv1.Placeholder
+	for _, ph := range engine.Placeholders(req.GetSql(), binder.ParameterSyntax()) {
+		out = append(out, dbselectv1.Placeholder_builder{Name: proto.String(ph.Name), Misplacement: ph.Misplacement.Enum()}.Build())
+	}
+	return dbselectv1.ListPlaceholdersResponse_builder{Placeholders: out}.Build(), nil
 }
 
 func (s *Service) CancelQuery(ctx context.Context, req *dbselectv1.CancelQueryRequest) (*dbselectv1.CancelQueryResponse, error) {

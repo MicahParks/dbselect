@@ -45,7 +45,7 @@ func (r *Runner) failer(ctx context.Context, run *engine.Running, index uint32, 
 
 // runReadOnly runs one statement where the engine lets it write nothing, and puts the connection back. The
 // drivers send one statement a query, so nothing can follow it out of there.
-func (r *Runner) runReadOnly(ctx context.Context, conn *sql.Conn, run *engine.Running, index uint32, query string, p engine.ExecParams, send engine.Send) error {
+func (r *Runner) runReadOnly(ctx context.Context, conn *sql.Conn, run *engine.Running, index uint32, query string, args []any, p engine.ExecParams, send engine.Send) error {
 	if r.kit.ReadOnly == nil {
 		return fmt.Errorf("%w a read-only query", engine.ErrUnsupported)
 	}
@@ -59,7 +59,7 @@ func (r *Runner) runReadOnly(ctx context.Context, conn *sql.Conn, run *engine.Ru
 	if err != nil {
 		return r.failer(ctx, run, index, query, send)(err)
 	}
-	return r.runStatement(ctx, conn, run, index, query, p, true, send)
+	return r.runStatement(ctx, conn, run, index, query, args, p, true, send)
 }
 
 // Bracket is a Kit.ReadOnly of statements: begin before the query, end after it.
@@ -84,19 +84,19 @@ func Bracket(begin, end []string) func(context.Context, *sql.Conn) (func(context
 
 // runStatement runs one statement and sends its result sets. held is a connection that may hold a transaction,
 // which Kit.CanStop is told.
-func (r *Runner) runStatement(ctx context.Context, conn *sql.Conn, run *engine.Running, index uint32, query string, p engine.ExecParams, held bool, send engine.Send) error {
+func (r *Runner) runStatement(ctx context.Context, conn *sql.Conn, run *engine.Running, index uint32, query string, args []any, p engine.ExecParams, held bool, send engine.Send) error {
 	if p.Explain != dbselectv1.ExplainMode_EXPLAIN_MODE_UNSPECIFIED {
-		return r.runExplain(ctx, conn, run, index, query, p, send)
+		return r.runExplain(ctx, conn, run, index, query, args, p, send)
 	}
 	if p.Plans && r.kit.PlanOf != nil {
 		if convert := r.kit.PlanOf(query); convert != nil {
-			return r.runTyped(ctx, conn, run, index, query, convert, send)
+			return r.runTyped(ctx, conn, run, index, query, args, convert, send)
 		}
 	}
 	fail := r.failer(ctx, run, index, query, send)
 	start := time.Now()
 	if verb := Verb(query); slices.Contains(r.kit.ExecVerbs, verb) && (r.kit.Returns == nil || !r.kit.Returns(query)) {
-		return r.runExec(ctx, conn, index, query, verb, start, fail, send)
+		return r.runExec(ctx, conn, index, query, args, verb, start, fail, send)
 	}
 	// limit ends the statement's read. p.CountLimit counts every result set's rows and stops the statement on the
 	// server. Without it a statement that only reads has each result set end at the rows a run keeps: its cursor is
@@ -114,10 +114,11 @@ func (r *Runner) runStatement(ctx context.Context, conn *sql.Conn, run *engine.R
 	// stop ends the statement on the server and keeps the connection.
 	sctx, stop := context.WithCancel(ctx)
 	defer stop()
-	rows, err := conn.QueryContext(sctx, query)
+	rows, done, err := open(sctx, conn, r.kit.Prepares, query, args)
 	if err != nil {
 		return fail(err)
 	}
+	defer done()
 	defer rows.Close()
 	// total counts the rows of every result set, which the count limit and the tag take. ended is the last result
 	// set read to its end or passed at its limit, which the next one's start or the statement's failure ends with a
@@ -218,7 +219,7 @@ func (r *Runner) runStatement(ctx context.Context, conn *sql.Conn, run *engine.R
 			tag = fmt.Sprintf("%s %d", verb, n)
 		}
 	}
-	done := dbselectv1.StatementDone_builder{
+	end := dbselectv1.StatementDone_builder{
 		Index:          proto.Uint32(index),
 		RowsAffected:   proto.Uint64(affected),
 		RowCount:       proto.Uint64(last.rows),
@@ -226,9 +227,9 @@ func (r *Runner) runStatement(ctx context.Context, conn *sql.Conn, run *engine.R
 		DurationMillis: proto.Uint64(uint64(time.Since(start).Milliseconds())),
 	}
 	if !passed {
-		done.CommandTag = proto.String(tag)
+		end.CommandTag = proto.String(tag)
 	}
-	return send(dbselectv1.ExecuteQueryResponse_builder{Done: done.Build()}.Build())
+	return send(dbselectv1.ExecuteQueryResponse_builder{Done: end.Build()}.Build())
 }
 
 // resultCount is a result set's end: the rows it produced, whether some of them were not sent, and whether its
@@ -302,8 +303,8 @@ func (r *Runner) stream(rows *sql.Rows, reader *reader, index, result uint32, p 
 }
 
 // runExec runs a statement that returns no rows through Exec, whose result counts the rows it changed.
-func (r *Runner) runExec(ctx context.Context, conn *sql.Conn, index uint32, query, verb string, start time.Time, fail func(error) error, send engine.Send) error {
-	result, err := conn.ExecContext(ctx, query)
+func (r *Runner) runExec(ctx context.Context, conn *sql.Conn, index uint32, query string, args []any, verb string, start time.Time, fail func(error) error, send engine.Send) error {
+	result, err := conn.ExecContext(ctx, query, args...)
 	if err != nil {
 		return fail(err)
 	}

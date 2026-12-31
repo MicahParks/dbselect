@@ -399,7 +399,7 @@ func testCockroach(t *testing.T, raw string) {
 				}
 				defer conn.Release()
 				var got events
-				err = db.runReadOnly(ctx, conn.Conn().PgConn(), 0, sql, engine.ExecParams{MaxRows: 10}, func(e *dbselectv1.ExecuteQueryResponse) error {
+				err = db.runReadOnly(ctx, conn.Conn().PgConn(), 0, &engine.Bound{SQL: sql}, engine.ExecParams{MaxRows: 10}, func(e *dbselectv1.ExecuteQueryResponse) error {
 					got = append(got, e)
 					return nil
 				})
@@ -453,6 +453,24 @@ func testCockroach(t *testing.T, raw string) {
 		if _, err := db.ApplyDDL(ctx, stmts); describe(err) == nil {
 			t.Fatalf("a primary key was dropped: %v", err)
 		}
+	})
+
+	t.Run("parameters", func(t *testing.T) {
+		enginetest.BindsParameters(t, enginetest.Parameters{
+			DB:       db,
+			Table:    "crtest.nokey",
+			Decimal:  "12345678901234567890.123456789",
+			Exponent: "1.5E+3",
+			True:     "t",
+			Date:     "2026-01-31",
+			DateTime: "2026-01-31 14:30:00",
+			Zoned:    "2026-01-31 12:30:00.25+00",
+			Explains: true,
+
+			AnalyzeRefuses: "EXPLAIN ANALYZE takes no parameters",
+			AutoNeedsType:  true,
+			Limit:          "SELECT v FROM crtest.nokey LIMIT :n",
+		})
 	})
 
 	t.Run("a console", func(t *testing.T) {

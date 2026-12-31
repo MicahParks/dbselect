@@ -52,6 +52,8 @@ export interface Tool {
   hint?: string;
   /** suffix follows the label on the button alone: a count. */
   suffix?: string;
+  /** checked is whether what the tool turns on and off is on, for one whose place is "more". */
+  checked?: boolean;
   onSelect?: () => void;
   /** choices make the tool a menu: a dropdown in the bar, a submenu under More. */
   choices?: ToolChoice[];
@@ -287,6 +289,8 @@ function ToolMenuItem({ tool }: { tool: Tool }) {
   return (
     <wa-dropdown-item
       value={tool.choices ? "" : tool.id}
+      type={tool.checked === undefined ? undefined : "checkbox"}
+      checked={tool.checked}
       disabled={tool.disabled}
       variant={tool.variant === "danger" ? "danger" : undefined}
     >

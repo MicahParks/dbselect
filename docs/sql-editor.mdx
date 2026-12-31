@@ -43,6 +43,44 @@ dbSelect splits statements the way your database does, so a semicolon inside a s
 | [MongoDB](/docs/mongodb)                      | At a semicolon, or at the end of a line where the command is whole.       |
 | [Redis®](/docs/redis), [Valkey](/docs/valkey) | At the end of the line: one command a line.                               |
 
+### Run a query with different values
+
+Write `:name` where a value goes, and dbSelect asks for it under the editor:
+
+```sql
+SELECT * FROM orders WHERE customer_id = :customer AND placed_at >= :since
+```
+
+1. Type a value beside each name. A name used twice is asked for once.
+2. Press <Kbd>Enter</Kbd> to run.
+3. Type the next value over the last one, and press <Kbd>Enter</Kbd> again.
+
+Each value goes to the database as a parameter, never into the query's text. A quote or a semicolon in a value is only text. The result shows the values it ran with.
+
+A value is sent as **Auto**, where the database decides its type by where it stands. The menu beside a value changes that:
+
+| Choose            | To send                                                                        |
+| ----------------- | ------------------------------------------------------------------------------ |
+| **Text**          | exactly what you typed                                                         |
+| **Number**        | a number, to its last digit                                                    |
+| **Boolean**       | `true` or `false`, which is 1 or 0 where the database has no such type         |
+| **Date**          | a day, such as `2026-01-31`                                                    |
+| **Date and time** | such as `2026-01-31 14:30:00`, with an offset such as `+02:00` if you need one |
+| **NULL**          | no value at all                                                                |
+| **Empty text**    | text with nothing in it                                                        |
+
+An empty field isn't NULL. If a statement you run has a name without a value, nothing runs, and dbSelect shows which.
+
+**Run all**, **Explain**, and **Export all rows to file…** take the values too. On a connection with **Confirm writes** on, the statements you confirm show theirs.
+
+A parameter carries one value. It can't be the name of a table or a column, or a whole list: write `IN (:a, :b)` for two values. Statements that define things, such as `CREATE VIEW`, take none.
+
+dbSelect leaves a colon that means something else alone, such as `::date` or a trigger's `:new`. If it still asks for something that isn't a value, choose **More** (⋯) and turn off **Ask for :name values**. The tab then sends its text as written.
+
+Values stay in memory until you close the tab or reload the page. dbSelect never saves them with a query or in the history. Its log never holds them.
+
+[Capabilities](/docs/capabilities) lists the databases that take parameters.
+
 ### Confirm a statement that writes
 
 On a connection with [**Confirm writes**](/docs/connecting#confirm-writes) on, a run that holds a statement that may write stops before anything runs.

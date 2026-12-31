@@ -2,6 +2,7 @@ import { useSyncExternalStore } from "react";
 
 import { listenerSet } from "~/lib/listeners";
 import { persist, persisted } from "~/lib/persist";
+import { forgetParameters } from "./parameters";
 
 export interface QueryTab {
   id: string;
@@ -10,6 +11,8 @@ export interface QueryTab {
   sql: string;
   /** savedId links the tab to a saved query: the tab bears its name, and Save overwrites its SQL. */
   savedId?: string;
+  /** asWritten sends the text as it stands: a :name in it is the database's, and none is asked for. */
+  asWritten?: boolean;
 }
 
 export interface TableTab {
@@ -331,7 +334,10 @@ export class WorkspaceStore {
     return this.close(dashboardTabId(dashboardId));
   }
 
-  updateQuery(id: string, patch: Partial<Pick<QueryTab, "title" | "sql" | "savedId">>): void {
+  updateQuery(
+    id: string,
+    patch: Partial<Pick<QueryTab, "title" | "sql" | "savedId" | "asWritten">>,
+  ): void {
     const tabs = this.state.tabs.map((t) =>
       t.id === id && t.kind === "query" ? { ...t, ...patch } : t,
     );
@@ -346,6 +352,7 @@ export class WorkspaceStore {
     }
     const tabs = this.state.tabs.filter((t) => t.id !== id);
     this.commit({ ...this.state, tabs });
+    forgetParameters(id);
     return tabs[Math.min(index, tabs.length - 1)];
   }
 

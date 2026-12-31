@@ -56,7 +56,7 @@ FROM v$sql_plan_statistics_all WHERE sql_id = :1 AND child_number = :2 ORDER BY 
 // explain returns the statement's plan from EXPLAIN PLAN, inside a transaction rolled back after, as its rows in
 // PLAN_TABLE are. With analyze the statement runs, after its plan says it is a query or a write, under
 // STATISTICS_LEVEL = ALL, and its cursor's counters are the plan; the rollback takes it back.
-func (d *DB) explain(ctx context.Context, conn *sql.Conn, query string, analyze bool) (*dbselectv1.Plan, error) {
+func (d *DB) explain(ctx context.Context, conn *sql.Conn, query string, args []any, analyze bool) (*dbselectv1.Plan, error) {
 	if analyze {
 		// A console for one call commits each statement: the analyzed one must not be.
 		if err := holdTransactions(ctx, conn); err != nil {
@@ -81,7 +81,7 @@ func (d *DB) explain(ctx context.Context, conn *sql.Conn, query string, analyze 
 		if !slices.Contains(analyzable, root.GetOperation()) {
 			return errAnalyze
 		}
-		plan, err = analyzed(ctx, conn, query)
+		plan, err = analyzed(ctx, conn, query, args)
 		return err
 	})
 	return plan, err
@@ -90,7 +90,7 @@ func (d *DB) explain(ctx context.Context, conn *sql.Conn, query string, analyze 
 // analyzed runs the statement and reads its cursor's plan with what each operation did. The statement runs under a
 // comment of its own, so its cursor is new: one Oracle reloads after an invalidation, as DDL on its table makes, can
 // leave the library cache before its counters are read.
-func analyzed(ctx context.Context, conn *sql.Conn, query string) (*dbselectv1.Plan, error) {
+func analyzed(ctx context.Context, conn *sql.Conn, query string, args []any) (*dbselectv1.Plan, error) {
 	level, blockSize, err := parameters(ctx, conn)
 	if err != nil {
 		return nil, err
@@ -101,7 +101,7 @@ func analyzed(ctx context.Context, conn *sql.Conn, query string) (*dbselectv1.Pl
 	defer func() { _, _ = conn.ExecContext(context.WithoutCancel(ctx), setStatisticsTo+level) }()
 	comment := fmt.Sprintf("/* dbselect analyze %d.%d */ ", time.Now().UnixNano(), explained.Add(1))
 	start := time.Now()
-	rows, err := conn.QueryContext(ctx, comment+query)
+	rows, err := conn.QueryContext(ctx, comment+query, args...)
 	if err != nil {
 		return nil, &prefixed{error: err, by: len(comment)}
 	}

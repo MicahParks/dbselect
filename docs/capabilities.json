@@ -55,6 +55,12 @@
       "core": false
     },
     {
+      "id": "query_parameters",
+      "group": "Query",
+      "label": "Ask for a query's :name values and bind them",
+      "core": false
+    },
+    {
       "id": "transactions",
       "group": "Query",
       "label": "A query tab's transaction, with Commit and Rollback",
@@ -524,6 +530,9 @@
         "level": "not_applicable",
         "note": "every database is a schema already"
       },
+      "query_parameters": {
+        "level": "full"
+      },
       "read_only_login": {
         "level": "full"
       },
@@ -671,6 +680,9 @@
         "note": "a statement's wait for a row, for a login with VIEWACTIVITY; a schema change's wait is tied to no session"
       },
       "other_databases": {
+        "level": "full"
+      },
+      "query_parameters": {
         "level": "full"
       },
       "read_only_login": {
@@ -835,6 +847,10 @@
       "other_databases": {
         "level": "none",
         "note": "a connection opens one region: save one for each"
+      },
+      "query_parameters": {
+        "level": "none",
+        "note": "not yet built for this database"
       },
       "read_only_login": {
         "level": "full",
@@ -1003,6 +1019,10 @@
         "level": "not_applicable",
         "note": "a cluster is one database: every index is a table"
       },
+      "query_parameters": {
+        "level": "none",
+        "note": "not yet built for this database"
+      },
       "read_only_login": {
         "level": "none",
         "note": "a role that reads alone is made in Kibana, OpenSearch Dashboards, or the security API: give its user or its API key as the AI login"
@@ -1157,6 +1177,9 @@
         "level": "none",
         "note": "Firebird lists no database its server holds"
       },
+      "query_parameters": {
+        "level": "full"
+      },
       "read_only_login": {
         "level": "full"
       },
@@ -1304,6 +1327,9 @@
       "other_databases": {
         "level": "not_applicable",
         "note": "every database on the server is a schema of the catalog"
+      },
+      "query_parameters": {
+        "level": "full"
       },
       "read_only_login": {
         "level": "full"
@@ -1463,6 +1489,10 @@
       "other_databases": {
         "level": "full"
       },
+      "query_parameters": {
+        "level": "not_applicable",
+        "note": "its commands are documents, whose keys end in a colon"
+      },
       "read_only_login": {
         "level": "full",
         "note": "createUser with the read role on each database"
@@ -1614,6 +1644,9 @@
       "other_databases": {
         "level": "not_applicable",
         "note": "every database on the server is a schema of the catalog"
+      },
+      "query_parameters": {
+        "level": "full"
       },
       "read_only_login": {
         "level": "full"
@@ -1775,6 +1808,10 @@
         "level": "not_applicable",
         "note": "a cluster is one database: every index is a table"
       },
+      "query_parameters": {
+        "level": "none",
+        "note": "not yet built for this database"
+      },
       "read_only_login": {
         "level": "none",
         "note": "a role that reads alone is made in Kibana, OpenSearch Dashboards, or the security API: give its user or its API key as the AI login"
@@ -1928,6 +1965,9 @@
         "level": "partial",
         "note": "a common user in the root whose CONTAINER_DATA takes them in sees the pluggable databases, each opened by its service"
       },
+      "query_parameters": {
+        "level": "full"
+      },
       "read_only_login": {
         "level": "full"
       },
@@ -2067,6 +2107,9 @@
         "note": "pg_blocking_pids"
       },
       "other_databases": {
+        "level": "full"
+      },
+      "query_parameters": {
         "level": "full"
       },
       "read_only_login": {
@@ -2229,6 +2272,10 @@
         "level": "not_applicable",
         "note": "every logical database is a schema already"
       },
+      "query_parameters": {
+        "level": "not_applicable",
+        "note": "its commands take no parameters, and a colon is part of a key"
+      },
       "read_only_login": {
         "level": "full",
         "note": "an ACL user of +@read and -@write"
@@ -2384,6 +2431,9 @@
         "level": "not_applicable",
         "note": "a file is one database"
       },
+      "query_parameters": {
+        "level": "full"
+      },
       "read_only_login": {
         "level": "not_applicable",
         "note": "a file has no logins"
@@ -2526,6 +2576,9 @@
         "note": "the session a request waits behind, from sys.dm_exec_requests"
       },
       "other_databases": {
+        "level": "full"
+      },
+      "query_parameters": {
         "level": "full"
       },
       "read_only_login": {
@@ -2687,6 +2740,10 @@
       "other_databases": {
         "level": "full",
         "note": "the server's catalogs"
+      },
+      "query_parameters": {
+        "level": "none",
+        "note": "not yet built for this database"
       },
       "read_only_login": {
         "level": "none",
@@ -2853,6 +2910,10 @@
       "other_databases": {
         "level": "not_applicable",
         "note": "every logical database is a schema already"
+      },
+      "query_parameters": {
+        "level": "not_applicable",
+        "note": "its commands take no parameters, and a colon is part of a key"
       },
       "read_only_login": {
         "level": "full",

@@ -24,7 +24,11 @@ func (*DB) Explains() {}
 
 // explain reads SQL Server's showplan XML: SHOWPLAN_XML compiles the statement without running it, and STATISTICS
 // XML runs it, in a transaction rolled back after, and adds what each operator did.
-func (d *DB) explain(ctx context.Context, conn *sql.Conn, query string, analyze bool) (*dbselectv1.Plan, error) {
+func (d *DB) explain(ctx context.Context, conn *sql.Conn, query string, args []any, analyze bool) (*dbselectv1.Plan, error) {
+	if !analyze {
+		// SHOWPLAN_XML plans a batch, and a statement with parameters is sent as a procedure's call.
+		query, args = declared(query, args), nil
+	}
 	var plans []string
 	read := func(on, off string) error {
 		if _, err := conn.ExecContext(ctx, on); err != nil {
@@ -32,7 +36,7 @@ func (d *DB) explain(ctx context.Context, conn *sql.Conn, query string, analyze 
 		}
 		defer func() { _, _ = conn.ExecContext(context.WithoutCancel(ctx), off) }()
 		var err error
-		plans, err = showplans(ctx, conn, query)
+		plans, err = showplans(ctx, conn, query, args)
 		return err
 	}
 	var err error
@@ -47,9 +51,35 @@ func (d *DB) explain(ctx context.Context, conn *sql.Conn, query string, analyze 
 	return planOf(plans)
 }
 
+// declared is query as a batch that declares its parameters, with no value: its plan is one for any.
+func declared(query string, args []any) string {
+	if len(args) == 0 {
+		return query
+	}
+	var types []string
+	for _, arg := range args {
+		named, ok := arg.(sql.NamedArg)
+		if !ok {
+			continue
+		}
+		as := "nvarchar(4000)"
+		switch named.Value.(type) {
+		case int64:
+			as = "bigint"
+		case float64:
+			as = "float"
+		case bool:
+			as = "bit"
+		}
+		types = append(types, "@"+named.Name+" "+as)
+	}
+	// On the query's own line, so that a refusal's line is the query's.
+	return "DECLARE " + strings.Join(types, ", ") + "; " + query
+}
+
 // showplans runs query and keeps the plan of each statement in it, passing over the rows it returns.
-func showplans(ctx context.Context, conn *sql.Conn, query string) ([]string, error) {
-	rows, err := conn.QueryContext(ctx, query)
+func showplans(ctx context.Context, conn *sql.Conn, query string, args []any) ([]string, error) {
+	rows, err := conn.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, err
 	}

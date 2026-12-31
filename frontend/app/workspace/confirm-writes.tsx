@@ -26,6 +26,8 @@ export interface WriteAsk {
   lead: ReactNode;
   /** statements are what will run: in hand, or asked of the server as the dialog opens. */
   statements?: string[] | ((signal: AbortSignal) => Promise<string[]>);
+  /** notes are what is said under each statement, by its place: the values it is sent. */
+  notes?: ReactNode[];
   /** warning is what the write drops or cannot take back, which reddens the button. */
   warning?: ReactNode;
   run: () => void;
@@ -137,6 +139,7 @@ function ConfirmWrites({
             {statements.slice(0, SHOWN).map((text, i) => (
               <li key={i}>
                 <SqlText text={text} />
+                {ask?.notes?.[i]}
               </li>
             ))}
           </ol>

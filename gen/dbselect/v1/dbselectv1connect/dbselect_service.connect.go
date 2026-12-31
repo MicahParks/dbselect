@@ -130,6 +130,9 @@ const (
 	// DbSelectServiceExecuteQueryProcedure is the procedure name of the DbSelectService's ExecuteQuery
 	// RPC.
 	DbSelectServiceExecuteQueryProcedure = "/dbselect.v1.DbSelectService/ExecuteQuery"
+	// DbSelectServiceListPlaceholdersProcedure is the procedure name of the DbSelectService's
+	// ListPlaceholders RPC.
+	DbSelectServiceListPlaceholdersProcedure = "/dbselect.v1.DbSelectService/ListPlaceholders"
 	// DbSelectServiceExportQueryProcedure is the procedure name of the DbSelectService's ExportQuery
 	// RPC.
 	DbSelectServiceExportQueryProcedure = "/dbselect.v1.DbSelectService/ExportQuery"
@@ -444,6 +447,13 @@ var (
 			Procedure:  DbSelectServiceExecuteQueryProcedure,
 		}
 	})
+	dbSelectServiceListPlaceholdersSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_dbselect_v1_dbselect_service_proto.Services().ByName("DbSelectService").Methods().ByName("ListPlaceholders"),
+			Procedure:  DbSelectServiceListPlaceholdersProcedure,
+		}
+	})
 	dbSelectServiceExportQuerySpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeServer,
@@ -604,6 +614,10 @@ type DbSelectServiceClient interface {
 	CancelToolRun(context.Context, *v1.CancelToolRunRequest) (*v1.CancelToolRunResponse, error)
 	// ExecuteQuery runs SQL on a query tab's console, which holds what a run leaves open for the tab's next run.
 	ExecuteQuery(context.Context, *v1.ExecuteQueryRequest) (DbSelectServiceExecuteQueryClientStream, error)
+	// ListPlaceholders finds the :name placeholders of a query tab's text, on an engine with
+	// CAPABILITY_QUERY_PARAMETERS. It reads the text alone and asks the database nothing. It is no GET, whose URL
+	// would hold the query.
+	ListPlaceholders(context.Context, *v1.ListPlaceholdersRequest) (*v1.ListPlaceholdersResponse, error)
 	// ExportQuery streams one statement's every row to a file on this machine; CancelQuery stops it.
 	ExportQuery(context.Context, *v1.ExportQueryRequest) (DbSelectServiceExportQueryClientStream, error)
 	CancelQuery(context.Context, *v1.CancelQueryRequest) (*v1.CancelQueryResponse, error)
@@ -896,6 +910,10 @@ type DbSelectServiceHandler interface {
 	CancelToolRun(context.Context, *v1.CancelToolRunRequest) (*v1.CancelToolRunResponse, error)
 	// ExecuteQuery runs SQL on a query tab's console, which holds what a run leaves open for the tab's next run.
 	ExecuteQuery(context.Context, *v1.ExecuteQueryRequest, DbSelectServiceExecuteQueryServerStream) error
+	// ListPlaceholders finds the :name placeholders of a query tab's text, on an engine with
+	// CAPABILITY_QUERY_PARAMETERS. It reads the text alone and asks the database nothing. It is no GET, whose URL
+	// would hold the query.
+	ListPlaceholders(context.Context, *v1.ListPlaceholdersRequest) (*v1.ListPlaceholdersResponse, error)
 	// ExportQuery streams one statement's every row to a file on this machine; CancelQuery stops it.
 	ExportQuery(context.Context, *v1.ExportQueryRequest, DbSelectServiceExportQueryServerStream) error
 	CancelQuery(context.Context, *v1.CancelQueryRequest) (*v1.CancelQueryResponse, error)
@@ -964,6 +982,7 @@ func RegisterDbSelectServiceHandler(server *connect.Server, svc DbSelectServiceH
 		connect.Method{Spec: dbSelectServiceRestoreDatabaseSpec(), Handler: adapter.restoreDatabase},
 		connect.Method{Spec: dbSelectServiceCancelToolRunSpec(), Handler: adapter.cancelToolRun},
 		connect.Method{Spec: dbSelectServiceExecuteQuerySpec(), Handler: adapter.executeQuery},
+		connect.Method{Spec: dbSelectServiceListPlaceholdersSpec(), Handler: adapter.listPlaceholders},
 		connect.Method{Spec: dbSelectServiceExportQuerySpec(), Handler: adapter.exportQuery},
 		connect.Method{Spec: dbSelectServiceCancelQuerySpec(), Handler: adapter.cancelQuery},
 		connect.Method{Spec: dbSelectServiceListConsolesSpec(), Handler: adapter.listConsoles},
@@ -1279,6 +1298,10 @@ func (UnimplementedDbSelectServiceHandler) CancelToolRun(context.Context, *v1.Ca
 
 func (UnimplementedDbSelectServiceHandler) ExecuteQuery(context.Context, *v1.ExecuteQueryRequest, DbSelectServiceExecuteQueryServerStream) error {
 	return connect.NewError(connect.CodeUnimplemented, "dbselect.v1.DbSelectService.ExecuteQuery is not implemented")
+}
+
+func (UnimplementedDbSelectServiceHandler) ListPlaceholders(context.Context, *v1.ListPlaceholdersRequest) (*v1.ListPlaceholdersResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "dbselect.v1.DbSelectService.ListPlaceholders is not implemented")
 }
 
 func (UnimplementedDbSelectServiceHandler) ExportQuery(context.Context, *v1.ExportQueryRequest, DbSelectServiceExportQueryServerStream) error {
@@ -1643,6 +1666,14 @@ func (c *dbSelectServiceClient) ExecuteQuery(ctx context.Context, req *v1.Execut
 		return DbSelectServiceExecuteQueryClientStream{}, err
 	}
 	return DbSelectServiceExecuteQueryClientStream{stream: stream}, nil
+}
+
+func (c *dbSelectServiceClient) ListPlaceholders(ctx context.Context, req *v1.ListPlaceholdersRequest) (*v1.ListPlaceholdersResponse, error) {
+	var res v1.ListPlaceholdersResponse
+	if err := c.client.CallUnary(ctx, dbSelectServiceListPlaceholdersSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
 }
 
 func (c *dbSelectServiceClient) ExportQuery(ctx context.Context, req *v1.ExportQueryRequest) (DbSelectServiceExportQueryClientStream, error) {
@@ -2181,6 +2212,18 @@ func (h dbSelectServiceHandler) executeQuery(ctx context.Context, _ connect.Spec
 		return err
 	}
 	return h.svc.ExecuteQuery(ctx, &req, DbSelectServiceExecuteQueryServerStream{stream: stream})
+}
+
+func (h dbSelectServiceHandler) listPlaceholders(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListPlaceholdersRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListPlaceholders(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
 }
 
 func (h dbSelectServiceHandler) exportQuery(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {

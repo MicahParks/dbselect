@@ -169,6 +169,15 @@ type ExecParams struct {
 	// MayWrite tells a statement that may write, in the engine's language. Nil is the SQL syntax's MayWrite where
 	// Statements splits by one, and else every statement a write.
 	MayWrite func(sql string) bool
+	// Parameters are the values of the :name placeholders of SQL's statements, which an engine that BindsParameters
+	// binds as its own (Bind).
+	Parameters []*dbselectv1.QueryParameter
+	// AskParameters refuses, with *ParametersNeeded and before any statement runs, a run of statements holding a
+	// placeholder Parameters lacks. Unset with no Parameters, no placeholder is looked for: the text is sent as it
+	// stands.
+	AskParameters bool
+	// placeholders finds a statement's, where WithSyntax gave the syntax that says so.
+	placeholders func(sql string) []sqlsplit.Placeholder
 	// locksRows tells a read that locks the rows it reads, where WithSyntax gave the syntax that says so.
 	locksRows func(sql string) bool
 }
@@ -185,6 +194,7 @@ func (p ExecParams) WithSyntax(syntax sqlsplit.Syntax) ExecParams {
 		p.MayWrite = func(sql string) bool { return MayWrite(sql, syntax) }
 	}
 	p.locksRows = func(sql string) bool { return LocksRows(sql, syntax) }
+	p.placeholders = func(sql string) []sqlsplit.Placeholder { return sqlsplit.Placeholders(sql, syntax) }
 	return p
 }
 
@@ -204,6 +214,8 @@ func (p ExecParams) StopAt(sql string) int {
 // WritesNeedConfirming refuses a run on a connection that confirms writes: its statements that may write.
 type WritesNeedConfirming struct {
 	Statements []sqlsplit.Statement
+	// Parameters are the names of each statement's placeholders, where the run binds them.
+	Parameters [][]string
 }
 
 func (e *WritesNeedConfirming) Error() string {
@@ -220,8 +232,9 @@ func (p ExecParams) Statements(syntax sqlsplit.Syntax) ([]sqlsplit.Statement, er
 }
 
 // Pick is what a run executes of SQL's statements, divided by an engine's own splitter: the one at Cursor where it
-// is set. None is ErrEmptyQuery, more than one where ReadOnly or Single asks for one is ErrManyStatements, and one
-// that may write where ConfirmWrites is set is *WritesNeedConfirming.
+// is set. None is ErrEmptyQuery, more than one where ReadOnly or Single asks for one is ErrManyStatements, one with
+// a placeholder no value was given for where AskParameters is set is *ParametersNeeded, and one that may write where
+// ConfirmWrites is set is *WritesNeedConfirming.
 func (p ExecParams) Pick(stmts []sqlsplit.Statement) ([]sqlsplit.Statement, error) {
 	if len(stmts) == 0 {
 		return nil, ErrEmptyQuery
@@ -232,15 +245,19 @@ func (p ExecParams) Pick(stmts []sqlsplit.Statement) ([]sqlsplit.Statement, erro
 	if (p.ReadOnly || p.Single) && len(stmts) > 1 {
 		return nil, ErrManyStatements
 	}
+	if needed := p.needed(stmts); needed != nil {
+		return nil, needed
+	}
 	if p.ConfirmWrites {
-		var writes []sqlsplit.Statement
+		var refusal WritesNeedConfirming
 		for _, s := range stmts {
 			if p.Writes(s.SQL) {
-				writes = append(writes, s)
+				refusal.Statements = append(refusal.Statements, s)
+				refusal.Parameters = append(refusal.Parameters, p.names(s.SQL))
 			}
 		}
-		if len(writes) > 0 {
-			return nil, &WritesNeedConfirming{Statements: writes}
+		if len(refusal.Statements) > 0 {
+			return nil, &refusal
 		}
 	}
 	return stmts, nil
@@ -456,6 +473,10 @@ func Run(ctx context.Context, db DB, p ExecParams, send Send) error {
 }
 
 type Explainer interface{ Explains() }
+
+// ParameterBinder is an engine whose consoles bind ExecParams.Parameters, and the syntax their placeholders are
+// found by: CAPABILITY_QUERY_PARAMETERS.
+type ParameterBinder interface{ ParameterSyntax() sqlsplit.Syntax }
 
 // Session is one session of the activity view: BackendActivity's pid, on Oracle its serial, and on ClickHouse
 // the query it lists in place of a session.

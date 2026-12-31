@@ -336,7 +336,52 @@ func (s *stmt) QueryContext(ctx context.Context, args []driver.NamedValue) (driv
 		done()
 		return nil, cause(ctx, err)
 	}
-	return &rows{Rows: inner, ctx: ctx, done: done}, nil
+	return &preparedRows{rows{Rows: inner, ctx: ctx, done: done}}, nil
+}
+
+// preparedRows are a prepared statement's, whose FLOAT and DOUBLE arrive as numbers where any other statement's
+// arrive as the server's text.
+type preparedRows struct{ rows }
+
+func (r *preparedRows) Next(dest []driver.Value) error {
+	if err := r.rows.Next(dest); err != nil {
+		return err
+	}
+	for i, v := range dest {
+		_, decimals, ok := r.ColumnTypePrecisionScale(i)
+		if !ok || decimals > maxScale {
+			decimals = -1
+		}
+		switch v := v.(type) {
+		case float32:
+			dest[i] = []byte(floatText(float64(v), int(decimals), 32))
+		case float64:
+			dest[i] = []byte(floatText(v, int(decimals), 64))
+		}
+	}
+	return nil
+}
+
+// floatText writes a number as the server does: with a column's own decimals, or where it has none, -1, a FLOAT by
+// its first six digits and a DOUBLE by all it needs, with an exponent past 15 places.
+func floatText(v float64, decimals, bits int) string {
+	if decimals >= 0 {
+		return strconv.FormatFloat(v, 'f', decimals, bits)
+	}
+	digits := -1
+	if bits == 32 {
+		digits = 5
+	}
+	mantissa, exponent, _ := strings.Cut(strconv.FormatFloat(v, 'e', digits, bits), "e")
+	if strings.Contains(mantissa, ".") {
+		mantissa = strings.TrimRight(strings.TrimRight(mantissa, "0"), ".")
+	}
+	places, _ := strconv.Atoi(exponent)
+	if places >= -15 && places < 15 {
+		rounded, _ := strconv.ParseFloat(mantissa+"e"+exponent, 64)
+		return strconv.FormatFloat(rounded, 'f', -1, 64)
+	}
+	return mantissa + "e" + strconv.Itoa(places)
 }
 
 func (s *stmt) CheckNamedValue(nv *driver.NamedValue) error {

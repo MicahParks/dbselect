@@ -30,16 +30,16 @@ func (e *prefixed) Unwrap() error { return e.err }
 // explain is EXPLAIN PLAN as JSON: the steps of the query's pipeline and the indexes each read selects by, with
 // no costs, and the rows EXPLAIN ESTIMATE expects each table read to take. ANALYZE runs the statement where it
 // may write nothing, reads its result to the end, and puts what the server counted on the root.
-func (d *DB) explain(ctx context.Context, c *sql.Conn, query string, analyze bool) (*dbselectv1.Plan, error) {
+func (d *DB) explain(ctx context.Context, c *sql.Conn, query string, args []any, analyze bool) (*dbselectv1.Plan, error) {
 	var text string
-	if err := c.QueryRowContext(ctx, explainPrefix+query).Scan(&text); err != nil {
+	if err := c.QueryRowContext(ctx, explainPrefix+query, args...).Scan(&text); err != nil {
 		return nil, &prefixed{err: err, n: len(explainPrefix)}
 	}
 	plan, err := jsonPlan(text)
 	if err != nil {
 		return nil, err
 	}
-	estimates(plan.GetRoot(), d.estimates(ctx, c, query))
+	estimates(plan.GetRoot(), d.estimates(ctx, c, query, args))
 	if !analyze {
 		return plan, nil
 	}
@@ -54,7 +54,7 @@ func (d *DB) explain(ctx context.Context, c *sql.Conn, query string, analyze boo
 		return nil, err
 	}
 	start := time.Now()
-	rows, err := c.QueryContext(ctx, query)
+	rows, err := c.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -94,9 +94,9 @@ func counted(plan *dbselectv1.Plan, returned uint64, took float64, st stats) {
 }
 
 // estimates are EXPLAIN ESTIMATE's rows by table: none where it cannot estimate the statement.
-func (d *DB) estimates(ctx context.Context, c *sql.Conn, query string) map[string]float64 {
+func (d *DB) estimates(ctx context.Context, c *sql.Conn, query string, args []any) map[string]float64 {
 	out := map[string]float64{}
-	rows, err := c.QueryContext(ctx, "EXPLAIN ESTIMATE "+query)
+	rows, err := c.QueryContext(ctx, "EXPLAIN ESTIMATE "+query, args...)
 	if err != nil {
 		return out
 	}

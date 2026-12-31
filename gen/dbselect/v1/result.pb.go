@@ -88,6 +88,69 @@ func (x TypeCategory) Number() protoreflect.EnumNumber {
 	return protoreflect.EnumNumber(x)
 }
 
+// ParameterType is how the value of a :name placeholder is typed when it is bound.
+type ParameterType int32
+
+const (
+	ParameterType_PARAMETER_TYPE_UNSPECIFIED ParameterType = 0
+	// AUTO is text whose type the database decides from where it stands, and a number where a number of rows goes.
+	ParameterType_PARAMETER_TYPE_AUTO ParameterType = 1
+	// TEXT is text whatever the place, the empty string among it.
+	ParameterType_PARAMETER_TYPE_TEXT ParameterType = 2
+	// NUMBER is a decimal, exact to its last digit, or with an exponent a double.
+	ParameterType_PARAMETER_TYPE_NUMBER ParameterType = 3
+	// BOOLEAN is true or false, sent as 1 or 0 where the engine has no such type.
+	ParameterType_PARAMETER_TYPE_BOOLEAN ParameterType = 4
+	// DATE is YYYY-MM-DD.
+	ParameterType_PARAMETER_TYPE_DATE ParameterType = 5
+	// DATE_TIME is YYYY-MM-DD HH:MM:SS, its seconds and their fraction optional, and an offset where it has a zone.
+	ParameterType_PARAMETER_TYPE_DATE_TIME ParameterType = 6
+)
+
+// Enum value maps for ParameterType.
+var (
+	ParameterType_name = map[int32]string{
+		0: "PARAMETER_TYPE_UNSPECIFIED",
+		1: "PARAMETER_TYPE_AUTO",
+		2: "PARAMETER_TYPE_TEXT",
+		3: "PARAMETER_TYPE_NUMBER",
+		4: "PARAMETER_TYPE_BOOLEAN",
+		5: "PARAMETER_TYPE_DATE",
+		6: "PARAMETER_TYPE_DATE_TIME",
+	}
+	ParameterType_value = map[string]int32{
+		"PARAMETER_TYPE_UNSPECIFIED": 0,
+		"PARAMETER_TYPE_AUTO":        1,
+		"PARAMETER_TYPE_TEXT":        2,
+		"PARAMETER_TYPE_NUMBER":      3,
+		"PARAMETER_TYPE_BOOLEAN":     4,
+		"PARAMETER_TYPE_DATE":        5,
+		"PARAMETER_TYPE_DATE_TIME":   6,
+	}
+)
+
+func (x ParameterType) Enum() *ParameterType {
+	p := new(ParameterType)
+	*p = x
+	return p
+}
+
+func (x ParameterType) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (ParameterType) Descriptor() protoreflect.EnumDescriptor {
+	return file_dbselect_v1_result_proto_enumTypes[1].Descriptor()
+}
+
+func (ParameterType) Type() protoreflect.EnumType {
+	return &file_dbselect_v1_result_proto_enumTypes[1]
+}
+
+func (x ParameterType) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
 type PlanUnit int32
 
 const (
@@ -124,11 +187,11 @@ func (x PlanUnit) String() string {
 }
 
 func (PlanUnit) Descriptor() protoreflect.EnumDescriptor {
-	return file_dbselect_v1_result_proto_enumTypes[1].Descriptor()
+	return file_dbselect_v1_result_proto_enumTypes[2].Descriptor()
 }
 
 func (PlanUnit) Type() protoreflect.EnumType {
-	return &file_dbselect_v1_result_proto_enumTypes[1]
+	return &file_dbselect_v1_result_proto_enumTypes[2]
 }
 
 func (x PlanUnit) Number() protoreflect.EnumNumber {
@@ -174,11 +237,11 @@ func (x PlanWarning) String() string {
 }
 
 func (PlanWarning) Descriptor() protoreflect.EnumDescriptor {
-	return file_dbselect_v1_result_proto_enumTypes[2].Descriptor()
+	return file_dbselect_v1_result_proto_enumTypes[3].Descriptor()
 }
 
 func (PlanWarning) Type() protoreflect.EnumType {
-	return &file_dbselect_v1_result_proto_enumTypes[2]
+	return &file_dbselect_v1_result_proto_enumTypes[3]
 }
 
 func (x PlanWarning) Number() protoreflect.EnumNumber {
@@ -223,11 +286,11 @@ func (x TransactionState) String() string {
 }
 
 func (TransactionState) Descriptor() protoreflect.EnumDescriptor {
-	return file_dbselect_v1_result_proto_enumTypes[3].Descriptor()
+	return file_dbselect_v1_result_proto_enumTypes[4].Descriptor()
 }
 
 func (TransactionState) Type() protoreflect.EnumType {
-	return &file_dbselect_v1_result_proto_enumTypes[3]
+	return &file_dbselect_v1_result_proto_enumTypes[4]
 }
 
 func (x TransactionState) Number() protoreflect.EnumNumber {
@@ -577,6 +640,181 @@ func (b0 Row_builder) Build() *Row {
 	return m0
 }
 
+// QueryParameter is the value of a :name placeholder, which the engine binds as its own parameter.
+type QueryParameter struct {
+	state                  protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Name        *string                `protobuf:"bytes,1,opt,name=name"`
+	xxx_hidden_Type        ParameterType          `protobuf:"varint,2,opt,name=type,enum=dbselect.v1.ParameterType"`
+	xxx_hidden_Text        *string                `protobuf:"bytes,3,opt,name=text"`
+	xxx_hidden_IsNull      bool                   `protobuf:"varint,4,opt,name=is_null,json=isNull"`
+	XXX_raceDetectHookData protoimpl.RaceDetectHookData
+	XXX_presence           [1]uint32
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
+}
+
+func (x *QueryParameter) Reset() {
+	*x = QueryParameter{}
+	mi := &file_dbselect_v1_result_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *QueryParameter) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*QueryParameter) ProtoMessage() {}
+
+func (x *QueryParameter) ProtoReflect() protoreflect.Message {
+	mi := &file_dbselect_v1_result_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+func (x *QueryParameter) GetName() string {
+	if x != nil {
+		if x.xxx_hidden_Name != nil {
+			return *x.xxx_hidden_Name
+		}
+		return ""
+	}
+	return ""
+}
+
+func (x *QueryParameter) GetType() ParameterType {
+	if x != nil {
+		if protoimpl.X.Present(&(x.XXX_presence[0]), 1) {
+			return x.xxx_hidden_Type
+		}
+	}
+	return ParameterType_PARAMETER_TYPE_UNSPECIFIED
+}
+
+func (x *QueryParameter) GetText() string {
+	if x != nil {
+		if x.xxx_hidden_Text != nil {
+			return *x.xxx_hidden_Text
+		}
+		return ""
+	}
+	return ""
+}
+
+func (x *QueryParameter) GetIsNull() bool {
+	if x != nil {
+		return x.xxx_hidden_IsNull
+	}
+	return false
+}
+
+func (x *QueryParameter) SetName(v string) {
+	x.xxx_hidden_Name = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 4)
+}
+
+func (x *QueryParameter) SetType(v ParameterType) {
+	x.xxx_hidden_Type = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 4)
+}
+
+func (x *QueryParameter) SetText(v string) {
+	x.xxx_hidden_Text = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 4)
+}
+
+func (x *QueryParameter) SetIsNull(v bool) {
+	x.xxx_hidden_IsNull = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 4)
+}
+
+func (x *QueryParameter) HasName() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 0)
+}
+
+func (x *QueryParameter) HasType() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 1)
+}
+
+func (x *QueryParameter) HasText() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 2)
+}
+
+func (x *QueryParameter) HasIsNull() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 3)
+}
+
+func (x *QueryParameter) ClearName() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
+	x.xxx_hidden_Name = nil
+}
+
+func (x *QueryParameter) ClearType() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 1)
+	x.xxx_hidden_Type = ParameterType_PARAMETER_TYPE_UNSPECIFIED
+}
+
+func (x *QueryParameter) ClearText() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 2)
+	x.xxx_hidden_Text = nil
+}
+
+func (x *QueryParameter) ClearIsNull() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 3)
+	x.xxx_hidden_IsNull = false
+}
+
+type QueryParameter_builder struct {
+	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
+
+	// name is the placeholder's, without its colon.
+	Name   *string
+	Type   *ParameterType
+	Text   *string
+	IsNull *bool
+}
+
+func (b0 QueryParameter_builder) Build() *QueryParameter {
+	m0 := &QueryParameter{}
+	b, x := &b0, m0
+	_, _ = b, x
+	if b.Name != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 4)
+		x.xxx_hidden_Name = b.Name
+	}
+	if b.Type != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 4)
+		x.xxx_hidden_Type = *b.Type
+	}
+	if b.Text != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 4)
+		x.xxx_hidden_Text = b.Text
+	}
+	if b.IsNull != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 4)
+		x.xxx_hidden_IsNull = *b.IsNull
+	}
+	return m0
+}
+
 type ResultSet struct {
 	state              protoimpl.MessageState `protogen:"opaque.v1"`
 	xxx_hidden_Columns *[]*ResultColumn       `protobuf:"bytes,1,rep,name=columns"`
@@ -587,7 +825,7 @@ type ResultSet struct {
 
 func (x *ResultSet) Reset() {
 	*x = ResultSet{}
-	mi := &file_dbselect_v1_result_proto_msgTypes[3]
+	mi := &file_dbselect_v1_result_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -599,7 +837,7 @@ func (x *ResultSet) String() string {
 func (*ResultSet) ProtoMessage() {}
 
 func (x *ResultSet) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_result_proto_msgTypes[3]
+	mi := &file_dbselect_v1_result_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -664,6 +902,7 @@ type QueryError struct {
 	xxx_hidden_Row         uint64                 `protobuf:"varint,8,opt,name=row"`
 	xxx_hidden_Applied     uint32                 `protobuf:"varint,9,opt,name=applied"`
 	xxx_hidden_Referenced  bool                   `protobuf:"varint,10,opt,name=referenced"`
+	xxx_hidden_Parameters  *[]*SentParameter      `protobuf:"bytes,11,rep,name=parameters"`
 	XXX_raceDetectHookData protoimpl.RaceDetectHookData
 	XXX_presence           [1]uint32
 	unknownFields          protoimpl.UnknownFields
@@ -672,7 +911,7 @@ type QueryError struct {
 
 func (x *QueryError) Reset() {
 	*x = QueryError{}
-	mi := &file_dbselect_v1_result_proto_msgTypes[4]
+	mi := &file_dbselect_v1_result_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -684,7 +923,7 @@ func (x *QueryError) String() string {
 func (*QueryError) ProtoMessage() {}
 
 func (x *QueryError) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_result_proto_msgTypes[4]
+	mi := &file_dbselect_v1_result_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -783,54 +1022,67 @@ func (x *QueryError) GetReferenced() bool {
 	return false
 }
 
+func (x *QueryError) GetParameters() []*SentParameter {
+	if x != nil {
+		if x.xxx_hidden_Parameters != nil {
+			return *x.xxx_hidden_Parameters
+		}
+	}
+	return nil
+}
+
 func (x *QueryError) SetMessage(v string) {
 	x.xxx_hidden_Message = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 10)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 11)
 }
 
 func (x *QueryError) SetCode(v string) {
 	x.xxx_hidden_Code = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 10)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 11)
 }
 
 func (x *QueryError) SetSeverity(v string) {
 	x.xxx_hidden_Severity = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 10)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 11)
 }
 
 func (x *QueryError) SetDetail(v string) {
 	x.xxx_hidden_Detail = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 10)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 11)
 }
 
 func (x *QueryError) SetHint(v string) {
 	x.xxx_hidden_Hint = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 10)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 11)
 }
 
 func (x *QueryError) SetPosition(v uint32) {
 	x.xxx_hidden_Position = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 10)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 11)
 }
 
 func (x *QueryError) SetWhere(v string) {
 	x.xxx_hidden_Where = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 6, 10)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 6, 11)
 }
 
 func (x *QueryError) SetRow(v uint64) {
 	x.xxx_hidden_Row = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 7, 10)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 7, 11)
 }
 
 func (x *QueryError) SetApplied(v uint32) {
 	x.xxx_hidden_Applied = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 8, 10)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 8, 11)
 }
 
 func (x *QueryError) SetReferenced(v bool) {
 	x.xxx_hidden_Referenced = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 9, 10)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 9, 11)
+}
+
+func (x *QueryError) SetParameters(v []*SentParameter) {
+	x.xxx_hidden_Parameters = &v
 }
 
 func (x *QueryError) HasMessage() bool {
@@ -971,6 +1223,9 @@ type QueryError_builder struct {
 	Applied *uint32
 	// referenced is a refusal to delete or change rows that other rows reference through a foreign key.
 	Referenced *bool
+	// parameters are the refused statement's placeholders as the database was sent them, where a refusal may name them
+	// so: $1.
+	Parameters []*SentParameter
 }
 
 func (b0 QueryError_builder) Build() *QueryError {
@@ -978,44 +1233,157 @@ func (b0 QueryError_builder) Build() *QueryError {
 	b, x := &b0, m0
 	_, _ = b, x
 	if b.Message != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 10)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 11)
 		x.xxx_hidden_Message = b.Message
 	}
 	if b.Code != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 10)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 11)
 		x.xxx_hidden_Code = b.Code
 	}
 	if b.Severity != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 10)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 11)
 		x.xxx_hidden_Severity = b.Severity
 	}
 	if b.Detail != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 10)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 11)
 		x.xxx_hidden_Detail = b.Detail
 	}
 	if b.Hint != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 10)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 11)
 		x.xxx_hidden_Hint = b.Hint
 	}
 	if b.Position != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 10)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 11)
 		x.xxx_hidden_Position = *b.Position
 	}
 	if b.Where != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 6, 10)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 6, 11)
 		x.xxx_hidden_Where = b.Where
 	}
 	if b.Row != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 7, 10)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 7, 11)
 		x.xxx_hidden_Row = *b.Row
 	}
 	if b.Applied != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 8, 10)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 8, 11)
 		x.xxx_hidden_Applied = *b.Applied
 	}
 	if b.Referenced != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 9, 10)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 9, 11)
 		x.xxx_hidden_Referenced = *b.Referenced
+	}
+	x.xxx_hidden_Parameters = &b.Parameters
+	return m0
+}
+
+type SentParameter struct {
+	state                  protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Name        *string                `protobuf:"bytes,1,opt,name=name"`
+	xxx_hidden_SentAs      *string                `protobuf:"bytes,2,opt,name=sent_as,json=sentAs"`
+	XXX_raceDetectHookData protoimpl.RaceDetectHookData
+	XXX_presence           [1]uint32
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
+}
+
+func (x *SentParameter) Reset() {
+	*x = SentParameter{}
+	mi := &file_dbselect_v1_result_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SentParameter) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SentParameter) ProtoMessage() {}
+
+func (x *SentParameter) ProtoReflect() protoreflect.Message {
+	mi := &file_dbselect_v1_result_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+func (x *SentParameter) GetName() string {
+	if x != nil {
+		if x.xxx_hidden_Name != nil {
+			return *x.xxx_hidden_Name
+		}
+		return ""
+	}
+	return ""
+}
+
+func (x *SentParameter) GetSentAs() string {
+	if x != nil {
+		if x.xxx_hidden_SentAs != nil {
+			return *x.xxx_hidden_SentAs
+		}
+		return ""
+	}
+	return ""
+}
+
+func (x *SentParameter) SetName(v string) {
+	x.xxx_hidden_Name = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 2)
+}
+
+func (x *SentParameter) SetSentAs(v string) {
+	x.xxx_hidden_SentAs = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 2)
+}
+
+func (x *SentParameter) HasName() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 0)
+}
+
+func (x *SentParameter) HasSentAs() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 1)
+}
+
+func (x *SentParameter) ClearName() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
+	x.xxx_hidden_Name = nil
+}
+
+func (x *SentParameter) ClearSentAs() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 1)
+	x.xxx_hidden_SentAs = nil
+}
+
+type SentParameter_builder struct {
+	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
+
+	// name is the placeholder's, without its colon.
+	Name   *string
+	SentAs *string
+}
+
+func (b0 SentParameter_builder) Build() *SentParameter {
+	m0 := &SentParameter{}
+	b, x := &b0, m0
+	_, _ = b, x
+	if b.Name != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 2)
+		x.xxx_hidden_Name = b.Name
+	}
+	if b.SentAs != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 2)
+		x.xxx_hidden_SentAs = b.SentAs
 	}
 	return m0
 }
@@ -1034,7 +1402,7 @@ type StatementStarted struct {
 
 func (x *StatementStarted) Reset() {
 	*x = StatementStarted{}
-	mi := &file_dbselect_v1_result_proto_msgTypes[5]
+	mi := &file_dbselect_v1_result_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1046,7 +1414,7 @@ func (x *StatementStarted) String() string {
 func (*StatementStarted) ProtoMessage() {}
 
 func (x *StatementStarted) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_result_proto_msgTypes[5]
+	mi := &file_dbselect_v1_result_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1169,7 +1537,7 @@ type ResultColumns struct {
 
 func (x *ResultColumns) Reset() {
 	*x = ResultColumns{}
-	mi := &file_dbselect_v1_result_proto_msgTypes[6]
+	mi := &file_dbselect_v1_result_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1181,7 +1549,7 @@ func (x *ResultColumns) String() string {
 func (*ResultColumns) ProtoMessage() {}
 
 func (x *ResultColumns) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_result_proto_msgTypes[6]
+	mi := &file_dbselect_v1_result_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1291,7 +1659,7 @@ type RowBatch struct {
 
 func (x *RowBatch) Reset() {
 	*x = RowBatch{}
-	mi := &file_dbselect_v1_result_proto_msgTypes[7]
+	mi := &file_dbselect_v1_result_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1303,7 +1671,7 @@ func (x *RowBatch) String() string {
 func (*RowBatch) ProtoMessage() {}
 
 func (x *RowBatch) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_result_proto_msgTypes[7]
+	mi := &file_dbselect_v1_result_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1415,7 +1783,7 @@ type ResultDone struct {
 
 func (x *ResultDone) Reset() {
 	*x = ResultDone{}
-	mi := &file_dbselect_v1_result_proto_msgTypes[8]
+	mi := &file_dbselect_v1_result_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1427,7 +1795,7 @@ func (x *ResultDone) String() string {
 func (*ResultDone) ProtoMessage() {}
 
 func (x *ResultDone) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_result_proto_msgTypes[8]
+	mi := &file_dbselect_v1_result_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1606,6 +1974,7 @@ type StatementDone struct {
 	xxx_hidden_Truncated      bool                   `protobuf:"varint,6,opt,name=truncated"`
 	xxx_hidden_RowCountCapped bool                   `protobuf:"varint,7,opt,name=row_count_capped,json=rowCountCapped"`
 	xxx_hidden_DurationMillis uint64                 `protobuf:"varint,8,opt,name=duration_millis,json=durationMillis"`
+	xxx_hidden_Parameters     []string               `protobuf:"bytes,9,rep,name=parameters"`
 	XXX_raceDetectHookData    protoimpl.RaceDetectHookData
 	XXX_presence              [1]uint32
 	unknownFields             protoimpl.UnknownFields
@@ -1614,7 +1983,7 @@ type StatementDone struct {
 
 func (x *StatementDone) Reset() {
 	*x = StatementDone{}
-	mi := &file_dbselect_v1_result_proto_msgTypes[9]
+	mi := &file_dbselect_v1_result_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1626,7 +1995,7 @@ func (x *StatementDone) String() string {
 func (*StatementDone) ProtoMessage() {}
 
 func (x *StatementDone) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_result_proto_msgTypes[9]
+	mi := &file_dbselect_v1_result_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1696,14 +2065,21 @@ func (x *StatementDone) GetDurationMillis() uint64 {
 	return 0
 }
 
+func (x *StatementDone) GetParameters() []string {
+	if x != nil {
+		return x.xxx_hidden_Parameters
+	}
+	return nil
+}
+
 func (x *StatementDone) SetIndex(v uint32) {
 	x.xxx_hidden_Index = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 8)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 9)
 }
 
 func (x *StatementDone) SetCommandTag(v string) {
 	x.xxx_hidden_CommandTag = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 8)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 9)
 }
 
 func (x *StatementDone) SetPlan(v *Plan) {
@@ -1712,27 +2088,31 @@ func (x *StatementDone) SetPlan(v *Plan) {
 
 func (x *StatementDone) SetRowsAffected(v uint64) {
 	x.xxx_hidden_RowsAffected = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 8)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 9)
 }
 
 func (x *StatementDone) SetRowCount(v uint64) {
 	x.xxx_hidden_RowCount = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 8)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 9)
 }
 
 func (x *StatementDone) SetTruncated(v bool) {
 	x.xxx_hidden_Truncated = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 8)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 9)
 }
 
 func (x *StatementDone) SetRowCountCapped(v bool) {
 	x.xxx_hidden_RowCountCapped = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 6, 8)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 6, 9)
 }
 
 func (x *StatementDone) SetDurationMillis(v uint64) {
 	x.xxx_hidden_DurationMillis = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 7, 8)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 7, 9)
+}
+
+func (x *StatementDone) SetParameters(v []string) {
+	x.xxx_hidden_Parameters = v
 }
 
 func (x *StatementDone) HasIndex() bool {
@@ -1846,6 +2226,8 @@ type StatementDone_builder struct {
 	// row_count_capped means counting stopped at the caller's limit: the statement produced more rows than row_count.
 	RowCountCapped *bool
 	DurationMillis *uint64
+	// parameters are the names of the placeholders the statement was bound values for, in their order.
+	Parameters []string
 }
 
 func (b0 StatementDone_builder) Build() *StatementDone {
@@ -1853,34 +2235,35 @@ func (b0 StatementDone_builder) Build() *StatementDone {
 	b, x := &b0, m0
 	_, _ = b, x
 	if b.Index != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 8)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 9)
 		x.xxx_hidden_Index = *b.Index
 	}
 	if b.CommandTag != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 8)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 9)
 		x.xxx_hidden_CommandTag = b.CommandTag
 	}
 	x.xxx_hidden_Plan = b.Plan
 	if b.RowsAffected != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 8)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 9)
 		x.xxx_hidden_RowsAffected = *b.RowsAffected
 	}
 	if b.RowCount != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 8)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 9)
 		x.xxx_hidden_RowCount = *b.RowCount
 	}
 	if b.Truncated != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 8)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 9)
 		x.xxx_hidden_Truncated = *b.Truncated
 	}
 	if b.RowCountCapped != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 6, 8)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 6, 9)
 		x.xxx_hidden_RowCountCapped = *b.RowCountCapped
 	}
 	if b.DurationMillis != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 7, 8)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 7, 9)
 		x.xxx_hidden_DurationMillis = *b.DurationMillis
 	}
+	x.xxx_hidden_Parameters = b.Parameters
 	return m0
 }
 
@@ -1899,7 +2282,7 @@ type Plan struct {
 
 func (x *Plan) Reset() {
 	*x = Plan{}
-	mi := &file_dbselect_v1_result_proto_msgTypes[10]
+	mi := &file_dbselect_v1_result_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1911,7 +2294,7 @@ func (x *Plan) String() string {
 func (*Plan) ProtoMessage() {}
 
 func (x *Plan) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_result_proto_msgTypes[10]
+	mi := &file_dbselect_v1_result_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2075,7 +2458,7 @@ type PlanNode struct {
 
 func (x *PlanNode) Reset() {
 	*x = PlanNode{}
-	mi := &file_dbselect_v1_result_proto_msgTypes[11]
+	mi := &file_dbselect_v1_result_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2087,7 +2470,7 @@ func (x *PlanNode) String() string {
 func (*PlanNode) ProtoMessage() {}
 
 func (x *PlanNode) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_result_proto_msgTypes[11]
+	mi := &file_dbselect_v1_result_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2456,7 +2839,7 @@ type PlanProperty struct {
 
 func (x *PlanProperty) Reset() {
 	*x = PlanProperty{}
-	mi := &file_dbselect_v1_result_proto_msgTypes[12]
+	mi := &file_dbselect_v1_result_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2468,7 +2851,7 @@ func (x *PlanProperty) String() string {
 func (*PlanProperty) ProtoMessage() {}
 
 func (x *PlanProperty) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_result_proto_msgTypes[12]
+	mi := &file_dbselect_v1_result_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2570,7 +2953,7 @@ type PlanMeasure struct {
 
 func (x *PlanMeasure) Reset() {
 	*x = PlanMeasure{}
-	mi := &file_dbselect_v1_result_proto_msgTypes[13]
+	mi := &file_dbselect_v1_result_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2582,7 +2965,7 @@ func (x *PlanMeasure) String() string {
 func (*PlanMeasure) ProtoMessage() {}
 
 func (x *PlanMeasure) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_result_proto_msgTypes[13]
+	mi := &file_dbselect_v1_result_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2738,7 +3121,7 @@ type StatementFailed struct {
 
 func (x *StatementFailed) Reset() {
 	*x = StatementFailed{}
-	mi := &file_dbselect_v1_result_proto_msgTypes[14]
+	mi := &file_dbselect_v1_result_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2750,7 +3133,7 @@ func (x *StatementFailed) String() string {
 func (*StatementFailed) ProtoMessage() {}
 
 func (x *StatementFailed) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_result_proto_msgTypes[14]
+	mi := &file_dbselect_v1_result_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2840,7 +3223,7 @@ type QueryDone struct {
 
 func (x *QueryDone) Reset() {
 	*x = QueryDone{}
-	mi := &file_dbselect_v1_result_proto_msgTypes[15]
+	mi := &file_dbselect_v1_result_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2852,7 +3235,7 @@ func (x *QueryDone) String() string {
 func (*QueryDone) ProtoMessage() {}
 
 func (x *QueryDone) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_result_proto_msgTypes[15]
+	mi := &file_dbselect_v1_result_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3006,7 +3389,7 @@ type SortKey struct {
 
 func (x *SortKey) Reset() {
 	*x = SortKey{}
-	mi := &file_dbselect_v1_result_proto_msgTypes[16]
+	mi := &file_dbselect_v1_result_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3018,7 +3401,7 @@ func (x *SortKey) String() string {
 func (*SortKey) ProtoMessage() {}
 
 func (x *SortKey) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_result_proto_msgTypes[16]
+	mi := &file_dbselect_v1_result_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3114,7 +3497,7 @@ type ColumnFilter struct {
 
 func (x *ColumnFilter) Reset() {
 	*x = ColumnFilter{}
-	mi := &file_dbselect_v1_result_proto_msgTypes[17]
+	mi := &file_dbselect_v1_result_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3126,7 +3509,7 @@ func (x *ColumnFilter) String() string {
 func (*ColumnFilter) ProtoMessage() {}
 
 func (x *ColumnFilter) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_result_proto_msgTypes[17]
+	mi := &file_dbselect_v1_result_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3391,7 +3774,7 @@ func (b0 ColumnFilter_builder) Build() *ColumnFilter {
 type case_ColumnFilter_Match protoreflect.FieldNumber
 
 func (x case_ColumnFilter_Match) String() string {
-	md := file_dbselect_v1_result_proto_msgTypes[17].Descriptor()
+	md := file_dbselect_v1_result_proto_msgTypes[19].Descriptor()
 	if x == 0 {
 		return "not set"
 	}
@@ -3445,7 +3828,7 @@ type NumberRange struct {
 
 func (x *NumberRange) Reset() {
 	*x = NumberRange{}
-	mi := &file_dbselect_v1_result_proto_msgTypes[18]
+	mi := &file_dbselect_v1_result_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3457,7 +3840,7 @@ func (x *NumberRange) String() string {
 func (*NumberRange) ProtoMessage() {}
 
 func (x *NumberRange) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_result_proto_msgTypes[18]
+	mi := &file_dbselect_v1_result_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3556,7 +3939,7 @@ type DateRange struct {
 
 func (x *DateRange) Reset() {
 	*x = DateRange{}
-	mi := &file_dbselect_v1_result_proto_msgTypes[19]
+	mi := &file_dbselect_v1_result_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3568,7 +3951,7 @@ func (x *DateRange) String() string {
 func (*DateRange) ProtoMessage() {}
 
 func (x *DateRange) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_result_proto_msgTypes[19]
+	mi := &file_dbselect_v1_result_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3667,7 +4050,7 @@ type ValueSet struct {
 
 func (x *ValueSet) Reset() {
 	*x = ValueSet{}
-	mi := &file_dbselect_v1_result_proto_msgTypes[20]
+	mi := &file_dbselect_v1_result_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3679,7 +4062,7 @@ func (x *ValueSet) String() string {
 func (*ValueSet) ProtoMessage() {}
 
 func (x *ValueSet) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_result_proto_msgTypes[20]
+	mi := &file_dbselect_v1_result_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3756,7 +4139,7 @@ type RowCount struct {
 
 func (x *RowCount) Reset() {
 	*x = RowCount{}
-	mi := &file_dbselect_v1_result_proto_msgTypes[21]
+	mi := &file_dbselect_v1_result_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3768,7 +4151,7 @@ func (x *RowCount) String() string {
 func (*RowCount) ProtoMessage() {}
 
 func (x *RowCount) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_result_proto_msgTypes[21]
+	mi := &file_dbselect_v1_result_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3861,7 +4244,7 @@ type DistinctValue struct {
 
 func (x *DistinctValue) Reset() {
 	*x = DistinctValue{}
-	mi := &file_dbselect_v1_result_proto_msgTypes[22]
+	mi := &file_dbselect_v1_result_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3873,7 +4256,7 @@ func (x *DistinctValue) String() string {
 func (*DistinctValue) ProtoMessage() {}
 
 func (x *DistinctValue) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_result_proto_msgTypes[22]
+	mi := &file_dbselect_v1_result_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3959,7 +4342,7 @@ type RowKey struct {
 
 func (x *RowKey) Reset() {
 	*x = RowKey{}
-	mi := &file_dbselect_v1_result_proto_msgTypes[23]
+	mi := &file_dbselect_v1_result_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3971,7 +4354,7 @@ func (x *RowKey) String() string {
 func (*RowKey) ProtoMessage() {}
 
 func (x *RowKey) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_result_proto_msgTypes[23]
+	mi := &file_dbselect_v1_result_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4021,7 +4404,7 @@ type CellChange struct {
 
 func (x *CellChange) Reset() {
 	*x = CellChange{}
-	mi := &file_dbselect_v1_result_proto_msgTypes[24]
+	mi := &file_dbselect_v1_result_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4033,7 +4416,7 @@ func (x *CellChange) String() string {
 func (*CellChange) ProtoMessage() {}
 
 func (x *CellChange) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_result_proto_msgTypes[24]
+	mi := &file_dbselect_v1_result_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4122,7 +4505,7 @@ type RowUpdate struct {
 
 func (x *RowUpdate) Reset() {
 	*x = RowUpdate{}
-	mi := &file_dbselect_v1_result_proto_msgTypes[25]
+	mi := &file_dbselect_v1_result_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4134,7 +4517,7 @@ func (x *RowUpdate) String() string {
 func (*RowUpdate) ProtoMessage() {}
 
 func (x *RowUpdate) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_result_proto_msgTypes[25]
+	mi := &file_dbselect_v1_result_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4216,7 +4599,7 @@ type DependentRows struct {
 
 func (x *DependentRows) Reset() {
 	*x = DependentRows{}
-	mi := &file_dbselect_v1_result_proto_msgTypes[26]
+	mi := &file_dbselect_v1_result_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4228,7 +4611,7 @@ func (x *DependentRows) String() string {
 func (*DependentRows) ProtoMessage() {}
 
 func (x *DependentRows) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_result_proto_msgTypes[26]
+	mi := &file_dbselect_v1_result_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4513,7 +4896,7 @@ type NewRow struct {
 
 func (x *NewRow) Reset() {
 	*x = NewRow{}
-	mi := &file_dbselect_v1_result_proto_msgTypes[27]
+	mi := &file_dbselect_v1_result_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4525,7 +4908,7 @@ func (x *NewRow) String() string {
 func (*NewRow) ProtoMessage() {}
 
 func (x *NewRow) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_result_proto_msgTypes[27]
+	mi := &file_dbselect_v1_result_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4577,10 +4960,15 @@ const file_dbselect_v1_result_proto_rawDesc = "" +
 	"\ais_null\x18\x02 \x01(\bR\x06isNull\x12\x16\n" +
 	"\x06absent\x18\x03 \x01(\bR\x06absent\".\n" +
 	"\x03Row\x12'\n" +
-	"\x05cells\x18\x01 \x03(\v2\x11.dbselect.v1.CellR\x05cells\"f\n" +
+	"\x05cells\x18\x01 \x03(\v2\x11.dbselect.v1.CellR\x05cells\"\x81\x01\n" +
+	"\x0eQueryParameter\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12.\n" +
+	"\x04type\x18\x02 \x01(\x0e2\x1a.dbselect.v1.ParameterTypeR\x04type\x12\x12\n" +
+	"\x04text\x18\x03 \x01(\tR\x04text\x12\x17\n" +
+	"\ais_null\x18\x04 \x01(\bR\x06isNull\"f\n" +
 	"\tResultSet\x123\n" +
 	"\acolumns\x18\x01 \x03(\v2\x19.dbselect.v1.ResultColumnR\acolumns\x12$\n" +
-	"\x04rows\x18\x02 \x03(\v2\x10.dbselect.v1.RowR\x04rows\"\x80\x02\n" +
+	"\x04rows\x18\x02 \x03(\v2\x10.dbselect.v1.RowR\x04rows\"\xbc\x02\n" +
 	"\n" +
 	"QueryError\x12\x18\n" +
 	"\amessage\x18\x01 \x01(\tR\amessage\x12\x12\n" +
@@ -4595,7 +4983,13 @@ const file_dbselect_v1_result_proto_rawDesc = "" +
 	"\n" +
 	"referenced\x18\n" +
 	" \x01(\bR\n" +
-	"referenced\"X\n" +
+	"referenced\x12:\n" +
+	"\n" +
+	"parameters\x18\v \x03(\v2\x1a.dbselect.v1.SentParameterR\n" +
+	"parameters\"<\n" +
+	"\rSentParameter\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x17\n" +
+	"\asent_as\x18\x02 \x01(\tR\x06sentAs\"X\n" +
 	"\x10StatementStarted\x12\x14\n" +
 	"\x05index\x18\x01 \x01(\rR\x05index\x12\x16\n" +
 	"\x06offset\x18\x02 \x01(\rR\x06offset\x12\x16\n" +
@@ -4614,7 +5008,7 @@ const file_dbselect_v1_result_proto_rawDesc = "" +
 	"\x06result\x18\x02 \x01(\rR\x06result\x12\x1b\n" +
 	"\trow_count\x18\x03 \x01(\x04R\browCount\x12\x1c\n" +
 	"\ttruncated\x18\x04 \x01(\bR\ttruncated\x12(\n" +
-	"\x10row_count_capped\x18\x05 \x01(\bR\x0erowCountCapped\"\xa0\x02\n" +
+	"\x10row_count_capped\x18\x05 \x01(\bR\x0erowCountCapped\"\xc0\x02\n" +
 	"\rStatementDone\x12\x14\n" +
 	"\x05index\x18\x01 \x01(\rR\x05index\x12\x1f\n" +
 	"\vcommand_tag\x18\x02 \x01(\tR\n" +
@@ -4624,7 +5018,10 @@ const file_dbselect_v1_result_proto_rawDesc = "" +
 	"\trow_count\x18\x05 \x01(\x04R\browCount\x12\x1c\n" +
 	"\ttruncated\x18\x06 \x01(\bR\ttruncated\x12(\n" +
 	"\x10row_count_capped\x18\a \x01(\bR\x0erowCountCapped\x12'\n" +
-	"\x0fduration_millis\x18\b \x01(\x04R\x0edurationMillis\"\x97\x01\n" +
+	"\x0fduration_millis\x18\b \x01(\x04R\x0edurationMillis\x12\x1e\n" +
+	"\n" +
+	"parameters\x18\t \x03(\tR\n" +
+	"parameters\"\x97\x01\n" +
 	"\x04Plan\x12)\n" +
 	"\x04root\x18\x01 \x01(\v2\x15.dbselect.v1.PlanNodeR\x04root\x12\x10\n" +
 	"\x03raw\x18\x02 \x01(\tR\x03raw\x12'\n" +
@@ -4728,7 +5125,15 @@ const file_dbselect_v1_result_proto_rawDesc = "" +
 	"\x12TYPE_CATEGORY_UUID\x10\b\x12\x16\n" +
 	"\x12TYPE_CATEGORY_ENUM\x10\t\x12\x17\n" +
 	"\x13TYPE_CATEGORY_OTHER\x10\n" +
-	"*e\n" +
+	"*\xcf\x01\n" +
+	"\rParameterType\x12\x1e\n" +
+	"\x1aPARAMETER_TYPE_UNSPECIFIED\x10\x00\x12\x17\n" +
+	"\x13PARAMETER_TYPE_AUTO\x10\x01\x12\x17\n" +
+	"\x13PARAMETER_TYPE_TEXT\x10\x02\x12\x19\n" +
+	"\x15PARAMETER_TYPE_NUMBER\x10\x03\x12\x1a\n" +
+	"\x16PARAMETER_TYPE_BOOLEAN\x10\x04\x12\x17\n" +
+	"\x13PARAMETER_TYPE_DATE\x10\x05\x12\x1c\n" +
+	"\x18PARAMETER_TYPE_DATE_TIME\x10\x06*e\n" +
 	"\bPlanUnit\x12\x19\n" +
 	"\x15PLAN_UNIT_UNSPECIFIED\x10\x00\x12\x13\n" +
 	"\x0fPLAN_UNIT_BYTES\x10\x01\x12\x13\n" +
@@ -4746,72 +5151,77 @@ const file_dbselect_v1_result_proto_rawDesc = "" +
 	"\x18TRANSACTION_STATE_FAILED\x10\x03B\xa4\x01\n" +
 	"\x0fcom.dbselect.v1B\vResultProtoZ9github.com/MicahParks/dbselect/gen/dbselect/v1;dbselectv1\xa2\x02\x03DXX\xaa\x02\vDbselect.V1\xca\x02\vDbselect\\V1\xe2\x02\x17Dbselect\\V1\\GPBMetadata\xea\x02\fDbselect::V1b\beditionsp\xe9\a"
 
-var file_dbselect_v1_result_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
-var file_dbselect_v1_result_proto_msgTypes = make([]protoimpl.MessageInfo, 28)
+var file_dbselect_v1_result_proto_enumTypes = make([]protoimpl.EnumInfo, 5)
+var file_dbselect_v1_result_proto_msgTypes = make([]protoimpl.MessageInfo, 30)
 var file_dbselect_v1_result_proto_goTypes = []any{
 	(TypeCategory)(0),        // 0: dbselect.v1.TypeCategory
-	(PlanUnit)(0),            // 1: dbselect.v1.PlanUnit
-	(PlanWarning)(0),         // 2: dbselect.v1.PlanWarning
-	(TransactionState)(0),    // 3: dbselect.v1.TransactionState
-	(*ResultColumn)(nil),     // 4: dbselect.v1.ResultColumn
-	(*Cell)(nil),             // 5: dbselect.v1.Cell
-	(*Row)(nil),              // 6: dbselect.v1.Row
-	(*ResultSet)(nil),        // 7: dbselect.v1.ResultSet
-	(*QueryError)(nil),       // 8: dbselect.v1.QueryError
-	(*StatementStarted)(nil), // 9: dbselect.v1.StatementStarted
-	(*ResultColumns)(nil),    // 10: dbselect.v1.ResultColumns
-	(*RowBatch)(nil),         // 11: dbselect.v1.RowBatch
-	(*ResultDone)(nil),       // 12: dbselect.v1.ResultDone
-	(*StatementDone)(nil),    // 13: dbselect.v1.StatementDone
-	(*Plan)(nil),             // 14: dbselect.v1.Plan
-	(*PlanNode)(nil),         // 15: dbselect.v1.PlanNode
-	(*PlanProperty)(nil),     // 16: dbselect.v1.PlanProperty
-	(*PlanMeasure)(nil),      // 17: dbselect.v1.PlanMeasure
-	(*StatementFailed)(nil),  // 18: dbselect.v1.StatementFailed
-	(*QueryDone)(nil),        // 19: dbselect.v1.QueryDone
-	(*SortKey)(nil),          // 20: dbselect.v1.SortKey
-	(*ColumnFilter)(nil),     // 21: dbselect.v1.ColumnFilter
-	(*NumberRange)(nil),      // 22: dbselect.v1.NumberRange
-	(*DateRange)(nil),        // 23: dbselect.v1.DateRange
-	(*ValueSet)(nil),         // 24: dbselect.v1.ValueSet
-	(*RowCount)(nil),         // 25: dbselect.v1.RowCount
-	(*DistinctValue)(nil),    // 26: dbselect.v1.DistinctValue
-	(*RowKey)(nil),           // 27: dbselect.v1.RowKey
-	(*CellChange)(nil),       // 28: dbselect.v1.CellChange
-	(*RowUpdate)(nil),        // 29: dbselect.v1.RowUpdate
-	(*DependentRows)(nil),    // 30: dbselect.v1.DependentRows
-	(*NewRow)(nil),           // 31: dbselect.v1.NewRow
+	(ParameterType)(0),       // 1: dbselect.v1.ParameterType
+	(PlanUnit)(0),            // 2: dbselect.v1.PlanUnit
+	(PlanWarning)(0),         // 3: dbselect.v1.PlanWarning
+	(TransactionState)(0),    // 4: dbselect.v1.TransactionState
+	(*ResultColumn)(nil),     // 5: dbselect.v1.ResultColumn
+	(*Cell)(nil),             // 6: dbselect.v1.Cell
+	(*Row)(nil),              // 7: dbselect.v1.Row
+	(*QueryParameter)(nil),   // 8: dbselect.v1.QueryParameter
+	(*ResultSet)(nil),        // 9: dbselect.v1.ResultSet
+	(*QueryError)(nil),       // 10: dbselect.v1.QueryError
+	(*SentParameter)(nil),    // 11: dbselect.v1.SentParameter
+	(*StatementStarted)(nil), // 12: dbselect.v1.StatementStarted
+	(*ResultColumns)(nil),    // 13: dbselect.v1.ResultColumns
+	(*RowBatch)(nil),         // 14: dbselect.v1.RowBatch
+	(*ResultDone)(nil),       // 15: dbselect.v1.ResultDone
+	(*StatementDone)(nil),    // 16: dbselect.v1.StatementDone
+	(*Plan)(nil),             // 17: dbselect.v1.Plan
+	(*PlanNode)(nil),         // 18: dbselect.v1.PlanNode
+	(*PlanProperty)(nil),     // 19: dbselect.v1.PlanProperty
+	(*PlanMeasure)(nil),      // 20: dbselect.v1.PlanMeasure
+	(*StatementFailed)(nil),  // 21: dbselect.v1.StatementFailed
+	(*QueryDone)(nil),        // 22: dbselect.v1.QueryDone
+	(*SortKey)(nil),          // 23: dbselect.v1.SortKey
+	(*ColumnFilter)(nil),     // 24: dbselect.v1.ColumnFilter
+	(*NumberRange)(nil),      // 25: dbselect.v1.NumberRange
+	(*DateRange)(nil),        // 26: dbselect.v1.DateRange
+	(*ValueSet)(nil),         // 27: dbselect.v1.ValueSet
+	(*RowCount)(nil),         // 28: dbselect.v1.RowCount
+	(*DistinctValue)(nil),    // 29: dbselect.v1.DistinctValue
+	(*RowKey)(nil),           // 30: dbselect.v1.RowKey
+	(*CellChange)(nil),       // 31: dbselect.v1.CellChange
+	(*RowUpdate)(nil),        // 32: dbselect.v1.RowUpdate
+	(*DependentRows)(nil),    // 33: dbselect.v1.DependentRows
+	(*NewRow)(nil),           // 34: dbselect.v1.NewRow
 }
 var file_dbselect_v1_result_proto_depIdxs = []int32{
 	0,  // 0: dbselect.v1.ResultColumn.category:type_name -> dbselect.v1.TypeCategory
-	5,  // 1: dbselect.v1.Row.cells:type_name -> dbselect.v1.Cell
-	4,  // 2: dbselect.v1.ResultSet.columns:type_name -> dbselect.v1.ResultColumn
-	6,  // 3: dbselect.v1.ResultSet.rows:type_name -> dbselect.v1.Row
-	4,  // 4: dbselect.v1.ResultColumns.columns:type_name -> dbselect.v1.ResultColumn
-	6,  // 5: dbselect.v1.RowBatch.rows:type_name -> dbselect.v1.Row
-	14, // 6: dbselect.v1.StatementDone.plan:type_name -> dbselect.v1.Plan
-	15, // 7: dbselect.v1.Plan.root:type_name -> dbselect.v1.PlanNode
-	16, // 8: dbselect.v1.PlanNode.properties:type_name -> dbselect.v1.PlanProperty
-	15, // 9: dbselect.v1.PlanNode.children:type_name -> dbselect.v1.PlanNode
-	17, // 10: dbselect.v1.PlanNode.measures:type_name -> dbselect.v1.PlanMeasure
-	2,  // 11: dbselect.v1.PlanNode.warnings:type_name -> dbselect.v1.PlanWarning
-	1,  // 12: dbselect.v1.PlanMeasure.unit:type_name -> dbselect.v1.PlanUnit
-	8,  // 13: dbselect.v1.StatementFailed.error:type_name -> dbselect.v1.QueryError
-	3,  // 14: dbselect.v1.QueryDone.transaction:type_name -> dbselect.v1.TransactionState
-	22, // 15: dbselect.v1.ColumnFilter.number_range:type_name -> dbselect.v1.NumberRange
-	23, // 16: dbselect.v1.ColumnFilter.date_range:type_name -> dbselect.v1.DateRange
-	24, // 17: dbselect.v1.ColumnFilter.in:type_name -> dbselect.v1.ValueSet
-	5,  // 18: dbselect.v1.DistinctValue.value:type_name -> dbselect.v1.Cell
-	5,  // 19: dbselect.v1.RowKey.cells:type_name -> dbselect.v1.Cell
-	5,  // 20: dbselect.v1.CellChange.value:type_name -> dbselect.v1.Cell
-	27, // 21: dbselect.v1.RowUpdate.key:type_name -> dbselect.v1.RowKey
-	28, // 22: dbselect.v1.RowUpdate.changes:type_name -> dbselect.v1.CellChange
-	28, // 23: dbselect.v1.NewRow.values:type_name -> dbselect.v1.CellChange
-	24, // [24:24] is the sub-list for method output_type
-	24, // [24:24] is the sub-list for method input_type
-	24, // [24:24] is the sub-list for extension type_name
-	24, // [24:24] is the sub-list for extension extendee
-	0,  // [0:24] is the sub-list for field type_name
+	6,  // 1: dbselect.v1.Row.cells:type_name -> dbselect.v1.Cell
+	1,  // 2: dbselect.v1.QueryParameter.type:type_name -> dbselect.v1.ParameterType
+	5,  // 3: dbselect.v1.ResultSet.columns:type_name -> dbselect.v1.ResultColumn
+	7,  // 4: dbselect.v1.ResultSet.rows:type_name -> dbselect.v1.Row
+	11, // 5: dbselect.v1.QueryError.parameters:type_name -> dbselect.v1.SentParameter
+	5,  // 6: dbselect.v1.ResultColumns.columns:type_name -> dbselect.v1.ResultColumn
+	7,  // 7: dbselect.v1.RowBatch.rows:type_name -> dbselect.v1.Row
+	17, // 8: dbselect.v1.StatementDone.plan:type_name -> dbselect.v1.Plan
+	18, // 9: dbselect.v1.Plan.root:type_name -> dbselect.v1.PlanNode
+	19, // 10: dbselect.v1.PlanNode.properties:type_name -> dbselect.v1.PlanProperty
+	18, // 11: dbselect.v1.PlanNode.children:type_name -> dbselect.v1.PlanNode
+	20, // 12: dbselect.v1.PlanNode.measures:type_name -> dbselect.v1.PlanMeasure
+	3,  // 13: dbselect.v1.PlanNode.warnings:type_name -> dbselect.v1.PlanWarning
+	2,  // 14: dbselect.v1.PlanMeasure.unit:type_name -> dbselect.v1.PlanUnit
+	10, // 15: dbselect.v1.StatementFailed.error:type_name -> dbselect.v1.QueryError
+	4,  // 16: dbselect.v1.QueryDone.transaction:type_name -> dbselect.v1.TransactionState
+	25, // 17: dbselect.v1.ColumnFilter.number_range:type_name -> dbselect.v1.NumberRange
+	26, // 18: dbselect.v1.ColumnFilter.date_range:type_name -> dbselect.v1.DateRange
+	27, // 19: dbselect.v1.ColumnFilter.in:type_name -> dbselect.v1.ValueSet
+	6,  // 20: dbselect.v1.DistinctValue.value:type_name -> dbselect.v1.Cell
+	6,  // 21: dbselect.v1.RowKey.cells:type_name -> dbselect.v1.Cell
+	6,  // 22: dbselect.v1.CellChange.value:type_name -> dbselect.v1.Cell
+	30, // 23: dbselect.v1.RowUpdate.key:type_name -> dbselect.v1.RowKey
+	31, // 24: dbselect.v1.RowUpdate.changes:type_name -> dbselect.v1.CellChange
+	31, // 25: dbselect.v1.NewRow.values:type_name -> dbselect.v1.CellChange
+	26, // [26:26] is the sub-list for method output_type
+	26, // [26:26] is the sub-list for method input_type
+	26, // [26:26] is the sub-list for extension type_name
+	26, // [26:26] is the sub-list for extension extendee
+	0,  // [0:26] is the sub-list for field type_name
 }
 
 func init() { file_dbselect_v1_result_proto_init() }
@@ -4819,7 +5229,7 @@ func file_dbselect_v1_result_proto_init() {
 	if File_dbselect_v1_result_proto != nil {
 		return
 	}
-	file_dbselect_v1_result_proto_msgTypes[17].OneofWrappers = []any{
+	file_dbselect_v1_result_proto_msgTypes[19].OneofWrappers = []any{
 		(*columnFilter_Contains)(nil),
 		(*columnFilter_Equals)(nil),
 		(*columnFilter_NumberRange)(nil),
@@ -4831,8 +5241,8 @@ func file_dbselect_v1_result_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_dbselect_v1_result_proto_rawDesc), len(file_dbselect_v1_result_proto_rawDesc)),
-			NumEnums:      4,
-			NumMessages:   28,
+			NumEnums:      5,
+			NumMessages:   30,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

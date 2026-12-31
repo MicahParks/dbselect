@@ -90,6 +90,7 @@ var sqliteCapabilities = []dbselectv1.Capability{
 	dbselectv1.Capability_CAPABILITY_DUMP_RESTORE,
 	dbselectv1.Capability_CAPABILITY_DATA_COMPARE,
 	dbselectv1.Capability_CAPABILITY_SCHEMA_DOCUMENT,
+	dbselectv1.Capability_CAPABILITY_QUERY_PARAMETERS,
 	dbselectv1.Capability_CAPABILITY_INDEX_REPORT,
 }
 

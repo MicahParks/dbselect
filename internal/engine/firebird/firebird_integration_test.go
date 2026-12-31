@@ -754,6 +754,23 @@ func TestServer(t *testing.T) {
 		}
 	})
 
+	t.Run("parameters", func(t *testing.T) {
+		enginetest.BindsParameters(t, enginetest.Parameters{
+			DB:            db,
+			From:          " FROM RDB$DATABASE",
+			Table:         "nokey",
+			Decimal:       "12345678901234567890.123456789",
+			Exponent:      "1500",
+			True:          "TRUE",
+			Date:          "2026-01-31",
+			DateTime:      "2026-01-31 14:30:00.0000",
+			Zoned:         "2026-01-31 14:30:00.2500 +02:00",
+			AutoNeedsType: true,
+			Explains:      true,
+			Limit:         "SELECT v FROM nokey ROWS :n",
+		})
+	})
+
 	t.Run("a console", func(t *testing.T) {
 		enginetest.Console(t, enginetest.Consoles{
 			DB:        db,

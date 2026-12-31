@@ -126,6 +126,7 @@ var support = []engine.Support{
 	engine.TierTwo(dbselectv1.Capability_CAPABILITY_SCHEMA_COMPARE),
 	engine.TierTwo(dbselectv1.Capability_CAPABILITY_DATA_COMPARE),
 	engine.TierTwo(dbselectv1.Capability_CAPABILITY_SCHEMA_DOCUMENT),
+	engine.Full(dbselectv1.Capability_CAPABILITY_QUERY_PARAMETERS, ""),
 	engine.TierTwo(dbselectv1.Capability_CAPABILITY_INDEX_REPORT),
 	engine.Partial(dbselectv1.Capability_CAPABILITY_DUMP_RESTORE, "gbak backs up a whole database, and a restore makes a new database of it, leaving the open one as it is"),
 	engine.None(dbselectv1.Capability_CAPABILITY_READ_ONLY_SESSION, "Firebird holds a transaction read-only, never a session"),
@@ -259,6 +260,7 @@ func (dr Driver) Open(ctx context.Context, p engine.Params) (engine.DB, error) {
 		RowKey:           d.rowKey,
 		Cascade:          d.cascader(),
 		Explain:          d.explain,
+		Binder:           d.binder(),
 	})
 
 	var version, database, user string

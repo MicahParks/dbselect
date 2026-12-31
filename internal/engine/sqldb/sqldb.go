@@ -56,8 +56,15 @@ type Kit struct {
 	RowKey func(ctx context.Context, schema, name string) ([]string, error)
 	// Cascade is the engine's part of the cascade walk; its Dialect is the kit's.
 	Cascade engine.Cascader
-	// Explain returns query's plan; with analyze the statement runs, inside RolledBack. Nil is no EXPLAIN.
-	Explain func(ctx context.Context, conn *sql.Conn, query string, analyze bool) (*dbselectv1.Plan, error)
+	// Explain returns query's plan, its parameters args; with analyze the statement runs, inside RolledBack. Nil is
+	// no EXPLAIN.
+	Explain func(ctx context.Context, conn *sql.Conn, query string, args []any, analyze bool) (*dbselectv1.Plan, error)
+	// Binder writes a statement's :name placeholders as the driver's parameters, for an engine.ParameterBinder.
+	Binder engine.Binder
+	// BoundArgs is what the driver takes for a bound statement, where that is not each value once.
+	BoundArgs func(b *engine.Bound) []any
+	// Prepares is a driver that writes a query's arguments into its text unless the statement is prepared first.
+	Prepares bool
 	// PlanOf reads a statement typed as an EXPLAIN the engine draws as a tree: what converts the one value the
 	// statement returned on conn, nil for any other statement. Nil draws none, and a typed EXPLAIN returns its rows.
 	PlanOf func(query string) PlanReader
@@ -119,6 +126,49 @@ func (r *Runner) savepoint(name string) Savepoints {
 		named.Release = fmt.Sprintf(s.Release, name)
 	}
 	return named
+}
+
+// Query runs a statement and hands its rows to read, prepared first where prepare says so and it has arguments:
+// they then travel apart from its text, on a driver that would write them into it.
+func Query(ctx context.Context, conn *sql.Conn, prepare bool, query string, args []any, read func(*sql.Rows) error) error {
+	rows, done, err := open(ctx, conn, prepare, query, args)
+	if err != nil {
+		return err
+	}
+	defer done()
+	defer rows.Close()
+	return read(rows)
+}
+
+// open is Query's rows; done lets go of the statement they came from, once they are closed.
+func open(ctx context.Context, conn *sql.Conn, prepare bool, query string, args []any) (rows *sql.Rows, done func(), err error) {
+	if !prepare || len(args) == 0 {
+		rows, err = conn.QueryContext(ctx, query, args...)
+		return rows, func() {}, err
+	}
+	stmt, err := conn.PrepareContext(ctx, query)
+	if err != nil {
+		return nil, nil, err
+	}
+	rows, err = stmt.QueryContext(ctx, args...)
+	if err != nil {
+		_ = stmt.Close()
+		return nil, nil, err
+	}
+	return rows, func() { _ = stmt.Close() }, nil
+}
+
+// OneText reads the first row's one value as text.
+func OneText(text *string) func(*sql.Rows) error {
+	return func(rows *sql.Rows) error {
+		if !rows.Next() {
+			return errors.Join(rows.Err(), sql.ErrNoRows)
+		}
+		if err := rows.Scan(text); err != nil {
+			return err
+		}
+		return rows.Close()
+	}
 }
 
 type Queryer interface {

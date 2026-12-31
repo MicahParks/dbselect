@@ -57,6 +57,7 @@ var Features = []Feature{
 		}
 		return dbselectv1.Support_SUPPORT_NONE, ""
 	}},
+	{ID: "query_parameters", Group: "Query", Label: "Ask for a query's :name values and bind them", Capability: dbselectv1.Capability_CAPABILITY_QUERY_PARAMETERS},
 	{ID: "transactions", Group: "Query", Label: "A query tab's transaction, with Commit and Rollback", Capability: dbselectv1.Capability_CAPABILITY_TRANSACTIONS},
 	{ID: "explain", Group: "Query", Label: "Query plan as a tree", Capability: dbselectv1.Capability_CAPABILITY_EXPLAIN},
 	{ID: "charts", Group: "Query", Label: "Charts of any result", Core: true},

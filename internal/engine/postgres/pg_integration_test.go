@@ -1102,7 +1102,7 @@ func testReadOnlyQuery(t *testing.T, url string) {
 		}
 		defer conn.Release()
 		var got events
-		err = db.runReadOnly(ctx, conn.Conn().PgConn(), 0, "COMMIT; DELETE FROM pgtest.nokey", engine.ExecParams{MaxRows: 10}, func(e *dbselectv1.ExecuteQueryResponse) error {
+		err = db.runReadOnly(ctx, conn.Conn().PgConn(), 0, &engine.Bound{SQL: "COMMIT; DELETE FROM pgtest.nokey"}, engine.ExecParams{MaxRows: 10}, func(e *dbselectv1.ExecuteQueryResponse) error {
 			got = append(got, e)
 			return nil
 		})
@@ -1178,6 +1178,66 @@ func testReadOnlyQuery(t *testing.T, url string) {
 // manyRows is a read of more rows than a socket's buffers hold, so the server is still sending them when the
 // read ends.
 var manyRows = enginetest.Reads{SQL: "SELECT g FROM generate_series(1, 200000) AS g", Rows: 200000}
+
+func TestParameters(t *testing.T) {
+	eachServer(t, func(t *testing.T, url string) {
+		enginetest.BindsParameters(t, enginetest.Parameters{
+			DB:       testDB(t, url),
+			Table:    "pgtest.nokey",
+			Decimal:  "12345678901234567890.123456789",
+			Exponent: "1500",
+			True:     "t",
+			Date:     "2026-01-31",
+			DateTime: "2026-01-31 14:30:00",
+			Zoned:    "2026-01-31 12:30:00.25+00",
+			Explains: true,
+			Limit:    "SELECT v FROM pgtest.nokey LIMIT :n OFFSET :n",
+		})
+	})
+}
+
+// A statement holding the server's own $1 beside a :name would have both take one value.
+func TestParametersBesideOwn(t *testing.T) {
+	eachServer(t, func(t *testing.T, url string) {
+		got := collect(t, testDB(t, url), t.Context(), engine.ExecParams{
+			SQL: "SELECT $1, :a", MaxRows: 1, AskParameters: true,
+			Parameters: []*dbselectv1.QueryParameter{enginetest.Param("a", dbselectv1.ParameterType_PARAMETER_TYPE_TEXT, "1")},
+		})
+		if got.kinds() != "started failed finished" || !strings.Contains(got[1].GetFailed().GetError().GetMessage(), "holds $1 beside a :name") {
+			t.Errorf("events = %s: %v", got.kinds(), got)
+		}
+	})
+}
+
+// A refusal is placed in the text as it was written, past the placeholders that were bound in it.
+func TestParametersPosition(t *testing.T) {
+	eachServer(t, func(t *testing.T, url string) {
+		got := collect(t, testDB(t, url), t.Context(), engine.ExecParams{
+			SQL: "SELECT :a_long_name::text, missing", MaxRows: 1, AskParameters: true,
+			Parameters: []*dbselectv1.QueryParameter{enginetest.Param("a_long_name", dbselectv1.ParameterType_PARAMETER_TYPE_AUTO, "1")},
+		})
+		refused := got[1].GetFailed().GetError()
+		if refused.GetPosition() != 28 || refused.GetHint() != "" || len(refused.GetParameters()) != 1 || refused.GetParameters()[0].GetSentAs() != "$1" {
+			t.Errorf("events = %s: %v", got.kinds(), got)
+		}
+	})
+}
+
+// PostgreSQL knows no type for a value that stands alone, so the refusal says to choose one.
+func TestParametersUntyped(t *testing.T) {
+	eachServer(t, func(t *testing.T, url string) {
+		db := testDB(t, url)
+		p := engine.ExecParams{SQL: "SELECT :v IS NULL AS v", MaxRows: 1, AskParameters: true}
+		p.Parameters = []*dbselectv1.QueryParameter{enginetest.Param("v", dbselectv1.ParameterType_PARAMETER_TYPE_AUTO, "1")}
+		if got := collect(t, db, t.Context(), p); got.kinds() != "started failed finished" || !strings.Contains(got[1].GetFailed().GetError().GetHint(), "the type of :v") {
+			t.Errorf("events = %s: %v", got.kinds(), got)
+		}
+		p.Parameters = []*dbselectv1.QueryParameter{enginetest.Param("v", dbselectv1.ParameterType_PARAMETER_TYPE_TEXT, "1")}
+		if got := collect(t, db, t.Context(), p); got.kinds() != "started columns rows done finished" {
+			t.Errorf("events = %s: %v", got.kinds(), got)
+		}
+	})
+}
 
 func TestConsole(t *testing.T) { eachServer(t, testConsole) }
 

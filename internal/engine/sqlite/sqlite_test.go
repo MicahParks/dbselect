@@ -1249,6 +1249,22 @@ func TestRun(t *testing.T) {
 	}
 }
 
+func TestParameters(t *testing.T) {
+	db, _ := prepared(t)
+	enginetest.BindsParameters(t, enginetest.Parameters{
+		DB:       db,
+		Table:    "nokey",
+		Decimal:  "1.2345678901234567e+19",
+		Exponent: "1500.0",
+		True:     "1",
+		Date:     "2026-01-31",
+		DateTime: "2026-01-31 14:30:00",
+		Zoned:    "2026-01-31 14:30:00.25+02:00",
+		Explains: true,
+		Limit:    "SELECT v FROM nokey LIMIT :n",
+	})
+}
+
 func TestConsole(t *testing.T) {
 	db, _ := prepared(t)
 	enginetest.Console(t, enginetest.Consoles{

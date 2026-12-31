@@ -3,10 +3,11 @@ import { useSyncExternalStore } from "react";
 import { ExplainMode } from "~/gen/dbselect/v1/dbselect_service_pb";
 import type { Plan, QueryError, ResultColumn } from "~/gen/dbselect/v1/result_pb";
 import type { RunTarget } from "~/editor/sql-editor";
-import { client, errorMessage, writesToConfirm } from "~/lib/api";
+import { client, errorMessage, parametersNeeded, writesToConfirm } from "~/lib/api";
 import { utf16Index } from "~/lib/text";
 import { ResultRows } from "~/grid/result-rows";
 import { refreshTransactions, setTransaction } from "./consoles";
+import { requested, type Parameters } from "./parameters";
 import { keepPlan } from "./plans";
 
 /** ResultRun is one of a statement's result sets: a SQL Server batch, a procedure, or a CALL returns several. */
@@ -38,12 +39,17 @@ export interface StatementRun {
   error?: QueryError;
   /** plan is the statement's plan when it ran under EXPLAIN, in place of rows. */
   plan?: Plan;
+  /** parameters are the names of the values it was bound, of its run's. */
+  parameters: string[];
 }
 
 /** RunOptions are how a run reads and what the customer has agreed to: RunStore.start. */
 export interface RunOptions {
   countAll?: boolean;
   writesConfirmed?: boolean;
+  /** parameters are the values for the text's :name parameters; asWritten sends the text as it stands. */
+  parameters?: Parameters;
+  asWritten?: boolean;
 }
 
 export interface QueryRun {
@@ -57,6 +63,9 @@ export interface QueryRun {
   /** countAll read every result to its end to count its rows. */
   countAll: boolean;
   explain: ExplainMode;
+  /** parameters are the values the run was sent, and asWritten that its text was sent as it stood. */
+  parameters: Parameters;
+  asWritten: boolean;
   status: "running" | "done" | "cancelled" | "failed";
   statements: StatementRun[];
   statementCount?: number;
@@ -68,8 +77,12 @@ export interface QueryRun {
    * asks are the statements that may write, of a run the connection refused until they are confirmed. Nothing
    * ran, and the tab still shows the run before it.
    */
-  asks?: string[];
+  asks?: { sql: string; parameters: string[] }[];
+  /** needs are the names of the parameters a run was refused for: nothing ran, as above. */
+  needs?: { missing: string[]; unreadable: string[] };
 }
+
+const noParameters: Parameters = new Map();
 
 /** RunStore keeps the latest run per query tab in memory for the life of the page. */
 class RunStore {
@@ -126,7 +139,12 @@ class RunStore {
     connectionId: string,
     { text: sql, offset, cursor }: RunTarget,
     explain = ExplainMode.UNSPECIFIED,
-    { countAll = false, writesConfirmed = false }: RunOptions = {},
+    {
+      countAll = false,
+      writesConfirmed = false,
+      parameters = noParameters,
+      asWritten = false,
+    }: RunOptions = {},
   ): Promise<QueryRun> {
     const before = this.runs.get(tabId);
     const queryId = crypto.randomUUID();
@@ -138,6 +156,8 @@ class RunStore {
       cursor,
       countAll,
       explain,
+      parameters,
+      asWritten,
       status: "running",
       statements: [],
       startedAt: Date.now(),
@@ -176,6 +196,8 @@ class RunStore {
         cursor,
         countAll,
         writesConfirmed,
+        parameters: asWritten ? [] : requested(parameters),
+        asWritten,
       };
       for await (const event of client.executeQuery(request)) {
         switch (event.event.case) {
@@ -193,6 +215,7 @@ class RunStore {
                     results: [],
                     rowsAffected: 0n,
                     durationMs: 0n,
+                    parameters: [],
                   },
                 ],
               },
@@ -260,6 +283,7 @@ class RunStore {
                 rowsAffected: d.rowsAffected,
                 durationMs: d.durationMillis,
                 plan: d.plan,
+                parameters: d.parameters,
               },
               true,
             );
@@ -305,14 +329,15 @@ class RunStore {
       }
     } catch (err) {
       const asks = writesToConfirm(err);
-      if (asks) {
+      const needs = parametersNeeded(err);
+      if (asks || needs) {
         if (before) {
           this.set(before, true);
         } else {
           this.runs.delete(tabId);
           this.notify(tabId);
         }
-        return { ...run, status: "cancelled", asks: asks.map((s) => s.sql) };
+        return { ...run, status: "cancelled", asks, needs };
       }
       refreshTransactions(connectionId);
       update(

@@ -38,6 +38,7 @@ import { ranStatement } from "~/tools/export";
 import { useUnit, useWorkspace } from "./context";
 import type { ErrorPlace } from "./error-place";
 import { PlanView } from "./plan-view";
+import { RanWith } from "./ran-with";
 import type { QueryRun, StatementRun } from "./runs";
 import { numbered, type ResultView } from "./views";
 
@@ -165,6 +166,7 @@ export function StatementView({
                 <span className="chip chip-success">{statement.commandTag}</span>
               )}
               <span className="result-duration mono">{formatDuration(statement.durationMs)}</span>
+              <RanWith names={statement.parameters} values={run.parameters} />
             </span>
           </EmptyState>
         )}
@@ -257,12 +259,13 @@ export function StatementView({
         </>
       )}
       {stopped && <span className="chip chip-warning">stopped</span>}
+      <RanWith names={statement.parameters} values={run.parameters} />
     </div>
   );
-  // A result with rows past the ones shown keeps room for its count and its chip, which a narrow bar draws as a mark.
-  const items: ToolbarItem[] = [
-    { id: "facts", slot: facts, grow: true, basis: result.truncated ? 10 : 5 },
-  ];
+  // A result with rows past the ones shown keeps room for its count and its chip, which a narrow bar draws as a mark,
+  // and one that ran with parameters for the chip that counts them.
+  const basis = (result.truncated ? 10 : 5) + (statement.parameters.length > 0 ? 8 : 0);
+  const items: ToolbarItem[] = [{ id: "facts", slot: facts, grow: true, basis }];
   if (drawable) {
     items.push({
       id: "view",
@@ -313,7 +316,9 @@ export function StatementView({
               blocked={
                 shown.several
                   ? "A saved chart draws a statement of one result set, and this one returns several."
-                  : undefined
+                  : statement.parameters.length > 0
+                    ? "A saved chart can't ask for a value. Put the value into the query."
+                    : undefined
               }
             />
           </ChartOptions>

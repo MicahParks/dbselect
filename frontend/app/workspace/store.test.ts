@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { parametersOf, setParameter } from "./parameters";
 import {
   comparisonOf,
   compareHref,
@@ -152,6 +153,18 @@ describe("WorkspaceStore", () => {
     store.updateQuery(table.id, { title: "renamed" });
     expect(store.tab(query.id)).toMatchObject({ title: "Query 1", sql: "SELECT 2" });
     expect(store.tab(table.id)).toEqual(table);
+  });
+
+  it("stores no value of a query's parameters, and drops them as the tab closes", () => {
+    const store = new WorkspaceStore("db");
+    const tab = store.newQueryTab("SELECT :a");
+    setParameter(tab.id, "a", { text: "hunter2" });
+    store.updateQuery(tab.id, { sql: "SELECT :a, 1", asWritten: true });
+    vi.runAllTimers();
+    expect([...storage.values()].join()).toContain("SELECT :a, 1");
+    expect([...storage.values()].join()).not.toContain("hunter2");
+    store.close(tab.id);
+    expect(parametersOf(tab.id).size).toBe(0);
   });
 
   it("closes a tab and names the neighbor to activate", () => {

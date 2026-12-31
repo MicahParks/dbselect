@@ -8,7 +8,9 @@ import { ConfigService } from "~/gen/dbselect/v1/config_service_pb";
 import { DashboardService } from "~/gen/dbselect/v1/dashboard_service_pb";
 import {
   DbSelectService,
+  ParametersNeededSchema,
   WritesNeedConfirmingSchema,
+  type ParametersNeeded,
   type StatementText,
 } from "~/gen/dbselect/v1/dbselect_service_pb";
 import { LicenseService } from "~/gen/dbselect/v1/license_service_pb";
@@ -74,4 +76,9 @@ export function writesToConfirm(error: unknown): StatementText[] | undefined {
     return undefined;
   }
   return error.findDetails(WritesNeedConfirmingSchema)[0]?.statements;
+}
+
+/** parametersNeeded are the parameters a run was refused over, by name. Undefined is any other failure. */
+export function parametersNeeded(error: unknown): ParametersNeeded | undefined {
+  return error instanceof ConnectError ? error.findDetails(ParametersNeededSchema)[0] : undefined;
 }

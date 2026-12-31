@@ -83,6 +83,8 @@ type DB struct {
 	params    engine.Params
 	// domain and name are the database's DB_DOMAIN and DB_NAME, which a pluggable database's service is named by.
 	domain, name string
+	// booleans is a server with the BOOLEAN type: 23ai and later.
+	booleans bool
 }
 
 var _ engine.DB = (*DB)(nil)
@@ -128,6 +130,7 @@ var support = []engine.Support{
 	engine.Full(dbselectv1.Capability_CAPABILITY_SCHEMA_COMPARE, ""),
 	engine.Full(dbselectv1.Capability_CAPABILITY_DATA_COMPARE, ""),
 	engine.Full(dbselectv1.Capability_CAPABILITY_SCHEMA_DOCUMENT, ""),
+	engine.Full(dbselectv1.Capability_CAPABILITY_QUERY_PARAMETERS, ""),
 	engine.Full(dbselectv1.Capability_CAPABILITY_INDEX_REPORT, "which indexes are used and the slowest queries for a login with SELECT_CATALOG_ROLE; no view of a paid pack is read"),
 	engine.Partial(dbselectv1.Capability_CAPABILITY_DUMP_RESTORE, "Data Pump writes the file in a directory on the server"),
 	engine.Partial(dbselectv1.Capability_CAPABILITY_READ_ONLY_SESSION, "READ_ONLY, since 21c, a default the session can turn off; 18c refuses it"),
@@ -245,6 +248,8 @@ func (dr Driver) open(ctx context.Context, p engine.Params, service string) (*DB
 		CommitsOnClose: true,
 		DefaultRow:     d.defaultRow,
 		Explain:        d.explain,
+		Binder:         d.binder(),
+		BoundArgs:      boundArgs,
 		Typed:          d.typed,
 		RowKey:         d.rowKey,
 		Cascade:        d.cascader(),
@@ -258,6 +263,7 @@ func (dr Driver) open(ctx context.Context, p engine.Params, service string) (*DB
 		return nil, err
 	}
 	d.domain = domain.String
+	d.booleans = hasBooleans(version)
 	if named := release(version); named != "" {
 		version = named + " (" + version + ")"
 	}
@@ -304,6 +310,13 @@ func release(full string) string {
 		return strconv.Itoa(major) + "c"
 	}
 	return ""
+}
+
+// hasBooleans reports a version with a BOOLEAN type in its SQL.
+func hasBooleans(full string) bool {
+	major, _, _ := strings.Cut(full, ".")
+	n, err := strconv.Atoi(major)
+	return err == nil && n >= 23
 }
 
 // sessionSetup is what each connection runs as it opens, in one round trip: text in ISO formats, which values

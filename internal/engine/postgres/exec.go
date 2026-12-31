@@ -119,13 +119,17 @@ func (d *DB) execute(ctx context.Context, pc *pgconn.PgConn, p engine.ExecParams
 
 	start := time.Now()
 	stopped, err := engine.EachStatement(stmts, send, func(index uint32, sql string) error {
-		switch refused := d.refused(sql, p, pc); {
-		case refused != nil:
+		if refused := d.refused(sql, p, pc); refused != nil {
 			return failer(qctx, index, send)(refused)
-		case p.ReadOnly:
-			return d.runReadOnly(qctx, pc, index, sql, p, send)
 		}
-		return d.runStatement(qctx, pc, index, sql, p, send)
+		bound, err := p.Bind(sql, binder)
+		if err != nil {
+			return failer(qctx, index, send)(err)
+		}
+		if p.ReadOnly {
+			return d.runReadOnly(qctx, pc, index, bound, p, bound.Send(send))
+		}
+		return d.runStatement(qctx, pc, index, bound, p, bound.Send(send))
 	})
 	if err != nil {
 		return err
@@ -159,13 +163,17 @@ func failer(ctx context.Context, index uint32, send engine.Send) func(error) err
 	}
 }
 
-func (d *DB) runStatement(ctx context.Context, pc *pgconn.PgConn, index uint32, sql string, p engine.ExecParams, send engine.Send) error {
+func (d *DB) runStatement(ctx context.Context, pc *pgconn.PgConn, index uint32, bound *engine.Bound, p engine.ExecParams, send engine.Send) error {
 	fail := failer(ctx, index, send)
+	sql, args := bound.SQL, argsOf(bound)
 	prefix := ""
 	switch p.Explain {
 	case dbselectv1.ExplainMode_EXPLAIN_MODE_PLAN:
 		prefix = d.explainPrefix(false)
 	case dbselectv1.ExplainMode_EXPLAIN_MODE_ANALYZE:
+		if d.cockroach && len(args.values) > 0 {
+			return fail(errAnalyzeParameters)
+		}
 		prefix = d.explainPrefix(true)
 		begin, end := "BEGIN", "ROLLBACK"
 		if pc.TxStatus() != 'I' {
@@ -183,17 +191,21 @@ func (d *DB) runStatement(ctx context.Context, pc *pgconn.PgConn, index uint32, 
 	start := time.Now()
 	if prefix != "" {
 		added := utf8.RuneCountInString(prefix)
-		return d.explain(ctx, pc, index, prefix+sql, start, placed(fail, added, added), send)
+		return d.explain(ctx, pc, index, prefix+sql, args, start, placed(fail, added, added), send)
 	}
 	if p.Plans {
 		if typed, head, added, ok := d.typedExplain(sql); ok {
-			return d.explain(ctx, pc, index, typed, start, placed(fail, head, added), send)
+			return d.explain(ctx, pc, index, typed, args, start, placed(fail, head, added), send)
 		}
 	}
 	if p.CountLimit == 0 {
 		if limit := p.WithSyntax(sqlsplit.PostgreSQL).StopAt(sql); limit > 0 {
-			return d.readLimited(ctx, pc, index, sql, limit, start, fail, send)
+			return d.readLimited(ctx, pc, index, sql, args, limit, start, fail, send)
 		}
+	}
+	if len(args.values) > 0 {
+		_, err := d.readResult(ctx, pc, pc.ExecParams(ctx, sql, args.values, args.types, nil, nil), index, p, start, fail, send)
+		return err
 	}
 	mrr := pc.Exec(ctx, sql)
 	for mrr.NextResult() {
@@ -212,8 +224,9 @@ func (d *DB) runStatement(ctx context.Context, pc *pgconn.PgConn, index uint32, 
 // runReadOnly runs one statement inside a read-only transaction that is rolled back. The statement travels by
 // the extended protocol, where the server itself refuses more than one: text the splitter misread cannot end
 // the transaction and write after it.
-func (d *DB) runReadOnly(ctx context.Context, pc *pgconn.PgConn, index uint32, sql string, p engine.ExecParams, send engine.Send) error {
+func (d *DB) runReadOnly(ctx context.Context, pc *pgconn.PgConn, index uint32, bound *engine.Bound, p engine.ExecParams, send engine.Send) error {
 	fail := failer(ctx, index, send)
+	sql, args := bound.SQL, argsOf(bound)
 	defer func() {
 		for _, end := range d.readOnlyEnd() {
 			_, _ = pc.Exec(context.WithoutCancel(ctx), end).ReadAll()
@@ -227,10 +240,10 @@ func (d *DB) runReadOnly(ctx context.Context, pc *pgconn.PgConn, index uint32, s
 	start := time.Now()
 	if p.CountLimit == 0 {
 		if limit := p.WithSyntax(sqlsplit.PostgreSQL).StopAt(sql); limit > 0 {
-			return d.readLimited(ctx, pc, index, sql, limit, start, fail, send)
+			return d.readLimited(ctx, pc, index, sql, args, limit, start, fail, send)
 		}
 	}
-	_, err := d.readResult(ctx, pc, pc.ExecParams(ctx, sql, nil, nil, nil, nil), index, p, start, fail, send)
+	_, err := d.readResult(ctx, pc, pc.ExecParams(ctx, sql, args.values, args.types, nil, nil), index, p, start, fail, send)
 	return err
 }
 
@@ -320,10 +333,10 @@ func (d *DB) readResult(ctx context.Context, pc *pgconn.PgConn, rr *pgconn.Resul
 // It travels by the extended protocol's unnamed statement with a row limit of one past limit: a result that
 // reaches it is capped, its portal suspended there and closed, so the rows past it are never produced and, with no
 // cancel request, a transaction the connection holds goes on.
-func (d *DB) readLimited(ctx context.Context, pc *pgconn.PgConn, index uint32, sql string, limit int, start time.Time, fail func(error) error, send engine.Send) error {
+func (d *DB) readLimited(ctx context.Context, pc *pgconn.PgConn, index uint32, sql string, args arguments, limit int, start time.Time, fail func(error) error, send engine.Send) error {
 	fe := pc.Frontend()
-	fe.SendParse(&pgproto3.Parse{Query: sql})
-	fe.SendBind(&pgproto3.Bind{})
+	fe.SendParse(&pgproto3.Parse{Query: sql, ParameterOIDs: args.types})
+	fe.SendBind(&pgproto3.Bind{Parameters: args.values})
 	fe.SendDescribe(&pgproto3.Describe{ObjectType: 'P'})
 	fe.SendExecute(&pgproto3.Execute{MaxRows: uint32(limit) + 1})
 	fe.SendClose(&pgproto3.Close{ObjectType: 'P'})
@@ -477,8 +490,16 @@ func placed(fail func(error) error, head, added int) func(error) error {
 }
 
 // explain runs an EXPLAIN and sends its plan as the statement's end, in place of its rows.
-func (d *DB) explain(ctx context.Context, pc *pgconn.PgConn, index uint32, sql string, start time.Time, fail func(error) error, send engine.Send) error {
+func (d *DB) explain(ctx context.Context, pc *pgconn.PgConn, index uint32, sql string, args arguments, start time.Time, fail func(error) error, send engine.Send) error {
 	var lines []string
+	if len(args.values) > 0 {
+		rr := pc.ExecParams(ctx, sql, args.values, args.types, nil, nil)
+		lines = explainLines(rr, lines)
+		if _, err := rr.Close(); err != nil {
+			return fail(err)
+		}
+		return d.sendPlan(index, lines, start, fail, send)
+	}
 	mrr := pc.Exec(ctx, sql)
 	for mrr.NextResult() {
 		rr := mrr.ResultReader()
@@ -491,6 +512,10 @@ func (d *DB) explain(ctx context.Context, pc *pgconn.PgConn, index uint32, sql s
 	if err := mrr.Close(); err != nil {
 		return fail(err)
 	}
+	return d.sendPlan(index, lines, start, fail, send)
+}
+
+func (d *DB) sendPlan(index uint32, lines []string, start time.Time, fail func(error) error, send engine.Send) error {
 	plan, err := d.planOf(strings.Join(lines, "\n"))
 	if err != nil {
 		return fail(err)

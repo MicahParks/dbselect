@@ -130,6 +130,8 @@ describe("requestOf", () => {
       format: ExportFormat.CSV,
       table: "",
       writesConfirmed: false,
+      parameters: [],
+      asWritten: false,
     });
   });
   it("says the customer confirmed the writes only when they did", () => {

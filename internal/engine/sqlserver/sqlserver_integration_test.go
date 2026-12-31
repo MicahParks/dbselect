@@ -683,6 +683,21 @@ func testServer(t *testing.T, year, url string) {
 		}
 	})
 
+	t.Run("parameters", func(t *testing.T) {
+		enginetest.BindsParameters(t, enginetest.Parameters{
+			DB:       db,
+			Table:    "nokey",
+			Decimal:  "12345678901234567890.123456789",
+			Exponent: "1500",
+			True:     "1",
+			Date:     "2026-01-31",
+			DateTime: "2026-01-31 14:30:00",
+			Zoned:    "2026-01-31 14:30:00.25 +02:00",
+			Explains: true,
+			Limit:    "SELECT v FROM nokey ORDER BY v OFFSET 0 ROWS FETCH NEXT :n ROWS ONLY",
+		})
+	})
+
 	t.Run("a console", func(t *testing.T) {
 		enginetest.Console(t, enginetest.Consoles{
 			DB:        db,

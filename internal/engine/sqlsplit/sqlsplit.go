@@ -57,6 +57,8 @@ type Syntax struct {
 	// SetTerm takes isql's SET TERM x, which makes x the terminator in place of the semicolon and is no
 	// statement itself.
 	SetTerm bool
+	// Ternary is a ? b : c, whose colon is no placeholder's.
+	Ternary bool
 }
 
 var (
@@ -65,7 +67,7 @@ var (
 	SQLite     = Syntax{Backticks: true, Brackets: true, Blocks: true}
 	TSQL       = Syntax{Brackets: true, NestedComments: true, GoBatches: true, BatchPrograms: true}
 	Oracle     = Syntax{QQuotes: true, SlashUnits: true}
-	ClickHouse = Syntax{Backticks: true, BackslashEscapes: true, EscapedNames: true, DollarQuotes: true, HashComments: true, NestedComments: true}
+	ClickHouse = Syntax{Backticks: true, BackslashEscapes: true, EscapedNames: true, DollarQuotes: true, HashComments: true, NestedComments: true, Ternary: true}
 	Trino      = Syntax{Blocks: true}
 	Firebird   = Syntax{PSQL: true, SetTerm: true}
 	// Elasticsearch's SQL quotes a name in double quotes or backticks; OpenSearch's in backticks, a string between

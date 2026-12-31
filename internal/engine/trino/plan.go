@@ -27,10 +27,10 @@ const remoteSource = "RemoteSource"
 // explain is EXPLAIN as JSON: the plan's fragments, joined into one tree where one reads another, with the
 // planner's estimates. ANALYZE runs the statement in a read-only transaction, since Trino takes back nothing a
 // statement wrote, and reads the tree from Trino's text, the one form EXPLAIN ANALYZE has.
-func (d *DB) explain(ctx context.Context, conn *sql.Conn, query string, analyze bool) (*dbselectv1.Plan, error) {
+func (d *DB) explain(ctx context.Context, conn *sql.Conn, query string, args []any, analyze bool) (*dbselectv1.Plan, error) {
 	var text string
 	if !analyze {
-		if err := conn.QueryRowContext(ctx, explainPrefix+query).Scan(&text); err != nil {
+		if err := conn.QueryRowContext(ctx, explainPrefix+query, args...).Scan(&text); err != nil {
 			return nil, &prefixed{err: err, lines: 1}
 		}
 		return jsonPlan(text)
@@ -44,7 +44,7 @@ func (d *DB) explain(ctx context.Context, conn *sql.Conn, query string, analyze 
 	if err != nil {
 		return nil, err
 	}
-	if err := conn.QueryRowContext(ctx, analyzePrefix+query).Scan(&text); err != nil {
+	if err := conn.QueryRowContext(ctx, analyzePrefix+query, args...).Scan(&text); err != nil {
 		return nil, &prefixed{err: err, lines: 1}
 	}
 	return textPlan(text), nil

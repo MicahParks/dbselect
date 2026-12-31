@@ -31,6 +31,7 @@ const GROUPS: { title: string; keys: [string[], string][] }[] = [
     keys: [
       [["Ctrl", "Enter"], "Run the selection, or the statement at the cursor"],
       [["Ctrl", "Shift", "Enter"], "Run every statement"],
+      [["Enter"], "In a parameter's value: run again"],
       [["Ctrl", "S"], "Save the query"],
       [["Shift", "Alt", "F"], "Format the selection, or everything"],
       [["Ctrl", "Space"], "Complete a name"],

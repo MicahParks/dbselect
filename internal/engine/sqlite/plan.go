@@ -16,8 +16,8 @@ func (*DB) Explains() {}
 
 // explain is EXPLAIN QUERY PLAN's steps, under a root named for the statement: SQLite keeps no estimates or costs.
 // ANALYZE runs the statement too, in a transaction rolled back after, and reports only how long it took.
-func (d *DB) explain(ctx context.Context, conn *sql.Conn, query string, analyze bool) (*dbselectv1.Plan, error) {
-	root, raw, err := queryPlan(ctx, conn, query)
+func (d *DB) explain(ctx context.Context, conn *sql.Conn, query string, args []any, analyze bool) (*dbselectv1.Plan, error) {
+	root, raw, err := queryPlan(ctx, conn, query, args)
 	if err != nil {
 		return nil, err
 	}
@@ -28,7 +28,7 @@ func (d *DB) explain(ctx context.Context, conn *sql.Conn, query string, analyze 
 	var took time.Duration
 	err = d.RolledBack(ctx, conn, func() error {
 		start := time.Now()
-		rows, err := conn.QueryContext(ctx, query)
+		rows, err := conn.QueryContext(ctx, query, args...)
 		if err != nil {
 			return err
 		}
@@ -47,8 +47,8 @@ func (d *DB) explain(ctx context.Context, conn *sql.Conn, query string, analyze 
 
 // queryPlan reads EXPLAIN QUERY PLAN, whose rows name their parent, into a tree, and writes it as the sqlite3
 // shell does.
-func queryPlan(ctx context.Context, conn *sql.Conn, query string) (*dbselectv1.PlanNode, string, error) {
-	rows, err := conn.QueryContext(ctx, "EXPLAIN QUERY PLAN "+query)
+func queryPlan(ctx context.Context, conn *sql.Conn, query string, args []any) (*dbselectv1.PlanNode, string, error) {
+	rows, err := conn.QueryContext(ctx, "EXPLAIN QUERY PLAN "+query, args...)
 	if err != nil {
 		return nil, "", err
 	}

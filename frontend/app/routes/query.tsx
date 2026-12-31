@@ -5,6 +5,7 @@ import type WaSplitPanel from "@awesome.me/webawesome-pro/dist/components/split-
 import { faClockRotateLeft } from "@fortawesome/sharp-solid-svg-icons/faClockRotateLeft";
 import { faDiagramSubtask } from "@fortawesome/sharp-solid-svg-icons/faDiagramSubtask";
 import { faFileExport } from "@fortawesome/sharp-solid-svg-icons/faFileExport";
+import { faColon } from "@fortawesome/sharp-solid-svg-icons/faColon";
 import { faFloppyDisk } from "@fortawesome/sharp-solid-svg-icons/faFloppyDisk";
 import { faFloppyDisks } from "@fortawesome/sharp-solid-svg-icons/faFloppyDisks";
 import { faForward } from "@fortawesome/sharp-solid-svg-icons/faForward";
@@ -25,7 +26,7 @@ import { Toolbar, type ToolbarItem } from "~/components/toolbar";
 import { canFormat } from "~/editor/format";
 import { SqlEditor, type RunTarget, type SqlEditorHandle } from "~/editor/sql-editor";
 import { Capability } from "~/gen/dbselect/v1/connection_pb";
-import { ExplainMode } from "~/gen/dbselect/v1/dbselect_service_pb";
+import { ExplainMode, Misplacement } from "~/gen/dbselect/v1/dbselect_service_pb";
 import { can, engineName, speaksSql } from "~/lib/engine";
 import { own } from "~/lib/events";
 import { useMedia } from "~/lib/media";
@@ -39,7 +40,17 @@ import { useUnit, useWorkspace } from "~/workspace/context";
 import { markFor, placeOf } from "~/workspace/error-place";
 import { pushHistory } from "~/workspace/history";
 import { HistoryDrawer } from "~/workspace/history-drawer";
+import { ParamStrip, type ParamStripHandle } from "~/workspace/param-strip";
+import {
+  answered,
+  setParameter,
+  stillAsked,
+  useAsked,
+  useParameters,
+  type Needs,
+} from "~/workspace/parameters";
 import { useQueryCompletion } from "~/workspace/query-completion";
+import { WithValues } from "~/workspace/ran-with";
 import { ResultsPane } from "~/workspace/results";
 import { QueryStatus } from "~/workspace/query-status";
 import {
@@ -132,10 +143,33 @@ function QueryView({ tab }: { tab: QueryTabModel }) {
     setNaming,
   } = useSaveQuery(tab);
 
+  const binds = isSql && can(connection, Capability.QUERY_PARAMETERS);
+  const asking = binds && !tab.asWritten;
+  const asked = useAsked(connection.id, tab.sql, asking);
+  const values = useParameters(tab.id);
+  const strip = useRef<ParamStripHandle>(null);
+  const [needs, setNeeds] = useState<Needs | null>(null);
+  const given: RunOptions = { parameters: values, asWritten: binds && !asking };
+  // A run may come before the fields have caught up with the text: the ones it was refused for are shown at once.
+  const unseen = [...(needs?.missing ?? []), ...(needs?.unreadable ?? [])].filter(
+    (name) => !asked.some((a) => a.name === name),
+  );
+  useEffect(() => setNeeds((now) => stillAsked(now, asked)), [asked]);
+  const parameters = asking
+    ? [...asked, ...unseen.map((name) => ({ name, misplacement: Misplacement.UNSPECIFIED }))]
+    : [];
+  const last = useRef({ all: false, explain: ExplainMode.UNSPECIFIED });
+
   const askWrite = useAskWrite();
   const start = (target: RunTarget, explain: ExplainMode, options: RunOptions = {}) => {
     setRefused(null);
+    setNeeds(null);
     void runs.start(tab.id, connection.id, target, explain, options).then((done) => {
+      if (done.needs) {
+        const { missing, unreadable } = done.needs;
+        setNeeds({ missing, unreadable, round: done.startedAt });
+        return;
+      }
       if (done.asks) {
         const one = done.asks.length === 1;
         askWrite({
@@ -144,7 +178,13 @@ function QueryView({ tab }: { tab: QueryTabModel }) {
           lead: one
             ? `This ${unit} may write, and nothing has run yet:`
             : `These ${unit}s may write, and nothing has run yet:`,
-          statements: done.asks,
+          statements: done.asks.map((s) => s.sql),
+          notes: done.asks.map(
+            (s) =>
+              s.parameters.length > 0 && (
+                <WithValues names={s.parameters} values={done.parameters} />
+              ),
+          ),
           run: () => start(target, explain, { ...options, writesConfirmed: true }),
         });
         return;
@@ -157,7 +197,7 @@ function QueryView({ tab }: { tab: QueryTabModel }) {
       });
     });
   };
-  const execute = (all: boolean, explain = ExplainMode.UNSPECIFIED) => {
+  const execute = (all: boolean, explain = ExplainMode.UNSPECIFIED, fromStrip = false) => {
     if (running || !editor.current) {
       return;
     }
@@ -165,8 +205,9 @@ function QueryView({ tab }: { tab: QueryTabModel }) {
     if (target.text.trim() === "") {
       return;
     }
-    start(target, explain);
-    if (matchMedia("(pointer: fine)").matches) {
+    last.current = { all, explain };
+    start(target, explain, given);
+    if (!fromStrip && matchMedia("(pointer: fine)").matches) {
       editor.current.focus();
     }
   };
@@ -174,6 +215,8 @@ function QueryView({ tab }: { tab: QueryTabModel }) {
     if (run && !running) {
       start({ text: run.sql, offset: run.offset, cursor: run.cursor }, run.explain, {
         countAll: run.countAll,
+        parameters: run.parameters,
+        asWritten: run.asWritten,
       });
     }
   };
@@ -182,6 +225,8 @@ function QueryView({ tab }: { tab: QueryTabModel }) {
     if (run && !running) {
       start({ text: run.sql, offset: run.offset, cursor: statement.offset }, run.explain, {
         countAll: true,
+        parameters: run.parameters,
+        asWritten: run.asWritten,
       });
     }
   };
@@ -193,8 +238,13 @@ function QueryView({ tab }: { tab: QueryTabModel }) {
   const exportAll = () => {
     const target = editor.current?.runTarget(false);
     if (target && target.text.trim() !== "") {
-      openExport({ sql: target.text, cursor: target.cursor });
+      openExport({ sql: target.text, cursor: target.cursor, ...given });
     }
+  };
+
+  const turn = () => {
+    setNeeds(null);
+    store.updateQuery(tab.id, { asWritten: asking });
   };
 
   const format = () => {
@@ -218,7 +268,8 @@ function QueryView({ tab }: { tab: QueryTabModel }) {
     }
     if (event.key === "Enter") {
       event.preventDefault();
-      execute(event.shiftKey);
+      const fromStrip = (event.target as Element).closest(".query-params") !== null;
+      execute(event.shiftKey, ExplainMode.UNSPECIFIED, fromStrip);
     } else if (event.key.toLowerCase() === "s" && !event.shiftKey) {
       event.preventDefault();
       save();
@@ -349,6 +400,32 @@ function QueryView({ tab }: { tab: QueryTabModel }) {
               run: exportAll,
             },
           ]),
+      ...(parameters.length > 0
+        ? [
+            {
+              id: "query:parameters",
+              group,
+              label: "Go to parameters",
+              detail: "the values this query asks for",
+              icon: faColon,
+              keywords: "variable bind placeholder value",
+              run: () => strip.current?.focus(),
+            },
+          ]
+        : []),
+      ...(binds
+        ? [
+            {
+              id: "query:ask-parameters",
+              group,
+              label: `Ask for :name values: turn ${asking ? "off" : "on"}`,
+              detail: asking ? "sends the text as written" : "binds each as a parameter",
+              icon: faColon,
+              keywords: "variable bind placeholder parameters",
+              run: turn,
+            },
+          ]
+        : []),
       {
         id: "query:history",
         group,
@@ -475,6 +552,19 @@ function QueryView({ tab }: { tab: QueryTabModel }) {
           },
         ]
       : []),
+    ...(binds
+      ? [
+          {
+            id: "parameters",
+            label: "Ask for :name values",
+            icon: faColon,
+            place: "more" as const,
+            checked: asking,
+            why: "off sends the text as written",
+            onSelect: turn,
+          },
+        ]
+      : []),
     {
       id: "shortcuts",
       label: "Keyboard shortcuts",
@@ -533,6 +623,21 @@ function QueryView({ tab }: { tab: QueryTabModel }) {
             errorMark={place ? errorMark : null}
             autoFocus
           />
+          {parameters.length > 0 && (
+            <ParamStrip
+              ref={strip}
+              engine={connection.engine}
+              asked={parameters}
+              values={values}
+              needs={needs}
+              onChange={(name, change) => {
+                setNeeds((now) => answered(now, name));
+                setParameter(tab.id, name, change);
+              }}
+              onRun={() => execute(last.current.all, last.current.explain, true)}
+              onLeave={() => editor.current?.focus()}
+            />
+          )}
         </div>
         <div slot="end" className="query-results">
           <ResultsPane

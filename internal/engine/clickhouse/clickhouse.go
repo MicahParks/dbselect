@@ -152,6 +152,7 @@ var support = []engine.Support{
 	engine.TierTwo(dbselectv1.Capability_CAPABILITY_SCHEMA_COMPARE),
 	engine.TierTwo(dbselectv1.Capability_CAPABILITY_DATA_COMPARE),
 	engine.TierTwo(dbselectv1.Capability_CAPABILITY_SCHEMA_DOCUMENT),
+	engine.Full(dbselectv1.Capability_CAPABILITY_QUERY_PARAMETERS, ""),
 	engine.TierTwo(dbselectv1.Capability_CAPABILITY_INDEX_REPORT),
 	engine.NoDumpTool(),
 	engine.Full(dbselectv1.Capability_CAPABILITY_READ_ONLY_SESSION, "readonly on every statement, which the session cannot change"),
@@ -276,6 +277,7 @@ func (dr Driver) Open(ctx context.Context, p engine.Params) (engine.DB, error) {
 		MaxParams:      maxParams,
 		NoTransactions: true,
 		Explain:        d.explain,
+		Binder:         binder,
 		Offset:         offset,
 		ExecVerbs:      []string{"INSERT"},
 	})

@@ -30,7 +30,7 @@ var errNoPlan = errors.New("Firebird lists no plan for the statement")
 // explain prepares the statement on the console, without running it, and reads the plan Firebird explains for
 // it, which has no estimates or costs. ANALYZE runs the statement too, in a transaction rolled back after, and
 // reports its time and its rows on the root.
-func (d *DB) explain(ctx context.Context, console *sql.Conn, query string, analyze bool) (*dbselectv1.Plan, error) {
+func (d *DB) explain(ctx context.Context, console *sql.Conn, query string, args []any, analyze bool) (*dbselectv1.Plan, error) {
 	explained, err := d.prepared(ctx, console, query)
 	if err != nil {
 		return nil, err
@@ -44,7 +44,7 @@ func (d *DB) explain(ctx context.Context, console *sql.Conn, query string, analy
 	var count int
 	err = d.runner.RolledBack(ctx, console, func() error {
 		start := time.Now()
-		rows, err := console.QueryContext(ctx, query)
+		rows, err := console.QueryContext(ctx, query, args...)
 		if err != nil {
 			return err
 		}

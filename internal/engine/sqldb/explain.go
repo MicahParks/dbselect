@@ -14,9 +14,9 @@ import (
 const analyzeSavepoint = "dbselect_analyze"
 
 // runExplain sends the statement's plan as its end, in place of its rows.
-func (r *Runner) runExplain(ctx context.Context, conn *sql.Conn, run *engine.Running, index uint32, query string, p engine.ExecParams, send engine.Send) error {
+func (r *Runner) runExplain(ctx context.Context, conn *sql.Conn, run *engine.Running, index uint32, query string, args []any, p engine.ExecParams, send engine.Send) error {
 	start := time.Now()
-	plan, err := r.kit.Explain(ctx, conn, query, p.Explain == dbselectv1.ExplainMode_EXPLAIN_MODE_ANALYZE)
+	plan, err := r.kit.Explain(ctx, conn, query, args, p.Explain == dbselectv1.ExplainMode_EXPLAIN_MODE_ANALYZE)
 	if err != nil {
 		return r.failer(ctx, run, index, query, send)(err)
 	}
@@ -25,10 +25,10 @@ func (r *Runner) runExplain(ctx context.Context, conn *sql.Conn, run *engine.Run
 
 // runTyped runs a statement typed as an EXPLAIN the engine draws as a tree, as it was written, and sends its plan
 // as runExplain does: convert reads the one value it returns.
-func (r *Runner) runTyped(ctx context.Context, conn *sql.Conn, run *engine.Running, index uint32, query string, convert PlanReader, send engine.Send) error {
+func (r *Runner) runTyped(ctx context.Context, conn *sql.Conn, run *engine.Running, index uint32, query string, args []any, convert PlanReader, send engine.Send) error {
 	start := time.Now()
 	var text string
-	err := conn.QueryRowContext(ctx, query).Scan(&text)
+	err := Query(ctx, conn, r.kit.Prepares, query, args, OneText(&text))
 	if err != nil {
 		return r.failer(ctx, run, index, query, send)(err)
 	}

@@ -95,6 +95,10 @@ service DbSelectService {
   rpc CancelToolRun(CancelToolRunRequest) returns (CancelToolRunResponse);
   // ExecuteQuery runs SQL on a query tab's console, which holds what a run leaves open for the tab's next run.
   rpc ExecuteQuery(ExecuteQueryRequest) returns (stream ExecuteQueryResponse);
+  // ListPlaceholders finds the :name placeholders of a query tab's text, on an engine with
+  // CAPABILITY_QUERY_PARAMETERS. It reads the text alone and asks the database nothing. It is no GET, whose URL
+  // would hold the query.
+  rpc ListPlaceholders(ListPlaceholdersRequest) returns (ListPlaceholdersResponse);
   // ExportQuery streams one statement's every row to a file on this machine; CancelQuery stops it.
   rpc ExportQuery(ExportQueryRequest) returns (stream ExportQueryResponse);
   rpc CancelQuery(CancelQueryRequest) returns (CancelQueryResponse);
@@ -703,6 +707,48 @@ message ExecuteQueryRequest {
   // writes_confirmed runs statements that may write on a connection that confirms writes. Unset, such a run is
   // refused whole with failed_precondition and a WritesNeedConfirming detail, and nothing runs.
   bool writes_confirmed = 9;
+  // parameters are the values of the :name placeholders in the statements run, on an engine with
+  // CAPABILITY_QUERY_PARAMETERS. A run holding a placeholder they lack is refused whole with failed_precondition and
+  // a ParametersNeeded detail, and nothing runs. One that names no placeholder is passed over.
+  repeated QueryParameter parameters = 10;
+  // as_written sends the statements as they stand: no placeholder is looked for.
+  bool as_written = 11;
+}
+
+// ParametersNeeded is a refusal's detail: the names of the placeholders, of the statements that would run, that have
+// no value, and of those whose value is not one of its type.
+message ParametersNeeded {
+  repeated string missing = 1;
+  repeated string unreadable = 2;
+}
+
+// ListPlaceholdersRequest is a query tab's whole text, as it is typed.
+message ListPlaceholdersRequest {
+  string connection_id = 1;
+  string sql = 2;
+}
+
+message ListPlaceholdersResponse {
+  // placeholders are in the order of the text, one for each place a name stands.
+  repeated Placeholder placeholders = 1;
+}
+
+// Placeholder is a :name in a query, where a value is bound.
+message Placeholder {
+  // name is without its colon.
+  string name = 1;
+  Misplacement misplacement = 2;
+}
+
+// Misplacement is why the database will likely refuse a parameter where a placeholder stands. It never stops a run.
+enum Misplacement {
+  MISPLACEMENT_UNSPECIFIED = 0;
+  // NAME is where a table's or a column's name goes.
+  MISPLACEMENT_NAME = 1;
+  // LIST is alone in the list of an IN, where one value is one item.
+  MISPLACEMENT_LIST = 2;
+  // STATEMENT is in a statement that takes no parameters at all.
+  MISPLACEMENT_STATEMENT = 3;
 }
 
 // WritesNeedConfirming is a refusal's detail: each statement that may write, as the run would send it.
@@ -715,6 +761,8 @@ message StatementText {
   uint32 offset = 1;
   uint32 length = 2;
   string sql = 3;
+  // parameters are the names of its placeholders, where the run binds them.
+  repeated string parameters = 4;
 }
 
 message ExportQueryRequest {
@@ -733,6 +781,10 @@ message ExportQueryRequest {
   string table = 8;
   // writes_confirmed is ExecuteQueryRequest's.
   bool writes_confirmed = 9;
+  // parameters is ExecuteQueryRequest's.
+  repeated QueryParameter parameters = 10;
+  // as_written is ExecuteQueryRequest's.
+  bool as_written = 11;
 }
 
 enum ExportFormat {

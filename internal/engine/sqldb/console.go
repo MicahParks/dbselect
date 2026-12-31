@@ -138,10 +138,18 @@ func (c *console) Execute(ctx context.Context, p engine.ExecParams, send engine.
 	c.stale = true
 	start := time.Now()
 	stopped, err := engine.EachStatement(stmts, send, func(index uint32, sql string) error {
-		if p.ReadOnly || r.kit.ReadOnlyEach {
-			return r.runReadOnly(qctx, c.conn, run, index, sql, p, send)
+		bound, err := p.Bind(sql, r.kit.Binder)
+		if err != nil {
+			return r.failer(qctx, run, index, sql, send)(err)
 		}
-		return r.runStatement(qctx, c.conn, run, index, sql, p, !idle || index > 0, send)
+		args := bound.Args
+		if r.kit.BoundArgs != nil {
+			args = r.kit.BoundArgs(bound)
+		}
+		if p.ReadOnly || r.kit.ReadOnlyEach {
+			return r.runReadOnly(qctx, c.conn, run, index, bound.SQL, args, p, bound.Send(send))
+		}
+		return r.runStatement(qctx, c.conn, run, index, bound.SQL, args, p, !idle || index > 0, bound.Send(send))
 	})
 	if err != nil {
 		return err

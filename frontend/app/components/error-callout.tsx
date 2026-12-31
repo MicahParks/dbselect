@@ -4,7 +4,7 @@ import "@awesome.me/webawesome-pro/dist/components/copy-button/copy-button.js";
 import { faArrowRotateRight } from "@fortawesome/sharp-solid-svg-icons/faArrowRotateRight";
 import { faCircleExclamation } from "@fortawesome/sharp-solid-svg-icons/faCircleExclamation";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 
 import type { QueryError } from "~/gen/dbselect/v1/result_pb";
 import { errorMessage, queryErrorOf } from "~/lib/api";
@@ -115,6 +115,19 @@ function QueryErrorDetails({ error }: { error: QueryError }) {
         <>
           <dt>Hint</dt>
           <dd>{error.hint}</dd>
+        </>
+      )}
+      {error.parameters.length > 0 && (
+        <>
+          <dt>Sent as parameters</dt>
+          <dd>
+            {error.parameters.map((p, i) => (
+              <Fragment key={p.name}>
+                {i > 0 && ", "}
+                <code>{p.sentAs}</code> is <code>:{p.name}</code>
+              </Fragment>
+            ))}
+          </dd>
         </>
       )}
       {error.where && (

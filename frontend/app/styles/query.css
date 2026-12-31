@@ -51,6 +51,136 @@
   container: results / size;
 }
 
+/* The values a query's :name parameters are sent, under its text: the editor gives up the height, never the results. */
+.query-editor > .sql-editor {
+  flex: 1;
+  min-height: 0;
+}
+
+.query-params {
+  flex: none;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  max-height: min(10.5rem, 60%);
+  overflow-y: auto;
+  padding: var(--wa-space-xs) var(--wa-space-s);
+  border-top: var(--wa-border-width-s) solid var(--db-color-rule);
+  background-color: var(--wa-color-surface-lowered);
+}
+
+.query-params-fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wa-space-2xs) var(--wa-space-s);
+}
+
+.query-params-head {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--wa-space-xs);
+}
+
+.query-param {
+  flex: 1 1 16rem;
+  display: flex;
+  max-width: 28rem;
+  min-width: 0;
+}
+
+.query-param > wa-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.query-param > wa-input::part(base) {
+  background-color: var(--wa-color-surface-default);
+}
+
+.query-param-name {
+  max-width: 9rem;
+  overflow: hidden;
+  color: var(--wa-color-text-quiet);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.query-param-name > svg {
+  margin-inline-end: var(--wa-space-3xs);
+  color: var(--wa-color-warning-on-quiet);
+}
+
+.query-param[data-marked] > wa-input::part(base) {
+  outline: var(--wa-border-width-m) solid var(--db-color-highlight-mark);
+  outline-offset: calc(-1 * var(--wa-border-width-s));
+}
+
+.query-params-said > p {
+  margin: var(--wa-space-2xs) 0 0;
+  font-size: var(--wa-font-size-s);
+  overflow-wrap: anywhere;
+}
+
+.query-params-warning {
+  margin-block-start: var(--wa-space-2xs);
+  overflow-wrap: anywhere;
+}
+
+/* What a result ran with: a chip for each value, or one for all of them where the bar has no room or they are many. */
+.ran-with-each {
+  flex: 0 1 auto;
+  display: block;
+  min-width: 4rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ran-with-all {
+  flex: none;
+}
+
+.ran-with-all:not(.ran-with-many) {
+  display: none;
+}
+
+.ran-with-list {
+  display: grid;
+  gap: var(--wa-space-3xs);
+}
+
+.ran-with-list > span,
+.with-values {
+  overflow-wrap: anywhere;
+}
+
+.with-values {
+  display: block;
+  font-size: var(--wa-font-size-s);
+}
+
+@container content (width < 36rem) {
+  .query-params {
+    max-height: min(12rem, 65%);
+  }
+
+  .query-params-head {
+    flex-basis: 100%;
+  }
+
+  .query-param {
+    flex-basis: 100%;
+    max-width: none;
+  }
+
+  .ran-with-each {
+    display: none;
+  }
+
+  .ran-with-all:not(.ran-with-many) {
+    display: inline-flex;
+  }
+}
+
 /* Room under the toolbar's tools for the shadow of the one that is raised. */
 .query-toolbar .toolbar-items {
   padding-block-end: var(--wa-space-xs);

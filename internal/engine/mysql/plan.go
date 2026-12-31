@@ -23,7 +23,7 @@ func (*DB) Explains() {}
 // explain is MySQL's EXPLAIN FORMAT=TREE, or EXPLAIN ANALYZE, which prints the same tree with what each node did
 // (8.0.18 and later); MariaDB's EXPLAIN FORMAT=JSON, or ANALYZE FORMAT=JSON. ANALYZE runs the statement, in a
 // transaction rolled back after.
-func (d *DB) explain(ctx context.Context, conn *sql.Conn, query string, analyze bool) (*dbselectv1.Plan, error) {
+func (d *DB) explain(ctx context.Context, conn *sql.Conn, query string, args []any, analyze bool) (*dbselectv1.Plan, error) {
 	mariadb := d.info.Engine == dbselectv1.Engine_ENGINE_MARIADB
 	prefix := "EXPLAIN FORMAT=TREE "
 	switch {
@@ -35,7 +35,7 @@ func (d *DB) explain(ctx context.Context, conn *sql.Conn, query string, analyze 
 		prefix = "EXPLAIN ANALYZE "
 	}
 	var text string
-	read := func() error { return conn.QueryRowContext(ctx, prefix+query).Scan(&text) }
+	read := func() error { return sqldb.Query(ctx, conn, true, prefix+query, args, sqldb.OneText(&text)) }
 	var err error
 	if analyze {
 		err = d.RolledBack(ctx, conn, read)
@@ -120,6 +120,25 @@ var (
 	costRe   = regexp.MustCompile(`\s*\(cost=(?:[\d.e+-]+\.\.)?([\d.e+-]+) rows=([\d.e+-]+)\)$`)
 	onRe     = regexp.MustCompile(`^(.+?) on (\S+)(?: (.*))?$`)
 )
+
+// escaped is MariaDB's JSON with every backslash that begins no escape of JSON's doubled: it writes a string of the
+// statement's within one of JSON's as SQL has it, \' and all.
+func escaped(text string) []byte {
+	out := make([]byte, 0, len(text))
+	for i := 0; i < len(text); i++ {
+		out = append(out, text[i])
+		if text[i] != '\\' {
+			continue
+		}
+		if i+1 == len(text) || !strings.ContainsRune(`"\/bfnrtu`, rune(text[i+1])) {
+			out = append(out, '\\')
+			continue
+		}
+		i++
+		out = append(out, text[i])
+	}
+	return out
+}
 
 // treePlan reads MySQL's tree: a line a node, "-> " after four spaces a level. A first line without the arrow is the
 // root alone: MySQL 8.0's "<not executable by iterator executor>", which 8.4 prints with one.
@@ -250,7 +269,7 @@ func number(s string) float64 {
 // mariadbPlan reads MariaDB's JSON, whose keys name the operations: a query block holds a filesort, which holds a
 // temporary table, which holds a nested loop of tables. Where ANALYZE ran it, an InnoDB page is pageSize bytes.
 func mariadbPlan(text string, pageSize float64) (*dbselectv1.Plan, error) {
-	v, err := engine.DecodeOrdered([]byte(text))
+	v, err := engine.DecodeOrdered(escaped(text))
 	if err != nil {
 		return nil, err
 	}

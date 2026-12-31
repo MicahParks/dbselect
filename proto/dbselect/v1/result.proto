@@ -35,6 +35,32 @@ message Row {
   repeated Cell cells = 1;
 }
 
+// ParameterType is how the value of a :name placeholder is typed when it is bound.
+enum ParameterType {
+  PARAMETER_TYPE_UNSPECIFIED = 0;
+  // AUTO is text whose type the database decides from where it stands, and a number where a number of rows goes.
+  PARAMETER_TYPE_AUTO = 1;
+  // TEXT is text whatever the place, the empty string among it.
+  PARAMETER_TYPE_TEXT = 2;
+  // NUMBER is a decimal, exact to its last digit, or with an exponent a double.
+  PARAMETER_TYPE_NUMBER = 3;
+  // BOOLEAN is true or false, sent as 1 or 0 where the engine has no such type.
+  PARAMETER_TYPE_BOOLEAN = 4;
+  // DATE is YYYY-MM-DD.
+  PARAMETER_TYPE_DATE = 5;
+  // DATE_TIME is YYYY-MM-DD HH:MM:SS, its seconds and their fraction optional, and an offset where it has a zone.
+  PARAMETER_TYPE_DATE_TIME = 6;
+}
+
+// QueryParameter is the value of a :name placeholder, which the engine binds as its own parameter.
+message QueryParameter {
+  // name is the placeholder's, without its colon.
+  string name = 1;
+  ParameterType type = 2;
+  string text = 3;
+  bool is_null = 4;
+}
+
 message ResultSet {
   repeated ResultColumn columns = 1;
   repeated Row rows = 2;
@@ -56,6 +82,15 @@ message QueryError {
   uint32 applied = 9;
   // referenced is a refusal to delete or change rows that other rows reference through a foreign key.
   bool referenced = 10;
+  // parameters are the refused statement's placeholders as the database was sent them, where a refusal may name them
+  // so: $1.
+  repeated SentParameter parameters = 11;
+}
+
+message SentParameter {
+  // name is the placeholder's, without its colon.
+  string name = 1;
+  string sent_as = 2;
 }
 
 // StatementStarted begins a statement. Its offset and length count Unicode characters within the submitted SQL text.
@@ -102,6 +137,8 @@ message StatementDone {
   // row_count_capped means counting stopped at the caller's limit: the statement produced more rows than row_count.
   bool row_count_capped = 7;
   uint64 duration_millis = 8;
+  // parameters are the names of the placeholders the statement was bound values for, in their order.
+  repeated string parameters = 9;
 }
 
 // Plan is a statement's plan, each engine's converted to one tree.
