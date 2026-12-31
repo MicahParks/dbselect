@@ -9,21 +9,36 @@ const SCALE = 2;
 
 const frame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
 
+/** LABEL is the text of a chart drawn for a document, which may show it a little smaller than it was drawn. */
+const LABEL = "14px";
+
+/** ImageSize is an image's size in the CSS pixels a chart is laid out in, before SCALE. */
+export interface ImageSize {
+  width: number;
+  height: number;
+}
+
 /**
  * chartImage draws the chart shown again in a hidden <wa-chart> of the same size, in the backdrop's scheme and
  * at SCALE, and returns it as a PNG. The copy is drawn in a .wa-light or .wa-dark element, so every token it and
- * chartTheme resolve is that scheme's, whichever the page shows.
+ * chartTheme resolve is that scheme's, whichever the page shows. Given a size, it is drawn for a document: at that
+ * size, on no ground, since the document has its own.
  */
 export async function chartImage(
   shown: WaChart,
   configFor: (theme: ChartTheme) => ChartConfig,
   backdrop: Backdrop,
+  size?: ImageSize,
 ): Promise<Blob> {
   const drawn = shown.chart;
   if (!drawn) {
     throw new Error("The chart is not drawn yet.");
   }
-  const host = backdropHost(backdrop, drawn.width, drawn.height);
+  const { width, height } = size ?? drawn;
+  const host = backdropHost(backdrop, width, height);
+  if (size) {
+    host.style.setProperty("--wa-font-size-xs", LABEL);
+  }
   try {
     const theme = chartTheme(host);
     const config = configFor(theme);
@@ -50,7 +65,7 @@ export async function chartImage(
     await frame();
     const canvas = copy.chart.canvas;
     const { canvas: image, context } = imageCanvas(canvas.width, canvas.height);
-    if (backdrop !== "transparent") {
+    if (backdrop !== "transparent" && !size) {
       context.fillStyle = theme.surface;
       context.fillRect(0, 0, image.width, image.height);
     }

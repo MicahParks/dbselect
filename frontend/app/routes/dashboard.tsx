@@ -4,6 +4,7 @@ import "@awesome.me/webawesome-pro/dist/components/dropdown/dropdown.js";
 import "@awesome.me/webawesome-pro/dist/components/skeleton/skeleton.js";
 import { faArrowsRotate } from "@fortawesome/sharp-solid-svg-icons/faArrowsRotate";
 import { faClock } from "@fortawesome/sharp-solid-svg-icons/faClock";
+import { faDownload } from "@fortawesome/sharp-solid-svg-icons/faDownload";
 import { faFloppyDisk } from "@fortawesome/sharp-solid-svg-icons/faFloppyDisk";
 import { faPlug } from "@fortawesome/sharp-solid-svg-icons/faPlug";
 import { faPlus } from "@fortawesome/sharp-solid-svg-icons/faPlus";
@@ -11,7 +12,7 @@ import { faTerminal } from "@fortawesome/sharp-solid-svg-icons/faTerminal";
 import { faTrash } from "@fortawesome/sharp-solid-svg-icons/faTrash";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useIsFetching, useMutation, useQuery } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 
 import { GoneTab, TitleHead } from "~/chart/saved-tab";
@@ -34,10 +35,14 @@ import {
   tilesOf,
   type TileSpec,
 } from "~/dashboard/layout";
-import { Tile, type TileChange } from "~/dashboard/tile";
+import { tileStateOf } from "~/dashboard/export";
+import { ExportDashboard } from "~/dashboard/export-dialog";
+import { Tile, type TileChange, type TileHandle } from "~/dashboard/tile";
+import { TileState } from "~/gen/dbselect/v1/dashboard_service_pb";
+import type { RunChartResponse } from "~/gen/dbselect/v1/chart_service_pb";
 import type { Dashboard, DashboardRefresh } from "~/gen/dbselect/v1/dashboard_pb";
 import { dashboardClient, queryClient } from "~/lib/api";
-import { chartsQuery, refreshCharts } from "~/lib/charts";
+import { chartRunQuery, chartsQuery, refreshCharts } from "~/lib/charts";
 import { dashboardsQuery, refreshDashboards } from "~/lib/dashboards";
 import { selectedValue } from "~/lib/events";
 import { useSaveKey } from "~/lib/save-key";
@@ -102,6 +107,8 @@ function DashboardPage({ dashboard }: { dashboard: Dashboard }) {
   // flashed is the chart whose tile was just moved or resized, marked until the next change.
   const [flashed, setFlashed] = useState<string>();
   const [deleting, setDeleting] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const handles = useRef(new Map<string, TileHandle>());
   const mine = connection.savedName === dashboard.connection;
   const charts = useQuery({ ...chartsQuery, enabled: mine });
   const chartOf = (id: string) => {
@@ -122,6 +129,28 @@ function DashboardPage({ dashboard }: { dashboard: Dashboard }) {
     key[0] === "chartRun" && key[2] === connection.id && tiles.some((t) => t.chartId === key[1]);
   const running = useIsFetching({ predicate: (q) => ran(q.queryKey) }) > 0;
   const runAgain = () => void queryClient.refetchQueries({ predicate: (q) => ran(q.queryKey) });
+
+  /** shownTiles is what each tile shows now, read from its run in the cache. */
+  const shownTiles = () =>
+    tiles.map(({ chartId }) => {
+      const chart = chartOf(chartId);
+      const { queryKey } = chartRunQuery(chartId, connection.id, chart?.sql ?? "");
+      const run = queryClient.getQueryState<RunChartResponse>(queryKey);
+      const state = tileStateOf(chart, { data: run?.data, error: run?.error });
+      return { state, rows: state === TileState.READ ? (run?.data?.result?.rows.length ?? 0) : 0 };
+    });
+  /** exported draws the tiles in turn: each is a chart drawn twice, off screen. */
+  const exported = async (signal: AbortSignal) => {
+    const made = [];
+    for (const { chartId } of tiles) {
+      signal.throwIfAborted();
+      const tile = handles.current.get(chartId);
+      if (tile) {
+        made.push(await tile.exported());
+      }
+    }
+    return made;
+  };
 
   const change = (index: number, c: TileChange) => {
     const id = tiles[index]?.chartId;
@@ -185,6 +214,7 @@ function DashboardPage({ dashboard }: { dashboard: Dashboard }) {
     remove.reset();
     setDeleting(true);
   };
+  const exportable = mine && tiles.length > 0;
   const newQuery = () => void navigate(tabHref(connection.id, store.newQueryTab()));
 
   useCommands((): Command[] => [
@@ -211,6 +241,18 @@ function DashboardPage({ dashboard }: { dashboard: Dashboard }) {
       icon: chartIconOf(c),
       run: () => add(c.id),
     })),
+    ...(exportable
+      ? [
+          {
+            id: "dashboard:export",
+            group: "This dashboard",
+            label: "Export this dashboard as HTML…",
+            icon: faDownload,
+            keywords: "send share download file",
+            run: () => setExporting(true),
+          },
+        ]
+      : []),
     {
       id: "dashboard:delete",
       group: "This dashboard",
@@ -282,6 +324,18 @@ function DashboardPage({ dashboard }: { dashboard: Dashboard }) {
         checked: r === refresh,
         onSelect: () => setRefresh(r as DashboardRefresh),
       })),
+    },
+    {
+      id: "export",
+      label: "Export as HTML…",
+      icon: faDownload,
+      keep: 0,
+      disabled: !exportable,
+      why:
+        mine && tiles.length === 0
+          ? "Add a chart first"
+          : "One file that opens in any browser, offline",
+      onSelect: () => setExporting(true),
     },
     {
       id: "delete",
@@ -399,6 +453,13 @@ function DashboardPage({ dashboard }: { dashboard: Dashboard }) {
             {tiles.map((tile, index) => (
               <Tile
                 key={tile.chartId}
+                ref={(handle: TileHandle | null) => {
+                  if (handle) {
+                    handles.current.set(tile.chartId, handle);
+                  } else {
+                    handles.current.delete(tile.chartId);
+                  }
+                }}
                 tile={tile}
                 chart={chartOf(tile.chartId)}
                 first={index === 0}
@@ -428,6 +489,16 @@ function DashboardPage({ dashboard }: { dashboard: Dashboard }) {
         </div>
       )}
 
+      {exporting && (
+        <ExportDashboard
+          title={title.trim() || dashboard.title}
+          connection={dashboard.connection}
+          tiles={shownTiles()}
+          exported={exported}
+          onRun={runAgain}
+          onClose={() => setExporting(false)}
+        />
+      )}
       <ConfirmDialog
         open={deleting}
         title={`Delete ${dashboard.title}?`}

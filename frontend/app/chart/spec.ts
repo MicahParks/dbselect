@@ -303,6 +303,13 @@ export function withStyle(spec: Spec, column: string, change: Partial<StyleSpec>
   });
 }
 
+/** columnsDrawn are the positions, in the result's order, of the columns the chart shows: drawn, or in its tooltip. */
+export function columnsDrawn(spec: Spec, columns: Column[]): number[] {
+  const names = [spec.x, ...spec.y, spec.series, spec.size, ...spec.tooltip];
+  const at = names.map((name) => columns.findIndex((c) => name !== "" && c.name === name));
+  return [...new Set(at)].filter((i) => i >= 0).sort((a, b) => a - b);
+}
+
 /** problemOf says why a result cannot be drawn as the spec asks, in words for the screen. */
 export function problemOf(spec: Spec, columns: Column[]): string | undefined {
   const has = (name: string) => columns.some((c) => c.name === name);

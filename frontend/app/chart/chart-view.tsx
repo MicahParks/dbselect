@@ -12,8 +12,8 @@ import { ChartType } from "~/gen/dbselect/v1/chart_pb";
 import type { Backdrop } from "~/lib/backdrop";
 import { useScheme } from "~/lib/scheme";
 import { formatCount } from "~/lib/text";
-import { configOf } from "./config";
-import { chartImage } from "./image";
+import { configOf, type ChartConfig } from "./config";
+import { chartImage, type ImageSize } from "./image";
 import { plotOf, type Plot } from "./plot";
 import {
   PALETTE,
@@ -37,6 +37,25 @@ Chart.register(LogarithmicScale, TimeScale, annotation);
 /** ChartViewHandle exports the chart drawn as an image. */
 export interface ChartViewHandle {
   image(backdrop: Backdrop): Promise<Blob>;
+  /** picture is the chart for a document that says its title and its numbers itself, or undefined where none is drawn. */
+  picture(size: ImageSize): Promise<ChartPicture> | undefined;
+}
+
+/** ChartPicture is a chart as a document shows it: drawn in each scheme, what it plots, and what it leaves out. */
+export interface ChartPicture {
+  light: Blob;
+  dark: Blob;
+  description: string;
+  notes: string[];
+}
+
+/** withoutTitle is a chart's config with no title on the drawing, where what holds the chart already says it. */
+function withoutTitle(config: ChartConfig): ChartConfig {
+  const plugins = config.options.plugins as Record<string, unknown> | undefined;
+  return {
+    ...config,
+    options: { ...config.options, plugins: { ...plugins, title: { display: false } } },
+  };
 }
 
 /** ChartView draws a result as its spec asks, or says why it cannot. */
@@ -66,14 +85,7 @@ export function ChartView({
   );
   const config = useMemo(() => {
     const drawn = plot && configOf(plot, spec, theme);
-    if (!drawn || !untitled) {
-      return drawn;
-    }
-    const plugins = drawn.options.plugins as Record<string, unknown> | undefined;
-    return {
-      ...drawn,
-      options: { ...drawn.options, plugins: { ...plugins, title: { display: false } } },
-    };
+    return drawn && untitled ? withoutTitle(drawn) : drawn;
   }, [plot, spec, theme, untitled]);
   const shown = useRef<WaChart | null>(null);
   useImperativeHandle(
@@ -84,6 +96,20 @@ export function ChartView({
           throw new Error(problem ?? "There is no chart drawn to export.");
         }
         return chartImage(shown.current, (t) => configOf(plot, spec, t), backdrop);
+      },
+      picture: (size) => {
+        const chart = shown.current;
+        if (!plot || !chart) {
+          return undefined;
+        }
+        const draw = (backdrop: Backdrop) =>
+          chartImage(chart, (t) => withoutTitle(configOf(plot, spec, t)), backdrop, size);
+        return (async () => ({
+          light: await draw("light"),
+          dark: await draw("dark"),
+          description: describe(plot, spec),
+          notes: notesOf(plot, spec),
+        }))();
       },
     }),
     [plot, spec, problem],
@@ -111,7 +137,7 @@ export function ChartView({
           shown.current = el;
         }}
         label={title}
-        description={describe(plot, spec)}
+        description={`${describe(plot, spec)} The grid view holds the same rows as a table.`}
         // The app writes the part of a Chart.js config that is its own, which Chart.js's types do not take.
         config={config as unknown as WaChart["config"]}
         stacked={spec.stacked && canStack(spec)}
@@ -151,7 +177,13 @@ export function ChartSkeleton() {
 
 /** Caption says what the chart leaves out, and why. */
 function Caption({ plot, spec }: { plot: Plot; spec: Spec }) {
-  const notes = [];
+  const notes = notesOf(plot, spec);
+  return notes.length > 0 && <figcaption>{notes.join(" ")}</figcaption>;
+}
+
+/** notesOf is a sentence for each kind of thing the chart leaves out, and why. */
+function notesOf(plot: Plot, spec: Spec): string[] {
+  const notes: string[] = [];
   if (plot.folded > 0) {
     notes.push(
       `${formatCount(plot.folded)} more ${round(spec.type) ? "slices" : "series"} are summed into Other, the largest ${PALETTE.length - 1} keeping a color each.`,
@@ -172,10 +204,10 @@ function Caption({ plot, spec }: { plot: Plot; spec: Spec }) {
       `${formatCount(plot.unsized)} ${plot.unsized === 1 ? "point has" : "points have"} a size of zero or less and ${plot.unsized === 1 ? "is" : "are"} left out.`,
     );
   }
-  return notes.length > 0 && <figcaption>{notes.join(" ")}</figcaption>;
+  return notes;
 }
 
-/** describe is the chart in a sentence, for a reader who cannot see the drawing. The grid holds its numbers. */
+/** describe is the chart in a sentence, for a reader who cannot see the drawing. */
 function describe(plot: Plot, spec: Spec): string {
   const kind = chartTypeText[spec.type].toLowerCase();
   const series = plot.datasets.map((d) => d.label).join(", ");
@@ -183,5 +215,5 @@ function describe(plot: Plot, spec: Spec): string {
     ? plot.datasets.reduce((n, d) => n + d.points.length, 0)
     : plot.labels.length;
   const sized = spec.type === ChartType.BUBBLE ? `, sized by ${spec.size}` : "";
-  return `A ${kind} chart of ${series} by ${spec.x}${sized}, ${formatCount(count)} ${count === 1 ? "point" : "points"}. The grid view holds the same rows as a table.`;
+  return `A ${kind} chart of ${series} by ${spec.x}${sized}, ${formatCount(count)} ${count === 1 ? "point" : "points"}.`;
 }

@@ -9,6 +9,7 @@ package dbselectv1
 import (
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
+	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
 	reflect "reflect"
 	unsafe "unsafe"
 )
@@ -19,6 +20,56 @@ const (
 	// Verify that runtime/protoimpl is sufficiently up-to-date.
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
+
+// TileState is what a screen shows of a tile when its dashboard is exported.
+type TileState int32
+
+const (
+	// The chart's statement has not come back yet.
+	TileState_TILE_STATE_UNSPECIFIED TileState = 0
+	TileState_TILE_STATE_READ        TileState = 1
+	TileState_TILE_STATE_FAILED      TileState = 2
+	// The chart was deleted.
+	TileState_TILE_STATE_GONE TileState = 3
+)
+
+// Enum value maps for TileState.
+var (
+	TileState_name = map[int32]string{
+		0: "TILE_STATE_UNSPECIFIED",
+		1: "TILE_STATE_READ",
+		2: "TILE_STATE_FAILED",
+		3: "TILE_STATE_GONE",
+	}
+	TileState_value = map[string]int32{
+		"TILE_STATE_UNSPECIFIED": 0,
+		"TILE_STATE_READ":        1,
+		"TILE_STATE_FAILED":      2,
+		"TILE_STATE_GONE":        3,
+	}
+)
+
+func (x TileState) Enum() *TileState {
+	p := new(TileState)
+	*p = x
+	return p
+}
+
+func (x TileState) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (TileState) Descriptor() protoreflect.EnumDescriptor {
+	return file_dbselect_v1_dashboard_service_proto_enumTypes[0].Descriptor()
+}
+
+func (TileState) Type() protoreflect.EnumType {
+	return &file_dbselect_v1_dashboard_service_proto_enumTypes[0]
+}
+
+func (x TileState) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
 
 type ListDashboardsRequest struct {
 	state         protoimpl.MessageState `protogen:"opaque.v1"`
@@ -661,11 +712,654 @@ func (b0 DeleteDashboardResponse_builder) Build() *DeleteDashboardResponse {
 	return m0
 }
 
+type ExportDashboardRequest struct {
+	state                        protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Title             *string                `protobuf:"bytes,1,opt,name=title"`
+	xxx_hidden_Connection        *string                `protobuf:"bytes,2,opt,name=connection"`
+	xxx_hidden_IncludeConnection bool                   `protobuf:"varint,3,opt,name=include_connection,json=includeConnection"`
+	xxx_hidden_IncludeSql        bool                   `protobuf:"varint,4,opt,name=include_sql,json=includeSql"`
+	xxx_hidden_Tiles             *[]*ExportTile         `protobuf:"bytes,5,rep,name=tiles"`
+	XXX_raceDetectHookData       protoimpl.RaceDetectHookData
+	XXX_presence                 [1]uint32
+	unknownFields                protoimpl.UnknownFields
+	sizeCache                    protoimpl.SizeCache
+}
+
+func (x *ExportDashboardRequest) Reset() {
+	*x = ExportDashboardRequest{}
+	mi := &file_dbselect_v1_dashboard_service_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ExportDashboardRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ExportDashboardRequest) ProtoMessage() {}
+
+func (x *ExportDashboardRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_dbselect_v1_dashboard_service_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+func (x *ExportDashboardRequest) GetTitle() string {
+	if x != nil {
+		if x.xxx_hidden_Title != nil {
+			return *x.xxx_hidden_Title
+		}
+		return ""
+	}
+	return ""
+}
+
+func (x *ExportDashboardRequest) GetConnection() string {
+	if x != nil {
+		if x.xxx_hidden_Connection != nil {
+			return *x.xxx_hidden_Connection
+		}
+		return ""
+	}
+	return ""
+}
+
+func (x *ExportDashboardRequest) GetIncludeConnection() bool {
+	if x != nil {
+		return x.xxx_hidden_IncludeConnection
+	}
+	return false
+}
+
+func (x *ExportDashboardRequest) GetIncludeSql() bool {
+	if x != nil {
+		return x.xxx_hidden_IncludeSql
+	}
+	return false
+}
+
+func (x *ExportDashboardRequest) GetTiles() []*ExportTile {
+	if x != nil {
+		if x.xxx_hidden_Tiles != nil {
+			return *x.xxx_hidden_Tiles
+		}
+	}
+	return nil
+}
+
+func (x *ExportDashboardRequest) SetTitle(v string) {
+	x.xxx_hidden_Title = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 5)
+}
+
+func (x *ExportDashboardRequest) SetConnection(v string) {
+	x.xxx_hidden_Connection = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 5)
+}
+
+func (x *ExportDashboardRequest) SetIncludeConnection(v bool) {
+	x.xxx_hidden_IncludeConnection = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 5)
+}
+
+func (x *ExportDashboardRequest) SetIncludeSql(v bool) {
+	x.xxx_hidden_IncludeSql = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 5)
+}
+
+func (x *ExportDashboardRequest) SetTiles(v []*ExportTile) {
+	x.xxx_hidden_Tiles = &v
+}
+
+func (x *ExportDashboardRequest) HasTitle() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 0)
+}
+
+func (x *ExportDashboardRequest) HasConnection() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 1)
+}
+
+func (x *ExportDashboardRequest) HasIncludeConnection() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 2)
+}
+
+func (x *ExportDashboardRequest) HasIncludeSql() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 3)
+}
+
+func (x *ExportDashboardRequest) ClearTitle() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
+	x.xxx_hidden_Title = nil
+}
+
+func (x *ExportDashboardRequest) ClearConnection() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 1)
+	x.xxx_hidden_Connection = nil
+}
+
+func (x *ExportDashboardRequest) ClearIncludeConnection() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 2)
+	x.xxx_hidden_IncludeConnection = false
+}
+
+func (x *ExportDashboardRequest) ClearIncludeSql() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 3)
+	x.xxx_hidden_IncludeSql = false
+}
+
+type ExportDashboardRequest_builder struct {
+	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
+
+	Title *string
+	// connection is the saved connection's name, in the file only with include_connection.
+	Connection        *string
+	IncludeConnection *bool
+	// include_sql puts each chart's statement in the file.
+	IncludeSql *bool
+	Tiles      []*ExportTile
+}
+
+func (b0 ExportDashboardRequest_builder) Build() *ExportDashboardRequest {
+	m0 := &ExportDashboardRequest{}
+	b, x := &b0, m0
+	_, _ = b, x
+	if b.Title != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 5)
+		x.xxx_hidden_Title = b.Title
+	}
+	if b.Connection != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 5)
+		x.xxx_hidden_Connection = b.Connection
+	}
+	if b.IncludeConnection != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 5)
+		x.xxx_hidden_IncludeConnection = *b.IncludeConnection
+	}
+	if b.IncludeSql != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 5)
+		x.xxx_hidden_IncludeSql = *b.IncludeSql
+	}
+	x.xxx_hidden_Tiles = &b.Tiles
+	return m0
+}
+
+// ExportTile is one tile as the screen shows it. Everything after time is a read tile's alone.
+type ExportTile struct {
+	state                  protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Title       *string                `protobuf:"bytes,1,opt,name=title"`
+	xxx_hidden_Size        TileSize               `protobuf:"varint,2,opt,name=size,enum=dbselect.v1.TileSize"`
+	xxx_hidden_State       TileState              `protobuf:"varint,3,opt,name=state,enum=dbselect.v1.TileState"`
+	xxx_hidden_Sql         *string                `protobuf:"bytes,4,opt,name=sql"`
+	xxx_hidden_Time        *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=time"`
+	xxx_hidden_Light       []byte                 `protobuf:"bytes,6,opt,name=light"`
+	xxx_hidden_Dark        []byte                 `protobuf:"bytes,7,opt,name=dark"`
+	xxx_hidden_Description *string                `protobuf:"bytes,8,opt,name=description"`
+	xxx_hidden_Notes       []string               `protobuf:"bytes,9,rep,name=notes"`
+	xxx_hidden_Result      *ResultSet             `protobuf:"bytes,10,opt,name=result"`
+	xxx_hidden_RowCount    uint64                 `protobuf:"varint,11,opt,name=row_count,json=rowCount"`
+	XXX_raceDetectHookData protoimpl.RaceDetectHookData
+	XXX_presence           [1]uint32
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
+}
+
+func (x *ExportTile) Reset() {
+	*x = ExportTile{}
+	mi := &file_dbselect_v1_dashboard_service_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ExportTile) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ExportTile) ProtoMessage() {}
+
+func (x *ExportTile) ProtoReflect() protoreflect.Message {
+	mi := &file_dbselect_v1_dashboard_service_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+func (x *ExportTile) GetTitle() string {
+	if x != nil {
+		if x.xxx_hidden_Title != nil {
+			return *x.xxx_hidden_Title
+		}
+		return ""
+	}
+	return ""
+}
+
+func (x *ExportTile) GetSize() TileSize {
+	if x != nil {
+		if protoimpl.X.Present(&(x.XXX_presence[0]), 1) {
+			return x.xxx_hidden_Size
+		}
+	}
+	return TileSize_TILE_SIZE_UNSPECIFIED
+}
+
+func (x *ExportTile) GetState() TileState {
+	if x != nil {
+		if protoimpl.X.Present(&(x.XXX_presence[0]), 2) {
+			return x.xxx_hidden_State
+		}
+	}
+	return TileState_TILE_STATE_UNSPECIFIED
+}
+
+func (x *ExportTile) GetSql() string {
+	if x != nil {
+		if x.xxx_hidden_Sql != nil {
+			return *x.xxx_hidden_Sql
+		}
+		return ""
+	}
+	return ""
+}
+
+func (x *ExportTile) GetTime() *timestamppb.Timestamp {
+	if x != nil {
+		return x.xxx_hidden_Time
+	}
+	return nil
+}
+
+func (x *ExportTile) GetLight() []byte {
+	if x != nil {
+		return x.xxx_hidden_Light
+	}
+	return nil
+}
+
+func (x *ExportTile) GetDark() []byte {
+	if x != nil {
+		return x.xxx_hidden_Dark
+	}
+	return nil
+}
+
+func (x *ExportTile) GetDescription() string {
+	if x != nil {
+		if x.xxx_hidden_Description != nil {
+			return *x.xxx_hidden_Description
+		}
+		return ""
+	}
+	return ""
+}
+
+func (x *ExportTile) GetNotes() []string {
+	if x != nil {
+		return x.xxx_hidden_Notes
+	}
+	return nil
+}
+
+func (x *ExportTile) GetResult() *ResultSet {
+	if x != nil {
+		return x.xxx_hidden_Result
+	}
+	return nil
+}
+
+func (x *ExportTile) GetRowCount() uint64 {
+	if x != nil {
+		return x.xxx_hidden_RowCount
+	}
+	return 0
+}
+
+func (x *ExportTile) SetTitle(v string) {
+	x.xxx_hidden_Title = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 11)
+}
+
+func (x *ExportTile) SetSize(v TileSize) {
+	x.xxx_hidden_Size = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 11)
+}
+
+func (x *ExportTile) SetState(v TileState) {
+	x.xxx_hidden_State = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 11)
+}
+
+func (x *ExportTile) SetSql(v string) {
+	x.xxx_hidden_Sql = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 11)
+}
+
+func (x *ExportTile) SetTime(v *timestamppb.Timestamp) {
+	x.xxx_hidden_Time = v
+}
+
+func (x *ExportTile) SetLight(v []byte) {
+	if v == nil {
+		v = []byte{}
+	}
+	x.xxx_hidden_Light = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 11)
+}
+
+func (x *ExportTile) SetDark(v []byte) {
+	if v == nil {
+		v = []byte{}
+	}
+	x.xxx_hidden_Dark = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 6, 11)
+}
+
+func (x *ExportTile) SetDescription(v string) {
+	x.xxx_hidden_Description = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 7, 11)
+}
+
+func (x *ExportTile) SetNotes(v []string) {
+	x.xxx_hidden_Notes = v
+}
+
+func (x *ExportTile) SetResult(v *ResultSet) {
+	x.xxx_hidden_Result = v
+}
+
+func (x *ExportTile) SetRowCount(v uint64) {
+	x.xxx_hidden_RowCount = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 10, 11)
+}
+
+func (x *ExportTile) HasTitle() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 0)
+}
+
+func (x *ExportTile) HasSize() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 1)
+}
+
+func (x *ExportTile) HasState() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 2)
+}
+
+func (x *ExportTile) HasSql() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 3)
+}
+
+func (x *ExportTile) HasTime() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_Time != nil
+}
+
+func (x *ExportTile) HasLight() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 5)
+}
+
+func (x *ExportTile) HasDark() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 6)
+}
+
+func (x *ExportTile) HasDescription() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 7)
+}
+
+func (x *ExportTile) HasResult() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_Result != nil
+}
+
+func (x *ExportTile) HasRowCount() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 10)
+}
+
+func (x *ExportTile) ClearTitle() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
+	x.xxx_hidden_Title = nil
+}
+
+func (x *ExportTile) ClearSize() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 1)
+	x.xxx_hidden_Size = TileSize_TILE_SIZE_UNSPECIFIED
+}
+
+func (x *ExportTile) ClearState() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 2)
+	x.xxx_hidden_State = TileState_TILE_STATE_UNSPECIFIED
+}
+
+func (x *ExportTile) ClearSql() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 3)
+	x.xxx_hidden_Sql = nil
+}
+
+func (x *ExportTile) ClearTime() {
+	x.xxx_hidden_Time = nil
+}
+
+func (x *ExportTile) ClearLight() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 5)
+	x.xxx_hidden_Light = nil
+}
+
+func (x *ExportTile) ClearDark() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 6)
+	x.xxx_hidden_Dark = nil
+}
+
+func (x *ExportTile) ClearDescription() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 7)
+	x.xxx_hidden_Description = nil
+}
+
+func (x *ExportTile) ClearResult() {
+	x.xxx_hidden_Result = nil
+}
+
+func (x *ExportTile) ClearRowCount() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 10)
+	x.xxx_hidden_RowCount = 0
+}
+
+type ExportTile_builder struct {
+	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
+
+	Title *string
+	Size  *TileSize
+	State *TileState
+	// sql is the chart's statement, in the file only with include_sql.
+	Sql *string
+	// time is when the chart's rows were read, or when its statement failed.
+	Time *timestamppb.Timestamp
+	// light and dark are the chart drawn as a PNG in each scheme, both empty where the screen draws none.
+	Light []byte
+	Dark  []byte
+	// description says what the picture plots, for a reader who cannot see it.
+	Description *string
+	// notes say what the picture leaves out, and why.
+	Notes []string
+	// result is the columns the chart draws, with their rows.
+	Result *ResultSet
+	// row_count is every row the statement produced, the ones result does not hold included.
+	RowCount *uint64
+}
+
+func (b0 ExportTile_builder) Build() *ExportTile {
+	m0 := &ExportTile{}
+	b, x := &b0, m0
+	_, _ = b, x
+	if b.Title != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 11)
+		x.xxx_hidden_Title = b.Title
+	}
+	if b.Size != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 11)
+		x.xxx_hidden_Size = *b.Size
+	}
+	if b.State != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 11)
+		x.xxx_hidden_State = *b.State
+	}
+	if b.Sql != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 11)
+		x.xxx_hidden_Sql = b.Sql
+	}
+	x.xxx_hidden_Time = b.Time
+	if b.Light != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 11)
+		x.xxx_hidden_Light = b.Light
+	}
+	if b.Dark != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 6, 11)
+		x.xxx_hidden_Dark = b.Dark
+	}
+	if b.Description != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 7, 11)
+		x.xxx_hidden_Description = b.Description
+	}
+	x.xxx_hidden_Notes = b.Notes
+	x.xxx_hidden_Result = b.Result
+	if b.RowCount != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 10, 11)
+		x.xxx_hidden_RowCount = *b.RowCount
+	}
+	return m0
+}
+
+type ExportDashboardResponse struct {
+	state                  protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Html        *string                `protobuf:"bytes,1,opt,name=html"`
+	XXX_raceDetectHookData protoimpl.RaceDetectHookData
+	XXX_presence           [1]uint32
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
+}
+
+func (x *ExportDashboardResponse) Reset() {
+	*x = ExportDashboardResponse{}
+	mi := &file_dbselect_v1_dashboard_service_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ExportDashboardResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ExportDashboardResponse) ProtoMessage() {}
+
+func (x *ExportDashboardResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_dbselect_v1_dashboard_service_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+func (x *ExportDashboardResponse) GetHtml() string {
+	if x != nil {
+		if x.xxx_hidden_Html != nil {
+			return *x.xxx_hidden_Html
+		}
+		return ""
+	}
+	return ""
+}
+
+func (x *ExportDashboardResponse) SetHtml(v string) {
+	x.xxx_hidden_Html = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 1)
+}
+
+func (x *ExportDashboardResponse) HasHtml() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 0)
+}
+
+func (x *ExportDashboardResponse) ClearHtml() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
+	x.xxx_hidden_Html = nil
+}
+
+type ExportDashboardResponse_builder struct {
+	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
+
+	Html *string
+}
+
+func (b0 ExportDashboardResponse_builder) Build() *ExportDashboardResponse {
+	m0 := &ExportDashboardResponse{}
+	b, x := &b0, m0
+	_, _ = b, x
+	if b.Html != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 1)
+		x.xxx_hidden_Html = b.Html
+	}
+	return m0
+}
+
 var File_dbselect_v1_dashboard_service_proto protoreflect.FileDescriptor
 
 const file_dbselect_v1_dashboard_service_proto_rawDesc = "" +
 	"\n" +
-	"#dbselect/v1/dashboard_service.proto\x12\vdbselect.v1\x1a\x1bdbselect/v1/dashboard.proto\"\x17\n" +
+	"#dbselect/v1/dashboard_service.proto\x12\vdbselect.v1\x1a\x1bdbselect/v1/dashboard.proto\x1a\x18dbselect/v1/result.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x17\n" +
 	"\x15ListDashboardsRequest\"P\n" +
 	"\x16ListDashboardsResponse\x126\n" +
 	"\n" +
@@ -685,51 +1379,97 @@ const file_dbselect_v1_dashboard_service_proto_rawDesc = "" +
 	"\tdashboard\x18\x01 \x01(\v2\x16.dbselect.v1.DashboardR\tdashboard\"(\n" +
 	"\x16DeleteDashboardRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"\x19\n" +
-	"\x17DeleteDashboardResponse2\xe1\x03\n" +
+	"\x17DeleteDashboardResponse\"\xcd\x01\n" +
+	"\x16ExportDashboardRequest\x12\x14\n" +
+	"\x05title\x18\x01 \x01(\tR\x05title\x12\x1e\n" +
+	"\n" +
+	"connection\x18\x02 \x01(\tR\n" +
+	"connection\x12-\n" +
+	"\x12include_connection\x18\x03 \x01(\bR\x11includeConnection\x12\x1f\n" +
+	"\vinclude_sql\x18\x04 \x01(\bR\n" +
+	"includeSql\x12-\n" +
+	"\x05tiles\x18\x05 \x03(\v2\x17.dbselect.v1.ExportTileR\x05tiles\"\xec\x02\n" +
+	"\n" +
+	"ExportTile\x12\x14\n" +
+	"\x05title\x18\x01 \x01(\tR\x05title\x12)\n" +
+	"\x04size\x18\x02 \x01(\x0e2\x15.dbselect.v1.TileSizeR\x04size\x12,\n" +
+	"\x05state\x18\x03 \x01(\x0e2\x16.dbselect.v1.TileStateR\x05state\x12\x10\n" +
+	"\x03sql\x18\x04 \x01(\tR\x03sql\x12.\n" +
+	"\x04time\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\x04time\x12\x14\n" +
+	"\x05light\x18\x06 \x01(\fR\x05light\x12\x12\n" +
+	"\x04dark\x18\a \x01(\fR\x04dark\x12 \n" +
+	"\vdescription\x18\b \x01(\tR\vdescription\x12\x14\n" +
+	"\x05notes\x18\t \x03(\tR\x05notes\x12.\n" +
+	"\x06result\x18\n" +
+	" \x01(\v2\x16.dbselect.v1.ResultSetR\x06result\x12\x1b\n" +
+	"\trow_count\x18\v \x01(\x04R\browCount\"-\n" +
+	"\x17ExportDashboardResponse\x12\x12\n" +
+	"\x04html\x18\x01 \x01(\tR\x04html*h\n" +
+	"\tTileState\x12\x1a\n" +
+	"\x16TILE_STATE_UNSPECIFIED\x10\x00\x12\x13\n" +
+	"\x0fTILE_STATE_READ\x10\x01\x12\x15\n" +
+	"\x11TILE_STATE_FAILED\x10\x02\x12\x13\n" +
+	"\x0fTILE_STATE_GONE\x10\x032\xbf\x04\n" +
 	"\x10DashboardService\x12^\n" +
 	"\x0eListDashboards\x12\".dbselect.v1.ListDashboardsRequest\x1a#.dbselect.v1.ListDashboardsResponse\"\x03\x90\x02\x01\x12S\n" +
 	"\fGetDashboard\x12 .dbselect.v1.GetDashboardRequest\x1a!.dbselect.v1.GetDashboardResponse\x12\\\n" +
 	"\x0fCreateDashboard\x12#.dbselect.v1.CreateDashboardRequest\x1a$.dbselect.v1.CreateDashboardResponse\x12\\\n" +
 	"\x0fUpdateDashboard\x12#.dbselect.v1.UpdateDashboardRequest\x1a$.dbselect.v1.UpdateDashboardResponse\x12\\\n" +
-	"\x0fDeleteDashboard\x12#.dbselect.v1.DeleteDashboardRequest\x1a$.dbselect.v1.DeleteDashboardResponseB\xae\x01\n" +
+	"\x0fDeleteDashboard\x12#.dbselect.v1.DeleteDashboardRequest\x1a$.dbselect.v1.DeleteDashboardResponse\x12\\\n" +
+	"\x0fExportDashboard\x12#.dbselect.v1.ExportDashboardRequest\x1a$.dbselect.v1.ExportDashboardResponseB\xae\x01\n" +
 	"\x0fcom.dbselect.v1B\x15DashboardServiceProtoZ9github.com/MicahParks/dbselect/gen/dbselect/v1;dbselectv1\xa2\x02\x03DXX\xaa\x02\vDbselect.V1\xca\x02\vDbselect\\V1\xe2\x02\x17Dbselect\\V1\\GPBMetadata\xea\x02\fDbselect::V1b\beditionsp\xe9\a"
 
-var file_dbselect_v1_dashboard_service_proto_msgTypes = make([]protoimpl.MessageInfo, 10)
+var file_dbselect_v1_dashboard_service_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
+var file_dbselect_v1_dashboard_service_proto_msgTypes = make([]protoimpl.MessageInfo, 13)
 var file_dbselect_v1_dashboard_service_proto_goTypes = []any{
-	(*ListDashboardsRequest)(nil),   // 0: dbselect.v1.ListDashboardsRequest
-	(*ListDashboardsResponse)(nil),  // 1: dbselect.v1.ListDashboardsResponse
-	(*GetDashboardRequest)(nil),     // 2: dbselect.v1.GetDashboardRequest
-	(*GetDashboardResponse)(nil),    // 3: dbselect.v1.GetDashboardResponse
-	(*CreateDashboardRequest)(nil),  // 4: dbselect.v1.CreateDashboardRequest
-	(*CreateDashboardResponse)(nil), // 5: dbselect.v1.CreateDashboardResponse
-	(*UpdateDashboardRequest)(nil),  // 6: dbselect.v1.UpdateDashboardRequest
-	(*UpdateDashboardResponse)(nil), // 7: dbselect.v1.UpdateDashboardResponse
-	(*DeleteDashboardRequest)(nil),  // 8: dbselect.v1.DeleteDashboardRequest
-	(*DeleteDashboardResponse)(nil), // 9: dbselect.v1.DeleteDashboardResponse
-	(*Dashboard)(nil),               // 10: dbselect.v1.Dashboard
+	(TileState)(0),                  // 0: dbselect.v1.TileState
+	(*ListDashboardsRequest)(nil),   // 1: dbselect.v1.ListDashboardsRequest
+	(*ListDashboardsResponse)(nil),  // 2: dbselect.v1.ListDashboardsResponse
+	(*GetDashboardRequest)(nil),     // 3: dbselect.v1.GetDashboardRequest
+	(*GetDashboardResponse)(nil),    // 4: dbselect.v1.GetDashboardResponse
+	(*CreateDashboardRequest)(nil),  // 5: dbselect.v1.CreateDashboardRequest
+	(*CreateDashboardResponse)(nil), // 6: dbselect.v1.CreateDashboardResponse
+	(*UpdateDashboardRequest)(nil),  // 7: dbselect.v1.UpdateDashboardRequest
+	(*UpdateDashboardResponse)(nil), // 8: dbselect.v1.UpdateDashboardResponse
+	(*DeleteDashboardRequest)(nil),  // 9: dbselect.v1.DeleteDashboardRequest
+	(*DeleteDashboardResponse)(nil), // 10: dbselect.v1.DeleteDashboardResponse
+	(*ExportDashboardRequest)(nil),  // 11: dbselect.v1.ExportDashboardRequest
+	(*ExportTile)(nil),              // 12: dbselect.v1.ExportTile
+	(*ExportDashboardResponse)(nil), // 13: dbselect.v1.ExportDashboardResponse
+	(*Dashboard)(nil),               // 14: dbselect.v1.Dashboard
+	(TileSize)(0),                   // 15: dbselect.v1.TileSize
+	(*timestamppb.Timestamp)(nil),   // 16: google.protobuf.Timestamp
+	(*ResultSet)(nil),               // 17: dbselect.v1.ResultSet
 }
 var file_dbselect_v1_dashboard_service_proto_depIdxs = []int32{
-	10, // 0: dbselect.v1.ListDashboardsResponse.dashboards:type_name -> dbselect.v1.Dashboard
-	10, // 1: dbselect.v1.GetDashboardResponse.dashboard:type_name -> dbselect.v1.Dashboard
-	10, // 2: dbselect.v1.CreateDashboardRequest.dashboard:type_name -> dbselect.v1.Dashboard
-	10, // 3: dbselect.v1.CreateDashboardResponse.dashboard:type_name -> dbselect.v1.Dashboard
-	10, // 4: dbselect.v1.UpdateDashboardRequest.dashboard:type_name -> dbselect.v1.Dashboard
-	10, // 5: dbselect.v1.UpdateDashboardResponse.dashboard:type_name -> dbselect.v1.Dashboard
-	0,  // 6: dbselect.v1.DashboardService.ListDashboards:input_type -> dbselect.v1.ListDashboardsRequest
-	2,  // 7: dbselect.v1.DashboardService.GetDashboard:input_type -> dbselect.v1.GetDashboardRequest
-	4,  // 8: dbselect.v1.DashboardService.CreateDashboard:input_type -> dbselect.v1.CreateDashboardRequest
-	6,  // 9: dbselect.v1.DashboardService.UpdateDashboard:input_type -> dbselect.v1.UpdateDashboardRequest
-	8,  // 10: dbselect.v1.DashboardService.DeleteDashboard:input_type -> dbselect.v1.DeleteDashboardRequest
-	1,  // 11: dbselect.v1.DashboardService.ListDashboards:output_type -> dbselect.v1.ListDashboardsResponse
-	3,  // 12: dbselect.v1.DashboardService.GetDashboard:output_type -> dbselect.v1.GetDashboardResponse
-	5,  // 13: dbselect.v1.DashboardService.CreateDashboard:output_type -> dbselect.v1.CreateDashboardResponse
-	7,  // 14: dbselect.v1.DashboardService.UpdateDashboard:output_type -> dbselect.v1.UpdateDashboardResponse
-	9,  // 15: dbselect.v1.DashboardService.DeleteDashboard:output_type -> dbselect.v1.DeleteDashboardResponse
-	11, // [11:16] is the sub-list for method output_type
-	6,  // [6:11] is the sub-list for method input_type
-	6,  // [6:6] is the sub-list for extension type_name
-	6,  // [6:6] is the sub-list for extension extendee
-	0,  // [0:6] is the sub-list for field type_name
+	14, // 0: dbselect.v1.ListDashboardsResponse.dashboards:type_name -> dbselect.v1.Dashboard
+	14, // 1: dbselect.v1.GetDashboardResponse.dashboard:type_name -> dbselect.v1.Dashboard
+	14, // 2: dbselect.v1.CreateDashboardRequest.dashboard:type_name -> dbselect.v1.Dashboard
+	14, // 3: dbselect.v1.CreateDashboardResponse.dashboard:type_name -> dbselect.v1.Dashboard
+	14, // 4: dbselect.v1.UpdateDashboardRequest.dashboard:type_name -> dbselect.v1.Dashboard
+	14, // 5: dbselect.v1.UpdateDashboardResponse.dashboard:type_name -> dbselect.v1.Dashboard
+	12, // 6: dbselect.v1.ExportDashboardRequest.tiles:type_name -> dbselect.v1.ExportTile
+	15, // 7: dbselect.v1.ExportTile.size:type_name -> dbselect.v1.TileSize
+	0,  // 8: dbselect.v1.ExportTile.state:type_name -> dbselect.v1.TileState
+	16, // 9: dbselect.v1.ExportTile.time:type_name -> google.protobuf.Timestamp
+	17, // 10: dbselect.v1.ExportTile.result:type_name -> dbselect.v1.ResultSet
+	1,  // 11: dbselect.v1.DashboardService.ListDashboards:input_type -> dbselect.v1.ListDashboardsRequest
+	3,  // 12: dbselect.v1.DashboardService.GetDashboard:input_type -> dbselect.v1.GetDashboardRequest
+	5,  // 13: dbselect.v1.DashboardService.CreateDashboard:input_type -> dbselect.v1.CreateDashboardRequest
+	7,  // 14: dbselect.v1.DashboardService.UpdateDashboard:input_type -> dbselect.v1.UpdateDashboardRequest
+	9,  // 15: dbselect.v1.DashboardService.DeleteDashboard:input_type -> dbselect.v1.DeleteDashboardRequest
+	11, // 16: dbselect.v1.DashboardService.ExportDashboard:input_type -> dbselect.v1.ExportDashboardRequest
+	2,  // 17: dbselect.v1.DashboardService.ListDashboards:output_type -> dbselect.v1.ListDashboardsResponse
+	4,  // 18: dbselect.v1.DashboardService.GetDashboard:output_type -> dbselect.v1.GetDashboardResponse
+	6,  // 19: dbselect.v1.DashboardService.CreateDashboard:output_type -> dbselect.v1.CreateDashboardResponse
+	8,  // 20: dbselect.v1.DashboardService.UpdateDashboard:output_type -> dbselect.v1.UpdateDashboardResponse
+	10, // 21: dbselect.v1.DashboardService.DeleteDashboard:output_type -> dbselect.v1.DeleteDashboardResponse
+	13, // 22: dbselect.v1.DashboardService.ExportDashboard:output_type -> dbselect.v1.ExportDashboardResponse
+	17, // [17:23] is the sub-list for method output_type
+	11, // [11:17] is the sub-list for method input_type
+	11, // [11:11] is the sub-list for extension type_name
+	11, // [11:11] is the sub-list for extension extendee
+	0,  // [0:11] is the sub-list for field type_name
 }
 
 func init() { file_dbselect_v1_dashboard_service_proto_init() }
@@ -738,18 +1478,20 @@ func file_dbselect_v1_dashboard_service_proto_init() {
 		return
 	}
 	file_dbselect_v1_dashboard_proto_init()
+	file_dbselect_v1_result_proto_init()
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_dbselect_v1_dashboard_service_proto_rawDesc), len(file_dbselect_v1_dashboard_service_proto_rawDesc)),
-			NumEnums:      0,
-			NumMessages:   10,
+			NumEnums:      1,
+			NumMessages:   13,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
 		GoTypes:           file_dbselect_v1_dashboard_service_proto_goTypes,
 		DependencyIndexes: file_dbselect_v1_dashboard_service_proto_depIdxs,
+		EnumInfos:         file_dbselect_v1_dashboard_service_proto_enumTypes,
 		MessageInfos:      file_dbselect_v1_dashboard_service_proto_msgTypes,
 	}.Build()
 	File_dbselect_v1_dashboard_service_proto = out.File

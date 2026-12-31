@@ -3,6 +3,8 @@ edition = "2024";
 package dbselect.v1;
 
 import "dbselect/v1/dashboard.proto";
+import "dbselect/v1/result.proto";
+import "google/protobuf/timestamp.proto";
 
 // DashboardService keeps dashboards: the ones saved in the config file, and the ones in memory that an AI client made.
 service DashboardService {
@@ -19,6 +21,9 @@ service DashboardService {
   rpc UpdateDashboard(UpdateDashboardRequest) returns (UpdateDashboardResponse);
   // DeleteDashboard removes the dashboard, never its charts.
   rpc DeleteDashboard(DeleteDashboardRequest) returns (DeleteDashboardResponse);
+  // ExportDashboard writes a dashboard as one HTML file that opens offline in any browser, from what the caller's
+  // screen shows of it. It runs no statement.
+  rpc ExportDashboard(ExportDashboardRequest) returns (ExportDashboardResponse);
 }
 
 message ListDashboardsRequest {}
@@ -56,3 +61,49 @@ message DeleteDashboardRequest {
 }
 
 message DeleteDashboardResponse {}
+
+// TileState is what a screen shows of a tile when its dashboard is exported.
+enum TileState {
+  // The chart's statement has not come back yet.
+  TILE_STATE_UNSPECIFIED = 0;
+  TILE_STATE_READ = 1;
+  TILE_STATE_FAILED = 2;
+  // The chart was deleted.
+  TILE_STATE_GONE = 3;
+}
+
+message ExportDashboardRequest {
+  string title = 1;
+  // connection is the saved connection's name, in the file only with include_connection.
+  string connection = 2;
+  bool include_connection = 3;
+  // include_sql puts each chart's statement in the file.
+  bool include_sql = 4;
+  repeated ExportTile tiles = 5;
+}
+
+// ExportTile is one tile as the screen shows it. Everything after time is a read tile's alone.
+message ExportTile {
+  string title = 1;
+  TileSize size = 2;
+  TileState state = 3;
+  // sql is the chart's statement, in the file only with include_sql.
+  string sql = 4;
+  // time is when the chart's rows were read, or when its statement failed.
+  google.protobuf.Timestamp time = 5;
+  // light and dark are the chart drawn as a PNG in each scheme, both empty where the screen draws none.
+  bytes light = 6;
+  bytes dark = 7;
+  // description says what the picture plots, for a reader who cannot see it.
+  string description = 8;
+  // notes say what the picture leaves out, and why.
+  repeated string notes = 9;
+  // result is the columns the chart draws, with their rows.
+  ResultSet result = 10;
+  // row_count is every row the statement produced, the ones result does not hold included.
+  uint64 row_count = 11;
+}
+
+message ExportDashboardResponse {
+  string html = 1;
+}

@@ -39,6 +39,9 @@ const (
 	// DashboardServiceDeleteDashboardProcedure is the procedure name of the DashboardService's
 	// DeleteDashboard RPC.
 	DashboardServiceDeleteDashboardProcedure = "/dbselect.v1.DashboardService/DeleteDashboard"
+	// DashboardServiceExportDashboardProcedure is the procedure name of the DashboardService's
+	// ExportDashboard RPC.
+	DashboardServiceExportDashboardProcedure = "/dbselect.v1.DashboardService/ExportDashboard"
 )
 
 var (
@@ -78,6 +81,13 @@ var (
 			Procedure:  DashboardServiceDeleteDashboardProcedure,
 		}
 	})
+	dashboardServiceExportDashboardSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_dbselect_v1_dashboard_service_proto.Services().ByName("DashboardService").Methods().ByName("ExportDashboard"),
+			Procedure:  DashboardServiceExportDashboardProcedure,
+		}
+	})
 )
 
 // DashboardServiceClient is a client for the dbselect.v1.DashboardService service.
@@ -93,6 +103,9 @@ type DashboardServiceClient interface {
 	UpdateDashboard(context.Context, *v1.UpdateDashboardRequest) (*v1.UpdateDashboardResponse, error)
 	// DeleteDashboard removes the dashboard, never its charts.
 	DeleteDashboard(context.Context, *v1.DeleteDashboardRequest) (*v1.DeleteDashboardResponse, error)
+	// ExportDashboard writes a dashboard as one HTML file that opens offline in any browser, from what the caller's
+	// screen shows of it. It runs no statement.
+	ExportDashboard(context.Context, *v1.ExportDashboardRequest) (*v1.ExportDashboardResponse, error)
 }
 
 // NewDashboardServiceClient constructs a client for the dbselect.v1.DashboardService service.
@@ -114,6 +127,9 @@ type DashboardServiceHandler interface {
 	UpdateDashboard(context.Context, *v1.UpdateDashboardRequest) (*v1.UpdateDashboardResponse, error)
 	// DeleteDashboard removes the dashboard, never its charts.
 	DeleteDashboard(context.Context, *v1.DeleteDashboardRequest) (*v1.DeleteDashboardResponse, error)
+	// ExportDashboard writes a dashboard as one HTML file that opens offline in any browser, from what the caller's
+	// screen shows of it. It runs no statement.
+	ExportDashboard(context.Context, *v1.ExportDashboardRequest) (*v1.ExportDashboardResponse, error)
 }
 
 // RegisterDashboardServiceHandler registers svc as the dbselect.v1.DashboardService implementation
@@ -126,6 +142,7 @@ func RegisterDashboardServiceHandler(server *connect.Server, svc DashboardServic
 		connect.Method{Spec: dashboardServiceCreateDashboardSpec(), Handler: adapter.createDashboard},
 		connect.Method{Spec: dashboardServiceUpdateDashboardSpec(), Handler: adapter.updateDashboard},
 		connect.Method{Spec: dashboardServiceDeleteDashboardSpec(), Handler: adapter.deleteDashboard},
+		connect.Method{Spec: dashboardServiceExportDashboardSpec(), Handler: adapter.exportDashboard},
 	)
 }
 
@@ -150,6 +167,10 @@ func (UnimplementedDashboardServiceHandler) UpdateDashboard(context.Context, *v1
 
 func (UnimplementedDashboardServiceHandler) DeleteDashboard(context.Context, *v1.DeleteDashboardRequest) (*v1.DeleteDashboardResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "dbselect.v1.DashboardService.DeleteDashboard is not implemented")
+}
+
+func (UnimplementedDashboardServiceHandler) ExportDashboard(context.Context, *v1.ExportDashboardRequest) (*v1.ExportDashboardResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "dbselect.v1.DashboardService.ExportDashboard is not implemented")
 }
 
 type dashboardServiceClient struct {
@@ -191,6 +212,14 @@ func (c *dashboardServiceClient) UpdateDashboard(ctx context.Context, req *v1.Up
 func (c *dashboardServiceClient) DeleteDashboard(ctx context.Context, req *v1.DeleteDashboardRequest) (*v1.DeleteDashboardResponse, error) {
 	var res v1.DeleteDashboardResponse
 	if err := c.client.CallUnary(ctx, dashboardServiceDeleteDashboardSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *dashboardServiceClient) ExportDashboard(ctx context.Context, req *v1.ExportDashboardRequest) (*v1.ExportDashboardResponse, error) {
+	var res v1.ExportDashboardResponse
+	if err := c.client.CallUnary(ctx, dashboardServiceExportDashboardSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -252,6 +281,18 @@ func (h dashboardServiceHandler) deleteDashboard(ctx context.Context, _ connect.
 		return err
 	}
 	res, err := h.svc.DeleteDashboard(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h dashboardServiceHandler) exportDashboard(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ExportDashboardRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ExportDashboard(ctx, &req)
 	if err != nil {
 		return err
 	}

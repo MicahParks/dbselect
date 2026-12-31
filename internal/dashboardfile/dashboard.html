@@ -1,0 +1,82 @@
+<a class="skip" href="#charts">Skip to the charts</a>
+<div class="page">
+<header class="doc-head">
+<p class="kicker">Dashboard</p>
+<h1>{{.Title}}</h1>
+<dl class="facts">
+{{- if not .Latest.IsZero}}
+<div><dt>Read</dt><dd><time datetime="{{iso .Latest}}">{{stamp .Latest}}</time></dd></div>
+{{- end}}
+<div><dt>Charts</dt><dd>{{len .Tiles}}</dd></div>
+{{- with .Connection}}
+<div><dt>Connection</dt><dd>{{.}}</dd></div>
+{{- end}}
+</dl>
+<p class="note">A snapshot. These numbers were read once, at the times shown, and do not update.</p>
+{{- with .Missing}}
+<p class="note note-warn"><strong>{{.Without}} no numbers.</strong> {{.Why}}.</p>
+{{- end}}
+</header>
+<main id="charts" class="tiles">
+{{- range $i, $tile := .Tiles}}
+<article class="tile{{if not .Picture}} tile-none{{end}}" data-size="{{.Size}}" aria-labelledby="chart-{{$i}}">
+<header class="tile-head">
+<h2 id="chart-{{$i}}">{{.Title}}</h2>
+<p class="read">
+{{- if eq .State "read"}}Read {{template "time" .}}
+{{- else if eq .State "failed"}}Failed{{if not .Time.IsZero}} {{template "time" .}}{{end}}
+{{- else if eq .State "gone"}}Deleted
+{{- else}}Still running{{end}}</p>
+</header>
+{{- if eq .State "failed"}}
+<p class="note note-bad"><strong>This chart's statement failed, so it has no picture and no numbers.</strong></p>
+{{- else if eq .State "gone"}}
+<p class="note"><strong>This chart was deleted, so it has no picture and no numbers.</strong></p>
+{{- else if ne .State "read"}}
+<p class="note"><strong>This chart was still running when the dashboard was exported, so it has no picture and no numbers.</strong></p>
+{{- else}}
+{{- if not .Rows}}
+<p class="note"><strong>Its statement returned no rows.</strong></p>
+{{- else}}
+{{- with .Picture}}
+<figure class="chart"{{if $tile.Broad}} tabindex="0" aria-label="{{$tile.Title}}"{{end}}>
+<picture><source media="screen and (prefers-color-scheme: dark)" srcset="{{.Dark}}"><img src="{{.Light}}" width="{{.Width}}" height="{{.Height}}" alt="{{$tile.Description}}"></picture>
+{{- with $tile.Notes}}
+<figcaption>{{range $n, $note := .}}{{if $n}} {{end}}{{$note}}{{end}}</figcaption>
+{{- end}}
+</figure>
+{{- else}}
+<p class="note"><strong>This chart could not be drawn from its rows, so it has no picture.</strong></p>
+{{- end}}
+{{- if .Columns}}
+<section class="tile-part" aria-labelledby="chart-{{$i}}-numbers">
+<h3 class="kicker" id="chart-{{$i}}-numbers">Numbers <span class="tag {{if .Cut}}tag-warn{{else}}tag-quiet{{end}}">{{if .Cut}}Cut short: {{number (len .Rows)}} of {{end}}{{rows .RowCount}}</span></h3>
+<div class="scroll" tabindex="0" role="region" aria-labelledby="chart-{{$i}} chart-{{$i}}-numbers">
+<table class="data">
+<caption>The numbers of {{.Title}}</caption>
+<thead><tr>{{range .Columns}}<th scope="col"{{if .Number}} class="num"{{end}}>{{.Name}}</th>{{end}}</tr></thead>
+<tbody>
+{{- range .Rows}}
+<tr>{{range $c, $cell := .}}{{if .Unset}}<td class="none{{if (index $tile.Columns $c).Number}} num{{end}}">{{.Unset}}</td>{{else if eq $c 0}}<th scope="row"{{if (index $tile.Columns $c).Number}} class="num"{{end}}>{{.Text}}</th>{{else}}<td{{if (index $tile.Columns $c).Number}} class="num"{{end}}>{{.Text}}</td>{{end}}{{end}}</tr>
+{{- end}}
+</tbody>
+</table>
+</div>
+</section>
+{{- end}}
+{{- end}}
+{{- end}}
+{{- with .SQL}}
+<section class="tile-part" aria-labelledby="chart-{{$i}}-sql">
+<h3 class="kicker" id="chart-{{$i}}-sql">SQL</h3>
+<pre class="code" tabindex="0" role="region" aria-labelledby="chart-{{$i}} chart-{{$i}}-sql">{{.}}</pre>
+</section>
+{{- end}}
+</article>
+{{- end}}
+</main>
+<footer class="doc-foot">
+<p>Exported from dbSelect. This file holds no script and loads nothing from a network.</p>
+</footer>
+</div>
+{{- define "time"}}<time datetime="{{iso .Time}}">{{.Clock}}</time>{{end}}

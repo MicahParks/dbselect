@@ -187,6 +187,42 @@ The **Refresh** menu runs every tile's statement again, each on its own, while t
 
 Dashboards are kept and exported with their connection, as charts are. A saved dashboard holds only saved charts, so saving it saves any unsaved chart on it. Deleting a chart takes it off every dashboard.
 
+To show a dashboard to someone without dbSelect, [send it as a file](#send-a-dashboard).
+
+## Send a dashboard
+
+Export a dashboard as one HTML file, and anyone can open it in a browser without dbSelect, a connection, or a network.
+
+1. Open the dashboard's tab and choose **Export as HTML…**.
+2. Tick what else the file should hold, if anything.
+3. Choose **Export**.
+
+The file holds the dashboard as it's drawn at that moment, your unsaved changes included, and no statement runs again. To send newer numbers, choose **Run again** first.
+
+For each chart, the file has:
+
+- its picture, which follows the light or dark scheme of the reader's browser
+- its numbers, in a table of the columns the chart draws
+- when it was read
+- how many of the statement's rows it holds, if they were cut short
+
+<Warning>
+  Whoever gets the file can read every number in its tables, not only what the pictures show.
+</Warning>
+
+Two things are in the file only if you tick them, each time you export:
+
+| Option                    | What it adds                                                                      |
+| ------------------------- | --------------------------------------------------------------------------------- |
+| **The SQL of each chart** | Each chart's statement, with the names and values written in it.                  |
+| **The connection's name** | The saved connection's name. Its host, login, and password are never in the file. |
+
+A chart that failed or is still running is in the file as a note, with no picture and no numbers. The note never holds the database's error.
+
+A column the statement returns and the chart doesn't draw is left out. The pictures have no tooltips, so a tooltip's columns are in the table.
+
+To make a PDF, open the file in a browser and print it: every table prints whole.
+
 ## Export a chart
 
 **Export**, over a result's chart or in a chart's tab, makes a PNG image of the chart.

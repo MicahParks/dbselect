@@ -2,17 +2,21 @@
 // @generated from file dbselect/v1/dashboard_service.proto (package dbselect.v1, edition 2024)
 /* eslint-disable */
 
-import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
-import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
-import type { Dashboard } from "./dashboard_pb";
+import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
+import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
+import type { Dashboard, TileSize } from "./dashboard_pb";
 import { file_dbselect_v1_dashboard } from "./dashboard_pb";
+import type { ResultSet } from "./result_pb";
+import { file_dbselect_v1_result } from "./result_pb";
+import type { Timestamp } from "@bufbuild/protobuf/wkt";
+import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
 import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file dbselect/v1/dashboard_service.proto.
  */
 export const file_dbselect_v1_dashboard_service: GenFile = /*@__PURE__*/
-  fileDesc("CiNkYnNlbGVjdC92MS9kYXNoYm9hcmRfc2VydmljZS5wcm90bxILZGJzZWxlY3QudjEiFwoVTGlzdERhc2hib2FyZHNSZXF1ZXN0IkQKFkxpc3REYXNoYm9hcmRzUmVzcG9uc2USKgoKZGFzaGJvYXJkcxgBIAMoCzIWLmRic2VsZWN0LnYxLkRhc2hib2FyZCIhChNHZXREYXNoYm9hcmRSZXF1ZXN0EgoKAmlkGAEgASgJIkEKFEdldERhc2hib2FyZFJlc3BvbnNlEikKCWRhc2hib2FyZBgBIAEoCzIWLmRic2VsZWN0LnYxLkRhc2hib2FyZCJDChZDcmVhdGVEYXNoYm9hcmRSZXF1ZXN0EikKCWRhc2hib2FyZBgBIAEoCzIWLmRic2VsZWN0LnYxLkRhc2hib2FyZCJEChdDcmVhdGVEYXNoYm9hcmRSZXNwb25zZRIpCglkYXNoYm9hcmQYASABKAsyFi5kYnNlbGVjdC52MS5EYXNoYm9hcmQiQwoWVXBkYXRlRGFzaGJvYXJkUmVxdWVzdBIpCglkYXNoYm9hcmQYASABKAsyFi5kYnNlbGVjdC52MS5EYXNoYm9hcmQiRAoXVXBkYXRlRGFzaGJvYXJkUmVzcG9uc2USKQoJZGFzaGJvYXJkGAEgASgLMhYuZGJzZWxlY3QudjEuRGFzaGJvYXJkIiQKFkRlbGV0ZURhc2hib2FyZFJlcXVlc3QSCgoCaWQYASABKAkiGQoXRGVsZXRlRGFzaGJvYXJkUmVzcG9uc2Uy4QMKEERhc2hib2FyZFNlcnZpY2USXgoOTGlzdERhc2hib2FyZHMSIi5kYnNlbGVjdC52MS5MaXN0RGFzaGJvYXJkc1JlcXVlc3QaIy5kYnNlbGVjdC52MS5MaXN0RGFzaGJvYXJkc1Jlc3BvbnNlIgOQAgESUwoMR2V0RGFzaGJvYXJkEiAuZGJzZWxlY3QudjEuR2V0RGFzaGJvYXJkUmVxdWVzdBohLmRic2VsZWN0LnYxLkdldERhc2hib2FyZFJlc3BvbnNlElwKD0NyZWF0ZURhc2hib2FyZBIjLmRic2VsZWN0LnYxLkNyZWF0ZURhc2hib2FyZFJlcXVlc3QaJC5kYnNlbGVjdC52MS5DcmVhdGVEYXNoYm9hcmRSZXNwb25zZRJcCg9VcGRhdGVEYXNoYm9hcmQSIy5kYnNlbGVjdC52MS5VcGRhdGVEYXNoYm9hcmRSZXF1ZXN0GiQuZGJzZWxlY3QudjEuVXBkYXRlRGFzaGJvYXJkUmVzcG9uc2USXAoPRGVsZXRlRGFzaGJvYXJkEiMuZGJzZWxlY3QudjEuRGVsZXRlRGFzaGJvYXJkUmVxdWVzdBokLmRic2VsZWN0LnYxLkRlbGV0ZURhc2hib2FyZFJlc3BvbnNlYghlZGl0aW9uc3DpBw", [file_dbselect_v1_dashboard]);
+  fileDesc("CiNkYnNlbGVjdC92MS9kYXNoYm9hcmRfc2VydmljZS5wcm90bxILZGJzZWxlY3QudjEiFwoVTGlzdERhc2hib2FyZHNSZXF1ZXN0IkQKFkxpc3REYXNoYm9hcmRzUmVzcG9uc2USKgoKZGFzaGJvYXJkcxgBIAMoCzIWLmRic2VsZWN0LnYxLkRhc2hib2FyZCIhChNHZXREYXNoYm9hcmRSZXF1ZXN0EgoKAmlkGAEgASgJIkEKFEdldERhc2hib2FyZFJlc3BvbnNlEikKCWRhc2hib2FyZBgBIAEoCzIWLmRic2VsZWN0LnYxLkRhc2hib2FyZCJDChZDcmVhdGVEYXNoYm9hcmRSZXF1ZXN0EikKCWRhc2hib2FyZBgBIAEoCzIWLmRic2VsZWN0LnYxLkRhc2hib2FyZCJEChdDcmVhdGVEYXNoYm9hcmRSZXNwb25zZRIpCglkYXNoYm9hcmQYASABKAsyFi5kYnNlbGVjdC52MS5EYXNoYm9hcmQiQwoWVXBkYXRlRGFzaGJvYXJkUmVxdWVzdBIpCglkYXNoYm9hcmQYASABKAsyFi5kYnNlbGVjdC52MS5EYXNoYm9hcmQiRAoXVXBkYXRlRGFzaGJvYXJkUmVzcG9uc2USKQoJZGFzaGJvYXJkGAEgASgLMhYuZGJzZWxlY3QudjEuRGFzaGJvYXJkIiQKFkRlbGV0ZURhc2hib2FyZFJlcXVlc3QSCgoCaWQYASABKAkiGQoXRGVsZXRlRGFzaGJvYXJkUmVzcG9uc2UilAEKFkV4cG9ydERhc2hib2FyZFJlcXVlc3QSDQoFdGl0bGUYASABKAkSEgoKY29ubmVjdGlvbhgCIAEoCRIaChJpbmNsdWRlX2Nvbm5lY3Rpb24YAyABKAgSEwoLaW5jbHVkZV9zcWwYBCABKAgSJgoFdGlsZXMYBSADKAsyFy5kYnNlbGVjdC52MS5FeHBvcnRUaWxlIpoCCgpFeHBvcnRUaWxlEg0KBXRpdGxlGAEgASgJEiMKBHNpemUYAiABKA4yFS5kYnNlbGVjdC52MS5UaWxlU2l6ZRIlCgVzdGF0ZRgDIAEoDjIWLmRic2VsZWN0LnYxLlRpbGVTdGF0ZRILCgNzcWwYBCABKAkSKAoEdGltZRgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDQoFbGlnaHQYBiABKAwSDAoEZGFyaxgHIAEoDBITCgtkZXNjcmlwdGlvbhgIIAEoCRINCgVub3RlcxgJIAMoCRImCgZyZXN1bHQYCiABKAsyFi5kYnNlbGVjdC52MS5SZXN1bHRTZXQSEQoJcm93X2NvdW50GAsgASgEIicKF0V4cG9ydERhc2hib2FyZFJlc3BvbnNlEgwKBGh0bWwYASABKAkqaAoJVGlsZVN0YXRlEhoKFlRJTEVfU1RBVEVfVU5TUEVDSUZJRUQQABITCg9USUxFX1NUQVRFX1JFQUQQARIVChFUSUxFX1NUQVRFX0ZBSUxFRBACEhMKD1RJTEVfU1RBVEVfR09ORRADMr8EChBEYXNoYm9hcmRTZXJ2aWNlEl4KDkxpc3REYXNoYm9hcmRzEiIuZGJzZWxlY3QudjEuTGlzdERhc2hib2FyZHNSZXF1ZXN0GiMuZGJzZWxlY3QudjEuTGlzdERhc2hib2FyZHNSZXNwb25zZSIDkAIBElMKDEdldERhc2hib2FyZBIgLmRic2VsZWN0LnYxLkdldERhc2hib2FyZFJlcXVlc3QaIS5kYnNlbGVjdC52MS5HZXREYXNoYm9hcmRSZXNwb25zZRJcCg9DcmVhdGVEYXNoYm9hcmQSIy5kYnNlbGVjdC52MS5DcmVhdGVEYXNoYm9hcmRSZXF1ZXN0GiQuZGJzZWxlY3QudjEuQ3JlYXRlRGFzaGJvYXJkUmVzcG9uc2USXAoPVXBkYXRlRGFzaGJvYXJkEiMuZGJzZWxlY3QudjEuVXBkYXRlRGFzaGJvYXJkUmVxdWVzdBokLmRic2VsZWN0LnYxLlVwZGF0ZURhc2hib2FyZFJlc3BvbnNlElwKD0RlbGV0ZURhc2hib2FyZBIjLmRic2VsZWN0LnYxLkRlbGV0ZURhc2hib2FyZFJlcXVlc3QaJC5kYnNlbGVjdC52MS5EZWxldGVEYXNoYm9hcmRSZXNwb25zZRJcCg9FeHBvcnREYXNoYm9hcmQSIy5kYnNlbGVjdC52MS5FeHBvcnREYXNoYm9hcmRSZXF1ZXN0GiQuZGJzZWxlY3QudjEuRXhwb3J0RGFzaGJvYXJkUmVzcG9uc2ViCGVkaXRpb25zcOkH", [file_dbselect_v1_dashboard, file_dbselect_v1_result, file_google_protobuf_timestamp]);
 
 /**
  * @generated from message dbselect.v1.ListDashboardsRequest
@@ -177,6 +181,184 @@ export const DeleteDashboardResponseSchema: GenMessage<DeleteDashboardResponse> 
   messageDesc(file_dbselect_v1_dashboard_service, 9);
 
 /**
+ * @generated from message dbselect.v1.ExportDashboardRequest
+ */
+export type ExportDashboardRequest = Message<"dbselect.v1.ExportDashboardRequest"> & {
+  /**
+   * @generated from field: string title = 1;
+   */
+  title: string;
+
+  /**
+   * connection is the saved connection's name, in the file only with include_connection.
+   *
+   * @generated from field: string connection = 2;
+   */
+  connection: string;
+
+  /**
+   * @generated from field: bool include_connection = 3;
+   */
+  includeConnection: boolean;
+
+  /**
+   * include_sql puts each chart's statement in the file.
+   *
+   * @generated from field: bool include_sql = 4;
+   */
+  includeSql: boolean;
+
+  /**
+   * @generated from field: repeated dbselect.v1.ExportTile tiles = 5;
+   */
+  tiles: ExportTile[];
+};
+
+/**
+ * Describes the message dbselect.v1.ExportDashboardRequest.
+ * Use `create(ExportDashboardRequestSchema)` to create a new message.
+ */
+export const ExportDashboardRequestSchema: GenMessage<ExportDashboardRequest> = /*@__PURE__*/
+  messageDesc(file_dbselect_v1_dashboard_service, 10);
+
+/**
+ * ExportTile is one tile as the screen shows it. Everything after time is a read tile's alone.
+ *
+ * @generated from message dbselect.v1.ExportTile
+ */
+export type ExportTile = Message<"dbselect.v1.ExportTile"> & {
+  /**
+   * @generated from field: string title = 1;
+   */
+  title: string;
+
+  /**
+   * @generated from field: dbselect.v1.TileSize size = 2;
+   */
+  size: TileSize;
+
+  /**
+   * @generated from field: dbselect.v1.TileState state = 3;
+   */
+  state: TileState;
+
+  /**
+   * sql is the chart's statement, in the file only with include_sql.
+   *
+   * @generated from field: string sql = 4;
+   */
+  sql: string;
+
+  /**
+   * time is when the chart's rows were read, or when its statement failed.
+   *
+   * @generated from field: google.protobuf.Timestamp time = 5;
+   */
+  time?: Timestamp | undefined;
+
+  /**
+   * light and dark are the chart drawn as a PNG in each scheme, both empty where the screen draws none.
+   *
+   * @generated from field: bytes light = 6;
+   */
+  light: Uint8Array;
+
+  /**
+   * @generated from field: bytes dark = 7;
+   */
+  dark: Uint8Array;
+
+  /**
+   * description says what the picture plots, for a reader who cannot see it.
+   *
+   * @generated from field: string description = 8;
+   */
+  description: string;
+
+  /**
+   * notes say what the picture leaves out, and why.
+   *
+   * @generated from field: repeated string notes = 9;
+   */
+  notes: string[];
+
+  /**
+   * result is the columns the chart draws, with their rows.
+   *
+   * @generated from field: dbselect.v1.ResultSet result = 10;
+   */
+  result?: ResultSet | undefined;
+
+  /**
+   * row_count is every row the statement produced, the ones result does not hold included.
+   *
+   * @generated from field: uint64 row_count = 11;
+   */
+  rowCount: bigint;
+};
+
+/**
+ * Describes the message dbselect.v1.ExportTile.
+ * Use `create(ExportTileSchema)` to create a new message.
+ */
+export const ExportTileSchema: GenMessage<ExportTile> = /*@__PURE__*/
+  messageDesc(file_dbselect_v1_dashboard_service, 11);
+
+/**
+ * @generated from message dbselect.v1.ExportDashboardResponse
+ */
+export type ExportDashboardResponse = Message<"dbselect.v1.ExportDashboardResponse"> & {
+  /**
+   * @generated from field: string html = 1;
+   */
+  html: string;
+};
+
+/**
+ * Describes the message dbselect.v1.ExportDashboardResponse.
+ * Use `create(ExportDashboardResponseSchema)` to create a new message.
+ */
+export const ExportDashboardResponseSchema: GenMessage<ExportDashboardResponse> = /*@__PURE__*/
+  messageDesc(file_dbselect_v1_dashboard_service, 12);
+
+/**
+ * TileState is what a screen shows of a tile when its dashboard is exported.
+ *
+ * @generated from enum dbselect.v1.TileState
+ */
+export enum TileState {
+  /**
+   * The chart's statement has not come back yet.
+   *
+   * @generated from enum value: TILE_STATE_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: TILE_STATE_READ = 1;
+   */
+  READ = 1,
+
+  /**
+   * @generated from enum value: TILE_STATE_FAILED = 2;
+   */
+  FAILED = 2,
+
+  /**
+   * The chart was deleted.
+   *
+   * @generated from enum value: TILE_STATE_GONE = 3;
+   */
+  GONE = 3,
+}
+
+/**
+ * Describes the enum dbselect.v1.TileState.
+ */
+export const TileStateSchema: GenEnum<TileState> = /*@__PURE__*/
+  enumDesc(file_dbselect_v1_dashboard_service, 0);
+
+/**
  * DashboardService keeps dashboards: the ones saved in the config file, and the ones in memory that an AI client made.
  *
  * @generated from service dbselect.v1.DashboardService
@@ -231,6 +413,17 @@ export const DashboardService: GenService<{
     methodKind: "unary";
     input: typeof DeleteDashboardRequestSchema;
     output: typeof DeleteDashboardResponseSchema;
+  },
+  /**
+   * ExportDashboard writes a dashboard as one HTML file that opens offline in any browser, from what the caller's
+   * screen shows of it. It runs no statement.
+   *
+   * @generated from rpc dbselect.v1.DashboardService.ExportDashboard
+   */
+  exportDashboard: {
+    methodKind: "unary";
+    input: typeof ExportDashboardRequestSchema;
+    output: typeof ExportDashboardResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_dbselect_v1_dashboard_service, 0);

@@ -1,0 +1,504 @@
+/*
+ * The style sheet of a document dbSelect exports: a dashboard, or a schema's documentation.
+ * It stands alone: system fonts, no image, no import, nothing fetched. Change it freely.
+ * Colors are the custom properties below, once for light, once for dark, once for print.
+ */
+
+:root {
+  color-scheme: light dark;
+  --d-paper: #f6f2e8;
+  --d-surface: #ffffff;
+  --d-sunk: #eee8d9;
+  --d-ink: #1b1913;
+  --d-quiet: #595345;
+  --d-rule: #d6cdb9;
+  --d-frame: #1b1913;
+  --d-link: #1447c4;
+  --d-mark: #ffe37a;
+  --d-on-mark: #1b1913;
+  --d-bad: #9f1f17;
+  --d-bad-bg: #fbe9e6;
+  --d-warn: #6f4400;
+  --d-warn-bg: #fcf0cf;
+  --d-shadow: 4px 4px 0 #1b1913;
+  --d-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", "Noto Sans", Arial, sans-serif;
+  --d-mono: ui-monospace, "SF Mono", "Cascadia Mono", "Segoe UI Mono", "Roboto Mono", Menlo, Consolas, "Liberation Mono", monospace;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --d-paper: #14130f;
+    --d-surface: #1d1b15;
+    --d-sunk: #29261d;
+    --d-ink: #efeadd;
+    --d-quiet: #b3ac98;
+    --d-rule: #3d392d;
+    --d-frame: #8d8672;
+    --d-link: #94b8ff;
+    --d-mark: #4f4409;
+    --d-on-mark: #fff3b8;
+    --d-bad: #ffa69b;
+    --d-bad-bg: #3a1612;
+    --d-warn: #f3cb72;
+    --d-warn-bg: #352908;
+    --d-shadow: 4px 4px 0 #000000;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background-color: var(--d-paper);
+  color: var(--d-ink);
+  font-family: var(--d-sans);
+  font-size: 1rem;
+  line-height: 1.55;
+}
+
+.page {
+  max-width: 78rem;
+  margin: 0 auto;
+  padding: clamp(1.25rem, 4vw, 3rem) clamp(1rem, 4vw, 2.5rem) 3rem;
+}
+
+/* Words */
+
+h1,
+h2,
+h3 {
+  margin: 0;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+h1 {
+  font-size: clamp(1.75rem, 1.2rem + 2.4vw, 2.75rem);
+  line-height: 1.08;
+  letter-spacing: -0.02em;
+}
+
+h2 {
+  font-size: 1.375rem;
+  letter-spacing: -0.01em;
+}
+
+p {
+  margin: 0.5rem 0 0;
+}
+
+a {
+  color: var(--d-link);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.16em;
+}
+
+a:hover {
+  text-decoration-thickness: 2px;
+}
+
+:focus-visible {
+  outline: 3px solid var(--d-link);
+  outline-offset: 2px;
+}
+
+/* A name, a value, a type, SQL: whatever the database said. */
+.mono,
+code,
+pre {
+  font-family: var(--d-mono);
+  font-size: 0.92em;
+}
+
+.quiet {
+  color: var(--d-quiet);
+}
+
+/* The small capitals that say what a group is. An h3 inside a document's section takes them too. */
+.kicker {
+  margin: 0;
+  color: var(--d-quiet);
+  font-family: var(--d-mono);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  line-height: 1.5;
+  text-transform: uppercase;
+}
+
+/* A fact in a frame. */
+.tag {
+  display: inline-block;
+  padding: 0 0.4em;
+  border: 1px solid var(--d-frame);
+  background-color: var(--d-surface);
+  color: var(--d-ink);
+  font-family: var(--d-mono);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  line-height: 1.7;
+  text-transform: uppercase;
+  vertical-align: 0.1em;
+  white-space: nowrap;
+}
+
+.tag-quiet {
+  border-color: var(--d-rule);
+  background-color: transparent;
+  color: var(--d-quiet);
+}
+
+.tag-warn {
+  border-color: var(--d-warn);
+  background-color: var(--d-warn-bg);
+  color: var(--d-warn);
+}
+
+.tag-bad {
+  border-color: var(--d-bad);
+  background-color: var(--d-bad-bg);
+  color: var(--d-bad);
+}
+
+/* The first thing a keyboard reaches: past the head, to the content. */
+.skip {
+  position: absolute;
+  left: 0.5rem;
+  top: -4rem;
+  z-index: 10;
+  padding: 0.5rem 0.75rem;
+  border: 2px solid var(--d-frame);
+  background-color: var(--d-surface);
+  font-weight: 700;
+}
+
+.skip:focus {
+  top: 0.5rem;
+}
+
+/* The document's head: what it is, its title, and its facts. */
+.doc-head {
+  margin-bottom: 2rem;
+  padding-bottom: 1.25rem;
+  border-bottom: 2px solid var(--d-frame);
+}
+
+.doc-head h1 {
+  margin-top: 0.35rem;
+}
+
+.lede {
+  max-width: 68ch;
+  color: var(--d-quiet);
+}
+
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 2.25rem;
+  margin: 1.1rem 0 0;
+}
+
+.facts > div {
+  min-width: 0;
+}
+
+.facts dt {
+  color: var(--d-quiet);
+  font-family: var(--d-mono);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.facts dd {
+  margin: 0;
+  font-family: var(--d-mono);
+  font-size: 0.95rem;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+/* A note: something the reader should know. Never by color alone: its first words say what it is. */
+.note {
+  max-width: 72ch;
+  margin: 0.9rem 0 0;
+  padding: 0.6rem 0.9rem;
+  border-left: 4px solid var(--d-frame);
+  background-color: var(--d-surface);
+  overflow-wrap: anywhere;
+}
+
+.note-warn {
+  border-left-color: var(--d-warn);
+  background-color: var(--d-warn-bg);
+}
+
+.note-bad {
+  border-left-color: var(--d-bad);
+  background-color: var(--d-bad-bg);
+}
+
+.note > strong:first-child {
+  display: block;
+}
+
+/* A table scrolls inside its own box, never the page. The box takes the keyboard so it can be scrolled. */
+.scroll {
+  max-width: 100%;
+  overflow: auto;
+  border: 1.5px solid var(--d-frame);
+  background-color: var(--d-surface);
+  scrollbar-width: thin;
+}
+
+.scroll:focus-visible {
+  outline-offset: -3px;
+}
+
+table.data {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+
+table.data caption {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+table.data th,
+table.data td {
+  padding: 0.4rem 0.75rem;
+  text-align: left;
+  vertical-align: top;
+}
+
+table.data thead th {
+  position: sticky;
+  top: 0;
+  border-bottom: 1.5px solid var(--d-frame);
+  background-color: var(--d-sunk);
+  color: var(--d-quiet);
+  font-family: var(--d-mono);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+table.data tbody th {
+  font-family: var(--d-mono);
+  font-size: 0.92em;
+  font-weight: 600;
+}
+
+table.data tbody tr + tr > * {
+  border-top: 1px solid var(--d-rule);
+}
+
+table.data tbody th {
+  white-space: nowrap;
+}
+
+table.data .num {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+table.data td.num {
+  font-family: var(--d-mono);
+  font-size: 0.92em;
+}
+
+/* Nothing there: NULL, no default, no comment. Written as a word or a dash, in the quiet ink. */
+table.data .none {
+  color: var(--d-quiet);
+}
+
+pre.code {
+  margin: 0;
+  padding: 0.75rem 1rem;
+  overflow: auto;
+  border: 1.5px solid var(--d-frame);
+  background-color: var(--d-sunk);
+  line-height: 1.5;
+  tab-size: 2;
+  white-space: pre;
+}
+
+/* A picture drawn twice, once for each scheme. Only one is shown, and print takes the light one. */
+.pic {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+.pic-dark {
+  display: none;
+}
+
+@media (prefers-color-scheme: dark) {
+  .pic-light {
+    display: none;
+  }
+
+  .pic-dark {
+    display: block;
+  }
+}
+
+/* Where a link in the document lands. */
+:target {
+  scroll-margin-top: 1rem;
+}
+
+:target > :is(h2, h3, header):first-child :is(h2, h3),
+:target > :is(h2, h3):first-child {
+  background-color: var(--d-mark);
+  box-shadow: 0 0 0 0.15rem var(--d-mark);
+  color: var(--d-on-mark);
+}
+
+.doc-foot {
+  margin-top: 3rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--d-rule);
+  color: var(--d-quiet);
+  font-size: 0.8125rem;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+@media (forced-colors: active) {
+  .tag,
+  .note,
+  .scroll,
+  pre.code {
+    border-color: CanvasText;
+  }
+}
+
+/* Print is how the document becomes a PDF: ink on white, every table whole, nothing cut at a page's edge. */
+@page {
+  margin: 15mm 13mm;
+}
+
+@media print {
+  :root {
+    --d-paper: #ffffff;
+    --d-surface: #ffffff;
+    --d-sunk: #f1f1f1;
+    --d-ink: #000000;
+    --d-quiet: #3d3d3d;
+    --d-rule: #b5b5b5;
+    --d-frame: #000000;
+    --d-link: #000000;
+    --d-mark: transparent;
+    --d-on-mark: #000000;
+    --d-bad: #7a0f09;
+    --d-bad-bg: #ffffff;
+    --d-warn: #4d3000;
+    --d-warn-bg: #ffffff;
+    --d-shadow: none;
+  }
+
+  body {
+    font-size: 10pt;
+  }
+
+  .page {
+    max-width: none;
+    padding: 0;
+  }
+
+  .skip,
+  .no-print {
+    display: none !important;
+  }
+
+  a {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .scroll {
+    max-height: none !important;
+    overflow: visible;
+    border-width: 1px;
+  }
+
+  table.data {
+    font-size: 8.5pt;
+  }
+
+  table.data thead {
+    display: table-header-group;
+  }
+
+  /* A column is never narrower than its head or a row's name; any other cell may break anywhere to fit the page. */
+  table.data thead th {
+    position: static;
+  }
+
+  table.data td {
+    overflow-wrap: anywhere;
+  }
+
+  table.data tbody th {
+    overflow-wrap: break-word;
+    white-space: normal;
+  }
+
+  table.data td.num {
+    white-space: normal;
+  }
+
+  pre.code {
+    overflow: visible;
+    border-width: 1px;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+  }
+
+  h1,
+  h2,
+  h3,
+  .kicker {
+    break-after: avoid;
+  }
+
+  tr,
+  figure,
+  .note {
+    break-inside: avoid;
+  }
+
+  .pic-light {
+    display: block !important;
+  }
+
+  .pic-dark {
+    display: none !important;
+  }
+}

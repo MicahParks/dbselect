@@ -14,10 +14,10 @@ import { faUpRightFromSquare } from "@fortawesome/sharp-solid-svg-icons/faUpRigh
 import { faXmark } from "@fortawesome/sharp-solid-svg-icons/faXmark";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useQuery } from "@tanstack/react-query";
-import { useMemo, useRef, type DragEvent } from "react";
+import { useImperativeHandle, useMemo, useRef, type DragEvent, type Ref } from "react";
 import { Link, useNavigate } from "react-router";
 
-import { ChartSkeleton, ChartView } from "~/chart/chart-view";
+import { ChartSkeleton, ChartView, type ChartViewHandle } from "~/chart/chart-view";
 import { cellsOf, specOf } from "~/chart/spec";
 import { ErrorCallout } from "~/components/error-callout";
 import { EmptyState } from "~/components/feedback";
@@ -28,10 +28,16 @@ import { chartRunQuery } from "~/lib/charts";
 import { selectedValue } from "~/lib/events";
 import { useWorkspace } from "~/workspace/context";
 import { chartHref } from "~/workspace/store";
+import { exportTileOf, pictureSize, type ExportedTile } from "./export";
 import { tileSizeName, tileSizeText, tileSizes, type TileSpec } from "./layout";
 
 /** TileChange is what a tile's menu asks of the dashboard. */
 export type TileChange = { size: TileSize } | { move: -1 | 1 } | { remove: true };
+
+/** TileHandle gives a tile as it is shown now, for a file of the dashboard. */
+export interface TileHandle {
+  exported(): Promise<ExportedTile>;
+}
 
 /**
  * Tile is one chart on a dashboard: its title, linking to its tab, its menu, a grip to drag it by, and the chart
@@ -51,6 +57,7 @@ export function Tile({
   onDragOver,
   onDrop,
   onDragEnd,
+  ref,
 }: {
   tile: TileSpec;
   chart: Chart | null | undefined;
@@ -67,16 +74,24 @@ export function Tile({
   onDragOver: () => void;
   onDrop: () => void;
   onDragEnd: () => void;
+  ref?: Ref<TileHandle>;
 }) {
   const { connection, store } = useWorkspace();
   const navigate = useNavigate();
   const article = useRef<HTMLElement>(null);
+  const view = useRef<ChartViewHandle>(null);
   const title = chart?.title ?? (chart === null ? "A chart that is gone" : "Loading…");
   const run = useQuery({
     ...chartRunQuery(tile.chartId, connection.id, chart?.sql ?? ""),
     enabled: !!chart,
     refetchInterval,
   });
+  useImperativeHandle(ref, () => ({
+    exported: () =>
+      exportTileOf(title, tile.size, chart, run, () =>
+        view.current?.picture(pictureSize[tile.size]),
+      ),
+  }));
   const start = (event: DragEvent) => {
     event.dataTransfer.effectAllowed = "move";
     event.dataTransfer.setData("text/plain", tile.chartId);
@@ -231,7 +246,7 @@ export function Tile({
           ) : !run.data ? (
             <Waiting />
           ) : (
-            <TileChart chart={chart} result={run.data.result} />
+            <TileChart chart={chart} result={run.data.result} view={view} />
           ))}
       </div>
     </article>
@@ -250,7 +265,15 @@ function Waiting() {
 }
 
 /** TileChart draws a tile's chart from its run, or says the statement returned nothing to draw. */
-function TileChart({ chart, result }: { chart: Chart; result: ResultSet | undefined }) {
+function TileChart({
+  chart,
+  result,
+  view,
+}: {
+  chart: Chart;
+  result: ResultSet | undefined;
+  view: Ref<ChartViewHandle>;
+}) {
   const spec = useMemo(() => specOf(chart.spec), [chart.spec]);
   const columns = useMemo(() => result?.columns ?? [], [result]);
   const cells = useMemo(() => cellsOf(result?.rows ?? []), [result]);
@@ -261,5 +284,14 @@ function TileChart({ chart, result }: { chart: Chart; result: ResultSet | undefi
       </EmptyState>
     );
   }
-  return <ChartView title={chart.title} spec={spec} columns={columns} cells={cells} untitled />;
+  return (
+    <ChartView
+      ref={view}
+      title={chart.title}
+      spec={spec}
+      columns={columns}
+      cells={cells}
+      untitled
+    />
+  );
 }

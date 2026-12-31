@@ -6,6 +6,7 @@ import { date, number, spec, text } from "./fixtures";
 import {
   PALETTE,
   canStack,
+  columnsDrawn,
   fitted,
   guessSpec,
   problemOf,
@@ -145,6 +146,23 @@ describe("fitted", () => {
     expect(fitted(spec({ type: ChartType.RADAR, lineShape: LineShape.STEPPED })).lineShape).toBe(
       LineShape.UNSPECIFIED,
     );
+  });
+});
+
+describe("columnsDrawn", () => {
+  const columns = [text("region"), text("email"), number("revenue"), number("cost"), text("note")];
+
+  it.each([
+    ["the labels and the values", spec({ x: "region" }), [0, 2]],
+    [
+      "a split and a tooltip's columns",
+      spec({ x: "region", series: "note", tooltip: ["cost"] }),
+      [0, 2, 3, 4],
+    ],
+    ["one the result lacks left out", spec({ x: "gone", y: ["cost"] }), [3]],
+    ["a column used twice once", spec({ x: "region", tooltip: ["region", "revenue"] }), [0, 2]],
+  ])("%s", (_, s, want) => {
+    expect(columnsDrawn(s, columns)).toEqual(want);
   });
 });
 

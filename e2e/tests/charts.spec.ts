@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import { pathToFileURL } from "node:url";
+
 import { expect, test, type Page } from "@playwright/test";
 
 import { databaseURL, savedConnectionName } from "../playwright.config";
@@ -153,6 +156,33 @@ function settings(page: Page) {
       xLabel: (el as unknown as { xLabel: string }).xLabel,
     };
   });
+}
+
+/** openBoard saves charts of id by name on a dashboard, connects, and opens the dashboard's tab. */
+async function openBoard(
+  page: Page,
+  title: string,
+  charts: { title: string; sql: string; size?: string }[],
+) {
+  const connection = savedConnectionName;
+  const spec = { type: "CHART_TYPE_BAR", x: "name", y: ["id"] };
+  const tiles = [];
+  for (const { size, ...chart } of charts) {
+    const created = await page.request.post(`${rpc}ChartService/CreateChart`, {
+      data: { chart: { ...chart, connection, spec, saved: true } },
+    });
+    tiles.push({ chartId: (await created.json()).chart.id as string, size });
+  }
+  await page.request.post(`${rpc}DashboardService/CreateDashboard`, {
+    data: { dashboard: { title, connection, tiles, saved: true } },
+  });
+  await connectSaved(page, connection);
+  await sidebarView(page, "Saved");
+  await page
+    .getByRole("navigation", { name: "Dashboards" })
+    .getByRole("link", { name: title })
+    .click();
+  await page.waitForURL(/\/dashboard\/[0-9a-f]+$/);
 }
 
 /** listed is what a list RPC that takes nothing answers in field, read as the browser reads it, by a GET. */
@@ -521,6 +551,159 @@ test("a chart's tab puts it on a new dashboard, saved with it", async ({ page })
   await expect(
     page.getByRole("menuitem", { name: `Every chart of ${savedConnectionName} is on it` }),
   ).toBeDisabled();
+});
+
+test("a dashboard exports as one HTML file that opens offline in both schemes, with the numbers shown and nothing else unless ticked", async ({
+  page,
+  browser,
+}, testInfo) => {
+  const title = "Customers & orders";
+  await openBoard(page, title, [
+    {
+      title: 'Customers <b>by "id"</b>',
+      sql: "SELECT name, id, 'unseen-' || id AS secret FROM e2e.customers ORDER BY id LIMIT 4",
+      size: "TILE_SIZE_WIDE",
+    },
+    { title: "Orders lost", sql: "SELECT name, id FROM e2e.nowhere" },
+    { title: "No customers", sql: "SELECT name, id FROM e2e.customers LIMIT 0" },
+  ]);
+  await expect(page.locator("article.tile wa-chart canvas")).toHaveCount(1);
+  await expect(page.getByText("The chart's statement failed")).toBeVisible();
+
+  /** save exports the dashboard with the boxes named ticked, and returns the file. */
+  const save = async (name: string, ...ticked: string[]) => {
+    await page.getByRole("button", { name: "Export as HTML…" }).click();
+    const dialog = page.locator("wa-dialog[open]");
+    await expect(dialog).toContainText("Anyone who has the file can read everything in it.");
+    await expect(dialog.getByRole("listitem").filter({ hasText: /^\d/ })).toHaveText([
+      "3 charts",
+      "2 read",
+      "1 failed",
+    ]);
+    await expect(dialog.getByRole("checkbox", { name: "The SQL of each chart" })).toBeFocused();
+    for (const colorScheme of ["light", "dark", null] as const) {
+      await page.emulateMedia({ colorScheme });
+      await expectAccessible(page, `a dashboard's export in ${colorScheme}`);
+    }
+    for (const box of ticked) {
+      const input = dialog.getByRole("checkbox", { name: box });
+      await expect(input).not.toBeChecked();
+      await input.press("Space");
+    }
+    const download = page.waitForEvent("download");
+    await dialog.getByRole("button", { name: "Export", exact: true }).click();
+    const file = await download;
+    expect(file.suggestedFilename()).toBe("Customers & orders.html");
+    await expect(dialog).toHaveCount(0);
+    const path = testInfo.outputPath(name);
+    await file.saveAs(path);
+    return { path, html: readFileSync(path, "utf8") };
+  };
+  let runs = 0;
+  page.on("request", (r) => {
+    runs += r.url().includes("ChartService/RunChart") ? 1 : 0;
+  });
+  const { path, html } = await save("dashboard.html");
+  expect(runs, "an export runs no statement").toBe(0);
+  for (const kept of ["SELECT", "nowhere", "unseen-", savedConnectionName, "does not exist"]) {
+    expect(html, `the file holds ${kept}`).not.toContain(kept);
+  }
+
+  const ink: number[] = [];
+  for (const colorScheme of ["light", "dark"] as const) {
+    const context = await browser.newContext({ offline: true, colorScheme });
+    const file = await context.newPage();
+    const asked: string[] = [];
+    file.on("request", (r) => asked.push(r.url().slice(0, 40)));
+    const complaints: string[] = [];
+    file.on("console", (m) => complaints.push(m.text()));
+    await file.goto(pathToFileURL(path).href);
+    await expect(file).toHaveTitle(`${title} · dashboard`);
+    await expect(file.getByRole("heading", { level: 1, name: title })).toBeVisible();
+    await expect(file.getByRole("heading", { name: 'Customers <b>by "id"</b>' })).toBeVisible();
+    await expect(file.getByRole("rowheader", { name: "customer_004" })).toBeVisible();
+    await expect(file.getByRole("columnheader")).toHaveText(["name", "id"]);
+    await expect(file.getByText("statement failed")).toBeVisible();
+    await expect(file.getByText("returned no rows")).toBeVisible();
+
+    const image = file.getByRole("img", { name: /^A bar chart of id by name, 4 points/ });
+    await expect(image).toHaveCount(1);
+    const source = await image.evaluate((el: HTMLImageElement) =>
+      el.complete && el.naturalWidth > 0 ? el.currentSrc : "",
+    );
+    const png = Buffer.from(source.split(",")[1] ?? "", "base64");
+    expect(pngOf(png)).toEqual({ width: 1920, height: 760 });
+    // On the document's own ground. The left edge holds the axis's words alone, in the scheme's ink.
+    const read = await pixels(page, png);
+    expect(read.corner, colorScheme).toEqual([0, 0, 0, 0]);
+    expect(read.drawn, colorScheme).toBeGreaterThan(0.01);
+    ink.push((await pixels(page, png, { x: 0, y: 0, width: 50, height: 760 })).light);
+
+    expect(asked.filter((url) => !/^(file|data):/.test(url))).toEqual([]);
+    expect(complaints).toEqual([]);
+    await expectAccessible(file, `an exported dashboard in ${colorScheme}`);
+    await file.setViewportSize({ width: 390, height: 800 });
+    await expectAccessible(file, `an exported dashboard on a phone in ${colorScheme}`);
+    const across = await file.evaluate(() => document.documentElement.scrollWidth);
+    expect(across, "the page never scrolls sideways").toBeLessThanOrEqual(390);
+    await context.close();
+  }
+  expect(ink[0], "the light picture's ink is the darker").toBeLessThan(ink[1]!);
+
+  const whole = await save("with-sql.html", "The SQL of each chart", "The connection's name");
+  expect(whole.html).toContain("SELECT name, id FROM e2e.nowhere");
+  expect(whole.html).toContain(savedConnectionName);
+  expect(whole.html).not.toContain("does not exist");
+});
+
+test("a dashboard's export says which chart was still running, and writes no file once cancelled", async ({
+  page,
+}) => {
+  // One chart's run never comes back, and an export waits until it is let go.
+  let runs = 0;
+  await page.route(/ChartService\/RunChart$/, async (route) => {
+    if ((runs += 1) !== 2) {
+      await route.continue();
+    }
+  });
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  let hold = true;
+  await page.route(/DashboardService\/ExportDashboard$/, async (route) => {
+    if (hold) {
+      await held;
+    }
+    await route.continue().catch(() => {});
+  });
+  const sql = "SELECT name, id FROM e2e.customers ORDER BY id LIMIT 4";
+  await openBoard(page, "Half read", [
+    { title: "One", sql },
+    { title: "Two", sql },
+  ]);
+  await expect(page.locator("article.tile wa-chart canvas")).toHaveCount(1);
+  await page.getByRole("button", { name: "Export as HTML…" }).click();
+  const dialog = page.locator("wa-dialog[open]");
+  await expect(dialog).toContainText("1 still running");
+  await expect(dialog).toContainText("Waiting for 1 chart to finish running…");
+
+  let downloads = 0;
+  page.on("download", () => (downloads += 1));
+  await dialog.getByRole("button", { name: "Export", exact: true }).click();
+  await expect(dialog).toContainText("Writing the file…");
+  await page.keyboard.press("Escape");
+  await expect(dialog.getByText("Writing the file…")).toBeVisible();
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(toast(page, "Export stopped. No file was written.")).toBeVisible();
+  release();
+  await expect(dialog).not.toContainText("Nothing was exported");
+  expect(downloads).toBe(0);
+
+  hold = false;
+  const download = page.waitForEvent("download");
+  await dialog.getByRole("button", { name: "Export", exact: true }).click();
+  const html = (await downloaded(download)).bytes.toString();
+  expect(html).toContain("1 of 2 charts has no numbers.");
+  expect(html).toContain("This chart was still running");
 });
 
 test("an AI client's chart draws every setting, which More options and Advanced change and the file keeps", async ({

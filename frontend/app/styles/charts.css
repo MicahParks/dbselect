@@ -604,6 +604,25 @@ a.tile-title:hover {
   font-size: var(--wa-font-size-s);
 }
 
+/* A dashboard's export: what its file always holds, over what is asked for. */
+.export-lead {
+  margin: 0;
+}
+
+.export-holds {
+  margin: 0;
+  padding-inline-start: 1.25em;
+  overflow-wrap: anywhere;
+}
+
+.export-empty {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--wa-space-xs);
+}
+
 @container content (width < 60rem) {
   .dashboard-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));

@@ -302,8 +302,8 @@ export function pngOf(file: Buffer) {
 }
 
 /**
- * pixels decodes a PNG in the page: its top-left pixel, and the share of pixels unlike it, which is the drawing.
- * Given an area, it reads that part of the image alone.
+ * pixels decodes a PNG in the page: its top-left pixel, the share of pixels unlike it, which is the drawing, and how
+ * light those are on average, from 0 to 255. Given an area, it reads that part of the image alone.
  */
 export function pixels(
   page: Page,
@@ -322,12 +322,14 @@ export function pixels(
       const { data } = context.getImageData(x, y, width, height);
       const corner = Array.from(data.subarray(0, 4));
       let unlike = 0;
+      let light = 0;
       for (let i = 0; i < data.length; i += 4) {
         if (corner.some((v, j) => data[i + j] !== v)) {
           unlike++;
+          light += (data[i]! + data[i + 1]! + data[i + 2]!) / 3;
         }
       }
-      return { corner, drawn: unlike / (data.length / 4) };
+      return { corner, drawn: unlike / (data.length / 4), light: light / Math.max(unlike, 1) };
     },
     { base64: file.toString("base64"), area },
   );

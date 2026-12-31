@@ -1,12 +1,17 @@
 package server
 
 import (
+	"bytes"
+	"image"
+	"image/png"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"connectrpc.com/connect/v2"
 	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
 )
@@ -373,4 +378,70 @@ func TestDashboardsInAnExportAndAnImport(t *testing.T) {
 	if got := target.dashboardTitles(t); got != "" {
 		t.Errorf("a dashboard landed without its connection: %s", got)
 	}
+}
+
+func TestExportDashboard(t *testing.T) {
+	_, b, _ := seeded(t)
+	var picture bytes.Buffer
+	if err := png.Encode(&picture, image.NewGray(image.Rect(0, 0, 4, 3))); err != nil {
+		t.Fatal(err)
+	}
+	read := time.Date(2026, 3, 4, 5, 6, 7, 0, time.UTC)
+	export := func(light []byte) (string, error) {
+		resp, err := b.dashboards.ExportDashboard(t.Context(), dbselectv1.ExportDashboardRequest_builder{
+			Title:      proto.String("Board"),
+			Connection: proto.String("notes"),
+			Tiles: []*dbselectv1.ExportTile{
+				dbselectv1.ExportTile_builder{
+					Title: proto.String("Scores"),
+					State: dbselectv1.TileState_TILE_STATE_READ.Enum(),
+					Sql:   proto.String("SELECT author, score FROM notes"),
+					Light: light,
+					Dark:  picture.Bytes(),
+					Result: dbselectv1.ResultSet_builder{
+						Columns: []*dbselectv1.ResultColumn{
+							dbselectv1.ResultColumn_builder{Name: proto.String("author")}.Build(),
+							dbselectv1.ResultColumn_builder{Name: proto.String("score"), Category: dbselectv1.TypeCategory_TYPE_CATEGORY_NUMBER.Enum()}.Build(),
+						},
+						Rows: []*dbselectv1.Row{
+							dbselectv1.Row_builder{Cells: []*dbselectv1.Cell{
+								dbselectv1.Cell_builder{Text: proto.String("ada")}.Build(),
+								dbselectv1.Cell_builder{IsNull: proto.Bool(true)}.Build(),
+							}}.Build(),
+							dbselectv1.Row_builder{Cells: []*dbselectv1.Cell{
+								dbselectv1.Cell_builder{Absent: proto.Bool(true)}.Build(),
+								dbselectv1.Cell_builder{Text: proto.String("42")}.Build(),
+							}}.Build(),
+						},
+					}.Build(),
+					RowCount: proto.Uint64(9),
+					Time:     timestamppb.New(read),
+				}.Build(),
+				dbselectv1.ExportTile_builder{Title: proto.String("Lost"), State: dbselectv1.TileState_TILE_STATE_FAILED.Enum()}.Build(),
+				dbselectv1.ExportTile_builder{Title: proto.String("Slow")}.Build(),
+				dbselectv1.ExportTile_builder{Title: proto.String("Gone"), State: dbselectv1.TileState_TILE_STATE_GONE.Enum()}.Build(),
+			},
+		}.Build())
+		return resp.GetHtml(), err
+	}
+	html, err := export(picture.Bytes())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		">ada<", ">NULL<", ">absent<", ">42<", "2 of 9 rows",
+		"statement failed", "was still running", "was deleted",
+		read.Local().Format(time.RFC3339),
+	} {
+		if !strings.Contains(html, want) {
+			t.Errorf("the file lacks %q", want)
+		}
+	}
+	for _, kept := range []string{"SELECT", "notes"} {
+		if strings.Contains(html, kept) {
+			t.Errorf("the file holds %q, which was not asked for", kept)
+		}
+	}
+	_, err = export([]byte("<svg/>"))
+	wantCode(t, err, connect.CodeInvalidArgument)
 }
