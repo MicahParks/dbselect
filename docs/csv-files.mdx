@@ -1,4 +1,4 @@
-Open a CSV, Excel, JSON, or dBASE file and its rows are on the screen, to sort, filter, search, and query with SQL. Several files opened together are tables of one connection, so you can join them, whatever their kinds. dbSelect only reads a file: it never writes to one.
+Open a CSV, JSON, or dBASE file, or a workbook, and its rows are on the screen, to sort, filter, search, and query with SQL. Several files opened together are tables of one connection, so you can join them, whatever their kinds. dbSelect only reads a file: it never writes to one.
 
 ## Open files
 
@@ -13,22 +13,25 @@ To open the data files directly in a folder, drop the folder on the window or ty
 
 Up to 500 files of a folder open, and its `.txt` files are skipped. A link in it isn't followed, since it may lead to any file on your computer: open the link by itself.
 
-Each file is a table named after it, without its extension. A workbook of several sheets is [a table for each sheet](#read-an-excel-workbook). A file that can't be opened is named with the reason, and the others open anyway.
+If the folder also holds a dump, a backup, or an Access database, dbSelect names each one and leaves it for you to open by itself.
+
+Each file is a table named after it, without its extension. A workbook of several sheets is [a table for each sheet](#read-a-workbook). A file that can't be opened is named with the reason, and the others open anyway.
 
 A [database dump](/docs/dump-files), a [SQL Server backup](/docs/backup-files), or an [Access database](/docs/access-files) opens by itself, as a separate connection.
 
 ### Files dbSelect opens
 
-| Kind  | Usual extensions                                      |
-| ----- | ----------------------------------------------------- |
-| Text  | `.csv`, `.tsv`, `.tab`, `.psv`, and `.txt`            |
-| Excel | `.xlsx`, and `.xlsm`, whose macros are never run      |
-| JSON  | `.json`, `.jsonl`, `.ndjson`, and `.geojson`          |
-| dBASE | `.dbf` of dBASE III and IV, FoxPro, and Visual FoxPro |
+| Kind         | Usual extensions                                                                  |
+| ------------ | --------------------------------------------------------------------------------- |
+| Text         | `.csv`, `.tsv`, `.tab`, `.psv`, and `.txt`                                        |
+| Excel        | `.xlsx`, `.xlsm`, `.xlsb`, and `.xls` of Excel 5 and later. Macros are never run. |
+| OpenDocument | `.ods`, which LibreOffice saves                                                   |
+| JSON         | `.json`, `.jsonl`, `.ndjson`, and `.geojson`                                      |
+| dBASE        | `.dbf` of dBASE III and IV, FoxPro, and Visual FoxPro                             |
 
 dbSelect goes by what a file holds, not only by its name. Many websites export plain text under the name `.xls`: such a file opens as text, with a warning at the head of the tab.
 
-`.xls`, `.xlsb`, and `.ods` workbooks don't open as they are. Save them as `.xlsx` in Excel or LibreOffice.
+An `.xls` workbook of Excel 4 or older doesn't open as it is. Save it as `.xlsx` in Excel or LibreOffice.
 
 If a workbook has a password to open it, dbSelect asks for it. It keeps the password in memory while the file is open, and saves it nowhere, so a [saved connection](#keep-files-as-a-connection) asks each time you connect.
 
@@ -60,27 +63,28 @@ For a CSV or other text file, these are the choices:
 
 If a CSV file isn't in UTF-8 or UTF-16, its encoding is a guess from its letters. The head of the tab names it and says **encoding guessed**. If letters look wrong, choose **Read as…** and another **Encoding**: a short file gives little to guess from.
 
-## Read an Excel workbook
+## Read a workbook
 
 Each sheet of a workbook is a table. The sheet `Q1` of `orders.xlsx` is `orders_Q1`, and a workbook's only sheet is `orders`.
 
 Hidden sheets, rows, and columns are data, so they are shown. In a file [exported to edit](/docs/tables#edit-rows-in-excel), dbSelect's own hidden sheet is left out.
 
-**#** is the sheet's own row number, so a row you find here is on the same row in Excel. A row with no cell filled is left out, and its number is skipped. In a workbook that dbSelect exported it's kept: it's a result's row of `NULL`s.
+**#** is the sheet's own row number, so a row you find here is on the same row in Excel or LibreOffice. A row with no cell filled is left out, and its number is skipped. In a workbook that dbSelect exported it's kept: it's a result's row of `NULL`s.
 
-A cell shows the value the file stores, not the way Excel draws it:
+A cell shows the value the file stores, not the way the sheet draws it:
 
 | The cell holds                        | dbSelect shows                                                                   |
 | ------------------------------------- | -------------------------------------------------------------------------------- |
 | A date or a time                      | `2024-03-01`, `2024-03-01 14:30:00`, or `14:30:00`                               |
+| A length of time                      | Its hours, minutes, and seconds, such as `36:05:00`                              |
 | A number                              | The number itself, with no currency, percent, or rounding: 5% is `0.05`          |
 | A number whose format is `00000`      | The padded text, such as `01234`                                                 |
 | A formula                             | Its last result, as the file stores it. dbSelect calculates nothing.             |
 | An error, or a formula with no result | The error's name, such as `#N/A`, or **not calculated**. Both are `NULL` in SQL. |
 
-To see both, choose **Read as…**, then **Show each value as Excel does**. The cell then reads `0.05` with `5%` beside it. Filters, queries, and exports use the stored value.
+To see both, choose **Read as…**, then **Show each value as the sheet does**. The cell then reads `0.05` with `5%` beside it. Filters, queries, and exports use the stored value.
 
-The second value is what Excel in American English shows. Where dbSelect isn't sure of it, you see only the stored value.
+For an Excel workbook, the second value is what Excel in American English shows. Where dbSelect isn't sure of it, you see only the stored value. An `.ods` file holds the text its cells show, in the language it was saved in, and that is the second value.
 
 Excel stores 19.99 as `19.989999999999998`. They are the same number to it, so dbSelect shows the shorter one.
 
@@ -111,9 +115,9 @@ Excel changes some values as it saves them, and dbSelect can't bring back what t
 - a column of codes where some have lost their leading zeros
 - texts that look like dates, in a column of dates
 - dates before 1 March 1900, which Excel counts by a day that never was
-- formulas with no stored result, and Excel's errors
+- formulas with no stored result, and errors such as `#N/A`
 
-A workbook is unpacked before all of it can be read, so it takes longer than a CSV file of its size. Its size in memory is bounded:
+A workbook is unpacked before all of it can be read, so it takes longer than a CSV file of its size. An `.ods` file is read through once before its first rows show. The size of a workbook in memory is bounded:
 
 - The texts its cells share take up to 512 MB. Past that, the sheet stops with an error.
 - Sorting and comparing take about 512 MB more, for all of its sheets together.

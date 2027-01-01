@@ -9,18 +9,19 @@ import (
 	"testing"
 	"time"
 
+	"github.com/MicahParks/dbselect/internal/bookfile"
 	"github.com/MicahParks/dbselect/internal/engine"
-	"github.com/MicahParks/dbselect/internal/xlsxfile"
+	"github.com/MicahParks/dbselect/internal/openbook"
 )
 
-func number(v float64, text string) *xlsxfile.Cell {
-	return &xlsxfile.Cell{Kind: xlsxfile.Number, Value: v, Text: []byte(text)}
+func number(v float64, text string) *bookfile.Cell {
+	return &bookfile.Cell{Kind: bookfile.Number, Value: v, Text: []byte(text)}
 }
 
-func text(v string) *xlsxfile.Cell { return &xlsxfile.Cell{Kind: xlsxfile.Text, Text: []byte(v)} }
+func text(v string) *bookfile.Cell { return &bookfile.Cell{Kind: bookfile.Text, Text: []byte(v)} }
 
-func dated(kind xlsxfile.Kind, v float64, text string) *xlsxfile.Cell {
-	return &xlsxfile.Cell{Kind: kind, Value: v, Text: []byte(text)}
+func dated(kind bookfile.Kind, v float64, text string) *bookfile.Cell {
+	return &bookfile.Cell{Kind: kind, Value: v, Text: []byte(text)}
 }
 
 // TestJudge tells what Excel makes of a value by itself from an edit, and an edit from what cannot be told.
@@ -35,12 +36,12 @@ func TestJudge(t *testing.T) {
 	for name, test := range map[string]struct {
 		kind  engine.DataKind
 		old   *Value
-		cell  *xlsxfile.Cell
+		cell  *bookfile.Cell
 		zeros bool
 		want  string
 	}{
 		"a number as it was":                  {kind: engine.KindNumber, old: value("12.50"), cell: number(12.5, "12.5"), want: "kept 12.50"},
-		"a number shown as a date":            {kind: engine.KindNumber, old: value("46053"), cell: dated(xlsxfile.Date, 46053, "2026-01-31"), want: "kept 46053"},
+		"a number shown as a date":            {kind: engine.KindNumber, old: value("46053"), cell: dated(bookfile.Date, 46053, "2026-01-31"), want: "kept 46053"},
 		"a number edited":                     {kind: engine.KindNumber, old: value("12.50"), cell: number(12.75, "12.75"), want: "12.75"},
 		"a long number cut":                   {kind: engine.KindNumber, old: value("12345678901234567890"), cell: number(12345678901234567000, "12345678901234567000"), want: "excel 12345678901234567890"},
 		"a long number cut to 15 digits":      {kind: engine.KindNumber, old: value("9007199254740993"), cell: number(9007199254740990, "9007199254740990"), want: "excel 9007199254740993"},
@@ -52,16 +53,16 @@ func TestJudge(t *testing.T) {
 		"a code entered as a number":          {kind: engine.KindText, old: value("00123"), cell: number(124, "124"), zeros: true, want: "why begin with 0"},
 		"a number in a column of texts":       {kind: engine.KindText, old: value("abc"), cell: number(124, "124"), want: "124"},
 		"a code read as scientific":           {kind: engine.KindText, old: value("1E5"), cell: number(100000, "100000"), want: "excel 1E5"},
-		"a text read as a date":               {kind: engine.KindText, old: value("1-2"), cell: dated(xlsxfile.Date, 46024, "2026-01-02"), want: "why as a date"},
-		"a date as text":                      {kind: engine.KindText, old: value("2026-01-02"), cell: dated(xlsxfile.Date, 46024, "2026-01-02"), want: "excel 2026-01-02"},
-		"a text read as a boolean":            {kind: engine.KindText, old: value("true"), cell: &xlsxfile.Cell{Kind: xlsxfile.Bool, Text: []byte("TRUE")}, want: "excel true"},
-		"a boolean":                           {kind: engine.KindBool, old: value("t"), cell: &xlsxfile.Cell{Kind: xlsxfile.Bool, Text: []byte("true")}, want: "kept t"},
-		"a boolean edited":                    {kind: engine.KindBool, old: value("t"), cell: &xlsxfile.Cell{Kind: xlsxfile.Bool, Text: []byte("false")}, want: "false"},
-		"a date":                              {kind: engine.KindDate, old: value("2026-01-31"), cell: dated(xlsxfile.Date, 46053, "2026-01-31"), want: "kept 2026-01-31"},
+		"a text read as a date":               {kind: engine.KindText, old: value("1-2"), cell: dated(bookfile.Date, 46024, "2026-01-02"), want: "why as a date"},
+		"a date as text":                      {kind: engine.KindText, old: value("2026-01-02"), cell: dated(bookfile.Date, 46024, "2026-01-02"), want: "excel 2026-01-02"},
+		"a text read as a boolean":            {kind: engine.KindText, old: value("true"), cell: &bookfile.Cell{Kind: bookfile.Bool, Text: []byte("TRUE")}, want: "excel true"},
+		"a boolean":                           {kind: engine.KindBool, old: value("t"), cell: &bookfile.Cell{Kind: bookfile.Bool, Text: []byte("true")}, want: "kept t"},
+		"a boolean edited":                    {kind: engine.KindBool, old: value("t"), cell: &bookfile.Cell{Kind: bookfile.Bool, Text: []byte("false")}, want: "false"},
+		"a date":                              {kind: engine.KindDate, old: value("2026-01-31"), cell: dated(bookfile.Date, 46053, "2026-01-31"), want: "kept 2026-01-31"},
 		"a date shown as its number":          {kind: engine.KindDate, old: value("2026-01-31"), cell: number(46053, "46053"), want: "kept 2026-01-31"},
 		"a time to the microsecond":           {kind: engine.KindTimestamp, old: value("2026-01-31 10:00:00.123456"), cell: text("2026-01-31 10:00:00.123456"), want: "kept 2026-01-31 10:00:00.123456"},
-		"a time to the microsecond as a date": {kind: engine.KindTimestamp, old: value("2026-01-31 10:00:00.123456"), cell: dated(xlsxfile.Moment, 46053+36000.123/86400, "2026-01-31 10:00:00.123"), want: "kept 2026-01-31 10:00:00.123456"},
-		"a moment without its zone":           {kind: engine.KindInstant, old: value("2026-01-31 10:00:00+00:00"), cell: dated(xlsxfile.Moment, 46054.5, "2026-02-01 12:00:00"), want: "why time zone"},
+		"a time to the microsecond as a date": {kind: engine.KindTimestamp, old: value("2026-01-31 10:00:00.123456"), cell: dated(bookfile.Moment, 46053+36000.123/86400, "2026-01-31 10:00:00.123"), want: "kept 2026-01-31 10:00:00.123456"},
+		"a moment without its zone":           {kind: engine.KindInstant, old: value("2026-01-31 10:00:00+00:00"), cell: dated(bookfile.Moment, 46054.5, "2026-02-01 12:00:00"), want: "why time zone"},
 		"a moment with its zone":              {kind: engine.KindInstant, old: value("2026-01-31 10:00:00+00:00"), cell: text("2026-02-01 12:00:00+02:00"), want: "2026-02-01 12:00:00+02:00"},
 		"NULL":                                {kind: engine.KindText, old: null, want: "kept NULL"},
 		"NULL as empty text":                  {kind: engine.KindText, old: null, cell: text(""), want: "kept NULL"},
@@ -71,8 +72,8 @@ func TestJudge(t *testing.T) {
 		"a space":                             {kind: engine.KindText, old: value("a"), cell: text("a "), want: "a "},
 		"line breaks":                         {kind: engine.KindText, old: value("a\r\nb"), cell: text("a\nb"), want: "kept a\r\nb"},
 		"line breaks of an edit":              {kind: engine.KindText, old: value("a\r\nb"), cell: text("a\nb\nc"), want: "a\r\nb\r\nc"},
-		"an error":                            {kind: engine.KindText, old: value("a"), cell: &xlsxfile.Cell{Kind: xlsxfile.Error, Text: []byte("#N/A")}, want: "why #N/A"},
-		"a formula without a result":          {kind: engine.KindNumber, old: value("1"), cell: &xlsxfile.Cell{Kind: xlsxfile.Uncalculated, Formula: true}, want: "why no stored result"},
+		"an error":                            {kind: engine.KindText, old: value("a"), cell: &bookfile.Cell{Kind: bookfile.Error, Text: []byte("#N/A")}, want: "why #N/A"},
+		"a formula without a result":          {kind: engine.KindNumber, old: value("1"), cell: &bookfile.Cell{Kind: bookfile.Uncalculated, Formula: true}, want: "why no stored result"},
 		"a value too long as it was":          {kind: engine.KindText, old: &kept, cell: text(kept.Long.stands), want: "kept NULL"},
 		"a value too long, edited":            {kind: engine.KindText, old: &kept, cell: text("short"), want: "why too long"},
 		"a value too long, emptied":           {kind: engine.KindText, old: &kept, want: "why too long"},
@@ -80,7 +81,7 @@ func TestJudge(t *testing.T) {
 		"a new long number":                   {kind: engine.KindNumber, cell: number(1234567890123450, "1234567890123450"), want: "why 15 digits"},
 	} {
 		t.Run(name, func(t *testing.T) {
-			j := Judge(&xlsxfile.Book{}, Holds{Kind: test.kind, Zeros: test.zeros}, test.old, test.cell)
+			j := Judge(&bookfile.Book{}, Holds{Kind: test.kind, Zeros: test.zeros}, test.old, test.cell)
 			got := "NULL"
 			if j.Text != nil {
 				got = string(j.Text)
@@ -166,7 +167,7 @@ func altered(t *testing.T, file []byte, part string, change func(string) string)
 func loaded(t *testing.T, file []byte) (*Record, *Rows, error) {
 	t.Helper()
 	at := bytes.NewReader(file)
-	book, err := xlsxfile.Open(at, at.Size())
+	book, err := openbook.Open(at, at.Size(), "")
 	if err != nil {
 		t.Fatal(err)
 	}

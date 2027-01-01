@@ -18,7 +18,7 @@ import (
 	"github.com/MicahParks/dbselect/internal/csvfile"
 	"github.com/MicahParks/dbselect/internal/dumpfile"
 	"github.com/MicahParks/dbselect/internal/infile"
-	"github.com/MicahParks/dbselect/internal/xlsxfile"
+	"github.com/MicahParks/dbselect/internal/openbook"
 )
 
 // kind is what a file is read as.
@@ -36,8 +36,12 @@ const sniffed = 64 << 10
 
 var (
 	jsonNames = []string{".json", ".jsonl", ".ndjson", ".geojson"}
-	bookNames = []string{".xlsx", ".xlsm", ".xltx", ".xltm"}
+	bookNames = []string{".xlsx", ".xlsm", ".xltx", ".xltm", ".xlsb", ".xls", ".xlt", ".ods", ".ots"}
 	dbfNames  = []string{".dbf"}
+
+	// accessNames are Access's databases, and dumpNames what a dump or a backup may be named, which its start tells.
+	accessNames = []string{".accdb", ".accde", ".accdr", ".accdt", ".mdb", ".mde", ".mdt"}
+	dumpNames   = []string{".sql", ".dump", ".dmp", ".bak", ".backup", ".bacpac", ".tar", ".gz", ".tgz", ".zst", ".bz2", ".xz", ".lz4", ".zip"}
 )
 
 // layoutKind is the kind a file's layout is of, and whether it has one.
@@ -75,13 +79,8 @@ func sniff(path string) (kind, error) {
 	switch {
 	case strings.HasPrefix(name, "~$"):
 		return 0, fmt.Errorf("it is Excel's lock file for %s", filepath.Base(path)[2:])
-	case bytes.HasPrefix(head, []byte("PK\x03\x04")):
+	case openbook.Is(head):
 		return kindWorkbook, nil
-	case bytes.HasPrefix(head, []byte("\xD0\xCF\x11\xE0\xA1\xB1\x1A\xE1")):
-		if xlsxfile.Encrypted(f, stat.Size(), head) {
-			return kindWorkbook, nil
-		}
-		return 0, compound(f, head, stat.Size())
 	case slices.Contains([]string{".cdx", ".mdx", ".ndx", ".ntx", ".idx"}, ext) && bytes.IndexByte(head, 0) >= 0:
 		return 0, fmt.Errorf("it is an index of %s, which is read without it", besides(path, ".dbf"))
 	case ext == ".shp" || ext == ".shx":
@@ -114,12 +113,20 @@ func inFolders(files []*dbselectv1.DataFile) (out []*dbselectv1.DataFile, unopen
 		}
 		entries, err := os.ReadDir(path)
 		var found []*dbselectv1.DataFile
+		type other struct{ path, what string }
+		var passed []other
 		for _, e := range entries {
 			name := e.Name()
-			if e.IsDir() || strings.HasPrefix(name, "~$") || strings.HasPrefix(name, ".") || !slices.Contains(known, strings.ToLower(filepath.Ext(name))) {
+			if strings.HasPrefix(name, "~$") || strings.HasPrefix(name, ".") {
 				continue
 			}
 			at := filepath.Join(path, name)
+			if e.IsDir() || !slices.Contains(known, strings.ToLower(filepath.Ext(name))) {
+				if what := alone(at, e); what != "" && len(passed) < folderFiles {
+					passed = append(passed, other{at, what})
+				}
+				continue
+			}
 			if e.Type()&^fs.ModeIrregular != 0 {
 				if len(unopened) < folderFiles {
 					unopened = append(unopened, dbselectv1.UnopenedFile_builder{Path: &at, Reason: new(unfollowed(e.Type()))}.Build())
@@ -132,6 +139,8 @@ func inFolders(files []*dbselectv1.DataFile) (out []*dbselectv1.DataFile, unopen
 		switch {
 		case err != nil:
 			why = reason(err)
+		case len(found) == 0 && len(passed) > 0:
+			why = fmt.Sprintf("it is a folder with no data file directly in it. %s in it is %s: open it by itself", filepath.Base(passed[0].path), passed[0].what)
 		case len(found) == 0:
 			why = "it is a folder with no data file directly in it"
 		case len(found) > folderFiles:
@@ -142,8 +151,25 @@ func inFolders(files []*dbselectv1.DataFile) (out []*dbselectv1.DataFile, unopen
 			continue
 		}
 		out = append(out, found...)
+		for _, p := range passed {
+			unopened = append(unopened, dbselectv1.UnopenedFile_builder{Path: &p.path, Reason: new("it is " + p.what + ", which opens by itself and not with a folder's files")}.Build())
+		}
 	}
 	return out, unopened
+}
+
+// alone says what a folder holds beside its data files where that is a database, which a person may take for opened with
+// them. It is empty of anything else.
+func alone(path string, e fs.DirEntry) string {
+	ext := strings.ToLower(filepath.Ext(path))
+	regular := e.Type().IsRegular()
+	switch {
+	case regular && slices.Contains(accessNames, ext):
+		return "an Access database"
+	case (e.IsDir() || regular && slices.Contains(dumpNames, ext)) && Driver{}.IsDump(path):
+		return "a dump or a backup"
+	}
+	return ""
 }
 
 // unfollowed is why what is in a folder under a data file's name is not opened with the others.
@@ -165,38 +191,6 @@ func besides(path, ext string) string {
 		}
 	}
 	return stem + ext
-}
-
-// compound says what a file of Microsoft's older container is: none of them is read.
-func compound(f io.ReaderAt, head []byte, size int64) error {
-	holds := func(name string) bool {
-		var wide []byte
-		for _, c := range []byte(name) {
-			wide = append(wide, c, 0)
-		}
-		if bytes.Contains(head, wide) {
-			return true
-		}
-		// The list of what is in it is at the sector the header names.
-		sector := int64(1) << min(head[30], 16)
-		at := (int64(head[48]) | int64(head[49])<<8 | int64(head[50])<<16 | int64(head[51])<<24 + 1) * sector
-		list := make([]byte, min(sector*4, 64<<10))
-		if at < 0 || at >= size {
-			return false
-		}
-		n, _ := f.ReadAt(list, at)
-		return bytes.Contains(list[:n], wide)
-	}
-	if len(head) < 512 {
-		return errors.New("it is cut short")
-	}
-	switch {
-	case holds("Workbook"):
-		return errors.New("it is an Excel 97 to 2003 workbook. Save it as .xlsx in Excel or LibreOffice, and open that")
-	case holds("Book"):
-		return errors.New("it is an Excel 95 or older workbook. Save it as .xlsx in Excel or LibreOffice, and open that")
-	}
-	return errors.New("it is a file of an older Microsoft program, and holds no table that is read")
 }
 
 // openFile opens a file by what it is, a workbook by its password where it has one. named gives each table past the
@@ -247,8 +241,8 @@ func previewFile(ctx context.Context, file *dbselectv1.DataFile, password string
 // named otherwise is what a file's name says it is and it is not, empty where it is that.
 func namedOtherwise(path string, k kind) string {
 	ext := strings.ToLower(filepath.Ext(path))
-	holds := map[kind]string{kindCSV: "text", kindJSON: "JSON", kindWorkbook: "an Excel workbook", kindDBF: "a dBASE table"}
-	says := map[kind][]string{kindJSON: jsonNames, kindWorkbook: append([]string{".xls", ".xlsb"}, bookNames...), kindDBF: dbfNames}
+	holds := map[kind]string{kindCSV: "text", kindJSON: "JSON", kindWorkbook: "a workbook", kindDBF: "a dBASE table"}
+	says := map[kind][]string{kindJSON: jsonNames, kindWorkbook: bookNames, kindDBF: dbfNames}
 	for other, names := range says {
 		if other != k && slices.Contains(names, ext) {
 			return ext + ", holds " + holds[k]
@@ -271,7 +265,7 @@ func (t *csvTable) foreignRow(r *csvfile.Row) *dbselectv1.Row {
 		case c.Text != nil:
 			cells[i] = dbselectv1.Cell_builder{Text: new(string(c.Text))}.Build()
 			if s, ok := t.format.(*sheet); ok {
-				if shown, ok := s.book.Shown(c.Style, c.Number); ok && shown != string(c.Text) {
+				if shown := s.shown(c); shown != "" && shown != string(c.Text) {
 					cells[i].SetShown(shown)
 				}
 			}

@@ -286,7 +286,7 @@ export function FileOpener() {
       detail: "Ctrl+O",
       icon: faFolderOpen,
       keywords:
-        "access mdb accdb csv tsv text file open drop excel xlsx workbook sheet json ndjson jsonl dbf dbase foxpro shapefile",
+        "access mdb accdb csv tsv text file open drop excel xlsx xls xlsb ods libreoffice opendocument workbook sheet json ndjson jsonl dbf dbase foxpro shapefile",
       run: () => void ask(),
     },
     {
@@ -499,7 +499,10 @@ function DropVeil({
       <div className="drop-veil-frame">
         <FontAwesomeIcon icon={faFolderOpen} />
         <strong>{adds ? "Drop to add to these files" : "Drop to open"}</strong>
-        <p>CSV, Excel, JSON, and dBASE files open read-only. dbSelect never writes to them.</p>
+        <p>
+          CSV, Excel, OpenDocument, JSON, and dBASE files open read-only. dbSelect never writes to
+          them.
+        </p>
         <p>
           A database dump, a SQL Server backup, or a Microsoft Access database opens by itself,
           read-only. Nothing in it runs.

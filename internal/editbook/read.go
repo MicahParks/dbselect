@@ -12,20 +12,20 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/MicahParks/dbselect/internal/xlsxfile"
+	"github.com/MicahParks/dbselect/internal/bookfile"
 )
 
 // Record is a workbook's hidden sheet: the table it was exported from, and its rows as they were.
 type Record struct {
 	Table
-	book  *xlsxfile.Book
+	book  *bookfile.Book
 	sheet int
 }
 
 // Find is the workbook's hidden sheet, by its place, and what it says of the table; below zero where it has none. An
 // error is of one that is not as it was written.
-func Find(book *xlsxfile.Book, file io.ReaderAt) (sheet int, _ *Record, _ error) {
-	sheet = slices.IndexFunc(book.Sheets, func(s xlsxfile.Sheet) bool { return strings.EqualFold(s.Name, RecordSheet) })
+func Find(book *bookfile.Book, file io.ReaderAt) (sheet int, _ *Record, _ error) {
+	sheet = slices.IndexFunc(book.Sheets, func(s bookfile.Sheet) bool { return strings.EqualFold(s.Name, RecordSheet) })
 	if sheet < 0 {
 		return sheet, nil, nil
 	}
@@ -47,7 +47,7 @@ func (r *Record) head(file io.ReaderAt) ([]byte, error) {
 	}
 	var head []byte
 	of := 0.0
-	err = rows.Walk(context.Background(), func(row *xlsxfile.Row) bool {
+	err = rows.Walk(context.Background(), func(row *bookfile.Row) bool {
 		if row.Number == 2 {
 			for _, c := range row.Cells {
 				if c.Column == 1 {
@@ -105,14 +105,14 @@ func (r *Record) Load(ctx context.Context, file io.ReaderAt) (*Rows, error) {
 	count, ended := 0, false
 	line := make([]string, n)
 	var wrong error
-	err = rows.Walk(ctx, func(row *xlsxfile.Row) bool {
+	err = rows.Walk(ctx, func(row *bookfile.Row) bool {
 		if row.Number <= recordHead {
 			return true
 		}
 		if len(row.Cells) == 0 {
 			return true
 		}
-		if first := row.Cells[0]; first.Column == 1 && first.Kind == xlsxfile.Text && string(first.Text) == "end" {
+		if first := row.Cells[0]; first.Column == 1 && first.Kind == bookfile.Text && string(first.Text) == "end" {
 			ended = len(row.Cells) == 3 && row.Cells[1].Value == float64(count) && string(row.Cells[2].Text) == hex.EncodeToString(sum.Sum(nil))
 			return false
 		}
@@ -126,7 +126,7 @@ func (r *Record) Load(ctx context.Context, file io.ReaderAt) (*Rows, error) {
 			out.values = append(out.values, Value{})
 		}
 		for _, c := range row.Cells[1:] {
-			if c.Column < 2 || c.Column > n+1 || c.Kind != xlsxfile.Text {
+			if c.Column < 2 || c.Column > n+1 || c.Kind != bookfile.Text {
 				wrong = errRecord
 				return false
 			}
@@ -165,12 +165,12 @@ func (r *Record) Load(ctx context.Context, file io.ReaderAt) (*Rows, error) {
 }
 
 // Mark is the number in a row's hidden cell, zero where it holds none of the export's.
-func (r *Rows) Mark(c *xlsxfile.Cell) int {
+func (r *Rows) Mark(c *bookfile.Cell) int {
 	if c == nil {
 		return 0
 	}
 	n := int(c.Value)
-	if c.Kind == xlsxfile.Text {
+	if c.Kind == bookfile.Text {
 		n, _ = strconv.Atoi(string(c.Text))
 	} else if float64(n) != c.Value {
 		return 0

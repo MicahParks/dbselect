@@ -102,10 +102,10 @@ describe("readWords and unsureOf", () => {
       file: {
         sheet: { name: "Q1", headerRow: 3, headerRows: 2 },
         sheetFacts: { position: 2, sheets: 5, range: "A3:H1204", dates1904: true },
-        namedOtherwise: ".csv, holds an Excel workbook",
+        namedOtherwise: ".csv, holds a workbook",
       },
       words: ["Q1, sheet 2 of 5", "A3:H1204", "header rows 3–4", "1904 dates"],
-      unsure: ["named .csv, holds an Excel workbook"],
+      unsure: ["named .csv, holds a workbook"],
     },
     {
       name: "a dBASE file that states its encoding",

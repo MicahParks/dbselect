@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { type Locator, type Page, expect, test } from "@playwright/test";
 
 import {
@@ -200,7 +200,7 @@ const actions = async (page: Page, name: RegExp) => {
   await page.getByRole("menuitem", { name }).click();
 };
 
-test("a range and an array inside are tables of their own, and a value is shown as Excel does", async ({
+test("a range and an array inside are tables of their own, and a value is shown as the sheet does", async ({
   page,
 }, testInfo) => {
   const paths = dataFiles(testInfo.outputPath("files"), {
@@ -226,7 +226,7 @@ test("a range and an array inside are tables of their own, and a value is shown 
   await openTable(page, "main", "orders_Q2");
   await readAs(page).click();
   const dialog = openDialog(page, "Read Q2 of orders.xlsx as");
-  await flip(page, /^Show each value as Excel does/);
+  await flip(page, /^Show each value as the sheet does/);
   await dialog.getByRole("button", { name: "Read again" }).click();
   await expect(page.getByRole("gridcell", { name: "2024-03-01 3/1/2024" })).toBeVisible();
 
@@ -359,21 +359,53 @@ test("lines that are not JSON stay as rows, and what is not opened says why", as
 }, testInfo) => {
   const paths = dataFiles(testInfo.outputPath("files"), {
     "log.jsonl": '{"level":"info","at":1}\noops\n{"level":"warn","at":2}\n',
-    "old.xlsb": zipped({
-      "xl/workbook.bin": "x",
-      "_rels/.rels": `<Relationships><Relationship Id="1" Type="${kinds}/officeDocument" Target="xl/workbook.bin"/></Relationships>`,
-    }),
+    "old.xls": Buffer.from([0x09, 0x04, 6, 0, 0, 0, 0x10, 0, 0, 0]),
     "notes.xlsx": zipped({ "notes.txt": "x" }),
   });
   await page.goto("/connect");
   await openFiles(page, paths);
   const left = openDialog(page, "2 files not opened");
-  await expect(left).toContainText("it is .xlsb, a binary workbook. Save it as .xlsx in Excel");
-  await expect(left).toContainText("it is a zip file, and no Excel workbook is in it");
+  await expect(left).toContainText("it was written by Excel 4 or older");
+  await expect(left).toContainText("it is a zip file, and no workbook is in it");
   await left.getByRole("button", { name: "Close", exact: true }).last().click();
   await expect(range(page)).toHaveText("1–3 of 3");
   await expect(cell(page, "not JSON").first()).toBeVisible();
   await expect(page.getByRole("button", { name: "1 row to check" })).toBeVisible();
+});
+
+test("an .xls and an .ods workbook open as an .xlsx does, each by its password", async ({
+  page,
+}, testInfo) => {
+  const folder = testInfo.outputPath("books");
+  mkdirSync(folder, { recursive: true });
+  for (const [from, name] of [
+    ["xlsfile/testdata/sample.xls", "old.xls"],
+    ["odsfile/testdata/locked-whole.ods", "locked.ods"],
+  ]) {
+    copyFileSync(`../internal/${from}`, `${folder}/${name}`);
+  }
+  writeFileSync(`${folder}/shop.accdb`, "x");
+  await page.goto("/connect");
+  await openFiles(page, [folder]);
+  const asked = openDialog(page, "Password for locked.ods");
+  await asked.getByLabel("Password", { exact: true }).fill("sekret");
+  await page.keyboard.press("Enter");
+  const left = openDialog(page, "1 file not opened");
+  await expect(left).toContainText("it is an Access database, which opens by itself");
+  await left.getByRole("button", { name: "Close", exact: true }).last().click();
+  for (const name of ["old_Orders", "locked_Orders"]) {
+    await openTable(page, "main", name);
+    for (const value of ["2024-03-01", "1234.5", "01234", "36:05:07"]) {
+      await expect(cell(page, value), `${value} of ${name}`).toBeVisible();
+    }
+  }
+  await page.getByRole("button", { name: "New query" }).first().click();
+  await runQuery(
+    page,
+    `SELECT count(*) || ' the same' AS line FROM "old_Orders" o JOIN "locked_Orders" l
+       ON l.id = o.id AND l.name = o.name AND l.at = o.at AND l.half = o.half`,
+  );
+  await expect(cell(page, "1 the same")).toBeVisible();
 });
 
 test("a dBASE file leaves out its deleted rows, and says that its encoding is a guess", async ({

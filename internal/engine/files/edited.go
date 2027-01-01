@@ -14,10 +14,10 @@ import (
 	"strings"
 	"weak"
 
+	"github.com/MicahParks/dbselect/internal/bookfile"
 	"github.com/MicahParks/dbselect/internal/csvfile"
 	"github.com/MicahParks/dbselect/internal/editbook"
 	"github.com/MicahParks/dbselect/internal/engine"
-	"github.com/MicahParks/dbselect/internal/xlsxfile"
 )
 
 var (
@@ -52,8 +52,8 @@ func (t *csvTable) edited() *sheet {
 	return nil
 }
 
-// rowsAt reads the sheet whole, through its password where it has one.
-func (s *sheet) rowsAt() (*xlsxfile.Rows, error) { return s.book.Rows(s.at, s.over(s.file)) }
+// rowsAt reads the sheet whole.
+func (s *sheet) rowsAt() (*bookfile.Rows, error) { return s.book.Rows(s.at, s.file) }
 
 // numbered is the sheet's column that numbers exported rows, from 1, zero where it has none.
 func (s *sheet) numbered() int {
@@ -64,9 +64,9 @@ func (s *sheet) numbered() int {
 		}
 		seen := 0
 		// A sheet whose rows cannot be read says so where it is compared.
-		_ = rows.Walk(context.Background(), func(row *xlsxfile.Row) bool {
+		_ = rows.Walk(context.Background(), func(row *bookfile.Row) bool {
 			for _, c := range row.Cells {
-				if c.Kind == xlsxfile.Text && string(c.Text) == editbook.MarkColumn {
+				if c.Kind == bookfile.Text && string(c.Text) == editbook.MarkColumn {
 					s.mark = c.Column
 				}
 			}
@@ -84,7 +84,7 @@ func (w *workbook) exported(ctx context.Context) (*editbook.Rows, error) {
 	if rows := w.was.Value(); rows != nil {
 		return rows, nil
 	}
-	rows, err := w.record.Load(ctx, w.over(w.file))
+	rows, err := w.record.Load(ctx, w.file)
 	if err != nil {
 		return nil, err
 	}
@@ -336,7 +336,7 @@ func (e *edits) looseKey(mark int) string {
 	return b.String()
 }
 
-func (e *edits) looseCells(cells []*xlsxfile.Cell) string {
+func (e *edits) looseCells(cells []*bookfile.Cell) string {
 	var b strings.Builder
 	for i, c := range e.columns[:e.compared] {
 		if c.Key && e.at[i] >= 0 {
@@ -359,7 +359,7 @@ func (e *edits) printOf(value func(i int) string) string {
 }
 
 // fits reports cells whose key is an exported row's, as Excel may have changed it.
-func (e *edits) fits(mark int, cells []*xlsxfile.Cell) bool {
+func (e *edits) fits(mark int, cells []*bookfile.Cell) bool {
 	row := e.was.Row(mark)
 	for i, c := range e.columns[:e.compared] {
 		if c.Key && (e.at[i] < 0 || !editbook.Judge(e.book, editbook.Holds{Kind: e.holds[i].Kind}, &row[e.at[i]], cells[i]).Kept) {
@@ -374,7 +374,7 @@ const mostAlike = 64
 
 // rowOf is the exported row that cells are, zero for none: the one their number says, if its key is still there, else
 // the one of their key. several is a key that Excel changed, and that more than one may have had.
-func (e *edits) rowOf(mark int, own []byte, cells []*xlsxfile.Cell) (known int, several bool) {
+func (e *edits) rowOf(mark int, own []byte, cells []*bookfile.Cell) (known int, several bool) {
 	if mark != 0 && e.fits(mark, cells) {
 		return mark, false
 	}
@@ -397,7 +397,7 @@ func (e *edits) rowOf(mark int, own []byte, cells []*xlsxfile.Cell) (known int, 
 
 // whose tells of cells that have the key of one exported row and the number of another whose values the rest are. apart
 // is a key that was moved without the row, or one where nothing tells, and mixed cells with values of both.
-func (e *edits) whose(mark, known int, cells []*xlsxfile.Cell) (apart, mixed bool) {
+func (e *edits) whose(mark, known int, cells []*bookfile.Cell) (apart, mixed bool) {
 	own, others, tell := 0, 0, false
 	for i, at := range e.at[:e.compared] {
 		if at < 0 || e.columns[i].Key {
@@ -451,11 +451,11 @@ func (e *edits) walk(ctx context.Context, t *csvTable) error {
 	}
 	over := newCover(merges, in)
 	held := 0
-	cells := make([]*xlsxfile.Cell, e.compared)
+	cells := make([]*bookfile.Cell, e.compared)
 	values, kept, byExcel, formulas := make([][]byte, e.compared), make([]bool, e.compared), make([]bool, e.compared), make([]bool, e.compared)
 	all, none := slices.Repeat([]bool{true}, e.compared), make([]bool, e.compared)
 	var wrong error
-	err = reader.Walk(ctx, func(row *xlsxfile.Row) bool {
+	err = reader.Walk(ctx, func(row *bookfile.Row) bool {
 		if ctx.Err() != nil {
 			wrong = ctx.Err()
 			return false
@@ -594,7 +594,7 @@ func (e *edits) walk(ctx context.Context, t *csvTable) error {
 }
 
 // joinedCells are the sheet's merges, which its workbook counts each time they are read.
-func (s *sheet) joinedCells(rows *xlsxfile.Rows) ([]xlsxfile.Range, error) {
+func (s *sheet) joinedCells(rows *bookfile.Rows) ([]bookfile.Range, error) {
 	s.joining.Lock()
 	defer s.joining.Unlock()
 	if s.asked {
@@ -610,19 +610,19 @@ func (s *sheet) joinedCells(rows *xlsxfile.Rows) ([]xlsxfile.Range, error) {
 
 // cover finds the compared cells that a merge leaves without a value, row by row.
 type cover struct {
-	merges, over []xlsxfile.Range
+	merges, over []bookfile.Range
 	columns      []int
 	in           map[int]int
 }
 
-func newCover(merges []xlsxfile.Range, in map[int]int) *cover {
+func newCover(merges []bookfile.Range, in map[int]int) *cover {
 	return &cover{merges: merges, columns: slices.Sorted(maps.Keys(in)), in: in}
 }
 
 // at is the place of the row's first such column, below zero for none. It is not ok where two merges have one cell,
 // which Excel never writes and which would take their number of times as long.
 func (c *cover) at(row int64) (int, bool) {
-	reaches := func(m xlsxfile.Range) int {
+	reaches := func(m bookfile.Range) int {
 		from, _ := slices.BinarySearch(c.columns, m.Left)
 		if from < len(c.columns) && c.columns[from] <= m.Right {
 			return from
@@ -636,7 +636,7 @@ func (c *cover) at(row int64) (int, bool) {
 			}
 		}
 	}
-	c.over = slices.DeleteFunc(c.over, func(m xlsxfile.Range) bool { return int64(m.Bottom) < row })
+	c.over = slices.DeleteFunc(c.over, func(m bookfile.Range) bool { return int64(m.Bottom) < row })
 	found, covered := -1, 0
 	for _, m := range c.over {
 		for i := reaches(m); i < len(c.columns) && c.columns[i] <= m.Right; i++ {
@@ -662,7 +662,7 @@ func (e *edits) elsewhere(ctx context.Context, t *csvTable) error {
 	if err := reader.Prepare(ctx, func(int64) {}); err != nil {
 		return err
 	}
-	return reader.Walk(ctx, func(row *xlsxfile.Row) bool {
+	return reader.Walk(ctx, func(row *bookfile.Row) bool {
 		for i := range row.Cells {
 			if row.Cells[i].Column == numbers {
 				if mark := e.was.Mark(&row.Cells[i]); mark != 0 {

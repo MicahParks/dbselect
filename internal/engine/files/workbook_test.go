@@ -13,9 +13,9 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
+	"github.com/MicahParks/dbselect/internal/bookfile"
 	"github.com/MicahParks/dbselect/internal/engine"
 	"github.com/MicahParks/dbselect/internal/engine/sqlite/filedb"
-	"github.com/MicahParks/dbselect/internal/xlsxfile"
 )
 
 const (
@@ -256,15 +256,6 @@ func TestWorkbook(t *testing.T) {
 
 func TestWorkbookRefused(t *testing.T) {
 	folder := t.TempDir()
-	compound := func(name string) string {
-		out := make([]byte, 2048)
-		copy(out, "\xD0\xCF\x11\xE0\xA1\xB1\x1A\xE1")
-		out[30], out[48] = 9, 1
-		for i, c := range []byte(name) {
-			out[1024+2*i] = c
-		}
-		return string(out)
-	}
 	zipped := func(parts ...string) string {
 		var out bytes.Buffer
 		z := zip.NewWriter(&out)
@@ -277,15 +268,12 @@ func TestWorkbookRefused(t *testing.T) {
 	}
 	whole := string(bookOf(t, "", "", nil, aSheet{name: "S", rows: row(1, cell("A1", 0, "1"))}))
 	for name, c := range map[string]struct{ name, text, want string }{
-		"an old workbook":   {"o.xls", compound("Workbook"), "it is an Excel 97 to 2003 workbook. Save it as .xlsx in Excel or LibreOffice, and open that"},
-		"an older workbook": {"o5.xls", compound("Book"), "it is an Excel 95 or older workbook. Save it as .xlsx in Excel or LibreOffice, and open that"},
-		"a document":        {"d.doc", compound("WordDocument"), "it is a file of an older Microsoft program, and holds no table that is read"},
-		"a binary one":      {"b.xlsb", zipped("_rels/.rels", `<R><Relationship Id="1" Type="x/officeDocument" Target="xl/workbook.bin"/></R>`, "xl/workbook.bin", "x"), "it is .xlsb, a binary workbook. Save it as .xlsx in Excel, and open that"},
-		"an OpenDocument":   {"s.ods", zipped("mimetype", "x", "content.xml", "x"), "it is .ods, an OpenDocument sheet. Save it as .xlsx in LibreOffice, and open that"},
-		"a zip file":        {"z.zip", zipped("a.txt", "x"), "it is a zip file, and no Excel workbook is in it"},
-		"a lock file":       {"~$orders.xlsx", "x", "it is Excel's lock file for orders.xlsx"},
-		"cut short":         {"c.xlsx", whole[:len(whole)-100], "it is damaged: zip: not a valid zip file"},
-		"not one":           {"n.xlsx", "\x00\x01\x02", "it is not a workbook: it does not begin as one"},
+		"an old workbook":  {"o.xls", "\x09\x04\x06\x00\x00\x00\x10\x00\x00\x00", "it was written by Excel 4 or older, in a format that is not read. Open it in Excel or LibreOffice, save it as .xlsx, and open that"},
+		"another document": {"s.odt", zipped("mimetype", "application/vnd.oasis.opendocument.text", "content.xml", "x"), "it is an OpenDocument file that is no workbook"},
+		"a zip file":       {"z.zip", zipped("a.txt", "x"), "it is a zip file, and no workbook is in it"},
+		"a lock file":      {"~$orders.xlsx", "x", "it is Excel's lock file for orders.xlsx"},
+		"cut short":        {"c.xlsx", whole[:len(whole)-100], "it is damaged: zip: not a valid zip file"},
+		"not one":          {"n.xlsx", "\x00\x01\x02", "it is not a workbook: it does not begin as one"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			_, err := Driver{}.Open(t.Context(), engine.Params{Files: []*dbselectv1.DataFile{file(t, folder, c.name, c.text)}})
@@ -391,7 +379,7 @@ func TestSheetHostile(t *testing.T) {
 		}
 	}
 	for i := range 2001 {
-		wide.WriteString(cell(xlsxfile.Letters(i+1)+"1", 0, "1"))
+		wide.WriteString(cell(bookfile.Letters(i+1)+"1", 0, "1"))
 	}
 	long := strings.Repeat("x", 1<<20)
 	var shared strings.Builder
@@ -508,6 +496,40 @@ func TestSheetNumbers(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			if n, err := db.Count(t.Context(), "main", "a", nil, where); err != nil || n != 1 {
 				t.Errorf("%s keeps %d rows, %v", where, n, err)
+			}
+		})
+	}
+}
+
+// TestFormats opens workbooks that are not .xlsx, which LibreOffice saved of one sheet.
+func TestFormats(t *testing.T) {
+	for name, password := range map[string]string{
+		"../../xlsfile/testdata/sample.xls": "", "../../xlsfile/testdata/locked.xls": "sekret", "../../odsfile/testdata/sample.ods": "", "../../odsfile/testdata/locked.ods": "sekret", "../../odsfile/testdata/locked-whole.ods": "sekret",
+	} {
+		t.Run(filepath.Base(name), func(t *testing.T) {
+			path, err := filepath.Abs(name)
+			if err != nil {
+				t.Fatal(err)
+			}
+			files := []*dbselectv1.DataFile{dbselectv1.DataFile_builder{Path: &path}.Build()}
+			if password != "" {
+				if _, err := (Driver{}).Open(t.Context(), engine.Params{Files: files}); err == nil || !strings.HasSuffix(err.Error(), "it is protected by a password") {
+					t.Errorf("without a password: %v", err)
+				}
+			}
+			opened, err := Driver{}.Open(t.Context(), engine.Params{Files: files, FilePasswords: map[string]string{path: password}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer opened.Close()
+			db := opened.(*DB)
+			base := strings.TrimSuffix(filepath.Base(name), filepath.Ext(name))
+			if _, rows, _ := table(t, db, base+"_Orders"); len(rows) != 6 {
+				t.Errorf("the rows are %q", rows)
+			}
+			n, err := db.Count(t.Context(), "main", base+"_Orders", nil, `price > 1000 AND day = '2024-03-01' AND at > '2024-03-01 14:00:00' AND zip = '01234'`)
+			if err != nil || n != 1 {
+				t.Errorf("%d rows, %v", n, err)
 			}
 		})
 	}

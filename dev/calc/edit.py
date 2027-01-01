@@ -1,4 +1,4 @@
-"""Opens a workbook in LibreOffice Calc, does to it what steps.json says, and saves it as Excel's own format."""
+"""Opens a workbook in LibreOffice Calc, does to it what steps.json says, and saves it as Excel's own format or as another."""
 
 import json
 import os
@@ -123,13 +123,17 @@ try:
         doc = desktop.loadComponentFromURL(uno.systemPathToFileUrl(os.path.join(work, "exported.xlsx")), "_blank", 0, (prop("Hidden", True),))
         if doc is None:
             sys.exit("Calc did not open the workbook")
-        how = [prop("FilterName", "Calc MS Excel 2007 XML")]
+        ext = "xlsx"
+        how = []
         for step in steps:
-            if step[0] == "password":
+            if step[0] == "as":
+                ext = step[1]
+            elif step[0] == "password":
                 how.append(prop("Password", step[1]))
             else:
                 run(doc, step)
-        doc.storeToURL(uno.systemPathToFileUrl(os.path.join(work, name + ".xlsx")), tuple(how))
+        how.append(prop("FilterName", {"xlsx": "Calc MS Excel 2007 XML", "xls": "MS Excel 97", "ods": "calc8"}[ext]))
+        doc.storeToURL(uno.systemPathToFileUrl(os.path.join(work, name + "." + ext)), tuple(how))
         doc.close(True)
 finally:
     os.killpg(proc.pid, signal.SIGKILL)

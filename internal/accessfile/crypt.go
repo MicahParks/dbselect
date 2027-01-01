@@ -19,6 +19,8 @@ import (
 	"math"
 	"strings"
 	"unicode/utf16"
+
+	"github.com/MicahParks/dbselect/internal/officecrypt"
 )
 
 // PasswordError is a file that opens with its password alone.
@@ -227,11 +229,11 @@ func (f *File) unlockOffice(first, key []byte, password string, refused error) (
 	case major == 4 && minor == 4:
 		scheme, ok, err = f.agile(r, key, secret)
 	case major == 1 && minor == 1:
-		scheme, ok, err = f.binaryRC4(r, key, secret)
+		scheme, ok, err = f.stated(r, key, secret, officecrypt.BinaryRC4)
 	case (major == 3 || major == 4) && minor == 3:
 		return "", errors.New("it is encrypted by a program of someone else's (extensible encryption), which is not read")
 	case major >= 2 && major <= 4 && minor == 2:
-		scheme, ok, err = f.cryptoAPI(r, key, secret)
+		scheme, ok, err = f.stated(r, key, secret, officecrypt.CryptoAPI)
 	default:
 		return "", fmt.Errorf("it is encrypted in a way that is not read (version %d.%d)", major, minor)
 	}
@@ -244,179 +246,17 @@ func (f *File) unlockOffice(first, key []byte, password string, refused error) (
 	return scheme, nil
 }
 
-func digest(h func() hash.Hash, parts ...[]byte) []byte {
-	d := h()
-	for _, p := range parts {
-		d.Write(p)
+// stated reads an older document's encryption, by the package that workbooks read theirs with.
+func (f *File) stated(r *reader, key, secret []byte, read func(b, secret []byte) (*officecrypt.Cipher, bool, error)) (string, bool, error) {
+	c, ok, err := read(r.bytes(r.left()), secret)
+	if errors.Is(err, officecrypt.ErrShort) {
+		return "", false, damaged("what says how it is encrypted ends early")
 	}
-	return d.Sum(nil)
-}
-
-// spun is a hash repeated, the number of the turn before it each time.
-func spun(h func() hash.Hash, base []byte, turns int) []byte {
-	d := h()
-	var n [4]byte
-	for i := range turns {
-		d.Reset()
-		binary.LittleEndian.PutUint32(n[:], uint32(i))
-		d.Write(n[:])
-		d.Write(base)
-		base = d.Sum(base[:0])
-	}
-	return base
-}
-
-func sized(b []byte, n int, pad byte) []byte {
-	out := bytes.Repeat([]byte{pad}, n)
-	copy(out, b)
-	return out
-}
-
-func (f *File) binaryRC4(r *reader, key, secret []byte) (string, bool, error) {
-	salt, verifier, check := r.bytes(16), bytes.Clone(r.bytes(16)), bytes.Clone(r.bytes(16))
-	if r.err != nil {
-		return "", false, r.err
-	}
-	part := append(digest(md5.New, secret)[:5], salt...)
-	base := digest(md5.New, bytes.Repeat(part, 16))[:5]
-	of := func(block []byte) []byte { return digest(md5.New, base, block) }
-	c, err := rc4.NewCipher(of(make([]byte, 4)))
 	if err != nil {
 		return "", false, err
 	}
-	c.XORKeyStream(verifier, verifier)
-	c.XORKeyStream(check, check)
-	f.pages.decrypt = func(page []byte, number uint32) error { return rc4Over(of(withPage(key, 0, number)), page) }
-	return "RC4, 40 bits", bytes.Equal(check, digest(md5.New, verifier)), nil
-}
-
-const (
-	flagCryptoAPI = 0x04
-	flagExternal  = 0x10
-	flagAES       = 0x20
-)
-
-// cryptoAPI is the encryption an Office 2007 document states with a header and a verifier.
-func (f *File) cryptoAPI(r *reader, key, secret []byte) (string, bool, error) {
-	outer := r.u32()
-	if outer&flagCryptoAPI == 0 {
-		return "", false, errors.New("it is encrypted in a way that is not read")
-	}
-	h := &reader{b: r.bytes(int(r.u32()))}
-	flags := h.u32()
-	h.skip(4)
-	algorithm, hashing, bits := h.u32(), h.u32(), int(h.u32())
-	h.skip(12)
-	if h.err != nil {
-		return "", false, h.err
-	}
-	provider, _, _ := strings.Cut(decodeWide(h.b[h.at:]), "\x00")
-	if algorithm == 0 && flags&flagExternal == 0 && flags&flagCryptoAPI != 0 {
-		if algorithm = 0x6801; flags&flagAES != 0 {
-			algorithm = 0x660e
-		}
-	}
-	if hashing != 0x8004 && (hashing != 0 || flags&flagExternal != 0) {
-		return "", false, fmt.Errorf("it is encrypted with a hash that is not read (%#x)", hashing)
-	}
-	least, most := 0, 0
-	switch algorithm {
-	case 0x6801:
-		least, most = 0x28, 0x200
-		if bits == 0 {
-			bits = 0x80
-			if name := strings.ToLower(strings.TrimSpace(provider)); name == "" || strings.Contains(name, " base ") {
-				bits = 0x28
-			}
-		}
-	case 0x660e, 0x660f, 0x6610:
-		least = 128 + 64*int(algorithm-0x660e)
-		most = least
-	default:
-		return "", false, fmt.Errorf("it is encrypted with a cipher that is not read (%#x)", algorithm)
-	}
-	if bits == 0 {
-		bits = least
-	}
-	if bits < least || bits > most || bits%8 != 0 || bits/8 > 40 {
-		return "", false, fmt.Errorf("it is encrypted with a key of %d bits, which its cipher does not take", bits)
-	}
-	if r.u32() != 16 {
-		return "", false, damaged("its password's salt is not of 16 bytes")
-	}
-	stream := algorithm == 0x6801
-	salt, verifier := r.bytes(16), bytes.Clone(r.bytes(16))
-	hashSize, long := int(r.u32()), 32
-	if stream {
-		long = 20
-	}
-	check := bytes.Clone(r.bytes(long))
-	if r.err != nil {
-		return "", false, r.err
-	}
-	if hashSize < 1 || hashSize > long {
-		return "", false, damaged("its password's check is of %d bytes", hashSize)
-	}
-	base := digest(sha1.New, salt, secret)
-	if stream && outer&flagAES == 0 {
-		of := func(block []byte) []byte {
-			k := digest(sha1.New, base, block)
-			k = sized(k, bits/8, 0)
-			if bits == 40 {
-				k = sized(k, 16, 0)
-			}
-			return k
-		}
-		c, err := rc4.NewCipher(of(make([]byte, 4)))
-		if err != nil {
-			return "", false, err
-		}
-		c.XORKeyStream(verifier, verifier)
-		c.XORKeyStream(check, check)
-		f.pages.decrypt = func(page []byte, number uint32) error { return rc4Over(of(withPage(key, 0, number)), page) }
-		return fmt.Sprintf("RC4, %d bits", bits), bytes.Equal(sized(digest(sha1.New, verifier), hashSize, 0), check[:hashSize]), nil
-	}
-	if stream {
-		return "", false, errors.New("it is encrypted in a way that contradicts itself")
-	}
-	turns := 50000
-	if outer&flagAES == 0 {
-		// A header that names AES under the flags of RC4 is written by programs that skip the turns.
-		turns = 0
-	}
-	base = spun(sha1.New, base, turns)
-	of := func(block []byte) (cipher.Block, error) {
-		last := digest(sha1.New, base, block)
-		x := func(pad byte) []byte {
-			b := bytes.Repeat([]byte{pad}, 64)
-			for i, c := range last {
-				b[i] ^= c
-			}
-			return digest(sha1.New, b)
-		}
-		return aes.NewCipher(sized(append(x(0x36), x(0x5c)...), bits/8, 0))
-	}
-	c, err := of(make([]byte, 4))
-	if err != nil {
-		return "", false, err
-	}
-	blocks(c, verifier)
-	blocks(c, check)
-	f.pages.decrypt = func(page []byte, number uint32) error {
-		c, err := of(withPage(key, 0, number))
-		if err == nil {
-			blocks(c, page)
-		}
-		return err
-	}
-	return fmt.Sprintf("AES, %d bits", bits), bytes.Equal(sized(digest(sha1.New, verifier), hashSize, 0), check[:hashSize]), nil
-}
-
-// blocks decrypts each block by itself.
-func blocks(c cipher.Block, b []byte) {
-	for n := c.BlockSize(); len(b) >= n; b = b[n:] {
-		c.Decrypt(b, b)
-	}
+	f.pages.decrypt = func(page []byte, number uint32) error { return c.Open(withPage(key, 0, number), page) }
+	return c.Scheme, ok, nil
 }
 
 // agileXML is what an Office 2010 document states its encryption with.
@@ -503,12 +343,12 @@ func (k *agileKey) cipher() (opener, error) {
 		}
 		switch chaining {
 		case "CHAININGMODEECB":
-			blocks(c, b)
+			officecrypt.Blocks(c, b)
 		case "CHAININGMODECBC":
-			cipher.NewCBCDecrypter(c, sized(iv, c.BlockSize(), 0)).CryptBlocks(b, b)
+			cipher.NewCBCDecrypter(c, officecrypt.Sized(iv, c.BlockSize(), 0)).CryptBlocks(b, b)
 		default:
 			// The feedback is a byte at a time.
-			register, out := sized(iv, c.BlockSize(), 0), bytes.Repeat([]byte{0}, c.BlockSize())
+			register, out := officecrypt.Sized(iv, c.BlockSize(), 0), bytes.Repeat([]byte{0}, c.BlockSize())
 			for i, coded := range b {
 				c.Encrypt(out, register)
 				b[i] = coded ^ out[0]
@@ -563,7 +403,7 @@ func (f *File) agile(r *reader, key, secret []byte) (string, bool, error) {
 	if err != nil {
 		return "", false, err
 	}
-	base := spun(hashed, digest(hashed, salt, secret), p.Spin)
+	base := officecrypt.Spun(hashed, officecrypt.Digest(hashed, salt, secret), p.Spin)
 	for _, part := range []struct {
 		b     []byte
 		block string
@@ -572,19 +412,19 @@ func (f *File) agile(r *reader, key, secret []byte) (string, bool, error) {
 		{check, "\xd7\xaa\x0f\x6d\x30\x61\x34\x4e"},
 		{value, "\x14\x6e\x0b\xe7\xab\xac\xd0\xd6"},
 	} {
-		if err := open(sized(digest(hashed, base, []byte(part.block)), p.KeyBits/8, 0x36), salt, part.b); err != nil {
+		if err := open(officecrypt.Sized(officecrypt.Digest(hashed, base, []byte(part.block)), p.KeyBits/8, 0x36), salt, part.b); err != nil {
 			return "", false, err
 		}
 	}
-	sum := digest(hashed, verifier)
+	sum := officecrypt.Digest(hashed, verifier)
 	if rest := len(sum) % p.BlockSize; rest != 0 {
-		sum = sized(sum, len(sum)+p.BlockSize-rest, 0)
+		sum = officecrypt.Sized(sum, len(sum)+p.BlockSize-rest, 0)
 	}
 	if !bytes.Equal(sum, check) {
 		return "", false, nil
 	}
 	f.pages.decrypt = func(page []byte, number uint32) error {
-		return openPage(value, sized(digest(pageHash, dataSalt, withPage(key, 0, number)), data.BlockSize, 0x36), page)
+		return openPage(value, officecrypt.Sized(officecrypt.Digest(pageHash, dataSalt, withPage(key, 0, number)), data.BlockSize, 0x36), page)
 	}
 	return fmt.Sprintf("%s, %d bits", data.Cipher, data.KeyBits), true, nil
 }

@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 	"testing/fstest"
+
+	"github.com/MicahParks/dbselect/internal/codepage"
 )
 
 type noFile struct{ *bytes.Reader }
@@ -24,7 +26,7 @@ func bare(tb testing.TB, l layout, b []byte) *File {
 	f := &File{Version: l.version, layout: &l, pages: newPages("", nil, info, l.pageSize)}
 	f.pages.file = noFile{bytes.NewReader(b)}
 	if l.version == Access97 {
-		f.encoding, _ = encodingOf(0)
+		f.encoding, _ = codepage.Encoding(0)
 	}
 	return f
 }

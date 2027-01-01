@@ -5,8 +5,8 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/MicahParks/dbselect/internal/bookfile"
 	"github.com/MicahParks/dbselect/internal/engine"
-	"github.com/MicahParks/dbselect/internal/xlsxfile"
 )
 
 // looseDigits are few enough of a number's that what Excel cuts from it changes none of them.
@@ -26,19 +26,19 @@ func Loose(kind engine.DataKind, v *Value) string {
 }
 
 // LooseCell is Loose of what a cell holds, empty for none.
-func LooseCell(kind engine.DataKind, c *xlsxfile.Cell) string {
+func LooseCell(kind engine.DataKind, c *bookfile.Cell) string {
 	if c == nil {
 		return ""
 	}
 	switch c.Kind {
-	case xlsxfile.Number, xlsxfile.Padded, xlsxfile.Date, xlsxfile.Moment, xlsxfile.Time:
+	case bookfile.Number, bookfile.Padded, bookfile.Date, bookfile.Moment, bookfile.Time:
 		switch kind {
 		case engine.KindDate, engine.KindTimestamp, engine.KindTime:
 			return looseMoment(c.Value)
 		case engine.KindNumber, engine.KindFloat:
 			return looseNumber(c.Value)
 		}
-		if c.Kind == xlsxfile.Number || c.Kind == xlsxfile.Padded {
+		if c.Kind == bookfile.Number || c.Kind == bookfile.Padded {
 			return looseNumber(c.Value)
 		}
 	}
@@ -46,23 +46,23 @@ func LooseCell(kind engine.DataKind, c *xlsxfile.Cell) string {
 }
 
 // Step is how far an edited cell moved a number, a date, or a time.
-func Step(kind engine.DataKind, v *Value, c *xlsxfile.Cell) (by float64, ok bool) {
+func Step(kind engine.DataKind, v *Value, c *bookfile.Cell) (by float64, ok bool) {
 	if c == nil || len(v.Text) == 0 {
 		return 0, false
 	}
 	from, to := formOf(kind, string(v.Text)), c.Value
 	switch c.Kind {
-	case xlsxfile.Text:
+	case bookfile.Text:
 		typed := formOf(kind, string(c.Text))
-		if typed.kind == xlsxfile.Text {
+		if typed.kind == bookfile.Text {
 			return 0, false
 		}
 		to = typed.number
-	case xlsxfile.Number, xlsxfile.Padded, xlsxfile.Date, xlsxfile.Moment, xlsxfile.Time:
+	case bookfile.Number, bookfile.Padded, bookfile.Date, bookfile.Moment, bookfile.Time:
 	default:
 		return 0, false
 	}
-	return to - from.number, from.kind != xlsxfile.Text && from.kind != xlsxfile.Bool
+	return to - from.number, from.kind != bookfile.Text && from.kind != bookfile.Bool
 }
 
 func looseText(kind engine.DataKind, text string) string {
@@ -71,22 +71,22 @@ func looseText(kind engine.DataKind, text string) string {
 	}
 	f := formOf(kind, text)
 	switch f.kind {
-	case xlsxfile.Number:
+	case bookfile.Number:
 		return looseNumber(f.number)
-	case xlsxfile.Date, xlsxfile.Moment, xlsxfile.Time:
+	case bookfile.Date, bookfile.Moment, bookfile.Time:
 		return looseMoment(f.number)
 	}
 	text = f.text
 	if n, err := strconv.ParseFloat(text, 64); err == nil && decimal(text) && !math.IsInf(n, 0) {
 		return looseNumber(n)
 	}
-	if n, _, _, ok := xlsxfile.Serial(text); ok {
+	if n, _, _, ok := bookfile.Serial(text); ok {
 		return looseMoment(n)
 	}
 	if strings.EqualFold(text, "true") || strings.EqualFold(text, "false") {
 		return "b" + strings.ToLower(text)
 	}
-	whole := xlsxfile.Unbroken([]byte(text))
+	whole := bookfile.Unbroken([]byte(text))
 	if len(whole) > 1000 {
 		return "s" + string(SumOf(whole))
 	}

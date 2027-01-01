@@ -662,13 +662,16 @@ func TestEditedInCalc(t *testing.T) {
 		}
 		return func(t *testing.T, name string) *datacompare.TableResult {
 			t.Helper()
-			password := ""
+			password, ext := "", "xlsx"
 			for _, step := range steps[name] {
-				if step[0] == "password" {
+				switch step[0] {
+				case "password":
 					password = step[1].(string)
+				case "as":
+					ext = step[1].(string)
 				}
 			}
-			path := filepath.Join(work, name+".xlsx")
+			path := filepath.Join(work, name+"."+ext)
 			if password != "" {
 				if _, err := (files.Driver{}).Open(t.Context(), engine.Params{Files: []*dbselectv1.DataFile{dbselectv1.DataFile_builder{Path: &path}.Build()}}); err == nil {
 					t.Error("it opens without its password")
@@ -695,8 +698,8 @@ func TestEditedInCalc(t *testing.T) {
 			statements = append(statements, p.insert("every", fields, id, row))
 		}
 		p.run(t, statements...)
-		r := calc(t, p, "every", map[string][][]any{"saved": {}, "sorted": {{"sort", "txt_", false}}})
-		for _, name := range []string{"saved", "sorted"} {
+		r := calc(t, p, "every", map[string][][]any{"saved": {}, "sorted": {{"sort", "txt_", false}}, "open": {{"as", "ods"}}, "old": {{"as", "xls"}}})
+		for _, name := range []string{"saved", "sorted", "open", "old"} {
 			found := r(t, name)
 			sameLines(t, says(found), nil)
 			t.Logf("%s: %d rows the same, changed by Calc %v", name, found.Same, found.Edits.ByExcel)
@@ -728,8 +731,8 @@ func TestEditedInCalc(t *testing.T) {
 			}
 		}
 		p.run(t, fmt.Sprintf("INSERT INTO mail VALUES (%d, '%s')", id+1, strings.Repeat("no break ", 3_600)))
-		r := calc(t, p, "mail", map[string][][]any{"first": {}, "second": {{"sort", "id", false}}, "third": {}})
-		for _, name := range []string{"first", "second", "third"} {
+		r := calc(t, p, "mail", map[string][][]any{"first": {}, "second": {{"sort", "id", false}}, "third": {}, "open": {{"as", "ods"}}, "old": {{"as", "xls"}}})
+		for _, name := range []string{"first", "second", "third", "open", "old"} {
 			if found := r(t, name); found.Unproven() {
 				t.Error("unproven")
 			} else {

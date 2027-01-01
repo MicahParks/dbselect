@@ -14,8 +14,8 @@ import (
 	"strings"
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
+	"github.com/MicahParks/dbselect/internal/bookfile"
 	"github.com/MicahParks/dbselect/internal/engine"
-	"github.com/MicahParks/dbselect/internal/xlsxfile"
 )
 
 // Edits is what a compare with a workbook found beside its differences.
@@ -611,15 +611,15 @@ func (t *Table) byExcel(i int, src, dst []byte) bool {
 	switch c.Target.Type.Kind {
 	case engine.KindNumber, engine.KindFloat:
 		n, err := strconv.ParseFloat(cell, 64)
-		return err == nil && significant(exact) > xlsxfile.ExactDigits && xlsxfile.SameNumber(n, exact)
+		return err == nil && significant(exact) > bookfile.ExactDigits && bookfile.SameNumber(n, exact)
 	case engine.KindText:
-		if bytes.Equal(xlsxfile.Unbroken(src), xlsxfile.Unbroken(dst)) || (cell == "true" || cell == "false") && strings.EqualFold(cell, exact) {
+		if bytes.Equal(bookfile.Unbroken(src), bookfile.Unbroken(dst)) || (cell == "true" || cell == "false") && strings.EqualFold(cell, exact) {
 			return true
 		}
 		n, err := strconv.ParseFloat(cell, 64)
-		return err == nil && strings.Trim(cell, "0123456789.-E+") == "" && (len(cell) == 1 || cell[0] != '0' || cell[1] == '.') && xlsxfile.SameNumber(n, exact)
+		return err == nil && strings.Trim(cell, "0123456789.-E+") == "" && (len(cell) == 1 || cell[0] != '0' || cell[1] == '.') && bookfile.SameNumber(n, exact)
 	case engine.KindDate, engine.KindTimestamp, engine.KindTime:
-		return xlsxfile.SameMoment(cell, exact)
+		return bookfile.SameMoment(cell, exact)
 	}
 	return false
 }
@@ -639,7 +639,7 @@ func (t *Table) rounded(r *row, places []int) (Skip, bool) {
 			continue
 		}
 		n, err := strconv.ParseFloat(string(v), 64)
-		if digits := significant(string(v)); err == nil && (xlsxfile.Rounded(n) && n < 1e21 && digits >= xlsxfile.ExactDigits-1 && digits <= xlsxfile.ExactDigits || c.Target.Type.Kind == engine.KindNumber && xlsxfile.Lost(n, c.Target.Type.Scale)) {
+		if digits := significant(string(v)); err == nil && (bookfile.Rounded(n) && n < 1e21 && digits >= bookfile.ExactDigits-1 && digits <= bookfile.ExactDigits || c.Target.Type.Kind == engine.KindNumber && bookfile.Lost(n, c.Target.Type.Scale)) {
 			out := t.aside(r, i, "Excel keeps 15 digits of a number, so its last ones may be lost: format the cell as text and enter it again")
 			out.Key = t.isKey(i)
 			return out, true

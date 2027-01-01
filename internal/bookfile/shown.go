@@ -1,4 +1,4 @@
-package xlsxfile
+package bookfile
 
 import (
 	"math"
@@ -19,10 +19,11 @@ var builtinNumbers = map[int]string{
 // Shown is a number as Excel shows it in a cell of a style, in English and by the American signs, whatever the width
 // of the cell. It is not ok where the format changes nothing, or is one that is not known here.
 func (b *Book) Shown(style int, number float64) (string, bool) {
-	if style < 0 || style >= len(b.formats) || b.formats[style].code == "" {
+	f := b.Styles.of(style)
+	if f == nil || f.code == "" {
 		return "", false
 	}
-	return show(b.formats[style].code, number, b.Dates1904)
+	return show(f.code, number, b.Dates1904)
 }
 
 type partKind uint8
@@ -602,7 +603,7 @@ var (
 // moment is a number as the date or the time a section writes.
 func (s *section) moment(n float64, dates1904 bool) (string, bool) {
 	if dates1904 {
-		n += 1462
+		n += days1904
 	}
 	if n >= lastDay+1 {
 		return "", false
@@ -648,7 +649,7 @@ func (s *section) moment(n float64, dates1904 bool) (string, bool) {
 			per := map[byte]int64{'h': 3_600_000, 'm': 60_000, 's': 1000}[p.text[0]]
 			count := all
 			if dates1904 {
-				count -= 1462 * 86_400_000
+				count -= days1904 * 86_400_000
 			}
 			out.WriteString(pad(count/per, len(p.text)))
 			before = p.text[0]

@@ -17,8 +17,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/MicahParks/dbselect/internal/bookfile"
 	"github.com/MicahParks/dbselect/internal/engine"
-	"github.com/MicahParks/dbselect/internal/xlsxfile"
 )
 
 const (
@@ -66,19 +66,19 @@ func styleOf(kind engine.DataKind) int {
 
 func (f form) style() int {
 	switch f.kind {
-	case xlsxfile.Date:
+	case bookfile.Date:
 		return styleDate
-	case xlsxfile.Moment:
+	case bookfile.Moment:
 		if f.fraction {
 			return styleMomentFraction
 		}
 		return styleMoment
-	case xlsxfile.Time:
+	case bookfile.Time:
 		if f.fraction {
 			return styleTimeFraction
 		}
 		return styleTime
-	case xlsxfile.Text:
+	case bookfile.Text:
 		return styleText
 	}
 	return styleGeneral
@@ -123,8 +123,8 @@ func NewWriter(to io.Writer, of Table) (*Writer, error) {
 	switch {
 	case len(of.Columns) == 0:
 		return nil, errors.New("the table has no column a sheet can hold")
-	case len(of.Columns) >= xlsxfile.MostColumns:
-		return nil, fmt.Errorf("an Excel sheet holds %d columns", xlsxfile.MostColumns)
+	case len(of.Columns) >= bookfile.MostColumns:
+		return nil, fmt.Errorf("an Excel sheet holds %d columns", bookfile.MostColumns)
 	}
 	w := &Writer{of: of, zip: zip.NewWriter(to), sum: sha256.New()}
 	w.record.crc = crc32.NewIEEE()
@@ -145,7 +145,7 @@ func NewWriter(to io.Writer, of Table) (*Writer, error) {
 		for n < len(head) && !utf8.RuneStart(head[n]) {
 			n--
 		}
-		textCell(b, xlsxfile.Letters(i+2)+"2", 0, string(head[:n]))
+		textCell(b, bookfile.Letters(i+2)+"2", 0, string(head[:n]))
 		head = head[n:]
 	}
 	b.WriteString(`</row>`)
@@ -204,9 +204,9 @@ func (w *Writer) begin() error {
 	n := len(w.of.Columns) + 1
 	fmt.Fprintf(b, `<col min="%d" max="%d" width="12" hidden="1" customWidth="1"/></cols><sheetData><row r="1">`, n, n)
 	for i, c := range w.of.Columns {
-		textCell(b, xlsxfile.Letters(i+1)+"1", styled(styleHeader, c.Key), c.Name)
+		textCell(b, bookfile.Letters(i+1)+"1", styled(styleHeader, c.Key), c.Name)
 	}
-	textCell(b, xlsxfile.Letters(n)+"1", styleHeader, MarkColumn)
+	textCell(b, bookfile.Letters(n)+"1", styleHeader, MarkColumn)
 	b.WriteString(`</row>`)
 	for _, row := range w.waiting {
 		if err := w.write(row); err != nil {
@@ -227,9 +227,9 @@ func styled(style int, key bool) int {
 // shown is how many characters a cell shows of its value: a time's its format's, a text's its longest line.
 func shown(f form) int {
 	switch f.kind {
-	case xlsxfile.Number:
-		return len(strconv.FormatFloat(f.number, 'g', xlsxfile.ExactDigits, 64))
-	case xlsxfile.Text, xlsxfile.Bool:
+	case bookfile.Number:
+		return len(strconv.FormatFloat(f.number, 'g', bookfile.ExactDigits, 64))
+	case bookfile.Text, bookfile.Bool:
 		longest := 0
 		for line := range strings.SplitSeq(f.text, "\n") {
 			longest = max(longest, utf8.RuneCountInString(line))
@@ -251,12 +251,12 @@ func (w *Writer) write(values [][]byte) error {
 		kept := ""
 		if v != nil {
 			kept = encode(c.Kind, v)
-			textCell(r, xlsxfile.Letters(i+2)+held, 0, kept)
-			at, f := xlsxfile.Letters(i+1)+line, formOf(c.Kind, string(v))
+			textCell(r, bookfile.Letters(i+2)+held, 0, kept)
+			at, f := bookfile.Letters(i+1)+line, formOf(c.Kind, string(v))
 			switch f.kind {
-			case xlsxfile.Text:
+			case bookfile.Text:
 				textCell(b, at, styled(styleText, c.Key), f.text)
-			case xlsxfile.Bool:
+			case bookfile.Bool:
 				b.WriteString(`<c r="` + at + `" s="` + strconv.Itoa(styled(styleGeneral, c.Key)) + `" t="b"><v>` + map[string]string{"true": "1", "false": "0"}[f.text] + `</v></c>`)
 			default:
 				numberCell(b, at, styled(f.style(), c.Key), f.number)
@@ -270,7 +270,7 @@ func (w *Writer) write(values [][]byte) error {
 	if w.kept > mostKept {
 		return ErrBytes
 	}
-	numberCell(b, xlsxfile.Letters(len(w.of.Columns)+1)+line, 0, float64(w.rows))
+	numberCell(b, bookfile.Letters(len(w.of.Columns)+1)+line, 0, float64(w.rows))
 	b.WriteString(`</row>`)
 	r.WriteString(`</row>`)
 	if r.Len() > 64<<10 {
@@ -308,7 +308,7 @@ func (w *Writer) End() error {
 			return err
 		}
 	}
-	all := "A1:" + xlsxfile.Letters(len(w.of.Columns)+1) + strconv.Itoa(w.rows+1)
+	all := "A1:" + bookfile.Letters(len(w.of.Columns)+1) + strconv.Itoa(w.rows+1)
 	w.buf.WriteString(`</sheetData><autoFilter ref="` + all + `"/><ignoredErrors><ignoredError sqref="` + all + `" numberStoredAsText="1"/></ignoredErrors></worksheet>`)
 	if err := w.flush(); err != nil {
 		return err
@@ -337,7 +337,7 @@ func (w *Writer) End() error {
 		return err
 	}
 	name := SheetName(w.of.Name)
-	quoted := "'" + strings.ReplaceAll(name, "'", "''") + "'!$A$1:$" + xlsxfile.Letters(len(w.of.Columns)+1) + "$" + strconv.Itoa(w.rows+1)
+	quoted := "'" + strings.ReplaceAll(name, "'", "''") + "'!$A$1:$" + bookfile.Letters(len(w.of.Columns)+1) + "$" + strconv.Itoa(w.rows+1)
 	for _, part := range [][2]string{
 		{"[Content_Types].xml", contentTypes},
 		{"_rels/.rels", rootRelations},

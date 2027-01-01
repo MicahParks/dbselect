@@ -13,6 +13,7 @@ import (
 
 	"golang.org/x/text/encoding"
 
+	"github.com/MicahParks/dbselect/internal/codepage"
 	"github.com/MicahParks/dbselect/internal/infile"
 )
 
@@ -114,7 +115,7 @@ func open(ctx context.Context, path string, file *os.File, password string) (*Fi
 		f.pages.forget()
 	}
 	if l.version == Access97 {
-		if f.encoding, err = encodingOf(u16(first, codePageAt)); err != nil {
+		if f.encoding, err = codepage.Encoding(u16(first, codePageAt)); err != nil {
 			return nil, err
 		}
 	}

@@ -105,7 +105,7 @@ export function kindOf(file: OpenFile): FileKind {
 /** fileIcon is a file's by its name, which is all that a catalog knows of it. */
 export function fileIcon(path: string) {
   const ext = /\.[^.]*$/.exec(path.toLowerCase())?.[0] ?? "";
-  if (ext.startsWith(".xl")) {
+  if (ext.startsWith(".xl") || ext === ".ods" || ext === ".ots") {
     return faFileExcel;
   }
   if (ext === ".dbf") {
@@ -165,7 +165,7 @@ function sheetWords(file: OpenFile, layout: SheetLayout): string[] {
         ? `header rows ${layout.headerRow}–${last}`
         : `header row ${layout.headerRow}`,
     ...(layout.fillMerged ? ["merged cells repeated"] : []),
-    ...(layout.shown ? ["as Excel shows them"] : []),
+    ...(layout.shown ? ["as the sheet shows them"] : []),
     ...(facts?.dates1904 ? ["1904 dates"] : []),
     ...(facts?.macros ? ["macros not run"] : []),
     ...(facts?.hidden ? ["hidden sheet"] : []),

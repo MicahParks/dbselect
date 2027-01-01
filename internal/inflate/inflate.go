@@ -1,4 +1,6 @@
-package xlsxfile
+// Package inflate reads a deflate stream (RFC 1951) from any place in what it unpacks to. compress/flate reads one from
+// its start alone.
+package inflate
 
 import (
 	"context"
@@ -16,19 +18,13 @@ const (
 	// producedSize is how much is unpacked at a time past the window.
 	producedSize = 64 << 10
 	longestMatch = 258
-	// pointEvery is about how much is unpacked between two points at least, and mostPoints how many the sheets of a
-	// workbook keep, all together.
-	pointEvery = 1 << 20
-	mostPoints = 2048
-	// idleReaders are kept by the sheets of a workbook, one each at least, to go on from where they are.
-	idleReaders = 48
 )
 
-var errCorrupt = errors.New("it is damaged: what it holds does not unpack")
+// ErrCorrupt is a stream that does not unpack, or to another size or checksum than it is said to.
+var ErrCorrupt = errors.New("it is damaged: what it holds does not unpack")
 
-// inflated is a deflated part of a zip file, read from any place in what it unpacks to. compress/flate reads one from
-// its start alone, so that the last page of a sheet would unpack all of it.
-type inflated struct {
+// Stream is a deflate stream, read from any place in what it unpacks to by the points kept of it.
+type Stream struct {
 	src io.ReaderAt
 	// packed is how long it is in the file, and size what the file says it unpacks to.
 	packed, size int64
@@ -51,17 +47,22 @@ type point struct {
 	window []byte
 }
 
-// newInflated is one of the sheets of a workbook, which unpack to total.
-func newInflated(src io.ReaderAt, packed, size, total int64, sheets int) *inflated {
-	return &inflated{
-		src: src, packed: packed, size: size, points: []point{{}},
-		every: max(pointEvery, total/mostPoints), idles: max(1, idleReaders/sheets),
-	}
+// New is the stream that src is, packed bytes of it, which unpack to size. It keeps a point, of 32 KB, about every so
+// many bytes of what Prepare unpacks, and as many readers as idles says, to go on from where they are.
+func New(src io.ReaderAt, packed, size, every int64, idles int) *Stream {
+	return &Stream{src: src, packed: packed, size: size, every: every, idles: idles, points: []point{{}}}
 }
 
-// prepare unpacks the whole once, keeping the places to go on from, and holds it to its size and checksum. seen is
+// Held is how many points and readers it keeps.
+func (z *Stream) Held() (points, readers int) {
+	z.mu.Lock()
+	defer z.mu.Unlock()
+	return len(z.points), len(z.idle)
+}
+
+// Prepare unpacks the whole once, keeping the places to go on from, and holds it to its size and checksum. seen is
 // given all that is unpacked, a run at a time.
-func (z *inflated) prepare(ctx context.Context, sum uint32, seen func(off int64, p []byte)) error {
+func (z *Stream) Prepare(ctx context.Context, sum uint32, seen func(off int64, p []byte)) error {
 	r := newInflater(z.src, z.packed)
 	last, crc := int64(0), crc32.NewIEEE()
 	for {
@@ -71,7 +72,7 @@ func (z *inflated) prepare(ctx context.Context, sum uint32, seen func(off int64,
 		from := r.out
 		err := r.more()
 		if r.out > z.size {
-			return errCorrupt
+			return ErrCorrupt
 		}
 		p := r.buf[len(r.buf)-int(r.out-from):]
 		_, _ = crc.Write(p)
@@ -92,13 +93,13 @@ func (z *inflated) prepare(ctx context.Context, sum uint32, seen func(off int64,
 		}
 	}
 	if r.out != z.size || sum != 0 && crc.Sum32() != sum {
-		return errCorrupt
+		return ErrCorrupt
 	}
 	return nil
 }
 
 // ReadAt reads from what is unpacked.
-func (z *inflated) ReadAt(p []byte, off int64) (int, error) {
+func (z *Stream) ReadAt(p []byte, off int64) (int, error) {
 	if off < 0 || off >= z.size {
 		return 0, io.EOF
 	}
@@ -134,7 +135,7 @@ func (z *inflated) ReadAt(p []byte, off int64) (int, error) {
 }
 
 // near is a reader at a place or short of it.
-func (z *inflated) near(off int64) (*inflater, error) {
+func (z *Stream) near(off int64) (*inflater, error) {
 	z.mu.Lock()
 	p := z.points[sort.Search(len(z.points), func(i int) bool { return z.points[i].out > off })-1]
 	best := -1
@@ -286,13 +287,13 @@ func (r *inflater) take(n uint) (uint, error) {
 
 func (r *inflater) short() error {
 	if r.failed == nil {
-		r.failed = errCorrupt
+		r.failed = ErrCorrupt
 	}
 	return r.failed
 }
 
 func (r *inflater) corrupt() error {
-	r.failed = errCorrupt
+	r.failed = ErrCorrupt
 	return r.failed
 }
 

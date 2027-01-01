@@ -5,7 +5,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -19,11 +18,12 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
+	"github.com/MicahParks/dbselect/internal/bookfile"
 	"github.com/MicahParks/dbselect/internal/csvfile"
 	"github.com/MicahParks/dbselect/internal/editbook"
 	"github.com/MicahParks/dbselect/internal/engine/sqlite/filedb"
 	"github.com/MicahParks/dbselect/internal/infile"
-	"github.com/MicahParks/dbselect/internal/xlsxfile"
+	"github.com/MicahParks/dbselect/internal/openbook"
 )
 
 // The kinds of problem a sheet's cells have.
@@ -50,7 +50,7 @@ var errWide = fmt.Errorf("it has more than the %d columns a table is read with: 
 type workbook struct {
 	path   string
 	file   *os.File
-	book   *xlsxfile.Book
+	book   *bookfile.Book
 	sheets []*csvTable
 	// recorded is the place of the hidden sheet that says what it was exported as to be edited, below zero for none, record
 	// what that says, and unrecorded why it cannot be read.
@@ -60,8 +60,6 @@ type workbook struct {
 	// was are the rows it was exported with, for as long as a compare holds them.
 	reading sync.Mutex
 	was     weak.Pointer[editbook.Rows]
-	// lock is what its password opened, nil where it has none.
-	lock *xlsxfile.Lock
 	// count is how many tables read it at once, and room the memory they sort and compare in, all together.
 	count int
 	room  *csvfile.Room
@@ -72,47 +70,20 @@ type lockedError struct{ reason string }
 
 func (e *lockedError) Error() string { return e.reason }
 
-// over is the workbook by a handle on its file.
-func (w *workbook) over(file io.ReaderAt) io.ReaderAt {
-	if w.lock == nil {
-		return file
-	}
-	return w.lock.Over(file)
-}
-
-// unlocked opens an encrypted workbook, and is nil for any other.
-func unlocked(file *os.File, size int64, password string) (*xlsxfile.Lock, error) {
-	head := make([]byte, min(512, size))
-	if _, err := file.ReadAt(head, 0); err != nil || !xlsxfile.Encrypted(file, size, head) {
-		return nil, err
-	}
-	if password == "" {
-		return nil, &lockedError{"it is protected by a password"}
-	}
-	lock, err := xlsxfile.Unlock(file, size, password)
-	if errors.Is(err, xlsxfile.ErrPassword) {
-		return nil, &lockedError{err.Error()}
-	}
-	return lock, err
-}
-
 func openBook(path, password string) (*workbook, error) {
 	file, stat, err := infile.Open(path)
 	if err != nil {
 		return nil, err
 	}
-	w := &workbook{path: path, file: file, room: csvfile.NewRoom(0)}
-	size := stat.Size()
-	if w.lock, err = unlocked(file, size, password); w.lock != nil {
-		size = w.lock.Size
-	}
-	if err == nil {
-		if w.book, err = xlsxfile.Open(w.over(file), size); err == nil {
-			return w, nil
+	book, err := openbook.Open(file, stat.Size(), password)
+	if err != nil {
+		_ = file.Close()
+		if errors.Is(err, bookfile.ErrLocked) || errors.Is(err, bookfile.ErrPassword) {
+			err = &lockedError{err.Error()}
 		}
+		return nil, err
 	}
-	_ = file.Close()
-	return nil, err
+	return &workbook{path: path, file: file, book: book, room: csvfile.NewRoom(0)}, nil
 }
 
 func openWorkbook(file *dbselectv1.DataFile, password, name string, named func(name string) string) (opened, error) {
@@ -120,7 +91,7 @@ func openWorkbook(file *dbselectv1.DataFile, password, name string, named func(n
 	if err != nil {
 		return nil, err
 	}
-	w.recorded, w.record, w.unrecorded = editbook.Find(w.book, w.over(w.file))
+	w.recorded, w.record, w.unrecorded = editbook.Find(w.book, w.file)
 	if len(w.book.Sheets) == 1 {
 		w.recorded, w.record, w.unrecorded = -1, nil, nil
 	}
@@ -218,16 +189,16 @@ type sheet struct {
 	at               int
 	layout, detected *dbselectv1.SheetLayout
 	// cells are the ones read, the first of their rows the one after the header.
-	cells xlsxfile.Range
+	cells bookfile.Range
 	// whole says that they are all that are in use.
 	whole bool
 	// above are the filled rows that the header leaves out.
 	above int
 
-	merges []xlsxfile.Range
+	merges []bookfile.Range
 	// values are what the first cell of each merge holds, and reaching, for each run of mergeRun of them, the ones
 	// before it that reach its first row.
-	values   []*xlsxfile.Cell
+	values   []*bookfile.Cell
 	reaching [][]int
 
 	once sync.Once
@@ -238,7 +209,7 @@ type sheet struct {
 	mark    int
 	// joined are every merge of the sheet, once a compare has asked for them.
 	joining sync.Mutex
-	joined  []xlsxfile.Range
+	joined  []bookfile.Range
 	asked   bool
 }
 
@@ -246,7 +217,7 @@ func (w *workbook) sheet(name string, at int, given *dbselectv1.SheetLayout) (*c
 	s := &sheet{workbook: w, at: at}
 	file, err := csvfile.OpenContent(w.path, func(file *os.File, _ os.FileInfo) (csvfile.Content, error) {
 		out := csvfile.Content{}
-		rows, err := w.book.Rows(at, w.over(file))
+		rows, err := w.book.Rows(at, file)
 		if err == nil {
 			out, err = s.content(rows, given)
 		}
@@ -270,15 +241,15 @@ const (
 )
 
 // head are a sheet's first filled rows. Those past headerRows have no texts.
-func head(rows *xlsxfile.Rows, cells xlsxfile.Range, limit int) (out []xlsxfile.Row, err error) {
-	err = rows.Walk(context.Background(), func(row *xlsxfile.Row) bool {
+func head(rows *bookfile.Rows, cells bookfile.Range, limit int) (out []bookfile.Row, err error) {
+	err = rows.Walk(context.Background(), func(row *bookfile.Row) bool {
 		if row.Number > int64(cells.Bottom) {
 			return false
 		}
 		if row.Number < int64(cells.Top) {
 			return true
 		}
-		kept := xlsxfile.Row{Number: row.Number}
+		kept := bookfile.Row{Number: row.Number}
 		for _, c := range row.Cells {
 			if c.Column >= cells.Left && c.Column <= cells.Right {
 				if len(out) < headerRows {
@@ -299,7 +270,7 @@ func head(rows *xlsxfile.Rows, cells xlsxfile.Range, limit int) (out []xlsxfile.
 
 // headerOf is the place in a sheet's first rows of the one that names the columns, below zero where none does: the
 // first as wide as the rest are, whose cells are texts, or years among texts.
-func headerOf(rows []xlsxfile.Row) int {
+func headerOf(rows []bookfile.Row) int {
 	widest := 0
 	for _, r := range rows[:min(len(rows), headerRows)] {
 		widest = max(widest, len(r.Cells))
@@ -310,8 +281,8 @@ func headerOf(rows []xlsxfile.Row) int {
 		}
 		texts, seen := 0, map[string]bool{}
 		for _, c := range r.Cells {
-			year := c.Kind == xlsxfile.Number && len(c.Text) == 4 && (c.Text[0] == '1' && c.Text[1] == '9' || c.Text[0] == '2' && c.Text[1] == '0')
-			if c.Kind == xlsxfile.Text && len(bytes.TrimSpace(c.Text)) > 0 {
+			year := c.Kind == bookfile.Number && len(c.Text) == 4 && (c.Text[0] == '1' && c.Text[1] == '9' || c.Text[0] == '2' && c.Text[1] == '0')
+			if c.Kind == bookfile.Text && len(bytes.TrimSpace(c.Text)) > 0 {
 				texts++
 			} else if !year {
 				return -1
@@ -329,10 +300,10 @@ func headerOf(rows []xlsxfile.Row) int {
 	return -1
 }
 
-func (s *sheet) content(rows *xlsxfile.Rows, given *dbselectv1.SheetLayout) (csvfile.Content, error) {
+func (s *sheet) content(rows *bookfile.Rows, given *dbselectv1.SheetLayout) (csvfile.Content, error) {
 	none := csvfile.Content{}
 	sheet := s.book.Sheets[s.at]
-	s.cells, s.whole = xlsxfile.Whole, given.GetRange() == ""
+	s.cells, s.whole = bookfile.Whole, given.GetRange() == ""
 	if !s.whole {
 		at, err := s.rangeOf(given.GetRange())
 		if err != nil {
@@ -354,8 +325,8 @@ func (s *sheet) content(rows *xlsxfile.Rows, given *dbselectv1.SheetLayout) (csv
 		}
 	}
 	if s.whole {
-		s.cells.Left, s.cells.Right = max(left, 1), xlsxfile.MostColumns
-	} else if s.cells.Right < xlsxfile.MostColumns {
+		s.cells.Left, s.cells.Right = max(left, 1), bookfile.MostColumns
+	} else if s.cells.Right < bookfile.MostColumns {
 		// A range has its columns, whether or not a cell in them is filled.
 		right = s.cells.Right
 	} else {
@@ -421,23 +392,23 @@ func (s *sheet) content(rows *xlsxfile.Rows, given *dbselectv1.SheetLayout) (csv
 	if !prepared {
 		out.Prepare = rows.Prepare
 	}
-	out.Begin = func(raw []byte, from int, _ int64) int { return rows.Begin(raw, from) }
+	out.Begin, out.Number = rows.Begin, rows.Number
 	out.Reader = func() csvfile.RowReader { return &sheetRows{sheet: s, r: rows.Reader()} }
 	return out, nil
 }
 
 // rangeOf reads a range, or the name of one on the sheet.
-func (s *sheet) rangeOf(text string) (xlsxfile.Range, error) {
+func (s *sheet) rangeOf(text string) (bookfile.Range, error) {
 	for _, n := range s.book.Sheets[s.at].Names {
 		if strings.EqualFold(n.Name, text) {
 			return n.Range, nil
 		}
 	}
-	return xlsxfile.ParseRange(text)
+	return bookfile.ParseRange(text)
 }
 
 // merged finds the merged cells, and the value of each where the rows are to repeat it or it is in the header.
-func (s *sheet) merged(rows *xlsxfile.Rows, all bool, header int) error {
+func (s *sheet) merged(rows *bookfile.Rows, all bool, header int) error {
 	found, err := rows.Merges()
 	if err != nil {
 		return err
@@ -455,13 +426,13 @@ func (s *sheet) merged(rows *xlsxfile.Rows, all bool, header int) error {
 			s.reaching = append(s.reaching, slices.Clone(reach))
 			held += len(reach)
 		}
-		if reach = append(reach, i); len(reach) > 2*xlsxfile.MostColumns || held > mostReaching {
+		if reach = append(reach, i); len(reach) > 2*bookfile.MostColumns || held > mostReaching {
 			return errors.New("its merged cells lie over one another")
 		}
 	}
-	s.values = make([]*xlsxfile.Cell, len(s.merges))
+	s.values = make([]*bookfile.Cell, len(s.merges))
 	next, bytes := 0, 0
-	err = rows.Walk(context.Background(), func(row *xlsxfile.Row) bool {
+	err = rows.Walk(context.Background(), func(row *bookfile.Row) bool {
 		for next < len(s.merges) && int64(s.merges[next].Top) < row.Number {
 			next++
 		}
@@ -491,7 +462,7 @@ const (
 )
 
 // covering hands fn each merged cell with a value that covers a row.
-func (s *sheet) covering(row int, fn func(m xlsxfile.Range, value *xlsxfile.Cell)) {
+func (s *sheet) covering(row int, fn func(m bookfile.Range, value *bookfile.Cell)) {
 	n := sort.Search(len(s.merges), func(i int) bool { return s.merges[i].Top > row })
 	if n == 0 {
 		return
@@ -511,9 +482,9 @@ func (s *sheet) covering(row int, fn func(m xlsxfile.Range, value *xlsxfile.Cell
 }
 
 // names are the columns' by the header's rows, the texts of several joined.
-func (s *sheet) names(rows *xlsxfile.Rows, header, count, width int) ([]string, error) {
+func (s *sheet) names(rows *bookfile.Rows, header, count, width int) ([]string, error) {
 	texts := make([][]string, count)
-	err := rows.Walk(context.Background(), func(row *xlsxfile.Row) bool {
+	err := rows.Walk(context.Background(), func(row *bookfile.Row) bool {
 		if row.Number >= int64(header+count) {
 			return false
 		}
@@ -534,7 +505,7 @@ func (s *sheet) names(rows *xlsxfile.Rows, header, count, width int) ([]string, 
 		for _, c := range row.Cells {
 			put(c.Column, string(c.Text))
 		}
-		s.covering(int(row.Number), func(m xlsxfile.Range, value *xlsxfile.Cell) {
+		s.covering(int(row.Number), func(m bookfile.Range, value *bookfile.Cell) {
 			for column := m.Left; column <= min(m.Right, s.cells.Left+csvfile.MaxColumns); column++ {
 				put(column, string(value.Text))
 			}
@@ -564,8 +535,8 @@ var errMostRow = fmt.Errorf("a row holds more than %d MB", mostRow>>20)
 // sheetRows reads a sheet's rows as a table's.
 type sheetRows struct {
 	*sheet
-	r   *xlsxfile.Reader
-	row xlsxfile.Row
+	r   bookfile.Reader
+	row bookfile.Row
 }
 
 func (s *sheetRows) Read(raw []byte, at int, last bool, out *csvfile.Cells) (int, bool, error) {
@@ -582,9 +553,11 @@ func (s *sheetRows) Read(raw []byte, at int, last bool, out *csvfile.Cells) (int
 		out.Label, out.Named = s.row.Number, true
 	} else if !out.Counted {
 		return at, false, csvfile.ErrUncounted
+	} else {
+		out.Label += s.row.After
 	}
 	number := int(out.Label)
-	if number > xlsxfile.MostRows {
+	if number > bookfile.MostRows {
 		return at, false, errors.New("it has too many rows")
 	}
 	if number < s.cells.Top || number > s.cells.Bottom {
@@ -607,7 +580,7 @@ func (s *sheetRows) Read(raw []byte, at int, last bool, out *csvfile.Cells) (int
 		s.set(out, c)
 	}
 	if s.layout.GetFillMerged() {
-		s.covering(number, func(m xlsxfile.Range, value *xlsxfile.Cell) {
+		s.covering(number, func(m bookfile.Range, value *bookfile.Cell) {
 			for column := max(m.Left, s.cells.Left); column <= min(m.Right, s.cells.Right, s.cells.Left+csvfile.MaxColumns-1) && held <= mostRow; column++ {
 				held += len(value.Text)
 				if number != m.Top || column != m.Left {
@@ -626,14 +599,14 @@ func (s *sheetRows) Read(raw []byte, at int, last bool, out *csvfile.Cells) (int
 	return next, true, nil
 }
 
-func (s *sheetRows) set(out *csvfile.Cells, c xlsxfile.Cell) {
+func (s *sheetRows) set(out *csvfile.Cells, c bookfile.Cell) {
 	column := c.Column - s.cells.Left
-	cell := csvfile.Cell{Text: text(c.Text), Style: c.Style, Number: c.Value}
+	cell := csvfile.Cell{Text: text(c.Text), Style: c.Style, Number: c.Value, Shown: c.Shown}
 	problem := func(kind csvfile.ProblemKind) {
 		out.Problems = append(out.Problems, csvfile.CellProblem{Kind: kind, Column: column})
 	}
 	switch c.Kind {
-	case xlsxfile.Text:
+	case bookfile.Text:
 		cell.May = csvfile.MomentKinds(c.Text)
 		switch {
 		case zeroLed(c.Text):
@@ -642,7 +615,7 @@ func (s *sheetRows) set(out *csvfile.Cells, c xlsxfile.Cell) {
 			cell.Tally = tallyDateText
 			problem(sheetDateText)
 		}
-	case xlsxfile.Number:
+	case bookfile.Number:
 		if cell.May = csvfile.NumberKinds(c.Text); cell.May == 0 {
 			// Excel holds no more of it than a 64-bit float does.
 			cell.May = csvfile.OfKinds(csvfile.Number)
@@ -651,16 +624,16 @@ func (s *sheetRows) set(out *csvfile.Cells, c xlsxfile.Cell) {
 		if maybeRounded(c.Text) {
 			problem(sheetRounded)
 		}
-	case xlsxfile.Bool:
+	case bookfile.Bool:
 		cell.May = csvfile.OfKinds(csvfile.Boolean)
-	case xlsxfile.Date:
+	case bookfile.Date:
 		cell.May, cell.Tally = csvfile.MomentKinds(c.Text), tallyDate
-	case xlsxfile.Moment:
+	case bookfile.Moment:
 		cell.May, cell.Tally = csvfile.MomentKinds(c.Text), tallyDate
-	case xlsxfile.Error:
+	case bookfile.Error:
 		cell.Text, cell.Note = nil, string(c.Text)
 		problem(sheetError)
-	case xlsxfile.Uncalculated:
+	case bookfile.Uncalculated:
 		cell.Text, cell.Note = nil, "not calculated"
 		problem(sheetUncalculated)
 	}
@@ -668,6 +641,15 @@ func (s *sheetRows) set(out *csvfile.Cells, c xlsxfile.Cell) {
 		problem(sheetEarly)
 	}
 	out.Set(column, cell)
+}
+
+// shown is a cell as its program showed it, empty where that is not known or is the value itself.
+func (s *sheet) shown(c csvfile.Cell) string {
+	if len(c.Shown) > 0 {
+		return string(c.Shown)
+	}
+	text, _ := s.book.Shown(c.Style, c.Number)
+	return text
 }
 
 // zeroLed is a code of digits that begins with a zero.
@@ -723,6 +705,20 @@ func maybeRounded(v []byte) bool {
 	return len(rest) >= 14 && len(rest) <= 15
 }
 
+// bookWords are what is said of a workbook by its program.
+type bookWords struct{ program, keeps, rounded, dropped, dates, errors string }
+
+func wordsOf(b *bookfile.Book) bookWords {
+	if b.OpenDocument {
+		return bookWords{
+			program: "LibreOffice", keeps: "A spreadsheet", rounded: "Numbers that may be rounded", dropped: "were dropped", dates: "Dates kept as text", errors: "Errors in cells",
+		}
+	}
+	return bookWords{
+		program: "Excel", keeps: "Excel", rounded: "Numbers Excel may have rounded", dropped: "Excel dropped", dates: "Dates Excel did not read", errors: "Excel errors",
+	}
+}
+
 func (s *sheet) describe(t *csvTable, out *dbselectv1.OpenFile_builder) {
 	own := s.book.Sheets[s.at]
 	out.File = dbselectv1.DataFile_builder{Path: &s.path, Workbook: dbselectv1.WorkbookLayout_builder{Sheets: []*dbselectv1.SheetLayout{s.layout}}.Build()}.Build()
@@ -746,7 +742,7 @@ func (s *sheet) describe(t *csvTable, out *dbselectv1.OpenFile_builder) {
 	if stats.Done && stats.Rows > 0 {
 		s.once.Do(func() { s.last, _ = t.file.Label(context.Background(), stats.Rows-1) })
 		first := int64(s.cells.Top)
-		if s.whole || s.cells.Bottom == xlsxfile.MostRows {
+		if s.whole || s.cells.Bottom == bookfile.MostRows {
 			cells.Bottom = int(s.last)
 			if s.layout.GetHeaderRow() == 0 {
 				first, _ = t.file.Label(context.Background(), 0)
@@ -757,7 +753,7 @@ func (s *sheet) describe(t *csvTable, out *dbselectv1.OpenFile_builder) {
 			facts.EmptyRows = proto.Uint64(uint64(max(s.last-first+1-stats.Rows, 0)))
 		}
 	}
-	if cells.Right == xlsxfile.MostColumns {
+	if cells.Right == bookfile.MostColumns {
 		cells.Right = max(cells.Left+len(columns)-1, cells.Left)
 	}
 	if stats.Done {
@@ -769,11 +765,12 @@ func (s *sheet) describe(t *csvTable, out *dbselectv1.OpenFile_builder) {
 			out.Issues = append(out.Issues, dbselectv1.FileIssue_builder{Id: &id, Title: &title, Detail: &detail, Count: proto.Uint64(uint64(count))}.Build())
 		}
 	}
-	add(s.issue(sheetRounded), "Numbers Excel may have rounded", "Excel keeps 15 digits. These have more and end in zeros, so their last digits may be lost in the file.", stats.Found[sheetRounded])
+	of := wordsOf(s.book)
+	add(s.issue(sheetRounded), of.rounded, of.keeps+" keeps 15 digits. These have more and end in zeros, so their last digits may be lost in the file.", stats.Found[sheetRounded])
 	for i, n := range tallies {
 		if n[tallyZeros] > 0 && n[tallyNumber] > 0 && i < len(columns) {
-			add("zeros "+columns[i].Name, "Leading zeros that may be lost", fmt.Sprintf("%s holds %s that start with 0 and %s. The numbers may have had zeros that Excel dropped: the file does not hold them.",
-				columns[i].Name, countOf(n[tallyZeros], "text"), countOf(n[tallyNumber], "number")), n[tallyNumber])
+			add("zeros "+columns[i].Name, "Leading zeros that may be lost", fmt.Sprintf("%s holds %s that start with 0 and %s. The numbers may have had zeros that %s: the file does not hold them.",
+				columns[i].Name, countOf(n[tallyZeros], "text"), countOf(n[tallyNumber], "number"), of.dropped), n[tallyNumber])
 		}
 	}
 	mixed := int64(0)
@@ -788,10 +785,10 @@ func (s *sheet) describe(t *csvTable, out *dbselectv1.OpenFile_builder) {
 			where = append(where, fmt.Sprintf("%s holds %s and %s that %s.", columns[i].Name, countOf(n[tallyDate], "date"), countOf(n[tallyDateText], "text"), look))
 		}
 	}
-	add(s.issue(sheetDateText), "Dates Excel did not read", strings.Join(append(where, "They are kept as text."), " "), mixed)
+	add(s.issue(sheetDateText), of.dates, strings.Join(append(where, "They are kept as text."), " "), mixed)
 	add(s.issue(sheetEarly), "Dates before 1 March 1900", "Excel counts a 29 February 1900 that never was, so these are shown as Excel shows them.", stats.Found[sheetEarly])
-	add(s.issue(sheetUncalculated), "Formulas with no stored result", "The program that wrote this file did not calculate them. Open and save it in Excel to store them.", stats.Found[sheetUncalculated])
-	add(s.issue(sheetError), "Excel errors", "These cells hold #N/A, #DIV/0!, or another error. They are NULL to SQL.", stats.Found[sheetError])
+	add(s.issue(sheetUncalculated), "Formulas with no stored result", "The program that wrote this file did not calculate them. Open and save it in "+of.program+" to store them.", stats.Found[sheetUncalculated])
+	add(s.issue(sheetError), of.errors, "These cells hold #N/A, #DIV/0!, or another error. They are NULL to SQL.", stats.Found[sheetError])
 	add(s.issue(sheetOutside), "Cells left of the columns", "These rows have a cell to the left of the first column read, which is not shown. Choose a range that takes it in.", stats.Found[sheetOutside])
 }
 
@@ -836,17 +833,17 @@ func previewSheet(ctx context.Context, path, password string, layout *dbselectv1
 		given = layout.GetSheets()[0]
 		name = given.GetName()
 	}
-	at := slices.IndexFunc(w.book.Sheets, func(s xlsxfile.Sheet) bool { return s.Name == name })
+	at := slices.IndexFunc(w.book.Sheets, func(s bookfile.Sheet) bool { return s.Name == name })
 	if at < 0 {
 		return nil, fmt.Errorf("it has no sheet %s", name)
 	}
-	s := &sheet{workbook: w, at: at, layout: &dbselectv1.SheetLayout{}, cells: xlsxfile.Whole}
+	s := &sheet{workbook: w, at: at, layout: &dbselectv1.SheetLayout{}, cells: bookfile.Whole}
 	if given.GetRange() != "" {
 		if s.cells, err = s.rangeOf(given.GetRange()); err != nil {
 			return nil, err
 		}
 	}
-	rows, err := w.book.Rows(at, w.over(w.file))
+	rows, err := w.book.Rows(at, w.file)
 	if err != nil {
 		return nil, err
 	}
@@ -866,7 +863,7 @@ func previewSheet(ctx context.Context, path, password string, layout *dbselectv1
 	right = min(right, s.cells.Left+csvfile.MaxColumns)
 	var columns []filedb.Column
 	for c := s.cells.Left; c <= right; c++ {
-		columns = append(columns, filedb.Column{Name: xlsxfile.Letters(c)})
+		columns = append(columns, filedb.Column{Name: bookfile.Letters(c)})
 	}
 	result := dbselectv1.ResultSet_builder{Columns: filedb.ResultColumns(columns)}
 	next := s.cells.Top
@@ -883,9 +880,9 @@ func previewSheet(ctx context.Context, path, password string, layout *dbselectv1
 				for _, c := range r.Cells {
 					if i := c.Column - s.cells.Left; i >= 0 && i < len(cells) {
 						switch c.Kind {
-						case xlsxfile.Error:
+						case bookfile.Error:
 							cells[i].SetNote(string(c.Text))
-						case xlsxfile.Uncalculated:
+						case bookfile.Uncalculated:
 							cells[i].SetNote("not calculated")
 						default:
 							cells[i] = dbselectv1.Cell_builder{Text: new(strings.ToValidUTF8(string(c.Text), ""))}.Build()

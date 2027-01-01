@@ -26,6 +26,26 @@ func TestFolder(t *testing.T) {
 		names = append(names, r.GetName()+" "+filepath.Base(r.GetComment()))
 	}
 	equal(t, "a folder's tables", names, []string{"a a.JSON", "b b.csv"})
+	// What is a database opens by itself, so the folder says that it passed it over.
+	file(t, folder, "shop.ACCDB", "x")
+	file(t, folder, "shop.sql", "-- MySQL dump 10.13  Distrib 8.0.36, for Linux (x86_64)\n--\nCREATE TABLE `a` (`id` int);\n")
+	file(t, folder, "notes.zip", "no zip file")
+	files, unopened := inFolders([]*dbselectv1.DataFile{dbselectv1.DataFile_builder{Path: &folder}.Build()})
+	var passed []string
+	for _, f := range unopened {
+		passed = append(passed, filepath.Base(f.GetPath())+" "+f.GetReason())
+	}
+	const why = ", which opens by itself and not with a folder's files"
+	if len(files) != 2 {
+		t.Errorf("%d files of the folder open", len(files))
+	}
+	equal(t, "what was passed over", passed, []string{"shop.ACCDB it is an Access database" + why, "shop.sql it is a dump or a backup" + why})
+	alone := t.TempDir()
+	file(t, alone, "shop.mdb", "x")
+	_, err = Driver{}.Open(t.Context(), engine.Params{Files: []*dbselectv1.DataFile{dbselectv1.DataFile_builder{Path: &alone}.Build()}})
+	if err == nil || !strings.HasSuffix(err.Error(), "it is a folder with no data file directly in it. shop.mdb in it is an Access database: open it by itself") {
+		t.Errorf("a folder of a database: %v", err)
+	}
 	empty := t.TempDir()
 	_, err = Driver{}.Open(t.Context(), engine.Params{Files: []*dbselectv1.DataFile{dbselectv1.DataFile_builder{Path: &empty}.Build()}})
 	if err == nil || !strings.HasSuffix(err.Error(), "it is a folder with no data file directly in it") {

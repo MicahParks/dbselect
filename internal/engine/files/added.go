@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
-	"github.com/MicahParks/dbselect/internal/xlsxfile"
+	"github.com/MicahParks/dbselect/internal/bookfile"
 )
 
 // mostAdded is far more tables than are read out of one file beside its own.
@@ -38,7 +38,7 @@ func checkAdded(added []*dbselectv1.AddedTable, k kind) error {
 // addedSheets are a workbook's ranges that are tables beside its sheets.
 func (w *workbook) addedSheets(added []*dbselectv1.AddedTable, name string, named func(name string) string) error {
 	for _, a := range added {
-		at := slices.IndexFunc(w.book.Sheets, func(s xlsxfile.Sheet) bool { return s.Name == a.GetSheet().GetName() })
+		at := slices.IndexFunc(w.book.Sheets, func(s bookfile.Sheet) bool { return s.Name == a.GetSheet().GetName() })
 		if at < 0 || at == w.recorded {
 			return fmt.Errorf("its table %s: it has no sheet %s", a.GetName(), a.GetSheet().GetName())
 		}

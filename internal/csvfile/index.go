@@ -376,6 +376,11 @@ func (f *File) piece(ctx context.Context, b *buffer, i, place, pos int64, how gu
 	if i > 0 {
 		if how == byFormat {
 			at = f.content.Begin(b.raw, lead, from+int64(lead))
+			if at >= 0 && f.content.Number != nil {
+				if number, ok := f.content.Number(from + int64(at)); ok {
+					b.cells.Label, b.cells.Counted = number, true
+				}
+			}
 		} else {
 			at = firstRow(b.view, lead, quotedAt, f.layout.Quote, how)
 		}

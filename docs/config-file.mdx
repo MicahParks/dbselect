@@ -147,7 +147,7 @@ These keys say where the server is and who signs in.
 | `path`     | The file's path. A `~/` at its start is your home directory.                                                                                                                                                                                                                                                                                |
 | `csv`      | How the file is read: `delimiter`, `quote`, empty for none, `header`, `true` or `false`, and `encoding`, such as `utf-8`.                                                                                                                                                                                                                   |
 | `json`     | How a JSON file is read: `rows`, which is `array`, `lines`, `values`, `inside`, or `object`; `path`, the array's under `inside`; and `levels`, how many levels of nested objects become columns.                                                                                                                                            |
-| `workbook` | How an Excel workbook is read: `sheets`, a list of the ones read another way than detected.                                                                                                                                                                                                                                                 |
+| `workbook` | How a workbook is read, of Excel or LibreOffice: `sheets`, a list of the ones read another way than detected.                                                                                                                                                                                                                               |
 | `dbf`      | How a dBASE file is read: `encoding`, such as `cp850`, and `deleted`, which is `leave-out`, `show`, or `only`.                                                                                                                                                                                                                              |
 | `backup`   | How a [SQL Server backup](/docs/backup-files) is read, on the first file alone: `set`, which backup in the file, from 1, or the latest when left out; and for an encrypted one, `certificate` and `privateKey`, the two files' paths. The key's password is the connection's `password`, kept as `passwordStore` or `passwordCommand` says. |
 | `added`    | The tables read from the file beside its own. Each has a `name`, and either `sheet`, an entry as `sheets` has them, or `json`, as above.                                                                                                                                                                                                    |
@@ -169,7 +169,7 @@ An entry of `sheets` has these keys:
 | `headerRow`  | The sheet's row that names the columns, or `0` for none.                  |
 | `headerRows` | How many rows from it on do, `1` unless it's set.                         |
 | `fillMerged` | `true` puts a merged cell's value in every cell it covers.                |
-| `shown`      | `true` shows each value as Excel does, beside the stored one.             |
+| `shown`      | `true` shows each value as the sheet does, beside the stored one.         |
 
 ### Where the password is kept
 

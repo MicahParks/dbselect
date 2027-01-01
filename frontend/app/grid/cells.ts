@@ -300,7 +300,8 @@ function writtenFormatter(file: FileCells, col: number, generated: boolean): For
     const shown = file.shown ? cellShown(row, col) : "";
     return shown === ""
       ? drawn(value, row)
-      : html`${drawn(value, row)} <span class="pg-shown" title="as Excel shows it">${shown}</span>`;
+      : html`${drawn(value, row)}
+          <span class="pg-shown" title="as the sheet shows it">${shown}</span>`;
   };
   return (value, row) =>
     row.__deleted ? html`<del>${drawn(value, row)}</del>` : beside(value, row);

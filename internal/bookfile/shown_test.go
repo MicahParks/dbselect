@@ -1,4 +1,4 @@
-package xlsxfile
+package bookfile
 
 import "testing"
 

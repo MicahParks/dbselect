@@ -1,4 +1,4 @@
-package xlsxfile
+package bookfile
 
 import (
 	"bytes"
@@ -91,6 +91,9 @@ func Unbroken(text []byte) []byte {
 	}
 	return bytes.ReplaceAll(bytes.ReplaceAll(text, []byte("\r\n"), []byte("\n")), []byte("\r"), []byte("\n"))
 }
+
+// days1904 is how many days after the dates of Excel's own system those of 1904's begin.
+const days1904 = 1462
 
 // Serial is a date and a time as the number Excel keeps, and how it is to be shown. It is not ok of a date that no
 // number is right for in every program: one before March 1900, or none at all.

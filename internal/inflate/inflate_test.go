@@ -1,4 +1,4 @@
-package xlsxfile
+package inflate
 
 import (
 	"bytes"
@@ -39,17 +39,17 @@ func sample(size int) []byte {
 	return out
 }
 
-func TestInflated(t *testing.T) {
+func TestStream(t *testing.T) {
 	text := sample(9 << 20)
 	for _, level := range []int{flate.HuffmanOnly, flate.NoCompression, flate.BestSpeed, flate.DefaultCompression, flate.BestCompression} {
 		packed := deflate(t, text, level)
-		z := newInflated(bytes.NewReader(packed), int64(len(packed)), int64(len(text)), int64(len(text)), 1)
+		z := New(bytes.NewReader(packed), int64(len(packed)), int64(len(text)), 1<<20, 48)
 		early := make([]byte, 1000)
 		if _, err := z.ReadAt(early, 2000); err != nil || !bytes.Equal(early, text[2000:3000]) {
 			t.Fatalf("level %d: read before it is ready: %v", level, err)
 		}
 		seen := 0
-		if err := z.prepare(t.Context(), crc32.ChecksumIEEE(text), func(off int64, p []byte) {
+		if err := z.Prepare(t.Context(), crc32.ChecksumIEEE(text), func(off int64, p []byte) {
 			if int(off) != seen || !bytes.Equal(p, text[off:off+int64(len(p))]) {
 				t.Fatalf("level %d: wrong at %d", level, off)
 			}
@@ -57,8 +57,8 @@ func TestInflated(t *testing.T) {
 		}); err != nil {
 			t.Fatalf("level %d: %v", level, err)
 		}
-		if len(z.points) < 5 {
-			t.Errorf("level %d: %d points", level, len(z.points))
+		if points, _ := z.Held(); points < 5 {
+			t.Errorf("level %d: %d points", level, points)
 		}
 		rng := rand.New(rand.NewPCG(5, uint64(level)))
 		for range 300 {
@@ -70,11 +70,11 @@ func TestInflated(t *testing.T) {
 				t.Fatalf("level %d: %d bytes at %d: %d, %v", level, len(p), off, n, err)
 			}
 		}
-		if err := z.prepare(t.Context(), 1, nil); err != errCorrupt {
+		if err := z.Prepare(t.Context(), 1, nil); err != ErrCorrupt {
 			t.Errorf("a wrong checksum: %v", err)
 		}
 		z.size--
-		if err := z.prepare(t.Context(), crc32.ChecksumIEEE(text), nil); err != errCorrupt {
+		if err := z.Prepare(t.Context(), crc32.ChecksumIEEE(text), nil); err != ErrCorrupt {
 			t.Errorf("a wrong size: %v", err)
 		}
 	}

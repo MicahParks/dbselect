@@ -15,8 +15,8 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/MicahParks/dbselect/internal/bookfile"
 	"github.com/MicahParks/dbselect/internal/engine"
-	"github.com/MicahParks/dbselect/internal/xlsxfile"
 )
 
 const (
@@ -69,7 +69,7 @@ type Column struct {
 
 // form is how a value is in its cell.
 type form struct {
-	kind   xlsxfile.Kind
+	kind   bookfile.Kind
 	number float64
 	text   string
 	// fraction is a time with parts of a second.
@@ -84,22 +84,22 @@ func formOf(kind engine.DataKind, v string) form {
 	switch kind {
 	case engine.KindNumber:
 		if n, ok := exactNumber(v); ok {
-			return form{kind: xlsxfile.Number, number: n}
+			return form{kind: bookfile.Number, number: n}
 		}
 	case engine.KindFloat:
 		// The cell keeps the float itself, though Excel shows 15 digits of it.
 		if n, err := strconv.ParseFloat(v, 64); err == nil && n-n == 0 && decimal(v) {
-			return form{kind: xlsxfile.Number, number: n}
+			return form{kind: bookfile.Number, number: n}
 		}
 	case engine.KindBool:
 		switch v {
 		case "t", "true", "TRUE", "1":
-			return form{kind: xlsxfile.Bool, text: "true"}
+			return form{kind: bookfile.Bool, text: "true"}
 		case "f", "false", "FALSE", "0":
-			return form{kind: xlsxfile.Bool, text: "false"}
+			return form{kind: bookfile.Bool, text: "false"}
 		}
 	case engine.KindDate, engine.KindTimestamp, engine.KindTime:
-		if n, shown, fraction, ok := xlsxfile.Serial(v); ok {
+		if n, shown, fraction, ok := bookfile.Serial(v); ok {
 			return form{kind: shown, number: n, fraction: fraction}
 		}
 	case engine.KindInstant:
@@ -108,7 +108,7 @@ func formOf(kind engine.DataKind, v string) form {
 		}
 	}
 	if !utf8.ValidString(v) {
-		return form{kind: xlsxfile.Text, stands: true, text: fmt.Sprintf("(%d bytes that are no text: change them in dbSelect)", len(v))}
+		return form{kind: bookfile.Text, stands: true, text: fmt.Sprintf("(%d bytes that are no text: change them in dbSelect)", len(v))}
 	}
 	if n := units(v); n > mostText || strings.ContainsAny(v, "\r\n") && len(escaped(v)) > mostLines {
 		head := v
@@ -118,9 +118,9 @@ func formOf(kind engine.DataKind, v string) form {
 				break
 			}
 		}
-		return form{kind: xlsxfile.Text, stands: true, text: fmt.Sprintf("%s … (%d characters, too long for a cell: change it in dbSelect)", head, n)}
+		return form{kind: bookfile.Text, stands: true, text: fmt.Sprintf("%s … (%d characters, too long for a cell: change it in dbSelect)", head, n)}
 	}
-	return form{kind: xlsxfile.Text, text: v}
+	return form{kind: bookfile.Text, text: v}
 }
 
 // standing is how much of a value no cell holds is shown.
@@ -149,7 +149,7 @@ func exactNumber(v string) (float64, bool) {
 	}
 	significant := strings.Trim(whole+fraction, "0")
 	n, err := strconv.ParseFloat(v, 64)
-	return n, err == nil && len(significant) <= xlsxfile.ExactDigits && len(whole) <= xlsxfile.ExactDigits
+	return n, err == nil && len(significant) <= bookfile.ExactDigits && len(whole) <= bookfile.ExactDigits
 }
 
 // moment is a text that begins as a date and a time do.
@@ -248,7 +248,7 @@ func encode(kind engine.DataKind, v []byte) string {
 		// A program that saves the sheet may change a line break or a control character.
 		return "s" + hex.EncodeToString(SumOf(v)) + strconv.QuoteToASCII(f.text)
 	}
-	return "l" + hex.EncodeToString(SumOf(v)) + hex.EncodeToString(SumOf(xlsxfile.Unbroken(v))) + string(rune(breaksOf(v)))
+	return "l" + hex.EncodeToString(SumOf(v)) + hex.EncodeToString(SumOf(bookfile.Unbroken(v))) + string(rune(breaksOf(v)))
 }
 
 var errRecord = errors.New("its hidden sheet dbselect_export is not as dbSelect wrote it")

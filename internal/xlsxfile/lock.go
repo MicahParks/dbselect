@@ -18,14 +18,12 @@ import (
 	"strconv"
 	"strings"
 	"unicode/utf16"
+
+	"github.com/MicahParks/dbselect/internal/bookfile"
+	"github.com/MicahParks/dbselect/internal/compoundfile"
 )
 
-var (
-	// ErrPassword is a password that does not open a workbook.
-	ErrPassword = errors.New("the password does not open it")
-
-	errCipher = errors.New("it is protected by a password in a way that is not read. Save a copy without one in Excel, and open that")
-)
+var errCipher = errors.New("it is protected by a password in a way that is not read. Save a copy without one in Excel, and open that")
 
 const (
 	// mostSpins is Excel's own limit on how often a password is hashed, and longestInfo far more than what says how a
@@ -38,47 +36,51 @@ const (
 	legacySpins = 50_000
 )
 
+// encryptedPackage is the stream that an encrypted workbook is.
+const encryptedPackage = "EncryptedPackage"
+
+// Encrypted says whether a container is a workbook, or another file of Office 2007's or later, that a password opens.
+func Encrypted(c *compoundfile.File) bool {
+	_, err := c.Stream(encryptedPackage)
+	return err == nil
+}
+
 // Lock is what a password opens of an encrypted workbook. The workbook is decrypted as it is read, in memory alone.
 type Lock struct {
 	// Size is the workbook's.
 	Size  int64
-	at    []extent
+	at    *compoundfile.Stream
 	block cipher.Block
 	// salt and hash make the start of each segment of the newer way. The older has neither.
 	salt []byte
 	hash func() hash.Hash
 }
 
-// Unlock finds what a password opens of an encrypted workbook, as Excel 2007 and later save one. It is ErrPassword
-// where the password is wrong.
-func Unlock(file io.ReaderAt, size int64, password string) (*Lock, error) {
-	c, err := openCompound(file, size)
+// Unlock finds what a password opens of an encrypted workbook, as Excel 2007 and later save one. It is
+// bookfile.ErrPassword where the password is wrong.
+func Unlock(c *compoundfile.File, file io.ReaderAt, password string) (*Lock, error) {
+	stated, err := c.Stream("EncryptionInfo")
 	if err != nil {
 		return nil, err
 	}
-	at, length, err := c.stream("EncryptionInfo")
-	if err != nil {
-		return nil, err
-	}
-	if length < 8 || length > longestInfo {
+	if stated.Size < 8 || stated.Size > longestInfo {
 		return nil, errCipher
 	}
-	info := make([]byte, length)
-	if _, err := (extents{file, at}).ReadAt(info, 0); err != nil {
-		return nil, errCorrupt
+	info := make([]byte, stated.Size)
+	if _, err := stated.Over(file).ReadAt(info, 0); err != nil {
+		return nil, compoundfile.ErrCorrupt
 	}
 	l := &Lock{}
-	var packed int64
-	if l.at, packed, err = c.stream("EncryptedPackage"); err != nil {
+	if l.at, err = c.Stream(encryptedPackage); err != nil {
 		return nil, err
 	}
 	head := make([]byte, 8)
-	if _, err := (extents{file, l.at}).ReadAt(head, 0); err != nil || packed < 8 {
-		return nil, errCorrupt
+	if _, err := l.at.Over(file).ReadAt(head, 0); err != nil || l.at.Size < 8 {
+		return nil, compoundfile.ErrCorrupt
 	}
 	l.Size = int64(binary.LittleEndian.Uint64(head))
-	if l.Size < 0 || l.Size > packed-8 {
-		return nil, errCorrupt
+	if l.Size < 0 || l.Size > l.at.Size-8 {
+		return nil, compoundfile.ErrCorrupt
 	}
 	major, minor := binary.LittleEndian.Uint16(info), binary.LittleEndian.Uint16(info[2:])
 	switch {
@@ -97,12 +99,12 @@ func Unlock(file io.ReaderAt, size int64, password string) (*Lock, error) {
 
 // Over is the workbook, by a handle on its encrypted file.
 func (l *Lock) Over(file io.ReaderAt) io.ReaderAt {
-	return &unlocked{Lock: l, in: extents{file, l.at}}
+	return &unlocked{Lock: l, in: l.at.Over(file)}
 }
 
 type unlocked struct {
 	*Lock
-	in extents
+	in io.ReaderAt
 }
 
 func (u *unlocked) ReadAt(p []byte, off int64) (n int, err error) {
@@ -120,7 +122,7 @@ func (u *unlocked) ReadAt(p []byte, off int64) (n int, err error) {
 		sealed := make([]byte, min((last-first)*segment, (u.Size-from+aes.BlockSize-1)/aes.BlockSize*aes.BlockSize))
 		if got, err := u.in.ReadAt(sealed, 8+from); got < len(sealed) {
 			if err == nil || err == io.EOF {
-				err = errCorrupt
+				err = compoundfile.ErrCorrupt
 			}
 			return n, err
 		}
@@ -214,7 +216,7 @@ func (l *Lock) standard(info []byte, password string) error {
 	l.open(check, 0)
 	l.open(want, 0)
 	if subtle.ConstantTimeCompare(digest(sha1.New, check), want[:sha1.Size]) != 1 {
-		return ErrPassword
+		return bookfile.ErrPassword
 	}
 	return nil
 }
@@ -229,13 +231,13 @@ type sealed struct {
 }
 
 func sealedBy(e xml.StartElement) (sealed, error) {
-	s := sealed{hash: hashes[strings.ToUpper(attr(e, "hashAlgorithm"))]}
+	s := sealed{hash: hashes[strings.ToUpper(bookfile.Attr(e, "hashAlgorithm"))]}
 	var err error
-	if s.salt, err = base64.StdEncoding.DecodeString(attr(e, "saltValue")); err != nil {
+	if s.salt, err = base64.StdEncoding.DecodeString(bookfile.Attr(e, "saltValue")); err != nil {
 		return s, errCipher
 	}
-	s.bits, _ = strconv.Atoi(attr(e, "keyBits"))
-	if s.hash == nil || attr(e, "cipherAlgorithm") != "AES" || attr(e, "cipherChaining") != "ChainingModeCBC" || attr(e, "blockSize") != "16" || len(s.salt) == 0 ||
+	s.bits, _ = strconv.Atoi(bookfile.Attr(e, "keyBits"))
+	if s.hash == nil || bookfile.Attr(e, "cipherAlgorithm") != "AES" || bookfile.Attr(e, "cipherChaining") != "ChainingModeCBC" || bookfile.Attr(e, "blockSize") != "16" || len(s.salt) == 0 ||
 		s.bits != 128 && s.bits != 192 && s.bits != 256 {
 		return s, errCipher
 	}
@@ -263,15 +265,15 @@ func (l *Lock) agile(info []byte, password string) error {
 			if data, err = sealedBy(e); err != nil {
 				return err
 			}
-		case e.Name.Local == "encryptedKey" && attr(e, "spinCount") != "":
+		case e.Name.Local == "encryptedKey" && bookfile.Attr(e, "spinCount") != "":
 			if own, err = sealedBy(e); err != nil {
 				return err
 			}
-			if spins, err = strconv.Atoi(attr(e, "spinCount")); err != nil || spins < 0 || spins > mostSpins {
+			if spins, err = strconv.Atoi(bookfile.Attr(e, "spinCount")); err != nil || spins < 0 || spins > mostSpins {
 				return errCipher
 			}
 			for name, into := range map[string]*[]byte{"encryptedVerifierHashInput": &input, "encryptedVerifierHashValue": &value, "encryptedKeyValue": &key} {
-				if *into, err = base64.StdEncoding.DecodeString(attr(e, name)); err != nil || len(*into) == 0 || len(*into)%aes.BlockSize != 0 {
+				if *into, err = base64.StdEncoding.DecodeString(bookfile.Attr(e, name)); err != nil || len(*into) == 0 || len(*into)%aes.BlockSize != 0 {
 					return errCipher
 				}
 			}
@@ -298,7 +300,7 @@ func (l *Lock) agile(info []byte, password string) error {
 	}
 	want := digest(own.hash, input[:min(len(input), len(own.salt))])
 	if len(value) < len(want) || subtle.ConstantTimeCompare(want, value[:len(want)]) != 1 {
-		return ErrPassword
+		return bookfile.ErrPassword
 	}
 	if len(key) < data.bits/8 {
 		return errCipher

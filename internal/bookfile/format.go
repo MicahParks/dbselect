@@ -1,4 +1,4 @@
-package xlsxfile
+package bookfile
 
 import (
 	"math"
@@ -13,6 +13,54 @@ var builtin = map[int]string{
 	27: "yyyy/m/d", 28: "m/d", 29: "m/d", 30: "m/d/yy", 31: "yyyy/m/d", 32: "h:mm", 33: "h:mm:ss", 34: "h:mm", 35: "h:mm:ss", 36: "yyyy/m/d",
 	45: "mm:ss", 46: "[h]:mm:ss", 47: "mm:ss.0",
 	50: "yyyy/m/d", 51: "m/d", 52: "yyyy/m", 53: "m/d", 54: "m/d", 55: "h:mm", 56: "h:mm:ss", 57: "yyyy/m/d", 58: "m/d",
+}
+
+// Styles are the number formats of a workbook's cells, by the numbers their styles have.
+type Styles struct {
+	codes map[int]Format
+	cells []Format
+}
+
+// Code keeps the code of a number format that the workbook names by number.
+func (s *Styles) Code(id int, code string) {
+	if s.codes == nil {
+		s.codes = make(map[int]Format, len(builtin)+len(builtinNumbers))
+		for id, code := range builtin {
+			s.codes[id] = formatOf(code)
+		}
+		for id, code := range builtinNumbers {
+			s.codes[id] = formatOf(code)
+		}
+	}
+	if _, known := s.codes[id]; known || len(s.codes) < Listed {
+		s.codes[id] = formatOf(code)
+	}
+}
+
+// Cell adds the next style, which has the number format named by a number.
+func (s *Styles) Cell(id int) {
+	if s.codes == nil {
+		s.Code(0, "General")
+	}
+	if len(s.cells) < Listed {
+		s.cells = append(s.cells, s.codes[id])
+	}
+}
+
+// of is a style's format, nil where the workbook has no such style.
+func (s *Styles) of(style int) *Format {
+	if style < 0 || style >= len(s.cells) {
+		return nil
+	}
+	return &s.cells[style]
+}
+
+func formatOf(code string) Format {
+	f := ParseFormat(code)
+	if f.code = code; len(code) > longestCode || strings.EqualFold(code, "General") || code == "@" {
+		f.code = ""
+	}
+	return f
 }
 
 // Format is what a number format says a number is.

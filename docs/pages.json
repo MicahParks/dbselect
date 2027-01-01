@@ -35,7 +35,7 @@
       {
         "slug": "csv-files",
         "title": "CSV, Excel, and other files",
-        "description": "Open CSV, Excel, JSON, and dBASE files as tables: sort, filter, and search their rows, join them with SQL, and compare one with a table."
+        "description": "Open CSV, Excel, OpenDocument, JSON, and dBASE files as tables: sort, filter, and search their rows, join them with SQL, and compare one with a table."
       },
       {
         "slug": "schema",

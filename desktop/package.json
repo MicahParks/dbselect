@@ -67,6 +67,9 @@
         "text/tab-separated-values",
         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         "application/vnd.ms-excel.sheet.macroEnabled.12",
+        "application/vnd.ms-excel.sheet.binary.macroEnabled.12",
+        "application/vnd.ms-excel",
+        "application/vnd.oasis.opendocument.spreadsheet",
         "application/vnd.dbf",
         "application/x-dbf",
         "application/vnd.ms-access",
@@ -187,6 +190,24 @@
         {
           "ext": "xlsm",
           "name": "Excel workbook with macros",
+          "role": "Viewer",
+          "rank": "Alternate"
+        },
+        {
+          "ext": "xlsb",
+          "name": "Excel binary workbook",
+          "role": "Viewer",
+          "rank": "Alternate"
+        },
+        {
+          "ext": "xls",
+          "name": "Excel 97-2003 workbook",
+          "role": "Viewer",
+          "rank": "Alternate"
+        },
+        {
+          "ext": "ods",
+          "name": "OpenDocument spreadsheet",
           "role": "Viewer",
           "rank": "Alternate"
         },

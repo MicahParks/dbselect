@@ -188,7 +188,7 @@ export function SheetForm({ file, onClose, onRead }: ReadAsProps<OpenFile>) {
         checked={draft.shown}
         onInput={(e) => set({ shown: (e.target as WaSwitch).checked })}
       >
-        Show each value as Excel does, beside the stored one
+        Show each value as the sheet does, beside the stored one
         <span slot="hint">
           As 5% beside 0.05. A filter, a query, and an export use the stored one.
         </span>

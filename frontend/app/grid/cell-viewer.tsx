@@ -203,7 +203,7 @@ export function CellViewer({
               {text !== null && <span>{`${formatCount(text.length)} characters`}</span>}
               {cellShown(row, cell.col) !== "" && (
                 <span>
-                  Excel shows <strong>{cellShown(row, cell.col)}</strong>
+                  The sheet shows <strong>{cellShown(row, cell.col)}</strong>
                 </span>
               )}
               {state !== "" && (

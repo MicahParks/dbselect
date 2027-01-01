@@ -28,6 +28,9 @@ type Content struct {
 	// Begin is where the first row that begins at or after a place does, below zero where none does in raw. It may
 	// guess: a wrong one costs time alone. Without it the file is first read by one goroutine.
 	Begin func(raw []byte, from int, off int64) int
+	// Number is the number of the row before the one at a place that Begin gave, where the format knows it ahead of
+	// reading the rows before it. It may be nil.
+	Number func(off int64) (number int64, ok bool)
 	// Behind is how many bytes ahead of the place Begin looks at.
 	Behind int64
 	// Unended is what is wrong with a file whose rows no RowReader found the End of, nil where they need none.
@@ -62,7 +65,9 @@ type Cell struct {
 	// Style and Number are the reader's own to say more of the value by, once a page has it.
 	Style  int
 	Number float64
-	set    bool
+	// Shown is the value as the file itself shows it, empty where it says nothing of that.
+	Shown []byte
+	set   bool
 }
 
 // Kinds are the kinds a value may be.
