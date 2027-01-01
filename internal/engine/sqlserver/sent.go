@@ -55,8 +55,8 @@ func sentTo(t columnType) engine.SentText {
 			return text, nil
 		}
 	}
-	if kept := within(t.codePage); kept != nil {
-		return func(text string) (string, error) { return text, kept([]byte(text)) }
+	if kept := t.kept(); kept != nil {
+		return func(text string) (string, error) { return text, kept(text) }
 	}
 	return nil
 }

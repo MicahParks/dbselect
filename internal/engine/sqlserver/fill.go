@@ -30,7 +30,13 @@ func (d *DB) FillWriter(ctx context.Context) (engine.FillWriter, error) {
 			// A bulk copy passes over both unless it is told not to, and leaves the constraints untrusted.
 			bulk.options = mssql.BulkOptions{KeepNulls: true, CheckConstraints: true, FireTriggers: true}
 			l.RowLoad = bulk
-		} else {
+			return l, nil
+		}
+		staged, err := newStagedLoad(ctx, conn, l.rel, columns, sharedRows)
+		if err != nil {
+			return nil, err
+		}
+		if l.RowLoad = staged; staged == nil {
 			l.RowLoad = &sqldb.InsertLoad{Conn: conn, Dialect: dataDialect, Rel: l.rel, Columns: columns}
 		}
 		return l, nil

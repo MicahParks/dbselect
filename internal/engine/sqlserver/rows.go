@@ -16,16 +16,19 @@ const estimateSQL = `SELECT SUM(rows) FROM sys.partitions WHERE object_id = OBJE
 
 // columnTypesSQL names a relation's columns and their system types: SQL Server 2025's json, which the server sends
 // go-mssqldb as nvarchar, since the driver does not say it reads the type, and bytes, which the dialect reads from
-// their hex. The code page is that of a char, varchar, or text column.
+// their hex. The code page is that of a char, varchar, or text column, and the length is in bytes, -1 for a type of max.
 const columnTypesSQL = `
 SELECT name, COALESCE(TYPE_NAME(system_type_id), TYPE_NAME(user_type_id)),
-       CASE WHEN system_type_id IN (35, 167, 175) THEN COALESCE(CONVERT(INT, COLLATIONPROPERTY(collation_name, 'CodePage')), 0) ELSE 0 END
+       CASE WHEN system_type_id IN (35, 167, 175) THEN COALESCE(CONVERT(INT, COLLATIONPROPERTY(collation_name, 'CodePage')), 0) ELSE 0 END,
+       max_length, COALESCE(collation_name, '')
 FROM sys.columns WHERE object_id = OBJECT_ID(@p1)`
 
 // columnType is a column's system type, and the code page its characters are kept in, 0 where they are Unicode.
 type columnType struct {
-	name     string
-	codePage int
+	name      string
+	codePage  int
+	length    int
+	collation string
 }
 
 func (d *DB) Rows(ctx context.Context, p engine.RowsParams) (*dbselectv1.ResultSet, *dbselectv1.RowCount, error) {
@@ -86,11 +89,15 @@ func (d *DB) count(ctx context.Context, rel, where string, args []any, threshold
 
 // columnTypes are the types of rel's columns, by name.
 func (d *DB) columnTypes(ctx context.Context, rel string) (map[string]columnType, error) {
+	return readColumnTypes(ctx, d.db, rel)
+}
+
+func readColumnTypes(ctx context.Context, q sqldb.Queryer, rel string) (map[string]columnType, error) {
 	types := map[string]columnType{}
-	err := sqldb.Each(ctx, d.db, columnTypesSQL, []any{rel}, func(rows *sql.Rows) error {
+	err := sqldb.Each(ctx, q, columnTypesSQL, []any{rel}, func(rows *sql.Rows) error {
 		var name string
 		var t columnType
-		if err := rows.Scan(&name, &t.name, &t.codePage); err != nil {
+		if err := rows.Scan(&name, &t.name, &t.codePage, &t.length, &t.collation); err != nil {
 			return err
 		}
 		types[name] = t
@@ -153,5 +160,16 @@ func (d *DB) DistinctValues(ctx context.Context, schema, name, column string, li
 }
 
 func (d *DB) BeginImport(ctx context.Context, schema, name string, columns []string) (engine.Import, error) {
-	return d.Import(ctx, schema, name, columns)
+	rel := quote(schema, name)
+	types, err := d.columnTypes(ctx, rel)
+	if err != nil {
+		return nil, err
+	}
+	return d.ImportWith(ctx, schema, name, columns, sqldb.ImportSpec{Stage: func(ctx context.Context, conn *sql.Conn, dialect engine.Dialect) sqldb.Stage {
+		s := newStage(conn, dialect, rel, columns, types, func(int) bool { return false }, false)
+		if s == nil || s.create(ctx) != nil {
+			return nil
+		}
+		return importStage{s}
+	}})
 }

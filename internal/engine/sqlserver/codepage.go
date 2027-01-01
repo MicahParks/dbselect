@@ -2,6 +2,8 @@ package sqlserver
 
 import (
 	"fmt"
+	"strings"
+	"unicode/utf16"
 	"unicode/utf8"
 
 	"golang.org/x/text/encoding"
@@ -61,4 +63,67 @@ func within(codePage int) func(value []byte) error {
 		}
 		return nil
 	}
+}
+
+// utf8Page is the code page of the collations of UTF-8.
+const utf8Page = 65001
+
+// unknownPage is a column in a code page whose characters only the server knows.
+func (t columnType) unknownPage() bool {
+	return t.codePage != 0 && t.codePage != utf8Page && holds(t.codePage) == nil
+}
+
+// kept refuses text a column would keep another of without a word: with a character its code page lacks, or with blanks
+// past its length, which SQL Server cuts. It is nil for a column that refuses the rest itself.
+func (t columnType) kept() func(text string) error {
+	inPage := within(t.codePage)
+	limited := t.length > 0 && (t.name == "varchar" || t.name == "nvarchar")
+	if inPage == nil && !limited {
+		return nil
+	}
+	return func(text string) error {
+		if inPage != nil {
+			if err := inPage([]byte(text)); err != nil {
+				return err
+			}
+		}
+		if limited && strings.HasSuffix(text, " ") && t.size(text) > t.length {
+			return fmt.Errorf("it ends in blanks past the column's %d bytes, and SQL Server would cut them", t.length)
+		}
+		return nil
+	}
+}
+
+// size is the bytes text takes in a column of varchar or nvarchar.
+func (t columnType) size(text string) int {
+	if t.name == "nvarchar" {
+		return 2 * utf16Length(text)
+	}
+	if t.codePage == utf8Page {
+		return len(text)
+	}
+	if codePages[t.codePage] != nil {
+		return utf8.RuneCountInString(text)
+	}
+	page, n := widePages[t.codePage], 0
+	for _, r := range text {
+		size := 2
+		if r < utf8.RuneSelf {
+			size = 1
+		} else if page != nil {
+			if b, err := page.NewEncoder().String(string(r)); err == nil {
+				size = len(b)
+			}
+		}
+		n += size
+	}
+	return n
+}
+
+func utf16Length(text string) int {
+	n := 0
+	for _, r := range text {
+		n += utf16.RuneLen(r)
+	}
+	return n
 }

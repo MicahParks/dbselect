@@ -74,7 +74,7 @@ If a table gets more than 100 rows, dbSelect first tries 100 rows a table and ro
   locked until it ends.
 </Note>
 
-Triggers run for every row, as they would for your app. The plan names them, because one that sends email or calls another service would do so here too, even for the rows tried first and rolled back. A trigger on one PostgreSQL partition is named with it, as in `orders_2026.notify`.
+Triggers run for every row, as they would for your app. The plan names them, because one that sends email or calls another service would do so here too, even for the rows tried first and rolled back. A trigger on one PostgreSQL® partition is named with it, as in `orders_2026.notify`.
 
 ## Save the rows as SQL
 

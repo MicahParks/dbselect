@@ -70,16 +70,20 @@ func (l *InsertLoad) Load(ctx context.Context, rows [][][]byte) error {
 }
 
 func (l *InsertLoad) insert(rows int) string {
-	d := l.Dialect.Dialect
+	return Writes(l.Dialect.Dialect, l.Columns).InsertSQL(l.Rel, l.names, rows)
+}
+
+// Writes is d for an insert into columns, whose values it gives as each column is written.
+func Writes(d engine.Dialect, columns []engine.DataColumn) engine.Dialect {
 	d.Value = func(column, param string) string {
-		for _, c := range l.Columns {
+		for _, c := range columns {
 			if c.Name == column && c.Write != nil {
 				return c.Write(param)
 			}
 		}
 		return param
 	}
-	return d.InsertSQL(l.Rel, l.names, rows)
+	return d
 }
 
 // Arg is a value as a statement's parameter.

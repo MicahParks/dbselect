@@ -423,13 +423,32 @@ func (d *DB) BulkLoad(ctx context.Context, schema, name string, columns []engine
 			setup = append(setup, dataDialect.IdentityInsert(rel, true))
 		}
 	}
-	conn, err := d.DataConn(ctx, sqldb.DataSpec{Setup: append(setup, "BEGIN TRANSACTION")})
+	conn, err := d.DataConn(ctx, sqldb.DataSpec{Setup: setup})
 	if err != nil {
 		return nil, err
 	}
+	load, err := openLoad(ctx, conn, rel, columns)
+	if err == nil {
+		_, err = conn.Conn().ExecContext(ctx, "BEGIN TRANSACTION")
+	}
+	if err != nil {
+		conn.Rollback()
+		return nil, err
+	}
+	return load, nil
+}
+
+func openLoad(ctx context.Context, conn *sqldb.DataConn, rel string, columns []engine.DataColumn) (engine.BulkLoad, error) {
 	if l := newLoad(conn, rel, columns); l != nil {
 		l.options = mssql.BulkOptions{KeepNulls: true, Tablock: true}
 		return l, nil
+	}
+	staged, err := newStagedLoad(ctx, conn, rel, columns, stageRows)
+	if err != nil {
+		return nil, err
+	}
+	if staged != nil {
+		return staged, nil
 	}
 	return &sqldb.InsertLoad{Conn: conn, Dialect: dataDialect, Rel: rel, Columns: columns}, nil
 }
@@ -461,7 +480,15 @@ func bulkValue(c engine.DataColumn) func(v []byte) (any, error) {
 	}
 	switch name {
 	case "tinyint", "smallint", "int", "bigint":
-		return func(v []byte) (any, error) { return strconv.ParseInt(string(v), 10, 64) }
+		// The driver keeps the lowest bytes of a number too large for its column.
+		bits := map[string]int{"tinyint": 9, "smallint": 16, "int": 32, "bigint": 64}[name]
+		return func(v []byte) (any, error) {
+			n, err := strconv.ParseInt(string(v), 10, bits)
+			if name == "tinyint" && n < 0 {
+				return nil, errors.New("a tinyint has no sign")
+			}
+			return n, err
+		}
 	case "decimal", "numeric", "money", "smallmoney", "nvarchar", "nchar":
 		return func(v []byte) (any, error) { return string(v), nil }
 	case "real", "float":
@@ -494,6 +521,8 @@ func bulkValue(c engine.DataColumn) func(v []byte) (any, error) {
 	}
 	return nil
 }
+
+var errLoadEnded = errors.New("the load has ended")
 
 func (l *bulkLoad) Load(ctx context.Context, rows [][][]byte) error {
 	return l.conn.Conn().Raw(func(raw any) error {
@@ -542,7 +571,7 @@ func (l *bulkLoad) send() error {
 
 func (l *bulkLoad) Commit(ctx context.Context) error {
 	if l.conn == nil {
-		return errors.New("the load has ended")
+		return errLoadEnded
 	}
 	if err := l.conn.Conn().Raw(func(any) error { return l.send() }); err != nil {
 		return err

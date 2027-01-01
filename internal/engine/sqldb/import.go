@@ -29,7 +29,11 @@ type importer struct {
 	// full is the statement of a whole batch, which most are.
 	full    string
 	release func(*sql.Conn)
-	kept    bool
+	// stage is nil for an import that inserts every row by parameters.
+	stage Stage
+	// unstaged is an import whose stage was refused once: the table takes its rows only as parameters, or one by one.
+	unstaged bool
+	kept     bool
 	// keeps are the columns', nil for one that keeps every value whole, and cut what they lost so far.
 	keeps []Keep
 	cut   engine.Cuts
@@ -53,6 +57,20 @@ type ImportSpec struct {
 	// Kept is a table without transactions, which keeps each row as it is inserted. They go one a statement, so that
 	// the rows in the table are known however the import ends.
 	Kept bool
+	// Stage makes what moves many rows faster than parameters do, before the import's transaction, on its connection and
+	// with the dialect that writes its values. It is nil, or makes nil, where the engine or the table has no such way.
+	Stage func(ctx context.Context, conn *sql.Conn, dialect engine.Dialect) Stage
+}
+
+// Stage inserts many rows in one statement through a table of its own, by the engine's bulk protocol.
+type Stage interface {
+	// Takes reports whether rows go by the stage, in an import that it was refused in or not.
+	Takes(rows int, refused bool) bool
+	// Insert inserts rows. A *engine.RowError counts from their first, and refuses the import; any other error, once the
+	// savepoint before it is rolled back to, has the rows inserted by parameters.
+	Insert(ctx context.Context, rows []*dbselectv1.Row) error
+	// Drop leaves nothing of the stage on the connection, once the transaction has ended.
+	Drop()
 }
 
 // Import opens a transaction on a connection of its own for rows of a value per column of schema.name. Waiting for
@@ -98,6 +116,10 @@ func (r *Runner) ImportWith(ctx context.Context, schema, name string, columns []
 	if err != nil {
 		return nil, err
 	}
+	var stage Stage
+	if spec.Stage != nil {
+		stage = spec.Stage(ctx, conn, dialect)
+	}
 	tx, err := conn.BeginTx(context.WithoutCancel(ctx), nil)
 	if err != nil {
 		r.release(conn)
@@ -113,7 +135,7 @@ func (r *Runner) ImportWith(ctx context.Context, schema, name string, columns []
 	return &importer{
 		dialect: dialect, save: r.savepoint(importSavepoint), conn: conn, tx: tx, rel: rel, columns: columns, batch: batch,
 		full: dialect.InsertSQL(rel, columns, batch), release: r.release, kept: spec.Kept,
-		keeps: keeps, cut: engine.NewCuts(columns, types),
+		keeps: keeps, cut: engine.NewCuts(columns, types), stage: stage,
 	}, nil
 }
 
@@ -130,10 +152,26 @@ func (i *importer) Insert(ctx context.Context, rows []*dbselectv1.Row) error {
 	if err := i.dialect.SendRows(i.columns, rows, i.rows+1); err != nil {
 		return i.end(err)
 	}
+	staged := i.stage != nil && i.stage.Takes(len(rows), i.unstaged)
+	if staged {
+		if err := i.check(rows); err != nil {
+			return i.end(err)
+		}
+		done, err := i.insertStaged(ctx, rows)
+		if err != nil {
+			return i.end(err)
+		}
+		if done {
+			i.rows += uint64(len(rows))
+			return nil
+		}
+	}
 	for len(rows) > 0 {
 		batch := rows[:min(len(rows), i.batch)]
-		if err := i.check(batch); err != nil {
-			return i.end(err)
+		if !staged {
+			if err := i.check(batch); err != nil {
+				return i.end(err)
+			}
 		}
 		if err := i.insertBatch(ctx, batch); err != nil {
 			return i.end(err)
@@ -142,6 +180,34 @@ func (i *importer) Insert(ctx context.Context, rows []*dbselectv1.Row) error {
 		rows = rows[len(batch):]
 	}
 	return nil
+}
+
+// insertStaged reports whether the stage inserted rows. Where the database refused them it has taken them back, and the
+// inserts by parameters find the row at fault.
+func (i *importer) insertStaged(ctx context.Context, rows []*dbselectv1.Row) (bool, error) {
+	if _, err := i.tx.ExecContext(ctx, i.save.Set); err != nil {
+		return false, err
+	}
+	err := i.stage.Insert(ctx, rows)
+	if err == nil {
+		if i.save.Release != "" {
+			_, err = i.tx.ExecContext(ctx, i.save.Release)
+		}
+		return err == nil, err
+	}
+	var refused *engine.RowError
+	if errors.As(err, &refused) {
+		return false, &engine.RowError{Row: i.rows + refused.Row, Err: refused.Err}
+	}
+	if ctx.Err() != nil {
+		return false, err
+	}
+	// As in insertBatch.
+	if _, gone := i.tx.ExecContext(ctx, i.save.RollbackTo); gone != nil {
+		return false, err
+	}
+	i.unstaged = true
+	return false, nil
 }
 
 // insertBatch inserts rows in one statement. When the database refuses it, the error does not say which row was
@@ -259,6 +325,9 @@ func (i *importer) end(err error) error {
 
 func (i *importer) finish(err error) error {
 	i.ended = true
+	if i.stage != nil {
+		i.stage.Drop()
+	}
 	i.release(i.conn)
 	return err
 }
