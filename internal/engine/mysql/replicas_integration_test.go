@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net"
 	"net/url"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -13,6 +14,7 @@ import (
 	"github.com/go-sql-driver/mysql"
 
 	"github.com/MicahParks/dbselect/internal/engine"
+	"github.com/MicahParks/dbselect/internal/engine/enginetest"
 )
 
 // testReplicas follows the server's binary log as a replica does and as other programs do. It is part of
@@ -59,6 +61,28 @@ func testReplicas(t *testing.T, d *MySQL, raw string) {
 				t.Errorf("%d replicas, want %d", n, test.want)
 			}
 		})
+	}
+}
+
+// TestIndexReportCountsACluster needs a server of a Galera cluster, of any size: its other nodes serve reads, and none
+// reads its log.
+func TestIndexReportCountsACluster(t *testing.T) {
+	raw := os.Getenv("DBSELECT_TEST_GALERA_URL")
+	if raw == "" {
+		t.Skip("DBSELECT_TEST_GALERA_URL is not set")
+	}
+	d := &enginetest.OpenURL(t, Driver{}, raw).(*MariaDB).MySQL
+	var name string
+	var size int
+	if err := d.db.QueryRowContext(t.Context(), "SHOW GLOBAL STATUS LIKE 'wsrep_cluster_size'").Scan(&name, &size); err != nil {
+		t.Fatal(err)
+	}
+	f := &engine.IndexFacts{}
+	if err := d.replicas(t.Context(), f); err != nil {
+		t.Fatal(err)
+	}
+	if f.Group == "" || f.Peers != size-1 || f.Standby {
+		t.Errorf("a node of %d is one of the group %q with %d others, a standby: %t", size, f.Group, f.Peers, f.Standby)
 	}
 }
 

@@ -118,7 +118,6 @@ func (s *Service) countReplica(ctx context.Context, kind dbselectv1.Engine, name
 	if err != nil {
 		return rpcError(db, err)
 	}
-	other.NotReplicas(req.GetNotReplicas())
 	return facts.AddServer(name, other)
 }
 

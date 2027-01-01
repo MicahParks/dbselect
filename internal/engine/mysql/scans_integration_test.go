@@ -3,6 +3,7 @@ package mysql
 import (
 	"context"
 	"database/sql"
+	"fmt"
 	"maps"
 	"os"
 	"regexp"
@@ -19,7 +20,7 @@ const suggestRows = `(SELECT 1 + a.d + 10 * b.d + 100 * c.d + 1000 * d.d + 10000
   FROM suggest.digits a, suggest.digits b, suggest.digits c, suggest.digits d, suggest.digits e, suggest.digits f WHERE f.d < 2) x`
 
 var suggestSchema = []string{
-	"CREATE DATABASE suggest CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci",
+	"CREATE DATABASE suggest CHARACTER SET utf8mb4",
 	"CREATE TABLE suggest.digits (d INT PRIMARY KEY)",
 	"INSERT INTO suggest.digits VALUES (0), (1), (2), (3), (4), (5), (6), (7), (8), (9)",
 	"CREATE TABLE suggest.customers (id INT PRIMARY KEY, email VARCHAR(80) NOT NULL, name VARCHAR(80) NOT NULL, region INT NOT NULL)",
@@ -35,10 +36,14 @@ var suggestSchema = []string{
 	"CREATE TABLE suggest.small AS SELECT n AS id, n % 100 AS a FROM " + suggestRows + " WHERE n <= 2000",
 	"CREATE TABLE suggest.parted (id INT NOT NULL, a INT NOT NULL, at INT NOT NULL) PARTITION BY RANGE (at) (PARTITION p0 VALUES LESS THAN (30), PARTITION p1 VALUES LESS THAN (60))",
 	"INSERT INTO suggest.parted SELECT n, n % 30000, n % 59 FROM " + suggestRows,
+	"CREATE TABLE suggest.words (id INT PRIMARY KEY, other VARCHAR(20) COLLATE utf8mb4_unicode_ci NOT NULL, raw VARBINARY(20) NOT NULL, put INT NOT NULL, KEY words_put (put))",
+	"INSERT INTO suggest.words SELECT n, CONCAT('k', n % 30000), CONCAT('k', n % 30000), n % 30000 FROM " + suggestRows,
+	"CREATE TABLE suggest.old (id INT PRIMARY KEY, a INT NOT NULL, b VARCHAR(200) NOT NULL, c VARCHAR(200) NOT NULL) ENGINE=MyISAM",
+	"INSERT INTO suggest.old SELECT n, n % 30000, n % 100, n % 101 FROM " + suggestRows,
 	"CREATE VIEW suggest.paid AS SELECT id, customer_id, code FROM suggest.orders WHERE stage = 'paid'",
 	"CREATE TABLE suggest.log (n INT)",
 	"CREATE FUNCTION suggest.writes(n INT) RETURNS INT DETERMINISTIC MODIFIES SQL DATA BEGIN INSERT INTO suggest.log VALUES (n); RETURN n; END",
-	"ANALYZE TABLE suggest.customers, suggest.orders, suggest.events, suggest.small, suggest.parted",
+	"ANALYZE TABLE suggest.customers, suggest.orders, suggest.events, suggest.small, suggest.parted, suggest.words, suggest.old",
 }
 
 // counted has each server gather the statistics it keeps of columns.
@@ -49,6 +54,9 @@ var counted = map[bool][]string{
 		"ANALYZE TABLE suggest.events UPDATE HISTOGRAM ON kind, at, note",
 		"ANALYZE TABLE suggest.small UPDATE HISTOGRAM ON a",
 		"ANALYZE TABLE suggest.parted UPDATE HISTOGRAM ON a",
+		"ANALYZE TABLE suggest.words UPDATE HISTOGRAM ON other, raw",
+		"ANALYZE TABLE suggest.old UPDATE HISTOGRAM ON a, b, c",
+		"ALTER TABLE suggest.words ALTER INDEX words_put INVISIBLE",
 	},
 	true: {
 		"ANALYZE TABLE suggest.customers PERSISTENT FOR ALL",
@@ -56,6 +64,9 @@ var counted = map[bool][]string{
 		"ANALYZE TABLE suggest.events PERSISTENT FOR ALL",
 		"ANALYZE TABLE suggest.small PERSISTENT FOR ALL",
 		"ANALYZE TABLE suggest.parted PERSISTENT FOR ALL",
+		"ANALYZE TABLE suggest.words PERSISTENT FOR ALL",
+		"ANALYZE TABLE suggest.old PERSISTENT FOR ALL",
+		"ALTER TABLE suggest.words ALTER INDEX words_put IGNORED",
 	},
 }
 
@@ -72,8 +83,13 @@ func TestSuggestIndexes(t *testing.T) {
 			mariadb := server.want == dbselectv1.Engine_ENGINE_MARIADB
 			db := enginetest.OpenURL(t, Driver{}, enginetest.As(t, raw, "root", "dbselect"))
 			pool := serverOf(t, db).db
-			noValue, remedy := "It has a ? in the place", "UPDATE HISTOGRAM ON `uncounted`;"
+			var long strings.Builder
+			for i := range 1100 {
+				fmt.Fprintf(&long, ", 'k%d'", i)
+			}
+			noValue, remedy, shown := "It has a ? in the place", "UPDATE HISTOGRAM ON `uncounted`;", "VISIBLE;"
 			if mariadb {
+				shown = "NOT IGNORED;"
 				remedy = "PERSISTENT FOR COLUMNS (`uncounted`) INDEXES ();"
 			}
 			typed := func(sql string, want ...string) enginetest.PlannedQuery {
@@ -83,9 +99,16 @@ func TestSuggestIndexes(t *testing.T) {
 				return enginetest.PlannedQuery{SQL: sql, Typed: true, Database: "suggest", Passed: why}
 			}
 			queries := map[string]enginetest.PlannedQuery{
-				"one value":                        typed("SELECT * FROM orders WHERE customer_id = 7", "orders: customer_id"),
-				"a name by its schema":             typed("SELECT * FROM suggest.orders o WHERE o.customer_id = 7 -- mine", "orders: customer_id"),
-				"a text":                           typed("SELECT * FROM orders WHERE code = 'k7'", "orders: code"),
+				"one value":                            typed("SELECT * FROM orders WHERE customer_id = 7", "orders: customer_id"),
+				"a name by its schema":                 typed("SELECT * FROM suggest.orders o WHERE o.customer_id = 7 -- mine", "orders: customer_id"),
+				"a text":                               typed("SELECT * FROM orders WHERE code = 'k7'", "orders: code"),
+				"a text of a collation of its own":     typed("SELECT * FROM words WHERE other = 'k7'", "words: other"),
+				"bytes":                                typed("SELECT * FROM words WHERE raw = 'k7'", "words: raw"),
+				"another storage engine":               typed("SELECT * FROM old WHERE a = 7", "old: a"),
+				"a key another engine has no room for": typed("SELECT * FROM old WHERE b = '7' AND c = '9'", "old: c"),
+				"a hidden index": {SQL: "SELECT * FROM words WHERE put = 7", Typed: true, Database: "suggest",
+					Passed: "The index words_put begins with the columns it filters by, and is hidden from the planner.", Remedy: "ALTER TABLE `suggest`.`words` ALTER INDEX `words_put` " + shown},
+				"an EXISTS":                        typed("SELECT name FROM customers c WHERE EXISTS (SELECT 1 FROM orders o WHERE o.customer_id = c.id AND o.day = '2021-01-01')", "orders: day"),
 				"a list":                           typed("SELECT * FROM orders WHERE code IN ('k7', 'k8', 'k9')", "orders: code"),
 				"a value, a sort, and a limit":     typed("SELECT * FROM orders WHERE stage = 'paid' ORDER BY created_at DESC LIMIT 20", "orders: stage, created_at"),
 				"a sort and a limit":               typed("SELECT id FROM orders ORDER BY created_at LIMIT 5", "orders: created_at"),
@@ -132,6 +155,10 @@ func TestSuggestIndexes(t *testing.T) {
 				"a value by what it returned":      {SQL: "SELECT * FROM `orders` WHERE `uncounted` = ?", Sample: "SELECT * FROM orders WHERE uncounted = 7", Run: "SELECT * FROM orders WHERE uncounted = 7", Database: "suggest", Calls: 3, Returned: 20, Want: []string{"orders: uncounted"}},
 				"a count, which returned one row":  {SQL: "SELECT COUNT ( * ) FROM `orders` WHERE `uncounted` = ?", Sample: "SELECT COUNT(*) FROM orders WHERE uncounted = 7", Database: "suggest", Calls: 3, Returned: 1, Passed: "No statistics of the columns", Remedy: remedy},
 				"an update, which changed no rows": {SQL: "UPDATE `orders` SET `note` = ? WHERE `uncounted` = ?", Sample: "UPDATE orders SET note = 'y' WHERE uncounted = 7", Database: "suggest", Calls: 3, Returned: 0, Passed: "No statistics of the columns", Remedy: remedy},
+			}
+			if !strings.HasPrefix(name, "MariaDB 10") {
+				// The older MariaDB's histogram takes each value of a list for many more rows than it has.
+				queries["a list of a thousand and more"] = typed("SELECT * FROM orders WHERE code IN ('k0'"+long.String()+")", "orders: code")
 			}
 			if !mariadb {
 				// Only MySQL's histogram tells a value that no row has.

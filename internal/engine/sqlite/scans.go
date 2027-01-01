@@ -433,6 +433,8 @@ const (
 	// sampled is how many rows a table's sample is at most, read a run of them at a time from places spread over it.
 	sampled = 10_000
 	inARow  = 100
+	// leastFilled is the part of the places read, one in as many, that must hold a row for them to stand for the table.
+	leastFilled = 10
 	// countedTo is how many rows of a table without a row id are counted, which has no other way to tell its size.
 	countedTo = 1_000_000
 	// wide is the average of a column too wide for an index to help.
@@ -474,6 +476,7 @@ func (d *DB) sample(ctx context.Context, table string, columns []string) (float6
 	span := float64(high.Int64) - float64(low.Int64) + 1
 	step := max(inARow, math.Ceil(span/(sampled/inARow)))
 	with := fmt.Sprintf("WITH s AS (SELECT %s FROM %s t LIMIT %d)", strings.Join(picked, ", "), from, sampled)
+	first := with
 	if id != "" {
 		// Places an equal step apart would fall in with values that repeat by the row: each is moved on within its step.
 		with = fmt.Sprintf("WITH RECURSIVE k(i, n) AS (SELECT 1, %d UNION ALL SELECT i + 1, n + %.0f FROM k WHERE n <= %d - %.0f), p(n) AS (SELECT n + (i * 2654435761) %% %.0f FROM k), s AS (SELECT %s FROM p CROSS JOIN %s t WHERE t.%s BETWEEN p.n AND p.n + %d)",
@@ -496,11 +499,18 @@ func (d *DB) sample(ctx context.Context, table string, columns []string) (float6
 	if err := d.db.QueryRowContext(ctx, with+" SELECT "+strings.Join(asked, ", ")).Scan(into...); err != nil {
 		return 0, nil, err
 	}
+	places := math.Floor((span-1)/step) + 1
+	if id != "" && step > inARow && counts[0] < places*inARow/leastFilled {
+		// Row ids far apart, as those made of a time, leave the places empty: the first rows then stand for the table.
+		id = ""
+		if err := d.db.QueryRowContext(ctx, first+" SELECT "+strings.Join(asked, ", ")).Scan(into...); err != nil {
+			return 0, nil, err
+		}
+	}
 	seen := counts[0]
 	rows := seen
 	switch {
 	case id != "" && step > inARow:
-		places := math.Floor((span-1)/step) + 1
 		rows = math.Round(span * seen / (places * inARow))
 	case id == "" && seen == sampled:
 		if err := d.db.QueryRowContext(ctx, fmt.Sprintf("SELECT count(*) FROM (SELECT 1 FROM %s LIMIT %d)", from, countedTo)).Scan(&rows); err != nil {

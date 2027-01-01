@@ -421,6 +421,10 @@ func (p *conditionParser) infix(left *conditionNode, least int) (*conditionNode,
 	if op, n := p.operator(); n > 0 {
 		switch op {
 		case "=", "<", "<=", ">", ">=", "<=>", "<>", "!=":
+			// A comparison with every value of an array is one that no index serves.
+			if p.word(n) == "ALL" {
+				return binary(nodeOperator, op, n, bindCompare)
+			}
 			if op == "=" && bindCompare > least {
 				if set, err := p.anyOf(left, n); set != nil || err != nil {
 					return set, err

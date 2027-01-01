@@ -124,14 +124,22 @@ func rowsOf(text string, syntax sqlsplit.Syntax) (string, error) {
 type planned struct {
 	block    engine.Object
 	expanded string
+	// collation is what the query's own strings are compared by: a column of another one has a histogram MySQL does not
+	// read for them. Empty is MariaDB, which reads its own.
+	collation string
 }
 
 // planOnly plans a query, and runs nothing: planning may run the functions it can work out beforehand, which a
 // read-only transaction keeps from writing.
 func (d *MySQL) planOnly(ctx context.Context, conn *sql.Conn, query string) (*planned, error) {
-	if !d.mariadb() {
+	if d.mariadb() {
+		// A list of a thousand values is planned as a table joined, which hides what the column is compared with.
+		_, _ = conn.ExecContext(ctx, "SET SESSION in_predicate_conversion_threshold = 0")
+	} else {
 		// Only a server of two formats knows the setting, and the second writes no conditions.
 		_, _ = conn.ExecContext(ctx, "SET SESSION explain_json_format_version = 1")
+		// A string in the query is as the database's columns are, which is how MySQL finds it in their histograms.
+		_, _ = conn.ExecContext(ctx, "SET SESSION collation_connection = IF(@@character_set_database = 'utf8mb4', @@collation_database, @@collation_connection)")
 	}
 	// The statement means what it does to the server's other sessions.
 	for _, s := range []string{"SET SESSION sql_mode = @@GLOBAL.sql_mode, max_error_count = 64", "START TRANSACTION READ ONLY"} {
@@ -164,6 +172,11 @@ func (d *MySQL) planOnly(ctx context.Context, conn *sql.Conn, query string) (*pl
 		return nil
 	}); err != nil {
 		return nil, err
+	}
+	if !d.mariadb() {
+		if err := conn.QueryRowContext(ctx, "SELECT @@collation_connection").Scan(&p.collation); err != nil {
+			return nil, err
+		}
 	}
 	v, err := engine.DecodeOrdered(data)
 	if err != nil {
@@ -292,7 +305,7 @@ func (b *planBlock) read(o engine.Object, sorted bool) {
 				inner, ok := x.(engine.Object)
 				switch {
 				case !ok:
-				case f.Key == "nested_loop":
+				case f.Key == "nested_loop", f.Key == "duplicates_removal":
 					b.read(inner, sorted)
 				default:
 					b.inner(inner)
@@ -384,6 +397,8 @@ type scanReader struct {
 	columns map[engine.TableName]map[string]scannedColumn
 	// collates is a statement that names a collation, which MariaDB's plan leaves out.
 	collates bool
+	// collation is planned's.
+	collation string
 	// expanded is the statement as the server understood it, which holds the subqueries its plan only numbers.
 	expanded string
 	scans    []engine.TableScan
@@ -588,7 +603,8 @@ func (r *scanReader) step(b *planBlock, i int, read [][]engine.Condition, rows, 
 		if c.Value.Table != "" {
 			n = earlier(c.Value.Table)
 		}
-		if c.Unseen || c.Value.Table != "" {
+		guessed := r.guessed(table, c)
+		if c.Unseen || c.Value.Table != "" || guessed {
 			// How many rows it keeps is the server's guess.
 			out.Kept = 0
 		}
@@ -603,7 +619,7 @@ func (r *scanReader) step(b *planBlock, i int, read [][]engine.Condition, rows, 
 		case n >= 0:
 			out.Rest++
 		default:
-			known(column, engine.ScanPredicate{Kind: c.Kind, Values: c.Values, Unseen: c.Unseen})
+			known(column, engine.ScanPredicate{Kind: c.Kind, Values: c.Values, Unseen: c.Unseen || guessed && c.Kind == engine.ConditionRange})
 		}
 	}
 	// A table read later that finds its rows by this one's could be read first instead.
@@ -664,6 +680,15 @@ func (r *scanReader) filters(alias string, conditions []engine.Condition) []stri
 func (r *scanReader) column(table engine.TableName, name string) (scannedColumn, bool) {
 	c, ok := r.columns[table][strings.ToLower(name)]
 	return c, ok
+}
+
+// guessed reports a string that MySQL does not look for in the column's histogram: bytes, or a text of another collation.
+func (r *scanReader) guessed(table engine.TableName, c engine.Condition) bool {
+	column, ok := r.column(table, c.Column)
+	if !ok || r.collation == "" || !c.Value.Text {
+		return false
+	}
+	return column.kind == heldBytes || column.kind == heldText && column.collation != r.collation
 }
 
 // served reports a condition that an index on its column serves, and says why where the type or the collation it is
@@ -733,7 +758,7 @@ func (d *MySQL) PlanScans(ctx context.Context, q engine.PlannedQuery) ([]engine.
 			return err
 		}
 		r := &scanReader{
-			expandedQuery: said, text: engine.ConditionText{Syntax: d.syntax, Fold: true}, expanded: p.expanded,
+			collation: p.collation, expandedQuery: said, text: engine.ConditionText{Syntax: d.syntax, Fold: true}, expanded: p.expanded,
 			columns: map[engine.TableName]map[string]scannedColumn{}, collates: sqlsplit.HasWord(text, d.syntax, "COLLATE"),
 		}
 		if strings.EqualFold(sqlsplit.Words(text, d.syntax, 1)[0], "UPDATE") {
@@ -842,7 +867,7 @@ func (d *MySQL) columnsOf(ctx context.Context, conn *sql.Conn, table engine.Tabl
 		limit := keyLimit
 		switch {
 		case !strings.EqualFold(storage, "InnoDB"):
-			limit = otherKey
+			limit, f.KeyLimit = otherKey, otherKey
 		case strings.EqualFold(format, "Compact"), strings.EqualFold(format, "Redundant"):
 			limit = shortKey
 		}

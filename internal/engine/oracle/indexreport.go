@@ -431,6 +431,9 @@ func (d *DB) IndexSpelling() engine.IndexSpelling {
 			}
 			return append(out, engine.ChangesIndex(engine.HideForm, "ALTER INDEX "+name+" INVISIBLE;", "ALTER INDEX "+name+" VISIBLE;"))
 		},
+		Show: func(x *engine.IndexFact) string {
+			return "ALTER INDEX " + quote(x.Schema, x.Name) + " VISIBLE;"
+		},
 		Repair: func(x *engine.IndexFact) []*dbselectv1.IndexStatement {
 			change := "ALTER INDEX " + quote(x.Schema, x.Name)
 			return []*dbselectv1.IndexStatement{

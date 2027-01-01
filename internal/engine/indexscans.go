@@ -27,7 +27,7 @@ type QueryPlanner interface {
 
 // IndexTrier is an engine that may plan a query with an index that is not there.
 type IndexTrier interface {
-	// Untried says what the server lacks to try an index with, a sentence.
+	// Untried says what the server lacks to try an index with, where no trial failed, a sentence.
 	Untried() string
 	// TryIndex plans the query without the index and with it. A nil trial is a server that has nothing to try it with.
 	TryIndex(ctx context.Context, q PlannedQuery, x NewIndex) (*IndexTrial, error)
@@ -132,6 +132,8 @@ type ColumnFact struct {
 	Distinct, Nulls float64
 	// Bytes is the most a value of it takes in an index's key.
 	Bytes int
+	// KeyLimit is the most bytes a key of its table holds, zero where that is the engine's own (IndexSpelling.KeyLimit).
+	KeyLimit int
 	// Refused is a column no ordered index can hold whole.
 	Refused bool
 	// Remedy is the statement that has the engine gather its statistics, empty where none does, and Caution what an index
@@ -226,7 +228,7 @@ func SuggestIndexes(ctx context.Context, db DB, planner QueryPlanner, queries []
 			continue
 		}
 		if len(scans) == 0 {
-			passed.add(q, &PassedOver{Reason: "Its plan reads its tables by their indexes."})
+			passed.add(q, &PassedOver{Reason: "Its plan reads its tables by their indexes, or scans none that one could serve."})
 			continue
 		}
 		for _, s := range scans {
@@ -254,11 +256,15 @@ func SuggestIndexes(ctx context.Context, db DB, planner QueryPlanner, queries []
 		out.ReadTime, out.Notes = timestamppb.New(facts.ReadTime), facts.Notes
 		spelling := planner.IndexSpelling()
 		found := findCandidates(facts, columns, read, spelling, passed)
-		kept, tried, err := tryCandidates(ctx, planner, found.candidates, facts, passed)
+		kept, tried, failed, err := tryCandidates(ctx, planner, found.candidates, facts, passed)
 		if err != nil {
 			return nil, err
 		}
-		if trier, ok := planner.(IndexTrier); ok && !tried && len(kept) > 0 {
+		switch trier, ok := planner.(IndexTrier); {
+		case !ok || tried || len(kept) == 0:
+		case failed != nil:
+			out.Notes = append(out.Notes, "No index was tried, since planning with one that is not there failed. "+why(db, failed).Reason)
+		default:
 			out.Notes = append(out.Notes, trier.Untried())
 		}
 		found.candidates = kept
@@ -303,10 +309,10 @@ func why(db DB, err error) *PassedOver {
 }
 
 // tryCandidates plans each candidate's queries with it, where the server can, and leaves out one that none would use.
-func tryCandidates(ctx context.Context, planner QueryPlanner, all []*candidate, facts *IndexFacts, passed passedQueries) (kept []*candidate, tried bool, err error) {
+func tryCandidates(ctx context.Context, planner QueryPlanner, all []*candidate, facts *IndexFacts, passed passedQueries) (kept []*candidate, tried bool, failed, err error) {
 	trier, ok := planner.(IndexTrier)
 	if !ok {
-		return all, false, nil
+		return all, false, nil, nil
 	}
 	unused := &PassedOver{Reason: "An index was tried for it, and the planner would not use it."}
 	for _, c := range all {
@@ -316,11 +322,13 @@ func tryCandidates(ctx context.Context, planner QueryPlanner, all []*candidate, 
 			if i < mostTried {
 				trial, err := trier.TryIndex(ctx, s.query, c.index(facts, "dbselect_candidate"))
 				if ctx.Err() != nil {
-					return nil, tried, ctx.Err()
+					return nil, tried, failed, ctx.Err()
 				}
 				// One that could not be tried stays as it was, and so does one whose plan says nothing of a range it does
 				// not know.
-				if err == nil && trial != nil {
+				if err != nil {
+					failed = err
+				} else if trial != nil {
 					tried = true
 					if trial.Used {
 						s.trial = trial
@@ -342,7 +350,7 @@ func tryCandidates(ctx context.Context, planner QueryPlanner, all []*candidate, 
 		c.sources = sources
 		kept = append(kept, c)
 	}
-	return kept, tried, nil
+	return kept, tried, failed, nil
 }
 
 // measure puts what the server counted in place of what its planner guessed, and nothing in place of a guess at a range

@@ -23,6 +23,7 @@ var suggestSchema = []string{
 	   CASE WHEN MOD(n, 3) = 0 THEN DATE '2026-01-01' + MOD(n, 50000) / 1440 END, RPAD('b', 100) FROM (SELECT LEVEL AS n FROM dual CONNECT BY LEVEL <= 200000)`,
 	"COMMIT",
 	"CREATE INDEX suggest_orders_kind ON suggest_orders (kind)",
+	"CREATE INDEX suggest_customers_email ON suggest_customers (email) INVISIBLE",
 	"CREATE TABLE suggest_small AS SELECT LEVEL AS id, MOD(LEVEL, 100) AS a FROM dual CONNECT BY LEVEL <= 2000",
 	"CREATE TABLE suggest_parted (id NUMBER, a NUMBER, at NUMBER) PARTITION BY RANGE (at) (PARTITION p1 VALUES LESS THAN (30), PARTITION p2 VALUES LESS THAN (MAXVALUE))",
 	"INSERT /*+ APPEND */ INTO suggest_parted SELECT LEVEL, MOD(LEVEL, 30000), MOD(LEVEL, 59) FROM dual CONNECT BY LEVEL <= 200000",
@@ -51,6 +52,7 @@ func TestSuggestIndexes(t *testing.T) {
 			Reads: func(t *testing.T, sql string) (float64, []string) { return readBlocks(t, db, sql) },
 			Queries: map[string]enginetest.PlannedQuery{
 				"one value":                                typed("SELECT * FROM suggest_orders WHERE customer_id = 7;", "SUGGEST_ORDERS: CUSTOMER_ID"),
+				"a hidden index":                           passed("SELECT * FROM suggest_customers WHERE email = 'c7@example.com'", "The index SUGGEST_CUSTOMERS_EMAIL begins with the columns it filters by, and is hidden from the planner."),
 				"a list":                                   typed("SELECT id FROM suggest_orders WHERE code IN ('k7', 'k8', 'k9')", "SUGGEST_ORDERS: CODE"),
 				"a value beside one with many":             typed("SELECT * FROM suggest_orders WHERE kind = 2 AND code = 'k7'", "SUGGEST_ORDERS: CODE"),
 				"a sort and a limit":                       typed("SELECT * FROM (SELECT * FROM suggest_orders ORDER BY created_at DESC) WHERE ROWNUM <= 10", "SUGGEST_ORDERS: CREATED_AT"),

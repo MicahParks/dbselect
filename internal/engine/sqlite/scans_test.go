@@ -25,6 +25,8 @@ var suggestSchema = []string{
 	"INSERT INTO small SELECT n, n FROM numbers WHERE n <= 900",
 	"CREATE TABLE twos (a INT, b INT, c INT, PRIMARY KEY (a, b)) WITHOUT ROWID",
 	"INSERT INTO twos SELECT n, n, n % 5000 FROM numbers WHERE n <= 30000",
+	"CREATE TABLE stamps (id INTEGER PRIMARY KEY, a INT)",
+	"INSERT INTO stamps SELECT n * 1000000007, n % 30000 FROM numbers WHERE n <= 100000",
 	`CREATE VIEW open_orders AS SELECT * FROM "Or ders" WHERE gone IS NULL`,
 	"CREATE TABLE empty (a INT)",
 }
@@ -124,6 +126,7 @@ func testSuggestIndexes(t *testing.T, after ...string) {
 			"a small table":          {SQL: `SELECT * FROM small WHERE a = 5`, Passed: "It reads too few rows"},
 			"an empty table":         {SQL: `SELECT * FROM empty WHERE a = 5`, Passed: "It reads too few rows"},
 			"a table with no row id": {SQL: `SELECT * FROM twos WHERE c = 5`, Run: `SELECT * FROM twos o WHERE seen(o.a) AND c = 5`, Want: []string{"twos: c"}},
+			"row ids far apart":      {SQL: `SELECT * FROM stamps WHERE a = 5`, Run: `SELECT * FROM stamps o WHERE seen(o.id) AND a = 5`, Want: []string{"stamps: a"}},
 			"a join": {SQL: `SELECT o.* FROM customers c JOIN "Or ders" o ON o.customer_id = c.id WHERE c.email = 'c7@example.com'`,
 				Run: `SELECT o.* FROM customers c JOIN "Or ders" o ON seen(o.id) AND o.customer_id = c.id WHERE c.email = 'c7@example.com'`, Want: []string{"Or ders: customer_id"}},
 			"a list": {SQL: `SELECT * FROM "Or ders" WHERE customer_id IN (1, 2, 3) ORDER BY at LIMIT 5`, Run: `SELECT * FROM "Or ders" o WHERE seen(o.id) AND customer_id IN (1, 2, 3) ORDER BY at LIMIT 5`,

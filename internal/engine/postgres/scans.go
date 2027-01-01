@@ -24,16 +24,19 @@ var (
 // genericPlan is the version whose EXPLAIN plans a statement with its parameters left open.
 const genericPlan = 160000
 
-// planning runs one plan in a transaction of its own: read only, since planning runs the functions it can work out
-// beforehand, a second's wait for a lock at most, and ten for the statement. Names are found by the login's own path, as
-// its queries are.
+// planning runs one plan in a transaction of its own, a second's wait for a lock at most, and ten for the statement:
+// read only and rolled back, since planning runs the functions it can work out beforehand, and one may notify or set
+// something. Names are found by the login's own path, as its queries are.
 func (d *DB) planning(ctx context.Context, plan func(pgx.Tx) error) error {
-	return pgx.BeginTxFunc(ctx, d.pool, pgx.TxOptions{AccessMode: pgx.ReadOnly}, func(tx pgx.Tx) error {
-		if _, err := tx.Exec(ctx, "SELECT set_config('lock_timeout', '1s', true), set_config('statement_timeout', '10s', true), set_config('plan_cache_mode', 'force_generic_plan', true)"); err != nil {
-			return err
-		}
-		return plan(tx)
-	})
+	tx, err := d.pool.BeginTx(ctx, pgx.TxOptions{AccessMode: pgx.ReadOnly})
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	if _, err := tx.Exec(ctx, "SELECT set_config('lock_timeout', '1s', true), set_config('statement_timeout', '10s', true), set_config('plan_cache_mode', 'force_generic_plan', true)"); err != nil {
+		return err
+	}
+	return plan(tx)
 }
 
 // explain returns the plan of a statement with its parameters left open, and runs nothing.

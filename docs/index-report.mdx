@@ -59,9 +59,15 @@ Each server counts only its own reads, so an index read only on a replica looks 
 2. Check them under **Replicas** in the report's toolbar.
 3. Choose **Run again**.
 
-dbSelect opens each one, reads its counters, and closes it. It refuses a server that isn't a replica of this one.
+dbSelect opens each one, reads its counters, and closes it. It refuses a server that isn't a replica of this one, and one it has counted already, such as the same replica saved twice. A replica of a replica counts too.
+
+In MySQL's group replication and in a Galera cluster, every other member counts as a replica. Save a connection to each, and check them the same way.
+
+dbSelect can't see the readers of an Amazon Aurora cluster. If yours has any, look at what they read before you drop an index.
 
 On MySQL and MariaDB, a backup or another program that reads the binary log can look like a replica. Where the server can say which sessions it counted, **What was read** names them. Check those that aren't replicas, and choose **Run again**.
+
+Each name is of one session. A backup that connects again is listed anew.
 
 ## Find slow queries
 
@@ -106,13 +112,17 @@ A finding can name something better than a new index:
 
 Nothing is suggested for a query if its plan can't be read for certain, or if no index would help. These queries are listed under **passed over, and why**, with the statement that would let them be judged, if there is one.
 
+An index can be there that no query reads, since it's hidden or its build didn't finish. Its name is in the reason, with the statement that brings it back.
+
 If every query was passed over, the report shows **Nothing is suggested**. That doesn't mean no index is missing.
 
 Only a query that reads, or an **UPDATE** or **DELETE** of one table with a **WHERE**, is planned.
 
 ### How each database plans
 
-Planning writes nothing and has a short time limit. **Cancel** stops it sooner.
+Planning writes nothing and has a time limit of 10 seconds a query. **Cancel** stops it sooner.
+
+A database may work out a part of the query to plan the rest, which takes as long as that part does. It can call a function whose result is the same for every row. MySQL and MariaDB can also run a subquery in the `FROM` that gives a single row.
 
 | Database    | What it plans                                                                                     | What makes a suggestion better                                                                             |
 | ----------- | ------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
@@ -124,7 +134,7 @@ Planning writes nothing and has a short time limit. **Cancel** stops it sooner.
 
 With HypoPG, a finding shows the query's **Estimated cost** now and with the index. That's an estimate, not a run, and the index exists only for dbSelect's own session. An index the planner wouldn't use is left out.
 
-On the other databases, no index is tried, since that would mean creating it.
+SQLite tries each index on its empty copy. On the other databases, no index is tried, since that would mean creating it.
 
 ## Save the statements
 

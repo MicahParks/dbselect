@@ -404,9 +404,27 @@ func (f *IndexFacts) covered(indexes []*IndexFact, unused map[*IndexFact]*findin
 		if x.Owner != "" {
 			d.hold("It belongs to " + x.Owner + ".")
 		}
+		if order := keptBy(indexes, x, k); order != "" {
+			d.b.Cautions = append(d.b.Cautions, fmt.Sprintf("It also gives the rows of one value in the order of the table's key, %s, which %s does not: a query that sorts by it after these columns may slow down.", order, k.Name))
+		}
 		out[x] = d
 	}
 	return out
+}
+
+// keptBy is the key a table's rows are kept by, which ends every index of it unseen, where k, in place of x, gives
+// other columns before it: empty where nothing is lost.
+func keptBy(indexes []*IndexFact, x, k *IndexFact) string {
+	i := slices.IndexFunc(indexes, func(w *IndexFact) bool { return w.Whole })
+	if i < 0 || k.Whole || x.Shape != IndexOrdered || len(k.Keys) == len(x.Keys) {
+		return ""
+	}
+	key := indexes[i].Keys
+	after := k.Keys[len(x.Keys):]
+	if slices.Equal(after[:min(len(after), len(key))], key[:min(len(after), len(key))]) {
+		return ""
+	}
+	return strings.Join(indexes[i].columns(), ", ")
 }
 
 // replaces reports that k serves whatever x does, and refuses no less: two indexes of one structure, condition, and

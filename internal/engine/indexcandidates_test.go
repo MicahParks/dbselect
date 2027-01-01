@@ -1,6 +1,8 @@
 package engine
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -220,14 +222,22 @@ func TestIndexCandidates(t *testing.T) {
 		"an index that sorts":                   {facts: candidateFacts(btree("x", 3, []IndexPart{{Column: "at", Order: "DESC"}})), read: []queryScans{scanning("q", wanting(5, "at"))}, want: passes(passedServed)},
 		"an index that sorts another way":       {facts: candidateFacts(btree("x", 3, []IndexPart{{Column: "at", Order: "DESC NULLS LAST"}})), read: []queryScans{scanning("q", wanting(5, "at DESC"))}, want: []string{"at"}},
 		"a partial index":                       {facts: candidateFacts(btree("x", 3, key("customer"), where("flag"))), read: []queryScans{scanning("q", equals("customer"))}, want: []string{"customer"}},
-		"an index not finished":                 {facts: candidateFacts(btree("x", 3, key("customer"), invalid)), read: []queryScans{scanning("q", equals("customer"))}, want: []string{"customer"}},
+		"an index not finished": {facts: candidateFacts(btree("x", 3, key("customer"), invalid)), read: []queryScans{scanning("q", equals("customer"))},
+			want: []string{"passed: The index x begins with the columns it filters by, and no query can read it. Its build did not finish. REPAIR x"}},
+		"an index being built": {facts: candidateFacts(btree("x", 3, key("customer"), invalid, func(x *IndexFact) { x.Wait = "It is being built." })), read: []queryScans{scanning("q", equals("customer"))},
+			want: []string{"passed: The index x begins with the columns it filters by, and no query can read it. It is being built."}},
+		"an index that is hidden": {facts: candidateFacts(btree("x", 3, key("customer"), hidden)), read: []queryScans{scanning("q", equals("customer"))},
+			want: []string{"passed: The index x begins with the columns it filters by, and is hidden from the planner. SHOW x"}},
+		"a hidden index beside one that serves": {facts: candidateFacts(btree("x", 3, key("customer"), hidden), btree("y", 3, key("customer"))), read: []queryScans{scanning("q", equals("customer"))}, want: passes(passedServed)},
+		"a hidden index that does not serve":    {facts: candidateFacts(btree("x", 3, key("day"), hidden)), read: []queryScans{scanning("q", equals("customer"))}, want: []string{"customer"}},
 		"an index on the start of the text": {facts: candidateFacts(btree("x", 3, []IndexPart{{Column: "customer", Prefix: 3}})), read: []queryScans{scanning("q", equals("customer"))},
 			want: []string{"customer"}},
-		"an index to widen":                 {facts: candidateFacts(btree("x", 3, key("code"))), read: []queryScans{scanning("q", equals("day", "code"), keeping(1))}, want: []string{"code, day widens x"}},
-		"an index to widen by a range":      {facts: candidateFacts(btree("x", 3, key("code"))), read: []queryScans{scanning("q", equals("code"), ranges("at"), keeping(1))}, want: []string{"code, at widens x"}},
-		"a unique index is not widened":     {facts: candidateFacts(btree("x", 3, key("code"), unique)), read: []queryScans{scanning("q", equals("code"), ranges("at"), keeping(1))}, want: []string{"code, at"}},
-		"a constraint's is not widened":     {facts: candidateFacts(btree("x", 3, key("code"), needed)), read: []queryScans{scanning("q", equals("code"), ranges("at"), keeping(1))}, want: []string{"code, at"}},
-		"an index the other way is no less": {facts: candidateFacts(btree("x", 3, []IndexPart{{Column: "code", Order: "DESC"}})), read: []queryScans{scanning("q", equals("code"), ranges("at"), keeping(1))}, want: []string{"code, at"}},
+		"an index to widen":                    {facts: candidateFacts(btree("x", 3, key("code"))), read: []queryScans{scanning("q", equals("day", "code"), keeping(1))}, want: []string{"code, day widens x"}},
+		"an index to widen by a range":         {facts: candidateFacts(btree("x", 3, key("code"))), read: []queryScans{scanning("q", equals("code"), ranges("at"), keeping(1))}, want: []string{"code, at widens x"}},
+		"one that carries more is not widened": {facts: candidateFacts(btree("x", 3, key("code"), include("flag"))), read: []queryScans{scanning("q", equals("code"), ranges("at"), keeping(1))}, want: []string{"code, at"}},
+		"a unique index is not widened":        {facts: candidateFacts(btree("x", 3, key("code"), unique)), read: []queryScans{scanning("q", equals("code"), ranges("at"), keeping(1))}, want: []string{"code, at"}},
+		"a constraint's is not widened":        {facts: candidateFacts(btree("x", 3, key("code"), needed)), read: []queryScans{scanning("q", equals("code"), ranges("at"), keeping(1))}, want: []string{"code, at"}},
+		"an index the other way is no less":    {facts: candidateFacts(btree("x", 3, []IndexPart{{Column: "code", Order: "DESC"}})), read: []queryScans{scanning("q", equals("code"), ranges("at"), keeping(1))}, want: []string{"code, at"}},
 		"a foreign key's too": {facts: func() *IndexFacts {
 			f := candidateFacts()
 			f.Keys = []KeyFact{fk("t_customer", "customer")}
@@ -250,7 +260,11 @@ func TestIndexCandidates(t *testing.T) {
 			if facts == nil {
 				facts = candidateFacts()
 			}
-			spelling := IndexSpelling{NameLimit: 63, KeyLimit: 2704, LooksUp: tt.looks, Create: func(NewIndex) []*dbselectv1.IndexStatement { return nil }}
+			spelling := IndexSpelling{NameLimit: 63, KeyLimit: 2704, LooksUp: tt.looks, Create: func(NewIndex) []*dbselectv1.IndexStatement { return nil },
+				Show: func(x *IndexFact) string { return "SHOW " + x.Name },
+				Repair: func(x *IndexFact) []*dbselectv1.IndexStatement {
+					return []*dbselectv1.IndexStatement{ChangesIndex(PlainForm, "REPAIR "+x.Name, "")}
+				}}
 			passed := passedQueries{}
 			found := findCandidates(facts, columnsOfAll, tt.read, spelling, passed)
 			if got := toldOf(found.findings(facts, spelling), passed); !slices.Equal(got, tt.want) {
@@ -275,6 +289,60 @@ func TestIndexCandidateMeasured(t *testing.T) {
 	q.query.SetRows(3_000_000)
 	if found := findCandidates(facts, columnsOfAll, []queryScans{q}, spelling, passed).findings(facts, spelling); len(found) > 0 {
 		t.Errorf("a query that returns most of its table has %v", found)
+	}
+}
+
+// TestIndexReasonSaysThePlan: the planner knows how many rows have one value, where the statistics know a value like any other.
+func TestIndexReasonSaysThePlan(t *testing.T) {
+	facts := candidateFacts()
+	spelling := IndexSpelling{NameLimit: 63, Create: func(NewIndex) []*dbselectv1.IndexStatement { return nil }}
+	found := findCandidates(facts, columnsOfAll, []queryScans{scanning("q", equals("flag"), keeping(40))}, spelling, passedQueries{}).findings(facts, spelling)
+	if len(found) != 1 || !strings.Contains(strings.Join(found[0].GetReasons(), " "), "about 40 rows of the table match") {
+		t.Errorf("found %v", found)
+	}
+}
+
+// untrying is an engine whose trials fail, or that has nothing to try an index with.
+type untrying struct {
+	QueryPlanner
+	DB
+	fails error
+}
+
+func (untrying) Describe(error) *dbselectv1.QueryError { return nil }
+func (untrying) Untried() string                       { return "No HypoPG." }
+func (u untrying) TryIndex(context.Context, PlannedQuery, NewIndex) (*IndexTrial, error) {
+	return nil, u.fails
+}
+func (untrying) IndexSpelling() IndexSpelling {
+	return IndexSpelling{NameLimit: 63, Create: func(NewIndex) []*dbselectv1.IndexStatement { return nil }}
+}
+func (untrying) PlanScans(context.Context, PlannedQuery) ([]TableScan, error) {
+	return scanning("q", equals("customer")).scans, nil
+}
+func (untrying) IndexFacts(context.Context, []string, func(dbselectv1.IndexReportStep)) (*IndexFacts, error) {
+	return candidateFacts(), nil
+}
+func (untrying) ColumnFacts(context.Context, map[TableName][]string) (map[TableName]map[string]ColumnFact, error) {
+	return columnsOfAll, nil
+}
+
+func TestUntriedSaysWhy(t *testing.T) {
+	for _, tt := range []struct {
+		fails error
+		want  string
+	}{
+		{nil, "No HypoPG."},
+		{errors.New("cache lookup failed for index 7"), "No index was tried, since planning with one that is not there failed. The database could not plan it: cache lookup failed for index 7."},
+	} {
+		u := untrying{fails: tt.fails}
+		got, err := SuggestIndexes(t.Context(), u, u, []PlannedQuery{scanning("q").query}, func(int) {})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(got.GetFindings()) != 1 || !slices.Equal(got.GetNotes(), []string{tt.want}) {
+			t.Errorf("found %d, notes %q, want %q", len(got.GetFindings()), got.GetNotes(), tt.want)
+		}
 	}
 }
 

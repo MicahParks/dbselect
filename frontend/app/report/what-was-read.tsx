@@ -89,28 +89,22 @@ function Readers({
   notReplicas: readonly string[];
   onSay: (name: string, replica: boolean) => void;
 }) {
-  // A name is a login and its host, so several sessions may share one.
-  const names = [...new Set(readers.map((r) => r.name))];
-  const sessions = (name: string) => readers.filter((r) => r.name === name).length;
   return (
     <Note>
       <div className="report-gap">
-        <strong>Sessions that read this server’s binary log as a replica does</strong>
+        <strong>Sessions that read a binary log as a replica does</strong>
         <p>
           A backup or a copier of changes can do so too. Check the ones that are no replica and run
           again: no DROP is then held back for them.
         </p>
-        {names.map((name) => (
+        {readers.map(({ name }) => (
           <wa-checkbox
             key={name}
             size="s"
             checked={notReplicas.includes(name)}
             onInput={(e) => onSay(name, !(e.target as WaCheckbox).checked)}
           >
-            <span className="mono">{name}</span>
-            {sessions(name) > 1
-              ? `, ${sessions(name)} sessions, none a replica`
-              : " is not a replica"}
+            <span className="mono">{name}</span> is not a replica
           </wa-checkbox>
         ))}
       </div>

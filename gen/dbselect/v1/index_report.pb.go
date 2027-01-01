@@ -988,7 +988,8 @@ func (x *LogReader) ClearReplica() {
 type LogReader_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
-	// name is its login, its host, and its program where it gave one: RunIndexReportRequest.not_replicas takes it.
+	// name is its login, its host, its program where it gave one, and its number, with the replica whose log it reads
+	// where that is not this server: RunIndexReportRequest.not_replicas takes it.
 	Name *string
 	// replica is unset where the customer said that it is none.
 	Replica *bool

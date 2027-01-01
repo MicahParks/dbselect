@@ -40,6 +40,8 @@ type IndexSpelling struct {
 	Drop func(*IndexFact) []*dbselectv1.IndexStatement
 	// Repair is what an invalid index takes: Drop where nil.
 	Repair func(*IndexFact) []*dbselectv1.IndexStatement
+	// Show lets queries read a hidden index again, nil where none can be hidden.
+	Show func(*IndexFact) string
 	// ExpressionCaution is what an index on an expression does beside serving queries, empty where nothing.
 	ExpressionCaution string
 	// NoMadeDate is what is said of an unused index on an engine that keeps no date an index was made.
@@ -242,9 +244,15 @@ type IndexFacts struct {
 	// Server names what the server and its replicas share, empty where the engine gives no such name: of two such
 	// servers one must be a standby.
 	Server string
+	// Instance names this one server, which no other shares, empty where the engine gives no such name.
+	Instance string
 	// Standby is a replica, and Replicas how many are attached.
 	Standby  bool
 	Replicas int
+	// Group names a cluster or an availability group whose members each serve reads, empty outside one, and Peers is
+	// how many others it has. Every member counts the same others, where a replica's own replicas are its alone.
+	Group string
+	Peers int
 	// LogReaders are what the server took for its replicas, by name, where it can say. Each it names is one of Replicas.
 	LogReaders []LogReader
 	Gaps       []*dbselectv1.ReportGap
@@ -253,18 +261,26 @@ type IndexFacts struct {
 	counted  int
 	primary  bool
 	attached int
+	// peers are the most others any member named, already in attached, and instances the servers counted.
+	peers     int
+	instances []string
+	// notReplicas are the readers the customer said are none.
+	notReplicas []string
 	// missed says a replica that was asked for could not be counted.
 	missed string
 }
 
-// LogReader is a session that reads the server's log of changes, as a replica does.
+// LogReader is a session that reads the server's log of changes, as a replica does. Its Name is that session's alone: a
+// word on one must not let go of a replica attached later.
 type LogReader struct {
 	Name    string
 	Replica bool
 }
 
-// NotReplicas takes the customer's word that the readers named are no replicas, before any other server is counted.
+// NotReplicas takes the customer's word that the readers named are no replicas, before any other server is counted:
+// those of the servers counted after are let go of by it too, each named with its server (AddServer).
 func (f *IndexFacts) NotReplicas(names []string) {
+	f.notReplicas = names
 	for i, r := range f.LogReaders {
 		if r.Replica && slices.Contains(names, r.Name) {
 			f.LogReaders[i].Replica = false
@@ -273,8 +289,12 @@ func (f *IndexFacts) NotReplicas(names []string) {
 	}
 }
 
-// ErrNotReplica is a saved connection chosen as a replica of a server it does not follow.
-var ErrNotReplica = errors.New("it is not a replica of this server")
+// ErrNotReplica is a saved connection chosen as a replica of a server it does not follow, and ErrCounted one that leads
+// to a server the report has counted already.
+var (
+	ErrNotReplica = errors.New("it is not a replica of this server")
+	ErrCounted    = errors.New("it leads to a server this report already counts")
+)
 
 // Table is a table's fact, an empty one where it was not read.
 func (f *IndexFacts) Table(schema, name string) *TableFact {
@@ -293,7 +313,7 @@ func (f *IndexFacts) begin() {
 	if f.counted > 0 {
 		return
 	}
-	f.primary, f.attached = !f.Standby, f.Replicas
+	f.primary, f.attached, f.peers, f.instances = !f.Standby, f.Replicas+f.Peers, f.Peers, []string{f.Instance}
 	if f.UseRead {
 		f.counted = 1
 	}
@@ -303,10 +323,19 @@ func (f *IndexFacts) begin() {
 // younger counters'. An index the other does not list is one whose use is not known. name is the saved connection,
 // which the gaps the other carries are marked by.
 func (f *IndexFacts) AddServer(name string, other *IndexFacts) error {
-	if f.Server != other.Server || f.Server == "" && !f.Standby && !other.Standby {
+	f.begin()
+	if other.Instance != "" && slices.Contains(f.instances, other.Instance) {
+		return ErrCounted
+	}
+	// Two primaries that share a name are one server, or one that was made a primary of its own since.
+	if peer := f.Group != "" && f.Group == other.Group; !peer && (f.Server != other.Server || f.primary && !other.Standby) {
 		return ErrNotReplica
 	}
-	f.begin()
+	for i := range other.LogReaders {
+		other.LogReaders[i].Name += " on " + name
+	}
+	other.NotReplicas(f.notReplicas)
+	f.LogReaders = append(f.LogReaders, other.LogReaders...)
 	for _, gap := range other.Gaps {
 		if gap.GetStep() == dbselectv1.IndexReportStep_INDEX_REPORT_STEP_INDEX_USE {
 			gap.SetServer(name)
@@ -321,7 +350,9 @@ func (f *IndexFacts) AddServer(name string, other *IndexFacts) error {
 	}
 	f.counted++
 	f.primary = f.primary || !other.Standby
-	f.attached = max(f.attached, other.Replicas)
+	f.instances = append(f.instances, other.Instance)
+	f.attached += other.Replicas + max(0, other.Peers-f.peers)
+	f.peers = max(f.peers, other.Peers)
 	if other.UseSince.IsZero() || f.UseSince.IsZero() {
 		f.UseSince = time.Time{}
 	} else if other.UseSince.After(f.UseSince) {

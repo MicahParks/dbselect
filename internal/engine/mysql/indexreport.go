@@ -87,12 +87,23 @@ WHERE OBJECT_SCHEMA IN (%s)`
 // The replicas, and whether the server is one.
 const (
 	mysqlReplicasSQL = `
-SELECT 0, (SELECT COUNT(*) FROM performance_schema.replication_connection_configuration),
-       COALESCE((SELECT MIN(NULLIF(SOURCE_UUID, '')) FROM performance_schema.replication_connection_status), @@server_uuid)`
+SELECT 0, (SELECT COUNT(*) FROM performance_schema.replication_connection_configuration WHERE CHANNEL_NAME NOT LIKE 'group\_replication\_%'),
+       COALESCE((SELECT MIN(NULLIF(SOURCE_UUID, '')) FROM performance_schema.replication_connection_status
+                 WHERE CHANNEL_NAME NOT LIKE 'group\_replication\_%'), @@server_uuid), @@server_uuid`
+	// Each other member of a group or of a cluster serves reads of its own, and reads no log of this server's. An
+	// arbitrator holds no data: a cluster counts it, with no address.
+	groupSQL = `
+SELECT COALESCE((SELECT VARIABLE_VALUE FROM performance_schema.global_variables WHERE VARIABLE_NAME = 'group_replication_group_name'), ''),
+       (SELECT COUNT(*) FROM performance_schema.replication_group_members WHERE MEMBER_STATE IN ('ONLINE', 'RECOVERING')), ''`
+	clusterSQL = `
+SELECT COALESCE(MAX(CASE WHEN UPPER(VARIABLE_NAME) = 'WSREP_CLUSTER_STATE_UUID' THEN VARIABLE_VALUE END), ''),
+       COALESCE(MAX(CASE WHEN UPPER(VARIABLE_NAME) = 'WSREP_CLUSTER_SIZE' THEN VARIABLE_VALUE END), 0),
+       COALESCE(MAX(CASE WHEN UPPER(VARIABLE_NAME) = 'WSREP_INCOMING_ADDRESSES' THEN VARIABLE_VALUE END), '')
+FROM %s WHERE UPPER(VARIABLE_NAME) LIKE 'WSREP%%'`
 	// A backup or a change data capture reads the binary log as a replica does, and serves no query. Only a replica
 	// names its program mysqld, or is MariaDB's. One whose name the server did not keep whole counts as a replica.
 	mysqlReadersSQL = `
-SELECT COALESCE(t.PROCESSLIST_USER, ''), COALESCE(t.PROCESSLIST_HOST, ''),
+SELECT t.PROCESSLIST_ID, COALESCE(t.PROCESSLIST_USER, ''), COALESCE(t.PROCESSLIST_HOST, ''),
        COALESCE((SELECT a.ATTR_VALUE FROM performance_schema.session_connect_attrs a WHERE a.PROCESSLIST_ID = t.PROCESSLIST_ID AND a.ATTR_NAME = 'program_name'), '')
 FROM performance_schema.threads t
 WHERE t.PROCESSLIST_COMMAND LIKE 'Binlog Dump%'
@@ -103,14 +114,15 @@ WHERE t.PROCESSLIST_COMMAND LIKE 'Binlog Dump%'
     OR NOT EXISTS (SELECT 1 FROM performance_schema.session_connect_attrs a WHERE a.PROCESSLIST_ID = CONNECTION_ID()))`
 	// MariaDB counts its replicas itself. A login without PROCESS sees its own sessions alone, which name none of them.
 	mariadbReadersSQL = `
-SELECT COALESCE(USER, ''), COALESCE(HOST, ''), '' FROM information_schema.PROCESSLIST
+SELECT ID, COALESCE(USER, ''), COALESCE(HOST, ''), '' FROM information_schema.PROCESSLIST
 WHERE COMMAND LIKE 'Binlog Dump%'
   AND EXISTS (SELECT 1 FROM information_schema.USER_PRIVILEGES WHERE PRIVILEGE_TYPE = 'PROCESS'
               AND GRANTEE = CONCAT('''', LEFT(CURRENT_USER(), CHAR_LENGTH(CURRENT_USER()) - LOCATE('@', REVERSE(CURRENT_USER()))),
                                    '''@''', SUBSTRING_INDEX(CURRENT_USER(), '@', -1), ''''))`
 	mariadbReplicasSQL = `
 SELECT COALESCE(SUM(CASE WHEN VARIABLE_NAME = 'SLAVES_CONNECTED' THEN VARIABLE_VALUE END), 0),
-       COALESCE(SUM(CASE WHEN VARIABLE_NAME = 'SLAVES_RUNNING' THEN VARIABLE_VALUE END), 0), ''
+       COALESCE(SUM(CASE WHEN VARIABLE_NAME = 'SLAVES_RUNNING' THEN VARIABLE_VALUE END), 0), '',
+       CONCAT_WS(':', @@server_id, @@hostname, @@port)
 FROM information_schema.GLOBAL_STATUS WHERE VARIABLE_NAME IN ('SLAVES_CONNECTED', 'SLAVES_RUNNING')`
 )
 
@@ -341,8 +353,26 @@ func (d *MySQL) sizes(ctx context.Context, schemas []string, f *engine.IndexFact
 		}
 		return nil
 	}
-	if d.eachOf(ctx, tableSizesSQL, schemas, table) != nil {
-		_ = d.eachOf(ctx, tableEstimatesSQL, schemas, table)
+	_ = d.eachOf(ctx, tableSizesSQL, schemas, table)
+	// InnoDB keeps none of another storage engine's tables, nor of one told to keep no statistics.
+	left := map[engine.TableName]bool{}
+	for name, t := range f.Tables {
+		if t.Rows == nil {
+			left[name] = true
+		}
+	}
+	if len(left) > 0 {
+		_ = d.eachOf(ctx, tableEstimatesSQL, schemas, func(rows *sql.Rows) error {
+			var name engine.TableName
+			var count, size uint64
+			if err := rows.Scan(&name.Schema, &name.Name, &count, &size); err != nil {
+				return err
+			}
+			if left[name] {
+				f.Tables[name].Rows, f.Tables[name].Bytes = &count, &size
+			}
+			return nil
+		})
 	}
 }
 
@@ -491,16 +521,20 @@ func (d *MySQL) replicas(ctx context.Context, f *engine.IndexFacts) error {
 	}
 	return d.briefly(ctx, func(ctx context.Context, conn *sql.Conn) error {
 		var follows int
-		if err := conn.QueryRowContext(ctx, query).Scan(&f.Replicas, &follows, &f.Server); err != nil {
+		if err := conn.QueryRowContext(ctx, query).Scan(&f.Replicas, &follows, &f.Server, &f.Instance); err != nil {
 			return err
 		}
 		f.Standby = follows > 0
+		if err := d.group(ctx, conn, f); err != nil {
+			return err
+		}
 		if err := sqldb.Each(ctx, conn, readers, nil, func(rows *sql.Rows) error {
+			var id uint64
 			var user, host, program string
-			if err := rows.Scan(&user, &host, &program); err != nil {
+			if err := rows.Scan(&id, &user, &host, &program); err != nil {
 				return err
 			}
-			f.LogReaders = append(f.LogReaders, engine.LogReader{Name: readerName(user, host, program), Replica: true})
+			f.LogReaders = append(f.LogReaders, engine.LogReader{Name: readerName(id, user, host, program), Replica: true})
 			return nil
 		}); err != nil {
 			return err
@@ -522,9 +556,41 @@ func ofReplicas(readers []engine.LogReader, replicas int) []engine.LogReader {
 	return readers
 }
 
-// readerName is a session as the customer knows it: its login, its host without the port that changes each time, and
-// its program.
-func readerName(user, host, program string) string {
+// group reads the cluster or the replication group the server is a member of.
+func (d *MySQL) group(ctx context.Context, conn *sql.Conn, f *engine.IndexFacts) error {
+	queries := []string{groupSQL, fmt.Sprintf(clusterSQL, "performance_schema.global_status")}
+	if d.mariadb() {
+		queries = []string{fmt.Sprintf(clusterSQL, "information_schema.GLOBAL_STATUS")}
+	}
+	for _, query := range queries {
+		var name, addresses string
+		var members int
+		if err := conn.QueryRowContext(ctx, query).Scan(&name, &members, &addresses); err != nil {
+			return err
+		}
+		if name != "" && members > 0 {
+			f.Group, f.Peers = name, others(members, addresses)
+		}
+	}
+	return nil
+}
+
+// others is how many other members serve reads, of a cluster's members and the addresses they take clients at.
+func others(members int, addresses string) int {
+	n := members - 1
+	if list := strings.Split(addresses, ","); len(list) == members {
+		for _, a := range list {
+			if strings.TrimSpace(a) == "" {
+				n--
+			}
+		}
+	}
+	return max(0, n)
+}
+
+// readerName is a session as the customer knows it: its login, its host without the port, and its program, with the
+// session's number, since a replica attached later may share all the rest.
+func readerName(id uint64, user, host, program string) string {
 	if h, _, err := net.SplitHostPort(host); err == nil {
 		host = h
 	}
@@ -532,7 +598,7 @@ func readerName(user, host, program string) string {
 	if program != "" {
 		name += " (" + program + ")"
 	}
-	return name
+	return fmt.Sprintf("%s, session %d", name, id)
 }
 
 // schemaOff is a server whose performance schema is off.
@@ -620,6 +686,9 @@ func (d *MySQL) IndexSpelling() engine.IndexSpelling {
 			rel := quote(x.Schema, x.Table)
 			return []*dbselectv1.IndexStatement{engine.CreatesIndex(engine.PlainForm,
 				"CREATE INDEX "+quote(x.Name)+" ON "+rel+" ("+x.Key(dialect)+");", "DROP INDEX "+quote(x.Name)+" ON "+rel+";")}
+		},
+		Show: func(x *engine.IndexFact) string {
+			return "ALTER TABLE " + quote(x.Schema, x.Table) + " ALTER INDEX " + quote(x.Name) + " " + show + ";"
 		},
 		Drop: func(x *engine.IndexFact) []*dbselectv1.IndexStatement {
 			rel := quote(x.Schema, x.Table)

@@ -103,6 +103,38 @@ test("suggests an index from a query's plan, runs nothing, and saves it as an un
   });
 });
 
+test("stops a plan that takes long, on the server too, and plans again", async ({ page }) => {
+  const slow = `${planted}
+    CREATE FUNCTION SRC.slow() RETURNS INT STABLE LANGUAGE plpgsql AS $$ BEGIN PERFORM pg_sleep(8); RETURN 7; END $$;`;
+  await withSchemas(slow, async (schema) => {
+    const planning = () =>
+      postgres(
+        `SELECT 1 FROM pg_stat_activity WHERE state = 'active' AND query LIKE 'EXPLAIN%${schema}.slow()%'`,
+      );
+    await connect(page);
+    await indexReport(page);
+    await page.getByRole("button", { name: "Run report" }).click();
+    const section = missing(page);
+    await plan(page, `SELECT * FROM ${schema}.orders WHERE customer_id = ${schema}.slow()`);
+    await expect(section).toContainText("Planning the query…");
+    await expect.poll(planning).toHaveLength(1);
+    await section.getByRole("button", { name: "Cancel" }).click();
+    await expect(section.getByRole("status")).toContainText("Planning was cancelled.");
+    await expect.poll(planning).toHaveLength(0);
+
+    await plan(page, `SELECT * FROM ${schema}.orders WHERE customer_id = 7`);
+    await expect(section.getByRole("list", { name: "Missing indexes" })).toContainText(
+      "orders_customer_id_idx",
+    );
+
+    // A window closed in the middle leaves nothing planning.
+    await plan(page, `SELECT * FROM ${schema}.orders WHERE customer_id = ${schema}.slow()`);
+    await expect.poll(planning).toHaveLength(1);
+    await page.goto("about:blank");
+    await expect.poll(planning).toHaveLength(0);
+  });
+});
+
 test("plans the statement at the cursor of a query tab", async ({ page }, testInfo) => {
   const file = testInfo.outputPath("orders.db");
   const db = new DatabaseSync(file);

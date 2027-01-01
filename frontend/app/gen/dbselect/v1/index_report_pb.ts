@@ -193,7 +193,8 @@ export const IndexUseSchema: GenMessage<IndexUse> = /*@__PURE__*/
  */
 export type LogReader = Message<"dbselect.v1.LogReader"> & {
   /**
-   * name is its login, its host, and its program where it gave one: RunIndexReportRequest.not_replicas takes it.
+   * name is its login, its host, its program where it gave one, and its number, with the replica whose log it reads
+   * where that is not this server: RunIndexReportRequest.not_replicas takes it.
    *
    * @generated from field: string name = 1;
    */

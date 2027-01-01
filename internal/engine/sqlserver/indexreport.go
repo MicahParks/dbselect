@@ -135,7 +135,7 @@ ORDER BY s.name, t.name, d.index_handle, c.column_id`
 	replicasSQL = `
 SELECT COUNT(CASE WHEN r.replica_server_name <> @@SERVERNAME AND r.secondary_role_allow_connections > 0 THEN 1 END),
        COALESCE(MAX(CAST(sys.fn_hadr_is_primary_replica(d.name) AS INT)), 1),
-       COALESCE(MAX(CONVERT(VARCHAR(36), d.group_database_id)), '')
+       COALESCE(MAX(CONVERT(VARCHAR(36), d.group_database_id)), ''), COALESCE(@@SERVERNAME, '')
 FROM sys.databases d
 LEFT JOIN sys.availability_databases_cluster c ON c.group_database_id = d.group_database_id
 LEFT JOIN sys.availability_replicas r ON r.group_id = c.group_id
@@ -440,7 +440,7 @@ func (d *DB) indexUse(ctx context.Context, schemas []string, f *engine.IndexFact
 	f.UseRead = true
 	if err := d.briefly(ctx, func(ctx context.Context, conn *sql.Conn) error {
 		var primary int
-		if err := conn.QueryRowContext(ctx, replicasSQL).Scan(&f.Replicas, &primary, &f.Server); err != nil {
+		if err := conn.QueryRowContext(ctx, replicasSQL).Scan(&f.Peers, &primary, &f.Server, &f.Instance); err != nil {
 			return err
 		}
 		f.Standby = primary == 0

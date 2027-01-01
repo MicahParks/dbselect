@@ -36,7 +36,8 @@ SELECT now(), pg_catalog.current_setting('server_version_num')::int4, pg_catalog
        pg_catalog.current_setting('track_counts') = 'on',
        (SELECT count(*) FROM pg_catalog.pg_stat_replication r
         WHERE COALESCE(r.state, '') <> 'backup' AND COALESCE(r.application_name, '') NOT IN ('pg_receivewal', 'pg_basebackup')
-          AND NOT EXISTS (SELECT FROM pg_catalog.pg_replication_slots s WHERE s.active_pid = r.pid AND s.slot_type = 'logical'))`
+          AND NOT EXISTS (SELECT FROM pg_catalog.pg_replication_slots s WHERE s.active_pid = r.pid AND s.slot_type = 'logical')),
+       pg_catalog.date_part('epoch', pg_catalog.pg_postmaster_start_time())::text`
 
 const systemIdentifierSQL = `SELECT system_identifier::text FROM pg_catalog.pg_control_system()`
 
@@ -215,7 +216,7 @@ func (d *PostgreSQL) IndexFacts(ctx context.Context, schemas []string, step func
 	var since *time.Time
 	var counts bool
 	err := d.briefly(ctx, func(tx pgx.Tx) error {
-		return tx.QueryRow(ctx, reportServerSQL).Scan(&f.ReadTime, &version, &f.Standby, &since, &counts, &f.Replicas)
+		return tx.QueryRow(ctx, reportServerSQL).Scan(&f.ReadTime, &version, &f.Standby, &since, &counts, &f.Replicas, &f.Instance)
 	})
 	if err != nil {
 		return nil, fmt.Errorf("failed to read the server's state: %w", err)

@@ -168,8 +168,55 @@ func testSuggestIndexes(t *testing.T, url string) {
 			"the server's own tables":                 {SQL: `SELECT count(*) FROM pg_catalog.pg_attribute WHERE attname || 'x' = $1`, Passed: "It reads the database's own tables"},
 			"the order of an index, for few of its rows": {SQL: `SELECT * FROM suggest."Orders" WHERE customer_id = $1 ORDER BY id LIMIT 1`, Run: `SELECT * FROM suggest."Orders" WHERE customer_id = 19000 ORDER BY id LIMIT 1`,
 				Want: []string{"Orders: customer_id"}},
-			"no table": {SQL: `SELECT 1`, Passed: "Its plan reads its tables by their indexes"},
+			"every value of an array": {SQL: `SELECT * FROM suggest."Orders" WHERE customer_id = ALL ('{7,7}'::int[])`, Passed: "Its conditions are ones that no index"},
+			"a sample":                {SQL: `SELECT * FROM suggest."Orders" TABLESAMPLE SYSTEM (1) WHERE customer_id = 7`, Passed: "Its plan reads its tables by their indexes, or scans none that one could serve"},
+			"no table":                {SQL: `SELECT 1`, Passed: "Its plan reads its tables by their indexes"},
 		},
+	})
+}
+
+// Planning runs a function it can work out beforehand, and what one leaves beyond its rows goes with the plan.
+func TestPlanningLeavesNothing(t *testing.T) {
+	eachServer(t, func(t *testing.T, url string) {
+		db, err := Driver{}.Open(t.Context(), engine.Params{URL: url, Pooler: serverOf(url).pooler, PoolSize: 1, ConnectTimeout: 10 * time.Second})
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer db.Close()
+		enginetest.Try(t, db, "DROP SCHEMA planning CASCADE")
+		enginetest.ExecCommitted(t, db, `CREATE SCHEMA planning; CREATE TABLE planning.t AS SELECT n AS id, n % 10000 AS a FROM generate_series(1, 30000) n; ANALYZE planning.t;
+			CREATE FUNCTION planning.tells() RETURNS INT STABLE LANGUAGE plpgsql AS $$ BEGIN PERFORM pg_notify('planning', 'told'), set_config('planning.left', 'left', false); RETURN 7; END $$`)
+		defer enginetest.Exec(t, db, "DROP SCHEMA planning CASCADE")
+		pool := db.(*PostgreSQL).pool
+		listener, err := pool.Acquire(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		told := listener.Hijack()
+		defer told.Close(context.Background())
+		if _, err := told.Exec(t.Context(), "LISTEN planning"); err != nil {
+			t.Fatal(err)
+		}
+		out := enginetest.Suggest(t, db, engine.PlannedQuery{QueryStatistic: dbselectv1.QueryStatistic_builder{Query: new("SELECT * FROM planning.t WHERE a = planning.tells()")}.Build()})
+		if len(out.GetFindings()) != 1 {
+			t.Errorf("suggested %v", out)
+		}
+		var left string
+		if err := pool.QueryRow(t.Context(), "SELECT COALESCE(current_setting('planning.left', true), '')").Scan(&left); err != nil || left != "" {
+			t.Errorf("planning left the setting %q, %v", left, err)
+		}
+		if serverOf(url).pooler {
+			return
+		}
+		// What was told before this is here before its answer is.
+		if _, err := told.Exec(t.Context(), "SELECT 1"); err != nil {
+			t.Fatal(err)
+		}
+		waiting, cancel := context.WithCancel(t.Context())
+		cancel()
+		if n, err := told.WaitForNotification(waiting); err == nil {
+			t.Errorf("planning told %q", n.Payload)
+		}
 	})
 }
 

@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"math/rand/v2"
 	"slices"
@@ -252,6 +253,66 @@ func TestIndexRulesHold(t *testing.T) {
 	}
 }
 
+// A DROP waits for every server that serves reads, however the customer's saved connections reach them.
+func TestAddServerCountsEach(t *testing.T) {
+	type server struct {
+		name     string
+		instance string
+		group    string
+		standby  bool
+		replicas int
+		peers    int
+		readers  []string
+	}
+	facts := func(s server) *IndexFacts {
+		f := reportFacts(btree("x", 0, key("a")))
+		f.Server, f.Instance, f.Group, f.Standby, f.Replicas, f.Peers = "cluster", s.instance, s.group, s.standby, s.replicas, s.peers
+		for _, r := range s.readers {
+			f.LogReaders = append(f.LogReaders, LogReader{Name: r, Replica: true})
+		}
+		return f
+	}
+	tests := map[string]struct {
+		servers     []server
+		notReplicas []string
+		refused     error
+		held        string
+	}{
+		"its replica":                       {servers: []server{{instance: "p", replicas: 1}, {instance: "r", standby: true}}},
+		"the primary again":                 {servers: []server{{instance: "p", replicas: 1}, {instance: "p", replicas: 1}}, refused: ErrCounted, held: "none is counted"},
+		"the primary again, unnamed":        {servers: []server{{replicas: 1}, {replicas: 1}}, refused: ErrNotReplica, held: "none is counted"},
+		"one replica twice":                 {servers: []server{{instance: "p", replicas: 2}, {instance: "r", standby: true}, {instance: "r", standby: true}}, refused: ErrCounted, held: "1 of the 2"},
+		"a replica with one of its own":     {servers: []server{{instance: "p", replicas: 1}, {instance: "r", standby: true, replicas: 1}}, held: "1 of the 2"},
+		"and that one too":                  {servers: []server{{instance: "p", replicas: 1}, {instance: "r", standby: true, replicas: 1}, {instance: "q", standby: true}}},
+		"from a replica, its primary":       {servers: []server{{instance: "r", standby: true}, {instance: "p", replicas: 2}}, held: "1 of the 2"},
+		"a member alone":                    {servers: []server{{instance: "a", group: "g", peers: 2}}, held: "2 replicas attached"},
+		"one member of two others":          {servers: []server{{instance: "a", group: "g", peers: 2}, {instance: "b", group: "g", peers: 2}}, held: "1 of the 2"},
+		"every member":                      {servers: []server{{instance: "a", group: "g", peers: 2}, {instance: "b", group: "g", peers: 2}, {instance: "c", group: "g", peers: 2}}},
+		"a backup of the primary's":         {servers: []server{{instance: "p", replicas: 1, readers: []string{"b, session 1"}}}, notReplicas: []string{"b, session 1"}},
+		"its name on a replica":             {servers: []server{{instance: "p", replicas: 2, readers: []string{"b, session 1", "r, session 2"}}, {instance: "r", standby: true, replicas: 1, readers: []string{"b, session 1"}}}, notReplicas: []string{"b, session 1"}, held: "1 of the 2"},
+		"a backup of the replica's as well": {servers: []server{{instance: "p", replicas: 2, readers: []string{"b, session 1", "r, session 2"}}, {instance: "r", name: "east", standby: true, replicas: 1, readers: []string{"b, session 1"}}}, notReplicas: []string{"b, session 1", "b, session 1 on east"}},
+	}
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			f := facts(tt.servers[0])
+			f.NotReplicas(tt.notReplicas)
+			var refused error
+			for _, s := range tt.servers[1:] {
+				if err := f.AddServer(s.name, facts(s)); err != nil {
+					refused = err
+				}
+			}
+			if !errors.Is(refused, tt.refused) {
+				t.Errorf("refused: %v, want %v", refused, tt.refused)
+			}
+			f.begin()
+			if got := f.uncounted(); (got == "") != (tt.held == "") || !strings.Contains(got, tt.held) {
+				t.Errorf("held since %q, want %q", got, tt.held)
+			}
+		})
+	}
+}
+
 // Whatever a table's indexes are, running every DROP at once loses nothing: each index dropped as covered keeps the
 // one named, no index something needs goes, and a foreign key that had an index has one still.
 func TestIndexRulesDropNothingNeeded(t *testing.T) {
@@ -360,6 +421,31 @@ func TestQueriesBetween(t *testing.T) {
 	}
 	if got.Dropped != 1 || !got.Since.Equal(reportNow) {
 		t.Errorf("dropped %d since %s", got.Dropped, got.Since)
+	}
+}
+
+// An index of a table kept by its key ends with that key unseen, which one that replaces it may not give.
+func TestIndexRulesSayWhatOrderGoes(t *testing.T) {
+	clustered := func(x *IndexFact) { x.Owner, x.Whole = "the primary key", true }
+	for name, tt := range map[string]struct {
+		indexes []*IndexFact
+		says    bool
+	}{
+		"another column next":     {[]*IndexFact{btree("pk", 3, key("id"), clustered), btree("x", 3, key("a")), btree("y", 3, key("a", "b"))}, true},
+		"the key next":            {[]*IndexFact{btree("pk", 3, key("id"), clustered), btree("x", 3, key("a")), btree("y", 3, key("a", "id"))}, false},
+		"a part of the key next":  {[]*IndexFact{btree("pk", 3, key("id", "at"), clustered), btree("x", 3, key("a")), btree("y", 3, key("a", "id"))}, false},
+		"twins":                   {[]*IndexFact{btree("pk", 3, key("id"), clustered), btree("x", 3, key("a")), btree("y", 3, key("a"))}, false},
+		"a table not kept by one": {[]*IndexFact{btree("pk", 3, key("id"), owned), btree("x", 3, key("a")), btree("y", 3, key("a", "b"))}, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			found := judge(reportFacts(tt.indexes...), testSpelling)
+			if len(found) != 1 {
+				t.Fatalf("found %q", told(found))
+			}
+			if said := strings.Contains(strings.Join(found[0].b.Cautions, " "), "in the order of the table's key, id"); said != tt.says {
+				t.Errorf("says %q", found[0].b.Cautions)
+			}
+		})
 	}
 }
 

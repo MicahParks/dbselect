@@ -220,12 +220,36 @@ func (j *judged) judge(indexes []*IndexFact) (*candidate, []ColumnMismatch, *Pas
 			best.carried(x)
 		}
 	}
+	var unread *IndexFact
 	for _, x := range indexes {
-		if best.servedBy(x) {
+		if !best.servedBy(x) {
+			continue
+		}
+		if !x.Hidden && x.Invalid == "" {
 			return nil, nil, passedServed
 		}
+		if unread == nil {
+			unread = x
+		}
+	}
+	if unread != nil {
+		return nil, nil, j.unread(unread)
 	}
 	return best, nil, nil
+}
+
+// unread is the index a query misses, already there and kept from every query: another like it would be one too many.
+func (j *judged) unread(x *IndexFact) *PassedOver {
+	p := &PassedOver{Reason: "The index " + x.Name + " begins with the columns it filters by, and is hidden from the planner."}
+	if x.Invalid != "" {
+		p.Reason = "The index " + x.Name + " begins with the columns it filters by, and no query can read it. " + cmp.Or(x.Wait, x.Invalid)
+		if x.Wait == "" && j.spelling.Repair != nil {
+			p.Remedy = j.spelling.Repair(x)[0].GetSql()
+		}
+	} else if j.spelling.Show != nil {
+		p.Remedy = j.spelling.Show(x)
+	}
+	return p
 }
 
 // weighed is a predicate with the part of the rows it keeps, 1 where that is not known: no fewer than that are found.
@@ -463,24 +487,31 @@ func (j *judged) fits(v *variant) bool {
 	if j.spelling.KeyLimit == 0 {
 		return true
 	}
-	bytes := 0
+	bytes, limit := 0, j.spelling.KeyLimit
+	add := func(column string) {
+		c := j.columns[column]
+		bytes += c.Bytes
+		if c.KeyLimit > 0 {
+			limit = min(limit, c.KeyLimit)
+		}
+	}
 	for _, e := range v.equal {
-		bytes += j.columns[e.Column].Bytes
+		add(e.Column)
 	}
 	if v.join != nil {
 		for _, c := range v.join.Columns {
-			bytes += j.columns[c].Bytes
+			add(c)
 		}
 	}
 	if v.ranged != nil {
-		bytes += j.columns[v.ranged.Column].Bytes
+		add(v.ranged.Column)
 	}
 	if v.sorted {
 		for _, p := range j.Sort {
-			bytes += j.columns[p.Column].Bytes
+			add(p.Column)
 		}
 	}
-	return bytes <= j.spelling.KeyLimit
+	return bytes <= limit
 }
 
 // joined is the key that looks up each row of a join's other side, nil where how many it finds is not known.
@@ -558,7 +589,12 @@ func (j *judged) candidate(v *variant) *candidate {
 			said = e.Column + " is looked for where it is NULL"
 		}
 		if e.known {
-			said += ", which " + about(j.rows*e.part) + " of the table match"
+			rows := j.rows * e.part
+			if len(j.Predicates) == 1 && j.Rest+len(j.Mismatches) == 0 && j.Kept > 0 {
+				// The planner knows this value, where the part is that of a value like any other.
+				rows = j.Kept
+			}
+			said += ", which " + about(rows) + " of the table match"
 		}
 		group = append(group, candidateColumn{IndexPart{Column: e.Column}, said + "."})
 	}
@@ -627,11 +663,10 @@ func plainly(x *IndexFact) bool {
 		!slices.ContainsFunc(x.Keys, func(p IndexPart) bool { return p.Column == "" || p.Prefix > 0 || p.Collation != "" || p.Class != "" })
 }
 
-// servedBy reports an index that already serves what the candidate would.
+// servedBy reports an index that already serves what the candidate would, were it one that queries read.
 func (c *candidate) servedBy(x *IndexFact) bool {
-	if x.Invalid != "" || x.Hidden {
-		return false
-	}
+	read := *x
+	read.Invalid, x = "", &read
 	columns := namesOfKey(slices.Concat(c.equal...))
 	if len(columns) > 0 && !serves(x, columns) {
 		return false
@@ -761,7 +796,7 @@ func mergeCandidates(all []*candidate) []*candidate {
 // widen finds an index whose whole key begins the candidate's, its columns put in that order where that changes nothing.
 func (c *candidate) widen(indexes []*IndexFact) {
 	for _, x := range indexes {
-		if !plainly(x) || x.Owner != "" || x.Unique || len(x.Keys) >= len(c.columns()) || c.widens != nil && len(x.Keys) <= len(c.widens.Keys) {
+		if !plainly(x) || x.Owner != "" || x.Unique || len(x.Include) > 0 || len(x.Keys) >= len(c.columns()) || c.widens != nil && len(x.Keys) <= len(c.widens.Keys) {
 			continue
 		}
 		// Its columns one at a time, so they stand in its order.
