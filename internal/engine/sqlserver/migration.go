@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"unicode"
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
 	"github.com/MicahParks/dbselect/internal/engine"
@@ -31,32 +32,71 @@ func (Driver) Offline(_ context.Context, e dbselectv1.Engine, version string, pl
 
 func (d *DB) Blueprint() *engine.Blueprint { return d.plan }
 
+var (
+	opening = []string{
+		// What sqlcmd turns off, and an index on a view, on a computed column, or with a filter needs on.
+		"SET ANSI_NULLS, ANSI_PADDING, ANSI_WARNINGS, ARITHABORT, CONCAT_NULL_YIELDS_NULL, QUOTED_IDENTIFIER, XACT_ABORT ON;",
+		"SET NUMERIC_ROUNDABORT OFF;",
+		"BEGIN TRANSACTION;",
+		"GO",
+	}
+	closing = []string{"COMMIT TRANSACTION;", "GO", "SET NOEXEC OFF;", "GO"}
+)
+
+// readsUTF8 refuses a client that would make a name or a comment of other characters than the file has.
+const readsUTF8 = "IF UNICODE(N'é') <> 233 RAISERROR(N'This file is UTF-8, and the client does not read it so: run sqlcmd with -f 65001.', 16, 1);"
+
 func (*DB) MigrationWords() engine.MigrationWords {
 	return engine.MigrationWords{
-		Before: []string{
-			// What sqlcmd turns off, and an index on a view, on a computed column, or with a filter needs on.
-			"SET ANSI_NULLS, ANSI_PADDING, ANSI_WARNINGS, ARITHABORT, CONCAT_NULL_YIELDS_NULL, QUOTED_IDENTIFIER, XACT_ABORT ON;",
-			"SET NUMERIC_ROUNDABORT OFF;",
-			"BEGIN TRANSACTION;",
-			"GO",
+		Frame: func(stmts []engine.Statement) (before []string, within []engine.Statement, after []string) {
+			if slices.ContainsFunc(stmts, func(st engine.Statement) bool {
+				return strings.ContainsFunc(st.SQL, func(r rune) bool { return r > unicode.MaxASCII })
+			}) {
+				stmts = slices.Insert(slices.Clone(stmts), 0, engine.DDL(readsUTF8))
+			}
+			return opening, stmts, closing
 		},
-		After: []string{"COMMIT TRANSACTION;", "GO", "SET NOEXEC OFF;", "GO"},
-		// A batch that follows a refused one would run by itself, the transaction gone.
+		// A batch that does not compile leaves the transaction open, and one that follows a refused batch would run by
+		// itself, the transaction gone.
 		Statement: func(sql string) string {
-			return strings.TrimSpace(sql) + "\nGO\nIF @@TRANCOUNT = 0 SET NOEXEC ON;\nGO\n"
+			return batch(sql) + "\nGO\nIF @@ERROR <> 0 AND @@TRANCOUNT > 0 ROLLBACK;\nIF @@TRANCOUNT = 0 SET NOEXEC ON;\nGO\n"
 		},
 		Runs: []string{
 			"It runs in one transaction: where the database refuses a statement, nothing of it stays.",
-			"Run sqlcmd with -b, since it goes on after an error, with -x, since no $( in this is a variable, and with -f 65001, since this is UTF-8.",
+			"Run sqlcmd with -b, since it goes on after an error and says nothing of one as it ends, with -x, since no $( in this is a variable, and with -f 65001 before -i, since this is UTF-8.",
 		},
-		Last:    true,
-		Names:   engine.GivenName,
-		Refuses: refuses,
+		Last:  true,
+		Names: engine.GivenName,
+		Refuses: func(plan *engine.Blueprint, changes []*dbselectv1.SchemaChange) []string {
+			return append(refuses(plan, changes), engine.Held(plan, changes, engine.Holding{Generated: true, Indexed: true})...)
+		},
 		NotCompared: []string{
-			"a default's name", "the database's collation", "a table's compression, filegroup, and history", "an index's fill factor and compression, and whether it is disabled",
+			"a default's name", "the database's collation", "a table's compression and filegroup, and how long its history is kept", "an index's fill factor and compression, and whether it is disabled",
 			"whether a foreign key's or a check's rows were ever checked", "the ANSI_NULLS and QUOTED_IDENTIFIER a view, a trigger, or a routine was made with, both ON here",
 		},
 	}
+}
+
+// commands begin a line that sqlcmd or Management Studio takes for its own wherever it stands, in a comment or a string
+// for some, or are a variable's.
+var commands = regexp.MustCompile(`(?im)\n[ \t]*(?::|!!|(?:GO|EXIT|QUIT|RESET|ED|LIST)\b)|\$\(`)
+
+// dropped is a line break that SQL Server leaves out of a literal, with the backslash before it.
+var dropped = regexp.MustCompile(`\\(\r?\n)`)
+
+// wholeLiteral is a Unicode string literal of text, each such break written so that it stays.
+func wholeLiteral(text string) string {
+	return "N" + dropped.ReplaceAllString(engine.Literal(text), `\\$1$1`)
+}
+
+// batch is a statement as a batch of a file. One with a line of a client's own is run from its text, each line after
+// the first beginning with what ends the literal of the line before it.
+func batch(sql string) string {
+	sql = strings.TrimSpace(sql)
+	if !commands.MatchString(sql) {
+		return sql
+	}
+	return "EXEC (" + strings.NewReplacer("\n", "\n' + N'", "$(", "$' + N'(").Replace(wholeLiteral(sql)) + ");"
 }
 
 var (

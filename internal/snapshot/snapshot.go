@@ -63,6 +63,10 @@ type Relation struct {
 	// Query is a view's, and ViewColumns the names it gives its columns apart from it.
 	Query       Text     `json:"query,omitempty"`
 	ViewColumns []string `json:"view_columns,omitempty"`
+	// PartitionOf, Inherits, and HistoryOf are the tables it has its columns from.
+	PartitionOf string   `json:"partition_of,omitempty"`
+	Inherits    []string `json:"inherits,omitempty"`
+	HistoryOf   string   `json:"history_of,omitempty"`
 	// Definition is the CREATE statement, where the file's other properties do not say all of it.
 	Definition Text `json:"definition,omitempty"`
 }

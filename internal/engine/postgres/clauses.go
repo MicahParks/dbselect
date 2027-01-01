@@ -2,6 +2,7 @@ package postgres
 
 import (
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -9,8 +10,9 @@ var (
 	// clauses are what a key's, a foreign key's, and a check's definition may say beyond its columns and its condition.
 	clauses = regexp.MustCompile(`NULLS NOT DISTINCT|WITHOUT OVERLAPS|PERIOD|MATCH (?:FULL|PARTIAL)|ON DELETE SET (?:NULL|DEFAULT) \([^()]*\)|DEFERRABLE|INITIALLY DEFERRED|NO INHERIT|NOT VALID|NOT ENFORCED`)
 	// madeClauses are those the app writes, and an index's storage options.
-	madeClauses = regexp.MustCompile(`^(?:(?:^| )(?:NULLS NOT DISTINCT|MATCH FULL|DEFERRABLE|INITIALLY DEFERRED|NO INHERIT|NOT VALID|NOT ENFORCED|WITH \([a-z_]+=[\w'.]+(?:, [a-z_]+=[\w'.]+)*\)))+$`)
+	madeClauses = regexp.MustCompile(`^(?:(?:^| )(?:NULLS NOT DISTINCT|WITHOUT OVERLAPS|PERIOD|MATCH FULL|DEFERRABLE|INITIALLY DEFERRED|NO INHERIT|NOT VALID|NOT ENFORCED|WITH \([a-z_]+=[\w'.]+(?:, [a-z_]+=[\w'.]+)*\)))+$`)
 	quotes      = regexp.MustCompile(`"(?:[^"]|"")*"|'(?:[^']|'')*'`)
+	lastColumn  = regexp.MustCompile(`([^(, ]+)\)`)
 	actions     = regexp.MustCompile(` ON (?:DELETE|UPDATE) |$`)
 	// settings are an identity column's sequence's.
 	settings = regexp.MustCompile(`^\((?: ?(?:(?:START WITH|INCREMENT BY|MINVALUE|MAXVALUE|CACHE) -?\d+|CYCLE))+\)$`)
@@ -31,13 +33,16 @@ func clausesOf(definition string) string {
 	}
 	var out []string
 	for _, at := range clauses.FindAllStringIndex(masked(definition), -1) {
-		out = append(out, definition[at[0]:at[1]])
+		// A foreign key's PERIOD is in both its lists.
+		if clause := definition[at[0]:at[1]]; !slices.Contains(out, clause) {
+			out = append(out, clause)
+		}
 	}
 	return strings.Join(out, " ")
 }
 
-// withClauses puts each clause where the constraint takes it: NULLS NOT DISTINCT after UNIQUE, MATCH FULL after the
-// columns a foreign key references, and the rest last. An index takes them all after its columns.
+// withClauses puts each clause where the constraint takes it: NULLS NOT DISTINCT after UNIQUE, WITHOUT OVERLAPS after a
+// key's last column, PERIOD before each last one of a foreign key, MATCH FULL after those it references, and the rest last. An index takes them all after its columns.
 func withClauses(clause, beyond string) (string, bool) {
 	if !madeClauses.MatchString(beyond) {
 		return "", false
@@ -49,6 +54,17 @@ func withClauses(clause, beyond string) (string, bool) {
 	if clause != "" && strings.Contains(beyond, full) {
 		at := actions.FindStringIndex(masked(clause))[0]
 		clause, beyond = clause[:at]+" "+full+clause[at:], strings.Replace(beyond, full, "", 1)
+	}
+	const overlaps, period = "WITHOUT OVERLAPS", "PERIOD"
+	if clause != "" && strings.Contains(beyond, overlaps) {
+		at := strings.IndexByte(masked(clause), ')')
+		clause, beyond = clause[:at]+" "+overlaps+clause[at:], strings.Replace(beyond, overlaps, "", 1)
+	}
+	if clause != "" && strings.Contains(beyond, period) {
+		for _, at := range slices.Backward(lastColumn.FindAllStringSubmatchIndex(masked(clause), 2)) {
+			clause = clause[:at[2]] + period + " " + clause[at[2]:]
+		}
+		beyond = strings.Replace(beyond, period, "", 1)
 	}
 	return strings.TrimSpace(clause + " " + strings.Join(strings.Fields(beyond), " ")), true
 }

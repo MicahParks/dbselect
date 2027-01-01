@@ -18,6 +18,14 @@ type planned struct {
 	schema string
 	tables map[string][]Statement
 	views  map[string]bool
+	// dropped are the triggers and the indexes that go, by their relation and name.
+	dropped map[[2]string]bool
+}
+
+// Remains reports a trigger or an index that the schema change being planned drops nowhere.
+func Remains(ctx context.Context, relation, name string) bool {
+	p, _ := ctx.Value(plannedKey{}).(*planned)
+	return p == nil || !p.dropped[[2]string{relation, name}]
 }
 
 // Planned is a relation the schema change being planned makes, which the database does not have yet: a table,
@@ -113,8 +121,11 @@ func PlanSchemaAround(ctx context.Context, db DB, schema string, changes []*dbse
 		steps, early = routines.byNeed(steps)
 	}
 
-	made := &planned{schema: schema, tables: map[string][]Statement{}, views: map[string]bool{}}
+	made := &planned{schema: schema, tables: map[string][]Statement{}, views: map[string]bool{}, dropped: map[[2]string]bool{}}
 	for _, s := range steps {
+		if name := cmp.Or(s.alter.GetDropTrigger(), s.alter.GetDropIndex()); name != "" {
+			made.dropped[[2]string{s.table, name}] = true
+		}
 		switch s.change.WhichChange() {
 		case dbselectv1.SchemaChange_CreateTable_case:
 			create := s.change.GetCreateTable()
@@ -376,6 +387,13 @@ func stepsOf(changes []*dbselectv1.SchemaChange, whole, declares bool) ([]step, 
 	var steps []step
 	var index int
 	place := -1
+	views := map[string]bool{}
+	for _, c := range changes {
+		views[c.GetCreateView().GetName()] = true
+		if slices.ContainsFunc(c.GetAlterTable().GetChanges(), (*dbselectv1.TableChange).HasSetViewQuery) {
+			views[c.GetAlterTable().GetName()] = true
+		}
+	}
 	alter := func(table string, c *dbselectv1.TableChange) {
 		place++
 		if whole && c.HasReplaceTrigger() {
@@ -385,7 +403,12 @@ func stepsOf(changes []*dbselectv1.SchemaChange, whole, declares bool) ([]step, 
 				step{phase: phaseTriggers, index: index, place: place, table: table, alter: dbselectv1.TableChange_builder{AddTrigger: new(r.GetDefinition())}.Build()})
 			return
 		}
-		steps = append(steps, step{phase: tablePhase(c), index: index, place: place, table: table, alter: c})
+		phase := tablePhase(c)
+		if views[table] && c.HasAlterColumn() {
+			// The view's query comes first, which may be what gives it the column.
+			phase = phaseComments
+		}
+		steps = append(steps, step{phase: phase, index: index, place: place, table: table, alter: c})
 	}
 	for i, c := range changes {
 		index = i

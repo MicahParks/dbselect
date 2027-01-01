@@ -42,14 +42,19 @@ func (d *DB) Blueprint() *engine.Blueprint { return d.plan }
 
 func (d *MySQL) MigrationWords() engine.MigrationWords {
 	return engine.MigrationWords{
+		// The file is UTF-8, whatever character set the client takes from where it runs.
+		Before: []string{"SET NAMES utf8mb4;"},
 		Runs: []string{
 			"The database keeps each statement as it runs: where one is refused, those before it stay, so mend it and run the file from there.",
-			"In the mysql shell, run it with --default-character-set=utf8mb4.",
+			"Run the mysql or the mariadb client with --comments, since some versions of each leave the comments out of what they send, and out of a trigger or a routine with it.",
 		},
-		Statement:   statement,
-		Last:        true,
-		Fills:       fills,
-		NotKept:     d.notKept,
+		Statement: statement,
+		Last:      true,
+		Fills:     fills,
+		NotKept:   d.notKept,
+		Refuses: func(plan *engine.Blueprint, changes []*dbselectv1.SchemaChange) []string {
+			return engine.Held(plan, changes, engine.Holding{Counting: true})
+		},
 		NotCompared: []string{"a view's definer", "an index's comment and visibility"},
 	}
 }
@@ -66,7 +71,11 @@ var makesProgram = regexp.MustCompile(`(?i)^CREATE\s+(?:OR\s+REPLACE\s+)?(?:TRIG
 // shell would end it at.
 func statement(sql string) string {
 	sql = strings.TrimRight(strings.TrimSpace(sql), ";")
-	if !makesProgram.MatchString(sql) || !strings.Contains(sql, ";") {
+	if !makesProgram.MatchString(sql) {
+		return engine.Terminated(sql)
+	}
+	sql = indented(sql)
+	if !strings.Contains(sql, ";") {
 		return engine.Terminated(sql)
 	}
 	delimiter := "$$"
@@ -74,6 +83,18 @@ func statement(sql string) string {
 		delimiter = fmt.Sprintf("$%d$", n)
 	}
 	return "DELIMITER " + delimiter + "\n" + sql + "\n" + delimiter + "\nDELIMITER ;\n"
+}
+
+// indented is a program with a space before each line of its code that begins with the word delimiter, such as a
+// column's name: at a line's start the client takes it for its own command.
+func indented(sql string) string {
+	r := []rune(sql)
+	for _, t := range slices.Backward(sqlsplit.Tokens(sql, sqlsplit.MySQL)) {
+		if t.Kind == sqlsplit.Word && strings.EqualFold(t.Text, "delimiter") && t.Offset > 0 && r[t.Offset-1] == '\n' {
+			r = slices.Insert(r, t.Offset, ' ')
+		}
+	}
+	return string(r)
 }
 
 var (

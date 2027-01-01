@@ -40,6 +40,7 @@ func (*DB) Comparison() engine.Comparison {
 		Routines:     comparedRoutines,
 		ColumnClause: func(beyond string) (string, bool) { return beyond, madeClauses.MatchString(beyond) },
 		Clauses:      clustering,
+		Fixed:        versionedTable,
 	}
 }
 
@@ -259,5 +260,5 @@ func (d *DB) PlanDrop(schema, name string) ([]engine.Statement, error) {
 
 // nLiteral is a Unicode string literal.
 func nLiteral(s string) string {
-	return "N" + engine.Literal(s)
+	return wholeLiteral(s)
 }

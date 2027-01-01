@@ -12,7 +12,7 @@ func (*DB) SnapshotWords() engine.SnapshotWords {
 		Syntax: sqlsplit.TSQL,
 		Major:  1,
 		LeavesOut: []string{
-			"rows", "grants and owners", "filegroups and partition schemes", "collations, and an identity's seed",
+			"rows", "grants and owners", "filegroups and partition schemes", "the database's collation",
 			"types and synonyms", "extended properties but the comments on a table, a view, and their columns",
 		},
 	}

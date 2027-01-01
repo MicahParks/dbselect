@@ -40,7 +40,7 @@ func comparing(db engine.DB) enginetest.Comparing {
 		Comments:     true,
 		Sequences:    true,
 		Drop: []string{
-			"DROP VIEW IF EXISTS {schema}.made_v", "DROP VIEW IF EXISTS {schema}.alike_v", "DROP TABLE IF EXISTS {schema}.made", "DROP TABLE IF EXISTS {schema}.alike",
+			dropTemporal, "DROP VIEW IF EXISTS {schema}.made_v", "DROP VIEW IF EXISTS {schema}.alike_v", "DROP TABLE IF EXISTS {schema}.made", "DROP TABLE IF EXISTS {schema}.alike",
 			"DROP VIEW IF EXISTS {schema}.cmp_v", "DROP VIEW IF EXISTS {schema}.cmp_new_v", "DROP VIEW IF EXISTS {schema}.cmp_old_v",
 			"DROP TABLE IF EXISTS {schema}.cmp_new", "DROP TABLE IF EXISTS {schema}.cmp_t", "DROP TABLE IF EXISTS {schema}.cmp_old",
 			"DROP TABLE IF EXISTS {schema}.cmp_types", "DROP TABLE IF EXISTS {schema}.cmp_parent",

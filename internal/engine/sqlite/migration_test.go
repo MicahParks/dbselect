@@ -23,6 +23,13 @@ func TestMigration(t *testing.T) {
 	enginetest.MigrationSuite(t, enginetest.Migrating{
 		DB: db, Driver: Driver{}, Schema: Schema, Drop: drop,
 		Pairs: map[string]enginetest.Pair{
+			"a view dropped with the column it reads, of a table made again": {
+				Old: []string{
+					"CREATE TABLE t (id INTEGER PRIMARY KEY, a TEXT, b TEXT, CHECK (a <> b), UNIQUE (a, b))",
+					"CREATE VIEW v AS SELECT a FROM t", "CREATE VIEW over AS SELECT b FROM t",
+				},
+				New: []string{"CREATE TABLE t (id INTEGER PRIMARY KEY, b TEXT)", "CREATE VIEW over AS SELECT b FROM t"},
+			},
 			"a column of each kind": {
 				Old: []string{
 					"CREATE TABLE t (id INTEGER PRIMARY KEY, a TEXT, gone INTEGER DEFAULT 5 NOT NULL, n VARCHAR(40))",
@@ -132,5 +139,22 @@ func TestOfflineHolds(t *testing.T) {
 	defer db.Close()
 	if _, err := db.(*offline).db.Exec("ATTACH ':memory:' AS other"); err == nil {
 		t.Fatal("it opened another database")
+	}
+}
+
+func TestUnended(t *testing.T) {
+	for name, test := range map[string]struct{ sql, want string }{
+		"a division":          {"CREATE VIEW v AS SELECT a\n/\n2", "CREATE VIEW v AS SELECT a\n\n/ 2"},
+		"with comments after": {"CREATE VIEW v AS SELECT a\n / -- by\n/* two */ 2", "CREATE VIEW v AS SELECT a\n  -- by\n/* two */ / 2"},
+		"a name":              {"CREATE VIEW v AS SELECT a AS\nGo\nFROM t", "CREATE VIEW v AS SELECT a AS\n\nGo FROM t"},
+		"within a line":       {"CREATE VIEW v AS SELECT a /\n2 AS go\nFROM t", "CREATE VIEW v AS SELECT a /\n2 AS go\nFROM t"},
+		"text":                {"CREATE VIEW v AS SELECT '\n/\ngo\n' /*\n/\n*/ AS a", "CREATE VIEW v AS SELECT '\n/\ngo\n' /*\n/\n*/ AS a"},
+		"a trigger":           {"CREATE TRIGGER g AFTER INSERT ON t BEGIN SELECT 1\n/\n2; END", "CREATE TRIGGER g AFTER INSERT ON t BEGIN SELECT 1\n/\n2; END"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if got := unended(test.sql); got != test.want {
+				t.Errorf("got %q, want %q", got, test.want)
+			}
+		})
 	}
 }

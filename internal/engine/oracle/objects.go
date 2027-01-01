@@ -65,11 +65,15 @@ func (d *DB) objects(ctx context.Context, a *engine.Alterer, schema, name string
 		if found.kind != "VIEW" {
 			return nil, errors.New("only a view's query can be replaced: replacing a materialized view's drops it")
 		}
+		triggers, err := d.viewTriggers(ctx, a, schema, name)
+		if err != nil {
+			return nil, err
+		}
 		if kept != nil {
-			return []string{"CREATE OR REPLACE VIEW " + rel + dialect.ViewColumns(kept.GetColumns()) + " AS\n" + strings.TrimRight(strings.TrimSpace(query), ";")}, nil
+			return append([]string{"CREATE OR REPLACE VIEW " + rel + dialect.ViewColumns(kept.GetColumns()) + " AS\n" + strings.TrimRight(strings.TrimSpace(query), ";")}, triggers...), nil
 		}
 		if d.plan != nil {
-			return []string{d.plannedView("CREATE OR REPLACE ", schema, name, query)}, nil
+			return append([]string{d.plannedView("CREATE OR REPLACE ", schema, name, query)}, triggers...), nil
 		}
 		ddl, err := d.metadata(ctx, viewDDLSQL, name, schema)
 		if err != nil {
@@ -91,7 +95,7 @@ func (d *DB) objects(ctx context.Context, a *engine.Alterer, schema, name string
 		if len(named) == 0 {
 			head = withoutColumns(head)
 		}
-		return []string{strings.TrimSpace(head) + " AS\n" + strings.TrimRight(strings.TrimSpace(query), ";")}, nil
+		return append([]string{strings.TrimSpace(head) + " AS\n" + strings.TrimRight(strings.TrimSpace(query), ";")}, triggers...), nil
 	}
 	a.DropTrigger = func(trigger string) string { return dropTrigger(quote(schema, trigger)) }
 	a.EnableTrigger = func(trigger string, enabled bool) string {
@@ -109,6 +113,28 @@ func (d *DB) objects(ctx context.Context, a *engine.Alterer, schema, name string
 	a.AddTrigger = func(definition string) []string {
 		return append([]string{definition}, compiled(schema, definition)...)
 	}
+}
+
+// viewTriggers are the statements that make a view's triggers again, which go with its old query.
+func (d *DB) viewTriggers(ctx context.Context, a *engine.Alterer, schema, name string) ([]string, error) {
+	r := d.plan.Relation(name)
+	if d.plan == nil {
+		var err error
+		if r, err = d.Relation(ctx, schema, name); err != nil {
+			return nil, err
+		}
+	}
+	var out []string
+	for _, t := range r.GetTriggers() {
+		if !engine.Remains(ctx, name, t.GetName()) {
+			continue
+		}
+		out = append(out, a.AddTrigger(t.GetDefinition())...)
+		if !t.GetEnabled() {
+			out = append(out, a.EnableTrigger(t.GetName(), false))
+		}
+	}
+	return out, nil
 }
 
 // viewColumns are the names a view gives its columns apart from its query, none where its query does.

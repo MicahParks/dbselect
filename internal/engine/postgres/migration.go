@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"unicode"
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
 	"github.com/MicahParks/dbselect/internal/engine"
@@ -38,17 +39,72 @@ func (*PostgreSQL) OwnSequence(schema, sequence, table, column string) string {
 
 func (d *PostgreSQL) MigrationWords() engine.MigrationWords {
 	return engine.MigrationWords{
-		Before:    []string{"BEGIN;"},
-		After:     []string{"COMMIT;"},
-		Runs:      []string{"It runs in one transaction: where the database refuses a statement, nothing of it stays."},
+		// The file is UTF-8 and its strings are standard, whatever the client or the role has set.
+		Before: []string{"BEGIN;", "SET LOCAL client_encoding = 'UTF8';", "SET LOCAL standard_conforming_strings = on;"},
+		Opens:  inUTC,
+		After:  []string{"COMMIT;"},
+		Runs: []string{
+			"It runs in one transaction: where the database refuses a statement, nothing of it stays.",
+			"Run psql with -v ON_ERROR_STOP=1, since it goes on after an error and says nothing of one as it ends, and with -X, which leaves your psqlrc's settings out.",
+		},
+		Statement: unbound,
 		ViewsHold: true,
 		Last:      true,
 		Owns:      d.OwnSequence,
 		NotKept:   notKept,
+		Refuses: func(plan *engine.Blueprint, changes []*dbselectv1.SchemaChange) []string {
+			return engine.Held(plan, changes, engine.Holding{Generated: true, Routines: true})
+		},
 		NotCompared: []string{
 			"whether a table is unlogged", "a column's storage and compression", "the storage options of a key's index",
 		},
 	}
+}
+
+// inUTC sets the time zone for a file that converts a column's values between types with one and without, which
+// PostgreSQL otherwise reads in the zone of who runs it.
+func inUTC(plan *engine.Blueprint, changes []*dbselectv1.SchemaChange) (lines, why []string) {
+	var columns []string
+	for _, c := range changes {
+		table := c.GetAlterTable().GetName()
+		for _, change := range c.GetAlterTable().GetChanges() {
+			alter := change.GetAlterColumn()
+			if !alter.HasDataType() {
+				continue
+			}
+			if was, _ := plan.Column(table, alter.GetName()); zoned(was.GetDataType()) != zoned(alter.GetDataType()) {
+				columns = append(columns, alter.GetName()+" of "+table)
+			}
+		}
+	}
+	if columns == nil {
+		return nil, nil
+	}
+	return []string{"SET LOCAL TimeZone = 'UTC';"}, []string{
+		"It reads and writes a time without a zone as UTC, whatever zone you are in, in the values of " + strings.Join(columns, ", ") + ": where they are of another, name that one in SET LOCAL TimeZone.",
+	}
+}
+
+// zoned reports a type whose values are moments, and are converted to or from any other by the session's time zone.
+func zoned(dataType string) bool {
+	name := strings.TrimRight(bare(dataType), "[] ")
+	return name == "timestamptz" || name == "timetz" || strings.HasSuffix(name, " with time zone")
+}
+
+// unbound is a statement with a space after each colon of its code that a name or a string follows, such as an array's
+// slice: psql takes the two for a variable of its own.
+func unbound(sql string) string {
+	r := []rune(sql)
+	tokens := sqlsplit.Tokens(sql, sqlsplit.PostgreSQL)
+	for i := len(tokens) - 1; i > 0; i-- {
+		t, colon := tokens[i], tokens[i-1]
+		cast := i > 1 && tokens[i-2].Text == ":" && tokens[i-2].End == colon.Offset
+		named := t.Kind != sqlsplit.Mark && !unicode.IsDigit(r[t.Offset])
+		if named && colon.Text == ":" && colon.End == t.Offset && !cast {
+			r = slices.Insert(r, t.Offset, ' ')
+		}
+	}
+	return engine.Terminated(string(r))
 }
 
 func notKept(plan *engine.Blueprint, changes []*dbselectv1.SchemaChange) []string {

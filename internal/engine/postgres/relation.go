@@ -101,6 +101,15 @@ FROM pg_catalog.pg_trigger
 WHERE tgrelid = $1 AND NOT tgisinternal
 ORDER BY tgname`
 
+const parentsSQL = `
+SELECT c.relispartition, p.relname::text, n.nspname::text, COALESCE(pg_catalog.pg_get_expr(c.relpartbound, c.oid), '')
+FROM pg_catalog.pg_inherits i
+JOIN pg_catalog.pg_class c ON c.oid = i.inhrelid
+JOIN pg_catalog.pg_class p ON p.oid = i.inhparent
+JOIN pg_catalog.pg_namespace n ON n.oid = p.relnamespace
+WHERE i.inhrelid = $1
+ORDER BY i.inhseqno`
+
 const viewDefSQL = `SELECT pg_catalog.pg_get_viewdef($1::oid, true)`
 
 const foreignServerSQL = `
@@ -148,6 +157,9 @@ func (d *DB) Relation(ctx context.Context, schema, name string) (*dbselectv1.Rel
 	}
 	r.SetEstimatedRows(tuples)
 
+	if err := d.parents(ctx, r, oid, clauses); err != nil {
+		return nil, fmt.Errorf("failed to read the tables it inherits: %w", err)
+	}
 	hidden, err := d.hiddenOf(ctx, schema, name)
 	if err != nil {
 		return nil, err
@@ -323,6 +335,43 @@ func (d *DB) Relation(ctx context.Context, schema, name string) (*dbselectv1.Rel
 	}
 	r.SetDefinition(definition(r, body, clauses))
 	return r, nil
+}
+
+// parents sets the tables a table has its columns from, and says them, and how it is divided, in its options.
+func (d *DB) parents(ctx context.Context, r *dbselectv1.RelationDetails, oid uint32, clauses tableClauses) error {
+	if d.cockroach || r.GetKind() == dbselectv1.RelationKind_RELATION_KIND_VIEW {
+		return nil
+	}
+	var says []string
+	err := d.each(ctx, parentsSQL, oid, func(row pgx.CollectableRow) error {
+		var partition bool
+		var name, schema, bounds string
+		if err := row.Scan(&partition, &name, &schema, &bounds); err != nil {
+			return err
+		}
+		written := ident(name)
+		if schema != r.GetSchema() {
+			name, written = schema+"."+name, ident(schema, name)
+		}
+		if partition {
+			r.SetPartitionOf(name)
+			says = append(says, "PARTITION OF "+written+" "+bounds)
+			return nil
+		}
+		r.SetInherits(append(r.GetInherits(), name))
+		says = append(says, "INHERITS ("+written+")")
+		return nil
+	})
+	if clauses.partitionKey != "" {
+		says = append(says, "PARTITION BY "+clauses.partitionKey)
+	}
+	if len(says) > 0 {
+		if clauses.options != "" {
+			says = append(says, "WITH ("+clauses.options+")")
+		}
+		r.SetOptions(strings.Join(says, " "))
+	}
+	return err
 }
 
 // checkCondition is a check's condition, from its definition: CHECK (condition), and NOT VALID or NO INHERIT after.

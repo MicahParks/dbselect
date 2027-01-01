@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
+	"github.com/MicahParks/dbselect/internal/snapshot"
 )
 
 func TestPartOrders(t *testing.T) {
@@ -86,5 +87,29 @@ func TestGivenName(t *testing.T) {
 	one, two := GivenName(long, key(unique, "", "a")), GivenName(long, key(unique, "", "b"))
 	if one == two || len(one) > 128 || !strings.HasPrefix(one, "UQ_é") {
 		t.Errorf("a long table's are %q and %q", one, two)
+	}
+}
+
+func TestTexts(t *testing.T) {
+	side := func(version string) MigrationSide {
+		return MigrationSide{Name: "a side", Snapshot: &snapshot.File{Schema: "shop", ServerVersion: version}}
+	}
+	words := MigrationWords{Before: []string{"BEGIN;"}, After: []string{"COMMIT;"}}
+	m := Migration{
+		Up:   MigrationFile{Statements: []Statement{DDL("SELECT 1")}, words: words, opens: []string{"SET it;"}, why: []string{"It is set."}},
+		Down: MigrationFile{words: words},
+	}
+	up, down := m.Texts(MigrationTitle{Source: side("18.1"), Target: side("14.2"), Engine: "PostgreSQL", Version: "test"})
+	const versions = "-- The source ran on PostgreSQL 18.1: what one version takes, or writes its own way, another may not.\n"
+	for _, want := range []string{"for PostgreSQL 14.2.\n", versions, "-- It is set.\n", "\nBEGIN;\nSET it;\n\nSELECT 1;\n\nCOMMIT;\n"} {
+		if !strings.Contains(up, want) {
+			t.Errorf("the up does not say %q:\n%s", want, up)
+		}
+	}
+	if !strings.Contains(down, versions) || strings.Contains(down, "BEGIN") {
+		t.Errorf("the down, which has nothing to run, is\n%s", down)
+	}
+	if up, _ := m.Texts(MigrationTitle{Source: side("18.1"), Target: side("18.1"), Engine: "PostgreSQL"}); strings.Contains(up, "another may not") {
+		t.Errorf("one version is said to be two:\n%s", up)
 	}
 }

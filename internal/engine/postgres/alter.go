@@ -30,7 +30,7 @@ func (*PostgreSQL) DocumentsSchemas() {}
 // Comparison is PostgreSQL's, which CockroachDB is not given yet (Tier 2).
 func (*PostgreSQL) Comparison() engine.Comparison {
 	return engine.Comparison{Syntax: sqlsplit.PostgreSQL, IndexMethod: "btree", Identity: identityClause, Routines: comparedRoutines,
-		ColumnClause: columnClause, Clauses: withClauses, Options: dividedOptions}
+		ColumnClause: columnClause, Clauses: withClauses, Options: dividedOptions, ViewDefaults: true}
 }
 
 // identityClause makes a column an identity as Relation reads it: "always" or "by default".

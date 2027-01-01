@@ -37,14 +37,20 @@ func TestCompareClauses(t *testing.T) {
 				CONSTRAINT both_u UNIQUE (u) ON CONFLICT REPLACE, CONSTRAINT both_p FOREIGN KEY (p) REFERENCES cmp_parent (id) DEFERRABLE INITIALLY DEFERRED)`,
 			`CREATE TABLE loose (id INTEGER PRIMARY KEY, c TEXT) STRICT`,
 			`CREATE VIEW both_v (a, b) AS SELECT id, c FROM "both"`,
+			"CREATE TRIGGER both_kept INSTEAD OF INSERT ON both_v BEGIN SELECT 1; END",
+			"CREATE TRIGGER both_new INSTEAD OF DELETE ON both_v BEGIN SELECT 2; END",
+			"CREATE TRIGGER made_t INSTEAD OF INSERT ON made_v BEGIN SELECT 1; END",
 		},
 		Target: []string{
 			`CREATE TABLE "both" (id INTEGER PRIMARY KEY, c TEXT, n INT NOT NULL, u INT, p INT, g INT AS (u + 2),
 				CONSTRAINT both_u UNIQUE (u), CONSTRAINT both_p FOREIGN KEY (p) REFERENCES cmp_parent (id))`,
 			`CREATE TABLE loose (id INTEGER PRIMARY KEY, c TEXT)`,
 			`CREATE VIEW both_v (b, a) AS SELECT id, c FROM "both"`,
+			"CREATE TRIGGER both_kept INSTEAD OF INSERT ON both_v BEGIN SELECT 1; END",
+			"CREATE TRIGGER both_gone INSTEAD OF UPDATE ON both_v BEGIN SELECT 3; END",
 		},
-		Made: []string{"table:made", "table:strict", "view:made_v", "table:both/column:added", "table:both/key:both_pkey", "table:both/key:both_u", "table:both/foreign-key:both_p", "view:both_v/query"},
+		Made: []string{"table:made", "table:strict", "view:made_v", "table:both/column:added", "table:both/key:both_pkey", "table:both/key:both_u", "table:both/foreign-key:both_p", "view:both_v/query",
+			"view:both_v/trigger:both_new", "view:both_v/trigger:both_gone", "view:made_v/trigger:made_t"},
 		Hand: []string{"table:both/column:c/collation", "table:both/column:g/beyond", "table:both/column:n/beyond", "table:loose/options"},
 	})
 }

@@ -137,6 +137,19 @@ func (d *offline) PlanDrop(schema, name string) ([]engine.Statement, error) {
 	return d.DB.PlanDrop(schema, name)
 }
 
+// PlanAlter asks nothing of a view the file drops before it changes a table.
+func (d *offline) PlanAlter(ctx context.Context, schema, name string, changes []*dbselectv1.TableChange) ([]engine.Statement, error) {
+	stmts, err := d.DB.PlanAlter(ctx, schema, name, changes)
+	return slices.DeleteFunc(stmts, func(st engine.Statement) bool {
+		view, isCheck := strings.CutPrefix(st.SQL, viewCheckStart)
+		if !isCheck {
+			return false
+		}
+		tokens, err := tokenize(strings.TrimSuffix(view, viewCheckEnd))
+		return err == nil && len(tokens) == 1 && d.plan.Becoming(tokens[0].name()) == nil
+	}), err
+}
+
 func (d *offline) Rehearse(ctx context.Context, stmts []engine.Statement) (*engine.SchemaSnapshot, error) {
 	if _, err := d.ApplyDDL(ctx, stmts); err != nil {
 		return nil, err
@@ -178,7 +191,7 @@ func frame(stmts []engine.Statement) (before []string, within []engine.Statement
 func written(query string) string {
 	table, isCheck := strings.CutPrefix(query, keyCheck)
 	if !isCheck {
-		return engine.Terminated(query)
+		return engine.Terminated(unended(query))
 	}
 	tokens, err := tokenize(strings.TrimSuffix(table, ")"))
 	if err != nil || len(tokens) != 1 {
@@ -186,4 +199,22 @@ func written(query string) string {
 	}
 	return "-- An integer overflow here is a row of this table whose foreign key finds no row.\n" +
 		"SELECT abs(-9223372036854775808) FROM pragma_foreign_key_check(" + engine.Literal(tokens[0].name()) + ");\n"
+}
+
+// unended is a statement with no line whose code is a slash or the word go alone, a division's or a name, at which the
+// sqlite3 shell ends a statement as at a semicolon: what stands between it and the next token is put before it.
+func unended(query string) string {
+	tokens, err := tokenize(query)
+	// A trigger is not at its end before its own END.
+	if err != nil || slices.ContainsFunc(tokens[:min(3, len(tokens))], func(t token) bool { return t.is("TRIGGER") }) {
+		return query
+	}
+	for i := len(tokens) - 2; i >= 0; i-- {
+		t, next := tokens[i], tokens[i+1]
+		before, gap := query[:t.start], query[t.end:next.start]
+		if (t.text == "/" || t.is("go")) && strings.Contains(gap, "\n") && strings.TrimSpace(before[strings.LastIndexByte(before, '\n')+1:]) == "" {
+			query = before + gap + t.text + " " + query[next.start:]
+		}
+	}
+	return query
 }

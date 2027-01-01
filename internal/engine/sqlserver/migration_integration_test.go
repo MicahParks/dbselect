@@ -17,19 +17,22 @@ func alike(line string) string {
 	return madeUp.ReplaceAllString(strings.NewReplacer("[", "", "]", "").Replace(line), "$1")
 }
 
+var migrationDrop = []string{
+	dropTemporal,
+	"DROP VIEW IF EXISTS {schema}.a_over", "DROP VIEW IF EXISTS {schema}.v", "DROP VIEW IF EXISTS {schema}.bound",
+	"DROP PROCEDURE IF EXISTS {schema}.p", "DROP PROCEDURE IF EXISTS {schema}.q", "DROP FUNCTION IF EXISTS {schema}.f", "DROP FUNCTION IF EXISTS {schema}.g",
+	"ALTER TABLE {schema}.a DROP CONSTRAINT IF EXISTS a_z", "DROP TABLE IF EXISTS {schema}.z", "DROP TABLE IF EXISTS {schema}.m",
+	"DROP TABLE IF EXISTS {schema}.c", "DROP TABLE IF EXISTS {schema}.b", "DROP TABLE IF EXISTS {schema}.a",
+	"DROP TABLE IF EXISTS {schema}.t", "DROP TABLE IF EXISTS {schema}.p", "DROP TABLE IF EXISTS {schema}.other", "DROP TABLE IF EXISTS {schema}.[a;\"]]b]",
+	"DROP TABLE IF EXISTS {schema}.[line\nDROP TABLE nothing;]", "DROP SEQUENCE IF EXISTS {schema}.s", "DROP SEQUENCE IF EXISTS {schema}.s2", "DROP SCHEMA IF EXISTS {schema}",
+}
+
 func testMigration(t *testing.T, name, url string) {
 	db := openAs(t, url, "dbselect")
 	t.Run("compared", func(t *testing.T) { enginetest.MigrateCompared(t, comparing(db), Driver{}, alike) })
 	enginetest.MigrationSuite(t, enginetest.Migrating{
 		DB: db, Driver: Driver{}, Schema: "dbselect_mig",
-		Drop: []string{
-			"DROP VIEW IF EXISTS {schema}.a_over", "DROP VIEW IF EXISTS {schema}.v", "DROP VIEW IF EXISTS {schema}.bound",
-			"DROP PROCEDURE IF EXISTS {schema}.p", "DROP PROCEDURE IF EXISTS {schema}.q", "DROP FUNCTION IF EXISTS {schema}.f", "DROP FUNCTION IF EXISTS {schema}.g",
-			"ALTER TABLE {schema}.a DROP CONSTRAINT IF EXISTS a_z", "DROP TABLE IF EXISTS {schema}.z", "DROP TABLE IF EXISTS {schema}.m",
-			"DROP TABLE IF EXISTS {schema}.c", "DROP TABLE IF EXISTS {schema}.b", "DROP TABLE IF EXISTS {schema}.a",
-			"DROP TABLE IF EXISTS {schema}.t", "DROP TABLE IF EXISTS {schema}.p", "DROP TABLE IF EXISTS {schema}.other", "DROP TABLE IF EXISTS {schema}.[a;\"]]b]",
-			"DROP TABLE IF EXISTS {schema}.[line\nDROP TABLE nothing;]", "DROP SEQUENCE IF EXISTS {schema}.s", "DROP SEQUENCE IF EXISTS {schema}.s2", "DROP SCHEMA IF EXISTS {schema}",
-		},
+		Drop:  migrationDrop,
 		Setup: []string{"CREATE SCHEMA {schema}"},
 		Alike: alike,
 		Pairs: map[string]enginetest.Pair{

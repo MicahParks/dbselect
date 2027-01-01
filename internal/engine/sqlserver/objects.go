@@ -39,6 +39,32 @@ func viewQuery(definition string) string {
 	return strings.TrimSpace(query)
 }
 
+// viewIndexes are the statements that make a view's indexes again, which ALTER VIEW drops: the clustered one first, which
+// the others need.
+func (d *DB) viewIndexes(ctx context.Context, schema, name string) ([]string, error) {
+	if _, _, made := engine.Planned(ctx, schema, name); made {
+		return nil, nil
+	}
+	r := d.plan.Relation(name)
+	if d.plan == nil {
+		var err error
+		if r, err = d.Relation(ctx, schema, name); err != nil {
+			return nil, err
+		}
+	}
+	var out []string
+	for _, i := range r.GetIndexes() {
+		switch {
+		case !engine.Remains(ctx, name, i.GetName()):
+		case i.GetMethod() == "clustered":
+			out = append([]string{i.GetDefinition()}, out...)
+		default:
+			out = append(out, i.GetDefinition())
+		}
+	}
+	return out, nil
+}
+
 // objects are the Alterer's hooks for comments, a view's query, and triggers.
 func (d *DB) objects(ctx context.Context, a *engine.Alterer, schema, name string) {
 	rel := a.Rel
@@ -77,13 +103,17 @@ func (d *DB) objects(ctx context.Context, a *engine.Alterer, schema, name string
 		if objectType != "V" {
 			return nil, errors.New("only a view's query can be replaced")
 		}
+		indexes, err := d.viewIndexes(ctx, schema, name)
+		if err != nil {
+			return nil, err
+		}
 		if d.plan != nil || kept != nil {
 			if kept == nil {
 				columns, options := viewParts(definition)
 				kept = dbselectv1.ViewHead_builder{Columns: columns, Options: new(options)}.Build()
 			}
 			head, err := viewHead(kept.GetColumns(), kept.GetOptions())
-			return []string{"ALTER VIEW " + rel + head + " AS\n" + strings.TrimRight(strings.TrimSpace(query), ";")}, err
+			return append([]string{"ALTER VIEW " + rel + head + " AS\n" + strings.TrimRight(strings.TrimSpace(query), ";")}, indexes...), err
 		}
 		head, _, found := sqlsplit.CutWord(definition, sqlsplit.TSQL, "AS")
 		if !found {
@@ -94,7 +124,7 @@ func (d *DB) objects(ctx context.Context, a *engine.Alterer, schema, name string
 			before, after, _ := sqlsplit.CutWord(head, sqlsplit.TSQL, "CREATE")
 			head = before + "ALTER" + after
 		}
-		return []string{strings.TrimSpace(head) + " AS\n" + strings.TrimRight(strings.TrimSpace(query), ";")}, nil
+		return append([]string{strings.TrimSpace(head) + " AS\n" + strings.TrimRight(strings.TrimSpace(query), ";")}, indexes...), nil
 	}
 	a.DropTrigger = func(trigger string) string { return "DROP TRIGGER " + quote(schema, trigger) }
 	a.EnableTrigger = func(trigger string, enabled bool) string {

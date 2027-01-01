@@ -114,6 +114,9 @@ A compare takes what `unread` names as unknown: it's never a difference and neve
 | `triggers`      | its triggers                                                                  |
 | `options`       | its options, or a view's, such as `STRICT` or `WITH (fillfactor=70)`          |
 | `access_method` | its access method, on PostgreSQL                                              |
+| `partition_of`  | the table it's a partition of                                                 |
+| `inherits`      | the tables it inherits from                                                   |
+| `history_of`    | the SQL Server temporal table whose old rows it keeps                         |
 | `query`         | a view's query                                                                |
 | `view_columns`  | the names a view gives its query's columns                                    |
 | `definition`    | its whole `CREATE` statement, if the other keys can't say all of it           |

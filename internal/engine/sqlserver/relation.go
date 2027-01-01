@@ -31,6 +31,13 @@ SELECT o.object_id, RTRIM(o.type),
 FROM sys.all_objects o
 WHERE o.object_id = OBJECT_ID(@p1) AND o.type IN ('U', 'V')`
 
+	// A temporal table and its history, each with the other.
+	temporalSQL = `
+SELECT COALESCE(OBJECT_SCHEMA_NAME(t.history_table_id), ''), COALESCE(OBJECT_NAME(t.history_table_id), ''), COALESCE(SCHEMA_NAME(m.schema_id), ''), COALESCE(m.name, '')
+FROM sys.tables t
+LEFT JOIN sys.tables m ON m.history_table_id = t.object_id
+WHERE t.object_id = @p1 AND t.temporal_type <> 0`
+
 	columnsSQL = `
 SELECT c.name, c.column_id, TYPE_NAME(c.user_type_id), c.max_length, c.precision, c.scale, c.is_nullable,
        c.is_identity, COALESCE(dc.definition, ''), COALESCE(dc.name, ''), COALESCE(cc.definition, ''),
@@ -48,7 +55,8 @@ SELECT c.name, c.column_id, TYPE_NAME(c.user_type_id), c.max_length, c.precision
               CASE WHEN mc.is_masked = 1 THEN CONCAT(' MASKED WITH (FUNCTION = ''', mc.masking_function, ''')') END,
               CASE WHEN CAST(ic.seed_value AS DECIMAL(38)) <> 1 OR CAST(ic.increment_value AS DECIMAL(38)) <> 1
                    THEN CONCAT(' (', CAST(ic.seed_value AS DECIMAL(38)), ', ', CAST(ic.increment_value AS DECIMAL(38)), ')') END,
-              CASE WHEN ic.is_not_for_replication = 1 THEN ' NOT FOR REPLICATION' END)
+              CASE WHEN ic.is_not_for_replication = 1 THEN ' NOT FOR REPLICATION' END,
+              CASE c.generated_always_type WHEN 1 THEN ' GENERATED ALWAYS AS ROW START' WHEN 2 THEN ' GENERATED ALWAYS AS ROW END' END, CASE WHEN c.is_hidden = 1 THEN ' HIDDEN' END)
 FROM sys.all_columns c
 LEFT JOIN sys.masked_columns mc ON mc.object_id = c.object_id AND mc.column_id = c.column_id
 LEFT JOIN sys.identity_columns ic ON ic.object_id = c.object_id AND ic.column_id = c.column_id
@@ -147,6 +155,8 @@ func (d *DB) Relation(ctx context.Context, schema, name string) (*dbselectv1.Rel
 		columns, options := viewParts(definition)
 		r.SetViewColumns(columns)
 		r.SetOptions(options)
+	} else if err := d.temporal(ctx, r, id); err != nil {
+		return nil, fmt.Errorf("failed to read the table's history: %w", err)
 	}
 
 	err = d.each(ctx, columnsSQL, target, func(rows *sql.Rows) error {
@@ -323,6 +333,41 @@ func (d *DB) Relation(ctx context.Context, schema, name string) (*dbselectv1.Rel
 	r.SetUnreadable(unreadable(hidden))
 	engine.CheckColumns(r, sqlsplit.TSQL)
 	return r, nil
+}
+
+const versioned, historyOf = "SYSTEM_VERSIONING = ON", "HISTORY OF "
+
+// temporal sets what a table is of a temporal table and its history.
+func (d *DB) temporal(ctx context.Context, r *dbselectv1.RelationDetails, id int64) error {
+	return d.each(ctx, temporalSQL, []any{id}, func(rows *sql.Rows) error {
+		var historySchema, history, schema, name string
+		if err := rows.Scan(&historySchema, &history, &schema, &name); err != nil {
+			return err
+		}
+		if name != "" {
+			written := quote(name)
+			if schema != r.GetSchema() {
+				name, written = schema+"."+name, quote(schema, name)
+			}
+			r.SetHistoryOf(name)
+			r.SetOptions(historyOf + written)
+			return nil
+		}
+		written := quote(history)
+		if historySchema != r.GetSchema() {
+			written = quote(historySchema, history)
+		}
+		r.SetOptions(versioned + " (HISTORY_TABLE = " + written + ")")
+		return nil
+	})
+}
+
+// versionedTable says why a table is not made or dropped: as it is, the server refuses to drop it, and it would be made as another.
+func versionedTable(options string) string {
+	if strings.HasPrefix(options, versioned) || strings.HasPrefix(options, historyOf) {
+		return "a temporal table and its history are made and dropped by hand"
+	}
+	return ""
 }
 
 // ignoresDuplicates is an index that leaves out a row it has already, and refuses none.

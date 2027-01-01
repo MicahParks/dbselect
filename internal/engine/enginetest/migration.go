@@ -25,6 +25,8 @@ type Migrating struct {
 	// Alike is a line of a snapshot, or a view's definition, as it is compared with what the down brings back: the
 	// names a server makes up differ each time.
 	Alike func(line string) string
+	// Client runs a file in the database's own client, in place of the app's editor.
+	Client Client
 }
 
 // Pair is a schema's structure before and after, each migrated to the other. {schema} in a statement is the schema.
@@ -37,6 +39,15 @@ type Pair struct {
 	Says []string
 	// Loses is what a line of the schema's snapshot has that the files do not bring back, and say so.
 	Loses []string
+}
+
+// place makes the schema again with what the statements make, and reads it.
+func (m Migrating) place(t *testing.T, statements []string) *snapshot.File {
+	t.Helper()
+	Try(t, m.DB, schemaIn(m.Drop, m.Schema)...)
+	ExecCommitted(t, m.DB, schemaIn(append(slices.Clone(m.Setup), statements...), m.Schema)...)
+	_, file := TakeSnapshot(t, m.DB, m.Schema)
+	return file
 }
 
 func migrationSide(t *testing.T, name string, file *snapshot.File) engine.MigrationSide {
@@ -176,19 +187,28 @@ func unlike(t *testing.T, want, got *snapshot.File, alike func(string) string) [
 
 // thereAndBack runs a migration's up on a schema that has target's structure and its down after, and says where it is
 // not as each file says. It is what the files leave to be made by hand, each after the file it is in.
-func thereAndBack(t *testing.T, db engine.DB, driver engine.OfflineDriver, schema string, source, target *snapshot.File, loses []string, alike func(string) string) (hand []string, up, down string) {
+func thereAndBack(t *testing.T, mig Migrating, source, target *snapshot.File, loses []string) (hand []string, up, down string) {
 	t.Helper()
-	m, up, down := written(t, driver, db, source, target)
+	db, schema, alike := mig.DB, mig.Schema, mig.Alike
+	run := func(text string) {
+		t.Helper()
+		if mig.Client == nil {
+			runFile(t, db, text)
+		} else if said, err := mig.Client(t, text); err != nil {
+			t.Fatalf("%v: %s in:\n%s", err, said, text)
+		}
+	}
+	m, up, down := written(t, mig.Driver, db, source, target)
 	if testing.Verbose() {
 		t.Logf("%s\n%s", up, down)
 	}
-	runFile(t, db, up)
+	run(up)
 	_, after := TakeSnapshot(t, db, schema)
 	byHand := handed(m.Up)
 	if got := differs(t, db, source, after); !slices.Equal(got, byHand) {
-		t.Errorf("the up leaves %q, and says %q:\n%s", got, byHand, up)
+		t.Errorf("the up leaves %q, and says %q: %s\n%s", got, byHand, strings.Join(unlike(t, source, after, alike), "\n"), up)
 	}
-	runFile(t, db, down)
+	run(down)
 	_, back := TakeSnapshot(t, db, schema)
 	unrestored := slices.DeleteFunc(handed(m.Down), func(id string) bool { return slices.Contains(byHand, id) })
 	if got := differs(t, db, target, back); !slices.Equal(got, unrestored) {
@@ -240,34 +260,21 @@ var circled = map[string]Pair{
 
 // MigrationSuite takes each pair's schema from old to new and back, then from new to old and back, by the files alone.
 func MigrationSuite(t *testing.T, m Migrating) {
-	place := func(t *testing.T, statements []string) {
-		t.Helper()
-		Try(t, m.DB, schemaIn(m.Drop, m.Schema)...)
-		ExecCommitted(t, m.DB, schemaIn(append(slices.Clone(m.Setup), statements...), m.Schema)...)
-	}
-	read := func(t *testing.T) *snapshot.File {
-		t.Helper()
-		_, file := TakeSnapshot(t, m.DB, m.Schema)
-		return file
-	}
 	t.Cleanup(func() { Try(t, m.DB, schemaIn(m.Drop, m.Schema)...) })
 	pairs := maps.Clone(m.Pairs)
-	if m.DB.Info().Engine != dbselectv1.Engine_ENGINE_SQLITE {
+	if m.DB.Info().Engine != dbselectv1.Engine_ENGINE_SQLITE && m.Client == nil {
 		maps.Copy(pairs, circled)
 	}
 	for name, p := range pairs {
 		t.Run(name, func(t *testing.T) {
-			place(t, p.New)
-			becomes := read(t)
-			place(t, p.Old)
-			was := read(t)
+			becomes, was := m.place(t, p.New), m.place(t, p.Old)
 			var hand []string
 			files := map[string]string{}
-			left, up, down := thereAndBack(t, m.DB, m.Driver, m.Schema, becomes, was, p.Loses, m.Alike)
+			left, up, down := thereAndBack(t, m, becomes, was, p.Loses)
 			hand = append(hand, left...)
 			files["up"], files["down"] = up, down
-			place(t, p.New)
-			left, up, down = thereAndBack(t, m.DB, m.Driver, m.Schema, was, becomes, p.Loses, m.Alike)
+			m.place(t, p.New)
+			left, up, down = thereAndBack(t, m, was, becomes, p.Loses)
 			for _, l := range left {
 				hand = append(hand, "back "+l)
 			}
@@ -297,5 +304,5 @@ func MigrateCompared(t *testing.T, c Comparing, driver engine.OfflineDriver, ali
 	ExecCommitted(t, c.Target, schemaIn(append(slices.Clone(c.Setup), c.TargetOnly...), c.TargetSchema)...)
 	_, source := TakeSnapshot(t, c.Source, c.SourceSchema)
 	_, target := TakeSnapshot(t, c.Target, c.TargetSchema)
-	thereAndBack(t, c.Target, driver, c.TargetSchema, source, target, nil, alike)
+	thereAndBack(t, Migrating{DB: c.Target, Driver: driver, Schema: c.TargetSchema, Alike: alike}, source, target, nil)
 }

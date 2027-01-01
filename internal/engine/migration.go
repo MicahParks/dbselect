@@ -26,6 +26,8 @@ type MigrationWords struct {
 	Before, After []string
 	// Frame is those of one file, and its statements between them, where they depend on what it runs.
 	Frame func(stmts []Statement) (before []string, within []Statement, after []string)
+	// Opens is what one file's statements need said to the database first, after Before, and a sentence each of why.
+	Opens func(plan *Blueprint, changes []*dbselectv1.SchemaChange) (lines, why []string)
 	// Statement is a statement as a file has it, with what ends it. Nil ends it in a semicolon.
 	Statement func(sql string) string
 	// Runs says how a file of the engine's runs, a sentence each.
@@ -102,6 +104,8 @@ type MigrationFile struct {
 	Statements []Statement
 	Gaps       []Gap
 	words      MigrationWords
+	// opens and why are what its words say by Opens.
+	opens, why []string
 }
 
 // Gap is what a file cannot do, or leaves to be done.
@@ -289,6 +293,9 @@ func (f *MigrationFile) plan(ctx context.Context, offline func(*Blueprint) (Migr
 		}
 	}
 	f.Statements = stmts
+	if f.words.Opens != nil {
+		f.opens, f.why = f.words.Opens(plan, changes)
+	}
 	if f.words.NotKept != nil {
 		for _, text := range f.words.NotKept(plan, changes) {
 			f.Gaps = append(f.Gaps, Gap{Kind: gapNotKept, Text: text})
@@ -343,7 +350,9 @@ func standAside(plan *Blueprint, changes []*dbselectv1.SchemaChange) ([]*dbselec
 			case change.HasSetViewQuery() && !extends(plan.Relation(table), plan.Becoming(table)):
 				aside[table] = true
 			case retypesColumn(change):
-				retyped = append(retyped, column{table, change.GetAlterColumn().GetName()})
+				for _, name := range withHeirs(plan.Now, table) {
+					retyped = append(retyped, column{name, change.GetAlterColumn().GetName()})
+				}
 			}
 		}
 	}
@@ -408,6 +417,9 @@ func standAside(plan *Blueprint, changes []*dbselectv1.SchemaChange) ([]*dbselec
 		for _, c := range r.GetColumns() {
 			if c.GetComment() != "" {
 				then = append(then, columnComment(c.GetName(), c.GetComment()))
+			}
+			if c.GetDefaultValue() != "" {
+				then = append(then, viewDefault(c.GetName(), c.GetDefaultValue()))
 			}
 		}
 		k := comparer{from: plan.Now.Schema, to: plan.Now.Schema}

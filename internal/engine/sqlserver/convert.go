@@ -244,7 +244,7 @@ func (d *DB) Convert(ctx context.Context, schema string) (*engine.ConvertTarget,
 		Expressions: engine.ConvertExpressions{
 			Now: "SYSDATETIMEOFFSET()", UTC: "SYSUTCDATETIME()", Today: "CONVERT(date, SYSDATETIME())", UUID: "NEWID()",
 			True: "1", False: "0", Length: "LEN(CONVERT(NVARCHAR(MAX), %s) + N'.') - 1", Concat: "+",
-			Text:  func(text string) string { return "N" + engine.Literal(text) },
+			Text:  wholeLiteral,
 			Bytes: func(value []byte) string { return "0x" + hex.EncodeToString(value) },
 		},
 	}

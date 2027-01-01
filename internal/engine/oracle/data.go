@@ -63,7 +63,7 @@ var dataDialect = engine.DataDialect{
 		return literal, nil
 	},
 	Script: engine.DataScript{
-		Note:  "In SQL*Plus and SQLcl, run SET DEFINE OFF and WHENEVER SQLERROR EXIT ROLLBACK first: they read an ampersand as a variable, and go on after an error. SQL*Plus reads this, which is UTF-8, by NLS_LANG: set it to .AL32UTF8.",
+		Note:  "In SQL*Plus and SQLcl, run SET DEFINE OFF and WHENEVER SQLERROR EXIT FAILURE ROLLBACK first: they read an ampersand as a variable, and go on after an error. SQL*Plus reads this, which is UTF-8, by NLS_LANG: set it to .AL32UTF8.",
 		Begin: []string{"ALTER SESSION SET NLS_NUMERIC_CHARACTERS = '.,'"},
 		End:   []string{"COMMIT"},
 	},
@@ -122,12 +122,15 @@ func pieces(text string) string {
 
 // misread reports a line break that no value may hold in a script SQL*Plus runs, which reads one by its lines: a
 // semicolon that ends a line, an empty line, and one of a slash or a point end the statement, a hyphen joins a line
-// to the next, and a number sign begins a command.
+// to the next, a number sign begins a command and an at sign a file's name, and a space at a line's end is dropped.
 func misread(before, after string) bool {
+	if strings.HasSuffix(before, " ") || strings.HasSuffix(before, "\t") {
+		return true
+	}
 	line := strings.TrimRight(before[strings.LastIndexByte(before, '\n')+1:], " \t\r")
 	next, _, _ := strings.Cut(after, "\n")
 	next = strings.Trim(next, " \t\r")
-	return strings.HasSuffix(line, ";") || strings.HasSuffix(line, "-") || next == "" || next == "/" || next == "." || next[0] == '#'
+	return strings.HasSuffix(line, ";") || strings.HasSuffix(line, "-") || next == "" || next == "/" || next == "." || next[0] == '#' || next[0] == '@'
 }
 
 func (*DB) DataDialect() engine.DataDialect { return dataDialect }

@@ -284,12 +284,14 @@ func (k *comparer) constraints(s, t *dbselectv1.RelationDetails) {
 	}
 }
 
-// indexes are a table's indexes but those behind its keys: the primary key's, one a key names, and a unique
-// index of a unique key's columns.
+// indexes are a table's indexes but those behind its keys: the primary key's, one a key or an exclusion names, and a
+// unique index of a unique key's columns.
 func (k *comparer) indexes(r *dbselectv1.RelationDetails) []*dbselectv1.Index {
 	keyNames, keyColumns := map[string]bool{}, map[string]bool{}
 	for _, c := range r.GetConstraints() {
 		switch c.GetKind() {
+		case dbselectv1.ConstraintKind_CONSTRAINT_KIND_EXCLUSION:
+			keyNames[c.GetName()] = true
 		case dbselectv1.ConstraintKind_CONSTRAINT_KIND_PRIMARY_KEY, dbselectv1.ConstraintKind_CONSTRAINT_KIND_UNIQUE:
 			keyNames[c.GetName()] = true
 			keyColumns[strings.Join(c.GetColumns(), "\x00")] = true
@@ -474,8 +476,10 @@ func (k *comparer) indexDifferences(s, t *dbselectv1.RelationDetails) {
 	table, kind := s.GetName(), dbselectv1.SchemaObjectKind_SCHEMA_OBJECT_KIND_TABLE
 	id := objectID(s) + "/index:"
 	si, ti := k.indexes(s), k.indexes(t)
+	// With the columns its parent gives it, which are not among those compared.
+	whole := cmp.Or(k.sources[table], s)
 	addIndex := func(i *dbselectv1.Index) *dbselectv1.TableChange {
-		spec := k.indexSpec(s, i)
+		spec := k.indexSpec(whole, i)
 		if spec == nil {
 			return nil
 		}
@@ -543,9 +547,9 @@ func enabledText(t *dbselectv1.Trigger) string {
 	return "disabled"
 }
 
-// triggers are a table's triggers, matched by name.
+// triggers are a table's or a view's triggers, matched by name.
 func (k *comparer) triggers(s, t *dbselectv1.RelationDetails) {
-	table, kind := s.GetName(), dbselectv1.SchemaObjectKind_SCHEMA_OBJECT_KIND_TABLE
+	table, kind := s.GetName(), objectKind(s)
 	targets := map[string]*dbselectv1.Trigger{}
 	for _, tr := range t.GetTriggers() {
 		targets[tr.GetName()] = tr

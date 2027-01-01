@@ -13,8 +13,9 @@ import (
 // has: a collation, a key that is deferrable, a view that names its columns.
 type Clauses struct {
 	Source, Target []string
-	// Made are the differences the app makes, and Hand those it names and leaves to hand.
-	Made, Hand []string
+	// Made are the differences the app makes, and Hand those it names and leaves to hand. Later are those it names too, and
+	// makes once the rest is made.
+	Made, Hand, Later []string
 }
 
 // ClausesSuite makes the target of a compare the source, and expects to be left with the differences made by hand: none
@@ -44,10 +45,17 @@ func ClausesSuite(t *testing.T, c Comparing, clauses Clauses) {
 		return engine.Compare(source, target, comparer.Comparison())
 	}
 	var changes []*dbselectv1.SchemaChange
-	var made []string
+	var made, handed []string
 	for _, d := range compare() {
 		if d.HasChange() {
 			changes, made = append(changes, d.GetChange()), append(made, d.GetId())
+			continue
+		}
+		handed = append(handed, d.GetId())
+	}
+	for _, id := range clauses.Later {
+		if !slices.Contains(handed, id) {
+			t.Errorf("%s is not named at first", id)
 		}
 	}
 	if slices.Sort(made); !slices.Equal(made, slices.Sorted(slices.Values(clauses.Made))) {
@@ -65,11 +73,13 @@ func ClausesSuite(t *testing.T, c Comparing, clauses Clauses) {
 	var ids []string
 	for _, d := range left {
 		ids = append(ids, d.GetId())
-		if d.HasChange() {
-			t.Errorf("%s is left to change", d.GetId())
+		if d.HasChange() != slices.Contains(clauses.Later, d.GetId()) {
+			t.Errorf("%s is left, and to change: %t", d.GetId(), d.HasChange())
 		}
 	}
-	if slices.Sort(ids); !slices.Equal(ids, slices.Sorted(slices.Values(clauses.Hand))) {
-		t.Errorf("after these:\n%s\nleft %q, want %q\n%s", plan, ids, clauses.Hand, differing(left))
+	want := slices.Concat(clauses.Hand, clauses.Later)
+	slices.Sort(want)
+	if slices.Sort(ids); !slices.Equal(ids, want) {
+		t.Errorf("after these:\n%s\nleft %q, want %q\n%s", plan, ids, want, differing(left))
 	}
 }

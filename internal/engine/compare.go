@@ -52,6 +52,12 @@ type Comparison struct {
 	Clauses func(clause, beyond string) (string, bool)
 	// Options are those of a table's options that a new one is made with, and those it is made without. Nil makes none.
 	Options func(options string) (made, left string)
+	// Fixed is why the app neither makes nor drops a table of such options, empty where it does. Nil is always empty.
+	Fixed func(options string) string
+	// ViewDefaults is an engine whose view has a default of its own for a column.
+	ViewDefaults bool
+	// TheirComments is an engine whose view's column says its table's comment, and has none of its own.
+	TheirComments bool
 	// Syntax divides the SQL of a default, a check, a view, a trigger, or a routine.
 	Syntax sqlsplit.Syntax
 	// Routines is nil on an engine whose routines are not compared.
@@ -241,7 +247,9 @@ const (
 	byHandClauses    = "a key, a check, or an index with a clause the app does not write is made by hand"
 	byHandBeyond     = "this property of a column is set by hand"
 	byHandCollation  = "a column's collation or character set is changed by hand"
+	byHandViewIndex  = "an index of a view is made and dropped by hand, and one to drop goes before the view's query changes"
 	byHandOptions    = "a table's options are changed by hand"
+	byHandInherited  = "its parent's column comes with another default or NULL, which are set by hand"
 	byHandIncluding  = "a key that includes other columns is made by hand"
 )
 
@@ -270,7 +278,9 @@ type comparer struct {
 	from, to string
 	// qualified find a name qualified by the source's schema and by the target's.
 	fromQualified, toQualified *regexp.Regexp
-	out                        []difference
+	// sources and targets are each side's relations, by name.
+	sources, targets map[string]*dbselectv1.RelationDetails
+	out              []difference
 }
 
 // Compare lists what the target's schema needs to be the source's, in the order the changes run, each with the
@@ -486,6 +496,7 @@ func (k *comparer) relations(source, target []*dbselectv1.RelationDetails) {
 		return out
 	}
 	src, tgt := byName(source), byName(target)
+	k.sources, k.targets = src, tgt
 	for _, name := range names(src, tgt) {
 		s, t := src[name], tgt[name]
 		switch {
@@ -551,6 +562,7 @@ func (k *comparer) added(s *dbselectv1.RelationDetails) {
 		}.Build()}.Build()
 		k.add(d)
 		k.comment(s, nil)
+		k.viewParts(s, dbselectv1.RelationDetails_builder{Kind: s.GetKind().Enum()}.Build())
 	case dbselectv1.RelationKind_RELATION_KIND_MATERIALIZED_VIEW:
 		d.source, d.reason, d.phase = s.GetDefinition(), byHandMaterial, phaseViews
 		k.add(d)
@@ -558,8 +570,20 @@ func (k *comparer) added(s *dbselectv1.RelationDetails) {
 		d.source, d.reason, d.phase = summary(s), byHandRelation, phaseCreateTables
 		k.add(d)
 	default:
+		if d.reason = k.fixed(s); d.reason != "" {
+			d.source, d.phase = strings.TrimSpace(summary(s)+" "+s.GetOptions()), phaseCreateTables
+			k.add(d)
+			return
+		}
 		k.newTable(s, d)
 	}
+}
+
+func (k *comparer) fixed(r *dbselectv1.RelationDetails) string {
+	if k.c.Fixed == nil {
+		return ""
+	}
+	return k.c.Fixed(r.GetOptions())
 }
 
 // newTable is a table the target lacks, made with what it holds: a generated column, an exclusion constraint, and
@@ -717,6 +741,10 @@ func (k *comparer) dropped(t *dbselectv1.RelationDetails) {
 		d.target, d.reason, d.phase = summary(t), byHandRelation, phaseDropTables
 	default:
 		d.target = summary(t)
+		if d.reason = k.fixed(t); d.reason != "" {
+			d.phase = phaseDropTables
+			break
+		}
 		d.change = dbselectv1.SchemaChange_builder{DropTable: new(t.GetName())}.Build()
 	}
 	k.add(d)
@@ -755,6 +783,54 @@ func (k *comparer) view(s, t *dbselectv1.RelationDetails) {
 		k.options(s, t)
 	}
 	k.comment(s, t)
+	if s.GetKind() == t.GetKind() {
+		k.viewParts(s, t)
+	}
+}
+
+// viewParts are what a view has beside its query: its columns' comments and defaults, its triggers, and its indexes, which
+// are made by hand. A view the target lacks is t with none.
+func (k *comparer) viewParts(s, t *dbselectv1.RelationDetails) {
+	for _, c := range s.GetColumns() {
+		to := ColumnOf(t, c.GetName())
+		if to == nil && len(t.GetColumns()) > 0 && s.GetKind() == dbselectv1.RelationKind_RELATION_KIND_MATERIALIZED_VIEW {
+			continue
+		}
+		if !k.c.TheirComments {
+			k.columnComment(s, c, to)
+		}
+		if !k.c.ViewDefaults || k.read(c.GetDefaultValue(), true) == k.read(to.GetDefaultValue(), false) {
+			continue
+		}
+		k.add(difference{kind: objectKind(s), object: s.GetName(), id: objectID(s) + "/column:" + c.GetName(), part: "column " + c.GetName(),
+			action: textAction(c.GetDefaultValue(), to.GetDefaultValue()), source: c.GetDefaultValue(), target: to.GetDefaultValue(),
+			change: alterTable(s.GetName(), viewDefault(c.GetName(), k.write(c.GetDefaultValue())))})
+	}
+	k.triggers(s, t)
+	if s.GetKind() == dbselectv1.RelationKind_RELATION_KIND_MATERIALIZED_VIEW && k.read(s.GetDefinition(), true) != k.read(t.GetDefinition(), false) {
+		// It is made again whole, by hand.
+		return
+	}
+	si, ti := s.GetIndexes(), t.GetIndexes()
+	_, renamed, changed, added, dropped := matched(si, ti, k.indexKey, (*dbselectv1.Index).GetName)
+	index := func(action dbselectv1.DifferenceAction, i, old *dbselectv1.Index) {
+		name := cmp.Or(i.GetName(), old.GetName())
+		k.add(difference{kind: objectKind(s), object: s.GetName(), id: objectID(s) + "/index:" + name, part: "index " + name,
+			action: action, source: i.GetDefinition(), target: old.GetDefinition(), reason: byHandViewIndex, phase: phaseKeys})
+	}
+	for _, p := range slices.Concat(renamed, changed) {
+		index(dbselectv1.DifferenceAction_DIFFERENCE_ACTION_CHANGE, si[p[0]], ti[p[1]])
+	}
+	for _, n := range added {
+		index(dbselectv1.DifferenceAction_DIFFERENCE_ACTION_ADD, si[n], nil)
+	}
+	for _, n := range dropped {
+		index(dbselectv1.DifferenceAction_DIFFERENCE_ACTION_DROP, nil, ti[n])
+	}
+}
+
+func viewDefault(column, value string) *dbselectv1.TableChange {
+	return dbselectv1.TableChange_builder{AlterColumn: dbselectv1.AlterColumn_builder{Name: new(column), DefaultValue: new(value)}.Build()}.Build()
 }
 
 // headed is a view's query after what the view has beside it.
@@ -823,6 +899,7 @@ func columnText(c *dbselectv1.ColumnDetails) string {
 
 // table is a table both schemas have: its columns, comments, keys, checks, foreign keys, indexes, and triggers.
 func (k *comparer) table(s, t *dbselectv1.RelationDetails) {
+	s, t = k.inherited(s, t)
 	table := s.GetName()
 	id := objectID(s)
 	kind := dbselectv1.SchemaObjectKind_SCHEMA_OBJECT_KIND_TABLE
@@ -836,7 +913,7 @@ func (k *comparer) table(s, t *dbselectv1.RelationDetails) {
 		delete(targets, c.GetName())
 		if tc != nil {
 			k.column(d, c, tc)
-			k.columnComment(table, c, tc)
+			k.columnComment(s, c, tc)
 			continue
 		}
 		d.action, d.source = dbselectv1.DifferenceAction_DIFFERENCE_ACTION_ADD, columnText(c)
@@ -856,7 +933,7 @@ func (k *comparer) table(s, t *dbselectv1.RelationDetails) {
 			DefaultValue: new(k.write(c.GetDefaultValue())),
 		}.Build()}.Build())
 		k.add(d)
-		k.columnComment(table, c, nil)
+		k.columnComment(s, c, nil)
 	}
 	for _, c := range t.GetColumns() {
 		if _, ok := targets[c.GetName()]; !ok {
@@ -916,16 +993,16 @@ func (k *comparer) column(d difference, s, t *dbselectv1.ColumnDetails) {
 	k.add(d)
 }
 
-// columnComment is a column's comment where the target's differs: t is nil for a column the target lacks.
-func (k *comparer) columnComment(table string, s, t *dbselectv1.ColumnDetails) {
+// columnComment is the comment of a column of r where the target's differs: t is nil for a column the target lacks.
+func (k *comparer) columnComment(r *dbselectv1.RelationDetails, s, t *dbselectv1.ColumnDetails) {
 	if s.GetComment() == t.GetComment() {
 		return
 	}
 	k.add(difference{
-		kind: dbselectv1.SchemaObjectKind_SCHEMA_OBJECT_KIND_TABLE, object: table, id: "table:" + table + "/comment:" + s.GetName(),
+		kind: objectKind(r), object: r.GetName(), id: objectID(r) + "/comment:" + s.GetName(),
 		part: "comment on column " + s.GetName(), action: textAction(s.GetComment(), t.GetComment()),
 		source: s.GetComment(), target: t.GetComment(), destructive: s.GetComment() == "",
-		change: alterTable(table, columnComment(s.GetName(), s.GetComment())),
+		change: alterTable(r.GetName(), columnComment(s.GetName(), s.GetComment())),
 	})
 }
 

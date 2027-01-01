@@ -11,6 +11,7 @@ func TestStatement(t *testing.T) {
 		"a program of one statement":    {"CREATE TRIGGER t BEFORE INSERT ON a FOR EACH ROW SET NEW.b = 1;", "CREATE TRIGGER t BEFORE INSERT ON a FOR EACH ROW SET NEW.b = 1;\n"},
 		"a program of several":          {"CREATE PROCEDURE p() BEGIN SELECT 1; END", "DELIMITER $$\nCREATE PROCEDURE p() BEGIN SELECT 1; END\n$$\nDELIMITER ;\n"},
 		"one that holds the terminator": {"CREATE PROCEDURE p() BEGIN SELECT '$$ $1$'; END", "DELIMITER $2$\nCREATE PROCEDURE p() BEGIN SELECT '$$ $1$'; END\n$2$\nDELIMITER ;\n"},
+		"a name that is a command":      {"CREATE PROCEDURE p() BEGIN SELECT 1 AS\ndelimiter, '\ndelimiter'; END", "DELIMITER $$\nCREATE PROCEDURE p() BEGIN SELECT 1 AS\n delimiter, '\ndelimiter'; END\n$$\nDELIMITER ;\n"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			if got := statement(test.sql); got != test.want {

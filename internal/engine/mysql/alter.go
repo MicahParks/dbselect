@@ -30,7 +30,7 @@ func (*MySQL) DocumentsSchemas() {}
 func (*MySQL) Comparison() engine.Comparison {
 	return engine.Comparison{Syntax: sqlsplit.MySQL, IndexMethod: "btree", KeysIndex: true, Generated: func(name string) bool { return name == "PRIMARY" }, Identity: func(identity string) (string, bool) {
 		return "AUTO_INCREMENT", identity == "auto_increment"
-	}, Routines: comparedRoutines, Options: dividedOptions, ColumnClause: columnClause, Clauses: notEnforced}
+	}, Routines: comparedRoutines, Options: dividedOptions, ColumnClause: columnClause, Clauses: notEnforced, TheirComments: true}
 }
 
 // definitions are a table's columns as the changes planned before leave them: what follows each one's name,

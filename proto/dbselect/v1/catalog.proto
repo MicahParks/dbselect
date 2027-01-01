@@ -144,6 +144,12 @@ message RelationDetails {
   // view_columns are the names a view gives its columns apart from its query: CREATE VIEW v (a, b) AS …. Empty where its
   // query names them.
   repeated string view_columns = 29;
+  // partition_of is the table this one is a partition of, and inherits the tables whose columns it has beside its own,
+  // each with its schema where that is another.
+  string partition_of = 30;
+  repeated string inherits = 31;
+  // history_of is the table whose old rows this one keeps: a SQL Server temporal table's.
+  string history_of = 32;
 }
 
 // SequenceDetails is a sequence's settings. Numbers are decimal text: Oracle's reach 28 digits, SQL Server's 38.

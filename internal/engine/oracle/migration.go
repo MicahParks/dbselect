@@ -9,7 +9,6 @@ import (
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
 	"github.com/MicahParks/dbselect/internal/engine"
 	"github.com/MicahParks/dbselect/internal/engine/sqldb"
-	"github.com/MicahParks/dbselect/internal/engine/sqlsplit"
 )
 
 var (
@@ -30,22 +29,21 @@ func (Driver) Offline(_ context.Context, e dbselectv1.Engine, version string, pl
 
 func (d *DB) Blueprint() *engine.Blueprint { return d.plan }
 
-func (*DB) MigrationWords() engine.MigrationWords {
+func (d *DB) MigrationWords() engine.MigrationWords {
 	return engine.MigrationWords{
-		Statement: func(sql string) string {
-			// A PL/SQL unit's semicolons are its own, and a slash on a line of its own ends it.
-			if blocks, err := sqlsplit.Split(sql+";\nSELECT 1 FROM dual", sqlsplit.Oracle); err == nil && len(blocks) == 1 {
-				return strings.TrimSpace(sql) + "\n/\n"
-			}
-			return engine.Terminated(sql)
+		Frame: func(stmts []engine.Statement) (before []string, within []engine.Statement, after []string) {
+			return plusSettings, checked(d.plan.Now.Schema, stmts), nil
 		},
+		Statement: plusStatement,
 		Runs: []string{
 			"The database keeps each statement as it runs: where one is refused, those before it stay, so mend it and run the file from there.",
-			"In SQL*Plus and SQLcl, run SET DEFINE OFF, SET SQLBLANKLINES ON, and WHENEVER SQLERROR EXIT first: they read an ampersand as a variable, end a statement at an empty line, and go on after an error. SQL*Plus reads this, which is UTF-8, by NLS_LANG: set it to .AL32UTF8.",
+			"It is for SQL*Plus and SQLcl, and ends their session at the first refusal. SQL*Plus reads this, which is UTF-8, by NLS_LANG: set it to .AL32UTF8.",
 		},
-		Last:    true,
-		Names:   engine.GivenName,
-		Refuses: refuses,
+		Last:  true,
+		Names: engine.GivenName,
+		Refuses: func(plan *engine.Blueprint, changes []*dbselectv1.SchemaChange) []string {
+			return append(refuses(plan, changes), engine.Held(plan, changes, engine.Holding{Generated: true})...)
+		},
 		NotCompared: []string{
 			"how a table is partitioned", "an index's visibility and compression",
 		},

@@ -87,7 +87,8 @@ type becoming struct {
 
 // becomes is target once changes of Compare(from, target) are made to it.
 func becomes(c Comparison, from, target *SchemaSnapshot, changes []*dbselectv1.SchemaChange) *SchemaSnapshot {
-	b := &becoming{k: &comparer{c: c, from: target.Schema, to: target.Schema}, from: movedTo(c, from, target.Schema), out: &SchemaSnapshot{
+	own := qualifier(target.Schema)
+	b := &becoming{k: &comparer{c: c, from: target.Schema, to: target.Schema, fromQualified: own, toQualified: own}, from: movedTo(c, from, target.Schema), out: &SchemaSnapshot{
 		Schema: target.Schema, Enums: slices.Clone(target.Enums), Sequences: slices.Clone(target.Sequences), Routines: slices.Clone(target.Routines),
 	}}
 	for _, r := range target.Relations {
@@ -130,6 +131,7 @@ func (b *becoming) change(c *dbselectv1.SchemaChange) {
 			v.SetComment("")
 			for _, column := range v.GetColumns() {
 				column.SetComment("")
+				column.SetDefaultValue("")
 			}
 			v.SetTriggers(nil)
 			v.SetIndexes(nil)
@@ -297,7 +299,7 @@ func (b *becoming) dropConstraint(r *dbselectv1.RelationDetails, gone func(*dbse
 		if primary {
 			r.SetPrimaryKey(nil)
 		}
-		if primary || c.GetKind() == dbselectv1.ConstraintKind_CONSTRAINT_KIND_UNIQUE {
+		if primary || c.GetKind() == dbselectv1.ConstraintKind_CONSTRAINT_KIND_UNIQUE || c.GetKind() == dbselectv1.ConstraintKind_CONSTRAINT_KIND_EXCLUSION {
 			r.SetIndexes(slices.DeleteFunc(r.GetIndexes(), func(i *dbselectv1.Index) bool { return i.GetName() == c.GetName() || i.GetPrimary() && primary }))
 		}
 		return true
@@ -310,6 +312,115 @@ func namesColumn(columns []string, column string) bool {
 }
 
 func (b *becoming) alter(r *dbselectv1.RelationDetails, c *dbselectv1.TableChange) {
+	was := proto.CloneOf(r)
+	b.alterAlone(r, c)
+	for _, child := range b.out.Relations {
+		if slices.Contains(parentsOf(child), r.GetName()) {
+			b.passOn(child, was, r, c)
+		}
+	}
+}
+
+// passOn makes in a partition, or in a table that inherits, what the database makes there of its parent's change.
+func (b *becoming) passOn(child, was, parent *dbselectv1.RelationDetails, c *dbselectv1.TableChange) {
+	partition := child.GetPartitionOf() != ""
+	if child.GetHistoryOf() != "" && !c.HasAddColumn() && !c.HasDropColumn() && !c.HasAlterColumn() {
+		return
+	}
+	from := b.from.relation(child.GetName())
+	switch c.WhichChange() {
+	case dbselectv1.TableChange_AddColumn_case:
+		if made := ColumnOf(parent, c.GetAddColumn().GetName()); made != nil && ColumnOf(child, made.GetName()) == nil {
+			made = proto.CloneOf(made)
+			if child.GetHistoryOf() != "" {
+				made.SetDefaultValue("")
+				made.SetDefaultName("")
+			}
+			child.SetColumns(append(child.GetColumns(), made))
+		}
+	case dbselectv1.TableChange_DropColumn_case:
+		b.alter(child, c)
+	case dbselectv1.TableChange_AlterColumn_case:
+		alter := c.GetAlterColumn()
+		column, made := ColumnOf(child, alter.GetName()), ColumnOf(parent, alter.GetName())
+		if column == nil || made == nil {
+			return
+		}
+		if alter.HasDataType() {
+			column.SetDataType(made.GetDataType())
+			column.SetEnumLabels(made.GetEnumLabels())
+		}
+		if alter.HasNullable() {
+			column.SetNullable(made.GetNullable())
+		}
+		if alter.HasDefaultValue() && child.GetHistoryOf() == "" {
+			column.SetDefaultValue(made.GetDefaultValue())
+		}
+	case dbselectv1.TableChange_AddConstraint_case:
+		key := func(c *dbselectv1.Constraint) string { return b.k.constraintKey(c, false) }
+		made := parent.GetConstraints()[max(len(parent.GetConstraints())-1, 0):]
+		if len(parent.GetConstraints()) == len(was.GetConstraints()) || !partition && !isCheck(made[0]) ||
+			slices.ContainsFunc(child.GetConstraints(), func(c *dbselectv1.Constraint) bool { return key(c) == key(made[0]) }) {
+			return
+		}
+		if its, ok := firstOf(from.GetConstraints(), func(c *dbselectv1.Constraint) bool { return key(c) == key(made[0]) }); ok {
+			b.addConstraint(child, its, its.GetName())
+			return
+		}
+		b.addConstraint(child, made[0], made[0].GetName())
+	case dbselectv1.TableChange_DropConstraint_case:
+		gone, ok := firstOf(was.GetConstraints(), named[*dbselectv1.Constraint](c.GetDropConstraint().GetName()))
+		if ok && (partition || isCheck(gone)) {
+			b.dropConstraint(child, func(c *dbselectv1.Constraint) bool {
+				return b.k.constraintKey(c, false) == b.k.constraintKey(gone, false)
+			})
+		}
+	case dbselectv1.TableChange_RenameConstraint_case:
+		if old, ok := firstOf(was.GetConstraints(), named[*dbselectv1.Constraint](c.GetRenameConstraint().GetName())); ok && isCheck(old) {
+			b.alter(child, c)
+		}
+	case dbselectv1.TableChange_AddIndex_case, dbselectv1.TableChange_DropIndex_case:
+		if !partition {
+			return
+		}
+		key := func(i *dbselectv1.Index) string { return b.k.indexKey(i, false) }
+		if c.HasDropIndex() {
+			if gone, ok := firstOf(was.GetIndexes(), named[*dbselectv1.Index](c.GetDropIndex())); ok {
+				child.SetIndexes(slices.DeleteFunc(child.GetIndexes(), func(i *dbselectv1.Index) bool { return key(i) == key(gone) }))
+			}
+			return
+		}
+		made, ok := firstOf(parent.GetIndexes(), named[*dbselectv1.Index](c.GetAddIndex().GetName()))
+		like := func(i *dbselectv1.Index) bool { return key(i) == key(made) }
+		if its, has := firstOf(from.GetIndexes(), like); ok && has && !slices.ContainsFunc(child.GetIndexes(), like) {
+			child.SetIndexes(append(child.GetIndexes(), proto.CloneOf(its)))
+		}
+	case dbselectv1.TableChange_AddTrigger_case, dbselectv1.TableChange_ReplaceTrigger_case, dbselectv1.TableChange_DropTrigger_case, dbselectv1.TableChange_SetTriggerEnabled_case:
+		if !partition {
+			return
+		}
+		names := map[string]bool{}
+		for _, t := range slices.Concat(was.GetTriggers(), parent.GetTriggers()) {
+			now, has := firstOf(parent.GetTriggers(), named[*dbselectv1.Trigger](t.GetName()))
+			old, had := firstOf(was.GetTriggers(), named[*dbselectv1.Trigger](t.GetName()))
+			names[t.GetName()] = has != had || !proto.Equal(now, old)
+		}
+		for name, changes := range names {
+			if !changes {
+				continue
+			}
+			child.SetTriggers(slices.DeleteFunc(child.GetTriggers(), named[*dbselectv1.Trigger](name)))
+			its, ok := firstOf(from.GetTriggers(), named[*dbselectv1.Trigger](name))
+			if now, has := firstOf(parent.GetTriggers(), named[*dbselectv1.Trigger](name)); ok && has {
+				its = proto.CloneOf(its)
+				its.SetEnabled(now.GetEnabled())
+				child.SetTriggers(append(child.GetTriggers(), its))
+			}
+		}
+	}
+}
+
+func (b *becoming) alterAlone(r *dbselectv1.RelationDetails, c *dbselectv1.TableChange) {
 	from := b.from.relation(r.GetName())
 	switch c.WhichChange() {
 	case dbselectv1.TableChange_AddColumn_case:
@@ -395,13 +506,12 @@ func (b *becoming) alter(r *dbselectv1.RelationDetails, c *dbselectv1.TableChang
 			r.SetOptions(c.GetViewHead().GetOptions())
 		}
 		r.SetDefinition(from.GetDefinition())
-		comments := map[string]string{}
-		for _, column := range r.GetColumns() {
-			comments[column.GetName()] = column.GetComment()
-		}
+		was := r.GetColumns()
 		r.SetColumns(proto.CloneOf(from).GetColumns())
 		for _, column := range r.GetColumns() {
-			column.SetComment(comments[column.GetName()])
+			old, _ := firstOf(was, named[*dbselectv1.ColumnDetails](column.GetName()))
+			column.SetComment(old.GetComment())
+			column.SetDefaultValue(old.GetDefaultValue())
 		}
 	case dbselectv1.TableChange_AddTrigger_case:
 		b.addTrigger(r, c.GetAddTrigger())

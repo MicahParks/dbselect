@@ -201,6 +201,14 @@ func alike(t *testing.T, live place, backup backupFile) {
 		r.ClearSizeBytes()
 		r.ClearTotalSizeBytes()
 		r.SetTriggers(nil)
+		// The clauses that only a schema compare reads are not taken from a backup.
+		for _, c := range r.GetColumns() {
+			c.ClearBeyond()
+			c.ClearCollation()
+		}
+		for _, c := range r.GetConstraints() {
+			c.ClearBeyond()
+		}
 		for _, d := range []*dbselectv1.RelationDetails{r, own} {
 			slices.SortStableFunc(d.GetConstraints(), func(a, b *dbselectv1.Constraint) int { return strings.Compare(a.GetName(), b.GetName()) })
 			slices.SortStableFunc(d.GetIndexes(), func(a, b *dbselectv1.Index) int { return strings.Compare(a.GetName(), b.GetName()) })

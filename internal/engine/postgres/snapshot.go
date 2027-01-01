@@ -13,8 +13,8 @@ func (*PostgreSQL) SnapshotWords() engine.SnapshotWords {
 		Syntax: sqlsplit.PostgreSQL,
 		Major:  1,
 		LeavesOut: []string{
-			"rows", "grants and owners", "tablespaces", "which table a partition is of, and its bounds",
-			"a column's collation and storage", "comments on anything but a table, a view, and their columns",
+			"rows", "grants and owners", "tablespaces",
+			"a column's storage", "comments on anything but a table, a view, and their columns",
 			"row-level security, rules, and extended statistics", "domains, composite types, and extensions",
 			"an aggregate's source",
 		},

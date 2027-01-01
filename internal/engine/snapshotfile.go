@@ -200,7 +200,7 @@ func relationFile(r *dbselectv1.RelationDetails, words SnapshotWords) snapshot.R
 	out := snapshot.Relation{
 		Name: r.GetName(), Kind: relationWords[r.GetKind()], Comment: snapshot.Text(r.GetComment()), PrimaryKey: r.GetPrimaryKey(),
 		Options: r.GetOptions(), AccessMethod: r.GetAccessMethod(), Query: snapshot.Text(r.GetViewQuery()), Definition: snapshot.Text(definition),
-		ViewColumns: r.GetViewColumns(),
+		ViewColumns: r.GetViewColumns(), PartitionOf: r.GetPartitionOf(), Inherits: r.GetInherits(), HistoryOf: r.GetHistoryOf(),
 	}
 	for _, c := range r.GetColumns() {
 		out.Columns = append(out.Columns, snapshot.Column{
@@ -295,7 +295,7 @@ func relationOf(schema string, r snapshot.Relation) *dbselectv1.RelationDetails 
 	out := dbselectv1.RelationDetails_builder{
 		Schema: new(schema), Name: new(r.Name), Kind: kindOf(relationWords, r.Kind).Enum(), Comment: new(string(r.Comment)), PrimaryKey: r.PrimaryKey,
 		Options: new(r.Options), AccessMethod: new(r.AccessMethod), ViewQuery: new(string(r.Query)), Definition: new(string(r.Definition)),
-		ViewColumns: r.ViewColumns,
+		ViewColumns: r.ViewColumns, PartitionOf: new(r.PartitionOf), Inherits: r.Inherits, HistoryOf: new(r.HistoryOf),
 	}.Build()
 	for i, c := range r.Columns {
 		out.SetColumns(append(out.GetColumns(), dbselectv1.ColumnDetails_builder{

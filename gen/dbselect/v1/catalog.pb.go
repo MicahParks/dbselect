@@ -1292,6 +1292,9 @@ type RelationDetails struct {
 	xxx_hidden_AccessMethod        *string                `protobuf:"bytes,27,opt,name=access_method,json=accessMethod"`
 	xxx_hidden_Unreadable          *string                `protobuf:"bytes,28,opt,name=unreadable"`
 	xxx_hidden_ViewColumns         []string               `protobuf:"bytes,29,rep,name=view_columns,json=viewColumns"`
+	xxx_hidden_PartitionOf         *string                `protobuf:"bytes,30,opt,name=partition_of,json=partitionOf"`
+	xxx_hidden_Inherits            []string               `protobuf:"bytes,31,rep,name=inherits"`
+	xxx_hidden_HistoryOf           *string                `protobuf:"bytes,32,opt,name=history_of,json=historyOf"`
 	XXX_raceDetectHookData         protoimpl.RaceDetectHookData
 	XXX_presence                   [1]uint32
 	unknownFields                  protoimpl.UnknownFields
@@ -1579,34 +1582,61 @@ func (x *RelationDetails) GetViewColumns() []string {
 	return nil
 }
 
+func (x *RelationDetails) GetPartitionOf() string {
+	if x != nil {
+		if x.xxx_hidden_PartitionOf != nil {
+			return *x.xxx_hidden_PartitionOf
+		}
+		return ""
+	}
+	return ""
+}
+
+func (x *RelationDetails) GetInherits() []string {
+	if x != nil {
+		return x.xxx_hidden_Inherits
+	}
+	return nil
+}
+
+func (x *RelationDetails) GetHistoryOf() string {
+	if x != nil {
+		if x.xxx_hidden_HistoryOf != nil {
+			return *x.xxx_hidden_HistoryOf
+		}
+		return ""
+	}
+	return ""
+}
+
 func (x *RelationDetails) SetSchema(v string) {
 	x.xxx_hidden_Schema = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 29)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 32)
 }
 
 func (x *RelationDetails) SetName(v string) {
 	x.xxx_hidden_Name = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 29)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 32)
 }
 
 func (x *RelationDetails) SetKind(v RelationKind) {
 	x.xxx_hidden_Kind = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 29)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 32)
 }
 
 func (x *RelationDetails) SetComment(v string) {
 	x.xxx_hidden_Comment = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 29)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 32)
 }
 
 func (x *RelationDetails) SetOwner(v string) {
 	x.xxx_hidden_Owner = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 29)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 32)
 }
 
 func (x *RelationDetails) SetTablespace(v string) {
 	x.xxx_hidden_Tablespace = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 29)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 32)
 }
 
 func (x *RelationDetails) SetColumns(v []*ColumnDetails) {
@@ -1623,7 +1653,7 @@ func (x *RelationDetails) SetRowKey(v []string) {
 
 func (x *RelationDetails) SetRowEdits(v RowEdits) {
 	x.xxx_hidden_RowEdits = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 9, 29)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 9, 32)
 }
 
 func (x *RelationDetails) SetConstraints(v []*Constraint) {
@@ -1640,37 +1670,37 @@ func (x *RelationDetails) SetTriggers(v []*Trigger) {
 
 func (x *RelationDetails) SetViewQuery(v string) {
 	x.xxx_hidden_ViewQuery = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 13, 29)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 13, 32)
 }
 
 func (x *RelationDetails) SetDefinition(v string) {
 	x.xxx_hidden_Definition = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 14, 29)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 14, 32)
 }
 
 func (x *RelationDetails) SetDefinitionDeferred(v bool) {
 	x.xxx_hidden_DefinitionDeferred = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 15, 29)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 15, 32)
 }
 
 func (x *RelationDetails) SetMergesRows(v bool) {
 	x.xxx_hidden_MergesRows = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 16, 29)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 16, 32)
 }
 
 func (x *RelationDetails) SetPartitionKey(v string) {
 	x.xxx_hidden_PartitionKey = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 17, 29)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 17, 32)
 }
 
 func (x *RelationDetails) SetSortingKey(v string) {
 	x.xxx_hidden_SortingKey = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 18, 29)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 18, 32)
 }
 
 func (x *RelationDetails) SetTtl(v string) {
 	x.xxx_hidden_Ttl = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 19, 29)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 19, 32)
 }
 
 func (x *RelationDetails) SetPartitions(v []*Partition) {
@@ -1679,41 +1709,55 @@ func (x *RelationDetails) SetPartitions(v []*Partition) {
 
 func (x *RelationDetails) SetPartitionsTruncated(v bool) {
 	x.xxx_hidden_PartitionsTruncated = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 21, 29)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 21, 32)
 }
 
 func (x *RelationDetails) SetSizeBytes(v uint64) {
 	x.xxx_hidden_SizeBytes = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 22, 29)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 22, 32)
 }
 
 func (x *RelationDetails) SetTotalSizeBytes(v uint64) {
 	x.xxx_hidden_TotalSizeBytes = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 23, 29)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 23, 32)
 }
 
 func (x *RelationDetails) SetEstimatedRows(v float64) {
 	x.xxx_hidden_EstimatedRows = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 24, 29)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 24, 32)
 }
 
 func (x *RelationDetails) SetOptions(v string) {
 	x.xxx_hidden_Options = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 25, 29)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 25, 32)
 }
 
 func (x *RelationDetails) SetAccessMethod(v string) {
 	x.xxx_hidden_AccessMethod = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 26, 29)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 26, 32)
 }
 
 func (x *RelationDetails) SetUnreadable(v string) {
 	x.xxx_hidden_Unreadable = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 27, 29)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 27, 32)
 }
 
 func (x *RelationDetails) SetViewColumns(v []string) {
 	x.xxx_hidden_ViewColumns = v
+}
+
+func (x *RelationDetails) SetPartitionOf(v string) {
+	x.xxx_hidden_PartitionOf = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 29, 32)
+}
+
+func (x *RelationDetails) SetInherits(v []string) {
+	x.xxx_hidden_Inherits = v
+}
+
+func (x *RelationDetails) SetHistoryOf(v string) {
+	x.xxx_hidden_HistoryOf = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 31, 32)
 }
 
 func (x *RelationDetails) HasSchema() bool {
@@ -1863,6 +1907,20 @@ func (x *RelationDetails) HasUnreadable() bool {
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 27)
 }
 
+func (x *RelationDetails) HasPartitionOf() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 29)
+}
+
+func (x *RelationDetails) HasHistoryOf() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 31)
+}
+
 func (x *RelationDetails) ClearSchema() {
 	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
 	x.xxx_hidden_Schema = nil
@@ -1968,6 +2026,16 @@ func (x *RelationDetails) ClearUnreadable() {
 	x.xxx_hidden_Unreadable = nil
 }
 
+func (x *RelationDetails) ClearPartitionOf() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 29)
+	x.xxx_hidden_PartitionOf = nil
+}
+
+func (x *RelationDetails) ClearHistoryOf() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 31)
+	x.xxx_hidden_HistoryOf = nil
+}
+
 type RelationDetails_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
@@ -2016,6 +2084,12 @@ type RelationDetails_builder struct {
 	// view_columns are the names a view gives its columns apart from its query: CREATE VIEW v (a, b) AS …. Empty where its
 	// query names them.
 	ViewColumns []string
+	// partition_of is the table this one is a partition of, and inherits the tables whose columns it has beside its own,
+	// each with its schema where that is another.
+	PartitionOf *string
+	Inherits    []string
+	// history_of is the table whose old rows this one keeps: a SQL Server temporal table's.
+	HistoryOf *string
 }
 
 func (b0 RelationDetails_builder) Build() *RelationDetails {
@@ -2023,97 +2097,106 @@ func (b0 RelationDetails_builder) Build() *RelationDetails {
 	b, x := &b0, m0
 	_, _ = b, x
 	if b.Schema != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 29)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 32)
 		x.xxx_hidden_Schema = b.Schema
 	}
 	if b.Name != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 29)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 32)
 		x.xxx_hidden_Name = b.Name
 	}
 	if b.Kind != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 29)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 32)
 		x.xxx_hidden_Kind = *b.Kind
 	}
 	if b.Comment != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 29)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 32)
 		x.xxx_hidden_Comment = b.Comment
 	}
 	if b.Owner != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 29)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 32)
 		x.xxx_hidden_Owner = b.Owner
 	}
 	if b.Tablespace != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 29)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 32)
 		x.xxx_hidden_Tablespace = b.Tablespace
 	}
 	x.xxx_hidden_Columns = &b.Columns
 	x.xxx_hidden_PrimaryKey = b.PrimaryKey
 	x.xxx_hidden_RowKey = b.RowKey
 	if b.RowEdits != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 9, 29)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 9, 32)
 		x.xxx_hidden_RowEdits = *b.RowEdits
 	}
 	x.xxx_hidden_Constraints = &b.Constraints
 	x.xxx_hidden_Indexes = &b.Indexes
 	x.xxx_hidden_Triggers = &b.Triggers
 	if b.ViewQuery != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 13, 29)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 13, 32)
 		x.xxx_hidden_ViewQuery = b.ViewQuery
 	}
 	if b.Definition != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 14, 29)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 14, 32)
 		x.xxx_hidden_Definition = b.Definition
 	}
 	if b.DefinitionDeferred != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 15, 29)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 15, 32)
 		x.xxx_hidden_DefinitionDeferred = *b.DefinitionDeferred
 	}
 	if b.MergesRows != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 16, 29)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 16, 32)
 		x.xxx_hidden_MergesRows = *b.MergesRows
 	}
 	if b.PartitionKey != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 17, 29)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 17, 32)
 		x.xxx_hidden_PartitionKey = b.PartitionKey
 	}
 	if b.SortingKey != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 18, 29)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 18, 32)
 		x.xxx_hidden_SortingKey = b.SortingKey
 	}
 	if b.Ttl != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 19, 29)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 19, 32)
 		x.xxx_hidden_Ttl = b.Ttl
 	}
 	x.xxx_hidden_Partitions = &b.Partitions
 	if b.PartitionsTruncated != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 21, 29)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 21, 32)
 		x.xxx_hidden_PartitionsTruncated = *b.PartitionsTruncated
 	}
 	if b.SizeBytes != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 22, 29)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 22, 32)
 		x.xxx_hidden_SizeBytes = *b.SizeBytes
 	}
 	if b.TotalSizeBytes != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 23, 29)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 23, 32)
 		x.xxx_hidden_TotalSizeBytes = *b.TotalSizeBytes
 	}
 	if b.EstimatedRows != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 24, 29)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 24, 32)
 		x.xxx_hidden_EstimatedRows = *b.EstimatedRows
 	}
 	if b.Options != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 25, 29)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 25, 32)
 		x.xxx_hidden_Options = b.Options
 	}
 	if b.AccessMethod != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 26, 29)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 26, 32)
 		x.xxx_hidden_AccessMethod = b.AccessMethod
 	}
 	if b.Unreadable != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 27, 29)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 27, 32)
 		x.xxx_hidden_Unreadable = b.Unreadable
 	}
 	x.xxx_hidden_ViewColumns = b.ViewColumns
+	if b.PartitionOf != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 29, 32)
+		x.xxx_hidden_PartitionOf = b.PartitionOf
+	}
+	x.xxx_hidden_Inherits = b.Inherits
+	if b.HistoryOf != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 31, 32)
+		x.xxx_hidden_HistoryOf = b.HistoryOf
+	}
 	return m0
 }
 
@@ -4099,7 +4182,7 @@ const file_dbselect_v1_catalog_proto_rawDesc = "" +
 	"\tdata_type\x18\x02 \x01(\tR\bdataType\"6\n" +
 	"\bEnumType\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x16\n" +
-	"\x06labels\x18\x02 \x03(\tR\x06labels\"\xc1\b\n" +
+	"\x06labels\x18\x02 \x03(\tR\x06labels\"\x9f\t\n" +
 	"\x0fRelationDetails\x12\x16\n" +
 	"\x06schema\x18\x01 \x01(\tR\x06schema\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12-\n" +
@@ -4143,7 +4226,11 @@ const file_dbselect_v1_catalog_proto_rawDesc = "" +
 	"\n" +
 	"unreadable\x18\x1c \x01(\tR\n" +
 	"unreadable\x12!\n" +
-	"\fview_columns\x18\x1d \x03(\tR\vviewColumns\"\xfe\x02\n" +
+	"\fview_columns\x18\x1d \x03(\tR\vviewColumns\x12!\n" +
+	"\fpartition_of\x18\x1e \x01(\tR\vpartitionOf\x12\x1a\n" +
+	"\binherits\x18\x1f \x03(\tR\binherits\x12\x1d\n" +
+	"\n" +
+	"history_of\x18  \x01(\tR\thistoryOf\"\xfe\x02\n" +
 	"\x0fSequenceDetails\x12\x16\n" +
 	"\x06schema\x18\x01 \x01(\tR\x06schema\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1b\n" +

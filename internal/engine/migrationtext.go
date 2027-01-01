@@ -34,6 +34,9 @@ func (m *Migration) Texts(title MigrationTitle) (up, down string) {
 		if other != "" {
 			lines = append(lines, "Its other half: "+other)
 		}
+		if was := source.Snapshot.ServerVersion; was != target.Snapshot.ServerVersion {
+			lines = append(lines, fmt.Sprintf("The source ran on %s %s: what one version takes, or writes its own way, another may not.", title.Engine, was))
+		}
 		return lines
 	}
 	side := func(s MigrationSide) string {
@@ -67,7 +70,7 @@ func (f *MigrationFile) text(head, notCompared []string) string {
 	for _, line := range head {
 		say("", line)
 	}
-	for _, text := range f.words.Runs {
+	for _, text := range slices.Concat(f.words.Runs, f.why) {
 		for _, line := range proseLines(text) {
 			say("", line)
 		}
@@ -121,7 +124,7 @@ func (f *MigrationFile) text(head, notCompared []string) string {
 	if f.words.Frame != nil {
 		before, within, after = f.words.Frame(f.Statements)
 	}
-	for _, line := range before {
+	for _, line := range slices.Concat(before, f.opens) {
 		b.WriteString(line + "\n")
 	}
 	for _, st := range within {

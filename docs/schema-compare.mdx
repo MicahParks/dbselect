@@ -114,7 +114,7 @@ A snapshot can be the target too, so you see what has changed since you saved it
 4. Under **Up file**, give a path, such as `0042.up.sql`. The down is named after it, as `0042.down.sql`.
 5. Choose **Write both files**.
 
-dbSelect only writes the files and never runs them. Run each with your migration tool or the database's own client, or in the SQL editor. They fit any database whose schema has the same name and the target's structure.
+dbSelect only writes the files and never runs them. They fit any database whose schema has the same name and the target's structure.
 
 <Warning>
   A down brings back structure, never rows. It makes a dropped table or column again, empty or with
@@ -126,6 +126,7 @@ Each file names:
 - what it removes for good, such as a dropped column's values
 - on the down, the rows and values it doesn't bring back
 - what the database may refuse, such as a column that takes no NULL added to a table with rows
+- what the schema itself stands in the way of, such as an index on a column that gets a new type on SQL Server
 - what it doesn't keep, such as the grants on a view it has to make again
 - each difference [left to you](#changes-dbselect-leaves-to-you), with both sides' text
 - each difference you left unchecked
@@ -133,9 +134,51 @@ Each file names:
 
 A renamed table or column is a drop and an add in both files. Take those two out, and write the rename yourself.
 
+On PostgreSQL, a `timestamp` column made `timestamptz`, or the other way around, is converted as UTC. If its times are of another zone, name that one in the file's `SET LOCAL TimeZone`.
+
 The files hold the SQL text of what they make, as a snapshot does. They name neither the connection nor its host.
 
-[Databases](#databases) says what stays when a statement is refused. The comment in each file says which options the database's own client needs.
+### Run the files
+
+Open a file in the SQL editor and choose **Run all**, or run it in the database's own client. With these options the client stops at the first statement the database refuses, and exits with an error.
+
+On PostgreSQL:
+
+```sh
+psql -X -v ON_ERROR_STOP=1 -h db.example.com -U app -d shop -f 0042.up.sql
+```
+
+On MySQL, or on MariaDB with `mariadb` instead of `mysql`:
+
+```sh
+mysql --comments -h db.example.com -u app -p shop < 0042.up.sql
+```
+
+On SQL Server:
+
+```sh
+sqlcmd -b -x -f 65001 -S db.example.com -U app -d shop -i 0042.up.sql
+```
+
+On Oracle, where SQL\*Plus stays open after the last statement until you type `EXIT`:
+
+```sh
+NLS_LANG=.AL32UTF8 sqlplus app@//db.example.com/ORCLPDB1 @0042.up.sql
+```
+
+On SQLite:
+
+```sh
+sqlite3 -bail shop.db < 0042.up.sql
+```
+
+Without `--comments`, some versions of `mysql` and `mariadb` strip the comments from a routine or a trigger. On Windows, set `NLS_LANG` before you start SQL\*Plus.
+
+Some clients run a line of a comment or a function as a command of their own, such as `/` in SQL\*Plus. On Oracle and SQL Server, a statement with such a line is written as quoted text that `EXECUTE IMMEDIATE` or `EXEC` runs.
+
+On Oracle, the file also stops if a function or a package it made doesn't compile. It checks that before it drops a column or a table.
+
+[Databases](#databases) says what stays when a statement is refused.
 
 ## What it compares
 
@@ -147,24 +190,27 @@ Schema compare covers what a table's **Structure** tab [can change](/docs/schema
 - its options, and the clauses of its columns, keys, and checks, such as `DEFERRABLE`, `ON UPDATE CURRENT_TIMESTAMP`, or `WITHOUT ROWID`
 - its comment and its columns' comments
 - its triggers
-- a view's query, the names it gives its columns, and its options
+- a view's query, the names it gives its columns, its options, its triggers, and its indexes
+- a view's comments on its columns, and on PostgreSQL their defaults
 - a sequence's settings, and the column that owns it
 - PostgreSQL's enum types, made or dropped
 - the source of its functions and procedures, and of Oracle®'s packages
 
 What the target lacks is made. Schema compare leaves out grants, owners, and the other types you make yourself. It doesn't look at these either, so two schemas can differ in them and show no difference:
 
-| Database   | Not compared                                                                                                       |
-| ---------- | ------------------------------------------------------------------------------------------------------------------ |
-| PostgreSQL | Whether a table is unlogged, a column's storage and compression, and the fill factor of a key's index              |
-| MySQL      | A view's definer, and an index's comment and visibility                                                            |
-| MariaDB    | As MySQL                                                                                                           |
-| SQL Server | A table's and an index's compression, an index's fill factor, whether an index is disabled, and a temporal history |
-| Oracle     | How a table is partitioned, and an index's visibility and compression                                              |
+| Database   | Not compared                                                                                                               |
+| ---------- | -------------------------------------------------------------------------------------------------------------------------- |
+| PostgreSQL | Whether a table is unlogged, a column's storage and compression, and the fill factor of a key's index                      |
+| MySQL      | A view's definer, and an index's comment and visibility                                                                    |
+| MariaDB    | As MySQL                                                                                                                   |
+| SQL Server | A table's and an index's compression, an index's fill factor, whether an index is disabled, and how long a history is kept |
+| Oracle     | How a table is partitioned, and an index's visibility and compression                                                      |
 
 Tables, views, and sequences are matched by name, and so are their columns and triggers. Keys, foreign keys, checks, and indexes are matched by what they are: their columns and what they reference. Databases often make up their names (`SYS_C0012345`, `PK__users__3213E83F`), so two that differ only in name show as a rename.
 
 A renamed table or column isn't detected: it shows as one dropped and one added. To keep its rows, leave the drop unchecked and rename it yourself from its **Structure** tab.
+
+A change to a partitioned PostgreSQL table is one difference, since the database makes it in every partition. The same goes for a table others inherit from, and for a SQL Server temporal table and its history.
 
 If the two schemas have different names, the source's name becomes the target's in the SQL of a default, a check, a view, a trigger, or a function. It's left as it is inside a string, such as `'https://staging.example.com/'`.
 
@@ -230,8 +276,10 @@ Some differences are marked **by hand**, can't be checked, and give the reason. 
 - a SQL Server table whose defaults or checks the login can't read
 - a materialized view
 - a view whose query dbSelect can't read to replace
+- an index on a view
 - a partitioned or a foreign table, made or dropped
-- a table that is partitioned on one side only
+- how a table is partitioned, which rows a partition holds, or what a table inherits from
+- a SQL Server temporal table or its history, made or dropped
 - a sequence's type or start, or the column that owns it
 - a table on one side that is a view on the other
 - a function on one side that is a procedure of the same name on the other, except on MySQL and MariaDB, where the two are separate

@@ -9,11 +9,11 @@
     "rows",
     "grants and owners",
     "tablespaces",
-    "which table a partition is of, and its bounds",
-    "a column's collation and storage",
+    "a column's storage",
     "comments on anything but a table, a view, and their columns",
     "row-level security, rules, and extended statistics",
-    "domains, composite types, and extensions"
+    "domains, composite types, and extensions",
+    "an aggregate's source"
   ],
   "tables": [
     {
@@ -30,6 +30,7 @@
           "type": "date"
         }
       ],
+      "options": "PARTITION BY RANGE (day)",
       "definition": [
         "CREATE TABLE \"dbselect_kept\".\"days\" (",
         "    \"id\" integer,",
@@ -51,7 +52,9 @@
           "name": "day",
           "type": "date"
         }
-      ]
+      ],
+      "options": "PARTITION OF \"days\" FOR VALUES FROM ('2026-01-01') TO ('2027-01-01')",
+      "partition_of": "days"
     },
     {
       "name": "everything",
