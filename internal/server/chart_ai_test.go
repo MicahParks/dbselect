@@ -86,7 +86,7 @@ func TestChartByAI(t *testing.T) {
 	}
 
 	// Kept under another title, the statement is still the client's. Written over, it is the owner's.
-	update := func(id, title, sql string) {
+	update := func(id, title, sql string, author dbselectv1.ChartAuthor) {
 		t.Helper()
 		got, err := b.charts.GetChart(ctx, dbselectv1.GetChartRequest_builder{Id: proto.String(id)}.Build())
 		if err != nil {
@@ -95,15 +95,16 @@ func TestChartByAI(t *testing.T) {
 		c := got.GetChart()
 		c.SetTitle(title)
 		c.SetSql(sql)
+		c.SetAuthor(author)
 		if _, err := b.charts.UpdateChart(ctx, dbselectv1.UpdateChartRequest_builder{Chart: c}.Build()); err != nil {
 			t.Fatal(err)
 		}
 	}
-	update("reader-writes", "Kept", writes)
+	update("reader-writes", "Kept", writes, dbselectv1.ChartAuthor_CHART_AUTHOR_PERSON)
 	if err := run("reader-writes", "reader"); err == nil || scoresOf(t, b, opened["open"]) != before {
 		t.Errorf("a chart kept by its owner ran as the owner: %v", err)
 	}
-	update("login-gone-reads", "Mine", reads+" LIMIT 1")
+	update("login-gone-reads", "Mine", reads+" LIMIT 1", dbselectv1.ChartAuthor_CHART_AUTHOR_PERSON)
 	if err := run("login-gone-reads", "login-gone"); err != nil {
 		t.Errorf("a chart its owner wrote over: %v", err)
 	}

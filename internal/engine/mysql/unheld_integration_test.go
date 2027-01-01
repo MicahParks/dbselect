@@ -118,7 +118,7 @@ func TestReadOnlyUnheld(t *testing.T) {
 					t.Fatal(err)
 				}
 				defer conn.Close()
-				restore, err := readOnly(false, mariadb, true)(ctx, conn, "SELECT 1")
+				restore, err := readOnly(false, mariadb, true, &looked{})(ctx, conn, "SELECT 1")
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -154,6 +154,8 @@ func TestReadOnlyLogins(t *testing.T) {
 		last []string
 		// on has the login begin with its role turned on.
 		on bool
+		// namesake is what the login's name has at every host, where the login itself is made for the test's alone.
+		namesake string
 		// mariadb is for MariaDB alone, and public for its versions that grant to PUBLIC.
 		mariadb bool
 		public  bool
@@ -179,19 +181,32 @@ func TestReadOnlyLogins(t *testing.T) {
 		"a role it has not on":      {grants: []string{"SELECT ON unheld_login.* TO ME", "UPDATE ON unheld_login.* TO unheld_outer", "unheld_outer TO ME"}, why: "by a role, it has UPDATE"},
 		"a role's role":             {grants: []string{"SELECT ON unheld_login.* TO ME", "DROP ON unheld_login.* TO unheld_inner", "unheld_inner TO unheld_outer", "unheld_outer TO ME"}, why: "by a role, it has DROP"},
 		"another login's rights":    {mariadb: true, grants: []string{"SELECT ON unheld_login.* TO ME", "PROXY ON 'unheld_reader'@'localhost' TO ME"}, why: "act as another login"},
-		"what every login may do":   {first: []string{"CREATE DATABASE unheld_every", unnamed, "FLUSH PRIVILEGES"}, last: []string{"DELETE FROM mysql.db WHERE User = '' AND Db = 'unheld_every'", "FLUSH PRIVILEGES"}, grants: []string{"SELECT ON unheld_login.* TO ME"}, why: "every login do more than read in `unheld_every`"},
+		"what every login may do":   {first: []string{"CREATE DATABASE unheld_every", unnamed, "FLUSH PRIVILEGES"}, last: []string{"DELETE FROM mysql.db WHERE User = '' AND Db = 'unheld_every'", "FLUSH PRIVILEGES"}, grants: []string{"SELECT ON unheld_login.* TO ME"}, why: "lets it do more in `unheld_every` than its grants list"},
 		"that, reading the server":  {first: []string{"CREATE DATABASE unheld_every", unnamed, "FLUSH PRIVILEGES"}, last: []string{"DELETE FROM mysql.db WHERE User = '' AND Db = 'unheld_every'", "FLUSH PRIVILEGES"}, grants: []string{"SELECT ON *.* TO ME"}, why: "every login do more than read in `unheld_every`"},
-		"that, by a table's grant":  {first: []string{"CREATE DATABASE unheld_every", "CREATE TABLE unheld_every.t (id INT)", unnamed, "FLUSH PRIVILEGES"}, last: []string{"DELETE FROM mysql.db WHERE User = '' AND Db = 'unheld_every'", "FLUSH PRIVILEGES"}, grants: []string{"SELECT ON unheld_login.* TO ME", "SELECT ON unheld_every.t TO ME"}, why: "every login do more than read in `unheld_every`"},
-		"that, every schema seen":   {first: []string{"CREATE DATABASE unheld_every", unnamed, "FLUSH PRIVILEGES"}, last: []string{"DELETE FROM mysql.db WHERE User = '' AND Db = 'unheld_every'", "FLUSH PRIVILEGES"}, grants: []string{"SHOW DATABASES ON *.* TO ME", "SELECT ON unheld_login.* TO ME"}, why: "every login do more than read in `unheld_every`"},
-		"databases that are gone":   {first: []string{"INSERT INTO mysql.db (Host, Db, User, Create_priv, Insert_priv) VALUES ('%', 'test\\_%', '', 'Y', 'Y')", "FLUSH PRIVILEGES"}, last: []string{"DELETE FROM mysql.db WHERE User = '' AND Db LIKE 'test%'", "FLUSH PRIVILEGES"}, grants: []string{"SELECT ON unheld_login.* TO ME"}, why: "every login do more than read in `test_dbselect`"},
+		"that, by a table's grant":  {first: []string{"CREATE DATABASE unheld_every", "CREATE TABLE unheld_every.t (id INT)", unnamed, "FLUSH PRIVILEGES"}, last: []string{"DELETE FROM mysql.db WHERE User = '' AND Db = 'unheld_every'", "FLUSH PRIVILEGES"}, grants: []string{"SELECT ON unheld_login.* TO ME", "SELECT ON unheld_every.t TO ME"}, why: "lets it do more in `unheld_every` than its grants list"},
+		"that, every schema seen":   {first: []string{"CREATE DATABASE unheld_every", unnamed, "FLUSH PRIVILEGES"}, last: []string{"DELETE FROM mysql.db WHERE User = '' AND Db = 'unheld_every'", "FLUSH PRIVILEGES"}, grants: []string{"SHOW DATABASES ON *.* TO ME", "SELECT ON unheld_login.* TO ME"}, why: "lets it do more in `unheld_every` than its grants list"},
+		"databases that are gone":   {first: []string{"INSERT INTO mysql.db (Host, Db, User, Create_priv, Insert_priv) VALUES ('%', 'test\\_%', '', 'Y', 'Y')", "FLUSH PRIVILEGES"}, last: []string{"DELETE FROM mysql.db WHERE User = '' AND Db LIKE 'test%'", "FLUSH PRIVILEGES"}, grants: []string{"SELECT ON unheld_login.* TO ME"}, why: "lets it do more in `test_dbselect` than its grants list"},
+		"reads, and every view":     {grants: []string{"SHOW VIEW ON *.* TO ME", "SELECT ON unheld_login.* TO ME"}},
+		"a row for another host":    {first: []string{"CREATE DATABASE unheld_every", strings.Replace(unnamed, "'%'", "'nowhere.example.com'", 1), "FLUSH PRIVILEGES"}, last: []string{"DELETE FROM mysql.db WHERE User = '' AND Db = 'unheld_every'", "FLUSH PRIVILEGES"}, grants: []string{"SELECT ON *.* TO ME"}},
+		"its name elsewhere":        {namesake: "ALL ON unheld_every.*", first: []string{"CREATE DATABASE unheld_every", "CREATE TABLE unheld_every.t (id INT)"}, grants: []string{"SELECT ON *.* TO ME"}, why: "its name at another host may do more than read in `unheld_every`"},
+		"that, on a table":          {namesake: "INSERT ON unheld_login.o", grants: []string{"SELECT ON *.* TO ME"}, why: "its name at another host may do more than read in `unheld_login`"},
+		"that, on a routine":        {namesake: "EXECUTE ON PROCEDURE unheld_login.p", grants: []string{"SELECT ON *.* TO ME"}, why: "its name at another host may do more than read in `unheld_login`"},
+		"that, unread":              {namesake: "ALL ON unheld_every.*", first: []string{"CREATE DATABASE unheld_every", "CREATE TABLE unheld_every.t (id INT)"}, grants: []string{"SELECT ON unheld_login.* TO ME"}, why: "lets it do more in `unheld_every` than its grants list"},
+		"its name, that only reads": {namesake: "SELECT, SHOW VIEW ON unheld_login.*", grants: []string{"SELECT ON *.* TO ME"}},
+		"a schema of another case":  {first: []string{"CREATE DATABASE UNHELD_LOGIN", "CREATE TABLE UNHELD_LOGIN.t (id INT)", strings.Replace(unnamed, "unheld_every", "UNHELD_LOGIN", 1), "FLUSH PRIVILEGES"}, last: []string{"DROP DATABASE UNHELD_LOGIN", "DELETE FROM mysql.db WHERE User = '' AND Db = 'UNHELD_LOGIN'", "FLUSH PRIVILEGES"}, grants: []string{"SELECT ON unheld_login.* TO ME"}, why: "lets it do more in `UNHELD_LOGIN` than its grants list"},
 		"a grant to PUBLIC":         {public: true, first: []string{"CREATE DATABASE unheld_every", "GRANT INSERT ON unheld_every.* TO PUBLIC"}, last: []string{"REVOKE INSERT ON unheld_every.* FROM PUBLIC"}, grants: []string{"SELECT ON unheld_login.* TO ME"}, why: "INSERT on `unheld_every`.*, which this server gives every login"},
 		"a grant to PUBLIC to read": {public: true, first: []string{"CREATE DATABASE unheld_every", "GRANT SELECT ON unheld_every.* TO PUBLIC"}, last: []string{"REVOKE SELECT ON unheld_every.* FROM PUBLIC"}, grants: []string{"SELECT ON unheld_login.* TO ME"}},
 	}
 	unheldServers(t, func(t *testing.T, raw string, mariadb bool) {
 		ctx := t.Context()
 		root := enginetest.OpenURL(t, Driver{}, raw)
+		// from is where the server finds the test to come from.
+		var from string
+		if err := dbOf(root).db.QueryRowContext(ctx, "SELECT SUBSTRING_INDEX(USER(), '@', -1)").Scan(&from); err != nil {
+			t.Fatal(err)
+		}
 		drop := []string{
-			"DROP DATABASE IF EXISTS unheld_every", "DROP USER IF EXISTS 'unheld_reader'@'%'",
+			"DROP DATABASE IF EXISTS unheld_every", "DROP USER IF EXISTS 'unheld_reader'@'%'", "DROP USER IF EXISTS 'unheld_reader'@'" + from + "'",
 			"DROP ROLE IF EXISTS unheld_outer", "DROP ROLE IF EXISTS unheld_inner",
 		}
 		clear := func(more ...string) { enginetest.Try(t, root, append(slices.Clone(drop), more...)...) }
@@ -243,7 +258,7 @@ func TestReadOnlyLogins(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				restore, err := readOnly(false, mariadb, false)(ctx, conn, "SELECT 1")
+				restore, err := readOnly(false, mariadb, false, &looked{})(ctx, conn, "SELECT 1")
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -264,10 +279,18 @@ func TestReadOnlyLogins(t *testing.T) {
 				}
 				clear()
 				enginetest.Exec(t, root, "CREATE USER 'unheld_reader'@'%' IDENTIFIED BY 'unheld_Login1'", "CREATE ROLE unheld_outer", "CREATE ROLE unheld_inner")
+				me := "'unheld_reader'@'%'"
+				if l.namesake != "" {
+					me = "'unheld_reader'@'" + from + "'"
+					enginetest.Exec(t, root, "CREATE USER "+me+" IDENTIFIED BY 'unheld_Login1'")
+				}
 				t.Cleanup(func() { enginetest.Try(t, root, l.last...) })
 				enginetest.Exec(t, root, l.first...)
+				if l.namesake != "" {
+					enginetest.Exec(t, root, "GRANT "+l.namesake+" TO 'unheld_reader'@'%'")
+				}
 				for _, g := range l.grants {
-					enginetest.Exec(t, root, "GRANT "+strings.ReplaceAll(g, "ME", "'unheld_reader'@'%'"))
+					enginetest.Exec(t, root, "GRANT "+strings.ReplaceAll(g, "ME", me))
 				}
 				if l.on {
 					// To its own default roles MySQL adds one by TO, and MariaDB by FOR.
@@ -309,7 +332,7 @@ func TestReadOnlyRoleKept(t *testing.T) {
 			if _, err := conn.ExecContext(ctx, set); err != nil {
 				t.Fatal(err)
 			}
-			if why := mayWrite(ctx, conn, true); why != "" {
+			if why := mayWrite(ctx, conn, true, &looked{}); why != "" {
 				t.Errorf("with the role %q on: %s", on, why)
 			}
 			if err := conn.QueryRowContext(ctx, "SELECT COALESCE(CURRENT_ROLE(), '')").Scan(&role); err != nil || role != on {

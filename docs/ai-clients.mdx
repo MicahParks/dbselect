@@ -176,10 +176,12 @@ Where the table says none, **Read-only** needs an [AI login](#a-login-of-its-own
 
 On MySQL, MariaDB, and ClickHouse, dbSelect also refuses a statement that isn't plainly a read, before the database sees it. Those databases let some statements past their own read-only setting:
 
-| Database       | A read-only statement begins with                                                               | And holds no                                                      |
-| -------------- | ----------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| MySQL, MariaDB | `SELECT`, `WITH`, `TABLE`, `VALUES`, `SHOW`, `DESCRIBE`, `EXPLAIN`, `ANALYZE SELECT`, or `CALL` | `SELECT … INTO`, or a comment the server runs, such as `/*! … */` |
-| ClickHouse     | `SELECT`, `WITH`, `FROM`, `SHOW`, `DESCRIBE`, `EXPLAIN`, `EXISTS`, or `CHECK`                   | `INSERT`                                                          |
+| Database       | A read-only statement begins with                                                               | And holds no                                                                                                     |
+| -------------- | ----------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| MySQL, MariaDB | `SELECT`, `WITH`, `TABLE`, `VALUES`, `SHOW`, `DESCRIBE`, `EXPLAIN`, `ANALYZE SELECT`, or `CALL` | `SELECT … INTO`, `DELETE`, `UPDATE` other than in `FOR UPDATE`, or a comment the server runs, such as `/*! … */` |
+| ClickHouse     | `SELECT`, `WITH`, `FROM`, `SHOW`, `DESCRIBE`, `EXPLAIN`, `EXISTS`, or `CHECK`                   | `INSERT`                                                                                                         |
+
+`EXPLAIN ANALYZE` runs what it measures, so on MySQL and MariaDB it has to measure a read.
 
 Read-only stops what the database itself calls a write. It doesn't stop what a login's privileges allow outside the tables. That includes a function with effects, `COPY … TO PROGRAM`, reading or writing the server's files, and ending other sessions.
 
@@ -206,10 +208,22 @@ dbSelect reads the login's grants on the server before each statement, and refus
 - what the login holds on the server, a database, a table, a column, or a routine
 - what it holds through each role it may turn on, by default or not
 - what the server gives every login, such as the `test` database some installations leave open
+- what a login of the same name holds at another host: the server gives `ai@'10.%'` the database, table, and routine grants of `ai@'%'` too
 
 `SELECT`, `SHOW VIEW`, `SHOW DATABASES`, `PROCESS`, and the privileges that read a server's status are reads. Everything else counts as a write, `EXECUTE`, `FILE`, and `GRANT OPTION` included, and so does a grant dbSelect can't read.
 
-The refusal names what the login may do. The bar at the top of the workspace shows **AI read-only: refused** too, which opens [the login script](#have-dbselect-write-the-login). The login that script makes passes.
+The refusal names what the login may do. The bar at the top of the workspace shows **AI read-only: refused** too, which opens [the login script](#have-dbselect-write-the-login). The login that script makes passes, unless the server itself gives it more:
+
+- **Every login may write to a database.** Older MariaDB and MySQL installations leave `test` open so. `REVOKE` doesn't reach such a grant. As an administrator, run the following, on each node of a cluster:
+
+  ```sql
+  DELETE FROM mysql.db WHERE User = '';
+  FLUSH PRIVILEGES;
+  ```
+
+- **The login's name is taken at another host.** Give the AI login a name no other login has.
+
+Where the login can't read `mysql.db`, dbSelect tells what the server gives it by trying each database it sees, and remembers the answer for five minutes. Without `SELECT` on the grant tables, a grant on a single table to the same name at another host isn't seen.
 
 This applies to `query` and to a chart an AI client draws, on every access level. With **Approve each write** or **Read and write**, the client can read with `execute` instead.
 

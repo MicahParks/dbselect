@@ -38,7 +38,8 @@ type Syntax struct {
 	SlashComments bool
 	// NestedComments lets /* */ nest.
 	NestedComments bool
-	// CodeInComments runs what a /*! or /*M! comment holds, and takes a -- with no space after it for two minus signs.
+	// CodeInComments runs what a /*!, a /*M!, or a /*T! comment holds, and takes a -- with no space after it for two
+	// minus signs.
 	CodeInComments bool
 	// MetaCommands refuses a statement that starts with a backslash, as psql's commands do.
 	MetaCommands bool
@@ -447,8 +448,9 @@ func Words(sql string, syntax Syntax, n int) []string {
 	return out
 }
 
-// HidesCode reports text that a server may run and Words passes over as a comment: what MySQL's /*! or MariaDB's /*M!
-// holds, and what follows a carriage return alone, which ends a line's comment on PostgreSQL, SQL Server, and Firebird.
+// HidesCode reports text that a server may run and Words passes over as a comment: what MySQL's /*!, MariaDB's /*M!, or
+// TiDB's /*T! holds, and what follows a carriage return alone, which ends a line's comment on PostgreSQL, SQL Server,
+// and Firebird.
 func HidesCode(sql string, syntax Syntax) bool {
 	r := []rune(sql)
 	for i := 0; i < len(r); {
@@ -465,7 +467,7 @@ func HidesCode(sql string, syntax Syntax) bool {
 			if cr := slices.Index(r[i:next], '\r'); cr >= 0 && i+cr+1 < next {
 				return true
 			}
-		} else if syntax.CodeInComments && r[i] == '/' && at(r, i+1) == '*' && (at(r, i+2) == '!' || at(r, i+2) == 'M' && at(r, i+3) == '!') {
+		} else if syntax.CodeInComments && r[i] == '/' && at(r, i+1) == '*' && (at(r, i+2) == '!' || (at(r, i+2) == 'M' || at(r, i+2) == 'T') && at(r, i+3) == '!') {
 			return true
 		}
 		i = max(next, i+1)
@@ -611,6 +613,10 @@ func eachWord(sql string, syntax Syntax, f func(string) bool) {
 	for i := 0; i < len(r); {
 		if next := skipOpaque(r, i, syntax); next > i {
 			i = next
+			continue
+		}
+		if unicode.IsDigit(r[i]) {
+			i = numberEnd(r, i, syntax)
 			continue
 		}
 		if r[i] != '_' && !unicode.IsLetter(r[i]) {
@@ -795,6 +801,37 @@ func at(r []rune, i int) rune {
 func wordEnd(r []rune, i int, syntax Syntax) int {
 	for i < len(r) && (identRune(r[i]) || r[i] == '$' && syntax.DollarQuotes) {
 		i++
+	}
+	return i
+}
+
+// numberEnd is the index after the number at i: a server reads 1e5INTO as 1e5 and INTO, and T-SQL 1eINTO as 1e and INTO.
+func numberEnd(r []rune, i int, syntax Syntax) int {
+	digits := func(i int, more string) int {
+		for i < len(r) && (unicode.IsDigit(r[i]) || strings.ContainsRune(more, r[i])) {
+			i++
+		}
+		return i
+	}
+	if r[i] == '0' && (at(r, i+1) == 'x' || at(r, i+1) == 'X') {
+		return digits(i+2, "abcdefABCDEF")
+	}
+	i = digits(i, "")
+	if at(r, i) == '.' {
+		i = digits(i+1, "")
+	}
+	if at(r, i) != 'e' && at(r, i) != 'E' {
+		return i
+	}
+	power := i + 1
+	if at(r, power) == '+' || at(r, power) == '-' {
+		power++
+	}
+	switch end := digits(power, ""); {
+	case end > power:
+		return end
+	case syntax.GoBatches:
+		return i + 1
 	}
 	return i
 }

@@ -19,6 +19,16 @@ var chartAuthors = map[config.Author]dbselectv1.ChartAuthor{
 	config.AuthorAI:     dbselectv1.ChartAuthor_CHART_AUTHOR_AI_CLIENT,
 }
 
+// authorOf is whose a window says the statement it sends is.
+func authorOf(author dbselectv1.ChartAuthor) config.Author {
+	for known, a := range chartAuthors {
+		if a == author {
+			return known
+		}
+	}
+	return config.AuthorUnknown
+}
+
 // ClaimCharts records that the customer wrote the statements of charts saved before dbSelect kept who did.
 func (s *ChartService) ClaimCharts(ctx context.Context, req *dbselectv1.ClaimChartsRequest) (*dbselectv1.ClaimChartsResponse, error) {
 	claims := make([]chart.Claim, len(req.GetClaims()))
@@ -80,6 +90,9 @@ func (s *ChartService) drawChart(ctx context.Context, c chart.Chart, conn *sessi
 	drawn, err := s.drawAsAI(ctx, c, conn)
 	if cerr := new(connect.Error); c.Author == config.AuthorUnknown && errors.As(err, &cerr) {
 		return nil, unclaimed(cerr, true)
+	}
+	if c.Author == config.AuthorUnknown && err == nil {
+		drawn.SetAsAiLogin(true)
 	}
 	return drawn, err
 }

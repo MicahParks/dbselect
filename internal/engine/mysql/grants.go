@@ -8,6 +8,8 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"sync"
+	"time"
 
 	"github.com/go-sql-driver/mysql"
 
@@ -217,9 +219,9 @@ func (g *held) writes() string {
 }
 
 // covers reports a grant on database as a whole by its very name, which the server then reads before what it gives every
-// login there.
+// login there. Another case may be another database.
 func (g *held) covers(database string) bool {
-	return g.whole && (strings.EqualFold(g.database, database) || strings.EqualFold(unescaped.Replace(g.database), database))
+	return g.whole && (g.database == database || unescaped.Replace(g.database) == database)
 }
 
 // names reports a grant on something in database, or by a pattern that takes it in.
@@ -253,8 +255,9 @@ func (g *held) names(database string) bool {
 var unescaped = strings.NewReplacer(`\_`, `_`, `\%`, `%`)
 
 // mayWrite says what the connection's login may do beside reading, empty where that is nothing: by its own grants, by
-// those of each role it may turn on, and by what the server gives every login. What cannot be read counts as a write.
-func mayWrite(ctx context.Context, conn *sql.Conn, mariadb bool) string {
+// those of each role it may turn on, and by what the server gives it that no grant of its lists. What cannot be read
+// counts as a write.
+func mayWrite(ctx context.Context, conn *sql.Conn, mariadb bool, looked *looked) string {
 	own, why := grantsOf(ctx, conn, "SHOW GRANTS")
 	if why != "" {
 		return why
@@ -270,7 +273,7 @@ func mayWrite(ctx context.Context, conn *sql.Conn, mariadb bool) string {
 			return why
 		}
 	}
-	return everyoneWrites(ctx, conn, own)
+	return unlistedWrites(ctx, conn, own, looked)
 }
 
 // grantsOf reads what a SHOW GRANTS lists, and says what of it writes.
@@ -334,30 +337,102 @@ func rolesWrite(ctx context.Context, conn *sql.Conn, mariadb bool, roles []strin
 	return ""
 }
 
-// unnamedSQL finds a database in which the server lets every login write: a grant to the user with no name is one to
-// every user, and no SHOW GRANTS lists it. Older MariaDB makes one for test.
-const unnamedSQL = `
-SELECT Db FROM mysql.db WHERE User = '' AND 'Y' IN (
-    Insert_priv, Update_priv, Delete_priv, Create_priv, Drop_priv, Grant_priv, Index_priv, Alter_priv, Create_tmp_table_priv,
-    Lock_tables_priv, Create_view_priv, Create_routine_priv, Alter_routine_priv, Execute_priv, Event_priv, Trigger_priv)
-LIMIT 1`
+// from is the condition that a row of the grant tables, by its Host, is for where the session comes from: its address, or
+// the name the server found for it, whose address is then not known.
+const from = `(Host = '' OR SUBSTRING_INDEX(USER(), '@', -1) LIKE Host OR Host LIKE '%/%'
+    OR SUBSTRING_INDEX(USER(), '@', -1) REGEXP '[g-zG-Z]' AND Host REGEXP '^[0-9]')`
 
-// everyoneWrites says where the server gives every login more than reading, unlisted among own. Only a login that reads
-// the whole server may look. Any other is told by what it may do: open a database no grant of its own names, or change a
-// column in one that they name.
-func everyoneWrites(ctx context.Context, conn *sql.Conn, own []*held) string {
-	every := func(database string) string {
-		return "this server lets every login do more than read in " + quote(database)
+// namesake is the condition that a row is for the login's name at another host. The server picks one account of a name
+// for a session, and then gives it what every account of the name has on a database, a table, or a routine.
+const namesake = `User = LEFT(CURRENT_USER(), CHAR_LENGTH(CURRENT_USER()) - LOCATE('@', REVERSE(CURRENT_USER())))
+    AND Host <> SUBSTRING_INDEX(CURRENT_USER(), '@', -1)`
+
+const wholeWrites = `'Y' IN (
+    Insert_priv, Update_priv, Delete_priv, Create_priv, Drop_priv, Grant_priv, Index_priv, Alter_priv, Create_tmp_table_priv,
+    Lock_tables_priv, Create_view_priv, Create_routine_priv, Alter_routine_priv, Execute_priv, Event_priv, Trigger_priv)`
+
+// unlisted are the grants that reach the login and that no SHOW GRANTS of its own lists, each by the name of what it is
+// on. A grant to the user with no name is one to every user: older MariaDB makes one for test.
+var unlisted = []struct {
+	sql string
+	why func(on string) string
+}{
+	{"SELECT Db FROM mysql.db WHERE User = '' AND " + from + " AND " + wholeWrites + " LIMIT 1", everyLogin},
+	{"SELECT Db FROM mysql.db WHERE " + namesake + " AND " + from + " AND " + wholeWrites + " LIMIT 1", nameElsewhere},
+	{"SELECT Db FROM mysql.tables_priv WHERE " + namesake + " AND " + from + ` AND
+    (LOWER(Table_priv) NOT IN ('', 'select', 'show view', 'select,show view') OR LOWER(Column_priv) NOT IN ('', 'select')) LIMIT 1`, nameElsewhere},
+	{"SELECT Db FROM mysql.procs_priv WHERE " + namesake + " AND " + from + " AND LOWER(Proc_priv) NOT IN ('', 'show create routine') LIMIT 1", nameElsewhere},
+}
+
+func everyLogin(database string) string {
+	return "this server lets every login do more than read in " + quote(database) + ", until an administrator deletes the rows of mysql.db whose User is empty and runs FLUSH PRIVILEGES, on each node of a cluster"
+}
+
+func nameElsewhere(database string) string {
+	return "its name at another host may do more than read in " + quote(database) + ", and the server gives it the same: a login of another name has none of it"
+}
+
+// notListed is for a login that cannot read which of the two it is.
+func notListed(database string) string {
+	return "the server lets it do more in " + quote(database) + " than its grants list, by a row of mysql.db that an administrator can find: its User is empty, which is every login, or this login's name at another host"
+}
+
+// looked remembers the databases found to hold nothing unlisted, each for a while: a server may have thousands, and each
+// takes a request or two.
+type looked struct {
+	mu    sync.Mutex
+	own   string
+	until map[string]time.Time
+}
+
+const lookedFor = 5 * time.Minute
+
+// fresh are the databases to look at, for a login whose own grants are own.
+func (l *looked) fresh(own []*held, databases []string) []string {
+	var text strings.Builder
+	for _, g := range own {
+		fmt.Fprintf(&text, "%q %q\n", g.privileges, g.on)
 	}
-	unnamed, err := texts(ctx, conn, unnamedSQL)
-	switch {
-	case err == nil && len(unnamed) == 0:
-		return ""
-	case err == nil:
-		return every(unnamed[0])
-	case slices.ContainsFunc(own, func(g *held) bool { return g.global && slices.Contains(g.privileges, "SELECT") }):
-		return "dbSelect can't read mysql.db, which says what this server lets every login do"
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.own != text.String() || l.until == nil {
+		l.own, l.until = text.String(), map[string]time.Time{}
 	}
+	now := time.Now()
+	return slices.DeleteFunc(databases, func(d string) bool { return now.Before(l.until[d]) })
+}
+
+func (l *looked) reads(database string) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.until[database] = time.Now().Add(lookedFor)
+}
+
+// openSchemas are open to every login and take no write.
+var openSchemas = []string{"information_schema", "performance_schema", "metrics_schema"}
+
+// unlistedWrites says where the server lets the login do more than read by a grant that its own do not list. Only a login
+// that reads the grant tables is told. Any other is judged by what it may do: open a database no grant of its own names,
+// or change a column in one that they name.
+func unlistedWrites(ctx context.Context, conn *sql.Conn, own []*held, looked *looked) string {
+	var refused *mysql.MySQLError
+	for i, u := range unlisted {
+		on, err := texts(ctx, conn, u.sql)
+		switch {
+		case err == nil && len(on) > 0:
+			return u.why(on[0])
+		case err == nil:
+		case errors.As(err, &refused) && i == 0:
+			return judged(ctx, conn, own, looked)
+		// 1142, 1143, and 1146: the login may not read the table, or one of its columns, or there is none.
+		case refused == nil || !slices.Contains([]uint16{1142, 1143, 1146}, refused.Number):
+			return "dbSelect can't read what the server gives it beside its grants"
+		}
+	}
+	return ""
+}
+
+func judged(ctx context.Context, conn *sql.Conn, own []*held, looked *looked) string {
 	seen, err := texts(ctx, conn, "SELECT SCHEMA_NAME FROM information_schema.SCHEMATA")
 	if err != nil {
 		return "dbSelect can't read which databases it sees"
@@ -368,30 +443,40 @@ func everyoneWrites(ctx context.Context, conn *sql.Conn, own []*held) string {
 			seen = append(seen, database)
 		}
 	}
-	for _, database := range seen {
+	// Refused for a database the login has nothing in, though there be none of the name.
+	opens := func(database string) bool {
+		_, err := conn.ExecContext(ctx, "SHOW CREATE DATABASE "+quote(database))
+		var refused *mysql.MySQLError
+		return !errors.As(err, &refused) || refused.Number != accessDeniedToDatabase
+	}
+	// SELECT and SHOW VIEW on the whole server open every database, even where a partial revoke takes mysql away, and on
+	// TiDB SHOW DATABASES does too, mysql among them.
+	opensAll := slices.ContainsFunc(own, func(g *held) bool {
+		return g.global && (slices.Contains(g.privileges, "SELECT") || slices.Contains(g.privileges, "SHOW VIEW") ||
+			slices.Contains(g.privileges, "SHOW DATABASES") && opens("mysql"))
+	})
+	for _, database := range looked.fresh(own, seen) {
 		switch {
-		case strings.EqualFold(database, "information_schema"), strings.EqualFold(database, "performance_schema"):
+		case slices.Contains(openSchemas, strings.ToLower(database)):
 		case slices.ContainsFunc(own, func(g *held) bool { return g.covers(database) }):
-		case slices.ContainsFunc(own, func(g *held) bool { return g.names(database) }):
+		case opensAll || slices.ContainsFunc(own, func(g *held) bool { return g.names(database) }):
 			// A grant on a database is one on each of its tables, so any of them tells.
 			tables, err := texts(ctx, conn, "SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = ? LIMIT 1", database)
 			if err != nil {
-				return every(database)
+				return notListed(database)
 			}
 			for _, table := range tables {
 				written, err := texts(ctx, conn, "SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ? AND (PRIVILEGES LIKE '%insert%' OR PRIVILEGES LIKE '%update%') LIMIT 1", database, table)
 				if err != nil || len(written) > 0 {
-					return every(database)
+					return notListed(database)
 				}
 			}
 		default:
-			// Refused for a database the login has nothing in, though there be none of the name.
-			_, err := conn.ExecContext(ctx, "SHOW CREATE DATABASE "+quote(database))
-			var refused *mysql.MySQLError
-			if !errors.As(err, &refused) || refused.Number != accessDeniedToDatabase {
-				return every(database)
+			if opens(database) {
+				return notListed(database)
 			}
 		}
+		looked.reads(database)
 	}
 	return ""
 }

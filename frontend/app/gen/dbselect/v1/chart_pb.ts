@@ -345,8 +345,8 @@ export type Chart = Message<"dbselect.v1.Chart"> & {
   file?: FolderFile | undefined;
 
   /**
-   * author is who wrote the statement. Output only.
-   * Output only.
+   * author is who wrote the statement. An update that leaves the statement as it is kept leaves its author too. One that
+   * replaces it says whose the new one is: a window may hold a statement that another has taken the place of since.
    *
    * @generated from field: dbselect.v1.ChartAuthor author = 9;
    */

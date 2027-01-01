@@ -100,7 +100,7 @@ export function Tile({
     freshWaits,
     refetchInterval,
   });
-  const unclaimed = unclaimedOf(run.error);
+  const unclaimed = unclaimedOf(run);
   useImperativeHandle(ref, () => ({
     exported: () =>
       exportTileOf(title, tile.size, chart, run, () =>

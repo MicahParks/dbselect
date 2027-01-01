@@ -60,6 +60,8 @@ func TestHidesCode(t *testing.T) {
 	}{
 		"MySQL's comment":                    {sql: "SELECT 1 /*!50000 , 2 */", syntax: MySQL, want: true},
 		"MariaDB's comment":                  {sql: "SELECT 1 /*M! , 2 */", syntax: MySQL, want: true},
+		"TiDB's comment":                     {sql: "SELECT 1 /*T! , 2 */", syntax: MySQL, want: true},
+		"TiDB's comment of a feature":        {sql: "SELECT 1 /*T![ttl] , 2 */", syntax: MySQL, want: true},
 		"one in a string":                    {sql: "SELECT '/*! a */', `/*! b */`", syntax: MySQL},
 		"another database's":                 {sql: "SELECT 1 /*! , 2 */", syntax: PostgreSQL},
 		"a carriage return alone":            {sql: "SELECT 1 -- a\r; DELETE FROM b", syntax: PostgreSQL, want: true},

@@ -33,10 +33,47 @@ func TestUpdateOfAReplacedStatement(t *testing.T) {
 	if now, _ := s.Get(made.ID); now.Author != config.AuthorAI || now.Saved || now.SQL != replaced.SQL {
 		t.Errorf("the chart is now %+v", now)
 	}
+	shown.Author = config.AuthorAI
+	if _, err := s.Update(shown, true, nil, ""); !errors.Is(err, ErrChanged) {
+		t.Errorf("a save of it as the client's: %v", err)
+	}
 	shown.SQL = replaced.SQL
 	kept, err := s.Update(shown, true, nil, "")
 	if err != nil || kept.Author != config.AuthorAI || !kept.Saved {
 		t.Errorf("a save of the statement as it is: %+v, %v", kept, err)
+	}
+}
+
+// A saved chart's statement may change behind a window: by an import, or in its file. What the window then saves over it
+// is the statement it holds, by whoever wrote that one.
+func TestUpdateOverAnotherStatement(t *testing.T) {
+	for name, held := range map[string]config.Author{"an AI client's": config.AuthorAI, "nobody known's": config.AuthorUnknown, "the customer's": config.AuthorPerson} {
+		t.Run(name, func(t *testing.T) {
+			config, _ := newStore(t)
+			inFile, err := config.Create(bars("Scores"), true, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			filed, _, _ := inFolder(t)
+			inFolder, err := filed.Create(bars("Scores"), true, &folder.Place{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			for s, made := range map[*Store]Chart{config: inFile, filed: inFolder} {
+				revision := ""
+				if made.File != nil {
+					revision = made.File.Revision
+				}
+				window := made.Chart
+				window.SQL, window.Author = "DELETE FROM people RETURNING name, score", held
+				if kept, err := s.Update(window, true, nil, revision); err != nil || kept.Author != held {
+					t.Errorf("kept as %+v, %v", kept, err)
+				}
+				if now, _ := s.Get(made.ID); now.Author != held || now.SQL != window.SQL {
+					t.Errorf("the chart is now %+v", now)
+				}
+			}
+		})
 	}
 }
 

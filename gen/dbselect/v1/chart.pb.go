@@ -1735,8 +1735,8 @@ type Chart_builder struct {
 	CreateTime *timestamppb.Timestamp
 	// file is set on a chart kept in the folder, whose connection is empty.
 	File *FolderFile
-	// author is who wrote the statement. Output only.
-	// Output only.
+	// author is who wrote the statement. An update that leaves the statement as it is kept leaves its author too. One that
+	// replaces it says whose the new one is: a window may hold a statement that another has taken the place of since.
 	Author *ChartAuthor
 }
 

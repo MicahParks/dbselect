@@ -136,6 +136,59 @@ test("a chart that failed as the AI login says so, and is claimed there", async 
   expect(filed("0d03")?.byAI).toBe(false);
 });
 
+test("a chart drawn as the AI login says whose rows they are", async ({ page }) => {
+  await keep(
+    page,
+    [chart("0d01", "Orders", orders, "orders")],
+    [
+      {
+        id: "b001",
+        title: "Morning",
+        connection: savedConnectionName,
+        tiles: [{ chart: "0d01" }],
+      },
+    ],
+  );
+  await page.route("**/dbselect.v1.ChartService/RunChart", async (route) => {
+    const answer = await route.fetch();
+    const json = (await answer.json()) as object;
+    return route.fulfill({
+      response: answer,
+      json: filed("0d01")?.byAI === undefined ? { ...json, asAiLogin: true } : json,
+    });
+  });
+  const id = await connected(page);
+  await page.goto(`/c/${id}/dashboard/b001`);
+  await expect(page.locator("wa-chart")).toBeVisible();
+  await expect(page.getByText("only what the connection's AI login may read")).toBeVisible();
+
+  await page.goto(`/c/${id}/chart/0d01`);
+  await expect(page.locator("wa-chart")).toBeVisible();
+  const said = page.getByText("These are the rows the connection's AI login may read");
+  await expect(said).toBeVisible();
+  await looks(page, "A chart drawn as the AI login");
+  await page.getByRole("button", { name: "See the statement" }).click();
+  await page.getByRole("button", { name: "It's mine" }).click();
+  await expect(said).toHaveCount(0);
+  expect(filed("0d01")?.byAI).toBe(false);
+});
+
+test("a save of a statement that was replaced behind the window makes it nobody's", async ({
+  page,
+}) => {
+  await keep(page, [chart("0d01", "Orders", orders, "orders")]);
+  const id = await connected(page);
+  await page.goto(`/c/${id}/chart/0d01`);
+  await expect(page.locator("wa-chart")).toBeVisible();
+  // Another window, or an import, writes the customer's own in its place.
+  await keep(page, [{ ...chart("0d01", "Orders", refunds, "refunds"), byAI: false }]);
+  await page.getByRole("textbox", { name: "Chart title" }).fill("Renamed");
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(toast(page, "Saved Renamed")).toBeVisible();
+  expect(filed("0d01")?.sql).toBe(orders);
+  expect(filed("0d01")?.byAI).toBeUndefined();
+});
+
 test("a dashboard's charts are claimed together, each beside its statement", async ({ page }) => {
   await keep(
     page,

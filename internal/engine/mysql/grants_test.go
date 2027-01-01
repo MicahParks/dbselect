@@ -81,6 +81,7 @@ func TestGrantNames(t *testing.T) {
 		covers, names  bool
 	}{
 		"its name":              {line: "GRANT SELECT ON `shop`.* TO `ai`@`%`", database: "shop", covers: true, names: true},
+		"another case":          {line: "GRANT SELECT ON `shop`.* TO `ai`@`%`", database: "Shop", names: true},
 		"another":               {line: "GRANT SELECT ON `shop`.* TO `ai`@`%`", database: "shops"},
 		"an underscore escaped": {line: "GRANT SELECT ON `web\\_shop`.* TO `ai`@`%`", database: "web_shop", covers: true, names: true},
 		"an underscore":         {line: "GRANT SELECT ON `web_shop`.* TO `ai`@`%`", database: "webXshop", names: true},

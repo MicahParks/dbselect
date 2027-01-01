@@ -291,10 +291,10 @@ dbSelect 1.3.0 is the first version to note whether you or an AI client wrote a 
 
 Where it can't, dbSelect doesn't guess. That's each database marked "none" in [What read-only means](/docs/ai-clients#what-read-only-means), and a Galera cluster whose login may write.
 
-- **With an AI login**, the chart runs as that login. If it fails, its tab says which login it ran as.
+- **With an AI login**, the chart runs as that login, which may see fewer rows than yours. Its tab and its dashboard say so.
 - **With none**, the chart doesn't run until you say its statement is yours.
 
-A chart that waits, or that failed, shows its statement in its tab, with **It's mine** under it. Choose it once, and the chart runs as your login from then on.
+A chart that waits, or that failed, shows its statement in its tab, with **It's mine** under it. One that was drawn as the AI login has it in its **Statement** view. Choose it once, and the chart runs as your login from then on.
 
 On a dashboard, **See their statements…** lists every such chart with its statement. Check the ones that are yours, or all of them, and confirm.
 

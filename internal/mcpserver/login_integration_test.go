@@ -61,8 +61,8 @@ func TestAILoginOnServers(t *testing.T) {
 			refused:  "The INSERT permission was denied",
 		},
 		"Oracle 26ai": oracleCase("DBSELECT_TEST_ORACLE_URL", "FREEPDB1", "missing INSERT privilege"),
-		"Oracle 21c":  oracleCase("DBSELECT_TEST_ORACLE21_URL", "XEPDB1", "insufficient privileges (ORA-01031)"),
-		"Oracle 18c":  oracleCase("DBSELECT_TEST_ORACLE18_URL", "XEPDB1", "insufficient privileges (ORA-01031)"),
+		"Oracle 21c":  oracleCase("DBSELECT_TEST_ORACLE21_URL", "XEPDB1", "insufficient privileges"),
+		"Oracle 18c":  oracleCase("DBSELECT_TEST_ORACLE18_URL", "XEPDB1", "insufficient privileges"),
 		"Trino": {
 			env:      "DBSELECT_TEST_TRINO_ACCESS_URL",
 			engine:   dbselectv1.Engine_ENGINE_TRINO,

@@ -84,8 +84,11 @@ func TestChartOfUnknownAuthor(t *testing.T) {
 		t.Fatalf("seed: %v: %v", err, got)
 	}
 	before := scoresOf(t, b, opened["without"])
+	// asLogin is whether the last chart to run was drawn as the AI login for want of its author.
+	var asLogin bool
 	run := func(id, connection string) error {
-		_, err := b.charts.RunChart(ctx, dbselectv1.RunChartRequest_builder{Id: proto.String(id), ConnectionId: proto.String(opened[connection])}.Build())
+		drawn, err := b.charts.RunChart(ctx, dbselectv1.RunChartRequest_builder{Id: proto.String(id), ConnectionId: proto.String(opened[connection])}.Build())
+		asLogin = drawn.GetAsAiLogin()
 		return err
 	}
 	claim := func(claims ...*dbselectv1.ChartClaim) error {
@@ -120,6 +123,8 @@ func TestChartOfUnknownAuthor(t *testing.T) {
 			}
 			if err := run(connection+"-reads", connection); (err != nil) != (want.reads != "") || unclaimedIn(t, err) != want.reads {
 				t.Errorf("a chart that reads: %v, want it %q", err, want.reads)
+			} else if err == nil && !asLogin {
+				t.Error("a chart that reads was drawn as the AI login, and nothing says so")
 			}
 			if got := scoresOf(t, b, opened["without"]); got != before {
 				t.Fatalf("scores = %s, were %s", got, before)
@@ -131,8 +136,8 @@ func TestChartOfUnknownAuthor(t *testing.T) {
 	if err := run("holds-writes", "holds"); err == nil || unclaimedIn(t, err) != "" {
 		t.Errorf("a chart that writes, held to reading: %v", err)
 	}
-	if err := run("holds-reads", "holds"); err != nil {
-		t.Errorf("a chart that reads, held to reading: %v", err)
+	if err := run("holds-reads", "holds"); err != nil || asLogin {
+		t.Errorf("a chart that reads, held to reading: %v, as the AI login %v", err, asLogin)
 	}
 
 	// An edit of how it is drawn keeps what is not known of its statement.
@@ -150,6 +155,23 @@ func TestChartOfUnknownAuthor(t *testing.T) {
 		t.Errorf("after an edit of its title: %v", err)
 	}
 
+	// A window may hold a statement that another has taken the place of since. Its save is of that one, which is still
+	// nobody known's or an AI client's.
+	for held, want := range map[dbselectv1.ChartAuthor]config.Author{
+		dbselectv1.ChartAuthor_CHART_AUTHOR_UNSPECIFIED: config.AuthorUnknown,
+		dbselectv1.ChartAuthor_CHART_AUTHOR_AI_CLIENT:   config.AuthorAI,
+		dbselectv1.ChartAuthor_CHART_AUTHOR_PERSON:      config.AuthorPerson,
+	} {
+		c.SetId("galera-writes")
+		c.SetConnection("galera")
+		c.SetTitle("Held")
+		c.SetSql(writes + " -- as " + held.String())
+		c.SetAuthor(held)
+		if got, err := b.charts.UpdateChart(ctx, dbselectv1.UpdateChartRequest_builder{Chart: c}.Build()); err != nil || got.GetChart().GetAuthor() != held || author("galera-writes") != want {
+			t.Errorf("a statement held as %s was saved as %s, %v", held, got.GetChart().GetAuthor(), err)
+		}
+	}
+
 	// A claim is of the statement that was seen, and of every one named or none.
 	wantCode(t, claim(claimOf("without-writes", reads)), connect.CodeAborted)
 	wantCode(t, claim(claimOf("without-reads", reads), claimOf("without-writes", "SELECT 1")), connect.CodeAborted)
@@ -161,7 +183,7 @@ func TestChartOfUnknownAuthor(t *testing.T) {
 		t.Fatal(err)
 	}
 	for id, connection := range map[string]string{"without-reads": "without", "galera-reads": "galera", "galera-writer-reads": "galera-writer"} {
-		if err := run(id, connection); err != nil || author(id) != config.AuthorPerson {
+		if err := run(id, connection); err != nil || asLogin || author(id) != config.AuthorPerson {
 			t.Errorf("%s, claimed: %v", id, err)
 		}
 	}

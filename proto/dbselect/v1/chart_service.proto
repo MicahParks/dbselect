@@ -110,4 +110,7 @@ message RunChartResponse {
   uint64 row_count = 2;
   bool truncated = 3;
   uint64 duration_ms = 4;
+  // as_ai_login says the chart ran as the connection's AI login because its author is not known. That login may read
+  // other rows than the window's own, which ClaimCharts lets it run as.
+  bool as_ai_login = 5;
 }

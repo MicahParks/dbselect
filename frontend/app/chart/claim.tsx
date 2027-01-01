@@ -22,7 +22,7 @@ export function ClaimPane({
   onOpenInQuery,
 }: {
   chart: Chart;
-  unclaimed: Unclaimed;
+  unclaimed: Exclude<Unclaimed, "drawn">;
   onOpenInQuery: () => void;
 }) {
   return (

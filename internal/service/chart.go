@@ -67,7 +67,9 @@ func (s *ChartService) CreateChart(ctx context.Context, req *dbselectv1.CreateCh
 }
 
 func (s *ChartService) UpdateChart(ctx context.Context, req *dbselectv1.UpdateChartRequest) (*dbselectv1.UpdateChartResponse, error) {
-	c, err := s.charts.Update(chartConfig(req.GetChart()), req.GetChart().GetSaved(), placeOf(req.HasPlace(), req.GetPlace()), req.GetChart().GetFile().GetRevision())
+	sent := chartConfig(req.GetChart())
+	sent.Author = authorOf(req.GetChart().GetAuthor())
+	c, err := s.charts.Update(sent, req.GetChart().GetSaved(), placeOf(req.HasPlace(), req.GetPlace()), req.GetChart().GetFile().GetRevision())
 	if errors.Is(err, chart.ErrNotFound) {
 		return nil, errNoChart()
 	}

@@ -1274,6 +1274,7 @@ type RunChartResponse struct {
 	xxx_hidden_RowCount    uint64                 `protobuf:"varint,2,opt,name=row_count,json=rowCount"`
 	xxx_hidden_Truncated   bool                   `protobuf:"varint,3,opt,name=truncated"`
 	xxx_hidden_DurationMs  uint64                 `protobuf:"varint,4,opt,name=duration_ms,json=durationMs"`
+	xxx_hidden_AsAiLogin   bool                   `protobuf:"varint,5,opt,name=as_ai_login,json=asAiLogin"`
 	XXX_raceDetectHookData protoimpl.RaceDetectHookData
 	XXX_presence           [1]uint32
 	unknownFields          protoimpl.UnknownFields
@@ -1333,23 +1334,35 @@ func (x *RunChartResponse) GetDurationMs() uint64 {
 	return 0
 }
 
+func (x *RunChartResponse) GetAsAiLogin() bool {
+	if x != nil {
+		return x.xxx_hidden_AsAiLogin
+	}
+	return false
+}
+
 func (x *RunChartResponse) SetResult(v *ResultSet) {
 	x.xxx_hidden_Result = v
 }
 
 func (x *RunChartResponse) SetRowCount(v uint64) {
 	x.xxx_hidden_RowCount = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 4)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 5)
 }
 
 func (x *RunChartResponse) SetTruncated(v bool) {
 	x.xxx_hidden_Truncated = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 4)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 5)
 }
 
 func (x *RunChartResponse) SetDurationMs(v uint64) {
 	x.xxx_hidden_DurationMs = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 4)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 5)
+}
+
+func (x *RunChartResponse) SetAsAiLogin(v bool) {
+	x.xxx_hidden_AsAiLogin = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 5)
 }
 
 func (x *RunChartResponse) HasResult() bool {
@@ -1380,6 +1393,13 @@ func (x *RunChartResponse) HasDurationMs() bool {
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 3)
 }
 
+func (x *RunChartResponse) HasAsAiLogin() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 4)
+}
+
 func (x *RunChartResponse) ClearResult() {
 	x.xxx_hidden_Result = nil
 }
@@ -1399,6 +1419,11 @@ func (x *RunChartResponse) ClearDurationMs() {
 	x.xxx_hidden_DurationMs = 0
 }
 
+func (x *RunChartResponse) ClearAsAiLogin() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 4)
+	x.xxx_hidden_AsAiLogin = false
+}
+
 type RunChartResponse_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
@@ -1407,6 +1432,9 @@ type RunChartResponse_builder struct {
 	RowCount   *uint64
 	Truncated  *bool
 	DurationMs *uint64
+	// as_ai_login says the chart ran as the connection's AI login because its author is not known. That login may read
+	// other rows than the window's own, which ClaimCharts lets it run as.
+	AsAiLogin *bool
 }
 
 func (b0 RunChartResponse_builder) Build() *RunChartResponse {
@@ -1415,16 +1443,20 @@ func (b0 RunChartResponse_builder) Build() *RunChartResponse {
 	_, _ = b, x
 	x.xxx_hidden_Result = b.Result
 	if b.RowCount != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 4)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 5)
 		x.xxx_hidden_RowCount = *b.RowCount
 	}
 	if b.Truncated != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 4)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 5)
 		x.xxx_hidden_Truncated = *b.Truncated
 	}
 	if b.DurationMs != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 4)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 5)
 		x.xxx_hidden_DurationMs = *b.DurationMs
+	}
+	if b.AsAiLogin != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 5)
+		x.xxx_hidden_AsAiLogin = *b.AsAiLogin
 	}
 	return m0
 }
@@ -1470,13 +1502,14 @@ const file_dbselect_v1_chart_service_proto_rawDesc = "" +
 	"\x0fRunChartRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12#\n" +
 	"\rconnection_id\x18\x02 \x01(\tR\fconnectionId\x12\x1a\n" +
-	"\brevision\x18\x03 \x01(\tR\brevision\"\x9e\x01\n" +
+	"\brevision\x18\x03 \x01(\tR\brevision\"\xbe\x01\n" +
 	"\x10RunChartResponse\x12.\n" +
 	"\x06result\x18\x01 \x01(\v2\x16.dbselect.v1.ResultSetR\x06result\x12\x1b\n" +
 	"\trow_count\x18\x02 \x01(\x04R\browCount\x12\x1c\n" +
 	"\ttruncated\x18\x03 \x01(\bR\ttruncated\x12\x1f\n" +
 	"\vduration_ms\x18\x04 \x01(\x04R\n" +
-	"durationMs2\xbc\x04\n" +
+	"durationMs\x12\x1e\n" +
+	"\vas_ai_login\x18\x05 \x01(\bR\tasAiLogin2\xbc\x04\n" +
 	"\fChartService\x12R\n" +
 	"\n" +
 	"ListCharts\x12\x1e.dbselect.v1.ListChartsRequest\x1a\x1f.dbselect.v1.ListChartsResponse\"\x03\x90\x02\x01\x12G\n" +

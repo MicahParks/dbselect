@@ -46,7 +46,7 @@ import { countOf, formatDuration } from "~/lib/text";
 import { chartIcons } from "~/workspace/chart-list";
 import { useWorkspace } from "~/workspace/context";
 import { defaultPlace } from "~/workspace/place";
-import { ChangedOnDisk, OverwriteDialog } from "~/workspace/query-file";
+import { ChangedOnDisk, FileCallout, OverwriteDialog } from "~/workspace/query-file";
 import { hrefAfter, tabHref } from "~/workspace/store";
 import type { Route } from "./+types/chart";
 
@@ -141,7 +141,7 @@ function ChartPage({
   const image = useRef<ChartViewHandle>(null);
   const mine = runsOn(chart, connection);
   const { run, waiting: waitsToRun, start } = useChartRun(chart, connection.id, { enabled: mine });
-  const unclaimed = unclaimedOf(run.error);
+  const unclaimed = unclaimedOf(run);
   const folderReady = useFolderReady();
   const columns = useMemo(() => run.data?.result?.columns ?? [], [run.data]);
   const rows = useMemo(() => run.data?.result?.rows ?? [], [run.data]);
@@ -169,6 +169,7 @@ function ChartPage({
           title: title.trim(),
           connection: chart.connection,
           sql: chart.sql,
+          author: chart.author,
           spec: specInit(spec),
           saved: true,
           file: latest.file,
@@ -421,7 +422,9 @@ function ChartPage({
           See the statement
         </wa-button>
       </ErrorCallout>
-      {unclaimed && <ClaimPane chart={chart} unclaimed={unclaimed} onOpenInQuery={openInQuery} />}
+      {unclaimed === "failed" && (
+        <ClaimPane chart={chart} unclaimed="failed" onOpenInQuery={openInQuery} />
+      )}
     </div>
   ) : rows.length === 0 ? (
     <div className="pane-state">
@@ -493,6 +496,20 @@ function ChartPage({
           {countOf(rows.length, "row")} are drawn. Settings, General sets how many are kept.
         </p>
       )}
+      {unclaimed === "drawn" && (
+        <FileCallout
+          variant="warning"
+          actions={
+            <wa-button size="s" appearance="outlined" onClick={() => setView("statement")}>
+              See the statement
+            </wa-button>
+          }
+        >
+          These are the rows the connection's AI login may read, which may be fewer than yours may:
+          the chart was saved before dbSelect noted who wrote its statement. Say it's yours, and it
+          runs as your login.
+        </FileCallout>
+      )}
       {save.error && (
         <div className="pane-alert">
           <ErrorCallout title="The chart was not saved" error={save.error} onRetry={saveNow} />
@@ -539,7 +556,7 @@ function ChartPage({
           ))}
       </TabPanel>
       <TabPanel base={base} name="statement" active={view === "statement"} className="chart-panel">
-        <ChartStatement chart={chart} onOpenInQuery={openInQuery} />
+        <ChartStatement chart={chart} unclaimed={unclaimed} onOpenInQuery={openInQuery} />
       </TabPanel>
 
       {board.dialog}

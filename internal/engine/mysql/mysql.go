@@ -317,14 +317,15 @@ func (dr Driver) open(ctx context.Context, p engine.Params, setup ...string) (en
 	if p.SSH != nil {
 		d.info.SSHHost = p.SSH.Host
 	}
+	mariadb, looked := d.info.Engine == dbselectv1.Engine_ENGINE_MARIADB, &looked{}
 	d.Runner = sqldb.New(d.db, source, sqldb.Kit{
 		Dialect:       dialect,
 		Syntax:        d.syntax,
 		SyntaxOf:      syntaxOf,
 		Drains:        true,
 		Column:        column,
-		ReadOnly:      readOnly(p.ReadOnly, d.info.Engine == dbselectv1.Engine_ENGINE_MARIADB, false),
-		Vouched:       readOnly(p.ReadOnly, d.info.Engine == dbselectv1.Engine_ENGINE_MARIADB, true),
+		ReadOnly:      readOnly(p.ReadOnly, mariadb, false, looked),
+		Vouched:       readOnly(p.ReadOnly, mariadb, true, looked),
 		OneConnection: p.OneConnection,
 		Affected:      affected,
 		Transaction:   transaction,

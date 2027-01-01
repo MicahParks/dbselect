@@ -118,7 +118,7 @@ func TestReadOnlyQueryWrites(t *testing.T) {
 						t.Fatal(err)
 					}
 					defer conn.Close()
-					restore, err := readOnly(false, server.want == dbselectv1.Engine_ENGINE_MARIADB, true)(ctx, conn, "SELECT 1")
+					restore, err := readOnly(false, server.want == dbselectv1.Engine_ENGINE_MARIADB, true, &looked{})(ctx, conn, "SELECT 1")
 					if err != nil {
 						t.Fatal(err)
 					}

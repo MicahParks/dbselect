@@ -519,7 +519,9 @@ function DashboardPage({
           }
         >
           {unclaimed.length === 1 ? "One chart here was" : `${unclaimed.length} charts here were`}{" "}
-          saved before dbSelect noted who wrote a chart's statement. Say{" "}
+          saved before dbSelect noted who wrote a chart's statement, so{" "}
+          {unclaimed.length === 1 ? "it waits, or shows" : "each waits, or shows"} only what the
+          connection's AI login may read. Say{" "}
           {unclaimed.length === 1 ? "it's yours, and it runs" : "which are yours, and they run"} as
           your login.
         </FileCallout>
