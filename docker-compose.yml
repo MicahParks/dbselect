@@ -7,8 +7,18 @@
 #   docker compose up -d --wait
 name: dbselect
 services:
+  # PostgreSQL's image with the extensions pldbgapi, which steps through a function, and HypoPG, which plans with an
+  # index that isn't there: the debugger's and the index report's tests need them.
   postgres: &postgres
-    image: postgres:19
+    image: dbselect-postgres:19
+    build: &postgres-build
+      args:
+        VERSION: 19
+      dockerfile_inline: |
+        ARG VERSION
+        FROM postgres:$$VERSION
+        RUN apt-get update -qq && apt-get install -qq -y --no-install-recommends \
+            postgresql-$$PG_MAJOR-pldebugger postgresql-$$PG_MAJOR-hypopg && rm -rf /var/lib/apt/lists/*
     # Kerberos signs in to the database kerberos alone (postgres-hba), with the keytab the KDC writes and reads at
     # each sign-in, so a re-keyed realm needs no restart. Every session's suites share the server: one e2e run's
     # workers alone come near the default 100 connections, so it takes 500.
@@ -23,7 +33,7 @@ services:
       - -c
       - krb_server_keyfile=/kerberos/postgres.keytab
       - -c
-      - shared_preload_libraries=pg_stat_statements
+      - shared_preload_libraries=pg_stat_statements,plugin_debugger
     environment:
       POSTGRES_USER: dbselect
       POSTGRES_PASSWORD: dbselect
@@ -46,33 +56,54 @@ services:
   # oldest does not count its statements, so that the slow query report is tried on such a server too.
   postgres-14:
     <<: *postgres
-    image: postgres:14
+    image: dbselect-postgres:14
+    build:
+      <<: *postgres-build
+      args:
+        VERSION: 14
     command: ["postgres", "-c", "max_connections=500", "-c", "hba_file=/etc/postgresql/pg_hba.conf",
-              "-c", "ident_file=/etc/postgresql/pg_ident.conf", "-c", "krb_server_keyfile=/kerberos/postgres.keytab"]
+              "-c", "ident_file=/etc/postgresql/pg_ident.conf", "-c", "krb_server_keyfile=/kerberos/postgres.keytab",
+              "-c", "shared_preload_libraries=plugin_debugger"]
     profiles: [versions]
     ports:
       - "5414:5432"
   postgres-15:
     <<: *postgres
-    image: postgres:15
+    image: dbselect-postgres:15
+    build:
+      <<: *postgres-build
+      args:
+        VERSION: 15
     profiles: [versions]
     ports:
       - "5415:5432"
   postgres-16:
     <<: *postgres
-    image: postgres:16
+    image: dbselect-postgres:16
+    build:
+      <<: *postgres-build
+      args:
+        VERSION: 16
     profiles: [versions]
     ports:
       - "5416:5432"
   postgres-17:
     <<: *postgres
-    image: postgres:17
+    image: dbselect-postgres:17
+    build:
+      <<: *postgres-build
+      args:
+        VERSION: 17
     profiles: [versions]
     ports:
       - "5417:5432"
   postgres-18:
     <<: *postgres
-    image: postgres:18
+    image: dbselect-postgres:18
+    build:
+      <<: *postgres-build
+      args:
+        VERSION: 18
     profiles: [versions]
     ports:
       - "5418:5432"
