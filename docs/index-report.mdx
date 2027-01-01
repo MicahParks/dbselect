@@ -1,6 +1,8 @@
 The index report shows which indexes no query reads, which cover the same columns as another, and which foreign keys have none. It also lists the slowest queries, and suggests indexes for them. It writes the statements for the changes you check, and you run them yourself.
 
-The report reads only the catalog and the statistics your database already keeps. It reads no rows of your tables, runs none of your queries, and changes nothing, not even a setting. Queries are planned only when you ask for [missing indexes](#find-missing-indexes).
+The report reads only the catalog and the statistics your database already keeps. It reads no rows of your tables, runs none of your queries, and changes nothing, not even a setting.
+
+Queries are planned only when you ask for [missing indexes](#find-missing-indexes). On SQLite, that also reads some rows: up to 10,000 of each table a query reads in full.
 
 ## Run a report
 

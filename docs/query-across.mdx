@@ -64,7 +64,7 @@ The plan follows the statement at the cursor as you write, and marks each table 
 
 While the query runs, the same list counts the rows and bytes that have arrived. Afterward, the result's bar counts the connections it read, such as **2 connections**. Choose it to open **What each connection was sent**.
 
-dbSelect always asks for only the columns you use. It sends a condition if the server is sure to return every row that meets it, then checks each row again itself. A condition that stays here is listed with the reason.
+dbSelect always asks for only the columns you use. It sends a condition if the server is sure to return every row that meets it, then checks each row again itself. If a condition compares one column with a value and stays here, the plan gives the reason. It doesn't list other conditions that stay here, such as `lower(email) = 'a@b.c'` or an `OR` of two columns.
 
 | Condition                                          | Sent to the server                                                        |
 | -------------------------------------------------- | ------------------------------------------------------------------------- |

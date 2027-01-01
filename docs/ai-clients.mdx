@@ -197,9 +197,11 @@ While a connection is on **Read-only** or **Approve each write** for AI clients,
 
 For certainty, give the connection's AI clients a login that can't write. No setting in dbSelect is as strong as a login the database itself refuses. The mark describes the window's own login, so it isn't shown for a connection with an AI login.
 
-### On a Galera cluster
+### On Galera, TiDB, and Vitess
 
-A Galera cluster takes no `XA` transaction, and an ordinary read-only transaction can be ended by the statement in it. So there, an AI client's statement runs only as a login that can do nothing but read.
+A Galera cluster, TiDB, and Vitess take no `XA` transaction, and nothing else there holds every statement to reading. In a Galera cluster, a statement can end an ordinary read-only transaction. TiDB and Vitess write on in a session that's set to read-only.
+
+So on these servers, an AI client's statement runs only as a login that can do nothing but read.
 
 That login is the [AI login](#a-login-of-its-own) if the connection has one, and the connection's own if not.
 
@@ -241,7 +243,7 @@ The AI login's password is kept like the connection's own: in the system keyring
 
 A login that can't write is the one guarantee an AI client doesn't write. With one, **Read-only** is offered on every database.
 
-Where the database enforces read-only too, both hold. Where it can't, `query` runs one statement at a time as the AI login, and the login refuses a write. On a [Galera cluster](#on-a-galera-cluster), dbSelect first checks that the login only reads.
+Where the database enforces read-only too, both hold. Where it can't, `query` runs one statement at a time as the AI login, and the login refuses a write. On [Galera, TiDB, and Vitess](#on-galera-tidb-and-vitess), dbSelect first checks that the login only reads.
 
 ### Have dbSelect write the login
 
@@ -317,7 +319,7 @@ If you keep [saved work as files](/docs/saved-files), the client sees what the f
 
 `query` always runs read-only, even on a connection with **Approve each write** or **Read and write**. On a database that can't enforce read-only, `query` runs only on a **Read-only** connection with an AI login, one statement at a time. On any other connection there it refuses, and tells the client to use `execute`, which reads too.
 
-On a [Galera cluster](#on-a-galera-cluster), `query` runs only as a login that can do nothing but read.
+On [Galera, TiDB, and Vitess](#on-galera-tidb-and-vitess), `query` runs only as a login that can do nothing but read.
 
 Both tools return a list of results, each numbered by its statement. A statement that returns none gives one entry with what it did.
 
@@ -329,14 +331,16 @@ A statement that returns several results, such as a procedure that selects twice
 
 On a connection with **Approve each write**, an AI client reads as it does with **Read-only**, and asks you before it writes. What it sends to `execute` or `dump_database` waits in dbSelect's window until you approve or refuse it.
 
-The database decides what is a write. A write sent to `query` is refused by the database, even one hidden in a function or a common table expression. The client can then send it to `execute`, which always asks.
+The database decides what is a write. A write sent to `query` is refused, even one hidden in a function or a common table expression. The client can then send it to `execute`, which always asks.
+
+On MySQL, MariaDB, and ClickHouse, dbSelect refuses some statements itself, [before the database sees them](#what-read-only-means).
 
 Some databases can't refuse every write in a statement that reads, so there every statement waits for you, a read too:
 
 - OpenSearch, Trino, and Firebird, whose read-only statement still lets some writes through
 - SQL Server, Oracle, MongoDB, and DynamoDB, which have no read-only statement
 - Redis® and Valkey, which run any command the login may
-- a [Galera cluster](#on-a-galera-cluster), unless the client's login can only read
+- [Galera, TiDB, and Vitess](#on-galera-tidb-and-vitess), unless the client's login can only read
 
 There `query` is refused and tells the client to use `execute`. An AI client can't draw a chart there either, since a chart's statement runs again each time you open it.
 

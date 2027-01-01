@@ -63,7 +63,7 @@ MariaDB's reports each InnoDB table's **Read** and **Read from disk**, and a fil
 
 A filesort that merged passes from a file is marked as a spill, and a table read mostly from disk as a disk read. MariaDB's plan shows no `LIMIT`, so only a table that returned ten times its estimated rows is marked as a misestimate.
 
-A typed `EXPLAIN ANALYZE` or `EXPLAIN FORMAT=TREE` on MySQL, or `ANALYZE FORMAT=JSON` or `EXPLAIN FORMAT=JSON` on MariaDB, is drawn as a plan too ([SQL editor](/docs/sql-editor#run-your-own-explain)). MySQL's `EXPLAIN ANALYZE` of a write changes no rows, but MariaDB's `ANALYZE` of one does.
+A typed `EXPLAIN ANALYZE` or `EXPLAIN FORMAT=TREE` on MySQL, or `ANALYZE FORMAT=JSON` or `EXPLAIN FORMAT=JSON` on MariaDB, is drawn as a plan too ([SQL editor](/docs/sql-editor#run-your-own-explain)). From 9.7, MySQL answers a plain `EXPLAIN` with the same tree, which shows as text. MySQL's `EXPLAIN ANALYZE` of a write changes no rows, but MariaDB's `ANALYZE` of one does.
 
 On MySQL, **Explain analyze** needs 8.0.18 or later. MySQL's tree has no plan for an `UPDATE` or `DELETE` of one table, nor, on 8.0, for an `INSERT … VALUES`. There the plan is one step, `<not executable by iterator executor>`, and **Explain analyze** doesn't run it.
 
@@ -151,9 +151,9 @@ There's no **Switch database**, since every database on the server is already a 
 
 MySQL and MariaDB enforce read-only for an AI client. Its `query` tool runs each statement by itself in a read-only `XA` transaction, rolled back after. No statement can commit or end it. dbSelect also refuses a statement that isn't plainly a read ([What read-only means](/docs/ai-clients#what-read-only-means)).
 
-A Galera cluster takes no `XA` transaction. There, an AI client's statement runs only as a login that can do nothing but read, which dbSelect checks in the server's grants before each statement.
+A Galera cluster, TiDB, and Vitess take no `XA` transaction. There, an AI client's statement runs only as a login that can do nothing but read, which dbSelect checks in the server's grants before each statement.
 
-**Read-only login for AI clients…**, in the connection menu, writes the script for one that passes ([On a Galera cluster](/docs/ai-clients#on-a-galera-cluster)).
+**Read-only login for AI clients…**, in the connection menu, writes the script for one that passes ([On Galera, TiDB, and Vitess](/docs/ai-clients#on-galera-tidb-and-vitess)).
 
 It doesn't stop what a powerful user may do outside the tables, such as reading the server's files with `LOAD_FILE()`, or what a procedure or a function does there. The bar at the top of the workspace marks such a login with **AI read-only: privileged login**.
 

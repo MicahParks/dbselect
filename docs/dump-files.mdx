@@ -22,6 +22,8 @@ These dumps open, of PostgreSQL®, MySQL, and MariaDB®:
 
 A plain SQL dump also opens compressed, as a `.gz`, `.zst`, `.lz4`, `.bz2`, or `.xz` file.
 
+In some compressed files, rows far into a large dump take longer to show, since dbSelect unpacks the file from its start to reach them. They are files made with `zstd --long` or `zstd --ultra -20` and higher, and those `xz -7` to `-9` packed as one block.
+
 A SQL Server `.bak` file [opens too](/docs/backup-files). These don't: `mongodump` archives, Oracle® Data Pump files, SQL Server `.bacpac` files, and encrypted dumps. dbSelect says which one a file is. Unpack a directory-format dump that was put into a `.tar` file first.
 
 ## See what the file is
@@ -105,7 +107,7 @@ To list the lost rows with SQL first, [join the dump with the live database](/do
 
 ## Compare it with a file
 
-See what changed between two dumps, or between a dump and a CSV, Excel, JSON, or dBASE file, or a [SQL Server backup](/docs/backup-files). Neither side is written.
+See what changed between two dumps, or between a dump and a CSV, Excel, OpenDocument, JSON, or dBASE file, or a [SQL Server backup](/docs/backup-files). Neither side is written.
 
 1. Open the table in the dump and choose **Compare with a file…** under its **Table actions** (⋮).
 2. Give the path of the other dump or the file.
