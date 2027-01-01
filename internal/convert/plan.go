@@ -69,6 +69,7 @@ type Plan struct {
 	made     *engine.ConvertTarget
 	exact    bool
 	cascades cascades
+	parts    map[string]engine.PartitionOf
 }
 
 // Table is one table's plan.
@@ -92,6 +93,9 @@ type Table struct {
 
 	// inline are the kinds of the keys and the checks in the statement that makes the table.
 	inline []string
+	// links are the foreign keys among them, and remake the statement with some of them, and its bare form.
+	links  []inlineKey
+	remake func(keep []inlineKey) (create, bare engine.Statement, err error)
 
 	from    *dbselectv1.RelationDetails
 	data    engine.DataTable
@@ -270,14 +274,14 @@ func isTable(r *dbselectv1.RelationDetails) bool {
 
 // choose reads the tables the spec names, or every one. A partition is its table's, and no table of its own.
 func (p *Plan) choose(ctx context.Context, snapshot *engine.SchemaSnapshot, spec Spec) error {
-	partitions := map[string]bool{}
-	for _, r := range snapshot.Relations {
-		for _, part := range r.GetPartitions() {
-			partitions[part.GetName()] = true
-		}
+	var err error
+	if p.parts, err = engine.PartitionsOf(ctx, p.Source.DB, p.Source.Schema); err != nil {
+		return err
 	}
 	for _, r := range snapshot.Relations {
-		if isTable(r) && (spec.Tables != nil || !partitions[r.GetName()]) {
+		// One whose table is in another schema is converted here or nowhere.
+		of, part := p.parts[r.GetName()]
+		if isTable(r) && (spec.Tables != nil || !part || of.Schema != p.Source.Schema) {
 			p.Tables = append(p.Tables, &Table{Source: r.GetName(), Rows: r.GetEstimatedRows(), from: r})
 		}
 	}
@@ -625,6 +629,9 @@ func (p *Plan) types(ctx context.Context, t *Table) error {
 	if len(t.copied()) == 0 {
 		t.problem("no column of it is converted")
 	}
+	if t.data.Hidden != "" {
+		t.problem("%s, and a conversion copies every row or none: convert as a login that sees them all", t.data.Hidden)
+	}
 	identities := 0
 	for _, c := range t.copied() {
 		var ok bool
@@ -688,7 +695,7 @@ func (p *Plan) types(ctx context.Context, t *Table) error {
 // numbered reports a default that takes its number from a sequence, as PostgreSQL's serial does.
 func (p *Plan) numbered(c *Column) bool {
 	e := p.parse(c.details.GetDefaultValue(), nil)
-	return e != nil && e.op == opSequence
+	return e != nil && e.uncast().op == opSequence
 }
 
 func (p *Plan) parse(text string, columns []string) *expr {
@@ -740,15 +747,24 @@ func (p *Plan) remain(remains []engine.Remainder, snapshot *engine.SchemaSnapsho
 		p.Left = append(p.Left, left)
 	}
 	p.Left = append(p.Left, Left{Kind: "grants", Name: p.Source.Schema, Why: "a login of the target gets its rights from you"})
+	divided := map[string]string{}
+	for _, of := range p.parts {
+		if of.Schema == p.Source.Schema {
+			divided[of.Table] = of.Key
+		}
+	}
 	for _, t := range p.Tables {
-		if len(t.from.GetPartitions()) > 0 || t.from.GetPartitionKey() != "" {
-			t.Left = append(t.Left, Left{Kind: "partitions", Name: t.Source, Table: t.Source, Why: "every row goes into one table", Source: t.from.GetPartitionKey()})
+		if key, ok := divided[t.Source]; ok {
+			t.Left = append(t.Left, Left{Kind: "partitions", Name: t.Source, Table: t.Source, Why: "every row goes into one table", Source: "PARTITION BY " + key})
 		}
 	}
 }
 
 // compare says how text compares otherwise in the target.
 func (p *Plan) compare() {
+	if i := slices.IndexFunc(p.Tables, func(t *Table) bool { return t.data.Unsure != "" }); i >= 0 {
+		p.Notes = append(p.Notes, "In the source, "+p.Tables[i].data.Unsure+".")
+	}
 	folds, keeps := 0, 0
 	for _, t := range p.Tables {
 		for _, c := range t.copied() {

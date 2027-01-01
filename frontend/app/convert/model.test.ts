@@ -16,6 +16,7 @@ import {
   answerOf,
   changedText,
   editedColumn,
+  findingText,
   kindsOf,
   made,
   merged,
@@ -40,6 +41,20 @@ const long = finding({
   type: "text",
   choices: [ConversionChoice.FIT, ConversionChoice.SKIP],
   blocking: true,
+});
+
+describe("findingText", () => {
+  it("says what becomes of a name that JSON holds twice", () => {
+    const twice = finding({
+      column: "doc",
+      issue: ConversionIssue.REPEATED_NAME,
+      rows: 1n,
+      example: '{"a": 1, "a": 2}',
+    });
+    expect(findingText(twice, "jsonb", "PostgreSQL")).toBe(
+      '1 row holds a name twice in one object, and jsonb keeps one of them, like {"a": 1, "a": 2}.',
+    );
+  });
 });
 
 describe("specsOf", () => {

@@ -94,6 +94,8 @@ type DataColumn struct {
 	// Tagged is a column whose Read begins a value with a letter for the class it is stored in. A reader puts a b
 	// before one that the driver hands over as bytes.
 	Tagged bool
+	// Text writes what Read gives as the column's text, for a type whose database writes none that holds all of it.
+	Text func(value []byte) []byte
 	// Compare orders two values of a KindOwn as Order does, by their bytes where nil.
 	Compare func(a, b []byte) int
 	// Arg is the parameter that holds a value, its text or its bytes where nil.
@@ -140,6 +142,10 @@ type DataTable struct {
 	NoSync, NoInsert string
 	// Moves says why the table's rows may change under a snapshot; empty where they cannot.
 	Moves string
+	// Hidden says why the login may be shown fewer rows than the table holds, or other values; empty where it is not.
+	Hidden string
+	// Unsure says why that cannot be known for this login.
+	Unsure string
 	// Sorted is the SELECT that reads rows in an order, where the engine's own would hold them all in memory; nil where
 	// it does not.
 	Sorted func(selected, from, where, order string) string

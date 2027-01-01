@@ -15280,6 +15280,7 @@ type EditableExport struct {
 	xxx_hidden_Rows        uint64                 `protobuf:"varint,2,opt,name=rows"`
 	xxx_hidden_Bytes       uint64                 `protobuf:"varint,3,opt,name=bytes"`
 	xxx_hidden_LeftOut     *[]*LeftOutColumn      `protobuf:"bytes,4,rep,name=left_out,json=leftOut"`
+	xxx_hidden_Hidden      *string                `protobuf:"bytes,5,opt,name=hidden"`
 	XXX_raceDetectHookData protoimpl.RaceDetectHookData
 	XXX_presence           [1]uint32
 	unknownFields          protoimpl.UnknownFields
@@ -15344,23 +15345,38 @@ func (x *EditableExport) GetLeftOut() []*LeftOutColumn {
 	return nil
 }
 
+func (x *EditableExport) GetHidden() string {
+	if x != nil {
+		if x.xxx_hidden_Hidden != nil {
+			return *x.xxx_hidden_Hidden
+		}
+		return ""
+	}
+	return ""
+}
+
 func (x *EditableExport) SetPath(v string) {
 	x.xxx_hidden_Path = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 4)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 5)
 }
 
 func (x *EditableExport) SetRows(v uint64) {
 	x.xxx_hidden_Rows = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 4)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 5)
 }
 
 func (x *EditableExport) SetBytes(v uint64) {
 	x.xxx_hidden_Bytes = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 4)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 5)
 }
 
 func (x *EditableExport) SetLeftOut(v []*LeftOutColumn) {
 	x.xxx_hidden_LeftOut = &v
+}
+
+func (x *EditableExport) SetHidden(v string) {
+	x.xxx_hidden_Hidden = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 5)
 }
 
 func (x *EditableExport) HasPath() bool {
@@ -15384,6 +15400,13 @@ func (x *EditableExport) HasBytes() bool {
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 2)
 }
 
+func (x *EditableExport) HasHidden() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 4)
+}
+
 func (x *EditableExport) ClearPath() {
 	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
 	x.xxx_hidden_Path = nil
@@ -15399,6 +15422,11 @@ func (x *EditableExport) ClearBytes() {
 	x.xxx_hidden_Bytes = 0
 }
 
+func (x *EditableExport) ClearHidden() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 4)
+	x.xxx_hidden_Hidden = nil
+}
+
 type EditableExport_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
@@ -15407,6 +15435,8 @@ type EditableExport_builder struct {
 	Bytes *uint64
 	// left_out are the columns the file does not have, since the database alone writes them or no cell holds them.
 	LeftOut []*LeftOutColumn
+	// hidden says why the login may have been shown fewer rows than the table holds, or other values.
+	Hidden *string
 }
 
 func (b0 EditableExport_builder) Build() *EditableExport {
@@ -15414,18 +15444,22 @@ func (b0 EditableExport_builder) Build() *EditableExport {
 	b, x := &b0, m0
 	_, _ = b, x
 	if b.Path != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 4)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 5)
 		x.xxx_hidden_Path = b.Path
 	}
 	if b.Rows != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 4)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 5)
 		x.xxx_hidden_Rows = *b.Rows
 	}
 	if b.Bytes != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 4)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 5)
 		x.xxx_hidden_Bytes = *b.Bytes
 	}
 	x.xxx_hidden_LeftOut = &b.LeftOut
+	if b.Hidden != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 5)
+		x.xxx_hidden_Hidden = b.Hidden
+	}
 	return m0
 }
 
@@ -31259,12 +31293,13 @@ const file_dbselect_v1_dbselect_service_proto_rawDesc = "" +
 	"\x18ExportForEditingResponse\x129\n" +
 	"\bprogress\x18\x01 \x01(\v2\x1b.dbselect.v1.ExportProgressH\x00R\bprogress\x121\n" +
 	"\x04done\x18\x02 \x01(\v2\x1b.dbselect.v1.EditableExportH\x00R\x04doneB\a\n" +
-	"\x05event\"\x85\x01\n" +
+	"\x05event\"\x9d\x01\n" +
 	"\x0eEditableExport\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x12\x12\n" +
 	"\x04rows\x18\x02 \x01(\x04R\x04rows\x12\x14\n" +
 	"\x05bytes\x18\x03 \x01(\x04R\x05bytes\x125\n" +
-	"\bleft_out\x18\x04 \x03(\v2\x1a.dbselect.v1.LeftOutColumnR\aleftOut\"?\n" +
+	"\bleft_out\x18\x04 \x03(\v2\x1a.dbselect.v1.LeftOutColumnR\aleftOut\x12\x16\n" +
+	"\x06hidden\x18\x05 \x01(\tR\x06hidden\"?\n" +
 	"\rLeftOutColumn\x12\x16\n" +
 	"\x06column\x18\x01 \x01(\tR\x06column\x12\x16\n" +
 	"\x06reason\x18\x02 \x01(\tR\x06reason\"9\n" +

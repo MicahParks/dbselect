@@ -135,6 +135,12 @@ func (*DB) DataDialect() engine.DataDialect { return dataDialect }
 const alwaysIdentitySQL = `
 SELECT column_name FROM all_tab_identity_cols WHERE owner = :1 AND table_name = :2 AND generation_type = 'ALWAYS'`
 
+// policiesSQL counts the policies on a table's reads that this login is not exempt from.
+const policiesSQL = `
+SELECT COUNT(*) FROM all_policies
+WHERE object_owner = :1 AND object_name = :2 AND enable = 'YES' AND sel = 'YES'
+  AND USER <> 'SYS' AND NOT EXISTS (SELECT 1 FROM session_privs WHERE privilege = 'EXEMPT ACCESS POLICY')`
+
 func (d *DB) DataTable(ctx context.Context, schema, name string) (engine.DataTable, error) {
 	r, err := d.Relation(ctx, schema, name)
 	if err != nil {
@@ -155,6 +161,13 @@ func (d *DB) DataTable(ctx context.Context, schema, name string) (engine.DataTab
 	})
 	if always != "" {
 		t.NoInsert = "its identity column " + always + " is GENERATED ALWAYS, which Oracle gives no number but its own"
+	}
+	hidden := 0
+	if err := d.db.QueryRowContext(ctx, policiesSQL, schema, name).Scan(&hidden); err != nil {
+		return engine.DataTable{}, fmt.Errorf("failed to read the table's policies: %w", err)
+	}
+	if hidden > 0 {
+		t.Hidden = "a policy of Virtual Private Database may hide some of its rows or values from this login"
 	}
 	return t, nil
 }

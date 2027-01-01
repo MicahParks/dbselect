@@ -1108,6 +1108,8 @@ message EditableExport {
   uint64 bytes = 3;
   // left_out are the columns the file does not have, since the database alone writes them or no cell holds them.
   repeated LeftOutColumn left_out = 4;
+  // hidden says why the login may have been shown fewer rows than the table holds, or other values.
+  string hidden = 5;
 }
 
 message LeftOutColumn {

@@ -55,6 +55,8 @@ type ColumnType struct {
 	EmptyNull bool
 	// Doubles is a KindJSON whose numbers past a 64-bit integer are kept as 64-bit floats.
 	Doubles bool
+	// OneName is a KindJSON that keeps one value of a name an object holds twice, or refuses it.
+	OneName bool
 	// Narrow is a KindText kept in the database's own character set: ConvertTarget.Holds.
 	Narrow bool
 	// Labels are the values an enum takes, in their order.
@@ -202,6 +204,9 @@ type ConvertTarget struct {
 	SoleIdentity bool
 	// Inline is an engine that takes a table's keys and checks only as the table is made.
 	Inline bool
+	// Orphans counts, by the table referenced, the rows of the table it is given whose key has no row there, for an
+	// engine that keeps a key its rows break.
+	Orphans string
 	// RowBytes bounds the bytes of a table's columns together where the engine refuses a longer row, and Width is
 	// what a column adds; 0 where there is no limit.
 	RowBytes int

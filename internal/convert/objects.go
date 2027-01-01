@@ -7,6 +7,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"google.golang.org/protobuf/proto"
+
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
 	"github.com/MicahParks/dbselect/internal/datacompare"
 	"github.com/MicahParks/dbselect/internal/engine"
@@ -357,29 +359,38 @@ func (p *Plan) objects(ctx context.Context, t *Table, names *namer) {
 		for _, o := range after {
 			if o.change.HasAddConstraint() {
 				inline, t.inline = append(inline, o.change.GetAddConstraint()), append(t.inline, o.kind)
+				if o.references != "" {
+					t.links = append(t.links, inlineKey{name: o.name, references: o.references})
+				}
 				continue
 			}
 			rest = append(rest, o)
 		}
 		after = rest
 	}
-	create, err := d.CreateTableWith(rel, spec, inline)
+	t.remake = func(keep []inlineKey) (create, bare engine.Statement, err error) {
+		keys := slices.DeleteFunc(slices.Clone(inline), func(c *dbselectv1.ConstraintSpec) bool {
+			link := func(k inlineKey) bool { return k.name == c.GetName() }
+			return slices.ContainsFunc(t.links, link) && !slices.ContainsFunc(keep, link)
+		})
+		if create, err = d.CreateTableWith(rel, spec, keys); err != nil || !slices.ContainsFunc(t.copied(), func(c *Column) bool { return c.unread }) {
+			return create, bare, err
+		}
+		plain := proto.CloneOf(spec)
+		for i, c := range t.copied() {
+			if c.unread {
+				plain.GetColumns()[i].SetDefaultValue("")
+			}
+		}
+		bare, err = d.CreateTableWith(rel, plain, keys)
+		return create, bare, err
+	}
+	create, bare, err := t.remake(t.links)
 	if err != nil {
 		t.problem("its CREATE TABLE cannot be written: %s", err)
 		return
 	}
-	t.Create = []engine.Statement{create}
-	if slices.ContainsFunc(t.Columns, func(c *Column) bool { return c.unread && c.Why == "" }) {
-		for i, c := range t.copied() {
-			if c.unread {
-				spec.GetColumns()[i].SetDefaultValue("")
-			}
-		}
-		if t.bare, err = d.CreateTableWith(rel, spec, inline); err != nil {
-			t.problem("its CREATE TABLE cannot be written: %s", err)
-			return
-		}
-	}
+	t.Create, t.bare = []engine.Statement{create}, bare
 	ctx = engine.WithTable(ctx, p.Target.Schema, t.Target, t.Create)
 	if comments := p.comments(t); len(comments) > 0 {
 		stmts, err := p.Target.DB.PlanAlter(ctx, p.Target.Schema, t.Target, comments)
@@ -523,7 +534,7 @@ func (p *Plan) comments(t *Table) []*dbselectv1.TableChange {
 }
 
 func (p *Plan) writer(t *Table) *writer {
-	return &writer{e: p.made.Expressions, quote: p.Target.DB.DataDialect().Quote, column: func(source string) *Column {
+	return &writer{e: p.made.Expressions, source: p.Source.DB.Info().Engine, target: p.Target.DB.Info().Engine, quote: p.Target.DB.DataDialect().Quote, column: func(source string) *Column {
 		if c := t.column(source); c != nil && c.Why == "" {
 			return c
 		}
@@ -579,9 +590,21 @@ func (p *Plan) fallback(t *Table, c *Column) {
 	t.Left = append(t.Left, Left{Kind: "default", Name: c.Source, Table: t.Source, Why: why, Source: text})
 }
 
+var castKinds = map[string]engine.DataKind{
+	"date": engine.KindDate, "timestamp": engine.KindTimestamp, "timestamp without time zone": engine.KindTimestamp, "timestamp with time zone": engine.KindInstant,
+}
+
 // defaulted is a default in the target's SQL.
 func (c *Column) defaulted(w *writer, e *expr) string {
 	kind := c.holds.Kind
+	// SQLite's clock has no zone but UTC.
+	utc := w.source == dbselectv1.Engine_ENGINE_SQLITE
+	// A value is made the column's own type as it is kept, whatever it was before.
+	if e.op == opCast && e.size == "" && (e.args[0].op == opNow || e.args[0].op == opUTC || e.args[0].op == opToday) && c.from.t.Kind == castKinds[e.text] {
+		if e = e.args[0]; c.from.t.Kind == engine.KindDate {
+			e = &expr{op: opToday}
+		}
+	}
 	switch e.op {
 	case opText, opNumber, opBool, opBytes:
 		value := c.literal(w, e)
@@ -595,13 +618,17 @@ func (c *Column) defaulted(w *writer, e *expr) string {
 		if c.from.carried {
 			break
 		}
+		utc = utc || e.op == opUTC
 		if kind == engine.KindDate {
+			if utc {
+				return w.fail("it is the day in UTC")
+			}
 			return w.e.Today
 		}
 		if kind != engine.KindTimestamp && kind != engine.KindInstant {
 			break
 		}
-		if e.op == opUTC || c.from.t.Kind == engine.KindInstant && kind == engine.KindTimestamp {
+		if kind == engine.KindTimestamp && utc || c.from.t.Kind == engine.KindInstant && kind == engine.KindTimestamp {
 			return w.e.UTC
 		}
 		if w.e.NowDigits && c.holds.Fraction > 0 {
@@ -609,6 +636,9 @@ func (c *Column) defaulted(w *writer, e *expr) string {
 		}
 		return w.e.Now
 	case opToday:
+		if utc {
+			return w.fail("it is the day in UTC")
+		}
 		if kind == engine.KindDate || kind == engine.KindTimestamp && c.from.t.Kind == engine.KindDate {
 			return w.e.Today
 		}

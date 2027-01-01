@@ -26,7 +26,7 @@ func Rules(e dbselectv1.Engine, condition string, columns []string) ([]Rule, boo
 	if root == nil {
 		return nil, false
 	}
-	return rulesOf(root)
+	return rulesOf(root.uncast())
 }
 
 var swapped = map[string]string{"=": "=", "<>": "<>", "<": ">", "<=": ">=", ">": "<", ">=": "<="}

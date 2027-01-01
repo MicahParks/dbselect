@@ -94,15 +94,13 @@ func Read(ctx context.Context, db engine.Filler, schema string) (*Facts, error) 
 	if err := g.Wait(); err != nil {
 		return nil, err
 	}
-	partitions := map[string]bool{}
-	for _, r := range snapshot.Relations {
-		for _, part := range r.GetPartitions() {
-			partitions[part.GetName()] = true
-		}
+	partitions, err := engine.PartitionsOf(ctx, db, schema)
+	if err != nil {
+		return nil, err
 	}
 	for _, r := range snapshot.Relations {
 		table := r.GetKind() == dbselectv1.RelationKind_RELATION_KIND_TABLE || r.GetKind() == dbselectv1.RelationKind_RELATION_KIND_PARTITIONED_TABLE
-		if table && !partitions[r.GetName()] {
+		if _, part := partitions[r.GetName()]; table && !part {
 			f.tables = append(f.tables, &tableFacts{schema: schema, name: r.GetName(), rel: r})
 		}
 	}

@@ -57,6 +57,8 @@ type outColumn struct {
 	name string
 	declared
 	so span
+	// truths are the texts that false and true had.
+	truths [2]string
 }
 
 // NewWriter writes to a file, which it may read back.
@@ -164,6 +166,23 @@ func (w *Writer) begin() (err error) {
 	}
 	w.open()
 	return w.write(rows)
+}
+
+// value is the type's, which for a boolean of a column that may hold anything takes one text for each truth: the rows
+// before one that is no boolean are written again as the text they had.
+func (c *outColumn) value(text string) (parquet.Value, bool) {
+	v, ok := c.columnType.value(text)
+	if !ok || !c.exact || c.kind != kindBoolean {
+		return v, ok
+	}
+	had := &c.truths[0]
+	if v.Boolean() {
+		had = &c.truths[1]
+	}
+	if *had == "" {
+		*had = text
+	}
+	return v, *had == text
 }
 
 // fit makes the column's type hold text, and reports whether it had to change.
@@ -311,7 +330,15 @@ func (w *Writer) replay(path string) error {
 	fit := make([]func(string) string, len(all))
 	for i := range all {
 		all[i] = i
-		if !w.columns[i].inUTC {
+		switch had := w.columns[i].truths; {
+		case had != [2]string{}:
+			fit[i] = func(text string) string {
+				if text == "true" {
+					return had[1]
+				}
+				return had[0]
+			}
+		case !w.columns[i].inUTC:
 			fit[i] = Fit(file.Columns[i], nil, w.engine)
 		}
 	}

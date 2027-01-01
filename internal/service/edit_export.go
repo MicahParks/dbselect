@@ -44,7 +44,7 @@ func (s *Service) ExportForEditing(ctx context.Context, req *dbselectv1.ExportFo
 	buf := bufio.NewWriterSize(counted, exportBuffer)
 	sent := time.Now()
 	what := datacompare.EditExport{Table: req.GetTable(), Filters: req.GetFilters(), Where: req.GetWhere()}
-	rows, left, err := datacompare.Export(ctx, datacompare.Side{DB: db, Schema: req.GetSchema()}, what, buf, func(rows int) {
+	rows, left, hidden, err := datacompare.Export(ctx, datacompare.Side{DB: db, Schema: req.GetSchema()}, what, buf, func(rows int) {
 		if time.Since(sent) < exportProgress {
 			return
 		}
@@ -67,7 +67,7 @@ func (s *Service) ExportForEditing(ctx context.Context, req *dbselectv1.ExportFo
 	case err != nil:
 		return rpcError(db, err)
 	}
-	done := dbselectv1.EditableExport_builder{Path: proto.String(path), Rows: proto.Uint64(uint64(rows)), Bytes: proto.Uint64(counted.n)}
+	done := dbselectv1.EditableExport_builder{Path: proto.String(path), Rows: proto.Uint64(uint64(rows)), Bytes: proto.Uint64(counted.n), Hidden: proto.String(hidden)}
 	for _, c := range left {
 		done.LeftOut = append(done.LeftOut, dbselectv1.LeftOutColumn_builder{Column: proto.String(c.Column), Reason: proto.String(c.Why)}.Build())
 	}

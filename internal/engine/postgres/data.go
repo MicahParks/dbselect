@@ -123,6 +123,16 @@ func (d *PostgreSQL) DataTable(ctx context.Context, schema, name string) (engine
 	if err := d.pool.QueryRow(ctx, parentSQL, schema, name).Scan(&t.Only); err != nil {
 		return engine.DataTable{}, fmt.Errorf("failed to read the table's inheritance: %w", err)
 	}
+	if t.Hidden, err = d.hidden(ctx, schema, name); err != nil {
+		return engine.DataTable{}, err
+	}
+	if r.GetKind() == dbselectv1.RelationKind_RELATION_KIND_PARTITIONED_TABLE {
+		more, err := d.partitionTriggers(ctx, schema, name)
+		if err != nil {
+			return engine.DataTable{}, err
+		}
+		t.Triggers = append(t.Triggers, more...)
+	}
 	return t, nil
 }
 

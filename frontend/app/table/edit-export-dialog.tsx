@@ -45,6 +45,7 @@ export function EditExportDialog({
       done={(n) => `Wrote ${countOf(n, "row")}.`}
       note={(wrote) => {
         const left = wrote && "leftOut" in wrote ? wrote.leftOut.map((c) => c.column) : [];
+        const hidden = wrote && "hidden" in wrote ? wrote.hidden : "";
         return (
           <>
             Once it is edited and saved, bring it back with <b>Compare with a file…</b> in the
@@ -56,6 +57,7 @@ export function EditExportDialog({
                 <span className="mono">{listOf(left)}</span>.
               </>
             )}
+            {hidden && <> It may not have all the table holds: {hidden}.</>}
           </>
         );
       }}

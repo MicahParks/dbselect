@@ -115,6 +115,10 @@ func (c *DataConn) ReadData(ctx context.Context, st engine.DataStatement, column
 					text = append(append(text, 'b'), v...)
 					break
 				}
+				if columns[i].Text != nil {
+					text = append(text, columns[i].Text(v)...)
+					break
+				}
 				if c.r.kit.Format == nil || columns[i].Type.Kind == engine.KindBytes {
 					out[i] = v
 					continue

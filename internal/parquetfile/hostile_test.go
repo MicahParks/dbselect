@@ -356,3 +356,47 @@ func deltaLengths(count, length int) []byte {
 	}
 	return append(out, more...)
 }
+
+// A list's last row goes on until the next page begins another, so the page after the last that holds a value would be
+// read to see whether it does, and no check has seen it.
+func TestPageAfterTheLast(t *testing.T) {
+	const count, length = 20_000, 100_000
+	levels := func(n int, level byte) []byte {
+		run := append(binary.AppendUvarint(nil, uint64(n)<<1), level)
+		return append(binary.LittleEndian.AppendUint32(nil, uint32(len(run))), run...)
+	}
+	page := func(n int, encoding format.Encoding, values []byte) []byte {
+		body := slices.Concat(levels(n, 0), levels(n, 1), values)
+		h := &format.PageHeader{Type: format.DataPage, UncompressedPageSize: int32(len(body)), CompressedPageSize: int32(len(body))}
+		h.DataPageHeader.Valid = true
+		h.DataPageHeader.V = format.DataPageHeader{NumValues: int32(n), Encoding: encoding, DefinitionLevelEncoding: format.RLE, RepetitionLevelEncoding: format.RLE}
+		header, err := thrift.Marshal(compactProtocol, h)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return append(header, body...)
+	}
+	first := page(1, format.Plain, []byte{1, 0, 0, 0, 'a'})
+	second := page(count, format.DeltaByteArray, append(deltaLengths(count, length), bytes.Repeat([]byte("x"), length)...))
+	body := slices.Concat([]byte(magic), first, second)
+	m := &format.FileMetaData{Version: 1, NumRows: 1, Schema: make([]format.SchemaElement, 2)}
+	m.Schema[0].Name = "schema"
+	m.Schema[0].NumChildren.V, m.Schema[0].NumChildren.Valid = 1, true
+	m.Schema[1].Name = "v"
+	m.Schema[1].Type.V, m.Schema[1].Type.Valid = format.ByteArray, true
+	m.Schema[1].RepetitionType.V, m.Schema[1].RepetitionType.Valid = format.Repeated, true
+	size := int64(len(body) - len(magic))
+	m.RowGroups = []format.RowGroup{{NumRows: 1, TotalByteSize: size, Columns: []format.ColumnChunk{{MetaData: format.ColumnMetaData{
+		Type: format.ByteArray, Encoding: []format.Encoding{format.Plain, format.DeltaByteArray}, PathInSchema: []string{"v"}, Codec: format.Uncompressed,
+		NumValues: 1, TotalUncompressedSize: size, TotalCompressedSize: size, DataPageOffset: int64(len(magic)),
+	}}}}}
+	footer, err := thrift.Marshal(compactProtocol, m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	file := withFooter(body, footer)
+	took := allocated(func() { err = readAll(t, file, 0) })
+	if err != nil || took > 64<<20 {
+		t.Errorf("a file of %d KB took %d MB of memory: %v", len(file)>>10, took>>20, err)
+	}
+}

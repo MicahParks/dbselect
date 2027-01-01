@@ -50,6 +50,8 @@ enum ConversionIssue {
   CONVERSION_ISSUE_DUPLICATE = 8;
   // ORPHAN is a foreign key's rows that reference none.
   CONVERSION_ISSUE_ORPHAN = 9;
+  // REPEATED_NAME is JSON with a name twice in one object, of which the target keeps one.
+  CONVERSION_ISSUE_REPEATED_NAME = 10;
 }
 
 enum ConversionChoice {

@@ -32,6 +32,7 @@ var conversionIssues = [...]dbselectv1.ConversionIssue{
 	convert.IssueEmpty:      dbselectv1.ConversionIssue_CONVERSION_ISSUE_EMPTY,
 	convert.IssueTwice:      dbselectv1.ConversionIssue_CONVERSION_ISSUE_DUPLICATE,
 	convert.IssueOrphan:     dbselectv1.ConversionIssue_CONVERSION_ISSUE_ORPHAN,
+	convert.IssueNames:      dbselectv1.ConversionIssue_CONVERSION_ISSUE_REPEATED_NAME,
 }
 
 var conversionChoices = [...]dbselectv1.ConversionChoice{

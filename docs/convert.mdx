@@ -15,6 +15,8 @@ The source can also be a file you have open: an [Access database](/docs/access-f
 
 To start from one table, choose **Convert to another database…** under its **Table actions** and pick where it goes.
 
+Sign in to the source with a login that sees every row. The plan stops at a table if a policy may hide some of its rows from your login, or if a column is masked. That covers PostgreSQL's row-level security, SQL Server's security policies, and Oracle®'s Virtual Private Database.
+
 The tables are made in a schema or database that already exists. dbSelect never drops, empties, or changes a table that is already there. A name that is taken stops the plan until you give the new table another or uncheck it.
 
 ## Review the plan
@@ -27,7 +29,7 @@ The plan is everything the conversion will do, before anything is written.
 />
 
 - **Types.** Each column gets the target type that holds all its values, and you can type another. The plan notes a column whose type changes meaning, such as a time zone the target doesn't keep.
-- **Names.** Names take the target's own case, such as `ORDER_ID` on Oracle®, or stay exactly as they are. Two names that would become one stop the plan until you rename one.
+- **Names.** Names take the target's own case, such as `ORDER_ID` on Oracle, or stay exactly as they are. Two names that would become one stop the plan until you rename one.
 - **Rows.** A `WHERE` on a table copies only the rows that match. A column can be left out.
 - **SQL.** The statements that make the tables, keys, and indexes are listed. Save them as a file, or open them in the SQL editor.
 
@@ -42,6 +44,7 @@ Some values don't fit another database's types. The check finds each one, with a
 | A date it has no form for, such as `0000-00-00` | Keep it as text, store `NULL`, or leave the rows out          |
 | A character outside its character set           | Use a wider type, write `?`, or leave the rows out            |
 | Empty text on Oracle, which stores it as `NULL` | Accept `NULL`, or leave the rows out                          |
+| JSON with a name twice in one object            | Keep it as text, store `NULL`, or leave the rows out          |
 | Two rows that its primary key takes for one     | Copy only one of them with a `WHERE`, or change the source    |
 
 The check also finds rows that another unique key or a foreign key would refuse. They are copied, and the key is listed as left behind.
@@ -52,8 +55,12 @@ Nothing is cut, rounded, or replaced unless you choose it, and the report counts
 
 Convert moves tables with their rows, keys, indexes, and identity columns. It also moves the checks, defaults, and comments the target can hold. Everything else is listed under **Left behind**.
 
+An identity goes on from the highest number copied, so a `WHERE` that leaves out the latest rows makes their numbers free again.
+
 - **Views, routines, and triggers** are listed with their source, so you can write them again in the target's SQL.
 - **Parts of a table without a match** are listed too, such as a full-text index or a check that calls the source's own function.
+- **A check or default that could mean something else** is listed with its own SQL and not made. Examples are a cast that rounds, a length in bytes, text compared by its order, and `''` on Oracle.
+- **A foreign key** is listed if its rows break it, if the table it references failed, or if you canceled first.
 
 A generated column becomes a plain one that holds the values it had. SQL Server's `rowversion` and the rights granted on the source aren't copied.
 
@@ -81,13 +88,13 @@ dbSelect reads the source as it was when the conversion began, if the database c
 
 Convert works between any two of these databases, and between two of the same one.
 
-| Database        | What to know                                                                                                                                     |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| PostgreSQL      | An array, a range, or an interval becomes text in another database. A domain becomes the type beneath it.                                        |
-| MySQL, MariaDB® | An `enum` becomes text with a check, and a `set` becomes text. A table can't be made in a transaction, so a crash can leave an unfinished table. |
-| SQLite          | A column holds any type of value, so a value that doesn't match its column's declared type is one to decide on.                                  |
-| SQL Server      | It refuses a foreign key whose deletes reach a table by two ways. That key is made without its `ON DELETE`, which is listed as left behind.      |
-| Oracle          | Empty text becomes `NULL`. A `DATE` holds a time too, so it becomes a timestamp in another database.                                             |
+| Database        | What to know                                                                                                                                                                                                                                                                                                                  |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| PostgreSQL      | An array, a range, or an interval becomes text in another database. A domain becomes the type beneath it. A partitioned table becomes one table.                                                                                                                                                                              |
+| MySQL, MariaDB® | An `enum` becomes text with a check, and a `set` becomes text. A table can't be made in a transaction, so a crash can leave an unfinished table.                                                                                                                                                                              |
+| SQLite          | A column holds any type of value, so a value that doesn't match its column's declared type is one to decide on. Its `CURRENT_TIMESTAMP` is in UTC, and the new default is too. A time with an offset is stored in UTC, so `12:00:00+02:00` becomes `10:00:00`.                                                                |
+| SQL Server      | It refuses a foreign key whose deletes reach a table by two ways. That key is made without its `ON DELETE`, which is listed as left behind. A login without `VIEW DEFINITION` can't see whether a policy hides rows, and the plan says so. A `vector` copied as text keeps the eight digits SQL Server writes of each number. |
+| Oracle          | Empty text becomes `NULL`. A `DATE` holds a time too, so it becomes a timestamp in another database.                                                                                                                                                                                                                          |
 
 The [capability table](/docs/capabilities) shows convert for every database.
 

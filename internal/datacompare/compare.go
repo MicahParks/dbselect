@@ -2,6 +2,7 @@ package datacompare
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/binary"
@@ -191,7 +192,7 @@ func (t *Table) Compared() []*Column {
 type Result struct {
 	Plan   *Plan
 	Tables []*TableResult
-	// Moves say why a side's rows may not all be of one moment, a sentence each.
+	// Moves say why a side's rows may not all be of one moment, or not be every row, a sentence each.
 	Moves  []string
 	ReadAt time.Time
 
@@ -203,6 +204,38 @@ type Result struct {
 type Progress struct {
 	Source, Target uint64
 	Done           float64
+}
+
+// hidden says which tables a login may be shown less of than they hold. A row it is not shown is compared as one that is
+// not there.
+func (p *Plan) hidden() []string {
+	var out []string
+	for i, side := range []string{"source", "target"} {
+		names := map[string][]string{}
+		unsure := ""
+		var whys []string
+		for _, t := range p.Tables {
+			of := [2]*engine.DataTable{t.Source, t.Target}[i]
+			if of == nil || t.Why != "" {
+				continue
+			}
+			unsure = cmp.Or(unsure, of.Unsure)
+			if of.Hidden == "" {
+				continue
+			}
+			if names[of.Hidden] == nil {
+				whys = append(whys, of.Hidden)
+			}
+			names[of.Hidden] = append(names[of.Hidden], of.Name)
+		}
+		for _, why := range whys {
+			out = append(out, fmt.Sprintf("The %s's %s: %s, and a row hidden is compared as one that is not there.", side, strings.Join(names[why], ", "), why))
+		}
+		if unsure != "" {
+			out = append(out, "The "+side+": "+unsure+".")
+		}
+	}
+	return out
 }
 
 // Compare compares the plan's tables one after another, each side in one snapshot where its database holds one.
@@ -224,6 +257,7 @@ func (p *Plan) Compare(ctx context.Context, progress func(table int, p Progress)
 			out.Moves = append(out.Moves, "The "+side.name+": "+why)
 		}
 	}
+	out.Moves = append(out.Moves, p.hidden()...)
 	for i, t := range p.Tables {
 		r := &TableResult{Table: t, openings: p.openings(t)}
 		out.Tables[i] = r

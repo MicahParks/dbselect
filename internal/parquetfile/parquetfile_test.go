@@ -250,6 +250,14 @@ func TestGivesWay(t *testing.T) {
 				return late(5000, "2026-01-31 10:00:00+00", "infinity")(i)
 			},
 		},
+		"a boolean of SQLite's, written as numbers": {
+			dbselectv1.Engine_ENGINE_SQLITE,
+			resultColumn("c", "BOOLEAN", dbselectv1.TypeCategory_TYPE_CATEGORY_BOOL), late(5000, "1", "2"), "STRING", nil,
+		},
+		"a boolean of SQLite's, written two ways": {
+			dbselectv1.Engine_ENGINE_SQLITE,
+			resultColumn("c", "BOOLEAN", dbselectv1.TypeCategory_TYPE_CATEGORY_BOOL), late(5000, "0", "false"), "STRING", nil,
+		},
 		"more digits of a second, then a far year": {
 			postgres,
 			resultColumn("c", "timestamp without time zone", catTime),

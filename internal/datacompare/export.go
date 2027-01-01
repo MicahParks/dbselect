@@ -1,6 +1,7 @@
 package datacompare
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
@@ -40,15 +41,16 @@ func (p *Plan) Here(t *Table) bool {
 // ErrNoKey is an export of a table whose rows nothing names.
 var ErrNoKey = errors.New("the table has no primary key, so an edited row could not be told from another")
 
-// Export writes the rows as a compare reads them, all of one moment where the engine can hold one.
-func Export(ctx context.Context, from Side, what EditExport, to io.Writer, progress func(rows int)) (rows int, left []LeftOut, err error) {
+// Export writes the rows as a compare reads them, all of one moment where the engine can hold one. hidden says why they
+// may not be every row.
+func Export(ctx context.Context, from Side, what EditExport, to io.Writer, progress func(rows int)) (rows int, left []LeftOut, hidden string, err error) {
 	db := from.database()
 	table, err := db.DataTable(ctx, from.Schema, what.Table)
 	if err != nil {
-		return 0, nil, err
+		return 0, nil, "", err
 	}
 	if len(table.Key) == 0 {
-		return 0, nil, ErrNoKey
+		return 0, nil, "", ErrNoKey
 	}
 	salt := rand.Text()
 	of := editbook.Table{Engine: db.Info().Engine.String(), Database: identity(db.Info(), salt), Salt: salt, Schema: from.Schema, Name: table.Name, At: time.Now().UTC().Truncate(time.Second)}
@@ -69,7 +71,7 @@ func Export(ctx context.Context, from Side, what EditExport, to io.Writer, progr
 		}
 		if why != "" {
 			if key {
-				return 0, nil, fmt.Errorf("the key's column %s cannot be exported: %s", c.Name, why)
+				return 0, nil, "", fmt.Errorf("the key's column %s cannot be exported: %s", c.Name, why)
 			}
 			left = append(left, LeftOut{Column: c.Name, Why: why})
 			of.Left = append(of.Left, c.Name)
@@ -92,25 +94,25 @@ func Export(ctx context.Context, from Side, what EditExport, to io.Writer, progr
 		Filtered(ctx context.Context, schema, name string, filters []*dbselectv1.ColumnFilter) (engine.Dialect, error)
 	}); ok {
 		if d, err = f.Filtered(ctx, from.Schema, table.Name, what.Filters); err != nil {
-			return 0, nil, err
+			return 0, nil, "", err
 		}
 	}
 	where, args, err := d.Predicate(what.Filters, what.Where)
 	if err != nil {
-		return 0, nil, err
+		return 0, nil, "", err
 	}
-	of.Part = where != ""
+	of.Part = where != "" || table.Hidden != ""
 	st, columns := t.read(from, false, t.keys, where)
 	for _, a := range args {
 		st.Args = append(st.Args, a)
 	}
 	w, err := editbook.NewWriter(to, of)
 	if err != nil {
-		return 0, nil, err
+		return 0, nil, "", err
 	}
 	reader, err := db.DataReader(ctx, false)
 	if err != nil {
-		return 0, nil, err
+		return 0, nil, "", err
 	}
 	defer reader.Close()
 	hexes := make([][]byte, len(columns))
@@ -127,7 +129,7 @@ func Export(ctx context.Context, from Side, what EditExport, to io.Writer, progr
 		return w.Row(values)
 	})
 	if err != nil {
-		return 0, nil, err
+		return 0, nil, "", err
 	}
-	return w.Rows(), left, w.End()
+	return w.Rows(), left, cmp.Or(table.Hidden, table.Unsure), w.End()
 }

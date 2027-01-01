@@ -107,6 +107,7 @@ func (p *Plan) Run(ctx context.Context, progress Progress, done func(table int, 
 	}
 	out := &Outcome{Plan: p, Tables: make([]*Made, len(p.Tables)), Began: time.Now()}
 	defer func() { out.Took = time.Since(out.Began) }()
+	defer func() { out.linked(ctx) }()
 	reader, err := p.Source.DB.DataReader(ctx, false)
 	if err != nil {
 		return nil, fmt.Errorf("failed to read the source: %w", err)
@@ -119,7 +120,10 @@ func (p *Plan) Run(ctx context.Context, progress Progress, done func(table int, 
 		began := time.Now()
 		m := &Made{Table: t}
 		out.Tables[place] = m
-		m.Err = p.make(ctx, reader, t, m, func(stage Stage, rows uint64) { progress(place, stage, rows) })
+		made, err := out.without(t, m)
+		if m.Err = err; err == nil {
+			m.Err = p.make(ctx, reader, made, m, func(stage Stage, rows uint64) { progress(place, stage, rows) })
+		}
 		if m.Err != nil && m.Created {
 			if err := p.drop(context.WithoutCancel(ctx), t.Target); err != nil {
 				m.Err = errors.Join(m.Err, fmt.Errorf("%s was made and could not be dropped again: %w", t.Target, err))
@@ -250,9 +254,7 @@ func (p *Plan) references(ctx context.Context, out *Outcome, place int, m *Made,
 		if err := p.object(ctx, m.Table, m, o); err != nil {
 			// The target may have made it all the same.
 			made, rerr := p.has(context.WithoutCancel(ctx), m.Table, o.Name)
-			if rerr != nil || !made {
-				m.Left = append(m.Left, Left{Kind: o.Kind, Name: o.Name, Table: m.Table.Source, Why: "the run ended first", Source: o.SQL.SQL})
-			} else {
+			if rerr == nil && made {
 				m.Objects = append(m.Objects, o)
 			}
 			return err

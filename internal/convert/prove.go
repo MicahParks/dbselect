@@ -3,8 +3,10 @@ package convert
 import (
 	"context"
 	"errors"
+	"slices"
 	"time"
 
+	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
 	"github.com/MicahParks/dbselect/internal/datacompare"
 	"github.com/MicahParks/dbselect/internal/engine"
 )
@@ -76,6 +78,46 @@ func (s asCopied) DataTable(ctx context.Context, schema, name string) (engine.Da
 	return out, nil
 }
 
+// asMade is the target whose every column made is compared, one that no update could set among them.
+type asMade struct {
+	engine.DataComparer
+	plan *Plan
+}
+
+func (s asMade) DataTable(ctx context.Context, schema, name string) (engine.DataTable, error) {
+	out, err := s.DataComparer.DataTable(ctx, schema, name)
+	if i := slices.IndexFunc(s.plan.Tables, func(t *Table) bool { return t.Target == name }); err == nil && i >= 0 {
+		made := s.plan.Tables[i].copied()
+		for j := range out.Columns {
+			c := &out.Columns[j]
+			if slices.ContainsFunc(made, func(m *Column) bool { return m.Target == c.Name }) {
+				c.Fixed, c.Computed = "", ""
+			}
+		}
+	}
+	return out, err
+}
+
+// uncompared says why a column converted was not compared; empty where every one was.
+func uncompared(t *Table, compared *datacompare.Table) string {
+	for _, c := range compared.Columns {
+		if c.Why != "" && c.Target != nil && slices.ContainsFunc(t.copied(), func(m *Column) bool { return m.Target == c.Target.Name }) {
+			return c.Target.Name + " was not compared: " + c.Why
+		}
+	}
+	return ""
+}
+
+// SchemaDiagram lists the tables converted alone, a partition converted by itself among them, which its database's own
+// diagram leaves out.
+func (s asCopied) SchemaDiagram(context.Context, string) (*dbselectv1.SchemaDiagram, error) {
+	tables := make([]*dbselectv1.DiagramTable, len(s.plan.Tables))
+	for i, t := range s.plan.Tables {
+		tables[i] = dbselectv1.DiagramTable_builder{Name: &t.Source}.Build()
+	}
+	return dbselectv1.SchemaDiagram_builder{Tables: tables}.Build(), nil
+}
+
 // aging bounds the wait for a snapshot to read the tables just made.
 const aging = 30 * time.Second
 
@@ -145,7 +187,7 @@ func (o *Outcome) Prove(ctx context.Context, progress func(table int, source, ta
 		return nil, err
 	}
 	plan, err := datacompare.NewPlan(ctx, datacompare.Side{DB: asCopied{p.Source.DB, p}, Schema: p.Source.Schema},
-		datacompare.Side{DB: p.Target.DB, Schema: p.Target.Schema}, specs, true)
+		datacompare.Side{DB: asMade{p.Target.DB, p}, Schema: p.Target.Schema}, specs, true)
 	if err != nil {
 		return nil, err
 	}
@@ -163,6 +205,8 @@ func (o *Outcome) Prove(ctx context.Context, progress func(table int, source, ta
 			}
 		} else if t.Why != "" {
 			proven.Err = planError("%s", t.Why)
+		} else if why := uncompared(proven.Table, t); why != "" && r.Err == nil {
+			proven.Err = planError("%s", why)
 		}
 		return done(places[i], proven)
 	})

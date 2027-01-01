@@ -3,9 +3,11 @@ package mysql
 import (
 	"context"
 	"database/sql"
+	"encoding/binary"
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"math"
 	"regexp"
 	"strconv"
 	"strings"
@@ -146,7 +148,7 @@ func (d *DB) ColumnType(declared string) (engine.ColumnType, engine.DataColumn, 
 	case "time":
 		t.First, t.Last = "-838:59:59", "838:59:59"
 	case "json":
-		t.Doubles = !maria
+		t.Doubles, t.OneName = !maria, !maria
 	}
 	return t, column, true
 }
@@ -185,11 +187,7 @@ func (d *DB) Carry(c engine.DataColumn) (engine.ColumnType, engine.DataColumn, s
 	switch own := c.Type.Own; own {
 	case "vector":
 		as = "its numbers as text"
-		function := "VECTOR_TO_STRING"
-		if d.info.Engine == dbselectv1.Engine_ENGINE_MARIADB {
-			function = "VEC_ToText"
-		}
-		c.Read = func(expr string) string { return function + "(" + expr + ")" }
+		c.Read, c.Text = nil, vectorText
 	case "inet4", "inet6":
 	default:
 		as = "well-known text with its SRID"
@@ -199,6 +197,24 @@ func (d *DB) Carry(c engine.DataColumn) (engine.ColumnType, engine.DataColumn, s
 	}
 	c.Type, c.Write = engine.DataType{Kind: engine.KindText}, nil
 	return engine.ColumnType{Kind: engine.KindText}, c, as, true
+}
+
+// vectorText is a vector's numbers, each as the fewest digits that read back as it: both engines' own functions write
+// six. Its bytes are 32-bit floats, the lowest byte first.
+func vectorText(value []byte) []byte {
+	out := []byte{'['}
+	for ; len(value) >= 4; value = value[4:] {
+		if len(out) > 1 {
+			out = append(out, ',')
+		}
+		f := math.Float32frombits(binary.LittleEndian.Uint32(value))
+		format := byte('f')
+		if a := math.Abs(float64(f)); a != 0 && (a < 1e-6 || a >= 1e21) {
+			format = 'e'
+		}
+		out = strconv.AppendFloat(out, float64(f), format, -1, 32)
+	}
+	return append(out, ']')
 }
 
 const foldedSQL = `

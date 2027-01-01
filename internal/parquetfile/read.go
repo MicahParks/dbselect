@@ -191,14 +191,14 @@ func (r *reading) group(ctx context.Context, i int, rows, skip uint64, fn func(r
 			if meta[at].MetaData.NumValues < 0 || uint64(meta[at].MetaData.NumValues) < rows {
 				return damaged(fmt.Sprintf("column %q holds fewer values than its rows", r.f.nodes[column].name))
 			}
-			n, err := checkPages(r.f.r, r.f.Size, &meta[at].MetaData, leaf.repeated, leaf.optional)
+			n, pages, err := checkPages(r.f.r, r.f.Size, &meta[at].MetaData, leaf.repeated, leaf.optional)
 			if err != nil {
 				return err
 			}
 			if held += n + readBuffer + valueBuffer*valueBytes; held > maxOpen && r.f.limit > 0 {
 				return &TooLargeError{Limit: maxOpen, What: "reading its columns side by side"}
 			}
-			leaves[c] = append(leaves[c], &leafReader{chunk: chunks[at], row: &r.row})
+			leaves[c] = append(leaves[c], &leafReader{chunk: chunks[at], left: pages, row: &r.row})
 		}
 	}
 	for done := uint64(0); done < rows; {
@@ -307,6 +307,8 @@ type leafReader struct {
 	values parquet.ValueReader
 	buf    [valueBuffer]parquet.Value
 	at, n  int
+	// left is how many of the pages that were checked are yet to be read: the library is asked for no more.
+	left int
 	// row counts what the row's lists hold, over every column.
 	row *int64
 }
@@ -328,6 +330,10 @@ func (l *leafReader) fill() (bool, error) {
 			}
 			l.release()
 		}
+		if l.left == 0 {
+			return false, nil
+		}
+		l.left--
 		if l.pages == nil {
 			l.pages = l.chunk.Pages()
 		}

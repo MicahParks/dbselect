@@ -333,7 +333,7 @@ func settled(t *testing.T, source from, target place, spec convert.Spec) *conver
 
 var issues = map[convert.Issue]string{
 	convert.IssueLong: "too long", convert.IssueRange: "out of range", convert.IssueRound: "rounded", convert.IssueUnreadable: "unreadable",
-	convert.IssueCharacter: "a character", convert.IssueNull: "NULL", convert.IssueEmpty: "empty", convert.IssueTwice: "twice", convert.IssueOrphan: "orphan",
+	convert.IssueCharacter: "a character", convert.IssueNull: "NULL", convert.IssueEmpty: "empty", convert.IssueTwice: "twice", convert.IssueOrphan: "orphan", convert.IssueNames: "a name twice",
 }
 
 func columnSpec(t *convert.TableSpec, name string) *convert.ColumnSpec {

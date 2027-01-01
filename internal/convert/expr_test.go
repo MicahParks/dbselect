@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
 	"github.com/MicahParks/dbselect/internal/datacompare"
 	"github.com/MicahParks/dbselect/internal/engine"
 )
@@ -20,8 +21,9 @@ func TestExpressions(t *testing.T) {
 		"n": column("n", engine.KindNumber, engine.KindNumber), "label": column("label", engine.KindText, engine.KindText),
 		"live": column("live", engine.KindBool, engine.KindBool), "bit": column("bit", engine.KindBool, engine.KindNumber),
 		"day": column("day", engine.KindDate, engine.KindDate), "at": column("at", engine.KindTimestamp, engine.KindTimestamp),
+		"raw": column("raw", engine.KindBytes, engine.KindBytes),
 	}
-	names := []string{"n", "label", "live", "bit", "day", "at"}
+	names := []string{"n", "label", "live", "bit", "day", "at", "raw"}
 	target := engine.ConvertExpressions{
 		Now: "NOW()", UTC: "UTC()", Today: "TODAY()", UUID: "UUID()", True: "TRUE", False: "FALSE", Length: "LEN(%s)", Concat: "||",
 		Text: engine.Literal, Bytes: func(v []byte) string { return "X'" + hex.EncodeToString(v) + "'" }, Date: "DATE %s", Moment: "TIMESTAMP %s",
@@ -29,6 +31,8 @@ func TestExpressions(t *testing.T) {
 	for name, tt := range map[string]struct {
 		text        string
 		backslashes bool
+		// from is the source's engine, and to the target's.
+		from, to dbselectv1.Engine
 		// want is empty for a check with no translation.
 		want string
 	}{
@@ -53,10 +57,36 @@ func TestExpressions(t *testing.T) {
 		"days added to a date":       {text: "day + 1 > '2026-01-01'"},
 		"a second statement":         {text: "n > 0); DROP TABLE x; --"},
 		"text with no end":           {text: "label = 'a"},
+		"a negated negative":         {text: "n > -(-5)", want: `"N" > -(-5)`},
+		"a day of a moment":          {text: "((at)::date = '2026-01-01'::date)"},
+		"a number rounded":           {text: "((n)::integer <= 100)"},
+		"a literal rounded":          {text: "n <= (1.5)::integer"},
+		"a literal cut":              {text: "label = 'open'::character varying(2)"},
+		"SQL Server's literal cut":   {text: "[n]>CONVERT([decimal],(1.5))"},
+		"SQL Server's literal":       {text: "[n]>CONVERT([decimal](9,2),(1.5))", want: `"N" > 1.5`},
+		"text cut":                   {text: "(label)::character(1) = 'a'"},
+		"a moment as it is":          {text: "(at)::timestamp without time zone > '2026-01-01 00:00:00'::timestamp without time zone", want: `"AT" > TIMESTAMP '2026-01-01 00:00:00'`},
+		"text in order":              {text: "label >= 'a' AND label <= 'z'"},
+		"text between":               {text: "label BETWEEN 'a' AND 'z'"},
+		"text after none":            {text: "label > ''", want: `"LABEL" > ''`},
+		"text beside a number":       {text: "label = 5"},
+		"a day beside a moment":      {text: "day <= at"},
+		"no text in Oracle":          {text: "label IN ('', 'open')", to: dbselectv1.Engine_ENGINE_ORACLE},
+		"no text from Oracle":        {text: "label <> ''", from: dbselectv1.Engine_ENGINE_ORACLE},
+		"text joined in Oracle":      {text: "label || 'a' = 'ba'", to: dbselectv1.Engine_ENGINE_ORACLE},
+		"text joined":                {text: "label || 'a' = 'ba'", want: `("LABEL" || 'a') = 'ba'`},
+		"numbers joined":             {text: "n || 'a' = '5a'"},
+		"MySQL's length":             {text: "length(label) < 5", from: dbselectv1.Engine_ENGINE_MYSQL},
+		"MySQL's characters":         {text: "char_length(label) < 5", from: dbselectv1.Engine_ENGINE_MYSQL, want: `(LEN("LABEL")) < 5`},
+		"SQL Server's length":        {text: "len([label])<(5)", from: dbselectv1.Engine_ENGINE_SQLSERVER, want: `(LEN(RTRIM("LABEL"))) < 5`},
+		"its length in Oracle":       {text: "len([label])<(5)", to: dbselectv1.Engine_ENGINE_ORACLE},
+		"a number's length":          {text: "length(n) < 5"},
+		"a length of bytes":          {text: "length(raw) < 5"},
+		"SQLite's letters":           {text: "label = lower(label)", to: dbselectv1.Engine_ENGINE_SQLITE},
 		"a prefix it knows not":      {text: "label = q'[a]'"},
 	} {
 		t.Run(name, func(t *testing.T) {
-			w := &writer{e: target, quote: func(parts ...string) string { return `"` + strings.Join(parts, `"."`) + `"` }, column: func(name string) *Column { return columns[name] }}
+			w := &writer{e: target, source: tt.from, target: tt.to, quote: func(parts ...string) string { return `"` + strings.Join(parts, `"."`) + `"` }, column: func(name string) *Column { return columns[name] }}
 			got := ""
 			if e := parse(tt.text, names, tt.backslashes); e != nil {
 				if got = w.condition(e); w.failed != "" {
@@ -80,6 +110,8 @@ func TestExpressions(t *testing.T) {
 		"a date":             {text: "DATE '2026-01-31'", column: "day", want: "DATE '2026-01-31'"},
 		"a moment":           {text: "'2026-01-31 10:00:00'", column: "at", want: "TIMESTAMP '2026-01-31 10:00:00'"},
 		"a converted one":    {text: "(CONVERT([date],'2026-01-31'))", column: "day", want: "DATE '2026-01-31'"},
+		"now made a date":    {text: "(now())::date", column: "day", want: "TODAY()"},
+		"now cut short":      {text: "(now())::time without time zone", column: "at"},
 		"more than it keeps": {text: "0.123456789", column: "n"},
 		"no number":          {text: "'x'", column: "n"},
 	} {
@@ -107,6 +139,26 @@ func TestCascades(t *testing.T) {
 		if got := c.add(tt.from, tt.to); got != tt.want {
 			t.Errorf("%d: a delete from %s to %s is %t", i, tt.from, tt.to, got)
 		}
+	}
+}
+
+func TestTwice(t *testing.T) {
+	for text, want := range map[string]bool{
+		`{"a": 1, "a": 2}`: true, `{"a": 1, "\u0061": 2}`: true, `{"a": {"a": 1}, "b": "a"}`: false, `[{"a": 1}, {"a": 1}]`: false,
+		`{"a": [{"b": 1, "b": 2}]}`: true, `{"a": ["a", "a"], "b": {}}`: false, `{"a": [], "a": 1}`: true, `"a"`: false,
+	} {
+		if got := twice([]byte(text)); got != want {
+			t.Errorf("%s is %t", text, got)
+		}
+	}
+}
+
+func TestBlankIsEmpty(t *testing.T) {
+	c := &Column{Nullable: true, holds: engine.ColumnType{Kind: engine.KindText, Fixed: true, Length: 3, EmptyNull: true}, to: engine.DataColumn{Type: engine.DataType{Kind: engine.KindText, EmptyNull: true}}}
+	c.from = carried{t: engine.ColumnType{Kind: engine.KindText, Fixed: true}, column: engine.DataColumn{Type: engine.DataType{Kind: engine.KindText, Padded: true}}}
+	c.values = datacompare.ValuesOf(c.from.column.Type, c.to.Type)
+	if _, issue := c.judge(nil, []byte("   ")); issue != IssueEmpty {
+		t.Errorf("blanks to a fixed length are %q", words[issue])
 	}
 }
 

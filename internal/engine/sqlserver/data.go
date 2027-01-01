@@ -133,13 +133,15 @@ func (d *DB) DataTable(ctx context.Context, schema, name string) (engine.DataTab
 	if err != nil {
 		return engine.DataTable{}, fmt.Errorf("failed to read the table's columns: %w", err)
 	}
-	return engine.DataTableOf(r, func(c *dbselectv1.ColumnDetails) engine.DataColumn {
+	t := engine.DataTableOf(r, func(c *dbselectv1.ColumnDetails) engine.DataColumn {
 		out := columns[c.GetName()]
 		if c.GetIdentity() != "" {
 			out.Identity, out.Fixed = true, "SQL Server updates no identity column"
 		}
 		return out
-	}), nil
+	})
+	t.Hidden, t.Unsure, err = d.hidden(ctx, schema, name)
+	return t, err
 }
 
 // uuidLength is how long a UUID's text is.

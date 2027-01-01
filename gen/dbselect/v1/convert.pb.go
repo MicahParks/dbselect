@@ -40,33 +40,37 @@ const (
 	ConversionIssue_CONVERSION_ISSUE_DUPLICATE ConversionIssue = 8
 	// ORPHAN is a foreign key's rows that reference none.
 	ConversionIssue_CONVERSION_ISSUE_ORPHAN ConversionIssue = 9
+	// REPEATED_NAME is JSON with a name twice in one object, of which the target keeps one.
+	ConversionIssue_CONVERSION_ISSUE_REPEATED_NAME ConversionIssue = 10
 )
 
 // Enum value maps for ConversionIssue.
 var (
 	ConversionIssue_name = map[int32]string{
-		0: "CONVERSION_ISSUE_UNSPECIFIED",
-		1: "CONVERSION_ISSUE_TOO_LONG",
-		2: "CONVERSION_ISSUE_OUT_OF_RANGE",
-		3: "CONVERSION_ISSUE_ROUNDED",
-		4: "CONVERSION_ISSUE_UNREADABLE",
-		5: "CONVERSION_ISSUE_CHARACTER",
-		6: "CONVERSION_ISSUE_NULL",
-		7: "CONVERSION_ISSUE_EMPTY",
-		8: "CONVERSION_ISSUE_DUPLICATE",
-		9: "CONVERSION_ISSUE_ORPHAN",
+		0:  "CONVERSION_ISSUE_UNSPECIFIED",
+		1:  "CONVERSION_ISSUE_TOO_LONG",
+		2:  "CONVERSION_ISSUE_OUT_OF_RANGE",
+		3:  "CONVERSION_ISSUE_ROUNDED",
+		4:  "CONVERSION_ISSUE_UNREADABLE",
+		5:  "CONVERSION_ISSUE_CHARACTER",
+		6:  "CONVERSION_ISSUE_NULL",
+		7:  "CONVERSION_ISSUE_EMPTY",
+		8:  "CONVERSION_ISSUE_DUPLICATE",
+		9:  "CONVERSION_ISSUE_ORPHAN",
+		10: "CONVERSION_ISSUE_REPEATED_NAME",
 	}
 	ConversionIssue_value = map[string]int32{
-		"CONVERSION_ISSUE_UNSPECIFIED":  0,
-		"CONVERSION_ISSUE_TOO_LONG":     1,
-		"CONVERSION_ISSUE_OUT_OF_RANGE": 2,
-		"CONVERSION_ISSUE_ROUNDED":      3,
-		"CONVERSION_ISSUE_UNREADABLE":   4,
-		"CONVERSION_ISSUE_CHARACTER":    5,
-		"CONVERSION_ISSUE_NULL":         6,
-		"CONVERSION_ISSUE_EMPTY":        7,
-		"CONVERSION_ISSUE_DUPLICATE":    8,
-		"CONVERSION_ISSUE_ORPHAN":       9,
+		"CONVERSION_ISSUE_UNSPECIFIED":   0,
+		"CONVERSION_ISSUE_TOO_LONG":      1,
+		"CONVERSION_ISSUE_OUT_OF_RANGE":  2,
+		"CONVERSION_ISSUE_ROUNDED":       3,
+		"CONVERSION_ISSUE_UNREADABLE":    4,
+		"CONVERSION_ISSUE_CHARACTER":     5,
+		"CONVERSION_ISSUE_NULL":          6,
+		"CONVERSION_ISSUE_EMPTY":         7,
+		"CONVERSION_ISSUE_DUPLICATE":     8,
+		"CONVERSION_ISSUE_ORPHAN":        9,
+		"CONVERSION_ISSUE_REPEATED_NAME": 10,
 	}
 )
 
@@ -3972,7 +3976,7 @@ const file_dbselect_v1_convert_proto_rawDesc = "" +
 	"compare_id\x18\x01 \x01(\tR\tcompareId\x122\n" +
 	"\bcompared\x18\x02 \x03(\v2\x16.dbselect.v1.DataTableR\bcompared\x127\n" +
 	"\tread_time\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\breadTime\x12\x14\n" +
-	"\x05notes\x18\x04 \x03(\tR\x05notes*\xc8\x02\n" +
+	"\x05notes\x18\x04 \x03(\tR\x05notes*\xec\x02\n" +
 	"\x0fConversionIssue\x12 \n" +
 	"\x1cCONVERSION_ISSUE_UNSPECIFIED\x10\x00\x12\x1d\n" +
 	"\x19CONVERSION_ISSUE_TOO_LONG\x10\x01\x12!\n" +
@@ -3983,7 +3987,9 @@ const file_dbselect_v1_convert_proto_rawDesc = "" +
 	"\x15CONVERSION_ISSUE_NULL\x10\x06\x12\x1a\n" +
 	"\x16CONVERSION_ISSUE_EMPTY\x10\a\x12\x1e\n" +
 	"\x1aCONVERSION_ISSUE_DUPLICATE\x10\b\x12\x1b\n" +
-	"\x17CONVERSION_ISSUE_ORPHAN\x10\t*\x88\x01\n" +
+	"\x17CONVERSION_ISSUE_ORPHAN\x10\t\x12\"\n" +
+	"\x1eCONVERSION_ISSUE_REPEATED_NAME\x10\n" +
+	"*\x88\x01\n" +
 	"\x10ConversionChoice\x12!\n" +
 	"\x1dCONVERSION_CHOICE_UNSPECIFIED\x10\x00\x12\x1a\n" +
 	"\x16CONVERSION_CHOICE_NULL\x10\x01\x12\x19\n" +

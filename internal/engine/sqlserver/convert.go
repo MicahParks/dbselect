@@ -121,6 +121,8 @@ func (d *DB) ColumnType(declared string) (engine.ColumnType, engine.DataColumn, 
 		t.Digits = 19
 	case "smallmoney":
 		t.Digits = 10
+	case "json":
+		t.OneName = true
 	case "real", "float":
 		t.Bits = column.Type.Bits
 	case "char", "varchar", "binary", "varbinary":
@@ -148,13 +150,32 @@ func (d *DB) ColumnType(declared string) (engine.ColumnType, engine.DataColumn, 
 	return t, column, true
 }
 
+// variantText is a sql_variant's value as text that holds all of it: by itself CONVERT keeps six digits of a float, two
+// of money's four decimals, and a datetime's minutes alone, and reads bytes as characters.
+const variantText = `CASE CONVERT(NVARCHAR(128), SQL_VARIANT_PROPERTY(%[1]s, 'BaseType'))
+  WHEN 'float' THEN CASE WHEN CONVERT(FLOAT, CONVERT(NVARCHAR(60), CONVERT(FLOAT, %[1]s))) = CONVERT(FLOAT, %[1]s)
+    THEN CONVERT(NVARCHAR(60), CONVERT(FLOAT, %[1]s)) ELSE CONVERT(NVARCHAR(60), CONVERT(FLOAT, %[1]s), 3) END
+  WHEN 'real' THEN CASE WHEN CONVERT(REAL, CONVERT(NVARCHAR(60), CONVERT(REAL, %[1]s))) = CONVERT(REAL, %[1]s)
+    THEN CONVERT(NVARCHAR(60), CONVERT(REAL, %[1]s)) ELSE CONVERT(NVARCHAR(60), CONVERT(REAL, %[1]s), 3) END
+  WHEN 'money' THEN CONVERT(NVARCHAR(60), CONVERT(MONEY, %[1]s), 2)
+  WHEN 'smallmoney' THEN CONVERT(NVARCHAR(60), CONVERT(MONEY, %[1]s), 2)
+  WHEN 'datetime' THEN CONVERT(NVARCHAR(60), CONVERT(DATETIME, %[1]s), 121)
+  WHEN 'smalldatetime' THEN CONVERT(NVARCHAR(60), CONVERT(SMALLDATETIME, %[1]s), 120)
+  WHEN 'date' THEN CONVERT(NVARCHAR(60), CONVERT(DATE, %[1]s), 121)
+  WHEN 'time' THEN CONVERT(NVARCHAR(60), CONVERT(TIME, %[1]s), 121)
+  WHEN 'datetime2' THEN CONVERT(NVARCHAR(60), CONVERT(DATETIME2, %[1]s), 121)
+  WHEN 'datetimeoffset' THEN CONVERT(NVARCHAR(60), CONVERT(DATETIMEOFFSET, %[1]s), 121)
+  WHEN 'binary' THEN CONVERT(NVARCHAR(MAX), CONVERT(VARBINARY(8000), %[1]s), 1)
+  WHEN 'varbinary' THEN CONVERT(NVARCHAR(MAX), CONVERT(VARBINARY(8000), %[1]s), 1)
+  ELSE CONVERT(NVARCHAR(MAX), %[1]s) END`
+
 func (d *DB) Carry(c engine.DataColumn) (engine.ColumnType, engine.DataColumn, string, bool) {
 	as := ""
 	read := func(format string) { c.Read = func(expr string) string { return fmt.Sprintf(format, expr) } }
 	switch own := strings.ToLower(c.Declared); {
 	case own == "sql_variant":
 		as = "its text: the type each value had is not kept"
-		read("CONVERT(NVARCHAR(MAX), %s)")
+		read(variantText)
 	case c.Type.Kind != engine.KindOwn:
 		return engine.ColumnType{}, c, "", false
 	case c.Type.Own == "hierarchyid":
@@ -163,6 +184,8 @@ func (d *DB) Carry(c engine.DataColumn) (engine.ColumnType, engine.DataColumn, s
 	case c.Type.Own == "geometry", c.Type.Own == "geography":
 		as = "well-known text with its SRID"
 		read("'SRID=' + CONVERT(NVARCHAR(MAX), %[1]s.STSrid) + ';' + CONVERT(NVARCHAR(MAX), %[1]s.AsTextZM())")
+	case c.Type.Own == "vector":
+		as = "its numbers as text, each with the eight digits that SQL Server writes"
 	default:
 		as = "its text"
 	}
@@ -220,7 +243,7 @@ func (d *DB) Convert(ctx context.Context, schema string) (*engine.ConvertTarget,
 		Actions: []string{"NO ACTION", "CASCADE", "SET NULL", "SET DEFAULT"}, OneCascade: true,
 		Expressions: engine.ConvertExpressions{
 			Now: "SYSDATETIMEOFFSET()", UTC: "SYSUTCDATETIME()", Today: "CONVERT(date, SYSDATETIME())", UUID: "NEWID()",
-			True: "1", False: "0", Length: "LEN(CONCAT(%s, N'.')) - 1", Concat: "+",
+			True: "1", False: "0", Length: "LEN(CONVERT(NVARCHAR(MAX), %s) + N'.') - 1", Concat: "+",
 			Text:  func(text string) string { return "N" + engine.Literal(text) },
 			Bytes: func(value []byte) string { return "0x" + hex.EncodeToString(value) },
 		},

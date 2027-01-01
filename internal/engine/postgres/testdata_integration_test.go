@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"runtime/debug"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -146,4 +147,34 @@ func resident(t *testing.T, name string) int {
 		t.Fatal(err)
 	}
 	return kb
+}
+
+// A partition is its table's and not filled by itself, and a trigger of its own, which fires all the same, is named.
+func TestFillPartitioned(t *testing.T) {
+	url := os.Getenv("DBSELECT_TEST_DATABASE_URL")
+	if url == "" {
+		t.Skip("DBSELECT_TEST_DATABASE_URL is not set")
+	}
+	db := testDB(t, url).wrap().(engine.Filler)
+	const schema = "dbselect_fill_parts"
+	enginetest.Exec(t, db, "DROP SCHEMA IF EXISTS "+schema+" CASCADE", "CREATE SCHEMA "+schema,
+		"CREATE TABLE "+schema+".orders (id integer NOT NULL, amount integer) PARTITION BY HASH (id)",
+		"CREATE TABLE "+schema+".orders_0 PARTITION OF "+schema+".orders FOR VALUES WITH (MODULUS 1, REMAINDER 0)",
+		"CREATE FUNCTION "+schema+".mail() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RETURN NEW; END $$",
+		"CREATE TRIGGER every AFTER INSERT ON "+schema+".orders FOR EACH ROW EXECUTE FUNCTION "+schema+".mail()",
+		"CREATE TRIGGER mail AFTER INSERT ON "+schema+".orders_0 FOR EACH ROW EXECUTE FUNCTION "+schema+".mail()")
+	t.Cleanup(func() { enginetest.Exec(t, db, "DROP SCHEMA "+schema+" CASCADE") })
+	facts, err := testdata.Read(t.Context(), db, schema)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rows := uint64(10)
+	plan, err := testdata.NewPlan(t.Context(), facts, func(ctx context.Context) (engine.DataReader, error) { return db.DataReader(ctx, false) },
+		testdata.Recipe{Seed: "x", Tables: []testdata.TableSpec{{Table: "orders", Rows: &rows}}}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(plan.Tables) != 1 || !slices.Equal(plan.Tables[0].Triggers, []string{"every", "orders_0.mail"}) {
+		t.Errorf("%d tables, the first with the triggers %v", len(plan.Tables), plan.Tables[0].Triggers)
+	}
 }

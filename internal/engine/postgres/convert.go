@@ -95,7 +95,7 @@ func (d *PostgreSQL) ColumnType(declared string) (engine.ColumnType, engine.Data
 	case `"char"`:
 		t.Length, t.Unit = 1, engine.UnitBytes
 	case "jsonb":
-		t.NoZero = true
+		t.NoZero, t.OneName = true, true
 	case "date", "timestamp without time zone", "timestamp with time zone":
 		t.Special = special
 	case "time without time zone":

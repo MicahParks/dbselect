@@ -137,60 +137,62 @@ func checkMeta(meta *format.FileMetaData) error {
 }
 
 // checkPages walks a column chunk's page headers before the library reads one: it makes room for a page by the size
-// the header claims. held is the most the chunk takes in memory at a time, its dictionary and its greatest page.
-func checkPages(r io.ReaderAt, size int64, m *format.ColumnMetaData, repeated, optional bool) (held int64, err error) {
+// the header claims. held is the most the chunk takes in memory at a time, its dictionary and its greatest page, and
+// pages how many of its data hold all its values: the chunk may go on after them, unchecked.
+func checkPages(r io.ReaderAt, size int64, m *format.ColumnMetaData, repeated, optional bool) (held int64, pages int, err error) {
 	at := m.DataPageOffset
 	if m.DictionaryPageOffset != 0 {
 		at = m.DictionaryPageOffset
 	}
 	if m.NumValues == 0 && m.TotalCompressedSize == 0 {
-		return 0, nil
+		return 0, 0, nil
 	}
 	if at < int64(len(magic)) || m.TotalCompressedSize < 0 || at > size-m.TotalCompressedSize {
-		return 0, damaged("a column's data is outside of the file")
+		return 0, 0, damaged("a column's data is outside of the file")
 	}
 	end := at + m.TotalCompressedSize
 	var dictionary, page, values int64
 	for at < end && values < m.NumValues {
 		header, n, err := readPageHeader(r, at, end)
 		if err != nil {
-			return 0, err
+			return 0, 0, err
 		}
 		at += int64(n)
 		if header.CompressedPageSize < 0 || int64(header.CompressedPageSize) > end-at || header.UncompressedPageSize < 0 {
-			return 0, damaged("a page is longer than its column")
+			return 0, 0, damaged("a page is longer than its column")
 		}
 		count := int64(header.DataPageHeader.V.NumValues) + int64(header.DataPageHeaderV2.V.NumValues) + int64(header.DictionaryPageHeader.V.NumValues)
 		if count < 0 {
-			return 0, damaged("a page holds a negative number of values")
+			return 0, 0, damaged("a page holds a negative number of values")
 		}
 		if header.UncompressedPageSize > maxPage || header.CompressedPageSize > maxPage || count > maxPageValues {
-			return 0, &TooLargeError{Limit: maxPage, What: "one page of it"}
+			return 0, 0, &TooLargeError{Limit: maxPage, What: "one page of it"}
 		}
 		// A value takes a level or two and its place in the dictionary beside its bytes.
 		took := int64(header.UncompressedPageSize) + 6*count
 		if header.DataPageHeader.V.Encoding == format.DeltaByteArray || header.DataPageHeaderV2.V.Encoding == format.DeltaByteArray {
 			unpacked, err := deltaSize(r, at, header, m.Codec, repeated, optional)
 			if err != nil {
-				return 0, err
+				return 0, 0, err
 			}
 			if unpacked > maxPage {
-				return 0, &TooLargeError{Limit: maxPage, What: "one page of it"}
+				return 0, 0, &TooLargeError{Limit: maxPage, What: "one page of it"}
 			}
 			took += unpacked
 		}
 		at += int64(header.CompressedPageSize)
 		if header.Type == format.DictionaryPage {
 			if e := header.DictionaryPageHeader.V.Encoding; e != format.Plain && e != plainDictionary {
-				return 0, damaged("a dictionary is written in a way no dictionary is")
+				return 0, 0, damaged("a dictionary is written in a way no dictionary is")
 			}
 			dictionary = max(dictionary, took)
 			continue
 		}
 		page = max(page, took)
 		values += count
+		pages++
 	}
-	return dictionary + page, nil
+	return dictionary + page, pages, nil
 }
 
 func readPageHeader(r io.ReaderAt, at, end int64) (*format.PageHeader, int, error) {

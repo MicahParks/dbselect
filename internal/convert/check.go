@@ -37,7 +37,9 @@ const (
 	// reference none.
 	IssueTwice
 	IssueOrphan
-	issues = int(IssueOrphan) + 1
+	// IssueNames is JSON with a name twice in one object, of which the target keeps one.
+	IssueNames
+	issues = int(IssueNames) + 1
 )
 
 // Choice is what becomes of a value the column does not hold.
@@ -134,6 +136,10 @@ func (c *Column) judge(p *Plan, v []byte) (out []byte, issue Issue) {
 	case engine.KindJSON:
 		return out, c.json(v)
 	case engine.KindText:
+		if len(out) == 0 && c.to.Type.EmptyNull && !c.from.column.Type.EmptyNull {
+			// It was blanks to a fixed length.
+			return nil, IssueEmpty
+		}
 		return out, c.words(p, out)
 	}
 	return out, IssueNone
@@ -271,7 +277,7 @@ func (c *Column) words(p *Plan, v []byte) Issue {
 }
 
 func (c *Column) json(v []byte) Issue {
-	if !c.holds.NoZero && !c.holds.Doubles {
+	if !c.holds.NoZero && !c.holds.Doubles && !c.holds.OneName {
 		if !json.Valid(v) {
 			return IssueUnreadable
 		}
@@ -297,7 +303,48 @@ func (c *Column) json(v []byte) Issue {
 	if c.holds.NoZero && lone(v) {
 		return IssueCharacter
 	}
+	if c.holds.OneName && twice(v) {
+		return IssueNames
+	}
 	return IssueNone
+}
+
+// twice reports valid JSON in which an object holds a name more than once.
+func twice(v []byte) bool {
+	decoder := json.NewDecoder(bytes.NewReader(v))
+	decoder.UseNumber()
+	// names are those of each object that is open, nil for a list, and due is a name next in the innermost.
+	var names []map[string]bool
+	due := false
+	for {
+		token, err := decoder.Token()
+		if err != nil {
+			return false
+		}
+		switch t := token.(type) {
+		case json.Delim:
+			switch t {
+			case '{':
+				names, due = append(names, map[string]bool{}), true
+				continue
+			case '[':
+				names, due = append(names, nil), false
+				continue
+			}
+			names = names[:len(names)-1]
+		case string:
+			if due {
+				open := names[len(names)-1]
+				if open[t] {
+					return true
+				}
+				open[t], due = true, false
+				continue
+			}
+		}
+		// A value is over, so an object that holds it goes on with a name.
+		due = len(names) > 0 && names[len(names)-1] != nil
+	}
 }
 
 // double reports a number a 64-bit integer or a 64-bit float holds to its last digit.
@@ -386,7 +433,7 @@ var words = [issues]string{
 	IssueLong: "is longer than the target's column holds", IssueRange: "is past what the target's column holds",
 	IssueRound: "has more digits than the target's column keeps", IssueUnreadable: "is no value of the target's type",
 	IssueCharacter: "has a character the target does not hold", IssueNull: "is NULL, which the target's column does not take",
-	IssueEmpty: "is empty, which the target keeps as NULL",
+	IssueEmpty: "is empty, which the target keeps as NULL", IssueNames: "has a name twice in one object, of which the target keeps one",
 }
 
 // give is the value the target is given once what was chosen for it is done, and the issue it had. keep is false for

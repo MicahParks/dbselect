@@ -35,7 +35,7 @@ func exported(t *testing.T, from place, what datacompare.EditExport) *workbook {
 	w := &workbook{path: filepath.Join(t.TempDir(), "edited.xlsx"), parts: map[string]string{}}
 	var out bytes.Buffer
 	for {
-		_, _, err := datacompare.Export(t.Context(), datacompare.Side{DB: from.db, Schema: from.schema}, what, &out, nil)
+		_, _, _, err := datacompare.Export(t.Context(), datacompare.Side{DB: from.db, Schema: from.schema}, what, &out, nil)
 		if err == nil {
 			break
 		}

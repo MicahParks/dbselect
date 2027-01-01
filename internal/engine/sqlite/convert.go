@@ -77,9 +77,10 @@ func (d *DB) Convert(ctx context.Context, _ string) (*engine.ConvertTarget, erro
 		Numbers:     func(t engine.ColumnType) bool { return t.Kind == engine.KindNumber && t.Bits > 0 },
 		Unindexed:   func(engine.ColumnType) string { return "" },
 		OneIdentity: true, KeyIdentity: true, SoleIdentity: true, Inline: true,
+		Orphans: `SELECT parent, COUNT(*) FROM pragma_foreign_key_check(?) GROUP BY parent`,
 		Actions: []string{"NO ACTION", "RESTRICT", "CASCADE", "SET NULL", "SET DEFAULT"},
 		Expressions: engine.ConvertExpressions{
-			Now: "CURRENT_TIMESTAMP", UTC: "CURRENT_TIMESTAMP", Today: "CURRENT_DATE",
+			Now: "(datetime('now', 'localtime'))", UTC: "CURRENT_TIMESTAMP", Today: "(date('now', 'localtime'))",
 			True: "1", False: "0", Length: "length(%s)", Concat: "||",
 			Text:  engine.Literal,
 			Bytes: func(value []byte) string { return "x'" + hex.EncodeToString(value) + "'" },

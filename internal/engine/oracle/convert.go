@@ -102,6 +102,8 @@ func (d *DB) ColumnType(declared string) (engine.ColumnType, engine.DataColumn, 
 		t.Narrow = true
 	case "RAW":
 		t.Length = length
+	case "JSON":
+		t.OneName = true
 	case "DATE":
 		t.First, t.Special = "0001-01-01", special
 	}

@@ -183,6 +183,8 @@ export function findingText(f: ConversionFinding, type: string, engine: string):
       return `${rows} NULL, and the column takes none.`;
     case ConversionIssue.EMPTY:
       return `${rows} empty text, which ${engine} keeps as NULL.`;
+    case ConversionIssue.REPEATED_NAME:
+      return `${rows} a name twice in one object, and ${type} keeps one of them${like}.`;
     case ConversionIssue.DUPLICATE:
       return `${countOf(Number(f.rows), "row")} of the key ${f.name} ${f.rows === 1n ? "is" : "are"} the same as another to ${engine}${like}.`;
     case ConversionIssue.ORPHAN:

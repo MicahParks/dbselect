@@ -50,7 +50,7 @@ type Table struct {
 	Salt     string `json:"salt"`
 	Schema   string `json:"schema"`
 	Name     string `json:"table"`
-	// Part is an export of some of the table's rows, those a filter kept.
+	// Part is an export of what may be some of the table's rows, those a filter or a policy kept.
 	Part    bool      `json:"part,omitempty"`
 	At      time.Time `json:"at"`
 	Columns []Column  `json:"columns"`
