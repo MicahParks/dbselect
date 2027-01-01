@@ -16,7 +16,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file dbselect/v1/chart_service.proto.
  */
 export const file_dbselect_v1_chart_service: GenFile = /*@__PURE__*/
-  fileDesc("Ch9kYnNlbGVjdC92MS9jaGFydF9zZXJ2aWNlLnByb3RvEgtkYnNlbGVjdC52MSITChFMaXN0Q2hhcnRzUmVxdWVzdCJQChJMaXN0Q2hhcnRzUmVzcG9uc2USIgoGY2hhcnRzGAEgAygLMhIuZGJzZWxlY3QudjEuQ2hhcnQSFgoOZm9sZGVyX21pc3NpbmcYAiABKAgiHQoPR2V0Q2hhcnRSZXF1ZXN0EgoKAmlkGAEgASgJIjUKEEdldENoYXJ0UmVzcG9uc2USIQoFY2hhcnQYASABKAsyEi5kYnNlbGVjdC52MS5DaGFydCJeChJDcmVhdGVDaGFydFJlcXVlc3QSIQoFY2hhcnQYASABKAsyEi5kYnNlbGVjdC52MS5DaGFydBIlCgVwbGFjZRgCIAEoCzIWLmRic2VsZWN0LnYxLkZpbGVQbGFjZSI4ChNDcmVhdGVDaGFydFJlc3BvbnNlEiEKBWNoYXJ0GAEgASgLMhIuZGJzZWxlY3QudjEuQ2hhcnQiXgoSVXBkYXRlQ2hhcnRSZXF1ZXN0EiEKBWNoYXJ0GAEgASgLMhIuZGJzZWxlY3QudjEuQ2hhcnQSJQoFcGxhY2UYAiABKAsyFi5kYnNlbGVjdC52MS5GaWxlUGxhY2UiOAoTVXBkYXRlQ2hhcnRSZXNwb25zZRIhCgVjaGFydBgBIAEoCzISLmRic2VsZWN0LnYxLkNoYXJ0IjIKEkRlbGV0ZUNoYXJ0UmVxdWVzdBIKCgJpZBgBIAEoCRIQCghyZXZpc2lvbhgCIAEoCSIVChNEZWxldGVDaGFydFJlc3BvbnNlIkYKD1J1bkNoYXJ0UmVxdWVzdBIKCgJpZBgBIAEoCRIVCg1jb25uZWN0aW9uX2lkGAIgASgJEhAKCHJldmlzaW9uGAMgASgJInUKEFJ1bkNoYXJ0UmVzcG9uc2USJgoGcmVzdWx0GAEgASgLMhYuZGJzZWxlY3QudjEuUmVzdWx0U2V0EhEKCXJvd19jb3VudBgCIAEoBBIRCgl0cnVuY2F0ZWQYAyABKAgSEwoLZHVyYXRpb25fbXMYBCABKAQy6gMKDENoYXJ0U2VydmljZRJSCgpMaXN0Q2hhcnRzEh4uZGJzZWxlY3QudjEuTGlzdENoYXJ0c1JlcXVlc3QaHy5kYnNlbGVjdC52MS5MaXN0Q2hhcnRzUmVzcG9uc2UiA5ACARJHCghHZXRDaGFydBIcLmRic2VsZWN0LnYxLkdldENoYXJ0UmVxdWVzdBodLmRic2VsZWN0LnYxLkdldENoYXJ0UmVzcG9uc2USUAoLQ3JlYXRlQ2hhcnQSHy5kYnNlbGVjdC52MS5DcmVhdGVDaGFydFJlcXVlc3QaIC5kYnNlbGVjdC52MS5DcmVhdGVDaGFydFJlc3BvbnNlElAKC1VwZGF0ZUNoYXJ0Eh8uZGJzZWxlY3QudjEuVXBkYXRlQ2hhcnRSZXF1ZXN0GiAuZGJzZWxlY3QudjEuVXBkYXRlQ2hhcnRSZXNwb25zZRJQCgtEZWxldGVDaGFydBIfLmRic2VsZWN0LnYxLkRlbGV0ZUNoYXJ0UmVxdWVzdBogLmRic2VsZWN0LnYxLkRlbGV0ZUNoYXJ0UmVzcG9uc2USRwoIUnVuQ2hhcnQSHC5kYnNlbGVjdC52MS5SdW5DaGFydFJlcXVlc3QaHS5kYnNlbGVjdC52MS5SdW5DaGFydFJlc3BvbnNlYghlZGl0aW9uc3DpBw", [file_dbselect_v1_chart, file_dbselect_v1_folder, file_dbselect_v1_result]);
+  fileDesc("Ch9kYnNlbGVjdC92MS9jaGFydF9zZXJ2aWNlLnByb3RvEgtkYnNlbGVjdC52MSITChFMaXN0Q2hhcnRzUmVxdWVzdCJQChJMaXN0Q2hhcnRzUmVzcG9uc2USIgoGY2hhcnRzGAEgAygLMhIuZGJzZWxlY3QudjEuQ2hhcnQSFgoOZm9sZGVyX21pc3NpbmcYAiABKAgiHQoPR2V0Q2hhcnRSZXF1ZXN0EgoKAmlkGAEgASgJIjUKEEdldENoYXJ0UmVzcG9uc2USIQoFY2hhcnQYASABKAsyEi5kYnNlbGVjdC52MS5DaGFydCJeChJDcmVhdGVDaGFydFJlcXVlc3QSIQoFY2hhcnQYASABKAsyEi5kYnNlbGVjdC52MS5DaGFydBIlCgVwbGFjZRgCIAEoCzIWLmRic2VsZWN0LnYxLkZpbGVQbGFjZSI4ChNDcmVhdGVDaGFydFJlc3BvbnNlEiEKBWNoYXJ0GAEgASgLMhIuZGJzZWxlY3QudjEuQ2hhcnQiXgoSVXBkYXRlQ2hhcnRSZXF1ZXN0EiEKBWNoYXJ0GAEgASgLMhIuZGJzZWxlY3QudjEuQ2hhcnQSJQoFcGxhY2UYAiABKAsyFi5kYnNlbGVjdC52MS5GaWxlUGxhY2UiOAoTVXBkYXRlQ2hhcnRSZXNwb25zZRIhCgVjaGFydBgBIAEoCzISLmRic2VsZWN0LnYxLkNoYXJ0IjIKEkRlbGV0ZUNoYXJ0UmVxdWVzdBIKCgJpZBgBIAEoCRIQCghyZXZpc2lvbhgCIAEoCSIVChNEZWxldGVDaGFydFJlc3BvbnNlIjcKCkNoYXJ0Q2xhaW0SCgoCaWQYASABKAkSCwoDc3FsGAIgASgJEhAKCHJldmlzaW9uGAMgASgJIj0KEkNsYWltQ2hhcnRzUmVxdWVzdBInCgZjbGFpbXMYASADKAsyFy5kYnNlbGVjdC52MS5DaGFydENsYWltIjkKE0NsYWltQ2hhcnRzUmVzcG9uc2USIgoGY2hhcnRzGAEgAygLMhIuZGJzZWxlY3QudjEuQ2hhcnQiJQoOQ2hhcnRVbmNsYWltZWQSEwoLYXNfYWlfbG9naW4YASABKAgiRgoPUnVuQ2hhcnRSZXF1ZXN0EgoKAmlkGAEgASgJEhUKDWNvbm5lY3Rpb25faWQYAiABKAkSEAoIcmV2aXNpb24YAyABKAkidQoQUnVuQ2hhcnRSZXNwb25zZRImCgZyZXN1bHQYASABKAsyFi5kYnNlbGVjdC52MS5SZXN1bHRTZXQSEQoJcm93X2NvdW50GAIgASgEEhEKCXRydW5jYXRlZBgDIAEoCBITCgtkdXJhdGlvbl9tcxgEIAEoBDK8BAoMQ2hhcnRTZXJ2aWNlElIKCkxpc3RDaGFydHMSHi5kYnNlbGVjdC52MS5MaXN0Q2hhcnRzUmVxdWVzdBofLmRic2VsZWN0LnYxLkxpc3RDaGFydHNSZXNwb25zZSIDkAIBEkcKCEdldENoYXJ0EhwuZGJzZWxlY3QudjEuR2V0Q2hhcnRSZXF1ZXN0Gh0uZGJzZWxlY3QudjEuR2V0Q2hhcnRSZXNwb25zZRJQCgtDcmVhdGVDaGFydBIfLmRic2VsZWN0LnYxLkNyZWF0ZUNoYXJ0UmVxdWVzdBogLmRic2VsZWN0LnYxLkNyZWF0ZUNoYXJ0UmVzcG9uc2USUAoLVXBkYXRlQ2hhcnQSHy5kYnNlbGVjdC52MS5VcGRhdGVDaGFydFJlcXVlc3QaIC5kYnNlbGVjdC52MS5VcGRhdGVDaGFydFJlc3BvbnNlElAKC0RlbGV0ZUNoYXJ0Eh8uZGJzZWxlY3QudjEuRGVsZXRlQ2hhcnRSZXF1ZXN0GiAuZGJzZWxlY3QudjEuRGVsZXRlQ2hhcnRSZXNwb25zZRJQCgtDbGFpbUNoYXJ0cxIfLmRic2VsZWN0LnYxLkNsYWltQ2hhcnRzUmVxdWVzdBogLmRic2VsZWN0LnYxLkNsYWltQ2hhcnRzUmVzcG9uc2USRwoIUnVuQ2hhcnQSHC5kYnNlbGVjdC52MS5SdW5DaGFydFJlcXVlc3QaHS5kYnNlbGVjdC52MS5SdW5DaGFydFJlc3BvbnNlYghlZGl0aW9uc3DpBw", [file_dbselect_v1_chart, file_dbselect_v1_folder, file_dbselect_v1_result]);
 
 /**
  * @generated from message dbselect.v1.ListChartsRequest
@@ -209,6 +209,93 @@ export const DeleteChartResponseSchema: GenMessage<DeleteChartResponse> = /*@__P
   messageDesc(file_dbselect_v1_chart_service, 9);
 
 /**
+ * ChartClaim is a chart's statement as the customer saw it.
+ *
+ * @generated from message dbselect.v1.ChartClaim
+ */
+export type ChartClaim = Message<"dbselect.v1.ChartClaim"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string sql = 2;
+   */
+  sql: string;
+
+  /**
+   * revision is its file's, for a chart of the folder.
+   *
+   * @generated from field: string revision = 3;
+   */
+  revision: string;
+};
+
+/**
+ * Describes the message dbselect.v1.ChartClaim.
+ * Use `create(ChartClaimSchema)` to create a new message.
+ */
+export const ChartClaimSchema: GenMessage<ChartClaim> = /*@__PURE__*/
+  messageDesc(file_dbselect_v1_chart_service, 10);
+
+/**
+ * @generated from message dbselect.v1.ClaimChartsRequest
+ */
+export type ClaimChartsRequest = Message<"dbselect.v1.ClaimChartsRequest"> & {
+  /**
+   * @generated from field: repeated dbselect.v1.ChartClaim claims = 1;
+   */
+  claims: ChartClaim[];
+};
+
+/**
+ * Describes the message dbselect.v1.ClaimChartsRequest.
+ * Use `create(ClaimChartsRequestSchema)` to create a new message.
+ */
+export const ClaimChartsRequestSchema: GenMessage<ClaimChartsRequest> = /*@__PURE__*/
+  messageDesc(file_dbselect_v1_chart_service, 11);
+
+/**
+ * @generated from message dbselect.v1.ClaimChartsResponse
+ */
+export type ClaimChartsResponse = Message<"dbselect.v1.ClaimChartsResponse"> & {
+  /**
+   * @generated from field: repeated dbselect.v1.Chart charts = 1;
+   */
+  charts: Chart[];
+};
+
+/**
+ * Describes the message dbselect.v1.ClaimChartsResponse.
+ * Use `create(ClaimChartsResponseSchema)` to create a new message.
+ */
+export const ClaimChartsResponseSchema: GenMessage<ClaimChartsResponse> = /*@__PURE__*/
+  messageDesc(file_dbselect_v1_chart_service, 12);
+
+/**
+ * ChartUnclaimed is an error detail: the chart was saved before dbSelect kept who wrote a statement, and ClaimCharts
+ * lets it run as the window's own login.
+ *
+ * @generated from message dbselect.v1.ChartUnclaimed
+ */
+export type ChartUnclaimed = Message<"dbselect.v1.ChartUnclaimed"> & {
+  /**
+   * as_ai_login says it ran as the connection's AI login, whose error this is. Unset, it was not run.
+   *
+   * @generated from field: bool as_ai_login = 1;
+   */
+  asAiLogin: boolean;
+};
+
+/**
+ * Describes the message dbselect.v1.ChartUnclaimed.
+ * Use `create(ChartUnclaimedSchema)` to create a new message.
+ */
+export const ChartUnclaimedSchema: GenMessage<ChartUnclaimed> = /*@__PURE__*/
+  messageDesc(file_dbselect_v1_chart_service, 13);
+
+/**
  * @generated from message dbselect.v1.RunChartRequest
  */
 export type RunChartRequest = Message<"dbselect.v1.RunChartRequest"> & {
@@ -236,7 +323,7 @@ export type RunChartRequest = Message<"dbselect.v1.RunChartRequest"> & {
  * Use `create(RunChartRequestSchema)` to create a new message.
  */
 export const RunChartRequestSchema: GenMessage<RunChartRequest> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_chart_service, 10);
+  messageDesc(file_dbselect_v1_chart_service, 14);
 
 /**
  * @generated from message dbselect.v1.RunChartResponse
@@ -270,7 +357,7 @@ export type RunChartResponse = Message<"dbselect.v1.RunChartResponse"> & {
  * Use `create(RunChartResponseSchema)` to create a new message.
  */
 export const RunChartResponseSchema: GenMessage<RunChartResponse> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_chart_service, 11);
+  messageDesc(file_dbselect_v1_chart_service, 15);
 
 /**
  * ChartService keeps charts: the ones saved in the config file or in the folder, and the ones in memory that a screen or an AI client
@@ -326,8 +413,20 @@ export const ChartService: GenService<{
     output: typeof DeleteChartResponseSchema;
   },
   /**
+   * ClaimCharts records that the customer wrote the statements of charts whose author is not known. Nothing is kept
+   * where one of them is not as it was shown, or is an AI client's.
+   *
+   * @generated from rpc dbselect.v1.ChartService.ClaimCharts
+   */
+  claimCharts: {
+    methodKind: "unary";
+    input: typeof ClaimChartsRequestSchema;
+    output: typeof ClaimChartsResponseSchema;
+  },
+  /**
    * RunChart runs the chart's statement as a read-only query, on an open connection to the chart's saved
-   * connection, and returns the rows to draw.
+   * connection, and returns the rows to draw. Where its author is not known, on a database that cannot hold it to
+   * reading, an error carries a ChartUnclaimed.
    *
    * @generated from rpc dbselect.v1.ChartService.RunChart
    */

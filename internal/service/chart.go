@@ -95,30 +95,7 @@ func (s *ChartService) DeleteChart(ctx context.Context, req *dbselectv1.DeleteCh
 	return &dbselectv1.DeleteChartResponse{}, nil
 }
 
-// runsOn is the database a chart's statement runs on: the window's own, or where an AI client wrote the statement, one
-// opened as the connection's AI login, so that it does nothing the client could not have done itself. Where the
-// connection has no such login, and its database cannot hold a statement to reading, it runs only while the client may
-// write.
-func (s *ChartService) runsOn(ctx context.Context, c chart.Chart, conn *session.Conn) (engine.DB, error) {
-	if !c.ByAI {
-		return conn.DB, nil
-	}
-	entry, _ := s.store.Config().Connection(conn.SavedName)
-	if entry.MCPLogin != nil {
-		db, err := s.logins.AILogin(ctx, conn.SavedName)
-		if err != nil {
-			return nil, connect.NewError(connect.CodeFailedPrecondition, "an AI client wrote this chart's statement, so it runs as the connection's AI login, and that did not open: "+err.Error())
-		}
-		return db, nil
-	}
-	if _, holds := conn.DB.(engine.ReadOnlyQuerier); !holds && entry.MCP != config.MCPReadWrite {
-		return nil, connect.NewError(connect.CodeFailedPrecondition, "an AI client wrote this chart's statement, which this database cannot hold to reading, and the connection has no AI login to run it as: it was not run. Open it in a query tab to run it by hand")
-	}
-	return conn.DB, nil
-}
-
-// RunChart runs a chart's statement as a read-only query. An AI client may have written it, and the window's own
-// connection may write: the engine's refusal stands between the two, and its AI login where there is one.
+// RunChart runs a chart's statement as a read-only query.
 func (s *ChartService) RunChart(ctx context.Context, req *dbselectv1.RunChartRequest) (*dbselectv1.RunChartResponse, error) {
 	conn, err := openConn(ctx, req.GetConnectionId())
 	if err != nil {
@@ -140,20 +117,22 @@ func (s *ChartService) RunChart(ctx context.Context, req *dbselectv1.RunChartReq
 	}
 	ctx, cancel := queryContext(ctx, s.store)
 	defer cancel()
+	return s.drawChart(ctx, c, conn)
+}
 
+// draw runs a chart's statement on db, the window's own or the AI login's. One that db cannot hold to reading is an
+// engine.NotHeldError, where its author is not the customer.
+func (s *ChartService) draw(ctx context.Context, c chart.Chart, conn *session.Conn, db engine.DB) (*dbselectv1.RunChartResponse, error) {
 	result := &dbselectv1.ResultSet{}
 	b := dbselectv1.RunChartResponse_builder{Result: result}
 	var refused *dbselectv1.QueryError
-	db, err := s.runsOn(ctx, c, conn)
-	if err != nil {
-		return nil, err
-	}
 	p := engine.ChartParams(db, c.SQL, s.store.Config().MaxQueryRows)
+	p.Vouched = c.Author == config.AuthorPerson
 	// A chart is drawn unasked. Where the database cannot hold its statement to reading, a connection that
 	// confirms writes runs none that may write, and no connection runs one from a file: whoever can change the folder
 	// wrote it.
 	p.ConfirmWrites = (conn.ConfirmWrites || c.File != nil) && !p.ReadOnly
-	err = engine.Run(ctx, db, p, func(event *dbselectv1.ExecuteQueryResponse) error {
+	err := engine.Run(ctx, db, p, func(event *dbselectv1.ExecuteQueryResponse) error {
 		switch {
 		case event.HasColumns():
 			if event.GetColumns().GetResult() > 0 {
@@ -173,7 +152,10 @@ func (s *ChartService) RunChart(ctx context.Context, req *dbselectv1.RunChartReq
 		return nil
 	})
 	var writes *engine.WritesNeedConfirming
+	var unheld *engine.NotHeldError
 	switch {
+	case errors.As(err, &unheld):
+		return nil, unheld
 	case errors.As(err, &writes) && c.File != nil:
 		return nil, connect.NewError(connect.CodeFailedPrecondition, "this chart is a file of the folder, and its statement may write, which this database cannot be told to refuse: it was not run. Open it in a query tab to run it by hand")
 	case errors.As(err, &writes):

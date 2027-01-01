@@ -54,14 +54,22 @@ func (r *Runner) runReadOnly(ctx context.Context, conn *sql.Conn, run *engine.Ru
 	if r.kit.ReadOnly == nil {
 		return fmt.Errorf("%w a read-only query", engine.ErrUnsupported)
 	}
-	restore, err := r.kit.ReadOnly(ctx, conn, query)
+	guard := r.kit.ReadOnly
+	if p.Vouched && r.kit.Vouched != nil {
+		guard = r.kit.Vouched
+	}
+	restore, err := guard(ctx, conn, query)
 	defer func() {
 		if err := restore(context.WithoutCancel(ctx)); err != nil {
 			// A connection that may still be read-only is closed rather than handed on.
 			_ = conn.Raw(func(any) error { return driver.ErrBadConn })
 		}
 	}()
-	if err != nil {
+	var unheld *engine.NotHeldError
+	switch {
+	case errors.As(err, &unheld):
+		return err
+	case err != nil:
 		return r.failer(ctx, run, index, query, send)(err)
 	}
 	return r.runStatement(ctx, conn, run, index, query, args, p, true, send)

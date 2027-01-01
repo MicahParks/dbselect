@@ -230,14 +230,15 @@ A chart's file is a JSON object with the chart's title, its statement, and how i
 }
 ```
 
-| Key                 | Holds                                                                                             |
-| ------------------- | ------------------------------------------------------------------------------------------------- |
-| `dbselect`          | The number of the format, `1`. Required.                                                          |
-| `title`             | The chart's title. Required.                                                                      |
-| `engine`, `kind`    | As in [a query's head](#the-query-file).                                                          |
-| `sql`               | The statement, a string for each of its lines. One string is read too. Required.                  |
-| `byAI`              | `true` when an AI client wrote the statement, which then runs as the connection's AI login.       |
-| `type` and the rest | How the chart is drawn, by the [drawing keys](/docs/config-file#other-keys) the config file uses. |
+| Key                 | Holds                                                                                                                 |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `dbselect`          | The number of the format, `1`. Required.                                                                              |
+| `title`             | The chart's title. Required.                                                                                          |
+| `engine`, `kind`    | As in [a query's head](#the-query-file).                                                                              |
+| `sql`               | The statement, a string for each of its lines. One string is read too. Required.                                      |
+| `byAI`              | `true` when an AI client wrote the statement, which then runs as the connection's AI login.                           |
+| `authorUnknown`     | `true` on a chart [saved before 1.3.0](/docs/charts#charts-saved-before-1-3-0), until you say its statement is yours. |
+| `type` and the rest | How the chart is drawn, by the [drawing keys](/docs/config-file#other-keys) the config file uses.                     |
 
 A chart has no id. Its path is its identity, so a copy of the file is another chart.
 

@@ -52,7 +52,7 @@ func chartProto(c chart.Chart) *dbselectv1.Chart {
 		Saved:      proto.Bool(c.Saved),
 		CreateTime: createTime(c.Created),
 		File:       fileProto(c.File),
-		ByAi:       proto.Bool(c.ByAI),
+		Author:     chartAuthors[c.Author].Enum(),
 	}.Build()
 }
 
@@ -130,6 +130,7 @@ func chartConfig(msg *dbselectv1.Chart) config.Chart {
 		Connection: msg.GetConnection(),
 		SQL:        msg.GetSql(),
 		ChartSpec:  specConfig(msg.GetSpec()),
+		Author:     config.AuthorPerson,
 	}
 }
 

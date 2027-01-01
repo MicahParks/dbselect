@@ -3,7 +3,11 @@ import { createConnectTransport } from "@connectrpc/connect-web";
 import { QueryClient } from "@tanstack/react-query";
 
 import { ApprovalService } from "~/gen/dbselect/v1/approval_service_pb";
-import { ChartService } from "~/gen/dbselect/v1/chart_service_pb";
+import {
+  ChartService,
+  ChartUnclaimedSchema,
+  type ChartUnclaimed,
+} from "~/gen/dbselect/v1/chart_service_pb";
 import { ConfigService } from "~/gen/dbselect/v1/config_service_pb";
 import { DashboardService } from "~/gen/dbselect/v1/dashboard_service_pb";
 import { DatabaseListService } from "~/gen/dbselect/v1/database_list_service_pb";
@@ -92,6 +96,11 @@ export function writesToConfirm(error: unknown): WritesNeedConfirming | undefine
     return undefined;
   }
   return error.findDetails(WritesNeedConfirmingSchema)[0];
+}
+
+/** chartUnclaimed says a chart's run failed for want of its customer's word that the statement is theirs. */
+export function chartUnclaimed(error: unknown): ChartUnclaimed | undefined {
+  return error instanceof ConnectError ? error.findDetails(ChartUnclaimedSchema)[0] : undefined;
 }
 
 /** parametersNeeded are the parameters a run was refused over, by name. Undefined is any other failure. */

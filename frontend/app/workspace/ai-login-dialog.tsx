@@ -1,8 +1,11 @@
+import "@awesome.me/webawesome-pro/dist/components/callout/callout.js";
 import "@awesome.me/webawesome-pro/dist/components/input/input.js";
 import "@awesome.me/webawesome-pro/dist/components/radio-group/radio-group.js";
 import "@awesome.me/webawesome-pro/dist/components/radio/radio.js";
 import type WaRadioGroup from "@awesome.me/webawesome-pro/dist/components/radio-group/radio-group.js";
 import { create } from "@bufbuild/protobuf";
+import { faTriangleExclamation } from "@fortawesome/sharp-solid-svg-icons/faTriangleExclamation";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import { useNavigate } from "react-router";
@@ -17,6 +20,7 @@ import {
   McpLoginSchema,
   PasswordStore,
 } from "~/gen/dbselect/v1/connection_pb";
+import type { CheckAiReadOnlyResponse } from "~/gen/dbselect/v1/dbselect_service_pb";
 import { client, configClient, queryClient } from "~/lib/api";
 import { autofocus } from "~/lib/autofocus";
 import { engineText } from "~/lib/engine";
@@ -35,11 +39,14 @@ export function AILoginDialog({
   connection,
   store,
   open,
+  refused,
   onClose,
 }: {
   connection: Connection;
   store: WorkspaceStore;
   open: boolean;
+  /** refused is why AI clients' queries are refused as the window's login, where they are. */
+  refused?: CheckAiReadOnlyResponse;
   onClose: () => void;
 }) {
   const navigate = useNavigate();
@@ -103,6 +110,16 @@ export function AILoginDialog({
       onConfirm={() => ready && make.mutate()}
       onCancel={onClose}
     >
+      {refused && (
+        <wa-callout variant="warning" size="s">
+          <span slot="icon">
+            <FontAwesomeIcon icon={faTriangleExclamation} />
+          </span>
+          AI clients' queries are refused on this connection. The server {refused.server}, so it
+          can't hold a statement to reading, and a query runs only as a login that can do nothing
+          else. This one can do more: {refused.login}.
+        </wa-callout>
+      )}
       {issued ? (
         <p>
           dbSelect writes an IAM policy that reads this region's tables and nothing else, with the

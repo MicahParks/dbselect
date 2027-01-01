@@ -268,6 +268,9 @@ const (
 	// DbSelectServiceGenerateReadOnlyLoginScriptProcedure is the procedure name of the
 	// DbSelectService's GenerateReadOnlyLoginScript RPC.
 	DbSelectServiceGenerateReadOnlyLoginScriptProcedure = "/dbselect.v1.DbSelectService/GenerateReadOnlyLoginScript"
+	// DbSelectServiceCheckAiReadOnlyProcedure is the procedure name of the DbSelectService's
+	// CheckAiReadOnly RPC.
+	DbSelectServiceCheckAiReadOnlyProcedure = "/dbselect.v1.DbSelectService/CheckAiReadOnly"
 	// DbSelectServiceListTnsAliasesProcedure is the procedure name of the DbSelectService's
 	// ListTnsAliases RPC.
 	DbSelectServiceListTnsAliasesProcedure = "/dbselect.v1.DbSelectService/ListTnsAliases"
@@ -913,6 +916,14 @@ var (
 			Procedure:  DbSelectServiceGenerateReadOnlyLoginScriptProcedure,
 		}
 	})
+	dbSelectServiceCheckAiReadOnlySpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType:       connect.StreamTypeUnary,
+			Schema:           v1.File_dbselect_v1_dbselect_service_proto.Services().ByName("DbSelectService").Methods().ByName("CheckAiReadOnly"),
+			Procedure:        DbSelectServiceCheckAiReadOnlyProcedure,
+			IdempotencyLevel: connect.IdempotencyNoSideEffects,
+		}
+	})
 	dbSelectServiceListTnsAliasesSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -1191,6 +1202,9 @@ type DbSelectServiceClient interface {
 	// GenerateReadOnlyLoginScript writes the SQL that makes a login able to read the open connection's database and
 	// nothing else, for the customer to run (AIP-136): a POST, since it carries the password.
 	GenerateReadOnlyLoginScript(context.Context, *v1.GenerateReadOnlyLoginScriptRequest) (*v1.GenerateReadOnlyLoginScriptResponse, error)
+	// CheckAiReadOnly says whether an AI client signed in as the open connection's login is held to reading. Some servers
+	// can hold a login to it and no statement.
+	CheckAiReadOnly(context.Context, *v1.CheckAiReadOnlyRequest) (*v1.CheckAiReadOnlyResponse, error)
 	// ListTnsAliases reads the aliases of a tnsnames.ora on the app's machine, for Oracle's form: a POST, since it
 	// names a path.
 	ListTnsAliases(context.Context, *v1.ListTnsAliasesRequest) (*v1.ListTnsAliasesResponse, error)
@@ -1833,6 +1847,9 @@ type DbSelectServiceHandler interface {
 	// GenerateReadOnlyLoginScript writes the SQL that makes a login able to read the open connection's database and
 	// nothing else, for the customer to run (AIP-136): a POST, since it carries the password.
 	GenerateReadOnlyLoginScript(context.Context, *v1.GenerateReadOnlyLoginScriptRequest) (*v1.GenerateReadOnlyLoginScriptResponse, error)
+	// CheckAiReadOnly says whether an AI client signed in as the open connection's login is held to reading. Some servers
+	// can hold a login to it and no statement.
+	CheckAiReadOnly(context.Context, *v1.CheckAiReadOnlyRequest) (*v1.CheckAiReadOnlyResponse, error)
 	// ListTnsAliases reads the aliases of a tnsnames.ora on the app's machine, for Oracle's form: a POST, since it
 	// names a path.
 	ListTnsAliases(context.Context, *v1.ListTnsAliasesRequest) (*v1.ListTnsAliasesResponse, error)
@@ -1956,6 +1973,7 @@ func RegisterDbSelectServiceHandler(server *connect.Server, svc DbSelectServiceH
 		connect.Method{Spec: dbSelectServiceRunIndexReportSpec(), Handler: adapter.runIndexReport},
 		connect.Method{Spec: dbSelectServiceMeasureQueriesSpec(), Handler: adapter.measureQueries},
 		connect.Method{Spec: dbSelectServiceGenerateReadOnlyLoginScriptSpec(), Handler: adapter.generateReadOnlyLoginScript},
+		connect.Method{Spec: dbSelectServiceCheckAiReadOnlySpec(), Handler: adapter.checkAiReadOnly},
 		connect.Method{Spec: dbSelectServiceListTnsAliasesSpec(), Handler: adapter.listTnsAliases},
 		connect.Method{Spec: dbSelectServiceSetOpenFilesSpec(), Handler: adapter.setOpenFiles},
 		connect.Method{Spec: dbSelectServiceGetOpenFileSpec(), Handler: adapter.getOpenFile},
@@ -2636,6 +2654,10 @@ func (UnimplementedDbSelectServiceHandler) MeasureQueries(context.Context, *v1.M
 
 func (UnimplementedDbSelectServiceHandler) GenerateReadOnlyLoginScript(context.Context, *v1.GenerateReadOnlyLoginScriptRequest) (*v1.GenerateReadOnlyLoginScriptResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "dbselect.v1.DbSelectService.GenerateReadOnlyLoginScript is not implemented")
+}
+
+func (UnimplementedDbSelectServiceHandler) CheckAiReadOnly(context.Context, *v1.CheckAiReadOnlyRequest) (*v1.CheckAiReadOnlyResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "dbselect.v1.DbSelectService.CheckAiReadOnly is not implemented")
 }
 
 func (UnimplementedDbSelectServiceHandler) ListTnsAliases(context.Context, *v1.ListTnsAliasesRequest) (*v1.ListTnsAliasesResponse, error) {
@@ -3377,6 +3399,14 @@ func (c *dbSelectServiceClient) MeasureQueries(ctx context.Context, req *v1.Meas
 func (c *dbSelectServiceClient) GenerateReadOnlyLoginScript(ctx context.Context, req *v1.GenerateReadOnlyLoginScriptRequest) (*v1.GenerateReadOnlyLoginScriptResponse, error) {
 	var res v1.GenerateReadOnlyLoginScriptResponse
 	if err := c.client.CallUnary(ctx, dbSelectServiceGenerateReadOnlyLoginScriptSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *dbSelectServiceClient) CheckAiReadOnly(ctx context.Context, req *v1.CheckAiReadOnlyRequest) (*v1.CheckAiReadOnlyResponse, error) {
+	var res v1.CheckAiReadOnlyResponse
+	if err := c.client.CallUnary(ctx, dbSelectServiceCheckAiReadOnlySpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -4434,6 +4464,18 @@ func (h dbSelectServiceHandler) generateReadOnlyLoginScript(ctx context.Context,
 		return err
 	}
 	res, err := h.svc.GenerateReadOnlyLoginScript(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h dbSelectServiceHandler) checkAiReadOnly(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.CheckAiReadOnlyRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.CheckAiReadOnly(ctx, &req)
 	if err != nil {
 		return err
 	}

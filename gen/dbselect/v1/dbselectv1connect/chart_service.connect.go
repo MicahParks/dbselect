@@ -34,6 +34,8 @@ const (
 	ChartServiceUpdateChartProcedure = "/dbselect.v1.ChartService/UpdateChart"
 	// ChartServiceDeleteChartProcedure is the procedure name of the ChartService's DeleteChart RPC.
 	ChartServiceDeleteChartProcedure = "/dbselect.v1.ChartService/DeleteChart"
+	// ChartServiceClaimChartsProcedure is the procedure name of the ChartService's ClaimCharts RPC.
+	ChartServiceClaimChartsProcedure = "/dbselect.v1.ChartService/ClaimCharts"
 	// ChartServiceRunChartProcedure is the procedure name of the ChartService's RunChart RPC.
 	ChartServiceRunChartProcedure = "/dbselect.v1.ChartService/RunChart"
 )
@@ -75,6 +77,13 @@ var (
 			Procedure:  ChartServiceDeleteChartProcedure,
 		}
 	})
+	chartServiceClaimChartsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_dbselect_v1_chart_service_proto.Services().ByName("ChartService").Methods().ByName("ClaimCharts"),
+			Procedure:  ChartServiceClaimChartsProcedure,
+		}
+	})
 	chartServiceRunChartSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -95,8 +104,12 @@ type ChartServiceClient interface {
 	// folder is written only over the revision its file names, and one that becomes a file has a new id.
 	UpdateChart(context.Context, *v1.UpdateChartRequest) (*v1.UpdateChartResponse, error)
 	DeleteChart(context.Context, *v1.DeleteChartRequest) (*v1.DeleteChartResponse, error)
+	// ClaimCharts records that the customer wrote the statements of charts whose author is not known. Nothing is kept
+	// where one of them is not as it was shown, or is an AI client's.
+	ClaimCharts(context.Context, *v1.ClaimChartsRequest) (*v1.ClaimChartsResponse, error)
 	// RunChart runs the chart's statement as a read-only query, on an open connection to the chart's saved
-	// connection, and returns the rows to draw.
+	// connection, and returns the rows to draw. Where its author is not known, on a database that cannot hold it to
+	// reading, an error carries a ChartUnclaimed.
 	RunChart(context.Context, *v1.RunChartRequest) (*v1.RunChartResponse, error)
 }
 
@@ -117,8 +130,12 @@ type ChartServiceHandler interface {
 	// folder is written only over the revision its file names, and one that becomes a file has a new id.
 	UpdateChart(context.Context, *v1.UpdateChartRequest) (*v1.UpdateChartResponse, error)
 	DeleteChart(context.Context, *v1.DeleteChartRequest) (*v1.DeleteChartResponse, error)
+	// ClaimCharts records that the customer wrote the statements of charts whose author is not known. Nothing is kept
+	// where one of them is not as it was shown, or is an AI client's.
+	ClaimCharts(context.Context, *v1.ClaimChartsRequest) (*v1.ClaimChartsResponse, error)
 	// RunChart runs the chart's statement as a read-only query, on an open connection to the chart's saved
-	// connection, and returns the rows to draw.
+	// connection, and returns the rows to draw. Where its author is not known, on a database that cannot hold it to
+	// reading, an error carries a ChartUnclaimed.
 	RunChart(context.Context, *v1.RunChartRequest) (*v1.RunChartResponse, error)
 }
 
@@ -132,6 +149,7 @@ func RegisterChartServiceHandler(server *connect.Server, svc ChartServiceHandler
 		connect.Method{Spec: chartServiceCreateChartSpec(), Handler: adapter.createChart},
 		connect.Method{Spec: chartServiceUpdateChartSpec(), Handler: adapter.updateChart},
 		connect.Method{Spec: chartServiceDeleteChartSpec(), Handler: adapter.deleteChart},
+		connect.Method{Spec: chartServiceClaimChartsSpec(), Handler: adapter.claimCharts},
 		connect.Method{Spec: chartServiceRunChartSpec(), Handler: adapter.runChart},
 	)
 }
@@ -157,6 +175,10 @@ func (UnimplementedChartServiceHandler) UpdateChart(context.Context, *v1.UpdateC
 
 func (UnimplementedChartServiceHandler) DeleteChart(context.Context, *v1.DeleteChartRequest) (*v1.DeleteChartResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "dbselect.v1.ChartService.DeleteChart is not implemented")
+}
+
+func (UnimplementedChartServiceHandler) ClaimCharts(context.Context, *v1.ClaimChartsRequest) (*v1.ClaimChartsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "dbselect.v1.ChartService.ClaimCharts is not implemented")
 }
 
 func (UnimplementedChartServiceHandler) RunChart(context.Context, *v1.RunChartRequest) (*v1.RunChartResponse, error) {
@@ -202,6 +224,14 @@ func (c *chartServiceClient) UpdateChart(ctx context.Context, req *v1.UpdateChar
 func (c *chartServiceClient) DeleteChart(ctx context.Context, req *v1.DeleteChartRequest) (*v1.DeleteChartResponse, error) {
 	var res v1.DeleteChartResponse
 	if err := c.client.CallUnary(ctx, chartServiceDeleteChartSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *chartServiceClient) ClaimCharts(ctx context.Context, req *v1.ClaimChartsRequest) (*v1.ClaimChartsResponse, error) {
+	var res v1.ClaimChartsResponse
+	if err := c.client.CallUnary(ctx, chartServiceClaimChartsSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -271,6 +301,18 @@ func (h chartServiceHandler) deleteChart(ctx context.Context, _ connect.Spec, st
 		return err
 	}
 	res, err := h.svc.DeleteChart(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h chartServiceHandler) claimCharts(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ClaimChartsRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ClaimCharts(ctx, &req)
 	if err != nil {
 		return err
 	}

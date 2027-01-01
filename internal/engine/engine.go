@@ -159,6 +159,10 @@ type ExecParams struct {
 	// ReadOnly runs SQL as one statement that the engine lets write nothing, even on a session that may, on a
 	// ReadOnlyQuerier. It implies Single.
 	ReadOnly bool
+	// Vouched is a statement that comes from the customer and not from an AI client. Where a server takes no transaction
+	// that would hold it to reading, ReadOnly then stands on the engine's own reading of it. Unset, such a server runs it
+	// only as a login that can do nothing but read, and refuses it with a NotHeldError as any other.
+	Vouched bool
 	// Single refuses SQL of more than one statement with ErrManyStatements.
 	Single bool
 	// CountLimit stops a statement once its result passes that many rows: the count it reports is then capped.
@@ -252,6 +256,18 @@ func (e *WritesNeedConfirming) Error() string {
 		return "an UPDATE or DELETE has no WHERE: confirm it to run"
 	}
 	return "this connection confirms writes, and these statements may write: confirm them to run"
+}
+
+// NotHeldError refuses an AI client's read-only statement on a server that cannot hold it to reading, for a login that
+// may write. Nothing ran.
+type NotHeldError struct {
+	// Server is what the server does instead, and Login what the login may do, each to follow "it" or stand alone.
+	Server string
+	Login  string
+}
+
+func (e *NotHeldError) Error() string {
+	return "this server can't hold a statement to reading: it " + e.Server + ". An AI client's statement runs there only as a login that can do nothing but read, and this one can do more: " + e.Login + ". Nothing was run. Read-only login for AI clients…, in the connection's menu in dbSelect, writes the script for a login that only reads"
 }
 
 // UnconfirmedDDL is the refusal of a schema change on a connection that confirms writes: its every statement.
@@ -513,6 +529,12 @@ type EnumCreator interface {
 // ReadOnlyQuerier is an engine whose consoles take ExecParams.ReadOnly: a statement the database lets write
 // nothing. Without it ReadOnly is ErrUnsupported.
 type ReadOnlyQuerier interface{ QueriesReadOnly() }
+
+// LoginHolder is a ReadOnlyQuerier some of whose servers hold a login to reading and no statement. HoldsLogin is a
+// NotHeldError on such a one, where the database's own login may write.
+type LoginHolder interface {
+	HoldsLogin(ctx context.Context) error
+}
 
 // ReadOnlySessions is an engine that opens a session the database holds read-only, as Params.ReadOnly asks.
 type ReadOnlySessions interface{ OpensReadOnly() }

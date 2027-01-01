@@ -141,7 +141,7 @@ func (r *Run) target(ctx context.Context, i int, send func(int, *dbselectv1.RunO
 	var millis uint64
 	_, readOnly := db.(engine.ReadOnlyQuerier)
 	p := engine.ExecParams{
-		SQL: r.SQL, MaxRows: max(1, r.MaxRows/shares), ReadOnly: readOnly, Single: true,
+		SQL: r.SQL, MaxRows: max(1, r.MaxRows/shares), ReadOnly: readOnly, Vouched: true, Single: true,
 		Parameters: r.Parameters, AskParameters: len(r.Parameters) > 0,
 	}
 	start := time.Now()

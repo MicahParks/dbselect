@@ -269,7 +269,8 @@ func chartBytes(c config.Chart, engineName, kind string, was []byte) ([]byte, er
 		Kind:      kind,
 		SQL:       lines(c.SQL),
 		ChartSpec: c.ChartSpec,
-		ByAI:      c.ByAI,
+		ByAI:      c.Author == config.AuthorAI,
+		Unknown:   c.Author == config.AuthorUnknown,
 	}, was)
 }
 

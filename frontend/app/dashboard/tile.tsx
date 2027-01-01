@@ -25,6 +25,7 @@ import type { Chart } from "~/gen/dbselect/v1/chart_pb";
 import type { TileSize } from "~/gen/dbselect/v1/dashboard_pb";
 import type { ResultSet } from "~/gen/dbselect/v1/result_pb";
 import { drawn } from "~/chart/saved-tab";
+import { unclaimedOf } from "~/lib/claims";
 import { selectedValue } from "~/lib/events";
 import { isFileId } from "~/lib/folder";
 import { useChartRun } from "~/lib/kept";
@@ -56,6 +57,7 @@ export function Tile({
   dragging,
   flash,
   onChange,
+  onClaim,
   onDragStart,
   onDragOver,
   onDrop,
@@ -75,6 +77,8 @@ export function Tile({
   /** flash marks the tile that was just moved or resized. */
   flash: boolean;
   onChange: (change: TileChange) => void;
+  /** onClaim shows the statement of a chart whose author is not known, for the customer to say whose it is. */
+  onClaim: () => void;
   onDragStart: () => void;
   onDragOver: () => void;
   onDrop: () => void;
@@ -96,6 +100,7 @@ export function Tile({
     freshWaits,
     refetchInterval,
   });
+  const unclaimed = unclaimedOf(run.error);
   useImperativeHandle(ref, () => ({
     exported: () =>
       exportTileOf(title, tile.size, chart, run, () =>
@@ -274,13 +279,35 @@ export function Tile({
             >
               It is not one you ran here, so it was not run.
             </EmptyState>
+          ) : unclaimed === "waits" ? (
+            <EmptyState
+              icon={faFileCode}
+              title="Is its statement yours?"
+              actions={
+                <wa-button size="s" appearance="outlined" onClick={onClaim}>
+                  See the statement…
+                </wa-button>
+              }
+            >
+              It was saved before dbSelect noted who wrote one, so it has not run.
+            </EmptyState>
           ) : run.error ? (
             <ErrorCallout
-              title="The chart's statement failed"
+              title={
+                unclaimed
+                  ? "The statement failed as the connection's AI login"
+                  : "The chart's statement failed"
+              }
               error={run.error}
               onRetry={() => void run.refetch()}
               retrying={run.isFetching}
-            />
+            >
+              {unclaimed && (
+                <wa-button size="s" appearance="plain" onClick={onClaim}>
+                  Is it yours?
+                </wa-button>
+              )}
+            </ErrorCallout>
           ) : !run.data ? (
             <Waiting />
           ) : (

@@ -95,6 +95,7 @@ type MySQL struct{ *DB }
 
 var (
 	_ engine.ReadOnlyQuerier  = (*MySQL)(nil)
+	_ engine.LoginHolder      = (*MySQL)(nil)
 	_ engine.ReadOnlySessions = (*MySQL)(nil)
 	_ engine.CascadeDeleter   = (*MySQL)(nil)
 )
@@ -309,7 +310,8 @@ func (dr Driver) open(ctx context.Context, p engine.Params, setup ...string) (en
 		SyntaxOf:      syntaxOf,
 		Drains:        true,
 		Column:        column,
-		ReadOnly:      readOnly(p.ReadOnly),
+		ReadOnly:      readOnly(p.ReadOnly, d.info.Engine == dbselectv1.Engine_ENGINE_MARIADB, false),
+		Vouched:       readOnly(p.ReadOnly, d.info.Engine == dbselectv1.Engine_ENGINE_MARIADB, true),
 		OneConnection: p.OneConnection,
 		Affected:      affected,
 		Transaction:   transaction,
@@ -332,6 +334,11 @@ func (dr Driver) open(ctx context.Context, p engine.Params, setup ...string) (en
 		Keeps:   d.keeps,
 	})
 	return d.wrap(), nil
+}
+
+// HoldsLogin runs the least read-only query there is, which a server that takes no XA transaction refuses the login.
+func (d *DB) HoldsLogin(ctx context.Context) error {
+	return engine.Run(ctx, d.wrap(), engine.ExecParams{SQL: "SELECT 1", MaxRows: 1, ReadOnly: true}, func(*dbselectv1.ExecuteQueryResponse) error { return nil })
 }
 
 // wrap is the open server as its engine: MariaDB's has its sequences.

@@ -1,6 +1,7 @@
 package mysql
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"database/sql"
@@ -59,7 +60,11 @@ func mayRead(query string, syntax sqlsplit.Syntax) error {
 // change of structure, a procedure's own transaction. Only its name ends it, which is made at random for each query.
 // The session's setting alone would not do, nor a plain transaction: a statement can turn off the one and commit the other.
 // An empty query is a routine the customer runs, which may hold a transaction of its own.
-func readOnly(session bool) func(context.Context, *sql.Conn, string) (func(context.Context) error, error) {
+//
+// A server that refuses XA, as a Galera cluster does, has nothing that holds: a compound statement commits the
+// transaction, and a setting for one statement lets a DROP through. There the query runs only as a login that cannot
+// write, and a vouched one in a plain transaction on mayRead's word.
+func readOnly(session, mariadb, vouched bool) func(context.Context, *sql.Conn, string) (func(context.Context) error, error) {
 	return func(ctx context.Context, conn *sql.Conn, query string) (func(context.Context) error, error) {
 		var end []string
 		restore := func(ctx context.Context) error {
@@ -82,14 +87,24 @@ func readOnly(session bool) func(context.Context, *sql.Conn, string) (func(conte
 		if !session {
 			end = []string{"SET SESSION TRANSACTION READ WRITE"}
 		}
-		if _, err := conn.ExecContext(ctx, "SET SESSION TRANSACTION READ ONLY"); err != nil || query == "" {
+		var refused *mysql.MySQLError
+		if _, err := conn.ExecContext(ctx, "SET SESSION TRANSACTION READ ONLY"); errors.As(err, &refused) && query != "" {
+			// TiDB has no read-only transaction either: a login that only reads needs none.
+			why := mayWrite(ctx, conn, mariadb)
+			switch {
+			case why == "":
+				return restore, nil
+			case vouched:
+				return restore, err
+			}
+			return restore, cmp.Or(ctx.Err(), notHeld(why))
+		} else if err != nil || query == "" {
 			return restore, err
 		}
 		id := make([]byte, 16)
 		_, _ = rand.Read(id)
 		name := "'dbselect-" + hex.EncodeToString(id) + "'"
 		_, err := conn.ExecContext(ctx, "XA START "+name)
-		var refused *mysql.MySQLError
 		switch {
 		case err == nil:
 			// The server refuses an XA END where the statement already lost the transaction, and the rollback ends it either way.
@@ -97,6 +112,11 @@ func readOnly(session bool) func(context.Context, *sql.Conn, string) (func(conte
 			return restore, nil
 		case !errors.As(err, &refused):
 			return restore, err
+		}
+		if !vouched {
+			if why := mayWrite(ctx, conn, mariadb); why != "" {
+				return restore, cmp.Or(ctx.Err(), notHeld(why))
+			}
 		}
 		if lead := sqlsplit.Words(query, sqlsplit.MySQL, 1); strings.EqualFold(lead[0], "CALL") {
 			return restore, errNoCall

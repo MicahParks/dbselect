@@ -143,6 +143,10 @@ There's no **Switch database**, since every database on the server is already a 
 
 MySQL and MariaDB enforce read-only for an AI client. Its `query` tool runs each statement by itself in a read-only `XA` transaction, rolled back after. No statement can commit or end it. dbSelect also refuses a statement that isn't plainly a read ([What read-only means](/docs/ai-clients#what-read-only-means)).
 
+A Galera cluster takes no `XA` transaction. There, an AI client's statement runs only as a login that can do nothing but read, which dbSelect checks in the server's grants before each statement.
+
+**Read-only login for AI clients…**, in the connection menu, writes the script for one that passes ([On a Galera cluster](/docs/ai-clients#on-a-galera-cluster)).
+
 It doesn't stop what a powerful user may do outside the tables, such as reading the server's files with `LOAD_FILE()`, or what a procedure or a function does there. The bar at the top of the workspace marks such a login with **AI read-only: privileged login**.
 
 ## Capabilities

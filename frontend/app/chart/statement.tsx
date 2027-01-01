@@ -3,10 +3,11 @@ import "@awesome.me/webawesome-pro/dist/components/copy-button/copy-button.js";
 import { faTerminal } from "@fortawesome/sharp-solid-svg-icons/faTerminal";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 
-import type { Chart } from "~/gen/dbselect/v1/chart_pb";
+import { type Chart, ChartAuthor } from "~/gen/dbselect/v1/chart_pb";
 import { Capability } from "~/gen/dbselect/v1/connection_pb";
 import { can, engineName } from "~/lib/engine";
 import { useWorkspace } from "~/workspace/context";
+import { ClaimButton } from "./claim";
 
 /** ChartStatement is what a chart's tab says of its statement: the SQL, where it runs, how, and where it is kept. */
 export function ChartStatement({
@@ -43,7 +44,20 @@ export function ChartStatement({
             ? "Run as a read-only query: the database refuses it if it writes."
             : `Run as written: ${engineName(connection.engine)} cannot hold a statement read-only.`}
         </dd>
-        {chart.byAi && (
+        {chart.author === ChartAuthor.UNSPECIFIED && !can(connection, Capability.AI_READ_ONLY) && (
+          <>
+            <dt>Written by</dt>
+            <dd className="claim-fact">
+              <span>
+                Not known: the chart was saved before dbSelect 1.3.0, which began to note it. It
+                runs as the connection's AI login, and where there is none it waits until you say
+                it's yours.
+              </span>
+              <ClaimButton chart={chart} small />
+            </dd>
+          </>
+        )}
+        {chart.author === ChartAuthor.AI_CLIENT && (
           <>
             <dt>Written by</dt>
             <dd>An AI client, so it runs as the connection's AI login where there is one.</dd>

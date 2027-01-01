@@ -239,6 +239,54 @@ func (x NumberStyle) Number() protoreflect.EnumNumber {
 	return protoreflect.EnumNumber(x)
 }
 
+// ChartAuthor is who wrote a chart's statement, which says whose login it runs as.
+type ChartAuthor int32
+
+const (
+	// Not known: a chart saved before dbSelect 1.3.0, which kept no note of it.
+	ChartAuthor_CHART_AUTHOR_UNSPECIFIED ChartAuthor = 0
+	// The customer, who wrote it or has said it is theirs.
+	ChartAuthor_CHART_AUTHOR_PERSON ChartAuthor = 1
+	// An AI client: it runs as the connection's AI login, where there is one.
+	ChartAuthor_CHART_AUTHOR_AI_CLIENT ChartAuthor = 2
+)
+
+// Enum value maps for ChartAuthor.
+var (
+	ChartAuthor_name = map[int32]string{
+		0: "CHART_AUTHOR_UNSPECIFIED",
+		1: "CHART_AUTHOR_PERSON",
+		2: "CHART_AUTHOR_AI_CLIENT",
+	}
+	ChartAuthor_value = map[string]int32{
+		"CHART_AUTHOR_UNSPECIFIED": 0,
+		"CHART_AUTHOR_PERSON":      1,
+		"CHART_AUTHOR_AI_CLIENT":   2,
+	}
+)
+
+func (x ChartAuthor) Enum() *ChartAuthor {
+	p := new(ChartAuthor)
+	*p = x
+	return p
+}
+
+func (x ChartAuthor) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (ChartAuthor) Descriptor() protoreflect.EnumDescriptor {
+	return file_dbselect_v1_chart_proto_enumTypes[4].Descriptor()
+}
+
+func (ChartAuthor) Type() protoreflect.EnumType {
+	return &file_dbselect_v1_chart_proto_enumTypes[4]
+}
+
+func (x ChartAuthor) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
 // NumberFormat is how a column's numbers are written in tooltips and on its axis.
 type NumberFormat struct {
 	state                  protoimpl.MessageState `protogen:"opaque.v1"`
@@ -1414,7 +1462,7 @@ type Chart struct {
 	xxx_hidden_Saved       bool                   `protobuf:"varint,6,opt,name=saved"`
 	xxx_hidden_CreateTime  *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=create_time,json=createTime"`
 	xxx_hidden_File        *FolderFile            `protobuf:"bytes,8,opt,name=file"`
-	xxx_hidden_ByAi        bool                   `protobuf:"varint,9,opt,name=by_ai,json=byAi"`
+	xxx_hidden_Author      ChartAuthor            `protobuf:"varint,9,opt,name=author,enum=dbselect.v1.ChartAuthor"`
 	XXX_raceDetectHookData protoimpl.RaceDetectHookData
 	XXX_presence           [1]uint32
 	unknownFields          protoimpl.UnknownFields
@@ -1514,11 +1562,13 @@ func (x *Chart) GetFile() *FolderFile {
 	return nil
 }
 
-func (x *Chart) GetByAi() bool {
+func (x *Chart) GetAuthor() ChartAuthor {
 	if x != nil {
-		return x.xxx_hidden_ByAi
+		if protoimpl.X.Present(&(x.XXX_presence[0]), 8) {
+			return x.xxx_hidden_Author
+		}
 	}
-	return false
+	return ChartAuthor_CHART_AUTHOR_UNSPECIFIED
 }
 
 func (x *Chart) SetId(v string) {
@@ -1558,8 +1608,8 @@ func (x *Chart) SetFile(v *FolderFile) {
 	x.xxx_hidden_File = v
 }
 
-func (x *Chart) SetByAi(v bool) {
-	x.xxx_hidden_ByAi = v
+func (x *Chart) SetAuthor(v ChartAuthor) {
+	x.xxx_hidden_Author = v
 	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 8, 9)
 }
 
@@ -1619,7 +1669,7 @@ func (x *Chart) HasFile() bool {
 	return x.xxx_hidden_File != nil
 }
 
-func (x *Chart) HasByAi() bool {
+func (x *Chart) HasAuthor() bool {
 	if x == nil {
 		return false
 	}
@@ -1663,9 +1713,9 @@ func (x *Chart) ClearFile() {
 	x.xxx_hidden_File = nil
 }
 
-func (x *Chart) ClearByAi() {
+func (x *Chart) ClearAuthor() {
 	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 8)
-	x.xxx_hidden_ByAi = false
+	x.xxx_hidden_Author = ChartAuthor_CHART_AUTHOR_UNSPECIFIED
 }
 
 type Chart_builder struct {
@@ -1685,9 +1735,9 @@ type Chart_builder struct {
 	CreateTime *timestamppb.Timestamp
 	// file is set on a chart kept in the folder, whose connection is empty.
 	File *FolderFile
-	// by_ai is a chart whose statement an AI client wrote: it runs as the connection's AI login, where there is one.
+	// author is who wrote the statement. Output only.
 	// Output only.
-	ByAi *bool
+	Author *ChartAuthor
 }
 
 func (b0 Chart_builder) Build() *Chart {
@@ -1717,9 +1767,9 @@ func (b0 Chart_builder) Build() *Chart {
 	}
 	x.xxx_hidden_CreateTime = b.CreateTime
 	x.xxx_hidden_File = b.File
-	if b.ByAi != nil {
+	if b.Author != nil {
 		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 8, 9)
-		x.xxx_hidden_ByAi = *b.ByAi
+		x.xxx_hidden_Author = *b.Author
 	}
 	return m0
 }
@@ -1774,7 +1824,7 @@ const file_dbselect_v1_chart_proto_rawDesc = "" +
 	"references\x123\n" +
 	"\x06legend\x18\x0e \x01(\x0e2\x1b.dbselect.v1.LegendPositionR\x06legend\x125\n" +
 	"\n" +
-	"line_shape\x18\x0f \x01(\x0e2\x16.dbselect.v1.LineShapeR\tlineShape\"\xa0\x02\n" +
+	"line_shape\x18\x0f \x01(\x0e2\x16.dbselect.v1.LineShapeR\tlineShape\"\xbd\x02\n" +
 	"\x05Chart\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x1e\n" +
@@ -1786,8 +1836,8 @@ const file_dbselect_v1_chart_proto_rawDesc = "" +
 	"\x05saved\x18\x06 \x01(\bR\x05saved\x12;\n" +
 	"\vcreate_time\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\n" +
 	"createTime\x12+\n" +
-	"\x04file\x18\b \x01(\v2\x17.dbselect.v1.FolderFileR\x04file\x12\x13\n" +
-	"\x05by_ai\x18\t \x01(\bR\x04byAi*\xf2\x01\n" +
+	"\x04file\x18\b \x01(\v2\x17.dbselect.v1.FolderFileR\x04file\x120\n" +
+	"\x06author\x18\t \x01(\x0e2\x18.dbselect.v1.ChartAuthorR\x06author*\xf2\x01\n" +
 	"\tChartType\x12\x1a\n" +
 	"\x16CHART_TYPE_UNSPECIFIED\x10\x00\x12\x12\n" +
 	"\x0eCHART_TYPE_BAR\x10\x01\x12\x13\n" +
@@ -1814,46 +1864,52 @@ const file_dbselect_v1_chart_proto_rawDesc = "" +
 	"\x18NUMBER_STYLE_UNSPECIFIED\x10\x00\x12\x19\n" +
 	"\x15NUMBER_STYLE_CURRENCY\x10\x01\x12\x18\n" +
 	"\x14NUMBER_STYLE_PERCENT\x10\x02\x12\x15\n" +
-	"\x11NUMBER_STYLE_UNIT\x10\x03B\xa3\x01\n" +
+	"\x11NUMBER_STYLE_UNIT\x10\x03*`\n" +
+	"\vChartAuthor\x12\x1c\n" +
+	"\x18CHART_AUTHOR_UNSPECIFIED\x10\x00\x12\x17\n" +
+	"\x13CHART_AUTHOR_PERSON\x10\x01\x12\x1a\n" +
+	"\x16CHART_AUTHOR_AI_CLIENT\x10\x02B\xa3\x01\n" +
 	"\x0fcom.dbselect.v1B\n" +
 	"ChartProtoZ9github.com/MicahParks/dbselect/gen/dbselect/v1;dbselectv1\xa2\x02\x03DXX\xaa\x02\vDbselect.V1\xca\x02\vDbselect\\V1\xe2\x02\x17Dbselect\\V1\\GPBMetadata\xea\x02\fDbselect::V1b\beditionsp\xe9\a"
 
-var file_dbselect_v1_chart_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
+var file_dbselect_v1_chart_proto_enumTypes = make([]protoimpl.EnumInfo, 5)
 var file_dbselect_v1_chart_proto_msgTypes = make([]protoimpl.MessageInfo, 6)
 var file_dbselect_v1_chart_proto_goTypes = []any{
 	(ChartType)(0),                // 0: dbselect.v1.ChartType
 	(LegendPosition)(0),           // 1: dbselect.v1.LegendPosition
 	(LineShape)(0),                // 2: dbselect.v1.LineShape
 	(NumberStyle)(0),              // 3: dbselect.v1.NumberStyle
-	(*NumberFormat)(nil),          // 4: dbselect.v1.NumberFormat
-	(*ColumnStyle)(nil),           // 5: dbselect.v1.ColumnStyle
-	(*Axis)(nil),                  // 6: dbselect.v1.Axis
-	(*Reference)(nil),             // 7: dbselect.v1.Reference
-	(*ChartSpec)(nil),             // 8: dbselect.v1.ChartSpec
-	(*Chart)(nil),                 // 9: dbselect.v1.Chart
-	(*timestamppb.Timestamp)(nil), // 10: google.protobuf.Timestamp
-	(*FolderFile)(nil),            // 11: dbselect.v1.FolderFile
+	(ChartAuthor)(0),              // 4: dbselect.v1.ChartAuthor
+	(*NumberFormat)(nil),          // 5: dbselect.v1.NumberFormat
+	(*ColumnStyle)(nil),           // 6: dbselect.v1.ColumnStyle
+	(*Axis)(nil),                  // 7: dbselect.v1.Axis
+	(*Reference)(nil),             // 8: dbselect.v1.Reference
+	(*ChartSpec)(nil),             // 9: dbselect.v1.ChartSpec
+	(*Chart)(nil),                 // 10: dbselect.v1.Chart
+	(*timestamppb.Timestamp)(nil), // 11: google.protobuf.Timestamp
+	(*FolderFile)(nil),            // 12: dbselect.v1.FolderFile
 }
 var file_dbselect_v1_chart_proto_depIdxs = []int32{
 	3,  // 0: dbselect.v1.NumberFormat.style:type_name -> dbselect.v1.NumberStyle
 	0,  // 1: dbselect.v1.ColumnStyle.type:type_name -> dbselect.v1.ChartType
-	4,  // 2: dbselect.v1.ColumnStyle.format:type_name -> dbselect.v1.NumberFormat
+	5,  // 2: dbselect.v1.ColumnStyle.format:type_name -> dbselect.v1.NumberFormat
 	0,  // 3: dbselect.v1.ChartSpec.type:type_name -> dbselect.v1.ChartType
-	5,  // 4: dbselect.v1.ChartSpec.columns:type_name -> dbselect.v1.ColumnStyle
-	6,  // 5: dbselect.v1.ChartSpec.x_axis:type_name -> dbselect.v1.Axis
-	6,  // 6: dbselect.v1.ChartSpec.left_axis:type_name -> dbselect.v1.Axis
-	6,  // 7: dbselect.v1.ChartSpec.right_axis:type_name -> dbselect.v1.Axis
-	7,  // 8: dbselect.v1.ChartSpec.references:type_name -> dbselect.v1.Reference
+	6,  // 4: dbselect.v1.ChartSpec.columns:type_name -> dbselect.v1.ColumnStyle
+	7,  // 5: dbselect.v1.ChartSpec.x_axis:type_name -> dbselect.v1.Axis
+	7,  // 6: dbselect.v1.ChartSpec.left_axis:type_name -> dbselect.v1.Axis
+	7,  // 7: dbselect.v1.ChartSpec.right_axis:type_name -> dbselect.v1.Axis
+	8,  // 8: dbselect.v1.ChartSpec.references:type_name -> dbselect.v1.Reference
 	1,  // 9: dbselect.v1.ChartSpec.legend:type_name -> dbselect.v1.LegendPosition
 	2,  // 10: dbselect.v1.ChartSpec.line_shape:type_name -> dbselect.v1.LineShape
-	8,  // 11: dbselect.v1.Chart.spec:type_name -> dbselect.v1.ChartSpec
-	10, // 12: dbselect.v1.Chart.create_time:type_name -> google.protobuf.Timestamp
-	11, // 13: dbselect.v1.Chart.file:type_name -> dbselect.v1.FolderFile
-	14, // [14:14] is the sub-list for method output_type
-	14, // [14:14] is the sub-list for method input_type
-	14, // [14:14] is the sub-list for extension type_name
-	14, // [14:14] is the sub-list for extension extendee
-	0,  // [0:14] is the sub-list for field type_name
+	9,  // 11: dbselect.v1.Chart.spec:type_name -> dbselect.v1.ChartSpec
+	11, // 12: dbselect.v1.Chart.create_time:type_name -> google.protobuf.Timestamp
+	12, // 13: dbselect.v1.Chart.file:type_name -> dbselect.v1.FolderFile
+	4,  // 14: dbselect.v1.Chart.author:type_name -> dbselect.v1.ChartAuthor
+	15, // [15:15] is the sub-list for method output_type
+	15, // [15:15] is the sub-list for method input_type
+	15, // [15:15] is the sub-list for extension type_name
+	15, // [15:15] is the sub-list for extension extendee
+	0,  // [0:15] is the sub-list for field type_name
 }
 
 func init() { file_dbselect_v1_chart_proto_init() }
@@ -1867,7 +1923,7 @@ func file_dbselect_v1_chart_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_dbselect_v1_chart_proto_rawDesc), len(file_dbselect_v1_chart_proto_rawDesc)),
-			NumEnums:      4,
+			NumEnums:      5,
 			NumMessages:   6,
 			NumExtensions: 0,
 			NumServices:   0,

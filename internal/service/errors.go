@@ -12,6 +12,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
+	"github.com/MicahParks/dbselect/internal/chart"
 	"github.com/MicahParks/dbselect/internal/config"
 	"github.com/MicahParks/dbselect/internal/engine"
 	"github.com/MicahParks/dbselect/internal/engine/sqlsplit"
@@ -167,7 +168,7 @@ func saveError(ctx context.Context, l *slog.Logger, store *config.Store, err err
 		return connect.NewError(connect.CodeInvalidArgument, err.Error())
 	case errors.Is(err, folder.ErrExists):
 		return connect.NewError(connect.CodeAlreadyExists, err.Error())
-	case errors.Is(err, folder.ErrChanged):
+	case errors.Is(err, folder.ErrChanged), errors.Is(err, chart.ErrChanged):
 		return connect.NewError(connect.CodeAborted, err.Error())
 	case errors.Is(err, folder.ErrNotFound):
 		return connect.NewError(connect.CodeNotFound, err.Error())

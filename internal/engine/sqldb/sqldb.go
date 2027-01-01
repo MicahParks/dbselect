@@ -33,6 +33,8 @@ type Kit struct {
 	// ReadOnly puts conn where query cannot write and returns what puts it back, which it returns even with an error,
 	// as it is where it refuses the query itself. query is empty for a routine's call.
 	ReadOnly func(ctx context.Context, conn *sql.Conn, query string) (restore func(context.Context) error, err error)
+	// Vouched is ReadOnly for a query of ExecParams.Vouched, where an engine tells the two apart.
+	Vouched func(ctx context.Context, conn *sql.Conn, query string) (restore func(context.Context) error, err error)
 	// OneConnection is a pool of one connection that its one console takes over.
 	OneConnection bool
 	// ReadOnlyEach runs every statement of a console through ReadOnly, for a read-only session on a database

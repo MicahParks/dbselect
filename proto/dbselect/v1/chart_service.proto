@@ -20,8 +20,12 @@ service ChartService {
   // folder is written only over the revision its file names, and one that becomes a file has a new id.
   rpc UpdateChart(UpdateChartRequest) returns (UpdateChartResponse);
   rpc DeleteChart(DeleteChartRequest) returns (DeleteChartResponse);
+  // ClaimCharts records that the customer wrote the statements of charts whose author is not known. Nothing is kept
+  // where one of them is not as it was shown, or is an AI client's.
+  rpc ClaimCharts(ClaimChartsRequest) returns (ClaimChartsResponse);
   // RunChart runs the chart's statement as a read-only query, on an open connection to the chart's saved
-  // connection, and returns the rows to draw.
+  // connection, and returns the rows to draw. Where its author is not known, on a database that cannot hold it to
+  // reading, an error carries a ChartUnclaimed.
   rpc RunChart(RunChartRequest) returns (RunChartResponse);
 }
 
@@ -68,6 +72,29 @@ message DeleteChartRequest {
 }
 
 message DeleteChartResponse {}
+
+// ChartClaim is a chart's statement as the customer saw it.
+message ChartClaim {
+  string id = 1;
+  string sql = 2;
+  // revision is its file's, for a chart of the folder.
+  string revision = 3;
+}
+
+message ClaimChartsRequest {
+  repeated ChartClaim claims = 1;
+}
+
+message ClaimChartsResponse {
+  repeated Chart charts = 1;
+}
+
+// ChartUnclaimed is an error detail: the chart was saved before dbSelect kept who wrote a statement, and ClaimCharts
+// lets it run as the window's own login.
+message ChartUnclaimed {
+  // as_ai_login says it ran as the connection's AI login, whose error this is. Unset, it was not run.
+  bool as_ai_login = 1;
+}
 
 message RunChartRequest {
   string id = 1;

@@ -218,6 +218,11 @@ service DbSelectService {
   // GenerateReadOnlyLoginScript writes the SQL that makes a login able to read the open connection's database and
   // nothing else, for the customer to run (AIP-136): a POST, since it carries the password.
   rpc GenerateReadOnlyLoginScript(GenerateReadOnlyLoginScriptRequest) returns (GenerateReadOnlyLoginScriptResponse);
+  // CheckAiReadOnly says whether an AI client signed in as the open connection's login is held to reading. Some servers
+  // can hold a login to it and no statement.
+  rpc CheckAiReadOnly(CheckAiReadOnlyRequest) returns (CheckAiReadOnlyResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
   // ListTnsAliases reads the aliases of a tnsnames.ora on the app's machine, for Oracle's form: a POST, since it
   // names a path.
   rpc ListTnsAliases(ListTnsAliasesRequest) returns (ListTnsAliasesResponse);
@@ -1331,6 +1336,19 @@ message CancelToolRunRequest {
 }
 
 message CancelToolRunResponse {}
+
+message CheckAiReadOnlyRequest {
+  string connection_id = 1;
+}
+
+message CheckAiReadOnlyResponse {
+  // refused has the client's queries refused: the login may write, and the server holds no statement to reading.
+  bool refused = 1;
+  // server is why it holds none, as what "it" does: "takes no XA transaction".
+  string server = 2;
+  // login is what the login may do beside reading: "it has INSERT on `shop`.*".
+  string login = 3;
+}
 
 message GenerateReadOnlyLoginScriptRequest {
   string connection_id = 1;

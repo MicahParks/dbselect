@@ -18,6 +18,7 @@ import { AdvancedOptions, advancedText, withAdvanced } from "~/chart/advanced";
 import { ChartExport } from "~/chart/chart-export";
 import { ChartOptions } from "~/chart/chart-options";
 import { ChartSkeleton, ChartView, type ChartViewHandle } from "~/chart/chart-view";
+import { ClaimPane } from "~/chart/claim";
 import { drawn, GoneTab, TitleHead, UnreadFile } from "~/chart/saved-tab";
 import { ChartStatement } from "~/chart/statement";
 import { cellsOf, specInit, specOf, type Spec } from "~/chart/spec";
@@ -35,6 +36,7 @@ import { gridColumns, toGridRows } from "~/grid/cells";
 import { ResultGrid } from "~/grid/result-grid";
 import { chartClient } from "~/lib/api";
 import { chartQuery, refreshCharts } from "~/lib/charts";
+import { unclaimedOf } from "~/lib/claims";
 import { refreshDashboards } from "~/lib/dashboards";
 import { fileNameOf } from "~/lib/download";
 import { fileName, runsOn, useFolderReady } from "~/lib/folder";
@@ -139,6 +141,7 @@ function ChartPage({
   const image = useRef<ChartViewHandle>(null);
   const mine = runsOn(chart, connection);
   const { run, waiting: waitsToRun, start } = useChartRun(chart, connection.id, { enabled: mine });
+  const unclaimed = unclaimedOf(run.error);
   const folderReady = useFolderReady();
   const columns = useMemo(() => run.data?.result?.columns ?? [], [run.data]);
   const rows = useMemo(() => run.data?.result?.rows ?? [], [run.data]);
@@ -402,6 +405,10 @@ function ChartPage({
       <ChartSkeleton />
       <Busy>Running the chart's statement…</Busy>
     </div>
+  ) : unclaimed === "waits" ? (
+    <div className="pane-state">
+      <ClaimPane chart={chart} unclaimed="waits" onOpenInQuery={openInQuery} />
+    </div>
   ) : run.error ? (
     <div className="pane-state">
       <ErrorCallout
@@ -414,6 +421,7 @@ function ChartPage({
           See the statement
         </wa-button>
       </ErrorCallout>
+      {unclaimed && <ClaimPane chart={chart} unclaimed={unclaimed} onOpenInQuery={openInQuery} />}
     </div>
   ) : rows.length === 0 ? (
     <div className="pane-state">

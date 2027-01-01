@@ -44,6 +44,7 @@ import { own, typed } from "~/lib/events";
 import { markOf } from "~/lib/mark";
 import { useMedia } from "~/lib/media";
 import { useEngines, useSavedConnections } from "~/lib/session";
+import { useSettled } from "~/lib/settled";
 import { countOf, revealed } from "~/lib/text";
 import { ConnectionName } from "./connection-name";
 import { ErrorCallout } from "./error-callout";
@@ -54,8 +55,6 @@ import { notify } from "./toast";
 // The editor's coloring is a bundle of its own, which the screens outside of a workspace do not load.
 const AskedSql = lazy(() => import("~/table/sql-text"));
 
-/** SETTLE_MS is how long a request has been in view before it can be approved: a click meant for another lands on none. */
-const SETTLE_MS = 1000;
 /** SOON is the seconds left from which a request's expiry is pointed out. */
 const SOON = 60;
 const REASON_MAX = 500;
@@ -484,11 +483,7 @@ function Answers({
   busy: "approve" | "refuse" | undefined;
   onAnswer: (approve: boolean) => void;
 }) {
-  const [settled, setSettled] = useState(false);
-  useEffect(() => {
-    const timer = setTimeout(() => setSettled(true), SETTLE_MS);
-    return () => clearTimeout(timer);
-  }, []);
+  const settled = useSettled();
   return (
     <>
       <wa-button

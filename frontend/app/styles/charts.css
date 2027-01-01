@@ -699,3 +699,56 @@ a.tile-title:hover {
     width: 2rem;
   }
 }
+
+/* Whose a chart's statement is: the question, then the whole of what would run, then the answer. */
+.claim {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-s);
+  width: min(100%, 44rem);
+}
+
+.claim > h2,
+.claim > p {
+  margin: 0;
+}
+
+.claim > h2 {
+  font-size: var(--wa-font-size-l);
+}
+
+.claim .chart-sql {
+  max-height: 40vh;
+}
+
+.claim-fact {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wa-space-2xs) var(--wa-space-m);
+}
+
+.claim-fact > span {
+  flex: 1 1 18rem;
+}
+
+.claim-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-m);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.claim-list > li {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-2xs);
+  min-width: 0;
+}
+
+.claim-list .chart-sql {
+  max-height: 14rem;
+}

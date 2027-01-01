@@ -353,6 +353,10 @@ func (i Import) AddCharts(c *Config) {
 			continue
 		}
 		if at := slices.IndexFunc(c.Charts, func(saved Chart) bool { return saved.ID == chart.ID }); at >= 0 {
+			// A file of before the note was kept says nothing new of a statement it shares.
+			if chart.Author == AuthorUnknown && chart.SQL == c.Charts[at].SQL {
+				chart.Author = c.Charts[at].Author
+			}
 			c.Charts[at] = chart
 		} else {
 			c.Charts = append(c.Charts, chart)

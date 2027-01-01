@@ -19,8 +19,8 @@ type Chart struct {
 	SQL string `json:"sql"`
 	ChartSpec
 	Created time.Time `json:"created,omitzero"`
-	// ByAI is a chart whose statement an AI client wrote, and no one has written over since.
-	ByAI bool `json:"byAI,omitempty"`
+	// Author is who wrote the statement, whether an AI client or not, and left out where that is not known.
+	Author Author `json:"byAI,omitzero"`
 }
 
 // ChartSpec is how a chart's result is drawn. It names the result's columns, never their positions. The order of its

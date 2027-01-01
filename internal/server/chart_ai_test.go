@@ -44,11 +44,11 @@ func TestChartByAI(t *testing.T) {
 		entry("open", config.MCPReadWrite, nil),
 	}
 	const writes, reads = "UPDATE people SET score = 0 RETURNING name, score", "SELECT name, score FROM people ORDER BY id"
-	chartOn := func(id, connection, sql string, byAI bool) config.Chart {
-		return config.Chart{ID: id, Title: id, Connection: connection, SQL: sql, ByAI: byAI, ChartSpec: config.ChartSpec{Type: config.ChartBar, X: "name", Y: []string{"score"}}}
+	chartOn := func(id, connection, sql string) config.Chart {
+		return config.Chart{ID: id, Title: id, Connection: connection, SQL: sql, Author: config.AuthorAI, ChartSpec: config.ChartSpec{Type: config.ChartBar, X: "name", Y: []string{"score"}}}
 	}
 	for _, c := range cfg.Connections {
-		cfg.Charts = append(cfg.Charts, chartOn(c.Name+"-writes", c.Name, writes, true), chartOn(c.Name+"-reads", c.Name, reads, true))
+		cfg.Charts = append(cfg.Charts, chartOn(c.Name+"-writes", c.Name, writes), chartOn(c.Name+"-reads", c.Name, reads))
 	}
 	s := startWith(t, cfg, engine.Drivers{dbselectv1.Engine_ENGINE_SQLSERVER: loginsOf{Driver: sqlserver.Driver{}, file: file}})
 	b := s.browser(t)

@@ -181,8 +181,6 @@ On MySQL, MariaDB, and ClickHouse, dbSelect also refuses a statement that isn't 
 | MySQL, MariaDB | `SELECT`, `WITH`, `TABLE`, `VALUES`, `SHOW`, `DESCRIBE`, `EXPLAIN`, `ANALYZE SELECT`, or `CALL` | `SELECT … INTO`, or a comment the server runs, such as `/*! … */` |
 | ClickHouse     | `SELECT`, `WITH`, `FROM`, `SHOW`, `DESCRIBE`, `EXPLAIN`, `EXISTS`, or `CHECK`                   | `INSERT`                                                          |
 
-A Galera cluster takes no `XA` transaction. There a read-only statement runs in an ordinary read-only transaction, and `CALL` is refused, since a procedure could end it.
-
 Read-only stops what the database itself calls a write. It doesn't stop what a login's privileges allow outside the tables. That includes a function with effects, `COPY … TO PROGRAM`, reading or writing the server's files, and ending other sessions.
 
 While a connection is on **Read-only** or **Approve each write** for AI clients, the bar at the top of the workspace marks such a login with **AI read-only: privileged login**. Only these databases mark one.
@@ -197,6 +195,26 @@ While a connection is on **Read-only** or **Approve each write** for AI clients,
 
 For certainty, give the connection's AI clients a login that can't write. No setting in dbSelect is as strong as a login the database itself refuses. The mark describes the window's own login, so it isn't shown for a connection with an AI login.
 
+### On a Galera cluster
+
+A Galera cluster takes no `XA` transaction, and an ordinary read-only transaction can be ended by the statement in it. So there, an AI client's statement runs only as a login that can do nothing but read.
+
+That login is the [AI login](#a-login-of-its-own) if the connection has one, and the connection's own if not.
+
+dbSelect reads the login's grants on the server before each statement, and refuses the statement if any of them does more than read. It counts:
+
+- what the login holds on the server, a database, a table, a column, or a routine
+- what it holds through each role it may turn on, by default or not
+- what the server gives every login, such as the `test` database some installations leave open
+
+`SELECT`, `SHOW VIEW`, `SHOW DATABASES`, `PROCESS`, and the privileges that read a server's status are reads. Everything else counts as a write, `EXECUTE`, `FILE`, and `GRANT OPTION` included, and so does a grant dbSelect can't read.
+
+The refusal names what the login may do. The bar at the top of the workspace shows **AI read-only: refused** too, which opens [the login script](#have-dbselect-write-the-login). The login that script makes passes.
+
+This applies to `query` and to a chart an AI client draws, on every access level. With **Approve each write** or **Read and write**, the client can read with `execute` instead.
+
+Any other server that refuses `XA` is treated the same way.
+
 ## A login of its own
 
 A saved connection's AI clients can sign in as a separate login, the AI login, while you keep yours.
@@ -209,7 +227,7 @@ The AI login's password is kept like the connection's own: in the system keyring
 
 A login that can't write is the one guarantee an AI client doesn't write. With one, **Read-only** is offered on every database.
 
-Where the database enforces read-only too, both hold. Where it can't, `query` runs one statement at a time as the AI login, and the login refuses a write.
+Where the database enforces read-only too, both hold. Where it can't, `query` runs one statement at a time as the AI login, and the login refuses a write. On a [Galera cluster](#on-a-galera-cluster), dbSelect first checks that the login only reads.
 
 ### Have dbSelect write the login
 
@@ -285,6 +303,8 @@ If you keep [saved work as files](/docs/saved-files), the client sees what the f
 
 `query` always runs read-only, even on a connection with **Approve each write** or **Read and write**. On a database that can't enforce read-only, `query` runs only on a **Read-only** connection with an AI login, one statement at a time. On any other connection there it refuses, and tells the client to use `execute`, which reads too.
 
+On a [Galera cluster](#on-a-galera-cluster), `query` runs only as a login that can do nothing but read.
+
 Both tools return a list of results, each numbered by its statement. A statement that returns none gives one entry with what it did.
 
 A statement that returns several results, such as a procedure that selects twice or a SQL Server batch, gives an entry for each. Each entry is numbered by result too.
@@ -302,6 +322,7 @@ Some databases can't refuse every write in a statement that reads, so there ever
 - OpenSearch, Trino, and Firebird, whose read-only statement still lets some writes through
 - SQL Server, Oracle, MongoDB, and DynamoDB, which have no read-only statement
 - Redis® and Valkey, which run any command the login may
+- a [Galera cluster](#on-a-galera-cluster), unless the client's login can only read
 
 There `query` is refused and tells the client to use `execute`. An AI client can't draw a chart there either, since a chart's statement runs again each time you open it.
 

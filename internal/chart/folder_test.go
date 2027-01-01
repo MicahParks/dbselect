@@ -27,7 +27,7 @@ func inFolder(t *testing.T) (*Store, *config.Store, string) {
 func TestSaveChartIntoFolder(t *testing.T) {
 	s, file, root := inFolder(t)
 	byAI := bars("Scores")
-	byAI.ByAI = true
+	byAI.Author = config.AuthorAI
 	made, err := s.Create(byAI, false, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -56,7 +56,7 @@ func TestSaveChartIntoFolder(t *testing.T) {
 		t.Errorf("the dashboard holds %q", got)
 	}
 
-	kept.Title, kept.ByAI = "Totals", false
+	kept.Title, kept.Author = "Totals", config.AuthorPerson
 	if _, err := s.Update(kept.Chart, true, nil, "stale"); !errors.Is(err, folder.ErrChanged) {
 		t.Errorf("a save over another revision: %v", err)
 	}
@@ -64,7 +64,7 @@ func TestSaveChartIntoFolder(t *testing.T) {
 		t.Fatal(err)
 	}
 	now, _ := s.Get(kept.ID)
-	if now.Title != "Totals" || !now.ByAI {
+	if now.Title != "Totals" || now.Author != config.AuthorAI {
 		t.Errorf("after a save, the chart an AI client wrote = %+v", now)
 	}
 	if err := s.Delete(kept.ID, now.File.Revision); err != nil {

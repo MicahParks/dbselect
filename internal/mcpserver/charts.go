@@ -94,7 +94,7 @@ func (in chartIn) chart() config.Chart {
 		Title:      strings.TrimSpace(in.Title),
 		Connection: in.Connection,
 		SQL:        in.SQL,
-		ByAI:       true,
+		Author:     config.AuthorAI,
 		ChartSpec: config.ChartSpec{
 			Type:       in.Type,
 			X:          in.X,

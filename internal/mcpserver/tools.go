@@ -323,6 +323,13 @@ func (s *Server) query(ctx context.Context, _ *mcp.CallToolRequest, in queryIn) 
 			}
 			return fmt.Errorf("query runs one statement, and this SQL holds more: %s", hint)
 		}
+		if unheld := new(engine.NotHeldError); errors.As(err, &unheld) && entry.MCP != config.MCPReadOnly {
+			hint := "execute reads it too"
+			if entry.MCP == config.MCPApproveWrites {
+				hint += ", once dbSelect's owner approves the statement"
+			}
+			return fmt.Errorf("%w. %s", unheld, hint)
+		}
 		if err != nil {
 			return err
 		}
@@ -453,7 +460,10 @@ func (s *Server) run(ctx context.Context, db engine.DB, p engine.ExecParams, mor
 	// MCP has no session, so a call runs on a console of its own: nothing it sets, locks, or leaves open is
 	// there for the next.
 	err := engine.Run(ctx, db, p, collected.send)
+	var unheld *engine.NotHeldError
 	switch {
+	case errors.As(err, &unheld):
+		return nil, unheld
 	case errors.Is(context.Cause(ctx), context.DeadlineExceeded):
 		err = fmt.Errorf("the SQL ran past dbSelect's request timeout of %s and was stopped. %s", cfg.QueryTimeout, setting("Request timeout", "queryTimeout"))
 	case errors.Is(context.Cause(ctx), errStopped):

@@ -259,6 +259,8 @@ type (
 		SQL    lines  `json:"sql"`
 		config.ChartSpec
 		ByAI bool `json:"byAI,omitempty"`
+		// Unknown is a chart of an earlier dbSelect's config file. A file without either key is a person's.
+		Unknown bool `json:"authorUnknown,omitempty"`
 	}
 	dashboardText struct {
 		Format  int    `json:"dbselect"`
@@ -279,6 +281,16 @@ func (c chartText) check() error {
 		return errors.New("sql is required")
 	}
 	return errors.Join(checkPlace(c.Engine, c.Kind), c.Validate())
+}
+
+func (c chartText) author() config.Author {
+	switch {
+	case c.ByAI:
+		return config.AuthorAI
+	case c.Unknown:
+		return config.AuthorUnknown
+	}
+	return config.AuthorPerson
 }
 
 func (d dashboardText) check() error {

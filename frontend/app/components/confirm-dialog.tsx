@@ -20,6 +20,7 @@ export function ConfirmDialog({
   cancelLabel = "Cancel",
   variant = "danger",
   busy,
+  disabled,
   width,
   onConfirm,
   onCancel,
@@ -31,6 +32,8 @@ export function ConfirmDialog({
   cancelLabel?: string;
   variant?: "danger" | "brand";
   busy?: boolean;
+  /** disabled is a dialog with nothing in it to confirm yet. */
+  disabled?: boolean;
   /** width overrides the dialog's --width custom property, e.g. "44rem". A narrow window still holds it. */
   width?: string;
   onConfirm: () => void;
@@ -72,7 +75,8 @@ export function ConfirmDialog({
         slot="footer"
         variant={variant}
         loading={busy}
-        onClick={() => !busy && onConfirm()}
+        disabled={disabled}
+        onClick={() => !busy && !disabled && onConfirm()}
       >
         {confirmLabel}
       </wa-button>

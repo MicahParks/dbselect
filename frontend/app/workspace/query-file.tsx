@@ -20,7 +20,7 @@ export function firstMark(sql: string): number {
 }
 
 /** FileCallout says over a tab what is true of its file, without taking the focus. */
-function FileCallout({
+export function FileCallout({
   variant,
   children,
   actions,

@@ -90,6 +90,7 @@ import {
 import { SnapshotDialog } from "~/tools/snapshot-dialog";
 import { RestoreDialog } from "~/tools/restore-dialog";
 import { AILoginDialog } from "./ai-login-dialog";
+import { AiReadsChip } from "./ai-reads-chip";
 import { forgetTransactions, openCount, useTransactions } from "./consoles";
 import { forgetRuns } from "./forget";
 import { useChangedTableCount, useWorkspace } from "./context";
@@ -165,6 +166,12 @@ export function TopBar({
   const aiReadOnly =
     (entry?.mcpAccess === McpAccess.READ_ONLY || entry?.mcpAccess === McpAccess.APPROVE_WRITES) &&
     !entry.mcpLogin;
+  const aiReads = useQuery({
+    queryKey: ["aiReadOnly", connection.id],
+    queryFn: () => client.checkAiReadOnly({ connectionId: connection.id }),
+    enabled: aiReadOnly,
+  });
+  const aiRefused = aiReadOnly && aiReads.data?.refused ? aiReads.data : undefined;
   const [aiLogin, setAILogin] = useState(false);
   const aiLoginOffered = can(connection, Capability.READ_ONLY_LOGIN) && connection.savedName !== "";
   const connections = session.data?.connections ?? [connection];
@@ -754,7 +761,8 @@ export function TopBar({
             </wa-tooltip>
           </>
         )}
-        {connection.privileged && aiReadOnly && (
+        {aiRefused && <AiReadsChip onOpen={() => setAILogin(true)} />}
+        {connection.privileged && aiReadOnly && !aiRefused && (
           <>
             <span id="privileged-badge" className="chip chip-danger" tabIndex={0}>
               <FontAwesomeIcon icon={faTriangleExclamation} />
@@ -785,6 +793,7 @@ export function TopBar({
         connection={connection}
         store={store}
         open={aiLogin}
+        refused={aiRefused}
         onClose={() => setAILogin(false)}
       />
       {onlySource && (

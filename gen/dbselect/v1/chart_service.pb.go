@@ -780,6 +780,348 @@ func (b0 DeleteChartResponse_builder) Build() *DeleteChartResponse {
 	return m0
 }
 
+// ChartClaim is a chart's statement as the customer saw it.
+type ChartClaim struct {
+	state                  protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Id          *string                `protobuf:"bytes,1,opt,name=id"`
+	xxx_hidden_Sql         *string                `protobuf:"bytes,2,opt,name=sql"`
+	xxx_hidden_Revision    *string                `protobuf:"bytes,3,opt,name=revision"`
+	XXX_raceDetectHookData protoimpl.RaceDetectHookData
+	XXX_presence           [1]uint32
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
+}
+
+func (x *ChartClaim) Reset() {
+	*x = ChartClaim{}
+	mi := &file_dbselect_v1_chart_service_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ChartClaim) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ChartClaim) ProtoMessage() {}
+
+func (x *ChartClaim) ProtoReflect() protoreflect.Message {
+	mi := &file_dbselect_v1_chart_service_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+func (x *ChartClaim) GetId() string {
+	if x != nil {
+		if x.xxx_hidden_Id != nil {
+			return *x.xxx_hidden_Id
+		}
+		return ""
+	}
+	return ""
+}
+
+func (x *ChartClaim) GetSql() string {
+	if x != nil {
+		if x.xxx_hidden_Sql != nil {
+			return *x.xxx_hidden_Sql
+		}
+		return ""
+	}
+	return ""
+}
+
+func (x *ChartClaim) GetRevision() string {
+	if x != nil {
+		if x.xxx_hidden_Revision != nil {
+			return *x.xxx_hidden_Revision
+		}
+		return ""
+	}
+	return ""
+}
+
+func (x *ChartClaim) SetId(v string) {
+	x.xxx_hidden_Id = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 3)
+}
+
+func (x *ChartClaim) SetSql(v string) {
+	x.xxx_hidden_Sql = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 3)
+}
+
+func (x *ChartClaim) SetRevision(v string) {
+	x.xxx_hidden_Revision = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 3)
+}
+
+func (x *ChartClaim) HasId() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 0)
+}
+
+func (x *ChartClaim) HasSql() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 1)
+}
+
+func (x *ChartClaim) HasRevision() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 2)
+}
+
+func (x *ChartClaim) ClearId() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
+	x.xxx_hidden_Id = nil
+}
+
+func (x *ChartClaim) ClearSql() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 1)
+	x.xxx_hidden_Sql = nil
+}
+
+func (x *ChartClaim) ClearRevision() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 2)
+	x.xxx_hidden_Revision = nil
+}
+
+type ChartClaim_builder struct {
+	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
+
+	Id  *string
+	Sql *string
+	// revision is its file's, for a chart of the folder.
+	Revision *string
+}
+
+func (b0 ChartClaim_builder) Build() *ChartClaim {
+	m0 := &ChartClaim{}
+	b, x := &b0, m0
+	_, _ = b, x
+	if b.Id != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 3)
+		x.xxx_hidden_Id = b.Id
+	}
+	if b.Sql != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 3)
+		x.xxx_hidden_Sql = b.Sql
+	}
+	if b.Revision != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 3)
+		x.xxx_hidden_Revision = b.Revision
+	}
+	return m0
+}
+
+type ClaimChartsRequest struct {
+	state             protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Claims *[]*ChartClaim         `protobuf:"bytes,1,rep,name=claims"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
+}
+
+func (x *ClaimChartsRequest) Reset() {
+	*x = ClaimChartsRequest{}
+	mi := &file_dbselect_v1_chart_service_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ClaimChartsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ClaimChartsRequest) ProtoMessage() {}
+
+func (x *ClaimChartsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_dbselect_v1_chart_service_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+func (x *ClaimChartsRequest) GetClaims() []*ChartClaim {
+	if x != nil {
+		if x.xxx_hidden_Claims != nil {
+			return *x.xxx_hidden_Claims
+		}
+	}
+	return nil
+}
+
+func (x *ClaimChartsRequest) SetClaims(v []*ChartClaim) {
+	x.xxx_hidden_Claims = &v
+}
+
+type ClaimChartsRequest_builder struct {
+	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
+
+	Claims []*ChartClaim
+}
+
+func (b0 ClaimChartsRequest_builder) Build() *ClaimChartsRequest {
+	m0 := &ClaimChartsRequest{}
+	b, x := &b0, m0
+	_, _ = b, x
+	x.xxx_hidden_Claims = &b.Claims
+	return m0
+}
+
+type ClaimChartsResponse struct {
+	state             protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Charts *[]*Chart              `protobuf:"bytes,1,rep,name=charts"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
+}
+
+func (x *ClaimChartsResponse) Reset() {
+	*x = ClaimChartsResponse{}
+	mi := &file_dbselect_v1_chart_service_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ClaimChartsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ClaimChartsResponse) ProtoMessage() {}
+
+func (x *ClaimChartsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_dbselect_v1_chart_service_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+func (x *ClaimChartsResponse) GetCharts() []*Chart {
+	if x != nil {
+		if x.xxx_hidden_Charts != nil {
+			return *x.xxx_hidden_Charts
+		}
+	}
+	return nil
+}
+
+func (x *ClaimChartsResponse) SetCharts(v []*Chart) {
+	x.xxx_hidden_Charts = &v
+}
+
+type ClaimChartsResponse_builder struct {
+	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
+
+	Charts []*Chart
+}
+
+func (b0 ClaimChartsResponse_builder) Build() *ClaimChartsResponse {
+	m0 := &ClaimChartsResponse{}
+	b, x := &b0, m0
+	_, _ = b, x
+	x.xxx_hidden_Charts = &b.Charts
+	return m0
+}
+
+// ChartUnclaimed is an error detail: the chart was saved before dbSelect kept who wrote a statement, and ClaimCharts
+// lets it run as the window's own login.
+type ChartUnclaimed struct {
+	state                  protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_AsAiLogin   bool                   `protobuf:"varint,1,opt,name=as_ai_login,json=asAiLogin"`
+	XXX_raceDetectHookData protoimpl.RaceDetectHookData
+	XXX_presence           [1]uint32
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
+}
+
+func (x *ChartUnclaimed) Reset() {
+	*x = ChartUnclaimed{}
+	mi := &file_dbselect_v1_chart_service_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ChartUnclaimed) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ChartUnclaimed) ProtoMessage() {}
+
+func (x *ChartUnclaimed) ProtoReflect() protoreflect.Message {
+	mi := &file_dbselect_v1_chart_service_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+func (x *ChartUnclaimed) GetAsAiLogin() bool {
+	if x != nil {
+		return x.xxx_hidden_AsAiLogin
+	}
+	return false
+}
+
+func (x *ChartUnclaimed) SetAsAiLogin(v bool) {
+	x.xxx_hidden_AsAiLogin = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 1)
+}
+
+func (x *ChartUnclaimed) HasAsAiLogin() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 0)
+}
+
+func (x *ChartUnclaimed) ClearAsAiLogin() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
+	x.xxx_hidden_AsAiLogin = false
+}
+
+type ChartUnclaimed_builder struct {
+	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
+
+	// as_ai_login says it ran as the connection's AI login, whose error this is. Unset, it was not run.
+	AsAiLogin *bool
+}
+
+func (b0 ChartUnclaimed_builder) Build() *ChartUnclaimed {
+	m0 := &ChartUnclaimed{}
+	b, x := &b0, m0
+	_, _ = b, x
+	if b.AsAiLogin != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 1)
+		x.xxx_hidden_AsAiLogin = *b.AsAiLogin
+	}
+	return m0
+}
+
 type RunChartRequest struct {
 	state                   protoimpl.MessageState `protogen:"opaque.v1"`
 	xxx_hidden_Id           *string                `protobuf:"bytes,1,opt,name=id"`
@@ -793,7 +1135,7 @@ type RunChartRequest struct {
 
 func (x *RunChartRequest) Reset() {
 	*x = RunChartRequest{}
-	mi := &file_dbselect_v1_chart_service_proto_msgTypes[10]
+	mi := &file_dbselect_v1_chart_service_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -805,7 +1147,7 @@ func (x *RunChartRequest) String() string {
 func (*RunChartRequest) ProtoMessage() {}
 
 func (x *RunChartRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_chart_service_proto_msgTypes[10]
+	mi := &file_dbselect_v1_chart_service_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -940,7 +1282,7 @@ type RunChartResponse struct {
 
 func (x *RunChartResponse) Reset() {
 	*x = RunChartResponse{}
-	mi := &file_dbselect_v1_chart_service_proto_msgTypes[11]
+	mi := &file_dbselect_v1_chart_service_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -952,7 +1294,7 @@ func (x *RunChartResponse) String() string {
 func (*RunChartResponse) ProtoMessage() {}
 
 func (x *RunChartResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_chart_service_proto_msgTypes[11]
+	mi := &file_dbselect_v1_chart_service_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1113,7 +1455,18 @@ const file_dbselect_v1_chart_service_proto_rawDesc = "" +
 	"\x12DeleteChartRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1a\n" +
 	"\brevision\x18\x02 \x01(\tR\brevision\"\x15\n" +
-	"\x13DeleteChartResponse\"b\n" +
+	"\x13DeleteChartResponse\"J\n" +
+	"\n" +
+	"ChartClaim\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x10\n" +
+	"\x03sql\x18\x02 \x01(\tR\x03sql\x12\x1a\n" +
+	"\brevision\x18\x03 \x01(\tR\brevision\"E\n" +
+	"\x12ClaimChartsRequest\x12/\n" +
+	"\x06claims\x18\x01 \x03(\v2\x17.dbselect.v1.ChartClaimR\x06claims\"A\n" +
+	"\x13ClaimChartsResponse\x12*\n" +
+	"\x06charts\x18\x01 \x03(\v2\x12.dbselect.v1.ChartR\x06charts\"0\n" +
+	"\x0eChartUnclaimed\x12\x1e\n" +
+	"\vas_ai_login\x18\x01 \x01(\bR\tasAiLogin\"b\n" +
 	"\x0fRunChartRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12#\n" +
 	"\rconnection_id\x18\x02 \x01(\tR\fconnectionId\x12\x1a\n" +
@@ -1123,18 +1476,19 @@ const file_dbselect_v1_chart_service_proto_rawDesc = "" +
 	"\trow_count\x18\x02 \x01(\x04R\browCount\x12\x1c\n" +
 	"\ttruncated\x18\x03 \x01(\bR\ttruncated\x12\x1f\n" +
 	"\vduration_ms\x18\x04 \x01(\x04R\n" +
-	"durationMs2\xea\x03\n" +
+	"durationMs2\xbc\x04\n" +
 	"\fChartService\x12R\n" +
 	"\n" +
 	"ListCharts\x12\x1e.dbselect.v1.ListChartsRequest\x1a\x1f.dbselect.v1.ListChartsResponse\"\x03\x90\x02\x01\x12G\n" +
 	"\bGetChart\x12\x1c.dbselect.v1.GetChartRequest\x1a\x1d.dbselect.v1.GetChartResponse\x12P\n" +
 	"\vCreateChart\x12\x1f.dbselect.v1.CreateChartRequest\x1a .dbselect.v1.CreateChartResponse\x12P\n" +
 	"\vUpdateChart\x12\x1f.dbselect.v1.UpdateChartRequest\x1a .dbselect.v1.UpdateChartResponse\x12P\n" +
-	"\vDeleteChart\x12\x1f.dbselect.v1.DeleteChartRequest\x1a .dbselect.v1.DeleteChartResponse\x12G\n" +
+	"\vDeleteChart\x12\x1f.dbselect.v1.DeleteChartRequest\x1a .dbselect.v1.DeleteChartResponse\x12P\n" +
+	"\vClaimCharts\x12\x1f.dbselect.v1.ClaimChartsRequest\x1a .dbselect.v1.ClaimChartsResponse\x12G\n" +
 	"\bRunChart\x12\x1c.dbselect.v1.RunChartRequest\x1a\x1d.dbselect.v1.RunChartResponseB\xaa\x01\n" +
 	"\x0fcom.dbselect.v1B\x11ChartServiceProtoZ9github.com/MicahParks/dbselect/gen/dbselect/v1;dbselectv1\xa2\x02\x03DXX\xaa\x02\vDbselect.V1\xca\x02\vDbselect\\V1\xe2\x02\x17Dbselect\\V1\\GPBMetadata\xea\x02\fDbselect::V1b\beditionsp\xe9\a"
 
-var file_dbselect_v1_chart_service_proto_msgTypes = make([]protoimpl.MessageInfo, 12)
+var file_dbselect_v1_chart_service_proto_msgTypes = make([]protoimpl.MessageInfo, 16)
 var file_dbselect_v1_chart_service_proto_goTypes = []any{
 	(*ListChartsRequest)(nil),   // 0: dbselect.v1.ListChartsRequest
 	(*ListChartsResponse)(nil),  // 1: dbselect.v1.ListChartsResponse
@@ -1146,39 +1500,47 @@ var file_dbselect_v1_chart_service_proto_goTypes = []any{
 	(*UpdateChartResponse)(nil), // 7: dbselect.v1.UpdateChartResponse
 	(*DeleteChartRequest)(nil),  // 8: dbselect.v1.DeleteChartRequest
 	(*DeleteChartResponse)(nil), // 9: dbselect.v1.DeleteChartResponse
-	(*RunChartRequest)(nil),     // 10: dbselect.v1.RunChartRequest
-	(*RunChartResponse)(nil),    // 11: dbselect.v1.RunChartResponse
-	(*Chart)(nil),               // 12: dbselect.v1.Chart
-	(*FilePlace)(nil),           // 13: dbselect.v1.FilePlace
-	(*ResultSet)(nil),           // 14: dbselect.v1.ResultSet
+	(*ChartClaim)(nil),          // 10: dbselect.v1.ChartClaim
+	(*ClaimChartsRequest)(nil),  // 11: dbselect.v1.ClaimChartsRequest
+	(*ClaimChartsResponse)(nil), // 12: dbselect.v1.ClaimChartsResponse
+	(*ChartUnclaimed)(nil),      // 13: dbselect.v1.ChartUnclaimed
+	(*RunChartRequest)(nil),     // 14: dbselect.v1.RunChartRequest
+	(*RunChartResponse)(nil),    // 15: dbselect.v1.RunChartResponse
+	(*Chart)(nil),               // 16: dbselect.v1.Chart
+	(*FilePlace)(nil),           // 17: dbselect.v1.FilePlace
+	(*ResultSet)(nil),           // 18: dbselect.v1.ResultSet
 }
 var file_dbselect_v1_chart_service_proto_depIdxs = []int32{
-	12, // 0: dbselect.v1.ListChartsResponse.charts:type_name -> dbselect.v1.Chart
-	12, // 1: dbselect.v1.GetChartResponse.chart:type_name -> dbselect.v1.Chart
-	12, // 2: dbselect.v1.CreateChartRequest.chart:type_name -> dbselect.v1.Chart
-	13, // 3: dbselect.v1.CreateChartRequest.place:type_name -> dbselect.v1.FilePlace
-	12, // 4: dbselect.v1.CreateChartResponse.chart:type_name -> dbselect.v1.Chart
-	12, // 5: dbselect.v1.UpdateChartRequest.chart:type_name -> dbselect.v1.Chart
-	13, // 6: dbselect.v1.UpdateChartRequest.place:type_name -> dbselect.v1.FilePlace
-	12, // 7: dbselect.v1.UpdateChartResponse.chart:type_name -> dbselect.v1.Chart
-	14, // 8: dbselect.v1.RunChartResponse.result:type_name -> dbselect.v1.ResultSet
-	0,  // 9: dbselect.v1.ChartService.ListCharts:input_type -> dbselect.v1.ListChartsRequest
-	2,  // 10: dbselect.v1.ChartService.GetChart:input_type -> dbselect.v1.GetChartRequest
-	4,  // 11: dbselect.v1.ChartService.CreateChart:input_type -> dbselect.v1.CreateChartRequest
-	6,  // 12: dbselect.v1.ChartService.UpdateChart:input_type -> dbselect.v1.UpdateChartRequest
-	8,  // 13: dbselect.v1.ChartService.DeleteChart:input_type -> dbselect.v1.DeleteChartRequest
-	10, // 14: dbselect.v1.ChartService.RunChart:input_type -> dbselect.v1.RunChartRequest
-	1,  // 15: dbselect.v1.ChartService.ListCharts:output_type -> dbselect.v1.ListChartsResponse
-	3,  // 16: dbselect.v1.ChartService.GetChart:output_type -> dbselect.v1.GetChartResponse
-	5,  // 17: dbselect.v1.ChartService.CreateChart:output_type -> dbselect.v1.CreateChartResponse
-	7,  // 18: dbselect.v1.ChartService.UpdateChart:output_type -> dbselect.v1.UpdateChartResponse
-	9,  // 19: dbselect.v1.ChartService.DeleteChart:output_type -> dbselect.v1.DeleteChartResponse
-	11, // 20: dbselect.v1.ChartService.RunChart:output_type -> dbselect.v1.RunChartResponse
-	15, // [15:21] is the sub-list for method output_type
-	9,  // [9:15] is the sub-list for method input_type
-	9,  // [9:9] is the sub-list for extension type_name
-	9,  // [9:9] is the sub-list for extension extendee
-	0,  // [0:9] is the sub-list for field type_name
+	16, // 0: dbselect.v1.ListChartsResponse.charts:type_name -> dbselect.v1.Chart
+	16, // 1: dbselect.v1.GetChartResponse.chart:type_name -> dbselect.v1.Chart
+	16, // 2: dbselect.v1.CreateChartRequest.chart:type_name -> dbselect.v1.Chart
+	17, // 3: dbselect.v1.CreateChartRequest.place:type_name -> dbselect.v1.FilePlace
+	16, // 4: dbselect.v1.CreateChartResponse.chart:type_name -> dbselect.v1.Chart
+	16, // 5: dbselect.v1.UpdateChartRequest.chart:type_name -> dbselect.v1.Chart
+	17, // 6: dbselect.v1.UpdateChartRequest.place:type_name -> dbselect.v1.FilePlace
+	16, // 7: dbselect.v1.UpdateChartResponse.chart:type_name -> dbselect.v1.Chart
+	10, // 8: dbselect.v1.ClaimChartsRequest.claims:type_name -> dbselect.v1.ChartClaim
+	16, // 9: dbselect.v1.ClaimChartsResponse.charts:type_name -> dbselect.v1.Chart
+	18, // 10: dbselect.v1.RunChartResponse.result:type_name -> dbselect.v1.ResultSet
+	0,  // 11: dbselect.v1.ChartService.ListCharts:input_type -> dbselect.v1.ListChartsRequest
+	2,  // 12: dbselect.v1.ChartService.GetChart:input_type -> dbselect.v1.GetChartRequest
+	4,  // 13: dbselect.v1.ChartService.CreateChart:input_type -> dbselect.v1.CreateChartRequest
+	6,  // 14: dbselect.v1.ChartService.UpdateChart:input_type -> dbselect.v1.UpdateChartRequest
+	8,  // 15: dbselect.v1.ChartService.DeleteChart:input_type -> dbselect.v1.DeleteChartRequest
+	11, // 16: dbselect.v1.ChartService.ClaimCharts:input_type -> dbselect.v1.ClaimChartsRequest
+	14, // 17: dbselect.v1.ChartService.RunChart:input_type -> dbselect.v1.RunChartRequest
+	1,  // 18: dbselect.v1.ChartService.ListCharts:output_type -> dbselect.v1.ListChartsResponse
+	3,  // 19: dbselect.v1.ChartService.GetChart:output_type -> dbselect.v1.GetChartResponse
+	5,  // 20: dbselect.v1.ChartService.CreateChart:output_type -> dbselect.v1.CreateChartResponse
+	7,  // 21: dbselect.v1.ChartService.UpdateChart:output_type -> dbselect.v1.UpdateChartResponse
+	9,  // 22: dbselect.v1.ChartService.DeleteChart:output_type -> dbselect.v1.DeleteChartResponse
+	12, // 23: dbselect.v1.ChartService.ClaimCharts:output_type -> dbselect.v1.ClaimChartsResponse
+	15, // 24: dbselect.v1.ChartService.RunChart:output_type -> dbselect.v1.RunChartResponse
+	18, // [18:25] is the sub-list for method output_type
+	11, // [11:18] is the sub-list for method input_type
+	11, // [11:11] is the sub-list for extension type_name
+	11, // [11:11] is the sub-list for extension extendee
+	0,  // [0:11] is the sub-list for field type_name
 }
 
 func init() { file_dbselect_v1_chart_service_proto_init() }
@@ -1195,7 +1557,7 @@ func file_dbselect_v1_chart_service_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_dbselect_v1_chart_service_proto_rawDesc), len(file_dbselect_v1_chart_service_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   12,
+			NumMessages:   16,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

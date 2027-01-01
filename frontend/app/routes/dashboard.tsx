@@ -4,6 +4,7 @@ import "@awesome.me/webawesome-pro/dist/components/dropdown/dropdown.js";
 import "@awesome.me/webawesome-pro/dist/components/skeleton/skeleton.js";
 import { faArrowsRotate } from "@fortawesome/sharp-solid-svg-icons/faArrowsRotate";
 import { faClock } from "@fortawesome/sharp-solid-svg-icons/faClock";
+import { faFileCode } from "@fortawesome/sharp-solid-svg-icons/faFileCode";
 import { faDownload } from "@fortawesome/sharp-solid-svg-icons/faDownload";
 import { faFloppyDisk } from "@fortawesome/sharp-solid-svg-icons/faFloppyDisk";
 import { faPlug } from "@fortawesome/sharp-solid-svg-icons/faPlug";
@@ -15,6 +16,7 @@ import { useIsFetching, useMutation, useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 
+import { ClaimDialog } from "~/chart/claim";
 import { drawn, GoneTab, TitleHead, UnreadFile } from "~/chart/saved-tab";
 import { ConfirmDialog } from "~/components/confirm-dialog";
 import { ErrorCallout } from "~/components/error-callout";
@@ -44,6 +46,7 @@ import type { RunChartResponse } from "~/gen/dbselect/v1/chart_service_pb";
 import type { Dashboard, DashboardRefresh } from "~/gen/dbselect/v1/dashboard_pb";
 import { dashboardClient, queryClient } from "~/lib/api";
 import { chartRunQuery, chartsQuery, refreshCharts } from "~/lib/charts";
+import { useUnclaimed } from "~/lib/claims";
 import { dashboardsQuery, refreshDashboards } from "~/lib/dashboards";
 import { selectedValue } from "~/lib/events";
 import {
@@ -60,7 +63,7 @@ import { countOf } from "~/lib/text";
 import { chartIconOf, dashboardIcon } from "~/workspace/chart-list";
 import { useWorkspace } from "~/workspace/context";
 import { defaultPlace } from "~/workspace/place";
-import { ChangedOnDisk, OverwriteDialog } from "~/workspace/query-file";
+import { ChangedOnDisk, FileCallout, OverwriteDialog } from "~/workspace/query-file";
 import { hrefAfter, tabHref } from "~/workspace/store";
 import type { Route } from "./+types/dashboard";
 
@@ -176,6 +179,11 @@ function DashboardPage({
       drawn(c.file, c.sql !== "") &&
       (!dashboard.saved || !c.saved || (c.file === undefined) === (dashboard.file === undefined)),
   );
+  const unclaimed = useUnclaimed(
+    tiles.flatMap((t) => chartOf(t.chartId) ?? []),
+    connection.id,
+  );
+  const [claiming, setClaiming] = useState(false);
   const addable = own.filter((c) => !tiles.some((t) => t.chartId === c.id));
   const holdsUnsaved = tiles.some((t) => chartOf(t.chartId)?.saved === false);
   const changed =
@@ -343,6 +351,18 @@ function DashboardPage({
       icon: chartIconOf(c),
       run: () => add(c.id),
     })),
+    ...(unclaimed.length > 0
+      ? [
+          {
+            id: "dashboard:claim",
+            group: "This dashboard",
+            label: "Say which charts' statements are yours…",
+            icon: faFileCode,
+            keywords: "ai client author login",
+            run: () => setClaiming(true),
+          },
+        ]
+      : []),
     ...(exportable
       ? [
           {
@@ -489,6 +509,21 @@ function DashboardPage({
       {changedOnDisk && dashboard.file && (
         <ChangedOnDisk path={dashboard.file.path} onKeep={page.keep} onTake={page.take} />
       )}
+      {unclaimed.length > 0 && (
+        <FileCallout
+          variant="warning"
+          actions={
+            <wa-button size="s" appearance="outlined" onClick={() => setClaiming(true)}>
+              {unclaimed.length === 1 ? "See its statement…" : "See their statements…"}
+            </wa-button>
+          }
+        >
+          {unclaimed.length === 1 ? "One chart here was" : `${unclaimed.length} charts here were`}{" "}
+          saved before dbSelect noted who wrote a chart's statement. Say{" "}
+          {unclaimed.length === 1 ? "it's yours, and it runs" : "which are yours, and they run"} as
+          your login.
+        </FileCallout>
+      )}
       {save.error && (
         <div className="pane-alert">
           <ErrorCallout
@@ -585,6 +620,7 @@ function DashboardPage({
                 dragging={dragged === index}
                 flash={flashed === tile.chartId}
                 onChange={(c) => change(index, c)}
+                onClaim={() => setClaiming(true)}
                 onDragStart={() => setDragged(index)}
                 onDragOver={() => setOver(index)}
                 onDrop={() => {
@@ -605,6 +641,7 @@ function DashboardPage({
         </div>
       )}
 
+      <ClaimDialog charts={unclaimed} open={claiming} onClose={() => setClaiming(false)} />
       {exporting && (
         <ExportDashboard
           title={title.trim() || dashboard.title}
