@@ -437,8 +437,28 @@ func affected(ctx context.Context, conn *sql.Conn, _ string) (int64, error) {
 // changed runs an edit and reads @@ROWCOUNT, the statement's own count: the driver's adds a trigger's rows.
 func changed(ctx context.Context, tx *sql.Tx, st engine.Statement) (int64, error) {
 	var n int64
-	err := tx.QueryRowContext(ctx, st.SQL+";\nSELECT CAST(@@ROWCOUNT AS BIGINT)", sqldb.Args(st.Args)...).Scan(&n)
+	err := lastRow(ctx, tx, st.SQL+";\nSELECT CAST(@@ROWCOUNT AS BIGINT)", sqldb.Args(st.Args), &n)
 	return n, err
+}
+
+// lastRow reads the row that a batch ends with, past what a trigger selects before it, and the answer to its end. An
+// error of the batch comes with the last of it, and Rows.Close, which Row.Scan ends with, cancels what has not arrived.
+func lastRow(ctx context.Context, q sqldb.Queryer, batch string, args []any, dest ...any) error {
+	rows, err := q.QueryContext(ctx, batch, args...)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	read := sql.ErrNoRows
+	for more := true; more; more = rows.NextResultSet() {
+		for rows.Next() {
+			read = rows.Scan(dest...)
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	return read
 }
 
 // setOperators join a SELECT to the one before it in one result set.

@@ -296,7 +296,7 @@ func execData(ctx context.Context, conn *sql.Conn, stmts []engine.DataStatement)
 			continue
 		}
 		var n int64
-		if err := conn.QueryRowContext(ctx, st.SQL+";\nSELECT CAST(@@ROWCOUNT AS BIGINT)", st.Args...).Scan(&n); err != nil {
+		if err := lastRow(ctx, conn, st.SQL+";\nSELECT CAST(@@ROWCOUNT AS BIGINT)", st.Args, &n); err != nil {
 			return changed, err
 		}
 		changed = append(changed, n)
@@ -329,7 +329,7 @@ func (d *DB) EditTx(ctx context.Context) (engine.EditTx, error) {
 func insertRow(ctx context.Context, c *sqldb.EditConn, _ string, st engine.Statement, key []engine.DataColumn) ([][]byte, int64, error) {
 	var changed int64
 	var id sql.NullString
-	err := c.Conn().QueryRowContext(ctx, st.SQL+";\nSELECT CAST(@@ROWCOUNT AS BIGINT), CONVERT(NVARCHAR(50), SCOPE_IDENTITY())", engine.DataArgs(st)...).Scan(&changed, &id)
+	err := lastRow(ctx, c.Conn(), st.SQL+";\nSELECT CAST(@@ROWCOUNT AS BIGINT), CONVERT(NVARCHAR(50), SCOPE_IDENTITY())", engine.DataArgs(st), &changed, &id)
 	if err != nil || !id.Valid || len(key) != 1 || !key[0].Identity {
 		return nil, changed, err
 	}
