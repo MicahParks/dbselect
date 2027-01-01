@@ -4,7 +4,6 @@ import (
 	"context"
 	"regexp"
 	"slices"
-	"strconv"
 	"strings"
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
@@ -181,15 +180,16 @@ func (d *converted) Remains(ctx context.Context, _ string) ([]engine.Remainder, 
 	}
 	o := s.file.Objects
 	for _, only := range []struct {
-		n         int
-		one, many string
-	}{{o.Forms, "form", "forms"}, {o.Reports, "report", "reports"}, {o.Macros, "macro", "macros"}, {o.Modules, "module", "modules"}, {o.Pages, "data access page", "data access pages"}} {
-		if only.n > 0 {
-			kind := only.many
-			if only.n == 1 {
-				kind = only.one
-			}
-			out = append(out, engine.Remainder{Kind: kind, Name: strconv.Itoa(only.n), Why: "only Access opens them"})
+		n    int
+		kind string
+	}{{o.Forms, "form"}, {o.Reports, "report"}, {o.Macros, "macro"}, {o.Modules, "module"}, {o.Pages, "data access page"}} {
+		why := "only Access opens them"
+		if only.n == 1 {
+			why = "only Access opens it"
+		}
+		// One for each and none with a name, which is not read: how many there are is what is told.
+		for range only.n {
+			out = append(out, engine.Remainder{Kind: only.kind, Why: why})
 		}
 	}
 	for _, problem := range s.file.Problems {

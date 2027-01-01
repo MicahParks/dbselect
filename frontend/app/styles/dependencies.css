@@ -281,7 +281,9 @@
   min-height: 0;
 }
 
+/* A block, since a chip's own flex box cuts a long name with no mark that it did. */
 .dg-of {
+  display: block;
   flex: 0 1 auto;
   min-width: 0;
   overflow: hidden;
@@ -329,6 +331,11 @@
   font-family: var(--wa-font-family-code);
   font-size: 12px;
   font-weight: var(--wa-font-weight-bold);
+}
+
+/* A box is as wide as its letters at their true widths: fitted to whole pixels, a name grew past it at some zooms. */
+.dg-node text {
+  text-rendering: geometricPrecision;
 }
 
 /* The object the graph is of: the one block. */

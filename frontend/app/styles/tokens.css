@@ -46,6 +46,23 @@
   --wa-transition-slow: 260ms;
   --wa-transition-easing: cubic-bezier(0.2, 0.8, 0.2, 1);
   --db-ease-pop: cubic-bezier(0.3, 1.45, 0.6, 1);
+
+  /*
+   * The entrances, as `animation` takes them: the move holds its end, and the fade beside it never does. A fade
+   * that held its end left what had arrived unpainted at times, in Chromium.
+   */
+  --db-enter:
+    db-enter var(--wa-transition-normal) var(--wa-transition-easing) both,
+    db-fade var(--wa-transition-normal) var(--wa-transition-easing) backwards;
+  --db-enter-slow:
+    db-enter var(--wa-transition-slow) var(--wa-transition-easing) both,
+    db-fade var(--wa-transition-slow) var(--wa-transition-easing) backwards;
+  --db-pop:
+    db-pop var(--wa-transition-normal) var(--db-ease-pop) both,
+    db-fade var(--wa-transition-normal) var(--db-ease-pop) backwards;
+  --db-pop-slow:
+    db-pop var(--wa-transition-slow) var(--db-ease-pop) both,
+    db-fade var(--wa-transition-slow) var(--db-ease-pop) backwards;
   /* What a thing raised lifts by under the pointer, and how far its shadow grows. */
   --db-lift: calc(-1 * var(--wa-shadow-offset-x-s) / 2);
 }

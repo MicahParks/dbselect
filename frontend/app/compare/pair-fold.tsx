@@ -57,9 +57,14 @@ export function NameSelect({
       placeholder={placeholder}
       value={value === "" ? "" : String(names.indexOf(value))}
       onInput={(e) => {
-        const name = names[Number((e.target as WaSelect).value ?? -1)];
+        const select = e.target as WaSelect;
+        const name = names[Number(select.value ?? -1)];
         if (name !== undefined && name !== value) {
           onPick(name);
+        }
+        // One that only adds keeps its place otherwise, which is the next name's once the picked one leaves the list.
+        if (value === "") {
+          select.value = "";
         }
       }}
     >

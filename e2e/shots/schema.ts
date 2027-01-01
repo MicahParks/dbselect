@@ -127,7 +127,7 @@ export const shots: Shot[] = [
     scene: async (stage) => {
       const { page } = stage;
       const diagram = await diagramOf(stage);
-      await page.getByRole("combobox", { name: "Centre on" }).click();
+      await page.getByRole("combobox", { name: "Center on" }).click();
       await page.getByRole("option", { name: "accounts", exact: true }).click();
       await page.getByText("5 of 9 tables").waitFor();
       // The select keeps the focus, and its ring, after a pick.

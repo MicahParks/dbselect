@@ -169,7 +169,8 @@ wa-data-grid.results::part(footer) {
   padding: var(--wa-space-l);
   overflow: auto;
   background-color: var(--wa-color-surface-default);
-  animation: db-fade var(--wa-transition-normal) linear both;
+  isolation: isolate;
+  animation: db-fade var(--wa-transition-normal) linear backwards;
 }
 
 .grid-cover > * {

@@ -413,7 +413,7 @@ wa-toast-item::part(progress-ring) {
   gap: var(--wa-space-s);
   width: min(100%, 36rem);
   padding: var(--wa-space-xl);
-  animation: db-pop var(--wa-transition-slow) var(--db-ease-pop) both;
+  animation: var(--db-pop-slow);
 }
 
 .error-screen-panel h1 {

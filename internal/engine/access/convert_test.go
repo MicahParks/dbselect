@@ -34,7 +34,7 @@ func TestRemains(t *testing.T) {
 	}
 	want := []string{
 		"default Customers Joined", "relationship Orders ProductsOrders", "validation rule Products Price rule", "linked table  Invoices", "linked table  Suppliers",
-		"saved query  Order list", "forms  3", "reports  2", "macro  1", "module  1",
+		"saved query  Order list", "form", "form", "form", "report", "report", "macro", "module",
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("left behind:\n%s", strings.Join(got, "\n"))

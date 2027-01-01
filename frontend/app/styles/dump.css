@@ -258,6 +258,11 @@
   }
 }
 
+/* A linked table's source is a path or a connection string with no space to break at. */
+.access-about li {
+  overflow-wrap: anywhere;
+}
+
 .topbar-chips .dump-chip {
   min-height: 0;
   color: inherit;

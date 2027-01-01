@@ -220,7 +220,8 @@ export const theme = EditorView.theme({
     alignItems: "center",
     gap: "var(--wa-space-2xs) var(--wa-space-xs)",
     padding: "var(--wa-space-xs) var(--wa-space-2xl) var(--wa-space-xs) var(--wa-space-s)",
-    animation: "db-fade var(--wa-transition-normal) linear both",
+    isolation: "isolate",
+    animation: "db-fade var(--wa-transition-normal) linear backwards",
   },
   ".cm-panel.cm-search br": { flex: "1 0 100%", height: "0", content: '""' },
   ".cm-panel.cm-search label": {

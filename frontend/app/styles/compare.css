@@ -22,6 +22,15 @@
   min-width: 0;
 }
 
+/* A side that is a file holds what it is, its name, and the way to another: it wraps sooner, to say each whole. */
+.compare-side:has(.compare-file) {
+  flex-basis: 34rem;
+}
+
+.compare-side:has(.compare-file) > .compare-connection {
+  flex: 0 1 17rem;
+}
+
 .compare-into {
   flex: none;
   color: var(--wa-color-text-quiet);
@@ -237,7 +246,7 @@
 .diff-list {
   border: var(--db-frame);
   background-color: var(--wa-color-surface-default);
-  animation: db-enter var(--wa-transition-normal) var(--wa-transition-easing) both;
+  animation: var(--db-enter);
 }
 
 .diff-group + .diff-group {
@@ -415,7 +424,8 @@
   display: flex;
   flex: none;
   flex-direction: column;
-  max-height: 60%;
+  /* As the pending bar: never more than the differences it is of. */
+  max-height: 50%;
   border-top: var(--db-frame);
   background-color: var(--wa-color-surface-lowered);
 }
@@ -430,7 +440,7 @@
   border-bottom: var(--db-rule);
   background-color: var(--wa-color-surface-default);
   scrollbar-width: thin;
-  animation: db-enter var(--wa-transition-normal) var(--wa-transition-easing) both;
+  animation: var(--db-enter);
 }
 
 .compare-statements {
@@ -455,6 +465,11 @@
 
 .compare-space {
   flex: 1;
+}
+
+/* Apply on a row of its own stays at the strip's end, under what else is done with the checked. */
+.compare-strip > .cta {
+  margin-inline-start: auto;
 }
 
 /* What is done with the checked: together on a row of their own where the strip has no room for them. */
@@ -483,6 +498,12 @@
 /* The head: on a narrow pane the switch between the two views takes a line of its own, whole. */
 .compare-head {
   flex-wrap: wrap;
+}
+
+/* Two snapshots' facts are wider than a narrow pane: a chip goes to the next row whole, never half. */
+.compare-head > .pane-facts {
+  flex-wrap: wrap;
+  row-gap: var(--wa-space-2xs);
 }
 
 .compare-head > .view-switch {
@@ -542,6 +563,15 @@
   overflow-wrap: anywhere;
 }
 
+/*
+ * A note's words stand beside its chip where a line of them has room, and under it where not: never one way for a
+ * short note and the other for a long one.
+ */
+.data-notes > li > .chip + span:last-child {
+  flex: 1 1 24rem;
+  min-width: 0;
+}
+
 /* A pair's narrowing, along the rule its row hangs from. */
 .pair-fold {
   display: flex;
@@ -562,6 +592,12 @@
 .pair-select {
   flex: 0 1 26rem;
   min-width: 0;
+}
+
+/* In a column the basis would be its height. */
+.pair-part > .pair-select {
+  flex: none;
+  max-width: 26rem;
 }
 
 .pair-part {

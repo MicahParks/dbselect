@@ -535,7 +535,7 @@ function Described({ relation: r }: { relation: RelationDetails }) {
               <FontAwesomeIcon slot="icon" icon={faDiagramProject} fixedWidth />
               ER diagram
               <span slot="details" className="text-quiet">
-                centred on this table
+                centered on this table
               </span>
             </wa-dropdown-item>
           )}

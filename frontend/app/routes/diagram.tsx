@@ -69,10 +69,10 @@ import { diagramHref, tabHref } from "~/workspace/store";
 /** STARTS is how many tables a schema too large to draw whole offers to start from. */
 const STARTS = 6;
 /**
- * A pane this wide, in rem, holds Centre on, the filter, Export, and the count of matches in one row; a narrower
- * one gives the filter a row of its own, as a table's rows give their condition.
+ * A pane this wide, in rem, holds Design, Center on, the filter with its placeholder whole, Export, and the count
+ * of matches in one row; a narrower one gives the filter a row of its own, as a table's rows give their condition.
  */
-const ONE_ROW = 44;
+const ONE_ROW = 50;
 /** BESIDE is a pane this wide, in rem, which holds the design panel beside the diagram; under it the panel is a drawer. */
 const BESIDE = 52;
 
@@ -400,7 +400,7 @@ export default function DiagramTab() {
       : []),
     ...tables.map((t) => ({
       id: `diagram:centre:${t.name}`,
-      group: "Centre the diagram on",
+      group: "Center the diagram on",
       label: t.name,
       detail: schema,
       icon: faTable,
@@ -437,7 +437,7 @@ export default function DiagramTab() {
   const centring = (
     <wa-select
       size="s"
-      label="Centre on"
+      label="Center on"
       className="inline-label diagram-centre"
       placeholder={large ? "Pick a table" : "All tables"}
       value={centre ?? ""}
@@ -454,7 +454,7 @@ export default function DiagramTab() {
       ))}
     </wa-select>
   );
-  // In a narrow pane Design's tools take the bar, and Centre on goes to the filter's row.
+  // In a narrow pane Design's tools take the bar, and Center on goes to the filter's row.
   const centreBelow = !oneRow && designing;
   const switchId = useId();
   const tools: ToolbarItem[] = [
@@ -525,7 +525,7 @@ export default function DiagramTab() {
       ? [
           {
             id: "centre",
-            // Without the filter beside it, Centre on takes the row's room, and Export keeps the bar's end.
+            // Without the filter beside it, Center on takes the row's room, and Export keeps the bar's end.
             grow: !oneRow,
             basis: 8,
             slot: centring,
@@ -676,7 +676,7 @@ export default function DiagramTab() {
         <div className="pane-state">
           <EmptyState
             icon={faDiagramProject}
-            title="Pick a table to centre on"
+            title="Pick a table to center on"
             actions={starts.map((t) => (
               <wa-button
                 key={t.name}
@@ -690,7 +690,7 @@ export default function DiagramTab() {
             ))}
           >
             {schema} has {formatCount(tables.length)} tables, more than {DRAW_ALL} drawn at once:
-            pick one to centre on, and the tables one key from it are drawn.
+            pick one to center on, and the tables one key from it are drawn.
           </EmptyState>
         </div>
       ) : drawn.length === 0 && placed.nodes.length === 0 ? (

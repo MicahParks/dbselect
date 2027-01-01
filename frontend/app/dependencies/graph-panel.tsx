@@ -387,7 +387,7 @@ export function GraphPanel({ of }: { of: GraphOf }) {
       <header className="pane-head">
         <FontAwesomeIcon icon={faChartNetwork} className="pane-icon" />
         <h1 className="pane-title pane-title-fixed">Dependency graph</h1>
-        <span className="chip mono dg-of" title={name}>
+        <span className="chip chip-name mono dg-of" title={name}>
           {kindWord(root)} {root.schema === "" ? "" : `${root.schema}.`}
           {root.name}
         </span>

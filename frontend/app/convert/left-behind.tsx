@@ -17,6 +17,16 @@ export function remaindersOf(plan: ConversionPlan | undefined): ConversionRemain
 function KindFold({ kind }: { kind: Kind }) {
   const [open, setOpen] = useState(false);
   const list = useId();
+  // What has no name of its own is one line: the kind's count says how many there are.
+  const said = new Set<string>();
+  const items = kind.items.filter((item) => {
+    if (item.name !== "") {
+      return true;
+    }
+    const again = said.has(item.reason);
+    said.add(item.reason);
+    return !again;
+  });
   return (
     <li className="convert-kind">
       <wa-button
@@ -34,14 +44,19 @@ function KindFold({ kind }: { kind: Kind }) {
       </wa-button>
       {open && (
         <ul id={list} className="convert-remainders enter">
-          {kind.items.map((item, i) => (
+          {items.map((item, i) => (
             <li key={i}>
               <span>
                 <span className="mono">
                   {item.table !== "" && `${item.table}.`}
                   {item.name}
                 </span>
-                {item.reason !== "" && <span className="text-quiet">: {item.reason}</span>}
+                {item.reason !== "" && (
+                  <span className="text-quiet">
+                    {item.name !== "" && ": "}
+                    {item.reason}
+                  </span>
+                )}
               </span>
               {item.source !== "" && (
                 <SqlText text={item.source} label={`Source of ${item.name}`} />

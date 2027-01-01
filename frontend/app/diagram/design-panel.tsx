@@ -59,6 +59,9 @@ interface Row extends ColumnSpec {
   mark?: Mark;
 }
 
+/** TYPE_FITS is how many characters of a type its field shows beside the name; a longer one has a row to itself. */
+const TYPE_FITS = 16;
+
 /**
  * DesignPanel is the form of the box selected in the diagram: its table's name, its columns, and its foreign keys. The
  * diagram draws each change as it is typed, and nothing runs before Apply.
@@ -612,6 +615,7 @@ function Columns({
                     label={`Type of ${label}`}
                     className="mono-value label-hidden"
                     size="s"
+                    data-wide={row.dataType.length > TYPE_FITS ? "" : undefined}
                     placeholder="type"
                     autocomplete="off"
                     spellcheck={false}

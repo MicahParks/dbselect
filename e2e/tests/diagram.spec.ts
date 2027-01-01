@@ -119,7 +119,7 @@ test("a table's ER diagram draws it and the tables its keys reach, and opens one
   const editable = diagram.locator("[data-table='editable']");
   await expect(editable.locator("text")).toHaveText(["editable", "id", "integer", "+2 columns"]);
   // Centred on a table, the diagram can go back to the whole schema.
-  await expect(page.getByRole("combobox", { name: "Centre on" })).toHaveValue("dependents");
+  await expect(page.getByRole("combobox", { name: "Center on" })).toHaveValue("dependents");
 
   // The keys pan and zoom it, and its buttons zoom it and fit it to its pane again.
   const view = diagram.locator(".er-view");
@@ -168,7 +168,7 @@ test("the connection menu's ER diagram draws a whole schema, another picked, and
   await filter.fill("legacy");
   await expect(page.getByText(/^0 of \d+ match$/)).toBeVisible();
 
-  // A phone's width gives the filter a row of its own under the bar, where Centre on, Export, and the count of
+  // A phone's width gives the filter a row of its own under the bar, where Center on, Export, and the count of
   // matches left it none, and nothing lies over Export.
   await page.setViewportSize({ width: 390, height: 844 });
   const bar = page.getByRole("toolbar", { name: "ER diagram" });

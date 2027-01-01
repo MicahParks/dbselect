@@ -42,6 +42,13 @@ export function askCertificate(
 
 const none: Certificate = { certificate: "", privateKey: "", password: "" };
 
+/**
+ * NEEDS finds, in the refusal that asks, whether the key is the database's own and the certificate's thumbprint. It
+ * asks, so it is said as a sentence: the red of a failure is for a certificate or a password that was tried.
+ */
+const NEEDS =
+  /the (database in the )?backup is encrypted by the certificate whose thumbprint is (0x[0-9A-Fa-f]+)/;
+
 /** CertificateDialog is where askCertificate asks. */
 export function CertificateDialog() {
   const { open, asked } = useSyncExternalStore(
@@ -63,6 +70,7 @@ export function CertificateDialog() {
     },
   });
   const ready = given.certificate.trim() !== "" && given.privateKey.trim() !== "" && !isPending;
+  const needs = asked && NEEDS.exec(errorMessage(asked.why));
   const submit = () => {
     if (asked && ready) {
       mutate(asked);
@@ -91,15 +99,24 @@ export function CertificateDialog() {
             submit();
           }}
         >
-          <p className="stage-note">
-            <span className="mono">{fileName(asked.path)}</span> opens with the certificate it was
-            encrypted by, which stays on this machine.
-          </p>
+          {needs ? (
+            <p className="stage-note">
+              {needs[1] && "The database in "}
+              <span className="mono">{fileName(asked.path)}</span> is encrypted by the certificate
+              whose thumbprint is{" "}
+              <span className="mono" style={{ overflowWrap: "anywhere" }}>
+                {needs[2]}
+              </span>
+              . It opens with that certificate and its private key, which stay on this machine.
+            </p>
+          ) : (
+            <p className="stage-note">
+              <span className="mono">{fileName(asked.path)}</span> opens with the certificate it was
+              encrypted by, which stays on this machine. {errorMessage(asked.why)}
+            </p>
+          )}
           <CertificateFields value={given} onChange={(patch) => setGiven({ ...given, ...patch })} />
-          <ErrorCallout
-            title={error ? "The backup was not opened" : "The certificate it needs"}
-            error={error ?? new Error(errorMessage(asked.why))}
-          />
+          {error && <ErrorCallout title="The backup was not opened" error={error} />}
           <button type="submit" hidden />
         </form>
       )}

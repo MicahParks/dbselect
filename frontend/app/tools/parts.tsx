@@ -314,7 +314,8 @@ export function PickMany({
   return (
     <wa-combobox
       label={label}
-      placeholder={placeholder}
+      // The select draws its placeholder beside what is picked, where it reads as a second thing to do.
+      placeholder={picked.length > 0 ? "" : placeholder}
       hint={hint}
       size={size}
       className="mono-value"

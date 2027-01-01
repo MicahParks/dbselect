@@ -20,7 +20,8 @@
 
 .jobs-body .job {
   border-bottom: var(--db-rule);
-  animation: db-fade var(--wa-transition-normal) linear both;
+  isolation: isolate;
+  animation: db-fade var(--wa-transition-normal) linear backwards;
   transition: background-color var(--wa-transition-fast);
 }
 

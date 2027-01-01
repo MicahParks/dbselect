@@ -59,7 +59,7 @@ async function designed(stage: Stage, around = "monitors", drawn = 5) {
   const { page } = stage;
   const diagram = await diagramOf(stage);
   await page.getByRole("button", { name: "Sidebar", exact: true }).click();
-  await pick(page, "Centre on", around);
+  await pick(page, "Center on", around);
   await page.getByText(`${drawn} of 9 tables`).waitFor();
   await flip(page, "Design");
   await page.getByRole("button", { name: "Add table" }).last().click();

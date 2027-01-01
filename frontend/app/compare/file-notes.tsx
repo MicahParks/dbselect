@@ -288,7 +288,7 @@ export function SnapshotFacts({ head }: { head: SnapshotHead }) {
       <span className="chip chip-name mono">{head.schema}</span>
       {taken && (
         <span className="chip" title={taken.toLocaleString()}>
-          taken <wa-relative-time date={taken.toISOString()} numeric="always"></wa-relative-time>
+          taken <wa-relative-time date={taken.toISOString()}></wa-relative-time>
         </span>
       )}
     </>

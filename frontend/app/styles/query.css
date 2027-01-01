@@ -349,7 +349,8 @@ span.editor-hint-keys:not(.chip) {
 
 .results-wait {
   margin: auto;
-  animation: db-fade var(--wa-transition-normal) linear both;
+  isolation: isolate;
+  animation: db-fade var(--wa-transition-normal) linear backwards;
 }
 
 .results-keys {
@@ -392,7 +393,8 @@ span.editor-hint-keys:not(.chip) {
   overflow-y: auto;
   list-style: none;
   font-size: var(--wa-font-size-s);
-  animation: db-fade var(--wa-transition-normal) linear both;
+  isolation: isolate;
+  animation: db-fade var(--wa-transition-normal) linear backwards;
 }
 
 .run-message {
@@ -439,7 +441,8 @@ span.editor-hint-keys:not(.chip) {
   background-color: var(--wa-color-surface-lowered);
   overflow-x: auto;
   scrollbar-width: thin;
-  animation: db-fade var(--wa-transition-normal) linear both;
+  isolation: isolate;
+  animation: db-fade var(--wa-transition-normal) linear backwards;
 }
 
 .results-tabs .tabs-tab {

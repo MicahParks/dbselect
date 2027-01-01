@@ -36,6 +36,8 @@
   flex: 1 1 0;
   flex-wrap: wrap;
   justify-content: flex-end;
+  /* Never narrower than a fact: the comment gives way first, or the first fact lost its beginning. */
+  min-width: min-content;
   max-height: calc(1em * var(--wa-line-height-normal));
   margin-inline-start: 0;
 }
@@ -201,7 +203,8 @@
   flex: none;
   display: flex;
   flex-direction: column;
-  max-height: 60%;
+  /* Never more than what it would change: with its SQL open it scrolls. */
+  max-height: 50%;
   border-top: var(--db-frame);
   background-color: var(--db-color-highlight);
   animation: db-slide-up var(--wa-transition-normal) var(--wa-transition-easing) both;
