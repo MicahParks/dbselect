@@ -105,14 +105,15 @@ func (e heldEvent) written(was heldEvent, off eventClock) bool {
 	if off.local.IsZero() || off.utc.IsZero() {
 		return false
 	}
-	// An event altered since it last ran may have been taken up just before, by a schedule it no longer has.
-	altered := e.ran.utc.Before(was.changed.utc) || e.ran.utc.IsZero()
-	if (altered || was.status != "ENABLED") && (was.changed.utc.IsZero() || e.clock.utc.Sub(was.changed.utc) < eventPatience) {
+	// Altered just before, it may have been taken up by a schedule it no longer has, or twice in one second: an enable
+	// counts the next run from when it was sent, and puts the event in the queue later.
+	if was.changed.utc.IsZero() || e.clock.utc.Sub(was.changed.utc) < eventPatience {
 		return false
 	}
 	if was.status != "ENABLED" {
 		return true
 	}
+	altered := e.ran.utc.Before(was.changed.utc) || e.ran.utc.IsZero()
 	// It may have been due in the very second of its change, or of the server's start, and not in that of its last run.
 	since := e.ran
 	if altered {
@@ -201,15 +202,48 @@ func globalStatus(ctx context.Context, conn *sql.Conn, name string) (int64, erro
 	return n, err
 }
 
+// disableProof is why a disable holds, for a test to say.
+type disableProof string
+
+const (
+	provenWritten  disableProof = "the scheduler wrote over it, and it was sent again"
+	provenSchedule disableProof = "no run was due"
+	provenIdle     disableProof = "the scheduler held nothing"
+	notProven      disableProof = "none"
+)
+
+// eventDisables is how often a disable is sent before the server is said not to keep it.
+const eventDisables = 20
+
 // disableEvent disables an event for good. The scheduler takes an event up, and only then writes the time it ran and
 // the state it had: a disable between the two is written over, and the event left enabled, to run again once the
-// server restarts. A disabled event is not taken up again, so one write at most is still to come. It is waited for
-// until it came, or until the server shows that there is none.
-func (d *DB) disableEvent(ctx context.Context, conn *sql.Conn, alter string, was heldEvent, job *dbselectv1.ServerJobKey) (string, error) {
-	if _, err := alterEvent(ctx, conn, alter, was); err != nil {
-		return "", err
+// server restarts.
+//
+// A disable takes the event out of the scheduler's queue before it returns, so one write at most is still to come. It
+// is waited for until it came, or until the server shows that there is none. MariaDB reads the event again for that
+// without keeping its table locked, and puts it back in the queue where the scheduler wrote in between. The event is
+// then enabled as the disable returns, and all of it starts again. Seen disabled once, it is out of the queue.
+func (d *DB) disableEvent(ctx context.Context, conn *sql.Conn, alter string, was heldEvent, job *dbselectv1.ServerJobKey) (string, disableProof, error) {
+	for range eventDisables {
+		if _, err := alterEvent(ctx, conn, alter, was); err != nil {
+			return "", notProven, err
+		}
+		now, err := d.heldEvent(ctx, conn, job, 0)
+		if err != nil {
+			return "", notProven, err
+		}
+		if now.status != "ENABLED" {
+			return d.holdDisabled(ctx, conn, alter, was, now, job)
+		}
+		// It may have been put in the queue again by the disable just sent.
+		was.status, was.changed = now.status, now.changed
 	}
-	var off eventClock
+	return "", notProven, errors.New(d.product() + "'s event scheduler enabled the event again each time it was disabled: disable it once more")
+}
+
+// holdDisabled ends the disable of an event that now is out of the scheduler's queue.
+func (d *DB) holdDisabled(ctx context.Context, conn *sql.Conn, alter string, was, now heldEvent, job *dbselectv1.ServerJobKey) (string, disableProof, error) {
+	off := now.clock
 	watch := schedulerWatch{d: d, began: make(map[string]int64)}
 	// The event is disabled by now, which a query's timeout must not hide.
 	until := time.Now().Add(eventPatience)
@@ -217,32 +251,32 @@ func (d *DB) disableEvent(ctx context.Context, conn *sql.Conn, alter string, was
 		until = ends.Add(-time.Second)
 	}
 	for idle := false; ; {
-		now, err := d.heldEvent(ctx, conn, job, 0)
-		if err != nil {
-			return "", err
-		}
 		if now.status == "ENABLED" {
 			_, err := alterEvent(ctx, conn, alter, was)
-			return "", err
+			return "", provenWritten, err
 		}
-		if off.utc.IsZero() {
-			off = now.clock
+		if idle {
+			return "", provenIdle, nil
 		}
-		if idle || now.written(was, off) {
-			return "", nil
+		if now.written(was, off) {
+			return "", provenSchedule, nil
 		}
 		if time.Now().After(until) {
-			return "It was due to run just then, and " + d.product() + " doesn't show whether its scheduler had already started it. If it had, " + d.product() + " may still enable it again: refresh in a minute to check.", nil
+			return "It was due to run just then, and " + d.product() + " doesn't show whether its scheduler had already started it. If it had, " + d.product() + " may still enable it again: refresh in a minute to check.", notProven, nil
 		}
+		var err error
 		if idle, err = watch.idle(ctx, conn); err != nil {
-			return "", err
+			return "", notProven, err
 		}
 		if !idle {
 			select {
 			case <-ctx.Done():
-				return "", ctx.Err()
+				return "", notProven, ctx.Err()
 			case <-time.After(50 * time.Millisecond):
 			}
+		}
+		if now, err = d.heldEvent(ctx, conn, job, 0); err != nil {
+			return "", notProven, err
 		}
 	}
 }

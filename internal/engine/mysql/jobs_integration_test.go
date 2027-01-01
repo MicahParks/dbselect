@@ -2,6 +2,7 @@ package mysql
 
 import (
 	"database/sql"
+	"fmt"
 	"os"
 	"slices"
 	"strconv"
@@ -178,10 +179,12 @@ func testJobs(t *testing.T, raw string, mariadb bool) {
 		}
 		defer wide.Close()
 		var disables sync.WaitGroup
+		ended := make([]string, count)
 		for i := range count {
 			disables.Go(func() {
 				time.Sleep(time.Duration(i) * time.Second / count)
-				said, err := serverOf(t, wide).SetJobEnabled(t.Context(), dbselectv1.ServerJobKey_builder{Schema: new(jobSchema), Name: new(event(i))}.Build(), false)
+				said, proof, err := serverOf(t, wide).setEventEnabled(t.Context(), dbselectv1.ServerJobKey_builder{Schema: new(jobSchema), Name: new(event(i))}.Build(), false)
+				ended[i] = fmt.Sprintf("proof: %s; the customer was told %q", proof, said)
 				if err != nil {
 					t.Error(err)
 				}
@@ -198,7 +201,7 @@ func testJobs(t *testing.T, raw string, mariadb bool) {
 		}
 		for i := range count {
 			if enginetest.Job(jobs, jobSchema, event(i)).GetEnabled() {
-				t.Errorf("%q was disabled and is enabled", event(i))
+				t.Errorf("%q was disabled and is enabled; %s", event(i), ended[i])
 			}
 		}
 	})

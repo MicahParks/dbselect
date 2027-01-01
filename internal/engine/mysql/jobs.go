@@ -445,19 +445,25 @@ func (d *DB) JobRuns(ctx context.Context, job *dbselectv1.ServerJobKey, limit in
 // the event would run with that login's rights from then on. A login may name another only with SUPER or
 // SET_ANY_DEFINER, so it is refused.
 func (d *DB) SetJobEnabled(ctx context.Context, job *dbselectv1.ServerJobKey, enabled bool) (string, error) {
+	said, _, err := d.setEventEnabled(ctx, job, enabled)
+	return said, err
+}
+
+func (d *DB) setEventEnabled(ctx context.Context, job *dbselectv1.ServerJobKey, enabled bool) (string, disableProof, error) {
 	conn, err := d.db.Conn(ctx)
 	if err != nil {
-		return "", err
+		return "", notProven, err
 	}
 	defer conn.Close()
 	was, err := d.eventToChange(ctx, conn, job)
 	if err != nil {
-		return "", err
+		return "", notProven, err
 	}
 	alter := "ALTER DEFINER = " + accountSQL(was.definer) + " EVENT " + quote(job.GetSchema(), job.GetName())
 	if !enabled {
 		return d.disableEvent(ctx, conn, alter+" DISABLE", was, job)
 	}
 	// An event whose time is past stays disabled, which only a note says.
-	return alterEvent(ctx, conn, alter+" ENABLE", was)
+	said, err := alterEvent(ctx, conn, alter+" ENABLE", was)
+	return said, notProven, err
 }
