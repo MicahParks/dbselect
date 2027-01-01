@@ -11,8 +11,9 @@ cd "$(dirname "$0")/.."
 
 # An engine is a package under internal/engine/, sshtunnel the SSH tunnel's suite (internal/sshtunnel) and kerberos
 # Kerberos's (internal/kerberos) beside them, datacompare the data compare's (internal/datacompare) and convert the
-# converter's (internal/convert), which run between every two of six engines, and every compose service is the base's or
-# one engine's.
+# converter's (internal/convert), which run between every two of six engines, mcpserver the AI clients' server's
+# (internal/mcpserver) and server the app's own (internal/server), and every compose service is the base's or one
+# engine's.
 base="postgres kdc tls"
 declare -A newest=(
     [postgres]="cockroachdb cockroachdb-tls"
@@ -33,6 +34,8 @@ declare -A newest=(
     [convert]="mysql mariadb sqlserver oracle"
     [files]="mysql mariadb"
     [across]="mysql mariadb sqlserver oracle"
+    [mcpserver]="sqlserver oracle mongodb redis valkey"
+    [server]=""
 )
 declare -A older=(
     [postgres]="postgres-14 postgres-15 postgres-16 postgres-17 postgres-18 pgbouncer pgbouncer-prepared supavisor cockroachdb-n1 cockroachdb-n2 cockroachdb-n3"
@@ -47,6 +50,7 @@ declare -A older=(
     [files]="postgres-14 postgres-15 postgres-16 postgres-17 postgres-18 mysql-8-0 mariadb-10-6 mariadb-10-11 mariadb-11-4"
     [mongodb]="mongodb-tls mongodb-config mongodb-shard mongodb-shard1 mongodb-mongos"
     [elasticsearch]="elasticsearch-insecure opensearch-secure"
+    [mcpserver]="oracle-21 oracle-18 pgbouncer pgbouncer-prepared supavisor trino-access"
 )
 
 every=false
@@ -92,6 +96,12 @@ copy() {
     done
 }
 
+# up lists those of the services named that this run started.
+up() {
+    local s
+    for s in "$@"; do case " $services " in *" $s "*) echo "$s" ;; esac; done
+}
+
 # The base: a fresh ticket in the KDC's cache, which goes to .dev/kerberos with the principal's keytab and the realm's
 # krb5.conf; the test CA, with Trino's client certificate, its key, and its JWT, to .dev/tls.
 init_base() {
@@ -101,18 +111,22 @@ init_base() {
     copy tls /tls "$dev/tls" ca.pem client.pem client.key trino.jwt
 }
 init_postgres() {
-    docker compose exec -T cockroachdb ./cockroach sql --insecure < dev/cockroachdb-init.sql
-    cat dev/cockroachdb-init.sql dev/cockroachdb-tls-init.sql | docker compose exec -T cockroachdb-tls ./cockroach sql --certs-dir=certs
-    $every || return 0
-    for v in 14 15 16 17 18; do psql_init "postgres-$v"; done
+    local s
+    for s in $(up postgres-14 postgres-15 postgres-16 postgres-17 postgres-18); do psql_init "$s"; done
     # The poolers' databases, each its own, so their suites run beside the server's.
+    [ -n "$(up pgbouncer pgbouncer-prepared supavisor)" ] || return 0
     printf "SELECT 'CREATE DATABASE %s' WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = '%s')\\gexec\n" pooled pooled pooled_prepared pooled_prepared pooled_supavisor pooled_supavisor |
         docker compose exec -T postgres psql -q -U dbselect -d dbselect -v ON_ERROR_STOP=1
-    docker compose exec -T cockroachdb-n1 ./cockroach sql --insecure < dev/cockroachdb-init.sql
+}
+init_cockroachdb() {
+    local s
+    for s in $(up cockroachdb cockroachdb-n1); do docker compose exec -T "$s" ./cockroach sql --insecure < dev/cockroachdb-init.sql; done
+    [ -n "$(up cockroachdb-tls)" ] || return 0
+    cat dev/cockroachdb-init.sql dev/cockroachdb-tls-init.sql | docker compose exec -T cockroachdb-tls ./cockroach sql --certs-dir=certs
 }
 init_mysql() {
     local s
-    for s in mysql mariadb $($every && echo "${older[mysql]}"); do
+    for s in $(up mysql mariadb mysql-8-0 mariadb-10-6 mariadb-10-11 mariadb-11-4); do
         # shellcheck disable=SC2016
         docker compose exec -T "$s" sh -c 'MYSQL_PWD=${MYSQL_ROOT_PASSWORD:-$MARIADB_ROOT_PASSWORD} "$(command -v mariadb || command -v mysql)" -uroot -e "SET GLOBAL innodb_flush_log_at_trx_commit = 0, GLOBAL sync_binlog = 0"'
     done
@@ -120,48 +134,54 @@ init_mysql() {
 # SQL Server's Windows login for alice, made again since the domain, provisioned anew, gave her a new SID; her keytab
 # and a fresh ticket go to .dev/ad.
 init_sqlserver() {
-    sqlcmd sqlserver -i /dev/stdin < dev/sqlserver-init.sql
-    $every || return 0
-    for s in sqlserver-2019 sqlserver-2022; do sqlcmd "$s" -i /dev/stdin < dev/sqlserver-init.sql; done
+    local s
+    for s in $(up sqlserver sqlserver-2019 sqlserver-2022); do sqlcmd "$s" -i /dev/stdin < dev/sqlserver-init.sql; done
+    [ -n "$(up sqlserver-ad)" ] || return 0
     docker compose exec -T ad-dc kinit -k -t /ad/alice.keytab -c /ad/alice.ccache alice@AD.DBSELECT.TEST
     sqlcmd sqlserver-ad -Q "IF SUSER_ID(N'DBSELECT\alice') IS NOT NULL DROP LOGIN [DBSELECT\alice]; CREATE LOGIN [DBSELECT\alice] FROM WINDOWS"
     copy ad-dc /ad "$dev/ad" alice.keytab alice.ccache
 }
 # The client wallet and its tnsnames.ora go to .dev/oracle; the older versions are Express Edition, in XEPDB1.
 init_oracle() {
+    local s
+    for s in $(up oracle-21 oracle-18); do oracle_init "$s" XEPDB1; done
+    [ -n "$(up oracle)" ] || return 0
     oracle_init oracle FREEPDB1
     rm -rf "$dev/oracle" && docker compose cp oracle:/opt/oracle/tcps/client "$dev/oracle" 2> /dev/null || { echo "failed to copy the Oracle client wallet" >&2; return 1; }
-    if $every; then for v in 21 18; do oracle_init "oracle-$v" XEPDB1; done; fi
 }
-init_clickhouse() { docker compose exec -T clickhouse clickhouse-client --user dbselect_admin --password dbselect --multiquery < dev/clickhouse-init.sql; }
-init_firebird() { docker compose exec -T firebird isql -b -q -u SYSDBA -p dbselect-sysdba localhost:/var/lib/firebird/data/dbselect.fdb < dev/firebird-init.sql; }
+init_clickhouse() {
+    [ -n "$(up clickhouse)" ] || return 0
+    docker compose exec -T clickhouse clickhouse-client --user dbselect_admin --password dbselect --multiquery < dev/clickhouse-init.sql
+}
+init_firebird() {
+    [ -n "$(up firebird)" ] || return 0
+    docker compose exec -T firebird isql -b -q -u SYSDBA -p dbselect-sysdba localhost:/var/lib/firebird/data/dbselect.fdb < dev/firebird-init.sql
+}
 # The SSH servers' client keys and known_hosts go to .dev/ssh, the keys 0600 as ssh reads them.
 init_sshtunnel() {
-    $every || return 0
+    [ -n "$(up ssh-bastion)" ] || return 0
     copy ssh-bastion /ssh "$dev/ssh" id_rsa id_rsa_encrypted id_ed25519 known_hosts
     chmod 600 "$dev"/ssh/id_*
 }
 # A fresh ticket for dbselect@EAST.DBSELECT.TEST, the trust's client, goes to .dev/trust.
 init_kerberos() {
-    $every || return 0
+    [ -n "$(up kdc-trust)" ] || return 0
     docker compose exec -T kdc-trust kinit -k -t /trust/dbselect.keytab -c /trust/dbselect.ccache dbselect@EAST.DBSELECT.TEST
     copy kdc-trust /trust "$dev/trust" dbselect.ccache
 }
 # OpenSearch's demo root CA goes to .dev/tls beside the test CA, so the suites' verify mode trusts opensearch-secure.
 init_elasticsearch() {
-    $every || return 0
+    [ -n "$(up opensearch-secure)" ] || return 0
     mkdir -p "$dev/tls"
     docker compose cp opensearch-secure:/usr/share/opensearch/config/root-ca.pem "$dev/tls/opensearch-demo-ca.pem" 2> /dev/null || { echo "failed to copy OpenSearch's demo root CA" >&2; return 1; }
 }
 
-# Each engine's init runs beside the others'; Oracle's sqlplus and SQL Server's sqlcmd take seconds each.
+# Each init makes ready those of its servers that were started, beside the others: Oracle's sqlplus and SQL Server's
+# sqlcmd take seconds each.
 mkdir -p "$dev"
 pids=()
-init_base & pids+=($!)
-for e in "${engines[@]}"; do
-    if declare -F "init_$e" > /dev/null; then
-        "init_$e" & pids+=($!)
-    fi
+for init in base postgres cockroachdb mysql sqlserver oracle clickhouse firebird sshtunnel kerberos elasticsearch; do
+    "init_$init" & pids+=($!)
 done
 failed=0
 for p in "${pids[@]}"; do wait "$p" || failed=1; done
