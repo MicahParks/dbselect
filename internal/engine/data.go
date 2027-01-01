@@ -196,6 +196,10 @@ type DataDialect struct {
 	Savepoints  Savepoints
 	// LockHint follows a table's name, and LockClause ends a query, to hold the rows it reads until the commit.
 	LockHint, LockClause string
+	// LockTable is the statement that keeps every other session from adding a row to a table until the commit, for an
+	// engine that lets one add a row that references a row held. Nil is one that does not, or whose LockHint on the
+	// table that references it is enough.
+	LockTable func(rel string) string
 	// Overriding follows an insert's columns where it gives an identity its value.
 	Overriding string
 	// IdentityInsert is the statement that lets a table's inserts give its identity a value, and the one that ends

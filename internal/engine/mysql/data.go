@@ -238,11 +238,14 @@ func (d *DB) DataWriter(ctx context.Context) (engine.DataWriter, error) {
 	}})
 }
 
-// EditTx is a transaction as an edit's is, with the settings that read a TIMESTAMP in UTC and write what is read.
+// EditTx is a transaction as an edit's is, with the settings that read a TIMESTAMP in UTC and write what is read. Each
+// read sees what is committed by then: InnoDB's default shows a read that takes no lock the rows of the transaction's
+// first, so one that another session added since, and a delete's cascade would take, would not be counted.
 func (d *DB) EditTx(ctx context.Context) (engine.EditTx, error) {
 	return d.EditConn(ctx, sqldb.EditSpec{
-		DataSpec: sqldb.DataSpec{Setup: []string{
+		DataSpec: sqldb.DataSpec{Ready: logsRows, Setup: []string{
 			"SET @dbselect_modes = @@SESSION.sql_mode, @dbselect_zone = @@SESSION.time_zone",
+			"SET SESSION TRANSACTION ISOLATION LEVEL READ COMMITTED",
 			"START TRANSACTION",
 		}},
 		Settings: func(context.Context, *sql.Conn) ([]string, []string, error) {
@@ -251,6 +254,26 @@ func (d *DB) EditTx(ctx context.Context) (engine.EditTx, error) {
 		},
 		InsertRow: insertRow,
 	})
+}
+
+// logsRows refuses a server that writes statements to its binary log: InnoDB takes no write there under READ COMMITTED.
+func logsRows(ctx context.Context, conn *sql.Conn) error {
+	rows, err := conn.QueryContext(ctx, "SHOW VARIABLES WHERE Variable_name = 'log_bin' AND Value = 'ON' OR Variable_name = 'binlog_format' AND Value = 'STATEMENT'")
+	if err != nil {
+		return fmt.Errorf("failed to read the binary log's format: %w", err)
+	}
+	defer rows.Close()
+	set := 0
+	for rows.Next() {
+		set++
+	}
+	if err := rows.Err(); err != nil {
+		return fmt.Errorf("failed to read the binary log's format: %w", err)
+	}
+	if set == 2 {
+		return errors.New("the server's binary log keeps statements, not rows")
+	}
+	return nil
 }
 
 // insertRow reads the number an AUTO_INCREMENT column gave the row. LAST_INSERT_ID is cleared first: an insert that

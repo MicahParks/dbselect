@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"google.golang.org/protobuf/proto"
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
@@ -511,6 +512,14 @@ func (s viewState) differs(was viewState) string {
 	return ""
 }
 
+// aclsSQL is every privilege on the views in $1, on their columns, and on their rows' types, as the catalog has it. It
+// takes no lock on a view.
+const aclsSQL = `
+SELECT COALESCE(pg_catalog.json_agg(pg_catalog.json_build_array(c.oid, c.relacl::text, t.typacl::text,
+         ARRAY(SELECT a.attacl::text FROM pg_catalog.pg_attribute a WHERE a.attrelid = c.oid ORDER BY a.attnum)) ORDER BY c.oid), '[]')::text
+FROM pg_catalog.pg_class c JOIN pg_catalog.pg_type t ON t.oid = c.reltype
+WHERE c.oid = ANY($1::oid[])`
+
 // remaking applies a change with views dropped before it and made again after it.
 type remaking struct {
 	db     *PostgreSQL
@@ -529,6 +538,33 @@ func (r remaking) ApplyDDL(ctx context.Context, stmts []engine.Statement) (int, 
 		return 0, err
 	}
 	defer tx.Rollback(ctx)
+	// Before PostgreSQL 18 a GRANT waits for no lock on the view, so one that lands before the DROP can only be seen
+	// from outside, once the DROP keeps any other out.
+	outside, err := pgx.ConnectConfig(ctx, r.db.console)
+	if err != nil {
+		return 0, fmt.Errorf("failed to open the connection that watches the views' grants: %w", err)
+	}
+	defer outside.Close(context.WithoutCancel(ctx))
+	for _, v := range r.views {
+		// It moves nothing, and holds the view against every other change until the commit. LOCK TABLE would hold each
+		// table the view reads as well.
+		_, err := tx.Exec(ctx, "ALTER VIEW "+ident(v.GetSchema(), v.GetName())+" SET SCHEMA "+ident(v.GetSchema()))
+		var refused *pgconn.PgError
+		if errors.As(err, &refused) && (refused.Code == "42P01" || refused.Code == "42809") {
+			return 0, fmt.Errorf("%w: %s", engine.ErrViewsChanged, refused.Message)
+		}
+		if err != nil {
+			return 0, err
+		}
+	}
+	oids := make([]uint32, len(r.before))
+	for i, s := range r.before {
+		oids[i] = s.oid
+	}
+	var acls, dropped string
+	if err := tx.QueryRow(ctx, aclsSQL, oids).Scan(&acls); err != nil {
+		return 0, fmt.Errorf("failed to read the views' grants: %w", err)
+	}
 	now, _, err := readViews(ctx, tx, r.views)
 	if errors.Is(err, engine.ErrRelationNotFound) {
 		return 0, fmt.Errorf("%w: %v", engine.ErrViewsChanged, err)
@@ -545,6 +581,12 @@ func (r remaking) ApplyDDL(ctx context.Context, stmts []engine.Statement) (int, 
 		if _, err := conn.Conn().PgConn().Exec(ctx, st.SQL).ReadAll(); err != nil {
 			return 0, err
 		}
+	}
+	if err := outside.QueryRow(ctx, aclsSQL, oids).Scan(&dropped); err != nil {
+		return 0, fmt.Errorf("failed to read the views' grants: %w", err)
+	}
+	if dropped != acls {
+		return 0, fmt.Errorf("%w: another session changed a grant on one", engine.ErrViewsChanged)
 	}
 	after, _, err := readViews(ctx, tx, r.views)
 	if err != nil {

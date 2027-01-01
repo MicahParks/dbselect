@@ -57,7 +57,7 @@ SQLite's own locks keep dbSelect and your app apart, with a write-ahead log or w
 
 Turn on **Read-only**, under **More options**, to be sure that nothing is written from dbSelect.
 
-If the SSH connection drops during a transaction, the server's `sqlite3` rolls it back, and the next statement's error tells you. When your network fails without closing the connection, the file stays locked until the server's SSH daemon notices.
+If the SSH connection drops during a transaction, the server's `sqlite3` rolls it back, and the next statement's error tells you. When your network fails without closing the connection, or your laptop sleeps, the server rolls the transaction back after about 45 seconds, so your app can write again.
 
 ### What differs on a server
 

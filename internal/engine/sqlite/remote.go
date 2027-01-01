@@ -25,7 +25,7 @@ import (
 )
 
 // farSessions bounds the pool of a file on a server: each connection is an SSH session, of which sshd allows ten on a
-// login, its MaxSessions, shared with every console and every other database on it.
+// login, its MaxSessions, shared with every console, every other database on it, and each one's keeper.
 const farSessions = 3
 
 // farConnector opens a file on a server through the sqlite3 there.
@@ -34,7 +34,8 @@ type farConnector struct {
 	file     string
 	readOnly bool
 	// whole carries every read whole (farConn.whole), for a connection that runs what a customer wrote.
-	whole bool
+	whole  bool
+	keeper *keeper
 }
 
 var (
@@ -47,11 +48,19 @@ var (
 )
 
 func (c farConnector) Connect(ctx context.Context) (driver.Conn, error) {
-	s, err := openShell(ctx, c.start, c.file, c.readOnly)
+	s, err := c.shell(ctx, c.readOnly)
 	if err != nil {
 		return nil, err
 	}
 	return &farConn{from: c, s: s}, nil
+}
+
+func (c farConnector) shell(ctx context.Context, readOnly bool) (*shell, error) {
+	s, err := openShell(ctx, c.start, c.file, readOnly)
+	if err == nil {
+		s.keeper = c.keeper
+	}
+	return s, err
 }
 
 func (c farConnector) Driver() driver.Driver { return c }
@@ -154,7 +163,7 @@ func (c *farConn) reopen(ctx context.Context, readOnly bool) (*shell, error) {
 	if c.s != nil {
 		c.s.close()
 	}
-	s, err := openShell(ctx, c.from.start, c.from.file, readOnly)
+	s, err := c.from.shell(ctx, readOnly)
 	if err != nil {
 		c.s = nil
 		return nil, err

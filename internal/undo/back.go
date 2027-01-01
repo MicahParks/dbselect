@@ -89,6 +89,13 @@ func (a *applier) remove(ctx context.Context, r Row) error {
 	if err != nil {
 		return err
 	}
+	for _, fk := range t.refs {
+		if t.d.LockTable != nil && takes(fk) {
+			if _, err := a.tx.ExecData(ctx, []engine.DataStatement{{SQL: t.d.LockTable(t.d.Quote(fk.Schema, fk.Table))}}); err != nil {
+				return err
+			}
+		}
+	}
 	reached, err := t.reached(ctx, a.tx, where, st.Args, takes)
 	if err != nil {
 		return err

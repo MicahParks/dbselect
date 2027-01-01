@@ -101,8 +101,9 @@ type shell struct {
 	bits bool
 	// asked counts the syncs written, and answered those read.
 	asked, answered int
-	// open is a transaction, as last read.
-	open bool
+	// open is a transaction, as last read, which keeper hears of.
+	open   bool
+	keeper *keeper
 	// stopped is a statement its caller gave up, whose session ends with it.
 	stopped atomic.Bool
 	// ended is why the session answers nothing more.
@@ -321,6 +322,7 @@ var unsafe = regexp.MustCompile(`(?m)^line \d+: (cannot .*) in safe mode$`)
 func (s *shell) lost() error {
 	if s.ended == nil {
 		s.ended = &lostError{"the connection to the server's sqlite3 was lost: a transaction that was open there is rolled back"}
+		s.keeper.hold(s, false)
 	}
 	return s.ended
 }
@@ -615,6 +617,7 @@ func (s *shell) finish(st shellText) error {
 		return refused
 	}
 	s.open = strings.Contains(said, inTransaction)
+	s.keeper.hold(s, s.open)
 	return refused
 }
 
@@ -670,6 +673,7 @@ func (s *shell) interrupt() {
 func (s *shell) close() {
 	if s.ended == nil {
 		s.ended = &lostError{"the connection is closed"}
+		s.keeper.hold(s, false)
 	}
 	s.p.End()
 	select {

@@ -105,7 +105,7 @@ PostgreSQL refuses a new type for a column that a view uses. dbSelect can drop t
 3. Turn on **Drop and remake these views**, and choose **SQL** to read every statement.
 4. Choose **Apply**.
 
-Each view keeps its query, owner, grants, comments, options, column defaults, rules, and triggers. It all runs in one transaction. If one view can't be made again as it was, nothing changes.
+Each view keeps its query, owner, grants, comments, options, column defaults, rules, and triggers. It all runs in one transaction. If one view can't be made again as it was, or another session changes one in the meantime, nothing changes.
 
 Some views stay for you to drop and make by hand, and the list gives the reason. A materialized view would read all its rows again. A function that returns a view's rows would have to be dropped too.
 

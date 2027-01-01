@@ -2,6 +2,7 @@ package sqlite
 
 import (
 	"context"
+	"errors"
 	"strconv"
 	"strings"
 	"testing"
@@ -61,6 +62,45 @@ func TestUndoSlow(t *testing.T) {
 	conds, err := db.Plan(t.Context(), Schema, "undo_slow", c)
 	if err != nil || db.Apply(t.Context(), conds) != nil {
 		t.Errorf("the table is still held: %v", err)
+	}
+}
+
+// fullEditor is on a server that takes no more connections, and counts the commits made on the one the app has.
+type fullEditor struct {
+	engine.UndoableEditor
+	applied int
+}
+
+func (e *fullEditor) EditTx(context.Context) (engine.EditTx, error) {
+	return nil, errors.New("too many connections")
+}
+
+func (e *fullEditor) Apply(ctx context.Context, stmts []engine.Statement) error {
+	e.applied++
+	return e.UndoableEditor.Apply(ctx, stmts)
+}
+
+// A commit on a server with no connection left for its undo is made once, without one.
+func TestUndoFull(t *testing.T) {
+	db, _ := prepared(t)
+	enginetest.ExecCommitted(t, db, "CREATE TABLE undo_full (id INTEGER PRIMARY KEY, name TEXT)")
+	c := engine.Changes{Inserts: []*dbselectv1.NewRow{dbselectv1.NewRow_builder{Values: []*dbselectv1.CellChange{
+		dbselectv1.CellChange_builder{Column: proto.String("name"), Value: dbselectv1.Cell_builder{Text: proto.String("new")}.Build()}.Build(),
+	}}.Build()}}
+	stmts, err := db.Plan(t.Context(), Schema, "undo_full", c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	full := &fullEditor{UndoableEditor: db}
+	done, err := undo.Apply(t.Context(), full, Schema, "undo_full", c, stmts, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if done.Why == "" || done.Covered() != 0 {
+		t.Errorf("why = %q, %d rows to put back", done.Why, done.Covered())
+	}
+	if n, err := db.Count(t.Context(), Schema, "undo_full", nil, ""); err != nil || n != 1 || full.applied != 1 {
+		t.Errorf("%d rows after %d commits: %v", n, full.applied, err)
 	}
 }
 

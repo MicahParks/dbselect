@@ -214,7 +214,7 @@ func (dr Driver) openFar(ctx context.Context, p engine.Params) (engine.DB, error
 }
 
 func openFar(ctx context.Context, p engine.Params, file string, start starter) (*DB, error) {
-	own := farConnector{start: start, file: file, readOnly: p.ReadOnly}
+	own := farConnector{start: start, file: file, readOnly: p.ReadOnly, keeper: newKeeper(start)}
 	customers := own
 	customers.whole = true
 	if p.PoolSize <= 0 || p.PoolSize > farSessions {

@@ -41,6 +41,8 @@ var dataDialect = engine.DataDialect{
 	InsertBatch: 200,
 	Savepoints:  engine.Savepoints{Set: "SAVEPOINT dbselect_sync", RollbackTo: "ROLLBACK TO SAVEPOINT dbselect_sync"},
 	LockClause:  " FOR UPDATE",
+	// The wait is the longest a statement of go-ora's may be left in: it cancels none that waits for a lock.
+	LockTable: func(rel string) string { return "LOCK TABLE " + rel + " IN SHARE MODE WAIT 10" },
 	Literal: func(c engine.DataColumn, value []byte) (string, error) {
 		switch c.Type.Kind {
 		case engine.KindBytes:

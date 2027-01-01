@@ -265,7 +265,8 @@ func (t *table) readKeyed(ctx context.Context, tx reader, values [][]byte, lock 
 	return t.read(ctx, tx, where, st.Args, lock)
 }
 
-// reached counts the rows that reference the row where finds, through each key takes, and names their table.
+// reached counts the rows that reference the row where finds, through each key takes, and names their table. Where
+// holding that row keeps no other session from adding one after the count, LockHint holds the place it would go.
 func (t *table) reached(ctx context.Context, tx reader, where string, args []any, takes func(engine.ForeignKey) bool) (map[string]string, error) {
 	out := map[string]string{}
 	for _, fk := range t.refs {
@@ -277,7 +278,7 @@ func (t *table) reached(ctx context.Context, tx reader, where string, args []any
 			on[i] = "dbselect_t." + t.d.Quote(fk.Referenced[i]) + " = dbselect_c." + t.d.Quote(fk.Columns[i])
 		}
 		st := engine.DataStatement{
-			SQL: "SELECT COUNT(*) FROM " + t.d.Quote(fk.Schema, fk.Table) + " dbselect_c WHERE EXISTS (SELECT 1 FROM " + t.rel +
+			SQL: "SELECT COUNT(*) FROM " + t.d.Quote(fk.Schema, fk.Table) + " dbselect_c" + t.d.LockHint + " WHERE EXISTS (SELECT 1 FROM " + t.rel +
 				" dbselect_t WHERE " + strings.Join(on, " AND ") + " AND " + where + ")",
 			Args: args,
 		}

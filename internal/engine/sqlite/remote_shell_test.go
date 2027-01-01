@@ -889,7 +889,7 @@ func TestShellLost(t *testing.T) {
 		start, last := startHere(t, shellHere(t), "/bin/sh"), (*here)(nil)
 		db, err := openFar(t.Context(), engine.Params{File: file}, file, func(ctx context.Context, command string) (process, error) {
 			p, err := start(ctx, command)
-			if err == nil {
+			if err == nil && command == shellCommand {
 				last = p.(*here)
 			}
 			return p, err
