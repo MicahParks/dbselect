@@ -16,7 +16,15 @@ import { faTable } from "@fortawesome/sharp-solid-svg-icons/faTable";
 import { faTrash } from "@fortawesome/sharp-solid-svg-icons/faTrash";
 import { faTrashUndo } from "@fortawesome/sharp-solid-svg-icons/faTrashUndo";
 import { useMutation } from "@tanstack/react-query";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 
 import { wordOf } from "~/files/kinds";
 import { ErrorCallout } from "~/components/error-callout";
@@ -65,6 +73,7 @@ import { client, errorMessage, queryClient } from "~/lib/api";
 import { can, engineText, lacks, noRowKey } from "~/lib/engine";
 import { useMedia } from "~/lib/media";
 import { useNarrow } from "~/lib/narrow";
+import { relationQuery } from "~/lib/session";
 import { pageSizes, useSettings } from "~/lib/settings";
 import { qualify } from "~/lib/syntax";
 import { formatCount } from "~/lib/text";
@@ -74,10 +83,11 @@ import { useWorkspace } from "~/workspace/context";
 import { columnFilters, sortKeys } from "./filters";
 import { type EditExport, EditExportDialog } from "./edit-export-dialog";
 import { ImportDialog } from "./import-dialog";
-import { insertId, keyIndexes, overlay, pendingCount, rowKey, rowKeyId } from "./pending";
+import { insertId, isSent, keyOf, overlay, pendingCount, rowKeyId, type Value } from "./pending";
 import { CommittedBar, useUndoCommit } from "./committed-bar";
 import { choiceLabel, committedLabel, timeOf } from "./committed";
 import { PendingBar } from "./pending-bar";
+import { sameNames, tableRows } from "./read-rows";
 import { conditionBox, keyPattern, narrowed, RowsFilter } from "./rows-filter";
 import { tableId, useChanges } from "./store";
 
@@ -87,6 +97,31 @@ interface LoadedPage {
   rows: GridRow[];
   total: number;
 }
+
+/**
+ * Drawn is the page on the screen: its rows with the pending changes over them, and as the database sent them. Their
+ * cells are under the places the columns of `layout` have.
+ */
+interface Drawn {
+  layout: string;
+  rows: GridRow[];
+  read: GridRow[];
+}
+
+const NOTHING: GridRow[] = [];
+
+/** RowsViewer is the viewer with the page its cell was opened from, which an edit's old value is taken from. */
+type RowsViewer = ViewerCell & { read: GridRow[] };
+
+/** nameOf names a row to the grid: a table's by its key, a file's by its place. */
+function nameOf(row: GridRow): string {
+  return String(row.__id ?? row.__i);
+}
+
+/** NO_KEY is why a row cannot be written: an engine may leave a key out of SELECT *. */
+const NO_KEY = "This row was read without its key, so dbSelect could not find it again.";
+
+const COMMITTING = "This row is being committed. Change it once that ends.";
 
 /** PageTokens are the next-page tokens an engine that pages by token sent for one browse, by page number. */
 interface PageTokens {
@@ -249,13 +284,12 @@ export function RowsPanel({
       }),
     [columnsInfo, enumLabels, isFile, fixed, digits, generated, file?.sheet?.shown],
   );
-  const keyColumns = useMemo(
-    () => keyIndexes(columnNames, relation.rowKey),
-    [columnNames, relation.rowKey],
-  );
+  const { rowKey } = relation;
+  // layout is the table's columns in their order. All the grid holds by a column's place goes when it changes.
+  const layout = useMemo(() => (isFile ? "" : JSON.stringify(columnNames)), [isFile, columnNames]);
 
   const panel = useRef<HTMLDivElement>(null);
-  const undo = useUndoCommit(schema, name, relation.rowKey, panel);
+  const undo = useUndoCommit(schema, name, panel);
   const wide = !useNarrow(panel, useMedia(SHORT) ? ONE_ROW_SHORT : ONE_ROW);
   const grid = useRef<ResultGridHandle>(null);
   const [where, setWhere] = useState("");
@@ -267,11 +301,12 @@ export function RowsPanel({
   const merged = useRef(false);
   const [final, setFinal] = useState(false);
   const [total, setTotal] = useState<RowCount | null>(null);
-  const [shown, setShown] = useState<GridRow[]>([]);
+  const [drawn, setDrawn] = useState<Drawn>({ layout, rows: NOTHING, read: NOTHING });
+  const shown = drawn.layout === layout ? drawn.rows : NOTHING;
   const [error, setError] = useState<unknown>(null);
-  const [viewer, setViewer] = useState<ViewerCell | null>(null);
+  const [viewer, setViewer] = useState<RowsViewer | null>(null);
   const [menu, setMenu] = useState<MenuState | null>(null);
-  const [selected, setSelected] = useState<number[]>([]);
+  const [selected, setSelected] = useState<string[]>([]);
   const [inserting, setInserting] = useState(false);
   const [importing, setImporting] = useState(false);
   const lastRequest = useRef<DataGridRequest | null>(null);
@@ -280,7 +315,11 @@ export function RowsPanel({
   // held goes with each page once the count is exact, so the server counts nothing again and reads a page near
   // the end from the end. Reading the rows again lets it go.
   const held = useRef<HeldCount | null>(null);
+  const recounts = useRef(0);
   const redraw = useRef(false);
+  const reads = useRef(0);
+  // checked is a page whose columns are not the table's, though the table was read again since.
+  const checked = useRef("");
   const counted = useMemo(
     () =>
       total && {
@@ -320,6 +359,7 @@ export function RowsPanel({
 
   const qualified = qualify(connection.engine, schema, name);
   const words = engineText(connection.engine);
+  const documents = words.documents;
   const box = conditionBox(connection.engine);
   const isTable =
     relation.kind === RelationKind.TABLE ||
@@ -367,7 +407,7 @@ export function RowsPanel({
       if (unread.current !== "") {
         setTotal(null);
         setError(null);
-        setShown([]);
+        setDrawn({ layout, rows: NOTHING, read: NOTHING });
         return { rows: [], total: 0 };
       }
       const request = JSON.stringify([
@@ -378,17 +418,19 @@ export function RowsPanel({
         applied.current,
         searched.current,
         merged.current,
+        layout,
+        rowKey,
       ]);
       // A pending change redraws the page it was made on without reading it again, and so does a filter given up.
       const again = redraw.current || givenUp.current;
-      const drawn = again && loaded.current?.request === request ? loaded.current : null;
+      const kept = again && loaded.current?.request === request ? loaded.current : null;
       redraw.current = false;
       const stop = new AbortController();
       const signal = AbortSignal.any([req.signal, stop.signal]);
       looking.current = stop;
-      setAsking(!drawn);
+      setAsking(!kept);
       try {
-        let page = drawn;
+        let page = kept;
         if (!page) {
           const offset = req.page * req.pageSize;
           const browse = JSON.stringify([
@@ -428,7 +470,29 @@ export function RowsPanel({
           if (tokens.current.browse === browse && resp.nextPageToken) {
             tokens.current.pages.set(req.page + 1, resp.nextPageToken);
           }
-          const rows = toGridRows(resp.result?.rows ?? [], offset);
+          const sent = (resp.result?.columns ?? []).map((c) => c.name);
+          const differs = JSON.stringify([sent, columnNames]);
+          if (
+            !isFile &&
+            !documents &&
+            !sameNames(sent, columnNames) &&
+            checked.current !== differs
+          ) {
+            // The table's columns are not those known, so it is read again before a row of it is drawn.
+            await queryClient.fetchQuery({
+              ...relationQuery(connection.id, schema, name),
+              staleTime: 0,
+            });
+            checked.current = differs;
+            signal.throwIfAborted();
+          }
+          reads.current += 1;
+          const rows = isFile
+            ? toGridRows(resp.result?.rows ?? [], offset)
+            : tableRows(resp.result, offset, columnNames, rowKey, reads.current);
+          if (!isFile && !documents) {
+            rows.forEach((r) => (r.__lacking = "not read"));
+          }
           if (marksDeleted.current) {
             // The first column of a dBASE file with its deleted rows says which they are.
             rows.forEach((r) => (r.__deleted = r.c0 === "true" ? 1 : null));
@@ -445,8 +509,8 @@ export function RowsPanel({
         const at = found.current;
         const rows = isFile
           ? page.rows.map((r) => (r.__n === at?.row ? { ...r, __found: 1 } : r))
-          : overlay(page.rows, columnNames, keyColumns, pending.changes(table));
-        setShown(rows);
+          : overlay(page.rows, columnNames, pending.changes(table));
+        setDrawn({ layout, rows, read: page.rows });
         const place = at && !at.scrolled ? rows.findIndex((r) => r.__found) : -1;
         if (at && place >= 0) {
           at.scrolled = true;
@@ -504,7 +568,9 @@ export function RowsPanel({
       name,
       columnsInfo,
       columnNames,
-      keyColumns,
+      layout,
+      rowKey,
+      documents,
       pending,
       table,
       isFile,
@@ -548,6 +614,7 @@ export function RowsPanel({
     // The rows a file had are kept until others come: a file that changed has none to give in their place.
     loaded.current = isFile && loaded.current ? { ...loaded.current, request: "" } : null;
     held.current = null;
+    recounts.current += 1;
     grid.current?.grid()?.reload();
   };
 
@@ -697,8 +764,22 @@ export function RowsPanel({
     }
   }, [changes]);
 
+  /** countedNow names the rows shown now: an exact count that comes back later than them is of other rows. */
+  const countedNow = () =>
+    JSON.stringify([
+      connection.id,
+      table,
+      recounts.current,
+      countOf(
+        lastRequest.current?.filters ?? [],
+        applied.current,
+        searched.current,
+        merged.current,
+      ),
+    ]);
   const exact = useMutation({
     mutationFn: async () => {
+      const asked = countedNow();
       const filters = lastRequest.current?.filters ?? [];
       const of = countOf(filters, applied.current, searched.current, merged.current);
       const resp = await client.countRows({
@@ -709,13 +790,16 @@ export function RowsPanel({
         where: applied.current,
         merged: merged.current,
       });
-      return { of, rows: resp.count };
+      return { asked, of, rows: resp.count };
     },
-    onSuccess: (count) => {
-      held.current = count;
-      setTotal({ value: count.rows, exact: true } as RowCount);
+    onSuccess: ({ asked, of, rows }) => {
+      if (asked !== countedNow()) {
+        return;
+      }
+      held.current = { of, rows };
+      setTotal({ value: rows, exact: true } as RowCount);
       if (loaded.current) {
-        loaded.current.total = Number(count.rows);
+        loaded.current.total = Number(rows);
       }
     },
     onError: (err) => notify(`The rows could not be counted: ${errorMessage(err)}`, "danger", 6000),
@@ -764,53 +848,113 @@ export function RowsPanel({
     firstPage();
   };
 
+  // The grid is made anew for other columns, and sorts and filters by those of the old ones that are left.
+  const laidOut = useRef({ layout, columnNames });
+  useLayoutEffect(() => {
+    const before = laidOut.current;
+    laidOut.current = { layout, columnNames };
+    if (before.layout === layout) {
+      return;
+    }
+    held.current = null;
+    recounts.current += 1;
+    setMenu(null);
+    setSelected([]);
+    const g = grid.current?.grid();
+    const last = lastRequest.current;
+    if (g && last) {
+      const moved = <T extends { id: string }>(items: T[]) =>
+        items.flatMap((item) => {
+          const to = columnNames.indexOf(before.columnNames[Number(item.id.slice(1))] ?? "");
+          return to < 0 ? [] : [{ ...item, id: `c${to}` }];
+        });
+      g.sort = moved(last.sort);
+      g.filters = moved(last.filters);
+    }
+  }, [layout, columnNames]);
+
   const filterBy = (column: string, value: string | null) => {
     const type = relation.columns.find((c) => c.name === column)?.dataType ?? "";
     apply(narrowed(connection.engine, box, where.trim(), column, type, value));
   };
 
-  /** stored is a row as the database sent it, whatever a pending edit shows in its cells; storedKey is its key. */
-  const stored = (row: GridRow) => loaded.current?.rows.find((r) => r.__i === row.__i);
-  const storedKey = (row: GridRow) => rowKey(stored(row) ?? row, keyColumns);
-
-  const openViewer = (cell: CellRef, edit = false) =>
+  const openViewer = (cell: CellRef, edit = false) => {
+    const rowIndex = shown.findIndex((r) => nameOf(r) === nameOf(cell.row));
     setViewer({
       columns: viewerColumns,
-      rows: shown,
-      rowIndex: Math.max(
-        shown.findIndex((r) => r.__i === cell.rowIndex),
-        0,
-      ),
+      // A row clicked as another page took its place is still the row clicked.
+      rows: rowIndex < 0 ? [cell.row] : shown,
+      read: drawn.read,
+      rowIndex: Math.max(rowIndex, 0),
       col: cell.col,
       edit,
     });
+  };
   const viewed = viewer?.rows.at(viewer.rowIndex);
   const reasonFor = (row: GridRow | undefined) =>
-    row && rowState(row) === "inserted" ? insertReason : editReason;
+    row && rowState(row) === "inserted"
+      ? insertReason
+      : editReason || (row && rowKeyId(row) === "" ? NO_KEY : "");
   const viewerReason =
     editReason === "" && viewed && rowState(viewed) === "deleted"
       ? "This row is marked for deletion. Keep it to edit it."
       : reasonFor(viewed);
 
-  const saveCell = (rowIndex: number, col: number, value: string | null | undefined) => {
-    const row = viewer?.rows.at(rowIndex);
-    const column = relation.columns[col];
-    if (!row || !column) {
-      return;
+  // Drawn again as a commit starts and ends, and asked at each press: a menu may be open as one starts.
+  useSyncExternalStore(pending.subscribe, () => pending.sent(table));
+  /** heldFor is why a row takes no change now: its own is being committed. */
+  const heldFor = (row: GridRow) => (isSent(pending.sent(table), row) ? COMMITTING : "");
+  /** free reports that the rows take a change now, and says why where they do not. */
+  const free = (rows: GridRow[]) => {
+    const held = rows.some((r) => heldFor(r) !== "");
+    if (held) {
+      notify(COMMITTING, "danger", 6000);
+    }
+    return !held;
+  };
+
+  /** edit makes a cell's new value a pending change of its row: read is the page the row was read in. */
+  const edit = (row: GridRow, read: GridRow[], col: number, column: string, value: Value) => {
+    if (!free([row])) {
+      return false;
     }
     if (rowState(row) === "inserted") {
-      pending.setInsertCell(table, insertId(row), column.name, value);
-      return;
+      pending.setInsertCell(table, insertId(row), column, value);
+      return true;
     }
-    const original = stored(row);
-    if (original) {
-      pending.setCell(table, storedKey(row), column.name, value, cellValue(original, col));
+    const key = keyOf(row);
+    const original = read.find((r) => nameOf(r) === nameOf(row));
+    if (!key || !original) {
+      notify(NO_KEY, "danger", 6000);
+      return false;
     }
+    pending.setCell(table, key, column, value, cellValue(original, col));
+    return true;
+  };
+
+  const saveCell = (rowIndex: number, col: number, value: Value) => {
+    const row = viewer?.rows.at(rowIndex);
+    const column = viewer?.columns[col]?.name;
+    if (!viewer || !row || column === undefined) {
+      return false;
+    }
+    if (!columnNames.includes(column)) {
+      notify(
+        `${schema}.${name} has no column ${column} now: copy the value to keep it`,
+        "danger",
+        6000,
+      );
+      return false;
+    }
+    return edit(row, viewer.read, col, column, value);
   };
 
   const deleteRows = (rows: GridRow[]) => {
+    if (!free(rows)) {
+      return;
+    }
     const inserts = rows.filter((r) => rowState(r) === "inserted").map(insertId);
-    const keys = rows.filter((r) => rowState(r) !== "inserted").map(storedKey);
+    const keys = rows.flatMap((r) => (rowState(r) === "inserted" ? [] : (keyOf(r) ?? [])));
     if (inserts.length > 0) {
       pending.removeInserts(table, inserts);
     }
@@ -818,12 +962,13 @@ export function RowsPanel({
       pending.delete(table, keys);
     }
   };
-  const selectedRows = shown.filter((r) => selected.includes(r.__i));
+  const selectedRows = shown.filter((r) => selected.includes(nameOf(r)));
   // New rows not yet committed are removed whatever finds a stored row; nothing selected says what a deletion needs.
   const deleteReason =
     selectedRows.length > 0 && selectedRows.every((r) => rowState(r) === "inserted")
       ? insertReason
-      : editReason;
+      : editReason ||
+        (selectedRows.map((r) => reasonFor(r) || heldFor(r)).find((why) => why !== "") ?? "");
   const deleteSelected = () => {
     deleteRows(selectedRows);
     setSelected([]);
@@ -833,14 +978,19 @@ export function RowsPanel({
     }
   };
 
-  /** rowActions are what a cell's row takes, by what is pending for it; none where it cannot be written. */
-  const rowActions = (cell: CellRef): MenuAction[] => {
+  /**
+   * rowActions are what a cell's row takes, by what is pending for it; none where it cannot be written. The cell is
+   * of the columns and the page given.
+   */
+  const rowActions = (
+    cell: CellRef,
+    { columns, read }: Pick<RowsViewer, "columns" | "read">,
+  ): MenuAction[] => {
     const row = cell.row;
-    if (reasonFor(row) !== "") {
+    if (reasonFor(row) !== "" || heldFor(row) !== "") {
       return [];
     }
-    const column = relation.columns[cell.col];
-    const original = stored(row);
+    const column = columns[cell.col];
     const remove = (label: string): MenuAction => ({
       label,
       icon: faTrash,
@@ -849,23 +999,16 @@ export function RowsPanel({
     });
     // A document may lack a field, which an edit can make it: Cell.absent.
     const unset: MenuAction[] =
-      words.documents && editReason === "" && column && original && !cellAbsent(row, cell.col)
+      documents && editReason === "" && column && !cellAbsent(row, cell.col)
         ? [
             {
               label: "Unset field",
               icon: faEraser,
-              run: () =>
-                pending.setCell(
-                  table,
-                  storedKey(row),
-                  column.name,
-                  undefined,
-                  cellValue(original, cell.col),
-                ),
+              run: () => edit(row, read, cell.col, column.name, undefined),
             },
           ]
         : [];
-    const revertRow = () => pending.revertRow(table, rowKeyId(row));
+    const revertRow = () => free([row]) && pending.revertRow(table, rowKeyId(row));
     switch (rowState(row)) {
       case "inserted":
         return [remove("Remove new row")];
@@ -878,7 +1021,7 @@ export function RowsPanel({
                 {
                   label: "Revert cell",
                   icon: faArrowRotateLeft,
-                  run: () => pending.revertCell(table, rowKeyId(row), column.name),
+                  run: () => free([row]) && pending.revertCell(table, rowKeyId(row), column.name),
                 },
               ]
             : []),
@@ -1378,7 +1521,9 @@ export function RowsPanel({
         }
       />
       <ResultGrid
+        key={layout}
         ref={grid}
+        rowKey={isFile ? "__i" : "__id"}
         label={`Rows of ${schema}.${name}`}
         columns={columns}
         dataSource={dataSource}
@@ -1423,7 +1568,7 @@ export function RowsPanel({
         schema={schema}
         name={name}
         changes={changes}
-        keyed={relation.rowKey.length > 0}
+        rowKey={rowKey}
         onCommitted={read}
       />
       {pendingCount(changes) === 0 && <CommittedBar undo={undo} />}
@@ -1438,7 +1583,7 @@ export function RowsPanel({
             ? (cell) => openViewer(cell, true)
             : undefined
         }
-        actions={menu ? rowActions(menu.cell) : []}
+        actions={menu ? rowActions(menu.cell, { columns: viewerColumns, read: drawn.read }) : []}
         onFilter={menu ? filterOf(menu.cell.col) : undefined}
       />
       <InsertDrawer
@@ -1466,7 +1611,7 @@ export function RowsPanel({
         edit={{ reason: viewerReason, onSave: saveCell }}
         menu={{
           table: qualified,
-          actions: viewedCell ? rowActions(viewedCell) : [],
+          actions: viewer && viewedCell ? rowActions(viewedCell, viewer) : [],
           onFilter: viewer ? filterOf(viewer.col) : undefined,
         }}
         onClose={() => setViewer(null)}

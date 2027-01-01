@@ -387,9 +387,27 @@ export class StructureStore extends TableStore<StructureChanges> {
     });
   }
 
-  /** settle takes one planned change out of what is pending: it was applied, or it is taken back. */
+  /** settle takes one planned change out of what is pending: it is taken back. */
   settle(table: string, key: string) {
     this.put(table, settled(this.changes(table), key));
+  }
+
+  /** applied takes out what was sent and applied, and holds the rest under the table's name now, which may be another. */
+  applied(table: string, sent: readonly PlannedChange[], to = table) {
+    const rest = unsent(this.changes(table), sent);
+    if (to !== table) {
+      this.discard(table);
+    }
+    this.put(to, rest);
+  }
+
+  /** sequenceApplied takes out the settings that were sent and applied: one set again since still waits. */
+  sequenceApplied(table: string, sent: SequenceEdit) {
+    const c = this.changes(table);
+    const rest = Object.entries(c.sequence ?? {}).filter(
+      ([key, value]) => sent[key as keyof SequenceEdit] !== value,
+    );
+    this.put(table, { ...c, sequence: rest.length === 0 ? null : Object.fromEntries(rest) });
   }
 
   /** replace puts a table's changes in place of those it has, as a step of the ER diagram's leaves them. */
@@ -436,7 +454,7 @@ export function columnEdit(was: StoredColumn, now: StoredColumn): ColumnEdit | u
 }
 
 /** settled is the changes without one of tableChanges' own, by its key. */
-export function settled(c: StructureChanges, key: string): StructureChanges {
+function settled(c: StructureChanges, key: string): StructureChanges {
   const [kind, name = ""] = splitKey(key);
   const column = (edit: ColumnEdit | undefined) => ({
     ...c,
@@ -483,6 +501,31 @@ export function settled(c: StructureChanges, key: string): StructureChanges {
     default:
       return c;
   }
+}
+
+/**
+ * unsent is the changes without those of a plan that was applied. One staged while it ran, or staged again otherwise,
+ * still waits, on a column by the name the plan gave it.
+ */
+export function unsent(c: StructureChanges, sent: readonly PlannedChange[]): StructureChanges {
+  const now = new Map(tableChanges(c).map((p) => [p.key, JSON.stringify(p.change)]));
+  let rest = c;
+  for (const { key, change } of sent) {
+    if (now.get(key) === JSON.stringify(change)) {
+      rest = settled(rest, key);
+    }
+  }
+  for (const { change } of sent) {
+    if (change.change?.case === "renameColumn") {
+      const { name = "", newName = "" } = change.change.value;
+      const edit = rest.columns.get(name);
+      if (edit) {
+        const columns = withEntry(rest.columns, name, undefined);
+        rest = { ...rest, columns: withEntry(columns, newName, edit) };
+      }
+    }
+  }
+  return rest;
 }
 
 /** without is an edit without some of its parts, or no edit where nothing is left. */

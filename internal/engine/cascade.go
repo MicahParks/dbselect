@@ -152,6 +152,9 @@ func (c Cascader) Walk(ctx context.Context, conn CascadeConn, schema, name strin
 		return nil, errors.New("nothing to delete")
 	}
 	for _, k := range keys {
+		if err := CheckKey(key, k); err != nil {
+			return nil, err
+		}
 		if len(k.GetCells()) != len(key) {
 			return nil, fmt.Errorf("the row key has %d values but %d columns", len(k.GetCells()), len(key))
 		}

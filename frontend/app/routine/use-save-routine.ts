@@ -14,7 +14,7 @@ import { utf16Index } from "~/lib/text";
 import { useAskWrite } from "~/workspace/confirm-writes";
 import { useWorkspace } from "~/workspace/context";
 import type { RoutineDraft, RoutineTab } from "~/workspace/store";
-import { tabHref } from "~/workspace/store";
+import { tabHref, typedSince } from "~/workspace/store";
 import { signatureOf } from "./call";
 
 /** SaveFailure is a save that was refused: what was sent, and where in it the refusal points. */
@@ -94,11 +94,21 @@ export function useSaveRoutine(
       void invalidateCatalog(connection.id);
       const { queryKey } = routineQuery(connection.id, tab.schema, saved.id);
       await queryClient.refetchQueries({ queryKey });
+      const held = await queryClient
+        .ensureQueryData(routineQuery(connection.id, tab.schema, saved.id))
+        .catch(() => undefined);
+      // What was typed while the save ran is an edit of what it saved.
+      const typed = typedSince(store.tab(tab.id), part, draft.text);
+      const rest =
+        typed === undefined
+          ? undefined
+          : { text: typed, from: held?.routine?.[part] ?? draft.text };
       if (saved.id !== tab.routineId) {
         const moved = store.moveRoutine(tab.id, tab.schema, saved.id, saved.id);
+        store.draftRoutine(moved.id, part, rest);
         await navigate(tabHref(connection.id, moved), { replace: true });
       } else {
-        store.draftRoutine(tab.id, part, undefined);
+        store.draftRoutine(tab.id, part, rest);
       }
       if (saved.errors.some((e) => !e.warning)) {
         notify(`Saved ${tab.schema}.${name}, which does not compile`, "warning", 6000);

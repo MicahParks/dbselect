@@ -13,26 +13,37 @@ import {
   setParameter,
   stillAsked,
 } from "./parameters";
+import { tabPlace } from "./tab-place";
+
+const t = tabPlace("c1", "t");
 
 afterEach(() => forgetParameters("t"));
 
 describe("a tab's parameters", () => {
   it("sends what is filled, each by its type", () => {
-    setParameter("t", "a", { text: " it's " });
-    setParameter("t", "b", { type: ParameterType.NUMBER });
-    setParameter("t", "c", { type: ParameterType.DATE, blank: "null" });
-    setParameter("t", "d", { type: ParameterType.NUMBER, blank: "empty" });
-    expect(requested(parametersOf("t"))).toEqual([
+    setParameter(t, "a", { text: " it's " });
+    setParameter(t, "b", { type: ParameterType.NUMBER });
+    setParameter(t, "c", { type: ParameterType.DATE, blank: "null" });
+    setParameter(t, "d", { type: ParameterType.NUMBER, blank: "empty" });
+    expect(requested(parametersOf(t))).toEqual([
       { name: "a", type: ParameterType.AUTO, text: " it's ", isNull: false },
       { name: "c", type: ParameterType.DATE, text: "", isNull: true },
       { name: "d", type: ParameterType.TEXT, text: "", isNull: false },
     ]);
   });
   it("keeps a run's values from what is typed after it", () => {
-    setParameter("t", "a", { text: "1" });
-    const run = parametersOf("t");
-    setParameter("t", "a", { text: "2" });
+    setParameter(t, "a", { text: "1" });
+    const run = parametersOf(t);
+    setParameter(t, "a", { text: "2" });
     expect(run.get("a")?.text).toBe("1");
+  });
+  it("are one connection's, and go with the tab on every one", () => {
+    const other = tabPlace("c2", "t");
+    setParameter(t, "a", { text: "staging" });
+    expect(parametersOf(other).size).toBe(0);
+    setParameter(other, "a", { text: "production" });
+    forgetParameters("t");
+    expect([parametersOf(t).size, parametersOf(other).size]).toEqual([0, 0]);
   });
 });
 

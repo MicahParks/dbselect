@@ -26,6 +26,7 @@ vi.mock("~/lib/api", () => ({
 vi.mock("./consoles", () => ({ refreshTransactions: vi.fn(), setTransaction: vi.fn() }));
 
 const { runs } = await import("./runs");
+const { tabPlace } = await import("./tab-place");
 
 function batch(index: number, result: number, from: number, count: number): Event {
   const rows = Array.from({ length: count }, (_, i) => ({ cells: [{ text: `${from + i}` }] }));
@@ -64,8 +65,8 @@ describe("RunStore", () => {
     ];
     const stores = new Set<unknown>();
     const kept: number[] = [];
-    const stop = runs.subscribe("t1", () => {
-      const result = runs.get("t1")?.statements[0]?.results[0];
+    const stop = runs.subscribe(tabPlace("c", "t1"), () => {
+      const result = runs.get(tabPlace("c", "t1"))?.statements[0]?.results[0];
       if (result) {
         stores.add(result.rows);
         kept.push(result.kept);
@@ -132,10 +133,25 @@ describe("RunStore", () => {
     const again = runs.start("t4", "c", { text: "SELECT 1; SELECT n", offset: 0, cursor: 10 }, 0, {
       countAll: true,
     });
-    expect(runs.get("t4")).toMatchObject({ status: "running", statements: [], countAll: true });
+    expect(runs.get(tabPlace("c", "t4"))).toMatchObject({
+      status: "running",
+      statements: [],
+      countAll: true,
+    });
     const run = await again;
     expect(run).toMatchObject({ cursor: 10, countAll: true });
     expect(sent[1]).toMatchObject({ cursor: 10, countAll: true });
-    expect(runs.get("t4")).toBe(run);
+    expect(runs.get(tabPlace("c", "t4"))).toBe(run);
+  });
+
+  it("keeps each connection's run of one tab, and drops a closed connection's", async () => {
+    events = [finished];
+    await runs.start("t5", "c", { text: "SELECT here", offset: 0 });
+    await runs.start("t5", "d", { text: "SELECT there", offset: 0 });
+    const texts = () =>
+      ["c", "d"].map((id) => runs.get(tabPlace(id, "t5"))?.statements.length ?? null);
+    expect(runs.get(tabPlace("c", "t5"))).not.toBe(runs.get(tabPlace("d", "t5")));
+    runs.forget("d");
+    expect(texts()).toEqual([0, null]);
   });
 });

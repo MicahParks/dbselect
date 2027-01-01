@@ -14,6 +14,7 @@ import { ResultRows } from "~/grid/result-rows";
 import { refreshTransactions, setTransaction } from "./consoles";
 import { requested, type Parameters } from "./parameters";
 import { keepPlan } from "./plans";
+import { ofConnection, tabPlace, type TabPlace } from "./tab-place";
 
 /** ResultRun is one of a statement's result sets: a SQL Server batch, a procedure, or a CALL returns several. */
 export interface ResultRun {
@@ -71,7 +72,7 @@ export interface RunOptions {
 }
 
 export interface QueryRun {
-  tabId: string;
+  place: TabPlace;
   queryId: string;
   sql: string;
   /** offset is where sql starts within the editor document, in UTF-16 units. */
@@ -115,21 +116,21 @@ interface RoutineCall {
 
 const noParameters: Parameters = new Map();
 
-/** RunStore keeps the latest run per query tab in memory for the life of the page. */
+/** RunStore keeps the latest run of each tab on each connection in memory, until the connection closes. */
 class RunStore {
-  private runs = new Map<string, QueryRun>();
-  private listeners = new Map<string, Set<() => void>>();
-  private pending = new Set<string>();
+  private runs = new Map<TabPlace, QueryRun>();
+  private listeners = new Map<TabPlace, Set<() => void>>();
+  private pending = new Set<TabPlace>();
 
-  get(tabId: string): QueryRun | undefined {
-    return this.runs.get(tabId);
+  get(place: TabPlace): QueryRun | undefined {
+    return this.runs.get(place);
   }
 
-  subscribe(tabId: string, listener: () => void): () => void {
-    let set = this.listeners.get(tabId);
+  subscribe(place: TabPlace, listener: () => void): () => void {
+    let set = this.listeners.get(place);
     if (!set) {
       set = new Set();
-      this.listeners.set(tabId, set);
+      this.listeners.set(place, set);
     }
     set.add(listener);
     return () => {
@@ -138,25 +139,33 @@ class RunStore {
   }
 
   private set(run: QueryRun, immediate = false): void {
-    this.runs.set(run.tabId, run);
+    this.runs.set(run.place, run);
     if (immediate) {
-      this.pending.delete(run.tabId);
-      this.notify(run.tabId);
+      this.pending.delete(run.place);
+      this.notify(run.place);
       return;
     }
     // Row batches arrive quickly; coalesce renders to one per frame.
-    if (!this.pending.has(run.tabId)) {
-      this.pending.add(run.tabId);
+    if (!this.pending.has(run.place)) {
+      this.pending.add(run.place);
       requestAnimationFrame(() => {
-        this.pending.delete(run.tabId);
-        this.notify(run.tabId);
+        this.pending.delete(run.place);
+        this.notify(run.place);
       });
     }
   }
 
-  private notify(tabId: string): void {
-    for (const listener of this.listeners.get(tabId) ?? []) {
+  private notify(place: TabPlace): void {
+    for (const listener of this.listeners.get(place) ?? []) {
       listener();
+    }
+  }
+
+  /** forget drops a closed connection's runs, and what one still going says. */
+  forget(connectionId: string): void {
+    for (const place of ofConnection(this.runs.keys(), connectionId)) {
+      this.runs.delete(place);
+      this.notify(place);
     }
   }
 
@@ -178,7 +187,7 @@ class RunStore {
     }: RunOptions = {},
   ): Promise<QueryRun> {
     const run = {
-      ...started(tabId, sql),
+      ...started(tabPlace(connectionId, tabId), sql),
       offset,
       cursor,
       countAll,
@@ -199,7 +208,7 @@ class RunStore {
       parameters: asWritten ? [] : requested(parameters),
       asWritten,
     };
-    return this.follow(connectionId, run, () => client.executeQuery(request));
+    return this.follow(connectionId, tabId, run, () => client.executeQuery(request));
   }
 
   /** startRoutine calls a routine in place of the tab's last run. Its result sets are those of one statement. */
@@ -209,9 +218,13 @@ class RunStore {
     { sql, ...call }: RoutineCall,
     writesConfirmed: boolean,
   ): Promise<QueryRun> {
-    const run: QueryRun = { ...started(tabId, sql), messages: [], outputs: [] };
+    const run: QueryRun = {
+      ...started(tabPlace(connectionId, tabId), sql),
+      messages: [],
+      outputs: [],
+    };
     const request = { connectionId, queryId: run.queryId, writesConfirmed, ...call };
-    return this.follow(connectionId, run, async function* (update) {
+    return this.follow(connectionId, tabId, run, async function* (update) {
       let messages: string[] = [];
       for await (const { event } of client.runRoutine(request)) {
         if (event.case === "message") {
@@ -229,16 +242,21 @@ class RunStore {
   /** follow keeps run as the tab's, as the events of it say. */
   private async follow(
     connectionId: string,
+    tabId: string,
     begun: QueryRun,
     events: (update: (patch: Partial<QueryRun>) => void) => AsyncIterable<ExecuteQueryResponse>,
   ): Promise<QueryRun> {
-    const { tabId, queryId } = begun;
-    const before = this.runs.get(tabId);
+    const { place, queryId } = begun;
+    const before = this.runs.get(place);
     let run = begun;
     this.set(run, true);
+    const shown = () => this.runs.get(place)?.queryId === queryId;
     const update = (patch: Partial<QueryRun>, immediate = false) => {
       run = { ...run, ...patch };
-      this.set(run, immediate);
+      // A connection closed, or a tab run again, has no use for what this run still says.
+      if (shown()) {
+        this.set(run, immediate);
+      }
     };
     const patchStatement = (index: number, patch: Partial<StatementRun>, immediate = false) => {
       const statements = run.statements.map((s) => (s.index === index ? { ...s, ...patch } : s));
@@ -350,7 +368,7 @@ class RunStore {
             );
             const planned = run.statements.find((s) => s.index === d.index);
             if (d.plan && planned) {
-              keepPlan(tabId, {
+              keepPlan(place, {
                 id: `${queryId}:${d.index}`,
                 plan: d.plan,
                 sql: statementSql(run, planned),
@@ -399,11 +417,14 @@ class RunStore {
       const asks = writesToConfirm(err);
       const needs = parametersNeeded(err);
       if (asks || needs) {
+        if (!shown()) {
+          return { ...run, status: "cancelled", asks, needs };
+        }
         if (before) {
           this.set(before, true);
         } else {
-          this.runs.delete(tabId);
-          this.notify(tabId);
+          this.runs.delete(place);
+          this.notify(place);
         }
         return { ...run, status: "cancelled", asks, needs };
       }
@@ -421,7 +442,7 @@ class RunStore {
   }
 
   async cancel(tabId: string, connectionId: string): Promise<void> {
-    const run = this.runs.get(tabId);
+    const run = this.runs.get(tabPlace(connectionId, tabId));
     if (!run || run.status !== "running") {
       return;
     }
@@ -433,9 +454,9 @@ class RunStore {
   }
 }
 
-function started(tabId: string, sql: string): QueryRun {
+function started(place: TabPlace, sql: string): QueryRun {
   return {
-    tabId,
+    place,
     queryId: crypto.randomUUID(),
     sql,
     offset: 0,
@@ -452,10 +473,10 @@ function started(tabId: string, sql: string): QueryRun {
 
 export const runs = new RunStore();
 
-export function useRun(tabId: string): QueryRun | undefined {
+export function useRun(place: TabPlace): QueryRun | undefined {
   return useSyncExternalStore(
-    (listener) => runs.subscribe(tabId, listener),
-    () => runs.get(tabId),
+    (listener) => runs.subscribe(place, listener),
+    () => runs.get(place),
     () => undefined,
   );
 }

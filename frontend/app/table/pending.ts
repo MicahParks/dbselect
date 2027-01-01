@@ -1,5 +1,5 @@
 import { type StagedRow, StagedKind } from "~/gen/dbselect/v1/dbselect_service_pb";
-import { cellText, field, markRow, type GridRow } from "~/grid/cells";
+import { field, markRow, rowState, type GridRow } from "~/grid/cells";
 import { TableStore, withEntry } from "./store";
 
 interface KeyCell {
@@ -7,13 +7,14 @@ interface KeyCell {
   isNull: boolean;
 }
 
-/** Key is a row's row key as the database sent it, in key column order. */
+/** Key is a row's row key as the database sent it: the columns it was read from, and their cells. */
 export interface Key {
-  cells: KeyCell[];
+  columns: readonly string[];
+  cells: readonly KeyCell[];
 }
 
 /** Value is a cell: text, null for NULL, and undefined for a field removed from its document. */
-type Value = string | null | undefined;
+export type Value = string | null | undefined;
 
 /** Values are cells by column. */
 type Values = ReadonlyMap<string, Value>;
@@ -57,7 +58,25 @@ export interface PendingChanges {
 const NONE: PendingChanges = { updates: new Map(), deletes: new Map(), inserts: [] };
 
 export function keyId(key: Key): string {
-  return JSON.stringify(key.cells.map((c) => (c.isNull ? null : c.text)));
+  return JSON.stringify([key.columns, key.cells.map((c) => (c.isNull ? null : c.text))]);
+}
+
+/** keyOf is the key a stored row was read with, or undefined where it came without one. */
+export function keyOf(row: GridRow): Key | undefined {
+  if (rowKeyId(row) === "") {
+    return undefined;
+  }
+  const [columns, cells] = JSON.parse(rowKeyId(row)) as [string[], (string | null)[]];
+  return { columns, cells: cells.map((text) => ({ text: text ?? "", isNull: text === null })) };
+}
+
+/** movedKey is the key columns of a pending change that are not the table's row key now, which finds no row by them. */
+export function movedKey(
+  c: PendingChanges,
+  rowKey: readonly string[],
+): readonly string[] | undefined {
+  const keys = [...c.deletes.values(), ...[...c.updates.values()].map((u) => u.key)];
+  return keys.find((k) => k.columns.join("\n") !== rowKey.join("\n"))?.columns;
 }
 
 /** pendingCount is the number of statements a commit runs. */
@@ -79,7 +98,8 @@ export function commitRequest(c: PendingChanges) {
   const own = (values: Values, undone?: Undone): Values =>
     new Map([...values].filter(([column, value]) => !restores(undone, column, value)));
   const undoes: { undoId: string; row: number; columns: string[] }[] = [];
-  const updates: { key: Key; changes: ReturnType<typeof changes> }[] = [];
+  const keyed = ({ columns, cells }: Key) => ({ columns: [...columns], cells: [...cells] });
+  const updates: { key: ReturnType<typeof keyed>; changes: ReturnType<typeof changes> }[] = [];
   for (const d of c.deletes.values()) {
     if (d.undone) {
       undoes.push({ undoId: d.undone.undoId, row: d.undone.row, columns: [] });
@@ -92,7 +112,7 @@ export function commitRequest(c: PendingChanges) {
     }
     const rest = own(u.cells, u.undone);
     if (rest.size > 0) {
-      updates.push({ key: u.key, changes: changes(rest) });
+      updates.push({ key: keyed(u.key), changes: changes(rest) });
     }
   }
   for (const i of c.inserts) {
@@ -100,12 +120,12 @@ export function commitRequest(c: PendingChanges) {
       undoes.push({ undoId: i.undone.undoId, row: i.undone.row, columns: [] });
       const rest = own(i.values, i.undone);
       if (rest.size > 0) {
-        updates.push({ key: i.undone.key, changes: changes(rest) });
+        updates.push({ key: keyed(i.undone.key), changes: changes(rest) });
       }
     }
   }
   return {
-    deletes: [...c.deletes.values()].filter((d) => !d.undone).map(({ cells }) => ({ cells })),
+    deletes: [...c.deletes.values()].filter((d) => !d.undone).map(keyed),
     updates,
     inserts: c.inserts.filter((i) => !i.undone).map((i) => ({ values: changes(i.values) })),
     undoes,
@@ -148,6 +168,7 @@ export function pendingSteps(c: PendingChanges): PendingStep[] {
 /** PendingStore holds one connection's pending row changes by table: they are the customer's data. */
 export class PendingStore extends TableStore<PendingChanges> {
   private lastInsert = 0;
+  private sending = new Map<string, PendingChanges>();
 
   constructor() {
     super(NONE, pendingCount);
@@ -210,6 +231,7 @@ export class PendingStore extends TableStore<PendingChanges> {
     const left: Key[] = [];
     for (const staged of rows) {
       const key: Key = {
+        columns: staged.key?.columns ?? [],
         cells: (staged.key?.cells ?? []).map((k) => ({ text: k.text, isNull: k.isNull })),
       };
       const values = new Map(
@@ -277,6 +299,34 @@ export class PendingStore extends TableStore<PendingChanges> {
     this.put(table, { ...c, updates, deletes });
   }
 
+  /** sent are the changes of a table that are on their way to the database: their rows take no other until it answers. */
+  sent(table: string): PendingChanges {
+    return this.sending.get(table) ?? NONE;
+  }
+
+  /** send holds a table's changes as sent while work commits them. */
+  async send<T>(table: string, changes: PendingChanges, work: () => Promise<T>): Promise<T> {
+    this.sending.set(table, changes);
+    this.put(table, this.changes(table));
+    try {
+      return await work();
+    } finally {
+      this.sending.delete(table);
+      this.put(table, this.changes(table));
+    }
+  }
+
+  /** committed takes out the changes a commit sent: what was staged on other rows as it ran still waits. */
+  committed(table: string, sent: PendingChanges) {
+    const c = this.changes(table);
+    const ids = new Set(sent.inserts.map((i) => i.id));
+    this.put(table, {
+      updates: new Map([...c.updates].filter(([id]) => !sent.updates.has(id))),
+      deletes: new Map([...c.deletes].filter(([id]) => !sent.deletes.has(id))),
+      inserts: c.inserts.filter((i) => !ids.has(i.id)),
+    });
+  }
+
   /** settle takes one step out of what is pending once it is committed. */
   settle(table: string, step: PendingStep) {
     if (step.insert !== undefined) {
@@ -305,40 +355,23 @@ export function insertId(row: GridRow): number {
   return -row.__i;
 }
 
-/**
- * keyIndexes is where each column of the row key is in a row: a column's own place, or for one that is not a column
- * (SQLite's row id), after the columns, in key order, as GetRows sends it.
- */
-export function keyIndexes(columns: string[], rowKey: string[]): number[] {
-  let extra = columns.length;
-  return rowKey.map((name) => {
-    const i = columns.indexOf(name);
-    return i >= 0 ? i : extra++;
-  });
-}
-
-export function rowKey(row: GridRow, keyColumns: number[]): Key {
-  return {
-    cells: keyColumns.map((i) => ({
-      text: cellText(row, i) ?? "",
-      isNull: cellText(row, i) === null,
-    })),
-  };
+/** isSent reports whether a row's change is among those on their way to the database. */
+export function isSent(sent: PendingChanges, row: GridRow): boolean {
+  if (rowState(row) === "inserted") {
+    return sent.inserts.some((i) => i.id === insertId(row));
+  }
+  const id = rowKeyId(row);
+  return sent.updates.has(id) || sent.deletes.has(id);
 }
 
 /**
  * overlay draws a table's pending changes over a page of its rows: the new rows first, then the stored rows with
  * their edited cells replaced, the deleted ones kept and marked. A new row's index is its insert's id, negated.
  */
-export function overlay(
-  rows: GridRow[],
-  columns: string[],
-  keyColumns: number[],
-  changes: PendingChanges,
-): GridRow[] {
+export function overlay(rows: GridRow[], columns: string[], changes: PendingChanges): GridRow[] {
   const index = new Map(columns.map((name, i) => [name, i]));
   const inserted = changes.inserts.map((insert) => {
-    const row: GridRow = { __i: -insert.id };
+    const row: GridRow = { __i: -insert.id, __id: `new ${insert.id}` };
     for (const [column, value] of insert.values) {
       const col = index.get(column);
       if (col !== undefined && value !== undefined) {
@@ -353,8 +386,8 @@ export function overlay(
     return row;
   });
   const stored = rows.map((row) => {
-    const id = keyId(rowKey(row, keyColumns));
-    const out: GridRow = { ...row, __key: id };
+    const id = rowKeyId(row);
+    const out: GridRow = { ...row };
     if (changes.deletes.has(id)) {
       markRow(out, "deleted");
       return out;

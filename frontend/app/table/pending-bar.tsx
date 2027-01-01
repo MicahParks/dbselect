@@ -2,6 +2,7 @@ import "@awesome.me/webawesome-pro/dist/components/button/button.js";
 import { faDiagramNext } from "@fortawesome/sharp-solid-svg-icons/faDiagramNext";
 import { faTrash } from "@fortawesome/sharp-solid-svg-icons/faTrash";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { Code, ConnectError } from "@connectrpc/connect";
 import { useMutation } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 
@@ -9,14 +10,16 @@ import { ErrorCallout } from "~/components/error-callout";
 import { notify } from "~/components/toast";
 import { Capability } from "~/gen/dbselect/v1/connection_pb";
 import type { DependentRows } from "~/gen/dbselect/v1/result_pb";
-import { client, queryErrorOf } from "~/lib/api";
+import { client, queryClient, queryErrorOf } from "~/lib/api";
 import { can, speaksSql } from "~/lib/engine";
+import { relationQuery } from "~/lib/session";
 import { countOf, formatCount } from "~/lib/text";
 import { useConfirmedWrite } from "~/workspace/confirm-writes";
 import { useWorkspace } from "~/workspace/context";
 import { ChangesBar } from "./changes-bar";
 import {
   commitRequest,
+  movedKey,
   pendingCount,
   pendingSteps,
   type PendingChanges,
@@ -43,8 +46,8 @@ export function PendingBar(props: {
   schema: string;
   name: string;
   changes: PendingChanges;
-  /** keyed is a table with a row key, whose commits are said in a strip that offers their undo. */
-  keyed: boolean;
+  /** rowKey is the table's now: with one, its commits are said in a strip that offers their undo. */
+  rowKey: readonly string[];
   onCommitted: () => void;
 }) {
   return pendingCount(props.changes) === 0 ? null : <Bar {...props} />;
@@ -54,13 +57,13 @@ function Bar({
   schema,
   name,
   changes,
-  keyed,
+  rowKey,
   onCommitted,
 }: {
   schema: string;
   name: string;
   changes: PendingChanges;
-  keyed: boolean;
+  rowKey: readonly string[];
   onCommitted: () => void;
 }) {
   const { connection, committed, pending } = useWorkspace();
@@ -78,40 +81,48 @@ function Bar({
   const confirmed = useConfirmedWrite();
 
   const commit = useMutation({
-    mutationFn: async (cascade: boolean) => {
-      if (together || cascade) {
-        const resp = await client.commitChanges({ ...request, cascade });
-        const { rowsAffected, dependents, undo } = resp;
-        return { committed: count, rows: rowsAffected, dependents, undo };
-      }
-      const committed = await applyEach(
-        pendingSteps(changes),
-        (step) =>
-          client.commitChanges({ connectionId: connection.id, schema, name, ...step.request }),
-        (step) => pending.settle(table, step),
-      );
-      return {
-        committed,
-        rows: BigInt(committed),
-        dependents: [] as DependentRows[],
-        undo: undefined,
-      };
-    },
-    onSuccess: ({ committed: n, rows, dependents, undo }) => {
+    mutationFn: (cascade: boolean) =>
+      pending.send(table, changes, async () => {
+        const sent = { parts: parts(changes), undone };
+        if (together || cascade) {
+          const resp = await client.commitChanges({ ...request, cascade });
+          pending.committed(table, changes);
+          const { rowsAffected, dependents, undo } = resp;
+          return { ...sent, committed: count, rows: rowsAffected, dependents, undo };
+        }
+        const committed = await applyEach(
+          pendingSteps(changes),
+          (step) =>
+            client.commitChanges({ connectionId: connection.id, schema, name, ...step.request }),
+          (step) => pending.settle(table, step),
+        );
+        return {
+          ...sent,
+          committed,
+          rows: BigInt(committed),
+          dependents: [] as DependentRows[],
+          undo: undefined,
+        };
+      }),
+    onSuccess: ({ committed: n, rows, dependents, undo, parts, undone }) => {
       const tables = dependents.filter((d) => d.rowCount > 0n).length;
       const reached = tables > 1 ? `: ${formatCount(rows)} rows across ${tables} tables` : "";
-      if (undo && keyed) {
-        const commit = { at: new Date(), count: n, parts: parts(changes), rows: reached };
+      if (undo && rowKey.length > 0) {
+        const commit = { at: new Date(), count: n, parts, rows: reached };
         committed.add(table, undo, commit, undone);
       } else {
         notify(committedLabel(n) + reached);
       }
-      pending.discard(table);
       onCommitted();
     },
     onError: (error) => {
       if (error instanceof Refused && error.applied > 0) {
         onCommitted();
+      }
+      const cause = error instanceof Refused ? error.error : error;
+      if (ConnectError.from(cause).code === Code.FailedPrecondition) {
+        // The table's key may be another now, which what is pending is then refused by.
+        void queryClient.invalidateQueries(relationQuery(connection.id, schema, name));
       }
     },
   });
@@ -140,6 +151,14 @@ function Bar({
     }
   }, [changes, resetCommit, resetPreview]);
 
+  const moved = movedKey(changes, rowKey);
+  const blocked =
+    moved &&
+    `These changes find their rows by ${moved.join(", ")}, and ${
+      rowKey.length === 0
+        ? "the table has no key now"
+        : `the table's key is now ${rowKey.join(", ")}`
+    }.`;
   const blockedByKey =
     can(connection, Capability.CASCADE_DELETE) &&
     request.deletes.length > 0 &&
@@ -174,6 +193,7 @@ function Bar({
           ? "Commit in one transaction (Ctrl+S)"
           : "Commit one change at a time: this database holds no transaction (Ctrl+S)",
         busy: commit.isPending,
+        blocked,
         run: () => commit.mutate(false),
       }}
       onDiscard={() => pending.discard(table)}
@@ -188,6 +208,12 @@ function Bar({
           </p>
           <LeftRows left={staged.left} />
         </>
+      )}
+      {blocked && (
+        <p className="changes-note" role="alert">
+          {blocked} They are not committed, since they might reach other rows. Discard them, and
+          make them again on the rows as they are.
+        </p>
       )}
       {!together && (
         <p className="changes-note">

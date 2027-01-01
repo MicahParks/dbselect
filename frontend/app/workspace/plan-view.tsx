@@ -32,6 +32,7 @@ import { PlanFlame } from "./plan-flame";
 import { flamePng, flameSvg } from "./plan-image";
 import { PlanTree, warningIcons } from "./plan-tree";
 import { timeOfDay, useKeptPlans, usePlanShow, type KeptPlan, type PlanShow } from "./plans";
+import type { TabPlace } from "./tab-place";
 
 /** shows are the ways a plan is drawn, as the head's switch and the palette name them. */
 const shows: (ViewChoice<PlanShow> & { command: string })[] = [
@@ -71,15 +72,15 @@ function oneLine(sql: string): string {
 export function PlanView({
   plan,
   duration,
-  tabId,
+  place,
 }: {
   plan: Plan;
   duration?: bigint;
-  tabId: string;
+  place: TabPlace;
 }) {
   const pane = useRef<HTMLDivElement>(null);
-  const [chosen, setShow] = usePlanShow(tabId);
-  const kept = useKeptPlans(tabId);
+  const [chosen, setShow] = usePlanShow(place);
+  const kept = useKeptPlans(place);
   // What is picked for one plan is not the next plan's: a zoom, and the plan it is compared with.
   const [picked, setPicked] = useState<{ plan: Plan; root?: number; other?: string }>();
   const mine = picked?.plan === plan ? picked : undefined;

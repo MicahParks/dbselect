@@ -365,6 +365,9 @@ func TestDialectChanges(t *testing.T) {
 	key := func(id string) *dbselectv1.RowKey {
 		return dbselectv1.RowKey_builder{Cells: []*dbselectv1.Cell{cell(id)}}.Build()
 	}
+	readFrom := func(id string, columns ...string) *dbselectv1.RowKey {
+		return dbselectv1.RowKey_builder{Cells: []*dbselectv1.Cell{cell(id)}, Columns: columns}.Build()
+	}
 	update := func(id string) *dbselectv1.RowUpdate {
 		change := dbselectv1.CellChange_builder{Column: proto.String("name"), Value: cell("new")}.Build()
 		return dbselectv1.RowUpdate_builder{Key: key(id), Changes: []*dbselectv1.CellChange{change}}.Build()
@@ -394,6 +397,18 @@ func TestDialectChanges(t *testing.T) {
 		"nothing": {},
 		"a delete without the key's columns": {
 			changes:  Changes{Deletes: []*dbselectv1.RowKey{key("1")}},
+			needsKey: true,
+			wantErr:  true,
+		},
+		"a key read from the table's own key columns": {
+			changes:  Changes{Deletes: []*dbselectv1.RowKey{readFrom("1", "id")}},
+			pk:       []string{"id"},
+			needsKey: true,
+			want:     []string{`DELETE FROM "t" WHERE "id" = '1';`},
+		},
+		"a key read from a column that is the key no more": {
+			changes:  Changes{Deletes: []*dbselectv1.RowKey{readFrom("1", "id")}},
+			pk:       []string{"code"},
 			needsKey: true,
 			wantErr:  true,
 		},

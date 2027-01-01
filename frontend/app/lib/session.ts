@@ -122,10 +122,10 @@ export function invalidateCatalog(connectionId: string) {
 }
 
 /**
- * identity names a database the same way across sessions, so tabs can be restored for it: a file by its path, and
- * data files opened together by all of theirs.
+ * address says where a connection goes without the SSH host it goes through. Releases to 1.2.0 kept a database's tabs
+ * and history by it alone.
  */
-export function identity(c: Connection): string {
+export function address(c: Connection): string {
   const files = c.files?.files ?? [];
   if (files.length > 0) {
     return `files:${files.map((f) => f.path).join("|")}`;
@@ -133,12 +133,20 @@ export function identity(c: Connection): string {
   return c.file !== "" ? c.file : `${c.username}@${c.host}:${c.port}/${c.database}`;
 }
 
-/** place says where a connection goes: identity in words, for data files opened together their names. */
+/**
+ * identity names a database the same way across sessions, so tabs can be restored for it: a file by its path, and
+ * data files opened together by all of theirs. The SSH host is part of it: localhost is another server on each.
+ */
+export function identity(c: Connection): string {
+  return c.sshHost === "" ? address(c) : `${address(c)} over ${c.sshHost}`;
+}
+
+/** place says where a connection goes: its address in words, for data files opened together their names. */
 export function place(c: Connection): string {
   const files = c.files?.files ?? [];
   return files.length > 0
     ? c.file || files.map((f) => f.path.split(/[\\/]/).pop()).join(", ")
-    : identity(c);
+    : address(c);
 }
 
 /** label is the short name shown in the header switcher. */

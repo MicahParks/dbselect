@@ -47,7 +47,7 @@ func rpcError(db engine.DB, err error) *connect.Error {
 		return connect.NewError(connect.CodeInvalidArgument, refused.Error())
 	case errors.Is(err, engine.ErrRelationNotFound), errors.Is(err, engine.ErrSequenceNotFound), errors.Is(err, engine.ErrRoutineNotFound):
 		return connect.NewError(connect.CodeNotFound, err.Error())
-	case errors.Is(err, engine.ErrNoRowKey), errors.Is(err, engine.ErrInsertOnly), errors.Is(err, engine.ErrCycle), errors.Is(err, engine.ErrSessionChanged),
+	case errors.Is(err, engine.ErrNoRowKey), errors.Is(err, engine.ErrKeyMoved), errors.Is(err, engine.ErrInsertOnly), errors.Is(err, engine.ErrCycle), errors.Is(err, engine.ErrSessionChanged),
 		errors.Is(err, engine.ErrViewsChanged), errors.Is(err, engine.ErrViewNotWhole):
 		return connect.NewError(connect.CodeFailedPrecondition, err.Error())
 	case errors.Is(err, engine.ErrEmptyQuery):

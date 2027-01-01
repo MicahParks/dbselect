@@ -31,7 +31,7 @@ import { faTriangleExclamation } from "@fortawesome/sharp-solid-svg-icons/faTria
 import { faUserLock } from "@fortawesome/sharp-solid-svg-icons/faUserLock";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import { Link, useNavigate } from "react-router";
 
 import { forgetConnection, syncingIn } from "~/compare/data-store";
@@ -79,6 +79,7 @@ import { DumpDialog } from "~/tools/dump-dialog";
 import { ExportDialog } from "~/tools/export-dialog";
 import type { Table } from "~/tools/model";
 import {
+  closeToolDialog,
   openDbml,
   openDocument,
   openDump,
@@ -89,7 +90,8 @@ import {
 import { SnapshotDialog } from "~/tools/snapshot-dialog";
 import { RestoreDialog } from "~/tools/restore-dialog";
 import { AILoginDialog } from "./ai-login-dialog";
-import { openCount, useTransactions } from "./consoles";
+import { forgetTransactions, openCount, useTransactions } from "./consoles";
+import { forgetRuns } from "./forget";
 import { useChangedTableCount, useWorkspace } from "./context";
 import { useOpenCommands } from "./open-commands";
 import { compareHref, convertHref, tabHref, type CompareView, type SourceFormat } from "./store";
@@ -130,6 +132,8 @@ export function TopBar({
       forgetConversions(connection.id);
       forgetTestData(connection.id);
       forgetReport(connection.id);
+      forgetRuns(connection.id);
+      forgetTransactions(connection.id);
       await refreshSession();
       await navigate("/", { viewTransition: true });
     },
@@ -249,6 +253,7 @@ export function TopBar({
         ? "This session is read-only."
         : "");
   const tool = useToolDialog();
+  useLayoutEffect(() => () => closeToolDialog(), []);
   const mark = markOf(connection.color);
   // With one open connection colored, every one's name starts after a swatch's place, so the names line up.
   const marked = connections.some((c) => c.color !== "");

@@ -69,6 +69,7 @@ import { QueryStatus, type Settled } from "~/workspace/query-status";
 import { ranSql, runs, useRun, type RunOptions, type StatementRun } from "~/workspace/runs";
 import { SaveQueryDialog, useSaveQuery } from "~/workspace/save-query";
 import { tabHref, useTabs, type QueryTab as QueryTabModel } from "~/workspace/store";
+import { tabPlace } from "~/workspace/tab-place";
 import { numbered } from "~/workspace/views";
 import { TransactionControls, type Refusal } from "~/workspace/transaction";
 import { ONE_STATEMENT, useMany } from "~/workspace/use-many";
@@ -119,7 +120,8 @@ function QueryView({ tab }: { tab: QueryTabModel }) {
   };
   const [needs, setNeeds] = useState<Needs | null>(null);
   const many = useMany(tab, setNeeds, (target) => start(target, ExplainMode.UNSPECIFIED, given));
-  const alone = useRun(tab.id);
+  const here = tabPlace(connection.id, tab.id);
+  const alone = useRun(here);
   const run = many.running || many.settled ? undefined : alone;
   const running = many.running || run?.status === "running";
   const waiting = useLasting(running);
@@ -184,7 +186,7 @@ function QueryView({ tab }: { tab: QueryTabModel }) {
   const binds = isSql && can(connection, Capability.QUERY_PARAMETERS);
   const asking = binds && !tab.asWritten;
   const asked = useAsked(connection.id, tab.sql, asking);
-  const values = useParameters(tab.id);
+  const values = useParameters(here);
   const strip = useRef<ParamStripHandle>(null);
   const given: RunOptions = { parameters: values, asWritten: binds && !asking };
   // A run may come before the fields have caught up with the text: the ones it was refused for are shown at once.
@@ -846,7 +848,7 @@ function QueryView({ tab }: { tab: QueryTabModel }) {
               needs={needs}
               onChange={(name, change) => {
                 setNeeds((now) => answered(now, name));
-                setParameter(tab.id, name, change);
+                setParameter(here, name, change);
               }}
               onRun={() => execute(last.current.all, last.current.explain, true)}
               onLeave={() => editor.current?.focus()}

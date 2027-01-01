@@ -62,6 +62,7 @@ import { queryClient } from "./lib/api";
 import { holdFoldMotion } from "./lib/folds";
 import { schemeScript } from "./lib/scheme";
 import { applyThemeFromLocation, themeClasses } from "./lib/theme";
+import { askBeforeLeaving } from "./workspace/unsaved";
 
 // The stylesheet import above carries Font Awesome's CSS; the runtime copy would duplicate it.
 config.autoAddCss = false;
@@ -92,6 +93,7 @@ export default function App() {
     void applyThemeFromLocation();
   }, []);
   useEffect(holdFoldMotion, []);
+  useEffect(askBeforeLeaving, []);
   return (
     <QueryClientProvider client={queryClient}>
       <RouteProgress />

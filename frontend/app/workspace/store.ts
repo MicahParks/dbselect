@@ -3,7 +3,7 @@ import { useSyncExternalStore } from "react";
 import { isFileId } from "~/lib/folder";
 import { fileName } from "~/compare/files";
 import { listenerSet } from "~/lib/listeners";
-import { persist, persisted } from "~/lib/persist";
+import { keepTabs, keptTabs } from "./kept-tabs";
 import { manyRuns } from "./many-runs";
 import { forgetParameters } from "./parameters";
 
@@ -290,16 +290,16 @@ export class WorkspaceStore {
   private key: string;
 
   constructor(identity: string) {
-    this.key = keyOf(identity);
+    this.key = tabsKey(identity);
     this.state = load(this.key);
   }
 
   /** renamed is the same store kept under another identity: a connection's files change while it is open. */
   renamed(identity: string): this {
-    if (this.key !== keyOf(identity)) {
-      this.key = keyOf(identity);
+    if (this.key !== tabsKey(identity)) {
+      this.key = tabsKey(identity);
       window.clearTimeout(this.saveTimer);
-      persist(this.key, JSON.stringify(this.state));
+      this.save();
     }
     return this;
   }
@@ -672,7 +672,7 @@ export class WorkspaceStore {
     const tabs = this.state.tabs.filter((t) => t.id !== id);
     this.commit({ ...this.state, tabs });
     forgetParameters(id);
-    manyRuns.forget(id);
+    manyRuns.forgetTab(id);
     return tabs[Math.min(index, tabs.length - 1)];
   }
 
@@ -692,21 +692,30 @@ export class WorkspaceStore {
   }
 
   /** save writes the tabs to the browser's storage now: a store about to be read from it by another. */
-  save = (): void => persist(this.key, JSON.stringify(this.state));
+  save = (): void => {
+    keepTabs(this.key, this.state);
+  };
 }
 
-function keyOf(identity: string): string {
+/** typedSince is a part's draft where it is no longer the text sent, or undefined. */
+export function typedSince(
+  tab: Tab | undefined,
+  part: "source" | "body",
+  sent: string,
+): string | undefined {
+  const text = tab?.kind === "routine" ? tab[part]?.text : undefined;
+  return text === sent ? undefined : text;
+}
+
+export function tabsKey(identity: string): string {
   return `dbselect.workspace.${identity}`;
 }
 
 function load(key: string): Persisted {
   try {
-    const raw = persisted(key);
-    if (raw) {
-      const parsed: unknown = JSON.parse(raw);
-      if (isPersisted(parsed)) {
-        return parsed;
-      }
+    const kept = keptTabs(key);
+    if (isPersisted(kept)) {
+      return kept;
     }
   } catch {
     // Fall through to an empty workspace.

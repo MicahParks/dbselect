@@ -88,28 +88,33 @@ function Bar({ schema, name, changes, touched, uses }: BarProps) {
   const apply = useMutation({
     mutationKey: applyKey(connection.id, table),
     mutationFn: async () => {
+      // What is staged while this runs is not in it, and waits for the next.
       const planned = tableChanges(changes);
+      const to = changes.rename === "" ? table : tableId(schema, changes.rename);
+      const sent = { rename: changes.rename };
       if (transactional) {
         await client.alterTable({
           ...target,
           changes: planned.map((p) => p.change),
           remakeViews,
         });
-        return planned.length;
+        structure.applied(table, planned, to);
+        return { ...sent, applied: planned.length };
       }
-      return applyEach(
+      const applied = await applyEach(
         planned,
         ({ change }) => client.alterTable({ ...target, changes: [change] }),
-        ({ key }) => structure.settle(table, key),
+        (step) => structure.applied(table, [step]),
       );
+      structure.applied(table, [], to);
+      return { ...sent, applied };
     },
-    onSuccess: async (applied) => {
+    onSuccess: async ({ applied, rename }) => {
       notify(`Applied ${changesLabel(applied).replace("pending ", "structure ")}`);
-      structure.discard(table);
       await invalidateCatalog(connection.id);
-      if (changes.rename !== "") {
+      if (rename !== "") {
         store.closeTable(schema, name);
-        await navigate(tabHref(connection.id, store.openTable(schema, changes.rename)), {
+        await navigate(tabHref(connection.id, store.openTable(schema, rename)), {
           replace: true,
         });
       }

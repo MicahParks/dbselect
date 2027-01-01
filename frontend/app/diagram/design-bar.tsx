@@ -30,10 +30,13 @@ import { ChangesBar } from "~/table/changes-bar";
 import { changesLabel, tableId } from "~/table/store";
 import { useAskWrite } from "~/workspace/confirm-writes";
 import { useWorkspace } from "~/workspace/context";
-import { afterApplied, planOf, type Staged, stagedCount, stagedDrops, stagedParts } from "./design";
+import { afterSent, planOf, type Staged, stagedCount, stagedDrops, stagedParts } from "./design";
 import type { Designer } from "./use-designer";
 
 const FILE = "schema-changes.sql";
+
+/** Sent is the staged changes as an Apply sends them. */
+type Sent = ReturnType<typeof planOf> & { staged: Staged; count: number };
 
 /** saveSql writes the staged changes' statements to a file, and applies nothing. */
 export async function saveSql(
@@ -138,48 +141,59 @@ export function DesignBar({
 
   /** answers is what an Apply's refusal left waiting: a change made after it answers it. */
   const [answers, setAnswers] = useState<Staged>();
+  // sent is what an Apply sends. What is staged on a Structure tab while it runs is not in it, and still waits after.
+  const sent = { staged, changes, parts, count };
   const apply = useMutation({
     mutationKey: designKey(connection.id, schema),
-    mutationFn: async ({ confirmed }: { confirmed: boolean; of: number }) => {
-      const touched = [...staged.changes.keys(), ...staged.dropped];
+    mutationFn: async ({ confirmed, sent }: { confirmed: boolean; sent: Sent }) => {
+      const touched = [...sent.staged.changes.keys(), ...sent.staged.dropped];
       await client.applySchemaChanges({
         target,
-        changes,
+        changes: sent.changes,
         stagedAgainst: { tables: touched.flatMap((name) => store.readOf(schema, name) ?? []) },
         writesConfirmed: confirmed,
       });
     },
-    onSuccess: async () => {
-      notify(`Applied ${changesLabel(count).replace("pending ", "structure ")}`);
-      store.discard(schema);
-      for (const name of staged.dropped) {
+    onSuccess: async (_, { sent }) => {
+      notify(`Applied ${changesLabel(sent.count).replace("pending ", "structure ")}`);
+      const rest = afterSent(store.design(schema).staged, sent.staged, sent.parts);
+      const waits = stagedCount(rest) > 0;
+      if (waits) {
+        store.settle(schema, rest);
+      } else {
+        store.discard(schema);
+      }
+      for (const name of sent.staged.dropped) {
         tabs.closeTable(schema, name);
       }
-      for (const [name, c] of staged.changes) {
+      for (const [name, c] of sent.staged.changes) {
         if (c.rename !== "" && tabs.closeTable(schema, name)) {
           tabs.openTable(schema, c.rename);
         }
       }
       await invalidateCatalog(connection.id);
+      if (waits) {
+        await designer.rebase();
+      }
     },
-    onError: async (error) => {
+    onError: async (error, { sent }) => {
       const details = error instanceof ConnectError ? error : undefined;
       const unasked = writesToConfirm(error);
       if (unasked) {
         askWrite({
-          title: `Apply ${changesLabel(count)}`,
+          title: `Apply ${changesLabel(sent.count)}`,
           confirmLabel: "Apply",
           lead: "This will run:",
           statements: unasked.statements.map((s) => s.sql),
-          run: () => apply.mutate({ confirmed: true, of: parts.length }),
+          run: () => apply.mutate({ confirmed: true, sent }),
         });
         return;
       }
       const changed = details?.findDetails(TablesChangedSchema)[0];
       const partly = details?.findDetails(ChangesAppliedSchema)[0];
       if (partly && partly.changes.length > 0) {
-        const applied = partly.changes.flatMap((at) => parts[at] ?? []);
-        store.settle(schema, afterApplied(staged, applied));
+        const applied = partly.changes.flatMap((at) => sent.parts[at] ?? []);
+        store.settle(schema, afterSent(store.design(schema).staged, sent.staged, applied));
       }
       await invalidateCatalog(connection.id);
       if (changed || partly) {
@@ -268,7 +282,7 @@ export function DesignBar({
           run: () =>
             tables.length > 0
               ? setDropping(true)
-              : apply.mutate({ confirmed: connection.confirmWrites, of: parts.length }),
+              : apply.mutate({ confirmed: connection.confirmWrites, sent }),
         }}
         onDiscard={() => store.discard(schema)}
         extra={
@@ -301,7 +315,7 @@ export function DesignBar({
         {said &&
           (partly && partly.applied > 0 ? (
             <ErrorCallout
-              title={`${partly.changes.length} of ${apply.variables?.of} changes were applied and stay. The next was refused`}
+              title={`${partly.changes.length} of ${apply.variables?.sent.parts.length} changes were applied and stay. The next was refused`}
               error={apply.error}
             >
               <ul className="er-applied mono" aria-label="Statements that were applied">
@@ -334,7 +348,7 @@ export function DesignBar({
         action="Apply"
         onConfirm={() => {
           setDropping(false);
-          apply.mutate({ confirmed: true, of: parts.length });
+          apply.mutate({ confirmed: true, sent });
         }}
         onClose={() => setDropping(false)}
       />

@@ -9,16 +9,17 @@ export function persisted(key: string): string | null {
   }
 }
 
-/** persist keeps value under key in localStorage, or forgets the key for null: best effort, since it may be full. */
-export function persist(key: string, value: string | null): void {
+/** persist keeps value under key in localStorage, or forgets the key for null. It is false where the storage is full. */
+export function persist(key: string, value: string | null): boolean {
   try {
     if (value === null) {
       localStorage.removeItem(key);
     } else {
       localStorage.setItem(key, value);
     }
+    return true;
   } catch {
-    // Best effort.
+    return false;
   }
 }
 

@@ -1,12 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { parametersOf, setParameter } from "./parameters";
+import { tabPlace } from "./tab-place";
 import {
   comparisonOf,
   compareHref,
   tabHref,
   tabShown,
   tabTitle,
+  typedSince,
   WorkspaceStore,
   type Tab,
 } from "./store";
@@ -29,6 +31,18 @@ afterEach(() => {
 });
 
 describe("WorkspaceStore", () => {
+  it("knows what was typed in a routine since a save of it was sent", () => {
+    const store = new WorkspaceStore("db");
+    const { id } = store.openRoutine("shop", "price()");
+    store.draftRoutine(id, "source", { text: "sent", from: "was" });
+    expect(typedSince(store.tab(id), "source", "sent")).toBeUndefined();
+    store.draftRoutine(id, "source", { text: "sent and more", from: "was" });
+    expect(typedSince(store.tab(id), "source", "sent")).toBe("sent and more");
+    expect(typedSince(store.tab(id), "body", "sent")).toBeUndefined();
+    store.close(id);
+    expect(typedSince(store.tab(id), "source", "sent")).toBeUndefined();
+  });
+
   it("opens a schema's diagram once, and keeps it across a reload", () => {
     const store = new WorkspaceStore("db");
     const tab = store.openDiagram("shop");
@@ -194,13 +208,13 @@ describe("WorkspaceStore", () => {
   it("stores no value of a query's parameters, and drops them as the tab closes", () => {
     const store = new WorkspaceStore("db");
     const tab = store.newQueryTab("SELECT :a");
-    setParameter(tab.id, "a", { text: "hunter2" });
+    setParameter(tabPlace("c1", tab.id), "a", { text: "hunter2" });
     store.updateQuery(tab.id, { sql: "SELECT :a, 1", asWritten: true });
     vi.runAllTimers();
     expect([...storage.values()].join()).toContain("SELECT :a, 1");
     expect([...storage.values()].join()).not.toContain("hunter2");
     store.close(tab.id);
-    expect(parametersOf(tab.id).size).toBe(0);
+    expect(parametersOf(tabPlace("c1", tab.id)).size).toBe(0);
   });
 
   it("closes a tab and names the neighbor to activate", () => {

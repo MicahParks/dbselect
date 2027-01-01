@@ -8,6 +8,7 @@ import {
   Menu,
   nativeTheme,
   Notification,
+  powerMonitor,
   protocol,
   session,
   shell,
@@ -46,6 +47,7 @@ const START_TIMEOUT_MS = 15_000;
 // How long the binary's last lines may take to arrive after its exit.
 const LAST_LINES_MS = 1_000;
 const KEPT_LOG_LINES = 12;
+const LEAVE_MS = 3_000;
 const PORTAL = [
   "--session",
   "--dest",
@@ -60,6 +62,11 @@ let server;
 let pipe;
 let schemeMonitor;
 let quitting = false;
+// What is pending was asked about, or there is no time to ask: the window goes.
+let leaving = false;
+// The window's question is open, and whether the window was closed, not reloaded.
+let asking = false;
+let closing = false;
 let restarting = false;
 let mainWindow;
 let docsWindow;
@@ -167,6 +174,7 @@ async function stoppedUnexpectedly() {
     ? dialog.showMessageBox(mainWindow, options)
     : dialog.showMessageBox(options));
   if (response !== 0) {
+    leaving = true;
     app.quit();
     return;
   }
@@ -606,23 +614,67 @@ function openWindow() {
   });
   guard(window);
   mainWindow = window;
-  // A page with pending changes refuses to unload. A browser asks; Electron keeps the window open and says
-  // nothing, so the shell asks. On a quit the binary is already stopped, and the page goes.
+  // Windows ends the session soon after, whatever is open.
+  window.on("session-end", () => (leaving = true));
+  window.on("close", () => (closing = true));
+  // A page with work that would go with it refuses to unload. A browser asks; Electron keeps the window open and
+  // says nothing, so the shell asks, on a quit too: the binary runs until the window is gone.
   window.webContents.on("will-prevent-unload", (event) => {
-    const leave =
-      quitting ||
-      restarting ||
-      dialog.showMessageBoxSync(window, {
-        type: "question",
-        buttons: ["Leave", "Stay"],
-        defaultId: 1,
-        cancelId: 1,
-        message: "Leave without committing?",
-        detail: "The pending changes that are not committed will be lost.",
-      }) === 0;
-    if (leave) event.preventDefault();
+    if (leaving || restarting) event.preventDefault();
+    else void askToLeave(window);
   });
   void window.loadURL(`${ORIGIN}/`);
+}
+
+// askToLeave asks once, however often the window is closed meanwhile. It leaves the shell running, which a box that
+// waits in place would stop, a shutdown's signal with it.
+async function askToLeave(window) {
+  if (asking) return;
+  asking = true;
+  const closes = closing;
+  const { response } = await dialog.showMessageBox(window, {
+    type: "question",
+    defaultId: 1,
+    cancelId: 1,
+    ...(closes
+      ? {
+          buttons: ["Leave", "Stay"],
+          message: "Leave without committing?",
+          detail:
+            "What is not committed or saved will be lost: pending changes, open transactions, and work still running.",
+        }
+      : {
+          buttons: ["Reload", "Stay"],
+          message: "Reload without committing?",
+          detail:
+            "Pending changes will be lost, and work still running stops. Open transactions stay open.",
+        }),
+  });
+  asking = closing = false;
+  if (response !== 0 || window.isDestroyed()) return;
+  if (closes) {
+    // A second close is dropped while the page still hears that the first was refused.
+    window.destroy();
+  } else {
+    restarting = true;
+    window.reload();
+  }
+}
+
+function stopBinary() {
+  quitting = true;
+  server?.kill();
+  schemeMonitor?.kill();
+}
+
+// leave quits with no question, and with one open that nobody answers.
+function leave() {
+  leaving = true;
+  app.quit();
+  setTimeout(() => {
+    stopBinary();
+    app.exit(0);
+  }, LEAVE_MS);
 }
 
 // A standard, secure scheme gives the page an origin of its own, storage, and fetch with streamed answers.
@@ -663,11 +715,8 @@ if (!app.requestSingleInstanceLock()) {
   });
   asked.push(...filesOf(process.argv, process.cwd()));
   app.on("window-all-closed", () => app.quit());
-  app.on("before-quit", () => {
-    quitting = true;
-    server?.kill();
-    schemeMonitor?.kill();
-  });
+  // The binary stops once the windows are gone: until then a quit can still be refused, to commit what is pending.
+  app.on("will-quit", stopBinary);
   Menu.setApplicationMenu(
     Menu.buildFromTemplate([
       ...(process.platform === "darwin" ? [{ role: "appMenu" }] : []),
@@ -685,6 +734,10 @@ if (!app.requestSingleInstanceLock()) {
       stayOffline();
       answerFileDialog();
       answerWaitingWrites();
+      // A question nobody answers would hold up the machine's shutdown. Electron takes the signals for its own when
+      // it is ready, so they are taken back after.
+      powerMonitor.on("shutdown", () => (leaving = true));
+      for (const signal of ["SIGHUP", "SIGINT", "SIGTERM"]) process.on(signal, leave);
       openWindow();
     })
     .catch((error) => fail("dbSelect could not start", error.message));

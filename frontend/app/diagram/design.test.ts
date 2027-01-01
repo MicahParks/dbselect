@@ -14,7 +14,7 @@ import {
   addColumn,
   addKey,
   addTable,
-  afterApplied,
+  afterSent,
   columnCascade,
   type DesignedKey,
   type DesignedTable,
@@ -256,7 +256,7 @@ describe("the order of drops", () => {
   });
 });
 
-describe("afterApplied", () => {
+describe("afterSent", () => {
   it("leaves what was not applied, a made table's keys as changes to it", () => {
     let s = addTable(unstaged, made(1, "books", "author_id"));
     s = addKey(s, idOf({ id: 1 }), references(2, "author_id", "authors"));
@@ -266,13 +266,23 @@ describe("afterApplied", () => {
     const { parts } = planOf(s, keys);
     expect(parts.map((p) => p.of)).toEqual(["table", "key", "change", "change", "drop"]);
     // The server dropped the key first and made the table, and the next was refused.
-    const left = afterApplied(s, [parts[2]!, parts[0]!]);
+    const left = afterSent(s, s, [parts[2]!, parts[0]!]);
     expect(left.created).toEqual([]);
     expect(cases(left)).toEqual([
       "alter orders addColumn",
       "alter books addConstraint",
       "drop lines",
     ]);
-    expect(stagedCount(afterApplied(s, parts))).toBe(0);
+    expect(stagedCount(afterSent(s, s, parts))).toBe(0);
+  });
+  it("keeps what a Structure tab staged while the plan ran, under the names it left", () => {
+    let s = addColumn(unstaged, "orders", column(3, "note", "text"));
+    s = renameTable(s, "shop", "orders", "purchases");
+    const { parts } = planOf(s, keys);
+    const now = addColumn(s, "orders", column(4, "late", "text"));
+    const left = afterSent(now, s, parts);
+    expect([...left.changes.keys()]).toEqual(["purchases"]);
+    expect(left.changes.get("purchases")!.newColumns.map((c) => c.name)).toEqual(["late"]);
+    expect(stagedCount(afterSent(s, s, parts))).toBe(0);
   });
 });

@@ -54,7 +54,9 @@ export interface ResultGridProps {
   failure?: ReactNode;
   onCellClick?: (cell: CellRef) => void;
   onCellContextMenu?: (cell: CellRef, event: MouseEvent) => void;
-  onSelectionChange?: (keys: number[]) => void;
+  onSelectionChange?: (keys: string[]) => void;
+  /** rowKey is the field that names a row to the grid, which a selection holds: a row's index unless it is given. */
+  rowKey?: "__i" | "__id";
 }
 
 interface CellDetail {
@@ -97,6 +99,7 @@ export function ResultGrid({
   onCellClick,
   onCellContextMenu,
   onSelectionChange,
+  rowKey = "__i",
 }: ResultGridProps) {
   const host = useRef<HTMLDivElement>(null);
   const grid = useRef<WaDataGrid>(null);
@@ -198,7 +201,7 @@ export function ResultGrid({
         className="results"
         appearance="plain"
         size="s"
-        row-key="__i"
+        row-key={rowKey}
         columns={columns}
         {...(source ? { dataSource: source } : { data: rows ?? [] })}
         paginate={paginate ?? false}
@@ -237,7 +240,7 @@ export function ResultGrid({
         onwa-row-select={(e) => {
           const keys = (e as CustomEvent<{ selectedKeys: (string | number)[] }>).detail
             .selectedKeys;
-          handlers.current.onSelectionChange?.(keys.map(Number));
+          handlers.current.onSelectionChange?.(keys.map(String));
         }}
         onwa-filter-change={(e) => {
           if (!source) {

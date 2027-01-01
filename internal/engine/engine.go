@@ -20,6 +20,7 @@ var (
 	ErrRelationNotFound = errors.New("relation not found")
 	ErrSequenceNotFound = errors.New("sequence not found")
 	ErrNoRowKey         = errors.New("editing needs a primary key, or a unique key over columns that cannot be NULL")
+	ErrKeyMoved         = errors.New("the table's key has changed since these rows were read, so nothing was written")
 	// ErrInsertOnly is a change of a row on a table whose engine adds rows and finds none again.
 	ErrInsertOnly     = errors.New("this table takes new rows alone")
 	ErrEmptyQuery     = errors.New("the query contained no statements")

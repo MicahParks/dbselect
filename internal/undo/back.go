@@ -322,13 +322,13 @@ func (t *table) rowKey(r Row, values [][]byte) *dbselectv1.RowKey {
 		known = r.old
 	}
 	if known != nil {
-		return dbselectv1.RowKey_builder{Cells: known}.Build()
+		return dbselectv1.RowKey_builder{Cells: known, Columns: t.Key}.Build()
 	}
 	cells := make([]*dbselectv1.Cell, len(t.key))
 	for i, k := range t.key {
 		cells[i] = cell(t.columns[k], values[k])
 	}
-	return dbselectv1.RowKey_builder{Cells: cells}.Build()
+	return dbselectv1.RowKey_builder{Cells: cells, Columns: t.Key}.Build()
 }
 
 func (t *table) values(r Row) []*dbselectv1.CellChange {

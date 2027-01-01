@@ -15,6 +15,7 @@ import { COMPACT, useMedia } from "~/lib/media";
 import { usePersistedNumber } from "~/lib/persist";
 import { OverCut } from "~/dump/over-cut";
 import { DumpWatch } from "~/dump/status";
+import { useWorkspace } from "./context";
 import { Sidebar } from "./sidebar";
 import { StatusBar } from "./statusbar";
 import { TabStrip } from "./tabstrip";
@@ -29,6 +30,7 @@ const WIDTH = { start: 272, min: 184, max: 576, step: 16 };
  * it is a drawer over the tabs that a pick closes.
  */
 export function Shell({ children }: { children: ReactNode }) {
+  const { connection } = useWorkspace();
   const compact = useMedia(COMPACT);
   const [pinned, setPinned] = usePersistedNumber("dbselect.sidebar", 1);
   const [drawer, setDrawer] = useState(false);
@@ -85,7 +87,8 @@ export function Shell({ children }: { children: ReactNode }) {
       data-sidebar={open ? "open" : "closed"}
       style={{ "--db-sidebar-width": `${clamp(width)}px` } as CSSProperties}
     >
-      <TopBar sidebarOpen={open} onToggleSidebar={toggle} />
+      {/* What the two ask, and what they have under way, is of one connection: another's starts with neither. */}
+      <TopBar key={connection.id} sidebarOpen={open} onToggleSidebar={toggle} />
       <aside id="sidebar" className="sidebar" aria-label="Sidebar" inert={!open}>
         <Sidebar />
       </aside>
@@ -107,7 +110,7 @@ export function Shell({ children }: { children: ReactNode }) {
       <div className="sidebar-scrim" onClick={() => setDrawer(false)} />
       <main className="shell-main" inert={compact && drawer}>
         <CrashCallout />
-        <TabStrip />
+        <TabStrip key={connection.id} />
         <AccessNotice />
         <div className="shell-content">{children}</div>
       </main>

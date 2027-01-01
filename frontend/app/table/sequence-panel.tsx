@@ -321,10 +321,13 @@ function SequenceBar({
   const id = tableId(schema, name);
   const target = { connectionId: connection.id, schema, name };
   const apply = useMutation({
-    mutationFn: () => client.alterSequence({ ...target, change: edit ?? {} }),
+    mutationFn: async () => {
+      const sent = edit ?? {};
+      await client.alterSequence({ ...target, change: sent });
+      structure.sequenceApplied(id, sent);
+    },
     onSuccess: async () => {
       notify(`Changed ${schema}.${name}`);
-      structure.discard(id);
       await invalidateCatalog(connection.id);
     },
   });

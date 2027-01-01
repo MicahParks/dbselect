@@ -3,10 +3,18 @@ import "@awesome.me/webawesome-pro/dist/components/dialog/dialog.js";
 import { faTriangleExclamation } from "@fortawesome/sharp-solid-svg-icons/faTriangleExclamation";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useQuery } from "@tanstack/react-query";
-import { createContext, type ReactNode, useCallback, useContext, useState } from "react";
+import {
+  createContext,
+  type ReactNode,
+  useCallback,
+  useContext,
+  useLayoutEffect,
+  useState,
+} from "react";
 
 import { ErrorCallout } from "~/components/error-callout";
 import { Busy } from "~/components/feedback";
+import type { Connection } from "~/gen/dbselect/v1/connection_pb";
 import { autofocus } from "~/lib/autofocus";
 import { own } from "~/lib/events";
 import { markOf } from "~/lib/mark";
@@ -63,26 +71,45 @@ export function useConfirmedWrite(): (ask: WriteAsk) => void {
   );
 }
 
-/** ConfirmWritesHost holds the workspace's one confirmation, which every write of the window asks through. */
+/** Asked is a write asked about, and the connection it writes to whatever the workspace shows by then. */
+interface Asked {
+  ask: WriteAsk;
+  connection: Connection;
+  round: number;
+  open: boolean;
+}
+
+/**
+ * ConfirmWritesHost holds the workspace's one confirmation, which every write of the window asks through. What is
+ * asked is the connection's it was asked on: the workspace of another neither shows it nor can run it.
+ */
 export function ConfirmWritesHost({ children }: { children: ReactNode }) {
-  const [asked, setAsked] = useState<{ ask: WriteAsk; round: number } | null>(null);
-  const [open, setOpen] = useState(false);
-  const ask = useCallback((next: WriteAsk) => {
-    setAsked((last) => ({ ask: next, round: (last?.round ?? 0) + 1 }));
-    setOpen(true);
-  }, []);
+  const { connection } = useWorkspace();
+  const [asked, setAsked] = useState<Asked | null>(null);
+  const ask = useCallback(
+    (next: WriteAsk) =>
+      setAsked((last) => ({ ask: next, connection, round: (last?.round ?? 0) + 1, open: true })),
+    [connection],
+  );
+  const close = useCallback(() => setAsked((last) => last && { ...last, open: false }), []);
+  const { id } = connection;
+  useLayoutEffect(
+    () => () => setAsked((last) => (last?.connection.id === id ? { ...last, open: false } : last)),
+    [id],
+  );
   return (
     <AskContext value={ask}>
       {children}
       <ConfirmWrites
-        open={open}
+        open={asked?.open === true && asked.connection.id === id}
+        connection={asked?.connection ?? connection}
         ask={asked?.ask}
         round={asked?.round ?? 0}
         onConfirm={() => {
-          setOpen(false);
+          close();
           asked?.ask.run();
         }}
-        onCancel={() => setOpen(false)}
+        onCancel={close}
       />
     </AskContext>
   );
@@ -90,18 +117,19 @@ export function ConfirmWritesHost({ children }: { children: ReactNode }) {
 
 function ConfirmWrites({
   open,
+  connection,
   ask,
   round,
   onConfirm,
   onCancel,
 }: {
   open: boolean;
+  connection: Connection;
   ask: WriteAsk | undefined;
   round: number;
   onConfirm: () => void;
   onCancel: () => void;
 }) {
-  const { connection } = useWorkspace();
   const source = ask?.statements;
   const planned = useQuery({
     queryKey: ["confirm-writes", connection.id, round],

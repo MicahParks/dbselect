@@ -40,14 +40,27 @@ function cellNote(row: Record<string, unknown>, col: number): string {
   return String(row[noteField(col)] ?? "");
 }
 
-export function toGridRows(rows: Row[], offset = 0): GridRow[] {
+/**
+ * toGridRows shapes rows for the grid, each cell under its column's place: its own, or the one places gives it, none
+ * where that is undefined. What a row holds past its `width` columns is no cell of it.
+ */
+export function toGridRows(
+  rows: Row[],
+  offset = 0,
+  width = Infinity,
+  places?: readonly (number | undefined)[],
+): GridRow[] {
   return rows.map((row, i) => {
     const out: GridRow = { __i: offset + i };
     if (row.number !== 0n) {
       out.__n = Number(row.number);
       out.__problem = row.problem;
     }
-    row.cells.forEach((cell, j) => {
+    row.cells.forEach((cell, at) => {
+      const j = places ? places[at] : at;
+      if (at >= width || j === undefined) {
+        return;
+      }
       if (!cell.absent) {
         out[field(j)] = cell.isNull ? null : cell.text;
       }

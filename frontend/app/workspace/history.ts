@@ -16,7 +16,7 @@ const MAX = 200;
 const listeners = listenerSet();
 const cache = new Map<string, HistoryEntry[]>();
 
-function key(identity: string): string {
+export function historyKey(identity: string): string {
   return `dbselect.history.${identity}`;
 }
 
@@ -27,7 +27,7 @@ function loadHistory(identity: string): HistoryEntry[] {
   }
   let entries: HistoryEntry[] = [];
   try {
-    const parsed: unknown = JSON.parse(persisted(key(identity)) ?? "[]");
+    const parsed: unknown = JSON.parse(persisted(historyKey(identity)) ?? "[]");
     if (Array.isArray(parsed)) {
       entries = parsed.filter(
         (e): e is HistoryEntry =>
@@ -46,7 +46,7 @@ function loadHistory(identity: string): HistoryEntry[] {
 
 function save(identity: string, entries: HistoryEntry[]): void {
   cache.set(identity, entries);
-  persist(key(identity), JSON.stringify(entries));
+  persist(historyKey(identity), JSON.stringify(entries));
   listeners.notify();
 }
 

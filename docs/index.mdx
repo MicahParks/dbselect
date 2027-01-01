@@ -90,6 +90,8 @@ A newer version installs over the old one, in the same place. To see which versi
 
 dbSelect is a Go program whose screens run in an Electron window. Closing its main window quits dbSelect, even with the docs' window open, and starting it again while it's open brings its window forward.
 
+Quitting loses changes you haven't committed, rolls back open transactions, and stops work still running, such as a conversion. dbSelect asks once before it does, with **Leave** and **Stay**. Query tabs come back with their SQL the next time. When the computer shuts down, dbSelect closes without asking.
+
 If dbSelect can't start, an error box titled "dbSelect could not start" says why. One cause is a [config file](/docs/config-file#the-config-file) edited by hand that no longer reads, and another is one [a later version used](/docs/config-file#go-back-to-an-earlier-version). Where dbSelect can't tell the cause, the box shows its last log lines.
 
 If dbSelect stops while it runs, it says "dbSelect stopped unexpectedly", with **Restart** and **Quit**. It keeps a crash report on your machine ([After a crash](/docs/privacy#after-a-crash)).

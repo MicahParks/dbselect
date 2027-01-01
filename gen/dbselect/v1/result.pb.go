@@ -4692,10 +4692,11 @@ func (b0 DistinctValue_builder) Build() *DistinctValue {
 
 // RowKey holds the primary key cells in key column order.
 type RowKey struct {
-	state            protoimpl.MessageState `protogen:"opaque.v1"`
-	xxx_hidden_Cells *[]*Cell               `protobuf:"bytes,1,rep,name=cells"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	state              protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Cells   *[]*Cell               `protobuf:"bytes,1,rep,name=cells"`
+	xxx_hidden_Columns []string               `protobuf:"bytes,2,rep,name=columns"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
 }
 
 func (x *RowKey) Reset() {
@@ -4732,14 +4733,28 @@ func (x *RowKey) GetCells() []*Cell {
 	return nil
 }
 
+func (x *RowKey) GetColumns() []string {
+	if x != nil {
+		return x.xxx_hidden_Columns
+	}
+	return nil
+}
+
 func (x *RowKey) SetCells(v []*Cell) {
 	x.xxx_hidden_Cells = &v
+}
+
+func (x *RowKey) SetColumns(v []string) {
+	x.xxx_hidden_Columns = v
 }
 
 type RowKey_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
 	Cells []*Cell
+	// columns are the key columns the cells were read from: where they are no longer the table's, nothing is changed.
+	// Empty is unchecked.
+	Columns []string
 }
 
 func (b0 RowKey_builder) Build() *RowKey {
@@ -4747,6 +4762,7 @@ func (b0 RowKey_builder) Build() *RowKey {
 	b, x := &b0, m0
 	_, _ = b, x
 	x.xxx_hidden_Cells = &b.Cells
+	x.xxx_hidden_Columns = b.Columns
 	return m0
 }
 
@@ -5457,9 +5473,10 @@ const file_dbselect_v1_result_proto_rawDesc = "" +
 	"\bcounting\x18\x03 \x01(\bR\bcounting\"N\n" +
 	"\rDistinctValue\x12'\n" +
 	"\x05value\x18\x01 \x01(\v2\x11.dbselect.v1.CellR\x05value\x12\x14\n" +
-	"\x05count\x18\x02 \x01(\x04R\x05count\"1\n" +
+	"\x05count\x18\x02 \x01(\x04R\x05count\"K\n" +
 	"\x06RowKey\x12'\n" +
-	"\x05cells\x18\x01 \x03(\v2\x11.dbselect.v1.CellR\x05cells\"M\n" +
+	"\x05cells\x18\x01 \x03(\v2\x11.dbselect.v1.CellR\x05cells\x12\x18\n" +
+	"\acolumns\x18\x02 \x03(\tR\acolumns\"M\n" +
 	"\n" +
 	"CellChange\x12\x16\n" +
 	"\x06column\x18\x01 \x01(\tR\x06column\x12'\n" +

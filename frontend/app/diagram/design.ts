@@ -10,13 +10,13 @@ import {
   columnEdit,
   type ColumnSpec,
   type ConstraintSpec,
-  settled,
   type StoredColumn,
   structureCount,
   type StructureChanges,
   structureDrops,
   tableChanges,
   unchanged,
+  unsent,
 } from "~/table/structure";
 import type { Point } from "./layout";
 
@@ -586,16 +586,39 @@ export function planOf(
 }
 
 /**
- * afterApplied is what still waits once some of a plan's parts are applied. A new table that was made is one the
+ * afterSent is what still waits once parts of a plan are applied, whose staged changes may have moved on since it was
+ * sent: a table's change staged while it ran, or staged again otherwise, is not taken out.
+ */
+export function afterSent(now: Staged, sent: Staged, applied: readonly Part[]): Staged {
+  const keys = new Map<string, Set<string>>();
+  for (const part of applied) {
+    if (part.of === "change") {
+      keys.set(part.table, (keys.get(part.table) ?? new Set()).add(part.key));
+    }
+  }
+  let next = withoutTables(now, applied);
+  for (const [table, done] of keys) {
+    const was = changesOf(sent, table);
+    const rest = unsent(
+      changesOf(next, table),
+      tableChanges(was).filter((p) => done.has(p.key)),
+    );
+    next = done.has("rename-table")
+      ? withChanges(withChanges(next, table, unchanged), was.rename, rest)
+      : withChanges(next, table, rest);
+  }
+  return next;
+}
+
+/**
+ * withoutTables is what still waits once a plan's tables are made and dropped. A new table that was made is one the
  * database has, so its keys that were not wait as changes to it.
  */
-export function afterApplied(s: Staged, applied: readonly Part[]): Staged {
+function withoutTables(s: Staged, applied: readonly Part[]): Staged {
   let next = s;
   for (const part of applied) {
     if (part.of === "key") {
       next = removeKey(next, part.id, part.key);
-    } else if (part.of === "change") {
-      next = withChanges(next, part.table, settled(changesOf(next, part.table), part.key));
     } else if (part.of === "drop") {
       next = { ...next, dropped: new Set([...next.dropped].filter((t) => t !== part.table)) };
     }

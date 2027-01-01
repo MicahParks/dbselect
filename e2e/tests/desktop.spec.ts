@@ -714,16 +714,16 @@ test("a chart is saved as a PNG of the customer's choosing and copied as an imag
   expect(pngOf(Buffer.from(copied!, "base64"))).toEqual(doubled);
 });
 
-test("a window with pending changes asks before it closes", async () => {
-  // The message box is the OS's, so the main process answers in its place: Stay, then Leave.
+test("a window with pending changes asks before it closes, and before dbSelect quits", async () => {
+  // The message box is the OS's, so the main process answers in its place: Stay twice, then Leave.
   await shell.evaluate(({ dialog }) => {
-    const answers = [1, 0];
+    const answers = [1, 1, 0];
     const state = globalThis as { asked?: string[] };
     state.asked = [];
-    dialog.showMessageBoxSync = ((_window: unknown, options: { message: string }) => {
+    dialog.showMessageBox = ((_window: unknown, options: { message: string }) => {
       state.asked?.push(options.message);
-      return answers.shift() ?? 0;
-    }) as typeof dialog.showMessageBoxSync;
+      return Promise.resolve({ response: answers.shift() ?? 0, checkboxChecked: false });
+    }) as typeof dialog.showMessageBox;
   });
   const asked = () => shell.evaluate(() => (globalThis as { asked?: string[] }).asked);
   const close = () =>
@@ -735,6 +735,10 @@ test("a window with pending changes asks before it closes", async () => {
 
   await close();
   await expect.poll(asked).toEqual(["Leave without committing?"]);
+  await expect(pendingBar(window).getByText("1 pending change", { exact: true })).toBeVisible();
+
+  await shell.evaluate(({ app }) => app.quit());
+  await expect.poll(asked).toEqual(Array(2).fill("Leave without committing?"));
   await expect(pendingBar(window).getByText("1 pending change", { exact: true })).toBeVisible();
 
   await close();

@@ -32,6 +32,14 @@ export function tableStores(connectionId: string): TableStores {
   return found;
 }
 
+/** anyPending reports a change that waits on any connection, which goes with the window. */
+export function anyPending(): boolean {
+  return [...stores.values()].some(
+    ({ design, pending, structure }) =>
+      design.tableCount() + pending.changedTables().length + structure.changedTables().length > 0,
+  );
+}
+
 export function forgetStores(connectionId: string): void {
   stores.delete(connectionId);
 }

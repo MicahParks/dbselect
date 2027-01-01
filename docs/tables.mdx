@@ -149,6 +149,10 @@ Right-click a cell for its menu:
 
 The same menu is under **More** (⋮) at the top of the drawer, for a touch screen.
 
+### Line breaks
+
+An edit keeps the value's own line breaks. Where each one is a CRLF, as Windows writes them, the lines you add end in CRLF too. Where some are CRLF and some LF, the editor says so, and an edit makes them all LF.
+
 ### JSON values
 
 A JSON value opens in an editor that colors it, numbers its lines, and folds an object or an array from the arrow beside its first line. A query's result shows one the same way, to read.
@@ -213,14 +217,18 @@ On a connection with [**Confirm writes**](/docs/connecting#confirm-writes) on, *
 
 If the database refuses any of them, nothing is changed. Your changes stay staged, with the database's error under the pending bar, so you can fix them and commit again.
 
+A staged change finds its row by the row's key. If the table's key columns change before you commit, **Commit** is off and the pending bar says why. Discard the changes, and make them again.
+
 **Discard** drops every pending change of the table, after asking. The database isn't touched.
 
-dbSelect asks before you lose staged changes: when you close the table's tab, when you disconnect, and when you close or reload the window.
+dbSelect asks before you lose staged changes: when you close the table's tab, when you disconnect, when you close or reload the window, and when you quit.
 
 <Note>
   Staged changes live only in the window's memory. They're never written to disk, and they're gone
-  if the window closes.
+  if the window closes. A computer that shuts down closes dbSelect without asking.
 </Note>
+
+While a commit runs, its rows take no other change until it ends. Changes to other rows are staged for the next commit.
 
 On a database that holds no transaction, such as [MongoDB](/docs/mongodb) on a standalone server, the pending bar notes that each change is committed as it's sent. There a refused change leaves the ones before it committed.
 

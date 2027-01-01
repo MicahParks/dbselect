@@ -27,6 +27,7 @@ import { manyRuns, useManyRun, type ManyRun } from "./many-runs";
 import type { Needs, Parameters } from "./parameters";
 import type { Settled } from "./query-status";
 import type { DatabaseRef, QueryTab } from "./store";
+import { tabPlace } from "./tab-place";
 
 /** ONE_STATEMENT is why Run all is off, and why its shortcut runs nothing. */
 export const ONE_STATEMENT = "A run on many databases takes one statement";
@@ -75,7 +76,7 @@ export function useMany(
   const { connection, store } = useWorkspace();
   const saved = useSavedConnections();
   const lists = useOfferedLists(saved.data?.connections);
-  const run = useManyRun(tab.id);
+  const run = useManyRun(tabPlace(connection.id, tab.id));
   const [picking, setPicking] = useState(false);
   const [only, setOnly] = useState<Only>("all");
   const [refused, setRefused] = useState<{ why: string; writes: boolean; target: RunTarget }>();
@@ -285,7 +286,7 @@ export function useMany(
     ),
     forget: () => {
       setRefused(undefined);
-      manyRuns.forget(tab.id);
+      manyRuns.forget(tabPlace(connection.id, tab.id));
     },
     results: (waiting, notice) =>
       run && (

@@ -4,6 +4,8 @@ import {
   codePointIndex,
   countOf,
   formatBytes,
+  lineBreak,
+  withBreaksOf,
   formatDuration,
   listOf,
   sameSpot,
@@ -73,4 +75,27 @@ describe("listOf", () => {
     expect(listOf(["a", "b"])).toBe("a and b");
     expect(listOf(["a", "b", "c"])).toBe("a, b, and c");
   });
+});
+
+describe("withBreaksOf", () => {
+  const cases: Record<string, { from: string; edited: string; want: string; breaks?: string }> = {
+    "all CRLF": {
+      from: "a\r\nb\r\nc",
+      edited: "a\nb\nc!\nd",
+      want: "a\r\nb\r\nc!\r\nd",
+      breaks: "\r\n",
+    },
+    "all LF": { from: "a\nb", edited: "a\nb!", want: "a\nb!", breaks: "\n" },
+    "all CR": { from: "a\rb", edited: "a\nb!", want: "a\rb!", breaks: "\r" },
+    "one line": { from: "a", edited: "a\nb", want: "a\nb", breaks: "\n" },
+    "mixed, edited": { from: "a\r\nb\nc", edited: "a\nb\nc!", want: "a\nb\nc!" },
+    "mixed, put back as it was": { from: "a\r\nb\nc", edited: "a\nb\nc", want: "a\r\nb\nc" },
+    "never edited": { from: "a\r\nb", edited: "a\r\nb", want: "a\r\nb", breaks: "\r\n" },
+  };
+  for (const [name, { from, edited, want, breaks }] of Object.entries(cases)) {
+    it(name, () => {
+      expect(withBreaksOf(from, edited)).toBe(want);
+      expect(lineBreak(from)).toBe(breaks);
+    });
+  }
 });

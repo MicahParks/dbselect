@@ -18,7 +18,7 @@ import { checkJson, errorText, formatJson, looksLikeJson, type JsonLayout } from
 import { JsonEditor } from "~/editor/json-editor";
 import { TypeCategory, type ResultColumn } from "~/gen/dbselect/v1/result_pb";
 import { own, selectedValue, typed } from "~/lib/events";
-import { formatCount } from "~/lib/text";
+import { formatCount, lineBreak, withBreaksOf } from "~/lib/text";
 import { CellMenuItems, useCellSelect, type CellActions } from "./cell-menu";
 import { cellAbsence, cellAbsent, cellShown, cellText, rowState, type Rows } from "./cells";
 import { RowList } from "./row-list";
@@ -32,7 +32,7 @@ export interface ViewerCell {
   edit?: boolean;
 }
 
-export function movedCell(cell: ViewerCell, dr: number, dc: number): ViewerCell {
+export function movedCell<Cell extends ViewerCell>(cell: Cell, dr: number, dc: number): Cell {
   return {
     ...cell,
     rowIndex: Math.min(Math.max(cell.rowIndex + dr, 0), cell.rows.length - 1),
@@ -45,9 +45,9 @@ export interface EditSupport {
   reason: string;
   /**
    * onSave takes the cell's new value: a pending change, which the table's commit writes. Undefined keeps a field
-   * its document lacks absent.
+   * its document lacks absent. False is a value that was not taken: it stays in the viewer.
    */
-  onSave: (rowIndex: number, col: number, value: string | null | undefined) => void;
+  onSave: (rowIndex: number, col: number, value: string | null | undefined) => boolean;
 }
 
 /**
@@ -121,11 +121,14 @@ export function CellViewer({
     if (!cell || !edit || draftError) {
       return;
     }
-    edit.onSave(
-      cell.rowIndex,
-      cell.col,
-      draftNull ? null : absent && draft === "" ? undefined : draft,
-    );
+    const value = draftNull
+      ? null
+      : absent && draft === ""
+        ? undefined
+        : withBreaksOf(text ?? "", draft);
+    if (!edit.onSave(cell.rowIndex, cell.col, value)) {
+      return;
+    }
     setEditing(false);
     onClose();
   };
@@ -305,6 +308,12 @@ export function CellViewer({
                 ></wa-textarea>
               )}
               {draftError && <p className="field-error">{errorText(draft, draftError)}</p>}
+              {!draftNull && lineBreak(text ?? "") === undefined && (
+                <p className="form-note">
+                  This value's line breaks differ: some are CRLF, some LF. An edit makes them all
+                  LF.
+                </p>
+              )}
               <div className="cell-edit-bar">
                 <wa-switch
                   size="s"

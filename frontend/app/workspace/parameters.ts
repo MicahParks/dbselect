@@ -6,6 +6,7 @@ import type { Misplacement, Placeholder } from "~/gen/dbselect/v1/dbselect_servi
 import { ParameterType, type QueryParameterSchema } from "~/gen/dbselect/v1/result_pb";
 import { client } from "~/lib/api";
 import { listenerSet } from "~/lib/listeners";
+import { ofConnection, ofTab, type TabPlace } from "./tab-place";
 
 /** Parameter is what a query tab holds for one :name: the text typed, or a blank chosen in its place. */
 export interface Parameter {
@@ -49,34 +50,44 @@ const none: Parameters = new Map();
 
 // The values are the customer's data: they live in this page's memory alone, never beside the tab's text, which the
 // browser stores.
-const tabs = new Map<string, Parameters>();
+const tabs = new Map<TabPlace, Parameters>();
 const listeners = listenerSet();
 
-export function parametersOf(tabId: string): Parameters {
-  return tabs.get(tabId) ?? none;
+export function parametersOf(place: TabPlace): Parameters {
+  return tabs.get(place) ?? none;
 }
 
 export function parameterOf(parameters: Parameters, name: string): Parameter {
   return parameters.get(name) ?? unset;
 }
 
-export function useParameters(tabId: string): Parameters {
+export function useParameters(place: TabPlace): Parameters {
   return useSyncExternalStore(
     listeners.subscribe,
-    () => parametersOf(tabId),
+    () => parametersOf(place),
     () => none,
   );
 }
 
-export function setParameter(tabId: string, name: string, change: Partial<Parameter>): void {
-  const now = parametersOf(tabId);
-  tabs.set(tabId, new Map(now).set(name, { ...parameterOf(now, name), ...change }));
+export function setParameter(place: TabPlace, name: string, change: Partial<Parameter>): void {
+  const now = parametersOf(place);
+  tabs.set(place, new Map(now).set(name, { ...parameterOf(now, name), ...change }));
   listeners.notify();
 }
 
 /** forgetParameters drops a tab's values, as it closes. */
 export function forgetParameters(tabId: string): void {
-  if (tabs.delete(tabId)) {
+  drop(ofTab(tabs.keys(), tabId));
+}
+
+/** forgetConnectionParameters drops the values of a closed connection's tabs. */
+export function forgetConnectionParameters(connectionId: string): void {
+  drop(ofConnection(tabs.keys(), connectionId));
+}
+
+function drop(places: TabPlace[]): void {
+  if (places.length > 0) {
+    places.forEach((place) => tabs.delete(place));
     listeners.notify();
   }
 }

@@ -133,3 +133,19 @@ export function formatDuration(ms: number | bigint): string {
   const seconds = Math.round((value % 60_000) / 1000);
   return `${minutes} min ${seconds} s`;
 }
+
+/** lineBreak is the one line break a text has throughout, "\n" where it has none, or undefined where they differ. */
+export function lineBreak(text: string): string | undefined {
+  const breaks = new Set(text.match(/\r\n?|\n/g) ?? ["\n"]);
+  return breaks.size === 1 ? [...breaks][0] : undefined;
+}
+
+/**
+ * withBreaksOf gives an edited text the line breaks of the text it was made from, since an editor ends every line
+ * with "\n". One that differs in nothing else is the text it was made from.
+ */
+export function withBreaksOf(from: string, edited: string): string {
+  const plain = (text: string) => text.replace(/\r\n?/g, "\n");
+  const lines = plain(edited);
+  return lines === plain(from) ? from : lines.replaceAll("\n", lineBreak(from) ?? "\n");
+}

@@ -35,6 +35,9 @@ vi.mock("~/lib/api", () => ({
 }));
 
 const { manyRuns } = await import("./many-runs");
+const { tabPlace } = await import("./tab-place");
+
+const at = (tabId: string) => tabPlace("conn", tabId);
 
 const on = ["a", "b", "c"].map((name): Named => {
   return { ref: { connection: name, database: "" }, name, color: "" };
@@ -66,7 +69,7 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 function held(tabId: string) {
-  const run = manyRuns.get(tabId)!;
+  const run = manyRuns.get(at(tabId))!;
   return run.rows.page(0, run.kept).map((r) => `${r.c0} ${r.c1}`);
 }
 
@@ -89,7 +92,7 @@ describe("ManyRunStore", () => {
       [started, columns(0), rows(0, "2", "2b"), done(0), finished],
     ];
     await start("t1");
-    expect(manyRuns.get("t1")!.answers.map((a) => a.state)).toEqual(["done", "failed", "done"]);
+    expect(manyRuns.get(at("t1"))!.answers.map((a) => a.state)).toEqual(["done", "failed", "done"]);
     expect(held("t1")).toEqual(["a 1", "c 3"]);
 
     await manyRuns.again("t1", "conn");
@@ -107,9 +110,9 @@ describe("ManyRunStore", () => {
       [new ConnectError("two", Code.InvalidArgument)],
     ];
     await start("t2");
-    const before = manyRuns.get("t2")!.queryId;
+    const before = manyRuns.get(at("t2"))!.queryId;
     expect(await start("t2")).toMatchObject({ kind: "unfit" });
-    expect(manyRuns.get("t2")!.queryId).toBe(before);
+    expect(manyRuns.get(at("t2"))!.queryId).toBe(before);
     expect(held("t2")).toEqual(["a 1"]);
   });
   it("leaves no answer waiting when the stream is lost, nor the rows of half of one", async () => {
@@ -117,7 +120,7 @@ describe("ManyRunStore", () => {
       [started, columns(0), rows(0, "1"), done(0), columns(1), rows(1, "2"), new Error("lost")],
     ];
     await start("t3");
-    const run = manyRuns.get("t3")!;
+    const run = manyRuns.get(at("t3"))!;
     expect(run.error).toContain("lost");
     expect(run.answers.map((a) => a.state)).toEqual(["done", "cancelled", "cancelled"]);
     expect(held("t3")).toEqual(["a 1"]);
@@ -125,9 +128,9 @@ describe("ManyRunStore", () => {
   it("stops the run of a tab that closes", async () => {
     answers = [[started, columns(0), rows(0, "1"), done(0), done(1), done(2), finished]];
     const run = start("t4");
-    manyRuns.forget("t4");
+    manyRuns.forgetTab("t4");
     expect(signal?.aborted).toBe(true);
     await run;
-    expect(manyRuns.get("t4")).toBeUndefined();
+    expect(manyRuns.get(at("t4"))).toBeUndefined();
   });
 });

@@ -49,6 +49,9 @@ func (s *statement) done() engine.Statement {
 // where matches one item by the table's key. An UPDATE of an item that is not there is refused; a DELETE of one
 // deletes nothing and refuses nothing, whatever else its WHERE holds, on DynamoDB Local.
 func (s *statement) where(t *table, key *dbselectv1.RowKey) error {
+	if err := engine.CheckKey(t.key(), key); err != nil {
+		return err
+	}
 	cells := key.GetCells()
 	if len(cells) != len(t.key()) {
 		return fmt.Errorf("%w: a row's key is %s", errInvalid, strings.Join(t.key(), " and "))

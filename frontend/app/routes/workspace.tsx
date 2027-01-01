@@ -10,14 +10,23 @@ import { chartsQuery } from "~/lib/charts";
 import { dashboardsQuery } from "~/lib/dashboards";
 import { fileName, isFileId, movedIds } from "~/lib/folder";
 import { savedQueriesQuery } from "~/lib/saved-queries";
-import { fetchEngines, fetchSession, identity, rememberConnection } from "~/lib/session";
+import {
+  fetchEngines,
+  fetchSavedConnections,
+  fetchSession,
+  identity,
+  rememberConnection,
+} from "~/lib/session";
 import { fetchSettings } from "~/lib/settings";
+import { countOf, formatBytes } from "~/lib/text";
 import { tableStores } from "~/table/stores";
+import { adopt } from "~/workspace/adopt";
 import { closeConsole, consolesQuery } from "~/workspace/consoles";
 import { ConfirmWritesHost } from "~/workspace/confirm-writes";
-import { useChangedTableCount, WorkspaceContext } from "~/workspace/context";
+import { WorkspaceContext } from "~/workspace/context";
 import { Shell } from "~/workspace/shell";
-import { WorkspaceStore } from "~/workspace/store";
+import { onLeftOut } from "~/workspace/kept-tabs";
+import { type Tab, tabTitle, WorkspaceStore } from "~/workspace/store";
 import type { Route } from "./+types/workspace";
 
 export async function clientLoader({ params }: Route.ClientLoaderArgs) {
@@ -27,6 +36,11 @@ export async function clientLoader({ params }: Route.ClientLoaderArgs) {
     throw redirect("/");
   }
   rememberConnection(connection.id);
+  await adopt(
+    connection,
+    session.connections,
+    async () => (await fetchSavedConnections()).connections,
+  );
   // A table's pager starts on the server's page size, a tab is not drawn for a chart or a dashboard the server no
   // longer has, and none stays linked to a saved query it no longer has.
   const [, charts, dashboards, saved, { engines }] = await Promise.all([
@@ -48,6 +62,17 @@ export async function clientLoader({ params }: Route.ClientLoaderArgs) {
     saved: saved && { ids: saved.savedQueries.map((q) => q.id), missing: saved.folderMissing },
   };
 }
+
+onLeftOut<Tab>((left, bytes) => {
+  const [only] = left;
+  const which = left.length === 1 && only ? tabTitle(only) : countOf(left.length, "tab");
+  const are = left.length === 1 ? ["is", "it", "goes"] : ["are", "them", "go"];
+  notify(
+    `${which} (${formatBytes(bytes)}) ${are[0]} too large to be kept with your other tabs, and ${are[2]} when dbSelect closes. Save ${are[1]} to keep ${are[1]}.`,
+    "warning",
+    15_000,
+  );
+});
 
 /**
  * shouldRevalidate keeps the workspace as it is loaded while its tabs are moved between. A tab's query, a
@@ -128,16 +153,11 @@ export default function Workspace({ loaderData }: Route.ComponentProps) {
     [connection, traits, store, stores],
   );
 
-  // Pending changes live in this page's memory, so the browser asks before it is closed or reloaded.
-  const unsaved = useChangedTableCount(stores) > 0;
+  // What was typed last waits to be written. Captured, it runs before the window asks what cannot be kept.
   useEffect(() => {
-    if (!unsaved) {
-      return;
-    }
-    const ask = (event: BeforeUnloadEvent) => event.preventDefault();
-    window.addEventListener("beforeunload", ask);
-    return () => window.removeEventListener("beforeunload", ask);
-  }, [unsaved]);
+    window.addEventListener("beforeunload", store.save, true);
+    return () => window.removeEventListener("beforeunload", store.save, true);
+  }, [store]);
 
   // A console whose tab was closed elsewhere, or never reached the server's close, holds a connection for nothing.
   const consoles = useQuery(consolesQuery(connection.id)).data;

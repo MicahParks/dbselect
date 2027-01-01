@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"regexp"
@@ -216,6 +217,15 @@ type Changes struct {
 	Deletes []*dbselectv1.RowKey
 	Updates []*dbselectv1.RowUpdate
 	Inserts []*dbselectv1.NewRow
+}
+
+// CheckKey refuses a row's key that was read from other columns than pk, the table's now: a value of one column may
+// find another row in another. A key that names no columns is unchecked.
+func CheckKey(pk []string, key *dbselectv1.RowKey) error {
+	if read := key.GetColumns(); len(read) > 0 && !slices.Equal(read, pk) {
+		return fmt.Errorf("%w: it was %s and is now %s", ErrKeyMoved, strings.Join(read, ", "), cmp.Or(strings.Join(pk, ", "), "none"))
+	}
+	return nil
 }
 
 // ErrAbsent is a change that removes a field, on an engine whose rows are not documents.
@@ -434,6 +444,9 @@ func (d Dialect) bind(st *Statement, column string, c *dbselectv1.Cell) (string,
 }
 
 func (d Dialect) keyMatch(st *Statement, pk []string, key *dbselectv1.RowKey) (string, string, error) {
+	if err := CheckKey(pk, key); err != nil {
+		return "", "", err
+	}
 	if len(key.GetCells()) != len(pk) {
 		return "", "", fmt.Errorf("the row key has %d values but %d columns", len(key.GetCells()), len(pk))
 	}

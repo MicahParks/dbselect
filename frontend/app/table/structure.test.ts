@@ -74,6 +74,43 @@ describe("StructureStore", () => {
   });
 });
 
+describe("an apply under way", () => {
+  it("takes out what it sent, and keeps what was staged or staged again as it ran", () => {
+    const store = new StructureStore();
+    store.editColumn(table, "qty", stored, { ...stored, name: "quantity" });
+    store.addColumn(table, { ...qty, name: "note" });
+    store.setComment(table, "", "first");
+    const sent = tableChanges(store.changes(table));
+    store.editColumn(table, "qty", stored, { ...stored, name: "quantity", dataType: "bigint" });
+    store.setComment(table, "", "second");
+    const to = tableId("shop", "purchases");
+    store.applied(table, sent, to);
+    expect(store.changedTables()).toEqual([to]);
+    expect(tableChanges(store.changes(to)).map((p) => p.change.change)).toEqual([
+      { case: "alterColumn", value: { name: "quantity", dataType: "bigint" } },
+      { case: "setComment", value: "second" },
+    ]);
+  });
+  it("keeps a sequence's setting set again as it ran", () => {
+    const store = new StructureStore();
+    const was = {
+      increment: "1",
+      minValue: "",
+      maxValue: "",
+      cache: "1",
+      cycle: false,
+      restartWith: "",
+    };
+    store.editSequence(table, was, { ...was, increment: "2", cache: "5" });
+    const sent = store.changes(table).sequence!;
+    store.editSequence(table, was, { ...was, increment: "3", cache: "5" });
+    store.sequenceApplied(table, sent);
+    expect(store.changes(table).sequence).toEqual({ increment: "3" });
+    store.sequenceApplied(table, { increment: "3" });
+    expect(store.changedTables()).toEqual([]);
+  });
+});
+
 describe("tableChanges", () => {
   const store = new StructureStore();
   store.addIndex(table, { name: "", columns: ["quantity", "note"], unique: false });

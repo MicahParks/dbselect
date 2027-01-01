@@ -6,8 +6,10 @@ import { cellAbsent, cellEdited, cellUnset, cellValue, rowState, type GridRow } 
 import {
   commitRequest,
   insertId,
+  isSent,
   keyId,
-  keyIndexes,
+  movedKey,
+  keyOf,
   overlay,
   pendingCount,
   pendingSteps,
@@ -19,7 +21,7 @@ import {
 import { applyEach, Refused, tableId } from "./store";
 
 const table = tableId("shop", "orders");
-const key = (id: string): Key => ({ cells: [{ text: id, isNull: false }] });
+const key = (id: string): Key => ({ columns: ["id"], cells: [{ text: id, isNull: false }] });
 
 describe("PendingStore", () => {
   it("merges the edits of one row, and takes an edit back at its original value", () => {
@@ -55,9 +57,8 @@ describe("PendingStore", () => {
       },
     ]);
     const rows = overlay(
-      [{ __i: 0, c0: "7", c1: "fragile" }],
+      [{ __i: 0, __key: keyId(key("7")), c0: "7", c1: "fragile" }],
       ["id", "note"],
-      [0],
       store.changes(table),
     );
     expect(rows[0]).not.toHaveProperty("c1");
@@ -207,26 +208,85 @@ describe("one change at a time", () => {
   });
 });
 
-describe("keyIndexes", () => {
-  it("finds each key column, and puts one that is not a column after the columns", () => {
-    expect(keyIndexes(["a", "b", "c"], ["c", "a"])).toEqual([2, 0]);
-    expect(keyIndexes(["v"], ["rowid"])).toEqual([1]);
+describe("a commit under way", () => {
+  it("takes out what it sent, and keeps what was staged on other rows as it ran", async () => {
+    const store = new PendingStore();
+    store.setCell(table, key("7"), "status", "shipped", "pending");
+    store.delete(table, [key("8")]);
+    store.insert(table, new Map([["id", "10"]]));
+    const sent = store.changes(table);
+    await store.send(table, sent, async () => {
+      const [drawn] = overlay([{ __i: 0, __key: keyId(key("7")) }], [], sent);
+      expect(isSent(store.sent(table), drawn!)).toBe(true);
+      expect(isSent(store.sent(table), { __i: 1, __key: keyId(key("9")) })).toBe(false);
+      await Promise.resolve();
+      store.setCell(table, key("9"), "status", "lost", "done");
+      store.insert(table, new Map([["id", "11"]]));
+      store.committed(table, sent);
+    });
+    const c = store.changes(table);
+    expect([...c.updates.keys()]).toEqual([keyId(key("9"))]);
+    expect(c.deletes.size).toBe(0);
+    expect(c.inserts.map((i) => i.values.get("id"))).toEqual(["11"]);
+    expect(isSent(store.sent(table), { __i: 0, __key: keyId(key("7")) })).toBe(false);
+  });
+  it("lets the rows go when it is refused", async () => {
+    const store = new PendingStore();
+    store.delete(table, [key("8")]);
+    const sent = store.changes(table);
+    const refused = store.send(table, sent, () => Promise.reject(new Error("no")));
+    expect(store.sent(table)).toBe(sent);
+    await expect(refused).rejects.toThrow("no");
+    expect(pendingCount(store.sent(table))).toBe(0);
+    expect(store.changes(table)).toBe(sent);
+  });
+});
+
+describe("movedKey", () => {
+  it("names the columns of a change whose key is the table's no more", () => {
+    const store = new PendingStore();
+    store.insert(table, new Map([["id", "1"]]));
+    expect(movedKey(store.changes(table), ["code"])).toBeUndefined();
+    store.setCell(table, key("7"), "status", "shipped", "pending");
+    expect(movedKey(store.changes(table), ["id"])).toBeUndefined();
+    store.delete(table, [{ ...key("7"), columns: ["code"] }]);
+    expect(movedKey(store.changes(table), ["id"])).toEqual(["code"]);
+    expect(movedKey(store.changes(table), [])).toEqual(["code"]);
+    expect(pendingCount(store.changes(table))).toBe(2 + 1);
   });
 });
 
 describe("overlay", () => {
   const columns = ["id", "status", "total"];
   const rows: GridRow[] = [
-    { __i: 25, c0: "7", c1: "pending", c2: "40.00" },
-    { __i: 26, c0: "8", c1: "pending", c2: null },
-    { __i: 27, c0: "9", c1: "done", c2: "1.00" },
+    { __i: 25, __key: keyId(key("7")), c0: "7", c1: "pending", c2: "40.00" },
+    { __i: 26, __key: keyId(key("8")), c0: "8", c1: "pending", c2: null },
+    { __i: 27, __key: keyId(key("9")), c0: "9", c1: "done", c2: "1.00" },
   ];
 
-  it("leaves a page alone but for each row's key", () => {
+  it("leaves a page alone, its rows holding the keys they were read with", () => {
     const store = new PendingStore();
-    const drawn = overlay(rows, columns, [0], store.changes(table));
-    expect(drawn.map(rowState)).toEqual(["", "", ""]);
-    expect(drawn.map(rowKeyId)).toEqual(['["7"]', '["8"]', '["9"]']);
+    const drawn = overlay(rows, columns, store.changes(table));
+    expect(drawn).toEqual(rows);
+    expect(drawn.map(keyOf)).toEqual([key("7"), key("8"), key("9")]);
+  });
+
+  it("never finds a row by its cells, nor by a key of another column", () => {
+    const store = new PendingStore();
+    store.delete(table, [{ ...key("7"), columns: ["code"] }]);
+    store.setCell(table, key("8"), "status", "shipped", "pending");
+    const moved = rows.map(({ __key, c0, c1, c2, __i }) => ({ __i, __key, c1: c0, c0: c1, c2 }));
+    expect(
+      overlay(moved as GridRow[], ["status", "id", "total"], store.changes(table)).map((row) => [
+        rowState(row),
+        row.c0,
+        row.c1,
+      ]),
+    ).toEqual([
+      ["", "pending", "7"],
+      ["edited", "shipped", "8"],
+      ["", "done", "9"],
+    ]);
   });
 
   it("draws the new rows first, the edits over their cells, and the deletes in place", () => {
@@ -235,7 +295,7 @@ describe("overlay", () => {
     store.setCell(table, key("7"), "total", null, "40.00");
     store.delete(table, [key("8")]);
     store.insert(table, new Map([["status", "new"]]));
-    const drawn = overlay(rows, columns, [0], store.changes(table));
+    const drawn = overlay(rows, columns, store.changes(table));
 
     expect(drawn.map(rowState)).toEqual(["inserted", "edited", "deleted", ""]);
     const [inserted, edited, deleted] = drawn;
@@ -256,20 +316,17 @@ describe("overlay", () => {
   });
 
   it("finds a row by a composite key, a NULL apart from the text", () => {
+    const both = (text: string | null): Key => ({
+      columns: ["id", "total"],
+      cells: [
+        { text: "8", isNull: false },
+        { text: text ?? "", isNull: text === null },
+      ],
+    });
     const store = new PendingStore();
-    store.delete(table, [
-      {
-        cells: [
-          { text: "8", isNull: false },
-          { text: "", isNull: true },
-        ],
-      },
-    ]);
-    expect(overlay(rows, columns, [0, 2], store.changes(table)).map(rowState)).toEqual([
-      "",
-      "deleted",
-      "",
-    ]);
+    store.delete(table, [both(null)]);
+    const keyed = ["", null].map((text, i) => ({ __i: i, __key: keyId(both(text)) }));
+    expect(overlay(keyed, columns, store.changes(table)).map(rowState)).toEqual(["", "deleted"]);
   });
 });
 
@@ -283,7 +340,7 @@ describe("an undo", () => {
     create(StagedRowSchema, {
       row,
       kind,
-      key: key(id),
+      key: { columns: ["id"], cells: [{ text: id }] },
       values: Object.entries(values).map(([column, value]) => ({
         column,
         value: { text: value ?? "", isNull: value === null },

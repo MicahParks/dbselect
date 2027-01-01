@@ -146,7 +146,7 @@ export function StatementView({
     );
   }
   if (statement.plan) {
-    return <PlanView plan={statement.plan} duration={statement.durationMs} tabId={run.tabId} />;
+    return <PlanView plan={statement.plan} duration={statement.durationMs} place={run.place} />;
   }
   if (!result) {
     return (

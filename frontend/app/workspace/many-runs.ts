@@ -16,10 +16,11 @@ import {
   type Named,
 } from "./many";
 import { requested, type Parameters } from "./parameters";
+import { ofConnection, ofTab, tabPlace, type TabPlace } from "./tab-place";
 
 /** ManyRun is one statement run on many databases, and what each answered. */
 export interface ManyRun {
-  tabId: string;
+  place: TabPlace;
   queryId: string;
   sql: string;
   /** offset is where sql starts within the editor's text, in UTF-16 units. */
@@ -76,31 +77,40 @@ function refusalOf(err: unknown, at: number): Refused | undefined {
 
 /** ManyRunStore keeps the latest run on many databases of each query tab, for the life of the tab. */
 class ManyRunStore {
-  private readonly runs = new Map<string, ManyRun>();
-  private readonly streams = new Map<string, AbortController>();
-  private readonly listeners = new Map<string, Set<() => void>>();
-  private readonly pending = new Set<string>();
+  private readonly runs = new Map<TabPlace, ManyRun>();
+  private readonly streams = new Map<TabPlace, AbortController>();
+  private readonly listeners = new Map<TabPlace, Set<() => void>>();
+  private readonly pending = new Set<TabPlace>();
 
-  get(tabId: string): ManyRun | undefined {
-    return this.runs.get(tabId);
+  get(place: TabPlace): ManyRun | undefined {
+    return this.runs.get(place);
   }
 
-  subscribe(tabId: string, listener: () => void): () => void {
-    const set = this.listeners.get(tabId) ?? new Set();
-    this.listeners.set(tabId, set);
+  subscribe(place: TabPlace, listener: () => void): () => void {
+    const set = this.listeners.get(place) ?? new Set();
+    this.listeners.set(place, set);
     set.add(listener);
     return () => {
       set.delete(listener);
     };
   }
 
-  /** forget drops a tab's run, and stops it where it still goes: a tab closed, or one that ran on its own database. */
-  forget(tabId: string): void {
-    this.streams.get(tabId)?.abort();
-    this.streams.delete(tabId);
-    if (this.runs.delete(tabId)) {
-      this.notify(tabId);
+  /** forget drops a tab's run on a connection, and stops it where it still goes: one that ran on its own database. */
+  forget(place: TabPlace): void {
+    this.streams.get(place)?.abort();
+    this.streams.delete(place);
+    if (this.runs.delete(place)) {
+      this.notify(place);
     }
+  }
+
+  /** forgetTab drops a closed tab's runs, and forgetConnection a closed connection's. */
+  forgetTab(tabId: string): void {
+    ofTab([...this.runs.keys()], tabId).forEach((place) => this.forget(place));
+  }
+
+  forgetConnection(connectionId: string): void {
+    ofConnection([...this.runs.keys()], connectionId).forEach((place) => this.forget(place));
   }
 
   start(
@@ -112,7 +122,7 @@ class ManyRunStore {
   ): Promise<ManyRun | Refused> {
     const answers = on.map(waiting);
     const run: ManyRun = {
-      tabId,
+      place: tabPlace(connectionId, tabId),
       queryId: crypto.randomUUID(),
       sql,
       offset,
@@ -132,7 +142,7 @@ class ManyRunStore {
 
   /** again runs what ran, not the editor's text by now, on the databases that gave no answer, or on the one named. */
   async again(tabId: string, connectionId: string, one?: Answer): Promise<ManyRun | undefined> {
-    const last = this.runs.get(tabId);
+    const last = this.runs.get(tabPlace(connectionId, tabId));
     if (!last || last.status === "running") {
       return undefined;
     }
@@ -154,7 +164,7 @@ class ManyRunStore {
   }
 
   async cancel(tabId: string, connectionId: string): Promise<void> {
-    const run = this.runs.get(tabId);
+    const run = this.runs.get(tabPlace(connectionId, tabId));
     if (run?.status !== "running") {
       return;
     }
@@ -171,16 +181,16 @@ class ManyRunStore {
     first: ManyRun,
     at: number[],
   ): Promise<ManyRun | Refused> {
-    const { tabId, queryId } = first;
-    const before = this.runs.get(tabId);
-    this.streams.get(tabId)?.abort();
+    const { place, queryId } = first;
+    const before = this.runs.get(place);
+    this.streams.get(place)?.abort();
     const stream = new AbortController();
-    this.streams.set(tabId, stream);
+    this.streams.set(place, stream);
     let run = first;
     const update = (patch: Partial<ManyRun>, immediate = false) => {
       run = { ...run, ...patch };
       // A tab closed, or run again, has no use for what this stream still says.
-      if (this.streams.get(tabId) === stream) {
+      if (this.streams.get(place) === stream) {
         this.set(run, immediate);
       }
     };
@@ -263,12 +273,12 @@ class ManyRunStore {
     } catch (err) {
       const refused = run.statement ? undefined : refusalOf(err, run.startedAt);
       if (refused) {
-        if (this.streams.get(tabId) === stream) {
+        if (this.streams.get(place) === stream) {
           if (before) {
             this.set(before, true);
           } else {
-            this.runs.delete(tabId);
-            this.notify(tabId);
+            this.runs.delete(place);
+            this.notify(place);
           }
         }
         return refused;
@@ -295,32 +305,32 @@ class ManyRunStore {
   }
 
   private set(run: ManyRun, immediate: boolean): void {
-    const { tabId } = run;
-    this.runs.set(tabId, run);
+    const { place } = run;
+    this.runs.set(place, run);
     if (immediate) {
-      this.pending.delete(tabId);
-      this.draw(tabId);
-    } else if (!this.pending.has(tabId)) {
-      this.pending.add(tabId);
+      this.pending.delete(place);
+      this.draw(place);
+    } else if (!this.pending.has(place)) {
+      this.pending.add(place);
       requestAnimationFrame(() => {
-        if (this.pending.delete(tabId)) {
-          this.draw(tabId);
+        if (this.pending.delete(place)) {
+          this.draw(place);
         }
       });
     }
   }
 
   /** draw counts the rows that came since the last time, once a frame however many batches brought them. */
-  private draw(tabId: string): void {
-    const run = this.runs.get(tabId);
+  private draw(place: TabPlace): void {
+    const run = this.runs.get(place);
     if (run) {
-      this.runs.set(tabId, { ...run, kept: run.rows.take() });
-      this.notify(tabId);
+      this.runs.set(place, { ...run, kept: run.rows.take() });
+      this.notify(place);
     }
   }
 
-  private notify(tabId: string): void {
-    for (const listener of this.listeners.get(tabId) ?? []) {
+  private notify(place: TabPlace): void {
+    for (const listener of this.listeners.get(place) ?? []) {
       listener();
     }
   }
@@ -328,10 +338,10 @@ class ManyRunStore {
 
 export const manyRuns = new ManyRunStore();
 
-export function useManyRun(tabId: string): ManyRun | undefined {
+export function useManyRun(place: TabPlace): ManyRun | undefined {
   return useSyncExternalStore(
-    (listener) => manyRuns.subscribe(tabId, listener),
-    () => manyRuns.get(tabId),
+    (listener) => manyRuns.subscribe(place, listener),
+    () => manyRuns.get(place),
     () => undefined,
   );
 }

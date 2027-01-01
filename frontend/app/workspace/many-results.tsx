@@ -34,9 +34,10 @@ import { can } from "~/lib/engine";
 import { validColor } from "~/lib/mark";
 import { useNarrow } from "~/lib/narrow";
 import { countUsage } from "~/lib/reporting";
-import { identity, refreshSession, rememberConnection } from "~/lib/session";
+import { fetchSavedConnections, identity, refreshSession, rememberConnection } from "~/lib/session";
 import { countOf, formatCount, formatDuration, listOf } from "~/lib/text";
 import { ranStatement } from "~/tools/export";
+import { adopt } from "./adopt";
 import { useWorkspace } from "./context";
 import {
   answered,
@@ -478,10 +479,15 @@ function Failure({
         throw new Error("The connection was not opened.");
       }
       const { id } = opened.connection;
+      const { connections } = await refreshSession();
+      await adopt(
+        opened.connection,
+        connections,
+        async () => (await fetchSavedConnections()).connections,
+      );
       const its = new WorkspaceStore(identity(opened.connection));
       const tab = its.newQueryTab(sql);
       its.save();
-      await refreshSession();
       rememberConnection(id);
       await navigate(tabHref(id, tab));
     },

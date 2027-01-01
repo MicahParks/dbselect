@@ -63,6 +63,7 @@ import {
   tabHref,
   useTabs,
 } from "~/workspace/store";
+import { tabPlace } from "~/workspace/tab-place";
 import { type ResultView, rowsText } from "~/workspace/views";
 import { ArgumentForm } from "./argument-form";
 import {
@@ -267,7 +268,7 @@ function RoutineView({
     ? callText(connection.engine, target, fills, isPackage ? routine.name : undefined)
     : "";
 
-  const run = useRun(tab.id);
+  const run = useRun(tabPlace(connection.id, tab.id));
   const running = run?.status === "running";
   const waiting = useLasting(running);
   const [found] = useState(running ? undefined : run?.queryId);

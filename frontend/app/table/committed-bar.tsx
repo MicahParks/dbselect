@@ -21,17 +21,12 @@ import { tableId } from "./store";
 const named = 3;
 
 /** useUndoCommit stages the opposite of a table's earlier commit as pending changes, which writes nothing. */
-export function useUndoCommit(
-  schema: string,
-  name: string,
-  rowKey: string[],
-  panel: RefObject<HTMLElement | null>,
-) {
+export function useUndoCommit(schema: string, name: string, panel: RefObject<HTMLElement | null>) {
   const { connection, committed, pending } = useWorkspace();
   const table = tableId(schema, name);
   const { undoable, last } = useCommitted(committed, table);
   const label = (key: Key) =>
-    key.cells.map((c, i) => `${rowKey[i] ?? ""} = ${c.isNull ? "NULL" : c.text}`).join(", ");
+    key.cells.map((c, i) => `${key.columns[i] ?? ""} = ${c.isNull ? "NULL" : c.text}`).join(", ");
 
   /** inStrip is whether the strip shows this commit, and so says itself what came of its undo. */
   const inStrip = (undoId: string) =>

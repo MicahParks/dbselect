@@ -304,6 +304,9 @@ message DistinctValue {
 // RowKey holds the primary key cells in key column order.
 message RowKey {
   repeated Cell cells = 1;
+  // columns are the key columns the cells were read from: where they are no longer the table's, nothing is changed.
+  // Empty is unchecked.
+  repeated string columns = 2;
 }
 
 message CellChange {
