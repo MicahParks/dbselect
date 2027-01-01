@@ -33,6 +33,9 @@ func (t *backupTable) appendShown(out []byte, i int, v bakfile.Value) []byte {
 	case filedb.Blob:
 		return hex.AppendEncode(append(out, `\x`...), v.Bytes)
 	}
+	if bakfile.Own(t.Table.Columns[i].Base) {
+		return t.appendOwnShown(out, i, v.Bytes)
+	}
 	return append(out, v.Bytes...)
 }
 

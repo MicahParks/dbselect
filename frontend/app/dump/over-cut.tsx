@@ -44,7 +44,7 @@ const close = () => set({ ...state, open: false });
 
 /**
  * overCut does what uses the whole of some connections' dumps, asking first where one of them breaks off, or has a
- * table that was written to while it was made. table is the one it uses, where that is one alone.
+ * table that a restore may give other rows. table is the one it uses, where that is one alone.
  */
 export function overCut(
   connections: (Connection | undefined)[],

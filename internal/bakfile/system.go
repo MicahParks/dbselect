@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"sync"
 )
 
 // The five system tables that say where everything else is. Their rows are of a layout known beforehand, and all others
@@ -79,6 +80,8 @@ type catalog struct {
 	columns map[int32][]*declared
 	system  map[string]*object
 	schemas map[int32]string
+	// reads are the units whose rows were read.
+	reads *sync.Map
 }
 
 func (c *catalog) schema(id int32) string { return c.schemas[id] }
@@ -134,6 +137,7 @@ func (c *catalog) readBoot(d *Database) (err error) {
 		return unread("the backup is of a database of version %d, and dbSelect reads those of SQL Server 2017 to 2025", d.version)
 	}
 	c.units = map[uint64]*allocUnit{}
+	c.reads.Store(uint64(unitAllocation), true)
 	seen := 0
 	for at := pageIDAt(b, 516); !at.zero(); seen++ {
 		if seen == chainMost {
@@ -164,6 +168,7 @@ func (c *catalog) readBoot(d *Database) (err error) {
 
 // walk calls with every page of rows of a unit.
 func (c *catalog) walk(unit *allocUnit, call func(p page) error) error {
+	c.reads.Store(unit.id, true)
 	pages, err := c.store.pagesOf(unit.iam, unit.id)
 	if err != nil {
 		return err

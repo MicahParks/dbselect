@@ -69,6 +69,12 @@ test("a SQL Server backup is opened, looked over, browsed, and queried without a
     "A backup is a file. Nothing in it is changed here.",
   );
   await expect(page.locator(".ddl").last()).toContainText("CREATE TABLE [sales].[customers]");
+  await expect(page.locator(".ddl").last()).toContainText("IDENTITY(1,1)");
+  await openTable(page, "sales", "order_lines");
+  await page.getByRole("tab", { name: "Structure" }).click();
+  await expect(page.getByRole("row").filter({ hasText: "decimal(20,2)" })).toContainText(
+    "PERSISTED",
+  );
 
   // A table that is not read says so, and is never shown as empty.
   await openTable(page, "dbo", "sessions");

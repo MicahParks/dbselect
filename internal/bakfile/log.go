@@ -23,7 +23,7 @@ const (
 	doubtLog    = "The backup's log can't be read to its end, so whether the table was written to while the backup was taken is not known."
 	doubtRows   = "The table was written to while the backup was taken: RESTORE would add, change, or remove some of these rows."
 	doubtTables = "The database's tables were changed while the backup was taken, and RESTORE may give others, or other rows."
-	doubtOld    = "The database uses accelerated recovery, and the backup may hold rows of transactions that were rolled back."
+	doubtOld    = "The database uses accelerated recovery, and the backup doesn't say which of its rows are of transactions that were rolled back."
 )
 
 // The operations of the log that matter here.
@@ -47,6 +47,10 @@ type consistency struct {
 	// all is why no table is certain, and units those that RESTORE would change.
 	all   string
 	units map[uint64]bool
+	// left are the transactions whose rows don't count, under accelerated recovery.
+	left map[uint64]bool
+	// altered are the tables that the system tables hold such rows of.
+	altered map[int32]bool
 }
 
 // Doubt says why a table's rows may not be those RESTORE would give, and is "" where they are. It reads the backup's log
@@ -70,14 +74,15 @@ func (t *Table) Doubt(ctx context.Context) (string, error) {
 	case c.all != "":
 		return c.all, nil
 	default:
-		for _, s := range d.catalog.base[t.id] {
-			for _, u := range []*allocUnit{s.inRow, s.lob, s.over} {
-				if s.index <= 1 && u != nil && c.units[u.id] {
-					return doubtRows, nil
-				}
+		for _, u := range d.catalog.ownUnits(t.id) {
+			if c.units[u.id] {
+				return doubtRows, nil
 			}
 		}
-		return "", nil
+		if c.altered[t.id] {
+			return doubtAltered, nil
+		}
+		return t.leftRows(ctx)
 	}
 }
 
@@ -96,20 +101,19 @@ type changes struct {
 	// reached is the last record read, and size its block's.
 	reached LSN
 	size    int
+	undone  *undone
 }
 
 func (d *Database) judge() error {
 	c := &d.consistent
-	if d.versioned {
-		c.all = doubtOld
-		return nil
-	}
 	c.units = map[uint64]bool{}
 	seen := &changes{pages: map[change]LSN{}, maps: map[pageID]LSN{}, units: c.units}
 	for _, b := range d.layers {
 		// A transaction that had not ended by the end of the full backup is in the differential one's log, or ended
 		// before it, which changed its pages.
 		seen.last, seen.reached, seen.size, seen.open = b.last, LSN{}, 0, map[uint64]map[uint64]bool{}
+		// The last backup's checkpoint has all that don't count.
+		seen.undone = newUndone()
 		if err := d.readLog(b, seen); err != nil {
 			if errors.Is(err, errClosed) || d.closed.Load() {
 				return errClosed
@@ -122,6 +126,13 @@ func (d *Database) judge() error {
 			return nil
 		}
 	}
+	if d.versioned {
+		if c.all = seen.undone.settle(); c.all != "" {
+			return nil
+		}
+	}
+	// Where accelerated recovery was turned off a moment before, the rows are still to be put back.
+	c.left = seen.undone.left
 	for _, units := range seen.open {
 		for unit := range units {
 			c.units[unit] = true
@@ -148,6 +159,11 @@ func (d *Database) judge() error {
 		if c.units[unit] {
 			c.all = doubtTables
 		}
+	}
+	if c.all == "" && len(c.left) > 0 {
+		var err error
+		c.all, c.altered, err = d.systemLeft(context.Background())
+		return err
 	}
 	return nil
 }
@@ -332,6 +348,7 @@ func (c *changes) record(r []byte, at LSN) {
 		}
 	}
 	transaction := uint64(u32(r, 16)) | uint64(u16(r, 20))<<32
+	c.undone.record(r[22], r[23], transaction, r)
 	if transaction == 0 {
 		return
 	}

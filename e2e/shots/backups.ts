@@ -115,7 +115,7 @@ async function opened(stage: Stage, says = /^Whole, and of one moment/) {
 
 async function looked(stage: Stage, busy = false) {
   await backup(stage, busy);
-  await opened(stage, busy ? /written to/ : undefined);
+  await opened(stage, busy ? /may hold other rows/ : undefined);
   await stage.page.getByRole("treeitem", { name: /^sales/ }).click();
   await stage.page.getByRole("treeitem", { name: "contacts", exact: true }).waitFor();
   await unfocus(stage.page);

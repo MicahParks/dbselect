@@ -301,9 +301,9 @@ func (d *DB) DataWriter(ctx context.Context) (engine.DataWriter, error) {
 }
 
 // identitySequenceSQL is the sequence behind an identity column that takes a number it is given: the first number no
-// session has reserved, less those a session may still hold.
+// session has reserved, less those a session may still hold, and the last it can reach.
 const identitySequenceSQL = `
-SELECT s.last_number - s.cache_size, c.default_on_null
+SELECT TO_CHAR(GREATEST(s.last_number - s.cache_size, s.min_value), 'TM9'), TO_CHAR(s.max_value, 'TM9'), c.default_on_null
 FROM all_tab_identity_cols i
 JOIN all_sequences s ON s.sequence_owner = i.owner AND s.sequence_name = i.sequence_name
 JOIN all_tab_cols c ON c.owner = i.owner AND c.table_name = i.table_name AND c.column_name = i.column_name
@@ -325,27 +325,29 @@ func (d *DB) MoveSequences(ctx context.Context, w engine.DataWriter, schema, nam
 	}
 	var moved []engine.MovedSequence
 	for _, column := range columns {
-		var from int64
-		var onNull string
-		err := d.db.QueryRowContext(ctx, identitySequenceSQL, schema, name, column).Scan(&from, &onNull)
+		var from, last, onNull string
+		err := d.db.QueryRowContext(ctx, identitySequenceSQL, schema, name, column).Scan(&from, &last, &onNull)
 		if errors.Is(err, sql.ErrNoRows) {
 			continue
 		}
 		if err != nil {
 			return moved, err
 		}
-		var greatest sql.NullInt64
-		if err := d.db.QueryRowContext(ctx, "SELECT MAX("+quote(column)+") FROM "+quote(schema, name)).Scan(&greatest); err != nil {
+		// The server counts: a NUMBER(38) has more digits than an int64.
+		var next sql.NullString
+		highest := "MAX(" + quote(column) + ")"
+		past := "SELECT CASE WHEN " + highest + " >= TO_NUMBER(:1) AND " + highest + " < TO_NUMBER(:2) THEN TO_CHAR(" + highest + " + 1, 'TM9') END FROM " + quote(schema, name)
+		if err := d.db.QueryRowContext(ctx, past, from, last).Scan(&next); err != nil {
 			return moved, err
 		}
-		if !greatest.Valid || greatest.Int64 < from {
+		if !next.Valid {
 			continue
 		}
 		_, err = d.db.ExecContext(ctx, fmt.Sprintf(moveIdentitySQL, quote(schema, name), quote(column), onDefault(onNull)))
 		if err != nil {
 			return moved, err
 		}
-		moved = append(moved, engine.MovedSequence{Table: name, Column: column, Next: strconv.FormatInt(greatest.Int64+1, 10)})
+		moved = append(moved, engine.MovedSequence{Table: name, Column: column, Next: next.String})
 	}
 	return moved, nil
 }
@@ -359,7 +361,7 @@ const moveIdentityScript = `BEGIN
     JOIN all_tab_cols c ON c.owner = i.owner AND c.table_name = i.table_name AND c.column_name = i.column_name
     WHERE i.owner = %s AND i.table_name = %s AND i.column_name = %s
       AND i.generation_type = 'BY DEFAULT' AND s.increment_by > 0
-      AND s.last_number - s.cache_size <= (SELECT MAX(%s) FROM %s)
+      AND (SELECT MAX(%s) FROM %s) BETWEEN GREATEST(s.last_number - s.cache_size, s.min_value) AND s.max_value - 1
   ) LOOP
     EXECUTE IMMEDIATE CASE i.default_on_null WHEN 'YES' THEN %s ELSE %s END;
   END LOOP;

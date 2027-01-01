@@ -161,7 +161,7 @@ func (s *backupSource) doubtOf(schema string, among func(t *backupTable) bool) s
 	if n > doubtsNamed {
 		names = append(names, fmt.Sprintf("%d more tables", n-doubtsNamed))
 	}
-	return "Some rows may not be those a restore of the backup would give, in " + strings.Join(names, ", ") + ": the database was written to while the backup was taken."
+	return "Some rows may not be those a restore of the backup would give, in " + strings.Join(names, ", ") + ": what was written to while the backup was taken, or holds rows of transactions that were rolled back."
 }
 
 // doubtsNamed is how many of the tables in doubt a compare names.
@@ -173,8 +173,7 @@ func (*backupReader) ReadData(context.Context, engine.DataStatement, []engine.Da
 
 // appendWritten is a value's text for a compare: a type of SQL Server's own as its driver there reads it.
 func (t *backupTable) appendWritten(out []byte, i int, v bakfile.Value) []byte {
-	switch t.Table.Columns[i].Base {
-	case "hierarchyid", "geometry", "geography":
+	if bakfile.Own(t.Table.Columns[i].Base) {
 		return append(out, bytes.ToUpper(hex.AppendEncode(nil, v.Bytes))...)
 	}
 	if t.columns[i].Type == filedb.Boolean {
@@ -185,7 +184,7 @@ func (t *backupTable) appendWritten(out []byte, i int, v bakfile.Value) []byte {
 
 // valuesOf reads a row's values at places, nil for NULL, each as text writes it, which is given the value's place in the
 // table and in places. They hold until the next row's are read.
-func (t *backupTable) valuesOf(places []int, text func(out []byte, at, i int, v bakfile.Value) []byte) func(from *bakfile.Rows) ([][]byte, error) {
+func (t *backupTable) valuesOf(places []int, text func(out []byte, at, i int, v bakfile.Value) ([]byte, error)) func(from *bakfile.Rows) ([][]byte, error) {
 	values, room, ends := make([][]byte, len(places)), []byte(nil), make([]int, len(places))
 	return func(from *bakfile.Rows) ([][]byte, error) {
 		room = room[:0]
@@ -195,7 +194,9 @@ func (t *backupTable) valuesOf(places []int, text func(out []byte, at, i int, v 
 				return nil, err
 			}
 			if ends[i] = -1; !v.Null {
-				room = text(room, at, i, v)
+				if room, err = text(room, at, i, v); err != nil {
+					return nil, err
+				}
 				ends[i] = len(room)
 			}
 		}
@@ -229,7 +230,7 @@ func (r *backupReader) ReadWritten(ctx context.Context, table, where string, col
 		}
 		keep = set.Has
 	}
-	values := t.valuesOf(places, func(out []byte, at, _ int, v bakfile.Value) []byte { return t.appendWritten(out, at, v) })
+	values := t.valuesOf(places, func(out []byte, at, _ int, v bakfile.Value) ([]byte, error) { return t.appendWritten(out, at, v), nil })
 	var made []byte
 	err := t.inOrder(ctx, keep, func(from *bakfile.Rows) ([]byte, [][]byte, error) {
 		read, err := values(from)

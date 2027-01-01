@@ -165,8 +165,12 @@ func newBackupSource(backup *bakfile.Database, file *dbselectv1.DataFile) *backu
 		for _, c := range t.Columns[:min(len(t.Columns), sqliteColumns)] {
 			name := unique(cmp.Or(c.Name, "column"), func(name string) bool { return used[strings.ToLower(name)] })
 			used[strings.ToLower(name)] = true
+			kind := backupTypes[c.Kind]
+			if bakfile.Own(c.Base) {
+				kind = filedb.Text
+			}
 			out.columns = append(out.columns, filedb.Column{
-				Name: name, Type: backupTypes[c.Kind], Declared: cmp.Or(c.Type, "text"), Category: backupCategory(c),
+				Name: name, Type: kind, Declared: cmp.Or(c.Type, "text"), Category: backupCategory(c),
 				AnyCase: strings.Contains(c.Collation, "_CI_"),
 			})
 		}
@@ -294,7 +298,7 @@ func backupCategory(c bakfile.Column) dbselectv1.TypeCategory {
 		return dbselectv1.TypeCategory_TYPE_CATEGORY_DATETIME
 	case "vector":
 		return dbselectv1.TypeCategory_TYPE_CATEGORY_ARRAY
-	case "sql_variant", "xml":
+	case "sql_variant", "xml", "hierarchyid", "geometry", "geography":
 		return dbselectv1.TypeCategory_TYPE_CATEGORY_OTHER
 	}
 	return dbselectv1.TypeCategory_TYPE_CATEGORY_UNSPECIFIED
@@ -371,6 +375,9 @@ func (r *backupRows) Value(i int) filedb.Value {
 		return filedb.RealValue(r.table.real(i, v.Real))
 	case filedb.Blob:
 		return filedb.BlobValue(v.Bytes)
+	}
+	if bakfile.Own(r.table.Table.Columns[i].Base) {
+		return filedb.TextValue(r.table.appendOwnShown(nil, i, v.Bytes))
 	}
 	return filedb.TextValue(v.Bytes)
 }
@@ -549,34 +556,39 @@ func (d *backupDB) Relation(_ context.Context, schema, name string) (*dbselectv1
 			RowEdits: dbselectv1.RowEdits_ROW_EDITS_NONE.Enum(),
 		}.Build(), nil
 	}
-	out := dbselectv1.RelationDetails_builder{
-		Schema: &schema, Name: &name, Kind: dbselectv1.RelationKind_RELATION_KIND_TABLE.Enum(), EstimatedRows: proto.Float64(float64(t.Count())),
-		Definition: proto.String(t.Definition()), RowEdits: dbselectv1.RowEdits_ROW_EDITS_NONE.Enum(),
-	}
-	var key []string
-	if t.Key != nil {
-		key = t.Key.Columns
-	}
+	out := d.typesOf(schema).relation(s, t)
+	out.SetName(name)
+	out.SetDefinition(t.Definition())
+	out.SetRowEdits(dbselectv1.RowEdits_ROW_EDITS_NONE)
+	out.SetRowKey(nil)
+	// The columns are those whose values are read, by their names here.
+	declared := out.GetColumns()
+	columns := make([]*dbselectv1.ColumnDetails, len(t.columns))
+	named := map[string]string{}
 	for i, c := range t.columns {
-		own := t.Table.Columns[i]
-		column := dbselectv1.ColumnDetails_builder{
-			Name: &c.Name, Ordinal: proto.Uint32(uint32(i + 1)), DataType: &c.Declared, Category: t.category(i).Enum(), Nullable: proto.Bool(own.Nullable),
-			PrimaryKey: proto.Bool(slices.Contains(key, own.Name)),
+		at := slices.IndexFunc(t.Shape.Columns, func(own bakfile.Declaration) bool { return own.Name == t.Table.Columns[i].Name })
+		own := t.Shape.Columns[at]
+		named[own.Name] = c.Name
+		column := declared[at]
+		column.SetName(c.Name)
+		column.SetOrdinal(uint32(i + 1))
+		column.SetDataType(c.Declared)
+		column.SetCategory(t.category(i))
+		if own.Seed != "" {
+			column.SetIdentity(own.Seed + ", " + own.Step)
+			column.SetBeyond(own.Clauses(false))
 		}
-		switch {
-		case own.Computed:
-			column.Generated = proto.String("computed")
-		case own.Identity:
-			column.Identity = proto.String("always")
-		}
-		out.Columns = append(out.Columns, column.Build())
+		columns[i] = column
 	}
+	out.SetColumns(columns)
+	key := out.GetPrimaryKey()
+	out.SetPrimaryKey(nil)
 	for _, name := range key {
-		if i := slices.IndexFunc(t.Table.Columns, func(c bakfile.Column) bool { return c.Name == name }); i >= 0 && i < len(t.columns) {
-			out.PrimaryKey = append(out.PrimaryKey, t.columns[i].Name)
+		if name, ok := named[name]; ok {
+			out.SetPrimaryKey(append(out.GetPrimaryKey(), name))
 		}
 	}
-	return out.Build(), nil
+	return out, nil
 }
 
 func (t *backupTable) category(i int) dbselectv1.TypeCategory {
@@ -662,6 +674,11 @@ func (d *backupDB) Dump() *dbselectv1.Dump {
 			table.WrittenName = &t.Table.Name
 		}
 		for _, left := range t.Left {
+			for _, c := range t.Shape.Columns {
+				if c.Name == left.Name && c.Computed != "" && !c.Persisted {
+					left.Why = "it is computed as " + c.Computed + ", and not stored"
+				}
+			}
 			table.LeftColumns = append(table.LeftColumns, dbselectv1.LeftColumn_builder{Name: &left.Name, Why: &left.Why}.Build())
 		}
 		rows += max(known, 0)

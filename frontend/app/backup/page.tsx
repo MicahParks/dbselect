@@ -96,12 +96,13 @@ export function BackupSaid({ dump, backup }: { dump: Dump; backup: Backup }) {
         {backup.sets.length > 1 && <Sets dump={dump} backup={backup} />}
         {doubts.length > 0 && (
           <Part
-            title="Written to while the backup was taken"
+            title="May differ from a restore"
             chip={<span className="chip chip-warning">{formatCount(doubts.length)}</span>}
           >
             <p className="stage-note">
-              A restore replays the backup's log over these tables, and may add, change, or remove
-              rows. dbSelect shows each as its pages were copied.
+              These were written to while the backup was taken, or hold rows of transactions that
+              were rolled back. A restore puts that right by the backup's log. dbSelect shows each
+              as its pages were copied.
             </p>
             <Listed tables={doubts} />
           </Part>
@@ -166,13 +167,13 @@ function Verdict({ dump, backup, doubts }: { dump: Dump; backup: Backup; doubts:
         ? ([
             faFileZipper,
             "plain",
-            "The backup's log is being read. It says which tables were written to while the backup was taken.",
+            "The backup's log is being read. It says which tables a restore would change.",
           ] as const)
         : doubts > 0
           ? ([
               faTriangleExclamation,
               "plain",
-              `Whole. ${countOf(doubts, "table was", "tables were")} written to while the backup was taken, or may have been.`,
+              `Whole. ${countOf(doubts, "table", "tables")} may hold other rows than a restore would give.`,
             ] as const)
           : ([
               faCircleCheck,

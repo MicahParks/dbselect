@@ -38,6 +38,31 @@ var backupFixture = []string{
 	`INSERT INTO {s}.columnar SELECT DATEADD(DAY, i.value % 700, '2024-01-01'), i.value, CONCAT('/page/', i.value % 40) FROM (SELECT TOP (4000) ROW_NUMBER() OVER (ORDER BY (SELECT 1)) AS value FROM sys.all_columns a CROSS JOIN sys.all_columns b) i`,
 	`CREATE TABLE {s}.seldom (id int PRIMARY KEY, one int SPARSE NULL, two varchar(20) SPARSE NULL)`,
 	`INSERT INTO {s}.seldom VALUES (1, 5, NULL), (2, NULL, 'x'), (3, NULL, NULL)`,
+	`CREATE TABLE {s}.masked (id bigint IDENTITY(-5000000000, -7) NOT FOR REPLICATION PRIMARY KEY, a varchar(20) MASKED WITH (FUNCTION = 'default()'),
+		b varchar(20) COLLATE Latin1_General_BIN2 SPARSE MASKED WITH (FUNCTION = 'partial(1, "x''y""z", 0)') NULL, c nvarchar(20) MASKED WITH (FUNCTION = 'email()') NOT NULL, d int MASKED WITH (FUNCTION = 'random(-1, 12)'),
+		e money MASKED WITH (FUNCTION = 'random(1234567.8912, 12345678901.2345)'), f float MASKED WITH (FUNCTION = 'random(0.000001, 123456789.5)'), g decimal(38, 10) MASKED WITH (FUNCTION = 'random(0.1, 123456789012345.5)'),
+		h bigint MASKED WITH (FUNCTION = 'random(1, 9223372036854775807)'))`,
+	`INSERT INTO {s}.masked (a, b, c, d) VALUES ('seen', 'seen', N'seen@example.com', 5)`,
+	`CREATE TABLE {s}.numbered (id decimal(38, 0) IDENTITY(-99999999999999999999999999999999999999, 12345678901234567890), twice AS (kept * 2) PERSISTED NOT NULL, kept int NOT NULL,
+		CONSTRAINT numbered_key UNIQUE NONCLUSTERED (kept) WITH (IGNORE_DUP_KEY = ON))`,
+	`INSERT INTO {s}.numbered (kept) VALUES (3), (4)`,
+	`CREATE TABLE {s}.numbered_down (id numeric(9, 0) IDENTITY(7, -3), a tinyint)`,
+	`CREATE TABLE {s}.held (id int CONSTRAINT held_id CHECK NOT FOR REPLICATION (id > 0), p int, CONSTRAINT held_p FOREIGN KEY (p) REFERENCES {s}.parent (other) NOT FOR REPLICATION)`,
+	`ALTER TABLE {s}.held NOCHECK CONSTRAINT held_id`,
+	`CREATE TRIGGER {s}.held_asleep ON {s}.held AFTER INSERT AS SELECT 1 AS one`,
+	`DISABLE TRIGGER {s}.held_asleep ON {s}.held`,
+	`CREATE PARTITION FUNCTION by_hundred (int) AS RANGE RIGHT FOR VALUES (100, 200)`,
+	`CREATE PARTITION SCHEME hundreds AS PARTITION by_hundred ALL TO ([PRIMARY])`,
+	`CREATE TABLE {s}.parted (id int NOT NULL, a int, INDEX parted_a NONCLUSTERED (a)) ON hundreds (id)`,
+	`INSERT INTO {s}.parted VALUES (1, 1), (150, 2), (250, 3)`,
+	`CREATE TABLE {s}.versioned (id int PRIMARY KEY, a datetime2 GENERATED ALWAYS AS ROW START HIDDEN NOT NULL, b datetime2 GENERATED ALWAYS AS ROW END NOT NULL, PERIOD FOR SYSTEM_TIME (a, b))
+		WITH (SYSTEM_VERSIONING = ON (HISTORY_TABLE = {s}.versions))`,
+	`INSERT INTO {s}.versioned (id) VALUES (1), (2)`,
+	`DELETE {s}.versioned WHERE id = 2`,
+	`CREATE TABLE {s}.shaped (id int IDENTITY PRIMARY KEY, path hierarchyid, flat geometry, round geography)`,
+	`INSERT INTO {s}.shaped (path, flat, round) VALUES ('/', geometry::STGeomFromText('POINT (65.3090667724609375 -0.1)', 0), geography::Point(47.6, -122.3, 4326)),
+		('/1/-3.2/', geometry::STGeomFromText('COMPOUNDCURVE ((0 0, 1 1), CIRCULARSTRING (1 1, 2 2, 3 1), (3 1, 4 1))', 3857), geography::STGeomFromText('FULLGLOBE', 4326)),
+		('/5000000000/', geometry::STGeomFromText('GEOMETRYCOLLECTION (POINT EMPTY, LINESTRING (0 0 1 2, 1 1 3 4), MULTIPOLYGON (((0 0, 1 0, 1 1, 0 0))))', 0), geography::STGeomFromText('LINESTRING (1 2 3, 4 5 6, 7 8)', 4326)), (NULL, NULL, NULL)`,
 	`CREATE SEQUENCE {s}.ticket AS int START WITH 5`,
 	`CREATE SYNONYM {s}.parents FOR {s}.parent`,
 	`CREATE PROCEDURE {s}.nothing AS SELECT 1 AS one`,
@@ -100,9 +125,10 @@ func TestBackup(t *testing.T) {
 // changed compares two backups of one database, taken before and after rows of its table child were changed.
 func changed(t *testing.T, was, is datacompare.Side) {
 	t.Helper()
+	keyless := []string{"columnar", "loose", "held", "numbered", "numbered_down", "parted", "versions"}
 	var specs []datacompare.Spec
 	for _, name := range is.DB.(engine.WrittenSource).DataTables() {
-		specs = append(specs, datacompare.Spec{Source: name, Target: name, Whole: name == "columnar" || name == "loose"})
+		specs = append(specs, datacompare.Spec{Source: name, Target: name, Whole: slices.Contains(keyless, name)})
 	}
 	plan, err := datacompare.NewPlan(t.Context(), was, is, specs, true)
 	if err != nil {
@@ -200,18 +226,10 @@ func alike(t *testing.T, live place, backup backupFile) {
 		}
 		r.ClearSizeBytes()
 		r.ClearTotalSizeBytes()
-		r.SetTriggers(nil)
-		// The clauses that only a schema compare reads are not taken from a backup.
-		for _, c := range r.GetColumns() {
-			c.ClearBeyond()
-			c.ClearCollation()
-		}
-		for _, c := range r.GetConstraints() {
-			c.ClearBeyond()
-		}
 		for _, d := range []*dbselectv1.RelationDetails{r, own} {
 			slices.SortStableFunc(d.GetConstraints(), func(a, b *dbselectv1.Constraint) int { return strings.Compare(a.GetName(), b.GetName()) })
 			slices.SortStableFunc(d.GetIndexes(), func(a, b *dbselectv1.Index) int { return strings.Compare(a.GetName(), b.GetName()) })
+			slices.SortStableFunc(d.GetTriggers(), func(a, b *dbselectv1.Trigger) int { return strings.Compare(a.GetName(), b.GetName()) })
 		}
 		want, got := said(r), said(own)
 		for i := range max(len(want), len(got)) {
@@ -290,6 +308,19 @@ func sameRows(t *testing.T, live place, backup backupFile, name string) {
 		}
 		selected, names = append(selected, expr), append(names, c.Name)
 		of[0], of[1] = append(of[0], c), append(of[1], own)
+		// What another engine is given in its place.
+		if _, as, words, ok := live.db.Carry(c); ok {
+			_, ownAs, ownWords, _ := backup.DB.Carry(own)
+			if words != ownWords {
+				t.Errorf("%s.%s is carried as %q, not %q", name, c.Name, ownWords, words)
+			}
+			expr := d.Quote(c.Name)
+			if as.Read != nil {
+				expr = as.Read(expr)
+			}
+			selected, names = append(selected, expr), append(names, c.Name)
+			of[0], of[1] = append(of[0], as), append(of[1], ownAs)
+		}
 	}
 	statement := engine.DataStatement{SQL: "SELECT " + strings.Join(selected, ", ") + " FROM " + d.Quote(live.schema, name), Rows: &engine.DataRows{Table: name, Columns: names}}
 	rows := func(db engine.ConvertSource, columns []engine.DataColumn) []string {

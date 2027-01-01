@@ -16,13 +16,13 @@ Full and differential backups of SQL Server 2017 and later open, with or without
 
 These parts of one aren't read, and dbSelect names each one it finds:
 
-| Not read                                      | What you see                                |
-| --------------------------------------------- | ------------------------------------------- |
-| Memory-optimized tables                       | The table's columns, and why it has no rows |
-| `FILESTREAM` columns                          | The table's other columns                   |
-| Computed columns that aren't stored           | The table's other columns                   |
-| Log, file, and filegroup backups              | The file doesn't open                       |
-| Backups compressed by Intel QuickAssist (QAT) | The file doesn't open                       |
+| Not read                                      | What you see                                           |
+| --------------------------------------------- | ------------------------------------------------------ |
+| Memory-optimized tables                       | The table's columns, and why it has no rows            |
+| `FILESTREAM` columns                          | The table's other columns                              |
+| Computed columns that aren't stored           | The table's other columns, and the column's expression |
+| Log, file, and filegroup backups              | The file doesn't open                                  |
+| Backups compressed by Intel QuickAssist (QAT) | The file doesn't open                                  |
 
 ## Open an encrypted backup
 
@@ -57,13 +57,15 @@ One certificate is used at a time. If the backup and the database in it were enc
   alt="A backup's first tab: whole and of one moment, taken by SQL Server 2025, with three tables and a view in the sidebar."
 />
 
-### Tables written to during the backup
+### Tables that may differ from a restore
 
 SQL Server keeps running while it takes a backup, so a busy table's pages can be from different moments. A restore puts that right with the log at the backup's end. dbSelect reads the log to find those tables, and doesn't replay it.
 
-Each one is marked **written to**, and listed on **This backup**. Its rows may be missing, doubled, or older than a restore would give, and dbSelect asks before it compares or exports them. Restore the backup when you need such a table exactly.
+Each one is marked **may differ**, and listed on **This backup**. Its rows may be missing, doubled, or older than a restore would give, and dbSelect asks before it compares or exports them. Restore the backup when you need such a table exactly.
 
-A table without the mark holds the rows a restore would give.
+With accelerated database recovery, which Azure SQL Managed Instance always uses, a rollback leaves its rows in the table until the server cleans them up, usually within minutes. dbSelect finds those rows, and marks the tables that hold them. If there were such rollbacks, it reads every table once, so a large backup's marks take longer to settle.
+
+A table without the mark holds the rows a restore would give. To get a backup with fewer marks, take it at a quiet time.
 
 ### Several backups in one file
 
@@ -78,6 +80,10 @@ A backup whose copy stopped early opens if the part that lists the tables is the
 Tables open at once, whatever the backup's size. Rows come in the order of the table's clustered index, and browsing works as for [any table](/docs/tables).
 
 A long table's count starts with **~** until it's read to its end.
+
+A `hierarchyid` is shown as its path, such as `/1/3/`, and a `geometry` or `geography` as its well-known text, such as `POINT (1 2)`, the way the server that took the backup writes them. A value dbSelect can't read for certain says so, and shows its bytes.
+
+**Structure** shows a table as it was declared, with its keys, indexes, defaults, computed columns, collations, and masks.
 
 Views, procedures, functions, and triggers show their text, and nothing runs. An encrypted one says so.
 
@@ -111,8 +117,8 @@ Compare the backup with the live database, and write only the rows you choose.
 />
 
 <Note>
-  Until the backup's log is read, comparing waits: only the log says which tables were written to
-  during the backup.
+  Until the backup's log is read, comparing waits: only the log says which tables may differ from a
+  restore during the backup.
 </Note>
 
 ## Compare it with an older backup
@@ -140,12 +146,11 @@ Tables move with their rows, keys, indexes, defaults, checks, and comments. View
 
 Some of a backup converts otherwise than a live SQL Server does:
 
-| In the backup                              | In the new database                                                     |
-| ------------------------------------------ | ----------------------------------------------------------------------- |
-| A table written to during the backup       | It's converted as the backup holds it, and the plan names it in a note  |
-| A table that isn't read, or is cut short   | It's left behind, with the reason                                       |
-| A computed column that isn't stored        | It's left behind, with its expression                                   |
-| `hierarchyid`, `geometry`, and `geography` | The bytes SQL Server stores, not the path or the well-known text of one |
+| In the backup                            | In the new database                                                    |
+| ---------------------------------------- | ---------------------------------------------------------------------- |
+| A table that may differ from a restore   | It's converted as the backup holds it, and the plan names it in a note |
+| A table that isn't read, or is cut short | It's left behind, with the reason                                      |
+| A computed column that isn't stored      | It's left behind, with its expression                                  |
 
 ## What stays on your machine
 

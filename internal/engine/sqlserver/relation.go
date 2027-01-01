@@ -250,7 +250,7 @@ func (d *DB) Relation(ctx context.Context, schema, name string) (*dbselectv1.Rel
 	finish()
 
 	var index *dbselectv1.Index
-	filters, options, descending := map[string]string{}, map[string]string{}, map[string][]string{}
+	parts := &IndexParts{Filters: map[string]string{}, Options: map[string]string{}, Descending: map[string][]string{}}
 	err = d.each(ctx, indexesSQL, target, func(rows *sql.Rows) error {
 		var indexName, method, columnName, filter string
 		var unique, primary, filterHidden, included, descends, ignores bool
@@ -265,9 +265,9 @@ func (d *DB) Relation(ctx context.Context, schema, name string) (*dbselectv1.Rel
 				Primary: proto.Bool(primary),
 				Method:  proto.String(method),
 			}.Build()
-			filters[indexName] = filter
+			parts.Filters[indexName] = filter
 			if ignores {
-				options[indexName] = ignoresDuplicates
+				parts.Options[indexName] = IgnoresDuplicates
 			}
 			r.SetIndexes(append(r.GetIndexes(), index))
 		}
@@ -281,7 +281,7 @@ func (d *DB) Relation(ctx context.Context, schema, name string) (*dbselectv1.Rel
 		}
 		index.SetColumns(append(index.GetColumns(), columnName))
 		if descends {
-			descending[indexName] = append(descending[indexName], columnName)
+			parts.Descending[indexName] = append(parts.Descending[indexName], columnName)
 		}
 		if primary {
 			r.SetPrimaryKey(index.GetColumns())
@@ -291,22 +291,10 @@ func (d *DB) Relation(ctx context.Context, schema, name string) (*dbselectv1.Rel
 	if err != nil {
 		return nil, fmt.Errorf("failed to describe indexes: %w", err)
 	}
-	ordered, err := d.columnstoreOrder(ctx, r.GetIndexes(), id)
-	if err != nil {
+	if parts.Ordered, err = d.columnstoreOrder(ctx, r.GetIndexes(), id); err != nil {
 		return nil, err
 	}
-	rel := quote(schema, name)
-	for _, c := range r.GetConstraints() {
-		if i := slices.IndexFunc(r.GetIndexes(), func(i *dbselectv1.Index) bool { return i.GetName() == c.GetName() }); i >= 0 {
-			c.SetBeyond(strings.TrimSpace(keyBeyond(c.GetKind(), r.GetIndexes()[i], descending[c.GetName()]) + " " + options[c.GetName()]))
-		}
-	}
-	for _, index := range r.GetIndexes() {
-		index.SetDefinition(indexDefinition(rel, index, descending[index.GetName()], ordered[index.GetName()], filters[index.GetName()]))
-		if options[index.GetName()] != "" {
-			index.SetDefinition(index.GetDefinition() + " " + options[index.GetName()])
-		}
-	}
+	parts.describe(r)
 
 	err = d.each(ctx, triggersSQL, target, func(rows *sql.Rows) error {
 		var triggerName, triggerDefinition string
@@ -344,20 +332,7 @@ func (d *DB) temporal(ctx context.Context, r *dbselectv1.RelationDetails, id int
 		if err := rows.Scan(&historySchema, &history, &schema, &name); err != nil {
 			return err
 		}
-		if name != "" {
-			written := quote(name)
-			if schema != r.GetSchema() {
-				name, written = schema+"."+name, quote(schema, name)
-			}
-			r.SetHistoryOf(name)
-			r.SetOptions(historyOf + written)
-			return nil
-		}
-		written := quote(history)
-		if historySchema != r.GetSchema() {
-			written = quote(historySchema, history)
-		}
-		r.SetOptions(versioned + " (HISTORY_TABLE = " + written + ")")
+		SetHistory(r, historySchema, history, schema, name)
 		return nil
 	})
 }
@@ -370,8 +345,8 @@ func versionedTable(options string) string {
 	return ""
 }
 
-// ignoresDuplicates is an index that leaves out a row it has already, and refuses none.
-const ignoresDuplicates = "WITH (IGNORE_DUP_KEY = ON)"
+// IgnoresDuplicates is an index that leaves out a row it has already, and refuses none.
+const IgnoresDuplicates = "WITH (IGNORE_DUP_KEY = ON)"
 
 // keyBeyond is what a key's index is that one made unasked is not.
 func keyBeyond(kind dbselectv1.ConstraintKind, index *dbselectv1.Index, descending []string) string {

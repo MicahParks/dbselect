@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"sync"
 	"sync/atomic"
 )
 
@@ -63,8 +64,9 @@ const (
 // Module is code: a view, a procedure, a function, or a trigger.
 type Module struct {
 	Schema, Name string
-	// Kind is one of those above, and On the table a trigger is on.
+	// Kind is one of those above, and On the table a trigger is on, which is of its schema. Disabled is one that does not run.
 	Kind, On string
+	Disabled bool
 	Text     string
 	// Unread is why there is no text.
 	Unread string
@@ -97,6 +99,7 @@ type Table struct {
 	partitions []*partition
 	db         *Database
 	order      tablePages
+	checked    checked
 }
 
 // Column is a column of a table, in the order of its Columns.
@@ -142,10 +145,22 @@ const (
 	columnComputed   = 0x10
 	columnFilestream = 0x20
 	columnPersisted  = 0x40
-	columnSparse     = 0x1000000
-	columnSet        = 0x2000000
-	columnBegins     = 0x10000000
-	columnEnds       = 0x20000000
+	columnHidden     = 0x2000
+	// columnUnreplicated is an identity's, NOT FOR REPLICATION.
+	columnUnreplicated = 0x10000
+	columnSparse       = 0x1000000
+	columnSet          = 0x2000000
+	columnBegins       = 0x10000000
+	columnEnds         = 0x20000000
+)
+
+// Status bits of a check, a foreign key, and a trigger.
+const (
+	objectDisabled     = 0x100
+	objectUnreplicated = 0x200
+	// These two are of an object's second status.
+	objectInMemory   = 0x8
+	objectSchemaOnly = 0x40
 )
 
 // userSysname is the number of the one type of the server's own that is another beneath.
@@ -195,7 +210,7 @@ func (d *declared) typeName() (name, base string) {
 
 func openDatabase(ctx context.Context, store *pageStore) (*Database, error) {
 	d := &Database{store: store, consistent: consistency{done: make(chan struct{})}}
-	c := &catalog{ctx: ctx, store: store}
+	c := &catalog{ctx: ctx, store: store, reads: new(sync.Map)}
 	if err := c.readBoot(d); err != nil {
 		return nil, err
 	}
@@ -295,7 +310,7 @@ func (d *Database) table(c *catalog, x *extras, o *object, schema string) (*Tabl
 			t.Left = append(t.Left, LeftColumn{column.name, "it is the set of the sparse columns, which are there each"})
 			continue
 		case column.status&columnFilestream != 0:
-			t.Left = append(t.Left, LeftColumn{column.name, "it is FILESTREAM data, which dbSelect does not read from a backup"})
+			t.Left = append(t.Left, LeftColumn{column.name, "it is FILESTREAM data, which the server keeps in files outside the database. Restore the backup to read it"})
 			continue
 		case x.encrypted[[2]int32{o.id, column.id}]:
 			t.Left = append(t.Left, LeftColumn{column.name, "it is encrypted by a key that is not in the backup (Always Encrypted)"})
@@ -340,8 +355,12 @@ func (d *Database) table(c *catalog, x *extras, o *object, schema string) (*Tabl
 		}
 	}
 	switch {
-	case o.status2&8 != 0:
-		t.Unread = "it is a memory-optimized table, whose rows are in files of their own that dbSelect does not read"
+	case o.status2&objectInMemory != 0:
+		// The rows since the last checkpoint of its files are in the log alone, which for a small table is all of them.
+		t.Unread = "it is a memory-optimized table, whose rows are in the log and in files of their own that dbSelect does not read. Restore the backup to a SQL Server to read it"
+		if o.status2&objectSchemaOnly != 0 {
+			t.Unread = "it is a memory-optimized table of DURABILITY = SCHEMA_ONLY, whose rows are in no backup: a restore makes it empty"
+		}
 	case len(sets) == 0:
 		t.Unread = "it has no rows of its own in the database: an external table's are elsewhere"
 	case len(t.Columns) == 0:

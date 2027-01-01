@@ -73,7 +73,7 @@ export function DumpChips() {
           className="chip chip-warning chip-button dump-chip"
           onClick={() => show()}
         >
-          <FontAwesomeIcon icon={faTriangleExclamation} /> written to meanwhile
+          <FontAwesomeIcon icon={faTriangleExclamation} /> may differ
         </button>
       )}
       {dump && isUnsettled(dump) && (
@@ -253,7 +253,7 @@ export function DumpMark({ schema, name }: { schema: string; name: string }) {
   }
   return table && table.doubt !== "" ? (
     <span className="chip chip-warning dump-mark" title={table.doubt}>
-      written to
+      may differ
     </span>
   ) : null;
 }

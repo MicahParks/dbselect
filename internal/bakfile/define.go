@@ -22,6 +22,8 @@ type indexColumn struct {
 	order    int
 	down     bool
 	included bool
+	// sorts is the column's place in the order a columnstore is kept in, 0 where it has none.
+	sorts int
 }
 
 type foreignKey struct {
@@ -37,13 +39,16 @@ type extras struct {
 	// column's by its table's and its own.
 	texts, computed, filters map[[2]int32]string
 	encrypted                map[[2]int32]bool
+	masks                    map[[2]int32]*mask
 	added                    map[addedKey][]byte
 	foreign                  map[int32]*foreignKey
 	defaults                 map[[2]int32]int32
 	identity                 map[[2]int32][]byte
 	aliases                  map[int32]string
 	synonyms                 map[int32]string
-	children                 map[int32][]*object
+	// history is the table that keeps the old rows of another, by that one, and historyOf the other way.
+	history, historyOf map[int32]int32
+	children           map[int32][]*object
 	// comments are those of a table, by its number and 0, and of its columns.
 	comments map[[2]int32]string
 }
@@ -53,7 +58,8 @@ func (c *catalog) readExtras() (*extras, error) {
 		indexes: map[[2]int32]*tableIndex{}, byTable: map[int32][]*tableIndex{}, texts: map[[2]int32]string{}, computed: map[[2]int32]string{},
 		filters: map[[2]int32]string{}, encrypted: map[[2]int32]bool{}, added: map[addedKey][]byte{}, foreign: map[int32]*foreignKey{},
 		defaults: map[[2]int32]int32{}, identity: map[[2]int32][]byte{}, aliases: map[int32]string{}, synonyms: map[int32]string{},
-		children: map[int32][]*object{}, comments: map[[2]int32]string{},
+		children: map[int32][]*object{}, comments: map[[2]int32]string{}, masks: map[[2]int32]*mask{}, history: map[int32]int32{},
+		historyOf: map[int32]int32{},
 	}
 	for _, id := range c.order {
 		if o := c.objects[id]; o.parent != 0 {
@@ -82,7 +88,9 @@ func (c *catalog) readExtras() (*extras, error) {
 		if index == nil || status&2 == 0 {
 			return nil
 		}
-		index.columns = append(index.columns, indexColumn{int32(r.number("intprop")), int(r.number("tinyprop1")), status&4 != 0, status&0x10 != 0})
+		index.columns = append(index.columns, indexColumn{
+			int32(r.number("intprop")), int(r.number("tinyprop1")), status&4 != 0, status&0x10 != 0, int(r.number("tinyprop4")),
+		})
 		return nil
 	})
 	if err != nil {
@@ -101,6 +109,8 @@ func (c *catalog) readExtras() (*extras, error) {
 		switch {
 		case class == 115 && r.number("valnum") == 0:
 			x.encrypted[at] = true
+		case class == 120 && r.number("valnum") >= 0 && r.number("valnum") <= 3:
+			return x.mask(at, int(r.number("valnum")), r.bytes("value"))
 		case class == 4 && r.number("valnum") == 0:
 			if of, v, err := variant(r.bytes("value")); err == nil && of.kind == typeNvarchar {
 				x.synonyms[at[0]] = wide(v)
@@ -130,6 +140,10 @@ func (c *catalog) readExtras() (*extras, error) {
 	}
 	err = c.table("syssingleobjrefs", func(r *systemRow) error {
 		class := r.number("class")
+		if class == 112 {
+			keeps, of := int32(r.number("depid")), int32(r.number("indepid"))
+			x.history[of], x.historyOf[keeps] = keeps, of
+		}
 		if class != 28 && class != 29 {
 			return nil
 		}
@@ -201,6 +215,28 @@ func (c *catalog) readExtras() (*extras, error) {
 	})
 }
 
+// mask keeps one value of a column's mask: its function first, and then each of its arguments.
+func (x *extras) mask(at [2]int32, number int, value []byte) error {
+	if len(value) == 0 {
+		return nil
+	}
+	of, v, err := variant(value)
+	if err != nil {
+		return err
+	}
+	m := x.masks[at]
+	if m == nil {
+		m = &mask{}
+		x.masks[at] = m
+	}
+	if number > 0 {
+		m.arguments[number-1] = argument{of.kind, slices.Clone(v)}
+	} else if of.kind == typeInt && len(v) == 4 {
+		m.function = int64(i32(v, 0))
+	}
+	return nil
+}
+
 // moduleText is code as it is stored: in one byte a letter where it can be, and else in two.
 func moduleText(flags, b []byte) (string, error) {
 	if len(flags) > 0 {
@@ -240,7 +276,7 @@ func (x *extras) module(c *catalog, o *object, schema string) *Module {
 		// A procedure is one of a group by its number, which is 1.
 		m.Text = cmp.Or(m.Text, x.texts[[2]int32{o.id, 1}])
 	case "TR", "TA":
-		m.Kind = Trigger
+		m.Kind, m.Disabled = Trigger, o.status&objectDisabled != 0
 		if on := c.objects[o.parent]; on != nil {
 			m.On = on.name
 		}

@@ -80,7 +80,7 @@ func TestBackupConvertsInDoubt(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			out, _ := converted(t, db, "sales", convert.Spec{Tables: tt.tables})
-			if named := strings.Contains(strings.Join(out.Plan.Notes, " "), "in orders: the database was written to while the backup was taken"); named != tt.named {
+			if named := strings.Contains(strings.Join(out.Plan.Notes, " "), "in orders: what was written to while the backup was taken"); named != tt.named {
 				t.Errorf("the plan says %q", out.Plan.Notes)
 			}
 		})

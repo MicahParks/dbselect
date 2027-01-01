@@ -1,6 +1,7 @@
 package sqlserver
 
 import (
+	"context"
 	"database/sql"
 	"encoding/hex"
 	"fmt"
@@ -59,53 +60,61 @@ var backupForms = map[string]struct {
 	"striped":      {files: 3, with: "COMPRESSION"},
 }
 
+// backedUp makes a database to back up, and gives it, what runs a statement in it, and what takes a backup of it into files.
+func backedUp(t *testing.T, url, name string) (db *sql.DB, run func(statement string), take func(form string, files int, with string) []string) {
+	t.Helper()
+	as := func(database string) string {
+		return strings.Replace(enginetest.As(t, url, "sa", "Dbselect-sa-1"), "database=dbselect", "database="+database, 1)
+	}
+	admin := enginetest.OpenURL(t, Driver{}, as("master"))
+	drop := []string{
+		"IF DB_ID('" + name + "') IS NOT NULL ALTER DATABASE " + name + " SET SINGLE_USER WITH ROLLBACK IMMEDIATE",
+		"IF DB_ID('" + name + "') IS NOT NULL DROP DATABASE " + name,
+	}
+	enginetest.Exec(t, admin, append(drop, "CREATE DATABASE "+name, "ALTER DATABASE "+name+" SET RECOVERY SIMPLE")...)
+	t.Cleanup(func() { enginetest.Try(t, admin, drop...) })
+	db, err := sql.Open("sqlserver", as(name))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	run = func(statement string) {
+		t.Helper()
+		if _, err := db.ExecContext(t.Context(), statement); err != nil {
+			t.Fatalf("%.60s: %v", statement, err)
+		}
+	}
+	folder := t.TempDir()
+	return db, run, func(form string, files int, with string) []string {
+		t.Helper()
+		var disks, paths, there []string
+		for i := range files {
+			file := fmt.Sprintf("%s_%s_%d.bak", name, form, i)
+			there = append(there, "/var/opt/mssql/data/"+file)
+			disks = append(disks, "DISK = '"+there[i]+"'")
+			paths = append(paths, filepath.Join(folder, file))
+		}
+		run("BACKUP DATABASE " + name + " TO " + strings.Join(disks, ", ") + " WITH INIT, FORMAT, " + with)
+		for i, at := range there {
+			var b []byte
+			if err := db.QueryRowContext(t.Context(), "SELECT BulkColumn FROM OPENROWSET(BULK '"+at+"', SINGLE_BLOB) f").Scan(&b); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(paths[i], b, 0o600); err != nil {
+				t.Fatal(err)
+			}
+			run("EXEC master.sys.xp_delete_files '" + at + "'")
+		}
+		return paths
+	}
+}
+
 // TestBackupRead reads the server's own backups, and compares every row with what the server selects.
 func TestBackupRead(t *testing.T) {
 	eachServer(t, func(t *testing.T, year, url string) {
-		const name = "dbselect_backup"
-		admin := enginetest.OpenURL(t, Driver{}, strings.Replace(enginetest.As(t, url, "sa", "Dbselect-sa-1"), "database=dbselect", "database=master", 1))
-		drop := []string{
-			"IF DB_ID('" + name + "') IS NOT NULL ALTER DATABASE " + name + " SET SINGLE_USER WITH ROLLBACK IMMEDIATE",
-			"IF DB_ID('" + name + "') IS NOT NULL DROP DATABASE " + name,
-		}
-		enginetest.Exec(t, admin, append(drop, "CREATE DATABASE "+name, "ALTER DATABASE "+name+" SET RECOVERY SIMPLE")...)
-		t.Cleanup(func() { enginetest.Try(t, admin, drop...) })
-		db, err := sql.Open("sqlserver", strings.Replace(enginetest.As(t, url, "sa", "Dbselect-sa-1"), "database=dbselect", "database="+name, 1))
-		if err != nil {
-			t.Fatal(err)
-		}
-		t.Cleanup(func() { _ = db.Close() })
-		run := func(statement string) {
-			t.Helper()
-			if _, err := db.ExecContext(t.Context(), statement); err != nil {
-				t.Fatalf("%.60s: %v", statement, err)
-			}
-		}
+		db, run, take := backedUp(t, url, "dbselect_backup")
 		for _, statement := range backupSetup {
 			run(statement)
-		}
-		folder := t.TempDir()
-		take := func(form string, files int, with string) []string {
-			t.Helper()
-			var disks, paths, there []string
-			for i := range files {
-				file := fmt.Sprintf("%s_%s_%d.bak", name, form, i)
-				there = append(there, "/var/opt/mssql/data/"+file)
-				disks = append(disks, "DISK = '"+there[i]+"'")
-				paths = append(paths, filepath.Join(folder, file))
-			}
-			run("BACKUP DATABASE " + name + " TO " + strings.Join(disks, ", ") + " WITH INIT, FORMAT, " + with)
-			for i, at := range there {
-				var b []byte
-				if err := db.QueryRowContext(t.Context(), "SELECT BulkColumn FROM OPENROWSET(BULK '"+at+"', SINGLE_BLOB) f").Scan(&b); err != nil {
-					t.Fatal(err)
-				}
-				if err := os.WriteFile(paths[i], b, 0o600); err != nil {
-					t.Fatal(err)
-				}
-				run("EXEC master.sys.xp_delete_files '" + at + "'")
-			}
-			return paths
 		}
 		for form, c := range backupForms {
 			sameRows(t, db, form, take(form, c.files, c.with))
@@ -139,38 +148,7 @@ func sameRows(t *testing.T, db *sql.DB, form string, paths []string) {
 			t.Errorf("%s: %s is in doubt or not read: %s %s %v %v", form, table.Name, doubt, table.Unread, table.Left, err)
 			continue
 		}
-		var list []string
-		for _, c := range table.Columns {
-			column := quote(c.Name)
-			switch c.Base {
-			case "float", "real":
-				column = "CONVERT(VARCHAR(MAX), CONVERT(VARBINARY(8), " + column + "), 2)"
-			case "binary", "varbinary":
-				column = "CONVERT(VARCHAR(MAX), " + column + ", 2)"
-			case "money", "smallmoney":
-				column = "CONVERT(VARCHAR(40), " + column + ", 2)"
-			case "date", "time", "datetime", "smalldatetime", "datetime2", "datetimeoffset":
-				column = "CONVERT(VARCHAR(40), " + column + ", 121)"
-			default:
-				column = "CONVERT(NVARCHAR(MAX), " + column + ")"
-			}
-			list = append(list, "COALESCE("+column+", N'NULL')")
-		}
-		rows, err := db.QueryContext(t.Context(), "SELECT CONCAT("+strings.Join(list, ", N'|', ")+", N'|') FROM "+quote(table.Name))
-		if err != nil {
-			t.Fatal(err)
-		}
-		var want []string
-		for rows.Next() {
-			var row string
-			if err := rows.Scan(&row); err != nil {
-				t.Fatal(err)
-			}
-			want = append(want, row)
-		}
-		if err := rows.Err(); err != nil {
-			t.Fatal(err)
-		}
+		want := servedRows(t, db, table)
 		got, err := backupRows(t, table)
 		if err != nil {
 			t.Errorf("%s: %s: after %d rows: %v", form, table.Name, len(got), err)
@@ -194,7 +172,53 @@ func sameRows(t *testing.T, db *sql.DB, form string, paths []string) {
 	}
 }
 
-// backupRows are a table's rows in the text sameRows asks the server for.
+// servedRows are a table's rows as the server has them, in the text backupRows gives them.
+func servedRows(t *testing.T, db *sql.DB, table *bakfile.Table) []string {
+	t.Helper()
+	rows, err := askedRows(t.Context(), db, table)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return rows
+}
+
+func askedRows(ctx context.Context, db *sql.DB, table *bakfile.Table) ([]string, error) {
+	var list []string
+	for _, c := range table.Columns {
+		column := quote(c.Name)
+		switch c.Base {
+		case "float", "real":
+			column = "CONVERT(VARCHAR(MAX), CONVERT(VARBINARY(8), " + column + "), 2)"
+		case "binary", "varbinary":
+			column = "CONVERT(VARCHAR(MAX), " + column + ", 2)"
+		case "money", "smallmoney":
+			column = "CONVERT(VARCHAR(40), " + column + ", 2)"
+		case "date", "time", "datetime", "smalldatetime", "datetime2", "datetimeoffset":
+			column = "CONVERT(VARCHAR(40), " + column + ", 121)"
+		default:
+			column = "CONVERT(NVARCHAR(MAX), " + column + ")"
+		}
+		list = append(list, "COALESCE("+column+", N'NULL')")
+	}
+	rows, err := db.QueryContext(ctx, "SELECT CONCAT("+strings.Join(list, ", N'|', ")+", N'|') FROM "+quote(table.Name))
+	if err != nil {
+		return nil, err
+	}
+	var want []string
+	for rows.Next() {
+		var row string
+		if err := rows.Scan(&row); err != nil {
+			return nil, err
+		}
+		want = append(want, row)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return want, nil
+}
+
+// backupRows are a table's rows in the text servedRows asks the server for.
 func backupRows(t *testing.T, table *bakfile.Table) ([]string, error) {
 	t.Helper()
 	rows, err := table.Scan(t.Context(), 0)

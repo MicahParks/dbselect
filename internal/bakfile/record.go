@@ -245,9 +245,16 @@ func (r *record) read(l *layout, p page, at int) (bool, error) {
 	return r.readPlain(l, p[at:end])
 }
 
+// standing is a row that is not compressed, and not one deleted or a pointer to where it is now. One deleted after it
+// moved keeps its kind, and only its second byte says so.
+func standing(b []byte) bool {
+	kind := b[0] >> 1 & 7
+	return kind == recordRow || kind == recordForwarded && b[1]&1 == 0
+}
+
 func (r *record) readPlain(l *layout, b []byte) (bool, error) {
 	kind := b[0] >> 1 & 7
-	if kind != recordRow && kind != recordForwarded {
+	if !standing(b) {
 		return false, nil
 	}
 	r.reset(len(l.columns))

@@ -15,7 +15,7 @@ export function fileMark(connection: Connection, dump: string): string {
   return isBackup(connection) ? BACKUP_MARK : dump;
 }
 
-/** doubtful are a backup's tables that were written to while it was taken, or may have been. */
+/** doubtful are a backup's tables that may not hold the rows a restore would give. */
 export function doubtful(dump: Dump): DumpTable[] {
   return dump.tables.filter((t) => t.doubt !== "");
 }
@@ -23,7 +23,7 @@ export function doubtful(dump: Dump): DumpTable[] {
 /** judging is why what takes a table's rows for good waits, or empty once the backup's log is read. */
 export function judging(dump: Dump | undefined): string {
   return dump?.backup?.judging
-    ? "The backup's log is still being read. It says which tables were written to while the backup was taken."
+    ? "The backup's log is still being read. It says which tables a restore would change."
     : "";
 }
 
@@ -35,7 +35,7 @@ export function doubtWords(tables: DumpTable[]): string {
   if (tables.length > NAMED) {
     names.push(countOf(tables.length - NAMED, "more table", "more tables"));
   }
-  return `${listOf(names)} ${tables.length === 1 ? "was" : "were"} written to while the backup was taken, or may have been. A restore could give other rows.`;
+  return `${listOf(names)} may hold other rows than a restore would give.`;
 }
 
 /** sentence is a reason as one of its own: "It is a columnstore table." */

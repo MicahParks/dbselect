@@ -62,7 +62,7 @@ func (s *pageStore) readAway(b []byte, units [2]uint64, what string) (out []byte
 		}
 		return l.out, true, nil
 	case len(b) == 48 && u32(b, 0) == 3:
-		return nil, false, unread("%s is FILESTREAM data, which dbSelect does not read from a backup", what)
+		return nil, false, unread("%s is FILESTREAM data, which the server keeps in files outside the database. Restore the backup to read it", what)
 	}
 	return nil, false, damaged("%s is held in a way there is not", what)
 }

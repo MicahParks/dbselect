@@ -443,7 +443,7 @@ func (r *Rows) step() bool {
 			if kind := b >> 2 & 7; b&1 != 0 && kind != 0 && kind != 4 {
 				continue
 			}
-		} else if kind := b >> 1 & 7; kind != recordRow && kind != recordForwarded {
+		} else if !standing(r.page[at:]) {
 			continue
 		}
 		r.where, r.read = at, false

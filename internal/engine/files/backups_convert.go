@@ -130,7 +130,10 @@ func (d *backupConvert) relation(s *backupSource, t *backupTable) *dbselectv1.Re
 	for i, c := range shape.Columns {
 		column := dbselectv1.ColumnDetails_builder{
 			Name: &c.Name, Ordinal: proto.Uint32(uint32(i + 1)), DataType: proto.String(cmp.Or(c.Alias, c.Type, "varbinary(max)")), Nullable: &c.Nullable,
-			PrimaryKey: proto.Bool(slices.Contains(out.PrimaryKey, c.Name)), Comment: &c.Comment,
+			PrimaryKey: proto.Bool(slices.Contains(out.PrimaryKey, c.Name)), Comment: &c.Comment, Beyond: proto.String(c.Clauses(true)),
+		}
+		if c.Collation != "" && c.Collation != s.backup.Collation() && c.Alias == "" && c.Type != "sysname" {
+			column.Collation = proto.String("COLLATE " + c.Collation)
 		}
 		switch {
 		case c.Computed != "":
@@ -143,21 +146,24 @@ func (d *backupConvert) relation(s *backupSource, t *backupTable) *dbselectv1.Re
 		}
 		out.Columns = append(out.Columns, column.Build())
 	}
-	descending, filters := map[string][]string{}, map[string]string{}
+	parts := &sqlserver.IndexParts{Filters: map[string]string{}, Options: map[string]string{}, Descending: map[string][]string{}, Ordered: map[string][]string{}}
 	var hidden []string
 	for _, i := range shape.Indexes {
 		index := dbselectv1.Index_builder{Name: &i.Name, Unique: &i.Unique, Primary: &i.Primary, Method: &i.Kind, Include: i.Include}
 		for _, c := range i.Columns {
 			index.Columns = append(index.Columns, c.Name)
 			if c.Descending {
-				descending[i.Name] = append(descending[i.Name], c.Name)
+				parts.Descending[i.Name] = append(parts.Descending[i.Name], c.Name)
 			}
 		}
 		if i.Filtered && i.Filter == "" {
 			hidden = append(hidden, "the condition of the index "+i.Name+" is not in the backup")
 			continue
 		}
-		filters[i.Name] = i.Filter
+		parts.Filters[i.Name], parts.Ordered[i.Name] = i.Filter, i.Order
+		if i.Ignores {
+			parts.Options[i.Name] = sqlserver.IgnoresDuplicates
+		}
 		out.Indexes = append(out.Indexes, index.Build())
 		if i.Primary || i.Key {
 			kind := dbselectv1.ConstraintKind_CONSTRAINT_KIND_UNIQUE
@@ -174,18 +180,32 @@ func (d *backupConvert) relation(s *backupSource, t *backupTable) *dbselectv1.Re
 		}
 		out.Constraints = append(out.Constraints, dbselectv1.Constraint_builder{
 			Name: &c.Name, Kind: dbselectv1.ConstraintKind_CONSTRAINT_KIND_CHECK.Enum(), Check: &c.Condition, Definition: &c.Condition,
+			Beyond: proto.String(c.Clauses()),
 		}.Build())
 	}
 	for _, c := range shape.ForeignKeys {
 		out.Constraints = append(out.Constraints, dbselectv1.Constraint_builder{
 			Name: &c.Name, Kind: dbselectv1.ConstraintKind_CONSTRAINT_KIND_FOREIGN_KEY.Enum(), Columns: c.Columns, ReferencedColumns: c.To,
 			ReferencedSchema: proto.String(s.schemas[c.Schema]), ReferencedTable: &c.Table, OnDelete: &c.OnDelete, OnUpdate: &c.OnUpdate,
+			Beyond: proto.String(c.Clauses()),
 		}.Build())
+	}
+	for _, m := range s.backup.Modules {
+		if m.Kind == bakfile.Trigger && m.Schema == t.Table.Schema && m.On == t.Table.Name {
+			out.Triggers = append(out.Triggers, dbselectv1.Trigger_builder{
+				Name: &m.Name, Definition: proto.String(strings.TrimSpace(m.Shown())), Enabled: proto.Bool(!m.Disabled),
+			}.Build())
+		}
 	}
 	slices.SortStableFunc(out.Constraints, func(a, b *dbselectv1.Constraint) int { return strings.Compare(a.GetName(), b.GetName()) })
 	out.Unreadable = proto.String(strings.Join(hidden, "; "))
 	r := out.Build()
-	sqlserver.Describe(r, descending, filters)
+	sqlserver.Describe(r, parts)
+	if h := shape.History; h != nil {
+		sqlserver.SetHistory(r, s.schemas[h.Schema], h.Name, "", "")
+	} else if h := shape.HistoryOf; h != nil {
+		sqlserver.SetHistory(r, "", "", s.schemas[h.Schema], h.Name)
+	}
 	r.SetDefinition("")
 	return r
 }
@@ -243,18 +263,13 @@ func rowKeyOf(shape *bakfile.Shape) []string {
 	return out
 }
 
-// Carry keeps what only a server turns into another form as the backup holds it: a path of a hierarchy and a shape as
-// their bytes.
+// Carry gives a path of a hierarchy and a shape as the text that SQL Server's own reader carries them as.
 func (d *backupConvert) Carry(c engine.DataColumn) (engine.ColumnType, engine.DataColumn, string, bool) {
 	if c.Type.Kind == engine.KindNone {
 		// A column whose values are not read says another reason than its type's.
 		if _, own, _ := d.ColumnType(c.Declared); own.Type.Why != c.Type.Why {
 			return engine.ColumnType{}, c, "", false
 		}
-	}
-	if own := c.Type.Own; own == "hierarchyid" || own == "geometry" || own == "geography" {
-		c.Type, c.Read, c.Write, c.Order = engine.DataType{Kind: engine.KindBytes}, nil, nil, nil
-		return engine.ColumnType{Kind: engine.KindBytes}, c, "the bytes the backup holds for it", true
 	}
 	return d.ConvertTypes.Carry(c)
 }
@@ -349,7 +364,7 @@ func (r *backupRowReader) ReadData(ctx context.Context, st engine.DataStatement,
 		}
 		keep = set.Has
 	}
-	values := t.valuesOf(places, func(out []byte, at, i int, v bakfile.Value) []byte {
+	values := t.valuesOf(places, func(out []byte, at, i int, v bakfile.Value) ([]byte, error) {
 		return t.appendGiven(out, at, v, columns[i].Type.Kind)
 	})
 	if st.Rows.Key != nil {
@@ -397,19 +412,23 @@ func (t *backupTable) whole(ctx context.Context) error {
 }
 
 // appendGiven is a value as SQL Server's own reader gives it to a copy. as is the kind of the column it is read as.
-func (t *backupTable) appendGiven(out []byte, at int, v bakfile.Value, as engine.DataKind) []byte {
+func (t *backupTable) appendGiven(out []byte, at int, v bakfile.Value, as engine.DataKind) ([]byte, error) {
 	switch t.Table.Columns[at].Kind {
 	case bakfile.KindBoolean:
-		return strconv.AppendBool(out, v.Integer != 0)
+		return strconv.AppendBool(out, v.Integer != 0), nil
 	case bakfile.KindInteger:
-		return strconv.AppendInt(out, v.Integer, 10)
+		return strconv.AppendInt(out, v.Integer, 10), nil
 	case bakfile.KindReal:
-		return strconv.AppendFloat(out, v.Real, 'g', -1, t.bits(at))
+		return strconv.AppendFloat(out, v.Real, 'g', -1, t.bits(at)), nil
 	case bakfile.KindBytes:
-		if as != engine.KindBytes {
+		switch {
+		case as == engine.KindBytes:
+		case as == engine.KindText && bakfile.Own(t.Table.Columns[at].Base):
+			return t.appendOwnGiven(out, at, v.Bytes)
+		default:
 			// What the engine writes a type of its own from.
-			return append(out, strings.ToUpper(hex.EncodeToString(v.Bytes))...)
+			return append(out, strings.ToUpper(hex.EncodeToString(v.Bytes))...), nil
 		}
 	}
-	return append(out, v.Bytes...)
+	return append(out, v.Bytes...), nil
 }

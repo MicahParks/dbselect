@@ -1,4 +1,8 @@
-import { ConstraintKind, type RelationDetails } from "~/gen/dbselect/v1/catalog_pb";
+import {
+  type ColumnDetails,
+  ConstraintKind,
+  type RelationDetails,
+} from "~/gen/dbselect/v1/catalog_pb";
 import type { MetaColumn, MetaRow, RowChip } from "~/grid/meta-grid";
 import { formatBytes, formatCount } from "~/lib/text";
 import type { ColumnTarget } from "./column-drawer";
@@ -67,6 +71,11 @@ export interface Listed {
   chips: ReadonlyMap<string, RowChip>;
 }
 
+/** clausesOf is what a column is declared with beside its type, as the database writes it. */
+function clausesOf(c: ColumnDetails): string {
+  return [c.collation, c.beyond].filter((clause) => clause !== "").join(" ");
+}
+
 /**
  * columnListing is the relation's columns, each pending column's state, and what can be done to it. comments is a
  * connection that sets a column's comment, so the listing has a Comment column; editable is a table whose columns
@@ -83,6 +92,10 @@ export function columnListing(
     comments ||
     relation.columns.some((c) => c.comment !== "") ||
     [...changes.columns.values()].some((edit) => edit.comment !== undefined);
+  // A collation, a mask, SPARSE: what a few columns are declared with has no column of its own.
+  const clauses = relation.columns.some((c) => clausesOf(c) !== "")
+    ? [{ field: "clauses", mono: true }]
+    : undefined;
   const columns: MetaColumn[] = narrow
     ? [
         {
@@ -93,6 +106,7 @@ export function columnListing(
           mono: true,
           under: [
             { field: "type", mono: true },
+            ...(clauses ?? []),
             { field: "default", label: "default", mono: true },
             { field: "comment" },
           ],
@@ -100,7 +114,7 @@ export function columnListing(
         { field: "nullable", label: "Null", width: 64 },
       ]
     : [
-        { field: "name", label: "Column", flex: 1.2, minWidth: 120, mono: true },
+        { field: "name", label: "Column", flex: 1.2, minWidth: 120, mono: true, under: clauses },
         { field: "type", label: "Type", flex: 1.5, minWidth: 120, mono: true },
         { field: "nullable", label: "Nullable", width: 88 },
         { field: "default", label: "Default", flex: 1.6, minWidth: 120, mono: true },
@@ -149,6 +163,7 @@ export function columnListing(
       };
       return {
         ...row,
+        clauses: clausesOf(c),
         pk: c.primaryKey,
         state: edit?.dropped ? "deleted" : edit ? "edited" : "",
         was: changed(
