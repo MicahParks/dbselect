@@ -26,7 +26,9 @@ func inFolder(t *testing.T) (*Store, *config.Store, string) {
 // the folder cannot take stays as it was.
 func TestSaveChartIntoFolder(t *testing.T) {
 	s, file, root := inFolder(t)
-	made, err := s.Create(bars("Scores"), false, nil)
+	byAI := bars("Scores")
+	byAI.ByAI = true
+	made, err := s.Create(byAI, false, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -54,7 +56,7 @@ func TestSaveChartIntoFolder(t *testing.T) {
 		t.Errorf("the dashboard holds %q", got)
 	}
 
-	kept.Title = "Totals"
+	kept.Title, kept.ByAI = "Totals", false
 	if _, err := s.Update(kept.Chart, true, nil, "stale"); !errors.Is(err, folder.ErrChanged) {
 		t.Errorf("a save over another revision: %v", err)
 	}
@@ -62,8 +64,8 @@ func TestSaveChartIntoFolder(t *testing.T) {
 		t.Fatal(err)
 	}
 	now, _ := s.Get(kept.ID)
-	if now.Title != "Totals" {
-		t.Errorf("after a save, the chart = %+v", now)
+	if now.Title != "Totals" || !now.ByAI {
+		t.Errorf("after a save, the chart an AI client wrote = %+v", now)
 	}
 	if err := s.Delete(kept.ID, now.File.Revision); err != nil {
 		t.Fatal(err)

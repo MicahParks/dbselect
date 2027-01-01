@@ -29,7 +29,7 @@ const builtin =
 
 /**
  * ClickHouse is CodeMirror's dialect for ClickHouse's SQL, which CodeMirror does not ship: a name is quoted in
- * backticks or double quotes, a backslash escapes in a string, # starts a comment, and $$…$$ holds text.
+ * backticks or double quotes, a backslash escapes in a string, # and // start a comment, and $$…$$ holds text.
  */
 export const ClickHouse = SQLDialect.define({
   keywords,
@@ -38,6 +38,7 @@ export const ClickHouse = SQLDialect.define({
   identifierQuotes: '`"',
   backslashEscapes: true,
   hashComments: true,
+  slashComments: true,
   doubleDollarQuotedStrings: true,
   operatorChars: "*+-/%<>!=|?:",
 });

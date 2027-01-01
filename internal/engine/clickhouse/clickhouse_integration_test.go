@@ -1365,6 +1365,10 @@ func server(t *testing.T, protocol string) {
 			"a query's setting":        "SELECT 1 SETTINGS readonly = 0",
 			"a write through a select": "INSERT INTO console_rows SELECT 'ai'",
 			"a mutation":               "ALTER TABLE console_rows DELETE WHERE 1",
+			"a table function":         "INSERT INTO FUNCTION null('v String') SELECT 'ai'",
+			"one after a WITH":         "WITH 'ai' AS v INSERT INTO FUNCTION null('v String') SELECT v",
+			"a temporary table":        "CREATE TEMPORARY TABLE ai (v UInt8)",
+			"a kill":                   "KILL QUERY WHERE 1 = 0",
 		} {
 			got, err := run(ctx, db, engine.ExecParams{SQL: sql, MaxRows: 1, ReadOnly: true})
 			if err != nil {

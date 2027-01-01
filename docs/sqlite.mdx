@@ -159,7 +159,7 @@ SQLite has no server, so there is no **Server activity** and nothing to cancel b
 
 ## AI clients
 
-SQLite enforces read-only for an AI client. Each statement of its `query` tool runs by itself, with `PRAGMA query_only` on and attaching other databases switched off, and both are put back after.
+SQLite enforces read-only for an AI client. Each statement of its `query` tool runs by itself, with `PRAGMA query_only` on and attaching other databases switched off, and both are put back after. A `PRAGMA` that changes a setting, such as `journal_mode = WAL`, is refused.
 
 A connection opened read-only refuses every write anyway. [AI clients](/docs/ai-clients) covers the rest.
 

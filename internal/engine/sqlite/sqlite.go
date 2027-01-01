@@ -112,7 +112,7 @@ var support = []engine.Support{
 	engine.Full(dbselectv1.Capability_CAPABILITY_RENAME_TABLE, ""),
 	engine.Full(dbselectv1.Capability_CAPABILITY_DROP_TABLE, ""),
 	engine.Full(dbselectv1.Capability_CAPABILITY_TRANSACTIONS, ""),
-	engine.Full(dbselectv1.Capability_CAPABILITY_AI_READ_ONLY, "PRAGMA query_only, with no database attached"),
+	engine.Full(dbselectv1.Capability_CAPABILITY_AI_READ_ONLY, "PRAGMA query_only, with no database attached and no pragma that changes a setting"),
 	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_READ_ONLY_LOGIN, "a file has no logins"),
 	engine.Full(dbselectv1.Capability_CAPABILITY_ER_DIAGRAM, ""),
 	engine.Full(dbselectv1.Capability_CAPABILITY_SCHEMA_COMPARE, ""),

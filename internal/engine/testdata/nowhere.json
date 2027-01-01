@@ -9,6 +9,8 @@
   {"name": "a where in a block comment alone", "dialect": "PostgreSQL", "sql": "DELETE FROM orders /* /* WHERE */ WHERE id = 1 */", "want": ["DELETE orders every row"]},
   {"name": "a where in a string alone", "dialect": "PostgreSQL", "sql": "UPDATE orders SET note = 'x WHERE y'", "want": ["UPDATE orders every row"]},
   {"name": "a where in a dollar string alone", "dialect": "PostgreSQL", "sql": "UPDATE orders SET note = $a$ WHERE $a$", "want": ["UPDATE orders every row"]},
+  {"name": "an explain analyse that runs it", "dialect": "PostgreSQL", "sql": "EXPLAIN ANALYSE DELETE FROM orders", "want": ["DELETE orders every row"]},
+  {"name": "an explain analyse among its options", "dialect": "PostgreSQL", "sql": "EXPLAIN (ANALYSE, BUFFERS) UPDATE orders SET a = 1", "want": ["UPDATE orders every row"]},
   {"name": "a where in an escape string alone", "dialect": "PostgreSQL", "sql": "UPDATE orders SET note = E'\\' WHERE '", "want": ["UPDATE orders every row"]},
   {"name": "a where after a quoted quote", "dialect": "PostgreSQL", "sql": "UPDATE orders SET note = 'it''s' WHERE id = 1", "want": []},
   {"name": "a quoted table", "dialect": "PostgreSQL", "sql": "DELETE FROM \"Sales\".\"My Orders\" RETURNING *", "want": ["DELETE \"Sales\".\"My Orders\" every row"]},

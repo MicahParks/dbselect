@@ -27,9 +27,9 @@ type Kit struct {
 	Syntax  sqlsplit.Syntax
 	// Column describes a result column from the driver's name for its type.
 	Column func(c *sql.ColumnType) *dbselectv1.ResultColumn
-	// ReadOnly puts conn where a statement cannot write and returns what puts it back, which it returns even
-	// with an error.
-	ReadOnly func(ctx context.Context, conn *sql.Conn) (restore func(context.Context) error, err error)
+	// ReadOnly puts conn where query cannot write and returns what puts it back, which it returns even with an error,
+	// as it is where it refuses the query itself. query is empty for a routine's call.
+	ReadOnly func(ctx context.Context, conn *sql.Conn, query string) (restore func(context.Context) error, err error)
 	// OneConnection is a pool of one connection that its one console takes over.
 	OneConnection bool
 	// ReadOnlyEach runs every statement of a console through ReadOnly, for a read-only session on a database

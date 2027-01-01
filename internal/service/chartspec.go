@@ -52,6 +52,7 @@ func chartProto(c chart.Chart) *dbselectv1.Chart {
 		Saved:      proto.Bool(c.Saved),
 		CreateTime: createTime(c.Created),
 		File:       fileProto(c.File),
+		ByAi:       proto.Bool(c.ByAI),
 	}.Build()
 }
 

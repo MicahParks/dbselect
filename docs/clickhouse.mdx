@@ -25,6 +25,8 @@ clickhouse://reader:secret@analytics.internal:8443/default?protocol=http&secure=
 
 **Read-only** sets `readonly` on every statement the session runs, so ClickHouse refuses a write, DDL, and any attempt to turn it off. A statement may still change other settings and make a temporary table, which ends with the session.
 
+`readonly` doesn't stop `INSERT INTO FUNCTION`, `BACKUP`, or `RESTORE`. A user granted those can still write a file, write to another server, or restore a table, so give such a connection a user without them.
+
 A user whose own `readonly` is set, as ClickHouse's stock `readonly` profile does, is read-only already. Such a user is sent only the settings it may change, and none at `readonly = 1`.
 
 ## Kerberos
@@ -180,15 +182,16 @@ A query is named by its id. **Cancel** stops it with `KILL QUERY`, and another u
 
 AI access to a ClickHouse connection can be **Off**, **Read-only**, **Approve each write**, or **Read and write**.
 
-**Read-only** sets `readonly` on the statement, which the statement can't change, so ClickHouse refuses a write and DDL. A chart's statement runs the same way. For a user that also can't write, **Read-only login for AI clients…**, in the connection menu, writes the script that makes one.
+**Read-only** sets `readonly` on the statement, so ClickHouse refuses a write and DDL. The statement can't change that setting. dbSelect also runs only a statement that reads, since `readonly` lets `INSERT INTO FUNCTION`, `BACKUP`, `RESTORE`, and `KILL` through.
+
+A chart's statement runs the same way. For a user that also can't write, **Read-only login for AI clients…**, in the connection menu, writes the script that makes one.
 
 A login can still use some privileges inside a read-only statement, since reading isn't writing:
 
-- the `KILL QUERY` privilege, to stop other queries
 - the `file` table function, to read the server's files
 - table functions such as `url`, `remote`, and `s3`, to reach other servers
 
-For such a login, the bar at the top of the workspace shows **AI read-only: privileged login** ([What read-only means](/docs/ai-clients#what-read-only-means)).
+For such a login, and for one with the `KILL QUERY` privilege, the bar at the top of the workspace shows **AI read-only: privileged login** ([What read-only means](/docs/ai-clients#what-read-only-means)).
 
 ## Capabilities
 

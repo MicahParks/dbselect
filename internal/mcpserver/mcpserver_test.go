@@ -1098,7 +1098,7 @@ func TestCreateChart(t *testing.T) {
 		"a series the result lacks":     {args: with(people("notes"), "series", "team"), want: `no column "team"`},
 		"two statements":                {args: with(people("notes"), "sql", "SELECT 1; SELECT 2"), want: "one statement"},
 		"a statement that writes":       {args: with(people("ledger"), "sql", "DELETE FROM people RETURNING name, score"), want: "readonly"},
-		"a statement with no result":    {args: with(people("notes"), "sql", "PRAGMA foreign_keys = ON"), want: "nothing to draw"},
+		"a statement with no result":    {args: with(people("notes"), "sql", "PRAGMA no_such_pragma"), want: "nothing to draw"},
 		"SQL the database cannot read":  {args: with(people("notes"), "sql", "SELECT name FORM people"), want: "syntax error"},
 		"a pie of two columns":          {args: with(with(people("notes"), "type", "pie"), "y", []string{"score", "id"}), want: "a pie takes one y column"},
 		"a title of nothing but spaces": {args: with(people("notes"), "title", "  "), want: "title is required"},

@@ -82,7 +82,7 @@ var (
 	_ engine.CascadeDeleter   = (*MySQL)(nil)
 )
 
-// QueriesReadOnly and OpensReadOnly: MySQL and MariaDB enforce a read-only session.
+// QueriesReadOnly and OpensReadOnly: MySQL and MariaDB enforce a read-only transaction and session.
 func (*MySQL) QueriesReadOnly() {}
 
 func (*MySQL) OpensReadOnly() {}
@@ -159,7 +159,7 @@ var support = []engine.Support{
 	engine.Full(dbselectv1.Capability_CAPABILITY_RENAME_TABLE, ""),
 	engine.Full(dbselectv1.Capability_CAPABILITY_DROP_TABLE, ""),
 	engine.Full(dbselectv1.Capability_CAPABILITY_TRANSACTIONS, ""),
-	engine.Full(dbselectv1.Capability_CAPABILITY_AI_READ_ONLY, "SET SESSION TRANSACTION READ ONLY"),
+	engine.Full(dbselectv1.Capability_CAPABILITY_AI_READ_ONLY, "a read-only XA transaction, which no statement can end"),
 	engine.Full(dbselectv1.Capability_CAPABILITY_READ_ONLY_LOGIN, ""),
 	engine.Full(dbselectv1.Capability_CAPABILITY_ER_DIAGRAM, ""),
 	engine.Full(dbselectv1.Capability_CAPABILITY_SCHEMA_COMPARE, ""),
@@ -320,16 +320,6 @@ SELECT VERSION(), DATABASE(), CURRENT_USER(), EXISTS (
                            '''@''', SUBSTRING_INDEX(CURRENT_USER(), '@', -1), '''')
       AND PRIVILEGE_TYPE IN ('FILE', 'SUPER', 'CONNECTION_ADMIN', 'CONNECTION ADMIN')
 )`
-
-// readOnly brackets a read-only query with the session's own read-only, which a session that may write gets
-// back afterwards. A read-only transaction would not do: a statement that changes structure commits it first.
-func readOnly(session bool) func(context.Context, *sql.Conn) (func(context.Context) error, error) {
-	var end []string
-	if !session {
-		end = []string{"SET SESSION TRANSACTION READ WRITE"}
-	}
-	return sqldb.Bracket([]string{"SET SESSION TRANSACTION READ ONLY"}, end)
-}
 
 // runDatabasesSQL lists the databases the login may read, the system's own left out.
 const runDatabasesSQL = `

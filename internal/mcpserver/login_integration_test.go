@@ -160,7 +160,22 @@ func testAILoginOn(t *testing.T, raw string, tt aiLoginCase) {
 	reader.Name, reader.MCP, reader.MCPLogin = "reader", config.MCPReadOnly, &tt.login
 	writer.Name, writer.MCP, writer.MCPLogin = "writer", config.MCPReadWrite, &tt.login
 	cfg.Connections = []config.Connection{ownerEntry, reader, writer}
-	session := startWith(t, cfg, engine.Drivers{tt.engine: tt.driver}).client(t)
+	s := startWith(t, cfg, engine.Drivers{tt.engine: tt.driver})
+	session := s.client(t)
+
+	// The window draws a chart an AI client made as the AI login.
+	drawn, err := s.AILogin(t.Context(), "reader")
+	if err != nil {
+		t.Fatal(err)
+	}
+	refusal := ""
+	err = engine.Run(t.Context(), drawn, engine.ChartParams(drawn, tt.write, 10), func(event *dbselectv1.ExecuteQueryResponse) error {
+		refusal += event.GetFailed().GetError().GetMessage()
+		return nil
+	})
+	if err != nil || !strings.Contains(refusal, tt.refused) {
+		t.Errorf("a chart that writes: refused with %q, %v: want %q", refusal, err, tt.refused)
+	}
 
 	var read resultsOut
 	text, failed := call(t, session, "query", map[string]any{"connection": "reader", "sql": tt.who}, &read)

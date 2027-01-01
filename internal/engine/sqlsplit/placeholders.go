@@ -110,7 +110,7 @@ func Placeholders(sql string, syntax Syntax) []Placeholder {
 		switch {
 		case unicode.IsSpace(c):
 			i++
-		case c == '-' && at(r, i+1) == '-', c == '#' && syntax.HashComments:
+		case lineComment(r, i, syntax):
 			i = skipLine(r, i)
 		case c == '/' && at(r, i+1) == '*':
 			i = skipBlockComment(r, i, syntax.NestedComments)
@@ -407,7 +407,7 @@ func OwnParameter(sql string, syntax Syntax) string {
 	for i := 0; i < len(r); {
 		c := r[i]
 		switch {
-		case c == '-' && at(r, i+1) == '-':
+		case lineComment(r, i, syntax):
 			i = skipLine(r, i)
 		case c == '/' && at(r, i+1) == '*':
 			i = skipBlockComment(r, i, syntax.NestedComments)

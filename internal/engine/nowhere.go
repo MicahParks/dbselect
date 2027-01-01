@@ -56,7 +56,7 @@ func WithoutWhere(sql string, syntax sqlsplit.Syntax) []NoWhere {
 		return nil
 	case !s.batch && slices.Contains(definitions, lead):
 		return nil
-	case lead == "EXPLAIN" && !s.has("ANALYZE"):
+	case lead == "EXPLAIN" && !slices.ContainsFunc(measured, s.has):
 		return nil
 	}
 	s.block = syntax.SlashUnits && (lead == "BEGIN" || lead == "DECLARE") || syntax.PSQL && lead == "EXECUTE" && s.word(1) == "BLOCK"

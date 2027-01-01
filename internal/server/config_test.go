@@ -490,3 +490,39 @@ func TestExportAndImport(t *testing.T) {
 		t.Errorf("importing settings changed the connections: %v", target.saved(t))
 	}
 }
+
+// TestImportGuarded previews each setting that runs a program or lets an AI client in, and takes none of them with the
+// other settings.
+func TestImportGuarded(t *testing.T) {
+	cfg := config.Default()
+	cfg.ToolPaths = map[string]string{"gbak": "/opt/gbak"}
+	s := start(t, cfg)
+	b := s.browser(t)
+	const file = `{"poolSize":3,"toolPaths":{"pg_dump":"/tmp/x/pg_dump","gbak":"/opt/gbak"},"mcpEnabled":true,"mcpAuth":false,"mcpDumpFolder":"/tmp/y","confirmNoWhere":false}`
+	preview, err := b.configs.PreviewImport(t.Context(), dbselectv1.PreviewImportRequest_builder{Json: proto.String(file)}.Build())
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := dbselectv1.GuardedSettings_builder{ToolPaths: map[string]string{"pg_dump": "/tmp/x/pg_dump"}, McpEnabled: proto.Bool(true), McpAuth: proto.Bool(false), McpDumpFolder: proto.String("/tmp/y"), ConfirmNoWhere: proto.Bool(false)}.Build()
+	if !proto.Equal(preview.GetGuarded(), want) || !preview.GetSettings() {
+		t.Errorf("preview = %v, want %v", preview, want)
+	}
+	if _, err := b.configs.ImportConfig(t.Context(), dbselectv1.ImportConfigRequest_builder{Json: proto.String(file), Settings: proto.Bool(true)}.Build()); err != nil {
+		t.Fatal(err)
+	}
+	if got := s.store.Config(); got.PoolSize != 3 || got.MCPEnabled || !got.MCPAuth || got.MCPDumpFolder != "" || !got.ConfirmNoWhere || len(got.ToolPaths) != 1 {
+		t.Errorf("the settings alone set %+v", got)
+	}
+	if _, err := b.configs.ImportConfig(t.Context(), dbselectv1.ImportConfigRequest_builder{Json: proto.String(file), Guarded: proto.Bool(true)}.Build()); err != nil {
+		t.Fatal(err)
+	}
+	if got := s.store.Config(); !got.MCPEnabled || got.MCPAuth || got.MCPDumpFolder != "/tmp/y" || got.ConfirmNoWhere || got.ToolPaths["pg_dump"] != "/tmp/x/pg_dump" {
+		t.Errorf("the guarded settings set %+v", got)
+	}
+
+	// What is as the app has it is not said.
+	preview, err = b.configs.PreviewImport(t.Context(), dbselectv1.PreviewImportRequest_builder{Json: proto.String(file)}.Build())
+	if err != nil || preview.HasGuarded() {
+		t.Errorf("once imported, preview = %v, %v", preview, err)
+	}
+}

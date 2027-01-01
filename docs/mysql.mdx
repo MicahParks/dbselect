@@ -124,9 +124,9 @@ There's no **Switch database**, since every database on the server is already a 
 
 ## AI clients
 
-MySQL and MariaDB enforce read-only for an AI client. Its `query` tool runs each statement by itself in a session set to `SET SESSION TRANSACTION READ ONLY`. That holds even for a statement that would otherwise commit first and then write.
+MySQL and MariaDB enforce read-only for an AI client. Its `query` tool runs each statement by itself in a read-only `XA` transaction, rolled back after. No statement can commit or end it. dbSelect also refuses a statement that isn't plainly a read ([What read-only means](/docs/ai-clients#what-read-only-means)).
 
-It doesn't stop a powerful user writing files with `SELECT … INTO OUTFILE`, or ending other sessions with `KILL`. The bar at the top of the workspace marks such a login with **AI read-only: privileged login**, as [What read-only means](/docs/ai-clients#what-read-only-means) lists.
+It doesn't stop what a powerful user may do outside the tables, such as reading the server's files with `LOAD_FILE()`, or what a procedure or a function does there. The bar at the top of the workspace marks such a login with **AI read-only: privileged login**.
 
 ## Capabilities
 

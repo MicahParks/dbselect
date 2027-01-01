@@ -1208,9 +1208,7 @@ func TestReadOnlyQuery(t *testing.T) {
 
 	t.Run("what a statement sets does not reach the next", func(t *testing.T) {
 		needsReadOnly(t, db)
-		if got := on(t, engine.ExecParams{SQL: "PRAGMA query_only = OFF", MaxRows: 10, ReadOnly: true}); strings.Contains(got.kinds(), "failed") {
-			t.Errorf("events = %v", got)
-		}
+		on(t, engine.ExecParams{SQL: "PRAGMA query_only = OFF", MaxRows: 10, ReadOnly: true})
 		if got := on(t, engine.ExecParams{SQL: "INSERT INTO nokey VALUES ('no')", MaxRows: 10, ReadOnly: true}); got.kinds() != "started failed finished" {
 			t.Fatalf("a write afterwards: %s", got.kinds())
 		}

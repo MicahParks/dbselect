@@ -15,7 +15,6 @@ import (
 	"zombiezen.com/go/sqlite"
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
-	"github.com/MicahParks/dbselect/internal/engine/sqldb"
 )
 
 const busyFor = 5 * time.Second
@@ -70,6 +69,8 @@ type conn struct {
 	raw *sqlite.Conn
 	// hosted is the host's part of a connection to a database that is no file, nil on one to a file.
 	hosted Hosted
+	// reading is set while a read-only query runs, whose authorizer refuses a pragma that sets anything.
+	reading bool
 }
 
 // begin readies the connection for a statement, and end lets its context go.
@@ -87,6 +88,9 @@ func (c *conn) end() {
 // refused is the error of a statement: the host's own where it ended it.
 func (c *conn) refused(err error, query string) error {
 	out := refused(err, query)
+	if c.reading && out.code == sqlite.ResultAuth {
+		out.message = "a read-only query changes no setting, so this pragma was not run"
+	}
 	if c.hosted == nil {
 		return out
 	}
@@ -219,33 +223,6 @@ func (c *conn) prepare(query string, args []driver.NamedValue) (*sqlite.Stmt, er
 		}
 	}
 	return stmt, nil
-}
-
-// readOnly brackets a read-only query. SQLite has no read-only transaction: query_only refuses a write, and a
-// limit of no attached databases refuses ATTACH, which would open another file to read.
-func readOnly(ctx context.Context, c *sql.Conn) (func(context.Context) error, error) {
-	var restore func(context.Context) error
-	var err error
-	far(c, func(f *farConn) { restore, err = f.holdReadOnly(ctx) })
-	if restore != nil {
-		return func(ctx context.Context) (err error) {
-			far(c, func(*farConn) { err = restore(ctx) })
-			return err
-		}, err
-	}
-	limit := func(databases int32) (was int32) {
-		_ = c.Raw(func(driverConn any) error {
-			was = driverConn.(*conn).raw.Limit(sqlite.LimitAttached, databases)
-			return nil
-		})
-		return was
-	}
-	attached := limit(0)
-	statements, err := sqldb.Bracket([]string{"PRAGMA query_only = ON"}, []string{"PRAGMA query_only = OFF"})(ctx, c)
-	return func(ctx context.Context) error {
-		limit(attached)
-		return statements(ctx)
-	}, err
 }
 
 // transaction reads whether the connection is out of autocommit mode, which is SQLite's open transaction.

@@ -177,7 +177,9 @@ Everything ticked is saved together, or nothing is.
 - A connection whose name is already saved is marked **replaces the saved one**, and starts unticked.
 - A password the file carries goes where a new connection's does: your system's keyring, when it has one.
 - A connection that runs a command for a password or a passphrase shows the command in full. The command would run on this machine each time dbSelect opens the connection, so untick it unless you know it.
+- A connection AI clients may use says so, with its **AI access**.
 - Settings in the file are laid over this dbSelect's. A setting the file leaves out keeps its value here.
+- Settings that run a program, let AI clients in, or stop a question have a box of their own, **Its settings for programs, AI clients, and questions**. It starts unticked, and lists each one that differs from yours in full.
 - A license key in the file starts ticked only when this dbSelect holds no key.
 - A dashboard comes with its charts. A tile whose chart the import leaves out is dropped.
 - A saved query or a chart whose connection isn't saved once the import is done is left out.

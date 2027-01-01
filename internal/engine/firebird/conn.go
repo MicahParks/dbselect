@@ -425,7 +425,7 @@ func raw(c *sql.Conn, fn func(*conn) error) error {
 
 // readOnly holds a read-only transaction READ COMMITTED for one statement: Firebird refuses it a write, a
 // transaction's DDL, and an autonomous transaction's write. It is rolled back after.
-func readOnly(ctx context.Context, c *sql.Conn) (func(context.Context) error, error) {
+func readOnly(ctx context.Context, c *sql.Conn, _ string) (func(context.Context) error, error) {
 	restore := func(context.Context) error {
 		return raw(c, func(w *conn) error { return w.end(false) })
 	}

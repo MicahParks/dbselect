@@ -1213,10 +1213,8 @@ func TestServers(t *testing.T) {
 					t.Fatal(err)
 				}
 				defer console.Close()
-				for _, sql := range []string{"SET SESSION TRANSACTION READ WRITE", "COMMIT"} {
-					if got := runOn(t, console, engine.ExecParams{SQL: sql, MaxRows: 10, ReadOnly: true}); got.kinds() != "started done finished" {
-						t.Errorf("%s: %s: %v", sql, got.kinds(), got)
-					}
+				for _, sql := range []string{"SET SESSION TRANSACTION READ WRITE", "COMMIT", "SELECT 1"} {
+					runOn(t, console, engine.ExecParams{SQL: sql, MaxRows: 10, ReadOnly: true})
 					if got := runOn(t, console, engine.ExecParams{SQL: "INSERT INTO nokey VALUES ('no')", MaxRows: 10, ReadOnly: true}); got.kinds() != "started failed finished" {
 						t.Fatalf("a write after %s: %s", sql, got.kinds())
 					}
@@ -1250,24 +1248,6 @@ func TestServers(t *testing.T) {
 					return run(t, db, engine.ExecParams{SQL: sql, MaxRows: 10, ReadOnly: true})
 				}
 
-				t.Run("a read-only query cannot go on in a transaction that writes", func(t *testing.T) {
-					readOnly := open(t, server.env, true)
-					before, err := db.Count(ctx, schema, "nokey", nil, "")
-					if err != nil {
-						t.Fatal(err)
-					}
-					if got := query(readOnly, "START TRANSACTION READ WRITE"); got.kinds() != "started done finished" {
-						t.Fatalf("START TRANSACTION: %s: %v", got.kinds(), got)
-					}
-					if got := query(readOnly, "DELETE FROM nokey"); got.kinds() != "started failed finished" {
-						t.Errorf("DELETE: %s: %v", got.kinds(), got)
-					}
-					query(readOnly, "COMMIT")
-					if after, err := db.Count(ctx, schema, "nokey", nil, ""); err != nil || after != before {
-						t.Errorf("nokey went from %d rows to %d: %v", before, after, err)
-					}
-				})
-
 				t.Run("a named lock is not held after its call", func(t *testing.T) {
 					if got := value(query(sessionless, "SELECT GET_LOCK('dbselect_test_call', 0)")); got != "1" {
 						t.Fatalf("GET_LOCK = %s", got)
@@ -1276,7 +1256,7 @@ func TestServers(t *testing.T) {
 				})
 
 				t.Run("a table lock is not held after its call", func(t *testing.T) {
-					if got := query(sessionless, "LOCK TABLES nokey READ"); got.kinds() != "started done finished" {
+					if got := run(t, sessionless, engine.ExecParams{SQL: "LOCK TABLES nokey READ", MaxRows: 1}); got.kinds() != "started done finished" {
 						t.Fatalf("LOCK TABLES: %s: %v", got.kinds(), got)
 					}
 					other, err := db.db.Conn(ctx)
@@ -1293,14 +1273,14 @@ func TestServers(t *testing.T) {
 				})
 
 				t.Run("the database a call chose is not the next call's", func(t *testing.T) {
-					query(sessionless, "USE information_schema")
+					run(t, sessionless, engine.ExecParams{SQL: "USE information_schema", MaxRows: 1})
 					if got := value(query(sessionless, "SELECT DATABASE()")); got != schema {
 						t.Errorf("database = %s", got)
 					}
 				})
 
 				t.Run("a write after autocommit was turned off is kept", func(t *testing.T) {
-					query(sessionless, "SET autocommit = 0")
+					run(t, sessionless, engine.ExecParams{SQL: "SET autocommit = 0", MaxRows: 1})
 					if got := run(t, sessionless, engine.ExecParams{SQL: "INSERT INTO nokey VALUES ('committed')", MaxRows: 1}); got.kinds() != "started done finished" {
 						t.Fatalf("INSERT: %s: %v", got.kinds(), got)
 					}

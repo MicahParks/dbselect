@@ -179,6 +179,38 @@ test("an import shows each command in full, and saves a connection only if it is
   expect(saved.map((c) => c.name)).not.toContain("keyed");
 });
 
+test("an import says each setting that runs a program or lets an AI client in, and takes none unasked", async ({
+  page,
+}) => {
+  await page.goto("/settings/transfer");
+  await choose(page, {
+    maxQueryRows: 78,
+    toolPaths: { pg_dump: "/tmp/not-yours/pg_dump" },
+    mcpDumpFolder: "/tmp/not-yours/dumps",
+    confirmNoWhere: false,
+    connections: [{ name: "read", engine: "sqlite", file: sqliteFile, mcp: "readWrite" }],
+  });
+  const file = page.getByRole("group", { name: "In the file" });
+  await expect(file).toContainText("AI clients may use it: read and write");
+  await expect(file).toContainText(
+    "Runs as pg_dump, for a dump or a restore: /tmp/not-yours/pg_dump",
+  );
+  await expect(file).toContainText("Lets AI clients write dumps under: /tmp/not-yours/dumps");
+  await expect(file).toContainText("Stops asking before an UPDATE or DELETE with no WHERE");
+  await expect(
+    page.getByRole("checkbox", { name: "Its settings for programs, AI clients, and questions" }),
+  ).not.toBeChecked();
+  await flip(page, /^read SQLite/, "checkbox");
+  await flip(page, "Its settings, over this dbSelect's", "checkbox");
+  await page.getByRole("button", { name: "Import" }).click();
+  await expect(toast(page, "Imported 0 connections, the settings")).toBeVisible();
+  const config = configFile();
+  expect(config).toMatchObject({ maxQueryRows: 78 });
+  expect(config).not.toHaveProperty("toolPaths");
+  expect(config).not.toHaveProperty("mcpDumpFolder");
+  expect(config).not.toHaveProperty("confirmNoWhere");
+});
+
 test("a file that is not a config is refused, and one the config refuses is not saved", async ({
   page,
 }) => {

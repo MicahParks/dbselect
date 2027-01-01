@@ -43,7 +43,7 @@ func Tokens(sql string, syntax Syntax) []Token {
 		switch {
 		case unicode.IsSpace(c):
 			i++
-		case c == '-' && at(r, i+1) == '-', c == '#' && syntax.HashComments:
+		case lineComment(r, i, syntax):
 			i = skipLine(r, i)
 		case c == '/' && at(r, i+1) == '*':
 			i = skipBlockComment(r, i, syntax.NestedComments)

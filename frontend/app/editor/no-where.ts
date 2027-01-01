@@ -23,6 +23,8 @@ const BATCH_STARTS = words(
   "SELECT INSERT UPDATE DELETE MERGE EXEC EXECUTE DECLARE IF ELSE WHILE BEGIN END COMMIT ROLLBACK SAVE PRINT RETURN " +
     "CREATE ALTER DROP TRUNCATE USE OPEN FETCH CLOSE DEALLOCATE WAITFOR THROW RAISERROR GOTO GRANT REVOKE DENY",
 );
+// PostgreSQL takes ANALYSE for ANALYZE.
+const MEASURED = words("ANALYZE ANALYSE");
 const NOT_A_TABLE = words("SET WHERE STATISTICS OF ON AS");
 const MODIFIERS = words("FROM ONLY LOW_PRIORITY QUICK IGNORE");
 const NARROWS = words("JOIN APPLY USING LIMIT TOP FETCH ROWS PARTITION PORTION HISTORY");
@@ -37,7 +39,7 @@ export function withoutWhere({ tokens, program }: Statement, dialect: string): N
   if (
     program ||
     (!batch && DEFINITIONS.has(lead)) ||
-    (lead === "EXPLAIN" && !tokens.some((t) => t.upper === "ANALYZE"))
+    (lead === "EXPLAIN" && !tokens.some((t) => MEASURED.has(t.upper)))
   ) {
     return [];
   }

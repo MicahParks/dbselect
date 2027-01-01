@@ -118,7 +118,12 @@ func (c *conns) get(ctx context.Context, name string, u use) (engine.DB, config.
 	if entry.MCP == config.MCPReadOnly && entry.MCPLogin == nil && !c.drivers.Supports(entry.EngineOf(), dbselectv1.Capability_CAPABILITY_AI_READ_ONLY) {
 		return nil, config.Connection{}, fmt.Errorf("%q is read-only for AI clients, which its database cannot enforce. Its owner can give it an AI login that cannot write, or set its AI access to read and write, or off, in dbSelect", name)
 	}
-	k := keyOf(entry, u)
+	db, err := c.opened(ctx, cfg, entry, keyOf(entry, u))
+	return db, entry, err
+}
+
+// opened is the open database of entry, for k's use.
+func (c *conns) opened(ctx context.Context, cfg config.Config, entry config.Connection, k key) (engine.DB, error) {
 	c.mu.Lock()
 	o := c.open[k]
 	if o != nil && !reflect.DeepEqual(o.entry, entry) {
@@ -144,13 +149,20 @@ func (c *conns) get(ctx context.Context, name string, u use) (engine.DB, config.
 	select {
 	case <-o.dialed:
 	case <-ctx.Done():
-		return nil, config.Connection{}, context.Cause(ctx)
+		return nil, context.Cause(ctx)
 	}
-	db, err := o.database()
-	if err != nil {
-		return nil, config.Connection{}, err
+	return o.database()
+}
+
+// AILogin is the database of the saved connection called name, opened as its AI login whatever its AI access is now, for
+// the window to draw a chart whose statement an AI client wrote.
+func (s *Server) AILogin(ctx context.Context, name string) (engine.DB, error) {
+	cfg := s.store.Config()
+	entry, ok := cfg.Connection(name)
+	if !ok || entry.MCPLogin == nil {
+		return nil, fmt.Errorf("the connection %q has no AI login", name)
 	}
-	return db, entry, nil
+	return s.conns.opened(ctx, cfg, entry, keyOf(entry, toRead))
 }
 
 // reopen closes the databases opened for name, so its next call dials again: for a secret that changed in the
@@ -211,7 +223,7 @@ func (c *conns) dial(ctx context.Context, cfg config.Config, entry config.Connec
 	// A read-only session where the engine holds one and AI read-only too. Elsewhere read-only access stands on the
 	// AI login: Oracle's session, which a statement turns off, kept 18c, which refuses one, from opening. A pooler
 	// holds no session, and each statement's own guard holds through one.
-	readOnly := entry.MCP == config.MCPReadOnly || entry.MCP == config.MCPApproveWrites && u == toRead
+	readOnly := entry.MCP != config.MCPReadWrite && u == toRead
 	params.ReadOnly = params.ReadOnly || readOnly && !params.Pooler &&
 		c.drivers.Supports(params.Engine, dbselectv1.Capability_CAPABILITY_AI_READ_ONLY) &&
 		c.drivers.Supports(params.Engine, dbselectv1.Capability_CAPABILITY_READ_ONLY_SESSION)

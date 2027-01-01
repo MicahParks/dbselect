@@ -3,6 +3,7 @@ import "@awesome.me/webawesome-pro/dist/components/checkbox/checkbox.js";
 import "@awesome.me/webawesome-pro/dist/components/file-input/file-input.js";
 import type WaCheckbox from "@awesome.me/webawesome-pro/dist/components/checkbox/checkbox.js";
 import type WaFileInput from "@awesome.me/webawesome-pro/dist/components/file-input/file-input.js";
+import { isFieldSet } from "@bufbuild/protobuf";
 import { faFileImport } from "@fortawesome/sharp-solid-svg-icons/faFileImport";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useMutation } from "@tanstack/react-query";
@@ -12,11 +13,16 @@ import { Link } from "react-router";
 import { ErrorCallout } from "~/components/error-callout";
 import { Busy } from "~/components/feedback";
 import { notify } from "~/components/toast";
-import type { PreviewImportResponse } from "~/gen/dbselect/v1/config_service_pb";
-import type { SavedConnection } from "~/gen/dbselect/v1/connection_pb";
+import {
+  type GuardedSettings,
+  GuardedSettingsSchema,
+  type PreviewImportResponse,
+} from "~/gen/dbselect/v1/config_service_pb";
+import { McpAccess, type SavedConnection } from "~/gen/dbselect/v1/connection_pb";
 import { joinCommand } from "~/connect/command";
 import { configClient } from "~/lib/api";
 import { refreshDatabaseLists } from "~/lib/database-lists";
+import { accessText } from "~/lib/mcp";
 import { licenseSummary, refetchLicense, useLicense } from "~/lib/license";
 import { refreshSavedQueries } from "~/lib/saved-queries";
 import { refreshSettings } from "~/lib/settings";
@@ -34,6 +40,7 @@ interface Chosen {
   connections: string[];
   licenseKey: boolean;
   settings: boolean;
+  guarded: boolean;
   charts: boolean;
   savedQueries: boolean;
   databaseLists: boolean;
@@ -50,6 +57,7 @@ function importing(c: Chosen): string[] {
     ...(c.snippets ? ["its snippets"] : []),
     ...(c.licenseKey ? ["the license"] : []),
     ...(c.settings ? ["the settings"] : []),
+    ...(c.guarded ? ["those for programs, AI clients, and questions"] : []),
   ];
 }
 
@@ -93,6 +101,7 @@ export function ImportConfig({ onImported }: { onImported: () => void }) {
             .filter((name) => !preview.conflicts.includes(name)),
           licenseKey: preview.license !== undefined && !licensed,
           settings: false,
+          guarded: false,
           charts: preview.chartCount + preview.dashboardCount > 0,
           savedQueries: preview.savedQueryCount > 0,
           databaseLists: preview.databaseListCount > 0,
@@ -107,6 +116,7 @@ export function ImportConfig({ onImported }: { onImported: () => void }) {
         connections: c.connections,
         licenseKey: c.licenseKey,
         settings: c.settings,
+        guarded: c.guarded,
         charts: c.charts,
         savedQueries: c.savedQueries,
         databaseLists: c.databaseLists,
@@ -131,6 +141,7 @@ export function ImportConfig({ onImported }: { onImported: () => void }) {
     (chosen.connections.length === 0 &&
       !chosen.licenseKey &&
       !chosen.settings &&
+      !chosen.guarded &&
       !chosen.charts &&
       !chosen.savedQueries &&
       !chosen.snippets &&
@@ -201,8 +212,11 @@ export function ImportConfig({ onImported }: { onImported: () => void }) {
                     <span className="chip chip-warning">replaces the saved one</span>
                   )}
                 </Pick>
-                {commandsOf(c).length > 0 && (
+                {(commandsOf(c).length > 0 || c.mcpAccess !== McpAccess.UNSPECIFIED) && (
                   <span slot="hint" className="pick-command">
+                    {c.mcpAccess !== McpAccess.UNSPECIFIED && (
+                      <span>AI clients may use it: {accessText[c.mcpAccess].toLowerCase()}</span>
+                    )}
                     {commandsOf(c).map(([what, command]) => (
                       <span key={what}>
                         Runs at each connect, {what}: <code>{joinCommand(command)}</code>
@@ -275,12 +289,33 @@ export function ImportConfig({ onImported }: { onImported: () => void }) {
                 Its settings, over this dbSelect's
               </wa-checkbox>
             )}
+            {chosen.preview.guarded && (
+              <wa-checkbox
+                checked={chosen.guarded}
+                onInput={(e) => setChosen({ ...chosen, guarded: checked(e) })}
+              >
+                Its settings for programs, AI clients, and questions
+                <span slot="hint" className="pick-command">
+                  {guardedText(chosen.preview.guarded).map(([what, value]) => (
+                    <span key={what}>
+                      {what}
+                      {value !== "" && (
+                        <>
+                          : <code>{value}</code>
+                        </>
+                      )}
+                    </span>
+                  ))}
+                </span>
+              </wa-checkbox>
+            )}
             {chosen.preview.connections.length === 0 &&
               chosen.preview.chartCount + chosen.preview.dashboardCount === 0 &&
               chosen.preview.savedQueryCount === 0 &&
               chosen.preview.databaseListCount === 0 &&
               chosen.preview.snippetCount === 0 &&
               !chosen.preview.license &&
+              !chosen.preview.guarded &&
               !chosen.preview.settings && <p className="report-none">The file holds nothing.</p>}
           </fieldset>
         )}
@@ -322,6 +357,47 @@ function chartsText(charts: number, dashboards: number): string {
     ...(dashboards > 0 ? [countOf(dashboards, "dashboard")] : []),
   ];
   return `Its ${listOf(parts)}`;
+}
+
+/** guardedText says each setting of a file's that runs a program, lets an AI client in, or stops a question. */
+function guardedText(g: GuardedSettings): [string, string][] {
+  const says: [string, string][] = Object.entries(g.toolPaths).map(([tool, path]) => [
+    `Runs as ${tool}, for a dump or a restore`,
+    path,
+  ]);
+  const { mcpEnabled, mcpAuth, mcpListenAddr, mcpDumpFolder, confirmNoWhere } =
+    GuardedSettingsSchema.field;
+  if (isFieldSet(g, mcpEnabled)) {
+    says.push([g.mcpEnabled ? "Turns the MCP server on" : "Turns the MCP server off", ""]);
+  }
+  if (isFieldSet(g, mcpAuth)) {
+    says.push([
+      g.mcpAuth
+        ? "Requires the MCP server's token"
+        : "Requires no token: every program on this machine can call the MCP server",
+      "",
+    ]);
+  }
+  if (isFieldSet(g, mcpListenAddr)) {
+    says.push(["Serves AI clients at", g.mcpListenAddr]);
+  }
+  if (isFieldSet(g, mcpDumpFolder)) {
+    says.push([
+      g.mcpDumpFolder === ""
+        ? "Lets AI clients write no dump"
+        : "Lets AI clients write dumps under",
+      g.mcpDumpFolder,
+    ]);
+  }
+  if (isFieldSet(g, confirmNoWhere)) {
+    says.push([
+      g.confirmNoWhere
+        ? "Asks before an UPDATE or DELETE with no WHERE"
+        : "Stops asking before an UPDATE or DELETE with no WHERE",
+      "",
+    ]);
+  }
+  return says;
 }
 
 /** commandsOf is each command a connection runs at each connect, with the secret it prints. */

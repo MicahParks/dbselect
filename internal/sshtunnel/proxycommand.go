@@ -11,6 +11,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 
 	"github.com/MicahParks/dbselect/internal/hostcmd"
 )
@@ -27,6 +28,31 @@ type tokens struct {
 	port  uint32
 	user  string
 	alias string
+	// command is a ProxyCommand's, whose program may be a shell.
+	command bool
+}
+
+// shellRead are the characters a shell, which a ProxyCommand may name, does not read as themselves.
+const shellRead = "'`\"$\\;&<>|(){}"
+
+// plainHost and plainUser refuse the host names and the users OpenSSH refuses, which could run a command of their own
+// where a shell reads them or pass for an option: a connection's may come from a link or another's settings.
+func plainHost(what, host string) error {
+	if strings.HasPrefix(host, "-") || strings.ContainsAny(host, shellRead) || strings.ContainsFunc(host, notPrinted) || strings.Contains(host, " ") {
+		return fmt.Errorf("the %s %q holds characters a shell could run, so it is not passed to a command", what, host)
+	}
+	return nil
+}
+
+func plainUser(user string) error {
+	if strings.HasPrefix(user, "-") || strings.ContainsAny(user, shellRead) || strings.ContainsFunc(user, notPrinted) || strings.Contains(user, " -") {
+		return fmt.Errorf("the user %q holds characters a shell could run, so it is not passed to a command", user)
+	}
+	return nil
+}
+
+func notPrinted(r rune) bool {
+	return r != ' ' && (unicode.IsSpace(r) || unicode.IsControl(r))
 }
 
 // expand replaces ssh's % tokens in value: %h the host name, %p the port, %r the remote user, %n the alias as
@@ -47,12 +73,21 @@ func (tk tokens) expand(value string) (string, error) {
 		case '%':
 			b.WriteByte('%')
 		case 'h':
+			if err := plainHost("host name", tk.host); tk.command && err != nil {
+				return "", err
+			}
 			b.WriteString(tk.host)
 		case 'p':
 			b.WriteString(strconv.FormatUint(uint64(tk.port), 10))
 		case 'r':
+			if err := plainUser(tk.user); tk.command && err != nil {
+				return "", err
+			}
 			b.WriteString(tk.user)
 		case 'n':
+			if err := plainHost("host", tk.alias); tk.command && err != nil {
+				return "", err
+			}
 			b.WriteString(tk.alias)
 		case 'd':
 			home, err := os.UserHomeDir()
@@ -155,7 +190,7 @@ func proxyCommand(value string, t Target, alias string) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	tk := tokens{host: host, port: uint32(n), user: t.User, alias: alias}
+	tk := tokens{host: host, port: uint32(n), user: t.User, alias: alias, command: true}
 	for i, word := range words {
 		if words[i], err = tk.expand(word); err != nil {
 			return nil, fmt.Errorf("%w for %q: %w", ErrProxyCommand, alias, err)

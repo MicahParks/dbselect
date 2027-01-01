@@ -55,6 +55,11 @@ var oldestShell = [3]int{3, 31, 0}
 const (
 	// greeting bounds what a server prints before the command's own answer, as a login shell's startup file may.
 	greeting = 64 << 10
+	// answerLimit bounds a line that is no result's, and what the shell says on its error output about one statement;
+	// valueLimit, a value as it is written, about what SQLite can hold; columnLimit, a row, as SQLite does.
+	answerLimit = 1 << 20
+	valueLimit  = 1 << 30
+	columnLimit = 32767
 	// interruptFor is how long an interrupted statement has to end before it is killed.
 	interruptFor = 2 * time.Second
 	closeFor     = 2 * time.Second
@@ -174,7 +179,8 @@ func openShell(ctx context.Context, start starter, typed string, readOnly bool) 
 	if err != nil {
 		return nil, err
 	}
-	s := &shell{p: p, out: bufio.NewReaderSize(p.Out(), 64<<10), err: bufio.NewReader(p.Err()), token: newToken(), readOnly: readOnly}
+	s := shellOn(p)
+	s.readOnly = readOnly
 	stop := context.AfterFunc(ctx, p.Close)
 	err = s.greet(typed, file)
 	if !stop() {
@@ -187,6 +193,10 @@ func openShell(ctx context.Context, start starter, typed string, readOnly bool) 
 	return s, nil
 }
 
+func shellOn(p process) *shell {
+	return &shell{p: p, out: bufio.NewReaderSize(p.Out(), 64<<10), err: bufio.NewReader(p.Err()), token: newToken()}
+}
+
 func (s *shell) greet(typed, file string) error {
 	mode := "rw"
 	if s.readOnly {
@@ -197,13 +207,16 @@ func (s *shell) greet(typed, file string) error {
 	var before strings.Builder
 	var answer []string
 	for {
-		line, err := s.out.ReadString('\n')
+		line, err := readLine(s.out, greeting)
 		if rest, ok := strings.CutPrefix(line, s.token+" "); ok && err == nil {
 			answer = strings.Fields(rest)
 			break
 		}
 		before.WriteString(line)
 		if err != nil || before.Len() > greeting {
+			if !errors.Is(err, io.EOF) {
+				s.p.Close()
+			}
 			said, _ := io.ReadAll(io.LimitReader(s.err, 2048))
 			words := strings.TrimSpace(before.String() + string(said))
 			if words == "" {
@@ -251,9 +264,9 @@ func (s *shell) greet(typed, file string) error {
 		return err
 	}
 	for {
-		line, err := s.out.ReadString('\n')
+		line, err := readLine(s.out, answerLimit)
 		if err != nil {
-			return s.lost()
+			return s.broke(err)
 		}
 		if line == s.next()+"\n" {
 			break
@@ -299,20 +312,47 @@ func (s *shell) write(input string) error {
 
 // said is what the shell wrote to its error output up to the last sync's mark, or to its end.
 func (s *shell) said() (string, error) {
-	mark := []byte(`"` + s.next()[1:] + `"`)
-	var out bytes.Buffer
+	mark := `"` + s.next()[1:] + `"`
+	var out strings.Builder
 	for {
-		line, err := s.err.ReadBytes('\n')
-		if at := bytes.Index(line, []byte("Error: unknown command")); at >= 0 && bytes.Contains(line, mark) {
-			out.Write(line[:at])
+		line, err := readLine(s.err, answerLimit-out.Len())
+		if at := strings.Index(line, "Error: unknown command"); at >= 0 && strings.Contains(line, mark) {
+			out.WriteString(line[:at])
 			s.answered++
 			return out.String(), nil
 		}
-		out.Write(line)
+		out.WriteString(line)
 		if err != nil {
-			return out.String(), s.lost()
+			return out.String(), s.broke(err)
 		}
 	}
+}
+
+var errFlood = errors.New("more than is read at once")
+
+// readLine is the next line of r with its end, or errFlood and its start where it is longer than limit.
+func readLine(r *bufio.Reader, limit int) (string, error) {
+	var b strings.Builder
+	for {
+		part, err := r.ReadSlice('\n')
+		if b.Len()+len(part) > limit {
+			b.Write(part[:max(limit-b.Len(), 0)])
+			return b.String(), errFlood
+		}
+		b.Write(part)
+		if !errors.Is(err, bufio.ErrBufferFull) {
+			return b.String(), err
+		}
+	}
+}
+
+// broke is why an output of the shell's can be read no further. One that floods it is left.
+func (s *shell) broke(err error) error {
+	if errors.Is(err, errFlood) && s.ended == nil {
+		s.ended = &lostError{"the server's sqlite3 wrote more at once than SQLite can hold, so dbSelect closed the connection to it: a transaction that was open there is rolled back"}
+		s.p.Close()
+	}
+	return s.lost()
 }
 
 // unsafe is what the shell says as it leaves on what -safe forbids.
@@ -439,9 +479,9 @@ func (s *shell) row(into []value) ([]value, error) {
 		return nil, s.lost()
 	}
 	if first[0] == '#' {
-		line, err := s.out.ReadString('\n')
+		line, err := readLine(s.out, answerLimit)
 		if err != nil {
-			return nil, s.lost()
+			return nil, s.broke(err)
 		}
 		if line != s.next()+"\n" {
 			return nil, fmt.Errorf("%w: %.80q", errOutput, line)
@@ -458,6 +498,9 @@ func (s *shell) row(into []value) ([]value, error) {
 		if last {
 			return into, nil
 		}
+		if len(into) == columnLimit {
+			return nil, s.broke(errFlood)
+		}
 	}
 }
 
@@ -470,6 +513,9 @@ func (s *shell) value() (value, bool, error) {
 		var b bytes.Buffer
 		for {
 			part, err := s.out.ReadSlice('\'')
+			if b.Len()+len(part) > valueLimit {
+				return value{}, false, s.broke(errFlood)
+			}
 			if errors.Is(err, bufio.ErrBufferFull) {
 				b.Write(part)
 				continue
@@ -502,6 +548,9 @@ func (s *shell) value() (value, bool, error) {
 		if c == ',' || c == '\n' {
 			v, err := plain(b.String())
 			return v, c == '\n', err
+		}
+		if b.Len() == valueLimit {
+			return value{}, false, s.broke(errFlood)
 		}
 		b.WriteByte(c)
 	}

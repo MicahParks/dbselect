@@ -608,7 +608,7 @@ func transaction(context.Context, *sql.Conn) (dbselectv1.TransactionState, error
 // readOnly begins a read-only transaction on conn, in which Trino refuses every write, and returns what rolls it
 // back. The driver begins it: Trino refuses START TRANSACTION as a statement from a client that sends no
 // transaction header, which is every statement the customer types.
-func readOnly(ctx context.Context, conn *sql.Conn) (func(context.Context) error, error) {
+func readOnly(ctx context.Context, conn *sql.Conn, _ string) (func(context.Context) error, error) {
 	var tx driver.Tx
 	err := conn.Raw(func(raw any) error {
 		c, ok := raw.(driver.ConnBeginTx)
@@ -635,7 +635,7 @@ func (d *DB) guarded(ctx context.Context, fn func(conn *sql.Conn) error) error {
 	}
 	defer func() { _ = conn.Close() }()
 	if d.params.ReadOnly {
-		restore, err := readOnly(ctx, conn)
+		restore, err := readOnly(ctx, conn, "")
 		defer func() { _ = restore(context.WithoutCancel(ctx)) }()
 		if err != nil {
 			return err

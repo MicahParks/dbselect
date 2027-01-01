@@ -137,7 +137,8 @@ func (s *Store) create(c config.Chart) (Chart, error) {
 	return Chart{Chart: c}, nil
 }
 
-// Update replaces the chart with c's id, keeping when it was made. An unsaved chart becomes saved when saved is
+// Update replaces the chart with c's id, keeping when it was made, and that an AI client wrote its statement while that is
+// as it was. An unsaved chart becomes saved when saved is
 // set, in the folder where place says; a saved one never goes back. A chart of the folder is written over revision.
 func (s *Store) Update(c config.Chart, saved bool, place *folder.Place, revision string) (Chart, error) {
 	s.mu.Lock()
@@ -147,6 +148,7 @@ func (s *Store) Update(c config.Chart, saved bool, place *folder.Place, revision
 		return Chart{}, ErrNotFound
 	}
 	c.Created = old.Created
+	c.ByAI = c.ByAI || old.ByAI && c.SQL == old.SQL
 	switch {
 	case old.Saved && !saved:
 		return Chart{}, config.Invalid(errUnsave)

@@ -34,9 +34,11 @@ type Syntax struct {
 	EscapeStrings bool
 	// HashComments lets # start a comment that runs to the end of the line.
 	HashComments bool
+	// SlashComments lets // start one too.
+	SlashComments bool
 	// NestedComments lets /* */ nest.
 	NestedComments bool
-	// CodeInComments runs what a /*! or /*M! comment holds, and what follows a -- with no space after it.
+	// CodeInComments runs what a /*! or /*M! comment holds, and takes a -- with no space after it for two minus signs.
 	CodeInComments bool
 	// MetaCommands refuses a statement that starts with a backslash, as psql's commands do.
 	MetaCommands bool
@@ -54,7 +56,7 @@ type Syntax struct {
 	// SQLBodies keeps the semicolons of a PostgreSQL CREATE FUNCTION's or PROCEDURE's BEGIN ATOMIC … END, and those
 	// in the parentheses of a CREATE RULE.
 	SQLBodies bool
-	// QQuotes are Oracle's q'[…]' strings, closed by the character that pairs with the one after the quote.
+	// QQuotes are Oracle's and Firebird's q'[…]' strings, closed by the character that pairs with the one after the quote.
 	QQuotes bool
 	// SlashUnits ends a statement at a line that holds / alone, as SQL*Plus runs its buffer, and runs a PL/SQL
 	// unit to one: a block, a CREATE of a stored program or a type, and a query's WITH FUNCTION.
@@ -82,9 +84,9 @@ var (
 	SQLite     = Syntax{Backticks: true, Brackets: true, Blocks: true}
 	TSQL       = Syntax{Brackets: true, NestedComments: true, GoBatches: true, BatchPrograms: true, BatchBlocks: true}
 	Oracle     = Syntax{QQuotes: true, SlashUnits: true}
-	ClickHouse = Syntax{Backticks: true, BackslashEscapes: true, EscapedNames: true, DollarQuotes: true, HashComments: true, NestedComments: true, Ternary: true}
+	ClickHouse = Syntax{Backticks: true, BackslashEscapes: true, EscapedNames: true, DollarQuotes: true, HashComments: true, SlashComments: true, NestedComments: true, Ternary: true}
 	Trino      = Syntax{Blocks: true}
-	Firebird   = Syntax{PSQL: true, SetTerm: true}
+	Firebird   = Syntax{QQuotes: true, PSQL: true, SetTerm: true}
 	// Elasticsearch's SQL quotes a name in double quotes or backticks; OpenSearch's in backticks, a string between
 	// either quote, a backslash escaping in it.
 	Elasticsearch = Syntax{Backticks: true, NestedComments: true}
@@ -160,15 +162,14 @@ func divide(sql string, syntax Syntax, commands bool) ([]Item, error) {
 					end = i
 				}
 				i++
-			case c == '-' && at(r, i+1) == '-', c == '#' && syntax.HashComments:
+			case lineComment(r, i, syntax):
 				i = skipLine(r, i)
 			case c == '/' && at(r, i+1) == '*':
 				i = skipBlockComment(r, i, syntax.NestedComments)
 			case c == '/' && syntax.SlashUnits && aloneOnLine(r, i, i+1):
 				end = i
 				i = skipLine(r, i+1)
-			case syntax.QQuotes && (c == 'q' || c == 'Q') && at(r, i+1) == '\'' && at(r, i+2) != 0 && !identRune(at(r, i-1)) ||
-				syntax.QQuotes && (c == 'n' || c == 'N') && (at(r, i+1) == 'q' || at(r, i+1) == 'Q') && at(r, i+2) == '\'' && !identRune(at(r, i-1)):
+			case syntax.QQuotes && !identRune(at(r, i-1)) && isQQuote(r, i):
 				i = skipQQuote(r, i)
 				token = true
 			case c == '\'' || c == '"':
@@ -202,10 +203,7 @@ func divide(sql string, syntax Syntax, commands bool) ([]Item, error) {
 			case commands && syntax.GoBatches && (c == ':' || c == '!') && read.within(i) > i:
 				i = skipLine(r, i)
 			case c == '_' || unicode.IsLetter(c):
-				j := i
-				for j < len(r) && identRune(r[j]) {
-					j++
-				}
+				j := wordEnd(r, i, syntax)
 				word := strings.ToUpper(string(r[i:j]))
 				if syntax.GoBatches && word == "GO" && aloneOnLine(r, i, j) {
 					end = i
@@ -401,33 +399,28 @@ func Words(sql string, syntax Syntax, n int) []string {
 	return out
 }
 
-// HidesCode reports text the server runs and Words passes over as a comment: what MySQL's /*! or MariaDB's /*M!
-// holds, and what follows a -- with no space after it.
+// HidesCode reports text that a server may run and Words passes over as a comment: what MySQL's /*! or MariaDB's /*M!
+// holds, and what follows a carriage return alone, which ends a line's comment on PostgreSQL, SQL Server, and Firebird.
 func HidesCode(sql string, syntax Syntax) bool {
-	if !syntax.CodeInComments {
-		return false
-	}
 	r := []rune(sql)
 	for i := 0; i < len(r); {
-		c := r[i]
-		switch {
-		case c == '-' && at(r, i+1) == '-':
-			if after := at(r, i+2); after != 0 && !unicode.IsSpace(after) {
-				return true
+		if r[i] == '_' || unicode.IsLetter(r[i]) {
+			if next := skipOpaque(r, i, syntax); next > i {
+				i = next
+			} else {
+				i = wordEnd(r, i, syntax)
 			}
-			i = skipLine(r, i)
-		case c == '#':
-			i = skipLine(r, i)
-		case c == '/' && at(r, i+1) == '*':
-			if at(r, i+2) == '!' || at(r, i+2) == 'M' && at(r, i+3) == '!' {
-				return true
-			}
-			i = skipBlockComment(r, i, syntax.NestedComments)
-		case c == '\'' || c == '"' || c == '`':
-			i = skipQuoted(r, i, c, syntax.BackslashEscapes && c != '`')
-		default:
-			i++
+			continue
 		}
+		next := skipOpaque(r, i, syntax)
+		if lineComment(r, i, syntax) {
+			if cr := slices.Index(r[i:next], '\r'); cr >= 0 && i+cr+1 < next {
+				return true
+			}
+		} else if syntax.CodeInComments && r[i] == '/' && at(r, i+1) == '*' && (at(r, i+2) == '!' || at(r, i+2) == 'M' && at(r, i+3) == '!') {
+			return true
+		}
+		i = max(next, i+1)
 	}
 	return false
 }
@@ -438,20 +431,11 @@ func CutWord(sql string, syntax Syntax, word string) (before, after string, foun
 	r := []rune(sql)
 	depth := 0
 	for i := 0; i < len(r); {
-		c := r[i]
-		switch {
-		case c == '-' && at(r, i+1) == '-', c == '#' && syntax.HashComments:
-			i = skipLine(r, i)
-		case c == '/' && at(r, i+1) == '*':
-			i = skipBlockComment(r, i, syntax.NestedComments)
-		case c == '\'' || c == '"':
-			i = skipQuoted(r, i, c, syntax.BackslashEscapes)
-		case c == '`' && syntax.Backticks:
-			i = skipQuoted(r, i, c, syntax.EscapedNames)
-		case c == '[' && syntax.Brackets:
-			i = skipQuoted(r, i, ']', false)
-		case c == '$' && syntax.DollarQuotes:
-			i = skipDollar(r, i)
+		if next := skipOpaque(r, i, syntax); next > i {
+			i = next
+			continue
+		}
+		switch c := r[i]; {
 		case c == '(':
 			depth++
 			i++
@@ -459,10 +443,7 @@ func CutWord(sql string, syntax Syntax, word string) (before, after string, foun
 			depth--
 			i++
 		case c == '_' || unicode.IsLetter(c):
-			j := i
-			for j < len(r) && identRune(r[j]) {
-				j++
-			}
+			j := wordEnd(r, i, syntax)
 			if depth == 0 && strings.EqualFold(string(r[i:j]), word) {
 				return string(r[:i]), string(r[j:]), true
 			}
@@ -504,31 +485,19 @@ func CutParens(sql string, syntax Syntax) (inside, rest string, found bool) {
 	}
 	depth := 0
 	for i := open; i < len(r); {
-		c := r[i]
-		switch {
-		case c == '-' && at(r, i+1) == '-', c == '#' && syntax.HashComments:
-			i = skipLine(r, i)
-		case c == '/' && at(r, i+1) == '*':
-			i = skipBlockComment(r, i, syntax.NestedComments)
-		case c == '\'' || c == '"':
-			i = skipQuoted(r, i, c, syntax.BackslashEscapes)
-		case c == '`' && syntax.Backticks:
-			i = skipQuoted(r, i, c, syntax.EscapedNames)
-		case c == '[' && syntax.Brackets:
-			i = skipQuoted(r, i, ']', false)
-		case c == '$' && syntax.DollarQuotes:
-			i = skipDollar(r, i)
-		case c == '(':
+		if next := skipOpaque(r, i, syntax); next > i {
+			i = next
+			continue
+		}
+		switch r[i] {
+		case '(':
 			depth++
-			i++
-		case c == ')':
+		case ')':
 			depth--
-			i++
-			if depth == 0 {
-				return string(r[open+1 : i-1]), string(r[i:]), true
-			}
-		default:
-			i++
+		}
+		i++
+		if depth == 0 {
+			return string(r[open+1 : i-1]), string(r[i:]), true
 		}
 	}
 	return "", sql, false
@@ -577,7 +546,7 @@ func skipSpace(r []rune, i int, syntax Syntax) int {
 		switch {
 		case unicode.IsSpace(c):
 			i++
-		case c == '-' && at(r, i+1) == '-', c == '#' && syntax.HashComments:
+		case lineComment(r, i, syntax):
 			i = skipLine(r, i)
 		case c == '/' && at(r, i+1) == '*':
 			i = skipBlockComment(r, i, syntax.NestedComments)
@@ -592,33 +561,45 @@ func skipSpace(r []rune, i int, syntax Syntax) int {
 func eachWord(sql string, syntax Syntax, f func(string) bool) {
 	r := []rune(sql)
 	for i := 0; i < len(r); {
-		c := r[i]
-		switch {
-		case c == '-' && at(r, i+1) == '-', c == '#' && syntax.HashComments:
-			i = skipLine(r, i)
-		case c == '/' && at(r, i+1) == '*':
-			i = skipBlockComment(r, i, syntax.NestedComments)
-		case c == '\'' || c == '"':
-			i = skipQuoted(r, i, c, syntax.BackslashEscapes)
-		case c == '`' && syntax.Backticks:
-			i = skipQuoted(r, i, c, syntax.EscapedNames)
-		case c == '[' && syntax.Brackets:
-			i = skipQuoted(r, i, ']', false)
-		case c == '$' && syntax.DollarQuotes:
-			i = skipDollar(r, i)
-		case c == '_' || unicode.IsLetter(c):
-			j := i
-			for j < len(r) && identRune(r[j]) {
-				j++
-			}
-			if !f(string(r[i:j])) {
-				return
-			}
-			i = j
-		default:
-			i++
+		if next := skipOpaque(r, i, syntax); next > i {
+			i = next
+			continue
 		}
+		if r[i] != '_' && !unicode.IsLetter(r[i]) {
+			i++
+			continue
+		}
+		j := wordEnd(r, i, syntax)
+		if !f(string(r[i:j])) {
+			return
+		}
+		i = j
 	}
+}
+
+// skipOpaque is the index after the comment, the string, or the quoted name that opens at i, and i where none does.
+func skipOpaque(r []rune, i int, syntax Syntax) int {
+	c := r[i]
+	bare := !identRune(at(r, i-1))
+	switch {
+	case lineComment(r, i, syntax):
+		return skipLine(r, i)
+	case c == '/' && at(r, i+1) == '*':
+		return skipBlockComment(r, i, syntax.NestedComments)
+	case syntax.QQuotes && bare && isQQuote(r, i):
+		return skipQQuote(r, i)
+	case syntax.EscapeStrings && bare && (c == 'e' || c == 'E') && at(r, i+1) == '\'':
+		return skipQuoted(r, i+1, '\'', true)
+	case c == '\'' || c == '"':
+		return skipQuoted(r, i, c, syntax.BackslashEscapes)
+	case c == '`' && syntax.Backticks:
+		return skipQuoted(r, i, c, syntax.EscapedNames)
+	case c == '[' && syntax.Brackets:
+		return skipQuoted(r, i, ']', false)
+	case c == '$' && syntax.DollarQuotes:
+		return skipDollar(r, i)
+	}
+	return i
 }
 
 // Name is an identifier in SQL text, its quotes and escapes taken off.
@@ -643,10 +624,12 @@ func Names(sql string, syntax Syntax) []Name {
 	for i := 0; i < len(r); {
 		c := r[i]
 		switch {
-		case c == '-' && at(r, i+1) == '-', c == '#' && syntax.HashComments:
+		case lineComment(r, i, syntax):
 			i = skipLine(r, i)
 		case c == '/' && at(r, i+1) == '*':
 			i = skipBlockComment(r, i, syntax.NestedComments)
+		case syntax.QQuotes && isQQuote(r, i), syntax.EscapeStrings && (c == 'e' || c == 'E') && at(r, i+1) == '\'':
+			i = skipOpaque(r, i, syntax)
 		case c == '\'' || c == '"' && syntax.StringQuotes:
 			i = skipQuoted(r, i, c, syntax.BackslashEscapes)
 		case c == '"':
@@ -658,10 +641,7 @@ func Names(sql string, syntax Syntax) []Name {
 		case c == '$' && syntax.DollarQuotes:
 			i = skipDollar(r, i)
 		case c == '_' || unicode.IsLetter(c):
-			j := i
-			for j < len(r) && identRune(r[j]) {
-				j++
-			}
+			j := wordEnd(r, i, syntax)
 			k := j
 			for k < len(r) && unicode.IsSpace(r[k]) {
 				k++
@@ -748,8 +728,31 @@ func at(r []rune, i int) rune {
 	return r[i]
 }
 
+// wordEnd is the index after the bare word at i. Where a dollar sign opens a string, one within a word is the word's:
+// a$$ is a name, and no string begins there.
+func wordEnd(r []rune, i int, syntax Syntax) int {
+	for i < len(r) && (identRune(r[i]) || r[i] == '$' && syntax.DollarQuotes) {
+		i++
+	}
+	return i
+}
+
 func identRune(c rune) bool {
 	return c == '_' || unicode.IsLetter(c) || unicode.IsDigit(c)
+}
+
+// lineComment reports a comment at i that runs to the end of its line.
+func lineComment(r []rune, i int, syntax Syntax) bool {
+	switch r[i] {
+	case '-':
+		after := at(r, i+2)
+		return at(r, i+1) == '-' && (!syntax.CodeInComments || after <= ' ' || after == 0x7f)
+	case '#':
+		return syntax.HashComments
+	case '/':
+		return syntax.SlashComments && at(r, i+1) == '/'
+	}
+	return false
 }
 
 func skipLine(r []rune, i int) int {

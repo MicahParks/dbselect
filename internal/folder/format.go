@@ -258,6 +258,7 @@ type (
 		Kind   string `json:"kind,omitempty"`
 		SQL    lines  `json:"sql"`
 		config.ChartSpec
+		ByAI bool `json:"byAI,omitempty"`
 	}
 	dashboardText struct {
 		Format  int    `json:"dbselect"`

@@ -61,6 +61,10 @@ func (s *ConfigService) PreviewImport(_ context.Context, req *dbselectv1.Preview
 			conflicts = append(conflicts, conn.Name)
 		}
 	}
+	guarded, err := guardedProto(imported, cfg)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, "that is not a dbSelect config file: "+err.Error())
+	}
 	b := dbselectv1.PreviewImportResponse_builder{
 		Connections:       savedProtos(imported.Connections),
 		Conflicts:         conflicts,
@@ -70,6 +74,7 @@ func (s *ConfigService) PreviewImport(_ context.Context, req *dbselectv1.Preview
 		SavedQueryCount:   proto.Uint32(uint32(len(imported.SavedQueries))),
 		SnippetCount:      proto.Uint32(uint32(len(imported.Snippets))),
 		DatabaseListCount: proto.Uint32(uint32(len(imported.DatabaseLists))),
+		Guarded:           guarded,
 	}
 	if licensed, err := s.licenses.Verify(imported.LicenseKey); err == nil {
 		b.License = licensed
@@ -112,6 +117,11 @@ func (s *ConfigService) ImportConfig(ctx context.Context, req *dbselectv1.Import
 	change := func(c *config.Config) error {
 		if req.GetSettings() {
 			if err := imported.ApplySettings(c); err != nil {
+				return err
+			}
+		}
+		if req.GetGuarded() {
+			if err := imported.ApplyGuarded(c); err != nil {
 				return err
 			}
 		}
@@ -167,12 +177,50 @@ func (s *ConfigService) ImportConfig(ctx context.Context, req *dbselectv1.Import
 		"connections", len(chosen),
 		"licenseKey", req.GetLicenseKey(),
 		"settings", req.GetSettings(),
+		"guarded", req.GetGuarded(),
 		"charts", req.GetCharts(),
 		"savedQueries", req.GetSavedQueries(),
 		"databaseLists", req.GetDatabaseLists(),
 		"snippets", req.GetSnippets(),
 	)
 	return &dbselectv1.ImportConfigResponse{}, nil
+}
+
+// guardedProto is what the file's guarded settings would change of cfg, and nil where that is nothing.
+func guardedProto(imported config.Import, cfg config.Config) (*dbselectv1.GuardedSettings, error) {
+	then := cfg
+	if err := imported.ApplyGuarded(&then); err != nil {
+		return nil, err
+	}
+	out := &dbselectv1.GuardedSettings{}
+	tools := maps.Clone(then.ToolPaths)
+	maps.DeleteFunc(tools, func(name, path string) bool { return cfg.ToolPaths[name] == path })
+	out.SetToolPaths(tools)
+	changed := len(tools) > 0
+	if then.MCPEnabled != cfg.MCPEnabled {
+		out.SetMcpEnabled(then.MCPEnabled)
+		changed = true
+	}
+	if then.MCPListenAddr != cfg.MCPListenAddr {
+		out.SetMcpListenAddr(then.MCPListenAddr)
+		changed = true
+	}
+	if then.MCPAuth != cfg.MCPAuth {
+		out.SetMcpAuth(then.MCPAuth)
+		changed = true
+	}
+	if then.MCPDumpFolder != cfg.MCPDumpFolder {
+		out.SetMcpDumpFolder(then.MCPDumpFolder)
+		changed = true
+	}
+	if then.ConfirmNoWhere != cfg.ConfirmNoWhere {
+		out.SetConfirmNoWhere(then.ConfirmNoWhere)
+		changed = true
+	}
+	if !changed {
+		return nil, nil
+	}
+	return out, nil
 }
 
 func parseImport(json string) (config.Import, error) {

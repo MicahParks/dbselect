@@ -153,7 +153,7 @@ func serve(t *testing.T, cfg config.Config, drivers engine.Drivers, secrets secr
 		DbSelect:     service.New(store, secrets, drivers, l),
 		License:      service.NewLicense(licenses, store, l),
 		Config:       service.NewConfig(store, secrets, mcp.Reopen, licenses, charts, drivers, testMCPCommand, listener.Status, l),
-		Chart:        service.NewChart(store, charts, l),
+		Chart:        service.NewChart(store, charts, mcp, l),
 		Dashboard:    service.NewDashboard(store, charts, l),
 		SavedQuery:   service.NewSavedQuery(store, files, l),
 		Folder:       service.NewFolder(store, files, charts, l),

@@ -137,4 +137,7 @@ message Chart {
   google.protobuf.Timestamp create_time = 7;
   // file is set on a chart kept in the folder, whose connection is empty.
   FolderFile file = 8;
+  // by_ai is a chart whose statement an AI client wrote: it runs as the connection's AI login, where there is one.
+  // Output only.
+  bool by_ai = 9;
 }

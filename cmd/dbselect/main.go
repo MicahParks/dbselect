@@ -242,7 +242,7 @@ func run(l *slog.Logger, tail *report.Tailer, configPath, site string, secrets s
 		DbSelect:     service.New(store, secrets, drivers, l),
 		License:      service.NewLicense(licenses, store, l),
 		Config:       service.NewConfig(store, secrets, mcp.Reopen, licenses, charts, drivers, bridgeCommand(hostcmd.Detect().AppID, store), listener.Status, l),
-		Chart:        service.NewChart(store, charts, l),
+		Chart:        service.NewChart(store, charts, mcp, l),
 		Dashboard:    service.NewDashboard(store, charts, l),
 		SavedQuery:   service.NewSavedQuery(store, files, l),
 		Folder:       service.NewFolder(store, files, charts, l),

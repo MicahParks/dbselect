@@ -1,6 +1,7 @@
 package config
 
 import (
+	"maps"
 	"strings"
 	"testing"
 )
@@ -47,7 +48,10 @@ func TestToolSettingsCarried(t *testing.T) {
 	onto := Default()
 	onto.ToolPaths = map[string]string{"gbak": "/opt/firebird/bin/gbak", "pg_dump": "/usr/bin/pg_dump"}
 	kept := onto.ToolPaths
-	if err := imported.ApplySettings(&onto); err != nil {
+	if err := imported.ApplySettings(&onto); err != nil || onto.MCPDumpFolder != "" || !maps.Equal(onto.ToolPaths, kept) {
+		t.Fatalf("The settings alone brought %q and %v, %v.", onto.MCPDumpFolder, onto.ToolPaths, err)
+	}
+	if err := imported.ApplyGuarded(&onto); err != nil {
 		t.Fatal(err)
 	}
 	if onto.MCPDumpFolder != "/home/me/dumps" || onto.ToolPaths["pg_dump"] != "/opt/pg18/bin/pg_dump" || onto.ToolPaths["gbak"] != "/opt/firebird/bin/gbak" {

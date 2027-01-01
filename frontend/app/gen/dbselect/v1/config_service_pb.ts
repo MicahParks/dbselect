@@ -16,7 +16,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file dbselect/v1/config_service.proto.
  */
 export const file_dbselect_v1_config_service: GenFile = /*@__PURE__*/
-  fileDesc("CiBkYnNlbGVjdC92MS9jb25maWdfc2VydmljZS5wcm90bxILZGJzZWxlY3QudjEiHQobTGlzdFNhdmVkQ29ubmVjdGlvbnNSZXF1ZXN0IlEKHExpc3RTYXZlZENvbm5lY3Rpb25zUmVzcG9uc2USMQoLY29ubmVjdGlvbnMYASADKAsyHC5kYnNlbGVjdC52MS5TYXZlZENvbm5lY3Rpb24iKQoZR2V0U2F2ZWRDb25uZWN0aW9uUmVxdWVzdBIMCgRuYW1lGAEgASgJImQKGkdldFNhdmVkQ29ubmVjdGlvblJlc3BvbnNlEjAKCmNvbm5lY3Rpb24YASABKAsyHC5kYnNlbGVjdC52MS5TYXZlZENvbm5lY3Rpb24SFAoMc2VjcmV0X2Vycm9yGAIgASgJIlAKHENyZWF0ZVNhdmVkQ29ubmVjdGlvblJlcXVlc3QSMAoKY29ubmVjdGlvbhgBIAEoCzIcLmRic2VsZWN0LnYxLlNhdmVkQ29ubmVjdGlvbiJRCh1DcmVhdGVTYXZlZENvbm5lY3Rpb25SZXNwb25zZRIwCgpjb25uZWN0aW9uGAEgASgLMhwuZGJzZWxlY3QudjEuU2F2ZWRDb25uZWN0aW9uIl4KHFVwZGF0ZVNhdmVkQ29ubmVjdGlvblJlcXVlc3QSDAoEbmFtZRgBIAEoCRIwCgpjb25uZWN0aW9uGAIgASgLMhwuZGJzZWxlY3QudjEuU2F2ZWRDb25uZWN0aW9uIlEKHVVwZGF0ZVNhdmVkQ29ubmVjdGlvblJlc3BvbnNlEjAKCmNvbm5lY3Rpb24YASABKAsyHC5kYnNlbGVjdC52MS5TYXZlZENvbm5lY3Rpb24iLAocRGVsZXRlU2F2ZWRDb25uZWN0aW9uUmVxdWVzdBIMCgRuYW1lGAEgASgJIh8KHURlbGV0ZVNhdmVkQ29ubmVjdGlvblJlc3BvbnNlIhQKEkdldFNldHRpbmdzUmVxdWVzdCKeAgoTR2V0U2V0dGluZ3NSZXNwb25zZRInCghzZXR0aW5ncxgBIAEoCzIVLmRic2VsZWN0LnYxLlNldHRpbmdzEicKCGRlZmF1bHRzGAIgASgLMhUuZGJzZWxlY3QudjEuU2V0dGluZ3MSGAoQcmVzdGFydF9yZXF1aXJlZBgDIAEoCBITCgtjb25maWdfcGF0aBgEIAEoCRITCgttY3BfY29tbWFuZBgFIAMoCRIPCgdtY3BfdXJsGAYgASgJEhEKCW1jcF9lcnJvchgHIAEoCRIZChFrZXlyaW5nX2F2YWlsYWJsZRgIIAEoCBIVCg1rZXlyaW5nX2Vycm9yGAkgASgJEhsKE2ZpbGVfcGFzc3dvcmRfY291bnQYCiABKA0iQAoVVXBkYXRlU2V0dGluZ3NSZXF1ZXN0EicKCHNldHRpbmdzGAEgASgLMhUuZGJzZWxlY3QudjEuU2V0dGluZ3MifwoWVXBkYXRlU2V0dGluZ3NSZXNwb25zZRInCghzZXR0aW5ncxgBIAEoCzIVLmRic2VsZWN0LnYxLlNldHRpbmdzEhgKEHJlc3RhcnRfcmVxdWlyZWQYAiABKAgSDwoHbWNwX3VybBgDIAEoCRIRCgltY3BfZXJyb3IYBCABKAkiswEKE0V4cG9ydENvbmZpZ1JlcXVlc3QSEwoLY29ubmVjdGlvbnMYASADKAkSDwoHc2VjcmV0cxgCIAEoCBITCgtsaWNlbnNlX2tleRgDIAEoCBIQCghzZXR0aW5ncxgEIAEoCBIOCgZjaGFydHMYBSABKAgSFQoNc2F2ZWRfcXVlcmllcxgGIAEoCBIWCg5kYXRhYmFzZV9saXN0cxgIIAEoCBIQCghzbmlwcGV0cxgHIAEoCCIkChRFeHBvcnRDb25maWdSZXNwb25zZRIMCgRqc29uGAEgASgJIiQKFFByZXZpZXdJbXBvcnRSZXF1ZXN0EgwKBGpzb24YASABKAkimwIKFVByZXZpZXdJbXBvcnRSZXNwb25zZRIxCgtjb25uZWN0aW9ucxgBIAMoCzIcLmRic2VsZWN0LnYxLlNhdmVkQ29ubmVjdGlvbhIRCgljb25mbGljdHMYAiADKAkSLQoHbGljZW5zZRgDIAEoCzIcLmRic2VsZWN0LmxpY2Vuc2UudjEuTGljZW5zZRIQCghzZXR0aW5ncxgEIAEoCBITCgtjaGFydF9jb3VudBgFIAEoDRIXCg9kYXNoYm9hcmRfY291bnQYBiABKA0SGQoRc2F2ZWRfcXVlcnlfY291bnQYByABKA0SGwoTZGF0YWJhc2VfbGlzdF9jb3VudBgJIAEoDRIVCg1zbmlwcGV0X2NvdW50GAggASgNIrABChNJbXBvcnRDb25maWdSZXF1ZXN0EgwKBGpzb24YASABKAkSEwoLY29ubmVjdGlvbnMYAiADKAkSEwoLbGljZW5zZV9rZXkYAyABKAgSEAoIc2V0dGluZ3MYBCABKAgSDgoGY2hhcnRzGAUgASgIEhUKDXNhdmVkX3F1ZXJpZXMYBiABKAgSFgoOZGF0YWJhc2VfbGlzdHMYCCABKAgSEAoIc25pcHBldHMYByABKAgiFgoUSW1wb3J0Q29uZmlnUmVzcG9uc2UiLwoaRmluZFRvb2xDb25uZWN0aW9uc1JlcXVlc3QSEQoJcGFzc3dvcmRzGAEgASgIImsKG0ZpbmRUb29sQ29ubmVjdGlvbnNSZXNwb25zZRIkCgVmaWxlcxgBIAMoCzIVLmRic2VsZWN0LnYxLlRvb2xGaWxlEiYKBnBsYWNlcxgCIAMoCzIWLmRic2VsZWN0LnYxLlRvb2xQbGFjZSJDCglUb29sUGxhY2USJwoEdG9vbBgBIAEoDjIZLmRic2VsZWN0LnYxLkV4dGVybmFsVG9vbBINCgVwYXRocxgCIAMoCSKvAQoIVG9vbEZpbGUSJwoEdG9vbBgBIAEoDjIZLmRic2VsZWN0LnYxLkV4dGVybmFsVG9vbBIMCgRwYXRoGAIgASgJEhQKDGRpc3BsYXlfcGF0aBgDIAEoCRINCgVlcnJvchgEIAEoCRIVCg1wYXNzd29yZF9ub3RlGAUgASgJEjAKC2Nvbm5lY3Rpb25zGAYgAygLMhsuZGJzZWxlY3QudjEuVG9vbENvbm5lY3Rpb24iiQIKDlRvb2xDb25uZWN0aW9uEgoKAmlkGAEgASgJEjAKCmNvbm5lY3Rpb24YAiABKAsyHC5kYnNlbGVjdC52MS5TYXZlZENvbm5lY3Rpb24SEAoIZGF0YWJhc2UYAyABKAkSDgoGZm9sZGVyGAQgASgJEhAKCGxlZnRfb3V0GAUgAygJEg0KBW5vdGVzGAYgAygJEg8KB3Byb2JsZW0YByABKAkSFAoMaGFzX3Bhc3N3b3JkGAggASgIEhEKCXNhdmVfbmFtZRgJIAEoCRIQCghzYXZlZF9hcxgKIAEoCRIqCgdhbHNvX2luGAsgASgOMhkuZGJzZWxlY3QudjEuRXh0ZXJuYWxUb29sIkAKGlJlYWRUb29sQ29ubmVjdGlvbnNSZXF1ZXN0Eg8KB2NvbnRlbnQYASABKAwSEQoJcGFzc3dvcmRzGAIgASgIIkIKG1JlYWRUb29sQ29ubmVjdGlvbnNSZXNwb25zZRIjCgRmaWxlGAEgASgLMhUuZGJzZWxlY3QudjEuVG9vbEZpbGUiYQocSW1wb3J0VG9vbENvbm5lY3Rpb25zUmVxdWVzdBIuCgpzZWxlY3Rpb25zGAEgAygLMhouZGJzZWxlY3QudjEuVG9vbFNlbGVjdGlvbhIRCglwYXNzd29yZHMYAiABKAgiRwoNVG9vbFNlbGVjdGlvbhIOCgRwYXRoGAEgASgJSAASEQoHY29udGVudBgCIAEoDEgAEgsKA2lkcxgDIAMoCUIGCgRmaWxlIp4BCh1JbXBvcnRUb29sQ29ubmVjdGlvbnNSZXNwb25zZRIxCgtjb25uZWN0aW9ucxgBIAMoCzIcLmRic2VsZWN0LnYxLlNhdmVkQ29ubmVjdGlvbhIWCg5wYXNzd29yZF9jb3VudBgCIAEoDRIyCg5wYXNzd29yZF9zdG9yZRgDIAEoDjIaLmRic2VsZWN0LnYxLlBhc3N3b3JkU3RvcmUiFAoSR2V0TWNwVG9rZW5SZXF1ZXN0IiQKE0dldE1jcFRva2VuUmVzcG9uc2USDQoFdG9rZW4YASABKAkiGwoZUmVnZW5lcmF0ZU1jcFRva2VuUmVxdWVzdCIrChpSZWdlbmVyYXRlTWNwVG9rZW5SZXNwb25zZRINCgV0b2tlbhgBIAEoCSIfCh1Nb3ZlUGFzc3dvcmRzVG9LZXlyaW5nUmVxdWVzdCI1Ch5Nb3ZlUGFzc3dvcmRzVG9LZXlyaW5nUmVzcG9uc2USEwoLbW92ZWRfY291bnQYASABKA0y3AwKDUNvbmZpZ1NlcnZpY2UScAoUTGlzdFNhdmVkQ29ubmVjdGlvbnMSKC5kYnNlbGVjdC52MS5MaXN0U2F2ZWRDb25uZWN0aW9uc1JlcXVlc3QaKS5kYnNlbGVjdC52MS5MaXN0U2F2ZWRDb25uZWN0aW9uc1Jlc3BvbnNlIgOQAgESZQoSR2V0U2F2ZWRDb25uZWN0aW9uEiYuZGJzZWxlY3QudjEuR2V0U2F2ZWRDb25uZWN0aW9uUmVxdWVzdBonLmRic2VsZWN0LnYxLkdldFNhdmVkQ29ubmVjdGlvblJlc3BvbnNlEm4KFUNyZWF0ZVNhdmVkQ29ubmVjdGlvbhIpLmRic2VsZWN0LnYxLkNyZWF0ZVNhdmVkQ29ubmVjdGlvblJlcXVlc3QaKi5kYnNlbGVjdC52MS5DcmVhdGVTYXZlZENvbm5lY3Rpb25SZXNwb25zZRJuChVVcGRhdGVTYXZlZENvbm5lY3Rpb24SKS5kYnNlbGVjdC52MS5VcGRhdGVTYXZlZENvbm5lY3Rpb25SZXF1ZXN0GiouZGJzZWxlY3QudjEuVXBkYXRlU2F2ZWRDb25uZWN0aW9uUmVzcG9uc2USbgoVRGVsZXRlU2F2ZWRDb25uZWN0aW9uEikuZGJzZWxlY3QudjEuRGVsZXRlU2F2ZWRDb25uZWN0aW9uUmVxdWVzdBoqLmRic2VsZWN0LnYxLkRlbGV0ZVNhdmVkQ29ubmVjdGlvblJlc3BvbnNlElUKC0dldFNldHRpbmdzEh8uZGJzZWxlY3QudjEuR2V0U2V0dGluZ3NSZXF1ZXN0GiAuZGJzZWxlY3QudjEuR2V0U2V0dGluZ3NSZXNwb25zZSIDkAIBElkKDlVwZGF0ZVNldHRpbmdzEiIuZGJzZWxlY3QudjEuVXBkYXRlU2V0dGluZ3NSZXF1ZXN0GiMuZGJzZWxlY3QudjEuVXBkYXRlU2V0dGluZ3NSZXNwb25zZRJTCgxFeHBvcnRDb25maWcSIC5kYnNlbGVjdC52MS5FeHBvcnRDb25maWdSZXF1ZXN0GiEuZGJzZWxlY3QudjEuRXhwb3J0Q29uZmlnUmVzcG9uc2USVgoNUHJldmlld0ltcG9ydBIhLmRic2VsZWN0LnYxLlByZXZpZXdJbXBvcnRSZXF1ZXN0GiIuZGJzZWxlY3QudjEuUHJldmlld0ltcG9ydFJlc3BvbnNlElMKDEltcG9ydENvbmZpZxIgLmRic2VsZWN0LnYxLkltcG9ydENvbmZpZ1JlcXVlc3QaIS5kYnNlbGVjdC52MS5JbXBvcnRDb25maWdSZXNwb25zZRJoChNGaW5kVG9vbENvbm5lY3Rpb25zEicuZGJzZWxlY3QudjEuRmluZFRvb2xDb25uZWN0aW9uc1JlcXVlc3QaKC5kYnNlbGVjdC52MS5GaW5kVG9vbENvbm5lY3Rpb25zUmVzcG9uc2USaAoTUmVhZFRvb2xDb25uZWN0aW9ucxInLmRic2VsZWN0LnYxLlJlYWRUb29sQ29ubmVjdGlvbnNSZXF1ZXN0GiguZGJzZWxlY3QudjEuUmVhZFRvb2xDb25uZWN0aW9uc1Jlc3BvbnNlEm4KFUltcG9ydFRvb2xDb25uZWN0aW9ucxIpLmRic2VsZWN0LnYxLkltcG9ydFRvb2xDb25uZWN0aW9uc1JlcXVlc3QaKi5kYnNlbGVjdC52MS5JbXBvcnRUb29sQ29ubmVjdGlvbnNSZXNwb25zZRJQCgtHZXRNY3BUb2tlbhIfLmRic2VsZWN0LnYxLkdldE1jcFRva2VuUmVxdWVzdBogLmRic2VsZWN0LnYxLkdldE1jcFRva2VuUmVzcG9uc2USZQoSUmVnZW5lcmF0ZU1jcFRva2VuEiYuZGJzZWxlY3QudjEuUmVnZW5lcmF0ZU1jcFRva2VuUmVxdWVzdBonLmRic2VsZWN0LnYxLlJlZ2VuZXJhdGVNY3BUb2tlblJlc3BvbnNlEnEKFk1vdmVQYXNzd29yZHNUb0tleXJpbmcSKi5kYnNlbGVjdC52MS5Nb3ZlUGFzc3dvcmRzVG9LZXlyaW5nUmVxdWVzdBorLmRic2VsZWN0LnYxLk1vdmVQYXNzd29yZHNUb0tleXJpbmdSZXNwb25zZWIIZWRpdGlvbnNw6Qc", [file_dbselect_license_v1_license, file_dbselect_v1_connection, file_dbselect_v1_settings]);
+  fileDesc("CiBkYnNlbGVjdC92MS9jb25maWdfc2VydmljZS5wcm90bxILZGJzZWxlY3QudjEiHQobTGlzdFNhdmVkQ29ubmVjdGlvbnNSZXF1ZXN0IlEKHExpc3RTYXZlZENvbm5lY3Rpb25zUmVzcG9uc2USMQoLY29ubmVjdGlvbnMYASADKAsyHC5kYnNlbGVjdC52MS5TYXZlZENvbm5lY3Rpb24iKQoZR2V0U2F2ZWRDb25uZWN0aW9uUmVxdWVzdBIMCgRuYW1lGAEgASgJImQKGkdldFNhdmVkQ29ubmVjdGlvblJlc3BvbnNlEjAKCmNvbm5lY3Rpb24YASABKAsyHC5kYnNlbGVjdC52MS5TYXZlZENvbm5lY3Rpb24SFAoMc2VjcmV0X2Vycm9yGAIgASgJIlAKHENyZWF0ZVNhdmVkQ29ubmVjdGlvblJlcXVlc3QSMAoKY29ubmVjdGlvbhgBIAEoCzIcLmRic2VsZWN0LnYxLlNhdmVkQ29ubmVjdGlvbiJRCh1DcmVhdGVTYXZlZENvbm5lY3Rpb25SZXNwb25zZRIwCgpjb25uZWN0aW9uGAEgASgLMhwuZGJzZWxlY3QudjEuU2F2ZWRDb25uZWN0aW9uIl4KHFVwZGF0ZVNhdmVkQ29ubmVjdGlvblJlcXVlc3QSDAoEbmFtZRgBIAEoCRIwCgpjb25uZWN0aW9uGAIgASgLMhwuZGJzZWxlY3QudjEuU2F2ZWRDb25uZWN0aW9uIlEKHVVwZGF0ZVNhdmVkQ29ubmVjdGlvblJlc3BvbnNlEjAKCmNvbm5lY3Rpb24YASABKAsyHC5kYnNlbGVjdC52MS5TYXZlZENvbm5lY3Rpb24iLAocRGVsZXRlU2F2ZWRDb25uZWN0aW9uUmVxdWVzdBIMCgRuYW1lGAEgASgJIh8KHURlbGV0ZVNhdmVkQ29ubmVjdGlvblJlc3BvbnNlIhQKEkdldFNldHRpbmdzUmVxdWVzdCKeAgoTR2V0U2V0dGluZ3NSZXNwb25zZRInCghzZXR0aW5ncxgBIAEoCzIVLmRic2VsZWN0LnYxLlNldHRpbmdzEicKCGRlZmF1bHRzGAIgASgLMhUuZGJzZWxlY3QudjEuU2V0dGluZ3MSGAoQcmVzdGFydF9yZXF1aXJlZBgDIAEoCBITCgtjb25maWdfcGF0aBgEIAEoCRITCgttY3BfY29tbWFuZBgFIAMoCRIPCgdtY3BfdXJsGAYgASgJEhEKCW1jcF9lcnJvchgHIAEoCRIZChFrZXlyaW5nX2F2YWlsYWJsZRgIIAEoCBIVCg1rZXlyaW5nX2Vycm9yGAkgASgJEhsKE2ZpbGVfcGFzc3dvcmRfY291bnQYCiABKA0iQAoVVXBkYXRlU2V0dGluZ3NSZXF1ZXN0EicKCHNldHRpbmdzGAEgASgLMhUuZGJzZWxlY3QudjEuU2V0dGluZ3MifwoWVXBkYXRlU2V0dGluZ3NSZXNwb25zZRInCghzZXR0aW5ncxgBIAEoCzIVLmRic2VsZWN0LnYxLlNldHRpbmdzEhgKEHJlc3RhcnRfcmVxdWlyZWQYAiABKAgSDwoHbWNwX3VybBgDIAEoCRIRCgltY3BfZXJyb3IYBCABKAkiswEKE0V4cG9ydENvbmZpZ1JlcXVlc3QSEwoLY29ubmVjdGlvbnMYASADKAkSDwoHc2VjcmV0cxgCIAEoCBITCgtsaWNlbnNlX2tleRgDIAEoCBIQCghzZXR0aW5ncxgEIAEoCBIOCgZjaGFydHMYBSABKAgSFQoNc2F2ZWRfcXVlcmllcxgGIAEoCBIWCg5kYXRhYmFzZV9saXN0cxgIIAEoCBIQCghzbmlwcGV0cxgHIAEoCCIkChRFeHBvcnRDb25maWdSZXNwb25zZRIMCgRqc29uGAEgASgJIiQKFFByZXZpZXdJbXBvcnRSZXF1ZXN0EgwKBGpzb24YASABKAkiygIKFVByZXZpZXdJbXBvcnRSZXNwb25zZRIxCgtjb25uZWN0aW9ucxgBIAMoCzIcLmRic2VsZWN0LnYxLlNhdmVkQ29ubmVjdGlvbhIRCgljb25mbGljdHMYAiADKAkSLQoHbGljZW5zZRgDIAEoCzIcLmRic2VsZWN0LmxpY2Vuc2UudjEuTGljZW5zZRIQCghzZXR0aW5ncxgEIAEoCBITCgtjaGFydF9jb3VudBgFIAEoDRIXCg9kYXNoYm9hcmRfY291bnQYBiABKA0SGQoRc2F2ZWRfcXVlcnlfY291bnQYByABKA0SGwoTZGF0YWJhc2VfbGlzdF9jb3VudBgJIAEoDRIVCg1zbmlwcGV0X2NvdW50GAggASgNEi0KB2d1YXJkZWQYCiABKAsyHC5kYnNlbGVjdC52MS5HdWFyZGVkU2V0dGluZ3Mi9wEKD0d1YXJkZWRTZXR0aW5ncxI/Cgp0b29sX3BhdGhzGAEgAygLMisuZGJzZWxlY3QudjEuR3VhcmRlZFNldHRpbmdzLlRvb2xQYXRoc0VudHJ5EhMKC21jcF9lbmFibGVkGAIgASgIEhcKD21jcF9saXN0ZW5fYWRkchgDIAEoCRIQCghtY3BfYXV0aBgEIAEoCBIXCg9tY3BfZHVtcF9mb2xkZXIYBSABKAkSGAoQY29uZmlybV9ub193aGVyZRgGIAEoCBowCg5Ub29sUGF0aHNFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBIsEBChNJbXBvcnRDb25maWdSZXF1ZXN0EgwKBGpzb24YASABKAkSEwoLY29ubmVjdGlvbnMYAiADKAkSEwoLbGljZW5zZV9rZXkYAyABKAgSEAoIc2V0dGluZ3MYBCABKAgSDwoHZ3VhcmRlZBgJIAEoCBIOCgZjaGFydHMYBSABKAgSFQoNc2F2ZWRfcXVlcmllcxgGIAEoCBIWCg5kYXRhYmFzZV9saXN0cxgIIAEoCBIQCghzbmlwcGV0cxgHIAEoCCIWChRJbXBvcnRDb25maWdSZXNwb25zZSIvChpGaW5kVG9vbENvbm5lY3Rpb25zUmVxdWVzdBIRCglwYXNzd29yZHMYASABKAgiawobRmluZFRvb2xDb25uZWN0aW9uc1Jlc3BvbnNlEiQKBWZpbGVzGAEgAygLMhUuZGJzZWxlY3QudjEuVG9vbEZpbGUSJgoGcGxhY2VzGAIgAygLMhYuZGJzZWxlY3QudjEuVG9vbFBsYWNlIkMKCVRvb2xQbGFjZRInCgR0b29sGAEgASgOMhkuZGJzZWxlY3QudjEuRXh0ZXJuYWxUb29sEg0KBXBhdGhzGAIgAygJIq8BCghUb29sRmlsZRInCgR0b29sGAEgASgOMhkuZGJzZWxlY3QudjEuRXh0ZXJuYWxUb29sEgwKBHBhdGgYAiABKAkSFAoMZGlzcGxheV9wYXRoGAMgASgJEg0KBWVycm9yGAQgASgJEhUKDXBhc3N3b3JkX25vdGUYBSABKAkSMAoLY29ubmVjdGlvbnMYBiADKAsyGy5kYnNlbGVjdC52MS5Ub29sQ29ubmVjdGlvbiKJAgoOVG9vbENvbm5lY3Rpb24SCgoCaWQYASABKAkSMAoKY29ubmVjdGlvbhgCIAEoCzIcLmRic2VsZWN0LnYxLlNhdmVkQ29ubmVjdGlvbhIQCghkYXRhYmFzZRgDIAEoCRIOCgZmb2xkZXIYBCABKAkSEAoIbGVmdF9vdXQYBSADKAkSDQoFbm90ZXMYBiADKAkSDwoHcHJvYmxlbRgHIAEoCRIUCgxoYXNfcGFzc3dvcmQYCCABKAgSEQoJc2F2ZV9uYW1lGAkgASgJEhAKCHNhdmVkX2FzGAogASgJEioKB2Fsc29faW4YCyABKA4yGS5kYnNlbGVjdC52MS5FeHRlcm5hbFRvb2wiQAoaUmVhZFRvb2xDb25uZWN0aW9uc1JlcXVlc3QSDwoHY29udGVudBgBIAEoDBIRCglwYXNzd29yZHMYAiABKAgiQgobUmVhZFRvb2xDb25uZWN0aW9uc1Jlc3BvbnNlEiMKBGZpbGUYASABKAsyFS5kYnNlbGVjdC52MS5Ub29sRmlsZSJhChxJbXBvcnRUb29sQ29ubmVjdGlvbnNSZXF1ZXN0Ei4KCnNlbGVjdGlvbnMYASADKAsyGi5kYnNlbGVjdC52MS5Ub29sU2VsZWN0aW9uEhEKCXBhc3N3b3JkcxgCIAEoCCJHCg1Ub29sU2VsZWN0aW9uEg4KBHBhdGgYASABKAlIABIRCgdjb250ZW50GAIgASgMSAASCwoDaWRzGAMgAygJQgYKBGZpbGUingEKHUltcG9ydFRvb2xDb25uZWN0aW9uc1Jlc3BvbnNlEjEKC2Nvbm5lY3Rpb25zGAEgAygLMhwuZGJzZWxlY3QudjEuU2F2ZWRDb25uZWN0aW9uEhYKDnBhc3N3b3JkX2NvdW50GAIgASgNEjIKDnBhc3N3b3JkX3N0b3JlGAMgASgOMhouZGJzZWxlY3QudjEuUGFzc3dvcmRTdG9yZSIUChJHZXRNY3BUb2tlblJlcXVlc3QiJAoTR2V0TWNwVG9rZW5SZXNwb25zZRINCgV0b2tlbhgBIAEoCSIbChlSZWdlbmVyYXRlTWNwVG9rZW5SZXF1ZXN0IisKGlJlZ2VuZXJhdGVNY3BUb2tlblJlc3BvbnNlEg0KBXRva2VuGAEgASgJIh8KHU1vdmVQYXNzd29yZHNUb0tleXJpbmdSZXF1ZXN0IjUKHk1vdmVQYXNzd29yZHNUb0tleXJpbmdSZXNwb25zZRITCgttb3ZlZF9jb3VudBgBIAEoDTLcDAoNQ29uZmlnU2VydmljZRJwChRMaXN0U2F2ZWRDb25uZWN0aW9ucxIoLmRic2VsZWN0LnYxLkxpc3RTYXZlZENvbm5lY3Rpb25zUmVxdWVzdBopLmRic2VsZWN0LnYxLkxpc3RTYXZlZENvbm5lY3Rpb25zUmVzcG9uc2UiA5ACARJlChJHZXRTYXZlZENvbm5lY3Rpb24SJi5kYnNlbGVjdC52MS5HZXRTYXZlZENvbm5lY3Rpb25SZXF1ZXN0GicuZGJzZWxlY3QudjEuR2V0U2F2ZWRDb25uZWN0aW9uUmVzcG9uc2USbgoVQ3JlYXRlU2F2ZWRDb25uZWN0aW9uEikuZGJzZWxlY3QudjEuQ3JlYXRlU2F2ZWRDb25uZWN0aW9uUmVxdWVzdBoqLmRic2VsZWN0LnYxLkNyZWF0ZVNhdmVkQ29ubmVjdGlvblJlc3BvbnNlEm4KFVVwZGF0ZVNhdmVkQ29ubmVjdGlvbhIpLmRic2VsZWN0LnYxLlVwZGF0ZVNhdmVkQ29ubmVjdGlvblJlcXVlc3QaKi5kYnNlbGVjdC52MS5VcGRhdGVTYXZlZENvbm5lY3Rpb25SZXNwb25zZRJuChVEZWxldGVTYXZlZENvbm5lY3Rpb24SKS5kYnNlbGVjdC52MS5EZWxldGVTYXZlZENvbm5lY3Rpb25SZXF1ZXN0GiouZGJzZWxlY3QudjEuRGVsZXRlU2F2ZWRDb25uZWN0aW9uUmVzcG9uc2USVQoLR2V0U2V0dGluZ3MSHy5kYnNlbGVjdC52MS5HZXRTZXR0aW5nc1JlcXVlc3QaIC5kYnNlbGVjdC52MS5HZXRTZXR0aW5nc1Jlc3BvbnNlIgOQAgESWQoOVXBkYXRlU2V0dGluZ3MSIi5kYnNlbGVjdC52MS5VcGRhdGVTZXR0aW5nc1JlcXVlc3QaIy5kYnNlbGVjdC52MS5VcGRhdGVTZXR0aW5nc1Jlc3BvbnNlElMKDEV4cG9ydENvbmZpZxIgLmRic2VsZWN0LnYxLkV4cG9ydENvbmZpZ1JlcXVlc3QaIS5kYnNlbGVjdC52MS5FeHBvcnRDb25maWdSZXNwb25zZRJWCg1QcmV2aWV3SW1wb3J0EiEuZGJzZWxlY3QudjEuUHJldmlld0ltcG9ydFJlcXVlc3QaIi5kYnNlbGVjdC52MS5QcmV2aWV3SW1wb3J0UmVzcG9uc2USUwoMSW1wb3J0Q29uZmlnEiAuZGJzZWxlY3QudjEuSW1wb3J0Q29uZmlnUmVxdWVzdBohLmRic2VsZWN0LnYxLkltcG9ydENvbmZpZ1Jlc3BvbnNlEmgKE0ZpbmRUb29sQ29ubmVjdGlvbnMSJy5kYnNlbGVjdC52MS5GaW5kVG9vbENvbm5lY3Rpb25zUmVxdWVzdBooLmRic2VsZWN0LnYxLkZpbmRUb29sQ29ubmVjdGlvbnNSZXNwb25zZRJoChNSZWFkVG9vbENvbm5lY3Rpb25zEicuZGJzZWxlY3QudjEuUmVhZFRvb2xDb25uZWN0aW9uc1JlcXVlc3QaKC5kYnNlbGVjdC52MS5SZWFkVG9vbENvbm5lY3Rpb25zUmVzcG9uc2USbgoVSW1wb3J0VG9vbENvbm5lY3Rpb25zEikuZGJzZWxlY3QudjEuSW1wb3J0VG9vbENvbm5lY3Rpb25zUmVxdWVzdBoqLmRic2VsZWN0LnYxLkltcG9ydFRvb2xDb25uZWN0aW9uc1Jlc3BvbnNlElAKC0dldE1jcFRva2VuEh8uZGJzZWxlY3QudjEuR2V0TWNwVG9rZW5SZXF1ZXN0GiAuZGJzZWxlY3QudjEuR2V0TWNwVG9rZW5SZXNwb25zZRJlChJSZWdlbmVyYXRlTWNwVG9rZW4SJi5kYnNlbGVjdC52MS5SZWdlbmVyYXRlTWNwVG9rZW5SZXF1ZXN0GicuZGJzZWxlY3QudjEuUmVnZW5lcmF0ZU1jcFRva2VuUmVzcG9uc2UScQoWTW92ZVBhc3N3b3Jkc1RvS2V5cmluZxIqLmRic2VsZWN0LnYxLk1vdmVQYXNzd29yZHNUb0tleXJpbmdSZXF1ZXN0GisuZGJzZWxlY3QudjEuTW92ZVBhc3N3b3Jkc1RvS2V5cmluZ1Jlc3BvbnNlYghlZGl0aW9uc3DpBw", [file_dbselect_license_v1_license, file_dbselect_v1_connection, file_dbselect_v1_settings]);
 
 /**
  * @generated from message dbselect.v1.ListSavedConnectionsRequest
@@ -509,6 +509,13 @@ export type PreviewImportResponse = Message<"dbselect.v1.PreviewImportResponse">
    * @generated from field: uint32 snippet_count = 8;
    */
   snippetCount: number;
+
+  /**
+   * guarded is set where the file would change one of them.
+   *
+   * @generated from field: dbselect.v1.GuardedSettings guarded = 10;
+   */
+  guarded?: GuardedSettings | undefined;
 };
 
 /**
@@ -517,6 +524,51 @@ export type PreviewImportResponse = Message<"dbselect.v1.PreviewImportResponse">
  */
 export const PreviewImportResponseSchema: GenMessage<PreviewImportResponse> = /*@__PURE__*/
   messageDesc(file_dbselect_v1_config_service, 17);
+
+/**
+ * GuardedSettings are a file's settings that run a program on this machine, let an AI client in, or stop a question.
+ * Each is set only where it is not what the app has.
+ *
+ * @generated from message dbselect.v1.GuardedSettings
+ */
+export type GuardedSettings = Message<"dbselect.v1.GuardedSettings"> & {
+  /**
+   * @generated from field: map<string, string> tool_paths = 1;
+   */
+  toolPaths: { [key: string]: string };
+
+  /**
+   * @generated from field: bool mcp_enabled = 2;
+   */
+  mcpEnabled: boolean;
+
+  /**
+   * @generated from field: string mcp_listen_addr = 3;
+   */
+  mcpListenAddr: string;
+
+  /**
+   * @generated from field: bool mcp_auth = 4;
+   */
+  mcpAuth: boolean;
+
+  /**
+   * @generated from field: string mcp_dump_folder = 5;
+   */
+  mcpDumpFolder: string;
+
+  /**
+   * @generated from field: bool confirm_no_where = 6;
+   */
+  confirmNoWhere: boolean;
+};
+
+/**
+ * Describes the message dbselect.v1.GuardedSettings.
+ * Use `create(GuardedSettingsSchema)` to create a new message.
+ */
+export const GuardedSettingsSchema: GenMessage<GuardedSettings> = /*@__PURE__*/
+  messageDesc(file_dbselect_v1_config_service, 18);
 
 /**
  * @generated from message dbselect.v1.ImportConfigRequest
@@ -540,11 +592,18 @@ export type ImportConfigRequest = Message<"dbselect.v1.ImportConfigRequest"> & {
   licenseKey: boolean;
 
   /**
-   * settings overlays the settings the file names onto the app's.
+   * settings overlays the settings the file names onto the app's, but for its guarded ones.
    *
    * @generated from field: bool settings = 4;
    */
   settings: boolean;
+
+  /**
+   * guarded overlays those.
+   *
+   * @generated from field: bool guarded = 9;
+   */
+  guarded: boolean;
 
   /**
    * charts saves the file's charts and dashboards whose connection is saved once the import is done. One with
@@ -583,7 +642,7 @@ export type ImportConfigRequest = Message<"dbselect.v1.ImportConfigRequest"> & {
  * Use `create(ImportConfigRequestSchema)` to create a new message.
  */
 export const ImportConfigRequestSchema: GenMessage<ImportConfigRequest> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_config_service, 18);
+  messageDesc(file_dbselect_v1_config_service, 19);
 
 /**
  * @generated from message dbselect.v1.ImportConfigResponse
@@ -596,7 +655,7 @@ export type ImportConfigResponse = Message<"dbselect.v1.ImportConfigResponse"> &
  * Use `create(ImportConfigResponseSchema)` to create a new message.
  */
 export const ImportConfigResponseSchema: GenMessage<ImportConfigResponse> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_config_service, 19);
+  messageDesc(file_dbselect_v1_config_service, 20);
 
 /**
  * @generated from message dbselect.v1.FindToolConnectionsRequest
@@ -616,7 +675,7 @@ export type FindToolConnectionsRequest = Message<"dbselect.v1.FindToolConnection
  * Use `create(FindToolConnectionsRequestSchema)` to create a new message.
  */
 export const FindToolConnectionsRequestSchema: GenMessage<FindToolConnectionsRequest> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_config_service, 20);
+  messageDesc(file_dbselect_v1_config_service, 21);
 
 /**
  * @generated from message dbselect.v1.FindToolConnectionsResponse
@@ -642,7 +701,7 @@ export type FindToolConnectionsResponse = Message<"dbselect.v1.FindToolConnectio
  * Use `create(FindToolConnectionsResponseSchema)` to create a new message.
  */
 export const FindToolConnectionsResponseSchema: GenMessage<FindToolConnectionsResponse> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_config_service, 21);
+  messageDesc(file_dbselect_v1_config_service, 22);
 
 /**
  * @generated from message dbselect.v1.ToolPlace
@@ -664,7 +723,7 @@ export type ToolPlace = Message<"dbselect.v1.ToolPlace"> & {
  * Use `create(ToolPlaceSchema)` to create a new message.
  */
 export const ToolPlaceSchema: GenMessage<ToolPlace> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_config_service, 22);
+  messageDesc(file_dbselect_v1_config_service, 23);
 
 /**
  * ToolFile is one file of a tool's connections.
@@ -716,7 +775,7 @@ export type ToolFile = Message<"dbselect.v1.ToolFile"> & {
  * Use `create(ToolFileSchema)` to create a new message.
  */
 export const ToolFileSchema: GenMessage<ToolFile> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_config_service, 23);
+  messageDesc(file_dbselect_v1_config_service, 24);
 
 /**
  * @generated from message dbselect.v1.ToolConnection
@@ -805,7 +864,7 @@ export type ToolConnection = Message<"dbselect.v1.ToolConnection"> & {
  * Use `create(ToolConnectionSchema)` to create a new message.
  */
 export const ToolConnectionSchema: GenMessage<ToolConnection> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_config_service, 24);
+  messageDesc(file_dbselect_v1_config_service, 25);
 
 /**
  * @generated from message dbselect.v1.ReadToolConnectionsRequest
@@ -827,7 +886,7 @@ export type ReadToolConnectionsRequest = Message<"dbselect.v1.ReadToolConnection
  * Use `create(ReadToolConnectionsRequestSchema)` to create a new message.
  */
 export const ReadToolConnectionsRequestSchema: GenMessage<ReadToolConnectionsRequest> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_config_service, 25);
+  messageDesc(file_dbselect_v1_config_service, 26);
 
 /**
  * @generated from message dbselect.v1.ReadToolConnectionsResponse
@@ -844,7 +903,7 @@ export type ReadToolConnectionsResponse = Message<"dbselect.v1.ReadToolConnectio
  * Use `create(ReadToolConnectionsResponseSchema)` to create a new message.
  */
 export const ReadToolConnectionsResponseSchema: GenMessage<ReadToolConnectionsResponse> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_config_service, 26);
+  messageDesc(file_dbselect_v1_config_service, 27);
 
 /**
  * @generated from message dbselect.v1.ImportToolConnectionsRequest
@@ -868,7 +927,7 @@ export type ImportToolConnectionsRequest = Message<"dbselect.v1.ImportToolConnec
  * Use `create(ImportToolConnectionsRequestSchema)` to create a new message.
  */
 export const ImportToolConnectionsRequestSchema: GenMessage<ImportToolConnectionsRequest> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_config_service, 27);
+  messageDesc(file_dbselect_v1_config_service, 28);
 
 /**
  * ToolSelection is the connections to import from one file.
@@ -908,7 +967,7 @@ export type ToolSelection = Message<"dbselect.v1.ToolSelection"> & {
  * Use `create(ToolSelectionSchema)` to create a new message.
  */
 export const ToolSelectionSchema: GenMessage<ToolSelection> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_config_service, 28);
+  messageDesc(file_dbselect_v1_config_service, 29);
 
 /**
  * @generated from message dbselect.v1.ImportToolConnectionsResponse
@@ -939,7 +998,7 @@ export type ImportToolConnectionsResponse = Message<"dbselect.v1.ImportToolConne
  * Use `create(ImportToolConnectionsResponseSchema)` to create a new message.
  */
 export const ImportToolConnectionsResponseSchema: GenMessage<ImportToolConnectionsResponse> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_config_service, 29);
+  messageDesc(file_dbselect_v1_config_service, 30);
 
 /**
  * @generated from message dbselect.v1.GetMcpTokenRequest
@@ -952,7 +1011,7 @@ export type GetMcpTokenRequest = Message<"dbselect.v1.GetMcpTokenRequest"> & {
  * Use `create(GetMcpTokenRequestSchema)` to create a new message.
  */
 export const GetMcpTokenRequestSchema: GenMessage<GetMcpTokenRequest> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_config_service, 30);
+  messageDesc(file_dbselect_v1_config_service, 31);
 
 /**
  * @generated from message dbselect.v1.GetMcpTokenResponse
@@ -971,7 +1030,7 @@ export type GetMcpTokenResponse = Message<"dbselect.v1.GetMcpTokenResponse"> & {
  * Use `create(GetMcpTokenResponseSchema)` to create a new message.
  */
 export const GetMcpTokenResponseSchema: GenMessage<GetMcpTokenResponse> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_config_service, 31);
+  messageDesc(file_dbselect_v1_config_service, 32);
 
 /**
  * @generated from message dbselect.v1.RegenerateMcpTokenRequest
@@ -984,7 +1043,7 @@ export type RegenerateMcpTokenRequest = Message<"dbselect.v1.RegenerateMcpTokenR
  * Use `create(RegenerateMcpTokenRequestSchema)` to create a new message.
  */
 export const RegenerateMcpTokenRequestSchema: GenMessage<RegenerateMcpTokenRequest> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_config_service, 32);
+  messageDesc(file_dbselect_v1_config_service, 33);
 
 /**
  * @generated from message dbselect.v1.RegenerateMcpTokenResponse
@@ -1001,7 +1060,7 @@ export type RegenerateMcpTokenResponse = Message<"dbselect.v1.RegenerateMcpToken
  * Use `create(RegenerateMcpTokenResponseSchema)` to create a new message.
  */
 export const RegenerateMcpTokenResponseSchema: GenMessage<RegenerateMcpTokenResponse> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_config_service, 33);
+  messageDesc(file_dbselect_v1_config_service, 34);
 
 /**
  * @generated from message dbselect.v1.MovePasswordsToKeyringRequest
@@ -1014,7 +1073,7 @@ export type MovePasswordsToKeyringRequest = Message<"dbselect.v1.MovePasswordsTo
  * Use `create(MovePasswordsToKeyringRequestSchema)` to create a new message.
  */
 export const MovePasswordsToKeyringRequestSchema: GenMessage<MovePasswordsToKeyringRequest> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_config_service, 34);
+  messageDesc(file_dbselect_v1_config_service, 35);
 
 /**
  * @generated from message dbselect.v1.MovePasswordsToKeyringResponse
@@ -1033,7 +1092,7 @@ export type MovePasswordsToKeyringResponse = Message<"dbselect.v1.MovePasswordsT
  * Use `create(MovePasswordsToKeyringResponseSchema)` to create a new message.
  */
 export const MovePasswordsToKeyringResponseSchema: GenMessage<MovePasswordsToKeyringResponse> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_config_service, 35);
+  messageDesc(file_dbselect_v1_config_service, 36);
 
 /**
  * ConfigService edits the config file: its saved connections, its settings, and its export and import.

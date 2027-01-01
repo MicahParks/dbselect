@@ -32,6 +32,10 @@ const (
 	keySavedFolder   = "savedFolder"
 )
 
+// guardedKeys are the settings that run a program, let an AI client in, or stop a question: an import says what each of
+// them would be before it is taken.
+var guardedKeys = []string{"toolPaths", "mcpEnabled", "mcpListenAddr", "mcpAuth", "mcpDumpFolder", "confirmNoWhere"}
+
 // ErrInvalid marks a config the rules refuse. Its text names the key and the problem, for whoever wrote it.
 var ErrInvalid = errors.New("the config is not valid")
 
@@ -258,8 +262,9 @@ type Import struct {
 	Snippets      []Snippet
 	// LicenseKey is the file's license key: its free license and Free Trial start are not imported.
 	LicenseKey string
-	// settings are the file's other keys, as written.
+	// settings are the file's other keys, as written, but for its guarded ones.
 	settings map[string]json.RawMessage
+	guarded  map[string]json.RawMessage
 }
 
 // ParseImport reads an exported file for build, refusing one a later dbSelect wrote: that error alone is not
@@ -283,8 +288,19 @@ func ParseImport(data []byte, build string) (Import, error) {
 	if err := validateConnections(cfg.Connections); err != nil {
 		return Import{}, Invalid(err)
 	}
-	for _, key := range []string{keyVersion, keyConnections, keyLicense, keyCharts, keyDashboards, keySavedQueries, keySnippets, keyDatabaseLists, keyMCPToken, keyReporting, keySavedFolder} {
-		delete(keys, key)
+	// The decoder reads a key whatever its case.
+	named := func(keys []string, key string) bool {
+		return slices.ContainsFunc(keys, func(k string) bool { return strings.EqualFold(k, key) })
+	}
+	guarded := map[string]json.RawMessage{}
+	for _, key := range slices.Collect(maps.Keys(keys)) {
+		switch {
+		case named([]string{keyVersion, keyConnections, keyLicense, keyCharts, keyDashboards, keySavedQueries, keySnippets, keyDatabaseLists, keyMCPToken, keyReporting, keySavedFolder}, key):
+			delete(keys, key)
+		case named(guardedKeys, key):
+			guarded[key] = keys[key]
+			delete(keys, key)
+		}
 	}
 	return Import{
 		Connections:   cfg.Connections,
@@ -295,6 +311,7 @@ func ParseImport(data []byte, build string) (Import, error) {
 		DatabaseLists: cfg.DatabaseLists,
 		LicenseKey:    cfg.License.Key,
 		settings:      keys,
+		guarded:       guarded,
 	}, nil
 }
 
@@ -302,10 +319,18 @@ func (i Import) HasSettings() bool {
 	return len(i.settings) > 0
 }
 
-// ApplySettings lays the settings the file names over c and leaves the rest of c alone: the file's tool paths
-// beside c's.
+// ApplySettings lays the settings the file names over c and leaves the rest of c alone, its guarded ones with them.
 func (i Import) ApplySettings(c *Config) error {
-	data, err := json.Marshal(i.settings)
+	return lay(i.settings, c)
+}
+
+// ApplyGuarded lays the file's guarded settings over c, its tool paths beside c's.
+func (i Import) ApplyGuarded(c *Config) error {
+	return lay(i.guarded, c)
+}
+
+func lay(keys map[string]json.RawMessage, c *Config) error {
+	data, err := json.Marshal(keys)
 	if err != nil {
 		return err
 	}

@@ -480,7 +480,7 @@
       },
       "ai_read_only": {
         "level": "full",
-        "note": "the statement's readonly setting, which it cannot change"
+        "note": "the statement's readonly setting, which it cannot change, on a statement that reads"
       },
       "alter_checks": {
         "level": "full"
@@ -613,8 +613,8 @@
         "level": "full"
       },
       "read_only_session": {
-        "level": "full",
-        "note": "readonly on every statement, which the session cannot change"
+        "level": "partial",
+        "note": "readonly on every statement, which the session cannot change; INSERT INTO FUNCTION, BACKUP, and RESTORE pass it, for a login granted them"
       },
       "rename_table": {
         "level": "full"
@@ -1489,7 +1489,7 @@
       },
       "ai_read_only": {
         "level": "full",
-        "note": "SET SESSION TRANSACTION READ ONLY"
+        "note": "a read-only XA transaction, which no statement can end"
       },
       "alter_checks": {
         "level": "full"
@@ -1880,7 +1880,7 @@
       },
       "ai_read_only": {
         "level": "full",
-        "note": "SET SESSION TRANSACTION READ ONLY"
+        "note": "a read-only XA transaction, which no statement can end"
       },
       "alter_checks": {
         "level": "full"
@@ -2852,7 +2852,7 @@
       },
       "ai_read_only": {
         "level": "full",
-        "note": "PRAGMA query_only, with no database attached"
+        "note": "PRAGMA query_only, with no database attached and no pragma that changes a setting"
       },
       "alter_checks": {
         "level": "full",

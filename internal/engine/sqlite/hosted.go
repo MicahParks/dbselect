@@ -37,7 +37,7 @@ func OpenHosted(ctx context.Context, host Host, info engine.Info) (*DB, error) {
 	d.db.SetConnMaxIdleTime(idleFor)
 	kit := d.kit()
 	kit.NoTransactions = true
-	kit.ReadOnly = func(context.Context, *sql.Conn) (func(context.Context) error, error) {
+	kit.ReadOnly = func(context.Context, *sql.Conn, string) (func(context.Context) error, error) {
 		return func(context.Context) error { return nil }, nil
 	}
 	d.Runner = sqldb.New(d.db, source, kit)

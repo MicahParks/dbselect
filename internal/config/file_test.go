@@ -1440,6 +1440,34 @@ func TestImport(t *testing.T) {
 			t.Errorf("cfg = %+v", cfg)
 		}
 	})
+	t.Run("a setting that runs a program or lets an AI client in is not among the settings", func(t *testing.T) {
+		for name, keys := range map[string]string{
+			"as written":      `"toolPaths":{"pg_dump":"/tmp/x"},"mcpEnabled":true,"mcpListenAddr":"127.0.0.1:9","mcpAuth":false,"mcpDumpFolder":"/tmp/y","confirmNoWhere":false`,
+			"in another case": `"TOOLPATHS":{"pg_dump":"/tmp/x"},"McpEnabled":true,"MCPLISTENADDR":"127.0.0.1:9","mcpauth":false,"mcpdumpfolder":"/tmp/y","CONFIRMNOWHERE":false`,
+		} {
+			imported, err := ParseImport([]byte(`{"poolSize":3,"MCPTOKEN":"mcp-token-mcp-token-mcp-token-mcp-token","SavedFolder":"/theirs",`+keys+`}`), "")
+			if err != nil {
+				t.Fatal(err)
+			}
+			cfg := Default()
+			if err := imported.ApplySettings(&cfg); err != nil {
+				t.Fatal(err)
+			}
+			want := Default()
+			want.PoolSize = 3
+			if !reflect.DeepEqual(cfg, want) {
+				t.Errorf("%s: the settings alone set %+v", name, cfg)
+			}
+			if err := imported.ApplyGuarded(&cfg); err != nil {
+				t.Fatal(err)
+			}
+			want.ToolPaths = map[string]string{"pg_dump": "/tmp/x"}
+			want.MCPEnabled, want.MCPListenAddr, want.MCPAuth, want.MCPDumpFolder, want.ConfirmNoWhere = true, "127.0.0.1:9", false, "/tmp/y", false
+			if !reflect.DeepEqual(cfg, want) {
+				t.Errorf("%s: with the guarded ones, %+v", name, cfg)
+			}
+		}
+	})
 	t.Run("connections alone carry no settings", func(t *testing.T) {
 		imported, err := ParseImport([]byte(`{"connections":[{"name":"a","host":"h","database":"d","username":"u"}]}`), "")
 		if err != nil {

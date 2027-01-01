@@ -1799,6 +1799,7 @@ type PreviewImportResponse struct {
 	xxx_hidden_SavedQueryCount   uint32                 `protobuf:"varint,7,opt,name=saved_query_count,json=savedQueryCount"`
 	xxx_hidden_DatabaseListCount uint32                 `protobuf:"varint,9,opt,name=database_list_count,json=databaseListCount"`
 	xxx_hidden_SnippetCount      uint32                 `protobuf:"varint,8,opt,name=snippet_count,json=snippetCount"`
+	xxx_hidden_Guarded           *GuardedSettings       `protobuf:"bytes,10,opt,name=guarded"`
 	XXX_raceDetectHookData       protoimpl.RaceDetectHookData
 	XXX_presence                 [1]uint32
 	unknownFields                protoimpl.UnknownFields
@@ -1895,6 +1896,13 @@ func (x *PreviewImportResponse) GetSnippetCount() uint32 {
 	return 0
 }
 
+func (x *PreviewImportResponse) GetGuarded() *GuardedSettings {
+	if x != nil {
+		return x.xxx_hidden_Guarded
+	}
+	return nil
+}
+
 func (x *PreviewImportResponse) SetConnections(v []*SavedConnection) {
 	x.xxx_hidden_Connections = &v
 }
@@ -1909,32 +1917,36 @@ func (x *PreviewImportResponse) SetLicense(v *v1.License) {
 
 func (x *PreviewImportResponse) SetSettings(v bool) {
 	x.xxx_hidden_Settings = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 9)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 10)
 }
 
 func (x *PreviewImportResponse) SetChartCount(v uint32) {
 	x.xxx_hidden_ChartCount = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 9)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 10)
 }
 
 func (x *PreviewImportResponse) SetDashboardCount(v uint32) {
 	x.xxx_hidden_DashboardCount = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 9)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 10)
 }
 
 func (x *PreviewImportResponse) SetSavedQueryCount(v uint32) {
 	x.xxx_hidden_SavedQueryCount = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 6, 9)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 6, 10)
 }
 
 func (x *PreviewImportResponse) SetDatabaseListCount(v uint32) {
 	x.xxx_hidden_DatabaseListCount = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 7, 9)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 7, 10)
 }
 
 func (x *PreviewImportResponse) SetSnippetCount(v uint32) {
 	x.xxx_hidden_SnippetCount = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 8, 9)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 8, 10)
+}
+
+func (x *PreviewImportResponse) SetGuarded(v *GuardedSettings) {
+	x.xxx_hidden_Guarded = v
 }
 
 func (x *PreviewImportResponse) HasLicense() bool {
@@ -1986,6 +1998,13 @@ func (x *PreviewImportResponse) HasSnippetCount() bool {
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 8)
 }
 
+func (x *PreviewImportResponse) HasGuarded() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_Guarded != nil
+}
+
 func (x *PreviewImportResponse) ClearLicense() {
 	x.xxx_hidden_License = nil
 }
@@ -2020,6 +2039,10 @@ func (x *PreviewImportResponse) ClearSnippetCount() {
 	x.xxx_hidden_SnippetCount = 0
 }
 
+func (x *PreviewImportResponse) ClearGuarded() {
+	x.xxx_hidden_Guarded = nil
+}
+
 type PreviewImportResponse_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
@@ -2041,6 +2064,8 @@ type PreviewImportResponse_builder struct {
 	DatabaseListCount *uint32
 	// snippet_count counts the file's snippets.
 	SnippetCount *uint32
+	// guarded is set where the file would change one of them.
+	Guarded *GuardedSettings
 }
 
 func (b0 PreviewImportResponse_builder) Build() *PreviewImportResponse {
@@ -2051,28 +2076,246 @@ func (b0 PreviewImportResponse_builder) Build() *PreviewImportResponse {
 	x.xxx_hidden_Conflicts = b.Conflicts
 	x.xxx_hidden_License = b.License
 	if b.Settings != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 9)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 10)
 		x.xxx_hidden_Settings = *b.Settings
 	}
 	if b.ChartCount != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 9)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 10)
 		x.xxx_hidden_ChartCount = *b.ChartCount
 	}
 	if b.DashboardCount != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 9)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 10)
 		x.xxx_hidden_DashboardCount = *b.DashboardCount
 	}
 	if b.SavedQueryCount != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 6, 9)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 6, 10)
 		x.xxx_hidden_SavedQueryCount = *b.SavedQueryCount
 	}
 	if b.DatabaseListCount != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 7, 9)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 7, 10)
 		x.xxx_hidden_DatabaseListCount = *b.DatabaseListCount
 	}
 	if b.SnippetCount != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 8, 9)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 8, 10)
 		x.xxx_hidden_SnippetCount = *b.SnippetCount
+	}
+	x.xxx_hidden_Guarded = b.Guarded
+	return m0
+}
+
+// GuardedSettings are a file's settings that run a program on this machine, let an AI client in, or stop a question.
+// Each is set only where it is not what the app has.
+type GuardedSettings struct {
+	state                     protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_ToolPaths      map[string]string      `protobuf:"bytes,1,rep,name=tool_paths,json=toolPaths" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	xxx_hidden_McpEnabled     bool                   `protobuf:"varint,2,opt,name=mcp_enabled,json=mcpEnabled"`
+	xxx_hidden_McpListenAddr  *string                `protobuf:"bytes,3,opt,name=mcp_listen_addr,json=mcpListenAddr"`
+	xxx_hidden_McpAuth        bool                   `protobuf:"varint,4,opt,name=mcp_auth,json=mcpAuth"`
+	xxx_hidden_McpDumpFolder  *string                `protobuf:"bytes,5,opt,name=mcp_dump_folder,json=mcpDumpFolder"`
+	xxx_hidden_ConfirmNoWhere bool                   `protobuf:"varint,6,opt,name=confirm_no_where,json=confirmNoWhere"`
+	XXX_raceDetectHookData    protoimpl.RaceDetectHookData
+	XXX_presence              [1]uint32
+	unknownFields             protoimpl.UnknownFields
+	sizeCache                 protoimpl.SizeCache
+}
+
+func (x *GuardedSettings) Reset() {
+	*x = GuardedSettings{}
+	mi := &file_dbselect_v1_config_service_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GuardedSettings) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GuardedSettings) ProtoMessage() {}
+
+func (x *GuardedSettings) ProtoReflect() protoreflect.Message {
+	mi := &file_dbselect_v1_config_service_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+func (x *GuardedSettings) GetToolPaths() map[string]string {
+	if x != nil {
+		return x.xxx_hidden_ToolPaths
+	}
+	return nil
+}
+
+func (x *GuardedSettings) GetMcpEnabled() bool {
+	if x != nil {
+		return x.xxx_hidden_McpEnabled
+	}
+	return false
+}
+
+func (x *GuardedSettings) GetMcpListenAddr() string {
+	if x != nil {
+		if x.xxx_hidden_McpListenAddr != nil {
+			return *x.xxx_hidden_McpListenAddr
+		}
+		return ""
+	}
+	return ""
+}
+
+func (x *GuardedSettings) GetMcpAuth() bool {
+	if x != nil {
+		return x.xxx_hidden_McpAuth
+	}
+	return false
+}
+
+func (x *GuardedSettings) GetMcpDumpFolder() string {
+	if x != nil {
+		if x.xxx_hidden_McpDumpFolder != nil {
+			return *x.xxx_hidden_McpDumpFolder
+		}
+		return ""
+	}
+	return ""
+}
+
+func (x *GuardedSettings) GetConfirmNoWhere() bool {
+	if x != nil {
+		return x.xxx_hidden_ConfirmNoWhere
+	}
+	return false
+}
+
+func (x *GuardedSettings) SetToolPaths(v map[string]string) {
+	x.xxx_hidden_ToolPaths = v
+}
+
+func (x *GuardedSettings) SetMcpEnabled(v bool) {
+	x.xxx_hidden_McpEnabled = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 6)
+}
+
+func (x *GuardedSettings) SetMcpListenAddr(v string) {
+	x.xxx_hidden_McpListenAddr = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 6)
+}
+
+func (x *GuardedSettings) SetMcpAuth(v bool) {
+	x.xxx_hidden_McpAuth = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 6)
+}
+
+func (x *GuardedSettings) SetMcpDumpFolder(v string) {
+	x.xxx_hidden_McpDumpFolder = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 6)
+}
+
+func (x *GuardedSettings) SetConfirmNoWhere(v bool) {
+	x.xxx_hidden_ConfirmNoWhere = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 6)
+}
+
+func (x *GuardedSettings) HasMcpEnabled() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 1)
+}
+
+func (x *GuardedSettings) HasMcpListenAddr() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 2)
+}
+
+func (x *GuardedSettings) HasMcpAuth() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 3)
+}
+
+func (x *GuardedSettings) HasMcpDumpFolder() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 4)
+}
+
+func (x *GuardedSettings) HasConfirmNoWhere() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 5)
+}
+
+func (x *GuardedSettings) ClearMcpEnabled() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 1)
+	x.xxx_hidden_McpEnabled = false
+}
+
+func (x *GuardedSettings) ClearMcpListenAddr() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 2)
+	x.xxx_hidden_McpListenAddr = nil
+}
+
+func (x *GuardedSettings) ClearMcpAuth() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 3)
+	x.xxx_hidden_McpAuth = false
+}
+
+func (x *GuardedSettings) ClearMcpDumpFolder() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 4)
+	x.xxx_hidden_McpDumpFolder = nil
+}
+
+func (x *GuardedSettings) ClearConfirmNoWhere() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 5)
+	x.xxx_hidden_ConfirmNoWhere = false
+}
+
+type GuardedSettings_builder struct {
+	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
+
+	ToolPaths      map[string]string
+	McpEnabled     *bool
+	McpListenAddr  *string
+	McpAuth        *bool
+	McpDumpFolder  *string
+	ConfirmNoWhere *bool
+}
+
+func (b0 GuardedSettings_builder) Build() *GuardedSettings {
+	m0 := &GuardedSettings{}
+	b, x := &b0, m0
+	_, _ = b, x
+	x.xxx_hidden_ToolPaths = b.ToolPaths
+	if b.McpEnabled != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 6)
+		x.xxx_hidden_McpEnabled = *b.McpEnabled
+	}
+	if b.McpListenAddr != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 6)
+		x.xxx_hidden_McpListenAddr = b.McpListenAddr
+	}
+	if b.McpAuth != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 6)
+		x.xxx_hidden_McpAuth = *b.McpAuth
+	}
+	if b.McpDumpFolder != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 6)
+		x.xxx_hidden_McpDumpFolder = b.McpDumpFolder
+	}
+	if b.ConfirmNoWhere != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 6)
+		x.xxx_hidden_ConfirmNoWhere = *b.ConfirmNoWhere
 	}
 	return m0
 }
@@ -2083,6 +2326,7 @@ type ImportConfigRequest struct {
 	xxx_hidden_Connections   []string               `protobuf:"bytes,2,rep,name=connections"`
 	xxx_hidden_LicenseKey    bool                   `protobuf:"varint,3,opt,name=license_key,json=licenseKey"`
 	xxx_hidden_Settings      bool                   `protobuf:"varint,4,opt,name=settings"`
+	xxx_hidden_Guarded       bool                   `protobuf:"varint,9,opt,name=guarded"`
 	xxx_hidden_Charts        bool                   `protobuf:"varint,5,opt,name=charts"`
 	xxx_hidden_SavedQueries  bool                   `protobuf:"varint,6,opt,name=saved_queries,json=savedQueries"`
 	xxx_hidden_DatabaseLists bool                   `protobuf:"varint,8,opt,name=database_lists,json=databaseLists"`
@@ -2095,7 +2339,7 @@ type ImportConfigRequest struct {
 
 func (x *ImportConfigRequest) Reset() {
 	*x = ImportConfigRequest{}
-	mi := &file_dbselect_v1_config_service_proto_msgTypes[18]
+	mi := &file_dbselect_v1_config_service_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2107,7 +2351,7 @@ func (x *ImportConfigRequest) String() string {
 func (*ImportConfigRequest) ProtoMessage() {}
 
 func (x *ImportConfigRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_config_service_proto_msgTypes[18]
+	mi := &file_dbselect_v1_config_service_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2149,6 +2393,13 @@ func (x *ImportConfigRequest) GetSettings() bool {
 	return false
 }
 
+func (x *ImportConfigRequest) GetGuarded() bool {
+	if x != nil {
+		return x.xxx_hidden_Guarded
+	}
+	return false
+}
+
 func (x *ImportConfigRequest) GetCharts() bool {
 	if x != nil {
 		return x.xxx_hidden_Charts
@@ -2179,7 +2430,7 @@ func (x *ImportConfigRequest) GetSnippets() bool {
 
 func (x *ImportConfigRequest) SetJson(v string) {
 	x.xxx_hidden_Json = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 8)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 9)
 }
 
 func (x *ImportConfigRequest) SetConnections(v []string) {
@@ -2188,32 +2439,37 @@ func (x *ImportConfigRequest) SetConnections(v []string) {
 
 func (x *ImportConfigRequest) SetLicenseKey(v bool) {
 	x.xxx_hidden_LicenseKey = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 8)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 9)
 }
 
 func (x *ImportConfigRequest) SetSettings(v bool) {
 	x.xxx_hidden_Settings = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 8)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 9)
+}
+
+func (x *ImportConfigRequest) SetGuarded(v bool) {
+	x.xxx_hidden_Guarded = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 9)
 }
 
 func (x *ImportConfigRequest) SetCharts(v bool) {
 	x.xxx_hidden_Charts = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 8)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 9)
 }
 
 func (x *ImportConfigRequest) SetSavedQueries(v bool) {
 	x.xxx_hidden_SavedQueries = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 8)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 6, 9)
 }
 
 func (x *ImportConfigRequest) SetDatabaseLists(v bool) {
 	x.xxx_hidden_DatabaseLists = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 6, 8)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 7, 9)
 }
 
 func (x *ImportConfigRequest) SetSnippets(v bool) {
 	x.xxx_hidden_Snippets = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 7, 8)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 8, 9)
 }
 
 func (x *ImportConfigRequest) HasJson() bool {
@@ -2237,32 +2493,39 @@ func (x *ImportConfigRequest) HasSettings() bool {
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 3)
 }
 
-func (x *ImportConfigRequest) HasCharts() bool {
+func (x *ImportConfigRequest) HasGuarded() bool {
 	if x == nil {
 		return false
 	}
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 4)
 }
 
-func (x *ImportConfigRequest) HasSavedQueries() bool {
+func (x *ImportConfigRequest) HasCharts() bool {
 	if x == nil {
 		return false
 	}
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 5)
 }
 
-func (x *ImportConfigRequest) HasDatabaseLists() bool {
+func (x *ImportConfigRequest) HasSavedQueries() bool {
 	if x == nil {
 		return false
 	}
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 6)
 }
 
-func (x *ImportConfigRequest) HasSnippets() bool {
+func (x *ImportConfigRequest) HasDatabaseLists() bool {
 	if x == nil {
 		return false
 	}
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 7)
+}
+
+func (x *ImportConfigRequest) HasSnippets() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 8)
 }
 
 func (x *ImportConfigRequest) ClearJson() {
@@ -2280,23 +2543,28 @@ func (x *ImportConfigRequest) ClearSettings() {
 	x.xxx_hidden_Settings = false
 }
 
-func (x *ImportConfigRequest) ClearCharts() {
+func (x *ImportConfigRequest) ClearGuarded() {
 	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 4)
+	x.xxx_hidden_Guarded = false
+}
+
+func (x *ImportConfigRequest) ClearCharts() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 5)
 	x.xxx_hidden_Charts = false
 }
 
 func (x *ImportConfigRequest) ClearSavedQueries() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 5)
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 6)
 	x.xxx_hidden_SavedQueries = false
 }
 
 func (x *ImportConfigRequest) ClearDatabaseLists() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 6)
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 7)
 	x.xxx_hidden_DatabaseLists = false
 }
 
 func (x *ImportConfigRequest) ClearSnippets() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 7)
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 8)
 	x.xxx_hidden_Snippets = false
 }
 
@@ -2307,8 +2575,10 @@ type ImportConfigRequest_builder struct {
 	// connections names the file's connections to save; one that is a conflict replaces the saved connection.
 	Connections []string
 	LicenseKey  *bool
-	// settings overlays the settings the file names onto the app's.
+	// settings overlays the settings the file names onto the app's, but for its guarded ones.
 	Settings *bool
+	// guarded overlays those.
+	Guarded *bool
 	// charts saves the file's charts and dashboards whose connection is saved once the import is done. One with
 	// the id of a saved chart or dashboard replaces it; a dashboard's tile of a chart not saved then is dropped.
 	Charts *bool
@@ -2327,32 +2597,36 @@ func (b0 ImportConfigRequest_builder) Build() *ImportConfigRequest {
 	b, x := &b0, m0
 	_, _ = b, x
 	if b.Json != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 8)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 9)
 		x.xxx_hidden_Json = b.Json
 	}
 	x.xxx_hidden_Connections = b.Connections
 	if b.LicenseKey != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 8)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 9)
 		x.xxx_hidden_LicenseKey = *b.LicenseKey
 	}
 	if b.Settings != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 8)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 9)
 		x.xxx_hidden_Settings = *b.Settings
 	}
+	if b.Guarded != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 9)
+		x.xxx_hidden_Guarded = *b.Guarded
+	}
 	if b.Charts != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 8)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 9)
 		x.xxx_hidden_Charts = *b.Charts
 	}
 	if b.SavedQueries != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 8)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 6, 9)
 		x.xxx_hidden_SavedQueries = *b.SavedQueries
 	}
 	if b.DatabaseLists != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 6, 8)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 7, 9)
 		x.xxx_hidden_DatabaseLists = *b.DatabaseLists
 	}
 	if b.Snippets != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 7, 8)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 8, 9)
 		x.xxx_hidden_Snippets = *b.Snippets
 	}
 	return m0
@@ -2366,7 +2640,7 @@ type ImportConfigResponse struct {
 
 func (x *ImportConfigResponse) Reset() {
 	*x = ImportConfigResponse{}
-	mi := &file_dbselect_v1_config_service_proto_msgTypes[19]
+	mi := &file_dbselect_v1_config_service_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2378,7 +2652,7 @@ func (x *ImportConfigResponse) String() string {
 func (*ImportConfigResponse) ProtoMessage() {}
 
 func (x *ImportConfigResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_config_service_proto_msgTypes[19]
+	mi := &file_dbselect_v1_config_service_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2412,7 +2686,7 @@ type FindToolConnectionsRequest struct {
 
 func (x *FindToolConnectionsRequest) Reset() {
 	*x = FindToolConnectionsRequest{}
-	mi := &file_dbselect_v1_config_service_proto_msgTypes[20]
+	mi := &file_dbselect_v1_config_service_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2424,7 +2698,7 @@ func (x *FindToolConnectionsRequest) String() string {
 func (*FindToolConnectionsRequest) ProtoMessage() {}
 
 func (x *FindToolConnectionsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_config_service_proto_msgTypes[20]
+	mi := &file_dbselect_v1_config_service_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2488,7 +2762,7 @@ type FindToolConnectionsResponse struct {
 
 func (x *FindToolConnectionsResponse) Reset() {
 	*x = FindToolConnectionsResponse{}
-	mi := &file_dbselect_v1_config_service_proto_msgTypes[21]
+	mi := &file_dbselect_v1_config_service_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2500,7 +2774,7 @@ func (x *FindToolConnectionsResponse) String() string {
 func (*FindToolConnectionsResponse) ProtoMessage() {}
 
 func (x *FindToolConnectionsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_config_service_proto_msgTypes[21]
+	mi := &file_dbselect_v1_config_service_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2567,7 +2841,7 @@ type ToolPlace struct {
 
 func (x *ToolPlace) Reset() {
 	*x = ToolPlace{}
-	mi := &file_dbselect_v1_config_service_proto_msgTypes[22]
+	mi := &file_dbselect_v1_config_service_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2579,7 +2853,7 @@ func (x *ToolPlace) String() string {
 func (*ToolPlace) ProtoMessage() {}
 
 func (x *ToolPlace) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_config_service_proto_msgTypes[22]
+	mi := &file_dbselect_v1_config_service_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2663,7 +2937,7 @@ type ToolFile struct {
 
 func (x *ToolFile) Reset() {
 	*x = ToolFile{}
-	mi := &file_dbselect_v1_config_service_proto_msgTypes[23]
+	mi := &file_dbselect_v1_config_service_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2675,7 +2949,7 @@ func (x *ToolFile) String() string {
 func (*ToolFile) ProtoMessage() {}
 
 func (x *ToolFile) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_config_service_proto_msgTypes[23]
+	mi := &file_dbselect_v1_config_service_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2897,7 +3171,7 @@ type ToolConnection struct {
 
 func (x *ToolConnection) Reset() {
 	*x = ToolConnection{}
-	mi := &file_dbselect_v1_config_service_proto_msgTypes[24]
+	mi := &file_dbselect_v1_config_service_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2909,7 +3183,7 @@ func (x *ToolConnection) String() string {
 func (*ToolConnection) ProtoMessage() {}
 
 func (x *ToolConnection) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_config_service_proto_msgTypes[24]
+	mi := &file_dbselect_v1_config_service_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3257,7 +3531,7 @@ type ReadToolConnectionsRequest struct {
 
 func (x *ReadToolConnectionsRequest) Reset() {
 	*x = ReadToolConnectionsRequest{}
-	mi := &file_dbselect_v1_config_service_proto_msgTypes[25]
+	mi := &file_dbselect_v1_config_service_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3269,7 +3543,7 @@ func (x *ReadToolConnectionsRequest) String() string {
 func (*ReadToolConnectionsRequest) ProtoMessage() {}
 
 func (x *ReadToolConnectionsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_config_service_proto_msgTypes[25]
+	mi := &file_dbselect_v1_config_service_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3362,7 +3636,7 @@ type ReadToolConnectionsResponse struct {
 
 func (x *ReadToolConnectionsResponse) Reset() {
 	*x = ReadToolConnectionsResponse{}
-	mi := &file_dbselect_v1_config_service_proto_msgTypes[26]
+	mi := &file_dbselect_v1_config_service_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3374,7 +3648,7 @@ func (x *ReadToolConnectionsResponse) String() string {
 func (*ReadToolConnectionsResponse) ProtoMessage() {}
 
 func (x *ReadToolConnectionsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_config_service_proto_msgTypes[26]
+	mi := &file_dbselect_v1_config_service_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3433,7 +3707,7 @@ type ImportToolConnectionsRequest struct {
 
 func (x *ImportToolConnectionsRequest) Reset() {
 	*x = ImportToolConnectionsRequest{}
-	mi := &file_dbselect_v1_config_service_proto_msgTypes[27]
+	mi := &file_dbselect_v1_config_service_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3445,7 +3719,7 @@ func (x *ImportToolConnectionsRequest) String() string {
 func (*ImportToolConnectionsRequest) ProtoMessage() {}
 
 func (x *ImportToolConnectionsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_config_service_proto_msgTypes[27]
+	mi := &file_dbselect_v1_config_service_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3524,7 +3798,7 @@ type ToolSelection struct {
 
 func (x *ToolSelection) Reset() {
 	*x = ToolSelection{}
-	mi := &file_dbselect_v1_config_service_proto_msgTypes[28]
+	mi := &file_dbselect_v1_config_service_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3536,7 +3810,7 @@ func (x *ToolSelection) String() string {
 func (*ToolSelection) ProtoMessage() {}
 
 func (x *ToolSelection) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_config_service_proto_msgTypes[28]
+	mi := &file_dbselect_v1_config_service_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3673,7 +3947,7 @@ func (b0 ToolSelection_builder) Build() *ToolSelection {
 type case_ToolSelection_File protoreflect.FieldNumber
 
 func (x case_ToolSelection_File) String() string {
-	md := file_dbselect_v1_config_service_proto_msgTypes[28].Descriptor()
+	md := file_dbselect_v1_config_service_proto_msgTypes[29].Descriptor()
 	if x == 0 {
 		return "not set"
 	}
@@ -3711,7 +3985,7 @@ type ImportToolConnectionsResponse struct {
 
 func (x *ImportToolConnectionsResponse) Reset() {
 	*x = ImportToolConnectionsResponse{}
-	mi := &file_dbselect_v1_config_service_proto_msgTypes[29]
+	mi := &file_dbselect_v1_config_service_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3723,7 +3997,7 @@ func (x *ImportToolConnectionsResponse) String() string {
 func (*ImportToolConnectionsResponse) ProtoMessage() {}
 
 func (x *ImportToolConnectionsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_config_service_proto_msgTypes[29]
+	mi := &file_dbselect_v1_config_service_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3831,7 +4105,7 @@ type GetMcpTokenRequest struct {
 
 func (x *GetMcpTokenRequest) Reset() {
 	*x = GetMcpTokenRequest{}
-	mi := &file_dbselect_v1_config_service_proto_msgTypes[30]
+	mi := &file_dbselect_v1_config_service_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3843,7 +4117,7 @@ func (x *GetMcpTokenRequest) String() string {
 func (*GetMcpTokenRequest) ProtoMessage() {}
 
 func (x *GetMcpTokenRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_config_service_proto_msgTypes[30]
+	mi := &file_dbselect_v1_config_service_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3877,7 +4151,7 @@ type GetMcpTokenResponse struct {
 
 func (x *GetMcpTokenResponse) Reset() {
 	*x = GetMcpTokenResponse{}
-	mi := &file_dbselect_v1_config_service_proto_msgTypes[31]
+	mi := &file_dbselect_v1_config_service_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3889,7 +4163,7 @@ func (x *GetMcpTokenResponse) String() string {
 func (*GetMcpTokenResponse) ProtoMessage() {}
 
 func (x *GetMcpTokenResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_config_service_proto_msgTypes[31]
+	mi := &file_dbselect_v1_config_service_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3953,7 +4227,7 @@ type RegenerateMcpTokenRequest struct {
 
 func (x *RegenerateMcpTokenRequest) Reset() {
 	*x = RegenerateMcpTokenRequest{}
-	mi := &file_dbselect_v1_config_service_proto_msgTypes[32]
+	mi := &file_dbselect_v1_config_service_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3965,7 +4239,7 @@ func (x *RegenerateMcpTokenRequest) String() string {
 func (*RegenerateMcpTokenRequest) ProtoMessage() {}
 
 func (x *RegenerateMcpTokenRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_config_service_proto_msgTypes[32]
+	mi := &file_dbselect_v1_config_service_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3999,7 +4273,7 @@ type RegenerateMcpTokenResponse struct {
 
 func (x *RegenerateMcpTokenResponse) Reset() {
 	*x = RegenerateMcpTokenResponse{}
-	mi := &file_dbselect_v1_config_service_proto_msgTypes[33]
+	mi := &file_dbselect_v1_config_service_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4011,7 +4285,7 @@ func (x *RegenerateMcpTokenResponse) String() string {
 func (*RegenerateMcpTokenResponse) ProtoMessage() {}
 
 func (x *RegenerateMcpTokenResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_config_service_proto_msgTypes[33]
+	mi := &file_dbselect_v1_config_service_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4074,7 +4348,7 @@ type MovePasswordsToKeyringRequest struct {
 
 func (x *MovePasswordsToKeyringRequest) Reset() {
 	*x = MovePasswordsToKeyringRequest{}
-	mi := &file_dbselect_v1_config_service_proto_msgTypes[34]
+	mi := &file_dbselect_v1_config_service_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4086,7 +4360,7 @@ func (x *MovePasswordsToKeyringRequest) String() string {
 func (*MovePasswordsToKeyringRequest) ProtoMessage() {}
 
 func (x *MovePasswordsToKeyringRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_config_service_proto_msgTypes[34]
+	mi := &file_dbselect_v1_config_service_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4120,7 +4394,7 @@ type MovePasswordsToKeyringResponse struct {
 
 func (x *MovePasswordsToKeyringResponse) Reset() {
 	*x = MovePasswordsToKeyringResponse{}
-	mi := &file_dbselect_v1_config_service_proto_msgTypes[35]
+	mi := &file_dbselect_v1_config_service_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4132,7 +4406,7 @@ func (x *MovePasswordsToKeyringResponse) String() string {
 func (*MovePasswordsToKeyringResponse) ProtoMessage() {}
 
 func (x *MovePasswordsToKeyringResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_config_service_proto_msgTypes[35]
+	mi := &file_dbselect_v1_config_service_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4255,7 +4529,7 @@ const file_dbselect_v1_config_service_proto_rawDesc = "" +
 	"\x14ExportConfigResponse\x12\x12\n" +
 	"\x04json\x18\x01 \x01(\tR\x04json\"*\n" +
 	"\x14PreviewImportRequest\x12\x12\n" +
-	"\x04json\x18\x01 \x01(\tR\x04json\"\x94\x03\n" +
+	"\x04json\x18\x01 \x01(\tR\x04json\"\xcc\x03\n" +
 	"\x15PreviewImportResponse\x12>\n" +
 	"\vconnections\x18\x01 \x03(\v2\x1c.dbselect.v1.SavedConnectionR\vconnections\x12\x1c\n" +
 	"\tconflicts\x18\x02 \x03(\tR\tconflicts\x126\n" +
@@ -4266,13 +4540,28 @@ const file_dbselect_v1_config_service_proto_rawDesc = "" +
 	"\x0fdashboard_count\x18\x06 \x01(\rR\x0edashboardCount\x12*\n" +
 	"\x11saved_query_count\x18\a \x01(\rR\x0fsavedQueryCount\x12.\n" +
 	"\x13database_list_count\x18\t \x01(\rR\x11databaseListCount\x12#\n" +
-	"\rsnippet_count\x18\b \x01(\rR\fsnippetCount\"\x88\x02\n" +
+	"\rsnippet_count\x18\b \x01(\rR\fsnippetCount\x126\n" +
+	"\aguarded\x18\n" +
+	" \x01(\v2\x1c.dbselect.v1.GuardedSettingsR\aguarded\"\xd1\x02\n" +
+	"\x0fGuardedSettings\x12J\n" +
+	"\n" +
+	"tool_paths\x18\x01 \x03(\v2+.dbselect.v1.GuardedSettings.ToolPathsEntryR\ttoolPaths\x12\x1f\n" +
+	"\vmcp_enabled\x18\x02 \x01(\bR\n" +
+	"mcpEnabled\x12&\n" +
+	"\x0fmcp_listen_addr\x18\x03 \x01(\tR\rmcpListenAddr\x12\x19\n" +
+	"\bmcp_auth\x18\x04 \x01(\bR\amcpAuth\x12&\n" +
+	"\x0fmcp_dump_folder\x18\x05 \x01(\tR\rmcpDumpFolder\x12(\n" +
+	"\x10confirm_no_where\x18\x06 \x01(\bR\x0econfirmNoWhere\x1a<\n" +
+	"\x0eToolPathsEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xa2\x02\n" +
 	"\x13ImportConfigRequest\x12\x12\n" +
 	"\x04json\x18\x01 \x01(\tR\x04json\x12 \n" +
 	"\vconnections\x18\x02 \x03(\tR\vconnections\x12\x1f\n" +
 	"\vlicense_key\x18\x03 \x01(\bR\n" +
 	"licenseKey\x12\x1a\n" +
-	"\bsettings\x18\x04 \x01(\bR\bsettings\x12\x16\n" +
+	"\bsettings\x18\x04 \x01(\bR\bsettings\x12\x18\n" +
+	"\aguarded\x18\t \x01(\bR\aguarded\x12\x16\n" +
 	"\x06charts\x18\x05 \x01(\bR\x06charts\x12#\n" +
 	"\rsaved_queries\x18\x06 \x01(\bR\fsavedQueries\x12%\n" +
 	"\x0edatabase_lists\x18\b \x01(\bR\rdatabaseLists\x12\x1a\n" +
@@ -4356,7 +4645,7 @@ const file_dbselect_v1_config_service_proto_rawDesc = "" +
 	"\x16MovePasswordsToKeyring\x12*.dbselect.v1.MovePasswordsToKeyringRequest\x1a+.dbselect.v1.MovePasswordsToKeyringResponseB\xab\x01\n" +
 	"\x0fcom.dbselect.v1B\x12ConfigServiceProtoZ9github.com/MicahParks/dbselect/gen/dbselect/v1;dbselectv1\xa2\x02\x03DXX\xaa\x02\vDbselect.V1\xca\x02\vDbselect\\V1\xe2\x02\x17Dbselect\\V1\\GPBMetadata\xea\x02\fDbselect::V1b\beditionsp\xe9\a"
 
-var file_dbselect_v1_config_service_proto_msgTypes = make([]protoimpl.MessageInfo, 36)
+var file_dbselect_v1_config_service_proto_msgTypes = make([]protoimpl.MessageInfo, 38)
 var file_dbselect_v1_config_service_proto_goTypes = []any{
 	(*ListSavedConnectionsRequest)(nil),    // 0: dbselect.v1.ListSavedConnectionsRequest
 	(*ListSavedConnectionsResponse)(nil),   // 1: dbselect.v1.ListSavedConnectionsResponse
@@ -4376,91 +4665,95 @@ var file_dbselect_v1_config_service_proto_goTypes = []any{
 	(*ExportConfigResponse)(nil),           // 15: dbselect.v1.ExportConfigResponse
 	(*PreviewImportRequest)(nil),           // 16: dbselect.v1.PreviewImportRequest
 	(*PreviewImportResponse)(nil),          // 17: dbselect.v1.PreviewImportResponse
-	(*ImportConfigRequest)(nil),            // 18: dbselect.v1.ImportConfigRequest
-	(*ImportConfigResponse)(nil),           // 19: dbselect.v1.ImportConfigResponse
-	(*FindToolConnectionsRequest)(nil),     // 20: dbselect.v1.FindToolConnectionsRequest
-	(*FindToolConnectionsResponse)(nil),    // 21: dbselect.v1.FindToolConnectionsResponse
-	(*ToolPlace)(nil),                      // 22: dbselect.v1.ToolPlace
-	(*ToolFile)(nil),                       // 23: dbselect.v1.ToolFile
-	(*ToolConnection)(nil),                 // 24: dbselect.v1.ToolConnection
-	(*ReadToolConnectionsRequest)(nil),     // 25: dbselect.v1.ReadToolConnectionsRequest
-	(*ReadToolConnectionsResponse)(nil),    // 26: dbselect.v1.ReadToolConnectionsResponse
-	(*ImportToolConnectionsRequest)(nil),   // 27: dbselect.v1.ImportToolConnectionsRequest
-	(*ToolSelection)(nil),                  // 28: dbselect.v1.ToolSelection
-	(*ImportToolConnectionsResponse)(nil),  // 29: dbselect.v1.ImportToolConnectionsResponse
-	(*GetMcpTokenRequest)(nil),             // 30: dbselect.v1.GetMcpTokenRequest
-	(*GetMcpTokenResponse)(nil),            // 31: dbselect.v1.GetMcpTokenResponse
-	(*RegenerateMcpTokenRequest)(nil),      // 32: dbselect.v1.RegenerateMcpTokenRequest
-	(*RegenerateMcpTokenResponse)(nil),     // 33: dbselect.v1.RegenerateMcpTokenResponse
-	(*MovePasswordsToKeyringRequest)(nil),  // 34: dbselect.v1.MovePasswordsToKeyringRequest
-	(*MovePasswordsToKeyringResponse)(nil), // 35: dbselect.v1.MovePasswordsToKeyringResponse
-	(*SavedConnection)(nil),                // 36: dbselect.v1.SavedConnection
-	(*Settings)(nil),                       // 37: dbselect.v1.Settings
-	(*v1.License)(nil),                     // 38: dbselect.license.v1.License
-	(ExternalTool)(0),                      // 39: dbselect.v1.ExternalTool
-	(PasswordStore)(0),                     // 40: dbselect.v1.PasswordStore
+	(*GuardedSettings)(nil),                // 18: dbselect.v1.GuardedSettings
+	(*ImportConfigRequest)(nil),            // 19: dbselect.v1.ImportConfigRequest
+	(*ImportConfigResponse)(nil),           // 20: dbselect.v1.ImportConfigResponse
+	(*FindToolConnectionsRequest)(nil),     // 21: dbselect.v1.FindToolConnectionsRequest
+	(*FindToolConnectionsResponse)(nil),    // 22: dbselect.v1.FindToolConnectionsResponse
+	(*ToolPlace)(nil),                      // 23: dbselect.v1.ToolPlace
+	(*ToolFile)(nil),                       // 24: dbselect.v1.ToolFile
+	(*ToolConnection)(nil),                 // 25: dbselect.v1.ToolConnection
+	(*ReadToolConnectionsRequest)(nil),     // 26: dbselect.v1.ReadToolConnectionsRequest
+	(*ReadToolConnectionsResponse)(nil),    // 27: dbselect.v1.ReadToolConnectionsResponse
+	(*ImportToolConnectionsRequest)(nil),   // 28: dbselect.v1.ImportToolConnectionsRequest
+	(*ToolSelection)(nil),                  // 29: dbselect.v1.ToolSelection
+	(*ImportToolConnectionsResponse)(nil),  // 30: dbselect.v1.ImportToolConnectionsResponse
+	(*GetMcpTokenRequest)(nil),             // 31: dbselect.v1.GetMcpTokenRequest
+	(*GetMcpTokenResponse)(nil),            // 32: dbselect.v1.GetMcpTokenResponse
+	(*RegenerateMcpTokenRequest)(nil),      // 33: dbselect.v1.RegenerateMcpTokenRequest
+	(*RegenerateMcpTokenResponse)(nil),     // 34: dbselect.v1.RegenerateMcpTokenResponse
+	(*MovePasswordsToKeyringRequest)(nil),  // 35: dbselect.v1.MovePasswordsToKeyringRequest
+	(*MovePasswordsToKeyringResponse)(nil), // 36: dbselect.v1.MovePasswordsToKeyringResponse
+	nil,                                    // 37: dbselect.v1.GuardedSettings.ToolPathsEntry
+	(*SavedConnection)(nil),                // 38: dbselect.v1.SavedConnection
+	(*Settings)(nil),                       // 39: dbselect.v1.Settings
+	(*v1.License)(nil),                     // 40: dbselect.license.v1.License
+	(ExternalTool)(0),                      // 41: dbselect.v1.ExternalTool
+	(PasswordStore)(0),                     // 42: dbselect.v1.PasswordStore
 }
 var file_dbselect_v1_config_service_proto_depIdxs = []int32{
-	36, // 0: dbselect.v1.ListSavedConnectionsResponse.connections:type_name -> dbselect.v1.SavedConnection
-	36, // 1: dbselect.v1.GetSavedConnectionResponse.connection:type_name -> dbselect.v1.SavedConnection
-	36, // 2: dbselect.v1.CreateSavedConnectionRequest.connection:type_name -> dbselect.v1.SavedConnection
-	36, // 3: dbselect.v1.CreateSavedConnectionResponse.connection:type_name -> dbselect.v1.SavedConnection
-	36, // 4: dbselect.v1.UpdateSavedConnectionRequest.connection:type_name -> dbselect.v1.SavedConnection
-	36, // 5: dbselect.v1.UpdateSavedConnectionResponse.connection:type_name -> dbselect.v1.SavedConnection
-	37, // 6: dbselect.v1.GetSettingsResponse.settings:type_name -> dbselect.v1.Settings
-	37, // 7: dbselect.v1.GetSettingsResponse.defaults:type_name -> dbselect.v1.Settings
-	37, // 8: dbselect.v1.UpdateSettingsRequest.settings:type_name -> dbselect.v1.Settings
-	37, // 9: dbselect.v1.UpdateSettingsResponse.settings:type_name -> dbselect.v1.Settings
-	36, // 10: dbselect.v1.PreviewImportResponse.connections:type_name -> dbselect.v1.SavedConnection
-	38, // 11: dbselect.v1.PreviewImportResponse.license:type_name -> dbselect.license.v1.License
-	23, // 12: dbselect.v1.FindToolConnectionsResponse.files:type_name -> dbselect.v1.ToolFile
-	22, // 13: dbselect.v1.FindToolConnectionsResponse.places:type_name -> dbselect.v1.ToolPlace
-	39, // 14: dbselect.v1.ToolPlace.tool:type_name -> dbselect.v1.ExternalTool
-	39, // 15: dbselect.v1.ToolFile.tool:type_name -> dbselect.v1.ExternalTool
-	24, // 16: dbselect.v1.ToolFile.connections:type_name -> dbselect.v1.ToolConnection
-	36, // 17: dbselect.v1.ToolConnection.connection:type_name -> dbselect.v1.SavedConnection
-	39, // 18: dbselect.v1.ToolConnection.also_in:type_name -> dbselect.v1.ExternalTool
-	23, // 19: dbselect.v1.ReadToolConnectionsResponse.file:type_name -> dbselect.v1.ToolFile
-	28, // 20: dbselect.v1.ImportToolConnectionsRequest.selections:type_name -> dbselect.v1.ToolSelection
-	36, // 21: dbselect.v1.ImportToolConnectionsResponse.connections:type_name -> dbselect.v1.SavedConnection
-	40, // 22: dbselect.v1.ImportToolConnectionsResponse.password_store:type_name -> dbselect.v1.PasswordStore
-	0,  // 23: dbselect.v1.ConfigService.ListSavedConnections:input_type -> dbselect.v1.ListSavedConnectionsRequest
-	2,  // 24: dbselect.v1.ConfigService.GetSavedConnection:input_type -> dbselect.v1.GetSavedConnectionRequest
-	4,  // 25: dbselect.v1.ConfigService.CreateSavedConnection:input_type -> dbselect.v1.CreateSavedConnectionRequest
-	6,  // 26: dbselect.v1.ConfigService.UpdateSavedConnection:input_type -> dbselect.v1.UpdateSavedConnectionRequest
-	8,  // 27: dbselect.v1.ConfigService.DeleteSavedConnection:input_type -> dbselect.v1.DeleteSavedConnectionRequest
-	10, // 28: dbselect.v1.ConfigService.GetSettings:input_type -> dbselect.v1.GetSettingsRequest
-	12, // 29: dbselect.v1.ConfigService.UpdateSettings:input_type -> dbselect.v1.UpdateSettingsRequest
-	14, // 30: dbselect.v1.ConfigService.ExportConfig:input_type -> dbselect.v1.ExportConfigRequest
-	16, // 31: dbselect.v1.ConfigService.PreviewImport:input_type -> dbselect.v1.PreviewImportRequest
-	18, // 32: dbselect.v1.ConfigService.ImportConfig:input_type -> dbselect.v1.ImportConfigRequest
-	20, // 33: dbselect.v1.ConfigService.FindToolConnections:input_type -> dbselect.v1.FindToolConnectionsRequest
-	25, // 34: dbselect.v1.ConfigService.ReadToolConnections:input_type -> dbselect.v1.ReadToolConnectionsRequest
-	27, // 35: dbselect.v1.ConfigService.ImportToolConnections:input_type -> dbselect.v1.ImportToolConnectionsRequest
-	30, // 36: dbselect.v1.ConfigService.GetMcpToken:input_type -> dbselect.v1.GetMcpTokenRequest
-	32, // 37: dbselect.v1.ConfigService.RegenerateMcpToken:input_type -> dbselect.v1.RegenerateMcpTokenRequest
-	34, // 38: dbselect.v1.ConfigService.MovePasswordsToKeyring:input_type -> dbselect.v1.MovePasswordsToKeyringRequest
-	1,  // 39: dbselect.v1.ConfigService.ListSavedConnections:output_type -> dbselect.v1.ListSavedConnectionsResponse
-	3,  // 40: dbselect.v1.ConfigService.GetSavedConnection:output_type -> dbselect.v1.GetSavedConnectionResponse
-	5,  // 41: dbselect.v1.ConfigService.CreateSavedConnection:output_type -> dbselect.v1.CreateSavedConnectionResponse
-	7,  // 42: dbselect.v1.ConfigService.UpdateSavedConnection:output_type -> dbselect.v1.UpdateSavedConnectionResponse
-	9,  // 43: dbselect.v1.ConfigService.DeleteSavedConnection:output_type -> dbselect.v1.DeleteSavedConnectionResponse
-	11, // 44: dbselect.v1.ConfigService.GetSettings:output_type -> dbselect.v1.GetSettingsResponse
-	13, // 45: dbselect.v1.ConfigService.UpdateSettings:output_type -> dbselect.v1.UpdateSettingsResponse
-	15, // 46: dbselect.v1.ConfigService.ExportConfig:output_type -> dbselect.v1.ExportConfigResponse
-	17, // 47: dbselect.v1.ConfigService.PreviewImport:output_type -> dbselect.v1.PreviewImportResponse
-	19, // 48: dbselect.v1.ConfigService.ImportConfig:output_type -> dbselect.v1.ImportConfigResponse
-	21, // 49: dbselect.v1.ConfigService.FindToolConnections:output_type -> dbselect.v1.FindToolConnectionsResponse
-	26, // 50: dbselect.v1.ConfigService.ReadToolConnections:output_type -> dbselect.v1.ReadToolConnectionsResponse
-	29, // 51: dbselect.v1.ConfigService.ImportToolConnections:output_type -> dbselect.v1.ImportToolConnectionsResponse
-	31, // 52: dbselect.v1.ConfigService.GetMcpToken:output_type -> dbselect.v1.GetMcpTokenResponse
-	33, // 53: dbselect.v1.ConfigService.RegenerateMcpToken:output_type -> dbselect.v1.RegenerateMcpTokenResponse
-	35, // 54: dbselect.v1.ConfigService.MovePasswordsToKeyring:output_type -> dbselect.v1.MovePasswordsToKeyringResponse
-	39, // [39:55] is the sub-list for method output_type
-	23, // [23:39] is the sub-list for method input_type
-	23, // [23:23] is the sub-list for extension type_name
-	23, // [23:23] is the sub-list for extension extendee
-	0,  // [0:23] is the sub-list for field type_name
+	38, // 0: dbselect.v1.ListSavedConnectionsResponse.connections:type_name -> dbselect.v1.SavedConnection
+	38, // 1: dbselect.v1.GetSavedConnectionResponse.connection:type_name -> dbselect.v1.SavedConnection
+	38, // 2: dbselect.v1.CreateSavedConnectionRequest.connection:type_name -> dbselect.v1.SavedConnection
+	38, // 3: dbselect.v1.CreateSavedConnectionResponse.connection:type_name -> dbselect.v1.SavedConnection
+	38, // 4: dbselect.v1.UpdateSavedConnectionRequest.connection:type_name -> dbselect.v1.SavedConnection
+	38, // 5: dbselect.v1.UpdateSavedConnectionResponse.connection:type_name -> dbselect.v1.SavedConnection
+	39, // 6: dbselect.v1.GetSettingsResponse.settings:type_name -> dbselect.v1.Settings
+	39, // 7: dbselect.v1.GetSettingsResponse.defaults:type_name -> dbselect.v1.Settings
+	39, // 8: dbselect.v1.UpdateSettingsRequest.settings:type_name -> dbselect.v1.Settings
+	39, // 9: dbselect.v1.UpdateSettingsResponse.settings:type_name -> dbselect.v1.Settings
+	38, // 10: dbselect.v1.PreviewImportResponse.connections:type_name -> dbselect.v1.SavedConnection
+	40, // 11: dbselect.v1.PreviewImportResponse.license:type_name -> dbselect.license.v1.License
+	18, // 12: dbselect.v1.PreviewImportResponse.guarded:type_name -> dbselect.v1.GuardedSettings
+	37, // 13: dbselect.v1.GuardedSettings.tool_paths:type_name -> dbselect.v1.GuardedSettings.ToolPathsEntry
+	24, // 14: dbselect.v1.FindToolConnectionsResponse.files:type_name -> dbselect.v1.ToolFile
+	23, // 15: dbselect.v1.FindToolConnectionsResponse.places:type_name -> dbselect.v1.ToolPlace
+	41, // 16: dbselect.v1.ToolPlace.tool:type_name -> dbselect.v1.ExternalTool
+	41, // 17: dbselect.v1.ToolFile.tool:type_name -> dbselect.v1.ExternalTool
+	25, // 18: dbselect.v1.ToolFile.connections:type_name -> dbselect.v1.ToolConnection
+	38, // 19: dbselect.v1.ToolConnection.connection:type_name -> dbselect.v1.SavedConnection
+	41, // 20: dbselect.v1.ToolConnection.also_in:type_name -> dbselect.v1.ExternalTool
+	24, // 21: dbselect.v1.ReadToolConnectionsResponse.file:type_name -> dbselect.v1.ToolFile
+	29, // 22: dbselect.v1.ImportToolConnectionsRequest.selections:type_name -> dbselect.v1.ToolSelection
+	38, // 23: dbselect.v1.ImportToolConnectionsResponse.connections:type_name -> dbselect.v1.SavedConnection
+	42, // 24: dbselect.v1.ImportToolConnectionsResponse.password_store:type_name -> dbselect.v1.PasswordStore
+	0,  // 25: dbselect.v1.ConfigService.ListSavedConnections:input_type -> dbselect.v1.ListSavedConnectionsRequest
+	2,  // 26: dbselect.v1.ConfigService.GetSavedConnection:input_type -> dbselect.v1.GetSavedConnectionRequest
+	4,  // 27: dbselect.v1.ConfigService.CreateSavedConnection:input_type -> dbselect.v1.CreateSavedConnectionRequest
+	6,  // 28: dbselect.v1.ConfigService.UpdateSavedConnection:input_type -> dbselect.v1.UpdateSavedConnectionRequest
+	8,  // 29: dbselect.v1.ConfigService.DeleteSavedConnection:input_type -> dbselect.v1.DeleteSavedConnectionRequest
+	10, // 30: dbselect.v1.ConfigService.GetSettings:input_type -> dbselect.v1.GetSettingsRequest
+	12, // 31: dbselect.v1.ConfigService.UpdateSettings:input_type -> dbselect.v1.UpdateSettingsRequest
+	14, // 32: dbselect.v1.ConfigService.ExportConfig:input_type -> dbselect.v1.ExportConfigRequest
+	16, // 33: dbselect.v1.ConfigService.PreviewImport:input_type -> dbselect.v1.PreviewImportRequest
+	19, // 34: dbselect.v1.ConfigService.ImportConfig:input_type -> dbselect.v1.ImportConfigRequest
+	21, // 35: dbselect.v1.ConfigService.FindToolConnections:input_type -> dbselect.v1.FindToolConnectionsRequest
+	26, // 36: dbselect.v1.ConfigService.ReadToolConnections:input_type -> dbselect.v1.ReadToolConnectionsRequest
+	28, // 37: dbselect.v1.ConfigService.ImportToolConnections:input_type -> dbselect.v1.ImportToolConnectionsRequest
+	31, // 38: dbselect.v1.ConfigService.GetMcpToken:input_type -> dbselect.v1.GetMcpTokenRequest
+	33, // 39: dbselect.v1.ConfigService.RegenerateMcpToken:input_type -> dbselect.v1.RegenerateMcpTokenRequest
+	35, // 40: dbselect.v1.ConfigService.MovePasswordsToKeyring:input_type -> dbselect.v1.MovePasswordsToKeyringRequest
+	1,  // 41: dbselect.v1.ConfigService.ListSavedConnections:output_type -> dbselect.v1.ListSavedConnectionsResponse
+	3,  // 42: dbselect.v1.ConfigService.GetSavedConnection:output_type -> dbselect.v1.GetSavedConnectionResponse
+	5,  // 43: dbselect.v1.ConfigService.CreateSavedConnection:output_type -> dbselect.v1.CreateSavedConnectionResponse
+	7,  // 44: dbselect.v1.ConfigService.UpdateSavedConnection:output_type -> dbselect.v1.UpdateSavedConnectionResponse
+	9,  // 45: dbselect.v1.ConfigService.DeleteSavedConnection:output_type -> dbselect.v1.DeleteSavedConnectionResponse
+	11, // 46: dbselect.v1.ConfigService.GetSettings:output_type -> dbselect.v1.GetSettingsResponse
+	13, // 47: dbselect.v1.ConfigService.UpdateSettings:output_type -> dbselect.v1.UpdateSettingsResponse
+	15, // 48: dbselect.v1.ConfigService.ExportConfig:output_type -> dbselect.v1.ExportConfigResponse
+	17, // 49: dbselect.v1.ConfigService.PreviewImport:output_type -> dbselect.v1.PreviewImportResponse
+	20, // 50: dbselect.v1.ConfigService.ImportConfig:output_type -> dbselect.v1.ImportConfigResponse
+	22, // 51: dbselect.v1.ConfigService.FindToolConnections:output_type -> dbselect.v1.FindToolConnectionsResponse
+	27, // 52: dbselect.v1.ConfigService.ReadToolConnections:output_type -> dbselect.v1.ReadToolConnectionsResponse
+	30, // 53: dbselect.v1.ConfigService.ImportToolConnections:output_type -> dbselect.v1.ImportToolConnectionsResponse
+	32, // 54: dbselect.v1.ConfigService.GetMcpToken:output_type -> dbselect.v1.GetMcpTokenResponse
+	34, // 55: dbselect.v1.ConfigService.RegenerateMcpToken:output_type -> dbselect.v1.RegenerateMcpTokenResponse
+	36, // 56: dbselect.v1.ConfigService.MovePasswordsToKeyring:output_type -> dbselect.v1.MovePasswordsToKeyringResponse
+	41, // [41:57] is the sub-list for method output_type
+	25, // [25:41] is the sub-list for method input_type
+	25, // [25:25] is the sub-list for extension type_name
+	25, // [25:25] is the sub-list for extension extendee
+	0,  // [0:25] is the sub-list for field type_name
 }
 
 func init() { file_dbselect_v1_config_service_proto_init() }
@@ -4470,7 +4763,7 @@ func file_dbselect_v1_config_service_proto_init() {
 	}
 	file_dbselect_v1_connection_proto_init()
 	file_dbselect_v1_settings_proto_init()
-	file_dbselect_v1_config_service_proto_msgTypes[28].OneofWrappers = []any{
+	file_dbselect_v1_config_service_proto_msgTypes[29].OneofWrappers = []any{
 		(*toolSelection_Path)(nil),
 		(*toolSelection_Content)(nil),
 	}
@@ -4480,7 +4773,7 @@ func file_dbselect_v1_config_service_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_dbselect_v1_config_service_proto_rawDesc), len(file_dbselect_v1_config_service_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   36,
+			NumMessages:   38,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

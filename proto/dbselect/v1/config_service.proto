@@ -173,6 +173,19 @@ message PreviewImportResponse {
   uint32 database_list_count = 9;
   // snippet_count counts the file's snippets.
   uint32 snippet_count = 8;
+  // guarded is set where the file would change one of them.
+  GuardedSettings guarded = 10;
+}
+
+// GuardedSettings are a file's settings that run a program on this machine, let an AI client in, or stop a question.
+// Each is set only where it is not what the app has.
+message GuardedSettings {
+  map<string, string> tool_paths = 1;
+  bool mcp_enabled = 2;
+  string mcp_listen_addr = 3;
+  bool mcp_auth = 4;
+  string mcp_dump_folder = 5;
+  bool confirm_no_where = 6;
 }
 
 message ImportConfigRequest {
@@ -180,8 +193,10 @@ message ImportConfigRequest {
   // connections names the file's connections to save; one that is a conflict replaces the saved connection.
   repeated string connections = 2;
   bool license_key = 3;
-  // settings overlays the settings the file names onto the app's.
+  // settings overlays the settings the file names onto the app's, but for its guarded ones.
   bool settings = 4;
+  // guarded overlays those.
+  bool guarded = 9;
   // charts saves the file's charts and dashboards whose connection is saved once the import is done. One with
   // the id of a saved chart or dashboard replaces it; a dashboard's tile of a chart not saved then is dropped.
   bool charts = 5;

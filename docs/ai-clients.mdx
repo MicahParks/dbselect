@@ -152,14 +152,14 @@ dbSelect needn't be running when Claude Desktop starts. A call made while dbSele
 
 ## What read-only means
 
-Read-only is the database refusing to write, never dbSelect guessing from the SQL. Each read-only statement runs by itself, the database's own way:
+Read-only is the database refusing to write. Each read-only statement runs by itself, the database's own way:
 
 | Database            | How                                                                                                                       |
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------- |
 | PostgreSQL®         | in a read-only transaction, rolled back after                                                                             |
 | CockroachDB         | in a read-only transaction that a schema change can't commit, rolled back after                                           |
-| MySQL, MariaDB®     | in a session set to read-only for that statement                                                                          |
-| SQLite              | with writing switched off (`query_only`) and no other database file attached                                              |
+| MySQL, MariaDB®     | in a read-only transaction that no statement can end (`XA`), rolled back after                                            |
+| SQLite              | with writing switched off (`query_only`), no other database file attached, and no `PRAGMA` that changes a setting         |
 | ClickHouse®         | with `readonly` set on the statement, which it can't change                                                               |
 | Elasticsearch       | as every statement runs: its SQL can't write                                                                              |
 | OpenSearch          | as every statement runs, unless the cluster's `plugins.sql.delete.enabled` lets a `DELETE` run                            |
@@ -171,6 +171,15 @@ Read-only is the database refusing to write, never dbSelect guessing from the SQ
 | Redis®, Valkey®     | none: a command runs whatever the login may                                                                               |
 
 Where the table says none, **Read-only** needs an [AI login](#a-login-of-its-own) that can't write.
+
+On MySQL, MariaDB, and ClickHouse, dbSelect also refuses a statement that isn't plainly a read, before the database sees it. Those databases let some statements past their own read-only setting:
+
+| Database       | A read-only statement begins with                                                               | And holds no                                                      |
+| -------------- | ----------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| MySQL, MariaDB | `SELECT`, `WITH`, `TABLE`, `VALUES`, `SHOW`, `DESCRIBE`, `EXPLAIN`, `ANALYZE SELECT`, or `CALL` | `SELECT … INTO`, or a comment the server runs, such as `/*! … */` |
+| ClickHouse     | `SELECT`, `WITH`, `FROM`, `SHOW`, `DESCRIBE`, `EXPLAIN`, `EXISTS`, or `CHECK`                   | `INSERT`                                                          |
+
+A Galera cluster takes no `XA` transaction. There a read-only statement runs in an ordinary read-only transaction, and `CALL` is refused, since a procedure could end it.
 
 Read-only stops what the database itself calls a write. It doesn't stop what a login's privileges allow outside the tables. That includes a function with effects, `COPY … TO PROGRAM`, reading or writing the server's files, and ending other sessions.
 

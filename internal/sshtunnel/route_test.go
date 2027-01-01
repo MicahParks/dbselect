@@ -340,6 +340,49 @@ func TestSplitWords(t *testing.T) {
 	}
 }
 
+// TestProxyCommandRefuses holds what fills a ProxyCommand's tokens to what OpenSSH 10.2 takes for a host and a user.
+func TestProxyCommandRefuses(t *testing.T) {
+	const command = "Host *\n\tProxyCommand sh -c 'nc %h %p'\n"
+	const asUser = "Host *\n\tProxyCommand sh -c 'nc -u %r gate %p'\n"
+	for name, tt := range map[string]struct {
+		config  string
+		params  Params
+		refused bool
+	}{
+		"a host that substitutes":    {config: command, params: Params{Host: "a$(id)", User: "u"}, refused: true},
+		"one that ends the command":  {config: command, params: Params{Host: "a;id", User: "u"}, refused: true},
+		"one in backticks":           {config: command, params: Params{Host: "`id`", User: "u"}, refused: true},
+		"one of two words":           {config: command, params: Params{Host: "a b", User: "u"}, refused: true},
+		"a user on two lines":        {config: asUser, params: Params{Host: "db", User: "a\nid"}, refused: true},
+		"one that is an option":      {config: command, params: Params{Host: "-oProxyCommand=id", User: "u"}, refused: true},
+		"one with a quote":           {config: command, params: Params{Host: "a'b", User: "u"}, refused: true},
+		"one with a brace":           {config: command, params: Params{Host: "a{b", User: "u"}, refused: true},
+		"one with a control":         {config: command, params: Params{Host: "a\x01b", User: "u"}, refused: true},
+		"an alias":                   {config: "Host *\n\tHostName gate\n\tProxyCommand sh -c 'nc %n %p'\n", params: Params{Host: "a|id", User: "u"}, refused: true},
+		"a jump host":                {config: command, params: Params{Host: "db", User: "u", Jump: []string{"a$(id)"}}, refused: true},
+		"a jump host's user":         {config: asUser, params: Params{Host: "db", User: "u", Jump: []string{"$(id)@gate"}}, refused: true},
+		"a user that substitutes":    {config: asUser, params: Params{Host: "db", User: "a$(id)"}, refused: true},
+		"one that adds an option":    {config: asUser, params: Params{Host: "db", User: "a -e id"}, refused: true},
+		"a user that is an option":   {config: asUser, params: Params{Host: "db", User: "-e"}, refused: true},
+		"a user with a backslash":    {config: asUser, params: Params{Host: "db", User: "a\\"}, refused: true},
+		"a name":                     {config: command, params: Params{Host: "db-1.example.com", User: "u"}},
+		"an address":                 {config: command, params: Params{Host: "fe80::1%eth0", User: "u"}},
+		"a name of another alphabet": {config: command, params: Params{Host: "bücher.example", User: "u"}},
+		"a user with an @":           {config: asUser, params: Params{Host: "db", User: "jane.doe@example.com"}},
+		"a user of two words":        {config: asUser, params: Params{Host: "db", User: "jane doe"}},
+		"a user the command ignores": {config: command, params: Params{Host: "db", User: `CORP\jane`}},
+		"a key file's name":          {config: "Host *\n\tIdentityFile /keys/%r\n", params: Params{Host: "db", User: `CORP\jane`}},
+		"no command":                 {params: Params{Host: "a$(id)", User: "u"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			route, err := resolveWith(tt.params, writeSSHConfig(t, tt.config))
+			if !tt.refused && err != nil || tt.refused && !errors.Is(err, ErrProxyCommand) {
+				t.Errorf("route = %+v, err = %v, want refused = %v", route, err, tt.refused)
+			}
+		})
+	}
+}
+
 func TestExpandTokens(t *testing.T) {
 	t.Setenv("HOME", "/home/me")
 	t.Setenv("USER", "local")

@@ -35,7 +35,7 @@ func (d *DB) explain(ctx context.Context, conn *sql.Conn, query string, args []a
 		}
 		return jsonPlan(text)
 	}
-	restore, err := readOnly(ctx, conn)
+	restore, err := readOnly(ctx, conn, "")
 	if errors.Is(err, trino.ErrTransactionInProgress) {
 		// A read-only session's statement is in its read-only transaction already.
 		err = nil

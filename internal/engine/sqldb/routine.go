@@ -53,7 +53,7 @@ func (r *Runner) RunRoutine(ctx context.Context, c engine.RoutineCall, readOnly 
 			return send.Event(event)
 		})
 		if readOnly {
-			if _, err := r.kit.ReadOnly(qctx, opened.conn); err != nil {
+			if _, err := r.kit.ReadOnly(qctx, opened.conn, ""); err != nil {
 				return fail(err)
 			}
 		}

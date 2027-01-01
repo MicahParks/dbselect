@@ -14,19 +14,26 @@ import (
 	"github.com/MicahParks/dbselect/internal/chart"
 	"github.com/MicahParks/dbselect/internal/config"
 	"github.com/MicahParks/dbselect/internal/engine"
+	"github.com/MicahParks/dbselect/internal/session"
 )
 
 // ChartService keeps charts, saved and not, and runs one for a browser to draw.
 type ChartService struct {
 	store  *config.Store
 	charts *chart.Store
+	logins AILogins
 	l      *slog.Logger
+}
+
+// AILogins opens a saved connection as its AI login.
+type AILogins interface {
+	AILogin(ctx context.Context, name string) (engine.DB, error)
 }
 
 var _ dbselectv1connect.ChartServiceHandler = (*ChartService)(nil)
 
-func NewChart(store *config.Store, charts *chart.Store, l *slog.Logger) *ChartService {
-	return &ChartService{store: store, charts: charts, l: l}
+func NewChart(store *config.Store, charts *chart.Store, logins AILogins, l *slog.Logger) *ChartService {
+	return &ChartService{store: store, charts: charts, logins: logins, l: l}
 }
 
 func (s *ChartService) ListCharts(_ context.Context, _ *dbselectv1.ListChartsRequest) (*dbselectv1.ListChartsResponse, error) {
@@ -88,8 +95,30 @@ func (s *ChartService) DeleteChart(ctx context.Context, req *dbselectv1.DeleteCh
 	return &dbselectv1.DeleteChartResponse{}, nil
 }
 
-// RunChart runs a chart's statement as a read-only query. An AI client may have written it, and it runs on the
-// customer's own connection, which may write: the engine's refusal is what stands between the two.
+// runsOn is the database a chart's statement runs on: the window's own, or where an AI client wrote the statement, one
+// opened as the connection's AI login, so that it does nothing the client could not have done itself. Where the
+// connection has no such login, and its database cannot hold a statement to reading, it runs only while the client may
+// write.
+func (s *ChartService) runsOn(ctx context.Context, c chart.Chart, conn *session.Conn) (engine.DB, error) {
+	if !c.ByAI {
+		return conn.DB, nil
+	}
+	entry, _ := s.store.Config().Connection(conn.SavedName)
+	if entry.MCPLogin != nil {
+		db, err := s.logins.AILogin(ctx, conn.SavedName)
+		if err != nil {
+			return nil, connect.NewError(connect.CodeFailedPrecondition, "an AI client wrote this chart's statement, so it runs as the connection's AI login, and that did not open: "+err.Error())
+		}
+		return db, nil
+	}
+	if _, holds := conn.DB.(engine.ReadOnlyQuerier); !holds && entry.MCP != config.MCPReadWrite {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, "an AI client wrote this chart's statement, which this database cannot hold to reading, and the connection has no AI login to run it as: it was not run. Open it in a query tab to run it by hand")
+	}
+	return conn.DB, nil
+}
+
+// RunChart runs a chart's statement as a read-only query. An AI client may have written it, and the window's own
+// connection may write: the engine's refusal stands between the two, and its AI login where there is one.
 func (s *ChartService) RunChart(ctx context.Context, req *dbselectv1.RunChartRequest) (*dbselectv1.RunChartResponse, error) {
 	conn, err := openConn(ctx, req.GetConnectionId())
 	if err != nil {
@@ -115,12 +144,16 @@ func (s *ChartService) RunChart(ctx context.Context, req *dbselectv1.RunChartReq
 	result := &dbselectv1.ResultSet{}
 	b := dbselectv1.RunChartResponse_builder{Result: result}
 	var refused *dbselectv1.QueryError
-	p := engine.ChartParams(conn.DB, c.SQL, s.store.Config().MaxQueryRows)
+	db, err := s.runsOn(ctx, c, conn)
+	if err != nil {
+		return nil, err
+	}
+	p := engine.ChartParams(db, c.SQL, s.store.Config().MaxQueryRows)
 	// A chart is drawn unasked. Where the database cannot hold its statement to reading, a connection that
 	// confirms writes runs none that may write, and no connection runs one from a file: whoever can change the folder
 	// wrote it.
 	p.ConfirmWrites = (conn.ConfirmWrites || c.File != nil) && !p.ReadOnly
-	err = engine.Run(ctx, conn.DB, p, func(event *dbselectv1.ExecuteQueryResponse) error {
+	err = engine.Run(ctx, db, p, func(event *dbselectv1.ExecuteQueryResponse) error {
 		switch {
 		case event.HasColumns():
 			if event.GetColumns().GetResult() > 0 {
@@ -150,7 +183,7 @@ func (s *ChartService) RunChart(ctx context.Context, req *dbselectv1.RunChartReq
 	case errors.Is(err, engine.ErrManyResultSets):
 		return nil, connect.NewError(connect.CodeInvalidArgument, err.Error())
 	case err != nil:
-		return nil, rpcError(conn.DB, err)
+		return nil, rpcError(db, err)
 	case errors.Is(ctx.Err(), context.DeadlineExceeded):
 		return nil, connect.NewError(connect.CodeDeadlineExceeded, "the chart's statement ran past the query timeout")
 	case refused != nil:

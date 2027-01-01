@@ -54,7 +54,7 @@ func (r *Runner) runReadOnly(ctx context.Context, conn *sql.Conn, run *engine.Ru
 	if r.kit.ReadOnly == nil {
 		return fmt.Errorf("%w a read-only query", engine.ErrUnsupported)
 	}
-	restore, err := r.kit.ReadOnly(ctx, conn)
+	restore, err := r.kit.ReadOnly(ctx, conn, query)
 	defer func() {
 		if err := restore(context.WithoutCancel(ctx)); err != nil {
 			// A connection that may still be read-only is closed rather than handed on.
@@ -67,7 +67,7 @@ func (r *Runner) runReadOnly(ctx context.Context, conn *sql.Conn, run *engine.Ru
 	return r.runStatement(ctx, conn, run, index, query, args, p, true, send)
 }
 
-// Bracket is a Kit.ReadOnly of statements: begin before the query, end after it.
+// Bracket is a read-only query's guard of statements: begin before the query, end after it.
 func Bracket(begin, end []string) func(context.Context, *sql.Conn) (func(context.Context) error, error) {
 	return func(ctx context.Context, conn *sql.Conn) (func(context.Context) error, error) {
 		restore := func(ctx context.Context) error {

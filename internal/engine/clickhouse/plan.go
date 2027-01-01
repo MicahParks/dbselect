@@ -43,7 +43,7 @@ func (d *DB) explain(ctx context.Context, c *sql.Conn, query string, args []any,
 	if !analyze {
 		return plan, nil
 	}
-	restore, err := readOnly(ctx, c)
+	restore, err := readOnly(ctx, c, query)
 	defer func() { _ = restore(ctx) }()
 	if err != nil {
 		return nil, err

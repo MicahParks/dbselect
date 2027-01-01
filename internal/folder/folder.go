@@ -412,7 +412,7 @@ func parse(p string, data []byte) any {
 		if c.Title == "" {
 			return itemOf(p, file, "")
 		}
-		return Chart{File: file, Chart: config.Chart{ID: p, Title: c.Title, SQL: string(c.SQL), ChartSpec: c.ChartSpec}}
+		return Chart{File: file, Chart: config.Chart{ID: p, Title: c.Title, SQL: string(c.SQL), ChartSpec: c.ChartSpec, ByAI: c.ByAI}}
 	default:
 		d, problem := parseJSON[dashboardText](data)
 		fill(d.Engine, d.Kind, problem)

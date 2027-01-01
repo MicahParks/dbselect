@@ -482,10 +482,13 @@ func raw(c *sql.Conn, fn func(*conn)) error {
 	})
 }
 
-// readOnly is the Kit's: the connection's next statements run with readonly set, which they cannot change.
-func readOnly(_ context.Context, c *sql.Conn) (func(context.Context) error, error) {
+// readOnly is the Kit's: the query, which is one that reads, runs with readonly set, which it cannot change.
+func readOnly(_ context.Context, c *sql.Conn, query string) (func(context.Context) error, error) {
 	restore := func(context.Context) error {
 		return raw(c, func(c *conn) { c.readOnly = false })
+	}
+	if err := mayRead(query); err != nil {
+		return restore, err
 	}
 	return restore, raw(c, func(c *conn) { c.readOnly = true })
 }

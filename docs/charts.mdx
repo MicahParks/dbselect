@@ -281,6 +281,10 @@ A chart is drawn without asking. So on a connection with [**Confirm writes**](/d
 
 A chart [kept as a file](/docs/saved-files#what-a-file-may-run) is held to that on every connection, with **Confirm writes** on or off.
 
+A chart an [AI client](#charts-from-an-ai-client) wrote runs as the connection's [AI login](/docs/ai-clients#a-login-of-its-own), if it has one, so it can do nothing the client couldn't. Saving the chart doesn't change that.
+
+With no AI login, on a database that can't enforce read-only, such a chart runs only while **AI access** is **Read and write**. Otherwise, choose **Open in a query tab** to run its statement yourself.
+
 The [capability table](/docs/capabilities) shows which databases enforce it, in its row "Read-only AI access the database enforces", with a note where that is partial. A chart's **Statement** view says which applies to its connection.
 
 A chart's statement is always one statement. It returns at most **Rows kept from a query** rows, 10,000 unless you change it in [General](/docs/settings#general).

@@ -43,6 +43,12 @@ export function ChartStatement({
             ? "Run as a read-only query: the database refuses it if it writes."
             : `Run as written: ${engineName(connection.engine)} cannot hold a statement read-only.`}
         </dd>
+        {chart.byAi && (
+          <>
+            <dt>Written by</dt>
+            <dd>An AI client, so it runs as the connection's AI login where there is one.</dd>
+          </>
+        )}
         <dt>Kept</dt>
         <dd>
           {chart.file ? (
