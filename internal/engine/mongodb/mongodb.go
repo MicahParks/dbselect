@@ -56,6 +56,8 @@ type DB struct {
 	tunnels  *sshtunnel.Tunnels
 	params   engine.Params
 	info     engine.Info
+	// sharded is a connection to mongos.
+	sharded bool
 
 	runs engine.Runs[*engine.Running]
 
@@ -317,7 +319,8 @@ func open(ctx context.Context, t target, p engine.Params, tunnel *sshtunnel.Tunn
 	if p.SSH != nil {
 		d.info.SSHHost = p.SSH.Host
 	}
-	if hello.SetName != "" || hello.Msg == "isdbgrid" {
+	d.sharded = hello.Msg == "isdbgrid"
+	if hello.SetName != "" || d.sharded {
 		return &ReplicaSet{DB: d}, nil
 	}
 	return d, nil
@@ -408,7 +411,8 @@ func refusal(code, message string) *dbselectv1.QueryError {
 type replyError struct {
 	code    string
 	message string
-	// index is the refused write's place in the command's documents or statements.
+	// index is the refused write's place in the command's documents or statements, or -1 where the writes were made
+	// and their write concern was not met.
 	index int
 }
 
@@ -435,7 +439,7 @@ func replyRefusal(reply bson.Raw) error {
 	if wc, ok := reply.Lookup("writeConcernError").DocumentOK(); ok {
 		msg, _ := wc.Lookup("errmsg").StringValueOK()
 		name, _ := wc.Lookup("codeName").StringValueOK()
-		return &replyError{code: name, message: msg}
+		return &replyError{code: name, message: msg, index: -1}
 	}
 	return nil
 }

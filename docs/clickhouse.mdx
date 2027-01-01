@@ -100,7 +100,9 @@ A ClickHouse table's primary key sorts it and doesn't keep a row unique, so dbSe
 
 **Import** checks each row as it arrives, in a temporary table made like the target. A refused row ends the import and leaves the table untouched. At the end, one `INSERT … SELECT` moves every row in.
 
-If that last statement fails, part of the rows can stay in the table, though only an outage or a full disk is likely to cause that. Inserting and importing both need the right to create a temporary table.
+If that last statement fails, some or all of the rows can be in the table: a materialized view that fails does so after the rows are in. The dialog then says **Rows may be in the table**. Once the statement has begun, a cancel doesn't stop it, and a notice says the rows are in.
+
+Inserting and importing both need the right to create a temporary table.
 
 ClickHouse stores some values as others, without an error. 1900-01-01 in a `Date` becomes 1970-01-01, 300 in an `Int8` becomes 44, and `10:20 PM` in a `DateTime` gets a day of this month. **Import** and **Insert row** refuse such a value instead, inside an `Array`, a `Map`, or a `Tuple` too.
 

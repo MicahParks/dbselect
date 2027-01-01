@@ -30,8 +30,11 @@ type importer struct {
 	tx      pgx.Tx
 	columns int
 	rows    uint64
+	kept    uint64
 	ended   bool
 }
+
+var _ engine.Keeper = (*importer)(nil)
 
 // BeginImport opens a transaction on a connection of its own. Preparing its statement is where an unknown table
 // or column is refused.
@@ -75,10 +78,12 @@ func (i *importer) Insert(ctx context.Context, rows []*dbselectv1.Row) error {
 		results := i.pc().ExecBatch(ctx, batch)
 		taken := uint64(0)
 		for results.NextResult() {
-			if _, err := results.ResultReader().Close(); err != nil {
+			tag, err := results.ResultReader().Close()
+			if err != nil {
 				break
 			}
 			taken++
+			i.kept += uint64(tag.RowsAffected())
 		}
 		if err := results.Close(); err != nil {
 			if ctx.Err() != nil {
@@ -90,6 +95,12 @@ func (i *importer) Insert(ctx context.Context, rows []*dbselectv1.Row) error {
 		rows = rows[len(sent):]
 	}
 	return nil
+}
+
+// Kept is what the server counted: a BEFORE INSERT trigger that returns NULL skips its row, or has put it in another
+// table, as a rule can.
+func (i *importer) Kept() uint64 {
+	return i.kept
 }
 
 func (i *importer) Commit(ctx context.Context) error {

@@ -271,8 +271,18 @@ func (s *Service) CancelImport(ctx context.Context, req *dbselectv1.CancelImport
 	if err != nil {
 		return nil, err
 	}
-	conn.CancelImport(req.GetImportId())
-	return &dbselectv1.CancelImportResponse{}, nil
+	end := conn.CancelImport(req.GetImportId())
+	if end.Left.Last > 0 {
+		s.l.WarnContext(ctx, "an import may have left rows",
+			"connection", conn.ID[:8],
+			"rows", end.Left.Last-end.Left.First+1,
+		)
+	}
+	return dbselectv1.CancelImportResponse_builder{
+		RowsCommitted: proto.Uint64(end.Committed),
+		FirstRowLeft:  proto.Uint64(end.Left.First),
+		LastRowLeft:   proto.Uint64(end.Left.Last),
+	}.Build(), nil
 }
 
 // importError tells the caller which row of an import the database refused, beside what rpcError tells.

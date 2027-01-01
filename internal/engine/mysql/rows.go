@@ -2,6 +2,8 @@ package mysql
 
 import (
 	"context"
+	"database/sql"
+	"errors"
 	"fmt"
 	"strconv"
 	"strings"
@@ -112,6 +114,19 @@ func (d *DB) DistinctValues(ctx context.Context, schema, name, column string, li
 	return values, truncated, nil
 }
 
+// BeginImport inserts as a sync does: a session that is not strict cuts a value to fit its column, and makes a date
+// it cannot read 0000-00-00, with no more than a warning.
 func (d *DB) BeginImport(ctx context.Context, schema, name string, columns []string) (engine.Import, error) {
-	return d.Import(ctx, schema, name, columns)
+	var transactions, storage string
+	if err := d.db.QueryRowContext(ctx, dataTableSQL, schema, name).Scan(&transactions, &storage); err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return nil, err
+	}
+	return d.ImportWith(ctx, schema, name, columns, sqldb.ImportSpec{
+		Session: []string{
+			"SET @dbselect_modes = @@SESSION.sql_mode",
+			"SET SESSION sql_mode = CONCAT(@@SESSION.sql_mode, '," + dataModes + "')",
+		},
+		Restore: []string{"SET SESSION sql_mode = @dbselect_modes"},
+		Kept:    transactions == "NO",
+	})
 }

@@ -67,7 +67,8 @@ function headed(first: Field[], width: number): string[] {
 }
 
 function fieldsOf(record: JsonRecord, sources: string[]): Field[] {
-  return sources.map((source) => jsonText(record[source]));
+  // A field named as one every object inherits, such as constructor, is the record's only where it is its own.
+  return sources.map((source) => jsonText(Object.hasOwn(record, source) ? record[source] : null));
 }
 
 /** Scan is all of a file, read to its end: its columns, what each holds, its first rows, and how many it has. */

@@ -1015,7 +1015,8 @@ type DbSelectServiceClient interface {
 	ImportRows(context.Context, *v1.ImportRowsRequest) (*v1.ImportRowsResponse, error)
 	// CommitImport keeps every row. An import left without a request for the query timeout is rolled back.
 	CommitImport(context.Context, *v1.CommitImportRequest) (*v1.CommitImportResponse, error)
-	// CancelImport keeps none. It succeeds on an import that has already ended.
+	// CancelImport keeps none, and says what is in the table where it cannot. It succeeds on an import that has already
+	// ended, and says how that one did.
 	CancelImport(context.Context, *v1.CancelImportRequest) (*v1.CancelImportResponse, error)
 	// ReadParquetFile reads a Parquet file on this machine for an import: its columns and some of its rows, and with
 	// measure what every row holds, streaming its progress. A file it refuses is a ParquetRefusal.
@@ -1627,7 +1628,8 @@ type DbSelectServiceHandler interface {
 	ImportRows(context.Context, *v1.ImportRowsRequest) (*v1.ImportRowsResponse, error)
 	// CommitImport keeps every row. An import left without a request for the query timeout is rolled back.
 	CommitImport(context.Context, *v1.CommitImportRequest) (*v1.CommitImportResponse, error)
-	// CancelImport keeps none. It succeeds on an import that has already ended.
+	// CancelImport keeps none, and says what is in the table where it cannot. It succeeds on an import that has already
+	// ended, and says how that one did.
 	CancelImport(context.Context, *v1.CancelImportRequest) (*v1.CancelImportResponse, error)
 	// ReadParquetFile reads a Parquet file on this machine for an import: its columns and some of its rows, and with
 	// measure what every row holds, streaming its progress. A file it refuses is a ParquetRefusal.

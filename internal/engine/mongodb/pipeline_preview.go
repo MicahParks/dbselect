@@ -119,7 +119,7 @@ func (d *DB) PreviewPipeline(ctx context.Context, p engine.PreviewParams) (*dbse
 	defer context.AfterFunc(ctx, func() {
 		kill, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 		defer cancel()
-		_ = d.killOps(kill, bson.D{{Key: "command.comment", Value: v.comment}})
+		_, _ = d.killOps(kill, bson.D{{Key: "command.comment", Value: v.comment}})
 	})()
 	err = v.read(ctx, out, p, pipeline, at)
 	if err == nil {

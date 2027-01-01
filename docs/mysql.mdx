@@ -65,7 +65,9 @@ An edit finds its row by the table's primary key, else by a unique index whose c
 
 An edit that sets a value to what it already was still counts as changing its row.
 
-An import keeps all its rows or none, as long as the table's storage engine has transactions. A table without them, such as MyISAM, keeps the rows inserted before the one the server refused.
+An import keeps all its rows or none, as long as the table's storage engine has transactions. A table without them, such as MyISAM, keeps the rows inserted before the one the server refused. The dialog says which rows those are.
+
+An import refuses a value its column can't hold, even if the server's `sql_mode` isn't strict. Without strict mode, MySQL and MariaDB would store 300 in a `TINYINT` as 127, and text that's no date as `0000-00-00`. A 0 for an `AUTO_INCREMENT` column stays 0.
 
 A table's row count is exact while the optimizer expects fewer rows than **Exact count threshold** ([General](/docs/settings#general)). Past that, it's the optimizer's estimate, and you can ask for the exact count.
 

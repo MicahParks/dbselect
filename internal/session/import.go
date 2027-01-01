@@ -25,6 +25,10 @@ type openImport struct {
 	rows     uint64
 	lastUsed time.Time
 	ended    bool
+	end      ImportEnd
+	// closing is done once the connection's Close has waited long enough for a commit.
+	closing context.Context
+	close   context.CancelFunc
 }
 
 // BeginImport opens the connection's one import with begin and returns its id.
@@ -39,6 +43,7 @@ func (c *Conn) BeginImport(begin func() (engine.Import, error)) (string, error) 
 		return "", err
 	}
 	c.imp = &openImport{id: NewID(), imp: imp, lastUsed: time.Now()}
+	c.imp.closing, c.imp.close = context.WithCancel(context.Background())
 	return c.imp.id, nil
 }
 
@@ -47,6 +52,7 @@ func (c *Conn) ImportRows(ctx context.Context, id string, rows []*dbselectv1.Row
 	return c.useImport(id, func(o *openImport) error {
 		if err := o.imp.Insert(ctx, rows); err != nil {
 			o.ended = true
+			o.end.Left = left(o.imp)
 			return err
 		}
 		o.rows += uint64(len(rows))
@@ -59,8 +65,7 @@ func (c *Conn) ImportRows(ctx context.Context, id string, rows []*dbselectv1.Row
 func (c *Conn) CommitImport(ctx context.Context, id string) (uint64, []*dbselectv1.CutValues, error) {
 	var cut []*dbselectv1.CutValues
 	rows, err := c.useImport(id, func(o *openImport) error {
-		o.ended = true
-		if err := o.imp.Commit(ctx); err != nil {
+		if err := c.commit(ctx, o); err != nil {
 			return err
 		}
 		if cutter, ok := o.imp.(engine.Cutter); ok {
@@ -71,12 +76,13 @@ func (c *Conn) CommitImport(ctx context.Context, id string) (uint64, []*dbselect
 	return rows, cut, err
 }
 
-// CancelImport keeps none of the import's rows. An import that has ended is left alone.
-func (c *Conn) CancelImport(id string) {
+// CancelImport keeps none of the import's rows, and returns how the import ended: one that has ended is left alone.
+func (c *Conn) CancelImport(id string) ImportEnd {
 	_, _ = c.useImport(id, func(o *openImport) error {
 		o.rollback()
 		return nil
 	})
+	return c.importEnd(id)
 }
 
 func (c *Conn) useImport(id string, use func(o *openImport) error) (uint64, error) {
@@ -121,7 +127,9 @@ func (c *Conn) Close() {
 	}
 	c.closeConsoles()
 	if o := c.openImport(); o != nil {
+		closing := time.AfterFunc(commitClose, o.close)
 		o.mu.Lock()
+		closing.Stop()
 		o.rollback()
 		o.mu.Unlock()
 		c.forgetImport(o)
@@ -133,6 +141,7 @@ func (o *openImport) rollback() {
 	if !o.ended {
 		o.ended = true
 		o.imp.Rollback()
+		o.end.Left = left(o.imp)
 	}
 }
 
@@ -143,9 +152,11 @@ func (c *Conn) openImport() *openImport {
 }
 
 func (c *Conn) forgetImport(o *openImport) {
+	o.close()
 	c.mu.Lock()
 	if c.imp == o {
 		c.imp = nil
 	}
+	c.lastImport = endedImport{id: o.id, end: o.end}
 	c.mu.Unlock()
 }

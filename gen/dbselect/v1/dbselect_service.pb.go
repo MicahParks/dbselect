@@ -6240,6 +6240,7 @@ func (x *CommitImportResponse) ClearRowsInserted() {
 type CommitImportResponse_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
+	// rows_inserted is fewer than the rows sent where a trigger skipped some, which PostgreSQL tells.
 	RowsInserted *uint64
 	// cut are the columns that keep less of some values than the file has, told by ClickHouse's imports alone.
 	Cut []*CutValues
@@ -6542,9 +6543,14 @@ func (b0 CancelImportRequest_builder) Build() *CancelImportRequest {
 }
 
 type CancelImportResponse struct {
-	state         protoimpl.MessageState `protogen:"opaque.v1"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state                    protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_RowsCommitted uint64                 `protobuf:"varint,1,opt,name=rows_committed,json=rowsCommitted"`
+	xxx_hidden_FirstRowLeft  uint64                 `protobuf:"varint,2,opt,name=first_row_left,json=firstRowLeft"`
+	xxx_hidden_LastRowLeft   uint64                 `protobuf:"varint,3,opt,name=last_row_left,json=lastRowLeft"`
+	XXX_raceDetectHookData   protoimpl.RaceDetectHookData
+	XXX_presence             [1]uint32
+	unknownFields            protoimpl.UnknownFields
+	sizeCache                protoimpl.SizeCache
 }
 
 func (x *CancelImportResponse) Reset() {
@@ -6572,15 +6578,105 @@ func (x *CancelImportResponse) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
+func (x *CancelImportResponse) GetRowsCommitted() uint64 {
+	if x != nil {
+		return x.xxx_hidden_RowsCommitted
+	}
+	return 0
+}
+
+func (x *CancelImportResponse) GetFirstRowLeft() uint64 {
+	if x != nil {
+		return x.xxx_hidden_FirstRowLeft
+	}
+	return 0
+}
+
+func (x *CancelImportResponse) GetLastRowLeft() uint64 {
+	if x != nil {
+		return x.xxx_hidden_LastRowLeft
+	}
+	return 0
+}
+
+func (x *CancelImportResponse) SetRowsCommitted(v uint64) {
+	x.xxx_hidden_RowsCommitted = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 3)
+}
+
+func (x *CancelImportResponse) SetFirstRowLeft(v uint64) {
+	x.xxx_hidden_FirstRowLeft = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 3)
+}
+
+func (x *CancelImportResponse) SetLastRowLeft(v uint64) {
+	x.xxx_hidden_LastRowLeft = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 3)
+}
+
+func (x *CancelImportResponse) HasRowsCommitted() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 0)
+}
+
+func (x *CancelImportResponse) HasFirstRowLeft() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 1)
+}
+
+func (x *CancelImportResponse) HasLastRowLeft() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 2)
+}
+
+func (x *CancelImportResponse) ClearRowsCommitted() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
+	x.xxx_hidden_RowsCommitted = 0
+}
+
+func (x *CancelImportResponse) ClearFirstRowLeft() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 1)
+	x.xxx_hidden_FirstRowLeft = 0
+}
+
+func (x *CancelImportResponse) ClearLastRowLeft() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 2)
+	x.xxx_hidden_LastRowLeft = 0
+}
+
 type CancelImportResponse_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
+	// rows_committed counts the rows of an import whose commit ended before the cancel came.
+	RowsCommitted *uint64
+	// first_row_left and last_row_left are the file's rows, counted from 1, that may be in the table though the import
+	// was not committed: it has no transaction to take them back, or no answer came. Both are 0 where there are none.
+	FirstRowLeft *uint64
+	LastRowLeft  *uint64
 }
 
 func (b0 CancelImportResponse_builder) Build() *CancelImportResponse {
 	m0 := &CancelImportResponse{}
 	b, x := &b0, m0
 	_, _ = b, x
+	if b.RowsCommitted != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 3)
+		x.xxx_hidden_RowsCommitted = *b.RowsCommitted
+	}
+	if b.FirstRowLeft != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 3)
+		x.xxx_hidden_FirstRowLeft = *b.FirstRowLeft
+	}
+	if b.LastRowLeft != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 3)
+		x.xxx_hidden_LastRowLeft = *b.LastRowLeft
+	}
 	return m0
 }
 
@@ -29649,8 +29745,11 @@ const file_dbselect_v1_dbselect_service_proto_rawDesc = "" +
 	"\tfirst_row\x18\x04 \x01(\x04R\bfirstRow\"W\n" +
 	"\x13CancelImportRequest\x12#\n" +
 	"\rconnection_id\x18\x01 \x01(\tR\fconnectionId\x12\x1b\n" +
-	"\timport_id\x18\x02 \x01(\tR\bimportId\"\x16\n" +
-	"\x14CancelImportResponse\"~\n" +
+	"\timport_id\x18\x02 \x01(\tR\bimportId\"\x87\x01\n" +
+	"\x14CancelImportResponse\x12%\n" +
+	"\x0erows_committed\x18\x01 \x01(\x04R\rrowsCommitted\x12$\n" +
+	"\x0efirst_row_left\x18\x02 \x01(\x04R\ffirstRowLeft\x12\"\n" +
+	"\rlast_row_left\x18\x03 \x01(\x04R\vlastRowLeft\"~\n" +
 	"\x16ReadParquetFileRequest\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x12\x1b\n" +
 	"\tskip_rows\x18\x02 \x01(\x04R\bskipRows\x12\x19\n" +

@@ -35,7 +35,10 @@ type importer struct {
 	batch    int
 	rows     uint64
 	ended    bool
+	left     engine.RowRange
 }
+
+var _ engine.Leaver = (*importer)(nil)
 
 // inserting runs an import's statements as they are sent, past the server's asynchronous insert queue, which
 // would hold each batch for its flush, and refuses NULL for a column that does not take it, which ClickHouse would
@@ -190,7 +193,15 @@ func (i *importer) Commit(ctx context.Context) error {
 	}
 	columns := dialect.Columns(i.columns)
 	_, err := i.conn.ExecContext(inserting(ctx), fmt.Sprintf("INSERT INTO %s (%s) SELECT %s FROM %s", i.target, columns, columns, quote(i.staging)))
+	if err != nil {
+		// The refusal may be a materialized view's, which runs once the table has the rows.
+		i.left = engine.RowRange{First: 1, Last: i.rows}
+	}
 	return i.end(err)
+}
+
+func (i *importer) Left() engine.RowRange {
+	return i.left
 }
 
 // Cut are the columns that keep less of some values than the file has.

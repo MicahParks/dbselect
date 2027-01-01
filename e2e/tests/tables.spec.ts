@@ -436,6 +436,66 @@ test("imports JSON, an object per line, with a column chosen by hand", async ({ 
   await expect(page.getByText("json-a")).toBeVisible();
 });
 
+test("says the rows are in the table when the answer to an import's commit is lost", async ({
+  page,
+}) => {
+  await openTable(page, "e2e", "imports");
+  await page.getByRole("button", { name: "Import", exact: true }).click();
+  const dialog = page.locator("wa-dialog[open]");
+  await chooseFile(page, "lost.csv", "label,qty\nlost-a,1\nlost-b,2\n");
+  await expect(dialog.getByRole("cell", { name: "lost-a" }).last()).toBeVisible();
+  // The server commits, and the page never hears of it.
+  await page.route(/DbSelectService\/CommitImport$/, async (route) => {
+    await route.fetch();
+    await route.abort();
+  });
+  const start = dialog.getByRole("button", { name: "Import", exact: true });
+  await start.click();
+  await expect(dialog.getByText("The rows are in the table")).toBeVisible();
+  await expect(dialog.getByText("2 rows of the file were imported before")).toBeVisible();
+  await expect(dialog.getByText("Nothing was imported")).toHaveCount(0);
+  await expect(dialog.getByRole("button", { name: "Try again" })).toHaveCount(0);
+  await expect(start).toBeDisabled();
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(page.getByRole("row").filter({ hasText: "lost-b" })).toBeVisible();
+});
+
+test("says rows may be in the table when no answer comes at all", async ({ page }) => {
+  await openTable(page, "e2e", "imports");
+  await page.getByRole("button", { name: "Import", exact: true }).click();
+  const dialog = page.locator("wa-dialog[open]");
+  await chooseFile(page, "gone.csv", "label,qty\ngone-a,1\n");
+  await expect(dialog.getByRole("cell", { name: "gone-a" }).last()).toBeVisible();
+  await page.route(/DbSelectService\/(CommitImport|CancelImport)$/, (route) => route.abort());
+  await dialog.getByRole("button", { name: "Import", exact: true }).click();
+  await expect(dialog.getByText("Rows may be in the table")).toBeVisible();
+  await expect(dialog.getByText("dbSelect could not learn how the import ended")).toBeVisible();
+  await page.unroute(/DbSelectService\/(CommitImport|CancelImport)$/);
+});
+
+test("says how many rows an import kept where a trigger skipped some", async ({ page }) => {
+  await postgres(
+    "DROP TABLE IF EXISTS e2e.skipping",
+    "CREATE TABLE e2e.skipping (id int PRIMARY KEY)",
+    `CREATE OR REPLACE FUNCTION e2e.skip_even() RETURNS trigger LANGUAGE plpgsql AS
+      'BEGIN IF NEW.id % 2 = 0 THEN RETURN NULL; END IF; RETURN NEW; END'`,
+    `CREATE TRIGGER skip_even BEFORE INSERT ON e2e.skipping
+      FOR EACH ROW EXECUTE FUNCTION e2e.skip_even()`,
+  );
+  try {
+    await connect(page);
+    await openTable(page, "e2e", "skipping");
+    await page.getByRole("button", { name: "Import", exact: true }).click();
+    const dialog = page.locator("wa-dialog[open]");
+    await chooseFile(page, "skipped.csv", "id\n1\n2\n4\n");
+    await expect(dialog.getByRole("cell", { name: "4" }).last()).toBeVisible();
+    await dialog.getByRole("button", { name: "Import", exact: true }).click();
+    await expect(toast(page, "Imported 1 row of the file's 3.")).toBeVisible();
+  } finally {
+    await postgres("DROP TABLE e2e.skipping", "DROP FUNCTION e2e.skip_even()");
+  }
+});
+
 test("imports a column that only a row far into the file has", async ({ page }) => {
   await openTable(page, "e2e", "imports");
   await page.getByRole("button", { name: "Import", exact: true }).click();

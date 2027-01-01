@@ -31,13 +31,18 @@ func (d *DB) Cancel(queryID string) bool {
 	r.Request()
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
-	_ = d.killOps(ctx, bson.D{{Key: "command.comment", Value: comment(queryID)}})
+	own := bson.D{{Key: "command.comment", Value: comment(queryID)}}
+	killed, err := d.killOps(ctx, own)
 	r.Cancel()
+	if killed == 0 && err == nil {
+		// A command still on its way runs on though its connection is closed.
+		_, _ = d.killOps(ctx, own)
+	}
 	return true
 }
 
-// killOps kills the login's own operations the filter matches.
-func (d *DB) killOps(ctx context.Context, filter bson.D) error {
+// killOps kills the login's own operations the filter matches, and returns how many it found.
+func (d *DB) killOps(ctx context.Context, filter bson.D) (int, error) {
 	cmd := append(bson.D{{Key: "currentOp", Value: true}, {Key: "$ownOps", Value: true}}, filter...)
 	var reply struct {
 		Inprog []struct {
@@ -45,14 +50,14 @@ func (d *DB) killOps(ctx context.Context, filter bson.D) error {
 		} `bson:"inprog"`
 	}
 	if err := d.client.Database(authDatabase).RunCommand(ctx, cmd).Decode(&reply); err != nil {
-		return err
+		return 0, err
 	}
 	for _, op := range reply.Inprog {
 		if err := d.client.Database(authDatabase).RunCommand(ctx, bson.D{{Key: "killOp", Value: 1}, {Key: "op", Value: op.Opid}}).Err(); err != nil {
-			return err
+			return len(reply.Inprog), err
 		}
 	}
-	return nil
+	return len(reply.Inprog), nil
 }
 
 // console runs the customer's statements on the consoles' client. What a run leaves is the database a use chose

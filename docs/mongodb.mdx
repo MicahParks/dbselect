@@ -175,7 +175,13 @@ A standalone server holds no transaction. There, each change is committed separa
 
 ### Import, create, and drop
 
-**Import** accepts a CSV, a JSON, or a Parquet file, and reads each value by its field's types, as an edit does. The documents go in as each part of the file arrives, so other clients see them before the end. If MongoDB refuses one, dbSelect deletes every document the import inserted.
+**Import** accepts a CSV, a JSON, or a Parquet file, and reads each value by its field's types, as an edit does.
+
+The documents go in as each part of the file arrives, so other clients see them before the end. If MongoDB refuses one, or you cancel, dbSelect deletes the documents that MongoDB said the import inserted, and no others.
+
+If the connection is lost before MongoDB answers, dbSelect can't tell which documents of the last part went in. It deletes none of that part, and the dialog says which rows of the file may be there. If dbSelect itself stops during an import, the documents inserted so far stay.
+
+On a sharded cluster or in a time series collection, MongoDB accepts two documents with the same `_id`. An import refuses a row whose `_id` is already there.
 
 MongoDB makes a collection on its first insert, so **New table** is off. Make one with `db.createCollection("name")` in the query editor. **Drop table…** drops a collection or a view.
 

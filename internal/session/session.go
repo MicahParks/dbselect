@@ -39,6 +39,8 @@ type Conn struct {
 	mu sync.Mutex
 	// imp is the connection's one open import, which holds a transaction between requests.
 	imp *openImport
+	// lastImport is the last one that ended, which CancelImport tells of.
+	lastImport endedImport
 	// consoles are the query tabs' consoles, by the tab's id.
 	consoles map[string]*openConsole
 	// run is the connection's one dump or restore by the database's own tool.

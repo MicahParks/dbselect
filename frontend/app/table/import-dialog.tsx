@@ -13,12 +13,15 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ErrorCallout } from "~/components/error-callout";
 import { notify } from "~/components/toast";
 import type { RelationDetails } from "~/gen/dbselect/v1/catalog_pb";
+import { Capability } from "~/gen/dbselect/v1/connection_pb";
 import { parquetRefusalOf, queryErrorOf } from "~/lib/api";
+import { partly } from "~/lib/engine";
 import { own } from "~/lib/events";
 import { countOf, formatBytes, formatCount } from "~/lib/text";
 import { useConfirmedWrite } from "~/workspace/confirm-writes";
 import { useWorkspace } from "~/workspace/context";
 import type { Field } from "./import/csv";
+import { causeOf, importedText, leftText, leftTitle, RowsLeft } from "./import/left";
 import {
   autoMap,
   cutText,
@@ -57,7 +60,7 @@ export function ImportDialog({
   onClose: () => void;
   onImported: () => void;
 }) {
-  const { connection } = useWorkspace();
+  const { connection, traits } = useWorkspace();
   const { schema, name } = relation;
   // A column the database fills itself takes no value.
   const columns = useMemo(
@@ -82,12 +85,21 @@ export function ImportDialog({
     onSuccess: ({ rows, cut }) => {
       onImported();
       if (cut.length === 0) {
-        notify(`Imported ${rowsText(rows)}`);
+        const sent = read?.found.count ?? 0;
+        const skipped = rows < BigInt(sent);
+        notify(importedText(rows, sent), skipped ? "warning" : "success", skipped ? 30_000 : 3000);
         close();
       }
     },
     onError: async (error, job) => {
-      const at = Number(queryErrorOf(error)?.row ?? 0n);
+      if (error instanceof RowsLeft) {
+        onImported();
+        if (error.cancelled) {
+          // The dialog closed at the cancel, before how the import ended was known.
+          notify(`${schema}.${name}: ${leftText(error.left)}`, "warning", 30_000);
+        }
+      }
+      const at = Number(queryErrorOf(causeOf(error))?.row ?? 0n);
       const row = at > 0 ? await rowAt(job, at).catch(() => undefined) : undefined;
       if (row) {
         setRefused({ at, row });
@@ -100,7 +112,9 @@ export function ImportDialog({
   });
   const { read } = source;
   const parquet = read?.found.parquet;
-  const refusal = parquetRefusalOf(run.error);
+  const left = run.error instanceof RowsLeft ? run.error.left : undefined;
+  const failure = causeOf(run.error);
+  const refusal = parquetRefusalOf(failure);
 
   const clear = () => {
     source.clear();
@@ -124,6 +138,7 @@ export function ImportDialog({
   const problem = mappingProblem(mapping);
   const ready = read && !source.pending && read.found.count > 0 && problem === "";
   const cancelled = run.isError && stop.current?.signal.aborted;
+  const inPart = partly(traits, Capability.IMPORT);
   const confirmed = useConfirmedWrite();
   const start = () => {
     if (read) {
@@ -142,7 +157,7 @@ export function ImportDialog({
       confirmed({
         title: `Import into ${schema}.${name}`,
         confirmLabel: "Import",
-        lead: `This inserts the ${countOf(found.count, "row")} of ${file.name} into ${schema}.${name}. Nothing is kept until the last row is.`,
+        lead: `This inserts the ${countOf(found.count, "row")} of ${file.name} into ${schema}.${name}. ${inPart || "Nothing is kept until the last row is."}`,
         run: () => run.mutate(job),
       });
     }
@@ -229,7 +244,9 @@ export function ImportDialog({
         )}
 
         <div ref={outcome} className="import-outcome">
-          {run.isPending && read && <ImportProgress every={read.found.count} sent={sent} />}
+          {run.isPending && read && (
+            <ImportProgress every={read.found.count} sent={sent} partly={inPart} />
+          )}
           {run.data && (
             <wa-callout variant="warning" role="status">
               <span slot="icon">
@@ -248,13 +265,14 @@ export function ImportDialog({
           )}
           {run.isError && !cancelled && (
             <>
-              {refusal ? (
-                <ErrorCallout title="Nothing was imported" error={foundIn(refusal)}>
-                  {refusedAfter(refusal) !== "" && <span>{refusedAfter(refusal)}</span>}
-                </ErrorCallout>
-              ) : (
-                <ErrorCallout title="Nothing was imported" error={run.error} onRetry={start} />
-              )}
+              <ErrorCallout
+                title={left ? leftTitle(left) : "Nothing was imported"}
+                error={refusal ? foundIn(refusal) : failure}
+                onRetry={refusal || left ? undefined : start}
+              >
+                {left && <span>{leftText(left)}</span>}
+                {refusal && refusedAfter(refusal) !== "" && <span>{refusedAfter(refusal)}</span>}
+              </ErrorCallout>
               {refused && read && (
                 <RowsTable
                   className="import-refused"
@@ -279,7 +297,7 @@ export function ImportDialog({
           <wa-button
             slot="footer"
             variant="brand"
-            disabled={!ready}
+            disabled={!ready || left !== undefined}
             loading={run.isPending}
             onClick={start}
           >

@@ -321,6 +321,10 @@ A CSV or JSON file can be any size: it's read and sent a piece at a time. While 
 
 If the database refuses a row, nothing from the file is kept. The dialog shows the refused row, its number in the file, and the database's reason. Cancelling the import, or closing the dialog, keeps nothing either.
 
+If dbSelect can't take every row back, the dialog says **Rows may be in the table**, and which rows of the file they are. That can happen on the databases below, and on any database if the connection is lost during the last step. Look for those rows before you import the file again.
+
+On [PostgreSQL](/docs/postgresql), a `BEFORE INSERT` trigger can leave a row out without an error. The message at the end then says how many of the file's rows the table has.
+
 An import needs no key, so it works on tables you can't edit.
 
 | Database                         | Differs                                                                                                                     |

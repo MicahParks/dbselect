@@ -3,6 +3,7 @@ import { desktop } from "~/lib/desktop";
 import type { CutValues } from "~/gen/dbselect/v1/dbselect_service_pb";
 import type { Row } from "~/gen/dbselect/v1/result_pb";
 import type { Field } from "./csv";
+import { causeOf, endImport } from "./left";
 import {
   mappedColumns,
   records,
@@ -167,7 +168,7 @@ export interface Imported {
 /**
  * runImport sends a file's rows to one import, a request at a time, and commits it, telling how many rows the
  * database has taken. However it fails, by the database's refusal, a file that cannot be read, or signal, the import
- * is cancelled: nothing is kept.
+ * is cancelled: nothing is kept, or it throws a RowsLeft.
  */
 export async function runImport(
   job: ImportJob,
@@ -221,9 +222,7 @@ export async function runImport(
     const done = await client.commitImport({ connectionId, importId }, { signal });
     return { rows: done.rowsInserted, cut: done.cut };
   } catch (err) {
-    // Without the signal: it is what ended the import when the customer cancelled.
-    await client.cancelImport({ connectionId, importId }).catch(() => undefined);
-    throw err;
+    throw await endImport({ connectionId, importId }, err, signal.aborted);
   }
 }
 
@@ -261,6 +260,6 @@ export async function importIntoNew(
       () => undefined,
       (err: unknown) => err,
     );
-    throw new ImportFailed(cause, kept);
+    throw new ImportFailed(causeOf(cause), kept);
   }
 }

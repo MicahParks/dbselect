@@ -69,7 +69,8 @@ service DbSelectService {
   rpc ImportRows(ImportRowsRequest) returns (ImportRowsResponse);
   // CommitImport keeps every row. An import left without a request for the query timeout is rolled back.
   rpc CommitImport(CommitImportRequest) returns (CommitImportResponse);
-  // CancelImport keeps none. It succeeds on an import that has already ended.
+  // CancelImport keeps none, and says what is in the table where it cannot. It succeeds on an import that has already
+  // ended, and says how that one did.
   rpc CancelImport(CancelImportRequest) returns (CancelImportResponse);
   // ReadParquetFile reads a Parquet file on this machine for an import: its columns and some of its rows, and with
   // measure what every row holds, streaming its progress. A file it refuses is a ParquetRefusal.
@@ -570,6 +571,7 @@ message CommitImportRequest {
 }
 
 message CommitImportResponse {
+  // rows_inserted is fewer than the rows sent where a trigger skipped some, which PostgreSQL tells.
   uint64 rows_inserted = 1;
   // cut are the columns that keep less of some values than the file has, told by ClickHouse's imports alone.
   repeated CutValues cut = 2;
@@ -589,7 +591,14 @@ message CancelImportRequest {
   string import_id = 2;
 }
 
-message CancelImportResponse {}
+message CancelImportResponse {
+  // rows_committed counts the rows of an import whose commit ended before the cancel came.
+  uint64 rows_committed = 1;
+  // first_row_left and last_row_left are the file's rows, counted from 1, that may be in the table though the import
+  // was not committed: it has no transaction to take them back, or no answer came. Both are 0 where there are none.
+  uint64 first_row_left = 2;
+  uint64 last_row_left = 3;
+}
 
 message ReadParquetFileRequest {
   // path is the file, on the machine the app runs on.

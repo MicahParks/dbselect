@@ -178,11 +178,23 @@ export function previewCaption(rows: number): string {
   return `The first ${rows === 1 ? "row" : `${rows} rows`} as they will be inserted.`;
 }
 
-/** ImportProgress is how far an import is: the rows the database has taken, sent, of every one the file has. */
-export function ImportProgress({ every, sent }: { every: number; sent: number }) {
+/**
+ * ImportProgress is how far an import is: the rows the database has taken, sent, of every one the file has. partly is
+ * what the engine says of an import it does not hold in a transaction.
+ */
+export function ImportProgress({
+  every,
+  sent,
+  partly = "",
+}: {
+  every: number;
+  sent: number;
+  partly?: string;
+}) {
   return (
     <ProgressLine label="Import progress" done={sent / every}>
-      {formatCount(sent)} of {formatCount(every)} rows sent. Nothing is kept until the last one is.
+      {formatCount(sent)} of {formatCount(every)} rows sent.{" "}
+      {partly || "Nothing is kept until the last one is."}
     </ProgressLine>
   );
 }

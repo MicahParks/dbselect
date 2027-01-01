@@ -105,6 +105,20 @@ describe("records", () => {
   });
 });
 
+describe("a field named as one every object inherits", () => {
+  const text = '[{"id":1,"constructor":"Ferrari","toString":"x","__proto__":"y"},{"id":2}]';
+  const sources = ["id", "constructor", "toString", "__proto__"];
+  const rows = [
+    ["1", "Ferrari", "x", "y"],
+    ["2", null, null, null],
+  ];
+
+  it("is NULL in an object that lacks it", async () => {
+    expect(await all(text, json, sources)).toEqual(rows);
+    expect(await scan(pieces(text, 5), json, 10)).toMatchObject({ sources, rows });
+  });
+});
+
 describe("autoMap", () => {
   const columns = ["id", "Name", "name", "born"];
   const cases: Record<string, { sources: string[]; layout: Layout; want: (string | null)[] }> = {
