@@ -22,6 +22,9 @@ var errWrites = errors.New("the files are open read-only: a statement can only r
 // byNumber is the collation of a Decimal's text.
 const byNumber = "dbselect_number"
 
+// anyCase is the collation of an AnyCase column's text.
+const anyCase = "dbselect_any_case"
+
 // maxSchemas is how many databases SQLite attaches at most.
 const maxSchemas = 10
 
@@ -79,6 +82,9 @@ func (d *DB) host(ctx context.Context, raw *zombiezen.Conn) (sqlite.Hosted, erro
 	err := raw.SetModule(module, &zombiezen.Module{Connect: d.connect(s), UseConnectAsCreate: true})
 	if err == nil {
 		err = raw.SetCollation(byNumber, sortkey.CompareNumbers)
+	}
+	if err == nil {
+		err = raw.SetCollation(anyCase, compareAnyCase)
 	}
 	if err != nil {
 		return nil, err

@@ -10,9 +10,10 @@ import {
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
 
-import { expect, type Page, test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 
 import { savedConnectionName, savedSQLiteName } from "../playwright.config";
+import { cell, compareWithLive, deleteSaved, openDump, range, section, tile } from "./dump-pages";
 import {
   connect,
   connectionSwitch,
@@ -22,7 +23,6 @@ import {
   openFiles,
   openSchema,
   openTable,
-  pick,
   postgres,
   runQuery,
   savedCard,
@@ -243,22 +243,6 @@ function writeLarge(folder: string): string {
       gzipSync(foot + invoices + pgFoot),
     ]),
   );
-}
-
-const range = (page: Page) => page.locator(".pager-range");
-const cell = (page: Page, text: string) => page.getByRole("gridcell", { name: text, exact: true });
-const section = (page: Page, name: string) => page.getByRole("region", { name, exact: true });
-const tile = (page: Page, name: string) =>
-  page.locator(".fact-tile").filter({ has: page.getByText(name, { exact: true }) });
-
-/** openDump opens a dump by its path and waits for This dump to say what it is. */
-async function openDump(page: Page, path: string, name: string) {
-  await page.goto("/connect");
-  await openFiles(page, [path]);
-  await expect(page).toHaveURL(/\/c\/[^/]+\/dump$/);
-  // A dialog on its way out keeps the focus, and what is typed with it.
-  await expect(openDialog(page, "Open files")).toHaveCount(0);
-  await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible();
 }
 
 test("a pg_dump file is opened, looked over, browsed, and queried without a server", async ({
@@ -533,13 +517,7 @@ test("a row deleted from a live table comes back from a dump", async ({ page }, 
     await openFiles(page, [path]);
     await expect(page).toHaveURL(/\/c\/[^/]+\/dump$/);
     await openTable(page, "public", "orders");
-    await page.getByRole("button", { name: "Table actions" }).click();
-    await page.getByRole("menuitem", { name: /^Compare with a table…/ }).click();
-    await page.getByRole("combobox", { name: "Target connection" }).click();
-    await page.locator(`wa-option[value="${live.split("/").pop()}"]:visible`).click();
-    await expect(page).toHaveURL(new RegExp(`${live}/compare`));
-    await pick(page, "Target schema", target);
-    await page.getByRole("button", { name: "Compare 1 table" }).click();
+    await compareWithLive(page, live, target);
     await expect(page.getByRole("checkbox", { name: "1 insert into orders" })).toBeChecked();
     await page.getByRole("button", { name: "Apply 1 row" }).click();
     await expect(page.getByRole("heading", { name: /^1 row written to / })).toBeVisible();
@@ -656,7 +634,7 @@ test("a dump is saved as a connection, and opens again from its card", async ({
   await connectionSwitch(page).click();
   await page.getByRole("menuitem", { name: "Save as a connection…" }).click();
   const name = `dump ${testInfo.testId}`;
-  await expect(page.getByRole("textbox", { name: "Dump file or folder" })).toHaveValue(path);
+  await expect(page.getByRole("textbox", { name: "Dump or backup" })).toHaveValue(path);
   await page.getByRole("textbox", { name: "Name", exact: true }).fill(name);
   await page.getByRole("button", { name: "Save", exact: true }).click();
   const card = savedCard(page, name);
@@ -667,11 +645,7 @@ test("a dump is saved as a connection, and opens again from its card", async ({
   await openTable(page, "public", "first");
   await expect(range(page)).toHaveText("1–3 of 3");
 
-  await page.goto("/connect");
-  await card.getByRole("button", { name: `More for ${name}` }).click();
-  await page.getByRole("menuitem", { name: "Delete" }).click();
-  await page.locator("wa-dialog[open]").getByRole("button", { name: "Delete" }).click();
-  await expect(card).toHaveCount(0);
+  await deleteSaved(page, name);
 });
 
 for (const colorScheme of ["light", "dark"] as const) {

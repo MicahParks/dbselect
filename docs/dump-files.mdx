@@ -4,10 +4,10 @@ Open a database dump and look inside it, with no server and nothing restored. Br
 
 A dump opens the way a [CSV file](/docs/csv-files) does, from any screen, as a separate read-only connection.
 
-- Press <Kbd>Ctrl</Kbd>+<Kbd>K</Kbd> and choose **Open a database dump…**, or press <Kbd>Ctrl</Kbd>+<Kbd>O</Kbd>.
+- Press <Kbd>Ctrl</Kbd>+<Kbd>K</Kbd> and choose **Open a dump or a backup…**, or press <Kbd>Ctrl</Kbd>+<Kbd>O</Kbd>.
 - To open a folder `pg_dump -Fd` wrote, choose **Open a dump folder…** in the same place. Its `toc.dat` opens it too.
 - In the desktop app, drop the file or the folder on the window. A `.dump` file also opens with your system's **Open with**.
-- To save the dump as a connection, choose **Database dump** under **New connection**, and give its file or folder.
+- To save the dump as a connection, choose **Dump or backup** under **New connection**, and give its file or folder.
 - In the **Restore** dialog, choose **Look inside it first**. After a dump, choose **Open the dump** to check that it's whole.
 
 ### What opens
@@ -22,7 +22,7 @@ These dumps open, of PostgreSQL®, MySQL, and MariaDB®:
 
 A plain SQL dump also opens compressed, as a `.gz`, `.zst`, or `.lz4` file.
 
-These don't open: `mongodump` archives, Oracle® Data Pump files, SQL Server `.bacpac` files, and encrypted dumps. dbSelect says which one a file is. Unpack a directory-format dump that was put into a `.tar` file first.
+A SQL Server `.bak` file [opens too](/docs/backup-files). These don't: `mongodump` archives, Oracle® Data Pump files, SQL Server `.bacpac` files, and encrypted dumps. dbSelect says which one a file is. Unpack a directory-format dump that was put into a `.tar` file first.
 
 ## See what the file is
 

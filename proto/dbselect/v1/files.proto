@@ -23,6 +23,19 @@ message DataFile {
   repeated AddedTable added = 6;
   // dump is a database's dump, whose tables are the connection's: set by the server alone, on a connection.
   bool dump = 10;
+  // backup is how a SQL Server backup is opened, whose tables are the connection's as a dump's are.
+  BackupLayout backup = 12;
+}
+
+message BackupLayout {
+  // set is the backup set read, by its place in Backup.sets from 1. Zero is the latest.
+  uint32 set = 1;
+  // certificate and private_key are the paths of the files an encrypted backup is opened with, as SQL Server's BACKUP
+  // CERTIFICATE writes them.
+  string certificate = 2;
+  string private_key = 3;
+  // password is the private key's file's. It is never sent back.
+  string password = 4;
 }
 
 // AddedTable is a table read out of a file beside its own.

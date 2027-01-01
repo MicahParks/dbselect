@@ -42,9 +42,11 @@ func savedProto(c config.Connection, secrets bool) *dbselectv1.SavedConnection {
 			b.Url = proto.String(c.URL)
 		}
 	case c.Files != nil:
-		b.Fields = dbselectv1.ConnectionFields_builder{
-			Engine: c.EngineOf().Enum(), Files: dbselectv1.DataFiles_builder{Files: config.DataFilesProto(c.Files)}.Build(),
-		}.Build()
+		files := config.DataFilesProto(c.Files)
+		if secrets && c.Certified() {
+			files[0].GetBackup().SetPassword(c.Password)
+		}
+		b.Fields = dbselectv1.ConnectionFields_builder{Engine: c.EngineOf().Enum(), Files: dbselectv1.DataFiles_builder{Files: files}.Build()}.Build()
 	case c.File != "":
 		fields := dbselectv1.ConnectionFields_builder{Engine: c.EngineOf().Enum(), File: proto.String(c.File)}
 		if secrets {
@@ -228,7 +230,11 @@ func savedConfig(msg *dbselectv1.SavedConnection) (config.Connection, error) {
 		case dbselectv1.ConnectionFields_File_case:
 			c.File, c.Password = strings.TrimSpace(fields.GetFile()), fields.GetFilePassword()
 		case dbselectv1.ConnectionFields_Files_case:
-			c.Files = config.DataFilesOf(fields.GetFiles().GetFiles())
+			files := fields.GetFiles().GetFiles()
+			c.Files = config.DataFilesOf(files)
+			if c.Certified() {
+				c.Password = files[0].GetBackup().GetPassword()
+			}
 		default:
 			return config.Connection{}, connect.NewError(connect.CodeInvalidArgument, "the fields name no server and no file")
 		}

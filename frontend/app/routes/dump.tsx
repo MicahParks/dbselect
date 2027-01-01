@@ -12,6 +12,8 @@ import { useQuery } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useRef } from "react";
 import { Navigate, useLocation } from "react-router";
 
+import { BackupSaid } from "~/backup/page";
+import { wordOf } from "~/files/kinds";
 import { ErrorCallout } from "~/components/error-callout";
 import { EmptyState } from "~/components/feedback";
 import {
@@ -30,6 +32,7 @@ import {
   readOf,
   toolOf,
 } from "~/dump/model";
+import { Facts } from "~/dump/facts";
 import { NotUnderstood, PassedOver } from "~/dump/items";
 import { SearchTables } from "~/dump/search-tables";
 import type { Focus } from "~/dump/status";
@@ -105,12 +108,14 @@ export default function DumpTab() {
       {error ? (
         <div className="pane-state">
           <ErrorCallout
-            title="The dump could not be read"
+            title={`The ${wordOf(connection)} could not be read`}
             error={error}
             onRetry={() => void refetch()}
             retrying={isFetching}
           />
         </div>
+      ) : dump?.backup ? (
+        <BackupSaid dump={dump} backup={dump.backup} />
       ) : dump ? (
         <Said dump={dump} />
       ) : (
@@ -343,16 +348,7 @@ function Tiles({ dump }: { dump: Dump }) {
     ["Encoding", dump.encoding],
     ["Read", isUnsettled(dump) ? `${percentOf(dump)}% · ${readOf(dump)}` : readWhole(dump)],
   ];
-  return (
-    <dl className="fact-tiles dump-tiles">
-      {facts.map(([name, value]) => (
-        <div key={name} className="fact-tile">
-          <dt className="eyebrow">{name}</dt>
-          <dd className={value === "" ? "text-quiet" : undefined}>{value || "not stated"}</dd>
-        </div>
-      ))}
-    </dl>
-  );
+  return <Facts facts={facts} />;
 }
 
 function readWhole(dump: Dump): string {

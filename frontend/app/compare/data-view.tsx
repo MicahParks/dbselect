@@ -10,6 +10,7 @@ import { useNavigate } from "react-router";
 import { isAccess } from "~/access/model";
 import { EmptyState } from "~/components/feedback";
 import { notify } from "~/components/toast";
+import { wordOf } from "~/files/kinds";
 import { isDataFiles, isDump } from "~/files/model";
 import { openFiles, useSetFiles } from "~/files/open";
 import { Capability, type Connection } from "~/gen/dbselect/v1/connection_pb";
@@ -85,6 +86,7 @@ export function DataView({ frame }: { frame: Frame }) {
   const targetFiles = useTables(connection, targetSchema, files.target);
   // A file is never written, so no table is compared into one, and one connection's files are told apart first.
   const dumped = isDump(connection);
+  const word = wordOf(connection);
   // Two tables of an Access database may be compared, once they are paired.
   const aimless =
     frame.same && (dumped || (isAccess(connection) && table !== undefined && !pairedWith));
@@ -272,15 +274,14 @@ export function DataView({ frame }: { frame: Frame }) {
         </Unpicked>
       ) : stage === "aimless" ? (
         <div className="pane-state">
-          <EmptyState
-            icon={faFileZipper}
-            title={`Pick what the ${dumped ? "dump" : "file"} is compared with`}
-          >
+          <EmptyState icon={faFileZipper} title={`Pick what the ${word} is compared with`}>
             {dumped ? (
               <>
                 Pick an open connection to a database, and its schema, as the target above: its rows
-                can then be brought back from the dump. Or pick open data files, or another dump, on
-                either side, to see what differs. A dump is never written.
+                can then be brought back from the {word}.{" "}
+                {word === "dump" &&
+                  "Or pick open data files, or another dump, on either side, to see what differs. "}
+                A {word} is never written.
               </>
             ) : (
               <>

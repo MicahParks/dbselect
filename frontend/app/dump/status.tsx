@@ -10,6 +10,8 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 
+import { doubtful } from "~/backup/words";
+import { wordOf } from "~/files/kinds";
 import { type Command, useCommands } from "~/components/palette";
 import { isDump } from "~/files/model";
 import { DumpState } from "~/gen/dbselect/v1/dump_pb";
@@ -65,6 +67,15 @@ export function DumpChips() {
           <FontAwesomeIcon icon={faTriangleExclamation} /> cut short
         </button>
       )}
+      {dump && !isBroken(dump) && doubtful(dump).length > 0 && (
+        <button
+          type="button"
+          className="chip chip-warning chip-button dump-chip"
+          onClick={() => show()}
+        >
+          <FontAwesomeIcon icon={faTriangleExclamation} /> written to meanwhile
+        </button>
+      )}
       {dump && isUnsettled(dump) && (
         <button type="button" className="chip chip-button dump-chip" onClick={() => show()}>
           {dump.state === DumpState.READING ? (
@@ -79,7 +90,7 @@ export function DumpChips() {
         </button>
       )}
       <button type="button" className="chip chip-button dump-chip" onClick={() => show()}>
-        <FontAwesomeIcon icon={faFileZipper} /> dump file
+        <FontAwesomeIcon icon={faFileZipper} /> {wordOf(connection)} file
       </button>
     </>
   );
@@ -184,7 +195,7 @@ export function DumpHead() {
   return (
     <button type="button" className="catalog-dump" onClick={() => show()}>
       <FontAwesomeIcon icon={faFileZipper} fixedWidth />
-      <span>This dump</span>
+      <span>This {wordOf(dump)}</span>
       <span className="catalog-count">
         {isUnsettled(dump)
           ? `${formatCount(read.length)} of ${foundSoFar(dump, dump.tables.length)} tables read`
@@ -233,8 +244,18 @@ export function DumpMark({ schema, name }: { schema: string; name: string }) {
     case "cut":
     case "missing":
       return <span className="chip chip-danger dump-mark">cut short</span>;
+    case "refused":
+      return (
+        <span className="chip chip-quiet dump-mark" title={table!.error}>
+          not read
+        </span>
+      );
   }
-  return null;
+  return table && table.doubt !== "" ? (
+    <span className="chip chip-warning dump-mark" title={table.doubt}>
+      written to
+    </span>
+  ) : null;
 }
 
 /** DumpWatch keeps a workspace's catalog up with the read through its dump, and offers the dump's actions. */
@@ -258,13 +279,14 @@ export function DumpWatch() {
     if (!dump) {
       return [];
     }
-    const group = "This dump";
+    const word = wordOf(dump);
+    const group = `This ${word}`;
     const detail = nameOf(dump);
     return [
       {
         id: "dump:show",
         group,
-        label: "Show this dump",
+        label: `Show this ${word}`,
         detail,
         icon: faFileZipper,
         keywords: "file made by whole cut",
@@ -296,25 +318,31 @@ export function DumpWatch() {
             },
           ]
         : []),
-      {
-        id: "dump:not-understood",
-        group,
-        label: "Show what was not understood",
-        detail,
-        icon: faCircleQuestion,
-        keywords: "statements types skipped problems",
-        run: () => show("not-understood"),
-      },
-      {
-        id: "dump:passed-over",
-        group,
-        label: "Show what was passed over",
-        detail,
-        icon: faShareFromSquare,
-        keywords: "skipped grants settings comments secrets",
-        run: () => show("passed-over"),
-      },
+      // A backup has no statements to understand or pass over.
+      ...(word === "backup" ? [] : notes()),
     ];
+    function notes(): Command[] {
+      return [
+        {
+          id: "dump:not-understood",
+          group,
+          label: "Show what was not understood",
+          detail,
+          icon: faCircleQuestion,
+          keywords: "statements types skipped problems",
+          run: () => show("not-understood"),
+        },
+        {
+          id: "dump:passed-over",
+          group,
+          label: "Show what was passed over",
+          detail,
+          icon: faShareFromSquare,
+          keywords: "skipped grants settings comments secrets",
+          run: () => show("passed-over"),
+        },
+      ];
+    }
   });
   return null;
 }

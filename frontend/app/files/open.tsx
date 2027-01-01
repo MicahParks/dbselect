@@ -11,8 +11,9 @@ import { useLocation, useNavigate, useRevalidator } from "react-router";
 
 import { ErrorCallout } from "~/components/error-callout";
 import { type Command, useCommands } from "~/components/palette";
-import { isAccess, isAccessPath } from "~/access/model";
+import { isAccessPath } from "~/access/model";
 import { openAccess } from "~/access/open";
+import { CertificateDialog } from "~/backup/certificate-dialog";
 import { openDumpFile, openDumps } from "~/dump/open";
 import { type Connection, Engine } from "~/gen/dbselect/v1/connection_pb";
 import { type DataFile, DataFileSchema, type UnopenedFile } from "~/gen/dbselect/v1/files_pb";
@@ -30,7 +31,8 @@ import {
 import { countOf } from "~/lib/text";
 import { dumpHref } from "~/workspace/store";
 import { FilePassword } from "./file-password";
-import { fileName, isDataFiles, isDump, openFileQuery } from "./model";
+import { isWholeFile } from "./kinds";
+import { fileName, isDataFiles, openFileQuery } from "./model";
 import { connect, unlocking, unlockLeft } from "./unlock";
 
 const asked = listenerSet();
@@ -301,9 +303,10 @@ export function FileOpener() {
     {
       id: "open-dump",
       group: "Connections",
-      label: "Open a database dump…",
+      label: "Open a dump or a backup…",
+      detail: "pg_dump, mysqldump, or a SQL Server .bak",
       icon: faFileZipper,
-      keywords: "pg_dump mysqldump mariadb backup sql dmp restore",
+      keywords: "database pg_dump mysqldump mariadb backup sql dmp bak mssql restore",
       run: () => pickFile(dumpPurpose),
     },
     {
@@ -317,7 +320,7 @@ export function FileOpener() {
     },
   ]);
   const dumpPurpose: Purpose = {
-    label: "Open a database dump",
+    label: "Open a dump or a backup",
     action: "Open",
     example: "~/backups/shop.sql.gz",
     run: async (path) => navigate(await openDumpFile(path), { viewTransition: true }),
@@ -335,6 +338,7 @@ export function FileOpener() {
   const failed = open.isError && !typing;
   return (
     <>
+      <CertificateDialog />
       <FilePassword />
       <DropVeil
         into={here}
@@ -375,7 +379,7 @@ export function FileOpener() {
           >
             <span slot="hint">
               {purpose
-                ? "A file, or pg_dump's folder, on the machine dbSelect runs on. It is opened read-only: dbSelect never writes to it."
+                ? "A database's dump, pg_dump's folder, or a SQL Server backup, on the machine dbSelect runs on. It is opened read-only: dbSelect never writes to it."
                 : "One path a line, on the machine dbSelect runs on. A folder opens the data files directly in it, or the dump it is. Each file is a table, and each sheet of a workbook, opened read-only: dbSelect never writes to it."}
             </span>
           </wa-textarea>
@@ -499,10 +503,10 @@ function DropVeil({
         <strong>{adds ? "Drop to add to these files" : "Drop to open"}</strong>
         <p>CSV, Excel, JSON, and dBASE files open read-only. dbSelect never writes to them.</p>
         <p>
-          A database dump or a Microsoft Access database opens by itself, read-only. Nothing in it
-          runs.
+          A database dump, a SQL Server backup, or a Microsoft Access database opens by itself,
+          read-only. Nothing in it runs.
         </p>
-        {into && !adds && !isDump(into) && !isAccess(into) && (
+        {into && !adds && !isWholeFile(into) && (
           <p>It opens as a table of its own. To load it into a table, use Import.</p>
         )}
       </div>

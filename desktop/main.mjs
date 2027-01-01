@@ -310,6 +310,15 @@ const fileKinds = {
     title: "Choose the client key",
     filter: { name: "PEM keys", extensions: ["pem", "key"] },
   },
+  // What opens an encrypted SQL Server backup, as BACKUP CERTIFICATE writes it.
+  "backup-certificate": {
+    title: "Choose the backup's certificate",
+    filter: { name: "Certificates", extensions: ["cer", "crt", "der"] },
+  },
+  "backup-key": {
+    title: "Choose the certificate's private key",
+    filter: { name: "Private keys", extensions: ["pvk", "key"] },
+  },
   // A dump to restore, whichever database's tool wrote it.
   dump: {
     title: "Choose the dump to restore",
@@ -318,11 +327,18 @@ const fileKinds = {
       extensions: ["dump", "sql", "bacpac", "archive", "fbk", "dmp", "gz"],
     },
   },
-  // Data files, and what opens by itself: a database's dump, and an Access database.
+  "dump-to-open": {
+    title: "Choose the dump or the backup",
+    filter: {
+      name: "Database dumps and backups",
+      extensions: ["sql", "dump", "backup", "bak", "dmp", "gz", "zst", "lz4", "tar", "dat"],
+    },
+  },
+  // Data files, and what opens by itself: a database's dump or backup, and an Access database.
   data: {
     title: "Open files",
     filter: {
-      name: "Data files, database dumps, and Access databases",
+      name: "Data files, dumps, backups, and Access databases",
       extensions: [
         "csv",
         "tsv",
@@ -344,6 +360,7 @@ const fileKinds = {
         "zst",
         "lz4",
         "backup",
+        "bak",
         "dmp",
         "tar",
         "dat",

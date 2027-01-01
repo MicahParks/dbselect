@@ -103,6 +103,11 @@
         "description": "Open a PostgreSQL®, MySQL, or MariaDB® dump without a server: browse, search, and query its tables, and bring lost rows back from it."
       },
       {
+        "slug": "backup-files",
+        "title": "SQL Server backups",
+        "description": "Open a SQL Server .bak file without a SQL Server: browse and query its tables, and bring lost rows back into a live database."
+      },
+      {
         "slug": "access-files",
         "title": "Access files",
         "description": "Open a Microsoft Access .accdb or .mdb file without Access: browse and query its tables, and convert them to PostgreSQL®, MySQL, and others."

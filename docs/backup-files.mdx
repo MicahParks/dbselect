@@ -1,0 +1,105 @@
+Open a SQL Server backup and look inside it, with no SQL Server and nothing restored. Browse its tables, query them with SQL, and bring lost rows back into a live database. dbSelect only reads the file: it's never changed.
+
+## Open a backup
+
+A backup opens from any screen, as a separate read-only connection.
+
+- Press <Kbd>Ctrl</Kbd>+<Kbd>K</Kbd> and choose **Open a dump or a backup…**, or press <Kbd>Ctrl</Kbd>+<Kbd>O</Kbd>.
+- In the desktop app, drop the `.bak` file on the window.
+- To save the backup as a connection, choose **Dump or backup** under **New connection**, and give its file.
+
+A differential backup needs the full backup it was taken after, and a backup striped over several files needs all of them. Keep them in one folder and open any one: dbSelect finds the others by the IDs inside them.
+
+### What opens
+
+Full and differential backups of SQL Server 2017 and later open, with or without compression.
+
+These parts of one aren't read, and dbSelect names each one it finds:
+
+| Not read                                      | What you see                                |
+| --------------------------------------------- | ------------------------------------------- |
+| Memory-optimized tables                       | The table's columns, and why it has no rows |
+| `FILESTREAM` columns                          | The table's other columns                   |
+| Computed columns that aren't stored           | The table's other columns                   |
+| Log, file, and filegroup backups              | The file doesn't open                       |
+| Backups compressed by Intel QuickAssist (QAT) | The file doesn't open                       |
+
+## Open an encrypted backup
+
+A backup made `WITH ENCRYPTION`, or of a database under transparent data encryption, opens with the certificate it was encrypted by.
+
+1. On the server, export the certificate with its private key:
+
+   ```sql
+   BACKUP CERTIFICATE backups TO FILE = 'backups.cer'
+   WITH PRIVATE KEY (FILE = 'backups.pvk', ENCRYPTION BY PASSWORD = '…')
+   ```
+
+2. Copy both files to your machine.
+3. Open the backup. dbSelect asks for the certificate, naming its thumbprint.
+4. Give both files' paths and the password, then choose **Open**.
+
+A [saved connection](/docs/connecting) keeps the two paths, and [its password](/docs/passwords) where you choose. The certificate never leaves your machine.
+
+One certificate is used at a time. If the backup and the database in it were encrypted by different ones, it doesn't open.
+
+## See what the file is
+
+**This backup**, the first tab, shows which server took the backup, when, and of which database. Its first line says whether every table holds what a restore would give.
+
+### Tables written to during the backup
+
+SQL Server keeps running while it takes a backup, so a busy table's pages can be from different moments. A restore puts that right with the log at the backup's end. dbSelect reads the log to find those tables, and doesn't replay it.
+
+Each one is marked **written to**, and listed on **This backup**. Its rows may be missing, doubled, or older than a restore would give, and dbSelect asks before it compares or exports them. Restore the backup when you need such a table exactly.
+
+A table without the mark holds the rows a restore would give.
+
+### Several backups in one file
+
+If the file holds more than one backup, dbSelect opens the latest. **Backups in these files** lists them all: choose **Open this one** beside another.
+
+### A backup that is cut short
+
+A backup whose copy stopped early opens if the part that lists the tables is there. A table with missing pages shows the rows before the first gap, and isn't filtered, queried, exported, or compared.
+
+## Browse the tables
+
+Tables open at once, whatever the backup's size. Rows come in the order of the table's clustered index, and browsing works as for [any table](/docs/tables).
+
+A long table's count starts with **~** until it's read to its end.
+
+Views, procedures, functions, and triggers show their text, and nothing runs. An encrypted one says so.
+
+## Query a backup with SQL
+
+A query tab runs SQLite's SQL over the backup's tables. Name a table with its schema or without:
+
+```sql
+SELECT c.name, sum(o.total) AS spent
+FROM sales.orders AS o
+JOIN sales.customers AS c ON c.id = o.customer_id
+GROUP BY c.id
+ORDER BY spent DESC
+LIMIT 20
+```
+
+`TOP`, `GETDATE()`, and SQL Server's other own words aren't available. Text compares without regard to case if the column's collation does.
+
+## Bring back lost rows
+
+Compare the backup with the live database, and write only the rows you choose.
+
+1. Open the backup, and open the table in it.
+2. Choose **Compare with a table…** under its **Table actions** (⋮).
+3. Pick the live database's connection and schema, then choose **Compare**.
+4. Check the rows you want back, then [apply them](/docs/data-compare#sync-the-rows-you-choose).
+
+<Note>
+  Until the backup's log is read, comparing waits: only the log says which tables were written to
+  during the backup.
+</Note>
+
+## What stays on your machine
+
+dbSelect reads the backup where it lies and copies none of it to disk. It checks each page's checksum as it reads it, and says so if a page is damaged.

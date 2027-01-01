@@ -81,7 +81,7 @@ async function step<T>(title: string, call: () => Promise<T>): Promise<T> {
   }
 }
 
-/** checkDump refuses a path given as a dump's that holds none. */
+/** checkDump refuses a path given as a dump's or a backup's that holds none. */
 async function checkDump(draft: Draft) {
   if (draft.dump) {
     await findDump(draft.files.trim());
@@ -121,7 +121,8 @@ export function ConnectionForm({
   const guard = guarded(draft, engines);
   const named = draft.name.trim() !== "";
   const showUrl = !traits?.file || draft.source === "url";
-  const inKeyring = keepsPassword(draft, engines) && draft.passwordStore === PasswordStore.KEYRING;
+  const keeps = keepsPassword(draft, engines);
+  const inKeyring = keeps && draft.passwordStore === PasswordStore.KEYRING;
   // A command is a saved connection's: Connect once has no entry to run one for.
   const byCommand = commanded(draft, engines);
   const sshByCommand = sshCommanded(draft);
@@ -271,7 +272,7 @@ export function ConnectionForm({
                 <span className="engine-mark" aria-hidden="true">
                   {DUMP_MARK}
                 </span>
-                <span className="engine-tile-name">Database dump</span>
+                <span className="engine-tile-name">Dump or backup</span>
               </label>
             )}
           </div>
@@ -314,7 +315,7 @@ export function ConnectionForm({
               )}
             </TabPanel>
           ) : draft.dump ? (
-            <DumpField draft={draft} set={set} />
+            <DumpField draft={draft} set={set} password={!byCommand} />
           ) : traits?.files ? (
             <FilesField draft={draft} set={set} />
           ) : traits?.filePassword ? (
@@ -429,7 +430,7 @@ export function ConnectionForm({
             {byCommand
               ? "A saved connection is written to dbSelect's config file with its command, and no password. Connect once runs no command: save the connection to open it."
               : `${
-                  traits?.file && (!traits.filePassword || draft.password === "")
+                  traits?.file && (!keeps || draft.password === "")
                     ? fileKept(draft)
                     : inKeyring
                       ? "A saved connection is written to dbSelect's config file, and its password to this machine's keyring."

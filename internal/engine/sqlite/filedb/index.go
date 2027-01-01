@@ -19,6 +19,8 @@ const indexMemory = 1 << 30
 type index struct {
 	seed   maphash.Seed
 	column int
+	// anyCase is an AnyCase column.
+	anyCase bool
 	// first is the last row of each hash, and next the one before each, from 1.
 	first map[uint64]uint32
 	next  []uint32
@@ -103,7 +105,7 @@ func (c *cursor) nextMatch() error {
 }
 
 func (c *cursor) build(column int, used uint64) (*index, error) {
-	x := &index{seed: maphash.MakeSeed(), column: column, first: map[uint64]uint32{}}
+	x := &index{seed: maphash.MakeSeed(), column: column, first: map[uint64]uint32{}, anyCase: c.columns[column].AnyCase}
 	ctx := c.session.ctx
 	rows, err := c.Scan(ctx, 0)
 	if err != nil {
@@ -175,6 +177,9 @@ func (x *index) hash(v Value) uint64 {
 		n, err := strconv.ParseFloat(number, 64)
 		if err != nil && !math.IsInf(n, 0) || strings.ContainsAny(number, "nNxX") {
 			// Go reads "nan", "inf", and hexadecimal as numbers, and SQLite as text.
+			if x.anyCase {
+				return maphash.Bytes(x.seed, folded(v.bytes))
+			}
 			return maphash.Bytes(x.seed, v.bytes)
 		}
 		f = n

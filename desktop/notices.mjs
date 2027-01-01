@@ -24,6 +24,11 @@ const ported = [
     lines: ["License: Apache-2.0", "Ported to Go in internal/accessfile, and changed"],
     files: ["jackcess.NOTICE", "jackcess.LICENSE"],
   },
+  {
+    title: "mssql-extension (https://github.com/hugr-lab/mssql-extension)",
+    lines: ["License: MIT", "Ported to Go in internal/bakfile, in part, and changed"],
+    files: ["mssql-extension.LICENSE"],
+  },
 ];
 
 function texts(dir) {

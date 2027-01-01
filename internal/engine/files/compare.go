@@ -223,8 +223,11 @@ func (t *csvTable) malformed(r *csvfile.Row, fields int) string {
 }
 
 func (d *DB) MatchWritten(ctx context.Context, table string, other engine.WrittenSource, theirs string, how engine.WrittenMatch, progress func(done float64)) (*engine.WrittenMatched, error) {
-	if _, dump := other.(*dumpSchema); dump {
+	switch other.(type) {
+	case *dumpSchema:
 		return match(ctx, d, table, other, theirs, how, progress)
+	case *backupSchema:
+		return nil, errBackupMatched
 	}
 	o, ok := other.(*DB)
 	if !ok {

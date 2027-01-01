@@ -1,6 +1,7 @@
 import "@awesome.me/webawesome-pro/dist/components/tooltip/tooltip.js";
 import { useId } from "react";
 
+import { wordOf } from "~/files/kinds";
 import { Busy } from "~/components/feedback";
 import { isAccess } from "~/access/model";
 import { isDump } from "~/files/model";
@@ -13,6 +14,7 @@ const servers: Record<string, string> = {
   PostgreSQL: "PostgreSQL",
   MySQL: "MySQL",
   MariaSQL: "MariaDB",
+  MSSQL: "SQL Server",
 };
 
 /** useWhoseSql says whose SQL a query over a dump is, or nothing where the connection is no dump. */
@@ -67,7 +69,11 @@ export function RunWaits({ sql }: { sql: string }) {
     return <Busy>Waiting for the database</Busy>;
   }
   const names = dump ? awaitedBy(dump, sql) : [];
-  return <Busy>{dump && names.length > 0 ? waitingFor(dump, names) : "Reading the dump…"}</Busy>;
+  return (
+    <Busy>
+      {dump && names.length > 0 ? waitingFor(dump, names) : `Reading the ${wordOf(connection)}…`}
+    </Busy>
+  );
 }
 
 /** DumpRefusal adds to SQLite's refusal of a statement over a dump that the SQL is SQLite's, and what it lacks. */
@@ -87,7 +93,8 @@ export function DumpRefusal({ error }: { error: unknown }) {
   const lacks = sqliteLacks(errorMessage(error));
   return (
     <span className="callout-next">
-      This is a dump read with SQLite's SQL{lacks !== "" && `, which has no ${lacks}`}.
+      This is a {wordOf(connection)} read with SQLite's SQL
+      {lacks !== "" && `, which has no ${lacks}`}.
     </span>
   );
 }

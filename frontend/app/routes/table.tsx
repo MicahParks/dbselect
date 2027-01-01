@@ -41,6 +41,7 @@ import { useFileActions } from "~/files/actions";
 import { AddTableDialog, addsFrom } from "~/files/add-table-dialog";
 import { ColumnStatistics } from "~/files/column-statistics";
 import { FileFacts } from "~/files/file-facts";
+import { isWholeFile, wordOf } from "~/files/kinds";
 import {
   fileIcon,
   type FileKind,
@@ -127,7 +128,7 @@ function TableView({ schema, name }: { schema: string; name: string }) {
           query={relation}
           gone={
             isDump(connection)
-              ? "The dump has no table or view of this name."
+              ? `The ${wordOf(connection)} has no table or view of this name.`
               : "The database has no table or view of this name now."
           }
         />
@@ -204,7 +205,7 @@ function Described({ relation: r }: { relation: RelationDetails }) {
 
   const file = useOpenFile(connection, name);
   const inDump = isDump(connection);
-  const inAccess = isAccess(connection);
+  const wholeFile = isWholeFile(connection);
   const dump = useDump(connection);
   const dumpedTable = dump && tableOf(dump, schema, name);
   // A search of every table of a dump leads here with what it searched for.
@@ -269,12 +270,12 @@ function Described({ relation: r }: { relation: RelationDetails }) {
           ),
         ),
     });
-  // A dump or an Access database is never written, so its table is the source, and the target is what is still to pick.
+  // A database in a file is never written, so its table is the source, and the target is what is still to pick.
   const compareData = () =>
     void navigate(
       compareHref(connection.id, {
         source: "",
-        sourceSchema: inDump || inAccess ? schema : "",
+        sourceSchema: wholeFile ? schema : "",
         targetSchema: schema,
         view: "data",
         table: name,
@@ -568,11 +569,11 @@ function Described({ relation: r }: { relation: RelationDetails }) {
           {compares && (
             <wa-dropdown-item value="compare" disabled={unread !== ""}>
               <FontAwesomeIcon slot="icon" icon={faCodeCompare} fixedWidth />
-              {inDump || inAccess ? "Compare with a table…" : file ? "Compare…" : "Compare data…"}
+              {wholeFile ? "Compare with a table…" : file ? "Compare…" : "Compare data…"}
               <span slot="details" className="text-quiet">
                 {unread ||
-                  (inDump || inAccess
-                    ? `to find what it has and the ${inDump ? "dump" : "file"} does not`
+                  (wholeFile
+                    ? `to find what it has and the ${wordOf(connection)} does not`
                     : file
                       ? "with another file or a table"
                       : "with another schema's")}

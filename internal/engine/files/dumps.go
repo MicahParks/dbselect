@@ -19,6 +19,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
+	"github.com/MicahParks/dbselect/internal/bakfile"
 	"github.com/MicahParks/dbselect/internal/dumpfile"
 	"github.com/MicahParks/dbselect/internal/engine"
 	"github.com/MicahParks/dbselect/internal/engine/sqlite"
@@ -30,7 +31,9 @@ var _ engine.DumpFinder = Driver{}
 // listWait is how long an opening waits for a dump's first rows, by which its tables are known.
 const listWait = 2 * time.Second
 
-func (Driver) IsDump(path string) bool { return dumpfile.Is(absolute(path)) }
+func (Driver) IsDump(path string) bool {
+	return dumpfile.Is(absolute(path)) || bakfile.Is(absolute(path))
+}
 
 // openDump opens a dump where it is the one file asked for, and is false where that is something else.
 func openDump(ctx context.Context, files []*dbselectv1.DataFile) (engine.DB, bool, error) {

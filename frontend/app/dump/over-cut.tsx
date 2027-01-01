@@ -1,8 +1,10 @@
 import { useSyncExternalStore } from "react";
 
+import { doubtful, doubtWords } from "~/backup/words";
+import { wordOf } from "~/files/kinds";
 import { ConfirmDialog } from "~/components/confirm-dialog";
 import type { Connection } from "~/gen/dbselect/v1/connection_pb";
-import type { Dump } from "~/gen/dbselect/v1/dump_pb";
+import type { Dump, DumpTable } from "~/gen/dbselect/v1/dump_pb";
 import { queryClient } from "~/lib/api";
 import { listenerSet } from "~/lib/listeners";
 import { dumpQuery, isBroken, missingWords } from "./model";
@@ -23,6 +25,8 @@ const uses = {
 
 interface Asked {
   dump: Dump;
+  /** doubts are the tables in doubt it would use, where the dump is whole. */
+  doubts: DumpTable[];
   use: Use;
   run: () => void;
 }
@@ -38,17 +42,26 @@ function set(next: typeof state) {
 
 const close = () => set({ ...state, open: false });
 
-/** overCut does what uses the whole of some connections' dumps, asking first where one of them breaks off. */
+/**
+ * overCut does what uses the whole of some connections' dumps, asking first where one of them breaks off, or has a
+ * table that was written to while it was made. table is the one it uses, where that is one alone.
+ */
 export function overCut(
   connections: (Connection | undefined)[],
   use: keyof typeof uses,
   run: () => void,
+  table?: { schema: string; name: string },
 ) {
-  const broken = connections
-    .map((c) => c && queryClient.getQueryData(dumpQuery(c.id).queryKey))
-    .find((dump) => dump && isBroken(dump));
+  const dumps = connections.flatMap((c) => {
+    const dump = c && queryClient.getQueryData(dumpQuery(c.id).queryKey);
+    return dump ? [dump] : [];
+  });
+  const doubtsOf = (dump: Dump) =>
+    doubtful(dump).filter((t) => !table || (t.schema === table.schema && t.name === table.name));
+  const broken = dumps.find(isBroken) ?? dumps.find((dump) => doubtsOf(dump).length > 0);
   if (broken) {
-    set({ open: true, asked: { dump: broken, use: uses[use], run } });
+    const doubts = isBroken(broken) ? [] : doubtsOf(broken);
+    set({ open: true, asked: { dump: broken, doubts, use: uses[use], run } });
   } else {
     run();
   }
@@ -64,7 +77,11 @@ export function OverCut() {
   return (
     <ConfirmDialog
       open={open}
-      title="This dump is cut short"
+      title={
+        asked && asked.doubts.length > 0
+          ? "Written to while the backup was taken"
+          : `This ${wordOf(asked?.dump)} is cut short`
+      }
       confirmLabel={asked?.use.action ?? "Continue"}
       onConfirm={() => {
         close();
@@ -73,7 +90,13 @@ export function OverCut() {
       onCancel={close}
     >
       <p style={{ margin: 0 }}>
-        {asked && missingWords(asked.dump)} {asked?.use.comesTo}
+        {asked && asked.doubts.length > 0 ? (
+          doubtWords(asked.doubts)
+        ) : (
+          <>
+            {asked && missingWords(asked.dump)} {asked?.use.comesTo}
+          </>
+        )}
       </p>
     </ConfirmDialog>
   );

@@ -48,6 +48,48 @@ message Dump {
   // passed_over is what was understood and left out on purpose, and not_understood what was not.
   repeated DumpItemCount passed_over = 28;
   repeated DumpItemCount not_understood = 29;
+  // backup is set where the file is a SQL Server backup and no dump: its tables' rows are read out of its pages.
+  Backup backup = 30;
+}
+
+// Backup is what a SQL Server backup is, besides what every Dump has.
+message Backup {
+  // paths are the files read: those it is striped over, and the full backup a differential one is based on.
+  repeated string paths = 1;
+  // sets are the backup sets of the files, the oldest first, and set the one open, from 1.
+  repeated BackupSet sets = 2;
+  uint32 set = 3;
+  // compatibility is the database's compatibility level.
+  uint32 compatibility = 4;
+  // judging is while the backup's log is read, which says each DumpTable.doubt.
+  bool judging = 5;
+}
+
+enum BackupKind {
+  BACKUP_KIND_UNSPECIFIED = 0;
+  BACKUP_KIND_FULL = 1;
+  // DIFFERENTIAL holds what changed since a full one.
+  BACKUP_KIND_DIFFERENTIAL = 2;
+  // LOG is of the transaction log alone.
+  BACKUP_KIND_LOG = 3;
+}
+
+message BackupSet {
+  BackupKind kind = 1;
+  string name = 2;
+  string description = 3;
+  string database = 4;
+  // finished is when it was, by the server's clock.
+  string finished = 5;
+  bool copy_only = 6;
+  bool encrypted = 7;
+  // path is its file, or the first of the files it is striped over.
+  string path = 8;
+  uint32 files = 9;
+  // cut is one its file ends in the middle of.
+  bool cut = 10;
+  // refused is why it can't be opened.
+  string refused = 11;
 }
 
 enum DumpState {
@@ -77,6 +119,15 @@ message DumpTable {
   string error = 6;
   // generated_columns have no values in a dump.
   repeated string generated_columns = 7;
+  // doubt says why a backup's rows may not be those a restore would give, empty where they are.
+  string doubt = 8;
+  // left_columns are a backup's columns that are not shown, each with why.
+  repeated LeftColumn left_columns = 9;
+}
+
+message LeftColumn {
+  string name = 1;
+  string why = 2;
 }
 
 enum DumpTableState {
@@ -93,6 +144,8 @@ enum DumpTableState {
   DUMP_TABLE_STATE_MISSING = 6;
   // NO_ROWS is one the dump holds the structure of alone.
   DUMP_TABLE_STATE_NO_ROWS = 7;
+  // REFUSED is a backup's table whose rows are not read: DumpTable.error says why.
+  DUMP_TABLE_STATE_REFUSED = 8;
 }
 
 enum DumpItemKind {

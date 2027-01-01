@@ -18,6 +18,7 @@ import { faTrashUndo } from "@fortawesome/sharp-solid-svg-icons/faTrashUndo";
 import { useMutation } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import { wordOf } from "~/files/kinds";
 import { ErrorCallout } from "~/components/error-callout";
 import { EmptyState } from "~/components/feedback";
 import { type Command, useCommands } from "~/components/palette";
@@ -25,7 +26,7 @@ import { notify } from "~/components/toast";
 import { Toolbar, type ToolbarItem } from "~/components/toolbar";
 import { RelationKind, RowEdits, type RelationDetails } from "~/gen/dbselect/v1/catalog_pb";
 import { Capability } from "~/gen/dbselect/v1/connection_pb";
-import type { Dump, DumpTable } from "~/gen/dbselect/v1/dump_pb";
+import { type Dump, type DumpTable, DumpTableState } from "~/gen/dbselect/v1/dump_pb";
 import { DbfDeleted, JsonRows, type OpenFile } from "~/gen/dbselect/v1/files_pb";
 import type { RowCount } from "~/gen/dbselect/v1/result_pb";
 import {
@@ -43,7 +44,7 @@ import {
   dumpQuery,
   isAwaited,
   partialWhy,
-  NOT_WRITTEN,
+  notWritten,
   standingOf,
   unfinished,
 } from "~/dump/model";
@@ -327,7 +328,7 @@ export function RowsPanel({
 
   // An import inserts and finds no row again, so it needs no row key.
   const writeReason = dumped
-    ? NOT_WRITTEN
+    ? notWritten(connection)
     : connection.readOnly
       ? "This session is read-only."
       : !isTable
@@ -905,20 +906,24 @@ export function RowsPanel({
     grid,
     onEvery: isFile
       ? () =>
-          overCut([connection], "export", () =>
-            openExport({
-              sql: "",
-              rows: {
-                schema,
-                name,
-                sort: sortKeys(lastRequest.current?.sort ?? [], columnsInfo),
-                filters: [
-                  ...columnFilters(lastRequest.current?.filters ?? [], columnsInfo),
-                  ...searching(searched.current),
-                ],
-                where: applied.current,
-              },
-            }),
+          overCut(
+            [connection],
+            "export",
+            () =>
+              openExport({
+                sql: "",
+                rows: {
+                  schema,
+                  name,
+                  sort: sortKeys(lastRequest.current?.sort ?? [], columnsInfo),
+                  filters: [
+                    ...columnFilters(lastRequest.current?.filters ?? [], columnsInfo),
+                    ...searching(searched.current),
+                  ],
+                  where: applied.current,
+                },
+              }),
+            { schema, name },
           )
       : undefined,
     everyWhy: partial || unfinished(dumped?.dump),
@@ -991,7 +996,7 @@ export function RowsPanel({
             icon: faPlus,
             keep: 1,
             disabled: true,
-            why: NOT_WRITTEN,
+            why: writeReason,
           },
           {
             id: "delete",
@@ -999,7 +1004,7 @@ export function RowsPanel({
             icon: faTrash,
             keep: 0,
             disabled: true,
-            why: NOT_WRITTEN,
+            why: writeReason,
           },
         ]
       : []),
@@ -1261,8 +1266,17 @@ export function RowsPanel({
             : `No column holds “${searched.current}”${columnsFiltered > 0 ? " under the columns' filters." : "."}`)}
       </EmptyState>
     ) : dumped ? (
-      <EmptyState icon={faTable} title={none === "" ? "No rows" : "No rows in the file"}>
-        {none || `The dump holds ${name} with nothing in it.`}
+      <EmptyState
+        icon={faTable}
+        title={
+          none === ""
+            ? "No rows"
+            : dumped.table.state === DumpTableState.REFUSED
+              ? "This table is not read"
+              : "No rows in the file"
+        }
+      >
+        {none || `The ${wordOf(connection)} holds ${name} with nothing in it.`}
       </EmptyState>
     ) : file ? (
       <EmptyState

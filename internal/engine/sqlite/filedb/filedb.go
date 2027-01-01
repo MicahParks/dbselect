@@ -174,9 +174,25 @@ func definition(t Table, name string) string {
 		lines[i] = "    " + quote(c.Name) + " " + types[c.Type].declared
 		if c.Type == Decimal {
 			lines[i] = "    " + quote(c.Name) + " TEXT COLLATE " + byNumber
+		} else if c.AnyCase {
+			lines[i] += " COLLATE " + anyCase
 		}
 	}
 	return "CREATE TABLE " + quote(name) + " (\n" + strings.Join(lines, ",\n") + "\n)"
+}
+
+// hosted is a table of a schema other than main, as SQL has it.
+func (d *DB) hosted(t Table) sqlite.HostedTable {
+	out := sqlite.HostedTable{Name: d.qualified(t)}
+	for _, c := range t.Columns() {
+		declared := types[c.Type].declared
+		if c.Type == Decimal {
+			// Text, which its collation compares by its value.
+			declared = types[Text].declared
+		}
+		out.Columns = append(out.Columns, sqlite.HostedColumn{Name: c.Name, Declared: declared})
+	}
+	return out
 }
 
 // quote is a name in SQL, whose text ends at a zero byte.
@@ -205,6 +221,13 @@ func (d *DB) Rows(ctx context.Context, p engine.RowsParams) (*dbselectv1.ResultS
 	r, ok := t.(Reader)
 	if !ok {
 		p.Filters, p.Where = searched(t, p.Filters, p.Where)
+		if schemaOf(t) != sqlite.Schema {
+			rows, count, err := d.sql.RowsOf(ctx, d.hosted(t), p)
+			if err == nil {
+				rows.SetColumns(ResultColumns(t.Columns()))
+			}
+			return rows, count, err
+		}
 		return d.sql.Rows(ctx, p)
 	}
 	page := func(ctx context.Context) (answer, error) {
@@ -237,6 +260,9 @@ func (d *DB) Count(ctx context.Context, schema, name string, filters []*dbselect
 	r, ok := t.(Reader)
 	if !ok {
 		filters, condition = searched(t, filters, condition)
+		if schemaOf(t) != sqlite.Schema {
+			return d.sql.CountOf(ctx, d.hosted(t), filters, condition)
+		}
 		return d.sql.Count(ctx, schema, name, filters, condition)
 	}
 	found, err := d.runs.do(ctx, t, keyOf("count", condition, filters, nil, 0, 0), func(ctx context.Context) (answer, error) {
@@ -282,6 +308,9 @@ func (d *DB) DistinctValues(ctx context.Context, schema, name, column string, li
 	}
 	r, ok := t.(Reader)
 	if !ok {
+		if schemaOf(t) != sqlite.Schema {
+			return d.sql.DistinctValuesOf(ctx, d.hosted(t), column, limit)
+		}
 		return d.sql.DistinctValues(ctx, schema, name, column, limit)
 	}
 	values, more, err := r.Distinct(ctx, column, limit)

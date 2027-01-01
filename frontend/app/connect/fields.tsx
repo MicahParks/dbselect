@@ -15,6 +15,7 @@ import { desktop, type FileKind } from "~/lib/desktop";
 import { engineText } from "~/lib/engine";
 import { typed } from "~/lib/events";
 import { AwsFields } from "./aws-fields";
+import { CertificateFields } from "~/backup/certificate-fields";
 import { certifies, cloudTarget, keyed, kerberosOver, takesPassword, withPort } from "./draft";
 import type { FieldsProps } from "./field-group";
 import { KerberosFields } from "./kerberos-fields";
@@ -431,27 +432,29 @@ export function FileField({ draft, set }: FieldsProps) {
   );
 }
 
-/** DumpField is a connection to one database dump: its file or its folder, on the machine dbSelect runs on. */
-export function DumpField({ draft, set }: FieldsProps) {
+/** DumpField is a connection to one database dump, its file or its folder, or to a backup, on dbSelect's machine. */
+export function DumpField({ draft, set, password }: FieldsProps & { password: boolean }) {
   const browseFolder = async () => {
     const folder = await desktop()?.pickFolder();
     if (folder) {
       set({ files: folder });
     }
   };
+  // The certificate's fields are a backup's, which its name tells, and stay with a draft that has them.
+  const backup = /\.bak\s*$/i.test(draft.files) || draft.certificate + draft.privateKey !== "";
   return (
     <div className="wa-stack wa-gap-xs">
       <FilePath
-        kind="dump"
-        label="Dump file or folder"
+        kind="dump-to-open"
+        label="Dump or backup"
         placeholder="~/backups/shop.sql.gz"
         value={draft.files}
         onChange={(files) => set({ files })}
       />
       <span className="text-quiet" style={{ fontSize: "var(--wa-font-size-s)" }}>
         A path on this machine, to what pg_dump, mysqldump, or mariadb-dump wrote: a .sql file,
-        compressed or not, an archive (-Fc), or the folder of a directory dump (-Fd). It is read
-        only, and no database is needed.
+        compressed or not, an archive (-Fc), or the folder of a directory dump (-Fd). Or to a SQL
+        Server backup, a .bak file. It is read only, and no database is needed.
       </span>
       {desktop()?.pickFolder && (
         <div>
@@ -459,6 +462,12 @@ export function DumpField({ draft, set }: FieldsProps) {
             <FontAwesomeIcon icon={faFolderOpen} /> Pick a dump folder…
           </wa-button>
         </div>
+      )}
+      {backup && (
+        <>
+          <p className="stage-note">An encrypted SQL Server backup opens with its certificate.</p>
+          <CertificateFields value={draft} password={password} onChange={set} />
+        </>
       )}
     </div>
   );
@@ -487,8 +496,8 @@ export function FilesField({ draft, set }: FieldsProps) {
       >
         <span slot="hint">
           One path a line, on this machine. Each file is a table, and each sheet of a workbook,
-          opened read-only: dbSelect never writes to it. A database dump is a choice of its own
-          above.
+          opened read-only: dbSelect never writes to it. A database dump or backup is a choice of
+          its own above.
         </span>
       </wa-textarea>
       {desktop()?.pickDataFiles && (

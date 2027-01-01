@@ -36,7 +36,11 @@ export interface Draft {
   /** files are a connection to data files' paths, one a line, and layouts how each is read, by its path as typed. */
   files: string;
   layouts: Record<string, Layout>;
-  /** dump says that files is one database dump's path, a file's or a folder's. */
+  /** backupSet, certificate, and privateKey are how a SQL Server backup is read, the last two files' paths. */
+  backupSet: number;
+  certificate: string;
+  privateKey: string;
+  /** dump says that files is one path, of a database dump's file or folder, or of a SQL Server backup. */
   dump: boolean;
   url: string;
   readOnly: boolean;
@@ -190,6 +194,9 @@ export function newDraft(engines: EngineTraits[], keyring: boolean): Draft {
     file: "",
     files: "",
     layouts: {},
+    backupSet: 0,
+    certificate: "",
+    privateKey: "",
     dump: false,
     url: "",
     readOnly: false,
@@ -366,6 +373,9 @@ export function withEngine(draft: Draft, engine: Engine, engines: EngineTraits[]
       ...draft,
       engine,
       dump: false,
+      backupSet: 0,
+      certificate: "",
+      privateKey: "",
       host,
       port: dynamo ? "" : String(traits?.defaultPort ?? ""),
       tlsMode: "",
@@ -510,7 +520,9 @@ export function sshCommanded(draft: Draft): "passphrase" | "password" | undefine
  */
 export function keepsPassword(draft: Draft, engines: EngineTraits[]): boolean {
   const traits = traitsOf(engines, draft.engine);
-  return traits?.file ? traits.filePassword : draft.source === "url" || takesPassword(draft);
+  return traits?.file
+    ? traits.filePassword || draft.certificate.trim() !== ""
+    : draft.source === "url" || takesPassword(draft);
 }
 
 /** commanded reports a draft whose password a command prints: the command store, where a password is kept. */

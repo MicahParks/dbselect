@@ -18,6 +18,7 @@ import { Screen } from "~/components/screen";
 import { notify } from "~/components/toast";
 import { PasswordDialog } from "~/connect/password-dialog";
 import { FILTER_FROM, SavedCard, type SavedAction, describe } from "~/connect/saved-card";
+import { fileMark } from "~/backup/words";
 import { DUMP_MARK } from "~/dump/model";
 import { isDump } from "~/files/model";
 import { openFiles, sayUnopened } from "~/files/open";
@@ -187,7 +188,7 @@ export default function Connect({ loaderData }: Route.ComponentProps) {
           {open.map((c) => (
             <Link key={c.id} to={`/c/${c.id}`} className="open-now-link" viewTransition>
               <span className="engine-mark" aria-hidden="true">
-                {isDump(c) ? DUMP_MARK : engineMark(c.engine)}
+                {isDump(c) ? fileMark(c, DUMP_MARK) : engineMark(c.engine)}
               </span>
               <span className="truncate">{label(c)}</span>
               <FontAwesomeIcon icon={faArrowRight} />

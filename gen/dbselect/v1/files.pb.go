@@ -199,6 +199,7 @@ type DataFile struct {
 	xxx_hidden_Dbf         *DbfLayout             `protobuf:"bytes,5,opt,name=dbf"`
 	xxx_hidden_Added       *[]*AddedTable         `protobuf:"bytes,6,rep,name=added"`
 	xxx_hidden_Dump        bool                   `protobuf:"varint,10,opt,name=dump"`
+	xxx_hidden_Backup      *BackupLayout          `protobuf:"bytes,12,opt,name=backup"`
 	XXX_raceDetectHookData protoimpl.RaceDetectHookData
 	XXX_presence           [1]uint32
 	unknownFields          protoimpl.UnknownFields
@@ -284,9 +285,16 @@ func (x *DataFile) GetDump() bool {
 	return false
 }
 
+func (x *DataFile) GetBackup() *BackupLayout {
+	if x != nil {
+		return x.xxx_hidden_Backup
+	}
+	return nil
+}
+
 func (x *DataFile) SetPath(v string) {
 	x.xxx_hidden_Path = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 7)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 8)
 }
 
 func (x *DataFile) SetCsv(v *CsvLayout) {
@@ -311,7 +319,11 @@ func (x *DataFile) SetAdded(v []*AddedTable) {
 
 func (x *DataFile) SetDump(v bool) {
 	x.xxx_hidden_Dump = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 6, 7)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 6, 8)
+}
+
+func (x *DataFile) SetBackup(v *BackupLayout) {
+	x.xxx_hidden_Backup = v
 }
 
 func (x *DataFile) HasPath() bool {
@@ -356,6 +368,13 @@ func (x *DataFile) HasDump() bool {
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 6)
 }
 
+func (x *DataFile) HasBackup() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_Backup != nil
+}
+
 func (x *DataFile) ClearPath() {
 	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
 	x.xxx_hidden_Path = nil
@@ -382,6 +401,10 @@ func (x *DataFile) ClearDump() {
 	x.xxx_hidden_Dump = false
 }
 
+func (x *DataFile) ClearBackup() {
+	x.xxx_hidden_Backup = nil
+}
+
 type DataFile_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
@@ -396,6 +419,8 @@ type DataFile_builder struct {
 	Added []*AddedTable
 	// dump is a database's dump, whose tables are the connection's: set by the server alone, on a connection.
 	Dump *bool
+	// backup is how a SQL Server backup is opened, whose tables are the connection's as a dump's are.
+	Backup *BackupLayout
 }
 
 func (b0 DataFile_builder) Build() *DataFile {
@@ -403,7 +428,7 @@ func (b0 DataFile_builder) Build() *DataFile {
 	b, x := &b0, m0
 	_, _ = b, x
 	if b.Path != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 7)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 8)
 		x.xxx_hidden_Path = b.Path
 	}
 	x.xxx_hidden_Csv = b.Csv
@@ -412,8 +437,187 @@ func (b0 DataFile_builder) Build() *DataFile {
 	x.xxx_hidden_Dbf = b.Dbf
 	x.xxx_hidden_Added = &b.Added
 	if b.Dump != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 6, 7)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 6, 8)
 		x.xxx_hidden_Dump = *b.Dump
+	}
+	x.xxx_hidden_Backup = b.Backup
+	return m0
+}
+
+type BackupLayout struct {
+	state                  protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Set         uint32                 `protobuf:"varint,1,opt,name=set"`
+	xxx_hidden_Certificate *string                `protobuf:"bytes,2,opt,name=certificate"`
+	xxx_hidden_PrivateKey  *string                `protobuf:"bytes,3,opt,name=private_key,json=privateKey"`
+	xxx_hidden_Password    *string                `protobuf:"bytes,4,opt,name=password"`
+	XXX_raceDetectHookData protoimpl.RaceDetectHookData
+	XXX_presence           [1]uint32
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
+}
+
+func (x *BackupLayout) Reset() {
+	*x = BackupLayout{}
+	mi := &file_dbselect_v1_files_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BackupLayout) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BackupLayout) ProtoMessage() {}
+
+func (x *BackupLayout) ProtoReflect() protoreflect.Message {
+	mi := &file_dbselect_v1_files_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+func (x *BackupLayout) GetSet() uint32 {
+	if x != nil {
+		return x.xxx_hidden_Set
+	}
+	return 0
+}
+
+func (x *BackupLayout) GetCertificate() string {
+	if x != nil {
+		if x.xxx_hidden_Certificate != nil {
+			return *x.xxx_hidden_Certificate
+		}
+		return ""
+	}
+	return ""
+}
+
+func (x *BackupLayout) GetPrivateKey() string {
+	if x != nil {
+		if x.xxx_hidden_PrivateKey != nil {
+			return *x.xxx_hidden_PrivateKey
+		}
+		return ""
+	}
+	return ""
+}
+
+func (x *BackupLayout) GetPassword() string {
+	if x != nil {
+		if x.xxx_hidden_Password != nil {
+			return *x.xxx_hidden_Password
+		}
+		return ""
+	}
+	return ""
+}
+
+func (x *BackupLayout) SetSet(v uint32) {
+	x.xxx_hidden_Set = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 4)
+}
+
+func (x *BackupLayout) SetCertificate(v string) {
+	x.xxx_hidden_Certificate = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 4)
+}
+
+func (x *BackupLayout) SetPrivateKey(v string) {
+	x.xxx_hidden_PrivateKey = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 4)
+}
+
+func (x *BackupLayout) SetPassword(v string) {
+	x.xxx_hidden_Password = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 4)
+}
+
+func (x *BackupLayout) HasSet() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 0)
+}
+
+func (x *BackupLayout) HasCertificate() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 1)
+}
+
+func (x *BackupLayout) HasPrivateKey() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 2)
+}
+
+func (x *BackupLayout) HasPassword() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 3)
+}
+
+func (x *BackupLayout) ClearSet() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
+	x.xxx_hidden_Set = 0
+}
+
+func (x *BackupLayout) ClearCertificate() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 1)
+	x.xxx_hidden_Certificate = nil
+}
+
+func (x *BackupLayout) ClearPrivateKey() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 2)
+	x.xxx_hidden_PrivateKey = nil
+}
+
+func (x *BackupLayout) ClearPassword() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 3)
+	x.xxx_hidden_Password = nil
+}
+
+type BackupLayout_builder struct {
+	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
+
+	// set is the backup set read, by its place in Backup.sets from 1. Zero is the latest.
+	Set *uint32
+	// certificate and private_key are the paths of the files an encrypted backup is opened with, as SQL Server's BACKUP
+	// CERTIFICATE writes them.
+	Certificate *string
+	PrivateKey  *string
+	// password is the private key's file's. It is never sent back.
+	Password *string
+}
+
+func (b0 BackupLayout_builder) Build() *BackupLayout {
+	m0 := &BackupLayout{}
+	b, x := &b0, m0
+	_, _ = b, x
+	if b.Set != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 4)
+		x.xxx_hidden_Set = *b.Set
+	}
+	if b.Certificate != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 4)
+		x.xxx_hidden_Certificate = b.Certificate
+	}
+	if b.PrivateKey != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 4)
+		x.xxx_hidden_PrivateKey = b.PrivateKey
+	}
+	if b.Password != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 4)
+		x.xxx_hidden_Password = b.Password
 	}
 	return m0
 }
@@ -431,7 +635,7 @@ type AddedTable struct {
 
 func (x *AddedTable) Reset() {
 	*x = AddedTable{}
-	mi := &file_dbselect_v1_files_proto_msgTypes[2]
+	mi := &file_dbselect_v1_files_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -443,7 +647,7 @@ func (x *AddedTable) String() string {
 func (*AddedTable) ProtoMessage() {}
 
 func (x *AddedTable) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_files_proto_msgTypes[2]
+	mi := &file_dbselect_v1_files_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -605,7 +809,7 @@ func (b0 AddedTable_builder) Build() *AddedTable {
 type case_AddedTable_Layout protoreflect.FieldNumber
 
 func (x case_AddedTable_Layout) String() string {
-	md := file_dbselect_v1_files_proto_msgTypes[2].Descriptor()
+	md := file_dbselect_v1_files_proto_msgTypes[3].Descriptor()
 	if x == 0 {
 		return "not set"
 	}
@@ -642,7 +846,7 @@ type JsonLayout struct {
 
 func (x *JsonLayout) Reset() {
 	*x = JsonLayout{}
-	mi := &file_dbselect_v1_files_proto_msgTypes[3]
+	mi := &file_dbselect_v1_files_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -654,7 +858,7 @@ func (x *JsonLayout) String() string {
 func (*JsonLayout) ProtoMessage() {}
 
 func (x *JsonLayout) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_files_proto_msgTypes[3]
+	mi := &file_dbselect_v1_files_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -785,7 +989,7 @@ type JsonArray struct {
 
 func (x *JsonArray) Reset() {
 	*x = JsonArray{}
-	mi := &file_dbselect_v1_files_proto_msgTypes[4]
+	mi := &file_dbselect_v1_files_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -797,7 +1001,7 @@ func (x *JsonArray) String() string {
 func (*JsonArray) ProtoMessage() {}
 
 func (x *JsonArray) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_files_proto_msgTypes[4]
+	mi := &file_dbselect_v1_files_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -921,7 +1125,7 @@ type WorkbookLayout struct {
 
 func (x *WorkbookLayout) Reset() {
 	*x = WorkbookLayout{}
-	mi := &file_dbselect_v1_files_proto_msgTypes[5]
+	mi := &file_dbselect_v1_files_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -933,7 +1137,7 @@ func (x *WorkbookLayout) String() string {
 func (*WorkbookLayout) ProtoMessage() {}
 
 func (x *WorkbookLayout) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_files_proto_msgTypes[5]
+	mi := &file_dbselect_v1_files_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -988,7 +1192,7 @@ type SheetLayout struct {
 
 func (x *SheetLayout) Reset() {
 	*x = SheetLayout{}
-	mi := &file_dbselect_v1_files_proto_msgTypes[6]
+	mi := &file_dbselect_v1_files_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1000,7 +1204,7 @@ func (x *SheetLayout) String() string {
 func (*SheetLayout) ProtoMessage() {}
 
 func (x *SheetLayout) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_files_proto_msgTypes[6]
+	mi := &file_dbselect_v1_files_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1231,7 +1435,7 @@ type SheetFacts struct {
 
 func (x *SheetFacts) Reset() {
 	*x = SheetFacts{}
-	mi := &file_dbselect_v1_files_proto_msgTypes[7]
+	mi := &file_dbselect_v1_files_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1243,7 +1447,7 @@ func (x *SheetFacts) String() string {
 func (*SheetFacts) ProtoMessage() {}
 
 func (x *SheetFacts) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_files_proto_msgTypes[7]
+	mi := &file_dbselect_v1_files_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1655,7 +1859,7 @@ type NamedRange struct {
 
 func (x *NamedRange) Reset() {
 	*x = NamedRange{}
-	mi := &file_dbselect_v1_files_proto_msgTypes[8]
+	mi := &file_dbselect_v1_files_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1667,7 +1871,7 @@ func (x *NamedRange) String() string {
 func (*NamedRange) ProtoMessage() {}
 
 func (x *NamedRange) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_files_proto_msgTypes[8]
+	mi := &file_dbselect_v1_files_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1767,7 +1971,7 @@ type DbfLayout struct {
 
 func (x *DbfLayout) Reset() {
 	*x = DbfLayout{}
-	mi := &file_dbselect_v1_files_proto_msgTypes[9]
+	mi := &file_dbselect_v1_files_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1779,7 +1983,7 @@ func (x *DbfLayout) String() string {
 func (*DbfLayout) ProtoMessage() {}
 
 func (x *DbfLayout) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_files_proto_msgTypes[9]
+	mi := &file_dbselect_v1_files_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1884,7 +2088,7 @@ type DbfFacts struct {
 
 func (x *DbfFacts) Reset() {
 	*x = DbfFacts{}
-	mi := &file_dbselect_v1_files_proto_msgTypes[10]
+	mi := &file_dbselect_v1_files_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1896,7 +2100,7 @@ func (x *DbfFacts) String() string {
 func (*DbfFacts) ProtoMessage() {}
 
 func (x *DbfFacts) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_files_proto_msgTypes[10]
+	mi := &file_dbselect_v1_files_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2135,7 +2339,7 @@ type CsvLayout struct {
 
 func (x *CsvLayout) Reset() {
 	*x = CsvLayout{}
-	mi := &file_dbselect_v1_files_proto_msgTypes[11]
+	mi := &file_dbselect_v1_files_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2147,7 +2351,7 @@ func (x *CsvLayout) String() string {
 func (*CsvLayout) ProtoMessage() {}
 
 func (x *CsvLayout) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_files_proto_msgTypes[11]
+	mi := &file_dbselect_v1_files_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2315,7 +2519,7 @@ type UnopenedFile struct {
 
 func (x *UnopenedFile) Reset() {
 	*x = UnopenedFile{}
-	mi := &file_dbselect_v1_files_proto_msgTypes[12]
+	mi := &file_dbselect_v1_files_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2327,7 +2531,7 @@ func (x *UnopenedFile) String() string {
 func (*UnopenedFile) ProtoMessage() {}
 
 func (x *UnopenedFile) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_files_proto_msgTypes[12]
+	mi := &file_dbselect_v1_files_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2507,7 +2711,7 @@ type OpenFile struct {
 
 func (x *OpenFile) Reset() {
 	*x = OpenFile{}
-	mi := &file_dbselect_v1_files_proto_msgTypes[13]
+	mi := &file_dbselect_v1_files_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2519,7 +2723,7 @@ func (x *OpenFile) String() string {
 func (*OpenFile) ProtoMessage() {}
 
 func (x *OpenFile) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_files_proto_msgTypes[13]
+	mi := &file_dbselect_v1_files_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3288,7 +3492,7 @@ type FileIssue struct {
 
 func (x *FileIssue) Reset() {
 	*x = FileIssue{}
-	mi := &file_dbselect_v1_files_proto_msgTypes[14]
+	mi := &file_dbselect_v1_files_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3300,7 +3504,7 @@ func (x *FileIssue) String() string {
 func (*FileIssue) ProtoMessage() {}
 
 func (x *FileIssue) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_files_proto_msgTypes[14]
+	mi := &file_dbselect_v1_files_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3468,7 +3672,7 @@ type FileProblem struct {
 
 func (x *FileProblem) Reset() {
 	*x = FileProblem{}
-	mi := &file_dbselect_v1_files_proto_msgTypes[15]
+	mi := &file_dbselect_v1_files_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3480,7 +3684,7 @@ func (x *FileProblem) String() string {
 func (*FileProblem) ProtoMessage() {}
 
 func (x *FileProblem) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_files_proto_msgTypes[15]
+	mi := &file_dbselect_v1_files_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3768,7 +3972,7 @@ type ColumnSummary struct {
 
 func (x *ColumnSummary) Reset() {
 	*x = ColumnSummary{}
-	mi := &file_dbselect_v1_files_proto_msgTypes[16]
+	mi := &file_dbselect_v1_files_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3780,7 +3984,7 @@ func (x *ColumnSummary) String() string {
 func (*ColumnSummary) ProtoMessage() {}
 
 func (x *ColumnSummary) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_files_proto_msgTypes[16]
+	mi := &file_dbselect_v1_files_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4031,7 +4235,7 @@ type FilePreview struct {
 
 func (x *FilePreview) Reset() {
 	*x = FilePreview{}
-	mi := &file_dbselect_v1_files_proto_msgTypes[17]
+	mi := &file_dbselect_v1_files_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4043,7 +4247,7 @@ func (x *FilePreview) String() string {
 func (*FilePreview) ProtoMessage() {}
 
 func (x *FilePreview) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_files_proto_msgTypes[17]
+	mi := &file_dbselect_v1_files_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4145,7 +4349,7 @@ const file_dbselect_v1_files_proto_rawDesc = "" +
 	"\n" +
 	"\x17dbselect/v1/files.proto\x12\vdbselect.v1\x1a\x18dbselect/v1/result.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"8\n" +
 	"\tDataFiles\x12+\n" +
-	"\x05files\x18\x01 \x03(\v2\x15.dbselect.v1.DataFileR\x05files\"\x9b\x02\n" +
+	"\x05files\x18\x01 \x03(\v2\x15.dbselect.v1.DataFileR\x05files\"\xce\x02\n" +
 	"\bDataFile\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x12(\n" +
 	"\x03csv\x18\x02 \x01(\v2\x16.dbselect.v1.CsvLayoutR\x03csv\x12+\n" +
@@ -4154,7 +4358,14 @@ const file_dbselect_v1_files_proto_rawDesc = "" +
 	"\x03dbf\x18\x05 \x01(\v2\x16.dbselect.v1.DbfLayoutR\x03dbf\x12-\n" +
 	"\x05added\x18\x06 \x03(\v2\x17.dbselect.v1.AddedTableR\x05added\x12\x12\n" +
 	"\x04dump\x18\n" +
-	" \x01(\bR\x04dump\"\x8b\x01\n" +
+	" \x01(\bR\x04dump\x121\n" +
+	"\x06backup\x18\f \x01(\v2\x19.dbselect.v1.BackupLayoutR\x06backup\"\x7f\n" +
+	"\fBackupLayout\x12\x10\n" +
+	"\x03set\x18\x01 \x01(\rR\x03set\x12 \n" +
+	"\vcertificate\x18\x02 \x01(\tR\vcertificate\x12\x1f\n" +
+	"\vprivate_key\x18\x03 \x01(\tR\n" +
+	"privateKey\x12\x1a\n" +
+	"\bpassword\x18\x04 \x01(\tR\bpassword\"\x8b\x01\n" +
 	"\n" +
 	"AddedTable\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x120\n" +
@@ -4302,67 +4513,69 @@ const file_dbselect_v1_files_proto_rawDesc = "" +
 	"FilesProtoZ9github.com/MicahParks/dbselect/gen/dbselect/v1;dbselectv1\xa2\x02\x03DXX\xaa\x02\vDbselect.V1\xca\x02\vDbselect\\V1\xe2\x02\x17Dbselect\\V1\\GPBMetadata\xea\x02\fDbselect::V1b\beditionsp\xe9\a"
 
 var file_dbselect_v1_files_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_dbselect_v1_files_proto_msgTypes = make([]protoimpl.MessageInfo, 18)
+var file_dbselect_v1_files_proto_msgTypes = make([]protoimpl.MessageInfo, 19)
 var file_dbselect_v1_files_proto_goTypes = []any{
 	(JsonRows)(0),                 // 0: dbselect.v1.JsonRows
 	(DbfDeleted)(0),               // 1: dbselect.v1.DbfDeleted
 	(*DataFiles)(nil),             // 2: dbselect.v1.DataFiles
 	(*DataFile)(nil),              // 3: dbselect.v1.DataFile
-	(*AddedTable)(nil),            // 4: dbselect.v1.AddedTable
-	(*JsonLayout)(nil),            // 5: dbselect.v1.JsonLayout
-	(*JsonArray)(nil),             // 6: dbselect.v1.JsonArray
-	(*WorkbookLayout)(nil),        // 7: dbselect.v1.WorkbookLayout
-	(*SheetLayout)(nil),           // 8: dbselect.v1.SheetLayout
-	(*SheetFacts)(nil),            // 9: dbselect.v1.SheetFacts
-	(*NamedRange)(nil),            // 10: dbselect.v1.NamedRange
-	(*DbfLayout)(nil),             // 11: dbselect.v1.DbfLayout
-	(*DbfFacts)(nil),              // 12: dbselect.v1.DbfFacts
-	(*CsvLayout)(nil),             // 13: dbselect.v1.CsvLayout
-	(*UnopenedFile)(nil),          // 14: dbselect.v1.UnopenedFile
-	(*OpenFile)(nil),              // 15: dbselect.v1.OpenFile
-	(*FileIssue)(nil),             // 16: dbselect.v1.FileIssue
-	(*FileProblem)(nil),           // 17: dbselect.v1.FileProblem
-	(*ColumnSummary)(nil),         // 18: dbselect.v1.ColumnSummary
-	(*FilePreview)(nil),           // 19: dbselect.v1.FilePreview
-	(*timestamppb.Timestamp)(nil), // 20: google.protobuf.Timestamp
-	(RowProblem)(0),               // 21: dbselect.v1.RowProblem
-	(*ResultSet)(nil),             // 22: dbselect.v1.ResultSet
+	(*BackupLayout)(nil),          // 4: dbselect.v1.BackupLayout
+	(*AddedTable)(nil),            // 5: dbselect.v1.AddedTable
+	(*JsonLayout)(nil),            // 6: dbselect.v1.JsonLayout
+	(*JsonArray)(nil),             // 7: dbselect.v1.JsonArray
+	(*WorkbookLayout)(nil),        // 8: dbselect.v1.WorkbookLayout
+	(*SheetLayout)(nil),           // 9: dbselect.v1.SheetLayout
+	(*SheetFacts)(nil),            // 10: dbselect.v1.SheetFacts
+	(*NamedRange)(nil),            // 11: dbselect.v1.NamedRange
+	(*DbfLayout)(nil),             // 12: dbselect.v1.DbfLayout
+	(*DbfFacts)(nil),              // 13: dbselect.v1.DbfFacts
+	(*CsvLayout)(nil),             // 14: dbselect.v1.CsvLayout
+	(*UnopenedFile)(nil),          // 15: dbselect.v1.UnopenedFile
+	(*OpenFile)(nil),              // 16: dbselect.v1.OpenFile
+	(*FileIssue)(nil),             // 17: dbselect.v1.FileIssue
+	(*FileProblem)(nil),           // 18: dbselect.v1.FileProblem
+	(*ColumnSummary)(nil),         // 19: dbselect.v1.ColumnSummary
+	(*FilePreview)(nil),           // 20: dbselect.v1.FilePreview
+	(*timestamppb.Timestamp)(nil), // 21: google.protobuf.Timestamp
+	(RowProblem)(0),               // 22: dbselect.v1.RowProblem
+	(*ResultSet)(nil),             // 23: dbselect.v1.ResultSet
 }
 var file_dbselect_v1_files_proto_depIdxs = []int32{
 	3,  // 0: dbselect.v1.DataFiles.files:type_name -> dbselect.v1.DataFile
-	13, // 1: dbselect.v1.DataFile.csv:type_name -> dbselect.v1.CsvLayout
-	5,  // 2: dbselect.v1.DataFile.json:type_name -> dbselect.v1.JsonLayout
-	7,  // 3: dbselect.v1.DataFile.workbook:type_name -> dbselect.v1.WorkbookLayout
-	11, // 4: dbselect.v1.DataFile.dbf:type_name -> dbselect.v1.DbfLayout
-	4,  // 5: dbselect.v1.DataFile.added:type_name -> dbselect.v1.AddedTable
-	8,  // 6: dbselect.v1.AddedTable.sheet:type_name -> dbselect.v1.SheetLayout
-	5,  // 7: dbselect.v1.AddedTable.json:type_name -> dbselect.v1.JsonLayout
-	0,  // 8: dbselect.v1.JsonLayout.rows:type_name -> dbselect.v1.JsonRows
-	8,  // 9: dbselect.v1.WorkbookLayout.sheets:type_name -> dbselect.v1.SheetLayout
-	10, // 10: dbselect.v1.SheetFacts.names:type_name -> dbselect.v1.NamedRange
-	1,  // 11: dbselect.v1.DbfLayout.deleted:type_name -> dbselect.v1.DbfDeleted
-	3,  // 12: dbselect.v1.UnopenedFile.file:type_name -> dbselect.v1.DataFile
-	3,  // 13: dbselect.v1.OpenFile.file:type_name -> dbselect.v1.DataFile
-	13, // 14: dbselect.v1.OpenFile.detected:type_name -> dbselect.v1.CsvLayout
-	20, // 15: dbselect.v1.OpenFile.modify_time:type_name -> google.protobuf.Timestamp
-	20, // 16: dbselect.v1.OpenFile.current_modify_time:type_name -> google.protobuf.Timestamp
-	5,  // 17: dbselect.v1.OpenFile.detected_json:type_name -> dbselect.v1.JsonLayout
-	6,  // 18: dbselect.v1.OpenFile.arrays:type_name -> dbselect.v1.JsonArray
-	8,  // 19: dbselect.v1.OpenFile.sheet:type_name -> dbselect.v1.SheetLayout
-	8,  // 20: dbselect.v1.OpenFile.detected_sheet:type_name -> dbselect.v1.SheetLayout
-	9,  // 21: dbselect.v1.OpenFile.sheet_facts:type_name -> dbselect.v1.SheetFacts
-	11, // 22: dbselect.v1.OpenFile.detected_dbf:type_name -> dbselect.v1.DbfLayout
-	12, // 23: dbselect.v1.OpenFile.dbf_facts:type_name -> dbselect.v1.DbfFacts
-	16, // 24: dbselect.v1.OpenFile.issues:type_name -> dbselect.v1.FileIssue
-	21, // 25: dbselect.v1.FileProblem.kind:type_name -> dbselect.v1.RowProblem
-	13, // 26: dbselect.v1.FilePreview.layout:type_name -> dbselect.v1.CsvLayout
-	13, // 27: dbselect.v1.FilePreview.detected:type_name -> dbselect.v1.CsvLayout
-	22, // 28: dbselect.v1.FilePreview.result:type_name -> dbselect.v1.ResultSet
-	29, // [29:29] is the sub-list for method output_type
-	29, // [29:29] is the sub-list for method input_type
-	29, // [29:29] is the sub-list for extension type_name
-	29, // [29:29] is the sub-list for extension extendee
-	0,  // [0:29] is the sub-list for field type_name
+	14, // 1: dbselect.v1.DataFile.csv:type_name -> dbselect.v1.CsvLayout
+	6,  // 2: dbselect.v1.DataFile.json:type_name -> dbselect.v1.JsonLayout
+	8,  // 3: dbselect.v1.DataFile.workbook:type_name -> dbselect.v1.WorkbookLayout
+	12, // 4: dbselect.v1.DataFile.dbf:type_name -> dbselect.v1.DbfLayout
+	5,  // 5: dbselect.v1.DataFile.added:type_name -> dbselect.v1.AddedTable
+	4,  // 6: dbselect.v1.DataFile.backup:type_name -> dbselect.v1.BackupLayout
+	9,  // 7: dbselect.v1.AddedTable.sheet:type_name -> dbselect.v1.SheetLayout
+	6,  // 8: dbselect.v1.AddedTable.json:type_name -> dbselect.v1.JsonLayout
+	0,  // 9: dbselect.v1.JsonLayout.rows:type_name -> dbselect.v1.JsonRows
+	9,  // 10: dbselect.v1.WorkbookLayout.sheets:type_name -> dbselect.v1.SheetLayout
+	11, // 11: dbselect.v1.SheetFacts.names:type_name -> dbselect.v1.NamedRange
+	1,  // 12: dbselect.v1.DbfLayout.deleted:type_name -> dbselect.v1.DbfDeleted
+	3,  // 13: dbselect.v1.UnopenedFile.file:type_name -> dbselect.v1.DataFile
+	3,  // 14: dbselect.v1.OpenFile.file:type_name -> dbselect.v1.DataFile
+	14, // 15: dbselect.v1.OpenFile.detected:type_name -> dbselect.v1.CsvLayout
+	21, // 16: dbselect.v1.OpenFile.modify_time:type_name -> google.protobuf.Timestamp
+	21, // 17: dbselect.v1.OpenFile.current_modify_time:type_name -> google.protobuf.Timestamp
+	6,  // 18: dbselect.v1.OpenFile.detected_json:type_name -> dbselect.v1.JsonLayout
+	7,  // 19: dbselect.v1.OpenFile.arrays:type_name -> dbselect.v1.JsonArray
+	9,  // 20: dbselect.v1.OpenFile.sheet:type_name -> dbselect.v1.SheetLayout
+	9,  // 21: dbselect.v1.OpenFile.detected_sheet:type_name -> dbselect.v1.SheetLayout
+	10, // 22: dbselect.v1.OpenFile.sheet_facts:type_name -> dbselect.v1.SheetFacts
+	12, // 23: dbselect.v1.OpenFile.detected_dbf:type_name -> dbselect.v1.DbfLayout
+	13, // 24: dbselect.v1.OpenFile.dbf_facts:type_name -> dbselect.v1.DbfFacts
+	17, // 25: dbselect.v1.OpenFile.issues:type_name -> dbselect.v1.FileIssue
+	22, // 26: dbselect.v1.FileProblem.kind:type_name -> dbselect.v1.RowProblem
+	14, // 27: dbselect.v1.FilePreview.layout:type_name -> dbselect.v1.CsvLayout
+	14, // 28: dbselect.v1.FilePreview.detected:type_name -> dbselect.v1.CsvLayout
+	23, // 29: dbselect.v1.FilePreview.result:type_name -> dbselect.v1.ResultSet
+	30, // [30:30] is the sub-list for method output_type
+	30, // [30:30] is the sub-list for method input_type
+	30, // [30:30] is the sub-list for extension type_name
+	30, // [30:30] is the sub-list for extension extendee
+	0,  // [0:30] is the sub-list for field type_name
 }
 
 func init() { file_dbselect_v1_files_proto_init() }
@@ -4371,7 +4584,7 @@ func file_dbselect_v1_files_proto_init() {
 		return
 	}
 	file_dbselect_v1_result_proto_init()
-	file_dbselect_v1_files_proto_msgTypes[2].OneofWrappers = []any{
+	file_dbselect_v1_files_proto_msgTypes[3].OneofWrappers = []any{
 		(*addedTable_Sheet)(nil),
 		(*addedTable_Json)(nil),
 	}
@@ -4381,7 +4594,7 @@ func file_dbselect_v1_files_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_dbselect_v1_files_proto_rawDesc), len(file_dbselect_v1_files_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   18,
+			NumMessages:   19,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

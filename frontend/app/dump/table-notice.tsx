@@ -5,6 +5,8 @@ import { faTriangleExclamation } from "@fortawesome/sharp-solid-svg-icons/faTria
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import type { ReactNode } from "react";
 
+import { BackupTableNotice } from "~/backup/table-notice";
+import { wordOf } from "~/files/kinds";
 import { Busy } from "~/components/feedback";
 import { type Dump, DumpState, type DumpTable } from "~/gen/dbselect/v1/dump_pb";
 import { formatCount } from "~/lib/text";
@@ -98,6 +100,9 @@ export function TableNotice({
   if (dump.changed !== "") {
     return <DumpChanged dump={dump} />;
   }
+  if (dump.backup && !(isBroken(dump) && standing === "cut")) {
+    return <BackupTableNotice table={table} />;
+  }
   if (isBroken(dump)) {
     const damaged =
       dump.state === DumpState.DAMAGED ? (
@@ -115,7 +120,7 @@ export function TableNotice({
             </strong>{" "}
             {damaged ??
               itsFile ??
-              "The dump is cut short here, and the rows after it are not in the file."}{" "}
+              `The ${wordOf(dump)} is cut short here, and the rows after it are not in the file.`}{" "}
             What is here is shown in the file's order: a filter, a sort, a search, or an export
             would answer from a part of it.
           </p>

@@ -140,16 +140,17 @@ These keys say where the server is and who signs in.
 
 ### Data files
 
-`files` lists the [files](/docs/csv-files) a connection opens, each an object. How a file is read is one of `csv`, `json`, `workbook`, and `dbf`, by its kind. dbSelect detects what it leaves out.
+`files` lists the [files](/docs/csv-files) a connection opens, each an object. How a file is read is one of `csv`, `json`, `workbook`, `dbf`, and `backup`, by its kind. dbSelect detects what it leaves out.
 
-| Key        | Holds                                                                                                                                                                                            |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `path`     | The file's path. A `~/` at its start is your home directory.                                                                                                                                     |
-| `csv`      | How the file is read: `delimiter`, `quote`, empty for none, `header`, `true` or `false`, and `encoding`, such as `utf-8`.                                                                        |
-| `json`     | How a JSON file is read: `rows`, which is `array`, `lines`, `values`, `inside`, or `object`; `path`, the array's under `inside`; and `levels`, how many levels of nested objects become columns. |
-| `workbook` | How an Excel workbook is read: `sheets`, a list of the ones read another way than detected.                                                                                                      |
-| `dbf`      | How a dBASE file is read: `encoding`, such as `cp850`, and `deleted`, which is `leave-out`, `show`, or `only`.                                                                                   |
-| `added`    | The tables read from the file beside its own. Each has a `name`, and either `sheet`, an entry as `sheets` has them, or `json`, as above.                                                         |
+| Key        | Holds                                                                                                                                                                                                                                                                                                                                       |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `path`     | The file's path. A `~/` at its start is your home directory.                                                                                                                                                                                                                                                                                |
+| `csv`      | How the file is read: `delimiter`, `quote`, empty for none, `header`, `true` or `false`, and `encoding`, such as `utf-8`.                                                                                                                                                                                                                   |
+| `json`     | How a JSON file is read: `rows`, which is `array`, `lines`, `values`, `inside`, or `object`; `path`, the array's under `inside`; and `levels`, how many levels of nested objects become columns.                                                                                                                                            |
+| `workbook` | How an Excel workbook is read: `sheets`, a list of the ones read another way than detected.                                                                                                                                                                                                                                                 |
+| `dbf`      | How a dBASE file is read: `encoding`, such as `cp850`, and `deleted`, which is `leave-out`, `show`, or `only`.                                                                                                                                                                                                                              |
+| `backup`   | How a [SQL Server backup](/docs/backup-files) is read, on the first file alone: `set`, which backup in the file, from 1, or the latest when left out; and for an encrypted one, `certificate` and `privateKey`, the two files' paths. The key's password is the connection's `password`, kept as `passwordStore` or `passwordCommand` says. |
+| `added`    | The tables read from the file beside its own. Each has a `name`, and either `sheet`, an entry as `sheets` has them, or `json`, as above.                                                                                                                                                                                                    |
 
 `rows` says what a row of the table is:
 
@@ -172,7 +173,7 @@ An entry of `sheets` has these keys:
 
 ### Where the password is kept
 
-A server, a `url`, or an Access file with a password keeps its secret in one of three ways. On a `url`, the secret is the whole URL.
+A server, a `url`, an Access file with a password, or an encrypted backup keeps its secret in one of three ways. On a `url`, the secret is the whole URL.
 
 | Key               | Holds                                                                                                                                                                                                            |
 | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

@@ -24,6 +24,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 
+import { wordOf } from "~/files/kinds";
 import { forgetTab, syncingIn } from "~/compare/data-store";
 import { ConvertMark } from "~/convert/mark";
 import { convertingIn, forgetConversion } from "~/convert/store";
@@ -43,7 +44,7 @@ import { fillingIn, forgetTestData } from "~/test-data/store";
 import { closeConsole, isOpen, useTransactions } from "./consoles";
 import { chartIcons, dashboardIcon } from "./chart-list";
 import { useWorkspace } from "./context";
-import { hrefAfter, type Tab, tabHref, tabShown, tabTitle, useTabs } from "./store";
+import { hrefAfter, type Tab, tabHref, tabShown, tabTitle as titleOf, useTabs } from "./store";
 
 const icons = {
   query: faTerminal,
@@ -65,6 +66,8 @@ const icons = {
 
 export function TabStrip() {
   const { connection, design, store, pending, structure } = useWorkspace();
+  const tabTitle = (tab: Tab) =>
+    tab.kind === "dump" ? `This ${wordOf(connection)}` : titleOf(tab);
   const tabs = useTabs(store);
   // Read so the strip is drawn again when either changes.
   useChangedTables(pending);

@@ -20,6 +20,55 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+type BackupKind int32
+
+const (
+	BackupKind_BACKUP_KIND_UNSPECIFIED BackupKind = 0
+	BackupKind_BACKUP_KIND_FULL        BackupKind = 1
+	// DIFFERENTIAL holds what changed since a full one.
+	BackupKind_BACKUP_KIND_DIFFERENTIAL BackupKind = 2
+	// LOG is of the transaction log alone.
+	BackupKind_BACKUP_KIND_LOG BackupKind = 3
+)
+
+// Enum value maps for BackupKind.
+var (
+	BackupKind_name = map[int32]string{
+		0: "BACKUP_KIND_UNSPECIFIED",
+		1: "BACKUP_KIND_FULL",
+		2: "BACKUP_KIND_DIFFERENTIAL",
+		3: "BACKUP_KIND_LOG",
+	}
+	BackupKind_value = map[string]int32{
+		"BACKUP_KIND_UNSPECIFIED":  0,
+		"BACKUP_KIND_FULL":         1,
+		"BACKUP_KIND_DIFFERENTIAL": 2,
+		"BACKUP_KIND_LOG":          3,
+	}
+)
+
+func (x BackupKind) Enum() *BackupKind {
+	p := new(BackupKind)
+	*p = x
+	return p
+}
+
+func (x BackupKind) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (BackupKind) Descriptor() protoreflect.EnumDescriptor {
+	return file_dbselect_v1_dump_proto_enumTypes[0].Descriptor()
+}
+
+func (BackupKind) Type() protoreflect.EnumType {
+	return &file_dbselect_v1_dump_proto_enumTypes[0]
+}
+
+func (x BackupKind) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
 type DumpState int32
 
 const (
@@ -70,11 +119,11 @@ func (x DumpState) String() string {
 }
 
 func (DumpState) Descriptor() protoreflect.EnumDescriptor {
-	return file_dbselect_v1_dump_proto_enumTypes[0].Descriptor()
+	return file_dbselect_v1_dump_proto_enumTypes[1].Descriptor()
 }
 
 func (DumpState) Type() protoreflect.EnumType {
-	return &file_dbselect_v1_dump_proto_enumTypes[0]
+	return &file_dbselect_v1_dump_proto_enumTypes[1]
 }
 
 func (x DumpState) Number() protoreflect.EnumNumber {
@@ -97,6 +146,8 @@ const (
 	DumpTableState_DUMP_TABLE_STATE_MISSING DumpTableState = 6
 	// NO_ROWS is one the dump holds the structure of alone.
 	DumpTableState_DUMP_TABLE_STATE_NO_ROWS DumpTableState = 7
+	// REFUSED is a backup's table whose rows are not read: DumpTable.error says why.
+	DumpTableState_DUMP_TABLE_STATE_REFUSED DumpTableState = 8
 )
 
 // Enum value maps for DumpTableState.
@@ -110,6 +161,7 @@ var (
 		5: "DUMP_TABLE_STATE_CUT",
 		6: "DUMP_TABLE_STATE_MISSING",
 		7: "DUMP_TABLE_STATE_NO_ROWS",
+		8: "DUMP_TABLE_STATE_REFUSED",
 	}
 	DumpTableState_value = map[string]int32{
 		"DUMP_TABLE_STATE_UNSPECIFIED": 0,
@@ -120,6 +172,7 @@ var (
 		"DUMP_TABLE_STATE_CUT":         5,
 		"DUMP_TABLE_STATE_MISSING":     6,
 		"DUMP_TABLE_STATE_NO_ROWS":     7,
+		"DUMP_TABLE_STATE_REFUSED":     8,
 	}
 )
 
@@ -134,11 +187,11 @@ func (x DumpTableState) String() string {
 }
 
 func (DumpTableState) Descriptor() protoreflect.EnumDescriptor {
-	return file_dbselect_v1_dump_proto_enumTypes[1].Descriptor()
+	return file_dbselect_v1_dump_proto_enumTypes[2].Descriptor()
 }
 
 func (DumpTableState) Type() protoreflect.EnumType {
-	return &file_dbselect_v1_dump_proto_enumTypes[1]
+	return &file_dbselect_v1_dump_proto_enumTypes[2]
 }
 
 func (x DumpTableState) Number() protoreflect.EnumNumber {
@@ -223,11 +276,11 @@ func (x DumpItemKind) String() string {
 }
 
 func (DumpItemKind) Descriptor() protoreflect.EnumDescriptor {
-	return file_dbselect_v1_dump_proto_enumTypes[2].Descriptor()
+	return file_dbselect_v1_dump_proto_enumTypes[3].Descriptor()
 }
 
 func (DumpItemKind) Type() protoreflect.EnumType {
-	return &file_dbselect_v1_dump_proto_enumTypes[2]
+	return &file_dbselect_v1_dump_proto_enumTypes[3]
 }
 
 func (x DumpItemKind) Number() protoreflect.EnumNumber {
@@ -266,6 +319,7 @@ type Dump struct {
 	xxx_hidden_Statements    uint64                 `protobuf:"varint,27,opt,name=statements"`
 	xxx_hidden_PassedOver    *[]*DumpItemCount      `protobuf:"bytes,28,rep,name=passed_over,json=passedOver"`
 	xxx_hidden_NotUnderstood *[]*DumpItemCount      `protobuf:"bytes,29,rep,name=not_understood,json=notUnderstood"`
+	xxx_hidden_Backup        *Backup                `protobuf:"bytes,30,opt,name=backup"`
 	XXX_raceDetectHookData   protoimpl.RaceDetectHookData
 	XXX_presence             [1]uint32
 	unknownFields            protoimpl.UnknownFields
@@ -544,104 +598,111 @@ func (x *Dump) GetNotUnderstood() []*DumpItemCount {
 	return nil
 }
 
+func (x *Dump) GetBackup() *Backup {
+	if x != nil {
+		return x.xxx_hidden_Backup
+	}
+	return nil
+}
+
 func (x *Dump) SetPath(v string) {
 	x.xxx_hidden_Path = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 29)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 30)
 }
 
 func (x *Dump) SetMadeBy(v string) {
 	x.xxx_hidden_MadeBy = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 29)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 30)
 }
 
 func (x *Dump) SetServer(v string) {
 	x.xxx_hidden_Server = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 29)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 30)
 }
 
 func (x *Dump) SetDatabase(v string) {
 	x.xxx_hidden_Database = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 29)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 30)
 }
 
 func (x *Dump) SetMadeAt(v string) {
 	x.xxx_hidden_MadeAt = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 29)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 30)
 }
 
 func (x *Dump) SetFormat(v string) {
 	x.xxx_hidden_Format = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 29)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 30)
 }
 
 func (x *Dump) SetCompression(v string) {
 	x.xxx_hidden_Compression = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 6, 29)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 6, 30)
 }
 
 func (x *Dump) SetEncoding(v string) {
 	x.xxx_hidden_Encoding = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 7, 29)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 7, 30)
 }
 
 func (x *Dump) SetDialect(v string) {
 	x.xxx_hidden_Dialect = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 8, 29)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 8, 30)
 }
 
 func (x *Dump) SetSize(v uint64) {
 	x.xxx_hidden_Size = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 9, 29)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 9, 30)
 }
 
 func (x *Dump) SetReadBytes(v uint64) {
 	x.xxx_hidden_ReadBytes = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 10, 29)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 10, 30)
 }
 
 func (x *Dump) SetState(v DumpState) {
 	x.xxx_hidden_State = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 11, 29)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 11, 30)
 }
 
 func (x *Dump) SetListsTables(v bool) {
 	x.xxx_hidden_ListsTables = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 12, 29)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 12, 30)
 }
 
 func (x *Dump) SetStructureOnly(v bool) {
 	x.xxx_hidden_StructureOnly = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 13, 29)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 13, 30)
 }
 
 func (x *Dump) SetDataOnly(v bool) {
 	x.xxx_hidden_DataOnly = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 14, 29)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 14, 30)
 }
 
 func (x *Dump) SetReading(v string) {
 	x.xxx_hidden_Reading = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 15, 29)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 15, 30)
 }
 
 func (x *Dump) SetEndLine(v uint64) {
 	x.xxx_hidden_EndLine = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 16, 29)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 16, 30)
 }
 
 func (x *Dump) SetError(v string) {
 	x.xxx_hidden_Error = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 17, 29)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 17, 30)
 }
 
 func (x *Dump) SetChanged(v string) {
 	x.xxx_hidden_Changed = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 18, 29)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 18, 30)
 }
 
 func (x *Dump) SetGone(v bool) {
 	x.xxx_hidden_Gone = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 19, 29)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 19, 30)
 }
 
 func (x *Dump) SetTables(v []*DumpTable) {
@@ -650,32 +711,32 @@ func (x *Dump) SetTables(v []*DumpTable) {
 
 func (x *Dump) SetRows(v uint64) {
 	x.xxx_hidden_Rows = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 21, 29)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 21, 30)
 }
 
 func (x *Dump) SetViews(v uint32) {
 	x.xxx_hidden_Views = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 22, 29)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 22, 30)
 }
 
 func (x *Dump) SetRoutines(v uint32) {
 	x.xxx_hidden_Routines = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 23, 29)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 23, 30)
 }
 
 func (x *Dump) SetSequences(v uint32) {
 	x.xxx_hidden_Sequences = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 24, 29)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 24, 30)
 }
 
 func (x *Dump) SetIndexes(v uint32) {
 	x.xxx_hidden_Indexes = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 25, 29)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 25, 30)
 }
 
 func (x *Dump) SetStatements(v uint64) {
 	x.xxx_hidden_Statements = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 26, 29)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 26, 30)
 }
 
 func (x *Dump) SetPassedOver(v []*DumpItemCount) {
@@ -684,6 +745,10 @@ func (x *Dump) SetPassedOver(v []*DumpItemCount) {
 
 func (x *Dump) SetNotUnderstood(v []*DumpItemCount) {
 	x.xxx_hidden_NotUnderstood = &v
+}
+
+func (x *Dump) SetBackup(v *Backup) {
+	x.xxx_hidden_Backup = v
 }
 
 func (x *Dump) HasPath() bool {
@@ -868,6 +933,13 @@ func (x *Dump) HasStatements() bool {
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 26)
 }
 
+func (x *Dump) HasBackup() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_Backup != nil
+}
+
 func (x *Dump) ClearPath() {
 	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
 	x.xxx_hidden_Path = nil
@@ -998,6 +1070,10 @@ func (x *Dump) ClearStatements() {
 	x.xxx_hidden_Statements = 0
 }
 
+func (x *Dump) ClearBackup() {
+	x.xxx_hidden_Backup = nil
+}
+
 type Dump_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
@@ -1045,6 +1121,8 @@ type Dump_builder struct {
 	// passed_over is what was understood and left out on purpose, and not_understood what was not.
 	PassedOver    []*DumpItemCount
 	NotUnderstood []*DumpItemCount
+	// backup is set where the file is a SQL Server backup and no dump: its tables' rows are read out of its pages.
+	Backup *Backup
 }
 
 func (b0 Dump_builder) Build() *Dump {
@@ -1052,112 +1130,682 @@ func (b0 Dump_builder) Build() *Dump {
 	b, x := &b0, m0
 	_, _ = b, x
 	if b.Path != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 29)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 30)
 		x.xxx_hidden_Path = b.Path
 	}
 	if b.MadeBy != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 29)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 30)
 		x.xxx_hidden_MadeBy = b.MadeBy
 	}
 	if b.Server != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 29)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 30)
 		x.xxx_hidden_Server = b.Server
 	}
 	if b.Database != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 29)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 30)
 		x.xxx_hidden_Database = b.Database
 	}
 	if b.MadeAt != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 29)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 30)
 		x.xxx_hidden_MadeAt = b.MadeAt
 	}
 	if b.Format != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 29)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 30)
 		x.xxx_hidden_Format = b.Format
 	}
 	if b.Compression != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 6, 29)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 6, 30)
 		x.xxx_hidden_Compression = b.Compression
 	}
 	if b.Encoding != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 7, 29)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 7, 30)
 		x.xxx_hidden_Encoding = b.Encoding
 	}
 	if b.Dialect != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 8, 29)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 8, 30)
 		x.xxx_hidden_Dialect = b.Dialect
 	}
 	if b.Size != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 9, 29)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 9, 30)
 		x.xxx_hidden_Size = *b.Size
 	}
 	if b.ReadBytes != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 10, 29)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 10, 30)
 		x.xxx_hidden_ReadBytes = *b.ReadBytes
 	}
 	if b.State != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 11, 29)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 11, 30)
 		x.xxx_hidden_State = *b.State
 	}
 	if b.ListsTables != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 12, 29)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 12, 30)
 		x.xxx_hidden_ListsTables = *b.ListsTables
 	}
 	if b.StructureOnly != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 13, 29)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 13, 30)
 		x.xxx_hidden_StructureOnly = *b.StructureOnly
 	}
 	if b.DataOnly != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 14, 29)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 14, 30)
 		x.xxx_hidden_DataOnly = *b.DataOnly
 	}
 	if b.Reading != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 15, 29)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 15, 30)
 		x.xxx_hidden_Reading = b.Reading
 	}
 	if b.EndLine != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 16, 29)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 16, 30)
 		x.xxx_hidden_EndLine = *b.EndLine
 	}
 	if b.Error != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 17, 29)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 17, 30)
 		x.xxx_hidden_Error = b.Error
 	}
 	if b.Changed != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 18, 29)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 18, 30)
 		x.xxx_hidden_Changed = b.Changed
 	}
 	if b.Gone != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 19, 29)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 19, 30)
 		x.xxx_hidden_Gone = *b.Gone
 	}
 	x.xxx_hidden_Tables = &b.Tables
 	if b.Rows != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 21, 29)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 21, 30)
 		x.xxx_hidden_Rows = *b.Rows
 	}
 	if b.Views != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 22, 29)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 22, 30)
 		x.xxx_hidden_Views = *b.Views
 	}
 	if b.Routines != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 23, 29)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 23, 30)
 		x.xxx_hidden_Routines = *b.Routines
 	}
 	if b.Sequences != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 24, 29)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 24, 30)
 		x.xxx_hidden_Sequences = *b.Sequences
 	}
 	if b.Indexes != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 25, 29)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 25, 30)
 		x.xxx_hidden_Indexes = *b.Indexes
 	}
 	if b.Statements != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 26, 29)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 26, 30)
 		x.xxx_hidden_Statements = *b.Statements
 	}
 	x.xxx_hidden_PassedOver = &b.PassedOver
 	x.xxx_hidden_NotUnderstood = &b.NotUnderstood
+	x.xxx_hidden_Backup = b.Backup
+	return m0
+}
+
+// Backup is what a SQL Server backup is, besides what every Dump has.
+type Backup struct {
+	state                    protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Paths         []string               `protobuf:"bytes,1,rep,name=paths"`
+	xxx_hidden_Sets          *[]*BackupSet          `protobuf:"bytes,2,rep,name=sets"`
+	xxx_hidden_Set           uint32                 `protobuf:"varint,3,opt,name=set"`
+	xxx_hidden_Compatibility uint32                 `protobuf:"varint,4,opt,name=compatibility"`
+	xxx_hidden_Judging       bool                   `protobuf:"varint,5,opt,name=judging"`
+	XXX_raceDetectHookData   protoimpl.RaceDetectHookData
+	XXX_presence             [1]uint32
+	unknownFields            protoimpl.UnknownFields
+	sizeCache                protoimpl.SizeCache
+}
+
+func (x *Backup) Reset() {
+	*x = Backup{}
+	mi := &file_dbselect_v1_dump_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Backup) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Backup) ProtoMessage() {}
+
+func (x *Backup) ProtoReflect() protoreflect.Message {
+	mi := &file_dbselect_v1_dump_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+func (x *Backup) GetPaths() []string {
+	if x != nil {
+		return x.xxx_hidden_Paths
+	}
+	return nil
+}
+
+func (x *Backup) GetSets() []*BackupSet {
+	if x != nil {
+		if x.xxx_hidden_Sets != nil {
+			return *x.xxx_hidden_Sets
+		}
+	}
+	return nil
+}
+
+func (x *Backup) GetSet() uint32 {
+	if x != nil {
+		return x.xxx_hidden_Set
+	}
+	return 0
+}
+
+func (x *Backup) GetCompatibility() uint32 {
+	if x != nil {
+		return x.xxx_hidden_Compatibility
+	}
+	return 0
+}
+
+func (x *Backup) GetJudging() bool {
+	if x != nil {
+		return x.xxx_hidden_Judging
+	}
+	return false
+}
+
+func (x *Backup) SetPaths(v []string) {
+	x.xxx_hidden_Paths = v
+}
+
+func (x *Backup) SetSets(v []*BackupSet) {
+	x.xxx_hidden_Sets = &v
+}
+
+func (x *Backup) SetSet(v uint32) {
+	x.xxx_hidden_Set = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 5)
+}
+
+func (x *Backup) SetCompatibility(v uint32) {
+	x.xxx_hidden_Compatibility = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 5)
+}
+
+func (x *Backup) SetJudging(v bool) {
+	x.xxx_hidden_Judging = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 5)
+}
+
+func (x *Backup) HasSet() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 2)
+}
+
+func (x *Backup) HasCompatibility() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 3)
+}
+
+func (x *Backup) HasJudging() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 4)
+}
+
+func (x *Backup) ClearSet() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 2)
+	x.xxx_hidden_Set = 0
+}
+
+func (x *Backup) ClearCompatibility() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 3)
+	x.xxx_hidden_Compatibility = 0
+}
+
+func (x *Backup) ClearJudging() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 4)
+	x.xxx_hidden_Judging = false
+}
+
+type Backup_builder struct {
+	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
+
+	// paths are the files read: those it is striped over, and the full backup a differential one is based on.
+	Paths []string
+	// sets are the backup sets of the files, the oldest first, and set the one open, from 1.
+	Sets []*BackupSet
+	Set  *uint32
+	// compatibility is the database's compatibility level.
+	Compatibility *uint32
+	// judging is while the backup's log is read, which says each DumpTable.doubt.
+	Judging *bool
+}
+
+func (b0 Backup_builder) Build() *Backup {
+	m0 := &Backup{}
+	b, x := &b0, m0
+	_, _ = b, x
+	x.xxx_hidden_Paths = b.Paths
+	x.xxx_hidden_Sets = &b.Sets
+	if b.Set != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 5)
+		x.xxx_hidden_Set = *b.Set
+	}
+	if b.Compatibility != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 5)
+		x.xxx_hidden_Compatibility = *b.Compatibility
+	}
+	if b.Judging != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 5)
+		x.xxx_hidden_Judging = *b.Judging
+	}
+	return m0
+}
+
+type BackupSet struct {
+	state                  protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Kind        BackupKind             `protobuf:"varint,1,opt,name=kind,enum=dbselect.v1.BackupKind"`
+	xxx_hidden_Name        *string                `protobuf:"bytes,2,opt,name=name"`
+	xxx_hidden_Description *string                `protobuf:"bytes,3,opt,name=description"`
+	xxx_hidden_Database    *string                `protobuf:"bytes,4,opt,name=database"`
+	xxx_hidden_Finished    *string                `protobuf:"bytes,5,opt,name=finished"`
+	xxx_hidden_CopyOnly    bool                   `protobuf:"varint,6,opt,name=copy_only,json=copyOnly"`
+	xxx_hidden_Encrypted   bool                   `protobuf:"varint,7,opt,name=encrypted"`
+	xxx_hidden_Path        *string                `protobuf:"bytes,8,opt,name=path"`
+	xxx_hidden_Files       uint32                 `protobuf:"varint,9,opt,name=files"`
+	xxx_hidden_Cut         bool                   `protobuf:"varint,10,opt,name=cut"`
+	xxx_hidden_Refused     *string                `protobuf:"bytes,11,opt,name=refused"`
+	XXX_raceDetectHookData protoimpl.RaceDetectHookData
+	XXX_presence           [1]uint32
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
+}
+
+func (x *BackupSet) Reset() {
+	*x = BackupSet{}
+	mi := &file_dbselect_v1_dump_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BackupSet) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BackupSet) ProtoMessage() {}
+
+func (x *BackupSet) ProtoReflect() protoreflect.Message {
+	mi := &file_dbselect_v1_dump_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+func (x *BackupSet) GetKind() BackupKind {
+	if x != nil {
+		if protoimpl.X.Present(&(x.XXX_presence[0]), 0) {
+			return x.xxx_hidden_Kind
+		}
+	}
+	return BackupKind_BACKUP_KIND_UNSPECIFIED
+}
+
+func (x *BackupSet) GetName() string {
+	if x != nil {
+		if x.xxx_hidden_Name != nil {
+			return *x.xxx_hidden_Name
+		}
+		return ""
+	}
+	return ""
+}
+
+func (x *BackupSet) GetDescription() string {
+	if x != nil {
+		if x.xxx_hidden_Description != nil {
+			return *x.xxx_hidden_Description
+		}
+		return ""
+	}
+	return ""
+}
+
+func (x *BackupSet) GetDatabase() string {
+	if x != nil {
+		if x.xxx_hidden_Database != nil {
+			return *x.xxx_hidden_Database
+		}
+		return ""
+	}
+	return ""
+}
+
+func (x *BackupSet) GetFinished() string {
+	if x != nil {
+		if x.xxx_hidden_Finished != nil {
+			return *x.xxx_hidden_Finished
+		}
+		return ""
+	}
+	return ""
+}
+
+func (x *BackupSet) GetCopyOnly() bool {
+	if x != nil {
+		return x.xxx_hidden_CopyOnly
+	}
+	return false
+}
+
+func (x *BackupSet) GetEncrypted() bool {
+	if x != nil {
+		return x.xxx_hidden_Encrypted
+	}
+	return false
+}
+
+func (x *BackupSet) GetPath() string {
+	if x != nil {
+		if x.xxx_hidden_Path != nil {
+			return *x.xxx_hidden_Path
+		}
+		return ""
+	}
+	return ""
+}
+
+func (x *BackupSet) GetFiles() uint32 {
+	if x != nil {
+		return x.xxx_hidden_Files
+	}
+	return 0
+}
+
+func (x *BackupSet) GetCut() bool {
+	if x != nil {
+		return x.xxx_hidden_Cut
+	}
+	return false
+}
+
+func (x *BackupSet) GetRefused() string {
+	if x != nil {
+		if x.xxx_hidden_Refused != nil {
+			return *x.xxx_hidden_Refused
+		}
+		return ""
+	}
+	return ""
+}
+
+func (x *BackupSet) SetKind(v BackupKind) {
+	x.xxx_hidden_Kind = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 11)
+}
+
+func (x *BackupSet) SetName(v string) {
+	x.xxx_hidden_Name = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 11)
+}
+
+func (x *BackupSet) SetDescription(v string) {
+	x.xxx_hidden_Description = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 11)
+}
+
+func (x *BackupSet) SetDatabase(v string) {
+	x.xxx_hidden_Database = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 11)
+}
+
+func (x *BackupSet) SetFinished(v string) {
+	x.xxx_hidden_Finished = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 11)
+}
+
+func (x *BackupSet) SetCopyOnly(v bool) {
+	x.xxx_hidden_CopyOnly = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 11)
+}
+
+func (x *BackupSet) SetEncrypted(v bool) {
+	x.xxx_hidden_Encrypted = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 6, 11)
+}
+
+func (x *BackupSet) SetPath(v string) {
+	x.xxx_hidden_Path = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 7, 11)
+}
+
+func (x *BackupSet) SetFiles(v uint32) {
+	x.xxx_hidden_Files = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 8, 11)
+}
+
+func (x *BackupSet) SetCut(v bool) {
+	x.xxx_hidden_Cut = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 9, 11)
+}
+
+func (x *BackupSet) SetRefused(v string) {
+	x.xxx_hidden_Refused = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 10, 11)
+}
+
+func (x *BackupSet) HasKind() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 0)
+}
+
+func (x *BackupSet) HasName() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 1)
+}
+
+func (x *BackupSet) HasDescription() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 2)
+}
+
+func (x *BackupSet) HasDatabase() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 3)
+}
+
+func (x *BackupSet) HasFinished() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 4)
+}
+
+func (x *BackupSet) HasCopyOnly() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 5)
+}
+
+func (x *BackupSet) HasEncrypted() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 6)
+}
+
+func (x *BackupSet) HasPath() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 7)
+}
+
+func (x *BackupSet) HasFiles() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 8)
+}
+
+func (x *BackupSet) HasCut() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 9)
+}
+
+func (x *BackupSet) HasRefused() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 10)
+}
+
+func (x *BackupSet) ClearKind() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
+	x.xxx_hidden_Kind = BackupKind_BACKUP_KIND_UNSPECIFIED
+}
+
+func (x *BackupSet) ClearName() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 1)
+	x.xxx_hidden_Name = nil
+}
+
+func (x *BackupSet) ClearDescription() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 2)
+	x.xxx_hidden_Description = nil
+}
+
+func (x *BackupSet) ClearDatabase() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 3)
+	x.xxx_hidden_Database = nil
+}
+
+func (x *BackupSet) ClearFinished() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 4)
+	x.xxx_hidden_Finished = nil
+}
+
+func (x *BackupSet) ClearCopyOnly() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 5)
+	x.xxx_hidden_CopyOnly = false
+}
+
+func (x *BackupSet) ClearEncrypted() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 6)
+	x.xxx_hidden_Encrypted = false
+}
+
+func (x *BackupSet) ClearPath() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 7)
+	x.xxx_hidden_Path = nil
+}
+
+func (x *BackupSet) ClearFiles() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 8)
+	x.xxx_hidden_Files = 0
+}
+
+func (x *BackupSet) ClearCut() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 9)
+	x.xxx_hidden_Cut = false
+}
+
+func (x *BackupSet) ClearRefused() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 10)
+	x.xxx_hidden_Refused = nil
+}
+
+type BackupSet_builder struct {
+	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
+
+	Kind        *BackupKind
+	Name        *string
+	Description *string
+	Database    *string
+	// finished is when it was, by the server's clock.
+	Finished  *string
+	CopyOnly  *bool
+	Encrypted *bool
+	// path is its file, or the first of the files it is striped over.
+	Path  *string
+	Files *uint32
+	// cut is one its file ends in the middle of.
+	Cut *bool
+	// refused is why it can't be opened.
+	Refused *string
+}
+
+func (b0 BackupSet_builder) Build() *BackupSet {
+	m0 := &BackupSet{}
+	b, x := &b0, m0
+	_, _ = b, x
+	if b.Kind != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 11)
+		x.xxx_hidden_Kind = *b.Kind
+	}
+	if b.Name != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 11)
+		x.xxx_hidden_Name = b.Name
+	}
+	if b.Description != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 11)
+		x.xxx_hidden_Description = b.Description
+	}
+	if b.Database != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 11)
+		x.xxx_hidden_Database = b.Database
+	}
+	if b.Finished != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 11)
+		x.xxx_hidden_Finished = b.Finished
+	}
+	if b.CopyOnly != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 11)
+		x.xxx_hidden_CopyOnly = *b.CopyOnly
+	}
+	if b.Encrypted != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 6, 11)
+		x.xxx_hidden_Encrypted = *b.Encrypted
+	}
+	if b.Path != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 7, 11)
+		x.xxx_hidden_Path = b.Path
+	}
+	if b.Files != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 8, 11)
+		x.xxx_hidden_Files = *b.Files
+	}
+	if b.Cut != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 9, 11)
+		x.xxx_hidden_Cut = *b.Cut
+	}
+	if b.Refused != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 10, 11)
+		x.xxx_hidden_Refused = b.Refused
+	}
 	return m0
 }
 
@@ -1170,6 +1818,8 @@ type DumpTable struct {
 	xxx_hidden_WrittenName      *string                `protobuf:"bytes,5,opt,name=written_name,json=writtenName"`
 	xxx_hidden_Error            *string                `protobuf:"bytes,6,opt,name=error"`
 	xxx_hidden_GeneratedColumns []string               `protobuf:"bytes,7,rep,name=generated_columns,json=generatedColumns"`
+	xxx_hidden_Doubt            *string                `protobuf:"bytes,8,opt,name=doubt"`
+	xxx_hidden_LeftColumns      *[]*LeftColumn         `protobuf:"bytes,9,rep,name=left_columns,json=leftColumns"`
 	XXX_raceDetectHookData      protoimpl.RaceDetectHookData
 	XXX_presence                [1]uint32
 	unknownFields               protoimpl.UnknownFields
@@ -1178,7 +1828,7 @@ type DumpTable struct {
 
 func (x *DumpTable) Reset() {
 	*x = DumpTable{}
-	mi := &file_dbselect_v1_dump_proto_msgTypes[1]
+	mi := &file_dbselect_v1_dump_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1190,7 +1840,7 @@ func (x *DumpTable) String() string {
 func (*DumpTable) ProtoMessage() {}
 
 func (x *DumpTable) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_dump_proto_msgTypes[1]
+	mi := &file_dbselect_v1_dump_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1264,38 +1914,66 @@ func (x *DumpTable) GetGeneratedColumns() []string {
 	return nil
 }
 
+func (x *DumpTable) GetDoubt() string {
+	if x != nil {
+		if x.xxx_hidden_Doubt != nil {
+			return *x.xxx_hidden_Doubt
+		}
+		return ""
+	}
+	return ""
+}
+
+func (x *DumpTable) GetLeftColumns() []*LeftColumn {
+	if x != nil {
+		if x.xxx_hidden_LeftColumns != nil {
+			return *x.xxx_hidden_LeftColumns
+		}
+	}
+	return nil
+}
+
 func (x *DumpTable) SetSchema(v string) {
 	x.xxx_hidden_Schema = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 7)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 9)
 }
 
 func (x *DumpTable) SetName(v string) {
 	x.xxx_hidden_Name = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 7)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 9)
 }
 
 func (x *DumpTable) SetState(v DumpTableState) {
 	x.xxx_hidden_State = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 7)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 9)
 }
 
 func (x *DumpTable) SetRows(v uint64) {
 	x.xxx_hidden_Rows = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 7)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 9)
 }
 
 func (x *DumpTable) SetWrittenName(v string) {
 	x.xxx_hidden_WrittenName = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 7)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 9)
 }
 
 func (x *DumpTable) SetError(v string) {
 	x.xxx_hidden_Error = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 7)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 9)
 }
 
 func (x *DumpTable) SetGeneratedColumns(v []string) {
 	x.xxx_hidden_GeneratedColumns = v
+}
+
+func (x *DumpTable) SetDoubt(v string) {
+	x.xxx_hidden_Doubt = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 7, 9)
+}
+
+func (x *DumpTable) SetLeftColumns(v []*LeftColumn) {
+	x.xxx_hidden_LeftColumns = &v
 }
 
 func (x *DumpTable) HasSchema() bool {
@@ -1340,6 +2018,13 @@ func (x *DumpTable) HasError() bool {
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 5)
 }
 
+func (x *DumpTable) HasDoubt() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 7)
+}
+
 func (x *DumpTable) ClearSchema() {
 	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
 	x.xxx_hidden_Schema = nil
@@ -1370,6 +2055,11 @@ func (x *DumpTable) ClearError() {
 	x.xxx_hidden_Error = nil
 }
 
+func (x *DumpTable) ClearDoubt() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 7)
+	x.xxx_hidden_Doubt = nil
+}
+
 type DumpTable_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
@@ -1384,6 +2074,10 @@ type DumpTable_builder struct {
 	Error *string
 	// generated_columns have no values in a dump.
 	GeneratedColumns []string
+	// doubt says why a backup's rows may not be those a restore would give, empty where they are.
+	Doubt *string
+	// left_columns are a backup's columns that are not shown, each with why.
+	LeftColumns []*LeftColumn
 }
 
 func (b0 DumpTable_builder) Build() *DumpTable {
@@ -1391,30 +2085,146 @@ func (b0 DumpTable_builder) Build() *DumpTable {
 	b, x := &b0, m0
 	_, _ = b, x
 	if b.Schema != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 7)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 9)
 		x.xxx_hidden_Schema = b.Schema
 	}
 	if b.Name != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 7)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 9)
 		x.xxx_hidden_Name = b.Name
 	}
 	if b.State != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 7)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 9)
 		x.xxx_hidden_State = *b.State
 	}
 	if b.Rows != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 7)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 9)
 		x.xxx_hidden_Rows = *b.Rows
 	}
 	if b.WrittenName != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 7)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 9)
 		x.xxx_hidden_WrittenName = b.WrittenName
 	}
 	if b.Error != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 7)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 9)
 		x.xxx_hidden_Error = b.Error
 	}
 	x.xxx_hidden_GeneratedColumns = b.GeneratedColumns
+	if b.Doubt != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 7, 9)
+		x.xxx_hidden_Doubt = b.Doubt
+	}
+	x.xxx_hidden_LeftColumns = &b.LeftColumns
+	return m0
+}
+
+type LeftColumn struct {
+	state                  protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Name        *string                `protobuf:"bytes,1,opt,name=name"`
+	xxx_hidden_Why         *string                `protobuf:"bytes,2,opt,name=why"`
+	XXX_raceDetectHookData protoimpl.RaceDetectHookData
+	XXX_presence           [1]uint32
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
+}
+
+func (x *LeftColumn) Reset() {
+	*x = LeftColumn{}
+	mi := &file_dbselect_v1_dump_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *LeftColumn) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*LeftColumn) ProtoMessage() {}
+
+func (x *LeftColumn) ProtoReflect() protoreflect.Message {
+	mi := &file_dbselect_v1_dump_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+func (x *LeftColumn) GetName() string {
+	if x != nil {
+		if x.xxx_hidden_Name != nil {
+			return *x.xxx_hidden_Name
+		}
+		return ""
+	}
+	return ""
+}
+
+func (x *LeftColumn) GetWhy() string {
+	if x != nil {
+		if x.xxx_hidden_Why != nil {
+			return *x.xxx_hidden_Why
+		}
+		return ""
+	}
+	return ""
+}
+
+func (x *LeftColumn) SetName(v string) {
+	x.xxx_hidden_Name = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 2)
+}
+
+func (x *LeftColumn) SetWhy(v string) {
+	x.xxx_hidden_Why = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 2)
+}
+
+func (x *LeftColumn) HasName() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 0)
+}
+
+func (x *LeftColumn) HasWhy() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 1)
+}
+
+func (x *LeftColumn) ClearName() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
+	x.xxx_hidden_Name = nil
+}
+
+func (x *LeftColumn) ClearWhy() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 1)
+	x.xxx_hidden_Why = nil
+}
+
+type LeftColumn_builder struct {
+	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
+
+	Name *string
+	Why  *string
+}
+
+func (b0 LeftColumn_builder) Build() *LeftColumn {
+	m0 := &LeftColumn{}
+	b, x := &b0, m0
+	_, _ = b, x
+	if b.Name != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 2)
+		x.xxx_hidden_Name = b.Name
+	}
+	if b.Why != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 2)
+		x.xxx_hidden_Why = b.Why
+	}
 	return m0
 }
 
@@ -1430,7 +2240,7 @@ type DumpItemCount struct {
 
 func (x *DumpItemCount) Reset() {
 	*x = DumpItemCount{}
-	mi := &file_dbselect_v1_dump_proto_msgTypes[2]
+	mi := &file_dbselect_v1_dump_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1442,7 +2252,7 @@ func (x *DumpItemCount) String() string {
 func (*DumpItemCount) ProtoMessage() {}
 
 func (x *DumpItemCount) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_dump_proto_msgTypes[2]
+	mi := &file_dbselect_v1_dump_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1540,7 +2350,7 @@ type DumpItem struct {
 
 func (x *DumpItem) Reset() {
 	*x = DumpItem{}
-	mi := &file_dbselect_v1_dump_proto_msgTypes[3]
+	mi := &file_dbselect_v1_dump_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1552,7 +2362,7 @@ func (x *DumpItem) String() string {
 func (*DumpItem) ProtoMessage() {}
 
 func (x *DumpItem) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_dump_proto_msgTypes[3]
+	mi := &file_dbselect_v1_dump_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1704,7 +2514,7 @@ var File_dbselect_v1_dump_proto protoreflect.FileDescriptor
 
 const file_dbselect_v1_dump_proto_rawDesc = "" +
 	"\n" +
-	"\x16dbselect/v1/dump.proto\x12\vdbselect.v1\"\xff\x06\n" +
+	"\x16dbselect/v1/dump.proto\x12\vdbselect.v1\"\xac\a\n" +
 	"\x04Dump\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x12\x17\n" +
 	"\amade_by\x18\x02 \x01(\tR\x06madeBy\x12\x16\n" +
@@ -1739,7 +2549,27 @@ const file_dbselect_v1_dump_proto_rawDesc = "" +
 	"statements\x12;\n" +
 	"\vpassed_over\x18\x1c \x03(\v2\x1a.dbselect.v1.DumpItemCountR\n" +
 	"passedOver\x12A\n" +
-	"\x0enot_understood\x18\x1d \x03(\v2\x1a.dbselect.v1.DumpItemCountR\rnotUnderstood\"\xe4\x01\n" +
+	"\x0enot_understood\x18\x1d \x03(\v2\x1a.dbselect.v1.DumpItemCountR\rnotUnderstood\x12+\n" +
+	"\x06backup\x18\x1e \x01(\v2\x13.dbselect.v1.BackupR\x06backup\"\x9c\x01\n" +
+	"\x06Backup\x12\x14\n" +
+	"\x05paths\x18\x01 \x03(\tR\x05paths\x12*\n" +
+	"\x04sets\x18\x02 \x03(\v2\x16.dbselect.v1.BackupSetR\x04sets\x12\x10\n" +
+	"\x03set\x18\x03 \x01(\rR\x03set\x12$\n" +
+	"\rcompatibility\x18\x04 \x01(\rR\rcompatibility\x12\x18\n" +
+	"\ajudging\x18\x05 \x01(\bR\ajudging\"\xb7\x02\n" +
+	"\tBackupSet\x12+\n" +
+	"\x04kind\x18\x01 \x01(\x0e2\x17.dbselect.v1.BackupKindR\x04kind\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12 \n" +
+	"\vdescription\x18\x03 \x01(\tR\vdescription\x12\x1a\n" +
+	"\bdatabase\x18\x04 \x01(\tR\bdatabase\x12\x1a\n" +
+	"\bfinished\x18\x05 \x01(\tR\bfinished\x12\x1b\n" +
+	"\tcopy_only\x18\x06 \x01(\bR\bcopyOnly\x12\x1c\n" +
+	"\tencrypted\x18\a \x01(\bR\tencrypted\x12\x12\n" +
+	"\x04path\x18\b \x01(\tR\x04path\x12\x14\n" +
+	"\x05files\x18\t \x01(\rR\x05files\x12\x10\n" +
+	"\x03cut\x18\n" +
+	" \x01(\bR\x03cut\x12\x18\n" +
+	"\arefused\x18\v \x01(\tR\arefused\"\xb6\x02\n" +
 	"\tDumpTable\x12\x16\n" +
 	"\x06schema\x18\x01 \x01(\tR\x06schema\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x121\n" +
@@ -1747,7 +2577,13 @@ const file_dbselect_v1_dump_proto_rawDesc = "" +
 	"\x04rows\x18\x04 \x01(\x04R\x04rows\x12!\n" +
 	"\fwritten_name\x18\x05 \x01(\tR\vwrittenName\x12\x14\n" +
 	"\x05error\x18\x06 \x01(\tR\x05error\x12+\n" +
-	"\x11generated_columns\x18\a \x03(\tR\x10generatedColumns\"T\n" +
+	"\x11generated_columns\x18\a \x03(\tR\x10generatedColumns\x12\x14\n" +
+	"\x05doubt\x18\b \x01(\tR\x05doubt\x12:\n" +
+	"\fleft_columns\x18\t \x03(\v2\x17.dbselect.v1.LeftColumnR\vleftColumns\"2\n" +
+	"\n" +
+	"LeftColumn\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x10\n" +
+	"\x03why\x18\x02 \x01(\tR\x03why\"T\n" +
 	"\rDumpItemCount\x12-\n" +
 	"\x04kind\x18\x01 \x01(\x0e2\x19.dbselect.v1.DumpItemKindR\x04kind\x12\x14\n" +
 	"\x05count\x18\x02 \x01(\x04R\x05count\"f\n" +
@@ -1755,7 +2591,13 @@ const file_dbselect_v1_dump_proto_rawDesc = "" +
 	"\x04line\x18\x01 \x01(\x04R\x04line\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x12\n" +
 	"\x04text\x18\x03 \x01(\tR\x04text\x12\x1c\n" +
-	"\ttruncated\x18\x04 \x01(\bR\ttruncated*\xb2\x01\n" +
+	"\ttruncated\x18\x04 \x01(\bR\ttruncated*r\n" +
+	"\n" +
+	"BackupKind\x12\x1b\n" +
+	"\x17BACKUP_KIND_UNSPECIFIED\x10\x00\x12\x14\n" +
+	"\x10BACKUP_KIND_FULL\x10\x01\x12\x1c\n" +
+	"\x18BACKUP_KIND_DIFFERENTIAL\x10\x02\x12\x13\n" +
+	"\x0fBACKUP_KIND_LOG\x10\x03*\xb2\x01\n" +
 	"\tDumpState\x12\x1a\n" +
 	"\x16DUMP_STATE_UNSPECIFIED\x10\x00\x12\x16\n" +
 	"\x12DUMP_STATE_READING\x10\x01\x12\x16\n" +
@@ -1763,7 +2605,7 @@ const file_dbselect_v1_dump_proto_rawDesc = "" +
 	"\x10DUMP_STATE_WHOLE\x10\x03\x12\x12\n" +
 	"\x0eDUMP_STATE_CUT\x10\x04\x12\x16\n" +
 	"\x12DUMP_STATE_DAMAGED\x10\x05\x12\x17\n" +
-	"\x13DUMP_STATE_UNMARKED\x10\x06*\x81\x02\n" +
+	"\x13DUMP_STATE_UNMARKED\x10\x06*\x9f\x02\n" +
 	"\x0eDumpTableState\x12 \n" +
 	"\x1cDUMP_TABLE_STATE_UNSPECIFIED\x10\x00\x12\x1a\n" +
 	"\x16DUMP_TABLE_STATE_WHOLE\x10\x01\x12\x1c\n" +
@@ -1772,7 +2614,8 @@ const file_dbselect_v1_dump_proto_rawDesc = "" +
 	"\x17DUMP_TABLE_STATE_LISTED\x10\x04\x12\x18\n" +
 	"\x14DUMP_TABLE_STATE_CUT\x10\x05\x12\x1c\n" +
 	"\x18DUMP_TABLE_STATE_MISSING\x10\x06\x12\x1c\n" +
-	"\x18DUMP_TABLE_STATE_NO_ROWS\x10\a*\xba\x03\n" +
+	"\x18DUMP_TABLE_STATE_NO_ROWS\x10\a\x12\x1c\n" +
+	"\x18DUMP_TABLE_STATE_REFUSED\x10\b*\xba\x03\n" +
 	"\fDumpItemKind\x12\x1e\n" +
 	"\x1aDUMP_ITEM_KIND_UNSPECIFIED\x10\x00\x12!\n" +
 	"\x1dDUMP_ITEM_KIND_CLIENT_COMMAND\x10\x01\x12\x1a\n" +
@@ -1792,29 +2635,37 @@ const file_dbselect_v1_dump_proto_rawDesc = "" +
 	"\x13DUMP_ITEM_KIND_NAME\x10\x0eB\xa2\x01\n" +
 	"\x0fcom.dbselect.v1B\tDumpProtoZ9github.com/MicahParks/dbselect/gen/dbselect/v1;dbselectv1\xa2\x02\x03DXX\xaa\x02\vDbselect.V1\xca\x02\vDbselect\\V1\xe2\x02\x17Dbselect\\V1\\GPBMetadata\xea\x02\fDbselect::V1b\beditionsp\xe9\a"
 
-var file_dbselect_v1_dump_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
-var file_dbselect_v1_dump_proto_msgTypes = make([]protoimpl.MessageInfo, 4)
+var file_dbselect_v1_dump_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
+var file_dbselect_v1_dump_proto_msgTypes = make([]protoimpl.MessageInfo, 7)
 var file_dbselect_v1_dump_proto_goTypes = []any{
-	(DumpState)(0),        // 0: dbselect.v1.DumpState
-	(DumpTableState)(0),   // 1: dbselect.v1.DumpTableState
-	(DumpItemKind)(0),     // 2: dbselect.v1.DumpItemKind
-	(*Dump)(nil),          // 3: dbselect.v1.Dump
-	(*DumpTable)(nil),     // 4: dbselect.v1.DumpTable
-	(*DumpItemCount)(nil), // 5: dbselect.v1.DumpItemCount
-	(*DumpItem)(nil),      // 6: dbselect.v1.DumpItem
+	(BackupKind)(0),       // 0: dbselect.v1.BackupKind
+	(DumpState)(0),        // 1: dbselect.v1.DumpState
+	(DumpTableState)(0),   // 2: dbselect.v1.DumpTableState
+	(DumpItemKind)(0),     // 3: dbselect.v1.DumpItemKind
+	(*Dump)(nil),          // 4: dbselect.v1.Dump
+	(*Backup)(nil),        // 5: dbselect.v1.Backup
+	(*BackupSet)(nil),     // 6: dbselect.v1.BackupSet
+	(*DumpTable)(nil),     // 7: dbselect.v1.DumpTable
+	(*LeftColumn)(nil),    // 8: dbselect.v1.LeftColumn
+	(*DumpItemCount)(nil), // 9: dbselect.v1.DumpItemCount
+	(*DumpItem)(nil),      // 10: dbselect.v1.DumpItem
 }
 var file_dbselect_v1_dump_proto_depIdxs = []int32{
-	0, // 0: dbselect.v1.Dump.state:type_name -> dbselect.v1.DumpState
-	4, // 1: dbselect.v1.Dump.tables:type_name -> dbselect.v1.DumpTable
-	5, // 2: dbselect.v1.Dump.passed_over:type_name -> dbselect.v1.DumpItemCount
-	5, // 3: dbselect.v1.Dump.not_understood:type_name -> dbselect.v1.DumpItemCount
-	1, // 4: dbselect.v1.DumpTable.state:type_name -> dbselect.v1.DumpTableState
-	2, // 5: dbselect.v1.DumpItemCount.kind:type_name -> dbselect.v1.DumpItemKind
-	6, // [6:6] is the sub-list for method output_type
-	6, // [6:6] is the sub-list for method input_type
-	6, // [6:6] is the sub-list for extension type_name
-	6, // [6:6] is the sub-list for extension extendee
-	0, // [0:6] is the sub-list for field type_name
+	1,  // 0: dbselect.v1.Dump.state:type_name -> dbselect.v1.DumpState
+	7,  // 1: dbselect.v1.Dump.tables:type_name -> dbselect.v1.DumpTable
+	9,  // 2: dbselect.v1.Dump.passed_over:type_name -> dbselect.v1.DumpItemCount
+	9,  // 3: dbselect.v1.Dump.not_understood:type_name -> dbselect.v1.DumpItemCount
+	5,  // 4: dbselect.v1.Dump.backup:type_name -> dbselect.v1.Backup
+	6,  // 5: dbselect.v1.Backup.sets:type_name -> dbselect.v1.BackupSet
+	0,  // 6: dbselect.v1.BackupSet.kind:type_name -> dbselect.v1.BackupKind
+	2,  // 7: dbselect.v1.DumpTable.state:type_name -> dbselect.v1.DumpTableState
+	8,  // 8: dbselect.v1.DumpTable.left_columns:type_name -> dbselect.v1.LeftColumn
+	3,  // 9: dbselect.v1.DumpItemCount.kind:type_name -> dbselect.v1.DumpItemKind
+	10, // [10:10] is the sub-list for method output_type
+	10, // [10:10] is the sub-list for method input_type
+	10, // [10:10] is the sub-list for extension type_name
+	10, // [10:10] is the sub-list for extension extendee
+	0,  // [0:10] is the sub-list for field type_name
 }
 
 func init() { file_dbselect_v1_dump_proto_init() }
@@ -1827,8 +2678,8 @@ func file_dbselect_v1_dump_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_dbselect_v1_dump_proto_rawDesc), len(file_dbselect_v1_dump_proto_rawDesc)),
-			NumEnums:      3,
-			NumMessages:   4,
+			NumEnums:      4,
+			NumMessages:   7,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

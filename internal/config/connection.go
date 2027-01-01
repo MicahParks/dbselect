@@ -137,8 +137,17 @@ type DataFile struct {
 	JSON     *JSONLayout     `json:"json,omitempty"`
 	Workbook *WorkbookLayout `json:"workbook,omitempty"`
 	DBF      *DBFLayout      `json:"dbf,omitempty"`
+	// Backup is how a SQL Server backup is read. Its certificate's password is the entry's.
+	Backup *BackupLayout `json:"backup,omitempty"`
 	// Added are tables read out of the file beside its own: a workbook's range, or an array inside a JSON file.
 	Added []AddedTable `json:"added,omitempty"`
+}
+
+// BackupLayout is the backup set read, zero the latest, and the files an encrypted backup is opened with.
+type BackupLayout struct {
+	Set         uint32 `json:"set,omitempty"`
+	Certificate string `json:"certificate,omitempty"`
+	PrivateKey  string `json:"privateKey,omitempty"`
 }
 
 // AddedTable is read by Sheet or by JSON, whichever its file is.
@@ -206,13 +215,16 @@ func set[V any](v V, has bool) *V {
 
 func (f DataFile) validate() error {
 	kinds := 0
-	for _, has := range []bool{f.CSV != nil, f.JSON != nil, f.Workbook != nil, f.DBF != nil} {
+	for _, has := range []bool{f.CSV != nil, f.JSON != nil, f.Workbook != nil, f.DBF != nil, f.Backup != nil} {
 		if has {
 			kinds++
 		}
 	}
 	if kinds > 1 {
-		return fmt.Errorf("%s is read one way, as csv, json, workbook, or dbf", f.Path)
+		return fmt.Errorf("%s is read one way, as csv, json, workbook, dbf, or backup", f.Path)
+	}
+	if f.Backup != nil && (f.Backup.Certificate == "") != (f.Backup.PrivateKey == "") {
+		return fmt.Errorf("backup of %s needs both its certificate's path and its privateKey's", f.Path)
 	}
 	layouts, names := []*JSONLayout{f.JSON}, map[string]bool{}
 	for _, a := range f.Added {
@@ -296,6 +308,11 @@ func DataFilesProto(files []DataFile) []*dbselectv1.DataFile {
 			}
 			file.Dbf = layout.Build()
 		}
+		if l := f.Backup; l != nil {
+			file.Backup = dbselectv1.BackupLayout_builder{
+				Set: set(l.Set, l.Set != 0), Certificate: set(l.Certificate, l.Certificate != ""), PrivateKey: set(l.PrivateKey, l.PrivateKey != ""),
+			}.Build()
+		}
 		for _, a := range f.Added {
 			added := dbselectv1.AddedTable_builder{Name: new(a.Name)}
 			if a.Sheet != nil {
@@ -350,6 +367,12 @@ func DataFilesOf(files []*dbselectv1.DataFile) []DataFile {
 				file.DBF = &layout
 			}
 		}
+		if l := f.GetBackup(); l != nil {
+			layout := BackupLayout{Set: l.GetSet(), Certificate: strings.TrimSpace(l.GetCertificate()), PrivateKey: strings.TrimSpace(l.GetPrivateKey())}
+			if layout != (BackupLayout{}) {
+				file.Backup = &layout
+			}
+		}
 		for _, a := range f.GetAdded() {
 			added := AddedTable{Name: strings.TrimSpace(a.GetName())}
 			if a.HasSheet() {
@@ -394,6 +417,11 @@ func (c Config) Connection(name string) (Connection, bool) {
 		}
 	}
 	return Connection{}, false
+}
+
+// Certified reports a backup that a certificate opens, whose private key's password is the entry's.
+func (c Connection) Certified() bool {
+	return len(c.Files) > 0 && c.Files[0].Backup != nil && c.Files[0].Backup.Certificate != ""
 }
 
 // takesPassword reports a sign-in that a password proves: the database's, or a Kerberos principal's.

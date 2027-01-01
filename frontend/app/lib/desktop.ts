@@ -3,7 +3,17 @@
  * that is a file, an Access database, a client certificate and its key, a dump to restore, a database's own tool, a schema as DBML, a schema's snapshot.
  */
 export type FileKind =
-  "database" | "access" | "certificate" | "key" | "dump" | "tool" | "dbml" | "snapshot";
+  | "database"
+  | "access"
+  | "certificate"
+  | "key"
+  | "backup-certificate"
+  | "backup-key"
+  | "dump"
+  | "dump-to-open"
+  | "tool"
+  | "dbml"
+  | "snapshot";
 
 /**
  * SaveKind is what a file saved is, which titles the OS save dialog: a dump, a statement's rows exported, a

@@ -15,7 +15,7 @@ async function toldDump(draft: Draft): Promise<Draft> {
     return draft;
   }
   const { paths } = await client.findDumps({ paths: [path] });
-  return { ...draft, dump: paths.length > 0 };
+  return { ...draft, dump: draft.dump || paths.length > 0 };
 }
 
 /**

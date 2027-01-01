@@ -17,6 +17,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
+	"github.com/MicahParks/dbselect/internal/bakfile"
 	"github.com/MicahParks/dbselect/internal/engine"
 	"github.com/MicahParks/dbselect/internal/engine/sqlite/filedb"
 	"github.com/MicahParks/dbselect/internal/homedir"
@@ -89,6 +90,9 @@ func (Driver) Describe(err error) *dbselectv1.QueryError { return describe(err) 
 func describe(err error) *dbselectv1.QueryError {
 	if refused, ok := errors.AsType[*openError](err); ok {
 		out := dbselectv1.QueryError_builder{Message: proto.String(refused.Error())}
+		if errors.As(refused.why, new(*bakfile.KeyError)) {
+			out.Code = proto.String(backupKeyCode)
+		}
 		for _, f := range refused.files {
 			if f.GetLocked() {
 				out.LockedFiles = append(out.LockedFiles, f.GetPath())
@@ -100,7 +104,11 @@ func describe(err error) *dbselectv1.QueryError {
 }
 
 // openError is every file of a connection refused.
-type openError struct{ files []*dbselectv1.UnopenedFile }
+type openError struct {
+	files []*dbselectv1.UnopenedFile
+	// why is the error of one that is a connection of its own.
+	why error
+}
 
 func (e *openError) Error() string {
 	if len(e.files) == 1 {
@@ -140,7 +148,9 @@ type held struct {
 	db     *filedb.DB
 	source *source
 	// dump is the one file open, where it is a dump.
-	dump    *dumpSource
+	dump *dumpSource
+	// backup is the one open, where the files are one.
+	backup  *backupSource
 	users   int
 	retired bool
 }
@@ -199,6 +209,9 @@ func (s *source) kept(file *dbselectv1.DataFile) int {
 
 // Open opens each file it can. It fails where it can open none.
 func (Driver) Open(ctx context.Context, p engine.Params) (engine.DB, error) {
+	if db, ok, err := openBackup(ctx, p.Files, p.Password); ok {
+		return db, err
+	}
 	if db, ok, err := openDump(ctx, p.Files); ok {
 		return db, err
 	}

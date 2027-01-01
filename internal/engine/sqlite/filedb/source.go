@@ -78,6 +78,9 @@ type Column struct {
 	// Declared is the type's name where the source has one of its own, and Category what its values are shown as.
 	Declared string
 	Category dbselectv1.TypeCategory
+	// AnyCase is a Text that SQL compares, sorts, and groups without regard to the case of its letters or to spaces at
+	// its end, as the server it is from does.
+	AnyCase bool
 }
 
 func (c Column) declared() string {
@@ -187,10 +190,12 @@ type RowSet struct {
 }
 
 func (s *RowSet) add(row int64) {
-	if at := int(row / 64); at < len(s.bits) {
-		s.bits[at] |= 1 << (row % 64)
-		s.n++
+	at := int(row / 64)
+	for at >= len(s.bits) {
+		s.bits = append(s.bits, 0)
 	}
+	s.bits[at] |= 1 << (row % 64)
+	s.n++
 }
 
 // Has reports a row in the set, the first being 0.

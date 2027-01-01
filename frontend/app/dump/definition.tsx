@@ -6,6 +6,7 @@ import { faListOl } from "@fortawesome/sharp-solid-svg-icons/faListOl";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 
+import { wordOf } from "~/files/kinds";
 import { ErrorCallout } from "~/components/error-callout";
 import { Busy } from "~/components/feedback";
 import { client } from "~/lib/api";
@@ -70,6 +71,7 @@ export function DefinitionPane({
     ?.routines.find((r) => kind === "routine" && r.id === value);
   const name = routine?.name ?? value;
   const { icon, label, note } = words[kind];
+  const word = wordOf(connection);
   const text = read.data?.definition;
   return (
     <div className="tab-pane">
@@ -87,7 +89,7 @@ export function DefinitionPane({
           {text && <wa-copy-button value={text} copy-label="Copy"></wa-copy-button>}
         </span>
       </header>
-      <p className="pane-note">{note}</p>
+      <p className="pane-note">{note.replace("dump", word)}</p>
       {read.isPending ? (
         <div className="pane-state">
           <Busy>Reading its text…</Busy>
@@ -106,7 +108,7 @@ export function DefinitionPane({
           {text ? (
             <SqlText text={text} label={`Definition of ${name}`} dialect={dump?.dialect} />
           ) : (
-            <p className="stage-note">The dump holds no text for it.</p>
+            <p className="stage-note">The {word} holds no text for it.</p>
           )}
         </div>
       )}

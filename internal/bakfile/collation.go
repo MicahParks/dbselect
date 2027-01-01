@@ -1,0 +1,178 @@
+package bakfile
+
+import (
+	"bytes"
+	"compress/gzip"
+	_ "embed"
+	"encoding/binary"
+	"io"
+	"strconv"
+	"strings"
+	"sync"
+	"unicode/utf16"
+	"unicode/utf8"
+)
+
+// The collations, each with its number and its code page, and how each code page reads every byte and pair of bytes, as
+// SQL Server answers it. Go's own tables of these pages read some bytes otherwise.
+var (
+	//go:embed collations.txt.gz
+	collationsPacked []byte
+	//go:embed codepages.bin.gz
+	codePagesPacked []byte
+)
+
+const codePageUTF8 = 65001
+
+type collation struct {
+	name string
+	page int
+}
+
+type codePage struct {
+	single [256]uint16
+	// pairs are of the bytes that begin one, which are 0xFFFF alone.
+	pairs map[byte]*[256]uint16
+}
+
+func inflate(packed []byte) []byte {
+	z, err := gzip.NewReader(bytes.NewReader(packed))
+	if err != nil {
+		panic(err)
+	}
+	b, err := io.ReadAll(z)
+	if err != nil {
+		panic(err)
+	}
+	return b
+}
+
+var collations = sync.OnceValue(func() map[int32]collation {
+	out := map[int32]collation{}
+	for line := range strings.Lines(string(inflate(collationsPacked))) {
+		fields := strings.Split(strings.TrimSpace(line), "|")
+		id, err := strconv.ParseInt(fields[1], 10, 64)
+		if err != nil {
+			panic(err)
+		}
+		page, err := strconv.Atoi(fields[2])
+		if err != nil {
+			panic(err)
+		}
+		out[int32(id)] = collation{fields[0], page}
+	}
+	return out
+})
+
+var codePages = sync.OnceValue(func() map[int]*codePage {
+	out := map[int]*codePage{}
+	for b := inflate(codePagesPacked); len(b) > 0; {
+		number, leads := u16(b, 0), u16(b, 2)
+		page := &codePage{pairs: map[byte]*[256]uint16{}}
+		b = b[4:]
+		read := func(into *[256]uint16) {
+			for i := range into {
+				into[i] = binary.LittleEndian.Uint16(b[2*i:])
+			}
+			b = b[512:]
+		}
+		read(&page.single)
+		var begin []byte
+		for i, u := range page.single {
+			if u == 0xFFFF {
+				begin = append(begin, byte(i))
+			}
+		}
+		for i := range leads {
+			pairs := new([256]uint16)
+			read(pairs)
+			page.pairs[begin[i]] = pairs
+		}
+		out[number] = page
+	}
+	return out
+})
+
+// appendRune adds a letter as the code page has it, or a question mark.
+func (p *codePage) appendRune(out []byte, r rune) []byte {
+	if r < utf8.RuneSelf {
+		return append(out, byte(r))
+	}
+	if r < 0xFFFF {
+		for i, u := range p.single {
+			if rune(u) == r {
+				return append(out, byte(i))
+			}
+		}
+		for lead, second := range p.pairs {
+			for i, u := range second {
+				if rune(u) == r {
+					return append(out, lead, byte(i))
+				}
+			}
+		}
+	}
+	return append(out, '?')
+}
+
+// appendText adds to out what a CHAR or a VARCHAR of a collation holds, in UTF-8.
+func appendText(out, b []byte, of int32) ([]byte, error) {
+	ascii := true
+	for _, c := range b {
+		if c >= 0x80 {
+			ascii = false
+			break
+		}
+	}
+	if ascii {
+		return append(out, b...), nil
+	}
+	c, ok := collations()[of]
+	if !ok {
+		return nil, unread("the collation %d is not one dbSelect knows", of)
+	}
+	if c.page == codePageUTF8 {
+		return append(out, bytes.ToValidUTF8(b, []byte("\uFFFD"))...), nil
+	}
+	page := codePages()[c.page]
+	if page == nil {
+		return nil, unread("the code page %d of the collation %s is not one dbSelect knows", c.page, c.name)
+	}
+	for i := 0; i < len(b); i++ {
+		if u := page.single[b[i]]; u != 0xFFFF {
+			out = utf8.AppendRune(out, rune(u))
+			continue
+		}
+		if i+1 == len(b) {
+			// Half a letter at the end reads as nothing.
+			break
+		}
+		out = utf8.AppendRune(out, rune(page.pairs[b[i]][b[i+1]]))
+		if b[i+1] != 0 {
+			i++
+		}
+	}
+	return out, nil
+}
+
+// appendWide adds UTF-16 to out in UTF-8, half a pair as U+FFFD.
+func appendWide(out, b []byte) []byte {
+	for i := 0; i+1 < len(b); i += 2 {
+		u := rune(u16(b, i))
+		if u < 0x80 {
+			out = append(out, byte(u))
+			continue
+		}
+		if utf16.IsSurrogate(u) {
+			low := rune(0)
+			if i+3 < len(b) {
+				low = rune(u16(b, i+2))
+			}
+			if u = utf16.DecodeRune(u, low); u != utf8.RuneError {
+				i += 2
+			}
+		}
+		out = utf8.AppendRune(out, u)
+	}
+	return out
+}

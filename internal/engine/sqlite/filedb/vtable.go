@@ -78,7 +78,7 @@ func (t *table) BestIndex(in *zombiezen.IndexInputs) (*zombiezen.IndexOutputs, e
 			id.Num, cost, rows = byOneRow, 10, 1
 		case c.Column == -1 && (c.Op == zombiezen.IndexConstraintGE || c.Op == zombiezen.IndexConstraintGT):
 			id.Num, cost, rows = byRow, count/2, count/2
-		case c.Column >= 0 && c.Op == zombiezen.IndexConstraintEq && (c.Collation == "BINARY" || c.Collation == byNumber):
+		case c.Column >= 0 && c.Op == zombiezen.IndexConstraintEq && (c.Collation == "BINARY" || c.Collation == byNumber || c.Collation == anyCase):
 			id.Num, cost, rows = byValue, 20+math.Log2(count), 1+math.Sqrt(count)/10
 			if count*lookedUpBytes > float64(indexMemory) {
 				// Too long to be looked up in: it is to be the table read through, where there is a choice.

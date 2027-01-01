@@ -46,10 +46,11 @@ import { type Command, useCommands } from "~/components/palette";
 import { notify } from "~/components/toast";
 import { Reasoned } from "~/components/toolbar";
 import { UpdateBadge } from "~/components/update";
+import { fileMark } from "~/backup/words";
 import { AccessChip } from "~/access/about";
-import { isAccess } from "~/access/model";
 import { DumpChips } from "~/dump/status";
 import { DUMP_MARK, unfinished, useDump } from "~/dump/model";
+import { isWholeFile, wordOf } from "~/files/kinds";
 import { isDump, isFiles } from "~/files/model";
 import { Capability, McpAccess } from "~/gen/dbselect/v1/connection_pb";
 import { client, errorMessage } from "~/lib/api";
@@ -211,7 +212,7 @@ export function TopBar({
     );
   // What a server alone has is not drawn for a dump's file, and what takes all of one waits for its end.
   const dumped = isDump(connection);
-  const onlySource = dumped || isAccess(connection);
+  const onlySource = isWholeFile(connection);
   const unread = unfinished(useDump(connection));
   const compareWhy = lacks(connection, Capability.SCHEMA_COMPARE) || unread;
   const dataWhy = lacks(connection, Capability.DATA_COMPARE) || unread;
@@ -475,7 +476,7 @@ export function TopBar({
     {
       id: "ws:disconnect",
       group: "This connection",
-      label: dumped ? "Close this dump" : "Disconnect",
+      label: dumped ? `Close this ${wordOf(connection)}` : "Disconnect",
       detail: label(connection),
       icon: faRightFromBracket,
       keywords: "close log out",
@@ -564,7 +565,7 @@ export function TopBar({
         >
           <span className="connection-switch-face">
             <span className="engine-mark" aria-hidden="true">
-              {dumped ? DUMP_MARK : engineMark(connection.engine)}
+              {dumped ? fileMark(connection, DUMP_MARK) : engineMark(connection.engine)}
             </span>
             <span className="connection-switch-text">
               <strong className="truncate">{label(connection)}</strong>
@@ -718,7 +719,7 @@ export function TopBar({
         <wa-divider></wa-divider>
         <wa-dropdown-item value="disconnect" variant="danger">
           <FontAwesomeIcon slot="icon" icon={faRightFromBracket} fixedWidth />
-          {dumped ? "Close this dump" : "Disconnect"}
+          {dumped ? `Close this ${wordOf(connection)}` : "Disconnect"}
         </wa-dropdown-item>
       </wa-dropdown>
       <div

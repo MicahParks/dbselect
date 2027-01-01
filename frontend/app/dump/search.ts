@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 
+import { wordOf } from "~/files/kinds";
 import { searching, untilRead } from "~/files/until-read";
 import { type Dump, DumpState, type DumpTable } from "~/gen/dbselect/v1/dump_pb";
 import { client, errorMessage, queryClient } from "~/lib/api";
@@ -27,8 +28,6 @@ export interface SearchState {
 
 const PAUSE_MS = 500;
 
-/** CUT_SHORT is why a table a dump breaks off in or before is not searched: a part of it would answer for all. */
-const CUT_SHORT = "the dump is cut short";
 const STOPPED = "reading was stopped";
 
 const idOf = (t: Pick<DumpTable, "schema" | "name">) => JSON.stringify([t.schema, t.name]);
@@ -80,7 +79,8 @@ class DumpSearch {
               schema: next.schema,
               name: next.name,
               rows: 0,
-              error: isBroken(dump) ? CUT_SHORT : STOPPED,
+              // A part of a table that the dump breaks off in would answer for all of it.
+              error: isBroken(dump) ? `the ${wordOf(dump)} is cut short` : STOPPED,
             }
           : await this.ask(next, text, stop.signal);
         if (!stop.signal.aborted) {

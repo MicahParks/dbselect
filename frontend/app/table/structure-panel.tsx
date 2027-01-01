@@ -25,11 +25,12 @@ import { Toolbar, type Tool, type ToolbarItem } from "~/components/toolbar";
 import { dependencyParts, DependencySections, objectOf } from "~/dependencies/dependency-sections";
 import { rowChips, useTableDependents } from "~/dependencies/table-changes";
 import { useShown } from "~/dependencies/touched-block";
+import { isBackup } from "~/backup/words";
 import { dumpDefinitionQuery } from "~/dump/definition";
-import { NOT_WRITTEN, useDump } from "~/dump/model";
+import { notWritten, useDump } from "~/dump/model";
 import { isDump } from "~/files/model";
 import { ConstraintKind, RelationKind, type RelationDetails } from "~/gen/dbselect/v1/catalog_pb";
-import { Capability, Engine } from "~/gen/dbselect/v1/connection_pb";
+import { Capability, type Connection, Engine } from "~/gen/dbselect/v1/connection_pb";
 import { MetaGrid } from "~/grid/meta-grid";
 import { can, canAlterConstraint, engineText, lacks } from "~/lib/engine";
 import { useNarrow } from "~/lib/narrow";
@@ -65,8 +66,10 @@ const constraintKinds = [
   ConstraintKind.CHECK,
 ];
 
-/** AS_WRITTEN heads a dump's own text of a table, which is no server's of it. */
-const AS_WRITTEN = "As the dump wrote it";
+/** asWritten heads a dump's own text of a table, which is no server's of it. A backup has the parts of one alone. */
+function asWritten(connection: Connection): string {
+  return isBackup(connection) ? "Definition" : "As the dump wrote it";
+}
 
 /**
  * StructurePanel draws a relation's structure and collects the pending changes to it: a table's columns, keys,
@@ -123,7 +126,7 @@ export function StructurePanel({
   const isView =
     relation.kind === RelationKind.VIEW || relation.kind === RelationKind.MATERIALIZED_VIEW;
   const writeReason = inDump
-    ? NOT_WRITTEN
+    ? notWritten(connection)
     : connection.readOnly
       ? "This session is read-only."
       : isView
@@ -294,7 +297,7 @@ export function StructurePanel({
       : []),
     {
       id: "definition",
-      label: inDump ? AS_WRITTEN : "Definition",
+      label: inDump ? asWritten(connection) : "Definition",
       pending: changes.viewQuery !== null,
     },
   ];
@@ -685,7 +688,7 @@ export function StructurePanel({
         )}
         <Definition
           headId={headId("definition")}
-          title={inDump ? AS_WRITTEN : "Definition"}
+          title={inDump ? asWritten(connection) : "Definition"}
           definition={
             inDump
               ? written.data?.definition
@@ -838,7 +841,7 @@ function Definition({
           <wa-skeleton effect="sheen" style={{ width: "54%" }}></wa-skeleton>
         </div>
       ) : definition === "" && dialect !== undefined ? (
-        <p className="section-note">This dump holds no definition of it.</p>
+        <p className="section-note">The file holds no definition of it.</p>
       ) : (
         <SqlText text={definition} dialect={dialect} />
       )}

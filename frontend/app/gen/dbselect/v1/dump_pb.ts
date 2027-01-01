@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file dbselect/v1/dump.proto.
  */
 export const file_dbselect_v1_dump: GenFile = /*@__PURE__*/
-  fileDesc("ChZkYnNlbGVjdC92MS9kdW1wLnByb3RvEgtkYnNlbGVjdC52MSLvBAoERHVtcBIMCgRwYXRoGAEgASgJEg8KB21hZGVfYnkYAiABKAkSDgoGc2VydmVyGAMgASgJEhAKCGRhdGFiYXNlGAQgASgJEg8KB21hZGVfYXQYBSABKAkSDgoGZm9ybWF0GAYgASgJEhMKC2NvbXByZXNzaW9uGAcgASgJEhAKCGVuY29kaW5nGAggASgJEg8KB2RpYWxlY3QYCSABKAkSDAoEc2l6ZRgKIAEoBBISCgpyZWFkX2J5dGVzGAsgASgEEiUKBXN0YXRlGAwgASgOMhYuZGJzZWxlY3QudjEuRHVtcFN0YXRlEhQKDGxpc3RzX3RhYmxlcxgNIAEoCBIWCg5zdHJ1Y3R1cmVfb25seRgOIAEoCBIRCglkYXRhX29ubHkYDyABKAgSDwoHcmVhZGluZxgQIAEoCRIQCghlbmRfbGluZRgRIAEoBBINCgVlcnJvchgSIAEoCRIPCgdjaGFuZ2VkGBMgASgJEgwKBGdvbmUYFCABKAgSJgoGdGFibGVzGBUgAygLMhYuZGJzZWxlY3QudjEuRHVtcFRhYmxlEgwKBHJvd3MYFiABKAQSDQoFdmlld3MYFyABKA0SEAoIcm91dGluZXMYGCABKA0SEQoJc2VxdWVuY2VzGBkgASgNEg8KB2luZGV4ZXMYGiABKA0SEgoKc3RhdGVtZW50cxgbIAEoBBIvCgtwYXNzZWRfb3ZlchgcIAMoCzIaLmRic2VsZWN0LnYxLkR1bXBJdGVtQ291bnQSMgoObm90X3VuZGVyc3Rvb2QYHSADKAsyGi5kYnNlbGVjdC52MS5EdW1wSXRlbUNvdW50IqMBCglEdW1wVGFibGUSDgoGc2NoZW1hGAEgASgJEgwKBG5hbWUYAiABKAkSKgoFc3RhdGUYAyABKA4yGy5kYnNlbGVjdC52MS5EdW1wVGFibGVTdGF0ZRIMCgRyb3dzGAQgASgEEhQKDHdyaXR0ZW5fbmFtZRgFIAEoCRINCgVlcnJvchgGIAEoCRIZChFnZW5lcmF0ZWRfY29sdW1ucxgHIAMoCSJHCg1EdW1wSXRlbUNvdW50EicKBGtpbmQYASABKA4yGS5kYnNlbGVjdC52MS5EdW1wSXRlbUtpbmQSDQoFY291bnQYAiABKAQiSAoIRHVtcEl0ZW0SDAoEbGluZRgBIAEoBBINCgV0aXRsZRgCIAEoCRIMCgR0ZXh0GAMgASgJEhEKCXRydW5jYXRlZBgEIAEoCCqyAQoJRHVtcFN0YXRlEhoKFkRVTVBfU1RBVEVfVU5TUEVDSUZJRUQQABIWChJEVU1QX1NUQVRFX1JFQURJTkcQARIWChJEVU1QX1NUQVRFX1NUT1BQRUQQAhIUChBEVU1QX1NUQVRFX1dIT0xFEAMSEgoORFVNUF9TVEFURV9DVVQQBBIWChJEVU1QX1NUQVRFX0RBTUFHRUQQBRIXChNEVU1QX1NUQVRFX1VOTUFSS0VEEAYqgQIKDkR1bXBUYWJsZVN0YXRlEiAKHERVTVBfVEFCTEVfU1RBVEVfVU5TUEVDSUZJRUQQABIaChZEVU1QX1RBQkxFX1NUQVRFX1dIT0xFEAESHAoYRFVNUF9UQUJMRV9TVEFURV9SRUFESU5HEAISIAocRFVNUF9UQUJMRV9TVEFURV9OT1RfUkVBQ0hFRBADEhsKF0RVTVBfVEFCTEVfU1RBVEVfTElTVEVEEAQSGAoURFVNUF9UQUJMRV9TVEFURV9DVVQQBRIcChhEVU1QX1RBQkxFX1NUQVRFX01JU1NJTkcQBhIcChhEVU1QX1RBQkxFX1NUQVRFX05PX1JPV1MQByq6AwoMRHVtcEl0ZW1LaW5kEh4KGkRVTVBfSVRFTV9LSU5EX1VOU1BFQ0lGSUVEEAASIQodRFVNUF9JVEVNX0tJTkRfQ0xJRU5UX0NPTU1BTkQQARIaChZEVU1QX0lURU1fS0lORF9TRVRUSU5HEAISGAoURFVNUF9JVEVNX0tJTkRfR1JBTlQQAxIaChZEVU1QX0lURU1fS0lORF9DT01NRU5UEAQSGgoWRFVNUF9JVEVNX0tJTkRfTk9fUk9XUxAFEhwKGERVTVBfSVRFTV9LSU5EX0dFTkVSQVRFRBAGEh8KG0RVTVBfSVRFTV9LSU5EX0xBUkdFX09CSkVDVBAHEhkKFURVTVBfSVRFTV9LSU5EX1NFQ1JFVBAIEh0KGURVTVBfSVRFTV9LSU5EX0RFRklOSVRJT04QCRIcChhEVU1QX0lURU1fS0lORF9TVEFURU1FTlQQChIXChNEVU1QX0lURU1fS0lORF9UWVBFEAsSGAoURFVNUF9JVEVNX0tJTkRfQkxPQ0sQDBIWChJEVU1QX0lURU1fS0lORF9ST1cQDRIXChNEVU1QX0lURU1fS0lORF9OQU1FEA5iCGVkaXRpb25zcOkH");
+  fileDesc("ChZkYnNlbGVjdC92MS9kdW1wLnByb3RvEgtkYnNlbGVjdC52MSKUBQoERHVtcBIMCgRwYXRoGAEgASgJEg8KB21hZGVfYnkYAiABKAkSDgoGc2VydmVyGAMgASgJEhAKCGRhdGFiYXNlGAQgASgJEg8KB21hZGVfYXQYBSABKAkSDgoGZm9ybWF0GAYgASgJEhMKC2NvbXByZXNzaW9uGAcgASgJEhAKCGVuY29kaW5nGAggASgJEg8KB2RpYWxlY3QYCSABKAkSDAoEc2l6ZRgKIAEoBBISCgpyZWFkX2J5dGVzGAsgASgEEiUKBXN0YXRlGAwgASgOMhYuZGJzZWxlY3QudjEuRHVtcFN0YXRlEhQKDGxpc3RzX3RhYmxlcxgNIAEoCBIWCg5zdHJ1Y3R1cmVfb25seRgOIAEoCBIRCglkYXRhX29ubHkYDyABKAgSDwoHcmVhZGluZxgQIAEoCRIQCghlbmRfbGluZRgRIAEoBBINCgVlcnJvchgSIAEoCRIPCgdjaGFuZ2VkGBMgASgJEgwKBGdvbmUYFCABKAgSJgoGdGFibGVzGBUgAygLMhYuZGJzZWxlY3QudjEuRHVtcFRhYmxlEgwKBHJvd3MYFiABKAQSDQoFdmlld3MYFyABKA0SEAoIcm91dGluZXMYGCABKA0SEQoJc2VxdWVuY2VzGBkgASgNEg8KB2luZGV4ZXMYGiABKA0SEgoKc3RhdGVtZW50cxgbIAEoBBIvCgtwYXNzZWRfb3ZlchgcIAMoCzIaLmRic2VsZWN0LnYxLkR1bXBJdGVtQ291bnQSMgoObm90X3VuZGVyc3Rvb2QYHSADKAsyGi5kYnNlbGVjdC52MS5EdW1wSXRlbUNvdW50EiMKBmJhY2t1cBgeIAEoCzITLmRic2VsZWN0LnYxLkJhY2t1cCJyCgZCYWNrdXASDQoFcGF0aHMYASADKAkSJAoEc2V0cxgCIAMoCzIWLmRic2VsZWN0LnYxLkJhY2t1cFNldBILCgNzZXQYAyABKA0SFQoNY29tcGF0aWJpbGl0eRgEIAEoDRIPCgdqdWRnaW5nGAUgASgIItoBCglCYWNrdXBTZXQSJQoEa2luZBgBIAEoDjIXLmRic2VsZWN0LnYxLkJhY2t1cEtpbmQSDAoEbmFtZRgCIAEoCRITCgtkZXNjcmlwdGlvbhgDIAEoCRIQCghkYXRhYmFzZRgEIAEoCRIQCghmaW5pc2hlZBgFIAEoCRIRCgljb3B5X29ubHkYBiABKAgSEQoJZW5jcnlwdGVkGAcgASgIEgwKBHBhdGgYCCABKAkSDQoFZmlsZXMYCSABKA0SCwoDY3V0GAogASgIEg8KB3JlZnVzZWQYCyABKAki4QEKCUR1bXBUYWJsZRIOCgZzY2hlbWEYASABKAkSDAoEbmFtZRgCIAEoCRIqCgVzdGF0ZRgDIAEoDjIbLmRic2VsZWN0LnYxLkR1bXBUYWJsZVN0YXRlEgwKBHJvd3MYBCABKAQSFAoMd3JpdHRlbl9uYW1lGAUgASgJEg0KBWVycm9yGAYgASgJEhkKEWdlbmVyYXRlZF9jb2x1bW5zGAcgAygJEg0KBWRvdWJ0GAggASgJEi0KDGxlZnRfY29sdW1ucxgJIAMoCzIXLmRic2VsZWN0LnYxLkxlZnRDb2x1bW4iJwoKTGVmdENvbHVtbhIMCgRuYW1lGAEgASgJEgsKA3doeRgCIAEoCSJHCg1EdW1wSXRlbUNvdW50EicKBGtpbmQYASABKA4yGS5kYnNlbGVjdC52MS5EdW1wSXRlbUtpbmQSDQoFY291bnQYAiABKAQiSAoIRHVtcEl0ZW0SDAoEbGluZRgBIAEoBBINCgV0aXRsZRgCIAEoCRIMCgR0ZXh0GAMgASgJEhEKCXRydW5jYXRlZBgEIAEoCCpyCgpCYWNrdXBLaW5kEhsKF0JBQ0tVUF9LSU5EX1VOU1BFQ0lGSUVEEAASFAoQQkFDS1VQX0tJTkRfRlVMTBABEhwKGEJBQ0tVUF9LSU5EX0RJRkZFUkVOVElBTBACEhMKD0JBQ0tVUF9LSU5EX0xPRxADKrIBCglEdW1wU3RhdGUSGgoWRFVNUF9TVEFURV9VTlNQRUNJRklFRBAAEhYKEkRVTVBfU1RBVEVfUkVBRElORxABEhYKEkRVTVBfU1RBVEVfU1RPUFBFRBACEhQKEERVTVBfU1RBVEVfV0hPTEUQAxISCg5EVU1QX1NUQVRFX0NVVBAEEhYKEkRVTVBfU1RBVEVfREFNQUdFRBAFEhcKE0RVTVBfU1RBVEVfVU5NQVJLRUQQBiqfAgoORHVtcFRhYmxlU3RhdGUSIAocRFVNUF9UQUJMRV9TVEFURV9VTlNQRUNJRklFRBAAEhoKFkRVTVBfVEFCTEVfU1RBVEVfV0hPTEUQARIcChhEVU1QX1RBQkxFX1NUQVRFX1JFQURJTkcQAhIgChxEVU1QX1RBQkxFX1NUQVRFX05PVF9SRUFDSEVEEAMSGwoXRFVNUF9UQUJMRV9TVEFURV9MSVNURUQQBBIYChREVU1QX1RBQkxFX1NUQVRFX0NVVBAFEhwKGERVTVBfVEFCTEVfU1RBVEVfTUlTU0lORxAGEhwKGERVTVBfVEFCTEVfU1RBVEVfTk9fUk9XUxAHEhwKGERVTVBfVEFCTEVfU1RBVEVfUkVGVVNFRBAIKroDCgxEdW1wSXRlbUtpbmQSHgoaRFVNUF9JVEVNX0tJTkRfVU5TUEVDSUZJRUQQABIhCh1EVU1QX0lURU1fS0lORF9DTElFTlRfQ09NTUFORBABEhoKFkRVTVBfSVRFTV9LSU5EX1NFVFRJTkcQAhIYChREVU1QX0lURU1fS0lORF9HUkFOVBADEhoKFkRVTVBfSVRFTV9LSU5EX0NPTU1FTlQQBBIaChZEVU1QX0lURU1fS0lORF9OT19ST1dTEAUSHAoYRFVNUF9JVEVNX0tJTkRfR0VORVJBVEVEEAYSHwobRFVNUF9JVEVNX0tJTkRfTEFSR0VfT0JKRUNUEAcSGQoVRFVNUF9JVEVNX0tJTkRfU0VDUkVUEAgSHQoZRFVNUF9JVEVNX0tJTkRfREVGSU5JVElPThAJEhwKGERVTVBfSVRFTV9LSU5EX1NUQVRFTUVOVBAKEhcKE0RVTVBfSVRFTV9LSU5EX1RZUEUQCxIYChREVU1QX0lURU1fS0lORF9CTE9DSxAMEhYKEkRVTVBfSVRFTV9LSU5EX1JPVxANEhcKE0RVTVBfSVRFTV9LSU5EX05BTUUQDmIIZWRpdGlvbnNw6Qc");
 
 /**
  * Dump is a database dump open as a connection of its own, as far as it has been read. Nothing in it is ever run.
@@ -191,6 +191,13 @@ export type Dump = Message<"dbselect.v1.Dump"> & {
    * @generated from field: repeated dbselect.v1.DumpItemCount not_understood = 29;
    */
   notUnderstood: DumpItemCount[];
+
+  /**
+   * backup is set where the file is a SQL Server backup and no dump: its tables' rows are read out of its pages.
+   *
+   * @generated from field: dbselect.v1.Backup backup = 30;
+   */
+  backup?: Backup | undefined;
 };
 
 /**
@@ -199,6 +206,128 @@ export type Dump = Message<"dbselect.v1.Dump"> & {
  */
 export const DumpSchema: GenMessage<Dump> = /*@__PURE__*/
   messageDesc(file_dbselect_v1_dump, 0);
+
+/**
+ * Backup is what a SQL Server backup is, besides what every Dump has.
+ *
+ * @generated from message dbselect.v1.Backup
+ */
+export type Backup = Message<"dbselect.v1.Backup"> & {
+  /**
+   * paths are the files read: those it is striped over, and the full backup a differential one is based on.
+   *
+   * @generated from field: repeated string paths = 1;
+   */
+  paths: string[];
+
+  /**
+   * sets are the backup sets of the files, the oldest first, and set the one open, from 1.
+   *
+   * @generated from field: repeated dbselect.v1.BackupSet sets = 2;
+   */
+  sets: BackupSet[];
+
+  /**
+   * @generated from field: uint32 set = 3;
+   */
+  set: number;
+
+  /**
+   * compatibility is the database's compatibility level.
+   *
+   * @generated from field: uint32 compatibility = 4;
+   */
+  compatibility: number;
+
+  /**
+   * judging is while the backup's log is read, which says each DumpTable.doubt.
+   *
+   * @generated from field: bool judging = 5;
+   */
+  judging: boolean;
+};
+
+/**
+ * Describes the message dbselect.v1.Backup.
+ * Use `create(BackupSchema)` to create a new message.
+ */
+export const BackupSchema: GenMessage<Backup> = /*@__PURE__*/
+  messageDesc(file_dbselect_v1_dump, 1);
+
+/**
+ * @generated from message dbselect.v1.BackupSet
+ */
+export type BackupSet = Message<"dbselect.v1.BackupSet"> & {
+  /**
+   * @generated from field: dbselect.v1.BackupKind kind = 1;
+   */
+  kind: BackupKind;
+
+  /**
+   * @generated from field: string name = 2;
+   */
+  name: string;
+
+  /**
+   * @generated from field: string description = 3;
+   */
+  description: string;
+
+  /**
+   * @generated from field: string database = 4;
+   */
+  database: string;
+
+  /**
+   * finished is when it was, by the server's clock.
+   *
+   * @generated from field: string finished = 5;
+   */
+  finished: string;
+
+  /**
+   * @generated from field: bool copy_only = 6;
+   */
+  copyOnly: boolean;
+
+  /**
+   * @generated from field: bool encrypted = 7;
+   */
+  encrypted: boolean;
+
+  /**
+   * path is its file, or the first of the files it is striped over.
+   *
+   * @generated from field: string path = 8;
+   */
+  path: string;
+
+  /**
+   * @generated from field: uint32 files = 9;
+   */
+  files: number;
+
+  /**
+   * cut is one its file ends in the middle of.
+   *
+   * @generated from field: bool cut = 10;
+   */
+  cut: boolean;
+
+  /**
+   * refused is why it can't be opened.
+   *
+   * @generated from field: string refused = 11;
+   */
+  refused: string;
+};
+
+/**
+ * Describes the message dbselect.v1.BackupSet.
+ * Use `create(BackupSetSchema)` to create a new message.
+ */
+export const BackupSetSchema: GenMessage<BackupSet> = /*@__PURE__*/
+  messageDesc(file_dbselect_v1_dump, 2);
 
 /**
  * @generated from message dbselect.v1.DumpTable
@@ -246,6 +375,20 @@ export type DumpTable = Message<"dbselect.v1.DumpTable"> & {
    * @generated from field: repeated string generated_columns = 7;
    */
   generatedColumns: string[];
+
+  /**
+   * doubt says why a backup's rows may not be those a restore would give, empty where they are.
+   *
+   * @generated from field: string doubt = 8;
+   */
+  doubt: string;
+
+  /**
+   * left_columns are a backup's columns that are not shown, each with why.
+   *
+   * @generated from field: repeated dbselect.v1.LeftColumn left_columns = 9;
+   */
+  leftColumns: LeftColumn[];
 };
 
 /**
@@ -253,7 +396,29 @@ export type DumpTable = Message<"dbselect.v1.DumpTable"> & {
  * Use `create(DumpTableSchema)` to create a new message.
  */
 export const DumpTableSchema: GenMessage<DumpTable> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_dump, 1);
+  messageDesc(file_dbselect_v1_dump, 3);
+
+/**
+ * @generated from message dbselect.v1.LeftColumn
+ */
+export type LeftColumn = Message<"dbselect.v1.LeftColumn"> & {
+  /**
+   * @generated from field: string name = 1;
+   */
+  name: string;
+
+  /**
+   * @generated from field: string why = 2;
+   */
+  why: string;
+};
+
+/**
+ * Describes the message dbselect.v1.LeftColumn.
+ * Use `create(LeftColumnSchema)` to create a new message.
+ */
+export const LeftColumnSchema: GenMessage<LeftColumn> = /*@__PURE__*/
+  messageDesc(file_dbselect_v1_dump, 4);
 
 /**
  * @generated from message dbselect.v1.DumpItemCount
@@ -275,7 +440,7 @@ export type DumpItemCount = Message<"dbselect.v1.DumpItemCount"> & {
  * Use `create(DumpItemCountSchema)` to create a new message.
  */
 export const DumpItemCountSchema: GenMessage<DumpItemCount> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_dump, 2);
+  messageDesc(file_dbselect_v1_dump, 5);
 
 /**
  * DumpItem is one thing in a dump that is not a table's row.
@@ -315,7 +480,42 @@ export type DumpItem = Message<"dbselect.v1.DumpItem"> & {
  * Use `create(DumpItemSchema)` to create a new message.
  */
 export const DumpItemSchema: GenMessage<DumpItem> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_dump, 3);
+  messageDesc(file_dbselect_v1_dump, 6);
+
+/**
+ * @generated from enum dbselect.v1.BackupKind
+ */
+export enum BackupKind {
+  /**
+   * @generated from enum value: BACKUP_KIND_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: BACKUP_KIND_FULL = 1;
+   */
+  FULL = 1,
+
+  /**
+   * DIFFERENTIAL holds what changed since a full one.
+   *
+   * @generated from enum value: BACKUP_KIND_DIFFERENTIAL = 2;
+   */
+  DIFFERENTIAL = 2,
+
+  /**
+   * LOG is of the transaction log alone.
+   *
+   * @generated from enum value: BACKUP_KIND_LOG = 3;
+   */
+  LOG = 3,
+}
+
+/**
+ * Describes the enum dbselect.v1.BackupKind.
+ */
+export const BackupKindSchema: GenEnum<BackupKind> = /*@__PURE__*/
+  enumDesc(file_dbselect_v1_dump, 0);
 
 /**
  * @generated from enum dbselect.v1.DumpState
@@ -371,7 +571,7 @@ export enum DumpState {
  * Describes the enum dbselect.v1.DumpState.
  */
 export const DumpStateSchema: GenEnum<DumpState> = /*@__PURE__*/
-  enumDesc(file_dbselect_v1_dump, 0);
+  enumDesc(file_dbselect_v1_dump, 1);
 
 /**
  * @generated from enum dbselect.v1.DumpTableState
@@ -426,13 +626,20 @@ export enum DumpTableState {
    * @generated from enum value: DUMP_TABLE_STATE_NO_ROWS = 7;
    */
   NO_ROWS = 7,
+
+  /**
+   * REFUSED is a backup's table whose rows are not read: DumpTable.error says why.
+   *
+   * @generated from enum value: DUMP_TABLE_STATE_REFUSED = 8;
+   */
+  REFUSED = 8,
 }
 
 /**
  * Describes the enum dbselect.v1.DumpTableState.
  */
 export const DumpTableStateSchema: GenEnum<DumpTableState> = /*@__PURE__*/
-  enumDesc(file_dbselect_v1_dump, 1);
+  enumDesc(file_dbselect_v1_dump, 2);
 
 /**
  * @generated from enum dbselect.v1.DumpItemKind
@@ -536,5 +743,5 @@ export enum DumpItemKind {
  * Describes the enum dbselect.v1.DumpItemKind.
  */
 export const DumpItemKindSchema: GenEnum<DumpItemKind> = /*@__PURE__*/
-  enumDesc(file_dbselect_v1_dump, 2);
+  enumDesc(file_dbselect_v1_dump, 3);
 

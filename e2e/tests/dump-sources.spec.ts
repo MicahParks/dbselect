@@ -82,8 +82,8 @@ async function connectDump(page: Page) {
 /** openNew opens a dump by its own entry of the connection form. */
 async function openNew(page: Page, path: string) {
   await page.goto("/connect/new");
-  await chooseEngine(page, "Database dump");
-  await page.getByRole("textbox", { name: "Dump file or folder" }).fill(path);
+  await chooseEngine(page, "Dump or backup");
+  await page.getByRole("textbox", { name: "Dump or backup" }).fill(path);
   await connectDump(page);
 }
 
@@ -100,8 +100,8 @@ async function compareWithFile(page: Page, path: string) {
 
 test("New connection opens a dump, and refuses a file that is none", async ({ page }, testInfo) => {
   await page.goto("/connect/new");
-  await chooseEngine(page, "Database dump");
-  const path = page.getByRole("textbox", { name: "Dump file or folder" });
+  await chooseEngine(page, "Dump or backup");
+  const path = page.getByRole("textbox", { name: "Dump or backup" });
   await path.fill(write(testInfo, "orders.csv", "id\n1\n"));
   await page.getByRole("button", { name: "Connect once" }).click();
   await expect(

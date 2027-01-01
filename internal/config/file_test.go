@@ -797,7 +797,26 @@ func TestParse(t *testing.T) {
 		},
 		"a data file is read one way": {
 			json:    `{"connections":[{"name":"a","engine":"files","files":[{"path":"a","csv":{"header":true},"json":{"rows":"lines"}}]}]}`,
-			wantErr: "a is read one way, as csv, json, workbook, or dbf",
+			wantErr: "a is read one way, as csv, json, workbook, dbf, or backup",
+		},
+		"a backup's certificate has a password": {
+			json: `{"connections":[{"name":"a","engine":"files","password":"p","files":[{"path":"a.bak","backup":{"set":2,"certificate":"c.cer","privateKey":"c.pvk"}}]}]}`,
+		},
+		"a backup's certificate needs its key's password": {
+			json:    `{"connections":[{"name":"a","engine":"files","files":[{"path":"a.bak","backup":{"certificate":"c.cer","privateKey":"c.pvk"}}]}]}`,
+			wantErr: "the private key's password is missing",
+		},
+		"a backup's certificate needs its key": {
+			json:    `{"connections":[{"name":"a","engine":"files","files":[{"path":"a.bak","backup":{"certificate":"c.cer"}}]}]}`,
+			wantErr: "backup of a.bak needs both its certificate's path and its privateKey's",
+		},
+		"a backup's password has one place": {
+			json:    `{"connections":[{"name":"a","engine":"files","password":"p","passwordStore":"keyring","files":[{"path":"a.bak","backup":{"certificate":"c.cer","privateKey":"c.pvk"}}]}]}`,
+			wantErr: "password cannot be combined with passwordStore",
+		},
+		"a password is a certificate's alone": {
+			json:    `{"connections":[{"name":"a","engine":"files","password":"p","files":[{"path":"a.bak"}]}]}`,
+			wantErr: "password does not apply to a database that is a file",
 		},
 		"rows of JSON are of a kind": {
 			json:    `{"connections":[{"name":"a","engine":"files","files":[{"path":"a","json":{"rows":"row"}}]}]}`,

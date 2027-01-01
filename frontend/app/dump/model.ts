@@ -1,5 +1,7 @@
 import { queryOptions, useQuery } from "@tanstack/react-query";
 
+import { judging, sentence } from "~/backup/words";
+import { wordOf } from "~/files/kinds";
 import { fileName, isDump } from "~/files/model";
 import type { Connection } from "~/gen/dbselect/v1/connection_pb";
 import { type Dump, DumpState, type DumpTable, DumpTableState } from "~/gen/dbselect/v1/dump_pb";
@@ -12,15 +14,28 @@ export const DUMP_MARK = "DU";
 
 /** kindOf is what a connection is to, in a word: its engine, or that it is a dump. */
 export function kindOf(connection: Connection): string {
-  return isDump(connection) ? "Dump" : engineName(connection.engine);
+  if (!isDump(connection)) {
+    return engineName(connection.engine);
+  }
+  return wordOf(connection) === "backup" ? "Backup" : "Dump";
 }
 
-/** NOT_WRITTEN is why nothing of a dump is edited. */
-export const NOT_WRITTEN = "A dump is a file. Nothing in it is changed here.";
+/** notWritten is why nothing of a dump is edited. */
+export function notWritten(of: Connection | Dump | undefined): string {
+  return `A ${wordOf(of)} is a file. Nothing in it is changed here.`;
+}
 
 /** Standing is where the read through a dump has left one of its tables. */
 export type Standing =
-  "whole" | "listed" | "reading" | "stopped" | "unreached" | "cut" | "missing" | "no-rows";
+  | "whole"
+  | "listed"
+  | "reading"
+  | "stopped"
+  | "unreached"
+  | "cut"
+  | "missing"
+  | "no-rows"
+  | "refused";
 
 export function standingOf(dump: Dump, table: DumpTable): Standing {
   switch (table.state) {
@@ -36,6 +51,8 @@ export function standingOf(dump: Dump, table: DumpTable): Standing {
       return "missing";
     case DumpTableState.NO_ROWS:
       return "no-rows";
+    case DumpTableState.REFUSED:
+      return "refused";
   }
   return "whole";
 }
@@ -67,7 +84,9 @@ export function dumpQuery(connectionId: string) {
     refetchOnWindowFocus: "always",
     refetchInterval: (query) => {
       const dump = query.state.data;
-      return dump && dump.changed === "" && isRead(dump) ? READING_MS : false;
+      return dump && dump.changed === "" && (isRead(dump) || dump.backup?.judging)
+        ? READING_MS
+        : false;
     },
   });
 }
@@ -125,7 +144,7 @@ export function unfinished(dump: Dump | undefined): string {
     case DumpState.STOPPED:
       return `Reading was stopped at ${percentOf(dump)}%. Read the rest of the dump first: its end says whether it is whole.`;
   }
-  return "";
+  return judging(dump);
 }
 
 /** lostTables are the tables whose rows would come after the place a dump breaks off at. */
@@ -185,6 +204,8 @@ export function barren(dump: Dump, table: DumpTable): string {
         : table.error !== ""
           ? `${table.name} has no rows here: ${table.error}.`
           : `The dump is cut short before ${table.name}'s rows.`;
+    case "refused":
+      return sentence(table.error);
     case "no-rows":
       return dump.structureOnly
         ? "This dump holds structure and no table's rows."
@@ -203,8 +224,11 @@ export function barren(dump: Dump, table: DumpTable): string {
  */
 export function partialWhy(dump: Dump, table: DumpTable): string {
   const standing = standingOf(dump, table);
+  if (standing === "refused") {
+    return barren(dump, table);
+  }
   if (standing === "cut" || standing === "missing") {
-    return `The dump is cut short, and ${table.name} is not all in it.`;
+    return `The ${wordOf(dump)} is cut short, and ${table.name} is not all in it.`;
   }
   return standing === "stopped" || (standing === "unreached" && dump.state === DumpState.STOPPED)
     ? `Reading was stopped, and ${table.name} is not all read. Read the rest first.`

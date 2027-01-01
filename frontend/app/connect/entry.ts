@@ -128,15 +128,32 @@ export function draftOf(saved: SavedConnection, engines: EngineTraits[]): Draft 
 export function withFiles(draft: Draft, files: DataFile[]): Draft {
   return {
     ...draft,
-    files: files.map((f) => f.path).join("\n"),
+    // The other files of a striped backup are found beside the first.
+    files: (files[0]?.dump ? files.slice(0, 1) : files).map((f) => f.path).join("\n"),
     layouts: Object.fromEntries(
       files.map(({ path, csv, json, workbook, dbf, added }) => [
         path,
         { csv, json, workbook, dbf, added },
       ]),
     ),
-    dump: files[0]?.dump ?? false,
+    dump: files[0]?.dump || files[0]?.backup !== undefined,
+    backupSet: files[0]?.backup?.set ?? 0,
+    certificate: files[0]?.backup?.certificate ?? "",
+    privateKey: files[0]?.backup?.privateKey ?? "",
+    password: files[0]?.backup?.password ?? "",
   };
+}
+
+/** backupOf is how a draft's backup is read, and undefined for files that are none. */
+function backupOf(draft: Draft) {
+  const layout = {
+    set: draft.backupSet,
+    certificate: draft.certificate.trim(),
+    privateKey: draft.privateKey.trim(),
+  };
+  return layout.set > 0 || layout.certificate + layout.privateKey !== ""
+    ? { ...layout, password: draft.password }
+    : undefined;
 }
 
 function fieldsOf(
@@ -146,7 +163,10 @@ function fieldsOf(
   if (traits?.files && draft.dump) {
     return {
       engine: draft.engine,
-      target: { case: "files", value: { files: [{ path: draft.files.trim() }] } },
+      target: {
+        case: "files",
+        value: { files: [{ path: draft.files.trim(), backup: backupOf(draft) }] },
+      },
     };
   }
   if (traits?.files) {

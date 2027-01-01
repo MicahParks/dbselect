@@ -31,6 +31,10 @@ func (d *DB) Rows(ctx context.Context, p engine.RowsParams) (*dbselectv1.ResultS
 	if err != nil {
 		return nil, nil, err
 	}
+	return d.page(ctx, p, rel, columns, key)
+}
+
+func (d *DB) page(ctx context.Context, p engine.RowsParams, rel string, columns []columnInfo, key []string) (*dbselectv1.ResultSet, *dbselectv1.RowCount, error) {
 	selected := "*"
 	for _, k := range key {
 		if !slices.ContainsFunc(columns, func(c columnInfo) bool { return c.name == k }) {
@@ -88,6 +92,10 @@ func (d *DB) Count(ctx context.Context, schema, name string, filters []*dbselect
 	if err != nil {
 		return 0, err
 	}
+	return d.countWhere(ctx, rel, typed, filters, rawWhere)
+}
+
+func (d *DB) countWhere(ctx context.Context, rel string, typed engine.Dialect, filters []*dbselectv1.ColumnFilter, rawWhere string) (uint64, error) {
 	where, params, err := typed.Predicate(filters, rawWhere)
 	if err != nil {
 		return 0, err
@@ -100,6 +108,10 @@ func (d *DB) DistinctValues(ctx context.Context, schema, name, column string, li
 	if err != nil {
 		return nil, false, err
 	}
+	return d.distinct(ctx, rel, column, limit)
+}
+
+func (d *DB) distinct(ctx context.Context, rel, column string, limit uint32) ([]*dbselectv1.DistinctValue, bool, error) {
 	query := fmt.Sprintf("SELECT %s, COUNT(*) FROM %s GROUP BY 1 ORDER BY 2 DESC, 1 LIMIT %d",
 		dialect.Text(quote(column)), rel, limit+1)
 	result, err := d.ReadAll(sqldb.Exactly(ctx), d.db, query)

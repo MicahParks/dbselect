@@ -147,6 +147,36 @@
   flex: none;
 }
 
+.dump-found.backup-listed,
+.dump-found.backup-sets {
+  max-width: 60rem;
+}
+
+.dump-found.backup-listed li {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+}
+
+.dump-found li > .backup-why {
+  flex: 1 1 20rem;
+  color: var(--wa-color-text-quiet);
+}
+
+.dump-found.backup-sets li {
+  align-items: center;
+}
+
+.dump-found li > .backup-set {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.backup-set > span {
+  color: var(--wa-color-text-quiet);
+}
+
 .dump-unsearched {
   margin: 0;
 }

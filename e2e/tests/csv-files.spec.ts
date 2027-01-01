@@ -4,6 +4,7 @@ import { basename } from "node:path";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 
 import { savedSQLiteName } from "../playwright.config";
+import { deleteSaved } from "./dump-pages";
 import {
   connectSaved,
   expectAccessible,
@@ -218,11 +219,7 @@ test("open files are saved as a connection, and one is added to them and closed"
   await expect(page.getByRole("treeitem", { name: "b", exact: true })).toHaveCount(0);
   await expect(page.getByRole("treeitem", { name: "a", exact: true })).toBeVisible();
 
-  await page.goto("/connect");
-  await card.getByRole("button", { name: `More for ${name}` }).click();
-  await page.getByRole("menuitem", { name: "Delete" }).click();
-  await page.locator("wa-dialog[open]").getByRole("button", { name: "Delete" }).click();
-  await expect(card).toHaveCount(0);
+  await deleteSaved(page, name);
 });
 
 test("a file is compared with another from the sidebar, and with a table from the table's menu", async ({
