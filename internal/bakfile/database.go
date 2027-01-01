@@ -22,8 +22,9 @@ type Database struct {
 	// Others are the sequences and the synonyms. A synonym's text is what it stands for.
 	Others []*Module
 
-	store      *pageStore
-	chosen     *backup
+	store *pageStore
+	// layers are the backups its pages are from, each laid over the one before: a full one, and maybe a differential one.
+	layers     []*backup
 	consistent consistency
 	catalog    *catalog
 	media      []*media

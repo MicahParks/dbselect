@@ -78,8 +78,14 @@ func readFiles(ctx context.Context, paths []string, certificates []*Certificate)
 			b.Set = b.stripes[0]
 		}
 	}
-	slices.SortStableFunc(sets, func(a, b *backup) int { return cmp.Or(a.Started.Compare(b.Started), a.Finished.Compare(b.Finished)) })
+	slices.SortStableFunc(sets, earlier)
 	return files, sets, nil
+}
+
+// earlier puts backups in the order they were taken. Their times are whole seconds, in which a small database's full
+// backup and the differential after it may both begin and end.
+func earlier(a, b *backup) int {
+	return cmp.Or(a.Started.Compare(b.Started), a.Finished.Compare(b.Finished), a.last.compare(b.last))
 }
 
 // Open reads what the backup in files holds of its database. A striped backup is all of its files, and a differential
@@ -138,7 +144,7 @@ func Open(ctx context.Context, paths []string, o Options) (_ *Database, err erro
 		}
 		return nil, err
 	}
-	d.Set, d.Sets, d.media, d.chosen = chosen.Set, described(sets), files, chosen
+	d.Set, d.Sets, d.media, d.layers = chosen.Set, described(sets), files, layers
 	if chosen.own != d.family && chosen.own != (GUID{}) {
 		return nil, damaged("it describes one database, and holds another")
 	}
@@ -154,9 +160,17 @@ func choose(sets []*backup, at int) (*backup, error) {
 		return sets[at-1], sets[at-1].usable()
 	}
 	for i := len(sets) - 1; i >= 0; i-- {
-		if sets[i].Kind != Log {
-			return sets[i], sets[i].usable()
+		if sets[i].Kind == Log {
+			continue
 		}
+		latest := sets[i]
+		for _, s := range sets {
+			// Its time may say otherwise: a server's clock is set back an hour each autumn.
+			if s.Kind == Differential && s.base == sets[i].id {
+				latest = s
+			}
+		}
+		return latest, latest.usable()
 	}
 	if len(sets) == 0 {
 		return nil, damaged("it has no backup set")

@@ -219,6 +219,7 @@ function kindOf(set: BackupSet): string {
 function Sets({ dump, backup }: { dump: Dump; backup: Backup }) {
   const { connection } = useWorkspace();
   const setFiles = useSetFiles();
+  const shown = backup.sets[backup.set - 1];
   const open = useMutation({
     mutationFn: async (set: number) => {
       const files = backup.paths.map((path) => ({ path, backup: { set } }) as DataFile);
@@ -232,6 +233,14 @@ function Sets({ dump, backup }: { dump: Dump; backup: Backup }) {
       title="Backups in these files"
       chip={<span className="chip">{formatCount(backup.sets.length)}</span>}
     >
+      {shown && (
+        <p className="stage-note">
+          The rows are as of {shown.finished}:{" "}
+          {shown.kind === BackupKind.DIFFERENTIAL
+            ? "the differential backup, over the full one it is based on."
+            : "the full backup alone."}
+        </p>
+      )}
       <ul className="dump-found backup-sets">
         {backup.sets.map((set, i) => (
           <li key={i}>

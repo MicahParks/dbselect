@@ -12,7 +12,8 @@ import (
 
 // A backup copies the database's pages while it is written to, and with them the log from before it began to its end,
 // by which RESTORE makes the pages one moment's. The log is not replayed here. It says instead which tables it would
-// change: those with a row written later than the copy of its page, or by a transaction that had not ended.
+// change: those with a row written later than the copy of its page, or by a transaction that had not ended. Under a
+// differential backup the full one's log is replayed too, and what it changes may be in neither's pages.
 const (
 	logSector    = 512
 	logUnit      = 64 << 10
@@ -104,17 +105,22 @@ func (d *Database) judge() error {
 		return nil
 	}
 	c.units = map[uint64]bool{}
-	seen := &changes{last: d.chosen.last, pages: map[change]LSN{}, maps: map[pageID]LSN{}, open: map[uint64]map[uint64]bool{}, units: c.units}
-	if err := d.readLog(seen); err != nil {
-		if errors.Is(err, errClosed) || d.closed.Load() {
-			return errClosed
+	seen := &changes{pages: map[change]LSN{}, maps: map[pageID]LSN{}, units: c.units}
+	for _, b := range d.layers {
+		// A transaction that had not ended by the end of the full backup is in the differential one's log, or ended
+		// before it, which changed its pages.
+		seen.last, seen.reached, seen.size, seen.open = b.last, LSN{}, 0, map[uint64]map[uint64]bool{}
+		if err := d.readLog(b, seen); err != nil {
+			if errors.Is(err, errClosed) || d.closed.Load() {
+				return errClosed
+			}
+			c.all = doubtLog
+			return nil
 		}
-		c.all = doubtLog
-		return nil
-	}
-	if !seen.whole() {
-		c.all = doubtLog
-		return nil
+		if !seen.whole() {
+			c.all = doubtLog
+			return nil
+		}
 	}
 	for _, units := range seen.open {
 		for unit := range units {
@@ -210,10 +216,10 @@ func (r *logRange) ReadAt(p []byte, off int64) (n int, err error) {
 
 var errLog = damaged("its log can't be read")
 
-func (d *Database) readLog(seen *changes) (err error) {
+func (d *Database) readLog(b *backup, seen *changes) (err error) {
 	defer guard(&err, func() string { return "its log" })
 	var ranges []*logRange
-	for i, stripe := range d.chosen.stripes {
+	for i, stripe := range b.stripes {
 		n := 0
 		for k := range stripe.part.tape.blocks {
 			block := &stripe.part.tape.blocks[k]
@@ -227,7 +233,7 @@ func (d *Database) readLog(seen *changes) (err error) {
 				return errLog
 			}
 			r := ranges[n]
-			if n++; r.size < 0 || len(d.chosen.stripes) > 1 && r.unit != logUnit {
+			if n++; r.size < 0 || len(b.stripes) > 1 && r.unit != logUnit {
 				return errLog
 			}
 			held := span{}

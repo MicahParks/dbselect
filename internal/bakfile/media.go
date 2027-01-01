@@ -2,6 +2,7 @@ package bakfile
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/hex"
 	"errors"
@@ -103,15 +104,11 @@ type LSN struct {
 
 func lsnAt(b []byte, at int) LSN { return LSN{u32(b, at), u32(b, at+4), uint16(u16(b, at+8))} }
 
-func (l LSN) less(other LSN) bool {
-	if l.File != other.File {
-		return l.File < other.File
-	}
-	if l.Block != other.Block {
-		return l.Block < other.Block
-	}
-	return l.Slot < other.Slot
+func (l LSN) compare(other LSN) int {
+	return cmp.Or(cmp.Compare(l.File, other.File), cmp.Compare(l.Block, other.Block), cmp.Compare(l.Slot, other.Slot))
 }
+
+func (l LSN) less(other LSN) bool { return l.compare(other) < 0 }
 
 func (l LSN) zero() bool { return l == LSN{} }
 
