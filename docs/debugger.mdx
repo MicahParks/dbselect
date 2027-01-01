@@ -77,6 +77,8 @@ The run has its own connection and transaction. When the routine returns, nothin
 A rollback leaves these, and dbSelect names the ones it finds before the run starts:
 
 - what the routine commits itself, with a `COMMIT` or in an autonomous transaction
+- on Oracle, what it wrote before a statement that commits by itself, such as a `CREATE`, or before it called a package that commits
+- on PostgreSQL, what it does through `dblink`
 - the numbers it took from a sequence
 
 It can't undo what a routine did outside the database either, such as an email it sent.
@@ -94,13 +96,15 @@ So no run stays paused for good. It ends after 15 minutes, or after 2 minutes on
 
 You see the time that's left, and **More time** gives the run its whole time again.
 
-On a connection that confirms writes, dbSelect also asks before the run, and names the tables it would write to.
+On a connection that confirms writes, dbSelect also asks before the run, and names the tables it would write to. Where it can't read or follow the code, it says what it can't know.
 
 ### If dbSelect or the network fails
 
 Closing the tab, disconnecting, and quitting all stop the run and roll it back. If the app or the network fails, the server ends the run by itself and rolls it back, within about half a minute.
 
 A routine that's busy in one long statement ends when that statement does.
+
+If the network fails just as **Keep** commits, the answer is lost with it. dbSelect then shows the outcome as not known, and you find out by reading the data.
 
 ## Debug on Oracle
 
@@ -131,6 +135,8 @@ Oracle stops only in code compiled with `PLSQL_OPTIMIZE_LEVEL = 1`, and its defa
 </Note>
 
 A package has two parts, its specification and its body. The variables its specification declares show only once that part is compiled for debugging too. Oracle may then have to compile the code that uses the package again, and dbSelect lists that code first, and you can leave the specification out.
+
+While a run is paused, nobody can compile the code it's in. A session that tries waits, and so does every session that then calls that code. So don't debug on a server where others deploy or depend on it.
 
 The source stays the same, and the routine runs slower. **Put back…** restores the settings it had. You can do that later too, even from another computer, since the former level is kept in the routine's own `PLSQL_CCFLAGS`.
 
@@ -192,6 +198,8 @@ A paused run can also hold up the whole server. On PostgreSQL 15 and later, `DRO
 PostgreSQL's debugger also has global breakpoints, which stop every session that runs the function, your customers' included. dbSelect never sets one.
 
 On a [read-only connection](/docs/connecting#read-only-connections), you can debug a function or a procedure. Its transaction is read-only, so the first write fails and ends the run.
+
+If someone replaces a function while you debug it, a call that has begun runs on as it was, and the next one runs the new source. Where dbSelect can't tell which of the two a call runs, it marks no line, and tells you that the function was replaced. Stop the run, and debug it again.
 
 ### Triggers and procedures
 

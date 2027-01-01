@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -46,9 +47,8 @@ type plRun struct {
 	helper string
 	// units are the routines met, by oid, nil for one the catalog does not show.
 	units map[uint32]*plUnit
-	// traps are the routines pldbgapi ends the server in (plUnit.traps).
-	traps []*plUnit
-
+	// replaced are the units whose routine was replaced or dropped since.
+	replaced map[uint32]bool
 	// callers are the routines that call each, as far as their text says, and watched those that keep a breakpoint
 	// where no line is (plWatch): they lead to a routine with one. pldbgapi asks as a call begins whether its routine
 	// has any, and never stops in a call whose routine had none, whatever is set later.
@@ -58,8 +58,10 @@ type plRun struct {
 	breakpoints map[plPlace][]string
 	begun, over bool
 	// at is the last stop, and calls are its stack, the outermost first.
-	at      plStopped
-	calls   []plCall
+	at    plStopped
+	calls []plCall
+	// stays is a step that ends in the call it began in, or deeper.
+	stays   bool
 	stopped bool
 	// variables are the last stop's, by frame, as they were read.
 	variables map[uint32][]plVariable
@@ -69,6 +71,9 @@ type plRun struct {
 	err       error
 	wrote     bool
 	notUndone []string
+	// notifies and elsewhere are what the source says of the call and the server does not (plWalk).
+	notifies, elsewhere bool
+	leaves              []string
 }
 
 var _ engine.DebugRun = (*plRun)(nil)
@@ -76,6 +81,8 @@ var _ engine.DebugRun = (*plRun)(nil)
 type plCall struct {
 	routine uint32
 	known   bool
+	// sure is a call that runs the source its unit holds: it was met before its routine was replaced, if it was.
+	sure bool
 	// stops is a call that can be stopped in: its routine had a breakpoint as it began, or it was stepped into.
 	stops bool
 }
@@ -151,6 +158,10 @@ func (r *plRun) execute(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	r.wrote = r.notifies
+	if r.elsewhere {
+		r.notUndone = append(r.notUndone, plElsewhere)
+	}
 	for _, row := range left[0].Rows {
 		r.wrote = r.wrote || string(row[0]) == "t"
 		if row[1] != nil {
@@ -161,8 +172,11 @@ func (r *plRun) execute(ctx context.Context) error {
 }
 
 // plLeftSQL says whether the transaction changed anything, and the sequences it took numbers from, each of which it
-// holds such a lock on.
-const plLeftSQL = `SELECT pg_catalog.txid_current_if_assigned() IS NOT NULL, l.relation::pg_catalog.regclass::text
+// holds such a lock on. What it wrote to a foreign table gives it no id of its own, and only the lock shows it.
+const plLeftSQL = `SELECT pg_catalog.txid_current_if_assigned() IS NOT NULL OR EXISTS (
+    SELECT FROM pg_catalog.pg_locks l JOIN pg_catalog.pg_class c ON c.oid = l.relation
+    WHERE l.pid = pg_catalog.pg_backend_pid() AND l.mode NOT IN ('AccessShareLock', 'RowShareLock') AND c.relkind = 'f'),
+  l.relation::pg_catalog.regclass::text
 FROM (SELECT) one LEFT JOIN (
   SELECT l.relation FROM pg_catalog.pg_locks l JOIN pg_catalog.pg_class c ON c.oid = l.relation
   WHERE l.pid = pg_catalog.pg_backend_pid() AND l.mode = 'RowExclusiveLock' AND c.relkind = 'S') l ON true
@@ -243,7 +257,7 @@ func (r *plRun) Resume(ctx context.Context, step dbselectv1.DebugStep) (engine.D
 	if r.over {
 		return engine.DebugStop{}, engine.ErrDebugEnded
 	}
-	if step == stepInto && len(r.traps) > 0 && (r.begun || r.entry == nil) {
+	if step == stepInto && (r.begun || r.entry == nil) {
 		trap, err := r.trapped(ctx)
 		if err != nil {
 			return engine.DebugStop{}, err
@@ -277,8 +291,11 @@ func (r *plRun) Resume(ctx context.Context, step dbselectv1.DebugStep) (engine.D
 	depth := len(r.at.frames)
 	known := depth > 0 && r.at.whole
 	want, held := r.arms(step)
+	if err := r.spare(ctx, want); err != nil {
+		return engine.DebugStop{}, err
+	}
 	if first && r.helper != "" {
-		r.at, r.calls, r.stopped, depth = plStopped{}, nil, false, 0
+		r.at, r.calls, depth = plStopped{}, nil, 0
 		switch {
 		case step == stepContinue:
 		case r.entry != nil:
@@ -328,19 +345,34 @@ func (r *plRun) begin(ctx context.Context) (stopped bool, err error) {
 // trapped is the routine that a step into may fall into: one that the line reaches as far as its text says, or that
 // something other than a routine's text uses, as a view, a default, or a trigger does.
 func (r *plRun) trapped(ctx context.Context) (*plUnit, error) {
-	if i := slices.IndexFunc(r.traps, func(u *plUnit) bool { return u.used }); i >= 0 {
-		return r.traps[i], nil
+	// They are read at each step: one may have been made since the run began.
+	traps, err := r.d.plTraps(ctx, "true")
+	if err != nil || len(traps) == 0 {
+		return nil, err
+	}
+	if i := slices.IndexFunc(traps, func(u *plUnit) bool { return u.used }); i >= 0 {
+		return traps[i], nil
 	}
 	texts := []plText{{tokens: sqlsplit.Tokens(r.call.Statement, sqlsplit.PostgreSQL)}}
 	if r.begun {
-		u := r.units[r.at.routine]
-		if u == nil || u.err != nil {
-			return r.traps[0], nil
+		frames := r.at.frames[:1]
+		if u := r.unitIn(0); u != nil && u.err == nil && u.body.returnsAt(r.at.line) {
+			// The step goes on into what a caller's line calls next.
+			if frames = r.at.frames; !r.at.whole {
+				return traps[0], nil
+			}
+		} else {
+			texts = nil
 		}
-		texts = nil
-		for _, s := range u.body.statements {
-			if s.line == r.at.line {
-				texts = append(texts, plText{tokens: s.tokens, unit: u})
+		for i, f := range frames {
+			u := r.unitIn(i)
+			if u == nil || u.err != nil {
+				return traps[0], nil
+			}
+			for _, s := range u.body.statements {
+				if s.line == f.line {
+					texts = append(texts, plText{tokens: s.tokens, unit: u})
+				}
 			}
 		}
 	}
@@ -349,15 +381,40 @@ func (r *plRun) trapped(ctx context.Context) (*plUnit, error) {
 		return nil, err
 	}
 	if w.dynamic || w.unread || w.many || len(texts) == 0 {
-		return r.traps[0], nil
+		return traps[0], nil
 	}
-	if i := slices.IndexFunc(r.traps, func(u *plUnit) bool { return w.met[u.oid] }); i >= 0 {
-		return r.traps[i], nil
+	if i := slices.IndexFunc(traps, func(u *plUnit) bool { return w.met[u.oid] }); i >= 0 {
+		return traps[i], nil
 	}
 	return nil, nil
 }
 
+// spare leaves out the breakpoints in a routine that was replaced by one that traps: met, they end the server as well.
+func (r *plRun) spare(ctx context.Context, want map[plPlace]bool) error {
+	routines := map[uint32]bool{}
+	for p := range want {
+		routines[p.routine] = true
+	}
+	if len(routines) == 0 {
+		return nil
+	}
+	traps, err := r.d.plTraps(ctx, "p.oid = ANY($1)", slices.Collect(maps.Keys(routines)))
+	for _, u := range traps {
+		maps.DeleteFunc(want, func(p plPlace, _ bool) bool { return p.routine == u.oid })
+	}
+	return err
+}
+
 func (r *plRun) place() plPlace { return plPlace{r.at.routine, r.at.line} }
+
+// stood is the place as a breakpoint on it is set.
+func (r *plRun) stood() plPlace {
+	at := r.place()
+	if u := r.unitIn(0); u != nil && u.err == nil {
+		at = u.raw(at.line)
+	}
+	return at
+}
 
 // raw is where pldbgapi takes a breakpoint for a line of a unit.
 func (u *plUnit) raw(line int) plPlace {
@@ -384,6 +441,7 @@ func (r *plRun) arms(step dbselectv1.DebugStep) (want map[plPlace]bool, held []b
 	}
 	n := len(r.at.frames)
 	held = make([]bool, n)
+	r.stays = false
 	if step == stepContinue || !r.at.whole {
 		return want, held
 	}
@@ -398,6 +456,7 @@ func (r *plRun) arms(step dbselectv1.DebugStep) (want map[plPlace]bool, held []b
 		// A breakpoint in a routine that calls itself is met by every deeper call, each to be passed by.
 		again := i == 0 && u.recursive() || i > 0 && f.routine == r.at.routine
 		leaves = leaves || i == 0 && ends
+		r.stays = r.stays || i == 0 && !ends && step != stepOut
 		switch {
 		case i == 0 && step == stepInto && u.body.returnsAt(f.line):
 			// The step is kept to the next routine that begins, whatever returns before.
@@ -450,6 +509,12 @@ func (r *plRun) trace(want map[plPlace]bool, held []bool) {
 		r.calls = r.calls[n-1:]
 		n = 1
 	}
+	for i := 0; i < min(n, len(was), len(held)) && was[i].routine == r.calls[i].routine && was[i].known && held[i]; i++ {
+		r.calls[i].sure = was[i].sure
+	}
+	if r.stays && n == len(was) && was[n-1].routine == r.calls[n-1].routine {
+		r.calls[n-1].sure = was[n-1].sure
+	}
 	r.calls[n-1].known = true
 	for i := 0; i < min(n-1, len(was), len(held)) && was[i].routine == r.calls[i].routine && was[i].known && held[i]; i++ {
 		r.calls[i].known = true
@@ -478,7 +543,7 @@ func (r *plRun) ended(ctx context.Context, err error) (engine.DebugStop, error) 
 	switch {
 	case r.err == nil:
 		if r.entry != nil && !r.stopped {
-			r.notUndone = append(r.notUndone, plNeverStopped)
+			_ = r.call.Send.Message(plNeverStopped)
 		}
 		return engine.DebugStop{Returned: dbselectv1.DebugReturned_builder{Wrote: proto.Bool(r.wrote), NotUndone: r.notUndone}.Build()}, nil
 	case r.s.target.Lost() || refused && pg.Severity == "FATAL":
@@ -489,7 +554,7 @@ func (r *plRun) ended(ctx context.Context, err error) (engine.DebugStop, error) 
 	return engine.DebugStop{}, r.err
 }
 
-// plNeverStopped is a call that the debugger let by.
+// plNeverStopped is a call that the debugger let by: not even the first routine, which always stops, did.
 const plNeverStopped = "PostgreSQL ran the routine without a stop: another library that looks into PL/pgSQL, as plprofiler and plpgsql_check do, took the debugger's place. Put plugin_debugger after it in shared_preload_libraries"
 
 // raisedIn are the frames an error's context names.
@@ -499,7 +564,7 @@ func (r *plRun) raisedIn(ctx context.Context, where string) []*dbselectv1.DebugF
 		frames[i].routine = r.s.names[f.name]
 	}
 	r.name(ctx, frames)
-	return r.frames(ctx, frames)
+	return r.frames(ctx, frames, nil)
 }
 
 // name finds the routines of the frames that say only a name, as the login's search_path finds them.
@@ -515,9 +580,13 @@ func (r *plRun) name(ctx context.Context, frames []plFrame) {
 	}
 }
 
-// frames are the stack as it is shown.
-func (r *plRun) frames(ctx context.Context, stack []plFrame) []*dbselectv1.DebugFrame {
+// frames are the stack as it is shown, and calls what is known of it.
+func (r *plRun) frames(ctx context.Context, stack []plFrame, calls []plCall) []*dbselectv1.DebugFrame {
 	r.meet(ctx, stack)
+	r.renew(ctx, stack)
+	for i := range calls {
+		calls[i].sure = calls[i].sure || !r.replaced[calls[i].routine]
+	}
 	var out []*dbselectv1.DebugFrame
 	for i, f := range stack {
 		frame := dbselectv1.DebugFrame_builder{Index: proto.Uint32(uint32(i)), Name: proto.String(f.name), Line: proto.Uint32(0)}.Build()
@@ -527,8 +596,11 @@ func (r *plRun) frames(ctx context.Context, stack []plFrame) []*dbselectv1.Debug
 		if u := r.units[f.routine]; u != nil {
 			frame.SetUnit(u.unit())
 			frame.SetName(u.schema + "." + u.id)
-			if f.line > 0 {
-				frame.SetLine(uint32(f.line + u.offset))
+			if at := len(calls) - 1 - i; !r.replaced[f.routine] || at >= 0 && calls[at].sure {
+				frame.SetVersion(engine.DebugVersion(u.source))
+				if f.line > 0 {
+					frame.SetLine(uint32(f.line + u.offset))
+				}
 			}
 		}
 		out = append(out, frame)
@@ -560,6 +632,45 @@ func (r *plRun) meet(ctx context.Context, stack []plFrame) {
 	}
 }
 
+// renew sees which routines of a stack are no longer the ones that were read.
+func (r *plRun) renew(ctx context.Context, stack []plFrame) {
+	read := map[uint32]string{}
+	for _, f := range stack {
+		if u := r.units[f.routine]; u != nil && !r.replaced[u.oid] {
+			read[u.oid] = u.version
+		}
+	}
+	if len(read) == 0 {
+		return
+	}
+	rows, err := r.d.pool.Query(ctx, "SELECT p.oid, p.xmin::text FROM pg_catalog.pg_proc p WHERE p.oid = ANY($1)", slices.Collect(maps.Keys(read)))
+	if err != nil {
+		return
+	}
+	var oid uint32
+	var version string
+	if _, err := pgx.ForEachRow(rows, []any{&oid, &version}, func() error {
+		if read[oid] == version {
+			delete(read, oid)
+		}
+		return nil
+	}); err != nil {
+		return
+	}
+	for oid := range read {
+		r.replaced[oid] = true
+	}
+}
+
+// unitIn is the unit whose source a frame of the stop runs, nil where that is not known.
+func (r *plRun) unitIn(frame int) *plUnit {
+	routine := r.at.frames[frame].routine
+	if at := len(r.calls) - 1 - frame; r.replaced[routine] && (at < 0 || !r.calls[at].sure) {
+		return nil
+	}
+	return r.units[routine]
+}
+
 // stand puts a breakpoint on the line where a call that may commit by itself is paused. A target that loses its proxy
 // goes on, up to where it sees that its own client is gone or the guard has ended it, and its next line may be a COMMIT.
 // On a breakpoint it waits for the guard instead, where that may take it: see plSession.super.
@@ -567,10 +678,7 @@ func (r *plRun) stand(ctx context.Context) error {
 	if r.transaction() {
 		return nil
 	}
-	at := r.place()
-	if u := r.units[at.routine]; u != nil && u.err == nil {
-		at = u.raw(at.line)
-	}
+	at := r.stood()
 	if r.s.armed[at] {
 		return nil
 	}
@@ -590,7 +698,7 @@ func (r *plRun) paused(ctx context.Context, start bool) (engine.DebugStop, error
 	if err := r.stand(ctx); err != nil {
 		return r.ended(ctx, err)
 	}
-	frames := r.frames(ctx, r.at.frames)
+	frames := r.frames(ctx, r.at.frames, r.calls)
 	for i, f := range frames {
 		f.SetVariablesUnreadable(r.unreadable(i))
 	}
@@ -697,6 +805,8 @@ ORDER BY b.pid`
 
 func (r *plRun) KeepAlive(ctx context.Context) error { return r.s.beat(ctx) }
 
+func (r *plRun) Leaves() []string { return r.leaves }
+
 // Finish commits or rolls back. A call outside a transaction of ours has nothing open.
 func (r *plRun) Finish(ctx context.Context, keep bool) error {
 	pc := r.s.target.conn.PgConn()
@@ -715,6 +825,9 @@ func (r *plRun) Finish(ctx context.Context, keep bool) error {
 	}
 	for _, sql := range statements {
 		if _, err := pc.Exec(ctx, sql).ReadAll(); err != nil {
+			if pc.IsClosed() {
+				err = fmt.Errorf("%w: %w", map[bool]error{true: engine.ErrDebugUnkept, false: engine.ErrConnectionLost}[keep], err)
+			}
 			return err
 		}
 	}

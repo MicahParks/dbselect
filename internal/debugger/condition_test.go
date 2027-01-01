@@ -51,6 +51,8 @@ func TestJudged(t *testing.T) {
 	null := dbselectv1.DebugVariable_builder{Category: number.Enum(), Value: dbselectv1.Cell_builder{IsNull: proto.Bool(true)}.Build()}.Build()
 	char := holding(text, "ab   ")
 	char.SetDataType("CHAR(5)")
+	nocase := holding(text, "Ab c")
+	nocase.SetDataType("citext")
 	cut := holding(text, "abc")
 	cut.SetCut(true)
 	for name, tt := range map[string]struct {
@@ -74,6 +76,8 @@ func TestJudged(t *testing.T) {
 		"not a number":                 {holding(number, "NaN"), notEqual, "1", cannot},
 		"text":                         {holding(text, "it's"), equal, "it's", yes},
 		"text, case":                   {holding(text, "A"), equal, "a", no},
+		"text, without case":           {nocase, equal, "ab C", yes},
+		"text, without case, unlike":   {nocase, notEqual, "AB c", no},
 		"text, a number's form":        {holding(text, "10"), equal, "10.0", no},
 		"text, ordered":                {holding(text, "a"), less, "b", cannot},
 		"text, blanks":                 {holding(text, "ab "), equal, "ab", cannot},

@@ -30,6 +30,8 @@ type plUnit struct {
 	source string
 	offset int
 	body   plBody
+	// sql is the text of a body in SQL.
+	sql string
 	// err is a body that does not read as PL/pgSQL.
 	err error
 	// returns is a routine that hands back one value, which its RETURN gives.
@@ -41,6 +43,8 @@ type plUnit struct {
 	mine, used bool
 	// alone is one whose name no other schema has, so that the name alone says which it is.
 	alone bool
+	// version is the catalog row's, which a CREATE OR REPLACE changes.
+	version string
 }
 
 func (u *plUnit) unit() *dbselectv1.DebugUnit {
@@ -86,6 +90,12 @@ func (u *plUnit) traps() bool {
 	return u.language == plpgsql && u.returns && u.err == nil && u.body.empty()
 }
 
+// plTraps are the routines there are now that trap, of the ones that where picks.
+func (d *PostgreSQL) plTraps(ctx context.Context, where string, args ...any) ([]*plUnit, error) {
+	candidates, err := d.plUnits(ctx, where+` AND l.lanname = 'plpgsql' AND p.prorettype <> 'pg_catalog.void'::pg_catalog.regtype::oid AND p.prosrc !~* '\mreturn\M'`, args...)
+	return slices.DeleteFunc(candidates, func(u *plUnit) bool { return !u.traps() }), err
+}
+
 // colon reports a variable whose name pldbgapi's protocol would cut.
 func (u *plUnit) colon() bool {
 	return slices.ContainsFunc(u.arguments, func(a string) bool { return strings.Contains(a, ":") }) ||
@@ -100,15 +110,17 @@ func (u *plUnit) recursive() bool {
 	})
 }
 
+// plUnitsSQL runs with the login's own search_path, as every query here does: an operator that takes two types as they
+// are is pg_catalog's, and where a cast would be the server's to find, one that anybody made in public comes before it.
 const plUnitsSQL = `
 SELECT p.oid, n.nspname, ` + routineIDSQL + `, p.proname, l.lanname, pg_catalog.pg_get_userbyid(p.proowner), p.prokind = 'p',
        CASE WHEN p.prokind IN ('f', 'p') THEN COALESCE(pg_catalog.pg_get_functiondef(p.oid), '') ELSE '' END, COALESCE(p.prosrc, ''),
-       p.prokind = 'f' AND p.prorettype <> 'pg_catalog.void'::pg_catalog.regtype AND NOT p.proretset AND p.proargmodes IS NULL,
-       p.prorettype IN ('pg_catalog.trigger'::pg_catalog.regtype, 'pg_catalog.event_trigger'::pg_catalog.regtype),
+       p.prokind = 'f' AND p.prorettype <> 'pg_catalog.void'::pg_catalog.regtype::oid AND NOT p.proretset AND p.proargmodes IS NULL,
+       p.prorettype IN ('pg_catalog.trigger'::pg_catalog.regtype::oid, 'pg_catalog.event_trigger'::pg_catalog.regtype::oid),
        COALESCE(p.proargnames, '{}'), ` + routinePathSQL + `,
        r.rolsuper OR p.proowner = r.oid,
-       EXISTS (SELECT FROM pg_catalog.pg_depend d WHERE d.refclassid = 'pg_catalog.pg_proc'::pg_catalog.regclass AND d.refobjid = p.oid),
-       NOT EXISTS (SELECT FROM pg_catalog.pg_proc o WHERE o.proname = p.proname AND o.pronamespace <> p.pronamespace)
+       EXISTS (SELECT FROM pg_catalog.pg_depend d WHERE d.refclassid = 'pg_catalog.pg_proc'::pg_catalog.regclass::oid AND d.refobjid = p.oid),
+       NOT EXISTS (SELECT FROM pg_catalog.pg_proc o WHERE o.proname = p.proname AND o.pronamespace <> p.pronamespace), p.xmin::text
 FROM pg_catalog.pg_proc p
 JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
 JOIN pg_catalog.pg_language l ON l.oid = p.prolang
@@ -124,7 +136,7 @@ func (d *PostgreSQL) plUnits(ctx context.Context, where string, args ...any) ([]
 	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (*plUnit, error) {
 		var u plUnit
 		var source, body string
-		if err := row.Scan(&u.oid, &u.schema, &u.id, &u.name, &u.language, &u.owner, &u.procedure, &source, &body, &u.returns, &u.trigger, &u.arguments, &u.path, &u.mine, &u.used, &u.alone); err != nil {
+		if err := row.Scan(&u.oid, &u.schema, &u.id, &u.name, &u.language, &u.owner, &u.procedure, &source, &body, &u.returns, &u.trigger, &u.arguments, &u.path, &u.mine, &u.used, &u.alone, &u.version); err != nil {
 			return nil, err
 		}
 		if source != "" {
@@ -133,8 +145,12 @@ func (d *PostgreSQL) plUnits(ctx context.Context, where string, args ...any) ([]
 		if at := strings.LastIndex(u.source, body); at > 0 {
 			u.offset = strings.Count(u.source[:at], "\n")
 		}
-		if u.language == plpgsql {
+		switch u.language {
+		case plpgsql:
 			u.body, u.err = readPL(body)
+		case "sql":
+			// A body written BEGIN ATOMIC is no text of its own.
+			u.sql = cmp.Or(body, source)
 		}
 		return &u, nil
 	})
@@ -159,7 +175,7 @@ func (d *PostgreSQL) DebugSource(ctx context.Context, unit *dbselectv1.DebugUnit
 	if err != nil {
 		return nil, err
 	}
-	out := dbselectv1.DebugSource_builder{Unit: u.unit(), Source: proto.String(u.source), Lines: u.lines(), Undebuggable: proto.String(u.undebuggable())}.Build()
+	out := dbselectv1.DebugSource_builder{Unit: u.unit(), Source: proto.String(u.source), Version: proto.String(engine.DebugVersion(u.source)), Lines: u.lines(), Undebuggable: proto.String(u.undebuggable())}.Build()
 	if u.source == "" {
 		out.SetUnreadable("PostgreSQL writes no source for an aggregate or a window function")
 	}
@@ -198,10 +214,10 @@ SELECT r.rolsuper, r.rolname, COALESCE(n.nspname, ''), COALESCE(e.extversion, ''
        COALESCE((SELECT s.setting FROM pg_catalog.pg_settings s WHERE s.name = 'shared_preload_libraries'), ''),
        EXISTS (SELECT FROM pg_catalog.pg_cast c JOIN pg_catalog.pg_proc p ON p.oid = c.castfunc JOIN pg_catalog.pg_language l ON l.oid = p.prolang WHERE l.lanname NOT IN ('c', 'internal'))
        OR EXISTS (
-         SELECT FROM pg_catalog.pg_constraint c JOIN pg_catalog.pg_depend d ON d.classid = 'pg_catalog.pg_constraint'::pg_catalog.regclass AND d.objid = c.oid
-         LEFT JOIN pg_catalog.pg_operator o ON d.refclassid = 'pg_catalog.pg_operator'::pg_catalog.regclass AND o.oid = d.refobjid
+         SELECT FROM pg_catalog.pg_constraint c JOIN pg_catalog.pg_depend d ON d.classid = 'pg_catalog.pg_constraint'::pg_catalog.regclass::oid AND d.objid = c.oid
+         LEFT JOIN pg_catalog.pg_operator o ON d.refclassid = 'pg_catalog.pg_operator'::pg_catalog.regclass::oid AND o.oid = d.refobjid
          JOIN pg_catalog.pg_proc p ON p.oid = COALESCE(o.oprcode::oid, d.refobjid) JOIN pg_catalog.pg_language l ON l.oid = p.prolang
-         WHERE c.contypid <> 0 AND (d.refclassid = 'pg_catalog.pg_proc'::pg_catalog.regclass OR o.oid IS NOT NULL) AND l.lanname NOT IN ('c', 'internal'))
+         WHERE c.contypid <> 0::oid AND (d.refclassid = 'pg_catalog.pg_proc'::pg_catalog.regclass::oid OR o.oid IS NOT NULL) AND l.lanname NOT IN ('c', 'internal'))
 FROM pg_catalog.pg_roles r
 LEFT JOIN pg_catalog.pg_extension e ON e.extname = 'pldbgapi'
 LEFT JOIN pg_catalog.pg_namespace n ON n.oid = e.extnamespace
@@ -353,7 +369,9 @@ type plWalk struct {
 	tables    []*dbselectv1.DebugTable
 	notUndone []string
 	commits   bool
-	met       map[uint32]bool
+	// notifies is a notification, which the transaction sends and has no id for.
+	notifies bool
+	met      map[uint32]bool
 	// callers are the routines in PL/pgSQL whose text calls each.
 	callers map[uint32][]uint32
 	// dynamic is SQL made as it runs, unread a routine whose text is none of PostgreSQL's SQL, and many more routines
@@ -372,7 +390,7 @@ func (w plWalk) more() string {
 	if w.many {
 		why = append(why, "the routines past the first 200")
 	}
-	return "These are what the source names. A foreign key's cascade, a view, and a rule may reach others" + map[bool]string{true: ", and so may " + strings.Join(why, ", ")}[len(why) > 0]
+	return "These are what the source names. A foreign key's cascade, a view, a rule, a default, and an operator may reach others" + map[bool]string{true: ", and so may " + strings.Join(why, ", ")}[len(why) > 0]
 }
 
 const plWalkMost = 200
@@ -393,9 +411,36 @@ func (u *plUnit) texts() []plText {
 		out = append(out, plText{tokens: d.tokens, unit: u})
 	}
 	if u.language == "sql" {
-		out = []plText{{tokens: sqlsplit.Tokens(u.source, sqlsplit.PostgreSQL), unit: u}}
+		out = []plText{{tokens: sqlsplit.Tokens(u.sql, sqlsplit.PostgreSQL), unit: u}}
 	}
 	return out
+}
+
+// inside is the SQL of a DO's block, and read whether all of it was.
+func (t plText) inside() (texts []plText, read bool) {
+	if plWord(t.tokens, 0) != "DO" {
+		return nil, true
+	}
+	for i, token := range t.tokens {
+		if token.Kind != sqlsplit.Literal || plWord(t.tokens, i-1) == "LANGUAGE" {
+			continue
+		}
+		body, err := readPL(plLiteral(token.Text))
+		if err != nil {
+			return nil, false
+		}
+		block := plUnit{body: body}
+		for _, inner := range block.texts() {
+			more, read := inner.inside()
+			if !read {
+				return nil, false
+			}
+			inner.unit = t.unit
+			texts = append(append(texts, inner), more...)
+		}
+		return texts, true
+	}
+	return nil, false
 }
 
 // walk follows SQL through the routines it calls and the triggers of the tables it writes to, a wave of texts at a time:
@@ -405,6 +450,10 @@ func (d *PostgreSQL) walk(ctx context.Context, wave ...plText) (plWalk, error) {
 	written := map[uint32]*dbselectv1.DebugTable{}
 	for len(wave) > 0 {
 		var names plNames
+		for _, t := range wave {
+			inside, read := t.inside()
+			wave, w.unread = append(wave, inside...), w.unread || !read
+		}
 		uses := make([][]plUse, len(wave))
 		for i, t := range wave {
 			var dynamic bool
@@ -425,8 +474,13 @@ func (d *PostgreSQL) walk(ctx context.Context, wave ...plText) (plWalk, error) {
 			for _, use := range uses[i] {
 				var reached []*plUnit
 				if use.verb == callVerb {
-					if name := plFold(use.name[len(use.name)-1]); name == "nextval" || name == "setval" {
+					switch name := plFold(use.name[len(use.name)-1]); name {
+					case "nextval", "setval":
 						w.undone(plSequence)
+					case "dblink", "dblink_exec", "dblink_send_query":
+						w.undone(plElsewhere)
+					case plNotify:
+						w.notifies = true
 					}
 					reached = names.called(use, schemas)
 				} else if table := names.table(use, schemas); table != nil {
@@ -475,7 +529,12 @@ func (d *PostgreSQL) walk(ctx context.Context, wave ...plText) (plWalk, error) {
 	return w, nil
 }
 
-const plSequence = "Numbers taken from a sequence"
+const (
+	plSequence = "Numbers taken from a sequence"
+	// plElsewhere commits in a session of its own.
+	plElsewhere = "What it does through dblink"
+	plNotify    = "pg_notify"
+)
 
 func (w *plWalk) commit(u *plUnit) {
 	w.commits = true
@@ -617,7 +676,7 @@ func (d *PostgreSQL) OpenDebug(ctx context.Context, call engine.DebugCall) (engi
 		return nil, err
 	}
 	problems := d.problems(server)
-	r := &plRun{d: d, call: call, units: map[uint32]*plUnit{}, watched: map[uint32]bool{}, done: make(chan struct{})}
+	r := &plRun{d: d, call: call, units: map[uint32]*plUnit{}, replaced: map[uint32]bool{}, watched: map[uint32]bool{}, done: make(chan struct{})}
 	if call.Routine != nil {
 		var more []*dbselectv1.DebugProblem
 		r.entry, more, err = d.debugged(ctx, server, call.Routine.GetSchema(), call.Routine.GetId())
@@ -632,10 +691,6 @@ func (d *PostgreSQL) OpenDebug(ctx context.Context, call engine.DebugCall) (engi
 	if len(problems) > 0 {
 		return nil, errors.New(problems[0].GetMessage())
 	}
-	candidates, err := d.plUnits(ctx, `l.lanname = 'plpgsql' AND p.prorettype <> 'pg_catalog.void'::pg_catalog.regtype AND p.prosrc !~* '\mreturn\M'`)
-	if err != nil {
-		return nil, err
-	}
 	texts := []plText{{tokens: sqlsplit.Tokens(call.Statement, sqlsplit.PostgreSQL)}}
 	if r.entry != nil {
 		texts = r.entry.texts()
@@ -644,8 +699,7 @@ func (d *PostgreSQL) OpenDebug(ctx context.Context, call engine.DebugCall) (engi
 	if err != nil {
 		return nil, err
 	}
-	r.callers = w.callers
-	r.traps = slices.DeleteFunc(candidates, func(u *plUnit) bool { return !u.traps() })
+	r.callers, r.notifies, r.elsewhere, r.leaves = w.callers, w.notifies, slices.Contains(w.notUndone, plElsewhere), w.notUndone
 	r.s = &plSession{d: d, schema: server.quoted, super: server.super, role: server.role, traps: server.traps}
 	if err := r.open(ctx, server.temporary && !d.info.ReadOnly); err != nil {
 		stopCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), cancelFor)
@@ -662,7 +716,7 @@ func (r *plRun) open(ctx context.Context, temporary bool) error {
 		return err
 	}
 	target := r.s.target.conn.PgConn()
-	first := "'pg_temp.dbselect_debug'::pg_catalog.regproc"
+	first := "'pg_temp.dbselect_debug'::pg_catalog.regproc::oid"
 	if temporary {
 		// Its RETURN is written out: pldbgapi forgets a step into at one PL/pgSQL adds.
 		if _, err := target.Exec(ctx, "CREATE FUNCTION pg_temp.dbselect_debug() RETURNS void LANGUAGE plpgsql AS 'BEGIN RETURN; END'").ReadAll(); err != nil {
@@ -670,7 +724,7 @@ func (r *plRun) open(ctx context.Context, temporary bool) error {
 		}
 		r.helper = "SELECT pg_temp.dbselect_debug()"
 	} else {
-		first = fmt.Sprint(r.entry.oid)
+		first = fmt.Sprintf("%d::oid", r.entry.oid)
 	}
 	_, err := target.Exec(ctx, fmt.Sprintf("SELECT %s.pldbg_oid_debug(%s)", r.s.schema, first)).ReadAll()
 	return err

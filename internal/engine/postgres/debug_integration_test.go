@@ -97,6 +97,8 @@ type debugged struct {
 	run engine.DebugRun
 	// cut is a run whose way to the server is gone for good.
 	cut bool
+	// version is of the source the innermost frame of the last stop is in.
+	version string
 
 	mu       sync.Mutex
 	messages []string
@@ -181,6 +183,9 @@ func (g *debugged) resume(step dbselectv1.DebugStep) string {
 	if err != nil {
 		return "error " + err.Error()
 	}
+	if frames := stop.Paused.GetFrames(); len(frames) > 0 {
+		g.version = frames[0].GetVersion()
+	}
 	return stopped(stop)
 }
 
@@ -233,6 +238,15 @@ func (g *debugged) breakAt(places ...string) []string {
 		out = append(out, fmt.Sprintf("%s %d %s", strings.ToLower(strings.TrimPrefix(b.GetState().String(), "DEBUG_BREAKPOINT_STATE_")), b.GetLine(), b.GetWhy()))
 	}
 	return out
+}
+
+// setTo sets a variable of the innermost frame, and returns what it then shows.
+func (g *debugged) setTo(path, text string) string {
+	v, err := g.run.SetVariable(g.t.Context(), 0, path, dbselectv1.Cell_builder{Text: proto.String(text)}.Build())
+	if err != nil {
+		return "error " + err.Error()
+	}
+	return v.GetPath() + "=" + v.GetValue().GetText()
 }
 
 func (g *debugged) variables(frame uint32) string {

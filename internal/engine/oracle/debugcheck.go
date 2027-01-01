@@ -46,9 +46,19 @@ SELECT object_name, object_type, 'x' FROM all_objects
 WHERE owner = :1 AND object_name IN (%s) AND object_type IN ('FUNCTION', 'PROCEDURE', 'PACKAGE', 'TYPE', 'TABLE', 'VIEW')
   AND owner NOT IN (SELECT username FROM all_users WHERE oracle_maintained = 'Y')`
 
+	// namesOnly is what a check by names cannot say.
+	namesOnly = "These are what the source names. A foreign key's cascade, a view, and a default may reach others."
+
 	grantsSession = "GRANT DEBUG CONNECT SESSION TO "
 	onlyCode      = "only a query, a write, a call, or a block runs code to debug"
 )
+
+// definitions are the statements that commit what was written before them.
+var definitions = []string{"CREATE", "ALTER", "DROP", "TRUNCATE", "RENAME", "GRANT", "REVOKE", "COMMENT", "ANALYZE", "AUDIT", "PURGE", "FLASHBACK"}
+
+// committing are Oracle's own packages that commit in what they do.
+var committing = []string{"DBMS_STATS", "DBMS_MVIEW", "DBMS_SNAPSHOT", "DBMS_REFRESH", "DBMS_REDEFINITION", "DBMS_SCHEDULER", "DBMS_AQADM", "DBMS_RLS", "DBMS_DDL", "DBMS_UTILITY",
+	"DBMS_SPM", "DBMS_TRANSACTION", "CTX_DDL", "DBMS_PARALLEL_EXECUTE"}
 
 // part is code a call may run: a whole unit, or the scope of a routine of it.
 type part struct {
@@ -186,7 +196,7 @@ func (d *DB) CheckDebug(ctx context.Context, call *dbselectv1.DebugCall) (*dbsel
 		problem(p)
 	}
 	out.SetTables(r.tables)
-	out.SetMoreTables(strings.Join(r.more, " "))
+	out.SetMoreTables(strings.Join(append([]string{namesOnly}, r.more...), " "))
 	out.SetNotUndone(r.kept)
 	prepared, err := g.stillPrepared(ctx, r.units)
 	if err != nil {
@@ -315,13 +325,35 @@ func (g *debugging) reach(ctx context.Context, start callStart) (*reach, error) 
 		next = nil
 		for _, c := range found {
 			for _, kind := range c.bodies() {
-				if u := g.units[entry{c.owner, c.name, kind}]; u != nil {
+				u := g.units[entry{c.owner, c.name, kind}]
+				if u != nil && u.unreadable == "" {
 					next = append(next, partsOf(u, c.routine)...)
+				} else if u != nil || g.hides(c) {
+					name := c.owner + "." + c.name
+					r.note(&r.more, name+" shows this login none of its code, which may write to other tables.")
+					r.note(&r.kept, "what "+name+" commits, whose code this login may not read")
+				}
+				if u != nil && u.unreadable != "" && !slices.Contains(r.units, u) {
+					r.units = append(r.units, u)
 				}
 			}
 		}
 	}
 	return r, nil
+}
+
+// hides reports a routine whose package declares it and shows no body: one without a body declares none.
+func (g *debugging) hides(c called) bool {
+	spec := g.units[entry{c.owner, c.name, packageKind}]
+	if c.kind != packageKind || spec == nil || c.routine == "" {
+		return false
+	}
+	for i := range spec.code.tokens {
+		if word := spec.code.word(i); (word == "PROCEDURE" || word == "FUNCTION") && spec.code.name(i+1) == c.routine {
+			return true
+		}
+	}
+	return false
 }
 
 // called is code a part of a call names, and the routine of it where it is a package.
@@ -485,10 +517,26 @@ func (r *reach) scan(p part) (calls []called, tables []*dbselectv1.DebugTable) {
 		where = in.owner + "." + in.name
 	}
 	at := func(i int) string { return where + ", line " + strconv.Itoa(c.line(i)) }
+	onLine := func(i int) string {
+		if in.kind == "" {
+			return "line " + strconv.Itoa(c.line(i)) + " of the statement"
+		}
+		return "line " + strconv.Itoa(c.line(i)) + " of " + where
+	}
 	table := func(i int, verb string) {
-		owner, name := "", c.name(i)
+		if c.mark(i, "(") {
+			// A write to a query is one to its table.
+			for depth := c.tokens[i].Depth; i < len(c.tokens) && (!c.mark(i, ")") || c.tokens[i].Depth != depth) && c.word(i-1) != "FROM"; {
+				i++
+			}
+		}
+		owner, name, end := "", c.name(i), i+1
 		if c.mark(i+1, ".") {
-			owner, name = name, c.name(i+2)
+			owner, name, end = name, c.name(i+2), i+3
+		}
+		if name != "" && c.mark(end, "@") {
+			r.note(&r.more, at(i)+" writes to "+name+" in another database.")
+			return
 		}
 		if e, ok := r.resolve(in, owner, name, "TABLE", "VIEW"); ok {
 			t := dbselectv1.DebugTable_builder{Schema: proto.String(e.owner), Name: proto.String(e.name), Writes: []string{verb}}
@@ -547,19 +595,28 @@ func (r *reach) scan(p part) (calls []called, tables []*dbselectv1.DebugTable) {
 			}
 		case "COMMIT":
 			if !c.mark(i+1, "=") && !c.mark(i+1, ":") {
-				r.note(&r.kept, at(i)+": a COMMIT keeps all that was written before it.")
+				r.note(&r.kept, "what was written before the COMMIT on "+onLine(i))
 			}
 		case "AUTONOMOUS_TRANSACTION":
-			r.note(&r.kept, at(i)+": an autonomous transaction keeps what it writes.")
+			r.note(&r.kept, "what the autonomous transaction on "+onLine(i)+" writes")
 		case "IMMEDIATE":
 			if c.word(i-1) == "EXECUTE" {
 				r.note(&r.more, at(i)+" runs SQL it builds as it runs, which may write to other tables and may commit.")
+				if verb, known := c.commits(i + 1); verb != "" {
+					r.note(&r.kept, "what was written before the "+verb+" on "+onLine(i)+", which commits")
+				} else if !known {
+					r.note(&r.kept, "what the SQL built on "+onLine(i)+" may commit")
+				}
 			}
 		case "DBMS_SQL":
 			r.note(&r.more, at(i)+" runs SQL through DBMS_SQL, which may write to other tables and may commit.")
+			r.note(&r.kept, "what the SQL run through DBMS_SQL on "+onLine(i)+" may commit")
 		}
 		if c.word(i) == "NEXTVAL" && field {
-			r.note(&r.kept, "The numbers it takes from the sequence "+c.name(i-2)+" stay taken.")
+			r.note(&r.kept, "the numbers taken from the sequence "+c.name(i-2))
+		}
+		if slices.Contains(committing, c.word(i)) && c.mark(i+1, ".") {
+			r.note(&r.kept, "what "+c.word(i)+" may commit, called on "+onLine(i))
 		}
 		if found, ok := r.call(p, i, name, field); ok {
 			calls = append(calls, found)

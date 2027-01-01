@@ -90,6 +90,23 @@ func (p *program) name(i int) string {
 	return folded(p.tokens[i].Name(sqlsplit.Oracle))
 }
 
+// commits is the verb of the definition a literal at the i-th token holds, which Oracle commits before: empty where it
+// holds none. known is false where more than a literal makes the statement.
+func (p *program) commits(i int) (verb string, known bool) {
+	if i >= len(p.tokens) || p.tokens[i].Kind != sqlsplit.Literal || p.mark(i+1, "|") {
+		return "", false
+	}
+	words := sqlsplit.Words(strings.TrimLeft(p.tokens[i].Text, "nNqQ'[{(<! \t\r\n"), sqlsplit.Oracle, 2)
+	if len(words) == 0 {
+		return "", false
+	}
+	verb = strings.ToUpper(words[0])
+	if !slices.Contains(definitions, verb) || verb == "ALTER" && len(words) > 1 && slices.Contains([]string{"SESSION", "SYSTEM"}, strings.ToUpper(words[1])) {
+		return "", true
+	}
+	return verb, true
+}
+
 // line is the line the i-th token stands on, from 1.
 func (p *program) line(i int) int {
 	if len(p.tokens) == 0 {

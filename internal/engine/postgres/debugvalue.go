@@ -51,7 +51,7 @@ const (
 
 // unreadable says why a frame's variables cannot be read.
 func (r *plRun) unreadable(frame int) string {
-	u := r.units[r.at.frames[frame].routine]
+	u := r.unitIn(frame)
 	switch {
 	case !r.known(frame):
 		return "the run has not stopped in this call, and PostgreSQL's debugger reads the variables of one it has stopped in: put a breakpoint in it, or step from it into the routine it calls"
@@ -124,7 +124,7 @@ func (r *plRun) list(ctx context.Context, frame uint32) ([]plVariable, error) {
 	if err != nil {
 		return nil, err
 	}
-	if u := r.units[r.at.frames[frame].routine]; u != nil {
+	if u := r.unitIn(int(frame)); u != nil {
 		has := func(name string, line int) bool {
 			return slices.ContainsFunc(vars, func(v plVariable) bool { return v.name == name && v.line == line })
 		}
@@ -168,7 +168,7 @@ func (r *plRun) shown(frame uint32, v plVariable) *dbselectv1.DebugVariable {
 		Scope: dbselectv1.DebugVariableScope_DEBUG_VARIABLE_SCOPE_LOCAL.Enum(), Category: v.category.Enum(),
 		Unshown: proto.String(v.unshown), Cut: proto.Bool(v.cut), Unsettable: proto.String(v.unsettable()),
 	}.Build()
-	u := r.units[r.at.frames[frame].routine]
+	u := r.unitIn(int(frame))
 	switch {
 	case v.unshown == plUnshownTrigger:
 		out.SetScope(dbselectv1.DebugVariableScope_DEBUG_VARIABLE_SCOPE_ROW)
@@ -207,7 +207,7 @@ func (r *plRun) Variables(ctx context.Context, frame uint32, path string, skip, 
 	for _, v := range vars {
 		page.Variables = append(page.Variables, r.shown(frame, v))
 	}
-	if r.units[r.at.frames[frame].routine] == nil {
+	if r.unitIn(int(frame)) == nil {
 		page.Incomplete = "a record or a row would be missing: the source of this code cannot be read"
 	}
 	return page, nil
@@ -231,6 +231,31 @@ func (r *plRun) Variable(ctx context.Context, frame uint32, path string) (*dbsel
 	return r.shown(frame, v), nil
 }
 
+// quiet takes off the breakpoints that the next Resume sets again, but for one the target has to stand on (plRun.stand).
+// A domain's check is the customer's code, and one that stopped as a value is set would answer in the value's place.
+func (r *plRun) quiet(ctx context.Context) error {
+	if !r.s.traps {
+		return nil
+	}
+	at := r.stood()
+	var drop []plPlace
+	for p := range r.s.armed {
+		if p != at || r.transaction() {
+			drop = append(drop, p)
+		}
+	}
+	if len(drop) == 0 {
+		return nil
+	}
+	if _, err := r.s.command(ctx, r.s.each("drop_breakpoint", drop)); err != nil {
+		return err
+	}
+	for _, p := range drop {
+		delete(r.s.armed, p)
+	}
+	return nil
+}
+
 // SetVariable deposits the value as a literal. Anything else in its place is run as an expression, in which a name
 // ends PostgreSQL 18 and later. The comment keeps pldbgapi from storing a refused value's own quotes with it.
 func (r *plRun) SetVariable(ctx context.Context, frame uint32, path string, value *dbselectv1.Cell) (*dbselectv1.DebugVariable, error) {
@@ -252,6 +277,9 @@ func (r *plRun) SetVariable(ctx context.Context, frame uint32, path string, valu
 		line = -1
 	}
 	delete(r.variables, frame)
+	if err := r.quiet(ctx); err != nil {
+		return nil, err
+	}
 	rows, err := r.s.command(ctx, "SELECT "+r.s.call("deposit_value", fmt.Sprintf("%s, %d, %s", literal(v.name), line, literal("/*'*/"+to))))
 	if err != nil {
 		return nil, err

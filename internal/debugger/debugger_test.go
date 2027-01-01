@@ -3,6 +3,7 @@ package debugger
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"sync"
@@ -145,6 +146,8 @@ func (f *fakeRun) KeepAlive(context.Context) error {
 	}
 	return f.aliveErr
 }
+
+func (f *fakeRun) Leaves() []string { return []string{"what it commits"} }
 
 func (f *fakeRun) Finish(_ context.Context, keep bool) error {
 	if keep {
@@ -315,6 +318,24 @@ func TestRun(t *testing.T) {
 			events: "started running returned FAILED",
 			did:    "breakpoints CONTINUE commit stop",
 		},
+		"lost before the commit": {
+			stops:  []engine.DebugStop{returnedStop(true)},
+			finish: engine.ErrConnectionLost,
+			do:     func(t *testing.T, s *started) { _, _ = s.End(t.Context(), true) },
+			events: "started running returned LOST",
+			did:    "breakpoints CONTINUE commit stop",
+		},
+		"lost in the commit": {
+			stops:  []engine.DebugStop{returnedStop(true)},
+			finish: fmt.Errorf("%w: reset", engine.ErrDebugUnkept),
+			do: func(t *testing.T, s *started) {
+				if end, err := s.End(t.Context(), true); err != nil || !end.GetKeptUnknown() {
+					t.Errorf("a commit without an answer: %v %v", end, err)
+				}
+			},
+			events: "started running returned LOST",
+			did:    "breakpoints CONTINUE commit stop",
+		},
 		"left paused": {
 			stops:  []engine.DebugStop{pausedStop()},
 			opts:   Options{StopAtStart: true},
@@ -419,6 +440,9 @@ func TestRun(t *testing.T) {
 				}
 				if got := strings.Join(f.run.done(), " "); got != tt.did {
 					t.Errorf("the engine did:\n got %s\nwant %s", got, tt.did)
+				}
+				if before := !strings.Contains(tt.events, "RETURNED") && !strings.Contains(tt.events, "returned"); before != (len(s.last.GetNotUndone()) == 1) {
+					t.Errorf("not undone: %q", s.last.GetNotUndone())
 				}
 				if s.last.GetKept() != tt.kept || s.last.GetLeft() != tt.left {
 					t.Errorf("ended: %v", s.last)

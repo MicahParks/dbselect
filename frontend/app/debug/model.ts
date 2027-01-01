@@ -268,7 +268,7 @@ export interface Session {
   endTime?: number;
   /** stops counts the pauses, so what is read at one is not taken for another's. */
   stops: number;
-  /** wrote is false where a returned routine changed nothing. */
+  /** wrote is false where a returned routine left nothing open: it changed nothing, or committed what it changed. */
   wrote: boolean;
   notUndone: string[];
   ended?: DebugEnded;
@@ -514,7 +514,7 @@ export function outcomeOf(
         ? { word: "rolled back", says: `It returned. ${undone}`, tone: "neutral" }
         : {
             word: "returned",
-            says: "It returned. It changed nothing, so there was nothing to keep.",
+            says: "It returned with no change left open, so there was nothing to keep or roll back.",
             tone: "neutral",
           };
     case DebugEndReason.FAILED:
@@ -528,6 +528,13 @@ export function outcomeOf(
         tone: "warning",
       };
     case DebugEndReason.LOST:
+      if (ended.keptUnknown) {
+        return {
+          word: "not known",
+          says: "Its connection ended as it was committed: what it wrote may be kept, or rolled back.",
+          tone: "danger",
+        };
+      }
       return {
         word: "lost",
         says: committed

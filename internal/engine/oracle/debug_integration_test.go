@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"google.golang.org/protobuf/proto"
 
@@ -219,14 +220,18 @@ func TestDebugStays(t *testing.T) {
 		prepare(t, owner, routineUnit("WAITS"))
 		d := debugSuite(t, owner, system)
 		// 18c now and then takes a break as it waits for a row lock, and no later release does.
-		d.Stays = true
+		d.Stays, d.LateBreak = true, s.major == 18
 		enginetest.DebugWaits(t, d)
 	})
 }
 
 // TestDebugDeaf is a network that is lost and says so to neither end: the server ends the run by itself, and the app
 // gives it up.
-func TestDebugDeaf(t *testing.T) {
+func TestDebugDeaf(t *testing.T) { throughMute(t, enginetest.DebugDeaf) }
+
+func TestDebugUnanswered(t *testing.T) { throughMute(t, enginetest.DebugUnanswered) }
+
+func throughMute(t *testing.T, test func(t *testing.T, d enginetest.Debugging, mute *enginetest.Mute)) {
 	eachEnd(t, func(t *testing.T, s server) {
 		owner, system := debugDB(t, s, debugRights, debugObjects...)
 		prepare(t, owner, routineUnit("WORK"), routineUnit("INNER_F"))
@@ -234,7 +239,7 @@ func TestDebugDeaf(t *testing.T) {
 		raw := strings.Replace(enginetest.As(t, s.url(), debugOwner, enginetest.LoginPassword), "localhost:"+strconv.Itoa(int(s.port)), mute.Address, 1)
 		d := debugSuite(t, owner, system)
 		d.DB = enginetest.OpenURL(t, Driver{}, raw)
-		enginetest.DebugDeaf(t, d, mute)
+		test(t, d, mute)
 	})
 }
 
@@ -267,6 +272,7 @@ const debugShapes = `CREATE PACKAGE BODY shapes AS
     nat NVARCHAR2(10) := N'x';
     long_ VARCHAR2(32767) := RPAD('x', 5000, 'y');
     nothing VARCHAR2(10);
+    parted VARCHAR2(20) := 'a' || CHR(30) || 'b' || CHR(27) || '0' || CHR(31) || 'c';
     "Odd One" NUMBER := 9; "Odd" NUMBER := 8;
     cur SYS_REFCURSOR;
     x NUMBER := 1;
@@ -337,7 +343,7 @@ func TestDebugVariables(t *testing.T) {
 		for path, want := range map[string]string{
 			"": "WHO=ada N=1 L={0} REC={0} OWN={0} SPEC={0} M={3} SM={0} RECS={1} NEST={0} LIST={2} LISTS={2} NONE=NULL LINE={0} PRICED=2.5 OF_C={0} " +
 				"PT={0} PTS={1} FLAG=true DAY=2024-02-03 00:00:00 AT_=2024-01-02 03:04:05.678 SPAN=+01 02:03:04.000000 BIG=clob text BIN=? RAW_=\\x00ff " +
-				"NAT=? LONG_=? NOTHING=NULL Odd One=? Odd=8 CUR=? X=? I=1 R={0} X=inner HIDDEN=101 MOST=7 COUNTER=3",
+				"NAT=? LONG_=? NOTHING=NULL PARTED=a\x1eb\x1b0\x1fc Odd One=? Odd=8 CUR=? X=? I=1 R={0} X=inner HIDDEN=101 MOST=7 COUNTER=3",
 			"rec":      "A=1 B=bee c d=?",
 			"own":      "WHO=me DAY=NULL",
 			"spec":     "A=11",
@@ -401,6 +407,48 @@ func TestDebugVariables(t *testing.T) {
 		}
 		if _, err := run.End(t.Context(), false); err != nil {
 			t.Error(err)
+		}
+	})
+}
+
+// TestDebugPinned is the code a paused run is in, which nobody compiles meanwhile: who waits for it is told.
+func TestDebugPinned(t *testing.T) {
+	eachEnd(t, func(t *testing.T, s server) {
+		owner, system := debugDB(t, s, debugRights, debugObjects...)
+		prepare(t, owner, routineUnit("WORK"))
+		d := debugSuite(t, owner, system)
+		run := enginetest.StartDebug(t, owner, d.Call, debugger.Options{Breakpoints: []*dbselectv1.DebugBreakpoint{d.At(t, d.Unit, "call")}})
+		run.Paused(t)
+		waiting := func() uint32 {
+			holds, err := run.Holds(t.Context())
+			if err != nil {
+				t.Fatal(err)
+			}
+			locks := holds.GetLocks()
+			if len(locks) == 0 || locks[len(locks)-1].GetMode() != "library cache pin" {
+				t.Fatalf("it holds %v", locks)
+			}
+			return locks[len(locks)-1].GetWaiting()
+		}
+		if n := waiting(); n != 0 {
+			t.Errorf("%d sessions wait for its code", n)
+		}
+		compiled := make(chan error, 1)
+		other := enginetest.OpenURL(t, Driver{}, enginetest.As(t, s.url(), debugOwner, enginetest.LoginPassword)).(*DB)
+		go func() {
+			_, err := other.db.ExecContext(t.Context(), "ALTER PROCEDURE work COMPILE")
+			compiled <- err
+		}()
+		for began := time.Now(); waiting() != 1; time.Sleep(100 * time.Millisecond) {
+			if time.Since(began) > 20*time.Second {
+				t.Fatal("nobody waits for its code")
+			}
+		}
+		if _, err := run.End(t.Context(), false); err != nil {
+			t.Error(err)
+		}
+		if err := <-compiled; err != nil {
+			t.Errorf("compiled once it ended: %v", err)
 		}
 	})
 }

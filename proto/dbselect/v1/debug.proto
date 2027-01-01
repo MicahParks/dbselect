@@ -76,6 +76,8 @@ message DebugSource {
   // where preparable is set.
   string undebuggable = 5;
   bool preparable = 6;
+  // version tells source from another of the same unit.
+  string version = 7;
 }
 
 // DebugCall is what is debugged.
@@ -326,6 +328,9 @@ message DebugFrame {
   uint32 line = 5;
   // variables_unreadable says why ListDebugVariables reads none of this frame.
   string variables_unreadable = 6;
+  // version is that of the DebugSource line counts in. It is empty where the unit is set and was replaced under the run:
+  // which of its sources this call runs is not known, and line is zero.
+  string version = 7;
 }
 
 // DebugRunning follows each resume, and comes again when a field of it changes: every two seconds at most, and before
@@ -340,7 +345,7 @@ message DebugRunning {
 // DebugReturned is a routine that ran to its end, its transaction still open. EndDebug keeps what it wrote or rolls it
 // back.
 message DebugReturned {
-  // wrote is false where the server says the transaction changed nothing.
+  // wrote is false where the transaction has nothing open: the routine changed nothing, or committed what it changed.
   bool wrote = 1;
   // not_undone is what a rollback leaves now.
   repeated string not_undone = 2;
@@ -372,6 +377,8 @@ message DebugEnded {
   // left is what the run could not take off the server yet, and when that goes: a session that waits for another's lock.
   // Empty where nothing is left.
   string left = 6;
+  // kept_unknown is a COMMIT that was sent and not answered: what the routine wrote may be committed or rolled back.
+  bool kept_unknown = 7;
 }
 
 enum DebugStep {

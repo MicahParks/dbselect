@@ -473,7 +473,7 @@ func (s *plSession) disarm() string {
 		if p.line != plEntry {
 			line = fmt.Sprintf(" AND p.linenumber = %d", p.line+1)
 		}
-		fmt.Fprintf(&out, ", CASE WHEN p.func = %d%s THEN %s END", p.routine, line, s.call("drop_breakpoint", fmt.Sprintf("p.func, %d", p.line)))
+		fmt.Fprintf(&out, ", CASE WHEN p.func = %d::oid%s THEN %s END", p.routine, line, s.call("drop_breakpoint", fmt.Sprintf("p.func, %d", p.line)))
 	}
 	return out.String()
 }
@@ -485,7 +485,7 @@ func (s *plSession) disarm() string {
 // too long to be one is told of in a notice, whose context is the stack. The comment before it keeps pldbgapi from trying
 // the value again as a quoted text.
 func (s *plSession) markSQL() string {
-	value := "/*'*/'1e999'::float8 AS " + markName(s.mark)
+	value := "/*'*/'1e999'::pg_catalog.float8 AS " + markName(s.mark)
 	return "SELECT " + s.call("deposit_value", "'found', -1, "+literal(value))
 }
 
@@ -500,7 +500,7 @@ func markName(mark int) string {
 func (s *plSession) itself(ctx context.Context) (bool, error) {
 	s.mark += 2
 	yes, no := s.mark-1, s.mark
-	value := fmt.Sprintf("/*'*/pg_catalog.concat(pg_catalog.to_regtype(CASE WHEN current_user = %s THEN '%s' ELSE '%s' END), 'x')", literal(s.role), markName(yes), markName(no))
+	value := fmt.Sprintf("/*'*/pg_catalog.concat(pg_catalog.to_regtype(CASE WHEN current_user = %s THEN '%s' ELSE '%s' END), 'x')::int4", literal(s.role), markName(yes), markName(no))
 	if _, err := s.command(ctx, "SELECT "+s.call("deposit_value", "'found', -1, "+literal(value))); err != nil {
 		return false, err
 	}
@@ -550,7 +550,7 @@ func (s *plSession) resync(ctx context.Context, paused bool) ([][][]byte, error)
 		wait = plPatience
 		s.markers++
 		marker := plMarkers - s.markers
-		set, _, err := s.within(ctx, wait, "SELECT "+s.call("set_breakpoint", fmt.Sprintf("%s, %d", at[0][0], marker)))
+		set, _, err := s.within(ctx, wait, "SELECT "+s.call("set_breakpoint", fmt.Sprintf("%s::oid, %d", at[0][0], marker)))
 		// Its own answer is t, which a list cannot be read past. It comes after the places still unread.
 		for n := asked; err == nil && n > 0 && string(set[0][0]) != "t"; n-- {
 			if _, _, err := where(); err != nil {

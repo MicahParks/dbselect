@@ -13,6 +13,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -63,6 +64,8 @@ type Debugging struct {
 	Committed *dbselectv1.DebugUnit
 	// Stays is a run that waits for a lock and may stay on the server until it has it, where the login may end no session.
 	Stays bool
+	// LateBreak is a server that may take the break of a run that stays after all, once the app has said that it stays.
+	LateBreak bool
 }
 
 // Debug is the suite.
@@ -662,7 +665,7 @@ func DebugWaits(t *testing.T, d Debugging) {
 		d.clean(t, 5*time.Second)
 	case !d.Stays:
 		t.Error("it stays, where the login may end it")
-	case len(d.Left(t)) == 0:
+	case !d.LateBreak && len(d.Left(t)) == 0:
 		t.Error("nothing is left")
 	}
 	release()
@@ -691,6 +694,23 @@ func DebugDeaf(t *testing.T, d Debugging, mute *Mute) {
 	if n := d.Rows(t); n != 0 {
 		t.Errorf("%d rows are left", n)
 	}
+}
+
+// DebugUnanswered keeps what a run wrote as the network is lost between the COMMIT and its answer: nobody can say that
+// it is rolled back, or that it is kept.
+func DebugUnanswered(t *testing.T, d Debugging, mute *Mute) {
+	s := StartDebug(t, d.DB, d.Call, debugger.Options{})
+	s.Returned(t)
+	mute.Cut()
+	end, err := s.End(t.Context(), true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if end.GetReason() != dbselectv1.DebugEndReason_DEBUG_END_REASON_LOST || !end.GetKeptUnknown() || end.GetKept() {
+		t.Errorf("ended with %v", end)
+	}
+	soonNone(t, d.Locks, debugger.Abandoned+30*time.Second)
+	t.Logf("%d rows are kept", d.Rows(t))
 }
 
 // debugRefuses sends requests to a run in a state that does not take them.
@@ -825,8 +845,12 @@ type Mute struct {
 	// Address is where it listens.
 	Address       string
 	fallen, ended chan struct{}
+	cut           atomic.Bool
 	ending        sync.Once
 }
+
+// Cut has each connection closed once the client has next sent something: the server has it, and its answer is lost.
+func (m *Mute) Cut() { m.cut.Store(true) }
 
 func (m *Mute) Fall() { close(m.fallen) }
 
@@ -845,7 +869,7 @@ func NewMute(t *testing.T, server string) *Mute {
 		m.End()
 		_ = listener.Close()
 	})
-	carry := func(to io.Writer, from io.Reader, done func()) {
+	carry := func(to io.Writer, from io.Reader, sends bool, done func()) {
 		defer done()
 		buffer := make([]byte, 64<<10)
 		for {
@@ -857,7 +881,13 @@ func NewMute(t *testing.T, server string) *Mute {
 				return
 			default:
 			}
+			if !sends && err == nil && m.cut.Load() {
+				continue
+			}
 			if _, writeErr := to.Write(buffer[:n]); err != nil || writeErr != nil {
+				return
+			}
+			if sends && m.cut.Load() {
 				return
 			}
 		}
@@ -875,8 +905,8 @@ func NewMute(t *testing.T, server string) *Mute {
 			}
 			var once sync.Once
 			done := func() { once.Do(func() { _, _ = client.Close(), upstream.Close() }) }
-			go carry(upstream, client, done)
-			go carry(client, upstream, done)
+			go carry(upstream, client, true, done)
+			go carry(client, upstream, false, done)
 		}
 	}()
 	return m

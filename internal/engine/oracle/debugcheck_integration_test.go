@@ -196,13 +196,13 @@ END;`,
 		if want := []string{"FIRST INSERT by WORK", "THIRD UPDATE by WORK", "SECOND INSERT by LOGS"}; !slices.Equal(tables, want) {
 			t.Errorf("it writes %q, want %q", tables, want)
 		}
-		if got.GetMoreTables() != "DEBUG_OWNER.WORK, line 7 runs SQL it builds as it runs, which may write to other tables and may commit." {
+		if got.GetMoreTables() != namesOnly+" DEBUG_OWNER.WORK, line 7 runs SQL it builds as it runs, which may write to other tables and may commit." {
 			t.Errorf("more tables: %q", got.GetMoreTables())
 		}
 		if want := []string{
-			"The numbers it takes from the sequence NUMBERS stay taken.",
-			"DEBUG_OWNER.LOGS, line 2: an autonomous transaction keeps what it writes.",
-			"DEBUG_OWNER.LOGS, line 5: a COMMIT keeps all that was written before it.",
+			"the numbers taken from the sequence NUMBERS",
+			"what the autonomous transaction on line 2 of DEBUG_OWNER.LOGS writes",
+			"what was written before the COMMIT on line 5 of DEBUG_OWNER.LOGS",
 		}; !slices.Equal(got.GetNotUndone(), want) {
 			t.Errorf("not undone: %q", got.GetNotUndone())
 		}
@@ -528,7 +528,7 @@ END;`)...)
 		}
 		run.Go(t)
 		returned := run.Returned(t)
-		if kept := returned.GetNotUndone(); len(kept) != 1 || !strings.Contains(kept[0], "line 6: a COMMIT keeps") {
+		if kept := returned.GetNotUndone(); len(kept) != 1 || !strings.Contains(kept[0], "the COMMIT on line 6") {
 			t.Errorf("not undone: %q", kept)
 		}
 		if run.Rows != 1 {
@@ -580,7 +580,7 @@ func TestDebugPrints(t *testing.T) {
 BEGIN
   DBMS_OUTPUT.PUT_LINE(RPAD('é', 1000, 'é'));
   DBMS_OUTPUT.PUT_LINE('');
-  DBMS_OUTPUT.PUT_LINE('>.a' || CHR(10) || 'b');
+  DBMS_OUTPUT.PUT_LINE('>.a' || CHR(10) || 'b' || CHR(30) || 'c');
   FOR i IN 1 .. 300 LOOP DBMS_OUTPUT.PUT_LINE(i); END LOOP;
   UPDATE lines SET price = 1;
   n := 0; -- updated
@@ -593,7 +593,7 @@ END;`)...)
 		run := enginetest.StartDebug(t, owner, routineCallOf("PRINTS"), debugger.Options{Breakpoints: []*dbselectv1.DebugBreakpoint{d.At(t, unit, "updated"), d.At(t, unit, "counted")}})
 		run.Paused(t)
 		got := run.Messages()
-		if len(got) != 303 || got[0] != strings.Repeat("é", 1000) || got[1] != "" || got[2] != ">.a\nb" || got[302] != "300" {
+		if len(got) != 303 || got[0] != strings.Repeat("é", 1000) || got[1] != "" || got[2] != ">.a\nb\x1ec" || got[302] != "300" {
 			t.Errorf("%d lines were printed, the first %q", len(got), fmt.Sprint(got[:min(len(got), 4)]))
 		}
 		run.Go(t)
@@ -605,6 +605,72 @@ END;`)...)
 		run.Returned(t)
 		if _, err := run.End(t.Context(), false); err != nil {
 			t.Error(err)
+		}
+	})
+}
+
+// TestDebugReach is what a check says of a call whose source does not say what it writes, and of its commits.
+func TestDebugReach(t *testing.T) {
+	eachEnd(t, func(t *testing.T, s server) {
+		const other = "DEBUG_OTHER"
+		owner, system := debugDB(t, s, debugRights, debugObjects...)
+		drop := "DROP USER " + other + " CASCADE"
+		enginetest.Try(t, system, drop)
+		t.Cleanup(func() { enginetest.Try(t, system, drop) })
+		enginetest.Exec(t, system,
+			"CREATE USER "+other+" IDENTIFIED BY \""+enginetest.LoginPassword+"\" QUOTA UNLIMITED ON users",
+			"CREATE TABLE "+other+".theirs (id NUMBER)",
+			"CREATE PACKAGE "+other+".hidden AS one CONSTANT NUMBER := 1; PROCEDURE p; END;",
+			"CREATE PACKAGE BODY "+other+".hidden AS PROCEDURE p IS BEGIN INSERT INTO theirs VALUES (1); COMMIT; END; END;",
+			"GRANT EXECUTE ON "+other+".hidden TO "+debugOwner,
+		)
+		write := "  INSERT INTO debugged (note) VALUES ('x');\n"
+		enginetest.Exec(t, owner,
+			"CREATE PROCEDURE calls IS\nBEGIN\n"+write+"  debug_other.hidden.p;\nEND;",
+			"CREATE PROCEDURE reads IS\n  n NUMBER;\nBEGIN\n  n := debug_other.hidden.one;\nEND;",
+			"CREATE PROCEDURE defines IS\nBEGIN\n"+write+"  EXECUTE IMMEDIATE 'CREATE TABLE made (n NUMBER)';\nEND;",
+			"CREATE PROCEDURE builds (what VARCHAR2) IS\nBEGIN\n"+write+"  EXECUTE IMMEDIATE what;\nEND;",
+			"CREATE PROCEDURE spells IS\nBEGIN\n"+write+"  EXECUTE IMMEDIATE 'alter session set nls_date_format = ''YYYY''';\nEND;",
+			"CREATE PROCEDURE gathers IS\nBEGIN\n"+write+"  DBMS_STATS.GATHER_TABLE_STATS(USER, 'LINES');\nEND;",
+			"CREATE PROCEDURE narrows IS\nBEGIN\n  UPDATE (SELECT price FROM lines WHERE id = 1) SET price = 2;\nEND;",
+		)
+		for name, want := range map[string][2]string{
+			"CALLS":   {"DEBUGGED", "what DEBUG_OTHER.HIDDEN commits, whose code this login may not read"},
+			"READS":   {"", ""},
+			"DEFINES": {"DEBUGGED", "what was written before the CREATE on line 4 of DEBUG_OWNER.DEFINES, which commits"},
+			"BUILDS":  {"DEBUGGED", "what the SQL built on line 4 of DEBUG_OWNER.BUILDS may commit"},
+			"SPELLS":  {"DEBUGGED", ""},
+			"GATHERS": {"DEBUGGED", "what DBMS_STATS may commit, called on line 4 of DEBUG_OWNER.GATHERS"},
+			"NARROWS": {"LINES", ""},
+		} {
+			got, err := owner.CheckDebug(t.Context(), routineCallOf(name))
+			if err != nil {
+				t.Fatal(err)
+			}
+			var tables []string
+			for _, table := range got.GetTables() {
+				tables = append(tables, table.GetName())
+			}
+			if strings.Join(tables, " ") != want[0] || strings.Join(got.GetNotUndone(), "; ") != want[1] {
+				t.Errorf("%s writes %q, and leaves %q", name, tables, got.GetNotUndone())
+			}
+			if hidden := strings.Contains(got.GetMoreTables(), "DEBUG_OTHER.HIDDEN shows this login none"); hidden != (name == "CALLS") {
+				t.Errorf("%s: more tables: %s", name, got.GetMoreTables())
+			}
+		}
+
+		// One that commits and is stopped before its end leaves as much.
+		prepare(t, owner, routineUnit("COMMITS"))
+		d := debugSuite(t, owner, system)
+		run := enginetest.StartDebug(t, owner, routineCallOf("COMMITS"), debugger.Options{Breakpoints: []*dbselectv1.DebugBreakpoint{d.At(t, routineUnit("COMMITS"), "commit")}})
+		run.Paused(t)
+		run.Step(t, dbselectv1.DebugStep_DEBUG_STEP_OVER)
+		end, err := run.End(t.Context(), false)
+		if err != nil || end.GetReason() != dbselectv1.DebugEndReason_DEBUG_END_REASON_STOPPED || !slices.Equal(end.GetNotUndone(), []string{"what was written before the COMMIT on line 4 of DEBUG_OWNER.COMMITS"}) {
+			t.Errorf("stopped past a COMMIT: %v %v", end, err)
+		}
+		if d.Rows(t) != 1 {
+			t.Errorf("there are %d rows", d.Rows(t))
 		}
 	})
 }

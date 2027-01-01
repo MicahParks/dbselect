@@ -115,6 +115,12 @@ func TestPLUses(t *testing.T) {
 		"for update":          {sql: "SELECT 1 FROM t FOR UPDATE", want: []string{"SELECT FOR UPDATE t"}},
 		"in a string":         {sql: "a := 'DELETE FROM t'", want: nil},
 		"built as it runs":    {sql: "EXECUTE 'DELETE FROM ' || x", dynamic: true},
+		"return query":        {sql: "RETURN QUERY UPDATE t SET a = 1 RETURNING a", want: []string{"UPDATE t"}},
+		"for in":              {sql: "FOR r IN DELETE FROM t RETURNING a", want: []string{"DELETE t"}},
+		"atomic":              {sql: "BEGIN ATOMIC INSERT INTO t SELECT 1; END", want: []string{"INSERT t"}},
+		"explain analyze":     {sql: "EXPLAIN ANALYZE DELETE FROM t", want: []string{"DELETE t"}},
+		"refresh":             {sql: "REFRESH MATERIALIZED VIEW CONCURRENTLY t", want: []string{"REFRESH t"}},
+		"notify":              {sql: "NOTIFY jobs, 'go'", want: []string{"call pg_notify"}},
 		"execute of a string": {sql: "EXECUTE 'DELETE FROM t'", dynamic: true},
 	}
 	for name, tt := range tests {

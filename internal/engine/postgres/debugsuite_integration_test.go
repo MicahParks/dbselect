@@ -131,7 +131,11 @@ func TestDebugSuite(t *testing.T) {
 }
 
 // TestDebugDeaf is a network that is lost and says so to neither end.
-func TestDebugDeaf(t *testing.T) {
+func TestDebugDeaf(t *testing.T) { throughMute(t, enginetest.DebugDeaf) }
+
+func TestDebugUnanswered(t *testing.T) { throughMute(t, enginetest.DebugUnanswered) }
+
+func throughMute(t *testing.T, test func(t *testing.T, d enginetest.Debugging, mute *enginetest.Mute)) {
 	eachDebugServer(t, func(t *testing.T, address string) {
 		u, err := url.Parse(address)
 		if err != nil {
@@ -139,6 +143,6 @@ func TestDebugDeaf(t *testing.T) {
 		}
 		mute := enginetest.NewMute(t, u.Host)
 		u.Host = mute.Address
-		enginetest.DebugDeaf(t, debugSuite(t, openDebugAs(t, fmt.Sprint(u), "", "", suiteName), openDebugAs(t, address, "", "", nil)), mute)
+		test(t, debugSuite(t, openDebugAs(t, fmt.Sprint(u), "", "", suiteName), openDebugAs(t, address, "", "", nil)), mute)
 	})
 }

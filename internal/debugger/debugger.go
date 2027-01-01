@@ -38,8 +38,6 @@ var (
 	// ErrTaken is a second run under an id.
 	ErrTaken = errors.New("a debugging with this id is already going on")
 	errLate  = errors.New("the server did not answer in time")
-	// errUnkept is a choice the server did not answer.
-	errUnkept = errors.New("the server did not answer, so whether it kept what the routine wrote is not known: read the tables to see")
 	// ErrNotReturned is a request to keep what a routine that has not ended wrote.
 	ErrNotReturned = errors.New("the routine has not run to its end, so there is nothing to keep yet")
 )
@@ -337,9 +335,10 @@ func (r *Run) steer(ctx context.Context) *dbselectv1.DebugEnded {
 			return r.decide(ctx, stop.Returned)
 		case stop.Paused == nil:
 			return dbselectv1.DebugEnded_builder{
-				Reason: dbselectv1.DebugEndReason_DEBUG_END_REASON_FAILED.Enum(),
-				Error:  r.describe(stop.Err),
-				Frames: stop.Frames,
+				Reason:    dbselectv1.DebugEndReason_DEBUG_END_REASON_FAILED.Enum(),
+				Error:     r.describe(stop.Err),
+				Frames:    stop.Frames,
+				NotUndone: r.engine.Leaves(),
 			}.Build()
 		}
 		last = stop.Paused
@@ -498,10 +497,14 @@ func (r *Run) decide(ctx context.Context, stop *dbselectv1.DebugReturned) *dbsel
 	defer cancel()
 	_, err := answered(finishCtx.Done(), func() (struct{}, error) { return struct{}{}, r.engine.Finish(finishCtx, keep) })
 	if keep && finishCtx.Err() != nil && err != nil {
-		err = errUnkept
+		err = engine.ErrDebugUnkept
 	}
 	if err != nil {
 		end.SetReason(dbselectv1.DebugEndReason_DEBUG_END_REASON_FAILED)
+		end.SetKeptUnknown(errors.Is(err, engine.ErrDebugUnkept))
+		if end.GetKeptUnknown() || errors.Is(err, engine.ErrConnectionLost) {
+			end.SetReason(dbselectv1.DebugEndReason_DEBUG_END_REASON_LOST)
+		}
 		end.SetError(r.describe(err))
 		return end
 	}
@@ -520,8 +523,9 @@ func (r *Run) lostEnd(err error) *dbselectv1.DebugEnded {
 		err = engine.ErrConnectionLost
 	}
 	return dbselectv1.DebugEnded_builder{
-		Reason: dbselectv1.DebugEndReason_DEBUG_END_REASON_LOST.Enum(),
-		Error:  r.describe(err),
+		Reason:    dbselectv1.DebugEndReason_DEBUG_END_REASON_LOST.Enum(),
+		NotUndone: r.engine.Leaves(),
+		Error:     r.describe(err),
 	}.Build()
 }
 
@@ -530,18 +534,19 @@ func (r *Run) ending(err error) *dbselectv1.DebugEnded {
 	r.mu.Lock()
 	timed, lost := r.timed, r.lost
 	r.mu.Unlock()
+	end := dbselectv1.DebugEnded_builder{NotUndone: r.engine.Leaves()}
 	switch {
 	case lost:
 		return r.lostEnd(nil)
 	case timed:
-		return dbselectv1.DebugEnded_builder{Reason: dbselectv1.DebugEndReason_DEBUG_END_REASON_TIMED_OUT.Enum()}.Build()
+		end.Reason = dbselectv1.DebugEndReason_DEBUG_END_REASON_TIMED_OUT.Enum()
 	case errors.Is(err, context.Canceled):
-		return dbselectv1.DebugEnded_builder{Reason: dbselectv1.DebugEndReason_DEBUG_END_REASON_STOPPED.Enum()}.Build()
+		end.Reason = dbselectv1.DebugEndReason_DEBUG_END_REASON_STOPPED.Enum()
+	default:
+		end.Reason = dbselectv1.DebugEndReason_DEBUG_END_REASON_FAILED.Enum()
+		end.Error = r.describe(err)
 	}
-	return dbselectv1.DebugEnded_builder{
-		Reason: dbselectv1.DebugEndReason_DEBUG_END_REASON_FAILED.Enum(),
-		Error:  r.describe(err),
-	}.Build()
+	return end.Build()
 }
 
 func (r *Run) describe(err error) *dbselectv1.QueryError {

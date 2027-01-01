@@ -392,6 +392,11 @@ describe("words", () => {
     expect(word(DebugEndReason.RETURNED, true)).toBe("rolled back");
     expect(word(DebugEndReason.RETURNED, false)).toBe("returned");
     expect(word(DebugEndReason.STOPPED, true)).toBe("stopped");
+    expect(outcomeOf(ended(DebugEndReason.RETURNED), false, 120_000).says).not.toMatch(
+      /changed nothing/,
+    );
+    const unknown = create(DebugEndedSchema, { reason: DebugEndReason.LOST, keptUnknown: true });
+    expect(outcomeOf(unknown, true, 120_000).says).toMatch(/may be kept, or rolled back/);
     expect(outcomeOf(ended(DebugEndReason.TIMED_OUT), true, 120_000)).toMatchObject({
       word: "timed out",
       says: "It stood longer than 2 minutes, so it was stopped. What it wrote is rolled back.",

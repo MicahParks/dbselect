@@ -326,6 +326,43 @@ test("stops a paused run and rolls it back when the connection is closed, after 
   await orderIs("150", "open");
 });
 
+test("marks no line in a routine that was replaced under the run", async ({ page }) => {
+  await settles(page);
+  await beside(page, CALLS);
+  await page.keyboard.press("F5");
+  await pausedAt(page, CALLS, "at a breakpoint");
+  await expect(page.locator(`${pane} .cm-debug-stand-line`)).toContainText("discount_for(amount)");
+  const settle = setup.find((sql) => sql.includes("e2e_debugger.settle"))!;
+  await postgres(
+    settle
+      .replace("CREATE", "CREATE OR REPLACE")
+      .replace("DECLARE", "-- One line,\n-- and another.\nDECLARE"),
+  );
+  await page.getByRole("button", { name: "Catalog options" }).click();
+  await page.getByRole("menuitem", { name: "Refresh" }).click();
+  await expect(source(page)).toContainText("-- and another.");
+  await expect(page.locator(pane)).toContainText("was replaced while it was being debugged");
+  await expect(page.locator(`${pane} .cm-debug-stand-line`)).toHaveCount(0);
+  await inBothSchemes(page, "a routine replaced under its run");
+  await page.keyboard.press("F10");
+  await expect(state(page)).toContainText("after a step");
+  await expect(page.locator(`${pane} .cm-debug-stand-line`)).toHaveCount(0);
+  await page.keyboard.press("Shift+F5");
+  await orderIs("150", "open");
+
+  // The next run reads it as it is, and the breakpoint is on a line with no code now: it moves to the next.
+  await expect(async () => {
+    if (!(await bar(page).isVisible())) {
+      await page.keyboard.press("F5");
+    }
+    await expect(state(page)).toContainText(`line ${CALLS + 1}`, { timeout: 2_000 });
+  }).toPass();
+  await expect(page.locator(`${pane} .cm-debug-stand-line`)).toContainText("SELECT total INTO");
+  await expect(page.locator(pane)).not.toContainText("was replaced while");
+  await page.keyboard.press("Shift+F5");
+  await orderIs("150", "open");
+});
+
 test("stops at a breakpoint only when its condition holds, and says when one cannot be judged", async ({
   page,
 }) => {

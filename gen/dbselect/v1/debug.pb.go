@@ -620,6 +620,7 @@ type DebugSource struct {
 	xxx_hidden_Lines        []uint32               `protobuf:"varint,4,rep,packed,name=lines"`
 	xxx_hidden_Undebuggable *string                `protobuf:"bytes,5,opt,name=undebuggable"`
 	xxx_hidden_Preparable   bool                   `protobuf:"varint,6,opt,name=preparable"`
+	xxx_hidden_Version      *string                `protobuf:"bytes,7,opt,name=version"`
 	XXX_raceDetectHookData  protoimpl.RaceDetectHookData
 	XXX_presence            [1]uint32
 	unknownFields           protoimpl.UnknownFields
@@ -702,18 +703,28 @@ func (x *DebugSource) GetPreparable() bool {
 	return false
 }
 
+func (x *DebugSource) GetVersion() string {
+	if x != nil {
+		if x.xxx_hidden_Version != nil {
+			return *x.xxx_hidden_Version
+		}
+		return ""
+	}
+	return ""
+}
+
 func (x *DebugSource) SetUnit(v *DebugUnit) {
 	x.xxx_hidden_Unit = v
 }
 
 func (x *DebugSource) SetSource(v string) {
 	x.xxx_hidden_Source = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 6)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 7)
 }
 
 func (x *DebugSource) SetUnreadable(v string) {
 	x.xxx_hidden_Unreadable = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 6)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 7)
 }
 
 func (x *DebugSource) SetLines(v []uint32) {
@@ -722,12 +733,17 @@ func (x *DebugSource) SetLines(v []uint32) {
 
 func (x *DebugSource) SetUndebuggable(v string) {
 	x.xxx_hidden_Undebuggable = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 6)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 7)
 }
 
 func (x *DebugSource) SetPreparable(v bool) {
 	x.xxx_hidden_Preparable = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 6)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 7)
+}
+
+func (x *DebugSource) SetVersion(v string) {
+	x.xxx_hidden_Version = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 6, 7)
 }
 
 func (x *DebugSource) HasUnit() bool {
@@ -765,6 +781,13 @@ func (x *DebugSource) HasPreparable() bool {
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 5)
 }
 
+func (x *DebugSource) HasVersion() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 6)
+}
+
 func (x *DebugSource) ClearUnit() {
 	x.xxx_hidden_Unit = nil
 }
@@ -789,6 +812,11 @@ func (x *DebugSource) ClearPreparable() {
 	x.xxx_hidden_Preparable = false
 }
 
+func (x *DebugSource) ClearVersion() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 6)
+	x.xxx_hidden_Version = nil
+}
+
 type DebugSource_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
@@ -804,6 +832,8 @@ type DebugSource_builder struct {
 	// where preparable is set.
 	Undebuggable *string
 	Preparable   *bool
+	// version tells source from another of the same unit.
+	Version *string
 }
 
 func (b0 DebugSource_builder) Build() *DebugSource {
@@ -812,21 +842,25 @@ func (b0 DebugSource_builder) Build() *DebugSource {
 	_, _ = b, x
 	x.xxx_hidden_Unit = b.Unit
 	if b.Source != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 6)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 7)
 		x.xxx_hidden_Source = b.Source
 	}
 	if b.Unreadable != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 6)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 7)
 		x.xxx_hidden_Unreadable = b.Unreadable
 	}
 	x.xxx_hidden_Lines = b.Lines
 	if b.Undebuggable != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 6)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 7)
 		x.xxx_hidden_Undebuggable = b.Undebuggable
 	}
 	if b.Preparable != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 6)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 7)
 		x.xxx_hidden_Preparable = *b.Preparable
+	}
+	if b.Version != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 6, 7)
+		x.xxx_hidden_Version = b.Version
 	}
 	return m0
 }
@@ -4248,6 +4282,7 @@ type DebugFrame struct {
 	xxx_hidden_Name                *string                `protobuf:"bytes,4,opt,name=name"`
 	xxx_hidden_Line                uint32                 `protobuf:"varint,5,opt,name=line"`
 	xxx_hidden_VariablesUnreadable *string                `protobuf:"bytes,6,opt,name=variables_unreadable,json=variablesUnreadable"`
+	xxx_hidden_Version             *string                `protobuf:"bytes,7,opt,name=version"`
 	XXX_raceDetectHookData         protoimpl.RaceDetectHookData
 	XXX_presence                   [1]uint32
 	unknownFields                  protoimpl.UnknownFields
@@ -4330,9 +4365,19 @@ func (x *DebugFrame) GetVariablesUnreadable() string {
 	return ""
 }
 
+func (x *DebugFrame) GetVersion() string {
+	if x != nil {
+		if x.xxx_hidden_Version != nil {
+			return *x.xxx_hidden_Version
+		}
+		return ""
+	}
+	return ""
+}
+
 func (x *DebugFrame) SetIndex(v uint32) {
 	x.xxx_hidden_Index = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 6)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 7)
 }
 
 func (x *DebugFrame) SetUnit(v *DebugUnit) {
@@ -4341,22 +4386,27 @@ func (x *DebugFrame) SetUnit(v *DebugUnit) {
 
 func (x *DebugFrame) SetSource(v string) {
 	x.xxx_hidden_Source = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 6)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 7)
 }
 
 func (x *DebugFrame) SetName(v string) {
 	x.xxx_hidden_Name = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 6)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 7)
 }
 
 func (x *DebugFrame) SetLine(v uint32) {
 	x.xxx_hidden_Line = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 6)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 7)
 }
 
 func (x *DebugFrame) SetVariablesUnreadable(v string) {
 	x.xxx_hidden_VariablesUnreadable = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 6)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 7)
+}
+
+func (x *DebugFrame) SetVersion(v string) {
+	x.xxx_hidden_Version = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 6, 7)
 }
 
 func (x *DebugFrame) HasIndex() bool {
@@ -4401,6 +4451,13 @@ func (x *DebugFrame) HasVariablesUnreadable() bool {
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 5)
 }
 
+func (x *DebugFrame) HasVersion() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 6)
+}
+
 func (x *DebugFrame) ClearIndex() {
 	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
 	x.xxx_hidden_Index = 0
@@ -4430,6 +4487,11 @@ func (x *DebugFrame) ClearVariablesUnreadable() {
 	x.xxx_hidden_VariablesUnreadable = nil
 }
 
+func (x *DebugFrame) ClearVersion() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 6)
+	x.xxx_hidden_Version = nil
+}
+
 type DebugFrame_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
@@ -4445,6 +4507,9 @@ type DebugFrame_builder struct {
 	Line *uint32
 	// variables_unreadable says why ListDebugVariables reads none of this frame.
 	VariablesUnreadable *string
+	// version is that of the DebugSource line counts in. It is empty where the unit is set and was replaced under the run:
+	// which of its sources this call runs is not known, and line is zero.
+	Version *string
 }
 
 func (b0 DebugFrame_builder) Build() *DebugFrame {
@@ -4452,25 +4517,29 @@ func (b0 DebugFrame_builder) Build() *DebugFrame {
 	b, x := &b0, m0
 	_, _ = b, x
 	if b.Index != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 6)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 7)
 		x.xxx_hidden_Index = *b.Index
 	}
 	x.xxx_hidden_Unit = b.Unit
 	if b.Source != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 6)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 7)
 		x.xxx_hidden_Source = b.Source
 	}
 	if b.Name != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 6)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 7)
 		x.xxx_hidden_Name = b.Name
 	}
 	if b.Line != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 6)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 7)
 		x.xxx_hidden_Line = *b.Line
 	}
 	if b.VariablesUnreadable != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 6)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 7)
 		x.xxx_hidden_VariablesUnreadable = b.VariablesUnreadable
+	}
+	if b.Version != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 6, 7)
+		x.xxx_hidden_Version = b.Version
 	}
 	return m0
 }
@@ -4685,7 +4754,7 @@ func (x *DebugReturned) ClearEndTime() {
 type DebugReturned_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
-	// wrote is false where the server says the transaction changed nothing.
+	// wrote is false where the transaction has nothing open: the routine changed nothing, or committed what it changed.
 	Wrote *bool
 	// not_undone is what a rollback leaves now.
 	NotUndone []string
@@ -4714,6 +4783,7 @@ type DebugEnded struct {
 	xxx_hidden_Error       *QueryError            `protobuf:"bytes,4,opt,name=error"`
 	xxx_hidden_Frames      *[]*DebugFrame         `protobuf:"bytes,5,rep,name=frames"`
 	xxx_hidden_Left        *string                `protobuf:"bytes,6,opt,name=left"`
+	xxx_hidden_KeptUnknown bool                   `protobuf:"varint,7,opt,name=kept_unknown,json=keptUnknown"`
 	XXX_raceDetectHookData protoimpl.RaceDetectHookData
 	XXX_presence           [1]uint32
 	unknownFields          protoimpl.UnknownFields
@@ -4794,14 +4864,21 @@ func (x *DebugEnded) GetLeft() string {
 	return ""
 }
 
+func (x *DebugEnded) GetKeptUnknown() bool {
+	if x != nil {
+		return x.xxx_hidden_KeptUnknown
+	}
+	return false
+}
+
 func (x *DebugEnded) SetReason(v DebugEndReason) {
 	x.xxx_hidden_Reason = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 6)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 7)
 }
 
 func (x *DebugEnded) SetKept(v bool) {
 	x.xxx_hidden_Kept = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 6)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 7)
 }
 
 func (x *DebugEnded) SetNotUndone(v []string) {
@@ -4818,7 +4895,12 @@ func (x *DebugEnded) SetFrames(v []*DebugFrame) {
 
 func (x *DebugEnded) SetLeft(v string) {
 	x.xxx_hidden_Left = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 6)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 7)
+}
+
+func (x *DebugEnded) SetKeptUnknown(v bool) {
+	x.xxx_hidden_KeptUnknown = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 6, 7)
 }
 
 func (x *DebugEnded) HasReason() bool {
@@ -4849,6 +4931,13 @@ func (x *DebugEnded) HasLeft() bool {
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 5)
 }
 
+func (x *DebugEnded) HasKeptUnknown() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 6)
+}
+
 func (x *DebugEnded) ClearReason() {
 	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
 	x.xxx_hidden_Reason = DebugEndReason_DEBUG_END_REASON_UNSPECIFIED
@@ -4868,6 +4957,11 @@ func (x *DebugEnded) ClearLeft() {
 	x.xxx_hidden_Left = nil
 }
 
+func (x *DebugEnded) ClearKeptUnknown() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 6)
+	x.xxx_hidden_KeptUnknown = false
+}
+
 type DebugEnded_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
@@ -4880,6 +4974,8 @@ type DebugEnded_builder struct {
 	// left is what the run could not take off the server yet, and when that goes: a session that waits for another's lock.
 	// Empty where nothing is left.
 	Left *string
+	// kept_unknown is a COMMIT that was sent and not answered: what the routine wrote may be committed or rolled back.
+	KeptUnknown *bool
 }
 
 func (b0 DebugEnded_builder) Build() *DebugEnded {
@@ -4887,19 +4983,23 @@ func (b0 DebugEnded_builder) Build() *DebugEnded {
 	b, x := &b0, m0
 	_, _ = b, x
 	if b.Reason != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 6)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 7)
 		x.xxx_hidden_Reason = *b.Reason
 	}
 	if b.Kept != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 6)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 7)
 		x.xxx_hidden_Kept = *b.Kept
 	}
 	x.xxx_hidden_NotUndone = b.NotUndone
 	x.xxx_hidden_Error = b.Error
 	x.xxx_hidden_Frames = &b.Frames
 	if b.Left != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 6)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 7)
 		x.xxx_hidden_Left = b.Left
+	}
+	if b.KeptUnknown != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 6, 7)
+		x.xxx_hidden_KeptUnknown = *b.KeptUnknown
 	}
 	return m0
 }
@@ -7492,7 +7592,7 @@ const file_dbselect_v1_debug_proto_rawDesc = "" +
 	"\x06schema\x18\x02 \x01(\tR\x06schema\x12\x0e\n" +
 	"\x02id\x18\x03 \x01(\tR\x02id\x12,\n" +
 	"\x04part\x18\x04 \x01(\x0e2\x18.dbselect.v1.RoutinePartR\x04part\x12\x12\n" +
-	"\x04name\x18\x05 \x01(\tR\x04name\"\xcb\x01\n" +
+	"\x04name\x18\x05 \x01(\tR\x04name\"\xe5\x01\n" +
 	"\vDebugSource\x12*\n" +
 	"\x04unit\x18\x01 \x01(\v2\x16.dbselect.v1.DebugUnitR\x04unit\x12\x16\n" +
 	"\x06source\x18\x02 \x01(\tR\x06source\x12\x1e\n" +
@@ -7503,7 +7603,8 @@ const file_dbselect_v1_debug_proto_rawDesc = "" +
 	"\fundebuggable\x18\x05 \x01(\tR\fundebuggable\x12\x1e\n" +
 	"\n" +
 	"preparable\x18\x06 \x01(\bR\n" +
-	"preparable\"n\n" +
+	"preparable\x12\x18\n" +
+	"\aversion\x18\a \x01(\tR\aversion\"n\n" +
 	"\tDebugCall\x129\n" +
 	"\aroutine\x18\x01 \x01(\v2\x1d.dbselect.v1.DebugRoutineCallH\x00R\aroutine\x12\x1e\n" +
 	"\tstatement\x18\x02 \x01(\tH\x00R\tstatementB\x06\n" +
@@ -7618,7 +7719,7 @@ const file_dbselect_v1_debug_proto_rawDesc = "" +
 	"\bunjudged\x18\a \x03(\v2\x1a.dbselect.v1.DebugUnjudgedR\bunjudged\"F\n" +
 	"\rDebugUnjudged\x12#\n" +
 	"\rbreakpoint_id\x18\x01 \x01(\tR\fbreakpointId\x12\x10\n" +
-	"\x03why\x18\x02 \x01(\tR\x03why\"\xc1\x01\n" +
+	"\x03why\x18\x02 \x01(\tR\x03why\"\xdb\x01\n" +
 	"\n" +
 	"DebugFrame\x12\x14\n" +
 	"\x05index\x18\x01 \x01(\rR\x05index\x12*\n" +
@@ -7626,7 +7727,8 @@ const file_dbselect_v1_debug_proto_rawDesc = "" +
 	"\x06source\x18\x03 \x01(\tR\x06source\x12\x12\n" +
 	"\x04name\x18\x04 \x01(\tR\x04name\x12\x12\n" +
 	"\x04line\x18\x05 \x01(\rR\x04line\x121\n" +
-	"\x14variables_unreadable\x18\x06 \x01(\tR\x13variablesUnreadable\"@\n" +
+	"\x14variables_unreadable\x18\x06 \x01(\tR\x13variablesUnreadable\x12\x18\n" +
+	"\aversion\x18\a \x01(\tR\aversion\"@\n" +
 	"\fDebugRunning\x12\x18\n" +
 	"\awaiting\x18\x01 \x01(\tR\awaiting\x12\x16\n" +
 	"\x06passed\x18\x02 \x01(\rR\x06passed\"{\n" +
@@ -7634,7 +7736,7 @@ const file_dbselect_v1_debug_proto_rawDesc = "" +
 	"\x05wrote\x18\x01 \x01(\bR\x05wrote\x12\x1d\n" +
 	"\n" +
 	"not_undone\x18\x02 \x03(\tR\tnotUndone\x125\n" +
-	"\bend_time\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\aendTime\"\xe8\x01\n" +
+	"\bend_time\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\aendTime\"\x8b\x02\n" +
 	"\n" +
 	"DebugEnded\x123\n" +
 	"\x06reason\x18\x01 \x01(\x0e2\x1b.dbselect.v1.DebugEndReasonR\x06reason\x12\x12\n" +
@@ -7643,7 +7745,8 @@ const file_dbselect_v1_debug_proto_rawDesc = "" +
 	"not_undone\x18\x03 \x03(\tR\tnotUndone\x12-\n" +
 	"\x05error\x18\x04 \x01(\v2\x17.dbselect.v1.QueryErrorR\x05error\x12/\n" +
 	"\x06frames\x18\x05 \x03(\v2\x17.dbselect.v1.DebugFrameR\x06frames\x12\x12\n" +
-	"\x04left\x18\x06 \x01(\tR\x04left\"\x80\x01\n" +
+	"\x04left\x18\x06 \x01(\tR\x04left\x12!\n" +
+	"\fkept_unknown\x18\a \x01(\bR\vkeptUnknown\"\x80\x01\n" +
 	"\x12ResumeDebugRequest\x12#\n" +
 	"\rconnection_id\x18\x01 \x01(\tR\fconnectionId\x12\x19\n" +
 	"\bdebug_id\x18\x02 \x01(\tR\adebugId\x12*\n" +

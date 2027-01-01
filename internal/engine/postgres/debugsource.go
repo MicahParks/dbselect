@@ -442,10 +442,19 @@ func (r *plReader) created() bool {
 }
 
 func plWord(tokens []sqlsplit.Token, i int) string {
-	if i < len(tokens) && tokens[i].Kind == sqlsplit.Word {
+	if i >= 0 && i < len(tokens) && tokens[i].Kind == sqlsplit.Word {
 		return strings.ToUpper(tokens[i].Text)
 	}
 	return ""
+}
+
+// plLiteral is the text a string literal writes, in dollar quotes or in plain ones.
+func plLiteral(written string) string {
+	if strings.HasPrefix(written, "$") {
+		tag := written[:strings.Index(written[1:], "$")+2]
+		return strings.TrimSuffix(strings.TrimPrefix(written, tag), tag)
+	}
+	return strings.ReplaceAll(strings.TrimSuffix(strings.TrimPrefix(written, "'"), "'"), "''", "'")
 }
 
 // plFold is a name as the server keeps it.
@@ -468,7 +477,7 @@ const callVerb = "CALL"
 // lockVerbs are the words that lock what the name after them names, by the words that stand between.
 var lockVerbs = map[string][]string{
 	"INSERT": {"INTO"}, "MERGE": {"INTO"}, "DELETE": {"FROM"}, "UPDATE": {}, "TRUNCATE": {"TABLE"}, "LOCK": {"TABLE"},
-	"ALTER": {"TABLE", "IF", "EXISTS"}, "DROP": {"TABLE", "IF", "EXISTS"},
+	"ALTER": {"TABLE", "IF", "EXISTS"}, "DROP": {"TABLE", "IF", "EXISTS"}, "REFRESH": {"MATERIALIZED", "VIEW", "CONCURRENTLY"},
 }
 
 // plUses are what a statement's own text writes to, locks, or calls. Every name before a parenthesis counts as a call,
@@ -480,8 +489,11 @@ func plUses(tokens []sqlsplit.Token) (uses []plUse, dynamic bool) {
 	tables := map[int]bool{}
 	for i, t := range tokens {
 		word := plWord(tokens, i)
-		lead := i == 0 || tokens[i-1].Kind == sqlsplit.Mark && tokens[i-1].Text != "."
-		switch before := plWord(tokens, max(i-1, 0)); {
+		before := plWord(tokens, i-1)
+		// RETURN QUERY UPDATE, FOR r IN DELETE, EXPLAIN ANALYZE DELETE, BEGIN ATOMIC INSERT.
+		lead := i == 0 || tokens[i-1].Kind == sqlsplit.Mark && tokens[i-1].Text != "." ||
+			slices.Contains([]string{"THEN", "AS", "EXPLAIN", "ANALYZE", "VERBOSE", "QUERY", "IN", "ATOMIC"}, before)
+		switch {
 		case word == "EXECUTE":
 			dynamic = true
 		case word == "FROM" || word == "JOIN" || word == "USING":
@@ -492,11 +504,13 @@ func plUses(tokens []sqlsplit.Token) (uses []plUse, dynamic bool) {
 			if name, _ := plName(tokens, at); len(name) > 0 {
 				read = append(read, name)
 			}
-		case i > 0 && before == "FOR" && (word == "UPDATE" || word == "SHARE" || word == "NO" || word == "KEY"):
+		case before == "FOR" && (word == "UPDATE" || word == "SHARE" || word == "NO" || word == "KEY"):
 			for _, name := range read {
 				uses = append(uses, plUse{name: name, verb: "SELECT FOR UPDATE"})
 			}
-		case lockVerbs[word] != nil && (lead || before == "THEN" || before == "AS" || before == "EXPLAIN"):
+		case word == "NOTIFY" && i == 0:
+			uses = append(uses, plUse{name: []sqlsplit.Name{{Text: plNotify}}, verb: callVerb})
+		case lockVerbs[word] != nil && lead:
 			at := i + 1
 			for plWord(tokens, at) == "ONLY" || slices.Contains(lockVerbs[word], plWord(tokens, at)) {
 				at++

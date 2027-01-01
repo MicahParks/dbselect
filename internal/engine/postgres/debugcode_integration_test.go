@@ -160,6 +160,10 @@ END $$;
 -- Routines without a statement.
 CREATE FUNCTION dbgtest.nothing() RETURNS int LANGUAGE plpgsql AS $$ BEGIN END $$;
 CREATE FUNCTION dbgtest.nothing_void() RETURNS void LANGUAGE plpgsql AS $$ BEGIN NULL; END $$;
+CREATE FUNCTION dbgtest.adds_nothing(a int) RETURNS boolean LANGUAGE plpgsql AS $$
+BEGIN
+  RETURN dbgtest.positive(a) AND dbgtest.nothing() > 0;
+END $$;
 CREATE FUNCTION dbgtest.calls_nothing() RETURNS int LANGUAGE plpgsql AS $$
 DECLARE
   n int := 1;
@@ -417,6 +421,24 @@ func testDebugTraps(t *testing.T, url string) {
 		g.variables(1)
 	}
 
+	// A value set runs the check too, which a breakpoint in it does not stop.
+	g = callDebug(t, db, "calls_domained(integer)", "5")
+	g.breakAt("positive(integer):8", "domained(integer):9")
+	for at := ""; !strings.HasPrefix(at, "breakpoint domained:9"); {
+		if at = g.resume(goOn); strings.HasPrefix(at, "returned") || strings.HasPrefix(at, "error") {
+			t.Fatal(at)
+		}
+	}
+	for value, want := range map[string]string{"7": "inner_value@3=7", "-7": "error " + engine.ErrDebugValue.Error() + ": it is not a dbgtest.pos"} {
+		if got := g.setTo("inner_value@3", value); got != want {
+			t.Errorf("set to %s: %s, want %s", value, got, want)
+		}
+	}
+	if got := g.variables(0); got != "a@0=5 inner_value@3=7" {
+		t.Errorf("variables = %s", got)
+	}
+	g.want(goOn, "breakpoint positive:8 < domained:0 < calls_domained:8")
+
 	g = callDebug(t, db, "calls_nothing()")
 	g.want(into, "start calls_nothing:8")
 	g.want(into, "step calls_nothing:9")
@@ -430,6 +452,21 @@ func testDebugTraps(t *testing.T, url string) {
 	if got := g.resume(over); !strings.HasPrefix(got, "failed ERROR: control reached end of function without RETURN") {
 		t.Errorf("a step over a routine that returns nothing: %s", got)
 	}
+
+	// A step into from a RETURN goes on into what the caller's line calls next.
+	g = callDebug(t, db, "adds_nothing(integer)", "5")
+	g.breakAt("positive(integer):8")
+	g.want(goOn, "breakpoint positive:8 < adds_nothing:6")
+	for range 3 {
+		got := g.resume(into)
+		if strings.Contains(got, engine.ErrDebugStep.Error()) {
+			break
+		}
+		if !strings.HasPrefix(got, "step positive") {
+			t.Fatalf("a step into from a RETURN, before a routine with no statement: %s", got)
+		}
+	}
+	g.want(over, "failed ERROR: control reached end of function without RETURN (SQLSTATE 2F005) in nothing:0 < adds_nothing:6")
 
 	checked, err := db.CheckDebug(t.Context(), dbselectv1.DebugCall_builder{Routine: dbselectv1.DebugRoutineCall_builder{Schema: proto.String("dbgtest"), Id: proto.String("nothing()")}.Build()}.Build())
 	if err != nil {
@@ -767,4 +804,68 @@ func testDebugHolds(t *testing.T, url string) {
 	if err := <-waiting; err != nil {
 		t.Error(err)
 	}
+}
+
+// TestDebugReplaced is a routine replaced under a run: a call already begun runs on as it was, and of a later one
+// nobody can say what its lines are.
+func TestDebugReplaced(t *testing.T) {
+	eachDebugServer(t, func(t *testing.T, url string) {
+		db := debugDB(t, url)
+		replace := func(sql string) {
+			if _, err := db.pool.Exec(t.Context(), sql); err != nil {
+				t.Fatal(err)
+			}
+		}
+		replace(`
+CREATE FUNCTION dbgtest.callee(a int) RETURNS int LANGUAGE plpgsql AS $$
+BEGIN
+  a := a + 1;
+  RETURN a;
+END $$;
+CREATE FUNCTION dbgtest.outer_f(a int) RETURNS int LANGUAGE plpgsql AS $$
+BEGIN
+  a := dbgtest.callee(a);
+  a := dbgtest.callee(a);
+  RETURN a;
+END $$;`)
+		g := callDebug(t, db, "outer_f(integer)", "1")
+		g.breakAt("callee(integer):6")
+		g.want(goOn, "breakpoint callee:6 < outer_f:6")
+		version := g.version
+		if version == "" {
+			t.Error("the source has no version")
+		}
+		replace(`
+CREATE OR REPLACE FUNCTION dbgtest.callee(a int) RETURNS int LANGUAGE plpgsql STABLE SET work_mem = '1MB' AS $$
+DECLARE added int := 100;
+BEGIN
+  -- a comment
+  a := a + added;
+  RETURN a;
+END $$`)
+		g.want(over, "step callee:7 < outer_f:6")
+		if g.version != version {
+			t.Errorf("a call already begun has version %q, want %q", g.version, version)
+		}
+		g.want(out, "step outer_f:7")
+		g.want(into, "step callee:0 < outer_f:7")
+		if g.version != "" {
+			t.Errorf("a later call has version %q", g.version)
+		}
+		if got := g.variables(0); got != "a@0=2 added@2=100" {
+			t.Errorf("variables = %s", got)
+		}
+		g.want(goOn, "returned wrote=false ")
+
+		g = callDebug(t, db, "outer_f(integer)", "1")
+		g.want(into, "start outer_f:6")
+		replace("CREATE OR REPLACE FUNCTION dbgtest.callee(a int) RETURNS int LANGUAGE plpgsql AS 'BEGIN END'")
+		if got := g.resume(into); !strings.Contains(got, engine.ErrDebugStep.Error()) {
+			t.Errorf("a step into a routine that has lost its statements: %s", got)
+		}
+		g.breakAt("callee(integer):6")
+		if got := g.resume(over); !strings.HasPrefix(got, "failed ERROR: control reached end of function without RETURN") {
+			t.Errorf("a step over it, with a breakpoint in it: %s", got)
+		}
+	})
 }

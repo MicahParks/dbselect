@@ -53,7 +53,7 @@ BEGIN
     IF st = 18 AND SUBSTR(n.name, -1) <> ')' AND SYS.DBMS_DEBUG.GET_INDEXES(n.name, %[3]d, p, e) = 0 THEN
       c := e.COUNT;
     END IF;
-    r := r || TO_CLOB(st || CHR(31) || c || CHR(31)) || v || CHR(30);
+    r := r || TO_CLOB(st || CHR(31) || c || CHR(31)) || REPLACE(REPLACE(TO_CLOB(v), CHR(27), CHR(27) || '0'), CHR(30), CHR(27) || '1') || CHR(30);
   END LOOP;
   OPEN dbselect_rows FOR SELECT r FROM dual;
   DBMS_SQL.RETURN_RESULT(dbselect_rows);
@@ -225,7 +225,7 @@ func (r *debugRun) values(index int, pkg entry, names []string) ([]asked, error)
 	for i, row := range rows {
 		f := strings.SplitN(row, fieldEnd, 3)
 		if len(f) == 3 {
-			answers[i] = asked{status: number(f[0]), count: number(f[1]), text: f[2]}
+			answers[i] = asked{status: number(f[0]), count: number(f[1]), text: unmarked.Replace(f[2])}
 		}
 	}
 	return answers, nil

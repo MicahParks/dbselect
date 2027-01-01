@@ -411,6 +411,7 @@ func (g *debugging) source(ctx context.Context, u *debugUnit) (*dbselectv1.Debug
 	return dbselectv1.DebugSource_builder{
 		Unit:         u.debugUnit(),
 		Source:       proto.String(u.statement),
+		Version:      proto.String(engine.DebugVersion(u.statement)),
 		Unreadable:   proto.String(u.unreadable),
 		Lines:        lines,
 		Undebuggable: proto.String(why),

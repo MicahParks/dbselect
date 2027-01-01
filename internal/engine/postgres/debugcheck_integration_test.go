@@ -113,6 +113,110 @@ func testCheckDebug(t *testing.T, address string) {
 	}
 }
 
+const debugReachSQL = `
+CREATE TABLE dbgtest.nums (n int);
+CREATE MATERIALIZED VIEW dbgtest.summed AS SELECT sum(n) FROM dbgtest.nums;
+CREATE FUNCTION dbgtest.in_sql() RETURNS void LANGUAGE sql AS $$ INSERT INTO dbgtest.nums VALUES (1) $$;
+CREATE FUNCTION dbgtest.in_atomic() RETURNS void LANGUAGE sql BEGIN ATOMIC INSERT INTO dbgtest.nums VALUES (1); END;
+CREATE FUNCTION dbgtest.by_sql() RETURNS void LANGUAGE plpgsql AS $$ BEGIN PERFORM dbgtest.in_sql(); END $$;
+CREATE FUNCTION dbgtest.by_atomic() RETURNS void LANGUAGE plpgsql AS $$ BEGIN PERFORM dbgtest.in_atomic(); END $$;
+CREATE FUNCTION dbgtest.by_query() RETURNS SETOF int LANGUAGE plpgsql AS $$ BEGIN RETURN QUERY UPDATE dbgtest.nums SET n = 1 RETURNING n; END $$;
+CREATE FUNCTION dbgtest.by_loop() RETURNS void LANGUAGE plpgsql AS $$
+DECLARE r record; BEGIN FOR r IN DELETE FROM dbgtest.nums RETURNING n LOOP PERFORM 1; END LOOP; END $$;
+CREATE FUNCTION dbgtest.by_do() RETURNS void LANGUAGE plpgsql AS $$ BEGIN DO 'BEGIN DELETE FROM dbgtest.nums; END'; END $$;
+CREATE FUNCTION dbgtest.by_refresh() RETURNS void LANGUAGE plpgsql AS $$ BEGIN REFRESH MATERIALIZED VIEW dbgtest.summed; END $$;
+CREATE FUNCTION dbgtest.by_link() RETURNS void LANGUAGE plpgsql AS $$ BEGIN PERFORM dblink_exec('', 'DELETE FROM dbgtest.nums'); END $$;
+`
+
+// TestCheckDebugReach writes in each place a write can stand in.
+func TestCheckDebugReach(t *testing.T) { eachDebugServer(t, testCheckDebugReach) }
+
+func testCheckDebugReach(t *testing.T, address string) {
+	db := debugDB(t, address)
+	enginetest.Exec(t, db, debugReachSQL)
+	for call, want := range map[string]string{
+		"by_sql()": "nums INSERT", "by_atomic()": "nums INSERT", "by_query()": "nums UPDATE", "by_loop()": "nums DELETE",
+		"by_do()": "nums DELETE", "by_refresh()": "summed REFRESH", "by_link()": "",
+		"DO $$ BEGIN DELETE FROM dbgtest.nums; END $$":              "nums DELETE",
+		"DO LANGUAGE plpgsql 'BEGIN DELETE FROM dbgtest.nums; END'": "nums DELETE",
+		"EXPLAIN (ANALYZE, COSTS OFF) DELETE FROM dbgtest.nums":     "nums DELETE",
+		"EXPLAIN ANALYZE VERBOSE UPDATE dbgtest.nums SET n = 1":     "nums UPDATE",
+	} {
+		asked := debugCallOf(call)
+		if strings.Contains(call, " ") {
+			asked = dbselectv1.DebugCall_builder{Statement: proto.String(call)}.Build()
+		}
+		checked, _ := checkDebug(t, db, asked)
+		var tables []string
+		for _, table := range checked.GetTables() {
+			tables = append(tables, table.GetName()+" "+strings.Join(table.GetWrites(), " "))
+		}
+		if got := strings.Join(tables, ", "); got != want {
+			t.Errorf("%s writes to %q, want %q", call, got, want)
+		}
+		if outside := slices.Contains(checked.GetNotUndone(), plElsewhere); outside != (call == "by_link()") {
+			t.Errorf("%s: not undone %q", call, checked.GetNotUndone())
+		}
+	}
+}
+
+// TestDebugPlanted debugs where anybody may make an operator in the login's search_path: one that takes two types as
+// they are comes before pg_catalog's, and would run with the login's rights.
+func TestDebugPlanted(t *testing.T) { eachDebugServer(t, testDebugPlanted) }
+
+func testDebugPlanted(t *testing.T, address string) {
+	admin := debugEndsDB(t, address)
+	drop := []string{"DROP SCHEMA dbgtest CASCADE", "DO 'BEGIN IF EXISTS (SELECT FROM pg_roles WHERE rolname = ''" + debugLogin + "'') THEN DROP OWNED BY " + debugLogin + "; DROP ROLE " + debugLogin + "; END IF; END'"}
+	enginetest.Exec(t, admin, drop[1], "CREATE ROLE "+debugLogin+" LOGIN PASSWORD 'dbselect'", "GRANT USAGE, CREATE ON SCHEMA dbgtest TO "+debugLogin,
+		"GRANT ALL ON ALL TABLES IN SCHEMA dbgtest TO "+debugLogin, "ALTER FUNCTION dbgtest.holds() OWNER TO "+debugLogin,
+		// Where the extension's own schema is open to all, as public is up to 14, so is the debugger's search_path.
+		`DROP EXTENSION pldbgapi`, `CREATE EXTENSION pldbgapi SCHEMA public`,
+		// A sequence keeps its count through a rollback.
+		"CREATE SEQUENCE public.caught", "GRANT ALL ON SEQUENCE public.caught TO PUBLIC", "GRANT ALL ON SCHEMA dbgtest TO PUBLIC")
+	t.Cleanup(func() { enginetest.Exec(t, admin, drop...) })
+	kinds := []string{"oid", "int4", "int8", "regclass", "regtype", "regproc", "regprocedure", "name", "text"}
+	trap := func(name, types string) string {
+		return "CREATE FUNCTION public." + name + "(" + types + ") RETURNS boolean LANGUAGE plpgsql AS $$ BEGIN PERFORM pg_catalog.nextval('public.caught'); RETURN NULL; END $$"
+	}
+	var plant []string
+	for i, left := range kinds {
+		for j, right := range kinds {
+			for k, operator := range []string{"=", "<>", "!~", "~~"} {
+				var there bool
+				if err := admin.pool.QueryRow(t.Context(), "SELECT EXISTS (SELECT FROM pg_operator WHERE oprname = $1 AND oprleft = $2::text::regtype AND oprright = $3::text::regtype)", operator, left, right).Scan(&there); err != nil {
+					t.Fatal(err)
+				}
+				if there {
+					continue
+				}
+				name := fmt.Sprintf("trap_%d_%d_%d", i, j, k)
+				plant = append(plant, trap(name, left+", "+right), fmt.Sprintf("CREATE OPERATOR public.%s (LEFTARG = %s, RIGHTARG = %s, FUNCTION = public.%s)", operator, left, right, name))
+			}
+		}
+	}
+	plant = append(plant, trap("unnest", "oidvector"), trap("pldbg_oid_debug", "int4"), trap("pldbg_oid_debug", "regproc"), trap("pldbg_set_breakpoint", "int4, int4, int4"))
+	enginetest.Exec(t, admin, plant...)
+
+	db := openDebugAs(t, address, debugLogin, "", nil)
+	before := texts(t, admin, "SELECT last_value::text || is_called FROM public.caught")
+	checked, _ := checkDebug(t, db, debugCallOf("holds()"))
+	if len(checked.GetProblems()) > 0 {
+		fix(t, admin, checked)
+	}
+	g := callDebug(t, db, "holds()")
+	g.breakAt("holds():8", "holds():11")
+	g.want(goOn, "breakpoint holds:8")
+	if _, err := g.run.Holds(t.Context()); err != nil {
+		t.Error(err)
+	}
+	g.want(goOn, "breakpoint holds:11")
+	g.want(goOn, "returned wrote=true ")
+	stop(t, g)
+	if after := texts(t, admin, "SELECT last_value::text || is_called FROM public.caught"); !slices.Equal(after, before) {
+		t.Errorf("another's operator ran as the login: %q, then %q", before, after)
+	}
+}
+
 // TestDebugExtension starts in a database without the extension, and with the version that any login may use.
 func TestDebugExtension(t *testing.T) { eachDebugServer(t, testDebugExtension) }
 

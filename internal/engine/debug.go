@@ -2,6 +2,8 @@ package engine
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"slices"
 	"time"
@@ -20,6 +22,8 @@ var (
 	ErrDebugPath = errors.New("there is no such variable in this frame")
 	// ErrDebugValue is a value its variable does not take. It names neither.
 	ErrDebugValue = errors.New("the variable does not take this value")
+	// ErrDebugUnkept is a choice to keep that was sent, and whose answer never came.
+	ErrDebugUnkept = errors.New("the server did not answer, so whether it kept what the routine wrote is not known: read the tables to see")
 )
 
 // Debugger is an engine that runs a routine step by step: CAPABILITY_DEBUG_ROUTINES. Package debugger runs it, and
@@ -87,7 +91,10 @@ type DebugRun interface {
 	// KeepAlive tells the server that the app is still there, each third of DebugCall.Abandoned from OpenDebug to the
 	// end, paused or not.
 	KeepAlive(ctx context.Context) error
-	// Finish commits what a call that returned wrote, or rolls it back.
+	// Leaves is what a rollback leaves of a run that ends before the call does, as far as the source says.
+	Leaves() []string
+	// Finish commits what a call that returned wrote, or rolls it back: ErrDebugUnkept where it may have committed, and
+	// ErrConnectionLost where it has not.
 	Finish(ctx context.Context, keep bool) error
 	// Stop ends the run wherever it is, rolls back what is open, and closes its connections. It is called once at the
 	// end of every run, one that Finish ended too, and returns what is left on the server and when that goes, empty
@@ -115,6 +122,12 @@ type DebugStop struct {
 	Frames []*dbselectv1.DebugFrame
 	// Lost is a connection of the run's that ended under it.
 	Lost bool
+}
+
+// DebugVersion is DebugSource.version of a source.
+func DebugVersion(source string) string {
+	sum := sha256.Sum256([]byte(source))
+	return hex.EncodeToString(sum[:8])
 }
 
 // DebugLine is the line a breakpoint asked for on line stands on: itself, or the next of lines, in order. It is zero

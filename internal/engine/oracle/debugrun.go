@@ -179,7 +179,8 @@ BEGIN
   SYS.DBMS_DEBUG.EXECUTE(:1, -1, 1, c, e);
   IF c IS NOT NULL THEN
     FOR i IN 1 .. c.COUNT LOOP
-      r := r || TO_CLOB(c(i)) || CHR(30);
+      -- A value may hold the separator itself.
+      r := r || REPLACE(REPLACE(TO_CLOB(c(i)), CHR(27), CHR(27) || '0'), CHR(30), CHR(27) || '1') || CHR(30);
     END LOOP;
   END IF;
   OPEN dbselect_rows FOR SELECT r FROM dual;
@@ -223,8 +224,10 @@ type debugRun struct {
 	lines                    map[entry][]uint32
 	types                    map[string]valueShape
 	relations                map[string][]field
-	synonyms                 map[string]entry
-	wrote                    bool
+	// leaves is what a rollback leaves, as far as the source says.
+	leaves   []string
+	synonyms map[string]entry
+	wrote    bool
 }
 
 // frame is a frame as DBMS_DEBUG numbers it, from the outermost.
@@ -297,6 +300,11 @@ func (d *DB) OpenDebug(ctx context.Context, call engine.DebugCall) (engine.Debug
 		}
 		r.start.statement = statements[0].SQL
 	}
+	reach, err := r.reach(ctx, r.start)
+	if err != nil {
+		return nil, err
+	}
+	r.leaves = reach.kept
 	if r.target, err = d.HoldRoutine(ctx); err != nil {
 		return nil, err
 	}
@@ -697,6 +705,9 @@ func (r *debugRun) shown(frames []frame) []*dbselectv1.DebugFrame {
 		switch {
 		case f.unit.kind != "" && f.name != "":
 			d.Unit = f.unit.debugUnit()
+			if f.unit.statement != "" {
+				d.Version = proto.String(engine.DebugVersion(f.unit.statement))
+			}
 			if f.routine == "" {
 				d.Name = proto.String(f.name)
 			}
@@ -726,7 +737,7 @@ func (r *debugRun) printed() error {
 			if p == "" {
 				continue
 			}
-			line += p[1:]
+			line += unmarked.Replace(p[1:])
 			if p[0] == '>' {
 				continue
 			}
@@ -801,11 +812,7 @@ func (r *debugRun) ended(ctx context.Context, err error) (engine.DebugStop, erro
 	if holdErr != nil {
 		return engine.DebugStop{}, holdErr
 	}
-	returned := dbselectv1.DebugReturned_builder{Wrote: proto.Bool(r.wrote)}
-	if reach, err := r.reach(ctx, r.start); err == nil {
-		returned.NotUndone = reach.kept
-	}
-	return engine.DebugStop{Returned: returned.Build()}, nil
+	return engine.DebugStop{Returned: dbselectv1.DebugReturned_builder{Wrote: proto.Bool(r.wrote), NotUndone: r.leaves}.Build()}, nil
 }
 
 // alive reports a refusal that leaves the session there to go on with.
@@ -813,6 +820,9 @@ func alive(err error) bool {
 	var refused *network.OracleError
 	return errors.As(err, &refused) && !slices.Contains([]int{28, 1012, 2396, 3113, 3114, 3135, 12570}, refused.ErrCode)
 }
+
+// unmarked puts back what the debugger's blocks write for the separator of their rows.
+var unmarked = strings.NewReplacer("\x1b0", "\x1b", "\x1b1", rowEnd)
 
 // hold runs the block that keeps the transaction open until the client chooses, and reads what was printed last. It
 // leaves the target in it, where the server itself rolls back when the app goes away.
@@ -1024,6 +1034,12 @@ FROM v$lock l LEFT JOIN all_objects o ON l.type = 'TM' AND o.object_id = l.id1
 WHERE l.sid = :1 AND l.type IN ('TM', 'TX', 'UL') AND l.lmode > 0
 ORDER BY l.type, o.owner, o.object_name`
 
+// pinnedSQL counts the sessions that wait for the code a session runs: those that compile it, and behind them those
+// that call it.
+const pinnedSQL = `
+SELECT COUNT(CASE WHEN LEVEL > 1 AND event LIKE 'library cache%' THEN 1 END) FROM v$session
+START WITH sid = :1 CONNECT BY NOCYCLE PRIOR sid = blocking_session`
+
 var lockModes = map[int][2]string{
 	2: {"row share", "rows it may have locked"},
 	3: {"row exclusive", "rows it changed or locked"},
@@ -1058,6 +1074,16 @@ func (r *debugRun) Holds(ctx context.Context) (*dbselectv1.GetDebugHoldsResponse
 		}.Build()))
 		return nil
 	})
+	if err == nil {
+		var waiting uint32
+		if err = r.db.QueryRowContext(ctx, pinnedSQL, r.self.PID).Scan(&waiting); err == nil {
+			out.SetLocks(append(out.GetLocks(), dbselectv1.DebugLock_builder{
+				What:    proto.String("the code it is in: a session that compiles that waits, and so does each that then calls it"),
+				Mode:    proto.String("library cache pin"),
+				Waiting: proto.Uint32(waiting),
+			}.Build()))
+		}
+	}
 	if hidden(err) {
 		out.SetUnreadable("This login may not read which locks a session holds.")
 		out.SetStatement("GRANT SELECT_CATALOG_ROLE TO " + quote(r.info.Username))
@@ -1096,11 +1122,27 @@ func (r *debugRun) release(ctx context.Context, flags int, done chan struct{}) e
 	}
 }
 
+func (r *debugRun) Leaves() []string { return r.leaves }
+
 func (r *debugRun) Finish(ctx context.Context, keep bool) error {
+	err := r.finish(ctx, keep)
+	if err == nil || errors.Is(err, errRolledBack) || alive(err) {
+		return err
+	}
+	if keep {
+		return fmt.Errorf("%w: %w", engine.ErrDebugUnkept, err)
+	}
+	return fmt.Errorf("%w: %w", engine.ErrConnectionLost, err)
+}
+
+// errRolledBack is a choice to keep that came to nothing.
+var errRolledBack = errors.New("what the routine wrote is rolled back, and was not kept")
+
+func (r *debugRun) finish(ctx context.Context, keep bool) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if !r.holding {
-		return errors.New("the session has ended, and what the routine wrote is rolled back")
+		return fmt.Errorf("the session has ended: %w", errRolledBack)
 	}
 	if keep {
 		answer, err := r.ask(fmt.Sprintf(setSQL, ""), "CHOICE := 'keep';")
@@ -1108,7 +1150,7 @@ func (r *debugRun) Finish(ctx context.Context, keep bool) error {
 			return err
 		}
 		if answer != "0" {
-			return errors.New("Oracle's debugger did not take the choice to keep what the routine wrote, which is rolled back")
+			return fmt.Errorf("Oracle's debugger did not take the choice: %w", errRolledBack)
 		}
 	}
 	r.holding = false
@@ -1116,7 +1158,7 @@ func (r *debugRun) Finish(ctx context.Context, keep bool) error {
 		return err
 	}
 	if r.heldErr == nil && keep && r.became != "kept" {
-		return errors.New("Oracle rolled back what the routine wrote, and did not keep it")
+		return errRolledBack
 	}
 	return r.heldErr
 }

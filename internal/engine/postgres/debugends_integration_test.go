@@ -8,6 +8,7 @@ import (
 	neturl "net/url"
 	"os"
 	"os/exec"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -451,4 +452,35 @@ func testDebugCommits(t *testing.T, url string) {
 		t.Errorf("after its proxy was ended the procedure went on, and the log holds %q", got)
 	}
 	stop(t, g)
+}
+
+// TestDebugWrote is what a transaction does that gives it no id: it is asked about as any other write.
+func TestDebugWrote(t *testing.T) { eachDebugServer(t, testDebugWrote) }
+
+func testDebugWrote(t *testing.T, url string) {
+	db := debugDB(t, url)
+	if err := db.pool.QueryRow(t.Context(), "SELECT 1 FROM pg_available_extensions HAVING count(*) FILTER (WHERE name IN ('postgres_fdw', 'dblink')) = 2").Scan(new(int)); err != nil {
+		t.Skip("the server has no postgres_fdw and dblink")
+	}
+	const itself = "host=/var/run/postgresql dbname=" + debugDatabase + " user=dbselect password=dbselect"
+	enginetest.Exec(t, db, "CREATE EXTENSION postgres_fdw", "CREATE EXTENSION dblink",
+		"CREATE SERVER itself FOREIGN DATA WRAPPER postgres_fdw OPTIONS (host '/var/run/postgresql', dbname '"+debugDatabase+"')",
+		"CREATE USER MAPPING FOR CURRENT_USER SERVER itself OPTIONS (user 'dbselect', password 'dbselect')",
+		"CREATE FOREIGN TABLE dbgtest.far (id int, note text) SERVER itself OPTIONS (schema_name 'dbgtest', table_name 'log')",
+		"CREATE FUNCTION dbgtest.faraway() RETURNS int LANGUAGE plpgsql AS $$ BEGIN INSERT INTO dbgtest.far VALUES (1, 'far'); RETURN 1; END $$",
+		"CREATE FUNCTION dbgtest.reads_far() RETURNS int LANGUAGE plpgsql AS $$ BEGIN PERFORM 1 FROM dbgtest.far; RETURN 1; END $$",
+		"CREATE FUNCTION dbgtest.notifies() RETURNS int LANGUAGE plpgsql AS $$ BEGIN PERFORM pg_notify('jobs', 'go'); RETURN 1; END $$",
+		"CREATE FUNCTION dbgtest.links() RETURNS int LANGUAGE plpgsql AS $$ BEGIN PERFORM dblink_exec('"+itself+"', $x$INSERT INTO dbgtest.log VALUES (2, 'link')$x$); RETURN 1; END $$")
+	for id, want := range map[string]string{
+		"faraway()": "returned wrote=true ", "reads_far()": "returned wrote=false ", "notifies()": "returned wrote=true ", "links()": "returned wrote=false " + plElsewhere,
+	} {
+		g := callDebug(t, db, id)
+		g.want(goOn, want)
+		if err := g.run.Finish(t.Context(), true); err != nil {
+			t.Errorf("%s: %v", id, err)
+		}
+	}
+	if got := texts(t, db, "SELECT note FROM dbgtest.log ORDER BY note"); !slices.Equal(got, []string{"far", "link"}) {
+		t.Errorf("kept %q", got)
+	}
 }

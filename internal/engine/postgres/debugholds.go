@@ -17,7 +17,7 @@ WITH waiters AS MATERIALIZED (SELECT DISTINCT l.pid FROM pg_catalog.pg_locks l W
 blocked AS MATERIALIZED (SELECT w.pid FROM waiters w WHERE $1::int = ANY(pg_catalog.pg_blocking_pids(w.pid))),
 held AS (
   SELECT l.locktype, l.mode, l.relation FROM pg_catalog.pg_locks l
-  WHERE l.pid = $1 AND l.granted AND (l.database IS NULL OR l.database IN (0, (SELECT d.oid FROM pg_catalog.pg_database d WHERE d.datname = pg_catalog.current_database())))
+  WHERE l.pid = $1 AND l.granted AND (l.database IS NULL OR l.database IN (0::oid, (SELECT d.oid FROM pg_catalog.pg_database d WHERE d.datname = pg_catalog.current_database())))
 )
 SELECT h.locktype, h.mode, COALESCE(n.nspname, ''), COALESCE(c.relname, ''),
        (SELECT pg_catalog.count(DISTINCT w.pid) FROM pg_catalog.pg_locks w JOIN blocked b ON b.pid = w.pid
@@ -27,7 +27,7 @@ FROM held h
 LEFT JOIN pg_catalog.pg_class c ON c.oid = h.relation
 LEFT JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
 WHERE h.locktype IN ('advisory', 'transactionid')
-   OR h.locktype = 'relation' AND c.relkind IN ('r', 'p', 'v', 'm', 'f', 'S') AND n.nspname NOT IN ('pg_catalog', 'information_schema') AND n.nspname !~ '^pg_(toast|temp)'
+   OR h.locktype = 'relation' AND c.relkind IN ('r', 'p', 'v', 'm', 'f', 'S') AND n.nspname NOT IN ('pg_catalog', 'information_schema') AND n.nspname::text !~ '^pg_(toast|temp)'
 GROUP BY h.locktype, h.mode, h.relation, n.nspname, c.relname
 ORDER BY h.locktype = 'relation', n.nspname, c.relname, h.mode`
 

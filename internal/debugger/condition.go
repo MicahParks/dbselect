@@ -264,6 +264,9 @@ func compare(v *dbselectv1.DebugVariable, value, want string) (order int, ordere
 	case dbselectv1.TypeCategory_TYPE_CATEGORY_UUID:
 		return parsedEqual(value, want, parseUUID)
 	case dbselectv1.TypeCategory_TYPE_CATEGORY_TEXT, dbselectv1.TypeCategory_TYPE_CATEGORY_ENUM:
+		if strings.EqualFold(v.GetDataType(), "citext") {
+			value, want = strings.ToLower(value), strings.ToLower(want)
+		}
 		if value != want && strings.TrimRight(value, " ") == strings.TrimRight(want, " ") {
 			if !padded(v.GetDataType()) {
 				return 0, false, "the two values differ only in the blanks at their end"

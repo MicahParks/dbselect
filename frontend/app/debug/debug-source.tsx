@@ -69,10 +69,24 @@ export function DebugSource({
     ...debugSourceQuery(connection.id, unit ?? home),
     enabled: unit !== undefined,
   });
+  // What is here may be older than the run, and is read once more: what then still differs was replaced under the run.
+  const version = unit && frame?.version;
+  const differs = Boolean(version && source.data && source.data.version !== version);
+  const reread = useRef("");
+  const { refetch } = source;
+  useEffect(() => {
+    if (differs && version && reread.current !== version) {
+      reread.current = version;
+      void refetch();
+    }
+  }, [differs, version, refetch]);
+  const replaced =
+    (differs && !source.isFetching) ||
+    Boolean(unit && frame && !frame.version && source.data?.source);
   const points = useBreakpoints(live.identity);
   const text = unit ? source.data?.source : frame?.source;
-  const lines = unit ? source.data?.lines : undefined;
-  const line = frame?.line ?? 0;
+  const lines = unit && !replaced ? source.data?.lines : undefined;
+  const line = differs || replaced ? 0 : (frame?.line ?? 0);
   const waits = frame !== undefined && frame.index !== 0;
   const gutter = useMemo(
     (): GutterState => ({
@@ -92,7 +106,7 @@ export function DebugSource({
     }
   }, [stopped]);
   const toggle = (at: number) => {
-    if (unit) {
+    if (unit && !replaced) {
       onSaid(breakpoints.toggle(live.identity, unit, at, lines));
     }
   };
@@ -129,6 +143,12 @@ export function DebugSource({
       {unit && source.data?.undebuggable ? (
         <p className="debug-line">{sentence(source.data.undebuggable)}</p>
       ) : null}
+      {unit && replaced ? (
+        <p className="debug-line">
+          {unit.name} was replaced while it was being debugged, so the line it stands on is not
+          marked. Stop, and debug it again to follow it.
+        </p>
+      ) : null}
       {unit && source.isPending ? (
         <div className="pane-state">
           <Busy>Reading the source of {unit.name}…</Busy>
@@ -153,7 +173,7 @@ export function DebugSource({
         </div>
       ) : (
         <SqlEditor
-          key={unit ? unitKey(unit) : `frame ${frame?.index}`}
+          key={unit ? `${unitKey(unit)} ${source.data?.version}` : `frame ${frame?.index}`}
           ref={editor}
           dialect={traits?.editorDialect ?? ""}
           formatDialect=""
