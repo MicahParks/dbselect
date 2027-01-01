@@ -1,0 +1,315 @@
+{
+	"folders": {
+		"Work": {},
+		"Work/Oracle": {},
+		"Work/Deep": {},
+		"Work/Deep/er": {}
+	},
+	"connections": {
+		"postgres-jdbc-1a2ceeb5dbd-322c989571873e25": {
+			"provider": "postgresql",
+			"driver": "postgres-jdbc",
+			"name": "PostgreSQL@db.example.com",
+			"save-password": true,
+			"configuration": {
+				"host": "db.example.com",
+				"port": "5433",
+				"database": "größe shop",
+				"url": "jdbc:postgresql://db.example.com:5433/größe shop",
+				"configurationType": "MANUAL",
+				"type": "dev",
+				"provider-properties": {
+					"@dbeaver-show-non-default-db@": "false"
+				},
+				"auth-model": "native",
+				"handlers": {
+					"ssh_tunnel": {
+						"type": "TUNNEL",
+						"enabled": true,
+						"save-password": true,
+						"properties": {
+							"jumpServer.count": 0,
+							"host": "bastion.example.com",
+							"port": 2222,
+							"authType": "PASSWORD",
+							"implementation": "sshj",
+							"shareTunnels": true,
+							"localHost": "",
+							"remoteHost": ""
+						}
+					},
+					"postgre_ssl": {
+						"type": "CONFIG",
+						"enabled": true,
+						"save-password": true,
+						"properties": {
+							"ssl.ca.cert": "/home/anna/my ca.pem",
+							"ssl.client.cert": "",
+							"ssl.client.key": "",
+							"ssl.method": "CERTIFICATES",
+							"sslMode": "verify-ca",
+							"sslNegotiation": "",
+							"sslFactory": ""
+						}
+					}
+				}
+			}
+		},
+		"mysql8-1a2ceee3a71-197e1367deddbff4": {
+			"provider": "mysql",
+			"driver": "mysql8",
+			"name": "MySQL@mysql.internal",
+			"save-password": true,
+			"configuration": {
+				"host": "mysql.internal",
+				"port": "3307",
+				"url": "jdbc:mysql://mysql.internal:3307/",
+				"configurationType": "MANUAL",
+				"type": "dev",
+				"provider-properties": {
+					"@dbeaver-show-all-dbs@": "true"
+				},
+				"auth-model": "native",
+				"handlers": {
+					"ssh_tunnel": {
+						"type": "TUNNEL",
+						"enabled": true,
+						"save-password": true,
+						"properties": {
+							"jumpServer.count": 1,
+							"jumpServer0.host": "jump.example.com",
+							"jumpServer0.port": 2200,
+							"jumpServer0.name": "jumper",
+							"jumpServer0.authType": "PASSWORD",
+							"jumpServer0.enabled": true,
+							"host": "10.1.2.3",
+							"port": 22,
+							"authType": "PUBLIC_KEY",
+							"keyPath": "/home/anna/.ssh/id ed25519",
+							"implementation": "sshj",
+							"shareTunnels": true,
+							"localHost": "",
+							"remoteHost": ""
+						}
+					},
+					"mysql_ssl": {
+						"type": "CONFIG",
+						"enabled": true,
+						"save-password": true,
+						"properties": {
+							"ssl.ca.cert": "",
+							"ssl.client.cert": "",
+							"ssl.client.key": "",
+							"ssl.method": "CERTIFICATES",
+							"ssl.require": "true",
+							"ssl.verify.server": "true",
+							"ssl.public.key.retrieve": "false",
+							"ssl.cipher.suites": ""
+						}
+					}
+				}
+			}
+		},
+		"microsoft-1a2cef019a7-57bc346638eaa8c4": {
+			"provider": "sqlserver",
+			"driver": "microsoft",
+			"name": "Büro \"1\" <live> / é",
+			"save-password": true,
+			"read-only": true,
+			"folder": "Work",
+			"configuration": {
+				"host": "mssql.corp.example\\SQLEXPRESS",
+				"port": "1433",
+				"database": "Bestell DB",
+				"url": "jdbc:sqlserver://;serverName=mssql.corp.example\\SQLEXPRESS;databaseName=Bestell DB",
+				"configurationType": "MANUAL",
+				"type": "prod",
+				"provider-properties": {
+					"@dbeaver-show-all-schemas@": "false",
+					"sslTrustServerCertificate": "true"
+				},
+				"auth-model": "sqlserver_database"
+			}
+		},
+		"oracle_thin-1a2cef1666d-4f3461523347aa48": {
+			"provider": "oracle",
+			"driver": "oracle_thin",
+			"name": "Oracle SID",
+			"save-password": true,
+			"folder": "Work/Oracle",
+			"configuration": {
+				"host": "ora.example.com",
+				"port": "1521",
+				"database": "ORCL",
+				"configurationType": "MANUAL",
+				"type": "dev",
+				"properties": {
+					"oracle.net.encryption_client": "REQUIRED"
+				}
+			}
+		},
+		"postgres-jdbc-1a2cef1685a-7681a8d3576a6bcc": {
+			"provider": "postgresql",
+			"driver": "postgres-jdbc",
+			"name": "By URL",
+			"folder": "Work/Deep/er",
+			"configuration": {
+				"url": "jdbc:postgresql://pg.example.com:6432/app?sslmode=require&ApplicationName=x",
+				"configurationType": "MANUAL",
+				"type": "dev"
+			}
+		},
+		"mariaDB-1a2cef16a44-7f94cfecee1d4589": {
+			"provider": "mysql",
+			"driver": "mariaDB",
+			"name": "Maria",
+			"configuration": {
+				"host": "::1",
+				"port": "3306",
+				"database": "shop",
+				"configurationType": "MANUAL",
+				"type": "dev",
+				"properties": {
+					"trustServerCertificate": "true",
+					"useSSL": "true"
+				}
+			}
+		},
+		"oracle_thin-1a2cef1d5cd-927f113030215eb": {
+			"provider": "oracle",
+			"driver": "oracle_thin",
+			"name": "Oracle@ora2.example.com",
+			"save-password": true,
+			"configuration": {
+				"host": "ora2.example.com",
+				"port": "1521",
+				"database": "ORCL",
+				"url": "jdbc:oracle:thin:@ora2.example.com:1521:ORCL",
+				"configurationType": "MANUAL",
+				"type": "dev",
+				"provider-properties": {
+					"@dbeaver-connection-type@": "BASIC",
+					"@dbeaver-sid-service@": "SID",
+					"oracle.logon-as": "SYSASM"
+				},
+				"auth-model": "oracle_native"
+			}
+		},
+		"azure-1a2cef282e3-1e336c9f07c60d46": {
+			"provider": "sqlserver",
+			"driver": "azure",
+			"name": "Azure SQL Server@.database.windows.netsql2.corp.example",
+			"save-password": true,
+			"configuration": {
+				"host": ".database.windows.netsql2.corp.example",
+				"database": "master",
+				"url": "jdbc:sqlserver://;serverName=.database.windows.netsql2.corp.example;databaseName=master;encrypt=true",
+				"configurationType": "MANUAL",
+				"type": "dev",
+				"provider-properties": {
+					"show-all-databases-azure": "false",
+					"@dbeaver-show-all-schemas@": "false",
+					"sslTrustServerCertificate": "false"
+				},
+				"auth-model": "sqlserver_database",
+				"handlers": {
+					"mssql_ssl": {
+						"type": "CONFIG",
+						"enabled": true,
+						"save-password": true,
+						"properties": {
+							"ssl.keystore": "/home/anna/store.jks",
+							"ssl.method": "KEYSTORE",
+							"sslKeyStoreHostname": "cert.example.com"
+						}
+					}
+				}
+			}
+		},
+		"oracle_thin-1a2cef2e78b-596bfb884c3bbbc6": {
+			"provider": "oracle",
+			"driver": "oracle_thin",
+			"name": "Oracle@ora3.example.com",
+			"save-password": true,
+			"configuration": {
+				"host": "ora3.example.com",
+				"port": "1521",
+				"database": "ORCL",
+				"url": "jdbc:oracle:thin:@//ora3.example.com:1521/ORCL",
+				"configurationType": "MANUAL",
+				"type": "dev",
+				"provider-properties": {
+					"@dbeaver-connection-type@": "BASIC",
+					"@dbeaver-sid-service@": "SERVICE",
+					"oracle.logon-as": "Normal"
+				},
+				"auth-model": "oracle_native"
+			}
+		},
+		"postgres-jdbc-1a2cef3b979-39cbbd4788ec0557": {
+			"provider": "postgresql",
+			"driver": "postgres-jdbc",
+			"name": "PostgreSQL@role.example.com",
+			"save-password": true,
+			"configuration": {
+				"host": "role.example.com",
+				"database": "postgres",
+				"url": "jdbc:postgresql://role.example.com/postgres",
+				"configurationType": "MANUAL",
+				"type": "dev",
+				"provider-properties": {
+					"@dbeaver-chosen-role@": "reporting",
+					"@dbeaver-show-template-db@": "false",
+					"@dbeaver-show-unavailable-db@": "false",
+					"show-database-statistics": "false",
+					"@dbeaver-read-all-data-types-db@": "false",
+					"read-keys-with-columns": "false",
+					"replace-legacy-timezone": "false",
+					"@dbeaver-use-prepared-statements-db@": "false",
+					"postgresql.dd.plain.string": "false",
+					"postgresql.dd.tag.string": "false",
+					"@dbeaver-show-non-default-db@": "false"
+				},
+				"auth-model": "native"
+			}
+		}
+	},
+	"connection-types": {
+		"dev": {
+			"name": "Development",
+			"color": "255,255,255",
+			"colorDark": "255,255,255",
+			"description": "Regular development database",
+			"auto-commit": true,
+			"confirm-execute": false,
+			"confirm-data-change": false,
+			"smart-commit": false,
+			"smart-commit-recover": true,
+			"auto-close-transactions": true,
+			"close-transactions-period": 1800,
+			"auto-close-connections": true,
+			"close-connections-period": 14400,
+			"security": {
+				"permission-restrictions": []
+			}
+		},
+		"prod": {
+			"name": "Production",
+			"color": "250,207,207",
+			"colorDark": "97,61,63",
+			"description": "Production database",
+			"auto-commit": false,
+			"confirm-execute": true,
+			"confirm-data-change": true,
+			"smart-commit": false,
+			"smart-commit-recover": false,
+			"auto-close-transactions": true,
+			"close-transactions-period": 600,
+			"auto-close-connections": true,
+			"close-connections-period": 3600,
+			"security": {
+				"permission-restrictions": []
+			}
+		}
+	}
+}

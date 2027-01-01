@@ -849,6 +849,30 @@ test("a binary that crashes shows the box, and Restart reports its FATAL crash w
   expect(existsSync(join(reports, "crashes", "exit.json"))).toBe(false);
 });
 
+test("a binary that refuses its config file is told of in a sentence, not in its log's line", async ({}, testInfo) => {
+  const reports = await ownReports(testInfo);
+  const box = await holdBox();
+  await shell.evaluate(({ app, dialog }) => {
+    const state = globalThis as { refused?: string[] };
+    dialog.showErrorBox = (title: string, content: string) => (state.refused = [title, content]);
+    app.exit = () => {};
+  });
+  const config = join(dirname(reports), "config.json");
+  const held = JSON.parse(readFileSync(config, "utf8")) as Record<string, unknown>;
+  writeFileSync(config, JSON.stringify({ ...held, version: "99.0.0" }));
+  process.kill(binaryPID(reports), "SIGKILL");
+  await expect.poll(box.shown).toEqual(stoppedBox);
+  await box.press(0);
+  const refused = () => shell.evaluate(() => (globalThis as { refused?: string[] }).refused);
+  await expect.poll(refused).toBeTruthy();
+  const [title, content] = (await refused())!;
+  expect(title).toBe("dbSelect could not start");
+  expect(content).toMatch(
+    /^This is dbSelect \S+, and the newer 99\.0\.0 last used its config file, /,
+  );
+  expect(content).toContain(`, ${config}. Install 99.0.0 or later, or move the file away `);
+});
+
 test("a binary killed leaves the shell's record beside its own, which its next start reports as EXITED", async ({}, testInfo) => {
   const reports = await ownReports(testInfo);
   const box = await holdBox();

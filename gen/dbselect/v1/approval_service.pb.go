@@ -158,6 +158,7 @@ type Approval struct {
 	xxx_hidden_Reason      *string                `protobuf:"bytes,14,opt,name=reason"`
 	xxx_hidden_Outcomes    *[]*StatementOutcome   `protobuf:"bytes,15,rep,name=outcomes"`
 	xxx_hidden_Failure     *string                `protobuf:"bytes,16,opt,name=failure"`
+	xxx_hidden_ClientLeft  bool                   `protobuf:"varint,17,opt,name=client_left,json=clientLeft"`
 	XXX_raceDetectHookData protoimpl.RaceDetectHookData
 	XXX_presence           [1]uint32
 	unknownFields          protoimpl.UnknownFields
@@ -336,54 +337,61 @@ func (x *Approval) GetFailure() string {
 	return ""
 }
 
+func (x *Approval) GetClientLeft() bool {
+	if x != nil {
+		return x.xxx_hidden_ClientLeft
+	}
+	return false
+}
+
 func (x *Approval) SetId(v string) {
 	x.xxx_hidden_Id = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 16)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 17)
 }
 
 func (x *Approval) SetKind(v ApprovalKind) {
 	x.xxx_hidden_Kind = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 16)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 17)
 }
 
 func (x *Approval) SetState(v ApprovalState) {
 	x.xxx_hidden_State = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 16)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 17)
 }
 
 func (x *Approval) SetConnection(v string) {
 	x.xxx_hidden_Connection = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 16)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 17)
 }
 
 func (x *Approval) SetEngine(v Engine) {
 	x.xxx_hidden_Engine = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 16)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 17)
 }
 
 func (x *Approval) SetHost(v string) {
 	x.xxx_hidden_Host = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 16)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 17)
 }
 
 func (x *Approval) SetDatabase(v string) {
 	x.xxx_hidden_Database = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 6, 16)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 6, 17)
 }
 
 func (x *Approval) SetUsername(v string) {
 	x.xxx_hidden_Username = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 7, 16)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 7, 17)
 }
 
 func (x *Approval) SetClient(v string) {
 	x.xxx_hidden_Client = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 8, 16)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 8, 17)
 }
 
 func (x *Approval) SetText(v string) {
 	x.xxx_hidden_Text = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 9, 16)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 9, 17)
 }
 
 func (x *Approval) SetCreateTime(v *timestamppb.Timestamp) {
@@ -400,7 +408,7 @@ func (x *Approval) SetDecideTime(v *timestamppb.Timestamp) {
 
 func (x *Approval) SetReason(v string) {
 	x.xxx_hidden_Reason = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 13, 16)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 13, 17)
 }
 
 func (x *Approval) SetOutcomes(v []*StatementOutcome) {
@@ -409,7 +417,12 @@ func (x *Approval) SetOutcomes(v []*StatementOutcome) {
 
 func (x *Approval) SetFailure(v string) {
 	x.xxx_hidden_Failure = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 15, 16)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 15, 17)
+}
+
+func (x *Approval) SetClientLeft(v bool) {
+	x.xxx_hidden_ClientLeft = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 16, 17)
 }
 
 func (x *Approval) HasId() bool {
@@ -517,6 +530,13 @@ func (x *Approval) HasFailure() bool {
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 15)
 }
 
+func (x *Approval) HasClientLeft() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 16)
+}
+
 func (x *Approval) ClearId() {
 	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
 	x.xxx_hidden_Id = nil
@@ -589,6 +609,11 @@ func (x *Approval) ClearFailure() {
 	x.xxx_hidden_Failure = nil
 }
 
+func (x *Approval) ClearClientLeft() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 16)
+	x.xxx_hidden_ClientLeft = false
+}
+
 type Approval_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
@@ -617,6 +642,9 @@ type Approval_builder struct {
 	Outcomes []*StatementOutcome
 	// failure is why an approved request did not run to its end, where no statement's outcome says it.
 	Failure *string
+	// client_left reports a client that stopped waiting while its approved write ran. dbSelect then stops the write,
+	// and the client was told nothing of it.
+	ClientLeft *bool
 }
 
 func (b0 Approval_builder) Build() *Approval {
@@ -624,56 +652,60 @@ func (b0 Approval_builder) Build() *Approval {
 	b, x := &b0, m0
 	_, _ = b, x
 	if b.Id != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 16)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 17)
 		x.xxx_hidden_Id = b.Id
 	}
 	if b.Kind != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 16)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 17)
 		x.xxx_hidden_Kind = *b.Kind
 	}
 	if b.State != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 16)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 17)
 		x.xxx_hidden_State = *b.State
 	}
 	if b.Connection != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 16)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 17)
 		x.xxx_hidden_Connection = b.Connection
 	}
 	if b.Engine != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 16)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 17)
 		x.xxx_hidden_Engine = *b.Engine
 	}
 	if b.Host != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 16)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 17)
 		x.xxx_hidden_Host = b.Host
 	}
 	if b.Database != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 6, 16)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 6, 17)
 		x.xxx_hidden_Database = b.Database
 	}
 	if b.Username != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 7, 16)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 7, 17)
 		x.xxx_hidden_Username = b.Username
 	}
 	if b.Client != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 8, 16)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 8, 17)
 		x.xxx_hidden_Client = b.Client
 	}
 	if b.Text != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 9, 16)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 9, 17)
 		x.xxx_hidden_Text = b.Text
 	}
 	x.xxx_hidden_CreateTime = b.CreateTime
 	x.xxx_hidden_ExpireTime = b.ExpireTime
 	x.xxx_hidden_DecideTime = b.DecideTime
 	if b.Reason != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 13, 16)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 13, 17)
 		x.xxx_hidden_Reason = b.Reason
 	}
 	x.xxx_hidden_Outcomes = &b.Outcomes
 	if b.Failure != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 15, 16)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 15, 17)
 		x.xxx_hidden_Failure = b.Failure
+	}
+	if b.ClientLeft != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 16, 17)
+		x.xxx_hidden_ClientLeft = *b.ClientLeft
 	}
 	return m0
 }
@@ -1485,7 +1517,7 @@ var File_dbselect_v1_approval_service_proto protoreflect.FileDescriptor
 
 const file_dbselect_v1_approval_service_proto_rawDesc = "" +
 	"\n" +
-	"\"dbselect/v1/approval_service.proto\x12\vdbselect.v1\x1a\x1cdbselect/v1/connection.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xe4\x04\n" +
+	"\"dbselect/v1/approval_service.proto\x12\vdbselect.v1\x1a\x1cdbselect/v1/connection.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x85\x05\n" +
 	"\bApproval\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12-\n" +
 	"\x04kind\x18\x02 \x01(\x0e2\x19.dbselect.v1.ApprovalKindR\x04kind\x120\n" +
@@ -1508,7 +1540,9 @@ const file_dbselect_v1_approval_service_proto_rawDesc = "" +
 	"decideTime\x12\x16\n" +
 	"\x06reason\x18\x0e \x01(\tR\x06reason\x129\n" +
 	"\boutcomes\x18\x0f \x03(\v2\x1d.dbselect.v1.StatementOutcomeR\boutcomes\x12\x18\n" +
-	"\afailure\x18\x10 \x01(\tR\afailure\"\x85\x01\n" +
+	"\afailure\x18\x10 \x01(\tR\afailure\x12\x1f\n" +
+	"\vclient_left\x18\x11 \x01(\bR\n" +
+	"clientLeft\"\x85\x01\n" +
 	"\x10StatementOutcome\x12\x1c\n" +
 	"\tstatement\x18\x01 \x01(\rR\tstatement\x12\x18\n" +
 	"\acommand\x18\x02 \x01(\tR\acommand\x12#\n" +

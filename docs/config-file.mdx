@@ -263,6 +263,6 @@ If the file no longer reads as a config file, dbSelect reports it and doesn't ov
 
 The file names the version of dbSelect that last used it, so an earlier version never misreads a later one's keys.
 
-dbSelect writes its version into `version` each time it starts. An earlier version refuses a later one's file: it stops and names both versions.
+dbSelect writes its version into `version` each time it starts. An earlier version refuses a later one's file: it doesn't start, and an error box names both versions and the file.
 
 To run an earlier version, move the file away, or put back a copy from before you upgraded. Without a file, dbSelect starts on its defaults. An earlier version can't import a later one's export either.

@@ -31,12 +31,12 @@ func TestVersion(t *testing.T) {
 		"a later version's file": {
 			file:    `{"version": "1.2.0", "aKeyThisBuildLacks": true}`,
 			build:   "1.0.0",
-			wantErr: "was last used by dbSelect 1.2.0, and this is 1.0.0: run 1.2.0 or later, or move the file away",
+			wantErr: "this is dbSelect 1.0.0, and the newer 1.2.0 last used its config file, ",
 		},
 		"a release's file, opened by its candidate": {
 			file:    `{"version": "1.0.0"}`,
 			build:   "1.0.0-rc.1",
-			wantErr: "last used by dbSelect 1.0.0",
+			wantErr: "Install 1.0.0 or later",
 		},
 		"an earlier version's file": {
 			file:    `{"version": "0.9.2", "poolSize": 3}`,

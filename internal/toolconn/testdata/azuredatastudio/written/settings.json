@@ -1,0 +1,65 @@
+{
+    "workbench.editorAssociations": {
+        "*.{sqlplan}": "workbench.editor.executionplan"
+    },
+    "datasource.connectionGroups": [
+        {
+            "name": "ROOT",
+            "id": "C777F06B-202E-4480-B475-FA416154D458"
+        },
+        {
+            "name": " prod",
+            "id": "0b58b49a-8fb2-4a85-ac56-d2092137e268",
+            "parentId": "764056ea-b858-4f89-bb96-4c96b04918b5",
+            "color": "#515151",
+            "description": ""
+        },
+        {
+            "name": "Würk ",
+            "id": "764056ea-b858-4f89-bb96-4c96b04918b5",
+            "parentId": "C777F06B-202E-4480-B475-FA416154D458",
+            "color": "#515151",
+            "description": ""
+        }
+    ],
+    "datasource.connections": [
+        {
+            "options": {
+                "connectionName": "Shöp \"one\" / prod",
+                "server": "sqlserver-2022,1433",
+                "database": "",
+                "authenticationType": "SqlLogin",
+                "user": "dbselect",
+                "password": "",
+                "applicationName": "azdata",
+                "encrypt": "true",
+                "trustServerCertificate": "true",
+                "groupId": "C777F06B-202E-4480-B475-FA416154D458",
+                "databaseDisplayName": ""
+            },
+            "groupId": "C777F06B-202E-4480-B475-FA416154D458",
+            "providerName": "MSSQL",
+            "savePassword": true,
+            "id": "67654ab2-329b-4a21-9fd4-a87c4bb10bcb"
+        },
+        {
+            "options": {
+                "connectionName": "",
+                "server": "tcp:sqlserver-2019",
+                "database": "dbselect",
+                "authenticationType": "SqlLogin",
+                "user": "dbselect",
+                "password": "",
+                "applicationName": "azdata",
+                "encrypt": "false",
+                "trustServerCertificate": "false",
+                "originalDatabase": "dbselect",
+                "databaseDisplayName": "dbselect"
+            },
+            "groupId": "0b58b49a-8fb2-4a85-ac56-d2092137e268",
+            "providerName": "MSSQL",
+            "savePassword": false,
+            "id": "5a8d4e4f-5f9f-47a8-ae87-9754d5370909"
+        }
+    ]
+}

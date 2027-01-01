@@ -508,6 +508,39 @@ func TestTheClientStopsWaiting(t *testing.T) {
 	}
 }
 
+// A client that leaves while its approved write runs ends it in the database, and the record says that the client was
+// told nothing of what had run.
+func TestTheClientLeavesAWriteThatRuns(t *testing.T) {
+	s := start(t, asking(t))
+	p := s.person(t)
+	ctx, cancel := context.WithCancel(t.Context())
+	session := s.client(t)
+	done := make(chan error, 1)
+	go func() {
+		_, err := session.CallTool(ctx, &mcp.CallToolParams{Name: "execute", Arguments: write("DELETE FROM people WHERE name = 'Ada'; WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n) SELECT count(*) FROM n; DELETE FROM people")})
+		done <- err
+	}()
+	asked := p.waits(t)
+	p.approve(t, asked)
+	for range 1000 {
+		if s.names(t, "guarded") != seededNames {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	cancel()
+	if err := <-done; err == nil {
+		t.Error("the call was answered")
+	}
+	ended := p.became(t, asked.ID, dbselectv1.ApprovalState_APPROVAL_STATE_FAILED)
+	if !ended.ClientLeft || len(ended.Outcomes) == 0 || ended.Outcomes[0].RowsAffected != 1 {
+		t.Errorf("client left = %v, outcomes = %+v, failure = %q", ended.ClientLeft, ended.Outcomes, ended.Failure)
+	}
+	if got := s.names(t, "guarded"); got != `[["Alan"],["Grace"]]` {
+		t.Errorf("the table holds %s", got)
+	}
+}
+
 // A person who stops an approved write that runs ends it in the database.
 func TestStopAnApprovedWrite(t *testing.T) {
 	s := start(t, asking(t))
@@ -532,7 +565,7 @@ func TestStopAnApprovedWrite(t *testing.T) {
 		t.Errorf("failed = %v: %s", a.failed, a.text)
 	}
 	ended := p.became(t, asked.ID, dbselectv1.ApprovalState_APPROVAL_STATE_FAILED)
-	if len(ended.Outcomes) != 2 || ended.Outcomes[0].RowsAffected != 1 || !strings.Contains(ended.Outcomes[1].Error, "stopped") {
+	if ended.ClientLeft || len(ended.Outcomes) != 2 || ended.Outcomes[0].RowsAffected != 1 || !strings.Contains(ended.Outcomes[1].Error, "stopped") {
 		t.Errorf("outcomes = %+v, failure = %q", ended.Outcomes, ended.Failure)
 	}
 	if got := s.names(t, "guarded"); got != `[["Alan"],["Grace"]]` {
@@ -545,11 +578,18 @@ func TestStopAnApprovedWrite(t *testing.T) {
 func TestAWaitingCallTellsItsProgress(t *testing.T) {
 	s := start(t, asking(t))
 	p := s.person(t)
-	for name, transport := range map[string]func(t *testing.T) mcp.Transport{
-		"directly": func(*testing.T) mcp.Transport {
-			return &mcp.StreamableClientTransport{Endpoint: s.url, HTTPClient: &http.Client{Transport: &tracker{base: http.DefaultTransport, token: testToken}}, DisableStandaloneSSE: true}
-		},
-		"through the bridge": func(t *testing.T) mcp.Transport { return bridgeTo(t, at(s.url)) },
+	directly := func(*testing.T) mcp.Transport {
+		return &mcp.StreamableClientTransport{Endpoint: s.url, HTTPClient: &http.Client{Transport: &tracker{base: http.DefaultTransport, token: testToken}}, DisableStandaloneSSE: true}
+	}
+	bridged := func(t *testing.T) mcp.Transport { return bridgeTo(t, at(s.url)) }
+	for name, tt := range map[string]struct {
+		transport func(t *testing.T) mcp.Transport
+		token     any
+	}{
+		"directly, a word":             {transport: directly, token: "p1"},
+		"directly, a number":           {transport: directly, token: 7},
+		"through the bridge, a word":   {transport: bridged, token: "p1"},
+		"through the bridge, a number": {transport: bridged, token: 7},
 	} {
 		t.Run(name, func(t *testing.T) {
 			heard := make(chan string, 16)
@@ -558,13 +598,13 @@ func TestAWaitingCallTellsItsProgress(t *testing.T) {
 					heard <- req.Params.Message
 				},
 			})
-			session, err := client.Connect(t.Context(), transport(t), nil)
+			session, err := client.Connect(t.Context(), tt.transport(t), nil)
 			if err != nil {
 				t.Fatal(err)
 			}
 			defer func() { _ = session.Close() }()
 			params := &mcp.CallToolParams{Name: "execute", Arguments: write("DELETE FROM people WHERE name = 'Nobody'")}
-			params.SetProgressToken("p1")
+			params.SetProgressToken(tt.token)
 			done := make(chan *mcp.CallToolResult, 1)
 			go func() {
 				res, err := session.CallTool(t.Context(), params)

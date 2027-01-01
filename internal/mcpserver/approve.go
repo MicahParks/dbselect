@@ -55,7 +55,8 @@ func (s *Server) approved(ctx context.Context, req *mcp.CallToolRequest, u use, 
 	}
 	var outcomes []approval.Outcome
 	ended := errors.New("dbSelect failed as it ran this")
-	defer func() { s.approvals.Finish(granted.ID, outcomes, ended) }()
+	asked := ctx
+	defer func() { s.approvals.Finish(granted.ID, outcomes, ended, asked.Err() != nil) }()
 	ctx, stop := stoppable(ctx, granted.Stopped)
 	defer stop()
 	// The wait may have outlived the database opened before it, which is closed when idle.

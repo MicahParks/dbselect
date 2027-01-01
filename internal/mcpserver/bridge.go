@@ -126,7 +126,8 @@ func (b *Bridge) call(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallT
 		params.Arguments = req.Params.Arguments
 	}
 	if token != nil {
-		params.SetProgressToken(token)
+		// Most clients' token is a number, which arrives as a float64, and SetProgressToken panics on one.
+		params.SetMeta(map[string]any{"progressToken": token})
 	}
 	result, err := session.CallTool(ctx, params)
 	if err != nil {

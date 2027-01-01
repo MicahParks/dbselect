@@ -13,12 +13,15 @@ import {
   shell,
 } from "electron";
 import { execFile, spawn } from "node:child_process";
+import { once } from "node:events";
 import { mkdirSync, renameSync, statSync, writeFileSync } from "node:fs";
 import http2 from "node:http2";
 import path from "node:path";
 import { createInterface } from "node:readline";
 import { Duplex, Readable } from "node:stream";
 import { fileURLToPath } from "node:url";
+
+import { whyItStopped } from "./why-it-stopped.mjs";
 
 const BINARY_NAME = process.platform === "win32" ? "dbselect.exe" : "dbselect";
 const BINARY = app.isPackaged
@@ -40,6 +43,8 @@ const HOP_BY_HOP = new Set([
   "upgrade",
 ]);
 const START_TIMEOUT_MS = 15_000;
+// How long the binary's last lines may take to arrive after its exit.
+const LAST_LINES_MS = 1_000;
 const KEPT_LOG_LINES = 12;
 const PORTAL = [
   "--session",
@@ -90,17 +95,22 @@ function startServer() {
       clearTimeout(timeout);
       if (quitting) return;
       if (!answered) {
-        reject(new Error(`${BINARY_NAME} exited with code ${code}.\n${recent.join("\n")}`));
+        const late = new Promise((done) => setTimeout(done, LAST_LINES_MS));
+        void Promise.race([read, late]).then(() =>
+          reject(new Error(whyItStopped(BINARY_NAME, code, recent))),
+        );
         return;
       }
       recordExit(code, signal);
       void stoppedUnexpectedly();
     });
-    createInterface({ input: server.stderr }).on("line", (line) => {
+    const lines = createInterface({ input: server.stderr });
+    lines.on("line", (line) => {
       process.stderr.write(line + "\n");
       recent.push(line);
       if (recent.length > KEPT_LOG_LINES) recent.shift();
     });
+    const read = once(lines, "close");
     const connection = http2.connect(`http://${HOST}`, {
       createConnection: () => Duplex.from({ readable: server.stdout, writable: server.stdin }),
     });

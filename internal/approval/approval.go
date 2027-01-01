@@ -79,6 +79,8 @@ type Approval struct {
 	// Outcomes are what each statement that ran did, and Failure why the rest did not where none of them says it.
 	Outcomes []Outcome
 	Failure  string
+	// ClientLeft reports a client that stopped waiting while the approved write ran: it was told nothing of it.
+	ClientLeft bool
 	// Stopped is closed when the person stops an approved write that runs.
 	Stopped <-chan struct{}
 }
@@ -246,8 +248,9 @@ func (b *Broker) notify() {
 	b.changed = make(chan struct{})
 }
 
-// Finish says what became of a write Ask granted: what each statement did, and in err why it did not run to its end.
-func (b *Broker) Finish(id string, outcomes []Outcome, err error) {
+// Finish says what became of a write Ask granted: what each statement did, in err why it did not run to its end, and
+// whether the client left while it ran.
+func (b *Broker) Finish(id string, outcomes []Outcome, err error, clientLeft bool) {
 	state := dbselectv1.ApprovalState_APPROVAL_STATE_DONE
 	switch {
 	case errors.Is(err, ErrChanged):
@@ -261,7 +264,7 @@ func (b *Broker) Finish(id string, outcomes []Outcome, err error) {
 	if w == nil || w.State != dbselectv1.ApprovalState_APPROVAL_STATE_RUNNING {
 		return
 	}
-	w.Outcomes = outcomes
+	w.Outcomes, w.ClientLeft = outcomes, clientLeft
 	if err != nil {
 		w.Failure = err.Error()
 	}

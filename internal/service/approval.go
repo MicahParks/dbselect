@@ -110,6 +110,7 @@ func approvalProto(a approval.Approval) *dbselectv1.Approval {
 		Reason:     proto.String(a.Reason),
 		Outcomes:   outcomes,
 		Failure:    proto.String(a.Failure),
+		ClientLeft: proto.Bool(a.ClientLeft),
 	}.Build()
 }
 

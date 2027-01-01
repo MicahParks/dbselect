@@ -73,6 +73,9 @@ message Approval {
   repeated StatementOutcome outcomes = 15;
   // failure is why an approved request did not run to its end, where no statement's outcome says it.
   string failure = 16;
+  // client_left reports a client that stopped waiting while its approved write ran. dbSelect then stops the write,
+  // and the client was told nothing of it.
+  bool client_left = 17;
 }
 
 message StatementOutcome {

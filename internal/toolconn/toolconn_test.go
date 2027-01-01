@@ -254,6 +254,67 @@ func TestRead(t *testing.T) {
 	}
 }
 
+// The files DBeaver 26.3.1 and Azure Data Studio 1.52.0 themselves wrote of connections made in their forms, and a few
+// by DBeaver's command line.
+func TestReadWhatTheToolsWrote(t *testing.T) {
+	tests := map[string]struct {
+		files Files
+		want  map[string]string
+		// passwords are a connection's own and its tunnel's.
+		passwords map[string][2]string
+	}{
+		"Azure Data Studio": {
+			files: Files{Main: fixture(t, "azuredatastudio", "written", "settings.json")},
+			want: map[string]string{
+				`Shöp "one" / prod`:           "sqlserver dbselect@sqlserver-2022:1433/ mandatory-unverified",
+				"tcp:sqlserver-2019 dbselect": "sqlserver dbselect@sqlserver-2019:1433/dbselect optional",
+			},
+		},
+		"DBeaver": {
+			files: Files{Main: fixture(t, "dbeaver", "written", "data-sources.json"), Credentials: fixture(t, "dbeaver", "written", "credentials-config.json"), Passwords: true},
+			want: map[string]string{
+				"PostgreSQL@db.example.com":   "postgresql anna@db.example.com:5433/größe shop verify-ca ssh=ops@bastion.example.com:2222 by password left out: ssl.ca.cert",
+				"PostgreSQL@role.example.com": "postgresql postgres@role.example.com:5432/postgres notes=1",
+				"MySQL@mysql.internal":        "mysql app@mysql.internal:3307/ verify-identity ssh=ops@10.1.2.3:22 jump=jumper@jump.example.com:2200 key=/home/anna/.ssh/id ed25519 notes=2",
+				"Maria":                       "mariadb root@::1:3306/shop required",
+				"By URL":                      "postgresql anna@pg.example.com:6432/app require",
+				`Büro "1" <live> / é`:         `sqlserver CORP\anna@mssql.corp.example:1433/Bestell DB read-only confirm notes=1`,
+				"Azure SQL Server@.database.windows.netsql2.corp.example": "sqlserver @.database.windows.netsql2.corp.example:1433/master mandatory left out: ssl.keystore,sslKeyStoreHostname",
+				"Oracle SID":              "oracle scott@ora.example.com:1521/ORCL left out: oracle.net.encryption_client",
+				"Oracle@ora2.example.com": "oracle sys@ora2.example.com:1521/ORCL notes=2",
+				"Oracle@ora3.example.com": "oracle system@ora3.example.com:1521/ORCL",
+			},
+			passwords: map[string][2]string{
+				"PostgreSQL@db.example.com": {`p;ä'"\ w0rd%`, "t;unnel ö"},
+				"MySQL@mysql.internal":      {"m€ pw", "phräse;1"},
+				`Büro "1" <live> / é`:       {"pw{1};=x", ""},
+				"Oracle SID":                {"tïger", ""},
+				"Oracle@ora2.example.com":   {"topsecret", ""},
+			},
+		},
+	}
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			got, err := Read(tt.files)
+			if err != nil {
+				t.Fatal(err)
+			}
+			check(t, got, tt.want)
+			for _, c := range got.Connections {
+				have := [2]string{c.Entry.Password}
+				if s := c.Entry.SSH; s != nil && s.KeyFile != nil {
+					have[1] = s.KeyFile.Passphrase
+				} else if s != nil && s.Password != nil {
+					have[1] = s.Password.Password
+				}
+				if have != tt.passwords[c.Entry.Name] {
+					t.Errorf("%s: its passwords are %q, want %q", c.Entry.Name, have, tt.passwords[c.Entry.Name])
+				}
+			}
+		})
+	}
+}
+
 func TestFolders(t *testing.T) {
 	tests := map[string]struct {
 		files      Files

@@ -150,7 +150,7 @@ func TestAnApprovalIsForOneRequest(t *testing.T) {
 		default:
 			t.Error("the write was not told to stop")
 		}
-		b.Finish(first.granted.ID, []Outcome{{Statement: 1, Command: "DELETE 2", RowsAffected: 2}}, nil)
+		b.Finish(first.granted.ID, []Outcome{{Statement: 1, Command: "DELETE 2", RowsAffected: 2}}, nil, false)
 		if err := b.Refuse(newest.ID, "use the other table"); err != nil {
 			t.Fatal(err)
 		}
@@ -323,7 +323,7 @@ func TestLimits(t *testing.T) {
 			t.Fatal(err)
 		}
 		synctest.Wait()
-		b.Finish(last.granted.ID, []Outcome{{Statement: 1, Error: "the database refused it"}}, nil)
+		b.Finish(last.granted.ID, []Outcome{{Statement: 1, Error: "the database refused it"}}, nil, false)
 		if got := w.states(); len(got) != maxDecided || got[0] != failed {
 			t.Errorf("the record holds %d, the newest %v: want %d and one that failed", len(got), got[0], maxDecided)
 		}

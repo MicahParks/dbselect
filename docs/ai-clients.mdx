@@ -328,6 +328,8 @@ Your AI client also limits how long a call may take. dbSelect tells it every 10 
 
 Codex stops after 60 seconds by default. To let it wait, set `tool_timeout_sec` to `300` for dbSelect in Codex's `config.toml`.
 
+If the client stops waiting while a write you approved is running, dbSelect stops the write. Statements that had already committed stay done. The client then can't say whether anything changed, so look under **Decided**, which shows what each statement did.
+
 ### See what you decided
 
 **Menu** > **AI writes** lists what waits. Its **Decided** tab lists what AI clients asked and what became of it.

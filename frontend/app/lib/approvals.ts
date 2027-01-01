@@ -119,9 +119,13 @@ export function outcomeWords(approval: Approval): string {
   const client = clientOf(approval);
   switch (approval.state) {
     case ApprovalState.DONE:
-      return `You approved it at ${at}. It ran, and ${client} was sent the result.`;
+      return approval.clientLeft
+        ? `You approved it at ${at}. It ran, but ${client} had stopped waiting and was told nothing.`
+        : `You approved it at ${at}. It ran, and ${client} was sent the result.`;
     case ApprovalState.FAILED:
-      return `You approved it at ${at}. ${client} was sent the error.`;
+      return approval.clientLeft
+        ? `You approved it at ${at}. ${client} stopped waiting while it ran, so dbSelect stopped it. ${client} was told nothing.`
+        : `You approved it at ${at}. ${client} was sent the error.`;
     case ApprovalState.REFUSED:
       return approval.reason
         ? `You refused it at ${at}: “${approval.reason}” Nothing ran, and ${client} was told so, with your reason.`

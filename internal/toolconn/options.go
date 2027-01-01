@@ -61,7 +61,7 @@ func secretName(name string) bool {
 // quiet are options that change nothing a customer would miss: a driver's own name, a timeout dbSelect sets, a value
 // every tool fills in.
 var quiet = []string{"applicationname", "application_name", "appname", "connectiontype", "connectiontimeout", "connecttimeout",
-	"logintimeout", "commandtimeout", "groupid", "databasedisplayname", "allowpublickeyretrieval", "profilename", "id"}
+	"logintimeout", "commandtimeout", "groupid", "databasedisplayname", "originaldatabase", "allowpublickeyretrieval", "profilename", "id"}
 
 // leaveOut names each option not taken as one dbSelect does not take.
 func (c *Connection) leaveOut(o options) {

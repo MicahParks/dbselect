@@ -70,6 +70,10 @@ var dbeaverDrivers = map[string]string{
 // not: no other database's driver uses their URLs.
 var dbeaverURLs = []string{"mongodb", "redis", "clickhouse", "trino", "elasticsearch", "opensearch"}
 
+// dbeaverShown are provider properties of how DBeaver shows a database, which change nothing of the connection.
+var dbeaverShown = []string{"show-all-databases-azure", "show-database-statistics", "read-keys-with-columns",
+	"replace-legacy-timezone", "postgresql.dd.plain.string", "postgresql.dd.tag.string", "cache-meta-data"}
+
 // object is a JSON object of a tool's, whose values are read as the kind asked for and are empty as any other.
 type object map[string]any
 
@@ -169,9 +173,15 @@ func dbeaverConnection(saved, profiles object, id string, credentials dbeaverCre
 	o := cfg.object("properties").options()
 	own := cfg.object("provider-properties")
 	for _, at := range own.options() {
-		if !strings.HasPrefix(at.name, dbeaverInternal) {
+		if !strings.HasPrefix(at.name, dbeaverInternal) && !slices.Contains(dbeaverShown, at.name) {
 			o = append(o, at)
 		}
+	}
+	if role := own.text(dbeaverInternal + "chosen-role@"); role != "" {
+		c.note("DBeaver takes the role %s once it is signed in. dbSelect keeps the login's own.", name(role))
+	}
+	if role, _ := o.take("oracle.logon-as"); role != "" && !strings.EqualFold(role, "Normal") {
+		c.note("It signs in as %s. dbSelect signs in without a role, so name a login that needs none.", name(role))
 	}
 	login := credentials[id]["#connection"]
 	c.Entry.Username = text(login["user"])
