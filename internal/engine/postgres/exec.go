@@ -124,10 +124,18 @@ func (c *console) Close() {
 	_ = c.conn.Close(ctx)
 }
 
+// syntaxOf is how pc's session reads SQL: with standard_conforming_strings off, which PostgreSQL 18 and older take and
+// tell of each change of, a backslash escapes in '…'.
+func syntaxOf(pc *pgconn.PgConn) sqlsplit.Syntax {
+	syntax := sqlsplit.PostgreSQL
+	syntax.BackslashEscapes = pc.ParameterStatus("standard_conforming_strings") == "off"
+	return syntax
+}
+
 // execute splits p.SQL into statements and runs them in order on pc, reporting progress through send. SQL
 // failures are events, not errors; the returned error is for transport problems only.
 func (d *DB) execute(ctx context.Context, pc *pgconn.PgConn, p engine.ExecParams, send engine.Send) error {
-	items, err := p.Script(sqlsplit.PostgreSQL)
+	items, err := p.Script(syntaxOf(pc))
 	if err != nil {
 		return err
 	}
@@ -148,6 +156,8 @@ func (d *DB) execute(ctx context.Context, pc *pgconn.PgConn, p engine.ExecParams
 		if it.Input != nil {
 			return d.copyIn(qctx, pc, index, it.SQL, *it.Input, send)
 		}
+		binder := binder
+		binder.Syntax = syntaxOf(pc)
 		bound, err := p.Bind(it, binder)
 		if err != nil {
 			return failer(qctx, index, send)(err)
@@ -225,7 +235,7 @@ func (d *DB) runStatement(ctx context.Context, pc *pgconn.PgConn, index uint32, 
 		}
 	}
 	if p.CountLimit == 0 {
-		if limit := p.WithSyntax(sqlsplit.PostgreSQL).StopAt(sql); limit > 0 {
+		if limit := p.WithSyntax(syntaxOf(pc)).StopAt(sql); limit > 0 {
 			return d.readLimited(ctx, pc, index, sql, args, limit, start, fail, send)
 		}
 	}
@@ -270,7 +280,7 @@ func (d *DB) runReadOnly(ctx context.Context, pc *pgconn.PgConn, index uint32, b
 	}
 	start := time.Now()
 	if p.CountLimit == 0 {
-		if limit := p.WithSyntax(sqlsplit.PostgreSQL).StopAt(sql); limit > 0 {
+		if limit := p.WithSyntax(syntaxOf(pc)).StopAt(sql); limit > 0 {
 			return d.readLimited(ctx, pc, index, sql, args, limit, start, fail, send)
 		}
 	}

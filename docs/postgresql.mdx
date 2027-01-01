@@ -100,6 +100,8 @@ A body written in SQL, between `BEGIN ATOMIC` and `END`, keeps its semicolons to
 
 `psql`'s backslash commands work here too ([psql commands](#psql-commands)).
 
+**Backslashes** in a string are read as the query tab's own session reads them. Up to PostgreSQL 18, a session with `standard_conforming_strings` off takes `\'` for a quote inside the string. **Confirm writes** then does the same, so it sees the same statements the server does. If a run changes the setting itself, a later statement is asked about if it's a write either way.
+
 Each query tab keeps its own session, so a `SET`, a temporary table, an advisory lock, or an open transaction lasts until the tab closes. Through a connection pooler, only a transaction does.
 
 After a statement fails inside a transaction, PostgreSQL marks the transaction failed. The toolbar shows **Transaction failed**, and only **Rollback** ends it.

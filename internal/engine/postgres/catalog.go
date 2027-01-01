@@ -153,22 +153,27 @@ func (d *DB) Catalog(ctx context.Context, includeSystem bool) ([]*dbselectv1.Sch
 	}
 
 	err = d.each(ctx, routinesSQL, includeSystem, func(row pgx.CollectableRow) error {
-		var schema, name, prokind, args, result, language, comment, id string
+		var schema, name, prokind, result, language, comment string
+		// Both are NULL for a routine dropped since the query began.
+		var args, id *string
 		if err := row.Scan(&schema, &name, &prokind, &args, &result, &language, &comment, &id); err != nil {
 			return err
 		}
+		if args == nil || id == nil {
+			return nil
+		}
 		if d.cockroach {
-			id = ""
+			id = new("")
 		}
 		if s, ok := byName[schema]; ok {
 			s.SetRoutines(append(s.GetRoutines(), dbselectv1.Routine_builder{
 				Name:       proto.String(name),
 				Kind:       prokinds[prokind].Enum(),
-				Arguments:  proto.String(args),
+				Arguments:  args,
 				ReturnType: proto.String(result),
 				Language:   proto.String(language),
 				Comment:    proto.String(comment),
-				Id:         proto.String(id),
+				Id:         id,
 			}.Build()))
 		}
 		return nil

@@ -320,8 +320,8 @@ func testStageAllowed(t *testing.T, db *DB, url, schema string) {
 			t.Fatal(err)
 		}
 	}
-	// An open import holds up nobody who lists the tables of tempdb.
-	if n := one(t, db, "SET LOCK_TIMEOUT 2000; SELECT COUNT(*) FROM tempdb.sys.tables WHERE name LIKE '"+stageTable+"[_]%'"); n == "0" {
+	// An open import holds up nobody who lists the tables of tempdb, or the space they take.
+	if n := one(t, db, "SET LOCK_TIMEOUT 2000; SELECT COUNT(*) FROM tempdb.sys.tables t JOIN tempdb.sys.partitions p ON p.object_id = t.object_id WHERE t.name LIKE '"+stageTable+"[_]%'"); n == "0" {
 		t.Error("the rows were not staged")
 	}
 	if err := many.Commit(t.Context()); err != nil {

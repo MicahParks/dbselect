@@ -104,7 +104,7 @@ func Clip(text string) string {
 // Other text is the database's to refuse.
 func PastScale(text string, scale int) bool {
 	digits, point, ok := NumberParts(strings.TrimSpace(text))
-	return ok && len(digits)-point > scale
+	return ok && digits != "" && len(digits)-point > scale
 }
 
 // Clock is the time of day in the text of a date and a time, as the databases read it, and its zone.

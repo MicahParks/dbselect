@@ -23,3 +23,18 @@ func TestClockOf(t *testing.T) {
 		}
 	}
 }
+
+func TestPastScale(t *testing.T) {
+	for _, tt := range []struct {
+		text  string
+		scale int
+		want  bool
+	}{
+		{"1.50", 2, false}, {" 1.5 ", 2, false}, {"1e2", 2, false}, {"1.500", 1, false}, {"-.05", 2, false}, {"1.555", 2, true}, {"1e-3", 2, true},
+		{"1200", -2, false}, {"1230", -2, true}, {"0", -2, false}, {"0.00", -2, false}, {"0", 0, false}, {"NaN", 0, false},
+	} {
+		if got := PastScale(tt.text, tt.scale); got != tt.want {
+			t.Errorf("PastScale(%q, %d) = %v", tt.text, tt.scale, got)
+		}
+	}
+}

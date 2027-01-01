@@ -214,7 +214,8 @@ func (s *stage) flush(ctx context.Context) error {
 			return err
 		}
 	}
-	for _, statement := range []string{s.move, "TRUNCATE TABLE " + stageTable} {
+	// A TRUNCATE would hold up who reads tempdb's partitions or names until the transaction ends.
+	for _, statement := range []string{s.move, "DELETE FROM " + stageTable + " WITH (TABLOCK)"} {
 		if _, err := s.conn.ExecContext(ctx, statement); err != nil {
 			return err
 		}

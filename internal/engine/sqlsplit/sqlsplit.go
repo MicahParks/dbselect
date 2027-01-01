@@ -71,8 +71,8 @@ type Syntax struct {
 	Delimiter bool
 	// Ternary is a ? b : c, whose colon is no placeholder's.
 	Ternary bool
-	// Modes lets a statement change how the ones after it are read, as MySQL's SET sql_mode does (Readings).
-	Modes bool
+	// Modes is the setting by which a statement changes how the ones after it are read (Readings).
+	Modes string
 
 	// quoted takes psql's :'name' and :"name" for placeholders, and ampersand SQL*Plus's &name, where it is not zero:
 	// a script's alone.
@@ -82,9 +82,11 @@ type Syntax struct {
 	defined *variables
 }
 
+const sqlMode = "sql_mode"
+
 var (
-	PostgreSQL = Syntax{DollarQuotes: true, EscapeStrings: true, NestedComments: true, MetaCommands: true, SQLBodies: true}
-	MySQL      = Syntax{Backticks: true, BackslashEscapes: true, StringQuotes: true, HashComments: true, CodeInComments: true, Blocks: true, Delimiter: true, Modes: true}
+	PostgreSQL = Syntax{DollarQuotes: true, EscapeStrings: true, NestedComments: true, MetaCommands: true, SQLBodies: true, Modes: "standard_conforming_strings"}
+	MySQL      = Syntax{Backticks: true, BackslashEscapes: true, StringQuotes: true, HashComments: true, CodeInComments: true, Blocks: true, Delimiter: true, Modes: sqlMode}
 	SQLite     = Syntax{Backticks: true, Brackets: true, Blocks: true}
 	TSQL       = Syntax{Brackets: true, NestedComments: true, GoBatches: true, BatchPrograms: true, BatchBlocks: true}
 	Oracle     = Syntax{QQuotes: true, SlashUnits: true}
@@ -98,15 +100,19 @@ var (
 )
 
 // Readings are the ways a server of syntax may read a text once a statement has changed its session: with a backslash as
-// an escape or as itself, and with "…" as a string or as a name, where [x] may be one too. None is a syntax no statement
-// changes.
+// an escape or as itself, and on MySQL with "…" as a string or as a name, where [x] may be one too. None is a syntax no
+// statement changes.
 func (s Syntax) Readings() []Syntax {
-	if !s.Modes {
+	if s.Modes == "" {
 		return nil
+	}
+	quotes := []struct{ strings, brackets bool }{{}}
+	if s.Modes == sqlMode {
+		quotes = []struct{ strings, brackets bool }{{strings: true}, {}, {brackets: true}}
 	}
 	var out []Syntax
 	for _, backslash := range []bool{true, false} {
-		for _, names := range []struct{ strings, brackets bool }{{strings: true}, {}, {brackets: true}} {
+		for _, names := range quotes {
 			read := s
 			read.BackslashEscapes, read.StringQuotes, read.Brackets = backslash, names.strings, names.brackets
 			out = append(out, read)
@@ -115,10 +121,11 @@ func (s Syntax) Readings() []Syntax {
 	return out
 }
 
-// SetsModes reports a statement that may change how the ones after it are read: one that names sql_mode anywhere, in a
-// comment the server runs or a text it prepares among them, and an EXECUTE, whose text is not known here.
+// SetsModes reports a statement that may change how the ones after it are read: one that names the setting anywhere, in a
+// comment the server runs or a text it prepares among them, and MySQL's EXECUTE, whose text is not known here.
+// PostgreSQL's runs no SET.
 func (s Syntax) SetsModes(sql string) bool {
-	return s.Modes && (strings.Contains(strings.ToLower(sql), "sql_mode") || HasWord(sql, s, "EXECUTE"))
+	return s.Modes != "" && (strings.Contains(strings.ToLower(sql), s.Modes) || s.Modes == sqlMode && HasWord(sql, s, "EXECUTE"))
 }
 
 // nameEscapes reports a backslash that escapes inside "…", which is a string or a name.

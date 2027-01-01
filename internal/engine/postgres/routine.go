@@ -98,10 +98,15 @@ func (d *DB) readRoutines(ctx context.Context, q interface {
 	defer rows.Close()
 	var out []*dbselectv1.RoutineDetails
 	for rows.Next() {
-		var id, name, prokind, returns, result, language, comment, source, extension, arguments string
+		var id, name, prokind, returns, result, language, comment, extension, arguments string
+		var source *string
 		var set bool
 		if err := rows.Scan(&id, &name, &prokind, &set, &returns, &result, &language, &comment, &source, &extension, &arguments); err != nil {
 			return nil, fmt.Errorf("failed to read a routine: %w", err)
+		}
+		// NULL is a routine dropped since the query began.
+		if source == nil {
+			continue
 		}
 		var args []routineArgument
 		if err := json.Unmarshal([]byte(arguments), &args); err != nil {
@@ -115,11 +120,11 @@ func (d *DB) readRoutines(ctx context.Context, q interface {
 			ReturnType: proto.String(result),
 			Language:   proto.String(language),
 			Comment:    proto.String(comment),
-			Source:     proto.String(source),
+			Source:     source,
 			Extension:  proto.String(extension),
 		}
-		if source != "" {
-			r.Source = proto.String(strings.TrimRight(source, "\n") + "\n")
+		if *source != "" {
+			r.Source = proto.String(strings.TrimRight(*source, "\n") + "\n")
 		}
 		for _, a := range args {
 			// A TABLE's columns are its result's.
