@@ -132,7 +132,7 @@ export function AsideRows({
         return (
           row && (
             <li key={d.id} className="aside-row">
-              <strong>Row {formatCount(row.number)}</strong>
+              <strong>{row.number > 0n ? `Row ${formatCount(row.number)}` : "Deleted row"}</strong>
               {row.column !== "" && (
                 <span className="mono">
                   {row.column} = <Value value={row.value} />

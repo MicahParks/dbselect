@@ -16,7 +16,11 @@ import (
 	"github.com/MicahParks/dbselect/internal/engine/sqldb"
 )
 
-var _ engine.DataComparer = (*MySQL)(nil)
+var (
+	_ engine.DataComparer = (*MySQL)(nil)
+	_ engine.KeyCounter   = (*MySQL)(nil)
+	_ engine.KeyCounter   = (*MariaDB)(nil)
+)
 
 // dataModes are what a sync's session adds to its own: a value a column cannot hold is refused rather than cut to
 // fit, and a zero given to an AUTO_INCREMENT column is a zero.
@@ -224,6 +228,8 @@ func (d *DB) DataReader(ctx context.Context, _ bool) (engine.DataReader, error) 
 	return d.DataConn(ctx, sqldb.DataSpec{Setup: []string{
 		d.patience(),
 		"SET SESSION TRANSACTION ISOLATION LEVEL REPEATABLE READ",
+		// MySQL 8 answers a table's AUTO_INCREMENT from a day-old copy otherwise. MariaDB passes over such a comment.
+		"SET @dbselect_fresh = 1 /*!80000 , SESSION information_schema_stats_expiry = 0 */",
 		"START TRANSACTION WITH CONSISTENT SNAPSHOT, READ ONLY",
 	}})
 }
@@ -297,4 +303,12 @@ func insertRow(ctx context.Context, c *sqldb.EditConn, _ string, st engine.State
 		return nil, changed[0], err
 	}
 	return [][]byte{[]byte(id)}, changed[0], nil
+}
+
+func (*DB) LastNumber(schema, table, _ string, read func(engine.DataStatement, int) ([][]byte, error)) (last, step string, ok bool, err error) {
+	row, err := read(engine.DataStatement{SQL: "SELECT CAST(AUTO_INCREMENT - 1 AS CHAR), CAST(@@SESSION.auto_increment_increment AS CHAR) FROM information_schema.TABLES WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ?", Args: []any{schema, table}}, 2)
+	if err != nil || row == nil || row[0] == nil {
+		return "", "", false, err
+	}
+	return string(row[0]), string(row[1]), true, nil
 }

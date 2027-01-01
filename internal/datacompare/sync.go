@@ -782,7 +782,37 @@ func (w *work) parentFirst(o *op) bool {
 	return ok && ownOK && key.compareKeys(parent, own) <= 0
 }
 
+// inserts writes new rows. Those that leave the same columns to the table's defaults go together, since only a column
+// that a statement does not name gets one.
 func (s *syncer) inserts(ctx context.Context, w *work, ops []*op) error {
+	if w.t.Exported == nil {
+		return s.insert(ctx, w, ops, nil)
+	}
+	for len(ops) > 0 {
+		left, n := w.leaves(ops[0]), 1
+		for n < len(ops) && slices.Equal(left, w.leaves(ops[n])) {
+			n++
+		}
+		if err := s.insert(ctx, w, ops[:n], left); err != nil {
+			return err
+		}
+		ops = ops[n:]
+	}
+	return nil
+}
+
+// leaves are the columns that the row leaves to their defaults.
+func (w *work) leaves(o *op) []int {
+	var out []int
+	for i := range w.t.compared {
+		if w.t.leaves(o.source, i) {
+			out = append(out, i)
+		}
+	}
+	return out
+}
+
+func (s *syncer) insert(ctx context.Context, w *work, ops []*op, left []int) error {
 	if !w.touched[Insert] && s.identity(w) && s.d.IdentityInsert != nil {
 		if err := s.plain(ctx, s.d.IdentityInsert(w.rel, true)); err != nil {
 			return err
@@ -804,9 +834,12 @@ func (s *syncer) inserts(ctx context.Context, w *work, ops []*op) error {
 			return err
 		}
 	}
-	columns := make([]string, len(w.t.compared))
+	var places []int
+	var columns []string
 	for i := range w.t.compared {
-		columns[i] = s.d.Quote(w.t.column(i).Target.Name)
+		if !slices.Contains(left, i) {
+			places, columns = append(places, i), append(columns, s.d.Quote(w.t.column(i).Target.Name))
+		}
 	}
 	into := "INSERT INTO " + w.rel + " (" + strings.Join(columns, ", ") + ")"
 	if s.identity(w) {
@@ -817,14 +850,14 @@ func (s *syncer) inserts(ctx context.Context, w *work, ops []*op) error {
 		rows := make([][]string, len(ops))
 		for n, o := range ops {
 			late := w.deferred(o)
-			rows[n] = make([]string, len(w.t.compared))
-			for i := range w.t.compared {
+			rows[n] = make([]string, len(places))
+			for at, i := range places {
 				c := w.t.column(i)
 				var v []byte
 				if !slices.Contains(late, i) {
 					v = st.given(w, o, i)
 				}
-				rows[n][i] = st.value(c.Target, v)
+				rows[n][at] = st.value(c.Target, v)
 			}
 			if st.script && s.d.InsertRows != nil {
 				rows[n][0] = "\n" + rows[n][0]
@@ -850,7 +883,7 @@ func (s *syncer) inserts(ctx context.Context, w *work, ops []*op) error {
 		if slices.Contains(w.deferred(o), i) {
 			return nil, true
 		}
-		return o.source[i], true
+		return o.source[i], !slices.Contains(left, i)
 	})
 }
 

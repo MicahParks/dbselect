@@ -6,6 +6,8 @@ import "@awesome.me/webawesome-pro/dist/components/radio-group/radio-group.js";
 import "@awesome.me/webawesome-pro/dist/components/radio/radio.js";
 import "@awesome.me/webawesome-pro/dist/components/select/select.js";
 import type WaCheckbox from "@awesome.me/webawesome-pro/dist/components/checkbox/checkbox.js";
+import "@awesome.me/webawesome-pro/dist/components/switch/switch.js";
+import type WaSwitch from "@awesome.me/webawesome-pro/dist/components/switch/switch.js";
 import type WaRadioGroup from "@awesome.me/webawesome-pro/dist/components/radio-group/radio-group.js";
 import type WaSelect from "@awesome.me/webawesome-pro/dist/components/select/select.js";
 import { Link } from "react-router";
@@ -282,17 +284,29 @@ export function PairFold({
             ofFiles={files.source && files.target}
             onChange={(rules) => change({ rules })}
           />
-          <div className="pair-where">
-            <wa-input
+          {table.exported && (
+            <wa-switch
               size="s"
-              label="Source rows where"
-              className="mono-value"
-              placeholder="created_at >= '2026-01-01'"
-              autocomplete="off"
-              spellcheck={false}
-              value={narrow.sourceWhere}
-              onInput={(e) => change({ sourceWhere: typed(e) })}
-            ></wa-input>
+              checked={narrow.overwrite}
+              hint="A row that the file edits or deletes, and that the database changed after the export, is not compared. With this on, the file's edits and deletes are listed for it all the same."
+              onInput={(e) => change({ overwrite: (e.target as WaSwitch).checked })}
+            >
+              The file wins over later changes
+            </wa-switch>
+          )}
+          <div className="pair-where">
+            {!table.exported && (
+              <wa-input
+                size="s"
+                label="Source rows where"
+                className="mono-value"
+                placeholder="created_at >= '2026-01-01'"
+                autocomplete="off"
+                spellcheck={false}
+                value={narrow.sourceWhere}
+                onInput={(e) => change({ sourceWhere: typed(e) })}
+              ></wa-input>
+            )}
             <wa-input
               size="s"
               label="Target rows where"
@@ -305,8 +319,9 @@ export function PairFold({
             ></wa-input>
           </div>
           <p className="stage-note">
-            Each condition is a WHERE in its side's own SQL
-            {files.source && ", a file's in SQLite's"}: only the rows it finds are compared.
+            {table.exported
+              ? "The condition is a WHERE in the table's own SQL: only the rows it finds are compared. The file is compared whole."
+              : `Each condition is a WHERE in its side's own SQL${files.source ? ", a file's in SQLite's" : ""}: only the rows it finds are compared.`}
           </p>
         </>
       )}

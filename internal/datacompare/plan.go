@@ -86,6 +86,8 @@ type Spec struct {
 	// values are compared, and between tables say nothing of the key's.
 	Whole bool
 	Rules []Rule
+	// Overwrite writes the file's edits and deletes over rows the database changed since they were exported.
+	Overwrite bool
 }
 
 // Rule is how the values of the target's column are compared with the source's: as numbers or moments no farther
@@ -112,6 +114,19 @@ type Table struct {
 	NoKey bool
 
 	SourceWhere, TargetWhere string
+
+	// Exported is what the source's file says of the table it was exported from to be edited, nil in any other. Only
+	// what was edited since is then a difference.
+	Exported *engine.Exported
+	// Unrecorded says why the file is compared as any other, though it was exported to be edited.
+	Unrecorded string
+	overwrite  bool
+	// Unseen are the target's columns whose values an exported file cannot tell a change of, for each row it deletes.
+	Unseen []string
+	// beside are the pairs of columns that the file was exported with and that are not compared, and later the target's
+	// columns that it has had since. Only a delete asks for them: it takes their values too.
+	beside []*Column
+	later  []*engine.DataColumn
 
 	// compared are the places in Columns of the columns compared, the order both sides are read in, and keys the
 	// places in compared of the key's.
@@ -169,14 +184,14 @@ func NewPlan(ctx context.Context, source, target Side, specs []Spec, only bool) 
 	names := make([][]string, 2)
 	g, gctx := errgroup.WithContext(ctx)
 	for i, side := range []Side{source, target} {
-		g.Go(func() error {
-			var err error
+		g.Go(func() (err error) {
+			defer caught(&err)
 			names[i], err = side.tables(gctx)
 			return err
 		})
 	}
 	if err := g.Wait(); err != nil {
-		return nil, err
+		return nil, rethrown(err)
 	}
 	pairs, err := pairTables(names[0], names[1], specs, only)
 	if err != nil {
@@ -187,7 +202,8 @@ func NewPlan(ctx context.Context, source, target Side, specs []Spec, only bool) 
 	g, gctx = errgroup.WithContext(ctx)
 	g.SetLimit(planners)
 	for i, spec := range pairs {
-		g.Go(func() error {
+		g.Go(func() (err error) {
+			defer caught(&err)
 			var sides [2]*engine.DataTable
 			for n, side := range []Side{source, target} {
 				name := []string{spec.Source, spec.Target}[n]
@@ -204,12 +220,42 @@ func NewPlan(ctx context.Context, source, target Side, specs []Spec, only bool) 
 				}
 				sides[n] = &t
 			}
-			p.Tables[i] = planTable(sides[0], sides[1], spec, oneEngine, target.DB.Info().Engine)
+			var exported *engine.Exported
+			unrecorded := ""
+			if e, ok := source.DB.(engine.EditedSource); ok && !files && sides[0] != nil && sides[1] != nil {
+				var err error
+				if exported, err = e.Exported(gctx, spec.Source); gctx.Err() != nil {
+					return context.Cause(gctx)
+				}
+				if err != nil {
+					unrecorded = err.Error()
+				}
+				if spec.Whole && (exported != nil || unrecorded != "") {
+					// No key, so nothing tells which exported row one is: it is read as any other sheet.
+					exported, unrecorded = nil, "whole rows are compared, so what was edited since is not told from what the database changed"
+				}
+				if exported != nil && strings.TrimSpace(spec.SourceWhere) != "" {
+					return specError("a file that was exported to be edited is compared whole: clear its condition")
+				}
+			}
+			if exported != nil {
+				editedColumns(sides[0], exported, target.DB.Info().Engine, sides[1], spec.Columns)
+			}
+			t := planTable(sides[0], sides[1], spec, oneEngine, target.DB.Info().Engine)
+			t.Exported, t.Unrecorded, t.overwrite = exported, unrecorded, spec.Overwrite
+			switch {
+			case exported == nil:
+			case exported.Refused != "":
+				t.Why, t.NoKey = exported.Refused, false
+			case t.Why == "":
+				t.besides(target.DB.Info().Engine)
+			}
+			p.Tables[i] = t
 			return nil
 		})
 	}
 	if err := g.Wait(); err != nil {
-		return nil, err
+		return nil, rethrown(err)
 	}
 	return p, nil
 }
@@ -468,28 +514,37 @@ func (t *Table) KeyNames() []string {
 }
 
 // read is the statement that reads one side's rows in the key's order, or in any where there is no key, and the
-// columns it selects.
-func (t *Table) read(side Side, source bool, keys []int) (engine.DataStatement, []engine.DataColumn) {
+// columns it selects. clause is one that begins with WHERE, for a table that has no condition of its own.
+func (t *Table) read(side Side, source bool, keys []int, clause string) (engine.DataStatement, []engine.DataColumn) {
 	table, where := t.Target, t.TargetWhere
 	if source {
 		table, where = t.Source, t.SourceWhere
 	}
 	d := side.database().DataDialect()
-	columns := make([]engine.DataColumn, len(t.compared))
-	selected := make([]string, len(t.compared))
+	var columns []engine.DataColumn
 	for i := range t.compared {
-		c := t.column(i)
-		columns[i] = *c.Target
-		if source {
-			columns[i] = *c.Source
+		if c := t.column(i); source {
+			columns = append(columns, *c.Source)
+		} else {
+			columns = append(columns, *c.Target)
 		}
-		selected[i] = render(columns[i].Read, d.Quote(columns[i].Name))
+	}
+	if !source {
+		for _, c := range t.beside {
+			columns = append(columns, *c.Target)
+		}
+		for _, c := range t.later {
+			columns = append(columns, *c)
+		}
+	}
+	selected := make([]string, len(columns))
+	for i, c := range columns {
+		selected[i] = render(c.Read, d.Quote(c.Name))
 	}
 	order := make([]string, len(keys))
 	for i, k := range keys {
 		order[i] = render(columns[k].Order, d.Quote(columns[k].Name))
 	}
-	clause := ""
 	if strings.TrimSpace(where) != "" {
 		// On a line of its own, so a comment that ends it does not take what follows.
 		clause = " WHERE (" + where + "\n)"

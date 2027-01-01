@@ -41,6 +41,8 @@ export interface Narrow {
   /** wholeRows compares with no key, and rules are how the columns are compared, by the target's names. */
   wholeRows: boolean;
   rules: Readonly<Record<string, Rule>>;
+  /** overwrite writes the edits of an exported file over rows the database changed since the export. */
+  overwrite: boolean;
 }
 
 const unnarrowed = {
@@ -52,6 +54,7 @@ const unnarrowed = {
   targetWhere: "",
   wholeRows: false,
   rules: {},
+  overwrite: false,
 } as const;
 
 /** Narrowing is every narrowed pair, by its table of the target. */
@@ -80,6 +83,7 @@ export function narrowed(
   return pairs(next) ||
     next.sourceWhere !== "" ||
     next.targetWhere !== "" ||
+    next.overwrite ||
     Object.keys(next.rules).length > 0
     ? { ...rest, [table.target]: next }
     : rest;
@@ -239,6 +243,7 @@ export function compareSpecs(
         rules: rulesOf(table, n),
         sourceWhere: n.sourceWhere.trim(),
         targetWhere: n.targetWhere.trim(),
+        overwriteChanged: n.overwrite,
       };
     });
 }
@@ -270,5 +275,6 @@ export function factsOf(n: Narrow): string[] {
       : "",
     n.sourceWhere.trim() !== "" ? "source WHERE" : "",
     n.targetWhere.trim() !== "" ? "target WHERE" : "",
+    n.overwrite ? "the file wins" : "",
   ].filter((fact) => fact !== "");
 }

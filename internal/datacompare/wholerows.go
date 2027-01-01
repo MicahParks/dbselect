@@ -87,7 +87,7 @@ func (t *Table) every(ctx context.Context, from Side, reader engine.DataReader, 
 			return fn(r)
 		})
 	}
-	st, columns := t.read(from, source, nil)
+	st, columns := t.read(from, source, nil, "")
 	r := &row{batch: &batch{width: len(t.compared)}}
 	return reader.ReadData(ctx, st, columns, func(values [][]byte) error {
 		if !taken(columns, values) {
@@ -192,7 +192,8 @@ func (t *Table) countRows(ctx context.Context, p *Plan, source, target engine.Da
 		Side
 		reader engine.DataReader
 	}{{p.Source, source}, {p.Target, target}} {
-		g.Go(func() error {
+		g.Go(func() (err error) {
+			defer caught(&err)
 			fromSource, by := n == 0, int64(1)
 			if !fromSource {
 				by = -1
@@ -219,7 +220,7 @@ func (t *Table) countRows(ctx context.Context, p *Plan, source, target engine.Da
 				}
 				return nil
 			}
-			err := t.every(gctx, side.Side, side.reader, fromSource, func(r *row) error {
+			err = t.every(gctx, side.Side, side.reader, fromSource, func(r *row) error {
 				rows++
 				if fromSource && p.Source.written() != nil {
 					if _, not := t.unheld(r, &scratch); not {
@@ -252,7 +253,7 @@ func (t *Table) countRows(ctx context.Context, p *Plan, source, target engine.Da
 		})
 	}
 	if err := g.Wait(); err != nil {
-		return m, more, false, errors.Join(err, ctx.Err())
+		return m, more, false, errors.Join(rethrown(err), ctx.Err())
 	}
 	more = [2]map[digest]uint64{{}, {}}
 	over := uint64(0)

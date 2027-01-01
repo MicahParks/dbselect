@@ -34,6 +34,10 @@ func idOf(d *diff) ID {
 	h := sha256.New()
 	var length [9]byte
 	h.Write([]byte{byte(d.kind)})
+	if d.fresh {
+		binary.LittleEndian.PutUint64(length[1:], d.number)
+		h.Write(length[:])
+	}
 	for _, row := range [][][]byte{d.source, d.target} {
 		for _, v := range row {
 			length[0] = 0
@@ -74,6 +78,8 @@ type Row struct {
 	// Number and TargetNumber are the row's places in the files, zero in a database, and Times how many such rows there
 	// are, above one where whole rows are compared.
 	Number, TargetNumber, Times uint64
+	// Formulas are the places of the values that differ which a formula of the file's computes.
+	Formulas []int
 }
 
 // repeatedRows is how many rows of a repeated key are listed for each side.
@@ -108,6 +114,8 @@ type Value struct {
 	Text   string
 	// Cut is a value longer than what is shown of it.
 	Cut bool
+	// Default is a value the file leaves out of a new row, which the database's own default fills.
+	Default bool
 }
 
 // TableResult is one pair compared.
@@ -124,6 +132,8 @@ type TableResult struct {
 	Repeated, Skipped, Unnamed uint64
 	Repeats                    []Repeat
 	Skips                      []Skip
+	// Edits is what a workbook's rows are beside what Excel, and the database since the export, did to them.
+	Edits Edits
 
 	// unnamed is a compare of whole rows with a database's table.
 	unnamed bool
@@ -139,6 +149,9 @@ func (r *TableResult) NoSync() string {
 	switch {
 	case r.unnamed:
 		return "whole rows were compared, and a sync needs a key that names the row to write"
+	case r.Table.Exported != nil && r.Unnamed == 0:
+		// The exported rows tell which of the table's each key means, so what is set aside is left alone.
+		return ""
 	case r.Repeated == 1:
 		return "a key repeats, so a sync could write the wrong row: pick a key that is unique"
 	case r.Repeated > 0:
@@ -149,6 +162,14 @@ func (r *TableResult) NoSync() string {
 		return fmt.Sprintf("%d rows of the file have no key the table could hold, so a sync could delete the rows they mean", r.Unnamed)
 	}
 	return ""
+}
+
+// Unproven reports a workbook that does not prove which of the table's rows each of its own is: nothing of it is to be
+// written that was not looked at. Its hidden sheet or the column that numbers its rows is gone, or some rows lost their
+// numbers, or more than one sheet has the rows.
+func (r *TableResult) Unproven() bool {
+	of := r.Table.Exported
+	return r.Table.Excel() && (of == nil || !of.Marked || len(of.Others) > 0 || r.Edits.Unproven > 0)
 }
 
 // Count is how many differences of a kind the table has.
@@ -241,8 +262,10 @@ func (p *Plan) readers(ctx context.Context, beside bool) (source, target engine.
 	}
 	other := make(chan opened, 1)
 	go func() {
-		r, err := p.Target.DB.DataReader(ctx, beside)
-		other <- opened{r, err}
+		var o opened
+		defer func() { other <- o }()
+		defer caught(&o.err)
+		o.reader, o.err = p.Target.DB.DataReader(ctx, beside)
 	}()
 	source, err = p.Source.DB.DataReader(ctx, beside)
 	o := <-other
@@ -253,7 +276,7 @@ func (p *Plan) readers(ctx context.Context, beside bool) (source, target engine.
 		if o.err == nil {
 			o.reader.Close()
 		}
-		return nil, nil, errors.Join(err, o.err)
+		return nil, nil, rethrown(errors.Join(err, o.err))
 	}
 	return source, o.reader, nil
 }
@@ -321,7 +344,7 @@ func (out *Result) compare(ctx context.Context, r *TableResult, source, target e
 	for k := range r.found {
 		slices.SortFunc(r.found[k].held, func(a, b ID) int { return bytes.Compare(a[:], b[:]) })
 	}
-	r.Same, r.Rounded = m.same, m.rounded
+	r.Same, r.Rounded, r.Edits = m.same, m.rounded, m.edits
 	return nil
 }
 
@@ -334,7 +357,11 @@ func (out *Result) keep(values ...Value) bool {
 }
 
 func (t *Table) show(id ID, d *diff) Row {
-	return Row{ID: id, Changed: slices.Clone(d.changed), Source: t.values(true, d.source), Target: t.values(false, d.target), Number: d.number, Times: 1}
+	out := Row{ID: id, Changed: slices.Clone(d.changed), Source: t.values(true, d.source), Target: t.values(false, d.target), Number: d.number, Times: 1, Formulas: slices.Clone(d.formulas)}
+	for i := range out.Source {
+		out.Source[i].Default = d.kind == Insert && t.leaves(d.source, i)
+	}
+	return out
 }
 
 // values are a row of a side's as they are shown.

@@ -19,6 +19,7 @@ import (
 var (
 	_ engine.DataComparer  = (*DB)(nil)
 	_ engine.SequenceMover = (*DB)(nil)
+	_ engine.KeyCounter    = (*DB)(nil)
 )
 
 const (
@@ -401,4 +402,19 @@ func insertRow(ctx context.Context, c *sqldb.EditConn, rel string, st engine.Sta
 		return nil
 	})
 	return values, changed, err
+}
+
+// lastNumberSQL is the last number a session may have been given: those a session holds ready count as given.
+const lastNumberSQL = `
+SELECT TO_CHAR(s.last_number - 1), TO_CHAR(s.increment_by)
+FROM all_tab_identity_cols i
+JOIN all_sequences s ON s.sequence_owner = i.owner AND s.sequence_name = i.sequence_name
+WHERE i.owner = :1 AND i.table_name = :2 AND i.column_name = :3`
+
+func (*DB) LastNumber(schema, table, column string, read func(engine.DataStatement, int) ([][]byte, error)) (last, step string, ok bool, err error) {
+	row, err := read(engine.DataStatement{SQL: lastNumberSQL, Args: []any{schema, table, column}}, 2)
+	if err != nil || row == nil || row[0] == nil {
+		return "", "", false, err
+	}
+	return string(row[0]), string(row[1]), true, nil
 }

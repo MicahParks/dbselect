@@ -1222,6 +1222,7 @@ type SheetFacts struct {
 	xxx_hidden_EmptyRows   uint64                 `protobuf:"varint,10,opt,name=empty_rows,json=emptyRows"`
 	xxx_hidden_Active      bool                   `protobuf:"varint,11,opt,name=active"`
 	xxx_hidden_Others      uint32                 `protobuf:"varint,12,opt,name=others"`
+	xxx_hidden_Exported    bool                   `protobuf:"varint,13,opt,name=exported"`
 	XXX_raceDetectHookData protoimpl.RaceDetectHookData
 	XXX_presence           [1]uint32
 	unknownFields          protoimpl.UnknownFields
@@ -1345,39 +1346,46 @@ func (x *SheetFacts) GetOthers() uint32 {
 	return 0
 }
 
+func (x *SheetFacts) GetExported() bool {
+	if x != nil {
+		return x.xxx_hidden_Exported
+	}
+	return false
+}
+
 func (x *SheetFacts) SetWorkbook(v string) {
 	x.xxx_hidden_Workbook = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 12)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 13)
 }
 
 func (x *SheetFacts) SetPosition(v uint32) {
 	x.xxx_hidden_Position = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 12)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 13)
 }
 
 func (x *SheetFacts) SetSheets(v uint32) {
 	x.xxx_hidden_Sheets = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 12)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 13)
 }
 
 func (x *SheetFacts) SetRange(v string) {
 	x.xxx_hidden_Range = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 12)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 13)
 }
 
 func (x *SheetFacts) SetHidden(v bool) {
 	x.xxx_hidden_Hidden = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 12)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 13)
 }
 
 func (x *SheetFacts) SetDates1904(v bool) {
 	x.xxx_hidden_Dates1904 = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 12)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 13)
 }
 
 func (x *SheetFacts) SetMacros(v bool) {
 	x.xxx_hidden_Macros = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 6, 12)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 6, 13)
 }
 
 func (x *SheetFacts) SetNames(v []*NamedRange) {
@@ -1386,22 +1394,27 @@ func (x *SheetFacts) SetNames(v []*NamedRange) {
 
 func (x *SheetFacts) SetLeftOut(v uint32) {
 	x.xxx_hidden_LeftOut = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 8, 12)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 8, 13)
 }
 
 func (x *SheetFacts) SetEmptyRows(v uint64) {
 	x.xxx_hidden_EmptyRows = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 9, 12)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 9, 13)
 }
 
 func (x *SheetFacts) SetActive(v bool) {
 	x.xxx_hidden_Active = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 10, 12)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 10, 13)
 }
 
 func (x *SheetFacts) SetOthers(v uint32) {
 	x.xxx_hidden_Others = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 11, 12)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 11, 13)
+}
+
+func (x *SheetFacts) SetExported(v bool) {
+	x.xxx_hidden_Exported = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 12, 13)
 }
 
 func (x *SheetFacts) HasWorkbook() bool {
@@ -1481,6 +1494,13 @@ func (x *SheetFacts) HasOthers() bool {
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 11)
 }
 
+func (x *SheetFacts) HasExported() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 12)
+}
+
 func (x *SheetFacts) ClearWorkbook() {
 	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
 	x.xxx_hidden_Workbook = nil
@@ -1536,6 +1556,11 @@ func (x *SheetFacts) ClearOthers() {
 	x.xxx_hidden_Others = 0
 }
 
+func (x *SheetFacts) ClearExported() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 12)
+	x.xxx_hidden_Exported = false
+}
+
 type SheetFacts_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
@@ -1558,6 +1583,8 @@ type SheetFacts_builder struct {
 	// and no cells: they are no tables.
 	Active *bool
 	Others *uint32
+	// exported says that the sheet was exported to be edited, and a compare tells what was edited in it.
+	Exported *bool
 }
 
 func (b0 SheetFacts_builder) Build() *SheetFacts {
@@ -1565,49 +1592,53 @@ func (b0 SheetFacts_builder) Build() *SheetFacts {
 	b, x := &b0, m0
 	_, _ = b, x
 	if b.Workbook != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 12)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 13)
 		x.xxx_hidden_Workbook = b.Workbook
 	}
 	if b.Position != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 12)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 13)
 		x.xxx_hidden_Position = *b.Position
 	}
 	if b.Sheets != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 12)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 13)
 		x.xxx_hidden_Sheets = *b.Sheets
 	}
 	if b.Range != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 12)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 13)
 		x.xxx_hidden_Range = b.Range
 	}
 	if b.Hidden != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 12)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 13)
 		x.xxx_hidden_Hidden = *b.Hidden
 	}
 	if b.Dates1904 != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 12)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 13)
 		x.xxx_hidden_Dates1904 = *b.Dates1904
 	}
 	if b.Macros != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 6, 12)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 6, 13)
 		x.xxx_hidden_Macros = *b.Macros
 	}
 	x.xxx_hidden_Names = &b.Names
 	if b.LeftOut != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 8, 12)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 8, 13)
 		x.xxx_hidden_LeftOut = *b.LeftOut
 	}
 	if b.EmptyRows != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 9, 12)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 9, 13)
 		x.xxx_hidden_EmptyRows = *b.EmptyRows
 	}
 	if b.Active != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 10, 12)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 10, 13)
 		x.xxx_hidden_Active = *b.Active
 	}
 	if b.Others != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 11, 12)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 11, 13)
 		x.xxx_hidden_Others = *b.Others
+	}
+	if b.Exported != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 12, 13)
+		x.xxx_hidden_Exported = *b.Exported
 	}
 	return m0
 }
@@ -4150,7 +4181,7 @@ const file_dbselect_v1_files_proto_rawDesc = "" +
 	"headerRows\x12\x1f\n" +
 	"\vfill_merged\x18\x05 \x01(\bR\n" +
 	"fillMerged\x12\x14\n" +
-	"\x05shown\x18\x06 \x01(\bR\x05shown\"\xd9\x02\n" +
+	"\x05shown\x18\x06 \x01(\bR\x05shown\"\xf5\x02\n" +
 	"\n" +
 	"SheetFacts\x12\x1a\n" +
 	"\bworkbook\x18\x01 \x01(\tR\bworkbook\x12\x1a\n" +
@@ -4166,7 +4197,8 @@ const file_dbselect_v1_files_proto_rawDesc = "" +
 	"empty_rows\x18\n" +
 	" \x01(\x04R\temptyRows\x12\x16\n" +
 	"\x06active\x18\v \x01(\bR\x06active\x12\x16\n" +
-	"\x06others\x18\f \x01(\rR\x06others\"6\n" +
+	"\x06others\x18\f \x01(\rR\x06others\x12\x1a\n" +
+	"\bexported\x18\r \x01(\bR\bexported\"6\n" +
 	"\n" +
 	"NamedRange\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +

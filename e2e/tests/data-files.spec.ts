@@ -1,5 +1,4 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { crc32, deflateRawSync } from "node:zlib";
 import { type Locator, type Page, expect, test } from "@playwright/test";
 
 import {
@@ -12,41 +11,7 @@ import {
   runQuery,
   savedCard,
 } from "./helpers";
-
-/** zipped is a zip file of parts by their names. */
-function zipped(parts: Record<string, string>): Buffer {
-  const files: Buffer[] = [];
-  const list: Buffer[] = [];
-  let at = 0;
-  for (const [name, text] of Object.entries(parts)) {
-    const data = Buffer.from(text);
-    const packed = deflateRawSync(data);
-    const local = Buffer.alloc(30);
-    local.writeUInt32LE(0x04034b50, 0);
-    local.writeUInt16LE(20, 4);
-    local.writeUInt16LE(8, 8);
-    local.writeUInt32LE(crc32(data), 14);
-    local.writeUInt32LE(packed.length, 18);
-    local.writeUInt32LE(data.length, 22);
-    local.writeUInt16LE(name.length, 26);
-    const entry = Buffer.alloc(46);
-    entry.writeUInt32LE(0x02014b50, 0);
-    entry.writeUInt16LE(20, 4);
-    local.copy(entry, 6, 4, 30);
-    entry.writeUInt32LE(at, 42);
-    files.push(local, Buffer.from(name), packed);
-    list.push(entry, Buffer.from(name));
-    at += 30 + name.length + packed.length;
-  }
-  const directory = Buffer.concat(list);
-  const end = Buffer.alloc(22);
-  end.writeUInt32LE(0x06054b50, 0);
-  end.writeUInt16LE(list.length / 2, 8);
-  end.writeUInt16LE(list.length / 2, 10);
-  end.writeUInt32LE(directory.length, 12);
-  end.writeUInt32LE(at, 16);
-  return Buffer.concat([...files, directory, end]);
-}
+import { zipped } from "./zipped";
 
 /** Value is a cell: a text, a number, a number with the date format, an error, or nothing. */
 type Value = string | number | { date: number } | { error: string } | null;

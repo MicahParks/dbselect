@@ -119,6 +119,10 @@ func (l lockedCatalog) Referencing(ctx context.Context, schema, name string) ([]
 	return l.DataComparer.Referencing(ctx, schema, name)
 }
 
+func (l lockedCatalog) LastNumber(schema, table, column string, read func(engine.DataStatement, int) ([][]byte, error)) (last, step string, ok bool, err error) {
+	return l.DataComparer.(engine.KeyCounter).LastNumber(schema, table, column, read)
+}
+
 // changing holds the server's catalog until what it returns is called.
 func (p place) changing() func() {
 	if p.catalog == nil {

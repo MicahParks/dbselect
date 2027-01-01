@@ -14,11 +14,13 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"weak"
 
 	"google.golang.org/protobuf/proto"
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
 	"github.com/MicahParks/dbselect/internal/csvfile"
+	"github.com/MicahParks/dbselect/internal/editbook"
 	"github.com/MicahParks/dbselect/internal/engine/sqlite/filedb"
 	"github.com/MicahParks/dbselect/internal/infile"
 	"github.com/MicahParks/dbselect/internal/xlsxfile"
@@ -50,6 +52,14 @@ type workbook struct {
 	file   *os.File
 	book   *xlsxfile.Book
 	sheets []*csvTable
+	// recorded is the place of the hidden sheet that says what it was exported as to be edited, below zero for none, record
+	// what that says, and unrecorded why it cannot be read.
+	recorded   int
+	record     *editbook.Record
+	unrecorded error
+	// was are the rows it was exported with, for as long as a compare holds them.
+	reading sync.Mutex
+	was     weak.Pointer[editbook.Rows]
 	// lock is what its password opened, nil where it has none.
 	lock *xlsxfile.Lock
 	// count is how many tables read it at once, and room the memory they sort and compare in, all together.
@@ -110,16 +120,28 @@ func openWorkbook(file *dbselectv1.DataFile, password, name string, named func(n
 	if err != nil {
 		return nil, err
 	}
-	w.count = len(w.book.Sheets) + len(file.GetAdded())
+	w.recorded, w.record, w.unrecorded = editbook.Find(w.book, w.over(w.file))
+	if len(w.book.Sheets) == 1 {
+		w.recorded, w.record, w.unrecorded = -1, nil, nil
+	}
+	shown := len(w.book.Sheets)
+	if w.recorded >= 0 {
+		shown--
+	}
+	several := shown > 1
+	w.count = shown + len(file.GetAdded())
 	for i, s := range w.book.Sheets {
+		if i == w.recorded {
+			continue
+		}
 		own := name
-		if len(w.book.Sheets) > 1 {
+		if several {
 			own = named(name + "_" + s.Name)
 		}
 		t, err := w.sheet(own, i, sheetLayout(file.GetWorkbook(), s.Name))
 		if err != nil {
 			w.close()
-			if len(w.book.Sheets) > 1 {
+			if several {
 				err = fmt.Errorf("its sheet %s: %w", s.Name, err)
 			}
 			return nil, err
@@ -210,6 +232,14 @@ type sheet struct {
 
 	once sync.Once
 	last int64
+
+	// marking finds mark, the sheet's column that numbers exported rows, whatever part of it is read: zero for none.
+	marking sync.Once
+	mark    int
+	// joined are every merge of the sheet, once a compare has asked for them.
+	joining sync.Mutex
+	joined  []xlsxfile.Range
+	asked   bool
 }
 
 func (w *workbook) sheet(name string, at int, given *dbselectv1.SheetLayout) (*csvTable, error) {
@@ -702,9 +732,9 @@ func (s *sheet) describe(t *csvTable, out *dbselectv1.OpenFile_builder) {
 	}
 	stats, columns, tallies := t.file.Stats(), t.file.Columns(), t.file.Tallies()
 	facts := dbselectv1.SheetFacts_builder{
-		Workbook: new(filepath.Base(s.path)), Position: proto.Uint32(uint32(s.at + 1)), Sheets: proto.Uint32(uint32(len(s.book.Sheets))),
+		Workbook: new(filepath.Base(s.path)), Position: proto.Uint32(uint32(slices.Index(s.sheets, t) + 1)), Sheets: proto.Uint32(uint32(len(s.sheets))),
 		Hidden: &own.Hidden, Dates1904: &s.book.Dates1904, Macros: &s.book.Macros, LeftOut: proto.Uint32(uint32(s.above)),
-		Active: proto.Bool(s.book.Active == s.at), Others: proto.Uint32(uint32(s.book.Others)),
+		Active: proto.Bool(s.book.Active == s.at), Others: proto.Uint32(uint32(s.book.Others)), Exported: proto.Bool(t.added == "" && t.edited() != nil),
 	}
 	for _, n := range own.Names {
 		facts.Names = append(facts.Names, dbselectv1.NamedRange_builder{Name: &n.Name, Range: new(n.Range.String())}.Build())

@@ -11,6 +11,7 @@ import (
 	"weak"
 
 	"github.com/MicahParks/dbselect/internal/csvfile"
+	"github.com/MicahParks/dbselect/internal/editbook"
 	"github.com/MicahParks/dbselect/internal/engine"
 	"github.com/MicahParks/dbselect/internal/engine/sqlite/filedb"
 )
@@ -100,9 +101,17 @@ func (d *DB) DataTable(ctx context.Context, schema, name string) (engine.DataTab
 		return engine.DataTable{}, err
 	}
 	out := engine.DataTable{Schema: schema, Name: name, Rows: rows, NoSync: "a file is never written"}
+	excel, edited := false, false
+	if t, ok := f.(*csvTable); ok {
+		_, excel = t.format.(*sheet)
+		edited = t.edited() != nil
+	}
 	for _, c := range filedb.ResultColumns(f.Columns()) {
+		if edited && c.GetName() == editbook.MarkColumn {
+			continue
+		}
 		out.Columns = append(out.Columns, engine.DataColumn{
-			Name: c.GetName(), Declared: c.GetDataType(), Nullable: true, Type: engine.DataType{Kind: engine.KindWritten},
+			Name: c.GetName(), Declared: c.GetDataType(), Nullable: true, Type: engine.DataType{Kind: engine.KindWritten}, Excel: excel,
 		})
 	}
 	return out, nil

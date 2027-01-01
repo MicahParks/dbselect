@@ -14,7 +14,7 @@ import { follow, running } from "~/tools/lifecycle";
 import type { Included, Narrowing, Spec } from "./data-plan";
 import { begun, cascadesOf, idleRun, idleSync, notHeld, reduceRun, reduceSync } from "./data-run";
 import type { Run, SyncRun } from "./data-run";
-import { kindOf, selectionsOf, type Listed, type Selection } from "./data-selection";
+import { kindOf, selectionsOf, withheld, type Listed, type Selection } from "./data-selection";
 
 type SchemaRef = MessageInitShape<typeof SchemaRefSchema>;
 
@@ -90,13 +90,16 @@ export function rowsKey(compareId: string, table?: number, kind?: Listed): unkno
 
 const keyOf = (place: string) => `dbselect:data-compare:${place}`;
 
-/** keepNarrowing keeps how a compare's tables are paired over a reload, but no condition: one holds values. */
+/**
+ * keepNarrowing keeps how a compare's tables are paired over a reload, but no condition, since one holds values, and
+ * not that a file wins over later changes, which is chosen for the changes there are.
+ */
 function keepNarrowing(place: string, narrowing: Narrowing): void {
   try {
     const names = Object.fromEntries(
       Object.entries(narrowing).map(([target, n]) => [
         target,
-        { ...n, sourceWhere: "", targetWhere: "" },
+        { ...n, sourceWhere: "", targetWhere: "", overwrite: false },
       ]),
     );
     if (Object.keys(names).length === 0) {
@@ -164,7 +167,8 @@ export class DataCompare {
       client.compareData({ ...sides, specs: [...specs] }, { signal: stop.signal }),
       (events) => {
         if (mine()) {
-          this.set({ run: reduceRun(this.state.run, { type: "events", events }) });
+          const run = reduceRun(this.state.run, { type: "events", events });
+          this.set({ run, selection: withheld(this.state.selection, run) });
         }
       },
       (error) => {

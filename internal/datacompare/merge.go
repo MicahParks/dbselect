@@ -40,10 +40,11 @@ type batch struct {
 	// numbers and malformed are a file's rows', a WrittenRow's.
 	numbers   []uint64
 	malformed []string
+	edits     []*engine.RowEdit
 }
 
 func (b *batch) clear() {
-	b.buf, b.ends, b.numbers, b.malformed = b.buf[:0], b.ends[:0], b.numbers[:0], b.malformed[:0]
+	b.buf, b.ends, b.numbers, b.malformed, b.edits = b.buf[:0], b.ends[:0], b.numbers[:0], b.malformed[:0], b.edits[:0]
 }
 
 func (b *batch) add(values [][]byte) {
@@ -61,25 +62,28 @@ func (b *batch) rows() int { return len(b.ends) / b.width }
 
 func (b *batch) full() bool { return b.rows() >= batchRows || len(b.buf) >= batchBytes }
 
-// row points values at the ith row's.
-func (b *batch) row(i int, values [][]byte) {
+// row points values at the ith row's, and beside at those after them.
+func (b *batch) row(i int, values, beside [][]byte) {
 	start := 0
 	if at := i * b.width; at > 0 {
 		if start = b.ends[at-1]; start < 0 {
 			start = -1 - start
 		}
 	}
-	for j := range values {
-		end := b.ends[i*b.width+j]
-		if end < 0 {
-			values[j] = nil
-			continue
+	for j := range b.width {
+		value, end := []byte(nil), b.ends[i*b.width+j]
+		if end >= 0 {
+			if b.buf == nil {
+				b.buf = []byte{}
+			}
+			value = b.buf[start:end:end]
+			start = end
 		}
-		if b.buf == nil {
-			b.buf = []byte{}
+		if j < len(values) {
+			values[j] = value
+		} else {
+			beside[j-len(values)] = value
 		}
-		values[j] = b.buf[start:end:end]
-		start = end
 	}
 }
 
@@ -98,6 +102,8 @@ func (e *KeyError) Error() string {
 // row is one row of a side, its values in the batch it was read in.
 type row struct {
 	values [][]byte
+	// beside are the target's values that are not compared, those of Table.beside and then of its later.
+	beside [][]byte
 	// key is the row's as the target's columns keep it.
 	key [][]byte
 	// again is a row whose key is the one before it's.
@@ -125,10 +131,24 @@ type side struct {
 	// repeats lets a key stand for several rows, and aside is given a row whose key names none.
 	repeats bool
 	aside   func(s Skip, r *row) error
+	// fresh are the new rows of an edited file that have no key yet.
+	fresh      []*freshRow
+	freshBytes int
+	// given are they by their values, to find one the table was given since.
+	given map[string][]*freshRow
+	// left are the places that a default fills in any of them.
+	left []bool
 }
 
 func (t *Table) open(ctx context.Context, wg *sync.WaitGroup, from Side, reader engine.DataReader, source bool) *side {
-	slot := func() *row { return &row{values: make([][]byte, len(t.compared)), key: make([][]byte, len(t.keys))} }
+	n, width := len(t.compared), len(t.compared)
+	if !source {
+		width += len(t.beside) + len(t.later)
+	}
+	slot := func() *row {
+		values := make([][]byte, width)
+		return &row{values: values[:n:n], beside: values[n:], key: make([][]byte, len(t.keys))}
+	}
 	s := &side{
 		table: t, source: source,
 		out: make(chan *batch, ahead), free: make(chan *batch, ahead+3),
@@ -140,11 +160,12 @@ func (t *Table) open(ctx context.Context, wg *sync.WaitGroup, from Side, reader 
 			b.clear()
 			return b
 		default:
-			return &batch{width: len(t.compared)}
+			return &batch{width: width}
 		}
 	}
 	wg.Go(func() {
 		defer close(s.out)
+		defer caught(&s.err)
 		b := take()
 		send := func() error {
 			select {
@@ -167,11 +188,11 @@ func (t *Table) open(ctx context.Context, wg *sync.WaitGroup, from Side, reader 
 		if w, ok := reader.(engine.WrittenReader); ok {
 			s.err = t.readWritten(ctx, w, func(r engine.WrittenRow) error {
 				b.add(r.Values)
-				b.numbers, b.malformed = append(b.numbers, r.Number), append(b.malformed, r.Malformed)
+				b.numbers, b.malformed, b.edits = append(b.numbers, r.Number), append(b.malformed, r.Malformed), append(b.edits, r.Edit)
 				return full()
 			})
 		} else {
-			st, columns := t.read(from, source, t.keys)
+			st, columns := t.read(from, source, t.keys, "")
 			s.err = reader.ReadData(ctx, st, columns, func(values [][]byte) error {
 				if !taken(columns, values) {
 					return nil
@@ -249,14 +270,14 @@ func (s *side) fetch() error {
 			if !ok {
 				s.ahead.batch = nil
 				if s.err != nil {
-					return fmt.Errorf("the %s: %w", s.name(), s.err)
+					return fmt.Errorf("the %s: %w", s.name(), rethrown(s.err))
 				}
 				return nil
 			}
 		}
 		s.at++
 		s.ahead.batch, s.ahead.at = s.batch, s.at
-		s.batch.row(s.at, s.ahead.values)
+		s.batch.row(s.at, s.ahead.values, s.ahead.beside)
 		ok, err := s.readKey()
 		if ok || err != nil {
 			return err
@@ -273,6 +294,9 @@ func (s *side) readKey() (bool, error) {
 		if s.source {
 			conv = &c.key.source
 		}
+		if s.source && s.ahead.edit() != nil && c.key.nothing(value) {
+			return false, s.keyless(k)
+		}
 		if c.key.null(value) || (s.source && c.key.nothing(value)) {
 			if s.aside != nil {
 				return false, s.aside(s.skip(k, "it has no value there, and the key names its row"), s.ahead)
@@ -281,6 +305,9 @@ func (s *side) readKey() (bool, error) {
 		}
 		var ok bool
 		if s.ahead.key[i], _, ok = conv.convert(s.ahead.key[i][:0], value); !ok {
+			if s.source && s.ahead.edit() != nil {
+				return false, s.keyless(k)
+			}
 			if s.aside != nil {
 				return false, s.aside(s.skip(k, "it is not "+names[c.Target.Type.Kind]), s.ahead)
 			}
@@ -361,6 +388,10 @@ type diff struct {
 	changed []int
 	// number is the row's place in the source's file, zero where it has none.
 	number uint64
+	// formulas are the places of the values that differ which a formula of the file's computes.
+	formulas []int
+	// fresh is a row numbered here, which another of the same values is not.
+	fresh bool
 }
 
 // merged is what a merge counted.
@@ -370,6 +401,7 @@ type merged struct {
 	rounded []uint64
 	// source and target are the rows read.
 	source, target uint64
+	edits          Edits
 }
 
 // asides are given what a compare with a file compares with nothing.
@@ -420,7 +452,9 @@ func (t *Table) unheld(r *row, scratch *[]byte) (Skip, bool) {
 // the source is a file, a key more than one row has and a value the target cannot hold do not end it: aside is given
 // them, and the target's rows of their keys are no difference.
 func (t *Table) merge(ctx context.Context, p *Plan, source, target engine.DataReader, progress func(source, target uint64), aside *asides, on func(d *diff) error) (merged, error) {
-	m := merged{rounded: make([]uint64, len(t.compared))}
+	m := merged{rounded: make([]uint64, len(t.compared)), edits: Edits{ByExcel: make([]uint64, len(t.compared))}}
+	edited := t.Exported != nil
+	high := &numbers{}
 	// The readers are used again: both have let go of them before merge returns.
 	ctx, stop := context.WithCancel(ctx)
 	var wg sync.WaitGroup
@@ -454,6 +488,10 @@ func (t *Table) merge(ctx context.Context, p *Plan, source, target engine.DataRe
 		if n := src.read + dst.read; progress != nil && n%batchRows < 2 {
 			progress(src.read, dst.read)
 		}
+		if edited && len(src.fresh) > 0 {
+			high.see(src, more)
+			high.see(dst, left)
+		}
 		order := 0
 		switch {
 		case !left:
@@ -484,8 +522,47 @@ func (t *Table) merge(ctx context.Context, p *Plan, source, target engine.DataRe
 			}
 			continue
 		}
+		if edited {
+			var skip Skip
+			var found verdict
+			switch {
+			case order > 0:
+				m.edits.Beyond++
+				if err := src.met(dst.row); err != nil {
+					return m, err
+				}
+			case order < 0:
+				found, skip = t.weigh(src.row, nil, nil, d, &m, &a, &b)
+			default:
+				found, skip = t.weigh(src.row, dst.values, dst.beside, d, &m, &a, &b)
+			}
+			switch found {
+			case differs:
+				err = on(d)
+			case setAside:
+				err = aside.skip(skip, src.row)
+			}
+			if err != nil {
+				return m, err
+			}
+			if order <= 0 {
+				if more, err = src.next(); err != nil {
+					return m, err
+				}
+			}
+			if order >= 0 {
+				if left, err = dst.next(); err != nil {
+					return m, err
+				}
+			}
+			continue
+		}
 		if file && order <= 0 {
-			if skip, ok := t.unheld(src.row, &a); ok {
+			skip, ok := t.unheld(src.row, &a)
+			if !ok && order < 0 {
+				skip, ok = t.rounded(src.row, nil)
+			}
+			if ok {
 				if err := aside.skip(skip, src.row); err != nil {
 					return m, err
 				}
@@ -501,6 +578,7 @@ func (t *Table) merge(ctx context.Context, p *Plan, source, target engine.DataRe
 			}
 		}
 		d.source, d.target, d.changed = nil, nil, d.changed[:0]
+		set := false
 		switch {
 		case order < 0:
 			d.kind, d.source, d.number = Insert, src.values, src.number()
@@ -515,6 +593,11 @@ func (t *Table) merge(ctx context.Context, p *Plan, source, target engine.DataRe
 			d.kind, d.source, d.target, d.number = Update, src.values, dst.values, src.number()
 			for i := range t.compared {
 				same, rounded := t.column(i).pair.same(src.values[i], dst.values[i], &a, &b)
+				if !same && t.byExcel(i, src.values[i], dst.values[i]) {
+					m.edits.ByExcel[i]++
+					src.values[i] = asWritten(t.column(i).Target, dst.values[i])
+					same, rounded = true, false
+				}
 				if rounded {
 					m.rounded[i]++
 				}
@@ -522,8 +605,19 @@ func (t *Table) merge(ctx context.Context, p *Plan, source, target engine.DataRe
 					d.changed = append(d.changed, i)
 				}
 			}
+			if len(d.changed) > 0 {
+				skip, ok := t.rounded(src.row, d.changed)
+				if ok {
+					if err := aside.skip(skip, src.row); err != nil {
+						return m, err
+					}
+				}
+				set = ok
+			}
 		}
-		if order == 0 && len(d.changed) == 0 {
+		if set {
+			// It is no difference and not the same.
+		} else if order == 0 && len(d.changed) == 0 {
 			m.same++
 		} else if err := on(d); err != nil {
 			return m, err
@@ -537,6 +631,15 @@ func (t *Table) merge(ctx context.Context, p *Plan, source, target engine.DataRe
 			if left, err = dst.next(); err != nil {
 				return m, err
 			}
+		}
+	}
+	if len(src.fresh) > 0 {
+		counter, err := t.counter(ctx, p, target)
+		if err != nil {
+			return m, errors.Join(err, ctx.Err())
+		}
+		if err := t.number(src, high, counter, &m, aside, on, &a); err != nil {
+			return m, err
 		}
 	}
 	m.source, m.target = src.read, dst.read

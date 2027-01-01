@@ -17,7 +17,10 @@ import (
 	"github.com/MicahParks/dbselect/internal/engine/sqldb"
 )
 
-var _ engine.DataComparer = (*DB)(nil)
+var (
+	_ engine.DataComparer = (*DB)(nil)
+	_ engine.KeyCounter   = (*DB)(nil)
+)
 
 var dataDialect = engine.DataDialect{
 	Dialect:     dialect,
@@ -350,4 +353,12 @@ func insertRow(ctx context.Context, c *sqldb.EditConn, _ string, st engine.State
 		return nil, changed, err
 	}
 	return [][]byte{[]byte(id.String)}, changed, nil
+}
+
+func (*DB) LastNumber(schema, table, _ string, read func(engine.DataStatement, int) ([][]byte, error)) (last, step string, ok bool, err error) {
+	row, err := read(engine.DataStatement{SQL: "SELECT CONVERT(varchar(40), IDENT_CURRENT(@p1)), CONVERT(varchar(40), IDENT_INCR(@p1))", Args: []any{quote(schema, table)}}, 2)
+	if err != nil || row == nil || row[0] == nil {
+		return "", "", false, err
+	}
+	return string(row[0]), string(row[1]), true, nil
 }

@@ -1,7 +1,7 @@
 import { isAccess, isAccessPath } from "~/access/model";
 import { openAccess } from "~/access/open";
 import { meetTable, openDumps } from "~/dump/open";
-import { isDataFiles, isDump, isFiles } from "~/files/model";
+import { isDataFiles, isDump, isFiles, openFileQuery } from "~/files/model";
 import { connect } from "~/files/unlock";
 import { RelationKind } from "~/gen/dbselect/v1/catalog_pb";
 import { type Connection, Engine } from "~/gen/dbselect/v1/connection_pb";
@@ -80,12 +80,29 @@ export function compareFiles(connectionId: string, file: string, files: readonly
     : comparePair(place(other), place(file));
 }
 
+/** MOST_ASKED is how many of a workbook's sheets are asked what they are. */
+const MOST_ASKED = 100;
+
+/** sheetOf is the sheet of a workbook that is compared: one exported to be edited, and of several the one shown last. */
+async function sheetOf(connectionId: string, sheets: readonly { name: string }[]): Promise<string> {
+  const files = await Promise.all(
+    sheets
+      .slice(0, MOST_ASKED)
+      .map((s) => queryClient.fetchQuery(openFileQuery(connectionId, s.name))),
+  );
+  const facts = files.map((f) => f?.sheetFacts);
+  const shown = facts.findIndex((f) => f?.active);
+  const at = facts[shown]?.exported ? shown : facts.findIndex((f) => f?.exported);
+  return (sheets[at < 0 ? shown : at] ?? sheets[0]!).name;
+}
+
 async function fileAt(connectionId: string, path: string): Promise<Place | undefined> {
   const { schemas } = await queryClient.fetchQuery(catalogQuery(connectionId, false));
   for (const schema of schemas) {
-    const file = schema.relations.find((r) => r.comment === path);
-    if (file) {
-      return { connectionId, schema: schema.name, table: file.name };
+    const [first, ...rest] = schema.relations.filter((r) => r.comment === path);
+    if (first) {
+      const table = rest.length === 0 ? first.name : await sheetOf(connectionId, [first, ...rest]);
+      return { connectionId, schema: schema.name, table };
     }
   }
   return undefined;

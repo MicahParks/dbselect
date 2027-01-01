@@ -76,6 +76,12 @@ export function pickOf(selection: Selection, table: number): TablePick {
   return selection[table] ?? START;
 }
 
+/** withheld leaves nothing checked of a table whose file does not prove which row each of its own is. */
+export function withheld(selection: Selection, run: Run): Selection {
+  const tables = run.results.flatMap((r, i) => (r?.unproven && !selection[i] ? [i] : []));
+  return tables.length === 0 ? selection : setTables(selection, tables, false);
+}
+
 /**
  * unsyncable says why a kind of a table's rows cannot be written to the target, or "" where it can: nothing can
  * be checked of it then.

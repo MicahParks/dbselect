@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"strings"
 	"time"
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
@@ -107,6 +108,10 @@ type DataColumn struct {
 	Exact *DataColumn
 	// Native is what a KindWritten's text is on the server that wrote it, for a pair with a column of that type there.
 	Native *NativeType
+	// Excel is a KindWritten of a workbook, whose values Excel may have changed by itself.
+	Excel bool
+	// Default is a column the database fills where an insert leaves it out, and Numbered one it numbers.
+	Default, Numbered bool
 }
 
 // NativeType is a KindOwn's type of an engine.
@@ -274,6 +279,8 @@ type WrittenRow struct {
 	Malformed string
 	// Missing are the places of the values the row has no field for, which are nil as an empty field's is.
 	Missing []int
+	// Edit is what the row is beside the one it was exported as, nil in a file that was not exported to be edited.
+	Edit *RowEdit
 }
 
 // WrittenMatch is how two files' tables are compared.
@@ -340,6 +347,14 @@ type SequenceMover interface {
 	SequenceScript(schema, name string, columns []string) (text string, after bool)
 }
 
+// KeyCounter is a DataComparer that says how far the counter behind a column has come.
+type KeyCounter interface {
+	// LastNumber is the last number that the counter of the table's column gave, empty for a column that takes one past
+	// its highest value, and step what it counts by. It is not ok where the column has no counter that can be read.
+	// read runs a statement of so many columns, and answers its first row, nil for none.
+	LastNumber(schema, table, column string, read func(st DataStatement, columns int) ([][]byte, error)) (last, step string, ok bool, err error)
+}
+
 // DataTableOf is what every engine's DataTable takes from its Relation: column says how a column is read and written.
 func DataTableOf(r *dbselectv1.RelationDetails, column func(c *dbselectv1.ColumnDetails) DataColumn) DataTable {
 	t := DataTable{Schema: r.GetSchema(), Name: r.GetName(), Rows: r.GetEstimatedRows()}
@@ -348,6 +363,8 @@ func DataTableOf(r *dbselectv1.RelationDetails, column func(c *dbselectv1.Column
 		named[c.GetName()] = true
 		out := column(c)
 		out.Name, out.Declared, out.Nullable = c.GetName(), c.GetDataType(), c.GetNullable()
+		out.Default = c.GetDefaultValue() != "" && !strings.EqualFold(c.GetDefaultValue(), "null")
+		out.Numbered = c.GetIdentity() != "" || strings.Contains(strings.ToLower(c.GetDefaultValue()), "nextval")
 		if c.GetGenerated() != "" && out.Computed == "" {
 			out.Computed = "the database computes it"
 		}

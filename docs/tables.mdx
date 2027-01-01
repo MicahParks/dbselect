@@ -361,3 +361,65 @@ The file is read where it is on your disk, so choose it from a folder on this ma
 - **Copy as TSV** or **Copy as Markdown**: the selected rows, or every row shown, to paste into an issue or a document.
 
 A file is named for the table, such as `public.orders.csv`. To save every row of a large table, choose **Query this table** and [export every row to a file](/docs/sql-editor#export-every-row-to-a-file). To copy one row, right-click it and choose **Copy row as JSON**, **Copy row as CSV**, or **Copy row as INSERT**.
+
+## Edit rows in Excel
+
+Export a table for someone to edit in Excel or LibreOffice, then bring the file back and review what they changed.
+
+1. Choose **Export** > **Export to edit in Excel…**, and pick where to save the file. If a filter is on, choose whether it applies.
+2. Edit the cells, add rows, or delete rows, and save the file as `.xlsx`, with a password if you want one.
+3. Choose **Compare with a file…** under the table's **Table actions** (⋮), pick the file, then **Compare 1 table**.
+4. Check the inserts, updates, and deletes, then choose **Apply N rows**. Deletes start unchecked.
+
+The rows you check are written in one transaction, with [the safeguards of every sync](/docs/data-compare#what-keeps-the-target-safe).
+
+**The file keeps a hidden copy of every value it was exported with.** Whoever has the file can read them, even in a column deleted from the visible sheet.
+
+That copy is how dbSelect tells an edit from everything else. Only the cells that were edited are written:
+
+| In the file or the database                                              | What the compare does                                                                                                         |
+| ------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------- |
+| Excel dropped a leading zero, or the digits past the 15th                | It isn't an edit. The table keeps its value, and the change is counted.                                                       |
+| The rows are sorted, or the columns moved                                | Nothing changes, since rows are matched by the primary key.                                                                   |
+| A column was deleted                                                     | The table keeps that column's values.                                                                                         |
+| A cell was emptied                                                       | It becomes `NULL`, or empty text if the column takes no `NULL`.                                                               |
+| A cell holds a formula                                                   | Its stored result is written, and marked **formula**.                                                                         |
+| A new row has no key                                                     | It gets a number past any the database has given, if the database numbers the key. Its other empty cells take their defaults. |
+| The database changed another column of the row                           | That column keeps the database's value.                                                                                       |
+| The database changed the same value, or deleted the row                  | The row is listed under **Not compared**, as a conflict.                                                                      |
+| A row was deleted in the file, and the database changed it               | The same, even if the change is in a column that isn't in the file.                                                           |
+| A key was changed or emptied, or the keys were sorted without their rows | The row is listed under **Not compared**, with the key it had.                                                                |
+
+To write the file's edits over later changes in the database, open **Narrow** before you compare and turn on **The file wins over later changes**.
+
+### When nothing starts checked
+
+The hidden copy and a hidden last column, `dbselect_row`, prove which row each one is. If either is gone or damaged, a warning stands above the results and nothing starts checked. Look at each row before you check it.
+
+- **The hidden column was deleted.** Rows are matched only by the primary key. If a key was typed over, or sorted without its row, the row may look like an edit of another one. dbSelect lists those it can recognize under **Not compared**.
+- **Rows are in more than one sheet.** One sheet is compared, and the others are named. A row that is in another sheet isn't offered as a delete.
+- **A row may be there under another key.** It isn't offered as a delete, and is counted instead.
+
+If you compare by **Whole rows**, edits can't be told from what the database changed, and nothing can be synced.
+
+Compare the whole sheet: if a **Range** is set under **Read as**, or the header isn't above every row, the compare stops with the reason. So it does for a table you added from a range of the sheet.
+
+### Cells to type as text
+
+Excel can change a value as you type it, before dbSelect can see it. If the last digits, a zero, or a time zone may be lost, the row is listed under **Not compared** with the reason.
+
+Set the cell's format to **Text** and enter the value again. The columns that need it, such as codes and long numbers, are exported as text already.
+
+### What can be exported
+
+The table needs a primary key, and a database that [data compare](/docs/data-compare#databases) works on. Generated columns are left out, since only the database writes them.
+
+An export holds up to 1,048,575 rows, 5 million values, and 256 MB of values. A larger one is refused instead of cut, so filter the table first.
+
+A text longer than a cell's 32,767 characters shows only its beginning, and can't be changed in the file. So does a text of several lines over about 15,000 bytes, since LibreOffice can mix up its lines.
+
+### A workbook dbSelect didn't export
+
+Any workbook can be [compared with a table](/docs/csv-files#compare-a-file), but dbSelect can't tell what was edited in it, so nothing starts checked. A row that isn't in the file counts as a delete, and a value the database changed since counts as an edit.
+
+The same goes for an exported file whose hidden sheet was removed, or whose rows were copied to another workbook.

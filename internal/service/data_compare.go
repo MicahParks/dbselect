@@ -67,6 +67,7 @@ func planData(ctx context.Context, source, target *dbselectv1.SchemaRef, specs [
 		asked[i] = datacompare.Spec{
 			Source: s.GetSource(), Target: s.GetTarget(), Leave: s.GetLeftOut(), Key: s.GetKey(),
 			SourceWhere: s.GetSourceWhere(), TargetWhere: s.GetTargetWhere(), Whole: s.GetWholeRows(),
+			Overwrite: s.GetOverwriteChanged(),
 		}
 		for _, r := range s.GetRules() {
 			rule := datacompare.Rule{Target: r.GetTarget(), IgnoreCase: r.GetIgnoreCase(), TrimSpace: r.GetTrimSpace()}
@@ -123,6 +124,10 @@ func dataTables(plan *datacompare.Plan) []*dbselectv1.DataTable {
 			NeedsKey:   proto.Bool(t.NoKey),
 			SourceRows: proto.Float64(-1),
 			TargetRows: proto.Float64(-1),
+
+			Exported:         dataExport(plan, t),
+			UnrecordedReason: proto.String(t.Unrecorded),
+			Excel:            proto.Bool(t.Excel()),
 		}
 		if t.Source != nil {
 			b.Source, b.SourceRows = proto.String(t.Source.Name), proto.Float64(t.Source.Rows)
@@ -208,6 +213,8 @@ func dataResult(plan *datacompare.Plan, table int, r *datacompare.TableResult) *
 		RepeatedKeys: proto.Uint64(r.Repeated),
 		NotCompared:  proto.Uint64(r.Skipped),
 		NoSyncReason: proto.String(r.NoSync()),
+		Edits:        dataEdits(r),
+		Unproven:     proto.Bool(r.Unproven()),
 	}
 	if r.Err != nil {
 		var key *datacompare.KeyError
@@ -282,13 +289,16 @@ func (s *Service) ListDataDifferences(ctx context.Context, req *dbselectv1.ListD
 func dataDifferences(rows []datacompare.Row, kind dbselectv1.DataDifferenceKind) []*dbselectv1.DataDifference {
 	out := make([]*dbselectv1.DataDifference, 0, len(rows))
 	for _, row := range rows {
-		changed := make([]uint32, len(row.Changed))
-		for i, c := range row.Changed {
-			changed[i] = uint32(c)
+		places := func(of []int) []uint32 {
+			out := make([]uint32, len(of))
+			for i, c := range of {
+				out[i] = uint32(c)
+			}
+			return out
 		}
 		out = append(out, dbselectv1.DataDifference_builder{
 			Id: proto.String(hex.EncodeToString(row.ID[:])), Kind: kind.Enum(),
-			Source: dataValues(row.Source), Target: dataValues(row.Target), Changed: changed,
+			Source: dataValues(row.Source), Target: dataValues(row.Target), Changed: places(row.Changed), Formulas: places(row.Formulas),
 			SourceNumber: proto.Uint64(row.Number), TargetNumber: proto.Uint64(row.TargetNumber), Times: proto.Uint64(row.Times),
 		}.Build())
 	}
@@ -321,7 +331,7 @@ func dataSkips(skips []datacompare.Skip) []*dbselectv1.DataDifference {
 			b.Column, b.Value = proto.String(s.Column), dataValue(s.Value)
 		}
 		out[i] = dbselectv1.DataDifference_builder{
-			Id: proto.String("row-" + strconv.FormatUint(s.Number, 10)), Kind: dbselectv1.DataDifferenceKind_DATA_DIFFERENCE_KIND_NOT_COMPARED.Enum(), NotCompared: b.Build(),
+			Id: proto.String("row-" + strconv.Itoa(i)), Kind: dbselectv1.DataDifferenceKind_DATA_DIFFERENCE_KIND_NOT_COMPARED.Enum(), NotCompared: b.Build(),
 		}.Build()
 	}
 	return out
@@ -336,7 +346,7 @@ func dataValues(values []datacompare.Value) []*dbselectv1.DataValue {
 }
 
 func dataValue(v datacompare.Value) *dbselectv1.DataValue {
-	return dbselectv1.DataValue_builder{Null: proto.Bool(v.Null), Text: proto.String(v.Text), Truncated: proto.Bool(v.Cut), Absent: proto.Bool(v.Absent)}.Build()
+	return dbselectv1.DataValue_builder{Null: proto.Bool(v.Null), Text: proto.String(v.Text), Truncated: proto.Bool(v.Cut), Absent: proto.Bool(v.Absent), Defaulted: proto.Bool(v.Default)}.Build()
 }
 
 func dataSelection(tables []*dbselectv1.DataTableSelection) (datacompare.Selection, error) {

@@ -13,6 +13,8 @@ import {
 } from "~/gen/dbselect/v1/data_compare_pb";
 import type {
   CompareDataResponse,
+  EditableExport,
+  ExportForEditingResponse,
   SyncDataResponse,
   WriteDataReportResponse,
   WriteDataSyncResponse,
@@ -201,13 +203,13 @@ export const reduceSync = reducer<SyncRun, SyncDataResponse>({
   clean: (run) => run.done !== undefined,
 });
 
-/** Wrote is what a writing of a compare tells: of its checked rows as SQL, or of a pair's report. */
-export type Wrote = WriteDataSyncResponse | WriteDataReportResponse;
+/** Wrote is what a writing tells: of a compare's checked rows as SQL, of a pair's report, or of an export to edit. */
+export type Wrote = WriteDataSyncResponse | WriteDataReportResponse | ExportForEditingResponse;
 
 /** ScriptRun is one writing of the checked rows as SQL, to a file or as text, or of a report. */
 export interface ScriptRun extends Lifecycle {
   rows: bigint;
-  script?: DataScript | DataReport;
+  script?: DataScript | DataReport | EditableExport;
 }
 
 export const idleScript: ScriptRun = { phase: "idle", startTime: 0, endTime: 0, rows: 0n };

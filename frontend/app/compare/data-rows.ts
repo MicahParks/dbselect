@@ -19,6 +19,9 @@ export function keyPlaces(table: DataTable): number[] {
 
 /** valueText is a value as one line of text names it. */
 export function valueText(value: DataValue | undefined): string {
+  if (value?.defaulted) {
+    return "default";
+  }
   return value?.absent ? "no field" : !value || value.null ? "NULL" : value.text;
 }
 

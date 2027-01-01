@@ -19,6 +19,7 @@ import (
 var (
 	_ engine.DataComparer  = (*PostgreSQL)(nil)
 	_ engine.SequenceMover = (*PostgreSQL)(nil)
+	_ engine.KeyCounter    = (*PostgreSQL)(nil)
 )
 
 // dataSession is what a compare's and a sync's transactions set: each value written one way whatever the server's
@@ -441,4 +442,18 @@ func (e *editConn) ForEdit(ctx context.Context) error {
 
 func (e *editConn) InsertRow(ctx context.Context, _ string, st engine.Statement, key []engine.DataColumn) ([][]byte, int64, error) {
 	return engine.Returning(ctx, e, dialect, st, key)
+}
+
+// lastNumberSQL is empty for a column whose sequence is not its own, as one that several tables count by.
+const lastNumberSQL = `
+SELECT COALESCE(pg_catalog.pg_sequence_last_value(q.seqrelid), q.seqstart - q.seqincrement)::text, q.seqincrement::text
+FROM pg_catalog.pg_sequence q
+WHERE q.seqrelid = pg_catalog.pg_get_serial_sequence($1, $2)::regclass`
+
+func (*PostgreSQL) LastNumber(schema, table, column string, read func(engine.DataStatement, int) ([][]byte, error)) (last, step string, ok bool, err error) {
+	row, err := read(engine.DataStatement{SQL: lastNumberSQL, Args: []any{ident(schema, table), column}}, 2)
+	if err != nil || row == nil || row[0] == nil {
+		return "", "", false, err
+	}
+	return string(row[0]), string(row[1]), true, nil
 }

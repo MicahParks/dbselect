@@ -14,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file dbselect/v1/data_compare.proto.
  */
 export const file_dbselect_v1_data_compare: GenFile = /*@__PURE__*/
-  fileDesc("Ch5kYnNlbGVjdC92MS9kYXRhX2NvbXBhcmUucHJvdG8SC2Ric2VsZWN0LnYxIugBCg1EYXRhVGFibGVTcGVjEg4KBnNvdXJjZRgBIAEoCRIOCgZ0YXJnZXQYAiABKAkSLAoHY29sdW1ucxgDIAMoCzIbLmRic2VsZWN0LnYxLkRhdGFDb2x1bW5QYWlyEhAKCGxlZnRfb3V0GAQgAygJEgsKA2tleRgFIAMoCRIUCgxzb3VyY2Vfd2hlcmUYBiABKAkSFAoMdGFyZ2V0X3doZXJlGAcgASgJEhIKCndob2xlX3Jvd3MYCCABKAgSKgoFcnVsZXMYCSADKAsyGy5kYnNlbGVjdC52MS5EYXRhQ29sdW1uUnVsZSJ5Cg5EYXRhQ29sdW1uUnVsZRIOCgZ0YXJnZXQYASABKAkSFgoObnVtYmVyc193aXRoaW4YAiABKAESFgoOc2Vjb25kc193aXRoaW4YAyABKAESEwoLaWdub3JlX2Nhc2UYBCABKAgSEgoKdHJpbV9zcGFjZRgFIAEoCCIwCg5EYXRhQ29sdW1uUGFpchIOCgZzb3VyY2UYASABKAkSDgoGdGFyZ2V0GAIgASgJIvoBCglEYXRhVGFibGUSDgoGc291cmNlGAEgASgJEg4KBnRhcmdldBgCIAEoCRIoCgdjb2x1bW5zGAMgAygLMhcuZGJzZWxlY3QudjEuRGF0YUNvbHVtbhILCgNrZXkYBCADKAkSDgoGcmVhc29uGAUgASgJEhEKCW5lZWRzX2tleRgGIAEoCBITCgtzb3VyY2Vfcm93cxgHIAEoARITCgt0YXJnZXRfcm93cxgIIAEoARIXCg90YXJnZXRfdHJpZ2dlcnMYCSADKAkSFgoObm9fc3luY19yZWFzb24YCiABKAkSGAoQbm9faW5zZXJ0X3JlYXNvbhgLIAEoCSJ4CgpEYXRhQ29sdW1uEg4KBnNvdXJjZRgBIAEoCRIOCgZ0YXJnZXQYAiABKAkSEwoLc291cmNlX3R5cGUYAyABKAkSEwoLdGFyZ2V0X3R5cGUYBCABKAkSDgoGcmVhc29uGAUgASgJEhAKCGxlZnRfb3V0GAYgASgIIlAKEkRhdGFDb21wYXJlU3RhcnRlZBISCgpjb21wYXJlX2lkGAEgASgJEiYKBnRhYmxlcxgCIAMoCzIWLmRic2VsZWN0LnYxLkRhdGFUYWJsZSJcChNEYXRhQ29tcGFyZVByb2dyZXNzEg0KBXRhYmxlGAEgASgNEhMKC3NvdXJjZV9yb3dzGAIgASgEEhMKC3RhcmdldF9yb3dzGAMgASgEEgwKBGRvbmUYBCABKAEinwIKD0RhdGFUYWJsZVJlc3VsdBINCgV0YWJsZRgBIAEoDRIMCgRzYW1lGAIgASgEEg8KB2luc2VydHMYAyABKAQSDwoHdXBkYXRlcxgEIAEoBBIPCgdkZWxldGVzGAUgASgEEg0KBWVycm9yGAYgASgJEigKB3JlZnVzYWwYByABKAsyFy5kYnNlbGVjdC52MS5RdWVyeUVycm9yEhEKCWtleV9lcnJvchgIIAEoCBIrCgdyb3VuZGVkGAkgAygLMhouZGJzZWxlY3QudjEuUm91bmRlZENvbHVtbhIVCg1yZXBlYXRlZF9rZXlzGAogASgEEhQKDG5vdF9jb21wYXJlZBgLIAEoBBIWCg5ub19zeW5jX3JlYXNvbhgMIAEoCSIvCg1Sb3VuZGVkQ29sdW1uEg4KBmNvbHVtbhgBIAEoCRIOCgZ2YWx1ZXMYAiABKAQiTwoPRGF0YUNvbXBhcmVEb25lEi0KCXJlYWRfdGltZRgBIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDQoFbm90ZXMYAiADKAkixgIKDkRhdGFEaWZmZXJlbmNlEgoKAmlkGAEgASgJEi0KBGtpbmQYAiABKA4yHy5kYnNlbGVjdC52MS5EYXRhRGlmZmVyZW5jZUtpbmQSJgoGc291cmNlGAMgAygLMhYuZGJzZWxlY3QudjEuRGF0YVZhbHVlEiYKBnRhcmdldBgEIAMoCzIWLmRic2VsZWN0LnYxLkRhdGFWYWx1ZRIPCgdjaGFuZ2VkGAUgAygNEhUKDXNvdXJjZV9udW1iZXIYBiABKAQSFQoNdGFyZ2V0X251bWJlchgHIAEoBBINCgV0aW1lcxgIIAEoBBInCgZyZXBlYXQYCSABKAsyFy5kYnNlbGVjdC52MS5EYXRhUmVwZWF0EjIKDG5vdF9jb21wYXJlZBgKIAEoCzIcLmRic2VsZWN0LnYxLkRhdGFOb3RDb21wYXJlZCKSAQoKRGF0YVJlcGVhdBIsCgZzb3VyY2UYASADKAsyHC5kYnNlbGVjdC52MS5EYXRhUmVwZWF0ZWRSb3cSLAoGdGFyZ2V0GAIgAygLMhwuZGJzZWxlY3QudjEuRGF0YVJlcGVhdGVkUm93EhMKC3NvdXJjZV9yb3dzGAMgASgEEhMKC3RhcmdldF9yb3dzGAQgASgEIkkKD0RhdGFSZXBlYXRlZFJvdxIOCgZudW1iZXIYASABKAQSJgoGdmFsdWVzGAIgAygLMhYuZGJzZWxlY3QudjEuRGF0YVZhbHVlImgKD0RhdGFOb3RDb21wYXJlZBIOCgZudW1iZXIYASABKAQSDgoGY29sdW1uGAIgASgJEiUKBXZhbHVlGAMgASgLMhYuZGJzZWxlY3QudjEuRGF0YVZhbHVlEg4KBnJlYXNvbhgEIAEoCSJKCglEYXRhVmFsdWUSDAoEbnVsbBgBIAEoCBIMCgR0ZXh0GAIgASgJEhEKCXRydW5jYXRlZBgDIAEoCBIOCgZhYnNlbnQYBCABKAgiUgoSRGF0YVRhYmxlU2VsZWN0aW9uEg0KBXRhYmxlGAEgASgNEi0KBWtpbmRzGAIgAygLMh4uZGJzZWxlY3QudjEuRGF0YUtpbmRTZWxlY3Rpb24iagoRRGF0YUtpbmRTZWxlY3Rpb24SLQoEa2luZBgBIAEoDjIfLmRic2VsZWN0LnYxLkRhdGFEaWZmZXJlbmNlS2luZBILCgNhbGwYAiABKAgSCwoDaWRzGAMgAygJEgwKBHJvd3MYBCABKAQibwoLRGF0YUNhc2NhZGUSDgoGc2NoZW1hGAEgASgJEg0KBXRhYmxlGAIgASgJEhIKCmNvbnN0cmFpbnQYAyABKAkSEQoJb25fZGVsZXRlGAQgASgJEgwKBHJvd3MYBSABKAQSDAoEbW9yZRgGIAEoCCI6CgxEYXRhQ2FzY2FkZXMSKgoIY2FzY2FkZXMYASADKAsyGC5kYnNlbGVjdC52MS5EYXRhQ2FzY2FkZSKDAQoPRGF0YVN5bmNSZWZ1c2FsEg0KBXRhYmxlGAEgASgJEi0KBGtpbmQYAiABKA4yHy5kYnNlbGVjdC52MS5EYXRhRGlmZmVyZW5jZUtpbmQSCwoDa2V5GAMgAygJEg8KB2NoYW5nZWQYBCABKAgSFAoMY2hhbmdlZF9yb3dzGAUgASgEIi8KEERhdGFTeW5jUHJvZ3Jlc3MSDQoFdGFibGUYASABKA0SDAoEcm93cxgCIAEoBCKJAQoMRGF0YVN5bmNEb25lEiwKBnRhYmxlcxgBIAMoCzIcLmRic2VsZWN0LnYxLlN5bmNlZERhdGFUYWJsZRIzCg9tb3ZlZF9zZXF1ZW5jZXMYAiADKAsyGi5kYnNlbGVjdC52MS5Nb3ZlZFNlcXVlbmNlEhYKDnNlcXVlbmNlX2Vycm9yGAMgASgJIn0KD1N5bmNlZERhdGFUYWJsZRINCgV0YWJsZRgBIAEoDRIPCgdpbnNlcnRzGAIgASgEEg8KB3VwZGF0ZXMYAyABKAQSDwoHZGVsZXRlcxgEIAEoBBIXCg9uZXdfZGlmZmVyZW5jZXMYBSABKAQSDwoHYWx0ZXJlZBgGIAEoBCI8Cg1Nb3ZlZFNlcXVlbmNlEg0KBXRhYmxlGAEgASgJEg4KBmNvbHVtbhgCIAEoCRIMCgRuZXh0GAMgASgJIigKCkRhdGFSZXBvcnQSDAoEcGF0aBgBIAEoCRIMCgRyb3dzGAIgASgEIjYKCkRhdGFTY3JpcHQSDAoEcGF0aBgBIAEoCRIMCgR0ZXh0GAIgASgJEgwKBHJvd3MYAyABKAQq5wEKEkRhdGFEaWZmZXJlbmNlS2luZBIkCiBEQVRBX0RJRkZFUkVOQ0VfS0lORF9VTlNQRUNJRklFRBAAEh8KG0RBVEFfRElGRkVSRU5DRV9LSU5EX0lOU0VSVBABEh8KG0RBVEFfRElGRkVSRU5DRV9LSU5EX1VQREFURRACEh8KG0RBVEFfRElGRkVSRU5DRV9LSU5EX0RFTEVURRADEiEKHURBVEFfRElGRkVSRU5DRV9LSU5EX1JFUEVBVEVEEAQSJQohREFUQV9ESUZGRVJFTkNFX0tJTkRfTk9UX0NPTVBBUkVEEAViCGVkaXRpb25zcOkH", [file_dbselect_v1_result, file_google_protobuf_timestamp]);
+  fileDesc("Ch5kYnNlbGVjdC92MS9kYXRhX2NvbXBhcmUucHJvdG8SC2Ric2VsZWN0LnYxIoMCCg1EYXRhVGFibGVTcGVjEg4KBnNvdXJjZRgBIAEoCRIOCgZ0YXJnZXQYAiABKAkSLAoHY29sdW1ucxgDIAMoCzIbLmRic2VsZWN0LnYxLkRhdGFDb2x1bW5QYWlyEhAKCGxlZnRfb3V0GAQgAygJEgsKA2tleRgFIAMoCRIUCgxzb3VyY2Vfd2hlcmUYBiABKAkSFAoMdGFyZ2V0X3doZXJlGAcgASgJEhIKCndob2xlX3Jvd3MYCCABKAgSKgoFcnVsZXMYCSADKAsyGy5kYnNlbGVjdC52MS5EYXRhQ29sdW1uUnVsZRIZChFvdmVyd3JpdGVfY2hhbmdlZBgKIAEoCCJ5Cg5EYXRhQ29sdW1uUnVsZRIOCgZ0YXJnZXQYASABKAkSFgoObnVtYmVyc193aXRoaW4YAiABKAESFgoOc2Vjb25kc193aXRoaW4YAyABKAESEwoLaWdub3JlX2Nhc2UYBCABKAgSEgoKdHJpbV9zcGFjZRgFIAEoCCIwCg5EYXRhQ29sdW1uUGFpchIOCgZzb3VyY2UYASABKAkSDgoGdGFyZ2V0GAIgASgJIs8CCglEYXRhVGFibGUSDgoGc291cmNlGAEgASgJEg4KBnRhcmdldBgCIAEoCRIoCgdjb2x1bW5zGAMgAygLMhcuZGJzZWxlY3QudjEuRGF0YUNvbHVtbhILCgNrZXkYBCADKAkSDgoGcmVhc29uGAUgASgJEhEKCW5lZWRzX2tleRgGIAEoCBITCgtzb3VyY2Vfcm93cxgHIAEoARITCgt0YXJnZXRfcm93cxgIIAEoARIXCg90YXJnZXRfdHJpZ2dlcnMYCSADKAkSFgoObm9fc3luY19yZWFzb24YCiABKAkSGAoQbm9faW5zZXJ0X3JlYXNvbhgLIAEoCRIpCghleHBvcnRlZBgMIAEoCzIXLmRic2VsZWN0LnYxLkRhdGFFeHBvcnQSGQoRdW5yZWNvcmRlZF9yZWFzb24YDSABKAkSDQoFZXhjZWwYDiABKAgi2wEKCkRhdGFFeHBvcnQSDgoGc2NoZW1hGAEgASgJEg0KBXRhYmxlGAIgASgJEi8KC2V4cG9ydF90aW1lGAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIPCgdwYXJ0aWFsGAQgASgIEhEKCWVsc2V3aGVyZRgFIAEoCBIXCg9taXNzaW5nX2NvbHVtbnMYBiADKAkSEgoKdW5udW1iZXJlZBgHIAEoCBIUCgxvdGhlcl9zaGVldHMYCCADKAkSFgoOdW5zZWVuX2NvbHVtbnMYCSADKAkieAoKRGF0YUNvbHVtbhIOCgZzb3VyY2UYASABKAkSDgoGdGFyZ2V0GAIgASgJEhMKC3NvdXJjZV90eXBlGAMgASgJEhMKC3RhcmdldF90eXBlGAQgASgJEg4KBnJlYXNvbhgFIAEoCRIQCghsZWZ0X291dBgGIAEoCCJQChJEYXRhQ29tcGFyZVN0YXJ0ZWQSEgoKY29tcGFyZV9pZBgBIAEoCRImCgZ0YWJsZXMYAiADKAsyFi5kYnNlbGVjdC52MS5EYXRhVGFibGUiXAoTRGF0YUNvbXBhcmVQcm9ncmVzcxINCgV0YWJsZRgBIAEoDRITCgtzb3VyY2Vfcm93cxgCIAEoBBITCgt0YXJnZXRfcm93cxgDIAEoBBIMCgRkb25lGAQgASgBItgCCg9EYXRhVGFibGVSZXN1bHQSDQoFdGFibGUYASABKA0SDAoEc2FtZRgCIAEoBBIPCgdpbnNlcnRzGAMgASgEEg8KB3VwZGF0ZXMYBCABKAQSDwoHZGVsZXRlcxgFIAEoBBINCgVlcnJvchgGIAEoCRIoCgdyZWZ1c2FsGAcgASgLMhcuZGJzZWxlY3QudjEuUXVlcnlFcnJvchIRCglrZXlfZXJyb3IYCCABKAgSKwoHcm91bmRlZBgJIAMoCzIaLmRic2VsZWN0LnYxLlJvdW5kZWRDb2x1bW4SFQoNcmVwZWF0ZWRfa2V5cxgKIAEoBBIUCgxub3RfY29tcGFyZWQYCyABKAQSFgoObm9fc3luY19yZWFzb24YDCABKAkSJQoFZWRpdHMYDSABKAsyFi5kYnNlbGVjdC52MS5EYXRhRWRpdHMSEAoIdW5wcm92ZW4YDiABKAgi8wEKCURhdGFFZGl0cxI0ChBjaGFuZ2VkX2J5X2V4Y2VsGAEgAygLMhouZGJzZWxlY3QudjEuUm91bmRlZENvbHVtbhIRCgljb25mbGljdHMYAiABKAQSGQoRY2hhbmdlZF9lbHNld2hlcmUYAyABKAQSFAoMbm90X2V4cG9ydGVkGAQgASgEEg4KBmhpZGRlbhgFIAEoBBIQCghmb3JtdWxhcxgGIAEoBBIQCghudW1iZXJlZBgHIAEoBBIUCgxmaXJzdF9udW1iZXIYCCABKAkSEAoIdW5wcm92ZW4YCSABKAQSEAoId2l0aGhlbGQYCiABKAQiLwoNUm91bmRlZENvbHVtbhIOCgZjb2x1bW4YASABKAkSDgoGdmFsdWVzGAIgASgEIk8KD0RhdGFDb21wYXJlRG9uZRItCglyZWFkX3RpbWUYASABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEg0KBW5vdGVzGAIgAygJItgCCg5EYXRhRGlmZmVyZW5jZRIKCgJpZBgBIAEoCRItCgRraW5kGAIgASgOMh8uZGJzZWxlY3QudjEuRGF0YURpZmZlcmVuY2VLaW5kEiYKBnNvdXJjZRgDIAMoCzIWLmRic2VsZWN0LnYxLkRhdGFWYWx1ZRImCgZ0YXJnZXQYBCADKAsyFi5kYnNlbGVjdC52MS5EYXRhVmFsdWUSDwoHY2hhbmdlZBgFIAMoDRIVCg1zb3VyY2VfbnVtYmVyGAYgASgEEhUKDXRhcmdldF9udW1iZXIYByABKAQSDQoFdGltZXMYCCABKAQSJwoGcmVwZWF0GAkgASgLMhcuZGJzZWxlY3QudjEuRGF0YVJlcGVhdBIyCgxub3RfY29tcGFyZWQYCiABKAsyHC5kYnNlbGVjdC52MS5EYXRhTm90Q29tcGFyZWQSEAoIZm9ybXVsYXMYCyADKA0ikgEKCkRhdGFSZXBlYXQSLAoGc291cmNlGAEgAygLMhwuZGJzZWxlY3QudjEuRGF0YVJlcGVhdGVkUm93EiwKBnRhcmdldBgCIAMoCzIcLmRic2VsZWN0LnYxLkRhdGFSZXBlYXRlZFJvdxITCgtzb3VyY2Vfcm93cxgDIAEoBBITCgt0YXJnZXRfcm93cxgEIAEoBCJJCg9EYXRhUmVwZWF0ZWRSb3cSDgoGbnVtYmVyGAEgASgEEiYKBnZhbHVlcxgCIAMoCzIWLmRic2VsZWN0LnYxLkRhdGFWYWx1ZSJoCg9EYXRhTm90Q29tcGFyZWQSDgoGbnVtYmVyGAEgASgEEg4KBmNvbHVtbhgCIAEoCRIlCgV2YWx1ZRgDIAEoCzIWLmRic2VsZWN0LnYxLkRhdGFWYWx1ZRIOCgZyZWFzb24YBCABKAkiXQoJRGF0YVZhbHVlEgwKBG51bGwYASABKAgSDAoEdGV4dBgCIAEoCRIRCgl0cnVuY2F0ZWQYAyABKAgSDgoGYWJzZW50GAQgASgIEhEKCWRlZmF1bHRlZBgFIAEoCCJSChJEYXRhVGFibGVTZWxlY3Rpb24SDQoFdGFibGUYASABKA0SLQoFa2luZHMYAiADKAsyHi5kYnNlbGVjdC52MS5EYXRhS2luZFNlbGVjdGlvbiJqChFEYXRhS2luZFNlbGVjdGlvbhItCgRraW5kGAEgASgOMh8uZGJzZWxlY3QudjEuRGF0YURpZmZlcmVuY2VLaW5kEgsKA2FsbBgCIAEoCBILCgNpZHMYAyADKAkSDAoEcm93cxgEIAEoBCJvCgtEYXRhQ2FzY2FkZRIOCgZzY2hlbWEYASABKAkSDQoFdGFibGUYAiABKAkSEgoKY29uc3RyYWludBgDIAEoCRIRCglvbl9kZWxldGUYBCABKAkSDAoEcm93cxgFIAEoBBIMCgRtb3JlGAYgASgIIjoKDERhdGFDYXNjYWRlcxIqCghjYXNjYWRlcxgBIAMoCzIYLmRic2VsZWN0LnYxLkRhdGFDYXNjYWRlIoMBCg9EYXRhU3luY1JlZnVzYWwSDQoFdGFibGUYASABKAkSLQoEa2luZBgCIAEoDjIfLmRic2VsZWN0LnYxLkRhdGFEaWZmZXJlbmNlS2luZBILCgNrZXkYAyADKAkSDwoHY2hhbmdlZBgEIAEoCBIUCgxjaGFuZ2VkX3Jvd3MYBSABKAQiLwoQRGF0YVN5bmNQcm9ncmVzcxINCgV0YWJsZRgBIAEoDRIMCgRyb3dzGAIgASgEIokBCgxEYXRhU3luY0RvbmUSLAoGdGFibGVzGAEgAygLMhwuZGJzZWxlY3QudjEuU3luY2VkRGF0YVRhYmxlEjMKD21vdmVkX3NlcXVlbmNlcxgCIAMoCzIaLmRic2VsZWN0LnYxLk1vdmVkU2VxdWVuY2USFgoOc2VxdWVuY2VfZXJyb3IYAyABKAkifQoPU3luY2VkRGF0YVRhYmxlEg0KBXRhYmxlGAEgASgNEg8KB2luc2VydHMYAiABKAQSDwoHdXBkYXRlcxgDIAEoBBIPCgdkZWxldGVzGAQgASgEEhcKD25ld19kaWZmZXJlbmNlcxgFIAEoBBIPCgdhbHRlcmVkGAYgASgEIjwKDU1vdmVkU2VxdWVuY2USDQoFdGFibGUYASABKAkSDgoGY29sdW1uGAIgASgJEgwKBG5leHQYAyABKAkiKAoKRGF0YVJlcG9ydBIMCgRwYXRoGAEgASgJEgwKBHJvd3MYAiABKAQiNgoKRGF0YVNjcmlwdBIMCgRwYXRoGAEgASgJEgwKBHRleHQYAiABKAkSDAoEcm93cxgDIAEoBCrnAQoSRGF0YURpZmZlcmVuY2VLaW5kEiQKIERBVEFfRElGRkVSRU5DRV9LSU5EX1VOU1BFQ0lGSUVEEAASHwobREFUQV9ESUZGRVJFTkNFX0tJTkRfSU5TRVJUEAESHwobREFUQV9ESUZGRVJFTkNFX0tJTkRfVVBEQVRFEAISHwobREFUQV9ESUZGRVJFTkNFX0tJTkRfREVMRVRFEAMSIQodREFUQV9ESUZGRVJFTkNFX0tJTkRfUkVQRUFURUQQBBIlCiFEQVRBX0RJRkZFUkVOQ0VfS0lORF9OT1RfQ09NUEFSRUQQBWIIZWRpdGlvbnNw6Qc", [file_dbselect_v1_result, file_google_protobuf_timestamp]);
 
 /**
  * DataTableSpec asks for one of the source's tables compared with one of the target's.
@@ -80,6 +80,14 @@ export type DataTableSpec = Message<"dbselect.v1.DataTableSpec"> & {
    * @generated from field: repeated dbselect.v1.DataColumnRule rules = 9;
    */
   rules: DataColumnRule[];
+
+  /**
+   * overwrite_changed writes the edits of a file that was exported to be edited over rows that the database changed
+   * since. Without it, such a row is not compared.
+   *
+   * @generated from field: bool overwrite_changed = 10;
+   */
+  overwriteChanged: boolean;
 };
 
 /**
@@ -229,6 +237,28 @@ export type DataTable = Message<"dbselect.v1.DataTable"> & {
    * @generated from field: string no_insert_reason = 11;
    */
   noInsertReason: string;
+
+  /**
+   * exported is what the source's file says of the table it was exported from to be edited: only what was edited
+   * since is a difference. It is unset in any other file.
+   *
+   * @generated from field: dbselect.v1.DataExport exported = 12;
+   */
+  exported?: DataExport | undefined;
+
+  /**
+   * unrecorded_reason says why a file that was exported to be edited is compared as any other; empty where it is not.
+   *
+   * @generated from field: string unrecorded_reason = 13;
+   */
+  unrecordedReason: string;
+
+  /**
+   * excel is a source that is a sheet of a workbook, whose values Excel may have changed by itself.
+   *
+   * @generated from field: bool excel = 14;
+   */
+  excel: boolean;
 };
 
 /**
@@ -237,6 +267,77 @@ export type DataTable = Message<"dbselect.v1.DataTable"> & {
  */
 export const DataTableSchema: GenMessage<DataTable> = /*@__PURE__*/
   messageDesc(file_dbselect_v1_data_compare, 3);
+
+/**
+ * DataExport is the export a file was made by, to be edited and brought back.
+ *
+ * @generated from message dbselect.v1.DataExport
+ */
+export type DataExport = Message<"dbselect.v1.DataExport"> & {
+  /**
+   * @generated from field: string schema = 1;
+   */
+  schema: string;
+
+  /**
+   * @generated from field: string table = 2;
+   */
+  table: string;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp export_time = 3;
+   */
+  exportTime?: Timestamp | undefined;
+
+  /**
+   * partial is an export of the rows that a filter kept.
+   *
+   * @generated from field: bool partial = 4;
+   */
+  partial: boolean;
+
+  /**
+   * elsewhere is an export of another table than the target, or of another database's.
+   *
+   * @generated from field: bool elsewhere = 5;
+   */
+  elsewhere: boolean;
+
+  /**
+   * missing_columns were exported, and are in the file no more.
+   *
+   * @generated from field: repeated string missing_columns = 6;
+   */
+  missingColumns: string[];
+
+  /**
+   * unnumbered is a file whose hidden column that numbers its rows is gone: each is known by its key alone.
+   *
+   * @generated from field: bool unnumbered = 7;
+   */
+  unnumbered: boolean;
+
+  /**
+   * other_sheets number the export's rows as well, so a row that this one does not have may be in one of them.
+   *
+   * @generated from field: repeated string other_sheets = 8;
+   */
+  otherSheets: string[];
+
+  /**
+   * unseen_columns are the table's columns that were not exported or cannot be told: a delete takes their values too.
+   *
+   * @generated from field: repeated string unseen_columns = 9;
+   */
+  unseenColumns: string[];
+};
+
+/**
+ * Describes the message dbselect.v1.DataExport.
+ * Use `create(DataExportSchema)` to create a new message.
+ */
+export const DataExportSchema: GenMessage<DataExport> = /*@__PURE__*/
+  messageDesc(file_dbselect_v1_data_compare, 4);
 
 /**
  * DataColumn is a pair of columns, or a column one side lacks.
@@ -284,7 +385,7 @@ export type DataColumn = Message<"dbselect.v1.DataColumn"> & {
  * Use `create(DataColumnSchema)` to create a new message.
  */
 export const DataColumnSchema: GenMessage<DataColumn> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_data_compare, 4);
+  messageDesc(file_dbselect_v1_data_compare, 5);
 
 /**
  * @generated from message dbselect.v1.DataCompareStarted
@@ -308,7 +409,7 @@ export type DataCompareStarted = Message<"dbselect.v1.DataCompareStarted"> & {
  * Use `create(DataCompareStartedSchema)` to create a new message.
  */
 export const DataCompareStartedSchema: GenMessage<DataCompareStarted> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_data_compare, 5);
+  messageDesc(file_dbselect_v1_data_compare, 6);
 
 /**
  * @generated from message dbselect.v1.DataCompareProgress
@@ -342,7 +443,7 @@ export type DataCompareProgress = Message<"dbselect.v1.DataCompareProgress"> & {
  * Use `create(DataCompareProgressSchema)` to create a new message.
  */
 export const DataCompareProgressSchema: GenMessage<DataCompareProgress> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_data_compare, 6);
+  messageDesc(file_dbselect_v1_data_compare, 7);
 
 /**
  * DataTableResult is one table compared, by its place in the compare's tables.
@@ -418,6 +519,21 @@ export type DataTableResult = Message<"dbselect.v1.DataTableResult"> & {
    * @generated from field: string no_sync_reason = 12;
    */
   noSyncReason: string;
+
+  /**
+   * edits is set for a source that is a workbook.
+   *
+   * @generated from field: dbselect.v1.DataEdits edits = 13;
+   */
+  edits?: DataEdits | undefined;
+
+  /**
+   * unproven is a workbook that does not prove which of the table's rows each of its own is: nothing of it is checked
+   * before it is looked at.
+   *
+   * @generated from field: bool unproven = 14;
+   */
+  unproven: boolean;
 };
 
 /**
@@ -425,7 +541,89 @@ export type DataTableResult = Message<"dbselect.v1.DataTableResult"> & {
  * Use `create(DataTableResultSchema)` to create a new message.
  */
 export const DataTableResultSchema: GenMessage<DataTableResult> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_data_compare, 7);
+  messageDesc(file_dbselect_v1_data_compare, 8);
+
+/**
+ * DataEdits is what a compare with a workbook found beside its differences. All but changed_by_excel are of one that
+ * was exported to be edited.
+ *
+ * @generated from message dbselect.v1.DataEdits
+ */
+export type DataEdits = Message<"dbselect.v1.DataEdits"> & {
+  /**
+   * changed_by_excel are the values that Excel changed by itself, a column each. They are no difference.
+   *
+   * @generated from field: repeated dbselect.v1.RoundedColumn changed_by_excel = 1;
+   */
+  changedByExcel: RoundedColumn[];
+
+  /**
+   * conflicts are the rows not compared since the database changed them after the export.
+   *
+   * @generated from field: uint64 conflicts = 2;
+   */
+  conflicts: bigint;
+
+  /**
+   * changed_elsewhere are the updates of rows whose other values the database changed after the export. Those stay.
+   *
+   * @generated from field: uint64 changed_elsewhere = 3;
+   */
+  changedElsewhere: bigint;
+
+  /**
+   * not_exported are the table's rows that the export did not have. They stay as they are.
+   *
+   * @generated from field: uint64 not_exported = 4;
+   */
+  notExported: bigint;
+
+  /**
+   * hidden are the inserts and updates from rows that the sheet does not show.
+   *
+   * @generated from field: uint64 hidden = 5;
+   */
+  hidden: bigint;
+
+  /**
+   * formulas are the values to write that a formula computes, written as its stored result.
+   *
+   * @generated from field: uint64 formulas = 6;
+   */
+  formulas: bigint;
+
+  /**
+   * numbered are the new rows without a key, and first_number the first of the numbers they are given.
+   *
+   * @generated from field: uint64 numbered = 7;
+   */
+  numbered: bigint;
+
+  /**
+   * @generated from field: string first_number = 8;
+   */
+  firstNumber: string;
+
+  /**
+   * unproven are the differences of rows known by their key alone, and withheld the exported rows that are not in the
+   * sheet as they were, and that are no deletes since they may be there under another key or in another sheet.
+   *
+   * @generated from field: uint64 unproven = 9;
+   */
+  unproven: bigint;
+
+  /**
+   * @generated from field: uint64 withheld = 10;
+   */
+  withheld: bigint;
+};
+
+/**
+ * Describes the message dbselect.v1.DataEdits.
+ * Use `create(DataEditsSchema)` to create a new message.
+ */
+export const DataEditsSchema: GenMessage<DataEdits> = /*@__PURE__*/
+  messageDesc(file_dbselect_v1_data_compare, 9);
 
 /**
  * RoundedColumn is a target's column that keeps less of some of the source's values than they have.
@@ -449,7 +647,7 @@ export type RoundedColumn = Message<"dbselect.v1.RoundedColumn"> & {
  * Use `create(RoundedColumnSchema)` to create a new message.
  */
 export const RoundedColumnSchema: GenMessage<RoundedColumn> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_data_compare, 8);
+  messageDesc(file_dbselect_v1_data_compare, 10);
 
 /**
  * @generated from message dbselect.v1.DataCompareDone
@@ -473,7 +671,7 @@ export type DataCompareDone = Message<"dbselect.v1.DataCompareDone"> & {
  * Use `create(DataCompareDoneSchema)` to create a new message.
  */
 export const DataCompareDoneSchema: GenMessage<DataCompareDone> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_data_compare, 9);
+  messageDesc(file_dbselect_v1_data_compare, 11);
 
 /**
  * DataDifference is one row the two sides do not share.
@@ -541,6 +739,13 @@ export type DataDifference = Message<"dbselect.v1.DataDifference"> & {
    * @generated from field: dbselect.v1.DataNotCompared not_compared = 10;
    */
   notCompared?: DataNotCompared | undefined;
+
+  /**
+   * formulas are the places in source of the values to write that a formula of the file's computes.
+   *
+   * @generated from field: repeated uint32 formulas = 11;
+   */
+  formulas: number[];
 };
 
 /**
@@ -548,7 +753,7 @@ export type DataDifference = Message<"dbselect.v1.DataDifference"> & {
  * Use `create(DataDifferenceSchema)` to create a new message.
  */
 export const DataDifferenceSchema: GenMessage<DataDifference> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_data_compare, 10);
+  messageDesc(file_dbselect_v1_data_compare, 12);
 
 /**
  * DataRepeat is a key that several rows of a side have: the first of its rows on each, and how many there are.
@@ -582,7 +787,7 @@ export type DataRepeat = Message<"dbselect.v1.DataRepeat"> & {
  * Use `create(DataRepeatSchema)` to create a new message.
  */
 export const DataRepeatSchema: GenMessage<DataRepeat> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_data_compare, 11);
+  messageDesc(file_dbselect_v1_data_compare, 13);
 
 /**
  * @generated from message dbselect.v1.DataRepeatedRow
@@ -604,7 +809,7 @@ export type DataRepeatedRow = Message<"dbselect.v1.DataRepeatedRow"> & {
  * Use `create(DataRepeatedRowSchema)` to create a new message.
  */
 export const DataRepeatedRowSchema: GenMessage<DataRepeatedRow> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_data_compare, 12);
+  messageDesc(file_dbselect_v1_data_compare, 14);
 
 /**
  * DataNotCompared is a file's row the target cannot hold.
@@ -640,7 +845,7 @@ export type DataNotCompared = Message<"dbselect.v1.DataNotCompared"> & {
  * Use `create(DataNotComparedSchema)` to create a new message.
  */
 export const DataNotComparedSchema: GenMessage<DataNotCompared> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_data_compare, 13);
+  messageDesc(file_dbselect_v1_data_compare, 15);
 
 /**
  * @generated from message dbselect.v1.DataValue
@@ -669,6 +874,13 @@ export type DataValue = Message<"dbselect.v1.DataValue"> & {
    * @generated from field: bool absent = 4;
    */
   absent: boolean;
+
+  /**
+   * defaulted is a value that a new row of a file leaves empty, which the column's default fills.
+   *
+   * @generated from field: bool defaulted = 5;
+   */
+  defaulted: boolean;
 };
 
 /**
@@ -676,7 +888,7 @@ export type DataValue = Message<"dbselect.v1.DataValue"> & {
  * Use `create(DataValueSchema)` to create a new message.
  */
 export const DataValueSchema: GenMessage<DataValue> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_data_compare, 14);
+  messageDesc(file_dbselect_v1_data_compare, 16);
 
 /**
  * DataTableSelection is what a sync writes of one table.
@@ -700,7 +912,7 @@ export type DataTableSelection = Message<"dbselect.v1.DataTableSelection"> & {
  * Use `create(DataTableSelectionSchema)` to create a new message.
  */
 export const DataTableSelectionSchema: GenMessage<DataTableSelection> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_data_compare, 15);
+  messageDesc(file_dbselect_v1_data_compare, 17);
 
 /**
  * DataKindSelection is every difference of a kind but those of ids, or those alone.
@@ -736,7 +948,7 @@ export type DataKindSelection = Message<"dbselect.v1.DataKindSelection"> & {
  * Use `create(DataKindSelectionSchema)` to create a new message.
  */
 export const DataKindSelectionSchema: GenMessage<DataKindSelection> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_data_compare, 16);
+  messageDesc(file_dbselect_v1_data_compare, 18);
 
 /**
  * DataCascade is rows a sync's deletes reach through a foreign key that none of its differences names.
@@ -784,7 +996,7 @@ export type DataCascade = Message<"dbselect.v1.DataCascade"> & {
  * Use `create(DataCascadeSchema)` to create a new message.
  */
 export const DataCascadeSchema: GenMessage<DataCascade> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_data_compare, 17);
+  messageDesc(file_dbselect_v1_data_compare, 19);
 
 /**
  * DataCascades is the detail of a sync refused until its request agrees to them.
@@ -803,7 +1015,7 @@ export type DataCascades = Message<"dbselect.v1.DataCascades"> & {
  * Use `create(DataCascadesSchema)` to create a new message.
  */
 export const DataCascadesSchema: GenMessage<DataCascades> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_data_compare, 18);
+  messageDesc(file_dbselect_v1_data_compare, 20);
 
 /**
  * DataSyncRefusal is the detail of a sync refused for a table's rows.
@@ -846,7 +1058,7 @@ export type DataSyncRefusal = Message<"dbselect.v1.DataSyncRefusal"> & {
  * Use `create(DataSyncRefusalSchema)` to create a new message.
  */
 export const DataSyncRefusalSchema: GenMessage<DataSyncRefusal> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_data_compare, 19);
+  messageDesc(file_dbselect_v1_data_compare, 21);
 
 /**
  * @generated from message dbselect.v1.DataSyncProgress
@@ -868,7 +1080,7 @@ export type DataSyncProgress = Message<"dbselect.v1.DataSyncProgress"> & {
  * Use `create(DataSyncProgressSchema)` to create a new message.
  */
 export const DataSyncProgressSchema: GenMessage<DataSyncProgress> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_data_compare, 20);
+  messageDesc(file_dbselect_v1_data_compare, 22);
 
 /**
  * @generated from message dbselect.v1.DataSyncDone
@@ -897,7 +1109,7 @@ export type DataSyncDone = Message<"dbselect.v1.DataSyncDone"> & {
  * Use `create(DataSyncDoneSchema)` to create a new message.
  */
 export const DataSyncDoneSchema: GenMessage<DataSyncDone> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_data_compare, 21);
+  messageDesc(file_dbselect_v1_data_compare, 23);
 
 /**
  * @generated from message dbselect.v1.SyncedDataTable
@@ -943,7 +1155,7 @@ export type SyncedDataTable = Message<"dbselect.v1.SyncedDataTable"> & {
  * Use `create(SyncedDataTableSchema)` to create a new message.
  */
 export const SyncedDataTableSchema: GenMessage<SyncedDataTable> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_data_compare, 22);
+  messageDesc(file_dbselect_v1_data_compare, 24);
 
 /**
  * MovedSequence is a sequence moved past the numbers a sync inserted.
@@ -972,7 +1184,7 @@ export type MovedSequence = Message<"dbselect.v1.MovedSequence"> & {
  * Use `create(MovedSequenceSchema)` to create a new message.
  */
 export const MovedSequenceSchema: GenMessage<MovedSequence> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_data_compare, 23);
+  messageDesc(file_dbselect_v1_data_compare, 25);
 
 /**
  * DataReport is every difference of one pair written to a CSV file.
@@ -998,7 +1210,7 @@ export type DataReport = Message<"dbselect.v1.DataReport"> & {
  * Use `create(DataReportSchema)` to create a new message.
  */
 export const DataReportSchema: GenMessage<DataReport> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_data_compare, 24);
+  messageDesc(file_dbselect_v1_data_compare, 26);
 
 /**
  * DataScript is a sync written as SQL.
@@ -1029,7 +1241,7 @@ export type DataScript = Message<"dbselect.v1.DataScript"> & {
  * Use `create(DataScriptSchema)` to create a new message.
  */
 export const DataScriptSchema: GenMessage<DataScript> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_data_compare, 25);
+  messageDesc(file_dbselect_v1_data_compare, 27);
 
 /**
  * DataDifferenceKind is what a sync does to the target's row.

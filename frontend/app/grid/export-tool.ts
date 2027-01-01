@@ -1,5 +1,6 @@
 import { faCopy } from "@fortawesome/sharp-solid-svg-icons/faCopy";
 import { faDownload } from "@fortawesome/sharp-solid-svg-icons/faDownload";
+import { faFileExcel } from "@fortawesome/sharp-solid-svg-icons/faFileExcel";
 import { faFileExport } from "@fortawesome/sharp-solid-svg-icons/faFileExport";
 import { createContext, use, type RefObject } from "react";
 
@@ -48,6 +49,9 @@ export interface Exported {
   onEvery?: () => void;
   /** everyWhy is why that export is off now, empty where it is not. */
   everyWhy?: string;
+  /** edit opens the export of a table's rows to edit in Excel and bring back, and editWhy is why it is off. */
+  edit?: () => void;
+  editWhy?: string;
 }
 
 const XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
@@ -204,6 +208,18 @@ export function exportTool(engine: Engine, what: Exported, keep?: number): Tool 
               disabled: (what.everyWhy ?? "") !== "",
               icon: faFileExport,
               onSelect: everyRow,
+            },
+          ]
+        : []),
+      ...(what.edit
+        ? [
+            {
+              id: "edit",
+              label: "Export to edit in Excel…",
+              hint: what.editWhy || "every row, to bring back",
+              disabled: (what.editWhy ?? "") !== "",
+              icon: faFileExcel,
+              onSelect: what.edit,
             },
           ]
         : []),

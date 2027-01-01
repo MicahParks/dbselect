@@ -40,6 +40,8 @@ type Cell struct {
 	Text   []byte
 	// Early is a date that Excel counts by a day that never was.
 	Early bool
+	// Formula is a cell that computes its value.
+	Formula bool
 	// Style and Value are a number's as the file has them, a date's among them: Book.Shown is that as Excel shows it.
 	// Style is below zero where the cell is no number.
 	Style int
@@ -53,6 +55,8 @@ type Row struct {
 	Cells  []Cell
 	// End is what ends the rows, and None white space.
 	End, None bool
+	// Hidden is a row the sheet does not show, by a filter or by hand.
+	Hidden bool
 	// Buf holds the cells' text. A reader appends to it.
 	Buf []byte
 }
@@ -120,6 +124,7 @@ func (r *Reader) read(row *Row) (int, error) {
 					return 0, fmt.Errorf("a row has the number %q", n)
 				}
 			}
+			row.Hidden = isTrue(attr(e, "hidden"))
 			return r.cells(row)
 		case xml.EndElement:
 			if e.Name.Local == "sheetData" {
@@ -223,11 +228,18 @@ func (r *Reader) cell(row *Row, column, style int, kind string) error {
 			if e.Name.Local == "c" {
 				if !has || len(r.value) == 0 && kind != "inlineStr" && kind != "str" {
 					if formula {
-						r.add(row, Cell{Column: column, Kind: Uncalculated, Style: -1}, nil)
+						r.add(row, Cell{Column: column, Kind: Uncalculated, Style: -1, Formula: true}, nil)
 					}
 					return nil
 				}
-				return r.finish(row, column, style, kind, from)
+				had := len(row.Cells)
+				if err := r.finish(row, column, style, kind, from); err != nil {
+					return err
+				}
+				if len(row.Cells) > had {
+					row.Cells[had].Formula = formula
+				}
+				return nil
 			}
 		}
 	}
@@ -301,6 +313,7 @@ func (r *Reader) number(row *Row, column, style, from int) error {
 		r.add(row, c, &[2]int{from, len(row.Buf)})
 		return nil
 	}
+	c.Value = n
 	if style >= 0 && style < len(r.rows.book.formats) {
 		f := r.rows.book.formats[style]
 		if f.Date || f.Time {

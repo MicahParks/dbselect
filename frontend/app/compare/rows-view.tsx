@@ -62,6 +62,15 @@ const says: Record<Listed, string> = {
     "Rows of the file the table could not hold as they are. The table's rows of the same keys are left alone.",
 };
 
+/** exportedSays is what a kind's rows are where the source's file was exported to be edited. */
+const exportedSays: Partial<Record<Listed, string>> = {
+  insert: "Rows added in the file: a sync inserts them into the table.",
+  update: "Rows edited in the file: a sync writes the edited values, and no other.",
+  delete: "Rows exported and taken out of the file since: a sync deletes them from the table.",
+  skipped:
+    "Rows of the file that a sync leaves alone, and the table's rows of the same keys with them.",
+};
+
 /** between are the kinds and what each is where two files are compared, and neither is written. */
 function between(
   table: DataTable,
@@ -321,7 +330,11 @@ export function RowsView({
             All columns
           </wa-switch>
         )}
-        <span className="rows-says">{found && isKind(kind) ? found[kind].says : says[kind]}</span>
+        <span className="rows-says">
+          {found && isKind(kind)
+            ? found[kind].says
+            : ((table.exported && exportedSays[kind]) ?? says[kind])}
+        </span>
       </div>
       {count > listed && (
         <p className="rows-note">

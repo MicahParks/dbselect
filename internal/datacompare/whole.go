@@ -53,15 +53,16 @@ func (p *Plan) CompareWhole(ctx context.Context, table int, progress func(source
 	var read [2]uint64
 	g, gctx := errgroup.WithContext(ctx)
 	for n, reader := range []engine.DataReader{source, target} {
-		g.Go(func() error {
+		g.Go(func() (err error) {
+			defer caught(&err)
 			fromSource := n == 0
 			side, name := p.Target, "target"
 			if fromSource {
 				side, name = p.Source, "source"
 			}
-			st, columns := t.read(side, fromSource, nil)
+			st, columns := t.read(side, fromSource, nil, "")
 			var scratch, row []byte
-			err := reader.ReadData(gctx, st, columns, func(values [][]byte) error {
+			err = reader.ReadData(gctx, st, columns, func(values [][]byte) error {
 				if !taken(columns, values) {
 					return nil
 				}
@@ -82,7 +83,7 @@ func (p *Plan) CompareWhole(ctx context.Context, table int, progress func(source
 		})
 	}
 	if err := g.Wait(); err != nil {
-		return nil, err
+		return nil, rethrown(err)
 	}
 	out.Source, out.Target, out.Same = sums[0].rows, sums[1].rows, sums[0] == sums[1]
 	return out, nil

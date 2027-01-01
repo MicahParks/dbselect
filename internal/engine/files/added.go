@@ -39,7 +39,7 @@ func checkAdded(added []*dbselectv1.AddedTable, k kind) error {
 func (w *workbook) addedSheets(added []*dbselectv1.AddedTable, name string, named func(name string) string) error {
 	for _, a := range added {
 		at := slices.IndexFunc(w.book.Sheets, func(s xlsxfile.Sheet) bool { return s.Name == a.GetSheet().GetName() })
-		if at < 0 {
+		if at < 0 || at == w.recorded {
 			return fmt.Errorf("its table %s: it has no sheet %s", a.GetName(), a.GetSheet().GetName())
 		}
 		t, err := w.sheet(named(name+"_"+a.GetName()), at, a.GetSheet())

@@ -1133,7 +1133,9 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
-  animation: db-fade var(--wa-transition-normal) linear both;
+  isolation: isolate;
+  /* Not "both": Chromium at times leaves a pane unpainted while its finished fade stays in force. */
+  animation: db-fade var(--wa-transition-normal) linear backwards;
 }
 
 .pane-head {

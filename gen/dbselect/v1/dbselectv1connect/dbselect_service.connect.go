@@ -146,6 +146,9 @@ const (
 	// DbSelectServiceWriteDataReportProcedure is the procedure name of the DbSelectService's
 	// WriteDataReport RPC.
 	DbSelectServiceWriteDataReportProcedure = "/dbselect.v1.DbSelectService/WriteDataReport"
+	// DbSelectServiceExportForEditingProcedure is the procedure name of the DbSelectService's
+	// ExportForEditing RPC.
+	DbSelectServiceExportForEditingProcedure = "/dbselect.v1.DbSelectService/ExportForEditing"
 	// DbSelectServiceDeleteDataCompareProcedure is the procedure name of the DbSelectService's
 	// DeleteDataCompare RPC.
 	DbSelectServiceDeleteDataCompareProcedure = "/dbselect.v1.DbSelectService/DeleteDataCompare"
@@ -622,6 +625,13 @@ var (
 			Procedure:  DbSelectServiceWriteDataReportProcedure,
 		}
 	})
+	dbSelectServiceExportForEditingSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeServer,
+			Schema:     v1.File_dbselect_v1_dbselect_service_proto.Services().ByName("DbSelectService").Methods().ByName("ExportForEditing"),
+			Procedure:  DbSelectServiceExportForEditingProcedure,
+		}
+	})
 	dbSelectServiceDeleteDataCompareSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -1092,6 +1102,9 @@ type DbSelectServiceClient interface {
 	// WriteDataReport compares one pair again, a file on at least one side, and writes every difference to a CSV file on
 	// this machine: a line for each value that differs, and for each row that is on one side alone or not compared.
 	WriteDataReport(context.Context, *v1.WriteDataReportRequest) (DbSelectServiceWriteDataReportClientStream, error)
+	// ExportForEditing writes a table's rows to an Excel workbook on this machine that keeps them as they were as well,
+	// so that a compare with the table tells what was edited in it. Closing the stream stops it.
+	ExportForEditing(context.Context, *v1.ExportForEditingRequest) (DbSelectServiceExportForEditingClientStream, error)
 	// DeleteDataCompare lets go of a compare. It succeeds on one no longer held.
 	DeleteDataCompare(context.Context, *v1.DeleteDataCompareRequest) (*v1.DeleteDataCompareResponse, error)
 	// PlanConversion says how a schema's tables would be made in another database, of the same engine or another. It
@@ -1380,6 +1393,27 @@ func (s DbSelectServiceWriteDataReportClientStream) Receive() (*v1.WriteDataRepo
 // Close releases the stream's resources. It is idempotent and is typically deferred to clean up a
 // stream abandoned before io.EOF.
 func (s DbSelectServiceWriteDataReportClientStream) Close() error {
+	return s.stream.Close()
+}
+
+// DbSelectServiceExportForEditingClientStream is the client stream for the DbSelectService's
+// ExportForEditing RPC.
+type DbSelectServiceExportForEditingClientStream struct {
+	stream connect.ClientStream
+}
+
+// Receive returns the next response message from the server.
+func (s DbSelectServiceExportForEditingClientStream) Receive() (*v1.ExportForEditingResponse, error) {
+	var res v1.ExportForEditingResponse
+	if err := s.stream.Receive(&res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+// Close releases the stream's resources. It is idempotent and is typically deferred to clean up a
+// stream abandoned before io.EOF.
+func (s DbSelectServiceExportForEditingClientStream) Close() error {
 	return s.stream.Close()
 }
 
@@ -1710,6 +1744,9 @@ type DbSelectServiceHandler interface {
 	// WriteDataReport compares one pair again, a file on at least one side, and writes every difference to a CSV file on
 	// this machine: a line for each value that differs, and for each row that is on one side alone or not compared.
 	WriteDataReport(context.Context, *v1.WriteDataReportRequest, DbSelectServiceWriteDataReportServerStream) error
+	// ExportForEditing writes a table's rows to an Excel workbook on this machine that keeps them as they were as well,
+	// so that a compare with the table tells what was edited in it. Closing the stream stops it.
+	ExportForEditing(context.Context, *v1.ExportForEditingRequest, DbSelectServiceExportForEditingServerStream) error
 	// DeleteDataCompare lets go of a compare. It succeeds on one no longer held.
 	DeleteDataCompare(context.Context, *v1.DeleteDataCompareRequest) (*v1.DeleteDataCompareResponse, error)
 	// PlanConversion says how a schema's tables would be made in another database, of the same engine or another. It
@@ -1878,6 +1915,7 @@ func RegisterDbSelectServiceHandler(server *connect.Server, svc DbSelectServiceH
 		connect.Method{Spec: dbSelectServiceSyncDataSpec(), Handler: adapter.syncData},
 		connect.Method{Spec: dbSelectServiceWriteDataSyncSpec(), Handler: adapter.writeDataSync},
 		connect.Method{Spec: dbSelectServiceWriteDataReportSpec(), Handler: adapter.writeDataReport},
+		connect.Method{Spec: dbSelectServiceExportForEditingSpec(), Handler: adapter.exportForEditing},
 		connect.Method{Spec: dbSelectServiceDeleteDataCompareSpec(), Handler: adapter.deleteDataCompare},
 		connect.Method{Spec: dbSelectServicePlanConversionSpec(), Handler: adapter.planConversion},
 		connect.Method{Spec: dbSelectServiceCheckConversionSpec(), Handler: adapter.checkConversion},
@@ -2058,6 +2096,22 @@ func (s DbSelectServiceWriteDataReportServerStream) SendHeaders() error {
 
 // Send sends a response message to the client.
 func (s DbSelectServiceWriteDataReportServerStream) Send(res *v1.WriteDataReportResponse) error {
+	return s.stream.Send(res)
+}
+
+// DbSelectServiceExportForEditingServerStream is the server stream for the DbSelectService's
+// ExportForEditing RPC.
+type DbSelectServiceExportForEditingServerStream struct {
+	stream connect.ServerStream
+}
+
+// SendHeaders flushes the response headers without a message. The first Send does this implicitly.
+func (s DbSelectServiceExportForEditingServerStream) SendHeaders() error {
+	return s.stream.SendHeaders()
+}
+
+// Send sends a response message to the client.
+func (s DbSelectServiceExportForEditingServerStream) Send(res *v1.ExportForEditingResponse) error {
 	return s.stream.Send(res)
 }
 
@@ -2418,6 +2472,10 @@ func (UnimplementedDbSelectServiceHandler) WriteDataSync(context.Context, *v1.Wr
 
 func (UnimplementedDbSelectServiceHandler) WriteDataReport(context.Context, *v1.WriteDataReportRequest, DbSelectServiceWriteDataReportServerStream) error {
 	return connect.NewError(connect.CodeUnimplemented, "dbselect.v1.DbSelectService.WriteDataReport is not implemented")
+}
+
+func (UnimplementedDbSelectServiceHandler) ExportForEditing(context.Context, *v1.ExportForEditingRequest, DbSelectServiceExportForEditingServerStream) error {
+	return connect.NewError(connect.CodeUnimplemented, "dbselect.v1.DbSelectService.ExportForEditing is not implemented")
 }
 
 func (UnimplementedDbSelectServiceHandler) DeleteDataCompare(context.Context, *v1.DeleteDataCompareRequest) (*v1.DeleteDataCompareResponse, error) {
@@ -2994,6 +3052,14 @@ func (c *dbSelectServiceClient) WriteDataReport(ctx context.Context, req *v1.Wri
 		return DbSelectServiceWriteDataReportClientStream{}, err
 	}
 	return DbSelectServiceWriteDataReportClientStream{stream: stream}, nil
+}
+
+func (c *dbSelectServiceClient) ExportForEditing(ctx context.Context, req *v1.ExportForEditingRequest) (DbSelectServiceExportForEditingClientStream, error) {
+	stream, err := c.client.CallServerStream(ctx, dbSelectServiceExportForEditingSpec(), req)
+	if err != nil {
+		return DbSelectServiceExportForEditingClientStream{}, err
+	}
+	return DbSelectServiceExportForEditingClientStream{stream: stream}, nil
 }
 
 func (c *dbSelectServiceClient) DeleteDataCompare(ctx context.Context, req *v1.DeleteDataCompareRequest) (*v1.DeleteDataCompareResponse, error) {
@@ -3928,6 +3994,14 @@ func (h dbSelectServiceHandler) writeDataReport(ctx context.Context, _ connect.S
 		return err
 	}
 	return h.svc.WriteDataReport(ctx, &req, DbSelectServiceWriteDataReportServerStream{stream: stream})
+}
+
+func (h dbSelectServiceHandler) exportForEditing(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ExportForEditingRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	return h.svc.ExportForEditing(ctx, &req, DbSelectServiceExportForEditingServerStream{stream: stream})
 }
 
 func (h dbSelectServiceHandler) deleteDataCompare(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {

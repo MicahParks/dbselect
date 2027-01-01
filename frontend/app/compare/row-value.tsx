@@ -4,6 +4,9 @@ import type { Kind } from "./data-selection";
 
 /** Value is one compared value: NULL told from empty text, and a value longer than its text here marked. */
 export function Value({ value }: { value: DataValue | undefined }) {
+  if (value?.defaulted) {
+    return <span className="row-absent">default</span>;
+  }
   if (value?.absent) {
     return <span className="row-absent">no field</span>;
   }
@@ -43,8 +46,19 @@ export function RowValue({
   long?: boolean;
 }) {
   const box = long ? { tabIndex: 0, "data-long": "true" } : {};
+  const formula = d.formulas.includes(place) && (
+    <span className="chip chip-quiet row-cut">
+      formula
+      <span className="wa-visually-hidden">: its result as the file has it is written</span>
+    </span>
+  );
   if (kind !== "update" || !d.changed.includes(place)) {
-    const value = <Value value={valuesOf(d, kind)[place]} />;
+    const value = (
+      <>
+        <Value value={valuesOf(d, kind)[place]} />
+        {formula}
+      </>
+    );
     return long ? <span {...box}>{value}</span> : value;
   }
   return (
@@ -55,6 +69,7 @@ export function RowValue({
       <span className="wa-visually-hidden"> becomes </span>
       <span className="row-new" {...box}>
         <Value value={d.source[place]} />
+        {formula}
       </span>
     </span>
   );

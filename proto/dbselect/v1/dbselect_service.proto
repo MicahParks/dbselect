@@ -127,6 +127,9 @@ service DbSelectService {
   // WriteDataReport compares one pair again, a file on at least one side, and writes every difference to a CSV file on
   // this machine: a line for each value that differs, and for each row that is on one side alone or not compared.
   rpc WriteDataReport(WriteDataReportRequest) returns (stream WriteDataReportResponse);
+  // ExportForEditing writes a table's rows to an Excel workbook on this machine that keeps them as they were as well,
+  // so that a compare with the table tells what was edited in it. Closing the stream stops it.
+  rpc ExportForEditing(ExportForEditingRequest) returns (stream ExportForEditingResponse);
   // DeleteDataCompare lets go of a compare. It succeeds on one no longer held.
   rpc DeleteDataCompare(DeleteDataCompareRequest) returns (DeleteDataCompareResponse);
   // PlanConversion says how a schema's tables would be made in another database, of the same engine or another. It
@@ -1078,6 +1081,38 @@ message WriteDataReportResponse {
     DataSyncProgress progress = 1;
     DataReport done = 2;
   }
+}
+
+message ExportForEditingRequest {
+  string connection_id = 1;
+  string schema = 2;
+  string table = 3;
+  // filters and where are GetRowsRequest's.
+  repeated ColumnFilter filters = 4;
+  string where = 5;
+  string path = 6;
+  // overwrite replaces a file at path, which the OS save dialog has asked about.
+  bool overwrite = 7;
+}
+
+message ExportForEditingResponse {
+  oneof event {
+    ExportProgress progress = 1;
+    EditableExport done = 2;
+  }
+}
+
+message EditableExport {
+  string path = 1;
+  uint64 rows = 2;
+  uint64 bytes = 3;
+  // left_out are the columns the file does not have, since the database alone writes them or no cell holds them.
+  repeated LeftOutColumn left_out = 4;
+}
+
+message LeftOutColumn {
+  string column = 1;
+  string reason = 2;
 }
 
 message DeleteDataCompareRequest {

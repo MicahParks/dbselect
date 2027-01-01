@@ -11,6 +11,7 @@ import type { DataTable, DataTableResult } from "~/gen/dbselect/v1/data_compare_
 import { countOf, formatCount, listOf } from "~/lib/text";
 import { factsOf, isIncluded, narrowOf, notCompared, pairName, type Pair } from "./data-plan";
 import type { DataCompare, DataState } from "./data-store";
+import { editNotes, NoteItems, sourceNotes } from "./excel-notes";
 import type { FileSides } from "./files";
 import { PairFold } from "./pair-fold";
 
@@ -33,7 +34,9 @@ export function TableNotes({ table, result }: { table: DataTable; result?: DataT
   const triggers = table.targetTriggers;
   const rounded = result?.rounded ?? [];
   const noSync = table.noSyncReason || (result?.noSyncReason ?? "");
+  const excel = [...sourceNotes(table), ...editNotes(table, result)];
   if (
+    excel.length === 0 &&
     triggers.length === 0 &&
     rounded.length === 0 &&
     noSync === "" &&
@@ -49,6 +52,7 @@ export function TableNotes({ table, result }: { table: DataTable; result?: DataT
           <span>Its rows are compared and none is written: {noSync}.</span>
         </li>
       )}
+      <NoteItems notes={excel} />
       {table.noInsertReason !== "" && (
         <li>
           <span className="chip chip-warning">no insert</span>

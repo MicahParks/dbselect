@@ -17,9 +17,13 @@ func (t *Table) readWritten(ctx context.Context, from engine.WrittenReader, row 
 		columns[i] = t.column(i).Source.Name
 	}
 	sorted := t.sortedBy(true)
-	return from.ReadWritten(ctx, t.Source.Name, t.SourceWhere, columns, func(out []byte, values [][]byte) []byte {
+	key := func(out []byte, values [][]byte) []byte {
 		return sorted(out, func(k int) []byte { return values[k] })
-	}, row)
+	}
+	if t.Exported != nil {
+		return t.readEdited(ctx, from, key, row)
+	}
+	return from.ReadWritten(ctx, t.Source.Name, t.SourceWhere, columns, key, row)
 }
 
 // sortedBy appends the bytes by which a side's rows sort as compareKeys compares their keys, those no key names before

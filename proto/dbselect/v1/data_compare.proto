@@ -24,6 +24,9 @@ message DataTableSpec {
   // rules say how a column is compared; one without a rule is compared as the target's column keeps it, and as it is
   // written between two files. Between tables, a rule says nothing of a column of the key.
   repeated DataColumnRule rules = 9;
+  // overwrite_changed writes the edits of a file that was exported to be edited over rows that the database changed
+  // since. Without it, such a row is not compared.
+  bool overwrite_changed = 10;
 }
 
 message DataColumnRule {
@@ -63,6 +66,32 @@ message DataTable {
   // no_sync_reason says why nothing can be written to the target, no_insert_reason why no row can be inserted.
   string no_sync_reason = 10;
   string no_insert_reason = 11;
+  // exported is what the source's file says of the table it was exported from to be edited: only what was edited
+  // since is a difference. It is unset in any other file.
+  DataExport exported = 12;
+  // unrecorded_reason says why a file that was exported to be edited is compared as any other; empty where it is not.
+  string unrecorded_reason = 13;
+  // excel is a source that is a sheet of a workbook, whose values Excel may have changed by itself.
+  bool excel = 14;
+}
+
+// DataExport is the export a file was made by, to be edited and brought back.
+message DataExport {
+  string schema = 1;
+  string table = 2;
+  google.protobuf.Timestamp export_time = 3;
+  // partial is an export of the rows that a filter kept.
+  bool partial = 4;
+  // elsewhere is an export of another table than the target, or of another database's.
+  bool elsewhere = 5;
+  // missing_columns were exported, and are in the file no more.
+  repeated string missing_columns = 6;
+  // unnumbered is a file whose hidden column that numbers its rows is gone: each is known by its key alone.
+  bool unnumbered = 7;
+  // other_sheets number the export's rows as well, so a row that this one does not have may be in one of them.
+  repeated string other_sheets = 8;
+  // unseen_columns are the table's columns that were not exported or cannot be told: a delete takes their values too.
+  repeated string unseen_columns = 9;
 }
 
 // DataColumn is a pair of columns, or a column one side lacks.
@@ -122,6 +151,35 @@ message DataTableResult {
   uint64 not_compared = 11;
   // no_sync_reason says why what was found cannot be written; empty where it can.
   string no_sync_reason = 12;
+  // edits is set for a source that is a workbook.
+  DataEdits edits = 13;
+  // unproven is a workbook that does not prove which of the table's rows each of its own is: nothing of it is checked
+  // before it is looked at.
+  bool unproven = 14;
+}
+
+// DataEdits is what a compare with a workbook found beside its differences. All but changed_by_excel are of one that
+// was exported to be edited.
+message DataEdits {
+  // changed_by_excel are the values that Excel changed by itself, a column each. They are no difference.
+  repeated RoundedColumn changed_by_excel = 1;
+  // conflicts are the rows not compared since the database changed them after the export.
+  uint64 conflicts = 2;
+  // changed_elsewhere are the updates of rows whose other values the database changed after the export. Those stay.
+  uint64 changed_elsewhere = 3;
+  // not_exported are the table's rows that the export did not have. They stay as they are.
+  uint64 not_exported = 4;
+  // hidden are the inserts and updates from rows that the sheet does not show.
+  uint64 hidden = 5;
+  // formulas are the values to write that a formula computes, written as its stored result.
+  uint64 formulas = 6;
+  // numbered are the new rows without a key, and first_number the first of the numbers they are given.
+  uint64 numbered = 7;
+  string first_number = 8;
+  // unproven are the differences of rows known by their key alone, and withheld the exported rows that are not in the
+  // sheet as they were, and that are no deletes since they may be there under another key or in another sheet.
+  uint64 unproven = 9;
+  uint64 withheld = 10;
 }
 
 // RoundedColumn is a target's column that keeps less of some of the source's values than they have.
@@ -154,6 +212,8 @@ message DataDifference {
   // repeat is set for a repeated key, and not_compared for a row that was not compared, and then nothing else is.
   DataRepeat repeat = 9;
   DataNotCompared not_compared = 10;
+  // formulas are the places in source of the values to write that a formula of the file's computes.
+  repeated uint32 formulas = 11;
 }
 
 // DataRepeat is a key that several rows of a side have: the first of its rows on each, and how many there are.
@@ -185,6 +245,8 @@ message DataValue {
   bool truncated = 3;
   // absent is a field a file's row does not have.
   bool absent = 4;
+  // defaulted is a value that a new row of a file leaves empty, which the column's default fills.
+  bool defaulted = 5;
 }
 
 // DataTableSelection is what a sync writes of one table.

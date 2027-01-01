@@ -24,8 +24,9 @@ import { Going } from "~/tools/run-view";
 import { DataBar } from "./data-bar";
 import { pairId, pairName } from "./data-plan";
 import { compared, differing, progressOf, sameRows, sections } from "./data-run";
-import { checkedIn, rowsOf, setTables } from "./data-selection";
+import { checkedIn, rowsOf, setTables, unsyncable } from "./data-selection";
 import type { DataCompare, DataState } from "./data-store";
+import { editNotes, NoteItems, unprovenSays } from "./excel-notes";
 import { FilterField } from "./filter-field";
 import { NotHeld } from "./not-held";
 import { ReportDialog } from "./report-dialog";
@@ -138,9 +139,17 @@ export function DataResults({
   const change = () => store.set({ editing: true, needle: "" });
   // With nothing to check or to find, the two ways on stand with the news instead of over it.
   const matched = held && every.differ.length === 0 && every.failed.length === 0;
+  const exported = run.tables.length === 1 && run.tables[0]!.exported !== undefined;
   // A table that failed is answered where it is narrowed: its key, its conditions.
   const fix = (place: number) =>
     store.set({ editing: true, needle: "", folds: [pairId(run.tables[place]!)] });
+  const unproven = files.target
+    ? []
+    : every.differ.filter(
+        (place) =>
+          run.results[place]?.unproven &&
+          unsyncable(run.tables[place], "update", run.results[place]) === "",
+      );
   const shown = parts.failed.length + parts.differ.length + parts.same.length + parts.unread.length;
   const reading = run.reading && run.tables[run.reading.table];
 
@@ -368,10 +377,20 @@ export function DataResults({
             </div>
           </wa-callout>
         )}
+        {held &&
+          unproven.map((place) => (
+            <wa-callout key={place} variant="warning" role="status">
+              <span slot="icon">
+                <FontAwesomeIcon icon={faTriangleExclamation} />
+              </span>
+              <strong>Nothing starts checked: look at each row before you check it.</strong>{" "}
+              {unprovenSays(run.tables[place]!, run.results[place]!)}
+            </wa-callout>
+          ))}
         {matched ? (
           <EmptyState
             icon={faCircleCheck}
-            title="The rows match"
+            title={exported ? "No edits in the file" : "The rows match"}
             actions={
               <>
                 <wa-button appearance="outlined" onClick={again}>
@@ -386,7 +405,16 @@ export function DataResults({
               </>
             }
           >
-            {filed ? (
+            {exported ? (
+              <>
+                {countOf(Number(sameRows(run, every.same)), "row")} of the file{" "}
+                {sameRows(run, every.same) === 1n ? "is" : "are"} as exported, or as the table is
+                now, in the columns compared.
+                <ul className="data-notes">
+                  <NoteItems notes={editNotes(run.tables[0], run.results[0])} />
+                </ul>
+              </>
+            ) : filed ? (
               <>
                 {countOf(Number(sameRows(run, every.same)), "row")}, the same on both sides in the
                 columns compared.

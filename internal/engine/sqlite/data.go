@@ -17,7 +17,10 @@ import (
 	"github.com/MicahParks/dbselect/internal/engine/sqldb"
 )
 
-var _ engine.DataComparer = (*DB)(nil)
+var (
+	_ engine.DataComparer = (*DB)(nil)
+	_ engine.KeyCounter   = (*DB)(nil)
+)
 
 var dataDialect = engine.DataDialect{
 	Dialect:     dialect,
@@ -49,7 +52,7 @@ func (d *DB) DataTable(ctx context.Context, schema, name string) (engine.DataTab
 	if err != nil {
 		return engine.DataTable{}, err
 	}
-	return engine.DataTableOf(r, func(c *dbselectv1.ColumnDetails) engine.DataColumn {
+	out := engine.DataTableOf(r, func(c *dbselectv1.ColumnDetails) engine.DataColumn {
 		out := dataColumn(c.GetDataType())
 		if d.far {
 			stored := *out.Exact
@@ -60,7 +63,13 @@ func (d *DB) DataTable(ctx context.Context, schema, name string) (engine.DataTab
 			}
 		}
 		return out
-	}), nil
+	})
+	for i := range out.Columns {
+		// The one INTEGER of a key is the row's own number.
+		c := &out.Columns[i]
+		c.Numbered = len(out.Key) == 1 && out.Key[0] == c.Name && strings.EqualFold(c.Declared, "integer")
+	}
+	return out, nil
 }
 
 // exact reads a float to its last digit, where SQLite's own text stops at the 15th.
@@ -300,4 +309,18 @@ func (d *DB) DataWriter(ctx context.Context) (engine.DataWriter, error) {
 // EditTx takes the write lock at once, as an edit's transaction does.
 func (d *DB) EditTx(ctx context.Context) (engine.EditTx, error) {
 	return d.EditConn(ctx, sqldb.EditSpec{DataSpec: sqldb.DataSpec{Setup: []string{"BEGIN IMMEDIATE"}}})
+}
+
+// LastNumber is what an AUTOINCREMENT remembers. Any other key takes one past its highest.
+func (*DB) LastNumber(schema, table, _ string, read func(engine.DataStatement, int) ([][]byte, error)) (last, step string, ok bool, err error) {
+	from := quote(schema)
+	row, err := read(engine.DataStatement{SQL: "SELECT COUNT(*) FROM " + from + ".sqlite_master WHERE name = 'sqlite_sequence'"}, 1)
+	if err != nil || row == nil || string(row[0]) == "0" {
+		return "", "1", err == nil, err
+	}
+	row, err = read(engine.DataStatement{SQL: "SELECT CAST(MAX(seq) AS TEXT) FROM " + from + ".sqlite_sequence WHERE name = ? COLLATE NOCASE", Args: []any{table}}, 1)
+	if err != nil || row == nil {
+		return "", "1", err == nil, err
+	}
+	return string(row[0]), "1", true, nil
 }

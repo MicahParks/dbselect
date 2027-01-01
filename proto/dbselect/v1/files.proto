@@ -108,6 +108,8 @@ message SheetFacts {
   // and no cells: they are no tables.
   bool active = 11;
   uint32 others = 12;
+  // exported says that the sheet was exported to be edited, and a compare tells what was edited in it.
+  bool exported = 13;
 }
 
 message NamedRange {

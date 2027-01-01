@@ -71,6 +71,7 @@ import { testDataWhy, useOpenTestData } from "~/test-data/entry";
 import { openExport } from "~/tools/open";
 import { useWorkspace } from "~/workspace/context";
 import { columnFilters, sortKeys } from "./filters";
+import { type EditExport, EditExportDialog } from "./edit-export-dialog";
 import { ImportDialog } from "./import-dialog";
 import { insertId, keyIndexes, overlay, pendingCount, rowKey, rowKeyId } from "./pending";
 import { CommittedBar, useUndoCommit } from "./committed-bar";
@@ -289,6 +290,10 @@ export function RowsPanel({
     [total],
   );
   const [ordered, setOrdered] = useState(true);
+  const [editExport, setEditExport] = useState<{ open: boolean; round: number; of?: EditExport }>({
+    open: false,
+    round: 0,
+  });
   const goToField = useRef<GoToRowHandle>(null);
   // found is the row last gone to, by its number in the file, and scrolled whether the grid has shown it.
   const found = useRef<{
@@ -917,6 +922,24 @@ export function RowsPanel({
           )
       : undefined,
     everyWhy: partial || unfinished(dumped?.dump),
+    edit:
+      !isFile &&
+      can(connection, Capability.DATA_COMPARE) &&
+      (relation.kind === RelationKind.TABLE || relation.kind === RelationKind.PARTITIONED_TABLE)
+        ? () =>
+            setEditExport({
+              open: true,
+              round: editExport.round + 1,
+              of: {
+                connectionId: connection.id,
+                schema,
+                table: name,
+                filters: columnFilters(lastRequest.current?.filters ?? [], columnsInfo),
+                where: applied.current,
+              },
+            })
+        : undefined,
+    editWhy: relation.rowKey.some((key) => columnNames.includes(key)) ? "" : "the table has no key",
   };
   const exporting = exportTool(connection.engine, exported, 4);
 
@@ -1416,6 +1439,14 @@ export function RowsPanel({
         onClose={() => setImporting(false)}
         onImported={read}
       />
+      {editExport.of && (
+        <EditExportDialog
+          open={editExport.open}
+          round={editExport.round}
+          of={editExport.of}
+          onClose={() => setEditExport((last) => ({ ...last, open: false }))}
+        />
+      )}
       <CellViewer
         cell={viewer}
         edit={{ reason: viewerReason, onSave: saveCell }}

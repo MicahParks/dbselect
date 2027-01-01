@@ -11,7 +11,7 @@ import { own } from "~/lib/events";
 import { follow, running } from "~/tools/lifecycle";
 import { SavePath } from "~/tools/parts";
 import { Going, Outcome } from "~/tools/run-view";
-import { idleScript, reduceScript, type Wrote } from "./data-run";
+import { idleScript, reduceScript, type ScriptRun, type Wrote } from "./data-run";
 
 /**
  * SaveDialog names a file on the machine dbSelect runs on and writes it from a compare: its checked rows as SQL, or a
@@ -26,6 +26,8 @@ export function SaveDialog({
   going,
   told,
   done,
+  note,
+  fields,
   write,
   onClose,
   children,
@@ -41,8 +43,12 @@ export function SaveDialog({
   going: string;
   told: (rows: number) => string;
   done: (rows: number) => string;
+  /** note says more of what was written. */
+  note?: (wrote: ScriptRun["script"]) => ReactNode;
   write: (path: string, overwrite: boolean, signal: AbortSignal) => AsyncIterable<Wrote>;
   onClose: () => void;
+  /** fields are what else is asked, above the file's name. */
+  fields?: ReactNode;
   /** children say what the file will hold. */
   children: ReactNode;
 }) {
@@ -99,6 +105,7 @@ export function SaveDialog({
             </span>
             {children}
           </wa-callout>
+          {fields}
           <SavePath
             named={named}
             extension={extension}
@@ -123,7 +130,8 @@ export function SaveDialog({
             done={
               <span>
                 <strong>{done(Number(run.rows))}</strong> The file is{" "}
-                <span className="mono tool-file">{run.script?.path}</span>.
+                <span className="mono tool-file">{run.script?.path}</span>.{" "}
+                {run.phase === "done" && note?.(run.script)}
               </span>
             }
             kept="Nothing was kept: a file that is not written whole is deleted."

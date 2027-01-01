@@ -62,7 +62,9 @@ If a CSV file isn't in UTF-8 or UTF-16, its encoding is a guess from its letters
 
 ## Read an Excel workbook
 
-Each sheet of a workbook is a table. The sheet `Q1` of `orders.xlsx` is `orders_Q1`, and a workbook's only sheet is `orders`. Hidden sheets, rows, and columns are data, so they are shown.
+Each sheet of a workbook is a table. The sheet `Q1` of `orders.xlsx` is `orders_Q1`, and a workbook's only sheet is `orders`.
+
+Hidden sheets, rows, and columns are data, so they are shown. In a file [exported to edit](/docs/tables#edit-rows-in-excel), dbSelect's own hidden sheet is left out.
 
 **#** is the sheet's own row number, so a row you find here is on the same row in Excel. A row with no cell filled is left out, and its number is skipped. In a workbook that dbSelect exported it's kept: it's a result's row of `NULL`s.
 
@@ -219,6 +221,8 @@ A file can be compared with another file, or with a table of any database that [
 
 - **Two files**: open them together, then choose **Compare files** above the catalog, or **Compare…** under a file's **Table actions** (⋮).
 - **A file and a table**: open the table, choose **Compare with a file…** under its **Table actions**, and pick the file.
+
+To send a table's rows to someone and bring back their edits, [export them to edit in Excel](/docs/tables#edit-rows-in-excel). Then only what was edited is compared. The differences of any other workbook start unchecked, since Excel can change or reorder rows without a trace.
 
 A table's primary key is picked for you, and you can pick other columns. Columns are paired by name. Pair one with a column of another name, or uncheck it to leave it out.
 

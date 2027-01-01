@@ -20,6 +20,7 @@ import {
   tableTicked,
   toggleRow,
   unsyncable,
+  withheld,
   type Selection,
 } from "./data-selection";
 
@@ -76,6 +77,26 @@ describe("what starts checked", () => {
     const refused = { ...run, results: [repeats] };
     expect(checkedIn({}, refused).tables).toEqual([]);
     expect(tableTicked({}, refused, 0)).toBe("off");
+  });
+});
+
+describe("a file that does not prove its rows", () => {
+  const first = { table: 0, same: 2n, inserts: 3n, updates: 2n, deletes: 1n, unproven: true };
+  const unproven: Run = {
+    ...run,
+    results: [create(DataTableResultSchema, first), ...run.results.slice(1)],
+  };
+
+  it("starts with nothing of it checked, and the others as ever", () => {
+    const start = withheld({}, unproven);
+    expect(checkedIn(start, unproven)).toMatchObject({ insert: 0, update: 3001, delete: 0 });
+    expect(tableTicked(start, unproven, 0)).toBe("none");
+  });
+
+  it("leaves what was checked of it since", () => {
+    const checked = setKind(withheld({}, unproven), 0, "update", true);
+    expect(withheld(checked, unproven)).toBe(checked);
+    expect(checkedIn(checked, unproven)).toMatchObject({ insert: 0, update: 3003, delete: 0 });
   });
 });
 

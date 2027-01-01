@@ -186,6 +186,7 @@ describe("the pairs of a listing", () => {
         rules: [],
         sourceWhere: "id < 100",
         targetWhere: "",
+        overwriteChanged: false,
       },
       {
         source: "Regions",
@@ -197,6 +198,7 @@ describe("the pairs of a listing", () => {
         rules: [],
         sourceWhere: "",
         targetWhere: "",
+        overwriteChanged: false,
       },
     ]);
     expect(compareSpecs(pairs, narrowing, { plans: false, regions: false })).toEqual([]);
