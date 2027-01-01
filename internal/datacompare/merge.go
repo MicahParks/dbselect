@@ -452,7 +452,7 @@ func (t *Table) unheld(r *row, scratch *[]byte) (Skip, bool) {
 // the source is a file, a key more than one row has and a value the target cannot hold do not end it: aside is given
 // them, and the target's rows of their keys are no difference.
 func (t *Table) merge(ctx context.Context, p *Plan, source, target engine.DataReader, progress func(source, target uint64), aside *asides, on func(d *diff) error) (merged, error) {
-	m := merged{rounded: make([]uint64, len(t.compared)), edits: Edits{ByExcel: make([]uint64, len(t.compared))}}
+	m := merged{rounded: make([]uint64, len(t.compared)), edits: Edits{ByExcel: make([]uint64, len(t.compared)), Moved: make([]uint64, len(t.compared))}}
 	edited := t.Exported != nil
 	high := &numbers{}
 	// The readers are used again: both have let go of them before merge returns.

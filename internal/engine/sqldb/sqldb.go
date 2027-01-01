@@ -110,6 +110,8 @@ type Kit struct {
 	// result of a statement that only reads, left at the rows a run keeps, ends its statement on the server instead,
 	// as a count limit does.
 	Drains bool
+	// Checks is a driver whose rows, closed before their last, say whether those read can stand.
+	Checks bool
 	// CanStop reports whether query, a statement that only reads, may end so on conn, on a driver that Drains: nil
 	// where every one may. held is a connection that may hold a transaction.
 	CanStop func(ctx context.Context, conn *sql.Conn, query string, held bool) (bool, error)

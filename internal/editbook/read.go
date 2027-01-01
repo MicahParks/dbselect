@@ -130,11 +130,11 @@ func (r *Record) Load(ctx context.Context, file io.ReaderAt) (*Rows, error) {
 				wrong = errRecord
 				return false
 			}
-			if held += int64(len(c.Text)) + 32; held > 2*mostBytes {
-				wrong = fmt.Errorf("its exported rows take more than %d MB", 2*mostBytes>>20)
+			line[c.Column-2] = string(c.Text)
+			if held += keptSize(line[c.Column-2]); held > mostKept {
+				wrong = fmt.Errorf("its exported rows take more than %d MB", mostKept>>20)
 				return false
 			}
-			line[c.Column-2] = string(c.Text)
 			start := len(buf)
 			if start+len(c.Text) > cap(buf) {
 				buf, start = make([]byte, 0, max(1<<20, len(c.Text))), 0

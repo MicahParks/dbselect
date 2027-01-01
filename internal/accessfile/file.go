@@ -34,6 +34,8 @@ type File struct {
 	encoding encoding.Encoding
 	pages    *pages
 	defined  uint32
+	// kept is how much of the system tables' values is held.
+	kept int64
 }
 
 // Linked is a table that is in another file or database, which is never opened.
@@ -152,9 +154,21 @@ const (
 	pageOfID    = 0xffffff
 	// maxObjects is how many objects Access lets a file have, and more than it does.
 	maxObjects = 1 << 16
-	// maxPropertyBytes is what the properties of all tables may take.
-	maxPropertyBytes = 256 << 20
+	// maxKept is what the texts and properties of the file's objects may take in all.
+	maxKept = 256 << 20
 )
+
+// keeps counts what an open holds of the system tables. Any number of rows may name one long value, so more than the
+// file has room for is not Access's: a character takes three bytes at most for its one or two in the file.
+func (f *File) keeps(values ...[]byte) error {
+	for _, v := range values {
+		f.kept += int64(len(v))
+	}
+	if f.kept > min(maxKept, 3*f.Size()) {
+		return damaged("the texts of its tables, queries, and relationships are longer than the file")
+	}
+	return nil
+}
 
 // The kinds of object, by the catalog's Type.
 const (
@@ -216,8 +230,10 @@ func (f *File) objects(ctx context.Context) ([]object, error) {
 		return nil, err
 	}
 	var out []object
-	total := 0
 	err = f.rowsOf(ctx, catalog, func(get func(string) Value) error {
+		if err := f.keeps(get("name").Bytes, get("database").Bytes, get("foreignname").Bytes, get("connect").Bytes); err != nil {
+			return err
+		}
 		o := object{
 			id: get("id").Whole, parent: get("parentid").Whole, kind: get("type").Whole, flags: get("flags").Whole,
 			name: string(get("name").Bytes), database: string(get("database").Bytes), foreign: string(get("foreignname").Bytes), link: string(get("connect").Bytes),
@@ -225,8 +241,8 @@ func (f *File) objects(ctx context.Context) ([]object, error) {
 		if o.kind == objectTable && o.flags&flagSystem == 0 {
 			o.owner = slices.Clone(get("owner").Bytes)
 			o.props = slices.Clone(get("lvprop").Bytes)
-			if total += len(o.props); total > maxPropertyBytes {
-				return damaged("its tables' properties are larger than any Access writes")
+			if err := f.keeps(o.owner, o.props); err != nil {
+				return err
 			}
 		}
 		if out = append(out, o); len(out) > maxObjects {
@@ -255,6 +271,9 @@ func (f *File) catalog(ctx context.Context) error {
 	byPage := map[uint32]*object{}
 	var own, queries []*object
 	for i := range objects {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
 		o := &objects[i]
 		switch o.kind {
 		case objectTable:
@@ -484,6 +503,9 @@ func (f *File) relationships(ctx context.Context, o *object) error {
 	}
 	at := map[string]int{}
 	err = f.rowsOf(ctx, t, func(get func(string) Value) error {
+		if err := f.keeps(get("szrelationship").Bytes, get("szreferencedobject").Bytes, get("szobject").Bytes, get("szreferencedcolumn").Bytes, get("szcolumn").Bytes); err != nil {
+			return err
+		}
 		name := string(get("szrelationship").Bytes)
 		nth, count, flags := get("icolumn").Whole, get("ccolumn").Whole, get("grbit").Whole
 		if count < 1 || count > maxRelationColumns || nth < 0 || nth >= count {
@@ -519,8 +541,15 @@ func (f *File) relationships(ctx context.Context, o *object) error {
 	return nil
 }
 
-// secrets are the parts of an ODBC connection that hold a password, its value in braces or up to the next semicolon.
-var secrets = regexp.MustCompile(`(?i)((?:^|[;\s\[])[a-z ]*(?:pwd|password|passwd|secret|token)\s*=\s*)(\{(?:[^}]|\}\})*\}?|"[^"]*"?|[^;\]]*)`)
+// secrets are the parts of an ODBC connection that hold a password, its value in braces or up to the next semicolon. In
+// a query's text a connection is in brackets, and one that a name or a space follows is a password's own.
+var secrets, secretsInSQL = secretsTo(`[^;]`), secretsTo(`(?:[^;\]]|\][^.\s;,)\]])`)
 
-// Redact takes the passwords out of the text of a connection.
+func secretsTo(end string) *regexp.Regexp {
+	return regexp.MustCompile(`(?i)((?:^|[;\s\[])[a-z ]*(?:pwd|password|passwd|secret|token)\s*=\s*)(\{(?:[^}]|\}\})*\}?|"[^"]*"?|` + end + `*)`)
+}
+
+// Redact takes the passwords out of the text of a connection, and RedactSQL out of a query's.
 func Redact(s string) string { return secrets.ReplaceAllString(s, "${1}…") }
+
+func RedactSQL(s string) string { return secretsInSQL.ReplaceAllString(s, "${1}…") }

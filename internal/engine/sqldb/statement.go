@@ -171,6 +171,11 @@ func (r *Runner) runStatement(ctx context.Context, conn *sql.Conn, run *engine.R
 				return err
 			}
 			sets++
+			if count.capped && r.kit.Checks {
+				if err := rows.Close(); err != nil {
+					return failed(err)
+				}
+			}
 			// A cursor that closes without reading its rows is passed for the next result set, where there is one.
 			if count.capped && (!limit.each || r.kit.Drains || !rows.NextResultSet()) {
 				// The rows past the limit are not read: the statement ends where it is, and so has no tag.

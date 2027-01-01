@@ -176,10 +176,14 @@ message DataEdits {
   // numbered are the new rows without a key, and first_number the first of the numbers they are given.
   uint64 numbered = 7;
   string first_number = 8;
-  // unproven are the differences of rows known by their key alone, and withheld the exported rows that are not in the
+  // unproven are the differences of rows that may not be the ones their values are of, and withheld the exported rows that are not in the
   // sheet as they were, and that are no deletes since they may be there under another key or in another sheet.
   uint64 unproven = 9;
   uint64 withheld = 10;
+  // moved are the unproven values that may be another row's, a column each, since cells were sorted, moved, or pasted
+  // without the rest of their rows. covered are the updates of rows filled at once of which the sheet hides some.
+  repeated RoundedColumn moved = 11;
+  uint64 covered = 12;
 }
 
 // RoundedColumn is a target's column that keeps less of some of the source's values than they have.

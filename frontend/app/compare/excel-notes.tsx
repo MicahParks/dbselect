@@ -144,6 +144,13 @@ export function unprovenSays(table: DataTable, result: DataTableResult): string 
   if (of.unnumbered) {
     return "The hidden column that numbered the rows is gone, so each is known by its key alone. If keys were sorted or moved without the rest of their rows, an edit may belong to another row.";
   }
+  const moved = result.edits?.moved ?? [];
+  if (moved.length > 0) {
+    return `Edited cells of ${listOf(moved.map((c) => c.column))} hold values that other rows were exported with, as when cells are sorted, moved, or pasted without the rest of their rows. The updates may belong to other rows.`;
+  }
+  if (result.edits?.covered) {
+    return `${countOf(Number(result.edits.covered), "update")} ${result.edits.covered === 1n ? "is of a row" : "are of rows"} edited in one run with rows that the sheet hides. What is pasted over filtered rows fills the hidden ones too, so values may be beside the wrong rows.`;
+  }
   return `${countOf(Number(result.edits?.unproven ?? 0n), "difference")} ${result.edits?.unproven === 1n ? "is of a row" : "are of rows"} whose hidden number is gone or another row's, known by the key alone.`;
 }
 

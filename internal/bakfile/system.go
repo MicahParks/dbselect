@@ -168,7 +168,7 @@ func (c *catalog) walk(unit *allocUnit, call func(p page) error) error {
 	if err != nil {
 		return err
 	}
-	return c.store.each(pages, func(id pageID) error {
+	return c.store.each(c.ctx, pages, func(id pageID) error {
 		if err := c.ctx.Err(); err != nil {
 			return err
 		}

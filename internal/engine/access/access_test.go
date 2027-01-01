@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -413,5 +414,33 @@ func TestOpen(t *testing.T) {
 	stop()
 	if _, err := (Driver{}).Open(ctx, engine.Params{File: write(t, "a.mdb", accesstest.Shop(accessfile.Access97))}); !errors.Is(err, context.Canceled) {
 		t.Errorf("a cancel: %v", err)
+	}
+}
+
+// Any number of a page's cells may name one long value, each shown in full, so all of them count toward what it holds.
+func TestPageOfOneValue(t *testing.T) {
+	columns, row := make([]accesstest.Column, 20), make([]any, 20)
+	for i := range columns {
+		columns[i], row[i] = accesstest.Column{Name: fmt.Sprintf("c%d", i), Type: accessfile.LongText}, strings.Repeat("x", 3000)
+	}
+	d := open(t, write(t, "wide.accdb", accesstest.DB{Version: accessfile.Access2007, Tables: []accesstest.Table{{Name: "Wide", Columns: columns, Rows: [][]any{row}}}}), "")
+	table, err := d.table("main", "Wide")
+	if err != nil {
+		t.Fatal(err)
+	}
+	read, err := table.scan(t.Context(), 0)
+	if err != nil || !read.Next(t.Context()) {
+		t.Fatal("no row", err)
+	}
+	room, shown := 10_000, 0
+	for _, c := range read.shown(&room).GetCells() {
+		if c.GetText() != "" {
+			shown++
+		} else if !strings.HasPrefix(c.GetNote(), "3000 bytes, and the page is full") {
+			t.Errorf("a cell past the page's room says %q", c.GetNote())
+		}
+	}
+	if shown != 3 {
+		t.Errorf("%d values are shown", shown)
 	}
 }

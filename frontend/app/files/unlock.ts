@@ -41,10 +41,18 @@ function ask(path: string, wrong: boolean): Promise<string | null> {
   return new Promise((resolve) => (answer = resolve));
 }
 
-function answered() {
-  if (asked?.busy) {
-    asked = null;
-    listeners.notify();
+/**
+ * asking ends the asking once the work is done, and no sooner: a dialog that began to close takes the next file's
+ * question with it.
+ */
+async function asking<T>(work: Promise<T>): Promise<T> {
+  try {
+    return await work;
+  } finally {
+    if (asked?.busy) {
+      asked = null;
+      listeners.notify();
+    }
   }
 }
 
@@ -52,13 +60,13 @@ function answered() {
  * unlockOne opens the one file at a path, asking for its password for as long as locked says that is why it did not
  * open.
  */
-export async function unlockOne<T>(
+export function unlockOne<T>(
   path: string,
   open: (password: string) => Promise<T>,
   locked: (error: unknown) => boolean,
 ): Promise<T> {
-  let password = "";
-  try {
+  const opened = async () => {
+    let password = "";
     for (;;) {
       try {
         return await open(password);
@@ -70,29 +78,23 @@ export async function unlockOne<T>(
         password = given;
       }
     }
-  } finally {
-    answered();
-  }
+  };
+  return asking(opened());
 }
 
-/** unlocking opens files, asking for the password of each workbook that has one while none can be opened without. */
-export async function unlocking<T>(open: (passwords: Record<string, string>) => Promise<T>) {
+async function openAll(open: (passwords: Record<string, string>) => Promise<Opened>) {
   const passwords: Record<string, string> = {};
-  try {
-    for (;;) {
-      try {
-        return await open(passwords);
-      } catch (error) {
-        const path = queryErrorOf(error)?.lockedFiles[0];
-        const password = path === undefined ? null : await ask(path, path in passwords);
-        if (path === undefined || password === null) {
-          throw error;
-        }
-        passwords[path] = password;
+  for (;;) {
+    try {
+      return await open(passwords);
+    } catch (error) {
+      const path = queryErrorOf(error)?.lockedFiles[0];
+      const password = path === undefined ? null : await ask(path, path in passwords);
+      if (path === undefined || password === null) {
+        throw error;
       }
+      passwords[path] = password;
     }
-  } finally {
-    answered();
   }
 }
 
@@ -101,41 +103,41 @@ interface Opened {
   unopenedFiles: UnopenedFile[];
 }
 
-/** unlockLeft asks for the password of each workbook that was left out where other files opened, and adds it. */
-export async function unlockLeft({ connection, unopenedFiles }: Opened): Promise<Opened> {
+async function openLeft({ connection, unopenedFiles }: Opened): Promise<Opened> {
   const tried = new Set<string>();
   const givenUp = new Set<string>();
-  try {
-    for (;;) {
-      const file = unopenedFiles.find((f) => f.locked && !givenUp.has(f.path));
-      if (!connection || !file) {
-        return { connection, unopenedFiles };
-      }
-      const password = await ask(file.path, tried.has(file.path));
-      if (password === null) {
-        givenUp.add(file.path);
-        continue;
-      }
-      tried.add(file.path);
-      const next = await client.setOpenFiles({
-        connectionId: connection.id,
-        files: [...(connection.files?.files ?? []), file.file ?? { path: file.path }],
-        filePasswords: { [file.path]: password },
-      });
-      connection = next.connection;
-      unopenedFiles = [...unopenedFiles.filter((f) => f !== file), ...next.unopenedFiles];
+  for (;;) {
+    const file = unopenedFiles.find((f) => f.locked && !givenUp.has(f.path));
+    if (!connection || !file) {
+      return { connection, unopenedFiles };
     }
-  } finally {
-    answered();
+    const password = await ask(file.path, tried.has(file.path));
+    if (password === null) {
+      givenUp.add(file.path);
+      continue;
+    }
+    tried.add(file.path);
+    const next = await client.setOpenFiles({
+      connectionId: connection.id,
+      files: [...(connection.files?.files ?? []), file.file ?? { path: file.path }],
+      filePasswords: { [file.path]: password },
+    });
+    connection = next.connection;
+    unopenedFiles = [...unopenedFiles.filter((f) => f !== file), ...next.unopenedFiles];
   }
 }
 
+/**
+ * unlocking opens files, asking for the password of each that has one: first while none can be opened without, then of
+ * those that were left out where the others opened, and adds these.
+ */
+export const unlocking = (
+  open: (passwords: Record<string, string>) => Promise<Opened>,
+): Promise<Opened> => asking(openAll(open).then(openLeft));
+
 /** connect opens a connection as client.connect does, asking for the passwords of the workbooks among its files. */
-export async function connect(
+export const connect = (
   request: MessageInitShape<typeof ConnectRequestSchema>,
   options?: CallOptions,
-): Promise<Opened> {
-  return unlockLeft(
-    await unlocking((filePasswords) => client.connect({ ...request, filePasswords }, options)),
-  );
-}
+): Promise<Opened> =>
+  unlocking((filePasswords) => client.connect({ ...request, filePasswords }, options));

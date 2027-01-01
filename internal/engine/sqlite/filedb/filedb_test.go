@@ -25,6 +25,7 @@ type memory struct {
 	before  func(n int64) error
 	scans   int
 	fail    error
+	changed error
 }
 
 func (m *memory) Name() string                { return m.name }
@@ -32,6 +33,7 @@ func (m *memory) Comment() string             { return "/data/" + m.name }
 func (m *memory) Columns() []Column           { return m.columns }
 func (m *memory) Ready(context.Context) error { return m.fail }
 func (m *memory) Count() int64                { return m.count }
+func (m *memory) Changed() error              { return m.changed }
 
 func (m *memory) Scan(_ context.Context, from int64) (Rows, error) {
 	m.scans++
@@ -382,5 +384,37 @@ func TestBrowse(t *testing.T) {
 	set, err := d.Matching(t.Context(), "my orders", `"Total price" > 5 -- a comment`)
 	if err != nil || set.Len() != 3 || !set.Has(0) || !set.Has(1) || set.Has(2) || !set.Has(4) || set.Has(500) {
 		t.Errorf("the rows a condition holds for are %v, %v", set, err)
+	}
+}
+
+// A statement that stops before a table's last row, or reads it from memory, says all the same that the file changed.
+func TestChangedMeanwhile(t *testing.T) {
+	people, list := orders()
+	d := openTables(t, people, list)
+	people.before = func(n int64) error {
+		people.changed = errors.New("people.csv was changed since it was opened")
+		return nil
+	}
+	for name, p := range map[string]engine.ExecParams{
+		"all":       {SQL: "SELECT name FROM people"},
+		"a limit":   {SQL: "SELECT name FROM people LIMIT 1"},
+		"one row":   {SQL: "SELECT name FROM people WHERE rowid = 1"},
+		"a join":    {SQL: `SELECT o."Total price" FROM "my orders" o JOIN people p ON p.id = o.person LIMIT 1`},
+		"rows kept": {SQL: "SELECT name FROM people", MaxRows: 1},
+		"counted":   {SQL: "SELECT name FROM people", MaxRows: 1, CountLimit: 2},
+	} {
+		t.Run(name, func(t *testing.T) {
+			people.changed = nil
+			if _, refused := run(t, d, p); refused.GetMessage() != "people.csv was changed since it was opened" {
+				t.Errorf("refused: %v", refused)
+			}
+		})
+	}
+	people.changed = nil
+	if _, _, err := d.Rows(t.Context(), engine.RowsParams{Schema: "main", Name: "people", Limit: 1}); err == nil {
+		t.Error("a page of a changed file was given")
+	}
+	if _, refused := run(t, d, engine.ExecParams{SQL: `SELECT person FROM "my orders"`}); refused != nil {
+		t.Errorf("a statement of another file is refused: %v", refused)
 	}
 }

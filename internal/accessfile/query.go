@@ -78,9 +78,6 @@ var parameterTypes = map[int64]string{
 	int64(Binary): "Binary", int64(OLE): "LongBinary", int64(GUID): "Guid",
 }
 
-// maxQueryBytes is what the text of all queries may take.
-const maxQueryBytes = 64 << 20
-
 // queryRow is a part of a query. A text that is not there is nil.
 type queryRow struct {
 	part, flag, extra        int64
@@ -103,7 +100,6 @@ func (f *File) queries(ctx context.Context, o *object, listed []*object) error {
 	for _, q := range listed {
 		parts[q.id] = nil
 	}
-	total := 0
 	var bad error
 	err = f.rowsOf(ctx, t, func(get func(string) Value) error {
 		id := get("objectid").Whole
@@ -118,16 +114,15 @@ func (f *File) queries(ctx context.Context, o *object, listed []*object) error {
 			if v.Kind != Text {
 				return nil
 			}
-			total += len(v.Bytes)
+			if bad == nil {
+				bad = f.keeps(v.Bytes)
+			}
 			s := string(v.Bytes)
 			return &s
 		}
 		r := queryRow{part: get("attribute").Whole, flag: get("flag").Whole, extra: get("lvextra").Whole, expression: text("expression"), name1: text("name1"), name2: text("name2")}
 		if bad != nil {
 			return bad
-		}
-		if total > maxQueryBytes {
-			return damaged("the text of its queries is larger than any Access writes")
 		}
 		parts[id] = append(parts[id], r)
 		return nil
@@ -147,7 +142,7 @@ func (f *File) queries(ctx context.Context, o *object, listed []*object) error {
 			}
 		}
 		q := Query{Name: o.name, Kind: kindNames[b.kind]}
-		if q.SQL = Redact(b.sql()); b.err != nil {
+		if q.SQL = RedactSQL(b.sql()); b.err != nil {
 			q.SQL, q.Err = "", b.err
 		}
 		f.Queries = append(f.Queries, q)
@@ -362,7 +357,7 @@ func (b *builder) remote(path, kind *string) {
 	}
 	b.out.WriteString(" IN '" + deref(path) + "'")
 	if kind != nil {
-		b.out.WriteString(" [" + *kind + "]")
+		b.out.WriteString(" [" + Redact(*kind) + "]")
 	}
 }
 
@@ -412,7 +407,7 @@ func (b *builder) tables() []string {
 	for _, r := range b.all(partTable, nil) {
 		text := ""
 		if r.expression != nil {
-			text = quoted(*r.expression) + "."
+			text = quoted(Redact(*r.expression)) + "."
 		}
 		if r.name1 != nil {
 			text += quotedPath(*r.name1)

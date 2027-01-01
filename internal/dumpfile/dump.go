@@ -90,6 +90,7 @@ type Dump struct {
 	counts     [itemKinds]int64
 	items      [itemKinds][]Item
 	held       int
+	taken      int
 	indexes    int
 	statements int64
 

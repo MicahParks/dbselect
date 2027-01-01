@@ -93,6 +93,15 @@ func dataExport(plan *datacompare.Plan, t *datacompare.Table) *dbselectv1.DataEx
 	return out.Build()
 }
 
+func byColumn(t *datacompare.Table, values []uint64) (out []*dbselectv1.RoundedColumn) {
+	for i, n := range values {
+		if n > 0 {
+			out = append(out, dbselectv1.RoundedColumn_builder{Column: proto.String(t.Compared()[i].Target.Name), Values: proto.Uint64(n)}.Build())
+		}
+	}
+	return out
+}
+
 func dataEdits(r *datacompare.TableResult) *dbselectv1.DataEdits {
 	if r.Err != nil || !r.Table.Excel() {
 		return nil
@@ -102,11 +111,7 @@ func dataEdits(r *datacompare.TableResult) *dbselectv1.DataEdits {
 		Conflicts: proto.Uint64(e.Conflicts), ChangedElsewhere: proto.Uint64(e.Elsewhere), NotExported: proto.Uint64(e.Beyond),
 		Hidden: proto.Uint64(e.Hidden), Formulas: proto.Uint64(e.Formulas), Numbered: proto.Uint64(e.Numbered), FirstNumber: proto.String(e.From),
 		Unproven: proto.Uint64(e.Unproven), Withheld: proto.Uint64(e.Withheld),
-	}
-	for i, n := range e.ByExcel {
-		if n > 0 {
-			out.ChangedByExcel = append(out.ChangedByExcel, dbselectv1.RoundedColumn_builder{Column: proto.String(r.Table.Compared()[i].Target.Name), Values: proto.Uint64(n)}.Build())
-		}
+		Covered: proto.Uint64(e.Covered), ChangedByExcel: byColumn(r.Table, e.ByExcel), Moved: byColumn(r.Table, e.Moved),
 	}
 	return out.Build()
 }

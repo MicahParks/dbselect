@@ -239,3 +239,21 @@ func TestSheetName(t *testing.T) {
 		}
 	}
 }
+
+// A value with a carriage return is kept with each letter past ASCII written out, so the record may outgrow the values,
+// and what is written has to be read again.
+func TestRecordTooLong(t *testing.T) {
+	w, err := NewWriter(io.Discard, Table{Columns: []Column{{Name: "id", Kind: engine.KindNumber, Key: true}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.kept = mostKept - 2*keptSize("t1")
+	for range 3 {
+		if err := w.Row([][]byte{[]byte("1")}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := w.End(); !errors.Is(err, ErrBytes) {
+		t.Errorf("written: %v", err)
+	}
+}

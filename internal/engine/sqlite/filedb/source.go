@@ -55,6 +55,12 @@ type Table interface {
 	Scan(ctx context.Context, from int64) (Rows, error)
 }
 
+// Changing is a Table that knows when what it is read from is no longer what was opened.
+type Changing interface {
+	Table
+	Changed() error
+}
+
 // Rows are a scan's.
 type Rows interface {
 	// Next moves to the next row. It is false after the last, and where the rows cannot be read on: Err says which.

@@ -99,7 +99,10 @@ func (t *table) BestIndex(in *zombiezen.IndexInputs) (*zombiezen.IndexOutputs, e
 	return out, nil
 }
 
-func (t *table) Open() (zombiezen.VTableCursor, error) { return &cursor{table: t}, nil }
+func (t *table) Open() (zombiezen.VTableCursor, error) {
+	t.session.read[t] = true
+	return &cursor{table: t}, nil
+}
 
 // cursor is one read of the table by a statement, begun again for each row of a table it is joined to.
 type cursor struct {

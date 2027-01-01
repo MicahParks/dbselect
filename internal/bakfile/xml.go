@@ -28,9 +28,18 @@ type xmlReader struct {
 	// started is a tag that is still to be closed, and nested how many documents this one is in.
 	started bool
 	nested  int
+	// most is how long out may be.
+	most int
 }
 
-var errXML = damaged("an XML value does not read")
+// xmlGrows is how many times longer a value's text may be than what is stored: a name is stored once, and then told by
+// a number each time.
+const xmlGrows = 1024
+
+var (
+	errXML     = damaged("an XML value does not read")
+	errXMLSize = damaged("an XML value is longer than any its size could be of")
+)
 
 // appendXML adds an XML value's text to out.
 func appendXML(out, b []byte) (_ []byte, err error) {
@@ -40,7 +49,7 @@ func appendXML(out, b []byte) (_ []byte, err error) {
 			return nil, err
 		}
 	}
-	x := &xmlReader{b: b, out: out}
+	x := &xmlReader{b: b, out: out, most: len(out) + min(valueMost, 1<<20+xmlGrows*len(b))}
 	if err := x.document(false); err != nil {
 		return nil, err
 	}
@@ -190,6 +199,9 @@ func (x *xmlReader) element() error {
 	x.open = append(x.open, n)
 	x.started = true
 	for any := false; ; {
+		if len(x.out) > x.most {
+			return errXMLSize
+		}
 		switch token := x.peek(); {
 		case token == 0xF6:
 			x.at++
@@ -217,6 +229,9 @@ func (x *xmlReader) attribute() error {
 	x.writeName(n)
 	x.out = append(x.out, `="`...)
 	for {
+		if len(x.out) > x.most {
+			return errXMLSize
+		}
 		if token := x.peek(); token < 0 || token == 0xF6 || token == 0xF5 {
 			break
 		}
@@ -310,8 +325,8 @@ func (x *xmlReader) endElement() error {
 func (x *xmlReader) content(nested bool) error {
 	depth := len(x.open)
 	for x.at < len(x.b) {
-		if len(x.out) > valueMost {
-			return errXML
+		if len(x.out) > x.most {
+			return errXMLSize
 		}
 		token := x.byte()
 		if x.names(token) {

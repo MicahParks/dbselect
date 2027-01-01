@@ -201,13 +201,22 @@ func TestFrom(t *testing.T) {
 
 func TestRedact(t *testing.T) {
 	for in, want := range map[string]string{
-		"ODBC;DSN=x;UID=a;PWD=b c;APP=y":         "ODBC;DSN=x;UID=a;PWD=…;APP=y",
-		"MS Access;PWD=s3cret":                   "MS Access;PWD=…",
-		"odbc;password={a;b}};c};server=x":       "odbc;password=…;server=x",
-		`SELECT 1 IN '' [ODBC;pwd = "q;r";DB=x]`: `SELECT 1 IN '' [ODBC;pwd = …;DB=x]`,
-		"SELECT * FROM t WHERE a=1":              "SELECT * FROM t WHERE a=1",
+		"ODBC;DSN=x;UID=a;PWD=b c;APP=y":   "ODBC;DSN=x;UID=a;PWD=…;APP=y",
+		"MS Access;PWD=s3cret":             "MS Access;PWD=…",
+		"odbc;password={a;b}};c};server=x": "odbc;password=…;server=x",
+		`ODBC;pwd = "q;r";DB=x`:            `ODBC;pwd = …;DB=x`,
+		"ODBC;DSN=x;PWD=ab]cd;DATABASE=y":  "ODBC;DSN=x;PWD=…;DATABASE=y",
+		"ODBC;DSN=x;PWD=ab] cd":            "ODBC;DSN=x;PWD=…",
 	} {
 		check(t, in, accessfile.Redact(in), want)
+	}
+	for in, want := range map[string]string{
+		`SELECT 1 IN '' [ODBC;pwd = "q;r";DB=x]`:          `SELECT 1 IN '' [ODBC;pwd = …;DB=x]`,
+		"SELECT * FROM t WHERE a=1":                       "SELECT * FROM t WHERE a=1",
+		"SELECT a FROM [ODBC;PWD=s3cret].t WHERE b = 'c'": "SELECT a FROM [ODBC;PWD=…].t WHERE b = 'c'",
+		"SELECT a FROM t IN '' [ODBC;PWD=ab]cd;DB=x];":    "SELECT a FROM t IN '' [ODBC;PWD=…;DB=x];",
+	} {
+		check(t, in, accessfile.RedactSQL(in), want)
 	}
 }
 

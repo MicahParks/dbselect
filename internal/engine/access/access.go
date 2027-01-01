@@ -255,18 +255,15 @@ func (d *DB) Rows(ctx context.Context, p engine.RowsParams) (*dbselectv1.ResultS
 	for len(out) < int(p.Limit) && read.Next(ctx) {
 		out = append(out, read.shown(&room))
 	}
-	if err := read.Err(); err != nil {
+	if err := errors.Join(read.Err(), d.source.file.Changed()); err != nil {
 		return nil, nil, readError(ctx, err)
 	}
 	return dbselectv1.ResultSet_builder{Columns: filedb.ResultColumns(t.columns), Rows: out}.Build(),
 		dbselectv1.RowCount_builder{Value: proto.Uint64(uint64(t.Count())), Exact: proto.Bool(true)}.Build(), nil
 }
 
-const (
-	// pageBytes is about how much of its rows' long values a page of the grid shows, and longValue what one is.
-	pageBytes = 32 << 20
-	longValue = 64 << 10
-)
+// pageBytes is about how much of its rows' values a page of the grid shows.
+const pageBytes = 32 << 20
 
 // shown is the row as the grid has it. A value that cannot be read, or that is past what a page holds, says so in its
 // cell.
@@ -275,13 +272,15 @@ func (r *rows) shown(room *int) *dbselectv1.Row {
 		if v.Kind == accessfile.Bad {
 			return dbselectv1.Cell_builder{IsNull: proto.Bool(true), Note: proto.String(v.Err.Error())}.Build()
 		}
-		if n := len(v.Bytes); n > longValue {
-			if n > *room {
-				note := fmt.Sprintf("%.1f MB, too much for one page: export the table, or read the row by itself in SQL", float64(n)/1e6)
-				return dbselectv1.Cell_builder{IsNull: proto.Bool(true), Note: &note}.Build()
+		n := len(v.Bytes)
+		if n > *room {
+			note := fmt.Sprintf("%.1f MB, too much for one page: export the table, or read the row by itself in SQL", float64(len(v.Bytes))/1e6)
+			if len(v.Bytes) < 1e6 {
+				note = fmt.Sprintf("%d bytes, and the page is full: export the table, or read the row by itself in SQL", len(v.Bytes))
 			}
-			*room -= n
+			return dbselectv1.Cell_builder{IsNull: proto.Bool(true), Note: &note}.Build()
 		}
+		*room -= n
 		return nil
 	})
 }

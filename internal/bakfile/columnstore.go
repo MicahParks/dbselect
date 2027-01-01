@@ -347,7 +347,7 @@ func (b *storedBlob) leafBytes(i int) ([]byte, error) {
 func (b *storedBlob) lost() error {
 	for _, leaf := range b.leaves {
 		id := leaf.at.page
-		if run := b.lob.store.places[runKey{id.file, id.page / 8 / extentsRun}]; run == nil || run[id.page/8%extentsRun] == 0 {
+		if !b.lob.store.has(id) {
 			return b.lob.store.noPage(id)
 		}
 	}

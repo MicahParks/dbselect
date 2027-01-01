@@ -34,6 +34,8 @@ type session struct {
 	raw    *zombiezen.Conn
 	ctx    context.Context
 	failed error
+	// read are the tables the statement reads.
+	read map[*table]bool
 	// made is how many of the source's tables the connection has, and schemas those attached for them.
 	made    int
 	schemas map[string]bool
@@ -43,6 +45,7 @@ var _ sqlite.Hosted = (*session)(nil)
 
 func (s *session) Begin(ctx context.Context) {
 	s.ctx, s.failed = ctx, nil
+	clear(s.read)
 	if _, ok := s.db.source.(Growing); ok && s.made < len(s.db.source.Tables()) {
 		if err := s.make(); err != nil {
 			s.failed = err
@@ -51,6 +54,19 @@ func (s *session) Begin(ctx context.Context) {
 }
 
 func (s *session) Failed() error { return s.failed }
+
+// Ended looks at the files the rows are from once more: a scan that is stopped, or answered from what is in memory,
+// never comes to the end where it would.
+func (s *session) Ended() error {
+	for t := range s.read {
+		if of, ok := t.Table.(Changing); ok {
+			if err := of.Changed(); err != nil {
+				return s.fail(failed(s.ctx, err))
+			}
+		}
+	}
+	return nil
+}
 
 // Again waits for a table that a statement names and the source has not come to yet.
 func (s *session) Again(err error) bool {
@@ -78,7 +94,7 @@ func (s *session) fail(err error) error {
 
 // host makes the tables on a new connection, then lets it do nothing but read them.
 func (d *DB) host(ctx context.Context, raw *zombiezen.Conn) (sqlite.Hosted, error) {
-	s := &session{db: d, raw: raw, ctx: ctx, schemas: map[string]bool{}}
+	s := &session{db: d, raw: raw, ctx: ctx, schemas: map[string]bool{}, read: map[*table]bool{}}
 	err := raw.SetModule(module, &zombiezen.Module{Connect: d.connect(s), UseConnectAsCreate: true})
 	if err == nil {
 		err = raw.SetCollation(byNumber, sortkey.CompareNumbers)

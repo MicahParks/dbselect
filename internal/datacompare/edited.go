@@ -28,9 +28,13 @@ type Edits struct {
 	Elsewhere uint64
 	// Beyond are the table's rows that were not exported, and Hidden the differences in rows the sheet does not show.
 	Beyond, Hidden uint64
-	// Unproven are the differences of rows known by their key alone, and Withheld the exported rows that are not in the
-	// sheet as they were, and that may still be there or in another.
+	// Unproven are the differences of rows that may not be the ones their values are of, and Withheld the exported rows
+	// that are not in the sheet as they were, and that may still be there or in another.
 	Unproven, Withheld uint64
+	// Moved counts, for each column compared, the unproven edits that may be another row's values, and Covered are the
+	// updates of rows filled at once of which the sheet hides some.
+	Moved   []uint64
+	Covered uint64
 	// Formulas are the values to write that a formula computes.
 	Formulas uint64
 	// Numbered are the new rows that had no key, and From the first number given to one.
@@ -334,6 +338,16 @@ func (t *Table) weigh(r *row, target, beside [][]byte, d *diff, m *merged, a, b 
 	}
 	if e.Unproven {
 		m.edits.Unproven++
+	}
+	if e.Covered {
+		m.edits.Covered++
+	}
+	if e.Moved != nil {
+		for _, i := range found {
+			if e.Moved[i] {
+				m.edits.Moved[i]++
+			}
+		}
 	}
 	t.told(e.Hidden, d, m)
 	return differs, Skip{}

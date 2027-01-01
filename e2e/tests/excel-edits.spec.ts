@@ -60,6 +60,14 @@ async function exporting(page: Page, target: string, path: string) {
   return saving;
 }
 
+/** saved exports the six parts to a file at path. */
+async function saved(page: Page, target: string, path: string) {
+  const saving = await exporting(page, target, path);
+  await saving.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(saving).toContainText("Wrote 6 rows.");
+  await saving.getByRole("button", { name: "Close", exact: true }).last().click();
+}
+
 async function compareWith(page: Page, path: string) {
   await page.getByRole("button", { name: "Table actions" }).click();
   await page.getByRole("menuitem", { name: /^Compare with a file/ }).click();
@@ -146,10 +154,7 @@ test("a table's rows are edited in Excel, and only the edits are brought back", 
 test("a file that lost its hidden column starts with nothing checked", async ({ page }) => {
   await withSchemas(PARTS, async (_, target) => {
     const path = test.info().outputPath("parts.xlsx");
-    const saving = await exporting(page, target, path);
-    await saving.getByRole("button", { name: "Save", exact: true }).click();
-    await expect(saving).toContainText("Wrote 6 rows.");
-    await saving.getByRole("button", { name: "Close", exact: true }).last().click();
+    await saved(page, target, path);
 
     unnumbered(path);
     await compareWith(page, path);
@@ -180,6 +185,29 @@ test("a file that lost its hidden column starts with nothing checked", async ({ 
     expect(await postgres(`SELECT count(*)::int, max(name) AS name FROM ${target}.parts`)).toEqual([
       { count: 6, name: "part 6" },
     ]);
+  });
+});
+
+test("a column sorted without its rows starts with nothing checked, and is named", async ({
+  page,
+}) => {
+  await withSchemas(PARTS, async (_, target) => {
+    const path = test.info().outputPath("parts.xlsx");
+    await saved(page, target, path);
+
+    const parts = unzipped(readFileSync(path));
+    const name = "xl/worksheets/sheet1.xml";
+    parts[name] = parts[name]!.replace(/part (\d)</g, (_all, i) => `part ${7 - Number(i)}<`);
+    writeFileSync(path, zipped(parts));
+    await compareWith(page, path);
+    await page.getByRole("button", { name: "Compare 1 table" }).click();
+
+    await expect(page.getByText("Nothing starts checked: look at each row")).toBeVisible();
+    await expect(
+      page.getByText(/cells of name hold values that other rows were exported with/),
+    ).toBeVisible();
+    await expect(page.getByRole("checkbox", { name: "6 updates of parts" })).not.toBeChecked();
+    await accessible(page, "excel-moved");
   });
 });
 

@@ -11,6 +11,9 @@ const (
 	// maxTables is the most a dump is opened with, and maxColumns the most of one that are read.
 	maxTables  = 50_000
 	maxColumns = 5_000
+	// maxTaken is how many columns the tables may have in all that are another table's or a type's: a line makes a table
+	// of any number of them.
+	maxTaken = 2_000_000
 	// maxHeld is how much of a dump's definitions is kept, in all: past it they are said to be too long.
 	maxHeld = 64 << 20
 	// maxItems is how many things of one kind are listed.
@@ -631,7 +634,8 @@ func (s *statement) createTable(foreign bool) error {
 	}
 	if s.sql == postgres && s.take("PARTITION", "OF") {
 		if parent := s.table(s.names(), s.state); parent != nil {
-			t.Columns, t.PrimaryKey = slices.Clone(parent.Columns), parent.PrimaryKey
+			t.Columns, t.PrimaryKey = slices.Clip(parent.Columns), slices.Clip(parent.PrimaryKey)
+			s.taken += len(t.Columns)
 			s.attach(parent, t)
 		}
 	}
@@ -639,7 +643,8 @@ func (s *statement) createTable(foreign bool) error {
 		of := s.names()
 		if len(of) > 0 {
 			_, schema, name := s.place(of, s.state)
-			t.Columns = slices.Clone(s.types[schema+"."+name].columns)
+			t.Columns = slices.Clip(s.types[schema+"."+name].columns)
+			s.taken += len(t.Columns)
 		}
 	}
 	if s.peek().mark("(") {
@@ -655,12 +660,16 @@ func (s *statement) createTable(foreign bool) error {
 		case s.sql == postgres && u.is("INHERITS"):
 			s.next()
 			var from []Column
+			at := map[string]int{}
 			for !s.peek().mark(")") && s.peek().kind != noToken {
 				if parent := s.table(s.names(), s.state); parent != nil {
 					t.Inherits = append(t.Inherits, parent.Name)
+					if s.taken += len(parent.Columns); s.taken > maxTaken {
+						break
+					}
 					for _, c := range parent.Columns {
-						if !slices.ContainsFunc(from, func(o Column) bool { return o.Name == c.Name }) {
-							from = append(from, c)
+						if _, ok := at[c.Name]; !ok {
+							at[c.Name], from = len(from), append(from, c)
 						}
 					}
 				}
@@ -670,10 +679,10 @@ func (s *statement) createTable(foreign bool) error {
 				s.next()
 			}
 			for _, c := range t.Columns {
-				if at := slices.IndexFunc(from, func(o Column) bool { return o.Name == c.Name }); at >= 0 {
-					from[at] = c
+				if i, ok := at[c.Name]; ok {
+					from[i] = c
 				} else {
-					from = append(from, c)
+					at[c.Name], from = len(from), append(from, c)
 				}
 			}
 			t.Columns = from
@@ -688,6 +697,9 @@ func (s *statement) createTable(foreign bool) error {
 			}
 		}
 	}
+	if s.taken > maxTaken {
+		return fmt.Errorf("its tables take more than %d columns from other tables, the most dbSelect opens", maxTaken)
+	}
 	return s.addTable(t)
 }
 
@@ -695,6 +707,7 @@ func (d *Dump) addTable(t *Table) error {
 	if len(d.tables) >= maxTables {
 		return fmt.Errorf("it holds more than %d tables, the most dbSelect opens", maxTables)
 	}
+	owned := false
 	for i, c := range t.Columns {
 		if c.Generated {
 			d.note(Generated, t.Line, t.Name+"."+c.Name, nil)
@@ -703,6 +716,10 @@ func (d *Dump) addTable(t *Table) error {
 			d.note(UnknownType, t.Line, fmt.Sprintf("%s.%s is a %s: its values are shown as the dump writes them", t.Name, c.Name, c.Type), nil)
 		}
 		if hiddenColumn(t.Database, t.Name, c.Name) {
+			if !owned {
+				// They may be another table's too.
+				t.Columns, owned = slices.Clone(t.Columns), true
+			}
 			t.Columns[i].hidden = true
 			d.note(Secret, t.Line, t.Name+"."+c.Name+" holds accounts' passwords", nil)
 		}

@@ -32,6 +32,7 @@ const (
 	mostLines = 15_000
 	// mostBytes and mostCells are what the exported values may take, which are held in memory as they are compared.
 	mostBytes = 256 << 20
+	mostKept  = 2 * mostBytes
 	mostCells = 5_000_000
 )
 
@@ -183,6 +184,9 @@ type Long struct {
 	loose  []byte
 	breaks breaks
 }
+
+// keptSize is what a cell of the hidden sheet counts toward mostKept. A value's letters may take three times their own.
+func keptSize(cell string) int64 { return int64(len(cell)) + 32 }
 
 // breaks are a text's line breaks, of which a cell keeps only that there is one.
 type breaks byte

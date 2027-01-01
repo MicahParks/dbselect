@@ -2,6 +2,7 @@ package bakfile
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/binary"
 	"io"
@@ -157,6 +158,10 @@ func readChain(ctx context.Context, f *mediaFile, c *container, from, until int6
 	var logical int64
 	at := from
 	for ended := false; !ended; {
+		if ctx.Err() != nil {
+			// A block that does not unpack ends the group too, and says why.
+			return nil, nil, cmp.Or(group.Wait(), context.Cause(ctx))
+		}
 		size := min(chainRead, until-at)
 		if size < chainHeader {
 			break

@@ -63,8 +63,12 @@ type RowEdit struct {
 	Formulas []bool
 	// Gone is an exported row the file no longer has. Its values are Old. Doubt is one that may be there all the same.
 	Gone, Doubt bool
-	// Unproven is a row known by its key alone, whose number is gone or another's.
+	// Unproven is a row that may not be the one its values are of: it is known by its key alone, its number gone or
+	// another's, or it has an edit in one of the Moved columns, whose values were sorted or shifted without the rest of
+	// their rows, or it is Covered, in a run of cells filled at once of which the sheet hides some.
 	Unproven bool
+	Moved    []bool
+	Covered  bool
 	// Hidden is a row the sheet does not show.
 	Hidden bool
 	// Fresh is a new row without a key, which the database is to number.

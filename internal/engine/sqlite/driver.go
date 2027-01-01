@@ -90,6 +90,17 @@ func (c *conn) end() {
 	c.raw.SetInterrupt(nil)
 }
 
+// ended asks the host whether the rows of the statement begun last can stand.
+func (c *conn) ended() error {
+	if c.hosted == nil {
+		return nil
+	}
+	if err := c.hosted.Ended(); err != nil {
+		return &refusal{code: sqlite.ResultError, message: err.Error(), cause: err}
+	}
+	return nil
+}
+
 // refused is the error of a statement: the host's own where it ended it.
 func (c *conn) refused(err error, query string) error {
 	out := refused(err, query)
@@ -266,7 +277,9 @@ func (r *rows) step() error {
 		r.done = true
 		return r.conn.refused(err, r.query)
 	}
-	r.waiting, r.done = more, !more
+	if r.waiting, r.done = more, !more; r.done {
+		return r.conn.ended()
+	}
 	return nil
 }
 
@@ -277,7 +290,10 @@ func (r *rows) Columns() []string {
 func (r *rows) Close() error {
 	_ = r.stmt.Finalize()
 	r.conn.end()
-	return nil
+	if r.done {
+		return nil
+	}
+	return r.conn.ended()
 }
 
 func (r *rows) Next(dest []driver.Value) error {

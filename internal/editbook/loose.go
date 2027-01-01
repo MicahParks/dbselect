@@ -45,6 +45,26 @@ func LooseCell(kind engine.DataKind, c *xlsxfile.Cell) string {
 	return looseText(kind, string(c.Text))
 }
 
+// Step is how far an edited cell moved a number, a date, or a time.
+func Step(kind engine.DataKind, v *Value, c *xlsxfile.Cell) (by float64, ok bool) {
+	if c == nil || len(v.Text) == 0 {
+		return 0, false
+	}
+	from, to := formOf(kind, string(v.Text)), c.Value
+	switch c.Kind {
+	case xlsxfile.Text:
+		typed := formOf(kind, string(c.Text))
+		if typed.kind == xlsxfile.Text {
+			return 0, false
+		}
+		to = typed.number
+	case xlsxfile.Number, xlsxfile.Padded, xlsxfile.Date, xlsxfile.Moment, xlsxfile.Time:
+	default:
+		return 0, false
+	}
+	return to - from.number, from.kind != xlsxfile.Text && from.kind != xlsxfile.Bool
+}
+
 func looseText(kind engine.DataKind, text string) string {
 	if text == "" {
 		return ""

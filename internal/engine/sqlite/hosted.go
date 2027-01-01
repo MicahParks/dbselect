@@ -25,6 +25,8 @@ type Hosted interface {
 	Begin(ctx context.Context)
 	// Failed is why the host ended the statement begun last, nil where SQLite did or it went on.
 	Failed() error
+	// Ended is asked once after a statement's last row, or the last that was wanted: an error is of rows that are none.
+	Ended() error
 	// Again reports that a statement SQLite refused may be taken now: the host has since made what it named.
 	Again(err error) bool
 }
@@ -36,7 +38,7 @@ func OpenHosted(ctx context.Context, host Host, info engine.Info) (*DB, error) {
 	d := &DB{db: sql.OpenDB(source), info: info}
 	d.db.SetConnMaxIdleTime(idleFor)
 	kit := d.kit()
-	kit.NoTransactions = true
+	kit.NoTransactions, kit.Checks = true, true
 	kit.ReadOnly = func(context.Context, *sql.Conn, string) (func(context.Context) error, error) {
 		return func(context.Context) error { return nil }, nil
 	}

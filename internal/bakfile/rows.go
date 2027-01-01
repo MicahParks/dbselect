@@ -88,7 +88,7 @@ func (t *Table) Known() (int64, bool) {
 	return o.starts[len(o.starts)-1], len(o.starts) == pages+1
 }
 
-// Lost is how many of the table's pages a backup cut short does not reach.
+// Lost is above zero where a backup cut short does not reach some of the table's pages.
 func (t *Table) Lost(ctx context.Context) (int, error) {
 	store := t.db.store
 	if !store.cut || t.Unread != "" {
@@ -110,36 +110,71 @@ func (t *Table) Lost(ctx context.Context) (int, error) {
 			}
 			continue
 		}
-		run := store.places[runKey{p.id.file, p.id.page / 8 / extentsRun}]
-		if run == nil || run[p.id.page/8%extentsRun] == 0 {
+		if !store.has(p.id) {
 			n++
 		}
 	}
 	return n, nil
 }
 
-func (d *Database) pagesOf(ctx context.Context, p *partition) ([]pageID, error) {
+// errUnordered ends the count of pages that are not there once there are too many for the key's order to be kept.
+var errUnordered = errors.New("more pages than are kept in order")
+
+// pagesOf lists the pages of a partition's rows, up to the first that the backup has no copy of: no row is read past it.
+func (d *Database) pagesOf(ctx context.Context, p *partition) (pages []pageID, err error) {
 	unit := p.set.inRow
-	held, err := d.store.pagesOf(unit.iam, unit.id)
+	maps, err := d.store.pagesOf(unit.iam, unit.id)
 	if err != nil {
 		return nil, err
 	}
-	var pages []pageID
-	err = d.store.each(held, func(id pageID) error {
-		if len(pages)%4096 == 0 {
-			if err := ctx.Err(); err != nil {
-				return err
+	// kept are the pages counted as listed, lacking how many the backup has no copy of, and ends the list's length up to
+	// the first of those.
+	kept, lacking, ends := 0, 0, 0
+	defer func() { d.store.listed.Add(int64(len(pages) - kept)) }()
+	err = d.store.each(ctx, maps, func(id pageID) error {
+		if !d.store.has(id) {
+			if lacking++; lacking == 1 {
+				pages = append(pages, id)
+				ends = len(pages)
 			}
+			if len(pages)+lacking > keptPages+1 {
+				return errUnordered
+			}
+			return nil
 		}
-		pages = append(pages, id)
+		if err := d.store.list(1); err != nil {
+			return err
+		}
+		pages, kept = append(pages, id), kept+1
 		return nil
 	})
-	if err != nil || p.set.index != 1 || len(pages) < 2 || len(pages) > keptPages {
-		return pages, err
+	if err != nil && !errors.Is(err, errUnordered) {
+		return nil, err
 	}
-	leaves, upper := d.keyOrder(ctx, p, len(pages))
-	if len(leaves)+len(upper) != len(pages) {
-		return pages, ctx.Err()
+	if ordered := d.ordered(ctx, p, pages, max(lacking-1, 0)); ordered != nil {
+		pages = ordered
+		if lacking > 0 {
+			ends = slices.IndexFunc(ordered, func(id pageID) bool { return !d.store.has(id) }) + 1
+		}
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if ends > 0 {
+		return slices.Clone(pages[:ends]), nil
+	}
+	return pages, nil
+}
+
+// ordered is the pages in the order of the partition's key, nil where it has none. more is how many it has beside them,
+// which the backup has no copy of.
+func (d *Database) ordered(ctx context.Context, p *partition, pages []pageID, more int) []pageID {
+	if p.set.index != 1 || len(pages)+more < 2 || len(pages)+more > keptPages {
+		return nil
+	}
+	leaves, upper := d.keyOrder(ctx, p, len(pages)+more)
+	if len(leaves)+len(upper) != len(pages)+more {
+		return nil
 	}
 	// The order is only taken where the index names every page of the table once: a backup of a busy database may hold
 	// the index as it was at another moment.
@@ -149,19 +184,24 @@ func (d *Database) pagesOf(ctx context.Context, p *partition) ([]pageID, error) 
 	}
 	for _, list := range [][]pageID{leaves, upper} {
 		for _, id := range list {
-			delete(left, id)
+			if _, ok := left[id]; ok {
+				delete(left, id)
+			} else if more--; more < 0 || d.store.has(id) {
+				return nil
+			}
 		}
 	}
 	if len(left) > 0 {
-		return pages, nil
+		return nil
 	}
-	return leaves, nil
+	return leaves
 }
 
 // keyOrder walks a clustered index from its root to the pages above those of its rows, which name them in order. It
 // gives none where the index can't be followed.
 func (d *Database) keyOrder(ctx context.Context, p *partition, most int) (leaves, upper []pageID) {
 	level := []pageID{p.set.inRow.root}
+	seen := map[pageID]bool{}
 	for depth := 0; ; depth++ {
 		if len(level) == 0 || depth > 16 {
 			return nil, nil
@@ -175,9 +215,10 @@ func (d *Database) keyOrder(ctx context.Context, p *partition, most int) (leaves
 		}
 		var next []pageID
 		for _, id := range level {
-			if ctx.Err() != nil || len(next)+len(upper) > most {
+			if ctx.Err() != nil || len(next)+len(upper) > most || seen[id] {
 				return nil, nil
 			}
+			seen[id] = true
 			page, err := d.store.read(id)
 			if err != nil || page.kind() != pageIndex || page.unit() != p.set.inRow.id || page.level() != first.level() {
 				return nil, nil
@@ -310,7 +351,8 @@ func (r *Rows) advance(ctx context.Context) bool {
 		r.at++
 		r.page, r.group, r.slot, r.seen, r.opened = nil, nil, -1, 0, false
 		if r.at >= len(r.pages) {
-			r.ended = true
+			// The file may have been written over as it was read.
+			r.ended, r.err = true, r.table.db.Changed()
 			return false
 		}
 		if r.err = ctx.Err(); r.err != nil {

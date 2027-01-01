@@ -33,7 +33,7 @@ import { dumpHref } from "~/workspace/store";
 import { FilePassword } from "./file-password";
 import { isWholeFile } from "./kinds";
 import { fileName, isDataFiles, openFileQuery } from "./model";
-import { connect, unlocking, unlockLeft } from "./unlock";
+import { connect, unlocking } from "./unlock";
 
 const asked = listenerSet();
 
@@ -88,10 +88,8 @@ export function useSetFiles() {
     connection: Connection,
     files: Pick<DataFile, "path" | "csv" | "json" | "workbook" | "dbf" | "added">[],
   ) => {
-    const response = await unlockLeft(
-      await unlocking((filePasswords) =>
-        client.setOpenFiles({ connectionId: connection.id, files, filePasswords }),
-      ),
+    const response = await unlocking((filePasswords) =>
+      client.setOpenFiles({ connectionId: connection.id, files, filePasswords }),
     );
     await refreshSession();
     await Promise.all([

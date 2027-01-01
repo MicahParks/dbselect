@@ -395,8 +395,10 @@ To write the file's edits over later changes in the database, open **Narrow** be
 
 ### When nothing starts checked
 
-The hidden copy and a hidden last column, `dbselect_row`, prove which row each one is. If either is gone or damaged, a warning stands above the results and nothing starts checked. Look at each row before you check it.
+The hidden copy and a hidden last column, `dbselect_row`, prove which row each one is. If either is gone or damaged, or the cells of other columns moved, a warning stands above the results and nothing starts checked. Look at each row before you check it.
 
+- **Cells were moved without their rows.** Sorting only some columns, deleting or inserting a cell so that the others shift, or pasting over another row leaves a key beside another row's values. If a column has the values that other rows were exported with, the warning names it. To sort safely, select one cell, not a column, and use **Sort** or the filter buttons: the whole table moves together.
+- **Values were pasted over filtered rows.** Excel fills the hidden rows too, so the values may be beside the wrong rows. If rows edited in one run include hidden ones, and their values follow no pattern, the warning counts them.
 - **The hidden column was deleted.** Rows are matched only by the primary key. If a key was typed over, or sorted without its row, the row may look like an edit of another one. dbSelect lists those it can recognize under **Not compared**.
 - **Rows are in more than one sheet.** One sheet is compared, and the others are named. A row that is in another sheet isn't offered as a delete.
 - **A row may be there under another key.** It isn't offered as a delete, and is counted instead.

@@ -75,9 +75,11 @@ type segment struct {
 }
 
 const (
-	// extentsRun is how many extents' places are kept together.
-	extentsRun = 1024
-	placeBits  = 40
+	// extentsRun is how many extents' places are kept together. A backup may have one of each run alone, so they are few.
+	extentsRun = 64
+	// keptMaps is how many pages of the allocation maps are kept: 64 MB of them, for some 500 GB of the database.
+	keptMaps  = 8192
+	placeBits = 40
 	// cachedExtents is how many extents are kept as they were last read: 64 MB.
 	cachedExtents = 1024
 )
@@ -100,6 +102,8 @@ type pageStore struct {
 	marked atomic.Uint32
 	// cut is a backup that ends early.
 	cut bool
+	// copies is how many pages the backup has, and listed how many the tables' lists of their own name.
+	copies, listed atomic.Int64
 
 	mu     sync.Mutex
 	cached map[int64]*list.Element
@@ -137,6 +141,7 @@ func (s *pageStore) add(ctx context.Context, p *part, spans []span) error {
 			return damaged("it has more parts than a backup has")
 		}
 		s.segments = append(s.segments, seg)
+		s.copies.Add(seg.size / pageSize)
 		found := make([]runKeyed, seg.count)
 		group, ctx := errgroup.WithContext(ctx)
 		group.SetLimit(runtime.GOMAXPROCS(0))
@@ -215,6 +220,21 @@ func (s *pageStore) identify(seg segment, from int64, found []runKeyed) error {
 			found[i] = runKeyed{runKey{id.file, extent / extentsRun}, extent % extentsRun, true}
 			break
 		}
+	}
+	return nil
+}
+
+// has reports a page whose extent the backup has a copy of.
+func (s *pageStore) has(id pageID) bool {
+	run := s.places[runKey{id.file, id.page / 8 / extentsRun}]
+	return run != nil && run[id.page/8%extentsRun] != 0
+}
+
+// list counts pages that a table's list keeps. Each is one table's, so there are no more than the backup has.
+func (s *pageStore) list(pages int) error {
+	if s.listed.Add(int64(pages)) > s.copies.Load()+1<<16 {
+		s.listed.Add(-int64(pages))
+		return damaged("its tables' maps name more pages than it has")
 	}
 	return nil
 }
@@ -332,6 +352,9 @@ func (s *pageStore) mapPage(id pageID, kind byte, size int) ([]byte, error) {
 	b = slices.Clone(p[at+4 : at+4+size])
 	s.allocation.Lock()
 	defer s.allocation.Unlock()
+	if len(s.maps) >= keptMaps {
+		clear(s.maps)
+	}
 	s.maps[id] = b
 	return b, nil
 }
@@ -353,17 +376,13 @@ func (s *pageStore) live(id pageID) (bool, error) {
 	return states[id.page%pfsPages]&0x40 != 0, nil
 }
 
-// extents is a run of extents of one file.
-type extents struct {
-	file        uint16
-	first, last uint32
-}
-
-// unitPages are the pages of an allocation unit, by its own map.
+// unitPages are the pages of an allocation unit, by its own maps: each the page it is on, by the first page it is of.
 type unitPages struct {
 	singles []pageID
-	runs    []extents
+	maps    []unitMap
 }
+
+type unitMap struct{ of, on pageID }
 
 // pagesOf follows a unit's chain of maps. unit is the unit's id as its pages have it.
 func (s *pageStore) pagesOf(first pageID, unit uint64) (out unitPages, err error) {
@@ -400,21 +419,15 @@ func (s *pageStore) pagesOf(first pageID, unit uint64) (out unitPages, err error
 				}
 			}
 		}
-		b := p[bits+4 : bits+4+bitmapSize]
-		for i := range uint32(gamPages / 8) {
-			if b[i/8]>>(i%8)&1 == 0 {
-				continue
-			}
-			extent := start.page/8 + i
-			if last := len(out.runs) - 1; last >= 0 && out.runs[last].file == start.file && out.runs[last].last+1 == extent {
-				out.runs[last].last = extent
-			} else {
-				out.runs = append(out.runs, extents{start.file, extent, extent})
-			}
+		if bits < pageHeader || bits+4+bitmapSize > pageSize {
+			return out, damaged("the map on page %s is not whole", at)
 		}
+		out.maps = append(out.maps, unitMap{start, at})
 		at = p.next()
 	}
-	slices.SortFunc(out.runs, func(a, b extents) int { return cmp.Or(cmp.Compare(a.file, b.file), cmp.Compare(a.first, b.first)) })
+	slices.SortFunc(out.maps, func(a, b unitMap) int {
+		return cmp.Or(cmp.Compare(a.of.file, b.of.file), cmp.Compare(a.of.page, b.of.page))
+	})
 	return out, nil
 }
 
@@ -428,7 +441,7 @@ func reserved(page uint32) bool {
 }
 
 // each calls with every page of a unit that is in use, by its place in the database.
-func (s *pageStore) each(pages unitPages, call func(id pageID) error) error {
+func (s *pageStore) each(ctx context.Context, pages unitPages, call func(id pageID) error) error {
 	visit := func(id pageID) error {
 		if reserved(id.page) {
 			return nil
@@ -444,15 +457,23 @@ func (s *pageStore) each(pages unitPages, call func(id pageID) error) error {
 			return err
 		}
 	}
-	for _, run := range pages.runs {
-		for extent := run.first; ; extent++ {
-			for i := range uint32(8) {
-				if err := visit(pageID{run.file, extent*8 + i}); err != nil {
+	for _, m := range pages.maps {
+		p, err := s.typed(m.on, pageIAM)
+		if err != nil {
+			return err
+		}
+		b := p[p.slot(1)+4:][:bitmapSize]
+		for i := range uint32(gamPages / 8) {
+			if i%4096 == 0 && ctx.Err() != nil {
+				return ctx.Err()
+			}
+			if b[i/8]>>(i%8)&1 == 0 {
+				continue
+			}
+			for n := range uint32(8) {
+				if err := visit(pageID{m.of.file, m.of.page + i*8 + n}); err != nil {
 					return err
 				}
-			}
-			if extent == run.last {
-				break
 			}
 		}
 	}

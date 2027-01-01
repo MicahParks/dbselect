@@ -129,7 +129,10 @@ func (*source) Grown(context.Context, int) (bool, error) { return false, nil }
 
 func (s *source) Close() { _ = s.file.Close() }
 
-var _ filedb.Growing = (*source)(nil)
+var (
+	_ filedb.Growing  = (*source)(nil)
+	_ filedb.Changing = (*table)(nil)
+)
 
 // kinds are what SQL has for each of Access's types, and what the grid shows a value as.
 var kinds = map[accessfile.Type]struct {
@@ -202,6 +205,9 @@ func (t *table) Comment() string {
 	}
 	return out
 }
+
+// Changed is an error once the file is no longer the one that was opened.
+func (t *table) Changed() error { return t.source.file.Changed() }
 
 func (t *table) Scan(ctx context.Context, from int64) (filedb.Rows, error) {
 	return t.scan(ctx, from)

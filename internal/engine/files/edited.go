@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"maps"
+	"math"
 	"slices"
 	"strconv"
 	"strings"
@@ -225,6 +226,8 @@ type edits struct {
 	told bool
 
 	rows []editedRow
+	// typed are the edited cells of the rows that are known, by column, in the sheet's order.
+	typed [][]typedCell
 	// claimed are the loose keys of the rows whose number does not say which they are: an exported row of one may be there.
 	claimed map[string]bool
 	// placed are the exported rows that are where they were, and present those that are in the sheet some other way.
@@ -241,7 +244,7 @@ func (s *sheet) readEdited(ctx context.Context, t *csvTable, columns []engine.Ed
 		sheet: s, was: was, columns: columns, compared: len(columns), marked: s.marks(t) >= 0, key: key,
 		at: make([]int, len(columns)), holds: make([]editbook.Holds, len(columns)),
 		named: make(map[string]int, was.Len()), loose: make(map[string][]int, was.Len()),
-		claimed: map[string]bool{}, placed: map[int]bool{}, present: map[int]bool{}, doubted: map[int]bool{},
+		typed: make([][]typedCell, len(columns)), claimed: map[string]bool{}, placed: map[int]bool{}, present: map[int]bool{}, doubted: map[int]bool{},
 	}
 	if at := slices.IndexFunc(columns, func(c engine.EditedColumn) bool { return c.Name == "" }); at >= 0 {
 		e.compared = at
@@ -568,6 +571,18 @@ func (e *edits) walk(ctx context.Context, t *csvTable) error {
 		if at >= 0 && r.Edit.Why == "" {
 			r.Edit.Why, r.Edit.Column = "the cell is merged with others, which leaves it no value of its own: unmerge it", at
 		}
+		if r.known != 0 && !r.apart && !as {
+			for i, c := range cells {
+				if !kept[i] && !e.columns[i].Key && e.at[i] >= 0 {
+					by, ok := editbook.Step(e.holds[i].Kind, &old[e.at[i]], c)
+					if !ok {
+						by = math.NaN()
+					}
+					e.typed[i] = append(e.typed[i], typedCell{row: int32(len(e.rows)), now: looseSum(editbook.LooseCell(e.holds[i].Kind, c)), by: by})
+					held += 32
+				}
+			}
+		}
 		if held > mostEdited {
 			wrong = fmt.Errorf("the sheet holds more than %d MB", mostEdited>>20)
 			return false
@@ -691,6 +706,9 @@ func hasKey(k []byte) bool { return len(k) > 0 && k[0] != 0 }
 // settle tells the rows whose keys were not exported apart, new ones from those whose key was changed or lost, adds the
 // exported rows the sheet no longer has, and sorts them all by their keys.
 func (e *edits) settle(ctx context.Context) ([]editedRow, error) {
+	if err := e.rearranged(ctx); err != nil {
+		return nil, err
+	}
 	e.moved()
 	// there counts the rows of each key, and held those that have it with the values it was exported with.
 	there, held := make(map[string]int, len(e.rows)), make(map[string]int, len(e.rows))

@@ -97,7 +97,8 @@ type Writer struct {
 
 	record packed
 	sum    hash.Hash
-	bytes  int64
+	// bytes are the values', and kept what the hidden sheet has of them.
+	bytes, kept int64
 }
 
 // packed is a part of the workbook that is written after the one whose rows come at once with its own.
@@ -262,6 +263,12 @@ func (w *Writer) write(values [][]byte) error {
 			}
 		}
 		hashed(w.sum, kept)
+		if kept != "" {
+			w.kept += keptSize(kept)
+		}
+	}
+	if w.kept > mostKept {
+		return ErrBytes
 	}
 	numberCell(b, xlsxfile.Letters(len(w.of.Columns)+1)+line, 0, float64(w.rows))
 	b.WriteString(`</row>`)

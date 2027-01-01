@@ -76,8 +76,7 @@ func appendWide(out, b []byte) []byte {
 // text appends a value's text as UTF-8.
 func (f *File) text(out, b []byte) ([]byte, error) {
 	if f.encoding != nil {
-		text, err := f.encoding.NewDecoder().Bytes(b)
-		return append(out, text...), err
+		return f.decode(out, b)
 	}
 	b, packed := bytes.CutPrefix(b, []byte{0xff, 0xfe})
 	if !packed {
@@ -105,6 +104,26 @@ func (f *File) name(b []byte) string {
 	if f.encoding == nil {
 		return decodeWide(b)
 	}
-	text, _ := f.encoding.NewDecoder().Bytes(b)
+	text, _ := f.decode(nil, b)
 	return string(text)
+}
+
+// decode appends the text of a code page. A byte that is no letter of a page of one byte each is the control character
+// of its number, as Windows has it; of any other page it is an error.
+func (f *File) decode(out, b []byte) ([]byte, error) {
+	if page, ok := f.encoding.(*charmap.Charmap); ok {
+		for _, c := range b {
+			r := page.DecodeByte(c)
+			if r == utf8.RuneError {
+				r = rune(c)
+			}
+			out = utf8.AppendRune(out, r)
+		}
+		return out, nil
+	}
+	text, err := f.encoding.NewDecoder().Bytes(b)
+	if err == nil && bytes.ContainsRune(text, utf8.RuneError) {
+		err = damaged("a text has bytes that are no letter of the file's code page")
+	}
+	return append(out, text...), err
 }

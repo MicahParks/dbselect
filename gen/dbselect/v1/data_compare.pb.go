@@ -2391,6 +2391,8 @@ type DataEdits struct {
 	xxx_hidden_FirstNumber      *string                `protobuf:"bytes,8,opt,name=first_number,json=firstNumber"`
 	xxx_hidden_Unproven         uint64                 `protobuf:"varint,9,opt,name=unproven"`
 	xxx_hidden_Withheld         uint64                 `protobuf:"varint,10,opt,name=withheld"`
+	xxx_hidden_Moved            *[]*RoundedColumn      `protobuf:"bytes,11,rep,name=moved"`
+	xxx_hidden_Covered          uint64                 `protobuf:"varint,12,opt,name=covered"`
 	XXX_raceDetectHookData      protoimpl.RaceDetectHookData
 	XXX_presence                [1]uint32
 	unknownFields               protoimpl.UnknownFields
@@ -2497,53 +2499,78 @@ func (x *DataEdits) GetWithheld() uint64 {
 	return 0
 }
 
+func (x *DataEdits) GetMoved() []*RoundedColumn {
+	if x != nil {
+		if x.xxx_hidden_Moved != nil {
+			return *x.xxx_hidden_Moved
+		}
+	}
+	return nil
+}
+
+func (x *DataEdits) GetCovered() uint64 {
+	if x != nil {
+		return x.xxx_hidden_Covered
+	}
+	return 0
+}
+
 func (x *DataEdits) SetChangedByExcel(v []*RoundedColumn) {
 	x.xxx_hidden_ChangedByExcel = &v
 }
 
 func (x *DataEdits) SetConflicts(v uint64) {
 	x.xxx_hidden_Conflicts = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 10)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 12)
 }
 
 func (x *DataEdits) SetChangedElsewhere(v uint64) {
 	x.xxx_hidden_ChangedElsewhere = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 10)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 12)
 }
 
 func (x *DataEdits) SetNotExported(v uint64) {
 	x.xxx_hidden_NotExported = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 10)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 12)
 }
 
 func (x *DataEdits) SetHidden(v uint64) {
 	x.xxx_hidden_Hidden = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 10)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 12)
 }
 
 func (x *DataEdits) SetFormulas(v uint64) {
 	x.xxx_hidden_Formulas = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 10)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 12)
 }
 
 func (x *DataEdits) SetNumbered(v uint64) {
 	x.xxx_hidden_Numbered = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 6, 10)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 6, 12)
 }
 
 func (x *DataEdits) SetFirstNumber(v string) {
 	x.xxx_hidden_FirstNumber = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 7, 10)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 7, 12)
 }
 
 func (x *DataEdits) SetUnproven(v uint64) {
 	x.xxx_hidden_Unproven = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 8, 10)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 8, 12)
 }
 
 func (x *DataEdits) SetWithheld(v uint64) {
 	x.xxx_hidden_Withheld = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 9, 10)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 9, 12)
+}
+
+func (x *DataEdits) SetMoved(v []*RoundedColumn) {
+	x.xxx_hidden_Moved = &v
+}
+
+func (x *DataEdits) SetCovered(v uint64) {
+	x.xxx_hidden_Covered = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 11, 12)
 }
 
 func (x *DataEdits) HasConflicts() bool {
@@ -2609,6 +2636,13 @@ func (x *DataEdits) HasWithheld() bool {
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 9)
 }
 
+func (x *DataEdits) HasCovered() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 11)
+}
+
 func (x *DataEdits) ClearConflicts() {
 	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 1)
 	x.xxx_hidden_Conflicts = 0
@@ -2654,6 +2688,11 @@ func (x *DataEdits) ClearWithheld() {
 	x.xxx_hidden_Withheld = 0
 }
 
+func (x *DataEdits) ClearCovered() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 11)
+	x.xxx_hidden_Covered = 0
+}
+
 type DataEdits_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
@@ -2672,10 +2711,14 @@ type DataEdits_builder struct {
 	// numbered are the new rows without a key, and first_number the first of the numbers they are given.
 	Numbered    *uint64
 	FirstNumber *string
-	// unproven are the differences of rows known by their key alone, and withheld the exported rows that are not in the
+	// unproven are the differences of rows that may not be the ones their values are of, and withheld the exported rows that are not in the
 	// sheet as they were, and that are no deletes since they may be there under another key or in another sheet.
 	Unproven *uint64
 	Withheld *uint64
+	// moved are the unproven values that may be another row's, a column each, since cells were sorted, moved, or pasted
+	// without the rest of their rows. covered are the updates of rows filled at once of which the sheet hides some.
+	Moved   []*RoundedColumn
+	Covered *uint64
 }
 
 func (b0 DataEdits_builder) Build() *DataEdits {
@@ -2684,40 +2727,45 @@ func (b0 DataEdits_builder) Build() *DataEdits {
 	_, _ = b, x
 	x.xxx_hidden_ChangedByExcel = &b.ChangedByExcel
 	if b.Conflicts != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 10)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 12)
 		x.xxx_hidden_Conflicts = *b.Conflicts
 	}
 	if b.ChangedElsewhere != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 10)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 12)
 		x.xxx_hidden_ChangedElsewhere = *b.ChangedElsewhere
 	}
 	if b.NotExported != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 10)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 12)
 		x.xxx_hidden_NotExported = *b.NotExported
 	}
 	if b.Hidden != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 10)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 12)
 		x.xxx_hidden_Hidden = *b.Hidden
 	}
 	if b.Formulas != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 10)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 12)
 		x.xxx_hidden_Formulas = *b.Formulas
 	}
 	if b.Numbered != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 6, 10)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 6, 12)
 		x.xxx_hidden_Numbered = *b.Numbered
 	}
 	if b.FirstNumber != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 7, 10)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 7, 12)
 		x.xxx_hidden_FirstNumber = b.FirstNumber
 	}
 	if b.Unproven != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 8, 10)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 8, 12)
 		x.xxx_hidden_Unproven = *b.Unproven
 	}
 	if b.Withheld != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 9, 10)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 9, 12)
 		x.xxx_hidden_Withheld = *b.Withheld
+	}
+	x.xxx_hidden_Moved = &b.Moved
+	if b.Covered != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 11, 12)
+		x.xxx_hidden_Covered = *b.Covered
 	}
 	return m0
 }
@@ -5500,7 +5548,7 @@ const file_dbselect_v1_data_compare_proto_rawDesc = "" +
 	"\fnot_compared\x18\v \x01(\x04R\vnotCompared\x12$\n" +
 	"\x0eno_sync_reason\x18\f \x01(\tR\fnoSyncReason\x12,\n" +
 	"\x05edits\x18\r \x01(\v2\x16.dbselect.v1.DataEditsR\x05edits\x12\x1a\n" +
-	"\bunproven\x18\x0e \x01(\bR\bunproven\"\xea\x02\n" +
+	"\bunproven\x18\x0e \x01(\bR\bunproven\"\xb6\x03\n" +
 	"\tDataEdits\x12D\n" +
 	"\x10changed_by_excel\x18\x01 \x03(\v2\x1a.dbselect.v1.RoundedColumnR\x0echangedByExcel\x12\x1c\n" +
 	"\tconflicts\x18\x02 \x01(\x04R\tconflicts\x12+\n" +
@@ -5512,7 +5560,9 @@ const file_dbselect_v1_data_compare_proto_rawDesc = "" +
 	"\ffirst_number\x18\b \x01(\tR\vfirstNumber\x12\x1a\n" +
 	"\bunproven\x18\t \x01(\x04R\bunproven\x12\x1a\n" +
 	"\bwithheld\x18\n" +
-	" \x01(\x04R\bwithheld\"?\n" +
+	" \x01(\x04R\bwithheld\x120\n" +
+	"\x05moved\x18\v \x03(\v2\x1a.dbselect.v1.RoundedColumnR\x05moved\x12\x18\n" +
+	"\acovered\x18\f \x01(\x04R\acovered\"?\n" +
 	"\rRoundedColumn\x12\x16\n" +
 	"\x06column\x18\x01 \x01(\tR\x06column\x12\x16\n" +
 	"\x06values\x18\x02 \x01(\x04R\x06values\"`\n" +
@@ -5661,27 +5711,28 @@ var file_dbselect_v1_data_compare_proto_depIdxs = []int32{
 	11, // 7: dbselect.v1.DataTableResult.rounded:type_name -> dbselect.v1.RoundedColumn
 	10, // 8: dbselect.v1.DataTableResult.edits:type_name -> dbselect.v1.DataEdits
 	11, // 9: dbselect.v1.DataEdits.changed_by_excel:type_name -> dbselect.v1.RoundedColumn
-	29, // 10: dbselect.v1.DataCompareDone.read_time:type_name -> google.protobuf.Timestamp
-	0,  // 11: dbselect.v1.DataDifference.kind:type_name -> dbselect.v1.DataDifferenceKind
-	17, // 12: dbselect.v1.DataDifference.source:type_name -> dbselect.v1.DataValue
-	17, // 13: dbselect.v1.DataDifference.target:type_name -> dbselect.v1.DataValue
-	14, // 14: dbselect.v1.DataDifference.repeat:type_name -> dbselect.v1.DataRepeat
-	16, // 15: dbselect.v1.DataDifference.not_compared:type_name -> dbselect.v1.DataNotCompared
-	15, // 16: dbselect.v1.DataRepeat.source:type_name -> dbselect.v1.DataRepeatedRow
-	15, // 17: dbselect.v1.DataRepeat.target:type_name -> dbselect.v1.DataRepeatedRow
-	17, // 18: dbselect.v1.DataRepeatedRow.values:type_name -> dbselect.v1.DataValue
-	17, // 19: dbselect.v1.DataNotCompared.value:type_name -> dbselect.v1.DataValue
-	19, // 20: dbselect.v1.DataTableSelection.kinds:type_name -> dbselect.v1.DataKindSelection
-	0,  // 21: dbselect.v1.DataKindSelection.kind:type_name -> dbselect.v1.DataDifferenceKind
-	20, // 22: dbselect.v1.DataCascades.cascades:type_name -> dbselect.v1.DataCascade
-	0,  // 23: dbselect.v1.DataSyncRefusal.kind:type_name -> dbselect.v1.DataDifferenceKind
-	25, // 24: dbselect.v1.DataSyncDone.tables:type_name -> dbselect.v1.SyncedDataTable
-	26, // 25: dbselect.v1.DataSyncDone.moved_sequences:type_name -> dbselect.v1.MovedSequence
-	26, // [26:26] is the sub-list for method output_type
-	26, // [26:26] is the sub-list for method input_type
-	26, // [26:26] is the sub-list for extension type_name
-	26, // [26:26] is the sub-list for extension extendee
-	0,  // [0:26] is the sub-list for field type_name
+	11, // 10: dbselect.v1.DataEdits.moved:type_name -> dbselect.v1.RoundedColumn
+	29, // 11: dbselect.v1.DataCompareDone.read_time:type_name -> google.protobuf.Timestamp
+	0,  // 12: dbselect.v1.DataDifference.kind:type_name -> dbselect.v1.DataDifferenceKind
+	17, // 13: dbselect.v1.DataDifference.source:type_name -> dbselect.v1.DataValue
+	17, // 14: dbselect.v1.DataDifference.target:type_name -> dbselect.v1.DataValue
+	14, // 15: dbselect.v1.DataDifference.repeat:type_name -> dbselect.v1.DataRepeat
+	16, // 16: dbselect.v1.DataDifference.not_compared:type_name -> dbselect.v1.DataNotCompared
+	15, // 17: dbselect.v1.DataRepeat.source:type_name -> dbselect.v1.DataRepeatedRow
+	15, // 18: dbselect.v1.DataRepeat.target:type_name -> dbselect.v1.DataRepeatedRow
+	17, // 19: dbselect.v1.DataRepeatedRow.values:type_name -> dbselect.v1.DataValue
+	17, // 20: dbselect.v1.DataNotCompared.value:type_name -> dbselect.v1.DataValue
+	19, // 21: dbselect.v1.DataTableSelection.kinds:type_name -> dbselect.v1.DataKindSelection
+	0,  // 22: dbselect.v1.DataKindSelection.kind:type_name -> dbselect.v1.DataDifferenceKind
+	20, // 23: dbselect.v1.DataCascades.cascades:type_name -> dbselect.v1.DataCascade
+	0,  // 24: dbselect.v1.DataSyncRefusal.kind:type_name -> dbselect.v1.DataDifferenceKind
+	25, // 25: dbselect.v1.DataSyncDone.tables:type_name -> dbselect.v1.SyncedDataTable
+	26, // 26: dbselect.v1.DataSyncDone.moved_sequences:type_name -> dbselect.v1.MovedSequence
+	27, // [27:27] is the sub-list for method output_type
+	27, // [27:27] is the sub-list for method input_type
+	27, // [27:27] is the sub-list for extension type_name
+	27, // [27:27] is the sub-list for extension extendee
+	0,  // [0:27] is the sub-list for field type_name
 }
 
 func init() { file_dbselect_v1_data_compare_proto_init() }
