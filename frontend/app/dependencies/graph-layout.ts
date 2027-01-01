@@ -28,6 +28,8 @@ const HEIGHT = 44;
 const HEIGHT_OWN = 58;
 /** MORE is the box that stands for what is not drawn yet. */
 const MORE = { width: 92, height: 26 };
+/** MANY is how many boxes are still ranked by the shortest lines in all, whose time grows with the square of them. */
+const MANY = 120;
 
 /** Box is a thing of the graph where it is drawn, by its top left: an object, or what stands for those not drawn. */
 export interface Box {
@@ -122,7 +124,8 @@ export function place(graph: Graph): GraphLayout {
     return { boxes: [], lines: [], width: 0, height: 0 };
   }
   const g = new dagre.graphlib.Graph();
-  g.setGraph({ rankdir: "LR", nodesep: 14, ranksep: 64, marginx: 32, marginy: 32 });
+  const ranker = graph.nodes.length > MANY ? "tight-tree" : "network-simplex";
+  g.setGraph({ rankdir: "LR", nodesep: 14, ranksep: 64, marginx: 32, marginy: 32, ranker });
   g.setDefaultEdgeLabel(() => ({}));
   const names = new Map<string, string>();
   for (const node of graph.nodes) {

@@ -179,6 +179,22 @@ describe("place", () => {
     expect(down.map((b) => b.node?.object.name)).toEqual(views.map((v) => v.object?.name));
   });
 
+  it("keeps each thing to the left of what it uses among many boxes", () => {
+    const views = Array.from({ length: 200 }, (_, i) => dep(named(VIEW, `v${i}`)));
+    const lists = new Map([[key(nodeId(orders), USED_BY), { level: level(...views) }]]);
+    for (let i = 0; i < 40; i++) {
+      const users = [dep(named(VIEW, `w${i}`)), dep(named(VIEW, `v${i * 5 + 1}`))];
+      lists.set(key(nodeId(named(VIEW, `v${i * 5}`)), USED_BY), { level: level(...users) });
+    }
+    const layout = place(build(orders, asked([...lists.keys()], { all: true, read: (k) => lists.get(k) }))); // prettier-ignore
+    const at = new Map(layout.boxes.map((b) => [b.id, b]));
+    expect(layout.boxes).toHaveLength(241);
+    for (const line of layout.lines) {
+      const [from, to] = [at.get(line.from)!, at.get(line.to)!];
+      expect(from.x + from.width).toBeLessThan(to.x);
+    }
+  });
+
   it("ends a long list with the box that stands for the rest of it", () => {
     const views = Array.from({ length: 30 }, (_, i) => dep(named(VIEW, `v${i}`)));
     const graph = build(orders, asked([], { read: (k) => (k === key(nodeId(orders), USED_BY) ? { level: level(...views) } : undefined) })); // prettier-ignore
