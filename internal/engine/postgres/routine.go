@@ -584,7 +584,7 @@ type kept struct {
 	owner string
 	// owned is a routine whose owner is the login.
 	owned bool
-	// ungranted is a routine whose grants were never changed from those a new one has.
+	// ungranted is a routine whose grants were never changed from PostgreSQL's own: everyone may run it.
 	ungranted bool
 	grants    []grant
 	// others counts its security labels and the extensions it depends on.
@@ -644,7 +644,8 @@ func (d *PostgreSQL) planRemake(ctx context.Context, tx pgx.Tx, routine *dbselec
 		now.grants = []grant{{}}
 	}
 	if was.ungranted {
-		was.grants = now.grants
+		// Everyone may run it, whatever ALTER DEFAULT PRIVILEGES gives a new one.
+		was.grants = []grant{{}}
 	}
 	back := putBack(p.Kind+" "+signature(schema, after[0]), was, now.grants, routine.GetComment())
 	for _, st := range back {

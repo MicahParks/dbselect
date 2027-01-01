@@ -1,6 +1,7 @@
 package dbml
 
 import (
+	"context"
 	"fmt"
 	"slices"
 	"strings"
@@ -8,9 +9,11 @@ import (
 
 // parser reads the file's elements. After its first error every token is the end of the file, so each loop ends.
 type parser struct {
+	ctx      context.Context
 	lexer    *lexer
 	ahead    []token
-	err      *Error
+	read     int
+	err      error
 	file     *File
 	tables   []*body
 	partials map[string]*body
@@ -67,8 +70,19 @@ func (p *parser) fail(at token, format string, args ...any) {
 	}
 }
 
+// stopped reports the caller gone, as the file's error.
+func (p *parser) stopped() bool {
+	if err := p.ctx.Err(); err != nil && p.err == nil {
+		p.err = err
+	}
+	return p.err != nil
+}
+
 func (p *parser) peek(n int) token {
 	for len(p.ahead) <= n && p.err == nil {
+		if p.read++; p.read%1024 == 0 && p.stopped() {
+			break
+		}
 		t, err := p.lexer.next()
 		if err != nil {
 			p.err = err
@@ -426,15 +440,18 @@ func (p *parser) columnType() Type {
 		}
 		b.WriteByte(')')
 	}
-	array := ""
+	arrays := 0
 	for p.at("[") && !p.peek(0).spaced && (p.peek(1).is("]") || p.peek(1).kind == kindNumber && p.peek(2).is("]")) {
-		p.next()
+		open := p.next()
 		if p.next().kind == kindNumber {
 			p.next()
 		}
-		array += "[]"
+		if arrays++; arrays > maxDepth {
+			p.fail(open, "a type is an array at most %d deep", maxDepth)
+			return Type{}
+		}
 	}
-	return Type{Text: b.String(), Array: array}
+	return Type{Text: b.String(), Array: strings.Repeat("[]", arrays)}
 }
 
 func (p *parser) defaultOf(s setting) *Default {
@@ -479,6 +496,20 @@ func (p *parser) text(s setting) string {
 	return s.value.text
 }
 
+// words is first and the words after it, a space between each two.
+func (p *parser) words(first string) string {
+	if p.peek(0).kind != kindWord {
+		return first
+	}
+	var b strings.Builder
+	b.WriteString(first)
+	for p.peek(0).kind == kindWord {
+		b.WriteByte(' ')
+		b.WriteString(p.next().text)
+	}
+	return b.String()
+}
+
 func (p *parser) settings() []setting {
 	open := p.peek(0)
 	if !p.take("[") {
@@ -487,10 +518,7 @@ func (p *parser) settings() []setting {
 	var out []setting
 	for !p.take("]") {
 		at := p.name("a setting")
-		key := strings.ToLower(at.text)
-		for p.peek(0).kind == kindWord {
-			key += " " + strings.ToLower(p.next().text)
-		}
+		key := strings.ToLower(p.words(at.text))
 		s := setting{at: at, key: key}
 		if p.take(":") {
 			s.valued = true
@@ -508,7 +536,10 @@ func (p *parser) settings() []setting {
 				s.value = p.value()
 			}
 		}
-		out = append(out, s)
+		if out = append(out, s); len(out) > maxParts {
+			p.fail(at, "a list holds more than %d settings", maxParts)
+			return nil
+		}
 		if t := p.peek(0); !p.take(",") && !p.at("]") {
 			if t.kind == kindEOF {
 				t = open
@@ -537,14 +568,17 @@ func (p *parser) value() token {
 			n.text = "-" + n.text
 		}
 		return n
-	case t.named():
-		for p.at(".") && t.kind == kindWord {
-			p.next()
-			t.text += "." + p.name("a name").text
+	case t.kind == kindWord:
+		if p.at(".") {
+			var b strings.Builder
+			b.WriteString(t.text)
+			for p.take(".") {
+				b.WriteByte('.')
+				b.WriteString(p.name("a name").text)
+			}
+			t.text = b.String()
 		}
-		for t.kind == kindWord && p.peek(0).kind == kindWord {
-			t.text += " " + p.next().text
-		}
+		t.text = p.words(t.text)
 	case t.kind == kindSign, t.kind == kindEOF:
 		p.fail(t, "expected the setting's value, found %s", t.shown())
 	}

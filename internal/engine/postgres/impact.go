@@ -65,16 +65,30 @@ JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
 WHERE n.nspname = $1 AND c.relname = $2 AND c.relkind IN ('r', 'p', 'v', 'm', 'f')`
 
 // impactColumnsSQL is what a rule asks of each column: its type, whether a valid check of the column alone says it is
-// never NULL, whether a check, an index, or a foreign key names it.
+// never NULL, whether a check or a foreign key names it, and whether an index uses it, or one PostgreSQL never keeps
+// through a new type: of an expression, of some of the rows, or not valid. An index counts on the tables that inherit
+// the column too.
 const impactColumnsSQL = `
+WITH RECURSIVE tree(oid) AS (
+  SELECT $1::oid
+  UNION SELECT i.inhrelid FROM tree JOIN pg_catalog.pg_inherits i ON i.inhparent = tree.oid),
+used AS (
+  SELECT h.attname, i.indexprs IS NOT NULL OR i.indpred IS NOT NULL OR NOT i.indisvalid AS computed
+  FROM tree
+  JOIN pg_catalog.pg_index i ON i.indrelid = tree.oid
+  JOIN pg_catalog.pg_attribute h ON h.attrelid = tree.oid AND h.attnum > 0 AND NOT h.attisdropped
+  WHERE h.attnum = ANY (i.indkey::int2[])
+     OR EXISTS (SELECT 1 FROM pg_catalog.pg_depend d
+                WHERE d.classid = 'pg_catalog.pg_class'::pg_catalog.regclass AND d.objid = i.indexrelid
+                  AND d.refclassid = 'pg_catalog.pg_class'::pg_catalog.regclass AND d.refobjid = tree.oid AND d.refobjsubid = h.attnum))
 SELECT a.attname, a.atttypid, a.atttypmod, (SELECT t.typtype = 'd' FROM pg_catalog.pg_type t WHERE t.oid = a.atttypid), a.attnotnull, a.attcollation,
        EXISTS (SELECT 1 FROM pg_catalog.pg_constraint k WHERE k.conrelid = a.attrelid AND k.contype = 'c' AND k.convalidated
                AND pg_catalog.pg_get_expr(k.conbin, k.conrelid) = '(' || pg_catalog.quote_ident(a.attname) || ' IS NOT NULL)'),
        EXISTS (SELECT 1 FROM pg_catalog.pg_constraint k WHERE k.conrelid = a.attrelid AND k.contype = 'c' AND a.attnum = ANY (k.conkey)),
-       EXISTS (SELECT 1 FROM pg_catalog.pg_index i WHERE i.indrelid = a.attrelid
-               AND (a.attnum = ANY (i.indkey::int2[]) OR i.indexprs IS NOT NULL OR i.indpred IS NOT NULL)),
+       EXISTS (SELECT 1 FROM used u WHERE u.attname = a.attname),
        EXISTS (SELECT 1 FROM pg_catalog.pg_constraint k WHERE k.contype = 'f'
-               AND (k.conrelid = a.attrelid AND a.attnum = ANY (k.conkey) OR k.confrelid = a.attrelid AND a.attnum = ANY (k.confkey)))
+               AND (k.conrelid = a.attrelid AND a.attnum = ANY (k.conkey) OR k.confrelid = a.attrelid AND a.attnum = ANY (k.confkey))),
+       EXISTS (SELECT 1 FROM used u WHERE u.attname = a.attname AND u.computed)
 FROM pg_catalog.pg_attribute a
 WHERE a.attrelid = $1 AND a.attnum > 0 AND NOT a.attisdropped`
 
@@ -83,6 +97,8 @@ type impactColumn struct {
 	mod                                        int32
 	domain                                     bool
 	notNull, proved, checked, indexed, foreign bool
+	// computed is a column of an index that is built again with it.
+	computed bool
 }
 
 // assessing is a table as its changes are judged against it.
@@ -117,7 +133,7 @@ func (d *PostgreSQL) Assess(ctx context.Context, schema, name string, changes []
 	err = d.each(ctx, impactColumnsSQL, oid, func(row pgx.CollectableRow) error {
 		var column string
 		var c impactColumn
-		if err := row.Scan(&column, &c.oid, &c.mod, &c.domain, &c.notNull, &c.collation, &c.proved, &c.checked, &c.indexed, &c.foreign); err != nil {
+		if err := row.Scan(&column, &c.oid, &c.mod, &c.domain, &c.notNull, &c.collation, &c.proved, &c.checked, &c.indexed, &c.foreign, &c.computed); err != nil {
 			return err
 		}
 		a.columns[column] = c
@@ -333,6 +349,9 @@ func (a assessing) retype(ctx context.Context, from impactColumn, dataType strin
 		return engine.NotKnown("The column's collation changes with its type, and dbSelect has not measured that."), nil
 	case (from.indexed || from.foreign) && to.oid != from.oid && !texts:
 		return engine.NotKnown("The column is in an index or a foreign key, and dbSelect has not measured whether it is built again."), nil
+	case from.computed:
+		return engine.Gentler(works(indexes, accessExclusive, "The new type stores the column as it is, but an index of an expression or of some of the rows uses the column, so PostgreSQL builds that index again."),
+			"Drop that index first, change the type, then make the index again with CREATE INDEX CONCURRENTLY. Queries go without it meanwhile."), nil
 	case from.checked:
 		return works(scans, accessExclusive, "The new type stores the column as it is, but a check names the column, so every row is read to check it again."), nil
 	}

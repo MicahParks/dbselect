@@ -20,7 +20,7 @@ var fileWords = FileWords{
 
 func compareText(t *testing.T, text string, target *SchemaSnapshot, w FileWords) ([]*dbselectv1.SchemaDifference, *dbselectv1.SchemaFileReport) {
 	t.Helper()
-	file, err := dbml.Parse(text)
+	file, err := dbml.Parse(t.Context(), text)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -265,7 +265,7 @@ Table z {
 	if !strings.HasPrefix(text, report.GetComment()) || report.GetTables() != 2 || report.GetNotes() != 1 {
 		t.Errorf("report %s", report)
 	}
-	file, err := dbml.Parse(text)
+	file, err := dbml.Parse(t.Context(), text)
 	if err != nil {
 		t.Fatal(err)
 	}

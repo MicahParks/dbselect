@@ -71,6 +71,10 @@ var depsSetup = []string{
 	// The name stands in deps2 for another table, so what names it bare there does not mean deps.orders.
 	"CREATE TABLE deps2.orders (total int)",
 	"CREATE FUNCTION deps2.other_total() RETURNS int LANGUAGE sql AS $$ SELECT sum(total)::int FROM deps2.orders $$",
+	// No table of deps2 is order_lines, so which one this means is the caller's search_path to say; the next one's is set.
+	"CREATE FUNCTION deps2.bare_notes() RETURNS bigint LANGUAGE plpgsql AS $$ BEGIN RETURN (SELECT count(note) FROM order_lines); END $$",
+	"CREATE FUNCTION deps2.pathed_notes() RETURNS bigint LANGUAGE plpgsql SET search_path = deps2 AS $$ BEGIN RETURN (SELECT count(note) FROM order_lines); END $$",
+	"CREATE FUNCTION deps2.bare_orders() RETURNS int LANGUAGE plpgsql AS $$ BEGIN RETURN (SELECT count(total) FROM orders); END $$",
 	"CREATE TABLE deps.events (id int, amount int, day int) PARTITION BY RANGE (day)",
 	"CREATE TABLE deps.events_1 PARTITION OF deps.events FOR VALUES FROM (1) TO (10)",
 	"CREATE INDEX events_1_amount ON deps.events_1 (amount)",
@@ -156,7 +160,8 @@ func depsLists(rows bool) []enginetest.DependencyList {
 		{Of: enginetest.Object(depType, "deps", "state"), Want: []string{"column deps.orders.state recorded", "default deps.orders.state recorded", "view deps.all_orders recorded"}},
 		{Of: depPart(depKey, "orders", "orders_code_key"), Want: []string{"foreign key deps2.invoices.invoices_order_fk recorded"}},
 		{Of: depPart(depIndex, "customers", "customers_name_idx"), Want: []string{"foreign key deps2.invoices.invoices_customer_fk recorded"}},
-		{Of: enginetest.Object(depTable, "deps2", "orders"), Want: []string{"function deps2.other_total() (total) named"}},
+		{Of: enginetest.Object(depTable, "deps2", "orders"), Want: []string{"function deps2.other_total() (total) named", "function deps2.bare_orders() (total) named"}},
+		{Of: enginetest.Object(depTable, "deps", "order_lines"), Column: "note", Want: []string{"function deps2.bare_notes() (note) named"}},
 		{Of: enginetest.Object(depTable, "deps", "tracked"), Want: []string{
 			"key deps.tracked.tracked_pkey (id) recorded", "statistics object deps.tracked_stats (a, b) recorded", "rule deps.tracked.tracked_log (a) recorded", publication,
 		}},
@@ -195,6 +200,7 @@ func depsChanges(generatedGoes bool) []enginetest.DependencyChange {
 	tracked := enginetest.Object(depTable, "deps", "tracked")
 	_, publication := published(!generatedGoes)
 	changes := []enginetest.DependencyChange{
+		{Of: enginetest.Object(depTable, "deps", "order_lines"), Column: "note", Want: []string{"function deps2.bare_notes() (note) named unknown"}},
 		{Of: tracked, Want: []string{
 			"key deps.tracked.tracked_pkey (id) recorded goes", "statistics object deps.tracked_stats (a, b) recorded goes", "rule deps.tracked.tracked_log (a) recorded goes", publication + " goes",
 		}},

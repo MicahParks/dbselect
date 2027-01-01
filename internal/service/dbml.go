@@ -53,15 +53,15 @@ func (s *Service) compareDBML(ctx context.Context, req *dbselectv1.CompareSchema
 	if req.GetTarget().GetSchema() == "" {
 		return nil, connect.NewError(connect.CodeInvalidArgument, "a compare needs a schema on each side")
 	}
-	file, problem, err := readDBML(req.GetDbml().GetPath())
+	ctx, cancel := queryContext(ctx, s.store)
+	defer cancel()
+	file, problem, err := readDBML(ctx, req.GetDbml().GetPath())
 	if err != nil {
 		return nil, err
 	}
 	if problem != nil {
 		return dbselectv1.CompareSchemasResponse_builder{File: dbselectv1.SchemaFileReport_builder{Problem: problem}.Build()}.Build(), nil
 	}
-	ctx, cancel := queryContext(ctx, s.store)
-	defer cancel()
 	listed, snapshot, err := readSchema(ctx, target, req.GetTarget().GetSchema())
 	if err != nil {
 		return nil, err
@@ -86,7 +86,7 @@ func (s *Service) compareDBML(ctx context.Context, req *dbselectv1.CompareSchema
 }
 
 // readDBML reads the file at path, or is what keeps it from being compared.
-func readDBML(path string) (*dbml.File, *dbselectv1.SchemaFileProblem, error) {
+func readDBML(ctx context.Context, path string) (*dbml.File, *dbselectv1.SchemaFileProblem, error) {
 	text, problem, err := readSideFile(path, dbml.MaxSize)
 	if text == nil {
 		return nil, problem, err
@@ -94,9 +94,11 @@ func readDBML(path string) (*dbml.File, *dbselectv1.SchemaFileProblem, error) {
 	if !utf8.Valid(text) {
 		return nil, fileProblem(unreadable, "it is not UTF-8 text"), nil
 	}
-	file, err := dbml.Parse(string(text))
+	file, err := dbml.Parse(ctx, string(text))
 	var place *dbml.Error
 	switch {
+	case err != nil && ctx.Err() != nil:
+		return nil, nil, ctx.Err()
 	case errors.As(err, &place):
 		found := fileProblem(unreadable, place.Message)
 		found.SetLine(uint32(place.Line))

@@ -124,6 +124,8 @@ Foreign keys are switched off during a rebuild, so rows of other tables that ref
 
 If a row no longer finds the row it references, or a referenced key is gone, nothing changes. The error names the rows.
 
+A rebuild copies every row or changes nothing. If two rows become equal under a unique key, as `'1'` and `'01'` do in an `INTEGER` column, the change is refused. That holds even if the key's conflict clause is `REPLACE` or `IGNORE`.
+
 ### Drop a table
 
 SQLite deletes a table's rows before it drops the table, so the rows of other tables that reference them decide what the drop does. To tell you, the **Drop table** dialog reads every table with a foreign key to the table, whole, for up to two seconds.

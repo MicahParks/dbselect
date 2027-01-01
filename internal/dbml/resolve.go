@@ -1,6 +1,7 @@
 package dbml
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 )
@@ -13,10 +14,10 @@ const public = "public"
 func (p *parser) resolve() {
 	p.openSchema()
 	for _, b := range p.tables {
-		p.inject(b)
-		if p.err != nil {
+		if p.stopped() {
 			return
 		}
+		p.inject(b)
 	}
 	tables := p.byName()
 	p.types()
@@ -45,7 +46,7 @@ func (p *parser) resolve() {
 	}
 	for _, r := range p.refs {
 		left, right := find(r.left), find(r.right)
-		if p.err != nil {
+		if p.stopped() {
 			return
 		}
 		p.relate(r, left, right, false)
@@ -54,7 +55,7 @@ func (p *parser) resolve() {
 		for _, c := range t.Columns {
 			for _, r := range c.refs {
 				to := find(r.to)
-				if p.err != nil {
+				if p.stopped() {
 					return
 				}
 				own := endpoint{at: r.at, table: t.Name, columns: []string{c.Name}}
@@ -142,7 +143,7 @@ func (p *parser) inject(b *body) {
 				p.fail(inner.partial, "a partial holds no other partial")
 				return
 			}
-			if p.spend(part.partial, inner.column); p.err != nil {
+			if !p.spend(part.partial, sizeOf(inner.column)) {
 				return
 			}
 			best[inner.column.Name] = i
@@ -175,21 +176,33 @@ func (p *parser) inject(b *body) {
 			}
 		}
 	}
+	at := token{line: b.Line, column: 1}
+	held := map[string]bool{}
+	if len(from) > 0 {
+		for _, index := range b.Indexes {
+			held[index.key()] = true
+		}
+	}
 	for _, partial := range from {
 		for _, index := range partial.Indexes {
-			p.injected += 64
-			if !slices.ContainsFunc(b.Indexes, func(i *Index) bool { return sameIndex(i, index) }) {
+			k := index.key()
+			if !p.spend(at, 64+len(k)) {
+				return
+			}
+			if !held[k] {
+				held[k] = true
 				b.Indexes = append(b.Indexes, index)
 			}
 		}
-		p.injected += 64 * len(partial.Checks)
 		for _, c := range partial.Checks {
-			p.injected += len(c.Expression)
+			if !p.spend(at, 64+len(c.Expression)) {
+				return
+			}
+			b.Checks = append(b.Checks, c)
 		}
-		b.Checks = append(b.Checks, partial.Checks...)
 	}
-	if len(b.Columns)+len(b.Indexes)+len(b.Checks) > maxParts || p.injected > maxInjected {
-		p.fail(token{line: b.Line, column: 1}, "%s and its partials hold more than dbSelect reads", b.Name)
+	if len(b.Columns)+len(b.Indexes)+len(b.Checks) > maxParts {
+		p.fail(at, "%s and its partials hold more than dbSelect reads", b.Name)
 		return
 	}
 	if len(b.Columns) == 0 {
@@ -210,22 +223,33 @@ func (p *parser) inject(b *body) {
 	}
 }
 
-// spend counts a column a partial puts in a table.
-func (p *parser) spend(at token, c *Column) {
-	p.injected += 64 + len(c.Name) + len(c.Type.Text) + len(c.Note) + 64*len(c.refs)
-	if c.Default != nil {
-		p.injected += len(c.Default.Text)
-	}
-	for _, check := range c.Checks {
-		p.injected += 64 + len(check.Expression)
-	}
-	if p.injected > maxInjected {
+// spend counts what a partial puts in a table, and reports whether the file may hold it.
+func (p *parser) spend(at token, size int) bool {
+	if p.injected += size; p.injected > maxInjected {
 		p.fail(at, "the file's partials hold more than dbSelect reads")
 	}
+	return p.err == nil
 }
 
-func sameIndex(a, b *Index) bool {
-	return a.PrimaryKey == b.PrimaryKey && a.Unique == b.Unique && a.Method == b.Method && slices.Equal(a.Parts, b.Parts)
+func sizeOf(c *Column) int {
+	size := 64 + len(c.Name) + len(c.Type.Text) + len(c.Type.Array) + len(c.Note) + 64*len(c.refs)
+	if c.Default != nil {
+		size += len(c.Default.Text)
+	}
+	for _, check := range c.Checks {
+		size += 64 + len(check.Expression)
+	}
+	return size
+}
+
+// key is the same for two indexes that differ in no more than their name.
+func (i *Index) key() string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "%t %t %q", i.PrimaryKey, i.Unique, i.Method)
+	for _, part := range i.Parts {
+		fmt.Fprintf(&b, " %t %t %d:%s", part.Expression, part.Descending, len(part.Text), part.Text)
+	}
+	return b.String()
 }
 
 // types finds the enum a column's type names: by its alias, or its schema and name.

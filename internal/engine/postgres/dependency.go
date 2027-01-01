@@ -19,7 +19,7 @@ import (
 
 var _ engine.DependencyReader = (*PostgreSQL)(nil)
 
-const notSeen = "On PostgreSQL a PL/pgSQL body is read as text, never recorded, and one written in C is not read."
+const notSeen = "On PostgreSQL a PL/pgSQL body is read as text, never recorded, and one written in C is not read. A name in a body without its schema is whatever search_path finds as it runs, so one may be missed here or wrong."
 
 // The catalogs a dependency is told by. An oid is unique only within one, so an address is both.
 const (
@@ -492,10 +492,13 @@ var scan = engine.NameScan{Syntax: sqlsplit.PostgreSQL, Same: func(n sqlsplit.Na
 	return n.Text == want && n.Quoted || !n.Quoted && strings.ToLower(n.Text) == want
 }}
 
+// routinePathSQL is the search_path the routine p sets for itself, NULL where the caller's stands.
+const routinePathSQL = `(SELECT pg_catalog.substr(s.s, pg_catalog.length('search_path=') + 1) FROM pg_catalog.unnest(p.proconfig) s(s) WHERE s.s LIKE 'search\_path=%')`
+
 // bodiesSQL is the routines whose body is text that holds $1, or that a trigger on $2 runs: a BEGIN ATOMIC body's
 // names are recorded. $3 is a text the body must hold too.
 const bodiesSQL = `
-SELECT n.nspname, p.proname, ` + routineIDSQL + `, p.prokind::text, p.prosrc, COALESCE(pg_catalog.array_to_string(p.proconfig, ' '), ''),
+SELECT n.nspname, p.proname, ` + routineIDSQL + `, p.prokind::text, p.prosrc, ` + routinePathSQL + `,
        EXISTS (SELECT FROM pg_catalog.pg_trigger t WHERE t.tgfoid = p.oid AND t.tgrelid = $2)
 FROM pg_catalog.pg_proc p
 JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
@@ -523,23 +526,34 @@ func (d *DB) namedIn(ctx context.Context, q engine.DependencyQuery, at address) 
 	if err != nil {
 		return nil, err
 	}
+	holders, err := d.holders(ctx, at.class, q.Object.GetName())
+	if err != nil {
+		return nil, err
+	}
 	rows, err := d.pool.Query(ctx, bodiesSQL, q.Object.GetName(), at.oid, q.Column)
 	if err != nil {
 		return nil, fmt.Errorf("failed to read the routines' bodies: %w", err)
 	}
 	defer rows.Close()
-	var texts []engine.Text
+	// loose are the texts whose unqualified names the caller's search_path decides, where no schema nearer has the name.
+	var texts, loose []engine.Text
 	for rows.Next() {
-		var schema, name, id, prokind, body, settings string
+		var schema, name, id, prokind, body string
+		var path *string
 		var triggers bool
-		if err := rows.Scan(&schema, &name, &id, &prokind, &body, &settings, &triggers); err != nil {
+		if err := rows.Scan(&schema, &name, &id, &prokind, &body, &path, &triggers); err != nil {
 			return nil, err
 		}
-		t := engine.Text{Object: engine.RoutineObject(schema, name, id, prokinds[prokind]), Text: body, Bare: d.reaches(schema, settings)}
+		reaches := d.reaches(schema, path)
+		t := engine.Text{Object: engine.RoutineObject(schema, name, id, prokinds[prokind]), Text: body, Bare: reaches}
 		if triggers && q.Column != "" {
 			t.On.Schema, t.On.Name = q.Object.GetSchema(), q.Object.GetName()
 		}
 		texts = append(texts, t)
+		if path == nil && !slices.Contains(holders, "pg_catalog") && !reaches(q.Object.GetSchema()) && !slices.ContainsFunc(holders, reaches) {
+			t.Bare = func(string) bool { return true }
+			loose = append(loose, t)
+		}
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -557,15 +571,52 @@ func (d *DB) namedIn(ctx context.Context, q engine.DependencyQuery, at address) 
 			dep.SetEffect(dbselectv1.DependencyEffect_DEPENDENCY_EFFECT_UNKNOWN)
 		}
 	}
+	sure := map[string]bool{}
+	for _, dep := range out {
+		sure[engine.DependencyKey(dep.GetObject())] = true
+	}
+	for _, dep := range scan.NamedIn(loose, q.Object, columns, q.Column) {
+		if sure[engine.DependencyKey(dep.GetObject())] {
+			continue
+		}
+		dep.SetNote("names it without its schema, so search_path decides what it means")
+		if q.Change != (engine.DependencyChange{}) {
+			dep.SetEffect(dbselectv1.DependencyEffect_DEPENDENCY_EFFECT_UNKNOWN)
+		}
+		out = append(out, dep)
+	}
 	return out, nil
 }
 
-// reaches is the schemas a routine's unqualified names may be of: its own, the default one, and those its own
+// holders are the schemas that have a relation, or a routine, of that name. PostgreSQL looks in pg_catalog before any
 // search_path names.
-func (d *DB) reaches(own, settings string) func(string) bool {
-	return func(schema string) bool {
-		return schema == own || schema == cmp.Or(d.info.DefaultSchema, "public") || strings.Contains(settings, "search_path=") && strings.Contains(settings, schema)
+func (d *DB) holders(ctx context.Context, class, name string) ([]string, error) {
+	sql := "SELECT DISTINCT n.nspname::text FROM pg_catalog.pg_class x JOIN pg_catalog.pg_namespace n ON n.oid = x.relnamespace WHERE x.relname = $1"
+	if class == classRoutine {
+		sql = "SELECT DISTINCT n.nspname::text FROM pg_catalog.pg_proc x JOIN pg_catalog.pg_namespace n ON n.oid = x.pronamespace WHERE x.proname = $1"
 	}
+	rows, err := d.pool.Query(ctx, sql, name)
+	if err != nil {
+		return nil, fmt.Errorf("failed to read the schemas that have the name: %w", err)
+	}
+	return pgx.CollectRows(rows, pgx.RowTo[string])
+}
+
+// reaches is the schemas a routine's unqualified names may be of: those of the search_path it sets, or else its own and
+// the default one.
+func (d *DB) reaches(own string, path *string) func(string) bool {
+	schemas := []string{own, cmp.Or(d.info.DefaultSchema, "public")}
+	if path != nil {
+		schemas = nil
+		for _, chain := range scan.Chains(*path) {
+			name := chain[0].Text
+			if !chain[0].Quoted {
+				name = strings.ToLower(name)
+			}
+			schemas = append(schemas, name)
+		}
+	}
+	return func(schema string) bool { return slices.Contains(schemas, schema) }
 }
 
 // partsSQL is what a table is made of that may use something: its constraints, defaults, indexes, triggers, policies,
@@ -677,9 +728,10 @@ func byPart(parts []address, described map[address]described, of *dbselectv1.Dep
 
 // namesOf is what a routine's body names, where the body is text.
 func (d *DB) namesOf(ctx context.Context, object *dbselectv1.DependencyObject, at address) ([]*dbselectv1.Dependency, error) {
-	var body, settings string
-	err := d.pool.QueryRow(ctx, `SELECT CASE WHEN p.prosqlbody IS NULL AND l.lanname NOT IN ('c', 'internal') THEN p.prosrc ELSE '' END, COALESCE(pg_catalog.array_to_string(p.proconfig, ' '), '')
-FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_language l ON l.oid = p.prolang WHERE p.oid = $1`, at.oid).Scan(&body, &settings)
+	var body string
+	var path *string
+	err := d.pool.QueryRow(ctx, `SELECT CASE WHEN p.prosqlbody IS NULL AND l.lanname NOT IN ('c', 'internal') THEN p.prosrc ELSE '' END, `+routinePathSQL+`
+FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_language l ON l.oid = p.prolang WHERE p.oid = $1`, at.oid).Scan(&body, &path)
 	if err != nil || body == "" {
 		return nil, err
 	}
@@ -687,5 +739,5 @@ FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_language l ON l.oid = p.prolang WHE
 	if err != nil {
 		return nil, err
 	}
-	return scan.Uses(engine.Text{Object: object, Text: body, Bare: d.reaches(object.GetSchema(), settings)}, schemas), nil
+	return scan.Uses(engine.Text{Object: object, Text: body, Bare: d.reaches(object.GetSchema(), path)}, schemas), nil
 }

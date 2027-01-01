@@ -364,6 +364,28 @@ func testAlterRoutine(t *testing.T, url string) {
 		}
 	})
 
+	t.Run("everyone still runs one never granted, whatever a new one is given", func(t *testing.T) {
+		enginetest.Exec(t, db, "GRANT CREATE ON SCHEMA routines TO routines_reader")
+		maker := enginetest.OpenURL(t, Driver{}, enginetest.As(t, url, "routines_reader", "routines_reader"))
+		enginetest.Exec(t, maker,
+			"CREATE FUNCTION routines.price(n int) RETURNS int LANGUAGE sql AS 'SELECT n'",
+			"ALTER DEFAULT PRIVILEGES REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC",
+			"ALTER DEFAULT PRIVILEGES GRANT EXECUTE ON FUNCTIONS TO routines_owner",
+		)
+		if _, err := enginetest.SaveRoutine(t, maker, "routines", "price(integer)", routineSource, replace("RETURNS integer", "RETURNS bigint")); err != nil {
+			t.Fatal(err)
+		}
+		var others string
+		if err := db.(*PostgreSQL).pool.QueryRow(t.Context(), `SELECT string_agg(a.grantee::int::text, ',') FROM pg_proc p, aclexplode(COALESCE(p.proacl, acldefault('f', p.proowner))) a
+			WHERE p.oid = 'routines.price(int)'::regprocedure AND a.grantee <> p.proowner`).Scan(&others); err != nil {
+			t.Fatal(err)
+		}
+		// PUBLIC is grantee 0.
+		if others != "0" {
+			t.Errorf("those who may run it are %s, want everyone and no role by name", others)
+		}
+	})
+
 	t.Run("a login that may not", func(t *testing.T) {
 		reader := enginetest.OpenURL(t, Driver{}, enginetest.As(t, url, "routines_reader", "routines_reader"))
 		_, err := enginetest.SaveRoutine(t, reader, "routines", "commits(text)", routineSource, replace("INSERT", "insert"))

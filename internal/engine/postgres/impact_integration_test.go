@@ -32,15 +32,22 @@ CREATE TABLE parent (id integer PRIMARY KEY, code varchar(20) UNIQUE);
 CREATE TABLE t (id integer PRIMARY KEY, email varchar(50), note text, code varchar(50) CONSTRAINT t_code_check CHECK (code <> ''),
 	amount numeric(10, 2), at timestamp(3), tz timestamptz, qty integer, parent_id integer, parent_code varchar(20) CONSTRAINT t_code_fkey REFERENCES parent (code),
 	present text CHECK (present IS NOT NULL), claimed text, bits varbit(10), fixed char(5), feeling mood, domained plain,
-	sorted varchar(20) COLLATE "C", list varchar(10)[], span interval(3), full_name text NOT NULL DEFAULT 'x');
+	sorted varchar(20) COLLATE "C", list varchar(10)[], span interval(3), full_name text NOT NULL DEFAULT 'x',
+	lowered varchar(40), chosen varchar(40), partial varchar(40), barred varchar(40), beside varchar(40),
+	CONSTRAINT t_barred EXCLUDE (barred WITH =) WHERE (id < 0));
 ALTER TABLE t ADD CONSTRAINT t_claimed CHECK (claimed IS NOT NULL) NOT VALID;
 CREATE INDEX t_email_idx ON t (email);
 CREATE INDEX t_qty_idx ON t (qty);
+CREATE INDEX t_lowered_idx ON t (lower(lowered));
+CREATE INDEX t_chosen_idx ON t (id) WHERE chosen <> '';
+CREATE INDEX t_partial_idx ON t (partial) WHERE id > 0;
+CREATE INDEX t_beside_idx ON t (id, beside);
 CREATE FUNCTION touch() RETURNS trigger LANGUAGE plpgsql AS $$BEGIN RETURN NEW; END$$;
 CREATE TRIGGER t_touch BEFORE UPDATE ON t FOR EACH ROW EXECUTE FUNCTION touch();
 CREATE TABLE keyless (id integer NOT NULL, maybe integer);
-CREATE TABLE parted (id integer NOT NULL, email varchar(50), qty integer, parent_id integer) PARTITION BY RANGE (id);
+CREATE TABLE parted (id integer NOT NULL, email varchar(50), qty integer, parent_id integer, lowered varchar(40)) PARTITION BY RANGE (id);
 CREATE TABLE parted_1 PARTITION OF parted FOR VALUES FROM (0) TO (1000);
+CREATE INDEX parted_1_lowered ON parted_1 (lower(lowered));
 CREATE VIEW v AS SELECT id FROM parent;
 INSERT INTO parent SELECT i, i::text FROM generate_series(1, 100) i;
 INSERT INTO t (id, email, note, code, amount, at, tz, qty, parent_id, present, claimed, feeling)
@@ -77,6 +84,12 @@ var impactCases = map[string]et.ImpactCase{
 	"checked varchar to text":            {Change: et.Retype("code", "text")},
 	"widen a referencing varchar":        {Change: et.Retype("parent_code", "varchar(100)")},
 	"widen a referenced varchar":         {Table: "parent", Change: et.Retype("code", "varchar(100)")},
+	"widen under lower()":                {Change: et.Retype("lowered", "varchar(80)")},
+	"to text under lower()":              {Change: et.Retype("lowered", "text")},
+	"widen what an index chooses by":     {Change: et.Retype("chosen", "varchar(80)")},
+	"widen in an index of some rows":     {Change: et.Retype("partial", "varchar(80)")},
+	"widen in an exclusion of some rows": {Change: et.Retype("barred", "varchar(80)")},
+	"widen beside those":                 {Change: et.Retype("beside", "varchar(80)")},
 	"integer to bigint":                  {Change: et.Retype("qty", "bigint")},
 	"integer to oid under an index":      {Change: et.Retype("qty", "oid"), Unknown: true},
 	"integer to oid":                     {Change: et.Retype("parent_id", "oid")},
@@ -136,6 +149,7 @@ var impactCases = map[string]et.ImpactCase{
 	"partitioned: add a column":         {Table: "parted", Change: et.AddColumn("x", "integer", "5", false)},
 	"partitioned: add random UUIDs":     {Table: "parted", Change: et.AddColumn("x", "uuid", "gen_random_uuid()", false)},
 	"partitioned: widen a varchar":      {Table: "parted", Change: et.Retype("email", "varchar(100)")},
+	"partitioned: widen under lower()":  {Table: "parted", Change: et.Retype("lowered", "varchar(80)")},
 	"partitioned: integer to bigint":    {Table: "parted", Change: et.Retype("qty", "bigint")},
 	"partitioned: set NOT NULL":         {Table: "parted", Change: et.SetNullable("qty", false)},
 	"partitioned: add an index":         {Table: "parted", Change: et.AddIndex("", false, "qty")},

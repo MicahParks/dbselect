@@ -38,14 +38,19 @@ WHERE t.TABLE_SCHEMA = ? AND t.TABLE_NAME = ?`
 const impactColumnsSQL = `
 SELECT c.COLUMN_NAME, c.COLUMN_TYPE, c.IS_NULLABLE = 'YES', COALESCE(c.COLLATION_NAME, ''),
        COALESCE(c.CHARACTER_MAXIMUM_LENGTH, 0), COALESCE(c.CHARACTER_OCTET_LENGTH, 0), COALESCE(c.GENERATION_EXPRESSION, '') <> '',
-       EXISTS (SELECT 1 FROM information_schema.STATISTICS s WHERE s.TABLE_SCHEMA = c.TABLE_SCHEMA AND s.TABLE_NAME = c.TABLE_NAME AND s.COLUMN_NAME = c.COLUMN_NAME)
+       EXISTS (SELECT 1 FROM information_schema.STATISTICS s WHERE s.TABLE_SCHEMA = c.TABLE_SCHEMA AND s.TABLE_NAME = c.TABLE_NAME AND s.COLUMN_NAME = c.COLUMN_NAME),
+       EXISTS (SELECT 1 FROM information_schema.STATISTICS s JOIN information_schema.STATISTICS o
+                 ON o.TABLE_SCHEMA = s.TABLE_SCHEMA AND o.TABLE_NAME = s.TABLE_NAME AND o.INDEX_NAME = s.INDEX_NAME AND o.SEQ_IN_INDEX <> s.SEQ_IN_INDEX
+               WHERE s.TABLE_SCHEMA = c.TABLE_SCHEMA AND s.TABLE_NAME = c.TABLE_NAME AND s.COLUMN_NAME = c.COLUMN_NAME)
 FROM information_schema.COLUMNS c
 WHERE c.TABLE_SCHEMA = ? AND c.TABLE_NAME = ?`
 
 type impactColumn struct {
 	dataType, collation          string
 	nullable, generated, indexed bool
-	characters, octets           uint64
+	// among is a column of an index that has others.
+	among              bool
+	characters, octets uint64
 }
 
 // assessing is a table as its changes are judged against it.
@@ -95,7 +100,7 @@ func (d *MySQL) Assess(ctx context.Context, schema, name string, changes []*dbse
 	err = d.each(ctx, impactColumnsSQL, []any{schema, name}, func(rows *sql.Rows) error {
 		var column string
 		var c impactColumn
-		if err := rows.Scan(&column, &c.dataType, &c.nullable, &c.collation, &c.characters, &c.octets, &c.generated, &c.indexed); err != nil {
+		if err := rows.Scan(&column, &c.dataType, &c.nullable, &c.collation, &c.characters, &c.octets, &c.generated, &c.indexed, &c.among); err != nil {
 			return err
 		}
 		a.columns[column] = c
@@ -174,7 +179,8 @@ func (a assessing) judge(c *dbselectv1.TableChange) *dbselectv1.ChangeImpact {
 			return engine.NotKnown("dbSelect has no rule for dropping this column.")
 		case a.fulltext:
 			return engine.NotKnown("The table has a full-text index, and dbSelect has not measured dropping a column beside one.")
-		case column.indexed && !a.mariaDB:
+		case column.among, column.indexed && !a.mariaDB:
+			// MariaDB drops an index of the column alone with it, and writes no row for that.
 			return inPlace("The column is in an index, so the table is written again.")
 		}
 		return a.counted(instant())

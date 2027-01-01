@@ -10,6 +10,7 @@ import (
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
 	"github.com/MicahParks/dbselect/internal/engine"
+	"github.com/MicahParks/dbselect/internal/engine/enginetest"
 	"github.com/MicahParks/dbselect/internal/engine/sqldb"
 )
 
@@ -94,7 +95,7 @@ func TestRebuild(t *testing.T) {
 		want := []string{
 			"PRAGMA foreign_keys = OFF;",
 			`CREATE TABLE "new_people" (`,
-			`INSERT INTO "new_people" (rowid, "id", "name", "mood", "score", "born", "seen", "photo", "extra") SELECT rowid, "id", "name", "mood", "score", "born", "seen", "photo", "extra" FROM "people";`,
+			`INSERT OR ABORT INTO "new_people" (rowid, "id", "name", "mood", "score", "born", "seen", "photo", "extra") SELECT rowid, "id", "name", "mood", "score", "born", "seen", "photo", "extra" FROM "people";`,
 			`DROP TABLE "people";`,
 			"PRAGMA legacy_alter_table = ON;",
 			`ALTER TABLE "new_people" RENAME TO "people";`,
@@ -204,6 +205,28 @@ func TestRebuild(t *testing.T) {
 		keysOn(t, db)
 	})
 
+	t.Run("a key that says which of two equal rows to keep", func(t *testing.T) {
+		for _, on := range []string{"REPLACE", "IGNORE", "FAIL", "ROLLBACK"} {
+			t.Run(on, func(t *testing.T) {
+				db, _ := prepared(t)
+				ctx := t.Context()
+				enginetest.Exec(t, db, "CREATE TABLE coded (id INTEGER PRIMARY KEY, code TEXT UNIQUE ON CONFLICT "+on+", note TEXT)",
+					"INSERT INTO coded VALUES (1, '1', 'first'), (2, '01', 'second'), (3, '7', 'third')")
+				stmts, err := db.PlanAlter(ctx, Schema, "coded", []*dbselectv1.TableChange{
+					alterColumn(dbselectv1.AlterColumn_builder{Name: proto.String("code"), DataType: proto.String("INTEGER")}),
+				})
+				if err != nil {
+					t.Fatal(err)
+				}
+				_, err = db.ApplyDDL(ctx, stmts)
+				refusedWith(t, db, err, "", "UNIQUE constraint failed")
+				if got := strings1(t, db, "SELECT id || code || note FROM coded ORDER BY id"); !slices.Equal(got, []string{"11first", "201second", "37third"}) {
+					t.Errorf("rows = %q", got)
+				}
+				keysOn(t, db)
+			})
+		}
+	})
 	t.Run("a default set and dropped", func(t *testing.T) {
 		db, _ := prepared(t)
 		ctx := t.Context()

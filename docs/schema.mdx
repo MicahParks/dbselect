@@ -33,6 +33,8 @@ Each row says how dbSelect knows:
 
 A list is never proof that nothing else uses the table. It can't show SQL that a routine builds as it runs, other databases, or your application's code. If your login can't read some routines' source, the list says that it's short.
 
+On PostgreSQL®, a routine can name a table without its schema, and the `search_path` in force when it runs decides which table that is. If the routine's own schema and the default one have no table of that name, the list still shows the routine, and notes that its `search_path` decides.
+
 ### Draw it as a graph
 
 **Graph**, at the head of **Used by**, draws both lists as one picture. So does **Dependency graph**, under **More** (⋯) on the **Structure** tab's bar and on a routine's tab.

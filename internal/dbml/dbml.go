@@ -4,6 +4,7 @@
 package dbml
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"strings"
@@ -12,11 +13,12 @@ import (
 // The most a file may hold. A file is untrusted: a partial of many columns in many tables grows a small one.
 const (
 	MaxSize = 4 << 20
-	// maxDepth is how deep brackets nest.
+	// maxDepth is how deep brackets nest, and an array.
 	maxDepth = 32
 	// maxPath is a name's parts, a point between each two.
 	maxPath = 4
-	// maxTables is a file's tables, and maxParts one table's columns, and its keys, indexes, and checks.
+	// maxTables is a file's tables, and maxParts one table's columns, and its keys, indexes, and checks, and one list's
+	// settings.
 	maxTables = 10_000
 	maxParts  = 5_000
 	// maxInjected is what a file's partials come to in the tables that take them: 64 a thing and its text.
@@ -173,14 +175,14 @@ func (f *File) Schemas() []string {
 }
 
 // Parse reads a file's text. What is not DBML is an *Error, the first there is.
-func Parse(text string) (*File, error) {
+func Parse(ctx context.Context, text string) (*File, error) {
 	if len(text) > MaxSize {
 		return nil, ErrTooLarge
 	}
 	if i := strings.IndexByte(text, 0); i >= 0 {
 		return nil, &Error{Line: 1 + strings.Count(text[:i], "\n"), Column: 1, Message: "the file is not text"}
 	}
-	p := &parser{lexer: newLexer(text), file: &File{}, partials: map[string]*body{}}
+	p := &parser{ctx: ctx, lexer: newLexer(text), file: &File{}, partials: map[string]*body{}}
 	for p.err == nil && p.peek(0).kind != kindEOF {
 		p.element()
 	}

@@ -365,7 +365,8 @@ func plan(a engine.Alterer, changes []*dbselectv1.TableChange) ([]engine.Stateme
 // rebuild is the procedure's own statements: the new table made and filled, the old one dropped, the new one
 // renamed in its place with legacy_alter_table on, so a view or a trigger that names the old table is left as it
 // is, and its indexes and triggers made again. AUTOINCREMENT's count, the rows' ids, and the foreign keys to and
-// from the table are kept and checked.
+// from the table are kept and checked. The fill aborts on a row the new table refuses: a key declared ON CONFLICT
+// REPLACE or IGNORE would leave the row out and say nothing.
 func (t *table) rebuild(r *rewrite, temp string, dropped, views []string) []engine.Statement {
 	var columns []string
 	if id := t.rowID(); id != "" {
@@ -379,7 +380,7 @@ func (t *table) rebuild(r *rewrite, temp string, dropped, views []string) []engi
 	listed := strings.Join(columns, ", ")
 	stmts := []engine.Statement{
 		engine.DDL(r.render(temp)),
-		engine.DDL("INSERT INTO " + quote(temp) + " (" + listed + ") SELECT " + listed + " FROM " + quote(t.name)),
+		engine.DDL("INSERT OR ABORT INTO " + quote(temp) + " (" + listed + ") SELECT " + listed + " FROM " + quote(t.name)),
 	}
 	if r.keepsAutoincrement() {
 		stmts = append(stmts,

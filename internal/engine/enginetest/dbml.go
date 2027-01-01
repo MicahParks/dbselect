@@ -28,7 +28,7 @@ func writeDBML(t *testing.T, db dbmlDB, schema string) (string, *dbml.File, *dbs
 	if again, _, err := engine.DBMLText(snapshot, listed, nil, db.Comparison(), engine.WordsOf(db)); err != nil || again != text {
 		t.Fatalf("written again, %v:\n%s\nfirst:\n%s", err, again, text)
 	}
-	file, err := dbml.Parse(text)
+	file, err := dbml.Parse(t.Context(), text)
 	if err != nil {
 		t.Fatalf("%v in:\n%s", err, text)
 	}
@@ -95,7 +95,7 @@ func DBMLRoundTrip(t *testing.T, db dbmlDB, schema string, leftOut []string) str
 // what the app does not apply. It is the differences there were, each its id.
 func ApplyDBML(t *testing.T, db dbmlDB, schema, text string) []string {
 	t.Helper()
-	file, err := dbml.Parse(text)
+	file, err := dbml.Parse(t.Context(), text)
 	if err != nil {
 		t.Fatalf("%v in:\n%s", err, text)
 	}
