@@ -257,7 +257,7 @@ func (t *Table) Definition() string {
 // Rows are a read of a table's rows from one on.
 type Rows struct {
 	table  *Table
-	ctx    context.Context
+	ctx    *live
 	raw    io.ReadCloser
 	reader *reader
 	// extents are the table's as the read began, and at the one the read is in, of which left are to come.
@@ -290,25 +290,35 @@ func (t *Table) Rows(ctx context.Context, from int64) (*Rows, error) {
 		d.mu.Unlock()
 		return nil, errClosed
 	}
-	if r := d.unpark(t, from); r != nil {
-		d.mu.Unlock()
-		r.ctx = ctx
-		return r.forward(from)
+	extents := slices.Clone(t.extents)
+	i := sort.Search(len(extents), func(i int) bool { return extents[i].first > from }) - 1
+	r := (*Rows)(nil)
+	if from < t.count && i >= 0 {
+		r = d.unpark(t, &extents[i], from)
 	}
-	r := &Rows{table: t, ctx: ctx, extents: slices.Clone(t.extents), parts: slices.Clone(t.Parts), values: make([]Value, len(t.Columns)), next: from}
+	if r != nil {
+		r.ctx.Context = ctx
+	} else {
+		r = &Rows{table: t, ctx: &live{ctx}, parts: slices.Clone(t.Parts), values: make([]Value, len(t.Columns)), next: from}
+	}
+	r.extents = extents
 	own := t.count
 	d.mu.Unlock()
 	if from >= own {
 		return r, r.part(from - own)
 	}
-	i := sort.Search(len(r.extents), func(i int) bool { return r.extents[i].first > from }) - 1
 	if i < 0 {
 		return nil, errors.New("the table's rows have no place in the file")
 	}
-	if err := r.jump(i); err != nil {
-		return nil, r.wrong(err)
+	if e := &extents[i]; r.reader != nil && r.next >= e.first {
+		r.at, r.left = i, e.first+e.rows-r.next
+	} else if err := r.jump(i); err != nil {
+		err = r.wrong(err)
+		r.end()
+		return nil, err
+	} else {
+		r.next = e.first
 	}
-	r.next = r.extents[i].first
 	return r.forward(from)
 }
 
@@ -316,8 +326,9 @@ func (t *Table) Rows(ctx context.Context, from int64) (*Rows, error) {
 func (r *Rows) forward(from int64) (*Rows, error) {
 	for r.next < from {
 		if _, err := r.step(); err != nil {
+			err = r.wrong(err)
 			r.end()
-			return nil, r.wrong(err)
+			return nil, err
 		}
 	}
 	return r, nil
@@ -340,29 +351,36 @@ func (r *Rows) wrong(err error) error {
 // near is how far the next rows may be for the read to go on to them through what is between.
 const near = 1 << 20
 
+// reaches reports that going on from here to a place is no longer than beginning again for it.
+func (r *Rows) reaches(at int64) bool {
+	here := r.reader.offset()
+	return here <= at && r.table.stream.base(at)-here < near
+}
+
 // jump moves to an extent's first row.
 func (r *Rows) jump(i int) error {
-	e := &r.extents[i]
+	e, between := &r.extents[i], r.left == 0
 	r.at, r.left = i, e.rows
-	if r.reader != nil {
+	if r.reader != nil && between {
 		here := r.reader.offset()
 		if e.start >= here && e.start-here < near || r.reader.rowStart == e.start && r.reader.body != nil {
 			return nil
 		}
 	}
 	s := (*scanner)(nil)
-	if r.reader != nil && !r.table.stream.seeks() && r.reader.offset() <= e.start {
+	if r.reader != nil && !r.table.stream.seeks() && r.reaches(e.start) {
 		s = r.reader.scanner
 	} else {
 		if r.raw != nil {
 			_ = r.raw.Close()
+			r.raw, r.reader = nil, nil
 		}
 		raw, base, err := r.table.stream.open(r.ctx, e.start)
 		if err != nil {
 			return err
 		}
 		r.raw = raw
-		s = newScanner(&until{r.ctx, raw}, base, longestRow)
+		s = newScanner(raw, base, longestRow)
 	}
 	if !s.skipTo(e.start) {
 		if err := s.failed(); err != nil {
@@ -599,6 +617,15 @@ func (r *Rows) Extra() []Value  { return r.extra }
 // Short reports a row of fewer values than the statement it is in names, or than its table takes.
 func (r *Rows) Short() bool { return r.short }
 
+// Apart reports that rows far from each other are read by several reads at once in less time than by one, which is so
+// where none of them begins at the file's start.
+func (t *Table) Apart() bool {
+	if t.stream != nil && !t.stream.seeks() && !t.stream.apart() {
+		return false
+	}
+	return !slices.ContainsFunc(t.Parts, func(part *Table) bool { return !part.Apart() })
+}
+
 // Number is the row's place in the table, from 1.
 func (r *Rows) Number() int64 { return r.next }
 
@@ -620,6 +647,7 @@ func (r *Rows) Close() {
 	if r.err == nil && r.reader != nil && r.raw != nil && !r.table.stream.seeks() && r.left > 0 {
 		d.mu.Lock()
 		if !d.closed {
+			r.ctx.Context = d.ctx
 			d.parked = append(d.parked, r)
 			var old *Rows
 			if len(d.parked) > maxParked {
@@ -646,12 +674,12 @@ func (r *Rows) end() {
 	r.closed = r.inner == nil && len(r.parts) == 0
 }
 
-// unpark is a kept read of the table that is before a row, where reading on from it is less than from the start. It
-// is called under the lock.
-func (d *Dump) unpark(t *Table, from int64) *Rows {
+// unpark is a kept read of the table that a row, in the extent e, is sooner reached from than by another read. It is
+// called under the lock.
+func (d *Dump) unpark(t *Table, e *extent, from int64) *Rows {
 	best, at := int64(math.MinInt64), -1
 	for i, r := range d.parked {
-		if r.table == t && r.next <= from && r.next > best && from < t.count {
+		if r.table == t && r.next <= from && r.next > best && r.reader.err == nil && (r.next >= e.first || r.reaches(e.start)) {
 			best, at = r.next, i
 		}
 	}
@@ -660,9 +688,37 @@ func (d *Dump) unpark(t *Table, from int64) *Rows {
 	}
 	r := d.parked[at]
 	d.parked = slices.Delete(d.parked, at, at+1)
-	// The table may have been read on since.
-	r.extents = slices.Clone(t.extents)
-	r.at = sort.Search(len(r.extents), func(i int) bool { return r.extents[i].first > r.next }) - 1
-	r.left = r.extents[r.at].first + r.extents[r.at].rows - r.next
 	return r
+}
+
+// Spans are rows from which the table is read in up to n parts at once, in less time than in one, the first being 0. It
+// has that alone where one read is as fast.
+func (t *Table) Spans(n int) []int64 {
+	t.dump.mu.Lock()
+	extents := slices.Clone(t.extents)
+	at, parts := t.count, slices.Clone(t.Parts)
+	t.dump.mu.Unlock()
+	out := []int64{0}
+	if len(extents) > 0 && t.stream.spans() {
+		end := extents[len(extents)-1].start
+		every := max((end-extents[0].start)/int64(n), near)
+		last, base := extents[0].start, t.stream.base(extents[0].start)
+		for _, e := range extents {
+			if e.start-last < every {
+				continue
+			}
+			if from := t.stream.base(e.start); from > base {
+				out, last, base = append(out, e.first), e.start, from
+			}
+		}
+	}
+	for _, part := range parts {
+		for _, from := range part.Spans(n) {
+			if at+from > out[len(out)-1] {
+				out = append(out, at+from)
+			}
+		}
+		at += part.Status().Rows
+	}
+	return out
 }

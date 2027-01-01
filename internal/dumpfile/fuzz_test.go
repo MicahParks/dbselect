@@ -163,11 +163,11 @@ func FuzzLZ4(f *testing.F) {
 	f.Add([]byte{0x1f, 'a', 1, 0, 0, 0x50, 'b', 'b', 'b', 'b', 'b'}, false)
 	f.Fuzz(func(t *testing.T, content []byte, whole bool) {
 		if whole {
-			got, err := io.ReadAll(newLZ4(bytes.NewReader(lz4Frame(content))))
+			got, err := io.ReadAll(newLZ4(bytes.NewReader(lz4Frame(content)), nil, nil))
 			if err != nil || !bytes.Equal(got, content) {
 				t.Fatalf("%d bytes came back as %d: %v", len(content), len(got), err)
 			}
-			_, _ = io.Copy(io.Discard, io.LimitReader(newLZ4(bytes.NewReader(content)), 64<<20))
+			_, _ = io.Copy(io.Discard, io.LimitReader(newLZ4(bytes.NewReader(content), nil, nil), 64<<20))
 			return
 		}
 		if out, err := lz4Block(nil, content, 1<<16); len(out) > 1<<16 {

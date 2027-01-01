@@ -3,11 +3,12 @@ package dumpfile
 import (
 	"bufio"
 	"bytes"
-	"context"
 	"encoding/binary"
 	"errors"
 	"fmt"
 	"io"
+	"sort"
+	"sync"
 	"time"
 )
 
@@ -397,10 +398,15 @@ func (d *Dump) takeEntry(a *archive, e entry, st *state, byID map[int64]*Table) 
 				return nil
 			}
 			m.inserts = !t.copied
+			m.keeps(d.room)
 			t.stream, t.member, t.file = m, m, m.name
 			return nil
 		}
-		t.stream = &blocks{source: d.source, archive: *a, dump: d, id: e.id, place: e.place, placed: e.placed}
+		b := &blocks{source: d.source, archive: *a, dump: d, id: e.id, place: e.place, placed: e.placed}
+		if a.how != unpacked {
+			b.points = d.room.points(a.how, b.raw)
+		}
+		t.stream = b
 		return nil
 	}
 	if e.sql == "" {
@@ -484,7 +490,8 @@ func (d *Dump) walk(a *archive, entries []entry, byID map[int64]*Table) error {
 		at = last.place
 	}
 	w := *a
-	w.r, w.at = bufio.NewReaderSize(&until{d.ctx, d.source.section(at, nil)}, 256<<10), at
+	ctx := &live{d.ctx}
+	w.r, w.at = bufio.NewReaderSize(&until{ctx, d.source.section(at, nil)}, 256<<10), at
 	left := func(err error) error {
 		d.mu.Lock()
 		defer d.mu.Unlock()
@@ -580,7 +587,7 @@ func (a *archive) skipChunks(d *Dump) error {
 		if n > int64(a.r.Buffered()) {
 			// Past what is held, the file is entered again further on.
 			a.at += n
-			a.r.Reset(&until{d.ctx, d.source.section(a.at, nil)})
+			a.r.Reset(&until{&live{d.ctx}, d.source.section(a.at, nil)})
 		} else if _, err := a.r.Discard(int(n)); err != nil {
 			return err
 		} else {
@@ -598,13 +605,72 @@ type blocks struct {
 	id      int64
 	place   int64
 	placed  bool
+	points  *points
+
+	mu sync.Mutex
+	// chunks are some of those the rows are in, by where each begins in the rows and in the file.
+	chunks []chunk
 }
 
-func (*blocks) seeks() bool { return false }
+type chunk struct{ in, at int64 }
 
-func (b *blocks) found(at int64) { b.place, b.placed = at, true }
+// chunkEvery is how much of a table's rows is between two of its chunks that are kept, as they are in the file.
+const chunkEvery = 1 << 20
 
-func (b *blocks) open(ctx context.Context, _ int64) (io.ReadCloser, int64, error) {
+func (b *blocks) seeks() bool { return false }
+
+func (b *blocks) apart() bool { return b.points.many() }
+
+func (b *blocks) spans() bool { return b.points.spans() }
+
+func (b *blocks) base(at int64) int64 {
+	if b.points == nil {
+		return b.before(at).in
+	}
+	return b.points.base(at)
+}
+
+// found says where the rows are, where the list does not. It is called under the dump's lock.
+func (b *blocks) found(at int64) {
+	if !b.placed {
+		b.place, b.placed = at, true
+	}
+}
+
+func (b *blocks) open(ctx *live, at int64) (io.ReadCloser, int64, error) {
+	if b.points != nil {
+		return b.points.open(ctx, at)
+	}
+	at = b.before(at).in
+	r, err := b.raw(ctx, at)
+	return r, at, err
+}
+
+// before is the last chunk known that begins at a place or before it, and none where that is the first.
+func (b *blocks) before(in int64) chunk {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if i := sort.Search(len(b.chunks), func(i int) bool { return b.chunks[i].in > in }); i > 0 {
+		return b.chunks[i-1]
+	}
+	return chunk{}
+}
+
+// passes keeps a chunk's place.
+func (b *blocks) passes(c chunk) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	last := int64(0)
+	if n := len(b.chunks); n > 0 {
+		last = b.chunks[n-1].in
+	}
+	if c.in-last >= chunkEvery {
+		b.chunks = append(b.chunks, c)
+	}
+}
+
+// raw reads the rows as the chunks have them, from a place in them on.
+func (b *blocks) raw(ctx *live, in int64) (io.ReadCloser, error) {
 	if err := b.dump.wait(ctx, func() (bool, error) {
 		if !b.placed && b.dump.state != Reading && b.dump.state != Stopped {
 			return false, errUnfinished
@@ -614,30 +680,41 @@ func (b *blocks) open(ctx context.Context, _ int64) (io.ReadCloser, int64, error
 		}
 		return b.placed, nil
 	}); err != nil {
-		return nil, 0, err
+		return nil, err
 	}
-	a := b.archive
-	a.r, a.at = bufio.NewReaderSize(&until{ctx, b.section(b.place, nil)}, 64<<10), b.place
-	kind, err := a.byte()
-	if err != nil {
-		return nil, 0, err
+	a, from := b.archive, b.before(in)
+	a.at = from.at
+	if from == (chunk{}) {
+		a.at = b.place
 	}
-	id, err := a.number()
-	if err != nil {
-		return nil, 0, err
+	a.r = bufio.NewReaderSize(&until{ctx, b.section(a.at, nil)}, 64<<10)
+	if from == (chunk{}) {
+		kind, err := a.byte()
+		if err != nil {
+			return nil, err
+		}
+		id, err := a.number()
+		if err != nil {
+			return nil, err
+		}
+		if kind != dataBlock || id != b.id {
+			return nil, errors.New("the archive's list names a place that is another's")
+		}
 	}
-	if kind != dataBlock || id != b.id {
-		return nil, 0, errors.New("the archive's list names a place that is another's")
+	r := &chunks{a: &a, blocks: b, in: from.in}
+	if _, err := io.CopyN(io.Discard, r, in-from.in); err != nil {
+		return nil, inside(err)
 	}
-	r, err := unpack(&chunks{a: &a}, a.how)
-	return r, 0, err
+	return io.NopCloser(r), nil
 }
 
 // chunks reads a block's chunks as one.
 type chunks struct {
-	a    *archive
-	left int64
-	done bool
+	a      *archive
+	blocks *blocks
+	// in is the place in the rows, and left how much of the chunk is left.
+	in, left int64
+	done     bool
 }
 
 func (c *chunks) Read(p []byte) (int, error) {
@@ -645,6 +722,7 @@ func (c *chunks) Read(p []byte) (int, error) {
 		if c.done {
 			return 0, io.EOF
 		}
+		c.blocks.passes(chunk{c.in, c.a.at})
 		n, err := c.a.number()
 		if err != nil {
 			return 0, err
@@ -656,6 +734,7 @@ func (c *chunks) Read(p []byte) (int, error) {
 	}
 	n, err := c.a.r.Read(p[:min(int64(len(p)), c.left)])
 	c.a.at += int64(n)
+	c.in += int64(n)
 	c.left -= int64(n)
 	if errors.Is(err, io.EOF) {
 		err = errUnfinished

@@ -95,6 +95,8 @@ type Dump struct {
 	statements int64
 
 	parked []*Rows
+	// room is what the points of compressed streams share.
+	room *room
 }
 
 // Facts are what a dump says of itself, each empty where it does not.
@@ -124,7 +126,7 @@ func start(path string) (raw, text []byte, how packing, err error) {
 	if how = packingOf(raw); how == unpacked {
 		return raw, raw, how, nil
 	}
-	r, err := unpack(s.section(0, nil), how)
+	r, err := unpack(s.section(0, nil), how, nil, nil)
 	if err != nil {
 		return raw, nil, how, err
 	}
@@ -270,7 +272,7 @@ func Open(path string) (*Dump, error) {
 		return nil, err
 	}
 	d := &Dump{
-		source: s, how: how, custom: custom, news: make(chan struct{}),
+		source: s, how: how, custom: custom, news: make(chan struct{}), room: newRoom(),
 		byName: map[string]*Table{}, objects: map[string]*Object{}, types: map[string]userType{},
 	}
 	d.ctx, d.stop = context.WithCancel(context.Background())
@@ -297,7 +299,7 @@ func Open(path string) (*Dump, error) {
 		}
 		d.cluster = bytes.Contains(text, []byte("-- PostgreSQL database cluster dump"))
 		d.facts.Format, d.facts.Encoding = "plain SQL", "UTF-8"
-		stream := &whole{s, how}
+		stream := newWhole(s, how, d.room, &d.done)
 		d.background(func() error { return d.through(stream, text) })
 	}
 	if err != nil {

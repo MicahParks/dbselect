@@ -11,7 +11,8 @@ message Dump {
   string server = 3;
   string database = 4;
   string made_at = 5;
-  // format is "plain SQL" or "custom archive", and compression "gzip", "zstd", "lz4", or "none".
+  // format is "plain SQL" or "custom archive", and compression "gzip", "zstd", "lz4", "bzip2", "xz", or
+  // "none".
   string format = 6;
   string compression = 7;
   // encoding is the text's, as "UTF-8".

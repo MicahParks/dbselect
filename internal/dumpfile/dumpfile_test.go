@@ -539,3 +539,27 @@ func TestHostileArchives(t *testing.T) {
 		})
 	}
 }
+
+// A file is known by its compression whatever its first bytes are, and one padded with zeros is whole.
+func TestPackedFiles(t *testing.T) {
+	closePoints(t)
+	content := numbered(30_000)
+	zst := packings["zstd"]
+	for name, packed := range map[string][]byte{
+		"gzip, with a header's every field": packings["gzip"].pack(t, content, 1<<8|3),
+		"gzip, padded":                      packings["gzip"].pack(t, content, 1<<9|3),
+		"gzip, of many parts":               packings["gzip"].pack(t, content, 3<<4|9),
+		"zstd":                              zst.pack(t, content, 6<<2),
+		"zstd, after a frame to pass over":  zst.pack(t, content, 1<<10|3<<6|6<<2),
+		"LZ4":                               lz4Packed(content, true),
+	} {
+		t.Run(name, func(t *testing.T) {
+			d := dumpOf(t, "a.sql", packed)
+			if s := ended(t, d); s.State != Whole || len(d.Tables()) != 1 || s.Err != nil {
+				t.Fatalf("the state is %d, with %d tables: %v", s.State, len(d.Tables()), s.Err)
+			}
+			pageOf(t, d.Tables()[0], 29_990, 10)
+			samePages(t, d.Tables()[0], 1000)
+		})
+	}
+}

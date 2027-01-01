@@ -47,7 +47,8 @@ export type Dump = Message<"dbselect.v1.Dump"> & {
   madeAt: string;
 
   /**
-   * format is "plain SQL" or "custom archive", and compression "gzip", "zstd", "lz4", or "none".
+   * format is "plain SQL" or "custom archive", and compression "gzip", "zstd", "lz4", "bzip2", "xz", or
+   * "none".
    *
    * @generated from field: string format = 6;
    */

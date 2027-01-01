@@ -8,10 +8,13 @@ import (
 	"errors"
 	"fmt"
 	"math/bits"
+	"runtime"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"time"
 
+	"golang.org/x/sync/errgroup"
 	"google.golang.org/protobuf/proto"
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
@@ -239,6 +242,85 @@ func (t *dumpTable) each(ctx context.Context, tests []rowTest, row func(r *dumpf
 	return nil
 }
 
+// eachReader is one of several reads of a table, each of rows of its own.
+type eachReader struct {
+	tests []rowTest
+	row   func(r *dumpfile.Rows) error
+}
+
+// eachAtOnce hands on every row that passes as each does, but by as many reads as end soonest. Each has its rows in the
+// file's order, and what begin gives it.
+func (t *dumpTable) eachAtOnce(ctx context.Context, begin func() (eachReader, error)) error {
+	if err := t.Ready(ctx); err != nil {
+		return err
+	}
+	readers := min(fetchers, runtime.GOMAXPROCS(0))
+	spans, all, done := t.Spans(4*readers), t.Count(), progress.Of(ctx)
+	var next, n atomic.Int64
+	group, ctx := errgroup.WithContext(ctx)
+	for range min(readers, len(spans)) {
+		reader, err := begin()
+		if err != nil {
+			return errors.Join(err, group.Wait())
+		}
+		group.Go(func() error {
+			for {
+				i := int(next.Add(1)) - 1
+				if i >= len(spans) {
+					return nil
+				}
+				to := all
+				if i+1 < len(spans) {
+					to = spans[i+1]
+				}
+				if err := t.eachOf(ctx, spans[i], to, reader, func(rows int64) { done.Set(n.Add(rows), all) }); err != nil {
+					return err
+				}
+			}
+		})
+	}
+	if err := group.Wait(); err != nil {
+		return err
+	}
+	if n.Load() != all || t.Count() != all {
+		return fmt.Errorf("only %d of the %d rows were read", n.Load(), t.Count())
+	}
+	return t.Changed()
+}
+
+// eachOf reads the rows from one up to another, and says now and then how many more it has read.
+func (t *dumpTable) eachOf(ctx context.Context, from, to int64, reader eachReader, read func(rows int64)) error {
+	rows, err := t.Rows(ctx, from)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	told := from
+	for at := from; at < to; at++ {
+		if !rows.Next(ctx) {
+			if err := rows.Err(); err != nil {
+				return err
+			}
+			return fmt.Errorf("only %d of the %d rows were read", at, t.Count())
+		}
+		if at-told == 4096 {
+			if ctx.Err() != nil {
+				return ctx.Err()
+			}
+			read(at - told)
+			told = at
+		}
+		if !passes(rows, reader.tests) {
+			continue
+		}
+		if err := reader.row(rows); err != nil {
+			return err
+		}
+	}
+	read(to - told)
+	return nil
+}
+
 func (t *dumpTable) kept(key string) *foundRows {
 	t.mu.Lock()
 	defer t.mu.Unlock()
@@ -276,14 +358,20 @@ func (t *dumpTable) filtered(ctx context.Context, q filedb.Query) (*foundRows, e
 		return f, nil
 	}
 	f := &foundRows{key: "where" + key, bits: make([]uint64, t.Count()/64+1)}
-	err = t.each(ctx, tests, func(r *dumpfile.Rows) error {
-		at := r.Number() - 1
-		f.bits[at/64] |= 1 << (at % 64)
-		f.n++
-		return nil
+	err = t.eachAtOnce(ctx, func() (eachReader, error) {
+		// A test has room of its own.
+		tests, _, err := t.tests(q)
+		return eachReader{tests, func(r *dumpfile.Rows) error {
+			at := r.Number() - 1
+			atomic.OrUint64(&f.bits[at/64], 1<<(at%64))
+			return nil
+		}}, err
 	})
 	if err != nil {
 		return nil, err
+	}
+	for _, word := range f.bits {
+		f.n += int64(bits.OnesCount64(word))
 	}
 	return t.keep(f), nil
 }
@@ -384,7 +472,7 @@ func (t *dumpTable) sorted(ctx context.Context, q filedb.Query, upTo int64) (*fo
 	if err != nil {
 		return nil, err
 	}
-	tests, key, err := t.tests(q)
+	_, key, err := t.tests(q)
 	if err != nil {
 		return nil, err
 	}
@@ -394,41 +482,80 @@ func (t *dumpTable) sorted(ctx context.Context, q filedb.Query, upTo int64) (*fo
 	}
 	most := max(aheadRows, 2*upTo)
 	f := &foundRows{key: key}
-	var least firsts
-	var held int64
-	var room []byte
-	err = t.each(ctx, tests, func(r *dumpfile.Rows) error {
-		f.n++
-		room = t.sortKey(room[:0], r, by)
-		k := keyed{key: room, row: r.Number() - 1}
-		if int64(len(least)) >= most {
-			if k.compare(least[0]) >= 0 {
-				return nil
-			}
-			held -= int64(len(least[0].key)) + 48
-			k.key = append(least[0].key[:0], room...)
-			least[0] = k
-			heap.Fix(&least, 0)
-		} else {
-			k.key = bytes.Clone(room)
-			heap.Push(&least, k)
+	var readers []*firstRows
+	begin := func(every int) func() (eachReader, error) {
+		return func() (eachReader, error) {
+			// A test has room of its own.
+			tests, _, err := t.tests(q)
+			first := &firstRows{most: most, memory: queryMemory / int64(every)}
+			readers = append(readers, first)
+			return eachReader{tests, func(r *dumpfile.Rows) error {
+				first.room = t.sortKey(first.room[:0], r, by)
+				return first.add(r.Number() - 1)
+			}}, err
 		}
-		if held += int64(len(k.key)) + 48; held > queryMemory {
-			return fmt.Errorf("sorting that far into the table needs more than %d MB of memory: filter the rows first, or sort by shorter values", queryMemory>>20)
-		}
-		return nil
-	})
+	}
+	err = t.eachAtOnce(ctx, begin(min(fetchers, runtime.GOMAXPROCS(0))))
+	if errors.Is(err, errSortMemory) {
+		// Each of several reads holds as many rows as one would.
+		readers = nil
+		reader, _ := begin(1)()
+		err = t.each(ctx, reader.tests, reader.row)
+	}
 	if err != nil {
 		return nil, err
 	}
+	var least firsts
+	for _, r := range readers {
+		f.n += r.n
+		least = append(least, r.least...)
+	}
 	slices.SortFunc(least, keyed.compare)
-	for _, k := range least {
+	for _, k := range least[:min(int64(len(least)), most)] {
 		f.order = append(f.order, k.row)
 	}
 	return t.keep(f), nil
 }
 
-// fetch reads rows by their numbers, whatever the order of them, in one way through the file.
+var errDistinctMemory = errors.New("more different values than memory holds")
+
+var errSortMemory = fmt.Errorf("sorting that far into the table needs more than %d MB of memory: filter the rows first, or sort by shorter values", queryMemory>>20)
+
+// firstRows are the first of a sort's that one read met.
+type firstRows struct {
+	most, memory int64
+	// n is how many rows there were, and room the next one's key.
+	n, held int64
+	least   firsts
+	room    []byte
+}
+
+func (f *firstRows) add(row int64) error {
+	f.n++
+	k := keyed{key: f.room, row: row}
+	if int64(len(f.least)) >= f.most {
+		if k.compare(f.least[0]) >= 0 {
+			return nil
+		}
+		f.held -= int64(len(f.least[0].key)) + 48
+		k.key = append(f.least[0].key[:0], f.room...)
+		f.least[0] = k
+		heap.Fix(&f.least, 0)
+	} else {
+		k.key = bytes.Clone(f.room)
+		heap.Push(&f.least, k)
+	}
+	if f.held += int64(len(k.key)) + 48; f.held > f.memory {
+		return errSortMemory
+	}
+	return nil
+}
+
+// fetchers is how many reads at most look up a page's rows.
+const fetchers = 8
+
+// fetch reads rows by their numbers, whatever the order of them, in one way through the file, or in several at once
+// where each can begin in the middle of it.
 func (t *dumpTable) fetch(ctx context.Context, numbers []int64) ([]*dbselectv1.Row, error) {
 	places := make([]int, len(numbers))
 	for i := range places {
@@ -436,6 +563,24 @@ func (t *dumpTable) fetch(ctx context.Context, numbers []int64) ([]*dbselectv1.R
 	}
 	slices.SortFunc(places, func(a, b int) int { return cmp.Compare(numbers[a], numbers[b]) })
 	out := make([]*dbselectv1.Row, len(numbers))
+	if len(places) == 0 {
+		return out, t.Changed()
+	}
+	readers := 1
+	if t.Apart() {
+		readers = min(fetchers, runtime.GOMAXPROCS(0))
+	}
+	group, ctx := errgroup.WithContext(ctx)
+	for some := range slices.Chunk(places, (len(places)+readers-1)/readers) {
+		group.Go(func() error { return t.fetchSome(ctx, numbers, some, out) })
+	}
+	if err := group.Wait(); err != nil {
+		return nil, err
+	}
+	return out, t.Changed()
+}
+
+func (t *dumpTable) fetchSome(ctx context.Context, numbers []int64, places []int, out []*dbselectv1.Row) error {
 	var rows *dumpfile.Rows
 	defer func() {
 		if rows != nil {
@@ -451,20 +596,20 @@ func (t *dumpTable) fetch(ctx context.Context, numbers []int64) ([]*dbselectv1.R
 			var err error
 			if rows, err = t.Rows(ctx, want); err != nil {
 				rows = nil
-				return nil, err
+				return err
 			}
 		}
 		for rows.Number() <= want {
 			if !rows.Next(ctx) {
 				if err := rows.Err(); err != nil {
-					return nil, err
+					return err
 				}
-				return nil, errors.New("the file no longer holds the rows that were found in it")
+				return errors.New("the file no longer holds the rows that were found in it")
 			}
 		}
 		out[at] = t.row(rows)
 	}
-	return out, t.Changed()
+	return nil
 }
 
 func (t *dumpTable) Page(ctx context.Context, q filedb.Query, offset uint64, limit uint32) ([]*dbselectv1.Row, *dbselectv1.RowCount, error) {
@@ -556,28 +701,58 @@ func (t *dumpTable) Distinct(ctx context.Context, column string, limit uint32) (
 	if err != nil {
 		return nil, false, err
 	}
-	counts := map[string]*uint64{}
-	var nulls uint64
-	var held int64
-	err = t.each(ctx, nil, func(r *dumpfile.Rows) error {
-		v := t.shown(at, r.Values()[at])
-		if v == nil {
-			nulls++
-			return nil
+	// Each of several reads counts in a map of its own.
+	type counting struct {
+		of    map[string]*uint64
+		nulls uint64
+		held  int64
+	}
+	var readers []*counting
+	begin := func(every int) func() (eachReader, error) {
+		return func() (eachReader, error) {
+			c := &counting{of: map[string]*uint64{}}
+			readers = append(readers, c)
+			return eachReader{row: func(r *dumpfile.Rows) error {
+				v := t.shown(at, r.Values()[at])
+				if v == nil {
+					c.nulls++
+					return nil
+				}
+				n := c.of[string(v)]
+				if n == nil {
+					n = new(uint64)
+					c.of[string(v)] = n
+					if c.held += int64(len(v)) + 64; c.held > queryMemory/int64(every) {
+						return errDistinctMemory
+					}
+				}
+				*n++
+				return nil
+			}}, nil
 		}
-		n := counts[string(v)]
-		if n == nil {
-			n = new(uint64)
-			counts[string(v)] = n
-			if held += int64(len(v)) + 64; held > queryMemory {
-				return fmt.Errorf("%s has more different values than %d MB of memory holds", column, queryMemory>>20)
-			}
-		}
-		*n++
-		return nil
-	})
+	}
+	err = t.eachAtOnce(ctx, begin(min(fetchers, runtime.GOMAXPROCS(0))))
+	if errors.Is(err, errDistinctMemory) {
+		readers = nil
+		reader, _ := begin(1)()
+		err = t.each(ctx, nil, reader.row)
+	}
+	if errors.Is(err, errDistinctMemory) {
+		err = fmt.Errorf("%s has more different values than %d MB of memory holds", column, queryMemory>>20)
+	}
 	if err != nil {
 		return nil, false, err
+	}
+	counts, nulls := readers[0].of, readers[0].nulls
+	for _, c := range readers[1:] {
+		nulls += c.nulls
+		for text, n := range c.of {
+			if was := counts[text]; was != nil {
+				*was += *n
+			} else {
+				counts[text] = n
+			}
+		}
 	}
 	type counted struct {
 		text string

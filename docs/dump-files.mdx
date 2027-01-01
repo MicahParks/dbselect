@@ -20,7 +20,7 @@ These dumps open, of PostgreSQL®, MySQL, and MariaDB®:
 | `pg_dumpall`                | Plain SQL                                                                                                     |
 | `mysqldump`, `mariadb-dump` | Plain SQL                                                                                                     |
 
-A plain SQL dump also opens compressed, as a `.gz`, `.zst`, or `.lz4` file.
+A plain SQL dump also opens compressed, as a `.gz`, `.zst`, `.lz4`, `.bz2`, or `.xz` file.
 
 A SQL Server `.bak` file [opens too](/docs/backup-files). These don't: `mongodump` archives, Oracle® Data Pump files, SQL Server `.bacpac` files, and encrypted dumps. dbSelect says which one a file is. Unpack a directory-format dump that was put into a `.tar` file first.
 

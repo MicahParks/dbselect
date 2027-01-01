@@ -394,6 +394,8 @@ test("the OS file dialog opens several CSV files together", async ({}, testInfo)
           "gz",
           "zst",
           "lz4",
+          "bz2",
+          "xz",
           "backup",
           "bak",
           "dmp",

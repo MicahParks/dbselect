@@ -31,7 +31,7 @@ type extent struct {
 
 // through reads a plain dump from its first byte to its last.
 func (d *Dump) through(from *whole, text []byte) error {
-	raw, _, err := from.counting(d.ctx, 0, &d.done)
+	raw, err := from.through(&live{d.ctx})
 	if err != nil {
 		return err
 	}
@@ -451,7 +451,7 @@ func (d *Dump) index(t *Table) {
 }
 
 func (d *Dump) entry(ctx context.Context, t *Table) error {
-	raw, _, err := t.stream.open(ctx, 0)
+	raw, _, err := t.stream.open(&live{ctx}, 0)
 	if err != nil {
 		return err
 	}

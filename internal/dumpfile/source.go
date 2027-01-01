@@ -1,7 +1,6 @@
 package dumpfile
 
 import (
-	"bufio"
 	"bytes"
 	"context"
 	"encoding/binary"
@@ -11,10 +10,6 @@ import (
 	"io/fs"
 	"os"
 	"sync/atomic"
-
-	"github.com/klauspost/compress/gzip"
-	"github.com/klauspost/compress/zlib"
-	"github.com/klauspost/compress/zstd"
 )
 
 const (
@@ -98,19 +93,6 @@ func (c *counted) Read(p []byte) (int, error) {
 	return n, err
 }
 
-// until ends a read once its context does.
-type until struct {
-	ctx context.Context
-	io.Reader
-}
-
-func (u *until) Read(p []byte) (int, error) {
-	if err := u.ctx.Err(); err != nil {
-		return 0, err
-	}
-	return u.Reader.Read(p)
-}
-
 // packing is how text is compressed.
 type packing string
 
@@ -121,63 +103,76 @@ const (
 	zlibbed packing = "zlib"
 	zstded  packing = "zstd"
 	lz4ed   packing = "lz4"
+	bzipped packing = "bzip2"
+	xzed    packing = "xz"
 )
 
 func packingOf(start []byte) packing {
+	for len(start) >= 8 && binary.LittleEndian.Uint32(start)>>4 == skippable {
+		n := binary.LittleEndian.Uint32(start[4:])
+		if int64(n) > int64(len(start)-8) {
+			break
+		}
+		start = start[8+n:]
+	}
 	switch {
 	case bytes.HasPrefix(start, []byte{0x1f, 0x8b}):
 		return gzipped
-	case bytes.HasPrefix(start, []byte{0x28, 0xb5, 0x2f, 0xfd}):
+	case bytes.HasPrefix(start, []byte("BZh")):
+		return bzipped
+	case bytes.HasPrefix(start, []byte(xzMagic)):
+		return xzed
+	case len(start) < 4:
+	case binary.LittleEndian.Uint32(start) == zstdMagic:
 		return zstded
-	case len(start) >= 4 && binary.LittleEndian.Uint32(start) == lz4Magic:
+	case binary.LittleEndian.Uint32(start) == lz4Magic:
 		return lz4ed
 	}
 	return unpacked
 }
 
-// unpack reads what r holds, compressed.
-func unpack(r io.Reader, how packing) (io.ReadCloser, error) {
-	in := &counted{Reader: r, n: new(atomic.Int64)}
-	var out io.ReadCloser
+// unpack reads what raw holds compressed, from a point on where there is one, and makes points by m where it is not
+// nil.
+func unpack(raw io.Reader, how packing, pt *point, m *marker) (io.ReadCloser, error) {
+	var out unpacker
+	var err error
 	switch how {
-	case gzipped:
-		z, err := gzip.NewReader(bufio.NewReaderSize(in, 64<<10))
-		if err != nil {
-			return nil, packed(how, err)
-		}
-		out = z
-	case zlibbed:
-		z, err := zlib.NewReader(bufio.NewReaderSize(in, 64<<10))
-		if err != nil {
-			return nil, packed(how, err)
-		}
-		out = z
+	case gzipped, zlibbed:
+		out, err = newDeflated(raw, how, pt, m)
 	case zstded:
-		z, err := zstd.NewReader(in, zstd.WithDecoderConcurrency(1), zstd.WithDecoderLowmem(true), zstd.WithDecoderMaxWindow(maxWindow))
-		if err != nil {
-			return nil, packed(how, err)
-		}
-		out = z.IOReadCloser()
+		out, err = newZstd(raw, pt, m)
 	case lz4ed:
-		out = io.NopCloser(newLZ4(in))
+		out = newLZ4(raw, pt, m)
+	case bzipped:
+		out, err = newBzip2(raw, pt, m)
+	case xzed:
+		out, err = newXZ(raw, pt, m)
 	default:
-		return io.NopCloser(r), nil
+		return io.NopCloser(raw), nil
 	}
-	return &unpacking{ReadCloser: out, how: how, in: in.n}, nil
+	if err != nil {
+		return nil, packed(how, err)
+	}
+	return &unpacking{unpacker: out, how: how, from: out.here()}, nil
+}
+
+type unpacker interface {
+	io.ReadCloser
+	// here is the place in what is compressed that it is read to.
+	here() int64
 }
 
 // unpacking tells an error by the compression's name, and stops one that gives too much for its size.
 type unpacking struct {
-	io.ReadCloser
-	how packing
-	in  *atomic.Int64
-	out int64
+	unpacker
+	how       packing
+	from, out int64
 }
 
 func (u *unpacking) Read(p []byte) (int, error) {
-	n, err := u.ReadCloser.Read(p)
+	n, err := u.unpacker.Read(p)
 	u.out += int64(n)
-	if u.out > freeUnpacked && u.out/maxRatio > u.in.Load() {
+	if u.out > freeUnpacked && u.out/maxRatio > u.here()-u.from {
 		return 0, errUnpacked
 	}
 	return n, packed(u.how, err)
@@ -198,27 +193,51 @@ func packed(how packing, err error) error {
 // stream is text that rows are read from more than once.
 type stream interface {
 	// open reads it from a place on, or from base, a place before that.
-	open(ctx context.Context, at int64) (r io.ReadCloser, base int64, err error)
-	// seeks reports that open reads from any place at once.
+	open(ctx *live, at int64) (r io.ReadCloser, base int64, err error)
+	// base is where open would begin.
+	base(at int64) int64
+	// seeks reports that open reads from any place at once, apart that it does from many, and spans that several reads
+	// of long parts end sooner than one of all.
 	seeks() bool
+	apart() bool
+	spans() bool
 }
 
 // whole is all of a file.
 type whole struct {
 	*source
-	how packing
+	how    packing
+	points *points
+	// read counts what the read through the file has read of it.
+	read *atomic.Int64
 }
 
-func (w *whole) seeks() bool { return w.how == unpacked }
-
-func (w *whole) open(ctx context.Context, at int64) (io.ReadCloser, int64, error) {
-	return w.counting(ctx, at, nil)
-}
-
-func (w *whole) counting(ctx context.Context, at int64, read *atomic.Int64) (io.ReadCloser, int64, error) {
-	if w.how == unpacked {
-		return io.NopCloser(&until{ctx, w.section(at, read)}), at, nil
+func newWhole(s *source, how packing, m *room, read *atomic.Int64) *whole {
+	w := &whole{source: s, how: how, read: read}
+	if how != unpacked {
+		w.points = m.points(how, func(ctx *live, in int64) (io.ReadCloser, error) {
+			return io.NopCloser(&until{ctx, s.section(in, nil)}), nil
+		})
 	}
-	r, err := unpack(&until{ctx, w.section(0, read)}, w.how)
-	return r, 0, err
+	return w
+}
+
+func (w *whole) seeks() bool { return w.points == nil }
+
+func (w *whole) apart() bool { return w.points.many() }
+
+func (w *whole) spans() bool { return w.points.spans() }
+
+func (w *whole) base(at int64) int64 { return w.points.base(at) }
+
+func (w *whole) open(ctx *live, at int64) (io.ReadCloser, int64, error) {
+	if w.points != nil {
+		return w.points.open(ctx, at)
+	}
+	return io.NopCloser(&until{ctx, w.section(at, nil)}), at, nil
+}
+
+// through reads the file from its first byte to its last.
+func (w *whole) through(ctx *live) (io.ReadCloser, error) {
+	return unpack(&until{ctx, w.section(0, w.read)}, w.how, nil, w.points.marker())
 }

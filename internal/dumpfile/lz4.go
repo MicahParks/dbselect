@@ -18,7 +18,8 @@ var errLZ4 = errors.New("a block is damaged")
 
 // lz4Reader reads LZ4's frame format, frame after frame.
 type lz4Reader struct {
-	r *bufio.Reader
+	r   *bufio.Reader
+	raw *consumed
 	// out holds what the last block may name again, and then what is not read yet from at on.
 	out    []byte
 	at     int
@@ -30,23 +31,63 @@ type lz4Reader struct {
 	longest             int
 	sum                 xxh32
 	err                 error
+	// place is how much text was read, and m makes points of it.
+	place int64
+	m     *marker
 }
 
-func newLZ4(r io.Reader) *lz4Reader { return &lz4Reader{r: bufio.NewReaderSize(r, 64<<10)} }
+// lz4State is a reader's between two blocks, or between two frames.
+type lz4State struct {
+	framed, linked, sums, total bool
+	longest                     int
+	sum                         xxh32
+}
+
+func newLZ4(raw io.Reader, pt *point, m *marker) *lz4Reader {
+	z := &lz4Reader{raw: &consumed{Reader: raw}, m: m}
+	z.r = bufio.NewReaderSize(z.raw, 64<<10)
+	if pt != nil {
+		s := pt.state.(*lz4State)
+		z.framed, z.linked, z.sums, z.total, z.longest, z.sum = s.framed, s.linked, s.sums, s.total, s.longest, s.sum
+		z.raw.n, z.place, z.out, z.at = pt.in, pt.out, append([]byte(nil), pt.window...), len(pt.window)
+	}
+	return z
+}
+
+// pass marks the place between two blocks, all of the text before which is read.
+func (z *lz4Reader) pass() {
+	window := z.out
+	if !z.framed || !z.linked {
+		window = nil
+	}
+	window = window[max(0, len(window)-lz4Back):]
+	in := z.here()
+	if in == 0 || !z.m.wants(z.place, len(window)) {
+		return
+	}
+	z.m.mark(&point{out: z.place, in: in, window: append([]byte(nil), window...), state: &lz4State{z.framed, z.linked, z.sums, z.total, z.longest, z.sum}})
+}
 
 func (z *lz4Reader) Read(p []byte) (int, error) {
 	for z.at == len(z.out) {
 		if z.err != nil {
 			return 0, z.err
 		}
+		z.pass()
 		if z.err = z.block(); z.err != nil && z.at == len(z.out) {
 			return 0, z.err
 		}
 	}
 	n := copy(p, z.out[z.at:])
 	z.at += n
+	z.m.read(z.place, p[:n])
+	z.place += int64(n)
 	return n, nil
 }
+
+func (z *lz4Reader) here() int64 { return z.raw.n - int64(z.r.Buffered()) }
+
+func (z *lz4Reader) Close() error { return nil }
 
 func (z *lz4Reader) word() (uint32, error) {
 	var b [4]byte

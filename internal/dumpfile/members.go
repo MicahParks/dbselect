@@ -3,7 +3,6 @@ package dumpfile
 import (
 	"bytes"
 	"cmp"
-	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -43,6 +42,7 @@ type member struct {
 	size int64
 	// inserts is one of INSERT statements, whose end no COPY marks.
 	inserts bool
+	points  *points
 }
 
 // members are the files of a folder or a tar.
@@ -110,48 +110,65 @@ func (m *member) changed() error {
 	return nil
 }
 
-func (m *member) seeks() bool { return m.how == unpacked }
-
-func (m *member) open(ctx context.Context, at int64) (io.ReadCloser, int64, error) {
+// keeps has points kept of a member that is compressed.
+func (m *member) keeps(room *room) {
 	if m.how != unpacked {
-		at = 0
+		m.points = room.points(m.how, m.raw)
 	}
-	var file io.ReaderAt
-	out := &memberRead{inserts: m.inserts}
-	if m.tar != nil {
-		file = m.tar.file
-	} else {
-		if err := m.changed(); err != nil {
-			return nil, 0, err
-		}
-		f, err := os.Open(m.path)
-		if err != nil {
-			return nil, 0, err
-		}
-		out.file, file = f, f
-		if info, err := f.Stat(); err != nil || !os.SameFile(info, m.info) {
-			_ = f.Close()
-			return nil, 0, cmp.Or(err, error(&ChangedError{m.path, "was replaced"}))
-		}
-	}
-	r, err := unpack(&until{ctx, io.NewSectionReader(file, m.at+at, m.size-at)}, m.how)
-	if err != nil {
-		if out.file != nil {
-			_ = out.file.Close()
-		}
-		if errors.Is(err, io.EOF) {
+}
+
+func (m *member) seeks() bool { return m.points == nil }
+
+func (m *member) apart() bool { return m.points.many() }
+
+func (m *member) spans() bool { return m.points.spans() }
+
+func (m *member) base(at int64) int64 { return m.points.base(at) }
+
+func (m *member) open(ctx *live, at int64) (io.ReadCloser, int64, error) {
+	var r io.ReadCloser
+	var err error
+	if m.points != nil {
+		if r, at, err = m.points.open(ctx, at); errors.Is(err, io.EOF) {
 			err = errUnfinished
 		}
+	} else {
+		r, err = m.raw(ctx, at)
+	}
+	if err != nil {
 		return nil, 0, err
 	}
-	out.ReadCloser = r
-	return out, at, nil
+	return &memberRead{ReadCloser: r, inserts: m.inserts}, at, nil
+}
+
+// raw reads the file as it is, from a place in it on.
+func (m *member) raw(ctx *live, at int64) (io.ReadCloser, error) {
+	if m.tar != nil {
+		return io.NopCloser(&until{ctx, io.NewSectionReader(m.tar.file, m.at+at, m.size-at)}), nil
+	}
+	if err := m.changed(); err != nil {
+		return nil, err
+	}
+	f, err := os.Open(m.path)
+	if err != nil {
+		return nil, err
+	}
+	if info, err := f.Stat(); err != nil || !os.SameFile(info, m.info) {
+		_ = f.Close()
+		return nil, cmp.Or(err, error(&ChangedError{m.path, "was replaced"}))
+	}
+	return &section{&until{ctx, io.NewSectionReader(f, at, m.size-at)}, f}, nil
+}
+
+// section is a part of a file that is open for it alone.
+type section struct {
+	io.Reader
+	io.Closer
 }
 
 // memberRead reads a member. One of INSERT statements ends with two empty lines, by which it is known to be whole.
 type memberRead struct {
 	io.ReadCloser
-	file    *os.File
 	inserts bool
 	last    [2]byte
 }
@@ -168,14 +185,6 @@ func (r *memberRead) Read(p []byte) (int, error) {
 		err = errUnfinished
 	}
 	return n, err
-}
-
-func (r *memberRead) Close() error {
-	err := r.ReadCloser.Close()
-	if r.file != nil {
-		err = errors.Join(err, r.file.Close())
-	}
-	return err
 }
 
 const tarBlock = 512

@@ -2,6 +2,7 @@ package dumpfile
 
 import (
 	"bytes"
+	"encoding/binary"
 	"errors"
 	"strings"
 )
@@ -36,11 +37,27 @@ func isSpace(c byte) bool {
 	return c == ' ' || c == '\n' || c == '\t' || c == '\r' || c == '\f' || c == '\v'
 }
 
+// eightOf is a byte eight times, and hasZero reports that one of eight is zero.
+func eightOf(c byte) uint64 { return uint64(c) * 0x0101010101010101 }
+
+func hasZero(eight uint64) bool { return (eight-0x0101010101010101)&^eight&0x8080808080808080 != 0 }
+
 // skipString reads past a string's end, its first quote read already. A quote doubled is in it.
 func (l *lexer) skipString(quote byte, escapes bool) bool {
+	quotes, slashes := eightOf(quote), eightOf('\\')
+	if !escapes {
+		slashes = quotes
+	}
 	for {
 		b := l.buf[l.pos:l.end]
 		i := 0
+		for len(b)-i >= 8 {
+			next := binary.LittleEndian.Uint64(b[i:])
+			if hasZero(next^quotes) || hasZero(next^slashes) {
+				break
+			}
+			i += 8
+		}
 		for i < len(b) && b[i] != quote && (b[i] != '\\' || !escapes) {
 			i++
 		}

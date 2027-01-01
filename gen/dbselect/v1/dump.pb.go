@@ -1084,7 +1084,8 @@ type Dump_builder struct {
 	Server   *string
 	Database *string
 	MadeAt   *string
-	// format is "plain SQL" or "custom archive", and compression "gzip", "zstd", "lz4", or "none".
+	// format is "plain SQL" or "custom archive", and compression "gzip", "zstd", "lz4", "bzip2", "xz", or
+	// "none".
 	Format      *string
 	Compression *string
 	// encoding is the text's, as "UTF-8".
