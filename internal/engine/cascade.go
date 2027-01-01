@@ -251,7 +251,7 @@ func (w *Cascade) predicate(n *cascadeNode, target string) (string, []*dbselectv
 			var eq []string
 			for i, col := range n.seedKey {
 				args = append(args, k.GetCells()[i])
-				eq = append(eq, target+"."+q(col)+" = "+w.c.Dialect.value(col, w.c.Dialect.Param(len(args))))
+				eq = append(eq, w.c.Dialect.equal(col, target+"."+q(col), []string{w.c.Dialect.sought(col, w.c.Dialect.Param(len(args)))}, []string{k.GetCells()[i].GetText()}))
 			}
 			rows = append(rows, "("+strings.Join(eq, " AND ")+")")
 		}

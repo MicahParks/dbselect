@@ -1,8 +1,10 @@
 package postgres
 
 import (
+	"cmp"
 	"context"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -33,8 +35,17 @@ type importer struct {
 	kept    uint64
 	ended   bool
 	// loses tell the values each column stores less of, nil for one that keeps every value whole, and cut counts them.
-	loses []func(text string) (cut bool, why string)
+	loses []func(text string) loss
 	cut   engine.Cuts
+	// insert is the statement prepared, and spans the intervals of the rows sent whose type the server must be asked of.
+	insert string
+	spans  []sentSpan
+}
+
+type sentSpan struct {
+	span
+	column int
+	row    uint64
 }
 
 var (
@@ -64,11 +75,16 @@ func (d *DB) BeginImport(ctx context.Context, schema, name string, columns []str
 	i := &importer{conn: conn, tx: tx, columns: len(columns)}
 	types := make([]string, len(columns))
 	for n, c := range columns {
-		types[n] = held[c].declared
-		i.loses = append(i.loses, held[c].loses())
+		if of := held[c].held; of != nil {
+			types[n] = of.declared
+			i.loses = append(i.loses, of.loses())
+		} else {
+			i.loses = append(i.loses, nil)
+		}
 	}
 	i.cut = engine.NewCuts(columns, types)
-	if _, err := i.pc().Prepare(ctx, "", dialect.InsertSQL(ident(schema, name), columns, 1), nil); err != nil {
+	i.insert = dialect.InsertSQL(ident(schema, name), columns, 1)
+	if _, err := i.pc().Prepare(ctx, "", i.insert, nil); err != nil {
 		return nil, i.end(err)
 	}
 	return i, nil
@@ -110,6 +126,9 @@ func (i *importer) Insert(ctx context.Context, rows []*dbselectv1.Row) error {
 		}
 		i.rows += uint64(len(sent))
 		rows = rows[len(sent):]
+		if err := i.ask(ctx); err != nil {
+			return i.end(err)
+		}
 	}
 	return nil
 }
@@ -117,12 +136,58 @@ func (i *importer) Insert(ctx context.Context, rows []*dbselectv1.Row) error {
 // count notes the values of row, the file's at, that their columns store less of.
 func (i *importer) count(row *dbselectv1.Row, at uint64) {
 	for n, loses := range i.loses {
-		if c := row.GetCells()[n]; loses != nil && !c.GetIsNull() {
-			if cut, _ := loses(c.GetText()); cut {
-				i.cut.Add(n, at)
-			}
+		c := row.GetCells()[n]
+		if loses == nil || c.GetIsNull() {
+			continue
+		}
+		lost := loses(c.GetText())
+		if lost.cut {
+			i.cut.Add(n, at)
+			continue
+		}
+		for _, s := range lost.spans {
+			i.spans = append(i.spans, sentSpan{s, n, at})
 		}
 	}
+}
+
+// ask counts the rows sent of whose intervals their columns store less. The server has taken each, so each is one.
+func (i *importer) ask(ctx context.Context) error {
+	if len(i.spans) == 0 {
+		return nil
+	}
+	byType := map[string][]sentSpan{}
+	for _, s := range i.spans {
+		byType[s.declared] = append(byType[s.declared], s)
+	}
+	i.spans = i.spans[:0]
+	var cut []sentSpan
+	for declared, spans := range byType {
+		texts := make([]string, len(spans))
+		for n, s := range spans {
+			texts[n] = s.text
+		}
+		rows, err := i.tx.Query(ctx, "SELECT u.n FROM unnest($1::text[]) WITH ORDINALITY u (v, n) WHERE u.v::interval::"+declared+" <> u.v::interval", texts)
+		if err != nil {
+			return err
+		}
+		var n int64
+		if _, err := pgx.ForEachRow(rows, []any{&n}, func() error {
+			cut = append(cut, spans[n-1])
+			return nil
+		}); err != nil {
+			return err
+		}
+	}
+	slices.SortFunc(cut, func(a, b sentSpan) int { return cmp.Or(cmp.Compare(a.row, b.row), cmp.Compare(a.column, b.column)) })
+	for n, s := range cut {
+		if n == 0 || s.row != cut[n-1].row || s.column != cut[n-1].column {
+			i.cut.Add(s.column, s.row)
+		}
+	}
+	// The question took the unnamed statement's place.
+	_, err := i.pc().Prepare(ctx, "", i.insert, nil)
+	return err
 }
 
 // Cut are the columns that keep less of some values than the file has.

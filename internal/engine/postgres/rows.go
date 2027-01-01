@@ -15,7 +15,11 @@ import (
 
 func (d *DB) Rows(ctx context.Context, p engine.RowsParams) (*dbselectv1.ResultSet, *dbselectv1.RowCount, error) {
 	rel := ident(p.Schema, p.Name)
-	where, params, err := dialect.Predicate(p.Filters, p.Where)
+	typed, err := d.Filtered(ctx, p.Schema, p.Name, p.Filters)
+	if err != nil {
+		return nil, nil, err
+	}
+	where, params, err := typed.Predicate(p.Filters, p.Where)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -106,7 +110,11 @@ func (d *DB) countExact(ctx context.Context, pc *pgconn.PgConn, rel, where strin
 
 // Count runs an exact count for the browsing predicate on a pooled connection.
 func (d *DB) Count(ctx context.Context, schema, name string, filters []*dbselectv1.ColumnFilter, rawWhere string) (uint64, error) {
-	where, params, err := dialect.Predicate(filters, rawWhere)
+	typed, err := d.Filtered(ctx, schema, name, filters)
+	if err != nil {
+		return 0, err
+	}
+	where, params, err := typed.Predicate(filters, rawWhere)
 	if err != nil {
 		return 0, err
 	}

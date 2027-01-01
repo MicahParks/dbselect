@@ -128,6 +128,9 @@ func (r *Runner) runStatement(ctx context.Context, conn *sql.Conn, run *engine.R
 	sctx, stop := context.WithCancel(ctx)
 	defer stop()
 	rows, done, err := open(context.WithValue(sctx, rowsReadKey{}, limit.rows), conn, r.kit.Prepares, query, args)
+	if err != nil && r.kit.Empty != nil && r.kit.Empty(err) {
+		return send(dbselectv1.ExecuteQueryResponse_builder{Done: dbselectv1.StatementDone_builder{Index: proto.Uint32(index), CommandTag: proto.String(""), DurationMillis: proto.Uint64(uint64(time.Since(start).Milliseconds()))}.Build()}.Build())
+	}
 	if err != nil {
 		return fail(err)
 	}

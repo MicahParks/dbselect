@@ -73,7 +73,7 @@ func (d *DB) objects(ctx context.Context, a *engine.Alterer, schema, name string
 		}
 		value := "NULL"
 		if comment != "" {
-			value = engine.Literal(comment)
+			value = literal(comment)
 		}
 		return []string{"COMMENT ON " + target + " IS " + value}, nil
 	}

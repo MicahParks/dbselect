@@ -147,7 +147,7 @@ func TestTwice(t *testing.T) {
 		`{"a": 1, "a": 2}`: true, `{"a": 1, "\u0061": 2}`: true, `{"a": {"a": 1}, "b": "a"}`: false, `[{"a": 1}, {"a": 1}]`: false,
 		`{"a": [{"b": 1, "b": 2}]}`: true, `{"a": ["a", "a"], "b": {}}`: false, `{"a": [], "a": 1}`: true, `"a"`: false,
 	} {
-		if got := twice([]byte(text)); got != want {
+		if got := engine.NameTwice([]byte(text)); got != want {
 			t.Errorf("%s is %t", text, got)
 		}
 	}

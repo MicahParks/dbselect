@@ -564,3 +564,64 @@ func TestCheckColumns(t *testing.T) {
 		})
 	}
 }
+
+func TestDialectLoose(t *testing.T) {
+	loose := positional
+	loose.Value = func(column, param string) string { return "CAST(" + param + " AS " + column + "_type)" }
+	loose = loose.WithLoose(map[string]Loose{
+		"doc": {Equal: func(column, param, _ string) string { return "text(" + column + ") = " + param }},
+		"n": {Equal: func(column, param, text string) string {
+			return map[string]string{"nan": "isnan(" + column + ", " + param + ")"}[text]
+		}},
+		"year": {Find: func(shown string) string { return "0" + shown }},
+		"any": {
+			Value:   func(param string) string { return "number(" + param + ")" },
+			Literal: func(text string) string { return text },
+			Equal:   func(column, param, _ string) string { return "text(" + column + ") = " + param },
+		},
+	})
+	filter := func(column string, in ...string) []*dbselectv1.ColumnFilter {
+		if len(in) == 1 {
+			return []*dbselectv1.ColumnFilter{dbselectv1.ColumnFilter_builder{Column: &column, Equals: &in[0]}.Build()}
+		}
+		return []*dbselectv1.ColumnFilter{dbselectv1.ColumnFilter_builder{Column: &column, In: dbselectv1.ValueSet_builder{Values: in}.Build()}.Build()}
+	}
+	tests := map[string]struct {
+		filters []*dbselectv1.ColumnFilter
+		where   string
+		args    []string
+	}{
+		"a condition of its own":       {filters: filter("doc", "a"), where: " WHERE text(`doc`) = CAST(? AS doc_type)", args: []string{"a"}},
+		"each value of a set":          {filters: filter("doc", "a", "b"), where: " WHERE ((text(`doc`) = CAST(? AS doc_type) OR text(`doc`) = CAST(? AS doc_type)))", args: []string{"a", "b"}},
+		"a set of both, in its order":  {filters: filter("n", "1", "2", "nan", "3"), where: " WHERE ((`n` IN (CAST(? AS n_type), CAST(? AS n_type)) OR isnan(`n`, CAST(? AS n_type)) OR `n` = CAST(? AS n_type)))", args: []string{"1", "2", "nan", "3"}},
+		"another text":                 {filters: filter("year", "5"), where: " WHERE `year` = CAST(? AS year_type)", args: []string{"05"}},
+		"a value compared as its text": {filters: filter("any", "5"), where: " WHERE text(`any`) = ?", args: []string{"5"}},
+		"a column beside them":         {filters: filter("x", "5"), where: " WHERE `x` = CAST(? AS x_type)", args: []string{"5"}},
+	}
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			where, args, err := loose.Predicate(tt.filters, "")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if where != tt.where || !slices.Equal(args, tt.args) {
+				t.Errorf("got %q %q, want %q %q", where, args, tt.where, tt.args)
+			}
+		})
+	}
+
+	key := dbselectv1.RowKey_builder{Cells: []*dbselectv1.Cell{cell("1")}}.Build()
+	stmts, err := loose.Changes("`t`", []string{"any"}, Changes{Updates: []*dbselectv1.RowUpdate{dbselectv1.RowUpdate_builder{
+		Key:     key,
+		Changes: []*dbselectv1.CellChange{dbselectv1.CellChange_builder{Column: proto.String("any"), Value: cell("2")}.Build()},
+	}.Build()}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := "UPDATE `t` SET `any` = number(?) WHERE text(`any`) = ?"; stmts[0].SQL != want {
+		t.Errorf("got %q, want %q", stmts[0].SQL, want)
+	}
+	if want := "UPDATE `t` SET `any` = 2 WHERE text(`any`) = '1';"; stmts[0].Display != want {
+		t.Errorf("shown %q, want %q", stmts[0].Display, want)
+	}
+}

@@ -1,0 +1,74 @@
+package engine
+
+import (
+	"strings"
+
+	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
+)
+
+// Loose is a column that the text a result shows of a value, bound as it is, does not find or does not write. Each part
+// is nil where the text does as it is.
+type Loose struct {
+	// Find is the text a filter or a key compares in place of the one shown.
+	Find func(shown string) string
+	// Equal renders the column equal to a parameter that holds text, or nothing where = does.
+	Equal func(column, param, text string) string
+	// Value renders a parameter written to the column, and Literal the same text in a statement shown to the customer.
+	Value   func(param string) string
+	Literal func(text string) string
+}
+
+// WithLoose is d for a relation whose loose columns are those named.
+func (d Dialect) WithLoose(columns map[string]Loose) Dialect {
+	d.loose = columns
+	return d
+}
+
+// equal renders column, whose quoted name is name, equal to one of params, which hold texts and are rendered by sought.
+// It names them in their order, by which a server that numbers no parameter binds them.
+func (d Dialect) equal(column, name string, params, texts []string) string {
+	var plain, conds []string
+	flush := func() {
+		switch len(plain) {
+		case 0:
+		case 1:
+			conds = append(conds, name+" = "+plain[0])
+		default:
+			conds = append(conds, name+" IN ("+strings.Join(plain, ", ")+")")
+		}
+		plain = nil
+	}
+	for i, p := range params {
+		cond := ""
+		if equal := d.loose[column].Equal; equal != nil {
+			cond = equal(name, p, texts[i])
+		}
+		if cond == "" {
+			plain = append(plain, p)
+			continue
+		}
+		flush()
+		conds = append(conds, cond)
+	}
+	flush()
+	if len(conds) == 1 {
+		return conds[0]
+	}
+	return "(" + strings.Join(conds, " OR ") + ")"
+}
+
+// sought is a parameter compared with column: as value renders one, but for a loose column's, which Equal compares.
+func (d Dialect) sought(column, param string) string {
+	if d.loose[column].Value != nil {
+		return param
+	}
+	return d.value(column, param)
+}
+
+// looked is a key's cell with the text its column is compared with.
+func (d Dialect) looked(column string, c *dbselectv1.Cell) *dbselectv1.Cell {
+	if find := d.loose[column].Find; find != nil && c != nil && !c.GetIsNull() {
+		return CellOf([]byte(find(c.GetText())))
+	}
+	return c
+}

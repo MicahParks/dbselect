@@ -13,7 +13,7 @@ var _ engine.EnumCreator = (*PostgreSQL)(nil)
 func (*PostgreSQL) PlanCreateEnum(schema, name string, labels []string) []engine.Statement {
 	quoted := make([]string, len(labels))
 	for i, label := range labels {
-		quoted[i] = engine.Literal(label)
+		quoted[i] = literal(label)
 	}
 	return []engine.Statement{engine.DDL("CREATE TYPE " + ident(schema, name) + " AS ENUM (" + strings.Join(quoted, ", ") + ")")}
 }

@@ -310,48 +310,10 @@ func (c *Column) json(v []byte) Issue {
 	if c.holds.NoZero && lone(v) {
 		return IssueCharacter
 	}
-	if c.holds.OneName && twice(v) {
+	if c.holds.OneName && engine.NameTwice(v) {
 		return IssueNames
 	}
 	return IssueNone
-}
-
-// twice reports valid JSON in which an object holds a name more than once.
-func twice(v []byte) bool {
-	decoder := json.NewDecoder(bytes.NewReader(v))
-	decoder.UseNumber()
-	// names are those of each object that is open, nil for a list, and due is a name next in the innermost.
-	var names []map[string]bool
-	due := false
-	for {
-		token, err := decoder.Token()
-		if err != nil {
-			return false
-		}
-		switch t := token.(type) {
-		case json.Delim:
-			switch t {
-			case '{':
-				names, due = append(names, map[string]bool{}), true
-				continue
-			case '[':
-				names, due = append(names, nil), false
-				continue
-			}
-			names = names[:len(names)-1]
-		case string:
-			if due {
-				open := names[len(names)-1]
-				if open[t] {
-					return true
-				}
-				open[t], due = true, false
-				continue
-			}
-		}
-		// A value is over, so an object that holds it goes on with a name.
-		due = len(names) > 0 && names[len(names)-1] != nil
-	}
 }
 
 // double reports a number a 64-bit integer or a 64-bit float holds to its last digit.

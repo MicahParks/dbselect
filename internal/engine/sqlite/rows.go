@@ -3,7 +3,10 @@ package sqlite
 import (
 	"context"
 	"fmt"
+	"regexp"
 	"slices"
+	"strconv"
+	"strings"
 
 	"google.golang.org/protobuf/proto"
 
@@ -112,8 +115,8 @@ func (d *DB) DistinctValues(ctx context.Context, schema, name, column string, li
 }
 
 func (d *DB) distinct(ctx context.Context, rel, column string, limit uint32) ([]*dbselectv1.DistinctValue, bool, error) {
-	query := fmt.Sprintf("SELECT %s, COUNT(*) FROM %s GROUP BY 1 ORDER BY 2 DESC, 1 LIMIT %d",
-		dialect.Text(quote(column)), rel, limit+1)
+	// A result shows a value as a filter finds it, which a cast of a BLOB to text is not.
+	query := fmt.Sprintf("SELECT %s, COUNT(*) FROM %s GROUP BY 1 ORDER BY 2 DESC, 1 LIMIT %d", quote(column), rel, limit+1)
 	result, err := d.ReadAll(sqldb.Exactly(ctx), d.db, query)
 	if err != nil {
 		return nil, false, err
@@ -143,7 +146,7 @@ func (d *DB) typed(ctx context.Context, schema, name string) (engine.Dialect, er
 }
 
 func typedFor(columns []columnInfo) engine.Dialect {
-	bytes := map[string]engine.Bytes{}
+	bytes, loose, sent := map[string]engine.Bytes{}, map[string]engine.Loose{}, map[string]engine.SentText{}
 	var numbers []string
 	for _, c := range columns {
 		switch categoryOf(c.declared) {
@@ -151,9 +154,44 @@ func typedFor(columns []columnInfo) engine.Dialect {
 			bytes[c.name] = hexBytes
 		case dbselectv1.TypeCategory_TYPE_CATEGORY_NUMBER:
 			numbers = append(numbers, c.name)
+			sent[c.name] = infinity
+		case dbselectv1.TypeCategory_TYPE_CATEGORY_UNSPECIFIED:
+			loose[c.name] = untyped
 		}
 	}
-	return dialect.WithBytes(bytes).WithNumbers(numbers)
+	return dialect.WithBytes(bytes).WithNumbers(numbers).WithSent(sent).WithLoose(loose)
+}
+
+// infinity is a number past the largest one where the text is how SQLite prints an infinity, which it reads as text.
+func infinity(text string) (string, error) {
+	switch text {
+	case "Inf":
+		return "9e999", nil
+	case "-Inf":
+		return "-9e999", nil
+	}
+	return text, nil
+}
+
+// withExponent is how SQLite prints a number that it gives an exponent.
+var withExponent = regexp.MustCompile(`^-?\d\.\d+e[+-]\d\d+$`)
+
+// untyped is a column declared without a type, which converts nothing: a number is written as one where SQLite would
+// print it as the text given, as a parameter without a type is bound (asNumber), and is found by that text.
+var untyped = engine.Loose{
+	Equal: func(column, param, _ string) string { return "CAST(" + column + " AS TEXT) = " + param },
+	Value: func(param string) string {
+		return "(SELECT CASE v WHEN CAST(CAST(v AS INTEGER) AS TEXT) THEN CAST(v AS INTEGER) WHEN CAST(CAST(v AS REAL) AS TEXT) THEN CAST(v AS REAL) ELSE v END FROM (SELECT " + param + " AS v))"
+	},
+	Literal: func(text string) string {
+		if _, ok := asNumber(text); ok || withExponent.MatchString(text) {
+			return text
+		}
+		if f, err := strconv.ParseFloat(text, 64); err == nil && strings.Contains(text, ".") && strconv.FormatFloat(f, 'f', -1, 64) == text {
+			return text
+		}
+		return engine.Literal(text)
+	},
 }
 
 // Plan refuses a schema other than main before the Runner's plan, which looks a row key up only for a change

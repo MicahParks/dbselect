@@ -124,7 +124,7 @@ func (r Refusal) Refuse(t *testing.T) {
 }
 
 // Asked is a migration whose files are run in the database's own client, and what a query has after each: after the
-// down it is not asked where Down is empty.
+// down it is not asked where Down is empty. A compare finds each side as it was, though a file may move white space.
 type Asked struct {
 	Migrating
 	Old, New        []string
@@ -135,9 +135,15 @@ func (a Asked) Ask(t *testing.T) {
 	t.Cleanup(func() { Try(t, a.DB, schemaIn(a.Drop, a.Schema)...) })
 	becomes, was := a.place(t, a.New), a.place(t, a.Old)
 	_, up, down := written(t, a.Driver, a.DB, becomes, was)
-	for _, file := range []struct{ text, want string }{{up, a.Up}, {down, a.Down}} {
+	for _, file := range []struct {
+		text, want string
+		side       *snapshot.File
+	}{{up, a.Up, becomes}, {down, a.Down, was}} {
 		if said, err := a.Client(t, file.text); err != nil {
 			t.Fatalf("%v: %s in:\n%s", err, said, file.text)
+		}
+		if _, left := TakeSnapshot(t, a.DB, a.Schema); len(differs(t, a.DB, file.side, left)) > 0 {
+			t.Errorf("a compare finds %q after:\n%s", differs(t, a.DB, file.side, left), file.text)
 		}
 		if file.want == "" {
 			continue

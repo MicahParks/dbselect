@@ -40,6 +40,7 @@ func (*DB) DocumentsSchemas() {}
 // a unique key's index named by SQLite where the key names none.
 func (*DB) Comparison() engine.Comparison {
 	return engine.Comparison{
+		Filed:       unended,
 		Syntax:      sqlsplit.SQLite,
 		IndexMethod: "btree",
 		Identity:    func(identity string) (string, bool) { return "", identity == "rowid" },

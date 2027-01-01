@@ -1,12 +1,14 @@
 package postgres
 
 import (
+	"context"
 	"errors"
 	"strings"
 	"testing"
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
 	"github.com/MicahParks/dbselect/internal/engine"
+	"github.com/MicahParks/dbselect/internal/engine/enginetest"
 )
 
 // With standard_conforming_strings off, which PostgreSQL takes up to 18, a backslash escapes in '…'. SQL read without
@@ -24,9 +26,10 @@ func TestBackslashStrings(t *testing.T) {
 		}
 		defer console.Close()
 		// asked is how many statements the customer is asked about, and read the last value of a run that is not.
+		ask := true
 		run := func(sql string) (asked int, read string) {
 			t.Helper()
-			err := console.Execute(t.Context(), engine.ExecParams{SQL: sql, MaxRows: 10, ConfirmWrites: true, CountAll: true}, func(e *dbselectv1.ExecuteQueryResponse) error {
+			err := console.Execute(t.Context(), engine.ExecParams{SQL: sql, MaxRows: 10, ConfirmWrites: ask, CountAll: true}, func(e *dbselectv1.ExecuteQueryResponse) error {
 				if e.GetFailed() != nil {
 					t.Errorf("%s: %v", sql, e.GetFailed())
 				}
@@ -49,8 +52,10 @@ func TestBackslashStrings(t *testing.T) {
 			`WITH a AS (SELECT 'it\'s' AS v), made AS (INSERT INTO nowhere VALUES (1)) SELECT * FROM a`,
 			`SELECT 'it\'s' AS v; DELETE FROM nowhere`,
 		} {
-			if n, _ := run(off + "; " + writes); n != 1 {
-				t.Errorf("asked of %d statements of a run that sets how it is read, want 1: %s", n, writes)
+			for _, set := range []string{off, "SELECT set_config('standard_conforming_strings', 'off', false)"} {
+				if n, _ := run(set + "; " + writes); n != 1 {
+					t.Errorf("asked of %d statements of a run that sets how it is read, want 1: %s; %s", n, set, writes)
+				}
 			}
 			run(off)
 			if n, _ := run(writes); n != 1 {
@@ -65,6 +70,91 @@ func TestBackslashStrings(t *testing.T) {
 		run(on)
 		if n, read := run(`SELECT 'C:\' || ' DELETE'`); n != 0 || read != `C:\ DELETE` {
 			t.Errorf("a string that ends in a backslash: asked of %d statements, read %q", n, read)
+		}
+		// A run is divided by what it sets itself, told by its words or by the server once it is set.
+		ask = false
+		for script, want := range map[string]string{
+			off + `; SELECT 'it\'s; ' || 'read'; ` + on + `; SELECT 'C:\'`:                                           `C:\`,
+			off + `; SELECT 'it\'s; ' || 'read'`:                                                                     "it's; read",
+			`SELECT set_config('standard_conforming_strings', 'off', false); SELECT 'it\'s; ' || 'read'`:             "it's; read",
+			`BEGIN; SET LOCAL standard_conforming_strings = off; SELECT 'it\'s; '; COMMIT; SELECT 'C:\' || '; read'`: `C:\; read`,
+			off + `; RESET ALL; SELECT 'C:\' || '; read'`:                                                            `C:\; read`,
+		} {
+			if _, read := run(script); read != want {
+				t.Errorf("%s: read %q, want %q", script, read, want)
+			}
+			run(on)
+		}
+	})
+}
+
+// A database may have the setting of its own, which a run on many databases and the count of a query's placeholders
+// go by too.
+func TestBackslashStringsOfDatabase(t *testing.T) {
+	eachServer(t, func(t *testing.T, url string) {
+		sessionless(t, url)
+		admin := openDB(t, url)
+		if strings.HasPrefix(admin.Info().ServerVersion, "19") {
+			t.Skip("the setting is gone")
+		}
+		const name, drop = "dbselect_backslashes", "DROP DATABASE IF EXISTS dbselect_backslashes WITH (FORCE)"
+		enginetest.Exec(t, admin.wrap(), drop, "CREATE DATABASE "+name, "ALTER DATABASE "+name+" SET standard_conforming_strings = off")
+		t.Cleanup(func() { enginetest.Exec(t, admin.wrap(), drop) })
+		db := enginetest.OpenURL(t, Driver{}, enginetest.Database(t, url, name)).(*PostgreSQL)
+		for sql, reads := range map[string]bool{
+			`SELECT 'it\'s; DELETE'`: true,
+			`WITH a AS (SELECT 'it\'s' AS v), made AS (DELETE FROM nowhere RETURNING 1) SELECT * FROM a -- '`: false,
+		} {
+			if got := db.OnlyReads(sql); got != reads {
+				t.Errorf("OnlyReads(%s) = %v", sql, got)
+			}
+		}
+		if got := engine.Placeholders(`SELECT 'it\'s :a', :b`, db.ParameterSyntax()); len(got) != 1 || got[0].Name != "b" {
+			t.Errorf("the placeholders are %v", got)
+		}
+	})
+}
+
+// A comment is written in the statement, which no parameter may stand in, and a backslash in it is the comment's own.
+func TestBackslashComments(t *testing.T) {
+	const comment, table = `C:\new's \`, "backslash_comments"
+	eachServer(t, func(t *testing.T, url string) {
+		sessionless(t, url)
+		plain := openDB(t, url)
+		if strings.HasPrefix(plain.Info().ServerVersion, "19") {
+			t.Skip("the setting is gone")
+		}
+		ctx := t.Context()
+		for _, setting := range []string{"on", "off"} {
+			separator := "?"
+			if strings.Contains(url, "?") {
+				separator = "&"
+			}
+			db := openDB(t, url+separator+"standard_conforming_strings="+setting)
+			name := table + "_" + setting
+			for _, sql := range []string{"DROP TABLE IF EXISTS " + name, "CREATE TABLE " + name + " (id int PRIMARY KEY)"} {
+				if _, err := db.pool.Exec(ctx, sql); err != nil {
+					t.Fatal(err)
+				}
+			}
+			t.Cleanup(func() { _, _ = plain.pool.Exec(context.WithoutCancel(ctx), "DROP TABLE IF EXISTS "+name) })
+			stmts, err := db.PlanAlter(ctx, "public", name, []*dbselectv1.TableChange{
+				dbselectv1.TableChange_builder{SetComment: new(comment)}.Build(),
+				dbselectv1.TableChange_builder{SetColumnComment: dbselectv1.ColumnComment_builder{Name: new("id"), Comment: new(comment)}.Build()}.Build(),
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := db.ApplyDDL(ctx, stmts); err != nil {
+				t.Fatalf("%s: %v", setting, err)
+			}
+			r, err := plain.Relation(ctx, "public", name)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if r.GetComment() != comment || r.GetColumns()[0].GetComment() != comment {
+				t.Errorf("%s: the table's comment is %q and its column's %q, want %q", setting, r.GetComment(), r.GetColumns()[0].GetComment(), comment)
+			}
 		}
 	})
 }

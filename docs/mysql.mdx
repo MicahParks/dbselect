@@ -47,7 +47,9 @@ A script written for the `mysql` client runs too: a `DELIMITER` line changes wha
 
 A `CALL` of a procedure that selects more than once shows each result in a separate tab ([SQL editor](/docs/sql-editor#several-results-from-one-statement)).
 
-**Backslashes and double quotes** are read as the query tab's own `sql_mode` has them. So **Confirm writes** sees the same statements the server does under `NO_BACKSLASH_ESCAPES` or `ANSI_QUOTES`. If a run changes `sql_mode` itself, a later statement is asked about if it's a write in any mode.
+**Backslashes and double quotes** are read as the query tab's own `sql_mode` has them. So **Confirm writes** sees the same statements the server does under `NO_BACKSLASH_ESCAPES` or `ANSI_QUOTES`.
+
+If a run changes `sql_mode` itself, the statements after it are divided by the new mode. Each is asked about if it's a write in any mode.
 
 Each query tab keeps its own session, so a `USE`, a `SET`, a named lock, or an open transaction lasts until the tab closes. With `autocommit` off, the first statement that touches a table opens a transaction, and the toolbar shows it with **Commit** and **Rollback**.
 
@@ -85,7 +87,11 @@ Three things follow:
 
 Strict mode still cuts some values without an error: 1.9 becomes 2 in an `INT`, 1.239 becomes 1.24 in a `DECIMAL(10,2)`, and a `DATE` loses its time of day. So does text that ends in more spaces than its column holds.
 
+MySQL's `JSON` rounds a number of more digits than a `DOUBLE` holds, and keeps one value of a name given twice.
+
 An edit or a new row with such a value is refused. An import stores it, and the dialog then lists the columns, how many values each cut, and the first row. An edit doesn't say when a `FLOAT` or a `DOUBLE` rounds its digits.
+
+A table shows a `FLOAT` with all the digits that tell it from another, so a filter or an edit finds the row by what you see. A query tab shows the six digits the server sends.
 
 A table's row count is exact while the optimizer expects fewer rows than **Exact count threshold** ([General](/docs/settings#general)). Past that, it's the optimizer's estimate, and you can ask for the exact count.
 

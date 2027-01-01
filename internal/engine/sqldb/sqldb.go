@@ -45,6 +45,8 @@ type Kit struct {
 	// Transaction reports conn's transaction. A cancelled context stops a statement and keeps the connection.
 	Transaction func(ctx context.Context, conn *sql.Conn) (dbselectv1.TransactionState, error)
 	Describe    func(err error) *dbselectv1.QueryError
+	// Empty reports the refusal of a statement that held nothing for this server: MySQL's /*!99999 … */ alone.
+	Empty func(err error) bool
 	// MaxParams is the most parameters one statement takes.
 	MaxParams int
 	// TransactionalDDL says a schema change is rolled back with its transaction.
@@ -279,8 +281,7 @@ func Each(ctx context.Context, q Queryer, query string, args []any, fn func(rows
 type reader struct {
 	columns []*dbselectv1.ResultColumn
 	types   []*sql.ColumnType
-	raw     []sql.RawBytes
-	typed   []any
+	values  []raw
 	dest    []any
 	format  func(any, *sql.ColumnType) string
 }
@@ -293,18 +294,13 @@ func (r *Runner) reader(rows *sql.Rows) (*reader, error) {
 	out := &reader{
 		columns: make([]*dbselectv1.ResultColumn, len(types)),
 		types:   types,
-		raw:     make([]sql.RawBytes, len(types)),
-		typed:   make([]any, len(types)),
+		values:  make([]raw, len(types)),
 		dest:    make([]any, len(types)),
 		format:  r.kit.Format,
 	}
 	for i, t := range types {
 		out.columns[i] = r.kit.Column(t)
-		if out.format != nil {
-			out.dest[i] = &out.typed[i]
-		} else {
-			out.dest[i] = &out.raw[i]
-		}
+		out.dest[i] = &out.values[i]
 	}
 	return out, nil
 }
@@ -313,34 +309,48 @@ func (r *reader) row(rows *sql.Rows) (*dbselectv1.Row, error) {
 	if err := rows.Scan(r.dest...); err != nil {
 		return nil, fmt.Errorf("failed to read a row: %w", err)
 	}
-	if r.format != nil {
-		for i, v := range r.typed {
-			switch v := v.(type) {
-			case nil:
-				r.raw[i] = nil
-			case []byte:
-				// A nil one is NULL, as Oracle's driver hands over a NULL LOB read as a LONG RAW.
-				r.raw[i] = v
-				if v != nil && r.columns[i].GetCategory() != dbselectv1.TypeCategory_TYPE_CATEGORY_BINARY {
-					r.raw[i] = []byte(r.format(v, r.types[i]))
-				}
-			default:
-				r.raw[i] = []byte(r.format(v, r.types[i]))
-			}
+	cells := make([]*dbselectv1.Cell, len(r.values))
+	for i, value := range r.values {
+		text, err := r.text(i, value.v)
+		if err != nil {
+			return nil, err
 		}
-	}
-	cells := make([]*dbselectv1.Cell, len(r.raw))
-	for i, v := range r.raw {
 		switch {
-		case v == nil:
+		case text == nil:
 			cells[i] = dbselectv1.Cell_builder{IsNull: proto.Bool(true)}.Build()
-		case r.columns[i].GetCategory() == dbselectv1.TypeCategory_TYPE_CATEGORY_BINARY || !utf8.Valid(v):
-			cells[i] = dbselectv1.Cell_builder{Text: proto.String(`\x` + hex.EncodeToString(v))}.Build()
+		case r.columns[i].GetCategory() == dbselectv1.TypeCategory_TYPE_CATEGORY_BINARY || !utf8.Valid(text):
+			cells[i] = dbselectv1.Cell_builder{Text: proto.String(`\x` + hex.EncodeToString(text))}.Build()
 		default:
-			cells[i] = dbselectv1.Cell_builder{Text: proto.String(string(v))}.Build()
+			cells[i] = dbselectv1.Cell_builder{Text: proto.String(string(text))}.Build()
 		}
 	}
 	return dbselectv1.Row_builder{Cells: cells}.Build(), nil
+}
+
+// text is the nth column's value as a result shows it, nil for NULL alone: sql.RawBytes makes a first row's empty text
+// nil too.
+func (r *reader) text(n int, v any) ([]byte, error) {
+	switch v := v.(type) {
+	case nil:
+		return nil, nil
+	case []byte:
+		// A nil one is NULL, as Oracle's driver hands over a NULL LOB read as a LONG RAW.
+		if v == nil || r.format == nil || r.columns[n].GetCategory() == dbselectv1.TypeCategory_TYPE_CATEGORY_BINARY {
+			return v, nil
+		}
+	case string:
+		if r.format == nil {
+			return []byte(v), nil
+		}
+	}
+	if r.format != nil {
+		return []byte(r.format(v, r.types[n])), nil
+	}
+	text, ok := appendNumber(nil, v)
+	if !ok {
+		return nil, fmt.Errorf("the driver handed over a %T", v)
+	}
+	return text, nil
 }
 
 // dialectFor is the dialect for the parameters bound for a relation's columns.

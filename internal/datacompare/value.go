@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"math"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -180,8 +181,26 @@ func (p *valuePair) written(src []byte) []byte {
 	if p.source.to.Zoned && !p.source.zoned {
 		out = appendOffset(out, 0)
 	}
+	if p.source.keepsForm(src, out) {
+		return src
+	}
 	return out
 }
+
+// keepsForm reports a value that its column holds as it is written, where the form it is compared in, out, is another:
+// a number without a scale of its own has the zeros it ends in, and a float's zero its sign.
+func (c *converter) keepsForm(src, out []byte) bool {
+	switch {
+	case c.from.Kind == engine.KindFloat && c.to.Kind == engine.KindFloat:
+		return string(out) == "0" && string(src) == "-0"
+	case c.from.Kind == engine.KindNumber && c.to.Kind == engine.KindNumber && c.to.Scale == engine.AnyScale && c.from.Bits == 0 && c.to.Bits == 0:
+		// A number has no negative zero.
+		return plainNumber.Match(src) && (src[0] != '-' || string(out) != "0")
+	}
+	return false
+}
+
+var plainNumber = regexp.MustCompile(`^-?\d+(\.\d+)?$`)
 
 // Writer turns a column's value as ReadData reads it into what its Write takes, nil for NULL.
 func Writer(t engine.DataType) func(value []byte) []byte {

@@ -287,7 +287,7 @@ type Binder struct {
 	Syntax sqlsplit.Syntax
 	Mark   func(n int, v Value) (mark string, arg any, err error)
 	// Refuses is why a statement holding placeholders cannot run, nil where it can.
-	Refuses func(sql string) error
+	Refuses func(sql string, syntax sqlsplit.Syntax) error
 	// Each numbers a value again at every place it stands, for a mark that names none: ?.
 	Each bool
 	// Mistyped are the codes of the refusals a value of another type may end: a comparison of two types, a text that
@@ -385,7 +385,7 @@ func (p ExecParams) Bind(it sqlsplit.Item, b Binder) (*Bound, error) {
 		return bound, nil
 	}
 	if b.Refuses != nil && len(bound.Args) > 0 {
-		if err := b.Refuses(sql); err != nil {
+		if err := b.Refuses(sql, b.Syntax); err != nil {
 			return nil, err
 		}
 	}

@@ -81,6 +81,36 @@ func TestKeyChanges(t *testing.T) {
 					target: []string{"CREATE TABLE {schema}.p (id int PRIMARY KEY, up int, CONSTRAINT p_up FOREIGN KEY (up) REFERENCES {schema}.p (id))", "CREATE TABLE {schema}.t (p_id int NOT NULL, KEY k (p_id), CONSTRAINT t_p FOREIGN KEY (p_id) REFERENCES {schema}.p (id) ON DELETE CASCADE ON UPDATE CASCADE)",
 						"INSERT INTO {schema}.p VALUES (1, 1)", "INSERT INTO {schema}.t VALUES (1)"},
 				},
+				"a foreign key that rows break": {
+					source:  []string{"CREATE TABLE {schema}.p (id int PRIMARY KEY)", "CREATE TABLE {schema}.q (id int PRIMARY KEY)", "CREATE TABLE {schema}.t (a int, b int, KEY k (a), CONSTRAINT t_p FOREIGN KEY (a) REFERENCES {schema}.q (id))"},
+					target:  []string{"CREATE TABLE {schema}.p (id int PRIMARY KEY)", "CREATE TABLE {schema}.q (id int PRIMARY KEY)", "CREATE TABLE {schema}.t (a int, b int, KEY k (a), CONSTRAINT t_p FOREIGN KEY (a) REFERENCES {schema}.p (id))", "INSERT INTO {schema}.p VALUES (1), (2)", "INSERT INTO {schema}.t VALUES (1, 2)"},
+					refused: "1452", keeps: "k(a) t_p(p)",
+				},
+				"a foreign key that rows break, on another column and its index": {
+					source:  []string{"CREATE TABLE {schema}.p (id int PRIMARY KEY)", "CREATE TABLE {schema}.q (id int PRIMARY KEY)", "CREATE TABLE {schema}.t (a int, b int, CONSTRAINT t_p FOREIGN KEY (b) REFERENCES {schema}.q (id))"},
+					target:  []string{"CREATE TABLE {schema}.p (id int PRIMARY KEY)", "CREATE TABLE {schema}.q (id int PRIMARY KEY)", "CREATE TABLE {schema}.t (a int, b int, CONSTRAINT t_p FOREIGN KEY (a) REFERENCES {schema}.p (id))", "INSERT INTO {schema}.p VALUES (1), (2)", "INSERT INTO {schema}.t VALUES (1, 2)"},
+					refused: "1452", keeps: "t_p(a) t_p(p)",
+				},
+				"a foreign key with another rule": {
+					source: []string{"CREATE TABLE {schema}.p (id int PRIMARY KEY)", "CREATE TABLE {schema}.q (id int PRIMARY KEY)", "CREATE TABLE {schema}.t (a int, b int, KEY k (a), CONSTRAINT t_p FOREIGN KEY (a) REFERENCES {schema}.p (id) ON DELETE CASCADE)"},
+					target: []string{"CREATE TABLE {schema}.p (id int PRIMARY KEY)", "CREATE TABLE {schema}.q (id int PRIMARY KEY)", "CREATE TABLE {schema}.t (a int, b int, KEY k (a), CONSTRAINT t_p FOREIGN KEY (a) REFERENCES {schema}.p (id))", "INSERT INTO {schema}.p VALUES (1), (2)", "INSERT INTO {schema}.t VALUES (1, 2)"},
+				},
+				"foreign keys that trade their columns": {
+					source: []string{"CREATE TABLE {schema}.p (id int PRIMARY KEY)", "CREATE TABLE {schema}.q (id int PRIMARY KEY)", "CREATE TABLE {schema}.t (a int, b int, KEY i (a), KEY j (b), CONSTRAINT one FOREIGN KEY (b) REFERENCES {schema}.p (id), CONSTRAINT two FOREIGN KEY (a) REFERENCES {schema}.p (id) ON DELETE CASCADE)"},
+					target: []string{"CREATE TABLE {schema}.p (id int PRIMARY KEY)", "CREATE TABLE {schema}.q (id int PRIMARY KEY)", "CREATE TABLE {schema}.t (a int, b int, KEY i (a), KEY j (b), CONSTRAINT one FOREIGN KEY (a) REFERENCES {schema}.p (id), CONSTRAINT two FOREIGN KEY (b) REFERENCES {schema}.p (id) ON DELETE CASCADE)", "INSERT INTO {schema}.p VALUES (1), (2)", "INSERT INTO {schema}.t VALUES (1, 2)"},
+				},
+				"a foreign key with a new name": {
+					source: []string{"CREATE TABLE {schema}.p (id int PRIMARY KEY)", "CREATE TABLE {schema}.q (id int PRIMARY KEY)", "CREATE TABLE {schema}.t (a int, b int, KEY k (a), CONSTRAINT t_to_p FOREIGN KEY (a) REFERENCES {schema}.p (id))"},
+					target: []string{"CREATE TABLE {schema}.p (id int PRIMARY KEY)", "CREATE TABLE {schema}.q (id int PRIMARY KEY)", "CREATE TABLE {schema}.t (a int, b int, KEY k (a), CONSTRAINT t_p FOREIGN KEY (a) REFERENCES {schema}.p (id))", "INSERT INTO {schema}.p VALUES (1), (2)", "INSERT INTO {schema}.t VALUES (1, 2)"},
+				},
+				"a foreign key to a key that is new": {
+					source: []string{"CREATE TABLE {schema}.p (id int PRIMARY KEY, c int, UNIQUE KEY c (c))", "CREATE TABLE {schema}.t (a int, KEY k (a), CONSTRAINT t_p FOREIGN KEY (a) REFERENCES {schema}.p (c))"},
+					target: []string{"CREATE TABLE {schema}.p (id int PRIMARY KEY, c int)", "CREATE TABLE {schema}.t (a int, KEY k (a), CONSTRAINT t_p FOREIGN KEY (a) REFERENCES {schema}.p (id))", "INSERT INTO {schema}.p VALUES (1, 1)", "INSERT INTO {schema}.t VALUES (1)"},
+				},
+				"a foreign key from a key that goes": {
+					source: []string{"CREATE TABLE {schema}.p (id int PRIMARY KEY, c int NOT NULL, UNIQUE KEY d (c, id))", "CREATE TABLE {schema}.t (a int, KEY k (a), CONSTRAINT t_p FOREIGN KEY (a) REFERENCES {schema}.p (id))"},
+					target: []string{"CREATE TABLE {schema}.p (id int PRIMARY KEY, c int NOT NULL, UNIQUE KEY c (c))", "CREATE TABLE {schema}.t (a int, KEY k (a), CONSTRAINT t_p FOREIGN KEY (a) REFERENCES {schema}.p (c))", "INSERT INTO {schema}.p VALUES (1, 1)", "INSERT INTO {schema}.t VALUES (1)"},
+				},
 				"a type that a dropped table's foreign key holds": {
 					source: []string{"CREATE TABLE {schema}.t (id bigint PRIMARY KEY)"},
 					target: []string{"CREATE TABLE {schema}.t (id int PRIMARY KEY)", "CREATE TABLE {schema}.u (t_id int, CONSTRAINT u_t FOREIGN KEY (t_id) REFERENCES {schema}.t (id))"},
@@ -143,6 +173,59 @@ func TestKeyChanges(t *testing.T) {
 						t.Errorf("t keeps %q, want %q, after:\n%s", got, test.keeps, plan)
 					}
 				})
+			}
+		})
+	}
+}
+
+// TestForeignKeyMoves moves a foreign key to a column with no index, which the server would make under the key's name,
+// and the old one's index has it.
+func TestForeignKeyMoves(t *testing.T) {
+	for name, server := range servers {
+		t.Run(name, func(t *testing.T) {
+			raw := os.Getenv(server.env)
+			if raw == "" {
+				t.Skipf("%s is not set", server.env)
+			}
+			db := enginetest.OpenURL(t, Driver{}, enginetest.As(t, raw, "root", "dbselect"))
+			const schema = "dbselect_key_moves"
+			enginetest.Exec(t, db, "DROP DATABASE IF EXISTS "+schema, "CREATE DATABASE "+schema, "CREATE TABLE "+schema+".p (id int PRIMARY KEY)",
+				"CREATE TABLE "+schema+".t (a int, b int, t_p_new int, CONSTRAINT t_p FOREIGN KEY (a) REFERENCES "+schema+".p (id))",
+				"INSERT INTO "+schema+".p VALUES (1)", "INSERT INTO "+schema+".t VALUES (1, 2, 3)")
+			t.Cleanup(func() { enginetest.Exec(t, db, "DROP DATABASE IF EXISTS "+schema) })
+			kind := dbselectv1.ConstraintKind_CONSTRAINT_KIND_FOREIGN_KEY
+			move := func(listed bool) error {
+				changes := []*dbselectv1.TableChange{
+					dbselectv1.TableChange_builder{DropConstraint: dbselectv1.DropConstraint_builder{Name: new("t_p"), Kind: &kind}.Build()}.Build(),
+					dbselectv1.TableChange_builder{AddConstraint: dbselectv1.ConstraintSpec_builder{Name: new("t_p"), Kind: &kind, Columns: []string{"b"},
+						ReferencedSchema: new(schema), ReferencedTable: new("p"), ReferencedColumns: []string{"id"}}.Build()}.Build(),
+				}
+				stmts, err := engine.PlanSchema(t.Context(), db, schema, []*dbselectv1.SchemaChange{dbselectv1.SchemaChange_builder{AlterTable: dbselectv1.TableChanges_builder{Name: new("t"), Changes: changes}.Build()}.Build()})
+				if listed {
+					stmts, err = engine.PlanAlterAround(t.Context(), db.(engine.TableAlterer), schema, "t", changes, nil)
+				}
+				if err != nil {
+					t.Fatal(err)
+				}
+				_, err = db.(engine.DDLApplier).ApplyDDL(t.Context(), stmts)
+				return err
+			}
+			for _, listed := range []bool{true, false} {
+				if err := move(listed); err == nil || !strings.Contains(err.Error(), "1452") {
+					t.Errorf("refused by %v", err)
+				}
+				if got := keysOf(t.Context(), t, db, schema); got != "t_p(a) t_p(p)" {
+					t.Errorf("t keeps %q where its row breaks the new key", got)
+				}
+			}
+			enginetest.Exec(t, db, "UPDATE "+schema+".t SET b = 1")
+			for _, listed := range []bool{true, false} {
+				if err := move(listed); err != nil {
+					t.Fatal(err)
+				}
+				if got := keysOf(t.Context(), t, db, schema); got != "t_p(a) t_p_2(b) t_p(p)" {
+					t.Errorf("t has %q", got)
+				}
 			}
 		})
 	}

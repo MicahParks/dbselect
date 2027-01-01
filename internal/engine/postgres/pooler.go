@@ -28,9 +28,9 @@ var sessionLocks = []string{
 
 // pooled is why a connection through a pooler refuses sql, nil where it runs: a SET or RESET, LISTEN, a prepared
 // statement, DISCARD, a cursor WITH HOLD, a session's advisory lock, and a temporary object, unless it is a table
-// made in a transaction ON COMMIT DROP. What a function sets is not seen.
-func pooled(sql string, inTransaction bool) *pooledRefusal {
-	words := sqlsplit.Words(sql, sqlsplit.PostgreSQL, math.MaxInt)
+// made in a transaction ON COMMIT DROP. What a function sets is not seen. syntax is how the session reads sql.
+func pooled(sql string, syntax sqlsplit.Syntax, inTransaction bool) *pooledRefusal {
+	words := sqlsplit.Words(sql, syntax, math.MaxInt)
 	for i := range words {
 		words[i] = strings.ToUpper(words[i])
 	}
@@ -75,7 +75,7 @@ func pooled(sql string, inTransaction bool) *pooledRefusal {
 			hint:    "Declare it WITHOUT HOLD inside a transaction.",
 		}
 	}
-	for _, n := range sqlsplit.Names(sql, sqlsplit.PostgreSQL) {
+	for _, n := range sqlsplit.Names(sql, syntax) {
 		if n.Called && slices.Contains(sessionLocks, strings.ToLower(n.Text)) {
 			return &pooledRefusal{
 				message: "through a connection pooler, " + strings.ToLower(n.Text) + " is the session's, which outlasts the transaction on a server connection the pooler lends to other clients",

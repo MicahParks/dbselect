@@ -192,7 +192,7 @@ func (k *comparer) sourceText(text string, source bool) string {
 	if k.c.Routines.Moved != nil {
 		text = k.c.Routines.Moved(text, schema, "")
 	}
-	text = k.unqualified(text, re)
+	text = k.unqualified(k.filed(text), re)
 	if p, err := ParseRoutine(text, k.c.Syntax); err == nil {
 		text = p.unnamed()
 	}

@@ -6,15 +6,17 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
 )
 
 // TogetherAlterer is an engine that keeps each statement as it runs, and takes several changes of a table in one. A
-// key or an index that changes is one statement there: refused, it leaves the old one in place.
+// key, an index, or a foreign key that changes is one statement there: refused, it leaves the old one in place.
 type TogetherAlterer interface {
-	// PlanTogether renders changes of a table as one statement.
-	PlanTogether(ctx context.Context, schema, name string, changes []*dbselectv1.TableChange) (Statement, error)
+	// PlanTogether renders changes of a table as one statement, or as two that each leave a foreign key on the table: the
+	// second gives the new one the name that the first took from the old.
+	PlanTogether(ctx context.Context, schema, name string, changes []*dbselectv1.TableChange) ([]Statement, error)
 	// ForeignKeysTo are the foreign keys of any table that reference a table, each by its table's schema and name.
 	ForeignKeysTo(ctx context.Context, schema, name string) ([]TableKey, error)
 	// Referable reports whether a foreign key's column of one type may reference a column of the other.
@@ -102,7 +104,6 @@ func together(ctx context.Context, db DB, alterer TogetherAlterer, schema string
 		drop := steps[at]
 		old, ok := droppedName(drop.alter)
 		if !ok || isForeignKey(drop.alter) {
-			// A foreign key cannot be added in the statement that drops the one of its name.
 			continue
 		}
 		r, err := relation(drop.table)
@@ -159,6 +160,10 @@ func together(ctx context.Context, db DB, alterer TogetherAlterer, schema string
 			last = append(last, at)
 		}
 	}
+	if steps, err = foreignKeysTogether(steps, groups, relation); err != nil {
+		return nil, err
+	}
+	last = slices.DeleteFunc(last, func(i int) bool { return steps[i].one != 0 })
 	if len(last) == 0 {
 		return steps, nil
 	}
@@ -174,6 +179,192 @@ func together(ctx context.Context, db DB, alterer TogetherAlterer, schema string
 		out = append(out, s)
 	}
 	return out, nil
+}
+
+// foreignKeysTogether is steps with the drop of each foreign key and the addition of the one in its place as one
+// statement's, run once what the new one references is there, and with the index that the new one needs. groups is how
+// many statements of several changes there are. A foreign key that must go before another change can run stays apart.
+func foreignKeysTogether(steps []step, groups int, relation func(string) (*dbselectv1.RelationDetails, error)) ([]step, error) {
+	foreign := dbselectv1.ConstraintKind_CONSTRAINT_KIND_FOREIGN_KEY
+	var indexes []step
+	for at, drop := range steps {
+		if drop.alter.GetDropConstraint().GetKind() != foreign {
+			continue
+		}
+		name := drop.alter.GetDropConstraint().GetName()
+		replaces := func(i int, named bool) bool {
+			s := steps[i]
+			add := s.alter.GetAddConstraint()
+			return s.one == 0 && s.index == drop.index && s.table == drop.table && add.GetKind() == foreign && (!named || add.GetName() == name)
+		}
+		by := slices.IndexFunc(steps, func(s step) bool { return s.alter.HasAddConstraint() && s.alter.GetAddConstraint().GetName() == name })
+		if by < 0 || !replaces(by, true) {
+			if by = at + 1; by == len(steps) || !replaces(by, false) {
+				continue
+			}
+		}
+		r, err := relation(drop.table)
+		if err != nil {
+			return nil, err
+		}
+		old, ok := firstOf(r.GetConstraints(), func(c *dbselectv1.Constraint) bool { return c.GetKind() == foreign && c.GetName() == name })
+		if !ok {
+			continue
+		}
+		with, free, err := besides(steps, drop.table, old, relation)
+		if err != nil {
+			return nil, err
+		}
+		if !free {
+			continue
+		}
+		groups++
+		for _, i := range append(with, at, by) {
+			steps[i].one, steps[i].phase = groups, phaseForeignKeys
+		}
+		add := steps[by].alter.GetAddConstraint()
+		if index := missingIndex(r, steps, drop.table, add); index != nil {
+			indexes = append(indexes, step{phase: phaseForeignKeys, index: drop.index, place: steps[by].place, table: drop.table, one: groups,
+				alter: dbselectv1.TableChange_builder{AddIndex: index}.Build()})
+		}
+	}
+	return append(steps, indexes...), nil
+}
+
+// foreignKeysInOne is a plan of changes in the order given with each foreign key that is dropped and added again right
+// after changed as PlanSchema changes one, on an engine that is a TogetherAlterer.
+func foreignKeysInOne(ctx context.Context, alterer TableAlterer, schema, table string, changes []*dbselectv1.TableChange, stmts []Statement) ([]Statement, error) {
+	joiner, joins := alterer.(TogetherAlterer)
+	db, reads := alterer.(DB)
+	if !joins || !reads {
+		return stmts, nil
+	}
+	foreign := dbselectv1.ConstraintKind_CONSTRAINT_KIND_FOREIGN_KEY
+	steps := make([]step, len(changes))
+	for i, c := range changes {
+		steps[i] = step{table: table, alter: c}
+	}
+	for i := 1; i < len(changes); i++ {
+		if changes[i-1].GetDropConstraint().GetKind() != foreign || changes[i].GetAddConstraint().GetKind() != foreign {
+			continue
+		}
+		r, err := relationNow(ctx, db, schema, table)
+		if err != nil {
+			return nil, err
+		}
+		pair := []*dbselectv1.TableChange{changes[i-1], changes[i]}
+		if index := missingIndex(r, steps[:i], table, changes[i].GetAddConstraint()); index != nil {
+			pair = slices.Insert(pair, 1, dbselectv1.TableChange_builder{AddIndex: index}.Build())
+		}
+		one, err := joiner.PlanTogether(ctx, schema, table, pair)
+		if err != nil {
+			return nil, err
+		}
+		for n := range one {
+			one[n].Change, one[n].Also = i-1, []int{i}
+		}
+		at := slices.IndexFunc(stmts, func(st Statement) bool { return st.Change == i-1 })
+		stmts = slices.DeleteFunc(slices.Clone(stmts), func(st Statement) bool { return st.Change == i-1 || st.Change == i })
+		stmts = slices.Insert(stmts, at, one...)
+		i++
+	}
+	return stmts, nil
+}
+
+// besides are the steps to run in the statement that changes a foreign key of a table: those of the index the old one
+// needs, which the database keeps while it is there. free is false where another step needs the old one gone before.
+func besides(steps []step, table string, old *dbselectv1.Constraint, relation func(string) (*dbselectv1.RelationDetails, error)) (with []int, free bool, err error) {
+	for i, s := range steps {
+		own, theirs := s.table == table, s.table == old.GetReferencedTable()
+		if s.alter == nil || !own && !theirs {
+			continue
+		}
+		if retypesColumn(s.alter) {
+			if column := s.alter.GetAlterColumn().GetName(); own && slices.Contains(old.GetColumns(), column) || theirs && slices.Contains(old.GetReferencedColumns(), column) {
+				return nil, false, nil
+			}
+			continue
+		}
+		if _, drops := droppedName(s.alter); !drops || isForeignKey(s.alter) {
+			continue
+		}
+		r, err := relation(s.table)
+		if err != nil {
+			return nil, false, err
+		}
+		was := indexed(r, s.alter)
+		if theirs && leads(was, old.GetReferencedColumns()) {
+			return nil, false, nil
+		}
+		if !own || !leads(was, old.GetColumns()) {
+			continue
+		}
+		if !s.alter.HasDropIndex() {
+			return nil, false, nil
+		}
+		for j, other := range steps {
+			if j == i || s.one != 0 && other.one == s.one {
+				if isForeignKey(other.alter) {
+					return nil, false, nil
+				}
+				with = append(with, j)
+			}
+		}
+	}
+	return with, true, nil
+}
+
+// leads reports an index on columns of which these are the first.
+func leads(columns, with []string) bool {
+	return len(columns) >= len(with) && slices.Equal(columns[:len(with)], with)
+}
+
+// missingIndex is the index that a new foreign key needs and neither the table nor steps have, nil for none: the
+// database would make one itself, under the key's name, which another index may have.
+func missingIndex(r *dbselectv1.RelationDetails, steps []step, table string, key *dbselectv1.ConstraintSpec) *dbselectv1.IndexSpec {
+	gone, names, now := map[string]bool{}, map[string]bool{}, map[string]string{}
+	for _, s := range steps {
+		if s.table != table {
+			continue
+		}
+		if name, ok := droppedName(s.alter); ok && !isForeignKey(s.alter) {
+			gone[name] = true
+		}
+		if rename := s.alter.GetRenameColumn(); rename != nil {
+			now[rename.GetName()] = rename.GetNewName()
+		}
+	}
+	as := func(column string) string { return cmp.Or(now[column], column) }
+	for _, s := range steps {
+		if name, ok := addedName(s.alter); ok && s.table == table && !isForeignKey(s.alter) {
+			if names[name] = true; leads(addedColumns(s.alter), key.GetColumns()) {
+				return nil
+			}
+		}
+	}
+	for _, i := range r.GetIndexes() {
+		if gone[i.GetName()] {
+			continue
+		}
+		columns := make([]string, len(i.GetColumns()))
+		for n, c := range i.GetColumns() {
+			columns[n] = as(unquoted(c))
+		}
+		if names[i.GetName()] = true; leads(columns, key.GetColumns()) {
+			return nil
+		}
+	}
+	for _, c := range r.GetConstraints() {
+		if c.GetKind() == dbselectv1.ConstraintKind_CONSTRAINT_KIND_PRIMARY_KEY && leads(c.GetColumns(), key.GetColumns()) {
+			return nil
+		}
+	}
+	first := cmp.Or(key.GetName(), strings.Join(key.GetColumns(), "_"))
+	name := first
+	for n := 2; names[name]; n++ {
+		name = fmt.Sprintf("%s_%d", first, n)
+	}
+	return dbselectv1.IndexSpec_builder{Name: new(name), Columns: key.GetColumns()}.Build()
 }
 
 // aroundTypes drops each foreign key that holds a column to its type before the column takes another, and adds it again

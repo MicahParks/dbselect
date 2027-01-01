@@ -479,7 +479,7 @@ func (d *PostgreSQL) DefineIndexes(ctx context.Context, indexes []*engine.IndexF
 				lines = append(lines, fmt.Sprintf("ALTER INDEX %s ALTER COLUMN %d SET STATISTICS %d", index, n, targets[i]))
 			}
 			if comment != "" {
-				lines = append(lines, "COMMENT ON INDEX "+index+" IS "+engine.Literal(comment))
+				lines = append(lines, "COMMENT ON INDEX "+index+" IS "+literal(comment))
 			}
 			byID[uint64(id)].Definition = strings.Join(lines, ";\n") + ";"
 			return nil

@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"fmt"
 	"math/big"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -33,52 +32,56 @@ type checker struct {
 	check    func(text string, inside bool) (sent, error)
 	// parts are what the values within an Array, a Map, or a Tuple are checked by.
 	parts []*checker
-	// picks are what a Variant or a Dynamic stores for the texts learn asked of, and nil for any other type. zone is the
-	// session's.
+	// picks are what a Variant, a Dynamic, or a JSON stores for the values learn asked of, and nil for any other type. zone
+	// is the session's.
 	picks map[string]picked
 	zone  *time.Location
+}
+
+// found are the checkers made for some types that the server is asked for: of dates, whose ends it says, and of types whose
+// values learn asks about.
+type found struct {
+	dates []*dated
+	picks []*checker
 }
 
 // checkers are what the values of columns of these types are checked by, nil for a type that keeps every text or
 // refuses it.
 func checkers(ctx context.Context, conn *sql.Conn, types []string) ([]*checker, error) {
-	var dates []*dated
+	var asked found
 	out := make([]*checker, len(types))
 	for i, t := range types {
-		c := checkerOf(t, &dates)
-		if f := family(t); f == "Variant" || f == "Dynamic" {
-			c.picks, c.check = map[string]picked{}, c.pick
-		}
-		if c.checks() {
+		if c := checkerOf(t, &asked); c.checks() {
 			out[i] = c
 		}
 	}
-	picks := func(c *checker) bool { return c != nil && c.picks != nil }
-	if len(dates) == 0 && !slices.ContainsFunc(out, picks) {
+	if len(asked.dates) == 0 && len(asked.picks) == 0 {
 		return out, nil
 	}
-	zone, err := limits(ctx, conn, dates)
-	for _, c := range out {
-		if picks(c) {
-			c.zone = zone
-		}
+	zone, err := limits(ctx, conn, asked.dates)
+	for _, c := range asked.picks {
+		c.zone = zone
 	}
 	return out, err
 }
 
 func (c *checker) checks() bool {
-	return c.check != nil || c.parts != nil
+	return c.check != nil || c.parts != nil || c.picks != nil
 }
 
-func checkerOf(typeName string, dates *[]*dated) *checker {
+func checkerOf(typeName string, asked *found) *checker {
 	c := &checker{typeName: base(typeName), null: nullable(typeName)}
 	f := family(typeName)
+	if learns(f) {
+		c.picks = map[string]picked{}
+		asked.picks = append(asked.picks, c)
+	}
 	switch f {
 	case "Variant", "Dynamic", "JSON", "Nothing":
 		c.null = true
 	case "Date", "Date32", "DateTime", "DateTime64":
 		d := &dated{typeName: c.typeName}
-		*dates = append(*dates, d)
+		asked.dates = append(asked.dates, d)
 		c.check = d.check
 	case "Time", "Time64":
 		c.check = c.time
@@ -86,14 +89,16 @@ func checkerOf(typeName string, dates *[]*dated) *checker {
 		c.check = c.float
 	case "BFloat16":
 		c.check = c.bfloat
+	case "FixedString":
+		c.check = c.fixed
 	case "Array", "Map":
 		for _, p := range args(typeName) {
-			c.parts = append(c.parts, checkerOf(p, dates))
+			c.parts = append(c.parts, checkerOf(p, asked))
 		}
 	case "Tuple":
 		for _, p := range args(typeName) {
 			_, t := tupleField(p)
-			c.parts = append(c.parts, checkerOf(t, dates))
+			c.parts = append(c.parts, checkerOf(t, asked))
 		}
 	default:
 		if strings.HasPrefix(f, "Decimal") {
@@ -107,6 +112,11 @@ func checkerOf(typeName string, dates *[]*dated) *checker {
 
 // value checks a column's whole value.
 func (c *checker) value(text string) (sent, error) {
+	if c.picks != nil {
+		kept, err := c.pick(text, text)
+		kept.text = text
+		return kept, err
+	}
 	if c.check != nil {
 		return c.check(text, false)
 	}

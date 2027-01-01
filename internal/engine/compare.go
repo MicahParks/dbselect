@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"unicode"
 
 	"golang.org/x/sync/errgroup"
 	"google.golang.org/protobuf/proto"
@@ -63,6 +64,9 @@ type Comparison struct {
 	TheirComments bool
 	// Syntax divides the SQL of a default, a check, a view, a trigger, or a routine.
 	Syntax sqlsplit.Syntax
+	// Filed is the text of a view, a trigger, or a routine as a migration file has it, where a line of its code is one that
+	// the database's own client takes for its own. Nil is the text as it is.
+	Filed func(text string) string
 	// Routines is nil on an engine whose routines are not compared.
 	Routines *RoutineComparison
 }
@@ -314,13 +318,21 @@ func qualifier(schema string) *regexp.Regexp {
 	return regexp.MustCompile("(^|[^\\pL\\pN_$#@.\"`\\]])(" + strings.Join(alternatives, "|") + ")")
 }
 
-// read is text as it compares: unqualified by its own side's schema, its white space collapsed.
+// read is text as it compares: unqualified by its own side's schema, its white space collapsed outside its strings.
 func (k *comparer) read(text string, source bool) string {
 	re := k.toQualified
 	if source {
 		re = k.fromQualified
 	}
-	return collapse(k.unqualified(text, re))
+	return collapseCode(k.unqualified(k.filed(text), re), k.c.Syntax)
+}
+
+// filed is text as the file of a migration has it, which the other side may have been made by.
+func (k *comparer) filed(text string) string {
+	if k.c.Filed == nil {
+		return text
+	}
+	return k.c.Filed(text)
 }
 
 func (k *comparer) unqualified(text string, re *regexp.Regexp) string {
@@ -362,6 +374,29 @@ func qualified(schema, replaced string) string {
 func collapse(text string) string {
 	return strings.Join(strings.Fields(text), " ")
 }
+
+// collapseCode is collapse, but for the white space in strings and in quoted names, which is theirs.
+func collapseCode(text string, syntax sqlsplit.Syntax) string {
+	if !strings.ContainsAny(text, "'\"`[$") || !uncollapsed.MatchString(text) {
+		return collapse(text)
+	}
+	r := []rune(text)
+	for _, t := range sqlsplit.Tokens(text, syntax) {
+		if t.Kind != sqlsplit.Literal && t.Kind != sqlsplit.Quoted {
+			continue
+		}
+		for i := t.Offset; i < t.End; i++ {
+			if unicode.IsSpace(r[i]) {
+				// A rune of private use stands for it on both sides.
+				r[i] += 0xE000
+			}
+		}
+	}
+	return collapse(string(r))
+}
+
+// uncollapsed is white space that collapse changes.
+var uncollapsed = regexp.MustCompile(`[^\S ]|  `)
 
 func (k *comparer) generated(name string) bool {
 	return k.c.Generated != nil && k.c.Generated(name)

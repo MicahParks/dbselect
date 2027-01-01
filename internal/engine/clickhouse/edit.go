@@ -142,6 +142,13 @@ func (d *DB) checkRows(ctx context.Context, rows []*dbselectv1.NewRow, types map
 		out[i] = proto.CloneOf(row)
 		for _, v := range out[i].GetValues() {
 			at := slices.Index(named, v.GetColumn())
+			if at >= 0 && !v.GetValue().GetIsNull() && family(typeNames[at]) == "String" {
+				// A file may hold the characters of such a text as its own, so an import keeps them.
+				if digits, ok := shownBytes(v.GetValue().GetText()); ok {
+					v.GetValue().SetText(digits)
+					places[v.GetValue()] = bytesPlace
+				}
+			}
 			if at < 0 || all[at] == nil || v.GetValue().GetIsNull() {
 				continue
 			}

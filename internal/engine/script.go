@@ -41,11 +41,10 @@ func (e *CommandsRefused) Error() string {
 // cannot run. Without Commands it is Statements.
 func (p ExecParams) Script(syntax sqlsplit.Syntax) ([]sqlsplit.Item, error) {
 	if !p.Commands {
-		stmts, err := p.Statements(syntax)
-		return sqlsplit.Items(stmts, syntax), err
+		return p.statements(syntax)
 	}
 	p = p.WithSyntax(syntax)
-	items := sqlsplit.Script(p.SQL, syntax)
+	items := sqlsplit.Script(p.SQL, p.reading(syntax))
 	if len(items) == 0 {
 		return nil, ErrEmptyQuery
 	}
@@ -62,16 +61,41 @@ func (p ExecParams) Script(syntax sqlsplit.Syntax) ([]sqlsplit.Item, error) {
 	if len(refused.Refusals) > 0 {
 		return nil, &refused
 	}
-	if end := slices.IndexFunc(items, func(it sqlsplit.Item) bool {
-		return it.Command != nil && it.Command.Does == sqlsplit.CommandEnds
-	}); end >= 0 {
-		items = items[:end+1]
-	}
+	items = ended(items)
 	if (p.ReadOnly || p.Single) && StatementCount(items) > 1 {
 		return nil, ErrManyStatements
 	}
 	if err := p.judge(items); err != nil {
 		return nil, err
+	}
+	return items, nil
+}
+
+// ended is a script's items to the command that ends it.
+func ended(items []sqlsplit.Item) []sqlsplit.Item {
+	if end := slices.IndexFunc(items, func(it sqlsplit.Item) bool {
+		return it.Command != nil && it.Command.Does == sqlsplit.CommandEnds
+	}); end >= 0 {
+		return items[:end+1]
+	}
+	return items
+}
+
+// Reread is what a run has left after it, divided as a session that now reads SQL by syntax reads it: rest itself where
+// it was divided so.
+func (p ExecParams) Reread(it sqlsplit.Item, rest []sqlsplit.Item, syntax sqlsplit.Syntax) ([]sqlsplit.Item, error) {
+	if len(rest) == 0 || rest[0].ReadsAs(syntax) {
+		return rest, nil
+	}
+	items, err := it.Rest(p.SQL, syntax, p.Commands, true)
+	if err != nil {
+		return nil, err
+	}
+	items = ended(items)
+	for _, it := range items {
+		for _, r := range p.refusals(it) {
+			return nil, fmt.Errorf("the run stopped here: the session now reads the rest of the script in another way, in which it holds %s: %s", r.Name, r.Why)
+		}
 	}
 	return items, nil
 }
@@ -182,10 +206,16 @@ func asks(it sqlsplit.Item) bool {
 	return it.Command == nil || it.Command.Does == sqlsplit.CommandDescribes
 }
 
-// EachItem is EachStatement for a script: a command that asks nothing of the database is said and takes no index.
-func EachItem(items []sqlsplit.Item, send Send, run func(index uint32, it sqlsplit.Item) error) (stopped bool, err error) {
+// EachItem is EachStatement for a script: a command that asks nothing of the database is said and takes no index. After
+// each statement that is not the last, reread gives what is left of it (Reread). count is how many the database was
+// sent, and those left.
+func EachItem(items []sqlsplit.Item, send Send, run func(index uint32, it sqlsplit.Item) error,
+	reread func(it sqlsplit.Item, rest []sqlsplit.Item) ([]sqlsplit.Item, error),
+) (count int, stopped bool, err error) {
 	index := uint32(0)
-	for _, it := range items {
+	for len(items) > 0 {
+		it := items[0]
+		items = items[1:]
 		if !asks(it) {
 			err := send(dbselectv1.ExecuteQueryResponse_builder{
 				Said: dbselectv1.CommandSaid_builder{
@@ -196,19 +226,24 @@ func EachItem(items []sqlsplit.Item, send Send, run func(index uint32, it sqlspl
 				}.Build(),
 			}.Build())
 			if err != nil {
-				return false, err
+				return 0, false, err
 			}
 			continue
 		}
 		stopped, err := EachStatement([]sqlsplit.Statement{it.Statement}, startedAs(send, index, it), func(uint32, string) error {
 			return run(index, it)
 		})
-		if stopped || err != nil {
-			return stopped, err
-		}
 		index++
+		if stopped || err != nil {
+			return int(index) + StatementCount(items), stopped, err
+		}
+		if it.Command == nil && len(items) > 0 {
+			if items, err = reread(it, items); err != nil {
+				return int(index), false, err
+			}
+		}
 	}
-	return false, nil
+	return int(index), false, nil
 }
 
 // startedAs sends it's start with its own index.

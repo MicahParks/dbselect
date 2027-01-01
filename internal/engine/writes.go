@@ -63,13 +63,15 @@ func LocksRows(sql string, syntax sqlsplit.Syntax) bool {
 // calls is not seen, so it guards against a slip, not a writer.
 func MayWrite(sql string, syntax sqlsplit.Syntax) bool {
 	words := sqlsplit.Words(sql, syntax, 1<<20)
-	if len(words) == 0 {
-		return false
-	}
 	for i := range words {
 		words[i] = strings.ToUpper(words[i])
 	}
-	if !slices.Contains(readLeads, words[0]) || sqlsplit.HidesCode(sql, syntax) {
+	switch {
+	case sqlsplit.HidesCode(sql, syntax):
+		return true
+	case len(words) == 0:
+		return false
+	case !slices.Contains(readLeads, words[0]):
 		return true
 	}
 	second := ""

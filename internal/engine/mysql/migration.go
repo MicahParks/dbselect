@@ -85,9 +85,14 @@ func statement(sql string) string {
 	return "DELIMITER " + delimiter + "\n" + sql + "\n" + delimiter + "\nDELIMITER ;\n"
 }
 
+var linedDelimiter = regexp.MustCompile(`(?i)\ndelimiter`)
+
 // indented is a program with a space before each line of its code that begins with the word delimiter, such as a
 // column's name: at a line's start the client takes it for its own command.
 func indented(sql string) string {
+	if !linedDelimiter.MatchString(sql) {
+		return sql
+	}
 	r := []rune(sql)
 	for _, t := range slices.Backward(sqlsplit.Tokens(sql, sqlsplit.MySQL)) {
 		if t.Kind == sqlsplit.Word && strings.EqualFold(t.Text, "delimiter") && t.Offset > 0 && r[t.Offset-1] == '\n' {

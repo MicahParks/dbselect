@@ -190,9 +190,9 @@ func TestValuesChecked(t *testing.T) {
 	}
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {
-			var dates []*dated
-			c := checkerOf(tt.typeName, &dates)
-			for _, d := range dates {
+			var asked found
+			c := checkerOf(tt.typeName, &asked)
+			for _, d := range asked.dates {
 				*d = *held(d.typeName)
 			}
 			got, err := c.value(tt.text)

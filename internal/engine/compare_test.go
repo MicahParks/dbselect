@@ -798,3 +798,26 @@ func TestCreateSequence(t *testing.T) {
 		})
 	}
 }
+
+// TestReadKeepsStrings compares text by its words, and by every character of its strings.
+func TestReadKeepsStrings(t *testing.T) {
+	k := &comparer{c: Comparison{Syntax: sqlsplit.PostgreSQL}, from: "a", to: "b", fromQualified: qualifier("a"), toQualified: qualifier("b")}
+	for name, tt := range map[string]struct {
+		source, target string
+		alike          bool
+	}{
+		"white space between words":     {"SELECT  x\nFROM a.t", "SELECT x FROM b.t", true},
+		"white space in a string":       {"SELECT 'x  y' FROM a.t", "SELECT 'x y' FROM b.t", false},
+		"a line in a string":            {"SELECT 'x\ny'", "SELECT 'x y'", false},
+		"the same string, apart":        {"SELECT  'x  y'", "SELECT 'x  y'", true},
+		"white space in a quoted name":  {`SELECT "x  y"`, `SELECT "x y"`, false},
+		"white space in a comment":      {"SELECT 1 /* it's  one */", "SELECT 1 /* it's one */", true},
+		"white space alone in a string": {"' '", "''", false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if alike := k.read(tt.source, true) == k.read(tt.target, false); alike != tt.alike {
+				t.Errorf("alike: %v", alike)
+			}
+		})
+	}
+}

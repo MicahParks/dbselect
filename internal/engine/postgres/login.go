@@ -24,7 +24,7 @@ func loginScript(login engine.Login, database string, schemas []string, publicCr
 	role := ident(login.Username)
 	var b strings.Builder
 	line := func(s string) { b.WriteString(s + "\n") }
-	line("CREATE ROLE " + role + " LOGIN PASSWORD " + engine.Literal(login.Password) + ";")
+	line("CREATE ROLE " + role + " LOGIN PASSWORD " + literal(login.Password) + ";")
 	line("ALTER ROLE " + role + " SET default_transaction_read_only = on;")
 	line("GRANT CONNECT ON DATABASE " + ident(database) + " TO " + role + ";")
 	for _, schema := range schemas {

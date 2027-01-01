@@ -196,7 +196,12 @@ func dataColumn(declared string) engine.DataColumn {
 	case "timestamp":
 		return engine.DataColumn{Type: engine.DataType{Kind: engine.KindInstant, Fraction: length}}
 	case "json":
-		return engine.DataColumn{Type: engine.DataType{Kind: engine.KindJSON}}
+		return engine.DataColumn{Type: engine.DataType{Kind: engine.KindJSON}, Refuse: func(value []byte) error {
+			if loss, _ := jsonText(string(value)); loss.Cut {
+				return errors.New(loss.Why)
+			}
+			return nil
+		}}
 	case "uuid":
 		return engine.DataColumn{
 			Type:  engine.DataType{Kind: engine.KindUUID},

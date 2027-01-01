@@ -37,7 +37,7 @@ func TestMigrationClient(t *testing.T) {
 			said, err := cmd.CombinedOutput()
 			return string(said), err
 		},
-		Drop: []string{"DROP VIEW IF EXISTS v", "DROP TABLE IF EXISTS t", "DROP TABLE IF EXISTS u", "DROP TABLE IF EXISTS gone"},
+		Drop: []string{"DROP VIEW IF EXISTS v", "DROP VIEW IF EXISTS half", "DROP TABLE IF EXISTS t", "DROP TABLE IF EXISTS u", "DROP TABLE IF EXISTS gone"},
 	}
 	m.Pairs = map[string]enginetest.Pair{
 		"lines a client misreads": {
@@ -50,6 +50,15 @@ func TestMigrationClient(t *testing.T) {
 		},
 	}
 	enginetest.MigrationSuite(t, m)
+	t.Run("lines that end a statement in the shell", enginetest.Asked{
+		Migrating: m,
+		Old:       []string{"CREATE TABLE t (id integer)", "INSERT INTO t VALUES (8)", "CREATE VIEW half AS SELECT id AS\ngo -- one\nFROM t"},
+		New: []string{
+			"CREATE TABLE t (id integer)", "INSERT INTO t VALUES (8)",
+			"CREATE VIEW half AS SELECT id\n/\n2 AS a, id\n/ -- by two\n2 AS b, id -- a half\n  / /* by */ -- two\n  2 AS\ngo\nFROM t",
+		},
+		Query: "SELECT sum(go) FROM half", Up: "4", Down: "8",
+	}.Ask)
 	t.Run("refused half way", enginetest.Refusal{
 		Migrating: m, Whole: true, Says: "UNIQUE constraint failed",
 		Old: []string{

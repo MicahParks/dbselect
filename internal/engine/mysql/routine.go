@@ -142,7 +142,7 @@ func (d *MySQL) readRoutines(ctx context.Context, schema, routineType, name stri
 			characteristics = append(characteristics, "SQL SECURITY "+security)
 		}
 		if comment != "" {
-			characteristics = append(characteristics, "COMMENT "+literal(comment))
+			characteristics = append(characteristics, "COMMENT "+d.literal(comment))
 		}
 		out, byID[id], texts[id] = append(out, r), r, &routineText{characteristics: characteristics, body: body.String, returns: collated}
 		return nil

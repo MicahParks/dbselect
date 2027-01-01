@@ -107,6 +107,10 @@ func (d *PostgreSQL) DataTable(ctx context.Context, schema, name string) (engine
 	if err != nil {
 		return engine.DataTable{}, fmt.Errorf("failed to read the table's domains: %w", err)
 	}
+	held, err := d.heldColumns(ctx, schema, name)
+	if err != nil {
+		return engine.DataTable{}, err
+	}
 	t := engine.DataTableOf(r, func(c *dbselectv1.ColumnDetails) engine.DataColumn {
 		declared := c.GetDataType()
 		if b, ok := base[c.GetName()]; ok {
@@ -114,6 +118,10 @@ func (d *PostgreSQL) DataTable(ctx context.Context, schema, name string) (engine
 		}
 		out := dataColumn(declared, len(c.GetEnumLabels()) > 0)
 		out.Base = base[c.GetName()]
+		switch out.Type.Kind {
+		case engine.KindText, engine.KindJSON, engine.KindOwn:
+			out.Refuse = held[c.GetName()].refuse()
+		}
 		out.Identity = c.GetIdentity() != ""
 		if c.GetIdentity() == "always" {
 			out.Fixed = "PostgreSQL updates no identity made GENERATED ALWAYS"

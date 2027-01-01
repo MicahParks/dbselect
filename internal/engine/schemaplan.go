@@ -196,12 +196,12 @@ func PlanSchemaAround(ctx context.Context, db DB, schema string, changes []*dbse
 		}
 		var stmts []Statement
 		if s.one != 0 {
-			var joined Statement
-			joined, err = joiner.PlanTogether(ctx, schema, s.table, together)
-			for n := range together {
-				joined.Also = append(joined.Also, n)
+			stmts, err = joiner.PlanTogether(ctx, schema, s.table, together)
+			for i := range stmts {
+				for n := range together {
+					stmts[i].Also = append(stmts[i].Also, n)
+				}
 			}
-			stmts = []Statement{joined}
 		} else {
 			stmts, err = comparer.PlanAlter(ctx, schema, s.table, together)
 		}

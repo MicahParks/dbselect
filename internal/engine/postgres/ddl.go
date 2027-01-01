@@ -5,7 +5,6 @@ import (
 	"strings"
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
-	"github.com/MicahParks/dbselect/internal/engine"
 )
 
 // tableClauses are what a CREATE statement says after its columns: PARTITION BY its key, USING an access method
@@ -75,11 +74,11 @@ func definition(r *dbselectv1.RelationDetails, body string, clauses tableClauses
 		b.WriteString("\n" + trg.GetDefinition() + ";\n")
 	}
 	if r.GetComment() != "" {
-		b.WriteString("\nCOMMENT ON " + commentTarget(r.GetKind()) + " " + rel + " IS " + engine.Literal(r.GetComment()) + ";\n")
+		b.WriteString("\nCOMMENT ON " + commentTarget(r.GetKind()) + " " + rel + " IS " + literal(r.GetComment()) + ";\n")
 	}
 	for _, c := range r.GetColumns() {
 		if c.GetComment() != "" {
-			b.WriteString("COMMENT ON COLUMN " + rel + "." + ident(c.GetName()) + " IS " + engine.Literal(c.GetComment()) + ";\n")
+			b.WriteString("COMMENT ON COLUMN " + rel + "." + ident(c.GetName()) + " IS " + literal(c.GetComment()) + ";\n")
 		}
 	}
 	return b.String()

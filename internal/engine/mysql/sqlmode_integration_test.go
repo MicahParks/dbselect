@@ -116,3 +116,35 @@ func TestSQLModes(t *testing.T) {
 		})
 	}
 }
+
+// A script that sets its session's sql_mode is divided by it from there on, whether its words tell the mode or the server
+// does once it is set, and a mysql dump's /*! comments run as they do in the mysql client.
+func TestModesSetMidway(t *testing.T) {
+	const drop = "DROP TABLE IF EXISTS rare_midway"
+	for name, server := range servers {
+		t.Run(name, func(t *testing.T) {
+			db := open(t, server.env, false)
+			defer enginetest.Exec(t, db.wrap(), drop)
+			for script, want := range map[string]string{
+				`SET sql_mode = 'NO_BACKSLASH_ESCAPES'; INSERT INTO rare_midway VALUES (1, 'C:\'), (2, 'a;b'); INSERT INTO rare_midway VALUES (3, 'D:\')`:                                                `C:\,a;b,D:\`,
+				`SET @m = 'NO_BACKSLASH_ESCAPES'; SET sql_mode = @m; INSERT INTO rare_midway VALUES (1, 'C:\'), (2, 'a;b'); INSERT INTO rare_midway VALUES (3, 'D:\')`:                                   `C:\,a;b,D:\`,
+				`/*!40101 SET sql_mode = 'NO_BACKSLASH_ESCAPES' */; INSERT INTO rare_midway VALUES (1, 'C:\'), (2, 'a;b'); /*!40101 SET sql_mode = '' */; INSERT INTO rare_midway VALUES (3, 'it\'s; ')`: `C:\,a;b,it's; `,
+				"SET @o = @@sql_mode; SET sql_mode = 'ANSI_QUOTES,NO_BACKSLASH_ESCAPES'; INSERT INTO \"rare_midway\" VALUES (1, 'C:\\');\nDELIMITER //\n" +
+					"SET sql_mode = @o// INSERT INTO rare_midway VALUES (2, \"it\\\"s; \")//\nDELIMITER ;\nINSERT INTO rare_midway VALUES (3, 'x')": `C:\,it"s; ,x`,
+				`/*!999999 DROP TABLE rare_midway */; /*!40000 INSERT INTO rare_midway VALUES (1, 'by a comment') */`: `by a comment`,
+			} {
+				enginetest.Exec(t, db.wrap(), drop, "CREATE TABLE rare_midway (id INT PRIMARY KEY, v VARCHAR(20))")
+				console, err := db.Console(t.Context())
+				if err != nil {
+					t.Fatal(err)
+				}
+				events := runOn(t, console, engine.ExecParams{SQL: script, MaxRows: 10})
+				console.Close()
+				var got string
+				if err := db.db.QueryRowContext(t.Context(), "SELECT GROUP_CONCAT(v ORDER BY id) FROM rare_midway").Scan(&got); err != nil || got != want {
+					t.Errorf("%s\nthe table holds %q, %v, want %q\n%v", script, got, err, want, events)
+				}
+			}
+		})
+	}
+}

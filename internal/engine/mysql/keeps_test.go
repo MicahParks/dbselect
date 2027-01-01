@@ -50,7 +50,11 @@ func TestKeeps(t *testing.T) {
 			"abc": whole, "äöü": whole, "ab ": whole, "abc ": cut, "äöü ": cut, "abcd": whole,
 		}},
 		"enum": {kind: "enum", declared: "enum('a','7')", values: map[string]want{"a": whole, "7": whole, "1": refused, "": whole}},
-		"set":  {kind: "set", declared: "set('a','b')", values: map[string]want{"a,b": whole, "3": refused}},
+		"json": {kind: "json", declared: "json", values: map[string]want{
+			`{"a": 1, "b": [18446744073709551615, -1.5, 1e300]}`: whole, `{"a": 18446744073709551616}`: whole, `[18446744073709551617]`: cut,
+			`[1.2345678901234567891]`: cut, `{"a": 1, "a": 2}`: cut, `{"a": {"a": 1}}`: whole, `{"a"`: whole,
+		}},
+		"set": {kind: "set", declared: "set('a','b')", values: map[string]want{"a,b": whole, "3": refused}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			keep := keeper{declared: tt.declared, scale: tt.scale, seconds: tt.seconds, length: tt.length}.of(tt.kind)
@@ -71,7 +75,7 @@ func TestKeeps(t *testing.T) {
 			}
 		})
 	}
-	if keep := (keeper{}).of("json"); keep != nil {
-		t.Error("a column of JSON is checked")
+	if keep := (keeper{}).of("blob"); keep != nil {
+		t.Error("a column of bytes is checked")
 	}
 }

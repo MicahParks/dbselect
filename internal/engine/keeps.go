@@ -53,8 +53,13 @@ func Float(text string, bits int) (rounded, past bool) {
 	if err != nil {
 		return false, false
 	}
-	got, at, _ := NumberParts(strconv.FormatFloat(f, 'e', -1, bits))
-	return got != digits || at != point, false
+	// The fewest digits that read back as the float are not one text: PostgreSQL writes 9.999999999999999e+22 for 1e+23.
+	for _, places := range []int{-1, max(len(digits)-1, 0)} {
+		if got, at, _ := NumberParts(strconv.FormatFloat(f, 'e', places, bits)); got == digits && at == point {
+			return false, false
+		}
+	}
+	return true, false
 }
 
 // Cuts counts the values of an import that their column keeps less of.

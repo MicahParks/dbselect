@@ -71,3 +71,10 @@ func readsName(ctx context.Context, conn *sql.Conn, quoted string) (bool, error)
 	}
 	return false, err
 }
+
+// empty is the refusal of a /*! comment that holds code for another version alone.
+func empty(err error) bool {
+	const emptyQuery = 1065
+	var refused *mysql.MySQLError
+	return errors.As(err, &refused) && refused.Number == emptyQuery
+}

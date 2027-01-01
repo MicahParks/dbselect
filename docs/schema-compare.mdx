@@ -183,6 +183,8 @@ Without `--comments`, some versions of `mysql` and `mariadb` strip the comments 
 
 Some clients run a line of a comment or a function as a command of their own, such as `/` in SQL\*Plus. On Oracle and SQL Server, a statement with such a line is written as quoted text that `EXECUTE IMMEDIATE` or `EXEC` runs.
 
+On SQLite, MySQL, and MariaDB, a space or a line break moves so that the client doesn't see a command.
+
 On Oracle, the file also stops if a function or a package it made doesn't compile. It checks that before it drops a column or a table.
 
 Flyway and Liquibase can run a file as a migration of theirs, with these exceptions:
@@ -234,7 +236,7 @@ A function or a procedure is one difference: made, changed, or dropped. **Show b
 
 A package's specification and its body are one difference too. On PostgreSQL®, functions of one name are told apart by their arguments' types, so each overload is its own difference.
 
-The source is compared as the database gives it. Spaces at the end of a line, the last semicolon, and the schema's own name don't count. Every other space and every comment does.
+The source is compared as the database gives it. Spaces at the end of a line, the last semicolon, and the schema's own name don't count. Every other space and every comment does, except a space that [a migration's file](#run-the-files) adds.
 
 - **A change** keeps the function's grants and its owner.
 - **A new one** belongs to the login that applies it, and has the grants the target gives any new one.
@@ -316,7 +318,7 @@ Schema compare works on six databases, which differ in how **Apply** and a migra
 | PostgreSQL, SQLite, SQL Server | in one transaction                       | None is applied.                                        |
 | MySQL, MariaDB, Oracle         | one at a time, each committed as it runs | The rest stop, and dbSelect says how many stay applied. |
 
-On MySQL and MariaDB, a changed key or index is dropped and made in one statement, so a refusal leaves the old one in place. Where their `sql_mode` isn't strict, the statements begin by [making it strict](/docs/mysql#structure-changes).
+On MySQL and MariaDB, a changed key or index is dropped and made in one statement, so a refusal leaves the old one in place. A changed foreign key is made under another name as the old one is dropped, and then takes its name. Where their `sql_mode` isn't strict, the statements begin by [making it strict](/docs/mysql#structure-changes).
 
 Functions differ too:
 

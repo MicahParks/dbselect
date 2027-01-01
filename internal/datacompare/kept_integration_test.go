@@ -59,7 +59,9 @@ func TestKept(t *testing.T) {
 		"NULL that is a default": {target: "oracle", from: "text", to: "VARCHAR2(20) DEFAULT ON NULL 'none'", value: "NULL", why: "NOT NULL", scripted: true},
 		"bits below zero":        {target: "mysql", from: "bigint", to: "bit(64)", value: "-5", why: "negative", scripted: true},
 		"more digits than kept":  {target: "oracle", from: "numeric", to: "NUMBER", value: "1234567890123456789012345678901234567890123456789012345", why: "would be kept as", scripted: true},
-		"spaces past the length": {target: "postgres", from: "text", to: "varchar(3)", value: "'abc   '", why: "would be kept as", scripted: true},
+		"spaces past the length": {target: "postgres", from: "text", to: "varchar(3)", value: "'abc   '", why: "more spaces", scripted: true},
+		"decimals in an array":   {target: "postgres", from: "numeric[]", to: "numeric(4,2)[]", value: "'{1.239}'", why: "more decimals", scripted: true},
+		"digits of an interval":  {target: "postgres", from: "interval", to: "interval(0)", value: "'1.6 secs'", why: "more digits", scripted: true},
 	}
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {
@@ -83,6 +85,47 @@ func TestKept(t *testing.T) {
 			if _, err := r.Script(t.Context(), everything(r), nil, new(strings.Builder), nil); err == nil || !strings.Contains(err.Error(), tt.why) {
 				t.Errorf("the script: %v", err)
 			}
+		})
+	}
+}
+
+// TestKeptWhole gives a column what its database tells from a value that is equal: a number's ending zeros, and a zero's
+// sign.
+func TestKeptWhole(t *testing.T) {
+	tests := map[string]struct {
+		server, to, value, read, want string
+	}{
+		"a number's zeros":               {server: "postgres", to: "numeric", value: "1.10", read: "v::text", want: "1.10"},
+		"a whole number's zeros":         {server: "postgres", to: "numeric", value: "7.000", read: "v::text", want: "7.000"},
+		"a float's negative zero":        {server: "postgres", to: "double precision", value: "'-0'", read: "v::text", want: "-0"},
+		"a double's sign on MySQL":       {server: "mysql", to: "double", value: "-0e0", read: "CAST(v AS char)", want: "-0"},
+		"a number of a scale keeps that": {server: "postgres", to: "numeric(6,2)", value: "1.5", read: "v::text", want: "1.50"},
+	}
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			schema := "whole_" + strings.NewReplacer(" ", "_", "'", "").Replace(strings.ToLower(name))
+			source, target := on(t, tt.server, schema+"_in"), on(t, tt.server, schema+"_out")
+			source.run(t, "CREATE TABLE {s}.x (id int PRIMARY KEY, v "+tt.to+")", "INSERT INTO {s}.x VALUES (1, "+tt.value+")")
+			target.run(t, "CREATE TABLE {s}.x (id int PRIMARY KEY, v "+tt.to+")")
+			holds := func(how string) {
+				t.Helper()
+				if got := target.values(t, "SELECT "+tt.read+" FROM "+target.table("x")); got != tt.want {
+					t.Errorf("%s wrote %q, want %q", how, got, tt.want)
+				}
+			}
+			r := compare(t, source, target, datacompare.Spec{Source: "x", Target: "x"})
+			var script strings.Builder
+			if _, err := r.Script(t.Context(), everything(r), nil, &script, nil); err != nil {
+				t.Fatal(err)
+			}
+			target.script(t, script.String())
+			holds("the script")
+			target.run(t, "DELETE FROM {s}.x")
+			if _, err := r.Sync(t.Context(), everything(r), nil); err != nil {
+				t.Fatal(err)
+			}
+			holds("the sync")
 		})
 	}
 }

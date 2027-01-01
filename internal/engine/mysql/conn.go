@@ -275,8 +275,17 @@ var (
 	_ driver.RowsColumnTypeScanType         = (*rows)(nil)
 )
 
+// Next writes the year 0 as the server does, which reads the text 0 as the year 2000.
 func (r *rows) Next(dest []driver.Value) error {
-	return cause(r.ctx, r.Rows.Next(dest))
+	if err := r.Rows.Next(dest); err != nil {
+		return cause(r.ctx, err)
+	}
+	for i, v := range dest {
+		if n, ok := v.(int64); ok && n == 0 && r.ColumnTypeDatabaseTypeName(i) == "YEAR" {
+			dest[i] = []byte(yearZero)
+		}
+	}
+	return nil
 }
 
 func (r *rows) Close() error {
@@ -359,6 +368,10 @@ func (r *preparedRows) Next(dest []driver.Value) error {
 		}
 		switch v := v.(type) {
 		case float32:
+			if decimals < 0 && r.ctx.Value(wholeFloats{}) != nil {
+				dest[i] = []byte(wholeFloat(v))
+				continue
+			}
 			dest[i] = []byte(floatText(float64(v), int(decimals), 32))
 		case float64:
 			dest[i] = []byte(floatText(v, int(decimals), 64))
@@ -377,6 +390,16 @@ func floatText(v float64, decimals, bits int) string {
 	if bits == 32 {
 		digits = 5
 	}
+	return digitsOf(v, digits, bits)
+}
+
+// wholeFloats marks the context of a prepared statement whose FLOATs are read with every digit they hold.
+type wholeFloats struct{}
+
+// wholeFloat is a FLOAT in the fewest digits that read back as it.
+func wholeFloat(v float32) string { return digitsOf(float64(v), -1, 32) }
+
+func digitsOf(v float64, digits, bits int) string {
 	mantissa, exponent, _ := strings.Cut(strconv.FormatFloat(v, 'e', digits, bits), "e")
 	if strings.Contains(mantissa, ".") {
 		mantissa = strings.TrimRight(strings.TrimRight(mantissa, "0"), ".")

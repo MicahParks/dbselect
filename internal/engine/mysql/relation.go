@@ -328,7 +328,7 @@ func (d *DB) defaultOf(value, columnType, extra string) string {
 	case dbselectv1.TypeCategory_TYPE_CATEGORY_NUMBER, dbselectv1.TypeCategory_TYPE_CATEGORY_BOOL:
 		return value
 	}
-	return literal(value)
+	return d.literal(value)
 }
 
 // rowKey is the columns an edit finds a row by, or none.

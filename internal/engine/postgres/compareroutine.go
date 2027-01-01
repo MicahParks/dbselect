@@ -133,7 +133,7 @@ func (d *PostgreSQL) PlanChangedRoutine(ctx context.Context, was *dbselectv1.Rou
 	stmts := []engine.Statement{engine.DDL("DROP " + target), alone(p.Creating(ident(schema)))}
 	if d.plan != nil {
 		if was.GetComment() != "" {
-			stmts = append(stmts, engine.DDL("COMMENT ON "+target+" IS "+engine.Literal(was.GetComment())))
+			stmts = append(stmts, engine.DDL("COMMENT ON "+target+" IS "+literal(was.GetComment())))
 		}
 		return stmts, nil
 	}
@@ -174,7 +174,7 @@ func putBack(target string, was kept, now []grant, comment string) []engine.Stat
 		back = append(back, engine.DDL("GRANT EXECUTE ON "+target+" TO "+g.role()+option))
 	}
 	if comment != "" {
-		back = append(back, engine.DDL("COMMENT ON "+target+" IS "+engine.Literal(comment)))
+		back = append(back, engine.DDL("COMMENT ON "+target+" IS "+literal(comment)))
 	}
 	if !was.owned {
 		back = append(back, engine.DDL("ALTER "+target+" OWNER TO "+ident(was.owner)))

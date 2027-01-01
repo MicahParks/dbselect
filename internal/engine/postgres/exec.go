@@ -146,7 +146,7 @@ func (d *DB) execute(ctx context.Context, pc *pgconn.PgConn, p engine.ExecParams
 	defer d.runs.Add(p.QueryID, r)()
 
 	start := time.Now()
-	stopped, err := engine.EachItem(items, send, func(index uint32, it sqlsplit.Item) error {
+	count, stopped, err := engine.EachItem(items, send, func(index uint32, it sqlsplit.Item) error {
 		if it.Command != nil {
 			return d.answer(qctx, pc, index, it.Command, p, send)
 		}
@@ -166,11 +166,13 @@ func (d *DB) execute(ctx context.Context, pc *pgconn.PgConn, p engine.ExecParams
 			return d.runReadOnly(qctx, pc, index, bound, p, bound.Send(send))
 		}
 		return d.runStatement(qctx, pc, index, bound, p, bound.Send(send))
+	}, func(it sqlsplit.Item, rest []sqlsplit.Item) ([]sqlsplit.Item, error) {
+		return p.Reread(it, rest, syntaxOf(pc))
 	})
 	if err != nil {
 		return err
 	}
-	return send(engine.Finished(start, stopped && r.Cancelled(qctx), engine.StatementCount(items), transaction(pc)))
+	return send(engine.Finished(start, stopped && r.Cancelled(qctx), count, transaction(pc)))
 }
 
 // refused is why a connection through a pooler refuses a statement it would run, nil where it runs it.
@@ -178,7 +180,7 @@ func (d *DB) refused(sql string, p engine.ExecParams, pc *pgconn.PgConn) error {
 	if !d.params.Pooler || p.Explain == dbselectv1.ExplainMode_EXPLAIN_MODE_PLAN {
 		return nil
 	}
-	if r := pooled(sql, pc.TxStatus() != 'I'); r != nil {
+	if r := pooled(sql, syntaxOf(pc), pc.TxStatus() != 'I'); r != nil {
 		return r
 	}
 	return nil

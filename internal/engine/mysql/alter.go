@@ -10,6 +10,8 @@ import (
 	"slices"
 	"strings"
 
+	"google.golang.org/protobuf/proto"
+
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
 	"github.com/MicahParks/dbselect/internal/engine"
 	"github.com/MicahParks/dbselect/internal/engine/sqlsplit"
@@ -28,7 +30,7 @@ func (*MySQL) DocumentsSchemas() {}
 
 // Comparison is MySQL's and MariaDB's.
 func (*MySQL) Comparison() engine.Comparison {
-	return engine.Comparison{Syntax: sqlsplit.MySQL, IndexMethod: "btree", KeysIndex: true, Generated: func(name string) bool { return name == "PRIMARY" }, Identity: func(identity string) (string, bool) {
+	return engine.Comparison{Syntax: sqlsplit.MySQL, Filed: indented, IndexMethod: "btree", KeysIndex: true, Generated: func(name string) bool { return name == "PRIMARY" }, Identity: func(identity string) (string, bool) {
 		return "AUTO_INCREMENT", identity == "auto_increment"
 	}, Routines: comparedRoutines, Options: dividedOptions, ColumnClause: columnClause, Clauses: notEnforced, TheirComments: true}
 }
@@ -189,8 +191,55 @@ func (d *DB) planAlter(ctx context.Context, schema, name string, changes []*dbse
 
 var _ engine.TogetherAlterer = (*DB)(nil)
 
-// PlanTogether joins changes' clauses into one ALTER TABLE.
-func (d *DB) PlanTogether(ctx context.Context, schema, name string, changes []*dbselectv1.TableChange) (engine.Statement, error) {
+// PlanTogether joins changes' clauses into one ALTER TABLE. Neither server takes a foreign key in the statement that drops
+// the one of its name: the new one is added there under another, and a second statement gives it its own.
+func (d *DB) PlanTogether(ctx context.Context, schema, name string, changes []*dbselectv1.TableChange) ([]engine.Statement, error) {
+	var drop, add *dbselectv1.TableChange
+	for _, c := range changes {
+		if c.GetDropConstraint().GetKind() == dbselectv1.ConstraintKind_CONSTRAINT_KIND_FOREIGN_KEY {
+			drop = c
+		}
+		if c.GetAddConstraint().GetKind() == dbselectv1.ConstraintKind_CONSTRAINT_KIND_FOREIGN_KEY {
+			add = c
+		}
+	}
+	if drop == nil || add == nil || !strings.EqualFold(drop.GetDropConstraint().GetName(), add.GetAddConstraint().GetName()) {
+		one, err := d.joined(ctx, schema, name, changes)
+		return []engine.Statement{one}, err
+	}
+	var table string
+	if r := d.plan.Relation(name); r != nil {
+		table = r.GetDefinition()
+	} else if err := d.db.QueryRowContext(ctx, "SHOW CREATE TABLE "+quote(schema, name)).Scan(new(string), &table); err != nil {
+		return nil, fmt.Errorf("failed to read the table's definition: %w", err)
+	}
+	between := proto.CloneOf(add)
+	between.GetAddConstraint().SetName(freeName(add.GetAddConstraint().GetName(), table))
+	away := proto.CloneOf(drop)
+	away.GetDropConstraint().SetName(between.GetAddConstraint().GetName())
+	first, err := d.joined(ctx, schema, name, slices.Insert(slices.DeleteFunc(slices.Clone(changes), func(c *dbselectv1.TableChange) bool { return c == add }), len(changes)-1, between))
+	if err != nil {
+		return nil, err
+	}
+	second, err := d.joined(ctx, schema, name, []*dbselectv1.TableChange{away, add})
+	return []engine.Statement{first, second}, err
+}
+
+// freeName is a name for a foreign key until it takes the one given, which the table's definition has nowhere.
+func freeName(name, table string) string {
+	const longest = 64
+	r, suffix := []rune(name), "_new"
+	for n := 2; ; n++ {
+		free := string(r[:min(len(r), longest-len(suffix))]) + suffix
+		if !strings.Contains(strings.ToLower(table), strings.ToLower(quote(free))) {
+			return free
+		}
+		suffix = fmt.Sprintf("_new%d", n)
+	}
+}
+
+// joined is changes' clauses as one ALTER TABLE.
+func (d *DB) joined(ctx context.Context, schema, name string, changes []*dbselectv1.TableChange) (engine.Statement, error) {
 	stmts, err := d.planAlter(ctx, schema, name, changes, true)
 	if err != nil {
 		return engine.Statement{}, err

@@ -48,7 +48,11 @@ func (d *DB) Rows(ctx context.Context, p engine.RowsParams) (*dbselectv1.ResultS
 		list[i] = selected(c)
 	}
 	rel := from(p.Schema, p.Name, p.Merged)
-	where, params, err := dialect.Predicate(p.Filters, p.Where)
+	typed, err := d.Filtered(ctx, p.Schema, p.Name, p.Filters)
+	if err != nil {
+		return nil, nil, err
+	}
+	where, params, err := typed.Predicate(p.Filters, p.Where)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -125,20 +129,24 @@ func (d *DB) countExact(ctx context.Context, rel, where string, args []any) (uin
 }
 
 func (d *DB) Count(ctx context.Context, schema, name string, filters []*dbselectv1.ColumnFilter, rawWhere string) (uint64, error) {
-	return d.count(ctx, from(schema, name, false), filters, rawWhere)
+	return d.count(ctx, schema, name, false, filters, rawWhere)
 }
 
 // CountMerged counts the rows as FINAL merges them.
 func (d *DB) CountMerged(ctx context.Context, schema, name string, filters []*dbselectv1.ColumnFilter, rawWhere string) (uint64, error) {
-	return d.count(ctx, from(schema, name, true), filters, rawWhere)
+	return d.count(ctx, schema, name, true, filters, rawWhere)
 }
 
-func (d *DB) count(ctx context.Context, rel string, filters []*dbselectv1.ColumnFilter, rawWhere string) (uint64, error) {
-	where, params, err := dialect.Predicate(filters, rawWhere)
+func (d *DB) count(ctx context.Context, schema, name string, merged bool, filters []*dbselectv1.ColumnFilter, rawWhere string) (uint64, error) {
+	typed, err := d.Filtered(ctx, schema, name, filters)
 	if err != nil {
 		return 0, err
 	}
-	return d.countExact(ctx, rel, where, sqldb.TextArgs(params))
+	where, params, err := typed.Predicate(filters, rawWhere)
+	if err != nil {
+		return 0, err
+	}
+	return d.countExact(ctx, from(schema, name, merged), where, sqldb.TextArgs(params))
 }
 
 // from is a table as a SELECT reads it: with FINAL, its rows as its engine merges them, which a table whose engine

@@ -69,7 +69,7 @@ func (d *DB) Plan(ctx context.Context, schema, name string, c engine.Changes) ([
 	if err != nil {
 		return nil, err
 	}
-	if err := keepsWhole(columns, c); err != nil {
+	if err := d.keepsWhole(ctx, columns, c); err != nil {
 		return nil, err
 	}
 	var numbers []string
@@ -78,7 +78,7 @@ func (d *DB) Plan(ctx context.Context, schema, name string, c engine.Changes) ([
 			numbers = append(numbers, column.name)
 		}
 	}
-	return dialect.WithNumbers(numbers).Changes(ident(schema, name), key, c)
+	return dialect.WithNumbers(numbers).WithLoose(looseOf(columns)).Changes(ident(schema, name), key, c)
 }
 
 func (d *DB) Apply(ctx context.Context, stmts []engine.Statement) error {

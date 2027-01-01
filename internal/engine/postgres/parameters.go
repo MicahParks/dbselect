@@ -20,8 +20,8 @@ var binder = engine.Binder{
 	Mark: func(n int, v engine.Value) (string, any, error) {
 		return "$" + strconv.Itoa(n), argument(v), nil
 	},
-	Refuses: func(sql string) error {
-		if own := sqlsplit.OwnParameter(sql, sqlsplit.PostgreSQL); own != "" {
+	Refuses: func(sql string, syntax sqlsplit.Syntax) error {
+		if own := sqlsplit.OwnParameter(sql, syntax); own != "" {
 			return fmt.Errorf("the statement holds %s beside a :name placeholder: write every one as a :name", own)
 		}
 		return nil
@@ -87,4 +87,4 @@ func argsOf(bound *engine.Bound) arguments {
 }
 
 // ParameterSyntax reports CAPABILITY_QUERY_PARAMETERS: a console binds ExecParams.Parameters.
-func (*DB) ParameterSyntax() sqlsplit.Syntax { return sqlsplit.PostgreSQL }
+func (d *DB) ParameterSyntax() sqlsplit.Syntax { return d.syntax }

@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -38,7 +39,7 @@ func (d *DB) Rows(ctx context.Context, p engine.RowsParams) (*dbselectv1.ResultS
 	}
 	page := dialect.Page(p, key, count)
 	query := "SELECT * FROM " + rel + where + page.OrderBy + fmt.Sprintf(" LIMIT %d OFFSET %d", page.Limit, page.Offset)
-	result, err := d.ReadAll(ctx, d.db, query, args...)
+	result, err := d.readWhole(ctx, query, args...)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -47,6 +48,28 @@ func (d *DB) Rows(ctx context.Context, p engine.RowsParams) (*dbselectv1.ResultS
 		return nil, nil, err
 	}
 	return result, count, nil
+}
+
+// readWhole reads a table's own values with every digit of a FLOAT, of which the server writes six: a statement that is
+// prepared is answered with the number itself, so one whose result has a FLOAT is read again.
+func (d *DB) readWhole(ctx context.Context, query string, args ...any) (*dbselectv1.ResultSet, error) {
+	result, err := d.ReadAll(ctx, d.db, query, args...)
+	if err != nil || len(result.GetRows()) == 0 || !slices.ContainsFunc(result.GetColumns(), func(c *dbselectv1.ResultColumn) bool { return c.GetDataType() == "float" }) {
+		return result, err
+	}
+	return d.ReadAll(context.WithValue(ctx, wholeFloats{}, true), preparing{d.db}, query, args...)
+}
+
+// preparing runs each query as a prepared statement, which its rows close.
+type preparing struct{ db *sql.DB }
+
+func (p preparing) QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error) {
+	stmt, err := p.db.PrepareContext(ctx, query)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = stmt.Close() }()
+	return stmt.QueryContext(ctx, args...)
 }
 
 // count is the optimizer's estimate of the rows a browse reads where that is over threshold, and their exact count
@@ -105,9 +128,8 @@ func (d *DB) Count(ctx context.Context, schema, name string, filters []*dbselect
 }
 
 func (d *DB) DistinctValues(ctx context.Context, schema, name, column string, limit uint32) ([]*dbselectv1.DistinctValue, bool, error) {
-	query := fmt.Sprintf("SELECT %s, COUNT(*) FROM %s GROUP BY 1 ORDER BY 2 DESC, 1 LIMIT %d",
-		dialect.Text(quote(column)), quote(schema, name), limit+1)
-	result, err := d.ReadAll(ctx, d.db, query)
+	query := fmt.Sprintf("SELECT %s, COUNT(*) FROM %s GROUP BY 1 ORDER BY 2 DESC, 1 LIMIT %d", quote(column), quote(schema, name), limit+1)
+	result, err := d.readWhole(ctx, query)
 	if err != nil {
 		return nil, false, err
 	}

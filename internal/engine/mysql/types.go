@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"strconv"
 	"strings"
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
@@ -33,12 +34,20 @@ const columnTypesSQL = `SELECT COLUMN_NAME, DATA_TYPE FROM information_schema.CO
 // typed is the dialect for the parameters bound for schema.name's columns: a column of bytes takes its text, \x and
 // its hex, which the driver would bind as the text's own bytes.
 func (d *DB) typed(ctx context.Context, schema, name string) (engine.Dialect, error) {
-	bytes := map[string]engine.Bytes{}
+	bytes, loose, sent := map[string]engine.Bytes{}, map[string]engine.Loose{}, map[string]engine.SentText{}
 	var numbers []string
 	err := d.each(ctx, columnTypesSQL, []any{schema, name}, func(rows *sql.Rows) error {
 		var column, dataType string
 		if err := rows.Scan(&column, &dataType); err != nil {
 			return err
+		}
+		switch strings.ToLower(dataType) {
+		case "float":
+			loose[column] = engine.Loose{Find: findFloat}
+		case "json":
+			loose[column] = engine.Loose{Equal: equalJSON}
+		case "year":
+			sent[column] = sendYear
 		}
 		switch {
 		case strings.EqualFold(dataType, "bit"):
@@ -53,5 +62,32 @@ func (d *DB) typed(ctx context.Context, schema, name string) (engine.Dialect, er
 	if err != nil {
 		return engine.Dialect{}, fmt.Errorf("failed to read the table's columns: %w", err)
 	}
-	return dialect.WithBytes(bytes).WithNumbers(numbers), nil
+	return dialect.WithBytes(bytes).WithNumbers(numbers).WithSent(sent).WithLoose(loose), nil
+}
+
+// findFloat is a FLOAT as the DOUBLE it is compared as: 0.1 equals no FLOAT, which holds 0.10000000149011612.
+func findFloat(shown string) string {
+	f, err := strconv.ParseFloat(shown, 32)
+	if err != nil {
+		return shown
+	}
+	return strconv.FormatFloat(f, 'g', -1, 64)
+}
+
+// equalJSON compares a JSON by its text: a text given to it is a JSON string, which no object, list, or number equals.
+func equalJSON(column, param, _ string) string {
+	return "CAST(" + column + " AS CHAR) COLLATE utf8mb4_bin = " + param
+}
+
+const yearZero = "0000"
+
+// sendYear gives a year of one or two zeros the four digits the server reads alike from a number and from text.
+func sendYear(text string) (string, error) {
+	switch text {
+	case "0":
+		return yearZero, nil
+	case "00":
+		return "2000", nil
+	}
+	return text, nil
 }

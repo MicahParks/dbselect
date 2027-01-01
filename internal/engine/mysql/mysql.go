@@ -80,8 +80,10 @@ type DB struct {
 	db     *sql.DB
 	tunnel *sshtunnel.Tunnel
 	info   engine.Info
-	// syntax is how a session reads SQL as the server opens it.
+	// syntax is how a session reads SQL as the server opens it, and itself a session in whose strings a backslash stands
+	// for itself.
 	syntax sqlsplit.Syntax
+	itself bool
 	params engine.Params
 	open   *sqldb.IDs[int64]
 	// plan is what the planners read in the server's place: a file's.
@@ -291,6 +293,7 @@ func (dr Driver) open(ctx context.Context, p engine.Params, setup ...string) (en
 		}
 	}
 	d.syntax = syntaxOfMode(mode)
+	d.itself = !d.syntax.BackslashEscapes
 	host, port, _ := net.SplitHostPort(cfg.Addr)
 	portNumber, _ := strconv.ParseUint(port, 10, 16)
 	d.info = engine.Info{
@@ -326,6 +329,7 @@ func (dr Driver) open(ctx context.Context, p engine.Params, setup ...string) (en
 		Affected:      affected,
 		Transaction:   transaction,
 		Describe:      describe,
+		Empty:         empty,
 		SaveSession:   saveModes,
 		// The protocol counts a prepared statement's parameters in two bytes.
 		MaxParams: 65535,
@@ -480,6 +484,12 @@ var categories = map[string]dbselectv1.TypeCategory{
 	"TINYBLOB": dbselectv1.TypeCategory_TYPE_CATEGORY_BINARY, "BLOB": dbselectv1.TypeCategory_TYPE_CATEGORY_BINARY,
 	"MEDIUMBLOB": dbselectv1.TypeCategory_TYPE_CATEGORY_BINARY, "LONGBLOB": dbselectv1.TypeCategory_TYPE_CATEGORY_BINARY,
 	"BIT": dbselectv1.TypeCategory_TYPE_CATEGORY_BINARY, "GEOMETRY": dbselectv1.TypeCategory_TYPE_CATEGORY_BINARY,
+	// The catalog names the kind of geometry, where a result says GEOMETRY of each.
+	"POINT": dbselectv1.TypeCategory_TYPE_CATEGORY_BINARY, "LINESTRING": dbselectv1.TypeCategory_TYPE_CATEGORY_BINARY,
+	"POLYGON": dbselectv1.TypeCategory_TYPE_CATEGORY_BINARY, "MULTIPOINT": dbselectv1.TypeCategory_TYPE_CATEGORY_BINARY,
+	"MULTILINESTRING": dbselectv1.TypeCategory_TYPE_CATEGORY_BINARY, "MULTIPOLYGON": dbselectv1.TypeCategory_TYPE_CATEGORY_BINARY,
+	"GEOMETRYCOLLECTION": dbselectv1.TypeCategory_TYPE_CATEGORY_BINARY, "GEOMCOLLECTION": dbselectv1.TypeCategory_TYPE_CATEGORY_BINARY,
+	"VECTOR": dbselectv1.TypeCategory_TYPE_CATEGORY_BINARY,
 }
 
 // categoryOf classifies a type by its name: the word before any length, with UNSIGNED set aside.

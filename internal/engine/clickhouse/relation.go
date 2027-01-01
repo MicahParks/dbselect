@@ -342,8 +342,38 @@ func enumLabels(dataType string) []string {
 
 // unquote reads a string literal in single quotes, its backslash escapes undone.
 func unquote(literal string) (string, error) {
-	if len(literal) < 2 || literal[0] != '\'' || literal[len(literal)-1] != '\'' {
+	if len(literal) < 2 || literal[0] != '\'' || closing(literal, 0) != len(literal) {
 		return "", fmt.Errorf("%s is not a string literal", literal)
 	}
-	return strconv.Unquote(`"` + strings.ReplaceAll(strings.ReplaceAll(literal[1:len(literal)-1], `"`, `\"`), `\'`, `'`) + `"`)
+	s := literal[1 : len(literal)-1]
+	if !strings.ContainsAny(s, `\'`) {
+		return s, nil
+	}
+	var out strings.Builder
+	for i := 0; i < len(s); i++ {
+		if c := s[i]; c != '\\' || i+1 == len(s) {
+			// A quote within is doubled.
+			if out.WriteByte(c); c == '\'' {
+				i++
+			}
+			continue
+		}
+		i++
+		if at := strings.IndexByte(`abefnrtv0`, s[i]); at >= 0 {
+			out.WriteByte("\a\b\x1b\f\n\r\t\v\x00"[at])
+			continue
+		}
+		if s[i] == 'x' && i+2 < len(s) {
+			if b, err := strconv.ParseUint(s[i+1:i+3], 16, 8); err == nil {
+				out.WriteByte(byte(b))
+				i += 2
+				continue
+			}
+		}
+		if !strings.ContainsRune("\\'\"`/=", rune(s[i])) {
+			out.WriteByte('\\')
+		}
+		out.WriteByte(s[i])
+	}
+	return out.String(), nil
 }

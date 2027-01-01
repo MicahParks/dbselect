@@ -30,6 +30,9 @@ func (d Dialect) send(column string, c *dbselectv1.Cell) (*dbselectv1.Cell, erro
 
 // find is the text a filter on column compares it with. One the column cannot hold is compared as it is.
 func (d Dialect) find(column, text string) string {
+	if find := d.loose[column].Find; find != nil {
+		return find(text)
+	}
 	if sent, ok := d.sent[column]; ok {
 		if out, err := sent(text); err == nil {
 			return out
@@ -56,9 +59,9 @@ func (d Dialect) SendRows(columns []string, rows []*dbselectv1.Row, first uint64
 	return nil
 }
 
-// sendKeys is keys with each cell as it is sent for its column.
+// sendKeys is keys with each cell as it is sent for its column, or as its column is compared with it.
 func (d Dialect) sendKeys(columns []string, keys []*dbselectv1.RowKey) ([]*dbselectv1.RowKey, error) {
-	if len(d.sent) == 0 {
+	if len(d.sent) == 0 && len(d.loose) == 0 {
 		return keys, nil
 	}
 	out := make([]*dbselectv1.RowKey, len(keys))
@@ -69,6 +72,7 @@ func (d Dialect) sendKeys(columns []string, keys []*dbselectv1.RowKey) ([]*dbsel
 			if cells[j], err = d.send(column, k.GetCells()[j]); err != nil {
 				return nil, err
 			}
+			cells[j] = d.looked(column, cells[j])
 		}
 		out[i] = dbselectv1.RowKey_builder{Cells: cells}.Build()
 	}

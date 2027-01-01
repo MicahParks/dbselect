@@ -392,7 +392,7 @@ func (s viewState) make(login string) []engine.Statement {
 	}
 	comment := func(on, text string) {
 		if text != "" {
-			add("COMMENT ON " + on + " IS " + engine.Literal(text))
+			add("COMMENT ON " + on + " IS " + literal(text))
 		}
 	}
 	for _, r := range s.rules {

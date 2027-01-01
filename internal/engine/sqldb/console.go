@@ -170,9 +170,13 @@ func (c *console) Execute(ctx context.Context, p engine.ExecParams, send engine.
 	idle := !c.stale && c.tx == dbselectv1.TransactionState_TRANSACTION_STATE_NONE
 	c.stale = true
 	start := time.Now()
-	stopped, err := engine.EachItem(items, send, func(index uint32, it sqlsplit.Item) error {
+	count, stopped, err := engine.EachItem(items, send, func(index uint32, it sqlsplit.Item) error {
 		if it.Command != nil {
 			return r.answer(qctx, c.conn, run, index, it.Command, p, send)
+		}
+		p, binder := p.As(it), binder
+		if !it.ReadsAs(binder.Syntax) {
+			binder.Syntax = it.Syntax()
 		}
 		bound, err := p.Bind(it, binder)
 		if err != nil {
@@ -188,13 +192,22 @@ func (c *console) Execute(ctx context.Context, p engine.ExecParams, send engine.
 		return engine.Repeat(it, index, bound.Send(send), func(send engine.Send) error {
 			return r.runStatement(qctx, c.conn, run, index, bound.SQL, args, p, !idle || index > 0 || it.Repeat > 1, send)
 		})
+	}, func(it sqlsplit.Item, rest []sqlsplit.Item) ([]sqlsplit.Item, error) {
+		if r.kit.SyntaxOf == nil || !it.Syntax().SetsModes(it.SQL) {
+			return rest, nil
+		}
+		now, err := r.kit.SyntaxOf(qctx, c.conn, p.SQL)
+		if err != nil {
+			return nil, err
+		}
+		return p.Reread(it, rest, now)
 	})
 	if err != nil {
 		return err
 	}
 	cancelled := stopped && run.Cancelled(qctx)
 	c.refresh(ctx)
-	return send(engine.Finished(start, cancelled, engine.StatementCount(items), c.tx))
+	return send(engine.Finished(start, cancelled, count, c.tx))
 }
 
 // answer runs what answers a command of the engine's own client, on the tab's own connection.

@@ -199,6 +199,8 @@ type ExecParams struct {
 	// divided says SQL is divided by a SQL syntax, WithSyntax's, which tells a statement's placeholders.
 	divided bool
 	syntax  sqlsplit.Syntax
+	// wordsWrite says MayWrite is syntax's.
+	wordsWrite bool
 	// locksRows tells a read that locks the rows it reads, where WithSyntax gave the syntax that says so.
 	locksRows func(sql string) bool
 	// withoutWhere are a statement's writes with no WHERE, where WithSyntax gave the syntax that says so.
@@ -217,13 +219,23 @@ func (p ExecParams) WithSyntax(syntax sqlsplit.Syntax) ExecParams {
 	if p.divided {
 		return p
 	}
-	if p.MayWrite == nil {
-		p.MayWrite = func(sql string) bool { return MayWrite(sql, syntax) }
+	if p.MayWrite == nil || p.wordsWrite {
+		p.MayWrite, p.wordsWrite = func(sql string) bool { return MayWrite(sql, syntax) }, true
 	}
 	p.locksRows = func(sql string) bool { return LocksRows(sql, syntax) }
 	p.divided, p.syntax = true, syntax
 	p.withoutWhere = func(sql string) []NoWhere { return WithoutWhere(sql, syntax) }
 	return p
+}
+
+// As is p for an item of its script, which a statement above it may have set its session to read by another syntax than
+// the script's first.
+func (p ExecParams) As(it sqlsplit.Item) ExecParams {
+	if !p.divided || it.ReadsAs(p.syntax) {
+		return p
+	}
+	p.divided = false
+	return p.WithSyntax(it.Syntax())
 }
 
 // StopAt is the count of rows past which a result of the statement sql is not read, and its count is capped
@@ -281,11 +293,33 @@ func UnconfirmedDDL(stmts []Statement) *WritesNeedConfirming {
 
 // Statements divides SQL into what a run executes, by the engine's syntax.
 func (p ExecParams) Statements(syntax sqlsplit.Syntax) ([]sqlsplit.Statement, error) {
-	stmts, err := sqlsplit.Split(p.SQL, syntax)
+	items, err := p.statements(syntax)
+	return withoutItems(items), err
+}
+
+func (p ExecParams) statements(syntax sqlsplit.Syntax) ([]sqlsplit.Item, error) {
+	items, err := sqlsplit.Divide(p.SQL, p.reading(syntax))
 	if err != nil {
 		return nil, err
 	}
-	return p.WithSyntax(syntax).Pick(stmts)
+	return p.WithSyntax(syntax).pick(items)
+}
+
+// reading is syntax as it divides SQL. The statement at a Cursor runs alone, in the session as it is now, whatever the
+// text above it would set.
+func (p ExecParams) reading(syntax sqlsplit.Syntax) sqlsplit.Syntax {
+	if p.Cursor != nil {
+		syntax.Modes = ""
+	}
+	return syntax
+}
+
+func withoutItems(items []sqlsplit.Item) []sqlsplit.Statement {
+	var out []sqlsplit.Statement
+	for _, it := range items {
+		out = append(out, it.Statement)
+	}
+	return out
 }
 
 // Pick is what a run executes of SQL's statements, divided by an engine's own splitter: the one at Cursor where it
@@ -293,19 +327,24 @@ func (p ExecParams) Statements(syntax sqlsplit.Syntax) ([]sqlsplit.Statement, er
 // a placeholder no value was given for where AskParameters is set is *ParametersNeeded, and one that may write where
 // ConfirmWrites is set, or an UPDATE or DELETE with no WHERE where ConfirmNoWhere is, is *WritesNeedConfirming.
 func (p ExecParams) Pick(stmts []sqlsplit.Statement) ([]sqlsplit.Statement, error) {
-	if len(stmts) == 0 {
+	items, err := p.pick(sqlsplit.Items(stmts, p.syntax))
+	return withoutItems(items), err
+}
+
+func (p ExecParams) pick(items []sqlsplit.Item) ([]sqlsplit.Item, error) {
+	if len(items) == 0 {
 		return nil, ErrEmptyQuery
 	}
 	if p.Cursor != nil {
-		stmts = []sqlsplit.Statement{sqlsplit.At(stmts, *p.Cursor)}
+		items = []sqlsplit.Item{sqlsplit.ItemAt(items, *p.Cursor)}
 	}
-	if (p.ReadOnly || p.Single) && len(stmts) > 1 {
+	if (p.ReadOnly || p.Single) && len(items) > 1 {
 		return nil, ErrManyStatements
 	}
-	if err := p.judge(sqlsplit.Items(stmts, p.syntax)); err != nil {
+	if err := p.judge(items); err != nil {
 		return nil, err
 	}
-	return stmts, nil
+	return items, nil
 }
 
 // judge refuses a run of items before any of it runs: one that needs a value, and one that may write where the
@@ -314,37 +353,71 @@ func (p ExecParams) judge(items []sqlsplit.Item) error {
 	if needed := p.needed(items); needed != nil {
 		return needed
 	}
+	if !p.ConfirmWrites && !p.ConfirmNoWhere {
+		return nil
+	}
 	var refusal WritesNeedConfirming
-	// readings are the syntaxes a statement may be read by after one that changes its session's.
-	var readings []sqlsplit.Syntax
-	for _, it := range items {
+	ask := func(it sqlsplit.Item) {
 		if it.Command != nil {
-			continue
+			return
 		}
-		mayWrite := func(syntax sqlsplit.Syntax) bool { return MayWrite(it.SQL, syntax) }
-		if p.ConfirmWrites && (p.Writes(it.SQL) || slices.ContainsFunc(readings, mayWrite)) {
+		p := p.As(it)
+		if p.ConfirmWrites && p.Writes(it.SQL) && !overlaps(refusal.Statements, it.Statement) {
 			refusal.Statements = append(refusal.Statements, it.Statement)
 			refusal.Parameters = append(refusal.Parameters, p.names(it))
 			refusal.Repeats = append(refusal.Repeats, it.Repeat)
 		}
-		if p.ConfirmNoWhere && p.withoutWhere != nil {
-			every := p.withoutWhere(it.SQL)
-			for i := 0; len(every) == 0 && i < len(readings); i++ {
-				every = WithoutWhere(it.SQL, readings[i])
-			}
-			for _, found := range every {
-				found.Statement, found.Parameters, found.Repeat = it.Statement, p.names(it), it.Repeat
-				refusal.NoWhere = append(refusal.NoWhere, found)
-			}
+		if !p.ConfirmNoWhere || p.withoutWhere == nil || slices.ContainsFunc(refusal.NoWhere, func(n NoWhere) bool {
+			return overlaps([]sqlsplit.Statement{n.Statement}, it.Statement)
+		}) {
+			return
 		}
-		if p.divided && p.syntax.SetsModes(it.SQL) {
-			readings = p.syntax.Readings()
+		for _, found := range p.withoutWhere(it.SQL) {
+			found.Statement, found.Parameters, found.Repeat = it.Statement, p.names(it), it.Repeat
+			refusal.NoWhere = append(refusal.NoWhere, found)
 		}
 	}
+	for _, it := range items {
+		ask(it)
+	}
+	p.eachReading(items, ask)
 	if len(refusal.Statements)+len(refusal.NoWhere) > 0 {
 		return &refusal
 	}
 	return nil
+}
+
+func overlaps(stmts []sqlsplit.Statement, s sqlsplit.Statement) bool {
+	return slices.ContainsFunc(stmts, func(o sqlsplit.Statement) bool {
+		return o.Offset < s.Offset+s.Length && s.Offset < o.Offset+o.Length
+	})
+}
+
+// eachReading calls ask with what a run may hold in place of the items after one that is Unsure: its text is divided
+// again once the session says how it reads, and the customer is asked before that.
+func (p ExecParams) eachReading(items []sqlsplit.Item, ask func(sqlsplit.Item)) {
+	type place struct{ after, reading int }
+	seen := map[place]bool{}
+	left := slices.DeleteFunc(slices.Clone(items), func(it sqlsplit.Item) bool { return !it.Unsure() })
+	for len(left) > 0 {
+		it := left[len(left)-1]
+		left = left[:len(left)-1]
+		for i, reading := range it.Syntax().Readings() {
+			at := place{it.Offset + it.Length, i}
+			if seen[at] {
+				continue
+			}
+			seen[at] = true
+			rest, _ := it.Rest(p.SQL, reading, p.Commands, false)
+			rest = ended(rest)
+			for _, it := range rest {
+				ask(it)
+			}
+			if len(rest) > 0 && rest[len(rest)-1].Unsure() {
+				left = append(left, rest[len(rest)-1])
+			}
+		}
+	}
 }
 
 // ChartParams runs a chart's one statement: read-only on a ReadOnlyQuerier, and on another engine as the SQL

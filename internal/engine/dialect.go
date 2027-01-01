@@ -61,6 +61,8 @@ type Dialect struct {
 	numbers map[string]bool
 	// sent are a relation's columns whose text is not sent as it is (WithSent).
 	sent map[string]SentText
+	// loose are a relation's columns found or written in a way of their own (WithLoose).
+	loose map[string]Loose
 }
 
 // Statement is one parameterized statement plus the same text with its values inlined, for display.
@@ -114,6 +116,9 @@ func (d Dialect) value(column, param string) string {
 	if b, ok := d.bytes[column]; ok {
 		return b.Decode(param)
 	}
+	if v := d.loose[column].Value; v != nil {
+		return v(param)
+	}
 	if d.Value == nil {
 		return param
 	}
@@ -130,7 +135,7 @@ func (d Dialect) Predicate(filters []*dbselectv1.ColumnFilter, raw string) (stri
 	}
 	for _, f := range filters {
 		col := d.Quote(f.GetColumn())
-		value := func(v string) string { return d.value(f.GetColumn(), next(d.find(f.GetColumn(), v))) }
+		value := func(v string) string { return d.sought(f.GetColumn(), next(d.find(f.GetColumn(), v))) }
 		switch {
 		case f.HasContains():
 			text, contains := d.Text(col), f.GetContains()
@@ -144,7 +149,7 @@ func (d Dialect) Predicate(filters []*dbselectv1.ColumnFilter, raw string) (stri
 			}
 			conds = append(conds, text+" "+d.Like+" "+param+escape)
 		case f.HasEquals():
-			conds = append(conds, col+" = "+value(f.GetEquals()))
+			conds = append(conds, d.equal(f.GetColumn(), col, []string{value(f.GetEquals())}, []string{f.GetEquals()}))
 		case f.HasNumberRange():
 			r := f.GetNumberRange()
 			if r.GetMin() != "" {
@@ -169,7 +174,7 @@ func (d Dialect) Predicate(filters []*dbselectv1.ColumnFilter, raw string) (stri
 				for i, v := range set.GetValues() {
 					params[i] = value(v)
 				}
-				parts = append(parts, col+" IN ("+strings.Join(params, ", ")+")")
+				parts = append(parts, d.equal(f.GetColumn(), col, params, set.GetValues()))
 			}
 			if set.GetIncludeNull() {
 				parts = append(parts, col+" IS NULL")
@@ -440,7 +445,23 @@ func (d Dialect) bind(st *Statement, column string, c *dbselectv1.Cell) (string,
 	if err != nil {
 		return "", "", err
 	}
+	if literal := d.loose[column].Literal; literal != nil && c != nil && !c.GetIsNull() {
+		return d.value(column, d.param(st, c)), literal(c.GetText()), nil
+	}
 	return d.value(column, d.param(st, c)), d.value(column, d.shown(column, c)), nil
+}
+
+// bindKey is bind for a value the column is compared with.
+func (d Dialect) bindKey(st *Statement, column string, c *dbselectv1.Cell) (string, string, error) {
+	if err := d.checkBytes(column, c); err != nil {
+		return "", "", err
+	}
+	c, err := d.send(column, c)
+	if err != nil {
+		return "", "", err
+	}
+	c = d.looked(column, c)
+	return d.sought(column, d.param(st, c)), d.sought(column, d.shown(column, c)), nil
 }
 
 func (d Dialect) keyMatch(st *Statement, pk []string, key *dbselectv1.RowKey) (string, string, error) {
@@ -453,12 +474,13 @@ func (d Dialect) keyMatch(st *Statement, pk []string, key *dbselectv1.RowKey) (s
 	conds := make([]string, len(pk))
 	shown := make([]string, len(pk))
 	for i, col := range pk {
-		param, value, err := d.bind(st, col, key.GetCells()[i])
+		param, value, err := d.bindKey(st, col, key.GetCells()[i])
 		if err != nil {
 			return "", "", err
 		}
-		conds[i] = d.Quote(col) + " = " + param
-		shown[i] = d.Quote(col) + " = " + value
+		text := []string{key.GetCells()[i].GetText()}
+		conds[i] = d.equal(col, d.Quote(col), []string{param}, text)
+		shown[i] = d.equal(col, d.Quote(col), []string{value}, text)
 	}
 	return strings.Join(conds, " AND "), strings.Join(shown, " AND "), nil
 }

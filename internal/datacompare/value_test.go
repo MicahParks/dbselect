@@ -42,7 +42,9 @@ func TestSame(t *testing.T) {
 		rounded  bool
 		written  string
 	}{
-		"a number's zeros say nothing":               {from: number, to: number, src: "1.50", dst: "1.5", same: true, written: "1.5"},
+		"a number's zeros say nothing":               {from: number, to: number, src: "1.50", dst: "1.5", same: true, written: "1.50"},
+		"a number's zeros in a column of cents":      {from: number, to: cents, src: "1.500", dst: "1.5", same: true, written: "1.5"},
+		"a float's negative zero":                    {from: double, to: double, src: "-0", dst: "0", same: true, written: "-0"},
 		"a number with an exponent":                  {from: number, to: number, src: "1.5E+3", dst: "1500", same: true, written: "1500"},
 		"a number with a negative exponent":          {from: number, to: number, src: "15e-4", dst: ".0015", same: true, written: "0.0015"},
 		"negative zero":                              {from: number, to: number, src: "-0.00", dst: "0", same: true, written: "0"},

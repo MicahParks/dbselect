@@ -17,6 +17,8 @@ type literal struct {
 	// kept is how far s is written to out.
 	kept int
 	out  strings.Builder
+	// each, where it is set, is given every value within in place of its check.
+	each func(c *checker, raw string) error
 	cut  bool
 	lost string
 }
@@ -92,13 +94,16 @@ func (r *literal) leaf(c *checker) error {
 	if raw == "" {
 		return errLiteral
 	}
+	if r.each != nil {
+		return r.each(c, raw)
+	}
 	if !quoted && strings.EqualFold(raw, "NULL") {
 		if !c.null {
 			return fmt.Errorf("%s takes no NULL, and ClickHouse would store its default", article(c.typeName))
 		}
 		return nil
 	}
-	if c.check == nil {
+	if c.check == nil && c.picks == nil {
 		return nil
 	}
 	text := raw
@@ -108,7 +113,11 @@ func (r *literal) leaf(c *checker) error {
 			return errLiteral
 		}
 	}
-	v, err := c.check(text, true)
+	check := func() (sent, error) { return c.check(text, true) }
+	if c.picks != nil {
+		check = func() (sent, error) { return c.pick(raw, text) }
+	}
+	v, err := check()
 	if err != nil {
 		return err
 	}

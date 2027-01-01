@@ -71,8 +71,10 @@ type Syntax struct {
 	Delimiter bool
 	// Ternary is a ? b : c, whose colon is no placeholder's.
 	Ternary bool
-	// Modes is the setting by which a statement changes how the ones after it are read (Readings).
+	// Modes is the setting by which a statement changes how the ones after it are read (Readings, After).
 	Modes string
+	// set is a session whose Modes the script has set, which PostgreSQL's end of a transaction may take back.
+	set bool
 
 	// quoted takes psql's :'name' and :"name" for placeholders, and ampersand SQL*Plus's &name, where it is not zero:
 	// a script's alone.
@@ -81,8 +83,6 @@ type Syntax struct {
 	// defined are the variables the script has set above the statement.
 	defined *variables
 }
-
-const sqlMode = "sql_mode"
 
 var (
 	PostgreSQL = Syntax{DollarQuotes: true, EscapeStrings: true, NestedComments: true, MetaCommands: true, SQLBodies: true, Modes: "standard_conforming_strings"}
@@ -98,35 +98,6 @@ var (
 	Elasticsearch = Syntax{Backticks: true, NestedComments: true}
 	OpenSearch    = Syntax{Backticks: true, BackslashEscapes: true, StringQuotes: true}
 )
-
-// Readings are the ways a server of syntax may read a text once a statement has changed its session: with a backslash as
-// an escape or as itself, and on MySQL with "…" as a string or as a name, where [x] may be one too. None is a syntax no
-// statement changes.
-func (s Syntax) Readings() []Syntax {
-	if s.Modes == "" {
-		return nil
-	}
-	quotes := []struct{ strings, brackets bool }{{}}
-	if s.Modes == sqlMode {
-		quotes = []struct{ strings, brackets bool }{{strings: true}, {}, {brackets: true}}
-	}
-	var out []Syntax
-	for _, backslash := range []bool{true, false} {
-		for _, names := range quotes {
-			read := s
-			read.BackslashEscapes, read.StringQuotes, read.Brackets = backslash, names.strings, names.brackets
-			out = append(out, read)
-		}
-	}
-	return out
-}
-
-// SetsModes reports a statement that may change how the ones after it are read: one that names the setting anywhere, in a
-// comment the server runs or a text it prepares among them, and MySQL's EXECUTE, whose text is not known here.
-// PostgreSQL's runs no SET.
-func (s Syntax) SetsModes(sql string) bool {
-	return s.Modes != "" && (strings.Contains(strings.ToLower(sql), s.Modes) || s.Modes == sqlMode && HasWord(sql, s, "EXECUTE"))
-}
 
 // nameEscapes reports a backslash that escapes inside "…", which is a string or a name.
 func (s Syntax) nameEscapes() bool {
@@ -161,13 +132,31 @@ func Split(sql string, syntax Syntax) ([]Statement, error) {
 	return out, nil
 }
 
+// Divide is Split with what each statement was read by.
+func Divide(sql string, syntax Syntax) ([]Item, error) {
+	return divide(sql, syntax, false)
+}
+
 // divide splits sql into statements and, with commands, the commands of the engine's own client: without, a command
 // of psql's is ErrMetaCommand, and any other is its statement's text.
 func divide(sql string, syntax Syntax, commands bool) ([]Item, error) {
+	return divideFrom(sql, syntax, commands, place{term: []rune{';'}})
+}
+
+// place is where in a script divideFrom begins, as what stands above it left its client.
+type place struct {
+	at   int
+	term []rune
+	vars variables
+	// toUnsure ends the division after the first statement that is Unsure.
+	toUnsure bool
+}
+
+func divideFrom(sql string, syntax Syntax, commands bool, from place) ([]Item, error) {
 	r := []rune(sql)
-	read := &client{r: r, syntax: syntax}
-	term := []rune{';'}
-	i := 0
+	read := &client{r: r, syntax: syntax, vars: from.vars}
+	term := from.term
+	i := from.at
 	for i < len(r) {
 		for i < len(r) && unicode.IsSpace(r[i]) {
 			i++
@@ -339,7 +328,8 @@ func divide(sql string, syntax Syntax, commands bool) ([]Item, error) {
 			end = len(r)
 		}
 		text := strings.TrimRightFunc(string(r[start:end]), unicode.IsSpace)
-		if !token {
+		// A comment alone is no statement, but for one whose text the server runs.
+		if !token && !HidesCode(text, syntax) {
 			text = ""
 		}
 		if next, ok := setTerm(text); ok && syntax.SetTerm {
@@ -348,6 +338,15 @@ func divide(sql string, syntax Syntax, commands bool) ([]Item, error) {
 		}
 		if text != "" {
 			i = read.statement(Item{Statement: Statement{SQL: text, Offset: start, Length: len([]rune(text))}}, i, commands)
+			if last := &read.out[len(read.out)-1]; syntax.Modes != "" && last.Command == nil {
+				next, sure := syntax.After(text)
+				last.next, last.term, last.unsure = i, term, !sure
+				if !sure && from.toUnsure {
+					break
+				}
+				syntax = next
+				read.syntax = next
+			}
 		}
 		if repeat > 0 {
 			read.join()

@@ -36,6 +36,8 @@ type DB struct {
 	params engine.Params
 	info   engine.Info
 	types  typeCache
+	// syntax is how a session of this login's reads SQL before it sets anything.
+	syntax sqlsplit.Syntax
 	// cockroach is a CockroachDB server, whose version() names it.
 	cockroach bool
 	// blockSize is the server's block in bytes, which a plan counts its reads in.
@@ -180,8 +182,8 @@ func (Driver) Address(params engine.Params) (string, error) {
 }
 
 // OnlyReads and Reopen: CAPABILITY_RUN_ON_MANY.
-func (*PostgreSQL) OnlyReads(sql string) bool {
-	return engine.OnlyReads(sql, sqlsplit.PostgreSQL)
+func (d *PostgreSQL) OnlyReads(sql string) bool {
+	return engine.OnlyReads(sql, d.syntax)
 }
 
 func (d *PostgreSQL) Reopen(database string) engine.Params {
@@ -317,7 +319,10 @@ func open(ctx context.Context, tunnels *sshtunnel.Tunnels, cfg *pgxpool.Config, 
 		return nil, fmt.Errorf("failed to create connection pool: %w", err)
 	}
 	d := &DB{pool: pool, console: console, tunnels: tunnels, tunnel: tunnel, gssKey: gssKey, params: params}
-	if err := pool.Ping(ctx); err != nil {
+	if err := pool.AcquireFunc(ctx, func(conn *pgxpool.Conn) error {
+		d.syntax = syntaxOf(conn.Conn().PgConn())
+		return conn.Ping(ctx)
+	}); err != nil {
 		d.Close()
 		return nil, err
 	}

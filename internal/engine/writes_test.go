@@ -218,6 +218,53 @@ func TestPickConfirmWrites(t *testing.T) {
 	}
 }
 
+// A run is judged by each way its session may come to read it: by one alone where the script says which, and by every one
+// under a setting whose value the script does not tell.
+func TestPickReadsBySettings(t *testing.T) {
+	tests := map[string]struct {
+		sql    string
+		syntax sqlsplit.Syntax
+		// noWhere and writes are the statements asked about.
+		noWhere, writes []string
+	}{
+		"a WHERE after a string that ends in a backslash": {
+			syntax: sqlsplit.PostgreSQL, sql: `SET standard_conforming_strings = on; UPDATE t SET v = 'C:\' WHERE id = 1`, writes: []string{`UPDATE t SET v = 'C:\' WHERE id = 1`},
+		},
+		"and with a second string": {
+			syntax: sqlsplit.MySQL, sql: `SET sql_mode = 'NO_BACKSLASH_ESCAPES'; UPDATE t SET v = 'C:\' WHERE w = 'D:\'; SELECT 1`,
+			writes: []string{`UPDATE t SET v = 'C:\' WHERE w = 'D:\'`},
+		},
+		"a WHERE that is a string's": {
+			syntax: sqlsplit.PostgreSQL, sql: `SET standard_conforming_strings = off; UPDATE t SET v = 'it\'s WHERE id = 1'`,
+			noWhere: []string{`UPDATE t SET v = 'it\'s WHERE id = 1'`}, writes: []string{`UPDATE t SET v = 'it\'s WHERE id = 1'`},
+		},
+		"a write that one reading alone divides off": {
+			syntax: sqlsplit.MySQL, sql: `SET sql_mode = @m; SELECT 'a\', '; SELECT '; DELETE FROM t; SELECT ''`, writes: []string{`DELETE FROM t`}, noWhere: []string{`DELETE FROM t`},
+		},
+		"reads alone, whatever the setting": {syntax: sqlsplit.MySQL, sql: `SET sql_mode = @m; SELECT "DELETE"; SELECT 'a\'; SELECT 2`, writes: nil},
+	}
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			p := ExecParams{SQL: tc.sql, ConfirmNoWhere: true, ConfirmWrites: true}
+			_, err := p.Statements(tc.syntax)
+			refusal, asked := errors.AsType[*WritesNeedConfirming](err)
+			if !asked {
+				refusal = &WritesNeedConfirming{}
+			}
+			var noWhere, writes []string
+			for _, n := range refusal.NoWhere {
+				noWhere = append(noWhere, n.Statement.SQL)
+			}
+			for _, s := range refusal.Statements {
+				writes = append(writes, s.SQL)
+			}
+			if !slices.Equal(noWhere, tc.noWhere) || !slices.Equal(writes, tc.writes) {
+				t.Errorf("asked of writes %q and no WHERE %q, want %q and %q: %v", writes, noWhere, tc.writes, tc.noWhere, err)
+			}
+		})
+	}
+}
+
 func TestStopAt(t *testing.T) {
 	const read, write = "SELECT * FROM t", "UPDATE t SET a = 1 RETURNING a"
 	writes := func(sql string) bool { return sql == write }

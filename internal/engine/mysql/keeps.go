@@ -3,7 +3,9 @@ package mysql
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"fmt"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 
@@ -74,8 +76,42 @@ func (k keeper) of(kind string) sqldb.Keep {
 		return k.text
 	case "enum", "set":
 		return k.member
+	case "json":
+		return jsonText
 	}
 	return nil
+}
+
+// jsonText is a document that MySQL reads into values of its own: a number past 64 bits is a DOUBLE, and a name an
+// object holds twice has its last value alone.
+func jsonText(text string) (sqldb.Loss, error) {
+	decoder := json.NewDecoder(strings.NewReader(text))
+	decoder.UseNumber()
+	for {
+		token, err := decoder.Token()
+		if err != nil {
+			break
+		}
+		if n, ok := token.(json.Number); ok && !exactNumber(n.String()) {
+			return lost("the number %s has more digits than a JSON keeps", engine.Clip(n.String()))
+		}
+	}
+	if engine.NameTwice([]byte(text)) {
+		return lost("an object holds a name twice, of which a JSON keeps the last alone")
+	}
+	return sqldb.Loss{}, nil
+}
+
+// exactNumber reports a number that a 64-bit integer or a DOUBLE holds to its last digit.
+func exactNumber(n string) bool {
+	if _, err := strconv.ParseInt(n, 10, 64); err == nil {
+		return true
+	}
+	if _, err := strconv.ParseUint(n, 10, 64); err == nil {
+		return true
+	}
+	rounded, past := engine.Float(n, 64)
+	return !rounded || past
 }
 
 func lost(format string, args ...any) (sqldb.Loss, error) {

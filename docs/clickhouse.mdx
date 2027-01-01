@@ -112,6 +112,7 @@ ClickHouse stores some values as others, without an error. 1900-01-01 in a `Date
 - **Dates such as 01/02/2026** are read with the day first, as ClickHouse does, and `01/31/2026` with the month first. A column that holds both is refused, since some of its days would be wrong.
 - **A time that a zone skips**, as its clocks go forward, is refused. ClickHouse would store 02:30 on 2026-03-08 in New York as 01:30.
 - **A `Variant` or a `Dynamic`** is checked as the type ClickHouse gives the value. `2026-02-30` is refused if it would become a `Date` in March.
+- **Bytes that aren't text** show as `\x` and their hex, such as `\xfffe`. A typed or copied row writes them back as bytes. **Import** does so only for a `FixedString` too short for the characters, and keeps the characters in a `String`.
 - **Digits a column doesn't keep** are cut: 1.239 in a `Decimal(10, 2)` becomes 1.23, and a `DateTime` keeps whole seconds. When an import has cut some, the dialog lists the columns, how many values each cut, and the first row. A typed row with such a value is refused, except for the digits a `BFloat16`, `Float32`, or `Float64` rounds.
 
 ### Merged rows and FINAL
