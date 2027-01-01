@@ -161,7 +161,7 @@ func (s *backupSource) doubtOf(schema string, among func(t *backupTable) bool) s
 	if n > doubtsNamed {
 		names = append(names, fmt.Sprintf("%d more tables", n-doubtsNamed))
 	}
-	return "Some rows may not be those a restore of the backup would give, in " + strings.Join(names, ", ") + ": what was written to while the backup was taken, or holds rows of transactions that were rolled back."
+	return "Some rows may not be those a restore of the backup would give, in " + strings.Join(names, ", ") + ": what was written to while the backup was taken, holds rows of transactions that were rolled back, or keeps the history of a memory-optimized table."
 }
 
 // doubtsNamed is how many of the tables in doubt a compare names.
@@ -185,7 +185,8 @@ func (t *backupTable) appendWritten(out []byte, i int, v bakfile.Value) []byte {
 // valuesOf reads a row's values at places, nil for NULL, each as text writes it, which is given the value's place in the
 // table and in places. They hold until the next row's are read.
 func (t *backupTable) valuesOf(places []int, text func(out []byte, at, i int, v bakfile.Value) ([]byte, error)) func(from *bakfile.Rows) ([][]byte, error) {
-	values, room, ends := make([][]byte, len(places)), []byte(nil), make([]int, len(places))
+	// room is never nil: an empty value is a slice of it, and nil is NULL.
+	values, room, ends := make([][]byte, len(places)), []byte{}, make([]int, len(places))
 	return func(from *bakfile.Rows) ([][]byte, error) {
 		room = room[:0]
 		for i, at := range places {
@@ -243,7 +244,7 @@ func (r *backupReader) ReadWritten(ctx context.Context, table, where string, col
 		return row(engine.WrittenRow{Values: kept, Number: uint64(number) + 1})
 	})
 	if err != nil && ctx.Err() == nil {
-		return &backupError{err}
+		return &backupError{t.said(err)}
 	}
 	return err
 }

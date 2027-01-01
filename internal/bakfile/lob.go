@@ -1,5 +1,7 @@
 package bakfile
 
+import "slices"
+
 // valueMost is the longest value read: past it, one value would be most of a computer's memory.
 const valueMost = 512 << 20
 
@@ -24,7 +26,7 @@ type lob struct {
 	store *pageStore
 	what  string
 	// units are the allocation units its fragments may be in.
-	units [2]uint64
+	units [3]uint64
 	seen  map[fragment]bool
 	out   []byte
 	null  bool
@@ -33,7 +35,7 @@ type lob struct {
 }
 
 // readAway reads what a row's pointer leads to, and is false for a NULL, which only the value itself may say.
-func (s *pageStore) readAway(b []byte, units [2]uint64, what string) (out []byte, ok bool, err error) {
+func (s *pageStore) readAway(b []byte, units [3]uint64, what string) (out []byte, ok bool, err error) {
 	l := &lob{store: s, what: what, units: units, seen: map[fragment]bool{}}
 	defer guard(&err, func() string { return what })
 	at := func(i int) fragment { return fragment{pageIDAt(b, i), u16(b, i+6)} }
@@ -87,7 +89,7 @@ func (l *lob) record(at fragment) ([]byte, error) {
 	if p.kind() != pageTextMix && p.kind() != pageTextTree {
 		return nil, damaged("%s is on page %s, which holds no such values", l.what, at.page)
 	}
-	if unit := p.unit(); unit != l.units[0] && unit != l.units[1] || unit == 0 {
+	if unit := p.unit(); unit == 0 || !slices.Contains(l.units[:], unit) {
 		return nil, damaged("%s is on page %s, which is another table's", l.what, at.page)
 	}
 	if at.slot >= p.slots() || p.slot(at.slot) < pageHeader {

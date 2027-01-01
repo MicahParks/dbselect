@@ -132,6 +132,98 @@ func TestBackupRead(t *testing.T) {
 	})
 }
 
+// backupAltered are tables whose rows were written before their columns were as they are, or under other settings: each
+// keeps a value in a form of its own.
+var backupAltered = []string{
+	"CREATE VIEW one AS SELECT 1 AS one",
+	"CREATE TABLE long (id INT NOT NULL, v NVARCHAR(MAX), w VARCHAR(8000), x VARCHAR(8000), INDEX c CLUSTERED COLUMNSTORE)",
+	"INSERT long VALUES (1, N'aa', 'a', 'b'), (2, REPLICATE(CAST(N'x' AS NVARCHAR(MAX)), 10000), 'a', 'b'), (3, N'aa', REPLICATE('a', 8000), REPLICATE('b', 8000))",
+	"CREATE TABLE packed (id INT NOT NULL, v SMALLMONEY, w INT, INDEX c CLUSTERED COLUMNSTORE)",
+	"INSERT packed VALUES (1, 1.5, 7), (2, -3, 8)",
+	"ALTER INDEX c ON packed REORGANIZE WITH (COMPRESS_ALL_ROW_GROUPS = ON)",
+	"INSERT packed VALUES (3, 1.5, 7), (4, -3, 8)",
+	"ALTER TABLE packed DROP COLUMN v",
+	"ALTER TABLE packed ALTER COLUMN w BIGINT",
+	"ALTER TABLE packed ADD x VARCHAR(20) NOT NULL DEFAULT 'as given'",
+	"INSERT packed VALUES (5, 5000000000, 'x')",
+	"SET ANSI_PADDING OFF; EXEC ('CREATE TABLE bare (id INT NOT NULL, b BINARY(6), c CHAR(6), d BINARY(6) NOT NULL, e CHAR(6) NOT NULL, v VARCHAR(6), INDEX c CLUSTERED COLUMNSTORE)')",
+	"INSERT bare VALUES (1, 0x0102, 'ab', 0x0102, 'ab', 'ab  '), (2, 0x, '', 0x, '', ''), (3, 0x010203040506, 'abcdef', 0x010203040506, 'abcdef', 'abcdef'), (4, NULL, NULL, 0x00, ' ', NULL)",
+	"ALTER INDEX c ON bare REORGANIZE WITH (COMPRESS_ALL_ROW_GROUPS = ON)",
+	"INSERT bare SELECT id + 10, b, c, d, e, v FROM bare",
+	"CREATE TABLE seldom (id INT NOT NULL, s VARCHAR(50) SPARSE, n INT SPARSE, v VARCHAR(20))",
+	"INSERT seldom VALUES (1, 'one', 11, 'x'), (2, NULL, 12, ''), (3, 'three', NULL, NULL), (4, NULL, NULL, 'y')",
+	"ALTER TABLE seldom ALTER COLUMN s DROP SPARSE",
+	"INSERT seldom VALUES (5, 'one', 11, 'x'), (6, NULL, 12, '')",
+	"ALTER TABLE seldom DROP COLUMN n",
+	"INSERT seldom VALUES (7, 'one', 'x'), (8, NULL, '')",
+	// The one sparse value of a row is as long as what stands for a text kept elsewhere.
+	"CREATE TABLE eight (id INT NOT NULL, v VARCHAR(20) NOT NULL, b BIGINT SPARSE, d DATETIME SPARSE)",
+	"INSERT eight VALUES (1, '', 5, NULL), (2, 'x', 5, NULL), (3, '', NULL, '2020-01-01'), (4, '', 1, '2020-01-01')",
+	"CREATE TABLE given (id INT NOT NULL)",
+	"INSERT given VALUES (1)",
+	"ALTER TABLE given ADD b VARBINARY(30) NOT NULL DEFAULT 0x010000, v VARCHAR(30) NOT NULL DEFAULT 'a  ', n NVARCHAR(30) NOT NULL DEFAULT N'a  '",
+	"CREATE TABLE variants (id INT NOT NULL)",
+	"INSERT variants VALUES (1)",
+	"ALTER TABLE variants ADD i SQL_VARIANT NOT NULL DEFAULT CAST(1 AS INT), t SQL_VARIANT NOT NULL DEFAULT CAST(N'abc' AS NVARCHAR(30))",
+	"INSERT given (id) VALUES (2)",
+	"INSERT variants (id) VALUES (2)",
+}
+
+// TestBackupAltered reads tables that were altered, or were made under ANSI_PADDING off.
+func TestBackupAltered(t *testing.T) {
+	eachServer(t, func(t *testing.T, year, url string) {
+		db, run, take := backedUp(t, url, "dbselect_backup_altered")
+		for _, statement := range backupAltered {
+			run(statement)
+		}
+		if year == "2025" {
+			run("CREATE TABLE vectors (id INT NOT NULL, v VECTOR(4))")
+			run("INSERT vectors VALUES (1, '[8.59765625,1,2,0]'), (2, '[0,0,0,0]'), (3, NULL)")
+		}
+		sameRows(t, db, "altered", take("altered", 1, "COMPRESSION"))
+
+		run("ALTER DATABASE CURRENT ADD FILEGROUP memory CONTAINS MEMORY_OPTIMIZED_DATA")
+		run("ALTER DATABASE CURRENT ADD FILE (NAME = 'memory', FILENAME = '/var/opt/mssql/data/dbselect_backup_altered_memory') TO FILEGROUP memory")
+		run(`CREATE TABLE quick (id INT NOT NULL PRIMARY KEY NONCLUSTERED, v INT, a DATETIME2 GENERATED ALWAYS AS ROW START NOT NULL, b DATETIME2 GENERATED ALWAYS AS ROW END NOT NULL, PERIOD FOR SYSTEM_TIME (a, b))
+			WITH (MEMORY_OPTIMIZED = ON, SYSTEM_VERSIONING = ON (HISTORY_TABLE = dbo.quick_history))`)
+		run("INSERT quick (id, v) VALUES (1, 1)")
+		run("UPDATE quick SET v = 2")
+		d, err := bakfile.Open(t.Context(), take("memory", 1, "COMPRESSION"), bakfile.Options{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer d.Close()
+		for _, table := range d.Tables {
+			// The server moves the old rows to the table some time later.
+			if doubt, err := table.Doubt(t.Context()); err != nil || (doubt != "") != (table.Name == "quick_history") {
+				t.Errorf("%s is in doubt: %q, %v", table.Name, doubt, err)
+			}
+		}
+
+		paths := take("stripes", 2, "NO_COMPRESSION")
+		if err := os.Truncate(paths[1], sizeOf(t, paths[1])-64<<10); err != nil {
+			t.Fatal(err)
+		}
+		short, err := bakfile.Open(t.Context(), paths, bakfile.Options{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer short.Close()
+		if !short.Cut() || !short.Set.Cut {
+			t.Error("a backup whose second file is cut short is whole")
+		}
+	})
+}
+
+func sizeOf(t *testing.T, path string) int64 {
+	t.Helper()
+	info, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return info.Size()
+}
+
 func sameRows(t *testing.T, db *sql.DB, form string, paths []string) {
 	t.Helper()
 	d, err := bakfile.Open(t.Context(), paths, bakfile.Options{})

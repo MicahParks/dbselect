@@ -147,6 +147,8 @@ type Set struct {
 	// Cut is a set its file ends in the middle of.
 	Cut bool
 
+	// unread is why nothing is known of a set but where it is.
+	unread               string
 	media, id, base, own GUID
 	checkpoint           LSN
 	first, last          LSN
@@ -168,6 +170,8 @@ func (s *Set) Product() string {
 // Refused is why the set is not opened whatever else is there, and empty where it may be.
 func (s *Set) Refused() string {
 	switch {
+	case s.unread != "":
+		return s.unread
 	case s.Kind == Log:
 		return "it is a backup of the transaction log, which holds no table. Open a full backup"
 	case s.Partial:
@@ -200,8 +204,6 @@ type media struct {
 	*mediaFile
 	container *container
 	sets      []*Set
-	// cut is a file that ends before what it says it holds.
-	cut bool
 }
 
 // readMedia finds a file's sets. It unpacks none, but where a set can't be described otherwise.
@@ -260,45 +262,103 @@ func readMedia(ctx context.Context, f *mediaFile, certificates []*Certificate) (
 	if stripe.Families, stripe.Family = max(stripe.Families, 1), max(stripe.Family, 1); stripe.Family > stripe.Families {
 		return nil, damaged("its label says it is file %d of %d", stripe.Family, stripe.Families)
 	}
-	marks := filemarks(f, blockSize)
-	if len(marks) == 0 || len(marks)%2 == 0 {
-		m.cut = true
-		at := tape.end
-		if m.container != nil {
-			for at = blockSize; at <= max(2*blockSize, 3072); at += blockSize {
-				b := make([]byte, tapeHeader)
-				if _, err := f.ReadAt(b, at); err != nil {
-					return nil, errCutEarly
-				}
-				if isFilemark(b) {
-					break
-				}
-			}
-		}
-		marks = []int64{at, f.size, f.size}
-	}
-	for i := 0; i+2 < len(marks); i += 2 {
-		set := stripe
-		set.Path, set.Position = f.path, i/2+1
-		from, until := marks[i]+blockSize, marks[i+1]
-		p := &part{reader: f, size: until, container: m.container}
-		if m.container != nil {
-			if p.chain, p.hints, err = readChain(ctx, f, m.container, from, until); err != nil {
+	if marks := filemarks(f, blockSize); len(marks)%2 == 1 {
+		for i := 0; i+2 < len(marks); i += 2 {
+			set, err := m.read(ctx, stripe, marks[i]+blockSize, marks[i+1], nil)
+			if err != nil {
 				return nil, err
 			}
-			p.reader, p.size, from = p.chain, p.chain.size(), 0
+			m.sets = append(m.sets, set)
 		}
-		if p.tape, err = walkTape(p.reader, from, p.size); err != nil {
-			return nil, err
-		}
-		set.Cut = p.tape.cut || m.cut || p.chain != nil && p.chain.cut
-		set.part = p
-		if err := set.describe(); err != nil {
-			return nil, err
-		}
-		m.sets = append(m.sets, &set)
+		return m, nil
 	}
-	return m, nil
+	// The file has no end of a backup's, by which its sets are found: each is where the one before it ends.
+	at := tape.end
+	if m.container != nil {
+		if at = m.filemark(blockSize, blockSize, 3072); at < 0 {
+			return nil, errCutEarly
+		}
+	}
+	for {
+		closed := int64(-1)
+		set, err := m.read(ctx, stripe, at+blockSize, f.size, func(end int64) bool {
+			if mark := m.filemark(end, blockSize, closing); mark >= 0 {
+				closed = m.filemark(mark+blockSize, blockSize, closing)
+			}
+			return closed >= 0
+		})
+		if err != nil {
+			if len(m.sets) == 0 || ctx.Err() != nil {
+				return nil, err
+			}
+			// A file may be filled up with zeros. Anything else is a backup that is named, and not read.
+			if m.anythingFrom(at + blockSize) {
+				last := m.sets[len(m.sets)-1]
+				m.sets = append(m.sets, &Set{
+					Path: m.path, Position: last.Position + 1, Started: last.Started, Kind: Full, Cut: true, unread: err.Error(),
+					Family: stripe.Family, Families: stripe.Families, media: stripe.media,
+				})
+			}
+			return m, nil
+		}
+		if m.sets = append(m.sets, set); closed < 0 || closed+blockSize >= f.size {
+			return m, nil
+		}
+		at = closed
+	}
+}
+
+// closing is more than there is from the end of a set's blocks to either of its filemarks.
+const closing = 1 << 20
+
+// filemark is the place of the first filemark from one on that is at most so many bytes behind it, or below zero.
+func (m *media) filemark(from, blockSize, within int64) int64 {
+	from = (from + blockSize - 1) / blockSize * blockSize
+	b := make([]byte, tapeHeader)
+	for at := from; at <= from+max(within, blockSize); at += blockSize {
+		if _, err := m.ReadAt(b, at); err != nil {
+			return -1
+		}
+		if isFilemark(b) {
+			return at
+		}
+	}
+	return -1
+}
+
+// anythingFrom reports bytes that are not zero near a place or near the file's end.
+func (m *media) anythingFrom(at int64) bool {
+	for _, from := range []int64{at, max(at, m.size-closing)} {
+		b := make([]byte, max(min(closing, m.size-from), 0))
+		if _, err := m.ReadAt(b, from); err == nil && hasBytes(b) {
+			return true
+		}
+	}
+	return false
+}
+
+// read finds the blocks of the set between two places, and what it says of itself. whole tells by where its blocks end
+// if the file holds all of it, where the file does not say so.
+func (m *media) read(ctx context.Context, of Set, from, until int64, whole func(end int64) bool) (set *Set, err error) {
+	set = &of
+	set.Path, set.Position = m.path, len(m.sets)+1
+	p := &part{reader: m.mediaFile, size: until, container: m.container}
+	if m.container != nil {
+		if p.chain, p.hints, err = readChain(ctx, m.mediaFile, m.container, from, until); err != nil {
+			return nil, err
+		}
+		p.reader, p.size, from = p.chain, p.chain.size(), 0
+	}
+	if p.tape, err = walkTape(p.reader, from, p.size); err != nil {
+		return nil, err
+	}
+	end := p.tape.end
+	if p.chain != nil {
+		end = p.chain.at[len(p.chain.at)-1]
+	}
+	set.Cut = p.tape.cut || p.chain != nil && p.chain.cut || whole != nil && !whole(end)
+	set.part = p
+	return set, set.describe()
 }
 
 // describe reads what the set says of itself: at its end, where it is whole, and as it began where it is cut short.

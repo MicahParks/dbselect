@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -13,6 +14,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
+	"github.com/MicahParks/dbselect/internal/bakfile"
 	"github.com/MicahParks/dbselect/internal/engine"
 )
 
@@ -194,6 +196,41 @@ func TestBackupSaysWhatItIs(t *testing.T) {
 		}
 		if table.GetName() == "files" && (len(table.GetLeftColumns()) != 1 || table.GetLeftColumns()[0].GetName() != "half") {
 			t.Errorf("the columns left out of files are %v", table.GetLeftColumns())
+		}
+	}
+}
+
+// Pages that don't fit together are no damage where the table's rows are in doubt, and the doubt is the reason given.
+func TestBackupDoubtOfPages(t *testing.T) {
+	db := openShop(t)
+	s := db.inner.current.backup
+	<-s.settled
+	table, err := s.table("sales", "orders"), error(&bakfile.DamageError{What: "a value is not where its row says"})
+	if got := table.said(err); got != err {
+		t.Errorf("without a doubt it is %v", got)
+	}
+	s.doubts[table] = "The table holds rows of transactions that were rolled back."
+	if got, want := table.said(err).Error(), "sales.orders can't be read whole, as a value is not where its row says. The table holds rows of transactions that were rolled back. Restore the backup to read it"; got != want {
+		t.Errorf("it is %q", got)
+	}
+}
+
+// A table of sparse columns may have more of them than SQLite takes: those past its most are said to be left out.
+func TestBackupColumnsPastMost(t *testing.T) {
+	db := openShop(t)
+	<-db.inner.current.backup.settled
+	s := db.inner.current.backup
+	wide := s.backup.Tables[0]
+	for i := len(wide.Columns); i < sqliteColumns+500; i++ {
+		c := wide.Columns[0]
+		c.Name = fmt.Sprintf("c%d", i)
+		wide.Columns = append(wide.Columns, c)
+	}
+	db.inner.current.backup = newBackupSource(s.backup, s.file)
+	<-db.inner.current.backup.settled
+	for _, table := range db.Dump().GetTables() {
+		if left := table.GetLeftColumns(); table.GetName() == wide.Name && (len(left) == 0 || left[len(left)-1].GetName() != "The last 500 columns") {
+			t.Errorf("the columns left out are %v", left)
 		}
 	}
 }

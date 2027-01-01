@@ -546,7 +546,7 @@ func (r *Rows) Value(column int) (v Value, err error) {
 		return Value{Null: true}, nil
 	case away:
 		var ok bool
-		b, ok, err = r.table.db.store.readAway(b, p.set.units(), "a value of "+r.table.Schema+"."+r.table.Name+"."+of.name)
+		b, ok, err = r.table.db.store.readAway(b, p.units, "a value of "+r.table.Schema+"."+r.table.Name+"."+of.name)
 		if err != nil {
 			return v, err
 		}
@@ -555,7 +555,7 @@ func (r *Rows) Value(column int) (v Value, err error) {
 		}
 	}
 	if p.long[column] {
-		if b, err = r.table.db.store.longValue(b, p.set.units(), "a value of "+r.table.Schema+"."+r.table.Name+"."+of.name); err != nil {
+		if b, err = r.table.db.store.longValue(b, p.units, "a value of "+r.table.Schema+"."+r.table.Name+"."+of.name); err != nil {
 			return v, err
 		}
 	}

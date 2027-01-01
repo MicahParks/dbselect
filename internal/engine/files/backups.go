@@ -162,7 +162,8 @@ func newBackupSource(backup *bakfile.Database, file *dbselectv1.DataFile) *backu
 		out.name = unique(tableWord(t.Name), func(name string) bool { return names[out.schema+"\x00"+strings.ToLower(name)] })
 		names[out.schema+"\x00"+strings.ToLower(out.name)] = true
 		used := map[string]bool{}
-		for _, c := range t.Columns[:min(len(t.Columns), sqliteColumns)] {
+		out.more = max(len(t.Columns)-sqliteColumns, 0)
+		for _, c := range t.Columns[:len(t.Columns)-out.more] {
 			name := unique(cmp.Or(c.Name, "column"), func(name string) bool { return used[strings.ToLower(name)] })
 			used[strings.ToLower(name)] = true
 			kind := backupTypes[c.Kind]
@@ -234,8 +235,8 @@ func (s *backupSource) cut(t *backupTable) (int64, bool) {
 	return n, cut
 }
 
-// said is an error of reading a table. Pages that were written to while they were copied don't fit together, and that is
-// no damage to the backup: RESTORE makes them fit by its log.
+// said is an error of reading a table. Where its rows are in doubt its pages may not fit together, and that is no damage
+// to the backup: RESTORE makes them fit by its log.
 func (t *backupTable) said(err error) error {
 	broken, ok := errors.AsType[*bakfile.DamageError](err)
 	if !ok {
@@ -245,10 +246,11 @@ func (t *backupTable) said(err error) error {
 	<-s.settled
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.doubts[t] == "" {
+	doubt := s.doubts[t]
+	if doubt == "" {
 		return err
 	}
-	return fmt.Errorf("%s.%s can't be read whole: it was written to while the backup was taken, and its pages in the file are not of one moment (%s). Restore the backup to read it", t.schema, t.name, broken.What)
+	return fmt.Errorf("%s.%s can't be read whole, as %s. %s Restore the backup to read it", t.schema, t.name, broken.What, doubt)
 }
 
 func (s *backupSource) paths() []string { return s.backup.Paths() }
@@ -310,6 +312,8 @@ type backupTable struct {
 	source       *backupSource
 	schema, name string
 	columns      []filedb.Column
+	// more is how many columns it has past the most that SQLite takes.
+	more int
 }
 
 var (
@@ -640,7 +644,7 @@ func (d *backupDB) Dump() *dbselectv1.Dump {
 			CopyOnly: &set.CopyOnly, Encrypted: &set.Encrypted, Path: &set.Path, Files: proto.Uint32(uint32(set.Families)), Refused: proto.String(set.Refused()), Cut: &set.Cut,
 		}.Build())
 	}
-	if set.Cut {
+	if b.Cut() {
 		out.State = dbselectv1.DumpState_DUMP_STATE_CUT.Enum()
 	}
 	if err := b.Changed(); err != nil {
@@ -684,6 +688,11 @@ func (d *backupDB) Dump() *dbselectv1.Dump {
 				}
 			}
 			table.LeftColumns = append(table.LeftColumns, dbselectv1.LeftColumn_builder{Name: &left.Name, Why: &left.Why}.Build())
+		}
+		if t.more > 0 {
+			table.LeftColumns = append(table.LeftColumns, dbselectv1.LeftColumn_builder{
+				Name: proto.String(fmt.Sprintf("The last %d columns", t.more)), Why: proto.String(fmt.Sprintf("a table is shown to its column %d", sqliteColumns)),
+			}.Build())
 		}
 		rows += max(known, 0)
 		out.Tables = append(out.Tables, table.Build())

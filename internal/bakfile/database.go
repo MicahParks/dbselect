@@ -95,7 +95,9 @@ type Table struct {
 	Key   *Key
 	Shape *Shape
 
-	id         int32
+	id int32
+	// staged is the history of a memory-optimized table, whose latest rows are not on its pages yet.
+	staged     bool
 	partitions []*partition
 	db         *Database
 	order      tablePages
@@ -135,6 +137,8 @@ type partition struct {
 	delta   bool
 	// long are the columns of a type of any length, which a columnstore holds in a way of its own.
 	long []bool
+	// units are the allocation units that its values out of their rows are in.
+	units [3]uint64
 }
 
 // Status bits of a declared column.
@@ -257,7 +261,6 @@ func (d *Database) describe(c *catalog) error {
 			d.Others = append(d.Others, x.module(c, o, c.schema(o.schema)))
 		}
 	}
-	d.countDeltas(c.ctx)
 	slices.SortFunc(d.Tables, func(a, b *Table) int {
 		return cmp.Or(strings.Compare(a.Schema, b.Schema), strings.Compare(a.Name, b.Name))
 	})
@@ -267,18 +270,6 @@ func (d *Database) describe(c *catalog) error {
 		})
 	}
 	return nil
-}
-
-// countDeltas takes the rows of the tables beside a columnstore that are none of its own any more from its count. They
-// are in its row groups by now.
-func (d *Database) countDeltas(ctx context.Context) {
-	for _, t := range d.Tables {
-		for _, p := range t.partitions {
-			if p.delta && d.columnstores.load(ctx, d) == nil && !d.columnstores.deltas[p.set.id] {
-				t.Rows -= p.set.rows
-			}
-		}
-	}
 }
 
 func (d *Database) table(c *catalog, x *extras, o *object, schema string) (*Table, error) {
@@ -326,7 +317,7 @@ func (d *Database) table(c *catalog, x *extras, o *object, schema string) (*Tabl
 	t.Heap = true
 	index := x.indexes[[2]int32{o.id, 1}]
 	columnar := index != nil && index.kind == 5
-	deleted := map[int32]*rowset{}
+	deleted, whole := map[int32]*rowset{}, map[int32]*rowset{}
 	for _, s := range c.base[o.id] {
 		if s.index > 1 {
 			continue
@@ -339,13 +330,23 @@ func (d *Database) table(c *catalog, x *extras, o *object, schema string) (*Tabl
 		if s.owner != 1 && (!columnar || s.owner != ownerDelta) {
 			continue
 		}
+		if s.owner == ownerDelta && d.columnstores.load(c.ctx, d) == nil && !d.columnstores.deltas[s.id] {
+			// Its rows are in a row group by now, and it keeps the columns it had then.
+			continue
+		}
 		if s.index == 1 {
 			t.Heap = false
+		}
+		if s.owner == 1 {
+			whole[s.number] = s
 		}
 		sets = append(sets, s)
 		t.Rows += s.rows
 	}
 	t.Shape = x.shape(c, o)
+	if of := c.objects[x.historyOf[o.id]]; of != nil {
+		t.staged = of.status2&objectInMemory != 0
+	}
 	for _, index := range t.Shape.Indexes {
 		if index.Primary {
 			t.Key = &Key{Name: index.Name}
@@ -384,6 +385,10 @@ func (d *Database) table(c *catalog, x *extras, o *object, schema string) (*Tabl
 		if p.columns != nil {
 			p.columns.deleted = deleted[p.number]
 		}
+		if of := whole[p.number]; p.delta && of != nil && of.lob != nil {
+			// The long values of the rows beside a columnstore are among its own.
+			p.units[2] = of.lob.id
+		}
 		t.partitions = append(t.partitions, p)
 	}
 	return t, nil
@@ -393,7 +398,7 @@ func (c *catalog) partition(t *Table, x *extras, s *rowset, stored map[int32]*de
 	if s.inRow == nil {
 		return nil, unread("it was being dropped when the backup was taken")
 	}
-	p := &partition{number: s.number, set: s, at: make([]int, len(t.Columns)), delta: s.owner == ownerDelta, long: make([]bool, len(t.Columns))}
+	p := &partition{number: s.number, set: s, at: make([]int, len(t.Columns)), delta: s.owner == ownerDelta, long: make([]bool, len(t.Columns)), units: s.units()}
 	if s.packed == 3 || s.packed == 4 {
 		p.columns = &columnstore{}
 	} else if s.packed > 2 {
@@ -482,13 +487,17 @@ func (c *physical) check(of *declared, packed bool) error {
 		c.collation = of.collation
 	}
 	if of.user == typeVector && c.kind == typeVarbinary {
-		c.kind = typeVector
+		c.kind, c.unpadded = typeVector, of.status&columnPadded == 0
 	}
 	return nil
 }
 
 // setAdded reads what rows from before a column have in it.
 func (c *physical) setAdded(b []byte) error {
+	if c.kind == typeVariant {
+		c.added = raw{inline, slices.Clone(b)}
+		return nil
+	}
 	of, v, err := variant(b)
 	if err != nil {
 		return err
@@ -498,6 +507,10 @@ func (c *physical) setAdded(b []byte) error {
 		c.noAdded = "the column " + c.name + " was added later, and what older rows have in it is kept in a form dbSelect does not know"
 		return nil
 	}
-	c.added = raw{inline, slices.Clone(v)}
+	if v = slices.Clone(v); c.kind == typeVarchar || c.kind == typeVarbinary {
+		// The server leaves out the blanks or zeros at its end, whatever ANSI_PADDING was.
+		v = unpadded(c.kind, v)
+	}
+	c.added = raw{inline, v}
 	return nil
 }

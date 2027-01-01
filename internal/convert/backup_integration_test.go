@@ -63,6 +63,8 @@ var backupFixture = []string{
 	`INSERT INTO {s}.shaped (path, flat, round) VALUES ('/', geometry::STGeomFromText('POINT (65.3090667724609375 -0.1)', 0), geography::Point(47.6, -122.3, 4326)),
 		('/1/-3.2/', geometry::STGeomFromText('COMPOUNDCURVE ((0 0, 1 1), CIRCULARSTRING (1 1, 2 2, 3 1), (3 1, 4 1))', 3857), geography::STGeomFromText('FULLGLOBE', 4326)),
 		('/5000000000/', geometry::STGeomFromText('GEOMETRYCOLLECTION (POINT EMPTY, LINESTRING (0 0 1 2, 1 1 3 4), MULTIPOLYGON (((0 0, 1 0, 1 1, 0 0))))', 0), geography::STGeomFromText('LINESTRING (1 2 3, 4 5 6, 7 8)', 4326)), (NULL, NULL, NULL)`,
+	`CREATE TABLE {s}.blank (a varchar(5), b varbinary(5))`,
+	`INSERT INTO {s}.blank VALUES ('', 0x)`,
 	`CREATE SEQUENCE {s}.ticket AS int START WITH 5`,
 	`CREATE SYNONYM {s}.parents FOR {s}.parent`,
 	`CREATE PROCEDURE {s}.nothing AS SELECT 1 AS one`,
@@ -125,7 +127,7 @@ func TestBackup(t *testing.T) {
 // changed compares two backups of one database, taken before and after rows of its table child were changed.
 func changed(t *testing.T, was, is datacompare.Side) {
 	t.Helper()
-	keyless := []string{"columnar", "loose", "held", "numbered", "numbered_down", "parted", "versions"}
+	keyless := []string{"blank", "columnar", "loose", "held", "numbered", "numbered_down", "parted", "versions"}
 	var specs []datacompare.Spec
 	for _, name := range is.DB.(engine.WrittenSource).DataTables() {
 		specs = append(specs, datacompare.Spec{Source: name, Target: name, Whole: slices.Contains(keyless, name)})

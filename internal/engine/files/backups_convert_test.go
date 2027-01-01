@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
+	"github.com/MicahParks/dbselect/internal/bakfile"
 	"github.com/MicahParks/dbselect/internal/convert"
 	"github.com/MicahParks/dbselect/internal/engine"
 )
@@ -143,5 +144,24 @@ func TestBackupCutConverts(t *testing.T) {
 	}
 	if len(seen) != 2 {
 		t.Errorf("no cut leaves one table whole and another not: %v", seen)
+	}
+}
+
+// A row that begins with an empty value has it, the first of a table too: nil is NULL.
+func TestBackupRowsHoldEmpty(t *testing.T) {
+	s, release := openShop(t).open()
+	defer release()
+	table := s.table("sales", "customers")
+	rows, err := table.Table.Scan(t.Context(), 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	if !rows.Next(t.Context()) {
+		t.Fatal(rows.Err())
+	}
+	got, err := table.valuesOf([]int{0}, func(out []byte, _, _ int, _ bakfile.Value) ([]byte, error) { return out, nil })(rows)
+	if err != nil || got[0] == nil {
+		t.Errorf("an empty value is read as NULL: %v", err)
 	}
 }

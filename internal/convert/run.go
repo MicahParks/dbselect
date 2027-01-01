@@ -338,7 +338,8 @@ func (r *rows) add(values [][]byte) {
 			continue
 		}
 		r.bytes += len(v)
-		if len(r.buf)+len(v) > cap(r.buf) {
+		// A slice of no buffer is nil, which an empty value is not.
+		if r.buf == nil || len(r.buf)+len(v) > cap(r.buf) {
 			if len(v) > batchBytes/4 {
 				row[i] = append(make([]byte, 0, len(v)), v...)
 				continue

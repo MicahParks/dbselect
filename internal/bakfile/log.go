@@ -23,6 +23,7 @@ const (
 	doubtLog    = "The backup's log can't be read to its end, so whether the table was written to while the backup was taken is not known."
 	doubtRows   = "The table was written to while the backup was taken: RESTORE would add, change, or remove some of these rows."
 	doubtTables = "The database's tables were changed while the backup was taken, and RESTORE may give others, or other rows."
+	doubtStaged = "The table keeps the old rows of a memory-optimized table, and the latest of them may still be where that table's rows are, which dbSelect does not read. RESTORE gives them all."
 	doubtOld    = "The database uses accelerated recovery, and the backup doesn't say which of its rows are of transactions that were rolled back."
 )
 
@@ -81,6 +82,9 @@ func (t *Table) Doubt(ctx context.Context) (string, error) {
 		}
 		if c.altered[t.id] {
 			return doubtAltered, nil
+		}
+		if t.staged {
+			return doubtStaged, nil
 		}
 		return t.leftRows(ctx)
 	}

@@ -298,7 +298,7 @@ type systemRow struct {
 	names  map[string]int
 	values []raw
 	store  *pageStore
-	units  [2]uint64
+	units  [3]uint64
 	err    error
 }
 
@@ -388,8 +388,8 @@ func (c *catalog) table(name string, call func(r *systemRow) error) error {
 	})
 }
 
-func (s *rowset) units() [2]uint64 {
-	var out [2]uint64
+func (s *rowset) units() [3]uint64 {
+	var out [3]uint64
 	if s.lob != nil {
 		out[0] = s.lob.id
 	}

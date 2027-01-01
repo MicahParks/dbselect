@@ -1,4 +1,4 @@
-import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { expect, test } from "@playwright/test";
@@ -100,6 +100,25 @@ test("a SQL Server backup is opened, looked over, browsed, and queried without a
   await expect(page.getByText(/dbo\.sessions can't be read/).first()).toBeVisible();
   await runQuery(page, "DELETE FROM sales.customers");
   await expect(page.getByRole("alert").filter({ hasText: "read-only" })).toBeVisible();
+});
+
+test("a later backup that can't be read is named, and the one before it opens", async ({
+  page,
+}, testInfo) => {
+  const path = write(testInfo.outputPath("files"), "two.bak");
+  appendFileSync(path, "no set".repeat(900));
+  await openDump(page, path, "two.bak");
+  await expect(
+    page.getByText("A later backup in these files is cut short or damaged."),
+  ).toBeVisible();
+  const sets = section(page, "Backups in these files");
+  await expect(sets).toContainText("bakread_shop");
+  await expect(sets).toContainText("A backup that can't be read");
+  await expect(sets.getByRole("button", { name: "Open this one" })).toHaveCount(0);
+  await expect(section(page, "Read")).toContainText("7 tables");
+  if (process.env.DBSELECT_SHOTS) {
+    await page.screenshot({ path: `${process.env.DBSELECT_SHOTS}/backup-two.png` });
+  }
 });
 
 test("every row of a backup's table is written to a file", async ({ page }, testInfo) => {

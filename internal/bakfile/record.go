@@ -147,11 +147,9 @@ type layout struct {
 func (l *layout) prepare() error {
 	for i := range l.columns {
 		c := &l.columns[i]
-		if c.dropped() {
-			continue
-		}
-		if c.sparse() {
-			l.sparse = true
+		// Rows from before a sparse column was dropped still end in their sparse values.
+		l.sparse = l.sparse || c.sparse()
+		if c.dropped() || c.sparse() {
 			continue
 		}
 		if c.offset >= 0 {
@@ -309,7 +307,7 @@ func (r *record) readPlain(l *layout, b []byte) (bool, error) {
 			// A pointer of a TEXT value may begin alike, and is only one where its column says a value is there.
 			own := many-1 < len(l.present) && l.present[many-1] > 0 && l.present[many-1] <= columns &&
 				bitmap[(l.present[many-1]-1)/8]>>((l.present[many-1]-1)%8)&1 == 0
-			if !own || len(v.b) != 16 {
+			if !own || sparseValues(v.b) {
 				sparse = v.b
 				many--
 			}
@@ -357,13 +355,30 @@ func (r *record) readPlain(l *layout, b []byte) (bool, error) {
 
 func unpadded(kind byte, b []byte) []byte {
 	pad := byte(0)
-	if kind == typeChar {
+	if kind == typeChar || kind == typeVarchar {
 		pad = ' '
 	}
 	for len(b) > 1 && b[len(b)-1] == pad {
 		b = b[:len(b)-1]
 	}
 	return b
+}
+
+// sparseValues reports bytes that are the values of a row's sparse columns to their last.
+func sparseValues(b []byte) bool {
+	n := u16(b, 2)
+	last := 4 + 4*n
+	if n == 0 || last > len(b) {
+		return false
+	}
+	for i := range n {
+		end := u16(b, 4+2*n+2*i) & 0x7FFF
+		if end < last || i > 0 && u16(b, 4+2*i) <= u16(b, 2+2*i) {
+			return false
+		}
+		last = end
+	}
+	return last == len(b)
 }
 
 // sparseValue finds a column among the values of a row's sparse ones.

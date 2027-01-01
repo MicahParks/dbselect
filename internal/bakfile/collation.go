@@ -132,7 +132,7 @@ func appendText(out, b []byte, of int32) ([]byte, error) {
 		return nil, unread("the collation %d is not one dbSelect knows", of)
 	}
 	if c.page == codePageUTF8 {
-		return append(out, bytes.ToValidUTF8(b, []byte("\uFFFD"))...), nil
+		return appendUTF8(out, b), nil
 	}
 	page := codePages()[c.page]
 	if page == nil {
@@ -153,6 +153,26 @@ func appendText(out, b []byte, of int32) ([]byte, error) {
 		}
 	}
 	return out, nil
+}
+
+// appendUTF8 adds UTF-8 to out, each broken sequence as one U+FFFD. The server takes a second byte that is out of range
+// after its first into the sequence, where the standard, and Go, begin another with it.
+func appendUTF8(out, b []byte) []byte {
+	more := func(at int) bool { return at < len(b) && b[at]&0xC0 == 0x80 }
+	for len(b) > 0 {
+		r, n := utf8.DecodeRune(b)
+		if r == utf8.RuneError && n == 1 {
+			if first := b[0]; first >= 0xE0 && first <= 0xF4 && more(1) {
+				n = 2
+				if first >= 0xF0 && more(2) && (first != 0xF0 || b[1] >= 0x90) && (first != 0xF4 || b[1] < 0x90) {
+					n = 3
+				}
+			}
+		}
+		out = utf8.AppendRune(out, r)
+		b = b[n:]
+	}
+	return out
 }
 
 // appendWide adds UTF-16 to out in UTF-8, half a pair as U+FFFD.

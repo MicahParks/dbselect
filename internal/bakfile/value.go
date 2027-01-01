@@ -3,6 +3,7 @@ package bakfile
 import (
 	"bytes"
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -35,6 +36,8 @@ type Value struct {
 }
 
 const (
+	// wholeReal is as many digits as a REAL has after its first, so that it is written whole.
+	wholeReal  = 112
 	ticksOfDay = 864_000_000_000
 	// lastDay is 9999-12-31.
 	lastDay = 3_652_058
@@ -143,17 +146,23 @@ func appendValue(arena []byte, c *physical, b []byte) (Value, []byte, error) {
 	case typeBinary, typeVarbinary, typeImage, typeCLR, typeRowversion:
 		return Value{Bytes: b}, arena, nil
 	case typeXML:
-		if arena, err = appendXML(arena, b); err != nil {
-			return Value{}, arena[:from], err
+		out, err := appendXML(arena, b)
+		if err != nil {
+			return Value{}, arena, err
 		}
+		arena = out
 	case typeJSON:
-		if arena, err = appendJSON(arena, b); err != nil {
-			return Value{}, arena[:from], err
+		out, err := appendJSON(arena, b)
+		if err != nil {
+			return Value{}, arena, err
 		}
+		arena = out
 	case typeVector:
-		if arena, err = appendVector(arena, b); err != nil {
-			return Value{}, arena[:from], err
+		out, err := appendVector(arena, b, c.unpadded)
+		if err != nil {
+			return Value{}, arena, err
 		}
+		arena = out
 	case typeVariant:
 		return appendVariant(arena, b)
 	default:
@@ -245,13 +254,21 @@ func appendTime(out []byte, kind byte, scale int, b []byte) ([]byte, bool) {
 	return at.In(time.FixedZone("", offset*60)).AppendFormat(out, "2006-01-02 15:04:05"+fractions[scale]+" -07:00"), true
 }
 
-func appendVector(out, b []byte) ([]byte, error) {
+// appendVector writes a vector's numbers. One that is unpadded was made with ANSI_PADDING off, and lacks the zeros at its
+// end.
+func appendVector(out, b []byte, unpadded bool) ([]byte, error) {
+	if unpadded && len(b) < 8 {
+		b = append(slices.Clone(b), make([]byte, 8-len(b))...)
+	}
 	if len(b) < 8 || b[0] != 0xA9 || b[1] != 1 {
 		return nil, unread("a vector is stored in a form dbSelect does not know")
 	}
 	n := u16(b, 2)
 	if b[4] != 0 {
 		return nil, unread("a vector's numbers are of a type dbSelect does not read")
+	}
+	if unpadded && len(b) < 8+4*n {
+		b = append(slices.Clone(b), make([]byte, 8+4*n-len(b))...)
 	}
 	if len(b) != 8+4*n {
 		return nil, damaged("a vector does not have the numbers it says")
@@ -269,6 +286,11 @@ func appendVector(out, b []byte) ([]byte, error) {
 // appendExponent writes a number with an exponent of three digits, as SQL Server does.
 func appendExponent(out []byte, v float64, digits, size int) []byte {
 	from := len(out)
+	// The server rounds a half away from zero, and Go to the even digit.
+	exact, _, _ := strings.Cut(strconv.FormatFloat(math.Abs(v), 'e', wholeReal, 64), "e")
+	if len(exact) > digits+2 && strings.TrimRight(exact[digits+2:], "0") == "5" {
+		v, size = math.Nextafter(v, math.Copysign(math.Inf(1), v)), 64
+	}
 	out = strconv.AppendFloat(out, v, 'e', digits, size)
 	if e := bytes.LastIndexByte(out[from:], 'e'); e >= 0 {
 		for len(out)-from-e < 5 {

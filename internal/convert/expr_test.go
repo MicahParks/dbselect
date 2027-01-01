@@ -171,3 +171,14 @@ func TestLone(t *testing.T) {
 		}
 	}
 }
+
+// A row that begins with empty values is held as it was read, the first of a table too: nil is NULL.
+func TestRowsHoldEmpty(t *testing.T) {
+	r := &rows{}
+	r.add([][]byte{{}, nil, []byte("a"), {}})
+	for i, want := range []bool{false, true, false, false} {
+		if got := r.values[0][i] == nil; got != want {
+			t.Errorf("value %d is NULL: %v", i, got)
+		}
+	}
+}

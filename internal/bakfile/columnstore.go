@@ -259,7 +259,7 @@ type blobLeaf struct {
 	last        bool
 }
 
-func (s *pageStore) openBlob(b *columnBlob, units [2]uint64, what string) (_ source, err error) {
+func (s *pageStore) openBlob(b *columnBlob, units [3]uint64, what string) (_ source, err error) {
 	defer guard(&err, func() string { return what })
 	if len(b.at) != 16 || b.size < 0 || b.size > math.MaxInt32 {
 		return nil, damaged("%s is not where its table says", what)
@@ -459,7 +459,7 @@ func (w *wrappedSource) unpacked(i int) ([]byte, error) {
 }
 
 // readWrapped reads a long value of a column of a columnstore that is not among its column's others.
-func (s *pageStore) readWrapped(at []byte, size int64, units [2]uint64, what string) ([]byte, error) {
+func (s *pageStore) readWrapped(at []byte, size int64, units [3]uint64, what string) ([]byte, error) {
 	if size > valueMost {
 		return nil, unread("%s is %d MB long, more than dbSelect reads of one value", what, size>>20)
 	}
@@ -495,7 +495,7 @@ func (s *pageStore) readWrapped(at []byte, size int64, units [2]uint64, what str
 }
 
 // longValue reads a value of a type of any length, which says itself whether it is there or elsewhere.
-func (s *pageStore) longValue(b []byte, units [2]uint64, what string) ([]byte, error) {
+func (s *pageStore) longValue(b []byte, units [3]uint64, what string) ([]byte, error) {
 	switch {
 	case len(b) >= 1 && b[0] == 0x21:
 		return b[1:], nil
@@ -1335,7 +1335,7 @@ func (r *groupReader) reached(column int) error {
 	for _, blob := range blobs {
 		plain := *blob
 		plain.wrapped = false
-		in, err := r.table.db.store.openBlob(&plain, r.part.set.units(), r.what(column))
+		in, err := r.table.db.store.openBlob(&plain, r.part.units, r.what(column))
 		if err != nil {
 			return err
 		}
@@ -1358,7 +1358,7 @@ func (r *groupReader) dictionary(column int, id int32) (*dictionary, error) {
 		d.turn = r.turn
 		return d.dictionary, nil
 	}
-	in, err := r.table.db.store.openBlob(of, r.part.set.units(), r.what(column))
+	in, err := r.table.db.store.openBlob(of, r.part.units, r.what(column))
 	if err != nil {
 		return nil, err
 	}
@@ -1397,7 +1397,7 @@ func (r *groupReader) column(column int) (*groupColumn, error) {
 			return nil, err
 		}
 	}
-	in, err := r.table.db.store.openBlob(&s.columnBlob, r.part.set.units(), c.what)
+	in, err := r.table.db.store.openBlob(&s.columnBlob, r.part.units, c.what)
 	if err != nil {
 		return nil, err
 	}
@@ -1425,9 +1425,12 @@ func (r *groupReader) value(arena []byte, column, row int) (Value, []byte, error
 	}
 	// An empty text is in no dictionary, nor does it say where it is.
 	if c.long && b != nil {
-		if b, err = r.table.db.store.longValue(b, r.part.set.units(), "a value of "+c.what); err != nil {
+		if b, err = r.table.db.store.longValue(b, r.part.units, "a value of "+c.what); err != nil {
 			return Value{}, arena, err
 		}
+	}
+	if c.of.unpadded {
+		b = unpadded(c.of.kind, b)
 	}
 	return appendValue(arena, c.of, b)
 }

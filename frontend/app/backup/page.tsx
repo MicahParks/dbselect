@@ -52,10 +52,21 @@ export function BackupSaid({ dump, backup }: { dump: Dump; backup: Backup }) {
       {dump.state === DumpState.CUT && (
         <DumpCallout variant="danger">
           <p>
-            <strong>{fileName(dump.path)} is cut short.</strong>{" "}
+            <strong>
+              {backup.paths.length > 1 ? "A file of this backup" : fileName(dump.path)} is cut
+              short.
+            </strong>{" "}
             {cut.length === 0
               ? "The pages of every table are in it."
               : `${countOf(cut.length, "table is", "tables are")} missing rows.`}
+          </p>
+        </DumpCallout>
+      )}
+      {dump.state !== DumpState.CUT && backup.sets.slice(backup.set).some((s) => s.cut) && (
+        <DumpCallout variant="warning">
+          <p>
+            <strong>A later backup in these files is cut short or damaged.</strong> This is an
+            earlier one, which is whole.
           </p>
         </DumpCallout>
       )}
@@ -100,9 +111,9 @@ export function BackupSaid({ dump, backup }: { dump: Dump; backup: Backup }) {
             chip={<span className="chip chip-warning">{formatCount(doubts.length)}</span>}
           >
             <p className="stage-note">
-              These were written to while the backup was taken, or hold rows of transactions that
-              were rolled back. A restore puts that right by the backup's log. dbSelect shows each
-              as its pages were copied.
+              These were written to while the backup was taken, hold rows of transactions that were
+              rolled back, or keep the history of a memory-optimized table. A restore puts that
+              right by the backup's log. dbSelect shows each as its pages were copied.
             </p>
             <Listed tables={doubts} />
           </Part>
@@ -246,15 +257,24 @@ function Sets({ dump, backup }: { dump: Dump; backup: Backup }) {
         {backup.sets.map((set, i) => (
           <li key={i}>
             <span className="backup-set">
-              <strong>
-                {set.database}, {set.finished}
-              </strong>
-              <span>
-                {kindOf(set)}
-                {set.name !== "" && ` · ${set.name}`}
-                {set.cut && " · cut short"}
-                {set.refused !== "" && ` · ${sentence(set.refused)}`}
-              </span>
+              {set.database === "" && set.finished === "" ? (
+                <>
+                  <strong>A backup that can't be read</strong>
+                  <span>{sentence(set.refused)}</span>
+                </>
+              ) : (
+                <>
+                  <strong>
+                    {set.database}, {set.finished}
+                  </strong>
+                  <span>
+                    {kindOf(set)}
+                    {set.name !== "" && ` · ${set.name}`}
+                    {set.cut && " · cut short"}
+                    {set.refused !== "" && ` · ${sentence(set.refused)}`}
+                  </span>
+                </>
+              )}
             </span>
             {i + 1 === backup.set ? (
               <span className="chip">open</span>

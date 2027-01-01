@@ -78,6 +78,9 @@ func readFiles(ctx context.Context, paths []string, certificates []*Certificate)
 			b.Set = b.stripes[0]
 		}
 	}
+	for _, b := range sets {
+		b.Cut = b.cut()
+	}
 	slices.SortStableFunc(sets, earlier)
 	return files, sets, nil
 }
@@ -85,7 +88,11 @@ func readFiles(ctx context.Context, paths []string, certificates []*Certificate)
 // earlier puts backups in the order they were taken. Their times are whole seconds, in which a small database's full
 // backup and the differential after it may both begin and end.
 func earlier(a, b *backup) int {
-	return cmp.Or(a.Started.Compare(b.Started), a.Finished.Compare(b.Finished), a.last.compare(b.last))
+	place := 0
+	if a.Path == b.Path {
+		place = cmp.Compare(a.Position, b.Position)
+	}
+	return cmp.Or(a.Started.Compare(b.Started), place, a.Finished.Compare(b.Finished), a.last.compare(b.last))
 }
 
 // Open reads what the backup in files holds of its database. A striped backup is all of its files, and a differential
@@ -159,18 +166,21 @@ func choose(sets []*backup, at int) (*backup, error) {
 	if at > 0 {
 		return sets[at-1], sets[at-1].usable()
 	}
-	for i := len(sets) - 1; i >= 0; i-- {
-		if sets[i].Kind == Log {
-			continue
-		}
-		latest := sets[i]
-		for _, s := range sets {
-			// Its time may say otherwise: a server's clock is set back an hour each autumn.
-			if s.Kind == Differential && s.base == sets[i].id {
-				latest = s
+	// One that the file ends in the middle of is opened where there is no other.
+	for _, cut := range []bool{false, true} {
+		for i := len(sets) - 1; i >= 0; i-- {
+			if sets[i].Kind == Log || sets[i].cut() != cut {
+				continue
 			}
+			latest := sets[i]
+			for _, s := range sets {
+				// Its time may say otherwise: a server's clock is set back an hour each autumn.
+				if s.Kind == Differential && s.base == sets[i].id && (cut || !s.cut()) {
+					latest = s
+				}
+			}
+			return latest, latest.usable()
 		}
-		return latest, latest.usable()
 	}
 	if len(sets) == 0 {
 		return nil, damaged("it has no backup set")
@@ -278,6 +288,9 @@ func (s *pageStore) unlock(certificates []*Certificate, b *backup) error {
 	s.order.Init()
 	return nil
 }
+
+// Cut is whether any of the files it is read from ends too early.
+func (d *Database) Cut() bool { return d.store.cut }
 
 // Changed is a ChangedError once a file is no longer the one that was opened.
 func (d *Database) Changed() error {

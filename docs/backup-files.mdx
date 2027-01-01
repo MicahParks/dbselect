@@ -20,6 +20,7 @@ These parts of one aren't read, and dbSelect names each one it finds:
 | --------------------------------------------- | ------------------------------------------------------ |
 | Memory-optimized tables                       | The table's columns, and why it has no rows            |
 | `FILESTREAM` columns                          | The table's other columns                              |
+| Columns past a table's 2,000th                | The table's other columns                              |
 | Computed columns that aren't stored           | The table's other columns, and the column's expression |
 | Log, file, and filegroup backups              | The file doesn't open                                  |
 | Backups compressed by Intel QuickAssist (QAT) | The file doesn't open                                  |
@@ -65,11 +66,13 @@ Each one is marked **may differ**, and listed on **This backup**. Its rows may b
 
 With accelerated database recovery, which Azure SQL Managed Instance always uses, a rollback leaves its rows in the table until the server cleans them up, usually within minutes. dbSelect finds those rows, and marks the tables that hold them. If there were such rollbacks, it reads every table once, so a large backup's marks take longer to settle.
 
+The history table of a memory-optimized table is always marked: its latest rows may not be on its pages yet.
+
 A table without the mark holds the rows a restore would give. To get a backup with fewer marks, take it at a quiet time.
 
 ### Several backups in one file
 
-If the file holds more than one backup, dbSelect opens the latest. **Backups in these files** lists them all: choose **Open this one** beside another.
+If the file holds more than one backup, dbSelect opens the latest that is whole. **Backups in these files** lists them all, one that is cut short too: choose **Open this one** beside another.
 
 ### A backup that is cut short
 
@@ -100,7 +103,7 @@ ORDER BY spent DESC
 LIMIT 20
 ```
 
-`TOP`, `GETDATE()`, and SQL Server's other own words aren't available. Text compares without regard to case if the column's collation does.
+`TOP`, `GETDATE()`, and SQL Server's other own words aren't available. Text compares without regard to case if the column's collation does, except with `LIKE`: that ignores the case of A to Z alone, whatever the collation.
 
 ## Bring back lost rows
 
