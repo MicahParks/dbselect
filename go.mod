@@ -2,6 +2,9 @@ module github.com/MicahParks/dbselect
 
 go 1.27.5
 
+// SQL Server 2017 makes itself a certificate whose serial number may be negative.
+godebug x509negativeserial=1
+
 require (
 	connectrpc.com/connect/v2 v2.1.0
 	github.com/ClickHouse/clickhouse-go/v2 v2.52.0
