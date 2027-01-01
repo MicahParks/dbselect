@@ -43,6 +43,11 @@ export function dialogBox(page: Page) {
   return page.locator("wa-dialog[open] [part~='dialog']");
 }
 
+// The same of the dialog with that title, where it opened over another.
+export function dialogNamed(page: Page, title: string) {
+  return page.locator(`wa-dialog[open][label="${title}"] [part~='dialog']`);
+}
+
 // What takes the keyboard lets go of it, so no ring or caret is drawn where the last choice was made.
 export function unfocus(page: Page) {
   return page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());

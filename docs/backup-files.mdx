@@ -39,6 +39,11 @@ A backup made `WITH ENCRYPTION`, or of a database under transparent data encrypt
 3. Open the backup. dbSelect asks for the certificate, naming its thumbprint.
 4. Give both files' paths and the password, then choose **Open**.
 
+<Shot
+  name="bak-certificate"
+  alt="The dialog for an encrypted backup: paths of the certificate and its private key, the key's password, and the thumbprint it needs."
+/>
+
 A [saved connection](/docs/connecting) keeps the two paths, and [its password](/docs/passwords) where you choose. The certificate never leaves your machine.
 
 One certificate is used at a time. If the backup and the database in it were encrypted by different ones, it doesn't open.
@@ -46,6 +51,11 @@ One certificate is used at a time. If the backup and the database in it were enc
 ## See what the file is
 
 **This backup**, the first tab, shows which server took the backup, when, and of which database. Its first line says whether every table holds what a restore would give.
+
+<Shot
+  name="bak-file"
+  alt="A backup's first tab: whole and of one moment, taken by SQL Server 2025, with three tables and a view in the sidebar."
+/>
 
 ### Tables written to during the backup
 
@@ -94,6 +104,11 @@ Compare the backup with the live database, and write only the rows you choose.
 2. Choose **Compare with a table…** under its **Table actions** (⋮).
 3. Pick the live database's connection and schema, then choose **Compare**.
 4. Check the rows you want back, then [apply them](/docs/data-compare#sync-the-rows-you-choose).
+
+<Shot
+  name="bak-lost-rows"
+  alt="Six contacts that the backup has and the live database lacks, checked to be inserted, and 8,098 rows the same."
+/>
 
 <Note>
   Until the backup's log is read, comparing waits: only the log says which tables were written to

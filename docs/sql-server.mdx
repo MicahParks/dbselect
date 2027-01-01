@@ -125,7 +125,9 @@ On a database without `READ_COMMITTED_SNAPSHOT`, a read waits for any transactio
 
 ## Tables and editing
 
-An edit finds its row by the primary key, or else by a unique key or unique index over columns that can't be NULL. A filtered index doesn't count, and neither does a key that includes a `sql_variant`, where the number `5` and the text `5` are two rows that look the same. A commit counts only the rows its own statements change, so a trigger that changes other rows doesn't make it fail.
+An edit finds its row by the primary key, or else by a unique key or unique index over columns that can't be NULL. A filtered index doesn't count, and neither does a key that includes a `sql_variant`, where the number `5` and the text `5` are two rows that look the same.
+
+A commit counts only the rows its own statements change, so a trigger that changes other rows doesn't make it fail.
 
 ### Structure changes
 

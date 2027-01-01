@@ -98,6 +98,11 @@ A sheet may hold a second table beside the first, or below it. Choose **Add a ta
 
 To take it away again, choose **Remove this table** in the same menu. The file isn't changed.
 
+<Shot
+  name="workbook-add-table"
+  alt="Adding a table from a workbook's sheet: the name Discounts picked, its cells F1 to G4, and a preview of them."
+/>
+
 ### Cells to check
 
 Excel changes some values as it saves them, and dbSelect can't bring back what the file no longer holds. **Problems** lists the cells where that may have happened:
@@ -233,6 +238,11 @@ Values are compared as the table's column would store them, so `1.50` in the fil
 Two files have no key, so pick the columns that name one row, or choose **Whole rows** under **Compare by**. By whole rows, a row matches one that is the same in every compared column, and repeats are counted.
 
 Values are compared as they are written. To allow for less, give a column a rule under **Compare as**: a tolerance for its numbers or dates, or letter case or the white space at its ends ignored.
+
+<Shot
+  name="files-compare-setup"
+  alt="How two files are compared: the key account, five columns, and the numbers of uptime_pct equal within 0.05."
+/>
 
 ### Read what differs
 

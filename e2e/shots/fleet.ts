@@ -82,8 +82,8 @@ async function onEveryRegion(stage: Stage) {
 }
 
 // SQL Server's own login for Acme's CRM, which owns the jobs and may see and run any.
-const CRM = { username: "acme_crm", password: "Acme-crm-1" };
-const crm = (config: Config): Config => ({
+export const CRM = { username: "acme_crm", password: "Acme-crm-1" };
+export const crm = (config: Config): Config => ({
   ...config,
   connections: config.connections.map((c) =>
     c.name === "crm"
@@ -99,7 +99,7 @@ const crm = (config: Config): Config => ({
   ),
 });
 
-const sqlcmd = (batch: string) =>
+export const sqlcmd = (batch: string) =>
   compose(
     "sqlserver",
     [
@@ -230,7 +230,7 @@ GO
 `;
 }
 
-const dropJobs = () =>
+export const dropCRM = () =>
   sqlcmd(`${JOBS.map(
     ({ name }) =>
       `IF EXISTS (SELECT 1 FROM msdb.dbo.sysjobs WHERE name = N'${name}') EXEC msdb.dbo.sp_delete_job @job_name = N'${name}';`,
@@ -247,7 +247,7 @@ GO
 
 async function jobs(stage: Stage) {
   const { page } = stage;
-  await dropJobs();
+  await dropCRM();
   await sqlcmd(`CREATE DATABASE acme_crm;
 CREATE LOGIN ${CRM.username} WITH PASSWORD = '${CRM.password}', CHECK_POLICY = OFF, DEFAULT_DATABASE = acme_crm;
 GRANT VIEW SERVER STATE TO ${CRM.username};
@@ -420,7 +420,7 @@ export const shots: Shot[] = [
     config: crm,
     scene: jobs,
     after: async () => {
-      await dropJobs();
+      await dropCRM();
     },
   },
   {
@@ -439,7 +439,7 @@ export const shots: Shot[] = [
       await unfocus(stage.page);
     },
     after: async () => {
-      await dropJobs();
+      await dropCRM();
     },
   },
   {

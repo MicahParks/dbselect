@@ -6,7 +6,7 @@ import { connectionMenu, openDialog, pendingBar, structureBar } from "../tests/s
 import type { Config } from "./config.ts";
 import { asSuperuser } from "./demo.ts";
 import { europe } from "./moves.ts";
-import { hide } from "./tables.ts";
+import { hide, toFirstColumn } from "./tables.ts";
 import { staging } from "./tools.ts";
 import { dialogBox, type Shot, type Stage, unfocus } from "./stage.ts";
 
@@ -33,7 +33,7 @@ async function asked(stage: Stage) {
   await stage.table("app", "monitors");
   // Its answer is never waited for: the instance ends while the write is still waiting.
   stage
-    .mcp("execute", { connection: "acme-prod", sql: PAUSE }, "claude-code/2.1.34 (cli)")
+    .mcp("execute", { connection: "acme-prod", sql: PAUSE }, "my-agent/1.0")
     .catch(() => undefined);
   const notice = page.getByRole("complementary", { name: "AI writes" });
   // The request is of this moment, on the app's clock, so the window's is brought to it: it counts down to its end.
@@ -73,12 +73,9 @@ async function committedRoles(stage: Stage, sidebar: boolean) {
     await row(page, name).getByText(to, { exact: true }).waitFor();
   }
   await pendingBar(page).getByRole("button", { name: "Commit", exact: true }).click();
-  // The menu's cell was scrolled into sight: the grid goes back to its first column.
-  const grid = (await page.getByRole("grid", { name: /^Rows of / }).boundingBox())!;
-  await page.mouse.move(grid.x + 300, grid.y + 100);
-  await page.mouse.wheel(-2000, 0);
   const last = page.getByRole("region", { name: "Last commit" });
   await last.getByRole("button", { name: "Undo commit" }).waitFor();
+  await toFirstColumn(page);
   return last;
 }
 
@@ -160,7 +157,49 @@ async function monitorsAtTop(page: Page) {
   await unfocus(page);
 }
 
+// What dropping a column of the daily checks does to each thing that uses it, from the pending bar.
+async function broken(stage: Stage) {
+  const { page } = stage;
+  await stage.workspace("acme-prod", "app");
+  await stage.table("app", "check_rollups");
+  await page.getByRole("tab", { name: "Structure" }).click();
+  await page.getByRole("button", { name: "Drop column day" }).click();
+  await page.getByRole("button", { name: /^used by \d+: check_rollups\.day$/ }).click();
+  await page.getByRole("heading", { name: "What these changes touch" }).waitFor();
+  await unfocus(page);
+}
+
+// The graph of what uses app.monitors and what it uses, read one step further on the side that uses it.
+async function graph(stage: Stage) {
+  const { page } = stage;
+  await usedBy(stage);
+  await page.getByRole("button", { name: /^Graph of what uses monitors/ }).click();
+  await page.waitForURL(/\/uses\/\d+\/app\/monitors$/);
+  await page
+    .getByRole("group", { name: "What uses table app.monitors, and what it uses" })
+    .locator(".dg-node")
+    .first()
+    .waitFor();
+  await unfocus(page);
+}
+
 export const shots: Shot[] = [
+  {
+    name: "dependency-graph-window",
+    viewport: { width: 1280, height: 720 },
+    scene: graph,
+  },
+  {
+    name: "dependency-graph",
+    viewport: { width: 1024, height: 720 },
+    scene: graph,
+  },
+  {
+    name: "change-breaks",
+    viewport: { width: 1000, height: 1020 },
+    scene: broken,
+    clip: structureBar,
+  },
   {
     name: "ai-approve-window",
     viewport: { width: 1280, height: 720 },
@@ -219,7 +258,7 @@ export const shots: Shot[] = [
   },
   {
     name: "dependencies-window",
-    viewport: { width: 1280, height: 690 },
+    viewport: { width: 1280, height: 712 },
     scene: async (stage) => {
       await usedBy(stage);
     },

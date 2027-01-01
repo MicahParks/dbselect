@@ -27,6 +27,7 @@ import sharp from "sharp";
 import { steadyNetwork } from "./steady-network.ts";
 import { shots as ai } from "./shots/ai.ts";
 import { appBinary, startApp, startDatabases } from "./shots/app.ts";
+import { shots as backups } from "./shots/backups.ts";
 import { shots as charts } from "./shots/charts.ts";
 import { shots as connect } from "./shots/connect.ts";
 import { loadDemo } from "./shots/demo.ts";
@@ -38,6 +39,7 @@ import { shots as fleet } from "./shots/fleet.ts";
 import { shots as hero } from "./shots/hero.ts";
 import { shots as moves } from "./shots/moves.ts";
 import { shots as schema } from "./shots/schema.ts";
+import { shots as office } from "./shots/office.ts";
 import { shots as scripts } from "./shots/scripts.ts";
 import { shots as settings } from "./shots/settings.ts";
 import { shots as shell } from "./shots/shell.ts";
@@ -63,6 +65,8 @@ const MODULES = {
   writes,
   documents,
   fleet,
+  office,
+  backups,
   scripts,
 };
 const SCHEMES: Scheme[] = ["light", "dark"];

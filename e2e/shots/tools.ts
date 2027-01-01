@@ -96,6 +96,17 @@ export const shots: Shot[] = [
     },
   },
   {
+    // The same compare for the site, with what each checked change blocks and the SQL of them all.
+    name: "compare-locks-window",
+    viewport: { width: 1280, height: 960 },
+    config: staging,
+    scene: async (stage) => {
+      await compare(stage);
+      await stage.page.getByRole("button", { name: "SQL", exact: true }).click();
+      await unfocus(stage.page);
+    },
+  },
+  {
     // The drop of status_page_host is checked, so the confirmation names the column whose data it removes.
     name: "compare-apply",
     viewport: { width: 1024, height: 900 },
@@ -137,7 +148,7 @@ export const shots: Shot[] = [
   {
     // The narrowing of monitors, whose every setting has something in it: a column left out and a WHERE a side.
     name: "data-compare-narrow",
-    viewport: { width: 1024, height: 850 },
+    viewport: { width: 1024, height: 1006 },
     config: staging,
     scene: async (stage) => {
       const { page } = stage;

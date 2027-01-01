@@ -7,10 +7,12 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { expect, type Page } from "@playwright/test";
-import { openFiles, openTable } from "../tests/screens.ts";
-import { split } from "./charts.ts";
-import { owner, POSTGRES } from "./demo.ts";
-import { type Shot, type Stage, unfocus } from "./stage.ts";
+import { connectionMenu, openDialog, openFiles, openTable } from "../tests/screens.ts";
+import { zipped } from "../tests/zipped.ts";
+import { pick, split } from "./charts.ts";
+import { asSuperuser, owner, POSTGRES, STAGING } from "./demo.ts";
+import { dialogBox, type Shot, type Stage, unfocus } from "./stage.ts";
+import { staging } from "./tools.ts";
 
 const COMPOSE = fileURLToPath(new URL("../../docker-compose.yml", import.meta.url));
 
@@ -111,9 +113,185 @@ async function searched(page: Page, words: string) {
     await button.click({ timeout: 500 });
   }).toPass();
   await search.getByText(/tables? holds? /).waitFor({ timeout: 60_000 });
+  // A click on a button drawn again meanwhile can scroll the tab: it goes back to its top.
+  const whole = page.getByText("Whole: it ends as pg_dump ends a dump.");
+  await expect(async () => {
+    await search.hover();
+    await page.mouse.wheel(0, -10_000);
+    await expect(whole).toBeInViewport({ ratio: 1, timeout: 500 });
+  }).toPass();
+}
+
+// The backup's billing schema made again in a schema of staging's own, every row proved.
+const RECOVERED = "billing_recovered";
+const dropRecovered = () => asSuperuser(STAGING, `DROP SCHEMA IF EXISTS ${RECOVERED} CASCADE`);
+
+// The open file's schema made in one of a live connection's, its values checked, its tables made, and every row proved.
+export async function convertTo(
+  page: Page,
+  { target, source, schema }: { target: string; source: string; schema: string },
+) {
+  await connectionMenu(page, "Convert to a database…");
+  const dialog = page.locator("wa-dialog[open][label^='Convert ']");
+  await dialog.getByRole("combobox", { name: "Target" }).click();
+  await dialog.locator(`wa-option[value="${target}"]`).click();
+  await dialog.getByRole("button", { name: "Continue" }).click();
+  await page.waitForURL(new RegExp(`/c/${target}/convert`));
+  await pick(page, "Source schema", source);
+  await pick(page, "Target schema", schema);
+  const bar = page.getByRole("region", { name: "What is converted" });
+  await bar.getByRole("button", { name: "Check the values" }).click();
+  await bar.getByRole("button", { name: /^Convert \d tables/ }).click({ timeout: 60_000 });
+  await page.getByRole("heading", { name: "Every row arrived" }).waitFor({ timeout: 120_000 });
+  await unfocus(page);
+}
+
+async function dumpConverted(stage: Stage) {
+  const { page } = stage;
+  await dropRecovered();
+  await asSuperuser(STAGING, `CREATE SCHEMA ${RECOVERED} AUTHORIZATION acme`);
+  await stage.workspace("acme-staging");
+  const target = new URL(page.url()).pathname.split("/")[2]!;
+  await dump(stage);
+  await page.getByRole("button", { name: "Sidebar", exact: true }).click();
+  await convertTo(page, { target, source: "billing", schema: RECOVERED });
+}
+
+// October's usage by the meter, and by a warehouse that rounds to one decimal, keeps another order, lost an account,
+// and counted two of them again after the month had closed.
+async function twoUsages(stage: Stage) {
+  const { page, app } = stage;
+  mkdirSync(join(app.dir, "usage"), { recursive: true });
+  const [, ...rows] = (await csvOf(USAGE)).split("\n").map((line) => line.split(","));
+  const uptime = (row: string[], digits: number) =>
+    (100 * (1 - Number(row[4]) / Number(row[3]))).toFixed(digits);
+  const csv = (head: string, lines: string[][]) =>
+    [head, ...lines.map((line) => line.join(","))].join("\n") + "\n";
+  writeFileSync(
+    join(app.dir, "usage/meter.csv"),
+    csv(
+      "account,country,monitors,checks,uptime_pct",
+      rows.map((row) => [...row.slice(0, 4), uptime(row, 3)]),
+    ),
+  );
+  writeFileSync(
+    join(app.dir, "usage/warehouse.csv"),
+    csv(
+      "account,uptime_pct,monitors,checks,country",
+      rows
+        .filter((_, i) => i !== 11)
+        .map((row, i) => [
+          row[0]!,
+          uptime(row, 1),
+          row[2]!,
+          String(Number(row[3]) + (i === 4 || i === 30 ? 1440 : 0)),
+          row[1]!,
+        ])
+        .reverse(),
+    ),
+  );
+  await page.goto("/connect");
+  await openFiles(page, ["usage/meter.csv", "usage/warehouse.csv"]);
+  await page.waitForURL(/\/t\/main\//);
+  await page.getByRole("button", { name: "Sidebar", exact: true }).click();
+  await connectionMenu(page, "Compare data…");
+  await pick(page, "Source file", "meter");
+  await pick(page, "Target file", "warehouse");
+  const setup = page.getByRole("group", { name: "Narrowing of meter → warehouse" });
+  await setup.getByRole("combobox", { name: "Key columns" }).click();
+  await page.getByRole("option", { name: "account", exact: true }).click();
+  await page.keyboard.press("Escape");
+  await page.getByRole("option", { name: "account", exact: true }).waitFor({ state: "hidden" });
+  await pick(page, "Add a column", "uptime_pct");
+  await setup
+    .getByRole("group", { name: "How uptime_pct is compared" })
+    .getByRole("spinbutton", { name: "Numbers equal within" })
+    .fill("0.05");
+  await unfocus(page);
+}
+
+async function usagesCompared(stage: Stage) {
+  const { page } = stage;
+  await twoUsages(stage);
+  await page.getByRole("button", { name: "Compare 1 pair of files" }).click();
+  await page.getByRole("button", { name: "Rows of meter → warehouse" }).click();
+  const rows = page.getByRole("group", { name: "Rows of meter → warehouse", exact: true });
+  await rows.getByText("Different", { exact: true }).click();
+  await rows.getByRole("table", { name: /^Different/ }).waitFor();
+  await unfocus(page);
+}
+
+// A sheet of renewals that keeps the discounts beside them, a table of their own that the workbook names.
+const RENEWING = [
+  ["Account", "Plan", "Renews", "Annual", "", "Plan", "Discount"],
+  ["brightwell", "Business", "2027-01-11", 4188, "", "Team", 0.05],
+  ["hartwell", "Enterprise", "2027-01-19", 11880, "", "Business", 0.1],
+  ["lindqvist", "Business", "2027-02-02", 3588, "", "Enterprise", 0.15],
+  ["tamarack", "Enterprise", "2027-02-23", 14280],
+  ["yarrowby", "Business", "2027-03-08", 5388],
+];
+
+async function secondTable(stage: Stage) {
+  const { page, app } = stage;
+  const kinds = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+  const rows = RENEWING.map(
+    (row, y) =>
+      `<row r="${y + 1}">${row
+        .map((value, x) => {
+          const at = `${"ABCDEFG"[x]}${y + 1}`;
+          if (value === "") return "";
+          return typeof value === "number"
+            ? `<c r="${at}"><v>${value}</v></c>`
+            : `<c r="${at}" t="inlineStr"><is><t>${value}</t></is></c>`;
+        })
+        .join("")}</row>`,
+  );
+  mkdirSync(join(app.dir, "sales"), { recursive: true });
+  writeFileSync(
+    join(app.dir, "sales/renewals.xlsx"),
+    zipped({
+      "_rels/.rels": `<Relationships><Relationship Id="r1" Type="${kinds}/officeDocument" Target="xl/workbook.xml"/></Relationships>`,
+      "xl/workbook.xml": `<workbook xmlns:r="${kinds}"><sheets><sheet name="2027" sheetId="1" r:id="s1"/></sheets><definedNames><definedName name="Discounts">'2027'!$F$1:$G$4</definedName></definedNames></workbook>`,
+      "xl/_rels/workbook.xml.rels": `<Relationships><Relationship Id="s1" Type="${kinds}/worksheet" Target="s1.xml"/></Relationships>`,
+      "xl/s1.xml": `<worksheet><sheetData>${rows.join("")}</sheetData></worksheet>`,
+    }),
+  );
+  await page.goto("/connect");
+  await openFiles(page, ["sales/renewals.xlsx"]);
+  await page.waitForURL(/\/t\/main\//);
+  await page.getByRole("button", { name: "Table actions" }).click();
+  await page.getByRole("menuitem", { name: /^Add a table/ }).click();
+  const adding = openDialog(page, "Add a table from 2027 of renewals.xlsx");
+  await adding.getByRole("combobox", { name: "Names and tables on this sheet" }).click();
+  await adding.getByRole("option", { name: /^Discounts/ }).click();
+  await unfocus(page);
 }
 
 export const shots: Shot[] = [
+  {
+    name: "dump-convert-window",
+    home: true,
+    viewport: { width: 1280, height: 680 },
+    config: staging,
+    scene: dumpConverted,
+    after: dropRecovered,
+  },
+  {
+    name: "files-compare-window",
+    viewport: { width: 1280, height: 520 },
+    scene: usagesCompared,
+  },
+  {
+    name: "files-compare-setup",
+    viewport: { width: 1024, height: 898 },
+    scene: twoUsages,
+  },
+  {
+    name: "workbook-add-table",
+    viewport: { width: 1024, height: 900 },
+    scene: secondTable,
+    clip: dialogBox,
+  },
   {
     name: "files-query-window",
     viewport: { width: 1280, height: 720 },

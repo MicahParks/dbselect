@@ -1,4 +1,24 @@
 {
+  "access-convert-window": {
+    "width": 1280,
+    "height": 860
+  },
+  "access-file": {
+    "width": 1024,
+    "height": 640
+  },
+  "access-file-about": {
+    "width": 640,
+    "height": 768
+  },
+  "access-file-window": {
+    "width": 1280,
+    "height": 728
+  },
+  "access-password": {
+    "width": 544,
+    "height": 276
+  },
   "ai-access": {
     "width": 724,
     "height": 1000
@@ -35,9 +55,45 @@
     "width": 709,
     "height": 375
   },
+  "bak-certificate": {
+    "width": 576,
+    "height": 548
+  },
+  "bak-convert-window": {
+    "width": 1280,
+    "height": 900
+  },
+  "bak-file": {
+    "width": 1024,
+    "height": 780
+  },
+  "bak-file-window": {
+    "width": 1280,
+    "height": 720
+  },
+  "bak-lost-rows": {
+    "width": 1024,
+    "height": 720
+  },
+  "bak-lost-rows-window": {
+    "width": 1280,
+    "height": 720
+  },
+  "bak-rows-window": {
+    "width": 1280,
+    "height": 728
+  },
+  "bak-written-to-window": {
+    "width": 1280,
+    "height": 880
+  },
   "cascade-delete": {
     "width": 726,
-    "height": 596
+    "height": 597
+  },
+  "change-breaks": {
+    "width": 726,
+    "height": 428
   },
   "chart-export-menu": {
     "width": 1024,
@@ -78,6 +134,10 @@
   "compare-apply": {
     "width": 544,
     "height": 300
+  },
+  "compare-locks-window": {
+    "width": 1280,
+    "height": 960
   },
   "compare-tab": {
     "width": 1024,
@@ -173,7 +233,7 @@
   },
   "data-compare-narrow": {
     "width": 1024,
-    "height": 850
+    "height": 1006
   },
   "data-compare-window": {
     "width": 1280,
@@ -189,7 +249,19 @@
   },
   "dependencies-window": {
     "width": 1280,
-    "height": 690
+    "height": 712
+  },
+  "dependency-graph": {
+    "width": 1024,
+    "height": 720
+  },
+  "dependency-graph-window": {
+    "width": 1280,
+    "height": 720
+  },
+  "dump-convert-window": {
+    "width": 1280,
+    "height": 680
   },
   "dump-dialog": {
     "width": 672,
@@ -250,6 +322,30 @@
   "er-diagram": {
     "width": 1024,
     "height": 880
+  },
+  "excel-export": {
+    "width": 672,
+    "height": 356
+  },
+  "excel-unproven-window": {
+    "width": 1280,
+    "height": 788
+  },
+  "excel-updates": {
+    "width": 1024,
+    "height": 740
+  },
+  "excel-updates-window": {
+    "width": 1280,
+    "height": 720
+  },
+  "files-compare-setup": {
+    "width": 1024,
+    "height": 898
+  },
+  "files-compare-window": {
+    "width": 1280,
+    "height": 520
   },
   "files-query-window": {
     "width": 1280,
@@ -429,7 +525,23 @@
   },
   "schema-drop-table": {
     "width": 544,
-    "height": 592
+    "height": 634
+  },
+  "schema-files-window": {
+    "width": 1280,
+    "height": 720
+  },
+  "schema-migration-dialog": {
+    "width": 672,
+    "height": 712
+  },
+  "schema-migration-window": {
+    "width": 1280,
+    "height": 860
+  },
+  "schema-migration-written-window": {
+    "width": 1280,
+    "height": 860
   },
   "schema-new-table": {
     "width": 960,
@@ -513,11 +625,11 @@
   },
   "tables-cascade": {
     "width": 1280,
-    "height": 1089
+    "height": 1312
   },
   "tables-cascade-list": {
     "width": 1006,
-    "height": 566
+    "height": 583
   },
   "tables-export": {
     "width": 1024,
@@ -555,9 +667,17 @@
     "width": 1280,
     "height": 560
   },
+  "unused-indexes-window": {
+    "width": 1280,
+    "height": 760
+  },
   "used-by": {
     "width": 718,
-    "height": 469
+    "height": 490
+  },
+  "workbook-add-table": {
+    "width": 704,
+    "height": 586
   },
   "workspace": {
     "width": 1024,

@@ -9,6 +9,10 @@ import { chooseEngine, moreOptions, savedCard } from "../tests/screens.ts";
 import { closeUp } from "./editor.ts";
 import { settledBox, type Shot, unfocus } from "./stage.ts";
 
+// The form keeps the fields of the databases not chosen, hidden: Access has a password of its own.
+const password = (page: Page) =>
+  page.getByLabel("Password", { exact: true }).filter({ visible: true });
+
 // A close-up is taken from a window taller than the whole form, so nothing scrolls under it.
 const TALL = { width: 1280, height: 2800 };
 
@@ -60,7 +64,7 @@ async function form(page: Page) {
   await fill(page, "Host", "db.eu-west.acme.internal");
   await fill(page, "Database", "acme");
   await fill(page, "Username", "acme_readonly");
-  await page.getByLabel("Password", { exact: true }).fill("not-a-real-password");
+  await password(page).fill("not-a-real-password");
   await choose(page, "SSL mode", "verify-full");
   await more(page).getByText("More options", { exact: true }).click();
   await tunnel(page).getByText("SSH tunnel", { exact: true }).click();
@@ -228,7 +232,7 @@ export const shots: Shot[] = [
     await page.getByRole("spinbutton", { name: "Port" }).fill("6543");
     await fill(page, "Database", "postgres");
     await fill(page, "Username", "postgres.qdfbnwmkxtrhzvlaopce");
-    await page.getByLabel("Password", { exact: true }).fill("not-a-real-password");
+    await password(page).fill("not-a-real-password");
     await moreOptions(page);
     const pooler = page.getByRole("switch", { name: /^Through a connection pooler/ });
     await page.getByText("On: the host is Supabase's pooler on port 6543").waitFor();
@@ -254,7 +258,7 @@ export const shots: Shot[] = [
     await page.getByRole("combobox", { name: "Alias", exact: true }).click();
     await page.getByRole("option", { name: /^ERP_PROD/ }).click();
     await fill(page, "Username", "erp_app");
-    await page.getByLabel("Password", { exact: true }).fill("not-a-real-password");
+    await password(page).fill("not-a-real-password");
     await expect(page.getByRole("combobox", { name: "TLS", exact: true })).toHaveValue("verify");
     return [field(page, "Connect by"), await reopen(page, "Alias"), field(page, "TLS")];
   }),

@@ -23,6 +23,20 @@ export async function hide(page: Page, ...columns: string[]) {
     await columnMenu(page, column, "Hide column");
     await header(page, column).waitFor({ state: "detached" });
   }
+  await toFirstColumn(page);
+}
+
+// A menu of a column or a cell scrolls the grid to it: the grid goes back to its first column.
+export async function toFirstColumn(page: Page) {
+  const grid = page.getByRole("grid", { name: /^Rows of / });
+  const first = grid.getByRole("columnheader").first();
+  await expect(async () => {
+    const box = (await grid.boundingBox())!;
+    await page.mouse.move(box.x + 300, box.y + 100);
+    await page.mouse.wheel(-2000, 0);
+    await expect(first).toBeInViewport({ ratio: 1, timeout: 500 });
+    expect((await first.boundingBox())!.x).toBeGreaterThanOrEqual(box.x);
+  }).toPass();
 }
 
 // A column is given a width by dragging its resize handle, as a hand would. The grid holds each to a least width
@@ -341,7 +355,7 @@ export const shots: Shot[] = [
   {
     // The landing's tables-cascade-list beside the sidebar, so the bar is as narrow as a docs page draws it whole.
     name: "cascade-delete",
-    viewport: { width: 1000, height: 1160 },
+    viewport: { width: 1000, height: 1340 },
     clip: (page) => page.getByRole("region", { name: "Pending changes" }),
     scene: cascade,
   },
@@ -372,7 +386,7 @@ export const shots: Shot[] = [
     // The bar may take six tenths of the rows' panel: at this height the whole preview shows without scrolling,
     // and the grid above it ends under its eighth row.
     name: "tables-cascade",
-    viewport: { width: 1280, height: 1089 },
+    viewport: { width: 1280, height: 1312 },
     scene: async (stage) => {
       await cascade(stage);
     },
@@ -380,7 +394,7 @@ export const shots: Shot[] = [
   {
     // The preview alone, for where the whole window is too tall or drawn too small to read.
     name: "tables-cascade-list",
-    viewport: { width: 1280, height: 1089 },
+    viewport: { width: 1280, height: 1312 },
     clip: (page) => page.getByRole("region", { name: "Pending changes" }),
     scene: async (stage) => {
       await cascade(stage);
