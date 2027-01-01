@@ -3,6 +3,7 @@ import { desktop } from "~/lib/desktop";
 import type { CutValues } from "~/gen/dbselect/v1/dbselect_service_pb";
 import type { Row } from "~/gen/dbselect/v1/result_pb";
 import type { Field } from "./csv";
+import { decode } from "./decode";
 import { causeOf, endImport } from "./left";
 import {
   mappedColumns,
@@ -20,42 +21,6 @@ import {
 const ROWS_PER_REQUEST = 1000;
 const CHARACTERS_PER_REQUEST = 1 << 20;
 
-/** decode reads a file as text, a piece at a time and never whole, and tells how many bytes it has read. */
-async function* decode(file: Blob, onRead?: (bytes: number) => void): AsyncGenerator<string> {
-  const decoder = new TextDecoder();
-  const reader = file.stream().getReader();
-  let read = 0;
-  try {
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) {
-        break;
-      }
-      read += value.byteLength;
-      onRead?.(read);
-      const text = decoder.decode(value, { stream: true });
-      if (text !== "") {
-        yield text;
-      }
-    }
-    const rest = decoder.decode();
-    if (rest !== "") {
-      yield rest;
-    }
-  } finally {
-    await reader.cancel();
-  }
-}
-
-/** head reads the first bytes of a file as text. */
-export async function head(file: Blob, bytes: number): Promise<string> {
-  let text = "";
-  for await (const piece of decode(file.slice(0, bytes))) {
-    text += piece;
-  }
-  return text;
-}
-
 /** scanFile reads a whole file for what its columns hold, telling how many bytes it has read. */
 export function scanFile(
   file: Blob,
@@ -68,7 +33,7 @@ export function scanFile(
     signal.throwIfAborted();
     onRead(bytes);
   };
-  return scan(decode(file, read), layout, keep);
+  return scan(decode(file, layout.encoding, read), layout, keep);
 }
 
 /** parquetPath is where a file is, for the server to read it, which a browser never tells. */
@@ -150,7 +115,7 @@ export async function rowAt(
     return undefined;
   }
   let before = 0;
-  for await (const found of records(decode(file), layout, sources)) {
+  for await (const found of records(decode(file, layout.encoding), layout, sources)) {
     if (at <= before + found.length) {
       return found[at - before - 1];
     }
@@ -207,7 +172,11 @@ export async function runImport(
       const done = await client.commitImport({ connectionId, importId }, { signal });
       return { rows: done.rowsInserted, cut: done.cut };
     }
-    for await (const found of records(decode(job.file), job.layout, job.sources)) {
+    for await (const found of records(
+      decode(job.file, job.layout.encoding),
+      job.layout,
+      job.sources,
+    )) {
       for (const row of found) {
         const cells = toCells(row, job.mapping, job.layout, job.emptyIsNull);
         rows.push({ cells });

@@ -186,9 +186,12 @@ func hasList(path string) bool {
 	if err != nil {
 		return false
 	}
+	if !info.Mode().IsRegular() {
+		return true
+	}
 	f, err := os.Open(filepath.Join(path, listName))
-	if err != nil || !info.Mode().IsRegular() {
-		return err == nil
+	if err != nil {
+		return false
 	}
 	defer f.Close()
 	head := make([]byte, len(archiveMagic))

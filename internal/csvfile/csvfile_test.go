@@ -21,6 +21,8 @@ import (
 	"golang.org/x/text/encoding/korean"
 	"golang.org/x/text/encoding/simplifiedchinese"
 	"golang.org/x/text/encoding/traditionalchinese"
+
+	"github.com/MicahParks/dbselect/internal/infile"
 )
 
 func write(t testing.TB, data []byte) string {
@@ -185,6 +187,40 @@ func TestDetectEncoding(t *testing.T) {
 				t.Errorf("%s text %q is read as %s", encoding, text[:min(len(text), 40)], got)
 			}
 		}
+	}
+}
+
+// TestNarrow is a file of one column, as an export writes one with NULLs in it: no row of it is lost, wherever the
+// file is split.
+func TestNarrow(t *testing.T) {
+	data := "name\n\nAnn\n\n\n\"\"\n" + strings.Repeat("Bob\r\n\r\n", 500) + "\n"
+	const rows, empty = 5 + 1000 + 1, 3 + 500 + 1
+	for _, piece := range []int64{0, 64, 7} {
+		f := open(t, []byte(data), Options{piece: piece})
+		got, err := all(t, f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		none := 0
+		for _, row := range got {
+			if len(row) == 1 && row[0] == nil {
+				none++
+			}
+		}
+		if s := f.Stats(); len(got) != rows || none != empty || s.Rows != rows || s.Short != 0 || s.Long != 0 {
+			t.Errorf("in pieces of %d: %d rows, %d of no value, and %+v", piece, len(got), none, s)
+		}
+		n := 0
+		if err := f.Page(t.Context(), 3, 2, func(r *Row) error { n++; return nil }); err != nil || n != 2 {
+			t.Errorf("a page has %d rows, %v", n, err)
+		}
+		if _, err := f.Select(t.Context(), Query{Order: []Order{{Column: 0}}}, rows-1, 5, func(r *Row) error { n++; return nil }); err != nil || n != 3 {
+			t.Errorf("the last page has %d rows, %v", n-2, err)
+		}
+	}
+	f := open(t, []byte("a,b\n\n1,2\n\n"), Options{})
+	if got, err := all(t, f); err != nil || len(got) != 1 {
+		t.Errorf("a file of two columns has the rows %s, %v", text(got), err)
 	}
 }
 
@@ -381,7 +417,7 @@ func TestOpenRefuses(t *testing.T) {
 			}
 		})
 	}
-	if _, err := Open(t.TempDir(), Options{}); !errors.Is(err, errNotFile) {
+	if _, err := Open(t.TempDir(), Options{}); !errors.Is(err, infile.ErrNotFile) {
 		t.Errorf("a folder opened with %v", err)
 	}
 	f := open(t, []byte("\"5 pipe,a\n1,2\n"), Options{})

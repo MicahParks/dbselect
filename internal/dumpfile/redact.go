@@ -9,13 +9,39 @@ import (
 // Hidden stands where a dump holds a secret.
 const Hidden = "•••• hidden"
 
+const (
+	// secretName is what the name of a secret ends in, as a setting's, a key's in JSON, and a variable's.
+	secretName = `(?:password|passwd|pwd|passphrase|passfile|secret|token|credentials?|authorization|(?:api|access|private|secret|auth)[_-]?key)`
+	quotedText = `(?:[EN]?'(?:[^'\\]|\\.|'')*')`
+)
+
 var (
 	// secretNames are what a value beside them is not to be shown by.
-	secretNames = regexp.MustCompile(`(?i)pass|pwd|secret|token|credential|private|api_?key|access_?key|auth`)
+	secretNames = regexp.MustCompile(`(?i)pass|pwd|secret|token|credential|private|api_?key|access_?key|auth|bearer`)
 	// inString is a secret within a string, as a connection's is, and in a routine's body.
-	inString = regexp.MustCompile(`(?i)((?:password|passwd|pwd|secret|passfile|sslpassword|api_?key|access_?key|token)\s*(?::=|=>|=|:)\s*)(''[^']*''|'[^']*'|"[^"]*"|[^\s'",;&)]+)|([a-z][a-z0-9+.-]*://[^\s/:@']+:)([^\s/@']+)(@)`)
-	named    = regexp.MustCompile(`(?i)((?:password|passwd|identified\s+by|secret)\s+(?:is\s+|to\s+)?)('(?:[^'\\]|\\.|'')*')`)
+	inString = regexp.MustCompile(`(?i)(` + secretName + `(?:\\*["']+\s*(?::=|=>|=|:|,)|\s*(?::=|=>|=|:))\s*)(''[^']*''|'[^']*'|\\*"[^"]*"|[^\s'",;&)•]+)|([a-z][a-z0-9+.-]*://[^\s/:@']*:)([^\s/@'•]+)(@)`)
+	// scheme is what a header of HTTP signs in with, and the secret after it.
+	scheme = regexp.MustCompile(`(?i)(\bbearer\s+|\bauthorization\W{1,8}(?:basic|token)\s+)([a-z0-9._~+/-]{8,}=*)`)
+	// setting is one a statement sets, by a name that a secret has.
+	setting = regexp.MustCompile(`(?i)(\bset\s+(?:(?:session|local|global)\s+)?["\w.$-]*(?:` + secretNames.String()[len("(?i)"):] + `)["\w.$-]*\s*(?:=|\sto\s)\s*|\bset_config\s*\(\s*'[^']*(?:` + secretNames.String()[len("(?i)"):] + `)[^']*'\s*,\s*)` + quotedText)
+	named   = regexp.MustCompile(`(?i)((?:password|passwd|identified\s+by|secret)\s+(?:is\s+|to\s+)?)('(?:[^'\\]|\\.|'')*')`)
 )
+
+// clearText is text with every secret hidden that a name beside it tells, or a URL.
+func clearText(text []byte) []byte {
+	if !secretNames.Match(text) && !bytes.Contains(text, []byte("://")) {
+		return text
+	}
+	text = setting.ReplaceAll(text, []byte("${1}'"+Hidden+"'"))
+	text = scheme.ReplaceAll(text, []byte("${1}"+Hidden))
+	text = inString.ReplaceAllFunc(text, func(found []byte) []byte {
+		if bytes.Contains(found, []byte(Hidden)) {
+			return found
+		}
+		return inString.ReplaceAll(found, []byte("${1}${3}"+Hidden+"${5}"))
+	})
+	return named.ReplaceAll(text, []byte("${1}'"+Hidden+"'"))
+}
 
 // secretive is a statement whose strings may each be a secret: what makes an account, or signs in to another server.
 func secretive(w words) bool {
@@ -72,12 +98,8 @@ func redact(text []byte, d dialect, escapes bool) ([]byte, bool) {
 		out.Write(text[at:])
 		text = out.Bytes()
 	}
-	if secretNames.Match(text) || bytes.Contains(text, []byte("://")) {
-		cleared := inString.ReplaceAll(text, []byte("${1}${3}"+Hidden+"${5}"))
-		cleared = named.ReplaceAll(cleared, []byte("${1}'"+Hidden+"'"))
-		if !bytes.Equal(cleared, text) {
-			text, hidden = cleared, true
-		}
+	if cleared := clearText(text); !bytes.Equal(cleared, text) {
+		text, hidden = cleared, true
 	}
 	return text, hidden
 }

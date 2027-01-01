@@ -24,6 +24,8 @@ type csvTable struct {
 	format format
 	// named says that a row of the format names its own columns, and so may lack one.
 	named bool
+	// exact are the columns whose numbers may have more digits than a 64-bit float or integer keeps, nil for none.
+	exact []bool
 	// added is the name it was added to its file by, empty for the file's own.
 	added string
 }
@@ -126,6 +128,9 @@ func (t *csvTable) Columns() []filedb.Column {
 	out := make([]filedb.Column, len(columns))
 	for i, c := range columns {
 		out[i] = filedb.Column{Name: c.Name, Type: columnTypes[c.Kind]}
+		if i < len(t.exact) && t.exact[i] {
+			out[i].Type = filedb.Decimal
+		}
 	}
 	return out
 }
@@ -135,12 +140,13 @@ func (t *csvTable) Scan(ctx context.Context, from int64) (filedb.Rows, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &csvRows{Rows: rows, columns: t.file.Columns()}, nil
+	return &csvRows{Rows: rows, columns: t.file.Columns(), exact: t.exact}, nil
 }
 
 type csvRows struct {
 	*csvfile.Rows
 	columns []csvfile.Column
+	exact   []bool
 }
 
 // Value is a number where every value of the column is one: SQL sorts, sums, and compares it so.
@@ -148,6 +154,9 @@ func (r *csvRows) Value(column int) filedb.Value {
 	v := r.Row().Value(column)
 	if v == nil {
 		return filedb.Value{}
+	}
+	if column < len(r.exact) && r.exact[column] {
+		return filedb.TextValue(v)
 	}
 	switch r.columns[column].Kind {
 	case csvfile.Integer:

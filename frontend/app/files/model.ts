@@ -193,13 +193,16 @@ export interface Unsure {
 
 /** unsureOf are what was guessed of how a file is read, or what its name says that it is not. */
 export function unsureOf(file: OpenFile): Unsure[] {
-  const { json, dbf } = file.file ?? {};
+  const { csv, json, dbf } = file.file ?? {};
   const out: Unsure[] = [];
   if (file.namedOtherwise !== "") {
     out.push({ text: `named ${file.namedOtherwise}` });
   }
   if (json?.rows === JsonRows.INSIDE && file.arrays.length > 1) {
     out.push({ text: `1 of ${file.arrays.length} arrays` });
+  }
+  if (csv && !/^utf-/.test(csv.encoding) && file.detected?.encoding === csv.encoding) {
+    out.push({ text: "encoding guessed" });
   }
   if (dbf && !file.dbfFacts?.encodingFrom && file.detectedDbf?.encoding === dbf.encoding) {
     const rest = `, read as ${nameOf(DOS_ENCODINGS, dbf.encoding)}`;
@@ -231,7 +234,8 @@ export function malformedText(file: OpenFile): string {
   if (kindOf(file) === "csv") {
     return `${one ? "row" : "rows"} malformed`;
   }
-  const what = kindOf(file) === "json" ? "row" : "cell";
+  const whole = file.issues.every((issue) => issue.id === "cut");
+  const what = whole ? "problem" : kindOf(file) === "json" ? "row" : "cell";
   return `${what}${one ? "" : "s"} to check`;
 }
 

@@ -16,6 +16,7 @@ import (
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
 	"github.com/MicahParks/dbselect/internal/engine"
+	"github.com/MicahParks/dbselect/internal/infile"
 	"github.com/MicahParks/dbselect/internal/outfile"
 	"github.com/MicahParks/dbselect/internal/sshtunnel"
 )
@@ -111,16 +112,18 @@ func (j Job) Dump(ctx context.Context, req *dbselectv1.DumpDatabaseRequest, even
 		// A tool that writes the file itself may want it to end in its extension: sqlpackage's .bacpac.
 		ext := filepath.Ext(final)
 		part = strings.TrimSuffix(final, ext) + ".part" + ext
-		req.SetPath(part)
-		if inv, err = j.Tools.PlanDump(target, req); err != nil {
-			return Done{}, &Refused{Reason: err.Error()}
-		}
 	}
 	file, finish, err := outfile.Create(final, part, req.GetOverwrite())
 	if err != nil {
 		return Done{}, invalidPath(err)
 	}
 	defer func() { _ = finish(false) }()
+	if !inv.Stdout {
+		req.SetPath(file.Name())
+		if inv, err = j.Tools.PlanDump(target, req); err != nil {
+			return Done{}, &Refused{Reason: err.Error()}
+		}
+	}
 	done, err := j.run(ctx, inv, file, "dump", events)
 	if err != nil {
 		return Done{}, err
@@ -164,13 +167,12 @@ func (j Job) Restore(ctx context.Context, req *dbselectv1.RestoreDatabaseRequest
 		if err != nil {
 			return Done{}, invalidPath(err)
 		}
-		if file, err = os.Open(path); err != nil {
+		if file, _, err = infile.Open(path); errors.Is(err, infile.ErrNotFile) {
+			return Done{}, fmt.Errorf("%w: %s is not a file", ErrInvalid, path)
+		} else if err != nil {
 			return Done{}, fmt.Errorf("%w: %w", ErrInvalid, err)
 		}
 		defer func() { _ = file.Close() }()
-		if info, err := file.Stat(); err != nil || !info.Mode().IsRegular() {
-			return Done{}, fmt.Errorf("%w: %s is not a file", ErrInvalid, path)
-		}
 		req.SetPath(path)
 	}
 	if req.GetFormat() == "" && file != nil {

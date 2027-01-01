@@ -313,6 +313,10 @@ A key whose action is `SET NULL` or `SET DEFAULT` is left to the database and is
 
 Each step opens once the one before it is done. A CSV file's delimiter is detected from its first rows. You can change it under **Delimiter**, and set **First row is a header** and **Empty fields are NULL**.
 
+A CSV or JSON file is read as UTF-8 or UTF-16. A file in another encoding is refused, so no letter is changed on the way in. Under **Encoding**, choose the one it was saved in, such as Windows-1252, and check the letters in the first rows.
+
+In a CSV file of one column, an empty line is a row whose value is empty. In any other, it's skipped.
+
 dbSelect reads all of a CSV or JSON file first, so a column that only a later row has is listed too.
 
 Columns are matched by name to start with, whatever their case, each shown with its value in the first row. A CSV file without a header is matched in the table's column order. Table columns that receive nothing take their defaults.

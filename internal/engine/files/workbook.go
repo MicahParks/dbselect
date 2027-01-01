@@ -20,6 +20,7 @@ import (
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
 	"github.com/MicahParks/dbselect/internal/csvfile"
 	"github.com/MicahParks/dbselect/internal/engine/sqlite/filedb"
+	"github.com/MicahParks/dbselect/internal/infile"
 	"github.com/MicahParks/dbselect/internal/xlsxfile"
 )
 
@@ -86,21 +87,18 @@ func unlocked(file *os.File, size int64, password string) (*xlsxfile.Lock, error
 }
 
 func openBook(path, password string) (*workbook, error) {
-	file, err := os.Open(path)
+	file, stat, err := infile.Open(path)
 	if err != nil {
 		return nil, err
 	}
-	stat, err := file.Stat()
+	w := &workbook{path: path, file: file, room: csvfile.NewRoom(0)}
+	size := stat.Size()
+	if w.lock, err = unlocked(file, size, password); w.lock != nil {
+		size = w.lock.Size
+	}
 	if err == nil {
-		w := &workbook{path: path, file: file, room: csvfile.NewRoom(0)}
-		size := stat.Size()
-		if w.lock, err = unlocked(file, size, password); w.lock != nil {
-			size = w.lock.Size
-		}
-		if err == nil {
-			if w.book, err = xlsxfile.Open(w.over(file), size); err == nil {
-				return w, nil
-			}
+		if w.book, err = xlsxfile.Open(w.over(file), size); err == nil {
+			return w, nil
 		}
 	}
 	_ = file.Close()

@@ -11,6 +11,7 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Elapsed } from "~/components/feedback";
 import { formatCount } from "~/lib/text";
 import { DELIMITERS } from "./csv";
+import { TEXT_ENCODINGS } from "./decode";
 import type { CellValue, Layout } from "./model";
 
 /** The start of a file that is read to tell its layout. */
@@ -67,7 +68,7 @@ export function FileField({
   );
 }
 
-/** LayoutFields are how a CSV file is read, which its start is a guess at. A JSON or a Parquet file has none. */
+/** LayoutFields are how a file is read, which its start is a guess at: a JSON file's encoding, and nothing of Parquet's. */
 export function LayoutFields({
   layout,
   emptyIsNull,
@@ -88,8 +89,24 @@ export function LayoutFields({
       </p>
     );
   }
+  const encoding = (
+    <wa-select
+      className="import-delimiter"
+      label="Encoding"
+      size="s"
+      value={layout.encoding}
+      disabled={disabled}
+      onInput={(e) => onLayout({ ...layout, encoding: String((e.target as WaSelect).value) })}
+    >
+      {TEXT_ENCODINGS.map(({ value, name }) => (
+        <wa-option key={value} value={value}>
+          {name}
+        </wa-option>
+      ))}
+    </wa-select>
+  );
   if (layout.format !== "csv") {
-    return null;
+    return <div className="import-layout">{encoding}</div>;
   }
   return (
     <div className="import-layout">
@@ -112,6 +129,7 @@ export function LayoutFields({
           </wa-option>
         ))}
       </wa-select>
+      {encoding}
       <wa-switch
         size="s"
         checked={layout.header}

@@ -13,10 +13,19 @@ export class CsvParser {
   private afterReturn = false;
   private row: Field[] = [];
   private rows: Field[][] = [];
+  /** width is the fields of the first row that has a value, 0 before it, and blanks the empty lines above it. */
+  private width = 0;
+  private blanks = 0;
 
-  constructor(private readonly delimiter: string) {}
+  constructor(
+    private readonly delimiter: string,
+    private readonly header = true,
+  ) {}
 
-  /** push takes the next text and returns the rows it completed. A blank line is no row. */
+  /**
+   * push takes the next text and returns the rows it completed. An empty line is no row, but in a file of one column:
+   * there it is the row of an empty field, which is written as nothing else.
+   */
   push(text: string): Field[][] {
     // from is where the characters not yet added to the field begin.
     let from = 0;
@@ -76,9 +85,19 @@ export class CsvParser {
     if (this.field !== "" || this.quoted || this.row.length > 0) {
       this.endRow();
     }
+    if (this.width === 0 && !this.header) {
+      this.pushBlanks();
+    }
     const done = this.rows;
     this.rows = [];
     return done;
+  }
+
+  /** pushBlanks takes the empty lines above the first row for rows, which they are in a file of one column. */
+  private pushBlanks() {
+    for (; this.blanks > 0; this.blanks--) {
+      this.rows.push([null]);
+    }
   }
 
   private endField() {
@@ -92,7 +111,17 @@ export class CsvParser {
   private endRow() {
     this.endField();
     if (this.row.length > 1 || this.row[0] !== null) {
+      if (this.width === 0) {
+        this.width = this.row.length;
+        if (this.width === 1 && !this.header) {
+          this.pushBlanks();
+        }
+      }
       this.rows.push(this.row);
+    } else if (this.width === 1) {
+      this.rows.push(this.row);
+    } else {
+      this.blanks++;
     }
     this.row = [];
   }
@@ -102,8 +131,9 @@ export class CsvParser {
 export async function* parseCsv(
   text: AsyncIterable<string>,
   delimiter: string,
+  header = true,
 ): AsyncGenerator<Field[][]> {
-  const parser = new CsvParser(delimiter);
+  const parser = new CsvParser(delimiter, header);
   for await (const piece of text) {
     const rows = parser.push(piece);
     if (rows.length > 0) {

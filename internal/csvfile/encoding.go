@@ -43,8 +43,9 @@ type codec struct {
 	// unit is the bytes of the smallest character.
 	unit  int
 	order binary.ByteOrder
-	// single is an encoding of a byte a character.
+	// single is an encoding of a byte a character, and holes the bytes it has none for.
 	single *charmap.Charmap
+	holes  []byte
 	// multi is one whose characters may take several bytes, and lead what begins one.
 	multi encoding.Encoding
 	lead  func(byte) bool
@@ -57,9 +58,9 @@ var codecs = map[Encoding]codec{
 	UTF16LE:     {unit: 2, order: binary.LittleEndian},
 	UTF16BE:     {unit: 2, order: binary.BigEndian},
 	Latin1:      {unit: 1, single: charmap.ISO8859_1},
-	Windows1250: {unit: 1, single: charmap.Windows1250},
-	Windows1251: {unit: 1, single: charmap.Windows1251},
-	Windows1252: {unit: 1, single: charmap.Windows1252},
+	Windows1250: {unit: 1, single: charmap.Windows1250, holes: []byte{0x81, 0x83, 0x88, 0x90, 0x98}},
+	Windows1251: {unit: 1, single: charmap.Windows1251, holes: []byte{0x98}},
+	Windows1252: {unit: 1, single: charmap.Windows1252, holes: []byte{0x81, 0x8D, 0x8F, 0x90, 0x9D}},
 	ShiftJIS:    {unit: 1, multi: japanese.ShiftJIS, lead: func(c byte) bool { return between(c, 0x81, 0x9F) || between(c, 0xE0, 0xFC) }},
 	EUCJP:       {unit: 1, multi: japanese.EUCJP, lead: func(c byte) bool { return c == 0x8E || c == 0x8F || between(c, 0xA1, 0xFE) }},
 	GB18030:     {unit: 1, multi: simplifiedchinese.GB18030, lead: func(c byte) bool { return between(c, 0x81, 0xFE) }},
@@ -187,7 +188,9 @@ func (d *decoder) readable(raw []byte) bool {
 	switch {
 	case d.unit == 1 && d.single == nil && d.multi == nil:
 		return utf8.Valid(raw)
-	case d.unit == 1 && ascii(raw), d.single != nil:
+	case d.single != nil:
+		return !slices.ContainsFunc(d.holes, func(c byte) bool { return bytes.IndexByte(raw, c) >= 0 })
+	case d.unit == 1 && ascii(raw):
 		return true
 	}
 	return !bytes.Contains(d.decode(nil, raw), []byte("\uFFFD"))
@@ -230,91 +233,7 @@ func detectEncoding(head []byte, whole bool) (Encoding, int) {
 	if utf8.Valid(text) {
 		return UTF8, 0
 	}
-	return detectLegacy(head), 0
-}
-
-// detectLegacy tells the encodings of East Asia from those of a byte a character. Their characters come in pairs of
-// bytes, so nearly every byte above ASCII has another beside it, where a Western accent stands among plain letters.
-func detectLegacy(head []byte) Encoding {
-	above, beside := 0, 0
-	for i, c := range head {
-		if c < utf8.RuneSelf {
-			continue
-		}
-		above++
-		if i > 0 && head[i-1] >= utf8.RuneSelf || i+1 < len(head) && head[i+1] >= utf8.RuneSelf {
-			beside++
-		}
-	}
-	if beside*3 < above*2 {
-		return Windows1252
-	}
-	best, most := Windows1252, 0
-	for _, e := range []Encoding{ShiftJIS, EUCJP, EUCKR, Big5, GB18030} {
-		if score := scoreLegacy(head, e); score > most {
-			best, most = e, score
-		}
-	}
-	if best == Windows1252 && above > len(head)/8 {
-		// Text with more letters above ASCII than below it is Cyrillic.
-		return Windows1251
-	}
-	return best
-}
-
-// scoreLegacy is how much of head is what its language writes most: kana, and the commonest Hangul and Chinese
-// characters. A byte that cannot be the encoding's counts against it, and so does a character of the parts Windows
-// added to Korean's and Chinese's, which hold rare ones and take in the bytes of other encodings.
-func scoreLegacy(head []byte, e Encoding) int {
-	d := newDecoder(e)
-	head = head[:min(len(head), 64<<10)]
-	score := 0
-	if e == EUCKR || e == GB18030 || e == Big5 {
-		for i := 0; i+1 < len(head); i++ {
-			if head[i] < utf8.RuneSelf {
-				continue
-			}
-			if head[i] < 0xA1 || e != Big5 && head[i+1] < 0xA1 {
-				score -= 3
-			}
-			i++
-		}
-	}
-	for _, r := range string(d.decode(nil, head)) {
-		switch {
-		case r == utf8.RuneError:
-			score -= 20
-		case between32(r, 0x3040, 0x30FF):
-			if e == ShiftJIS || e == EUCJP {
-				score += 3
-			}
-		case between32(r, 0xAC00, 0xD7A3):
-			if e == EUCKR {
-				score++
-				if slices.Contains(commonHangul, r) {
-					score += 3
-				}
-			}
-		case between32(r, 0xFF61, 0xFF9F), between32(r, 0xE000, 0xF8FF):
-			// Half-width kana and private characters: what another encoding's bytes read as.
-			score -= 2
-		case e == EUCKR && between32(r, 0x4E00, 0x9FFF):
-			// Korean is written in Hangul: its Chinese characters are another language's bytes.
-			score--
-		case slices.Contains(commonHan, r):
-			score += 4
-		case between32(r, 0x4E00, 0x9FFF):
-			score++
-		}
-	}
-	return score
+	return detectLegacy(head, whole), 0
 }
 
 func between32(r, from, to rune) bool { return from <= r && r <= to }
-
-// commonHangul are the commonest syllables of Korean text, and of its names and places.
-var commonHangul = []rune("이다는을를의에가하고한지서로은기사리나도인아시대어자수있정보전부해일상제그주라들원여과거장성화비스김박최강조윤임오신권황안송류홍구동길울산천광경북남충세입니국회번호름소")
-
-// commonHan are among the commonest characters of Chinese, simplified and traditional, and of Japanese, and of their
-// names and places.
-var commonHan = []rune("王李张張刘劉陈陳杨楊黄黃赵趙吴吳周林北海广廣州深圳台灣湾街佐藤鈴木田高橋渡辺伊山村加松井株式社丁目番地府渋谷阪的一是不了在人有我他这這中大来來上国國个個到说說们們为為子和你地出道也时時年得就那要下以生会會自着去之过過家学學对對可她里裡后後小么麼心多天而能好都然没沒日于於起还還发發成事只作当當想看文无無开開手十用主行方又如前所本见見经經头頭面公同三已老从從动動两兩长長市区區名号號电電话話姓址価円月東京都県")

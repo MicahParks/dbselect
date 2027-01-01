@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"os"
 	"unicode/utf8"
 
 	"github.com/parquet-go/parquet-go"
@@ -14,6 +13,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
+	"github.com/MicahParks/dbselect/internal/infile"
 )
 
 const (
@@ -52,15 +52,10 @@ func Open(path string) (*File, error) {
 }
 
 func open(path string, own bool) (*File, error) {
-	info, err := os.Stat(path)
-	if err != nil {
-		return nil, err
-	}
-	// Opening a pipe waits for its writer.
-	if !info.Mode().IsRegular() {
+	f, info, err := infile.Open(path)
+	if errors.Is(err, infile.ErrNotFile) {
 		return nil, ErrNotParquet
 	}
-	f, err := os.Open(path)
 	if err != nil {
 		return nil, err
 	}

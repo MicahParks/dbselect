@@ -37,7 +37,7 @@ These don't open: `mongodump` archives, Oracle® Data Pump files, SQL Server `.b
 - **Passed over** lists what dbSelect understood and left out on purpose, such as settings, grants, and `psql` commands. Open a line to see each one as the file has it.
 - **Not understood** lists the statements and column types dbSelect doesn't know, each with its line. The rows around them are still read.
 
-Passwords and other secrets in a dump read `•••• hidden`, and nothing in dbSelect shows them.
+Passwords and other secrets that dbSelect recognizes in a dump's statements read `•••• hidden`. It can't tell a secret in a column's default or in a table's rows from any other value, so those are shown.
 
 ### A dump that is cut short
 

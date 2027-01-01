@@ -100,11 +100,14 @@ func FuzzSkip(f *testing.F) {
 
 func TestArrays(t *testing.T) {
 	text := `{"meta":{"tags":["a","b"],"n":1},"da\u0074a":{"items":[{"id":1,"in":[1]},{"id":2},7],"none":[]},"paging":[[1],[2]]} `
-	got, err := Arrays(strings.NewReader(text), 1<<20)
-	if err != nil {
-		t.Fatal(err)
+	got, ended, err := Arrays(strings.NewReader(text), 1<<20)
+	if err != nil || !ended {
+		t.Fatal(ended, err)
 	}
-	want := []Inside{{Path: "meta.tags", Elements: 2}, {Path: "data.items", Elements: 3, Objects: 2}, {Path: "data.none"}, {Path: "paging", Elements: 2}}
+	want := []Inside{
+		{Path: "meta.tags", Elements: 2, Ended: true}, {Path: "data.items", Elements: 3, Objects: 2, Ended: true},
+		{Path: "data.none", Ended: true}, {Path: "paging", Elements: 2, Ended: true},
+	}
 	if len(got) != len(want) {
 		t.Fatalf("%+v", got)
 	}
@@ -116,8 +119,8 @@ func TestArrays(t *testing.T) {
 			t.Errorf("%+v, want %+v", a, want[i])
 		}
 	}
-	short, err := Arrays(strings.NewReader(text), 60)
-	if err != nil || len(short) != 2 || short[1].Elements != 1 {
-		t.Errorf("%+v, %v", short, err)
+	short, ended, err := Arrays(strings.NewReader(text), 60)
+	if err != nil || ended || len(short) != 2 || short[1].Elements != 1 || short[1].Ended || !short[0].Ended {
+		t.Errorf("%+v, %t, %v", short, ended, err)
 	}
 }

@@ -599,7 +599,7 @@ func (s *statement) comment() {
 	switch {
 	case what.is("TABLE"):
 		if t := s.table(names, s.state); t != nil {
-			t.about = valid([]byte(text.text))
+			t.about = valid(clearText([]byte(text.text)))
 		}
 	case what.is("COLUMN") && len(names) > 1:
 		t := s.table(names[:len(names)-1], s.state)
@@ -611,7 +611,7 @@ func (s *statement) comment() {
 				if t.notes == nil {
 					t.notes = map[int]string{}
 				}
-				t.notes[i] = valid([]byte(text.text))
+				t.notes[i] = valid(clearText([]byte(text.text)))
 			}
 		}
 	}
@@ -684,7 +684,7 @@ func (s *statement) createTable(foreign bool) error {
 				s.next()
 			}
 			if c := s.next(); c.kind == stringToken {
-				t.about = valid([]byte(c.text))
+				t.about = valid(clearText([]byte(c.text)))
 			}
 		}
 	}
@@ -842,7 +842,7 @@ func (s *statement) attributes(c *Column) (primary bool) {
 			c.Generated = s.peek().mark("(")
 		case t.is("COMMENT") && s.sql == mysql:
 			if u := s.next(); u.kind == stringToken {
-				c.Comment = valid([]byte(u.text))
+				c.Comment = valid(clearText([]byte(u.text)))
 			}
 		case t.is("DEFAULT"):
 			from, to := s.here(), 0
@@ -856,7 +856,7 @@ func (s *statement) attributes(c *Column) (primary bool) {
 				s.next()
 			}
 			if to > from && to-from < 2000 {
-				c.Default = valid(s.text[from:to])
+				c.Default = valid(clearText(s.text[from:to]))
 			}
 		}
 	}

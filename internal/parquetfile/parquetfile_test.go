@@ -14,6 +14,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
+	"github.com/MicahParks/dbselect/internal/outfile"
 )
 
 const null = "\x00null"
@@ -265,7 +266,8 @@ func TestGivesWay(t *testing.T) {
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {
 			dir := t.TempDir()
-			file, err := os.Create(filepath.Join(dir, "out.parquet"))
+			path := filepath.Join(dir, "out.parquet")
+			file, finish, err := outfile.Create(path, path+".part", false)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -285,13 +287,13 @@ func TestGivesWay(t *testing.T) {
 			if err := w.End(); err != nil {
 				t.Fatal(err)
 			}
-			if err := file.Close(); err != nil {
+			if err := finish(true); err != nil {
 				t.Fatal(err)
 			}
 			if left, _ := os.ReadDir(dir); len(left) != 1 {
 				t.Errorf("%d files are left, want 1", len(left))
 			}
-			f, got := readPath(t, file.Name())
+			f, got := readPath(t, path)
 			if len(got) != rows || w.Count() != rows {
 				t.Fatalf("%d rows read of %d written, counted %d", len(got), rows, w.Count())
 			}

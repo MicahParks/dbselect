@@ -1,9 +1,11 @@
 package toolconn
 
 import (
+	"encoding/binary"
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -388,6 +390,35 @@ func TestHostile(t *testing.T) {
 	}
 	for at := range len(plist) {
 		_, _ = Read(Files{Main: []byte(plist[:at])})
+	}
+}
+
+// TestPlistOnce reads one long text that an array names many times.
+func TestPlistOnce(t *testing.T) {
+	const size, refs = 1 << 20, 2000
+	b := append([]byte(binaryPlist), 0xAF, 0x11, refs>>8, refs&0xFF)
+	for range refs {
+		b = append(b, 1)
+	}
+	text := len(b)
+	b = append(append(b, 0x5F, 0x12), 0, size>>16, 0, 0)
+	b = append(b, make([]byte, size)...)
+	table := len(b)
+	b = binary.BigEndian.AppendUint32(b, uint32(len(binaryPlist)))
+	b = binary.BigEndian.AppendUint32(b, uint32(text))
+	b = append(b, 0, 0, 0, 0, 0, 0, 4, 1)
+	b = binary.BigEndian.AppendUint64(b, 2)
+	b = binary.BigEndian.AppendUint64(b, 0)
+	b = binary.BigEndian.AppendUint64(b, uint64(table))
+	var before, after runtime.MemStats
+	runtime.ReadMemStats(&before)
+	got, err := parsePlist(b)
+	runtime.ReadMemStats(&after)
+	if list, ok := got.([]any); err != nil || !ok || len(list) != refs || len(list[refs-1].(string)) != size {
+		t.Fatalf("read as %T, %v", got, err)
+	}
+	if took := (after.TotalAlloc - before.TotalAlloc) >> 20; took > 50 {
+		t.Errorf("a file of 1 MB took %d MB", took)
 	}
 }
 

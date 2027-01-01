@@ -512,6 +512,25 @@ test("imports a column that only a row far into the file has", async ({ page }) 
   await expect(page.getByRole("row").filter({ hasText: "late-c" })).toContainText("77");
 });
 
+test("refuses a file that isn't in UTF-8 until its encoding is chosen", async ({ page }) => {
+  await openTable(page, "e2e", "imports");
+  await page.getByRole("button", { name: "Import", exact: true }).click();
+  const dialog = page.locator("wa-dialog[open]");
+  await dialog.locator("wa-file-input input[type=file]").setInputFiles({
+    name: "excel.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from("label,qty\ncafé crème,81\n", "latin1"),
+  });
+  await expect(dialog.getByText("This file isn't in UTF-8")).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Import", exact: true })).toBeDisabled();
+  await dialog.getByRole("combobox", { name: "Encoding" }).click();
+  await page.getByRole("option", { name: "Windows-1252", exact: true }).click();
+  await expect(dialog.getByRole("cell", { name: "café crème" }).last()).toBeVisible();
+  await dialog.getByRole("button", { name: "Import", exact: true }).click();
+  await expect(toast(page, "Imported 1 row")).toBeVisible();
+  await expect(page.getByRole("row").filter({ hasText: "café crème" })).toContainText("81");
+});
+
 test("edits a JSON value in the editor, which refuses what is not JSON", async ({ page }) => {
   await openTable(page, "e2e", "documents");
   const row = page.getByRole("row").filter({ hasText: "to-edit" });

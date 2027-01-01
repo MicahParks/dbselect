@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -16,6 +17,7 @@ import (
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
 	"github.com/MicahParks/dbselect/internal/csvfile"
 	"github.com/MicahParks/dbselect/internal/dumpfile"
+	"github.com/MicahParks/dbselect/internal/infile"
 	"github.com/MicahParks/dbselect/internal/xlsxfile"
 )
 
@@ -55,14 +57,13 @@ func layoutKind(file *dbselectv1.DataFile) (kind, bool) {
 
 // sniff tells a file by what it holds, and by its name only where that leaves a doubt.
 func sniff(path string) (kind, error) {
-	f, err := os.Open(path)
+	f, stat, err := infile.Open(path)
 	if err != nil {
 		return 0, err
 	}
 	defer func() { _ = f.Close() }()
-	stat, err := f.Stat()
-	if err != nil || !stat.Mode().IsRegular() || stat.Size() == 0 {
-		// The reader has its own words for these.
+	if stat.Size() == 0 {
+		// The reader has its own words for it.
 		return kindCSV, nil
 	}
 	head := make([]byte, min(sniffed, stat.Size()))
@@ -101,7 +102,7 @@ func sniff(path string) (kind, error) {
 const folderFiles = 500
 
 // inFolders puts the data files directly in a folder in the folder's place, by their names. One without any, or with too
-// many, is not opened.
+// many, is not opened, nor is a link in one: a folder from someone else would show by it any file of this computer.
 func inFolders(files []*dbselectv1.DataFile) (out []*dbselectv1.DataFile, unopened []*dbselectv1.UnopenedFile) {
 	known := slices.Concat([]string{".csv", ".tsv", ".tab", ".psv"}, jsonNames, bookNames, dbfNames)
 	for _, file := range files {
@@ -115,9 +116,17 @@ func inFolders(files []*dbselectv1.DataFile) (out []*dbselectv1.DataFile, unopen
 		var found []*dbselectv1.DataFile
 		for _, e := range entries {
 			name := e.Name()
-			if !e.IsDir() && !strings.HasPrefix(name, "~$") && !strings.HasPrefix(name, ".") && slices.Contains(known, strings.ToLower(filepath.Ext(name))) {
-				found = append(found, dbselectv1.DataFile_builder{Path: new(filepath.Join(path, name))}.Build())
+			if e.IsDir() || strings.HasPrefix(name, "~$") || strings.HasPrefix(name, ".") || !slices.Contains(known, strings.ToLower(filepath.Ext(name))) {
+				continue
 			}
+			at := filepath.Join(path, name)
+			if e.Type()&^fs.ModeIrregular != 0 {
+				if len(unopened) < folderFiles {
+					unopened = append(unopened, dbselectv1.UnopenedFile_builder{Path: &at, Reason: new(unfollowed(e.Type()))}.Build())
+				}
+				continue
+			}
+			found = append(found, dbselectv1.DataFile_builder{Path: &at}.Build())
 		}
 		why := ""
 		switch {
@@ -135,6 +144,14 @@ func inFolders(files []*dbselectv1.DataFile) (out []*dbselectv1.DataFile, unopen
 		out = append(out, found...)
 	}
 	return out, unopened
+}
+
+// unfollowed is why what is in a folder under a data file's name is not opened with the others.
+func unfollowed(kind fs.FileMode) string {
+	if kind&fs.ModeSymlink != 0 {
+		return "it is a link, which is not followed from a folder: open it by itself"
+	}
+	return infile.ErrNotFile.Error()
 }
 
 // besides is the name of the file beside another with the same name but for its extension.

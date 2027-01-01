@@ -509,6 +509,8 @@ Renaming a connection keeps its saved queries with it, and deleting a connection
 - **Download SQL**: the rows as `INSERT` statements. They name the statement's table if it selects plain columns from only one. Otherwise they name `table`, for you to replace. MongoDB, Redis®, and Valkey don't offer it.
 - **Copy as TSV** or **Copy as Markdown**: the selected rows, or all of them.
 
+A CSV file holds each value as it is, so a spreadsheet may run a cell that begins with `=`, `+`, `-`, or `@` as a formula. If you don't trust where the rows came from, choose **Download Excel**, which keeps such a cell as text.
+
 An export holds every row the result keeps, in the grid's order, whichever page is shown. A file is named after its statement's number, such as `statement-1.csv`.
 
 ### Export every row to a file

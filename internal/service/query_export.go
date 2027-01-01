@@ -119,31 +119,28 @@ func (s *Service) ExportQuery(ctx context.Context, req *dbselectv1.ExportQueryRe
 	return stream.Send(dbselectv1.ExportQueryResponse_builder{Done: done}.Build())
 }
 
-// keepsDataFiles refuses to write over a file the connection reads, by path or by the name a file is written under
-// until it is whole.
+// keepsDataFiles refuses to write over a file the connection reads.
 func keepsDataFiles(db engine.DB, path string) error {
 	d, ok := db.(engine.DataFiles)
 	if !ok {
 		return nil
 	}
 	open, _ := d.OpenFiles()
-	for _, name := range []string{path, path + ".part"} {
-		to, err := os.Stat(name)
-		if err != nil {
-			continue
+	to, err := os.Stat(path)
+	if err != nil {
+		return nil
+	}
+	for _, f := range open {
+		if from, err := os.Stat(f.GetPath()); err == nil && os.SameFile(from, to) {
+			return connect.NewError(connect.CodeInvalidArgument, fmt.Sprintf("%s is open in this connection: choose another file to write", path))
 		}
-		for _, f := range open {
-			if from, err := os.Stat(f.GetPath()); err == nil && os.SameFile(from, to) {
-				return connect.NewError(connect.CodeInvalidArgument, fmt.Sprintf("%s is open in this connection: choose another file to write", name))
-			}
-		}
-		// A dump may be a folder, each file in it a table's rows.
-		if dump, ok := db.(engine.DumpFile); ok {
-			folder, err := os.Stat(dump.Dump().GetPath())
-			beside, err2 := os.Stat(filepath.Dir(name))
-			if err == nil && err2 == nil && folder.IsDir() && os.SameFile(folder, beside) {
-				return connect.NewError(connect.CodeInvalidArgument, fmt.Sprintf("%s is a file of the dump open in this connection: choose another file to write", name))
-			}
+	}
+	// A dump may be a folder, each file in it a table's rows.
+	if dump, ok := db.(engine.DumpFile); ok {
+		folder, err := os.Stat(dump.Dump().GetPath())
+		beside, err2 := os.Stat(filepath.Dir(path))
+		if err == nil && err2 == nil && folder.IsDir() && os.SameFile(folder, beside) {
+			return connect.NewError(connect.CodeInvalidArgument, fmt.Sprintf("%s is a file of the dump open in this connection: choose another file to write", path))
 		}
 	}
 	return nil

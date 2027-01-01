@@ -4,6 +4,7 @@ import { useCallback, useRef, useState } from "react";
 import { ErrorCallout } from "~/components/error-callout";
 import { parquetRefusalOf } from "~/lib/api";
 import { formatBytes } from "~/lib/text";
+import { head } from "./decode";
 import { mappedColumns, sniff, toCells, type Layout, type Mapping, type Scan } from "./model";
 import {
   FileField,
@@ -15,7 +16,7 @@ import {
   SAMPLE_BYTES,
 } from "./parts";
 import { ParquetRefused } from "./parquet-view";
-import { head, scanFile, scanParquet } from "./run";
+import { scanFile, scanParquet } from "./run";
 
 /** TableFile is a file read to its end, for the table its rows go to. */
 export interface TableFile {

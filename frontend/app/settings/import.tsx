@@ -53,6 +53,16 @@ function importing(c: Chosen): string[] {
   ];
 }
 
+/** textOf is a config file's text. Bytes that are no UTF-8 would be saved as other characters, in a password too. */
+async function textOf(file: File): Promise<string> {
+  const bytes = await file.arrayBuffer();
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    throw new Error("The file isn't in UTF-8. Save it in UTF-8 and choose it again.");
+  }
+}
+
 /** ImportConfig reads a config file and saves the parts of it that are ticked. */
 export function ImportConfig({ onImported }: { onImported: () => void }) {
   const licensed = useLicense().data?.license !== undefined;
@@ -65,7 +75,7 @@ export function ImportConfig({ onImported }: { onImported: () => void }) {
   const last = useRef<File>(undefined);
   const read = useMutation({
     mutationFn: async (file: File) => {
-      const json = await file.text();
+      const json = await textOf(file);
       return { json, preview: await configClient.previewImport({ json }) };
     },
   });

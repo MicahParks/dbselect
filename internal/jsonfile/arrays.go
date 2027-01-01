@@ -14,6 +14,8 @@ type Inside struct {
 	Start int64
 	// Elements are how many it holds, and Objects how many of them are objects.
 	Elements, Objects int64
+	// Ended says that its closing bracket was found.
+	Ended bool
 }
 
 const (
@@ -24,8 +26,8 @@ const (
 
 // Arrays finds the arrays that names alone lead to in the object a file begins with: none inside another array. It
 // reads up to limit bytes, and an array it did not reach the end of has the elements found so far. It checks nothing:
-// whoever reads an array's elements does.
-func Arrays(from io.Reader, limit int64) ([]Inside, error) {
+// whoever reads an array's elements does. ended says that the object's closing brace was found.
+func Arrays(from io.Reader, limit int64) (out []Inside, ended bool, err error) {
 	r := bufio.NewReaderSize(io.LimitReader(from, limit), 256<<10)
 	type level struct {
 		array  bool
@@ -34,7 +36,6 @@ func Arrays(from io.Reader, limit int64) ([]Inside, error) {
 		// value says that the next text is a value, and empty that nothing is in it yet.
 		value, empty bool
 	}
-	var out []Inside
 	var stack []level
 	at := int64(0)
 	next := func() (byte, bool, error) {
@@ -74,7 +75,7 @@ func Arrays(from io.Reader, limit int64) ([]Inside, error) {
 	for {
 		c, ok, err := next()
 		if !ok {
-			return out, err
+			return out, false, err
 		}
 		switch c {
 		case ' ', '\n', '\r', '\t':
@@ -85,7 +86,7 @@ func Arrays(from io.Reader, limit int64) ([]Inside, error) {
 			for {
 				c, ok, err := next()
 				if !ok {
-					return out, err
+					return out, false, err
 				}
 				if keep && len(name) < longestName {
 					name = append(name, c)
@@ -96,7 +97,7 @@ func Arrays(from io.Reader, limit int64) ([]Inside, error) {
 				if c == '\\' {
 					c, ok, err := next()
 					if !ok {
-						return out, err
+						return out, false, err
 					}
 					if keep && len(name) < longestName {
 						name = append(name, c)
@@ -134,15 +135,18 @@ func Arrays(from io.Reader, limit int64) ([]Inside, error) {
 				out = append(out, Inside{Path: path(), Start: at})
 			}
 			if len(stack) > deepest {
-				return out, errDeep
+				return out, false, errDeep
 			}
 			stack = append(stack, l)
 		case '}', ']':
 			if len(stack) > 0 {
+				if i := stack[len(stack)-1].inside; i >= 0 {
+					out[i].Ended = true
+				}
 				stack = stack[:len(stack)-1]
 			}
 			if len(stack) == 0 {
-				return out, nil
+				return out, true, nil
 			}
 		default:
 			begins(false)

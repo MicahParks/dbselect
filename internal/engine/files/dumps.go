@@ -240,7 +240,12 @@ func (r *dumpRows) Value(i int) filedb.Value {
 			return filedb.RealValue(f)
 		}
 	case dumpfile.KindBoolean:
-		return filedb.IntegerValue(int64(strings.IndexByte("ft", truth(v.Data)[0])))
+		switch string(truth(v.Data)) {
+		case "t":
+			return filedb.IntegerValue(1)
+		case "f":
+			return filedb.IntegerValue(0)
+		}
 	case dumpfile.KindBytes:
 		return filedb.BlobValue(r.table.bytes(v))
 	}
@@ -257,12 +262,19 @@ func validText(b []byte) []byte {
 	return bytes.ToValidUTF8(b, []byte("�"))
 }
 
-// truth is a boolean as COPY writes it, which an INSERT writes as true and false.
+// truth is a boolean as COPY writes it, from any word that PostgreSQL reads as one: an INSERT may have '1' or 'yes'. It
+// is nil for text that is none.
 func truth(b []byte) []byte {
-	if len(b) > 0 && (b[0] == 't' || b[0] == 'T') {
+	word, _, _ := strings.Cut(string(b), "::")
+	word = strings.ToLower(strings.TrimSpace(word))
+	switch {
+	case word == "":
+	case strings.HasPrefix("true", word), strings.HasPrefix("yes", word), word == "on", word == "1":
 		return []byte("t")
+	case strings.HasPrefix("false", word), strings.HasPrefix("no", word), word == "off", word == "of", word == "0":
+		return []byte("f")
 	}
-	return []byte("f")
+	return nil
 }
 
 // bytes is a binary value's own: PostgreSQL writes it as text, in hexadecimal or, where the database is set so, with
@@ -303,7 +315,7 @@ func (t *dumpTable) shown(i int, v dumpfile.Value) []byte {
 		return v.Data
 	}
 	switch kind := t.kind(i); {
-	case kind == dumpfile.KindBoolean:
+	case kind == dumpfile.KindBoolean && truth(v.Data) != nil:
 		return truth(v.Data)
 	case kind == dumpfile.KindBytes && t.source.dump.Postgres() && bytes.HasPrefix(v.Data, []byte(`\x`)):
 		return v.Data

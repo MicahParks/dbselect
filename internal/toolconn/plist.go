@@ -9,7 +9,11 @@ import (
 	"unicode/utf16"
 )
 
-const binaryPlist = "bplist00"
+const (
+	binaryPlist = "bplist00"
+	// allotted is the room made for a collection before what it holds is read: one may hold itself.
+	allotted = 1024
+)
 
 var errPlist = errors.New("the file is not a property list")
 
@@ -70,6 +74,8 @@ type binaryReader struct {
 	offsets []uint64
 	refSize int
 	objects int
+	// texts are the strings read, by their object: many references to one hold it once.
+	texts map[uint64]string
 }
 
 func parseBinaryPlist(data []byte) (any, error) {
@@ -84,7 +90,7 @@ func parseBinaryPlist(data []byte) (any, error) {
 	if offsetSize < 1 || offsetSize > 8 || refSize < 1 || refSize > 8 || count == 0 || count > size || top >= count || table > size || count*uint64(offsetSize) > size-table {
 		return nil, errPlist
 	}
-	r := &binaryReader{data: data[:size], offsets: make([]uint64, count), refSize: refSize}
+	r := &binaryReader{data: data[:size], offsets: make([]uint64, count), refSize: refSize, texts: map[uint64]string{}}
 	for i := range r.offsets {
 		at := table + uint64(i*offsetSize)
 		r.offsets[i] = bigEndian(data[at : at+uint64(offsetSize)])
@@ -111,6 +117,9 @@ func (r *binaryReader) slice(from, size uint64) []byte {
 func (r *binaryReader) object(ref uint64, depth int) (any, error) {
 	if r.objects++; ref >= uint64(len(r.offsets)) || depth > maxDepth || r.objects > maxElements {
 		return nil, errPlist
+	}
+	if text, ok := r.texts[ref]; ok {
+		return text, nil
 	}
 	at := r.offsets[ref]
 	head := r.slice(at, 1)
@@ -160,7 +169,8 @@ func (r *binaryReader) object(ref uint64, depth int) (any, error) {
 		if b == nil {
 			return nil, errPlist
 		}
-		return string(b), nil
+		r.texts[ref] = string(b)
+		return r.texts[ref], nil
 	case 0x6:
 		b := r.slice(at, 2*low)
 		if b == nil {
@@ -170,13 +180,17 @@ func (r *binaryReader) object(ref uint64, depth int) (any, error) {
 		for i := range units {
 			units[i] = binary.BigEndian.Uint16(b[2*i:])
 		}
-		return string(utf16.Decode(units)), nil
+		r.texts[ref] = string(utf16.Decode(units))
+		return r.texts[ref], nil
 	case 0xa, 0xc:
+		if low > maxElements {
+			return nil, errPlist
+		}
 		refs := r.slice(at, low*uint64(r.refSize))
 		if refs == nil {
 			return nil, errPlist
 		}
-		out := make([]any, 0, low)
+		out := make([]any, 0, min(low, allotted))
 		for i := range low {
 			value, err := r.object(r.ref(refs, i), depth+1)
 			if err != nil {
@@ -186,11 +200,14 @@ func (r *binaryReader) object(ref uint64, depth int) (any, error) {
 		}
 		return out, nil
 	case 0xd:
+		if low > maxElements {
+			return nil, errPlist
+		}
 		refs := r.slice(at, 2*low*uint64(r.refSize))
 		if refs == nil {
 			return nil, errPlist
 		}
-		out := make(map[string]any, low)
+		out := make(map[string]any, min(low, allotted))
 		for i := range low {
 			key, err := r.object(r.ref(refs, i), depth+1)
 			if err != nil {

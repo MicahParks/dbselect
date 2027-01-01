@@ -56,6 +56,33 @@ describe("readWords and unsureOf", () => {
   const array = { path: "data.items", elements: 3n, objects: 3n };
   it.each([
     {
+      name: "a CSV file whose encoding was guessed",
+      file: {
+        file: { csv: { delimiter: ",", quote: "", header: true, encoding: "windows-1250" } },
+        detected: { encoding: "windows-1250" },
+      },
+      words: ["comma", "Windows-1250", "header row", "not quoted"],
+      unsure: ["encoding guessed"],
+    },
+    {
+      name: "one whose encoding was chosen",
+      file: {
+        file: { csv: { delimiter: ",", quote: "", header: true, encoding: "windows-1250" } },
+        detected: { encoding: "windows-1252" },
+      },
+      words: ["comma", "Windows-1250", "header row", "not quoted"],
+      unsure: [],
+    },
+    {
+      name: "one in UTF-8",
+      file: {
+        file: { csv: { delimiter: ",", quote: "", header: true, encoding: "utf-8" } },
+        detected: { encoding: "utf-8" },
+      },
+      words: ["comma", "UTF-8", "header row", "not quoted"],
+      unsure: [],
+    },
+    {
       name: "a JSON file of lines",
       file: { file: { json: { rows: JsonRows.LINES } } },
       words: ["JSON lines", "nested values stay JSON"],
@@ -112,6 +139,15 @@ describe("malformed", () => {
     const sheet = { sheet: { name: "S" }, issues: [{ count: 2n }, { count: 1n }] };
     const file = create(OpenFileSchema, sheet);
     expect([malformed(file), malformedText(file)]).toEqual([3n, "cells to check"]);
+  });
+
+  it("counts a file that is cut short as one problem", () => {
+    const json = {
+      detectedJson: { rows: JsonRows.INSIDE },
+      issues: [{ id: "cut", count: 1n }],
+    };
+    const file = create(OpenFileSchema, json);
+    expect([malformed(file), malformedText(file)]).toEqual([1n, "problem to check"]);
   });
 });
 

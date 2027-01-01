@@ -35,6 +35,8 @@ type buffer struct {
 	// clean says that every byte of raw is text its encoding reads.
 	clean  bool
 	fields []field
+	// narrow is a file of one column, where an empty line is a row: its field has no value, and is written so.
+	narrow bool
 
 	// foreign reads the rows where they are not CSV, and cells is the one read last, raw's bytes from and to.
 	foreign  RowReader
@@ -129,12 +131,12 @@ func (b *buffer) next(at int, last bool) (after int, ok bool, err error) {
 	}
 }
 
-// blank reports the row read last as an empty line, which is no row.
+// blank reports the row read last as an empty line, which is no row but in a file of one column.
 func (b *buffer) blank() bool {
 	if b.foreign != nil {
 		return b.cells.None || b.cells.LeftOut || b.cells.End
 	}
-	return len(b.fields) == 1 && b.fields[0].form == 0 && b.fields[0].start == b.fields[0].end
+	return !b.narrow && len(b.fields) == 1 && b.fields[0].form == 0 && b.fields[0].start == b.fields[0].end
 }
 
 // Row is one row as it is read. It and its values hold until the next is read.

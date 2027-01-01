@@ -116,11 +116,14 @@ func (m *Memos) ended(out []byte, at int64, encoding *Encoding, budget *int64) (
 	for step := int64(512); ; step = min(step*2, 1<<20) {
 		n := min(step, m.size-at)
 		if int64(len(memo)) > min(*budget, longestMemo) {
+			// Many rows may point at bytes that no mark ends: what was read of them is spent.
+			*budget -= int64(len(memo))
 			return out, BadMemo, 0
 		}
 		from := len(memo)
 		memo = append(memo, make([]byte, n)...)
 		if _, err := m.file.ReadAt(memo[from:], at); err != nil && err != io.EOF {
+			*budget -= int64(len(memo))
 			return out, BadMemo, 0
 		}
 		at += n

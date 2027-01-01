@@ -3,6 +3,8 @@ package dumpfile
 import (
 	"bytes"
 	"errors"
+	"net/url"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -102,22 +104,33 @@ func (r *reader) command(it item) (item, error) {
 	return it, r.failed()
 }
 
-// connected is the database a \connect names: by itself, or in a connection string.
+// connected is the database a \connect names: by itself, or in a connection string or a URL, whose other parts may be
+// a password.
 func connected(args string) string {
 	args = strings.TrimSpace(strings.TrimPrefix(args, "-reuse-previous=on"))
 	if args == "" {
 		return ""
 	}
 	if q := args[0]; q == '"' || q == '\'' {
-		args = strings.ReplaceAll(strings.Trim(args, string(q)), string([]byte{q, q}), string(q))
-	} else {
+		args = strings.ReplaceAll(strings.TrimSuffix(args[1:], string(q)), string([]byte{q, q}), string(q))
+	} else if !strings.Contains(args, "=") {
 		args = strings.Fields(args)[0]
 	}
-	name, ok := strings.CutPrefix(args, "dbname=")
-	if !ok {
+	if strings.Contains(args, "://") {
+		u, err := url.Parse(args)
+		if err != nil {
+			return ""
+		}
+		return strings.TrimPrefix(u.Path, "/")
+	}
+	if !strings.Contains(args, "=") {
 		return args
 	}
-	name = strings.TrimSuffix(strings.TrimPrefix(name, "'"), "'")
+	found := connectedName.FindStringSubmatch(args)
+	if found == nil {
+		return ""
+	}
+	name := strings.TrimSuffix(strings.TrimPrefix(found[1], "'"), "'")
 	var out strings.Builder
 	for i := 0; i < len(name); i++ {
 		if name[i] == '\\' && i+1 < len(name) {
@@ -127,6 +140,8 @@ func connected(args string) string {
 	}
 	return out.String()
 }
+
+var connectedName = regexp.MustCompile(`(?:^|\s)dbname\s*=\s*('(?:[^'\\]|\\.)*'|\S+)`)
 
 // next is what stands after the last item, or after its rows.
 func (r *reader) next() (item, error) {

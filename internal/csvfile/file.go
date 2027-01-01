@@ -16,6 +16,8 @@ import (
 	"slices"
 	"sync"
 	"time"
+
+	"github.com/MicahParks/dbselect/internal/infile"
 )
 
 const (
@@ -38,7 +40,6 @@ var (
 	// ErrUnclosed is in a RowError: the quoted value takes in the rest of the file.
 	ErrUnclosed = errors.New("a quoted value is never closed")
 	errClosed   = errors.New("the file was closed")
-	errNotFile  = errors.New("it is not a file")
 	// ErrEmpty is a file that holds no bytes, and ErrNotText one that is not text in any encoding found.
 	ErrEmpty   = errors.New("it is empty")
 	ErrNotText = errors.New("it does not read as text")
@@ -161,11 +162,11 @@ func Open(path string, o Options) (*File, error) {
 	o.Workers = cmp.Or(o.Workers, runtime.GOMAXPROCS(0))
 	o.Memory = cmp.Or(o.Memory, defaultMemory)
 	o.piece = cmp.Or(o.piece, pieceSize)
-	file, err := os.Open(path)
+	file, stat, err := infile.Open(path)
 	if err != nil {
 		return nil, err
 	}
-	f := &File{path: path, file: file, data: file, options: o, grown: make(chan struct{}), indexed: make(chan struct{})}
+	f := &File{path: path, file: file, stat: stat, data: file, options: o, grown: make(chan struct{}), indexed: make(chan struct{})}
 	if err := f.open(); err != nil {
 		_ = file.Close()
 		return nil, err
@@ -178,13 +179,6 @@ func Open(path string, o Options) (*File, error) {
 }
 
 func (f *File) open() error {
-	var err error
-	if f.stat, err = f.file.Stat(); err != nil {
-		return err
-	}
-	if !f.stat.Mode().IsRegular() {
-		return errNotFile
-	}
 	size := f.stat.Size()
 	head := make([]byte, min(size, sniffed))
 	if _, err := f.file.ReadAt(head, 0); err != nil && !errors.Is(err, io.EOF) {
@@ -194,6 +188,7 @@ func (f *File) open() error {
 		return ErrEmpty
 	}
 	whole := int64(len(head)) == size
+	var err error
 	if f.detected, _, err = detect(head, whole, Given{}); err != nil {
 		return err
 	}

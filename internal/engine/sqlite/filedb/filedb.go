@@ -176,7 +176,10 @@ func definition(t Table, name string) string {
 	return "CREATE TABLE " + quote(name) + " (\n" + strings.Join(lines, ",\n") + "\n)"
 }
 
-func quote(name string) string { return `"` + strings.ReplaceAll(name, `"`, `""`) + `"` }
+// quote is a name in SQL, whose text ends at a zero byte.
+func quote(name string) string {
+	return `"` + strings.NewReplacer(`"`, `""`, "\x00", "\uFFFD").Replace(name) + `"`
+}
 
 // ResultColumns are columns as a result has them.
 func ResultColumns(columns []Column) []*dbselectv1.ResultColumn {
@@ -419,19 +422,23 @@ func (d *DB) MatchingOf(ctx context.Context, schema, name, condition string) (*R
 	return d.matching(ctx, t, condition)
 }
 
+// errNumbered is a table whose columns leave SQL no name for a row's number.
+var errNumbered = errors.New("its columns are named rowid, _rowid_, and oid, the names SQL has for a row's number, so no condition in SQL can tell its rows apart: use the columns' own filters, or a query")
+
 func (d *DB) matching(ctx context.Context, t Table, condition string) (*RowSet, error) {
 	if err := t.Ready(ctx); err != nil {
 		return nil, failed(ctx, err)
 	}
 	set := &RowSet{bits: make([]uint64, t.Count()/64+1)}
-	// A column may have one of the names SQLite has for a row's own number.
-	number := "rowid"
-	for _, other := range []string{"_rowid_", "oid"} {
-		if slices.ContainsFunc(t.Columns(), func(c Column) bool { return strings.EqualFold(c.Name, number) }) {
-			number = other
-		}
+	// A column may have one of the names SQLite has for a row's own number, and then hides it.
+	names := []string{"rowid", "_rowid_", "oid"}
+	free := slices.IndexFunc(names, func(name string) bool {
+		return !slices.ContainsFunc(t.Columns(), func(c Column) bool { return strings.EqualFold(c.Name, name) })
+	})
+	if free < 0 {
+		return nil, &failure{err: errNumbered}
 	}
 	// On a line of its own, so a comment that ends the condition does not take what follows.
-	err := d.sql.EachInteger(ctx, "SELECT "+number+" FROM "+d.qualified(t)+" WHERE ("+condition+"\n)", func(id int64) { set.add(id - 1) })
+	err := d.sql.EachInteger(ctx, "SELECT "+names[free]+" FROM "+d.qualified(t)+" WHERE ("+condition+"\n)", func(id int64) { set.add(id - 1) })
 	return set, err
 }

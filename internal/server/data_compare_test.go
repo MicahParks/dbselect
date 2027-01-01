@@ -294,7 +294,7 @@ func TestDataReport(t *testing.T) {
 	}
 	_, err = report(to, false)
 	wantCode(t, err, connect.CodeAlreadyExists)
-	for _, path := range []string{a, b, filepath.Join(folder, "c.csv")} {
+	for _, path := range []string{a, b, partial} {
 		_, err = report(path, true)
 		wantCode(t, err, connect.CodeInvalidArgument)
 	}

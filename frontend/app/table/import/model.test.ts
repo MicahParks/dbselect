@@ -14,9 +14,9 @@ import {
 } from "./model";
 import { pieces } from "./pieces";
 
-const csv: Layout = { format: "csv", delimiter: ",", header: true };
+const csv: Layout = { format: "csv", encoding: "utf-8", delimiter: ",", header: true };
 const bare: Layout = { ...csv, header: false };
-const json: Layout = { format: "json", delimiter: ",", header: true };
+const json: Layout = { format: "json", encoding: "utf-8", delimiter: ",", header: true };
 
 async function all(text: string, layout: Layout, sources: string[]): Promise<Field[][]> {
   const got: Field[][] = [];
@@ -36,13 +36,15 @@ describe("sniff", () => {
   };
   for (const [name, { head, want }] of Object.entries(cases)) {
     it(name, () => {
-      expect(sniff("rows.csv", head)).toEqual(want);
+      expect(sniff("rows.csv", { text: head, encoding: "utf-8" })).toEqual(want);
     });
   }
 
   it("knows a Parquet file by its name, or by the bytes it begins with", () => {
-    expect(sniff("rows.PARQUET", "").format).toBe("parquet");
-    expect(sniff("rows.csv", "PAR1\u0015\u0004").format).toBe("parquet");
+    expect(sniff("rows.PARQUET", { text: "", encoding: "utf-8" }).format).toBe("parquet");
+    expect(sniff("rows.csv", { text: "PAR1\u0015\u0004", encoding: "utf-8" }).format).toBe(
+      "parquet",
+    );
   });
 });
 

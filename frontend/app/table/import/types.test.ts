@@ -5,8 +5,8 @@ import { scan, type Layout } from "./model";
 import { pieces } from "./pieces";
 import { columnTypes, typesColumns } from "./types";
 
-const csv: Layout = { format: "csv", delimiter: ",", header: true };
-const json: Layout = { format: "json", delimiter: ",", header: true };
+const csv: Layout = { format: "csv", encoding: "utf-8", delimiter: ",", header: true };
+const json: Layout = { format: "json", encoding: "utf-8", delimiter: ",", header: true };
 
 async function typed(engine: Engine, text: string, layout = csv, emptyIsNull = true) {
   const found = await scan(pieces(text, 7), layout, 5);

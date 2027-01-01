@@ -1,10 +1,12 @@
 package files
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -16,6 +18,7 @@ import (
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
 	"github.com/MicahParks/dbselect/internal/csvfile"
 	"github.com/MicahParks/dbselect/internal/dbffile"
+	"github.com/MicahParks/dbselect/internal/infile"
 )
 
 // The kinds of problem a dBASE file's cells have.
@@ -23,6 +26,7 @@ const (
 	dbfOverflow = csvfile.FormatProblem + iota
 	dbfDate
 	dbfMemo
+	dbfUnreadable
 )
 
 // tallyDeleted is a row marked deleted, in the column that says so.
@@ -71,17 +75,18 @@ func openDBF(path, name string, given *dbselectv1.DbfLayout) (*dbfTable, error) 
 		}
 		return nil, err
 	}
-	return &dbfTable{csvTable: &csvTable{name: name, file: file, format: d}, format: d}, nil
+	return &dbfTable{csvTable: &csvTable{name: name, file: file, format: d, exact: d.exact()}, format: d}, nil
 }
 
 // beside is the path of a regular file with the same name as another but for its extension, in any case of its
-// letters, empty where there is none.
+// letters, empty where there is none. A link is none: what came with a table from someone else may lead to any file.
 func beside(path string, exts ...string) string {
 	folder, base := filepath.Split(path)
 	stem := strings.TrimSuffix(base, filepath.Ext(base))
 	is := func(name string) bool {
-		stat, err := os.Stat(folder + name)
-		return err == nil && stat.Mode().IsRegular()
+		stat, err := os.Lstat(folder + name)
+		// A file that the cloud holds is irregular on Windows.
+		return err == nil && stat.Mode().Type()&^fs.ModeIrregular == 0
 	}
 	for _, ext := range exts {
 		for _, name := range []string{stem + ext, stem + strings.ToUpper(ext)} {
@@ -107,7 +112,7 @@ func codePage(path string) (text, from string) {
 	if at == "" {
 		return "", ""
 	}
-	f, err := os.Open(at)
+	f, _, err := infile.Open(at)
 	if err != nil {
 		return "", ""
 	}
@@ -196,6 +201,24 @@ var dbfKinds = map[dbffile.Kind]csvfile.Kind{
 	dbffile.Date: csvfile.Date, dbffile.Moment: csvfile.Timestamp, dbffile.Bool: csvfile.Boolean,
 }
 
+// exact are the columns SQL reads as text that sorts as a number: one with more digits than a 64-bit float keeps, or a
+// 64-bit integer, and money, which has four decimals of such an integer.
+func (d *dbfFile) exact() []bool {
+	out := make([]bool, btoi(d.marks()), len(d.table.Fields)+1)
+	for _, f := range d.table.Fields {
+		wide := f.Kind == dbffile.Currency
+		switch {
+		case f.Type != 'N' && f.Type != 'F':
+		case f.Kind == dbffile.Integer:
+			wide = f.Width > 18
+		default:
+			wide = f.Width-btoi(f.Decimals > 0) > 15
+		}
+		out = append(out, wide)
+	}
+	return out
+}
+
 // marks says that the rows marked deleted are shown, and so a column that tells them.
 func (d *dbfFile) marks() bool {
 	return d.layout.GetDeleted() != dbselectv1.DbfDeleted_DBF_DELETED_LEAVE_OUT
@@ -213,16 +236,12 @@ func (d *dbfFile) openMemos() error {
 		d.missing = strings.TrimSuffix(base, filepath.Ext(base)) + exts[0]
 		return nil
 	}
-	file, err := os.Open(at)
+	file, stat, err := infile.Open(at)
 	if err != nil {
 		return err
 	}
 	d.memoFile = file
-	stat, err := file.Stat()
-	if err == nil {
-		d.memos, err = dbffile.OpenMemos(file, stat.Size(), strings.EqualFold(filepath.Ext(at), ".fpt"))
-	}
-	if err != nil {
+	if d.memos, err = dbffile.OpenMemos(file, stat.Size(), strings.EqualFold(filepath.Ext(at), ".fpt")); err != nil {
 		return fmt.Errorf("its memo file %s can't be read: %w", filepath.Base(at), err)
 	}
 	return nil
@@ -281,6 +300,9 @@ func (r *dbfRows) Read(raw []byte, at int, _ bool, row *csvfile.Cells) (int, boo
 		switch state {
 		case dbffile.Given:
 			cell.Text = text(buf[from:])
+			if (f.Kind == dbffile.Text || f.Kind == dbffile.Memo) && lost(cell.Text) {
+				problem(dbfUnreadable)
+			}
 		case dbffile.Overflow:
 			cell.Note = "overflow"
 			problem(dbfOverflow)
@@ -300,6 +322,12 @@ func (r *dbfRows) Read(raw []byte, at int, _ bool, row *csvfile.Cells) (int, boo
 		row.Set(column+i, cell)
 	}
 	return next, true, nil
+}
+
+// lost reports text with what an encoding gives for a byte it has no character for: U+FFFD, or a control that no
+// program writes.
+func lost(text []byte) bool {
+	return bytes.ContainsFunc(text, func(r rune) bool { return r == utf8.RuneError || r >= 0x80 && r < 0xA0 })
 }
 
 func (d *dbfFile) describe(t *csvTable, out *dbselectv1.OpenFile_builder) {
@@ -339,6 +367,7 @@ func (d *dbfFile) describe(t *csvTable, out *dbselectv1.OpenFile_builder) {
 	add(d.issue(dbfOverflow), "Numbers too wide for their field", "The file holds asterisks where a number did not fit. They are NULL to SQL.", stats.Found[dbfOverflow])
 	add(d.issue(dbfDate), "Dates that are no date", "What the file holds in their place is shown. They are NULL to SQL.", stats.Found[dbfDate])
 	add(d.issue(dbfMemo), "Memos that point outside the memo file", "The memo file does not hold what these rows name. They are NULL to SQL.", stats.Found[dbfMemo])
+	add(d.issue(dbfUnreadable), "Text the encoding can't read", fmt.Sprintf("It holds bytes that are no character in %s. Choose another encoding if its letters look wrong.", d.layout.GetEncoding()), stats.Found[dbfUnreadable])
 	add("extra", "Rows past the header's count", fmt.Sprintf("The header counts %s, and more follow. They are left out, as dBASE leaves them out.", countOf(d.promised, "row")), d.extra)
 	if d.unknown != "" {
 		add("encoding", "An encoding that is not read", fmt.Sprintf("Of this file's encoding, %s. It is read as %s.", d.unknown, d.layout.GetEncoding()), 1)
@@ -346,7 +375,7 @@ func (d *dbfFile) describe(t *csvTable, out *dbselectv1.OpenFile_builder) {
 }
 
 func (*dbfFile) issue(kind csvfile.ProblemKind) string {
-	return map[csvfile.ProblemKind]string{dbfOverflow: "overflow", dbfDate: "bad-date", dbfMemo: "bad-memo"}[kind]
+	return map[csvfile.ProblemKind]string{dbfOverflow: "overflow", dbfDate: "bad-date", dbfMemo: "bad-memo", dbfUnreadable: "unreadable"}[kind]
 }
 
 func (*dbfFile) malformed(*csvfile.Row) string { return "" }

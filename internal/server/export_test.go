@@ -352,8 +352,9 @@ func TestExportFileRows(t *testing.T) {
 	if _, err := export(t.Context(), orders, "orders", nil); connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Errorf("an export over the file it reads gave %v", err)
 	}
-	if _, err := export(t.Context(), strings.TrimSuffix(part, ".part"), "orders", nil); connect.CodeOf(err) != connect.CodeInvalidArgument {
-		t.Errorf("an export that would first be written over a file it reads gave %v", err)
+	beside := strings.TrimSuffix(part, ".part")
+	if _, err := export(t.Context(), beside, "orders", nil); err != nil || len(read(beside)) != 12002 || len(read(part)) != 1 {
+		t.Errorf("an export beside a file it reads, of the name it would first be written under, gave %v", err)
 	}
 	if got, err := os.ReadFile(orders); err != nil || string(got) != many.String() {
 		t.Errorf("the file it reads was written, %v", err)

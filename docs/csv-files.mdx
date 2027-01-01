@@ -9,9 +9,13 @@ Files open from any screen, with no form to fill in.
 
 The desktop app shows your system's file dialog, which takes several files at once. In a browser, type one path a line, on the machine dbSelect runs on.
 
-To open the data files directly in a folder, drop the folder on the window or type its path. You can also choose **Open a folder…** in the [command palette](/docs#search-with-the-command-palette). Up to 500 files open, and `.txt` files are skipped.
+To open the data files directly in a folder, drop the folder on the window or type its path. You can also choose **Open a folder…** in the [command palette](/docs#search-with-the-command-palette).
 
-Each file is a table named after it, without its extension. A workbook of several sheets is [a table for each sheet](#read-an-excel-workbook). A file that can't be opened is named with the reason, and the others open anyway. A database dump opens by itself, as [Dump files](/docs/dump-files) says.
+Up to 500 files of a folder open, and its `.txt` files are skipped. A link in it isn't followed, since it may lead to any file on your computer: open the link by itself.
+
+Each file is a table named after it, without its extension. A workbook of several sheets is [a table for each sheet](#read-an-excel-workbook).
+
+A file that can't be opened is named with the reason, and the others open anyway. A database dump opens by itself, as [Dump files](/docs/dump-files) says.
 
 ### Files dbSelect opens
 
@@ -53,6 +57,8 @@ For a CSV or other text file, these are the choices:
 | **Encoding**  | UTF-8, UTF-16, Latin-1, Windows-1250, Windows-1251, Windows-1252, Shift JIS, EUC-JP, GB18030, Big5, or EUC-KR |
 | **Quoting**   | Double quotes, single quotes, or none                                                                         |
 | The first row | Whether it holds the column names. Without them, columns are named `column_1`, `column_2`, and so on.         |
+
+If a CSV file isn't in UTF-8 or UTF-16, its encoding is a guess from its letters. The head of the tab names it and says **encoding guessed**. If letters look wrong, choose **Read as…** and another **Encoding**: a short file gives little to guess from.
 
 ## Read an Excel workbook
 
@@ -128,6 +134,8 @@ To make columns of nested objects instead, choose **Read as…** and how many le
 
 In a file with one value a line, a line that isn't JSON is still a row, marked **not JSON**, and **Problems** lists it. Anywhere else, dbSelect shows the rows before the fault, with the line and column where the file stops being JSON.
 
+A file of one object may end before the object does, as a download that stopped early does. If its rows are whole, they all show, and **Problems** says that the file is cut short.
+
 ## Read a dBASE file
 
 The file names its own columns and their types. Text loses the spaces that pad it, and a field that holds no date is `NULL`.
@@ -136,10 +144,13 @@ The file names its own columns and their types. Text loses the spaces that pad i
 - **Deleted rows** are left out and counted, as dBASE and FoxPro do. Choose **Read as…** to show them, with a `deleted` column that tells which they are, or to show only them.
 - **Times** from FoxPro are whole seconds. It stores some of them a millisecond off, and dbSelect rounds those, as FoxPro does.
 - **#** is the record's number in the file. Deleted records keep theirs, so numbers are skipped where rows are left out.
+- **Long numbers** keep every digit in a query: fields of more than 15 digits, and FoxPro's currency. In a condition, put such a number in quotes, as in `amount = '1234567890123456.78'`.
 
 ### The encoding of its text
 
 dbSelect takes the encoding from the file, or from a `.cpg` file beside it. If neither has one, it reads the text as Windows-1252 and warns you. If letters look wrong, choose **Read as…** and another **Encoding**: older files often use a DOS one, such as CP437 or CP850.
+
+**Problems** lists the rows with a byte that the encoding has no character for.
 
 ## Browse the rows
 
@@ -156,6 +167,8 @@ Values are shown as the file has them: `007` stays `007`, and `1.50` stays `1.50
 ### Rows that don't fit
 
 No row of a CSV file is dropped. One with too many or too few fields, or with bytes the encoding can't read, is shown with a mark beside its number.
+
+An empty line is skipped, except in a file of one column: there it's a row whose value is `NULL`.
 
 A field a row doesn't have reads **no field**, which isn't the same as `NULL`. Fields past the last column go in columns named `extra_1`, `extra_2`, and so on.
 
@@ -222,7 +235,7 @@ Values are compared as they are written. To allow for less, give a column a rule
 Beside the rows that differ, two more groups can show:
 
 - **Repeated keys**: keys that more than one row of a side has. Their rows can't be matched one to one, so they are compared with nothing.
-- **Not compared**, against a table: rows that don't fit the file's columns, and values the table's column can't hold, each with the reason.
+- **Not compared**, against a table: rows that don't fit the file's columns or hold bytes its encoding can't read, and values the table's column can't hold, each with the reason.
 
 To keep the result, choose **Save report…**. It compares the pair again and writes every difference to a CSV file, not only the ones listed.
 

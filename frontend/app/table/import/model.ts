@@ -17,6 +17,8 @@ export interface ParquetSource {
 /** Layout is how a file's text is read into rows of a field per source column. */
 export interface Layout {
   format: Format;
+  /** encoding is the name a browser's TextDecoder knows it by. */
+  encoding: string;
   delimiter: string;
   /** header says a CSV file's first row names its columns. */
   header: boolean;
@@ -29,15 +31,18 @@ export type Mapping = { source: string; column: string | null }[];
  * sniff tells a file's layout from its name and its start: Parquet's begins with its own mark, JSON with a bracket or
  * a brace, and anything else is CSV.
  */
-export function sniff(name: string, head: string): Layout {
+export function sniff(
+  name: string,
+  { text: head, encoding }: { text: string; encoding: string },
+): Layout {
   if (/\.parquet$/i.test(name) || /^PAR[1E]/.test(head)) {
-    return { format: "parquet", delimiter: ",", header: true };
+    return { format: "parquet", encoding, delimiter: ",", header: true };
   }
   const first = head.replace(/^﻿/, "").trimStart()[0];
   if (first === "[" || first === "{") {
-    return { format: "json", delimiter: ",", header: true };
+    return { format: "json", encoding, delimiter: ",", header: true };
   }
-  return { format: "csv", delimiter: detectDelimiter(head), header: true };
+  return { format: "csv", encoding, delimiter: detectDelimiter(head), header: true };
 }
 
 function unique(names: string[]): string[] {
@@ -115,7 +120,7 @@ export async function scan(
   }
   let header: Field[] | undefined;
   const first: Field[][] = [];
-  for await (const rows of parseCsv(text, layout.delimiter)) {
+  for await (const rows of parseCsv(text, layout.delimiter, layout.header)) {
     for (const row of rows) {
       while (values.length < row.length) {
         values.push(noValues());
@@ -153,7 +158,7 @@ export async function* records(
     return;
   }
   let header = layout.header;
-  for await (const rows of parseCsv(text, layout.delimiter)) {
+  for await (const rows of parseCsv(text, layout.delimiter, layout.header)) {
     const data = header ? rows.slice(1) : rows;
     header = false;
     if (data.length > 0) {

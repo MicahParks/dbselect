@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/binary"
 	"slices"
+	"strings"
 	"testing"
 	"unicode/utf8"
 )
@@ -29,6 +30,45 @@ func tableOf(version byte, fields [][3]byte, record string) []byte {
 	}
 	out[len(out)-1] = 0x0D
 	return append(out, record...)
+}
+
+// endless is a memo file of one letter that no mark ends, and counts what is read of it.
+type endless struct{ read int64 }
+
+func (e *endless) ReadAt(p []byte, at int64) (int, error) {
+	e.read += int64(len(p))
+	for i := range p {
+		p[i] = 'a'
+	}
+	if at == 0 && len(p) >= 4 {
+		copy(p, []byte{1, 0, 0, 0})
+	}
+	return len(p), nil
+}
+
+// TestBudget reads many rows that point at one memo without an end.
+func TestBudget(t *testing.T) {
+	record := strings.Repeat(" ", 10) + "1"
+	file := tableOf(0x83, [][3]byte{{'M', 10, 0}}, record)
+	table, err := Read(bytes.NewReader(file), int64(len(file)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	from := new(endless)
+	memos, err := OpenMemos(from, 1<<30, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	text, _ := EncodingOf("windows-1252")
+	budget := memos.Budget()
+	for range 400 {
+		if _, state, _ := table.Value(nil, []byte(record), &table.Fields[0], text, memos, &budget); state == Given {
+			t.Fatal("a memo without an end was read")
+		}
+	}
+	if most := 4 * memos.Budget(); from.read > most {
+		t.Errorf("400 rows read %d MB of it, over %d", from.read>>20, most>>20)
+	}
 }
 
 func TestNamed(t *testing.T) {

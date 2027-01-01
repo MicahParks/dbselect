@@ -185,7 +185,7 @@ func TestDBF(t *testing.T) {
 				" "+little(6)+little(2460371)+little(500)+cost+rate+"     \x00"+"a \x00\x00\x00\x02"+"   "+little(0)+little(0)+"\x01\x01"+"\x1B"),
 			beside:  map[string]string{"A.FPT": blocks(64, be32(20)+"\x00\x00\x00\x40"+strings.Repeat("\x00", 504), map[int]string{8: be32(1) + be32(3) + "caf", 9: be32(2) + be32(2048) + strings.Repeat("\x00", 2048)})},
 			version: "Visual FoxPro", detected: "windows-1252", from: "the file",
-			columns: []string{"ID integer", "AT timestamp", "COST real", "RATE real", "SHORT text", "BOTH text", "MAYBE text", "NOTES text", "PHOTO text", "RAW text"},
+			columns: []string{"ID integer", "AT timestamp", "COST decimal", "RATE real", "SHORT text", "BOTH text", "MAYBE text", "NOTES text", "PHOTO text", "RAW text"},
 			want: []string{
 				"1: '-2' '2024-03-01 14:30:00' '12.3456' '0.1' 'abc' 'sixsix' '' 'caf' NULL NULL <binary, 2,048 bytes> <binary, 2 bytes>",
 				"2: '5' NULL '-0.0005' '0.1' 'sixsix' NULL 'xy' NULL NULL NULL <binary, 2 bytes>",
@@ -211,7 +211,7 @@ func TestDBF(t *testing.T) {
 		"no rows": {text: dbfOf(3, 1, three[:1]), version: "dBASE III", detected: "cp437", from: "the file", columns: []string{"NAME text"}},
 		"digits past a float": {
 			text: dbfOf(3, 1, []dbfField{{name: "N", kind: 'N', width: 20}}, "  1234567890123456789", " 98765432109876543210"), version: "dBASE III", detected: "cp437", from: "the file",
-			columns: []string{"N integer"}, want: []string{"1: '1234567890123456789'", "2: '98765432109876543210'"},
+			columns: []string{"N decimal"}, want: []string{"1: '1234567890123456789'", "2: '98765432109876543210'"},
 		},
 	} {
 		t.Run(name, func(t *testing.T) {

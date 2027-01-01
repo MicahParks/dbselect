@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"unicode/utf8"
 )
 
@@ -200,7 +201,8 @@ func columnNames(header [][]byte, width int) []string {
 		name := fmt.Sprintf("column_%d", i+1)
 		if i < len(header) {
 			if given := bytes.TrimSpace(header[i]); len(given) > 0 {
-				name = string(given)
+				// No database takes a zero byte in a name.
+				name = strings.ReplaceAll(string(given), "\x00", "\uFFFD")
 			}
 		} else if header != nil {
 			name = fmt.Sprintf("extra_%d", i+1-len(header))

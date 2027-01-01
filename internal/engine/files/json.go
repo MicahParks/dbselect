@@ -83,6 +83,8 @@ type jsonFile struct {
 	layout, detected *dbselectv1.JsonLayout
 	arrays           []*dbselectv1.JsonArray
 	size             int64
+	// cut says that the file ends before its one object does.
+	cut bool
 }
 
 func openJSON(path, name string, given *dbselectv1.JsonLayout) (*csvTable, error) {
@@ -264,10 +266,11 @@ func lineOf(raw []byte) bool {
 
 // inside looks for the arrays in a file of one object: the one that holds the most objects gives the rows.
 func (j *jsonFile) inside(file io.ReaderAt, start int64) (*dbselectv1.JsonLayout, int64, error) {
-	found, err := jsonfile.Arrays(io.NewSectionReader(file, start, j.size-start), searchedBytes)
+	found, ended, err := jsonfile.Arrays(io.NewSectionReader(file, start, j.size-start), searchedBytes)
 	if err != nil {
 		return nil, 0, err
 	}
+	j.cut = !ended && j.size-start <= searchedBytes
 	best := -1
 	for i, a := range found {
 		j.arrays = append(j.arrays, dbselectv1.JsonArray_builder{Path: &a.Path, Elements: proto.Uint64(uint64(a.Elements)), Objects: proto.Uint64(uint64(a.Objects))}.Build())
@@ -285,7 +288,7 @@ func (j *jsonFile) inside(file io.ReaderAt, start int64) (*dbselectv1.JsonLayout
 }
 
 func (j *jsonFile) starts(file io.ReaderAt, start int64) []int64 {
-	found, _ := jsonfile.Arrays(io.NewSectionReader(file, start, j.size-start), searchedBytes)
+	found, _, _ := jsonfile.Arrays(io.NewSectionReader(file, start, j.size-start), searchedBytes)
 	out := make([]int64, len(j.arrays))
 	for i := range out {
 		if i < len(found) {
@@ -502,6 +505,11 @@ func (j *jsonFile) describe(t *csvTable, out *dbselectv1.OpenFile_builder) {
 	}
 	add(jsonTwice, "A key twice in one object", "The last is used.")
 	add(jsonUnreadable, "Text that is not all characters", "What does not read as UTF-8 is shown as \uFFFD.")
+	if j.cut && s.Done && s.Err == nil {
+		out.Issues = append(out.Issues, dbselectv1.FileIssue_builder{
+			Id: new("cut"), Title: new("The file is cut short"), Detail: new("It ends before its object does. This array is whole, and what followed it is not in the file."), Count: proto.Uint64(1),
+		}.Build())
+	}
 }
 
 func (*jsonFile) issue(kind csvfile.ProblemKind) string {

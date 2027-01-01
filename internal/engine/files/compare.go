@@ -185,10 +185,18 @@ func (t *csvTable) readWritten(ctx context.Context, where *filedb.RowSet, column
 	})
 }
 
+const unreadBytes = "it has bytes its encoding cannot read"
+
 // malformed says why a row's fields may stand under other columns than their own, or not read as they were written.
 func (t *csvTable) malformed(r *csvfile.Row, fields int) string {
 	if t.format != nil {
-		return t.format.malformed(r)
+		if why := t.format.malformed(r); why != "" {
+			return why
+		}
+		if slices.ContainsFunc(r.Problems(), func(p csvfile.CellProblem) bool { return t.format.issue(p.Kind) == "unreadable" }) {
+			return unreadBytes
+		}
+		return ""
 	}
 	n := r.Len()
 	extra := false
@@ -200,7 +208,7 @@ func (t *csvTable) malformed(r *csvfile.Row, fields int) string {
 	case n < fields, extra:
 		return fmt.Sprintf("it has %d fields where the file has %d columns", n, fields)
 	case !r.Readable():
-		return "it has bytes its encoding cannot read"
+		return unreadBytes
 	}
 	return ""
 }

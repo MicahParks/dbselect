@@ -6,8 +6,8 @@ import { describe, expect, it } from "vitest";
 import { CsvParser, detectDelimiter, parseCsv, type Field } from "./csv";
 import { pieces } from "./pieces";
 
-function whole(text: string, delimiter = ","): Field[][] {
-  const parser = new CsvParser(delimiter);
+function whole(text: string, delimiter = ",", header = true): Field[][] {
+  const parser = new CsvParser(delimiter, header);
   return [...parser.push(text), ...parser.end()];
 }
 
@@ -19,7 +19,11 @@ describe("CsvParser", () => {
       text: "a\r\nb\rc\nd",
       want: [["a"], ["b"], ["c"], ["d"]],
     },
-    "blank lines are no rows": { text: "a\n\n\r\nb\n\n", want: [["a"], ["b"]] },
+    "blank lines are no rows": { text: "\na,b\n\n\r\nc,d\n\n", want: [["a", "b"], ["c", "d"]] }, // prettier-ignore
+    "a blank line under one column's header is a row of no value": {
+      text: "\nname\nAnn\n\nBob\r\n\r\n",
+      want: [["name"], ["Ann"], [null], ["Bob"], [null]],
+    },
     "an empty field is null, a quoted empty one a string": {
       text: 'a,,""\n,\n',
       want: [["a", null, ""], [null, null]], // prettier-ignore
@@ -61,7 +65,7 @@ describe("CsvParser", () => {
   ) as { name: string; text: string; delimiter: string; rows: Field[][] }[];
   for (const { name, text, delimiter, rows } of shared) {
     it(`as a file opened: ${name}`, () => {
-      expect(whole(text, delimiter)).toEqual(rows);
+      expect(whole(text, delimiter, false)).toEqual(rows);
     });
   }
 

@@ -215,17 +215,24 @@ func TestPages(t *testing.T) {
 func TestSecrets(t *testing.T) {
 	const secret = "hunter2"
 	for name, dump := range map[string]string{
-		"role":              pgHead + "CREATE TABLE a.t (id integer);\nCREATE ROLE ann;\nALTER ROLE ann WITH LOGIN PASSWORD 'SCRAM-hunter2';\n" + pgTail,
-		"user mapping":      pgHead + "CREATE TABLE a.t (id integer);\nCREATE USER MAPPING FOR ann SERVER far OPTIONS (\n    password 'hunter2',\n    \"user\" 'ann'\n);\n" + pgTail,
-		"subscription":      pgHead + "CREATE TABLE a.t (id integer);\nCREATE SUBSCRIPTION s CONNECTION 'host=x password=hunter2' PUBLICATION p WITH (connect = false);\n" + pgTail,
-		"escaped string":    pgHead + "CREATE TABLE a.t (id integer);\nCREATE SUBSCRIPTION s CONNECTION E'host=x password=\\'hunter2\\'' PUBLICATION p;\n" + pgTail,
-		"dollar quoted":     pgHead + "CREATE TABLE a.t (id integer);\nCREATE USER MAPPING FOR ann SERVER far OPTIONS (password $$hunter2$$);\n" + pgTail,
-		"MySQL user":        myHead + "CREATE TABLE `t` (`id` int);\nCREATE USER `ann`@`%` IDENTIFIED WITH 'x' AS 'hunter2';\nGRANT ALL ON *.* TO `ann`@`%` IDENTIFIED BY PASSWORD 'hunter2';\nSET PASSWORD FOR ann = 'hunter2';\n" + myTail,
-		"MySQL replica":     myHead + "CREATE TABLE `t` (`id` int);\nCHANGE MASTER TO MASTER_HOST='x', MASTER_PASSWORD='hunter2';\n" + myTail,
-		"MySQL server":      myHead + "CREATE TABLE `t` (`id` int);\nCREATE SERVER s FOREIGN DATA WRAPPER mysql OPTIONS (USER 'a', PASSWORD 'hunter2');\n" + myTail,
-		"psql's connect":    pgHead + "CREATE TABLE a.t (id integer);\n\\connect postgresql://ann:hunter2@host/db\n\\connect \"dbname=x password=hunter2\"\nCREATE ROLE b PASSWORD 'x';\n" + pgTail,
-		"MySQL's own table": myHead + "USE `mysql`;\nCREATE TABLE `user` (`Host` char(3), `User` char(3), `authentication_string` text);\nINSERT INTO `user` VALUES ('a','b','hunter2'),('a','b','c','hunter2');\n" + myTail,
-		"cut":               pgHead + "CREATE TABLE a.t (id integer);\nALTER ROLE ann WITH PASSWORD 'hunter2",
+		"role":                 pgHead + "CREATE TABLE a.t (id integer);\nCREATE ROLE ann;\nALTER ROLE ann WITH LOGIN PASSWORD 'SCRAM-hunter2';\n" + pgTail,
+		"user mapping":         pgHead + "CREATE TABLE a.t (id integer);\nCREATE USER MAPPING FOR ann SERVER far OPTIONS (\n    password 'hunter2',\n    \"user\" 'ann'\n);\n" + pgTail,
+		"subscription":         pgHead + "CREATE TABLE a.t (id integer);\nCREATE SUBSCRIPTION s CONNECTION 'host=x password=hunter2' PUBLICATION p WITH (connect = false);\n" + pgTail,
+		"escaped string":       pgHead + "CREATE TABLE a.t (id integer);\nCREATE SUBSCRIPTION s CONNECTION E'host=x password=\\'hunter2\\'' PUBLICATION p;\n" + pgTail,
+		"dollar quoted":        pgHead + "CREATE TABLE a.t (id integer);\nCREATE USER MAPPING FOR ann SERVER far OPTIONS (password $$hunter2$$);\n" + pgTail,
+		"MySQL user":           myHead + "CREATE TABLE `t` (`id` int);\nCREATE USER `ann`@`%` IDENTIFIED WITH 'x' AS 'hunter2';\nGRANT ALL ON *.* TO `ann`@`%` IDENTIFIED BY PASSWORD 'hunter2';\nSET PASSWORD FOR ann = 'hunter2';\n" + myTail,
+		"MySQL replica":        myHead + "CREATE TABLE `t` (`id` int);\nCHANGE MASTER TO MASTER_HOST='x', MASTER_PASSWORD='hunter2';\n" + myTail,
+		"MySQL server":         myHead + "CREATE TABLE `t` (`id` int);\nCREATE SERVER s FOREIGN DATA WRAPPER mysql OPTIONS (USER 'a', PASSWORD 'hunter2');\n" + myTail,
+		"psql's connect":       pgHead + "CREATE TABLE a.t (id integer);\n\\connect postgresql://ann:hunter2@host/db\n\\connect \"dbname=x password=hunter2\"\nCREATE ROLE b PASSWORD 'x';\n" + pgTail,
+		"MySQL's own table":    myHead + "USE `mysql`;\nCREATE TABLE `user` (`Host` char(3), `User` char(3), `authentication_string` text);\nINSERT INTO `user` VALUES ('a','b','hunter2'),('a','b','c','hunter2');\n" + myTail,
+		"a database's setting": pgHead + "CREATE TABLE a.t (id integer);\nALTER DATABASE x SET \"app.settings.jwt_secret\" TO 'hunter2';\nALTER DATABASE x SET app.secret_key_v2 = E'it''s hunter2';\n" + pgTail,
+		"a role's setting":     pgHead + "CREATE TABLE a.t (id integer);\nALTER ROLE ann IN DATABASE x SET \"pgrst.jwt_secret\" TO 'hunter2';\n" + pgTail,
+		"a session's setting":  pgHead + "CREATE TABLE a.t (id integer);\nSELECT pg_catalog.set_config('app.password', 'hunter2', false);\nSET app.api_key = 'hunter2';\n" + pgTail,
+		"a trigger's header":   pgHead + "CREATE TABLE a.t (id integer);\nCREATE TRIGGER h AFTER INSERT ON a.t FOR EACH ROW EXECUTE FUNCTION f.http_request('https://x.co/f', 'POST', '{\"Content-type\":\"application/json\",\"Authorization\":\"Bearer hunter2hunter2\"}', '{}', '1000');\n" + pgTail,
+		"a routine's headers":  pgHead + "CREATE TABLE a.t (id integer);\nCREATE FUNCTION a.h() RETURNS void LANGUAGE sql AS $$ select net.http_post('https://x', headers := '{\"apikey\": \"hunter2\", \"Authorization\": \"Basic hunter2hunter2\"}'::jsonb || jsonb_build_object('Authorization', 'hunter2', 'x-api-key', 'hunter2')) $$;\n" + pgTail,
+		"comments":             pgHead + "CREATE TABLE a.t (id integer);\nCOMMENT ON TABLE a.t IS 'password: hunter2';\nCOMMENT ON COLUMN a.t.id IS 'see https://ann:hunter2@host/';\n" + pgTail,
+		"MySQL's comments":     myHead + "CREATE TABLE `t` (`id` int COMMENT 'token=hunter2') COMMENT='password: hunter2';\n" + myTail,
+		"cut":                  pgHead + "CREATE TABLE a.t (id integer);\nALTER ROLE ann WITH PASSWORD 'hunter2",
 	} {
 		t.Run(name, func(t *testing.T) {
 			d := dumpOf(t, "a.sql", []byte(dump))
@@ -241,7 +248,7 @@ func TestSecrets(t *testing.T) {
 				fmt.Fprintln(&shown, o.Definition())
 			}
 			for _, table := range d.Tables() {
-				fmt.Fprintln(&shown, table.Definition())
+				fmt.Fprintln(&shown, table.Definition(), table.Comment(), table.ColumnsNow(), table.Database, d.Status().Database)
 				rows, _ := texts(t, table)
 				fmt.Fprintln(&shown, rows)
 			}
@@ -252,6 +259,41 @@ func TestSecrets(t *testing.T) {
 				t.Errorf("nothing says that a secret is hidden: %v", s.Counts)
 			}
 		})
+	}
+}
+
+// TestClearText keeps what is no secret, and is the same when it is cleared again.
+func TestClearText(t *testing.T) {
+	const h = Hidden
+	for text, want := range map[string]string{
+		"SELECT * FROM t WHERE author = 'ann' AND token_type = 'x'": "SELECT * FROM t WHERE author = 'ann' AND token_type = 'x'",
+		"password text DEFAULT 'x' NOT NULL":                        "password text DEFAULT 'x' NOT NULL",
+		"SET search_path TO 'a'; -- the password":                   "SET search_path TO 'a'; -- the password",
+		"see https://host:8080/a@b":                                 "see https://host:8080/a@b",
+		"p := 'host=x password=abc'":                                "p := 'host=x password=" + h + "'",
+		`{"db_password": "a b", "n": 1}`:                            `{"db_password": ` + h + `, "n": 1}`,
+		"redis://:abc@host/0":                                       "redis://:" + h + "@host/0",
+		"SET x.auth_url = 'a', x = 'b'":                             "SET x.auth_url = '" + h + "', x = 'b'",
+	} {
+		got := string(clearText([]byte(text)))
+		if got != want {
+			t.Errorf("%s is shown as %s, want %s", text, got, want)
+		}
+		if again := string(clearText([]byte(got))); again != got {
+			t.Errorf("%s is then shown as %s", got, again)
+		}
+	}
+}
+
+func TestConnected(t *testing.T) {
+	for args, want := range map[string]string{
+		"db": "db", "db ann host 5432": "db", `"a ""b"""`: `a "b"`, `-reuse-previous=on "dbname='it\'s = x'"`: "it's = x",
+		"postgresql://ann:hunter2@host/prod?sslmode=require": "prod", "postgresql://ann:hunter2@host": "", "postgresql://ann:%zz@host/prod": "",
+		`"host=db password=hunter2 dbname=x"`: "x", "host=db password=hunter2": "", "": "",
+	} {
+		if got := connected(args); got != want {
+			t.Errorf("%s connects to %q, want %q", args, got, want)
+		}
 	}
 }
 

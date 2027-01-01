@@ -8,6 +8,8 @@ import (
 	"os"
 	"runtime"
 	"slices"
+
+	"github.com/MicahParks/dbselect/internal/infile"
 )
 
 // Content is a file whose rows are not CSV's: the bytes they are in, and what reads them. It is paged, filtered,
@@ -176,15 +178,12 @@ func OpenContent(path string, of func(file *os.File, stat os.FileInfo) (Content,
 	o.Workers = cmp.Or(o.Workers, runtime.GOMAXPROCS(0))
 	o.Memory = cmp.Or(o.Memory, defaultMemory)
 	o.piece = cmp.Or(o.piece, pieceSize)
-	file, err := os.Open(path)
+	file, stat, err := infile.Open(path)
 	if err != nil {
 		return nil, err
 	}
-	f := &File{path: path, file: file, options: o, grown: make(chan struct{}), indexed: make(chan struct{})}
-	if f.stat, err = file.Stat(); err == nil && !f.stat.Mode().IsRegular() {
-		err = errNotFile
-	}
-	if err == nil && f.stat.Size() == 0 {
+	f := &File{path: path, file: file, stat: stat, options: o, grown: make(chan struct{}), indexed: make(chan struct{})}
+	if f.stat.Size() == 0 {
 		err = ErrEmpty
 	}
 	var content Content
@@ -213,7 +212,9 @@ func OpenContent(path string, of func(file *os.File, stat os.FileInfo) (Content,
 // far.
 func (f *File) newBuffer() *buffer {
 	if f.content == nil {
-		return newBuffer(f.layout)
+		b := newBuffer(f.layout)
+		b.narrow = f.fields == 1
+		return b
 	}
 	b := &buffer{decoder: decoder{codec: codec{unit: 1}}, foreign: f.content.Reader()}
 	b.cells.fixed, b.cells.named = true, f.content.Names == nil

@@ -121,6 +121,9 @@ func (m *member) open(ctx context.Context, at int64) (io.ReadCloser, int64, erro
 	if m.tar != nil {
 		file = m.tar.file
 	} else {
+		if err := m.changed(); err != nil {
+			return nil, 0, err
+		}
 		f, err := os.Open(m.path)
 		if err != nil {
 			return nil, 0, err

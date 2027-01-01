@@ -27,7 +27,7 @@ const orders = [
 ];
 
 /** csvFiles writes files under the test's own folder and gives their paths. */
-function csvFiles(folder: string, files: Record<string, string>): string[] {
+function csvFiles(folder: string, files: Record<string, string | Buffer>): string[] {
   mkdirSync(folder, { recursive: true });
   return Object.entries(files).map(([name, text]) => {
     writeFileSync(`${folder}/${name}`, text);
@@ -163,6 +163,25 @@ test("a CSV file is read another way, and again once it changed on disk", async 
   await expect(page.getByText("prices.csv is no longer on disk.")).toBeVisible();
   await page.getByRole("button", { name: "Close file" }).click();
   await expect(page).toHaveURL(/\/connect/);
+});
+
+test("a CSV file whose encoding is guessed says so, and takes another", async ({
+  page,
+}, testInfo) => {
+  const [path] = csvFiles(testInfo.outputPath("files"), {
+    "cafes.csv": Buffer.from("name,dish\nAndré,crème brûlée\nZoë,pâté\n", "latin1"),
+  }) as [string];
+  await page.goto("/connect");
+  await openFiles(page, [path]);
+  await expect(cell(page, "crème brûlée")).toBeVisible();
+  await expect(page.getByRole("button", { name: "comma · Windows-1252" })).toBeVisible();
+  await page.getByRole("button", { name: "encoding guessed" }).click();
+  const dialog = openDialog(page, "Read cafes.csv as");
+  await dialog.getByRole("combobox", { name: "Encoding" }).click();
+  await page.getByRole("option", { name: "Windows-1250", exact: true }).click();
+  await dialog.getByRole("button", { name: "Read again" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "encoding guessed" })).toHaveCount(0);
 });
 
 test("open files are saved as a connection, and one is added to them and closed", async ({
