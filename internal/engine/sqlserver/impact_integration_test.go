@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -111,6 +112,18 @@ var impactCases = map[string]et.ImpactCase{
 	"change a view":     {Table: "v", Change: dbselectv1.TableChange_builder{SetViewQuery: new("SELECT id FROM impact.parent WHERE id > 1")}.Build()},
 }
 
+// anyEdition are the cases with statements for a gentler way on an edition that makes no change online.
+var anyEdition = []string{"add a column of a constant", "add a column of now", "add a column of random UUIDs", "add a column of (max)", "add a check", "add a foreign key"}
+
+func editionOf(t *testing.T, db *DB) int {
+	t.Helper()
+	var edition int
+	if err := db.db.QueryRowContext(t.Context(), "SELECT CAST(SERVERPROPERTY('EngineEdition') AS INT)").Scan(&edition); err != nil {
+		t.Fatal(err)
+	}
+	return edition
+}
+
 func runAll(t *testing.T, db *sql.DB, statements ...string) {
 	t.Helper()
 	for _, s := range statements {
@@ -122,14 +135,19 @@ func runAll(t *testing.T, db *sql.DB, statements ...string) {
 
 // TestImpact makes each change in a transaction and reads, before it is taken back, the lock the session holds on the
 // table, the pages it read, and the log it wrote, and whether another session's read and write wait for it. It runs
-// alone: a busy server forgets a statement's plan, and to compile it again reads pages too.
+// alone: a busy server forgets a statement's plan, and to compile it again reads pages too. The suite's servers are
+// Developer: for Standard or Express, set the URL to a server run with that MSSQL_PID.
 func TestImpact(t *testing.T) {
 	eachServer(t, func(t *testing.T, _, url string) {
 		db := openAs(t, owned(t, url), "dbselect")
 		runAll(t, db.db, impactSetup...)
 		t.Cleanup(func() { runAll(t, db.db, append(impactDrop[:2:2], "DROP SCHEMA impact")...) })
+		edition := editionOf(t, db)
 		for name, c := range impactCases {
 			t.Run(name, func(t *testing.T) {
+				if edition != enterprise {
+					c.Gentle = slices.Contains(anyEdition, name)
+				}
 				if c.Table == "" {
 					c.Table = "t"
 				}
@@ -244,7 +262,7 @@ SELECT COALESCE((SELECT SUM(used_page_count) FROM sys.dm_db_partition_stats WHER
 }
 
 // TestImpactOnline builds an index as Apply does and online, on a table that takes a while, and has another session
-// write to the table, or read it, meanwhile.
+// write to the table, or read it, meanwhile. An edition that builds none online refuses the statement, and is offered none.
 func TestImpactOnline(t *testing.T) {
 	eachServer(t, func(t *testing.T, _, url string) {
 		db := openAs(t, url, "dbselect")
@@ -254,6 +272,22 @@ func TestImpactOnline(t *testing.T) {
 			"CREATE TABLE dbo.impact_large (id INT IDENTITY(1, 1) PRIMARY KEY, touched INT, pad CHAR(200) NOT NULL DEFAULT CONVERT(CHAR(36), NEWID()))",
 			"INSERT INTO dbo.impact_large (touched) SELECT TOP 400000 0 FROM sys.all_columns a CROSS JOIN sys.all_columns b")
 		impact := et.Judge(t, db, "dbo", "impact_large", et.AddIndex("impact_i", false, "pad")).GetChanges()[0]
+		if editionOf(t, db) != enterprise {
+			if got := impact.GetGentler(); len(got.GetStatements()) > 0 || !strings.Contains(got.GetAdvice(), "needs Enterprise") {
+				t.Errorf("it offers %v", got)
+			}
+			for _, s := range []string{
+				"CREATE INDEX impact_i ON dbo.impact_large (pad) WITH (ONLINE = ON)",
+				"ALTER TABLE dbo.impact_large ALTER COLUMN touched BIGINT WITH (ONLINE = ON)",
+				"ALTER TABLE dbo.impact_large ADD UNIQUE (touched, id) WITH (ONLINE = ON)",
+			} {
+				var refused mssql.Error
+				if _, err := db.db.ExecContext(t.Context(), s); !errors.As(err, &refused) || refused.Number != 1712 {
+					t.Errorf("%s: %v, want it refused for the edition", s, err)
+				}
+			}
+			return
+		}
 		online := impact.GetGentler().GetStatements()[0]
 		plain := strings.TrimSuffix(online, " WITH (ONLINE = ON);")
 		const read, write = "SELECT touched FROM dbo.impact_large WHERE id = 1", "UPDATE dbo.impact_large SET touched = 1 WHERE id = 1"

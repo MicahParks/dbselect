@@ -15,10 +15,16 @@ const keyVersion = "version"
 type LaterError struct {
 	// Version last used the file at Path, and Build is this dbSelect.
 	Version, Build, Path string
+	// Previous is the copy of the file from before that version, empty where Build cannot open one.
+	Previous string
 }
 
 func (e *LaterError) Error() string {
-	return fmt.Sprintf("this is dbSelect %s, and the newer %s last used its config file, %s. Install %s or later, or move the file away to start without the connections and settings it holds", e.Build, e.Version, e.Path, e.Version)
+	instead := "move the file away to start without the connections and settings it holds"
+	if e.Previous != "" {
+		instead = fmt.Sprintf("put %s in the file's place: it is the file from before %s, without its passwords", e.Previous, e.Version)
+	}
+	return fmt.Sprintf("this is dbSelect %s, and the newer %s last used its config file, %s. Install %s or later, or %s", e.Build, e.Version, e.Path, e.Version, instead)
 }
 
 // fileVersion is the version a file names, read alone, before the keys a later build may have written.

@@ -63,7 +63,7 @@ func (*DB) MigrationWords() engine.MigrationWords {
 		},
 		Runs: []string{
 			"It runs in one transaction: where the database refuses a statement, nothing of it stays.",
-			"Run sqlcmd with -b, since it goes on after an error and says nothing of one as it ends, with -x, since no $( in this is a variable, and with -f 65001 before -i, since this is UTF-8.",
+			"Run sqlcmd with -b, since it goes on after an error and says nothing of one as it ends, with -x, since no $( in this is a variable, and with -f 65001 before -i, since this is UTF-8. The sqlcmd written in Go has no -f and needs none.",
 		},
 		Last:  true,
 		Names: engine.GivenName,

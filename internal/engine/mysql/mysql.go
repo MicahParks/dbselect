@@ -218,7 +218,7 @@ func (d *DB) Describe(err error) *dbselectv1.QueryError {
 }
 
 func describe(err error) *dbselectv1.QueryError {
-	if errors.Is(err, errSettings) {
+	if errors.Is(err, errSettings) || errors.Is(err, errNotHeld) {
 		return dbselectv1.QueryError_builder{Message: proto.String(err.Error())}.Build()
 	}
 	var refused *mysql.MySQLError
@@ -278,7 +278,17 @@ func (dr Driver) open(ctx context.Context, p engine.Params, setup ...string) (en
 	if err := d.db.QueryRowContext(ctx, infoSQL).Scan(&version, &database, &user, &privileged, &mode); err != nil {
 		_ = d.db.Close()
 		tunnel.Close()
+		if p.ReadOnly {
+			err = refusedReading(err)
+		}
 		return nil, err
+	}
+	if p.ReadOnly {
+		if err := holdsReading(ctx, d.db, version); err != nil {
+			_ = d.db.Close()
+			tunnel.Close()
+			return nil, err
+		}
 	}
 	d.syntax = syntaxOfMode(mode)
 	host, port, _ := net.SplitHostPort(cfg.Addr)
@@ -350,13 +360,13 @@ func (d *DB) wrap() engine.DB {
 }
 
 // infoSQL describes the session. A login is privileged when it holds a global privilege that reads or writes the
-// server's files or ends other sessions.
+// server's files or ends other sessions. Its account is read in a table of its own, since Vitess drops the connection
+// at a function in a subquery's WHERE.
 const infoSQL = `
 SELECT VERSION(), DATABASE(), CURRENT_USER(), EXISTS (
-    SELECT 1 FROM information_schema.USER_PRIVILEGES
-    WHERE GRANTEE = CONCAT('''', LEFT(CURRENT_USER(), CHAR_LENGTH(CURRENT_USER()) - CHAR_LENGTH(SUBSTRING_INDEX(CURRENT_USER(), '@', -1)) - 1),
-                           '''@''', SUBSTRING_INDEX(CURRENT_USER(), '@', -1), '''')
-      AND PRIVILEGE_TYPE IN ('FILE', 'SUPER', 'CONNECTION_ADMIN', 'CONNECTION ADMIN')
+    SELECT 1 FROM information_schema.USER_PRIVILEGES JOIN (SELECT CURRENT_USER() AS who) me
+    ON GRANTEE = CONCAT('''', LEFT(who, CHAR_LENGTH(who) - CHAR_LENGTH(SUBSTRING_INDEX(who, '@', -1)) - 1), '''@''', SUBSTRING_INDEX(who, '@', -1), '''')
+    WHERE PRIVILEGE_TYPE IN ('FILE', 'SUPER', 'CONNECTION_ADMIN', 'CONNECTION ADMIN')
 ), @@SESSION.sql_mode`
 
 // runDatabasesSQL lists the databases the login may read, the system's own left out.

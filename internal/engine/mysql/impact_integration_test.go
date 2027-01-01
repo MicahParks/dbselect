@@ -298,11 +298,13 @@ func TestImpactVersions(t *testing.T) {
 			t.Cleanup(func() { run("DROP TABLE IF EXISTS " + table) })
 			run("CREATE TABLE " + table + " (id INT PRIMARY KEY)")
 			run("INSERT INTO " + table + " VALUES (1)")
-			for i := range maxVersions {
+			a := assessing{}
+			_, _ = fmt.Sscanf(db.info.ServerVersion, "%d.%d.%d", &a.major, &a.minor, &a.patch)
+			for i := range a.maxVersions() {
 				run(fmt.Sprintf("ALTER TABLE %s ADD COLUMN c%d INT, ALGORITHM=INSTANT", table, i))
 			}
 			root := rootOf(t, server.env)
-			if got := rowVersions(t.Context(), root, schema, table); got != maxVersions {
+			if got := rowVersions(t.Context(), root, schema, table); got != a.maxVersions() {
 				t.Fatalf("it counts %d versions", got)
 			}
 			got := measureImpact(t, db, root, table, "ALTER TABLE "+table+" ADD COLUMN last INT")

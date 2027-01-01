@@ -63,9 +63,10 @@ func (d *DB) count(ctx context.Context, rel, where string, args []any, threshold
 }
 
 // estimate asks the optimizer how many rows the browse would read: the rows of its plan's first step, scaled by
-// the share the conditions keep where the server reports one. MariaDB reports none.
+// the share the conditions keep where the server reports one. MariaDB reports none. The format is named since MySQL 9.7
+// answers its tree unless asked.
 func (d *DB) estimate(ctx context.Context, rel, where string, args []any) (float64, bool) {
-	plan, err := d.ReadAll(ctx, d.db, "EXPLAIN SELECT * FROM "+rel+where, args...)
+	plan, err := d.ReadAll(ctx, d.db, "EXPLAIN FORMAT=TRADITIONAL SELECT * FROM "+rel+where, args...)
 	if err != nil || len(plan.GetRows()) == 0 {
 		return 0, false
 	}

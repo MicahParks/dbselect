@@ -397,3 +397,19 @@ func TestOutgrown(t *testing.T) {
 		})
 	}
 }
+
+func TestNotSaved(t *testing.T) {
+	tests := map[string]struct{ name, want string }{
+		"its own":            {"prod", `the password of "prod" was not saved`},
+		"its AI login's":     {secret.AILogin("prod"), `the password of the AI login of "prod" was not saved`},
+		"its SSH key's":      {secret.SSHPassphrase("prod"), `the SSH key passphrase of "prod" was not saved`},
+		"its SSH password's": {secret.SSHPassword("prod"), `the SSH password of "prod" was not saved`},
+	}
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			if got := NotSaved(tc.name, secret.ErrNoAnswer).Error(); !strings.HasPrefix(got, tc.want) {
+				t.Errorf("%q, want %q", got, tc.want)
+			}
+		})
+	}
+}

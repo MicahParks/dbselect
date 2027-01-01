@@ -87,7 +87,7 @@ type assessing struct {
 }
 
 // Assess judges by rules TestImpact measures: the lock each change held, the pages it read, and the log it wrote. It
-// measures them on Developer edition, which does what Enterprise does.
+// measures them on Developer edition, which does what Enterprise does, and holds on Standard and Express.
 func (d *DB) Assess(ctx context.Context, schema, name string, changes []*dbselectv1.TableChange) (*dbselectv1.TableImpact, error) {
 	a := assessing{d: d, schema: schema, name: name, rel: quote(schema, name), columns: map[string]impactColumn{}, indexes: map[string]int{}}
 	var id int
@@ -265,7 +265,7 @@ func (a assessing) addColumn(c *dbselectv1.ColumnSpec) *dbselectv1.ChangeImpact 
 	case large:
 		return engine.Gentler(works(rewrites, "A column of a (max) type with a default is written into every row."), advice, gentler...)
 	case a.engineEdition != enterprise:
-		return engine.Gentler(engine.NotKnown("Only Enterprise edition is known to add a NOT NULL column without writing every row, and this server is "+a.edition+"."), advice, gentler...)
+		return engine.Gentler(works(rewrites, "Only Enterprise edition adds a NOT NULL column without writing every row again, and this server is "+a.edition+"."), advice, gentler...)
 	}
 	return instant()
 }

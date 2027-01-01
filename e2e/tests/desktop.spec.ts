@@ -35,7 +35,9 @@ import {
 import {
   appMenu,
   chooseEngine,
+  checkedChanges,
   connectOnce,
+  connectionMenu,
   databaseTools,
   exportChart,
   listening,
@@ -371,7 +373,7 @@ test("the OS file dialog opens several CSV files together", async ({}, testInfo)
     properties: ["openFile", "multiSelections"],
     filters: [
       {
-        name: "Data files and database dumps",
+        name: "Data files, dumps, backups, and Access databases",
         extensions: [
           "csv",
           "tsv",
@@ -385,12 +387,15 @@ test("the OS file dialog opens several CSV files together", async ({}, testInfo)
           "ndjson",
           "geojson",
           "dbf",
+          "accdb",
+          "mdb",
           "sql",
           "dump",
           "gz",
           "zst",
           "lz4",
           "backup",
+          "bak",
           "dmp",
           "tar",
           "dat",
@@ -585,6 +590,57 @@ test("Dump… writes the file the OS save dialog names, over one that is there, 
       shown: ["dump", "sql", "bacpac", "archive", "fbk", "dmp", "gz"],
     },
   ]);
+});
+
+test("Write migration… writes both files the OS save dialog names, over ones that are there, and keeps a down it never asked about", async ({}, testInfo) => {
+  const [snapshot, up, down] = ["now.schema.json", "9.up.sql", "9.down.sql"].map((name) =>
+    testInfo.outputPath(name),
+  ) as [string, string, string];
+  mkdirSync(dirname(up), { recursive: true });
+  const replaced = "-- what the customer agreed to replace";
+  for (const file of [snapshot, up, down]) {
+    writeFileSync(file, replaced);
+  }
+  const window = await shell.firstWindow();
+  await connectSQLite(window);
+  await runQuery(window, "CREATE TABLE e2e_migrated (id INTEGER PRIMARY KEY, name TEXT)");
+  await answerSaveDialogs(snapshot);
+  await connectionMenu(window, "Save schema snapshot…");
+  const saving = openDialog(window, "Save a schema snapshot");
+  await saving.getByRole("button", { name: "Choose file…" }).click();
+  await saving.getByRole("button", { name: "Save snapshot" }).click();
+  await expect(toast(window, "Saved a snapshot of main to now.schema.json")).toBeVisible();
+  await runQuery(window, "DROP TABLE e2e_migrated");
+
+  await answerOpenDialogs({ "Choose the schema snapshot": snapshot });
+  await searchPalette(window, "Compare with a schema snapshot");
+  await window.keyboard.press("Enter");
+  await expect(window.getByRole("checkbox", { name: "Add table e2e_migrated" })).toBeChecked();
+  await checkedChanges(window).getByRole("button", { name: "Write migration…" }).click();
+  const dialog = openDialog(window, "Write migration");
+  const choose = dialog.getByRole("button", { name: "Choose file…" });
+  const write = dialog.getByRole("button", { name: "Write both files" });
+  const savedUp = await answerSaveDialogs(up);
+  await choose.first().click();
+  await expect(dialog.getByRole("textbox", { name: "Up file" })).toHaveValue(up);
+  await expect(dialog.getByRole("textbox", { name: "Down file" })).toHaveValue(down);
+  expect(await savedUp()).toEqual([
+    { title: "Save the migration as", name: "main.up.sql", shown: ["sql"] },
+  ]);
+  await write.click();
+  await expect(dialog.getByText("The migration was not written")).toBeVisible();
+  expect([readFileSync(up, "utf8"), readFileSync(down, "utf8")]).toEqual([replaced, replaced]);
+
+  const savedDown = await answerSaveDialogs(down);
+  await choose.last().click();
+  await expect
+    .poll(savedDown)
+    .toEqual([{ title: "Save the migration as", name: "9.down.sql", shown: ["sql"] }]);
+  await write.click();
+  await expect(toast(window, "Wrote 9.up.sql and 9.down.sql. Nothing was run.")).toBeVisible();
+  expect(readFileSync(up, "utf8")).toContain("CREATE TABLE");
+  expect(readFileSync(down, "utf8")).toContain("DROP TABLE");
+  expect(readFileSync(up, "utf8") + readFileSync(down, "utf8")).not.toContain(replaced);
 });
 
 test("Export all rows to file… writes a statement's rows to the file the OS save dialog names, over one that is there", async ({}, testInfo) => {

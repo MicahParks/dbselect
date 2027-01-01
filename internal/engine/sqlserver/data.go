@@ -48,7 +48,7 @@ var dataDialect = engine.DataDialect{
 		return literal, nil
 	},
 	Script: engine.DataScript{
-		Note:  "Run sqlcmd with -b, since it goes on after an error, and with -f 65001, since this is UTF-8.",
+		Note:  "Run sqlcmd with -b, since it goes on after an error, and with -f 65001, since this is UTF-8. The sqlcmd written in Go has no -f and needs none.",
 		Begin: []string{"SET XACT_ABORT ON", "BEGIN TRANSACTION"}, End: []string{"COMMIT TRANSACTION"},
 	},
 }

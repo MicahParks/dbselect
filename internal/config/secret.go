@@ -49,6 +49,19 @@ func (e *SecretError) Error() string {
 	return fmt.Sprintf("the %s of %s was not read from the system keyring: %v", what, of, e.Err)
 }
 
+// NotSaved is err, which kept the secret the keyring files under name from being saved.
+func NotSaved(name string, err error) *SecretError {
+	owner := secret.Owner(name)
+	e := &SecretError{Name: owner, AILogin: name == secret.AILogin(owner), Saving: true, Err: err}
+	switch name {
+	case secret.SSHPassphrase(owner):
+		e.SSH = sshSecret{}.what()
+	case secret.SSHPassword(owner):
+		e.SSH = sshSecret{password: true}.what()
+	}
+	return e
+}
+
 func (e *SecretError) Unwrap() error {
 	return e.Err
 }

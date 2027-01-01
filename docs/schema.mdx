@@ -180,18 +180,20 @@ Where a gentler way exists, it's under the statement. For example, `CREATE INDEX
 
 Even an instant change waits for the transactions already open on its table, and everything that comes after waits behind it. Oracle refuses most changes at once instead (`ORA-00054`). Apply changes when no long transaction is running.
 
+MySQL takes 64 instant column changes on a table, or 255 since 9.7. The one after them writes every row again. dbSelect counts them with the `PROCESS` privilege, and can't warn you of that one without it.
+
 SQLite reads a whole table or index to drop it, and locks the file meanwhile. The **Structure** tab, a schema compare, and the diagram's **Design** say so when the file is large. The other five databases drop a table at once.
 
 dbSelect knows this for six databases, by rules measured on their own servers. A newer version is judged by the rules of the newest one measured, and an older one is **locks not known**.
 
-| Database                       | Measured on                                   | The table's size                                                |
-| ------------------------------ | --------------------------------------------- | --------------------------------------------------------------- |
-| [PostgreSQL](/docs/postgresql) | 14 to 19                                      | The server's estimate                                           |
-| [MySQL](/docs/mysql)           | 8.0 from 8.0.29, and 8.4, on InnoDB tables    | The server's estimate                                           |
-| [MariaDB®](/docs/mysql)        | 10.6, 10.11, 11.4, and 11.8, on InnoDB tables | The server's estimate                                           |
-| [SQL Server](/docs/sql-server) | 2019, 2022, and 2025, Developer edition       | The server's own count                                          |
-| [Oracle®](/docs/oracle)        | 18c, 21c, and 26ai                            | As of the last time its statistics were gathered, with the date |
-| [SQLite](/docs/sqlite)         | The version dbSelect ships with               | The whole file's size, since SQLite keeps none for a table      |
+| Database                       | Measured on                                                                      | The table's size                                                |
+| ------------------------------ | -------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| [PostgreSQL](/docs/postgresql) | 14 to 19                                                                         | The server's estimate                                           |
+| [MySQL](/docs/mysql)           | 8.0 from 8.0.29, 8.4, 9.7, and 26.10, on InnoDB tables                           | The server's estimate                                           |
+| [MariaDB®](/docs/mysql)        | 10.6, 10.11, 11.4, 11.8, 12.3, and 13.1, on InnoDB tables                        | The server's estimate                                           |
+| [SQL Server](/docs/sql-server) | 2019, 2022, and 2025, Developer edition, and 2022 and 2025, Standard and Express | The server's own count                                          |
+| [Oracle®](/docs/oracle)        | 18c, 21c, and 26ai                                                               | As of the last time its statistics were gathered, with the date |
+| [SQLite](/docs/sqlite)         | The version dbSelect ships with                                                  | The whole file's size, since SQLite keeps none for a table      |
 
 ### Where databases differ
 

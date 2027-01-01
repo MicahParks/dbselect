@@ -35,7 +35,7 @@ func TestJudge(t *testing.T) {
 		"a column of a temporal table":           {on: with(func(a *assessing) { a.unmeasured = "temporal" }), change: column, work: unknown, blocking: unset},
 		"a column past a page":                   {on: with(func(a *assessing) { a.row = maxRow }), change: column, work: unknown, blocking: unset},
 		"NOT NULL with a constant":               {on: table, change: et.AddColumn("x", "int", "0", false), work: none, blocking: blocksAll},
-		"NOT NULL with a constant on Standard":   {on: standard, change: et.AddColumn("x", "int", "0", false), work: unknown, blocking: unset, gentler: true},
+		"NOT NULL with a constant on Standard":   {on: standard, change: et.AddColumn("x", "int", "0", false), work: rewrites, blocking: blocksAll, gentler: true},
 		"NOT NULL with a new value for each":     {on: table, change: et.AddColumn("x", "uniqueidentifier", "NEWID()", false), work: rewrites, blocking: blocksAll, gentler: true},
 		"NOT NULL with another function":         {on: table, change: et.AddColumn("x", "int", "dbo.f()", false), work: unknown, blocking: unset},
 		"NOT NULL without a default":             {on: table, change: et.AddColumn("x", "int", "", false), work: unknown, blocking: unset},

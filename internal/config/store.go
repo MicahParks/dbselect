@@ -45,7 +45,7 @@ func Open(explicitPath, build string) (*Store, error) {
 		return nil, fmt.Errorf("failed to read config file %q: %w", path, err)
 	}
 	if v := laterThan(data, build); v != "" {
-		return nil, &LaterError{Version: v, Build: build, Path: path}
+		return nil, &LaterError{Version: v, Build: build, Path: path, Previous: previousFor(path, build)}
 	}
 	cfg, err := parse(data)
 	if err != nil {
@@ -170,6 +170,9 @@ func (s *Store) update(change func(*Config) error) (Config, []func(Config), erro
 	if err := next.validate(); err != nil {
 		return Config{}, nil, Invalid(err)
 	}
+	if err := s.keepPrevious(); err != nil {
+		return Config{}, nil, err
+	}
 	if err := s.write(next); err != nil {
 		return Config{}, nil, err
 	}
@@ -202,14 +205,24 @@ func (s *Store) write(cfg Config) error {
 	if err != nil {
 		return err
 	}
-	path := s.path
+	return replaceFile(s.path, data)
+}
+
+// throughLinks is where path is, past any link.
+func throughLinks(path string) string {
 	if resolved, err := filepath.EvalSymlinks(path); err == nil {
-		path = resolved
+		return resolved
 	}
+	return path
+}
+
+func replaceFile(path string, data []byte) error {
+	path = throughLinks(path)
 	dir := filepath.Dir(path)
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return fmt.Errorf("create the config file's directory: %w", err)
 	}
+	sweepLeftovers(dir)
 	tmp, err := os.CreateTemp(dir, ".config-*.json")
 	if err != nil {
 		return fmt.Errorf("write the config file: %w", err)

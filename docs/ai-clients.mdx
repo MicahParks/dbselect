@@ -349,7 +349,7 @@ A request waits for 5 minutes, then expires. Nothing runs, and the client is tol
 
 Your AI client also limits how long a call may take. dbSelect tells it every 10 seconds that the call is waiting, and some clients then wait on. Others stop, and the request is withdrawn with nothing run.
 
-Codex stops after 60 seconds by default. To let it wait, set `tool_timeout_sec` to `300` for dbSelect in Codex's `config.toml`.
+Codex stops after 5 minutes by default, and versions before 0.141 stop sooner. To leave the write time to run as well, set `tool_timeout_sec` to `600` for dbSelect in Codex's `config.toml`.
 
 If the client stops waiting while a write you approved is running, dbSelect stops the write. Statements that had already committed stay done. The client then can't say whether anything changed, so look under **Decided**, which shows what each statement did.
 

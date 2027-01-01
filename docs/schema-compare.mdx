@@ -165,6 +165,8 @@ On SQL Server:
 sqlcmd -b -x -f 65001 -S db.example.com -U app -d shop -i 0042.up.sql
 ```
 
+The newer `sqlcmd`, written in Go, says `'f': Unknown Option`. It always reads UTF-8, so leave out `-f 65001`.
+
 On Oracle, where SQL\*Plus stays open after the last statement until you type `EXIT`:
 
 ```sh
@@ -182,6 +184,11 @@ Without `--comments`, some versions of `mysql` and `mariadb` strip the comments 
 Some clients run a line of a comment or a function as a command of their own, such as `/` in SQL\*Plus. On Oracle and SQL Server, a statement with such a line is written as quoted text that `EXECUTE IMMEDIATE` or `EXEC` runs.
 
 On Oracle, the file also stops if a function or a package it made doesn't compile. It checks that before it drops a column or a table.
+
+Flyway and Liquibase can run a file as a migration of theirs, with these exceptions:
+
+- On Oracle, first delete the `SET` and `WHENEVER` lines at the top of the file. They are SQL\*Plus commands.
+- Liquibase can't read a file that holds a function, a procedure, or a trigger on MySQL, MariaDB, or Oracle.
 
 [Databases](#databases) says what stays when a statement is refused.
 

@@ -134,7 +134,7 @@ func (s *ConfigService) drop(ctx context.Context, names ...string) {
 }
 
 func errKeyring(name string, err error) *connect.Error {
-	return connect.NewError(connect.CodeFailedPrecondition, (&config.SecretError{Name: name, Saving: true, Err: err}).Error())
+	return connect.NewError(connect.CodeFailedPrecondition, config.NotSaved(name, err).Error())
 }
 
 // engineRules refuses what the connection's engine cannot hold: a read-only session, and AI read-only. The

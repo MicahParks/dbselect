@@ -265,4 +265,12 @@ The file names the version of dbSelect that last used it, so an earlier version 
 
 dbSelect writes its version into `version` each time it starts. An earlier version refuses a later one's file: it doesn't start, and an error box names both versions and the file.
 
-To run an earlier version, move the file away, or put back a copy from before you upgraded. Without a file, dbSelect starts on its defaults. An earlier version can't import a later one's export either.
+Before a version writes an earlier one's file for the first time, it keeps a copy beside it: `config.previous.json`, next to `config.json`. The copy has everything the file had, except the passwords and the MCP token it held in plain text. Each upgrade replaces it.
+
+To run an earlier version:
+
+1. Quit dbSelect, and install the earlier version.
+2. Rename `config.json` to keep it, then rename `config.previous.json` to `config.json`.
+3. Start dbSelect. A password your keyring keeps is read from it as before. For one the file held, edit the connection and enter it again.
+
+What you saved since the upgrade isn't in the copy. Without either file, dbSelect starts on its defaults. An earlier version can't import a later one's export either.

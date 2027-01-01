@@ -66,8 +66,14 @@ type assessing struct {
 	versions int
 }
 
-// maxVersions is how many versions of its rows MySQL 8 keeps for a table.
-const maxVersions = 64
+// maxVersions is how many versions of its rows MySQL keeps for a table: 64 in 8, and 255 in 9.7 and later, the
+// versions measured.
+func (a assessing) maxVersions() int {
+	if a.at(9, 7, 0) {
+		return 255
+	}
+	return 64
+}
 
 // rowVersions is a table's count of them. Reading it takes the PROCESS privilege, and a name of other than plain
 // letters is written in another way there: it is 0 where it cannot be read.
@@ -208,13 +214,14 @@ func (a assessing) judge(c *dbselectv1.TableChange) *dbselectv1.ChangeImpact {
 
 // counted is a column added or dropped at once, unless the table has as many versions of its rows as the server keeps.
 func (a assessing) counted(impact *dbselectv1.ChangeImpact) *dbselectv1.ChangeImpact {
+	most := strconv.Itoa(a.maxVersions())
 	switch {
-	case impact.GetWork() != dbselectv1.TableWork_TABLE_WORK_NONE || a.versions < maxVersions:
+	case impact.GetWork() != dbselectv1.TableWork_TABLE_WORK_NONE || a.versions < a.maxVersions():
 		return impact
-	case a.at(9, 0, 0):
+	case a.at(9, 0, 0) && !a.at(9, 7, 0):
 		return engine.NotKnown("Columns were added or dropped here " + strconv.Itoa(a.versions) + " times since the table was last written whole, and dbSelect has not measured how many MySQL " + a.version + " allows.")
 	}
-	return inPlace("MySQL adds or drops a column at once 64 times, and then writes the table again.")
+	return inPlace("MySQL adds or drops a column at once " + most + " times, and then writes the table again.")
 }
 
 // plainType is a type of one of these names with at most a length, and no attribute after it: a collation, a

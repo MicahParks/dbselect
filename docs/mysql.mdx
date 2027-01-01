@@ -29,6 +29,8 @@ A server can also be reached through an [SSH tunnel](/docs/ssh).
 
 **Read-only** runs `SET SESSION TRANSACTION READ ONLY` on every connection, so a write fails. A statement can turn it back off, as [Read-only connections](/docs/connecting#read-only-connections) explains.
 
+Vitess and TiDB answer as MySQL does, but don't hold a connection to reading. dbSelect refuses to open a **Read-only** connection to them: connect with a login that can't write instead.
+
 ## In the SQL editor
 
 Statements are split on semicolons, except inside quotes, backticks, and comments, `#` comments included. A `CREATE PROCEDURE`, `FUNCTION`, `TRIGGER`, or `EVENT` keeps the semicolons between its `BEGIN` and `END`, so no `DELIMITER` is needed:

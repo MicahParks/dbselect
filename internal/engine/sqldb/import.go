@@ -54,8 +54,8 @@ type ImportSpec struct {
 	InsertRows func(rows [][]string) string
 	// Batch is the most rows a statement holds: where it is 0, as many as the kit's parameter limit allows.
 	Batch int
-	// Kept is a table without transactions, which keeps each row as it is inserted. They go one a statement, so that
-	// the rows in the table are known however the import ends.
+	// Kept is a MySQL table without transactions, which keeps each row as it is inserted. They go one a statement, in no
+	// transaction, so that the rows in the table are known however the import ends.
 	Kept bool
 	// Stage makes what moves many rows faster than parameters do, before the import's transaction, on its connection and
 	// with the dialect that writes its values. It is nil, or makes nil, where the engine or the table has no such way.
@@ -124,6 +124,15 @@ func (r *Runner) ImportWith(ctx context.Context, schema, name string, columns []
 	if err != nil {
 		r.release(conn)
 		return nil, err
+	}
+	if spec.Kept {
+		// A MySQL that replicates by GTID, the default since 9.7, refuses the second write to such a table in a
+		// transaction. Ended here, it leaves each statement its own.
+		if _, err := tx.ExecContext(ctx, "COMMIT"); err != nil {
+			_ = tx.Rollback()
+			r.release(conn)
+			return nil, err
+		}
 	}
 	batch := spec.Batch
 	if batch == 0 {
@@ -213,6 +222,9 @@ func (i *importer) insertStaged(ctx context.Context, rows []*dbselectv1.Row) (bo
 // insertBatch inserts rows in one statement. When the database refuses it, the error does not say which row was
 // at fault: the statement is taken back and its rows are inserted one at a time until one is refused.
 func (i *importer) insertBatch(ctx context.Context, rows []*dbselectv1.Row) error {
+	if i.kept {
+		return i.insertKept(ctx, rows)
+	}
 	if _, err := i.tx.ExecContext(ctx, i.save.Set); err != nil {
 		return err
 	}
@@ -231,9 +243,6 @@ func (i *importer) insertBatch(ctx context.Context, rows []*dbselectv1.Row) erro
 	if _, gone := i.tx.ExecContext(ctx, i.save.RollbackTo); gone != nil {
 		return err
 	}
-	if i.kept {
-		return &engine.RowError{Row: i.rows + 1, Err: err}
-	}
 	for n := range rows {
 		if one := i.insert(ctx, rows[n:n+1]); one != nil {
 			if ctx.Err() != nil {
@@ -243,6 +252,18 @@ func (i *importer) insertBatch(ctx context.Context, rows []*dbselectv1.Row) erro
 		}
 	}
 	return err
+}
+
+// insertKept inserts a row that is kept at once. An error is the row's where the connection still answers after it.
+func (i *importer) insertKept(ctx context.Context, rows []*dbselectv1.Row) error {
+	err := i.insert(ctx, rows)
+	if err == nil || ctx.Err() != nil {
+		return err
+	}
+	if _, gone := i.tx.ExecContext(ctx, i.save.Set); gone != nil {
+		return err
+	}
+	return &engine.RowError{Row: i.rows + 1, Err: err}
 }
 
 // check refuses a row with a value its column would hold as another one, and counts those it keeps less of.

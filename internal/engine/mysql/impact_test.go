@@ -40,6 +40,8 @@ func TestJudge(t *testing.T) {
 		"a column":                             {on: mysql, change: text, work: none, blocking: blocksNothing},
 		"a column after 64":                    {on: with(mysql, func(a *assessing) { a.versions = 64 }), change: text, work: rewrites, blocking: blocksNothing},
 		"a column after 64 on MySQL 9":         {on: with(server(false, 9, 1, 0), func(a *assessing) { a.versions = 64 }), change: text, work: unknown},
+		"a column after 64 on MySQL 9.7":       {on: with(server(false, 9, 7, 0), func(a *assessing) { a.versions = 254 }), change: text, work: none, blocking: blocksNothing},
+		"a column after 255 on MySQL 26":       {on: with(server(false, 26, 10, 0), func(a *assessing) { a.versions = 255 }), change: text, work: rewrites, blocking: blocksNothing},
 		"a column on an older MySQL":           {on: server(false, 8, 0, 28), change: text, work: unknown},
 		"a column on an older MariaDB":         {on: server(true, 10, 5, 9), change: text, work: unknown},
 		"a column of MyISAM's":                 {on: with(mysql, func(a *assessing) { a.storage = "MyISAM" }), change: text, work: unknown},
