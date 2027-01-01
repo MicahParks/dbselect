@@ -12,7 +12,8 @@ import (
 )
 
 // TestReadOnlySessionNotHeld opens read-only what answers as MySQL and holds no session to reading. Neither is one of
-// the suite's servers: run vitess/vttestserver or pingcap/tidb and name it in the variable.
+// the suite's servers: run vitess/vttestserver or pingcap/tidb and name it in the variable, TiDB with server-version set
+// to "8.0.36" and tidb_enable_noop_functions on, where it passes for a MySQL that took the setting.
 func TestReadOnlySessionNotHeld(t *testing.T) {
 	for name, env := range map[string]string{"Vitess": "DBSELECT_TEST_VITESS_URL", "TiDB": "DBSELECT_TEST_TIDB_URL"} {
 		t.Run(name, func(t *testing.T) {

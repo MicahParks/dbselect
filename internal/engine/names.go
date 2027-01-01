@@ -55,7 +55,12 @@ var (
 		"opensearch":    dbselectv1.Engine_ENGINE_OPENSEARCH,
 	}
 	// secretParameters are the URL parameters that carry a secret, in lower case.
-	secretParameters = []string{"password", "sslpassword", "wallet password", "accesstoken", "oauth2clientsecret", "sslclientkey", "extra_credentials", "sessiontoken", "tlscertificatekeyfilepassword", "authmechanismproperties", "api_key"}
+	secretParameters = append([]string{
+		"sslclientcertificatekeypassword", "change password", "os pass", "os password", "os hash", "os passhash", "os password hash",
+		"token", "token private key", "proxy password", "proxypassword",
+	}, earlierSecretParameters...)
+	// earlierSecretParameters are those dbSelect knew before 1.3.0.
+	earlierSecretParameters = []string{"password", "sslpassword", "wallet password", "accesstoken", "oauth2clientsecret", "sslclientkey", "extra_credentials", "sessiontoken", "tlscertificatekeyfilepassword", "authmechanismproperties", "api_key"}
 )
 
 func ByName(name string) (dbselectv1.Engine, bool) {
@@ -104,15 +109,26 @@ func Name(e dbselectv1.Engine) string {
 	return ""
 }
 
-var errUnreadableURL = errors.New("the connection URL cannot be read to take its password out")
+// ErrUnreadableURL is a connection URL whose secrets cannot be told from the rest.
+var ErrUnreadableURL = errors.New("the connection URL cannot be read to take its password out")
 
 // RedactURL is a connection URL without the passwords it carries: the user's, and the password and sslpassword
-// parameters of PostgreSQL, in a URL or in keyword/value form, SQL Server's password parameter in any case,
-// go-ora's wallet password, Trino's access token, OAuth2 client secret, client key, and extra credentials, and
-// DynamoDB's session token, MongoDB's key file's password and mechanism properties, which may hold an AWS
-// session token, and Elasticsearch's and OpenSearch's API key, in a URL of an engine's scheme or an http:// or
-// https:// one.
+// parameters of PostgreSQL, in a URL or in keyword/value form, SQL Server's password and new password in any case,
+// go-ora's wallet password, its operating system password, and its token with its key, Trino's access token, OAuth2
+// client secret, client key, and extra credentials, DynamoDB's session token, MongoDB's key file's password by either
+// name and mechanism properties, which may hold an AWS session token, Elasticsearch's and OpenSearch's API key, and the
+// password of ClickHouse's proxy, in a URL of an engine's scheme or an http:// or https:// one.
 func RedactURL(raw string) (string, error) {
+	return redactURL(raw, false)
+}
+
+// RedactURLAsEarlier is a connection URL as dbSelect before 1.3.0 kept it beside a secret in the keyring: what it did
+// not know to be one is still there.
+func RedactURLAsEarlier(raw string) (string, error) {
+	return redactURL(raw, true)
+}
+
+func redactURL(raw string, asEarlier bool) (string, error) {
 	e, known := OfScheme(raw)
 	scheme, _, _ := strings.Cut(raw, ":")
 	// An http:// or https:// URL is Trino's, Elasticsearch's, or OpenSearch's own, whatever engine its entry names.
@@ -125,22 +141,51 @@ func RedactURL(raw string) (string, error) {
 	}
 	u, err := url.Parse(raw)
 	if err != nil {
-		return "", errUnreadableURL
+		return "", ErrUnreadableURL
 	}
 	if _, has := u.User.Password(); has {
 		u.User = url.User(u.User.Username())
 	}
-	query, redacted := u.Query(), false
-	for key := range query {
-		if slices.Contains(secretParameters, strings.ToLower(key)) {
+	secrets, pairs := secretParameters, u.RawQuery
+	switch {
+	case asEarlier:
+		secrets = earlierSecretParameters
+	case e == dbselectv1.Engine_ENGINE_MONGODB:
+		// Its driver takes either between two parameters.
+		pairs = strings.ReplaceAll(pairs, ";", "&")
+	}
+	query, _ := url.ParseQuery(pairs)
+	redacted := false
+	for key, values := range query {
+		switch name := strings.ToLower(key); {
+		case slices.Contains(secrets, name):
 			query.Del(key)
 			redacted = true
+		case name == "http_proxy" && !asEarlier:
+			for i, value := range values {
+				if proxy, holds := redactProxy(value); holds {
+					values[i], redacted = proxy, true
+				}
+			}
 		}
 	}
 	if redacted {
 		u.RawQuery = query.Encode()
 	}
 	return u.String(), nil
+}
+
+// redactProxy is a proxy's URL without its password, and whether it may have held one.
+func redactProxy(raw string) (string, bool) {
+	u, err := url.Parse(raw)
+	if err != nil {
+		return "", true
+	}
+	if _, has := u.User.Password(); !has {
+		return raw, false
+	}
+	u.User = url.User(u.User.Username())
+	return u.String(), true
 }
 
 // redactKeywordValue drops the password pairs of libpq's "key=value key='quoted value'" form.
@@ -151,7 +196,7 @@ func redactKeywordValue(dsn string) (string, error) {
 	for rest != "" {
 		key, after, found := strings.Cut(rest, "=")
 		if !found {
-			return "", errUnreadableURL
+			return "", ErrUnreadableURL
 		}
 		after = strings.TrimLeft(after, space)
 		end := 0
@@ -162,7 +207,7 @@ func redactKeywordValue(dsn string) (string, error) {
 				}
 			}
 			if end >= len(after) {
-				return "", errUnreadableURL
+				return "", ErrUnreadableURL
 			}
 			end++
 		} else {

@@ -166,6 +166,7 @@ func (c *Connection) validate() error {
 	if len(c.PasswordCommand) == 0 {
 		c.PasswordCommand = nil
 	}
+	c.dropEarlierSecret()
 	if c.ImportedFrom != "" && !slices.Contains(ImportTools, c.ImportedFrom) {
 		return fmt.Errorf("importedFrom %q is not one of %v", c.ImportedFrom, ImportTools)
 	}
@@ -264,6 +265,20 @@ func (c *Connection) validate() error {
 	}
 
 	return c.validateSSH()
+}
+
+// dropEarlierSecret takes out of the URL what an earlier version left in it beside the keyring or the command, not
+// knowing it for a secret: the whole URL there has it too.
+func (c *Connection) dropEarlierSecret() {
+	if c.URL == "" || c.PasswordStore == "" && c.PasswordCommand == nil {
+		return
+	}
+	if earlier, err := engine.RedactURLAsEarlier(c.URL); err != nil || earlier != c.URL {
+		return
+	}
+	if redacted, err := engine.RedactURL(c.URL); err == nil {
+		c.URL = redacted
+	}
 }
 
 // validateSSH checks the SSH server an entry is reached through, or whose file it opens.

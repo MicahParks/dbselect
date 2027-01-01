@@ -157,6 +157,8 @@ dbSelect saves `dbselect-config.json`. Before you choose **Export**, a line besi
 
 A password command is exported either way, as written, and never run for an export.
 
+Without passwords, a connection whose URL dbSelect can't tell the password in, such as a JDBC URL that holds one, stops the export, and the message names it. Untick it or correct its URL.
+
 <Warning>
   With **Include passwords** on, the file holds every password in plain text. Whoever has the file
   can read them.

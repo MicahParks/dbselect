@@ -434,6 +434,9 @@ func (c Connection) withoutSecrets() (Connection, error) {
 	}
 	if c.URL != "" {
 		redacted, err := engine.RedactURL(c.URL)
+		if err == nil && hidesSecret(c.URL) {
+			err = engine.ErrUnreadableURL
+		}
 		if err != nil {
 			return Connection{}, err
 		}

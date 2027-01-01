@@ -413,3 +413,32 @@ func TestNotSaved(t *testing.T) {
 		})
 	}
 }
+
+// TestExportWithoutSecretsHidesNone refuses to export without secrets a URL that may hold one it can't take out.
+func TestExportWithoutSecretsHidesNone(t *testing.T) {
+	tests := map[string]struct {
+		url     string
+		refused bool
+	}{
+		"a JDBC URL":                     {url: "jdbc:postgresql://h/d?user=u&password=hunter", refused: true},
+		"a password ended by a #":        {url: "postgres://u:12#hunter@h/d", refused: true},
+		"another client's":               {url: "Server=h;User Id=u;Pwd=hunter", refused: true},
+		"the system's password":          {url: "oracle://h/s?AUTH+TYPE=OS&OS+PASS=hunter"},
+		"a login with an at sign":        {url: "host=h user=me@server password=hunter"},
+		"a JDBC URL that holds none":     {url: "jdbc:postgresql://h/d?user=u"},
+		"a parameter with an at sign in": {url: "postgres://h:5432/d?user=me@server"},
+	}
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			cfg := Default()
+			cfg.Connections = []Connection{{Name: "c", URL: tt.url}}
+			data, err := cfg.Export(t.Context(), Export{Connections: []string{"c"}}, keyring(t))
+			if (err != nil) != tt.refused {
+				t.Errorf("exported with %v", err)
+			}
+			if strings.Contains(string(data), "hunter") {
+				t.Errorf("the export holds the secret:\n%s", data)
+			}
+		})
+	}
+}

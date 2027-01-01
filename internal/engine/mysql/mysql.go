@@ -286,7 +286,7 @@ func (dr Driver) open(ctx context.Context, p engine.Params, setup ...string) (en
 		return nil, err
 	}
 	if p.ReadOnly {
-		if err := holdsReading(ctx, d.db, version); err != nil {
+		if err := holdsReading(ctx, d.db); err != nil {
 			_ = d.db.Close()
 			tunnel.Close()
 			return nil, err
