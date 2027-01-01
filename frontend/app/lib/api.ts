@@ -2,6 +2,11 @@ import { ConnectError, createClient } from "@connectrpc/connect";
 import { createConnectTransport } from "@connectrpc/connect-web";
 import { QueryClient } from "@tanstack/react-query";
 
+import {
+  ConnectionsNeededSchema,
+  LargeReadsSchema,
+  type LargeReads,
+} from "~/gen/dbselect/v1/across_pb";
 import { ApprovalService } from "~/gen/dbselect/v1/approval_service_pb";
 import {
   ChartService,
@@ -106,4 +111,19 @@ export function chartUnclaimed(error: unknown): ChartUnclaimed | undefined {
 /** parametersNeeded are the parameters a run was refused over, by name. Undefined is any other failure. */
 export function parametersNeeded(error: unknown): ParametersNeeded | undefined {
   return error instanceof ConnectError ? error.findDetails(ParametersNeededSchema)[0] : undefined;
+}
+
+/**
+ * largeReadsOf is the table a query across connections was refused over: one of so many rows, held whole, that the
+ * customer is asked first. Undefined is any other failure.
+ */
+export function largeReadsOf(error: unknown): LargeReads | undefined {
+  return error instanceof ConnectError ? error.findDetails(LargeReadsSchema)[0] : undefined;
+}
+
+/** connectionsNeeded are the saved connections a query across connections names that are not open, or undefined. */
+export function connectionsNeeded(error: unknown): string[] | undefined {
+  return error instanceof ConnectError
+    ? error.findDetails(ConnectionsNeededSchema)[0]?.savedNames
+    : undefined;
 }

@@ -32,6 +32,7 @@ declare -A newest=(
     [datacompare]="mysql mariadb sqlserver oracle"
     [convert]="mysql mariadb sqlserver oracle"
     [files]="mysql mariadb"
+    [across]="mysql mariadb sqlserver oracle"
 )
 declare -A older=(
     [postgres]="postgres-14 postgres-15 postgres-16 postgres-17 postgres-18 pgbouncer pgbouncer-prepared supavisor cockroachdb-n1 cockroachdb-n2 cockroachdb-n3"

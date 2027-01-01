@@ -379,6 +379,7 @@ var (
 	_ engine.RowsProgresser   = (*dumpDB)(nil)
 	_ engine.ReadOnlyQuerier  = (*dumpDB)(nil)
 	_ engine.ReadOnlySessions = (*dumpDB)(nil)
+	_ filedb.Holder           = (*dumpDB)(nil)
 )
 
 // open is the dump as it is open now, until release.
@@ -386,6 +387,9 @@ func (d *dumpDB) open() (*dumpSource, func()) {
 	h, release := d.inner.hold()
 	return h.dump, release
 }
+
+// Hold is its tables, for a query that reads them beside another connection's.
+func (d *dumpDB) Hold() (filedb.Source, func()) { return d.inner.Hold() }
 
 func (*dumpDB) QueriesReadOnly() {}
 func (*dumpDB) OpensReadOnly()   {}

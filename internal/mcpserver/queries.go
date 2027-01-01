@@ -43,6 +43,9 @@ func (s *Server) listSavedQueries(_ context.Context, _ *mcp.CallToolRequest, in 
 	anyOffered := slices.ContainsFunc(cfg.Connections, func(entry config.Connection) bool { return entry.MCP != "" })
 	for _, q := range cfg.SavedQueries {
 		switch {
+		case q.Across:
+			// It names connections a client may not reach, and no tool runs it.
+			continue
 		case q.Connection == "" && !anyOffered:
 			continue
 		case q.Connection != "" && (!s.offered(q.Connection) || in.Connection != "" && q.Connection != in.Connection):

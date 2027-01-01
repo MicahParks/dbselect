@@ -135,6 +135,8 @@ type DataTable struct {
 	Key []string
 	// Unique reports a unique key beside Key: a row's value there may be one another row gives up.
 	Unique bool
+	// Indexes are the columns of each index a row is found by, its key's among them.
+	Indexes []DataIndex
 	// ForeignKeys are the keys the table holds.
 	ForeignKeys []DataForeignKey
 	// Triggers are its enabled triggers, which fire as a sync writes.
@@ -152,6 +154,12 @@ type DataTable struct {
 	// Sorted is the SELECT that reads rows in an order, where the engine's own would hold them all in memory; nil where
 	// it does not.
 	Sorted func(selected, from, where, order string) string
+}
+
+// DataIndex is an index's columns in its order, those before the first that is an expression.
+type DataIndex struct {
+	Columns []string
+	Unique  bool
 }
 
 type DataForeignKey struct {
@@ -390,10 +398,23 @@ func DataTableOf(r *dbselectv1.RelationDetails, column func(c *dbselectv1.Column
 			break
 		}
 	}
+	index := func(columns []string, unique bool) {
+		for i, c := range columns {
+			if !named[c] {
+				columns, unique = columns[:i], false
+				break
+			}
+		}
+		if len(columns) > 0 {
+			t.Indexes = append(t.Indexes, DataIndex{Columns: columns, Unique: unique})
+		}
+	}
+	index(t.Key, true)
 	for _, i := range r.GetIndexes() {
 		if i.GetUnique() && !sameColumns(i.GetColumns(), t.Key) {
 			t.Unique = true
 		}
+		index(i.GetColumns(), i.GetUnique())
 	}
 	for _, c := range r.GetConstraints() {
 		switch c.GetKind() {

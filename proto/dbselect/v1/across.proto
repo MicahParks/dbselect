@@ -1,0 +1,104 @@
+edition = "2024";
+
+package dbselect.v1;
+
+import "dbselect/v1/connection.proto";
+
+// OpenAcrossRequest opens the session's connections as one database to query, whose schemas are the connections.
+message OpenAcrossRequest {}
+
+message OpenAcrossResponse {
+  // connection is the session's one of ENGINE_ACROSS: the same each time it is asked for.
+  Connection connection = 1;
+}
+
+message ListAcrossSourcesRequest {}
+
+message ListAcrossSourcesResponse {
+  // sources are the session's open connections, and then the saved ones that are not open.
+  repeated AcrossSource sources = 1;
+}
+
+// AcrossSource is a connection whose tables a query may name.
+message AcrossSource {
+  // connection_id is empty for a saved connection that is not open.
+  string connection_id = 1;
+  // name is the connection's, and sql_name the same as a query writes it before its tables' names, quoted where needed.
+  string name = 2;
+  string sql_name = 3;
+  Engine engine = 4;
+  // default_schema is the one whose tables need no schema in their names.
+  string default_schema = 5;
+  // unreadable says why a query cannot read the connection's tables; empty where it can.
+  string unreadable = 6;
+}
+
+message PlanAcrossRequest {
+  string connection_id = 1;
+  string sql = 2;
+  // cursor picks the statement as ExecuteQueryRequest's does; unset, sql is one statement.
+  uint32 cursor = 3;
+}
+
+message PlanAcrossResponse {
+  // offset and length are the statement's place in sql, in code points.
+  uint32 offset = 1;
+  uint32 length = 2;
+  repeated SourceRead reads = 3;
+  repeated string notices = 4;
+  // too_large is set where running the statement asks first, as ExecuteQueryRequest.large_reads tells.
+  LargeReads too_large = 5;
+}
+
+// SourceRead is one read of a connection's table for a statement, and how far it has come.
+message SourceRead {
+  string connection_id = 1;
+  // connection is the connection's name.
+  string connection = 2;
+  string schema = 3;
+  string table = 4;
+  // sql is the statement the connection's server is sent, … in place of the values a lookup fills in; empty for a file.
+  // A SQLite file's leaves out how each value's type is asked for.
+  string sql = 5;
+  // estimated_rows is about how many rows come, from the database's own statistics, and for by_keys how many the table
+  // has; negative where the database does not say.
+  double estimated_rows = 6;
+  // by_keys reads the rows of the values that the tables before it have, a few hundred at a time. whole reads every row
+  // into memory before the statement's first. With neither the rows are read once, as the statement goes through them.
+  bool by_keys = 7;
+  bool whole = 8;
+  // times is how many statements the server was sent, and rows and bytes what came of them.
+  uint64 rows = 9;
+  uint64 bytes = 10;
+  uint64 times = 11;
+  // ended is a read that came to its last row.
+  bool ended = 12;
+  // kept says why the server is not asked for less: a sentence for each condition on the table that is not sent, and one
+  // for a table that whole keeps in memory. A condition on what a function makes of a column is not among them.
+  repeated string kept = 13;
+}
+
+// SourceReads is what a statement of a query across connections reads, sent before its rows and as they come.
+message SourceReads {
+  uint32 index = 1;
+  repeated SourceRead reads = 2;
+  // notices are sentences on the statement's comparisons that may not do what they seem to.
+  repeated string notices = 3;
+}
+
+// LargeReads is a refusal's detail: the statement would read more of a table than it does unasked.
+message LargeReads {
+  repeated SourceRead reads = 1;
+  // table is the first such table by its name in the query, and rows about how many rows it has, negative where its
+  // database does not say.
+  string table = 2;
+  double rows = 3;
+  // filter_by are at most five columns of that table that a condition on would have fewer of its rows read by, those of
+  // an index first.
+  repeated string filter_by = 4;
+}
+
+// ConnectionsNeeded is a refusal's detail: saved connections that the statement names and the session does not have open.
+message ConnectionsNeeded {
+  repeated string saved_names = 1;
+}

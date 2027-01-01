@@ -85,7 +85,7 @@ export function QueryList() {
           : undefined))
       : folder
         ? { text: "config" }
-        : q.connection === ""
+        : q.connection === "" && !q.across
           ? { text: "all" }
           : undefined,
     open: () => store.openSaved(q),

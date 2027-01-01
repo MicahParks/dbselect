@@ -30,6 +30,7 @@ var (
 		"opensearch":    dbselectv1.Engine_ENGINE_OPENSEARCH,
 		"files":         dbselectv1.Engine_ENGINE_FILES,
 		"access":        dbselectv1.Engine_ENGINE_ACCESS,
+		"across":        dbselectv1.Engine_ENGINE_ACROSS,
 	}
 	byScheme = map[string]dbselectv1.Engine{
 		"postgres":      dbselectv1.Engine_ENGINE_POSTGRESQL,
@@ -62,10 +63,13 @@ func ByName(name string) (dbselectv1.Engine, bool) {
 	return e, ok
 }
 
+// Names are what a saved connection's engine may be called. A query across connections is none's.
 func Names() []string {
 	names := make([]string, 0, len(byName))
-	for name := range byName {
-		names = append(names, name)
+	for name, e := range byName {
+		if e != dbselectv1.Engine_ENGINE_ACROSS {
+			names = append(names, name)
+		}
 	}
 	return names
 }

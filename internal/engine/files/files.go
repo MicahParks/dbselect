@@ -359,6 +359,12 @@ func (d *DB) hold() (*held, func()) {
 	})
 }
 
+// Hold is a filedb.Holder's.
+func (d *DB) Hold() (filedb.Source, func()) {
+	h, release := d.hold()
+	return h.db.Source(), release
+}
+
 func (d *DB) Close() {
 	d.mu.Lock()
 	d.closed = true

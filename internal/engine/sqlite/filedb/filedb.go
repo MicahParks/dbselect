@@ -70,6 +70,13 @@ func (d *DB) Close() {
 // Source is what the connection serves.
 func (d *DB) Source() Source { return d.source }
 
+// Holder is a connection whose source another reads. It stays open until release.
+type Holder interface {
+	Hold() (source Source, release func())
+}
+
+func (d *DB) Hold() (Source, func()) { return d.source, func() {} }
+
 func (*DB) QueriesReadOnly() {}
 func (*DB) OpensReadOnly()   {}
 func (*DB) Explains()        {}

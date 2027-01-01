@@ -1,13 +1,17 @@
 import { faBookmark } from "@fortawesome/sharp-solid-svg-icons/faBookmark";
 import { faDatabase } from "@fortawesome/sharp-solid-svg-icons/faDatabase";
+import { faPlug } from "@fortawesome/sharp-solid-svg-icons/faPlug";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useState } from "react";
 
+import { isAcross } from "~/across/model";
+import { Sources } from "~/across/sources";
 import { TabPanel, Tabs } from "~/components/tabs";
 import { FolderStatus } from "~/gen/dbselect/v1/folder_pb";
 import { useFolder } from "~/lib/folder";
 import { persist, persisted } from "~/lib/persist";
 import { Catalog } from "./catalog";
+import { useWorkspace } from "./context";
 import { ChartList, useConnectionCharts } from "./chart-list";
 import { QueryList, useOfferedQueries } from "./query-list";
 
@@ -30,6 +34,8 @@ export function Sidebar() {
     setView(next);
     persist(VIEW_KEY, next);
   };
+  // A query across connections has no database of its own: its first view is the connections it reads.
+  const across = isAcross(useWorkspace().connection);
   const queries = useOfferedQueries();
   const { charts, dashboards } = useConnectionCharts();
   const missing = useFolder()?.status === FolderStatus.MISSING;
@@ -43,7 +49,9 @@ export function Sidebar() {
         active={view}
         onChange={choose}
         tabs={[
-          { name: "database", label: "Database", icon: faDatabase },
+          across
+            ? { name: "database", label: "Connections", icon: faPlug }
+            : { name: "database", label: "Database", icon: faDatabase },
           { name: "saved", label: "Saved", icon: faBookmark, count: kept > 0 ? kept : undefined },
         ]}
       />
@@ -53,7 +61,7 @@ export function Sidebar() {
         active={view === "database"}
         className="sidebar-view"
       >
-        <Catalog />
+        {across ? <Sources /> : <Catalog />}
       </TabPanel>
       <TabPanel base="sidebar" name="saved" active={view === "saved"} className="sidebar-view">
         <div className="sidebar-scroll">

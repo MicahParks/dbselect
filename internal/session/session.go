@@ -107,6 +107,20 @@ func (s *Session) Add(id string, db engine.DB, savedName string, marks Marks) *C
 	return c
 }
 
+// AddOnce is Add of a connection that a session has one of: same tells the one it may have already, which is returned.
+func (s *Session) AddOnce(same func(engine.DB) bool, id string, open func() engine.DB) *Conn {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, c := range s.conns {
+		if same(c.DB) {
+			return c
+		}
+	}
+	c := &Conn{ID: id, Opened: time.Now(), DB: open()}
+	s.conns = append(s.conns, c)
+	return c
+}
+
 func (s *Session) Conn(id string) (*Conn, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()

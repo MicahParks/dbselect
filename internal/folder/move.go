@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 
+	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
 	"github.com/MicahParks/dbselect/internal/config"
 	"github.com/MicahParks/dbselect/internal/engine"
 )
@@ -148,7 +149,8 @@ func plan(cfg config.Config, list Listing, meant func(connection string, file Fi
 	for _, q := range cfg.SavedQueries {
 		add(Item{ID: q.ID, Name: q.Name, Connection: q.Connection, query: &q}, queriesDir, queryExt, func(p string) bool {
 			return slices.ContainsFunc(list.Queries, func(o Query) bool {
-				return o.Path == p && o.State == Read && o.Name == strings.TrimSpace(q.Name) && o.SQL == withLF(q.SQL) && meant(q.Connection, o.File)
+				return o.Path == p && o.State == Read && o.Name == strings.TrimSpace(q.Name) && o.SQL == withLF(q.SQL) && meant(q.Connection, o.File) &&
+					(o.Engine == dbselectv1.Engine_ENGINE_ACROSS) == q.Across
 			})
 		})
 	}
@@ -249,6 +251,9 @@ func (f *Folder) MoveIn(choice Choice) (moved, left int, ids map[string]string, 
 		}
 		if item.there {
 			continue
+		}
+		if item.query != nil && item.query.Across {
+			place.Engine = dbselectv1.Engine_ENGINE_ACROSS
 		}
 		var data []byte
 		name := engine.Name(place.Engine)
@@ -373,7 +378,7 @@ func (f *Folder) MoveOut() (moved int, err error) {
 				continue
 			}
 			moved++
-			saved := config.SavedQuery{ID: rand.Text(), Name: q.Name, SQL: q.SQL}
+			saved := config.SavedQuery{ID: rand.Text(), Name: q.Name, Across: q.Engine == dbselectv1.Engine_ENGINE_ACROSS, SQL: q.SQL}
 			if q.Kind != "" && len(q.Connections) == 1 {
 				saved.Connection = q.Connections[0]
 			}

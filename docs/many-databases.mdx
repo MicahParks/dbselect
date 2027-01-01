@@ -12,7 +12,7 @@ Pick the databases once, and **Run** uses them until you pick others.
 4. Choose **Use N databases**. A chip on the toolbar shows how many are set.
 5. Press <Kbd>Ctrl</Kbd>+<Kbd>Enter</Kbd> to run the statement at the cursor.
 
-Each database answers for itself. `ORDER BY` and `LIMIT` hold in each one, never over all of them, and a query can't join two of them.
+Each database answers for itself. `ORDER BY` and `LIMIT` hold in each one, never over all of them. To join tables of two databases, [query across them](/docs/query-across).
 
 The run opens its own connections and closes them when it ends. Your tab's transaction and its `SET` commands aren't part of it. If the query has a [`:name` value](/docs/sql-editor#run-a-query-with-different-values), dbSelect asks for it once and sends it to every database.
 

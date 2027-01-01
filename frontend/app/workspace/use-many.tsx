@@ -6,6 +6,7 @@ import { faTriangleExclamation } from "@fortawesome/sharp-solid-svg-icons/faTria
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { type ReactNode, useMemo, useState } from "react";
 
+import { isAcross, MANY_ELSEWHERE } from "~/across/model";
 import { ErrorCallout } from "~/components/error-callout";
 import type { Command } from "~/components/palette";
 import type { ToolbarItem } from "~/components/toolbar";
@@ -80,7 +81,7 @@ export function useMany(
   const [picking, setPicking] = useState(false);
   const [only, setOnly] = useState<Only>("all");
   const [refused, setRefused] = useState<{ why: string; writes: boolean; target: RunTarget }>();
-  const why = lacks(connection, Capability.RUN_ON_MANY);
+  const why = isAcross(connection) ? MANY_ELSEWHERE : lacks(connection, Capability.RUN_ON_MANY);
   const refs = why === "" ? onMany(tab.on) : undefined;
   const on = useMemo(() => {
     const names = refs && namesOf(refs, connection);

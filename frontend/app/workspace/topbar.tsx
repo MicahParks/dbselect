@@ -42,6 +42,8 @@ import { AppMenu, PaletteButton } from "~/components/app-menu";
 import { Mark } from "~/components/brand";
 import { ConfirmDialog } from "~/components/confirm-dialog";
 import { LicenseBadge } from "~/components/license";
+import { acrossIcon, useAcrossCommand } from "~/across/commands";
+import { ACROSS, isAcross } from "~/across/model";
 import { type Command, useCommands } from "~/components/palette";
 import { notify } from "~/components/toast";
 import { Reasoned } from "~/components/toolbar";
@@ -179,7 +181,7 @@ export function TopBar({
   const databases = useQuery({
     queryKey: ["databases", connection.id],
     queryFn: () => client.listDatabases({ connectionId: connection.id }),
-    enabled: menuOpen,
+    enabled: menuOpen && !isAcross(connection),
     staleTime: 60_000,
   });
   const clone = useMutation({
@@ -488,7 +490,11 @@ export function TopBar({
     {
       id: "ws:disconnect",
       group: "This connection",
-      label: dumped ? `Close this ${wordOf(connection)}` : "Disconnect",
+      label: dumped
+        ? `Close this ${wordOf(connection)}`
+        : isAcross(connection)
+          ? "Close"
+          : "Disconnect",
       detail: label(connection),
       icon: faRightFromBracket,
       keywords: "close log out",
@@ -496,6 +502,10 @@ export function TopBar({
     },
   ]);
   useOpenCommands(connections, catalog.data?.schemas);
+  // The query across connections is one of the open connections once it is open, and is offered until then.
+  const across = isAcross(connection);
+  const acrossOpen = connections.some(isAcross);
+  const openAcross = useAcrossCommand("Open connections", !acrossOpen);
 
   return (
     <header className="topbar" {...mark}>
@@ -528,6 +538,8 @@ export function TopBar({
           const value = selectedValue(e);
           if (value === "connections") {
             void navigate("/connect", { viewTransition: true });
+          } else if (value === "across") {
+            openAcross();
           } else if (value === "save-files") {
             saveFiles();
           } else if (value === "ai-login") {
@@ -611,6 +623,12 @@ export function TopBar({
           <FontAwesomeIcon slot="icon" icon={faPlug} fixedWidth />
           All connections…
         </wa-dropdown-item>
+        {!acrossOpen && (
+          <wa-dropdown-item value="across">
+            <FontAwesomeIcon slot="icon" icon={acrossIcon} fixedWidth />
+            {ACROSS}
+          </wa-dropdown-item>
+        )}
         <wa-divider></wa-divider>
         <span className="eyebrow menu-label">{label(connection)}</span>
         {can(connection, Capability.OTHER_DATABASES) && (
@@ -677,61 +695,65 @@ export function TopBar({
             </Reasoned>
           </wa-dropdown-item>
         )}
-        <wa-divider></wa-divider>
-        <wa-dropdown-item value="compare" disabled={compareWhy !== ""}>
-          <FontAwesomeIcon slot="icon" icon={faCodeCompare} fixedWidth />
-          <Reasoned why={compareWhy}>Compare schemas…</Reasoned>
-        </wa-dropdown-item>
-        <wa-dropdown-item value="compare-data" disabled={dataWhy !== ""}>
-          <FontAwesomeIcon slot="icon" icon={faTableRows} fixedWidth />
-          <Reasoned why={dataWhy}>Compare data…</Reasoned>
-        </wa-dropdown-item>
-        {!dumped && (
-          <wa-dropdown-item value="test-data" disabled={fillWhy !== "" || diagramSchema === ""}>
-            <FontAwesomeIcon slot="icon" icon={faFlaskVial} fixedWidth />
-            <Reasoned why={fillWhy}>Generate test data…</Reasoned>
-          </wa-dropdown-item>
-        )}
-        {compareWhy === "" && (
-          <wa-dropdown-item value="snapshot" disabled={diagramSchema === ""}>
-            <FontAwesomeIcon slot="icon" icon={faCameraRetro} fixedWidth />
-            Save schema snapshot…
-          </wa-dropdown-item>
-        )}
-        <wa-dropdown-item value="convert" disabled={convertWhy !== ""}>
-          <FontAwesomeIcon slot="icon" icon={faRightLongToLine} fixedWidth />
-          <Reasoned why={convertWhy}>
-            {onlySource ? "Convert to a database…" : "Convert a database…"}
-          </Reasoned>
-        </wa-dropdown-item>
-        {diagrams && (
-          <wa-dropdown-item value="dbml" disabled={diagramSchema === ""}>
-            <FontAwesomeIcon slot="icon" icon={faFileExport} fixedWidth />
-            Export as DBML…
-          </wa-dropdown-item>
-        )}
-        {documents && (
-          <wa-dropdown-item value="document" disabled={diagramSchema === ""}>
-            <FontAwesomeIcon slot="icon" icon={faFileLines} fixedWidth />
-            Document schema…
-          </wa-dropdown-item>
-        )}
-        {!dumped && (
+        {!across && <wa-divider></wa-divider>}
+        {!across && (
           <>
-            <wa-dropdown-item value="dump" disabled={dumpWhy !== ""}>
-              <FontAwesomeIcon slot="icon" icon={faFileArrowDown} fixedWidth />
-              <Reasoned why={dumpWhy}>Dump…</Reasoned>
+            <wa-dropdown-item value="compare" disabled={compareWhy !== ""}>
+              <FontAwesomeIcon slot="icon" icon={faCodeCompare} fixedWidth />
+              <Reasoned why={compareWhy}>Compare schemas…</Reasoned>
             </wa-dropdown-item>
-            <wa-dropdown-item value="restore" disabled={restoreWhy !== ""}>
-              <FontAwesomeIcon slot="icon" icon={faFileArrowUp} fixedWidth />
-              <Reasoned why={restoreWhy}>Restore…</Reasoned>
+            <wa-dropdown-item value="compare-data" disabled={dataWhy !== ""}>
+              <FontAwesomeIcon slot="icon" icon={faTableRows} fixedWidth />
+              <Reasoned why={dataWhy}>Compare data…</Reasoned>
             </wa-dropdown-item>
+            {!dumped && (
+              <wa-dropdown-item value="test-data" disabled={fillWhy !== "" || diagramSchema === ""}>
+                <FontAwesomeIcon slot="icon" icon={faFlaskVial} fixedWidth />
+                <Reasoned why={fillWhy}>Generate test data…</Reasoned>
+              </wa-dropdown-item>
+            )}
+            {compareWhy === "" && (
+              <wa-dropdown-item value="snapshot" disabled={diagramSchema === ""}>
+                <FontAwesomeIcon slot="icon" icon={faCameraRetro} fixedWidth />
+                Save schema snapshot…
+              </wa-dropdown-item>
+            )}
+            <wa-dropdown-item value="convert" disabled={convertWhy !== ""}>
+              <FontAwesomeIcon slot="icon" icon={faRightLongToLine} fixedWidth />
+              <Reasoned why={convertWhy}>
+                {onlySource ? "Convert to a database…" : "Convert a database…"}
+              </Reasoned>
+            </wa-dropdown-item>
+            {diagrams && (
+              <wa-dropdown-item value="dbml" disabled={diagramSchema === ""}>
+                <FontAwesomeIcon slot="icon" icon={faFileExport} fixedWidth />
+                Export as DBML…
+              </wa-dropdown-item>
+            )}
+            {documents && (
+              <wa-dropdown-item value="document" disabled={diagramSchema === ""}>
+                <FontAwesomeIcon slot="icon" icon={faFileLines} fixedWidth />
+                Document schema…
+              </wa-dropdown-item>
+            )}
+            {!dumped && (
+              <>
+                <wa-dropdown-item value="dump" disabled={dumpWhy !== ""}>
+                  <FontAwesomeIcon slot="icon" icon={faFileArrowDown} fixedWidth />
+                  <Reasoned why={dumpWhy}>Dump…</Reasoned>
+                </wa-dropdown-item>
+                <wa-dropdown-item value="restore" disabled={restoreWhy !== ""}>
+                  <FontAwesomeIcon slot="icon" icon={faFileArrowUp} fixedWidth />
+                  <Reasoned why={restoreWhy}>Restore…</Reasoned>
+                </wa-dropdown-item>
+              </>
+            )}
           </>
         )}
-        <wa-divider></wa-divider>
+        {!across && <wa-divider></wa-divider>}
         <wa-dropdown-item value="disconnect" variant="danger">
           <FontAwesomeIcon slot="icon" icon={faRightFromBracket} fixedWidth />
-          {dumped ? `Close this ${wordOf(connection)}` : "Disconnect"}
+          {dumped ? `Close this ${wordOf(connection)}` : across ? "Close" : "Disconnect"}
         </wa-dropdown-item>
       </wa-dropdown>
       <div

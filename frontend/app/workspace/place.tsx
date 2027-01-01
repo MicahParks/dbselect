@@ -6,6 +6,7 @@ import "@awesome.me/webawesome-pro/dist/components/select/select.js";
 import type WaSelect from "@awesome.me/webawesome-pro/dist/components/select/select.js";
 import { type ReactNode, useState } from "react";
 
+import { isAcross } from "~/across/model";
 import { FolderStatus } from "~/gen/dbselect/v1/folder_pb";
 import { configClient, folderClient, queryClient } from "~/lib/api";
 import { engineName } from "~/lib/engine";
@@ -98,6 +99,7 @@ export function usePlace(dir: Dir, name: string, there: string[], busy: boolean)
   const taken = takenBy(path, there);
   const named = name.trim() !== "";
   const engine = engineName(connection.engine);
+  const across = isAcross(connection);
   return {
     filed: true,
     refused: path === "" || taken !== "" || (scope === "kind" && kind === ""),
@@ -131,14 +133,18 @@ export function usePlace(dir: Dir, name: string, there: string[], busy: boolean)
           disabled={busy || connection.savedName === ""}
           onChange={(e) => setPicked((e.target as WaSelect).value as "every" | "kind")}
         >
-          <wa-option value="every">Every {engine} connection</wa-option>
+          <wa-option value="every">
+            {across ? "The query across connections" : `Every ${engine} connection`}
+          </wa-option>
           <wa-option value="kind">
             {own === "" ? "Connections of a kind" : `Connections of the kind ${own}`}
           </wa-option>
           <span slot="hint">
-            {scope === "every"
-              ? `Offered on every ${engine} connection of whoever opens the folder.`
-              : "Offered on the connections that carry the kind. The file never names a connection."}
+            {across
+              ? "Offered wherever a query across connections is written, to whoever opens the folder."
+              : scope === "every"
+                ? `Offered on every ${engine} connection of whoever opens the folder.`
+                : "Offered on the connections that carry the kind. The file never names a connection."}
           </span>
         </wa-select>
         {scope === "kind" && own === "" && (

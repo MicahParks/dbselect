@@ -15,6 +15,7 @@ import (
 	"github.com/MicahParks/dbselect/internal/chart"
 	"github.com/MicahParks/dbselect/internal/config"
 	"github.com/MicahParks/dbselect/internal/engine"
+	"github.com/MicahParks/dbselect/internal/engine/across"
 	"github.com/MicahParks/dbselect/internal/engine/sqlsplit"
 	"github.com/MicahParks/dbselect/internal/folder"
 	"github.com/MicahParks/dbselect/internal/session"
@@ -46,6 +47,8 @@ func rpcError(db engine.DB, err error) *connect.Error {
 		return parametersError(needed)
 	case errors.As(err, &refused):
 		return connect.NewError(connect.CodeInvalidArgument, refused.Error())
+	case errors.As(err, new(*across.LargeRead)), errors.As(err, new(*across.NotOpen)):
+		return acrossError(err)
 	case errors.Is(err, engine.ErrRelationNotFound), errors.Is(err, engine.ErrSequenceNotFound), errors.Is(err, engine.ErrRoutineNotFound):
 		return connect.NewError(connect.CodeNotFound, err.Error())
 	case errors.Is(err, engine.ErrNoRowKey), errors.Is(err, engine.ErrKeyMoved), errors.Is(err, engine.ErrInsertOnly), errors.Is(err, engine.ErrCycle), errors.Is(err, engine.ErrSessionChanged),

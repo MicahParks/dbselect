@@ -3,6 +3,9 @@ import type { SQLNamespace } from "@codemirror/lang-sql";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 
+import { acrossCompletion } from "~/across/completion";
+import { isAcross } from "~/across/model";
+import { useListed } from "~/across/open";
 import { completionSchema, otherSchemas } from "~/editor/completion";
 import { clientCommands } from "~/editor/client-commands";
 import type { MongoCatalog } from "~/editor/mongodb";
@@ -26,6 +29,12 @@ export function useQueryCompletion(): {
 } {
   const { connection, traits } = useWorkspace();
   const catalog = useQuery(catalogQuery(connection.id, false));
+  // A query across connections names each by its name in SQL, which its catalog does not hold.
+  const listed = useListed(isAcross(connection) ? connection.id : undefined);
+  const across = useMemo(
+    () => (isAcross(connection) ? acrossCompletion(listed) : undefined),
+    [connection, listed],
+  );
   const schema = useMemo(
     () =>
       completionSchema(
@@ -59,6 +68,9 @@ export function useQueryCompletion(): {
     () => clientCommands(traits?.clientCommands ?? []),
     [traits?.clientCommands],
   );
+  if (across) {
+    return { ...across, commands, catalog: mongoCatalog, keyspace };
+  }
   return { schema, otherSchemas: others, commands, catalog: mongoCatalog, keyspace };
 }
 

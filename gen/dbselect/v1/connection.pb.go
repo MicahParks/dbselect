@@ -54,6 +54,9 @@ const (
 	Engine_ENGINE_FILES Engine = 17
 	// A Microsoft Access database, .mdb or .accdb, is a file that is only read, with SQLite's SQL.
 	Engine_ENGINE_ACCESS Engine = 18
+	// The session's open connections as one database to query, with SQLite's SQL: OpenAcross opens it, and no connection
+	// is saved with it.
+	Engine_ENGINE_ACROSS Engine = 19
 )
 
 // Enum value maps for Engine.
@@ -78,6 +81,7 @@ var (
 		16: "ENGINE_DYNAMODB",
 		17: "ENGINE_FILES",
 		18: "ENGINE_ACCESS",
+		19: "ENGINE_ACROSS",
 	}
 	Engine_value = map[string]int32{
 		"ENGINE_UNSPECIFIED":   0,
@@ -99,6 +103,7 @@ var (
 		"ENGINE_DYNAMODB":      16,
 		"ENGINE_FILES":         17,
 		"ENGINE_ACCESS":        18,
+		"ENGINE_ACROSS":        19,
 	}
 )
 
@@ -6434,7 +6439,7 @@ const file_dbselect_v1_connection_proto_rawDesc = "" +
 	"\acurrent\x18\x03 \x01(\bR\acurrent\x12+\n" +
 	"\x11allow_connections\x18\x04 \x01(\bR\x10allowConnections\x12\x1d\n" +
 	"\n" +
-	"size_bytes\x18\x05 \x01(\x04R\tsizeBytes*\x93\x03\n" +
+	"size_bytes\x18\x05 \x01(\x04R\tsizeBytes*\xa6\x03\n" +
 	"\x06Engine\x12\x16\n" +
 	"\x12ENGINE_UNSPECIFIED\x10\x00\x12\x15\n" +
 	"\x11ENGINE_POSTGRESQL\x10\x01\x12\x10\n" +
@@ -6455,7 +6460,8 @@ const file_dbselect_v1_connection_proto_rawDesc = "" +
 	"\x11ENGINE_OPENSEARCH\x10\x0f\x12\x13\n" +
 	"\x0fENGINE_DYNAMODB\x10\x10\x12\x10\n" +
 	"\fENGINE_FILES\x10\x11\x12\x11\n" +
-	"\rENGINE_ACCESS\x10\x12*\xc8\n" +
+	"\rENGINE_ACCESS\x10\x12\x12\x11\n" +
+	"\rENGINE_ACROSS\x10\x13*\xc8\n" +
 	"\n" +
 	"\n" +
 	"Capability\x12\x1a\n" +

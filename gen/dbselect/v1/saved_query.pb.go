@@ -29,6 +29,7 @@ type SavedQuery struct {
 	xxx_hidden_Connection  *string                `protobuf:"bytes,3,opt,name=connection"`
 	xxx_hidden_Sql         *string                `protobuf:"bytes,4,opt,name=sql"`
 	xxx_hidden_File        *FolderFile            `protobuf:"bytes,5,opt,name=file"`
+	xxx_hidden_Across      bool                   `protobuf:"varint,6,opt,name=across"`
 	XXX_raceDetectHookData protoimpl.RaceDetectHookData
 	XXX_presence           [1]uint32
 	unknownFields          protoimpl.UnknownFields
@@ -107,28 +108,40 @@ func (x *SavedQuery) GetFile() *FolderFile {
 	return nil
 }
 
+func (x *SavedQuery) GetAcross() bool {
+	if x != nil {
+		return x.xxx_hidden_Across
+	}
+	return false
+}
+
 func (x *SavedQuery) SetId(v string) {
 	x.xxx_hidden_Id = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 5)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 6)
 }
 
 func (x *SavedQuery) SetName(v string) {
 	x.xxx_hidden_Name = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 5)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 6)
 }
 
 func (x *SavedQuery) SetConnection(v string) {
 	x.xxx_hidden_Connection = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 5)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 6)
 }
 
 func (x *SavedQuery) SetSql(v string) {
 	x.xxx_hidden_Sql = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 5)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 6)
 }
 
 func (x *SavedQuery) SetFile(v *FolderFile) {
 	x.xxx_hidden_File = v
+}
+
+func (x *SavedQuery) SetAcross(v bool) {
+	x.xxx_hidden_Across = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 6)
 }
 
 func (x *SavedQuery) HasId() bool {
@@ -166,6 +179,13 @@ func (x *SavedQuery) HasFile() bool {
 	return x.xxx_hidden_File != nil
 }
 
+func (x *SavedQuery) HasAcross() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 5)
+}
+
 func (x *SavedQuery) ClearId() {
 	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
 	x.xxx_hidden_Id = nil
@@ -190,6 +210,11 @@ func (x *SavedQuery) ClearFile() {
 	x.xxx_hidden_File = nil
 }
 
+func (x *SavedQuery) ClearAcross() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 5)
+	x.xxx_hidden_Across = false
+}
+
 type SavedQuery_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
@@ -205,6 +230,9 @@ type SavedQuery_builder struct {
 	Sql *string
 	// file is set on a query kept in the folder.
 	File *FolderFile
+	// across is a query across connections, which names them in its SQL: it belongs to none, and is offered only on the
+	// connection OpenAcross opens. On one of the folder, the file's engine says so. Output only there.
+	Across *bool
 }
 
 func (b0 SavedQuery_builder) Build() *SavedQuery {
@@ -212,22 +240,26 @@ func (b0 SavedQuery_builder) Build() *SavedQuery {
 	b, x := &b0, m0
 	_, _ = b, x
 	if b.Id != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 5)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 6)
 		x.xxx_hidden_Id = b.Id
 	}
 	if b.Name != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 5)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 6)
 		x.xxx_hidden_Name = b.Name
 	}
 	if b.Connection != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 5)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 6)
 		x.xxx_hidden_Connection = b.Connection
 	}
 	if b.Sql != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 5)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 6)
 		x.xxx_hidden_Sql = b.Sql
 	}
 	x.xxx_hidden_File = b.File
+	if b.Across != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 6)
+		x.xxx_hidden_Across = *b.Across
+	}
 	return m0
 }
 
@@ -235,7 +267,7 @@ var File_dbselect_v1_saved_query_proto protoreflect.FileDescriptor
 
 const file_dbselect_v1_saved_query_proto_rawDesc = "" +
 	"\n" +
-	"\x1ddbselect/v1/saved_query.proto\x12\vdbselect.v1\x1a\x18dbselect/v1/folder.proto\"\x8f\x01\n" +
+	"\x1ddbselect/v1/saved_query.proto\x12\vdbselect.v1\x1a\x18dbselect/v1/folder.proto\"\xa7\x01\n" +
 	"\n" +
 	"SavedQuery\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
@@ -244,7 +276,8 @@ const file_dbselect_v1_saved_query_proto_rawDesc = "" +
 	"connection\x18\x03 \x01(\tR\n" +
 	"connection\x12\x10\n" +
 	"\x03sql\x18\x04 \x01(\tR\x03sql\x12+\n" +
-	"\x04file\x18\x05 \x01(\v2\x17.dbselect.v1.FolderFileR\x04fileB\xa8\x01\n" +
+	"\x04file\x18\x05 \x01(\v2\x17.dbselect.v1.FolderFileR\x04file\x12\x16\n" +
+	"\x06across\x18\x06 \x01(\bR\x06acrossB\xa8\x01\n" +
 	"\x0fcom.dbselect.v1B\x0fSavedQueryProtoZ9github.com/MicahParks/dbselect/gen/dbselect/v1;dbselectv1\xa2\x02\x03DXX\xaa\x02\vDbselect.V1\xca\x02\vDbselect\\V1\xe2\x02\x17Dbselect\\V1\\GPBMetadata\xea\x02\fDbselect::V1b\beditionsp\xe9\a"
 
 var file_dbselect_v1_saved_query_proto_msgTypes = make([]protoimpl.MessageInfo, 1)

@@ -1,3 +1,4 @@
+import { isAcross } from "~/across/model";
 import { DumpReadItem } from "~/dump/status";
 import { isDump, isFiles } from "~/files/model";
 import { engineName } from "~/lib/engine";
@@ -16,7 +17,10 @@ export function StatusBar() {
       <span className="statusbar-item truncate">
         {/* The version is that of the SQL a query over files is written in. */}
         {isDump(connection) && "Read with "}
-        {isFiles(connection) ? "SQLite" : engineName(connection.engine)} {connection.serverVersion}
+        {isFiles(connection) || isAcross(connection)
+          ? "SQLite"
+          : engineName(connection.engine)}{" "}
+        {connection.serverVersion}
       </span>
       <span className="statusbar-item statusbar-identity mono truncate">{place(connection)}</span>
       <span className="statusbar-space" />

@@ -14,7 +14,9 @@ type SavedQuery struct {
 	Name string `json:"name"`
 	// Connection names the saved connection the query belongs to; empty offers it on every connection.
 	Connection string `json:"connection,omitempty"`
-	SQL        string `json:"sql"`
+	// Across is a query across connections, which names them in its SQL: it is offered where one is written alone.
+	Across bool   `json:"across,omitempty"`
+	SQL    string `json:"sql"`
 }
 
 func (q SavedQuery) validate(connections []Connection) error {
@@ -25,6 +27,8 @@ func (q SavedQuery) validate(connections []Connection) error {
 		return errors.New("name cannot hold a control character")
 	case q.Connection != "" && !slices.ContainsFunc(connections, func(conn Connection) bool { return conn.Name == q.Connection }):
 		return fmt.Errorf("connection %q is not a saved connection", q.Connection)
+	case q.Across && q.Connection != "":
+		return errors.New("a query across connections belongs to none: across and connection cannot both be set")
 	case strings.TrimSpace(q.SQL) == "":
 		return errors.New("sql is required")
 	}

@@ -66,6 +66,8 @@ func queryFileProto(q folder.Query) *dbselectv1.SavedQuery {
 		Name: proto.String(q.Name),
 		Sql:  proto.String(q.SQL),
 		File: fileProto(&q.File),
+
+		Across: proto.Bool(q.Engine == dbselectv1.Engine_ENGINE_ACROSS),
 	}.Build()
 }
 

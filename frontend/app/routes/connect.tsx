@@ -25,6 +25,8 @@ import { openFiles, sayUnopened } from "~/files/open";
 import { connect as connectFiles } from "~/files/unlock";
 import { Capability, ExternalTool, type SavedConnection } from "~/gen/dbselect/v1/connection_pb";
 import { configClient } from "~/lib/api";
+import { acrossIcon, useAcrossCommand } from "~/across/commands";
+import { ACROSS } from "~/across/model";
 import { chartsQuery } from "~/lib/charts";
 import { dashboardsQuery } from "~/lib/dashboards";
 import { engineMark, engineName, supports } from "~/lib/engine";
@@ -119,6 +121,7 @@ export default function Connect({ loaderData }: Route.ComponentProps) {
   };
 
   const toImport = () => void navigate("/connect/import", { viewTransition: true });
+  const openAcross = useAcrossCommand("Connect to");
   useCommands((): Command[] => [
     ...saved.map((c) => ({
       id: `connect:${c.name}`,
@@ -157,6 +160,14 @@ export default function Connect({ loaderData }: Route.ComponentProps) {
           <h1>Connect to a database</h1>
         </div>
         <div className="form-actions page-head-actions">
+          {saved.length + open.length > 1 && (
+            <wa-button appearance="outlined" onClick={openAcross}>
+              <span slot="start">
+                <FontAwesomeIcon icon={acrossIcon} />
+              </span>
+              {ACROSS}
+            </wa-button>
+          )}
           <wa-button appearance="outlined" onClick={toImport}>
             <span slot="start">
               <FontAwesomeIcon icon={faFileImport} />

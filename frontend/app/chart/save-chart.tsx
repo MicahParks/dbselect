@@ -7,6 +7,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { useNavigate } from "react-router";
 
+import { isAcross } from "~/across/model";
 import { ErrorCallout } from "~/components/error-callout";
 import { notify } from "~/components/toast";
 import { Capability } from "~/gen/dbselect/v1/connection_pb";
@@ -67,7 +68,9 @@ export function SaveChart({ sql, spec, blocked }: { sql: string; spec: Spec; blo
   if (connection.savedName === "") {
     return (
       <span className="chart-save-note text-quiet">
-        A chart is kept with a saved connection. This one was opened without saving it.
+        {isAcross(connection)
+          ? "A saved chart asks one connection, so one across connections is drawn and exported, not kept."
+          : "A chart is kept with a saved connection. This one was opened without saving it."}
       </span>
     );
   }

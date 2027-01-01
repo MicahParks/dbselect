@@ -28,6 +28,7 @@ export function ResultsPane({
   run,
   waiting,
   notice,
+  empty,
   place,
   onRetry,
   onCountAll,
@@ -35,6 +36,8 @@ export function ResultsPane({
   run: QueryRun | undefined;
   waiting: boolean;
   notice?: ReactNode;
+  /** empty stands where nothing has run yet, in place of the shortcuts. */
+  empty?: ReactNode;
   place?: ErrorPlace;
   onRetry?: () => void;
   onCountAll?: (statement: StatementRun) => void;
@@ -60,7 +63,9 @@ export function ResultsPane({
       aria-busy={run?.status === "running"}
     >
       {notice && <div className="results-notice">{notice}</div>}
-      {!run ? (
+      {!run && empty ? (
+        <div className="results-state">{empty}</div>
+      ) : !run ? (
         <div className="results-state">
           <EmptyState
             icon={faTerminal}

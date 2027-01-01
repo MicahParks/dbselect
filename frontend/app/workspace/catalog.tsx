@@ -420,7 +420,7 @@ function byWorkbook(files: boolean, relations: Relation[]) {
 }
 
 // A branch draws its items once first expanded, in a transition so its spinner shows: pg_catalog holds thousands.
-function Branch({
+export function Branch({
   label,
   count,
   expanded,

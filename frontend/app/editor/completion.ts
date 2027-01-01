@@ -71,6 +71,14 @@ export function otherSchemas(
       });
     }
   }
+  return typedAlone(options);
+}
+
+/**
+ * typedAlone completes a name typed alone, and not after a dot or in text, from options whose labels are the names
+ * and whose apply is what each is written as. Undefined where there are none.
+ */
+export function typedAlone(options: Completion[]): CompletionSource | undefined {
   if (options.length === 0) {
     return undefined;
   }

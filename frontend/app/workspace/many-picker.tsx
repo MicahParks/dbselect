@@ -10,6 +10,7 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useQuery } from "@tanstack/react-query";
 import { useId, useState } from "react";
 
+import { AcrossPointer } from "~/across/pointer";
 import { FilterField } from "~/compare/filter-field";
 import { ErrorCallout } from "~/components/error-callout";
 import { Busy } from "~/components/feedback";
@@ -320,6 +321,7 @@ export function ManyPicker({
             Each database answers alone: ORDER BY and LIMIT hold in each, never over all. The run
             opens connections of its own, so this tab's transaction and SET are not part of it.
           </p>
+          <AcrossPointer />
           {!can(connection, Capability.AI_READ_ONLY) && (
             <wa-callout variant="warning">
               <span slot="icon">

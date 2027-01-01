@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file dbselect/v1/saved_query.proto.
  */
 export const file_dbselect_v1_saved_query: GenFile = /*@__PURE__*/
-  fileDesc("Ch1kYnNlbGVjdC92MS9zYXZlZF9xdWVyeS5wcm90bxILZGJzZWxlY3QudjEibgoKU2F2ZWRRdWVyeRIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEhIKCmNvbm5lY3Rpb24YAyABKAkSCwoDc3FsGAQgASgJEiUKBGZpbGUYBSABKAsyFy5kYnNlbGVjdC52MS5Gb2xkZXJGaWxlYghlZGl0aW9uc3DpBw", [file_dbselect_v1_folder]);
+  fileDesc("Ch1kYnNlbGVjdC92MS9zYXZlZF9xdWVyeS5wcm90bxILZGJzZWxlY3QudjEifgoKU2F2ZWRRdWVyeRIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEhIKCmNvbm5lY3Rpb24YAyABKAkSCwoDc3FsGAQgASgJEiUKBGZpbGUYBSABKAsyFy5kYnNlbGVjdC52MS5Gb2xkZXJGaWxlEg4KBmFjcm9zcxgGIAEoCGIIZWRpdGlvbnNw6Qc", [file_dbselect_v1_folder]);
 
 /**
  * SavedQuery is a query saved from the SQL editor, kept in the config file or as a file of the folder, and opened into
@@ -57,6 +57,14 @@ export type SavedQuery = Message<"dbselect.v1.SavedQuery"> & {
    * @generated from field: dbselect.v1.FolderFile file = 5;
    */
   file?: FolderFile | undefined;
+
+  /**
+   * across is a query across connections, which names them in its SQL: it belongs to none, and is offered only on the
+   * connection OpenAcross opens. On one of the folder, the file's engine says so. Output only there.
+   *
+   * @generated from field: bool across = 6;
+   */
+  across: boolean;
 };
 
 /**

@@ -155,6 +155,20 @@ const (
 	blob
 )
 
+// Each hands the value to the one of the four that takes its class. NULL goes to none.
+func (v Value) Each(whole func(int64), real func(float64), characters, bytes func([]byte)) {
+	switch v.kind {
+	case integer:
+		whole(v.whole)
+	case float:
+		real(v.float)
+	case text:
+		characters(v.bytes)
+	case blob:
+		bytes(v.bytes)
+	}
+}
+
 func IntegerValue(v int64) Value { return Value{kind: integer, whole: v} }
 func RealValue(v float64) Value  { return Value{kind: float, float: v} }
 

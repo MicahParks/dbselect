@@ -10,6 +10,7 @@ import { Code, ConnectError } from "@connectrpc/connect";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
+import { isAcross } from "~/across/model";
 import { ErrorCallout } from "~/components/error-callout";
 import { notify } from "~/components/toast";
 import { FileState, FolderStatus } from "~/gen/dbselect/v1/folder_pb";
@@ -158,6 +159,7 @@ export function SaveQueryDialog({
         savedQuery: {
           name: name.trim(),
           connection: place || everywhere ? "" : connection.savedName,
+          across: isAcross(connection),
           sql,
         },
         place,
@@ -205,22 +207,27 @@ export function SaveQueryDialog({
               "Kept in dbSelect's config file and listed under Saved in the sidebar."}
           </span>
         </wa-input>
-        {placing.fields ?? (
-          <wa-switch
-            checked={everywhere}
-            disabled={connection.savedName === "" || save.isPending}
-            onInput={(e) => setEverywhere((e.target as WaSwitch).checked)}
-          >
-            Every connection
-            <span slot="hint">
-              {connection.savedName === ""
-                ? "This connection was opened without saving it, so the query is offered on every connection."
-                : everywhere
-                  ? "Offered on every connection."
-                  : `Offered on ${connection.savedName} alone.`}
-            </span>
-          </wa-switch>
-        )}
+        {placing.fields ??
+          (isAcross(connection) ? (
+            <p className="form-note text-quiet">
+              Offered wherever a query across connections is written.
+            </p>
+          ) : (
+            <wa-switch
+              checked={everywhere}
+              disabled={connection.savedName === "" || save.isPending}
+              onInput={(e) => setEverywhere((e.target as WaSwitch).checked)}
+            >
+              Every connection
+              <span slot="hint">
+                {connection.savedName === ""
+                  ? "This connection was opened without saving it, so the query is offered on every connection."
+                  : everywhere
+                    ? "Offered on every connection."
+                    : `Offered on ${connection.savedName} alone.`}
+              </span>
+            </wa-switch>
+          ))}
         <div className="save-query-text">
           <span className="eyebrow">What is saved · {countOf(lines.length, "line")}</span>
           <pre className="save-query-sql">{shown.join("\n")}</pre>

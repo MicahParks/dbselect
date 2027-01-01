@@ -17,6 +17,7 @@ import (
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
 	"github.com/MicahParks/dbselect/gen/dbselect/v1/dbselectv1connect"
 	"github.com/MicahParks/dbselect/internal/engine"
+	"github.com/MicahParks/dbselect/internal/engine/across"
 	"github.com/MicahParks/dbselect/internal/outfile"
 	"github.com/MicahParks/dbselect/internal/parquetfile"
 	"github.com/MicahParks/dbselect/internal/resultfile"
@@ -82,7 +83,7 @@ func (s *Service) ExportQuery(ctx context.Context, req *dbselectv1.ExportQueryRe
 	if req.HasRows() {
 		err = run.page(ctx, exporter, req)
 	} else {
-		p := engine.ExecParams{QueryID: req.GetQueryId(), SQL: req.GetSql(), MaxRows: math.MaxInt, Single: true, CountAll: true, Commands: true}
+		p := engine.ExecParams{QueryID: req.GetQueryId(), SQL: req.GetSql(), MaxRows: math.MaxInt, Single: true, CountAll: true, Commands: true, LargeReads: true}
 		p.ConfirmWrites = conn.ConfirmWrites && !req.GetWritesConfirmed()
 		p.ConfirmNoWhere = s.asksNoWhere(conn, req.GetWritesConfirmed())
 		if err := withParameters(&p, conn.DB, req.GetParameters(), req.GetAsWritten()); err != nil {
@@ -121,6 +122,14 @@ func (s *Service) ExportQuery(ctx context.Context, req *dbselectv1.ExportQueryRe
 
 // keepsDataFiles refuses to write over a file the connection reads.
 func keepsDataFiles(db engine.DB, path string) error {
+	if d, ok := db.(*across.DB); ok {
+		for _, source := range d.Sources() {
+			if err := keepsDataFiles(source.DB, path); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
 	var open []*dbselectv1.DataFile
 	if d, ok := db.(engine.DataFiles); ok {
 		open, _ = d.OpenFiles()

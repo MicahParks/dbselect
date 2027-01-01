@@ -1064,6 +1064,12 @@ func TestExplain(t *testing.T) {
 		t.Errorf("plan = %v", plan)
 	}
 
+	// A refusal is marked where the query has it.
+	got = run(t, db, engine.ExecParams{SQL: "SELECT nope FROM people", MaxRows: 10, Explain: dbselectv1.ExplainMode_EXPLAIN_MODE_PLAN})
+	if at := got[1].GetFailed().GetError().GetPosition(); at != 8 {
+		t.Errorf("the unknown column is at %d: %v", at, got)
+	}
+
 	// ANALYZE runs a write and takes it back; inside a transaction, only the write.
 	console, err := db.Console(ctx)
 	if err != nil {

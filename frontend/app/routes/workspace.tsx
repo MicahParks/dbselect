@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef } from "react";
 import { Outlet, redirect, type ShouldRevalidateFunctionArgs, useParams } from "react-router";
 
+import { acrossTraits, isAcross } from "~/across/model";
 import { notify } from "~/components/toast";
 import { isFiles } from "~/files/model";
 import type { ListSavedQueriesResponse } from "~/gen/dbselect/v1/saved_query_service_pb";
@@ -50,7 +51,10 @@ export async function clientLoader({ params }: Route.ClientLoaderArgs) {
     queryClient.fetchQuery(savedQueriesQuery).catch(() => undefined),
     fetchEngines(),
   ]);
-  const traits = engines.find((t) => t.engine === connection.engine);
+  // The query across connections is no engine of the server's list: its traits are the window's.
+  const traits = isAcross(connection)
+    ? acrossTraits
+    : engines.find((t) => t.engine === connection.engine);
   return {
     connection,
     traits,

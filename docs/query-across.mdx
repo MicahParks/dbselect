@@ -1,0 +1,165 @@
+Join tables of several connections in one query, such as customers in PostgreSQL® with invoices in MySQL or a CSV file. You see what each server will be sent before anything runs, and the query only reads.
+
+The servers need no link to each other. Each one sends its rows to dbSelect, which joins them on your computer.
+
+To run the same statement in each of several databases instead, see [Query many databases](/docs/many-databases).
+
+## Write a query across connections
+
+Name each table with its connection in front, and join them as if they were in one database.
+
+1. Open the connections you want to read.
+2. Choose **Query across connections** on the connection list, in the connection menu, in a query tab's **More** menu, or in the command palette (<Kbd>Ctrl</Kbd>+<Kbd>K</Kbd>).
+3. Write the query. The editor completes connections, tables, and columns, and a click on a table under **Connections** in the sidebar writes its name.
+4. Press <Kbd>Ctrl</Kbd>+<Kbd>Enter</Kbd> to run it.
+
+```sql
+SELECT c.name, sum(i.amount) AS owed
+FROM shop.customers c
+JOIN billing.invoices i ON i.customer_id = c.id
+WHERE i.issued_on >= '2026-01-01' AND i.paid = 0
+GROUP BY c.id, c.name
+ORDER BY owed DESC;
+```
+
+A connection's own query tab offers the same button when its statement names another open connection, and takes the statement along.
+
+If the query names a saved connection that isn't open, nothing runs until you choose **Open** beside its name. The result is a grid like any other: [sort, chart, and export it](/docs/sql-editor).
+
+A chart of the result can't be saved, since a saved chart asks one connection.
+
+A query belongs to one tab and has no transaction. Save one and it is listed only here, since its SQL is no other connection's.
+
+### How to name a table
+
+| You write            | It means                                                     |
+| -------------------- | ------------------------------------------------------------ |
+| `shop.orders`        | The table `orders` in the default schema of `shop`           |
+| `shop.sales.orders`  | The table `orders` in the schema `sales`                     |
+| `"Shop (EU)".orders` | A connection by the exact name it's saved under              |
+| `shop_eu.orders`     | The same connection, in lowercase with `_` between its words |
+
+A connection you opened without saving goes by its database's name, or its file's. If two names come out alike, the second ends in `_2`.
+
+Two connections may have a table of the same name. Give each an alias, or name its columns in full: `shop.customers.name`.
+
+### What you can join
+
+- PostgreSQL, MySQL, MariaDB®, and SQLite.
+- SQL Server and Oracle®.
+- [Data files](/docs/csv-files): CSV, Excel, JSON, and dBASE.
+- [Database dumps](/docs/dump-files), [SQL Server backups](/docs/backup-files), and [Access databases](/docs/access-files).
+
+Views work like tables. To join something only one server can compute, such as a full-text search, make it a view there.
+
+Other databases aren't read, because dbSelect can't yet promise that each of their values arrives whole.
+
+## Check what each server is sent
+
+Before you run a query, **Plan** shows the exact statement each server will get, and about how many rows will come back.
+
+{/* <Shot name="query-across" alt="A query across two connections with its plan beside it: the statement each one is sent and about how many rows come back, and the result below." /> */}
+
+The plan follows the statement at the cursor as you write, and marks each table **read once**, **by keys**, or **in memory**. Choose **Plan** to fold it to one line.
+
+While the query runs, the same list counts the rows and bytes that have arrived. Afterward, the result's bar counts the connections it read, such as **2 connections**. Choose it to open **What each connection was sent**.
+
+dbSelect always asks for only the columns you use. It sends a condition if the server is sure to return every row that meets it, then checks each row again itself. A condition that stays here is listed with the reason.
+
+| Condition                                          | Sent to the server                                                        |
+| -------------------------------------------------- | ------------------------------------------------------------------------- |
+| `=`, `<`, `>`, and `BETWEEN` on a number or a date | Yes                                                                       |
+| `=` or `IN` on text, or on a UUID                  | Yes, for most types of column                                             |
+| `IS NULL` and `IS NOT NULL`                        | Yes, except a few cases in which a server's empty value looks like `NULL` |
+| `<`, `>`, and `LIKE` on text                       | No: databases sort and match text differently                             |
+| `<>` and `NOT IN`                                  | No                                                                        |
+| A function of a column, such as `lower(email)`     | No                                                                        |
+
+If an index finds a joined table's rows, dbSelect fetches only the rows that match, 500 keys at a time: **by keys**. Without an index, it reads the table once and keeps it **in memory**.
+
+### Before a large table is read
+
+If a query would read more than 1,000,000 rows of a server's table, dbSelect asks first and names the columns to filter by. **Run anyway** reads them.
+
+A view doesn't say how large it is. There the query stops at that many rows, and dbSelect asks then.
+
+An export doesn't ask, since it's the whole result by its nature.
+
+## Compare values of different databases
+
+Every value arrives whole or the query stops with an error that names the column. dbSelect never rounds one or cuts it short.
+
+The query is written in SQLite's SQL, so its rules decide what's equal:
+
+| Values              | How they compare                                                                                                |
+| ------------------- | --------------------------------------------------------------------------------------------------------------- |
+| Numbers             | By value, whatever their types: `10.50` and `10.5` are equal                                                    |
+| Text                | Exactly, letter for letter, even if the server ignores case. Add `COLLATE NOCASE` to ignore the case of A to Z. |
+| Dates and times     | By the moment they name. A date equals the midnight it begins with.                                             |
+| Times with a zone   | In UTC, shown with a `Z`                                                                                        |
+| UUIDs               | By value, with or without hyphens, in any case. For one kept as bytes, use `uuid_blob(id)` or `uuid_str(id)`.   |
+| True and false      | As `1` and `0`                                                                                                  |
+| Oracle's empty text | As `NULL`, which is what Oracle stores                                                                          |
+
+A time without a zone is compared as it's written. If one database keeps local time and another keeps UTC, shift one of them in the query.
+
+If you compare a number or a date with text that isn't one, such as `amount > 'abc'`, the query is refused.
+
+What a function makes of a date, such as `coalesce(paid_on, '2026-01-31')`, is plain text. Compare it with a date written the same way.
+
+### Calculate with numbers
+
+- `sum`, `avg`, and `total` add decimals exactly.
+- Other arithmetic has about 15 digits, and a decimal is shown without its last zeros.
+- `/` between two integers drops the fraction. Write `a * 1.0 / b` to keep it.
+
+Some decimals have more digits than SQLite has a number for. The error then tells you to read the same column as text, as in `"amount.text"`.
+
+You can select, sort, and group by that text, and add it up with `decimal_sum("amount.text")`. Compare it with a number in quotes, as in `"amount.text" > '1000'`, or with another column's text, as in `a."amount.text" = b."total.text"`. It compares by value, to the last digit.
+
+Anywhere SQLite would round it, such as beside a plain number column or in a subquery, the query is refused.
+
+## What to expect of the servers
+
+A query across connections opens separate connections to each server, outside your tabs' transactions.
+
+- **Each table is read at a different moment.** Rows that change during the query may be seen in one table and not in another.
+- **A table fetched by keys is asked several times**, for as long as the query runs.
+- **A long read holds a snapshot open.** PostgreSQL can't clean up old rows until it ends, and Oracle may stop it with ORA-01555.
+- **If a server goes away, the query stops** with an error that names the connection. Rows that came before it aren't an answer.
+- **Cancel** stops every server's statement.
+
+### It only reads
+
+dbSelect refuses any statement that writes, and sends the servers only its own `SELECT` statements. It also asks each server for a read-only session.
+
+<Note>
+  SQL Server has no read-only session, and an Oracle function can write in its own separate
+  transaction. If a view calls a function that writes, use a login that can't.
+</Note>
+
+Your AI clients can't run a query across connections, and aren't offered the ones you save. Each client reads only the connections you opened to it.
+
+### Limits
+
+| Limit                                           | Value     |
+| ----------------------------------------------- | --------- |
+| Connections in one query                        | 10        |
+| Rows of a server's table read without asking    | 1,000,000 |
+| Memory for the rows kept to join, for one query | 1 GB      |
+| Memory to sort and group                        | 2 GB      |
+
+At a limit, the query stops with an error that says what to filter. No row is written to disk, and a table is never joined with some of its rows missing.
+
+## Find rows a database has lost
+
+Open a [database dump](/docs/dump-files) beside the live database, and one query lists what's gone since.
+
+```sql
+SELECT old.*
+FROM nightly.customers old
+LEFT JOIN shop.customers now ON now.id = old.id
+WHERE now.id IS NULL;
+```
+
+To compare whole tables and write the differences back, use [Data compare](/docs/data-compare).

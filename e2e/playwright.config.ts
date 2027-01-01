@@ -334,7 +334,7 @@ const server = (listenPort: number, config: string, site: StandInSite, home?: st
 });
 
 const configSpecs =
-  /(folder|imports|many-lists|mcp|queries|reporting|saved|settings|snippets|transfer)\.spec\.ts$/;
+  /(across|folder|imports|many-lists|mcp|queries|reporting|saved|settings|snippets|transfer)\.spec\.ts$/;
 const chartsSpec = /charts\.spec\.ts$/;
 const engineSpec = /engines\.spec\.ts$/;
 /**

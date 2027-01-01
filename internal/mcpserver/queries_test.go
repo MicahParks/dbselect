@@ -91,6 +91,7 @@ func TestListSavedQueries(t *testing.T) {
 		{ID: "2", Name: "Totals", Connection: "ledger", SQL: "SELECT sum(amount) FROM entries"},
 		{ID: "3", Name: "Secret", Connection: "private", SQL: "SELECT 1"},
 		{ID: "4", Name: "Now", SQL: "SELECT CURRENT_TIMESTAMP"},
+		{ID: "5", Name: "Both", Across: true, SQL: "SELECT * FROM notes.scores JOIN private.accounts USING (id)"},
 	}
 	withAI := offered(t)
 	withAI.SavedQueries = queries

@@ -74,6 +74,8 @@ export interface SqlEditorHandle {
   nextPlace(): void;
   endPlaces(): void;
   selection(): string;
+  /** insert writes text over the selection, or at the cursor, and leaves the cursor after it. */
+  insert(text: string): void;
   setValue(value: string): void;
   reveal(at: number): void;
   focus(): void;
@@ -305,6 +307,13 @@ export function SqlEditor({
     selection() {
       const state = view.current?.state;
       return state ? state.sliceDoc(state.selection.main.from, state.selection.main.to) : "";
+    },
+    insert(text) {
+      const v = view.current;
+      if (v) {
+        v.dispatch({ ...v.state.replaceSelection(text), userEvent: "input" });
+        v.focus();
+      }
     },
     setValue(next) {
       const v = view.current;

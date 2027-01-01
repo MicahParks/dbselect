@@ -19,4 +19,7 @@ message SavedQuery {
   string sql = 4;
   // file is set on a query kept in the folder.
   FolderFile file = 5;
+  // across is a query across connections, which names them in its SQL: it belongs to none, and is offered only on the
+  // connection OpenAcross opens. On one of the folder, the file's engine says so. Output only there.
+  bool across = 6;
 }

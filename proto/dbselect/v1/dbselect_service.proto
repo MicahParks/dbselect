@@ -3,6 +3,7 @@ edition = "2024";
 package dbselect.v1;
 
 import "dbselect/v1/access.proto";
+import "dbselect/v1/across.proto";
 import "dbselect/v1/activity.proto";
 import "dbselect/v1/catalog.proto";
 import "dbselect/v1/change_impact.proto";
@@ -191,6 +192,12 @@ service DbSelectService {
   // closes as its rows end (AIP-136). A statement that may write is refused before any database is reached.
   // CancelQuery stops it, as closing the stream does.
   rpc RunOnMany(RunOnManyRequest) returns (stream RunOnManyResponse);
+  // OpenAcross opens the session's connections as one to query, ENGINE_ACROSS, which ExecuteQuery then runs on. It only
+  // reads them.
+  rpc OpenAcross(OpenAcrossRequest) returns (OpenAcrossResponse);
+  rpc ListAcrossSources(ListAcrossSourcesRequest) returns (ListAcrossSourcesResponse);
+  // PlanAcross tells what a statement would ask of each connection, and runs nothing.
+  rpc PlanAcross(PlanAcrossRequest) returns (PlanAcrossResponse);
   // EncodeParquet writes rows the page holds as a Parquet file, for the page to save.
   rpc EncodeParquet(EncodeParquetRequest) returns (EncodeParquetResponse);
   rpc CancelQuery(CancelQueryRequest) returns (CancelQueryResponse);
@@ -1404,6 +1411,10 @@ message ExecuteQueryRequest {
   repeated QueryParameter parameters = 10;
   // as_written sends the statements as they stand: no placeholder is looked for.
   bool as_written = 11;
+  // large_reads runs statements on ENGINE_ACROSS that read a large table whole. Unset, one is refused with
+  // failed_precondition and a LargeReads detail, before it reads a row where the table's size is known and else when it
+  // has read so many.
+  bool large_reads = 12;
 }
 
 // ParametersNeeded is a refusal's detail: the names of the placeholders, of the statements that would run, that have
@@ -1621,6 +1632,7 @@ message ExecuteQueryResponse {
     QueryDone finished = 6;
     ResultDone result_done = 7;
     CommandSaid said = 12;
+    SourceReads reads = 13;
   }
 }
 

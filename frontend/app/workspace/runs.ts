@@ -5,10 +5,18 @@ import {
   ExplainMode,
   type WritesNeedConfirming,
 } from "~/gen/dbselect/v1/dbselect_service_pb";
+import type { LargeReads, SourceRead } from "~/gen/dbselect/v1/across_pb";
 import type { Plan, QueryError, ResultColumn } from "~/gen/dbselect/v1/result_pb";
 import type { ArgumentValue, RoutineOutput } from "~/gen/dbselect/v1/routine_pb";
 import type { RunTarget } from "~/editor/sql-editor";
-import { client, errorMessage, parametersNeeded, writesToConfirm } from "~/lib/api";
+import {
+  client,
+  connectionsNeeded,
+  errorMessage,
+  largeReadsOf,
+  parametersNeeded,
+  writesToConfirm,
+} from "~/lib/api";
 import { utf16Index } from "~/lib/text";
 import { ResultRows } from "~/grid/result-rows";
 import { refreshTransactions, setTransaction } from "./consoles";
@@ -51,6 +59,12 @@ export interface StatementRun {
   plan?: Plan;
   /** parameters are the names of the values it was bound, of its run's. */
   parameters: string[];
+  /**
+   * reads are what a statement of a query across connections asks of each connection's table, and how far each has
+   * come; notices are sentences on its comparisons.
+   */
+  reads?: SourceRead[];
+  notices?: string[];
 }
 
 /** Said is a command of the database's own client that asked nothing of the database, and what the run says of it. */
@@ -69,6 +83,8 @@ export interface RunOptions {
   /** parameters are the values for the text's :name parameters; asWritten sends the text as it stands. */
   parameters?: Parameters;
   asWritten?: boolean;
+  /** largeReads says the customer agreed to a query across connections holding a large table whole. */
+  largeReads?: boolean;
 }
 
 export interface QueryRun {
@@ -101,6 +117,10 @@ export interface QueryRun {
   asks?: WritesNeedConfirming;
   /** needs are the names of the parameters a run was refused for: nothing ran, as above. */
   needs?: { missing: string[]; unreadable: string[] };
+  /** large is the table a query across connections would read whole, which it asks about first: nothing ran. */
+  large?: LargeReads;
+  /** closed are the saved connections it names that are not open: nothing ran. */
+  closed?: string[];
   /** messages are the lines a routine printed, and outputs the values it handed back. */
   messages?: string[];
   outputs?: RoutineOutput[];
@@ -184,6 +204,7 @@ class RunStore {
       writesConfirmed = false,
       parameters = noParameters,
       asWritten = false,
+      largeReads = false,
     }: RunOptions = {},
   ): Promise<QueryRun> {
     const run = {
@@ -207,6 +228,7 @@ class RunStore {
       writesConfirmed,
       parameters: asWritten ? [] : requested(parameters),
       asWritten,
+      largeReads,
     };
     return this.follow(connectionId, tabId, run, () => client.executeQuery(request));
   }
@@ -391,6 +413,11 @@ class RunStore {
           case "said":
             update({ said: [...run.said, event.event.value] });
             break;
+          case "reads": {
+            const { index, reads, notices } = event.event.value;
+            patchStatement(index, { reads, notices });
+            break;
+          }
           case "finished": {
             const f = event.event.value;
             setTransaction(connectionId, tabId, f.transaction);
@@ -414,11 +441,15 @@ class RunStore {
         update({ status: "done", durationMs: BigInt(Date.now() - run.startedAt) }, true);
       }
     } catch (err) {
-      const asks = writesToConfirm(err);
-      const needs = parametersNeeded(err);
-      if (asks || needs) {
+      const refused = {
+        asks: writesToConfirm(err),
+        needs: parametersNeeded(err),
+        large: largeReadsOf(err),
+        closed: connectionsNeeded(err),
+      };
+      if (refused.asks || refused.needs || refused.large || refused.closed) {
         if (!shown()) {
-          return { ...run, status: "cancelled", asks, needs };
+          return { ...run, status: "cancelled", ...refused };
         }
         if (before) {
           this.set(before, true);
@@ -426,7 +457,7 @@ class RunStore {
           this.runs.delete(place);
           this.notify(place);
         }
-        return { ...run, status: "cancelled", asks, needs };
+        return { ...run, status: "cancelled", ...refused };
       }
       refreshTransactions(connectionId);
       update(

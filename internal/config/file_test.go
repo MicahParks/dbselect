@@ -172,6 +172,10 @@ func TestParse(t *testing.T) {
 			json:    `{"savedQueries":[{"id":"q1","name":"Scores","connection":"gone","sql":"SELECT 1"}]}`,
 			wantErr: `savedQueries[0] "Scores": connection "gone" is not a saved connection`,
 		},
+		"a saved query across connections and of one": {
+			json:    `{"connections":[{"name":"a","engine":"sqlite","file":"/a.db"}],"savedQueries":[{"id":"q1","name":"Scores","connection":"a","across":true,"sql":"SELECT 1"}]}`,
+			wantErr: `savedQueries[0] "Scores": a query across connections belongs to none`,
+		},
 		"lists of databases, one of a connection no longer saved": {
 			json: `{"databaseLists":[{"id":"l1","name":"Tenants","databases":[{"connection":"gone"},{"connection":"gone","database":"b"}]}]}`,
 			check: func(t *testing.T, cfg Config) {
@@ -645,6 +649,10 @@ func TestParse(t *testing.T) {
 		"an unknown engine is refused": {
 			json:    `{"connections":[{"name":"a","engine":"db2","host":"h","database":"d","username":"u"}]}`,
 			wantErr: `engine "db2" is not one of`,
+		},
+		"a saved connection is none across others": {
+			json:    `{"connections":[{"name":"a","engine":"across"}]}`,
+			wantErr: `engine "across" is not one of`,
 		},
 		"a named engine is accepted": {
 			json: `{"connections":[{"name":"a","engine":"postgresql","host":"h","database":"d","username":"u"}]}`,

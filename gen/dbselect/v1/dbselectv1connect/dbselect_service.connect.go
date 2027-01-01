@@ -223,6 +223,13 @@ const (
 	DbSelectServiceExportQueryProcedure = "/dbselect.v1.DbSelectService/ExportQuery"
 	// DbSelectServiceRunOnManyProcedure is the procedure name of the DbSelectService's RunOnMany RPC.
 	DbSelectServiceRunOnManyProcedure = "/dbselect.v1.DbSelectService/RunOnMany"
+	// DbSelectServiceOpenAcrossProcedure is the procedure name of the DbSelectService's OpenAcross RPC.
+	DbSelectServiceOpenAcrossProcedure = "/dbselect.v1.DbSelectService/OpenAcross"
+	// DbSelectServiceListAcrossSourcesProcedure is the procedure name of the DbSelectService's
+	// ListAcrossSources RPC.
+	DbSelectServiceListAcrossSourcesProcedure = "/dbselect.v1.DbSelectService/ListAcrossSources"
+	// DbSelectServicePlanAcrossProcedure is the procedure name of the DbSelectService's PlanAcross RPC.
+	DbSelectServicePlanAcrossProcedure = "/dbselect.v1.DbSelectService/PlanAcross"
 	// DbSelectServiceEncodeParquetProcedure is the procedure name of the DbSelectService's
 	// EncodeParquet RPC.
 	DbSelectServiceEncodeParquetProcedure = "/dbselect.v1.DbSelectService/EncodeParquet"
@@ -811,6 +818,27 @@ var (
 			Procedure:  DbSelectServiceRunOnManyProcedure,
 		}
 	})
+	dbSelectServiceOpenAcrossSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_dbselect_v1_dbselect_service_proto.Services().ByName("DbSelectService").Methods().ByName("OpenAcross"),
+			Procedure:  DbSelectServiceOpenAcrossProcedure,
+		}
+	})
+	dbSelectServiceListAcrossSourcesSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_dbselect_v1_dbselect_service_proto.Services().ByName("DbSelectService").Methods().ByName("ListAcrossSources"),
+			Procedure:  DbSelectServiceListAcrossSourcesProcedure,
+		}
+	})
+	dbSelectServicePlanAcrossSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_dbselect_v1_dbselect_service_proto.Services().ByName("DbSelectService").Methods().ByName("PlanAcross"),
+			Procedure:  DbSelectServicePlanAcrossProcedure,
+		}
+	})
 	dbSelectServiceEncodeParquetSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -1175,6 +1203,12 @@ type DbSelectServiceClient interface {
 	// closes as its rows end (AIP-136). A statement that may write is refused before any database is reached.
 	// CancelQuery stops it, as closing the stream does.
 	RunOnMany(context.Context, *v1.RunOnManyRequest) (DbSelectServiceRunOnManyClientStream, error)
+	// OpenAcross opens the session's connections as one to query, ENGINE_ACROSS, which ExecuteQuery then runs on. It only
+	// reads them.
+	OpenAcross(context.Context, *v1.OpenAcrossRequest) (*v1.OpenAcrossResponse, error)
+	ListAcrossSources(context.Context, *v1.ListAcrossSourcesRequest) (*v1.ListAcrossSourcesResponse, error)
+	// PlanAcross tells what a statement would ask of each connection, and runs nothing.
+	PlanAcross(context.Context, *v1.PlanAcrossRequest) (*v1.PlanAcrossResponse, error)
 	// EncodeParquet writes rows the page holds as a Parquet file, for the page to save.
 	EncodeParquet(context.Context, *v1.EncodeParquetRequest) (*v1.EncodeParquetResponse, error)
 	CancelQuery(context.Context, *v1.CancelQueryRequest) (*v1.CancelQueryResponse, error)
@@ -1820,6 +1854,12 @@ type DbSelectServiceHandler interface {
 	// closes as its rows end (AIP-136). A statement that may write is refused before any database is reached.
 	// CancelQuery stops it, as closing the stream does.
 	RunOnMany(context.Context, *v1.RunOnManyRequest, DbSelectServiceRunOnManyServerStream) error
+	// OpenAcross opens the session's connections as one to query, ENGINE_ACROSS, which ExecuteQuery then runs on. It only
+	// reads them.
+	OpenAcross(context.Context, *v1.OpenAcrossRequest) (*v1.OpenAcrossResponse, error)
+	ListAcrossSources(context.Context, *v1.ListAcrossSourcesRequest) (*v1.ListAcrossSourcesResponse, error)
+	// PlanAcross tells what a statement would ask of each connection, and runs nothing.
+	PlanAcross(context.Context, *v1.PlanAcrossRequest) (*v1.PlanAcrossResponse, error)
 	// EncodeParquet writes rows the page holds as a Parquet file, for the page to save.
 	EncodeParquet(context.Context, *v1.EncodeParquetRequest) (*v1.EncodeParquetResponse, error)
 	CancelQuery(context.Context, *v1.CancelQueryRequest) (*v1.CancelQueryResponse, error)
@@ -1958,6 +1998,9 @@ func RegisterDbSelectServiceHandler(server *connect.Server, svc DbSelectServiceH
 		connect.Method{Spec: dbSelectServiceListPipelineOperatorsSpec(), Handler: adapter.listPipelineOperators},
 		connect.Method{Spec: dbSelectServiceExportQuerySpec(), Handler: adapter.exportQuery},
 		connect.Method{Spec: dbSelectServiceRunOnManySpec(), Handler: adapter.runOnMany},
+		connect.Method{Spec: dbSelectServiceOpenAcrossSpec(), Handler: adapter.openAcross},
+		connect.Method{Spec: dbSelectServiceListAcrossSourcesSpec(), Handler: adapter.listAcrossSources},
+		connect.Method{Spec: dbSelectServicePlanAcrossSpec(), Handler: adapter.planAcross},
 		connect.Method{Spec: dbSelectServiceEncodeParquetSpec(), Handler: adapter.encodeParquet},
 		connect.Method{Spec: dbSelectServiceCancelQuerySpec(), Handler: adapter.cancelQuery},
 		connect.Method{Spec: dbSelectServiceListConsolesSpec(), Handler: adapter.listConsoles},
@@ -2594,6 +2637,18 @@ func (UnimplementedDbSelectServiceHandler) ExportQuery(context.Context, *v1.Expo
 
 func (UnimplementedDbSelectServiceHandler) RunOnMany(context.Context, *v1.RunOnManyRequest, DbSelectServiceRunOnManyServerStream) error {
 	return connect.NewError(connect.CodeUnimplemented, "dbselect.v1.DbSelectService.RunOnMany is not implemented")
+}
+
+func (UnimplementedDbSelectServiceHandler) OpenAcross(context.Context, *v1.OpenAcrossRequest) (*v1.OpenAcrossResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "dbselect.v1.DbSelectService.OpenAcross is not implemented")
+}
+
+func (UnimplementedDbSelectServiceHandler) ListAcrossSources(context.Context, *v1.ListAcrossSourcesRequest) (*v1.ListAcrossSourcesResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "dbselect.v1.DbSelectService.ListAcrossSources is not implemented")
+}
+
+func (UnimplementedDbSelectServiceHandler) PlanAcross(context.Context, *v1.PlanAcrossRequest) (*v1.PlanAcrossResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "dbselect.v1.DbSelectService.PlanAcross is not implemented")
 }
 
 func (UnimplementedDbSelectServiceHandler) EncodeParquet(context.Context, *v1.EncodeParquetRequest) (*v1.EncodeParquetResponse, error) {
@@ -3282,6 +3337,30 @@ func (c *dbSelectServiceClient) RunOnMany(ctx context.Context, req *v1.RunOnMany
 		return DbSelectServiceRunOnManyClientStream{}, err
 	}
 	return DbSelectServiceRunOnManyClientStream{stream: stream}, nil
+}
+
+func (c *dbSelectServiceClient) OpenAcross(ctx context.Context, req *v1.OpenAcrossRequest) (*v1.OpenAcrossResponse, error) {
+	var res v1.OpenAcrossResponse
+	if err := c.client.CallUnary(ctx, dbSelectServiceOpenAcrossSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *dbSelectServiceClient) ListAcrossSources(ctx context.Context, req *v1.ListAcrossSourcesRequest) (*v1.ListAcrossSourcesResponse, error) {
+	var res v1.ListAcrossSourcesResponse
+	if err := c.client.CallUnary(ctx, dbSelectServiceListAcrossSourcesSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *dbSelectServiceClient) PlanAcross(ctx context.Context, req *v1.PlanAcrossRequest) (*v1.PlanAcrossResponse, error) {
+	var res v1.PlanAcrossResponse
+	if err := c.client.CallUnary(ctx, dbSelectServicePlanAcrossSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
 }
 
 func (c *dbSelectServiceClient) EncodeParquet(ctx context.Context, req *v1.EncodeParquetRequest) (*v1.EncodeParquetResponse, error) {
@@ -4292,6 +4371,42 @@ func (h dbSelectServiceHandler) runOnMany(ctx context.Context, _ connect.Spec, s
 		return err
 	}
 	return h.svc.RunOnMany(ctx, &req, DbSelectServiceRunOnManyServerStream{stream: stream})
+}
+
+func (h dbSelectServiceHandler) openAcross(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.OpenAcrossRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.OpenAcross(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h dbSelectServiceHandler) listAcrossSources(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListAcrossSourcesRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListAcrossSources(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h dbSelectServiceHandler) planAcross(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.PlanAcrossRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.PlanAcross(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
 }
 
 func (h dbSelectServiceHandler) encodeParquet(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {

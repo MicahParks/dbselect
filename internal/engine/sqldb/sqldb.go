@@ -89,6 +89,9 @@ type Kit struct {
 	// PlanOf reads a statement typed as an EXPLAIN the engine draws as a tree: what converts the one value the
 	// statement returned on conn, nil for any other statement. Nil draws none, and a typed EXPLAIN returns its rows.
 	PlanOf func(query string) PlanReader
+	// ValuesTyped has a value shown as bytes where it is bytes, whatever its column's type says: a SQLite column holds
+	// both, and has the type of its first row's.
+	ValuesTyped bool
 	// Format writes a value the driver hands over typed, for an engine whose protocol sends no text. Nil scans
 	// each value as the text the driver received.
 	Format func(v any, column *sql.ColumnType) string
@@ -297,6 +300,14 @@ func (r *Runner) reader(rows *sql.Rows) (*reader, error) {
 		values:  make([]raw, len(types)),
 		dest:    make([]any, len(types)),
 		format:  r.kit.Format,
+	}
+	if r.kit.ValuesTyped {
+		out.format = func(v any, _ *sql.ColumnType) string {
+			if b, ok := v.([]byte); ok {
+				return `\x` + hex.EncodeToString(b)
+			}
+			return v.(string)
+		}
 	}
 	for i, t := range types {
 		out.columns[i] = r.kit.Column(t)

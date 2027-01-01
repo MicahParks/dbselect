@@ -63,13 +63,21 @@ type outColumn struct {
 
 // NewWriter writes to a file, which it may read back.
 func NewWriter(engine dbselectv1.Engine, file *os.File) *Writer {
-	return &Writer{engine: engine, out: &diskFile{f: file}}
+	return &Writer{engine: valuesOf(engine), out: &diskFile{f: file}}
+}
+
+// valuesOf is the engine whose types a result of one has: a query across connections is SQLite's.
+func valuesOf(engine dbselectv1.Engine) dbselectv1.Engine {
+	if engine == dbselectv1.Engine_ENGINE_ACROSS {
+		return dbselectv1.Engine_ENGINE_SQLITE
+	}
+	return engine
 }
 
 // Encode is a result whose every row is held, as the bytes of a file.
 func Encode(engine dbselectv1.Engine, columns []*dbselectv1.ResultColumn, rows []*dbselectv1.Row) (file []byte, losses *dbselectv1.ParquetLosses, err error) {
 	out := &memoryFile{}
-	w := &Writer{engine: engine, out: out}
+	w := &Writer{engine: valuesOf(engine), out: out}
 	if err := w.Columns(columns); err != nil {
 		return nil, nil, err
 	}

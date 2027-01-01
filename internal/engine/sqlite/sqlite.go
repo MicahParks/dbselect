@@ -316,6 +316,7 @@ func (d *DB) kit() sqldb.Kit {
 		Affected:    affected,
 		Transaction: transaction,
 		Describe:    describe,
+		ValuesTyped: true,
 		// SQLite's limit before 3.32, which every build takes.
 		MaxParams:        999,
 		OneConnection:    d.params.OneConnection,

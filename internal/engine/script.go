@@ -207,8 +207,8 @@ func asks(it sqlsplit.Item) bool {
 }
 
 // EachItem is EachStatement for a script: a command that asks nothing of the database is said and takes no index. After
-// each statement that is not the last, reread gives what is left of it (Reread). count is how many the database was
-// sent, and those left.
+// each statement that is not the last, reread gives what is left of it (Reread), nil where none changes how the rest is
+// read. count is how many the database was sent, and those left.
 func EachItem(items []sqlsplit.Item, send Send, run func(index uint32, it sqlsplit.Item) error,
 	reread func(it sqlsplit.Item, rest []sqlsplit.Item) ([]sqlsplit.Item, error),
 ) (count int, stopped bool, err error) {
@@ -237,7 +237,7 @@ func EachItem(items []sqlsplit.Item, send Send, run func(index uint32, it sqlspl
 		if stopped || err != nil {
 			return int(index) + StatementCount(items), stopped, err
 		}
-		if it.Command == nil && len(items) > 0 {
+		if reread != nil && it.Command == nil && len(items) > 0 {
 			if items, err = reread(it, items); err != nil {
 				return int(index), false, err
 			}

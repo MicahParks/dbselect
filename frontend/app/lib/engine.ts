@@ -389,6 +389,18 @@ const text: Record<Engine, EngineText> = {
     idType: "",
     keys: false,
   },
+  [Engine.ACROSS]: {
+    name: "Across connections",
+    choice: "",
+    database: "",
+    tlsLabel: "",
+    tlsDefault: "",
+    urlExample: "",
+    urlHint: "",
+    types: [],
+    idType: "",
+    keys: false,
+  },
 };
 
 // marks are each engine's two letters, drawn in a block where a connection is named.
@@ -412,6 +424,7 @@ const marks: Record<Engine, string> = {
   [Engine.OPENSEARCH]: "OS",
   [Engine.FILES]: "CS",
   [Engine.ACCESS]: "AC",
+  [Engine.ACROSS]: "AX",
 };
 
 /** engineMark is an engine's two letters. */

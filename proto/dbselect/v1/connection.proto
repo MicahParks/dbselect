@@ -37,6 +37,9 @@ enum Engine {
   ENGINE_FILES = 17;
   // A Microsoft Access database, .mdb or .accdb, is a file that is only read, with SQLite's SQL.
   ENGINE_ACCESS = 18;
+  // The session's open connections as one database to query, with SQLite's SQL: OpenAcross opens it, and no connection
+  // is saved with it.
+  ENGINE_ACROSS = 19;
 }
 
 // Capability is what an engine does beyond the core every engine has. The UI hides what a connection lacks.

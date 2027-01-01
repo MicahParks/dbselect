@@ -1,7 +1,7 @@
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import { useNavigate } from "react-router";
 
-import type { Connection } from "~/gen/dbselect/v1/connection_pb";
+import { type Connection, Engine } from "~/gen/dbselect/v1/connection_pb";
 import { client, configClient, queryClient } from "./api";
 import { persist, persisted } from "./persist";
 
@@ -126,6 +126,10 @@ export function invalidateCatalog(connectionId: string) {
  * and history by it alone.
  */
 export function address(c: Connection): string {
+  // A query across connections is one a session, whichever connections it reads.
+  if (c.engine === Engine.ACROSS) {
+    return "across";
+  }
   const files = c.files?.files ?? [];
   if (files.length > 0) {
     return `files:${files.map((f) => f.path).join("|")}`;
@@ -143,6 +147,9 @@ export function identity(c: Connection): string {
 
 /** place says where a connection goes: its address in words, for data files opened together their names. */
 export function place(c: Connection): string {
+  if (c.engine === Engine.ACROSS) {
+    return "one statement over the open connections";
+  }
   const files = c.files?.files ?? [];
   return files.length > 0
     ? c.file || files.map((f) => f.path.split(/[\\/]/).pop()).join(", ")
@@ -151,6 +158,9 @@ export function place(c: Connection): string {
 
 /** label is the short name shown in the header switcher. */
 export function label(c: Connection): string {
+  if (c.engine === Engine.ACROSS) {
+    return "Across connections";
+  }
   return c.savedName || (c.file !== "" || c.files ? c.database : `${c.database} @ ${c.host}`);
 }
 

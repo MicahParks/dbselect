@@ -1,7 +1,7 @@
 import { queryOptions } from "@tanstack/react-query";
 
 import type { SavedQuery } from "~/gen/dbselect/v1/saved_query_pb";
-import type { Engine } from "~/gen/dbselect/v1/connection_pb";
+import { Engine } from "~/gen/dbselect/v1/connection_pb";
 import { queryClient, savedQueryClient } from "./api";
 import { folderQuery, POLL } from "./folder";
 
@@ -30,6 +30,10 @@ export function offeredOn(
 ): SavedQuery[] {
   return queries
     .filter((q) => {
+      // A query across connections names its connections itself: it is that screen's, and no other's.
+      if (q.across || engine === Engine.ACROSS) {
+        return q.across && engine === Engine.ACROSS;
+      }
       if (!q.file) {
         return q.connection === "" || (savedName !== "" && q.connection === savedName);
       }

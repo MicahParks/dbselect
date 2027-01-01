@@ -126,7 +126,7 @@ func errNoSavedQuery() *connect.Error {
 }
 
 func savedQueryConfig(q *dbselectv1.SavedQuery) config.SavedQuery {
-	return config.SavedQuery{ID: q.GetId(), Name: q.GetName(), Connection: q.GetConnection(), SQL: q.GetSql()}
+	return config.SavedQuery{ID: q.GetId(), Name: q.GetName(), Connection: q.GetConnection(), Across: q.GetAcross(), SQL: q.GetSql()}
 }
 
 func savedQueryProto(q config.SavedQuery) *dbselectv1.SavedQuery {
@@ -135,5 +135,6 @@ func savedQueryProto(q config.SavedQuery) *dbselectv1.SavedQuery {
 		Name:       proto.String(q.Name),
 		Connection: proto.String(q.Connection),
 		Sql:        proto.String(q.SQL),
+		Across:     proto.Bool(q.Across),
 	}.Build()
 }

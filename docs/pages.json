@@ -53,6 +53,11 @@
         "description": "Run one query on many PostgreSQL®, MySQL, or SQL Server databases at once, read the rows in one grid, and see which databases failed."
       },
       {
+        "slug": "query-across",
+        "title": "Query across databases",
+        "description": "Join tables of several connections in one query, such as PostgreSQL® with MySQL or a CSV file, and see what each server is sent first."
+      },
+      {
         "slug": "charts",
         "title": "Charts",
         "description": "Draw any query result as one of nine chart types, from bars and lines to radar and bubble charts, save it, and gather charts on dashboards."

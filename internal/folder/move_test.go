@@ -19,6 +19,7 @@ func kept(t *testing.T, f *Folder) {
 			{ID: "q1", Name: "Revenue: Q3", Connection: "eu", SQL: "SELECT 1"},
 			{ID: "q2", Name: "revenue q3", Connection: "shop", SQL: "SELECT 2"},
 			{ID: "q3", Name: "Now", SQL: "SELECT now()"},
+			{ID: "q4", Name: "Both", Across: true, SQL: "SELECT 4"},
 		}
 		one, two := bar("One"), bar("Two")
 		one.ID, one.Connection, two.ID, two.Connection = "c1", "eu", "c2", "eu"
@@ -42,7 +43,7 @@ func TestMoveInAndOut(t *testing.T) {
 			t.Errorf("planned %+v", item)
 		}
 	}
-	want := []string{"queries/revenue-q3.sql", "queries/revenue-q3-2.sql", "queries/now.sql", "charts/one.json", "charts/two.json", "dashboards/board.json"}
+	want := []string{"queries/revenue-q3.sql", "queries/revenue-q3-2.sql", "queries/now.sql", "queries/both.sql", "charts/one.json", "charts/two.json", "dashboards/board.json"}
 	if !slices.Equal(paths, want) {
 		t.Errorf("planned %v", paths)
 	}
@@ -53,8 +54,11 @@ func TestMoveInAndOut(t *testing.T) {
 		t.Errorf("a move with no kind for shop: %v", err)
 	}
 	moved, left, ids, err := f.MoveIn(Choice{Kinds: map[string]string{"shop": "web shop"}})
-	if err != nil || moved != 6 || left != 0 || ids["c2"] != "charts/two.json" {
+	if err != nil || moved != 7 || left != 0 || ids["c2"] != "charts/two.json" {
 		t.Fatalf("moved %d, left %d, %v, %v", moved, left, ids, err)
+	}
+	if got := text(t, root, "queries/both.sql"); !strings.Contains(got, "-- engine: across\n") {
+		t.Errorf("the query across connections is %q", got)
 	}
 	slices.Sort(want)
 	if got := files(t, root); !slices.Equal(got, want) {
@@ -79,11 +83,11 @@ func TestMoveInAndOut(t *testing.T) {
 	}
 
 	before := files(t, root)
-	if moved, err = f.MoveOut(); err != nil || moved != 6 {
+	if moved, err = f.MoveOut(); err != nil || moved != 7 {
 		t.Fatalf("moved %d back, %v", moved, err)
 	}
 	cfg = f.config.Config()
-	if cfg.SavedFolder != "" || len(cfg.SavedQueries) != 3 || len(cfg.Charts) != 2 || len(cfg.Dashboards) != 1 {
+	if cfg.SavedFolder != "" || len(cfg.SavedQueries) != 4 || len(cfg.Charts) != 2 || len(cfg.Dashboards) != 1 {
 		t.Fatalf("the config file holds %+v", cfg)
 	}
 	d := cfg.Dashboards[0]
@@ -94,6 +98,9 @@ func TestMoveInAndOut(t *testing.T) {
 		// billing is two connections' kind here, so its query comes back as every connection's.
 		if want := map[string]string{"revenue q3": "shop"}[q.Name]; q.Connection != want {
 			t.Errorf("%s came back on %q", q.Name, q.Connection)
+		}
+		if q.Across != (q.Name == "Both") {
+			t.Errorf("%s came back across connections: %v", q.Name, q.Across)
 		}
 	}
 	if !slices.Equal(files(t, root), before) {
@@ -109,13 +116,13 @@ func TestMoveInBesideAndLeft(t *testing.T) {
 	write(t, root, "charts/Two.json", "theirs")
 	every := []string{"shop"}
 	plan := f.Plan()
-	now, two := plan[2], plan[4]
+	now, two := plan[2], plan[5]
 	if now.Problem != "now.sql is already there." || now.Beside != "queries/now-2.sql" || two.Beside != "charts/two-2.json" {
 		t.Errorf("planned %+v and %+v", now, two)
 	}
 	moved, left, _, err := f.MoveIn(Choice{Every: every})
 	// The chart that stays keeps its dashboard and the dashboard's other chart.
-	if err != nil || moved != 2 || left != 4 {
+	if err != nil || moved != 3 || left != 4 {
 		t.Fatalf("moved %d, left %d, %v", moved, left, err)
 	}
 	if cfg := f.config.Config(); len(cfg.Charts) != 2 || len(cfg.Dashboards) != 1 || len(cfg.SavedQueries) != 1 {
@@ -139,7 +146,7 @@ func TestMoveInFails(t *testing.T) {
 	choice := Choice{Every: []string{"shop"}}
 	unchanged := func(when string, want ...string) {
 		t.Helper()
-		if cfg := f.config.Config(); len(cfg.SavedQueries) != 3 || len(cfg.Charts) != 2 || len(cfg.Dashboards) != 1 {
+		if cfg := f.config.Config(); len(cfg.SavedQueries) != 4 || len(cfg.Charts) != 2 || len(cfg.Dashboards) != 1 {
 			t.Errorf("%s, the config file holds %+v", when, cfg)
 		}
 		if got := files(t, root); !slices.Equal(got, want) {
@@ -183,10 +190,10 @@ func TestMoveInFails(t *testing.T) {
 		t.Fatalf("read %+v", list.Queries)
 	}
 	write(t, root, "queries/now.sql", "-- dbselect: 1\n-- name: Now\n\nSELECT now()\n")
-	if moved, left, _, err := f.MoveIn(choice); err != nil || moved != 6 || left != 0 {
+	if moved, left, _, err := f.MoveIn(choice); err != nil || moved != 7 || left != 0 {
 		t.Errorf("moved %d, left %d, %v", moved, left, err)
 	}
-	if got := files(t, root); len(got) != 6 {
+	if got := files(t, root); len(got) != 7 {
 		t.Errorf("the folder holds %v", got)
 	}
 }

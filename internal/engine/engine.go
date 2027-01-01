@@ -193,6 +193,8 @@ type ExecParams struct {
 	// placeholder Parameters lacks. Unset with no Parameters, no placeholder is looked for: the text is sent as it
 	// stands.
 	AskParameters bool
+	// LargeReads runs a statement across connections that reads more of a table than one does unasked.
+	LargeReads bool
 	// Commands reads SQL as the engine's own client would, its commands among the statements (Script): the SQL
 	// editor's runs alone. Unset, a command is text the database refuses.
 	Commands bool

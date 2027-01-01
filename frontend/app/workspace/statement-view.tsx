@@ -12,6 +12,7 @@ import { faTriangleExclamation } from "@fortawesome/sharp-solid-svg-icons/faTria
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { use, useId, useMemo, useRef, useState } from "react";
 
+import { ReadNotices, ReadsChip, ReadsWait } from "~/across/run";
 import { ChartExport } from "~/chart/chart-export";
 import type { ChartViewHandle } from "~/chart/chart-view";
 import { DumpRefusal, RunWaits } from "~/dump/query-words";
@@ -153,7 +154,10 @@ export function StatementView({
       <div className="results-state">
         {reading ? (
           <div className="results-wait">
-            <RunWaits sql={ranStatement(run.sql, statement).text || run.sql} />
+            <ReadsWait
+              statement={statement}
+              fallback={<RunWaits sql={ranStatement(run.sql, statement).text || run.sql} />}
+            />
           </div>
         ) : stopped ? (
           <EmptyState icon={faCircleStop} title="Stopped">
@@ -266,12 +270,16 @@ export function StatementView({
         </>
       )}
       {stopped && <span className="chip chip-warning">stopped</span>}
+      <ReadsChip statement={statement} reading={reading} />
       <RanWith names={statement.parameters} values={run.parameters} />
     </div>
   );
   // A result with rows past the ones shown keeps room for its count and its chip, which a narrow bar draws as a mark,
   // and one that ran with parameters for the chip that counts them.
-  const basis = (result.truncated ? 10 : 5) + (statement.parameters.length > 0 ? 8 : 0);
+  const basis =
+    (result.truncated ? 10 : 5) +
+    (statement.parameters.length > 0 ? 8 : 0) +
+    (statement.reads?.length ? 9 : 0);
   const items: ToolbarItem[] = [{ id: "facts", slot: facts, grow: true, basis }];
   if (drawable) {
     items.push({
@@ -301,7 +309,12 @@ export function StatementView({
       }),
     );
   }
-  const head = <Toolbar label="Result" className="result-bar" items={items} />;
+  const head = (
+    <>
+      <Toolbar label="Result" className="result-bar" items={items} />
+      <ReadNotices statement={statement} />
+    </>
+  );
 
   if (charted) {
     const from = utf16Index(run.sql, statement.offset);
@@ -335,7 +348,7 @@ export function StatementView({
         <div className="results-state">
           {reading ? (
             <div className="results-wait">
-              <Busy>Waiting for the first rows</Busy>
+              <ReadsWait statement={statement} fallback={<Busy>Waiting for the first rows</Busy>} />
             </div>
           ) : (
             <EmptyState icon={faTableCells} title="No rows">

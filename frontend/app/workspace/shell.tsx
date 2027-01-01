@@ -10,6 +10,7 @@ import {
 import { useLocation } from "react-router";
 
 import { AccessNotice } from "~/access/about";
+import { useWritten } from "~/across/written";
 import { CrashCallout } from "~/components/crash-callout";
 import { COMPACT, useMedia } from "~/lib/media";
 import { usePersistedNumber } from "~/lib/persist";
@@ -41,6 +42,8 @@ export function Shell({ children }: { children: ReactNode }) {
   // A pick in the drawer is a visit: the drawer closes on it, and on Escape.
   const { pathname } = useLocation();
   useEffect(() => setDrawer(false), [pathname]);
+  // So is a table picked for the statement in view, which visits nothing.
+  useWritten(() => setDrawer(false));
   useEffect(() => {
     if (!compact || !drawer) {
       return;

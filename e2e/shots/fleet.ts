@@ -1,5 +1,5 @@
 // The shots of more than one server, and of what a server does by itself: one query run on Acme's regional databases,
-// SQL Server's jobs with one that failed, a SQLite file opened where it sits on a server over SSH, and the connections
+// one statement that joins Europe's with production's, SQL Server's jobs with one that failed, a SQLite file opened where it sits on a server over SSH, and the connections
 // another tool saved being imported. Each scene makes what it needs on the compose servers, and takes it back.
 import { execFile } from "node:child_process";
 import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
@@ -78,6 +78,31 @@ async function onEveryRegion(stage: Stage) {
   await page.keyboard.press("ControlOrMeta+Enter");
   await page.locator(".many-count").getByText("3 of 4 databases").waitFor();
   await split(page, 190);
+  await unfocus(page);
+}
+
+// Europe's accounts, which its own database keeps, with what production billed them. Each table's columns are of
+// types every database writes alike, so the plan is of the join and says nothing of a value.
+const BILLED = `-- What Europe's accounts were billed this year
+SELECT a.name, count(*) AS invoices, sum(i.amount_cents) / 100.0 AS billed
+FROM acme_eu.accounts a
+JOIN acme_prod.billing.invoices i ON i.account_id = a.id
+WHERE i.issued_at >= '2026-01-01'
+GROUP BY a.name
+ORDER BY billed DESC
+LIMIT 12;`;
+
+// The sidebar is shut so that the plan stands beside the statement at the docs' width.
+async function acrossRegions(stage: Stage) {
+  const { page } = stage;
+  await stage.workspace("acme-prod");
+  await stage.workspace("acme-eu");
+  await connectionMenu(page, "Query across connections");
+  await page.getByRole("button", { name: "Sidebar", exact: true }).click();
+  await stage.query(BILLED, false);
+  await page.getByRole("region", { name: "Plan" }).getByText("2 tables of 2 connections").waitFor();
+  await stage.run();
+  await split(page, 380);
   await unfocus(page);
 }
 
@@ -412,6 +437,12 @@ export const shots: Shot[] = [
     viewport: { width: 1024, height: 640 },
     config: regions,
     scene: onEveryRegion,
+  },
+  {
+    name: "query-across",
+    viewport: { width: 1024, height: 700 },
+    config: regions,
+    scene: acrossRegions,
   },
   {
     name: "scheduled-jobs-window",

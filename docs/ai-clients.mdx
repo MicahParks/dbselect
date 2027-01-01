@@ -293,7 +293,7 @@ An AI client works through these tools. Reading and writing are separate tools, 
 | `list_dependencies`  | lists what uses a table, a view, a column, or a routine, or what it uses, and what a drop or a new type would do to each ([Schema](/docs/schema#see-what-uses-a-table))                            |
 | `dump_database`      | dumps a connection with **Read and write**, or with **Approve each write** once you approve it, to a new file in your **Dump folder**, never over one ([Dump and restore](/docs/dump-and-restore)) |
 
-An AI client reads your saved queries and can run one with `query` or `execute`. It can't save, change, or delete one ([Save a query](/docs/sql-editor#save-a-query)).
+An AI client reads your saved queries and can run one with `query` or `execute`. It can't save, change, or delete one ([Save a query](/docs/sql-editor#save-a-query)). Queries [across databases](/docs/query-across) are never offered to one.
 
 If you keep [saved work as files](/docs/saved-files), the client sees what the folder holds for the connections turned on, by the same rules. No tool takes a file's path, so a client reaches nothing else there.
 

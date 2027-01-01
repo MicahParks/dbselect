@@ -3,6 +3,7 @@ package sqlite
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"strings"
 	"time"
 
@@ -48,8 +49,13 @@ func (d *DB) explain(ctx context.Context, conn *sql.Conn, query string, args []a
 // queryPlan reads EXPLAIN QUERY PLAN, whose rows name their parent, into a tree, and writes it as the sqlite3
 // shell does.
 func queryPlan(ctx context.Context, conn *sql.Conn, query string, args []any) (*dbselectv1.PlanNode, string, error) {
-	rows, err := conn.QueryContext(ctx, "EXPLAIN QUERY PLAN "+query, args...)
+	const explain = "EXPLAIN QUERY PLAN "
+	rows, err := conn.QueryContext(ctx, explain+query, args...)
 	if err != nil {
+		// Its place is the query's own, where its customer wrote it.
+		if refused, ok := errors.AsType[*refusal](err); ok && refused.position > uint32(len(explain)) {
+			refused.position -= uint32(len(explain))
+		}
 		return nil, "", err
 	}
 	defer rows.Close()

@@ -143,12 +143,12 @@ ORDER BY 1;
 
 The head is the comments from the first line to the first blank one, each `-- key: value`. The first line must be `-- dbselect: 1`, or the file has no head.
 
-| Key        | Holds                                                                                                                      |
-| ---------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `dbselect` | The number of the format, `1`. Required, and first.                                                                        |
-| `name`     | The query's name, as the sidebar lists it. Left out, it's the file's name without `.sql`.                                  |
-| `engine`   | The database the SQL is written for, by its name in [the config file](/docs/config-file#a-server). Left out, any database. |
-| `kind`     | The [kind](#match-files-to-connections) of connection it's for. Left out, every connection.                                |
+| Key        | Holds                                                                                                                                                                                      |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `dbselect` | The number of the format, `1`. Required, and first.                                                                                                                                        |
+| `name`     | The query's name, as the sidebar lists it. Left out, it's the file's name without `.sql`.                                                                                                  |
+| `engine`   | The database the SQL is written for, by its name in [the config file](/docs/config-file#a-server), or `across` for a query [across databases](/docs/query-across). Left out, any database. |
+| `kind`     | The [kind](#match-files-to-connections) of connection it's for. Left out, every connection.                                                                                                |
 
 A head holds a key only once. Everything after the blank line is the query, its comments included.
 

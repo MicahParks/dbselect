@@ -21,6 +21,8 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { Navigate, useNavigate } from "react-router";
 
+import { AcrossHint } from "~/across/hint";
+import { useAcross } from "~/across/use-across";
 import { ErrorCallout } from "~/components/error-callout";
 import { type Command, useCommands } from "~/components/palette";
 import { openShortcuts } from "~/components/shortcuts";
@@ -120,6 +122,7 @@ function QueryView({ tab }: { tab: QueryTabModel }) {
   };
   const [needs, setNeeds] = useState<Needs | null>(null);
   const many = useMany(tab, setNeeds, (target) => start(target, ExplainMode.UNSPECIFIED, given));
+  const across = useAcross(tab, editor);
   const here = tabPlace(connection.id, tab.id);
   const alone = useRun(here);
   const run = many.running || many.settled ? undefined : alone;
@@ -204,7 +207,11 @@ function QueryView({ tab }: { tab: QueryTabModel }) {
     setRefused(null);
     setNeeds(null);
     many.forget();
+    across.forget();
     void runs.start(tab.id, connection.id, target, explain, options).then((done) => {
+      if (across.refused(done, (more) => start(target, explain, { ...options, ...more }))) {
+        return;
+      }
       if (done.needs) {
         const { missing, unreadable } = done.needs;
         setNeeds({ missing, unreadable, round: done.startedAt });
@@ -726,6 +733,7 @@ function QueryView({ tab }: { tab: QueryTabModel }) {
         ]
       : []),
     ...many.tool,
+    ...(isSql ? across.tool : []),
     {
       id: "shortcuts",
       label: "Keyboard shortcuts",
@@ -755,7 +763,7 @@ function QueryView({ tab }: { tab: QueryTabModel }) {
       </wa-button>
     </ErrorCallout>
   ) : (
-    many.refusal
+    many.refusal || across.notice
   );
 
   return (
@@ -774,7 +782,7 @@ function QueryView({ tab }: { tab: QueryTabModel }) {
             />
             <QueryStatus
               waiting={waiting}
-              going={many.going || undefined}
+              going={many.going || across.going(run) || undefined}
               cancelling={cancelling}
               onCancel={cancel}
               settled={settled}
@@ -803,7 +811,7 @@ function QueryView({ tab }: { tab: QueryTabModel }) {
           ),
         )}
       >
-        <div slot="start" className="query-editor" data-stages={stages}>
+        <div slot="start" className="query-editor" data-stages={stages} {...across.watch}>
           {stages && (
             <PipelineView
               tab={tab}
@@ -839,6 +847,8 @@ function QueryView({ tab }: { tab: QueryTabModel }) {
             errorMark={place ? errorMark : null}
             autoFocus={!stages}
           />
+          {across.panel}
+          {!across.on && isSql && <AcrossHint sql={tab.sql} catalog={completion.catalog} />}
           {parameters.length > 0 && (
             <ParamStrip
               ref={strip}
@@ -864,6 +874,7 @@ function QueryView({ tab }: { tab: QueryTabModel }) {
               onRetry={again}
               onCountAll={countAll}
               notice={notice}
+              empty={across.empty}
             />
           )}
         </div>
@@ -884,6 +895,7 @@ function QueryView({ tab }: { tab: QueryTabModel }) {
         }}
       />
       {many.picker}
+      {across.dialog}
       <OverwriteDialog
         path={linked?.file?.path ?? ""}
         open={replacing}

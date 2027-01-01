@@ -144,8 +144,7 @@ func (c Connection) Checked() (Connection, error) {
 }
 
 func (c *Connection) validate() error {
-	if _, ok := engine.ByName(c.Engine); c.Engine != "" && !ok {
-		names := engine.Names()
+	if names := engine.Names(); c.Engine != "" && !slices.Contains(names, c.Engine) {
 		slices.Sort(names)
 		return fmt.Errorf("engine %q is not one of %v", c.Engine, names)
 	}

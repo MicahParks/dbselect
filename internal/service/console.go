@@ -27,7 +27,7 @@ func (s *Service) ExecuteQuery(ctx context.Context, req *dbselectv1.ExecuteQuery
 			return err
 		}
 	}
-	p := engine.ExecParams{QueryID: req.GetQueryId(), SQL: req.GetSql(), MaxRows: s.maxRows(req.GetMaxRows()), Explain: req.GetExplain(), Plans: true, CountAll: req.GetCountAll(), Commands: true}
+	p := engine.ExecParams{QueryID: req.GetQueryId(), SQL: req.GetSql(), MaxRows: s.maxRows(req.GetMaxRows()), Explain: req.GetExplain(), Plans: true, CountAll: req.GetCountAll(), Commands: true, LargeReads: req.GetLargeReads()}
 	if err := withParameters(&p, conn.DB, req.GetParameters(), req.GetAsWritten()); err != nil {
 		return err
 	}

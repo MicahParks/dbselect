@@ -1,0 +1,666 @@
+/*
+ * A query across connections: the connections it may name, in the sidebar; the plan of the statement at the
+ * cursor, beside a wide editor and under a narrow one; and what each connection was sent, once it ran. A read is
+ * one step of a route: whose table, how its rows come, how many, and the statement the connection gets.
+ */
+
+/* The sidebar: each connection by its name in SQL. */
+.across-sources-title {
+  padding: var(--wa-space-s) var(--wa-space-s) var(--wa-space-2xs);
+}
+
+.across-sources-note {
+  margin: 0;
+  padding: var(--wa-space-2xs) var(--wa-space-s);
+  font-size: var(--wa-font-size-xs);
+}
+
+.across-sources > .error-callout {
+  margin: var(--wa-space-s);
+}
+
+.across-source {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--wa-space-2xs);
+  min-width: 0;
+}
+
+/* An engine's letters at the size of a row of names. */
+.across-source-engine,
+.read-engine {
+  width: auto;
+  height: auto;
+  padding: 0 0.3em;
+  line-height: 1.6;
+}
+
+.across-source-names {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--wa-space-xs);
+  min-width: 0;
+}
+
+.across-source-sql {
+  flex: none;
+  max-width: 100%;
+  font-size: var(--wa-font-size-xs);
+  font-weight: var(--wa-font-weight-bold);
+}
+
+.across-source-saved {
+  color: var(--wa-color-text-quiet);
+  font-size: var(--wa-font-size-xs);
+}
+
+.across-table {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--wa-space-2xs);
+  flex: 1;
+  min-width: 0;
+}
+
+.across-sources-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.across-sources-list > li {
+  display: flex;
+  align-items: center;
+  gap: var(--wa-space-xs);
+  min-height: 1.75rem;
+  padding: var(--wa-space-3xs) var(--wa-space-s);
+}
+
+.across-sources-list > li > wa-button {
+  flex: none;
+  margin-inline-start: auto;
+}
+
+.across-sources-unreadable .across-source-sql {
+  font-weight: var(--wa-font-weight-normal);
+  text-decoration: line-through;
+}
+
+.across-open-failed {
+  margin: 0;
+  color: var(--wa-color-danger-on-quiet);
+  font-size: var(--wa-font-size-s);
+  overflow-wrap: anywhere;
+}
+
+/* The plan: a bar of one line, and under it each read. */
+.across-plan {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  max-height: min(19rem, 58%);
+  border-top: var(--db-rule);
+  background-color: var(--wa-color-surface-default);
+}
+
+.across-plan-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--wa-space-s);
+  min-width: 0;
+  min-height: 2rem;
+  padding-inline-end: var(--wa-space-s);
+  font-size: var(--wa-font-size-s);
+}
+
+.across-plan-toggle {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--wa-space-2xs);
+  align-self: stretch;
+  padding: 0 var(--wa-space-s);
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.across-plan-toggle:hover {
+  background-color: var(--wa-color-neutral-fill-quiet);
+}
+
+.across-plan-toggle:focus-visible {
+  outline-offset: calc(-1 * var(--wa-focus-ring-width));
+}
+
+.across-plan-toggle > svg {
+  color: var(--wa-color-text-quiet);
+  font-size: var(--wa-font-size-xs);
+}
+
+.across-plan-line {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--wa-space-s);
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.across-plan-count {
+  flex: none;
+}
+
+/* The one line with no shorter form: it wraps where the pane is narrow. */
+.across-plan-blank {
+  padding-block: var(--wa-space-2xs);
+  line-height: var(--wa-line-height-condensed);
+  white-space: normal;
+}
+
+.across-plan-chips {
+  display: flex;
+  gap: var(--wa-space-2xs);
+  min-width: 0;
+  overflow: hidden;
+}
+
+/* Unfolded, the reads say what the chips do. */
+.across-plan[data-open="true"] .across-plan-chips {
+  display: none;
+}
+
+.across-plan-chip {
+  flex: 0 1 auto;
+  min-width: 3rem;
+}
+
+.across-plan-how {
+  flex: none;
+  color: var(--wa-color-text-quiet);
+  font-weight: var(--wa-font-weight-normal);
+}
+
+.across-plan-chip.chip-warning .across-plan-how {
+  color: inherit;
+}
+
+.across-plan-fault {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--wa-space-2xs);
+  color: var(--wa-color-text-quiet);
+}
+
+.across-plan-asks {
+  flex: none;
+}
+
+.across-plan-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  border-top: var(--db-rule);
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+}
+
+/* A plan of an earlier text waits for its own without moving. */
+.across-plan[data-stale] .across-plan-reads {
+  opacity: 0.5;
+}
+
+.across-plan-error {
+  display: grid;
+  gap: var(--wa-space-xs);
+  padding: var(--wa-space-s) var(--wa-space-m);
+  font-size: var(--wa-font-size-s);
+}
+
+.across-plan-error p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.across-plan-error:has(+ .across-plan-reads) {
+  border-bottom: var(--db-rule);
+}
+
+.across-plan-large {
+  display: flex;
+  gap: var(--wa-space-s);
+  padding: var(--wa-space-s) var(--wa-space-m);
+  border-bottom: var(--wa-border-width-s) solid var(--wa-color-warning-border-loud);
+  background-color: var(--wa-color-warning-fill-quiet);
+  color: var(--wa-color-warning-on-quiet);
+  font-size: var(--wa-font-size-s);
+}
+
+.across-plan-large > svg {
+  flex: none;
+  margin-block-start: 0.2em;
+}
+
+.across-plan-large p {
+  margin: 0;
+}
+
+.across-notices {
+  margin: 0;
+  padding: var(--wa-space-xs) var(--wa-space-m) var(--wa-space-xs) calc(var(--wa-space-m) + 1.1em);
+  font-size: var(--wa-font-size-s);
+}
+
+/* A wide editor has the plan at its side, as tall as itself; the values of its parameters stay under the text. */
+.query-editor[data-plan="beside"] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(21rem, 40%, 34rem);
+  grid-template-rows: minmax(0, 1fr) auto;
+}
+
+.query-editor[data-plan="beside"] > .sql-editor {
+  grid-area: 1 / 1;
+}
+
+.query-editor[data-plan="beside"] > .query-params {
+  grid-area: 2 / 1;
+}
+
+.query-editor[data-plan="beside"] > .across-plan {
+  grid-area: 1 / 2 / 3 / 3;
+  max-height: none;
+  border-top: 0;
+  border-inline-start: var(--db-rule);
+}
+
+/* The reads, in the order they are asked: a numbered route that ends where the rows are joined. */
+.reads {
+  display: grid;
+  margin: 0;
+  padding: var(--wa-space-s) var(--wa-space-m);
+  list-style: none;
+}
+
+.read {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1.5rem minmax(0, 1fr);
+  column-gap: var(--wa-space-s);
+  padding-block-end: var(--wa-space-s);
+}
+
+.read::before {
+  content: "";
+  position: absolute;
+  inset-block: 1.5rem 0;
+  inset-inline-start: calc(0.75rem - var(--db-rule-width) / 2);
+  border-inline-start: var(--db-rule-width) solid var(--wa-color-surface-border);
+}
+
+.read:last-child {
+  padding-block-end: 0;
+}
+
+.read:last-child::before {
+  display: none;
+}
+
+.read-step {
+  display: grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  background-color: var(--db-color-block);
+  color: var(--db-color-on-block);
+  font-family: var(--wa-font-family-code);
+  font-size: var(--wa-font-size-2xs);
+  font-weight: var(--wa-font-weight-bold);
+}
+
+.read-join > .read-step {
+  box-sizing: border-box;
+  border: var(--db-frame);
+  background-color: transparent;
+  color: var(--wa-color-text-quiet);
+}
+
+.read-join > .read-body {
+  align-self: center;
+  color: var(--wa-color-text-quiet);
+  font-size: var(--wa-font-size-s);
+}
+
+.read-body {
+  display: grid;
+  gap: var(--wa-space-2xs);
+  min-width: 0;
+}
+
+.read-head {
+  display: flex;
+  align-items: center;
+  gap: var(--wa-space-xs);
+  min-width: 0;
+  min-height: 1.5rem;
+}
+
+.read-table {
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--wa-font-size-s);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.read-how {
+  flex: none;
+  margin-inline-start: auto;
+}
+
+.read-facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wa-space-2xs) var(--wa-space-s);
+  color: var(--wa-color-text-quiet);
+  font-size: var(--wa-font-size-xs);
+}
+
+.read-source {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--wa-space-2xs);
+  min-width: 0;
+}
+
+.read-size {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--wa-space-xs);
+  margin-inline-start: auto;
+}
+
+.read-rows {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--wa-space-2xs);
+  font-family: var(--wa-font-family-code);
+  font-variant-numeric: tabular-nums;
+}
+
+.read[data-large] .read-rows {
+  color: var(--wa-color-text-normal);
+  font-weight: var(--wa-font-weight-bold);
+}
+
+/*
+ * How large a read is, a decade a step: the mark near its end is the size a run asks about first. A table whose
+ * rows come by keys shows its size hatched, since only some of them come.
+ */
+.read-meter {
+  position: relative;
+  flex: none;
+  box-sizing: border-box;
+  width: 4.5rem;
+  height: 0.5rem;
+  border: var(--db-rule-width) solid var(--wa-color-surface-border);
+  background-image: linear-gradient(
+    to right,
+    var(--wa-color-text-quiet) calc(var(--read-share) * 100%),
+    transparent 0
+  );
+}
+
+.read-meter::after {
+  content: "";
+  position: absolute;
+  inset-block: -0.1875rem;
+  inset-inline-start: calc(100% * 6 / 7);
+  border-inline-start: var(--db-rule-width) solid var(--wa-color-text-normal);
+}
+
+.read-meter[data-hollow] {
+  background-image:
+    linear-gradient(
+      to right,
+      transparent calc(var(--read-share) * 100%),
+      var(--wa-color-surface-default) 0
+    ),
+    repeating-linear-gradient(
+      -45deg,
+      var(--wa-color-text-quiet) 0 0.0625rem,
+      transparent 0.0625rem 0.25rem
+    );
+}
+
+.read[data-large] .read-meter {
+  border-color: var(--wa-color-warning-border-loud);
+  background-image: linear-gradient(
+    to right,
+    var(--wa-color-warning-fill-loud) calc(var(--read-share) * 100%),
+    transparent 0
+  );
+}
+
+.ddl.read-sql {
+  max-height: 7.75rem;
+  padding: var(--wa-space-xs) var(--wa-space-s);
+  font-size: var(--wa-font-size-xs);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.read-file,
+.read-kept {
+  margin: 0;
+  color: var(--wa-color-text-quiet);
+  font-size: var(--wa-font-size-xs);
+}
+
+.read-kept {
+  padding-inline-start: 1.1em;
+}
+
+/* A statement of one connection's tab that names another: where both are read. */
+.across-hint {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--wa-space-s);
+  padding: var(--wa-space-2xs) var(--wa-space-2xs) var(--wa-space-2xs) var(--wa-space-s);
+  border-top: var(--db-rule);
+  background-color: var(--wa-color-surface-lowered);
+  font-size: var(--wa-font-size-s);
+  animation: var(--db-enter);
+}
+
+.across-hint > p {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+
+.across-hint > wa-button {
+  flex: none;
+}
+
+/* Before the first run: how a table is named, in a statement over the customer's own connections. */
+.across-teach {
+  display: grid;
+  gap: var(--wa-space-s);
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 44rem;
+  margin: auto;
+}
+
+.across-teach h2 {
+  margin: 0;
+  font-size: var(--wa-font-size-l);
+}
+
+.across-teach p {
+  margin: 0;
+}
+
+.across-teach-sql {
+  max-height: 12rem;
+}
+
+.across-teach-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--wa-space-2xs);
+}
+
+.across-teach-other {
+  padding-block-start: var(--wa-space-s);
+  border-top: var(--db-rule);
+  font-size: var(--wa-font-size-s);
+}
+
+/* While it runs, and after. */
+.across-wait {
+  display: grid;
+  gap: var(--wa-space-xs);
+  box-sizing: border-box;
+  width: min(100%, 40rem);
+  text-align: start;
+}
+
+.across-wait > .busy {
+  padding-inline: var(--wa-space-m);
+}
+
+.results-wait:has(> .across-wait) {
+  width: min(100%, 40rem);
+}
+
+.across-going-short {
+  display: none;
+}
+
+.across-reads-chip {
+  flex: none;
+  color: inherit;
+}
+
+.across-reads-chip:hover {
+  background-color: var(--wa-color-neutral-fill-quiet);
+}
+
+.across-drawer {
+  --size: min(38rem, 100vw);
+}
+
+.across-drawer::part(body) {
+  padding: 0;
+}
+
+.across-sent-sum {
+  margin: 0;
+  padding: var(--wa-space-s) var(--wa-space-m);
+  border-bottom: var(--db-rule);
+  color: var(--wa-color-text-quiet);
+  font-size: var(--wa-font-size-s);
+}
+
+.across-result-notices {
+  flex: none;
+  display: flex;
+  align-items: baseline;
+  gap: var(--wa-space-xs);
+  padding-inline-start: var(--wa-space-s);
+  border-bottom: var(--db-rule);
+  background-color: var(--wa-color-warning-fill-quiet);
+  color: var(--wa-color-warning-on-quiet);
+}
+
+.across-result-notices .across-notices {
+  padding-inline-start: 1.1em;
+}
+
+.across-large {
+  display: grid;
+  gap: var(--wa-space-s);
+}
+
+.across-large p {
+  margin: 0;
+}
+
+.across-large-why {
+  margin: 0;
+  padding-inline-start: 1.1em;
+  color: var(--wa-color-text-quiet);
+}
+
+.across-closed p {
+  margin: var(--wa-space-2xs) 0 var(--wa-space-s);
+}
+
+.across-closed-actions,
+.across-open-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wa-space-xs);
+}
+
+.across-open {
+  display: grid;
+  gap: var(--wa-space-2xs);
+}
+
+/* In a narrow pane the bar says the count alone, and the run its rows. */
+@container content (width < 36rem) {
+  .across-plan-chips,
+  .across-going {
+    display: none;
+  }
+
+  .across-going-short {
+    display: inline;
+  }
+
+  /* The chip keeps its count and its mark, its word still said. */
+  .across-chip-words {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .across-hint {
+    flex-wrap: wrap;
+  }
+
+  .reads {
+    padding-inline: var(--wa-space-s);
+  }
+}
+
+/* Where one statement is sent to many databases in turn, the way to the other thing. */
+.across-pointer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wa-space-xs) var(--wa-space-s);
+}
+
+.across-pointer > p {
+  margin: 0;
+}
+
+.across-open-cannot {
+  margin: 0;
+  font-size: var(--wa-font-size-s);
+}
