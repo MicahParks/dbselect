@@ -16,6 +16,7 @@ import (
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
 	"github.com/MicahParks/dbselect/internal/csvfile"
 	"github.com/MicahParks/dbselect/internal/dumpfile"
+	"github.com/MicahParks/dbselect/internal/xlsxfile"
 )
 
 // kind is what a file is read as.
@@ -76,6 +77,9 @@ func sniff(path string) (kind, error) {
 	case bytes.HasPrefix(head, []byte("PK\x03\x04")):
 		return kindWorkbook, nil
 	case bytes.HasPrefix(head, []byte("\xD0\xCF\x11\xE0\xA1\xB1\x1A\xE1")):
+		if xlsxfile.Encrypted(f, stat.Size(), head) {
+			return kindWorkbook, nil
+		}
 		return 0, compound(f, head, stat.Size())
 	case slices.Contains([]string{".cdx", ".mdx", ".ndx", ".ntx", ".idx"}, ext) && bytes.IndexByte(head, 0) >= 0:
 		return 0, fmt.Errorf("it is an index of %s, which is read without it", besides(path, ".dbf"))
@@ -170,8 +174,6 @@ func compound(f io.ReaderAt, head []byte, size int64) error {
 		return errors.New("it is cut short")
 	}
 	switch {
-	case holds("EncryptedPackage"):
-		return errors.New("it is protected by a password. Save a copy without one in Excel, and open that")
 	case holds("Workbook"):
 		return errors.New("it is an Excel 97 to 2003 workbook. Save it as .xlsx in Excel or LibreOffice, and open that")
 	case holds("Book"):
@@ -180,8 +182,9 @@ func compound(f io.ReaderAt, head []byte, size int64) error {
 	return errors.New("it is a file of an older Microsoft program, and holds no table that is read")
 }
 
-// openFile opens a file by what it is. named gives each table past the file's own a name no other has.
-func openFile(file *dbselectv1.DataFile, name string, named func(name string) string) (opened, error) {
+// openFile opens a file by what it is, a workbook by its password where it has one. named gives each table past the
+// file's own a name no other has.
+func openFile(file *dbselectv1.DataFile, password, name string, named func(name string) string) (opened, error) {
 	k, given := layoutKind(file)
 	if !given {
 		if dumpfile.Is(file.GetPath()) {
@@ -192,11 +195,14 @@ func openFile(file *dbselectv1.DataFile, name string, named func(name string) st
 			return nil, err
 		}
 	}
+	if err := checkAdded(file.GetAdded(), k); err != nil {
+		return nil, err
+	}
 	switch k {
 	case kindJSON:
-		return openJSON(file.GetPath(), name, file.GetJson())
+		return openJSONs(file.GetPath(), name, file.GetJson(), file.GetAdded(), named)
 	case kindWorkbook:
-		return openWorkbook(file.GetPath(), name, file.GetWorkbook(), named)
+		return openWorkbook(file, password, name, named)
 	case kindDBF:
 		return openDBF(file.GetPath(), name, file.GetDbf())
 	default:
@@ -204,16 +210,16 @@ func openFile(file *dbselectv1.DataFile, name string, named func(name string) st
 	}
 }
 
-func previewFile(ctx context.Context, file *dbselectv1.DataFile, rows int) (*dbselectv1.FilePreview, error) {
+func previewFile(ctx context.Context, file *dbselectv1.DataFile, password string, rows int) (*dbselectv1.FilePreview, error) {
 	switch k, _ := layoutKind(file); k {
 	case kindCSV:
 		return previewCSV(ctx, file.GetPath(), file.GetCsv(), rows)
 	case kindWorkbook:
-		return previewSheet(ctx, file.GetPath(), file.GetWorkbook())
+		return previewSheet(ctx, file.GetPath(), password, file.GetWorkbook())
 	case kindDBF:
 		return previewDBF(ctx, file.GetPath(), file.GetDbf(), rows)
 	}
-	o, err := openFile(file, "preview", func(name string) string { return name })
+	o, err := openFile(file, password, "preview", func(name string) string { return name })
 	if err != nil {
 		return nil, err
 	}
@@ -247,6 +253,11 @@ func (t *csvTable) foreignRow(r *csvfile.Row) *dbselectv1.Row {
 			cells[i] = dbselectv1.Cell_builder{Absent: proto.Bool(true)}.Build()
 		case c.Text != nil:
 			cells[i] = dbselectv1.Cell_builder{Text: new(string(c.Text))}.Build()
+			if s, ok := t.format.(*sheet); ok {
+				if shown, ok := s.book.Shown(c.Style, c.Number); ok && shown != string(c.Text) {
+					cells[i].SetShown(shown)
+				}
+			}
 		case c.Note != "":
 			cells[i] = dbselectv1.Cell_builder{IsNull: proto.Bool(true), Note: new(c.Note)}.Build()
 		default:
@@ -264,7 +275,7 @@ func (t *csvTable) foreignRow(r *csvfile.Row) *dbselectv1.Row {
 // issues are the rows the format has something to say of, the first of each kind.
 func (t *csvTable) issues(ctx context.Context) ([]*dbselectv1.FileProblem, error) {
 	var out []*dbselectv1.FileProblem
-	columns := t.file.Columns()
+	columns, lines := t.file.Columns(), t.lines()
 	for _, p := range t.file.Stats().Problems {
 		id := t.format.issue(p.Kind)
 		if id == "" {
@@ -283,6 +294,7 @@ func (t *csvTable) issues(ctx context.Context) ([]*dbselectv1.FileProblem, error
 				}
 			}
 			problem.Text, problem.Truncated = new(strings.ToValidUTF8(text, "\uFFFD")), proto.Bool(!all)
+			lines.at(r.Offset)
 			return nil
 		})
 		if err != nil {
@@ -290,5 +302,5 @@ func (t *csvTable) issues(ctx context.Context) ([]*dbselectv1.FileProblem, error
 		}
 		out = append(out, problem.Build())
 	}
-	return out, nil
+	return out, lines.name(ctx, out)
 }

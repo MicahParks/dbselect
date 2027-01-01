@@ -86,10 +86,10 @@ func TestImport(t *testing.T) {
 				t.Fatalf("rows = %d, %v, want %d", got, err, want)
 			}
 		}
-		if got, err := c.CommitImport(ctx, id); err != nil || got != 6 || tx.commits != 1 {
+		if got, _, err := c.CommitImport(ctx, id); err != nil || got != 6 || tx.commits != 1 {
 			t.Fatalf("commit = %d, %v, commits = %d", got, err, tx.commits)
 		}
-		if _, err := c.CommitImport(ctx, id); !errors.Is(err, ErrNoImport) {
+		if _, _, err := c.CommitImport(ctx, id); !errors.Is(err, ErrNoImport) {
 			t.Fatalf("a second commit: %v", err)
 		}
 		c.CancelImport(id)

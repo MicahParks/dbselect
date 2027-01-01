@@ -13,11 +13,13 @@ import { type ReactNode, useEffect, useId, useMemo } from "react";
 import { type Picked, Sides } from "~/compare/sides";
 import { EmptyState } from "~/components/feedback";
 import type { Connection } from "~/gen/dbselect/v1/connection_pb";
+import { kindOf } from "~/dump/model";
 import { engineName } from "~/lib/engine";
 import { catalogQuery, label } from "~/lib/session";
 import { useWorkspace } from "~/workspace/context";
 import { convertTabId, type Conversion as Asked } from "~/workspace/store";
 import { verdictOf } from "./model";
+import { convertsInto } from "./source";
 import { PlanView } from "./plan-view";
 import { ProofView } from "./proof-view";
 import { RunView } from "./run-view";
@@ -117,6 +119,7 @@ export function ConvertView({
   conversion: asked,
   source,
   peers,
+  sources,
   targetSchemas,
   only,
   onPick,
@@ -125,6 +128,8 @@ export function ConvertView({
   /** source is the source's connection, or nothing once it has closed. */
   source: Connection | undefined;
   peers: Connection[];
+  /** sources are the connections converted from, the peers and the dumps. */
+  sources: Connection[];
   targetSchemas: string[] | undefined;
   /** only are the source's tables to check alone, where the conversion was opened from some. */
   only: readonly string[] | undefined;
@@ -158,13 +163,13 @@ export function ConvertView({
   const names: Names = {
     source: named(source, sourceSchema, connection),
     target: named(connection, targetSchema, source),
-    sourceEngine: source ? engineName(source.engine) : "the source",
+    sourceEngine: source ? kindOf(source) : "the source",
     targetEngine: engineName(connection.engine),
   };
   const going = converting(run);
   const ran = run.phase !== "idle";
   const locked = ran && (going || view !== "plan");
-  const swappable = picked && !same && !locked;
+  const swappable = picked && !same && !locked && convertsInto(source);
   const decisions = decisionsOf(state);
   const total = run.plan?.tables.length ?? 0;
   const finished = Object.values(run.tables).length;
@@ -232,6 +237,7 @@ export function ConvertView({
         target={connection}
         source={source}
         peers={peers}
+        sources={sources}
         sourceSchemas={sourceCatalog.data?.schemas.map((s) => s.name)}
         targetSchemas={targetSchemas}
         swappable={swappable}

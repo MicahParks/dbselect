@@ -17,6 +17,7 @@ import (
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
 	"github.com/MicahParks/dbselect/internal/dumpfile"
 	"github.com/MicahParks/dbselect/internal/engine/sqlite/filedb"
+	"github.com/MicahParks/dbselect/internal/progress"
 	"github.com/MicahParks/dbselect/internal/sortkey"
 )
 
@@ -214,10 +215,13 @@ func (t *dumpTable) each(ctx context.Context, tests []rowTest, row func(r *dumpf
 		return err
 	}
 	defer rows.Close()
-	n := int64(0)
+	n, all, done := int64(0), t.Count(), progress.Of(ctx)
 	for rows.Next(ctx) {
-		if n++; n%4096 == 0 && ctx.Err() != nil {
-			return ctx.Err()
+		if n++; n%4096 == 0 {
+			if ctx.Err() != nil {
+				return ctx.Err()
+			}
+			done.Set(n, all)
 		}
 		if !passes(rows, tests) {
 			continue

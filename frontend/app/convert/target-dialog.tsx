@@ -6,12 +6,13 @@ import type WaSelect from "@awesome.me/webawesome-pro/dist/components/select/sel
 import { useState } from "react";
 import { Link, useNavigate } from "react-router";
 
-import { Capability, type Connection } from "~/gen/dbselect/v1/connection_pb";
-import { can, engineName } from "~/lib/engine";
+import type { Connection } from "~/gen/dbselect/v1/connection_pb";
+import { engineName } from "~/lib/engine";
 import { own } from "~/lib/events";
 import { markOf } from "~/lib/mark";
 import { label, rememberConnection, useSession } from "~/lib/session";
 import { convertHref } from "~/workspace/store";
+import { convertsInto } from "./source";
 
 /**
  * TargetDialog picks the database a schema is converted into, from the source's side: the conversion's tab
@@ -32,9 +33,7 @@ export function TargetDialog({
   onClose: () => void;
 }) {
   const navigate = useNavigate();
-  const peers = (useSession().data?.connections ?? [source]).filter((c) =>
-    can(c, Capability.CONVERT),
-  );
+  const peers = (useSession().data?.connections ?? [source]).filter(convertsInto);
   const [picked, setPicked] = useState("");
   const target = peers.find((c) => c.id === picked && !c.readOnly);
   const go = () => {

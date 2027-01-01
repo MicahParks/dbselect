@@ -29,7 +29,7 @@ import { useConfirmedWrite } from "~/workspace/confirm-writes";
 import { useWorkspace } from "~/workspace/context";
 import { CreateFold } from "./create-fold";
 import { defaultsReason, keyReason, optionValues, type OptionInputs } from "./create-options";
-import { tableName, type Mapping } from "./import/model";
+import { cutText, tableName, type Mapping } from "./import/model";
 import { parquetTypes } from "./import/parquet-types";
 import { foundIn, ParquetChips, refusedAfter } from "./import/parquet-view";
 import { ImportProgress } from "./import/parts";
@@ -254,13 +254,23 @@ export function NewTableDialog({
         setSent,
       );
     },
-    onSuccess: async (rows) => {
+    onSuccess: async (imported) => {
       const made = `${request.schema}.${request.name}`;
-      notify(
-        rows === undefined
-          ? `Created ${made}`
-          : `Created ${made} with ${formatCount(rows)} ${rows === 1n ? "row" : "rows"}`,
-      );
+      if (!imported) {
+        notify(`Created ${made}`);
+      } else {
+        const { rows, cut } = imported;
+        const created = `Created ${made} with ${formatCount(rows)} ${rows === 1n ? "row" : "rows"}`;
+        if (cut.length === 0) {
+          notify(created);
+        } else {
+          notify(
+            `${created}. Some values were cut. ${cut.map(cutText).join("; ")}`,
+            "warning",
+            30_000,
+          );
+        }
+      }
       await invalidateCatalog(connection.id);
       onCreated(request.schema, request.name);
       onClose();

@@ -106,7 +106,7 @@ test("CSV files open as tables, searched, sorted, gone to by row, and queried", 
 
   // The malformed rows, and a way to one.
   await page.getByRole("button", { name: "2 rows malformed" }).click();
-  await expect(page.getByText("Row 5: 6 fields, the header has 5")).toBeVisible();
+  await expect(page.getByText("Row 5, line 7: 6 fields, the header has 5")).toBeVisible();
   await expect(page.getByText("4,Bob,3", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Go to row 4" }).click();
   await expect(page.locator(".pg-row-found")).toContainText("Bob");
@@ -270,7 +270,7 @@ for (const colorScheme of ["light", "dark"] as const) {
       await dialog.getByRole("button", { name: "Cancel" }).click();
       await expect(dialog).toHaveCount(0);
       await page.getByRole("tab", { name: /^Problems/ }).click();
-      await expect(page.getByText("Row 5: 6 fields, the header has 5")).toBeVisible();
+      await expect(page.getByText("Row 5, line 7: 6 fields, the header has 5")).toBeVisible();
       await expectAccessible(page, "a CSV file's problems");
       await shoot("problems");
       await page.getByRole("tab", { name: "Structure" }).click();

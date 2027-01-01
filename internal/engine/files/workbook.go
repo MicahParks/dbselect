@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -48,35 +49,76 @@ type workbook struct {
 	file   *os.File
 	book   *xlsxfile.Book
 	sheets []*csvTable
+	// lock is what its password opened, nil where it has none.
+	lock *xlsxfile.Lock
+	// count is how many tables read it at once, and room the memory they sort and compare in, all together.
+	count int
+	room  *csvfile.Room
 }
 
-func openBook(path string) (*workbook, error) {
+// lockedError is a workbook that has a password, which was not given or was wrong.
+type lockedError struct{ reason string }
+
+func (e *lockedError) Error() string { return e.reason }
+
+// over is the workbook by a handle on its file.
+func (w *workbook) over(file io.ReaderAt) io.ReaderAt {
+	if w.lock == nil {
+		return file
+	}
+	return w.lock.Over(file)
+}
+
+// unlocked opens an encrypted workbook, and is nil for any other.
+func unlocked(file *os.File, size int64, password string) (*xlsxfile.Lock, error) {
+	head := make([]byte, min(512, size))
+	if _, err := file.ReadAt(head, 0); err != nil || !xlsxfile.Encrypted(file, size, head) {
+		return nil, err
+	}
+	if password == "" {
+		return nil, &lockedError{"it is protected by a password"}
+	}
+	lock, err := xlsxfile.Unlock(file, size, password)
+	if errors.Is(err, xlsxfile.ErrPassword) {
+		return nil, &lockedError{err.Error()}
+	}
+	return lock, err
+}
+
+func openBook(path, password string) (*workbook, error) {
 	file, err := os.Open(path)
 	if err != nil {
 		return nil, err
 	}
 	stat, err := file.Stat()
 	if err == nil {
-		var book *xlsxfile.Book
-		if book, err = xlsxfile.Open(file, stat.Size()); err == nil {
-			return &workbook{path: path, file: file, book: book}, nil
+		w := &workbook{path: path, file: file, room: csvfile.NewRoom(0)}
+		size := stat.Size()
+		if w.lock, err = unlocked(file, size, password); w.lock != nil {
+			size = w.lock.Size
+		}
+		if err == nil {
+			if w.book, err = xlsxfile.Open(w.over(file), size); err == nil {
+				return w, nil
+			}
 		}
 	}
 	_ = file.Close()
 	return nil, err
 }
 
-func openWorkbook(path, name string, layout *dbselectv1.WorkbookLayout, named func(name string) string) (opened, error) {
-	w, err := openBook(path)
+func openWorkbook(file *dbselectv1.DataFile, password, name string, named func(name string) string) (opened, error) {
+	w, err := openBook(file.GetPath(), password)
 	if err != nil {
 		return nil, err
 	}
+	w.count = len(w.book.Sheets) + len(file.GetAdded())
 	for i, s := range w.book.Sheets {
 		own := name
 		if len(w.book.Sheets) > 1 {
 			own = named(name + "_" + s.Name)
 		}
-		t, err := w.sheet(own, i, sheetLayout(layout, s.Name))
+		t, err := w.sheet(own, i, sheetLayout(file.GetWorkbook(), s.Name))
 		if err != nil {
 			w.close()
 			if len(w.book.Sheets) > 1 {
@@ -85,6 +127,10 @@ func openWorkbook(path, name string, layout *dbselectv1.WorkbookLayout, named fu
 			return nil, err
 		}
 		w.sheets = append(w.sheets, t)
+	}
+	if err := w.addedSheets(file.GetAdded(), name, named); err != nil {
+		w.close()
+		return nil, err
 	}
 	return w, nil
 }
@@ -139,6 +185,10 @@ func workers(sheets int) int {
 	return max(2, min(runtime.GOMAXPROCS(0), 4*runtime.GOMAXPROCS(0)/sheets))
 }
 
+// exporter is the name dbSelect's own .xlsx export writes as its program's. An empty row there is a result's whose
+// values are all NULL. Excel puts its own name in place of it, and leaves the row out, when it saves the file.
+const exporter = "dbSelect"
+
 // headRows is how many of a sheet's first rows tell its header and its columns.
 const headRows = 200
 
@@ -168,7 +218,7 @@ func (w *workbook) sheet(name string, at int, given *dbselectv1.SheetLayout) (*c
 	s := &sheet{workbook: w, at: at}
 	file, err := csvfile.OpenContent(w.path, func(file *os.File, _ os.FileInfo) (csvfile.Content, error) {
 		out := csvfile.Content{}
-		rows, err := w.book.Rows(at, file)
+		rows, err := w.book.Rows(at, w.over(file))
 		if err == nil {
 			out, err = s.content(rows, given)
 		}
@@ -177,7 +227,7 @@ func (w *workbook) sheet(name string, at int, given *dbselectv1.SheetLayout) (*c
 			return s.unread(err), nil
 		}
 		return out, err
-	}, csvfile.Options{Workers: workers(len(w.book.Sheets))})
+	}, csvfile.Options{Workers: workers(max(w.count, 1)), Room: w.room})
 	if err != nil {
 		return nil, err
 	}
@@ -300,6 +350,7 @@ func (s *sheet) content(rows *xlsxfile.Rows, given *dbselectv1.SheetLayout) (csv
 	s.layout.SetHeaderRow(header)
 	s.layout.SetHeaderRows(count)
 	s.layout.SetFillMerged(given.GetFillMerged())
+	s.layout.SetShown(given.GetShown())
 	if header > 0 && (int(header) < s.cells.Top || int(header) > s.cells.Bottom) {
 		return none, fmt.Errorf("the header row %d is not in the range %s", header, given.GetRange())
 	}
@@ -543,13 +594,13 @@ func (s *sheetRows) Read(raw []byte, at int, last bool, out *csvfile.Cells) (int
 	if held > mostRow {
 		return at, false, errMostRow
 	}
-	out.LeftOut = !filled
+	out.LeftOut = !filled && s.book.App != exporter
 	return next, true, nil
 }
 
 func (s *sheetRows) set(out *csvfile.Cells, c xlsxfile.Cell) {
 	column := c.Column - s.cells.Left
-	cell := csvfile.Cell{Text: text(c.Text)}
+	cell := csvfile.Cell{Text: text(c.Text), Style: c.Style, Number: c.Value}
 	problem := func(kind csvfile.ProblemKind) {
 		out.Problems = append(out.Problems, csvfile.CellProblem{Kind: kind, Column: column})
 	}
@@ -745,8 +796,8 @@ const previewRows = headerRows
 
 // previewSheet is the first rows of the first sheet a layout names, as the sheet has them: a column a letter, and every
 // row by its number, the ones with no cell filled among them.
-func previewSheet(ctx context.Context, path string, layout *dbselectv1.WorkbookLayout) (*dbselectv1.FilePreview, error) {
-	w, err := openBook(path)
+func previewSheet(ctx context.Context, path, password string, layout *dbselectv1.WorkbookLayout) (*dbselectv1.FilePreview, error) {
+	w, err := openBook(path, password)
 	if err != nil {
 		return nil, err
 	}
@@ -767,7 +818,7 @@ func previewSheet(ctx context.Context, path string, layout *dbselectv1.WorkbookL
 			return nil, err
 		}
 	}
-	rows, err := w.book.Rows(at, w.file)
+	rows, err := w.book.Rows(at, w.over(w.file))
 	if err != nil {
 		return nil, err
 	}

@@ -9,6 +9,7 @@ import (
 	zombiezen "zombiezen.com/go/sqlite"
 
 	"github.com/MicahParks/dbselect/internal/engine/sqlite"
+	"github.com/MicahParks/dbselect/internal/progress"
 )
 
 func itoa(i int) string { return strconv.Itoa(i) }
@@ -178,8 +179,11 @@ func (c *cursor) Next() error {
 		return nil
 	}
 	c.row++
-	if c.row%checkEvery == 0 && sqlite.MemoryUsed() > sqlMemory {
-		return c.session.fail(errSQLMemory())
+	if c.row%checkEvery == 0 {
+		progress.Of(c.session.ctx).Set(c.row, c.Count())
+		if sqlite.MemoryUsed() > sqlMemory {
+			return c.session.fail(errSQLMemory())
+		}
 	}
 	return nil
 }

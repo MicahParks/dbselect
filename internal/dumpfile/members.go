@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -247,36 +248,52 @@ func tarSum(head [tarBlock]byte) bool {
 	return err == nil && sum == want
 }
 
-// readMembers reads each table's file through, one after another, which alone says whether the dump is whole. A table
-// asked for meanwhile does not wait for those before it.
+// memberReaders is how many files of a folder or a tar are read at once.
+const memberReaders = 4
+
+// readMembers reads each table's file through, a few at once, which alone says whether the dump is whole. A table asked
+// for meanwhile does not wait for those before it.
 func (d *Dump) readMembers(tables []*Table) error {
-	at := d.done.Load()
-	var failed error
-	failedAt, cut := int64(0), false
-	for _, t := range tables {
-		if err := d.unlessStopped(); err != nil {
-			return err
-		}
-		if t.member != nil {
-			d.mu.Lock()
-			d.index(t)
-			d.mu.Unlock()
-			if err := d.wait(d.ctx, func() (bool, error) { return t.settled || t.finished, nil }); err != nil {
-				return err
+	lists := d.done.Load()
+	at, next, still := lists, 0, false
+	var under []*Table
+	err := d.wait(d.ctx, func() (bool, error) {
+		goes := d.goesOn(&still)
+		under = slices.DeleteFunc(under, func(t *Table) bool {
+			read := t.settled || t.finished
+			if read {
+				at += t.member.size
+			}
+			return read
+		})
+		for ; goes && len(under) < memberReaders && next < len(tables); next++ {
+			if t := tables[next]; t.member != nil {
+				d.index(t)
+				under = append(under, t)
 			}
 		}
-		d.mu.Lock()
+		if len(under) > 0 {
+			d.current = under[0]
+		}
+		d.done.Store(at)
+		return goes && len(under) == 0 && next == len(tables), nil
+	})
+	if err != nil {
+		return err
+	}
+	var failed error
+	failedAt, cut := int64(0), false
+	d.mu.Lock()
+	at = lists
+	for _, t := range tables {
 		cut = cut || t.short || t.missing
 		if t.err != nil && failed == nil {
 			failed, failedAt = t.err, at
 		}
-		d.mu.Unlock()
 		if t.member != nil {
 			at += t.member.size
 		}
-		d.done.Store(at)
 	}
-	d.mu.Lock()
 	d.current, d.ended = nil, true
 	d.mu.Unlock()
 	switch end := d.members.end; {

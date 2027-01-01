@@ -469,6 +469,94 @@ func TestNarrowed(t *testing.T) {
 }
 
 // TestReadOnly checks that neither a sync nor the engine beneath it writes on a connection opened read-only.
+// TestRules has values near each other the same, and a sync leave them as they are.
+func TestRules(t *testing.T) {
+	eachServer(t, "rules", func(t *testing.T, source, target place) {
+		fill := func(p place, rows ...string) {
+			p.run(t, "CREATE TABLE "+p.table("near")+" (id "+p.typed("int")+" NOT NULL, qty "+p.typed("int")+", code "+p.typed("varchar")+", PRIMARY KEY (id))")
+			for _, row := range rows {
+				p.run(t, "INSERT INTO "+p.table("near")+" (id, qty, code) VALUES ("+row+")")
+			}
+		}
+		fill(source, "1, 10, 'a'", "2, 10, 'b'", "3, 10, 'c'")
+		fill(target, "1, 11, 'a'", "2, 12, 'b'", "3, 11, 'x'")
+		name := target.fold("near")
+		spec := datacompare.Spec{Source: name, Target: name, Rules: []datacompare.Rule{{Target: target.fold("qty"), Numbers: new(1.0)}, {Target: target.fold("id"), Numbers: new(9.0)}}}
+		r := compare(t, source, target, spec)
+		if got := tally(t, r.Tables[0]); got != (counts{0, 2, 0, 1}) {
+			t.Fatalf("found %v", got)
+		}
+		if _, err := r.Sync(t.Context(), everything(r), nil); err != nil {
+			t.Fatal(err)
+		}
+		if n := target.count(t, "SELECT COUNT(*) FROM "+target.table("near")+" WHERE qty = 11"); n != 2 {
+			t.Errorf("a value that is the same by its rule was written: %d are as they were", n)
+		}
+		if got := tally(t, compare(t, source, target, spec).Tables[0]); got != (counts{0, 0, 0, 3}) {
+			t.Errorf("after the sync there are %v", got)
+		}
+	})
+}
+
+// TestWholeRows compares tables that no key names the rows of, each row as often as it is there.
+func TestWholeRows(t *testing.T) {
+	eachServer(t, "whole", func(t *testing.T, source, target place) {
+		fill := func(p place, rows ...string) {
+			p.run(t, "CREATE TABLE "+p.table("loose")+" (code "+p.typed("varchar")+", qty "+p.typed("int")+")")
+			for _, row := range rows {
+				p.run(t, "INSERT INTO "+p.table("loose")+" (code, qty) VALUES ("+row+")")
+			}
+		}
+		fill(source, "'a', 1", "'a', 1", "'a', 1", "'b', 2", "NULL, 3", "'E', 5")
+		fill(target, "'a', 1", "NULL, 3", "'c', 4", "'c', 4", "'a', 1", "'e', 5")
+		name := target.fold("loose")
+		spec := datacompare.Spec{Source: name, Target: name, Whole: true}
+		r := compare(t, source, target, spec)
+		if got := tally(t, r.Tables[0]); got != (counts{3, 0, 3, 3}) {
+			t.Fatalf("found %v", got)
+		}
+		inserts, deletes := r.Tables[0].Shown(datacompare.Insert), r.Tables[0].Shown(datacompare.Delete)
+		if len(inserts) != 3 || len(deletes) != 2 {
+			t.Fatalf("%d and %d rows are shown", len(inserts), len(deletes))
+		}
+		for _, row := range deletes {
+			if want := map[string]uint64{"c|4": 2, "e|5": 1}[shownRow(row.Target)]; row.Times != want {
+				t.Errorf("%s is there %d times more, want %d", shownRow(row.Target), row.Times, want)
+			}
+		}
+		if _, err := r.Sync(t.Context(), everything(r), nil); err == nil || !strings.Contains(err.Error(), "needs a key") {
+			t.Errorf("a sync of whole rows: %v", err)
+		}
+		spec.Rules = []datacompare.Rule{{Target: target.fold("code"), IgnoreCase: true}}
+		if got := tally(t, compare(t, source, target, spec).Tables[0]); got != (counts{2, 0, 2, 4}) {
+			t.Errorf("with no regard to case, found %v", got)
+		}
+	})
+}
+
+// TestWholeRowsOfAFile compares a file's whole rows with a table's, in one read of them and in several.
+func TestWholeRowsOfAFile(t *testing.T) {
+	var text strings.Builder
+	text.WriteString("id,qty\n")
+	for i := range 3000 {
+		fmt.Fprintf(&text, "%d,%d.0\n", i%1000, i%7)
+	}
+	text.WriteString("x,1\n")
+	source := opened(t, "a", text.String())
+	s := servers[slices.IndexFunc(servers, func(s server) bool { return s.name == "sqlite" })]
+	target := s.place(t, "whole_file")
+	target.run(t, "CREATE TABLE "+target.table("a")+" (id INTEGER, qty INTEGER)",
+		"INSERT INTO "+target.table("a")+" WITH RECURSIVE n(i) AS (SELECT 5 UNION ALL SELECT i + 1 FROM n WHERE i < 3009) SELECT i % 1000, i % 7 FROM n")
+	for _, held := range []int{8 << 20, 1000} {
+		undo := datacompare.SetHeldRows(held)
+		r := compareSides(t, source, datacompare.Side{DB: target.db, Schema: "main"}, datacompare.Spec{Source: "a", Target: "a", Whole: true}).Tables[0]
+		undo()
+		if got := tally(t, r); got != (counts{5, 0, 10, 2995}) || r.Skipped != 1 {
+			t.Errorf("holding %d rows, found %v, and %d not compared", held, got, r.Skipped)
+		}
+	}
+}
+
 func TestReadOnly(t *testing.T) {
 	eachServer(t, "readonly", func(t *testing.T, source, target place) {
 		if target.engine == dbselectv1.Engine_ENGINE_SQLSERVER {

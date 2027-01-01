@@ -74,7 +74,7 @@ func TestReadWritten(t *testing.T) {
 
 	// What a read holds stays open when the connection's files are changed under it.
 	other := file(t, folder, "b.csv", "k\n1\n")
-	if err := db.SetFiles(t.Context(), []*dbselectv1.DataFile{other}); err != nil {
+	if err := db.SetFiles(t.Context(), []*dbselectv1.DataFile{other}, nil); err != nil {
 		t.Fatal(err)
 	}
 	if rows, _, err := read("", "k"); err != nil || len(rows) != 5 {

@@ -128,6 +128,7 @@ func connectParams(ctx context.Context, cfg config.Config, secrets secret.Store,
 		}
 		saved := conn.Params(cfg)
 		saved.ReadOnly = saved.ReadOnly || msg.GetReadOnly()
+		saved.FilePasswords = msg.GetFilePasswords()
 		return saved, conn.Name, nil
 	case msg.HasUrl():
 		params.Engine = engine.OfURL(msg.GetUrl(), msg.GetEngine())
@@ -165,6 +166,7 @@ func connectParams(ctx context.Context, cfg config.Config, secrets secret.Store,
 			params.File = f.GetFile()
 		case dbselectv1.ConnectionFields_Files_case:
 			params.Files = f.GetFiles().GetFiles()
+			params.FilePasswords = msg.GetFilePasswords()
 		default:
 			return engine.Params{}, "", errors.New("the fields name no server and no file")
 		}

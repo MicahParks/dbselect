@@ -1,8 +1,17 @@
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { crc32, deflateRawSync } from "node:zlib";
 import { type Locator, type Page, expect, test } from "@playwright/test";
 
-import { connect, expectAccessible, openDialog, openFiles, openTable, runQuery } from "./helpers";
+import {
+  connect,
+  expectAccessible,
+  flip,
+  openDialog,
+  openFiles,
+  openTable,
+  runQuery,
+  savedCard,
+} from "./helpers";
 
 /** zipped is a zip file of parts by their names. */
 function zipped(parts: Record<string, string>): Buffer {
@@ -219,6 +228,100 @@ test("a workbook's sheets are tables, read by range and header, and joined to a 
   await page.getByRole("menuitem", { name: /^Close file/ }).click();
   await expect(page.getByRole("treeitem", { name: /orders/ })).toHaveCount(0);
   await expect(page.getByRole("treeitem", { name: "cities", exact: true })).toBeVisible();
+});
+
+const actions = async (page: Page, name: RegExp) => {
+  await page.getByRole("button", { name: "Table actions" }).click();
+  await page.getByRole("menuitem", { name }).click();
+};
+
+test("a range and an array inside are tables of their own, and a value is shown as Excel does", async ({
+  page,
+}, testInfo) => {
+  const paths = dataFiles(testInfo.outputPath("files"), {
+    "orders.xlsx": orders,
+    "people.json": people,
+  });
+  await page.goto("/connect");
+  await openFiles(page, paths);
+  await expect(page.getByRole("heading", { name: "orders_Q2" })).toBeVisible();
+
+  await actions(page, /^Add a table/);
+  const adding = openDialog(page, "Add a table from Q2 of orders.xlsx");
+  await adding.getByRole("combobox", { name: "Names and tables on this sheet" }).click();
+  await adding.getByRole("option", { name: /^Last_one/ }).click();
+  await expect(adding.getByRole("textbox", { name: "Name", exact: true })).toHaveValue("Last_one");
+  await expectAccessible(page, "adding a table of a range");
+  await adding.getByRole("button", { name: "Add table" }).click();
+  await expect(page.getByRole("heading", { name: "orders_Last_one" })).toBeVisible();
+  await expect(range(page)).toHaveText("1–1 of 1");
+  await actions(page, /^Remove this table/);
+  await expect(page.getByRole("treeitem", { name: "orders_Last_one" })).toHaveCount(0);
+
+  await openTable(page, "main", "orders_Q2");
+  await readAs(page).click();
+  const dialog = openDialog(page, "Read Q2 of orders.xlsx as");
+  await flip(page, /^Show each value as Excel does/);
+  await dialog.getByRole("button", { name: "Read again" }).click();
+  await expect(page.getByRole("gridcell", { name: "2024-03-01 3/1/2024" })).toBeVisible();
+
+  await openTable(page, "main", "people");
+  await actions(page, /^Add a table/);
+  const array = openDialog(page, "Add a table from people.json");
+  await array.getByRole("combobox", { name: "Array" }).click();
+  await array.getByRole("option", { name: /^errors/ }).click();
+  await array.getByRole("button", { name: "Add table" }).click();
+  await expect(page.getByRole("heading", { name: "people_errors" })).toBeVisible();
+  await expect(cell(page, "none")).toBeVisible();
+});
+
+test("a workbook with a password asks for it, saved in a connection too, and keeps it nowhere", async ({
+  page,
+}, testInfo) => {
+  const locked = readFileSync("../internal/xlsxfile/testdata/agile.xlsx");
+  const paths = dataFiles(testInfo.outputPath("files"), {
+    "locked.xlsx": locked,
+    "cities.csv": "name,city\nAnn,Paris\n",
+  });
+  await page.goto("/connect");
+  await openFiles(page, paths);
+  const asked = openDialog(page, "Password for locked.xlsx");
+  const password = asked.getByLabel("Password", { exact: true });
+  await password.fill("wrong");
+  await asked.getByRole("button", { name: "Open", exact: true }).click();
+  await expect(asked.getByText("This password does not open it.")).toBeVisible();
+  await expectAccessible(page, "a workbook's password");
+  await password.fill("café 7");
+  await password.press("Enter");
+  await expect(page.getByRole("treeitem", { name: "locked", exact: true })).toBeVisible();
+  await openTable(page, "main", "locked");
+  await expect(range(page)).toHaveText("1–25 of 300");
+
+  // Read another way, its preview and its rows need no password again.
+  await readAs(page).click();
+  const dialog = openDialog(page, "Read locked.xlsx as");
+  await dialog.getByRole("radio", { name: "A range" }).click();
+  await dialog.getByRole("textbox", { name: "Cells" }).fill("A1:A9");
+  await expect(dialog.getByRole("table")).toBeVisible();
+  await dialog.getByRole("button", { name: "Read again" }).click();
+  await expect(range(page)).toHaveText("1–8 of 8");
+
+  const name = `locked ${testInfo.workerIndex} ${Date.now()}`;
+  await page.locator(".connection-switch").click();
+  await page.getByRole("menuitem", { name: "Save as a connection…" }).click();
+  await page.getByRole("textbox", { name: "Name", exact: true }).fill(name);
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await savedCard(page, name).getByRole("button", { name: "Connect", exact: true }).click();
+  await password.fill("café 7");
+  await password.press("Enter");
+  await openTable(page, "main", "locked");
+  await expect(range(page)).toHaveText("1–8 of 8");
+  await page.goto("/connect");
+  await savedCard(page, name).getByRole("button", { name: "Connect", exact: true }).click();
+  await expect(password).toBeVisible();
+  await asked.getByRole("button", { name: "Cancel" }).click();
+  await expect(openDialog(page, "1 file not opened")).toContainText("locked.xlsx");
+  await expect(page.getByRole("treeitem", { name: "cities", exact: true })).toBeAttached();
 });
 
 test("a JSON file's rows are an array inside it, and nested objects become columns", async ({

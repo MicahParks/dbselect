@@ -5,10 +5,11 @@ import { useLocation, useNavigate } from "react-router";
 
 import type { Picked } from "~/compare/sides";
 import { EmptyState } from "~/components/feedback";
+import { convertsFrom, convertsInto } from "~/convert/source";
 import { forgetConversion } from "~/convert/store";
 import { ConvertView } from "~/convert/view";
 import { Capability } from "~/gen/dbselect/v1/connection_pb";
-import { can, lacks } from "~/lib/engine";
+import { lacks } from "~/lib/engine";
 import { catalogQuery, label, rememberConnection, useSession } from "~/lib/session";
 import { useWorkspace } from "~/workspace/context";
 import {
@@ -38,9 +39,7 @@ export default function ConvertTab() {
   const navigate = useNavigate();
   const location = useLocation();
   const asked = useMemo(() => conversionOf(location.search), [location.search]);
-  const peers = (useSession().data?.connections ?? [connection]).filter((c) =>
-    can(c, Capability.CONVERT),
-  );
+  const sources = (useSession().data?.connections ?? [connection]).filter(convertsFrom);
   const catalog = useQuery(catalogQuery(connection.id, false));
   const fallback =
     connection.defaultSchema || catalog.data?.schemas.find((s) => !s.system)?.name || "";
@@ -64,7 +63,7 @@ export default function ConvertTab() {
   }, [stale, href, navigate, location.state]);
 
   const source =
-    conversion.source === "" ? connection : peers.find((c) => c.id === conversion.source);
+    conversion.source === "" ? connection : sources.find((c) => c.id === conversion.source);
   const sourceLabel =
     conversion.source === ""
       ? ""
@@ -90,7 +89,7 @@ export default function ConvertTab() {
       forgetConversion(connection.id, shown.id);
     }
     if (next.target === connection.id) {
-      const peer = peers.find((c) => c.id === to.source);
+      const peer = sources.find((c) => c.id === to.source);
       store.openConvert(to, peer ? label(peer) : "", shown?.id);
       void navigate(convertHref(connection.id, to), { replace: true });
       return;
@@ -120,7 +119,8 @@ export default function ConvertTab() {
       key={href}
       conversion={conversion}
       source={source}
-      peers={peers}
+      peers={sources.filter(convertsInto)}
+      sources={sources}
       targetSchemas={catalog.data?.schemas.map((s) => s.name)}
       only={only}
       onPick={pick}

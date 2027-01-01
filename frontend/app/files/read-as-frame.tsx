@@ -7,6 +7,7 @@ import { ErrorCallout } from "~/components/error-callout";
 import { type DataFile, DataFileSchema, type FilePreview } from "~/gen/dbselect/v1/files_pb";
 import { client } from "~/lib/api";
 import { countOf } from "~/lib/text";
+import { useWorkspace } from "~/workspace/context";
 
 /** ReadAsProps are what a kind of file's own part of the dialog is given. */
 export interface ReadAsProps<Of> {
@@ -32,9 +33,11 @@ export function Hint({ was, children }: { was?: string; children?: ReactNode }) 
 export function ReadAsFrame({
   shown,
   asked,
-  detected,
+  detected = false,
   valid = true,
-  changed,
+  changed = true,
+  adds = false,
+  previews = valid,
   preview: drawn = (preview) => <PreviewTable preview={preview} />,
   count = true,
   onDetected,
@@ -47,20 +50,25 @@ export function ReadAsFrame({
   /** asked is the file as Read again reads it. */
   asked: DataFile;
   /** detected says that the choices are what was detected, and changed that they are not how it is read now. */
-  detected: boolean;
+  detected?: boolean;
   valid?: boolean;
-  changed: boolean;
+  changed?: boolean;
+  /** adds says that another table is read out of the file, beside the one there is. */
+  adds?: boolean;
+  /** previews says that shown can be read, whether or not all of the form is filled. */
+  previews?: boolean;
   preview?: (preview: FilePreview | undefined) => ReactNode;
   count?: boolean;
-  onDetected: () => void;
+  onDetected?: () => void;
   onClose: () => void;
   onRead: (file: DataFile) => Promise<unknown>;
   children: ReactNode;
 }) {
+  const connectionId = useWorkspace().connection.id;
   const preview = useQuery({
-    queryKey: ["previewFile", toJsonString(DataFileSchema, shown)],
-    queryFn: async () => (await client.previewFile({ file: shown })).preview,
-    enabled: valid,
+    queryKey: ["previewFile", connectionId, toJsonString(DataFileSchema, shown)],
+    queryFn: async () => (await client.previewFile({ file: shown, connectionId })).preview,
+    enabled: previews,
     placeholderData: keepPreviousData,
     staleTime: 0,
     gcTime: 0,
@@ -71,7 +79,9 @@ export function ReadAsFrame({
     <>
       <div className="wa-stack wa-gap-l read-as">
         <p className="text-quiet read-as-lead">
-          Changing this reads the file again from its start. The file is not changed.
+          {adds
+            ? "The table is read out of the file, beside the ones there are. The file is not changed."
+            : "Changing this reads the file again from its start. The file is not changed."}
         </p>
         {children}
         <section className="wa-stack wa-gap-2xs" aria-label="Preview">
@@ -94,17 +104,24 @@ export function ReadAsFrame({
             <span className="text-quiet read-as-count">{countOf(columns, "column")}</span>
           )}
         </section>
-        {read.error && <ErrorCallout title="The file was not read again" error={read.error} />}
+        {read.error && (
+          <ErrorCallout
+            title={adds ? "The table was not added" : "The file was not read again"}
+            error={read.error}
+          />
+        )}
       </div>
-      <wa-button
-        slot="footer"
-        className="dialog-footer-start"
-        appearance="plain"
-        disabled={detected}
-        onClick={onDetected}
-      >
-        Use what was detected
-      </wa-button>
+      {onDetected && (
+        <wa-button
+          slot="footer"
+          className="dialog-footer-start"
+          appearance="plain"
+          disabled={detected}
+          onClick={onDetected}
+        >
+          Use what was detected
+        </wa-button>
+      )}
       <wa-button slot="footer" appearance="plain" onClick={onClose}>
         Cancel
       </wa-button>
@@ -116,7 +133,7 @@ export function ReadAsFrame({
         loading={read.isPending}
         onClick={() => read.mutate()}
       >
-        Read again
+        {adds ? "Add table" : "Read again"}
       </wa-button>
     </>
   );

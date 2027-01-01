@@ -1,5 +1,6 @@
 import { meetTable, openDumps } from "~/dump/open";
-import { isDataFiles, isDump } from "~/files/model";
+import { isDataFiles, isDump, isFiles } from "~/files/model";
+import { connect } from "~/files/unlock";
 import { type Connection, Engine } from "~/gen/dbselect/v1/connection_pb";
 import type { DataTable } from "~/gen/dbselect/v1/data_compare_pb";
 import type { DataFile } from "~/gen/dbselect/v1/files_pb";
@@ -18,6 +19,16 @@ export const FILES_SCHEMA = "main";
 export interface FileSides {
   source: boolean;
   target: boolean;
+  /** tables says that a dump is among them, whose tables are then what is compared. */
+  tables?: boolean;
+}
+
+/** fileSides are the sides of a compare. A dump is one beside a file or another dump, and a database's equal beside a table. */
+export function fileSides(source: Connection | undefined, target: Connection): FileSides {
+  if (source && isFiles(source) && isFiles(target)) {
+    return { source: true, target: true, tables: isDump(source) || isDump(target) };
+  }
+  return { source: source !== undefined && isDataFiles(source), target: isFiles(target) };
 }
 
 /** Place is one table, or one file, of an open connection. */
@@ -35,6 +46,7 @@ export function comparePair(target: Place, source: Place): string {
     targetSchema: target.schema,
     view: "data",
     table: target.table,
+    sourceTable: source.table,
   };
   const store = dataCompare(
     placeOf(target.connectionId, compareTabId(comparison), comparison.table),
@@ -95,7 +107,7 @@ export async function compareWithFile(
       return comparePair(target, found);
     }
   }
-  const { connection, unopenedFiles } = await client.connect({
+  const { connection, unopenedFiles } = await connect({
     source: {
       case: "fields",
       value: {
@@ -133,7 +145,12 @@ async function compareWithDump(
 
 /** countPairs counts what is compared: tables, or pairs of files. */
 export function countPairs(count: number, files: FileSides): string {
-  return files.target ? countOf(count, "pair of files", "pairs of files") : countOf(count, "table");
+  if (!files.target) {
+    return countOf(count, "table");
+  }
+  return files.tables
+    ? countOf(count, "pair of tables", "pairs of tables")
+    : countOf(count, "pair of files", "pairs of files");
 }
 
 /** sidesOf are the names a pair's two sides are told apart by. */

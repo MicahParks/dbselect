@@ -129,7 +129,13 @@ export function withFiles(draft: Draft, files: DataFile[]): Draft {
   return {
     ...draft,
     files: files.map((f) => f.path).join("\n"),
-    layouts: Object.fromEntries(files.flatMap((f) => (f.csv ? [[f.path, f.csv]] : []))),
+    layouts: Object.fromEntries(
+      files.map(({ path, csv, json, workbook, dbf, added }) => [
+        path,
+        { csv, json, workbook, dbf, added },
+      ]),
+    ),
+    dump: files[0]?.dump ?? false,
   };
 }
 
@@ -137,12 +143,18 @@ function fieldsOf(
   draft: Draft,
   traits: EngineTraits | undefined,
 ): MessageInitShape<typeof ConnectionFieldsSchema> {
+  if (traits?.files && draft.dump) {
+    return {
+      engine: draft.engine,
+      target: { case: "files", value: { files: [{ path: draft.files.trim() }] } },
+    };
+  }
   if (traits?.files) {
     const files = draft.files
       .split("\n")
       .map((line) => line.trim())
       .filter((path) => path !== "")
-      .map((path) => ({ path, csv: draft.layouts[path] }));
+      .map((path) => ({ path, ...draft.layouts[path] }));
     return { engine: draft.engine, target: { case: "files", value: { files } } };
   }
   if (traits?.file) {

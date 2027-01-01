@@ -13,6 +13,7 @@ import { useState } from "react";
 import {
   DataFileSchema,
   type FilePreview,
+  type NamedRange,
   type OpenFile,
   type SheetLayout,
   SheetLayoutSchema,
@@ -24,19 +25,21 @@ import { countOf, formatCount } from "~/lib/text";
 import { Hint, ReadAsFrame, type ReadAsProps } from "./read-as-frame";
 import { rangeProblem } from "./model";
 
-type Draft = Pick<SheetLayout, "range" | "headerRow" | "headerRows" | "fillMerged">;
+type Draft = Pick<SheetLayout, "range" | "headerRow" | "headerRows" | "fillMerged" | "shown">;
 
 const draftOf = (l: SheetLayout | undefined): Draft => ({
   range: l?.range ?? "",
   headerRow: l?.headerRow ?? 0,
   headerRows: l?.headerRows || 1,
   fillMerged: l?.fillMerged ?? false,
+  shown: l?.shown ?? false,
 });
 
 const same = (a: Draft, b: Draft) =>
   a.range === b.range &&
   a.headerRow === b.headerRow &&
   a.fillMerged === b.fillMerged &&
+  a.shown === b.shown &&
   (a.headerRow === 0 || a.headerRows === b.headerRows);
 
 /** SheetForm is which cells of a sheet are read, and which of its rows name the columns. */
@@ -46,7 +49,12 @@ export function SheetForm({ file, onClose, onRead }: ReadAsProps<OpenFile>) {
   const name = file.sheet?.name ?? "";
   const facts = file.sheetFacts;
   const current = draftOf(file.sheet);
-  const detected = draftOf(file.detectedSheet);
+  // A table added to the file is of its range, whatever else is detected in it.
+  const added = file.added !== "";
+  const detected = {
+    ...draftOf(file.detectedSheet),
+    ...(added ? { range: current.range } : {}),
+  };
   const [draft, setDraft] = useState(current);
   const [ranged, setRanged] = useState(current.range !== "");
   // A row that is asked for as the header stays in the field while the choice is that none is.
@@ -72,7 +80,7 @@ export function SheetForm({ file, onClose, onRead }: ReadAsProps<OpenFile>) {
     <ReadAsFrame
       // The preview shows the sheet's own rows, whichever of them is the header.
       shown={sheetFile({ range })}
-      asked={sheetFile(same(chosen, detected) ? {} : chosen)}
+      asked={sheetFile(!same(chosen, detected) ? chosen : added ? { range } : {})}
       detected={same(chosen, detected)}
       changed={!same(chosen, current)}
       valid={(!ranged || range !== "") && wrong === ""}
@@ -93,7 +101,7 @@ export function SheetForm({ file, onClose, onRead }: ReadAsProps<OpenFile>) {
       )}
       onDetected={() => {
         setDraft(detected);
-        setRanged(false);
+        setRanged(detected.range !== "");
         setRow(detected.headerRow || 1);
       }}
       onClose={onClose}
@@ -111,41 +119,12 @@ export function SheetForm({ file, onClose, onRead }: ReadAsProps<OpenFile>) {
           {!ranged && current.range === "" && facts?.range && <Hint>{facts.range}.</Hint>}
         </wa-radio-group>
         {ranged && (
-          <div className="read-as-range">
-            <wa-input
-              className="mono-value"
-              label="Cells"
-              placeholder="B3:H1204"
-              autocomplete="off"
-              spellcheck={false}
-              value={draft.range}
-              onInput={(e) => set({ range: typed(e) })}
-            >
-              <span slot="hint">
-                {wrong !== "" ? (
-                  <span className="field-error">{wrong}</span>
-                ) : names.length > 0 ? (
-                  "As Excel writes it, or a name from the list."
-                ) : (
-                  "As Excel writes it."
-                )}
-              </span>
-            </wa-input>
-            {names.length > 0 && (
-              <wa-select
-                label="Names and tables on this sheet"
-                placeholder="Pick one"
-                value={names.some((n) => n.name === draft.range) ? draft.range : ""}
-                onInput={(e) => set({ range: String((e.target as WaSelect).value) })}
-              >
-                {names.map((n) => (
-                  <wa-option key={n.name} value={n.name}>
-                    {n.name} · {n.range}
-                  </wa-option>
-                ))}
-              </wa-select>
-            )}
-          </div>
+          <RangeFields
+            value={draft.range}
+            names={names}
+            wrong={wrong}
+            onChange={(range) => set({ range })}
+          />
         )}
       </div>
       <div className="wa-stack wa-gap-s">
@@ -205,6 +184,15 @@ export function SheetForm({ file, onClose, onRead }: ReadAsProps<OpenFile>) {
         Repeat a merged cell's value in every cell it covers
         <span slot="hint">Off, only its first cell holds the value, as the file does.</span>
       </wa-switch>
+      <wa-switch
+        checked={draft.shown}
+        onInput={(e) => set({ shown: (e.target as WaSwitch).checked })}
+      >
+        Show each value as Excel does, beside the stored one
+        <span slot="hint">
+          As 5% beside 0.05. A filter, a query, and an export use the stored one.
+        </span>
+      </wa-switch>
       {facts !== undefined && facts.emptyRows > 0n && (
         <p className="text-quiet read-as-lead">
           {facts.emptyRows === 1n ? "1 row" : `${formatCount(facts.emptyRows)} rows`} with no cell
@@ -223,8 +211,59 @@ function previewNumbers(preview: FilePreview | undefined): number[] {
   return preview?.result?.rows.map((r) => Number(r.number)) ?? [];
 }
 
+/** RangeFields are a range as it is typed, or picked from the names the workbook gives some. */
+export function RangeFields({
+  value,
+  names,
+  wrong,
+  onChange,
+}: {
+  value: string;
+  names: readonly NamedRange[];
+  wrong: string;
+  onChange: (range: string) => void;
+}) {
+  return (
+    <div className="read-as-range">
+      <wa-input
+        className="mono-value"
+        label="Cells"
+        placeholder="B3:H1204"
+        autocomplete="off"
+        spellcheck={false}
+        value={value}
+        onInput={(e) => onChange(typed(e))}
+      >
+        <span slot="hint">
+          {wrong !== "" ? (
+            <span className="field-error">{wrong}</span>
+          ) : names.length > 0 ? (
+            "As Excel writes it, or a name from the list."
+          ) : (
+            "As Excel writes it."
+          )}
+        </span>
+      </wa-input>
+      {names.length > 0 && (
+        <wa-select
+          label="Names and tables on this sheet"
+          placeholder="Pick one"
+          value={names.some((n) => n.name === value) ? value : ""}
+          onInput={(e) => onChange(String((e.target as WaSelect).value))}
+        >
+          {names.map((n) => (
+            <wa-option key={n.name} value={n.name}>
+              {n.name} · {n.range}
+            </wa-option>
+          ))}
+        </wa-select>
+      )}
+    </div>
+  );
+}
+
 /** SheetPreview is a sheet's first rows under Excel's letters, each row's number a way to make it the header. */
-function SheetPreview({
+export function SheetPreview({
   preview,
   header,
   rows,
@@ -233,7 +272,8 @@ function SheetPreview({
   preview: FilePreview | undefined;
   header: number;
   rows: number;
-  onHeader: (row: number) => void;
+  /** onHeader makes a row the header, where one can be picked. */
+  onHeader?: (row: number) => void;
 }) {
   if (!preview?.result) {
     return null;
@@ -267,15 +307,19 @@ function SheetPreview({
           return (
             <tr key={n} data-row={state}>
               <th scope="row">
-                <button
-                  type="button"
-                  title={`Make row ${n} the header`}
-                  onClick={() => onHeader(n)}
-                >
-                  <span className="wa-visually-hidden">Make row </span>
-                  {n}
-                  <span className="wa-visually-hidden"> the header</span>
-                </button>
+                {onHeader ? (
+                  <button
+                    type="button"
+                    title={`Make row ${n} the header`}
+                    onClick={() => onHeader(n)}
+                  >
+                    <span className="wa-visually-hidden">Make row </span>
+                    {n}
+                    <span className="wa-visually-hidden"> the header</span>
+                  </button>
+                ) : (
+                  n
+                )}
                 {state && (
                   <span className="read-as-mark">{state === "above" ? "left out" : "header"}</span>
                 )}

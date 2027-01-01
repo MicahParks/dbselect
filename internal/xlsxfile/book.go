@@ -54,6 +54,8 @@ type Book struct {
 	Others int
 	// Active is the place in Sheets of the one Excel showed last.
 	Active int
+	// App is the program that wrote it, by its own name, empty where it does not say.
+	App string
 
 	formats []Format
 	texts   *texts
@@ -226,6 +228,8 @@ func (b *Book) workbook(p *parts, main string) error {
 				}
 			}
 			switch e.Name.Local {
+			case "fileVersion":
+				b.App = attr(e, "appName")
 			case "workbookPr":
 				b.Dates1904 = isTrue(attr(e, "date1904"))
 			case "workbookView":
@@ -334,8 +338,18 @@ func (b *Book) tables(p *parts, s *Sheet) error {
 
 func (b *Book) styles(p *parts, name string) error {
 	codes, inCells := map[int]Format{}, false
+	keep := func(id int, code string) {
+		f := ParseFormat(code)
+		if f.code = code; len(code) > longestCode || strings.EqualFold(code, "General") || code == "@" {
+			f.code = ""
+		}
+		codes[id] = f
+	}
 	for id, code := range builtin {
-		codes[id] = ParseFormat(code)
+		keep(id, code)
+	}
+	for id, code := range builtinNumbers {
+		keep(id, code)
 	}
 	f := p.find(name)
 	if f == nil {
@@ -348,7 +362,7 @@ func (b *Book) styles(p *parts, name string) error {
 			case "numFmt":
 				id, err := strconv.Atoi(attr(e, "numFmtId"))
 				if err == nil && len(codes) < listed {
-					codes[id] = ParseFormat(attr(e, "formatCode"))
+					keep(id, attr(e, "formatCode"))
 				}
 			case "cellXfs":
 				inCells = true

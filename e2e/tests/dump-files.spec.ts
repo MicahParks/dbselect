@@ -470,7 +470,6 @@ test("a dump is looked inside from the Restore dialog, and compared with a live 
   // From the dump's side a table is the source, and what it is compared with is still to pick.
   await openTable(page, "public", "orders");
   await page.getByRole("button", { name: "Table actions" }).click();
-  await expect(page.getByRole("menuitem", { name: /^Convert to another database/ })).toHaveCount(0);
   await page.getByRole("menuitem", { name: /^Compare with a table…/ }).click();
   await expect(page).toHaveURL(/\/compare\?/);
   await expect(page.getByText("Pick what the dump is compared with")).toBeVisible();
@@ -657,7 +656,7 @@ test("a dump is saved as a connection, and opens again from its card", async ({
   await connectionSwitch(page).click();
   await page.getByRole("menuitem", { name: "Save as a connection…" }).click();
   const name = `dump ${testInfo.testId}`;
-  await expect(page.getByRole("textbox", { name: "Files" })).toHaveValue(path);
+  await expect(page.getByRole("textbox", { name: "Dump file or folder" })).toHaveValue(path);
   await page.getByRole("textbox", { name: "Name", exact: true }).fill(name);
   await page.getByRole("button", { name: "Save", exact: true }).click();
   const card = savedCard(page, name);

@@ -33,7 +33,10 @@ func rpcError(db engine.DB, err error) *connect.Error {
 	var writes *engine.WritesNeedConfirming
 	var needed *engine.ParametersNeeded
 	var refused *engine.CommandsRefused
+	var value *engine.ValueError
 	switch {
+	case errors.As(err, &value):
+		return connect.NewError(connect.CodeInvalidArgument, value.Error())
 	case errors.As(err, &cerr):
 		return cerr
 	case errors.As(err, &writes):

@@ -4,7 +4,7 @@ import { faFileCsv } from "@fortawesome/sharp-solid-svg-icons/faFileCsv";
 import { faFileZipper } from "@fortawesome/sharp-solid-svg-icons/faFileZipper";
 import { faRightLeft } from "@fortawesome/sharp-solid-svg-icons/faRightLeft";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import { useNavigate } from "react-router";
 
 import { EmptyState } from "~/components/feedback";
@@ -18,7 +18,7 @@ import { catalogQuery } from "~/lib/session";
 import { running } from "~/tools/lifecycle";
 import { useWorkspace } from "~/workspace/context";
 import { compareHref, compareTabId } from "~/workspace/store";
-import { listSpecs, pairsOf, scoped } from "./data-plan";
+import { listSpecs, paired, pairsOf, scoped } from "./data-plan";
 import { DataResults } from "./data-results";
 import { sections } from "./data-run";
 import { DataSetup } from "./data-setup";
@@ -28,10 +28,11 @@ import { comparePair, countPairs } from "./files";
 import { CompareFrame, type Frame, Unpicked } from "./frame";
 import type { FilePick } from "./sides";
 
-/** useFiles are the files of a connection that is of files, by their tables' names. */
-function useFiles(connection: Connection | undefined, on: boolean): string[] {
+/** useTables are the tables of a side whose files are picked by them. */
+function useTables(connection: Connection | undefined, schema: string, on: boolean): string[] {
   const catalog = useQuery({ ...catalogQuery(connection?.id ?? "", false), enabled: on });
-  return on ? (catalog.data?.schemas.flatMap((s) => s.relations.map((r) => r.name)) ?? []) : [];
+  const own = catalog.data?.schemas.find((s) => s.name === schema);
+  return on ? (own?.relations.map((r) => r.name) ?? []) : [];
 }
 
 /**
@@ -45,8 +46,30 @@ export function DataView({ frame }: { frame: Frame }) {
   const navigate = useNavigate();
   const { comparison, source, picked, files } = frame;
   const { sourceSchema, targetSchema, table } = comparison;
-  const store = dataCompare(placeOf(connection.id, compareTabId(comparison), table));
+  const store = useMemo(() => {
+    const found = dataCompare(placeOf(connection.id, compareTabId(comparison), table));
+    const { sourceTable } = comparison;
+    // A pair outlives a reload in its address.
+    if (table && sourceTable && !found.snapshot().narrowing[table]) {
+      found.set({ narrowing: paired({}, table, sourceTable), folds: [table] });
+    }
+    return found;
+  }, [connection.id, comparison, table]);
   const state = useDataState(store);
+  const held = table === undefined ? undefined : state.narrowing[table];
+  const pairedWith = held?.byHand ? held.source : undefined;
+  useEffect(() => {
+    if (pairedWith !== comparison.sourceTable) {
+      const { sourceTable: _, ...rest } = comparison;
+      void navigate(
+        compareHref(connection.id, {
+          ...rest,
+          ...(pairedWith ? { sourceTable: pairedWith } : {}),
+        }),
+        { replace: true },
+      );
+    }
+  }, [pairedWith, comparison, connection.id, navigate]);
   const { run, sync } = state;
   const sourceId = source?.id ?? "";
   const sides = useMemo<Sides>(
@@ -57,12 +80,12 @@ export function DataView({ frame }: { frame: Frame }) {
     [sourceId, sourceSchema, connection.id, targetSchema],
   );
   const setFiles = useSetFiles();
-  const sourceFiles = useFiles(source, files.source);
-  const targetFiles = useFiles(connection, files.target);
+  const sourceFiles = useTables(source, sourceSchema, files.source);
+  const targetFiles = useTables(connection, targetSchema, files.target);
   // A file is never written, so no table is compared into one, and one connection's files are told apart first.
   const dumped = isDump(connection);
-  const aimless = dumped && source?.id === connection.id;
-  const backwards = picked && !aimless && (dumped || (files.target && !files.source));
+  const aimless = dumped && frame.same;
+  const backwards = picked && files.target && !files.source;
   const unpaired = frame.same && files.target && table === undefined;
   const specs = useMemo(() => listSpecs(state.narrowing), [state.narrowing]);
   // Listing reads both catalogs and no row. A pairing or a key changed lists again, and what was listed stays
@@ -83,12 +106,20 @@ export function DataView({ frame }: { frame: Frame }) {
   // Where the two engines are one, how two tables are built is compared in the other view.
   const structureHref =
     source?.engine === connection.engine && can(connection, Capability.SCHEMA_COMPARE)
-      ? compareHref(connection.id, { ...comparison, view: undefined, table: undefined })
+      ? compareHref(connection.id, {
+          ...comparison,
+          view: undefined,
+          table: undefined,
+          sourceTable: undefined,
+        })
       : undefined;
   const everyTable = () =>
-    void navigate(compareHref(connection.id, { ...comparison, table: undefined }), {
-      replace: true,
-    });
+    void navigate(
+      compareHref(connection.id, { ...comparison, table: undefined, sourceTable: undefined }),
+      {
+        replace: true,
+      },
+    );
 
   const sourceFile =
     table === undefined ? "" : (state.narrowing[table]?.source ?? pairs[0]?.table.source ?? "");
@@ -105,25 +136,27 @@ export function DataView({ frame }: { frame: Frame }) {
     (frame.same ? undefined : among.find((n) => n === name)) ??
     among.find((n) => !frame.same || n !== name) ??
     "";
-  const sourcePick: FilePick | undefined = files.source
-    ? {
-        files: files.target || table !== undefined ? sourceFiles : [],
-        file: sourceFile,
-        every: frame.same ? "Pick a file" : "Every file",
-        // The other side's own file picked is the two of them swapped.
-        onFile: (name) =>
-          pairUp(
-            frame.same && name === table
-              ? sourceFile === name
-                ? beside(name, targetFiles)
-                : sourceFile
-              : (table ?? beside(name, targetFiles)),
-            name,
-          ),
-      }
-    : undefined;
+  // A dump's side picks its schema, and the tables are paired in the list.
+  const sourcePick: FilePick | undefined =
+    files.source && source && isDataFiles(source)
+      ? {
+          files: files.target || table !== undefined ? sourceFiles : [],
+          file: sourceFile,
+          every: frame.same ? "Pick a file" : "Every file",
+          // The other side's own file picked is the two of them swapped.
+          onFile: (name) =>
+            pairUp(
+              frame.same && name === table
+                ? sourceFile === name
+                  ? beside(name, targetFiles)
+                  : sourceFile
+                : (table ?? beside(name, targetFiles)),
+              name,
+            ),
+        }
+      : undefined;
   const targetPick: FilePick | undefined =
-    files.target && !backwards
+    files.target && !backwards && !dumped
       ? {
           files: targetFiles,
           file: table ?? "",
@@ -140,7 +173,7 @@ export function DataView({ frame }: { frame: Frame }) {
         }
       : undefined;
   const swapFiles =
-    files.source && files.target && table !== undefined && sourceFile !== ""
+    !aimless && files.source && files.target && table !== undefined && sourceFile !== ""
       ? () => {
           const href = comparePair(
             { connectionId: sourceId, schema: sourceSchema, table: sourceFile },
@@ -156,6 +189,7 @@ export function DataView({ frame }: { frame: Frame }) {
             target: sourceId,
             targetSchema: sourceSchema,
             table: sourceFile,
+            sourceTable: table,
           });
         }
       : undefined;
@@ -229,8 +263,9 @@ export function DataView({ frame }: { frame: Frame }) {
       ) : stage === "aimless" ? (
         <div className="pane-state">
           <EmptyState icon={faFileZipper} title="Pick what the dump is compared with">
-            A dump is never written, so it is the source. Pick an open connection to a database, and
-            its schema, as the target above. Its rows can then be brought back from the dump.
+            Pick an open connection to a database, and its schema, as the target above: its rows can
+            then be brought back from the dump. Or pick open data files, or another dump, on either
+            side, to see what differs. A dump is never written.
           </EmptyState>
         </div>
       ) : stage === "backwards" ? (
@@ -298,7 +333,11 @@ export function DataView({ frame }: { frame: Frame }) {
           store={store}
           state={state}
           movesSequences={listing.data?.movesSequences ?? false}
-          onReopen={files.source ? () => void reopen() : undefined}
+          onReopen={
+            [source, connection].some((side) => side && isDataFiles(side))
+              ? () => void reopen()
+              : undefined
+          }
         />
       )}
     </CompareFrame>

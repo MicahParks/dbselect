@@ -373,7 +373,7 @@ func TestSetFiles(t *testing.T) {
 
 	reader := db.current.source.open[0]
 	missing := filepath.Join(folder, "missing.csv")
-	if err := db.SetFiles(t.Context(), []*dbselectv1.DataFile{first, second, second, dbselectv1.DataFile_builder{Path: &missing}.Build()}); err != nil {
+	if err := db.SetFiles(t.Context(), []*dbselectv1.DataFile{first, second, second, dbselectv1.DataFile_builder{Path: &missing}.Build()}, nil); err != nil {
 		t.Fatal(err)
 	}
 	if _, unopened := db.OpenFiles(); len(unopened) != 1 || names() != "orders orders_2" {
@@ -388,7 +388,7 @@ func TestSetFiles(t *testing.T) {
 
 	// The second keeps its name once the first is closed, and is read another way.
 	second.SetCsv(dbselectv1.CsvLayout_builder{Header: new(false)}.Build())
-	if err := db.SetFiles(t.Context(), []*dbselectv1.DataFile{second}); err != nil {
+	if err := db.SetFiles(t.Context(), []*dbselectv1.DataFile{second}, nil); err != nil {
 		t.Fatal(err)
 	}
 	if got := run("SELECT count(*) FROM orders_2"); got != "'3'" || names() != "orders_2" || reader.users.Load() != 0 {
@@ -398,13 +398,13 @@ func TestSetFiles(t *testing.T) {
 	if err := os.Remove(second.GetPath()); err != nil {
 		t.Fatal(err)
 	}
-	if err := db.SetFiles(t.Context(), []*dbselectv1.DataFile{first, second}); err == nil || names() != "orders_2" {
+	if err := db.SetFiles(t.Context(), []*dbselectv1.DataFile{first, second}, nil); err == nil || names() != "orders_2" {
 		t.Errorf("a file gone was opened again: %v, tables %s", err, names())
 	}
 
 	// What is held through a change is read to its end.
 	before, release := db.hold()
-	if err := db.SetFiles(t.Context(), []*dbselectv1.DataFile{first}); err != nil {
+	if err := db.SetFiles(t.Context(), []*dbselectv1.DataFile{first}, nil); err != nil {
 		t.Fatal(err)
 	}
 	if len(db.live) != 2 {

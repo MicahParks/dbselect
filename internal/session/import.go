@@ -55,12 +55,20 @@ func (c *Conn) ImportRows(ctx context.Context, id string, rows []*dbselectv1.Row
 	})
 }
 
-// CommitImport keeps the import's rows and returns how many.
-func (c *Conn) CommitImport(ctx context.Context, id string) (uint64, error) {
-	return c.useImport(id, func(o *openImport) error {
+// CommitImport keeps the import's rows and returns how many, and which columns kept less of some values.
+func (c *Conn) CommitImport(ctx context.Context, id string) (uint64, []*dbselectv1.CutValues, error) {
+	var cut []*dbselectv1.CutValues
+	rows, err := c.useImport(id, func(o *openImport) error {
 		o.ended = true
-		return o.imp.Commit(ctx)
+		if err := o.imp.Commit(ctx); err != nil {
+			return err
+		}
+		if cutter, ok := o.imp.(engine.Cutter); ok {
+			cut = cutter.Cut()
+		}
+		return nil
 	})
+	return rows, cut, err
 }
 
 // CancelImport keeps none of the import's rows. An import that has ended is left alone.

@@ -21,6 +21,9 @@ type Format struct {
 	Date, Time, Elapsed bool
 	// Zeros is a format that pads a number, as "00000" or "000-00-0000", empty where it does not.
 	Zeros string
+
+	// code is what a number is shown by, empty where that is as it is.
+	code string
 }
 
 // ParseFormat reads a number format's code.

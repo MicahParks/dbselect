@@ -69,6 +69,8 @@ type Options struct {
 	Workers int
 	// Memory is the bytes a sort or a compare holds at most, however large the file, 512 MB where zero.
 	Memory int64
+	// Room is what the file shares that memory with other files by, nil for one read by itself.
+	Room *Room
 	// piece is pieceSize, but in a test that splits a small file.
 	piece int64
 }
@@ -151,6 +153,7 @@ type File struct {
 	segments []mark
 
 	queries queries
+	lines   lineCounts
 }
 
 // Open opens a file by its path at its first rows and begins to read the rest behind it.
@@ -325,6 +328,7 @@ func (f *File) unchanged() error {
 func (f *File) Close() error {
 	f.stop(errClosed)
 	f.running.Wait()
+	f.options.Room.leaves(f)
 	return f.file.Close()
 }
 

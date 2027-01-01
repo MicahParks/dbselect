@@ -455,6 +455,10 @@ test("a file dropped on the window opens, and one dropped on open files joins th
   await drop(second, "Drop to add to these files");
   await expect(pageRange(window)).toHaveText("1–1 of 1");
   await expect(fileTable(window, "my orders")).toBeVisible();
+
+  // A dump's folder among open files is a connection by itself.
+  await drop(dumpFolder, "Drop to add to these files");
+  await expect(window.getByText("Whole: it ends as pg_dump ends a dump.")).toBeVisible();
 });
 
 test("the files the shell is started with open, and a second start's join the first's window", async ({}, testInfo) => {

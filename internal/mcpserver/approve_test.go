@@ -516,6 +516,13 @@ func TestStopAnApprovedWrite(t *testing.T) {
 	asked := p.waits(t)
 	p.approve(t, asked)
 	p.became(t, asked.ID, dbselectv1.ApprovalState_APPROVAL_STATE_RUNNING)
+	for range 1000 {
+		if s.names(t, "guarded") != seededNames {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	// The first statement is committed, and its answer on the way.
 	time.Sleep(200 * time.Millisecond)
 	if err := p.approvals.Stop(asked.ID); err != nil {
 		t.Fatal(err)

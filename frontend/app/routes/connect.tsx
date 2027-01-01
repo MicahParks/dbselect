@@ -20,9 +20,10 @@ import { PasswordDialog } from "~/connect/password-dialog";
 import { FILTER_FROM, SavedCard, type SavedAction, describe } from "~/connect/saved-card";
 import { DUMP_MARK } from "~/dump/model";
 import { isDump } from "~/files/model";
-import { openFiles } from "~/files/open";
+import { openFiles, sayUnopened } from "~/files/open";
+import { connect as connectFiles } from "~/files/unlock";
 import { Capability, ExternalTool, type SavedConnection } from "~/gen/dbselect/v1/connection_pb";
-import { client, configClient } from "~/lib/api";
+import { configClient } from "~/lib/api";
 import { chartsQuery } from "~/lib/charts";
 import { dashboardsQuery } from "~/lib/dashboards";
 import { engineMark, engineName, supports } from "~/lib/engine";
@@ -61,12 +62,15 @@ export default function Connect({ loaderData }: Route.ComponentProps) {
   const connect = useMutation({
     mutationFn: ({ name, readOnly }: { name: string; readOnly: boolean }) => {
       attempt.current = new AbortController();
-      return client.connect(
+      return connectFiles(
         { source: { case: "savedName", value: name }, readOnly },
         { signal: attempt.current.signal },
       );
     },
-    onSuccess: (response) => opened(response.connection),
+    onSuccess: async (response) => {
+      await opened(response.connection);
+      sayUnopened(response.unopenedFiles);
+    },
   });
   // An imported connection is asked for its password before it is first opened.
   const [asking, setAsking] = useState<{ connection: SavedConnection; readOnly: boolean }>();

@@ -6,12 +6,12 @@ import { useLocation, useNavigate } from "react-router";
 
 import { forgetTab } from "~/compare/data-store";
 import { DataView } from "~/compare/data-view";
-import { FILES_SCHEMA, sourceFile } from "~/compare/files";
+import { FILES_SCHEMA, fileSides, sourceFile } from "~/compare/files";
 import { CompareFrame, type Frame } from "~/compare/frame";
 import type { Picked } from "~/compare/sides";
 import { StructureView } from "~/compare/structure-view";
 import { EmptyState } from "~/components/feedback";
-import { isDataFiles, isDump, isFiles } from "~/files/model";
+import { isDataFiles } from "~/files/model";
 import { Capability, type Connection } from "~/gen/dbselect/v1/connection_pb";
 import { can, lacks } from "~/lib/engine";
 import { catalogQuery, label, rememberConnection, useSession } from "~/lib/session";
@@ -50,11 +50,6 @@ function openLabel(
   return tab?.kind === "compare" ? tab.sourceLabel : "";
 }
 
-/** fileBeside reports a pair of files with a dump in it: a dump is compared with a database's tables alone. */
-function fileBeside(a: Connection, b: Connection) {
-  return isFiles(a) && isFiles(b) && (isDump(a) || isDump(b));
-}
-
 /**
  * CompareTab compares two schemas, in one of two views its address names: their structure, or the rows of their
  * tables. It is a tab of its target's workspace, since that is the database a compare changes: picking another
@@ -72,7 +67,7 @@ export default function CompareTab() {
   // Rows are compared across engines; a structure within one, though a source picked for its rows stays named.
   const peers = (useSession().data?.connections ?? [connection]).filter((c) =>
     view === "data"
-      ? can(c, Capability.DATA_COMPARE) && (c.id === connection.id || !fileBeside(c, connection))
+      ? can(c, Capability.DATA_COMPARE)
       : c.engine === connection.engine || c.id === asked.source,
   );
   const catalog = useQuery(catalogQuery(connection.id, false));
@@ -141,6 +136,7 @@ export default function CompareTab() {
       ...(next.file ? { file: next.file } : {}),
       view: comparison.view,
       table: next.table ?? (crosses ? undefined : comparison.table),
+      ...(next.sourceTable ? { sourceTable: next.sourceTable } : {}),
     };
     const shown = store.snapshot().find((t) => tabShown(connection.id, t, location));
     if (shown) {
@@ -176,7 +172,7 @@ export default function CompareTab() {
     sourceName: file ? file.name : named(source, sourceSchema, connection),
     targetName: named(connection, targetSchema, source),
     picked,
-    files: { source: source !== undefined && isDataFiles(source), target: isDataFiles(connection) },
+    files: fileSides(source, connection),
     same: picked && source?.id === connection.id && sourceSchema === targetSchema,
     onPick: pick,
   };

@@ -183,7 +183,7 @@ func (p *Plan) make(ctx context.Context, reader engine.DataReader, t *Table, m *
 		if _, again := p.Target.DB.ApplyDDL(sctx, []engine.Statement{t.bare}); again == nil {
 			for _, c := range t.copied() {
 				if c.unread {
-					m.Left = append(m.Left, Left{Kind: "default", Name: c.Source, Table: t.Source, Why: p.title(p.Target) + " refused it", Err: err, Source: c.Default})
+					m.Left = append(m.Left, Left{Kind: "default", Name: c.Source, Table: t.Source, Why: title(p.Target.DB) + " refused it", Err: err, Source: c.Default})
 				}
 			}
 			err = nil
@@ -195,7 +195,7 @@ func (p *Plan) make(ctx context.Context, reader engine.DataReader, t *Table, m *
 	m.Created = true
 	for _, st := range t.Create[1:] {
 		if _, err := p.Target.DB.ApplyDDL(sctx, []engine.Statement{st}); err != nil {
-			m.Left = append(m.Left, Left{Kind: "comment", Name: t.Source, Table: t.Source, Why: p.title(p.Target) + " refused it", Err: err, Source: st.SQL})
+			m.Left = append(m.Left, Left{Kind: "comment", Name: t.Source, Table: t.Source, Why: title(p.Target.DB) + " refused it", Err: err, Source: st.SQL})
 		}
 	}
 	if err := p.fill(ctx, reader, t, m, func(rows uint64) { progress(StageRows, rows) }); err != nil {
@@ -222,7 +222,7 @@ func (p *Plan) object(ctx context.Context, t *Table, m *Made, o Object) error {
 		if ctx.Err() != nil {
 			return context.Cause(ctx)
 		}
-		m.Left = append(m.Left, Left{Kind: o.Kind, Name: o.Name, Table: t.Source, Why: p.title(p.Target) + " refused it", Err: err, Source: o.SQL.SQL})
+		m.Left = append(m.Left, Left{Kind: o.Kind, Name: o.Name, Table: t.Source, Why: title(p.Target.DB) + " refused it", Err: err, Source: o.SQL.SQL})
 		return nil
 	}
 	m.Objects = append(m.Objects, o)

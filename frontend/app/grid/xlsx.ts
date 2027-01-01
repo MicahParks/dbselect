@@ -215,6 +215,8 @@ function workbook(sheet: string): string {
   return (
     '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
     '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
+    // dbSelect keeps the empty rows of a file it wrote itself: a result's row that is all NULL.
+    '<fileVersion appName="dbSelect"/>' +
     `<sheets><sheet name="${escapeAttr(sheet)}" sheetId="1" r:id="rId1"/></sheets>` +
     "</workbook>"
   );

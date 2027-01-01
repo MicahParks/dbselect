@@ -65,25 +65,7 @@ func (p *Plan) CompareWhole(ctx context.Context, table int, progress func(source
 				if !taken(columns, values) {
 					return nil
 				}
-				row = row[:0]
-				for i, v := range values {
-					pair := &t.column(i).pair
-					if pair.null(v) {
-						row = append(row, 0)
-						continue
-					}
-					conv := &pair.target
-					if fromSource {
-						conv = &pair.source
-					}
-					class := byte(1)
-					var ok bool
-					if scratch, _, ok = conv.convert(scratch[:0], v); !ok {
-						class, scratch = 2, append(scratch[:0], v...)
-					}
-					row = binary.LittleEndian.AppendUint64(append(row, class), uint64(len(scratch)))
-					row = append(row, scratch...)
-				}
+				row = t.canon(row[:0], values, fromSource, &scratch, nil)
 				sums[n].add(sha256.Sum256(row))
 				if sums[n].rows%batchRows == 0 && progress != nil {
 					lock.Lock()

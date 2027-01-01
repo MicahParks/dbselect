@@ -57,19 +57,20 @@ type conversion interface {
 }
 
 func planConversion(ctx context.Context, req conversion) (*convert.Plan, error) {
-	var sides [2]convert.Side
-	for i, ref := range []*dbselectv1.SchemaRef{req.GetSource(), req.GetTarget()} {
-		conn, err := openConn(ctx, ref.GetConnectionId())
-		if err != nil {
-			return nil, err
-		}
-		db, err := has[engine.Converter](conn.DB, "converting a database")
-		if err != nil {
-			return nil, err
-		}
-		sides[i] = convert.Side{DB: db, Schema: ref.GetSchema()}
+	source, err := conversionSource(ctx, req.GetSource())
+	if err != nil {
+		return nil, err
 	}
-	if req.GetSource().GetConnectionId() == req.GetTarget().GetConnectionId() && sides[0].Schema == sides[1].Schema {
+	conn, err := openConn(ctx, req.GetTarget().GetConnectionId())
+	if err != nil {
+		return nil, err
+	}
+	db, err := has[engine.Converter](conn.DB, "converting a database")
+	if err != nil {
+		return nil, err
+	}
+	target := convert.Side{DB: db, Schema: req.GetTarget().GetSchema()}
+	if req.GetSource().GetConnectionId() == req.GetTarget().GetConnectionId() && source.Schema == target.Schema {
 		return nil, connect.NewError(connect.CodeInvalidArgument, "the source and the target are one schema")
 	}
 	spec := convert.Spec{Exact: req.GetExactNames()}
@@ -91,11 +92,31 @@ func planConversion(ctx context.Context, req conversion) (*convert.Plan, error) 
 		}
 		spec.Tables = append(spec.Tables, out)
 	}
-	plan, err := convert.NewPlan(ctx, sides[0], sides[1], spec)
+	plan, err := convert.NewPlan(ctx, source, target, spec)
 	if err != nil {
-		return nil, conversionError(err, sides[0].DB, sides[1].DB)
+		return nil, conversionError(err, source.DB, target.DB)
 	}
 	return plan, nil
+}
+
+// conversionSource is a schema of a database, or of a dump.
+func conversionSource(ctx context.Context, ref *dbselectv1.SchemaRef) (convert.Source, error) {
+	conn, err := openConn(ctx, ref.GetConnectionId())
+	if err != nil {
+		return convert.Source{}, err
+	}
+	if dump, ok := conn.DB.(engine.ConvertedDump); ok {
+		db, err := dump.ConvertSource(ctx, ref.GetSchema())
+		if err != nil {
+			return convert.Source{}, connect.NewError(connect.CodeFailedPrecondition, err.Error())
+		}
+		return convert.Source{DB: db, Schema: ref.GetSchema()}, nil
+	}
+	db, err := has[engine.Converter](conn.DB, "converting a database")
+	if err != nil {
+		return convert.Source{}, err
+	}
+	return convert.Source{DB: db, Schema: ref.GetSchema()}, nil
 }
 
 func conversionError(err error, sides ...engine.DataSource) *connect.Error {

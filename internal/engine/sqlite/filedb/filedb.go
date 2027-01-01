@@ -14,6 +14,7 @@ import (
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
 	"github.com/MicahParks/dbselect/internal/engine"
 	"github.com/MicahParks/dbselect/internal/engine/sqlite"
+	"github.com/MicahParks/dbselect/internal/progress"
 )
 
 // DB is a source open as a read-only connection.
@@ -27,6 +28,7 @@ type DB struct {
 	wheres []where
 	// exports stop the exports that run, by query ID.
 	exports map[string]context.CancelFunc
+	runs    runs
 }
 
 type where struct {
@@ -45,6 +47,7 @@ var (
 // Open serves a source, which it closes with itself.
 func Open(ctx context.Context, source Source) (*DB, error) {
 	d := &DB{source: source, info: source.Info(), exports: map[string]context.CancelFunc{}}
+	d.runs.init()
 	d.info.ReadOnly, d.info.ServerVersion = true, zombiezen.Version
 	if d.info.DefaultSchema == "" {
 		d.info.DefaultSchema = sqlite.Schema
@@ -59,6 +62,7 @@ func Open(ctx context.Context, source Source) (*DB, error) {
 func (d *DB) Info() engine.Info { return d.info }
 
 func (d *DB) Close() {
+	d.runs.close()
 	d.sql.Close()
 	d.source.Close()
 }
@@ -197,16 +201,26 @@ func (d *DB) Rows(ctx context.Context, p engine.RowsParams) (*dbselectv1.ResultS
 		p.Filters, p.Where = searched(t, p.Filters, p.Where)
 		return d.sql.Rows(ctx, p)
 	}
-	q := Query{Filters: p.Filters, Sort: p.Sort}
-	if err := d.where(ctx, t, p.Where, &q); err != nil {
+	page := func(ctx context.Context) (answer, error) {
+		q := Query{Filters: p.Filters, Sort: p.Sort}
+		ctx, err := d.whereFirst(ctx, t, p.Where, &q)
+		if err != nil {
+			return answer{}, err
+		}
+		rows, count, err := r.Page(ctx, q, p.Offset, p.Limit)
+		return answer{rows: rows, count: count}, failed(ctx, err)
+	}
+	var found answer
+	if len(p.Filters) == 0 && len(p.Sort) == 0 && strings.TrimSpace(p.Where) == "" {
+		found, err = page(ctx)
+	} else {
+		found, err = d.runs.do(ctx, t, keyOf("rows", p.Where, p.Filters, p.Sort, p.Offset, p.Limit), page)
+	}
+	if err != nil {
 		return nil, nil, err
 	}
-	rows, count, err := r.Page(ctx, q, p.Offset, p.Limit)
-	if err != nil {
-		return nil, nil, failed(ctx, err)
-	}
 	// The columns after the rows: reading those may be what found the last of them.
-	return dbselectv1.ResultSet_builder{Columns: ResultColumns(t.Columns()), Rows: rows}.Build(), count, nil
+	return dbselectv1.ResultSet_builder{Columns: ResultColumns(t.Columns()), Rows: found.rows}.Build(), found.count, nil
 }
 
 func (d *DB) Count(ctx context.Context, schema, name string, filters []*dbselectv1.ColumnFilter, condition string) (uint64, error) {
@@ -219,12 +233,16 @@ func (d *DB) Count(ctx context.Context, schema, name string, filters []*dbselect
 		filters, condition = searched(t, filters, condition)
 		return d.sql.Count(ctx, schema, name, filters, condition)
 	}
-	q := Query{Filters: filters}
-	if err := d.where(ctx, t, condition, &q); err != nil {
-		return 0, err
-	}
-	n, err := r.CountRows(ctx, q)
-	return n, failed(ctx, err)
+	found, err := d.runs.do(ctx, t, keyOf("count", condition, filters, nil, 0, 0), func(ctx context.Context) (answer, error) {
+		q := Query{Filters: filters}
+		ctx, err := d.whereFirst(ctx, t, condition, &q)
+		if err != nil {
+			return answer{}, err
+		}
+		n, err := r.CountRows(ctx, q)
+		return answer{n: n}, failed(ctx, err)
+	})
+	return found.n, err
 }
 
 // searched turns a filter of no column, which searches them all, into a condition in SQL.
@@ -374,6 +392,17 @@ func (d *DB) where(ctx context.Context, t Table, condition string, q *Query) err
 	}
 	q.Where = rows
 	return nil
+}
+
+// whereFirst is where with the share of the work it is, and the context of the rest.
+func (d *DB) whereFirst(ctx context.Context, t Table, condition string, q *Query) (context.Context, error) {
+	all := progress.Of(ctx)
+	if all == nil || strings.TrimSpace(condition) == "" {
+		return ctx, d.where(ctx, t, condition, q)
+	}
+	// SQL reads the rows one after another, and what follows on every core.
+	err := d.where(progress.With(ctx, all.Part(0, 0.9)), t, condition, q)
+	return progress.With(ctx, all.Part(0.9, 1)), err
 }
 
 // Matching is the rows of a table a condition in SQL holds for.

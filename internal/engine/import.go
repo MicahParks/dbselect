@@ -24,6 +24,25 @@ type Import interface {
 	Rollback()
 }
 
+// Cutter is an Import that tells which columns keep less of some values than the file has.
+type Cutter interface {
+	Cut() []*dbselectv1.CutValues
+}
+
+// ValueError is a value of a new row that its column would store as another one.
+type ValueError struct {
+	Column string
+	Err    error
+}
+
+func (e *ValueError) Error() string {
+	return e.Column + ": " + e.Err.Error()
+}
+
+func (e *ValueError) Unwrap() error {
+	return e.Err
+}
+
 // RowError is the row of an import that could not be inserted, counted from 1.
 type RowError struct {
 	Row uint64

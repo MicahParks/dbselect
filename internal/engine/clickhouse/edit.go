@@ -9,6 +9,8 @@ import (
 	"slices"
 	"strings"
 
+	"google.golang.org/protobuf/proto"
+
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
 	"github.com/MicahParks/dbselect/internal/engine"
 	"github.com/MicahParks/dbselect/internal/engine/sqldb"
@@ -64,11 +66,15 @@ func (d *DB) Plan(ctx context.Context, schema, name string, c engine.Changes) ([
 	for _, col := range all {
 		types[col.name] = col.dataType
 	}
+	inserts, places, err := d.checkRows(ctx, c.Inserts, types)
+	if err != nil {
+		return nil, err
+	}
 	target := quote(schema, name)
 	// sets are the rows by the columns they name, in the order each set is first named.
 	var order []string
 	sets := map[string][]*dbselectv1.NewRow{}
-	for _, row := range c.Inserts {
+	for _, row := range inserts {
 		var names []string
 		for _, v := range row.GetValues() {
 			if _, ok := types[v.GetColumn()]; !ok {
@@ -87,7 +93,7 @@ func (d *DB) Plan(ctx context.Context, schema, name string, c engine.Changes) ([
 	}
 	first := all[0].name
 	if len(order) == 1 {
-		return []engine.Statement{values(target, order[0], first, sets[order[0]], types)}, nil
+		return []engine.Statement{values(target, order[0], first, sets[order[0]], types, places)}, nil
 	}
 	t, err := d.table(ctx, schema, name)
 	if err != nil {
@@ -102,7 +108,7 @@ func (d *DB) Plan(ctx context.Context, schema, name string, c engine.Changes) ([
 	create := stage(t, name, target)
 	stmts := []engine.Statement{{SQL: create, Display: create + ";"}}
 	for _, set := range order {
-		stmts = append(stmts, values(staging, set, first, sets[set], types))
+		stmts = append(stmts, values(staging, set, first, sets[set], types, places))
 	}
 	columns := dialect.Columns(insertable)
 	move := "INSERT INTO " + target + " (" + columns + ") SELECT " + columns + " FROM " + staging
@@ -110,9 +116,54 @@ func (d *DB) Plan(ctx context.Context, schema, name string, c engine.Changes) ([
 	return append(stmts, engine.Statement{SQL: move, Display: move + ";"}, engine.Statement{SQL: drop, Display: drop + ";"}), nil
 }
 
-// values is one INSERT of rows that name the columns of set, each value a parameter and a NULL itself; rows that
-// name none are first's DEFAULT.
-func values(rel, set, first string, rows []*dbselectv1.NewRow, types map[string]string) engine.Statement {
+// checkRows refuses a value ClickHouse would store as another one, or keep less of, and gives the rows as they are
+// sent, with the place in the statement of a value that has one of its own.
+func (d *DB) checkRows(ctx context.Context, rows []*dbselectv1.NewRow, types map[string]string) ([]*dbselectv1.NewRow, map[*dbselectv1.Cell]string, error) {
+	var named, typeNames []string
+	for _, row := range rows {
+		for _, v := range row.GetValues() {
+			if t, ok := types[v.GetColumn()]; ok && !v.GetValue().GetIsNull() && !slices.Contains(named, v.GetColumn()) {
+				named, typeNames = append(named, v.GetColumn()), append(typeNames, t)
+			}
+		}
+	}
+	conn, err := d.db.Conn(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	defer conn.Close()
+	all, err := checkers(ctx, conn, typeNames)
+	if err != nil {
+		return nil, nil, err
+	}
+	out := make([]*dbselectv1.NewRow, len(rows))
+	places := map[*dbselectv1.Cell]string{}
+	for i, row := range rows {
+		out[i] = proto.CloneOf(row)
+		for _, v := range out[i].GetValues() {
+			at := slices.Index(named, v.GetColumn())
+			if at < 0 || all[at] == nil || v.GetValue().GetIsNull() {
+				continue
+			}
+			kept, err := all[at].value(v.GetValue().GetText())
+			if err == nil && kept.lost != "" {
+				err = errors.New(kept.lost)
+			}
+			if err != nil {
+				return nil, nil, &engine.ValueError{Column: v.GetColumn(), Err: err}
+			}
+			v.GetValue().SetText(kept.text)
+			if kept.place != "" {
+				places[v.GetValue()] = kept.place
+			}
+		}
+	}
+	return out, places, nil
+}
+
+// values is one INSERT of rows that name the columns of set, each value a parameter, at its place where it has one, and
+// a NULL itself; rows that name none are first's DEFAULT.
+func values(rel, set, first string, rows []*dbselectv1.NewRow, types map[string]string, own map[*dbselectv1.Cell]string) engine.Statement {
 	var st engine.Statement
 	if set == "" {
 		defaults := strings.TrimSuffix(strings.Repeat("(DEFAULT), ", len(rows)), ", ")
@@ -139,6 +190,9 @@ func values(rel, set, first string, rows []*dbselectv1.NewRow, types map[string]
 			places[i], texts[i] = place(types[column]), quoteValue(cell.GetText())
 			if categoryOf(types[column]) == dbselectv1.TypeCategory_TYPE_CATEGORY_NUMBER && engine.Numeral(cell.GetText()) {
 				texts[i] = cell.GetText()
+			}
+			if p := own[cell]; p != "" {
+				places[i], texts[i] = p, strings.Replace(p, "?", texts[i], 1)
 			}
 			st.Args = append(st.Args, cell)
 		}

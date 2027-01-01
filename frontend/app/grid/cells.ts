@@ -23,6 +23,15 @@ function noteField(col: number): string {
   return `note${col}`;
 }
 
+function shownField(col: number): string {
+  return `shown${col}`;
+}
+
+/** cellShown is a workbook's cell as Excel shows it, empty where that is as it is stored or is not known. */
+export function cellShown(row: Record<string, unknown>, col: number): string {
+  return String(row[shownField(col)] ?? "");
+}
+
 /** cellNote is why a data file's cell has no value: an error of Excel's, or a line that is not JSON. */
 function cellNote(row: Record<string, unknown>, col: number): string {
   if (row.__problem === RowProblem.NOT_JSON) {
@@ -44,6 +53,9 @@ export function toGridRows(rows: Row[], offset = 0): GridRow[] {
       }
       if (cell.note !== "") {
         out[noteField(j)] = cell.note;
+      }
+      if (cell.shown !== "") {
+        out[shownField(j)] = cell.shown;
       }
     });
     return out;
@@ -147,6 +159,8 @@ interface FileCells {
   digits: number;
   /** generated are the columns a dump holds no values for, whose cells say so. */
   generated?: readonly string[];
+  /** shown puts a workbook's value as Excel shows it beside the one stored. */
+  shown?: boolean;
 }
 
 export interface ColumnOptions {
@@ -171,7 +185,7 @@ export function gridColumns(
       id: field(i),
       field: field(i),
       label: col.name,
-      width: Math.max(widths[col.category] ?? 160, header),
+      width: Math.max(widths[col.category] ?? 160, header, file?.shown ? SHOWN_WIDTH : 0),
       minWidth: Math.max(72, Math.min(header, 320)),
       maxWidth: 640,
       sortable: opts.sortable,
@@ -203,6 +217,9 @@ export function gridColumns(
   });
   return file ? [{ ...numberColumn, width: numberWidth(file.digits) }, ...defs] : defs;
 }
+
+/** SHOWN_WIDTH holds a value as it is stored and as Excel shows it. */
+const SHOWN_WIDTH = 230;
 
 /** numberWidth holds a number of so many digits, a comma between each three, beside the mark of a malformed row. */
 function numberWidth(digits: number): number {
@@ -266,8 +283,14 @@ function writtenFormatter(file: FileCells, col: number, generated: boolean): For
     const end = at + needle.length;
     return html`${text.slice(0, at)}<mark>${text.slice(at, end)}</mark>${text.slice(end)}`;
   };
+  const beside: Formatter = (value, row) => {
+    const shown = file.shown ? cellShown(row, col) : "";
+    return shown === ""
+      ? drawn(value, row)
+      : html`${drawn(value, row)} <span class="pg-shown" title="as Excel shows it">${shown}</span>`;
+  };
   return (value, row) =>
-    row.__deleted ? html`<del>${drawn(value, row)}</del>` : drawn(value, row);
+    row.__deleted ? html`<del>${drawn(value, row)}</del>` : beside(value, row);
 }
 
 type Formatter = NonNullable<DataGridColumn["formatter"]>;
@@ -358,6 +381,7 @@ function numberFormat(text: string): string {
  */
 export const cellSheet = `
 .pg-null { color: var(--wa-color-text-quiet); font-style: italic; }
+.pg-shown { margin-inline-start: 0.5em; color: var(--wa-color-text-quiet); }
 .pg-true { color: var(--wa-color-success-on-quiet); }
 .pg-false { color: var(--wa-color-text-quiet); }
 .pg-json { color: var(--wa-color-text-normal); }

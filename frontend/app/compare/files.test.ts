@@ -20,7 +20,9 @@ describe("a compare of one file", () => {
       { connectionId: "pg", schema: "public", table: "orders" },
       { connectionId: "csv", schema: "main", table: "orders-2026" },
     );
-    expect(href).toBe("/c/pg/compare?source=csv&from=main&to=public&view=data&table=orders");
+    expect(href).toBe(
+      "/c/pg/compare?source=csv&from=main&to=public&view=data&table=orders&with=orders-2026",
+    );
     expect(held(href).snapshot()).toMatchObject({
       narrowing: { orders: { source: "orders-2026", byHand: true } },
       folds: ["orders"],
@@ -41,7 +43,7 @@ describe("a compare of one file", () => {
 
   it("is with the first other file of its connection, or with one still to pick", () => {
     const href = compareFiles("csv", "a", ["a", "b", "c"]);
-    expect(href).toBe("/c/csv/compare?from=main&to=main&view=data&table=b");
+    expect(href).toBe("/c/csv/compare?from=main&to=main&view=data&table=b&with=a");
     expect(held(href).snapshot().narrowing["b"]?.source).toBe("a");
     expect(compareFiles("csv", "a", ["a"])).toBe("/c/csv/compare?from=main&to=main&view=data");
   });

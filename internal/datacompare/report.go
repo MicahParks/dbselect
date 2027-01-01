@@ -158,6 +158,16 @@ func (o *reporter) merge(ctx context.Context, p *Plan) (found uint64, err error)
 			return o.write(reported{what: repeated, number: r.number(), source: source, row: r.values, from: nothing, to: nothing})
 		},
 	}
+	if o.t.whole {
+		_, err = o.t.wholeRows(ctx, p, source, target, nil, aside, func(d *diff, times uint64) error {
+			found += times
+			if d.kind == Insert {
+				return o.write(reported{what: onlySource, number: d.number, times: times, source: true, row: d.source, from: nothing, to: nothing})
+			}
+			return o.write(reported{what: onlyTarget, times: times, row: d.target, from: nothing, to: nothing})
+		})
+		return found, err
+	}
 	_, err = o.t.merge(ctx, p, source, target, nil, aside, func(d *diff) error {
 		found++
 		l := reported{number: d.number, source: true, row: d.source, from: nothing, to: nothing}

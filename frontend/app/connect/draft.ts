@@ -1,4 +1,4 @@
-import type { CsvLayout } from "~/gen/dbselect/v1/files_pb";
+import type { DataFile } from "~/gen/dbselect/v1/files_pb";
 import {
   Capability,
   Engine,
@@ -10,6 +10,9 @@ import {
 } from "~/gen/dbselect/v1/connection_pb";
 import { supports } from "~/lib/engine";
 import { aiReadOnly, allowedAccess } from "~/lib/mcp";
+
+/** Layout is how a data file is read, as whichever kind it is. */
+type Layout = Pick<DataFile, "csv" | "json" | "workbook" | "dbf" | "added">;
 
 /** Draft is the connection form's state: every field as its control holds it. */
 export interface Draft {
@@ -32,7 +35,9 @@ export interface Draft {
   file: string;
   /** files are a connection to data files' paths, one a line, and layouts how each is read, by its path as typed. */
   files: string;
-  layouts: Record<string, CsvLayout>;
+  layouts: Record<string, Layout>;
+  /** dump says that files is one database dump's path, a file's or a folder's. */
+  dump: boolean;
   url: string;
   readOnly: boolean;
   /** confirmWrites asks before anything that may write runs on the connection from the app's window. */
@@ -185,6 +190,7 @@ export function newDraft(engines: EngineTraits[], keyring: boolean): Draft {
     file: "",
     files: "",
     layouts: {},
+    dump: false,
     url: "",
     readOnly: false,
     confirmWrites: false,
@@ -357,6 +363,7 @@ export function withEngine(draft: Draft, engine: Engine, engines: EngineTraits[]
     {
       ...draft,
       engine,
+      dump: false,
       host,
       port: dynamo ? "" : String(traits?.defaultPort ?? ""),
       tlsMode: "",

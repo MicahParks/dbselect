@@ -146,6 +146,7 @@ export function PairFold({
   const names = keyed.map((c) => c.target);
   const free = columns.flatMap((c) => (c.target === "" ? [c.source] : []));
   const differ = notCompared(table).length > 0;
+  const of = files.source && !files.tables ? "file" : "table";
   const byKey = !narrow.wholeRows && (
     <PickMany
       size="s"
@@ -171,8 +172,8 @@ export function PairFold({
     <div id={id} className="pair-fold enter" role="group" aria-label={`Narrowing of ${name}`}>
       <div className="pair-source">
         <NameSelect
-          label={files.source ? "Source file" : "Source table"}
-          placeholder={`Pick the source's ${files.source ? "file" : "table"} to compare it with`}
+          label={of === "file" ? "Source file" : "Source table"}
+          placeholder={`Pick the source's ${of} to compare it with`}
           names={sources}
           value={table.source}
           onPick={(source) => store.set({ narrowing: paired(narrowing, table.target, source) })}
@@ -189,24 +190,23 @@ export function PairFold({
       </div>
       {table.source !== "" && (
         <>
-          {files.source && files.target && (
-            <wa-radio-group
-              size="s"
-              label="Compare by"
-              orientation="horizontal"
-              value={narrow.wholeRows ? "whole" : "key"}
-              onInput={(e) => change({ wholeRows: (e.target as WaRadioGroup).value === "whole" })}
-            >
-              <wa-radio value="key">Key</wa-radio>
-              <wa-radio value="whole">Whole rows</wa-radio>
-              {narrow.wholeRows && (
-                <span slot="hint">
-                  No key: a row matches one that is the same in every compared column. Repeats are
-                  counted, so 3 copies against 2 is 1 only in the source.
-                </span>
-              )}
-            </wa-radio-group>
-          )}
+          <wa-radio-group
+            size="s"
+            label="Compare by"
+            orientation="horizontal"
+            value={narrow.wholeRows ? "whole" : "key"}
+            onInput={(e) => change({ wholeRows: (e.target as WaRadioGroup).value === "whole" })}
+          >
+            <wa-radio value="key">Key</wa-radio>
+            <wa-radio value="whole">Whole rows</wa-radio>
+            {narrow.wholeRows && (
+              <span slot="hint">
+                No key: a row matches one that is the same in every compared column. Repeats are
+                counted, so 3 copies against 2 is 1 only in the source.
+                {!files.target && " Nothing can be synced, since no key names a row to write."}
+              </span>
+            )}
+          </wa-radio-group>
           {files.source && byKey}
           <div className="pair-part">
             <h3 className="eyebrow">Columns compared</h3>
@@ -276,9 +276,12 @@ export function PairFold({
             )}
           </div>
           {!files.source && byKey}
-          {files.source && files.target && (
-            <Rules table={table} narrow={narrow} onChange={(rules) => change({ rules })} />
-          )}
+          <Rules
+            table={table}
+            narrow={narrow}
+            ofFiles={files.source && files.target}
+            onChange={(rules) => change({ rules })}
+          />
           <div className="pair-where">
             <wa-input
               size="s"

@@ -99,7 +99,7 @@ export function kindOf(file: OpenFile): FileKind {
   if (file.sheet) {
     return "sheet";
   }
-  return file.file?.json ? "json" : file.file?.dbf ? "dbf" : "csv";
+  return file.detectedJson ? "json" : file.file?.dbf ? "dbf" : "csv";
 }
 
 /** fileIcon is a file's by its name, which is all that a catalog knows of it. */
@@ -114,9 +114,16 @@ export function fileIcon(path: string) {
   return [".json", ".jsonl", ".ndjson", ".geojson"].includes(ext) ? faBracketsCurly : faFileCsv;
 }
 
+/** jsonOf is how a JSON file's table is read, one added to the file as well as its own. */
+export function jsonOf({ file, added }: Pick<OpenFile, "file" | "added">): JsonLayout | undefined {
+  const layout = added === "" ? undefined : file?.added[0]?.layout;
+  return layout?.case === "json" ? layout.value : file?.json;
+}
+
 /** readWords are how a table's file is read, a word or two for each part, the ones that tell most first. */
 export function readWords(file: OpenFile): string[] {
-  const { csv, json, dbf } = file.file ?? {};
+  const { csv, dbf } = file.file ?? {};
+  const json = jsonOf(file);
   if (file.sheet) {
     return sheetWords(file, file.sheet);
   }
@@ -158,6 +165,7 @@ function sheetWords(file: OpenFile, layout: SheetLayout): string[] {
         ? `header rows ${layout.headerRow}–${last}`
         : `header row ${layout.headerRow}`,
     ...(layout.fillMerged ? ["merged cells repeated"] : []),
+    ...(layout.shown ? ["as Excel shows them"] : []),
     ...(facts?.dates1904 ? ["1904 dates"] : []),
     ...(facts?.macros ? ["macros not run"] : []),
     ...(facts?.hidden ? ["hidden sheet"] : []),

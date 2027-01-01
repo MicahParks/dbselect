@@ -2,11 +2,21 @@ import { Code, ConnectError } from "@connectrpc/connect";
 import { redirect } from "react-router";
 
 import { Engine, PasswordStore } from "~/gen/dbselect/v1/connection_pb";
-import { configClient } from "~/lib/api";
+import { client, configClient } from "~/lib/api";
 import { fetchEngines, fetchSavedConnections, fetchSession } from "~/lib/session";
 import { fetchSettings } from "~/lib/settings";
 import { copyName, newDraft, withEngine, type Draft } from "./draft";
 import { draftOf, withFiles } from "./entry";
+
+/** toldDump is the draft of a saved connection with whether its one file is a dump, which only the file says. */
+async function toldDump(draft: Draft): Promise<Draft> {
+  const path = draft.files.trim();
+  if (draft.engine !== Engine.FILES || path === "" || path.includes("\n")) {
+    return draft;
+  }
+  const { paths } = await client.findDumps({ paths: [path] });
+  return { ...draft, dump: paths.length > 0 };
+}
 
 /**
  * loadForm is the loader of the connection form's two routes. With a name it fills the form from that saved
@@ -34,7 +44,7 @@ export async function loadForm(from: string | null, copy: boolean, open: string 
     try {
       const response = await configClient.getSavedConnection({ name: from });
       if (response.connection) {
-        draft = draftOf(response.connection, engines);
+        draft = await toldDump(draftOf(response.connection, engines));
       }
       secretError = response.secretError;
     } catch (error) {

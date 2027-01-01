@@ -20,7 +20,7 @@ import { TypeCategory, type ResultColumn } from "~/gen/dbselect/v1/result_pb";
 import { own, selectedValue, typed } from "~/lib/events";
 import { formatCount } from "~/lib/text";
 import { CellMenuItems, useCellSelect, type CellActions } from "./cell-menu";
-import { cellAbsence, cellAbsent, cellText, rowState, type Rows } from "./cells";
+import { cellAbsence, cellAbsent, cellShown, cellText, rowState, type Rows } from "./cells";
 import { RowList } from "./row-list";
 
 export interface ViewerCell {
@@ -198,6 +198,11 @@ export function CellViewer({
             <span className="cell-meta-where">
               <span>{`Row ${cell.rowIndex + 1} of ${cell.rows.length}`}</span>
               {text !== null && <span>{`${formatCount(text.length)} characters`}</span>}
+              {cellShown(row, cell.col) !== "" && (
+                <span>
+                  Excel shows <strong>{cellShown(row, cell.col)}</strong>
+                </span>
+              )}
               {state !== "" && (
                 <span className={`chip cell-state cell-state-${state}`}>
                   {state === "inserted" ? "new row" : state === "deleted" ? "deleted" : "edited"}

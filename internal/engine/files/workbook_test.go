@@ -277,7 +277,6 @@ func TestWorkbookRefused(t *testing.T) {
 	}
 	whole := string(bookOf(t, "", "", nil, aSheet{name: "S", rows: row(1, cell("A1", 0, "1"))}))
 	for name, c := range map[string]struct{ name, text, want string }{
-		"a password":        {"p.xlsx", compound("EncryptedPackage"), "it is protected by a password. Save a copy without one in Excel, and open that"},
 		"an old workbook":   {"o.xls", compound("Workbook"), "it is an Excel 97 to 2003 workbook. Save it as .xlsx in Excel or LibreOffice, and open that"},
 		"an older workbook": {"o5.xls", compound("Book"), "it is an Excel 95 or older workbook. Save it as .xlsx in Excel or LibreOffice, and open that"},
 		"a document":        {"d.doc", compound("WordDocument"), "it is a file of an older Microsoft program, and holds no table that is read"},
@@ -474,8 +473,8 @@ func FuzzSheet(f *testing.F) {
 		for _, layout := range []*dbselectv1.WorkbookLayout{nil, dbselectv1.WorkbookLayout_builder{Sheets: []*dbselectv1.SheetLayout{
 			dbselectv1.SheetLayout_builder{Name: new("S"), Range: &cells, HeaderRow: &header, HeaderRows: &headers, FillMerged: &fill}.Build(),
 		}}.Build()} {
-			_, _ = previewSheet(t.Context(), path, layout)
-			w, err := openWorkbook(path, "a", layout, func(name string) string { return name })
+			_, _ = previewSheet(t.Context(), path, "", layout)
+			w, err := openWorkbook(dbselectv1.DataFile_builder{Path: &path, Workbook: layout}.Build(), "", "a", func(name string) string { return name })
 			if err != nil {
 				continue
 			}

@@ -54,6 +54,7 @@ import { FileNotice, STALE } from "~/files/file-notice";
 import { GoToRow, type GoToRowHandle } from "~/files/go-to-row";
 import { fileName, kindOf, openFileQuery, readAt } from "~/files/model";
 import { SearchField } from "~/files/search-field";
+import { Looking } from "~/files/looking";
 import { searching, untilRead } from "~/files/until-read";
 import { CellViewer, type ViewerCell, movedCell } from "~/grid/cell-viewer";
 import { exportTool } from "~/grid/export-tool";
@@ -125,6 +126,9 @@ const ONE_ROW_SHORT = 44;
 const SHORT = "(height < 30rem)";
 
 const COUNTING_MS = 1000;
+
+/** The grid has asked for the page it goes back to by then. */
+const GIVEN_UP_MS = 1000;
 
 /** The grid has drawn the page a row is on by then. */
 const SCROLL_MS = 60;
@@ -233,10 +237,15 @@ export function RowsPanel({
         pending: true,
         enumLabels,
         file: isFile
-          ? { search: () => searched.current, digits, generated: generated?.split("\n") }
+          ? {
+              search: () => searched.current,
+              digits,
+              generated: generated?.split("\n"),
+              shown: file?.sheet?.shown,
+            }
           : undefined,
       }),
-    [columnsInfo, enumLabels, isFile, fixed, digits, generated],
+    [columnsInfo, enumLabels, isFile, fixed, digits, generated, file?.sheet?.shown],
   );
   const keyColumns = useMemo(
     () => keyIndexes(columnNames, relation.rowKey),
@@ -333,6 +342,9 @@ export function RowsPanel({
   const editReason =
     insertReason || (relation.rowEdits === RowEdits.ALL ? "" : noRowKey(connection.engine));
 
+  // looking stops the read under way, and givenUp says that the page before it is drawn again as it was.
+  const looking = useRef<AbortController | null>(null);
+  const givenUp = useRef(false);
   const dataSource = useCallback(
     async (req: DataGridRequest) => {
       lastRequest.current = req;
@@ -361,9 +373,13 @@ export function RowsPanel({
         searched.current,
         merged.current,
       ]);
-      // A pending change redraws the page it was made on without reading it again.
-      const drawn = redraw.current && loaded.current?.request === request ? loaded.current : null;
+      // A pending change redraws the page it was made on without reading it again, and so does a filter given up.
+      const again = redraw.current || givenUp.current;
+      const drawn = again && loaded.current?.request === request ? loaded.current : null;
       redraw.current = false;
+      const stop = new AbortController();
+      const signal = AbortSignal.any([req.signal, stop.signal]);
+      looking.current = stop;
       setAsking(!drawn);
       try {
         let page = drawn;
@@ -399,9 +415,9 @@ export function RowsPanel({
                 pageToken: tokens.current.pages.get(req.page) ?? "",
                 total: held.current?.of === counts ? held.current.rows : undefined,
               },
-              { signal: req.signal },
+              { signal },
             );
-          const resp = await (isFile ? untilRead(ask, req.signal) : ask());
+          const resp = await (isFile ? untilRead(ask, signal) : ask());
           held.current = resp.total?.exact ? { of: counts, rows: resp.total.value } : null;
           if (tokens.current.browse === browse && resp.nextPageToken) {
             tokens.current.pages.set(req.page + 1, resp.nextPageToken);
@@ -453,6 +469,9 @@ export function RowsPanel({
         }
         return { rows, total: page.total };
       } catch (err) {
+        if (stop.signal.aborted && !req.signal.aborted) {
+          return { rows: loaded.current?.rows ?? [], total: loaded.current?.total ?? 0 };
+        }
         if (isFile && !req.signal.aborted) {
           // The file may be the reason: what is known of it now says so, over the rows read before.
           const now = isDumped
@@ -486,6 +505,38 @@ export function RowsPanel({
       isDumped,
     ],
   );
+
+  /** giveUp stops a filter, a search, or a sort under way, and goes back to the rows shown before it. */
+  const giveUp = () => {
+    const g = grid.current?.grid();
+    const last =
+      loaded.current && loaded.current.request !== "" ? loaded.current.request : undefined;
+    looking.current?.abort();
+    if (!g || last === undefined) {
+      clearFilters();
+      return;
+    }
+    const [page, , sort, columnFiltersThen, condition, text] = JSON.parse(last) as [
+      number,
+      number,
+      DataGridRequest["sort"],
+      DataGridRequest["filters"],
+      string,
+      string,
+      boolean,
+    ];
+    applied.current = condition;
+    searched.current = text;
+    setWhere(condition);
+    setCondition(condition);
+    setSearch(text);
+    givenUp.current = true;
+    g.filters = columnFiltersThen;
+    g.sort = sort;
+    g.page = page;
+    g.reload();
+    window.setTimeout(() => (givenUp.current = false), GIVEN_UP_MS);
+  };
 
   const read = () => {
     // The rows a file had are kept until others come: a file that changed has none to give in their place.
@@ -1231,6 +1282,7 @@ export function RowsPanel({
       </EmptyState>
     );
 
+  const waits = dumped !== undefined && asking && !ordered && isAwaited(dumped.dump, dumped.table);
   return (
     <div ref={panel} className="rows-panel">
       {source && (
@@ -1245,7 +1297,7 @@ export function RowsPanel({
         <TableNotice
           dump={dumped.dump}
           table={dumped.table}
-          waits={asking && !ordered && isAwaited(dumped.dump, dumped.table)}
+          waits={waits}
           onCancel={() => {
             const g = grid.current?.grid();
             if (g) {
@@ -1254,6 +1306,9 @@ export function RowsPanel({
             clearFilters();
           }}
         />
+      )}
+      {isFile && asking && !ordered && !waits && (
+        <Looking connectionId={connection.id} schema={schema} name={name} onCancel={giveUp} />
       )}
       {!wide && <div className="rows-filter-row">{filter}</div>}
       <Toolbar

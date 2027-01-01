@@ -562,6 +562,7 @@ type Cell struct {
 	xxx_hidden_IsNull      bool                   `protobuf:"varint,2,opt,name=is_null,json=isNull"`
 	xxx_hidden_Absent      bool                   `protobuf:"varint,3,opt,name=absent"`
 	xxx_hidden_Note        *string                `protobuf:"bytes,4,opt,name=note"`
+	xxx_hidden_Shown       *string                `protobuf:"bytes,5,opt,name=shown"`
 	XXX_raceDetectHookData protoimpl.RaceDetectHookData
 	XXX_presence           [1]uint32
 	unknownFields          protoimpl.UnknownFields
@@ -627,24 +628,39 @@ func (x *Cell) GetNote() string {
 	return ""
 }
 
+func (x *Cell) GetShown() string {
+	if x != nil {
+		if x.xxx_hidden_Shown != nil {
+			return *x.xxx_hidden_Shown
+		}
+		return ""
+	}
+	return ""
+}
+
 func (x *Cell) SetText(v string) {
 	x.xxx_hidden_Text = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 4)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 5)
 }
 
 func (x *Cell) SetIsNull(v bool) {
 	x.xxx_hidden_IsNull = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 4)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 5)
 }
 
 func (x *Cell) SetAbsent(v bool) {
 	x.xxx_hidden_Absent = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 4)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 5)
 }
 
 func (x *Cell) SetNote(v string) {
 	x.xxx_hidden_Note = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 4)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 5)
+}
+
+func (x *Cell) SetShown(v string) {
+	x.xxx_hidden_Shown = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 5)
 }
 
 func (x *Cell) HasText() bool {
@@ -675,6 +691,13 @@ func (x *Cell) HasNote() bool {
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 3)
 }
 
+func (x *Cell) HasShown() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 4)
+}
+
 func (x *Cell) ClearText() {
 	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
 	x.xxx_hidden_Text = nil
@@ -695,6 +718,11 @@ func (x *Cell) ClearNote() {
 	x.xxx_hidden_Note = nil
 }
 
+func (x *Cell) ClearShown() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 4)
+	x.xxx_hidden_Shown = nil
+}
+
 type Cell_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
@@ -704,6 +732,8 @@ type Cell_builder struct {
 	Absent *bool
 	// note says why a data file's cell has no value where it is not that the file gives none: "#N/A", "not calculated".
 	Note *string
+	// shown is a workbook's cell as Excel shows it, where that is known and is not text.
+	Shown *string
 }
 
 func (b0 Cell_builder) Build() *Cell {
@@ -711,20 +741,24 @@ func (b0 Cell_builder) Build() *Cell {
 	b, x := &b0, m0
 	_, _ = b, x
 	if b.Text != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 4)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 5)
 		x.xxx_hidden_Text = b.Text
 	}
 	if b.IsNull != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 4)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 5)
 		x.xxx_hidden_IsNull = *b.IsNull
 	}
 	if b.Absent != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 4)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 5)
 		x.xxx_hidden_Absent = *b.Absent
 	}
 	if b.Note != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 4)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 5)
 		x.xxx_hidden_Note = b.Note
+	}
+	if b.Shown != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 5)
+		x.xxx_hidden_Shown = b.Shown
 	}
 	return m0
 }
@@ -1116,6 +1150,7 @@ type QueryError struct {
 	xxx_hidden_Applied     uint32                 `protobuf:"varint,9,opt,name=applied"`
 	xxx_hidden_Referenced  bool                   `protobuf:"varint,10,opt,name=referenced"`
 	xxx_hidden_Parameters  *[]*SentParameter      `protobuf:"bytes,11,rep,name=parameters"`
+	xxx_hidden_LockedFiles []string               `protobuf:"bytes,12,rep,name=locked_files,json=lockedFiles"`
 	XXX_raceDetectHookData protoimpl.RaceDetectHookData
 	XXX_presence           [1]uint32
 	unknownFields          protoimpl.UnknownFields
@@ -1244,58 +1279,69 @@ func (x *QueryError) GetParameters() []*SentParameter {
 	return nil
 }
 
+func (x *QueryError) GetLockedFiles() []string {
+	if x != nil {
+		return x.xxx_hidden_LockedFiles
+	}
+	return nil
+}
+
 func (x *QueryError) SetMessage(v string) {
 	x.xxx_hidden_Message = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 11)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 12)
 }
 
 func (x *QueryError) SetCode(v string) {
 	x.xxx_hidden_Code = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 11)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 12)
 }
 
 func (x *QueryError) SetSeverity(v string) {
 	x.xxx_hidden_Severity = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 11)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 12)
 }
 
 func (x *QueryError) SetDetail(v string) {
 	x.xxx_hidden_Detail = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 11)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 12)
 }
 
 func (x *QueryError) SetHint(v string) {
 	x.xxx_hidden_Hint = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 11)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 12)
 }
 
 func (x *QueryError) SetPosition(v uint32) {
 	x.xxx_hidden_Position = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 11)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 12)
 }
 
 func (x *QueryError) SetWhere(v string) {
 	x.xxx_hidden_Where = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 6, 11)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 6, 12)
 }
 
 func (x *QueryError) SetRow(v uint64) {
 	x.xxx_hidden_Row = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 7, 11)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 7, 12)
 }
 
 func (x *QueryError) SetApplied(v uint32) {
 	x.xxx_hidden_Applied = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 8, 11)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 8, 12)
 }
 
 func (x *QueryError) SetReferenced(v bool) {
 	x.xxx_hidden_Referenced = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 9, 11)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 9, 12)
 }
 
 func (x *QueryError) SetParameters(v []*SentParameter) {
 	x.xxx_hidden_Parameters = &v
+}
+
+func (x *QueryError) SetLockedFiles(v []string) {
+	x.xxx_hidden_LockedFiles = v
 }
 
 func (x *QueryError) HasMessage() bool {
@@ -1439,6 +1485,9 @@ type QueryError_builder struct {
 	// parameters are the refused statement's placeholders as the database was sent them, where a refusal may name them
 	// so: $1.
 	Parameters []*SentParameter
+	// locked_files are the paths, as the request names them, of the workbooks that a password opens and that were not
+	// opened.
+	LockedFiles []string
 }
 
 func (b0 QueryError_builder) Build() *QueryError {
@@ -1446,46 +1495,47 @@ func (b0 QueryError_builder) Build() *QueryError {
 	b, x := &b0, m0
 	_, _ = b, x
 	if b.Message != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 11)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 12)
 		x.xxx_hidden_Message = b.Message
 	}
 	if b.Code != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 11)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 12)
 		x.xxx_hidden_Code = b.Code
 	}
 	if b.Severity != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 11)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 12)
 		x.xxx_hidden_Severity = b.Severity
 	}
 	if b.Detail != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 11)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 12)
 		x.xxx_hidden_Detail = b.Detail
 	}
 	if b.Hint != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 11)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 12)
 		x.xxx_hidden_Hint = b.Hint
 	}
 	if b.Position != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 11)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 12)
 		x.xxx_hidden_Position = *b.Position
 	}
 	if b.Where != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 6, 11)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 6, 12)
 		x.xxx_hidden_Where = b.Where
 	}
 	if b.Row != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 7, 11)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 7, 12)
 		x.xxx_hidden_Row = *b.Row
 	}
 	if b.Applied != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 8, 11)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 8, 12)
 		x.xxx_hidden_Applied = *b.Applied
 	}
 	if b.Referenced != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 9, 11)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 9, 12)
 		x.xxx_hidden_Referenced = *b.Referenced
 	}
 	x.xxx_hidden_Parameters = &b.Parameters
+	x.xxx_hidden_LockedFiles = b.LockedFiles
 	return m0
 }
 
@@ -5264,12 +5314,13 @@ const file_dbselect_v1_result_proto_rawDesc = "" +
 	"\tdata_type\x18\x02 \x01(\tR\bdataType\x125\n" +
 	"\bcategory\x18\x03 \x01(\x0e2\x19.dbselect.v1.TypeCategoryR\bcategory\x12\x1c\n" +
 	"\tprecision\x18\x04 \x01(\rR\tprecision\x12\x14\n" +
-	"\x05scale\x18\x05 \x01(\rR\x05scale\"_\n" +
+	"\x05scale\x18\x05 \x01(\rR\x05scale\"u\n" +
 	"\x04Cell\x12\x12\n" +
 	"\x04text\x18\x01 \x01(\tR\x04text\x12\x17\n" +
 	"\ais_null\x18\x02 \x01(\bR\x06isNull\x12\x16\n" +
 	"\x06absent\x18\x03 \x01(\bR\x06absent\x12\x12\n" +
-	"\x04note\x18\x04 \x01(\tR\x04note\"y\n" +
+	"\x04note\x18\x04 \x01(\tR\x04note\x12\x14\n" +
+	"\x05shown\x18\x05 \x01(\tR\x05shown\"y\n" +
 	"\x03Row\x12'\n" +
 	"\x05cells\x18\x01 \x03(\v2\x11.dbselect.v1.CellR\x05cells\x12\x16\n" +
 	"\x06number\x18\x02 \x01(\x04R\x06number\x121\n" +
@@ -5281,7 +5332,7 @@ const file_dbselect_v1_result_proto_rawDesc = "" +
 	"\ais_null\x18\x04 \x01(\bR\x06isNull\"f\n" +
 	"\tResultSet\x123\n" +
 	"\acolumns\x18\x01 \x03(\v2\x19.dbselect.v1.ResultColumnR\acolumns\x12$\n" +
-	"\x04rows\x18\x02 \x03(\v2\x10.dbselect.v1.RowR\x04rows\"\xbc\x02\n" +
+	"\x04rows\x18\x02 \x03(\v2\x10.dbselect.v1.RowR\x04rows\"\xdf\x02\n" +
 	"\n" +
 	"QueryError\x12\x18\n" +
 	"\amessage\x18\x01 \x01(\tR\amessage\x12\x12\n" +
@@ -5299,7 +5350,8 @@ const file_dbselect_v1_result_proto_rawDesc = "" +
 	"referenced\x12:\n" +
 	"\n" +
 	"parameters\x18\v \x03(\v2\x1a.dbselect.v1.SentParameterR\n" +
-	"parameters\"<\n" +
+	"parameters\x12!\n" +
+	"\flocked_files\x18\f \x03(\tR\vlockedFiles\"<\n" +
 	"\rSentParameter\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x17\n" +
 	"\asent_as\x18\x02 \x01(\tR\x06sentAs\"t\n" +

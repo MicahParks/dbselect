@@ -125,6 +125,9 @@ type TableResult struct {
 	Repeats                    []Repeat
 	Skips                      []Skip
 
+	// unnamed is a compare of whole rows with a database's table.
+	unnamed bool
+
 	found [kinds]ids
 	shown [kinds][]Row
 	// openings are the files compared as they were open then, nil for a database's table.
@@ -134,6 +137,8 @@ type TableResult struct {
 // NoSync says why what was found cannot be written; empty where it can.
 func (r *TableResult) NoSync() string {
 	switch {
+	case r.unnamed:
+		return "whole rows were compared, and a sync needs a key that names the row to write"
 	case r.Repeated == 1:
 		return "a key repeats, so a sync could write the wrong row: pick a key that is unique"
 	case r.Repeated > 0:
@@ -274,10 +279,10 @@ func (out *Result) compare(ctx context.Context, r *TableResult, source, target e
 		}
 		return nil
 	}}
-	m, err := r.Table.merge(ctx, out.Plan, source, target, progress, aside, func(d *diff) error {
+	on := func(d *diff, times uint64) error {
 		id := idOf(d)
 		found := &r.found[d.kind]
-		found.count++
+		found.count += times
 		found.digest.Write(id[:])
 		switch {
 		case found.over:
@@ -290,11 +295,20 @@ func (out *Result) compare(ctx context.Context, r *TableResult, source, target e
 		}
 		if len(r.shown[d.kind]) < ShownRows && out.bytes < shownBytes {
 			row := r.Table.show(id, d)
+			row.Times = times
 			out.keep(slices.Concat(row.Source, row.Target)...)
 			r.shown[d.kind] = append(r.shown[d.kind], row)
 		}
 		return nil
-	})
+	}
+	var m merged
+	var err error
+	if r.Table.whole {
+		r.unnamed = true
+		m, err = r.Table.wholeRows(ctx, out.Plan, source, target, progress, aside, on)
+	} else {
+		m, err = r.Table.merge(ctx, out.Plan, source, target, progress, aside, func(d *diff) error { return on(d, 1) })
+	}
 	if err != nil {
 		// What was found before the table stopped is no part of an answer.
 		for k := range r.found {

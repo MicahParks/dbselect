@@ -209,11 +209,11 @@ test("two engines: SQLite's rows go to PostgreSQL by a key picked, narrowed by a
   const db = new DatabaseSync(file);
   db.exec(`
     CREATE TABLE flags (name TEXT NOT NULL, enabled INTEGER NOT NULL, updated TEXT);
-    INSERT INTO flags VALUES ('billing', 1, '2026-01-02 03:04:05'), ('search', 0, NULL), ('old', 1, NULL);`);
+    INSERT INTO flags VALUES ('billing', 1, '2026-01-02 03:04:05'), ('search', 0, NULL), ('old', 1, NULL), ('near', 1, '2026-01-02 03:04:05');`);
   db.close();
   const statements = `
     CREATE TABLE TGT.flags (name text NOT NULL, enabled integer NOT NULL, updated text);
-    INSERT INTO TGT.flags VALUES ('search', 1, NULL);`;
+    INSERT INTO TGT.flags VALUES ('search', 1, NULL), ('near', 1, '2026-01-02 03:04:06');`;
   await withSchemas(statements, async (_, target) => {
     await page.goto("/connect/new");
     await chooseEngine(page, "SQLite");
@@ -226,14 +226,23 @@ test("two engines: SQLite's rows go to PostgreSQL by a key picked, narrowed by a
     await pick(page, "Target schema", target);
     await pick(page, "Source schema", "main");
 
-    // No key names a row of either side until its column is picked.
+    // No key names a row of either side until its column is picked. Whole rows need none, and none is written.
     await expect(page.getByText(/no key both sides share/)).toBeVisible();
     await page.getByRole("button", { name: /^Pick the key/ }).click();
     const narrowing = page.getByRole("group", { name: "Narrowing of flags" });
+    await narrowing.getByText("Whole rows", { exact: true }).click();
+    await page.getByRole("button", { name: "Compare 1 table" }).click();
+    await expect(page.getByText(/a sync needs a key that names the row to write/)).toBeVisible();
+    await expect(page.getByRole("button", { name: /^Apply/ })).toBeDisabled();
+    await page.getByRole("button", { name: "Change tables" }).click();
+    await narrowing.getByText("Key", { exact: true }).first().click();
     await narrowing.getByRole("combobox", { name: "Key" }).click();
     await page.getByRole("option", { name: "name", exact: true }).click();
     await page.keyboard.press("Escape");
     await narrowing.getByRole("textbox", { name: "Source rows where" }).fill("name <> 'old'");
+    // Two times a second apart are the same by a rule, and the sync leaves the target's.
+    await pick(page, "Add a column", "updated");
+    await narrowing.getByRole("spinbutton", { name: "Dates equal within (seconds)" }).fill("1");
     await page.getByRole("button", { name: "Compare 1 table" }).click();
 
     await expect(box(page, "1 insert into flags")).toBeChecked();
@@ -242,6 +251,7 @@ test("two engines: SQLite's rows go to PostgreSQL by a key picked, narrowed by a
     await expect(page.getByRole("heading", { name: /^2 rows written to / })).toBeVisible();
     expect(await postgres(`SELECT * FROM ${target}.flags ORDER BY name`)).toEqual([
       { name: "billing", enabled: 1, updated: "2026-01-02 03:04:05" },
+      { name: "near", enabled: 1, updated: "2026-01-02 03:04:06" },
       { name: "search", enabled: 0, updated: null },
     ]);
   });

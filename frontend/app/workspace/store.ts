@@ -167,6 +167,8 @@ export interface Comparison {
   view?: CompareView;
   /** table is the one table of the target the data view compares, where it compares one alone. */
   table?: string;
+  /** sourceTable is the source's table it is paired with, where that was picked. */
+  sourceTable?: string;
 }
 
 /** CompareTab is a compare of two schemas, one a pair of them, in the workspace of its target. */
@@ -542,11 +544,15 @@ export class WorkspaceStore {
       ...(c.file ? { file: c.file } : {}),
       ...(c.view === "data" ? { view: c.view } : {}),
       ...(c.table ? { table: c.table } : {}),
+      ...(c.sourceTable ? { sourceTable: c.sourceTable } : {}),
     };
     return this.placed(
       tab,
       (open) =>
-        open.sourceLabel === sourceLabel && open.view === tab.view && open.table === tab.table,
+        open.sourceLabel === sourceLabel &&
+        open.view === tab.view &&
+        open.table === tab.table &&
+        open.sourceTable === tab.sourceTable,
       replacing,
     );
   }
@@ -778,7 +784,8 @@ function isTab(v: unknown): v is Tab {
         ) &&
         isComparedFile((t as CompareTab).file) &&
         [undefined, "data"].includes((t as CompareTab).view) &&
-        ["string", "undefined"].includes(typeof (t as CompareTab).table)
+        ["string", "undefined"].includes(typeof (t as CompareTab).table) &&
+        ["string", "undefined"].includes(typeof (t as CompareTab).sourceTable)
       );
     case "convert":
       return (["source", "sourceLabel", "sourceSchema", "targetSchema"] as const).every(
@@ -929,6 +936,9 @@ export function compareHref(connectionId: string, c: Comparison): string {
   if (c.table) {
     query.set("table", c.table);
   }
+  if (c.table && c.sourceTable) {
+    query.set("with", c.sourceTable);
+  }
   const text = query.toString();
   return `/c/${connectionId}/compare${text === "" ? "" : `?${text}`}`;
 }
@@ -946,6 +956,7 @@ export function comparisonOf(search: string): Comparison {
     targetSchema: query.get(COMPARE_KEYS.targetSchema) ?? "",
     ...(query.get("view") === "data" ? { view: "data" as const } : {}),
     ...(query.get("table") ? { table: query.get("table")! } : {}),
+    ...(query.get("with") ? { sourceTable: query.get("with")! } : {}),
   };
 }
 
@@ -1028,6 +1039,17 @@ export function tabTitle(tab: Tab): string {
     case "compare": {
       if (tab.file) {
         return `Compare ${fileName(tab.file.path)} → ${tab.targetSchema}`;
+      }
+      if (tab.table && tab.sourceTable) {
+        // A file opened alone is a connection named as its one table is.
+        const from =
+          tab.sourceTable === tab.table && tab.sourceLabel !== ""
+            ? tab.sourceLabel
+            : tab.sourceTable;
+        return `${from} → ${tab.table}`;
+      }
+      if (tab.view === "data" && tab.sourceLabel === "" && tab.sourceSchema === tab.targetSchema) {
+        return "Compare data";
       }
       const pair =
         tab.sourceSchema === ""

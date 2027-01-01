@@ -113,7 +113,9 @@ func Compare(ctx context.Context, a, b *File, how Comparison) (*Compared, error)
 	}
 	rows := a.index.rows + b.index.rows
 	// A third of the cap is rows, and the rest the room their lists grow into and the differences.
-	fit := max(1, a.options.Memory/3/int64(hashedSize+8*near))
+	held, back := a.options.Room.take(a.options.Memory / 3)
+	defer back()
+	fit := max(1, held/int64(hashedSize+8*near))
 	passes := max(1, (rows+fit-1)/fit)
 	c := &comparer{Comparison: how, passes: uint64(passes), near: near}
 	for i := range c.seeds {
@@ -432,11 +434,12 @@ func (p Pair) append(out, v []byte) []byte {
 	if v == nil {
 		return append(out, 0)
 	}
-	v = p.normal(v)
+	v = p.Normal(v)
 	return append(binary.AppendUvarint(append(out, 1), uint64(len(v))), v...)
 }
 
-func (p Pair) normal(v []byte) []byte {
+// Normal is a value without what the pair passes over.
+func (p Pair) Normal(v []byte) []byte {
 	if p.TrimSpace {
 		v = bytes.TrimSpace(v)
 	}
@@ -494,7 +497,7 @@ func (p Pair) Equal(a, b []byte) bool {
 	if a == nil || b == nil {
 		return a == nil && b == nil
 	}
-	return bytes.Equal(p.normal(a), p.normal(b))
+	return bytes.Equal(p.Normal(a), p.Normal(b))
 }
 
 // Pick reads the rows that begin at offsets, which may be in any order, as they come in the file. fn is given a row's

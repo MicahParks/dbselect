@@ -59,6 +59,14 @@ describe("xlsx", () => {
     expect(cut).toBe(0);
   });
 
+  it("writes a row that is all NULL as an empty one, and says who wrote the file", () => {
+    const got = parts(
+      resultXlsx("s", [{ name: "v", category: TypeCategory.TEXT }], [{ __i: 0, c0: null }]).file,
+    );
+    expect(got["xl/workbook.xml"]).toContain('<fileVersion appName="dbSelect"/><sheets>');
+    expect(got["xl/worksheets/sheet1.xml"]).toContain('</row><row r="2"></row></sheetData>');
+  });
+
   it("types a number Excel holds exactly, and keeps the rest text", () => {
     const cases: Record<string, string> = {
       "42": number(42),

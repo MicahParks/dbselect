@@ -17,9 +17,12 @@ import { Busy } from "~/components/feedback";
 import { Screen } from "~/components/screen";
 import { TabPanel, Tabs } from "~/components/tabs";
 import { notify } from "~/components/toast";
-import { openFiles } from "~/files/open";
+import { openFiles, sayUnopened } from "~/files/open";
+import { connect } from "~/files/unlock";
 import { McpAccess, PasswordStore, type EngineTraits } from "~/gen/dbselect/v1/connection_pb";
-import { client, configClient } from "~/lib/api";
+import { configClient } from "~/lib/api";
+import { DUMP_MARK } from "~/dump/model";
+import { findDump } from "~/dump/open";
 import { engineMark, engineText } from "~/lib/engine";
 import { typed } from "~/lib/events";
 import { useMedia } from "~/lib/media";
@@ -39,7 +42,15 @@ import {
   type Draft,
 } from "./draft";
 import { connectOf, savedOf } from "./entry";
-import { BesideApp, FileField, FilePlace, FilesField, ServerFields, UrlField } from "./fields";
+import {
+  BesideApp,
+  DumpField,
+  FileField,
+  FilePlace,
+  FilesField,
+  ServerFields,
+  UrlField,
+} from "./fields";
 import { MoreOptions } from "./more-options";
 
 /** What the form's three buttons do: save and open, save, or open without saving. */
@@ -60,6 +71,13 @@ async function step<T>(title: string, call: () => Promise<T>): Promise<T> {
     return await call();
   } catch (reason) {
     throw new Failed(title, reason);
+  }
+}
+
+/** checkDump refuses a path given as a dump's that holds none. */
+async function checkDump(draft: Draft) {
+  if (draft.dump) {
+    await findDump(draft.files.trim());
   }
 }
 
@@ -91,6 +109,7 @@ export function ConnectionForm({
   const set = (patch: Partial<Draft>) =>
     setDraft((d) => withTarget(d, { ...d, ...patch }, engines));
   const traits = traitsOf(engines, draft.engine);
+  const readsFiles = choices(engines).find((t) => t.files);
   const enforced = aiReadOnly(engines, draft.engine);
   const guard = guarded(draft, engines);
   const named = draft.name.trim() !== "";
@@ -105,7 +124,14 @@ export function ConnectionForm({
   const run = useMutation({
     mutationFn: async (action: Action) => {
       if (action === "once") {
-        return step("Connection failed", () => client.connect(connectOf(draft, engines)));
+        return step("Connection failed", async () => {
+          await checkDump(draft);
+          return connect(connectOf(draft, engines));
+        });
+      }
+      // Before it is saved, since a file that is no dump would open as another kind of connection.
+      if (action !== "save") {
+        await step("Nothing was saved or opened", () => checkDump(draft));
       }
       const connection = savedOf(draft, engines);
       const saved = await step("The connection was not saved", async () =>
@@ -119,12 +145,13 @@ export function ConnectionForm({
         return undefined;
       }
       return step("Saved, but the connection failed", () =>
-        client.connect({ source: { case: "savedName", value: name }, readOnly: draft.readOnly }),
+        connect({ source: { case: "savedName", value: name }, readOnly: draft.readOnly }),
       );
     },
     onSuccess: async (response) => {
       if (response) {
         await opened(response.connection);
+        sayUnopened(response.unopenedFiles);
         return;
       }
       notify(`Saved ${draft.name.trim()}`);
@@ -214,7 +241,7 @@ export function ConnectionForm({
                   type="radio"
                   name="engine"
                   className="wa-visually-hidden"
-                  checked={choiceOf(engines, draft.engine) === t.engine}
+                  checked={choiceOf(engines, draft.engine) === t.engine && !draft.dump}
                   onChange={() => setDraft((d) => withEngine(d, t.engine, engines))}
                 />
                 <span className="engine-mark" aria-hidden="true">
@@ -223,6 +250,23 @@ export function ConnectionForm({
                 <span className="engine-tile-name">{engineText(t.engine).choice}</span>
               </label>
             ))}
+            {readsFiles && (
+              <label className="engine-tile">
+                <input
+                  type="radio"
+                  name="engine"
+                  className="wa-visually-hidden"
+                  checked={draft.dump}
+                  onChange={() =>
+                    setDraft((d) => ({ ...withEngine(d, readsFiles.engine, engines), dump: true }))
+                  }
+                />
+                <span className="engine-mark" aria-hidden="true">
+                  {DUMP_MARK}
+                </span>
+                <span className="engine-tile-name">Database dump</span>
+              </label>
+            )}
           </div>
         </fieldset>
 
@@ -262,6 +306,8 @@ export function ConnectionForm({
                 <ServerFields draft={draft} set={set} traits={traits} password={!byCommand} />
               )}
             </TabPanel>
+          ) : draft.dump ? (
+            <DumpField draft={draft} set={set} />
           ) : traits?.files ? (
             <FilesField draft={draft} set={set} />
           ) : (

@@ -82,8 +82,8 @@ type Spec struct {
 	Key []string
 	// SourceWhere and TargetWhere are the conditions of the rows compared.
 	SourceWhere, TargetWhere string
-	// Whole compares whole rows, each as often as it is there, and Rules say how a column's values are compared. Only
-	// two files are compared by either.
+	// Whole compares whole rows, each as often as it is there, and none of them can be synced. Rules say how a column's
+	// values are compared, and between tables say nothing of the key's.
 	Whole bool
 	Rules []Rule
 }
@@ -157,8 +157,13 @@ func NewPlan(ctx context.Context, source, target Side, specs []Spec, only bool) 
 		return nil, specError("a file is never written, so it is the source of a compare with a table: swap the sides")
 	}
 	for _, s := range specs {
-		if !files && (s.Whole || len(s.Rules) > 0) {
-			return nil, specError("a table is compared by a key, and its values as its columns keep them")
+		for _, r := range s.Rules {
+			if err := r.check(); err != nil {
+				return nil, err
+			}
+			if s.Whole && (r.Numbers != nil || r.Dates != nil) {
+				return nil, specError("%s: whole rows are the same or not, with no distance between them", r.Target)
+			}
 		}
 	}
 	names := make([][]string, 2)
@@ -328,7 +333,7 @@ func planTable(source, target *engine.DataTable, spec Spec, oneEngine bool, engi
 		key = t.sharedKey()
 	}
 	if len(key) == 0 {
-		t.Why, t.NoKey = "the tables have no key both sides share: pick the columns that name one row", true
+		t.Why, t.NoKey = "the tables have no key both sides share: pick the columns that name one row, or compare whole rows", true
 		if t.column(0).Target.Type.Kind == engine.KindWritten {
 			t.Why = "a file has no key: pick the columns that name one row, or compare whole rows"
 		}
@@ -336,6 +341,9 @@ func planTable(source, target *engine.DataTable, spec Spec, oneEngine bool, engi
 	}
 	if why := t.keyBy(key); why != "" {
 		t.Why, t.NoKey = why, true
+	}
+	if t.column(0).Target.Type.Kind != engine.KindWritten {
+		t.keepKeys()
 	}
 	return t
 }
@@ -489,7 +497,23 @@ func (t *Table) read(side Side, source bool, keys []int) (engine.DataStatement, 
 	if len(order) > 0 {
 		sql += " ORDER BY " + strings.Join(order, ", ")
 	}
-	return engine.DataStatement{SQL: sql}, columns
+	rows := &engine.DataRows{Table: table.Name, Where: where, Columns: make([]string, len(columns))}
+	for i, c := range columns {
+		rows.Columns[i] = c.Name
+	}
+	if len(keys) > 0 {
+		sorted := t.sortedBy(source)
+		rows.Key = func(out []byte, values [][]byte) []byte {
+			return sorted(out, func(k int) []byte {
+				if as := columns[k].As; as != nil {
+					v, _ := as(values[k])
+					return v
+				}
+				return values[k]
+			})
+		}
+	}
+	return engine.DataStatement{SQL: sql, Rows: rows}, columns
 }
 
 func render(with func(string) string, expr string) string {

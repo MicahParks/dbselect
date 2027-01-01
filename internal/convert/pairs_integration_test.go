@@ -221,6 +221,8 @@ func (p place) text(t *testing.T, query string) string {
 	return out
 }
 
+func (p place) source() convert.Source { return convert.Source{DB: p.db, Schema: p.schema} }
+
 func (p place) side() convert.Side { return convert.Side{DB: p.db, Schema: p.schema} }
 
 // fill makes the engine's own fixture.
@@ -242,7 +244,7 @@ func young(err error) bool { return strings.Contains(err.Error(), "ORA-01466") }
 func settled(t *testing.T, source, target place, spec convert.Spec) *convert.Plan {
 	t.Helper()
 	for range 20 {
-		plan, err := convert.NewPlan(t.Context(), source.side(), target.side(), spec)
+		plan, err := convert.NewPlan(t.Context(), source.source(), target.side(), spec)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -306,7 +308,7 @@ func settled(t *testing.T, source, target place, spec convert.Spec) *convert.Pla
 		if !again || t.Failed() {
 			return plan
 		}
-		plan, err = convert.NewPlan(t.Context(), source.side(), target.side(), spec)
+		plan, err = convert.NewPlan(t.Context(), source.source(), target.side(), spec)
 		if err != nil {
 			t.Fatal(err)
 		}

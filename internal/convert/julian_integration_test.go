@@ -23,7 +23,7 @@ func TestJulianDay(t *testing.T) {
 	source, target := from.place(t, "julian_s"), to.place(t, "julian_t")
 	source.run(t, "CREATE TABLE {s}.days (id NUMBER(9) PRIMARY KEY, d DATE)",
 		"INSERT INTO {s}.days SELECT 1, DATE '1500-02-28' FROM dual UNION ALL SELECT 2, DATE '1500-02-29' FROM dual UNION ALL SELECT 3, DATE '1500-03-01' FROM dual")
-	plan, err := convert.NewPlan(t.Context(), source.side(), target.side(), convert.Spec{})
+	plan, err := convert.NewPlan(t.Context(), source.source(), target.side(), convert.Spec{})
 	if err != nil {
 		t.Fatal(err)
 	}

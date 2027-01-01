@@ -7,6 +7,8 @@ import (
 	"slices"
 	"sort"
 	"sync"
+
+	"github.com/MicahParks/dbselect/internal/progress"
 )
 
 // Query is which of a file's rows are read, and in what order.
@@ -41,6 +43,7 @@ type query struct {
 	sorts bool
 	done  chan struct{}
 	stop  context.CancelFunc
+	share *progress.Share
 	// waiting is how many callers want it.
 	waiting  int
 	err      error
@@ -53,6 +56,9 @@ func (q *queries) init(ctx context.Context) { q.ctx = ctx }
 // find finds a query's rows, or waits for whoever is finding them.
 func (f *File) find(ctx context.Context, q Query) (*query, error) {
 	qs, sorts := &f.queries, len(q.Order) > 0
+	if sorts {
+		f.options.Room.sorts(f)
+	}
 	qs.mu.Lock()
 	var found *query
 	if q.Key != "" {
@@ -63,7 +69,8 @@ func (f *File) find(ctx context.Context, q Query) (*query, error) {
 	}
 	if found == nil {
 		run, stop := context.WithCancel(qs.ctx)
-		found = &query{key: q.Key, sorts: sorts, done: make(chan struct{}), stop: stop}
+		found = &query{key: q.Key, sorts: sorts, done: make(chan struct{}), stop: stop, share: &progress.Share{}}
+		run = progress.With(run, found.share)
 		// One sort is held at a time, since it may take all the memory there is for one.
 		drop := slices.IndexFunc(qs.kept, func(k *query) bool { return sorts && k.sorts && k.waiting == 0 })
 		if drop < 0 && len(qs.kept) >= keptQueries {
@@ -85,6 +92,7 @@ func (f *File) find(ctx context.Context, q Query) (*query, error) {
 	}
 	found.waiting++
 	qs.mu.Unlock()
+	progress.Of(ctx).Follow(found.share)
 
 	var err error
 	select {

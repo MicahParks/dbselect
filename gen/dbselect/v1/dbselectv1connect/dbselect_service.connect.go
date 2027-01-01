@@ -57,6 +57,9 @@ const (
 	DbSelectServiceGetRowsProcedure = "/dbselect.v1.DbSelectService/GetRows"
 	// DbSelectServiceCountRowsProcedure is the procedure name of the DbSelectService's CountRows RPC.
 	DbSelectServiceCountRowsProcedure = "/dbselect.v1.DbSelectService/CountRows"
+	// DbSelectServiceGetRowsProgressProcedure is the procedure name of the DbSelectService's
+	// GetRowsProgress RPC.
+	DbSelectServiceGetRowsProgressProcedure = "/dbselect.v1.DbSelectService/GetRowsProgress"
 	// DbSelectServiceListDistinctValuesProcedure is the procedure name of the DbSelectService's
 	// ListDistinctValues RPC.
 	DbSelectServiceListDistinctValuesProcedure = "/dbselect.v1.DbSelectService/ListDistinctValues"
@@ -387,6 +390,13 @@ var (
 			StreamType: connect.StreamTypeUnary,
 			Schema:     v1.File_dbselect_v1_dbselect_service_proto.Services().ByName("DbSelectService").Methods().ByName("CountRows"),
 			Procedure:  DbSelectServiceCountRowsProcedure,
+		}
+	})
+	dbSelectServiceGetRowsProgressSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_dbselect_v1_dbselect_service_proto.Services().ByName("DbSelectService").Methods().ByName("GetRowsProgress"),
+			Procedure:  DbSelectServiceGetRowsProgressProcedure,
 		}
 	})
 	dbSelectServiceListDistinctValuesSpec = sync.OnceValue(func() connect.Spec {
@@ -989,6 +999,8 @@ type DbSelectServiceClient interface {
 	ExportSchemaDocument(context.Context, *v1.ExportSchemaDocumentRequest) (DbSelectServiceExportSchemaDocumentClientStream, error)
 	GetRows(context.Context, *v1.GetRowsRequest) (*v1.GetRowsResponse, error)
 	CountRows(context.Context, *v1.CountRowsRequest) (*v1.CountRowsResponse, error)
+	// GetRowsProgress says how far the filter, the search, or the sort of a data file's or a dump's table is.
+	GetRowsProgress(context.Context, *v1.GetRowsProgressRequest) (*v1.GetRowsProgressResponse, error)
 	ListDistinctValues(context.Context, *v1.ListDistinctValuesRequest) (*v1.ListDistinctValuesResponse, error)
 	// CommitChanges runs one table's pending changes in one transaction: the deletes, the updates, then the inserts.
 	CommitChanges(context.Context, *v1.CommitChangesRequest) (*v1.CommitChangesResponse, error)
@@ -1599,6 +1611,8 @@ type DbSelectServiceHandler interface {
 	ExportSchemaDocument(context.Context, *v1.ExportSchemaDocumentRequest, DbSelectServiceExportSchemaDocumentServerStream) error
 	GetRows(context.Context, *v1.GetRowsRequest) (*v1.GetRowsResponse, error)
 	CountRows(context.Context, *v1.CountRowsRequest) (*v1.CountRowsResponse, error)
+	// GetRowsProgress says how far the filter, the search, or the sort of a data file's or a dump's table is.
+	GetRowsProgress(context.Context, *v1.GetRowsProgressRequest) (*v1.GetRowsProgressResponse, error)
 	ListDistinctValues(context.Context, *v1.ListDistinctValuesRequest) (*v1.ListDistinctValuesResponse, error)
 	// CommitChanges runs one table's pending changes in one transaction: the deletes, the updates, then the inserts.
 	CommitChanges(context.Context, *v1.CommitChangesRequest) (*v1.CommitChangesResponse, error)
@@ -1800,6 +1814,7 @@ func RegisterDbSelectServiceHandler(server *connect.Server, svc DbSelectServiceH
 		connect.Method{Spec: dbSelectServiceExportSchemaDocumentSpec(), Handler: adapter.exportSchemaDocument},
 		connect.Method{Spec: dbSelectServiceGetRowsSpec(), Handler: adapter.getRows},
 		connect.Method{Spec: dbSelectServiceCountRowsSpec(), Handler: adapter.countRows},
+		connect.Method{Spec: dbSelectServiceGetRowsProgressSpec(), Handler: adapter.getRowsProgress},
 		connect.Method{Spec: dbSelectServiceListDistinctValuesSpec(), Handler: adapter.listDistinctValues},
 		connect.Method{Spec: dbSelectServiceCommitChangesSpec(), Handler: adapter.commitChanges},
 		connect.Method{Spec: dbSelectServiceStageUndoSpec(), Handler: adapter.stageUndo},
@@ -2243,6 +2258,10 @@ func (UnimplementedDbSelectServiceHandler) CountRows(context.Context, *v1.CountR
 	return nil, connect.NewError(connect.CodeUnimplemented, "dbselect.v1.DbSelectService.CountRows is not implemented")
 }
 
+func (UnimplementedDbSelectServiceHandler) GetRowsProgress(context.Context, *v1.GetRowsProgressRequest) (*v1.GetRowsProgressResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "dbselect.v1.DbSelectService.GetRowsProgress is not implemented")
+}
+
 func (UnimplementedDbSelectServiceHandler) ListDistinctValues(context.Context, *v1.ListDistinctValuesRequest) (*v1.ListDistinctValuesResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "dbselect.v1.DbSelectService.ListDistinctValues is not implemented")
 }
@@ -2674,6 +2693,14 @@ func (c *dbSelectServiceClient) GetRows(ctx context.Context, req *v1.GetRowsRequ
 func (c *dbSelectServiceClient) CountRows(ctx context.Context, req *v1.CountRowsRequest) (*v1.CountRowsResponse, error) {
 	var res v1.CountRowsResponse
 	if err := c.client.CallUnary(ctx, dbSelectServiceCountRowsSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *dbSelectServiceClient) GetRowsProgress(ctx context.Context, req *v1.GetRowsProgressRequest) (*v1.GetRowsProgressResponse, error) {
+	var res v1.GetRowsProgressResponse
+	if err := c.client.CallUnary(ctx, dbSelectServiceGetRowsProgressSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -3483,6 +3510,18 @@ func (h dbSelectServiceHandler) countRows(ctx context.Context, _ connect.Spec, s
 		return err
 	}
 	res, err := h.svc.CountRows(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h dbSelectServiceHandler) getRowsProgress(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.GetRowsProgressRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.GetRowsProgress(ctx, &req)
 	if err != nil {
 		return err
 	}

@@ -42,15 +42,17 @@ const (
 // Distinct is a column's commonest values, up to limit, and how many it has. The count of each is exact: where the
 // values do not fit in memory at once, the file is read again for each share of them.
 func (f *File) Distinct(ctx context.Context, column, limit int) (commonest []ValueCount, values int64, err error) {
+	most, back := f.options.Room.take(f.options.Memory * 6 / 10)
+	defer back()
 	for passes := uint64(1); ; passes *= 4 {
-		commonest, values, err = f.distinct(ctx, column, limit, passes)
+		commonest, values, err = f.distinct(ctx, column, limit, passes, most)
 		if err != errTooMuch {
 			return commonest, values, err
 		}
 	}
 }
 
-func (f *File) distinct(ctx context.Context, column, limit int, passes uint64) ([]ValueCount, int64, error) {
+func (f *File) distinct(ctx context.Context, column, limit int, passes uint64, most int64) ([]ValueCount, int64, error) {
 	seed := maphash.MakeSeed()
 	var all []ValueCount
 	var values int64
@@ -76,7 +78,7 @@ func (f *File) distinct(ctx context.Context, column, limit int, passes uint64) (
 				s.Unlock()
 			}
 			clear(counts)
-			if held.Load() > f.options.Memory*6/10 {
+			if held.Load() > most {
 				return errTooMuch
 			}
 			return nil

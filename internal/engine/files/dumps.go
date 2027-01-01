@@ -361,6 +361,7 @@ var (
 	_ engine.DumpFile         = (*dumpDB)(nil)
 	_ engine.DataFiles        = (*dumpDB)(nil)
 	_ engine.RowExporter      = (*dumpDB)(nil)
+	_ engine.RowsProgresser   = (*dumpDB)(nil)
 	_ engine.ReadOnlyQuerier  = (*dumpDB)(nil)
 	_ engine.ReadOnlySessions = (*dumpDB)(nil)
 )
@@ -395,6 +396,10 @@ func (d *dumpDB) OpenFiles() ([]*dbselectv1.DataFile, []*dbselectv1.UnopenedFile
 
 func (d *dumpDB) OpenFile(string) (*dbselectv1.OpenFile, error) { return nil, errAlone }
 
+func (d *dumpDB) RowsProgress(schema, name string) (float64, bool) {
+	return d.inner.RowsProgress(schema, name)
+}
+
 func (d *dumpDB) FileProblems(context.Context, string) ([]*dbselectv1.FileProblem, error) {
 	return nil, nil
 }
@@ -408,7 +413,7 @@ func (*dumpDB) FindRow(context.Context, string, uint64) (uint64, bool, error) {
 }
 
 // SetFiles reads the same dump again from its start.
-func (d *dumpDB) SetFiles(ctx context.Context, files []*dbselectv1.DataFile) error {
+func (d *dumpDB) SetFiles(ctx context.Context, files []*dbselectv1.DataFile, _ map[string]string) error {
 	before, release := d.inner.hold()
 	defer release()
 	path := before.dump.dump.Path()

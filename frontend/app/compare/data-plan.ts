@@ -38,7 +38,7 @@ export interface Narrow {
   columns: readonly ColumnPair[];
   sourceWhere: string;
   targetWhere: string;
-  /** wholeRows compares two files with no key, and rules are how their columns are, by the target's names. */
+  /** wholeRows compares with no key, and rules are how the columns are compared, by the target's names. */
   wholeRows: boolean;
   rules: Readonly<Record<string, Rule>>;
 }

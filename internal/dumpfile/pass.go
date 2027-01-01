@@ -420,10 +420,12 @@ func (d *Dump) index(t *Table) {
 		return
 	}
 	t.indexing = true
+	d.readers++
 	d.reads.Go(func() {
 		err := d.entry(d.ctx, t)
 		d.mu.Lock()
 		defer d.mu.Unlock()
+		d.readers--
 		switch {
 		case err == nil:
 		case errors.Is(err, errUnfinished):

@@ -11,6 +11,8 @@ import (
 	"sort"
 	"sync"
 	"sync/atomic"
+
+	"github.com/MicahParks/dbselect/internal/progress"
 )
 
 // KeyFunc appends to key the bytes a row sorts by, so that two rows compare as their keys do. No key may be the
@@ -161,16 +163,19 @@ func (f *File) sort(ctx context.Context, q Query) (*sorted, error) {
 	if err := f.Wait(ctx); err != nil {
 		return nil, err
 	}
-	s := &sorted{sorter: sorter{f: f, key: f.orderKey(q.Order), filters: q.Filters, limit: f.options.Memory / 2}}
+	limit, back := f.options.Room.take(f.options.Memory / 2)
+	defer back()
+	s := &sorted{sorter: sorter{f: f, key: f.orderKey(q.Order), filters: q.Filters, limit: limit}}
 	var err error
-	if s.parts, err = s.divide(ctx); err != nil {
+	all := progress.Of(ctx)
+	if s.parts, err = s.divide(progress.With(ctx, all.Part(0, 0.5))); err != nil {
 		return nil, err
 	}
 	for _, p := range s.parts {
 		s.total += p.rows
 	}
 	if len(s.parts) > 0 {
-		return s, s.load(ctx, 0)
+		return s, s.load(progress.With(ctx, all.Part(0.5, 1)), 0)
 	}
 	return s, nil
 }
@@ -544,7 +549,9 @@ func (f *File) Sorted(ctx context.Context, filters []Filter, key KeyFunc, fn fun
 	if err := f.Wait(ctx); err != nil {
 		return err
 	}
-	s := &sorter{f: f, key: key, filters: filters, carry: true, limit: f.options.Memory / 2}
+	limit, back := f.options.Room.take(f.options.Memory / 2)
+	defer back()
+	s := &sorter{f: f, key: key, filters: filters, carry: true, limit: limit}
 	parts, err := s.divide(ctx)
 	if err != nil {
 		return err

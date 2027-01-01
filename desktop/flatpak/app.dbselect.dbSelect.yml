@@ -44,6 +44,7 @@ modules:
         done
       - install -Dm644 app.dbselect.dbSelect.desktop /app/share/applications/app.dbselect.dbSelect.desktop
       - install -Dm644 app.dbselect.dbSelect.metainfo.xml /app/share/metainfo/app.dbselect.dbSelect.metainfo.xml
+      - install -Dm644 app.dbselect.dbSelect.mime.xml /app/share/mime/packages/app.dbselect.dbSelect.xml
     sources:
       - type: file
         path: dbselect-x86_64.deb
@@ -59,6 +60,8 @@ modules:
         path: app.dbselect.dbSelect.desktop
       - type: file
         path: app.dbselect.dbSelect.metainfo.xml
+      - type: file
+        path: app.dbselect.dbSelect.mime.xml
       - type: dir
         path: icons
         dest: icons

@@ -21,7 +21,7 @@ func (s *Service) SetOpenFiles(ctx context.Context, req *dbselectv1.SetOpenFiles
 	if err != nil {
 		return nil, err
 	}
-	if err := files.SetFiles(ctx, req.GetFiles()); err != nil {
+	if err := files.SetFiles(ctx, req.GetFiles(), req.GetFilePasswords()); err != nil {
 		return nil, rpcError(conn.DB, err)
 	}
 	_, unopened := files.OpenFiles()
@@ -103,6 +103,16 @@ func (s *Service) PreviewFile(ctx context.Context, req *dbselectv1.PreviewFileRe
 	previewer, ok := driver.(engine.FilePreviewer)
 	if !ok {
 		return nil, errUnsupported("data files")
+	}
+	if req.GetConnectionId() != "" {
+		// It knows the password of a file it has open.
+		conn, err := openConn(ctx, req.GetConnectionId())
+		if err != nil {
+			return nil, err
+		}
+		if open, ok := conn.DB.(engine.FilePreviewer); ok {
+			previewer = open
+		}
 	}
 	ctx, cancel := queryContext(ctx, s.store)
 	defer cancel()

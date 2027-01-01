@@ -23,6 +23,8 @@ export interface Picked {
   targetSchema: string;
   /** table is the target's one table, where the pick names it. */
   table?: string;
+  /** sourceTable is the source's table it is paired with, where the pick names that too. */
+  sourceTable?: string;
   /** file is the source where it is a file: source and sourceSchema are then empty. */
   file?: ComparedFile;
 }
@@ -49,6 +51,7 @@ export function Sides({
   fileSchemas,
   sourceSelect,
   peers,
+  sources = peers,
   sourceSchemas,
   targetSchemas,
   swappable,
@@ -72,6 +75,8 @@ export function Sides({
   sourceSelect?: RefObject<WaSelect | null>;
   /** peers are the open connections of the target's engine, the target's own among them. */
   peers: Connection[];
+  /** sources are those the source is picked from, where they are more than the peers. */
+  sources?: Connection[];
   /** sourceSchemas and targetSchemas are each side's schemas, once its catalog is read. */
   sourceSchemas: string[] | undefined;
   targetSchemas: string[] | undefined;
@@ -113,7 +118,7 @@ export function Sides({
         onFileSchema={(schema) =>
           file && onPick({ ...now, file: { format: file.kind.format, path: file.path, schema } })
         }
-        peers={peers}
+        peers={sources}
         schema={comparison.sourceSchema}
         schemas={sourceSchemas}
         pick={sourceFile}

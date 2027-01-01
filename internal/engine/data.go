@@ -149,6 +149,17 @@ type DataForeignKey struct {
 type DataStatement struct {
 	SQL  string
 	Args []any
+	// Rows is what SQL reads, said for a reader that runs none.
+	Rows *DataRows
+}
+
+// DataRows is a read of a table's rows.
+type DataRows struct {
+	Table, Where string
+	Columns      []string
+	// Key appends the bytes a row is sorted by, nil where any order will do. It is called from several goroutines at
+	// once.
+	Key func(out []byte, values [][]byte) []byte
 }
 
 // DataReader is a connection of its own, whose reads see the database at one moment where the engine can hold one.
@@ -160,6 +171,9 @@ type DataReader interface {
 	Moves() string
 	Close()
 }
+
+// RowsOnly is a DataReader that runs no SQL: it reads a DataStatement's Rows.
+type RowsOnly interface{ ReadsRowsOnly() }
 
 // DataWriter is one transaction over as many tables as a sync writes, on a connection of its own.
 type DataWriter interface {

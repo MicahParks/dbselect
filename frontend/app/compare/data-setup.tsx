@@ -300,7 +300,7 @@ export function DataSetup({
         <div className="compare-strip">
           <strong className="compare-count">
             {chosen.length === 0
-              ? frame.files.target
+              ? frame.files.target && !frame.files.tables
                 ? "No file checked"
                 : "No table checked"
               : `${countPairs(chosen.length, frame.files)} to compare`}
@@ -333,7 +333,7 @@ export function DataSetup({
             </span>
             Compare{" "}
             {chosen.length === 0
-              ? frame.files.target
+              ? frame.files.target && !frame.files.tables
                 ? "files"
                 : "tables"
               : countPairs(chosen.length, frame.files)}

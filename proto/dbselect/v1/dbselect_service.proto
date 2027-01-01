@@ -53,6 +53,8 @@ service DbSelectService {
   rpc ExportSchemaDocument(ExportSchemaDocumentRequest) returns (stream ExportSchemaDocumentResponse);
   rpc GetRows(GetRowsRequest) returns (GetRowsResponse);
   rpc CountRows(CountRowsRequest) returns (CountRowsResponse);
+  // GetRowsProgress says how far the filter, the search, or the sort of a data file's or a dump's table is.
+  rpc GetRowsProgress(GetRowsProgressRequest) returns (GetRowsProgressResponse);
   rpc ListDistinctValues(ListDistinctValuesRequest) returns (ListDistinctValuesResponse);
   // CommitChanges runs one table's pending changes in one transaction: the deletes, the updates, then the inserts.
   rpc CommitChanges(CommitChangesRequest) returns (CommitChangesResponse);
@@ -270,6 +272,9 @@ message ConnectRequest {
   // color and confirm_writes mark a url's or fields' connection as SavedConnection's do a saved one.
   string color = 9;
   bool confirm_writes = 10;
+  // file_passwords open workbooks that have one, by the path the request or its saved connection names each by. They
+  // are held in memory while the files are open, and neither saved nor given back.
+  map<string, string> file_passwords = 11;
 }
 
 message ConnectResponse {
@@ -409,6 +414,17 @@ message CountRowsRequest {
 
 message CountRowsResponse {
   uint64 count = 1;
+}
+
+message GetRowsProgressRequest {
+  string connection_id = 1;
+  string schema = 2;
+  string name = 3;
+}
+
+message GetRowsProgressResponse {
+  // share is from 0 to 1, and unset while nothing of the table is looked for.
+  double share = 1;
 }
 
 message ListDistinctValuesRequest {
@@ -555,6 +571,17 @@ message CommitImportRequest {
 
 message CommitImportResponse {
   uint64 rows_inserted = 1;
+  // cut are the columns that keep less of some values than the file has, told by ClickHouse's imports alone.
+  repeated CutValues cut = 2;
+}
+
+// CutValues is a column that kept less of some values: digits, or a time of day.
+message CutValues {
+  string column = 1;
+  string data_type = 2;
+  uint64 count = 3;
+  // first_row is the first row with one, counted from 1.
+  uint64 first_row = 4;
 }
 
 message CancelImportRequest {
@@ -1705,6 +1732,8 @@ message CancelBackendResponse {}
 message SetOpenFilesRequest {
   string connection_id = 1;
   repeated DataFile files = 2;
+  // file_passwords are as ConnectRequest's. One given before holds until the file is closed.
+  map<string, string> file_passwords = 3;
 }
 
 message SetOpenFilesResponse {
@@ -1755,6 +1784,8 @@ message SummarizeFileColumnResponse {
 
 message PreviewFileRequest {
   DataFile file = 1;
+  // connection_id is the connection that has the file open, whose password for it is used.
+  string connection_id = 2;
 }
 
 message PreviewFileResponse {

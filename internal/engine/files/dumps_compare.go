@@ -12,7 +12,6 @@ import (
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
 	"github.com/MicahParks/dbselect/internal/dumpfile"
 	"github.com/MicahParks/dbselect/internal/engine"
-	"github.com/MicahParks/dbselect/internal/engine/sqlite/filedb"
 )
 
 var (
@@ -53,7 +52,7 @@ func (d *dumpDB) DataTable(ctx context.Context, schema, name string) (engine.Dat
 		return engine.DataTable{}, err
 	}
 	out := engine.DataTable{Schema: schema, Name: name, Rows: rows, NoSync: "a dump is never written"}
-	own := t.ColumnsNow()
+	own, key := t.ColumnsNow(), t.Key()
 	for i, c := range t.columns {
 		column := engine.DataColumn{Name: c.Name, Declared: c.Declared, Nullable: !own[i].NotNull, Type: engine.DataType{Kind: engine.KindWritten}}
 		if own[i].Hidden() {
@@ -63,6 +62,11 @@ func (d *dumpDB) DataTable(ctx context.Context, schema, name string) (engine.Dat
 			column.Native = &engine.NativeType{Engine: dbselectv1.Engine_ENGINE_POSTGRESQL, Own: postgresType(c.Declared)}
 		}
 		out.Columns = append(out.Columns, column)
+	}
+	for _, name := range key {
+		if i := slices.IndexFunc(own, func(c dumpfile.Column) bool { return c.Name == name }); i >= 0 && i < len(t.columns) {
+			out.Key = append(out.Key, t.columns[i].Name)
+		}
 	}
 	return out, nil
 }
@@ -117,10 +121,8 @@ func (d *dumpSchema) Opening(string) any {
 	return s.opening
 }
 
-var errDumpBesideFile = errors.New("a dump is compared with a database's tables, and not yet with a file or another dump")
-
-func (d *dumpSchema) MatchWritten(context.Context, string, engine.WrittenSource, string, engine.WrittenMatch, func(done float64)) (*engine.WrittenMatched, error) {
-	return nil, errDumpBesideFile
+func (d *dumpSchema) MatchWritten(ctx context.Context, table string, other engine.WrittenSource, theirs string, how engine.WrittenMatch, progress func(done float64)) (*engine.WrittenMatched, error) {
+	return match(ctx, d, table, other, theirs, how, progress)
 }
 
 // dumpReader reads a schema of the dump open as it began.
@@ -160,15 +162,9 @@ func (r *dumpReader) ReadWritten(ctx context.Context, table, where string, colum
 			return err
 		}
 	}
-	var tests []rowTest
-	if where != "" {
-		set, err := r.db.MatchingOf(ctx, r.schema, t.name, where)
-		if err != nil {
-			return err
-		}
-		if tests, _, err = t.tests(filedb.Query{Where: set}); err != nil {
-			return err
-		}
+	tests, err := r.tests(ctx, t, r.schema, where)
+	if err != nil {
+		return err
 	}
 	// MySQL's BIT is a number to a compare.
 	bits := make([]bool, len(places))

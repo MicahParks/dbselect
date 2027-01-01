@@ -51,7 +51,7 @@ func TestScale(t *testing.T) {
 				for _, st := range fill[from.engine] {
 					source.run(t, strings.Replace(st, "%d", strconv.Itoa(rows), 1))
 				}
-				plan, err := convert.NewPlan(t.Context(), source.side(), target.side(), convert.Spec{})
+				plan, err := convert.NewPlan(t.Context(), source.source(), target.side(), convert.Spec{})
 				if err != nil {
 					t.Fatal(err)
 				}

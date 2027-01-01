@@ -20,7 +20,12 @@ import (
 // readers is how many tables are read from a catalog at once.
 const readers = 4
 
-// Side is one schema of a conversion.
+// Source is the schema a conversion reads, and Side the one it writes.
+type Source struct {
+	DB     engine.ConvertSource
+	Schema string
+}
+
 type Side struct {
 	DB     engine.Converter
 	Schema string
@@ -52,8 +57,9 @@ type ColumnSpec struct {
 
 // Plan is what a conversion would make, and what it would not.
 type Plan struct {
-	Source, Target Side
-	Tables         []*Table
+	Source Source
+	Target Side
+	Tables []*Table
 	// Left is what stays behind that belongs to no table converted.
 	Left []Left
 	// Notes are what changes meaning for every table.
@@ -185,7 +191,7 @@ func (e *Error) Error() string { return e.reason }
 func planError(format string, args ...any) error { return &Error{reason: fmt.Sprintf(format, args...)} }
 
 // NewPlan reads both sides' catalogs and plans the tables of spec.
-func NewPlan(ctx context.Context, source, target Side, spec Spec) (*Plan, error) {
+func NewPlan(ctx context.Context, source Source, target Side, spec Spec) (*Plan, error) {
 	if source.Schema == "" || target.Schema == "" {
 		return nil, planError("a conversion needs a schema on each side")
 	}
@@ -290,11 +296,11 @@ func (p *Plan) oneEngine() bool { return p.Source.DB.Info().Engine == p.Target.D
 
 // family is a pair whose types are one engine's, MySQL's and MariaDB's.
 func (p *Plan) family() bool {
-	mysql := func(s Side) bool {
-		e := s.DB.Info().Engine
+	mysql := func(db engine.DB) bool {
+		e := db.Info().Engine
 		return e == dbselectv1.Engine_ENGINE_MYSQL || e == dbselectv1.Engine_ENGINE_MARIADB
 	}
-	return p.oneEngine() || mysql(p.Source) && mysql(p.Target)
+	return p.oneEngine() || mysql(p.Source.DB) && mysql(p.Target.DB)
 }
 
 // columns reads each of a table's columns in terms no engine owns, and says which stay behind.
@@ -435,7 +441,7 @@ var titles = map[dbselectv1.Engine]string{
 	dbselectv1.Engine_ENGINE_SQLITE: "SQLite", dbselectv1.Engine_ENGINE_SQLSERVER: "SQL Server", dbselectv1.Engine_ENGINE_ORACLE: "Oracle",
 }
 
-func (p *Plan) title(s Side) string { return titles[s.DB.Info().Engine] }
+func title(db engine.DB) string { return titles[db.Info().Engine] }
 
 // alike gives a foreign key's columns the type of the columns it references, which most engines ask for.
 func (p *Plan) alike(spec Spec) {
@@ -554,7 +560,7 @@ func (p *Plan) narrow(t *Table, chosen func(*Table, *Column) bool) {
 		}
 		widest.Suggested = p.made.Type(engine.ColumnType{Kind: widest.from.t.Kind}, false)
 		widest.Type = widest.Suggested
-		widest.Notes = append(widest.Notes, fmt.Sprintf("%s holds no row of more than 65,535 bytes: the column is kept apart from it.", p.title(p.Target)))
+		widest.Notes = append(widest.Notes, fmt.Sprintf("%s holds no row of more than 65,535 bytes: the column is kept apart from it.", title(p.Target.DB)))
 	}
 }
 
@@ -605,12 +611,12 @@ func (p *Plan) types(ctx context.Context, t *Table) error {
 			// Another type than its own is written as any database's would be.
 			c.keep, c.from.column = false, c.data
 			if !p.carry(c) {
-				t.problem("%s keeps its values in %s alone, for %s", p.title(p.Target), c.Suggested, c.Source)
+				t.problem("%s keeps its values in %s alone, for %s", title(p.Target.DB), c.Suggested, c.Source)
 				continue
 			}
 		}
 		if c.holds, c.to, ok = p.Target.DB.ColumnType(c.Type); !ok {
-			t.problem("%s has no type %s that dbSelect writes, for %s", p.title(p.Target), c.Type, c.Source)
+			t.problem("%s has no type %s that dbSelect writes, for %s", title(p.Target.DB), c.Type, c.Source)
 			continue
 		}
 		if c.to.Type.Kind == engine.KindOwn && p.made.Known != nil {
@@ -649,7 +655,7 @@ func (p *Plan) types(ctx context.Context, t *Table) error {
 				identities++
 			} else {
 				t.Left = append(t.Left, Left{Kind: "identity", Name: c.Source, Table: t.Source,
-					Why: p.title(p.Target) + " numbers no column of this type and place: it holds the numbers it had, and a new row must bring its own"})
+					Why: title(p.Target.DB) + " numbers no column of this type and place: it holds the numbers it had, and a new row must bring its own"})
 			}
 		}
 		p.meaning(c)
@@ -685,7 +691,7 @@ func (p *Plan) meaning(c *Column) {
 	case from.Kind == engine.KindTimestamp && to.Kind == engine.KindInstant:
 		note("Each value is taken as a moment in UTC, since the source says no time zone.")
 	case c.from.text != nil:
-		note("%s has no type for it: each value is kept as its text.", p.title(p.Target))
+		note("%s has no type for it: each value is kept as its text.", title(p.Target.DB))
 	case from.Kind == engine.KindText && to.Kind == engine.KindText && len(from.Labels) > 0 && len(to.Labels) == 0:
 		note("The values it may have are held by a check.")
 	}
@@ -737,10 +743,10 @@ func (p *Plan) compare() {
 	if folds > 0 && !p.made.FoldsCase {
 		p.Notes = append(p.Notes, fmt.Sprintf(
 			"%s takes no notice of case in %s, and %s does: a search that found Smith and smith will find one, and a unique key may now take both.",
-			p.title(p.Source), columnsOf(folds), p.title(p.Target)))
+			title(p.Source.DB), columnsOf(folds), title(p.Target.DB)))
 	}
 	if keeps > 0 && !p.made.KeepsCase {
-		p.Notes = append(p.Notes, fmt.Sprintf("%s takes no notice of case where %s does.", p.title(p.Target), p.title(p.Source)))
+		p.Notes = append(p.Notes, fmt.Sprintf("%s takes no notice of case where %s does.", title(p.Target.DB), title(p.Source.DB)))
 	}
 }
 

@@ -84,6 +84,8 @@ type Params struct {
 	OneConnection bool
 	// Files are the customer's data files, each a table, on an engine whose traits say Files.
 	Files []*dbselectv1.DataFile
+	// FilePasswords open those of them that are workbooks with one, by the path Files names each by.
+	FilePasswords map[string]string
 }
 
 // AWS is how a connection reaches an AWS region and signs in to it.
@@ -355,8 +357,15 @@ type DataFiles interface {
 	// FindRow is how many rows come before a table's first whose Row.number is number or more, and whether it is that.
 	FindRow(ctx context.Context, table string, number uint64) (place uint64, found bool, err error)
 	// SetFiles changes the files open. One already open and asked for as it was is not read again, unless it changed on
-	// disk; one that was open and cannot be again is an error that changes nothing.
-	SetFiles(ctx context.Context, files []*dbselectv1.DataFile) error
+	// disk; one that was open and cannot be again is an error that changes nothing. passwords are as
+	// Params.FilePasswords, and one given before holds while its file is open.
+	SetFiles(ctx context.Context, files []*dbselectv1.DataFile, passwords map[string]string) error
+}
+
+// RowsProgresser is a database whose tables are read through for a filter or a sort by this process.
+type RowsProgresser interface {
+	// RowsProgress is how much is done of what Rows and Count look for in a table, from 0 to 1, and whether they do.
+	RowsProgress(schema, name string) (share float64, looking bool)
 }
 
 // RowExporter reads every row a grid pages through, for rows that no statement returns as the grid shows them.
@@ -365,7 +374,7 @@ type RowExporter interface {
 	ExportRows(ctx context.Context, queryID string, p RowsParams, send func(columns []*dbselectv1.ResultColumn, rows []*dbselectv1.Row) error) error
 }
 
-// FilePreviewer is the Driver of a DataFiles.
+// FilePreviewer is the Driver of a DataFiles, and the DataFiles itself, which knows the passwords of those open.
 type FilePreviewer interface {
 	PreviewFile(ctx context.Context, file *dbselectv1.DataFile, rows int) (*dbselectv1.FilePreview, error)
 }

@@ -137,6 +137,9 @@ func alter(ctx context.Context, db *DB, name string, changes ...*dbselectv1.Tabl
 	return db.ApplyDDL(ctx, stmts)
 }
 
+// utcOffset ends the text of a moment in UTC.
+const utcOffset = " +00:00"
+
 // TestImportMoments imports moments where neither the session's zone nor a column's is UTC. In each of those zones two
 // of them show the same time, an hour apart, as the clocks go back.
 func TestImportMoments(t *testing.T) {
@@ -218,7 +221,7 @@ func TestImportMoments(t *testing.T) {
 			late := "2200-01-01 00:00:00" + utcOffset
 			err = imp.Insert(t.Context(), []*dbselectv1.Row{rows[0], row(cell("1"), cell(late), cell(late), cell(late), cell(late), null())})
 			var refused *engine.RowError
-			if !errors.As(err, &refused) || refused.Row != 2 || refused.Err.Error() != "2200-01-01 00:00:00 UTC is not from 1970-01-01 to 2106-02-07, the days a DateTime holds" {
+			if !errors.As(err, &refused) || refused.Row != 2 || refused.Err.Error() != "2200-01-01 00:00:00 +00:00 is not from 1970-01-01 to 2106-02-07, the days a DateTime holds" {
 				t.Errorf("a moment past a DateTime: %v", err)
 			}
 		})
@@ -261,16 +264,16 @@ func TestImportDates(t *testing.T) {
 		refused []string
 	}{
 		"Date": {
-			[][2]string{{"1970-01-01", "1970-01-01"}, {"2149-06-06", "2149-06-06"}, {"2026-1-5", "2026-01-05"}, {"20260105", "2026-01-05"}},
-			[]string{"1900-01-01", "1969-12-31", "2149-06-07", "0001-01-01", "9999-12-31", "2026-02-30", "2026-13-01"},
+			[][2]string{{"1970-01-01", "1970-01-01"}, {"2149-06-06", "2149-06-06"}, {"2026-1-5", "2026-01-05"}, {"20260105", "2026-01-05"}, {"5 January 2026", "2026-01-05"}, {"2026-01-05 10:20:30", "2026-01-05"}},
+			[]string{"10:20", "2026-01-05 or so", "2026-01-05T10:20:30Z", "1900-01-01", "1969-12-31", "2149-06-07", "0001-01-01", "9999-12-31", "2026-02-30", "2026-13-01"},
 		},
 		"Date32": {
 			[][2]string{{"1900-01-01", "1900-01-01"}, {"1969-12-31", "1969-12-31"}, {"2299-12-31", "2299-12-31"}, {"0000-01-01", "0000-01-01"}, {"9999-12-31", "9999-12-31"}},
 			[]string{"2026-02-30", "1500-02-29", "2026-00-10", "10000-01-01"},
 		},
 		"DateTime": {
-			[][2]string{{"1969-12-31 19:00:00", "1969-12-31 19:00:00"}, {"2106-02-07 01:28:15", "2106-02-07 01:28:15"}, {"2026-01-05T10:20:30Z", "2026-01-05 05:20:30"}, {"2026-01-05 10:20:30.999", "2026-01-05 10:20:30"}},
-			[]string{"1969-12-31 18:59:59", "2106-02-07 01:28:16", "1900-01-01", "2200-01-01T00:00:00Z", "4294967296", "2026-01-05 25:00:00", "0000-12-31", "05/01/2200"},
+			[][2]string{{"1969-12-31 19:00:00", "1969-12-31 19:00:00"}, {"2106-02-07 01:28:15", "2106-02-07 01:28:15"}, {"2026-01-05T10:20:30Z", "2026-01-05 05:20:30"}, {"2026-01-05 10:20:30.999", "2026-01-05 10:20:30"}, {"Jan 5 2026", "2026-01-05 00:00:00"}, {"01/15/2026 10:20 PM", "2026-01-15 22:20:00"}, {"2026-01-05 24:00:00", "2026-01-06 00:00:00"}},
+			[]string{"Jan 5 2200", "10:20 PM", "10:20", "5 Jan", "1.5", "15/01/2026", "1969-12-31 18:59:59", "2106-02-07 01:28:16", "1900-01-01", "2200-01-01T00:00:00Z", "4294967296", "2026-01-05 25:00:00", "0000-12-31", "05/01/2200"},
 		},
 		"DateTime('Asia/Tokyo')": {
 			[][2]string{{"1970-01-01 09:00:00", "1970-01-01 09:00:00"}, {"2106-02-07 15:28:15", "2106-02-07 15:28:15"}},
@@ -338,6 +341,95 @@ func TestImportDates(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+// TestImportChecked imports numbers and values within an Array, a Map, and a Tuple: what is kept reads back as itself,
+// digits cut are told, and what the server would store as another value names its row. A row typed into the grid is
+// checked the same way.
+func TestImportChecked(t *testing.T) {
+	db := open(t, "native")
+	const table = "import_checked"
+	tests := map[string]struct {
+		text, kept string
+		cut        uint64
+		refused    string
+	}{
+		"Int8":                            {"-128", "-128", 0, "300"},
+		"Nullable(UInt64)":                {"18446744073709551615", "18446744073709551615", 0, "18446744073709551616"},
+		"Int256":                          {"-5", "-5", 0, "57896044618658097711785492504343953926634992332820282019728792003956564819968"},
+		"Decimal(10, 2)":                  {"1.239", "1.23", 1, ""},
+		"Float32":                         {"1.23456789", "1.2345679", 1, "1e39"},
+		"LowCardinality(String)":          {"any text", "any text", 0, ""},
+		"Array(Date)":                     {"['Jan 5 2026', '2026-01-06 10:20']", "['2026-01-05','2026-01-06']", 1, "['2200-01-01']"},
+		"Array(DateTime64(3, 'UTC'))":     {"['2026-01-05 10:20:30 +02:00', 1767608430]", "['2026-01-05 08:20:30.000','2026-01-05 10:20:30.000']", 0, "['10:20 PM']"},
+		"Map(String, DateTime)":           {"{'a':'2026-01-05'}", "{'a':'2026-01-05 00:00:00'}", 0, "{'a':'2200-01-01'}"},
+		"Tuple(d Date, n Nullable(Int8))": {"('2026-01-05', NULL)", "('2026-01-05',NULL)", 0, "('2026-01-05', 300)"},
+		"Array(Array(String))":            {"[['it\\'s'], []]", "[['it\\'s'],[]]", 0, "[[NULL]]"},
+	}
+	for typeName, tt := range tests {
+		t.Run(typeName, func(t *testing.T) {
+			for _, statement := range []string{"DROP TABLE IF EXISTS " + table, "CREATE TABLE " + table + " (id Int64, v " + typeName + ") ENGINE = MergeTree ORDER BY id"} {
+				if _, err := db.db.ExecContext(inserting(t.Context()), statement); err != nil {
+					t.Fatal(err)
+				}
+			}
+			t.Cleanup(func() {
+				_, _ = db.db.ExecContext(context.WithoutCancel(t.Context()), "DROP TABLE IF EXISTS "+table)
+			})
+			begin := func() engine.Import {
+				imp, err := db.BeginImport(t.Context(), "dbselect", table, []string{"id", "v"})
+				if err != nil {
+					t.Fatal(err)
+				}
+				t.Cleanup(imp.Rollback)
+				return imp
+			}
+			typed := func(text string) error {
+				stmts, err := db.Plan(t.Context(), "dbselect", table, engine.Changes{Inserts: []*dbselectv1.NewRow{dbselectv1.NewRow_builder{Values: []*dbselectv1.CellChange{
+					dbselectv1.CellChange_builder{Column: new("id"), Value: cell("2")}.Build(),
+					dbselectv1.CellChange_builder{Column: new("v"), Value: cell(text)}.Build(),
+				}}.Build()}})
+				if err != nil {
+					return err
+				}
+				return db.Apply(t.Context(), stmts)
+			}
+			imp := begin()
+			if err := imp.Insert(t.Context(), []*dbselectv1.Row{row(cell("1"), cell(tt.text))}); err != nil {
+				t.Fatal(err)
+			}
+			if err := imp.Commit(t.Context()); err != nil {
+				t.Fatal(err)
+			}
+			var got string
+			if err := db.db.QueryRowContext(t.Context(), "SELECT toString(v) FROM "+table).Scan(&got); err != nil || got != tt.kept {
+				t.Errorf("kept as %s, %v", got, err)
+			}
+			var cut uint64
+			for _, c := range imp.(engine.Cutter).Cut() {
+				if cut += c.GetCount(); c.GetColumn() != "v" || c.GetDataType() != typeName || c.GetFirstRow() != 1 {
+					t.Errorf("told %v", c)
+				}
+			}
+			if cut != tt.cut {
+				t.Errorf("%d values cut, want %d", cut, tt.cut)
+			}
+			var refused *engine.ValueError
+			if err := typed(tt.text); (err == nil) != (tt.cut == 0 || typeName == "Float32") {
+				t.Errorf("typed: %v", err)
+			}
+			if tt.refused == "" {
+				return
+			}
+			if err := typed(tt.refused); !errors.As(err, &refused) || refused.Column != "v" {
+				t.Errorf("%s typed: %v", tt.refused, err)
+			}
+			var at *engine.RowError
+			if err := begin().Insert(t.Context(), []*dbselectv1.Row{row(cell("3"), cell(tt.text)), row(cell("4"), cell(tt.refused))}); !errors.As(err, &at) || at.Row != 2 {
+				t.Errorf("%s: %v", tt.refused, err)
+			}
+		})
 	}
 }
 

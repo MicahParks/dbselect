@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 
 import { ErrorCallout } from "~/components/error-callout";
 import { Busy, EmptyState } from "~/components/feedback";
-import type { OpenFile } from "~/gen/dbselect/v1/files_pb";
+import type { FileProblem, OpenFile } from "~/gen/dbselect/v1/files_pb";
 import { RowProblem } from "~/gen/dbselect/v1/result_pb";
 import { client } from "~/lib/api";
 import { countOf, formatCount } from "~/lib/text";
@@ -15,6 +15,11 @@ function percentRead(file: OpenFile): number {
   return file.size === 0n
     ? 0
     : Math.min(99, Math.floor(Number((file.readBytes * 100n) / file.size)));
+}
+
+/** lineOf is the line of the file a row begins on, which a header, an empty line, and a line break in a value move on. */
+function lineOf(problem: FileProblem): string {
+  return problem.line === 0n ? "" : `, line ${formatCount(problem.line)}`;
 }
 
 /**
@@ -92,6 +97,7 @@ export function ProblemsPanel({
                 <li key={String(p.row)} className="problem">
                   <span className="problem-what">
                     <strong>Row {formatCount(p.row)}</strong>
+                    {lineOf(p)}
                     {kind !== RowProblem.UNREADABLE &&
                       `: ${fieldsText(p.fields, file.fields, header)}`}
                   </span>
@@ -137,6 +143,7 @@ export function ProblemsPanel({
                 <li key={`${p.row} ${p.column}`} className="problem">
                   <span className="problem-what">
                     <strong>Row {formatCount(p.row)}</strong>
+                    {lineOf(p)}
                     {p.column !== "" && (
                       <>
                         , <span className="mono">{p.column}</span>

@@ -11,25 +11,33 @@ import { comparedColumns, NO_RULE, type Narrow, type Rule } from "./data-plan";
 import { NameSelect } from "./pair-fold";
 
 /**
- * Rules are how the columns of two files are compared where that is not as they are written: how far apart two
- * numbers or two dates still are the same, and whether letter case and the white space at the ends count.
+ * Rules are how columns are compared where that is not value by value: how far apart two numbers or two dates still
+ * are the same, and whether letter case and the white space at the ends count.
  */
 export function Rules({
   table,
   narrow,
+  ofFiles,
   onChange,
 }: {
   table: DataTable;
   narrow: Narrow;
+  /** ofFiles is a compare of two files, whose key's columns have rules too. */
+  ofFiles: boolean;
   onChange: (rules: Narrow["rules"]) => void;
 }) {
   const { rules } = narrow;
-  const columns = comparedColumns(table).map((c) => c.target);
+  const columns = comparedColumns(table)
+    .map((c) => c.target)
+    .filter((name) => ofFiles || !table.key.includes(name));
   const free = columns.filter((name) => rules[name] === undefined);
   return (
     <div className="pair-part">
       <h3 className="eyebrow">Compare as</h3>
       {Object.entries(rules).map(([name, rule]) => {
+        if (!columns.includes(name)) {
+          return null;
+        }
         const set = (change: Partial<Rule>) =>
           onChange({ ...rules, [name]: { ...rule, ...change } });
         // A row is matched by its key as it is written, never by one near it.
@@ -98,7 +106,9 @@ export function Rules({
         />
       )}
       <p className="stage-note">
-        A column with no rule is the same where the two files have the same text for it.
+        {ofFiles
+          ? "A column with no rule is the same where the two files have the same text for it."
+          : "A column with no rule is the same where the target would keep the source's value as its own. A sync leaves what is the same as it is."}
       </p>
     </div>
   );

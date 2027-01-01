@@ -85,7 +85,7 @@ type jsonFile struct {
 	size             int64
 }
 
-func openJSON(path, name string, given *dbselectv1.JsonLayout) (opened, error) {
+func openJSON(path, name string, given *dbselectv1.JsonLayout) (*csvTable, error) {
 	j := &jsonFile{path: path}
 	file, err := csvfile.OpenContent(path, func(file *os.File, stat os.FileInfo) (csvfile.Content, error) {
 		j.size = stat.Size()

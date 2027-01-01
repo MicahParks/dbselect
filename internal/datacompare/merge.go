@@ -518,7 +518,7 @@ func (t *Table) merge(ctx context.Context, p *Plan, source, target engine.DataRe
 				if rounded {
 					m.rounded[i]++
 				}
-				if !same {
+				if !same && !t.column(i).alike(t.rules[i], src.values[i], dst.values[i], &a, &b) {
 					d.changed = append(d.changed, i)
 				}
 			}

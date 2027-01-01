@@ -354,3 +354,20 @@
     width: 100%;
   }
 }
+
+.looking {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wa-space-xs) var(--wa-space-s);
+  padding: var(--wa-space-2xs) var(--wa-space-s);
+  border-block-end: 1px solid var(--wa-color-surface-border);
+}
+
+.looking-words {
+  font-variant-numeric: tabular-nums;
+}
+
+.looking wa-progress-bar {
+  flex: 1 1 8rem;
+}

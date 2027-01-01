@@ -34,6 +34,8 @@ message Cell {
   bool absent = 3;
   // note says why a data file's cell has no value where it is not that the file gives none: "#N/A", "not calculated".
   string note = 4;
+  // shown is a workbook's cell as Excel shows it, where that is known and is not text.
+  string shown = 5;
 }
 
 // RowProblem is how a data file's row is not as its others are: more fields than the header, fewer, or bytes that the
@@ -104,6 +106,9 @@ message QueryError {
   // parameters are the refused statement's placeholders as the database was sent them, where a refusal may name them
   // so: $1.
   repeated SentParameter parameters = 11;
+  // locked_files are the paths, as the request names them, of the workbooks that a password opens and that were not
+  // opened.
+  repeated string locked_files = 12;
 }
 
 message SentParameter {

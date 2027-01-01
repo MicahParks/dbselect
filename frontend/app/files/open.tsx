@@ -4,6 +4,7 @@ import "@awesome.me/webawesome-pro/dist/components/textarea/textarea.js";
 import { faFileZipper } from "@fortawesome/sharp-solid-svg-icons/faFileZipper";
 import { faFolderOpen } from "@fortawesome/sharp-solid-svg-icons/faFolderOpen";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { create } from "@bufbuild/protobuf";
 import { useMutation } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate, useRevalidator } from "react-router";
@@ -12,7 +13,7 @@ import { ErrorCallout } from "~/components/error-callout";
 import { type Command, useCommands } from "~/components/palette";
 import { openDumpFile, openDumps } from "~/dump/open";
 import { type Connection, Engine } from "~/gen/dbselect/v1/connection_pb";
-import type { DataFile, UnopenedFile } from "~/gen/dbselect/v1/files_pb";
+import { type DataFile, DataFileSchema, type UnopenedFile } from "~/gen/dbselect/v1/files_pb";
 import { client, errorMessage, queryClient } from "~/lib/api";
 import { desktop } from "~/lib/desktop";
 import { own, typed } from "~/lib/events";
@@ -26,7 +27,9 @@ import {
 } from "~/lib/session";
 import { countOf } from "~/lib/text";
 import { dumpHref } from "~/workspace/store";
+import { FilePassword } from "./file-password";
 import { fileName, isDataFiles, isDump, openFileQuery } from "./model";
+import { connect, unlocking, unlockLeft } from "./unlock";
 
 const asked = listenerSet();
 
@@ -55,6 +58,17 @@ export function openPaths(paths: string[]) {
   asked.notify();
 }
 
+const left = listenerSet();
+let leftOut: UnopenedFile[] = [];
+
+/** sayUnopened tells which files of a connection were left out as it opened, and why. */
+export function sayUnopened(files: UnopenedFile[]) {
+  if (files.length > 0) {
+    leftOut = files;
+    left.notify();
+  }
+}
+
 /** openFiles asks for data files, from any screen: the OS's dialog in the desktop app, else a dialog for paths. */
 export function openFiles() {
   asked.notify();
@@ -68,9 +82,13 @@ export function useSetFiles() {
   const revalidator = useRevalidator();
   return async (
     connection: Connection,
-    files: Pick<DataFile, "path" | "csv" | "json" | "workbook" | "dbf">[],
+    files: Pick<DataFile, "path" | "csv" | "json" | "workbook" | "dbf" | "added">[],
   ) => {
-    const response = await client.setOpenFiles({ connectionId: connection.id, files });
+    const response = await unlockLeft(
+      await unlocking((filePasswords) =>
+        client.setOpenFiles({ connectionId: connection.id, files, filePasswords }),
+      ),
+    );
     await refreshSession();
     await Promise.all([
       revalidator.revalidate(),
@@ -124,7 +142,7 @@ export function FileOpener() {
   const into = here && isDataFiles(here) ? here : undefined;
 
   const openRest = async (paths: string[]) => {
-    const files = paths.map((path) => ({ path }) as DataFile);
+    const files = paths.map((path) => create(DataFileSchema, { path }));
     if (into) {
       const response = await setFiles(into, [...(into.files?.files ?? []), ...files]);
       const added = response.connection?.files?.files[into.files?.files.length ?? 0];
@@ -132,7 +150,7 @@ export function FileOpener() {
       await navigate(await firstTable(into.id, path), { viewTransition: true });
       return response.unopenedFiles;
     }
-    const response = await client.connect({
+    const response = await connect({
       source: {
         case: "fields",
         value: { engine: Engine.FILES, target: { case: "files", value: { files } } },
@@ -221,6 +239,7 @@ export function FileOpener() {
       }),
     [],
   );
+  useEffect(() => left.subscribe(() => setUnopened(leftOut)), []);
   useEffect(() => desktop()?.onOpenFiles?.((files) => now.current.mutate({ paths: files })), []);
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -295,6 +314,7 @@ export function FileOpener() {
   const failed = open.isError && !typing;
   return (
     <>
+      <FilePassword />
       <DropVeil
         into={here}
         onFiles={(files) => {

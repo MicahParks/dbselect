@@ -137,6 +137,15 @@ type DataFile struct {
 	JSON     *JSONLayout     `json:"json,omitempty"`
 	Workbook *WorkbookLayout `json:"workbook,omitempty"`
 	DBF      *DBFLayout      `json:"dbf,omitempty"`
+	// Added are tables read out of the file beside its own: a workbook's range, or an array inside a JSON file.
+	Added []AddedTable `json:"added,omitempty"`
+}
+
+// AddedTable is read by Sheet or by JSON, whichever its file is.
+type AddedTable struct {
+	Name  string       `json:"name"`
+	Sheet *SheetLayout `json:"sheet,omitempty"`
+	JSON  *JSONLayout  `json:"json,omitempty"`
 }
 
 type JSONLayout struct {
@@ -158,6 +167,8 @@ type SheetLayout struct {
 	HeaderRow  *uint32 `json:"headerRow,omitempty"`
 	HeaderRows *uint32 `json:"headerRows,omitempty"`
 	FillMerged bool    `json:"fillMerged,omitempty"`
+	// Shown puts each value as Excel shows it beside the one stored.
+	Shown bool `json:"shown,omitempty"`
 }
 
 type DBFLayout struct {
@@ -203,8 +214,22 @@ func (f DataFile) validate() error {
 	if kinds > 1 {
 		return fmt.Errorf("%s is read one way, as csv, json, workbook, or dbf", f.Path)
 	}
-	if f.JSON != nil && f.JSON.Rows != "" && jsonRows[f.JSON.Rows] == 0 {
-		return fmt.Errorf("json.rows of %s is array, lines, values, inside, or object", f.Path)
+	layouts, names := []*JSONLayout{f.JSON}, map[string]bool{}
+	for _, a := range f.Added {
+		name := strings.ToLower(strings.TrimSpace(a.Name))
+		if name == "" || names[name] {
+			return fmt.Errorf("each table added to %s has a name, and no other's", f.Path)
+		}
+		names[name] = true
+		if (a.Sheet == nil) == (a.JSON == nil) {
+			return fmt.Errorf("the table %s added to %s is read by sheet or by json", a.Name, f.Path)
+		}
+		layouts = append(layouts, a.JSON)
+	}
+	for _, l := range layouts {
+		if l != nil && l.Rows != "" && jsonRows[l.Rows] == 0 {
+			return fmt.Errorf("json.rows of %s is array, lines, values, inside, or object", f.Path)
+		}
 	}
 	if f.DBF != nil && f.DBF.Deleted != "" && dbfDeleted[f.DBF.Deleted] == 0 {
 		return fmt.Errorf("dbf.deleted of %s is leave-out, show, or only", f.Path)
@@ -220,6 +245,32 @@ type CSVLayout struct {
 	Encoding *string `json:"encoding,omitempty"`
 }
 
+func (l JSONLayout) proto() *dbselectv1.JsonLayout {
+	out := dbselectv1.JsonLayout_builder{Path: l.Path, Levels: l.Levels}
+	if rows := jsonRows[l.Rows]; rows != 0 {
+		out.Rows = &rows
+	}
+	return out.Build()
+}
+
+func jsonLayoutOf(l *dbselectv1.JsonLayout) JSONLayout {
+	return JSONLayout{Rows: wordOf(jsonRows, l.GetRows()), Path: set(l.GetPath(), l.GetPath() != ""), Levels: set(l.GetLevels(), l.HasLevels())}
+}
+
+func (l SheetLayout) proto() *dbselectv1.SheetLayout {
+	return dbselectv1.SheetLayout_builder{
+		Name: new(l.Name), Range: set(l.Range, l.Range != ""), HeaderRow: l.HeaderRow, HeaderRows: l.HeaderRows,
+		FillMerged: set(true, l.FillMerged), Shown: set(true, l.Shown),
+	}.Build()
+}
+
+func sheetLayoutOf(l *dbselectv1.SheetLayout) SheetLayout {
+	return SheetLayout{
+		Name: l.GetName(), Range: l.GetRange(), HeaderRow: set(l.GetHeaderRow(), l.HasHeaderRow()), HeaderRows: set(l.GetHeaderRows(), l.HasHeaderRows()),
+		FillMerged: l.GetFillMerged(), Shown: l.GetShown(),
+	}
+}
+
 // DataFilesProto is the files as a connection opens them.
 func DataFilesProto(files []DataFile) []*dbselectv1.DataFile {
 	var out []*dbselectv1.DataFile
@@ -229,18 +280,12 @@ func DataFilesProto(files []DataFile) []*dbselectv1.DataFile {
 			file.Csv = dbselectv1.CsvLayout_builder{Delimiter: l.Delimiter, Quote: l.Quote, Header: l.Header, Encoding: l.Encoding}.Build()
 		}
 		if l := f.JSON; l != nil {
-			layout := dbselectv1.JsonLayout_builder{Path: l.Path, Levels: l.Levels}
-			if rows := jsonRows[l.Rows]; rows != 0 {
-				layout.Rows = &rows
-			}
-			file.Json = layout.Build()
+			file.Json = l.proto()
 		}
 		if l := f.Workbook; l != nil {
 			layout := dbselectv1.WorkbookLayout_builder{}
 			for _, s := range l.Sheets {
-				layout.Sheets = append(layout.Sheets, dbselectv1.SheetLayout_builder{
-					Name: new(s.Name), Range: set(s.Range, s.Range != ""), HeaderRow: s.HeaderRow, HeaderRows: s.HeaderRows, FillMerged: set(true, s.FillMerged),
-				}.Build())
+				layout.Sheets = append(layout.Sheets, s.proto())
 			}
 			file.Workbook = layout.Build()
 		}
@@ -250,6 +295,15 @@ func DataFilesProto(files []DataFile) []*dbselectv1.DataFile {
 				layout.Deleted = &deleted
 			}
 			file.Dbf = layout.Build()
+		}
+		for _, a := range f.Added {
+			added := dbselectv1.AddedTable_builder{Name: new(a.Name)}
+			if a.Sheet != nil {
+				added.Sheet = a.Sheet.proto()
+			} else if a.JSON != nil {
+				added.Json = a.JSON.proto()
+			}
+			file.Added = append(file.Added, added.Build())
 		}
 		out = append(out, file.Build())
 	}
@@ -280,17 +334,14 @@ func DataFilesOf(files []*dbselectv1.DataFile) []DataFile {
 			}
 		}
 		if l := f.GetJson(); l != nil {
-			layout := JSONLayout{Rows: wordOf(jsonRows, l.GetRows()), Path: set(l.GetPath(), l.HasPath() && l.GetPath() != ""), Levels: set(l.GetLevels(), l.HasLevels())}
-			if layout != (JSONLayout{}) {
+			if layout := jsonLayoutOf(l); layout != (JSONLayout{}) {
 				file.JSON = &layout
 			}
 		}
 		if l := f.GetWorkbook(); len(l.GetSheets()) > 0 {
 			file.Workbook = &WorkbookLayout{}
 			for _, s := range l.GetSheets() {
-				file.Workbook.Sheets = append(file.Workbook.Sheets, SheetLayout{
-					Name: s.GetName(), Range: s.GetRange(), HeaderRow: set(s.GetHeaderRow(), s.HasHeaderRow()), HeaderRows: set(s.GetHeaderRows(), s.HasHeaderRows()), FillMerged: s.GetFillMerged(),
-				})
+				file.Workbook.Sheets = append(file.Workbook.Sheets, sheetLayoutOf(s))
 			}
 		}
 		if l := f.GetDbf(); l != nil {
@@ -298,6 +349,15 @@ func DataFilesOf(files []*dbselectv1.DataFile) []DataFile {
 			if layout != (DBFLayout{}) {
 				file.DBF = &layout
 			}
+		}
+		for _, a := range f.GetAdded() {
+			added := AddedTable{Name: strings.TrimSpace(a.GetName())}
+			if a.HasSheet() {
+				added.Sheet = new(sheetLayoutOf(a.GetSheet()))
+			} else if a.HasJson() {
+				added.JSON = new(jsonLayoutOf(a.GetJson()))
+			}
+			file.Added = append(file.Added, added)
 		}
 		out = append(out, file)
 	}

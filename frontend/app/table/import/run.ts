@@ -1,5 +1,6 @@
 import { client } from "~/lib/api";
 import { desktop } from "~/lib/desktop";
+import type { CutValues } from "~/gen/dbselect/v1/dbselect_service_pb";
 import type { Row } from "~/gen/dbselect/v1/result_pb";
 import type { Field } from "./csv";
 import {
@@ -157,6 +158,12 @@ export async function rowAt(
   return undefined;
 }
 
+/** Imported is what an import kept: its rows, and the columns that keep less of some values than the file has. */
+export interface Imported {
+  rows: bigint;
+  cut: CutValues[];
+}
+
 /**
  * runImport sends a file's rows to one import, a request at a time, and commits it, telling how many rows the
  * database has taken. However it fails, by the database's refusal, a file that cannot be read, or signal, the import
@@ -166,7 +173,7 @@ export async function runImport(
   job: ImportJob,
   signal: AbortSignal,
   onSent: (rows: number) => void,
-): Promise<bigint> {
+): Promise<Imported> {
   const { connectionId, schema, name } = job;
   const columns = mappedColumns(job.mapping);
   const { importId } = await client.beginImport(
@@ -197,7 +204,7 @@ export async function runImport(
         onSent(Number(rowsInserted));
       }
       const done = await client.commitImport({ connectionId, importId }, { signal });
-      return done.rowsInserted;
+      return { rows: done.rowsInserted, cut: done.cut };
     }
     for await (const found of records(decode(job.file), job.layout, job.sources)) {
       for (const row of found) {
@@ -212,7 +219,7 @@ export async function runImport(
     }
     await send();
     const done = await client.commitImport({ connectionId, importId }, { signal });
-    return done.rowsInserted;
+    return { rows: done.rowsInserted, cut: done.cut };
   } catch (err) {
     // Without the signal: it is what ended the import when the customer cancelled.
     await client.cancelImport({ connectionId, importId }).catch(() => undefined);
@@ -243,7 +250,7 @@ export async function importIntoNew(
   create: () => Promise<unknown>,
   signal: AbortSignal,
   onSent: (rows: number) => void,
-): Promise<bigint> {
+): Promise<Imported> {
   await create();
   try {
     signal.throwIfAborted();

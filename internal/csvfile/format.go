@@ -57,7 +57,10 @@ type Cell struct {
 	May Kinds
 	// Tally is what it counts as, zero nothing.
 	Tally Tally
-	set   bool
+	// Style and Number are the reader's own to say more of the value by, once a page has it.
+	Style  int
+	Number float64
+	set    bool
 }
 
 // Kinds are the kinds a value may be.

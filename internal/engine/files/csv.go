@@ -24,6 +24,8 @@ type csvTable struct {
 	format format
 	// named says that a row of the format names its own columns, and so may lack one.
 	named bool
+	// added is the name it was added to its file by, empty for the file's own.
+	added string
 }
 
 // format is what a table's file is where it is not CSV.
@@ -390,6 +392,9 @@ func (t *csvTable) status() dbselectv1.OpenFile_builder {
 	if t.format != nil {
 		out.File, out.Detected = nil, nil
 		t.format.describe(t, &out)
+		if t.added != "" {
+			out.File, out.Added = asAdded(out.File, t.added), &t.added
+		}
 	} else if other := namedOtherwise(t.file.Path(), kindCSV); other != "" {
 		out.NamedOtherwise = &other
 	}
@@ -428,11 +433,13 @@ func (t *csvTable) problems(ctx context.Context) ([]*dbselectv1.FileProblem, err
 	if t.format != nil {
 		return t.issues(ctx)
 	}
+	lines := t.lines()
 	for _, p := range t.file.Stats().Problems {
 		problem := dbselectv1.FileProblem_builder{Kind: problemKinds[p.Kind].Enum(), Row: proto.Uint64(uint64(p.Row + 1)), Fields: proto.Uint32(uint32(p.Fields))}
 		err := t.file.Page(ctx, p.Row, 1, func(r *csvfile.Row) error {
 			text, all := r.Text(shownRow)
 			problem.Text, problem.Truncated = &text, proto.Bool(!all)
+			lines.at(r.Offset)
 			return nil
 		})
 		if err != nil {
@@ -440,7 +447,38 @@ func (t *csvTable) problems(ctx context.Context) ([]*dbselectv1.FileProblem, err
 		}
 		out = append(out, problem.Build())
 	}
-	return out, nil
+	return out, lines.name(ctx, out)
+}
+
+// rowLines are the lines of a file that rows begin on.
+type rowLines struct {
+	file    *csvfile.File
+	offsets []int64
+}
+
+// lines are of a file that is text. A workbook and a dBASE file have none.
+func (t *csvTable) lines() *rowLines {
+	if _, text := t.format.(*jsonFile); t.format != nil && !text {
+		return &rowLines{}
+	}
+	return &rowLines{file: t.file}
+}
+
+func (l *rowLines) at(offset int64) { l.offsets = append(l.offsets, offset) }
+
+// name gives each problem the line of the offset it was read at.
+func (l *rowLines) name(ctx context.Context, problems []*dbselectv1.FileProblem) error {
+	if l.file == nil || len(l.offsets) != len(problems) {
+		return nil
+	}
+	lines, err := l.file.Lines(ctx, l.offsets)
+	if err != nil {
+		return err
+	}
+	for i, p := range problems {
+		p.SetLine(uint64(lines[i]))
+	}
+	return nil
 }
 
 func previewCSV(ctx context.Context, path string, layout *dbselectv1.CsvLayout, limit int) (*dbselectv1.FilePreview, error) {

@@ -19,8 +19,21 @@ message DataFile {
   JsonLayout json = 3;
   WorkbookLayout workbook = 4;
   DbfLayout dbf = 5;
+  // added are tables read out of the file beside its own: of a workbook a range, of a JSON file an array inside it.
+  repeated AddedTable added = 6;
   // dump is a database's dump, whose tables are the connection's: set by the server alone, on a connection.
   bool dump = 10;
+}
+
+// AddedTable is a table read out of a file beside its own.
+message AddedTable {
+  // name is what the table is named after its file's name, and no other of the file's has.
+  string name = 1;
+  // sheet is how it is read from a workbook, and json how from a JSON file.
+  oneof layout {
+    SheetLayout sheet = 2;
+    JsonLayout json = 3;
+  }
 }
 
 // JsonRows is what of a JSON file is a row.
@@ -70,6 +83,8 @@ message SheetLayout {
   uint32 header_rows = 4;
   // fill_merged gives a merged cell's value to every cell it covers.
   bool fill_merged = 5;
+  // shown has the app put each value as Excel shows it beside the one stored, where they differ. No row is another.
+  bool shown = 6;
 }
 
 // SheetFacts are what a table's sheet is.
@@ -149,6 +164,10 @@ message CsvLayout {
 message UnopenedFile {
   string path = 1;
   string reason = 2;
+  // locked is a workbook that opens by a password, which was not given or was wrong.
+  bool locked = 3;
+  // file is how it was asked to be read, where it can be asked for again.
+  DataFile file = 4;
 }
 
 // OpenFile is a table's file as far as it has been read.
@@ -192,6 +211,8 @@ message OpenFile {
   repeated FileIssue issues = 25;
   // named_otherwise is set where the file's name says another kind than it is, "xls, holds text".
   string named_otherwise = 26;
+  // added is the AddedTable's name that the table is, empty where it is the file's own. file has it alone.
+  string added = 27;
 }
 
 // FileIssue is one kind of thing worth a look in a file.
@@ -215,6 +236,8 @@ message FileProblem {
   // issue is the FileIssue the row is of, in a file that is not CSV, and column where in the row it is.
   string issue = 6;
   string column = 7;
+  // line is the line of the file the row begins on, counted from 1, unset in a file without lines.
+  uint64 line = 8;
 }
 
 // ColumnSummary is what a column of a data file holds, over every row.

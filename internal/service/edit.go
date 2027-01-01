@@ -255,7 +255,7 @@ func (s *Service) CommitImport(ctx context.Context, req *dbselectv1.CommitImport
 	}
 	ctx, cancel := queryContext(ctx, s.store)
 	defer cancel()
-	rows, err := conn.CommitImport(ctx, req.GetImportId())
+	rows, cut, err := conn.CommitImport(ctx, req.GetImportId())
 	if err != nil {
 		return nil, importError(conn.DB, err)
 	}
@@ -263,7 +263,7 @@ func (s *Service) CommitImport(ctx context.Context, req *dbselectv1.CommitImport
 		"connection", conn.ID[:8],
 		"rows", rows,
 	)
-	return dbselectv1.CommitImportResponse_builder{RowsInserted: proto.Uint64(rows)}.Build(), nil
+	return dbselectv1.CommitImportResponse_builder{RowsInserted: proto.Uint64(rows), Cut: cut}.Build(), nil
 }
 
 func (s *Service) CancelImport(ctx context.Context, req *dbselectv1.CancelImportRequest) (*dbselectv1.CancelImportResponse, error) {

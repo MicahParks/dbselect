@@ -24,10 +24,9 @@ Each file is a table named after it, without its extension. A workbook of severa
 
 dbSelect goes by what a file holds, not only by its name. Many websites export plain text under the name `.xls`: such a file opens as text, with a warning at the head of the tab.
 
-These don't open as they are:
+`.xls`, `.xlsb`, and `.ods` workbooks don't open as they are. Save them as `.xlsx` in Excel or LibreOffice.
 
-- A workbook with a password to open it. Save a copy without the password in Excel.
-- `.xls`, `.xlsb`, and `.ods` workbooks. Save them as `.xlsx` in Excel or LibreOffice.
+If a workbook has a password to open it, dbSelect asks for it. It keeps the password in memory while the file is open, and saves it nowhere, so a [saved connection](#keep-files-as-a-connection) asks each time you connect.
 
 ### Add or close files
 
@@ -59,7 +58,7 @@ For a CSV or other text file, these are the choices:
 
 Each sheet of a workbook is a table. The sheet `Q1` of `orders.xlsx` is `orders_Q1`, and a workbook's only sheet is `orders`. Hidden sheets, rows, and columns are data, so they are shown.
 
-**#** is the sheet's own row number, so a row you find here is on the same row in Excel. A row with no cell filled is left out, and its number is skipped.
+**#** is the sheet's own row number, so a row you find here is on the same row in Excel. A row with no cell filled is left out, and its number is skipped. In a workbook that dbSelect exported it's kept: it's a result's row of `NULL`s.
 
 A cell shows the value the file stores, not the way Excel draws it:
 
@@ -71,6 +70,10 @@ A cell shows the value the file stores, not the way Excel draws it:
 | A formula                             | Its last result, as the file stores it. dbSelect calculates nothing.             |
 | An error, or a formula with no result | The error's name, such as `#N/A`, or **not calculated**. Both are `NULL` in SQL. |
 
+To see both, choose **Read as…**, then **Show each value as Excel does**. The cell then reads `0.05` with `5%` beside it. Filters, queries, and exports use the stored value.
+
+The second value is what Excel in American English shows. Where dbSelect isn't sure of it, you see only the stored value.
+
 Excel stores 19.99 as `19.989999999999998`. They are the same number to it, so dbSelect shows the shorter one.
 
 ### Choose the cells to read
@@ -80,6 +83,12 @@ dbSelect finds the header row and reads every cell in use. For a sheet laid out 
 - **Range**: only some cells, such as `B3:H1204`, or a named range or table of the workbook.
 - **Header**: the row the header starts at, and how many rows it takes. Several are joined into one name, such as `2024 Q1`. Rows above it are left out.
 - **Repeat a merged cell's value**: the value is in every cell it covers, instead of only the first.
+
+### Read two tables from one sheet
+
+A sheet may hold a second table beside the first, or below it. Choose **Add a table…** under **Table actions** (⋮), then the cells it's in, or a name the workbook gives them. The new table is named after the file and the name you give it, such as `orders_rates`.
+
+To take it away again, choose **Remove this table** in the same menu. The file isn't changed.
 
 ### Cells to check
 
@@ -91,7 +100,10 @@ Excel changes some values as it saves them, and dbSelect can't bring back what t
 - dates before 1 March 1900, which Excel counts by a day that never was
 - formulas with no stored result, and Excel's errors
 
-A workbook is unpacked before all of it can be read, so it takes longer than a CSV file of its size. The texts its cells share are held in memory, up to 512 MB. Past that, the sheet stops with an error.
+A workbook is unpacked before all of it can be read, so it takes longer than a CSV file of its size. Its size in memory is bounded:
+
+- The texts its cells share take up to 512 MB. Past that, the sheet stops with an error.
+- Sorting and comparing take about 512 MB more, for all of its sheets together.
 
 ## Read a JSON file
 
@@ -99,7 +111,7 @@ A row is an element of the file's array, or a line of a file with one value a li
 
 The columns are the keys of every row, not only of the first ones. A key that a row doesn't have reads **no field**, which isn't the same as `NULL`. Numbers keep every digit the file has.
 
-To take another array, choose **Read as…**, then an array by its path, such as `data.items`.
+To take another array, choose **Read as…**, then an array by its path, such as `data.items`. To read several of them, choose **Add a table…** under **Table actions** (⋮). Each array you add is a separate table, which SQL can join to the others.
 
 ### Nested values
 
@@ -122,6 +134,7 @@ The file names its own columns and their types. Text loses the spaces that pad i
 
 - **Memo files** (`.dbt` and `.fpt`) are read from beside the file, by the same name. If one is missing, its cells read **no memo file**, and the rest of the table opens.
 - **Deleted rows** are left out and counted, as dBASE and FoxPro do. Choose **Read as…** to show them, with a `deleted` column that tells which they are, or to show only them.
+- **Times** from FoxPro are whole seconds. It stores some of them a millisecond off, and dbSelect rounds those, as FoxPro does.
 - **#** is the record's number in the file. Deleted records keep theirs, so numbers are skipped where rows are left out.
 
 ### The encoding of its text
@@ -137,6 +150,7 @@ Values are shown as the file has them: `007` stays `007`, and `1.50` stays `1.50
 - **#** is the row's number in the file. In a CSV file, it counts from the first row under the column names. A sort or a filter doesn't change it.
 - **Search every column** shows the rows that hold the text anywhere, in upper or lower case.
 - The columns' own filters, sorting, and **WHERE** work as in any [table](/docs/tables#browse-the-rows).
+- A sort, a filter, or a search over a large file reads all of it. dbSelect shows the percent read, and **Cancel** brings back the rows you had.
 - **Go to row**, beside the pager, or <Kbd>Ctrl</Kbd>+<Kbd>G</Kbd>, goes to a row by its number.
 
 ### Rows that don't fit
@@ -145,7 +159,7 @@ No row of a CSV file is dropped. One with too many or too few fields, or with by
 
 A field a row doesn't have reads **no field**, which isn't the same as `NULL`. Fields past the last column go in columns named `extra_1`, `extra_2`, and so on.
 
-**Problems** lists these rows by kind, each as the file has it, with **Go to row**. It lists the first 500 of each kind and counts them all.
+**Problems** lists these rows by kind, each as the file has it, with the line of the file it begins on and **Go to row**. It lists the first 500 of each kind and counts them all.
 
 If a quote is never closed, everything after it is one field. dbSelect shows the rows before it and says where the quote opens. Choose **Read as…** and another **Quoting** to read past it.
 

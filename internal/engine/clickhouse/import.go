@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"database/sql/driver"
 	"fmt"
-	"strconv"
 	"strings"
 
 	"github.com/ClickHouse/clickhouse-go/v2"
@@ -29,11 +28,13 @@ type importer struct {
 	// values are each column's place in a row: the parameter, cast to the type within Nullable where the column
 	// takes NULL, since ClickHouse makes NULL of text it cannot read as a Nullable's type.
 	values []string
-	// dates are the columns that hold a date or a moment, nil for the others.
-	dates []*dated
-	batch int
-	rows  uint64
-	ended bool
+	// checkers check each column's values, nil for a column that keeps every text or refuses it.
+	checkers []*checker
+	types    []string
+	cut      []cuts
+	batch    int
+	rows     uint64
+	ended    bool
 }
 
 // inserting runs an import's statements as they are sent, past the server's asynchronous insert queue, which
@@ -70,13 +71,14 @@ func (d *DB) BeginImport(ctx context.Context, schema, name string, columns []str
 		target:  quote(schema, name),
 		columns: columns,
 		values:  make([]string, len(columns)),
+		types:   make([]string, len(columns)),
+		cut:     make([]cuts, len(columns)),
 		batch:   max(1, min(importBatch, maxParams/len(columns))),
 	}
-	declared := make([]string, len(columns))
 	for n, c := range columns {
-		declared[n], i.values[n] = types[c], place(types[c])
+		i.types[n], i.values[n] = types[c], place(types[c])
 	}
-	if i.dates, err = datedColumns(ctx, conn, declared); err != nil {
+	if i.checkers, err = checkers(ctx, conn, i.types); err != nil {
 		_ = conn.Close()
 		return nil, err
 	}
@@ -128,9 +130,6 @@ func place(typeName string) string {
 	return "?"
 }
 
-// utcOffset ends the text of a moment in UTC. ClickHouse reads no offset, but takes a moment with its zone beside it.
-const utcOffset = " +00:00"
-
 // insertBatch inserts rows in one statement. When the database refuses it, the error does not say which row was
 // at fault: its rows are inserted one at a time until one is refused. Those it keeps go with the import.
 func (i *importer) insertBatch(ctx context.Context, rows []*dbselectv1.Row) error {
@@ -162,19 +161,19 @@ func (i *importer) insert(ctx context.Context, rows []*dbselectv1.Row) error {
 			}
 			places[n] = i.values[n]
 			text := c.GetText()
-			if column := i.dates[n]; column != nil {
-				at, instant := strings.CutSuffix(text, utcOffset)
-				var err error
-				if instant && column.moment() {
-					var digits int
-					digits, err = column.digits(at)
-					places[n], text = "toDateTime64(?, "+strconv.Itoa(digits)+", 'UTC')", at
-				} else {
-					err = column.check(text)
-				}
+			if column := i.checkers[n]; column != nil {
+				at := i.rows + uint64(r) + 1
+				v, err := column.value(text)
 				if err != nil {
-					return &engine.RowError{Row: i.rows + uint64(r) + 1, Err: err}
+					return &engine.RowError{Row: at, Err: err}
 				}
+				if v.cut {
+					i.cut[n].add(at)
+				}
+				if v.place != "" {
+					places[n] = v.place
+				}
+				text = v.text
 			}
 			args = append(args, text)
 		}
@@ -192,6 +191,11 @@ func (i *importer) Commit(ctx context.Context) error {
 	columns := dialect.Columns(i.columns)
 	_, err := i.conn.ExecContext(inserting(ctx), fmt.Sprintf("INSERT INTO %s (%s) SELECT %s FROM %s", i.target, columns, columns, quote(i.staging)))
 	return i.end(err)
+}
+
+// Cut are the columns that keep less of some values than the file has.
+func (i *importer) Cut() []*dbselectv1.CutValues {
+	return cutValues(i.columns, i.types, i.cut)
 }
 
 func (i *importer) Rollback() {

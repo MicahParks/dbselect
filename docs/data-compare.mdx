@@ -50,7 +50,18 @@ Choose **Narrow** beside a table, before you compare or after **Change tables**,
 | **Source table**                             | Pairs the table with one of another name.                                             |
 | **Columns compared**                         | Leaves a column out, such as `updated_at`, or pairs it with one of another name.      |
 | **Key**                                      | Picks the columns that name one row. A table with no primary or unique key needs one. |
+| **Compare by**, **Whole rows**               | Needs no key, for a table where no columns name one row.                              |
 | **Source rows where**, **Target rows where** | Compares only the rows that match, in each database's own SQL.                        |
+
+**Whole rows** matches a row with one that is the same in every compared column, and counts repeats: 3 copies against 2 is one row only in the source. It finds no updates, and what it finds can't be synced, since no key says which row to write.
+
+To pass over small differences, add a column under **Compare as** and choose how near its values count as the same:
+
+- how far apart two numbers may be, such as `0.01`
+- how many seconds apart two dates or times may be
+- whether letter case, or the white space at the ends, counts
+
+A sync leaves values that count as the same as they are. A column of the key is always compared exactly, and so are numbers and dates when you compare whole rows.
 
 If the columns you pick as a key name two rows, that table's compare stops with an error.
 

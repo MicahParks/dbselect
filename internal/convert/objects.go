@@ -51,7 +51,7 @@ func (p *Plan) name(spec Spec) {
 		p.fits(t, "the table", t.Target)
 		for j, other := range named {
 			if i != j && one(named[i], other, p.made.TablesByCase) {
-				t.problem("%s and %s become one name in %s: give one of them another", t.Source, tables[j], p.title(p.Target))
+				t.problem("%s and %s become one name in %s: give one of them another", t.Source, tables[j], title(p.Target.DB))
 				break
 			}
 		}
@@ -69,7 +69,7 @@ func (p *Plan) name(spec Spec) {
 			p.fits(t, "the column", c.Target)
 			for j := range i {
 				if one(names[i], names[j], p.made.ColumnsByCase) {
-					t.problem("%s and %s become one name in %s: give one of them another", sources[j], c.Source, p.title(p.Target))
+					t.problem("%s and %s become one name in %s: give one of them another", sources[j], c.Source, title(p.Target.DB))
 					break
 				}
 			}
@@ -86,7 +86,7 @@ func (p *Plan) fits(t *Table, what, name string) {
 		if p.made.NameBytes {
 			unit = "bytes"
 		}
-		t.problem("%s %s has a name of %d %s, and %s takes %d: give it a shorter one", what, name, length, unit, p.title(p.Target), p.made.NameLength)
+		t.problem("%s %s has a name of %d %s, and %s takes %d: give it a shorter one", what, name, length, unit, title(p.Target.DB), p.made.NameLength)
 	}
 }
 
@@ -315,7 +315,7 @@ func (p *Plan) objects(ctx context.Context, t *Table, names *namer) {
 				Name: new(names.give("", c.GetName(), t.Target, nil, "check")), Kind: c.GetKind().Enum(), Check: new(check),
 			}.Build(), "")
 		case dbselectv1.ConstraintKind_CONSTRAINT_KIND_EXCLUSION:
-			left("exclusion constraint", c.GetName(), p.title(p.Target)+" is given none", c.GetDefinition())
+			left("exclusion constraint", c.GetName(), title(p.Target.DB)+" is given none", c.GetDefinition())
 		case dbselectv1.ConstraintKind_CONSTRAINT_KIND_FOREIGN_KEY:
 			key, references, why := p.reference(t, c)
 			if why != "" {
@@ -324,14 +324,14 @@ func (p *Plan) objects(ctx context.Context, t *Table, names *namer) {
 			}
 			key.SetName(names.give("", c.GetName(), t.Target, key.GetColumns(), "fkey"))
 			if key.GetOnDelete() != "" && p.made.OneCascade && !p.cascades.add(references, t.Target) {
-				left("on delete", c.GetName(), p.title(p.Target)+" lets no delete reach one table by two ways, or its own", "ON DELETE "+key.GetOnDelete())
+				left("on delete", c.GetName(), title(p.Target.DB)+" lets no delete reach one table by two ways, or its own", "ON DELETE "+key.GetOnDelete())
 				key.SetOnDelete("")
 				constraint("foreign key", key, references)
 				continue
 			}
 			constraint("foreign key", key, references)
 			if action := engine.DeleteAction(c); action != "NO ACTION" && key.GetOnDelete() == "" && action != "RESTRICT" {
-				left("on delete", c.GetName(), "a foreign key of "+p.title(p.Target)+" cannot "+action, "ON DELETE "+action)
+				left("on delete", c.GetName(), "a foreign key of "+title(p.Target.DB)+" cannot "+action, "ON DELETE "+action)
 			}
 			for _, word := range []string{"ON UPDATE CASCADE", "ON UPDATE SET NULL", "ON UPDATE SET DEFAULT", "DEFERRABLE"} {
 				if at := strings.Index(strings.ToUpper(c.GetDefinition()), word); at >= 0 && !strings.Contains(strings.ToUpper(c.GetDefinition()), "NOT "+word) {
@@ -436,7 +436,7 @@ func (p *Plan) tooWide(t *Table, columns []string) string {
 	if sum <= p.made.IndexBytes {
 		return ""
 	}
-	return fmt.Sprintf("its columns hold up to %d bytes, and %s indexes %d", sum, p.title(p.Target), p.made.IndexBytes)
+	return fmt.Sprintf("its columns hold up to %d bytes, and %s indexes %d", sum, title(p.Target.DB), p.made.IndexBytes)
 }
 
 // reference is a foreign key between two tables converted.
@@ -498,7 +498,7 @@ func (c cascades) add(from, to string) bool {
 func (p *Plan) comments(t *Table) []*dbselectv1.TableChange {
 	if !engine.Has(p.Target.DB, dbselectv1.Capability_CAPABILITY_ALTER_COMMENTS) {
 		if t.from.GetComment() != "" || slices.ContainsFunc(t.copied(), func(c *Column) bool { return c.details.GetComment() != "" }) {
-			t.Left = append(t.Left, Left{Kind: "comments", Name: t.Source, Table: t.Source, Why: p.title(p.Target) + " keeps no comments"})
+			t.Left = append(t.Left, Left{Kind: "comments", Name: t.Source, Table: t.Source, Why: title(p.Target.DB) + " keeps no comments"})
 		}
 		return nil
 	}
@@ -534,7 +534,7 @@ func (p *Plan) condition(t *Table, condition string) (check, why string) {
 	if same {
 		return condition, ""
 	}
-	why = "it is written in SQL " + p.title(p.Target) + " may not have"
+	why = "it is written in SQL " + title(p.Target.DB) + " may not have"
 	if e := p.parse(condition, columns); e != nil {
 		w := p.writer(t)
 		if check = w.condition(e); w.failed == "" {
@@ -552,7 +552,7 @@ func (p *Plan) fallback(t *Table, c *Column) {
 		return
 	}
 	e := p.parse(text, nil)
-	why := "it is written in SQL " + p.title(p.Target) + " may not have"
+	why := "it is written in SQL " + title(p.Target.DB) + " may not have"
 	switch {
 	case e != nil && (e.op == opSequence || e.op == opNull):
 		return

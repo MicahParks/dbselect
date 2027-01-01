@@ -20,6 +20,8 @@ import { faTableList } from "@fortawesome/sharp-solid-svg-icons/faTableList";
 import { faTableRows } from "@fortawesome/sharp-solid-svg-icons/faTableRows";
 import { faTerminal } from "@fortawesome/sharp-solid-svg-icons/faTerminal";
 import { faTriangleExclamation } from "@fortawesome/sharp-solid-svg-icons/faTriangleExclamation";
+import { faMinus } from "@fortawesome/sharp-solid-svg-icons/faMinus";
+import { faPlus } from "@fortawesome/sharp-solid-svg-icons/faPlus";
 import { faXmark } from "@fortawesome/sharp-solid-svg-icons/faXmark";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useQuery } from "@tanstack/react-query";
@@ -34,6 +36,7 @@ import { compareFiles, compareWithFile } from "~/compare/files";
 import { DefinitionPane } from "~/dump/definition";
 import { partialWhy, tableOf, unfinished, useDump } from "~/dump/model";
 import { useFileActions } from "~/files/actions";
+import { AddTableDialog, addsFrom } from "~/files/add-table-dialog";
 import { ColumnStatistics } from "~/files/column-statistics";
 import { FileFacts } from "~/files/file-facts";
 import {
@@ -69,6 +72,7 @@ import { openDocument, openDump } from "~/tools/open";
 import { relationIcons } from "~/workspace/catalog";
 import { useWorkspace } from "~/workspace/context";
 import { compareHref, diagramHref, tabHref } from "~/workspace/store";
+import { convertsFrom } from "~/convert/source";
 import { TargetDialog } from "~/convert/target-dialog";
 import type { Route } from "./+types/table";
 
@@ -198,8 +202,10 @@ function Described({ relation: r }: { relation: RelationDetails }) {
   const dumpedTable = dump && tableOf(dump, schema, name);
   // A search of every table of a dump leads here with what it searched for.
   const { state: sent } = useLocation() as { state: { search?: string } | null };
-  const fileActions = useFileActions(schema, name, file?.file?.path ?? "");
+  const fileActions = useFileActions(schema, name, file);
   const [readingAs, setReadingAs] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const adds = file ? addsFrom(file) : "";
   const [found, setFound] = useState<Found | null>(null);
   // A file's columns are what all of it holds, so they are read again once it is read to its end.
   const reading = file !== undefined && !file.done && file.error === "";
@@ -272,7 +278,7 @@ function Described({ relation: r }: { relation: RelationDetails }) {
 
   // A table is converted from here, its source's side: the dialog picks the database it is made in.
   const converts =
-    can(connection, Capability.CONVERT) &&
+    convertsFrom(connection) &&
     (r.kind === RelationKind.TABLE || r.kind === RelationKind.PARTITIONED_TABLE);
   const [converting, setConverting] = useState(false);
   const openTestData = useOpenTestData(connection);
@@ -298,6 +304,8 @@ function Described({ relation: r }: { relation: RelationDetails }) {
         .then(() => notify(`Opened ${fileName(file?.file?.path ?? "")} again`))
         .catch((err: unknown) => notify(errorMessage(err), "danger", 6000)),
     close: fileActions.close,
+    "add-table": () => setAdding(true),
+    ...(fileActions.remove ? { "remove-table": fileActions.remove } : {}),
   };
 
   useCommands((): Command[] => {
@@ -376,7 +384,7 @@ function Described({ relation: r }: { relation: RelationDetails }) {
               keywords: "diff difference rows sync another schema staging production",
               run: file ? compareFile : compareData,
             },
-            ...(file || inDump
+            ...(file
               ? []
               : [
                   {
@@ -402,6 +410,19 @@ function Described({ relation: r }: { relation: RelationDetails }) {
               keywords: "delimiter encoding header quote csv range sheet array nested deleted",
               run: () => setReadingAs(true),
             },
+            ...(adds === ""
+              ? []
+              : [
+                  {
+                    id: "table:add-table",
+                    group,
+                    label: "Add a table from this file…",
+                    detail: `of ${adds}`,
+                    icon: faPlus,
+                    keywords: "named range cells array json sheet",
+                    run: () => setAdding(true),
+                  },
+                ]),
             {
               id: "table:close-file",
               group,
@@ -551,8 +572,8 @@ function Described({ relation: r }: { relation: RelationDetails }) {
               </span>
             </wa-dropdown-item>
           )}
-          {compares && !file && !inDump && (
-            <wa-dropdown-item value="compare-file">
+          {compares && !file && (
+            <wa-dropdown-item value="compare-file" disabled={unread !== ""}>
               <FontAwesomeIcon slot="icon" icon={faFileCsv} fixedWidth />
               Compare with a file…
               <span slot="details" className="text-quiet">
@@ -569,6 +590,24 @@ function Described({ relation: r }: { relation: RelationDetails }) {
                   {readAsWords[kindOf(file)]}
                 </span>
               </wa-dropdown-item>
+              {adds !== "" && (
+                <wa-dropdown-item value="add-table">
+                  <FontAwesomeIcon slot="icon" icon={faPlus} fixedWidth />
+                  Add a table…
+                  <span slot="details" className="text-quiet">
+                    of {adds}
+                  </span>
+                </wa-dropdown-item>
+              )}
+              {fileActions.remove && (
+                <wa-dropdown-item value="remove-table">
+                  <FontAwesomeIcon slot="icon" icon={faMinus} fixedWidth />
+                  Remove this table
+                  <span slot="details" className="text-quiet">
+                    the file is not touched
+                  </span>
+                </wa-dropdown-item>
+              )}
               <wa-dropdown-item value="reopen">
                 <FontAwesomeIcon slot="icon" icon={faArrowsRotate} fixedWidth />
                 Open it again
@@ -663,6 +702,15 @@ function Described({ relation: r }: { relation: RelationDetails }) {
             onClose={() => setReadingAs(false)}
             onRead={fileActions.readAs}
           />
+          {adds !== "" && (
+            <AddTableDialog
+              file={file}
+              among={fileActions.among}
+              open={adding}
+              onClose={() => setAdding(false)}
+              onAdd={fileActions.add}
+            />
+          )}
         </>
       )}
       {converts && (

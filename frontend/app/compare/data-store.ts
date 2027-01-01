@@ -32,7 +32,8 @@ interface Asked {
 
 /**
  * DataState is one data compare as the customer left it: what to compare, the compare itself, what is checked
- * of it, and the sync. It is held in memory alone, since all of it is the customer's data or says what it is.
+ * of it, and the sync. It is held in memory alone, since all of it is the customer's data or says what it is, but for
+ * the names the narrowing is made of, which a reload of the page keeps.
  */
 export interface DataState {
   narrowing: Narrowing;
@@ -87,12 +88,41 @@ export function rowsKey(compareId: string, table?: number, kind?: Listed): unkno
   return ["data-rows", compareId, table, kind].filter((part) => part !== undefined);
 }
 
+const keyOf = (place: string) => `dbselect:data-compare:${place}`;
+
+/** keepNarrowing keeps how a compare's tables are paired over a reload, but no condition: one holds values. */
+function keepNarrowing(place: string, narrowing: Narrowing): void {
+  try {
+    const names = Object.fromEntries(
+      Object.entries(narrowing).map(([target, n]) => [
+        target,
+        { ...n, sourceWhere: "", targetWhere: "" },
+      ]),
+    );
+    if (Object.keys(names).length === 0) {
+      sessionStorage.removeItem(keyOf(place));
+    } else {
+      sessionStorage.setItem(keyOf(place), JSON.stringify(names));
+    }
+  } catch {
+    // Storage may be off or full: the pairs are then picked again.
+  }
+}
+
+function keptNarrowing(place: string): Narrowing {
+  try {
+    return JSON.parse(sessionStorage.getItem(keyOf(place)) ?? "{}") as Narrowing;
+  } catch {
+    return {};
+  }
+}
+
 /**
  * DataCompare is one data compare and what runs for it. It lives outside the screen that draws it, so a compare
  * or a sync under way goes on while another tab is shown, and coming back finds everything as it was left.
  */
 export class DataCompare {
-  private state = initial;
+  private state: DataState;
   private listeners = listenerSet();
   private sides: Sides | undefined;
   private reading: AbortController | undefined;
@@ -100,12 +130,20 @@ export class DataCompare {
   // A sync that the page's closing would stop asks first, as pending changes do.
   private askFirst = (event: BeforeUnloadEvent) => event.preventDefault();
 
+  constructor(private readonly place: string) {
+    const narrowing = keptNarrowing(place);
+    this.state = { ...initial, narrowing, folds: Object.keys(narrowing) };
+  }
+
   subscribe = this.listeners.subscribe;
 
   snapshot = (): DataState => this.state;
 
   set(change: Partial<DataState>): void {
     this.state = { ...this.state, ...change };
+    if (change.narrowing) {
+      keepNarrowing(this.place, change.narrowing);
+    }
     this.listeners.notify();
   }
 
@@ -340,7 +378,7 @@ export function placeOf(connectionId: string, tabId: string, table = ""): string
 export function dataCompare(place: string): DataCompare {
   let found = stores.get(place);
   if (!found) {
-    found = new DataCompare();
+    found = new DataCompare(place);
     stores.set(place, found);
   }
   return found;
@@ -351,6 +389,7 @@ function forget(gone: (place: string, store: DataCompare) => boolean): void {
     if (gone(place, store)) {
       store.release();
       stores.delete(place);
+      keepNarrowing(place, {});
     }
   }
 }

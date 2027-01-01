@@ -15,6 +15,7 @@ import {
   type OpenFile,
 } from "~/gen/dbselect/v1/files_pb";
 import { formatCount } from "~/lib/text";
+import { jsonOf } from "./model";
 import { Hint, ReadAsFrame, type ReadAsProps } from "./read-as-frame";
 
 /** EVERY_LEVEL is more levels than nested objects have. */
@@ -26,20 +27,30 @@ function holds({ elements, objects }: JsonArray): string {
   return `${formatCount(what)} ${name}${what === 1n ? "" : "s"}`;
 }
 
+/** ArrayOptions are the arrays inside a file, each by its path and what it holds. */
+export function ArrayOptions({ arrays }: { arrays: readonly JsonArray[] }) {
+  return arrays.map((array) => (
+    <wa-option key={array.path} value={array.path} label={`${array.path} · ${holds(array)}`}>
+      <span className="mono">{array.path}</span> · {holds(array)}
+    </wa-option>
+  ));
+}
+
 /** JsonForm is how a JSON file's rows are found, and whether nested objects are columns. */
 export function JsonForm({ file, onClose, onRead }: ReadAsProps<OpenFile>) {
   const path = file.file?.path ?? "";
-  const read = (of = file.file?.json) => ({
+  const read = (of = jsonOf(file)) => ({
     rows: of?.rows ?? JsonRows.ARRAY,
     path: of?.path ?? "",
     levels: of?.levels ?? 0,
   });
   const current = read();
-  const detected = read(file.detectedJson);
+  // A table added to the file is always read as it was asked for.
+  const detected = file.added === "" ? read(file.detectedJson) : current;
   const [draft, setDraft] = useState(current);
   const same = (a: typeof draft, b: typeof draft) =>
     a.rows === b.rows && a.levels === b.levels && (a.rows !== JsonRows.INSIDE || a.path === b.path);
-  const { rows: found } = detected;
+  const found = file.detectedJson?.rows ?? JsonRows.ARRAY;
   const lines = found === JsonRows.LINES || found === JsonRows.VALUES;
   const one = found === JsonRows.INSIDE || found === JsonRows.OBJECT;
   const choices = [
@@ -74,7 +85,7 @@ export function JsonForm({ file, onClose, onRead }: ReadAsProps<OpenFile>) {
   return (
     <ReadAsFrame
       shown={asked}
-      asked={same(draft, detected) ? create(DataFileSchema, { path }) : asked}
+      asked={file.added === "" && same(draft, detected) ? create(DataFileSchema, { path }) : asked}
       detected={same(draft, detected)}
       changed={!same(draft, current)}
       onDetected={() => setDraft(detected)}
@@ -104,15 +115,7 @@ export function JsonForm({ file, onClose, onRead }: ReadAsProps<OpenFile>) {
           value={draft.path}
           onInput={(e) => setDraft((d) => ({ ...d, path: String((e.target as WaSelect).value) }))}
         >
-          {file.arrays.map((array) => (
-            <wa-option
-              key={array.path}
-              value={array.path}
-              label={`${array.path} · ${holds(array)}`}
-            >
-              <span className="mono">{array.path}</span> · {holds(array)}
-            </wa-option>
-          ))}
+          <ArrayOptions arrays={file.arrays} />
           <span slot="hint">What is outside it is not in this table.</span>
         </wa-select>
       )}

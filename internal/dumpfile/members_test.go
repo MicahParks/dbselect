@@ -164,26 +164,46 @@ func TestFolders(t *testing.T) {
 
 // TestFolderStopped stops the read through a folder: a table not read by then waits for no one, and is read on with.
 func TestFolderStopped(t *testing.T) {
-	long := strings.Repeat("1\t"+strings.Repeat("x", 100)+"\n", 400_000) + "\\.\n\n\n"
-	d, err := Open(folderOf(t, map[string]string{"toc.dat": string(besideList("1.dat", "2.dat")), "1.dat": long, "2.dat": copiedRows}))
+	const rows = 100_000
+	long := strings.Repeat("1\t"+strings.Repeat("x", 100)+"\n", rows) + "\\.\n\n\n"
+	files, names := map[string]string{}, []string(nil)
+	for i := range 2 * memberReaders {
+		names = append(names, fmt.Sprintf("%d.dat", i+1))
+		files[names[i]] = long
+	}
+	names, files["99.dat"] = append(names, "99.dat"), copiedRows
+	files["toc.dat"] = string(besideList(names...))
+	d, err := Open(folderOf(t, files))
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer d.Close()
 	d.SetReading(false)
-	last := d.Tables()[1]
-	if s := d.Status(); s.State != Stopped {
-		t.Skipf("the read ended before it could be stopped: %d", s.State)
+	last := d.Tables()[len(names)-1]
+	before := d.Status()
+	if before.State != Stopped {
+		t.Skipf("the read ended before it could be stopped: %d", before.State)
 	}
 	if err := last.Ready(t.Context()); !errors.Is(err, ErrStopped) || last.Status().State != TableNotReached {
 		t.Errorf("a table after the stop: %v, state %d", err, last.Status().State)
 	}
-	if more, err := d.Grown(t.Context(), 2); more || err != nil {
+	if more, err := d.Grown(t.Context(), len(names)); more || err != nil {
 		t.Errorf("the list grows: %v, %v", more, err)
 	}
+	for i, s := range d.Status().Tables {
+		if s.Rows != before.Tables[i].Rows {
+			t.Errorf("%s was read on once stopped: %d rows, then %d", s.Name, before.Tables[i].Rows, s.Rows)
+		}
+	}
 	d.SetReading(true)
-	if s := ended(t, d); s.State != Whole || s.Tables[0].Rows != 400_000 || s.Tables[1].Rows != 2 || s.Read != s.Size {
-		t.Errorf("read on, it is in state %d, with %d and %d rows, %d of %d bytes", s.State, s.Tables[0].Rows, s.Tables[1].Rows, s.Read, s.Size)
+	s := ended(t, d)
+	if s.State != Whole || s.Read != s.Size {
+		t.Errorf("read on, it is in state %d, %d of %d bytes", s.State, s.Read, s.Size)
+	}
+	for i, table := range s.Tables {
+		if want := int64(rows); table.Rows != want && (i < len(names)-1 || table.Rows != 2) {
+			t.Errorf("table %d has %d rows", i, table.Rows)
+		}
 	}
 }
 

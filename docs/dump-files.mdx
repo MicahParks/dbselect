@@ -1,4 +1,4 @@
-Open a database dump and look inside it, with no server and nothing restored. Browse its tables, query them with SQL, and compare them with a live database. dbSelect only reads the file: nothing in it runs, and it's never changed.
+Open a database dump and look inside it, with no server and nothing restored. Browse its tables, query them with SQL, compare them, and make them in a database. dbSelect only reads the file: nothing in it runs, and it's never changed.
 
 ## Open a dump
 
@@ -6,7 +6,8 @@ A dump opens the way a [CSV file](/docs/csv-files) does, from any screen, as a s
 
 - Press <Kbd>Ctrl</Kbd>+<Kbd>K</Kbd> and choose **Open a database dump…**, or press <Kbd>Ctrl</Kbd>+<Kbd>O</Kbd>.
 - To open a folder `pg_dump -Fd` wrote, choose **Open a dump folder…** in the same place. Its `toc.dat` opens it too.
-- In the desktop app, drop the file or the folder on the window.
+- In the desktop app, drop the file or the folder on the window. A `.dump` file also opens with your system's **Open with**.
+- To save the dump as a connection, choose **Database dump** under **New connection**, and give its file or folder.
 - In the **Restore** dialog, choose **Look inside it first**. After a dump, choose **Open the dump** to check that it's whole.
 
 ### What opens
@@ -95,12 +96,30 @@ Compare the dump with the live database, and write only the rows you choose.
 
 For several tables at once, choose **Compare data…** in the live database's connection menu, and pick the dump as the **Source**.
 
-A dump is compared with a live database's tables, not with a CSV file or another dump.
-
 <Note>
   Comparing and exporting every row are off until the whole dump is read, since only its end says
   whether it's complete.
 </Note>
+
+## Compare it with a file
+
+See what changed between two dumps, or between a dump and a CSV, Excel, JSON, or dBASE file. Neither side is written.
+
+1. Open the table in the dump and choose **Compare with a file…** under its **Table actions** (⋮).
+2. Give the path of the other dump or the file.
+3. Choose **Compare**. **Save report…** writes every difference to a CSV file.
+
+Values are compared as the dump's column types, so `1.50` in a dump is equal to `1.5` in a file. The columns that name a row, and the ways to compare them, are those of [two files](/docs/csv-files#compare-a-file).
+
+## Make its tables in a database
+
+Convert the dump's tables into any database that [convert](/docs/convert) writes to, with no server of the dump's own.
+
+1. Open a connection to the database you want the tables in.
+2. In the dump's workspace, choose **Convert to a database…** in the connection menu, and pick that connection.
+3. Check, convert, and prove the tables, [as for any database](/docs/convert#convert-a-database).
+
+To bring back a PostgreSQL dump into PostgreSQL whole, with its functions and rights, [restore it](/docs/dump-and-restore) instead.
 
 ## What stays on your machine
 

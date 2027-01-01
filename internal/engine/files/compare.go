@@ -207,7 +207,7 @@ func (t *csvTable) malformed(r *csvfile.Row, fields int) string {
 
 func (d *DB) MatchWritten(ctx context.Context, table string, other engine.WrittenSource, theirs string, how engine.WrittenMatch, progress func(done float64)) (*engine.WrittenMatched, error) {
 	if _, dump := other.(*dumpSchema); dump {
-		return nil, errDumpBesideFile
+		return match(ctx, d, table, other, theirs, how, progress)
 	}
 	o, ok := other.(*DB)
 	if !ok {

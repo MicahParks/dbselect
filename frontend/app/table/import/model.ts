@@ -1,6 +1,7 @@
 import { detectDelimiter, parseCsv, type Field } from "./csv";
 import { jsonText, parseJson, type JsonRecord } from "./json";
-import type { ParquetColumn } from "~/gen/dbselect/v1/dbselect_service_pb";
+import type { CutValues, ParquetColumn } from "~/gen/dbselect/v1/dbselect_service_pb";
+import { formatCount } from "~/lib/text";
 import { addValue, noValues, type Values } from "./types";
 
 type Format = "csv" | "json" | "parquet";
@@ -223,4 +224,10 @@ export function toCells(
     }
   });
   return cells;
+}
+
+/** cutText tells one column whose values lost digits, or a time of day, as they were stored. */
+export function cutText({ column, dataType, count, firstRow }: CutValues): string {
+  const values = count === 1n ? "1 value" : `${formatCount(count)} values`;
+  return `${column}, ${dataType}: ${values}, ${count === 1n ? "in" : "the first in"} row ${formatCount(firstRow)}`;
 }

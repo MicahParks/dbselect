@@ -166,7 +166,8 @@ func (c *Column) number(v []byte) Issue {
 		return IssueUnreadable
 	}
 	if c.holds.Kind == engine.KindFloat {
-		if f, err := strconv.ParseFloat(string(v), 64); err == nil && c.holds.Bits == 32 && math.Abs(f) > math.MaxFloat32 {
+		// The greatest float of 32 bits is written 3.4028235e+38, which is past it at 64.
+		if _, err := strconv.ParseFloat(string(v), 32); c.holds.Bits == 32 && errors.Is(err, strconv.ErrRange) {
 			return IssueRange
 		}
 		return unlike(rounded, true)
@@ -598,7 +599,11 @@ func (p *Plan) selects(t *Table, columns []*Column) (engine.DataStatement, []eng
 			names[i] = read[i].Read(names[i])
 		}
 	}
-	return engine.DataStatement{SQL: "SELECT " + strings.Join(names, ", ") + " FROM " + from + t.where()}, read
+	rows := &engine.DataRows{Table: t.Source, Where: strings.TrimSpace(t.Where)}
+	for _, c := range columns {
+		rows.Columns = append(rows.Columns, c.Source)
+	}
+	return engine.DataStatement{SQL: "SELECT " + strings.Join(names, ", ") + " FROM " + from + t.where(), Rows: rows}, read
 }
 
 func (t *Table) where() string {
@@ -674,6 +679,10 @@ func (p *Plan) check(ctx context.Context, reader engine.DataReader, t *Table, ou
 	}
 	for _, s := range scans {
 		out.Findings = append(out.Findings, s.found(p)...)
+	}
+	if _, only := reader.(engine.RowsOnly); only {
+		// What keys and references SQL alone would count is told by the target, as it makes them.
+		return nil
 	}
 	if err := p.twice(ctx, reader, t, out); err != nil {
 		return err

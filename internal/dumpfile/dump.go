@@ -67,9 +67,9 @@ type Dump struct {
 	news    chan struct{}
 	waiting int
 	paused  bool
-	// resting is the read standing still, as paused asks.
-	resting bool
-	closed  bool
+	// readers are the reads through the dump and its tables, and resting how many of them stand still, as paused asks.
+	readers, resting int
+	closed           bool
 
 	state State
 	err   error
@@ -305,6 +305,7 @@ func Open(path string) (*Dump, error) {
 }
 
 func (d *Dump) background(read func() error) {
+	d.readers++
 	d.reads.Go(func() { d.finish(read()) })
 }
 
@@ -378,7 +379,7 @@ func (d *Dump) SetReading(reading bool) {
 	}
 	soon, cancel := context.WithTimeout(d.ctx, stopWait)
 	defer cancel()
-	_ = d.wait(soon, func() (bool, error) { return d.resting || !d.paused || d.state != Reading, nil })
+	_ = d.wait(soon, func() (bool, error) { return d.resting >= d.readers || !d.paused || d.state != Reading, nil })
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	if d.paused && d.state == Reading {
@@ -389,13 +390,22 @@ func (d *Dump) SetReading(reading bool) {
 
 // unlessStopped waits while the read is stopped.
 func (d *Dump) unlessStopped() error {
-	return d.wait(d.ctx, func() (bool, error) {
-		if d.resting != d.paused {
-			d.resting = d.paused
-			d.wake()
+	still := false
+	return d.wait(d.ctx, func() (bool, error) { return d.goesOn(&still), nil })
+}
+
+// goesOn reports a reader that is not to stand still, which it keeps count of by still. It is called under the lock.
+func (d *Dump) goesOn(still *bool) bool {
+	if *still != d.paused {
+		*still = d.paused
+		if d.paused {
+			d.resting++
+		} else {
+			d.resting--
 		}
-		return !d.paused, nil
-	})
+		d.wake()
+	}
+	return !d.paused
 }
 
 // cutShort turns a dump taken for whole into one that is not, by a table that is not. It is called under the lock.
@@ -410,6 +420,7 @@ func (d *Dump) finish(err error) {
 	changed := d.source.changed()
 	d.mu.Lock()
 	defer d.mu.Unlock()
+	d.readers--
 	d.reading(nil)
 	switch {
 	case d.closed || errors.Is(err, context.Canceled):

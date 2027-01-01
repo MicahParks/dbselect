@@ -40,6 +40,10 @@ type Cell struct {
 	Text   []byte
 	// Early is a date that Excel counts by a day that never was.
 	Early bool
+	// Style and Value are a number's as the file has them, a date's among them: Book.Shown is that as Excel shows it.
+	// Style is below zero where the cell is no number.
+	Style int
+	Value float64
 }
 
 // Row is a row of a sheet, whose cells hold until the next is read.
@@ -219,7 +223,7 @@ func (r *Reader) cell(row *Row, column, style int, kind string) error {
 			if e.Name.Local == "c" {
 				if !has || len(r.value) == 0 && kind != "inlineStr" && kind != "str" {
 					if formula {
-						r.add(row, Cell{Column: column, Kind: Uncalculated}, nil)
+						r.add(row, Cell{Column: column, Kind: Uncalculated, Style: -1}, nil)
 					}
 					return nil
 				}
@@ -239,7 +243,7 @@ func (r *Reader) add(row *Row, c Cell, span *[2]int) {
 
 // finish makes the cell of what was read of it: its value, or the text that is in Buf from a place on.
 func (r *Reader) finish(row *Row, column, style int, kind string, from int) error {
-	c := Cell{Column: column}
+	c := Cell{Column: column, Style: -1}
 	put := func(text []byte) {
 		row.Buf = append(row.Buf, text...)
 		r.add(row, c, &[2]int{from, len(row.Buf)})
@@ -286,12 +290,13 @@ func (r *Reader) finish(row *Row, column, style int, kind string, from int) erro
 }
 
 func (r *Reader) number(row *Row, column, style, from int) error {
-	c := Cell{Column: column, Kind: Number}
+	c := Cell{Column: column, Kind: Number, Style: style}
 	v := bytes.TrimSpace(r.value)
 	n, err := strconv.ParseFloat(string(v), 64)
+	c.Value = n
 	if err != nil && !errors.Is(err, strconv.ErrRange) || !numeric(v) {
 		// It is kept as what is there.
-		c.Kind = Text
+		c.Kind, c.Style = Text, -1
 		row.Buf = append(row.Buf, r.value...)
 		r.add(row, c, &[2]int{from, len(row.Buf)})
 		return nil

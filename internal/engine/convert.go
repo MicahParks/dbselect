@@ -106,11 +106,10 @@ func (t ColumnType) Cut(text []byte) []byte {
 	return text[:bytes]
 }
 
-// Converter is an engine whose tables are made in another database, and that takes another's.
-type Converter interface {
+// ConvertSource is what a conversion reads: a Converter, or a dump of one's database.
+type ConvertSource interface {
 	DataComparer
-	SchemaComparer
-	BulkLoader
+	Comparison() Comparison
 	// ColumnType reads a type as a column declares it, by any of the names the engine takes for it. ok is false for
 	// a type the engine does not have, or one whose values the app does not write.
 	ColumnType(declared string) (t ColumnType, column DataColumn, ok bool)
@@ -119,11 +118,33 @@ type Converter interface {
 	Carry(c DataColumn) (t ColumnType, column DataColumn, as string, ok bool)
 	// Folded are a schema's text columns whose values are compared without their case, as table and column.
 	Folded(ctx context.Context, schema string) (map[[2]string]bool, error)
-	// Convert reads what the database holds that a table made in it must fit.
-	Convert(ctx context.Context, schema string) (*ConvertTarget, error)
 	// Remains lists what a schema holds beyond its tables and their columns, keys, and indexes: its views,
 	// routines, triggers, and sequences, each with its source.
 	Remains(ctx context.Context, schema string) ([]Remainder, error)
+}
+
+// Converter is an engine whose tables are made in another database, and that takes another's.
+type Converter interface {
+	ConvertSource
+	SchemaComparer
+	BulkLoader
+	// Convert reads what the database holds that a table made in it must fit.
+	Convert(ctx context.Context, schema string) (*ConvertTarget, error)
+}
+
+// ConvertTypes is what a Converter knows of its engine's types with no server to ask.
+type ConvertTypes interface {
+	Comparison() Comparison
+	DataDialect() DataDialect
+	ColumnType(declared string) (t ColumnType, column DataColumn, ok bool)
+	Carry(c DataColumn) (t ColumnType, column DataColumn, as string, ok bool)
+}
+
+// ConvertedDump is a DumpFile whose tables are made in a database.
+type ConvertedDump interface {
+	DumpFile
+	// ConvertSource is a schema of the dump. It waits for the dump to be read, and is an error where it is not.
+	ConvertSource(ctx context.Context, schema string) (ConvertSource, error)
 }
 
 // Remainder is an object a conversion leaves behind.

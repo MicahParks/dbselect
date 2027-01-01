@@ -45,12 +45,19 @@ export async function openDumps(
   return { opened, refused };
 }
 
-/** openDumpFile opens the one file asked for as a dump, and answers where it is then shown. */
-export async function openDumpFile(path: string): Promise<string> {
+/** findDump refuses a path that is no dump, by what there is at it. */
+export async function findDump(path: string): Promise<void> {
   const { paths } = await client.findDumps({ paths: [path] });
   if (paths.length === 0) {
-    throw new Error(`${fileName(path)} does not read as a dump of PostgreSQL, MySQL, or MariaDB`);
+    throw new Error(
+      `${fileName(path)} is not there, or does not read as a dump of PostgreSQL, MySQL, or MariaDB`,
+    );
   }
+}
+
+/** openDumpFile opens the one file asked for as a dump, and answers where it is then shown. */
+export async function openDumpFile(path: string): Promise<string> {
+  await findDump(path);
   const connection = await connectDump(path);
   await refreshSession();
   rememberConnection(connection.id);

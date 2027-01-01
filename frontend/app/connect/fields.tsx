@@ -431,6 +431,39 @@ export function FileField({ draft, set }: FieldsProps) {
   );
 }
 
+/** DumpField is a connection to one database dump: its file or its folder, on the machine dbSelect runs on. */
+export function DumpField({ draft, set }: FieldsProps) {
+  const browseFolder = async () => {
+    const folder = await desktop()?.pickFolder();
+    if (folder) {
+      set({ files: folder });
+    }
+  };
+  return (
+    <div className="wa-stack wa-gap-xs">
+      <FilePath
+        kind="dump"
+        label="Dump file or folder"
+        placeholder="~/backups/shop.sql.gz"
+        value={draft.files}
+        onChange={(files) => set({ files })}
+      />
+      <span className="text-quiet" style={{ fontSize: "var(--wa-font-size-s)" }}>
+        A path on this machine, to what pg_dump, mysqldump, or mariadb-dump wrote: a .sql file,
+        compressed or not, an archive (-Fc), or the folder of a directory dump (-Fd). It is read
+        only, and no database is needed.
+      </span>
+      {desktop()?.pickFolder && (
+        <div>
+          <wa-button size="s" appearance="plain" onClick={() => void browseFolder()}>
+            <FontAwesomeIcon icon={faFolderOpen} /> Pick a dump folder…
+          </wa-button>
+        </div>
+      )}
+    </div>
+  );
+}
+
 /** FilesField is a connection to data files: their paths, one a line, on the machine dbSelect runs on. */
 export function FilesField({ draft, set }: FieldsProps) {
   const browse = async () => {
@@ -454,7 +487,8 @@ export function FilesField({ draft, set }: FieldsProps) {
       >
         <span slot="hint">
           One path a line, on this machine. Each file is a table, and each sheet of a workbook,
-          opened read-only: dbSelect never writes to it. A database dump is a connection by itself.
+          opened read-only: dbSelect never writes to it. A database dump is a choice of its own
+          above.
         </span>
       </wa-textarea>
       {desktop()?.pickDataFiles && (

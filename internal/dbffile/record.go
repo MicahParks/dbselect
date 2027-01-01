@@ -147,5 +147,11 @@ func moment(out, v []byte) ([]byte, State, int64) {
 	if at.Year() < 1 || at.Year() > 9999 || clock < 0 || clock > 86_400_000 {
 		return strconv.AppendInt(append(strconv.AppendInt(append(out, "day "...), day, 10), ", ms "...), clock, 10), NoDate, 0
 	}
+	// FoxPro keeps whole seconds, and stores some a millisecond off: it shows them whole.
+	if off := clock % 1000; off == 999 {
+		clock++
+	} else if off == 1 {
+		clock--
+	}
 	return at.Add(time.Duration(clock)*time.Millisecond).AppendFormat(out, "2006-01-02 15:04:05.999"), Given, 0
 }

@@ -36,6 +36,7 @@ import { Link, useNavigate } from "react-router";
 
 import { forgetConnection, syncingIn } from "~/compare/data-store";
 import { convertingIn, forgetConversions } from "~/convert/store";
+import { TargetDialog } from "~/convert/target-dialog";
 import { AiWritesBadge } from "~/components/ai-writes";
 import { AppMenu, PaletteButton } from "~/components/app-menu";
 import { Mark } from "~/components/brand";
@@ -212,13 +213,21 @@ export function TopBar({
   const compareWhy = lacks(connection, Capability.SCHEMA_COMPARE) || unread;
   const dataWhy = lacks(connection, Capability.DATA_COMPARE) || unread;
   // A conversion opens with this connection as its target, which is what it writes.
-  const openConvert = () =>
+  const [targeting, setTargeting] = useState(false);
+  const openConvert = () => {
+    if (dumped) {
+      // A dump is only ever the source: the dialog picks the database its tables are made in.
+      setTargeting(true);
+      return;
+    }
     void navigate(
       convertHref(connection.id, { source: "", sourceSchema: "", targetSchema: diagramSchema }),
     );
-  const convertWhy =
-    lacks(connection, Capability.CONVERT) ||
-    (connection.readOnly ? "This session is read-only, so nothing is converted into it." : "");
+  };
+  const convertWhy = dumped
+    ? unread
+    : lacks(connection, Capability.CONVERT) ||
+      (connection.readOnly ? "This session is read-only, so nothing is converted into it." : "");
   const fillWhy = testDataWhy(connection);
   const openTestData = useOpenTestData(connection);
   const documents = can(connection, Capability.SCHEMA_DOCUMENT);
@@ -394,7 +403,7 @@ export function TopBar({
           {
             id: "ws:convert",
             group: "This connection",
-            label: "Convert a database",
+            label: dumped ? "Convert to a database" : "Convert a database",
             detail: diagramSchema,
             icon: faRightLongToLine,
             keywords: "migrate copy move transfer engine",
@@ -673,12 +682,12 @@ export function TopBar({
             Save schema snapshot…
           </wa-dropdown-item>
         )}
-        {!dumped && (
-          <wa-dropdown-item value="convert" disabled={convertWhy !== ""}>
-            <FontAwesomeIcon slot="icon" icon={faRightLongToLine} fixedWidth />
-            <Reasoned why={convertWhy}>Convert a database…</Reasoned>
-          </wa-dropdown-item>
-        )}
+        <wa-dropdown-item value="convert" disabled={convertWhy !== ""}>
+          <FontAwesomeIcon slot="icon" icon={faRightLongToLine} fixedWidth />
+          <Reasoned why={convertWhy}>
+            {dumped ? "Convert to a database…" : "Convert a database…"}
+          </Reasoned>
+        </wa-dropdown-item>
         {diagrams && (
           <wa-dropdown-item value="dbml" disabled={diagramSchema === ""}>
             <FontAwesomeIcon slot="icon" icon={faFileExport} fixedWidth />
@@ -768,6 +777,14 @@ export function TopBar({
         open={aiLogin}
         onClose={() => setAILogin(false)}
       />
+      {dumped && (
+        <TargetDialog
+          open={targeting}
+          source={connection}
+          schema={diagramSchema}
+          onClose={() => setTargeting(false)}
+        />
+      )}
       <DumpDialog
         open={tool.asked?.kind === "dump"}
         round={tool.round}

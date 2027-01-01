@@ -88,7 +88,13 @@ func (Driver) Describe(err error) *dbselectv1.QueryError { return describe(err) 
 
 func describe(err error) *dbselectv1.QueryError {
 	if refused, ok := errors.AsType[*openError](err); ok {
-		return dbselectv1.QueryError_builder{Message: proto.String(refused.Error())}.Build()
+		out := dbselectv1.QueryError_builder{Message: proto.String(refused.Error())}
+		for _, f := range refused.files {
+			if f.GetLocked() {
+				out.LockedFiles = append(out.LockedFiles, f.GetPath())
+			}
+		}
+		return out.Build()
 	}
 	return filedb.Describe(err)
 }
@@ -123,6 +129,10 @@ var (
 	_ engine.DB          = (*DB)(nil)
 	_ engine.DataFiles   = (*DB)(nil)
 	_ engine.RowExporter = (*DB)(nil)
+
+	_ engine.FilePreviewer = (*DB)(nil)
+
+	_ engine.RowsProgresser = (*DB)(nil)
 )
 
 // held are the files open together at one time, closed once a change has retired them and no call reads them.
@@ -139,6 +149,8 @@ type held struct {
 type source struct {
 	open  []*shared
 	files []*dbselectv1.DataFile
+	// passwords are the files' that have one, by path. They are given to no one.
+	passwords map[string]string
 }
 
 // shared is a file that a connection's files before and after a change may both hold.
@@ -190,7 +202,7 @@ func (Driver) Open(ctx context.Context, p engine.Params) (engine.DB, error) {
 	if db, ok, err := openDump(ctx, p.Files); ok {
 		return db, err
 	}
-	h, unopened, err := openAll(ctx, p.Files, nil)
+	h, unopened, err := openAll(ctx, p.Files, p.FilePasswords, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -199,7 +211,7 @@ func (Driver) Open(ctx context.Context, p engine.Params) (engine.DB, error) {
 
 // openAll opens files together. One that before has open as it is asked for is not read again, unless it changed on
 // disk, and each file before had keeps its table's name.
-func openAll(ctx context.Context, files []*dbselectv1.DataFile, before *source) (*held, []*dbselectv1.UnopenedFile, error) {
+func openAll(ctx context.Context, files []*dbselectv1.DataFile, passwords map[string]string, before *source) (*held, []*dbselectv1.UnopenedFile, error) {
 	if len(files) == 0 {
 		return nil, nil, engine.ErrNoTarget
 	}
@@ -207,7 +219,14 @@ func openAll(ctx context.Context, files []*dbselectv1.DataFile, before *source) 
 		before = &source{}
 	}
 	files, unopened := inFolders(files)
-	s := &source{}
+	s := &source{passwords: map[string]string{}}
+	given := maps.Clone(before.passwords)
+	if given == nil {
+		given = map[string]string{}
+	}
+	for path, password := range passwords {
+		given[absolute(path)] = password
+	}
 	taken, names, seen := map[string]bool{}, map[string]string{}, map[string]bool{}
 	for i, f := range before.files {
 		names[f.GetPath()] = before.open[i].name
@@ -229,20 +248,21 @@ func openAll(ctx context.Context, files []*dbselectv1.DataFile, before *source) 
 		if !wasOpen {
 			name = tableName(path, taken)
 		}
-		given := file.GetPath()
+		asked := file.GetPath()
 		file = proto.CloneOf(file)
 		file.SetPath(path)
 		var f *shared
 		if at := before.kept(file); at >= 0 && before.open[at].changed() == nil {
 			f = before.open[at]
 		} else {
-			o, err := openFile(file, name, func(name string) string {
+			o, err := openFile(file, given[path], name, func(name string) string {
 				name = unique(name, used)
 				taken[strings.ToLower(name)] = true
 				return name
 			})
 			if err != nil {
-				refused := dbselectv1.UnopenedFile_builder{Path: &given, Reason: proto.String(reason(err))}.Build()
+				refused := unopenedFile(asked, err)
+				refused.SetFile(file)
 				unopened = append(unopened, refused)
 				if wasOpen {
 					lost = append(lost, refused)
@@ -257,6 +277,9 @@ func openAll(ctx context.Context, files []*dbselectv1.DataFile, before *source) 
 			taken[strings.ToLower(t.Name())] = true
 		}
 		s.open, s.files = append(s.open, f), append(s.files, file)
+		if password := given[path]; password != "" {
+			s.passwords[path] = password
+		}
 	}
 	if len(lost) > 0 {
 		unopened = lost
@@ -274,10 +297,10 @@ func openAll(ctx context.Context, files []*dbselectv1.DataFile, before *source) 
 }
 
 // SetFiles makes files the ones open, and is an error that changes nothing where one that was open cannot be again.
-func (d *DB) SetFiles(ctx context.Context, files []*dbselectv1.DataFile) error {
+func (d *DB) SetFiles(ctx context.Context, files []*dbselectv1.DataFile, passwords map[string]string) error {
 	before, release := d.hold()
 	defer release()
-	next, unopened, err := openAll(ctx, files, before.source)
+	next, unopened, err := openAll(ctx, files, passwords, before.source)
 	if err != nil {
 		return err
 	}
@@ -369,6 +392,12 @@ func (d *DB) Count(ctx context.Context, schema, name string, filters []*dbselect
 	h, release := d.hold()
 	defer release()
 	return h.db.Count(ctx, schema, name, filters, where)
+}
+
+func (d *DB) RowsProgress(schema, name string) (float64, bool) {
+	h, release := d.hold()
+	defer release()
+	return h.db.RowsProgress(schema, name)
 }
 
 func (d *DB) DistinctValues(ctx context.Context, schema, name, column string, limit uint32) ([]*dbselectv1.DistinctValue, bool, error) {
@@ -490,6 +519,12 @@ func absolute(path string) string {
 	return path
 }
 
+// unopenedFile is a file by the path it was asked for by, and why it was not opened.
+func unopenedFile(path string, err error) *dbselectv1.UnopenedFile {
+	_, locked := errors.AsType[*lockedError](err)
+	return dbselectv1.UnopenedFile_builder{Path: &path, Reason: proto.String(reason(err)), Locked: &locked}.Build()
+}
+
 // reason is an error of opening a file, which says no path: the path stands beside it.
 func reason(err error) string {
 	if errors.Is(err, fs.ErrNotExist) {
@@ -576,12 +611,22 @@ func (d *DB) SummarizeColumn(ctx context.Context, table, column string) (*dbsele
 }
 
 func (Driver) PreviewFile(ctx context.Context, file *dbselectv1.DataFile, rows int) (*dbselectv1.FilePreview, error) {
+	return preview(ctx, file, nil, rows)
+}
+
+func (d *DB) PreviewFile(ctx context.Context, file *dbselectv1.DataFile, rows int) (*dbselectv1.FilePreview, error) {
+	h, release := d.hold()
+	defer release()
+	return preview(ctx, file, h.source.passwords, rows)
+}
+
+func preview(ctx context.Context, file *dbselectv1.DataFile, passwords map[string]string, rows int) (*dbselectv1.FilePreview, error) {
 	path := file.GetPath()
 	file = proto.CloneOf(file)
 	file.SetPath(absolute(path))
-	preview, err := previewFile(ctx, file, rows)
+	preview, err := previewFile(ctx, file, passwords[file.GetPath()], rows)
 	if err == nil {
 		return preview, nil
 	}
-	return nil, &openError{files: []*dbselectv1.UnopenedFile{dbselectv1.UnopenedFile_builder{Path: &path, Reason: proto.String(reason(err))}.Build()}}
+	return nil, &openError{files: []*dbselectv1.UnopenedFile{unopenedFile(path, err)}}
 }

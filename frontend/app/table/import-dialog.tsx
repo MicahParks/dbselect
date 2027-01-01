@@ -1,8 +1,10 @@
 import "@awesome.me/webawesome-pro/dist/components/button/button.js";
+import "@awesome.me/webawesome-pro/dist/components/callout/callout.js";
 import "@awesome.me/webawesome-pro/dist/components/dialog/dialog.js";
 import "@awesome.me/webawesome-pro/dist/components/option/option.js";
 import "@awesome.me/webawesome-pro/dist/components/select/select.js";
 import type WaSelect from "@awesome.me/webawesome-pro/dist/components/select/select.js";
+import { faTriangleExclamation } from "@fortawesome/sharp-solid-svg-icons/faTriangleExclamation";
 import { faFileImport } from "@fortawesome/sharp-solid-svg-icons/faFileImport";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useMutation } from "@tanstack/react-query";
@@ -17,7 +19,14 @@ import { countOf, formatBytes, formatCount } from "~/lib/text";
 import { useConfirmedWrite } from "~/workspace/confirm-writes";
 import { useWorkspace } from "~/workspace/context";
 import type { Field } from "./import/csv";
-import { autoMap, mappedColumns, mappingProblem, toCells, type Mapping } from "./import/model";
+import {
+  autoMap,
+  cutText,
+  mappedColumns,
+  mappingProblem,
+  toCells,
+  type Mapping,
+} from "./import/model";
 import { columnNote, foundIn, ParquetChips, refusedAfter, textNote } from "./import/parquet-view";
 import { ImportProgress, RowsTable } from "./import/parts";
 import { rowAt, runImport, type ImportJob } from "./import/run";
@@ -70,10 +79,12 @@ export function ImportDialog({
       setRefused(null);
       return runImport(job, stop.current.signal, setSent);
     },
-    onSuccess: (rows) => {
-      notify(`Imported ${formatCount(rows)} ${rows === 1n ? "row" : "rows"}`);
+    onSuccess: ({ rows, cut }) => {
       onImported();
-      close();
+      if (cut.length === 0) {
+        notify(`Imported ${rowsText(rows)}`);
+        close();
+      }
     },
     onError: async (error, job) => {
       const at = Number(queryErrorOf(error)?.row ?? 0n);
@@ -103,12 +114,12 @@ export function ImportDialog({
   };
 
   // How far the import is, and what refused it, are drawn under the steps: they are brought into sight.
-  const { isPending: running, isError: failed } = run;
+  const { isPending: running, isError: failed, isSuccess: done } = run;
   useEffect(() => {
-    if (running || failed) {
+    if (running || failed || done) {
       outcome.current?.scrollIntoView({ block: "nearest" });
     }
-  }, [running, failed]);
+  }, [running, failed, done]);
 
   const problem = mappingProblem(mapping);
   const ready = read && !source.pending && read.found.count > 0 && problem === "";
@@ -219,6 +230,22 @@ export function ImportDialog({
 
         <div ref={outcome} className="import-outcome">
           {run.isPending && read && <ImportProgress every={read.found.count} sent={sent} />}
+          {run.data && (
+            <wa-callout variant="warning" role="status">
+              <span slot="icon">
+                <FontAwesomeIcon icon={faTriangleExclamation} />
+              </span>
+              <strong>Imported {rowsText(run.data.rows)}, and some values were cut</strong>
+              <p className="form-note">
+                These columns keep fewer digits than the file has, or no time of day.
+              </p>
+              <ul className="import-cut">
+                {run.data.cut.map((c) => (
+                  <li key={c.column}>{cutText(c)}</li>
+                ))}
+              </ul>
+            </wa-callout>
+          )}
           {run.isError && !cancelled && (
             <>
               {refusal ? (
@@ -240,23 +267,35 @@ export function ImportDialog({
           )}
         </div>
       </div>
-      <wa-button slot="footer" appearance="plain" onClick={close}>
-        {run.isPending ? "Cancel the import" : "Cancel"}
-      </wa-button>
-      <wa-button
-        slot="footer"
-        variant="brand"
-        disabled={!ready}
-        loading={run.isPending}
-        onClick={start}
-      >
-        <span slot="start">
-          <FontAwesomeIcon icon={faFileImport} />
-        </span>
-        Import
-      </wa-button>
+      {run.isSuccess ? (
+        <wa-button slot="footer" variant="brand" onClick={close}>
+          Done
+        </wa-button>
+      ) : (
+        <>
+          <wa-button slot="footer" appearance="plain" onClick={close}>
+            {run.isPending ? "Cancel the import" : "Cancel"}
+          </wa-button>
+          <wa-button
+            slot="footer"
+            variant="brand"
+            disabled={!ready}
+            loading={run.isPending}
+            onClick={start}
+          >
+            <span slot="start">
+              <FontAwesomeIcon icon={faFileImport} />
+            </span>
+            Import
+          </wa-button>
+        </>
+      )}
     </wa-dialog>
   );
+}
+
+function rowsText(rows: bigint): string {
+  return `${formatCount(rows)} ${rows === 1n ? "row" : "rows"}`;
 }
 
 /** Step is one part of the import, numbered in a block so the three read as an order. */

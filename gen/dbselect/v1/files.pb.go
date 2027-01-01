@@ -197,6 +197,7 @@ type DataFile struct {
 	xxx_hidden_Json        *JsonLayout            `protobuf:"bytes,3,opt,name=json"`
 	xxx_hidden_Workbook    *WorkbookLayout        `protobuf:"bytes,4,opt,name=workbook"`
 	xxx_hidden_Dbf         *DbfLayout             `protobuf:"bytes,5,opt,name=dbf"`
+	xxx_hidden_Added       *[]*AddedTable         `protobuf:"bytes,6,rep,name=added"`
 	xxx_hidden_Dump        bool                   `protobuf:"varint,10,opt,name=dump"`
 	XXX_raceDetectHookData protoimpl.RaceDetectHookData
 	XXX_presence           [1]uint32
@@ -267,6 +268,15 @@ func (x *DataFile) GetDbf() *DbfLayout {
 	return nil
 }
 
+func (x *DataFile) GetAdded() []*AddedTable {
+	if x != nil {
+		if x.xxx_hidden_Added != nil {
+			return *x.xxx_hidden_Added
+		}
+	}
+	return nil
+}
+
 func (x *DataFile) GetDump() bool {
 	if x != nil {
 		return x.xxx_hidden_Dump
@@ -276,7 +286,7 @@ func (x *DataFile) GetDump() bool {
 
 func (x *DataFile) SetPath(v string) {
 	x.xxx_hidden_Path = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 6)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 7)
 }
 
 func (x *DataFile) SetCsv(v *CsvLayout) {
@@ -295,9 +305,13 @@ func (x *DataFile) SetDbf(v *DbfLayout) {
 	x.xxx_hidden_Dbf = v
 }
 
+func (x *DataFile) SetAdded(v []*AddedTable) {
+	x.xxx_hidden_Added = &v
+}
+
 func (x *DataFile) SetDump(v bool) {
 	x.xxx_hidden_Dump = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 6)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 6, 7)
 }
 
 func (x *DataFile) HasPath() bool {
@@ -339,7 +353,7 @@ func (x *DataFile) HasDump() bool {
 	if x == nil {
 		return false
 	}
-	return protoimpl.X.Present(&(x.XXX_presence[0]), 5)
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 6)
 }
 
 func (x *DataFile) ClearPath() {
@@ -364,7 +378,7 @@ func (x *DataFile) ClearDbf() {
 }
 
 func (x *DataFile) ClearDump() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 5)
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 6)
 	x.xxx_hidden_Dump = false
 }
 
@@ -378,6 +392,8 @@ type DataFile_builder struct {
 	Json     *JsonLayout
 	Workbook *WorkbookLayout
 	Dbf      *DbfLayout
+	// added are tables read out of the file beside its own: of a workbook a range, of a JSON file an array inside it.
+	Added []*AddedTable
 	// dump is a database's dump, whose tables are the connection's: set by the server alone, on a connection.
 	Dump *bool
 }
@@ -387,19 +403,230 @@ func (b0 DataFile_builder) Build() *DataFile {
 	b, x := &b0, m0
 	_, _ = b, x
 	if b.Path != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 6)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 7)
 		x.xxx_hidden_Path = b.Path
 	}
 	x.xxx_hidden_Csv = b.Csv
 	x.xxx_hidden_Json = b.Json
 	x.xxx_hidden_Workbook = b.Workbook
 	x.xxx_hidden_Dbf = b.Dbf
+	x.xxx_hidden_Added = &b.Added
 	if b.Dump != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 6)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 6, 7)
 		x.xxx_hidden_Dump = *b.Dump
 	}
 	return m0
 }
+
+// AddedTable is a table read out of a file beside its own.
+type AddedTable struct {
+	state                  protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Name        *string                `protobuf:"bytes,1,opt,name=name"`
+	xxx_hidden_Layout      isAddedTable_Layout    `protobuf_oneof:"layout"`
+	XXX_raceDetectHookData protoimpl.RaceDetectHookData
+	XXX_presence           [1]uint32
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
+}
+
+func (x *AddedTable) Reset() {
+	*x = AddedTable{}
+	mi := &file_dbselect_v1_files_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AddedTable) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AddedTable) ProtoMessage() {}
+
+func (x *AddedTable) ProtoReflect() protoreflect.Message {
+	mi := &file_dbselect_v1_files_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+func (x *AddedTable) GetName() string {
+	if x != nil {
+		if x.xxx_hidden_Name != nil {
+			return *x.xxx_hidden_Name
+		}
+		return ""
+	}
+	return ""
+}
+
+func (x *AddedTable) GetSheet() *SheetLayout {
+	if x != nil {
+		if x, ok := x.xxx_hidden_Layout.(*addedTable_Sheet); ok {
+			return x.Sheet
+		}
+	}
+	return nil
+}
+
+func (x *AddedTable) GetJson() *JsonLayout {
+	if x != nil {
+		if x, ok := x.xxx_hidden_Layout.(*addedTable_Json); ok {
+			return x.Json
+		}
+	}
+	return nil
+}
+
+func (x *AddedTable) SetName(v string) {
+	x.xxx_hidden_Name = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 2)
+}
+
+func (x *AddedTable) SetSheet(v *SheetLayout) {
+	if v == nil {
+		x.xxx_hidden_Layout = nil
+		return
+	}
+	x.xxx_hidden_Layout = &addedTable_Sheet{v}
+}
+
+func (x *AddedTable) SetJson(v *JsonLayout) {
+	if v == nil {
+		x.xxx_hidden_Layout = nil
+		return
+	}
+	x.xxx_hidden_Layout = &addedTable_Json{v}
+}
+
+func (x *AddedTable) HasName() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 0)
+}
+
+func (x *AddedTable) HasLayout() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_Layout != nil
+}
+
+func (x *AddedTable) HasSheet() bool {
+	if x == nil {
+		return false
+	}
+	_, ok := x.xxx_hidden_Layout.(*addedTable_Sheet)
+	return ok
+}
+
+func (x *AddedTable) HasJson() bool {
+	if x == nil {
+		return false
+	}
+	_, ok := x.xxx_hidden_Layout.(*addedTable_Json)
+	return ok
+}
+
+func (x *AddedTable) ClearName() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
+	x.xxx_hidden_Name = nil
+}
+
+func (x *AddedTable) ClearLayout() {
+	x.xxx_hidden_Layout = nil
+}
+
+func (x *AddedTable) ClearSheet() {
+	if _, ok := x.xxx_hidden_Layout.(*addedTable_Sheet); ok {
+		x.xxx_hidden_Layout = nil
+	}
+}
+
+func (x *AddedTable) ClearJson() {
+	if _, ok := x.xxx_hidden_Layout.(*addedTable_Json); ok {
+		x.xxx_hidden_Layout = nil
+	}
+}
+
+const AddedTable_Layout_not_set_case case_AddedTable_Layout = 0
+const AddedTable_Sheet_case case_AddedTable_Layout = 2
+const AddedTable_Json_case case_AddedTable_Layout = 3
+
+func (x *AddedTable) WhichLayout() case_AddedTable_Layout {
+	if x == nil {
+		return AddedTable_Layout_not_set_case
+	}
+	switch x.xxx_hidden_Layout.(type) {
+	case *addedTable_Sheet:
+		return AddedTable_Sheet_case
+	case *addedTable_Json:
+		return AddedTable_Json_case
+	default:
+		return AddedTable_Layout_not_set_case
+	}
+}
+
+type AddedTable_builder struct {
+	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
+
+	// name is what the table is named after its file's name, and no other of the file's has.
+	Name *string
+	// sheet is how it is read from a workbook, and json how from a JSON file.
+
+	// Fields of oneof xxx_hidden_Layout:
+	Sheet *SheetLayout
+	Json  *JsonLayout
+	// -- end of xxx_hidden_Layout
+}
+
+func (b0 AddedTable_builder) Build() *AddedTable {
+	m0 := &AddedTable{}
+	b, x := &b0, m0
+	_, _ = b, x
+	if b.Name != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 2)
+		x.xxx_hidden_Name = b.Name
+	}
+	if b.Sheet != nil {
+		x.xxx_hidden_Layout = &addedTable_Sheet{b.Sheet}
+	}
+	if b.Json != nil {
+		x.xxx_hidden_Layout = &addedTable_Json{b.Json}
+	}
+	return m0
+}
+
+type case_AddedTable_Layout protoreflect.FieldNumber
+
+func (x case_AddedTable_Layout) String() string {
+	md := file_dbselect_v1_files_proto_msgTypes[2].Descriptor()
+	if x == 0 {
+		return "not set"
+	}
+	return protoimpl.X.MessageFieldStringOf(md, protoreflect.FieldNumber(x))
+}
+
+type isAddedTable_Layout interface {
+	isAddedTable_Layout()
+}
+
+type addedTable_Sheet struct {
+	Sheet *SheetLayout `protobuf:"bytes,2,opt,name=sheet,oneof"`
+}
+
+type addedTable_Json struct {
+	Json *JsonLayout `protobuf:"bytes,3,opt,name=json,oneof"`
+}
+
+func (*addedTable_Sheet) isAddedTable_Layout() {}
+
+func (*addedTable_Json) isAddedTable_Layout() {}
 
 // JsonLayout is how a JSON file is read. In a request, an unset field is detected.
 type JsonLayout struct {
@@ -415,7 +642,7 @@ type JsonLayout struct {
 
 func (x *JsonLayout) Reset() {
 	*x = JsonLayout{}
-	mi := &file_dbselect_v1_files_proto_msgTypes[2]
+	mi := &file_dbselect_v1_files_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -427,7 +654,7 @@ func (x *JsonLayout) String() string {
 func (*JsonLayout) ProtoMessage() {}
 
 func (x *JsonLayout) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_files_proto_msgTypes[2]
+	mi := &file_dbselect_v1_files_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -558,7 +785,7 @@ type JsonArray struct {
 
 func (x *JsonArray) Reset() {
 	*x = JsonArray{}
-	mi := &file_dbselect_v1_files_proto_msgTypes[3]
+	mi := &file_dbselect_v1_files_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -570,7 +797,7 @@ func (x *JsonArray) String() string {
 func (*JsonArray) ProtoMessage() {}
 
 func (x *JsonArray) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_files_proto_msgTypes[3]
+	mi := &file_dbselect_v1_files_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -694,7 +921,7 @@ type WorkbookLayout struct {
 
 func (x *WorkbookLayout) Reset() {
 	*x = WorkbookLayout{}
-	mi := &file_dbselect_v1_files_proto_msgTypes[4]
+	mi := &file_dbselect_v1_files_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -706,7 +933,7 @@ func (x *WorkbookLayout) String() string {
 func (*WorkbookLayout) ProtoMessage() {}
 
 func (x *WorkbookLayout) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_files_proto_msgTypes[4]
+	mi := &file_dbselect_v1_files_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -752,6 +979,7 @@ type SheetLayout struct {
 	xxx_hidden_HeaderRow   uint32                 `protobuf:"varint,3,opt,name=header_row,json=headerRow"`
 	xxx_hidden_HeaderRows  uint32                 `protobuf:"varint,4,opt,name=header_rows,json=headerRows"`
 	xxx_hidden_FillMerged  bool                   `protobuf:"varint,5,opt,name=fill_merged,json=fillMerged"`
+	xxx_hidden_Shown       bool                   `protobuf:"varint,6,opt,name=shown"`
 	XXX_raceDetectHookData protoimpl.RaceDetectHookData
 	XXX_presence           [1]uint32
 	unknownFields          protoimpl.UnknownFields
@@ -760,7 +988,7 @@ type SheetLayout struct {
 
 func (x *SheetLayout) Reset() {
 	*x = SheetLayout{}
-	mi := &file_dbselect_v1_files_proto_msgTypes[5]
+	mi := &file_dbselect_v1_files_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -772,7 +1000,7 @@ func (x *SheetLayout) String() string {
 func (*SheetLayout) ProtoMessage() {}
 
 func (x *SheetLayout) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_files_proto_msgTypes[5]
+	mi := &file_dbselect_v1_files_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -824,29 +1052,41 @@ func (x *SheetLayout) GetFillMerged() bool {
 	return false
 }
 
+func (x *SheetLayout) GetShown() bool {
+	if x != nil {
+		return x.xxx_hidden_Shown
+	}
+	return false
+}
+
 func (x *SheetLayout) SetName(v string) {
 	x.xxx_hidden_Name = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 5)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 6)
 }
 
 func (x *SheetLayout) SetRange(v string) {
 	x.xxx_hidden_Range = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 5)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 6)
 }
 
 func (x *SheetLayout) SetHeaderRow(v uint32) {
 	x.xxx_hidden_HeaderRow = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 5)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 6)
 }
 
 func (x *SheetLayout) SetHeaderRows(v uint32) {
 	x.xxx_hidden_HeaderRows = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 5)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 6)
 }
 
 func (x *SheetLayout) SetFillMerged(v bool) {
 	x.xxx_hidden_FillMerged = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 5)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 6)
+}
+
+func (x *SheetLayout) SetShown(v bool) {
+	x.xxx_hidden_Shown = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 6)
 }
 
 func (x *SheetLayout) HasName() bool {
@@ -884,6 +1124,13 @@ func (x *SheetLayout) HasFillMerged() bool {
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 4)
 }
 
+func (x *SheetLayout) HasShown() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 5)
+}
+
 func (x *SheetLayout) ClearName() {
 	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
 	x.xxx_hidden_Name = nil
@@ -909,6 +1156,11 @@ func (x *SheetLayout) ClearFillMerged() {
 	x.xxx_hidden_FillMerged = false
 }
 
+func (x *SheetLayout) ClearShown() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 5)
+	x.xxx_hidden_Shown = false
+}
+
 type SheetLayout_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
@@ -920,6 +1172,8 @@ type SheetLayout_builder struct {
 	HeaderRows *uint32
 	// fill_merged gives a merged cell's value to every cell it covers.
 	FillMerged *bool
+	// shown has the app put each value as Excel shows it beside the one stored, where they differ. No row is another.
+	Shown *bool
 }
 
 func (b0 SheetLayout_builder) Build() *SheetLayout {
@@ -927,24 +1181,28 @@ func (b0 SheetLayout_builder) Build() *SheetLayout {
 	b, x := &b0, m0
 	_, _ = b, x
 	if b.Name != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 5)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 6)
 		x.xxx_hidden_Name = b.Name
 	}
 	if b.Range != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 5)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 6)
 		x.xxx_hidden_Range = b.Range
 	}
 	if b.HeaderRow != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 5)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 6)
 		x.xxx_hidden_HeaderRow = *b.HeaderRow
 	}
 	if b.HeaderRows != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 5)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 6)
 		x.xxx_hidden_HeaderRows = *b.HeaderRows
 	}
 	if b.FillMerged != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 5)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 6)
 		x.xxx_hidden_FillMerged = *b.FillMerged
+	}
+	if b.Shown != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 6)
+		x.xxx_hidden_Shown = *b.Shown
 	}
 	return m0
 }
@@ -972,7 +1230,7 @@ type SheetFacts struct {
 
 func (x *SheetFacts) Reset() {
 	*x = SheetFacts{}
-	mi := &file_dbselect_v1_files_proto_msgTypes[6]
+	mi := &file_dbselect_v1_files_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -984,7 +1242,7 @@ func (x *SheetFacts) String() string {
 func (*SheetFacts) ProtoMessage() {}
 
 func (x *SheetFacts) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_files_proto_msgTypes[6]
+	mi := &file_dbselect_v1_files_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1366,7 +1624,7 @@ type NamedRange struct {
 
 func (x *NamedRange) Reset() {
 	*x = NamedRange{}
-	mi := &file_dbselect_v1_files_proto_msgTypes[7]
+	mi := &file_dbselect_v1_files_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1378,7 +1636,7 @@ func (x *NamedRange) String() string {
 func (*NamedRange) ProtoMessage() {}
 
 func (x *NamedRange) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_files_proto_msgTypes[7]
+	mi := &file_dbselect_v1_files_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1478,7 +1736,7 @@ type DbfLayout struct {
 
 func (x *DbfLayout) Reset() {
 	*x = DbfLayout{}
-	mi := &file_dbselect_v1_files_proto_msgTypes[8]
+	mi := &file_dbselect_v1_files_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1490,7 +1748,7 @@ func (x *DbfLayout) String() string {
 func (*DbfLayout) ProtoMessage() {}
 
 func (x *DbfLayout) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_files_proto_msgTypes[8]
+	mi := &file_dbselect_v1_files_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1595,7 +1853,7 @@ type DbfFacts struct {
 
 func (x *DbfFacts) Reset() {
 	*x = DbfFacts{}
-	mi := &file_dbselect_v1_files_proto_msgTypes[9]
+	mi := &file_dbselect_v1_files_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1607,7 +1865,7 @@ func (x *DbfFacts) String() string {
 func (*DbfFacts) ProtoMessage() {}
 
 func (x *DbfFacts) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_files_proto_msgTypes[9]
+	mi := &file_dbselect_v1_files_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1846,7 +2104,7 @@ type CsvLayout struct {
 
 func (x *CsvLayout) Reset() {
 	*x = CsvLayout{}
-	mi := &file_dbselect_v1_files_proto_msgTypes[10]
+	mi := &file_dbselect_v1_files_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1858,7 +2116,7 @@ func (x *CsvLayout) String() string {
 func (*CsvLayout) ProtoMessage() {}
 
 func (x *CsvLayout) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_files_proto_msgTypes[10]
+	mi := &file_dbselect_v1_files_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2016,6 +2274,8 @@ type UnopenedFile struct {
 	state                  protoimpl.MessageState `protogen:"opaque.v1"`
 	xxx_hidden_Path        *string                `protobuf:"bytes,1,opt,name=path"`
 	xxx_hidden_Reason      *string                `protobuf:"bytes,2,opt,name=reason"`
+	xxx_hidden_Locked      bool                   `protobuf:"varint,3,opt,name=locked"`
+	xxx_hidden_File        *DataFile              `protobuf:"bytes,4,opt,name=file"`
 	XXX_raceDetectHookData protoimpl.RaceDetectHookData
 	XXX_presence           [1]uint32
 	unknownFields          protoimpl.UnknownFields
@@ -2024,7 +2284,7 @@ type UnopenedFile struct {
 
 func (x *UnopenedFile) Reset() {
 	*x = UnopenedFile{}
-	mi := &file_dbselect_v1_files_proto_msgTypes[11]
+	mi := &file_dbselect_v1_files_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2036,7 +2296,7 @@ func (x *UnopenedFile) String() string {
 func (*UnopenedFile) ProtoMessage() {}
 
 func (x *UnopenedFile) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_files_proto_msgTypes[11]
+	mi := &file_dbselect_v1_files_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2067,14 +2327,37 @@ func (x *UnopenedFile) GetReason() string {
 	return ""
 }
 
+func (x *UnopenedFile) GetLocked() bool {
+	if x != nil {
+		return x.xxx_hidden_Locked
+	}
+	return false
+}
+
+func (x *UnopenedFile) GetFile() *DataFile {
+	if x != nil {
+		return x.xxx_hidden_File
+	}
+	return nil
+}
+
 func (x *UnopenedFile) SetPath(v string) {
 	x.xxx_hidden_Path = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 2)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 4)
 }
 
 func (x *UnopenedFile) SetReason(v string) {
 	x.xxx_hidden_Reason = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 2)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 4)
+}
+
+func (x *UnopenedFile) SetLocked(v bool) {
+	x.xxx_hidden_Locked = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 4)
+}
+
+func (x *UnopenedFile) SetFile(v *DataFile) {
+	x.xxx_hidden_File = v
 }
 
 func (x *UnopenedFile) HasPath() bool {
@@ -2091,6 +2374,20 @@ func (x *UnopenedFile) HasReason() bool {
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 1)
 }
 
+func (x *UnopenedFile) HasLocked() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 2)
+}
+
+func (x *UnopenedFile) HasFile() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_File != nil
+}
+
 func (x *UnopenedFile) ClearPath() {
 	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
 	x.xxx_hidden_Path = nil
@@ -2101,11 +2398,24 @@ func (x *UnopenedFile) ClearReason() {
 	x.xxx_hidden_Reason = nil
 }
 
+func (x *UnopenedFile) ClearLocked() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 2)
+	x.xxx_hidden_Locked = false
+}
+
+func (x *UnopenedFile) ClearFile() {
+	x.xxx_hidden_File = nil
+}
+
 type UnopenedFile_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
 	Path   *string
 	Reason *string
+	// locked is a workbook that opens by a password, which was not given or was wrong.
+	Locked *bool
+	// file is how it was asked to be read, where it can be asked for again.
+	File *DataFile
 }
 
 func (b0 UnopenedFile_builder) Build() *UnopenedFile {
@@ -2113,13 +2423,18 @@ func (b0 UnopenedFile_builder) Build() *UnopenedFile {
 	b, x := &b0, m0
 	_, _ = b, x
 	if b.Path != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 2)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 4)
 		x.xxx_hidden_Path = b.Path
 	}
 	if b.Reason != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 2)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 4)
 		x.xxx_hidden_Reason = b.Reason
 	}
+	if b.Locked != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 4)
+		x.xxx_hidden_Locked = *b.Locked
+	}
+	x.xxx_hidden_File = b.File
 	return m0
 }
 
@@ -2152,6 +2467,7 @@ type OpenFile struct {
 	xxx_hidden_DbfFacts          *DbfFacts              `protobuf:"bytes,24,opt,name=dbf_facts,json=dbfFacts"`
 	xxx_hidden_Issues            *[]*FileIssue          `protobuf:"bytes,25,rep,name=issues"`
 	xxx_hidden_NamedOtherwise    *string                `protobuf:"bytes,26,opt,name=named_otherwise,json=namedOtherwise"`
+	xxx_hidden_Added             *string                `protobuf:"bytes,27,opt,name=added"`
 	XXX_raceDetectHookData       protoimpl.RaceDetectHookData
 	XXX_presence                 [1]uint32
 	unknownFields                protoimpl.UnknownFields
@@ -2160,7 +2476,7 @@ type OpenFile struct {
 
 func (x *OpenFile) Reset() {
 	*x = OpenFile{}
-	mi := &file_dbselect_v1_files_proto_msgTypes[12]
+	mi := &file_dbselect_v1_files_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2172,7 +2488,7 @@ func (x *OpenFile) String() string {
 func (*OpenFile) ProtoMessage() {}
 
 func (x *OpenFile) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_files_proto_msgTypes[12]
+	mi := &file_dbselect_v1_files_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2378,6 +2694,16 @@ func (x *OpenFile) GetNamedOtherwise() string {
 	return ""
 }
 
+func (x *OpenFile) GetAdded() string {
+	if x != nil {
+		if x.xxx_hidden_Added != nil {
+			return *x.xxx_hidden_Added
+		}
+		return ""
+	}
+	return ""
+}
+
 func (x *OpenFile) SetFile(v *DataFile) {
 	x.xxx_hidden_File = v
 }
@@ -2388,7 +2714,7 @@ func (x *OpenFile) SetDetected(v *CsvLayout) {
 
 func (x *OpenFile) SetSize(v uint64) {
 	x.xxx_hidden_Size = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 26)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 27)
 }
 
 func (x *OpenFile) SetModifyTime(v *timestamppb.Timestamp) {
@@ -2397,37 +2723,37 @@ func (x *OpenFile) SetModifyTime(v *timestamppb.Timestamp) {
 
 func (x *OpenFile) SetReadBytes(v uint64) {
 	x.xxx_hidden_ReadBytes = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 26)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 27)
 }
 
 func (x *OpenFile) SetRows(v uint64) {
 	x.xxx_hidden_Rows = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 26)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 27)
 }
 
 func (x *OpenFile) SetDone(v bool) {
 	x.xxx_hidden_Done = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 6, 26)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 6, 27)
 }
 
 func (x *OpenFile) SetError(v string) {
 	x.xxx_hidden_Error = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 7, 26)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 7, 27)
 }
 
 func (x *OpenFile) SetChanged(v string) {
 	x.xxx_hidden_Changed = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 8, 26)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 8, 27)
 }
 
 func (x *OpenFile) SetGone(v bool) {
 	x.xxx_hidden_Gone = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 9, 26)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 9, 27)
 }
 
 func (x *OpenFile) SetCurrentSize(v uint64) {
 	x.xxx_hidden_CurrentSize = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 10, 26)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 10, 27)
 }
 
 func (x *OpenFile) SetCurrentModifyTime(v *timestamppb.Timestamp) {
@@ -2436,27 +2762,27 @@ func (x *OpenFile) SetCurrentModifyTime(v *timestamppb.Timestamp) {
 
 func (x *OpenFile) SetFields(v uint32) {
 	x.xxx_hidden_Fields = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 12, 26)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 12, 27)
 }
 
 func (x *OpenFile) SetShortRows(v uint64) {
 	x.xxx_hidden_ShortRows = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 13, 26)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 13, 27)
 }
 
 func (x *OpenFile) SetLongRows(v uint64) {
 	x.xxx_hidden_LongRows = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 14, 26)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 14, 27)
 }
 
 func (x *OpenFile) SetUnreadableRows(v uint64) {
 	x.xxx_hidden_UnreadableRows = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 15, 26)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 15, 27)
 }
 
 func (x *OpenFile) SetUnclosedRow(v uint64) {
 	x.xxx_hidden_UnclosedRow = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 16, 26)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 16, 27)
 }
 
 func (x *OpenFile) SetDetectedJson(v *JsonLayout) {
@@ -2493,7 +2819,12 @@ func (x *OpenFile) SetIssues(v []*FileIssue) {
 
 func (x *OpenFile) SetNamedOtherwise(v string) {
 	x.xxx_hidden_NamedOtherwise = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 25, 26)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 25, 27)
+}
+
+func (x *OpenFile) SetAdded(v string) {
+	x.xxx_hidden_Added = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 26, 27)
 }
 
 func (x *OpenFile) HasFile() bool {
@@ -2664,6 +2995,13 @@ func (x *OpenFile) HasNamedOtherwise() bool {
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 25)
 }
 
+func (x *OpenFile) HasAdded() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 26)
+}
+
 func (x *OpenFile) ClearFile() {
 	x.xxx_hidden_File = nil
 }
@@ -2774,6 +3112,11 @@ func (x *OpenFile) ClearNamedOtherwise() {
 	x.xxx_hidden_NamedOtherwise = nil
 }
 
+func (x *OpenFile) ClearAdded() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 26)
+	x.xxx_hidden_Added = nil
+}
+
 type OpenFile_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
@@ -2816,6 +3159,8 @@ type OpenFile_builder struct {
 	Issues []*FileIssue
 	// named_otherwise is set where the file's name says another kind than it is, "xls, holds text".
 	NamedOtherwise *string
+	// added is the AddedTable's name that the table is, empty where it is the file's own. file has it alone.
+	Added *string
 }
 
 func (b0 OpenFile_builder) Build() *OpenFile {
@@ -2825,57 +3170,57 @@ func (b0 OpenFile_builder) Build() *OpenFile {
 	x.xxx_hidden_File = b.File
 	x.xxx_hidden_Detected = b.Detected
 	if b.Size != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 26)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 27)
 		x.xxx_hidden_Size = *b.Size
 	}
 	x.xxx_hidden_ModifyTime = b.ModifyTime
 	if b.ReadBytes != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 26)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 27)
 		x.xxx_hidden_ReadBytes = *b.ReadBytes
 	}
 	if b.Rows != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 26)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 27)
 		x.xxx_hidden_Rows = *b.Rows
 	}
 	if b.Done != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 6, 26)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 6, 27)
 		x.xxx_hidden_Done = *b.Done
 	}
 	if b.Error != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 7, 26)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 7, 27)
 		x.xxx_hidden_Error = b.Error
 	}
 	if b.Changed != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 8, 26)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 8, 27)
 		x.xxx_hidden_Changed = b.Changed
 	}
 	if b.Gone != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 9, 26)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 9, 27)
 		x.xxx_hidden_Gone = *b.Gone
 	}
 	if b.CurrentSize != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 10, 26)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 10, 27)
 		x.xxx_hidden_CurrentSize = *b.CurrentSize
 	}
 	x.xxx_hidden_CurrentModifyTime = b.CurrentModifyTime
 	if b.Fields != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 12, 26)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 12, 27)
 		x.xxx_hidden_Fields = *b.Fields
 	}
 	if b.ShortRows != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 13, 26)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 13, 27)
 		x.xxx_hidden_ShortRows = *b.ShortRows
 	}
 	if b.LongRows != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 14, 26)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 14, 27)
 		x.xxx_hidden_LongRows = *b.LongRows
 	}
 	if b.UnreadableRows != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 15, 26)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 15, 27)
 		x.xxx_hidden_UnreadableRows = *b.UnreadableRows
 	}
 	if b.UnclosedRow != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 16, 26)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 16, 27)
 		x.xxx_hidden_UnclosedRow = *b.UnclosedRow
 	}
 	x.xxx_hidden_DetectedJson = b.DetectedJson
@@ -2887,8 +3232,12 @@ func (b0 OpenFile_builder) Build() *OpenFile {
 	x.xxx_hidden_DbfFacts = b.DbfFacts
 	x.xxx_hidden_Issues = &b.Issues
 	if b.NamedOtherwise != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 25, 26)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 25, 27)
 		x.xxx_hidden_NamedOtherwise = b.NamedOtherwise
+	}
+	if b.Added != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 26, 27)
+		x.xxx_hidden_Added = b.Added
 	}
 	return m0
 }
@@ -2908,7 +3257,7 @@ type FileIssue struct {
 
 func (x *FileIssue) Reset() {
 	*x = FileIssue{}
-	mi := &file_dbselect_v1_files_proto_msgTypes[13]
+	mi := &file_dbselect_v1_files_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2920,7 +3269,7 @@ func (x *FileIssue) String() string {
 func (*FileIssue) ProtoMessage() {}
 
 func (x *FileIssue) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_files_proto_msgTypes[13]
+	mi := &file_dbselect_v1_files_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3079,6 +3428,7 @@ type FileProblem struct {
 	xxx_hidden_Truncated   bool                   `protobuf:"varint,5,opt,name=truncated"`
 	xxx_hidden_Issue       *string                `protobuf:"bytes,6,opt,name=issue"`
 	xxx_hidden_Column      *string                `protobuf:"bytes,7,opt,name=column"`
+	xxx_hidden_Line        uint64                 `protobuf:"varint,8,opt,name=line"`
 	XXX_raceDetectHookData protoimpl.RaceDetectHookData
 	XXX_presence           [1]uint32
 	unknownFields          protoimpl.UnknownFields
@@ -3087,7 +3437,7 @@ type FileProblem struct {
 
 func (x *FileProblem) Reset() {
 	*x = FileProblem{}
-	mi := &file_dbselect_v1_files_proto_msgTypes[14]
+	mi := &file_dbselect_v1_files_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3099,7 +3449,7 @@ func (x *FileProblem) String() string {
 func (*FileProblem) ProtoMessage() {}
 
 func (x *FileProblem) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_files_proto_msgTypes[14]
+	mi := &file_dbselect_v1_files_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3170,39 +3520,51 @@ func (x *FileProblem) GetColumn() string {
 	return ""
 }
 
+func (x *FileProblem) GetLine() uint64 {
+	if x != nil {
+		return x.xxx_hidden_Line
+	}
+	return 0
+}
+
 func (x *FileProblem) SetKind(v RowProblem) {
 	x.xxx_hidden_Kind = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 7)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 8)
 }
 
 func (x *FileProblem) SetRow(v uint64) {
 	x.xxx_hidden_Row = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 7)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 8)
 }
 
 func (x *FileProblem) SetFields(v uint32) {
 	x.xxx_hidden_Fields = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 7)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 8)
 }
 
 func (x *FileProblem) SetText(v string) {
 	x.xxx_hidden_Text = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 7)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 8)
 }
 
 func (x *FileProblem) SetTruncated(v bool) {
 	x.xxx_hidden_Truncated = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 7)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 8)
 }
 
 func (x *FileProblem) SetIssue(v string) {
 	x.xxx_hidden_Issue = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 7)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 8)
 }
 
 func (x *FileProblem) SetColumn(v string) {
 	x.xxx_hidden_Column = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 6, 7)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 6, 8)
+}
+
+func (x *FileProblem) SetLine(v uint64) {
+	x.xxx_hidden_Line = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 7, 8)
 }
 
 func (x *FileProblem) HasKind() bool {
@@ -3254,6 +3616,13 @@ func (x *FileProblem) HasColumn() bool {
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 6)
 }
 
+func (x *FileProblem) HasLine() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 7)
+}
+
 func (x *FileProblem) ClearKind() {
 	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
 	x.xxx_hidden_Kind = RowProblem_ROW_PROBLEM_UNSPECIFIED
@@ -3289,6 +3658,11 @@ func (x *FileProblem) ClearColumn() {
 	x.xxx_hidden_Column = nil
 }
 
+func (x *FileProblem) ClearLine() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 7)
+	x.xxx_hidden_Line = 0
+}
+
 type FileProblem_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
@@ -3302,6 +3676,8 @@ type FileProblem_builder struct {
 	// issue is the FileIssue the row is of, in a file that is not CSV, and column where in the row it is.
 	Issue  *string
 	Column *string
+	// line is the line of the file the row begins on, counted from 1, unset in a file without lines.
+	Line *uint64
 }
 
 func (b0 FileProblem_builder) Build() *FileProblem {
@@ -3309,32 +3685,36 @@ func (b0 FileProblem_builder) Build() *FileProblem {
 	b, x := &b0, m0
 	_, _ = b, x
 	if b.Kind != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 7)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 8)
 		x.xxx_hidden_Kind = *b.Kind
 	}
 	if b.Row != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 7)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 8)
 		x.xxx_hidden_Row = *b.Row
 	}
 	if b.Fields != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 7)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 8)
 		x.xxx_hidden_Fields = *b.Fields
 	}
 	if b.Text != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 7)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 8)
 		x.xxx_hidden_Text = b.Text
 	}
 	if b.Truncated != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 7)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 8)
 		x.xxx_hidden_Truncated = *b.Truncated
 	}
 	if b.Issue != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 7)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 8)
 		x.xxx_hidden_Issue = b.Issue
 	}
 	if b.Column != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 6, 7)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 6, 8)
 		x.xxx_hidden_Column = b.Column
+	}
+	if b.Line != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 7, 8)
+		x.xxx_hidden_Line = *b.Line
 	}
 	return m0
 }
@@ -3357,7 +3737,7 @@ type ColumnSummary struct {
 
 func (x *ColumnSummary) Reset() {
 	*x = ColumnSummary{}
-	mi := &file_dbselect_v1_files_proto_msgTypes[15]
+	mi := &file_dbselect_v1_files_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3369,7 +3749,7 @@ func (x *ColumnSummary) String() string {
 func (*ColumnSummary) ProtoMessage() {}
 
 func (x *ColumnSummary) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_files_proto_msgTypes[15]
+	mi := &file_dbselect_v1_files_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3620,7 +4000,7 @@ type FilePreview struct {
 
 func (x *FilePreview) Reset() {
 	*x = FilePreview{}
-	mi := &file_dbselect_v1_files_proto_msgTypes[16]
+	mi := &file_dbselect_v1_files_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3632,7 +4012,7 @@ func (x *FilePreview) String() string {
 func (*FilePreview) ProtoMessage() {}
 
 func (x *FilePreview) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_files_proto_msgTypes[16]
+	mi := &file_dbselect_v1_files_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3734,15 +4114,22 @@ const file_dbselect_v1_files_proto_rawDesc = "" +
 	"\n" +
 	"\x17dbselect/v1/files.proto\x12\vdbselect.v1\x1a\x18dbselect/v1/result.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"8\n" +
 	"\tDataFiles\x12+\n" +
-	"\x05files\x18\x01 \x03(\v2\x15.dbselect.v1.DataFileR\x05files\"\xec\x01\n" +
+	"\x05files\x18\x01 \x03(\v2\x15.dbselect.v1.DataFileR\x05files\"\x9b\x02\n" +
 	"\bDataFile\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x12(\n" +
 	"\x03csv\x18\x02 \x01(\v2\x16.dbselect.v1.CsvLayoutR\x03csv\x12+\n" +
 	"\x04json\x18\x03 \x01(\v2\x17.dbselect.v1.JsonLayoutR\x04json\x127\n" +
 	"\bworkbook\x18\x04 \x01(\v2\x1b.dbselect.v1.WorkbookLayoutR\bworkbook\x12(\n" +
-	"\x03dbf\x18\x05 \x01(\v2\x16.dbselect.v1.DbfLayoutR\x03dbf\x12\x12\n" +
+	"\x03dbf\x18\x05 \x01(\v2\x16.dbselect.v1.DbfLayoutR\x03dbf\x12-\n" +
+	"\x05added\x18\x06 \x03(\v2\x17.dbselect.v1.AddedTableR\x05added\x12\x12\n" +
 	"\x04dump\x18\n" +
-	" \x01(\bR\x04dump\"c\n" +
+	" \x01(\bR\x04dump\"\x8b\x01\n" +
+	"\n" +
+	"AddedTable\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x120\n" +
+	"\x05sheet\x18\x02 \x01(\v2\x18.dbselect.v1.SheetLayoutH\x00R\x05sheet\x12-\n" +
+	"\x04json\x18\x03 \x01(\v2\x17.dbselect.v1.JsonLayoutH\x00R\x04jsonB\b\n" +
+	"\x06layout\"c\n" +
 	"\n" +
 	"JsonLayout\x12)\n" +
 	"\x04rows\x18\x01 \x01(\x0e2\x15.dbselect.v1.JsonRowsR\x04rows\x12\x12\n" +
@@ -3753,7 +4140,7 @@ const file_dbselect_v1_files_proto_rawDesc = "" +
 	"\belements\x18\x02 \x01(\x04R\belements\x12\x18\n" +
 	"\aobjects\x18\x03 \x01(\x04R\aobjects\"B\n" +
 	"\x0eWorkbookLayout\x120\n" +
-	"\x06sheets\x18\x01 \x03(\v2\x18.dbselect.v1.SheetLayoutR\x06sheets\"\x98\x01\n" +
+	"\x06sheets\x18\x01 \x03(\v2\x18.dbselect.v1.SheetLayoutR\x06sheets\"\xae\x01\n" +
 	"\vSheetLayout\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
 	"\x05range\x18\x02 \x01(\tR\x05range\x12\x1d\n" +
@@ -3762,7 +4149,8 @@ const file_dbselect_v1_files_proto_rawDesc = "" +
 	"\vheader_rows\x18\x04 \x01(\rR\n" +
 	"headerRows\x12\x1f\n" +
 	"\vfill_merged\x18\x05 \x01(\bR\n" +
-	"fillMerged\"\xd9\x02\n" +
+	"fillMerged\x12\x14\n" +
+	"\x05shown\x18\x06 \x01(\bR\x05shown\"\xd9\x02\n" +
 	"\n" +
 	"SheetFacts\x12\x1a\n" +
 	"\bworkbook\x18\x01 \x01(\tR\bworkbook\x12\x1a\n" +
@@ -3798,10 +4186,12 @@ const file_dbselect_v1_files_proto_rawDesc = "" +
 	"\tdelimiter\x18\x01 \x01(\tR\tdelimiter\x12\x14\n" +
 	"\x05quote\x18\x02 \x01(\tR\x05quote\x12\x16\n" +
 	"\x06header\x18\x03 \x01(\bR\x06header\x12\x1a\n" +
-	"\bencoding\x18\x04 \x01(\tR\bencoding\":\n" +
+	"\bencoding\x18\x04 \x01(\tR\bencoding\"}\n" +
 	"\fUnopenedFile\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x12\x16\n" +
-	"\x06reason\x18\x02 \x01(\tR\x06reason\"\xb5\b\n" +
+	"\x06reason\x18\x02 \x01(\tR\x06reason\x12\x16\n" +
+	"\x06locked\x18\x03 \x01(\bR\x06locked\x12)\n" +
+	"\x04file\x18\x04 \x01(\v2\x15.dbselect.v1.DataFileR\x04file\"\xcb\b\n" +
 	"\bOpenFile\x12)\n" +
 	"\x04file\x18\x01 \x01(\v2\x15.dbselect.v1.DataFileR\x04file\x122\n" +
 	"\bdetected\x18\x02 \x01(\v2\x16.dbselect.v1.CsvLayoutR\bdetected\x12\x12\n" +
@@ -3833,12 +4223,13 @@ const file_dbselect_v1_files_proto_rawDesc = "" +
 	"\fdetected_dbf\x18\x17 \x01(\v2\x16.dbselect.v1.DbfLayoutR\vdetectedDbf\x122\n" +
 	"\tdbf_facts\x18\x18 \x01(\v2\x15.dbselect.v1.DbfFactsR\bdbfFacts\x12.\n" +
 	"\x06issues\x18\x19 \x03(\v2\x16.dbselect.v1.FileIssueR\x06issues\x12'\n" +
-	"\x0fnamed_otherwise\x18\x1a \x01(\tR\x0enamedOtherwise\"_\n" +
+	"\x0fnamed_otherwise\x18\x1a \x01(\tR\x0enamedOtherwise\x12\x14\n" +
+	"\x05added\x18\x1b \x01(\tR\x05added\"_\n" +
 	"\tFileIssue\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x16\n" +
 	"\x06detail\x18\x03 \x01(\tR\x06detail\x12\x14\n" +
-	"\x05count\x18\x04 \x01(\x04R\x05count\"\xc4\x01\n" +
+	"\x05count\x18\x04 \x01(\x04R\x05count\"\xd8\x01\n" +
 	"\vFileProblem\x12+\n" +
 	"\x04kind\x18\x01 \x01(\x0e2\x17.dbselect.v1.RowProblemR\x04kind\x12\x10\n" +
 	"\x03row\x18\x02 \x01(\x04R\x03row\x12\x16\n" +
@@ -3846,7 +4237,8 @@ const file_dbselect_v1_files_proto_rawDesc = "" +
 	"\x04text\x18\x04 \x01(\tR\x04text\x12\x1c\n" +
 	"\ttruncated\x18\x05 \x01(\bR\ttruncated\x12\x14\n" +
 	"\x05issue\x18\x06 \x01(\tR\x05issue\x12\x16\n" +
-	"\x06column\x18\a \x01(\tR\x06column\"\xcc\x01\n" +
+	"\x06column\x18\a \x01(\tR\x06column\x12\x12\n" +
+	"\x04line\x18\b \x01(\x04R\x04line\"\xcc\x01\n" +
 	"\rColumnSummary\x12\x1b\n" +
 	"\tnull_rows\x18\x01 \x01(\x04R\bnullRows\x12\x1d\n" +
 	"\n" +
@@ -3878,62 +4270,67 @@ const file_dbselect_v1_files_proto_rawDesc = "" +
 	"FilesProtoZ9github.com/MicahParks/dbselect/gen/dbselect/v1;dbselectv1\xa2\x02\x03DXX\xaa\x02\vDbselect.V1\xca\x02\vDbselect\\V1\xe2\x02\x17Dbselect\\V1\\GPBMetadata\xea\x02\fDbselect::V1b\beditionsp\xe9\a"
 
 var file_dbselect_v1_files_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_dbselect_v1_files_proto_msgTypes = make([]protoimpl.MessageInfo, 17)
+var file_dbselect_v1_files_proto_msgTypes = make([]protoimpl.MessageInfo, 18)
 var file_dbselect_v1_files_proto_goTypes = []any{
 	(JsonRows)(0),                 // 0: dbselect.v1.JsonRows
 	(DbfDeleted)(0),               // 1: dbselect.v1.DbfDeleted
 	(*DataFiles)(nil),             // 2: dbselect.v1.DataFiles
 	(*DataFile)(nil),              // 3: dbselect.v1.DataFile
-	(*JsonLayout)(nil),            // 4: dbselect.v1.JsonLayout
-	(*JsonArray)(nil),             // 5: dbselect.v1.JsonArray
-	(*WorkbookLayout)(nil),        // 6: dbselect.v1.WorkbookLayout
-	(*SheetLayout)(nil),           // 7: dbselect.v1.SheetLayout
-	(*SheetFacts)(nil),            // 8: dbselect.v1.SheetFacts
-	(*NamedRange)(nil),            // 9: dbselect.v1.NamedRange
-	(*DbfLayout)(nil),             // 10: dbselect.v1.DbfLayout
-	(*DbfFacts)(nil),              // 11: dbselect.v1.DbfFacts
-	(*CsvLayout)(nil),             // 12: dbselect.v1.CsvLayout
-	(*UnopenedFile)(nil),          // 13: dbselect.v1.UnopenedFile
-	(*OpenFile)(nil),              // 14: dbselect.v1.OpenFile
-	(*FileIssue)(nil),             // 15: dbselect.v1.FileIssue
-	(*FileProblem)(nil),           // 16: dbselect.v1.FileProblem
-	(*ColumnSummary)(nil),         // 17: dbselect.v1.ColumnSummary
-	(*FilePreview)(nil),           // 18: dbselect.v1.FilePreview
-	(*timestamppb.Timestamp)(nil), // 19: google.protobuf.Timestamp
-	(RowProblem)(0),               // 20: dbselect.v1.RowProblem
-	(*ResultSet)(nil),             // 21: dbselect.v1.ResultSet
+	(*AddedTable)(nil),            // 4: dbselect.v1.AddedTable
+	(*JsonLayout)(nil),            // 5: dbselect.v1.JsonLayout
+	(*JsonArray)(nil),             // 6: dbselect.v1.JsonArray
+	(*WorkbookLayout)(nil),        // 7: dbselect.v1.WorkbookLayout
+	(*SheetLayout)(nil),           // 8: dbselect.v1.SheetLayout
+	(*SheetFacts)(nil),            // 9: dbselect.v1.SheetFacts
+	(*NamedRange)(nil),            // 10: dbselect.v1.NamedRange
+	(*DbfLayout)(nil),             // 11: dbselect.v1.DbfLayout
+	(*DbfFacts)(nil),              // 12: dbselect.v1.DbfFacts
+	(*CsvLayout)(nil),             // 13: dbselect.v1.CsvLayout
+	(*UnopenedFile)(nil),          // 14: dbselect.v1.UnopenedFile
+	(*OpenFile)(nil),              // 15: dbselect.v1.OpenFile
+	(*FileIssue)(nil),             // 16: dbselect.v1.FileIssue
+	(*FileProblem)(nil),           // 17: dbselect.v1.FileProblem
+	(*ColumnSummary)(nil),         // 18: dbselect.v1.ColumnSummary
+	(*FilePreview)(nil),           // 19: dbselect.v1.FilePreview
+	(*timestamppb.Timestamp)(nil), // 20: google.protobuf.Timestamp
+	(RowProblem)(0),               // 21: dbselect.v1.RowProblem
+	(*ResultSet)(nil),             // 22: dbselect.v1.ResultSet
 }
 var file_dbselect_v1_files_proto_depIdxs = []int32{
 	3,  // 0: dbselect.v1.DataFiles.files:type_name -> dbselect.v1.DataFile
-	12, // 1: dbselect.v1.DataFile.csv:type_name -> dbselect.v1.CsvLayout
-	4,  // 2: dbselect.v1.DataFile.json:type_name -> dbselect.v1.JsonLayout
-	6,  // 3: dbselect.v1.DataFile.workbook:type_name -> dbselect.v1.WorkbookLayout
-	10, // 4: dbselect.v1.DataFile.dbf:type_name -> dbselect.v1.DbfLayout
-	0,  // 5: dbselect.v1.JsonLayout.rows:type_name -> dbselect.v1.JsonRows
-	7,  // 6: dbselect.v1.WorkbookLayout.sheets:type_name -> dbselect.v1.SheetLayout
-	9,  // 7: dbselect.v1.SheetFacts.names:type_name -> dbselect.v1.NamedRange
-	1,  // 8: dbselect.v1.DbfLayout.deleted:type_name -> dbselect.v1.DbfDeleted
-	3,  // 9: dbselect.v1.OpenFile.file:type_name -> dbselect.v1.DataFile
-	12, // 10: dbselect.v1.OpenFile.detected:type_name -> dbselect.v1.CsvLayout
-	19, // 11: dbselect.v1.OpenFile.modify_time:type_name -> google.protobuf.Timestamp
-	19, // 12: dbselect.v1.OpenFile.current_modify_time:type_name -> google.protobuf.Timestamp
-	4,  // 13: dbselect.v1.OpenFile.detected_json:type_name -> dbselect.v1.JsonLayout
-	5,  // 14: dbselect.v1.OpenFile.arrays:type_name -> dbselect.v1.JsonArray
-	7,  // 15: dbselect.v1.OpenFile.sheet:type_name -> dbselect.v1.SheetLayout
-	7,  // 16: dbselect.v1.OpenFile.detected_sheet:type_name -> dbselect.v1.SheetLayout
-	8,  // 17: dbselect.v1.OpenFile.sheet_facts:type_name -> dbselect.v1.SheetFacts
-	10, // 18: dbselect.v1.OpenFile.detected_dbf:type_name -> dbselect.v1.DbfLayout
-	11, // 19: dbselect.v1.OpenFile.dbf_facts:type_name -> dbselect.v1.DbfFacts
-	15, // 20: dbselect.v1.OpenFile.issues:type_name -> dbselect.v1.FileIssue
-	20, // 21: dbselect.v1.FileProblem.kind:type_name -> dbselect.v1.RowProblem
-	12, // 22: dbselect.v1.FilePreview.layout:type_name -> dbselect.v1.CsvLayout
-	12, // 23: dbselect.v1.FilePreview.detected:type_name -> dbselect.v1.CsvLayout
-	21, // 24: dbselect.v1.FilePreview.result:type_name -> dbselect.v1.ResultSet
-	25, // [25:25] is the sub-list for method output_type
-	25, // [25:25] is the sub-list for method input_type
-	25, // [25:25] is the sub-list for extension type_name
-	25, // [25:25] is the sub-list for extension extendee
-	0,  // [0:25] is the sub-list for field type_name
+	13, // 1: dbselect.v1.DataFile.csv:type_name -> dbselect.v1.CsvLayout
+	5,  // 2: dbselect.v1.DataFile.json:type_name -> dbselect.v1.JsonLayout
+	7,  // 3: dbselect.v1.DataFile.workbook:type_name -> dbselect.v1.WorkbookLayout
+	11, // 4: dbselect.v1.DataFile.dbf:type_name -> dbselect.v1.DbfLayout
+	4,  // 5: dbselect.v1.DataFile.added:type_name -> dbselect.v1.AddedTable
+	8,  // 6: dbselect.v1.AddedTable.sheet:type_name -> dbselect.v1.SheetLayout
+	5,  // 7: dbselect.v1.AddedTable.json:type_name -> dbselect.v1.JsonLayout
+	0,  // 8: dbselect.v1.JsonLayout.rows:type_name -> dbselect.v1.JsonRows
+	8,  // 9: dbselect.v1.WorkbookLayout.sheets:type_name -> dbselect.v1.SheetLayout
+	10, // 10: dbselect.v1.SheetFacts.names:type_name -> dbselect.v1.NamedRange
+	1,  // 11: dbselect.v1.DbfLayout.deleted:type_name -> dbselect.v1.DbfDeleted
+	3,  // 12: dbselect.v1.UnopenedFile.file:type_name -> dbselect.v1.DataFile
+	3,  // 13: dbselect.v1.OpenFile.file:type_name -> dbselect.v1.DataFile
+	13, // 14: dbselect.v1.OpenFile.detected:type_name -> dbselect.v1.CsvLayout
+	20, // 15: dbselect.v1.OpenFile.modify_time:type_name -> google.protobuf.Timestamp
+	20, // 16: dbselect.v1.OpenFile.current_modify_time:type_name -> google.protobuf.Timestamp
+	5,  // 17: dbselect.v1.OpenFile.detected_json:type_name -> dbselect.v1.JsonLayout
+	6,  // 18: dbselect.v1.OpenFile.arrays:type_name -> dbselect.v1.JsonArray
+	8,  // 19: dbselect.v1.OpenFile.sheet:type_name -> dbselect.v1.SheetLayout
+	8,  // 20: dbselect.v1.OpenFile.detected_sheet:type_name -> dbselect.v1.SheetLayout
+	9,  // 21: dbselect.v1.OpenFile.sheet_facts:type_name -> dbselect.v1.SheetFacts
+	11, // 22: dbselect.v1.OpenFile.detected_dbf:type_name -> dbselect.v1.DbfLayout
+	12, // 23: dbselect.v1.OpenFile.dbf_facts:type_name -> dbselect.v1.DbfFacts
+	16, // 24: dbselect.v1.OpenFile.issues:type_name -> dbselect.v1.FileIssue
+	21, // 25: dbselect.v1.FileProblem.kind:type_name -> dbselect.v1.RowProblem
+	13, // 26: dbselect.v1.FilePreview.layout:type_name -> dbselect.v1.CsvLayout
+	13, // 27: dbselect.v1.FilePreview.detected:type_name -> dbselect.v1.CsvLayout
+	22, // 28: dbselect.v1.FilePreview.result:type_name -> dbselect.v1.ResultSet
+	29, // [29:29] is the sub-list for method output_type
+	29, // [29:29] is the sub-list for method input_type
+	29, // [29:29] is the sub-list for extension type_name
+	29, // [29:29] is the sub-list for extension extendee
+	0,  // [0:29] is the sub-list for field type_name
 }
 
 func init() { file_dbselect_v1_files_proto_init() }
@@ -3942,13 +4339,17 @@ func file_dbselect_v1_files_proto_init() {
 		return
 	}
 	file_dbselect_v1_result_proto_init()
+	file_dbselect_v1_files_proto_msgTypes[2].OneofWrappers = []any{
+		(*addedTable_Sheet)(nil),
+		(*addedTable_Json)(nil),
+	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_dbselect_v1_files_proto_rawDesc), len(file_dbselect_v1_files_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   17,
+			NumMessages:   18,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

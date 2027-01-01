@@ -14,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file dbselect/v1/files.proto.
  */
 export const file_dbselect_v1_files: GenFile = /*@__PURE__*/
-  fileDesc("ChdkYnNlbGVjdC92MS9maWxlcy5wcm90bxILZGJzZWxlY3QudjEiMQoJRGF0YUZpbGVzEiQKBWZpbGVzGAEgAygLMhUuZGJzZWxlY3QudjEuRGF0YUZpbGUixgEKCERhdGFGaWxlEgwKBHBhdGgYASABKAkSIwoDY3N2GAIgASgLMhYuZGJzZWxlY3QudjEuQ3N2TGF5b3V0EiUKBGpzb24YAyABKAsyFy5kYnNlbGVjdC52MS5Kc29uTGF5b3V0Ei0KCHdvcmtib29rGAQgASgLMhsuZGJzZWxlY3QudjEuV29ya2Jvb2tMYXlvdXQSIwoDZGJmGAUgASgLMhYuZGJzZWxlY3QudjEuRGJmTGF5b3V0EgwKBGR1bXAYCiABKAgiTwoKSnNvbkxheW91dBIjCgRyb3dzGAEgASgOMhUuZGJzZWxlY3QudjEuSnNvblJvd3MSDAoEcGF0aBgCIAEoCRIOCgZsZXZlbHMYAyABKA0iPAoJSnNvbkFycmF5EgwKBHBhdGgYASABKAkSEAoIZWxlbWVudHMYAiABKAQSDwoHb2JqZWN0cxgDIAEoBCI6Cg5Xb3JrYm9va0xheW91dBIoCgZzaGVldHMYASADKAsyGC5kYnNlbGVjdC52MS5TaGVldExheW91dCJoCgtTaGVldExheW91dBIMCgRuYW1lGAEgASgJEg0KBXJhbmdlGAIgASgJEhIKCmhlYWRlcl9yb3cYAyABKA0SEwoLaGVhZGVyX3Jvd3MYBCABKA0SEwoLZmlsbF9tZXJnZWQYBSABKAgi8AEKClNoZWV0RmFjdHMSEAoId29ya2Jvb2sYASABKAkSEAoIcG9zaXRpb24YAiABKA0SDgoGc2hlZXRzGAMgASgNEg0KBXJhbmdlGAQgASgJEg4KBmhpZGRlbhgFIAEoCBIRCglkYXRlczE5MDQYBiABKAgSDgoGbWFjcm9zGAcgASgIEiYKBW5hbWVzGAggAygLMhcuZGJzZWxlY3QudjEuTmFtZWRSYW5nZRIQCghsZWZ0X291dBgJIAEoDRISCgplbXB0eV9yb3dzGAogASgEEg4KBmFjdGl2ZRgLIAEoCBIOCgZvdGhlcnMYDCABKA0iKQoKTmFtZWRSYW5nZRIMCgRuYW1lGAEgASgJEg0KBXJhbmdlGAIgASgJIkcKCURiZkxheW91dBIQCghlbmNvZGluZxgBIAEoCRIoCgdkZWxldGVkGAIgASgOMhcuZGJzZWxlY3QudjEuRGJmRGVsZXRlZCKZAQoIRGJmRmFjdHMSDwoHdmVyc2lvbhgBIAEoCRIVCg1lbmNvZGluZ19mcm9tGAIgASgJEhQKDGRlbGV0ZWRfcm93cxgDIAEoBBIRCglzaGFwZWZpbGUYBCABKAgSFAoMbWlzc2luZ19tZW1vGAUgASgJEhQKDG1lbW9fY29sdW1ucxgGIAMoCRIQCghwcm9taXNlZBgHIAEoBCJPCglDc3ZMYXlvdXQSEQoJZGVsaW1pdGVyGAEgASgJEg0KBXF1b3RlGAIgASgJEg4KBmhlYWRlchgDIAEoCBIQCghlbmNvZGluZxgEIAEoCSIsCgxVbm9wZW5lZEZpbGUSDAoEcGF0aBgBIAEoCRIOCgZyZWFzb24YAiABKAkipQYKCE9wZW5GaWxlEiMKBGZpbGUYASABKAsyFS5kYnNlbGVjdC52MS5EYXRhRmlsZRIoCghkZXRlY3RlZBgCIAEoCzIWLmRic2VsZWN0LnYxLkNzdkxheW91dBIMCgRzaXplGAMgASgEEi8KC21vZGlmeV90aW1lGAQgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBISCgpyZWFkX2J5dGVzGAUgASgEEgwKBHJvd3MYBiABKAQSDAoEZG9uZRgHIAEoCBINCgVlcnJvchgIIAEoCRIPCgdjaGFuZ2VkGAkgASgJEgwKBGdvbmUYCiABKAgSFAoMY3VycmVudF9zaXplGAsgASgEEjcKE2N1cnJlbnRfbW9kaWZ5X3RpbWUYDCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEg4KBmZpZWxkcxgNIAEoDRISCgpzaG9ydF9yb3dzGA4gASgEEhEKCWxvbmdfcm93cxgPIAEoBBIXCg91bnJlYWRhYmxlX3Jvd3MYECABKAQSFAoMdW5jbG9zZWRfcm93GBEgASgEEi4KDWRldGVjdGVkX2pzb24YEiABKAsyFy5kYnNlbGVjdC52MS5Kc29uTGF5b3V0EiYKBmFycmF5cxgTIAMoCzIWLmRic2VsZWN0LnYxLkpzb25BcnJheRInCgVzaGVldBgUIAEoCzIYLmRic2VsZWN0LnYxLlNoZWV0TGF5b3V0EjAKDmRldGVjdGVkX3NoZWV0GBUgASgLMhguZGJzZWxlY3QudjEuU2hlZXRMYXlvdXQSLAoLc2hlZXRfZmFjdHMYFiABKAsyFy5kYnNlbGVjdC52MS5TaGVldEZhY3RzEiwKDGRldGVjdGVkX2RiZhgXIAEoCzIWLmRic2VsZWN0LnYxLkRiZkxheW91dBIoCglkYmZfZmFjdHMYGCABKAsyFS5kYnNlbGVjdC52MS5EYmZGYWN0cxImCgZpc3N1ZXMYGSADKAsyFi5kYnNlbGVjdC52MS5GaWxlSXNzdWUSFwoPbmFtZWRfb3RoZXJ3aXNlGBogASgJIkUKCUZpbGVJc3N1ZRIKCgJpZBgBIAEoCRINCgV0aXRsZRgCIAEoCRIOCgZkZXRhaWwYAyABKAkSDQoFY291bnQYBCABKAQikQEKC0ZpbGVQcm9ibGVtEiUKBGtpbmQYASABKA4yFy5kYnNlbGVjdC52MS5Sb3dQcm9ibGVtEgsKA3JvdxgCIAEoBBIOCgZmaWVsZHMYAyABKA0SDAoEdGV4dBgEIAEoCRIRCgl0cnVuY2F0ZWQYBSABKAgSDQoFaXNzdWUYBiABKAkSDgoGY29sdW1uGAcgASgJIosBCg1Db2x1bW5TdW1tYXJ5EhEKCW51bGxfcm93cxgBIAEoBBISCgplbXB0eV9yb3dzGAIgASgEEhAKCGRpc3RpbmN0GAMgASgEEg0KBWxlYXN0GAQgASgJEhAKCGdyZWF0ZXN0GAUgASgJEgsKA3N1bRgGIAEoCRITCgtzdW1fcm91bmRlZBgHIAEoCCKHAQoLRmlsZVByZXZpZXcSJgoGbGF5b3V0GAEgASgLMhYuZGJzZWxlY3QudjEuQ3N2TGF5b3V0EigKCGRldGVjdGVkGAIgASgLMhYuZGJzZWxlY3QudjEuQ3N2TGF5b3V0EiYKBnJlc3VsdBgDIAEoCzIWLmRic2VsZWN0LnYxLlJlc3VsdFNldCqRAQoISnNvblJvd3MSGQoVSlNPTl9ST1dTX1VOU1BFQ0lGSUVEEAASEwoPSlNPTl9ST1dTX0FSUkFZEAESEwoPSlNPTl9ST1dTX0xJTkVTEAISFAoQSlNPTl9ST1dTX1ZBTFVFUxADEhQKEEpTT05fUk9XU19JTlNJREUQBBIUChBKU09OX1JPV1NfT0JKRUNUEAUqcAoKRGJmRGVsZXRlZBIbChdEQkZfREVMRVRFRF9VTlNQRUNJRklFRBAAEhkKFURCRl9ERUxFVEVEX0xFQVZFX09VVBABEhQKEERCRl9ERUxFVEVEX1NIT1cQAhIUChBEQkZfREVMRVRFRF9PTkxZEANiCGVkaXRpb25zcOkH", [file_dbselect_v1_result, file_google_protobuf_timestamp]);
+  fileDesc("ChdkYnNlbGVjdC92MS9maWxlcy5wcm90bxILZGJzZWxlY3QudjEiMQoJRGF0YUZpbGVzEiQKBWZpbGVzGAEgAygLMhUuZGJzZWxlY3QudjEuRGF0YUZpbGUi7gEKCERhdGFGaWxlEgwKBHBhdGgYASABKAkSIwoDY3N2GAIgASgLMhYuZGJzZWxlY3QudjEuQ3N2TGF5b3V0EiUKBGpzb24YAyABKAsyFy5kYnNlbGVjdC52MS5Kc29uTGF5b3V0Ei0KCHdvcmtib29rGAQgASgLMhsuZGJzZWxlY3QudjEuV29ya2Jvb2tMYXlvdXQSIwoDZGJmGAUgASgLMhYuZGJzZWxlY3QudjEuRGJmTGF5b3V0EiYKBWFkZGVkGAYgAygLMhcuZGJzZWxlY3QudjEuQWRkZWRUYWJsZRIMCgRkdW1wGAogASgIIngKCkFkZGVkVGFibGUSDAoEbmFtZRgBIAEoCRIpCgVzaGVldBgCIAEoCzIYLmRic2VsZWN0LnYxLlNoZWV0TGF5b3V0SAASJwoEanNvbhgDIAEoCzIXLmRic2VsZWN0LnYxLkpzb25MYXlvdXRIAEIICgZsYXlvdXQiTwoKSnNvbkxheW91dBIjCgRyb3dzGAEgASgOMhUuZGJzZWxlY3QudjEuSnNvblJvd3MSDAoEcGF0aBgCIAEoCRIOCgZsZXZlbHMYAyABKA0iPAoJSnNvbkFycmF5EgwKBHBhdGgYASABKAkSEAoIZWxlbWVudHMYAiABKAQSDwoHb2JqZWN0cxgDIAEoBCI6Cg5Xb3JrYm9va0xheW91dBIoCgZzaGVldHMYASADKAsyGC5kYnNlbGVjdC52MS5TaGVldExheW91dCJ3CgtTaGVldExheW91dBIMCgRuYW1lGAEgASgJEg0KBXJhbmdlGAIgASgJEhIKCmhlYWRlcl9yb3cYAyABKA0SEwoLaGVhZGVyX3Jvd3MYBCABKA0SEwoLZmlsbF9tZXJnZWQYBSABKAgSDQoFc2hvd24YBiABKAgi8AEKClNoZWV0RmFjdHMSEAoId29ya2Jvb2sYASABKAkSEAoIcG9zaXRpb24YAiABKA0SDgoGc2hlZXRzGAMgASgNEg0KBXJhbmdlGAQgASgJEg4KBmhpZGRlbhgFIAEoCBIRCglkYXRlczE5MDQYBiABKAgSDgoGbWFjcm9zGAcgASgIEiYKBW5hbWVzGAggAygLMhcuZGJzZWxlY3QudjEuTmFtZWRSYW5nZRIQCghsZWZ0X291dBgJIAEoDRISCgplbXB0eV9yb3dzGAogASgEEg4KBmFjdGl2ZRgLIAEoCBIOCgZvdGhlcnMYDCABKA0iKQoKTmFtZWRSYW5nZRIMCgRuYW1lGAEgASgJEg0KBXJhbmdlGAIgASgJIkcKCURiZkxheW91dBIQCghlbmNvZGluZxgBIAEoCRIoCgdkZWxldGVkGAIgASgOMhcuZGJzZWxlY3QudjEuRGJmRGVsZXRlZCKZAQoIRGJmRmFjdHMSDwoHdmVyc2lvbhgBIAEoCRIVCg1lbmNvZGluZ19mcm9tGAIgASgJEhQKDGRlbGV0ZWRfcm93cxgDIAEoBBIRCglzaGFwZWZpbGUYBCABKAgSFAoMbWlzc2luZ19tZW1vGAUgASgJEhQKDG1lbW9fY29sdW1ucxgGIAMoCRIQCghwcm9taXNlZBgHIAEoBCJPCglDc3ZMYXlvdXQSEQoJZGVsaW1pdGVyGAEgASgJEg0KBXF1b3RlGAIgASgJEg4KBmhlYWRlchgDIAEoCBIQCghlbmNvZGluZxgEIAEoCSJhCgxVbm9wZW5lZEZpbGUSDAoEcGF0aBgBIAEoCRIOCgZyZWFzb24YAiABKAkSDgoGbG9ja2VkGAMgASgIEiMKBGZpbGUYBCABKAsyFS5kYnNlbGVjdC52MS5EYXRhRmlsZSK0BgoIT3BlbkZpbGUSIwoEZmlsZRgBIAEoCzIVLmRic2VsZWN0LnYxLkRhdGFGaWxlEigKCGRldGVjdGVkGAIgASgLMhYuZGJzZWxlY3QudjEuQ3N2TGF5b3V0EgwKBHNpemUYAyABKAQSLwoLbW9kaWZ5X3RpbWUYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhIKCnJlYWRfYnl0ZXMYBSABKAQSDAoEcm93cxgGIAEoBBIMCgRkb25lGAcgASgIEg0KBWVycm9yGAggASgJEg8KB2NoYW5nZWQYCSABKAkSDAoEZ29uZRgKIAEoCBIUCgxjdXJyZW50X3NpemUYCyABKAQSNwoTY3VycmVudF9tb2RpZnlfdGltZRgMIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDgoGZmllbGRzGA0gASgNEhIKCnNob3J0X3Jvd3MYDiABKAQSEQoJbG9uZ19yb3dzGA8gASgEEhcKD3VucmVhZGFibGVfcm93cxgQIAEoBBIUCgx1bmNsb3NlZF9yb3cYESABKAQSLgoNZGV0ZWN0ZWRfanNvbhgSIAEoCzIXLmRic2VsZWN0LnYxLkpzb25MYXlvdXQSJgoGYXJyYXlzGBMgAygLMhYuZGJzZWxlY3QudjEuSnNvbkFycmF5EicKBXNoZWV0GBQgASgLMhguZGJzZWxlY3QudjEuU2hlZXRMYXlvdXQSMAoOZGV0ZWN0ZWRfc2hlZXQYFSABKAsyGC5kYnNlbGVjdC52MS5TaGVldExheW91dBIsCgtzaGVldF9mYWN0cxgWIAEoCzIXLmRic2VsZWN0LnYxLlNoZWV0RmFjdHMSLAoMZGV0ZWN0ZWRfZGJmGBcgASgLMhYuZGJzZWxlY3QudjEuRGJmTGF5b3V0EigKCWRiZl9mYWN0cxgYIAEoCzIVLmRic2VsZWN0LnYxLkRiZkZhY3RzEiYKBmlzc3VlcxgZIAMoCzIWLmRic2VsZWN0LnYxLkZpbGVJc3N1ZRIXCg9uYW1lZF9vdGhlcndpc2UYGiABKAkSDQoFYWRkZWQYGyABKAkiRQoJRmlsZUlzc3VlEgoKAmlkGAEgASgJEg0KBXRpdGxlGAIgASgJEg4KBmRldGFpbBgDIAEoCRINCgVjb3VudBgEIAEoBCKfAQoLRmlsZVByb2JsZW0SJQoEa2luZBgBIAEoDjIXLmRic2VsZWN0LnYxLlJvd1Byb2JsZW0SCwoDcm93GAIgASgEEg4KBmZpZWxkcxgDIAEoDRIMCgR0ZXh0GAQgASgJEhEKCXRydW5jYXRlZBgFIAEoCBINCgVpc3N1ZRgGIAEoCRIOCgZjb2x1bW4YByABKAkSDAoEbGluZRgIIAEoBCKLAQoNQ29sdW1uU3VtbWFyeRIRCgludWxsX3Jvd3MYASABKAQSEgoKZW1wdHlfcm93cxgCIAEoBBIQCghkaXN0aW5jdBgDIAEoBBINCgVsZWFzdBgEIAEoCRIQCghncmVhdGVzdBgFIAEoCRILCgNzdW0YBiABKAkSEwoLc3VtX3JvdW5kZWQYByABKAgihwEKC0ZpbGVQcmV2aWV3EiYKBmxheW91dBgBIAEoCzIWLmRic2VsZWN0LnYxLkNzdkxheW91dBIoCghkZXRlY3RlZBgCIAEoCzIWLmRic2VsZWN0LnYxLkNzdkxheW91dBImCgZyZXN1bHQYAyABKAsyFi5kYnNlbGVjdC52MS5SZXN1bHRTZXQqkQEKCEpzb25Sb3dzEhkKFUpTT05fUk9XU19VTlNQRUNJRklFRBAAEhMKD0pTT05fUk9XU19BUlJBWRABEhMKD0pTT05fUk9XU19MSU5FUxACEhQKEEpTT05fUk9XU19WQUxVRVMQAxIUChBKU09OX1JPV1NfSU5TSURFEAQSFAoQSlNPTl9ST1dTX09CSkVDVBAFKnAKCkRiZkRlbGV0ZWQSGwoXREJGX0RFTEVURURfVU5TUEVDSUZJRUQQABIZChVEQkZfREVMRVRFRF9MRUFWRV9PVVQQARIUChBEQkZfREVMRVRFRF9TSE9XEAISFAoQREJGX0RFTEVURURfT05MWRADYghlZGl0aW9uc3DpBw", [file_dbselect_v1_result, file_google_protobuf_timestamp]);
 
 /**
  * DataFiles are files opened together as the tables of one read-only connection.
@@ -70,6 +70,13 @@ export type DataFile = Message<"dbselect.v1.DataFile"> & {
   dbf?: DbfLayout | undefined;
 
   /**
+   * added are tables read out of the file beside its own: of a workbook a range, of a JSON file an array inside it.
+   *
+   * @generated from field: repeated dbselect.v1.AddedTable added = 6;
+   */
+  added: AddedTable[];
+
+  /**
    * dump is a database's dump, whose tables are the connection's: set by the server alone, on a connection.
    *
    * @generated from field: bool dump = 10;
@@ -83,6 +90,46 @@ export type DataFile = Message<"dbselect.v1.DataFile"> & {
  */
 export const DataFileSchema: GenMessage<DataFile> = /*@__PURE__*/
   messageDesc(file_dbselect_v1_files, 1);
+
+/**
+ * AddedTable is a table read out of a file beside its own.
+ *
+ * @generated from message dbselect.v1.AddedTable
+ */
+export type AddedTable = Message<"dbselect.v1.AddedTable"> & {
+  /**
+   * name is what the table is named after its file's name, and no other of the file's has.
+   *
+   * @generated from field: string name = 1;
+   */
+  name: string;
+
+  /**
+   * sheet is how it is read from a workbook, and json how from a JSON file.
+   *
+   * @generated from oneof dbselect.v1.AddedTable.layout
+   */
+  layout: {
+    /**
+     * @generated from field: dbselect.v1.SheetLayout sheet = 2;
+     */
+    value: SheetLayout;
+    case: "sheet";
+  } | {
+    /**
+     * @generated from field: dbselect.v1.JsonLayout json = 3;
+     */
+    value: JsonLayout;
+    case: "json";
+  } | { case: undefined; value?: undefined };
+};
+
+/**
+ * Describes the message dbselect.v1.AddedTable.
+ * Use `create(AddedTableSchema)` to create a new message.
+ */
+export const AddedTableSchema: GenMessage<AddedTable> = /*@__PURE__*/
+  messageDesc(file_dbselect_v1_files, 2);
 
 /**
  * JsonLayout is how a JSON file is read. In a request, an unset field is detected.
@@ -115,7 +162,7 @@ export type JsonLayout = Message<"dbselect.v1.JsonLayout"> & {
  * Use `create(JsonLayoutSchema)` to create a new message.
  */
 export const JsonLayoutSchema: GenMessage<JsonLayout> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_files, 2);
+  messageDesc(file_dbselect_v1_files, 3);
 
 /**
  * JsonArray is an array inside a JSON file.
@@ -146,7 +193,7 @@ export type JsonArray = Message<"dbselect.v1.JsonArray"> & {
  * Use `create(JsonArraySchema)` to create a new message.
  */
 export const JsonArraySchema: GenMessage<JsonArray> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_files, 3);
+  messageDesc(file_dbselect_v1_files, 4);
 
 /**
  * WorkbookLayout is how a workbook is read, by the sheets that are read another way than detected.
@@ -165,7 +212,7 @@ export type WorkbookLayout = Message<"dbselect.v1.WorkbookLayout"> & {
  * Use `create(WorkbookLayoutSchema)` to create a new message.
  */
 export const WorkbookLayoutSchema: GenMessage<WorkbookLayout> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_files, 4);
+  messageDesc(file_dbselect_v1_files, 5);
 
 /**
  * SheetLayout is how a workbook's sheet is read. In a request, an unset field but name is detected.
@@ -203,6 +250,13 @@ export type SheetLayout = Message<"dbselect.v1.SheetLayout"> & {
    * @generated from field: bool fill_merged = 5;
    */
   fillMerged: boolean;
+
+  /**
+   * shown has the app put each value as Excel shows it beside the one stored, where they differ. No row is another.
+   *
+   * @generated from field: bool shown = 6;
+   */
+  shown: boolean;
 };
 
 /**
@@ -210,7 +264,7 @@ export type SheetLayout = Message<"dbselect.v1.SheetLayout"> & {
  * Use `create(SheetLayoutSchema)` to create a new message.
  */
 export const SheetLayoutSchema: GenMessage<SheetLayout> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_files, 5);
+  messageDesc(file_dbselect_v1_files, 6);
 
 /**
  * SheetFacts are what a table's sheet is.
@@ -297,7 +351,7 @@ export type SheetFacts = Message<"dbselect.v1.SheetFacts"> & {
  * Use `create(SheetFactsSchema)` to create a new message.
  */
 export const SheetFactsSchema: GenMessage<SheetFacts> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_files, 6);
+  messageDesc(file_dbselect_v1_files, 7);
 
 /**
  * @generated from message dbselect.v1.NamedRange
@@ -319,7 +373,7 @@ export type NamedRange = Message<"dbselect.v1.NamedRange"> & {
  * Use `create(NamedRangeSchema)` to create a new message.
  */
 export const NamedRangeSchema: GenMessage<NamedRange> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_files, 7);
+  messageDesc(file_dbselect_v1_files, 8);
 
 /**
  * DbfLayout is how a dBASE file is read. In a request, an unset field is detected.
@@ -345,7 +399,7 @@ export type DbfLayout = Message<"dbselect.v1.DbfLayout"> & {
  * Use `create(DbfLayoutSchema)` to create a new message.
  */
 export const DbfLayoutSchema: GenMessage<DbfLayout> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_files, 8);
+  messageDesc(file_dbselect_v1_files, 9);
 
 /**
  * DbfFacts are what a dBASE file is.
@@ -404,7 +458,7 @@ export type DbfFacts = Message<"dbselect.v1.DbfFacts"> & {
  * Use `create(DbfFactsSchema)` to create a new message.
  */
 export const DbfFactsSchema: GenMessage<DbfFacts> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_files, 9);
+  messageDesc(file_dbselect_v1_files, 10);
 
 /**
  * CsvLayout is how a CSV file's bytes are read as rows. In a request, an unset field is detected.
@@ -447,7 +501,7 @@ export type CsvLayout = Message<"dbselect.v1.CsvLayout"> & {
  * Use `create(CsvLayoutSchema)` to create a new message.
  */
 export const CsvLayoutSchema: GenMessage<CsvLayout> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_files, 10);
+  messageDesc(file_dbselect_v1_files, 11);
 
 /**
  * UnopenedFile is a file a connection opened without.
@@ -464,6 +518,20 @@ export type UnopenedFile = Message<"dbselect.v1.UnopenedFile"> & {
    * @generated from field: string reason = 2;
    */
   reason: string;
+
+  /**
+   * locked is a workbook that opens by a password, which was not given or was wrong.
+   *
+   * @generated from field: bool locked = 3;
+   */
+  locked: boolean;
+
+  /**
+   * file is how it was asked to be read, where it can be asked for again.
+   *
+   * @generated from field: dbselect.v1.DataFile file = 4;
+   */
+  file?: DataFile | undefined;
 };
 
 /**
@@ -471,7 +539,7 @@ export type UnopenedFile = Message<"dbselect.v1.UnopenedFile"> & {
  * Use `create(UnopenedFileSchema)` to create a new message.
  */
 export const UnopenedFileSchema: GenMessage<UnopenedFile> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_files, 11);
+  messageDesc(file_dbselect_v1_files, 12);
 
 /**
  * OpenFile is a table's file as far as it has been read.
@@ -632,6 +700,13 @@ export type OpenFile = Message<"dbselect.v1.OpenFile"> & {
    * @generated from field: string named_otherwise = 26;
    */
   namedOtherwise: string;
+
+  /**
+   * added is the AddedTable's name that the table is, empty where it is the file's own. file has it alone.
+   *
+   * @generated from field: string added = 27;
+   */
+  added: string;
 };
 
 /**
@@ -639,7 +714,7 @@ export type OpenFile = Message<"dbselect.v1.OpenFile"> & {
  * Use `create(OpenFileSchema)` to create a new message.
  */
 export const OpenFileSchema: GenMessage<OpenFile> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_files, 12);
+  messageDesc(file_dbselect_v1_files, 13);
 
 /**
  * FileIssue is one kind of thing worth a look in a file.
@@ -675,7 +750,7 @@ export type FileIssue = Message<"dbselect.v1.FileIssue"> & {
  * Use `create(FileIssueSchema)` to create a new message.
  */
 export const FileIssueSchema: GenMessage<FileIssue> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_files, 13);
+  messageDesc(file_dbselect_v1_files, 14);
 
 /**
  * FileProblem is a row that is not as the others are.
@@ -723,6 +798,13 @@ export type FileProblem = Message<"dbselect.v1.FileProblem"> & {
    * @generated from field: string column = 7;
    */
   column: string;
+
+  /**
+   * line is the line of the file the row begins on, counted from 1, unset in a file without lines.
+   *
+   * @generated from field: uint64 line = 8;
+   */
+  line: bigint;
 };
 
 /**
@@ -730,7 +812,7 @@ export type FileProblem = Message<"dbselect.v1.FileProblem"> & {
  * Use `create(FileProblemSchema)` to create a new message.
  */
 export const FileProblemSchema: GenMessage<FileProblem> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_files, 14);
+  messageDesc(file_dbselect_v1_files, 15);
 
 /**
  * ColumnSummary is what a column of a data file holds, over every row.
@@ -787,7 +869,7 @@ export type ColumnSummary = Message<"dbselect.v1.ColumnSummary"> & {
  * Use `create(ColumnSummarySchema)` to create a new message.
  */
 export const ColumnSummarySchema: GenMessage<ColumnSummary> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_files, 15);
+  messageDesc(file_dbselect_v1_files, 16);
 
 /**
  * FilePreview is a file's first rows as a layout reads them.
@@ -818,7 +900,7 @@ export type FilePreview = Message<"dbselect.v1.FilePreview"> & {
  * Use `create(FilePreviewSchema)` to create a new message.
  */
 export const FilePreviewSchema: GenMessage<FilePreview> = /*@__PURE__*/
-  messageDesc(file_dbselect_v1_files, 16);
+  messageDesc(file_dbselect_v1_files, 17);
 
 /**
  * JsonRows is what of a JSON file is a row.

@@ -16,7 +16,7 @@ func ignore(int, convert.Stage, uint64) {}
 
 func planned(t *testing.T, source, target place, spec convert.Spec) *convert.Plan {
 	t.Helper()
-	plan, err := convert.NewPlan(t.Context(), source.side(), target.side(), spec)
+	plan, err := convert.NewPlan(t.Context(), source.source(), target.side(), spec)
 	if err != nil {
 		t.Fatal(err)
 	}

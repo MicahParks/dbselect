@@ -7,6 +7,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"unicode/utf8"
+
+	"github.com/MicahParks/dbselect/internal/progress"
 )
 
 // each reads the rows between two marks in order.
@@ -73,7 +75,7 @@ func (f *File) parallel(ctx context.Context, fn func(ctx context.Context, worker
 	defer stop(nil)
 	var next atomic.Int64
 	var wg sync.WaitGroup
-	count := len(f.segments) - 1
+	count, done := len(f.segments)-1, progress.Of(ctx)
 	for w := range min(f.options.Workers, count) {
 		wg.Go(func() {
 			b := f.newBuffer()
@@ -82,6 +84,7 @@ func (f *File) parallel(ctx context.Context, fn func(ctx context.Context, worker
 				if i >= count {
 					return
 				}
+				done.Set(int64(i), int64(count))
 				if err := fn(ctx, w, i, b); err != nil {
 					stop(err)
 					return

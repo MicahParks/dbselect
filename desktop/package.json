@@ -69,6 +69,13 @@
         "application/vnd.dbf",
         "application/x-dbf"
       ],
+      "fileAssociations": [
+        {
+          "ext": "dump",
+          "description": "Database dump",
+          "mimeType": "application/x-database-dump"
+        }
+      ],
       "synopsis": "A database client",
       "description": "dbSelect, a database client for PostgreSQL, MySQL, MariaDB, SQLite, SQL Server, Oracle, and more, with an MCP server for AI clients.",
       "maintainer": "Hypoxia, LLC <support@hypoxia.dev>",

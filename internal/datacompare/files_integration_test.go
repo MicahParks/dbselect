@@ -359,8 +359,8 @@ func TestFileSync(t *testing.T) {
 	if _, err := datacompare.NewPlan(t.Context(), side, source, []datacompare.Spec{{Source: "stock", Target: "stock"}}, true); !errors.As(err, &refused) {
 		t.Errorf("a file as the target of a table: %v", err)
 	}
-	if _, err := datacompare.NewPlan(t.Context(), source, side, []datacompare.Spec{{Source: "stock", Target: "stock", Whole: true}}, true); !errors.As(err, &refused) {
-		t.Errorf("whole rows with a table: %v", err)
+	if _, err := datacompare.NewPlan(t.Context(), source, side, []datacompare.Spec{{Source: "stock", Target: "stock", Whole: true, Rules: []datacompare.Rule{{Target: "qty", Numbers: new(0.5)}}}}, true); !errors.As(err, &refused) {
+		t.Errorf("whole rows with a distance: %v", err)
 	}
 }
 
@@ -560,7 +560,7 @@ func TestReportOfAChangedFile(t *testing.T) {
 	if _, _, err := report(t, result); err == nil || !strings.Contains(err.Error(), "since it was opened") {
 		t.Errorf("a report of a file that changed: %v", err)
 	}
-	if err := db.(engine.DataFiles).SetFiles(t.Context(), given); err != nil {
+	if err := db.(engine.DataFiles).SetFiles(t.Context(), given, nil); err != nil {
 		t.Fatal(err)
 	}
 	if _, _, err := report(t, result); !errors.Is(err, datacompare.ErrReopened) {

@@ -33,14 +33,14 @@ func TestExported(t *testing.T) {
 		`<row r="1">` + header + `</row>` +
 		`<row r="2">` + number("A2", "", "42") + text("B2", "plain") + text("C2", "9007199254740993") + number("D2", "2", "46352") + number("E2", "3", "36526.5") + text("F2", "2000-01-01 12:00:00+00") + number("G2", "5", "0.75") + text("H2", "_x005F_x0041_") + `</row>` +
 		`<row r="3">` + number("A3", "", "-0.5") + text("B3", "tab\tand\nnewline") + number("C3", "", "123456789012345") + number("D3", "2", "36525") + number("E3", "3", "36526.25") + number("G3", "6", "0.000005787037037037037") + text("H3", "a_x0001_b") + `</row>` +
-		`<row r="4">` + number("A4", "", "1500") + text("B4", "") + number("E4", "4", "36525.999994212965") + number("G4", "5", "0.999988425925926") + text("H4", "_x005F_x005F_") + `</row></sheetData></worksheet>`
+		`<row r="4"></row><row r="5">` + number("A5", "", "1500") + text("B5", "") + number("E5", "4", "36525.999994212965") + number("G5", "5", "0.999988425925926") + text("H5", "_x005F_x005F_") + `</row></sheetData></worksheet>`
 	var out bytes.Buffer
 	z := zip.NewWriter(&out)
 	const kind = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/"
 	for _, p := range [][2]string{
 		{"[Content_Types].xml", head + `<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"/>`},
 		{"_rels/.rels", head + `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="` + kind + `officeDocument" Target="xl/workbook.xml"/></Relationships>`},
-		{"xl/workbook.xml", head + `<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="shop.orders" sheetId="1" r:id="rId1"/></sheets></workbook>`},
+		{"xl/workbook.xml", head + `<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><fileVersion appName="dbSelect"/><sheets><sheet name="shop.orders" sheetId="1" r:id="rId1"/></sheets></workbook>`},
 		{"xl/_rels/workbook.xml.rels", head + `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="` + kind + `worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="` + kind + `styles" Target="styles.xml"/></Relationships>`},
 		{"xl/styles.xml", head + exportedStyles},
 		{"xl/worksheets/sheet1.xml", sheet},
@@ -67,7 +67,8 @@ func TestExported(t *testing.T) {
 			rows: []string{
 				"2: '42' 'plain' '9007199254740993' '2026-11-26' '2000-01-01 12:00:00' '2000-01-01 12:00:00+00' '18:00:00' '_x0041_'",
 				"3: '-0.5' 'tab\tand\nnewline' '123456789012345' '1999-12-31' '2000-01-01 06:00:00' NULL '00:00:00.500' 'a\x01b'",
-				"4: '1500' '' NULL NULL '1999-12-31 23:59:59.500' NULL '23:59:59' '_x005F_'",
+				"4: NULL NULL NULL NULL NULL NULL NULL NULL",
+				"5: '1500' '' NULL NULL '1999-12-31 23:59:59.500' NULL '23:59:59' '_x005F_'",
 			},
 		},
 		"JSON": {

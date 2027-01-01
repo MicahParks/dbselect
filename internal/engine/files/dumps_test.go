@@ -260,7 +260,7 @@ func TestDumpWhileRead(t *testing.T) {
 	if db.Dump().GetChanged() == "" {
 		t.Error("nothing says that the file changed")
 	}
-	if err := db.(engine.DataFiles).SetFiles(t.Context(), []*dbselectv1.DataFile{dbselectv1.DataFile_builder{Path: &path}.Build()}); err != nil {
+	if err := db.(engine.DataFiles).SetFiles(t.Context(), []*dbselectv1.DataFile{dbselectv1.DataFile_builder{Path: &path}.Build()}, nil); err != nil {
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
@@ -305,13 +305,6 @@ func TestDumpRefused(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	alone := openDumpAt(t, dump).(engine.SchemaSource).InSchema("public").(engine.WrittenSource)
-	if _, err := alone.MatchWritten(t.Context(), "t", db.(engine.WrittenSource), "a", engine.WrittenMatch{}, nil); !errors.Is(err, errDumpBesideFile) {
-		t.Errorf("a dump compared with a file: %v", err)
-	}
-	if _, err := db.(engine.WrittenSource).MatchWritten(t.Context(), "a", alone, "t", engine.WrittenMatch{}, nil); !errors.Is(err, errDumpBesideFile) {
-		t.Errorf("a file compared with a dump: %v", err)
-	}
 	if _, unopened := db.(engine.DataFiles).OpenFiles(); len(unopened) != 1 || !strings.Contains(unopened[0].GetReason(), "a connection of its own") {
 		t.Errorf("a dump beside a file: %v", unopened)
 	}

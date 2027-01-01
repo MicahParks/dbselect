@@ -314,10 +314,11 @@ type DataTableSpec_builder struct {
 	// source_where and target_where are the conditions of the rows compared, in each side's SQL.
 	SourceWhere *string
 	TargetWhere *string
-	// whole_rows compares two files with no key: a row is the same as one alike in every column, and rows that repeat
-	// are counted.
+	// whole_rows compares with no key: a row is the same as one alike in every column, and rows that repeat are
+	// counted. What it finds can't be synced.
 	WholeRows *bool
-	// rules say how a column of two files is compared; a column without one is compared as it is written.
+	// rules say how a column is compared; one without a rule is compared as the target's column keeps it, and as it is
+	// written between two files. Between tables, a rule says nothing of a column of the key.
 	Rules []*DataColumnRule
 }
 

@@ -213,6 +213,22 @@ func (s *Service) CountRows(ctx context.Context, req *dbselectv1.CountRowsReques
 	return dbselectv1.CountRowsResponse_builder{Count: proto.Uint64(n)}.Build(), nil
 }
 
+func (s *Service) GetRowsProgress(ctx context.Context, req *dbselectv1.GetRowsProgressRequest) (*dbselectv1.GetRowsProgressResponse, error) {
+	conn, err := openConn(ctx, req.GetConnectionId())
+	if err != nil {
+		return nil, err
+	}
+	reader, err := has[engine.RowsProgresser](conn.DB, "the progress of a read")
+	if err != nil {
+		return nil, err
+	}
+	resp := &dbselectv1.GetRowsProgressResponse{}
+	if share, looking := reader.RowsProgress(req.GetSchema(), req.GetName()); looking {
+		resp.SetShare(share)
+	}
+	return resp, nil
+}
+
 func (s *Service) ListDistinctValues(ctx context.Context, req *dbselectv1.ListDistinctValuesRequest) (*dbselectv1.ListDistinctValuesResponse, error) {
 	conn, err := openConn(ctx, req.GetConnectionId())
 	if err != nil {

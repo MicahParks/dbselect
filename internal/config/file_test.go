@@ -775,7 +775,7 @@ func TestParse(t *testing.T) {
 		},
 		"data files of every kind": {
 			json: `{"connections":[{"name":"a","engine":"files","files":[{"path":"a.json","json":{"rows":"inside","path":"data.items","levels":0}},` +
-				`{"path":"b.xlsx","workbook":{"sheets":[{"name":"Q1","range":"B3:H40","headerRow":0,"headerRows":2,"fillMerged":true},{"name":"Q2","headerRow":4}]}},` +
+				`{"path":"b.xlsx","workbook":{"sheets":[{"name":"Q1","range":"B3:H40","headerRow":0,"headerRows":2,"fillMerged":true},{"name":"Q2","headerRow":4,"shown":true}]},"added":[{"name":"rates","sheet":{"name":"Q1","range":"K1:L9"}}]},` +
 				`{"path":"c.dbf","dbf":{"encoding":"cp850","deleted":"show"}}]}]}`,
 			check: func(t *testing.T, cfg Config) {
 				c := cfg.Connections[0]
@@ -786,6 +786,14 @@ func TestParse(t *testing.T) {
 					t.Fatalf("read back %+v, want %+v", back, c.Files)
 				}
 			},
+		},
+		"a table added to a file has a name": {
+			json:    `{"connections":[{"name":"a","engine":"files","files":[{"path":"a","added":[{"name":"x","json":{"path":"b"}},{"name":"X","json":{"path":"c"}}]}]}]}`,
+			wantErr: "each table added to a has a name, and no other's",
+		},
+		"a table added to a file is read one way": {
+			json:    `{"connections":[{"name":"a","engine":"files","files":[{"path":"a","added":[{"name":"x"}]}]}]}`,
+			wantErr: "the table x added to a is read by sheet or by json",
 		},
 		"a data file is read one way": {
 			json:    `{"connections":[{"name":"a","engine":"files","files":[{"path":"a","csv":{"header":true},"json":{"rows":"lines"}}]}]}`,

@@ -11,6 +11,8 @@ Open a connection to the database you're moving from and one to the database you
 5. Decide what becomes of any values the target can't hold.
 6. Choose **Convert**.
 
+The source can also be a [database dump](/docs/dump-files#make-its-tables-in-a-database) you have open.
+
 To start from one table, choose **Convert to another database…** under its **Table actions** and pick where it goes.
 
 The tables are made in a schema or database that already exists. dbSelect never drops, empties, or changes a table that is already there. A name that is taken stops the plan until you give the new table another or uncheck it.

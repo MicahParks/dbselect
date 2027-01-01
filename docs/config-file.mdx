@@ -149,6 +149,7 @@ These keys say where the server is and who signs in.
 | `json`     | How a JSON file is read: `rows`, which is `array`, `lines`, `values`, `inside`, or `object`; `path`, the array's under `inside`; and `levels`, how many levels of nested objects become columns. |
 | `workbook` | How an Excel workbook is read: `sheets`, a list of the ones read another way than detected.                                                                                                      |
 | `dbf`      | How a dBASE file is read: `encoding`, such as `cp850`, and `deleted`, which is `leave-out`, `show`, or `only`.                                                                                   |
+| `added`    | The tables read from the file beside its own. Each has a `name`, and either `sheet`, an entry as `sheets` has them, or `json`, as above.                                                         |
 
 `rows` says what a row of the table is:
 
@@ -167,6 +168,7 @@ An entry of `sheets` has these keys:
 | `headerRow`  | The sheet's row that names the columns, or `0` for none.                  |
 | `headerRows` | How many rows from it on do, `1` unless it's set.                         |
 | `fillMerged` | `true` puts a merged cell's value in every cell it covers.                |
+| `shown`      | `true` shows each value as Excel does, beside the stored one.             |
 
 ### Where the password is kept
 

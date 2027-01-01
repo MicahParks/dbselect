@@ -16,17 +16,30 @@ func (t *Table) readWritten(ctx context.Context, from engine.WrittenReader, row 
 	for i := range t.compared {
 		columns[i] = t.column(i).Source.Name
 	}
-	scratch := sync.Pool{New: func() any { return new([]byte) }}
+	sorted := t.sortedBy(true)
 	return from.ReadWritten(ctx, t.Source.Name, t.SourceWhere, columns, func(out []byte, values [][]byte) []byte {
+		return sorted(out, func(k int) []byte { return values[k] })
+	}, row)
+}
+
+// sortedBy appends the bytes by which a side's rows sort as compareKeys compares their keys, those no key names before
+// the others. value is the row's at a place in compared.
+func (t *Table) sortedBy(source bool) func(out []byte, value func(k int) []byte) []byte {
+	scratch := sync.Pool{New: func() any { return new([]byte) }}
+	return func(out []byte, value func(k int) []byte) []byte {
 		buf := scratch.Get().(*[]byte)
 		defer scratch.Put(buf)
 		start := len(out)
 		out = append(out, 1)
 		for _, k := range t.keys {
 			c := t.column(k)
+			conv := &c.key.target
+			if source {
+				conv = &c.key.source
+			}
 			var ok bool
-			if !c.key.nothing(values[k]) {
-				*buf, _, ok = c.key.source.convert((*buf)[:0], values[k])
+			if v := value(k); !c.key.nothing(v) {
+				*buf, _, ok = conv.convert((*buf)[:0], v)
 			}
 			if !ok {
 				return append(out[:start], 0)
@@ -34,7 +47,7 @@ func (t *Table) readWritten(ctx context.Context, from engine.WrittenReader, row 
 			out = appendOrdered(out, c.Target.Type.Kind, *buf)
 		}
 		return out
-	}, row)
+	}
 }
 
 // appendOrdered appends a value of a key as convert writes it, so that keys compare by their bytes as compareKeys
