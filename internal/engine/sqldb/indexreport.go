@@ -38,9 +38,11 @@ func ReportKeys(ctx context.Context, q Queryer, query string, args ...any) ([]en
 	err := Each(ctx, q, query, args, func(rows *sql.Rows) error {
 		var k engine.KeyFact
 		var column string
-		if err := rows.Scan(&k.Schema, &k.Table, &k.Name, &column, &k.RefSchema, &k.RefTable); err != nil {
+		var refSchema, refTable sql.NullString
+		if err := rows.Scan(&k.Schema, &k.Table, &k.Name, &column, &refSchema, &refTable); err != nil {
 			return err
 		}
+		k.RefSchema, k.RefTable = refSchema.String, refTable.String
 		last := len(out) - 1
 		if last < 0 || out[last].Name != k.Name || out[last].Table != k.Table || out[last].Schema != k.Schema {
 			out = append(out, k)

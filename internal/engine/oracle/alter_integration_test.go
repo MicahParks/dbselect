@@ -12,7 +12,7 @@ const keptSQL = `
 SELECT data_type || ' ' || NVL(char_length, 0) || CASE nullable WHEN 'Y' THEN ' null' END || CASE default_on_null WHEN 'YES' THEN ' on null' END || CASE identity_column WHEN 'YES' THEN ' identity' END, data_default
 FROM user_tab_cols WHERE table_name = 'KEPT' AND column_name = :1`
 
-func TestAlterKeeps(t *testing.T) { eachServer(t, testAlterKeeps) }
+func TestAlterKeeps(t *testing.T) { eachEnd(t, testAlterKeeps) }
 
 func testAlterKeeps(t *testing.T, s server) {
 	db := open(t, s)

@@ -7,7 +7,10 @@ import (
 	"github.com/MicahParks/dbselect/internal/engine/enginetest"
 )
 
-func TestFill(t *testing.T) { eachServer(t, testFill) }
+func TestFill(t *testing.T) {
+	t.Parallel()
+	eachServer(t, testFill)
+}
 
 // testFill fills a user's schema, as system, who makes it.
 func testFill(t *testing.T, s server) {

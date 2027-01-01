@@ -130,7 +130,7 @@ Inside a string, an `&` in the middle of a word is text, as in `'R&D'`, unless t
 
 Autocommit is off in a query tab, as in SQL Developer: a write opens a transaction that waits for **Commit** or **Rollback**. A DDL statement commits whatever is open, before and after it runs, by Oracle's rule.
 
-Cancelling a statement stops it and keeps the session, but `DBMS_SESSION.SLEEP` isn't interrupted until it returns.
+Cancelling a statement stops it and keeps the session, but `DBMS_SESSION.SLEEP` and a wait for another session's lock can go on until they end.
 
 ### Plans
 

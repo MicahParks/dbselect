@@ -117,7 +117,11 @@ func depObject(kind dbselectv1.DependencyKind, name string) *dbselectv1.Dependen
 	return enginetest.Object(kind, "DEPS", name)
 }
 
-func TestDependencies(t *testing.T) { eachServer(t, testDependencies) }
+// TestDependencies runs beside no other test: what uses an object is looked for in every invalid one of the database,
+// and one that another test drops meanwhile is an object it cannot read.
+func TestDependencies(t *testing.T) {
+	eachEnd(t, testDependencies)
+}
 
 func testDependencies(t *testing.T, s server) {
 	setup := depsSetup
@@ -434,7 +438,9 @@ func usersNow(t *testing.T, db engine.DB, q engine.DependencyQuery) *dbselectv1.
 	return level
 }
 
-func TestDependenciesUnseen(t *testing.T) { eachServer(t, testDependenciesUnseen) }
+func TestDependenciesUnseen(t *testing.T) {
+	eachServer(t, testDependenciesUnseen)
+}
 
 // testDependenciesUnseen is what the record leaves out: a table made again, whose users Oracle no longer records, a
 // source that cannot be read, and what a login has no rights to.
@@ -524,7 +530,10 @@ func testDependenciesUnseen(t *testing.T, s server) {
 	enginetest.SameLines(t, "what a package left invalid uses", enginetest.DependencyLines(uses), []string{"table DEPS_UNSEEN.JOBS named"})
 }
 
-func TestDependenciesMany(t *testing.T) { eachServer(t, testDependenciesMany) }
+func TestDependenciesMany(t *testing.T) {
+	t.Parallel()
+	eachServer(t, testDependenciesMany)
+}
 
 func testDependenciesMany(t *testing.T, s server) {
 	enginetest.Many(t)

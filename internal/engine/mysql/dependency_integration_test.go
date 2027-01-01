@@ -65,15 +65,17 @@ var dependencySetup = []string{
 	"INSERT INTO deps.orders (id, customer_id, amount, tax, status) VALUES (1, 1, 100, 10, 'new')",
 }
 
-var dependencyDrop = []string{"DROP DATABASE IF EXISTS deps2", "DROP DATABASE IF EXISTS deps", "DROP USER IF EXISTS 'deps_reader'@'%'"}
+var dependencyDrop = []string{"DROP DATABASE IF EXISTS deps2", "DROP DATABASE IF EXISTS deps"}
 
 func part(kind dbselectv1.DependencyKind, table, name string) *dbselectv1.DependencyObject {
 	return engine.PartObject(kind, "deps", table, name)
 }
 
 func TestDependencies(t *testing.T) {
+	t.Parallel()
 	for name, server := range servers {
 		t.Run(name, func(t *testing.T) {
+			server.ends(t)
 			raw := asRoot(t, server.env)
 			t.Parallel()
 			testDependencies(t, enginetest.OpenURL(t, Driver{}, raw), server.want == dbselectv1.Engine_ENGINE_MARIADB)
@@ -360,6 +362,7 @@ func testDependencies(t *testing.T, db engine.DB, mariaDB bool) {
 
 // TestDependenciesUnread is a login that may read the tables and call one routine: it is told what it cannot see.
 func TestDependenciesUnread(t *testing.T) {
+	t.Parallel()
 	for name, server := range servers {
 		t.Run(name, func(t *testing.T) {
 			raw := asRoot(t, server.env)

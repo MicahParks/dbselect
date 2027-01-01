@@ -83,3 +83,5 @@ just test-all             # every suite, before a release
 Go integration tests read `DBSELECT_TEST_DATABASE_URL` and skip when it is unset. SSH tunnels are tested against an
 in-process SSH server (`internal/sshtest`), so no `sshd` or real key is needed. A SQLite file on a server
 is tested with the `sqlite3` on your `PATH`, or the one `DBSELECT_TEST_SQLITE3` names, and skipped without either.
+Tests that wait on a lock or the disk run on an engine's newest and oldest version alone, unless
+`DBSELECT_TEST_EVERY_VERSION` is set, as `just test-all` sets it.

@@ -185,6 +185,12 @@ func TestCompare(t *testing.T) {
 				checkOf.SetCheck("c  >  0")
 			},
 		},
+		"a check whose columns the two catalogs list in another order": {
+			change: func(a, b *SchemaSnapshot) {
+				relationIn(a, "t").GetConstraints()[2].SetColumns([]string{"c", "id"})
+				relationIn(b, "t").GetConstraints()[2].SetColumns([]string{"id", "c"})
+			},
+		},
 		"a table the target lacks, made with what it holds": {
 			change: func(a, _ *SchemaSnapshot) {
 				id := columnOf("id", "integer", false, "")

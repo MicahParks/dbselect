@@ -11,7 +11,7 @@ import (
 )
 
 // Every index is listed, with the columns it only holds.
-func TestIndexes(t *testing.T) { eachServer(t, testIndexes) }
+func TestIndexes(t *testing.T) { eachOwned(t, testIndexes) }
 
 func testIndexes(t *testing.T, _, url string) {
 	db := openAs(t, url, "dbselect")
@@ -43,7 +43,7 @@ func testIndexes(t *testing.T, _, url string) {
 }
 
 // A login that may read a table and not its definition opens it, and is told what is left out.
-func TestRelationUnreadable(t *testing.T) { eachServer(t, testRelationUnreadable) }
+func TestRelationUnreadable(t *testing.T) { eachOwned(t, testRelationUnreadable) }
 
 func testRelationUnreadable(t *testing.T, _, url string) {
 	db := openAs(t, url, "dbselect")

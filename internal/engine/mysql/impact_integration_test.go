@@ -25,23 +25,24 @@ const (
 	checkKind  = dbselectv1.ConstraintKind_CONSTRAINT_KIND_CHECK
 )
 
-var impactDrop = []string{"DROP TABLE IF EXISTS impact_t, impact_z, impact_child, impact_keyless, impact_text, impact_old, impact_squeezed, impact_parent"}
+var impactDrop = []string{"DROP TABLE IF EXISTS impact_t, impact_z, impact_child, impact_keyless, impact_text, impact_old, impact_parent"}
 
-var impactSetup = append(impactDrop[:1:1],
-	"CREATE TABLE impact_parent (id INT PRIMARY KEY)",
-	`CREATE TABLE impact_t (id INT PRIMARY KEY, email VARCHAR(50), tiny VARCHAR(10), byte31 VARCHAR(31), byte32 VARCHAR(32), big VARCHAR(300), note TEXT,
-		latin VARCHAR(50) CHARACTER SET latin1, qty INT, nn INT NOT NULL, parent_id INT NOT NULL, mood ENUM('a', 'b'), amount DECIMAL(10, 2),
-		at DATETIME, fk INT, bytes VARBINARY(20), pair_a INT, pair_b INT, KEY impact_pair (pair_a, pair_b), CONSTRAINT impact_fk FOREIGN KEY (fk) REFERENCES impact_parent (id),
-		CONSTRAINT impact_check CHECK (nn > 0), KEY impact_email (email), UNIQUE KEY impact_nn (nn)) DEFAULT CHARSET = utf8mb4`,
-	"CREATE TABLE impact_child (id INT PRIMARY KEY, qty INT, fk INT, CONSTRAINT impact_cascade FOREIGN KEY (fk) REFERENCES impact_parent (id) ON DELETE CASCADE)",
-	"CREATE TABLE impact_keyless (id INT NOT NULL, maybe INT)",
-	"CREATE TABLE impact_text (id INT PRIMARY KEY, note TEXT, qty INT, FULLTEXT KEY (note))",
-	"CREATE TABLE impact_old (id INT PRIMARY KEY, qty INT) ENGINE = MyISAM",
-	"INSERT INTO impact_parent VALUES (1), (2)",
-	"INSERT INTO impact_t (id, nn, parent_id, qty, mood) VALUES (1, 1, 1, 1, 'a'), (2, 2, 2, 2, 'b')",
-	"INSERT INTO impact_keyless VALUES (1, 1), (2, 2)",
-	"CREATE TRIGGER impact_touch BEFORE UPDATE ON impact_t FOR EACH ROW SET NEW.qty = 1",
-)
+// impactTables make each table a change is measured on, which alone is made again for the next one: every table made
+// waits for the server's disk.
+var impactTables = map[string][]string{
+	"impact_t": {
+		`CREATE TABLE impact_t (id INT PRIMARY KEY, email VARCHAR(50), tiny VARCHAR(10), byte31 VARCHAR(31), byte32 VARCHAR(32), big VARCHAR(300), note TEXT,
+			latin VARCHAR(50) CHARACTER SET latin1, qty INT, nn INT NOT NULL, parent_id INT NOT NULL, mood ENUM('a', 'b'), amount DECIMAL(10, 2),
+			at DATETIME, fk INT, bytes VARBINARY(20), pair_a INT, pair_b INT, KEY impact_pair (pair_a, pair_b), CONSTRAINT impact_fk FOREIGN KEY (fk) REFERENCES impact_parent (id),
+			CONSTRAINT impact_check CHECK (nn > 0), KEY impact_email (email), UNIQUE KEY impact_nn (nn)) DEFAULT CHARSET = utf8mb4`,
+		"INSERT INTO impact_t (id, nn, parent_id, qty, mood) VALUES (1, 1, 1, 1, 'a'), (2, 2, 2, 2, 'b')",
+		"CREATE TRIGGER impact_touch BEFORE UPDATE ON impact_t FOR EACH ROW SET NEW.qty = 1",
+	},
+	"impact_child":   {"CREATE TABLE impact_child (id INT PRIMARY KEY, qty INT, fk INT, CONSTRAINT impact_cascade FOREIGN KEY (fk) REFERENCES impact_parent (id) ON DELETE CASCADE)"},
+	"impact_keyless": {"CREATE TABLE impact_keyless (id INT NOT NULL, maybe INT)", "INSERT INTO impact_keyless VALUES (1, 1), (2, 2)"},
+	"impact_text":    {"CREATE TABLE impact_text (id INT PRIMARY KEY, note TEXT, qty INT, FULLTEXT KEY (note))"},
+	"impact_old":     {"CREATE TABLE impact_old (id INT PRIMARY KEY, qty INT) ENGINE = MyISAM"},
+}
 
 var impactCases = map[string]et.ImpactCase{
 	"add a column":                          {Change: et.AddColumn("x", "INT", "", true)},
@@ -118,8 +119,10 @@ const none = dbselectv1.TableWork_TABLE_WORK_NONE
 // TestImpact asks each server for the gentlest ALGORITHM and LOCK it takes for each change, and tells an INPLACE that
 // writes the table again from one that does not by the table's id, which a rebuild changes.
 func TestImpact(t *testing.T) {
+	t.Parallel()
 	for name, server := range servers {
 		t.Run(name, func(t *testing.T) {
+			server.ends(t)
 			t.Parallel()
 			db := open(t, server.env, false)
 			run := func(statements ...string) {
@@ -131,17 +134,20 @@ func TestImpact(t *testing.T) {
 				}
 			}
 			t.Cleanup(func() { run(impactDrop...) })
+			run(impactDrop...)
+			run("CREATE TABLE impact_parent (id INT PRIMARY KEY)", "INSERT INTO impact_parent VALUES (1), (2)")
+			fresh := func(table string) {
+				t.Helper()
+				run("DROP TABLE IF EXISTS impact_z, " + table)
+				run(impactTables[table]...)
+			}
 			root := rootOf(t, server.env)
-			fresh := false
 			for name, c := range impactCases {
 				t.Run(name, func(t *testing.T) {
-					if !fresh {
-						run(impactSetup...)
-					}
-					fresh = false
 					if c.Table == "" {
 						c.Table = "impact_t"
 					}
+					fresh(c.Table)
 					impact := et.Judge(t, db.wrap(), schema, c.Table, c.Change).GetChanges()[0]
 					c.Gentle = len(impact.GetGentler().GetStatements()) > 0
 					stmts, err := db.PlanAlter(t.Context(), schema, c.Table, []*dbselectv1.TableChange{c.Change})
@@ -153,7 +159,7 @@ func TestImpact(t *testing.T) {
 					}
 					et.CheckImpact(t, c, impact, measureImpact(t, db, root, c.Table, stmts[0].SQL))
 					if c.Gentle {
-						run(impactSetup...)
+						fresh(c.Table)
 						conn, err := db.db.Conn(t.Context())
 						if err != nil {
 							t.Fatal(err)
@@ -174,9 +180,12 @@ func TestImpact(t *testing.T) {
 // TestImpactCatalog holds the changes made by statements that take no ALGORITHM to the catalog alone: the session reads
 // and writes far fewer rows than the table has, and the table stays the one it was.
 func TestImpactCatalog(t *testing.T) {
+	t.Parallel()
 	const rows = 8192
 	for name, server := range servers {
 		t.Run(name, func(t *testing.T) {
+			server.ends(t)
+			t.Parallel()
 			db := open(t, server.env, false)
 			conn, err := db.db.Conn(t.Context())
 			if err != nil {
@@ -269,8 +278,11 @@ func TestImpactCatalog(t *testing.T) {
 
 // TestImpactVersions adds columns until MySQL keeps no more versions of a table's rows, and measures the next one.
 func TestImpactVersions(t *testing.T) {
+	t.Parallel()
 	for name, server := range servers {
 		t.Run(name, func(t *testing.T) {
+			server.ends(t)
+			t.Parallel()
 			db := open(t, server.env, false)
 			if db.info.Engine == dbselectv1.Engine_ENGINE_MARIADB {
 				t.Skip("MariaDB keeps no count of them")
@@ -380,7 +392,8 @@ func measureImpact(t *testing.T, db *DB, root *sql.DB, table, statement string) 
 }
 
 // TestImpactUnasked runs a change as Apply does, naming no algorithm, on a table large enough to take a while, and
-// has another session write to the table meanwhile: its writes go through, or wait, as the rule says.
+// has another session write to the table meanwhile: its writes go through, or wait, as the rule says. What it times it
+// times alone, on the versions at either end.
 func TestImpactUnasked(t *testing.T) {
 	changes := map[string]*dbselectv1.TableChange{
 		"a new type":  et.Retype("qty", "bigint"),
@@ -391,6 +404,7 @@ func TestImpactUnasked(t *testing.T) {
 	}
 	for name, server := range servers {
 		t.Run(name, func(t *testing.T) {
+			server.ends(t)
 			t.Parallel()
 			db := open(t, server.env, false)
 			drop := "DROP TABLE IF EXISTS impact_large, impact_large_parent"

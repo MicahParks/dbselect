@@ -1769,7 +1769,8 @@ type IndexFinding_builder struct {
 	CoveringIndex      *string
 	CoveringDefinition *string
 	// foreign_keys are the constraints the index would serve, all of the same columns.
-	ForeignKeys      []string
+	ForeignKeys []string
+	// referenced_table is empty where the login may not see it, and referenced_schema may be.
 	ReferencedSchema *string
 	ReferencedTable  *string
 	// parent_deletes is how many rows were deleted from the referenced table since the counters began.

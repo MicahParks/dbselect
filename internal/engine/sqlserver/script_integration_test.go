@@ -11,7 +11,7 @@ import (
 // TestSqlcmdScript: GO 5 runs its batch five times as one statement, a failure ends it, and a command no run can hold
 // stops the whole script.
 func TestSqlcmdScript(t *testing.T) {
-	eachServer(t, func(t *testing.T, _, url string) {
+	eachOwned(t, func(t *testing.T, _, url string) {
 		db := openAs(t, url, "dbselect")
 		console, err := db.Console(t.Context())
 		if err != nil {

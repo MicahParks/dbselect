@@ -7,7 +7,10 @@ import (
 	"github.com/MicahParks/dbselect/internal/engine/enginetest"
 )
 
-func TestDesign(t *testing.T) { eachServer(t, testDesign) }
+func TestDesign(t *testing.T) {
+	t.Parallel()
+	eachEnd(t, testDesign)
+}
 
 // testDesign designs in a user's schema, as system, who makes the user.
 func testDesign(t *testing.T, s server) {

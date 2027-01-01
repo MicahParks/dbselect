@@ -117,7 +117,10 @@ END;`,
 	return owner, reader
 }
 
-func TestRoutines(t *testing.T) { eachServer(t, testRoutines) }
+func TestRoutines(t *testing.T) {
+	t.Parallel()
+	eachServer(t, testRoutines)
+}
 
 func testRoutines(t *testing.T, s server) {
 	db, reader := routinesDB(t, s)

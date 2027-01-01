@@ -76,6 +76,7 @@ func cockroachBalancer(t *testing.T, session, cancel string) (string, *atomic.In
 // TestCockroachCluster runs on a cluster of three nodes what a single node cannot show: its URL names every node,
 // one host each.
 func TestCockroachCluster(t *testing.T) {
+	t.Parallel()
 	raw := os.Getenv(cockroachClusterEnv)
 	if raw == "" {
 		t.Skipf("%s is not set", cockroachClusterEnv)

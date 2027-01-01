@@ -6,7 +6,7 @@ import (
 	"github.com/MicahParks/dbselect/internal/engine/enginetest"
 )
 
-func TestDesign(t *testing.T) { eachServer(t, testDesign) }
+func TestDesign(t *testing.T) { eachOwned(t, testDesign) }
 
 func testDesign(t *testing.T, _, url string) {
 	enginetest.DesignSuite(t, enginetest.Designing{

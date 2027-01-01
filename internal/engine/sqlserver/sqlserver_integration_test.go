@@ -3,6 +3,7 @@ package sqlserver
 import (
 	"context"
 	"errors"
+	"net/url"
 	"os"
 	"slices"
 	"strings"
@@ -36,6 +37,42 @@ func eachServer(t *testing.T, test func(t *testing.T, year, url string)) {
 			test(t, year, url)
 		})
 	}
+}
+
+// eachOwned runs test, beside the other tests, against a database of its own on each server whose URL is set: a schema
+// change holds up every other session's read of its database's catalog.
+func eachOwned(t *testing.T, test func(t *testing.T, year, url string)) {
+	t.Parallel()
+	eachServer(t, func(t *testing.T, year, url string) { test(t, year, owned(t, url)) })
+}
+
+// owned makes the test's own database as dev/sqlserver-init.sql makes the suite's, and returns its URL. Its log waits for
+// no disk.
+func owned(t *testing.T, raw string) string {
+	t.Helper()
+	name, _, _ := strings.Cut(t.Name(), "/")
+	name = "dbselect_" + strings.ToLower(name)
+	u, err := url.Parse(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	query := u.Query()
+	query.Set("database", name)
+	u.RawQuery = query.Encode()
+	if enginetest.FillsAgain() {
+		return u.String()
+	}
+	admin := enginetest.OpenURL(t, Driver{}, enginetest.As(t, raw, "sa", "Dbselect-sa-1"))
+	drop := "IF DB_ID('" + name + "') IS NOT NULL BEGIN ALTER DATABASE " + name + " SET SINGLE_USER WITH ROLLBACK IMMEDIATE DROP DATABASE " + name + " END"
+	t.Cleanup(func() { enginetest.Exec(t, admin, drop) })
+	enginetest.Exec(t, admin, drop, "CREATE DATABASE "+name,
+		"ALTER DATABASE "+name+" SET DELAYED_DURABILITY = FORCED",
+		"ALTER DATABASE "+name+" SET READ_COMMITTED_SNAPSHOT ON",
+	)
+	own := enginetest.OpenURL(t, Driver{}, enginetest.As(t, u.String(), "sa", "Dbselect-sa-1"))
+	enginetest.Exec(t, own, "CREATE USER dbselect FOR LOGIN dbselect", "ALTER ROLE db_owner ADD MEMBER dbselect", "CREATE USER dbselect_plain FOR LOGIN dbselect_plain")
+	own.Close()
+	return u.String()
 }
 
 // Each statement is a batch of its own: a trigger, a view, and a procedure must each begin one.
@@ -231,17 +268,18 @@ func count(t *testing.T, db *DB, table, where string) uint64 {
 var manyRows = enginetest.Reads{SQL: "SELECT TOP 200000 a.object_id FROM sys.all_columns a CROSS JOIN sys.all_columns b", Rows: 200000}
 
 func TestServer(t *testing.T) {
-	eachServer(t, testServer)
+	eachOwned(t, testServer)
 }
 
 func testServer(t *testing.T, year, url string) {
 	db := prepared(t, url)
+	const own = "dbselect_testserver"
 	ctx := t.Context()
 
 	t.Run("info names the server", func(t *testing.T) {
 		info := db.Info()
 		if info.Engine != dbselectv1.Engine_ENGINE_SQLSERVER || !strings.HasPrefix(info.ServerVersion, year+" (") ||
-			info.Database != "dbselect" || info.DefaultSchema != "dbo" || info.Username != "dbselect" || info.Port == 0 {
+			info.Database != own || info.DefaultSchema != "dbo" || info.Username != "dbselect" || info.Port == 0 {
 			t.Errorf("info = %+v", info)
 		}
 		enginetest.Holds(t, Driver{}, db)
@@ -263,8 +301,8 @@ func testServer(t *testing.T, year, url string) {
 		for _, d := range databases {
 			got[d.GetName()] = d
 		}
-		if d := got["dbselect"]; !d.GetCurrent() || !d.GetAllowConnections() || d.GetOwner() != "sa" {
-			t.Errorf("dbselect = %v", d)
+		if d := got[own]; !d.GetCurrent() || !d.GetAllowConnections() || d.GetOwner() != "sa" {
+			t.Errorf("%s = %v", own, d)
 		}
 		if d := got["master"]; d.GetCurrent() || !d.GetAllowConnections() {
 			t.Errorf("master = %v", d)
@@ -875,7 +913,7 @@ func testServer(t *testing.T, year, url string) {
 			t.Fatal("the waiting statement is not listed")
 		}
 		if waiter.GetState() != "active" || !waiter.GetIsSelf() || !waiter.GetClient() || waiter.GetUsername() != "dbselect" ||
-			waiter.GetDatabase() != "dbselect" || waiter.GetWaitEvent() != "WAITFOR" || !waiter.HasQueryStartTime() {
+			waiter.GetDatabase() != own || waiter.GetWaitEvent() != "WAITFOR" || !waiter.HasQueryStartTime() {
 			t.Errorf("waiter = %v", waiter)
 		}
 		// KILL needs ALTER ANY CONNECTION, which the test login does not hold.

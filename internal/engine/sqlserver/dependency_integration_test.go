@@ -607,7 +607,7 @@ func TestDefined(t *testing.T) {
 }
 
 func TestDependencies(t *testing.T) {
-	eachServer(t, func(t *testing.T, _, url string) {
+	eachOwned(t, func(t *testing.T, _, url string) {
 		enginetest.DependencySuite(t, enginetest.Depending{
 			DB: openAs(t, url, "dbselect"), Drop: dropDependencies, Setup: makeDependencies,
 			Lists: dependencyLists(), Changes: dependencyChanges(),
@@ -617,7 +617,7 @@ func TestDependencies(t *testing.T) {
 
 // A login that may read the tables is told of the views and what is on the tables, and that it is not all.
 func TestDependenciesUnread(t *testing.T) {
-	eachServer(t, func(t *testing.T, _, url string) {
+	eachOwned(t, func(t *testing.T, _, url string) {
 		db := openAs(t, url, "dbselect")
 		enginetest.Try(t, db, dropDependencies...)
 		t.Cleanup(func() { enginetest.Try(t, db, dropDependencies...) })
@@ -667,7 +667,7 @@ func TestDependenciesUnread(t *testing.T) {
 
 // An encrypted routine whose columns SQL Server could not follow either.
 func TestDependenciesEncrypted(t *testing.T) {
-	eachServer(t, func(t *testing.T, _, url string) {
+	eachOwned(t, func(t *testing.T, _, url string) {
 		db := openAs(t, url, "dbselect")
 		drop := []string{"DROP PROCEDURE IF EXISTS deps3.sealed", "DROP TABLE IF EXISTS deps3.kept", "DROP SCHEMA IF EXISTS deps3"}
 		enginetest.Try(t, db, drop...)
@@ -701,7 +701,7 @@ func TestDependenciesEncrypted(t *testing.T) {
 
 // A clustered columnstore index is the table itself, and holds whatever columns it has: nothing done to one is refused.
 func TestDependenciesColumnstore(t *testing.T) {
-	eachServer(t, func(t *testing.T, _, url string) {
+	eachOwned(t, func(t *testing.T, _, url string) {
 		db := openAs(t, url, "dbselect")
 		drop := []string{"DROP TABLE IF EXISTS deps4.facts", "DROP SCHEMA IF EXISTS deps4"}
 		enginetest.Try(t, db, drop...)
@@ -756,6 +756,7 @@ COMMIT`,
 }
 
 func TestDependenciesMany(t *testing.T) {
+	t.Parallel()
 	enginetest.Many(t)
 	eachServer(t, func(t *testing.T, _, url string) {
 		admin := enginetest.OpenURL(t, Driver{}, enginetest.As(t, url, "sa", "Dbselect-sa-1"))

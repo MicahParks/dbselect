@@ -1,18 +1,23 @@
 package oracle
 
 import (
+	"slices"
 	"testing"
 
+	"github.com/MicahParks/dbselect/internal/engine"
 	"github.com/MicahParks/dbselect/internal/engine/enginetest"
 )
 
 var reportSchema = []string{
 	"CREATE TABLE report_parents (id NUMBER PRIMARY KEY, code NUMBER NOT NULL UNIQUE)",
 	"INSERT INTO report_parents SELECT LEVEL, LEVEL FROM dual CONNECT BY LEVEL <= 100",
+	"CREATE TABLE report_unseen (id NUMBER PRIMARY KEY)",
+	"INSERT INTO report_unseen SELECT id FROM report_parents",
 	`CREATE TABLE report_t (id NUMBER, a NUMBER, b NUMBER, c NUMBER, d VARCHAR2(50), e VARCHAR2(50), f NUMBER, g NUMBER, k NUMBER,
 	  parent_id NUMBER CONSTRAINT report_t_unindexed REFERENCES report_parents, reverse_id NUMBER CONSTRAINT report_t_reverse REFERENCES report_parents,
-	  bitmap_id NUMBER CONSTRAINT report_t_bitmap REFERENCES report_parents, kept_id NUMBER CONSTRAINT report_t_kept REFERENCES report_parents)`,
-	"INSERT INTO report_t SELECT id, id, id, id, id, id, id, id, id, id, id, id, id FROM report_parents",
+	  bitmap_id NUMBER CONSTRAINT report_t_bitmap REFERENCES report_parents, kept_id NUMBER CONSTRAINT report_t_kept REFERENCES report_parents,
+	  unseen_id NUMBER CONSTRAINT report_t_unseen REFERENCES report_unseen)`,
+	"INSERT INTO report_t SELECT id, id, id, id, id, id, id, id, id, id, id, id, id, id FROM report_parents",
 	"COMMIT",
 	// A primary key held by an index that is not unique, and longer than it.
 	"CREATE INDEX report_key ON report_t (id, a)",
@@ -38,17 +43,19 @@ var reportSchema = []string{
 }
 
 func TestIndexReport(t *testing.T) {
-	eachServer(t, func(t *testing.T, s server) {
+	eachEnd(t, func(t *testing.T, s server) {
 		found := []string{
 			"+invalid REPORT_UNUSABLE",
 			"+foreign_key REPORT_T_PARENT_ID_IDX",
+			"+foreign_key REPORT_T_UNSEEN_ID_IDX",
 		}
+		db, plain := open(t, s), openAs(t, s, "dbselect_plain", "")
 		enginetest.IndexReport(t, enginetest.Reported{
-			DB:      open(t, s),
+			DB:      db,
 			Schemas: []string{"DBSELECT"},
 			Table:   "REPORT_",
 			Make:    reportSchema,
-			Drop:    []string{"DROP TABLE report_t PURGE", "DROP TABLE report_parted PURGE", "DROP TABLE report_parents PURGE"},
+			Drop:    []string{"DROP TABLE report_t PURGE", "DROP TABLE report_parted PURGE", "DROP TABLE report_parents PURGE", "DROP TABLE report_unseen PURGE"},
 			// The server writes its counters down every 15 minutes, so what they say of these is not read here.
 			Used: []string{"report_near_", "report_start_", "report_read_", "report_reverse", "report_bitmap"},
 			Want: append([]string{
@@ -56,13 +63,21 @@ func TestIndexReport(t *testing.T) {
 				"+unused REPORT_TWIN_F", "+unused REPORT_TWIN_G", "+unused REPORT_HIDDEN_C",
 				"+redundant REPORT_START_E for REPORT_START_E_G",
 			}, found...),
-			Plain: openAs(t, s, "dbselect_plain", ""),
+			Plain: plain,
 			// Another login's index is defined for no login without the role, so it has no DROP.
 			PlainWant: append([]string{"redundant REPORT_START_E for REPORT_START_E_G"}, found...),
 			Grant:     `GRANT SELECT_CATALOG_ROLE TO "DBSELECT_PLAIN";`,
 			Lock:      []string{"LOCK TABLE report_t IN EXCLUSIVE MODE"},
 			Change:    []string{"ALTER SESSION SET DDL_LOCK_TIMEOUT = 0", "ALTER TABLE report_t MODIFY (b DEFAULT 1)"},
 		})
+		// A key whose parent the login may not see is told of all the same, and keeps the last index that serves it.
+		for of, d := range map[string]engine.DB{"REPORT_UNSEEN": db, "": plain} {
+			keys := enginetest.Facts(t, d, []string{"DBSELECT"}).Keys
+			i := slices.IndexFunc(keys, func(k engine.KeyFact) bool { return k.Name == "REPORT_T_UNSEEN" })
+			if i < 0 || keys[i].RefSchema != "DBSELECT" || keys[i].RefTable != of {
+				t.Errorf("the key to a table that only its owner sees is number %d of %v, want its parent %q", i, keys, of)
+			}
+		}
 	})
 }
 

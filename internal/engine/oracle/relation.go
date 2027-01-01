@@ -41,16 +41,16 @@ LEFT JOIN all_col_comments m ON m.owner = c.owner AND m.table_name = c.table_nam
 WHERE c.owner = :1 AND c.table_name = :2 AND c.hidden_column = 'NO'
 ORDER BY c.column_id`
 
-	// A check's columns are its rows without a position.
+	// A check's columns are its rows without a position. The parent's name comes with its columns: a second reading
+	// of all_constraints is of the whole dictionary, seconds long in a pluggable database.
 	constraintsSQL = `
-SELECT c.constraint_name, c.constraint_type, cc.column_name, r.owner, r.table_name, rc.column_name, c.delete_rule,
+SELECT c.constraint_name, c.constraint_type, cc.column_name, rc.owner, rc.table_name, rc.column_name, c.delete_rule,
        c.search_condition_vc, c.generated
 FROM all_constraints c
 LEFT JOIN all_cons_columns cc ON cc.owner = c.owner AND cc.constraint_name = c.constraint_name AND cc.table_name = c.table_name
-LEFT JOIN all_constraints r ON r.owner = c.r_owner AND r.constraint_name = c.r_constraint_name
-LEFT JOIN all_cons_columns rc ON rc.owner = r.owner AND rc.constraint_name = r.constraint_name AND rc.position = cc.position
+LEFT JOIN all_cons_columns rc ON rc.owner = c.r_owner AND rc.constraint_name = c.r_constraint_name AND rc.position = cc.position
 WHERE c.owner = :1 AND c.table_name = :2 AND c.constraint_type IN ('P', 'U', 'R', 'C')
-ORDER BY c.constraint_name, cc.position`
+ORDER BY c.constraint_name, cc.position, cc.column_name`
 
 	indexesSQL = `
 SELECT i.owner, i.index_name, i.uniqueness, i.index_type, ic.column_name, ic.descend, e.column_expression,

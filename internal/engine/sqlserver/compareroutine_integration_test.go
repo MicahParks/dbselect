@@ -6,7 +6,7 @@ import (
 	"github.com/MicahParks/dbselect/internal/engine/enginetest"
 )
 
-func TestCompareRoutines(t *testing.T) { eachServer(t, testCompareRoutines) }
+func TestCompareRoutines(t *testing.T) { eachOwned(t, testCompareRoutines) }
 
 func testCompareRoutines(t *testing.T, _, url string) {
 	var drop []string

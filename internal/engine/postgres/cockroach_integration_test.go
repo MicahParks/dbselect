@@ -113,12 +113,24 @@ func cockroachNode(t *testing.T, db *DB) string {
 }
 
 func TestCockroach(t *testing.T) {
+	t.Parallel()
 	for name, raw := range cockroachServers(t) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			testCockroach(t, raw)
 		})
 	}
+}
+
+// TestCockroachCascade runs on the secure server, the insecure one being of the same version: each table it makes takes
+// CockroachDB a part of a second.
+func TestCockroachCascade(t *testing.T) {
+	t.Parallel()
+	raw := os.Getenv(cockroachTLSEnv)
+	if raw == "" {
+		t.Skipf("%s is not set", cockroachTLSEnv)
+	}
+	enginetest.Cascade(t, enginetest.Cascades{DB: cockroachOpen(t, raw).wrap()})
 }
 
 func testCockroach(t *testing.T, raw string) {
@@ -673,10 +685,6 @@ func testCockroach(t *testing.T, raw string) {
 		if _, ok := clone.(*Cockroach); !ok || clone.Info().Database != "defaultdb" {
 			t.Errorf("clone = %T, %+v", clone, clone.Info())
 		}
-	})
-
-	t.Run("the cascade walk", func(t *testing.T) {
-		enginetest.Cascade(t, enginetest.Cascades{DB: db.wrap()})
 	})
 }
 

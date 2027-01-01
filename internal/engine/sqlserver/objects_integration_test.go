@@ -9,7 +9,7 @@ import (
 	"github.com/MicahParks/dbselect/internal/engine/sqlsplit"
 )
 
-func TestObjects(t *testing.T) { eachServer(t, testObjects) }
+func TestObjects(t *testing.T) { eachOwned(t, testObjects) }
 
 func testObjects(t *testing.T, _, url string) {
 	db := openAs(t, url, "dbselect")

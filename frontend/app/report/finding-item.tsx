@@ -45,10 +45,12 @@ function Evidence({
       {f.schema}.{f.table}
     </span>
   );
-  const parent = (
+  const parent = f.referencedTable ? (
     <span className="mono">
       {f.referencedSchema}.{f.referencedTable}
     </span>
+  ) : (
+    "a table this login may not see"
   );
   const facts: ReactNode[] = [];
   switch (f.kind) {
@@ -76,7 +78,7 @@ function Evidence({
         <>
           {table} <span className="mono">({f.columns.join(", ")})</span> references {parent}. No
           index starts with {f.columns.length === 1 ? "this column" : "these columns"}, so a delete
-          on {parent} scans {table}
+          on {f.referencedTable ? parent : "that table"} scans {table}
         </>,
       );
       if (f.parentDeletes > 0n) {

@@ -7,6 +7,7 @@ import (
 )
 
 func TestUndo(t *testing.T) {
+	t.Parallel()
 	for name, server := range servers {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

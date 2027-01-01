@@ -11,6 +11,7 @@ import (
 )
 
 func TestBytesKeys(t *testing.T) {
+	t.Parallel()
 	for name, server := range servers {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -32,6 +33,7 @@ func TestBytesKeys(t *testing.T) {
 
 // A BIT is shown as its bytes and compared as a number.
 func TestBitKeys(t *testing.T) {
+	t.Parallel()
 	for name, server := range servers {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

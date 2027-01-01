@@ -329,6 +329,8 @@ export type IndexFinding = Message<"dbselect.v1.IndexFinding"> & {
   foreignKeys: string[];
 
   /**
+   * referenced_table is empty where the login may not see it, and referenced_schema may be.
+   *
    * @generated from field: string referenced_schema = 16;
    */
   referencedSchema: string;

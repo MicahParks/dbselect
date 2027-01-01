@@ -8,7 +8,10 @@ import (
 	"github.com/MicahParks/dbselect/internal/engine/enginetest"
 )
 
-func TestRunOnMany(t *testing.T) { eachServer(t, testRunOnMany) }
+func TestRunOnMany(t *testing.T) {
+	t.Parallel()
+	eachEnd(t, testRunOnMany)
+}
 
 // testRunOnMany makes a user where the other engines make a database: the server has one pluggable database, and a
 // tenant of Oracle's is as often a schema.

@@ -6,7 +6,7 @@ import (
 	"github.com/MicahParks/dbselect/internal/engine/enginetest"
 )
 
-func TestFill(t *testing.T) { eachServer(t, testFill) }
+func TestFill(t *testing.T) { eachOwned(t, testFill) }
 
 func testFill(t *testing.T, _, url string) {
 	drop := []string{"ALTER TABLE {schema}.fill_teams DROP CONSTRAINT fill_teams_lead"}

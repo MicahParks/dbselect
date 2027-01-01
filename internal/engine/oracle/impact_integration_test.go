@@ -3,6 +3,7 @@ package oracle
 import (
 	"context"
 	"database/sql"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -20,7 +21,7 @@ const (
 	checkKind  = dbselectv1.ConstraintKind_CONSTRAINT_KIND_CHECK
 )
 
-// impactRows are many times the rows a change scans of the catalog.
+// impactRows are more than a change writes to the catalog.
 const impactRows = 30000
 
 var impactDrop = []string{
@@ -28,24 +29,33 @@ var impactDrop = []string{
 		"EXECUTE IMMEDIATE 'DROP ' || t.k || ' ' || t.n || CASE t.k WHEN 'TABLE' THEN ' CASCADE CONSTRAINTS PURGE' END; END LOOP; END;",
 }
 
-var impactSetup = append(impactDrop[:1:1],
-	"CREATE TABLE impact_parent (id NUMBER PRIMARY KEY)",
-	"INSERT INTO impact_parent SELECT LEVEL FROM dual CONNECT BY LEVEL <= 1000",
-	`CREATE TABLE impact_t (id NUMBER NOT NULL, email VARCHAR2(50), wide VARCHAR2(50 CHAR), note NVARCHAR2(50), qty NUMBER(10), nn NUMBER NOT NULL, parent_id NUMBER,
-		code VARCHAR2(20) CONSTRAINT impact_code CHECK (code <> 'z'), amount NUMBER(10, 2), at DATE, ts TIMESTAMP(3), pad CHAR(200), empty NUMBER,
-		fk NUMBER, touched NUMBER, keyed VARCHAR2(20)) NOLOGGING`,
-	// Written straight to its blocks, unlogged: logs that fill stall a shared server.
-	`INSERT /*+ APPEND */ INTO impact_t (id, email, wide, note, qty, nn, parent_id, code, amount, at, ts, pad, touched, keyed)
-		SELECT ROWNUM, 'e', 'w', N'n', ROWNUM, ROWNUM, MOD(ROWNUM, 1000) + 1, 'c', 1, SYSDATE, SYSTIMESTAMP, 'x', 0, 'k'
-		FROM (SELECT 1 FROM dual CONNECT BY LEVEL <= 1000), (SELECT 1 FROM dual CONNECT BY LEVEL <= `+strconv.Itoa(impactRows/1000)+")",
-	"COMMIT",
-	"ALTER TABLE impact_t ADD CONSTRAINT impact_fk FOREIGN KEY (fk) REFERENCES impact_parent (id)",
-	"ALTER TABLE impact_t ADD CONSTRAINT impact_uni UNIQUE (nn) USING INDEX NOLOGGING",
-	"CREATE INDEX impact_keyed ON impact_t (keyed) NOLOGGING",
-	"CREATE INDEX impact_id ON impact_t (id) NOLOGGING",
-	"CREATE TRIGGER impact_touch BEFORE DELETE ON impact_t FOR EACH ROW BEGIN NULL; END;",
-	"CREATE VIEW impact_v AS SELECT id FROM impact_parent",
-	"CREATE TABLE impact_iot (id NUMBER PRIMARY KEY, qty NUMBER) ORGANIZATION INDEX",
+// impactBeside is what the changes leave as it is, and impactSetup makes the table they change.
+var (
+	impactBeside = []string{
+		"CREATE TABLE impact_parent (id NUMBER PRIMARY KEY)",
+		"INSERT INTO impact_parent SELECT LEVEL FROM dual CONNECT BY LEVEL <= 1000",
+		"CREATE VIEW impact_v AS SELECT id FROM impact_parent",
+		"CREATE TABLE impact_iot (id NUMBER PRIMARY KEY, qty NUMBER) ORGANIZATION INDEX",
+	}
+	impactSetup = []string{
+		"BEGIN FOR t IN (SELECT table_name n FROM user_tables WHERE table_name IN ('IMPACT_T', 'IMPACT_Z')) LOOP EXECUTE IMMEDIATE 'DROP TABLE ' || t.n || ' PURGE'; END LOOP; END;",
+		`CREATE TABLE impact_t (id NUMBER NOT NULL, email VARCHAR2(50), wide VARCHAR2(50 CHAR), note NVARCHAR2(50), qty NUMBER(10), nn NUMBER NOT NULL, parent_id NUMBER,
+			code VARCHAR2(20) CONSTRAINT impact_code CHECK (code <> 'z'), amount NUMBER(10, 2), at DATE, ts TIMESTAMP(3), pad CHAR(200), empty NUMBER,
+			fk NUMBER CONSTRAINT impact_fk REFERENCES impact_parent (id), touched NUMBER, keyed VARCHAR2(20)) NOLOGGING`,
+		"CREATE TRIGGER impact_touch BEFORE DELETE ON impact_t FOR EACH ROW BEGIN NULL; END;",
+	}
+	// Written straight to its blocks, unlogged: logs that fill stall a shared server. A foreign key's rows are not.
+	impactFill = []string{
+		"ALTER TABLE impact_t DISABLE CONSTRAINT impact_fk",
+		`INSERT /*+ APPEND */ INTO impact_t (id, email, wide, note, qty, nn, parent_id, code, amount, at, ts, pad, touched, keyed)
+			SELECT ROWNUM, 'e', 'w', N'n', ROWNUM, ROWNUM, MOD(ROWNUM, 1000) + 1, 'c', 1, SYSDATE, SYSTIMESTAMP, 'x', 0, 'k'
+			FROM (SELECT 1 FROM dual CONNECT BY LEVEL <= 1000), (SELECT 1 FROM dual CONNECT BY LEVEL <= ` + strconv.Itoa(impactRows/1000) + ")",
+		"COMMIT",
+		"ALTER TABLE impact_t ENABLE CONSTRAINT impact_fk",
+	}
+	impactKeyed  = []string{"CREATE INDEX impact_keyed ON impact_t (keyed) NOLOGGING"}
+	impactID     = []string{"CREATE INDEX impact_id ON impact_t (id) NOLOGGING"}
+	impactUnique = []string{"ALTER TABLE impact_t ADD CONSTRAINT impact_uni UNIQUE (nn) USING INDEX NOLOGGING"}
 )
 
 var impactCases = map[string]et.ImpactCase{
@@ -63,7 +73,7 @@ var impactCases = map[string]et.ImpactCase{
 	"widen characters":                {Change: et.Retype("WIDE", "VARCHAR2(100 CHAR)")},
 	"bytes to characters":             {Change: et.Retype("EMAIL", "VARCHAR2(100 CHAR)"), Unknown: true},
 	"widen a checked VARCHAR2":        {Change: et.Retype("CODE", "varchar2 (40)")},
-	"widen an indexed VARCHAR2":       {Change: et.Retype("KEYED", "VARCHAR2(40)")},
+	"widen an indexed VARCHAR2":       {Setup: impactKeyed, Change: et.Retype("KEYED", "VARCHAR2(40)")},
 	"widen an NVARCHAR2":              {Change: et.Retype("NOTE", "NVARCHAR2(100)")},
 	"narrow a VARCHAR2":               {Change: et.Retype("EMAIL", "VARCHAR2(20)")},
 	"widen a NUMBER":                  {Change: et.Retype("AMOUNT", "NUMBER(12, 2)")},
@@ -77,18 +87,18 @@ var impactCases = map[string]et.ImpactCase{
 	"drop NOT NULL":                   {Change: et.SetNullable("NN", true)},
 	"set a default":                   {Change: et.SetDefault("QTY", "5")},
 	"add a primary key":               {Change: et.AddKey(primaryKey, "", "QTY")},
-	"add a primary key with an index": {Change: et.AddKey(primaryKey, "", "ID"), Unknown: true},
+	"add a primary key with an index": {Setup: impactID, Change: et.AddKey(primaryKey, "", "ID"), Unknown: true},
 	"add a unique key":                {Change: et.AddKey(uniqueKey, "IMPACT_ADDED", "QTY")},
 	"add a check":                     {Change: et.AddCheck("IMPACT_ADDED", "QTY > 0"), Gentle: true},
 	"add a foreign key":               {Change: et.AddForeignKey("", "PARENT_ID", "DBSELECT", "IMPACT_PARENT", "ID"), Gentle: true},
-	"drop a unique key":               {Change: et.DropConstraint(uniqueKey, "IMPACT_UNI")},
+	"drop a unique key":               {Setup: impactUnique, Change: et.DropConstraint(uniqueKey, "IMPACT_UNI")},
 	"drop a foreign key":              {Change: et.DropConstraint(foreignKey, "IMPACT_FK")},
 	"drop a check":                    {Change: et.DropConstraint(checkKind, "IMPACT_CODE")},
 	"rename a key":                    {Change: et.RenameConstraint("IMPACT_CODE", "Z")},
 	"add an index":                    {Change: et.AddIndex("", false, "PAD"), Gentle: true},
 	"add a unique index":              {Change: et.AddIndex("IMPACT_ADDED", true, "QTY", "NN"), Gentle: true},
-	"drop an index":                   {Change: dbselectv1.TableChange_builder{DropIndex: new("IMPACT_KEYED")}.Build()},
-	"rename an index":                 {Change: et.RenameIndex("IMPACT_KEYED", "IMPACT_Z")},
+	"drop an index":                   {Setup: impactKeyed, Change: dbselectv1.TableChange_builder{DropIndex: new("IMPACT_KEYED")}.Build()},
+	"rename an index":                 {Setup: impactKeyed, Change: et.RenameIndex("IMPACT_KEYED", "IMPACT_Z")},
 	"rename the table":                {Change: dbselectv1.TableChange_builder{RenameTable: new("IMPACT_Z")}.Build()},
 	"comment on the table":            {Change: dbselectv1.TableChange_builder{SetComment: new("c")}.Build()},
 	"comment on a column":             {Change: et.ColumnComment("QTY", "c")},
@@ -115,33 +125,57 @@ func runAll(t *testing.T, db *sql.DB, statements ...string) {
 }
 
 // TestImpact makes each change alone and counts, in its session's statistics, the rows it scanned and the redo it wrote.
-// One that does work is made again on a fresh table beside another session's open write, where Oracle refuses it if its
-// lock keeps writes out.
+// One said to do work is first made beside another session's open write, where Oracle refuses it if its lock keeps
+// writes out.
 func TestImpact(t *testing.T) {
-	eachServer(t, func(t *testing.T, s server) {
+	t.Parallel()
+	eachEnd(t, func(t *testing.T, s server) {
 		db := open(t, s)
 		t.Cleanup(func() { runAll(t, db.db, impactDrop...) })
-		fresh := false
+		runAll(t, db.db, append(impactDrop[:1:1], impactBeside...)...)
 		for name, c := range impactCases {
 			t.Run(name, func(t *testing.T) {
-				if !fresh {
-					runAll(t, db.db, impactSetup...)
-				}
 				if c.Table == "" {
 					c.Table = "IMPACT_T"
 				}
+				fresh := func(fill ...string) {
+					t.Helper()
+					if c.Table == "IMPACT_T" {
+						runAll(t, db.db, slices.Concat(impactSetup, fill, c.Setup)...)
+					}
+				}
+				fresh(impactFill...)
 				impact := et.Judge(t, db, "DBSELECT", c.Table, c.Change).GetChanges()[0]
 				stmts := et.Plan(t, db, "DBSELECT", c)
-				if fresh = c.Unknown; c.Unknown {
+				if c.Unknown {
 					et.CheckImpact(t, c, impact, et.Measured{})
 					return
 				}
-				got := et.Measured{Blocking: blocksNothing, Work: workOf(t, db, stmts)}
-				runAll(t, db.db, c.Undo...)
-				if got.Work != dbselectv1.TableWork_TABLE_WORK_NONE {
-					runAll(t, db.db, impactSetup...)
+				got := et.Measured{Blocking: blocksNothing, Work: dbselectv1.TableWork_TABLE_WORK_NONE}
+				if impact.GetWork() != got.Work {
 					if refusedBesideWrite(t, db, stmts[0].SQL) {
 						got.Blocking = blocksWrites
+					} else {
+						fresh(impactFill...)
+					}
+				}
+				scanned, redo := makes(t, db, stmts)
+				runAll(t, db.db, c.Undo...)
+				switch {
+				// A rewrite logs every row. An index's build logs its own blocks, fewer than the table's.
+				case redo > 3<<20 && !strings.Contains(stmts[0].SQL, "INDEX"):
+					got.Work = rewrites
+				case scanned >= impactRows:
+					// Its first run may scan the catalog to compile what it needs, and its second does not.
+					fresh(impactFill...)
+					again, _ := makes(t, db, stmts)
+					runAll(t, db.db, c.Undo...)
+					// What it scans of the catalog each time, all of it in some releases, it scans for an empty table too.
+					fresh()
+					ofCatalog, _ := makes(t, db, stmts)
+					runAll(t, db.db, c.Undo...)
+					if min(scanned, again)-ofCatalog > impactRows/2 {
+						got.Work = scans
 					}
 				}
 				// TestImpactMeanwhile measures what readers wait for.
@@ -150,7 +184,7 @@ func TestImpact(t *testing.T) {
 				}
 				et.CheckImpact(t, c, impact, got)
 				if statements := impact.GetGentler().GetStatements(); len(statements) > 0 {
-					runAll(t, db.db, impactSetup...)
+					fresh(impactFill...)
 					runAll(t, db.db, statements...)
 				}
 			})
@@ -158,7 +192,8 @@ func TestImpact(t *testing.T) {
 	})
 }
 
-func workOf(t *testing.T, db *DB, stmts []engine.Statement) dbselectv1.TableWork {
+// makes makes a change and counts the rows its session scanned for it and the redo it wrote.
+func makes(t *testing.T, db *DB, stmts []engine.Statement) (scanned, redo int64) {
 	t.Helper()
 	conn, err := db.db.Conn(t.Context())
 	if err != nil {
@@ -174,23 +209,16 @@ func workOf(t *testing.T, db *DB, stmts []engine.Statement) dbselectv1.TableWork
 		}
 		return scanned, redo
 	}
-	scanned, redo := counters()
-	statement := stmts[0].SQL
+	scannedBefore, redoBefore := counters()
 	for _, st := range stmts {
 		if _, err := conn.ExecContext(t.Context(), st.SQL); err != nil {
 			t.Fatalf("%s: %v", st.SQL, err)
 		}
 	}
-	scannedAfter, redoAfter := counters()
-	t.Logf("%s: %d rows scanned, %d KB of redo", statement, scannedAfter-scanned, (redoAfter-redo)>>10)
-	switch {
-	// A rewrite logs every row. An index's build logs its own blocks, fewer than the table's.
-	case redoAfter-redo > 3<<20 && !strings.Contains(statement, "INDEX"):
-		return rewrites
-	case scannedAfter-scanned >= impactRows:
-		return scans
-	}
-	return dbselectv1.TableWork_TABLE_WORK_NONE
+	scanned, redo = counters()
+	scanned, redo = scanned-scannedBefore, redo-redoBefore
+	t.Logf("%s: %d rows scanned, %d KB of redo", stmts[0].SQL, scanned, redo>>10)
+	return scanned, redo
 }
 
 // refusedBesideWrite reports a change Oracle does not make while another session's write is open: ORA-00054, at once.
@@ -219,6 +247,14 @@ func refusedBesideWrite(t *testing.T, db *DB, statement string) bool {
 // TestImpactMeanwhile makes changes that take a while on a larger table and has another session read it meanwhile, which
 // goes through or waits as the rule says, and write to it through each gentler way.
 func TestImpactMeanwhile(t *testing.T) {
+	// No index: a read and a write take the first row there is. Unlogged, as TestImpact's rows are.
+	made := func(name string, thousands int) string {
+		return "CREATE TABLE " + name + ` NOLOGGING AS SELECT ROWNUM id, ROWNUM qty, MOD(ROWNUM, 1000) + 1 parent_id, CAST('e' AS VARCHAR2(50)) email, CAST(ROWNUM AS CHAR(100)) pad, 0 touched, 1 spare
+			FROM (SELECT 1 FROM dual CONNECT BY LEVEL <= 1000), (SELECT 1 FROM dual CONNECT BY LEVEL <= ` + strconv.Itoa(thousands) + ")"
+	}
+	// A rewrite logs every row, and a shared server stalls once its logs are full: it has fewer.
+	rewritten := made("impact_rewritten", 20)
+	remade := []string{"DROP TABLE impact_rewritten PURGE", rewritten}
 	changes := map[string]struct {
 		change *dbselectv1.TableChange
 		// rewrites is a change that writes much, made on the smaller table, and long one that is over in a moment on
@@ -229,33 +265,25 @@ func TestImpactMeanwhile(t *testing.T) {
 		// Its condition is slow, so that a read has the time to get through.
 		"a check":           {change: et.AddCheck("IMPACT_ADDED", "LENGTH(REPLACE(PAD, ' ', 'xx')) > 0"), undo: []string{"ALTER TABLE impact_large DROP CONSTRAINT impact_added"}},
 		"a unique key":      {change: et.AddKey(uniqueKey, "IMPACT_ADDED", "PAD"), rewrites: true, undo: []string{"ALTER TABLE impact_rewritten DROP CONSTRAINT impact_added"}},
-		"a wider CHAR":      {change: et.Retype("PAD", "CHAR(110)"), rewrites: true, undo: []string{"ALTER TABLE impact_rewritten ADD (padded CHAR(100))", "UPDATE impact_rewritten SET padded = SUBSTR(pad, 1, 100)", "ALTER TABLE impact_rewritten DROP COLUMN pad", "ALTER TABLE impact_rewritten RENAME COLUMN padded TO pad"}},
+		"a wider CHAR":      {change: et.Retype("PAD", "CHAR(110)"), rewrites: true, undo: remade},
 		"a CLOB filled":     {change: et.AddColumn("X", "CLOB", "'x'", true), rewrites: true, undo: []string{"ALTER TABLE impact_rewritten SET UNUSED (x)"}},
 		"a foreign key":     {change: et.AddForeignKey("IMPACT_ADDED", "PARENT_ID", "DBSELECT", "IMPACT_PARENT", "ID"), undo: []string{"ALTER TABLE impact_large DROP CONSTRAINT impact_added"}},
 		"NOT NULL":          {change: et.SetNullable("QTY", false), long: true, undo: []string{"ALTER TABLE impact_long MODIFY (qty NULL)"}},
 		"a narrower one":    {change: et.Retype("EMAIL", "VARCHAR2(20)"), long: true, undo: []string{"ALTER TABLE impact_long MODIFY (email VARCHAR2(50))"}},
 		"an index":          {change: et.AddIndex("IMPACT_ADDED", false, "PAD"), rewrites: true, undo: []string{"DROP INDEX impact_added"}},
 		"a column of GUIDs": {change: et.AddColumn("X", "RAW(16)", "SYS_GUID()", true), rewrites: true, undo: []string{"ALTER TABLE impact_rewritten SET UNUSED (x)"}},
-		"a column dropped":  {change: dbselectv1.TableChange_builder{DropColumn: new("SPARE")}.Build(), rewrites: true, undo: []string{"ALTER TABLE impact_rewritten ADD (spare NUMBER)", "UPDATE impact_rewritten SET spare = 1"}},
+		"a column dropped":  {change: dbselectv1.TableChange_builder{DropColumn: new("SPARE")}.Build(), rewrites: true, undo: remade},
 	}
-	eachServer(t, func(t *testing.T, s server) {
+	eachEnd(t, func(t *testing.T, s server) {
 		db := open(t, s)
 		t.Cleanup(func() { runAll(t, db.db, impactDrop...) })
 		runAll(t, db.db, impactDrop...)
 		runAll(t, db.db,
 			"CREATE TABLE impact_parent (id NUMBER PRIMARY KEY)",
 			"INSERT INTO impact_parent SELECT LEVEL FROM dual CONNECT BY LEVEL <= 1000")
-		// A rewrite logs every row, and a shared server stalls once its logs are full: it has fewer.
-		for name, thousands := range map[string]string{"IMPACT_LARGE": "1000", "IMPACT_REWRITTEN": "20"} {
-			runAll(t, db.db,
-				"CREATE TABLE "+name+` NOLOGGING AS SELECT ROWNUM id, ROWNUM qty, MOD(ROWNUM, 1000) + 1 parent_id, CAST('e' AS VARCHAR2(50)) email, CAST(ROWNUM AS CHAR(100)) pad, 0 touched, 1 spare
-					FROM (SELECT 1 FROM dual CONNECT BY LEVEL <= 1000), (SELECT 1 FROM dual CONNECT BY LEVEL <= `+thousands+")",
-				"CREATE UNIQUE INDEX "+name+"_id ON "+name+" (id) NOLOGGING")
-		}
-		runAll(t, db.db,
+		runAll(t, db.db, made("impact_large", 1000), rewritten,
 			`CREATE TABLE impact_long NOLOGGING AS SELECT ROWNUM id, 1 qty, CAST('e' AS VARCHAR2(50)) email, 0 touched
-				FROM (SELECT 1 FROM dual CONNECT BY LEVEL <= 1000), (SELECT 1 FROM dual CONNECT BY LEVEL <= 6000)`,
-			"CREATE UNIQUE INDEX impact_long_id ON impact_long (id) NOLOGGING")
+				FROM (SELECT 1 FROM dual CONNECT BY LEVEL <= 1000), (SELECT 1 FROM dual CONNECT BY LEVEL <= 6000)`)
 		for name, c := range changes {
 			t.Run(name, func(t *testing.T) {
 				table := "IMPACT_LARGE"
@@ -270,7 +298,7 @@ func TestImpactMeanwhile(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				read, write := "BEGIN FOR r IN (SELECT touched FROM "+table+" WHERE id = 1) LOOP NULL; END LOOP; END;", "UPDATE "+table+" SET touched = 1 WHERE id = 1"
+				read, write := "BEGIN FOR r IN (SELECT touched FROM "+table+" WHERE ROWNUM = 1) LOOP NULL; END LOOP; END;", "UPDATE "+table+" SET touched = 1 WHERE ROWNUM = 1"
 				// through reports whether the other got through while the statement ran, in so many of the tries: now and
 				// then a read gets in before a lock, and a write is too slow to.
 				through := func(needed, tries int, other string, statements ...string) bool {

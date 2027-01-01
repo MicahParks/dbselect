@@ -24,11 +24,10 @@ WHERE c.owner = :2 AND t.nested = 'NO' AND t.secondary = 'N' AND t.dropped = 'NO
 ORDER BY c.table_name, c.column_id`
 
 const diagramKeysSQL = `
-SELECT c.constraint_name, c.table_name, cc.column_name, r.owner, r.table_name, rc.column_name
+SELECT c.constraint_name, c.table_name, cc.column_name, rc.owner, rc.table_name, rc.column_name
 FROM all_constraints c
 JOIN all_cons_columns cc ON cc.owner = c.owner AND cc.constraint_name = c.constraint_name AND cc.table_name = c.table_name
-JOIN all_constraints r ON r.owner = c.r_owner AND r.constraint_name = c.r_constraint_name
-JOIN all_cons_columns rc ON rc.owner = r.owner AND rc.constraint_name = r.constraint_name AND rc.position = cc.position
+JOIN all_cons_columns rc ON rc.owner = c.r_owner AND rc.constraint_name = c.r_constraint_name AND rc.position = cc.position
 WHERE c.owner = :1 AND c.constraint_type = 'R' AND c.table_name NOT LIKE 'BIN$%'
 ORDER BY c.table_name, c.constraint_name, cc.position`
 

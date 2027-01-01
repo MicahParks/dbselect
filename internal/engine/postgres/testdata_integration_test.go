@@ -15,10 +15,13 @@ import (
 	"github.com/MicahParks/dbselect/internal/testdata"
 )
 
-func TestFill(t *testing.T) { eachServer(t, testFill) }
+func TestFill(t *testing.T) {
+	t.Parallel()
+	eachServer(t, testFill)
+}
 
 func testFill(t *testing.T, url string) {
-	db := testDB(t, url).wrap()
+	db := openDB(t, url).wrap()
 	enginetest.FillSuite(t, enginetest.Filling{
 		DB:     db,
 		Schema: "dbselect_fill",

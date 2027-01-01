@@ -1,8 +1,10 @@
 package sqlserver
 
 import (
+	"slices"
 	"testing"
 
+	"github.com/MicahParks/dbselect/internal/engine"
 	"github.com/MicahParks/dbselect/internal/engine/enginetest"
 )
 
@@ -33,13 +35,14 @@ var reportSchema = []string{
 }
 
 func TestIndexReport(t *testing.T) {
-	eachServer(t, func(t *testing.T, _, url string) {
+	eachOwned(t, func(t *testing.T, _, url string) {
 		found := []string{
 			"+duplicate twin_f for read_f", "+duplicate twin_c for t_c", "+redundant start_e for near_include",
 			"+foreign_key t_parent_id_idx", "+foreign_key t_parent_code_idx", "+invalid disabled_b",
 		}
+		db, plain := openAs(t, url, "dbselect"), openAs(t, url, "dbselect_plain")
 		enginetest.IndexReport(t, enginetest.Reported{
-			DB:      openAs(t, url, "dbselect"),
+			DB:      db,
 			Schemas: []string{"report"},
 			Make:    reportSchema,
 			Drop:    []string{"DROP TABLE report.t", "DROP TABLE report.scanned", "DROP TABLE report.parents", "DROP SCHEMA report"},
@@ -51,12 +54,19 @@ func TestIndexReport(t *testing.T) {
 			},
 			Used:      []string{"near_", "start_"},
 			Want:      append([]string{"+unused unused ]d", "unused unused_columns", "+missing scanned_b_a_idx"}, found...),
-			Plain:     openAs(t, url, "dbselect_plain"),
+			Plain:     plain,
 			PlainWant: found,
 			Grant:     "STATE TO [dbselect_plain];",
 			Lock:      []string{"BEGIN TRANSACTION", "ALTER TABLE report.t ADD locked INT"},
 			Change:    []string{"SET LOCK_TIMEOUT 400", "ALTER TABLE report.t ALTER COLUMN wide VARCHAR(300)", "ALTER TABLE report.t ALTER COLUMN wide VARCHAR(200)"},
 		})
+		// A key whose parent the login may not see is told of all the same, and keeps the last index that serves it.
+		enginetest.ExecCommitted(t, db, "DENY VIEW DEFINITION ON OBJECT::report.parents TO dbselect_plain")
+		keys := enginetest.Facts(t, plain, []string{"report"}).Keys
+		i := slices.IndexFunc(keys, func(k engine.KeyFact) bool { return k.Name == "t_kept" })
+		if i < 0 || keys[i].RefTable != "" {
+			t.Errorf("the key to a table the login may not see is number %d of %v, want it without its parent", i, keys)
+		}
 	})
 }
 

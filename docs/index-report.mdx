@@ -59,6 +59,8 @@ Each server counts only its own reads, so an index read only on a replica looks 
 
 dbSelect opens each one, reads its counters, and closes it. It refuses a server that isn't a replica of this one.
 
+On MySQL, a backup or another program that reads the binary log isn't counted as a replica.
+
 ## Find slow queries
 
 **Slowest queries** covers the time since the database's statistics began. Sort by **Total time**, **Mean**, or **Calls**. Choose a query to read all of it, or **Open in a query tab** to look at its [plan](/docs/sql-editor#see-a-query-s-plan).

@@ -187,6 +187,7 @@ type TableFact struct {
 type KeyFact struct {
 	Schema, Table, Name string
 	Columns             []string
+	// RefTable is empty where the login may not see the table, and RefSchema may be.
 	RefSchema, RefTable string
 }
 

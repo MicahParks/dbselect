@@ -116,15 +116,27 @@ type server struct {
 	release, env, pdb, root string
 	port                    uint16
 	major                   int
+	between                 bool
 }
 
 var servers = []server{
 	{release: "26ai", env: env, pdb: "FREEPDB1", root: "FREE", port: 1522, major: 23},
-	{release: "21c", env: "DBSELECT_TEST_ORACLE21_URL", pdb: "XEPDB1", root: "XE", port: 1523, major: 21},
+	{release: "21c", env: "DBSELECT_TEST_ORACLE21_URL", pdb: "XEPDB1", root: "XE", port: 1523, major: 21, between: true},
 	{release: "18c", env: "DBSELECT_TEST_ORACLE18_URL", pdb: "XEPDB1", root: "XE", port: 1524, major: 18},
 }
 
-// eachServer runs test on each server whose URL is set.
+// eachEnd runs test on the newest and the oldest server alone, unless every version is asked for.
+func eachEnd(t *testing.T, test func(t *testing.T, s server)) {
+	eachServer(t, func(t *testing.T, s server) {
+		if s.between {
+			enginetest.EveryVersion(t)
+		}
+		test(t, s)
+	})
+}
+
+// eachServer runs test on each server whose URL is set. A test whose schema is its own runs beside the others
+// (t.Parallel); those of the suite's schema, and those that time a lock or count what a session did, run alone.
 func eachServer(t *testing.T, test func(t *testing.T, s server)) {
 	for _, s := range servers {
 		t.Run("Oracle "+s.release, func(t *testing.T) {

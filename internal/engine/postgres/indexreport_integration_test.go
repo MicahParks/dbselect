@@ -63,7 +63,10 @@ CREATE INDEX parted_unused ON report.parted (b);
 CREATE INDEX parted_only ON ONLY report.parted (a, b);
 ANALYZE`
 
-func TestIndexReport(t *testing.T) { eachServer(t, testIndexReport) }
+func TestIndexReport(t *testing.T) {
+	t.Parallel()
+	eachServer(t, testIndexReport)
+}
 
 func testIndexReport(t *testing.T, url string) {
 	sessionless(t, url)

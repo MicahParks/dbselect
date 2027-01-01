@@ -71,6 +71,7 @@ SELECT CAST(i.object_id AS BIGINT) * 65536 + i.index_id, i.filter_definition
 FROM sys.indexes i
 WHERE i.has_filter = 1 AND i.object_id IN (%s)`
 
+	// reportKeysSQL has no name for a parent the login may not see.
 	reportKeysSQL = `
 SELECT s.name, t.name, fk.name, c.name, rs.name, rt.name
 FROM sys.foreign_keys fk
@@ -78,8 +79,8 @@ JOIN sys.foreign_key_columns fkc ON fkc.constraint_object_id = fk.object_id
 JOIN sys.tables t ON t.object_id = fk.parent_object_id
 JOIN sys.schemas s ON s.schema_id = t.schema_id
 JOIN sys.columns c ON c.object_id = fkc.parent_object_id AND c.column_id = fkc.parent_column_id
-JOIN sys.tables rt ON rt.object_id = fk.referenced_object_id
-JOIN sys.schemas rs ON rs.schema_id = rt.schema_id
+LEFT JOIN sys.tables rt ON rt.object_id = fk.referenced_object_id
+LEFT JOIN sys.schemas rs ON rs.schema_id = rt.schema_id
 WHERE s.name IN (%s)
 ORDER BY s.name, t.name, fk.name, fkc.constraint_column_id`
 

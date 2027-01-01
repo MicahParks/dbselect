@@ -240,12 +240,12 @@ func DesignSuite(t *testing.T, fixture Designing) {
 		_, made := d.DB.Relation(ctx, d.Schema, d.name("dsn_c"))
 		if engine.Has(d.DB, dbselectv1.Capability_CAPABILITY_TRANSACTIONAL_DDL) {
 			if applied != 0 || made == nil {
-				t.Errorf("%d statements stay, and reading dsn_c answers %v: nothing should", applied, made)
+				t.Errorf("%d statements stay after %v, and reading dsn_c answers %v: nothing should", applied, err, made)
 			}
 			return
 		}
 		if applied != 1 || made != nil {
-			t.Errorf("%d statements stay, and reading dsn_c answers %v: its CREATE TABLE alone should", applied, made)
+			t.Errorf("%d statements stay after %v, and reading dsn_c answers %v: its CREATE TABLE alone should", applied, err, made)
 		}
 		// The changes in their places: the column, dsn_b's key, dsn_c, and its key.
 		if got := engine.AppliedChanges(changes, stmts, applied); !slices.Equal(got, []uint32{2}) {

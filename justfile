@@ -159,8 +159,9 @@ test:
     @if [ -d e2e/node_modules ]; then cd e2e && npm run typecheck && npm run format:check; fi
     @if [ -d desktop/node_modules ]; then cd desktop && npm run format:check; fi
 
-# Every suite, before a release.
-test-all: test test-db e2e-all e2e-desktop
+# Every suite, before a release, the slow integration tests on every version too.
+test-all: test && e2e-all e2e-desktop
+    DBSELECT_TEST_EVERY_VERSION=1 "{{just_executable()}}" test-db
 
 # Lint, and find dead code, duplicates, and what a public repository must not hold.
 lint: lint-public
@@ -219,6 +220,7 @@ shots-diff *args:
     node e2e/shots-diff.ts "$@"
 
 # Each engine's suite recreates the same schema on the shared servers, so two runs of one take turns.
+# Some slow tests run on the newest and the oldest version alone, unless DBSELECT_TEST_EVERY_VERSION is set.
 # Integration tests of the engines named by commas, or all, on every version (`just test-db mysql,oracle -run TestPlan`).
 [positional-arguments]
 test-db engines="all" *args:

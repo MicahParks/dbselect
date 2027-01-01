@@ -6,7 +6,10 @@ import (
 	"github.com/MicahParks/dbselect/internal/engine/enginetest"
 )
 
-func TestCompareRoutines(t *testing.T) { eachServer(t, testCompareRoutines) }
+func TestCompareRoutines(t *testing.T) {
+	t.Parallel()
+	eachEnd(t, testCompareRoutines)
+}
 
 // testCompareRoutines compares two users' schemas, as system, who makes them. EVEN calls ODD, which sorts after it, and
 // not the other way too: Oracle compiles no two functions that call each other outside a package.

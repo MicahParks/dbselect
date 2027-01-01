@@ -11,17 +11,12 @@ import (
 
 // TestAlterKeeps reads each column back as SHOW CREATE TABLE declares it.
 func TestAlterKeeps(t *testing.T) {
-	for name, server := range map[string]struct {
-		env     string
-		mariaDB bool
-	}{
-		"MySQL": {env: "DBSELECT_TEST_MYSQL_URL"}, "MySQL 8.0": {env: "DBSELECT_TEST_MYSQL80_URL"},
-		"MariaDB": {env: "DBSELECT_TEST_MARIADB_URL", mariaDB: true}, "MariaDB 11.4": {env: "DBSELECT_TEST_MARIADB114_URL", mariaDB: true},
-		"MariaDB 10.11": {env: "DBSELECT_TEST_MARIADB1011_URL", mariaDB: true}, "MariaDB 10.6": {env: "DBSELECT_TEST_MARIADB106_URL", mariaDB: true},
-	} {
+	t.Parallel()
+	for name, server := range servers {
 		t.Run(name, func(t *testing.T) {
+			server.ends(t)
 			t.Parallel()
-			testAlterKeeps(t, open(t, server.env, false), server.mariaDB)
+			testAlterKeeps(t, open(t, server.env, false), server.want == dbselectv1.Engine_ENGINE_MARIADB)
 		})
 	}
 }

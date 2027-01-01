@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"time"
 
 	"github.com/sijms/go-ora/v3/network"
 
@@ -25,55 +24,6 @@ func (d *DB) FillWriter(ctx context.Context) (engine.FillWriter, error) {
 
 type fillWriter struct{ *sqldb.DataConn }
 
-const breakWait = time.Second
-
-// patient is ctx for one statement, which it breaks off a moment late: go-ora waits forever for the answer to one broken
-// off before it was sent.
-func patient(ctx context.Context) (context.Context, context.CancelFunc, error) {
-	if err := ctx.Err(); err != nil {
-		return nil, nil, err
-	}
-	later, cancel := context.WithCancel(context.WithoutCancel(ctx))
-	stop := context.AfterFunc(ctx, func() {
-		select {
-		case <-time.After(breakWait):
-			cancel()
-		case <-later.Done():
-		}
-	})
-	return later, func() { stop(); cancel() }, nil
-}
-
-func (w *fillWriter) ReadData(ctx context.Context, st engine.DataStatement, columns []engine.DataColumn, row func([][]byte) error) error {
-	ctx, done, err := patient(ctx)
-	if err != nil {
-		return err
-	}
-	defer done()
-	return w.DataConn.ReadData(ctx, st, columns, row)
-}
-
-func (w *fillWriter) ExecData(ctx context.Context, stmts []engine.DataStatement) ([]int64, error) {
-	changed := make([]int64, 0, len(stmts))
-	for _, st := range stmts {
-		n, err := w.exec(ctx, st)
-		if err != nil {
-			return changed, err
-		}
-		changed = append(changed, n...)
-	}
-	return changed, nil
-}
-
-func (w *fillWriter) exec(ctx context.Context, st engine.DataStatement) ([]int64, error) {
-	ctx, done, err := patient(ctx)
-	if err != nil {
-		return nil, err
-	}
-	defer done()
-	return w.DataConn.ExecData(ctx, []engine.DataStatement{st})
-}
-
 func (w *fillWriter) FillTable(_ context.Context, schema, name string, columns []engine.DataColumn) (engine.RowLoad, error) {
 	l := newLoad(w.DataConn, schema, name, columns)
 	l.whole = true
@@ -85,12 +35,7 @@ func (l *bulkLoad) End(ctx context.Context) error { return l.flush(ctx) }
 func (*bulkLoad) Stop() {}
 
 func (l *bulkLoad) run(ctx context.Context, args []any) error {
-	ctx, done, err := patient(ctx)
-	if err != nil {
-		return err
-	}
-	defer done()
-	_, err = l.conn.Conn().ExecContext(ctx, l.insert, args...)
+	_, err := l.conn.Conn().ExecContext(ctx, l.insert, args...)
 	return err
 }
 

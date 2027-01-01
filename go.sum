@@ -20,8 +20,8 @@ github.com/DATA-DOG/go-sqlmock v1.5.2 h1:OcvFkGmslmlZibjAjaHm3L//6LiuBgolP7Oputl
 github.com/DATA-DOG/go-sqlmock v1.5.2/go.mod h1:88MAG/4G7SMwSE3CeA0ZKzrT5CiOU3OJ+JlNzwDqpNU=
 github.com/MicahParks/clickhouse-go/v2 v2.51.1-0.20261211162517-68a556173a50 h1:KYpVU8/on4Ehagj1/Zq5D6ThvGECU4I8P+3RTotwAnc=
 github.com/MicahParks/clickhouse-go/v2 v2.51.1-0.20261211162517-68a556173a50/go.mod h1:OtxyO7m9lEoPc25aUPCFJ8REeke4iNymUBp8dKuTKjo=
-github.com/MicahParks/go-ora/v3 v3.0.2-0.20261211162505-57ed7756b565 h1:hgyclaNcHhMzMdkNKUX1mcH7FEUWKtIhP2/KW9FM08c=
-github.com/MicahParks/go-ora/v3 v3.0.2-0.20261211162505-57ed7756b565/go.mod h1:9NMI4/C/J9ExE/YNgQQlZXic2U1aCLHchJmmnDOK0jM=
+github.com/MicahParks/go-ora/v3 v3.0.2-0.20270101001108-8aa0e6afa6a5 h1:AiR2DW83onqBLm2U0K3xY9HeAGGCI4AzgVZvAG/kmUs=
+github.com/MicahParks/go-ora/v3 v3.0.2-0.20270101001108-8aa0e6afa6a5/go.mod h1:9NMI4/C/J9ExE/YNgQQlZXic2U1aCLHchJmmnDOK0jM=
 github.com/Microsoft/go-winio v0.6.4 h1:kJF2pamtYCWXf0xAT8sAkwKC0pMl2HYBrRPHAqyUc+g=
 github.com/Microsoft/go-winio v0.6.4/go.mod h1:1xl5JXG4ze/m74GH6Dc4Mwxfc3VL5siRVQjIAlHH07U=
 github.com/alecthomas/assert/v2 v2.10.0 h1:jjRCHsj6hBJhkmhznrCzoNpbA3zqy0fYiUcYZP/GkPY=

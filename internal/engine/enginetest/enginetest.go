@@ -4,12 +4,22 @@ package enginetest
 import (
 	"context"
 	"errors"
+	"os"
 	"testing"
 	"time"
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
 	"github.com/MicahParks/dbselect/internal/engine"
 )
+
+// EveryVersion skips a test of a version between the newest and the oldest, unless every version is asked for, as
+// `just test-all` does: for a test that waits for the clock or the disk, and that a version between seldom changes.
+func EveryVersion(t *testing.T) {
+	t.Helper()
+	if os.Getenv("DBSELECT_TEST_EVERY_VERSION") == "" {
+		t.Skip("DBSELECT_TEST_EVERY_VERSION is not set")
+	}
+}
 
 // Consoles is a database for the console suite.
 type Consoles struct {

@@ -177,6 +177,7 @@ func TestPlanRestore(t *testing.T) {
 // TestDumpRestore exports the suite login's fixture tables by expdp into DATA_PUMP_DIR, on the newest server, and
 // imports them by impdp as SYSTEM into a schema of their own.
 func TestDumpRestore(t *testing.T) {
+	t.Parallel()
 	raw := os.Getenv("DBSELECT_TEST_ORACLE_URL")
 	if raw == "" {
 		t.Skip("DBSELECT_TEST_ORACLE_URL is not set")

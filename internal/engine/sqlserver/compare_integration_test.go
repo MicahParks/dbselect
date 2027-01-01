@@ -6,7 +6,7 @@ import (
 	"github.com/MicahParks/dbselect/internal/engine/enginetest"
 )
 
-func TestCompare(t *testing.T) { eachServer(t, testCompare) }
+func TestCompare(t *testing.T) { eachOwned(t, testCompare) }
 
 func testCompare(t *testing.T, _, url string) {
 	db := openAs(t, url, "dbselect")

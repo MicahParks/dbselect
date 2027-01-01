@@ -273,7 +273,7 @@ func FillSuite(t *testing.T, given Filling) {
 			f.tables = append(f.tables, f.name(m[1]))
 		}
 	}
-	if os.Getenv(fillChild) != "" {
+	if FillsAgain() {
 		f.child(t)
 		return
 	}
@@ -505,6 +505,9 @@ func (f *filler) cutOff(t *testing.T) {
 		t.Fatalf("the process never filled:\n%s", strings.Join(said, "\n"))
 	}
 }
+
+// FillsAgain reports the process the suite starts to cut a fill off, which finds the tables its parent made.
+func FillsAgain() bool { return os.Getenv(fillChild) != "" }
 
 // FillFile is the file a killed process fills, empty where this is not that process.
 func FillFile() string { return strings.TrimSpace(os.Getenv(fillChild)) }

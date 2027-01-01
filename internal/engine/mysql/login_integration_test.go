@@ -14,6 +14,7 @@ import (
 func TestReadOnlyLogin(t *testing.T) {
 	for name, server := range servers {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 			raw := os.Getenv(server.env)
 			if raw == "" {
 				t.Skipf("%s is not set", server.env)

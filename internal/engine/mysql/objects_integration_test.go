@@ -11,8 +11,10 @@ import (
 )
 
 func TestObjects(t *testing.T) {
+	t.Parallel()
 	for name, server := range servers {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 			setup := []string{
 				"CREATE TABLE objects_t (id INT PRIMARY KEY, note VARCHAR(40) NOT NULL DEFAULT 'n' COMMENT 'was here')",
 				"CREATE TABLE objects_log (note VARCHAR(40))",

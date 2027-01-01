@@ -116,6 +116,7 @@ message IndexFinding {
   string covering_definition = 14;
   // foreign_keys are the constraints the index would serve, all of the same columns.
   repeated string foreign_keys = 15;
+  // referenced_table is empty where the login may not see it, and referenced_schema may be.
   string referenced_schema = 16;
   string referenced_table = 17;
   // parent_deletes is how many rows were deleted from the referenced table since the counters began.

@@ -119,17 +119,24 @@ func eachServer(t *testing.T, test func(t *testing.T, url string)) {
 	}
 }
 
+// testDB opens the server at url with the suite's schema made again, which the tests that run alone share.
 func testDB(t *testing.T, url string) *DB {
 	t.Helper()
-	ctx := context.Background()
-	db, err := openParams(ctx, nil, engine.Params{URL: url, Pooler: serverOf(url).pooler, PoolSize: 4, ApplicationName: "dbselect/test", ConnectTimeout: 10 * time.Second}, "")
+	db := openDB(t, url)
+	if _, err := db.pool.Exec(context.Background(), testSchemaSQL); err != nil {
+		t.Fatal(err)
+	}
+	return db
+}
+
+// openDB opens the server at url for a test whose schema is its own, which may run beside the others (t.Parallel).
+func openDB(t *testing.T, url string) *DB {
+	t.Helper()
+	db, err := openParams(context.Background(), nil, engine.Params{URL: url, Pooler: serverOf(url).pooler, PoolSize: 4, ApplicationName: "dbselect/test", ConnectTimeout: 10 * time.Second}, "")
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(db.Close)
-	if _, err := db.pool.Exec(ctx, testSchemaSQL); err != nil {
-		t.Fatal(err)
-	}
 	return db
 }
 

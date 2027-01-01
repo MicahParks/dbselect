@@ -31,8 +31,10 @@ func serverOf(t *testing.T, db engine.DB) *DB {
 }
 
 func TestJobs(t *testing.T) {
+	t.Parallel()
 	for name, server := range servers {
 		t.Run(name, func(t *testing.T) {
+			server.ends(t)
 			t.Parallel()
 			raw := os.Getenv(server.env)
 			if raw == "" {

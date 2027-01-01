@@ -30,8 +30,10 @@ var reportSchema = []string{
 }
 
 func TestIndexReport(t *testing.T) {
+	t.Parallel()
 	for name, server := range servers {
 		t.Run(name, func(t *testing.T) {
+			server.ends(t)
 			t.Parallel()
 			raw := os.Getenv(server.env)
 			if raw == "" {
@@ -63,11 +65,17 @@ func TestIndexReport(t *testing.T) {
 				r.Plain, r.Gaps, r.Want = nil, []string{"userstat"}, r.PlainWant
 			}
 			enginetest.IndexReport(t, r)
+			if !mariadb {
+				t.Run("replicas", func(t *testing.T) {
+					testReplicas(t, root.(*MySQL), enginetest.As(t, raw, "root", "dbselect"))
+				})
+			}
 		})
 	}
 }
 
 func TestSlowQueries(t *testing.T) {
+	t.Parallel()
 	for name, server := range servers {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

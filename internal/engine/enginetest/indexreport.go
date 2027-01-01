@@ -156,30 +156,34 @@ func IndexReport(t *testing.T, r Reported) {
 		}
 	}
 
-	before := catalogOf(t, r)
+	// The catalog is read whole once every statement was run and taken back: a server compiles the reads again after
+	// each schema change.
+	before, undone := catalogOf(t, r, true), catalogOf(t, r, false)
+	var run []string
 	for _, f := range report.GetFindings() {
 		if !strings.HasPrefix(f.GetTable(), r.Table) {
 			continue
 		}
 		for _, s := range f.GetStatements() {
 			ExecCommitted(t, owner, s.GetSql())
-			if after := catalogOf(t, r); maps.Equal(before, after) {
+			if maps.Equal(undone, catalogOf(t, r, false)) {
 				t.Errorf("%s changed nothing", s.GetSql())
 			}
 			ExecCommitted(t, owner, s.GetUndo())
-			after := catalogOf(t, r)
-			for name, definition := range before {
-				if after[name] != definition {
-					t.Errorf("%s and back made %s\n%s\nwant\n%s", s.GetSql(), name, after[name], definition)
-				}
-			}
-			if len(after) != len(before) {
-				t.Errorf("%s and back left %d indexes of %d", s.GetSql(), len(after), len(before))
-			}
-			if t.Failed() {
-				return
-			}
+			run = append(run, s.GetSql()+"\n"+s.GetUndo())
 		}
+	}
+	after := catalogOf(t, r, true)
+	for name, definition := range before {
+		if after[name] != definition {
+			t.Errorf("%s became\n%s\nwant\n%s", name, after[name], definition)
+		}
+	}
+	if len(after) != len(before) {
+		t.Errorf("%d indexes of %d are left", len(after), len(before))
+	}
+	if t.Failed() {
+		t.Fatalf("after:\n%s", strings.Join(run, "\n"))
 	}
 
 	if len(r.Lock) > 0 {
@@ -241,13 +245,16 @@ func IndexReport(t *testing.T, r Reported) {
 	}
 }
 
-// catalogOf is each index of the schemas by its name, as the statement that makes it and what the catalog says of it.
-func catalogOf(t *testing.T, r Reported) map[string]string {
+// catalogOf is each index of the schemas by its name, as what the catalog says of it and, if asked, the statement that
+// makes it.
+func catalogOf(t *testing.T, r Reported, define bool) map[string]string {
 	t.Helper()
 	facts := Facts(t, r.DB, r.Schemas)
 	facts.Indexes = slices.DeleteFunc(facts.Indexes, func(x *engine.IndexFact) bool { return !strings.HasPrefix(x.Table, r.Table) })
-	if err := r.DB.(engine.IndexReporter).DefineIndexes(t.Context(), facts.Indexes); err != nil {
-		t.Fatal(err)
+	if define {
+		if err := r.DB.(engine.IndexReporter).DefineIndexes(t.Context(), facts.Indexes); err != nil {
+			t.Fatal(err)
+		}
 	}
 	out := map[string]string{}
 	for _, x := range facts.Indexes {

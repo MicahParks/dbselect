@@ -13,7 +13,10 @@ import (
 
 const jobOwner = "DBSELECT_JOBS"
 
-func TestJobs(t *testing.T) { eachServer(t, testJobs) }
+func TestJobs(t *testing.T) {
+	t.Parallel()
+	eachEnd(t, testJobs)
+}
 
 func testJobs(t *testing.T, s server) {
 	admin := enginetest.OpenURL(t, Driver{}, enginetest.As(t, s.url(), "system", "dbselect-sys")).(*DB)

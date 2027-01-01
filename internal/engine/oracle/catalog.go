@@ -18,12 +18,14 @@ import (
 const (
 	maintained = `%s NOT IN (SELECT username FROM all_users WHERE oracle_maintained = 'Y')`
 
+	// Joined to the owners rather than asked of each user, which reads the objects many times over.
 	schemasSQL = `
 SELECT u.username, u.oracle_maintained
 FROM all_users u
-WHERE u.username = USER
-   OR EXISTS (SELECT 1 FROM all_objects o WHERE o.owner = u.username
-              AND o.object_type IN ('TABLE', 'VIEW', 'MATERIALIZED VIEW', 'SEQUENCE', 'PROCEDURE', 'FUNCTION', 'PACKAGE'))
+JOIN (SELECT USER AS owner FROM dual
+      UNION
+      SELECT o.owner FROM all_objects o
+      WHERE o.object_type IN ('TABLE', 'VIEW', 'MATERIALIZED VIEW', 'SEQUENCE', 'PROCEDURE', 'FUNCTION', 'PACKAGE')) o ON o.owner = u.username
 ORDER BY u.username`
 
 	// A table is one of ALL_TABLES that is not a nested table, an index's overflow or secondary table, a dropped

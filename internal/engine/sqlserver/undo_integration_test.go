@@ -7,7 +7,7 @@ import (
 )
 
 func TestUndo(t *testing.T) {
-	eachServer(t, func(t *testing.T, _, url string) {
+	eachOwned(t, func(t *testing.T, _, url string) {
 		enginetest.Undo(t, enginetest.Undos{
 			DB:     openAs(t, url, "dbselect"),
 			Schema: "dbo",

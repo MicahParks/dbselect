@@ -7,7 +7,7 @@ import (
 )
 
 func TestBytesKeys(t *testing.T) {
-	eachServer(t, func(t *testing.T, _, url string) {
+	eachOwned(t, func(t *testing.T, _, url string) {
 		enginetest.BytesKeys(t, enginetest.Bytes{
 			DB:     openAs(t, url, "dbselect"),
 			Schema: "dbo",

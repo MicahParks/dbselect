@@ -7,7 +7,10 @@ import (
 	"github.com/MicahParks/dbselect/internal/engine/enginetest"
 )
 
-func TestCompare(t *testing.T) { eachServer(t, testCompare) }
+func TestCompare(t *testing.T) {
+	t.Parallel()
+	eachEnd(t, testCompare)
+}
 
 // testCompare compares two users' schemas, as system, who makes them.
 func testCompare(t *testing.T, s server) {

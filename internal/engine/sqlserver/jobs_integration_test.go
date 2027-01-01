@@ -73,6 +73,7 @@ func runBatches(t *testing.T, db *DB, all ...string) {
 }
 
 func TestJobs(t *testing.T) {
+	t.Parallel()
 	eachServer(t, func(t *testing.T, _, url string) {
 		admin := enginetest.OpenURL(t, Driver{}, enginetest.As(t, url, "sa", "Dbselect-sa-1")).(*DB)
 		_ = batches(t, admin, dropJobs...)

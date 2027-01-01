@@ -136,6 +136,7 @@ func TestPlanRestore(t *testing.T) {
 // TestDumpRestore exports a fixture database of its own to a .bacpac and imports it into another, empty: a .bacpac
 // refuses a database whose user maps a login, as the suite's does.
 func TestDumpRestore(t *testing.T) {
+	t.Parallel()
 	raw := os.Getenv("DBSELECT_TEST_SQLSERVER_URL")
 	if raw == "" {
 		t.Skip("DBSELECT_TEST_SQLSERVER_URL is not set")

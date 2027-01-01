@@ -9,7 +9,10 @@ import (
 	"github.com/MicahParks/dbselect/internal/engine/enginetest"
 )
 
-func TestRunOnMany(t *testing.T) { eachServer(t, testRunOnMany) }
+func TestRunOnMany(t *testing.T) {
+	t.Parallel()
+	eachServer(t, testRunOnMany)
+}
 
 func testRunOnMany(t *testing.T, _, raw string) {
 	as := enginetest.As(t, raw, "sa", "Dbselect-sa-1")

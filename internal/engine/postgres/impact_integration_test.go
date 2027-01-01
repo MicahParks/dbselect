@@ -173,11 +173,14 @@ var lockModes = []struct{ mode, name string }{
 
 // TestImpact makes each change in a transaction and reads, before it is taken back, the locks it holds in pg_locks,
 // the table's file, which a rewrite replaces, and how many scans of the table the transaction made.
-func TestImpact(t *testing.T) { eachServer(t, testImpact) }
+func TestImpact(t *testing.T) {
+	t.Parallel()
+	eachServer(t, testImpact)
+}
 
 func testImpact(t *testing.T, url string) {
 	sessionless(t, url)
-	db := testDB(t, url).wrap().(*PostgreSQL)
+	db := openDB(t, url).wrap().(*PostgreSQL)
 	ctx := t.Context()
 	if _, err := db.pool.Exec(ctx, impactSetup+"RESET search_path;"); err != nil {
 		t.Fatal(err)

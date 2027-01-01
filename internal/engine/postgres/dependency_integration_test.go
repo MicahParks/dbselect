@@ -326,14 +326,17 @@ func testDependencies(t *testing.T, url string) {
 	})
 }
 
-func TestDependenciesMany(t *testing.T) { eachServer(t, testDependenciesMany) }
+func TestDependenciesMany(t *testing.T) {
+	t.Parallel()
+	eachServer(t, testDependenciesMany)
+}
 
 // testDependenciesMany times the lists in a schema of 5,000 objects.
 func testDependenciesMany(t *testing.T, url string) {
 	if serverOf(url).pooler {
 		t.Skip("the server's own run covers dependencies")
 	}
-	db := testDB(t, url).wrap()
+	db := openDB(t, url).wrap()
 	drop := []string{"DROP SCHEMA IF EXISTS deps_many CASCADE"}
 	enginetest.Try(t, db, drop...)
 	t.Cleanup(func() { enginetest.Try(t, db, drop...) })

@@ -19,17 +19,31 @@ import (
 )
 
 // One suite, run against each server whose URL is set: MySQL and MariaDB share this engine, and the compose profile
-// versions has their older releases.
-var servers = map[string]struct {
-	env  string
-	want dbselectv1.Engine
-}{
+// versions has their older releases, of which some are between the newest and the oldest.
+//
+// A test that makes what it reads under names of its own runs beside the others (t.Parallel). Alone run those that read
+// the whole server or the suite's database, and those that time a lock.
+var servers = map[string]server{
 	"MySQL":         {env: "DBSELECT_TEST_MYSQL_URL", want: dbselectv1.Engine_ENGINE_MYSQL},
 	"MySQL 8.0":     {env: "DBSELECT_TEST_MYSQL80_URL", want: dbselectv1.Engine_ENGINE_MYSQL},
 	"MariaDB":       {env: "DBSELECT_TEST_MARIADB_URL", want: dbselectv1.Engine_ENGINE_MARIADB},
 	"MariaDB 10.6":  {env: "DBSELECT_TEST_MARIADB106_URL", want: dbselectv1.Engine_ENGINE_MARIADB},
-	"MariaDB 10.11": {env: "DBSELECT_TEST_MARIADB1011_URL", want: dbselectv1.Engine_ENGINE_MARIADB},
-	"MariaDB 11.4":  {env: "DBSELECT_TEST_MARIADB114_URL", want: dbselectv1.Engine_ENGINE_MARIADB},
+	"MariaDB 10.11": {env: "DBSELECT_TEST_MARIADB1011_URL", want: dbselectv1.Engine_ENGINE_MARIADB, between: true},
+	"MariaDB 11.4":  {env: "DBSELECT_TEST_MARIADB114_URL", want: dbselectv1.Engine_ENGINE_MARIADB, between: true},
+}
+
+type server struct {
+	env     string
+	want    dbselectv1.Engine
+	between bool
+}
+
+// ends leaves a test to the newest and the oldest of the servers, unless every version is asked for.
+func (s server) ends(t *testing.T) {
+	t.Helper()
+	if s.between {
+		enginetest.EveryVersion(t)
+	}
 }
 
 const schema = "dbselect"

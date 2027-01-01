@@ -121,10 +121,11 @@ func runAll(t *testing.T, db *sql.DB, statements ...string) {
 }
 
 // TestImpact makes each change in a transaction and reads, before it is taken back, the lock the session holds on the
-// table, the pages it read, and the log it wrote, and whether another session's read and write wait for it.
+// table, the pages it read, and the log it wrote, and whether another session's read and write wait for it. It runs
+// alone: a busy server forgets a statement's plan, and to compile it again reads pages too.
 func TestImpact(t *testing.T) {
 	eachServer(t, func(t *testing.T, _, url string) {
-		db := openAs(t, url, "dbselect")
+		db := openAs(t, owned(t, url), "dbselect")
 		runAll(t, db.db, impactSetup...)
 		t.Cleanup(func() { runAll(t, db.db, append(impactDrop[:2:2], "DROP SCHEMA impact")...) })
 		for name, c := range impactCases {

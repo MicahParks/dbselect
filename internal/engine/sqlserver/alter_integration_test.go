@@ -18,7 +18,7 @@ LEFT JOIN sys.xml_schema_collections x ON x.xml_collection_id = NULLIF(c.xml_col
 LEFT JOIN sys.default_constraints dc ON dc.parent_object_id = c.object_id AND dc.parent_column_id = c.column_id
 WHERE c.object_id = OBJECT_ID('kept.t') AND c.name = @p1`
 
-func TestAlterKeeps(t *testing.T) { eachServer(t, testAlterKeeps) }
+func TestAlterKeeps(t *testing.T) { eachOwned(t, testAlterKeeps) }
 
 func testAlterKeeps(t *testing.T, _, url string) {
 	db := openAs(t, url, "dbselect")
@@ -61,7 +61,7 @@ func testAlterKeeps(t *testing.T, _, url string) {
 }
 
 // A default is a constraint of its own, and the column is not dropped while it is there. A check stops the drop still.
-func TestDropColumn(t *testing.T) { eachServer(t, testDropColumn) }
+func TestDropColumn(t *testing.T) { eachOwned(t, testDropColumn) }
 
 func testDropColumn(t *testing.T, _, url string) {
 	db := openAs(t, url, "dbselect")

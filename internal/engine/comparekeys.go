@@ -76,7 +76,12 @@ func onUpdateOf(c *dbselectv1.Constraint) string {
 // constraintKey is what a constraint is, by which a compare matches it: its kind, its columns, a foreign key's
 // table, columns, and actions, and a check's condition.
 func (k *comparer) constraintKey(c *dbselectv1.Constraint, source bool) string {
-	key := c.GetKind().String() + "\x00" + strings.Join(c.GetColumns(), "\x00")
+	columns := c.GetColumns()
+	if c.GetKind() == dbselectv1.ConstraintKind_CONSTRAINT_KIND_CHECK {
+		// Those its condition names, which a catalog lists in no order of its own.
+		columns = slices.Sorted(slices.Values(columns))
+	}
+	key := c.GetKind().String() + "\x00" + strings.Join(columns, "\x00")
 	switch c.GetKind() {
 	case dbselectv1.ConstraintKind_CONSTRAINT_KIND_FOREIGN_KEY:
 		schema := k.to

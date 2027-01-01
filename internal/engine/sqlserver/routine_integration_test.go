@@ -104,7 +104,7 @@ func logged(t *testing.T, db *DB) uint64 {
 	return n
 }
 
-func TestRoutines(t *testing.T) { eachServer(t, testRoutines) }
+func TestRoutines(t *testing.T) { eachOwned(t, testRoutines) }
 
 func testRoutines(t *testing.T, year, url string) {
 	db := routinesDB(t, url)
@@ -349,7 +349,7 @@ SELECT CAST(@t AS VARCHAR(MAX)) AS t, CAST(@n AS NVARCHAR(MAX)) AS n, CAST(@b AS
 	})
 }
 
-func TestAlterRoutine(t *testing.T) { eachServer(t, testAlterRoutine) }
+func TestAlterRoutine(t *testing.T) { eachOwned(t, testAlterRoutine) }
 
 func testAlterRoutine(t *testing.T, _, url string) {
 	db := routinesDB(t, url)

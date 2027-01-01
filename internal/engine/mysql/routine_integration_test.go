@@ -66,7 +66,10 @@ func routinesDB(t *testing.T, env string) engine.DB {
 
 func TestRoutines(t *testing.T) {
 	for name, server := range servers {
-		t.Run(name, func(t *testing.T) { testRoutines(t, server.env) })
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			testRoutines(t, server.env)
+		})
 	}
 }
 
@@ -218,7 +221,10 @@ func logged(t *testing.T, db engine.DB) uint64 {
 
 func TestAlterRoutine(t *testing.T) {
 	for name, server := range servers {
-		t.Run(name, func(t *testing.T) { testAlterRoutine(t, server.env, server.want == dbselectv1.Engine_ENGINE_MARIADB) })
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			testAlterRoutine(t, server.env, server.want == dbselectv1.Engine_ENGINE_MARIADB)
+		})
 	}
 }
 

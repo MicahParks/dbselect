@@ -63,11 +63,12 @@ SELECT c.owner, c.table_name, c.index_name, c.constraint_name, c.constraint_type
 FROM all_constraints c
 WHERE c.owner IN (%s) AND c.constraint_type IN ('P', 'U') AND c.index_name IS NOT NULL`
 
+	// reportKeysSQL has no name for a parent the login may not see.
 	reportKeysSQL = `
-SELECT c.owner, c.table_name, c.constraint_name, cc.column_name, r.owner, r.table_name
+SELECT c.owner, c.table_name, c.constraint_name, cc.column_name, c.r_owner, rc.table_name
 FROM all_constraints c
 JOIN all_cons_columns cc ON cc.owner = c.owner AND cc.constraint_name = c.constraint_name AND cc.table_name = c.table_name
-JOIN all_constraints r ON r.owner = c.r_owner AND r.constraint_name = c.r_constraint_name
+LEFT JOIN all_cons_columns rc ON rc.owner = c.r_owner AND rc.constraint_name = c.r_constraint_name AND rc.position = cc.position
 WHERE c.owner IN (%s) AND c.constraint_type = 'R' AND c.table_name NOT LIKE 'BIN$%%'
 ORDER BY c.owner, c.table_name, c.constraint_name, cc.position`
 

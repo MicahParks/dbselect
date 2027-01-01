@@ -83,10 +83,18 @@ WHERE OBJECT_SCHEMA IN (%s)`
 	userstatTablesSQL  = `SELECT TABLE_SCHEMA, TABLE_NAME, ROWS_READ, ROWS_CHANGED FROM information_schema.TABLE_STATISTICS WHERE TABLE_SCHEMA IN (%s)`
 )
 
-// The replicas, and whether the server is one. A reader of the binary log that is no replica looks like one.
+// The replicas, and whether the server is one.
 const (
+	// A backup or a change data capture reads the binary log as a replica does, and serves no query. Only a replica
+	// names its program mysqld, or is MariaDB's. One whose name the server did not keep whole counts as a replica.
 	mysqlReplicasSQL = `
-SELECT (SELECT COUNT(*) FROM performance_schema.threads WHERE PROCESSLIST_COMMAND LIKE 'Binlog Dump%'),
+SELECT (SELECT COUNT(*) FROM performance_schema.threads t
+        WHERE t.PROCESSLIST_COMMAND LIKE 'Binlog Dump%'
+          AND (EXISTS (SELECT 1 FROM performance_schema.session_connect_attrs a WHERE a.PROCESSLIST_ID = t.PROCESSLIST_ID
+                       AND (a.ATTR_NAME = 'program_name' AND a.ATTR_VALUE = 'mysqld' OR a.ATTR_NAME = '_truncated'))
+            OR EXISTS (SELECT 1 FROM performance_schema.user_variables_by_thread v WHERE v.THREAD_ID = t.THREAD_ID
+                       AND v.VARIABLE_NAME = 'mariadb_slave_capability')
+            OR NOT EXISTS (SELECT 1 FROM performance_schema.session_connect_attrs a WHERE a.PROCESSLIST_ID = CONNECTION_ID()))),
        (SELECT COUNT(*) FROM performance_schema.replication_connection_configuration),
        COALESCE((SELECT MIN(NULLIF(SOURCE_UUID, '')) FROM performance_schema.replication_connection_status), @@server_uuid)`
 	mariadbReplicasSQL = `
