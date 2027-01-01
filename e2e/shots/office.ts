@@ -11,7 +11,7 @@ import { unzipped, zipped } from "../tests/zipped.ts";
 import { HOME } from "./app.ts";
 import { pick } from "./charts.ts";
 import { asSuperuser, STAGING } from "./demo.ts";
-import { europe } from "./moves.ts";
+import { europe } from "./indexes.ts";
 import { dialogBox, dialogNamed, type Shot, type Stage, unfocus } from "./stage.ts";
 import { hide } from "./tables.ts";
 import { staging as onStaging } from "./tools.ts";

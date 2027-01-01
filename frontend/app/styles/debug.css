@@ -907,6 +907,7 @@
   .debug-run,
   .debug-preflight {
     grid-template-columns: minmax(0, 1fr);
+    align-content: start;
   }
 
   .debug-side {

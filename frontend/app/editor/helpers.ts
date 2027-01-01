@@ -236,7 +236,7 @@ const joinSource = async (context: CompletionContext): Promise<CompletionResult 
 const TEXT = new Set(["String", "LineComment", "BlockComment", "QuotedIdentifier"]);
 
 function inText(state: EditorState, pos: number): boolean {
-  return TEXT.has(syntaxTree(state).resolveInner(pos, -1).name);
+  return TEXT.has(syntaxTree(state).resolve(pos, -1).name);
 }
 
 function snippetsAt(state: EditorState, from: number): readonly OfferedSnippet[] {

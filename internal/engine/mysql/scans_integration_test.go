@@ -234,6 +234,43 @@ func readRows(t *testing.T, pool *sql.DB, mariadb bool, query string) (rows floa
 	return read() - second - (second - first), indexes
 }
 
+// A login that owns its own tables and administers nothing is given the same suggestion.
+func TestSuggestIndexesToAnOwner(t *testing.T) {
+	t.Parallel()
+	for name, server := range servers {
+		t.Run(name, func(t *testing.T) {
+			server.ends(t)
+			t.Parallel()
+			raw := os.Getenv(server.env)
+			if raw == "" {
+				t.Skipf("%s is not set", server.env)
+			}
+			root := enginetest.OpenURL(t, Driver{}, enginetest.As(t, raw, "root", "dbselect"))
+			drop := []string{"DROP DATABASE IF EXISTS suggest_owned", "DROP USER IF EXISTS 'suggest_owner'@'%'"}
+			counted := "ANALYZE TABLE suggest_owned.t UPDATE HISTOGRAM ON a"
+			if server.want == dbselectv1.Engine_ENGINE_MARIADB {
+				counted = "ANALYZE TABLE suggest_owned.t PERSISTENT FOR ALL"
+			}
+			enginetest.Try(t, root, drop...)
+			t.Cleanup(func() { enginetest.Try(t, root, drop...) })
+			enginetest.ExecCommitted(t, root, "CREATE DATABASE suggest_owned CHARACTER SET utf8mb4", "CREATE TABLE suggest_owned.digits (d INT PRIMARY KEY)",
+				"INSERT INTO suggest_owned.digits VALUES (0), (1), (2), (3), (4), (5), (6), (7), (8), (9)", "CREATE TABLE suggest_owned.t (id INT PRIMARY KEY, a INT NOT NULL)",
+				"INSERT INTO suggest_owned.t SELECT n, n % 10000 FROM (SELECT 1 + a.d + 10 * b.d + 100 * c.d + 1000 * d.d + 10000 * e.d AS n FROM suggest_owned.digits a, suggest_owned.digits b, suggest_owned.digits c, suggest_owned.digits d, suggest_owned.digits e) x",
+				"ANALYZE TABLE suggest_owned.t", counted, "CREATE USER 'suggest_owner'@'%' IDENTIFIED BY 'suggest_Owner1'", "GRANT ALL ON suggest_owned.* TO 'suggest_owner'@'%'")
+			if server.want == dbselectv1.Engine_ENGINE_MARIADB {
+				enginetest.ExecCommitted(t, root, "GRANT SELECT ON mysql.column_stats TO 'suggest_owner'@'%'", "GRANT SELECT ON mysql.table_stats TO 'suggest_owner'@'%'")
+			}
+			owner := enginetest.OpenURL(t, Driver{}, strings.Replace(enginetest.As(t, raw, "suggest_owner", "suggest_Owner1"), "/dbselect", "/suggest_owned", 1))
+			out := enginetest.Suggest(t, owner, engine.PlannedQuery{Typed: true, QueryStatistic: dbselectv1.QueryStatistic_builder{
+				Query: new("SELECT id FROM t WHERE a = 77"), Database: new("suggest_owned"),
+			}.Build()})
+			if len(out.GetFindings()) != 1 || out.GetFindings()[0].GetColumns()[0] != "a" {
+				t.Fatalf("suggested %v", out)
+			}
+		})
+	}
+}
+
 // A query as the server lists it is planned by the example kept of it, with what each call returned.
 func TestSuggestIndexesOfADigest(t *testing.T) {
 	t.Parallel()

@@ -89,6 +89,11 @@ In a query tab, **Suggest indexes** under **More** (⋯) plans the statement at 
 
 Each finding names the index, its table, and its columns. Beneath are the query it's for, what **the plan now** reads, and what came of planning the query **with the index**. That line says **Not tried** unless the database could plan the query as if the index were there.
 
+<Shot
+  name="missing-index-finding"
+  alt="A missing index on two columns: its query, the rows the plan reads now, the estimated cost with and without the index, the statements that create it and take it back, and the reason for each column."
+/>
+
 <Note>
   Every suggestion is an untested candidate. Create it on a copy of the database first, and compare
   the query's time with and without it.
@@ -111,6 +116,11 @@ A finding can name something better than a new index:
 ### Queries passed over
 
 Nothing is suggested for a query if its plan can't be read for certain, or if no index would help. These queries are listed under **passed over, and why**, with the statement that would let them be judged, if there is one.
+
+<Shot
+  name="missing-index-passed-over"
+  alt="Queries passed over, grouped by reason, such as too few rows or a condition no index serves. The last group shows the ANALYZE statement that would let its query be judged."
+/>
 
 An index can be there that no query reads, since it's hidden or its build didn't finish. Its name is in the reason, with the statement that brings it back.
 

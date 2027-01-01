@@ -58,7 +58,10 @@ Other databases aren't read, because dbSelect can't yet promise that each of the
 
 Before you run a query, **Plan** shows the exact statement each server will get, and about how many rows will come back.
 
-{/* <Shot name="query-across" alt="A query across two connections with its plan beside it: the statement each one is sent and about how many rows come back, and the result below." /> */}
+<Shot
+  name="query-across"
+  alt="A query that joins a PostgreSQL table with a MySQL one. Beside it, the plan shows the statement each server is sent and about how many rows it reads. The joined rows are below."
+/>
 
 The plan follows the statement at the cursor as you write, and marks each table **read once**, **by keys**, or **in memory**. Choose **Plan** to fold it to one line.
 
@@ -80,6 +83,11 @@ If an index finds a joined table's rows, dbSelect fetches only the rows that mat
 ### Before a large table is read
 
 If a query would read more than 1,000,000 rows of a server's table, dbSelect asks first and names the columns to filter by. **Run anyway** reads them.
+
+<Shot
+  name="query-across-large"
+  alt="The Read a large table? dialog: the table, about how many rows would be read, that nothing has run yet, and the columns to add a condition on."
+/>
 
 A view doesn't say how large it is. There the query stops at that many rows, and dbSelect asks then.
 

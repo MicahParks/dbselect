@@ -5,7 +5,7 @@ import type { Page } from "@playwright/test";
 import { connectionMenu, openDialog, pendingBar, structureBar } from "../tests/screens.ts";
 import type { Config } from "./config.ts";
 import { asSuperuser } from "./demo.ts";
-import { europe } from "./moves.ts";
+import { europe } from "./indexes.ts";
 import { hide, toFirstColumn } from "./tables.ts";
 import { staging } from "./tools.ts";
 import { dialogBox, type Shot, type Stage, unfocus } from "./stage.ts";

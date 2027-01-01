@@ -197,7 +197,7 @@
   },
   "connection-menu": {
     "width": 321,
-    "height": 826
+    "height": 861
   },
   "convert-plan": {
     "width": 1024,
@@ -246,6 +246,44 @@
   "dbml-export": {
     "width": 672,
     "height": 536
+  },
+  "debugger": {
+    "width": 1024,
+    "height": 900
+  },
+  "debugger-before": {
+    "width": 734,
+    "height": 607
+  },
+  "debugger-condition": {
+    "width": 702,
+    "height": 164
+  },
+  "debugger-holds": {
+    "width": 734,
+    "height": 198
+  },
+  "debugger-oracle-compile": {
+    "width": 704,
+    "height": 426
+  },
+  "debugger-oracle-window": {
+    "width": 1280,
+    "height": 900
+  },
+  "debugger-returned": {
+    "width": 1024,
+    "height": 620
+  },
+  "debugger-window": {
+    "width": 1280,
+    "height": 920,
+    "pins": {
+      "breakpoint": [23.8, 35.2],
+      "variables": [30.8, 55.5],
+      "step": [31.5, 13.4],
+      "state": [21.4, 17.2]
+    }
   },
   "dependencies-window": {
     "width": 1280,
@@ -403,6 +441,27 @@
     "width": 1280,
     "height": 720
   },
+  "missing-index-finding": {
+    "width": 686,
+    "height": 677
+  },
+  "missing-index-not-tried": {
+    "width": 686,
+    "height": 234
+  },
+  "missing-index-passed-over": {
+    "width": 686,
+    "height": 647
+  },
+  "missing-indexes-window": {
+    "width": 1280,
+    "height": 980,
+    "pins": {
+      "plan": [79.1, 18.3],
+      "finding": [5, 53.8],
+      "save": [87.2, 93.5]
+    }
+  },
   "mongodb-collection": {
     "width": 1024,
     "height": 799
@@ -446,6 +505,32 @@
   "psql-script-window": {
     "width": 1280,
     "height": 720
+  },
+  "query-across": {
+    "width": 1024,
+    "height": 760
+  },
+  "query-across-dump": {
+    "width": 1280,
+    "height": 650
+  },
+  "query-across-file": {
+    "width": 1280,
+    "height": 720
+  },
+  "query-across-large": {
+    "width": 576,
+    "height": 250
+  },
+  "query-across-window": {
+    "width": 1280,
+    "height": 860,
+    "pins": {
+      "connections": [3.4, 35.5],
+      "names": [21.4, 20.1],
+      "sent": [72.7, 25],
+      "result": [21.4, 66.7]
+    }
   },
   "query-parameters": {
     "width": 1024,
@@ -493,7 +578,7 @@
   },
   "saved-connections": {
     "width": 1024,
-    "height": 1157
+    "height": 1208
   },
   "saved-query": {
     "width": 1024,
@@ -553,7 +638,7 @@
   },
   "schema-snapshot-save": {
     "width": 672,
-    "height": 674
+    "height": 654
   },
   "schema-snapshot-window": {
     "width": 1280,

@@ -148,7 +148,7 @@ export const shots: Shot[] = [
   {
     // The screen whole, from the app's bar to the license under the cards.
     name: "saved-connections",
-    viewport: { width: 1024, height: 1157 },
+    viewport: { width: 1024, height: 1208 },
     scene: ({ page }) => savedConnections(page),
   },
   {

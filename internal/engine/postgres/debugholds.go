@@ -34,16 +34,17 @@ ORDER BY h.locktype = 'relation', n.nspname, c.relname, h.mode`
 // plHeldUpSQL counts the sessions that wait for every other to notice a change, which a paused target does not.
 const plHeldUpSQL = `SELECT pg_catalog.count(*) FROM pg_catalog.pg_stat_activity a WHERE pg_catalog.lower(a.wait_event) = 'procsignalbarrier'`
 
-// plModes say in words what a session that holds a table in a mode has done to it, and what that keeps from others.
+// plModes say in words what a session that holds a table in a mode has done to it, and what that keeps from others. Each
+// goes on from the table's name.
 var plModes = map[string]string{
-	"AccessShareLock":          "it was read: nobody can change or drop the table itself",
-	"RowShareLock":             "rows of it were locked: nobody can lock the whole table for themselves",
-	"RowExclusiveLock":         "rows of it were written: nobody can add an index the plain way, or change the table itself",
-	"ShareUpdateExclusiveLock": "nobody can vacuum it, or change the table itself",
-	"ShareLock":                "nobody else can write to it",
-	"ShareRowExclusiveLock":    "nobody else can write to it",
-	"ExclusiveLock":            "others can only read it",
-	"AccessExclusiveLock":      "nobody else can read it or write to it",
+	"AccessShareLock":          "was read: nobody can change or drop the table itself",
+	"RowShareLock":             "has rows it locked: nobody can lock the whole table for themselves",
+	"RowExclusiveLock":         "has rows it wrote: nobody can add an index the plain way, or change the table itself",
+	"ShareUpdateExclusiveLock": "cannot be vacuumed, and nobody can change the table itself",
+	"ShareLock":                "can be written by nobody else",
+	"ShareRowExclusiveLock":    "can be written by nobody else",
+	"ExclusiveLock":            "can only be read by others",
+	"AccessExclusiveLock":      "can be read or written by nobody else",
 }
 
 // Holds asks by the pool, for the run's own sessions are taken while the call runs.

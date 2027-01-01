@@ -13,6 +13,11 @@ You debug a routine from its own tab, with the values you would [run it](/docs/s
 3. Fill in its arguments, then choose **Debug**.
 4. Read what the **Debugger** tab says about the run, then start it.
 
+<Shot
+  name="debugger-before"
+  alt="The Debugger tab before a run: when to stop, how long it may stand paused, the three tables its source writes to or locks, and the breakpoint that's set."
+/>
+
 If your login lacks a right, the tab lists it under **Before it starts**, with the statement that grants it. The tables the routine writes to stand under **While it is paused**.
 
 Under **Start**, you can also have the run stop at the routine's first line. On Oracle, it can stop at each exception too, as it's raised.
@@ -26,6 +31,11 @@ A breakpoint in a loop stops each time around. Give it a condition, and it stops
 1. In the **Breakpoints** list, choose **Stop only when…** on the breakpoint.
 2. Fill in a variable, a comparison, and a value.
 3. Choose **Set the condition**. **Stop every time** removes it again.
+
+<Shot
+  name="debugger-condition"
+  alt="A breakpoint's condition being written: the variable v_short, a comparison, and the value 0."
+/>
 
 - A condition compares one variable with one value, as the variable's type. Numbers, dates, times, and bytes also compare as less or greater. Text and booleans compare only as equal or not equal.
 - As in SQL, a comparison with `NULL` never holds. Use **is null** instead. In Oracle, empty text is `NULL`.
@@ -45,6 +55,11 @@ Each pass asks the server for the variable, so the loop runs far slower. While t
 
 While it is paused, **Variables** shows the arguments and the local variables, a package's own, and a trigger's row. Open a record or a collection to see what it holds. **Call stack** lists the routines that called this one, and choosing one shows its variables.
 
+<Shot
+  name="debugger"
+  alt="A package's function paused at a breakpoint, its next line marked. Below are its arguments, local variables, and package variables, what the changed ones were at the last stop, the call stack, and the locks the run holds."
+/>
+
 To change a variable, type one value. An expression isn't a value: `price * 2` is refused.
 
 ## Keep or roll back
@@ -53,6 +68,11 @@ The run has its own connection and transaction. When the routine returns, nothin
 
 - **Roll back** undoes it. This is also what happens if you choose nothing.
 - **Keep** commits it.
+
+<Shot
+  name="debugger-returned"
+  alt="A function that has returned, with the question Keep what it wrote, or roll it back? and the time left before it's rolled back. The value it returned is below."
+/>
 
 A rollback leaves these, and dbSelect names the ones it finds before the run starts:
 
@@ -64,6 +84,11 @@ It can't undo what a routine did outside the database either, such as an email i
 ### While it is paused
 
 A paused routine holds its locks, so other sessions may wait for the rows it changed. **What it holds** lists the locks as the server reports them, and how many sessions wait for each.
+
+<Shot
+  name="debugger-holds"
+  alt="What it holds: one session waits until the function ends. Below are the rows and tables it has locked, and what others can't do meanwhile."
+/>
 
 So no run stays paused for good. It ends after 15 minutes, or after 2 minutes on a connection that [confirms writes](/docs/connecting#confirm-writes). You can choose another limit before you start, of up to an hour.
 
@@ -94,6 +119,11 @@ If one is missing, dbSelect shows the `GRANT` to send to your DBA. `DEBUG` on a 
 ### Compile a routine for debugging
 
 Oracle stops only in code compiled with `PLSQL_OPTIMIZE_LEVEL = 1`, and its default is 2. dbSelect never changes that by itself. It lists what is **Not compiled for debugging**, and **Compile for debugging…** shows you the statements and their effects before anything runs.
+
+<Shot
+  name="debugger-oracle-compile"
+  alt="The Compile for debugging dialog: the ALTER PACKAGE statement that will run, and what it does to the package, to sessions running it, and to sessions that have used it."
+/>
 
 <Note>
   Compiling waits for the sessions that are running the routine. Every session that has used a

@@ -25,18 +25,21 @@ import { fileURLToPath } from "node:url";
 import { chromium } from "@playwright/test";
 import sharp from "sharp";
 import { steadyNetwork } from "./steady-network.ts";
+import { shots as across } from "./shots/across.ts";
 import { shots as ai } from "./shots/ai.ts";
 import { appBinary, startApp, startDatabases } from "./shots/app.ts";
 import { shots as backups } from "./shots/backups.ts";
 import { shots as charts } from "./shots/charts.ts";
 import { shots as connect } from "./shots/connect.ts";
 import { loadDemo } from "./shots/demo.ts";
+import { shots as debug } from "./shots/debug.ts";
 import { shots as documents } from "./shots/documents.ts";
 import { shots as editor } from "./shots/editor.ts";
 import { shots as engines } from "./shots/engines.ts";
 import { shots as files } from "./shots/files.ts";
 import { shots as fleet } from "./shots/fleet.ts";
 import { shots as hero } from "./shots/hero.ts";
+import { shots as indexes } from "./shots/indexes.ts";
 import { shots as moves } from "./shots/moves.ts";
 import { shots as schema } from "./shots/schema.ts";
 import { shots as office } from "./shots/office.ts";
@@ -68,6 +71,9 @@ const MODULES = {
   office,
   backups,
   scripts,
+  across,
+  indexes,
+  debug,
 };
 const SCHEMES: Scheme[] = ["light", "dark"];
 const FLAGS = ["only", "shot", "scheme", "out", "binary"] as const;

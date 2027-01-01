@@ -53,6 +53,15 @@
   align-items: baseline;
 }
 
+/* A checkbox lends its box's foot as its baseline, which set the name above the words beside it. */
+.finding > wa-checkbox::part(base) {
+  align-items: baseline;
+}
+
+.finding > wa-checkbox::part(control) {
+  translate: 0 0.2em;
+}
+
 .finding-table {
   overflow-wrap: anywhere;
 }

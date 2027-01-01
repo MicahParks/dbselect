@@ -141,8 +141,11 @@ func (d *MySQL) planOnly(ctx context.Context, conn *sql.Conn, query string) (*pl
 		// A string in the query is as the database's columns are, which is how MySQL finds it in their histograms.
 		_, _ = conn.ExecContext(ctx, "SET SESSION collation_connection = IF(@@character_set_database = 'utf8mb4', @@collation_database, @@collation_connection)")
 	}
+	// The note that holds the statement is kept only where the server keeps notes, as it does unless told otherwise. MySQL
+	// lets an administrator alone say so for a session.
+	_, _ = conn.ExecContext(ctx, "SET SESSION max_error_count = 64")
 	// The statement means what it does to the server's other sessions.
-	for _, s := range []string{"SET SESSION sql_mode = @@GLOBAL.sql_mode, max_error_count = 64", "START TRANSACTION READ ONLY"} {
+	for _, s := range []string{"SET SESSION sql_mode = @@GLOBAL.sql_mode", "START TRANSACTION READ ONLY"} {
 		if _, err := conn.ExecContext(ctx, s); err != nil {
 			return nil, err
 		}

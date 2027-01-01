@@ -29,7 +29,7 @@ export function clientCommands(
   return (context) => {
     const typed = context.matchBefore(/(?:^|;)\s*\\[\w+]*$/);
     const from = typed ? typed.from + typed.text.lastIndexOf("\\") : -1;
-    if (from < 0 || TEXT.has(syntaxTree(context.state).resolveInner(from, -1).name)) {
+    if (from < 0 || TEXT.has(syntaxTree(context.state).resolve(from, -1).name)) {
       return null;
     }
     return { from, options, validFor: TYPED };
