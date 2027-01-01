@@ -41,6 +41,7 @@ func (*DB) Comparison() engine.Comparison {
 		ColumnClause: func(beyond string) (string, bool) {
 			return beyond, madeSettings.MatchString(beyond)
 		},
+		Lasting: lastingSettings,
 		Clauses: withState,
 	}
 }
@@ -50,6 +51,18 @@ var (
 	// madeState is what stateOf says of a constraint.
 	madeState = regexp.MustCompile(`^(?:(?:DEFERRABLE(?: INITIALLY DEFERRED)?)?(?:(?:^| )(?:DISABLE VALIDATE|DISABLE|ENABLE NOVALIDATE))?)$`)
 )
+
+// lastingSettings is an identity's step alone: an import by Data Pump starts the column at its next number.
+func lastingSettings(beyond string) string {
+	step, ok := strings.CutPrefix(beyond, "(START WITH ")
+	if !ok {
+		return beyond
+	}
+	if _, step, _ = strings.Cut(step, " "); step == "INCREMENT BY 1)" {
+		return ""
+	}
+	return step
+}
 
 func withState(clause, beyond string) (string, bool) {
 	return strings.TrimSpace(clause + " " + beyond), madeState.MatchString(beyond)

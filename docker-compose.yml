@@ -943,6 +943,8 @@ configs:
   ad-dc-init:
     content: |
       set -e
+      # The last start's would say healthy before this one answers.
+      rm -f /ad/ready
       apk add --no-cache samba-dc py3-cryptography krb5 > /dev/null
       rm -rf /etc/samba/smb.conf /var/lib/samba/* /var/cache/samba/*
       mkdir -p /var/lib/samba/private

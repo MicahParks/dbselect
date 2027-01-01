@@ -47,6 +47,9 @@ type Comparison struct {
 	// ColumnClause is the clause after a new column's type that makes what the column has beyond it, and false where
 	// the app does not make it. Nil makes nothing.
 	ColumnClause func(beyond string) (string, bool)
+	// Lasting is what a column has beyond it without what its rows move, by which two columns are compared. Nil is all of
+	// it.
+	Lasting func(beyond string) string
 	// Clauses is a constraint's clause with those beyond it, and false where the app does not write one of them. An index's
 	// follow its columns, and the clause is empty. Nil writes none.
 	Clauses func(clause, beyond string) (string, bool)
@@ -961,7 +964,13 @@ func (k *comparer) column(d difference, s, t *dbselectv1.ColumnDetails) {
 		k.add(difference{kind: d.kind, object: d.object, id: d.id + "/" + part, part: d.part, action: dbselectv1.DifferenceAction_DIFFERENCE_ACTION_CHANGE,
 			source: source, target: target, reason: reason, phase: phaseColumns})
 	}
-	if collapse(s.GetBeyond()) != collapse(t.GetBeyond()) {
+	lasting := func(c *dbselectv1.ColumnDetails) string {
+		if k.c.Lasting == nil {
+			return collapse(c.GetBeyond())
+		}
+		return collapse(k.c.Lasting(c.GetBeyond()))
+	}
+	if lasting(s) != lasting(t) {
 		apart("beyond", s.GetBeyond(), t.GetBeyond(), byHandBeyond)
 	}
 	// A type that holds no text leaves the old one's collation behind.

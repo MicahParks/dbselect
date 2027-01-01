@@ -204,8 +204,11 @@ func dataColumn(declared string) engine.DataColumn {
 		}
 	case "inet4", "inet6":
 		return engine.DataColumn{Type: engine.DataType{Kind: engine.KindOwn, Own: name}, Order: func(expr string) string { return "CAST(" + expr + " AS CHAR)" }}
-	case "geometry", "point", "linestring", "polygon", "multipoint", "multilinestring", "multipolygon", "geometrycollection", "geomcollection", "vector":
+	case "geometry", "point", "linestring", "polygon", "multipoint", "multilinestring", "multipolygon", "geometrycollection", "vector":
 		return hexed(name)
+	case "geomcollection":
+		// MySQL 8's name for the same type.
+		return hexed("geometrycollection")
 	}
 	return engine.DataColumn{Type: engine.DataType{Why: "dbSelect does not compare " + declared}}
 }
