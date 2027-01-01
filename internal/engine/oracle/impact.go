@@ -165,7 +165,7 @@ func (a assessing) judge(c *dbselectv1.TableChange) *dbselectv1.ChangeImpact {
 		i := c.GetAddIndex()
 		return engine.Gentler(works(indexes, "It reads every row to build the index."),
 			"With ONLINE others write meanwhile. It takes longer, and waits for the transactions open on the table at its start and its end. Standard edition does not have it.",
-			engine.CreateIndex(i.GetUnique())+quote(a.schema, engine.AddedIndexName(a.name, i))+" ON "+a.rel+" ("+dialect.Columns(i.GetColumns())+") ONLINE;")
+			engine.CreateIndex(i.GetUnique())+quote(a.schema, engine.AddedIndexName(a.name, i))+" ON "+a.rel+engine.IndexColumns(dialect, i)+" ONLINE;")
 	case dbselectv1.TableChange_DropConstraint_case, dbselectv1.TableChange_DropIndex_case, dbselectv1.TableChange_RenameColumn_case,
 		dbselectv1.TableChange_RenameIndex_case, dbselectv1.TableChange_RenameConstraint_case, dbselectv1.TableChange_RenameTable_case,
 		dbselectv1.TableChange_SetComment_case, dbselectv1.TableChange_SetColumnComment_case, dbselectv1.TableChange_AddTrigger_case,

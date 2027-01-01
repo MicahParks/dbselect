@@ -15,11 +15,14 @@ import { UpdateBadge } from "./update";
 export function Screen({
   bar,
   wide,
+  fill,
   children,
 }: {
   bar?: ReactNode;
   /** wide gives the column the room a list of cards or a two-pane page wants. */
   wide?: boolean;
+  /** fill gives the screen's whole height and width to a pane that scrolls in itself, with no foot under it. */
+  fill?: boolean;
   children: ReactNode;
 }) {
   return (
@@ -37,14 +40,21 @@ export function Screen({
           <AppMenu />
         </div>
       </header>
-      <div className="screen-scroll">
-        <CrashCallout />
-        <main className={wide ? "screen-main screen-wide" : "screen-main"}>{children}</main>
-        <footer className="screen-foot">
-          <LicenseLine />
-          <Copyright />
-        </footer>
-      </div>
+      {fill ? (
+        <div className="screen-fill">
+          <CrashCallout />
+          <main className="screen-pane">{children}</main>
+        </div>
+      ) : (
+        <div className="screen-scroll">
+          <CrashCallout />
+          <main className={wide ? "screen-main screen-wide" : "screen-main"}>{children}</main>
+          <footer className="screen-foot">
+            <LicenseLine />
+            <Copyright />
+          </footer>
+        </div>
+      )}
     </div>
   );
 }

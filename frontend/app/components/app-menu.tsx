@@ -7,6 +7,7 @@ import { faBook } from "@fortawesome/sharp-solid-svg-icons/faBook";
 import { faBug } from "@fortawesome/sharp-solid-svg-icons/faBug";
 import { faCertificate } from "@fortawesome/sharp-solid-svg-icons/faCertificate";
 import { faCircleHalfStroke } from "@fortawesome/sharp-solid-svg-icons/faCircleHalfStroke";
+import { faCodeCompare } from "@fortawesome/sharp-solid-svg-icons/faCodeCompare";
 import { faGear } from "@fortawesome/sharp-solid-svg-icons/faGear";
 import { faKeyboard } from "@fortawesome/sharp-solid-svg-icons/faKeyboard";
 import { faLightbulb } from "@fortawesome/sharp-solid-svg-icons/faLightbulb";
@@ -181,6 +182,15 @@ export function useAppCommands() {
       icon: faPlug,
       keywords: "add database",
       run: () => void navigate("/connect/new", { viewTransition: true }),
+    },
+    {
+      id: "app:compare-snapshots",
+      group: "dbSelect",
+      label: "Compare two schema snapshots…",
+      detail: "writes a migration",
+      icon: faCodeCompare,
+      keywords: "files diff up down sql",
+      run: () => void navigate("/compare", { viewTransition: true }),
     },
     ...SETTINGS.map((page) => ({
       id: `app:settings:${page.to}`,

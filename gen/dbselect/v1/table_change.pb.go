@@ -909,6 +909,7 @@ type IndexSpec struct {
 	xxx_hidden_Columns     []string               `protobuf:"bytes,2,rep,name=columns"`
 	xxx_hidden_Unique      bool                   `protobuf:"varint,3,opt,name=unique"`
 	xxx_hidden_Include     []string               `protobuf:"bytes,4,rep,name=include"`
+	xxx_hidden_Descending  []string               `protobuf:"bytes,5,rep,name=descending"`
 	XXX_raceDetectHookData protoimpl.RaceDetectHookData
 	XXX_presence           [1]uint32
 	unknownFields          protoimpl.UnknownFields
@@ -971,9 +972,16 @@ func (x *IndexSpec) GetInclude() []string {
 	return nil
 }
 
+func (x *IndexSpec) GetDescending() []string {
+	if x != nil {
+		return x.xxx_hidden_Descending
+	}
+	return nil
+}
+
 func (x *IndexSpec) SetName(v string) {
 	x.xxx_hidden_Name = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 4)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 5)
 }
 
 func (x *IndexSpec) SetColumns(v []string) {
@@ -982,11 +990,15 @@ func (x *IndexSpec) SetColumns(v []string) {
 
 func (x *IndexSpec) SetUnique(v bool) {
 	x.xxx_hidden_Unique = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 4)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 5)
 }
 
 func (x *IndexSpec) SetInclude(v []string) {
 	x.xxx_hidden_Include = v
+}
+
+func (x *IndexSpec) SetDescending(v []string) {
+	x.xxx_hidden_Descending = v
 }
 
 func (x *IndexSpec) HasName() bool {
@@ -1022,6 +1034,8 @@ type IndexSpec_builder struct {
 	Unique  *bool
 	// include are the columns the index holds beside its own, where the engine has such an index.
 	Include []string
+	// descending are those of columns that the index has in descending order.
+	Descending []string
 }
 
 func (b0 IndexSpec_builder) Build() *IndexSpec {
@@ -1029,15 +1043,16 @@ func (b0 IndexSpec_builder) Build() *IndexSpec {
 	b, x := &b0, m0
 	_, _ = b, x
 	if b.Name != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 4)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 5)
 		x.xxx_hidden_Name = b.Name
 	}
 	x.xxx_hidden_Columns = b.Columns
 	if b.Unique != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 4)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 5)
 		x.xxx_hidden_Unique = *b.Unique
 	}
 	x.xxx_hidden_Include = b.Include
+	x.xxx_hidden_Descending = b.Descending
 	return m0
 }
 
@@ -2589,12 +2604,15 @@ func (b0 SequenceChange_builder) Build() *SequenceChange {
 
 // TableSpec is a table to create.
 type TableSpec struct {
-	state                 protoimpl.MessageState `protogen:"opaque.v1"`
-	xxx_hidden_Columns    *[]*ColumnSpec         `protobuf:"bytes,1,rep,name=columns"`
-	xxx_hidden_PrimaryKey []string               `protobuf:"bytes,2,rep,name=primary_key,json=primaryKey"`
-	xxx_hidden_Options    *[]*CreateOptionValue  `protobuf:"bytes,3,rep,name=options"`
-	unknownFields         protoimpl.UnknownFields
-	sizeCache             protoimpl.SizeCache
+	state                     protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Columns        *[]*ColumnSpec         `protobuf:"bytes,1,rep,name=columns"`
+	xxx_hidden_PrimaryKey     []string               `protobuf:"bytes,2,rep,name=primary_key,json=primaryKey"`
+	xxx_hidden_Options        *[]*CreateOptionValue  `protobuf:"bytes,3,rep,name=options"`
+	xxx_hidden_PrimaryKeyName *string                `protobuf:"bytes,4,opt,name=primary_key_name,json=primaryKeyName"`
+	XXX_raceDetectHookData    protoimpl.RaceDetectHookData
+	XXX_presence              [1]uint32
+	unknownFields             protoimpl.UnknownFields
+	sizeCache                 protoimpl.SizeCache
 }
 
 func (x *TableSpec) Reset() {
@@ -2647,6 +2665,16 @@ func (x *TableSpec) GetOptions() []*CreateOptionValue {
 	return nil
 }
 
+func (x *TableSpec) GetPrimaryKeyName() string {
+	if x != nil {
+		if x.xxx_hidden_PrimaryKeyName != nil {
+			return *x.xxx_hidden_PrimaryKeyName
+		}
+		return ""
+	}
+	return ""
+}
+
 func (x *TableSpec) SetColumns(v []*ColumnSpec) {
 	x.xxx_hidden_Columns = &v
 }
@@ -2659,6 +2687,23 @@ func (x *TableSpec) SetOptions(v []*CreateOptionValue) {
 	x.xxx_hidden_Options = &v
 }
 
+func (x *TableSpec) SetPrimaryKeyName(v string) {
+	x.xxx_hidden_PrimaryKeyName = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 4)
+}
+
+func (x *TableSpec) HasPrimaryKeyName() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 3)
+}
+
+func (x *TableSpec) ClearPrimaryKeyName() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 3)
+	x.xxx_hidden_PrimaryKeyName = nil
+}
+
 type TableSpec_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
@@ -2666,6 +2711,8 @@ type TableSpec_builder struct {
 	PrimaryKey []string
 	// options set the engine's create options; one left out takes its default.
 	Options []*CreateOptionValue
+	// primary_key_name is the key's name, empty for one the database gives.
+	PrimaryKeyName *string
 }
 
 func (b0 TableSpec_builder) Build() *TableSpec {
@@ -2675,6 +2722,10 @@ func (b0 TableSpec_builder) Build() *TableSpec {
 	x.xxx_hidden_Columns = &b.Columns
 	x.xxx_hidden_PrimaryKey = b.PrimaryKey
 	x.xxx_hidden_Options = &b.Options
+	if b.PrimaryKeyName != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 4)
+		x.xxx_hidden_PrimaryKeyName = b.PrimaryKeyName
+	}
 	return m0
 }
 
@@ -3881,12 +3932,15 @@ const file_dbselect_v1_table_change_proto_rawDesc = "" +
 	"\ton_update\x18\t \x01(\tR\bonUpdate\"U\n" +
 	"\x0eDropConstraint\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12/\n" +
-	"\x04kind\x18\x02 \x01(\x0e2\x1b.dbselect.v1.ConstraintKindR\x04kind\"k\n" +
+	"\x04kind\x18\x02 \x01(\x0e2\x1b.dbselect.v1.ConstraintKindR\x04kind\"\x8b\x01\n" +
 	"\tIndexSpec\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x18\n" +
 	"\acolumns\x18\x02 \x03(\tR\acolumns\x12\x16\n" +
 	"\x06unique\x18\x03 \x01(\bR\x06unique\x12\x18\n" +
-	"\ainclude\x18\x04 \x03(\tR\ainclude\"\x84\b\n" +
+	"\ainclude\x18\x04 \x03(\tR\ainclude\x12\x1e\n" +
+	"\n" +
+	"descending\x18\x05 \x03(\tR\n" +
+	"descending\"\x84\b\n" +
 	"\vTableChange\x128\n" +
 	"\n" +
 	"add_column\x18\x01 \x01(\v2\x17.dbselect.v1.ColumnSpecH\x00R\taddColumn\x12!\n" +
@@ -3933,12 +3987,13 @@ const file_dbselect_v1_table_change_proto_rawDesc = "" +
 	"\tmax_value\x18\x03 \x01(\tR\bmaxValue\x12\x14\n" +
 	"\x05cache\x18\x04 \x01(\tR\x05cache\x12\x14\n" +
 	"\x05cycle\x18\x05 \x01(\bR\x05cycle\x12!\n" +
-	"\frestart_with\x18\x06 \x01(\tR\vrestartWith\"\x99\x01\n" +
+	"\frestart_with\x18\x06 \x01(\tR\vrestartWith\"\xc3\x01\n" +
 	"\tTableSpec\x121\n" +
 	"\acolumns\x18\x01 \x03(\v2\x17.dbselect.v1.ColumnSpecR\acolumns\x12\x1f\n" +
 	"\vprimary_key\x18\x02 \x03(\tR\n" +
 	"primaryKey\x128\n" +
-	"\aoptions\x18\x03 \x03(\v2\x1e.dbselect.v1.CreateOptionValueR\aoptions\"\xb7\x02\n" +
+	"\aoptions\x18\x03 \x03(\v2\x1e.dbselect.v1.CreateOptionValueR\aoptions\x12(\n" +
+	"\x10primary_key_name\x18\x04 \x01(\tR\x0eprimaryKeyName\"\xb7\x02\n" +
 	"\fCreateOption\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05label\x18\x02 \x01(\tR\x05label\x12 \n" +

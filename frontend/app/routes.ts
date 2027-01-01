@@ -34,6 +34,7 @@ export default [
     route("chart/:chartId", "routes/chart.tsx"),
     route("dashboard/:dashboardId", "routes/dashboard.tsx"),
   ]),
+  route("compare", "routes/compare-files.tsx"),
   route("charts/:chartId", "routes/chart-link.tsx"),
   docsRoutes("routes/docs.tsx", "../../docs"),
   route("favicon.svg", "routes/favicon.ts"),

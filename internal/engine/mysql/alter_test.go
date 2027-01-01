@@ -102,6 +102,10 @@ func TestRedefine(t *testing.T) {
 			column: "score", change: change("decimal(8,3)", nil),
 			want: "decimal(8,3) DEFAULT '1.50'",
 		},
+		"a timestamp says that it takes NULL": {
+			column: "score", change: change("timestamp(3)", nil),
+			want: "timestamp(3) NULL DEFAULT '1.50'",
+		},
 		"not null takes the place of a default of NULL": {
 			column: "mood", change: change("", proto.Bool(false)),
 			want: "enum('glad','it''s fine') NOT NULL",

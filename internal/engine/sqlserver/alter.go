@@ -1,6 +1,7 @@
 package sqlserver
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"errors"
@@ -62,6 +63,8 @@ type alteredColumn struct {
 	// defaultName is the constraint that is the default, and defaultGenerated one SQL Server named.
 	defaultName, defaultValue string
 	defaultGenerated          bool
+	// newName is the name of a default it had none of, or one SQL Server named, empty for one of its table and column.
+	newName string
 }
 
 // typeOptions are what stands between a type and its nullability in ALTER COLUMN.
@@ -124,6 +127,9 @@ func (d *DB) PlanAlter(ctx context.Context, schema, name string, changes []*dbse
 	columnOf := func(column string) (*alteredColumn, error) {
 		if columns[column] == nil {
 			current, err := d.alteredColumn(ctx, rel, column)
+			if d.plan != nil {
+				current, err = d.plannedColumn(name, column)
+			}
 			if err != nil {
 				return nil, err
 			}
@@ -175,7 +181,7 @@ func (d *DB) PlanAlter(ctx context.Context, schema, name string, changes []*dbse
 				return nil, fmt.Errorf("the default of %s is set again after its new type, and this login may not read it: it needs VIEW DEFINITION on the table", column)
 			}
 			if redefault && current.defaultName != "" {
-				stmts = append(stmts, alter+"DROP CONSTRAINT "+quote(current.defaultName))
+				stmts = append(stmts, d.dropDefault(rel, c.GetName(), current.defaultName))
 			}
 			if retype {
 				if c.HasDataType() {
@@ -195,7 +201,7 @@ func (d *DB) PlanAlter(ctx context.Context, schema, name string, changes []*dbse
 					current.defaultValue = strings.TrimSpace(c.GetDefaultValue())
 				}
 				if current.defaultName == "" || current.defaultGenerated {
-					current.defaultName, current.defaultGenerated = "DF_"+name+"_"+c.GetName(), false
+					current.defaultName, current.defaultGenerated = cmp.Or(current.newName, "DF_"+name+"_"+c.GetName()), false
 				}
 				if current.defaultValue == "" {
 					current.defaultName = ""
@@ -218,7 +224,7 @@ func (d *DB) PlanAlter(ctx context.Context, schema, name string, changes []*dbse
 			if current.defaultName == "" {
 				return nil, nil
 			}
-			return []string{alter + "DROP CONSTRAINT " + quote(current.defaultName)}, nil
+			return []string{d.dropDefault(rel, column, current.defaultName)}, nil
 		},
 		DropConstraint: func(c *dbselectv1.DropConstraint) (string, error) {
 			if c.GetName() == "" {
@@ -228,11 +234,16 @@ func (d *DB) PlanAlter(ctx context.Context, schema, name string, changes []*dbse
 		},
 	}
 	d.objects(ctx, &a, schema, name)
-	return a.Plan(changes)
+	if d.plan == nil {
+		return a.Plan(changes)
+	}
+	a.Dialect = d.named(name)
+	stmts, err := a.Plan(changes)
+	return d.lookedUp(schema, name, stmts), err
 }
 
 func (d *DB) PlanCreate(schema, name string, table *dbselectv1.TableSpec) ([]engine.Statement, error) {
-	st, err := dialect.CreateTable(quote(schema, name), table)
+	st, err := d.named(name).CreateTable(quote(schema, name), table)
 	if err != nil {
 		return nil, err
 	}

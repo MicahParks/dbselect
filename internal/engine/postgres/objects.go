@@ -48,6 +48,9 @@ func (d *DB) relationOf(ctx context.Context, schema, name string) (string, strin
 		}
 		return "r", "", nil
 	}
+	if d.plan != nil {
+		return d.plannedKind(schema, name)
+	}
 	var kind, options string
 	err := d.pool.QueryRow(ctx, relationKindSQL, schema, name).Scan(&kind, &options)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -83,9 +86,9 @@ func (d *DB) objects(ctx context.Context, a *engine.Alterer, schema, name string
 			return nil, errors.New("only a view's query can be replaced: replacing a materialized view's drops its indexes and grants")
 		}
 		// CREATE OR REPLACE VIEW sets the options to those it names, so the view's are named again.
-		with := ""
-		if options != "" {
-			with = " WITH (" + options + ")"
+		with, err := withOptions(options)
+		if err != nil {
+			return nil, err
 		}
 		return []string{"CREATE OR REPLACE VIEW " + rel + with + " AS\n" + strings.TrimRight(strings.TrimSpace(query), ";")}, nil
 	}
@@ -172,7 +175,11 @@ func (d *PostgreSQL) PlanSequence(_ context.Context, schema, name string, change
 }
 
 func (d *PostgreSQL) PlanCreateView(schema, name, query string) ([]engine.Statement, error) {
-	return []engine.Statement{engine.DDL("CREATE VIEW " + ident(schema, name) + " AS\n" + query)}, nil
+	with, err := withOptions(d.plan.Becoming(name).GetOptions())
+	if err != nil {
+		return nil, fmt.Errorf("view %s: %w", name, err)
+	}
+	return []engine.Statement{engine.DDL("CREATE VIEW " + ident(schema, name) + with + " AS\n" + query)}, nil
 }
 
 func (d *PostgreSQL) PlanDropView(schema, name string) ([]engine.Statement, error) {
@@ -188,5 +195,6 @@ func (d *PostgreSQL) PlanCreateSequence(schema, name string, s *dbselectv1.Seque
 }
 
 func (d *PostgreSQL) PlanDropSequence(schema, name string) ([]engine.Statement, error) {
-	return []engine.Statement{engine.DDL("DROP SEQUENCE " + ident(schema, name))}, nil
+	// A sequence that a dropped column owned is gone with it.
+	return []engine.Statement{engine.DDL("DROP SEQUENCE IF EXISTS " + ident(schema, name))}, nil
 }

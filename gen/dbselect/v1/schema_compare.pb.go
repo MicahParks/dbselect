@@ -21,6 +21,68 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+type MigrationGapKind int32
+
+const (
+	MigrationGapKind_MIGRATION_GAP_KIND_UNSPECIFIED MigrationGapKind = 0
+	// MIGRATION_GAP_KIND_LOST is rows, values, or a position that the file removes.
+	MigrationGapKind_MIGRATION_GAP_KIND_LOST MigrationGapKind = 1
+	// MIGRATION_GAP_KIND_NOT_RESTORED is what the other file removed and this one makes again without: its rows.
+	MigrationGapKind_MIGRATION_GAP_KIND_NOT_RESTORED MigrationGapKind = 2
+	// MIGRATION_GAP_KIND_BY_HAND is a difference the app does not write.
+	MigrationGapKind_MIGRATION_GAP_KIND_BY_HAND MigrationGapKind = 3
+	// MIGRATION_GAP_KIND_NOT_CHOSEN is a difference that was not among the chosen.
+	MigrationGapKind_MIGRATION_GAP_KIND_NOT_CHOSEN MigrationGapKind = 4
+	// MIGRATION_GAP_KIND_NOT_KEPT is a property that a change of its object sets back, and no snapshot holds.
+	MigrationGapKind_MIGRATION_GAP_KIND_NOT_KEPT MigrationGapKind = 5
+	// MIGRATION_GAP_KIND_REFUSED is a statement the database refuses while a row is in its way.
+	MigrationGapKind_MIGRATION_GAP_KIND_REFUSED MigrationGapKind = 6
+)
+
+// Enum value maps for MigrationGapKind.
+var (
+	MigrationGapKind_name = map[int32]string{
+		0: "MIGRATION_GAP_KIND_UNSPECIFIED",
+		1: "MIGRATION_GAP_KIND_LOST",
+		2: "MIGRATION_GAP_KIND_NOT_RESTORED",
+		3: "MIGRATION_GAP_KIND_BY_HAND",
+		4: "MIGRATION_GAP_KIND_NOT_CHOSEN",
+		5: "MIGRATION_GAP_KIND_NOT_KEPT",
+		6: "MIGRATION_GAP_KIND_REFUSED",
+	}
+	MigrationGapKind_value = map[string]int32{
+		"MIGRATION_GAP_KIND_UNSPECIFIED":  0,
+		"MIGRATION_GAP_KIND_LOST":         1,
+		"MIGRATION_GAP_KIND_NOT_RESTORED": 2,
+		"MIGRATION_GAP_KIND_BY_HAND":      3,
+		"MIGRATION_GAP_KIND_NOT_CHOSEN":   4,
+		"MIGRATION_GAP_KIND_NOT_KEPT":     5,
+		"MIGRATION_GAP_KIND_REFUSED":      6,
+	}
+)
+
+func (x MigrationGapKind) Enum() *MigrationGapKind {
+	p := new(MigrationGapKind)
+	*p = x
+	return p
+}
+
+func (x MigrationGapKind) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (MigrationGapKind) Descriptor() protoreflect.EnumDescriptor {
+	return file_dbselect_v1_schema_compare_proto_enumTypes[0].Descriptor()
+}
+
+func (MigrationGapKind) Type() protoreflect.EnumType {
+	return &file_dbselect_v1_schema_compare_proto_enumTypes[0]
+}
+
+func (x MigrationGapKind) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
 type SchemaFileProblemKind int32
 
 const (
@@ -68,11 +130,11 @@ func (x SchemaFileProblemKind) String() string {
 }
 
 func (SchemaFileProblemKind) Descriptor() protoreflect.EnumDescriptor {
-	return file_dbselect_v1_schema_compare_proto_enumTypes[0].Descriptor()
+	return file_dbselect_v1_schema_compare_proto_enumTypes[1].Descriptor()
 }
 
 func (SchemaFileProblemKind) Type() protoreflect.EnumType {
-	return &file_dbselect_v1_schema_compare_proto_enumTypes[0]
+	return &file_dbselect_v1_schema_compare_proto_enumTypes[1]
 }
 
 func (x SchemaFileProblemKind) Number() protoreflect.EnumNumber {
@@ -116,11 +178,11 @@ func (x SchemaFileAbsenceKind) String() string {
 }
 
 func (SchemaFileAbsenceKind) Descriptor() protoreflect.EnumDescriptor {
-	return file_dbselect_v1_schema_compare_proto_enumTypes[1].Descriptor()
+	return file_dbselect_v1_schema_compare_proto_enumTypes[2].Descriptor()
 }
 
 func (SchemaFileAbsenceKind) Type() protoreflect.EnumType {
-	return &file_dbselect_v1_schema_compare_proto_enumTypes[1]
+	return &file_dbselect_v1_schema_compare_proto_enumTypes[2]
 }
 
 func (x SchemaFileAbsenceKind) Number() protoreflect.EnumNumber {
@@ -176,11 +238,11 @@ func (x SchemaObjectKind) String() string {
 }
 
 func (SchemaObjectKind) Descriptor() protoreflect.EnumDescriptor {
-	return file_dbselect_v1_schema_compare_proto_enumTypes[2].Descriptor()
+	return file_dbselect_v1_schema_compare_proto_enumTypes[3].Descriptor()
 }
 
 func (SchemaObjectKind) Type() protoreflect.EnumType {
-	return &file_dbselect_v1_schema_compare_proto_enumTypes[2]
+	return &file_dbselect_v1_schema_compare_proto_enumTypes[3]
 }
 
 func (x SchemaObjectKind) Number() protoreflect.EnumNumber {
@@ -226,11 +288,11 @@ func (x DifferenceAction) String() string {
 }
 
 func (DifferenceAction) Descriptor() protoreflect.EnumDescriptor {
-	return file_dbselect_v1_schema_compare_proto_enumTypes[3].Descriptor()
+	return file_dbselect_v1_schema_compare_proto_enumTypes[4].Descriptor()
 }
 
 func (DifferenceAction) Type() protoreflect.EnumType {
-	return &file_dbselect_v1_schema_compare_proto_enumTypes[3]
+	return &file_dbselect_v1_schema_compare_proto_enumTypes[4]
 }
 
 func (x DifferenceAction) Number() protoreflect.EnumNumber {
@@ -275,11 +337,11 @@ func (x ChangedTableReason) String() string {
 }
 
 func (ChangedTableReason) Descriptor() protoreflect.EnumDescriptor {
-	return file_dbselect_v1_schema_compare_proto_enumTypes[4].Descriptor()
+	return file_dbselect_v1_schema_compare_proto_enumTypes[5].Descriptor()
 }
 
 func (ChangedTableReason) Type() protoreflect.EnumType {
-	return &file_dbselect_v1_schema_compare_proto_enumTypes[4]
+	return &file_dbselect_v1_schema_compare_proto_enumTypes[5]
 }
 
 func (x ChangedTableReason) Number() protoreflect.EnumNumber {
@@ -591,6 +653,450 @@ func (b0 SnapshotFile_builder) Build() *SnapshotFile {
 	return m0
 }
 
+// SchemaSide is a side of a compare that a migration can be written of.
+type SchemaSide struct {
+	state           protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Side isSchemaSide_Side      `protobuf_oneof:"side"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *SchemaSide) Reset() {
+	*x = SchemaSide{}
+	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SchemaSide) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SchemaSide) ProtoMessage() {}
+
+func (x *SchemaSide) ProtoReflect() protoreflect.Message {
+	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+func (x *SchemaSide) GetLive() *SchemaRef {
+	if x != nil {
+		if x, ok := x.xxx_hidden_Side.(*schemaSide_Live); ok {
+			return x.Live
+		}
+	}
+	return nil
+}
+
+func (x *SchemaSide) GetSnapshot() *SnapshotFile {
+	if x != nil {
+		if x, ok := x.xxx_hidden_Side.(*schemaSide_Snapshot); ok {
+			return x.Snapshot
+		}
+	}
+	return nil
+}
+
+func (x *SchemaSide) SetLive(v *SchemaRef) {
+	if v == nil {
+		x.xxx_hidden_Side = nil
+		return
+	}
+	x.xxx_hidden_Side = &schemaSide_Live{v}
+}
+
+func (x *SchemaSide) SetSnapshot(v *SnapshotFile) {
+	if v == nil {
+		x.xxx_hidden_Side = nil
+		return
+	}
+	x.xxx_hidden_Side = &schemaSide_Snapshot{v}
+}
+
+func (x *SchemaSide) HasSide() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_Side != nil
+}
+
+func (x *SchemaSide) HasLive() bool {
+	if x == nil {
+		return false
+	}
+	_, ok := x.xxx_hidden_Side.(*schemaSide_Live)
+	return ok
+}
+
+func (x *SchemaSide) HasSnapshot() bool {
+	if x == nil {
+		return false
+	}
+	_, ok := x.xxx_hidden_Side.(*schemaSide_Snapshot)
+	return ok
+}
+
+func (x *SchemaSide) ClearSide() {
+	x.xxx_hidden_Side = nil
+}
+
+func (x *SchemaSide) ClearLive() {
+	if _, ok := x.xxx_hidden_Side.(*schemaSide_Live); ok {
+		x.xxx_hidden_Side = nil
+	}
+}
+
+func (x *SchemaSide) ClearSnapshot() {
+	if _, ok := x.xxx_hidden_Side.(*schemaSide_Snapshot); ok {
+		x.xxx_hidden_Side = nil
+	}
+}
+
+const SchemaSide_Side_not_set_case case_SchemaSide_Side = 0
+const SchemaSide_Live_case case_SchemaSide_Side = 1
+const SchemaSide_Snapshot_case case_SchemaSide_Side = 2
+
+func (x *SchemaSide) WhichSide() case_SchemaSide_Side {
+	if x == nil {
+		return SchemaSide_Side_not_set_case
+	}
+	switch x.xxx_hidden_Side.(type) {
+	case *schemaSide_Live:
+		return SchemaSide_Live_case
+	case *schemaSide_Snapshot:
+		return SchemaSide_Snapshot_case
+	default:
+		return SchemaSide_Side_not_set_case
+	}
+}
+
+type SchemaSide_builder struct {
+	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
+
+	// Fields of oneof xxx_hidden_Side:
+	Live     *SchemaRef
+	Snapshot *SnapshotFile
+	// -- end of xxx_hidden_Side
+}
+
+func (b0 SchemaSide_builder) Build() *SchemaSide {
+	m0 := &SchemaSide{}
+	b, x := &b0, m0
+	_, _ = b, x
+	if b.Live != nil {
+		x.xxx_hidden_Side = &schemaSide_Live{b.Live}
+	}
+	if b.Snapshot != nil {
+		x.xxx_hidden_Side = &schemaSide_Snapshot{b.Snapshot}
+	}
+	return m0
+}
+
+type case_SchemaSide_Side protoreflect.FieldNumber
+
+func (x case_SchemaSide_Side) String() string {
+	md := file_dbselect_v1_schema_compare_proto_msgTypes[3].Descriptor()
+	if x == 0 {
+		return "not set"
+	}
+	return protoimpl.X.MessageFieldStringOf(md, protoreflect.FieldNumber(x))
+}
+
+type isSchemaSide_Side interface {
+	isSchemaSide_Side()
+}
+
+type schemaSide_Live struct {
+	Live *SchemaRef `protobuf:"bytes,1,opt,name=live,oneof"`
+}
+
+type schemaSide_Snapshot struct {
+	Snapshot *SnapshotFile `protobuf:"bytes,2,opt,name=snapshot,oneof"`
+}
+
+func (*schemaSide_Live) isSchemaSide_Side() {}
+
+func (*schemaSide_Snapshot) isSchemaSide_Side() {}
+
+// MigrationFile is one of a migration's two files.
+type MigrationFile struct {
+	state                  protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Path        *string                `protobuf:"bytes,1,opt,name=path"`
+	xxx_hidden_Sql         *string                `protobuf:"bytes,2,opt,name=sql"`
+	xxx_hidden_Statements  uint32                 `protobuf:"varint,3,opt,name=statements"`
+	xxx_hidden_Gaps        *[]*MigrationGap       `protobuf:"bytes,4,rep,name=gaps"`
+	XXX_raceDetectHookData protoimpl.RaceDetectHookData
+	XXX_presence           [1]uint32
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
+}
+
+func (x *MigrationFile) Reset() {
+	*x = MigrationFile{}
+	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MigrationFile) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MigrationFile) ProtoMessage() {}
+
+func (x *MigrationFile) ProtoReflect() protoreflect.Message {
+	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+func (x *MigrationFile) GetPath() string {
+	if x != nil {
+		if x.xxx_hidden_Path != nil {
+			return *x.xxx_hidden_Path
+		}
+		return ""
+	}
+	return ""
+}
+
+func (x *MigrationFile) GetSql() string {
+	if x != nil {
+		if x.xxx_hidden_Sql != nil {
+			return *x.xxx_hidden_Sql
+		}
+		return ""
+	}
+	return ""
+}
+
+func (x *MigrationFile) GetStatements() uint32 {
+	if x != nil {
+		return x.xxx_hidden_Statements
+	}
+	return 0
+}
+
+func (x *MigrationFile) GetGaps() []*MigrationGap {
+	if x != nil {
+		if x.xxx_hidden_Gaps != nil {
+			return *x.xxx_hidden_Gaps
+		}
+	}
+	return nil
+}
+
+func (x *MigrationFile) SetPath(v string) {
+	x.xxx_hidden_Path = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 4)
+}
+
+func (x *MigrationFile) SetSql(v string) {
+	x.xxx_hidden_Sql = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 4)
+}
+
+func (x *MigrationFile) SetStatements(v uint32) {
+	x.xxx_hidden_Statements = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 4)
+}
+
+func (x *MigrationFile) SetGaps(v []*MigrationGap) {
+	x.xxx_hidden_Gaps = &v
+}
+
+func (x *MigrationFile) HasPath() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 0)
+}
+
+func (x *MigrationFile) HasSql() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 1)
+}
+
+func (x *MigrationFile) HasStatements() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 2)
+}
+
+func (x *MigrationFile) ClearPath() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
+	x.xxx_hidden_Path = nil
+}
+
+func (x *MigrationFile) ClearSql() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 1)
+	x.xxx_hidden_Sql = nil
+}
+
+func (x *MigrationFile) ClearStatements() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 2)
+	x.xxx_hidden_Statements = 0
+}
+
+type MigrationFile_builder struct {
+	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
+
+	// path is empty where nothing was written.
+	Path *string
+	Sql  *string
+	// statements are how many it runs.
+	Statements *uint32
+	// gaps are what the file cannot do, or leaves to be done: its first lines say each.
+	Gaps []*MigrationGap
+}
+
+func (b0 MigrationFile_builder) Build() *MigrationFile {
+	m0 := &MigrationFile{}
+	b, x := &b0, m0
+	_, _ = b, x
+	if b.Path != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 4)
+		x.xxx_hidden_Path = b.Path
+	}
+	if b.Sql != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 4)
+		x.xxx_hidden_Sql = b.Sql
+	}
+	if b.Statements != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 4)
+		x.xxx_hidden_Statements = *b.Statements
+	}
+	x.xxx_hidden_Gaps = &b.Gaps
+	return m0
+}
+
+type MigrationGap struct {
+	state                  protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Kind        MigrationGapKind       `protobuf:"varint,1,opt,name=kind,enum=dbselect.v1.MigrationGapKind"`
+	xxx_hidden_Text        *string                `protobuf:"bytes,2,opt,name=text"`
+	XXX_raceDetectHookData protoimpl.RaceDetectHookData
+	XXX_presence           [1]uint32
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
+}
+
+func (x *MigrationGap) Reset() {
+	*x = MigrationGap{}
+	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MigrationGap) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MigrationGap) ProtoMessage() {}
+
+func (x *MigrationGap) ProtoReflect() protoreflect.Message {
+	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+func (x *MigrationGap) GetKind() MigrationGapKind {
+	if x != nil {
+		if protoimpl.X.Present(&(x.XXX_presence[0]), 0) {
+			return x.xxx_hidden_Kind
+		}
+	}
+	return MigrationGapKind_MIGRATION_GAP_KIND_UNSPECIFIED
+}
+
+func (x *MigrationGap) GetText() string {
+	if x != nil {
+		if x.xxx_hidden_Text != nil {
+			return *x.xxx_hidden_Text
+		}
+		return ""
+	}
+	return ""
+}
+
+func (x *MigrationGap) SetKind(v MigrationGapKind) {
+	x.xxx_hidden_Kind = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 2)
+}
+
+func (x *MigrationGap) SetText(v string) {
+	x.xxx_hidden_Text = &v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 2)
+}
+
+func (x *MigrationGap) HasKind() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 0)
+}
+
+func (x *MigrationGap) HasText() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 1)
+}
+
+func (x *MigrationGap) ClearKind() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
+	x.xxx_hidden_Kind = MigrationGapKind_MIGRATION_GAP_KIND_UNSPECIFIED
+}
+
+func (x *MigrationGap) ClearText() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 1)
+	x.xxx_hidden_Text = nil
+}
+
+type MigrationGap_builder struct {
+	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
+
+	Kind *MigrationGapKind
+	// text is a sentence.
+	Text *string
+}
+
+func (b0 MigrationGap_builder) Build() *MigrationGap {
+	m0 := &MigrationGap{}
+	b, x := &b0, m0
+	_, _ = b, x
+	if b.Kind != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 2)
+		x.xxx_hidden_Kind = *b.Kind
+	}
+	if b.Text != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 2)
+		x.xxx_hidden_Text = b.Text
+	}
+	return m0
+}
+
 // SchemaFileReport is what a compare read of a side's file, beside the differences.
 type SchemaFileReport struct {
 	state                  protoimpl.MessageState `protogen:"opaque.v1"`
@@ -609,7 +1115,7 @@ type SchemaFileReport struct {
 
 func (x *SchemaFileReport) Reset() {
 	*x = SchemaFileReport{}
-	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[3]
+	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -621,7 +1127,7 @@ func (x *SchemaFileReport) String() string {
 func (*SchemaFileReport) ProtoMessage() {}
 
 func (x *SchemaFileReport) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[3]
+	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -797,6 +1303,7 @@ type SnapshotHead struct {
 	xxx_hidden_TakenTime     *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=taken_time,json=takenTime"`
 	xxx_hidden_OtherVersion  bool                   `protobuf:"varint,5,opt,name=other_version,json=otherVersion"`
 	xxx_hidden_Unread        *[]*SnapshotGap        `protobuf:"bytes,6,rep,name=unread"`
+	xxx_hidden_Database      Engine                 `protobuf:"varint,7,opt,name=database,enum=dbselect.v1.Engine"`
 	XXX_raceDetectHookData   protoimpl.RaceDetectHookData
 	XXX_presence             [1]uint32
 	unknownFields            protoimpl.UnknownFields
@@ -805,7 +1312,7 @@ type SnapshotHead struct {
 
 func (x *SnapshotHead) Reset() {
 	*x = SnapshotHead{}
-	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[4]
+	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -817,7 +1324,7 @@ func (x *SnapshotHead) String() string {
 func (*SnapshotHead) ProtoMessage() {}
 
 func (x *SnapshotHead) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[4]
+	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -881,19 +1388,28 @@ func (x *SnapshotHead) GetUnread() []*SnapshotGap {
 	return nil
 }
 
+func (x *SnapshotHead) GetDatabase() Engine {
+	if x != nil {
+		if protoimpl.X.Present(&(x.XXX_presence[0]), 6) {
+			return x.xxx_hidden_Database
+		}
+	}
+	return Engine_ENGINE_UNSPECIFIED
+}
+
 func (x *SnapshotHead) SetEngine(v string) {
 	x.xxx_hidden_Engine = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 6)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 7)
 }
 
 func (x *SnapshotHead) SetServerVersion(v string) {
 	x.xxx_hidden_ServerVersion = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 6)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 7)
 }
 
 func (x *SnapshotHead) SetSchema(v string) {
 	x.xxx_hidden_Schema = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 6)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 7)
 }
 
 func (x *SnapshotHead) SetTakenTime(v *timestamppb.Timestamp) {
@@ -902,11 +1418,16 @@ func (x *SnapshotHead) SetTakenTime(v *timestamppb.Timestamp) {
 
 func (x *SnapshotHead) SetOtherVersion(v bool) {
 	x.xxx_hidden_OtherVersion = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 6)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 7)
 }
 
 func (x *SnapshotHead) SetUnread(v []*SnapshotGap) {
 	x.xxx_hidden_Unread = &v
+}
+
+func (x *SnapshotHead) SetDatabase(v Engine) {
+	x.xxx_hidden_Database = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 6, 7)
 }
 
 func (x *SnapshotHead) HasEngine() bool {
@@ -944,6 +1465,13 @@ func (x *SnapshotHead) HasOtherVersion() bool {
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 4)
 }
 
+func (x *SnapshotHead) HasDatabase() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 6)
+}
+
 func (x *SnapshotHead) ClearEngine() {
 	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
 	x.xxx_hidden_Engine = nil
@@ -968,6 +1496,11 @@ func (x *SnapshotHead) ClearOtherVersion() {
 	x.xxx_hidden_OtherVersion = false
 }
 
+func (x *SnapshotHead) ClearDatabase() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 6)
+	x.xxx_hidden_Database = Engine_ENGINE_UNSPECIFIED
+}
+
 type SnapshotHead_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
@@ -980,6 +1513,8 @@ type SnapshotHead_builder struct {
 	OtherVersion *bool
 	// unread is what the login could not read when the snapshot was taken, none of it compared.
 	Unread []*SnapshotGap
+	// database is the engine itself, unspecified for one this version does not know.
+	Database *Engine
 }
 
 func (b0 SnapshotHead_builder) Build() *SnapshotHead {
@@ -987,23 +1522,27 @@ func (b0 SnapshotHead_builder) Build() *SnapshotHead {
 	b, x := &b0, m0
 	_, _ = b, x
 	if b.Engine != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 6)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 7)
 		x.xxx_hidden_Engine = b.Engine
 	}
 	if b.ServerVersion != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 6)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 7)
 		x.xxx_hidden_ServerVersion = b.ServerVersion
 	}
 	if b.Schema != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 6)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 7)
 		x.xxx_hidden_Schema = b.Schema
 	}
 	x.xxx_hidden_TakenTime = b.TakenTime
 	if b.OtherVersion != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 6)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 7)
 		x.xxx_hidden_OtherVersion = *b.OtherVersion
 	}
 	x.xxx_hidden_Unread = &b.Unread
+	if b.Database != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 6, 7)
+		x.xxx_hidden_Database = *b.Database
+	}
 	return m0
 }
 
@@ -1021,7 +1560,7 @@ type SnapshotGap struct {
 
 func (x *SnapshotGap) Reset() {
 	*x = SnapshotGap{}
-	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[5]
+	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1033,7 +1572,7 @@ func (x *SnapshotGap) String() string {
 func (*SnapshotGap) ProtoMessage() {}
 
 func (x *SnapshotGap) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[5]
+	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1175,7 +1714,7 @@ type SnapshotContents struct {
 
 func (x *SnapshotContents) Reset() {
 	*x = SnapshotContents{}
-	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[6]
+	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1187,7 +1726,7 @@ func (x *SnapshotContents) String() string {
 func (*SnapshotContents) ProtoMessage() {}
 
 func (x *SnapshotContents) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[6]
+	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1486,7 +2025,7 @@ type SchemaFileProblem struct {
 
 func (x *SchemaFileProblem) Reset() {
 	*x = SchemaFileProblem{}
-	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[7]
+	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1498,7 +2037,7 @@ func (x *SchemaFileProblem) String() string {
 func (*SchemaFileProblem) ProtoMessage() {}
 
 func (x *SchemaFileProblem) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[7]
+	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1655,7 +2194,7 @@ type SchemaFileAbsence struct {
 
 func (x *SchemaFileAbsence) Reset() {
 	*x = SchemaFileAbsence{}
-	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[8]
+	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1667,7 +2206,7 @@ func (x *SchemaFileAbsence) String() string {
 func (*SchemaFileAbsence) ProtoMessage() {}
 
 func (x *SchemaFileAbsence) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[8]
+	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1771,7 +2310,7 @@ type SchemaFileColumn struct {
 
 func (x *SchemaFileColumn) Reset() {
 	*x = SchemaFileColumn{}
-	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[9]
+	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1783,7 +2322,7 @@ func (x *SchemaFileColumn) String() string {
 func (*SchemaFileColumn) ProtoMessage() {}
 
 func (x *SchemaFileColumn) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[9]
+	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2006,7 +2545,7 @@ type SchemaFileNote struct {
 
 func (x *SchemaFileNote) Reset() {
 	*x = SchemaFileNote{}
-	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[10]
+	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2018,7 +2557,7 @@ func (x *SchemaFileNote) String() string {
 func (*SchemaFileNote) ProtoMessage() {}
 
 func (x *SchemaFileNote) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[10]
+	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2124,7 +2663,7 @@ type SchemaDifference struct {
 
 func (x *SchemaDifference) Reset() {
 	*x = SchemaDifference{}
-	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[11]
+	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2136,7 +2675,7 @@ func (x *SchemaDifference) String() string {
 func (*SchemaDifference) ProtoMessage() {}
 
 func (x *SchemaDifference) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[11]
+	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2493,7 +3032,7 @@ type SchemaChange struct {
 
 func (x *SchemaChange) Reset() {
 	*x = SchemaChange{}
-	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[12]
+	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2505,7 +3044,7 @@ func (x *SchemaChange) String() string {
 func (*SchemaChange) ProtoMessage() {}
 
 func (x *SchemaChange) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[12]
+	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2624,6 +3163,15 @@ func (x *SchemaChange) GetDropRoutine() string {
 	return ""
 }
 
+func (x *SchemaChange) GetDropEnum() string {
+	if x != nil {
+		if x, ok := x.xxx_hidden_Change.(*schemaChange_DropEnum); ok {
+			return x.DropEnum
+		}
+	}
+	return ""
+}
+
 func (x *SchemaChange) SetCreateTable(v *NewTable) {
 	if v == nil {
 		x.xxx_hidden_Change = nil
@@ -2702,6 +3250,10 @@ func (x *SchemaChange) SetReplaceRoutine(v *RoutineChange) {
 
 func (x *SchemaChange) SetDropRoutine(v string) {
 	x.xxx_hidden_Change = &schemaChange_DropRoutine{v}
+}
+
+func (x *SchemaChange) SetDropEnum(v string) {
+	x.xxx_hidden_Change = &schemaChange_DropEnum{v}
 }
 
 func (x *SchemaChange) HasChange() bool {
@@ -2807,6 +3359,14 @@ func (x *SchemaChange) HasDropRoutine() bool {
 	return ok
 }
 
+func (x *SchemaChange) HasDropEnum() bool {
+	if x == nil {
+		return false
+	}
+	_, ok := x.xxx_hidden_Change.(*schemaChange_DropEnum)
+	return ok
+}
+
 func (x *SchemaChange) ClearChange() {
 	x.xxx_hidden_Change = nil
 }
@@ -2883,6 +3443,12 @@ func (x *SchemaChange) ClearDropRoutine() {
 	}
 }
 
+func (x *SchemaChange) ClearDropEnum() {
+	if _, ok := x.xxx_hidden_Change.(*schemaChange_DropEnum); ok {
+		x.xxx_hidden_Change = nil
+	}
+}
+
 const SchemaChange_Change_not_set_case case_SchemaChange_Change = 0
 const SchemaChange_CreateTable_case case_SchemaChange_Change = 1
 const SchemaChange_DropTable_case case_SchemaChange_Change = 2
@@ -2896,6 +3462,7 @@ const SchemaChange_CreateEnum_case case_SchemaChange_Change = 9
 const SchemaChange_CreateRoutine_case case_SchemaChange_Change = 10
 const SchemaChange_ReplaceRoutine_case case_SchemaChange_Change = 11
 const SchemaChange_DropRoutine_case case_SchemaChange_Change = 12
+const SchemaChange_DropEnum_case case_SchemaChange_Change = 13
 
 func (x *SchemaChange) WhichChange() case_SchemaChange_Change {
 	if x == nil {
@@ -2926,6 +3493,8 @@ func (x *SchemaChange) WhichChange() case_SchemaChange_Change {
 		return SchemaChange_ReplaceRoutine_case
 	case *schemaChange_DropRoutine:
 		return SchemaChange_DropRoutine_case
+	case *schemaChange_DropEnum:
+		return SchemaChange_DropEnum_case
 	default:
 		return SchemaChange_Change_not_set_case
 	}
@@ -2948,6 +3517,7 @@ type SchemaChange_builder struct {
 	ReplaceRoutine *RoutineChange
 	// drop_routine is a routine's id: RoutineDetails.id.
 	DropRoutine *string
+	DropEnum    *string
 	// -- end of xxx_hidden_Change
 }
 
@@ -2991,13 +3561,16 @@ func (b0 SchemaChange_builder) Build() *SchemaChange {
 	if b.DropRoutine != nil {
 		x.xxx_hidden_Change = &schemaChange_DropRoutine{*b.DropRoutine}
 	}
+	if b.DropEnum != nil {
+		x.xxx_hidden_Change = &schemaChange_DropEnum{*b.DropEnum}
+	}
 	return m0
 }
 
 type case_SchemaChange_Change protoreflect.FieldNumber
 
 func (x case_SchemaChange_Change) String() string {
-	md := file_dbselect_v1_schema_compare_proto_msgTypes[12].Descriptor()
+	md := file_dbselect_v1_schema_compare_proto_msgTypes[15].Descriptor()
 	if x == 0 {
 		return "not set"
 	}
@@ -3057,6 +3630,10 @@ type schemaChange_DropRoutine struct {
 	DropRoutine string `protobuf:"bytes,12,opt,name=drop_routine,json=dropRoutine,oneof"`
 }
 
+type schemaChange_DropEnum struct {
+	DropEnum string `protobuf:"bytes,13,opt,name=drop_enum,json=dropEnum,oneof"`
+}
+
 func (*schemaChange_CreateTable) isSchemaChange_Change() {}
 
 func (*schemaChange_DropTable) isSchemaChange_Change() {}
@@ -3081,6 +3658,8 @@ func (*schemaChange_ReplaceRoutine) isSchemaChange_Change() {}
 
 func (*schemaChange_DropRoutine) isSchemaChange_Change() {}
 
+func (*schemaChange_DropEnum) isSchemaChange_Change() {}
+
 // RoutineChange is a function, a procedure, or a package to make, or to give another source.
 type RoutineChange struct {
 	state                  protoimpl.MessageState `protogen:"opaque.v1"`
@@ -3099,7 +3678,7 @@ type RoutineChange struct {
 
 func (x *RoutineChange) Reset() {
 	*x = RoutineChange{}
-	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[13]
+	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3111,7 +3690,7 @@ func (x *RoutineChange) String() string {
 func (*RoutineChange) ProtoMessage() {}
 
 func (x *RoutineChange) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[13]
+	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3369,7 +3948,7 @@ type UncomparedRoutine struct {
 
 func (x *UncomparedRoutine) Reset() {
 	*x = UncomparedRoutine{}
-	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[14]
+	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3381,7 +3960,7 @@ func (x *UncomparedRoutine) String() string {
 func (*UncomparedRoutine) ProtoMessage() {}
 
 func (x *UncomparedRoutine) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[14]
+	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3482,7 +4061,7 @@ type NewTable struct {
 
 func (x *NewTable) Reset() {
 	*x = NewTable{}
-	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[15]
+	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3494,7 +4073,7 @@ func (x *NewTable) String() string {
 func (*NewTable) ProtoMessage() {}
 
 func (x *NewTable) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[15]
+	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3600,7 +4179,7 @@ type TableChanges struct {
 
 func (x *TableChanges) Reset() {
 	*x = TableChanges{}
-	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[16]
+	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3612,7 +4191,7 @@ func (x *TableChanges) String() string {
 func (*TableChanges) ProtoMessage() {}
 
 func (x *TableChanges) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[16]
+	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3693,7 +4272,7 @@ type StagedAgainst struct {
 
 func (x *StagedAgainst) Reset() {
 	*x = StagedAgainst{}
-	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[17]
+	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3705,7 +4284,7 @@ func (x *StagedAgainst) String() string {
 func (*StagedAgainst) ProtoMessage() {}
 
 func (x *StagedAgainst) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[17]
+	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3754,7 +4333,7 @@ type TablesChanged struct {
 
 func (x *TablesChanged) Reset() {
 	*x = TablesChanged{}
-	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[18]
+	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3766,7 +4345,7 @@ func (x *TablesChanged) String() string {
 func (*TablesChanged) ProtoMessage() {}
 
 func (x *TablesChanged) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[18]
+	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3817,7 +4396,7 @@ type ChangedTable struct {
 
 func (x *ChangedTable) Reset() {
 	*x = ChangedTable{}
-	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[19]
+	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3829,7 +4408,7 @@ func (x *ChangedTable) String() string {
 func (*ChangedTable) ProtoMessage() {}
 
 func (x *ChangedTable) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[19]
+	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3943,7 +4522,7 @@ type ChangesApplied struct {
 
 func (x *ChangesApplied) Reset() {
 	*x = ChangesApplied{}
-	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[20]
+	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3955,7 +4534,7 @@ func (x *ChangesApplied) String() string {
 func (*ChangesApplied) ProtoMessage() {}
 
 func (x *ChangesApplied) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[20]
+	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4049,7 +4628,7 @@ type NewEnum struct {
 
 func (x *NewEnum) Reset() {
 	*x = NewEnum{}
-	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[21]
+	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4061,7 +4640,7 @@ func (x *NewEnum) String() string {
 func (*NewEnum) ProtoMessage() {}
 
 func (x *NewEnum) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[21]
+	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4141,7 +4720,7 @@ type NewView struct {
 
 func (x *NewView) Reset() {
 	*x = NewView{}
-	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[22]
+	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4153,7 +4732,7 @@ func (x *NewView) String() string {
 func (*NewView) ProtoMessage() {}
 
 func (x *NewView) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[22]
+	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4252,7 +4831,7 @@ type NewSequence struct {
 
 func (x *NewSequence) Reset() {
 	*x = NewSequence{}
-	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[23]
+	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4264,7 +4843,7 @@ func (x *NewSequence) String() string {
 func (*NewSequence) ProtoMessage() {}
 
 func (x *NewSequence) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[23]
+	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4355,7 +4934,7 @@ type SequenceChanges struct {
 
 func (x *SequenceChanges) Reset() {
 	*x = SequenceChanges{}
-	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[24]
+	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4367,7 +4946,7 @@ func (x *SequenceChanges) String() string {
 func (*SequenceChanges) ProtoMessage() {}
 
 func (x *SequenceChanges) ProtoReflect() protoreflect.Message {
-	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[24]
+	mi := &file_dbselect_v1_schema_compare_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4450,7 +5029,7 @@ var File_dbselect_v1_schema_compare_proto protoreflect.FileDescriptor
 
 const file_dbselect_v1_schema_compare_proto_rawDesc = "" +
 	"\n" +
-	" dbselect/v1/schema_compare.proto\x12\vdbselect.v1\x1a\x19dbselect/v1/catalog.proto\x1a\x1edbselect/v1/table_change.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"H\n" +
+	" dbselect/v1/schema_compare.proto\x12\vdbselect.v1\x1a\x19dbselect/v1/catalog.proto\x1a\x1cdbselect/v1/connection.proto\x1a\x1edbselect/v1/table_change.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"H\n" +
 	"\tSchemaRef\x12#\n" +
 	"\rconnection_id\x18\x01 \x01(\tR\fconnectionId\x12\x16\n" +
 	"\x06schema\x18\x02 \x01(\tR\x06schema\"6\n" +
@@ -4458,7 +5037,22 @@ const file_dbselect_v1_schema_compare_proto_rawDesc = "" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x12\x16\n" +
 	"\x06schema\x18\x02 \x01(\tR\x06schema\"\"\n" +
 	"\fSnapshotFile\x12\x12\n" +
-	"\x04path\x18\x01 \x01(\tR\x04path\"\xda\x02\n" +
+	"\x04path\x18\x01 \x01(\tR\x04path\"{\n" +
+	"\n" +
+	"SchemaSide\x12,\n" +
+	"\x04live\x18\x01 \x01(\v2\x16.dbselect.v1.SchemaRefH\x00R\x04live\x127\n" +
+	"\bsnapshot\x18\x02 \x01(\v2\x19.dbselect.v1.SnapshotFileH\x00R\bsnapshotB\x06\n" +
+	"\x04side\"\x84\x01\n" +
+	"\rMigrationFile\x12\x12\n" +
+	"\x04path\x18\x01 \x01(\tR\x04path\x12\x10\n" +
+	"\x03sql\x18\x02 \x01(\tR\x03sql\x12\x1e\n" +
+	"\n" +
+	"statements\x18\x03 \x01(\rR\n" +
+	"statements\x12-\n" +
+	"\x04gaps\x18\x04 \x03(\v2\x19.dbselect.v1.MigrationGapR\x04gaps\"U\n" +
+	"\fMigrationGap\x121\n" +
+	"\x04kind\x18\x01 \x01(\x0e2\x1d.dbselect.v1.MigrationGapKindR\x04kind\x12\x12\n" +
+	"\x04text\x18\x02 \x01(\tR\x04text\"\xda\x02\n" +
 	"\x10SchemaFileReport\x128\n" +
 	"\aproblem\x18\x01 \x01(\v2\x1e.dbselect.v1.SchemaFileProblemR\aproblem\x12\x18\n" +
 	"\aschemas\x18\x02 \x03(\tR\aschemas\x12\x16\n" +
@@ -4466,7 +5060,7 @@ const file_dbselect_v1_schema_compare_proto_rawDesc = "" +
 	"\x06absent\x18\x04 \x03(\v2\x1e.dbselect.v1.SchemaFileAbsenceR\x06absent\x128\n" +
 	"\bleft_out\x18\x05 \x03(\v2\x1d.dbselect.v1.SchemaFileColumnR\aleftOut\x121\n" +
 	"\x05notes\x18\x06 \x03(\v2\x1b.dbselect.v1.SchemaFileNoteR\x05notes\x125\n" +
-	"\bsnapshot\x18\a \x01(\v2\x19.dbselect.v1.SnapshotHeadR\bsnapshot\"\xf7\x01\n" +
+	"\bsnapshot\x18\a \x01(\v2\x19.dbselect.v1.SnapshotHeadR\bsnapshot\"\xa8\x02\n" +
 	"\fSnapshotHead\x12\x16\n" +
 	"\x06engine\x18\x01 \x01(\tR\x06engine\x12%\n" +
 	"\x0eserver_version\x18\x02 \x01(\tR\rserverVersion\x12\x16\n" +
@@ -4474,7 +5068,8 @@ const file_dbselect_v1_schema_compare_proto_rawDesc = "" +
 	"\n" +
 	"taken_time\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\ttakenTime\x12#\n" +
 	"\rother_version\x18\x05 \x01(\bR\fotherVersion\x120\n" +
-	"\x06unread\x18\x06 \x03(\v2\x18.dbselect.v1.SnapshotGapR\x06unread\"I\n" +
+	"\x06unread\x18\x06 \x03(\v2\x18.dbselect.v1.SnapshotGapR\x06unread\x12/\n" +
+	"\bdatabase\x18\a \x01(\x0e2\x13.dbselect.v1.EngineR\bdatabase\"I\n" +
 	"\vSnapshotGap\x12\x12\n" +
 	"\x04kind\x18\x01 \x01(\tR\x04kind\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x12\n" +
@@ -4525,7 +5120,7 @@ const file_dbselect_v1_schema_compare_proto_rawDesc = "" +
 	"\x06reason\x18\t \x01(\tR\x06reason\x12 \n" +
 	"\vdestructive\x18\n" +
 	" \x01(\bR\vdestructive\x12\x18\n" +
-	"\awithout\x18\v \x03(\tR\awithout\"\xa8\x05\n" +
+	"\awithout\x18\v \x03(\tR\awithout\"\xc7\x05\n" +
 	"\fSchemaChange\x12:\n" +
 	"\fcreate_table\x18\x01 \x01(\v2\x15.dbselect.v1.NewTableH\x00R\vcreateTable\x12\x1f\n" +
 	"\n" +
@@ -4543,7 +5138,8 @@ const file_dbselect_v1_schema_compare_proto_rawDesc = "" +
 	"\x0ecreate_routine\x18\n" +
 	" \x01(\v2\x1a.dbselect.v1.RoutineChangeH\x00R\rcreateRoutine\x12E\n" +
 	"\x0freplace_routine\x18\v \x01(\v2\x1a.dbselect.v1.RoutineChangeH\x00R\x0ereplaceRoutine\x12#\n" +
-	"\fdrop_routine\x18\f \x01(\tH\x00R\vdropRoutineB\b\n" +
+	"\fdrop_routine\x18\f \x01(\tH\x00R\vdropRoutine\x12\x1d\n" +
+	"\tdrop_enum\x18\r \x01(\tH\x00R\bdropEnumB\b\n" +
 	"\x06change\"\xc2\x01\n" +
 	"\rRoutineChange\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
@@ -4588,7 +5184,15 @@ const file_dbselect_v1_schema_compare_proto_rawDesc = "" +
 	"\bsequence\x18\x02 \x01(\v2\x1c.dbselect.v1.SequenceDetailsR\bsequence\"Z\n" +
 	"\x0fSequenceChanges\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x123\n" +
-	"\x06change\x18\x02 \x01(\v2\x1b.dbselect.v1.SequenceChangeR\x06change*\x80\x02\n" +
+	"\x06change\x18\x02 \x01(\v2\x1b.dbselect.v1.SequenceChangeR\x06change*\xfc\x01\n" +
+	"\x10MigrationGapKind\x12\"\n" +
+	"\x1eMIGRATION_GAP_KIND_UNSPECIFIED\x10\x00\x12\x1b\n" +
+	"\x17MIGRATION_GAP_KIND_LOST\x10\x01\x12#\n" +
+	"\x1fMIGRATION_GAP_KIND_NOT_RESTORED\x10\x02\x12\x1e\n" +
+	"\x1aMIGRATION_GAP_KIND_BY_HAND\x10\x03\x12!\n" +
+	"\x1dMIGRATION_GAP_KIND_NOT_CHOSEN\x10\x04\x12\x1f\n" +
+	"\x1bMIGRATION_GAP_KIND_NOT_KEPT\x10\x05\x12\x1e\n" +
+	"\x1aMIGRATION_GAP_KIND_REFUSED\x10\x06*\x80\x02\n" +
 	"\x15SchemaFileProblemKind\x12(\n" +
 	"$SCHEMA_FILE_PROBLEM_KIND_UNSPECIFIED\x10\x00\x12!\n" +
 	"\x1dSCHEMA_FILE_PROBLEM_KIND_GONE\x10\x01\x12'\n" +
@@ -4623,83 +5227,93 @@ const file_dbselect_v1_schema_compare_proto_rawDesc = "" +
 	"\x1bCHANGED_TABLE_REASON_EXISTS\x10\x03B\xab\x01\n" +
 	"\x0fcom.dbselect.v1B\x12SchemaCompareProtoZ9github.com/MicahParks/dbselect/gen/dbselect/v1;dbselectv1\xa2\x02\x03DXX\xaa\x02\vDbselect.V1\xca\x02\vDbselect\\V1\xe2\x02\x17Dbselect\\V1\\GPBMetadata\xea\x02\fDbselect::V1b\beditionsp\xe9\a"
 
-var file_dbselect_v1_schema_compare_proto_enumTypes = make([]protoimpl.EnumInfo, 5)
-var file_dbselect_v1_schema_compare_proto_msgTypes = make([]protoimpl.MessageInfo, 25)
+var file_dbselect_v1_schema_compare_proto_enumTypes = make([]protoimpl.EnumInfo, 6)
+var file_dbselect_v1_schema_compare_proto_msgTypes = make([]protoimpl.MessageInfo, 28)
 var file_dbselect_v1_schema_compare_proto_goTypes = []any{
-	(SchemaFileProblemKind)(0),    // 0: dbselect.v1.SchemaFileProblemKind
-	(SchemaFileAbsenceKind)(0),    // 1: dbselect.v1.SchemaFileAbsenceKind
-	(SchemaObjectKind)(0),         // 2: dbselect.v1.SchemaObjectKind
-	(DifferenceAction)(0),         // 3: dbselect.v1.DifferenceAction
-	(ChangedTableReason)(0),       // 4: dbselect.v1.ChangedTableReason
-	(*SchemaRef)(nil),             // 5: dbselect.v1.SchemaRef
-	(*DbmlFile)(nil),              // 6: dbselect.v1.DbmlFile
-	(*SnapshotFile)(nil),          // 7: dbselect.v1.SnapshotFile
-	(*SchemaFileReport)(nil),      // 8: dbselect.v1.SchemaFileReport
-	(*SnapshotHead)(nil),          // 9: dbselect.v1.SnapshotHead
-	(*SnapshotGap)(nil),           // 10: dbselect.v1.SnapshotGap
-	(*SnapshotContents)(nil),      // 11: dbselect.v1.SnapshotContents
-	(*SchemaFileProblem)(nil),     // 12: dbselect.v1.SchemaFileProblem
-	(*SchemaFileAbsence)(nil),     // 13: dbselect.v1.SchemaFileAbsence
-	(*SchemaFileColumn)(nil),      // 14: dbselect.v1.SchemaFileColumn
-	(*SchemaFileNote)(nil),        // 15: dbselect.v1.SchemaFileNote
-	(*SchemaDifference)(nil),      // 16: dbselect.v1.SchemaDifference
-	(*SchemaChange)(nil),          // 17: dbselect.v1.SchemaChange
-	(*RoutineChange)(nil),         // 18: dbselect.v1.RoutineChange
-	(*UncomparedRoutine)(nil),     // 19: dbselect.v1.UncomparedRoutine
-	(*NewTable)(nil),              // 20: dbselect.v1.NewTable
-	(*TableChanges)(nil),          // 21: dbselect.v1.TableChanges
-	(*StagedAgainst)(nil),         // 22: dbselect.v1.StagedAgainst
-	(*TablesChanged)(nil),         // 23: dbselect.v1.TablesChanged
-	(*ChangedTable)(nil),          // 24: dbselect.v1.ChangedTable
-	(*ChangesApplied)(nil),        // 25: dbselect.v1.ChangesApplied
-	(*NewEnum)(nil),               // 26: dbselect.v1.NewEnum
-	(*NewView)(nil),               // 27: dbselect.v1.NewView
-	(*NewSequence)(nil),           // 28: dbselect.v1.NewSequence
-	(*SequenceChanges)(nil),       // 29: dbselect.v1.SequenceChanges
-	(*timestamppb.Timestamp)(nil), // 30: google.protobuf.Timestamp
-	(RoutineKind)(0),              // 31: dbselect.v1.RoutineKind
-	(*TableSpec)(nil),             // 32: dbselect.v1.TableSpec
-	(*TableChange)(nil),           // 33: dbselect.v1.TableChange
-	(*RelationDetails)(nil),       // 34: dbselect.v1.RelationDetails
-	(*SequenceDetails)(nil),       // 35: dbselect.v1.SequenceDetails
-	(*SequenceChange)(nil),        // 36: dbselect.v1.SequenceChange
+	(MigrationGapKind)(0),         // 0: dbselect.v1.MigrationGapKind
+	(SchemaFileProblemKind)(0),    // 1: dbselect.v1.SchemaFileProblemKind
+	(SchemaFileAbsenceKind)(0),    // 2: dbselect.v1.SchemaFileAbsenceKind
+	(SchemaObjectKind)(0),         // 3: dbselect.v1.SchemaObjectKind
+	(DifferenceAction)(0),         // 4: dbselect.v1.DifferenceAction
+	(ChangedTableReason)(0),       // 5: dbselect.v1.ChangedTableReason
+	(*SchemaRef)(nil),             // 6: dbselect.v1.SchemaRef
+	(*DbmlFile)(nil),              // 7: dbselect.v1.DbmlFile
+	(*SnapshotFile)(nil),          // 8: dbselect.v1.SnapshotFile
+	(*SchemaSide)(nil),            // 9: dbselect.v1.SchemaSide
+	(*MigrationFile)(nil),         // 10: dbselect.v1.MigrationFile
+	(*MigrationGap)(nil),          // 11: dbselect.v1.MigrationGap
+	(*SchemaFileReport)(nil),      // 12: dbselect.v1.SchemaFileReport
+	(*SnapshotHead)(nil),          // 13: dbselect.v1.SnapshotHead
+	(*SnapshotGap)(nil),           // 14: dbselect.v1.SnapshotGap
+	(*SnapshotContents)(nil),      // 15: dbselect.v1.SnapshotContents
+	(*SchemaFileProblem)(nil),     // 16: dbselect.v1.SchemaFileProblem
+	(*SchemaFileAbsence)(nil),     // 17: dbselect.v1.SchemaFileAbsence
+	(*SchemaFileColumn)(nil),      // 18: dbselect.v1.SchemaFileColumn
+	(*SchemaFileNote)(nil),        // 19: dbselect.v1.SchemaFileNote
+	(*SchemaDifference)(nil),      // 20: dbselect.v1.SchemaDifference
+	(*SchemaChange)(nil),          // 21: dbselect.v1.SchemaChange
+	(*RoutineChange)(nil),         // 22: dbselect.v1.RoutineChange
+	(*UncomparedRoutine)(nil),     // 23: dbselect.v1.UncomparedRoutine
+	(*NewTable)(nil),              // 24: dbselect.v1.NewTable
+	(*TableChanges)(nil),          // 25: dbselect.v1.TableChanges
+	(*StagedAgainst)(nil),         // 26: dbselect.v1.StagedAgainst
+	(*TablesChanged)(nil),         // 27: dbselect.v1.TablesChanged
+	(*ChangedTable)(nil),          // 28: dbselect.v1.ChangedTable
+	(*ChangesApplied)(nil),        // 29: dbselect.v1.ChangesApplied
+	(*NewEnum)(nil),               // 30: dbselect.v1.NewEnum
+	(*NewView)(nil),               // 31: dbselect.v1.NewView
+	(*NewSequence)(nil),           // 32: dbselect.v1.NewSequence
+	(*SequenceChanges)(nil),       // 33: dbselect.v1.SequenceChanges
+	(*timestamppb.Timestamp)(nil), // 34: google.protobuf.Timestamp
+	(Engine)(0),                   // 35: dbselect.v1.Engine
+	(RoutineKind)(0),              // 36: dbselect.v1.RoutineKind
+	(*TableSpec)(nil),             // 37: dbselect.v1.TableSpec
+	(*TableChange)(nil),           // 38: dbselect.v1.TableChange
+	(*RelationDetails)(nil),       // 39: dbselect.v1.RelationDetails
+	(*SequenceDetails)(nil),       // 40: dbselect.v1.SequenceDetails
+	(*SequenceChange)(nil),        // 41: dbselect.v1.SequenceChange
 }
 var file_dbselect_v1_schema_compare_proto_depIdxs = []int32{
-	12, // 0: dbselect.v1.SchemaFileReport.problem:type_name -> dbselect.v1.SchemaFileProblem
-	13, // 1: dbselect.v1.SchemaFileReport.absent:type_name -> dbselect.v1.SchemaFileAbsence
-	14, // 2: dbselect.v1.SchemaFileReport.left_out:type_name -> dbselect.v1.SchemaFileColumn
-	15, // 3: dbselect.v1.SchemaFileReport.notes:type_name -> dbselect.v1.SchemaFileNote
-	9,  // 4: dbselect.v1.SchemaFileReport.snapshot:type_name -> dbselect.v1.SnapshotHead
-	30, // 5: dbselect.v1.SnapshotHead.taken_time:type_name -> google.protobuf.Timestamp
-	10, // 6: dbselect.v1.SnapshotHead.unread:type_name -> dbselect.v1.SnapshotGap
-	10, // 7: dbselect.v1.SnapshotContents.unread:type_name -> dbselect.v1.SnapshotGap
-	0,  // 8: dbselect.v1.SchemaFileProblem.kind:type_name -> dbselect.v1.SchemaFileProblemKind
-	1,  // 9: dbselect.v1.SchemaFileAbsence.kind:type_name -> dbselect.v1.SchemaFileAbsenceKind
-	2,  // 10: dbselect.v1.SchemaDifference.object_kind:type_name -> dbselect.v1.SchemaObjectKind
-	3,  // 11: dbselect.v1.SchemaDifference.action:type_name -> dbselect.v1.DifferenceAction
-	17, // 12: dbselect.v1.SchemaDifference.change:type_name -> dbselect.v1.SchemaChange
-	20, // 13: dbselect.v1.SchemaChange.create_table:type_name -> dbselect.v1.NewTable
-	21, // 14: dbselect.v1.SchemaChange.alter_table:type_name -> dbselect.v1.TableChanges
-	27, // 15: dbselect.v1.SchemaChange.create_view:type_name -> dbselect.v1.NewView
-	28, // 16: dbselect.v1.SchemaChange.create_sequence:type_name -> dbselect.v1.NewSequence
-	29, // 17: dbselect.v1.SchemaChange.alter_sequence:type_name -> dbselect.v1.SequenceChanges
-	26, // 18: dbselect.v1.SchemaChange.create_enum:type_name -> dbselect.v1.NewEnum
-	18, // 19: dbselect.v1.SchemaChange.create_routine:type_name -> dbselect.v1.RoutineChange
-	18, // 20: dbselect.v1.SchemaChange.replace_routine:type_name -> dbselect.v1.RoutineChange
-	31, // 21: dbselect.v1.RoutineChange.kind:type_name -> dbselect.v1.RoutineKind
-	32, // 22: dbselect.v1.NewTable.table:type_name -> dbselect.v1.TableSpec
-	33, // 23: dbselect.v1.NewTable.then:type_name -> dbselect.v1.TableChange
-	33, // 24: dbselect.v1.TableChanges.changes:type_name -> dbselect.v1.TableChange
-	34, // 25: dbselect.v1.StagedAgainst.tables:type_name -> dbselect.v1.RelationDetails
-	24, // 26: dbselect.v1.TablesChanged.tables:type_name -> dbselect.v1.ChangedTable
-	4,  // 27: dbselect.v1.ChangedTable.reason:type_name -> dbselect.v1.ChangedTableReason
-	35, // 28: dbselect.v1.NewSequence.sequence:type_name -> dbselect.v1.SequenceDetails
-	36, // 29: dbselect.v1.SequenceChanges.change:type_name -> dbselect.v1.SequenceChange
-	30, // [30:30] is the sub-list for method output_type
-	30, // [30:30] is the sub-list for method input_type
-	30, // [30:30] is the sub-list for extension type_name
-	30, // [30:30] is the sub-list for extension extendee
-	0,  // [0:30] is the sub-list for field type_name
+	6,  // 0: dbselect.v1.SchemaSide.live:type_name -> dbselect.v1.SchemaRef
+	8,  // 1: dbselect.v1.SchemaSide.snapshot:type_name -> dbselect.v1.SnapshotFile
+	11, // 2: dbselect.v1.MigrationFile.gaps:type_name -> dbselect.v1.MigrationGap
+	0,  // 3: dbselect.v1.MigrationGap.kind:type_name -> dbselect.v1.MigrationGapKind
+	16, // 4: dbselect.v1.SchemaFileReport.problem:type_name -> dbselect.v1.SchemaFileProblem
+	17, // 5: dbselect.v1.SchemaFileReport.absent:type_name -> dbselect.v1.SchemaFileAbsence
+	18, // 6: dbselect.v1.SchemaFileReport.left_out:type_name -> dbselect.v1.SchemaFileColumn
+	19, // 7: dbselect.v1.SchemaFileReport.notes:type_name -> dbselect.v1.SchemaFileNote
+	13, // 8: dbselect.v1.SchemaFileReport.snapshot:type_name -> dbselect.v1.SnapshotHead
+	34, // 9: dbselect.v1.SnapshotHead.taken_time:type_name -> google.protobuf.Timestamp
+	14, // 10: dbselect.v1.SnapshotHead.unread:type_name -> dbselect.v1.SnapshotGap
+	35, // 11: dbselect.v1.SnapshotHead.database:type_name -> dbselect.v1.Engine
+	14, // 12: dbselect.v1.SnapshotContents.unread:type_name -> dbselect.v1.SnapshotGap
+	1,  // 13: dbselect.v1.SchemaFileProblem.kind:type_name -> dbselect.v1.SchemaFileProblemKind
+	2,  // 14: dbselect.v1.SchemaFileAbsence.kind:type_name -> dbselect.v1.SchemaFileAbsenceKind
+	3,  // 15: dbselect.v1.SchemaDifference.object_kind:type_name -> dbselect.v1.SchemaObjectKind
+	4,  // 16: dbselect.v1.SchemaDifference.action:type_name -> dbselect.v1.DifferenceAction
+	21, // 17: dbselect.v1.SchemaDifference.change:type_name -> dbselect.v1.SchemaChange
+	24, // 18: dbselect.v1.SchemaChange.create_table:type_name -> dbselect.v1.NewTable
+	25, // 19: dbselect.v1.SchemaChange.alter_table:type_name -> dbselect.v1.TableChanges
+	31, // 20: dbselect.v1.SchemaChange.create_view:type_name -> dbselect.v1.NewView
+	32, // 21: dbselect.v1.SchemaChange.create_sequence:type_name -> dbselect.v1.NewSequence
+	33, // 22: dbselect.v1.SchemaChange.alter_sequence:type_name -> dbselect.v1.SequenceChanges
+	30, // 23: dbselect.v1.SchemaChange.create_enum:type_name -> dbselect.v1.NewEnum
+	22, // 24: dbselect.v1.SchemaChange.create_routine:type_name -> dbselect.v1.RoutineChange
+	22, // 25: dbselect.v1.SchemaChange.replace_routine:type_name -> dbselect.v1.RoutineChange
+	36, // 26: dbselect.v1.RoutineChange.kind:type_name -> dbselect.v1.RoutineKind
+	37, // 27: dbselect.v1.NewTable.table:type_name -> dbselect.v1.TableSpec
+	38, // 28: dbselect.v1.NewTable.then:type_name -> dbselect.v1.TableChange
+	38, // 29: dbselect.v1.TableChanges.changes:type_name -> dbselect.v1.TableChange
+	39, // 30: dbselect.v1.StagedAgainst.tables:type_name -> dbselect.v1.RelationDetails
+	28, // 31: dbselect.v1.TablesChanged.tables:type_name -> dbselect.v1.ChangedTable
+	5,  // 32: dbselect.v1.ChangedTable.reason:type_name -> dbselect.v1.ChangedTableReason
+	40, // 33: dbselect.v1.NewSequence.sequence:type_name -> dbselect.v1.SequenceDetails
+	41, // 34: dbselect.v1.SequenceChanges.change:type_name -> dbselect.v1.SequenceChange
+	35, // [35:35] is the sub-list for method output_type
+	35, // [35:35] is the sub-list for method input_type
+	35, // [35:35] is the sub-list for extension type_name
+	35, // [35:35] is the sub-list for extension extendee
+	0,  // [0:35] is the sub-list for field type_name
 }
 
 func init() { file_dbselect_v1_schema_compare_proto_init() }
@@ -4708,8 +5322,13 @@ func file_dbselect_v1_schema_compare_proto_init() {
 		return
 	}
 	file_dbselect_v1_catalog_proto_init()
+	file_dbselect_v1_connection_proto_init()
 	file_dbselect_v1_table_change_proto_init()
-	file_dbselect_v1_schema_compare_proto_msgTypes[12].OneofWrappers = []any{
+	file_dbselect_v1_schema_compare_proto_msgTypes[3].OneofWrappers = []any{
+		(*schemaSide_Live)(nil),
+		(*schemaSide_Snapshot)(nil),
+	}
+	file_dbselect_v1_schema_compare_proto_msgTypes[15].OneofWrappers = []any{
 		(*schemaChange_CreateTable)(nil),
 		(*schemaChange_DropTable)(nil),
 		(*schemaChange_AlterTable)(nil),
@@ -4722,14 +5341,15 @@ func file_dbselect_v1_schema_compare_proto_init() {
 		(*schemaChange_CreateRoutine)(nil),
 		(*schemaChange_ReplaceRoutine)(nil),
 		(*schemaChange_DropRoutine)(nil),
+		(*schemaChange_DropEnum)(nil),
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_dbselect_v1_schema_compare_proto_rawDesc), len(file_dbselect_v1_schema_compare_proto_rawDesc)),
-			NumEnums:      5,
-			NumMessages:   25,
+			NumEnums:      6,
+			NumMessages:   28,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

@@ -6,7 +6,7 @@ import { useLocation, useNavigate } from "react-router";
 
 import { forgetTab } from "~/compare/data-store";
 import { DataView } from "~/compare/data-view";
-import { FILES_SCHEMA, fileSides, sourceFile } from "~/compare/files";
+import { FILES_SCHEMA, fileCompareHref, fileSides, sourceFile } from "~/compare/files";
 import { CompareFrame, type Frame } from "~/compare/frame";
 import type { Picked } from "~/compare/sides";
 import { StructureView } from "~/compare/structure-view";
@@ -54,7 +54,7 @@ function openLabel(
  * CompareTab compares two schemas, in one of two views its address names: their structure, or the rows of their
  * tables. It is a tab of its target's workspace, since that is the database a compare changes: picking another
  * connection's schema as the target, or swapping the sides of two connections, moves it to that connection's
- * workspace.
+ * workspace, and a file as the target moves it out of any.
  */
 export default function CompareTab() {
   const { connection, store } = useWorkspace();
@@ -142,6 +142,15 @@ export default function CompareTab() {
     if (shown) {
       // The rows compared were of the schemas the tab had: they are let go of with them.
       forgetTab(connection.id, shown.id);
+    }
+    if (next.targetFile !== undefined) {
+      if (shown) {
+        store.close(shown.id);
+      }
+      const { source, sourceSchema, targetFile: target } = next;
+      const to = { target, file: next.file?.path ?? "", source, sourceSchema };
+      void navigate(fileCompareHref(to), { viewTransition: true });
+      return;
     }
     if (next.target === connection.id) {
       const peer = peers.find((c) => c.id === to.source);

@@ -3,6 +3,7 @@ package sqlserver
 import (
 	"testing"
 
+	"github.com/MicahParks/dbselect/internal/engine"
 	"github.com/MicahParks/dbselect/internal/engine/enginetest"
 )
 
@@ -10,6 +11,18 @@ func TestCompare(t *testing.T) { eachOwned(t, testCompare) }
 
 func testCompare(t *testing.T, _, url string) {
 	db := openAs(t, url, "dbselect")
+	enginetest.CompareSuite(t, comparing(db))
+	t.Run("kept snapshot", func(t *testing.T) {
+		enginetest.KeptSnapshot(t, db, "dbselect_kept", []string{
+			"DROP VIEW IF EXISTS {schema}.noted", "DROP TABLE IF EXISTS {schema}.everything", "DROP TABLE IF EXISTS {schema}.parent",
+			"DROP TABLE IF EXISTS {schema}.[odd ]] name.é]", "DROP FUNCTION IF EXISTS {schema}.add_two", "DROP PROCEDURE IF EXISTS {schema}.nothing",
+			"DROP SEQUENCE IF EXISTS {schema}.tickets", "DROP SCHEMA IF EXISTS {schema}",
+		})
+	})
+}
+
+// comparing is a compare of two schemas of one database.
+func comparing(db engine.DB) enginetest.Comparing {
 	comment := func(value, column string) string {
 		statement := "EXEC sys.sp_addextendedproperty @name = N'MS_Description', @value = N'" + value +
 			"', @level0type = N'SCHEMA', @level0name = N'{schema}', @level1type = N'TABLE', @level1name = N'cmp_t'"
@@ -18,7 +31,7 @@ func testCompare(t *testing.T, _, url string) {
 		}
 		return statement
 	}
-	enginetest.CompareSuite(t, enginetest.Comparing{
+	return enginetest.Comparing{
 		Source:       db,
 		Target:       db,
 		SourceSchema: "dbselect_cmp_a",
@@ -80,12 +93,5 @@ func testCompare(t *testing.T, _, url string) {
 			"CREATE VIEW {schema}.cmp_old_v AS SELECT id FROM {schema}.cmp_old",
 			"CREATE SEQUENCE {schema}.cmp_old_seq AS bigint START WITH 1 INCREMENT BY 1",
 		},
-	})
-	t.Run("kept snapshot", func(t *testing.T) {
-		enginetest.KeptSnapshot(t, db, "dbselect_kept", []string{
-			"DROP VIEW IF EXISTS {schema}.noted", "DROP TABLE IF EXISTS {schema}.everything", "DROP TABLE IF EXISTS {schema}.parent",
-			"DROP TABLE IF EXISTS {schema}.[odd ]] name.é]", "DROP FUNCTION IF EXISTS {schema}.add_two", "DROP PROCEDURE IF EXISTS {schema}.nothing",
-			"DROP SEQUENCE IF EXISTS {schema}.tickets", "DROP SCHEMA IF EXISTS {schema}",
-		})
-	})
+	}
 }

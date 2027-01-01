@@ -160,9 +160,12 @@ export function NotInFile({
   report,
   targetName,
   whole = false,
+  side = "target",
 }: {
   report: SchemaFileReport;
+  /** targetName is the other side, which has what this file does not, and side which of the two it is. */
   targetName: string;
+  side?: "source" | "target";
   /** whole is a file that holds all of a schema but what could not be read for it. */
   whole?: boolean;
 }) {
@@ -193,7 +196,7 @@ export function NotInFile({
         </wa-button>
       </p>
       {open && (
-        <ul id={list} className="file-absent-list mono enter" aria-label="In the target alone">
+        <ul id={list} className="file-absent-list mono enter" aria-label={`In the ${side} alone`}>
           {report.absent.map((a, i) => (
             <li key={i}>{a.name}</li>
           ))}
@@ -305,28 +308,38 @@ export function SnapshotNotes({
   report,
   targetName,
   targetVersion,
+  file = false,
+  side,
+  unreadAlone = false,
 }: {
   report: SchemaFileReport;
+  /** targetName and targetVersion are the other side's, and file is set where that is a snapshot too. */
   targetName: string;
   targetVersion: string;
+  file?: boolean;
+  /** side is which of the two the other is: the target, where it is not given. */
+  side?: "source" | "target";
+  /** unreadAlone leaves the versions out, for the second of two files. */
+  unreadAlone?: boolean;
 }) {
   const head = report.snapshot;
-  if (!head || !snapshotSays(report)) {
+  const otherVersion = head?.otherVersion === true && !unreadAlone;
+  const unread = head?.unread.length ?? 0;
+  if (!head || (!otherVersion && unread === 0)) {
     return null;
   }
-  const unread = head.unread.length;
   return (
     <div className="file-notes">
-      {head.otherVersion && (
+      {otherVersion && (
         <wa-callout variant="warning">
           <span slot="icon">
             <FontAwesomeIcon icon={faTriangleExclamation} />
           </span>
           <p>
             The snapshot is from {head.engine} {/^[0-9.]*/.exec(head.serverVersion)?.[0]} and{" "}
-            <span className="mono">{targetName}</span> runs {/^[0-9.]*/.exec(targetVersion)?.[0]}.
-            Each prints some SQL its own way, so a few differences below may be the versions' and
-            not yours.
+            <span className="mono">{targetName}</span> {file ? "is from" : "runs"}{" "}
+            {/^[0-9.]*/.exec(targetVersion)?.[0]}. Each prints some SQL its own way, so a few
+            differences below may be the versions' and not yours.
           </p>
         </wa-callout>
       )}
@@ -336,7 +349,7 @@ export function SnapshotNotes({
             {countOf(unread, "thing was", "things were")} not read when this snapshot was taken.{" "}
             {unread === 1 ? "It is" : "They are"} not compared.
           </p>
-          <NotInFile report={report} targetName={targetName} whole />
+          <NotInFile report={report} targetName={targetName} whole side={side} />
         </div>
       )}
     </div>

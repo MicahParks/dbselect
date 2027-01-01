@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/MicahParks/dbselect/internal/engine"
 	"github.com/MicahParks/dbselect/internal/engine/enginetest"
 )
 
@@ -15,7 +16,15 @@ func TestCompare(t *testing.T) {
 // testCompare compares two users' schemas, as system, who makes them.
 func testCompare(t *testing.T, s server) {
 	db := enginetest.OpenURL(t, Driver{}, enginetest.As(t, s.url(), "system", "dbselect-sys"))
-	enginetest.CompareSuite(t, enginetest.Comparing{
+	enginetest.CompareSuite(t, comparing(db))
+	t.Run("kept snapshot", func(t *testing.T) {
+		enginetest.KeptSnapshot(t, db, "DBSELECT_KEPT", []string{"DROP USER {schema} CASCADE"})
+	})
+}
+
+// comparing is a compare of two users' schemas.
+func comparing(db engine.DB) enginetest.Comparing {
+	return enginetest.Comparing{
 		Source:       db,
 		Target:       db,
 		SourceSchema: "DBSELECT_CMP_A",
@@ -74,8 +83,5 @@ func testCompare(t *testing.T, s server) {
 			"CREATE VIEW {schema}.cmp_old_v AS SELECT id FROM {schema}.cmp_old",
 			"CREATE SEQUENCE {schema}.cmp_old_seq",
 		},
-	})
-	t.Run("kept snapshot", func(t *testing.T) {
-		enginetest.KeptSnapshot(t, db, "DBSELECT_KEPT", []string{"DROP USER {schema} CASCADE"})
-	})
+	}
 }

@@ -78,6 +78,13 @@ func (*DB) PlanNewRoutine(schema string, c *dbselectv1.RoutineChange) ([]engine.
 // PlanChangedRoutine is ALTER, under the settings the routine was made with, which are put back after it: the statements
 // that follow run on the same connection.
 func (d *DB) PlanChangedRoutine(ctx context.Context, was *dbselectv1.RoutineDetails, c *dbselectv1.RoutineChange) ([]engine.Statement, error) {
+	if d.plan != nil {
+		p, err := newSource(was.GetSchema(), c)
+		if err != nil {
+			return nil, err
+		}
+		return []engine.Statement{engine.DDL(p.Altering(quote(was.GetSchema())))}, nil
+	}
 	plan, err := d.PlanRoutine(ctx, was, dbselectv1.RoutinePart_ROUTINE_PART_SOURCE, c.GetSource())
 	if err != nil {
 		return nil, err

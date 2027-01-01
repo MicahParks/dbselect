@@ -1,6 +1,6 @@
 import { createContext, useContext, useSyncExternalStore } from "react";
 
-import type { Connection, EngineTraits } from "~/gen/dbselect/v1/connection_pb";
+import { type Connection, Engine, type EngineTraits } from "~/gen/dbselect/v1/connection_pb";
 import { speaksSql } from "~/lib/engine";
 import { useChangedTables } from "~/table/store";
 import type { TableStores } from "~/table/stores";
@@ -22,6 +22,21 @@ export function useWorkspace(): Workspace {
     throw new Error("useWorkspace outside of a workspace route");
   }
   return ws;
+}
+
+/** Speaks is whose SQL a text is, and the dialect it is colored in. */
+export interface Speaks {
+  engine: Engine;
+  dialect: string;
+}
+
+/** SpeaksContext says it where no workspace is around the text: beside two files of a compare. */
+export const SpeaksContext = createContext<Speaks>({ engine: Engine.UNSPECIFIED, dialect: "" });
+
+export function useSpeaks(): Speaks {
+  const ws = useContext(WorkspaceContext);
+  const said = useContext(SpeaksContext);
+  return ws ? { engine: ws.connection.engine, dialect: ws.traits?.editorDialect ?? "" } : said;
 }
 
 /** useUnit is the word for what the connection's editor runs: a statement of SQL, else a command. */

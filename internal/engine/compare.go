@@ -23,6 +23,7 @@ type SchemaSnapshot struct {
 	Schema    string
 	Relations []*dbselectv1.RelationDetails
 	Sequences []*dbselectv1.SequenceDetails
+	Enums     []*dbselectv1.EnumType
 	// Routines are its functions, procedures, and packages, read by ReadCompared alone.
 	Routines []*dbselectv1.RoutineDetails
 }
@@ -37,6 +38,8 @@ type Comparison struct {
 	// Generated reports a name the database gave a key itself: a compare renames nothing to one, and adds a key
 	// it names unnamed.
 	Generated func(name string) bool
+	// KeysIndex is an engine that makes an index of a foreign key's name with it, where no other would do.
+	KeysIndex bool
 	// Whole is an engine whose PlanAlter reads a table as it stands, so PlanSchema plans each table's changes in
 	// one call, after the views and triggers that name it change: SQLite's, which makes a table again.
 	Whole bool
@@ -117,6 +120,7 @@ func ReadListed(ctx context.Context, db DB, listed *dbselectv1.Schema, each func
 		Schema:    schema,
 		Relations: slices.DeleteFunc(relations, func(r *dbselectv1.RelationDetails) bool { return r == nil }),
 		Sequences: slices.DeleteFunc(sequences, func(s *dbselectv1.SequenceDetails) bool { return s == nil }),
+		Enums:     listed.GetEnumTypes(),
 	}, nil
 }
 
@@ -142,6 +146,7 @@ const (
 	phaseDropTables
 	phaseDropRoutines
 	phaseDropSequences
+	phaseDropEnums
 	phaseRenameTables
 )
 
@@ -197,6 +202,8 @@ func schemaPhase(c *dbselectv1.SchemaChange) int {
 		return phaseSequences
 	case dbselectv1.SchemaChange_DropSequence_case:
 		return phaseDropSequences
+	case dbselectv1.SchemaChange_DropEnum_case:
+		return phaseDropEnums
 	case dbselectv1.SchemaChange_CreateRoutine_case, dbselectv1.SchemaChange_ReplaceRoutine_case:
 		return phaseRoutines
 	case dbselectv1.SchemaChange_DropRoutine_case:
@@ -209,7 +216,7 @@ func schemaPhase(c *dbselectv1.SchemaChange) int {
 const (
 	byHandIdentity   = "an identity or generated column's change is made by hand"
 	byHandGenerated  = "a generated column is made by hand"
-	byHandIndex      = "an index on an expression, a partial index, or one of a method other than the default is made by hand"
+	byHandIndex      = "an index on an expression or part of a column, a partial index, or one of a method, a collation, an operator class, or an order of NULLs other than the default is made by hand"
 	byHandMaterial   = "a materialized view is made, changed, and dropped by hand"
 	byHandKind       = "a table on one side and a view on the other is changed by hand"
 	byHandRelation   = "a partitioned or a foreign table is made and dropped by hand"
@@ -256,6 +263,7 @@ type comparer struct {
 // white space collapsed.
 func Compare(source, target *SchemaSnapshot, c Comparison) []*dbselectv1.SchemaDifference {
 	k := &comparer{c: c, from: source.Schema, to: target.Schema, fromQualified: qualifier(source.Schema), toQualified: qualifier(target.Schema)}
+	k.enums(source.Enums, target.Enums)
 	k.relations(source.Relations, target.Relations)
 	k.sequences(source, target)
 	k.routines(source.Routines, target.Routines)
@@ -539,7 +547,7 @@ func (k *comparer) newTable(s *dbselectv1.RelationDetails, d difference) {
 				action: d.action, source: columnText(c), reason: byHandGenerated, phase: phaseColumns})
 			continue
 		}
-		dataType := c.GetDataType()
+		dataType := k.write(c.GetDataType())
 		if c.GetIdentity() != "" {
 			clause, ok := "", false
 			if k.c.Identity != nil {
@@ -568,7 +576,12 @@ func (k *comparer) newTable(s *dbselectv1.RelationDetails, d difference) {
 		case why != "":
 			k.add(difference{kind: d.kind, object: table, id: d.id + "/" + constraintID(c), part: constraintPart(c),
 				action: d.action, source: c.GetDefinition(), reason: why, phase: phaseKeys})
-		case c.GetKind() != dbselectv1.ConstraintKind_CONSTRAINT_KIND_PRIMARY_KEY:
+		case c.GetKind() == dbselectv1.ConstraintKind_CONSTRAINT_KIND_PRIMARY_KEY:
+			// A name a database gives the key itself is given again.
+			if name := c.GetName(); !k.generated(name) && name != table+"_pkey" {
+				spec.SetPrimaryKeyName(name)
+			}
+		default:
 			then = append(then, dbselectv1.TableChange_builder{AddConstraint: k.constraintSpec(c, c.GetName())}.Build())
 		}
 	}
@@ -712,7 +725,7 @@ func (k *comparer) table(s, t *dbselectv1.RelationDetails) {
 		}
 		d.change = alterTable(table, dbselectv1.TableChange_builder{AddColumn: dbselectv1.ColumnSpec_builder{
 			Name:         new(c.GetName()),
-			DataType:     new(c.GetDataType()),
+			DataType:     new(k.write(c.GetDataType())),
 			Nullable:     new(c.GetNullable()),
 			DefaultValue: new(k.write(c.GetDefaultValue())),
 		}.Build()}.Build())
@@ -736,7 +749,7 @@ func (k *comparer) table(s, t *dbselectv1.RelationDetails) {
 // column is a column both tables have: its type, nullability, and default changed where they differ, a type's
 // change destructive.
 func (k *comparer) column(d difference, s, t *dbselectv1.ColumnDetails) {
-	typed := collapse(s.GetDataType()) != collapse(t.GetDataType())
+	typed := k.read(s.GetDataType(), true) != k.read(t.GetDataType(), false)
 	nullable := s.GetNullable() != t.GetNullable()
 	defaulted := k.read(s.GetDefaultValue(), true) != k.read(t.GetDefaultValue(), false)
 	special := s.GetIdentity() != t.GetIdentity() || k.read(s.GetGenerated(), true) != k.read(t.GetGenerated(), false)
@@ -751,7 +764,7 @@ func (k *comparer) column(d difference, s, t *dbselectv1.ColumnDetails) {
 	}
 	alter := dbselectv1.AlterColumn_builder{Name: new(s.GetName())}.Build()
 	if typed {
-		alter.SetDataType(s.GetDataType())
+		alter.SetDataType(k.write(s.GetDataType()))
 	}
 	if nullable {
 		alter.SetNullable(s.GetNullable())
@@ -789,6 +802,36 @@ func identities(s *SchemaSnapshot) map[string]bool {
 		}
 	}
 	return out
+}
+
+// enums are the schemas' enum types, matched by name.
+func (k *comparer) enums(source, target []*dbselectv1.EnumType) {
+	byName := func(es []*dbselectv1.EnumType) map[string]*dbselectv1.EnumType {
+		out := make(map[string]*dbselectv1.EnumType, len(es))
+		for _, e := range es {
+			out[e.GetName()] = e
+		}
+		return out
+	}
+	src, tgt := byName(source), byName(target)
+	for _, name := range names(src, tgt) {
+		s, t := src[name], tgt[name]
+		d := difference{kind: dbselectv1.SchemaObjectKind_SCHEMA_OBJECT_KIND_ENUM, object: name, id: "enum:" + name,
+			source: strings.Join(s.GetLabels(), ", "), target: strings.Join(t.GetLabels(), ", ")}
+		switch {
+		case t == nil:
+			d.action = dbselectv1.DifferenceAction_DIFFERENCE_ACTION_ADD
+			d.change = dbselectv1.SchemaChange_builder{CreateEnum: dbselectv1.NewEnum_builder{Name: new(name), Labels: s.GetLabels()}.Build()}.Build()
+		case s == nil:
+			d.action, d.destructive = dbselectv1.DifferenceAction_DIFFERENCE_ACTION_DROP, true
+			d.change = dbselectv1.SchemaChange_builder{DropEnum: new(name)}.Build()
+		case !slices.Equal(s.GetLabels(), t.GetLabels()):
+			d.action, d.reason, d.phase = dbselectv1.DifferenceAction_DIFFERENCE_ACTION_CHANGE, byHandEnumValues, phaseSequences
+		default:
+			continue
+		}
+		k.add(d)
+	}
 }
 
 // cacheOf is a sequence's cache, empty where it caches none.

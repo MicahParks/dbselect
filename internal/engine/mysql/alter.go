@@ -26,7 +26,7 @@ func (*MySQL) DocumentsSchemas() {}
 
 // Comparison is MySQL's and MariaDB's.
 func (*MySQL) Comparison() engine.Comparison {
-	return engine.Comparison{IndexMethod: "btree", Identity: func(identity string) (string, bool) {
+	return engine.Comparison{IndexMethod: "btree", KeysIndex: true, Generated: func(name string) bool { return name == "PRIMARY" }, Identity: func(identity string) (string, bool) {
 		return "AUTO_INCREMENT", identity == "auto_increment"
 	}, Routines: comparedRoutines}
 }
@@ -50,6 +50,9 @@ func (c *definitions) of(column string) (string, error) {
 	if !ok {
 		return "", fmt.Errorf("column %s is not in the table's definition", column)
 	}
+	if err := oneColumn(definition); err != nil {
+		return "", fmt.Errorf("the definition of column %s is not one: %w", column, err)
+	}
 	return definition, nil
 }
 
@@ -67,6 +70,10 @@ func (d *DB) PlanAlter(ctx context.Context, schema, name string, changes []*dbse
 		}
 		if made, _, ok := engine.Planned(ctx, schema, name); ok && len(made) > 0 {
 			declared = made[0].SQL
+			return declared, nil
+		}
+		if r := d.plan.Relation(name); r != nil {
+			declared = r.GetDefinition()
 			return declared, nil
 		}
 		var table string
@@ -112,18 +119,24 @@ func (d *DB) PlanAlter(ctx context.Context, schema, name string, changes []*dbse
 				if err != nil {
 					return nil, fmt.Errorf("%s.%s: %w", schema, name, err)
 				}
-				columns.written[c.GetName()] = redefine(current, c)
+				definition := redefine(current, c)
+				if c.HasDefaultValue() {
+					// The old default may be no value of the new type.
+					definition = redefault(definition, strings.TrimSpace(c.GetDefaultValue()))
+				}
+				columns.written[c.GetName()] = definition
 				sql = append(sql, alter+"MODIFY COLUMN "+column+" "+columns.written[c.GetName()])
 			}
-			if c.HasDefaultValue() {
+			if c.HasDefaultValue() && len(sql) == 0 {
 				expression := strings.TrimSpace(c.GetDefaultValue())
 				current, err := columns.of(c.GetName())
 				if err == nil {
 					columns.written[c.GetName()] = redefault(current, expression)
 				}
 				switch {
-				case err == nil && d.info.Engine == dbselectv1.Engine_ENGINE_MARIADB && updatesItself(current):
-					// MariaDB's SET DEFAULT and DROP DEFAULT take the ON UPDATE away too.
+				case err == nil && (d.mariaDB() && updatesItself(current) || currentTime.MatchString(expression) || expression == "" && takesNull(current)):
+					// MariaDB's SET DEFAULT and DROP DEFAULT take the ON UPDATE away too, MySQL's SET DEFAULT takes no
+					// function but in parentheses, and its DROP DEFAULT leaves a column that no longer defaults to NULL.
 					sql = append(sql, alter+"MODIFY COLUMN "+column+" "+columns.written[c.GetName()])
 				case expression == "":
 					sql = append(sql, alter+"ALTER COLUMN "+column+" DROP DEFAULT")
@@ -162,6 +175,11 @@ func (d *DB) PlanCreate(schema, name string, table *dbselectv1.TableSpec) ([]eng
 	st, err := dialect.CreateTable(quote(schema, name), table)
 	if err != nil {
 		return nil, err
+	}
+	if d.plan != nil {
+		if kept, _ := options(d.plan.Source(name).GetDefinition()); len(kept) > 0 {
+			st.SQL += " " + strings.Join(kept, " ")
+		}
 	}
 	return []engine.Statement{st}, nil
 }
@@ -214,12 +232,16 @@ func redefine(definition string, c *dbselectv1.AlterColumn) string {
 			charset = nil
 		}
 	}
-	if !c.HasNullable() {
+	nullable, said := c.GetNullable(), c.HasNullable()
+	if !said && c.HasDataType() && saysNull(c.GetDataType()) && takesNull(definition) {
+		nullable, said = true, true
+	}
+	if !said {
 		return strings.Join(slices.Concat(dataType, charset, rest), " ")
 	}
 
 	nullability := "NULL"
-	if !c.GetNullable() {
+	if !nullable {
 		nullability = "NOT NULL"
 	}
 	// A generated column says whether it takes NULL after its expression.
@@ -235,7 +257,7 @@ func redefine(definition string, c *dbselectv1.AlterColumn) string {
 		case word(i, "NOT") && word(i+1, "NULL"):
 			i++
 		case word(i, "NULL"):
-		case word(i, "DEFAULT") && word(i+1, "NULL") && !c.GetNullable():
+		case word(i, "DEFAULT") && word(i+1, "NULL") && !nullable:
 			// A column that takes no NULL cannot default to one.
 			i++
 		case word(i, "DEFAULT"):
@@ -261,6 +283,17 @@ func takesCharset(dataType string) bool {
 	return !slices.ContainsFunc(words[1:], func(w string) bool {
 		return slices.Contains([]string{"CHARACTER", "CHARSET", "COLLATE", "BINARY", "VARBINARY", "ASCII", "UNICODE", "BYTE"}, strings.ToUpper(w))
 	})
+}
+
+// takesNull reports a column's definition that lets it hold NULL.
+func takesNull(definition string) bool {
+	words := attributes(definition)
+	for i := 1; i < len(words); i++ {
+		if strings.EqualFold(words[i], "NULL") && strings.EqualFold(words[i-1], "NOT") {
+			return false
+		}
+	}
+	return true
 }
 
 // updatesItself reports a column's definition with an ON UPDATE.

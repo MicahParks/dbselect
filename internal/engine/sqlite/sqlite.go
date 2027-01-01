@@ -10,7 +10,6 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"time"
 
@@ -280,9 +279,7 @@ func opened(ctx context.Context, p engine.Params, file string, own, customers dr
 		d.Close()
 		return nil, err
 	}
-	if parts := strings.Split(version, "."); len(parts) > 1 {
-		d.minor, _ = strconv.Atoi(parts[1])
-	}
+	d.minor = minorOf(version)
 	d.info = engine.Info{
 		Engine:        dbselectv1.Engine_ENGINE_SQLITE,
 		ServerVersion: version,

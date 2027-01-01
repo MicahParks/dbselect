@@ -41,6 +41,8 @@ BEGIN
 END;
 ```
 
+A script written for the `mysql` client runs too: a `DELIMITER` line changes what ends a statement, as it does there.
+
 A `CALL` of a procedure that selects more than once shows each result in a separate tab ([SQL editor](/docs/sql-editor#several-results-from-one-statement)).
 
 Each query tab keeps its own session, so a `USE`, a `SET`, a named lock, or an open transaction lasts until the tab closes. With `autocommit` off, the first statement that touches a table opens a transaction, and the toolbar shows it with **Commit** and **Rollback**.

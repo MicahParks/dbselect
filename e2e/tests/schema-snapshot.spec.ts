@@ -99,7 +99,7 @@ test("a snapshot is a compare's source: its drops are listed unchecked, its SQL 
     await expect(page.locator(".pane-facts").getByText(/^PostgreSQL \d/)).toBeVisible();
     await expect(page.getByText(/^taken /)).toBeVisible();
     await expect(page.getByRole("radio", { name: "Data" })).toBeDisabled();
-    await expect(page.getByRole("button", { name: "Swap" })).toBeDisabled();
+    await expect(page.getByRole("button", { name: "Swap" })).toBeEnabled();
     const list = page.getByRole("list", { name: "Differences", exact: true });
     await expect(list.getByRole("checkbox", { name: "Add table orders" })).toBeChecked();
     await expect(list.getByRole("checkbox", { name: "Add view named" })).toBeChecked();

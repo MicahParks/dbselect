@@ -240,13 +240,17 @@ export function PathField({
 
 /** SavePath is the file an export writes: typed, or named through the OS's save dialog where the shell has one. */
 export function SavePath({
+  label = "File",
   kind = "export",
   named,
   extension,
   value,
   onChange,
   first,
+  hint,
 }: {
+  /** label names the field, where a form saves more than one file. */
+  label?: string;
   /** kind titles the OS's dialog. */
   kind?: SaveKind;
   /** named is the name the file is offered. */
@@ -257,6 +261,8 @@ export function SavePath({
   onChange: (change: { path: string; chosen?: string }) => void;
   /** first takes the focus as the dialog opens. */
   first?: boolean;
+  /** hint is said in place of when a file is replaced, for a second field of a form. */
+  hint?: string;
 }) {
   const pick = desktop()?.pickSaveFile;
   const choose = async () => {
@@ -267,13 +273,14 @@ export function SavePath({
   };
   return (
     <PathField
-      label="File"
+      label={label}
       placeholder={pick ? "Choose a file, or type its path" : `/path/to/${named}`}
       value={value}
       hint={
-        pick
+        hint ??
+        (pick
           ? "A path on this machine. A path typed never replaces a file: only the one chosen here does, once you have agreed to it."
-          : "A path on the machine dbSelect runs on. A file that is already there is never replaced."
+          : "A path on the machine dbSelect runs on. A file that is already there is never replaced.")
       }
       onChange={(path) => onChange({ path })}
       first={first}

@@ -93,6 +93,9 @@ func (d *DB) typed(ctx context.Context, schema, table, column, dataType string) 
 	if d.cockroach {
 		return dataType, nil, nil
 	}
+	if d.plan != nil {
+		return d.plannedType(table, column, dataType), nil, nil
+	}
 	name, using, cast := sqlsplit.CutWord(dataType, sqlsplit.PostgreSQL, "USING")
 	name = strings.TrimSpace(name)
 	named, _, collated := sqlsplit.CutWord(name, sqlsplit.PostgreSQL, "COLLATE")

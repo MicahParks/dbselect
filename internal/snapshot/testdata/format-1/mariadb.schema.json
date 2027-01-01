@@ -211,7 +211,7 @@
             "body"
           ],
           "method": "btree",
-          "definition": "KEY `everything_body` (`body`) USING BTREE"
+          "definition": "KEY `everything_body` (`body`(20)) USING BTREE"
         },
         {
           "name": "everything_day",

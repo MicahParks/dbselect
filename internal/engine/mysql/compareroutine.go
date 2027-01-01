@@ -48,6 +48,12 @@ func (d *MySQL) PlanChangedRoutine(ctx context.Context, was *dbselectv1.RoutineD
 	if err != nil {
 		return nil, err
 	}
+	if d.plan != nil {
+		if d.mariaDB() {
+			return []engine.Statement{engine.DDL(p.Replacing(quote(schema)))}, nil
+		}
+		return []engine.Statement{engine.DDL("DROP " + p.Kind + " " + quote(schema, was.GetName())), engine.DDL(p.Creating(quote(schema)))}, nil
+	}
 	made, err := d.showCreate(ctx, schema, p.Kind, was.GetName())
 	if err != nil {
 		return nil, err

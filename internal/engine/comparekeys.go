@@ -263,7 +263,7 @@ func (k *comparer) indexes(r *dbselectv1.RelationDetails) []*dbselectv1.Index {
 		for n, c := range i.GetColumns() {
 			columns[n] = unquoted(c)
 		}
-		if i.GetPrimary() || keyNames[i.GetName()] || i.GetUnique() && len(i.GetInclude()) == 0 && slices.Contains(keyColumns, strings.Join(columns, "\x00")) {
+		if i.GetPrimary() || keyNames[i.GetName()] || i.GetUnique() && len(i.GetInclude()) == 0 && !slices.ContainsFunc(partOrders(i), hasOrder) && slices.Contains(keyColumns, strings.Join(columns, "\x00")) {
 			continue
 		}
 		out = append(out, i)
@@ -292,10 +292,79 @@ func predicate(i *dbselectv1.Index) string {
 	return i.GetDefinition()[found[len(found)-1][1]:]
 }
 
+// partOrders is what an index's definition has after each of its columns, in upper case: DESC, NULLS LAST, a collation,
+// or an operator class. An ascending one's is empty.
+func partOrders(i *dbselectv1.Index) []string {
+	out := make([]string, len(i.GetColumns()))
+	for n, part := range definedParts(i.GetDefinition()) {
+		if n >= len(out) {
+			break
+		}
+		column := i.GetColumns()[n]
+		rest, found := "", false
+		for _, quotes := range []string{`""`, "``", "[]", ""} {
+			written := column
+			if quotes != "" {
+				written = quotes[:1] + strings.ReplaceAll(unquoted(column), quotes[1:], quotes[1:]+quotes[1:]) + quotes[1:]
+			}
+			if len(part) >= len(written) && strings.EqualFold(part[:len(written)], written) {
+				rest = part[len(written):]
+				if found = rest == "" || !inName(rune(rest[0])); found {
+					break
+				}
+			}
+		}
+		if !found {
+			rest = descendingPart.FindString(part)
+		}
+		out[n] = strings.TrimSpace(strings.TrimSuffix(" "+strings.ToUpper(collapse(rest)), " ASC"))
+	}
+	return out
+}
+
+// descendingPart ends an expression that is in descending order.
+var descendingPart = regexp.MustCompile(`(?i)\sDESC(\s+NULLS\s+(FIRST|LAST))?$`)
+
+func hasOrder(order string) bool { return order != "" }
+
+// definedParts are the parts of an index as its definition lists them, in the first parentheses outside a quote.
+func definedParts(definition string) []string {
+	var out []string
+	depth, start := 0, 0
+	var quote byte
+	for at := range len(definition) {
+		switch c := definition[at]; {
+		case quote != 0:
+			if c == quote {
+				quote = 0
+			}
+		case c == '"' || c == '`' || c == '\'':
+			quote = c
+		case c == '[':
+			quote = ']'
+		case c == '(':
+			if depth++; depth == 1 {
+				start = at + 1
+			}
+		case c == ')' && depth == 1:
+			return append(out, strings.TrimSpace(definition[start:at]))
+		case c == ')':
+			depth--
+		case c == ',' && depth == 1:
+			out, start = append(out, strings.TrimSpace(definition[start:at])), at+1
+		}
+	}
+	return nil
+}
+
 func (k *comparer) indexKey(i *dbselectv1.Index, source bool) string {
 	parts := make([]string, len(i.GetColumns()))
+	orders := partOrders(i)
 	for n, c := range i.GetColumns() {
 		parts[n] = k.read(unquoted(c), source)
+		if orders[n] != "" {
+			parts[n] += "\x00" + k.read(orders[n], source)
+		}
 	}
 	key := fmt.Sprint(i.GetUnique()) + "\x00" + strings.ToLower(i.GetMethod()) + "\x00" + strings.Join(parts, "\x00") + "\x00" + k.read(predicate(i), source)
 	if len(i.GetInclude()) > 0 {
@@ -305,20 +374,28 @@ func (k *comparer) indexKey(i *dbselectv1.Index, source bool) string {
 	return key
 }
 
-// indexSpec is an index as the editor makes it, or nil for one it cannot: on an expression, partial, or of a
-// method other than the engine's default.
+// indexSpec is an index as the app makes it, or nil for one it cannot: on an expression, partial, of a method other
+// than the engine's default, or with an order or a collation of a column's own but for a descending one.
 func (k *comparer) indexSpec(r *dbselectv1.RelationDetails, i *dbselectv1.Index) *dbselectv1.IndexSpec {
 	if method := i.GetMethod(); method != "" && !strings.EqualFold(method, k.c.IndexMethod) || predicate(i) != "" {
 		return nil
 	}
-	columns := make([]string, len(i.GetColumns()))
+	columns, orders := make([]string, len(i.GetColumns())), partOrders(i)
+	var descending []string
 	for n, c := range i.GetColumns() {
 		columns[n] = unquoted(c)
 		if !slices.ContainsFunc(r.GetColumns(), func(rc *dbselectv1.ColumnDetails) bool { return rc.GetName() == columns[n] }) {
 			return nil
 		}
+		switch orders[n] {
+		case "":
+		case "DESC":
+			descending = append(descending, columns[n])
+		default:
+			return nil
+		}
 	}
-	return dbselectv1.IndexSpec_builder{Name: new(i.GetName()), Columns: columns, Unique: new(i.GetUnique()), Include: i.GetInclude()}.Build()
+	return dbselectv1.IndexSpec_builder{Name: new(i.GetName()), Columns: columns, Unique: new(i.GetUnique()), Include: i.GetInclude(), Descending: descending}.Build()
 }
 
 // indexDifferences are the indexes of a table both schemas have, matched by what they are.

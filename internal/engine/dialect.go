@@ -17,6 +17,11 @@ import (
 type Dialect struct {
 	// Quote renders the parts of a name as one quoted path.
 	Quote func(parts ...string) string
+	// DefaultName is the name of a column's default, for an engine that has it as a constraint: empty, or nil, for one
+	// the server names.
+	DefaultName func(column string) string
+	// SaysNull reports a type whose column takes no NULL but where it says NULL. Nil is no type.
+	SaysNull func(dataType string) bool
 	// Param renders a statement's nth parameter, counting from 1.
 	Param func(n int) string
 	// Text renders an expression as text, to match it against a pattern.

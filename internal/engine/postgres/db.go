@@ -40,6 +40,8 @@ type DB struct {
 	cockroach bool
 	// blockSize is the server's block in bytes, which a plan counts its reads in.
 	blockSize float64
+	// plan is what a database with no server is planned against: its pool is nil.
+	plan *engine.Blueprint
 
 	runs engine.Runs[*engine.Running]
 }

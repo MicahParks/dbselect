@@ -142,7 +142,7 @@ Each has a `name` and its `definition`, the database's own SQL.
 
 ## Sequences, enums, and routines
 
-These are the schema's other objects. A compare reads the sequences and the routines, and passes over the enums.
+These are the schema's other objects. A compare reads all three.
 
 - **`sequences`** have a `name`, `type`, `start`, `increment`, `min`, `max`, `cache`, `cycle`, and `owned_by`, the column that owns it.
 - **`enums`** have a `name` and `labels`, in order.

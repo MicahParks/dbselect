@@ -14,6 +14,8 @@ import (
 
 func (s *Service) CompareSchemas(ctx context.Context, req *dbselectv1.CompareSchemasRequest) (*dbselectv1.CompareSchemasResponse, error) {
 	switch {
+	case req.HasTargetSnapshot():
+		return s.compareWithSnapshot(ctx, req)
 	case req.HasDbml():
 		return s.compareDBML(ctx, req)
 	case req.HasSnapshot():

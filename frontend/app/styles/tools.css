@@ -238,6 +238,23 @@
   }
 }
 
+/* One of a migration's two files before it is saved, and what it does not do. */
+.migration-file {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-2xs);
+}
+
+.migration-gaps {
+  max-height: 11rem;
+  margin: 0;
+}
+
+.migration-gaps > li {
+  padding-block: var(--wa-space-3xs);
+  overflow-wrap: anywhere;
+}
+
 /* What DBML cannot say of a schema: a line a kind, its names under it. */
 .dbml-left {
   margin: 0;

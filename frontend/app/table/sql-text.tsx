@@ -4,7 +4,7 @@ import { coloredPieces } from "~/editor/reading";
 import type { Engine } from "~/gen/dbselect/v1/connection_pb";
 import { speaksSql } from "~/lib/engine";
 import { revealed } from "~/lib/text";
-import { useWorkspace } from "~/workspace/context";
+import { useSpeaks } from "~/workspace/context";
 
 // A longer text, the statements of thousands of changed rows, is drawn plain: each word colored is an element.
 const COLORED = 200_000;
@@ -60,9 +60,9 @@ export function SqlText({
   /** unseen writes out each character that does not show, for SQL that comes from a file. */
   unseen?: boolean;
 }) {
-  const { connection, traits } = useWorkspace();
-  const dialect = written ?? traits?.editorDialect ?? "";
-  const sql = speaksSql(connection.engine) && text.length <= COLORED;
+  const speaks = useSpeaks();
+  const dialect = written ?? speaks.dialect;
+  const sql = speaksSql(speaks.engine) && text.length <= COLORED;
   const shown = useMemo(() => {
     const written = mark ? (code: string) => marked(code, mark) : unseen ? seen : undefined;
     return sql ? colored(text, dialect, written) : (written?.(text) ?? text);

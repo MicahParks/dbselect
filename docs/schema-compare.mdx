@@ -1,4 +1,4 @@
-Schema compare lists what one schema lacks, or has otherwise, compared with another. It writes the statements that make it match: apply them from dbSelect, or open them as SQL to run yourself.
+Schema compare lists what one schema lacks, or has otherwise, compared with another. It writes the statements that make it match: apply them from dbSelect, open them as SQL, or save them as an up and a down migration.
 
 ## Compare two schemas
 
@@ -89,13 +89,53 @@ What wasn't read when the snapshot was taken is never a difference. **Show them*
 
 - A snapshot of another database engine is refused.
 - A snapshot from another major version of the database is compared, with a warning, since two versions may write the same SQL differently. A view saved from PostgreSQL 15 shows as changed on 16, which leaves the table's name off its columns.
-- A snapshot is only ever the source. To see what changed since you saved it, compare it with the schema today: what was added since shows as a drop.
 
 A file can carry any SQL in a view, a trigger, a function, or a default. A type or a default that would run more than itself is left to you. So is a function whose text does more than create it.
 
 dbSelect always shows every statement before it runs one, so apply only a file you trust.
 
 To keep the target's structure before you change it, check **Save a snapshot of … first**, at the foot of the tab. Nothing is applied until that file is written.
+
+### Use a snapshot as the target
+
+A snapshot can be the target too, so you see what has changed since you saved it. Nothing is applied to a file: the tab writes the statements, and has no **Apply**.
+
+1. Press <Kbd>Ctrl</Kbd>+<Kbd>K</Kbd> and find **Compare two schema snapshots…**, which needs no connection. In an open compare, choose **A schema snapshot…** under **Target** instead.
+2. Pick the older snapshot under **Target**.
+3. Under **Source**, pick the newer snapshot, or an open connection and its schema.
+
+## Write a migration
+
+**Write migration…** saves the checked differences as two SQL files. The up makes the target's structure the source's, and the down takes it back.
+
+1. Compare two schemas, two snapshots, or one of each. The **Target** is the structure to migrate from.
+2. Check the differences to write, and choose **Write migration…** at the foot of the tab.
+3. Read what each file doesn't do. The dialog lists it, and each file says it again in the comment it begins with.
+4. Under **Up file**, give a path, such as `0042.up.sql`. The down is named after it, as `0042.down.sql`.
+5. Choose **Write both files**.
+
+dbSelect only writes the files and never runs them. Run each with your migration tool or the database's own client, or in the SQL editor. They fit any database whose schema has the same name and the target's structure.
+
+<Warning>
+  A down brings back structure, never rows. It makes a dropped table or column again, empty or with
+  its default.
+</Warning>
+
+Each file names:
+
+- what it removes for good, such as a dropped column's values
+- on the down, the rows and values it doesn't bring back
+- what the database may refuse, such as a column that takes no NULL added to a table with rows
+- what it doesn't keep, such as the grants on a view it has to make again
+- each difference [left to you](#changes-dbselect-leaves-to-you), with both sides' text
+- each difference you left unchecked
+- what a compare doesn't look at
+
+A renamed table or column is a drop and an add in both files. Take those two out, and write the rename yourself.
+
+The files hold the SQL text of what they make, as a snapshot does. They name neither the connection nor its host.
+
+[Databases](#databases) says what stays when a statement is refused. The comment in each file says which options the database's own client needs.
 
 ## What it compares
 
@@ -108,9 +148,10 @@ Schema compare covers what a table's **Structure** tab [can change](/docs/schema
 - its triggers
 - a view's query
 - a sequence's settings
+- PostgreSQL's enum types, made or dropped
 - the source of its functions and procedures, and of Oracle®'s packages
 
-What the target lacks is made. Schema compare leaves out grants, owners, and the types you make yourself.
+What the target lacks is made. Schema compare leaves out grants, owners, and the other types you make yourself.
 
 Tables, views, and sequences are matched by name, and so are their columns and triggers. Keys, foreign keys, checks, and indexes are matched by what they are: their columns and what they reference. Databases often make up their names (`SYS_C0012345`, `PK__users__3213E83F`), so two that differ only in name show as a rename.
 
@@ -168,7 +209,9 @@ On a read-only connection the tab compares but has no **Apply**. On some databas
 Some differences are marked **by hand**, can't be checked, and give the reason. Make them yourself in the SQL editor:
 
 - a change to an identity or a generated column
-- an index on an expression, a partial index, or one of a method other than the default
+- an index on an expression, a partial index, or one of part of a column
+- an index of a method, a collation, an operator class, or an order of NULLs other than the default
+- an enum type whose labels differ
 - an exclusion constraint, or a PostgreSQL key that includes other columns
 - a SQL Server table whose defaults or checks the login can't read
 - a materialized view
@@ -191,9 +234,9 @@ Drop a view or a check that uses such a function yourself first, since PostgreSQ
 
 ## Databases
 
-Schema compare works on six databases, which differ in how **Apply** runs the changes.
+Schema compare works on six databases, which differ in how **Apply** and a migration's files run the changes.
 
-| Database                       | Apply runs the changes                   | If the database refuses one                             |
+| Database                       | The changes run                          | If the database refuses one                             |
 | ------------------------------ | ---------------------------------------- | ------------------------------------------------------- |
 | PostgreSQL, SQLite, SQL Server | in one transaction                       | None is applied.                                        |
 | MySQL, MariaDB, Oracle         | one at a time, each committed as it runs | The rest stop, and dbSelect says how many stay applied. |
@@ -209,4 +252,4 @@ The [capability table](/docs/capabilities) shows schema compare for every databa
 
 ## AI clients
 
-An AI client compares two schemas with the `compare_schemas` tool. It returns the differences and the statements, and never runs them, and it can't read or save a snapshot. Both connections must be [turned on for AI clients](/docs/ai-clients#turn-a-connection-on), read-only or read and write.
+An AI client compares two schemas with the `compare_schemas` tool. It returns the differences and the statements, and never runs them, and it can't read or save a snapshot, or write a migration. Both connections must be [turned on for AI clients](/docs/ai-clients#turn-a-connection-on), read-only or read and write.

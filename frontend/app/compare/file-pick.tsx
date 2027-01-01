@@ -16,11 +16,12 @@ export interface FilePick {
 /**
  * useFilePick asks for a file of a kind: through the OS's own dialog, or by its path where a browser shows the
  * window, since the file is read again from its place each time. onPicked takes the path, and onEnd runs once the
- * dialog has gone, however it went.
+ * dialog has gone, however it went. target is a file for the compare's target, and not its source.
  */
 export function useFilePick(
   onPicked: (kind: SourceKind, path: string) => void,
   onEnd: () => void,
+  target = false,
 ): FilePick {
   const [asked, setAsked] = useState<{ kind: SourceKind; round: number }>();
   const [open, setOpen] = useState(false);
@@ -48,7 +49,11 @@ export function useFilePick(
     dialog: (
       <wa-dialog
         className="tool-dialog"
-        label={`Compare with a ${asked?.kind.noun ?? "file"}`}
+        label={
+          target
+            ? `A ${asked?.kind.noun ?? "file"} as the target`
+            : `Compare with a ${asked?.kind.noun ?? "file"}`
+        }
         open={open}
         light-dismiss
         onwa-after-hide={own(() => {

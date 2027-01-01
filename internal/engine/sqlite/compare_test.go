@@ -8,19 +8,29 @@ import (
 	"github.com/MicahParks/dbselect/internal/engine/enginetest"
 )
 
+// empty opens a new file.
+func empty(t *testing.T, name string) *DB {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), name)
+	if err := os.WriteFile(path, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return open(t, path, false)
+}
+
 // TestCompare compares two files, the source and the target, each schema main.
 func TestCompare(t *testing.T) {
-	file := func(name string) *DB {
-		path := filepath.Join(t.TempDir(), name)
-		if err := os.WriteFile(path, nil, 0o600); err != nil {
-			t.Fatal(err)
-		}
-		return open(t, path, false)
-	}
-	needs(t, file("any.db"), 35, "drops no column")
-	enginetest.CompareSuite(t, enginetest.Comparing{
-		Source:       file("source.db"),
-		Target:       file("target.db"),
+	c := comparing(t)
+	needs(t, c.Source.(*DB), 35, "drops no column")
+	enginetest.CompareSuite(t, c)
+	t.Run("kept snapshot", func(t *testing.T) { enginetest.KeptSnapshot(t, empty(t, "kept.db"), Schema, nil) })
+}
+
+func comparing(t *testing.T) enginetest.Comparing {
+	t.Helper()
+	return enginetest.Comparing{
+		Source:       empty(t, "source.db"),
+		Target:       empty(t, "target.db"),
 		SourceSchema: Schema,
 		TargetSchema: Schema,
 		Setup:        []string{"CREATE TABLE cmp_parent (id INTEGER PRIMARY KEY, code TEXT NOT NULL)"},
@@ -59,6 +69,5 @@ func TestCompare(t *testing.T) {
 			"CREATE TABLE cmp_old (id INTEGER)",
 			"CREATE VIEW cmp_old_v AS SELECT id FROM cmp_old",
 		},
-	})
-	t.Run("kept snapshot", func(t *testing.T) { enginetest.KeptSnapshot(t, file("kept.db"), Schema, nil) })
+	}
 }

@@ -87,6 +87,8 @@ type DB struct {
 	major int
 	// booleans is a server with the BOOLEAN type: 23ai and later.
 	booleans bool
+	// plan is what the planners read in the server's place: a file's.
+	plan *engine.Blueprint
 }
 
 var _ engine.DB = (*DB)(nil)

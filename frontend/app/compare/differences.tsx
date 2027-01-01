@@ -2,16 +2,10 @@ import "@awesome.me/webawesome-pro/dist/components/button/button.js";
 import "@awesome.me/webawesome-pro/dist/components/checkbox/checkbox.js";
 import type WaCheckbox from "@awesome.me/webawesome-pro/dist/components/checkbox/checkbox.js";
 import "@awesome.me/webawesome-pro/dist/components/tooltip/tooltip.js";
-import { faArrowsRotate } from "@fortawesome/sharp-solid-svg-icons/faArrowsRotate";
 import { faCameraRetro } from "@fortawesome/sharp-solid-svg-icons/faCameraRetro";
-import { faChevronDown } from "@fortawesome/sharp-solid-svg-icons/faChevronDown";
-import { faChevronRight } from "@fortawesome/sharp-solid-svg-icons/faChevronRight";
-import { faFilterSlash } from "@fortawesome/sharp-solid-svg-icons/faFilterSlash";
+import { faFilePen } from "@fortawesome/sharp-solid-svg-icons/faFilePen";
 import { faPlay } from "@fortawesome/sharp-solid-svg-icons/faPlay";
-import { faSquare } from "@fortawesome/sharp-solid-svg-icons/faSquare";
-import { faSquareCheck } from "@fortawesome/sharp-solid-svg-icons/faSquareCheck";
 import { faTerminal } from "@fortawesome/sharp-solid-svg-icons/faTerminal";
-import { faTriangleExclamation } from "@fortawesome/sharp-solid-svg-icons/faTriangleExclamation";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { keepPreviousData, useMutation, useQuery } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useId, useMemo, useRef, useState } from "react";
@@ -19,7 +13,7 @@ import { Code, ConnectError } from "@connectrpc/connect";
 import { useLocation, useNavigate } from "react-router";
 
 import { ErrorCallout } from "~/components/error-callout";
-import { Busy, EmptyState } from "~/components/feedback";
+import { Busy } from "~/components/feedback";
 import { type Command, useCommands } from "~/components/palette";
 import { notify } from "~/components/toast";
 import { Toolbar, type ToolbarItem } from "~/components/toolbar";
@@ -44,25 +38,11 @@ import { useConfirmedWrite } from "~/workspace/confirm-writes";
 import { useWorkspace } from "~/workspace/context";
 import { tabHref } from "~/workspace/store";
 import { ApplyDialog } from "./apply-dialog";
-import { FilterField } from "./filter-field";
-import { GroupItem } from "./group-item";
-import {
-  appliable,
-  changesOf,
-  changesRoutine,
-  chosen,
-  grouped,
-  matching,
-  setAll,
-  type Overrides,
-} from "./model";
+import { CheckedCount, SqlToggle } from "./bar";
+import { type Migrated, useMigration } from "./migration-dialog";
+import { changesOf, changesRoutine } from "./model";
 import { RoutineNotes } from "./routine-notes";
-
-/**
- * kept holds each compare's turned boxes while the workspace is open, by its place: a visit to another tab keeps
- * them, as it keeps a table's pending changes. In memory alone.
- */
-const kept = new Map<string, Overrides>();
+import { tickCommands, Ticked, TickList, tickTools, useTicks } from "./ticks";
 
 /** snapshotFirst are the compares whose target is saved to a file before anything is applied to it, by place. */
 const snapshotFirst = new Set<string>();
@@ -79,6 +59,7 @@ export function Differences({
   comparing,
   onCompare,
   source,
+  side,
   fromFile,
 }: {
   differences: SchemaDifference[];
@@ -92,6 +73,8 @@ export function Differences({
   onCompare: () => Promise<unknown>;
   /** source is the source where it is a connection's schema. */
   source: { connectionId: string; schema: string } | undefined;
+  /** side is the source as a migration may have it, unset for a file that says less than a schema holds. */
+  side: Migrated["source"] | undefined;
   /**
    * fromFile is a source that is a file: its name, what is said of it over the list, and what Apply leaves out of
    * it. Its SQL is not of a database the customer has, so all of it is shown before any runs.
@@ -102,26 +85,20 @@ export function Differences({
   const navigate = useNavigate();
   const location = useLocation();
   const place = `${connection.id}${location.search}`;
-  const [overrides, setOverrides] = useState<Overrides>(() => kept.get(place) ?? {});
-  const turn = (next: Overrides) => {
-    kept.set(place, next);
-    setOverrides(next);
-  };
   // The data view sends a table here to see how its two sides are built: the filter starts on it.
-  const [needle, setNeedle] = useState(
-    () => (location.state as { needle?: string } | null)?.needle ?? "",
+  const ticks = useTicks(
+    place,
+    differences,
+    (location.state as { needle?: string } | null)?.needle,
   );
+  const { overrides, picked } = ticks;
   const [sqlOpen, setSqlOpen] = usePersistedNumber("dbselect.compareSql", 0);
   const [confirming, setConfirming] = useState(false);
   const [saving, setSaving] = useState(() => snapshotFirst.has(place));
   const fold = useId();
   const applyId = useId();
 
-  const shown = useMemo(() => matching(differences, needle), [differences, needle]);
-  const groups = useMemo(() => grouped(shown), [shown]);
-  const picked = useMemo(() => chosen(differences, overrides), [differences, overrides]);
   const changes = useMemo(() => changesOf(picked), [picked]);
-  const able = differences.filter(appliable).length;
   const risky = picked.filter((d) => d.destructive);
   const transactional = can(connection, Capability.TRANSACTIONAL_DDL);
   const target = { connectionId: connection.id, schema: targetSchema };
@@ -219,58 +196,22 @@ export function Differences({
       begun.current();
     }
   }, [asked, reading]);
-  const checkAll = (drops: boolean) => turn(setAll(shown, overrides, true, !drops));
-  const checkNone = () => turn(setAll(shown, overrides, false));
-  const filtered = needle.trim() !== "";
+  const migration = useMigration({
+    source: side ?? {},
+    target: { side: { case: "live", value: target } },
+    differenceIds: picked.map((d) => d.id),
+    schema: targetSchema,
+  });
 
   const items: ToolbarItem[] = [
-    {
-      id: "filter",
-      grow: true,
-      basis: 9,
-      slot: (
-        <FilterField
-          label="Filter the differences"
-          placeholder="Filter by table, column, or type…"
-          value={needle}
-          onChange={setNeedle}
-        />
-      ),
-    },
-    {
-      id: "all",
-      label: "Check all",
-      icon: faSquareCheck,
-      why: `Every difference${filtered ? " shown" : ""} that drops nothing and loses no data`,
+    ...tickTools(ticks, {
       disabled: working,
-      onSelect: () => checkAll(false),
-    },
-    {
-      id: "none",
-      label: "Check none",
-      icon: faSquare,
-      why: filtered ? "Untick every difference shown" : "Untick every difference",
-      disabled: working,
-      onSelect: () => checkNone(),
-    },
-    {
-      id: "again",
-      label: "Compare again",
-      icon: faArrowsRotate,
-      why: fromFile ? "Read the file and the schema again" : "Read both schemas again",
-      loading: comparing && !apply.isPending,
-      disabled: working,
-      onSelect: () => void onCompare(),
-    },
-    {
-      id: "drops",
-      label: "Check drops too",
-      icon: faTriangleExclamation,
-      place: "more",
-      why: "Everything dbSelect can apply, what drops or may lose data included",
-      disabled: working,
-      onSelect: () => checkAll(true),
-    },
+      comparing: comparing && !apply.isPending,
+      again: {
+        why: fromFile ? "Read the file and the schema again" : "Read both schemas again",
+        run: () => void onCompare(),
+      },
+    }),
     ...snapshots.map(({ id, of, snapped }): ToolbarItem => ({
       id: `snapshot-${id}`,
       label: `Save snapshot of ${of}…`,
@@ -282,22 +223,7 @@ export function Differences({
   ];
 
   useCommands((): Command[] => [
-    {
-      id: "compare:all",
-      group: "This compare",
-      label: "Check all",
-      icon: faSquareCheck,
-      keywords: "tick select all",
-      run: () => checkAll(false),
-    },
-    {
-      id: "compare:none",
-      group: "This compare",
-      label: "Check none",
-      icon: faSquare,
-      keywords: "untick clear select none",
-      run: () => checkNone(),
-    },
+    ...tickCommands(ticks),
     ...(picked.length > 0
       ? [
           {
@@ -309,6 +235,19 @@ export function Differences({
             keywords: "statements ddl query tab script",
             run: () => openSql.mutate(),
           },
+          ...(side
+            ? [
+                {
+                  id: "compare:migration",
+                  group: "This compare",
+                  label: "Write migration…",
+                  detail: "up and down",
+                  icon: faFilePen,
+                  keywords: "sql files up down rollback script",
+                  run: migration.write,
+                },
+              ]
+            : []),
         ]
       : []),
     ...(picked.length > 0 && !connection.readOnly && !working
@@ -330,46 +269,12 @@ export function Differences({
   const lost = apply.error instanceof ConnectError && apply.error.code === Code.DataLoss;
   return (
     <>
-      <Toolbar
-        label="Differences"
-        items={items}
-        end={
-          <span role="status">
-            {picked.length} of {able} checked
-          </span>
-        }
-      />
+      <Toolbar label="Differences" items={items} end={<Ticked ticks={ticks} />} />
       <div className="pane-scroll compare-scroll">
         {fromFile?.lead}
         <RoutineNotes uncompared={uncompared} differences={differences} />
         <UsesUnread uses={uses} />
-        {groups.length === 0 ? (
-          <EmptyState
-            icon={faFilterSlash}
-            title="No difference matches"
-            actions={
-              <wa-button appearance="outlined" onClick={() => setNeedle("")}>
-                Clear the filter
-              </wa-button>
-            }
-          >
-            None of the {countOf(differences.length, "difference")} names “{needle.trim()}”.
-          </EmptyState>
-        ) : (
-          <ul className="diff-list" aria-label="Differences">
-            {groups.map((group) => (
-              <GroupItem
-                key={group.key}
-                group={group}
-                overrides={overrides}
-                uses={uses}
-                impacts={impacts}
-                disabled={working}
-                onTurn={turn}
-              />
-            ))}
-          </ul>
-        )}
+        <TickList ticks={ticks} uses={uses} impacts={impacts} disabled={working} />
       </div>
       <section
         className="compare-bar"
@@ -432,35 +337,18 @@ export function Differences({
           </div>
         )}
         <div className="compare-strip">
-          <strong className="compare-count">
-            {picked.length === 0
-              ? "Nothing checked"
-              : `${countOf(picked.length, "change")} checked`}
-          </strong>
-          {risky.length > 0 && (
-            <span className="chip chip-danger">
-              <FontAwesomeIcon icon={faTriangleExclamation} />
-              {risky.length} destructive
-            </span>
-          )}
+          <CheckedCount picked={picked.length} risky={risky.length} />
           <ImpactChips
             impact={impact}
             open={sqlOpen === 1}
             onToggle={() => setSqlOpen(sqlOpen === 1 ? 0 : 1)}
             counted
           />
-          <wa-button
-            size="s"
-            appearance="plain"
-            aria-expanded={sqlOpen === 1}
-            aria-controls={sqlOpen === 1 ? fold : undefined}
-            onClick={() => setSqlOpen(sqlOpen === 1 ? 0 : 1)}
-          >
-            <span slot="start">
-              <FontAwesomeIcon icon={sqlOpen === 1 ? faChevronDown : faChevronRight} />
-            </span>
-            SQL
-          </wa-button>
+          <SqlToggle
+            open={sqlOpen === 1}
+            fold={fold}
+            onToggle={() => setSqlOpen(sqlOpen === 1 ? 0 : 1)}
+          />
           <span className="compare-space"></span>
           {connection.readOnly && (
             <span className="compare-why">
@@ -485,40 +373,55 @@ export function Differences({
               Save a snapshot of {targetName} first
             </wa-checkbox>
           )}
-          <wa-button
-            size="s"
-            appearance="outlined"
-            disabled={picked.length === 0}
-            loading={openSql.isPending}
-            onClick={() => openSql.mutate()}
-          >
-            <span slot="start">
-              <FontAwesomeIcon icon={faTerminal} />
-            </span>
-            Open as SQL
-          </wa-button>
-          {!connection.readOnly && (
-            <>
+          <span className="compare-does">
+            <wa-button
+              size="s"
+              appearance="outlined"
+              disabled={picked.length === 0}
+              loading={openSql.isPending}
+              onClick={() => openSql.mutate()}
+            >
+              <span slot="start">
+                <FontAwesomeIcon icon={faTerminal} />
+              </span>
+              Open as SQL
+            </wa-button>
+            {side && (
               <wa-button
-                id={applyId}
                 size="s"
-                variant="brand"
-                className="cta"
-                disabled={picked.length === 0 || comparing}
-                loading={apply.isPending || asked}
-                onClick={start}
+                appearance="outlined"
+                disabled={picked.length === 0}
+                onClick={migration.write}
               >
-                Apply {picked.length === 0 ? "changes" : countOf(picked.length, "change")}
+                <span slot="start">
+                  <FontAwesomeIcon icon={faFilePen} />
+                </span>
+                Write migration…
               </wa-button>
-              <wa-tooltip for={applyId}>
-                {picked.length === 0
-                  ? "Check a difference to apply it"
-                  : transactional
-                    ? `Apply to ${targetName} in one transaction`
-                    : `Apply to ${targetName} one statement at a time: this database cannot roll a schema change back`}
-              </wa-tooltip>
-            </>
-          )}
+            )}
+            {!connection.readOnly && (
+              <>
+                <wa-button
+                  id={applyId}
+                  size="s"
+                  variant="brand"
+                  className="cta"
+                  disabled={picked.length === 0 || comparing}
+                  loading={apply.isPending || asked}
+                  onClick={start}
+                >
+                  Apply {picked.length === 0 ? "changes" : countOf(picked.length, "change")}
+                </wa-button>
+                <wa-tooltip for={applyId}>
+                  {picked.length === 0
+                    ? "Check a difference to apply it"
+                    : transactional
+                      ? `Apply to ${targetName} in one transaction`
+                      : `Apply to ${targetName} one statement at a time: this database cannot roll a schema change back`}
+                </wa-tooltip>
+              </>
+            )}
+          </span>
         </div>
       </section>
       <ApplyDialog
@@ -544,6 +447,7 @@ export function Differences({
         }}
         onClose={() => setConfirming(false)}
       />
+      {migration.dialog}
     </>
   );
 }

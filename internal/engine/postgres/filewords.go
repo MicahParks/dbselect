@@ -18,6 +18,10 @@ func (*PostgreSQL) PlanCreateEnum(schema, name string, labels []string) []engine
 	return []engine.Statement{engine.DDL("CREATE TYPE " + ident(schema, name) + " AS ENUM (" + strings.Join(quoted, ", ") + ")")}
 }
 
+func (*PostgreSQL) PlanDropEnum(schema, name string) []engine.Statement {
+	return []engine.Statement{engine.DDL("DROP TYPE " + ident(schema, name))}
+}
+
 // FileWords is PostgreSQL's, which CockroachDB shares.
 func (d *DB) FileWords() engine.FileWords {
 	return engine.FileWords{

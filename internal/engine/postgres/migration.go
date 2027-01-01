@@ -1,0 +1,184 @@
+package postgres
+
+import (
+	"context"
+	"fmt"
+	"regexp"
+	"slices"
+	"strings"
+
+	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
+	"github.com/MicahParks/dbselect/internal/engine"
+	"github.com/MicahParks/dbselect/internal/engine/sqlsplit"
+)
+
+var (
+	_ engine.OfflineDriver = Driver{}
+	_ engine.Migrator      = (*offline)(nil)
+)
+
+// offline is a PostgreSQL database with no server: it plans, and does nothing else.
+type offline struct{ *PostgreSQL }
+
+func (offline) Close() {}
+
+func (Driver) Offline(_ context.Context, e dbselectv1.Engine, version string, plan *engine.Blueprint) (engine.Migrator, error) {
+	if e != dbselectv1.Engine_ENGINE_POSTGRESQL {
+		return nil, fmt.Errorf("%w a migration's files", engine.ErrUnsupported)
+	}
+	return &offline{&PostgreSQL{&DB{plan: plan, info: engine.Info{Engine: e, ServerVersion: version}}}}, nil
+}
+
+func (d *DB) Blueprint() *engine.Blueprint { return d.plan }
+
+func (*PostgreSQL) MigrationWords() engine.MigrationWords {
+	return engine.MigrationWords{
+		Before:    []string{"BEGIN;"},
+		After:     []string{"COMMIT;"},
+		Runs:      []string{"It runs in one transaction: where the database refuses a statement, nothing of it stays."},
+		ViewsHold: true,
+		Last:      true,
+		Owns: func(schema, sequence, table, column string) string {
+			return "ALTER SEQUENCE " + ident(schema, sequence) + " OWNED BY " + ident(schema, table, column)
+		},
+		NotKept: notKept,
+		NotCompared: []string{
+			"whether a table is unlogged", "whether a key or a foreign key can be deferred, whether one matches in full or was never validated, and an index's storage options",
+		},
+	}
+}
+
+// clauses are what a key's or an index's definition says beyond what the app makes one with.
+var clauses = regexp.MustCompile(`NULLS NOT DISTINCT|MATCH FULL|DEFERRABLE(?: INITIALLY DEFERRED)?|NOT VALID|NOT ENFORCED|NO INHERIT|WITH \([^()]*\)`)
+
+// madeWithout says which of its clauses a key or an index of a table is made without.
+func madeWithout(what, table, definition string) []string {
+	said := definition
+	if strings.HasPrefix(definition, "CHECK") {
+		// What a check asks is made as it is, whatever words are in it.
+		said = definition[strings.LastIndex(definition, ")")+1:]
+	}
+	lost := clauses.FindAllString(said, -1)
+	if len(lost) == 0 {
+		return nil
+	}
+	return []string{"The " + what + " of " + table + " is made without: " + strings.Join(lost, ", ") + "."}
+}
+
+func notKept(plan *engine.Blueprint, changes []*dbselectv1.SchemaChange) []string {
+	var out []string
+	for _, c := range changes {
+		if r := c.GetReplaceRoutine(); r.GetRemake() {
+			out = append(out, "The routine "+r.GetId()+" cannot be replaced where it is, so it is dropped and made again: who may run it, and who owns it, are set back to a new routine's.")
+		}
+		table := c.GetAlterTable()
+		name, made := table.GetName(), table.GetChanges()
+		if c.HasCreateTable() {
+			name, made = c.GetCreateTable().GetName(), c.GetCreateTable().GetThen()
+		}
+		for _, change := range made {
+			for _, key := range plan.Becoming(name).GetConstraints() {
+				if change.HasAddConstraint() && key.GetName() == change.GetAddConstraint().GetName() {
+					out = append(out, madeWithout("constraint "+key.GetName(), name, key.GetDefinition())...)
+				}
+			}
+			for _, index := range plan.Becoming(name).GetIndexes() {
+				if change.HasAddIndex() && index.GetName() == change.GetAddIndex().GetName() {
+					out = append(out, madeWithout("index "+index.GetName(), name, index.GetDefinition())...)
+				}
+			}
+		}
+		for _, change := range table.GetChanges() {
+			alter := change.GetAlterColumn()
+			if was, _ := plan.Column(table.GetName(), alter.GetName()); alter.HasDataType() && familyOf(was.GetDataType()) == "text" {
+				out = append(out, "The column "+alter.GetName()+" of "+table.GetName()+" takes its new type's collation, storage, and compression, if it had others.")
+			}
+		}
+		if r := plan.Becoming(c.GetCreateTable().GetName()); c.HasCreateTable() {
+			if r.GetOptions() != "" {
+				out = append(out, "The table "+r.GetName()+" is made without its options: "+r.GetOptions()+".")
+			}
+			for _, s := range plan.Becomes.Sequences {
+				for _, column := range r.GetColumns() {
+					if column.GetIdentity() != "" && s.GetOwnedBy() == plan.Becomes.Schema+"."+r.GetName()+"."+column.GetName() && (s.GetStartValue() != "1" || s.GetIncrement() != "1") {
+						out = append(out, "The identity column "+column.GetName()+" of "+r.GetName()+" counts from 1 by 1, and not from "+s.GetStartValue()+" by "+s.GetIncrement()+".")
+					}
+				}
+			}
+		}
+	}
+	return out
+}
+
+// plannedKind is relationOf where no server is read.
+func (d *DB) plannedKind(schema, name string) (string, string, error) {
+	r := d.plan.Relation(name)
+	for kind, is := range relkinds {
+		if r != nil && is == r.GetKind() {
+			return kind, r.GetOptions(), nil
+		}
+	}
+	return "", "", fmt.Errorf("%w: %s.%s", engine.ErrRelationNotFound, schema, name)
+}
+
+// withOptions is a relation's options as a statement has them.
+func withOptions(options string) (string, error) {
+	if options == "" {
+		return "", nil
+	}
+	if err := engine.Closed(options, sqlsplit.PostgreSQL); err != nil {
+		return "", fmt.Errorf("its options are not a list of them: %w", err)
+	}
+	return " WITH (" + options + ")", nil
+}
+
+// familyOf is the types among which PostgreSQL converts a column's values unasked, empty for a type alone.
+func familyOf(dataType string) string {
+	name := strings.ToLower(strings.TrimSpace(dataType))
+	if strings.HasSuffix(name, "]") {
+		return ""
+	}
+	name, _, _ = strings.Cut(name, "(")
+	words := strings.Fields(name)
+	if len(words) == 0 {
+		return ""
+	}
+	switch words[0] {
+	case "text", "varchar", "character", "char", "bpchar", "name":
+		return "text"
+	case "smallint", "integer", "bigint", "numeric", "decimal", "real", "double", "money":
+		return "number"
+	case "date", "timestamp", "timestamptz":
+		return "date"
+	}
+	return ""
+}
+
+// plannedType is a column's new type with how its values are converted, where PostgreSQL does not do it unasked: any
+// type is written as text unasked.
+func (d *DB) plannedType(table, column, dataType string) string {
+	was, _ := d.plan.Column(table, column)
+	from, to := familyOf(was.GetDataType()), familyOf(dataType)
+	if _, _, cast := sqlsplit.CutWord(dataType, sqlsplit.PostgreSQL, "USING"); cast || to == "text" || from != "" && from == to || bare(was.GetDataType()) == bare(dataType) {
+		return dataType
+	}
+	value := ident(column)
+	switch {
+	case from == "text":
+	case bare(was.GetDataType()) == "boolean" && to == "number", from == "number" && bare(dataType) == "boolean":
+		value += "::integer"
+	default:
+		value += "::text"
+	}
+	return dataType + " USING " + value + "::" + dataType
+}
+
+// bare is a type without what is in its parentheses.
+func bare(dataType string) string {
+	name, rest, found := strings.Cut(strings.ToLower(dataType), "(")
+	if !found {
+		return name
+	}
+	_, rest, _ = strings.Cut(rest, ")")
+	return strings.Join(slices.Concat(strings.Fields(name), strings.Fields(rest)), " ")
+}

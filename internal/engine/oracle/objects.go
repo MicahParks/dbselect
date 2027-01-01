@@ -64,6 +64,9 @@ func (d *DB) objects(ctx context.Context, a *engine.Alterer, schema, name string
 		if found.kind != "VIEW" {
 			return nil, errors.New("only a view's query can be replaced: replacing a materialized view's drops it")
 		}
+		if d.plan != nil {
+			return []string{d.plannedView("CREATE OR REPLACE ", schema, name, query)}, nil
+		}
 		ddl, err := d.metadata(ctx, viewDDLSQL, name, schema)
 		if err != nil {
 			return nil, fmt.Errorf("failed to read the view's definition: %w", err)
@@ -234,7 +237,8 @@ func (d *DB) Sequence(ctx context.Context, schema, name string) (*dbselectv1.Seq
 	var minValue, maxValue, increment, cycleFlag, cache, last string
 	var ownedBy sql.NullString
 	err := d.db.QueryRowContext(ctx, sequenceSQL, schema, name).Scan(&minValue, &maxValue, &increment, &cycleFlag, &cache, &last, &ownedBy)
-	if errors.Is(err, sql.ErrNoRows) {
+	// The sequence of a dropped table's identity column goes with the table, which is in the recycle bin.
+	if errors.Is(err, sql.ErrNoRows) || err == nil && recycled(strings.TrimPrefix(ownedBy.String, schema+".")) {
 		return nil, fmt.Errorf("%w: %s.%s", engine.ErrSequenceNotFound, schema, name)
 	}
 	if err != nil {
@@ -284,6 +288,9 @@ func (d *DB) PlanSequence(_ context.Context, schema, name string, change *dbsele
 }
 
 func (d *DB) PlanCreateView(schema, name, query string) ([]engine.Statement, error) {
+	if d.plan != nil {
+		return []engine.Statement{engine.DDL(d.plannedView("CREATE ", schema, name, query))}, nil
+	}
 	return []engine.Statement{engine.DDL("CREATE VIEW " + quote(schema, name) + " AS\n" + query)}, nil
 }
 

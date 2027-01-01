@@ -38,12 +38,20 @@ var errSettings = errors.New("the connection settings are not valid")
 
 var dialect = engine.Dialect{
 	Quote:       quote,
+	SaysNull:    saysNull,
 	Param:       func(int) string { return "?" },
 	Text:        func(expr string) string { return "CAST(" + expr + " AS CHAR)" },
 	Like:        "LIKE",
 	Day:         func(param string) string { return "DATE(" + param + ")" },
 	NextDay:     func(param string) string { return "DATE(" + param + ") + INTERVAL 1 DAY" },
 	EmptyInsert: "() VALUES ()",
+}
+
+// saysNull reports a timestamp: with explicit_defaults_for_timestamp off, as it is before MariaDB 10.10, one that does not
+// say NULL takes none.
+func saysNull(dataType string) bool {
+	name, _, _ := strings.Cut(strings.ToLower(strings.TrimSpace(dataType)), "(")
+	return strings.TrimSpace(name) == "timestamp"
 }
 
 func quote(parts ...string) string {
@@ -69,6 +77,8 @@ type DB struct {
 	info   engine.Info
 	params engine.Params
 	open   *sqldb.IDs[int64]
+	// plan is what the planners read in the server's place: a file's.
+	plan *engine.Blueprint
 }
 
 var _ engine.DB = (*DB)(nil)

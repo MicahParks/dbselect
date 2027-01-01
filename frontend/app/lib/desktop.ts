@@ -6,10 +6,10 @@ export type FileKind =
   "database" | "access" | "certificate" | "key" | "dump" | "tool" | "dbml" | "snapshot";
 
 /**
- * SaveKind is what a file saved is, which titles the OS save dialog: a dump, a statement's rows exported, or a
- * schema's snapshot.
+ * SaveKind is what a file saved is, which titles the OS save dialog: a dump, a statement's rows exported, a
+ * schema's snapshot, or one of a migration's two files.
  */
-export type SaveKind = "dump" | "export" | "snapshot";
+export type SaveKind = "dump" | "export" | "snapshot" | "migration";
 
 /** DesktopBridge is what the desktop shell's preload script adds to the page. A browser has none of it. */
 interface DesktopBridge {

@@ -27,6 +27,8 @@ type connector struct {
 	readOnly bool
 	// host serves a database that is no file, in place of the two above.
 	host Host
+	// alone is a database in memory, which opens no file beside it.
+	alone bool
 }
 
 var (
@@ -49,6 +51,9 @@ func (c connector) Connect(ctx context.Context) (driver.Conn, error) {
 		return nil, refused(err, "")
 	}
 	raw.SetBusyTimeout(busyFor)
+	if c.alone {
+		raw.Limit(sqlite.LimitAttached, 0)
+	}
 	opened := &conn{raw: raw}
 	if _, err := opened.ExecContext(context.Background(), "PRAGMA foreign_keys = ON", nil); err != nil {
 		_ = closeConn(raw)

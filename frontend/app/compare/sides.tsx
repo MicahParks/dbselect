@@ -27,6 +27,8 @@ export interface Picked {
   sourceTable?: string;
   /** file is the source where it is a file: source and sourceSchema are then empty. */
   file?: ComparedFile;
+  /** targetFile is the path of the snapshot the target is: target and targetSchema are then empty. */
+  targetFile?: string;
 }
 
 /** FilePick picks the file of a side whose connection is of files, in place of its schema. */
@@ -41,11 +43,13 @@ export interface FilePick {
 
 /**
  * Sides are a compare's two pickers and the way to swap them: the source, whose schema the target is brought to,
- * and the target, which is what Apply changes. Each is an open connection of the engine and one of its schemas.
+ * and the target, which is what Apply changes. Each is an open connection of the engine and one of its schemas, or
+ * a file.
  */
 export function Sides({
   comparison,
   target,
+  into,
   source,
   file,
   fileSchemas,
@@ -59,13 +63,17 @@ export function Sides({
   sourceFile,
   targetFile,
   moving,
+  unopened = false,
   engines = false,
   onPick,
   onFile,
+  onTargetFile,
   onSwap,
 }: {
-  comparison: Comparison;
-  target: Connection;
+  comparison: Pick<Comparison, "sourceSchema" | "targetSchema">;
+  /** target is the target's connection, or nothing where into, a file, is the target. */
+  target: Connection | undefined;
+  into?: SourceFile;
   /** source is the source's connection, or nothing once it has closed. */
   source: Connection | undefined;
   /** file is the source where it is one, and fileSchemas the schemas it names once it is read. */
@@ -87,21 +95,27 @@ export function Sides({
   targetFile?: FilePick;
   /** moving says what a swap of two connections does, where it is not a compare that moves. */
   moving?: string;
+  /** unopened is a source that names a connection which is no longer open. */
+  unopened?: boolean;
   /** engines names each connection's engine beside its database, where the peers are of several. */
   engines?: boolean;
   onPick: (next: Picked) => void;
   /** onFile asks for a file as the source, or is missing where the view reads none. */
   onFile?: (kind: SourceKind) => void;
+  /** onTargetFile asks for a file as the target, as onFile does for the source. */
+  onTargetFile?: (kind: SourceKind) => void;
   onSwap: () => void;
 }) {
   const swap = useId();
   const now: Picked = {
     source: source?.id ?? "",
     sourceSchema: comparison.sourceSchema,
-    target: target.id,
+    target: target?.id ?? "",
     targetSchema: comparison.targetSchema,
+    ...(into ? { targetFile: into.path } : {}),
   };
-  const moves = source !== undefined && source.id !== target.id;
+  const kept = file && { format: file.kind.format, path: file.path, schema: file.schema };
+  const moves = source !== undefined && source.id !== target?.id;
   return (
     <div className="pane-head compare-sides">
       <Side
@@ -115,6 +129,9 @@ export function Sides({
           }
         }}
         onFile={onFile}
+        // A DBML file says less than a schema holds: beside a file there is no database to ask for the rest.
+        sources={into ? sourceKinds.filter((k) => k.target) : sourceKinds}
+        closed={target !== undefined || unopened}
         onFileSchema={(schema) =>
           file && onPick({ ...now, file: { format: file.kind.format, path: file.path, schema } })
         }
@@ -131,7 +148,10 @@ export function Sides({
       <FontAwesomeIcon icon={faArrowRight} className="compare-into" aria-hidden="true" />
       <Side
         name="Target"
+        closed={false}
         connection={target}
+        file={into}
+        onFile={onTargetFile}
         peers={peers}
         schema={comparison.targetSchema}
         schemas={targetSchemas}
@@ -139,20 +159,9 @@ export function Sides({
         locked={locked}
         engines={engines}
         onConnection={(id) =>
-          onPick({
-            ...now,
-            target: id,
-            targetSchema: "",
-            file: file && { format: file.kind.format, path: file.path, schema: file.schema },
-          })
+          onPick({ ...now, target: id, targetSchema: "", targetFile: undefined, file: kept })
         }
-        onSchema={(schema) =>
-          onPick({
-            ...now,
-            targetSchema: schema,
-            file: file && { format: file.kind.format, path: file.path, schema: file.schema },
-          })
-        }
+        onSchema={(schema) => onPick({ ...now, targetSchema: schema, file: kept })}
       />
       <wa-button
         id={swap}
@@ -168,11 +177,13 @@ export function Sides({
         Swap
       </wa-button>
       <wa-tooltip for={swap}>
-        {file
-          ? `A ${file.kind.noun} is only ever the source: nothing is applied to a file.`
-          : moves
-            ? `Make ${label(source)} the target. ${moving ?? "The compare moves to its workspace, since Apply changes the target."}`
-            : "Make the source the target, and the target the source"}
+        {file && !file.kind.target
+          ? `A ${file.kind.noun} is only ever the source.`
+          : file || into
+            ? "Make the source the target, and the target the source. Nothing is applied to a file."
+            : moves
+              ? `Make ${label(source)} the target. ${moving ?? "The compare moves to its workspace, since Apply changes the target."}`
+              : "Make the source the target, and the target the source"}
       </wa-tooltip>
     </div>
   );
@@ -194,6 +205,7 @@ function Side({
   fileSchemas,
   select,
   onFile,
+  sources = sourceKinds,
   onFileSchema,
   peers,
   schema,
@@ -201,6 +213,7 @@ function Side({
   pick,
   locked,
   engines,
+  closed = true,
   onConnection,
   onSchema,
 }: {
@@ -210,6 +223,8 @@ function Side({
   fileSchemas?: { schemas: string[]; schema: string };
   select?: (select: WaSelect | null) => void;
   onFile?: (kind: SourceKind) => void;
+  /** sources are the kinds of file the source may be. */
+  sources?: SourceKind[];
   onFileSchema?: (schema: string) => void;
   peers: Connection[];
   schema: string;
@@ -218,6 +233,8 @@ function Side({
   pick?: FilePick;
   locked: boolean;
   engines: boolean;
+  /** closed is a side with no connection because its own has closed, and not because none is picked yet. */
+  closed?: boolean;
   onConnection: (id: string) => void;
   onSchema: (schema: string) => void;
 }) {
@@ -227,13 +244,14 @@ function Side({
   const what = pick ? "file" : "schema";
   const current = file ? FILE + file.kind.format : (connection?.id ?? "");
   const several = fileSchemas !== undefined && fileSchemas.schemas.length > 1;
+  const kinds = name === "Source" ? sources : sourceKinds.filter((k) => k.target);
   return (
     <div className="compare-side" role="group" aria-label={name}>
       <wa-select
         ref={select}
         size="s"
         className="inline-label compare-connection"
-        placeholder="Closed: pick another"
+        placeholder={closed ? "Closed: pick another" : "Pick one"}
         disabled={locked}
         value={current}
         onInput={(e) => {
@@ -261,9 +279,9 @@ function Side({
         ))}
         {(onFile || file) && (
           <>
-            <wa-divider></wa-divider>
+            {peers.length > 0 && <wa-divider></wa-divider>}
             <small className="compare-from-file">From a file</small>
-            {sourceKinds.map((kind) => (
+            {kinds.map((kind) => (
               <wa-option key={kind.format} value={FILE + kind.format} label={kind.noun}>
                 {kind.item}
               </wa-option>

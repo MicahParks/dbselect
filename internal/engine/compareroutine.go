@@ -329,7 +329,7 @@ func plansOf(ctx context.Context, db DB, words *RoutineComparison, schema string
 	if !ok || words == nil {
 		return nil, unsupported("changing a routine")
 	}
-	now, err := planner.Routines(ctx, schema)
+	now, err := routinesNow(ctx, planner, schema)
 	if err != nil {
 		return nil, err
 	}

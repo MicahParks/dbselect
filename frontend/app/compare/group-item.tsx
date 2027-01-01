@@ -53,8 +53,8 @@ export function GroupItem({
 }: {
   group: Group;
   overrides: Overrides;
-  /** uses is what uses what the differences drop or retype. */
-  uses: CompareUses;
+  /** uses is what uses what the differences drop or retype, unset where there is no database to ask. */
+  uses?: CompareUses;
   /** impacts are what the ticked differences lock and rewrite, by difference. */
   impacts: ReadonlyMap<string, Judged>;
   disabled: boolean;
@@ -143,7 +143,7 @@ function Row({
   /** lone is a row that names its object: the object's own difference, or the only one it has. */
   lone: boolean;
   checked: boolean;
-  uses: CompareUses;
+  uses?: CompareUses;
   impact: Judged | undefined;
   disabled: boolean;
   onToggle: (on: boolean) => void;
@@ -213,7 +213,7 @@ function Row({
           {d.action === DifferenceAction.DROP ? "drop" : "may lose data"}
         </span>
       )}
-      <DifferenceUses uses={uses} id={d.id} />
+      {uses && <DifferenceUses uses={uses} id={d.id} />}
       {impact?.level === "alarm" && (
         <span className="chip chip-danger">blocks {blocks([impact])}</span>
       )}

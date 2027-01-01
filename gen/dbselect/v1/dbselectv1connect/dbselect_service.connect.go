@@ -123,6 +123,9 @@ const (
 	// DbSelectServiceSaveSchemaSnapshotProcedure is the procedure name of the DbSelectService's
 	// SaveSchemaSnapshot RPC.
 	DbSelectServiceSaveSchemaSnapshotProcedure = "/dbselect.v1.DbSelectService/SaveSchemaSnapshot"
+	// DbSelectServiceWriteSchemaMigrationProcedure is the procedure name of the DbSelectService's
+	// WriteSchemaMigration RPC.
+	DbSelectServiceWriteSchemaMigrationProcedure = "/dbselect.v1.DbSelectService/WriteSchemaMigration"
 	// DbSelectServiceAssessSchemaChangesProcedure is the procedure name of the DbSelectService's
 	// AssessSchemaChanges RPC.
 	DbSelectServiceAssessSchemaChangesProcedure = "/dbselect.v1.DbSelectService/AssessSchemaChanges"
@@ -561,6 +564,13 @@ var (
 			StreamType: connect.StreamTypeUnary,
 			Schema:     v1.File_dbselect_v1_dbselect_service_proto.Services().ByName("DbSelectService").Methods().ByName("SaveSchemaSnapshot"),
 			Procedure:  DbSelectServiceSaveSchemaSnapshotProcedure,
+		}
+	})
+	dbSelectServiceWriteSchemaMigrationSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_dbselect_v1_dbselect_service_proto.Services().ByName("DbSelectService").Methods().ByName("WriteSchemaMigration"),
+			Procedure:  DbSelectServiceWriteSchemaMigrationProcedure,
 		}
 	})
 	dbSelectServiceAssessSchemaChangesSpec = sync.OnceValue(func() connect.Spec {
@@ -1061,6 +1071,9 @@ type DbSelectServiceClient interface {
 	// SaveSchemaSnapshot writes a schema's structure to a file on this machine, which a compare reads as a side
 	// (AIP-136).
 	SaveSchemaSnapshot(context.Context, *v1.SaveSchemaSnapshotRequest) (*v1.SaveSchemaSnapshotResponse, error)
+	// WriteSchemaMigration writes a compare's chosen differences as two SQL files on this machine: the up, which makes
+	// the target's structure the source's, and the down, which takes it back. It runs neither (AIP-136).
+	WriteSchemaMigration(context.Context, *v1.WriteSchemaMigrationRequest) (*v1.WriteSchemaMigrationResponse, error)
 	// AssessSchemaChanges says what ApplySchemaChanges, or AlterTable for one table, would lock, scan, and rewrite. It
 	// changes nothing (AIP-136).
 	AssessSchemaChanges(context.Context, *v1.AssessSchemaChangesRequest) (*v1.AssessSchemaChangesResponse, error)
@@ -1676,6 +1689,9 @@ type DbSelectServiceHandler interface {
 	// SaveSchemaSnapshot writes a schema's structure to a file on this machine, which a compare reads as a side
 	// (AIP-136).
 	SaveSchemaSnapshot(context.Context, *v1.SaveSchemaSnapshotRequest) (*v1.SaveSchemaSnapshotResponse, error)
+	// WriteSchemaMigration writes a compare's chosen differences as two SQL files on this machine: the up, which makes
+	// the target's structure the source's, and the down, which takes it back. It runs neither (AIP-136).
+	WriteSchemaMigration(context.Context, *v1.WriteSchemaMigrationRequest) (*v1.WriteSchemaMigrationResponse, error)
 	// AssessSchemaChanges says what ApplySchemaChanges, or AlterTable for one table, would lock, scan, and rewrite. It
 	// changes nothing (AIP-136).
 	AssessSchemaChanges(context.Context, *v1.AssessSchemaChangesRequest) (*v1.AssessSchemaChangesResponse, error)
@@ -1854,6 +1870,7 @@ func RegisterDbSelectServiceHandler(server *connect.Server, svc DbSelectServiceH
 		connect.Method{Spec: dbSelectServiceListDependenciesSpec(), Handler: adapter.listDependencies},
 		connect.Method{Spec: dbSelectServiceAssessDependentsSpec(), Handler: adapter.assessDependents},
 		connect.Method{Spec: dbSelectServiceSaveSchemaSnapshotSpec(), Handler: adapter.saveSchemaSnapshot},
+		connect.Method{Spec: dbSelectServiceWriteSchemaMigrationSpec(), Handler: adapter.writeSchemaMigration},
 		connect.Method{Spec: dbSelectServiceAssessSchemaChangesSpec(), Handler: adapter.assessSchemaChanges},
 		connect.Method{Spec: dbSelectServiceListDataTablesSpec(), Handler: adapter.listDataTables},
 		connect.Method{Spec: dbSelectServiceCompareDataSpec(), Handler: adapter.compareData},
@@ -2369,6 +2386,10 @@ func (UnimplementedDbSelectServiceHandler) AssessDependents(context.Context, *v1
 
 func (UnimplementedDbSelectServiceHandler) SaveSchemaSnapshot(context.Context, *v1.SaveSchemaSnapshotRequest) (*v1.SaveSchemaSnapshotResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "dbselect.v1.DbSelectService.SaveSchemaSnapshot is not implemented")
+}
+
+func (UnimplementedDbSelectServiceHandler) WriteSchemaMigration(context.Context, *v1.WriteSchemaMigrationRequest) (*v1.WriteSchemaMigrationResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "dbselect.v1.DbSelectService.WriteSchemaMigration is not implemented")
 }
 
 func (UnimplementedDbSelectServiceHandler) AssessSchemaChanges(context.Context, *v1.AssessSchemaChangesRequest) (*v1.AssessSchemaChangesResponse, error) {
@@ -2906,6 +2927,14 @@ func (c *dbSelectServiceClient) AssessDependents(ctx context.Context, req *v1.As
 func (c *dbSelectServiceClient) SaveSchemaSnapshot(ctx context.Context, req *v1.SaveSchemaSnapshotRequest) (*v1.SaveSchemaSnapshotResponse, error) {
 	var res v1.SaveSchemaSnapshotResponse
 	if err := c.client.CallUnary(ctx, dbSelectServiceSaveSchemaSnapshotSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *dbSelectServiceClient) WriteSchemaMigration(ctx context.Context, req *v1.WriteSchemaMigrationRequest) (*v1.WriteSchemaMigrationResponse, error) {
+	var res v1.WriteSchemaMigrationResponse
+	if err := c.client.CallUnary(ctx, dbSelectServiceWriteSchemaMigrationSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -3815,6 +3844,18 @@ func (h dbSelectServiceHandler) saveSchemaSnapshot(ctx context.Context, _ connec
 		return err
 	}
 	res, err := h.svc.SaveSchemaSnapshot(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h dbSelectServiceHandler) writeSchemaMigration(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.WriteSchemaMigrationRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.WriteSchemaMigration(ctx, &req)
 	if err != nil {
 		return err
 	}

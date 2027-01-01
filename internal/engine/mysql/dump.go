@@ -47,7 +47,7 @@ func (m *MySQL) SSHTunnel() *sshtunnel.Tunnel {
 	return m.tunnel
 }
 
-func (m *MySQL) mariaDB() bool {
+func (m *DB) mariaDB() bool {
 	return m.info.Engine == dbselectv1.Engine_ENGINE_MARIADB
 }
 

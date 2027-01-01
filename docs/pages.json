@@ -70,7 +70,7 @@
       {
         "slug": "schema-compare",
         "title": "Schema compare",
-        "description": "Compare two schemas of one database engine, see each difference, and apply the changes to the target or open them as SQL."
+        "description": "Compare two schemas of one database engine, see each difference, then apply the changes or save them as an up and a down migration."
       },
       {
         "slug": "data-compare",

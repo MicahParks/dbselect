@@ -373,6 +373,7 @@ const saveKinds = {
   dump: { title: "Save the dump as", files: "Database dumps" },
   export: { title: "Export the rows to", files: "Exported rows" },
   snapshot: { title: "Save the schema snapshot as", files: "Schema snapshots" },
+  migration: { title: "Save the migration as", files: "SQL files" },
 };
 
 // A file's extension as the page gives it for a save: a dot, then letters, digits, and dots, as ".sql.gz".

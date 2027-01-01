@@ -50,6 +50,11 @@ func (d *DB) objects(ctx context.Context, a *engine.Alterer, schema, name string
 			}
 			return "U", "", nil
 		}
+		if r := d.plan.Relation(name); r.GetKind() == dbselectv1.RelationKind_RELATION_KIND_VIEW {
+			return "V", d.plan.Source(name).GetDefinition(), nil
+		} else if r != nil {
+			return "U", "", nil
+		}
 		var objectType, definition string
 		err := d.db.QueryRowContext(ctx, "SELECT RTRIM(type), COALESCE(OBJECT_DEFINITION(object_id), '') FROM sys.objects WHERE object_id = OBJECT_ID(@p1)", rel).Scan(&objectType, &definition)
 		if errors.Is(err, sql.ErrNoRows) {
@@ -71,6 +76,9 @@ func (d *DB) objects(ctx context.Context, a *engine.Alterer, schema, name string
 		}
 		if objectType != "V" {
 			return nil, errors.New("only a view's query can be replaced")
+		}
+		if d.plan != nil {
+			return []string{"ALTER VIEW " + rel + viewOptions(definition) + " AS\n" + strings.TrimRight(strings.TrimSpace(query), ";")}, nil
 		}
 		head, _, found := sqlsplit.CutWord(definition, sqlsplit.TSQL, "AS")
 		if !found {
@@ -173,7 +181,7 @@ func (d *DB) PlanSequence(_ context.Context, schema, name string, change *dbsele
 }
 
 func (d *DB) PlanCreateView(schema, name, query string) ([]engine.Statement, error) {
-	return []engine.Statement{engine.DDL("CREATE VIEW " + quote(schema, name) + " AS\n" + query)}, nil
+	return []engine.Statement{engine.DDL("CREATE VIEW " + quote(schema, name) + viewOptions(d.plan.Source(name).GetDefinition()) + " AS\n" + query)}, nil
 }
 
 func (d *DB) PlanDropView(schema, name string) ([]engine.Statement, error) {

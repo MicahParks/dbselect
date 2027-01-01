@@ -497,6 +497,16 @@ SELECT 2`,
 				{"SELECT 2", 122, 8},
 			},
 		},
+		"MySQL: DELIMITER sets the terminator to its line's end and is no statement": {
+			syntax: MySQL,
+			sql:    "SELECT 1;\n-- one\ndelimiter $$\nCREATE TRIGGER t BEFORE INSERT ON x FOR EACH ROW BEGIN SET NEW.a = 1; END\n$$\nDELIMITER ;\nSELECT delimiter FROM t; SELECT 2",
+			want: []Statement{
+				{"SELECT 1", 0, 8},
+				{"CREATE TRIGGER t BEFORE INSERT ON x FOR EACH ROW BEGIN SET NEW.a = 1; END", 30, 73},
+				{"SELECT delimiter FROM t", 119, 23},
+				{"SELECT 2", 144, 8},
+			},
+		},
 		"Firebird: SET TERM sets the terminator and is no statement": {
 			syntax: Firebird,
 			sql:    "SET TERM ^ ;\nCREATE TRIGGER t FOR x AS BEGIN NEW.a = 1; END^\nSET TERM ; ^\nSELECT 'a^b' FROM RDB$DATABASE; SELECT 2",

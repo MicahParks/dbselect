@@ -48,7 +48,7 @@ ORDER BY tc.CONSTRAINT_NAME, kcu.ORDINAL_POSITION`
 	mariaDBCheckTable = ` AND cc.TABLE_NAME = tc.TABLE_NAME`
 
 	indexesSQL = `
-SELECT INDEX_NAME, NON_UNIQUE, INDEX_TYPE, COALESCE(COLUMN_NAME, '(expression)')
+SELECT INDEX_NAME, NON_UNIQUE, INDEX_TYPE, COALESCE(COLUMN_NAME, '(expression)'), COALESCE(SUB_PART, 0), COALESCE(COLLATION, 'A') = 'D'
 FROM information_schema.STATISTICS
 WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ?
 ORDER BY INDEX_NAME, SEQ_IN_INDEX`
@@ -201,10 +201,12 @@ func (d *DB) Relation(ctx context.Context, schema, name string) (*dbselectv1.Rel
 	finish()
 
 	var index *dbselectv1.Index
+	orders := map[string][]string{}
 	err = d.each(ctx, indexesSQL, target, func(rows *sql.Rows) error {
 		var indexName, method, columnName string
-		var nonUnique bool
-		if err := rows.Scan(&indexName, &nonUnique, &method, &columnName); err != nil {
+		var nonUnique, descends bool
+		var length int
+		if err := rows.Scan(&indexName, &nonUnique, &method, &columnName, &length, &descends); err != nil {
 			return err
 		}
 		if index == nil || index.GetName() != indexName {
@@ -217,6 +219,15 @@ func (d *DB) Relation(ctx context.Context, schema, name string) (*dbselectv1.Rel
 			r.SetIndexes(append(r.GetIndexes(), index))
 		}
 		index.SetColumns(append(index.GetColumns(), columnName))
+		order := ""
+		// A spatial index reads as one of the first 32 bytes, which no statement says.
+		if length > 0 && method != "SPATIAL" {
+			order = fmt.Sprintf("(%d)", length)
+		}
+		if descends {
+			order += " DESC"
+		}
+		orders[indexName] = append(orders[indexName], order)
 		if index.GetPrimary() {
 			r.SetPrimaryKey(index.GetColumns())
 		}
@@ -226,23 +237,32 @@ func (d *DB) Relation(ctx context.Context, schema, name string) (*dbselectv1.Rel
 		return nil, fmt.Errorf("failed to describe indexes: %w", err)
 	}
 	for _, index := range r.GetIndexes() {
-		index.SetDefinition(indexDefinition(index))
+		index.SetDefinition(indexDefinition(index, orders[index.GetName()]))
 	}
 
+	type trigger struct{ name, timing, event, statement string }
+	var triggers []trigger
 	err = d.each(ctx, triggersSQL, target, func(rows *sql.Rows) error {
-		var triggerName, timing, event, statement string
-		if err := rows.Scan(&triggerName, &timing, &event, &statement); err != nil {
+		var t trigger
+		if err := rows.Scan(&t.name, &t.timing, &t.event, &t.statement); err != nil {
 			return err
 		}
-		r.SetTriggers(append(r.GetTriggers(), dbselectv1.Trigger_builder{
-			Name:       proto.String(triggerName),
-			Definition: proto.String(triggerDefinition(schema, name, triggerName, timing, event, statement)),
-			Enabled:    proto.Bool(true),
-		}.Build()))
+		triggers = append(triggers, t)
 		return nil
 	})
 	if err != nil {
 		return nil, fmt.Errorf("failed to describe triggers: %w", err)
+	}
+	for _, t := range triggers {
+		statement, err := d.triggerBody(ctx, schema, t.name, t.statement)
+		if err != nil {
+			return nil, err
+		}
+		r.SetTriggers(append(r.GetTriggers(), dbselectv1.Trigger_builder{
+			Name:       proto.String(t.name),
+			Definition: proto.String(triggerDefinition(schema, name, t.name, t.timing, t.event, statement)),
+			Enabled:    proto.Bool(true),
+		}.Build()))
 	}
 
 	show := "SHOW CREATE TABLE "
@@ -357,8 +377,13 @@ func enumLabels(columnType string) []string {
 	}
 }
 
-func indexDefinition(i *dbselectv1.Index) string {
-	columns := "(" + dialect.Columns(i.GetColumns()) + ") USING " + strings.ToUpper(i.GetMethod())
+// indexDefinition is the index as a table's definition has it, orders what follows each of its columns.
+func indexDefinition(i *dbselectv1.Index, orders []string) string {
+	parts := make([]string, len(i.GetColumns()))
+	for n, c := range i.GetColumns() {
+		parts[n] = quote(c) + orders[n]
+	}
+	columns := "(" + strings.Join(parts, ", ") + ") USING " + strings.ToUpper(i.GetMethod())
 	switch {
 	case i.GetPrimary():
 		return "PRIMARY KEY " + columns

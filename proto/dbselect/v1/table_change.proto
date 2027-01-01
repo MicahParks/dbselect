@@ -58,6 +58,8 @@ message IndexSpec {
   bool unique = 3;
   // include are the columns the index holds beside its own, where the engine has such an index.
   repeated string include = 4;
+  // descending are those of columns that the index has in descending order.
+  repeated string descending = 5;
 }
 
 // TableChange is one change to a table's or a view's structure.
@@ -131,6 +133,8 @@ message TableSpec {
   repeated string primary_key = 2;
   // options set the engine's create options; one left out takes its default.
   repeated CreateOptionValue options = 3;
+  // primary_key_name is the key's name, empty for one the database gives.
+  string primary_key_name = 4;
 }
 
 // CreateOption is one setting of New table beyond its columns and key, as an engine declares it.

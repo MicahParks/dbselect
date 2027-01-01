@@ -122,6 +122,19 @@ export function CompareFrame({
       }),
     () => sourceSelect.current?.focus(),
   );
+  /** intoFile moves the compare to a snapshot as its target, which is of no workspace. */
+  const intoFile = (path: string, from: Pick<Picked, "source" | "sourceSchema" | "file">) =>
+    onPick({ ...from, target: "", targetSchema: "", targetFile: path });
+  const targets = useFilePick(
+    (_, path) =>
+      intoFile(path, {
+        source: source?.id ?? "",
+        sourceSchema: comparison.sourceSchema,
+        ...(file?.kind.target ? { file: { format: file.kind.format, path: file.path } } : {}),
+      }),
+    () => sourceSelect.current?.focus(),
+    true,
+  );
   // A command that compares with a file opens the tab with the question already asked, once.
   const navigate = useNavigate();
   const location = useLocation();
@@ -148,14 +161,14 @@ export function CompareFrame({
     (file?.kind.target ?? true);
   const swap =
     onSwap ??
-    (() =>
-      source &&
-      onPick({
-        source: connection.id,
-        sourceSchema: comparison.targetSchema,
-        target: source.id,
-        targetSchema: comparison.sourceSchema,
-      }));
+    (() => {
+      const from = { source: connection.id, sourceSchema: comparison.targetSchema };
+      if (file) {
+        intoFile(file.path, from);
+      } else if (source) {
+        onPick({ ...from, target: source.id, targetSchema: comparison.sourceSchema });
+      }
+    });
 
   useCommands((): Command[] => [
     ...(file
@@ -212,6 +225,7 @@ export function CompareFrame({
         fileSchemas={fileSchemas}
         sourceSelect={sourceSelect}
         onFile={view === "structure" ? files.ask : undefined}
+        onTargetFile={view === "structure" ? targets.ask : undefined}
         peers={frame.peers}
         sourceSchemas={sourceSchemas}
         targetSchemas={frame.targetSchemas}
@@ -224,6 +238,7 @@ export function CompareFrame({
       />
       {typeof children === "function" ? children(files.ask) : children}
       {files.dialog}
+      {targets.dialog}
     </div>
   );
 }

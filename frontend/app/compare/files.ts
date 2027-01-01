@@ -199,7 +199,7 @@ export interface SourceKind {
   extensions: string[];
   /** pick is the OS file dialog's kind. */
   pick: FileKind;
-  /** target is a kind Apply could write to; the others are only ever the source. */
+  /** target is a kind that may be the target too, which the compare writes a migration for and applies nothing to. */
   target: boolean;
   /** whole is a kind that holds all of a schema, so what it lacks is a drop. */
   whole: boolean;
@@ -224,7 +224,7 @@ export const sourceKinds: SourceKind[] = [
     item: "A schema snapshot…",
     extensions: [".schema.json"],
     pick: "snapshot",
-    target: false,
+    target: true,
     whole: true,
   },
 ];
@@ -247,7 +247,7 @@ export function fileName(path: string): string {
 }
 
 /** sourceFile is the file a comparison names, or nothing where its source is a schema. */
-export function sourceFile(c: Comparison): SourceFile | undefined {
+export function sourceFile(c: Pick<Comparison, "file">): SourceFile | undefined {
   return c.file === undefined
     ? undefined
     : {
@@ -256,4 +256,50 @@ export function sourceFile(c: Comparison): SourceFile | undefined {
         name: fileName(c.file.path),
         schema: c.file.schema,
       };
+}
+
+/** snapshotFile is the schema snapshot at a path. */
+export function snapshotFile(path: string): SourceFile {
+  return { kind: sourceKind("snapshot"), path, name: fileName(path) };
+}
+
+/** FileComparison is a compare whose target is a schema snapshot, and whose source is another or an open connection's schema. */
+export interface FileComparison {
+  /** target is the snapshot's path, and file the source's, empty where it is a schema. */
+  target: string;
+  file: string;
+  source: string;
+  sourceSchema: string;
+}
+
+/**
+ * fileCompareHref is a compare with a file as its target, which is of no connection's workspace: two files are
+ * compared with nothing open.
+ */
+export function fileCompareHref(c: FileComparison): string {
+  const query = new URLSearchParams();
+  for (const [key, value] of [
+    ["target", c.target],
+    ["snapshot", c.file],
+    ["source", c.file === "" ? c.source : ""],
+    ["from", c.file === "" ? c.sourceSchema : ""],
+  ] as const) {
+    if (value !== "") {
+      query.set(key, value);
+    }
+  }
+  const text = query.toString();
+  return `/compare${text === "" ? "" : `?${text}`}`;
+}
+
+/** fileComparisonOf is the comparison the query of a compare of files names. */
+export function fileComparisonOf(search: string): FileComparison {
+  const query = new URLSearchParams(search);
+  const file = query.get("snapshot") ?? "";
+  return {
+    target: query.get("target") ?? "",
+    file,
+    source: file === "" ? (query.get("source") ?? "") : "",
+    sourceSchema: file === "" ? (query.get("from") ?? "") : "",
+  };
 }

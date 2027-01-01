@@ -54,13 +54,11 @@ func testAlterKeeps(t *testing.T, db *DB, mariaDB bool) {
 		"a type that is not text": {Column: "code", Changes: change(et.Retype("code", "varbinary(40)")), Want: "varbinary(40) NOT NULL DEFAULT 'x' COMMENT 'a code'"},
 		"a new default":           {Column: "seen", Changes: change(et.SetDefault("seen", zero)), Want: "timestamp NULL DEFAULT " + zero + " ON UPDATE " + seen + " COMMENT 'when'"},
 		"a type and a default":    {Column: "seen", Changes: change(et.Retype("seen", "timestamp"), et.SetDefault("seen", zero)), Want: "timestamp NULL DEFAULT " + zero + " ON UPDATE " + seen + " COMMENT 'when'"},
+		"no default":              {Column: "seen", Changes: change(et.SetDefault("seen", "")), Want: "timestamp NULL DEFAULT NULL ON UPDATE " + seen + " COMMENT 'when'"},
 		"an invisible column":     {Column: "hidden", Changes: change(et.Retype("hidden", "bigint")), Want: big + " DEFAULT " + expression + " " + hidden},
 		"a generated column":      {Column: "total", Changes: change(et.Retype("total", "bigint")), Want: big + " GENERATED ALWAYS AS " + generated + " STORED COMMENT 'one more'"},
 	}
-	if mariaDB {
-		tests["no default"] = et.Kept{Column: "seen", Changes: change(et.SetDefault("seen", "")), Want: "timestamp NULL DEFAULT NULL ON UPDATE " + seen + " COMMENT 'when'"}
-	} else {
-		tests["no default"] = et.Kept{Column: "seen", Changes: change(et.SetDefault("seen", "")), Want: "timestamp NULL ON UPDATE " + seen + " COMMENT 'when'"}
+	if !mariaDB {
 		tests["a generated column that takes no NULL"] = et.Kept{Column: "total", Changes: change(et.SetNullable("total", false)),
 			Want: "int GENERATED ALWAYS AS " + generated + " STORED NOT NULL COMMENT 'one more'"}
 	}

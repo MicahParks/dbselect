@@ -253,6 +253,9 @@ func ReadSnapshot(f *snapshot.File) *SchemaSnapshot {
 			MinValue: new(s.Min), MaxValue: new(s.Max), Cache: new(s.Cache), Cycle: new(s.Cycle), OwnedBy: new(s.OwnedBy),
 		}.Build())
 	}
+	for _, e := range f.Enums {
+		out.Enums = append(out.Enums, dbselectv1.EnumType_builder{Name: new(e.Name), Labels: e.Labels}.Build())
+	}
 	for _, r := range f.Routines {
 		out.Routines = append(out.Routines, routineOf(f, r))
 	}
@@ -350,8 +353,9 @@ func gaps(f *snapshot.File) []*dbselectv1.SnapshotGap {
 // SnapshotHead is what a snapshot says of itself, beside a schema of version's server.
 func SnapshotHead(f *snapshot.File, engineName, version string, words SnapshotWords) *dbselectv1.SnapshotHead {
 	other := words.Major > 0 && f.ServerVersion != "" && version != "" && VersionNumbers(f.ServerVersion, words.Major) != VersionNumbers(version, words.Major)
+	database, _ := ByName(f.Engine)
 	return dbselectv1.SnapshotHead_builder{
-		Engine: new(engineName), ServerVersion: new(f.ServerVersion), Schema: new(f.Schema), TakenTime: timestamppb.New(f.Taken), OtherVersion: new(other), Unread: gaps(f),
+		Engine: new(engineName), Database: database.Enum(), ServerVersion: new(f.ServerVersion), Schema: new(f.Schema), TakenTime: timestamppb.New(f.Taken), OtherVersion: new(other), Unread: gaps(f),
 	}.Build()
 }
 
@@ -368,12 +372,36 @@ func VersionNumbers(version string, numbers int) string {
 func CompareSnapshot(source *snapshot.File, target *SchemaSnapshot, c Comparison, words SnapshotWords, held FileWords) (differences []*dbselectv1.SchemaDifference, absent []*dbselectv1.SchemaFileAbsence, uncompared []*dbselectv1.UncomparedRoutine) {
 	from, to := ReadSnapshot(source), cloneSchema(target)
 	absent = unread(source, from, to)
-	differences, uncompared = Compare(from, to, c), UncomparedRoutines(from, to)
+	return compareHeld(from, to, c, words, held), absent, UncomparedRoutines(from, to)
+}
+
+// CompareSnapshots compares two files' schemas as CompareSnapshot does. What either did not read is taken out of both,
+// and named by the side whose file lacks it.
+func CompareSnapshots(source, target *snapshot.File, c Comparison, words SnapshotWords, held FileWords) *SnapshotsCompared {
+	out := &SnapshotsCompared{Source: ReadSnapshot(source), Target: ReadSnapshot(target)}
+	out.SourceAbsent = unread(source, out.Source, out.Target)
+	out.TargetAbsent = unread(target, out.Target, out.Source)
+	out.Differences = compareHeld(out.Source, out.Target, c, words, held)
+	out.Uncompared = UncomparedRoutines(out.Source, out.Target)
+	return out
+}
+
+// SnapshotsCompared are two files' schemas without what either did not read, and their differences.
+type SnapshotsCompared struct {
+	Source, Target             *SchemaSnapshot
+	Differences                []*dbselectv1.SchemaDifference
+	SourceAbsent, TargetAbsent []*dbselectv1.SchemaFileAbsence
+	Uncompared                 []*dbselectv1.UncomparedRoutine
+}
+
+// compareHeld is Compare with each change held to what the source's text may be.
+func compareHeld(from, to *SchemaSnapshot, c Comparison, words SnapshotWords, held FileWords) []*dbselectv1.SchemaDifference {
+	differences := Compare(from, to, c)
 	relations := map[string]*dbselectv1.RelationDetails{}
 	for _, r := range from.Relations {
 		relations[r.GetName()] = r
 	}
-	h := holder{syntax: words.Syntax, words: held, schema: target.Schema}
+	h := holder{syntax: words.Syntax, words: held, schema: to.Schema}
 	for _, d := range differences {
 		if !d.HasChange() {
 			continue
@@ -383,11 +411,11 @@ func CompareSnapshot(source *snapshot.File, target *SchemaSnapshot, c Comparison
 			d.SetReason(err.Error() + ", so it is made by hand")
 		}
 	}
-	return differences, absent, uncompared
+	return differences
 }
 
 func cloneSchema(s *SchemaSnapshot) *SchemaSnapshot {
-	return &SchemaSnapshot{Schema: s.Schema, Relations: slices.Clone(s.Relations), Sequences: slices.Clone(s.Sequences), Routines: s.Routines}
+	return &SchemaSnapshot{Schema: s.Schema, Relations: slices.Clone(s.Relations), Sequences: slices.Clone(s.Sequences), Enums: s.Enums, Routines: s.Routines}
 }
 
 // unread takes what a file did not read out of its own schema and the other's, and names what the other has of it.
@@ -610,6 +638,13 @@ func (h holder) closed(text string) ([]sqlsplit.Token, error) {
 		return nil, errUnclosed
 	}
 	return tokens, nil
+}
+
+// Closed is an error for a piece of SQL that does not end where it seems to: a file's, before it is spliced into a
+// statement.
+func Closed(text string, syntax sqlsplit.Syntax) error {
+	_, err := holder{syntax: syntax}.closed(text)
+	return err
 }
 
 // placeWords end a column's default: what follows is another clause of the column's, or of the statement.

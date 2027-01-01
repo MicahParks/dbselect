@@ -216,7 +216,7 @@ export function StructureView({ frame }: { frame: Frame }) {
               }
             >
               {file.kind.whole
-                ? `Every table, view, sequence, ${ROUTINES} is as the file holds it. The tables' columns, keys, checks, indexes, triggers, and comments are the same too. Enum types are not compared.`
+                ? `Every table, view, sequence, ${ROUTINES} is as the file holds it. The tables' columns, keys, checks, indexes, triggers, and comments are the same too.`
                 : report.leftOut.length + report.notes.length === 0 && (
                     <NotInFile report={report} targetName={targetName} />
                   )}
@@ -251,6 +251,18 @@ export function StructureView({ frame }: { frame: Frame }) {
             comparing={compare.isFetching}
             onCompare={() => compare.refetch()}
             source={source && { connectionId: source.id, schema: sourceSchema }}
+            side={
+              source
+                ? {
+                    side: {
+                      case: "live",
+                      value: { connectionId: source.id, schema: sourceSchema },
+                    },
+                  }
+                : file?.kind.format === "snapshot"
+                  ? { side: { case: "snapshot", value: { path: file.path } } }
+                  : undefined
+            }
             fromFile={
               file && report
                 ? {

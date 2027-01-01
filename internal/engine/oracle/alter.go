@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
@@ -50,6 +51,12 @@ type alteredColumn struct {
 }
 
 func (d *DB) alteredColumn(ctx context.Context, schema, table, name string) (alteredColumn, error) {
+	if d.plan != nil {
+		if c, ok := d.plannedColumn(table, name); ok {
+			return c, nil
+		}
+		return alteredColumn{}, sql.ErrNoRows
+	}
 	// DEFAULT ON NULL FOR INSERT AND UPDATE is 23ai's.
 	onUpdate := "'NO'"
 	if d.major >= 23 {
@@ -70,6 +77,28 @@ func (d *DB) alteredColumn(ctx context.Context, schema, table, name string) (alt
 		c.onNull = "DEFAULT ON NULL "
 	}
 	return c, nil
+}
+
+const keyedSQL = `SELECT COUNT(*) FROM all_constraints c
+JOIN all_cons_columns cc ON cc.owner = c.owner AND cc.constraint_name = c.constraint_name AND cc.table_name = c.table_name
+WHERE c.owner = :1 AND c.table_name = :2 AND c.constraint_type = 'P' AND cc.column_name = :3`
+
+// ofPrimaryKey reports a column of its table's primary key.
+func (d *DB) ofPrimaryKey(ctx context.Context, schema, table, column string) (bool, error) {
+	if d.plan != nil {
+		return slices.Contains(d.plan.Relation(table).GetPrimaryKey(), column), nil
+	}
+	var n int
+	if err := d.db.QueryRowContext(ctx, keyedSQL, schema, table, column).Scan(&n); err != nil {
+		return false, fmt.Errorf("failed to read the table's primary key: %w", err)
+	}
+	return n > 0, nil
+}
+
+// takesNull makes a column take NULL, and finds no refusal in one that does: where NOT NULL was its primary key's and
+// not its own, it went with the key.
+func takesNull(rel, column string) string {
+	return "BEGIN\n  EXECUTE IMMEDIATE " + engine.Literal("ALTER TABLE "+rel+" MODIFY ("+quote(column)+" NULL)") + ";\nEXCEPTION WHEN OTHERS THEN\n  IF SQLCODE != -1451 THEN RAISE; END IF;\nEND;"
 }
 
 // PlanAlter plans changes Oracle commits one at a time. An index and a key live in the table's schema, and a
@@ -125,6 +154,17 @@ func (d *DB) PlanAlter(ctx context.Context, schema, name string, changes []*dbse
 			if c.HasNullable() {
 				switch {
 				case c.GetNullable() && !column.nullable:
+					keyed, err := d.ofPrimaryKey(ctx, schema, name, engine.NameNow(changes, c))
+					if err != nil {
+						return nil, err
+					}
+					if keyed {
+						var out []string
+						if len(parts) > 0 {
+							out = append(out, "ALTER TABLE "+rel+" MODIFY ("+quote(c.GetName())+" "+strings.Join(parts, " ")+")")
+						}
+						return append(out, takesNull(rel, c.GetName())), nil
+					}
 					parts = append(parts, "NULL")
 				case !c.GetNullable() && column.nullable:
 					parts = append(parts, "NOT NULL")
@@ -143,7 +183,11 @@ func (d *DB) PlanAlter(ctx context.Context, schema, name string, changes []*dbse
 		},
 	}
 	d.objects(ctx, &a, schema, name)
-	return a.Plan(changes)
+	stmts, err := a.Plan(changes)
+	if d.plan != nil {
+		stmts = d.lookedUp(schema, name, stmts)
+	}
+	return stmts, err
 }
 
 func (d *DB) PlanCreate(schema, name string, table *dbselectv1.TableSpec) ([]engine.Statement, error) {

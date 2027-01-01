@@ -201,6 +201,16 @@ func (d *MySQL) readRoutines(ctx context.Context, schema, routineType, name stri
 	}
 	for _, r := range out {
 		if r.GetUnreadable() == "" {
+			if text := texts[r.GetId()]; misread(text.body) {
+				routineType, name, _ := strings.Cut(r.GetId(), " ")
+				made, err := d.showCreate(ctx, schema, routineType, name)
+				if err != nil {
+					return nil, err
+				}
+				if body, ok := bodyIn(made.source, text.body); ok {
+					text.body = body
+				}
+			}
 			r.SetSource(assembled(r, texts[r.GetId()]))
 		}
 	}

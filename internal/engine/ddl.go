@@ -132,10 +132,19 @@ func (d Dialect) ColumnDefinition(c *dbselectv1.ColumnSpec) (string, error) {
 	parts := []string{d.Quote(c.GetName()), strings.TrimSpace(c.GetDataType())}
 	// Oracle takes a default only before a constraint; the other engines take either order.
 	if strings.TrimSpace(c.GetDefaultValue()) != "" {
-		parts = append(parts, "DEFAULT "+strings.TrimSpace(c.GetDefaultValue()))
+		clause := "DEFAULT " + strings.TrimSpace(c.GetDefaultValue())
+		if d.DefaultName != nil {
+			if name := d.DefaultName(c.GetName()); name != "" {
+				clause = "CONSTRAINT " + d.Quote(name) + " " + clause
+			}
+		}
+		parts = append(parts, clause)
 	}
-	if !c.GetNullable() {
+	switch {
+	case !c.GetNullable():
 		parts = append(parts, "NOT NULL")
+	case d.SaysNull != nil && d.SaysNull(c.GetDataType()):
+		parts = append(parts, "NULL")
 	}
 	return strings.Join(parts, " "), nil
 }
@@ -199,7 +208,11 @@ func (d Dialect) CreateTable(rel string, t *dbselectv1.TableSpec, clauses ...str
 		lines = append(lines, "  "+definition)
 	}
 	if len(t.GetPrimaryKey()) > 0 {
-		lines = append(lines, "  PRIMARY KEY ("+d.Columns(t.GetPrimaryKey())+")")
+		key := "PRIMARY KEY (" + d.Columns(t.GetPrimaryKey()) + ")"
+		if t.GetPrimaryKeyName() != "" {
+			key = "CONSTRAINT " + d.Quote(t.GetPrimaryKeyName()) + " " + key
+		}
+		lines = append(lines, "  "+key)
 	}
 	for _, clause := range clauses {
 		lines = append(lines, "  "+clause)
@@ -500,7 +513,13 @@ func CreateIndex(unique bool) string {
 
 // IndexColumns is what follows an index's table: its columns, and those it only holds.
 func IndexColumns(d Dialect, index *dbselectv1.IndexSpec) string {
-	columns := " (" + d.Columns(index.GetColumns()) + ")"
+	parts := make([]string, len(index.GetColumns()))
+	for i, c := range index.GetColumns() {
+		if parts[i] = d.Quote(c); slices.Contains(index.GetDescending(), c) {
+			parts[i] += " DESC"
+		}
+	}
+	columns := " (" + strings.Join(parts, ", ") + ")"
 	if len(index.GetInclude()) > 0 {
 		columns += " INCLUDE (" + d.Columns(index.GetInclude()) + ")"
 	}

@@ -130,6 +130,14 @@ func (d *PostgreSQL) PlanChangedRoutine(ctx context.Context, was *dbselectv1.Rou
 	if !c.GetRemake() {
 		return []engine.Statement{alone(p.Replacing(ident(schema)))}, nil
 	}
+	target := p.Kind + " " + signature(schema, was)
+	stmts := []engine.Statement{engine.DDL("DROP " + target), alone(p.Creating(ident(schema)))}
+	if d.plan != nil {
+		if was.GetComment() != "" {
+			stmts = append(stmts, engine.DDL("COMMENT ON "+target+" IS "+engine.Literal(was.GetComment())))
+		}
+		return stmts, nil
+	}
 	var old kept
 	var fresh []grant
 	err = d.trial(ctx, func(tx pgx.Tx) (err error) {
@@ -145,8 +153,6 @@ func (d *PostgreSQL) PlanChangedRoutine(ctx context.Context, was *dbselectv1.Rou
 	if old.ungranted {
 		old.grants = []grant{{}}
 	}
-	target := p.Kind + " " + signature(schema, was)
-	stmts := []engine.Statement{engine.DDL("DROP " + target), alone(p.Creating(ident(schema)))}
 	return append(stmts, putBack(target, old, fresh, was.GetComment())...), nil
 }
 

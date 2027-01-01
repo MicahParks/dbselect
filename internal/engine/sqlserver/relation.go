@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 
+	mssql "github.com/microsoft/go-mssqldb"
 	"google.golang.org/protobuf/proto"
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
@@ -258,9 +259,13 @@ func (d *DB) Relation(ctx context.Context, schema, name string) (*dbselectv1.Rel
 	if err != nil {
 		return nil, fmt.Errorf("failed to describe indexes: %w", err)
 	}
+	ordered, err := d.columnstoreOrder(ctx, r.GetIndexes(), id)
+	if err != nil {
+		return nil, err
+	}
 	rel := quote(schema, name)
 	for _, index := range r.GetIndexes() {
-		index.SetDefinition(indexDefinition(rel, index, descending[index.GetName()], filters[index.GetName()]))
+		index.SetDefinition(indexDefinition(rel, index, descending[index.GetName()], ordered[index.GetName()], filters[index.GetName()]))
 	}
 
 	err = d.each(ctx, triggersSQL, target, func(rows *sql.Rows) error {
@@ -329,7 +334,41 @@ func unreadable(hidden map[string]bool) string {
 	return "This login may not read the expressions of the table's " + strings.Join(parts, separator) + ": it needs VIEW DEFINITION on the table."
 }
 
-func indexDefinition(rel string, i *dbselectv1.Index, descending []string, filter string) string {
+// columnstoreOrderSQL reads what SQL Server 2022 added: an earlier one has no such column.
+const columnstoreOrderSQL = `
+SELECT i.name, COL_NAME(ic.object_id, ic.column_id)
+FROM sys.index_columns ic
+JOIN sys.indexes i ON i.object_id = ic.object_id AND i.index_id = ic.index_id
+WHERE ic.object_id = @p1 AND ic.column_store_order_ordinal > 0
+ORDER BY i.name, ic.column_store_order_ordinal`
+
+// noColumn is the server's refusal of a column that is not there.
+const noColumn = 207
+
+// columnstoreOrder is the columns each columnstore index is ordered by.
+func (d *DB) columnstoreOrder(ctx context.Context, indexes []*dbselectv1.Index, table int64) (map[string][]string, error) {
+	if !slices.ContainsFunc(indexes, func(i *dbselectv1.Index) bool { return strings.HasSuffix(i.GetMethod(), "columnstore") }) {
+		return nil, nil
+	}
+	ordered := map[string][]string{}
+	err := d.each(ctx, columnstoreOrderSQL, []any{table}, func(rows *sql.Rows) error {
+		var index, column string
+		if err := rows.Scan(&index, &column); err != nil {
+			return err
+		}
+		ordered[index] = append(ordered[index], column)
+		return nil
+	})
+	if refused := (mssql.Error{}); errors.As(err, &refused) && refused.Number == noColumn {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("failed to describe the columnstore indexes: %w", err)
+	}
+	return ordered, nil
+}
+
+func indexDefinition(rel string, i *dbselectv1.Index, descending, ordered []string, filter string) string {
 	method := strings.ToUpper(i.GetMethod())
 	columns := ""
 	if len(i.GetColumns()) > 0 {
@@ -344,6 +383,9 @@ func indexDefinition(rel string, i *dbselectv1.Index, descending []string, filte
 	}
 	if len(i.GetInclude()) > 0 {
 		columns += " INCLUDE (" + dialect.Columns(i.GetInclude()) + ")"
+	}
+	if len(ordered) > 0 {
+		columns += " ORDER (" + dialect.Columns(ordered) + ")"
 	}
 	if i.GetPrimary() {
 		return "PRIMARY KEY " + method + columns

@@ -106,6 +106,9 @@ service DbSelectService {
   // SaveSchemaSnapshot writes a schema's structure to a file on this machine, which a compare reads as a side
   // (AIP-136).
   rpc SaveSchemaSnapshot(SaveSchemaSnapshotRequest) returns (SaveSchemaSnapshotResponse);
+  // WriteSchemaMigration writes a compare's chosen differences as two SQL files on this machine: the up, which makes
+  // the target's structure the source's, and the down, which takes it back. It runs neither (AIP-136).
+  rpc WriteSchemaMigration(WriteSchemaMigrationRequest) returns (WriteSchemaMigrationResponse);
   // AssessSchemaChanges says what ApplySchemaChanges, or AlterTable for one table, would lock, scan, and rewrite. It
   // changes nothing (AIP-136).
   rpc AssessSchemaChanges(AssessSchemaChangesRequest) returns (AssessSchemaChangesResponse);
@@ -869,6 +872,9 @@ message CompareSchemasRequest {
     SnapshotFile snapshot = 4;
   }
   SchemaRef target = 2;
+  // target_snapshot is a file in place of target, which the source, live or a snapshot, is compared with. Nothing
+  // can be applied to it.
+  SnapshotFile target_snapshot = 5;
 }
 
 message CompareSchemasResponse {
@@ -877,6 +883,29 @@ message CompareSchemasResponse {
   SchemaFileReport file = 2;
   // uncompared are the routines of either side that are not compared.
   repeated UncomparedRoutine uncompared = 3;
+  // target_file is what was read of a target that is a file.
+  SchemaFileReport target_file = 4;
+}
+
+message WriteSchemaMigrationRequest {
+  SchemaSide source = 1;
+  SchemaSide target = 2;
+  // difference_ids are the chosen differences, as CompareSchemas of the same sides names them. One that is no longer
+  // there, or that the app does not apply, is refused.
+  repeated string difference_ids = 3;
+  // up_path and down_path are the files' full paths.
+  string up_path = 4;
+  string down_path = 5;
+  // overwrite_up and overwrite_down replace a file that is there, which only the OS's save dialog may ask for.
+  bool overwrite_up = 6;
+  bool overwrite_down = 7;
+  // validate_only returns both files' text and writes neither (AIP-163).
+  bool validate_only = 8;
+}
+
+message WriteSchemaMigrationResponse {
+  MigrationFile up = 1;
+  MigrationFile down = 2;
 }
 
 message SaveSchemaSnapshotRequest {

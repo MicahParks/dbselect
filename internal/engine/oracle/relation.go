@@ -133,6 +133,18 @@ type columnInfo struct {
 
 func (d *DB) lookup(ctx context.Context, schema, name string) (relationInfo, error) {
 	var r relationInfo
+	if d.plan != nil {
+		planned := d.plan.Relation(name)
+		if planned == nil {
+			return r, fmt.Errorf("%w: %s.%s", engine.ErrRelationNotFound, schema, name)
+		}
+		for kind, is := range relationKinds {
+			if is == planned.GetKind() {
+				r.kind = kind
+			}
+		}
+		return r, nil
+	}
 	var comment, iot, movement sql.NullString
 	var temporary string
 	var external int
@@ -330,9 +342,14 @@ func (d *DB) indexes(ctx context.Context, schema, name string, target []any) ([]
 	var out []*dbselectv1.Index
 	var index *dbselectv1.Index
 	var owner string
+	var descending []bool
 	finish := func() {
 		if index != nil {
-			index.SetDefinition(indexDefinition(owner, rel, index))
+			index.SetDefinition(indexDefinition(owner, rel, index, descending))
+			// A column in descending order is an expression to Oracle, of the column alone.
+			if index.GetMethod() == "function-based normal" && !slices.ContainsFunc(index.GetColumns(), func(c string) bool { return !columnAlone.MatchString(c) }) {
+				index.SetMethod("normal")
+			}
 		}
 	}
 	err := d.each(ctx, indexesSQL, target, func(rows *sql.Rows) error {
@@ -344,7 +361,7 @@ func (d *DB) indexes(ctx context.Context, schema, name string, target []any) ([]
 		}
 		if index == nil || index.GetName() != indexName {
 			finish()
-			owner = indexOwner
+			owner, descending = indexOwner, nil
 			index = dbselectv1.Index_builder{
 				Name:    proto.String(indexName),
 				Unique:  proto.Bool(uniqueness == "UNIQUE"),
@@ -357,9 +374,7 @@ func (d *DB) indexes(ctx context.Context, schema, name string, target []any) ([]
 		if expression.Valid {
 			part = strings.TrimSpace(expression.String)
 		}
-		if descend == "DESC" && !expression.Valid {
-			part += " DESC"
-		}
+		descending = append(descending, descend == "DESC")
 		index.SetColumns(append(index.GetColumns(), part))
 		return nil
 	})
@@ -370,15 +385,21 @@ func (d *DB) indexes(ctx context.Context, schema, name string, target []any) ([]
 	return out, nil
 }
 
-// indexDefinition is the CREATE INDEX that makes the index, or the key it enforces. A part that is an expression
-// or ends DESC is written as it is.
-func indexDefinition(owner, rel string, i *dbselectv1.Index) string {
+// columnAlone is a column's name, as an index has it or as its expression quotes it.
+var columnAlone = regexp.MustCompile(`^("[^"]+"|[^"( ]+)$`)
+
+// indexDefinition is the CREATE INDEX that makes the index, or the key it enforces. A part that is an expression is
+// written as it is.
+func indexDefinition(owner, rel string, i *dbselectv1.Index, descending []bool) string {
 	parts := make([]string, len(i.GetColumns()))
 	for n, c := range i.GetColumns() {
 		if strings.ContainsAny(c, `"( `) {
 			parts[n] = c
 		} else {
 			parts[n] = quote(c)
+		}
+		if descending[n] {
+			parts[n] += " DESC"
 		}
 	}
 	columns := " (" + strings.Join(parts, ", ") + ")"
@@ -447,7 +468,8 @@ func (d *DB) describeColumns(ctx context.Context, schema, name string) ([]*dbsel
 			c.SetIdentity("identity")
 		case virtual == "YES":
 			c.SetGenerated(expression)
-		case expression != "":
+		// Oracle takes no default away: it is made NULL, as it is where there is none.
+		case expression != "" && !strings.EqualFold(expression, "NULL"):
 			c.SetDefaultValue(expression)
 		}
 		out = append(out, c)

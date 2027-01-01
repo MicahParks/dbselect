@@ -67,6 +67,8 @@ type Syntax struct {
 	// SetTerm takes isql's SET TERM x, which makes x the terminator in place of the semicolon and is no
 	// statement itself.
 	SetTerm bool
+	// Delimiter takes the mysql client's DELIMITER x, a line of its own, as SetTerm does.
+	Delimiter bool
 	// Ternary is a ? b : c, whose colon is no placeholder's.
 	Ternary bool
 
@@ -80,7 +82,7 @@ type Syntax struct {
 
 var (
 	PostgreSQL = Syntax{DollarQuotes: true, EscapeStrings: true, NestedComments: true, MetaCommands: true, SQLBodies: true}
-	MySQL      = Syntax{Backticks: true, BackslashEscapes: true, StringQuotes: true, HashComments: true, CodeInComments: true, Blocks: true}
+	MySQL      = Syntax{Backticks: true, BackslashEscapes: true, StringQuotes: true, HashComments: true, CodeInComments: true, Blocks: true, Delimiter: true}
 	SQLite     = Syntax{Backticks: true, Brackets: true, Blocks: true}
 	TSQL       = Syntax{Brackets: true, NestedComments: true, GoBatches: true, BatchPrograms: true, BatchBlocks: true}
 	Oracle     = Syntax{QQuotes: true, SlashUnits: true}
@@ -205,6 +207,12 @@ func divide(sql string, syntax Syntax, commands bool) ([]Item, error) {
 			case c == '_' || unicode.IsLetter(c):
 				j := wordEnd(r, i, syntax)
 				word := strings.ToUpper(string(r[i:j]))
+				if next := wholeWord(r, j); syntax.Delimiter && !token && word == "DELIMITER" && next != "" {
+					term = []rune(next)
+					end = i
+					i = skipLine(r, j)
+					break
+				}
 				if syntax.GoBatches && word == "GO" && aloneOnLine(r, i, j) {
 					end = i
 					i = skipLine(r, j)
@@ -682,6 +690,18 @@ func setTerm(text string) (string, bool) {
 		return "", false
 	}
 	return fields[2], true
+}
+
+// wholeWord is what stands between the spaces after r[:i] and the next, on the same line.
+func wholeWord(r []rune, i int) string {
+	for i < len(r) && (r[i] == ' ' || r[i] == '\t') {
+		i++
+	}
+	j := i
+	for j < len(r) && !unicode.IsSpace(r[j]) {
+		j++
+	}
+	return string(r[i:j])
 }
 
 // endsUnit reports a PSQL module's last END at r[:i]: the terminator or the text's end follows it, past comments.

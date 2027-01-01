@@ -3,6 +3,7 @@ edition = "2024";
 package dbselect.v1;
 
 import "dbselect/v1/catalog.proto";
+import "dbselect/v1/connection.proto";
 import "dbselect/v1/table_change.proto";
 import "google/protobuf/timestamp.proto";
 
@@ -23,6 +24,47 @@ message DbmlFile {
 message SnapshotFile {
   // path is the file's full path.
   string path = 1;
+}
+
+// SchemaSide is a side of a compare that a migration can be written of.
+message SchemaSide {
+  oneof side {
+    SchemaRef live = 1;
+    SnapshotFile snapshot = 2;
+  }
+}
+
+// MigrationFile is one of a migration's two files.
+message MigrationFile {
+  // path is empty where nothing was written.
+  string path = 1;
+  string sql = 2;
+  // statements are how many it runs.
+  uint32 statements = 3;
+  // gaps are what the file cannot do, or leaves to be done: its first lines say each.
+  repeated MigrationGap gaps = 4;
+}
+
+message MigrationGap {
+  MigrationGapKind kind = 1;
+  // text is a sentence.
+  string text = 2;
+}
+
+enum MigrationGapKind {
+  MIGRATION_GAP_KIND_UNSPECIFIED = 0;
+  // MIGRATION_GAP_KIND_LOST is rows, values, or a position that the file removes.
+  MIGRATION_GAP_KIND_LOST = 1;
+  // MIGRATION_GAP_KIND_NOT_RESTORED is what the other file removed and this one makes again without: its rows.
+  MIGRATION_GAP_KIND_NOT_RESTORED = 2;
+  // MIGRATION_GAP_KIND_BY_HAND is a difference the app does not write.
+  MIGRATION_GAP_KIND_BY_HAND = 3;
+  // MIGRATION_GAP_KIND_NOT_CHOSEN is a difference that was not among the chosen.
+  MIGRATION_GAP_KIND_NOT_CHOSEN = 4;
+  // MIGRATION_GAP_KIND_NOT_KEPT is a property that a change of its object sets back, and no snapshot holds.
+  MIGRATION_GAP_KIND_NOT_KEPT = 5;
+  // MIGRATION_GAP_KIND_REFUSED is a statement the database refuses while a row is in its way.
+  MIGRATION_GAP_KIND_REFUSED = 6;
 }
 
 // SchemaFileReport is what a compare read of a side's file, beside the differences.
@@ -53,6 +95,8 @@ message SnapshotHead {
   bool other_version = 5;
   // unread is what the login could not read when the snapshot was taken, none of it compared.
   repeated SnapshotGap unread = 6;
+  // database is the engine itself, unspecified for one this version does not know.
+  Engine database = 7;
 }
 
 // SnapshotGap is one thing a snapshot does not hold.
@@ -188,6 +232,7 @@ message SchemaChange {
     RoutineChange replace_routine = 11;
     // drop_routine is a routine's id: RoutineDetails.id.
     string drop_routine = 12;
+    string drop_enum = 13;
   }
 }
 

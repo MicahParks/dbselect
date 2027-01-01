@@ -3,14 +3,14 @@ package postgres
 import (
 	"testing"
 
+	"github.com/MicahParks/dbselect/internal/engine"
 	"github.com/MicahParks/dbselect/internal/engine/enginetest"
 )
 
 func TestCompare(t *testing.T) { eachServer(t, testCompare) }
 
-func testCompare(t *testing.T, url string) {
-	db := testDB(t, url).wrap()
-	enginetest.CompareSuite(t, enginetest.Comparing{
+func comparing(db engine.DB) enginetest.Comparing {
+	return enginetest.Comparing{
 		Source:       db,
 		Target:       db,
 		SourceSchema: "dbselect_cmp_a",
@@ -75,7 +75,12 @@ func testCompare(t *testing.T, url string) {
 			"CREATE VIEW {schema}.cmp_old_v AS SELECT id FROM {schema}.cmp_old",
 			"CREATE SEQUENCE {schema}.cmp_old_seq",
 		},
-	})
+	}
+}
+
+func testCompare(t *testing.T, url string) {
+	db := testDB(t, url).wrap()
+	enginetest.CompareSuite(t, comparing(db))
 	t.Run("kept snapshot", func(t *testing.T) {
 		enginetest.KeptSnapshot(t, db, "dbselect_kept", []string{"DROP SCHEMA IF EXISTS {schema} CASCADE"})
 	})

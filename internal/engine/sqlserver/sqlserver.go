@@ -80,6 +80,8 @@ type DB struct {
 	utf8 bool
 	// json is a server with the types json and vector.
 	json bool
+	// plan is what the planners read in the server's place: a file's.
+	plan *engine.Blueprint
 }
 
 var _ engine.DB = (*DB)(nil)

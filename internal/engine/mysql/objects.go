@@ -52,7 +52,9 @@ func (d *DB) objects(ctx context.Context, a *engine.Alterer, schema, name string
 			tableType := "BASE TABLE"
 			if _, view, ok := engine.Planned(ctx, schema, name); ok && view {
 				tableType = "VIEW"
-			} else if !ok {
+			} else if r := d.plan.Relation(name); r.GetKind() == dbselectv1.RelationKind_RELATION_KIND_VIEW {
+				tableType = "VIEW"
+			} else if !ok && r == nil {
 				if err := d.db.QueryRowContext(ctx, "SELECT TABLE_TYPE FROM information_schema.TABLES WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ?", schema, name).Scan(&tableType); err != nil {
 					return nil, relationError(err, schema, name)
 				}
@@ -70,6 +72,9 @@ func (d *DB) objects(ctx context.Context, a *engine.Alterer, schema, name string
 		return []string{"ALTER TABLE " + rel + " MODIFY COLUMN " + quote(column) + " " + columns.written[column]}, nil
 	}
 	a.ViewQuery = func(query string) ([]string, error) {
+		if d.plan != nil {
+			return []string{d.viewStatement("CREATE OR REPLACE ", schema, name, query)}, nil
+		}
 		var definition, check, security string
 		if err := d.db.QueryRowContext(ctx, viewSQL, schema, name).Scan(&definition, &check, &security); err != nil {
 			return nil, relationError(err, schema, name)
@@ -211,6 +216,9 @@ func (d *MariaDB) PlanSequence(_ context.Context, schema, name string, change *d
 }
 
 func (d *MySQL) PlanCreateView(schema, name, query string) ([]engine.Statement, error) {
+	if d.plan != nil {
+		return []engine.Statement{engine.DDL(d.viewStatement("CREATE ", schema, name, query))}, nil
+	}
 	return []engine.Statement{engine.DDL("CREATE VIEW " + quote(schema, name) + " AS\n" + query)}, nil
 }
 

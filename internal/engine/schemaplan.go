@@ -81,6 +81,11 @@ func PlanSchemaAround(ctx context.Context, db DB, schema string, changes []*dbse
 	if steps, err = renamed(ctx, db, comparer, schema, steps); err != nil {
 		return nil, err
 	}
+	if !whole {
+		if steps, err = dropped(ctx, db, schema, steps); err != nil {
+			return nil, err
+		}
+	}
 	var alters []*dbselectv1.TableChange
 	for _, s := range steps {
 		if s.alter != nil {
@@ -384,7 +389,7 @@ func renamed(ctx context.Context, db DB, comparer SchemaComparer, schema string,
 		}
 		r, ok := relations[s.table]
 		if !ok {
-			if r, err = db.Relation(ctx, schema, s.table); err != nil {
+			if r, err = relationNow(ctx, db, schema, s.table); err != nil {
 				return nil, err
 			}
 			relations[s.table] = r
@@ -491,6 +496,12 @@ func planOne(ctx context.Context, db DB, comparer SchemaComparer, schema string,
 			return nil, errors.New("an enum type to create needs a name and its values")
 		}
 		stmts = enums.PlanCreateEnum(schema, enum.GetName(), enum.GetLabels())
+	case dbselectv1.SchemaChange_DropEnum_case:
+		enums, ok := db.(EnumCreator)
+		if !ok {
+			return nil, unsupported("dropping an enum type")
+		}
+		stmts = enums.PlanDropEnum(schema, c.GetDropEnum())
 	}
 	return stmts, err
 }

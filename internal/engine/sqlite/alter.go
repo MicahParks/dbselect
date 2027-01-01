@@ -127,7 +127,7 @@ func (d *DB) ApplyDDL(ctx context.Context, stmts []engine.Statement) (int, error
 	inner := stmts
 	pragma := func(st engine.Statement) bool { return st.SQL == foreignKeysOff || st.SQL == foreignKeysOn }
 	if slices.ContainsFunc(stmts, func(st engine.Statement) bool { return st.SQL == foreignKeysOff }) {
-		inner = slices.DeleteFunc(slices.Clone(stmts), pragma)
+		inner = checksLast(slices.DeleteFunc(slices.Clone(stmts), pragma))
 		restore, err := keysOff(ctx, conn)
 		if err != nil {
 			return 0, err
@@ -148,6 +148,33 @@ func (d *DB) ApplyDDL(ctx context.Context, stmts []engine.Statement) (int, error
 		return 0, err
 	}
 	return len(stmts), nil
+}
+
+// checksLast is statements with their foreign key checks after all of them: a table's own changes may come before those
+// of the table it references, whose key it is to find. Each checks its table by the name it has by then, if it is there.
+func checksLast(stmts []engine.Statement) []engine.Statement {
+	var out, checks []engine.Statement
+	for i, st := range stmts {
+		table, isCheck := strings.CutPrefix(st.SQL, keyCheck)
+		if !isCheck {
+			out = append(out, st)
+			continue
+		}
+		table = strings.TrimSuffix(table, ")")
+		dropped := false
+		for _, later := range stmts[i+1:] {
+			rel := quote(Schema) + "." + table
+			if to, renamed := strings.CutPrefix(later.SQL, "ALTER TABLE "+rel+" RENAME TO "); renamed {
+				table = to
+			}
+			dropped = dropped || later.SQL == "DROP TABLE "+rel
+		}
+		check := engine.DDL(keyCheck + table + ")")
+		if !dropped && !slices.ContainsFunc(checks, func(c engine.Statement) bool { return c.SQL == check.SQL }) {
+			checks = append(checks, check)
+		}
+	}
+	return append(out, checks...)
 }
 
 // keysOff turns the connection's foreign keys off where they are on, and returns what turns them back on. A

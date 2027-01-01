@@ -457,6 +457,15 @@
   flex: 1;
 }
 
+/* What is done with the checked: together on a row of their own where the strip has no room for them. */
+.compare-does {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wa-space-2xs) var(--wa-space-s);
+  margin-inline-start: auto;
+}
+
 .compare-why {
   color: var(--wa-color-text-quiet);
 }
