@@ -316,8 +316,7 @@ func (e event) schedule() string {
 	return s
 }
 
-// next is when an event runs next, which the server does not say: counted from its start by its interval on its own
-// zone's clock, as the scheduler counts it. Zero where it does not run again.
+// next is when an event runs next, which the server does not say. Zero where it does not run again.
 func (e event) next() time.Time {
 	now := clockTime(e.now)
 	if now.IsZero() {
@@ -329,12 +328,19 @@ func (e event) next() time.Time {
 		}
 		return time.Time{}
 	}
+	next, _ := e.nextAfter(now)
+	return next
+}
+
+// nextAfter is a recurring event's first run after now: counted from its start by its interval on its own zone's
+// clock, as the scheduler counts it. Zero where it does not run again, and not known where its schedule is not read.
+func (e event) nextAfter(now time.Time) (next time.Time, known bool) {
 	starts := clockTime(e.starts)
 	months, seconds, ok := interval(e.every.String, e.unit.String)
 	if starts.IsZero() || !ok {
-		return time.Time{}
+		return time.Time{}, false
 	}
-	next := starts
+	next = starts
 	if !starts.After(now) {
 		if months > 0 {
 			n := ((now.Year()-starts.Year())*12 + int(now.Month()-starts.Month())) / months
@@ -347,9 +353,9 @@ func (e event) next() time.Time {
 		}
 	}
 	if ends := clockTime(e.ends); !ends.IsZero() && next.After(ends) {
-		return time.Time{}
+		return time.Time{}, true
 	}
-	return next
+	return next, true
 }
 
 // addMonths keeps a day its month has not to the month's last, as INTERVAL n MONTH does.
@@ -435,31 +441,6 @@ func (d *DB) JobRuns(ctx context.Context, job *dbselectv1.ServerJobKey, limit in
 	return out, nil
 }
 
-// disableEvent sends alter until it holds. The scheduler takes an event up, and only then writes the time it ran and
-// the state it had: a disable between the two is written over, and the event left enabled, to run again once the
-// server restarts. By then the scheduler no longer holds it, so the next one stays.
-func (d *DB) disableEvent(ctx context.Context, conn *sql.Conn, alter string, job *dbselectv1.ServerJobKey) error {
-	for range 5 {
-		if _, err := conn.ExecContext(ctx, alter); err != nil {
-			return err
-		}
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		case <-time.After(200 * time.Millisecond):
-		}
-		var status string
-		err := conn.QueryRowContext(ctx, "SELECT STATUS FROM information_schema.EVENTS WHERE EVENT_SCHEMA = ? AND EVENT_NAME = ?", job.GetSchema(), job.GetName()).Scan(&status)
-		if errors.Is(err, sql.ErrNoRows) {
-			return engine.ErrJobNotFound
-		}
-		if err != nil || status != "ENABLED" {
-			return err
-		}
-	}
-	return errors.New(d.product() + "'s event scheduler enabled the event again as it ran: disable it once more")
-}
-
 // SetJobEnabled names the event's definer again: without it ALTER EVENT makes the login that runs it the definer, and
 // the event would run with that login's rights from then on. A login may name another only with SUPER or
 // SET_ANY_DEFINER, so it is refused.
@@ -469,39 +450,14 @@ func (d *DB) SetJobEnabled(ctx context.Context, job *dbselectv1.ServerJobKey, en
 		return "", err
 	}
 	defer conn.Close()
-	var definer string
-	err = conn.QueryRowContext(ctx, "SELECT DEFINER FROM information_schema.EVENTS WHERE EVENT_SCHEMA = ? AND EVENT_NAME = ?", job.GetSchema(), job.GetName()).Scan(&definer)
-	if errors.Is(err, sql.ErrNoRows) {
-		return "", engine.ErrJobNotFound
-	}
+	was, err := d.eventToChange(ctx, conn, job)
 	if err != nil {
 		return "", err
 	}
-	state := "DISABLE"
-	if enabled {
-		state = "ENABLE"
-	}
-	alter := "ALTER DEFINER = " + accountSQL(definer) + " EVENT " + quote(job.GetSchema(), job.GetName()) + " " + state
+	alter := "ALTER DEFINER = " + accountSQL(was.definer) + " EVENT " + quote(job.GetSchema(), job.GetName())
 	if !enabled {
-		return "", d.disableEvent(ctx, conn, alter, job)
-	}
-	if _, err := conn.ExecContext(ctx, alter); err != nil {
-		return "", err
+		return d.disableEvent(ctx, conn, alter+" DISABLE", was, job)
 	}
 	// An event whose time is past stays disabled, which only a note says.
-	rows, err := conn.QueryContext(ctx, "SHOW WARNINGS")
-	if err != nil {
-		return "", err
-	}
-	defer rows.Close()
-	var said []string
-	for rows.Next() {
-		var level, message string
-		var code int
-		if err := rows.Scan(&level, &code, &message); err != nil {
-			return "", err
-		}
-		said = append(said, message)
-	}
-	return strings.Join(said, "\n"), rows.Err()
+	return alterEvent(ctx, conn, alter+" ENABLE", was)
 }

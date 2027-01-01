@@ -76,4 +76,6 @@ The server decides, by the login's privileges.
 | MariaDB    | `EVENT` on its database, and for another user's event, `SET USER`                                         | `EVENT` on its database                    |
 | PostgreSQL | Superuser                                                                                                 | `EXECUTE` on `cron.alter_job`              |
 
-On MySQL and MariaDB, dbSelect keeps an event's definer when it disables or enables it, so the event still runs as the same user.
+On MySQL and MariaDB, dbSelect keeps an event's definer, character set, and collation when it disables or enables it, so the event still runs as the same user and its text still reads the same.
+
+MySQL and MariaDB can enable an event again when you disable it just as it starts. dbSelect watches for that for up to 10 seconds and disables the event again. If the server doesn't show whether the event had started, dbSelect tells you to check it.

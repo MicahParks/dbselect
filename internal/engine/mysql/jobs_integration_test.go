@@ -181,8 +181,13 @@ func testJobs(t *testing.T, raw string, mariadb bool) {
 		for i := range count {
 			disables.Go(func() {
 				time.Sleep(time.Duration(i) * time.Second / count)
-				if _, err := serverOf(t, wide).SetJobEnabled(t.Context(), dbselectv1.ServerJobKey_builder{Schema: new(jobSchema), Name: new(event(i))}.Build(), false); err != nil {
+				said, err := serverOf(t, wide).SetJobEnabled(t.Context(), dbselectv1.ServerJobKey_builder{Schema: new(jobSchema), Name: new(event(i))}.Build(), false)
+				if err != nil {
 					t.Error(err)
+				}
+				// MySQL shows what its scheduler holds, and MariaDB only that another event ran.
+				if said != "" && !mariadb {
+					t.Errorf("the disable of %q said %q", event(i), said)
 				}
 			})
 		}
@@ -220,8 +225,10 @@ func testJobs(t *testing.T, raw string, mariadb bool) {
 		// ALTER EVENT without a definer would let this login take root's event over.
 		owner := enginetest.OpenURL(t, Driver{}, enginetest.As(t, raw, "dbselect_jobs_owner", "dbselect"))
 		enginetest.JobRefused(t, owner, enginetest.Job(jobs, jobSchema, "once").GetKey())
-		if _, err := serverOf(t, owner).SetJobEnabled(t.Context(), enginetest.Job(jobs, jobSchema, "failing").GetKey(), true); err != nil {
-			t.Errorf("an event of the login's own: %v", err)
+		for _, enabled := range []bool{false, true} {
+			if _, err := serverOf(t, owner).SetJobEnabled(t.Context(), enginetest.Job(jobs, jobSchema, "failing").GetKey(), enabled); err != nil {
+				t.Errorf("enabled %v, an event of the login's own: %v", enabled, err)
+			}
 		}
 		if history, err := serverOf(t, owner).JobRuns(t.Context(), enginetest.Job(jobs, jobSchema, "failing").GetKey(), 5); err != nil || len(history.Runs) != 0 || history.Note == "" {
 			t.Errorf("history without the error log = %v, %v", history, err)
@@ -236,9 +243,14 @@ func testJobs(t *testing.T, raw string, mariadb bool) {
 // described is every event as the server describes it, but for its state and when it last ran and was altered.
 func described(t *testing.T, db *DB) []string {
 	t.Helper()
+	return describedIn(t, db, jobSchema)
+}
+
+func describedIn(t *testing.T, db *DB, schema string) []string {
+	t.Helper()
 	rows, err := db.db.QueryContext(t.Context(), `SELECT CONCAT_WS('|', EVENT_NAME, DEFINER, TIME_ZONE, EVENT_DEFINITION, EVENT_TYPE, EXECUTE_AT,
 		INTERVAL_VALUE, INTERVAL_FIELD, SQL_MODE, STARTS, ENDS, ON_COMPLETION, CREATED, EVENT_COMMENT, ORIGINATOR, CHARACTER_SET_CLIENT, COLLATION_CONNECTION, DATABASE_COLLATION)
-		FROM information_schema.EVENTS WHERE EVENT_SCHEMA = ? ORDER BY EVENT_NAME`, jobSchema)
+		FROM information_schema.EVENTS WHERE EVENT_SCHEMA = ? ORDER BY EVENT_NAME`, schema)
 	if err != nil {
 		t.Fatal(err)
 	}

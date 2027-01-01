@@ -91,7 +91,7 @@ export default function JobsTab() {
       setAsked(null);
       const did = `${done[what]} ${jobName(job)}`;
       if (message === "") notify(did);
-      else notify(`${did}. The server said: ${message}`, "neutral", 8000);
+      else notify(`${did}. ${message}`, "neutral", 12000);
       if (what === "run") setStarted(Date.now());
       void listed.refetch();
     },
