@@ -267,7 +267,7 @@ func (d *DB) bytewise(expr string) string {
 }
 
 func (d *DB) Referencing(ctx context.Context, schema, name string) ([]engine.ForeignKey, error) {
-	return d.cascader().Referencing(ctx, schema, name)
+	return d.cascader(d.db).Referencing(ctx, schema, name)
 }
 
 const isolationSQL = `SELECT snapshot_isolation_state, is_read_committed_snapshot_on FROM sys.databases WHERE database_id = DB_ID()`

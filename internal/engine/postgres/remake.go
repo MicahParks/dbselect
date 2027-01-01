@@ -237,7 +237,7 @@ func (d *PostgreSQL) viewStates(ctx context.Context, views []*dbselectv1.Blockin
 	if err != nil {
 		return nil, err
 	}
-	described, err := d.describe(ctx, slices.DeleteFunc(slices.Clone(held), func(a address) bool { return a.oid == 0 }))
+	described, err := describeObjects(ctx, tx, slices.DeleteFunc(slices.Clone(held), func(a address) bool { return a.oid == 0 }))
 	if err != nil {
 		return nil, err
 	}

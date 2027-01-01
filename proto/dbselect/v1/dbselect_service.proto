@@ -556,6 +556,9 @@ message BeginImportRequest {
   string name = 3;
   // columns names the table column each value of a row is for; the rest take their defaults.
   repeated string columns = 4;
+  // parquet says ImportParquetFile sends the rows. The table's columns are then read before the import takes its
+  // connection, which may be the only one the database is allowed.
+  bool parquet = 5;
 }
 
 message BeginImportResponse {
@@ -719,14 +722,11 @@ enum ParquetRefusalReason {
 message ImportParquetFileRequest {
   string connection_id = 1;
   string import_id = 2;
-  // schema and name are the import's table, whose columns' types say how a value is written.
-  string schema = 3;
-  string name = 4;
-  string path = 5;
+  string path = 3;
   // version is the ParquetFile's.
-  string version = 6;
+  string version = 4;
   // columns are the import's columns in its order, each with the file's column that fills it.
-  repeated ParquetMapping columns = 7;
+  repeated ParquetMapping columns = 5;
 }
 
 message ParquetMapping {

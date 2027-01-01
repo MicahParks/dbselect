@@ -101,17 +101,16 @@ func (s *Service) ImportParquetFile(ctx context.Context, req *dbselectv1.ImportP
 	if file.Version != req.GetVersion() {
 		return parquetError(parquetfile.ErrChanged, file)
 	}
+	relation, err := conn.ImportTable(req.GetImportId())
+	if err != nil {
+		return importError(conn.DB, err)
+	}
+	if relation == nil {
+		return connect.NewError(connect.CodeInvalidArgument, "the import was not begun for a Parquet file")
+	}
 	table := map[string]*dbselectv1.ColumnDetails{}
-	if err := func() error {
-		ctx, cancel := queryContext(ctx, s.store)
-		defer cancel()
-		relation, err := conn.DB.Relation(ctx, req.GetSchema(), req.GetName())
-		for _, c := range relation.GetColumns() {
-			table[c.GetName()] = c
-		}
-		return err
-	}(); err != nil {
-		return rpcError(conn.DB, err)
+	for _, c := range relation.GetColumns() {
+		table[c.GetName()] = c
 	}
 	var columns []int
 	var fit []func(string) string

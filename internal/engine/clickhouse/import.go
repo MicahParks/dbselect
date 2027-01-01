@@ -31,7 +31,7 @@ type importer struct {
 	// checkers check each column's values, nil for a column that keeps every text or refuses it.
 	checkers []*checker
 	types    []string
-	cut      []cuts
+	cut      engine.Cuts
 	batch    int
 	rows     uint64
 	ended    bool
@@ -55,14 +55,13 @@ func (d *DB) BeginImport(ctx context.Context, schema, name string, columns []str
 	if err != nil {
 		return nil, err
 	}
-	conn, err := d.db.Conn(ctx)
-	if err != nil {
-		return nil, err
-	}
 	types := map[string]string{}
 	all, err := d.columns(ctx, schema, name)
 	if err != nil {
-		_ = conn.Close()
+		return nil, err
+	}
+	conn, err := d.db.Conn(ctx)
+	if err != nil {
 		return nil, err
 	}
 	for _, c := range all {
@@ -75,12 +74,12 @@ func (d *DB) BeginImport(ctx context.Context, schema, name string, columns []str
 		columns: columns,
 		values:  make([]string, len(columns)),
 		types:   make([]string, len(columns)),
-		cut:     make([]cuts, len(columns)),
 		batch:   max(1, min(importBatch, maxParams/len(columns))),
 	}
 	for n, c := range columns {
 		i.types[n], i.values[n] = types[c], place(types[c])
 	}
+	i.cut = engine.NewCuts(i.columns, i.types)
 	if i.checkers, err = checkers(ctx, conn, i.types); err != nil {
 		_ = conn.Close()
 		return nil, err
@@ -171,7 +170,7 @@ func (i *importer) insert(ctx context.Context, rows []*dbselectv1.Row) error {
 					return &engine.RowError{Row: at, Err: err}
 				}
 				if v.cut {
-					i.cut[n].add(at)
+					i.cut.Add(n, at)
 				}
 				if v.place != "" {
 					places[n] = v.place
@@ -206,7 +205,7 @@ func (i *importer) Left() engine.RowRange {
 
 // Cut are the columns that keep less of some values than the file has.
 func (i *importer) Cut() []*dbselectv1.CutValues {
-	return cutValues(i.columns, i.types, i.cut)
+	return i.cut.Values()
 }
 
 func (i *importer) Rollback() {

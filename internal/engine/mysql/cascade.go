@@ -31,7 +31,7 @@ ORDER BY k.TABLE_SCHEMA, k.TABLE_NAME, k.CONSTRAINT_NAME, k.ORDINAL_POSITION`
 // 40,000 rows of a 200,000-row table reached through 2,000 parents, 0.17 s with). It is InnoDB whatever the
 // server's default_tmp_storage_engine, since MyISAM keys at most 1,000 bytes: each column is one a foreign key
 // references, which InnoDB alone has, so an InnoDB index of its parent's already holds it.
-func (d *DB) cascader() engine.Cascader {
+func (d *DB) cascader(q sqldb.Queryer) engine.Cascader {
 	return engine.Cascader{
 		Temp: func(t engine.TempTable) string {
 			columns := t.Columns
@@ -47,7 +47,7 @@ func (d *DB) cascader() engine.Cascader {
 		TempName: func(name string) string { return name },
 		DropTemp: func(name string) string { return "DROP TEMPORARY TABLE IF EXISTS " + name },
 		Referencing: func(ctx context.Context, schema, name string) ([]engine.ForeignKey, error) {
-			return sqldb.ForeignKeys(ctx, d.db, referencingSQL, schema, name)
+			return sqldb.ForeignKeys(ctx, q, referencingSQL, schema, name)
 		},
 		ChecksEachRow:  true,
 		RecursiveUnion: true,

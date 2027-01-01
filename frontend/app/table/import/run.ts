@@ -143,7 +143,7 @@ export async function runImport(
   const { connectionId, schema, name } = job;
   const columns = mappedColumns(job.mapping);
   const { importId } = await client.beginImport(
-    { connectionId, schema, name, columns },
+    { connectionId, schema, name, columns, parquet: job.parquet !== undefined },
     { signal },
   );
   let rows: { cells: CellValue[] }[] = [];
@@ -164,7 +164,7 @@ export async function runImport(
         column === null ? [] : [{ source, column }],
       );
       for await (const { rowsInserted } of client.importParquetFile(
-        { connectionId, importId, schema, name, path, version, columns: sources },
+        { connectionId, importId, path, version, columns: sources },
         { signal },
       )) {
         onSent(Number(rowsInserted));

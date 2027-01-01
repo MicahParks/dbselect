@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 
 	"github.com/jackc/pgx/v5/pgconn"
 	"google.golang.org/protobuf/proto"
@@ -133,19 +134,11 @@ func (d *DB) DistinctValues(ctx context.Context, schema, name, column string, li
 	return values, truncated, nil
 }
 
-// readAll runs one parameterized statement with text-format parameters and results.
+// readAll runs one parameterized statement with text-format parameters and results. Its columns' types are asked for on
+// pc once the rows are read: pc may be the only connection the pool has.
 func (d *DB) readAll(ctx context.Context, pc *pgconn.PgConn, sql string, args [][]byte) (*dbselectv1.ResultSet, pgconn.CommandTag, error) {
 	rr := pc.ExecParams(ctx, sql, args, nil, nil, nil)
-	fds := rr.FieldDescriptions()
-	var columns []*dbselectv1.ResultColumn
-	if len(fds) > 0 {
-		var err error
-		columns, err = d.columnsFor(ctx, fds)
-		if err != nil {
-			rr.Close()
-			return nil, pgconn.CommandTag{}, err
-		}
-	}
+	fds := slices.Clone(rr.FieldDescriptions())
 	var rows []*dbselectv1.Row
 	for rr.NextRow() {
 		rows = append(rows, engine.RowOf(rr.Values()))
@@ -154,5 +147,9 @@ func (d *DB) readAll(ctx context.Context, pc *pgconn.PgConn, sql string, args []
 	if err != nil {
 		return nil, tag, err
 	}
-	return dbselectv1.ResultSet_builder{Columns: columns, Rows: rows}.Build(), tag, nil
+	types, err := d.typesOn(ctx, pc, oidsOf(fds))
+	if err != nil {
+		return nil, tag, err
+	}
+	return dbselectv1.ResultSet_builder{Columns: columnsOf(fds, types), Rows: rows}.Build(), tag, nil
 }

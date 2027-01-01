@@ -87,6 +87,11 @@ func TestParquet(t *testing.T) {
 	}{
 		"SQLite":     {open: sqliteBrowser, schema: "main", dates: "'2026-01-31'", notes: "NULL", wantAsText: []string{"note"}, wantDateType: "STRING"},
 		"PostgreSQL": {open: postgresBrowser, schema: "public", dates: "DATE '2026-01-31'", notes: "ARRAY[1, 2]", wantAsText: []string{"note"}, wantDateType: "DATE"},
+		// The import holds the only connection, so what else it needs is read before it begins.
+		"PostgreSQL on one connection": {
+			open:   func(t *testing.T) (*browser, string) { return postgresPool(t, 1) },
+			schema: "public", dates: "DATE '2026-01-31'", notes: "ARRAY[1, 2]", wantAsText: []string{"note"}, wantDateType: "DATE",
+		},
 	}
 	for name, e := range engines {
 		t.Run(name, func(t *testing.T) {
@@ -139,7 +144,7 @@ func TestParquet(t *testing.T) {
 			})
 			begin := func() string {
 				t.Helper()
-				resp, err := b.db.BeginImport(ctx, dbselectv1.BeginImportRequest_builder{ConnectionId: proto.String(id), Schema: proto.String(e.schema), Name: proto.String("parquet_copy"), Columns: []string{"title", "id", "born"}}.Build())
+				resp, err := b.db.BeginImport(ctx, dbselectv1.BeginImportRequest_builder{ConnectionId: proto.String(id), Schema: proto.String(e.schema), Name: proto.String("parquet_copy"), Columns: []string{"title", "id", "born"}, Parquet: proto.Bool(true)}.Build())
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -150,7 +155,7 @@ func TestParquet(t *testing.T) {
 					return dbselectv1.ParquetMapping_builder{Source: &source, Column: &name}.Build()
 				}
 				return dbselectv1.ImportParquetFileRequest_builder{
-					ConnectionId: proto.String(id), ImportId: &imp, Schema: proto.String(e.schema), Name: proto.String("parquet_copy"), Path: &path, Version: &version,
+					ConnectionId: proto.String(id), ImportId: &imp, Path: &path, Version: &version,
 					Columns: []*dbselectv1.ParquetMapping{column(1, "title"), column(0, "id"), column(2, "born")},
 				}.Build()
 			}
@@ -187,7 +192,7 @@ func TestParquet(t *testing.T) {
 			imp = begin()
 			_, err = b.importParquet(ctx, request(imp, path, file.GetVersion()))
 			wantCode(t, err, connect.CodeInvalidArgument)
-			if row := queryError(t, err).GetRow(); row != 1 && name == "PostgreSQL" {
+			if row := queryError(t, err).GetRow(); row != 1 && e.schema == "public" {
 				t.Errorf("the row refused is %d, want 1", row)
 			}
 			cancelled(imp)

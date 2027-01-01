@@ -75,8 +75,9 @@ func TestImportEnd(t *testing.T) {
 						"CREATE TABLE import_end_seen (id Int64, v Int64) ENGINE = MergeTree ORDER BY id",
 						"CREATE MATERIALIZED VIEW import_end_view TO import_end_seen AS "+c.view)
 					conn := &session.Conn{DB: db}
-					id, err := conn.BeginImport(func() (engine.Import, error) {
-						return importer.BeginImport(t.Context(), "dbselect", "import_end", []string{"id", "v"})
+					id, err := conn.BeginImport(func() (engine.Import, *dbselectv1.RelationDetails, error) {
+						imp, err := importer.BeginImport(t.Context(), "dbselect", "import_end", []string{"id", "v"})
+						return imp, nil, err
 					})
 					if err != nil {
 						t.Fatal(err)

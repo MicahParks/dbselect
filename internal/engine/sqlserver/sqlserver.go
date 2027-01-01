@@ -265,7 +265,7 @@ func (dr Driver) open(ctx context.Context, p engine.Params, database string) (*D
 		Binder:  binder,
 		Typed:   d.typed,
 		RowKey:  d.rowKey,
-		Cascade: d.cascader(),
+		Cascade: d.cascader,
 	})
 
 	var version, major, current, schema, user string

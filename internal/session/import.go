@@ -18,6 +18,8 @@ var (
 // openImport is a connection's import between its first request and its end.
 type openImport struct {
 	id string
+	// table is the relation the import's rows go into, nil where BeginImport was given none.
+	table *dbselectv1.RelationDetails
 
 	// mu lets one request at a time use the import, and none once it has ended.
 	mu       sync.Mutex
@@ -31,18 +33,20 @@ type openImport struct {
 	close   context.CancelFunc
 }
 
-// BeginImport opens the connection's one import with begin and returns its id.
-func (c *Conn) BeginImport(begin func() (engine.Import, error)) (string, error) {
+// BeginImport opens the connection's one import with begin and returns its id. begin returns the relation too, for an
+// import whose rows are written by its columns' types: an open import may hold the pool's only connection, and nothing
+// more can be asked of the database until it ends.
+func (c *Conn) BeginImport(begin func() (engine.Import, *dbselectv1.RelationDetails, error)) (string, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.imp != nil {
 		return "", ErrImportOpen
 	}
-	imp, err := begin()
+	imp, table, err := begin()
 	if err != nil {
 		return "", err
 	}
-	c.imp = &openImport{id: NewID(), imp: imp, lastUsed: time.Now()}
+	c.imp = &openImport{id: NewID(), table: table, imp: imp, lastUsed: time.Now()}
 	c.imp.closing, c.imp.close = context.WithCancel(context.Background())
 	return c.imp.id, nil
 }
@@ -100,6 +104,16 @@ func (c *Conn) useImport(id string, use func(o *openImport) error) (uint64, erro
 		c.forgetImport(o)
 	}
 	return o.rows, err
+}
+
+// ImportTable is the relation BeginImport was given with the import.
+func (c *Conn) ImportTable(id string) (*dbselectv1.RelationDetails, error) {
+	var table *dbselectv1.RelationDetails
+	_, err := c.useImport(id, func(o *openImport) error {
+		table = o.table
+		return nil
+	})
+	return table, err
 }
 
 // sweepImport rolls back an import that has had no request for idle. One in use is left for the next sweep.

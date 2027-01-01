@@ -22,8 +22,8 @@ var (
 	_ engine.KeyCounter   = (*MariaDB)(nil)
 )
 
-// dataModes are what a sync's session adds to its own: a value a column cannot hold is refused rather than cut to
-// fit, and a zero given to an AUTO_INCREMENT column is a zero.
+// dataModes are what the session of a write of the app's own adds to its modes: a value a column cannot hold is refused
+// rather than cut to fit, and a zero given to an AUTO_INCREMENT column is a zero.
 const dataModes = "STRICT_ALL_TABLES,NO_AUTO_VALUE_ON_ZERO"
 
 // escapes write text on one line, since the mysql shell reads a line break of two characters as one.
@@ -211,7 +211,7 @@ func dataColumn(declared string) engine.DataColumn {
 }
 
 func (d *DB) Referencing(ctx context.Context, schema, name string) ([]engine.ForeignKey, error) {
-	return d.cascader().Referencing(ctx, schema, name)
+	return d.cascader(d.db).Referencing(ctx, schema, name)
 }
 
 // patience lifts the server's limits on how long a session may wait or run: a side waits for the other's rows.
@@ -244,19 +244,20 @@ func (d *DB) DataWriter(ctx context.Context) (engine.DataWriter, error) {
 	}})
 }
 
-// EditTx is a transaction as an edit's is, with the settings that read a TIMESTAMP in UTC and write what is read. Each
-// read sees what is committed by then: InnoDB's default shows a read that takes no lock the rows of the transaction's
-// first, so one that another session added since, and a delete's cascade would take, would not be counted.
+// EditTx is a transaction as an edit's is, with the settings that read a TIMESTAMP in UTC and write what is read. Its
+// modes are those of every write of the app's own (sqldb.Kit.Session). Each read sees what is committed by then:
+// InnoDB's default shows a read that takes no lock the rows of the transaction's first, so one that another session
+// added since, and a delete's cascade would take, would not be counted.
 func (d *DB) EditTx(ctx context.Context) (engine.EditTx, error) {
 	return d.EditConn(ctx, sqldb.EditSpec{
 		DataSpec: sqldb.DataSpec{Ready: logsRows, Setup: []string{
-			"SET @dbselect_modes = @@SESSION.sql_mode, @dbselect_zone = @@SESSION.time_zone",
+			"SET @dbselect_zone = @@SESSION.time_zone",
+			"SET SESSION sql_mode = CONCAT(@@SESSION.sql_mode, '," + dataModes + "')",
 			"SET SESSION TRANSACTION ISOLATION LEVEL READ COMMITTED",
 			"START TRANSACTION",
 		}},
 		Settings: func(context.Context, *sql.Conn) ([]string, []string, error) {
-			return []string{"SET SESSION sql_mode = CONCAT(@dbselect_modes, '," + dataModes + "'), time_zone = '+00:00'"},
-				[]string{"SET SESSION sql_mode = @dbselect_modes, time_zone = @dbselect_zone"}, nil
+			return []string{"SET SESSION time_zone = '+00:00'"}, []string{"SET SESSION time_zone = @dbselect_zone"}, nil
 		},
 		InsertRow: insertRow,
 	})

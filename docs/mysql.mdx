@@ -69,7 +69,15 @@ An edit that sets a value to what it already was still counts as changing its ro
 
 An import keeps all its rows or none, as long as the table's storage engine has transactions. A table without them, such as MyISAM, keeps the rows inserted before the one the server refused. The dialog says which rows those are.
 
-An import refuses a value its column can't hold, even if the server's `sql_mode` isn't strict. Without strict mode, MySQL and MariaDB would store 300 in a `TINYINT` as 127, and text that's no date as `0000-00-00`. A 0 for an `AUTO_INCREMENT` column stays 0.
+An edit, a new row, or an import never stores another value than the one you gave, even if the server's `sql_mode` isn't strict. Without strict mode, MySQL and MariaDB would store 300 in a `TINYINT` as 127, and text that's no date as `0000-00-00`. dbSelect sets strict mode for its own writes, so the server refuses such a value. A query tab keeps the server's mode.
+
+Three things follow:
+
+- **A new row needs a value** in each `NOT NULL` column without a default. An empty one is refused, not filled with 0 or an empty text.
+- **A 0 for an `AUTO_INCREMENT` column** stays 0. It doesn't take the next number.
+- **A number for an `ENUM` or a `SET`** is refused unless it's one of the values. The server would read 2 as the second value.
+
+Strict mode still cuts some values without an error: 1.9 becomes 2 in an `INT`, 1.239 becomes 1.24 in a `DECIMAL(10,2)`, and a `DATE` loses its time of day. So does text that ends in more spaces than its column holds. An edit or a new row with such a value is refused. An import stores it, and the dialog then lists the columns, how many values each cut, and the first row. Only the digits that a `FLOAT` or a `DOUBLE` rounds are left unsaid in an edit.
 
 A table's row count is exact while the optimizer expects fewer rows than **Exact count threshold** ([General](/docs/settings#general)). Past that, it's the optimizer's estimate, and you can ask for the exact count.
 

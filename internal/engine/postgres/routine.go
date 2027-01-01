@@ -317,7 +317,7 @@ func (d *PostgreSQL) RunRoutine(ctx context.Context, c engine.RoutineCall, send 
 // each cursor among them as a result after.
 func (d *DB) call(ctx context.Context, pc *pgconn.PgConn, c engine.RoutineCall, sql string, values []*dbselectv1.Cell, send engine.SendRoutine) (*dbselectv1.StatementDone, error) {
 	rr := pc.ExecParams(ctx, sql, cellArgs(values), nil, nil, nil)
-	columns, err := d.columnsFor(ctx, rr.FieldDescriptions())
+	columns, err := d.columnsBeside(ctx, rr.FieldDescriptions())
 	if err != nil {
 		_, _ = rr.Close()
 		return nil, err
@@ -375,7 +375,7 @@ func (d *DB) call(ctx context.Context, pc *pgconn.PgConn, c engine.RoutineCall, 
 	for i, cursor := range cursors {
 		// One past the rows kept says there are more.
 		rr := pc.ExecParams(ctx, fmt.Sprintf("FETCH FORWARD %d FROM %s", c.MaxRows+1, ident(cursor)), nil, nil, nil, nil)
-		columns, err := d.columnsFor(ctx, rr.FieldDescriptions())
+		columns, err := d.columnsBeside(ctx, rr.FieldDescriptions())
 		if err != nil {
 			_, _ = rr.Close()
 			return nil, err

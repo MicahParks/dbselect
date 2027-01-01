@@ -18,7 +18,7 @@ WHERE m.type = 'table' AND f."table" = ?1 COLLATE NOCASE
 ORDER BY m.name, f.id, f.seq`
 
 // cascader keeps a walk's rows in temporary tables, dropped before its transaction ends.
-func (d *DB) cascader() engine.Cascader {
+func (d *DB) cascader(q sqldb.Queryer) engine.Cascader {
 	return engine.Cascader{
 		Temp: func(t engine.TempTable) string {
 			return "CREATE TEMP TABLE " + t.Name + " AS SELECT " + t.Select + " FROM " + t.Rel + " c WHERE 0"
@@ -29,7 +29,7 @@ func (d *DB) cascader() engine.Cascader {
 			if schema != Schema {
 				return nil, nil
 			}
-			return sqldb.ForeignKeys(ctx, d.db, referencingSQL, name)
+			return sqldb.ForeignKeys(ctx, q, referencingSQL, name)
 		},
 		RecursiveUnion: true,
 	}

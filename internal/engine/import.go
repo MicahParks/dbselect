@@ -29,7 +29,7 @@ type Cutter interface {
 	Cut() []*dbselectv1.CutValues
 }
 
-// ValueError is a value of a new row that its column would store as another one.
+// ValueError is a value typed for a row that its column would store as another one.
 type ValueError struct {
 	Column string
 	Err    error

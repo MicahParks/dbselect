@@ -322,7 +322,7 @@ func (d *DB) kit() sqldb.Kit {
 		Binder:           binder,
 		Typed:            d.typed,
 		RowKey:           d.rowKey,
-		Cascade:          d.cascader(),
+		Cascade:          d.cascader,
 	}
 }
 

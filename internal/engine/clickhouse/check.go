@@ -4,12 +4,11 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"math"
 	"math/big"
 	"strconv"
 	"strings"
 
-	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
+	"github.com/MicahParks/dbselect/internal/engine"
 )
 
 // sent is a value as an INSERT sends it.
@@ -95,22 +94,13 @@ func (c *checker) value(text string) (sent, error) {
 		err = errLiteral
 	}
 	if err == errLiteral {
-		err = fmt.Errorf("%s is not written as ClickHouse writes %s", clipped(text), article(c.typeName))
+		err = fmt.Errorf("%s is not written as ClickHouse writes %s", engine.Clip(text), article(c.typeName))
 	}
 	if err != nil {
 		return sent{}, err
 	}
 	r.out.WriteString(r.s[r.kept:])
 	return sent{text: r.out.String(), cut: r.cut, lost: r.lost}, nil
-}
-
-// clipped is text as an error shows it.
-func clipped(text string) string {
-	const most = 200
-	if len(text) <= most {
-		return text
-	}
-	return strings.ToValidUTF8(text[:most], "") + "…"
 }
 
 // bits are the size and the sign of an integer type.
@@ -157,7 +147,7 @@ func (c *checker) integer(text string, _ bool) (sent, error) {
 	if !ok || n.Cmp(first) >= 0 && n.Cmp(last) <= 0 {
 		return kept, nil
 	}
-	return sent{}, fmt.Errorf("%s is not from %s to %s, the numbers %s holds", clipped(text), first, last, article(c.typeName))
+	return sent{}, fmt.Errorf("%s is not from %s to %s, the numbers %s holds", engine.Clip(text), first, last, article(c.typeName))
 }
 
 // article is a type with the article it is read with.
@@ -171,8 +161,8 @@ func article(typeName string) string {
 // decimal tells a number with more decimals than the type keeps, which ClickHouse cuts off.
 func (c *checker) decimal(text string, _ bool) (sent, error) {
 	kept := sent{text: text}
-	if digits, point, ok := numberParts(text); ok && len(digits)-point > scale(c.typeName) {
-		kept.cut, kept.lost = true, fmt.Sprintf("%s has more decimals than %s keeps", clipped(text), article(c.typeName))
+	if digits, point, ok := engine.NumberParts(text); ok && len(digits)-point > scale(c.typeName) {
+		kept.cut, kept.lost = true, fmt.Sprintf("%s has more decimals than %s keeps", engine.Clip(text), article(c.typeName))
 	}
 	return kept, nil
 }
@@ -193,52 +183,18 @@ func scale(typeName string) int {
 	return n
 }
 
-// numberParts are a decimal number's digits with no zero at either end, and how many of them stand before its point.
-func numberParts(text string) (digits string, point int, ok bool) {
-	s := strings.TrimLeft(text, "+-")
-	if at := strings.IndexAny(s, "eE"); at >= 0 {
-		exponent, err := strconv.Atoi(s[at+1:])
-		if err != nil {
-			return "", 0, false
-		}
-		point, s = exponent, s[:at]
-	}
-	whole, rest, _ := strings.Cut(s, ".")
-	if s = whole + rest; s == "" || leading(s) != len(s) {
-		return "", 0, false
-	}
-	point += len(whole)
-	digits = strings.TrimLeft(s, "0")
-	point -= len(s) - len(digits)
-	if digits = strings.TrimRight(digits, "0"); digits == "" {
-		return "", 0, true
-	}
-	return digits, point, true
-}
-
 // float refuses a number the type holds only as infinity, and tells one that reads back with other digits.
 func (c *checker) float(text string, _ bool) (sent, error) {
 	kept := sent{text: text}
-	size, sure := 64, 15
+	size := 64
 	if c.typeName == "Float32" {
-		size, sure = 32, 6
+		size = 32
 	}
-	if len(text) <= sure && !strings.ContainsAny(text, "eE") {
-		return kept, nil
+	rounded, past := engine.Float(text, size)
+	if past {
+		return sent{}, fmt.Errorf("%s is past the largest number a %s holds", engine.Clip(text), c.typeName)
 	}
-	digits, point, ok := numberParts(text)
-	if !ok {
-		return kept, nil
-	}
-	f, err := strconv.ParseFloat(text, size)
-	if math.IsInf(f, 0) {
-		return sent{}, fmt.Errorf("%s is past the largest number a %s holds", clipped(text), c.typeName)
-	}
-	if err != nil {
-		return kept, nil
-	}
-	got, at, _ := numberParts(strconv.FormatFloat(f, 'e', -1, size))
-	kept.cut = got != digits || at != point
+	kept.cut = rounded
 	return kept, nil
 }
 
@@ -266,27 +222,4 @@ func (c *checker) time(text string, _ bool) (sent, error) {
 		kept.cut, kept.lost = true, fmt.Sprintf("%s has more digits of a second than %s keeps", text, article(c.typeName))
 	}
 	return kept, nil
-}
-
-// cuts counts the values of an import that their column keeps less of.
-type cuts struct {
-	count, first uint64
-}
-
-func (c *cuts) add(row uint64) {
-	if c.count == 0 {
-		c.first = row
-	}
-	c.count++
-}
-
-// cutValues are the columns with values cut, in the import's order.
-func cutValues(columns, types []string, counted []cuts) []*dbselectv1.CutValues {
-	var out []*dbselectv1.CutValues
-	for i, c := range counted {
-		if c.count > 0 {
-			out = append(out, dbselectv1.CutValues_builder{Column: &columns[i], DataType: &types[i], Count: &c.count, FirstRow: &c.first}.Build())
-		}
-	}
-	return out
 }

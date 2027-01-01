@@ -5619,6 +5619,7 @@ type BeginImportRequest struct {
 	xxx_hidden_Schema       *string                `protobuf:"bytes,2,opt,name=schema"`
 	xxx_hidden_Name         *string                `protobuf:"bytes,3,opt,name=name"`
 	xxx_hidden_Columns      []string               `protobuf:"bytes,4,rep,name=columns"`
+	xxx_hidden_Parquet      bool                   `protobuf:"varint,5,opt,name=parquet"`
 	XXX_raceDetectHookData  protoimpl.RaceDetectHookData
 	XXX_presence            [1]uint32
 	unknownFields           protoimpl.UnknownFields
@@ -5687,23 +5688,35 @@ func (x *BeginImportRequest) GetColumns() []string {
 	return nil
 }
 
+func (x *BeginImportRequest) GetParquet() bool {
+	if x != nil {
+		return x.xxx_hidden_Parquet
+	}
+	return false
+}
+
 func (x *BeginImportRequest) SetConnectionId(v string) {
 	x.xxx_hidden_ConnectionId = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 4)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 5)
 }
 
 func (x *BeginImportRequest) SetSchema(v string) {
 	x.xxx_hidden_Schema = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 4)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 5)
 }
 
 func (x *BeginImportRequest) SetName(v string) {
 	x.xxx_hidden_Name = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 4)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 5)
 }
 
 func (x *BeginImportRequest) SetColumns(v []string) {
 	x.xxx_hidden_Columns = v
+}
+
+func (x *BeginImportRequest) SetParquet(v bool) {
+	x.xxx_hidden_Parquet = v
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 5)
 }
 
 func (x *BeginImportRequest) HasConnectionId() bool {
@@ -5727,6 +5740,13 @@ func (x *BeginImportRequest) HasName() bool {
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 2)
 }
 
+func (x *BeginImportRequest) HasParquet() bool {
+	if x == nil {
+		return false
+	}
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 4)
+}
+
 func (x *BeginImportRequest) ClearConnectionId() {
 	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 0)
 	x.xxx_hidden_ConnectionId = nil
@@ -5742,6 +5762,11 @@ func (x *BeginImportRequest) ClearName() {
 	x.xxx_hidden_Name = nil
 }
 
+func (x *BeginImportRequest) ClearParquet() {
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 4)
+	x.xxx_hidden_Parquet = false
+}
+
 type BeginImportRequest_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
@@ -5750,6 +5775,9 @@ type BeginImportRequest_builder struct {
 	Name         *string
 	// columns names the table column each value of a row is for; the rest take their defaults.
 	Columns []string
+	// parquet says ImportParquetFile sends the rows. The table's columns are then read before the import takes its
+	// connection, which may be the only one the database is allowed.
+	Parquet *bool
 }
 
 func (b0 BeginImportRequest_builder) Build() *BeginImportRequest {
@@ -5757,18 +5785,22 @@ func (b0 BeginImportRequest_builder) Build() *BeginImportRequest {
 	b, x := &b0, m0
 	_, _ = b, x
 	if b.ConnectionId != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 4)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 5)
 		x.xxx_hidden_ConnectionId = b.ConnectionId
 	}
 	if b.Schema != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 4)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 5)
 		x.xxx_hidden_Schema = b.Schema
 	}
 	if b.Name != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 4)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 5)
 		x.xxx_hidden_Name = b.Name
 	}
 	x.xxx_hidden_Columns = b.Columns
+	if b.Parquet != nil {
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 5)
+		x.xxx_hidden_Parquet = *b.Parquet
+	}
 	return m0
 }
 
@@ -8182,11 +8214,9 @@ type ImportParquetFileRequest struct {
 	state                   protoimpl.MessageState `protogen:"opaque.v1"`
 	xxx_hidden_ConnectionId *string                `protobuf:"bytes,1,opt,name=connection_id,json=connectionId"`
 	xxx_hidden_ImportId     *string                `protobuf:"bytes,2,opt,name=import_id,json=importId"`
-	xxx_hidden_Schema       *string                `protobuf:"bytes,3,opt,name=schema"`
-	xxx_hidden_Name         *string                `protobuf:"bytes,4,opt,name=name"`
-	xxx_hidden_Path         *string                `protobuf:"bytes,5,opt,name=path"`
-	xxx_hidden_Version      *string                `protobuf:"bytes,6,opt,name=version"`
-	xxx_hidden_Columns      *[]*ParquetMapping     `protobuf:"bytes,7,rep,name=columns"`
+	xxx_hidden_Path         *string                `protobuf:"bytes,3,opt,name=path"`
+	xxx_hidden_Version      *string                `protobuf:"bytes,4,opt,name=version"`
+	xxx_hidden_Columns      *[]*ParquetMapping     `protobuf:"bytes,5,rep,name=columns"`
 	XXX_raceDetectHookData  protoimpl.RaceDetectHookData
 	XXX_presence            [1]uint32
 	unknownFields           protoimpl.UnknownFields
@@ -8238,26 +8268,6 @@ func (x *ImportParquetFileRequest) GetImportId() string {
 	return ""
 }
 
-func (x *ImportParquetFileRequest) GetSchema() string {
-	if x != nil {
-		if x.xxx_hidden_Schema != nil {
-			return *x.xxx_hidden_Schema
-		}
-		return ""
-	}
-	return ""
-}
-
-func (x *ImportParquetFileRequest) GetName() string {
-	if x != nil {
-		if x.xxx_hidden_Name != nil {
-			return *x.xxx_hidden_Name
-		}
-		return ""
-	}
-	return ""
-}
-
 func (x *ImportParquetFileRequest) GetPath() string {
 	if x != nil {
 		if x.xxx_hidden_Path != nil {
@@ -8289,32 +8299,22 @@ func (x *ImportParquetFileRequest) GetColumns() []*ParquetMapping {
 
 func (x *ImportParquetFileRequest) SetConnectionId(v string) {
 	x.xxx_hidden_ConnectionId = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 7)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 5)
 }
 
 func (x *ImportParquetFileRequest) SetImportId(v string) {
 	x.xxx_hidden_ImportId = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 7)
-}
-
-func (x *ImportParquetFileRequest) SetSchema(v string) {
-	x.xxx_hidden_Schema = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 7)
-}
-
-func (x *ImportParquetFileRequest) SetName(v string) {
-	x.xxx_hidden_Name = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 7)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 1, 5)
 }
 
 func (x *ImportParquetFileRequest) SetPath(v string) {
 	x.xxx_hidden_Path = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 4, 7)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 2, 5)
 }
 
 func (x *ImportParquetFileRequest) SetVersion(v string) {
 	x.xxx_hidden_Version = &v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 7)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 3, 5)
 }
 
 func (x *ImportParquetFileRequest) SetColumns(v []*ParquetMapping) {
@@ -8335,32 +8335,18 @@ func (x *ImportParquetFileRequest) HasImportId() bool {
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 1)
 }
 
-func (x *ImportParquetFileRequest) HasSchema() bool {
+func (x *ImportParquetFileRequest) HasPath() bool {
 	if x == nil {
 		return false
 	}
 	return protoimpl.X.Present(&(x.XXX_presence[0]), 2)
 }
 
-func (x *ImportParquetFileRequest) HasName() bool {
-	if x == nil {
-		return false
-	}
-	return protoimpl.X.Present(&(x.XXX_presence[0]), 3)
-}
-
-func (x *ImportParquetFileRequest) HasPath() bool {
-	if x == nil {
-		return false
-	}
-	return protoimpl.X.Present(&(x.XXX_presence[0]), 4)
-}
-
 func (x *ImportParquetFileRequest) HasVersion() bool {
 	if x == nil {
 		return false
 	}
-	return protoimpl.X.Present(&(x.XXX_presence[0]), 5)
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 3)
 }
 
 func (x *ImportParquetFileRequest) ClearConnectionId() {
@@ -8373,23 +8359,13 @@ func (x *ImportParquetFileRequest) ClearImportId() {
 	x.xxx_hidden_ImportId = nil
 }
 
-func (x *ImportParquetFileRequest) ClearSchema() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 2)
-	x.xxx_hidden_Schema = nil
-}
-
-func (x *ImportParquetFileRequest) ClearName() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 3)
-	x.xxx_hidden_Name = nil
-}
-
 func (x *ImportParquetFileRequest) ClearPath() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 4)
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 2)
 	x.xxx_hidden_Path = nil
 }
 
 func (x *ImportParquetFileRequest) ClearVersion() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 5)
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 3)
 	x.xxx_hidden_Version = nil
 }
 
@@ -8398,10 +8374,7 @@ type ImportParquetFileRequest_builder struct {
 
 	ConnectionId *string
 	ImportId     *string
-	// schema and name are the import's table, whose columns' types say how a value is written.
-	Schema *string
-	Name   *string
-	Path   *string
+	Path         *string
 	// version is the ParquetFile's.
 	Version *string
 	// columns are the import's columns in its order, each with the file's column that fills it.
@@ -8413,27 +8386,19 @@ func (b0 ImportParquetFileRequest_builder) Build() *ImportParquetFileRequest {
 	b, x := &b0, m0
 	_, _ = b, x
 	if b.ConnectionId != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 7)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 5)
 		x.xxx_hidden_ConnectionId = b.ConnectionId
 	}
 	if b.ImportId != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 7)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 1, 5)
 		x.xxx_hidden_ImportId = b.ImportId
 	}
-	if b.Schema != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 7)
-		x.xxx_hidden_Schema = b.Schema
-	}
-	if b.Name != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 7)
-		x.xxx_hidden_Name = b.Name
-	}
 	if b.Path != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 4, 7)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 2, 5)
 		x.xxx_hidden_Path = b.Path
 	}
 	if b.Version != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 7)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 3, 5)
 		x.xxx_hidden_Version = b.Version
 	}
 	x.xxx_hidden_Columns = &b.Columns
@@ -30975,12 +30940,13 @@ const file_dbselect_v1_dbselect_service_proto_rawDesc = "" +
 	"dependents\x18\x01 \x03(\v2\x1a.dbselect.v1.DependentRowsR\n" +
 	"dependents\x12\x1d\n" +
 	"\n" +
-	"total_rows\x18\x02 \x01(\x04R\ttotalRows\"\x7f\n" +
+	"total_rows\x18\x02 \x01(\x04R\ttotalRows\"\x99\x01\n" +
 	"\x12BeginImportRequest\x12#\n" +
 	"\rconnection_id\x18\x01 \x01(\tR\fconnectionId\x12\x16\n" +
 	"\x06schema\x18\x02 \x01(\tR\x06schema\x12\x12\n" +
 	"\x04name\x18\x03 \x01(\tR\x04name\x12\x18\n" +
-	"\acolumns\x18\x04 \x03(\tR\acolumns\"2\n" +
+	"\acolumns\x18\x04 \x03(\tR\acolumns\x12\x18\n" +
+	"\aparquet\x18\x05 \x01(\bR\aparquet\"2\n" +
 	"\x13BeginImportResponse\x12\x1b\n" +
 	"\timport_id\x18\x01 \x01(\tR\bimportId\"{\n" +
 	"\x11ImportRowsRequest\x12#\n" +
@@ -31059,15 +31025,13 @@ const file_dbselect_v1_dbselect_service_proto_rawDesc = "" +
 	"size_bytes\x18\x03 \x01(\x04R\tsizeBytes\x12\x1f\n" +
 	"\vlimit_bytes\x18\x04 \x01(\x04R\n" +
 	"limitBytes\x12\x12\n" +
-	"\x04rows\x18\x05 \x01(\x04R\x04rows\"\xed\x01\n" +
+	"\x04rows\x18\x05 \x01(\x04R\x04rows\"\xc1\x01\n" +
 	"\x18ImportParquetFileRequest\x12#\n" +
 	"\rconnection_id\x18\x01 \x01(\tR\fconnectionId\x12\x1b\n" +
-	"\timport_id\x18\x02 \x01(\tR\bimportId\x12\x16\n" +
-	"\x06schema\x18\x03 \x01(\tR\x06schema\x12\x12\n" +
-	"\x04name\x18\x04 \x01(\tR\x04name\x12\x12\n" +
-	"\x04path\x18\x05 \x01(\tR\x04path\x12\x18\n" +
-	"\aversion\x18\x06 \x01(\tR\aversion\x125\n" +
-	"\acolumns\x18\a \x03(\v2\x1b.dbselect.v1.ParquetMappingR\acolumns\"@\n" +
+	"\timport_id\x18\x02 \x01(\tR\bimportId\x12\x12\n" +
+	"\x04path\x18\x03 \x01(\tR\x04path\x12\x18\n" +
+	"\aversion\x18\x04 \x01(\tR\aversion\x125\n" +
+	"\acolumns\x18\x05 \x03(\v2\x1b.dbselect.v1.ParquetMappingR\acolumns\"@\n" +
 	"\x0eParquetMapping\x12\x16\n" +
 	"\x06source\x18\x01 \x01(\rR\x06source\x12\x16\n" +
 	"\x06column\x18\x02 \x01(\tR\x06column\"@\n" +

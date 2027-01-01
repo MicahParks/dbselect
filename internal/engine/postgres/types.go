@@ -3,6 +3,8 @@ package postgres
 import (
 	"context"
 	"fmt"
+	"maps"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -29,47 +31,71 @@ SELECT t.oid, pg_catalog.format_type(t.oid, NULL), t.typcategory::text, t.typnam
 FROM pg_catalog.pg_type t
 WHERE t.oid = ANY($1::oid[])`
 
-// resolveTypes returns names and categories for the given type OIDs, querying the pool for any it has
-// not seen before.
-func (d *DB) resolveTypes(ctx context.Context, oids []uint32) (map[uint32]typeInfo, error) {
-	d.types.mu.Lock()
-	defer d.types.mu.Unlock()
-	if d.types.byOID == nil {
-		d.types.byOID = make(map[uint32]typeInfo)
-	}
-	var missing []uint32
+// known returns what the cache has of the types, and those it has not seen.
+func (c *typeCache) known(oids []uint32) (known map[uint32]typeInfo, missing []uint32) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	known = make(map[uint32]typeInfo, len(oids))
 	for _, oid := range oids {
-		if _, ok := d.types.byOID[oid]; !ok {
+		if info, ok := c.byOID[oid]; ok {
+			known[oid] = info
+		} else if !slices.Contains(missing, oid) {
 			missing = append(missing, oid)
 		}
 	}
-	if len(missing) > 0 && !d.params.OneConnection {
-		rows, err := d.pool.Query(ctx, typesSQL, missing)
+	return known, missing
+}
+
+func (c *typeCache) keep(found map[uint32]typeInfo) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.byOID == nil {
+		c.byOID = make(map[uint32]typeInfo, len(found))
+	}
+	maps.Copy(c.byOID, found)
+}
+
+// typesOn is the types of these OIDs, asked for on pc where the cache lacks one. pc runs nothing else.
+func (d *DB) typesOn(ctx context.Context, pc *pgconn.PgConn, oids []uint32) (map[uint32]typeInfo, error) {
+	types, missing := d.types.known(oids)
+	if len(missing) == 0 {
+		return types, nil
+	}
+	list := make([]string, len(missing))
+	for i, oid := range missing {
+		list[i] = strconv.FormatUint(uint64(oid), 10)
+	}
+	read := pc.ExecParams(ctx, typesSQL, [][]byte{[]byte("{" + strings.Join(list, ",") + "}")}, nil, nil, nil).Read()
+	if read.Err != nil {
+		return nil, fmt.Errorf("failed to look up column types: %w", read.Err)
+	}
+	found := make(map[uint32]typeInfo, len(read.Rows))
+	for _, row := range read.Rows {
+		oid, err := strconv.ParseUint(string(row[0]), 10, 32)
 		if err != nil {
-			return nil, fmt.Errorf("failed to look up column types: %w", err)
+			return nil, fmt.Errorf("failed to read a column type: %w", err)
 		}
-		defer rows.Close()
-		for rows.Next() {
-			var oid uint32
-			var formatted, typcategory, typname string
-			if err := rows.Scan(&oid, &formatted, &typcategory, &typname); err != nil {
-				return nil, fmt.Errorf("failed to scan column types: %w", err)
-			}
-			d.types.byOID[oid] = typeInfo{name: formatted, category: category(typcategory, typname)}
-		}
-		if err := rows.Err(); err != nil {
-			return nil, fmt.Errorf("failed to look up column types: %w", err)
-		}
+		found[uint32(oid)] = typeInfo{name: string(row[1]), category: category(string(row[2]), string(row[3]))}
 	}
-	out := make(map[uint32]typeInfo, len(oids))
-	for _, oid := range oids {
-		info, ok := d.types.byOID[oid]
-		if !ok {
-			info = typeInfo{name: fmt.Sprintf("oid %d", oid), category: dbselectv1.TypeCategory_TYPE_CATEGORY_OTHER}
-		}
-		out[oid] = info
+	d.types.keep(found)
+	maps.Copy(types, found)
+	return types, nil
+}
+
+// typesBeside is the types of a result a console is still reading, whose connection takes no other statement: a
+// connection of the pool is asked, of which a console holds none. A database opened on one connection has none beside
+// it, and describeTypes has asked.
+func (d *DB) typesBeside(ctx context.Context, oids []uint32) (map[uint32]typeInfo, error) {
+	types, missing := d.types.known(oids)
+	if len(missing) == 0 || d.params.OneConnection {
+		return types, nil
 	}
-	return out, nil
+	conn, err := d.pool.Acquire(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("failed to look up column types: %w", err)
+	}
+	defer conn.Release()
+	return d.typesOn(ctx, conn.Conn().PgConn(), oids)
 }
 
 // describeTypes looks up the types of the columns sql returns on pc itself, before it runs there: a database opened
@@ -79,25 +105,16 @@ func (d *DB) describeTypes(ctx context.Context, pc *pgconn.PgConn, sql string, a
 	if err != nil {
 		return err
 	}
-	oids := make([]string, len(described.Fields))
-	for i, f := range described.Fields {
-		oids[i] = strconv.FormatUint(uint64(f.DataTypeOID), 10)
+	_, err = d.typesOn(ctx, pc, oidsOf(described.Fields))
+	return err
+}
+
+func oidsOf(fds []pgconn.FieldDescription) []uint32 {
+	oids := make([]uint32, len(fds))
+	for i, fd := range fds {
+		oids[i] = fd.DataTypeOID
 	}
-	types := pc.ExecParams(ctx, typesSQL, [][]byte{[]byte("{" + strings.Join(oids, ",") + "}")}, nil, nil, nil).Read()
-	if types.Err != nil {
-		return fmt.Errorf("failed to look up column types: %w", types.Err)
-	}
-	d.types.mu.Lock()
-	defer d.types.mu.Unlock()
-	d.types.byOID = make(map[uint32]typeInfo, len(types.Rows))
-	for _, row := range types.Rows {
-		oid, err := strconv.ParseUint(string(row[0]), 10, 32)
-		if err != nil {
-			return fmt.Errorf("failed to read a column type: %w", err)
-		}
-		d.types.byOID[uint32(oid)] = typeInfo{name: string(row[1]), category: category(string(row[2]), string(row[3]))}
-	}
-	return nil
+	return oids
 }
 
 func category(typcategory, typname string) dbselectv1.TypeCategory {
@@ -126,18 +143,22 @@ func category(typcategory, typname string) dbselectv1.TypeCategory {
 	return dbselectv1.TypeCategory_TYPE_CATEGORY_OTHER
 }
 
-func (d *DB) columnsFor(ctx context.Context, fds []pgconn.FieldDescription) ([]*dbselectv1.ResultColumn, error) {
-	oids := make([]uint32, len(fds))
-	for i, fd := range fds {
-		oids[i] = fd.DataTypeOID
-	}
-	types, err := d.resolveTypes(ctx, oids)
+// columnsBeside are a result's columns while it is still read, as typesBeside finds their types.
+func (d *DB) columnsBeside(ctx context.Context, fds []pgconn.FieldDescription) ([]*dbselectv1.ResultColumn, error) {
+	types, err := d.typesBeside(ctx, oidsOf(fds))
 	if err != nil {
 		return nil, err
 	}
+	return columnsOf(fds, types), nil
+}
+
+func columnsOf(fds []pgconn.FieldDescription, types map[uint32]typeInfo) []*dbselectv1.ResultColumn {
 	columns := make([]*dbselectv1.ResultColumn, len(fds))
 	for i, fd := range fds {
-		info := types[fd.DataTypeOID]
+		info, ok := types[fd.DataTypeOID]
+		if !ok {
+			info = typeInfo{name: fmt.Sprintf("oid %d", fd.DataTypeOID), category: dbselectv1.TypeCategory_TYPE_CATEGORY_OTHER}
+		}
 		columns[i] = dbselectv1.ResultColumn_builder{
 			Name:     proto.String(fd.Name),
 			DataType: proto.String(info.name),
@@ -149,5 +170,5 @@ func (d *DB) columnsFor(ctx context.Context, fds []pgconn.FieldDescription) ([]*
 			columns[i].SetScale(uint32(size & 0xffff))
 		}
 	}
-	return columns, nil
+	return columns
 }

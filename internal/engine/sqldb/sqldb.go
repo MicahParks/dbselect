@@ -9,6 +9,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"time"
 	"unicode/utf8"
 
 	"google.golang.org/protobuf/proto"
@@ -56,8 +57,15 @@ type Kit struct {
 	Typed func(ctx context.Context, schema, name string) (engine.Dialect, error)
 	// RowKey is the columns an edit finds a row of schema.name by, or none.
 	RowKey func(ctx context.Context, schema, name string) ([]string, error)
-	// Cascade is the engine's part of the cascade walk; its Dialect is the kit's.
-	Cascade engine.Cascader
+	// Cascade is the engine's part of a cascade walk that reads the catalog on q, its transaction's own connection: the
+	// pool may have no other. Its Dialect is the kit's.
+	Cascade func(q Queryer) engine.Cascader
+	// Session are statements run on a pooled connection before a transaction that writes what the customer typed, or a
+	// file's values, and Restore those that put its session back after.
+	Session, Restore []string
+	// Keeps are a table's columns by name, for an engine that stores less of some values than it is given without a
+	// word.
+	Keeps func(ctx context.Context, schema, name string) (map[string]Column, error)
 	// Explain returns query's plan, its parameters args; with analyze the statement runs, inside RolledBack. Nil is
 	// no EXPLAIN.
 	Explain func(ctx context.Context, conn *sql.Conn, query string, args []any, analyze bool) (*dbselectv1.Plan, error)
@@ -345,16 +353,64 @@ func (r *Runner) Apply(ctx context.Context, stmts []engine.Statement) error {
 	if len(stmts) == 0 {
 		return errors.New("nothing to change")
 	}
-	tx, err := r.db.BeginTx(ctx, nil)
+	tx, end, err := r.begin(ctx)
 	if err != nil {
 		return err
 	}
-	defer func() { _ = tx.Rollback() }()
+	defer end()
 	if err := r.applyOn(ctx, tx, stmts); err != nil {
 		return err
 	}
 	return tx.Commit()
 }
+
+// begin opens a transaction that writes what the customer typed, on a pooled connection whose session is the kit's for
+// it. end rolls back what was not committed, and gives the connection back as it was.
+func (r *Runner) begin(ctx context.Context) (tx *sql.Tx, end func(), err error) {
+	conn, err := r.ready(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	if tx, err = conn.BeginTx(ctx, nil); err != nil {
+		r.release(conn)
+		return nil, nil, err
+	}
+	return tx, func() {
+		_ = tx.Rollback()
+		r.release(conn)
+	}, nil
+}
+
+// ready takes a connection of the pool and makes its session the kit's for a write, which release puts back.
+func (r *Runner) ready(ctx context.Context) (*sql.Conn, error) {
+	conn, err := r.db.Conn(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for _, statement := range r.kit.Session {
+		if _, err := conn.ExecContext(ctx, statement); err != nil {
+			r.release(conn)
+			return nil, err
+		}
+	}
+	return conn, nil
+}
+
+// release puts a connection's session back and returns it to the pool, which loses one that cannot be.
+func (r *Runner) release(conn *sql.Conn) {
+	ctx, cancel := context.WithTimeout(context.Background(), restoreWait)
+	defer cancel()
+	for _, statement := range r.kit.Restore {
+		if _, err := conn.ExecContext(ctx, statement); err != nil {
+			_ = conn.Raw(func(any) error { return driver.ErrBadConn })
+			break
+		}
+	}
+	_ = conn.Close()
+}
+
+// restoreWait bounds putting a session back.
+const restoreWait = 5 * time.Second
 
 // applyOn runs the statements in tx, requiring each to change exactly one row.
 func (r *Runner) applyOn(ctx context.Context, tx *sql.Tx, stmts []engine.Statement) error {

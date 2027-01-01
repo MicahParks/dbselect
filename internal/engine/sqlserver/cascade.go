@@ -31,7 +31,7 @@ END`
 
 // cascader keeps a walk's rows in #temporary tables, which last the session. SELECT INTO makes one; a join keeps
 // a column's IDENTITY from coming along, which would refuse the rows inserted after.
-func (d *DB) cascader() engine.Cascader {
+func (d *DB) cascader(q sqldb.Queryer) engine.Cascader {
 	return engine.Cascader{
 		Temp: func(t engine.TempTable) string {
 			return "SELECT " + t.Select + " INTO " + t.Name + " FROM " + t.Rel + " c CROSS JOIN (SELECT 1 AS one) j WHERE 1 = 0"
@@ -39,7 +39,7 @@ func (d *DB) cascader() engine.Cascader {
 		TempName: func(name string) string { return "#" + name },
 		DropTemp: func(name string) string { return "DROP TABLE IF EXISTS " + name },
 		Referencing: func(ctx context.Context, schema, name string) ([]engine.ForeignKey, error) {
-			return sqldb.ForeignKeys(ctx, d.db, referencingSQL, schema, name)
+			return sqldb.ForeignKeys(ctx, q, referencingSQL, schema, name)
 		},
 		Loop: func(next func(depth string) string) string { return fmt.Sprintf(loopSQL, next("@dbselect_depth")) },
 	}

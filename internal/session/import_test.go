@@ -44,7 +44,7 @@ func (t *transaction) Rollback() { t.rolledBack++ }
 
 func begun(t *testing.T, c *Conn, tx *transaction) string {
 	t.Helper()
-	id, err := c.BeginImport(func() (engine.Import, error) { return tx, nil })
+	id, err := c.BeginImport(func() (engine.Import, *dbselectv1.RelationDetails, error) { return tx, nil, nil })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -58,14 +58,14 @@ func TestImport(t *testing.T) {
 	t.Run("a connection has one import at a time", func(t *testing.T) {
 		c := &Conn{DB: &database{}}
 		failed := errors.New("no such table")
-		if _, err := c.BeginImport(func() (engine.Import, error) { return nil, failed }); !errors.Is(err, failed) {
+		if _, err := c.BeginImport(func() (engine.Import, *dbselectv1.RelationDetails, error) { return nil, nil, failed }); !errors.Is(err, failed) {
 			t.Fatalf("an import that did not begin: %v", err)
 		}
 		id := begun(t, c, &transaction{})
 		opened := false
-		_, err := c.BeginImport(func() (engine.Import, error) {
+		_, err := c.BeginImport(func() (engine.Import, *dbselectv1.RelationDetails, error) {
 			opened = true
-			return &transaction{}, nil
+			return &transaction{}, nil, nil
 		})
 		if !errors.Is(err, ErrImportOpen) || opened {
 			t.Fatalf("a second import: %v, opened = %t", err, opened)
@@ -174,7 +174,7 @@ func TestSweepImports(t *testing.T) {
 	if idle.rolledBack != 1 || used.rolledBack != 0 {
 		t.Fatalf("idle rolled back %d times, used %d times, after %d sweeps", idle.rolledBack, used.rolledBack, steps)
 	}
-	if _, err := left.BeginImport(func() (engine.Import, error) { return &transaction{}, nil }); err != nil {
+	if _, err := left.BeginImport(func() (engine.Import, *dbselectv1.RelationDetails, error) { return &transaction{}, nil, nil }); err != nil {
 		t.Fatalf("an import after the sweep: %v", err)
 	}
 	if m.Len() != 1 {

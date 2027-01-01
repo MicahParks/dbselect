@@ -268,7 +268,7 @@ func (dr Driver) Open(ctx context.Context, p engine.Params) (engine.DB, error) {
 		Returns:          returns,
 		Typed:            d.typed,
 		RowKey:           d.rowKey,
-		Cascade:          d.cascader(),
+		Cascade:          d.cascader,
 		Explain:          d.explain,
 		Binder:           d.binder(),
 	})

@@ -228,6 +228,14 @@ func describe(err error) *dbselectv1.QueryError {
 }
 
 func (dr Driver) Open(ctx context.Context, p engine.Params) (engine.DB, error) {
+	if p.ReadOnly {
+		return dr.open(ctx, p, "SET SESSION TRANSACTION READ ONLY")
+	}
+	return dr.open(ctx, p)
+}
+
+// open runs setup on each connection it makes.
+func (dr Driver) open(ctx context.Context, p engine.Params, setup ...string) (engine.DB, error) {
 	cfg, err := config(p)
 	if err != nil {
 		return nil, err
@@ -246,10 +254,7 @@ func (dr Driver) Open(ctx context.Context, p engine.Params) (engine.DB, error) {
 		return nil, fmt.Errorf("%w: %w", errSettings, err)
 	}
 
-	source := connector{Connector: inner, open: &sqldb.IDs[int64]{}}
-	if p.ReadOnly {
-		source.setup = []string{"SET SESSION TRANSACTION READ ONLY"}
-	}
+	source := connector{Connector: inner, setup: setup, open: &sqldb.IDs[int64]{}}
 	d := &DB{db: sql.OpenDB(source), tunnel: tunnel, params: p, open: source.open}
 	if p.PoolSize > 0 {
 		d.db.SetMaxOpenConns(int(p.PoolSize))
@@ -308,7 +313,13 @@ func (dr Driver) Open(ctx context.Context, p engine.Params) (engine.DB, error) {
 		Prepares:  true,
 		Typed:     d.typed,
 		RowKey:    d.rowKey,
-		Cascade:   d.cascader(),
+		Cascade:   d.cascader,
+		Session: []string{
+			"SET @dbselect_modes = @@SESSION.sql_mode",
+			"SET SESSION sql_mode = CONCAT(@@SESSION.sql_mode, '," + dataModes + "')",
+		},
+		Restore: []string{"SET SESSION sql_mode = @dbselect_modes"},
+		Keeps:   d.keeps,
 	})
 	return d.wrap(), nil
 }

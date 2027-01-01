@@ -283,7 +283,7 @@ func typed(declared string) engine.DataColumn {
 }
 
 func (d *DB) Referencing(ctx context.Context, schema, name string) ([]engine.ForeignKey, error) {
-	return d.cascader().Referencing(ctx, schema, name)
+	return d.cascader(d.db).Referencing(ctx, schema, name)
 }
 
 // DataReader takes its snapshot with its first read, which it makes at once.

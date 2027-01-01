@@ -40,7 +40,7 @@ END;`
 // cascader keeps a walk's rows in private temporary tables, which Oracle makes without ending the transaction and
 // drops at its end. A global temporary table would be DDL, which commits. Oracle allows 16 a session (ORA-32460),
 // so the tables of one shape share one.
-func (d *DB) cascader() engine.Cascader {
+func (d *DB) cascader(q sqldb.Queryer) engine.Cascader {
 	return engine.Cascader{
 		Temp: func(t engine.TempTable) string {
 			return "CREATE PRIVATE TEMPORARY TABLE " + t.Name + " ON COMMIT DROP DEFINITION AS SELECT " + t.Select + " FROM " + t.Rel + " c WHERE 1 = 0"
@@ -49,9 +49,11 @@ func (d *DB) cascader() engine.Cascader {
 		TempName: func(name string) string { return "ORA$PTT_" + name },
 		DropTemp: func(name string) string { return "DROP TABLE " + name },
 		Referencing: func(ctx context.Context, schema, name string) ([]engine.ForeignKey, error) {
-			return sqldb.ForeignKeys(ctx, d.db, referencingSQL, schema, name)
+			return sqldb.ForeignKeys(ctx, q, referencingSQL, schema, name)
 		},
-		Shared: d.shape,
+		Shared: func(ctx context.Context, t engine.TempTable) (string, []string, error) {
+			return shape(ctx, q, t)
+		},
 		Loop: func(next func(depth string) string) string {
 			return fmt.Sprintf(loopSQL, engine.Literal(next(dialect.Param(1))))
 		},
@@ -60,8 +62,8 @@ func (d *DB) cascader() engine.Cascader {
 
 // shape is the types of t's columns, by which the walk keeps tables in one temporary table (engine.Cascader.Shared):
 // a number of any precision a NUMBER, so the tables keyed by numbers share one, and any other type as declared.
-func (d *DB) shape(ctx context.Context, t engine.TempTable) (string, []string, error) {
-	rows, err := d.db.QueryContext(ctx, columnTypesSQL, t.Schema, t.Table)
+func shape(ctx context.Context, q sqldb.Queryer, t engine.TempTable) (string, []string, error) {
+	rows, err := q.QueryContext(ctx, columnTypesSQL, t.Schema, t.Table)
 	if err != nil {
 		return "", nil, err
 	}

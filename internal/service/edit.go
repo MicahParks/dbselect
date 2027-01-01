@@ -221,8 +221,16 @@ func (s *Service) BeginImport(ctx context.Context, req *dbselectv1.BeginImportRe
 	}
 	ctx, cancel := queryContext(ctx, s.store)
 	defer cancel()
-	id, err := conn.BeginImport(func() (engine.Import, error) {
-		return importer.BeginImport(ctx, req.GetSchema(), req.GetName(), req.GetColumns())
+	id, err := conn.BeginImport(func() (engine.Import, *dbselectv1.RelationDetails, error) {
+		var table *dbselectv1.RelationDetails
+		if req.GetParquet() {
+			var err error
+			if table, err = conn.DB.Relation(ctx, req.GetSchema(), req.GetName()); err != nil {
+				return nil, nil, err
+			}
+		}
+		imp, err := importer.BeginImport(ctx, req.GetSchema(), req.GetName(), req.GetColumns())
+		return imp, table, err
 	})
 	if err != nil {
 		return nil, importError(conn.DB, err)

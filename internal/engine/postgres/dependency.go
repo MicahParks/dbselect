@@ -155,12 +155,12 @@ CROSS JOIN LATERAL (
   WHERE a.class NOT IN ('pg_class', 'pg_rewrite', 'pg_constraint', 'pg_trigger', 'pg_proc', 'pg_attrdef', 'pg_policy', 'pg_type')
 ) o(word, schema, tbl, name, id, source, onto, col)`
 
-func (d *DB) describe(ctx context.Context, of []address) (map[address]described, error) {
+func describeObjects(ctx context.Context, q queryer, of []address) (map[address]described, error) {
 	out := map[address]described{}
 	if len(of) == 0 {
 		return out, nil
 	}
-	rows, err := d.pool.Query(ctx, describeSQL, arrays(of)...)
+	rows, err := q.Query(ctx, describeSQL, arrays(of)...)
 	if err != nil {
 		return nil, fmt.Errorf("failed to name what depends: %w", err)
 	}
@@ -325,7 +325,7 @@ func (d *DB) usedBy(ctx context.Context, q engine.DependencyQuery, at address) (
 			found, columns[whole] = append(found, whole), map[int]bool{at.sub: true}
 		}
 	}
-	described, err := d.describe(ctx, found)
+	described, err := describeObjects(ctx, d.pool, found)
 	if err != nil {
 		return nil, err
 	}
@@ -672,7 +672,7 @@ func (d *DB) uses(ctx context.Context, object *dbselectv1.DependencyObject, at a
 			columns[to] = append(columns[to], e.to.sub)
 		}
 	}
-	described, err := d.describe(ctx, append(slices.Clone(used), of...))
+	described, err := describeObjects(ctx, d.pool, append(slices.Clone(used), of...))
 	if err != nil {
 		return nil, err
 	}

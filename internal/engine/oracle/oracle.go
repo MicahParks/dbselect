@@ -274,7 +274,7 @@ func (dr Driver) open(ctx context.Context, p engine.Params, service string) (*DB
 		BoundArgs:      boundArgs,
 		Typed:          d.typed,
 		RowKey:         d.rowKey,
-		Cascade:        d.cascader(),
+		Cascade:        d.cascader,
 		Answer:         answer,
 	})
 

@@ -30,6 +30,9 @@ func (r *Runner) Plan(ctx context.Context, schema, name string, c engine.Changes
 			return nil, err
 		}
 	}
+	if err := r.keepsWhole(ctx, schema, name, c); err != nil {
+		return nil, err
+	}
 	return dialect.Changes(dialect.Quote(schema, name), key, c)
 }
 
@@ -87,15 +90,17 @@ func (r *Runner) cascade(ctx context.Context, schema, name string, keys []*dbsel
 	if err != nil {
 		return err
 	}
-	tx, err := r.db.BeginTx(ctx, nil)
+	dialect, err := r.dialectFor(ctx, schema, name)
 	if err != nil {
 		return err
 	}
-	defer func() { _ = tx.Rollback() }()
-	cascader := r.kit.Cascade
-	if cascader.Dialect, err = r.dialectFor(ctx, schema, name); err != nil {
+	tx, end, err := r.begin(ctx)
+	if err != nil {
 		return err
 	}
+	defer end()
+	cascader := r.kit.Cascade(tx)
+	cascader.Dialect = dialect
 	walk, err := cascader.Walk(ctx, txConn{r: r, tx: tx}, schema, name, key, keys)
 	if walk != nil {
 		defer walk.Close(ctx)

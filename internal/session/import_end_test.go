@@ -72,7 +72,7 @@ func TestImportEnd(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				conn := &Conn{DB: &answering{}}
-				id, err := conn.BeginImport(func() (engine.Import, error) { return c.imp, nil })
+				id, err := conn.BeginImport(func() (engine.Import, *dbselectv1.RelationDetails, error) { return c.imp, nil, nil })
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -113,7 +113,7 @@ func TestImportEnd(t *testing.T) {
 
 	t.Run("a cancel tells what it could not take back", func(t *testing.T) {
 		conn := &Conn{DB: &answering{}}
-		id, err := conn.BeginImport(func() (engine.Import, error) { return &leaving{}, nil })
+		id, err := conn.BeginImport(func() (engine.Import, *dbselectv1.RelationDetails, error) { return &leaving{}, nil, nil })
 		if err != nil {
 			t.Fatal(err)
 		}

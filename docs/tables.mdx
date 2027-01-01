@@ -344,6 +344,7 @@ A Parquet file names its own columns and types, so there's nothing to set. dbSel
 - A list, a map, or a struct arrives as JSON text, marked **nested**.
 - A type dbSelect doesn't know is marked **type not known**, and its values arrive as text.
 - A `TIMESTAMP, UTC` keeps its zone in a column that has one, such as `timestamptz`. In a column without one, it's stored as the time in UTC. A `TIMESTAMP, no zone` is stored as the file has it.
+- MySQL and MariaDB store a `TIMESTAMP, UTC` in a `TIMESTAMP` column as the same moment. MariaDB refuses one it can't tell apart in the server's time zone, in the hour that a clock set back repeats.
 - ClickHouse stores a `TIMESTAMP, UTC` as the same moment, whatever zone the column or the server has. A moment outside the years the column holds is refused, such as 2200 for a `DateTime`.
 - Bytes arrive as hexadecimal text after `\x`, which a binary column stores as the bytes.
 

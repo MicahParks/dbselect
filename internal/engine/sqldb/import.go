@@ -3,9 +3,8 @@ package sqldb
 import (
 	"context"
 	"database/sql"
-	"database/sql/driver"
 	"errors"
-	"time"
+	"fmt"
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
 	"github.com/MicahParks/dbselect/internal/engine"
@@ -28,19 +27,21 @@ type importer struct {
 	columns []string
 	batch   int
 	// full is the statement of a whole batch, which most are.
-	full string
-	// restore puts the connection's session back.
-	restore []string
+	full    string
+	release func(*sql.Conn)
 	kept    bool
-	left    engine.RowRange
-	rows    uint64
-	ended   bool
+	// keeps are the columns', nil for one that keeps every value whole, and cut what they lost so far.
+	keeps []Keep
+	cut   engine.Cuts
+	left  engine.RowRange
+	rows  uint64
+	ended bool
 }
 
-var _ engine.Leaver = (*importer)(nil)
-
-// importRestore bounds putting a session back after an import.
-const importRestore = 5 * time.Second
+var (
+	_ engine.Leaver = (*importer)(nil)
+	_ engine.Cutter = (*importer)(nil)
+)
 
 // ImportSpec is how one import's statements are built where the dialect alone cannot say: Firebird's casts each
 // parameter to its column's type, and bounds a statement's rows by their bytes.
@@ -49,8 +50,6 @@ type ImportSpec struct {
 	InsertRows func(rows [][]string) string
 	// Batch is the most rows a statement holds: where it is 0, as many as the kit's parameter limit allows.
 	Batch int
-	// Session are statements run on the connection before its transaction, and Restore those that put it back.
-	Session, Restore []string
 	// Kept is a table without transactions, which keeps each row as it is inserted. They go one a statement, so that
 	// the rows in the table are known however the import ends.
 	Kept bool
@@ -75,21 +74,33 @@ func (r *Runner) ImportWith(ctx context.Context, schema, name string, columns []
 		dialect.InsertRows = spec.InsertRows
 	}
 	rel := dialect.Quote(schema, name)
-	conn, err := r.db.Conn(ctx)
+	keeps, types := make([]Keep, len(columns)), make([]string, len(columns))
+	if r.kit.Keeps != nil {
+		all, err := r.kit.Keeps(ctx, schema, name)
+		if err != nil {
+			return nil, err
+		}
+		own := dialect.Value
+		dialect.Value = func(column, param string) string {
+			if read := all[column].Read; read != nil {
+				return read(param)
+			}
+			if own != nil {
+				return own(column, param)
+			}
+			return param
+		}
+		for n, c := range columns {
+			keeps[n], types[n] = all[c].Keep, all[c].Type
+		}
+	}
+	conn, err := r.ready(ctx)
 	if err != nil {
 		return nil, err
 	}
-	for _, statement := range spec.Session {
-		if _, err := conn.ExecContext(ctx, statement); err != nil {
-			restoreSession(conn, spec.Restore)
-			_ = conn.Close()
-			return nil, err
-		}
-	}
 	tx, err := conn.BeginTx(context.WithoutCancel(ctx), nil)
 	if err != nil {
-		restoreSession(conn, spec.Restore)
-		_ = conn.Close()
+		r.release(conn)
 		return nil, err
 	}
 	batch := spec.Batch
@@ -101,20 +112,9 @@ func (r *Runner) ImportWith(ctx context.Context, schema, name string, columns []
 	}
 	return &importer{
 		dialect: dialect, save: r.savepoint(importSavepoint), conn: conn, tx: tx, rel: rel, columns: columns, batch: batch,
-		full: dialect.InsertSQL(rel, columns, batch), restore: spec.Restore, kept: spec.Kept,
+		full: dialect.InsertSQL(rel, columns, batch), release: r.release, kept: spec.Kept,
+		keeps: keeps, cut: engine.NewCuts(columns, types),
 	}, nil
-}
-
-// restoreSession puts a pooled connection's session back, and gives up one that cannot be.
-func restoreSession(conn *sql.Conn, statements []string) {
-	ctx, cancel := context.WithTimeout(context.Background(), importRestore)
-	defer cancel()
-	for _, statement := range statements {
-		if _, err := conn.ExecContext(ctx, statement); err != nil {
-			_ = conn.Raw(func(any) error { return driver.ErrBadConn })
-			return
-		}
-	}
 }
 
 func (i *importer) Insert(ctx context.Context, rows []*dbselectv1.Row) error {
@@ -129,6 +129,9 @@ func (i *importer) Insert(ctx context.Context, rows []*dbselectv1.Row) error {
 	}
 	for len(rows) > 0 {
 		batch := rows[:min(len(rows), i.batch)]
+		if err := i.check(batch); err != nil {
+			return i.end(err)
+		}
 		if err := i.insertBatch(ctx, batch); err != nil {
 			return i.end(err)
 		}
@@ -171,6 +174,35 @@ func (i *importer) insertBatch(ctx context.Context, rows []*dbselectv1.Row) erro
 		}
 	}
 	return err
+}
+
+// check refuses a row with a value its column would hold as another one, and counts those it keeps less of.
+func (i *importer) check(rows []*dbselectv1.Row) error {
+	for n, keep := range i.keeps {
+		if keep == nil {
+			continue
+		}
+		for r, row := range rows {
+			c := row.GetCells()[n]
+			if c.GetIsNull() {
+				continue
+			}
+			at := i.rows + uint64(r) + 1
+			loss, err := keep(c.GetText())
+			if err != nil {
+				return &engine.RowError{Row: at, Err: fmt.Errorf("%s: %w", i.columns[n], err)}
+			}
+			if loss.Cut {
+				i.cut.Add(n, at)
+			}
+		}
+	}
+	return nil
+}
+
+// Cut are the columns that keep less of some values than the file has.
+func (i *importer) Cut() []*dbselectv1.CutValues {
+	return i.cut.Values()
 }
 
 func (i *importer) insert(ctx context.Context, rows []*dbselectv1.Row) error {
@@ -224,7 +256,6 @@ func (i *importer) end(err error) error {
 
 func (i *importer) finish(err error) error {
 	i.ended = true
-	restoreSession(i.conn, i.restore)
-	_ = i.conn.Close()
+	i.release(i.conn)
 	return err
 }

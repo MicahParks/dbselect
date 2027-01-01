@@ -31,11 +31,11 @@ const (
 // cascader keeps the walk's rows in Go: Firebird 5 reads no table, a global temporary one included, in the
 // transaction that made it (tried 2026-11-20). Firebird checks a foreign key at each row, so rows that reference
 // each other go deepest first, which the kept walk does wherever a table's keys reach it.
-func (d *DB) cascader() engine.Cascader {
+func (d *DB) cascader(q sqldb.Queryer) engine.Cascader {
 	return engine.Cascader{
 		Kept: &engine.Kept{Params: cascadeParams, Length: cascadeLength},
 		Referencing: func(ctx context.Context, _, name string) ([]engine.ForeignKey, error) {
-			return sqldb.ForeignKeys(ctx, d.db, referencingSQL, name)
+			return sqldb.ForeignKeys(ctx, q, referencingSQL, name)
 		},
 	}
 }

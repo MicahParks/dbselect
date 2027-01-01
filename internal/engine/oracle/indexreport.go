@@ -134,7 +134,7 @@ func (d *DB) IndexFacts(ctx context.Context, schemas []string, step func(dbselec
 			return nil, ctx.Err()
 		}
 		f.UseRead = false
-		f.Gap(d.refused(ctx, dbselectv1.IndexReportStep_INDEX_REPORT_STEP_INDEX_USE, err))
+		f.Gap(d.refused(ctx, conn, dbselectv1.IndexReportStep_INDEX_REPORT_STEP_INDEX_USE, err))
 	}
 	return f, nil
 }
@@ -350,13 +350,13 @@ func (d *DB) indexUse(ctx context.Context, conn *sql.Conn, schemas []string, f *
 }
 
 // refused is a part a statement could not read: where the login may not, with the role it needs.
-func (d *DB) refused(ctx context.Context, step dbselectv1.IndexReportStep, err error) *dbselectv1.ReportGap {
+func (d *DB) refused(ctx context.Context, q sqldb.Queryer, step dbselectv1.IndexReportStep, err error) *dbselectv1.ReportGap {
 	gap := engine.UnreadPart(d, step, err)
 	var denied *network.OracleError
 	// ORA-00942 is a view the login may not see, ORA-01031 and 26ai's ORA-41900 a missing privilege.
 	if errors.As(err, &denied) && slices.Contains([]int{942, 1031, 41900}, denied.ErrCode) {
 		var user string
-		if d.db.QueryRowContext(ctx, "SELECT USER FROM dual").Scan(&user) != nil {
+		if sqldb.Each(ctx, q, "SELECT USER FROM dual", nil, func(rows *sql.Rows) error { return rows.Scan(&user) }) != nil {
 			return gap
 		}
 		gap.SetMessage("This login does not have SELECT_CATALOG_ROLE.")
@@ -474,7 +474,7 @@ func (d *DB) QueryCounters(ctx context.Context, _ bool) (*engine.QueryCounters, 
 			return nil, ctx.Err()
 		}
 		out.Queries = nil
-		out.Gaps = append(out.Gaps, d.refused(ctx, dbselectv1.IndexReportStep_INDEX_REPORT_STEP_QUERIES, err))
+		out.Gaps = append(out.Gaps, d.refused(ctx, d.db, dbselectv1.IndexReportStep_INDEX_REPORT_STEP_QUERIES, err))
 	}
 	return out, nil
 }

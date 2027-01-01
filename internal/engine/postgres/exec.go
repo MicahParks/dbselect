@@ -284,7 +284,7 @@ func (d *DB) runReadOnly(ctx context.Context, pc *pgconn.PgConn, index uint32, b
 func (d *DB) readResult(ctx context.Context, pc *pgconn.PgConn, rr *pgconn.ResultReader, index uint32, p engine.ExecParams, start time.Time, fail func(error) error, send engine.Send) (capped bool, err error) {
 	fds := slices.Clone(rr.FieldDescriptions())
 	if len(fds) > 0 {
-		columns, err := d.columnsFor(ctx, fds)
+		columns, err := d.columnsBeside(ctx, fds)
 		if err != nil {
 			return false, fail(err)
 		}
@@ -432,7 +432,7 @@ func (d *DB) readLimited(ctx context.Context, pc *pgconn.PgConn, index uint32, s
 			for i, f := range msg.Fields {
 				fds[i] = pgconn.FieldDescription{Name: string(f.Name), DataTypeOID: f.DataTypeOID, TypeModifier: f.TypeModifier}
 			}
-			columns, err := d.columnsFor(ctx, fds)
+			columns, err := d.columnsBeside(ctx, fds)
 			if err != nil {
 				if refused == nil {
 					refused = err

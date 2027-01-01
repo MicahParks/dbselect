@@ -61,11 +61,18 @@ func (b *browser) export(ctx context.Context, req *dbselectv1.ExportQueryRequest
 // postgresBrowser is a browser connected to the test PostgreSQL server, where the test's environment names one.
 func postgresBrowser(t *testing.T) (*browser, string) {
 	t.Helper()
+	return postgresPool(t, config.Default().PoolSize)
+}
+
+// postgresPool is a browser whose connection holds so many of the server's for the app's own reads and writes.
+func postgresPool(t *testing.T, size int32) (*browser, string) {
+	t.Helper()
 	url := os.Getenv("DBSELECT_TEST_DATABASE_URL")
 	if url == "" {
 		t.Skip("set DBSELECT_TEST_DATABASE_URL to run")
 	}
 	cfg := config.Default()
+	cfg.PoolSize = size
 	cfg.Connections = []config.Connection{{Name: "postgres", URL: url}}
 	b := start(t, cfg).browser(t)
 	return b, b.connect(t, saved("postgres")).GetId()

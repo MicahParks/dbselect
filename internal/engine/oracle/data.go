@@ -269,7 +269,7 @@ func dataColumn(declared string) engine.DataColumn {
 }
 
 func (d *DB) Referencing(ctx context.Context, schema, name string) ([]engine.ForeignKey, error) {
-	return d.cascader().Referencing(ctx, schema, name)
+	return d.cascader(d.db).Referencing(ctx, schema, name)
 }
 
 // dataSession reads instants in UTC, and sorts and compares text by its bytes, as Oracle's own indexes hold it.
