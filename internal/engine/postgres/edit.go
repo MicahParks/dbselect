@@ -57,15 +57,6 @@ func (d *DB) needRowKey(ctx context.Context, schema, name string) ([]string, err
 	return key, err
 }
 
-// numbersSQL is a relation's columns of numbers, a domain's by its base type.
-const numbersSQL = `
-SELECT a.attname
-FROM pg_catalog.pg_attribute a
-JOIN pg_catalog.pg_class c ON c.oid = a.attrelid
-JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
-JOIN pg_catalog.pg_type t ON t.oid = a.atttypid
-WHERE n.nspname = $1 AND c.relname = $2 AND a.attnum > 0 AND NOT a.attisdropped AND t.typcategory = 'N'`
-
 func (d *DB) Plan(ctx context.Context, schema, name string, c engine.Changes) ([]engine.Statement, error) {
 	var key []string
 	if c.NeedsKey() {
@@ -74,13 +65,18 @@ func (d *DB) Plan(ctx context.Context, schema, name string, c engine.Changes) ([
 			return nil, err
 		}
 	}
-	rows, err := d.pool.Query(ctx, numbersSQL, schema, name)
+	columns, err := d.heldColumns(ctx, schema, name)
 	if err != nil {
-		return nil, fmt.Errorf("failed to read the table's columns: %w", err)
+		return nil, err
 	}
-	numbers, err := pgx.CollectRows(rows, pgx.RowTo[string])
-	if err != nil {
-		return nil, fmt.Errorf("failed to read the table's columns: %w", err)
+	if err := keepsWhole(columns, c); err != nil {
+		return nil, err
+	}
+	var numbers []string
+	for _, column := range columns {
+		if column.number {
+			numbers = append(numbers, column.name)
+		}
 	}
 	return dialect.WithNumbers(numbers).Changes(ident(schema, name), key, c)
 }

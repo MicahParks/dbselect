@@ -80,6 +80,8 @@ type DB struct {
 	db     *sql.DB
 	tunnel *sshtunnel.Tunnel
 	info   engine.Info
+	// syntax is how a session reads SQL as the server opens it.
+	syntax sqlsplit.Syntax
 	params engine.Params
 	open   *sqldb.IDs[int64]
 	// plan is what the planners read in the server's place: a file's.
@@ -103,8 +105,8 @@ func (*MySQL) QueriesReadOnly() {}
 func (*MySQL) OpensReadOnly() {}
 
 // OnlyReads and Reopen: CAPABILITY_RUN_ON_MANY.
-func (*MySQL) OnlyReads(sql string) bool {
-	return engine.OnlyReads(sql, sqlsplit.MySQL)
+func (d *MySQL) OnlyReads(sql string) bool {
+	return engine.OnlyReads(sql, d.syntax)
 }
 
 func (d *MySQL) Reopen(database string) engine.Params {
@@ -269,14 +271,15 @@ func (dr Driver) open(ctx context.Context, p engine.Params, setup ...string) (en
 	}
 	d.db.SetConnMaxIdleTime(idleFor)
 
-	var version string
+	var version, mode string
 	var database, user sql.NullString
 	var privileged bool
-	if err := d.db.QueryRowContext(ctx, infoSQL).Scan(&version, &database, &user, &privileged); err != nil {
+	if err := d.db.QueryRowContext(ctx, infoSQL).Scan(&version, &database, &user, &privileged, &mode); err != nil {
 		_ = d.db.Close()
 		tunnel.Close()
 		return nil, err
 	}
+	d.syntax = syntaxOfMode(mode)
 	host, port, _ := net.SplitHostPort(cfg.Addr)
 	portNumber, _ := strconv.ParseUint(port, 10, 16)
 	d.info = engine.Info{
@@ -302,7 +305,8 @@ func (dr Driver) open(ctx context.Context, p engine.Params, setup ...string) (en
 	}
 	d.Runner = sqldb.New(d.db, source, sqldb.Kit{
 		Dialect:       dialect,
-		Syntax:        sqlsplit.MySQL,
+		Syntax:        d.syntax,
+		SyntaxOf:      syntaxOf,
 		Drains:        true,
 		Column:        column,
 		ReadOnly:      readOnly(p.ReadOnly),
@@ -346,7 +350,7 @@ SELECT VERSION(), DATABASE(), CURRENT_USER(), EXISTS (
     WHERE GRANTEE = CONCAT('''', LEFT(CURRENT_USER(), CHAR_LENGTH(CURRENT_USER()) - CHAR_LENGTH(SUBSTRING_INDEX(CURRENT_USER(), '@', -1)) - 1),
                            '''@''', SUBSTRING_INDEX(CURRENT_USER(), '@', -1), '''')
       AND PRIVILEGE_TYPE IN ('FILE', 'SUPER', 'CONNECTION_ADMIN', 'CONNECTION ADMIN')
-)`
+), @@SESSION.sql_mode`
 
 // runDatabasesSQL lists the databases the login may read, the system's own left out.
 const runDatabasesSQL = `

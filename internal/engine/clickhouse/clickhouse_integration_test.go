@@ -365,6 +365,15 @@ func TestImportChecked(t *testing.T) {
 		"Array(DateTime64(3, 'UTC'))":     {"['2026-01-05 10:20:30 +02:00', 1767608430]", "['2026-01-05 08:20:30.000','2026-01-05 10:20:30.000']", 0, "['10:20 PM']"},
 		"Map(String, DateTime)":           {"{'a':'2026-01-05'}", "{'a':'2026-01-05 00:00:00'}", 0, "{'a':'2200-01-01'}"},
 		"Tuple(d Date, n Nullable(Int8))": {"('2026-01-05', NULL)", "('2026-01-05',NULL)", 0, "('2026-01-05', 300)"},
+		"BFloat16":                        {"1.23456", "1.234375", 1, "1e39"},
+		"Variant(Date, UInt8)":            {"2026-02-28", "2026-02-28", 0, "2026-02-30"},
+		"Variant(Date, String)":           {"2026-02-28", "2026-02-28", 0, "2026-02-30"},
+		"Variant(Date, Decimal(10, 2))":   {"1.239", "1.23", 1, "2200-01-01"},
+		"Variant(Float32, String)":        {"1.5", "1.5", 0, ""},
+		"Dynamic":                         {"2026-02-28", "2026-02-28", 0, "2026-02-30"},
+		"DateTime('America/New_York')":    {"2026-03-08 03:30:00", "2026-03-08 03:30:00", 0, "2026-03-08 02:30:00"},
+		"DateTime64(3, 'Europe/Berlin')":  {"2026-10-25 02:30:00", "2026-10-25 02:30:00.000", 0, "2026-03-29 02:30:00"},
+		"Array(DateTime('Asia/Tokyo'))":   {"['2026-03-08 02:30:00']", "['2026-03-08 02:30:00']", 0, ""},
 		"Array(Array(String))":            {"[['it\\'s'], []]", "[['it\\'s'],[]]", 0, "[[NULL]]"},
 	}
 	for typeName, tt := range tests {
@@ -416,7 +425,7 @@ func TestImportChecked(t *testing.T) {
 				t.Errorf("%d values cut, want %d", cut, tt.cut)
 			}
 			var refused *engine.ValueError
-			if err := typed(tt.text); (err == nil) != (tt.cut == 0 || typeName == "Float32") {
+			if err := typed(tt.text); (err == nil) != (tt.cut == 0 || strings.Contains(typeName, "Float")) {
 				t.Errorf("typed: %v", err)
 			}
 			if tt.refused == "" {

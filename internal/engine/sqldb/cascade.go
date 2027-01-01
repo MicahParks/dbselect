@@ -33,7 +33,30 @@ func (r *Runner) Plan(ctx context.Context, schema, name string, c engine.Changes
 	if err := r.keepsWhole(ctx, schema, name, c); err != nil {
 		return nil, err
 	}
-	return dialect.Changes(dialect.Quote(schema, name), key, c)
+	rel := dialect.Quote(schema, name)
+	if r.kit.EachTyped == nil || len(c.Updates) == 0 {
+		return dialect.Changes(rel, key, c)
+	}
+	each, err := r.kit.EachTyped(ctx, schema, name, key, c.Updates)
+	if err != nil {
+		return nil, err
+	}
+	if each == nil {
+		return dialect.Changes(rel, key, c)
+	}
+	out, err := dialect.Changes(rel, key, engine.Changes{Deletes: c.Deletes})
+	for i, u := range c.Updates {
+		var one []engine.Statement
+		if err == nil {
+			one, err = each[i].Changes(rel, key, engine.Changes{Updates: []*dbselectv1.RowUpdate{u}})
+		}
+		out = append(out, one...)
+	}
+	if err != nil {
+		return nil, err
+	}
+	inserts, err := dialect.Changes(rel, key, engine.Changes{Inserts: c.Inserts})
+	return append(out, inserts...), err
 }
 
 func (r *Runner) needRowKey(ctx context.Context, schema, name string) ([]string, error) {

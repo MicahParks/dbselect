@@ -144,7 +144,19 @@ func (c *console) Execute(ctx context.Context, p engine.ExecParams, send engine.
 		return engine.ErrConnectionLost
 	}
 	r := c.r
-	items, err := p.Script(r.kit.Syntax)
+	syntax, binder := r.kit.Syntax, r.kit.Binder
+	if r.kit.SyntaxOf != nil {
+		var err error
+		if syntax, err = r.kit.SyntaxOf(ctx, c.conn, p.SQL); err != nil {
+			if c.refresh(ctx); c.lost {
+				return engine.ErrConnectionLost
+			}
+			return err
+		}
+		binder.Syntax = syntax
+	}
+	p = p.WithSyntax(syntax)
+	items, err := p.Script(syntax)
 	if err != nil {
 		return err
 	}
@@ -162,7 +174,7 @@ func (c *console) Execute(ctx context.Context, p engine.ExecParams, send engine.
 		if it.Command != nil {
 			return r.answer(qctx, c.conn, run, index, it.Command, p, send)
 		}
-		bound, err := p.Bind(it, r.kit.Binder)
+		bound, err := p.Bind(it, binder)
 		if err != nil {
 			return r.failer(qctx, run, index, it.SQL, send)(err)
 		}

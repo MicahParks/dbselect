@@ -108,6 +108,13 @@ func (c *Column) judge(p *Plan, v []byte) (out []byte, issue Issue) {
 			return v, IssueUnreadable
 		}
 	}
+	if c.to.Type.Region {
+		if c.to.Refuse(v) != nil {
+			return v, IssueUnreadable
+		}
+		_, rounded, ok := c.values.Kept(nil, v)
+		return c.values.Written(v), unlike(rounded, ok)
+	}
 	if c.to.Tagged || c.holds.Kind == engine.KindOwn {
 		return v, IssueNone
 	}
@@ -490,6 +497,10 @@ func (c *Column) choices(issue Issue) []Choice {
 func (c *Column) sure() bool {
 	from, to := c.from.t, c.holds
 	if !c.Nullable && (c.details.GetNullable() || c.from.column.Type.EmptyNull) {
+		return false
+	}
+	if c.to.Type.Region {
+		// One that Oracle cannot read back may be in any.
 		return false
 	}
 	if c.keep && strings.EqualFold(c.Type, c.Suggested) {

@@ -70,6 +70,10 @@ func (s asCopied) DataTable(ctx context.Context, schema, name string) (engine.Da
 				// A value that came after the copy: the compare shows it as it is.
 				return v, true
 			}
+			if c.to.Type.Region {
+				exact := column
+				column.Exact = &exact
+			}
 		} else {
 			column.Exact = &c.from.column
 		}

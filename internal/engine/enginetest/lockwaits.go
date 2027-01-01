@@ -78,7 +78,8 @@ func LockWaits(t *testing.T, c Chain) {
 	listed := func(who, id string, want func([]string) bool) {
 		t.Helper()
 		var got []string
-		for deadline := time.Now().Add(15 * time.Second); time.Now().Before(deadline); time.Sleep(50 * time.Millisecond) {
+		// MariaDB reads its lock waits anew only once nobody has read them for 100 ms.
+		for deadline := time.Now().Add(15 * time.Second); time.Now().Before(deadline); time.Sleep(250 * time.Millisecond) {
 			activity, err := lister.Activity(ctx)
 			if err != nil {
 				t.Fatal(err)

@@ -2,6 +2,7 @@ package engine
 
 import (
 	"math"
+	"regexp"
 	"strconv"
 	"strings"
 
@@ -98,3 +99,62 @@ func Clip(text string) string {
 	}
 	return strings.ToValidUTF8(text[:most], "") + "…"
 }
+
+// PastScale reports a number written in text with more decimals than scale, which a column of that scale rounds or cuts.
+// Other text is the database's to refuse.
+func PastScale(text string, scale int) bool {
+	digits, point, ok := NumberParts(strings.TrimSpace(text))
+	return ok && len(digits)-point > scale
+}
+
+// Clock is the time of day in the text of a date and a time, as the databases read it, and its zone.
+type Clock struct {
+	// Before is the text in front of it: a date's, where there is one.
+	Before string
+	// Hours, Minutes, and Seconds say that the time has some: none has any at midnight.
+	Hours, Minutes, Seconds bool
+	// Fraction is the digits after the second's point, without the zeros at their end.
+	Fraction string
+	// Zone is its offset, or its zone's name.
+	Zone string
+}
+
+var (
+	clockText = regexp.MustCompile(`(?i)(?:^|[\sT])(\d{1,2})(?::(\d{2})(?::(\d{2})(?:[.,:](\d+))?)?\s*([ap]m\b)?|\s*([ap]m\b))(?:\s*(z|[+-]\d{1,2}(?::?\d{2}){0,2}|[a-z][a-z_]*(?:/[a-z_]+)*)\s*$)?`)
+	dayZone   = regexp.MustCompile(`(?i)\d(z|[+-]\d{2}:\d{2})\s*$`)
+)
+
+// ClockOf reads the time of day in text, and a date's zone where text has no time. Text with neither has a zero Clock.
+func ClockOf(text string) Clock {
+	at := clockText.FindStringSubmatchIndex(text)
+	if at == nil {
+		c := Clock{Before: text}
+		if m := dayZone.FindStringSubmatch(text); m != nil {
+			c.Zone = m[1]
+		}
+		return c
+	}
+	part := func(n int) string {
+		if at[2*n] < 0 {
+			return ""
+		}
+		return text[at[2*n]:at[2*n+1]]
+	}
+	some := func(digits string) bool { return strings.Trim(digits, "0") != "" }
+	c := Clock{Before: strings.TrimSpace(text[:at[0]]), Hours: some(part(1)), Minutes: some(part(2)), Seconds: some(part(3)),
+		Fraction: strings.TrimRight(part(4), "0"), Zone: part(7)}
+	if half := part(5) + part(6); part(1) == "12" && strings.EqualFold(half, "am") {
+		c.Hours = false
+	}
+	// An era is no zone.
+	if strings.EqualFold(c.Zone, "bc") || strings.EqualFold(c.Zone, "ad") {
+		c.Zone = ""
+	}
+	return c
+}
+
+// Midnight is a time a date alone says as well.
+func (c Clock) Midnight() bool { return !c.Hours && !c.Minutes && !c.Seconds && c.Fraction == "" }
+
+// Shifted is a zone that may not be UTC's.
+func (c Clock) Shifted() bool { return strings.Trim(c.Zone, "zZ+-0:") != "" }

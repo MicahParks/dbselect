@@ -762,6 +762,39 @@ func resident(t *testing.T, name string) int {
 	return kb
 }
 
+// TestRegionsOfOtherDigits: a zone's region is kept between columns that hold other digits of a second too, and one that
+// holds fewer has the source's value as it rounds it.
+func TestRegionsOfOtherDigits(t *testing.T) {
+	for _, s := range servers {
+		if !s.oracle() {
+			continue
+		}
+		t.Run(s.name, func(t *testing.T) {
+			if !s.set() {
+				t.Skipf("%s is not set", s.name)
+			}
+			turn(t, s)
+			source, target := s.place(t, "digits_in"), s.place(t, "digits_out")
+			source.run(t, "CREATE TABLE "+source.table("meets")+" (id NUMBER(9) PRIMARY KEY, more TIMESTAMP(0) WITH TIME ZONE, less TIMESTAMP(9) WITH TIME ZONE)",
+				"INSERT INTO "+source.table("meets")+" VALUES (1, TIMESTAMP '2026-01-15 09:00:00 America/New_York', TIMESTAMP '2026-12-31 23:59:59.9996 America/New_York')",
+				"INSERT INTO "+source.table("meets")+" VALUES (2, TIMESTAMP '2026-01-15 09:00:00 -05:00', TIMESTAMP '2026-01-15 09:00:00.1234 -05:00')")
+			target.run(t, "CREATE TABLE "+target.table("meets")+" (id NUMBER(9) PRIMARY KEY, more TIMESTAMP(6) WITH TIME ZONE, less TIMESTAMP(3) WITH TIME ZONE)",
+				"INSERT INTO "+target.table("meets")+" VALUES (1, TIMESTAMP '2026-01-15 09:00:00 -05:00', NULL)")
+			r := compare(t, source, target)
+			if _, err := r.Sync(t.Context(), everything(r), nil); err != nil {
+				t.Fatal(err)
+			}
+			got := fmt.Sprint(target.values(t, "SELECT id || ' ' || UPPER(TO_CHAR(more, 'YYYY-MM-DD HH24:MI:SS TZR') || ' ' || TO_CHAR(less, 'YYYY-MM-DD HH24:MI:SS.FF3 TZR')) FROM "+target.table("meets")+" ORDER BY id"))
+			if want := "1 2026-01-15 09:00:00 AMERICA/NEW_YORK 2027-01-01 00:00:00.000 AMERICA/NEW_YORK, 2 2026-01-15 09:00:00 -05:00 2026-01-15 09:00:00.123 -05:00"; got != want {
+				t.Errorf("after the sync the target holds\n%s\nwant\n%s", got, want)
+			}
+			if again := tally(t, compare(t, source, target).Tables[0]); again != (counts{0, 0, 0, 2}) {
+				t.Errorf("after the sync the compare found %v", again)
+			}
+		})
+	}
+}
+
 // TestRegions: a zone named by its region is written as that region, and differs from the offset it has that day.
 func TestRegions(t *testing.T) {
 	for _, s := range servers {

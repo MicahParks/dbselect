@@ -61,7 +61,10 @@ type DataType struct {
 	Zoned bool
 	// Own names a KindOwn's type.
 	Own string
-	Why string
+	// Region is a KindOwn of a date and a time, with nine digits of a second and the zone that names them. It keeps
+	// Fraction digits.
+	Region bool
+	Why    string
 }
 
 // DataColumn is a column as a compare reads it and a sync writes it. A value goes both ways as its kind's text, a

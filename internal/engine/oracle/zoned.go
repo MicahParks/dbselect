@@ -147,13 +147,13 @@ func twice(t time.Time) bool {
 
 // byRegion is a column WITH TIME ZONE read and written with the zone each value has, a region by its name, where a
 // compare with any other column reads its offset.
-func byRegion(declared string) *engine.DataColumn {
+func byRegion(fraction int) *engine.DataColumn {
 	read := func(expr string) string {
 		return "LTRIM(TO_CHAR(" + expr + ", 'SYYYY-MM-DD HH24:MI:SS.FF9 TZR')) || CASE WHEN FROM_TZ(CAST(" + expr + " AS TIMESTAMP(9)), TO_CHAR(" + expr + ", 'TZR')) <> " + expr +
 			" THEN TO_CHAR(" + expr + ", ' TZD') END"
 	}
 	return &engine.DataColumn{
-		Type:  engine.DataType{Kind: engine.KindOwn, Own: declared},
+		Type:  engine.DataType{Kind: engine.KindOwn, Own: "TIMESTAMP WITH TIME ZONE", Region: true, Fraction: fraction},
 		Read:  read,
 		Order: read,
 		Write: func(param string) string { return "TO_TIMESTAMP_TZ(" + param + ", " + regionFormat + ")" },

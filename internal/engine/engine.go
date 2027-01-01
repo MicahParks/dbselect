@@ -207,8 +207,12 @@ func (p ExecParams) Writes(sql string) bool {
 }
 
 // WithSyntax is p for an engine whose statements Statements divides by the SQL syntax: MayWrite the syntax's
-// where p names none, and a read that locks its rows told by it.
+// where p names none, and a read that locks its rows told by it. The first syntax p is given stands, as the one its
+// session was found to read by.
 func (p ExecParams) WithSyntax(syntax sqlsplit.Syntax) ExecParams {
+	if p.divided {
+		return p
+	}
 	if p.MayWrite == nil {
 		p.MayWrite = func(sql string) bool { return MayWrite(sql, syntax) }
 	}
@@ -295,20 +299,30 @@ func (p ExecParams) judge(items []sqlsplit.Item) error {
 		return needed
 	}
 	var refusal WritesNeedConfirming
+	// readings are the syntaxes a statement may be read by after one that changes its session's.
+	var readings []sqlsplit.Syntax
 	for _, it := range items {
 		if it.Command != nil {
 			continue
 		}
-		if p.ConfirmWrites && p.Writes(it.SQL) {
+		mayWrite := func(syntax sqlsplit.Syntax) bool { return MayWrite(it.SQL, syntax) }
+		if p.ConfirmWrites && (p.Writes(it.SQL) || slices.ContainsFunc(readings, mayWrite)) {
 			refusal.Statements = append(refusal.Statements, it.Statement)
 			refusal.Parameters = append(refusal.Parameters, p.names(it))
 			refusal.Repeats = append(refusal.Repeats, it.Repeat)
 		}
 		if p.ConfirmNoWhere && p.withoutWhere != nil {
-			for _, found := range p.withoutWhere(it.SQL) {
+			every := p.withoutWhere(it.SQL)
+			for i := 0; len(every) == 0 && i < len(readings); i++ {
+				every = WithoutWhere(it.SQL, readings[i])
+			}
+			for _, found := range every {
 				found.Statement, found.Parameters, found.Repeat = it.Statement, p.names(it), it.Repeat
 				refusal.NoWhere = append(refusal.NoWhere, found)
 			}
+		}
+		if p.divided && p.syntax.SetsModes(it.SQL) {
+			readings = p.syntax.Readings()
 		}
 	}
 	if len(refusal.Statements)+len(refusal.NoWhere) > 0 {

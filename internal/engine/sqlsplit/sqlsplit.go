@@ -71,6 +71,8 @@ type Syntax struct {
 	Delimiter bool
 	// Ternary is a ? b : c, whose colon is no placeholder's.
 	Ternary bool
+	// Modes lets a statement change how the ones after it are read, as MySQL's SET sql_mode does (Readings).
+	Modes bool
 
 	// quoted takes psql's :'name' and :"name" for placeholders, and ampersand SQL*Plus's &name, where it is not zero:
 	// a script's alone.
@@ -82,7 +84,7 @@ type Syntax struct {
 
 var (
 	PostgreSQL = Syntax{DollarQuotes: true, EscapeStrings: true, NestedComments: true, MetaCommands: true, SQLBodies: true}
-	MySQL      = Syntax{Backticks: true, BackslashEscapes: true, StringQuotes: true, HashComments: true, CodeInComments: true, Blocks: true, Delimiter: true}
+	MySQL      = Syntax{Backticks: true, BackslashEscapes: true, StringQuotes: true, HashComments: true, CodeInComments: true, Blocks: true, Delimiter: true, Modes: true}
 	SQLite     = Syntax{Backticks: true, Brackets: true, Blocks: true}
 	TSQL       = Syntax{Brackets: true, NestedComments: true, GoBatches: true, BatchPrograms: true, BatchBlocks: true}
 	Oracle     = Syntax{QQuotes: true, SlashUnits: true}
@@ -94,6 +96,35 @@ var (
 	Elasticsearch = Syntax{Backticks: true, NestedComments: true}
 	OpenSearch    = Syntax{Backticks: true, BackslashEscapes: true, StringQuotes: true}
 )
+
+// Readings are the ways a server of syntax may read a text once a statement has changed its session: with a backslash as
+// an escape or as itself, and with "…" as a string or as a name, where [x] may be one too. None is a syntax no statement
+// changes.
+func (s Syntax) Readings() []Syntax {
+	if !s.Modes {
+		return nil
+	}
+	var out []Syntax
+	for _, backslash := range []bool{true, false} {
+		for _, names := range []struct{ strings, brackets bool }{{strings: true}, {}, {brackets: true}} {
+			read := s
+			read.BackslashEscapes, read.StringQuotes, read.Brackets = backslash, names.strings, names.brackets
+			out = append(out, read)
+		}
+	}
+	return out
+}
+
+// SetsModes reports a statement that may change how the ones after it are read: one that names sql_mode anywhere, in a
+// comment the server runs or a text it prepares among them, and an EXECUTE, whose text is not known here.
+func (s Syntax) SetsModes(sql string) bool {
+	return s.Modes && (strings.Contains(strings.ToLower(sql), "sql_mode") || HasWord(sql, s, "EXECUTE"))
+}
+
+// nameEscapes reports a backslash that escapes inside "…", which is a string or a name.
+func (s Syntax) nameEscapes() bool {
+	return s.BackslashEscapes && s.StringQuotes || s.EscapedNames
+}
 
 var ErrMetaCommand = errors.New("psql meta-commands are not supported")
 
@@ -174,8 +205,11 @@ func divide(sql string, syntax Syntax, commands bool) ([]Item, error) {
 			case syntax.QQuotes && !identRune(at(r, i-1)) && isQQuote(r, i):
 				i = skipQQuote(r, i)
 				token = true
-			case c == '\'' || c == '"':
+			case c == '\'':
 				i = skipQuoted(r, i, c, syntax.BackslashEscapes)
+				token = true
+			case c == '"':
+				i = skipQuoted(r, i, c, syntax.nameEscapes())
 				token = true
 			case c == '`' && syntax.Backticks:
 				i = skipQuoted(r, i, c, syntax.EscapedNames)
@@ -598,8 +632,10 @@ func skipOpaque(r []rune, i int, syntax Syntax) int {
 		return skipQQuote(r, i)
 	case syntax.EscapeStrings && bare && (c == 'e' || c == 'E') && at(r, i+1) == '\'':
 		return skipQuoted(r, i+1, '\'', true)
-	case c == '\'' || c == '"':
+	case c == '\'':
 		return skipQuoted(r, i, c, syntax.BackslashEscapes)
+	case c == '"':
+		return skipQuoted(r, i, c, syntax.nameEscapes())
 	case c == '`' && syntax.Backticks:
 		return skipQuoted(r, i, c, syntax.EscapedNames)
 	case c == '[' && syntax.Brackets:

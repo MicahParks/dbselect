@@ -152,6 +152,20 @@ func (i *importer) insertBatch(ctx context.Context, rows []*dbselectv1.Row) erro
 
 // insert inserts rows in one statement, a NULL as itself and each value a parameter.
 func (i *importer) insert(ctx context.Context, rows []*dbselectv1.Row) error {
+	for n, c := range i.checkers {
+		if c == nil || c.picks == nil {
+			continue
+		}
+		var texts []string
+		for _, row := range rows {
+			if cell := row.GetCells()[n]; !cell.GetIsNull() {
+				texts = append(texts, cell.GetText())
+			}
+		}
+		if err := c.learn(ctx, i.conn, texts); err != nil {
+			return err
+		}
+	}
 	args := make([]any, 0, len(rows)*len(i.columns))
 	tuples := make([]string, len(rows))
 	for r, row := range rows {

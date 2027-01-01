@@ -168,6 +168,10 @@ An edit finds its row by the table's primary key, else by a unique index over co
 
 A table with neither can't be edited. dbSelect never edits by `ctid`, which can point at another row after a `VACUUM`.
 
+PostgreSQL cuts some values to fit their column without an error. 1.239 becomes 1.24 in a `numeric(10,2)`, a `date` loses its time of day, and a `timestamp` loses its time zone. An edit or a new row with such a value is refused, except for the digits a `real` or a `double precision` rounds.
+
+An import stores such a value, and the dialog then lists the columns, how many values each cut, and the first row.
+
 Structure changes are applied in one transaction, so if PostgreSQL refuses one statement, none of them stay.
 
 - Comments are `COMMENT ON`.

@@ -145,7 +145,11 @@ func (d *DB) checkRows(ctx context.Context, rows []*dbselectv1.NewRow, types map
 			if at < 0 || all[at] == nil || v.GetValue().GetIsNull() {
 				continue
 			}
-			kept, err := all[at].value(v.GetValue().GetText())
+			err := all[at].learn(ctx, conn, []string{v.GetValue().GetText()})
+			var kept sent
+			if err == nil {
+				kept, err = all[at].value(v.GetValue().GetText())
+			}
 			if err == nil && kept.lost != "" {
 				err = errors.New(kept.lost)
 			}

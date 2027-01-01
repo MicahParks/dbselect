@@ -1,6 +1,10 @@
 package mysql
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/MicahParks/dbselect/internal/engine/sqlsplit"
+)
 
 func TestMayRead(t *testing.T) {
 	for name, tt := range map[string]struct {
@@ -39,7 +43,7 @@ func TestMayRead(t *testing.T) {
 		"dashes that are no comment":     {sql: "SELECT 1 --1 INTO OUTFILE '/tmp/o'", want: errInto},
 	} {
 		t.Run(name, func(t *testing.T) {
-			if err := mayRead(tt.sql); err != tt.want {
+			if err := mayRead(tt.sql, sqlsplit.MySQL); err != tt.want {
 				t.Errorf("err = %v, want %v", err, tt.want)
 			}
 		})

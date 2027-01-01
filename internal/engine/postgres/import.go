@@ -32,15 +32,25 @@ type importer struct {
 	rows    uint64
 	kept    uint64
 	ended   bool
+	// loses tell the values each column stores less of, nil for one that keeps every value whole, and cut counts them.
+	loses []func(text string) (cut bool, why string)
+	cut   engine.Cuts
 }
 
-var _ engine.Keeper = (*importer)(nil)
+var (
+	_ engine.Keeper = (*importer)(nil)
+	_ engine.Cutter = (*importer)(nil)
+)
 
 // BeginImport opens a transaction on a connection of its own. Preparing its statement is where an unknown table
 // or column is refused.
 func (d *DB) BeginImport(ctx context.Context, schema, name string, columns []string) (engine.Import, error) {
 	if len(columns) == 0 {
 		return nil, engine.ErrNoImportColumns
+	}
+	held, err := d.heldColumns(ctx, schema, name)
+	if err != nil {
+		return nil, err
 	}
 	conn, err := d.pool.Acquire(ctx)
 	if err != nil {
@@ -52,6 +62,12 @@ func (d *DB) BeginImport(ctx context.Context, schema, name string, columns []str
 		return nil, err
 	}
 	i := &importer{conn: conn, tx: tx, columns: len(columns)}
+	types := make([]string, len(columns))
+	for n, c := range columns {
+		types[n] = held[c].declared
+		i.loses = append(i.loses, held[c].loses())
+	}
+	i.cut = engine.NewCuts(columns, types)
 	if _, err := i.pc().Prepare(ctx, "", dialect.InsertSQL(ident(schema, name), columns, 1), nil); err != nil {
 		return nil, i.end(err)
 	}
@@ -72,7 +88,8 @@ func (i *importer) Insert(ctx context.Context, rows []*dbselectv1.Row) error {
 	for len(rows) > 0 {
 		sent := rows[:min(len(rows), importBatch)]
 		batch := &pgconn.Batch{}
-		for _, row := range sent {
+		for n, row := range sent {
+			i.count(row, i.rows+uint64(n)+1)
 			batch.ExecPrepared("", cellArgs(row.GetCells()), nil, nil)
 		}
 		results := i.pc().ExecBatch(ctx, batch)
@@ -96,6 +113,20 @@ func (i *importer) Insert(ctx context.Context, rows []*dbselectv1.Row) error {
 	}
 	return nil
 }
+
+// count notes the values of row, the file's at, that their columns store less of.
+func (i *importer) count(row *dbselectv1.Row, at uint64) {
+	for n, loses := range i.loses {
+		if c := row.GetCells()[n]; loses != nil && !c.GetIsNull() {
+			if cut, _ := loses(c.GetText()); cut {
+				i.cut.Add(n, at)
+			}
+		}
+	}
+}
+
+// Cut are the columns that keep less of some values than the file has.
+func (i *importer) Cut() []*dbselectv1.CutValues { return i.cut.Values() }
 
 // Kept is what the server counted: a BEFORE INSERT trigger that returns NULL skips its row, or has put it in another
 // table, as a rule can.

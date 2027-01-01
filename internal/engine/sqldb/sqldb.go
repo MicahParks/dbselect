@@ -26,6 +26,8 @@ type PlanReader func(ctx context.Context, conn *sql.Conn, text string) (*dbselec
 type Kit struct {
 	Dialect engine.Dialect
 	Syntax  sqlsplit.Syntax
+	// SyntaxOf is how conn's session reads text, where a setting changes that. Nil is Syntax on every one.
+	SyntaxOf func(ctx context.Context, conn *sql.Conn, text string) (sqlsplit.Syntax, error)
 	// Column describes a result column from the driver's name for its type.
 	Column func(c *sql.ColumnType) *dbselectv1.ResultColumn
 	// ReadOnly puts conn where query cannot write and returns what puts it back, which it returns even with an error,
@@ -57,6 +59,9 @@ type Kit struct {
 	// Typed is the dialect for the parameters bound for a relation's columns, for a driver that converts no text
 	// to a column's type: an edit's, a cascade's seed, and an import's. Dialect where nil.
 	Typed func(ctx context.Context, schema, name string) (engine.Dialect, error)
+	// EachTyped is the dialect each of updates is written in, where a value's type is its cell's own and not its column's,
+	// as a sql_variant's is. Nil, and none, is the relation's for every one.
+	EachTyped func(ctx context.Context, schema, name string, key []string, updates []*dbselectv1.RowUpdate) ([]engine.Dialect, error)
 	// RowKey is the columns an edit finds a row of schema.name by, or none.
 	RowKey func(ctx context.Context, schema, name string) ([]string, error)
 	// Cascade is the engine's part of a cascade walk that reads the catalog on q, its transaction's own connection: the

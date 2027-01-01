@@ -9,6 +9,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	// Windows has no time zones of its own that time.LoadLocation reads.
+	_ "time/tzdata"
 	"unicode"
 )
 
@@ -29,6 +31,8 @@ type dated struct {
 	// dayFirst and monthFirst are the first values with the year last whose day, or month, can only be the first part.
 	// Where either can be, the day is, as ClickHouse has it. A column with both is written in two ways.
 	dayFirst, monthFirst string
+	// zone is where its times are, for text that names none: nil where it is not known here.
+	zone *time.Location
 }
 
 func (d *dated) day() bool {
@@ -38,10 +42,23 @@ func (d *dated) day() bool {
 // wholeFraction is the longest fraction of a second: a column that keeps none cuts it.
 const wholeFraction = time.Second - 1
 
-// limits asks the server what each type holds. A Date32 and a DateTime64 hold more years on a newer server, and which
-// times a DateTime holds depends on its zone, or else the session's.
-func limits(ctx context.Context, conn *sql.Conn, types []*dated) error {
-	var asked []string
+// location is the zone a type names in quotes, nil for one that is not known here.
+func location(quoted string) *time.Location {
+	name, err := unquote(quoted)
+	if err != nil {
+		return nil
+	}
+	zone, err := time.LoadLocation(name)
+	if err != nil {
+		return nil
+	}
+	return zone
+}
+
+// limits asks the server what each type holds, and for the session's zone. A Date32 and a DateTime64 hold more years on a
+// newer server, and which times a DateTime holds depends on its zone, or else the session's.
+func limits(ctx context.Context, conn *sql.Conn, types []*dated) (*time.Location, error) {
+	asked := []string{"timezone()"}
 	var ends []*time.Time
 	ask := func(s *span, first, last, typeName string) {
 		asked = append(asked, "toString(CAST("+first+" AS "+typeName+"))", "toString(CAST("+last+" AS "+typeName+"))")
@@ -67,18 +84,22 @@ func limits(ctx context.Context, conn *sql.Conn, types []*dated) error {
 			ask(&d.utc, first, last, "DateTime64(0, 'UTC')")
 		}
 	}
-	if len(asked) == 0 {
-		return nil
-	}
 	texts := make([]string, len(asked))
 	into := make([]any, len(asked))
 	for i := range texts {
 		into[i] = &texts[i]
 	}
 	if err := conn.QueryRowContext(ctx, "SELECT "+strings.Join(asked, ", ")).Scan(into...); err != nil {
-		return fmt.Errorf("failed to read which dates the columns hold: %w", err)
+		return nil, fmt.Errorf("failed to read which dates the columns hold: %w", err)
 	}
-	for i, text := range texts {
+	session := location(quoteValue(texts[0]))
+	for _, d := range types {
+		d.zone = session
+		if params := args(d.typeName); !d.day() && len(params) > 0 && strings.HasPrefix(params[len(params)-1], "'") {
+			d.zone = location(params[len(params)-1])
+		}
+	}
+	for i, text := range texts[1:] {
 		layout, rest := time.DateOnly, time.Duration(0)
 		if len(text) > len(layout) {
 			layout = time.DateTime
@@ -88,11 +109,20 @@ func limits(ctx context.Context, conn *sql.Conn, types []*dated) error {
 		}
 		at, err := time.Parse(layout, text)
 		if err != nil {
-			return fmt.Errorf("failed to read which dates the columns hold: %w", err)
+			return nil, fmt.Errorf("failed to read which dates the columns hold: %w", err)
 		}
 		*ends[i] = at.Add(rest)
 	}
-	return nil
+	return session, nil
+}
+
+// skipped reports a time of day that the zone's clocks passed over as they were set forward.
+func (d *dated) skipped(at time.Time) bool {
+	if d.zone == nil || d.zone == time.UTC {
+		return false
+	}
+	there := time.Date(at.Year(), at.Month(), at.Day(), at.Hour(), at.Minute(), at.Second(), 0, d.zone)
+	return there.Hour() != at.Hour() || there.Minute() != at.Minute()
 }
 
 // digits refuses a moment in UTC that the type would store as another one, and says how many digits of a second carry
@@ -152,6 +182,9 @@ func (d *dated) check(text string, inside bool) (sent, error) {
 	}
 	if !held.holds(w.at) {
 		return sent{}, d.outside(text, w.at, held, w.zoned)
+	}
+	if !w.zoned && d.skipped(w.at) {
+		return sent{}, fmt.Errorf("%s is no time in %s, whose clocks were set forward past it, and ClickHouse would store another", text, d.zone)
 	}
 	kept := w.at.Truncate(time.Second)
 	if digits := precision(d.typeName); family(d.typeName) == "DateTime64" {

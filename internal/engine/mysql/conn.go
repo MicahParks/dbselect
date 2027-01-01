@@ -220,9 +220,15 @@ func (c *conn) CheckNamedValue(nv *driver.NamedValue) error {
 	return c.Conn.(driver.NamedValueChecker).CheckNamedValue(nv)
 }
 
-// inTransaction reads the in-transaction flag of the status the server sends after every statement, which
-// go-sql-driver keeps and does not export. MySQL has no variable an unprivileged login can ask instead.
-func (c *conn) inTransaction() (bool, error) {
+// The flags of the status the server sends after every statement it takes.
+const (
+	statusInTrans            = 1
+	statusNoBackslashEscapes = 1 << 9
+)
+
+// has reads a flag of the last status the server sent, which go-sql-driver keeps and does not export. MySQL has no
+// variable an unprivileged login can ask for its transaction instead.
+func (c *conn) has(flag uint64) (bool, error) {
 	v := reflect.ValueOf(c.Conn)
 	if v.Kind() == reflect.Pointer {
 		v = v.Elem()
@@ -231,8 +237,7 @@ func (c *conn) inTransaction() (bool, error) {
 	if !status.IsValid() || !status.CanUint() {
 		return false, fmt.Errorf("go-sql-driver's %s has no status flags", v.Type())
 	}
-	const statusInTrans = 1
-	return status.Uint()&statusInTrans != 0, nil
+	return status.Uint()&flag != 0, nil
 }
 
 // transaction asks for a status after the last statement, which an error does not carry, and reads it.
@@ -243,7 +248,7 @@ func transaction(ctx context.Context, c *sql.Conn) (dbselectv1.TransactionState,
 	var open bool
 	err := c.Raw(func(driverConn any) error {
 		var err error
-		open, err = driverConn.(*conn).inTransaction()
+		open, err = driverConn.(*conn).has(statusInTrans)
 		return err
 	})
 	switch {

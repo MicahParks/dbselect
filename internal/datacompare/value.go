@@ -228,6 +228,9 @@ func (c *converter) convert(out, v []byte) (_ []byte, rounded, ok bool) {
 		}
 		return append(out, v...), false, true
 	}
+	if c.from.Region && c.to.Region {
+		return c.region(out, v)
+	}
 	if c.json {
 		out, ok = appendJSON(out, v)
 		return out, false, ok
@@ -512,6 +515,24 @@ func (c *converter) moment(out, v []byte) (_ []byte, rounded, ok bool) {
 		out = appendOffset(out, offset)
 	}
 	return out, !kept.Equal(t), true
+}
+
+// region rounds a time's fraction to the digits its column keeps, and leaves its zone as it is written.
+func (c *converter) region(out, v []byte) (_ []byte, rounded, ok bool) {
+	point := bytes.IndexByte(v, '.')
+	if c.to.Fraction >= 9 || point < 0 || len(v) < point+10 {
+		return append(out, v...), false, true
+	}
+	zone := point + 10
+	kept := v[point+1+c.to.Fraction : zone]
+	if len(bytes.Trim(kept, "0")) == 0 {
+		return append(out, v...), false, true
+	}
+	if t, err := time.Parse("2006-01-02 15:04:05.999999999", string(v[:zone])); err == nil {
+		out = roundTime(t, lastMoment, c.to.Fraction).AppendFormat(out, "2006-01-02 15:04:05.000000000")
+		return append(out, v[zone:]...), true, true
+	}
+	return out, false, false
 }
 
 func appendOffset(out []byte, seconds int) []byte {

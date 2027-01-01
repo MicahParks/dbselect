@@ -83,9 +83,8 @@ func lost(format string, args ...any) (sqldb.Loss, error) {
 }
 
 func (k keeper) number(text string) (sqldb.Loss, error) {
-	digits, point, ok := engine.NumberParts(text)
 	switch {
-	case !ok || int64(len(digits)-point) <= k.scale.Int64:
+	case !engine.PastScale(text, int(k.scale.Int64)):
 		return sqldb.Loss{}, nil
 	case k.scale.Int64 == 0:
 		return lost("%s is not a whole number, and the column's type, %s, would round it", engine.Clip(text), k.declared)

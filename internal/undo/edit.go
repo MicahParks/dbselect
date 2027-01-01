@@ -228,7 +228,7 @@ func (t *table) unwritable(values [][]byte, set []bool) string {
 		if c.Refuse == nil || values[i] == nil || c.Computed != "" || set != nil && !set[i] {
 			continue
 		}
-		if c.Refuse(values[i]) != nil {
+		if c.Refuse(written(c, values[i])) != nil {
 			return "held a value dbSelect cannot write back, in " + c.Name
 		}
 	}

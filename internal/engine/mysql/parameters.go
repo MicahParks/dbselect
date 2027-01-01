@@ -51,4 +51,4 @@ var binder = engine.Binder{
 }
 
 // ParameterSyntax reports CAPABILITY_QUERY_PARAMETERS: a console binds ExecParams.Parameters.
-func (*DB) ParameterSyntax() sqlsplit.Syntax { return sqlsplit.MySQL }
+func (d *DB) ParameterSyntax() sqlsplit.Syntax { return d.syntax }

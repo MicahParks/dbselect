@@ -129,6 +129,12 @@ An edit finds its row by the primary key, or else by a unique key or unique inde
 
 A commit counts only the rows its own statements change, so a trigger that changes other rows doesn't make it fail.
 
+SQL Server cuts some values to fit their column without an error. A `date` loses its time of day, a `datetime2` its offset, and 1.239 becomes 1.24 in a `decimal(10,2)`. An edit or a new row with such a value is refused, except for the digits a `float` or a `real` rounds.
+
+An import stores such a value, and the dialog then lists the columns, how many values each cut, and the first row.
+
+An edit of a `sql_variant` keeps the type its cell has, so a number stays a number, and a value that type can't hold is refused. A new row, an import, and a cell that was `NULL` store text. To change one that holds bytes, use the SQL editor.
+
 ### Structure changes
 
 Structure changes apply in one transaction: if SQL Server refuses one statement, none of them stay ([Change a table's structure](/docs/schema#change-a-table-s-structure)).

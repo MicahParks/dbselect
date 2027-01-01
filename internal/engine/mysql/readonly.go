@@ -28,11 +28,11 @@ var reads = []string{"SELECT", "WITH", "TABLE", "VALUES", "SHOW", "DESCRIBE", "D
 // mayRead refuses what is not plainly one statement that reads. The server's own refusal is the guard, and this
 // keeps from it what could look for a way around: MariaDB runs a statement of its own settings (SET STATEMENT … FOR), one
 // written as a string (EXECUTE IMMEDIATE), and a program (BEGIN NOT ATOMIC).
-func mayRead(query string) error {
-	if sqlsplit.HidesCode(query, sqlsplit.MySQL) {
+func mayRead(query string, syntax sqlsplit.Syntax) error {
+	if sqlsplit.HidesCode(query, syntax) {
 		return errHidden
 	}
-	words := sqlsplit.Words(query, sqlsplit.MySQL, 1<<20)
+	words := sqlsplit.Words(query, syntax, 1<<20)
 	for i := range words {
 		words[i] = strings.ToUpper(words[i])
 	}
@@ -71,7 +71,11 @@ func readOnly(session bool) func(context.Context, *sql.Conn, string) (func(conte
 			return nil
 		}
 		if query != "" {
-			if err := mayRead(query); err != nil {
+			syntax, err := syntaxOf(ctx, conn, query)
+			if err != nil {
+				return restore, err
+			}
+			if err := mayRead(query, syntax); err != nil {
 				return restore, err
 			}
 		}

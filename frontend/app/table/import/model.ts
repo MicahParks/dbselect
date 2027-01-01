@@ -232,7 +232,7 @@ export function toCells(
   return cells;
 }
 
-/** cutText tells one column whose values lost digits, or a time of day, as they were stored. */
+/** cutText tells one column whose values lost digits, a time of day, or a time zone as they were stored. */
 export function cutText({ column, dataType, count, firstRow }: CutValues): string {
   const values = count === 1n ? "1 value" : `${formatCount(count)} values`;
   return `${column}, ${dataType}: ${values}, ${count === 1n ? "in" : "the first in"} row ${formatCount(firstRow)}`;

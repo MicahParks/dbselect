@@ -181,6 +181,8 @@ Values are shown as text that reads back as the same value in a filter or an edi
 
 A `TIMESTAMP WITH TIME ZONE` is shown with the zone it holds, a region by its name: `2026-07-04 12:00:00 America/New_York`. In an hour that the region's clocks go through twice, its abbreviation follows, such as `EDT`. A `TIMESTAMP WITH LOCAL TIME ZONE` holds no zone, so it's shown in UTC: `2026-07-04 12:00:00 +00:00`.
 
+A [conversion](/docs/convert) from one Oracle database to another keeps a region as it is. It lists a time in an hour that repeats if the region's abbreviation is a number, such as `+11`, since Oracle can't read one back.
+
 In an edit, an import, or a filter, either type takes a zone as an offset, a region, or `Z`. Text with no zone is refused for a `TIMESTAMP WITH TIME ZONE`, and read in UTC for a `TIMESTAMP WITH LOCAL TIME ZONE`. A filter by day takes UTC's days.
 
 If you type such a time as text in a query tab, give it a fraction: `'2026-07-04 12:00:00.0 -05:00'`. Without one, Oracle reads the minus as the space before the zone, and the offset becomes `+05:00`. That's why the grid shows a whole second before a negative offset as `.0`.

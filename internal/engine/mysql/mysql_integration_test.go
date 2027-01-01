@@ -740,7 +740,7 @@ func TestServers(t *testing.T) {
 					set(dbselectv1.AlterColumn_builder{Name: proto.String("label"), DataType: proto.String("varchar(50)")}),
 					set(dbselectv1.AlterColumn_builder{Name: proto.String("qty"), Nullable: proto.Bool(false), DefaultValue: proto.String("5")}),
 				)
-				if err != nil || n != 4 {
+				if err != nil || n != 3 {
 					t.Fatalf("columns: %d, %v", n, err)
 				}
 				if got := column("altered", "id"); !strings.HasPrefix(got, "bigint") || !strings.Contains(got, "not null auto_increment") {
@@ -752,7 +752,7 @@ func TestServers(t *testing.T) {
 				if got := column("altered", "qty"); !strings.Contains(got, "not null default") || !strings.Contains(got, "5") {
 					t.Errorf("qty = %s", got)
 				}
-				if n, err := alter("altered", set(dbselectv1.AlterColumn_builder{Name: proto.String("qty"), Nullable: proto.Bool(true), DefaultValue: proto.String("")})); err != nil || n != 2 {
+				if n, err := alter("altered", set(dbselectv1.AlterColumn_builder{Name: proto.String("qty"), Nullable: proto.Bool(true), DefaultValue: proto.String("")})); err != nil || n != 1 {
 					t.Fatalf("qty back: %d, %v", n, err)
 				}
 				if got := column("altered", "qty"); strings.Contains(got, "not null") || strings.Contains(got, "5") {

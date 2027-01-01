@@ -224,10 +224,7 @@ func (r *dependencyReader) sameTable(a, b string) bool {
 // scan finds names in a source by the sql_mode it was made under. tables compares names as the server does a table's,
 // where a column's and a routine's are alike in any case.
 func (r *dependencyReader) scan(mode string, tables bool) engine.NameScan {
-	syntax := sqlsplit.MySQL
-	syntax.StringQuotes = !strings.Contains(mode, "ANSI_QUOTES")
-	syntax.BackslashEscapes = !strings.Contains(mode, "NO_BACKSLASH_ESCAPES")
-	return engine.NameScan{Syntax: syntax, Same: func(n sqlsplit.Name, want string) bool {
+	return engine.NameScan{Syntax: syntaxOfMode(mode), Same: func(n sqlsplit.Name, want string) bool {
 		return n.Text == want || (!tables || r.folds) && strings.EqualFold(n.Text, want)
 	}}
 }

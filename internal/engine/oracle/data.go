@@ -254,7 +254,7 @@ func dataColumn(declared string) engine.DataColumn {
 			Type: engine.DataType{Kind: engine.KindInstant, Fraction: fraction, Zoned: true},
 			Read: text(zonedFormat), Write: in("TO_TIMESTAMP_TZ", zonedInput),
 			Order: func(expr string) string { return expr },
-			Exact: byRegion(declared),
+			Exact: byRegion(fraction),
 		}
 	case "TIMESTAMP WITH LOCAL TIME ZONE":
 		return engine.DataColumn{

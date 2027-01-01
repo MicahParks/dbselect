@@ -254,7 +254,7 @@ export function ImportDialog({
               </span>
               <strong>Imported {rowsText(run.data.rows)}, and some values were cut</strong>
               <p className="form-note">
-                These columns keep fewer digits than the file has, or no time of day.
+                These columns keep fewer digits than the file has, no time of day, or no time zone.
               </p>
               <ul className="import-cut">
                 {run.data.cut.map((c) => (

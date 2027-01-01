@@ -5,8 +5,10 @@ import (
 	"database/sql"
 	"fmt"
 	"math/big"
+	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/MicahParks/dbselect/internal/engine"
 )
@@ -31,6 +33,10 @@ type checker struct {
 	check    func(text string, inside bool) (sent, error)
 	// parts are what the values within an Array, a Map, or a Tuple are checked by.
 	parts []*checker
+	// picks are what a Variant or a Dynamic stores for the texts learn asked of, and nil for any other type. zone is the
+	// session's.
+	picks map[string]picked
+	zone  *time.Location
 }
 
 // checkers are what the values of columns of these types are checked by, nil for a type that keeps every text or
@@ -39,11 +45,25 @@ func checkers(ctx context.Context, conn *sql.Conn, types []string) ([]*checker, 
 	var dates []*dated
 	out := make([]*checker, len(types))
 	for i, t := range types {
-		if c := checkerOf(t, &dates); c.checks() {
+		c := checkerOf(t, &dates)
+		if f := family(t); f == "Variant" || f == "Dynamic" {
+			c.picks, c.check = map[string]picked{}, c.pick
+		}
+		if c.checks() {
 			out[i] = c
 		}
 	}
-	return out, limits(ctx, conn, dates)
+	picks := func(c *checker) bool { return c != nil && c.picks != nil }
+	if len(dates) == 0 && !slices.ContainsFunc(out, picks) {
+		return out, nil
+	}
+	zone, err := limits(ctx, conn, dates)
+	for _, c := range out {
+		if picks(c) {
+			c.zone = zone
+		}
+	}
+	return out, err
 }
 
 func (c *checker) checks() bool {
@@ -64,6 +84,8 @@ func checkerOf(typeName string, dates *[]*dated) *checker {
 		c.check = c.time
 	case "Float32", "Float64":
 		c.check = c.float
+	case "BFloat16":
+		c.check = c.bfloat
 	case "Array", "Map":
 		for _, p := range args(typeName) {
 			c.parts = append(c.parts, checkerOf(p, dates))
@@ -161,7 +183,7 @@ func article(typeName string) string {
 // decimal tells a number with more decimals than the type keeps, which ClickHouse cuts off.
 func (c *checker) decimal(text string, _ bool) (sent, error) {
 	kept := sent{text: text}
-	if digits, point, ok := engine.NumberParts(text); ok && len(digits)-point > scale(c.typeName) {
+	if engine.PastScale(text, scale(c.typeName)) {
 		kept.cut, kept.lost = true, fmt.Sprintf("%s has more decimals than %s keeps", engine.Clip(text), article(c.typeName))
 	}
 	return kept, nil
