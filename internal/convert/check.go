@@ -232,6 +232,9 @@ func (c *Column) moment(v []byte) Issue {
 		}
 		return unlike(rounded, true)
 	}
+	if day := text[:min(len(text), len("2006-01-02"))]; c.holds.Skipped[0] != "" && day >= c.holds.Skipped[0] && day <= c.holds.Skipped[1] {
+		return IssueUnreadable
+	}
 	if c.holds.First != "" && text < c.holds.First || c.holds.Last != "" && text > c.holds.Last {
 		return IssueRange
 	}
@@ -449,7 +452,7 @@ func (c *Column) sure() bool {
 		return false
 	}
 	within := func() bool {
-		return from.Special == "" && (to.First == "" || from.First != "" && from.First >= to.First) && (to.Last == "" || from.Last != "" && from.Last <= to.Last)
+		return from.Special == "" && (to.Skipped[0] == "" || to.Skipped == from.Skipped) && (to.First == "" || from.First != "" && from.First >= to.First) && (to.Last == "" || from.Last != "" && from.Last <= to.Last)
 	}
 	fraction := func(n int) int {
 		switch n {

@@ -29,6 +29,7 @@ var (
 		"elasticsearch": dbselectv1.Engine_ENGINE_ELASTICSEARCH,
 		"opensearch":    dbselectv1.Engine_ENGINE_OPENSEARCH,
 		"files":         dbselectv1.Engine_ENGINE_FILES,
+		"access":        dbselectv1.Engine_ENGINE_ACCESS,
 	}
 	byScheme = map[string]dbselectv1.Engine{
 		"postgres":      dbselectv1.Engine_ENGINE_POSTGRESQL,

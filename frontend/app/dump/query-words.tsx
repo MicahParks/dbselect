@@ -2,6 +2,7 @@ import "@awesome.me/webawesome-pro/dist/components/tooltip/tooltip.js";
 import { useId } from "react";
 
 import { Busy } from "~/components/feedback";
+import { isAccess } from "~/access/model";
 import { isDump } from "~/files/model";
 import { errorMessage } from "~/lib/api";
 import { useMedia } from "~/lib/media";
@@ -18,6 +19,9 @@ const servers: Record<string, string> = {
 function useWhoseSql(): string {
   const { connection } = useWorkspace();
   const dump = useDump(connection);
+  if (isAccess(connection)) {
+    return "dbSelect runs this over the file with SQLite's SQL. Access's own functions and saved queries are not here.";
+  }
   if (!isDump(connection)) {
     return "";
   }
@@ -69,6 +73,14 @@ export function RunWaits({ sql }: { sql: string }) {
 /** DumpRefusal adds to SQLite's refusal of a statement over a dump that the SQL is SQLite's, and what it lacks. */
 export function DumpRefusal({ error }: { error: unknown }) {
   const { connection } = useWorkspace();
+  if (isAccess(connection)) {
+    return (
+      <span className="callout-next">
+        This is an Access database read with SQLite's SQL: a text is in single quotes, texts join
+        with ||, and a date is written '2024-05-31'.
+      </span>
+    );
+  }
   if (!isDump(connection)) {
     return null;
   }

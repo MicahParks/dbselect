@@ -160,6 +160,11 @@ describe("the pairs of a listing", () => {
     expect(scoped(tables, undefined)).toHaveLength(4);
     expect(scoped(tables, "plans")).toEqual([plans]);
     expect(scoped(tables, "gone")).toEqual([]);
+    // A name of another case is found where one table alone has it, and its own table is before it.
+    const upper = table({ source: "PLANS", target: "PLANS" });
+    expect(scoped(tables, "Plans")).toEqual([plans]);
+    expect(scoped([...tables, upper], "PLANS")).toEqual([upper]);
+    expect(scoped([...tables, upper], "Plans")).toEqual([]);
   });
 
   it("asks a compare for the pairs included, each with its narrowing", () => {

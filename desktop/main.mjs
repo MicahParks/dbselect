@@ -295,6 +295,13 @@ const fileKinds = {
     title: "Open a database file",
     filter: { name: "SQLite databases", extensions: ["db", "sqlite", "sqlite3", "db3"] },
   },
+  access: {
+    title: "Open an Access database",
+    filter: {
+      name: "Microsoft Access databases",
+      extensions: ["accdb", "mdb", "accde", "mde", "accdt", "accdr"],
+    },
+  },
   certificate: {
     title: "Choose the client certificate",
     filter: { name: "PEM certificates", extensions: ["pem", "crt", "cer"] },
@@ -311,11 +318,11 @@ const fileKinds = {
       extensions: ["dump", "sql", "bacpac", "archive", "fbk", "dmp", "gz"],
     },
   },
-  // Data files, and a database's dump, which opens by itself.
+  // Data files, and what opens by itself: a database's dump, and an Access database.
   data: {
     title: "Open files",
     filter: {
-      name: "Data files and database dumps",
+      name: "Data files, database dumps, and Access databases",
       extensions: [
         "csv",
         "tsv",
@@ -329,6 +336,8 @@ const fileKinds = {
         "ndjson",
         "geojson",
         "dbf",
+        "accdb",
+        "mdb",
         "sql",
         "dump",
         "gz",

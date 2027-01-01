@@ -110,9 +110,13 @@ func (c *cursor) build(column int, used uint64) (*index, error) {
 		return nil, err
 	}
 	defer rows.Close()
+	lazy, _ := rows.(Lazy)
 	var row []byte
 	for n := int64(0); rows.Next(ctx); n++ {
 		key := rows.Value(column)
+		if lazy != nil && lazy.Failed() != nil {
+			return nil, lazy.Failed()
+		}
 		if key.kind == null {
 			// No value is equal to NULL.
 			continue
@@ -124,6 +128,9 @@ func (c *cursor) build(column int, used uint64) (*index, error) {
 				continue
 			}
 			v := rows.Value(i)
+			if lazy != nil && lazy.Failed() != nil {
+				return nil, lazy.Failed()
+			}
 			if v.kind == null {
 				continue
 			}

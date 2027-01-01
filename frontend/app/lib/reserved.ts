@@ -110,6 +110,7 @@ const RESERVED: Partial<Record<Engine, Set<string>>> = {
   [Engine.MYSQL]: MYSQL,
   [Engine.MARIADB]: MYSQL,
   [Engine.SQLITE]: SQLITE,
+  [Engine.ACCESS]: SQLITE,
   [Engine.SQLSERVER]: SQLSERVER,
   [Engine.ORACLE]: ORACLE,
   [Engine.FIREBIRD]: FIREBIRD,

@@ -489,13 +489,17 @@ func (t *Table) read(side Side, source bool, keys []int) (engine.DataStatement, 
 	for i, k := range keys {
 		order[i] = render(columns[k].Order, d.Quote(columns[k].Name))
 	}
-	sql := "SELECT " + strings.Join(selected, ", ") + " FROM " + side.from(table)
+	clause := ""
 	if strings.TrimSpace(where) != "" {
 		// On a line of its own, so a comment that ends it does not take what follows.
-		sql += " WHERE (" + where + "\n)"
+		clause = " WHERE (" + where + "\n)"
 	}
-	if len(order) > 0 {
-		sql += " ORDER BY " + strings.Join(order, ", ")
+	sql := "SELECT " + strings.Join(selected, ", ") + " FROM " + side.from(table) + clause
+	switch sorted := strings.Join(order, ", "); {
+	case sorted != "" && table.Sorted != nil:
+		sql = table.Sorted(strings.Join(selected, ", "), side.from(table), clause, sorted)
+	case sorted != "":
+		sql += " ORDER BY " + sorted
 	}
 	rows := &engine.DataRows{Table: table.Name, Where: where, Columns: make([]string, len(columns))}
 	for i, c := range columns {

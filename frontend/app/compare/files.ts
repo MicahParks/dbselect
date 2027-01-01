@@ -1,6 +1,9 @@
+import { isAccess, isAccessPath } from "~/access/model";
+import { openAccess } from "~/access/open";
 import { meetTable, openDumps } from "~/dump/open";
 import { isDataFiles, isDump, isFiles } from "~/files/model";
 import { connect } from "~/files/unlock";
+import { RelationKind } from "~/gen/dbselect/v1/catalog_pb";
 import { type Connection, Engine } from "~/gen/dbselect/v1/connection_pb";
 import type { DataTable } from "~/gen/dbselect/v1/data_compare_pb";
 import type { DataFile } from "~/gen/dbselect/v1/files_pb";
@@ -97,9 +100,14 @@ export async function compareWithFile(
   path: string,
   connections: readonly Connection[],
 ): Promise<string> {
+  if (isAccessPath(path)) {
+    const open = connections.find((c) => isAccess(c) && c.file === path);
+    return compareWithNamesake(target, path, open, openAccess, accessTable);
+  }
   const { paths } = await client.findDumps({ paths: [path] });
   if (paths.length > 0) {
-    return compareWithDump(target, path, connections);
+    const open = connections.find((c) => isDump(c) && c.files?.files[0]?.path === path);
+    return compareWithNamesake(target, path, open, openDumps, meetTable);
   }
   for (const connection of connections.filter(isDataFiles)) {
     const found = await fileAt(connection.id, path);
@@ -125,18 +133,34 @@ export async function compareWithFile(
   return comparePair(target, opened);
 }
 
-/** compareWithDump compares a table with the one of its name in a dump, which is opened where it is not. */
-async function compareWithDump(
+/** accessTable is an Access database's table of a name, whatever its case. */
+async function accessTable(connectionId: string, name: string) {
+  const { schemas } = await queryClient.fetchQuery(catalogQuery(connectionId, false));
+  const tables = schemas.flatMap((s) =>
+    s.relations.filter((r) => r.kind === RelationKind.TABLE).map((r) => ({ ...r, schema: s.name })),
+  );
+  return (
+    tables.find((t) => t.name === name) ??
+    tables.find((t) => t.name.toLowerCase() === name.toLowerCase())
+  );
+}
+
+/**
+ * compareWithNamesake compares a table with the one of its name in a dump or an Access database, which is opened
+ * where it is not.
+ */
+async function compareWithNamesake(
   target: Place,
   path: string,
-  connections: readonly Connection[],
+  open: Connection | undefined,
+  opens: typeof openDumps,
+  meet: typeof meetTable,
 ): Promise<string> {
-  const open = connections.find((c) => isDump(c) && c.files?.files[0]?.path === path);
-  const { opened, refused } = open ? { opened: open, refused: [] } : await openDumps([path]);
+  const { opened, refused } = open ? { opened: open, refused: [] } : await opens([path]);
   if (!opened) {
     throw new Error(refused[0]?.reason || `${path} could not be opened`);
   }
-  const met = await meetTable(opened.id, target.table);
+  const met = await meet(opened.id, target.table);
   if (!met) {
     throw new Error(`${fileName(path)} is open, and has no table named ${target.table}`);
   }

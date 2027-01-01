@@ -206,9 +206,17 @@ export function shownPairs(pairs: readonly Pair[], needle: string): Pair[] {
   return pairs.filter((pair) => found(`${pair.table.source} ${pair.table.target}`));
 }
 
-/** scoped are the pairs of one target table, where the compare is of one table alone. */
+/**
+ * scoped are the pairs of one target table, where the compare is of one table alone: the one of that name, else the
+ * one alike in all but its case, as tables are paired.
+ */
 export function scoped(tables: readonly DataTable[], table: string | undefined): DataTable[] {
-  return table === undefined ? [...tables] : tables.filter((t) => t.target === table);
+  if (table === undefined) {
+    return [...tables];
+  }
+  const named = tables.filter((t) => t.target === table);
+  const alike = tables.filter((t) => t.target.toLowerCase() === table.toLowerCase());
+  return named.length === 0 && alike.length === 1 ? alike : named;
 }
 
 /** compareSpecs are the pairs a compare is asked for: each one included, with its narrowing. */

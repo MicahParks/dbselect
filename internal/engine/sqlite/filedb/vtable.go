@@ -198,6 +198,11 @@ func (c *cursor) Column(i int, _ bool) (zombiezen.Value, error) {
 		v = c.found[i]
 	} else {
 		v = c.rows.Value(i)
+		if lazy, ok := c.rows.(Lazy); ok {
+			if err := lazy.Failed(); err != nil {
+				return zombiezen.Value{}, c.session.fail(failed(c.session.ctx, err))
+			}
+		}
 	}
 	switch v.kind {
 	case integer:

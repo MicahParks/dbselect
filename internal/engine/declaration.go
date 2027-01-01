@@ -26,6 +26,9 @@ type Traits struct {
 	// Files reports an engine that opens the customer's own data files, Params.Files, in place of a database. It is
 	// no database engine, and the docs' table leaves it out.
 	Files bool
+	// FilePassword reports an engine whose file may ask for a password, Params.Password, and is read on this machine
+	// alone. It only reads what another product makes, so the docs' table leaves it out.
+	FilePassword bool
 	// Kerberos reports an engine that signs in with Kerberos as well as a password, Params.Kerberos: over each of its
 	// protocols that takes it, on an engine with protocols (KerberosOver).
 	Kerberos bool

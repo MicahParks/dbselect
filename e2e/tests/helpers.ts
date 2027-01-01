@@ -10,6 +10,7 @@ import { cockroachdbURL, databaseURL } from "../playwright.config";
 
 import {
   appMenu,
+  connectionMenu,
   connectionSwitch,
   connectOnce,
   flip,
@@ -435,4 +436,16 @@ export async function writeSupport(page: Page, title: string, text: string) {
   await form.getByRole("textbox", { name: /^Text/ }).fill(text);
   await form.getByRole("button", { name: "Send" }).click();
   await expect(form).toHaveCount(0);
+}
+
+/** convertInto opens the conversion of a file's schema into one of an open connection, and answers its bar. */
+export async function convertInto(page: Page, schema: string, connection: string, target: string) {
+  await connectionMenu(page, "Convert to a database…");
+  const dialog = openDialog(page, `Convert ${schema} to another database`);
+  await dialog.getByRole("combobox", { name: "Target" }).click();
+  await dialog.locator(`wa-option[value="${connection}"]`).click();
+  await dialog.getByRole("button", { name: "Continue" }).click();
+  await page.waitForURL(new RegExp(`/c/${connection}/convert`));
+  await pick(page, "Target schema", target);
+  return page.getByRole("region", { name: "What is converted" });
 }

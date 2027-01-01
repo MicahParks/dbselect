@@ -353,7 +353,9 @@ export function withEngine(draft: Draft, engine: Engine, engines: EngineTraits[]
   // DynamoDB's host is an endpoint, AWS's own where it is empty.
   const dynamo = engine === Engine.DYNAMODB;
   // A tunnel's server is not one that holds a file, nor the other way around.
-  const alike = (traits?.file ?? false) === (traitsOf(engines, draft.engine)?.file ?? false);
+  const alike =
+    !traits?.filePassword &&
+    (traits?.file ?? false) === (traitsOf(engines, draft.engine)?.file ?? false);
   const host = dynamo
     ? ""
     : draft.engine === Engine.DYNAMODB && draft.host === ""
@@ -504,10 +506,11 @@ export function sshCommanded(draft: Draft): "passphrase" | "password" | undefine
 
 /**
  * keepsPassword reports a draft that keeps a password where Store password in says: a URL, or the fields of a sign-in
- * that takes one, on an engine with a server.
+ * that takes one, on an engine with a server, or a file with a password of its own.
  */
 export function keepsPassword(draft: Draft, engines: EngineTraits[]): boolean {
-  return !traitsOf(engines, draft.engine)?.file && (draft.source === "url" || takesPassword(draft));
+  const traits = traitsOf(engines, draft.engine);
+  return traits?.file ? traits.filePassword : draft.source === "url" || takesPassword(draft);
 }
 
 /** commanded reports a draft whose password a command prints: the command store, where a password is kept. */

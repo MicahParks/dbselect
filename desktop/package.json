@@ -67,7 +67,10 @@
         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         "application/vnd.ms-excel.sheet.macroEnabled.12",
         "application/vnd.dbf",
-        "application/x-dbf"
+        "application/x-dbf",
+        "application/vnd.ms-access",
+        "application/msaccess",
+        "application/x-msaccess"
       ],
       "fileAssociations": [
         {
@@ -213,6 +216,18 @@
         {
           "ext": "dbf",
           "name": "dBASE file",
+          "role": "Viewer",
+          "rank": "Alternate"
+        },
+        {
+          "ext": "accdb",
+          "name": "Access database",
+          "role": "Viewer",
+          "rank": "Alternate"
+        },
+        {
+          "ext": "mdb",
+          "name": "Access database",
           "role": "Viewer",
           "rank": "Alternate"
         },

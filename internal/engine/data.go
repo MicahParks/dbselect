@@ -135,6 +135,9 @@ type DataTable struct {
 	NoSync, NoInsert string
 	// Moves says why the table's rows may change under a snapshot; empty where they cannot.
 	Moves string
+	// Sorted is the SELECT that reads rows in an order, where the engine's own would hold them all in memory; nil where
+	// it does not.
+	Sorted func(selected, from, where, order string) string
 }
 
 type DataForeignKey struct {

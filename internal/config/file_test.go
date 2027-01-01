@@ -843,6 +843,39 @@ func TestParse(t *testing.T) {
 			json:    `{"connections":[{"name":"a","engine":"sqlite","file":"/data/app.db","username":"u"}]}`,
 			wantErr: "username does not apply to a database that is a file",
 		},
+		"an Access file has a password": {
+			json: `{"connections":[{"name":"a","engine":"access","file":"/data/shop.accdb","password":"p"}]}`,
+			check: func(t *testing.T, cfg Config) {
+				p := cfg.Connections[0].Params(cfg)
+				if p.File != "/data/shop.accdb" || p.Password != "p" || p.Engine != dbselectv1.Engine_ENGINE_ACCESS {
+					t.Fatalf("params = %+v", p)
+				}
+			},
+		},
+		"an Access file's password may be a command's": {
+			json: `{"connections":[{"name":"a","engine":"access","file":"/data/shop.accdb","passwordCommand":["pass","shop"]}]}`,
+			check: func(t *testing.T, cfg Config) {
+				if got := cfg.Connections[0].PasswordCommand; len(got) != 2 {
+					t.Fatalf("command = %q", got)
+				}
+			},
+		},
+		"an Access file has no server": {
+			json:    `{"connections":[{"name":"a","engine":"access","file":"/data/shop.accdb","username":"u"}]}`,
+			wantErr: "username does not apply to a database that is a file",
+		},
+		"an Access file is this machine's": {
+			json:    `{"connections":[{"name":"a","engine":"access","file":"/data/shop.accdb","ssh":{"host":"app"}}]}`,
+			wantErr: "ssh does not apply to Microsoft Access",
+		},
+		"an Access file has no URL": {
+			json:    `{"connections":[{"name":"a","engine":"access","url":"access:/data/shop.accdb"}]}`,
+			wantErr: "is opened by its file, not by a url",
+		},
+		"a SQLite file has no password": {
+			json:    `{"connections":[{"name":"a","engine":"sqlite","file":"/data/app.db","password":"p"}]}`,
+			wantErr: "password does not apply to a database that is a file",
+		},
 		"a file over SSH needs the host": {
 			json:    `{"connections":[{"name":"a","engine":"sqlite","file":"/data/app.db","ssh":{}}]}`,
 			wantErr: "ssh.host is required",

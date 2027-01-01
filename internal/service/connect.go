@@ -163,7 +163,7 @@ func connectParams(ctx context.Context, cfg config.Config, secrets secret.Store,
 				params.AWS.SessionToken = aws.GetSessionToken()
 			}
 		case dbselectv1.ConnectionFields_File_case:
-			params.File = f.GetFile()
+			params.File, params.Password = f.GetFile(), f.GetFilePassword()
 		case dbselectv1.ConnectionFields_Files_case:
 			params.Files = f.GetFiles().GetFiles()
 			params.FilePasswords = msg.GetFilePasswords()

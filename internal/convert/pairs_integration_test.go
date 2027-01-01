@@ -221,6 +221,9 @@ func (p place) text(t *testing.T, query string) string {
 	return out
 }
 
+// from is what a conversion reads: a place, or a file.
+type from interface{ source() convert.Source }
+
 func (p place) source() convert.Source { return convert.Source{DB: p.db, Schema: p.schema} }
 
 func (p place) side() convert.Side { return convert.Side{DB: p.db, Schema: p.schema} }
@@ -241,7 +244,7 @@ func young(err error) bool { return strings.Contains(err.Error(), "ORA-01466") }
 
 // settled plans the conversion and answers whatever its values say as a person would: a type that holds them where
 // one is offered, else the first choice.
-func settled(t *testing.T, source, target place, spec convert.Spec) *convert.Plan {
+func settled(t *testing.T, source from, target place, spec convert.Spec) *convert.Plan {
 	t.Helper()
 	for range 20 {
 		plan, err := convert.NewPlan(t.Context(), source.source(), target.side(), spec)
@@ -404,6 +407,12 @@ func TestPairs(t *testing.T) {
 }
 
 func pair(t *testing.T, source, target place) {
+	goesOn(t, target, converted(t, source, target))
+}
+
+// converted makes the source's tables in the target, and proves each.
+func converted(t *testing.T, source from, target place) *convert.Plan {
+	t.Helper()
 	plan := settled(t, source, target, convert.Spec{})
 	if t.Failed() {
 		t.Fatalf("not converted:\n%s", plan.Script())
@@ -446,7 +455,6 @@ func pair(t *testing.T, source, target place) {
 		}
 	}
 	proof := prove(t, out)
-	defer goesOn(t, target, plan)
 	for _, r := range proof.Tables {
 		if r == nil || r.Same() {
 			continue
@@ -463,6 +471,7 @@ func pair(t *testing.T, source, target place) {
 			}
 		}
 	}
+	return plan
 }
 
 // goesOn checks that a row the target numbers itself comes after those copied, and that its defaults are there.

@@ -2,6 +2,7 @@ edition = "2024";
 
 package dbselect.v1;
 
+import "dbselect/v1/access.proto";
 import "dbselect/v1/activity.proto";
 import "dbselect/v1/catalog.proto";
 import "dbselect/v1/change_impact.proto";
@@ -239,6 +240,8 @@ service DbSelectService {
   rpc GetDumpDefinition(GetDumpDefinitionRequest) returns (GetDumpDefinitionResponse);
   // SetDumpReading stops the read through a dump, or goes on with it.
   rpc SetDumpReading(SetDumpReadingRequest) returns (SetDumpReadingResponse);
+  // GetAccessFile reports what a connection's Microsoft Access database holds beside its rows.
+  rpc GetAccessFile(GetAccessFileRequest) returns (GetAccessFileResponse);
 }
 
 message GetSessionRequest {}
@@ -1867,6 +1870,14 @@ message GetDumpRequest {
 
 message GetDumpResponse {
   Dump dump = 1;
+}
+
+message GetAccessFileRequest {
+  string connection_id = 1;
+}
+
+message GetAccessFileResponse {
+  AccessFile file = 1;
 }
 
 message ListDumpItemsRequest {

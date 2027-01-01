@@ -4,6 +4,7 @@ package drivers
 import (
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
 	"github.com/MicahParks/dbselect/internal/engine"
+	"github.com/MicahParks/dbselect/internal/engine/access"
 	"github.com/MicahParks/dbselect/internal/engine/clickhouse"
 	"github.com/MicahParks/dbselect/internal/engine/dynamodb"
 	"github.com/MicahParks/dbselect/internal/engine/elasticsearch"
@@ -36,5 +37,6 @@ func All(tunnels *sshtunnel.Tunnels) engine.Drivers {
 		dbselectv1.Engine_ENGINE_MONGODB:       mongodb.Driver{Tunnels: tunnels},
 		dbselectv1.Engine_ENGINE_REDIS:         redis.Driver{Tunnels: tunnels},
 		dbselectv1.Engine_ENGINE_FILES:         files.Driver{},
+		dbselectv1.Engine_ENGINE_ACCESS:        access.Driver{},
 	}
 }

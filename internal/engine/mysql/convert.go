@@ -38,6 +38,12 @@ const (
 	rowBytes       = 65000
 	// indexBytes is the most InnoDB indexes.
 	indexBytes = 3072
+	// pageBytes is the most a row keeps in a page of 16 KB, less what each adds beside its values. A column whose longest
+	// value is of 255 bytes stays there whole; of a longer one, MySQL counts keptBytes and MariaDB no more than a pointer.
+	pageBytes    = 8040
+	longestWhole = 255
+	keptBytes    = 41
+	pointerBytes = 23
 	// longestChar and longestVarchar are the most characters of one, and keyLength those of a key's column whose
 	// source says no length.
 	longestChar    = 255
@@ -250,6 +256,39 @@ func (d *DB) Convert(ctx context.Context, schema string) (*engine.ConvertTarget,
 				return t.Length + 2
 			}
 			return t.Length*characterBytes + 2
+		},
+		PageBytes: pageBytes,
+		InPage: func(t engine.ColumnType) (int, engine.ColumnType) {
+			long := keptBytes
+			if maria {
+				long = pointerBytes
+			}
+			most := 0
+			switch {
+			case t.Kind == engine.KindUUID && (!maria || !d.since("10.7")):
+				most = 36 * characterBytes
+			case t.Kind != engine.KindText && t.Kind != engine.KindBytes:
+				return max(8, t.Digits/2+2), engine.ColumnType{}
+			case len(t.Labels) > 0:
+				return 8, engine.ColumnType{}
+			case t.Length == 0:
+				return long, engine.ColumnType{}
+			case t.Kind == engine.KindBytes || t.Unit == engine.UnitBytes:
+				most = t.Length
+			default:
+				most = t.Length * characterBytes
+			}
+			if most > longestWhole {
+				return long, engine.ColumnType{}
+			}
+			apart := engine.ColumnType{Kind: t.Kind, Length: longestWhole + 1, Unit: t.Unit}
+			if t.Kind == engine.KindText {
+				apart.Length = longestWhole/characterBytes + 1
+			}
+			if t.Kind == engine.KindUUID || most < long {
+				apart = engine.ColumnType{}
+			}
+			return most + 1, apart
 		},
 		Actions: []string{"NO ACTION", "RESTRICT", "CASCADE", "SET NULL"},
 		Expressions: engine.ConvertExpressions{

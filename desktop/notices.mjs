@@ -17,11 +17,24 @@ const fromRepository = {
   "@connectrpc/connect-web": ["connect-es.LICENSE"],
 };
 
+// What the app's own code was ported from, which no package manager knows of.
+const ported = [
+  {
+    title: "Jackcess and Jackcess Encrypt 5",
+    lines: ["License: Apache-2.0", "Ported to Go in internal/accessfile, and changed"],
+    files: ["jackcess.NOTICE", "jackcess.LICENSE"],
+  },
+];
+
 function texts(dir) {
   return readdirSync(dir)
     .filter((file) => licenseFile.test(file))
     .sort()
     .map((file) => readFileSync(path.join(dir, file), "utf8"));
+}
+
+function kept(file) {
+  return readFileSync(path.join(import.meta.dirname, "notices", file), "utf8");
 }
 
 function entry(title, lines, bodies) {
@@ -67,18 +80,20 @@ for (const { module, version, dir, source, sourceVersion } of [...modules.values
   sections.push(entry(`${module} ${version}`, lines, bodies));
 }
 
+for (const { title, lines, files } of ported) {
+  sections.push(entry(title, lines, files.map(kept)));
+}
+
 const bundled = JSON.parse(readFileSync(path.join(app, "frontend/build/third-party.json"), "utf8"));
 for (const { name, version, license, files } of bundled) {
   let bodies = files.map((file) => file.text);
   if (bodies.length === 0) {
-    const kept = fromRepository[name];
-    if (!kept)
+    const own = fromRepository[name];
+    if (!own)
       throw new Error(
         `${name} ${version}: no license file; add its text to desktop/notices/ and to fromRepository`,
       );
-    bodies = kept.map((file) =>
-      readFileSync(path.join(import.meta.dirname, "notices", file), "utf8"),
-    );
+    bodies = own.map(kept);
   }
   sections.push(entry(`${name} ${version} (npm)`, license ? [`License: ${license}`] : [], bodies));
 }

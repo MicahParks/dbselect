@@ -46,6 +46,8 @@ import { type Command, useCommands } from "~/components/palette";
 import { notify } from "~/components/toast";
 import { Reasoned } from "~/components/toolbar";
 import { UpdateBadge } from "~/components/update";
+import { AccessChip } from "~/access/about";
+import { isAccess } from "~/access/model";
 import { DumpChips } from "~/dump/status";
 import { DUMP_MARK, unfinished, useDump } from "~/dump/model";
 import { isDump, isFiles } from "~/files/model";
@@ -209,14 +211,15 @@ export function TopBar({
     );
   // What a server alone has is not drawn for a dump's file, and what takes all of one waits for its end.
   const dumped = isDump(connection);
+  const onlySource = dumped || isAccess(connection);
   const unread = unfinished(useDump(connection));
   const compareWhy = lacks(connection, Capability.SCHEMA_COMPARE) || unread;
   const dataWhy = lacks(connection, Capability.DATA_COMPARE) || unread;
   // A conversion opens with this connection as its target, which is what it writes.
   const [targeting, setTargeting] = useState(false);
   const openConvert = () => {
-    if (dumped) {
-      // A dump is only ever the source: the dialog picks the database its tables are made in.
+    if (onlySource) {
+      // It is only ever the source: the dialog picks the database its tables are made in.
       setTargeting(true);
       return;
     }
@@ -224,7 +227,7 @@ export function TopBar({
       convertHref(connection.id, { source: "", sourceSchema: "", targetSchema: diagramSchema }),
     );
   };
-  const convertWhy = dumped
+  const convertWhy = onlySource
     ? unread
     : lacks(connection, Capability.CONVERT) ||
       (connection.readOnly ? "This session is read-only, so nothing is converted into it." : "");
@@ -403,7 +406,7 @@ export function TopBar({
           {
             id: "ws:convert",
             group: "This connection",
-            label: dumped ? "Convert to a database" : "Convert a database",
+            label: onlySource ? "Convert to a database" : "Convert a database",
             detail: diagramSchema,
             icon: faRightLongToLine,
             keywords: "migrate copy move transfer engine",
@@ -685,7 +688,7 @@ export function TopBar({
         <wa-dropdown-item value="convert" disabled={convertWhy !== ""}>
           <FontAwesomeIcon slot="icon" icon={faRightLongToLine} fixedWidth />
           <Reasoned why={convertWhy}>
-            {dumped ? "Convert to a database…" : "Convert a database…"}
+            {onlySource ? "Convert to a database…" : "Convert a database…"}
           </Reasoned>
         </wa-dropdown-item>
         {diagrams && (
@@ -726,6 +729,7 @@ export function TopBar({
         }}
       >
         <DumpChips />
+        <AccessChip />
         {connection.readOnly && (
           <span className="chip chip-warning">
             <FontAwesomeIcon icon={faLock} /> read-only
@@ -777,7 +781,7 @@ export function TopBar({
         open={aiLogin}
         onClose={() => setAILogin(false)}
       />
-      {dumped && (
+      {onlySource && (
         <TargetDialog
           open={targeting}
           source={connection}

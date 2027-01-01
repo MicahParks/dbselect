@@ -121,11 +121,14 @@ func (s *Service) ExportQuery(ctx context.Context, req *dbselectv1.ExportQueryRe
 
 // keepsDataFiles refuses to write over a file the connection reads.
 func keepsDataFiles(db engine.DB, path string) error {
-	d, ok := db.(engine.DataFiles)
-	if !ok {
+	var open []*dbselectv1.DataFile
+	if d, ok := db.(engine.DataFiles); ok {
+		open, _ = d.OpenFiles()
+	} else if d, ok := db.(engine.AccessFile); ok {
+		open = []*dbselectv1.DataFile{dbselectv1.DataFile_builder{Path: proto.String(d.Info().File)}.Build()}
+	} else {
 		return nil
 	}
-	open, _ := d.OpenFiles()
 	to, err := os.Stat(path)
 	if err != nil {
 		return nil

@@ -108,6 +108,10 @@ func (d *DB) ColumnType(declared string) (engine.ColumnType, engine.DataColumn, 
 	if t.Kind == engine.KindTimestamp || t.Kind == engine.KindInstant {
 		t.First, t.Special = "0001-01-01", special
 	}
+	if t.First != "" {
+		// The day after 4 October 1582 is the 15th, which Oracle keeps in the place of any between.
+		t.Skipped = [2]string{"1582-10-05", "1582-10-14"}
+	}
 	return t, column, true
 }
 

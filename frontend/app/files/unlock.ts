@@ -7,7 +7,7 @@ import type { UnopenedFile } from "~/gen/dbselect/v1/files_pb";
 import { client, queryErrorOf } from "~/lib/api";
 import { listenerSet } from "~/lib/listeners";
 
-/** AskedPassword is a workbook whose password is asked for. */
+/** AskedPassword is a workbook or an Access database whose password is asked for. */
 interface AskedPassword {
   path: string;
   /** wrong says that one was given which does not open it. */
@@ -23,7 +23,7 @@ const listeners = listenerSet();
 export const askedPassword = {
   subscribe: listeners.subscribe,
   snapshot: () => asked,
-  /** give tries a password, or for null gives the workbook up. */
+  /** give tries a password, or for null gives the file up. */
   give(password: string | null) {
     const to = answer;
     answer = null;
@@ -45,6 +45,33 @@ function answered() {
   if (asked?.busy) {
     asked = null;
     listeners.notify();
+  }
+}
+
+/**
+ * unlockOne opens the one file at a path, asking for its password for as long as locked says that is why it did not
+ * open.
+ */
+export async function unlockOne<T>(
+  path: string,
+  open: (password: string) => Promise<T>,
+  locked: (error: unknown) => boolean,
+): Promise<T> {
+  let password = "";
+  try {
+    for (;;) {
+      try {
+        return await open(password);
+      } catch (error) {
+        const given = locked(error) ? await ask(path, password !== "") : null;
+        if (given === null) {
+          throw error;
+        }
+        password = given;
+      }
+    }
+  } finally {
+    answered();
   }
 }
 

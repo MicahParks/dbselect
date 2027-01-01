@@ -11,6 +11,8 @@ import { useLocation, useNavigate, useRevalidator } from "react-router";
 
 import { ErrorCallout } from "~/components/error-callout";
 import { type Command, useCommands } from "~/components/palette";
+import { isAccess, isAccessPath } from "~/access/model";
+import { openAccess } from "~/access/open";
 import { openDumpFile, openDumps } from "~/dump/open";
 import { type Connection, Engine } from "~/gen/dbselect/v1/connection_pb";
 import { type DataFile, DataFileSchema, type UnopenedFile } from "~/gen/dbselect/v1/files_pb";
@@ -164,28 +166,47 @@ export function FileOpener() {
     return response.unopenedFiles;
   };
 
+  const openOthers = async (paths: string[]) => {
+    const dumps = (await client.findDumps({ paths })).paths;
+    if (dumps.length === 0) {
+      return openRest(paths);
+    }
+    const { opened, refused } = await openDumps(dumps);
+    if (opened) {
+      await navigate(dumpHref(opened.id), { viewTransition: true });
+    }
+    const rest = paths.filter((path) => !dumps.includes(path));
+    if (rest.length === 0) {
+      return refused;
+    }
+    const left = await openRest(rest).catch((err: unknown) =>
+      rest.map((path) => ({ path, reason: errorMessage(err) }) as UnopenedFile),
+    );
+    return [...refused, ...left];
+  };
+
   const open = useMutation({
     mutationFn: async ({ paths, purpose }: { paths: string[]; purpose?: Purpose | null }) => {
       if (purpose) {
         await purpose.run(paths[0]!);
         return [];
       }
-      const dumps = (await client.findDumps({ paths })).paths;
-      if (dumps.length === 0) {
-        return openRest(paths);
+      const databases = paths.filter(isAccessPath);
+      if (databases.length > 0) {
+        const { opened, refused } = await openAccess(databases);
+        if (opened) {
+          await navigate(`/c/${opened.id}`, { viewTransition: true });
+        }
+        const others = paths.filter((path) => !databases.includes(path));
+        if (others.length === 0) {
+          return refused;
+        }
+        const left = await openOthers(others).catch((err: unknown) =>
+          others.map((path) => ({ path, reason: errorMessage(err) }) as UnopenedFile),
+        );
+        return [...refused, ...left];
       }
-      const { opened, refused } = await openDumps(dumps);
-      if (opened) {
-        await navigate(dumpHref(opened.id), { viewTransition: true });
-      }
-      const rest = paths.filter((path) => !dumps.includes(path));
-      if (rest.length === 0) {
-        return refused;
-      }
-      const left = await openRest(rest).catch((err: unknown) =>
-        rest.map((path) => ({ path, reason: errorMessage(err) }) as UnopenedFile),
-      );
-      return [...refused, ...left];
+      return openOthers(paths);
     },
     onSuccess: (left) => {
       setTyping(false);
@@ -265,7 +286,7 @@ export function FileOpener() {
       detail: "Ctrl+O",
       icon: faFolderOpen,
       keywords:
-        "csv tsv text file open drop excel xlsx workbook sheet json ndjson jsonl dbf dbase foxpro shapefile",
+        "access mdb accdb csv tsv text file open drop excel xlsx workbook sheet json ndjson jsonl dbf dbase foxpro shapefile",
       run: () => void ask(),
     },
     {
@@ -477,8 +498,11 @@ function DropVeil({
         <FontAwesomeIcon icon={faFolderOpen} />
         <strong>{adds ? "Drop to add to these files" : "Drop to open"}</strong>
         <p>CSV, Excel, JSON, and dBASE files open read-only. dbSelect never writes to them.</p>
-        <p>A database dump opens by itself, read-only. Nothing in it runs.</p>
-        {into && !adds && !isDump(into) && (
+        <p>
+          A database dump or a Microsoft Access database opens by itself, read-only. Nothing in it
+          runs.
+        </p>
+        {into && !adds && !isDump(into) && !isAccess(into) && (
           <p>It opens as a table of its own. To load it into a table, use Import.</p>
         )}
       </div>

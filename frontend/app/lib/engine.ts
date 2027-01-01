@@ -377,6 +377,18 @@ const text: Record<Engine, EngineText> = {
     idType: "",
     keys: false,
   },
+  [Engine.ACCESS]: {
+    name: "Microsoft Access",
+    choice: "Access",
+    database: "",
+    tlsLabel: "",
+    tlsDefault: "",
+    urlExample: "",
+    urlHint: "",
+    types: [],
+    idType: "",
+    keys: false,
+  },
 };
 
 // marks are each engine's two letters, drawn in a block where a connection is named.
@@ -399,6 +411,7 @@ const marks: Record<Engine, string> = {
   [Engine.ELASTICSEARCH]: "ES",
   [Engine.OPENSEARCH]: "OS",
   [Engine.FILES]: "CS",
+  [Engine.ACCESS]: "AC",
 };
 
 /** engineMark is an engine's two letters. */

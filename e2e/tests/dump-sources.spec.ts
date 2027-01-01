@@ -6,10 +6,9 @@ import { expect, type Page, test, type TestInfo } from "@playwright/test";
 import {
   chooseEngine,
   connect,
-  connectionMenu,
+  convertInto,
   openDialog,
   openTable,
-  pick,
   postgres,
   withSchemas,
 } from "./helpers";
@@ -120,14 +119,7 @@ test("a dump's tables are made in a live database, every row proved", async ({
     await connect(page);
     const live = idOf(page);
     await openNew(page, write(testInfo, "shop.sql", dumpOf(orders)));
-    await connectionMenu(page, "Convert to a database…");
-    const dialog = openDialog(page, "Convert public to another database");
-    await dialog.getByRole("combobox", { name: "Target" }).click();
-    await dialog.locator(`wa-option[value="${live}"]`).click();
-    await dialog.getByRole("button", { name: "Continue" }).click();
-    await page.waitForURL(new RegExp(`/c/${live}/convert`));
-    await pick(page, "Target schema", target);
-    const bar = page.getByRole("region", { name: "What is converted" });
+    const bar = await convertInto(page, "public", live, target);
     await expect(bar).toContainText("2 tables to convert");
     await expect(page.getByRole("button", { name: /Swap/ })).toBeDisabled();
     await bar.getByRole("button", { name: "Check the values" }).click();

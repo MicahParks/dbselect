@@ -216,7 +216,7 @@ func (c *Connection) validate() error {
 	defaultUser := c.EngineOf() == dbselectv1.Engine_ENGINE_REDIS || c.EngineOf() == dbselectv1.Engine_ENGINE_VALKEY
 	switch {
 	case c.File != "":
-		return errors.New(`file needs "engine": "sqlite"`)
+		return errors.New(`file needs "engine": "sqlite" or "access"`)
 	case c.URL != "" && c.Host != "":
 		return errors.New("set either url or host, not both")
 	case c.URL == "" && c.Host == "" && !alias && !dynamo:
@@ -540,9 +540,23 @@ func (c *Connection) validateFile(rules engine.Traits) error {
 	case c.URL == "" && c.File == "":
 		return errors.New("either url or file is required")
 	}
-	if name, set := firstSet(append(c.serverFields(),
-		field{"passwordStore", c.PasswordStore != ""},
-		field{"passwordCommand", c.PasswordCommand != nil},
+	fields := c.serverFields()
+	if rules.FilePassword {
+		// The file is what the password is of.
+		fields = slices.DeleteFunc(fields, func(f field) bool { return f.name == "password" })
+		if err := c.validateSecret(); err != nil {
+			return err
+		}
+		if c.URL != "" {
+			return fmt.Errorf("%s is opened by its file, not by a url", rules.Name)
+		}
+		if c.SSH != nil {
+			return fmt.Errorf("ssh does not apply to %s: the file is opened on this machine", rules.Name)
+		}
+	}
+	if name, set := firstSet(append(fields,
+		field{"passwordStore", c.PasswordStore != "" && !rules.FilePassword},
+		field{"passwordCommand", c.PasswordCommand != nil && !rules.FilePassword},
 		field{"kerberos", c.Kerberos != nil},
 		field{"oracle", c.Oracle != nil},
 		field{"jwt", c.JWT},

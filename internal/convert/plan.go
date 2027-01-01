@@ -4,6 +4,7 @@
 package convert
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"slices"
@@ -439,6 +440,7 @@ func (p *Plan) mysql() bool {
 var titles = map[dbselectv1.Engine]string{
 	dbselectv1.Engine_ENGINE_POSTGRESQL: "PostgreSQL", dbselectv1.Engine_ENGINE_MYSQL: "MySQL", dbselectv1.Engine_ENGINE_MARIADB: "MariaDB",
 	dbselectv1.Engine_ENGINE_SQLITE: "SQLite", dbselectv1.Engine_ENGINE_SQLSERVER: "SQL Server", dbselectv1.Engine_ENGINE_ORACLE: "Oracle",
+	dbselectv1.Engine_ENGINE_ACCESS: "Access",
 }
 
 func title(db engine.DB) string { return titles[db.Info().Engine] }
@@ -505,6 +507,9 @@ func (p *Plan) alike(spec Spec) {
 		if !changed {
 			break
 		}
+	}
+	for _, t := range p.Tables {
+		p.apart(t, chosen)
 	}
 	if p.made.RowBytes > 0 {
 		for _, t := range p.Tables {
@@ -704,6 +709,7 @@ func (p *Plan) remain(remains []engine.Remainder, snapshot *engine.SchemaSnapsho
 		if r.Kind == "sequence" {
 			why = "no column is numbered by it"
 		}
+		why = cmp.Or(r.Why, why)
 		left := Left{Kind: r.Kind, Name: r.Name, Table: r.Table, Why: why, Source: r.Source}
 		if r.Table != "" {
 			if t := p.table(p.Source.Schema, r.Table); t != nil {

@@ -12,7 +12,7 @@ You open a database from the connect screen: a saved connection with one click, 
 Each card shows the connection's name and database, and where it goes:
 
 - `user@host:port/database` for a server
-- a file's path for SQLite, and the files' names for [CSV, Excel, and other files](/docs/csv-files)
+- a file's path for SQLite and Access, and the files' names for [CSV, Excel, and other files](/docs/csv-files)
 - "connection URL" for one saved as a URL, whose text is never shown
 
 A connection you imported from another tool says **needs password** until you connect to it. Other chips mark one that's read-only, one that goes through an SSH tunnel, and one an AI client may use.
@@ -52,7 +52,7 @@ The connection form is the same for a new connection and an edit.
 
 - **Database** picks the database, one tile each. **MySQL or MariaDB**® is one choice: dbSelect finds out which one the server is, and shows it once the database is open.
 - **Name** is what the connection is saved as. **Connect once** needs none.
-- **Fields** or **URL** say where the database is. SQLite has neither tab: it has [**Database file**](#a-database-file).
+- **Fields** or **URL** say where the database is. SQLite and Access have neither tab: they have [**Database file**](#a-database-file).
 - **AI access** says what an AI client may do with the connection: **Off**, **Read-only**, **Approve each write**, or **Read and write** ([AI clients](/docs/ai-clients)).
 
 **More options** holds what most connections never change. Shut, it shows in chips what's set inside. It opens by itself on a connection that already has one of them set.
@@ -222,13 +222,13 @@ A URL can hold a password or a token, so dbSelect never shows one on a card, and
 
 ## A database file
 
-SQLite opens a file: **Database file** is its path on your machine, and the file must exist.
+SQLite and Access open a file: **Database file** is its path on your machine, and the file must exist.
 
 Type the path, or choose **Browse…** in the desktop app to pick the file in your system's file dialog. A file on your machine needs no host or login.
 
-For a file on a server, set **The file is** to **On a server, over SSH** ([Open a file on a server](/docs/sqlite#open-a-file-on-a-server)).
+For a SQLite file on a server, set **The file is** to **On a server, over SSH** ([Open a file on a server](/docs/sqlite#open-a-file-on-a-server)).
 
-CSV, Excel, JSON, and dBASE files open without this form, by **Open files** on the connect screen: see [CSV, Excel, and other files](/docs/csv-files).
+CSV, Excel, JSON, and dBASE files open without this form, by **Open files** on the connect screen: see [CSV, Excel, and other files](/docs/csv-files). An Access database opens there too, or as a saved connection from this form ([Access files](/docs/access-files)).
 
 ## Where a password is kept
 

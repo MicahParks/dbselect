@@ -319,7 +319,7 @@ function ClientCertificateFields({ draft, set }: FieldsProps) {
 }
 
 /** FilePath is a file's path on this machine: typed, or in the desktop app picked in the OS's own dialog. */
-function FilePath({
+export function FilePath({
   kind,
   label,
   placeholder,

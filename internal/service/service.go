@@ -145,6 +145,7 @@ func traitsProto(t engine.Traits) *dbselectv1.EngineTraits {
 		Engine:                   t.Engine.Enum(),
 		File:                     proto.Bool(t.File),
 		Files:                    proto.Bool(t.Files),
+		FilePassword:             proto.Bool(t.FilePassword),
 		DefaultPort:              proto.Uint32(t.DefaultPort),
 		TlsPort:                  proto.Uint32(t.TLSPort),
 		TlsModes:                 t.TLSModes,

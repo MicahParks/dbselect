@@ -65,6 +65,13 @@ type Rows interface {
 	Close()
 }
 
+// Lazy are Rows that read a value when it is asked for, and so may fail there.
+type Lazy interface {
+	Rows
+	// Failed is why the last Value could not be read, nil where it was. A statement that asked for it ends with that.
+	Failed() error
+}
+
 type Column struct {
 	Name string
 	Type Type

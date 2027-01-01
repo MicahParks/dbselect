@@ -296,6 +296,9 @@ const (
 	// DbSelectServiceSetDumpReadingProcedure is the procedure name of the DbSelectService's
 	// SetDumpReading RPC.
 	DbSelectServiceSetDumpReadingProcedure = "/dbselect.v1.DbSelectService/SetDumpReading"
+	// DbSelectServiceGetAccessFileProcedure is the procedure name of the DbSelectService's
+	// GetAccessFile RPC.
+	DbSelectServiceGetAccessFileProcedure = "/dbselect.v1.DbSelectService/GetAccessFile"
 )
 
 var (
@@ -974,6 +977,13 @@ var (
 			Procedure:  DbSelectServiceSetDumpReadingProcedure,
 		}
 	})
+	dbSelectServiceGetAccessFileSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_dbselect_v1_dbselect_service_proto.Services().ByName("DbSelectService").Methods().ByName("GetAccessFile"),
+			Procedure:  DbSelectServiceGetAccessFileProcedure,
+		}
+	})
 )
 
 // DbSelectServiceClient is a client for the dbselect.v1.DbSelectService service.
@@ -1183,6 +1193,8 @@ type DbSelectServiceClient interface {
 	GetDumpDefinition(context.Context, *v1.GetDumpDefinitionRequest) (*v1.GetDumpDefinitionResponse, error)
 	// SetDumpReading stops the read through a dump, or goes on with it.
 	SetDumpReading(context.Context, *v1.SetDumpReadingRequest) (*v1.SetDumpReadingResponse, error)
+	// GetAccessFile reports what a connection's Microsoft Access database holds beside its rows.
+	GetAccessFile(context.Context, *v1.GetAccessFileRequest) (*v1.GetAccessFileResponse, error)
 }
 
 // NewDbSelectServiceClient constructs a client for the dbselect.v1.DbSelectService service.
@@ -1796,6 +1808,8 @@ type DbSelectServiceHandler interface {
 	GetDumpDefinition(context.Context, *v1.GetDumpDefinitionRequest) (*v1.GetDumpDefinitionResponse, error)
 	// SetDumpReading stops the read through a dump, or goes on with it.
 	SetDumpReading(context.Context, *v1.SetDumpReadingRequest) (*v1.SetDumpReadingResponse, error)
+	// GetAccessFile reports what a connection's Microsoft Access database holds beside its rows.
+	GetAccessFile(context.Context, *v1.GetAccessFileRequest) (*v1.GetAccessFileResponse, error)
 }
 
 // RegisterDbSelectServiceHandler registers svc as the dbselect.v1.DbSelectService implementation on
@@ -1899,6 +1913,7 @@ func RegisterDbSelectServiceHandler(server *connect.Server, svc DbSelectServiceH
 		connect.Method{Spec: dbSelectServiceListDumpItemsSpec(), Handler: adapter.listDumpItems},
 		connect.Method{Spec: dbSelectServiceGetDumpDefinitionSpec(), Handler: adapter.getDumpDefinition},
 		connect.Method{Spec: dbSelectServiceSetDumpReadingSpec(), Handler: adapter.setDumpReading},
+		connect.Method{Spec: dbSelectServiceGetAccessFileSpec(), Handler: adapter.getAccessFile},
 	)
 }
 
@@ -2590,6 +2605,10 @@ func (UnimplementedDbSelectServiceHandler) GetDumpDefinition(context.Context, *v
 
 func (UnimplementedDbSelectServiceHandler) SetDumpReading(context.Context, *v1.SetDumpReadingRequest) (*v1.SetDumpReadingResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "dbselect.v1.DbSelectService.SetDumpReading is not implemented")
+}
+
+func (UnimplementedDbSelectServiceHandler) GetAccessFile(context.Context, *v1.GetAccessFileRequest) (*v1.GetAccessFileResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "dbselect.v1.DbSelectService.GetAccessFile is not implemented")
 }
 
 type dbSelectServiceClient struct {
@@ -3359,6 +3378,14 @@ func (c *dbSelectServiceClient) GetDumpDefinition(ctx context.Context, req *v1.G
 func (c *dbSelectServiceClient) SetDumpReading(ctx context.Context, req *v1.SetDumpReadingRequest) (*v1.SetDumpReadingResponse, error) {
 	var res v1.SetDumpReadingResponse
 	if err := c.client.CallUnary(ctx, dbSelectServiceSetDumpReadingSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *dbSelectServiceClient) GetAccessFile(ctx context.Context, req *v1.GetAccessFileRequest) (*v1.GetAccessFileResponse, error) {
+	var res v1.GetAccessFileResponse
+	if err := c.client.CallUnary(ctx, dbSelectServiceGetAccessFileSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -4436,6 +4463,18 @@ func (h dbSelectServiceHandler) setDumpReading(ctx context.Context, _ connect.Sp
 		return err
 	}
 	res, err := h.svc.SetDumpReading(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h dbSelectServiceHandler) getAccessFile(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.GetAccessFileRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.GetAccessFile(ctx, &req)
 	if err != nil {
 		return err
 	}

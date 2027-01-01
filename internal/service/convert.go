@@ -99,7 +99,7 @@ func planConversion(ctx context.Context, req conversion) (*convert.Plan, error) 
 	return plan, nil
 }
 
-// conversionSource is a schema of a database, or of a dump.
+// conversionSource is a schema of a database, of a dump, or of an Access database.
 func conversionSource(ctx context.Context, ref *dbselectv1.SchemaRef) (convert.Source, error) {
 	conn, err := openConn(ctx, ref.GetConnectionId())
 	if err != nil {
@@ -109,6 +109,13 @@ func conversionSource(ctx context.Context, ref *dbselectv1.SchemaRef) (convert.S
 		db, err := dump.ConvertSource(ctx, ref.GetSchema())
 		if err != nil {
 			return convert.Source{}, connect.NewError(connect.CodeFailedPrecondition, err.Error())
+		}
+		return convert.Source{DB: db, Schema: ref.GetSchema()}, nil
+	}
+	if file, ok := conn.DB.(engine.AccessFile); ok {
+		db, err := file.ConvertSource(ctx, ref.GetSchema())
+		if err != nil {
+			return convert.Source{}, err
 		}
 		return convert.Source{DB: db, Schema: ref.GetSchema()}, nil
 	}

@@ -46,7 +46,11 @@ func savedProto(c config.Connection, secrets bool) *dbselectv1.SavedConnection {
 			Engine: c.EngineOf().Enum(), Files: dbselectv1.DataFiles_builder{Files: config.DataFilesProto(c.Files)}.Build(),
 		}.Build()
 	case c.File != "":
-		b.Fields = dbselectv1.ConnectionFields_builder{Engine: c.EngineOf().Enum(), File: proto.String(c.File)}.Build()
+		fields := dbselectv1.ConnectionFields_builder{Engine: c.EngineOf().Enum(), File: proto.String(c.File)}
+		if secrets {
+			fields.FilePassword = proto.String(c.Password)
+		}
+		b.Fields = fields.Build()
 	default:
 		server := dbselectv1.ServerTarget_builder{
 			Host:              proto.String(c.Host),
@@ -222,7 +226,7 @@ func savedConfig(msg *dbselectv1.SavedConnection) (config.Connection, error) {
 			}
 			c.AWS = awsOf(server.GetAws())
 		case dbselectv1.ConnectionFields_File_case:
-			c.File = strings.TrimSpace(fields.GetFile())
+			c.File, c.Password = strings.TrimSpace(fields.GetFile()), fields.GetFilePassword()
 		case dbselectv1.ConnectionFields_Files_case:
 			c.Files = config.DataFilesOf(fields.GetFiles().GetFiles())
 		default:

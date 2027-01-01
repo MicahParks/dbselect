@@ -9,6 +9,7 @@ import {
 } from "react";
 import { useLocation } from "react-router";
 
+import { AccessNotice } from "~/access/about";
 import { CrashCallout } from "~/components/crash-callout";
 import { COMPACT, useMedia } from "~/lib/media";
 import { usePersistedNumber } from "~/lib/persist";
@@ -107,6 +108,7 @@ export function Shell({ children }: { children: ReactNode }) {
       <main className="shell-main" inert={compact && drawer}>
         <CrashCallout />
         <TabStrip />
+        <AccessNotice />
         <div className="shell-content">{children}</div>
       </main>
       <StatusBar />

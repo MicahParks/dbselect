@@ -35,6 +35,8 @@ enum Engine {
   ENGINE_DYNAMODB = 16;
   // Data files, as CSV, are opened by their paths as the read-only tables of one connection, with SQLite's SQL.
   ENGINE_FILES = 17;
+  // A Microsoft Access database, .mdb or .accdb, is a file that is only read, with SQLite's SQL.
+  ENGINE_ACCESS = 18;
 }
 
 // Capability is what an engine does beyond the core every engine has. The UI hides what a connection lacks.
@@ -216,6 +218,9 @@ message EngineTraits {
   bool explain_analyze = 20;
   // files reports an engine that opens the customer's own data files: ConnectionFields.files.
   bool files = 21;
+  // file_password reports an engine whose file may ask for a password, and that opens it on the app's machine alone:
+  // ConnectionFields.file_password.
+  bool file_password = 31;
   // client_commands are the commands of the engine's own client that a query tab's script may hold, as its editor
   // completes them.
   repeated ClientCommand client_commands = 30;
@@ -340,10 +345,14 @@ message ConnectionFields {
   Engine engine = 1;
   oneof target {
     ServerTarget server = 2;
-    // file is a SQLite database's path on the machine the app runs on, or on the SSH server where ssh is set.
+    // file is a SQLite database's path on the machine the app runs on, or on the SSH server where ssh is set, or an
+    // Access database's on the machine the app runs on.
     string file = 3;
     DataFiles files = 4;
   }
+  // file_password is what the file asks for, on an engine whose traits say so. A saved connection's is returned by
+  // GetSavedConnection alone.
+  string file_password = 5;
 }
 
 // ServerTarget is a server and how to sign in to it, in the connect form's order.

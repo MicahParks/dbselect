@@ -88,6 +88,9 @@ func failed(ctx context.Context, err error) error {
 	return &failure{err: err}
 }
 
+// Failure marks an error of the source's that a caller read by itself, for Describe.
+func Failure(err error) error { return &failure{err: err} }
+
 func (d *DB) Describe(err error) *dbselectv1.QueryError { return Describe(err) }
 
 // Describe is the driver's of every engine a DB is of.

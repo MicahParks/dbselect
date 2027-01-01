@@ -75,7 +75,7 @@ export function draftOf(saved: SavedConnection, engines: EngineTraits[]): Draft 
   }
   const target = saved.source.value?.target;
   if (target?.case === "file") {
-    return { ...draft, file: target.value };
+    return { ...draft, file: target.value, password: saved.source.value?.filePassword ?? "" };
   }
   if (target?.case === "files") {
     return withFiles(draft, target.value.files);
@@ -158,7 +158,11 @@ function fieldsOf(
     return { engine: draft.engine, target: { case: "files", value: { files } } };
   }
   if (traits?.file) {
-    return { engine: draft.engine, target: { case: "file", value: draft.file } };
+    return {
+      engine: draft.engine,
+      target: { case: "file", value: draft.file },
+      filePassword: traits.filePassword ? draft.password : undefined,
+    };
   }
   if (draft.engine === Engine.DYNAMODB) {
     return { engine: draft.engine, target: { case: "server", value: awsServerOf(draft) } };
@@ -297,7 +301,7 @@ function signInOf(draft: Draft) {
 
 /**
  * savedOf is the entry the form saves. With a command it carries the command's arguments and no password, and a
- * database that is a file has neither.
+ * database that is a file has neither, but one that has a password of its own.
  */
 export function savedOf(
   draft: Draft,
@@ -306,6 +310,8 @@ export function savedOf(
   const command = commanded(draft, engines);
   const store =
     (draft.passwordStore === PasswordStore.COMMAND && !command) ||
+    // A file without a password keeps none.
+    (traitsOf(engines, draft.engine)?.filePassword && !command && draft.password === "") ||
     (draft.source === "fields" && !takesPassword(draft));
   return {
     name: draft.name.trim(),

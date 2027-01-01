@@ -7,6 +7,7 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useEffect, useMemo } from "react";
 import { useNavigate } from "react-router";
 
+import { isAccess } from "~/access/model";
 import { EmptyState } from "~/components/feedback";
 import { notify } from "~/components/toast";
 import { isDataFiles, isDump } from "~/files/model";
@@ -84,7 +85,9 @@ export function DataView({ frame }: { frame: Frame }) {
   const targetFiles = useTables(connection, targetSchema, files.target);
   // A file is never written, so no table is compared into one, and one connection's files are told apart first.
   const dumped = isDump(connection);
-  const aimless = dumped && frame.same;
+  // Two tables of an Access database may be compared, once they are paired.
+  const aimless =
+    frame.same && (dumped || (isAccess(connection) && table !== undefined && !pairedWith));
   const backwards = picked && files.target && !files.source;
   const unpaired = frame.same && files.target && table === undefined;
   const specs = useMemo(() => listSpecs(state.narrowing), [state.narrowing]);
@@ -103,6 +106,13 @@ export function DataView({ frame }: { frame: Frame }) {
     () => pairsOf(scoped(tables ?? [], table), frame.same),
     [tables, table, frame.same],
   );
+  // A name of another case is the target's own from here on, which its pair is kept under.
+  const alike = listing.isPlaceholderData ? undefined : pairs[0]?.table.target;
+  useEffect(() => {
+    if (table !== undefined && alike && alike !== table) {
+      void navigate(compareHref(connection.id, { ...comparison, table: alike }), { replace: true });
+    }
+  }, [table, alike, comparison, connection.id, navigate]);
   // Where the two engines are one, how two tables are built is compared in the other view.
   const structureHref =
     source?.engine === connection.engine && can(connection, Capability.SCHEMA_COMPARE)
@@ -262,10 +272,24 @@ export function DataView({ frame }: { frame: Frame }) {
         </Unpicked>
       ) : stage === "aimless" ? (
         <div className="pane-state">
-          <EmptyState icon={faFileZipper} title="Pick what the dump is compared with">
-            Pick an open connection to a database, and its schema, as the target above: its rows can
-            then be brought back from the dump. Or pick open data files, or another dump, on either
-            side, to see what differs. A dump is never written.
+          <EmptyState
+            icon={faFileZipper}
+            title={`Pick what the ${dumped ? "dump" : "file"} is compared with`}
+          >
+            {dumped ? (
+              <>
+                Pick an open connection to a database, and its schema, as the target above: its rows
+                can then be brought back from the dump. Or pick open data files, or another dump, on
+                either side, to see what differs. A dump is never written.
+              </>
+            ) : (
+              <>
+                Pick an open connection to a database, and its schema, as the target above: its rows
+                can then be brought back from the file. Or pick open data files, a dump, or another
+                Access database as the source, to see what differs. An Access database is never
+                written.
+              </>
+            )}
           </EmptyState>
         </div>
       ) : stage === "backwards" ? (
@@ -293,7 +317,8 @@ export function DataView({ frame }: { frame: Frame }) {
             }
           >
             The target is what a sync changes, and dbSelect only reads a file. With the sides
-            swapped, the file is compared with the table, and the table can be synced from it.
+            swapped, the file is compared with the table
+            {source && isAccess(source) ? "." : ", and the table can be synced from it."}
           </EmptyState>
         </div>
       ) : stage === "unpaired" ? (

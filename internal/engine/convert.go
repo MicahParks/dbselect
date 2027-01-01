@@ -44,6 +44,8 @@ type ColumnType struct {
 	// First and Last are the first and the last a date, a time, or a moment may be, as its kind's text; empty where
 	// there is no limit.
 	First, Last string
+	// Skipped are the first and the last of the days the column's calendar leaves out.
+	Skipped [2]string
 	// Special is a date or a moment the column takes and no calendar names: an infinity, a year before the first, a
 	// zero date. Only a column with the same Special takes it.
 	Special string
@@ -155,6 +157,8 @@ type Remainder struct {
 	// Table is a trigger's.
 	Table  string
 	Source string
+	// Why says why it stays behind, where that is not that it is no table.
+	Why string
 }
 
 // ConvertTarget is how a database makes a table given in terms no engine owns.
@@ -196,6 +200,10 @@ type ConvertTarget struct {
 	// what a column adds; 0 where there is no limit.
 	RowBytes int
 	Width    func(t ColumnType) int
+	// PageBytes bounds what a row keeps in its page, whatever is kept apart from it, and InPage is the most a column
+	// does, with the type that keeps less there, of KindNone where none does; nil where there is no such limit.
+	PageBytes int
+	InPage    func(t ColumnType) (bytes int, apart ColumnType)
 	// IndexBytes is the most a key's columns may come to by Width, 0 where there is no such limit.
 	IndexBytes int
 	// IndexesByTable is an engine where two tables may each have an index of one name.

@@ -1,0 +1,94 @@
+Open a Microsoft Access database without Access or a driver. Browse its tables, query them with SQL, and [make them in another database](#move-to-another-database), such as PostgreSQL® or SQL Server. dbSelect only reads the file and never changes it.
+
+## Open a database
+
+An Access database opens as a separate read-only connection, from any screen.
+
+- Press <Kbd>Ctrl</Kbd>+<Kbd>K</Kbd>, choose **Open files…**, and pick an `.accdb` or `.mdb` file.
+- In the desktop app, drop the file on the window.
+- To keep it as a saved connection, choose **New connection**, and then **Access** under **Database**.
+
+Files from Access 97 to Access 2019 open, and so do those of Microsoft 365, which keeps the same formats. The version is shown at the top of the window: choose it to see what the file holds.
+
+### A file with a password
+
+dbSelect asks for the password when the file has one. It's the database's own password, set in Access under **Encrypt with Password**. A saved connection [keeps it](/docs/passwords) as any other password.
+
+dbSelect doesn't open a file encrypted in a way it doesn't know, and names the encryption. It doesn't open one whose rows are kept to a workgroup's own users either.
+
+### A file open in Access
+
+You can read a file while someone has it open in Access. dbSelect shows a notice, since what they save isn't read until you open the file again.
+
+If the file changes on disk, dbSelect stops reading it. Choose **Open it again** to read it as it is now.
+
+## Browse the tables
+
+The sidebar lists the file's tables, linked tables, and saved queries. Tables have the filters, sorting, search, and exports that any [table](/docs/tables) has.
+
+| In Access                           | In dbSelect                                                                    |
+| ----------------------------------- | ------------------------------------------------------------------------------ |
+| Attachments                         | A table named after both, such as `Products_Files`, with a row for each file   |
+| A column that holds several values  | A table named after both, such as `Products_Colors`, with a row for each value |
+| Long text that keeps its history    | A table that ends in `_history`, with a row for each version                   |
+| A date column that holds only times | Times, without the date Access stores under them                               |
+| Currency and decimal numbers        | Every digit, never rounded                                                     |
+| A linked table                      | Where its rows are. dbSelect doesn't open the file or the server it points to  |
+| A saved query                       | Its text, in Access's SQL. dbSelect doesn't run it                             |
+
+In the table that has the attachments or the values, a number takes the column's place. The same number is in the other table's first column, so you can join the two.
+
+## Query with SQL
+
+The SQL you write runs in SQLite, over the file's tables. The differences from Access's own SQL are few:
+
+- **Text compares by its case.** Access treats `Fern` and `fern` as the same. Add `COLLATE NOCASE` to compare as Access does.
+- **`LIKE` takes `%` and `_`**, instead of `*` and `?`.
+- **Functions are SQLite's**, such as `ifnull` instead of `Nz`, and `CASE` instead of `IIf`.
+
+```sql
+SELECT p.Title, c.Value
+FROM Products p
+JOIN Products_Colors c ON c.Colors_ID = p.Colors
+WHERE p.Title LIKE '%fern%' COLLATE NOCASE;
+```
+
+A statement that writes is refused, from you or from an [AI client](/docs/ai-clients).
+
+## Move to another database
+
+[Convert](/docs/convert) makes the file's tables in a database you have open, copies every row, and proves that each one arrived.
+
+1. Open a connection to the database you're moving to.
+2. Open the Access file, and choose **Convert to a database…** in the connection menu, under the file's name.
+3. Pick the **Target** and choose **Continue**.
+4. [Review the plan](/docs/convert#review-the-plan), and then choose **Convert**.
+
+Convert moves the tables with their rows, keys, and indexes, and the relationships that enforce referential integrity. Attached files are copied byte for byte.
+
+### What stays behind
+
+The plan lists what isn't converted, with its text, so you can write it again:
+
+- Saved queries, and linked tables with where their rows are
+- Relationships that don't enforce referential integrity
+- Validation rules, and defaults only Access can work out, such as `Date()`
+- How many forms, reports, macros, and modules there are
+
+A calculated column becomes a plain one that holds the values it had.
+
+## Compare with a database
+
+[Data compare](/docs/data-compare) finds the rows that differ between the file and a database, for example after people went on using the old file.
+
+Choose **Compare with a table…** under a table's **Table actions**, and pick the other side as the **Target**. The file is never written, so it's always the source of a sync.
+
+Use **Compare with a file…** to see what differs from a [data file](/docs/csv-files), a [dump](/docs/dump-files), or another Access database. On a server's table it takes an Access file too, and picks the table of the same name.
+
+## What isn't read
+
+dbSelect reads the tables, and nothing that needs Access to run.
+
+- Forms, reports, macros, and VBA are counted and not opened.
+- An OLE object is shown as the bytes Access stored, with the header Access puts around it.
+- A damaged file isn't repaired. dbSelect names the table it can't read, and the others open.

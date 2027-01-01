@@ -1,0 +1,39 @@
+edition = "2024";
+
+package dbselect.v1;
+
+// AccessFile is what a Microsoft Access database holds beside its tables' rows, and how it is.
+message AccessFile {
+  string path = 1;
+  // version is the Access that made the file's format: "Access 2007".
+  string version = 2;
+  // encryption names how the file is encrypted; empty where it is not.
+  string encryption = 3;
+  uint64 size = 4;
+  // lock_file is the file Access keeps beside a database that someone has open; empty where there is none.
+  string lock_file = 5;
+  // changed says how the file is no longer as it was opened; empty where it is.
+  string changed = 6;
+  uint32 tables = 7;
+  // linked are the tables whose rows are in another file or database, which is never opened.
+  repeated AccessLinkedTable linked = 8;
+  uint32 queries = 9;
+  uint32 relationships = 10;
+  // forms, reports, macros, modules, and pages are how many there are of what only Access opens, and hidden_queries
+  // the ones behind its forms and reports.
+  uint32 forms = 11;
+  uint32 reports = 12;
+  uint32 macros = 13;
+  uint32 modules = 14;
+  uint32 pages = 15;
+  uint32 hidden_queries = 16;
+  // problems say what of the file could not be read.
+  repeated string problems = 17;
+}
+
+message AccessLinkedTable {
+  string name = 1;
+  // source is the table's name where its rows are, and where that is. No password is in it.
+  string source = 2;
+  string where = 3;
+}

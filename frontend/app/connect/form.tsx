@@ -19,7 +19,12 @@ import { TabPanel, Tabs } from "~/components/tabs";
 import { notify } from "~/components/toast";
 import { openFiles, sayUnopened } from "~/files/open";
 import { connect } from "~/files/unlock";
-import { McpAccess, PasswordStore, type EngineTraits } from "~/gen/dbselect/v1/connection_pb";
+import {
+  Engine,
+  McpAccess,
+  PasswordStore,
+  type EngineTraits,
+} from "~/gen/dbselect/v1/connection_pb";
 import { configClient } from "~/lib/api";
 import { DUMP_MARK } from "~/dump/model";
 import { findDump } from "~/dump/open";
@@ -34,6 +39,7 @@ import {
   commanded,
   fileKept,
   guarded,
+  keepsPassword,
   sshCommanded,
   traitsOf,
   unplaced,
@@ -41,6 +47,7 @@ import {
   withTarget,
   type Draft,
 } from "./draft";
+import { AccessFields } from "./access-fields";
 import { connectOf, savedOf } from "./entry";
 import {
   BesideApp,
@@ -114,7 +121,7 @@ export function ConnectionForm({
   const guard = guarded(draft, engines);
   const named = draft.name.trim() !== "";
   const showUrl = !traits?.file || draft.source === "url";
-  const inKeyring = !traits?.file && draft.passwordStore === PasswordStore.KEYRING;
+  const inKeyring = keepsPassword(draft, engines) && draft.passwordStore === PasswordStore.KEYRING;
   // A command is a saved connection's: Connect once has no entry to run one for.
   const byCommand = commanded(draft, engines);
   const sshByCommand = sshCommanded(draft);
@@ -281,7 +288,7 @@ export function ConnectionForm({
             <span slot="hint">What the connection is saved as. Connect once needs none.</span>
           </wa-input>
 
-          {traits?.file && !traits.files && (
+          {traits?.file && !traits.files && !traits.filePassword && (
             <FilePlace draft={draft} set={set} keyring={keyring.available} />
           )}
 
@@ -310,6 +317,8 @@ export function ConnectionForm({
             <DumpField draft={draft} set={set} />
           ) : traits?.files ? (
             <FilesField draft={draft} set={set} />
+          ) : traits?.filePassword ? (
+            <AccessFields draft={draft} set={set} password={!byCommand} />
           ) : (
             <FileField draft={draft} set={set} />
           )}
@@ -336,7 +345,9 @@ export function ConnectionForm({
                 key={level}
                 appearance="button"
                 value={String(level)}
-                disabled={!accessAllowed(level, draft.readOnly, guard)}
+                disabled={
+                  !accessAllowed(level, draft.readOnly || draft.engine === Engine.ACCESS, guard)
+                }
               >
                 {accessText[level]}
               </wa-radio>
@@ -418,7 +429,7 @@ export function ConnectionForm({
             {byCommand
               ? "A saved connection is written to dbSelect's config file with its command, and no password. Connect once runs no command: save the connection to open it."
               : `${
-                  traits?.file
+                  traits?.file && (!traits.filePassword || draft.password === "")
                     ? fileKept(draft)
                     : inKeyring
                       ? "A saved connection is written to dbSelect's config file, and its password to this machine's keyring."

@@ -3,11 +3,12 @@ import "@awesome.me/webawesome-pro/dist/components/dialog/dialog.js";
 import "@awesome.me/webawesome-pro/dist/components/input/input.js";
 import { useEffect, useState, useSyncExternalStore } from "react";
 
+import { isAccessPath } from "~/access/model";
 import { own, typed } from "~/lib/events";
 import { fileName } from "./model";
 import { askedPassword } from "./unlock";
 
-/** FilePassword asks for the password of an encrypted workbook, from any screen that opens one. */
+/** FilePassword asks for the password of a workbook or an Access database, from any screen that opens one. */
 export function FilePassword() {
   const asked = useSyncExternalStore(
     askedPassword.subscribe,
@@ -15,13 +16,13 @@ export function FilePassword() {
     askedPassword.snapshot,
   );
   const [password, setPassword] = useState("");
-  // The name stays while the dialog closes.
-  const [name, setName] = useState("");
+  // The file stays named while the dialog closes.
+  const [shown, setShown] = useState("");
   const path = asked?.path;
   useEffect(() => {
     setPassword("");
     if (path !== undefined) {
-      setName(fileName(path));
+      setShown(path);
     }
   }, [path]);
   const give = () => {
@@ -31,7 +32,7 @@ export function FilePassword() {
   };
   return (
     <wa-dialog
-      label={`Password for ${name}`}
+      label={`Password for ${fileName(shown)}`}
       open={asked !== null}
       onwa-hide={own(() => {
         if (askedPassword.snapshot() !== null) {
@@ -61,7 +62,11 @@ export function FilePassword() {
                 This password does not open it.
               </span>
             ) : (
-              "This workbook is protected by a password. dbSelect keeps it in memory while the file is open, and saves it nowhere."
+              `${
+                isAccessPath(shown)
+                  ? "This is the database's own password, set in Access."
+                  : "This workbook is protected by a password."
+              } dbSelect keeps it in memory while the file is open, and saves it nowhere.`
             )}
           </span>
         </wa-input>

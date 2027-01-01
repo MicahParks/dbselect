@@ -33,6 +33,8 @@ import { type Command, useCommands } from "~/components/palette";
 import { TabPanel, Tabs } from "~/components/tabs";
 import { notify } from "~/components/toast";
 import { compareFiles, compareWithFile } from "~/compare/files";
+import { AccessDefinition, isDefinition } from "~/access/definition";
+import { isAccess } from "~/access/model";
 import { DefinitionPane } from "~/dump/definition";
 import { partialWhy, tableOf, unfinished, useDump } from "~/dump/model";
 import { useFileActions } from "~/files/actions";
@@ -139,6 +141,9 @@ function TableView({ schema, name }: { schema: string; name: string }) {
   ) {
     return <DefinitionPane schema={schema} kind="relation" value={name} />;
   }
+  if (isAccess(connection) && isDefinition(relation.data.relation)) {
+    return <AccessDefinition relation={relation.data.relation} />;
+  }
   return <Described relation={relation.data.relation} />;
 }
 
@@ -161,7 +166,8 @@ function TableHead({
   icon?: IconDefinition;
   children?: ReactNode;
 }) {
-  const files = isDataFiles(useWorkspace().connection);
+  const { connection } = useWorkspace();
+  const files = isDataFiles(connection) || isAccess(connection);
   return (
     <header className="pane-head table-head">
       <FontAwesomeIcon icon={icon} className="table-head-icon" fixedWidth />
@@ -198,6 +204,7 @@ function Described({ relation: r }: { relation: RelationDetails }) {
 
   const file = useOpenFile(connection, name);
   const inDump = isDump(connection);
+  const inAccess = isAccess(connection);
   const dump = useDump(connection);
   const dumpedTable = dump && tableOf(dump, schema, name);
   // A search of every table of a dump leads here with what it searched for.
@@ -262,12 +269,12 @@ function Described({ relation: r }: { relation: RelationDetails }) {
           ),
         ),
     });
-  // A dump is never written, so its table is the source, and the target is what is still to pick.
+  // A dump or an Access database is never written, so its table is the source, and the target is what is still to pick.
   const compareData = () =>
     void navigate(
       compareHref(connection.id, {
         source: "",
-        sourceSchema: inDump ? schema : "",
+        sourceSchema: inDump || inAccess ? schema : "",
         targetSchema: schema,
         view: "data",
         table: name,
@@ -561,11 +568,11 @@ function Described({ relation: r }: { relation: RelationDetails }) {
           {compares && (
             <wa-dropdown-item value="compare" disabled={unread !== ""}>
               <FontAwesomeIcon slot="icon" icon={faCodeCompare} fixedWidth />
-              {inDump ? "Compare with a table…" : file ? "Compare…" : "Compare data…"}
+              {inDump || inAccess ? "Compare with a table…" : file ? "Compare…" : "Compare data…"}
               <span slot="details" className="text-quiet">
                 {unread ||
-                  (inDump
-                    ? "to find what it has and the dump does not"
+                  (inDump || inAccess
+                    ? `to find what it has and the ${inDump ? "dump" : "file"} does not`
                     : file
                       ? "with another file or a table"
                       : "with another schema's")}
