@@ -17,6 +17,7 @@ func FuzzRows(f *testing.F) {
 		`<t:table-row><t:table-cell o:value-type="string"><p>a<x:s x:c="2"/>&lt;<x:span>b</x:span></p></t:table-cell><t:table-cell/></t:table-row> <!-- x --><t:table-row t:number-rows-repeated="2"/></t:table>`,
 		`<t:table-row-group><t:table-row t:visibility="collapse"><t:table-cell o:value-type="float" o:value="1.5" t:number-columns-repeated="3"><x:p>1.50</x:p></t:table-cell></t:table-row></t:table-row-group><t:named-range/>`,
 		`<t:table-row ><t:covered-table-cell o:value-type="date" o:date-value="2024-03-01T10:00"/><t:table-cell o:value-type='time' o:time-value="PT1H2M3.5S"/><t:table-cell t:formula="x"><o:annotation><x:p>n</x:p></o:annotation></t:table-cell><t:table-cell o:value-type="boolean" o:boolean-value="true"/><t:table-cell><x:p><![CDATA[<]]></x:p></t:table-cell></t:table-row></t:table>`,
+		`<?>`,
 	} {
 		f.Add([]byte(rows), 20)
 	}

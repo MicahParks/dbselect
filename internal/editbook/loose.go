@@ -66,7 +66,7 @@ func Step(kind engine.DataKind, v *Value, c *bookfile.Cell) (by float64, ok bool
 }
 
 func looseText(kind engine.DataKind, text string) string {
-	if text == "" {
+	if text = written(text); text == "" {
 		return ""
 	}
 	f := formOf(kind, text)

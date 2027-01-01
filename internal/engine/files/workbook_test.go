@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"testing"
@@ -14,6 +15,7 @@ import (
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
 	"github.com/MicahParks/dbselect/internal/bookfile"
+	"github.com/MicahParks/dbselect/internal/csvfile"
 	"github.com/MicahParks/dbselect/internal/engine"
 	"github.com/MicahParks/dbselect/internal/engine/sqlite/filedb"
 )
@@ -444,6 +446,27 @@ func TestSheetHostile(t *testing.T) {
 				t.Errorf("a merged cell's row is %s", shown(result.GetRows()[999]))
 			}
 		})
+	}
+}
+
+// TestSheetSparse reads a long sheet of one filled column, and of one row as wide as a table may be.
+func TestSheetSparse(t *testing.T) {
+	const count = 20_000
+	var rows, wide strings.Builder
+	for i := range csvfile.MaxColumns {
+		wide.WriteString(cell(bookfile.Letters(i+1)+"1", 0, "1"))
+	}
+	rows.WriteString(row(1, wide.String()))
+	for i := 2; i <= count; i++ {
+		rows.WriteString(row(i, cell("A"+strconv.Itoa(i), 0, strconv.Itoa(i))))
+	}
+	db := open(t, file(t, t.TempDir(), "a.xlsx", string(bookOf(t, "", "", nil, aSheet{name: "S", rows: rows.String()}))))
+	var before, after runtime.MemStats
+	runtime.ReadMemStats(&before)
+	n, err := db.Count(t.Context(), "main", "a", nil, "column_1 > 0 AND column_2000 IS NULL")
+	runtime.ReadMemStats(&after)
+	if took := (after.TotalAlloc - before.TotalAlloc) >> 20; err != nil || n != count-1 || took > 256 {
+		t.Errorf("counted %d, %v, by %d MB", n, err, took)
 	}
 }
 

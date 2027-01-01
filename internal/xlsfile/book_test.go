@@ -164,6 +164,37 @@ func TestBook(t *testing.T) {
 	}
 }
 
+// TestAlone reads a sheet that no workbook is around, as scripts write one.
+func TestAlone(t *testing.T) {
+	word := rec(textCell, 0, 0, 0, 4, "\xC4\xE0\xF2\xE0")
+	for name, c := range map[string]struct {
+		stream string
+		want   []string
+	}{
+		"its own facts": {
+			rec(beginning, version5, worksheet, 0, 0) + rec(codePage, 1251) + rec(dates1904, 1) + rec(numberFormat, 164, byte(10), "yyyy-mm-dd") + rec(cellStyle, 0, 0) + rec(cellStyle, 0, 164) + word + rec(rkCell, 1, 0, 1, rk(1)) + end,
+			[]string{"1: At(Дата)", "2: Ad(1904-01-02)"},
+		},
+		"no code page":               {rec(beginning, version5, worksheet, 0, 0) + word + end, []string{"1: At(Äàòà)"}},
+		"a version of zero":          {rec(beginning, 0, worksheet, 0, 0) + rec(numberCell, 0, 0, 0, 1.5) + end, []string{"1: An(1.5)"}},
+		"its kind's bytes turned":    {rec(beginning, 0, worksheet<<8, 0, 0) + rec(numberCell, 0, 0, 0, 1.5) + end, []string{"1: An(1.5)"}},
+		"a later version of Excel 5": {rec(beginning, 0x580, worksheet, 0, 0) + rec(numberCell, 0, 0, 0, 1.5) + end, []string{"1: An(1.5)"}},
+	} {
+		if _, got, err := readAll(c.stream, ""); err != nil || !slices.Equal(got, c.want) {
+			t.Errorf("%s: %q, %v, want %q", name, got, err, c.want)
+		}
+	}
+	for name, c := range map[string]struct{ stream, want string }{
+		"locked":      {rec(beginning, version5, worksheet, 0, 0) + rec(filePass, 0x1234, 0x5678) + word + end, bookfile.ErrLocked.Error()},
+		"a later one": {rec(beginning, 0x400, worksheet, 0, 0) + word + end, "Excel 4 or older"},
+		"no end":      {rec(beginning, version5, worksheet, 0, 0), "the end of its rows is missing"},
+	} {
+		if _, got, err := readAll(c.stream, ""); err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: %q, %v, want %q", name, got, err, c.want)
+		}
+	}
+}
+
 func TestRefused(t *testing.T) {
 	one := rec(rkCell, 0, 0, 0, rk(1))
 	book := func(more string, records ...string) string {

@@ -106,12 +106,12 @@ func (f *File) parallel(ctx context.Context, fn func(ctx context.Context, worker
 type block struct {
 	buffer
 	fields []field
-	// values are the rows' where they are not CSV.
+	// values are the rows' where they are not CSV, and places the columns they are in: a row as wide as the widest would
+	// take gigabytes where most have a few.
 	values []Cell
-	// row is what the reader fills, of which values are copies.
-	row  []Cell
-	rows []blockRow
-	err  error
+	places []int
+	rows   []blockRow
+	err    error
 }
 
 type blockRow struct {
@@ -199,16 +199,25 @@ func (b *block) load(f *File, from, to mark) {
 func (b *block) loadForeign(f *File, from, to mark) {
 	c := &b.cells
 	clear(b.values)
-	b.values, c.Buf, c.keep = b.values[:0], c.Buf[:0], true
-	c.cells, c.set = b.row, c.set[:0]
-	clear(c.cells)
+	b.values, b.places, c.Buf, c.keep = b.values[:0], b.places[:0], c.Buf[:0], true
 	b.err = f.each(&b.buffer, from, to, func(r *Row) error {
 		at := len(b.values)
-		b.values = append(b.values, c.cells...)
+		for _, i := range c.set {
+			b.values = append(b.values, c.cells[i])
+		}
+		b.places = append(b.places, c.set...)
 		b.rows = append(b.rows, blockRow{number: r.Number, label: r.Label, offset: r.Offset, from: at, to: len(b.values)})
 		return nil
 	})
-	b.row = c.cells
+}
+
+// show puts a row's values into the buffer, in the place of the last one's.
+func (b *block) show(row blockRow) {
+	c := &b.cells
+	c.reset()
+	for i := row.from; i < row.to; i++ {
+		c.Set(b.places[i], b.values[i])
+	}
 }
 
 // Next moves to the next row. It is false after the last, and where the file could not be read on: Err says which.
@@ -244,7 +253,7 @@ func (r *Rows) Next(ctx context.Context) bool {
 		}
 		r.cur.Number, r.cur.Label, r.cur.Offset, r.cur.scratch = row.number, row.label, row.offset, r.cur.scratch[:0]
 		if r.cur.b.foreign != nil {
-			r.cur.b.cells.cells = r.block.values[row.from:row.to:row.to]
+			r.block.show(row)
 		} else {
 			r.cur.b.fields = r.block.fields[row.from:row.to]
 		}

@@ -624,6 +624,9 @@ func (s *section) moment(n float64, dates1904 bool) (string, bool) {
 	all := int64(math.Round(n * 86_400_000))
 	all = (all + unit/2) / unit * unit
 	days, clock := all/86_400_000, all%86_400_000
+	if days > lastDay {
+		return "", false
+	}
 	hour, minute, second := clock/3_600_000, clock/60_000%60, clock/1000%60
 	year, month, day := dayOf(days)
 	twelve := s.has(half)

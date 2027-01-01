@@ -18,7 +18,32 @@ func SameNumber(cell float64, exact string) bool {
 	if err != nil || math.IsInf(n, 0) || math.IsNaN(n) || strings.ContainsAny(exact, "xXpP_") {
 		return false
 	}
-	return n == cell || strconv.FormatFloat(n, 'e', ExactDigits-1, 64) == strconv.FormatFloat(cell, 'e', ExactDigits-1, 64) || cut15(exact) == cell
+	return SameDigits(cell, n) || cut15(exact) == cell
+}
+
+// SameDigits reports a cell that is a number, or its first 15 digits as Excel or as LibreOffice rounds to them.
+func SameDigits(cell, n float64) bool {
+	return n == cell || strconv.FormatFloat(n, 'e', ExactDigits-1, 64) == strconv.FormatFloat(cell, 'e', ExactDigits-1, 64) || halfUp(n) == cell
+}
+
+// halfUp is a number of 15 digits, rounded by the decimals it is written with and not by the float they stand for, which
+// may be just below the half that they show.
+func halfUp(n float64) float64 {
+	text, power, _ := strings.Cut(strconv.FormatFloat(math.Abs(n), 'e', -1, 64), "e")
+	digits := strings.Replace(text, ".", "", 1)
+	exponent, err := strconv.Atoi(power)
+	if err != nil || len(digits) <= ExactDigits {
+		return n
+	}
+	kept, _ := strconv.ParseInt(digits[:ExactDigits], 10, 64)
+	if digits[ExactDigits] >= '5' {
+		kept++
+	}
+	out, err := strconv.ParseFloat(strconv.FormatInt(kept, 10)+"e"+strconv.Itoa(exponent-ExactDigits+1), 64)
+	if err != nil {
+		return n
+	}
+	return math.Copysign(out, n)
 }
 
 // cut15 is a whole number with every digit past the 15th a zero, as Excel reads one that is typed.
@@ -111,7 +136,8 @@ func Serial(text string) (number float64, shown Kind, fraction, ok bool) {
 			return 0, 0, false, false
 		}
 		date, shown = t, Date
-		if number = math.Round(t.Sub(time.Date(1899, 12, 30, 0, 0, 0, 0, time.UTC)).Hours() / 24); number <= noDay || number > lastDay {
+		// A time.Duration ends at 292 years.
+		if number = float64((t.Unix() - time.Date(1899, 12, 30, 0, 0, 0, 0, time.UTC).Unix()) / (24 * 60 * 60)); number <= noDay || number > lastDay {
 			return 0, 0, false, false
 		}
 	}

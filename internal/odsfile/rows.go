@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"math"
 	"strconv"
+	"time"
 
 	"github.com/MicahParks/dbselect/internal/bookfile"
 )
@@ -14,6 +15,8 @@ import (
 type reader struct {
 	prefixes prefixes
 	book     *bookfile.Book
+	// null is the day that the workbook counts from.
+	null time.Time
 	// text is a cell's as it is read.
 	text []byte
 }
@@ -263,13 +266,19 @@ func (r *reader) add(row *bookfile.Row, c bookfile.Cell, x *cell, shown bool) er
 		if row.Buf, c.Value, ok = appendClock(row.Buf, value); !ok {
 			break
 		}
+		if at, moment := r.moment(c.Value); moment {
+			row.Buf, c.Value = row.Buf[:from], 0
+			r.book.AddISO(row, c, []byte(at))
+			r.show(row, from)
+			return nil
+		}
 		c.Kind = bookfile.Time
 		row.Add(c, from)
 		r.show(row, from)
 		return nil
 	}
 	var err error
-	if x.kind == "string" && x.stated {
+	if x.kind == "string" && x.stated && (x.formula || len(x.value) > 0 || !shown) {
 		row.Buf, err = plain(row.Buf, x.value)
 	} else if row.Buf = append(row.Buf, r.text...); !shown {
 		// Its type is one that is not known, or its value is not of its type.
@@ -280,6 +289,21 @@ func (r *reader) add(row *bookfile.Row, c bookfile.Cell, x *cell, shown bool) er
 	}
 	row.Add(c, from)
 	return err
+}
+
+// moment is the date of a length of time that is none: a date whose format shows its hours alone is written as the time
+// since the workbook's first day, and LibreOffice too takes one of so many hours for a date. One that shows them all is
+// a length.
+func (r *reader) moment(days float64) (string, bool) {
+	const hours = 0x7FFF
+	shown := bytes.TrimSpace(r.text)
+	all, _ := strconv.ParseInt(string(shown[:len(shown)-len(bytes.TrimLeft(shown, "0123456789"))]), 10, 64)
+	if days*24 < hours || all >= hours {
+		return "", false
+	}
+	whole, part := math.Modf(days)
+	at := r.null.AddDate(0, 0, int(min(whole, 1<<30))).Add(time.Duration(math.Round(part*24*60*60*1000)) * time.Millisecond)
+	return at.Format("2006-01-02T15:04:05.999"), at.Year() < 10_000
 }
 
 // show keeps a cell's text where it is not the value that Buf holds from a place on.
@@ -428,10 +452,10 @@ func appendClock(out, v []byte) (_ []byte, days float64, ok bool) {
 	}
 	var d, h, m, s int64
 	var fraction []byte
-	time := false
+	clock := false
 	for v = v[1:]; len(v) > 0; {
 		if v[0] == 'T' {
-			time, v = true, v[1:]
+			clock, v = true, v[1:]
 			continue
 		}
 		n := 0
@@ -444,19 +468,19 @@ func appendClock(out, v []byte) (_ []byte, days float64, ok bool) {
 		}
 		if v[0] == '.' || v[0] == ',' {
 			n = bytes.IndexByte(v, 'S')
-			if n < 0 || !time || !bookfile.Numeric(v[1:n]) {
+			if n < 0 || !clock || !bookfile.Numeric(v[1:n]) {
 				return out, 0, false
 			}
 			fraction, v = bytes.TrimRight(v[1:n], "0"), v[n:]
 		}
 		switch unit := v[0]; {
-		case unit == 'D' && !time:
+		case unit == 'D' && !clock:
 			d = number
-		case unit == 'H' && time:
+		case unit == 'H' && clock:
 			h = number
-		case unit == 'M' && time:
+		case unit == 'M' && clock:
 			m = number
-		case unit == 'S' && time:
+		case unit == 'S' && clock:
 			s = number
 		default:
 			return out, 0, false

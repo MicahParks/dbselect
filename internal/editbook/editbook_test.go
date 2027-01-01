@@ -29,10 +29,19 @@ func TestJudge(t *testing.T) {
 	value := func(v string) *Value { return &Value{Text: []byte(v)} }
 	null := &Value{}
 	long := strings.Repeat("x", 40_000)
-	kept, err := decode([]byte(encode(engine.KindText, []byte(long))))
-	if err != nil {
-		t.Fatal(err)
+	recorded := func(v string) *Value {
+		t.Helper()
+		out, err := decode([]byte(encode(engine.KindText, []byte(v))))
+		if err != nil || out.Long == nil {
+			t.Fatalf("%.20q is kept whole: %v", v, err)
+		}
+		return &out
 	}
+	kept, controlled := recorded(long), recorded("a\x01b"+long)
+	// A cell has all of this one, and the record its digests alone.
+	most := strings.Repeat("x", mostText-4)
+	letters := strings.Repeat("é", 6000)
+	hashed, broken := recorded("a\x01b\x1f"+most), recorded("a\x01\r\nb"+letters)
 	for name, test := range map[string]struct {
 		kind  engine.DataKind
 		old   *Value
@@ -49,6 +58,14 @@ func TestJudge(t *testing.T) {
 		"another long number as text":         {kind: engine.KindNumber, old: value("9007199254740993"), cell: text("9007199254740994"), want: "9007199254740994"},
 		"another long number as a number":     {kind: engine.KindNumber, old: value("9007199254740993"), cell: number(9107199254740990, "9107199254740990"), want: "why 15 digits"},
 		"a long decimal cut":                  {kind: engine.KindNumber, old: value("0.12345678901234567890"), cell: number(0.123456789012345678, "0.123456789012346"), want: "excel 0.12345678901234567890"},
+		"a float rounded by its decimals":     {kind: engine.KindFloat, old: value("518.8880615630965"), cell: number(518.888061563097, "518.888061563097"), want: "kept 518.8880615630965"},
+		"one below zero":                      {kind: engine.KindFloat, old: value("-1.754470301404175e+144"), cell: number(-1.75447030140418e+144, "-1.75447030140418E+144"), want: "kept -1.754470301404175e+144"},
+		"a float edited in its 15th digit":    {kind: engine.KindFloat, old: value("518.8880615630965"), cell: number(518.888061563098, "518.888061563098"), want: "518.888061563098"},
+		"a long decimal rounded so":           {kind: engine.KindNumber, old: value("518.8880615630965"), cell: number(518.888061563097, "518.888061563097"), want: "excel 518.8880615630965"},
+		"a date without an end":               {kind: engine.KindDate, old: value("9999-12-31"), cell: dated(bookfile.Date, 2958465, "9999-12-31"), want: "kept 9999-12-31"},
+		"a date edited to one without an end": {kind: engine.KindDate, old: value("2500-01-01"), cell: dated(bookfile.Date, 2958465, "9999-12-31"), want: "9999-12-31"},
+		"a control character gone":            {kind: engine.KindText, old: value("a\x01b\x1f"), cell: text("ab"), want: "excel a\x01b\x1f"},
+		"a control character and an edit":     {kind: engine.KindText, old: value("a\x01b"), cell: text("abc"), want: "abc"},
 		"a code that lost its zeros":          {kind: engine.KindText, old: value("00123"), cell: number(123, "123"), zeros: true, want: "excel 00123"},
 		"a code entered as a number":          {kind: engine.KindText, old: value("00123"), cell: number(124, "124"), zeros: true, want: "why begin with 0"},
 		"a number in a column of texts":       {kind: engine.KindText, old: value("abc"), cell: number(124, "124"), want: "124"},
@@ -74,14 +91,23 @@ func TestJudge(t *testing.T) {
 		"line breaks of an edit":              {kind: engine.KindText, old: value("a\r\nb"), cell: text("a\nb\nc"), want: "a\r\nb\r\nc"},
 		"an error":                            {kind: engine.KindText, old: value("a"), cell: &bookfile.Cell{Kind: bookfile.Error, Text: []byte("#N/A")}, want: "why #N/A"},
 		"a formula without a result":          {kind: engine.KindNumber, old: value("1"), cell: &bookfile.Cell{Kind: bookfile.Uncalculated, Formula: true}, want: "why no stored result"},
-		"a value too long as it was":          {kind: engine.KindText, old: &kept, cell: text(kept.Long.stands), want: "kept NULL"},
-		"a value too long, edited":            {kind: engine.KindText, old: &kept, cell: text("short"), want: "why too long"},
-		"a value too long, emptied":           {kind: engine.KindText, old: &kept, want: "why too long"},
+		"a long text as it was":               {kind: engine.KindText, old: hashed, cell: text("a\x01b\x1f" + most), want: "kept NULL"},
+		"its control characters gone":         {kind: engine.KindText, old: hashed, cell: text("ab" + most), want: "kept NULL"},
+		"they gone, and a line's break":       {kind: engine.KindText, old: broken, cell: text("a\nb" + letters), want: "kept NULL"},
+		"they gone, and an edit":              {kind: engine.KindText, old: hashed, cell: text("ab" + most[1:]), want: "ab" + most[1:]},
+		"a key without its control character": {kind: engine.KindText, old: value("7\x01"), cell: text("7"), want: "excel 7\x01"},
+		"a beginning without them":            {kind: engine.KindText, old: controlled, cell: text(strings.ReplaceAll(controlled.Long.stands, "\x01", "")), want: "kept NULL"},
+		"a value too long as it was":          {kind: engine.KindText, old: kept, cell: text(kept.Long.stands), want: "kept NULL"},
+		"a value too long, edited":            {kind: engine.KindText, old: kept, cell: text("short"), want: "why too long"},
+		"a value too long, emptied":           {kind: engine.KindText, old: kept, want: "why too long"},
 		"a new code entered as a number":      {kind: engine.KindText, cell: number(12, "12"), zeros: true, want: "why begin with 0"},
 		"a new long number":                   {kind: engine.KindNumber, cell: number(1234567890123450, "1234567890123450"), want: "why 15 digits"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			j := Judge(&bookfile.Book{}, Holds{Kind: test.kind, Zeros: test.zeros}, test.old, test.cell)
+			if j.Kept && Loose(test.kind, test.old) != LooseCell(test.kind, test.cell) {
+				t.Errorf("a cell that is kept is not found by its key: %.40q, %.40q", Loose(test.kind, test.old), LooseCell(test.kind, test.cell))
+			}
 			got := "NULL"
 			if j.Text != nil {
 				got = string(j.Text)
@@ -95,7 +121,7 @@ func TestJudge(t *testing.T) {
 				got = "why " + j.Why
 			}
 			if why, ok := strings.CutPrefix(test.want, "why "); ok && !strings.Contains(got, why) || !ok && got != test.want || ok && !strings.HasPrefix(got, "why ") {
-				t.Errorf("got %q, want %q", got, test.want)
+				t.Errorf("got %.80q, want %.80q", got, test.want)
 			}
 		})
 	}

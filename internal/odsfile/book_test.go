@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"math"
 	"os"
 	"runtime"
 	"slices"
@@ -75,14 +76,15 @@ func TestRows(t *testing.T) {
 			[]string{"1: At(a   b\tc\nd\n\n<xy東<&amp;>) Bt(stated) Ct(own) Dt(x)"}},
 		"formulas": {`<r><c f="of:=1" t="float" v="1"/><c f="of:=x"/><c f="of:=y"><p/></c><c f="of:=1/0" t="string" office:string-value=""><p>#DIV/0!</p></c><c f="of:=z" t="string" office:string-value="" calcext:value-type="error"><p>Err:502</p></c><c t="string"><p>#N/A</p></c></r>`,
 			[]string{"1: An(1) B?() Ct() De(#DIV/0!) Ee(Err:502) Ft(#N/A)"}},
-		"zeros":          {`<r><c t="float" v="7"><p>00007</p></c><c t="float" v="1234567"><p>0123-4567</p></c><c t="float" v="7"><p>7.00</p></c></r>`, []string{"1: Ap(00007) Bp(0123-4567) Cn(7)"}},
-		"repeated cells": {`<r><c columns="2"/><c t="float" v="1" columns="3"/><table:covered-table-cell t="float" v="2"/><c columns="16000"/></r>`, []string{"1: Cn(1) Dn(1) En(1) Fn(2)"}},
-		"repeated rows":  {`<r rows="3"><c t="float" v="1"/></r><r rows="1000"><c columns="16384"/></r><r><c/></r><r rows="2"><c t="string"><p>` + strings.Repeat("x", 99) + `</p></c></r>`, []string{"1: An(1)", "2: An(1)", "3: An(1)", "1003:", "1004:", "1005: At(" + strings.Repeat("x", 99) + ")", "1006: At(" + strings.Repeat("x", 99) + ")"}},
-		"groups of rows": {"<table:table-columns><table:table-column/></table:table-columns>\n<table:table-header-rows>\n<r><c t=\"float\" v=\"1\"/></r>\n</table:table-header-rows><table:table-row-group><!-- <r> --><r><c t=\"float\" v=\"2\"/></r></table:table-row-group>", []string{"1: An(1)", "2: An(2)"}},
-		"an empty sheet": {`<r rows="1048576"><c columns="16384"/></r>`, []string{"1048576:"}},
-		"no rows":        {``, nil},
-		"a sheet inside": {`<r><c t="string"><p>a</p><draw:frame><table:table><r><c t="float" v="9"/></r></table:table></draw:frame></c></r>`, []string{"1: At(a)"}},
-		"a wrong number": {`<r><c t="float" v="0x10"><p>16</p></c><c t="date" office:date-value="soon"><p>soon</p></c><c t="other"><p>z</p></c></r>`, []string{"1: At(16) Bt(soon) Ct(z)"}},
+		"an empty value beside a text": {`<r><c t="string" office:string-value=""><p>shown</p></c><c f="of:=x" t="string" office:string-value=""><p> </p></c></r>`, []string{"1: At(shown) Bt()"}},
+		"zeros":                        {`<r><c t="float" v="7"><p>00007</p></c><c t="float" v="1234567"><p>0123-4567</p></c><c t="float" v="7"><p>7.00</p></c></r>`, []string{"1: Ap(00007) Bp(0123-4567) Cn(7)"}},
+		"repeated cells":               {`<r><c columns="2"/><c t="float" v="1" columns="3"/><table:covered-table-cell t="float" v="2"/><c columns="16000"/></r>`, []string{"1: Cn(1) Dn(1) En(1) Fn(2)"}},
+		"repeated rows":                {`<r rows="3"><c t="float" v="1"/></r><r rows="1000"><c columns="16384"/></r><r><c/></r><r rows="2"><c t="string"><p>` + strings.Repeat("x", 99) + `</p></c></r>`, []string{"1: An(1)", "2: An(1)", "3: An(1)", "1003:", "1004:", "1005: At(" + strings.Repeat("x", 99) + ")", "1006: At(" + strings.Repeat("x", 99) + ")"}},
+		"groups of rows":               {"<table:table-columns><table:table-column/></table:table-columns>\n<table:table-header-rows>\n<r><c t=\"float\" v=\"1\"/></r>\n</table:table-header-rows><table:table-row-group><!-- <r> --><r><c t=\"float\" v=\"2\"/></r></table:table-row-group>", []string{"1: An(1)", "2: An(2)"}},
+		"an empty sheet":               {`<r rows="1048576"><c columns="16384"/></r>`, []string{"1048576:"}},
+		"no rows":                      {``, nil},
+		"a sheet inside":               {`<r><c t="string"><p>a</p><draw:frame><table:table><r><c t="float" v="9"/></r></table:table></draw:frame></c></r>`, []string{"1: At(a)"}},
+		"a wrong number":               {`<r><c t="float" v="0x10"><p>16</p></c><c t="date" office:date-value="soon"><p>soon</p></c><c t="other"><p>z</p></c></r>`, []string{"1: At(16) Bt(soon) Ct(z)"}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			got, err := readAll(zipped(one(c.rows)), "")
@@ -131,8 +133,9 @@ func TestBook(t *testing.T) {
 
 // TestDates holds a date to the number Excel has for it, by which an edited value is told from one left as it was.
 func TestDates(t *testing.T) {
-	const row = `<r><c t="date" office:date-value="2024-03-01T12:00:00"/><c t="time" office:time-value="PT36H"/></r>`
 	for null, want := range map[string]float64{"1899-12-30": 45352.5, "1904-01-01": 43890.5} {
+		// LibreOffice writes a moment that only its hours are shown of as the time since its first day.
+		row := fmt.Sprintf(`<r><c t="date" office:date-value="2024-03-01T12:00:00"/><c t="time" office:time-value="PT36H"/><c t="time" office:time-value="PT%.0fH00M00.250000123S"><p>12:00</p></c><c t="time" office:time-value="PT32766H59M59S"/><c t="time" office:time-value="PT40000H"><p>40000:00</p></c></r>`, want*24)
 		file := zipped(strings.Replace(one(row), "<table:table ", `<table:calculation-settings><table:null-date table:date-value="`+null+`"/></table:calculation-settings><table:table `, 1))
 		b, err := opened1(file, "")
 		if err != nil {
@@ -145,6 +148,14 @@ func TestDates(t *testing.T) {
 		err = rows.Walk(t.Context(), func(row *bookfile.Row) bool {
 			if row.Cells[0].Value != want || row.Cells[1].Value != 1.5 {
 				t.Errorf("from %s they are %v and %v, want %v and 1.5", null, row.Cells[0].Value, row.Cells[1].Value, want)
+			}
+			if c := row.Cells[2]; c.Kind != bookfile.Moment || string(c.Text) != "2024-03-01 12:00:00.25" || math.Abs(c.Value-want) > 1e-5 {
+				t.Errorf("from %s the clock of a moment is %q, %v", null, c.Text, c.Value)
+			}
+			for i, want := range []string{"32766:59:59", "40000:00:00"} {
+				if c := row.Cells[3+i]; c.Kind != bookfile.Time || string(c.Text) != want {
+					t.Errorf("a length of time is %q, want %s", c.Text, want)
+				}
 			}
 			return true
 		})
@@ -163,6 +174,7 @@ func TestHostile(t *testing.T) {
 		"repeated past the last":  {one(`<r><c t="float" v="1" columns="16000000"/></r>`), "more than 16384 cells"},
 		"rows past the last":      {one(`<r rows="999999999999"><c t="float" v="1"/></r>`), "more than 16777216 rows"},
 		"copies without end":      {one(`<r rows="16000000"><c t="string"><p>` + strings.Repeat("x", 30_000) + `</p></c></r>`), "repeated rows come to"},
+		"another encoding":        {`<?xml version="1.0" encoding="windows-1252"?>` + one("<r><c t=\"string\"><p>caf\xe9</p></c></r>"), "is in windows-1252"},
 		"no end":                  {strings.TrimSuffix(one(`<r/>`), "</office:document-content>"), "damaged"},
 		"ends that do not match":  {"</a>" + one(""), "damaged"},
 		"two documents":           {one("") + one(""), "damaged"},

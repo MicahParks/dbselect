@@ -177,7 +177,7 @@ type Value struct {
 }
 
 // Long is a value too long to be kept: its SHA-256, and what its cell shows instead of it, empty where the cell has all
-// of it. loose is then the SHA-256 with each line break a line feed, and breaks what they were.
+// of it. loose is then its looseSum, and breaks what its line breaks were.
 type Long struct {
 	Sum    []byte
 	stands string
@@ -231,6 +231,10 @@ func SumOf(v []byte) []byte {
 	return sum[:]
 }
 
+// looseSum is a text's SHA-256 with each line break a line feed, and without its control characters: a program may drop
+// them, and nobody types one into a cell.
+func looseSum(v []byte) []byte { return SumOf(bookfile.Unbroken([]byte(written(string(v))))) }
+
 // encode writes a value into a cell of the hidden sheet, by a first letter for how.
 func encode(kind engine.DataKind, v []byte) string {
 	text := string(v)
@@ -248,7 +252,7 @@ func encode(kind engine.DataKind, v []byte) string {
 		// A program that saves the sheet may change a line break or a control character.
 		return "s" + hex.EncodeToString(SumOf(v)) + strconv.QuoteToASCII(f.text)
 	}
-	return "l" + hex.EncodeToString(SumOf(v)) + hex.EncodeToString(SumOf(bookfile.Unbroken(v))) + string(rune(breaksOf(v)))
+	return "l" + hex.EncodeToString(SumOf(v)) + hex.EncodeToString(looseSum(v)) + string(rune(breaksOf(v)))
 }
 
 var errRecord = errors.New("its hidden sheet dbselect_export is not as dbSelect wrote it")

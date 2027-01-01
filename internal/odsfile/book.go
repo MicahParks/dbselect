@@ -13,6 +13,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/MicahParks/dbselect/internal/bookfile"
 )
@@ -69,9 +70,13 @@ func Open(file io.ReaderAt, p *bookfile.Parts, password string) (*bookfile.Book,
 		return nil, bookfile.ErrNoSheets
 	}
 	b.Dates1904 = strings.HasPrefix(f.null, "1904-01-01")
+	null, err := time.Parse(time.DateOnly, f.null[:min(len(f.null), len(time.DateOnly))])
+	if err != nil {
+		null = time.Date(1899, 12, 30, 0, 0, 0, 0, time.UTC)
+	}
 	for _, x := range f.sheets {
 		b.Sheets = append(b.Sheets, bookfile.Sheet{Name: x.name, Hidden: x.hidden, Open: func(io.ReaderAt) (*bookfile.Rows, error) {
-			own := &opened{sheet: x, src: content, book: b, prefixes: f.prefixes}
+			own := &opened{sheet: x, src: content, book: b, prefixes: f.prefixes, null: null}
 			return &bookfile.Rows{Bytes: own, Size: x.size, Source: own}, nil
 		}})
 	}
@@ -176,6 +181,7 @@ type opened struct {
 	src      io.ReaderAt
 	book     *bookfile.Book
 	prefixes prefixes
+	null     time.Time
 }
 
 // Prepare has nothing to ready: the rows were found as the workbook was opened.
@@ -189,7 +195,9 @@ func (o *opened) Prepare(ctx context.Context, ready func(n int64)) error {
 
 func (o *opened) Merges() ([]bookfile.Range, error) { return o.book.Merged(slices.Clone(o.merges)) }
 
-func (o *opened) Reader() bookfile.Reader { return &reader{prefixes: o.prefixes, book: o.book} }
+func (o *opened) Reader() bookfile.Reader {
+	return &reader{prefixes: o.prefixes, book: o.book, null: o.null}
+}
 
 // shortRun is how long a row that repeats may be to be held as it is copied.
 const shortRun = 256 << 10

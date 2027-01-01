@@ -34,10 +34,22 @@ func begins(b []byte) (version, kind int, ok bool) {
 	}
 	u16 := func(at int) int { return int(binary.LittleEndian.Uint16(b[at:])) }
 	version, kind = u16(4), u16(6)
+	if version == 0 && kind == worksheet<<8 {
+		kind = worksheet
+	}
 	known := kind == globals || kind == worksheet || kind == 0x20 || kind == 0x40 || kind == 0x100
 	switch size := u16(2); u16(0) {
 	case beginning:
-		return version, kind, size >= 8 && size <= 16 && known
+		// As LibreOffice takes them: many scripts write a version of zero for Excel 5's.
+		switch known = known && size >= 8 && size <= 16; version >> 8 {
+		case 0, version5 >> 8:
+			version = version5
+		case 2, 3, 4:
+			version = 0
+		case version8 >> 8:
+			version = version8
+		}
+		return version, kind, known
 	case oldest, older3, older4:
 		return 0, kind, (size == 4 || size == 6) && known
 	}
@@ -100,9 +112,8 @@ func Open(file io.ReaderAt, over func(file io.ReaderAt) io.ReaderAt, size int64,
 		b.old = &old{page}
 	}
 	if kind == worksheet {
-		// Excel 5 and others save a sheet alone so.
+		// Excel 5 and others save a sheet alone so, which has what a workbook's first part has ahead of its cells.
 		b.Sheets = []bookfile.Sheet{{Name: "Sheet1", Open: b.opens("Sheet1", 0)}}
-		return b.Book, nil
 	}
 	if err := b.globals(s, password); err != nil {
 		return nil, err
@@ -111,6 +122,7 @@ func Open(file io.ReaderAt, over func(file io.ReaderAt) io.ReaderAt, size int64,
 }
 
 func (b *book) globals(s *scan, password string) error {
+	alone := len(b.Sheets) > 0
 	var areas []area
 	var own []int
 	var places [][3]int
@@ -121,6 +133,9 @@ func (b *book) globals(s *scan, password string) error {
 loop:
 	for {
 		err := s.next()
+		if alone && (err == io.EOF || err == nil && isCell(s.kind)) {
+			break
+		}
 		if err == io.EOF {
 			err = bookfile.ErrCut
 		}
@@ -135,7 +150,11 @@ loop:
 				texts = s.off - headSize
 			}
 			continue
-		case filePass, codePage, dates1904, bookView, listedSheet, numberFormat, cellStyle, definedName, outerSheets, outerBook, macros:
+		case listedSheet:
+			if alone {
+				continue
+			}
+		case filePass, codePage, dates1904, bookView, numberFormat, cellStyle, definedName, outerSheets, outerBook, macros:
 		default:
 			continue
 		}

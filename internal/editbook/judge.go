@@ -3,7 +3,6 @@ package editbook
 import (
 	"bytes"
 	"math"
-	"strconv"
 	"strings"
 
 	"github.com/MicahParks/dbselect/internal/bookfile"
@@ -99,12 +98,15 @@ func keeps(kind engine.DataKind, old *Value, c *bookfile.Cell) (byExcel, kept bo
 	switch {
 	case c == nil:
 		// A cell cannot tell empty text from none at all.
-		return false, old.Long == nil && len(old.Text) == 0
+		return len(old.Text) > 0, old.Long == nil && written(string(old.Text)) == ""
 	case old.null():
 		return false, c.Kind == bookfile.Text && len(c.Text) == 0
 	case old.Long != nil:
-		stands := string(bookfile.Unbroken([]byte(old.Long.stands)))
-		return false, c.Kind == bookfile.Text && (stands != "" && string(bookfile.Unbroken(c.Text)) == stands || stands == "" && bytes.Equal(SumOf(bookfile.Unbroken(c.Text)), old.Long.loose))
+		loose := old.Long.loose
+		if old.Long.stands != "" {
+			loose = looseSum([]byte(old.Long.stands))
+		}
+		return false, c.Kind == bookfile.Text && bytes.Equal(looseSum(c.Text), loose)
 	}
 	text := string(old.Text)
 	was := formOf(kind, text)
@@ -115,7 +117,7 @@ func keeps(kind engine.DataKind, old *Value, c *bookfile.Cell) (byExcel, kept bo
 	switch was.kind {
 	case bookfile.Number:
 		// A date's format changes no number.
-		return false, numeric && short(c.Value) == short(was.number)
+		return false, numeric && bookfile.SameDigits(c.Value, was.number)
 	case bookfile.Date, bookfile.Moment, bookfile.Time:
 		return false, numeric && math.Abs(c.Value-was.number) <= halfMillisecond
 	case bookfile.Bool:
@@ -123,7 +125,11 @@ func keeps(kind engine.DataKind, old *Value, c *bookfile.Cell) (byExcel, kept bo
 	}
 	switch c.Kind {
 	case bookfile.Text:
-		return false, bytes.Equal(bookfile.Unbroken(c.Text), bookfile.Unbroken([]byte(was.text)))
+		if bytes.Equal(bookfile.Unbroken(c.Text), bookfile.Unbroken([]byte(was.text))) {
+			return false, true
+		}
+		without := written(was.text)
+		return true, without != was.text && bytes.Equal(bookfile.Unbroken(c.Text), bookfile.Unbroken([]byte(without)))
 	case bookfile.Number, bookfile.Padded:
 		return string(c.Text) != text, bookfile.SameNumber(c.Value, text)
 	case bookfile.Bool:
@@ -134,8 +140,15 @@ func keeps(kind engine.DataKind, old *Value, c *bookfile.Cell) (byExcel, kept bo
 	return false, false
 }
 
-// short is a number as Excel has one that is entered again.
-func short(n float64) string { return strconv.FormatFloat(n, 'e', bookfile.ExactDigits-1, 64) }
+// written is a text without the control characters that an .ods file cannot hold, which LibreOffice leaves out of it.
+func written(text string) string {
+	return strings.Map(func(r rune) rune {
+		if r < ' ' && r != '\t' && r != '\n' && r != '\r' {
+			return -1
+		}
+		return r
+	}, text)
+}
 
 // zeroLed is a code of digits that begins with a zero.
 func zeroLed(v []byte) bool {

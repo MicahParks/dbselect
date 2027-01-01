@@ -73,6 +73,8 @@ func TestMoment(t *testing.T) {
 		"no day":             {date, 0, false, ""},
 		"no day of 1904":     {date, 0, true, "1904-01-01"},
 		"1904":               {date, 1, true, "1904-01-02"},
+		"the last of 1904":   {date, 2957003, true, "9999-12-31"},
+		"past that":          {date, 2957004, true, ""},
 		"a time":             {clock, 0.75, false, "18:00:00"},
 		"a time of 1904":     {clock, 0.75, true, "18:00:00"},
 		"milliseconds":       {clock, 0.5 + 0.007/86400, false, "12:00:00.007"},
@@ -80,9 +82,27 @@ func TestMoment(t *testing.T) {
 		"a time in a date":   {date, 45352.5, false, "2024-03-01 12:00:00"},
 		"more than a day":    {elapsed, 2.5, false, "60:00:00"},
 		"a day by the clock": {clock, 45352.25, false, "2024-03-01 06:00:00"},
+		"centuries":          {elapsed, 1234567.891, false, "29629629:23:02.400"},
+		"the last moment":    {both, 2958465 + 86_399_997.0/86_400_000, false, "9999-12-31 23:59:59.997"},
+		"rounded up past it": {both, 2958465.999999999, false, ""},
 	} {
 		if got, _, ok := c.format.Moment(c.number, c.mac); got != c.want || ok != (c.want != "") {
 			t.Errorf("%s: %q, want %q", name, got, c.want)
+		}
+	}
+}
+
+func TestSerial(t *testing.T) {
+	for text, want := range map[string]float64{
+		"1900-03-01": 61, "2026-01-31": 46053, "2026-01-31 12:00:00": 46053.5, "2192-04-12": 106755, "2500-01-01": 219148, "9999-12-31": 2958465,
+		"1900-02-28": 0, "10000-01-01": 0, "18:00": 0, "18:00:00": 0.75,
+	} {
+		number, kind, _, ok := Serial(text)
+		if number != want || ok != (want != 0) {
+			t.Errorf("%s is %v, %v, want %v", text, number, ok, want)
+		}
+		if back, _, _ := (Format{Date: kind != Time, Time: kind != Date}).Moment(number, false); ok && back != text {
+			t.Errorf("%s comes back as %s", text, back)
 		}
 	}
 }

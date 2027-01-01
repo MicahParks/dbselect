@@ -25,7 +25,7 @@ func TestShow(t *testing.T) {
 		{"m/d/yyyy", 45352, "3/1/2024"}, {"d-mmm-yy", 45352, "1-Mar-24"}, {"dddd, mmmm dd, yyyy", 45352, "Friday, March 01, 2024"}, {"mmmmm", 45352, "M"},
 		{"[$-F800]dddd, mmmm dd, yyyy", 45352, "Friday, March 01, 2024"}, {"[$-409]mmm-yy", 45352, "Mar-24"},
 		{"h:mm AM/PM", 0.5, "12:00 PM"}, {"h:mm AM/PM", 45352.0, "12:00 AM"}, {"h:mm a/p", 0.75, "6:00 P"}, {"h:mm", 0.999999, "23:59"},
-		{"h:mm:ss", 0.9999999, "0:00:00"}, {"mm:ss.0", 0.0001, "00:08.6"}, {"[h]:mm:ss", 1.5, "36:00:00"}, {"[mm]:ss", 0.1, "144:00"},
+		{"h:mm:ss", 0.9999999, "0:00:00"}, {"mm:ss.0", 0.0001, "00:08.6"}, {"[h]:mm:ss", 1.5, "36:00:00"}, {"[mm]:ss", 0.1, "144:00"}, {"[h]:mm", 2958465.5, "71003172:00"},
 		{"yyyy-mm-dd hh:mm", 45352.604166666664, "2024-03-01 14:30"}, {"d/m/yyyy", 60, "29/2/1900"}, {"dddd", 1, "Sunday"},
 	} {
 		if got, ok := show(c.code, c.number, false); !ok || got != c.want {
@@ -34,6 +34,12 @@ func TestShow(t *testing.T) {
 	}
 	if got, ok := show("m/d/yyyy", 0, true); !ok || got != "1/1/1904" {
 		t.Errorf("the first day of 1904 is %q", got)
+	}
+	// A day after the last that Excel has, once it is rounded.
+	for _, code := range []string{"yyyy-mm-dd hh:mm:ss", "s", "[ss]", "[m]:ss"} {
+		if got, ok := show(code, 2958465+86_399_997.0/86_400_000, false); ok {
+			t.Errorf("%s is shown as %q", code, got)
+		}
 	}
 	// What is not known to be as Excel shows it is not shown.
 	for _, code := range []string{"# ?/?", "0.00", "0"} {

@@ -171,7 +171,11 @@ const (
 
 // Moment is a number as the date or the time that its format says it is. It is not ok where Excel shows none.
 func (f Format) Moment(number float64, dates1904 bool) (text string, kind Kind, ok bool) {
-	if number < 0 || math.IsNaN(number) || number >= lastDay+1 {
+	last := float64(lastDay)
+	if dates1904 {
+		last -= days1904
+	}
+	if number < 0 || math.IsNaN(number) || number >= last+1 {
 		return "", 0, false
 	}
 	days := math.Floor(number)
@@ -179,9 +183,12 @@ func (f Format) Moment(number float64, dates1904 bool) (text string, kind Kind, 
 	if clock >= day {
 		days, clock = days+1, clock-day
 	}
+	if days > last {
+		return "", 0, false
+	}
 	if f.Elapsed {
-		all := time.Duration(days)*day + clock
-		return strconv.Itoa(int(all/time.Hour)) + time.Time{}.Add(all).Format(":04:05") + millis(all), Time, true
+		hours := int64(days)*24 + int64(clock/time.Hour)
+		return strconv.FormatInt(hours, 10) + time.Time{}.Add(clock).Format(":04:05") + millis(clock), Time, true
 	}
 	times := time.Time{}.Add(clock).Format(time.TimeOnly) + millis(clock)
 	if days == 0 && !dates1904 && (f.Time || clock > 0) || dates1904 && days == 0 && !f.Date {

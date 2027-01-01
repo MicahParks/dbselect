@@ -3,7 +3,9 @@ package odsfile
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"strconv"
+	"strings"
 	"unicode/utf8"
 
 	"github.com/MicahParks/dbselect/internal/bookfile"
@@ -66,11 +68,11 @@ func next(raw []byte, at int) (t token, after int, ok bool, err error) {
 		}
 		return t, at + n + 1, true, nil
 	case '?':
-		n := bytes.Index(b, []byte("?>"))
+		n := bytes.Index(b[2:], []byte("?>"))
 		if n < 0 {
 			return t, at, false, nil
 		}
-		return t, at + n + 2, true, nil
+		return t, at + n + 4, true, encoded(b[2 : n+2])
 	case '!':
 		return declared(b, at)
 	}
@@ -103,6 +105,22 @@ func next(raw []byte, at int) (t token, after int, ok bool, err error) {
 		}
 	}
 	return t, at, false, nil
+}
+
+// encoded refuses a document that an instruction says is not in UTF-8, in which ODF's programs write.
+func encoded(instruction []byte) error {
+	declaration, ok := bytes.CutPrefix(instruction, []byte("xml"))
+	for ok && len(declaration) > 0 && blank(declaration[0]) {
+		name, value, rest, more := attribute(declaration)
+		if !more {
+			break
+		}
+		if of := strings.ToLower(string(value)); string(name) == "encoding" && of != "utf-8" && of != "utf8" && of != "us-ascii" {
+			return fmt.Errorf("its XML is in %.40s, and only UTF-8 is read. Open it in LibreOffice, save it again, and open that", strings.ToValidUTF8(string(value), "?"))
+		}
+		declaration = append([]byte(" "), rest...)
+	}
+	return nil
 }
 
 func blank(c byte) bool { return c == ' ' || c == '\t' || c == '\r' || c == '\n' }
