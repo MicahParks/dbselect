@@ -1,3 +1,4 @@
+import type WaDialog from "@awesome.me/webawesome-pro/dist/components/dialog/dialog.js";
 import type WaInput from "@awesome.me/webawesome-pro/dist/components/input/input.js";
 import type WaTextarea from "@awesome.me/webawesome-pro/dist/components/textarea/textarea.js";
 
@@ -11,6 +12,20 @@ export function own(handler: (event: Event) => void) {
       handler(event);
     }
   };
+}
+
+/**
+ * reopens is the onwa-after-hide handler of a dialog that one question can follow another in. The next question, asked
+ * while the dialog closes, finds open still true: nothing changes, the dialog ends closed, and the question waits
+ * unseen.
+ */
+export function reopens(asked: () => boolean) {
+  return own((event) => {
+    const dialog = event.currentTarget as WaDialog;
+    void dialog.updateComplete.then(() => {
+      dialog.open = asked();
+    });
+  });
 }
 
 /** selectedValue is the value of the item a dropdown's wa-select names. */

@@ -4,7 +4,7 @@ import "@awesome.me/webawesome-pro/dist/components/input/input.js";
 import { useEffect, useState, useSyncExternalStore } from "react";
 
 import { isAccessPath } from "~/access/model";
-import { own, typed } from "~/lib/events";
+import { own, reopens, typed } from "~/lib/events";
 import { fileName } from "./model";
 import { askedPassword } from "./unlock";
 
@@ -39,6 +39,7 @@ export function FilePassword() {
           askedPassword.give(null);
         }
       })}
+      onwa-after-hide={reopens(() => askedPassword.snapshot() !== null)}
     >
       <form
         className="wa-stack wa-gap-m"

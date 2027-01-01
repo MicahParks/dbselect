@@ -19,7 +19,11 @@ interface Asked {
   settle: (connection: Connection | undefined) => void;
 }
 
-let state: { open: boolean; asked: Asked | null } = { open: false, asked: null };
+/** opened is what the certificate gave, which waits for the dialog to close: the next backup may ask in it. */
+let state: { open: boolean; asked: Asked | null; opened?: Connection } = {
+  open: false,
+  asked: null,
+};
 const listeners = listenerSet();
 
 function set(next: typeof state) {
@@ -64,9 +68,8 @@ export function CertificateDialog() {
         certificate: given.certificate.trim(),
         privateKey: given.privateKey.trim(),
       }),
-    onSuccess: (connection, a) => {
-      a.settle(connection);
-      set({ ...state, open: false });
+    onSuccess: (opened) => {
+      set({ ...state, open: false, opened });
     },
   });
   const ready = given.certificate.trim() !== "" && given.privateKey.trim() !== "" && !isPending;
@@ -84,8 +87,9 @@ export function CertificateDialog() {
         if (isPending && open) event.preventDefault();
       })}
       onwa-after-hide={own(() => {
-        asked?.settle(undefined);
+        const { opened } = state;
         set({ open: false, asked: null });
+        asked?.settle(opened);
         setGiven(none);
         reset();
       })}
