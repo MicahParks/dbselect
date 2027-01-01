@@ -16,6 +16,7 @@ import {
 import { ConfigService } from "~/gen/dbselect/v1/config_service_pb";
 import { DashboardService } from "~/gen/dbselect/v1/dashboard_service_pb";
 import { DatabaseListService } from "~/gen/dbselect/v1/database_list_service_pb";
+import { DebugService } from "~/gen/dbselect/v1/debug_pb";
 import {
   DbSelectService,
   ParquetRefusalSchema,
@@ -59,6 +60,8 @@ export const reportingClient = createClient(ReportingService, transport);
 export const updateClient = createClient(UpdateService, transport);
 
 export const approvalClient = createClient(ApprovalService, transport);
+
+export const debugClient = createClient(DebugService, transport);
 
 export const queryClient = new QueryClient({
   defaultOptions: {

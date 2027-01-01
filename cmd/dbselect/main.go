@@ -251,6 +251,7 @@ func run(l *slog.Logger, tail *report.Tailer, configPath, site string, secrets s
 		Reporting:    service.NewReporting(store, reports, usage, sender, updates, licenses.Key, l),
 		Update:       service.NewUpdate(updates),
 		Approval:     service.NewApproval(approvals),
+		Debug:        service.NewDebug(store, l),
 	}, webui.FS(), reports.Recover, usage.Intercept)
 	err = serve(ctx, app, func() time.Duration { return store.Config().ShutdownTimeout.Std() })
 	stop()

@@ -43,6 +43,18 @@ const GROUPS: { title: string; keys: [string[], string][] }[] = [
     ],
   },
   {
+    title: "Debugger",
+    keys: [
+      [["F9"], "In a routine's source, set or remove the line's breakpoint"],
+      [["F5"], "Start debugging the routine; while it is paused, continue"],
+      [["F10"], "Step over"],
+      [["F11"], "Step into, which full screen gives up while a routine is debugged"],
+      [["Shift", "F11"], "Step out"],
+      [["Shift", "F5"], "Stop"],
+      [["Enter"], "On a variable, set its value"],
+    ],
+  },
+  {
     title: "Pipeline stages",
     keys: [
       [["Alt", "Up"], "On a stage's grip, move it up"],

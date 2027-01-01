@@ -26,6 +26,7 @@ import "./styles/charts.css";
 import "./styles/diagram.css";
 import "./styles/jobs.css";
 import "./styles/routine.css";
+import "./styles/debug.css";
 import "./styles/compare.css";
 import "./styles/convert.css";
 import "./styles/test-data.css";

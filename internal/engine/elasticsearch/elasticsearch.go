@@ -162,6 +162,7 @@ func support(e dbselectv1.Engine) []engine.Support {
 		engine.NotApplicable(dbselectv1.Capability_CAPABILITY_ALTER_SEQUENCES, "an index has no sequences"),
 		engine.NotApplicable(dbselectv1.Capability_CAPABILITY_ROUTINES, "a stored script belongs to the cluster, not to an index"),
 		engine.NotApplicable(dbselectv1.Capability_CAPABILITY_RUN_ROUTINES, "a stored script belongs to the cluster, not to an index"),
+		engine.NotApplicable(dbselectv1.Capability_CAPABILITY_DEBUG_ROUTINES, "a stored script belongs to the cluster, not to an index"),
 		engine.NotApplicable(dbselectv1.Capability_CAPABILITY_ALTER_ROUTINES, "a stored script belongs to the cluster, not to an index"),
 		engine.TierTwo(dbselectv1.Capability_CAPABILITY_DEPENDENCIES),
 	}

@@ -35,6 +35,7 @@ type Services struct {
 	Reporting    dbselectv1connect.ReportingServiceHandler
 	Update       dbselectv1connect.UpdateServiceHandler
 	Approval     dbselectv1connect.ApprovalServiceHandler
+	Debug        dbselectv1connect.DebugServiceHandler
 }
 
 // App is the SPA and the RPCs: what the desktop shell's window reaches through its pipe, and a dev build's browser
@@ -55,6 +56,7 @@ func App(sessions *session.Manager, services Services, dist fs.FS, interceptors 
 	dbselectv1connect.RegisterReportingServiceHandler(rpc, services.Reporting)
 	dbselectv1connect.RegisterUpdateServiceHandler(rpc, services.Update)
 	dbselectv1connect.RegisterApprovalServiceHandler(rpc, services.Approval)
+	dbselectv1connect.RegisterDebugServiceHandler(rpc, services.Debug)
 
 	api := http.NewServeMux()
 	connecthttp.Mount(api, rpc)
@@ -72,6 +74,7 @@ func App(sessions *session.Manager, services Services, dist fs.FS, interceptors 
 		dbselectv1connect.ReportingServiceName,
 		dbselectv1connect.UpdateServiceName,
 		dbselectv1connect.ApprovalServiceName,
+		dbselectv1connect.DebugServiceName,
 	} {
 		mux.Handle("/"+service+"/", noStore(api))
 	}

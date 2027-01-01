@@ -62,6 +62,7 @@ Through a connection pooler, dbSelect:
 - **Prepares no statement by name.** Why: one prepared on one server connection would be missing on the next, and left behind for the next client.
 - **Refuses a statement whose effect would outlast its transaction**, listed below. Why: the pooler lends that server connection to other clients, and your next transaction may run on another.
 - **Keeps a transaction whole.** A query tab's transaction holds one server connection from `BEGIN` to `COMMIT` or `ROLLBACK`. Inside it, a `SET LOCAL`, a temporary table made `ON COMMIT DROP`, and a cursor work as on any server.
+- **Can't debug a routine.** Why: the debugger needs the same sessions from its start to its end.
 - **Can't hold a session read-only.** Give the connection a role without write privileges, or connect without the pooler. An AI client's read-only access still holds, since each of its statements runs in a read-only transaction.
 
 PgBouncer 1.21 and later keeps statements prepared by name for each client when its `max_prepared_statements` is set. Supabase's shared pooler doesn't.
@@ -109,6 +110,8 @@ Each query tab keeps its own session, so a `SET`, a temporary table, an advisory
 After a statement fails inside a transaction, PostgreSQL marks the transaction failed. The toolbar shows **Transaction failed**, and only **Rollback** ends it.
 
 A refused statement is marked where PostgreSQL reports the error.
+
+**Debug**, on a function's or a procedure's tab, steps through its PL/pgSQL, if the server has the extension `pldbgapi` ([Debugger](/docs/debugger#debug-on-postgresql)).
 
 **Explain** shows the plan as a tree, and **Raw plan** shows PostgreSQL's own JSON. **Explain analyze** runs the statement with `ANALYZE` and `BUFFERS`, then rolls it back. Inside an open transaction, only that statement is taken back.
 

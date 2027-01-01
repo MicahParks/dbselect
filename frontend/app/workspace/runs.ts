@@ -3,6 +3,7 @@ import { useSyncExternalStore } from "react";
 import {
   type ExecuteQueryResponse,
   ExplainMode,
+  type RunRoutineResponse,
   type WritesNeedConfirming,
 } from "~/gen/dbselect/v1/dbselect_service_pb";
 import type { LargeReads, SourceRead } from "~/gen/dbselect/v1/across_pb";
@@ -240,15 +241,29 @@ class RunStore {
     { sql, ...call }: RoutineCall,
     writesConfirmed: boolean,
   ): Promise<QueryRun> {
+    return this.followRoutine(tabId, connectionId, sql, (queryId) =>
+      client.runRoutine({ connectionId, queryId, writesConfirmed, ...call }),
+    );
+  }
+
+  /**
+   * followRoutine keeps a call of a routine as the tab's run, from events that say what it prints, returns, and
+   * reads: a run's own, or a debugger's, which steps through the same call.
+   */
+  async followRoutine(
+    tabId: string,
+    connectionId: string,
+    sql: string,
+    events: (queryId: string) => AsyncIterable<Pick<RunRoutineResponse, "event">>,
+  ): Promise<QueryRun> {
     const run: QueryRun = {
       ...started(tabPlace(connectionId, tabId), sql),
       messages: [],
       outputs: [],
     };
-    const request = { connectionId, queryId: run.queryId, writesConfirmed, ...call };
     return this.follow(connectionId, tabId, run, async function* (update) {
       let messages: string[] = [];
-      for await (const { event } of client.runRoutine(request)) {
+      for await (const { event } of events(run.queryId)) {
         if (event.case === "message") {
           messages = [...messages, event.value];
           update({ messages });

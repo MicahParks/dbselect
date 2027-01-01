@@ -1,0 +1,191 @@
+The debugger runs a stored procedure or a function line by line. It stops at your breakpoints, shows each variable, and lets you change one. Before anything starts, it tells you what the run would write, and what your login still needs.
+
+It works on Oracle® and PostgreSQL®, with the debugger the server has. dbSelect installs nothing, opens no port, and works through an [SSH tunnel](/docs/ssh).
+
+MySQL, MariaDB®, and Firebird have no debugger in the server, and dbSelect has none for SQL Server. The [capability table](/docs/capabilities) shows every database.
+
+## Debug a routine
+
+You debug a routine from its own tab, with the values you would [run it](/docs/schema#run-or-change-a-routine) with.
+
+1. Click the routine in the catalog.
+2. Click to the left of a line number in its source to set a breakpoint, or press <Kbd>F9</Kbd> on the line.
+3. Fill in its arguments, then choose **Debug**.
+4. Read what the **Debugger** tab says about the run, then start it.
+
+If your login lacks a right, the tab lists it under **Before it starts**, with the statement that grants it. The tables the routine writes to stand under **While it is paused**.
+
+Under **Start**, you can also have the run stop at the routine's first line. On Oracle, it can stop at each exception too, as it's raised.
+
+If a breakpoint's line holds no code, the breakpoint moves to the next line that does. A breakpoint that can't stop the routine is marked, with the reason.
+
+### Stop only when it matters
+
+A breakpoint in a loop stops each time around. Give it a condition, and it stops only when a variable holds what you look for, such as `total > 100`.
+
+1. In the **Breakpoints** list, choose **Stop only when…** on the breakpoint.
+2. Fill in a variable, a comparison, and a value.
+3. Choose **Set the condition**. **Stop every time** removes it again.
+
+- A condition compares one variable with one value, as the variable's type. Numbers, dates, times, and bytes also compare as less or greater. Text and booleans compare only as equal or not equal.
+- As in SQL, a comparison with `NULL` never holds. Use **is null** instead. In Oracle, empty text is `NULL`.
+- If dbSelect can't judge a condition, such as when the variable doesn't exist on that line, it stops there and tells you why.
+
+Each pass asks the server for the variable, so the loop runs far slower. While the routine runs, dbSelect says how often it came by, and **Stop** still works. A breakpoint that's turned off costs nothing.
+
+### Step through it
+
+| Button        | Key                             | Runs to                                                       |
+| ------------- | ------------------------------- | ------------------------------------------------------------- |
+| **Continue**  | <Kbd>F5</Kbd>                   | The next breakpoint, or the end.                              |
+| **Step over** | <Kbd>F10</Kbd>                  | The next line of this routine.                                |
+| **Step into** | <Kbd>F11</Kbd>                  | The first line of the routine this line calls, if it has one. |
+| **Step out**  | <Kbd>Shift</Kbd>+<Kbd>F11</Kbd> | The place this routine was called from.                       |
+| **Stop**      | <Kbd>Shift</Kbd>+<Kbd>F5</Kbd>  | Nowhere: the run ends, and is rolled back.                    |
+
+While it is paused, **Variables** shows the arguments and the local variables, a package's own, and a trigger's row. Open a record or a collection to see what it holds. **Call stack** lists the routines that called this one, and choosing one shows its variables.
+
+To change a variable, type one value. An expression isn't a value: `price * 2` is refused.
+
+## Keep or roll back
+
+The run has its own connection and transaction. When the routine returns, nothing is committed yet, and dbSelect asks what to do with what it wrote.
+
+- **Roll back** undoes it. This is also what happens if you choose nothing.
+- **Keep** commits it.
+
+A rollback leaves these, and dbSelect names the ones it finds before the run starts:
+
+- what the routine commits itself, with a `COMMIT` or in an autonomous transaction
+- the numbers it took from a sequence
+
+It can't undo what a routine did outside the database either, such as an email it sent.
+
+### While it is paused
+
+A paused routine holds its locks, so other sessions may wait for the rows it changed. **What it holds** lists the locks as the server reports them, and how many sessions wait for each.
+
+So no run stays paused for good. It ends after 15 minutes, or after 2 minutes on a connection that [confirms writes](/docs/connecting#confirm-writes). You can choose another limit before you start, of up to an hour.
+
+You see the time that's left, and **More time** gives the run its whole time again.
+
+On a connection that confirms writes, dbSelect also asks before the run, and names the tables it would write to.
+
+### If dbSelect or the network fails
+
+Closing the tab, disconnecting, and quitting all stop the run and roll it back. If the app or the network fails, the server ends the run by itself and rolls it back, within about half a minute.
+
+A routine that's busy in one long statement ends when that statement does.
+
+## Debug on Oracle
+
+dbSelect uses `DBMS_DEBUG`, a package every Oracle database has. Oracle has deprecated it, and still ships it. Its successor needs the database to connect back to your computer, which `DBMS_DEBUG` doesn't.
+
+### What your login needs
+
+| To debug          | Grant                                              |
+| ----------------- | -------------------------------------------------- |
+| Your own routines | `DEBUG CONNECT SESSION`                            |
+| Another schema's  | `DEBUG` on the procedure, function, or package too |
+| And to see locks  | `SELECT_CATALOG_ROLE`                              |
+
+If one is missing, dbSelect shows the `GRANT` to send to your DBA. `DEBUG` on a routine lets your login do everything that routine can do, so grant it with care.
+
+### Compile a routine for debugging
+
+Oracle stops only in code compiled with `PLSQL_OPTIMIZE_LEVEL = 1`, and its default is 2. dbSelect never changes that by itself. It lists what is **Not compiled for debugging**, and **Compile for debugging…** shows you the statements and their effects before anything runs.
+
+<Note>
+  Compiling waits for the sessions that are running the routine. Every session that has used a
+  package loses the values of its variables, and may get `ORA-04068` once.
+</Note>
+
+A package has two parts, its specification and its body. The variables its specification declares show only once that part is compiled for debugging too. Oracle may then have to compile the code that uses the package again, and dbSelect lists that code first, and you can leave the specification out.
+
+The source stays the same, and the routine runs slower. **Put back…** restores the settings it had. You can do that later too, even from another computer, since the former level is kept in the routine's own `PLSQL_CCFLAGS`.
+
+You can also debug without compiling. Breakpoints in that routine are then refused, and a step goes over it.
+
+### Triggers, blocks, and types
+
+A trigger runs when its statement does, so you debug the statement. A breakpoint in the trigger's source then stops there, once for each row.
+
+You can also debug an anonymous block, a package's procedure, and a type's methods. A run that stops at exceptions does so before any handler sees them.
+
+### What Oracle doesn't show
+
+Oracle's debugger has its own limits, and dbSelect marks each variable it can't read.
+
+- **Collections by text.** A table `INDEX BY VARCHAR2` doesn't list its keys. Read one by its path, such as `totals('k1')`, in the field under **Variables**.
+- **Collections in collections.** An element of an element can't be read.
+- **Same name twice.** In a routine further down the call stack, a name declared in two blocks can't be told apart.
+- **Types.** An `NVARCHAR2`, a `BLOB`, and a cursor variable show no value.
+- **Output.** What `DBMS_OUTPUT` prints appears at the next stop.
+- **Wrapped code.** It has no source to step through.
+
+If the routine waits for another session's lock, **Stop** ends its session with `ALTER SYSTEM KILL SESSION`. Without that privilege, the session stays until it has the lock, then rolls back, and dbSelect tells you which session it is.
+
+On Oracle RAC, both of the debugger's connections must reach the same instance, so connect to one instance by name.
+
+## Debug on PostgreSQL
+
+On PostgreSQL, dbSelect uses `pldbgapi`, the extension of the pldebugger project. It steps through functions, procedures, and triggers written in PL/pgSQL, and nothing needs compiling first.
+
+A function in SQL or another language has no steps, so a step goes over it. CockroachDB has no debugger.
+
+The extension answers slowly, even on a fast network. A step takes about 0.2 seconds, and passing a breakpoint whose condition doesn't hold takes about 0.3. A loop that passes one 1,000 times takes more than four minutes, and the run holds its locks all that time.
+
+### What the server needs
+
+| Needed                  | How to get it                                                                                                                                                       |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The extension's package | Install it on the server, such as `postgresql-18-pldebugger`. A hosted server offers it or doesn't: its list of extensions says so.                                 |
+| The extension           | As a superuser, run `CREATE EXTENSION pldbgapi` in each database you debug in.                                                                                      |
+| The right to debug      | Connect as a superuser or as the routine's owner. An owner who isn't a superuser also needs `EXECUTE` on the extension's functions, and dbSelect shows the `GRANT`. |
+| A direct connection     | Connect straight to the server, or through a pooler in session mode. A [pooler in transaction mode](/docs/postgresql#hosted) can't debug.                           |
+| Three connections       | Leave room for them in your role's and the server's limits. A run takes them beside dbSelect's own.                                                                 |
+
+dbSelect doesn't need `plugin_debugger` in `shared_preload_libraries`. If your server loads it there, put it last: a library after it, such as `plprofiler`, can keep a routine from stopping.
+
+<Warning>
+  Before pldebugger 1.11, any login could take over another's debugging and run SQL as that login
+  (CVE-2026-145349). Update the package, restart a server that preloads it, then run `ALTER
+  EXTENSION pldbgapi UPDATE`.
+</Warning>
+
+### Use a development server
+
+A paused function holds its locks on PostgreSQL too, so debug on a copy of your data if you can. Your breakpoints stop only your own run.
+
+A paused run can also hold up the whole server. On PostgreSQL 15 and later, `DROP DATABASE` waits until the run goes on, whichever database it drops.
+
+PostgreSQL's debugger also has global breakpoints, which stop every session that runs the function, your customers' included. dbSelect never sets one.
+
+On a [read-only connection](/docs/connecting#read-only-connections), you can debug a function or a procedure. Its transaction is read-only, so the first write fails and ends the run.
+
+### Triggers and procedures
+
+To debug a trigger, debug a statement that fires it, with a breakpoint in the trigger's function.
+
+dbSelect makes a temporary function in the run's session for that. So your login needs the `TEMPORARY` privilege, and the connection can't be read-only.
+
+A deferred constraint trigger runs when the statement is done, before you choose to keep or roll back.
+
+A procedure that contains `COMMIT` can't run inside a transaction. It runs without one, so what it writes is committed as it goes, and there is nothing to roll back.
+
+### What PostgreSQL doesn't show
+
+PostgreSQL's debugger has its own limits, and dbSelect marks what it can't read.
+
+- **Records and rows.** Neither shows a value, and a trigger's `NEW` and `OLD` don't either. To see a field, copy it into a variable first.
+- **The word NULL.** A text that is `NULL` looks the same as no value.
+- **Callers.** A routine further down the call stack shows its variables only if the run stopped in it before.
+- **Changes.** Only the innermost routine's variables can be changed, and a constant can't be.
+- **Exceptions.** None stops the run where it's raised. One that ends the run shows its line and its call stack.
+- **Routines without a statement.** If a line may call one that has to return a value, **Step into** is refused there, since PostgreSQL's debugger would crash the server.
+
+### If you administer the server
+
+A run's three sessions are named after the app, and end in `debugged`, `debugger`, and `debug guard`. The guard ends the run if the app or the network fails.
+
+To end a run from the server, terminate the session that ends in `debugger`. A paused session that is terminated by itself ends only when its run goes on.

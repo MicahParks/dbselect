@@ -1,0 +1,960 @@
+/*
+ * The debugger of a routine's tab: breakpoints in the source's gutter, the bar that steps a run, and the panel of
+ * its variables, its stack, and what it holds. A run that stands paused waits on the customer, so where it stands is
+ * the highlight; everything else is paper and ink.
+ */
+
+/* The gutter a breakpoint is set in, before the line numbers: a click anywhere on a line's cell sets or removes one. */
+.cm-editor {
+  --editor-stand: color-mix(in oklab, var(--db-color-highlight-mark) 42%, transparent);
+}
+
+.wa-dark .cm-editor {
+  --editor-stand: color-mix(in oklab, var(--db-color-highlight-mark) 20%, transparent);
+}
+
+.cm-debug-gutter {
+  width: 1.875rem;
+  cursor: pointer;
+}
+
+/* A breakpoint has the cell's first half and where the run stands its second, so a line may show both. */
+.cm-debug-gutter .cm-gutterElement {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  place-items: center;
+  padding-inline-start: var(--wa-space-3xs);
+}
+
+.cm-debug-gutter .cm-gutterElement > * {
+  grid-area: 1 / 1;
+}
+
+.cm-debug-gutter .cm-gutterElement > :is(.cm-debug-stand, .cm-debug-waits) {
+  grid-area: 1 / 2;
+}
+
+.cm-lineNumbers .cm-gutterElement {
+  cursor: pointer;
+}
+
+/* A breakpoint is a disc of ink. One turned off is its ring, one the database refused is struck through. */
+.cm-debug-point,
+.cm-debug-can {
+  box-sizing: border-box;
+  width: 0.625rem;
+  height: 0.625rem;
+  border: var(--wa-border-width-m) solid var(--db-color-block);
+  border-radius: 50%;
+}
+
+.cm-debug-point {
+  background-color: var(--db-color-block);
+}
+
+/* One that stops only when its condition holds is a diamond: a shape reads at this size, a sign inside it does not. */
+.cm-debug-point-when {
+  border-radius: 0;
+  transform: rotate(45deg) scale(0.86);
+}
+
+.cm-debug-point-off {
+  background-color: transparent;
+}
+
+.cm-debug-point-pending {
+  border-style: dotted;
+  background-color: transparent;
+}
+
+.cm-debug-point-refused {
+  border-color: var(--wa-color-danger-fill-loud);
+  background: linear-gradient(
+    to top right,
+    transparent calc(50% - var(--db-rule-width)),
+    var(--wa-color-danger-fill-loud) calc(50% - var(--db-rule-width)),
+    var(--wa-color-danger-fill-loud) calc(50% + var(--db-rule-width)),
+    transparent calc(50% + var(--db-rule-width))
+  );
+}
+
+/* A line that takes a breakpoint shows where one would go, under the pointer alone. */
+.cm-debug-can {
+  opacity: 0;
+}
+
+.cm-debug-gutter .cm-gutterElement:hover > .cm-debug-can {
+  opacity: 0.4;
+}
+
+/* Where the run stands: an arrow in the highlight, ringed in ink, and the line behind it. */
+.cm-debug-stand,
+.cm-debug-waits {
+  position: relative;
+  width: 0.875rem;
+  height: 0.75rem;
+  background-color: var(--db-color-block);
+  clip-path: polygon(0 0, 58% 0, 100% 50%, 58% 100%, 0 100%);
+}
+
+.cm-debug-stand::before,
+.cm-debug-waits::before {
+  content: "";
+  position: absolute;
+  inset: var(--wa-border-width-m);
+  background-color: var(--db-color-highlight-mark);
+  clip-path: polygon(0 0, 58% 0, 100% 50%, 58% 100%, 0 100%);
+}
+
+/* A caller's line waits for what it called: the arrow's outline. */
+.cm-debug-waits::before {
+  background-color: var(--wa-color-surface-lowered);
+}
+
+.cm-editor .cm-line.cm-debug-stand-line {
+  background-color: var(--editor-stand);
+  box-shadow: inset var(--wa-space-3xs) 0 0 var(--db-color-highlight-mark);
+}
+
+.cm-editor .cm-line.cm-debug-waits-line {
+  background-color: var(--editor-active-line);
+  box-shadow: inset var(--wa-space-3xs) 0 0 var(--wa-color-text-quiet);
+}
+
+/* The bar that takes the toolbar's place: what steps the run, then where it stands. */
+.debug-bar {
+  display: flex;
+  flex-direction: column;
+  flex: none;
+  min-width: 0;
+}
+
+.debug-state {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--wa-space-xs);
+  box-sizing: border-box;
+  min-height: 2rem;
+  padding: var(--wa-space-3xs) var(--wa-space-s);
+  border-bottom: var(--db-rule);
+  font-size: var(--wa-font-size-s);
+  min-width: 0;
+}
+
+.debug-state > .chip {
+  flex: none;
+}
+
+.debug-state-words {
+  flex: 1 1 8rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.debug-state-why {
+  opacity: 0.8;
+}
+
+/* A run that stands paused, or has returned and asks what to keep, waits on the customer. */
+.debug-bar[data-waits] > .debug-state {
+  background-color: var(--db-color-highlight);
+  color: var(--db-color-on-highlight);
+}
+
+.debug-line {
+  margin: 0;
+  padding: var(--wa-space-2xs) var(--wa-space-s);
+  border-bottom: var(--db-rule);
+  font-size: var(--wa-font-size-s);
+  overflow-wrap: anywhere;
+}
+
+.debug-line-danger {
+  background-color: var(--wa-color-danger-fill-quiet);
+  color: var(--wa-color-danger-on-quiet);
+}
+
+.debug-waiters {
+  margin: var(--wa-space-xs) var(--wa-space-s);
+}
+
+.debug-waiters-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wa-space-2xs) var(--wa-space-m);
+}
+
+/* How long a paused run has left, at the strip's far side: quiet until a minute is left. */
+.debug-clock {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--wa-space-2xs);
+  flex: none;
+  margin-inline-start: auto;
+  white-space: nowrap;
+  --wa-form-control-height: 1.625rem;
+}
+
+.debug-clock-time {
+  font-variant-numeric: tabular-nums;
+}
+
+/* What ends a run that has returned, in the strip that asks: rolled back first, as it is when nothing is chosen. */
+.debug-ends {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--wa-space-2xs);
+  flex: none;
+  padding-block: var(--wa-space-3xs);
+  --wa-form-control-height: 1.625rem;
+}
+
+/* On the highlight the strip's buttons are inked in its own colors: the rule is a transaction's, in query.css. */
+
+.debug-clock[data-soon] .debug-clock-words {
+  color: var(--wa-color-danger-on-quiet);
+  font-weight: var(--wa-font-weight-bold);
+}
+
+/* The way back along the stack, over the source: the outermost first, the frame shown framed. */
+.debug-crumbs {
+  flex: none;
+  padding: var(--wa-space-3xs) var(--wa-space-xs);
+  border-bottom: var(--db-rule);
+  background-color: var(--wa-color-surface-lowered);
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.debug-crumbs > ol {
+  display: flex;
+  align-items: center;
+  gap: var(--wa-space-3xs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.debug-crumbs li {
+  display: flex;
+  align-items: center;
+  gap: var(--wa-space-3xs);
+  flex: none;
+}
+
+.debug-crumb-rule {
+  color: var(--wa-color-text-quiet);
+  font-size: var(--wa-font-size-2xs);
+}
+
+.debug-crumb,
+.debug-frame,
+.debug-point-open,
+.debug-var-twist,
+.debug-var-set {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.debug-crumb {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--wa-space-2xs);
+  max-width: 20rem;
+  padding: var(--wa-space-3xs) var(--wa-space-xs);
+  border: var(--wa-border-width-s) solid transparent;
+  font-size: var(--wa-font-size-xs);
+}
+
+.debug-crumb:hover {
+  background-color: var(--wa-color-neutral-fill-quiet);
+}
+
+.debug-crumb[aria-current] {
+  border-color: var(--wa-color-surface-border);
+  background-color: var(--wa-color-surface-default);
+  font-weight: var(--wa-font-weight-semibold);
+}
+
+.debug-crumb-line,
+.debug-frame-line,
+.debug-point-line,
+.debug-var-line {
+  flex: none;
+  color: var(--wa-color-text-quiet);
+  font-size: var(--wa-font-size-xs);
+  white-space: nowrap;
+}
+
+/* The panel under the source: two columns while it has the width, one under the other when it has not. */
+.debug-panel {
+  container: debug / inline-size;
+}
+
+.debug-run,
+.debug-preflight {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  flex: 1 0 auto;
+  min-width: 0;
+}
+
+.debug-main,
+.debug-side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-l);
+  box-sizing: border-box;
+  min-width: 0;
+  padding: var(--wa-space-m);
+}
+
+.debug-side {
+  border-inline-start: var(--db-rule);
+}
+
+.debug-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-xs);
+  min-width: 0;
+}
+
+.debug-section p {
+  margin: 0;
+}
+
+.debug-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--wa-space-xs);
+}
+
+/* A name beside a heading keeps its own letters: a database tells "a" from "A". */
+.debug-section-of {
+  color: var(--wa-color-text-normal);
+  font-size: var(--wa-font-size-xs);
+  font-weight: var(--wa-font-weight-normal);
+  letter-spacing: 0;
+  text-transform: none;
+  overflow-wrap: anywhere;
+}
+
+.debug-count {
+  color: var(--wa-color-text-normal);
+}
+
+.debug-note {
+  margin: 0;
+}
+
+/* The variables of a frame: a name, its value, its type, and what sets it, one to a line. */
+.debug-vars,
+.debug-stack,
+.debug-points,
+.debug-tables,
+.debug-watch-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  border: var(--db-frame);
+  background-color: var(--wa-color-surface-default);
+  list-style: none;
+}
+
+/* Every line shares the list's columns, so the names take the room the longest needs and no more. */
+.debug-vars {
+  display: grid;
+  grid-template-columns: fit-content(14rem) minmax(6rem, 1fr) fit-content(9rem) auto;
+  font-size: var(--db-font-size-data);
+}
+
+.debug-vars > * {
+  grid-column: 1 / -1;
+}
+
+.debug-var,
+.debug-watch {
+  position: relative;
+  display: grid;
+  grid-template-columns: subgrid;
+  align-items: center;
+  column-gap: var(--wa-space-s);
+  min-height: 1.875rem;
+  padding-inline: var(--wa-space-xs) var(--wa-space-3xs);
+}
+
+.debug-watch-list {
+  display: grid;
+  grid-template-columns: fit-content(14rem) minmax(6rem, 1fr) auto;
+  font-size: var(--db-font-size-data);
+}
+
+.debug-watch {
+  grid-column: 1 / -1;
+}
+
+.debug-var + .debug-var,
+.debug-var-scope + .debug-var,
+.debug-var + .debug-var-scope,
+.debug-var + .debug-var-extra,
+.debug-var-extra + .debug-var,
+.debug-watch + .debug-watch,
+.debug-stack > li + li,
+.debug-points > li + li,
+.debug-tables > li + li {
+  border-top: var(--db-rule);
+}
+
+.debug-var:focus-visible {
+  outline-offset: calc(-1 * var(--wa-focus-ring-width));
+}
+
+.debug-var:hover {
+  background-color: var(--wa-color-neutral-fill-quiet);
+}
+
+.debug-var-scope,
+.debug-var-extra {
+  padding: var(--wa-space-2xs) var(--wa-space-s);
+  background-color: var(--wa-color-surface-lowered);
+}
+
+.debug-var-extra {
+  padding-inline-start: calc(
+    var(--wa-space-s) + 1.25rem + var(--debug-depth, 0) * var(--wa-space-m)
+  );
+  background-color: transparent;
+  font-size: var(--wa-font-size-s);
+}
+
+.debug-var-name {
+  display: flex;
+  align-items: center;
+  gap: var(--wa-space-3xs);
+  min-width: 0;
+  padding-inline-start: calc(var(--debug-depth, 0) * var(--wa-space-m));
+}
+
+.debug-var-twist {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 1.25rem;
+  height: 1.5rem;
+  color: var(--wa-color-text-quiet);
+  font-size: var(--wa-font-size-2xs);
+}
+
+.debug-var-word {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.debug-var-value {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--wa-space-xs);
+  min-width: 0;
+}
+
+.debug-var-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: pre;
+}
+
+.debug-var-words {
+  font-family: var(--wa-font-family-body);
+  overflow-wrap: anywhere;
+}
+
+.debug-var-type {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--wa-color-text-quiet);
+  font-size: var(--wa-font-size-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* What just changed: an edge of ink, its value heavier, what it was beside it, and a mark that fades. */
+.debug-var[data-changed] {
+  box-shadow: inset var(--wa-space-3xs) 0 0 var(--db-color-block);
+}
+
+.debug-var-null {
+  color: var(--wa-color-text-quiet);
+  font-style: italic;
+}
+
+.debug-var[data-changed] .debug-var-text,
+.debug-var[data-changed] .debug-var-null {
+  font-weight: var(--wa-font-weight-bold);
+}
+
+.debug-var-mark {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  animation: db-flash calc(4 * var(--wa-transition-slow)) var(--wa-transition-easing) backwards;
+}
+
+.debug-vars {
+  isolation: isolate;
+}
+
+.debug-var-was {
+  flex: 0 1 auto;
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--wa-color-text-quiet);
+  font-family: var(--wa-font-family-body);
+  font-size: var(--wa-font-size-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.debug-var-set {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 1.75rem;
+  height: 1.75rem;
+  color: var(--wa-color-text-quiet);
+  font-size: var(--wa-font-size-xs);
+}
+
+.debug-var-set:hover {
+  background-color: var(--wa-color-neutral-fill-normal);
+  color: var(--wa-color-text-normal);
+}
+
+.debug-var-set[aria-disabled="true"] {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.debug-var-set[aria-disabled="true"]:hover {
+  background: none;
+  color: var(--wa-color-text-quiet);
+}
+
+.debug-var-edit,
+.debug-var-why {
+  grid-column: 1 / -1;
+}
+
+/* Why a value is not shown takes the line under its variable, from the value's column on. */
+.debug-var-unshown {
+  grid-column: 2 / -1;
+  margin: 0;
+  padding-block-end: var(--wa-space-2xs);
+  color: var(--wa-color-text-quiet);
+  font-size: var(--wa-font-size-xs);
+  overflow-wrap: anywhere;
+}
+
+.debug-var-why {
+  margin: 0;
+  padding-block: var(--wa-space-2xs);
+  padding-inline-start: 1.25rem;
+  color: var(--wa-color-text-quiet);
+  font-size: var(--wa-font-size-s);
+  overflow-wrap: anywhere;
+}
+
+.debug-var-edit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wa-space-xs);
+  padding: var(--wa-space-2xs) var(--wa-space-2xs) var(--wa-space-xs) 1.25rem;
+}
+
+.debug-var-field {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+.debug-var-refused {
+  flex-basis: 100%;
+}
+
+.debug-watches {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-2xs);
+}
+
+.debug-watch-form {
+  display: flex;
+  gap: var(--wa-space-xs);
+}
+
+.debug-watch-form > wa-input {
+  flex: 1;
+  min-width: 0;
+  max-width: 26rem;
+}
+
+/* The stack, the innermost first: the frame whose source and variables are shown is marked in ink. */
+.debug-frame {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--wa-space-s);
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 1.875rem;
+  padding: var(--wa-space-2xs) var(--wa-space-s);
+  font-size: var(--wa-font-size-s);
+  text-align: start;
+}
+
+.debug-frame:hover {
+  background-color: var(--wa-color-neutral-fill-quiet);
+}
+
+.debug-frame[aria-current] {
+  background-color: var(--wa-color-neutral-fill-quiet);
+  box-shadow: inset var(--wa-space-3xs) 0 0 var(--db-color-block);
+  font-weight: var(--wa-font-weight-semibold);
+}
+
+.debug-frame:focus-visible,
+.debug-crumb:focus-visible {
+  outline-offset: calc(-1 * var(--wa-focus-ring-width));
+}
+
+.debug-frame-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* The breakpoints kept for the database: each turned off and on, and what the debugger said of it. */
+.debug-point {
+  display: flex;
+  align-items: center;
+  gap: var(--wa-space-xs);
+  min-height: 1.875rem;
+  padding-inline: var(--wa-space-s) var(--wa-space-3xs);
+}
+
+.debug-point[data-hit] {
+  background-color: var(--db-color-highlight);
+  color: var(--db-color-on-highlight);
+}
+
+.debug-point-where {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--wa-space-xs);
+  min-width: 0;
+  padding-block: var(--wa-space-3xs);
+  font-size: var(--wa-font-size-s);
+}
+
+.debug-point-open {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--wa-space-xs);
+  min-width: 0;
+  text-align: start;
+}
+
+.debug-point-open:hover > .mono {
+  text-decoration: underline;
+}
+
+.debug-point {
+  flex-wrap: wrap;
+}
+
+.debug-point-when {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--wa-color-text-quiet);
+  font: inherit;
+  font-size: var(--wa-font-size-xs);
+  text-align: start;
+  text-decoration: underline dotted;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.debug-point-when > .mono {
+  color: var(--wa-color-text-normal);
+}
+
+.debug-point-when:hover {
+  color: var(--wa-color-text-normal);
+}
+
+.debug-point[data-hit] .debug-point-when,
+.debug-point[data-hit] .debug-point-when > .mono {
+  color: inherit;
+}
+
+.debug-when {
+  display: flex;
+  flex-basis: 100%;
+  flex-direction: column;
+  gap: var(--wa-space-2xs);
+  padding-block: var(--wa-space-2xs) var(--wa-space-xs);
+  padding-inline-end: var(--wa-space-xs);
+}
+
+.debug-point[data-hit] > .debug-when {
+  margin-inline: calc(-1 * var(--wa-space-s)) calc(-1 * var(--wa-space-3xs));
+  padding-inline: var(--wa-space-s);
+  background-color: var(--wa-color-surface-default);
+  color: var(--wa-color-text-normal);
+}
+
+.debug-when-fields {
+  display: grid;
+  grid-template-columns: minmax(7rem, 1fr) minmax(6.5rem, auto) minmax(6rem, 1fr);
+  gap: var(--wa-space-xs);
+  align-items: end;
+}
+
+@container debug (width < 26rem) {
+  .debug-when-fields {
+    grid-template-columns: 1fr;
+  }
+}
+
+.debug-passed {
+  color: var(--wa-color-text-quiet);
+}
+
+.debug-point-says {
+  flex-basis: 100%;
+  color: var(--wa-color-text-quiet);
+  font-size: var(--wa-font-size-xs);
+  overflow-wrap: anywhere;
+}
+
+.debug-point[data-state="refused"] .debug-point-says {
+  color: var(--wa-color-danger-on-quiet);
+}
+
+.debug-option {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-3xs);
+}
+
+.debug-limit {
+  max-width: 18rem;
+}
+
+/* What the run holds: calm while no one waits, and said in the bar when someone does. */
+.debug-locks {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-3xs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.debug-lock {
+  display: flex;
+  align-items: baseline;
+  gap: var(--wa-space-xs);
+  font-size: var(--wa-font-size-s);
+}
+
+.debug-lock-what {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.debug-lock-mode {
+  color: var(--wa-color-text-quiet);
+  font-size: var(--wa-font-size-xs);
+}
+
+.debug-holds-waits {
+  color: var(--wa-color-warning-on-quiet);
+  font-size: var(--wa-font-size-s);
+  font-weight: var(--wa-font-weight-semibold);
+}
+
+/* Before a run: what stands in its way with what puts each right, and what the run would hold. */
+.debug-problems {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-s);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.debug-problem {
+  display: flex;
+  align-items: baseline;
+  gap: var(--wa-space-xs);
+}
+
+.debug-problem-mark {
+  color: var(--wa-color-warning-on-quiet);
+}
+
+.debug-problem-says {
+  font-weight: var(--wa-font-weight-semibold);
+  overflow-wrap: anywhere;
+}
+
+.debug-fix {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--wa-space-2xs);
+  min-width: 0;
+}
+
+.debug-statement {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-3xs);
+  min-width: 0;
+}
+
+.debug-statement > .ddl {
+  max-height: 10rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.debug-statement-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--wa-space-xs);
+}
+
+.debug-effects {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wa-space-xs);
+  min-width: 0;
+}
+
+.debug-effects > p,
+.debug-effects-list {
+  margin: 0;
+}
+
+.debug-effects-warn {
+  color: var(--wa-color-danger-on-quiet);
+  font-weight: var(--wa-font-weight-semibold);
+}
+
+.debug-tables > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--wa-space-3xs) var(--wa-space-xs);
+  padding: var(--wa-space-2xs) var(--wa-space-s);
+  font-size: var(--wa-font-size-s);
+}
+
+.debug-table-name {
+  font-weight: var(--wa-font-weight-semibold);
+  overflow-wrap: anywhere;
+}
+
+.debug-table-writes {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--wa-space-3xs);
+}
+
+.debug-table-unit {
+  color: var(--wa-color-text-quiet);
+  font-size: var(--wa-font-size-xs);
+  overflow-wrap: anywhere;
+}
+
+/* A tab whose routine runs under the debugger is marked as one that waits, hollow until it does wait. */
+.tab-pending.tab-running {
+  background-color: transparent;
+}
+
+@container debug (width < 56rem) {
+  .debug-run,
+  .debug-preflight {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .debug-side {
+    border-inline-start: 0;
+    border-top: var(--db-rule);
+  }
+}
+
+@container debug (width < 34rem) {
+  .debug-vars {
+    grid-template-columns: fit-content(40%) minmax(0, 1fr) auto;
+  }
+
+  .debug-var-type {
+    display: none;
+  }
+
+  .debug-var-was {
+    max-width: 100%;
+  }
+
+  .debug-var-value {
+    flex-wrap: wrap;
+    gap: 0 var(--wa-space-xs);
+    padding-block: var(--wa-space-3xs);
+  }
+
+  .debug-main,
+  .debug-side {
+    padding: var(--wa-space-s);
+  }
+}
+
+/* A finger needs more of each row than a pointer does. */
+@media (pointer: coarse) {
+  .cm-debug-gutter {
+    width: 2.25rem;
+  }
+
+  .debug-var,
+  .debug-frame,
+  .debug-point {
+    min-height: 2.5rem;
+  }
+
+  .debug-var-set,
+  .debug-var-twist {
+    width: 2.5rem;
+    height: 2.5rem;
+  }
+}

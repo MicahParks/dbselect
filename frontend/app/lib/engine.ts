@@ -497,6 +497,7 @@ const lacking: Partial<Record<Capability, string>> = {
   [Capability.CONVERT]: "dbSelect does not convert this database",
   [Capability.TEST_DATA]: "dbSelect does not fill this database with test data",
   [Capability.DUMP_RESTORE]: "dbSelect does not run this database's dump and restore tools",
+  [Capability.DEBUG_ROUTINES]: "dbSelect does not step through this database's routines",
 };
 
 /** noRowKey says why a table's rows take new rows and no change or deletion of one. */

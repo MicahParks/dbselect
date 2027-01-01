@@ -40,6 +40,8 @@ export interface WriteAsk {
   danger?: boolean;
   /** ends says under the statements what becomes of the write. */
   ends?: ReactNode;
+  /** details are what the write holds or leaves, under the statements: paragraphs and lists of its own. */
+  details?: ReactNode;
   /** notes are what is said under each statement, by its place: the values it is sent. */
   notes?: ReactNode[];
   /** warning is what the write drops or cannot take back, which reddens the button. */
@@ -193,6 +195,7 @@ function ConfirmWrites({
           <p className="text-quiet">and {formatCount(statements.length - SHOWN)} more.</p>
         )}
         {ask?.ends && <p>{ask.ends}</p>}
+        {ask?.details}
       </div>
       <wa-button slot="footer" ref={autofocus} appearance="plain" onClick={onCancel}>
         Cancel

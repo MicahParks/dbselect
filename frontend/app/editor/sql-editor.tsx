@@ -32,6 +32,7 @@ import {
 } from "@codemirror/view";
 import { useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from "react";
 
+import { breakpointGutter, gutterShows, type GutterState } from "~/debug/gutter";
 import { changeBetween, codePointIndex, sameSpot, type Change } from "~/lib/text";
 import type { OfferedSnippet } from "./built-in-snippets";
 import { sqlDialect } from "./dialects";
@@ -81,6 +82,8 @@ export interface SqlEditorHandle {
   insert(text: string): void;
   setValue(value: string): void;
   reveal(at: number): void;
+  /** revealLine brings a line into sight and puts the cursor on it. */
+  revealLine(line: number): void;
   focus(): void;
   /**
    * splice is a change made in a part of the text drawn elsewhere, with the cursor it leaves and what typed it. The
@@ -169,6 +172,14 @@ interface SqlEditorProps {
   autoFocus?: boolean;
   /** readOnly is an editor whose text is read, selected, and copied, and not typed over. */
   readOnly?: boolean;
+  /**
+   * gutter draws the source's breakpoints and the line a debugged routine stands on. An editor has the gutter from
+   * its start or not at all. onBreakpoint asks for a line's to be set or removed, and onBreakpointLines says where
+   * an edit carried them.
+   */
+  gutter?: GutterState;
+  onBreakpoint?: (line: number) => void;
+  onBreakpointLines?: (lines: Map<string, number>) => void;
 }
 
 export function SqlEditor({
@@ -190,11 +201,31 @@ export function SqlEditor({
   errorMark,
   autoFocus,
   readOnly = false,
+  gutter,
+  onBreakpoint,
+  onBreakpointLines,
 }: SqlEditorProps) {
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
-  const callbacks = useRef({ onChange, onRun, onFormat, onSave, onHelperStatus });
-  callbacks.current = { onChange, onRun, onFormat, onSave, onHelperStatus };
+  const callbacks = useRef({
+    onChange,
+    onRun,
+    onFormat,
+    onSave,
+    onHelperStatus,
+    onBreakpoint,
+    onBreakpointLines,
+  });
+  callbacks.current = {
+    onChange,
+    onRun,
+    onFormat,
+    onSave,
+    onHelperStatus,
+    onBreakpoint,
+    onBreakpointLines,
+  };
+  const stood = useRef<number | undefined>(undefined);
   const language = useRef(new Compartment());
   const [told] = useState(() => tellStatus((status) => callbacks.current.onHelperStatus?.(status)));
   const help = useMemo(
@@ -204,6 +235,12 @@ export function SqlEditor({
 
   useEffect(() => {
     const extensions: Extension[] = [
+      gutter
+        ? breakpointGutter(
+            (line) => callbacks.current.onBreakpoint?.(line),
+            (lines) => callbacks.current.onBreakpointLines?.(lines),
+          )
+        : [],
       ...common,
       highlightActiveLineGutter(),
       history(),
@@ -236,6 +273,7 @@ export function SqlEditor({
     ];
     const v = createView(host.current!, value, extensions);
     view.current = v;
+    stood.current = undefined;
     if (autoFocus) {
       v.focus();
     }
@@ -253,6 +291,15 @@ export function SqlEditor({
       ),
     });
   }, [schema, otherSchemas, catalog, dialect, keyspace, commands, help]);
+
+  useEffect(() => {
+    if (view.current && gutter) {
+      // The line a run comes to stand on is brought into sight once, and left where the customer scrolls after.
+      const line = gutter.stand?.line;
+      gutterShows(view.current, gutter, line !== undefined && line !== stood.current);
+      stood.current = line;
+    }
+  }, [gutter]);
 
   useEffect(() => {
     const v = view.current;
@@ -342,6 +389,16 @@ export function SqlEditor({
         scrollIntoView: true,
       });
       v.focus();
+    },
+    revealLine(line) {
+      const v = view.current;
+      if (v) {
+        const at = v.state.doc.line(Math.min(Math.max(line, 1), v.state.doc.lines)).from;
+        v.dispatch({
+          selection: { anchor: at },
+          effects: EditorView.scrollIntoView(at, { y: "center" }),
+        });
+      }
     },
     focus() {
       view.current?.focus();

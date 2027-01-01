@@ -271,7 +271,7 @@ Values travel apart from the statement, as parameters, so a quote in one is only
 
 A run may write, and what it writes is committed. On a connection with [**Confirm writes**](/docs/connecting#confirm-writes) on, dbSelect asks before every run. On a [read-only connection](/docs/connecting#read-only-connections), the database refuses a routine that writes, and on Oracle dbSelect runs none.
 
-**Run** calls the routine as the database has it, not your unsaved edits.
+**Run** calls the routine as the database has it, not your unsaved edits. To go through it line by line, use the [debugger](/docs/debugger).
 
 ### Save a change
 

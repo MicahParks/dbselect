@@ -172,6 +172,7 @@ var support = []engine.Support{
 	engine.TierTwo(dbselectv1.Capability_CAPABILITY_ALTER_SEQUENCES),
 	engine.TierTwo(dbselectv1.Capability_CAPABILITY_ROUTINES),
 	engine.TierTwo(dbselectv1.Capability_CAPABILITY_RUN_ROUTINES),
+	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_DEBUG_ROUTINES, "a function of ClickHouse's is one expression"),
 	engine.TierTwo(dbselectv1.Capability_CAPABILITY_ALTER_ROUTINES),
 	engine.TierTwo(dbselectv1.Capability_CAPABILITY_DEPENDENCIES),
 }

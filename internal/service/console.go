@@ -10,6 +10,7 @@ import (
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
 	"github.com/MicahParks/dbselect/gen/dbselect/v1/dbselectv1connect"
+	"github.com/MicahParks/dbselect/internal/config"
 	"github.com/MicahParks/dbselect/internal/engine"
 	"github.com/MicahParks/dbselect/internal/session"
 )
@@ -62,8 +63,10 @@ func (s *Service) ExecuteQuery(ctx context.Context, req *dbselectv1.ExecuteQuery
 }
 
 // maxRows is how many rows of a result set a run returns: what was asked, up to the setting.
-func (s *Service) maxRows(asked uint32) int {
-	limit := s.store.Config().MaxQueryRows
+func (s *Service) maxRows(asked uint32) int { return capRows(s.store, asked) }
+
+func capRows(store *config.Store, asked uint32) int {
+	limit := store.Config().MaxQueryRows
 	if n := int(asked); n > 0 && n < limit {
 		return n
 	}

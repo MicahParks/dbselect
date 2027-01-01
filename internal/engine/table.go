@@ -87,6 +87,7 @@ var Features = []Feature{
 	{ID: "routines", Group: "Structure", Label: "Open a function's or a procedure's source", Capability: dbselectv1.Capability_CAPABILITY_ROUTINES},
 	{ID: "run_routines", Group: "Structure", Label: "Run a function or a procedure from a form", Capability: dbselectv1.Capability_CAPABILITY_RUN_ROUTINES},
 	{ID: "alter_routines", Group: "Structure", Label: "Change a function's or a procedure's source", Capability: dbselectv1.Capability_CAPABILITY_ALTER_ROUTINES},
+	{ID: "debug_routines", Group: "Structure", Label: "Step through a function or a procedure, with breakpoints and its variables", Capability: dbselectv1.Capability_CAPABILITY_DEBUG_ROUTINES},
 	{ID: "dependencies", Group: "Structure", Label: "What uses a table, a column, a view, or a routine, and what a drop does to it", Capability: dbselectv1.Capability_CAPABILITY_DEPENDENCIES},
 	{ID: "er_diagram", Group: "Structure", Label: "An ER diagram of a schema", Capability: dbselectv1.Capability_CAPABILITY_ER_DIAGRAM},
 	{ID: "schema_document", Group: "Structure", Label: "Document schemas as an HTML page or Markdown", Capability: dbselectv1.Capability_CAPABILITY_SCHEMA_DOCUMENT},

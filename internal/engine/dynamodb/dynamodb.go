@@ -134,6 +134,7 @@ var support = []engine.Support{
 	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_ALTER_SEQUENCES, "DynamoDB has no sequences"),
 	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_ROUTINES, "DynamoDB has no stored procedures"),
 	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_RUN_ROUTINES, "DynamoDB has no stored procedures"),
+	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_DEBUG_ROUTINES, "DynamoDB has no stored procedures"),
 	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_ALTER_ROUTINES, "DynamoDB has no stored procedures"),
 	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_DEPENDENCIES, "a DynamoDB table refers to nothing else"),
 }

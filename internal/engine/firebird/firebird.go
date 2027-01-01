@@ -146,6 +146,7 @@ var support = []engine.Support{
 	engine.TierTwo(dbselectv1.Capability_CAPABILITY_ALTER_SEQUENCES),
 	engine.TierTwo(dbselectv1.Capability_CAPABILITY_ROUTINES),
 	engine.TierTwo(dbselectv1.Capability_CAPABILITY_RUN_ROUTINES),
+	engine.None(dbselectv1.Capability_CAPABILITY_DEBUG_ROUTINES, "the server has no debugger"),
 	engine.TierTwo(dbselectv1.Capability_CAPABILITY_ALTER_ROUTINES),
 	engine.TierTwo(dbselectv1.Capability_CAPABILITY_DEPENDENCIES),
 }

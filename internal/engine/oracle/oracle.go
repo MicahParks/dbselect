@@ -155,6 +155,7 @@ var support = []engine.Support{
 	engine.Full(dbselectv1.Capability_CAPABILITY_ALTER_SEQUENCES, "Restart with from Oracle 18c on"),
 	engine.Full(dbselectv1.Capability_CAPABILITY_ROUTINES, "packages and their bodies too; a wrapped one shows no source"),
 	engine.Partial(dbselectv1.Capability_CAPABILITY_RUN_ROUTINES, "records, collections, and objects take no value, and show none; a read-only connection runs no routine, since one can turn the session's READ_ONLY off"),
+	engine.Partial(dbselectv1.Capability_CAPABILITY_DEBUG_ROUTINES, "DBMS_DEBUG, which Oracle deprecates and keeps; a routine is compiled for it first, and the login needs DEBUG CONNECT SESSION"),
 	engine.Full(dbselectv1.Capability_CAPABILITY_ALTER_ROUTINES, "one that does not compile is saved, as Oracle keeps it, with its errors shown"),
 	engine.Full(dbselectv1.Capability_CAPABILITY_DEPENDENCIES, "as Oracle records it, by object; which column a view, a trigger, or a routine uses is read from its source"),
 }

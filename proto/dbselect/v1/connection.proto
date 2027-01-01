@@ -130,6 +130,8 @@ enum Capability {
   CAPABILITY_DEPENDENCIES = 43;
   // One statement that reads, run on many databases at once: RunOnMany.
   CAPABILITY_RUN_ON_MANY = 46;
+  // Running a routine step by step, with breakpoints and its variables: DebugService.
+  CAPABILITY_DEBUG_ROUTINES = 47;
 }
 
 // Support is how much of a capability an engine has.

@@ -1,0 +1,527 @@
+edition = "2024";
+
+package dbselect.v1;
+
+import "dbselect/v1/dbselect_service.proto";
+import "dbselect/v1/result.proto";
+import "dbselect/v1/routine.proto";
+import "google/protobuf/duration.proto";
+import "google/protobuf/timestamp.proto";
+
+// DebugService runs a routine step by step on the server, on an engine with CAPABILITY_DEBUG_ROUTINES. A run lives as
+// long as its StartDebug stream: a closed tab, a lost network, and a killed app end it, and what it wrote is rolled
+// back. The other calls name it by debug_id, and are refused with failed_precondition where its state does not take
+// them.
+service DebugService {
+  // CheckDebug says before anything starts what stands in the way of debugging a call and what puts it right, what the
+  // call would lock, and what no rollback takes back. It changes nothing.
+  rpc CheckDebug(CheckDebugRequest) returns (CheckDebugResponse);
+  // GetDebugSource reads a unit's source and the lines a breakpoint may stand on.
+  rpc GetDebugSource(GetDebugSourceRequest) returns (GetDebugSourceResponse);
+  // PrepareDebug changes units so that they can be debugged, or puts them back as they were: Oracle compiles them.
+  // Nothing else of this service changes an object of the customer's.
+  rpc PrepareDebug(PrepareDebugRequest) returns (PrepareDebugResponse);
+  // StartDebug starts the call on connections of its own and streams what becomes of it. Its last event is ended.
+  rpc StartDebug(StartDebugRequest) returns (stream StartDebugResponse);
+  // ResumeDebug lets a paused run go on. The stream tells where it stops next.
+  rpc ResumeDebug(ResumeDebugRequest) returns (ResumeDebugResponse);
+  // SetDebugBreakpoints replaces the run's breakpoints. While the routine runs they wait for its next stop.
+  rpc SetDebugBreakpoints(SetDebugBreakpointsRequest) returns (SetDebugBreakpointsResponse);
+  // ListDebugVariables reads a frame's variables, or what one of them holds, while the run is paused.
+  rpc ListDebugVariables(ListDebugVariablesRequest) returns (ListDebugVariablesResponse);
+  // GetDebugVariable reads one variable by its path, which the customer may type unless
+  // DebugSupport.typed_paths_unsupported says why not.
+  rpc GetDebugVariable(GetDebugVariableRequest) returns (GetDebugVariableResponse);
+  rpc SetDebugVariable(SetDebugVariableRequest) returns (SetDebugVariableResponse);
+  // GetDebugHolds reads from the server what the run's session holds now, while it runs too.
+  rpc GetDebugHolds(GetDebugHoldsRequest) returns (GetDebugHoldsResponse);
+  // ExtendDebug gives a paused or a returned run its whole time again.
+  rpc ExtendDebug(ExtendDebugRequest) returns (ExtendDebugResponse);
+  // EndDebug ends the run, and answers once it has ended: a routine that returned has what it wrote kept or rolled
+  // back, and any other is stopped and rolled back.
+  rpc EndDebug(EndDebugRequest) returns (EndDebugResponse);
+}
+
+enum DebugUnitKind {
+  DEBUG_UNIT_KIND_UNSPECIFIED = 0;
+  // ROUTINE is a function, a procedure, or a package, by RoutineDetails.id.
+  DEBUG_UNIT_KIND_ROUTINE = 1;
+  // TRIGGER is a trigger with code of its own, by its name. PostgreSQL's calls a function, which is the unit.
+  DEBUG_UNIT_KIND_TRIGGER = 2;
+  // TYPE is the body of an object type, by its name.
+  DEBUG_UNIT_KIND_TYPE = 3;
+}
+
+// DebugUnit is code of the database's that a breakpoint may stand in. A packaged routine's is its package's body.
+message DebugUnit {
+  DebugUnitKind kind = 1;
+  string schema = 2;
+  string id = 3;
+  // part is BODY for a package's body, else SOURCE.
+  RoutinePart part = 4;
+  // name is the unit as it is shown. A request need not give it.
+  string name = 5;
+}
+
+message DebugSource {
+  DebugUnit unit = 1;
+  // source is the text every line of this service counts in, from 1: RoutineDetails.source or body, as GetRoutine
+  // reads it, or the statement that makes the trigger.
+  string source = 2;
+  // unreadable says why source is empty.
+  string unreadable = 3;
+  // lines are those a breakpoint may stand on, in order.
+  repeated uint32 lines = 4;
+  // undebuggable says why the unit as it is takes no breakpoint and shows no variable. PrepareDebug puts that right
+  // where preparable is set.
+  string undebuggable = 5;
+  bool preparable = 6;
+}
+
+// DebugCall is what is debugged.
+message DebugCall {
+  oneof what {
+    DebugRoutineCall routine = 1;
+    // statement is one statement of the customer's, whose triggers and routines are debugged. Where
+    // DebugSupport.statement_unsupported is not empty there is none.
+    string statement = 2;
+  }
+}
+
+// DebugRoutineCall is RunRoutine's.
+message DebugRoutineCall {
+  string schema = 1;
+  string id = 2;
+  repeated ArgumentValue values = 3;
+}
+
+// DebugSupport is what the engine's debugger cannot do, each empty where it can and else why not, for a control to
+// say before it is used.
+message DebugSupport {
+  string statement_unsupported = 1;
+  string stop_on_exceptions_unsupported = 2;
+  string typed_paths_unsupported = 3;
+  string set_variable_unsupported = 4;
+  string step_out_unsupported = 5;
+  // caller_variables_unsupported is a debugger that reads the innermost frame's variables alone.
+  string caller_variables_unsupported = 6;
+}
+
+message DebugProblem {
+  // blocks is a problem StartDebug refuses the call for.
+  bool blocks = 1;
+  string message = 2;
+  // fix is what puts it right, in words, and statement the SQL, for whoever may run it. Empty where nothing does.
+  string fix = 3;
+  string statement = 4;
+  // unit is the one the problem is about, and prepare a problem PrepareDebug puts right.
+  DebugUnit unit = 5;
+  bool prepare = 6;
+}
+
+// DebugTable is a table the call would lock.
+message DebugTable {
+  string schema = 1;
+  string name = 2;
+  // writes are the verbs the source uses on it: INSERT, UPDATE, DELETE, MERGE, SELECT FOR UPDATE, LOCK, TRUNCATE.
+  repeated string writes = 3;
+  // unit is where.
+  DebugUnit unit = 4;
+}
+
+message CheckDebugRequest {
+  string connection_id = 1;
+  DebugCall call = 2;
+}
+
+message CheckDebugResponse {
+  repeated DebugProblem problems = 1;
+  DebugSupport support = 2;
+  // tables are those the source of the routine, and of what it calls, writes to or locks, and more_tables says why there
+  // may be others: SQL it builds as it runs, or source that cannot be read.
+  repeated DebugTable tables = 3;
+  string more_tables = 4;
+  // not_undone is what a rollback would leave: a COMMIT in the source, an autonomous transaction, a sequence's numbers.
+  repeated string not_undone = 5;
+  // commits_itself is a procedure that ends its own transactions, on an engine that lets none do so inside ours. It
+  // runs only with StartDebugRequest.no_transaction, and there is then nothing to keep or to roll back at its end.
+  bool commits_itself = 6;
+  // pause_limit is how long a run may stand paused before it is ended: shorter on a connection that confirms writes.
+  // max_pause_limit is the longest a request may ask for.
+  google.protobuf.Duration pause_limit = 7;
+  google.protobuf.Duration max_pause_limit = 8;
+  // abandoned_limit is how long the server goes on holding a run whose app was killed or lost its network.
+  google.protobuf.Duration abandoned_limit = 9;
+  // connections is how many of the server's the run takes.
+  uint32 connections = 10;
+  // prepared are the schema's units that PrepareDebug changed and that were not put back, by this app or another.
+  repeated DebugUnit prepared = 11;
+}
+
+message GetDebugSourceRequest {
+  string connection_id = 1;
+  DebugUnit unit = 2;
+}
+
+message GetDebugSourceResponse {
+  DebugSource source = 1;
+}
+
+message PrepareDebugRequest {
+  string connection_id = 1;
+  repeated DebugUnit units = 2;
+  // put_back gives the units the settings they had before PrepareDebug changed them.
+  bool put_back = 3;
+  // validate_only returns the statements and what they do, and changes nothing (AIP-163).
+  bool validate_only = 4;
+}
+
+message PrepareDebugResponse {
+  repeated string statements = 1;
+  // effects are what the statements do beyond their purpose: the objects they make invalid, the sessions that lose a
+  // package's state.
+  repeated string effects = 2;
+}
+
+// DebugBreakpoint is a place to stop at.
+message DebugBreakpoint {
+  // id is the client's.
+  string id = 1;
+  DebugUnit unit = 2;
+  uint32 line = 3;
+  // disabled keeps the breakpoint and does not stop at it.
+  bool disabled = 4;
+
+  // What became of it, in an answer alone.
+  DebugBreakpointState state = 5;
+  // why says why it was moved or refused.
+  string why = 6;
+
+  // condition is what must hold for the run to stop there. Unset, it stops each time.
+  DebugCondition condition = 7;
+}
+
+// DebugCondition compares one variable of the innermost frame with one value. The app judges it each time the run comes
+// by, and no text of it reaches the server: the run stands for as long as reading the variable takes. As in SQL, a
+// comparison with NULL never holds.
+message DebugCondition {
+  // path is GetDebugVariable's, or a variable's name where the frame has one of that name alone.
+  string path = 1;
+  DebugComparison comparison = 2;
+  // value is in the form DebugVariable.value shows, without quotes, and is read as the variable's type. A test for NULL
+  // has none.
+  string value = 3;
+}
+
+enum DebugComparison {
+  DEBUG_COMPARISON_UNSPECIFIED = 0;
+  DEBUG_COMPARISON_EQUAL = 1;
+  DEBUG_COMPARISON_NOT_EQUAL = 2;
+  // LESS and the others that order take a number, a date or time, and bytes: the order of texts is the database's.
+  DEBUG_COMPARISON_LESS = 3;
+  DEBUG_COMPARISON_LESS_OR_EQUAL = 4;
+  DEBUG_COMPARISON_GREATER = 5;
+  DEBUG_COMPARISON_GREATER_OR_EQUAL = 6;
+  DEBUG_COMPARISON_IS_NULL = 7;
+  DEBUG_COMPARISON_IS_NOT_NULL = 8;
+}
+
+enum DebugBreakpointState {
+  DEBUG_BREAKPOINT_STATE_UNSPECIFIED = 0;
+  DEBUG_BREAKPOINT_STATE_SET = 1;
+  // MOVED is set on the next line that takes one, which line now names.
+  DEBUG_BREAKPOINT_STATE_MOVED = 2;
+  DEBUG_BREAKPOINT_STATE_REFUSED = 3;
+  // PENDING is set at the run's next stop: a breakpoint is set only while it is paused.
+  DEBUG_BREAKPOINT_STATE_PENDING = 4;
+}
+
+message StartDebugRequest {
+  string connection_id = 1;
+  // debug_id is chosen by the client, and names the run in every other call.
+  string debug_id = 2;
+  DebugCall call = 3;
+  repeated DebugBreakpoint breakpoints = 4;
+  bool stop_on_exceptions = 5;
+  // stop_at_start stops on the routine's first line too, whatever the breakpoints.
+  bool stop_at_start = 6;
+  // pause_limit is CheckDebugResponse's where unset.
+  google.protobuf.Duration pause_limit = 7;
+  // max_rows is RunRoutineRequest's.
+  uint32 max_rows = 8;
+  // writes_confirmed is RunRoutineRequest's: without it a connection that confirms writes refuses the run with
+  // WritesNeedConfirming, and the client asks, naming CheckDebugResponse.tables.
+  bool writes_confirmed = 9;
+  // no_transaction is CheckDebugResponse.commits_itself's.
+  bool no_transaction = 10;
+}
+
+message StartDebugResponse {
+  oneof event {
+    DebugStarted started = 1;
+    DebugPaused paused = 2;
+    DebugRunning running = 3;
+    // message is a line the routine printed. An engine that sends none as it runs sends them at its next stop.
+    string message = 4;
+    // run is the call as one statement of a run, RunRoutineResponse's: its result sets, and its end.
+    ExecuteQueryResponse run = 5;
+    RoutineOutputs outputs = 6;
+    // breakpoints are all the run's, sent when those that were pending are set.
+    DebugBreakpoints breakpoints = 7;
+    DebugReturned returned = 8;
+    DebugEnded ended = 9;
+  }
+}
+
+// DebugStarted is a run that takes the other calls. Its routine has not begun: paused or running follows.
+message DebugStarted {
+  repeated DebugBreakpoint breakpoints = 1;
+}
+
+message DebugBreakpoints {
+  repeated DebugBreakpoint breakpoints = 1;
+}
+
+enum DebugPauseReason {
+  DEBUG_PAUSE_REASON_UNSPECIFIED = 0;
+  // START is the routine's first line.
+  DEBUG_PAUSE_REASON_START = 1;
+  DEBUG_PAUSE_REASON_BREAKPOINT = 2;
+  DEBUG_PAUSE_REASON_STEP = 3;
+  // EXCEPTION is an exception just raised, before any handler.
+  DEBUG_PAUSE_REASON_EXCEPTION = 4;
+}
+
+message DebugPaused {
+  DebugPauseReason reason = 1;
+  // frames are the call stack, the innermost first. The app's own call of the routine is left out.
+  repeated DebugFrame frames = 2;
+  // breakpoint_ids are those of the line it stopped at, but for one whose condition does not hold.
+  repeated string breakpoint_ids = 3;
+  // exception is EXCEPTION's.
+  QueryError exception = 4;
+  // end_time is when the run is ended and rolled back, unless it is resumed or extended before.
+  google.protobuf.Timestamp end_time = 5;
+  // refused says why the step last asked for was not taken: the run stands where it stood.
+  string refused = 6;
+  // unjudged are the breakpoints it stopped at because their condition could not be judged.
+  repeated DebugUnjudged unjudged = 7;
+}
+
+message DebugUnjudged {
+  string breakpoint_id = 1;
+  string why = 2;
+}
+
+message DebugFrame {
+  // index names the frame in a request: 0 is the innermost.
+  uint32 index = 1;
+  // unit is unset where the code is no object of the database's, as a block of the customer's is, and source is then its
+  // text where the server gives it.
+  DebugUnit unit = 2;
+  string source = 3;
+  // name is the routine the frame is in, a package's or a nested one too.
+  string name = 4;
+  // line is the unit's DebugSource's, or source's; zero where the server does not say it.
+  uint32 line = 5;
+  // variables_unreadable says why ListDebugVariables reads none of this frame.
+  string variables_unreadable = 6;
+}
+
+// DebugRunning follows each resume, and comes again when a field of it changes: every two seconds at most, and before
+// the event that ends the running.
+message DebugRunning {
+  // waiting says which session holds the lock the routine waits for, and is empty while it waits for none.
+  string waiting = 1;
+  // passed is how often the routine came by a breakpoint whose condition did not hold, since it was last resumed.
+  uint32 passed = 2;
+}
+
+// DebugReturned is a routine that ran to its end, its transaction still open. EndDebug keeps what it wrote or rolls it
+// back.
+message DebugReturned {
+  // wrote is false where the server says the transaction changed nothing.
+  bool wrote = 1;
+  // not_undone is what a rollback leaves now.
+  repeated string not_undone = 2;
+  // end_time is when it is rolled back if nothing is chosen.
+  google.protobuf.Timestamp end_time = 3;
+}
+
+enum DebugEndReason {
+  DEBUG_END_REASON_UNSPECIFIED = 0;
+  // RETURNED is a routine that ran to its end.
+  DEBUG_END_REASON_RETURNED = 1;
+  // FAILED is one an exception ended: error says which, and frames where.
+  DEBUG_END_REASON_FAILED = 2;
+  // STOPPED is one EndDebug ended before its end.
+  DEBUG_END_REASON_STOPPED = 3;
+  // TIMED_OUT is one left paused, or returned, past its limit.
+  DEBUG_END_REASON_TIMED_OUT = 4;
+  // LOST is one whose connection the server or the network ended.
+  DEBUG_END_REASON_LOST = 5;
+}
+
+message DebugEnded {
+  DebugEndReason reason = 1;
+  // kept is what the routine wrote, committed. It is otherwise rolled back, but for not_undone.
+  bool kept = 2;
+  repeated string not_undone = 3;
+  QueryError error = 4;
+  repeated DebugFrame frames = 5;
+  // left is what the run could not take off the server yet, and when that goes: a session that waits for another's lock.
+  // Empty where nothing is left.
+  string left = 6;
+}
+
+enum DebugStep {
+  DEBUG_STEP_UNSPECIFIED = 0;
+  // CONTINUE runs to the next breakpoint, or to the end.
+  DEBUG_STEP_CONTINUE = 1;
+  DEBUG_STEP_INTO = 2;
+  DEBUG_STEP_OVER = 3;
+  // OUT runs until the frame has returned.
+  DEBUG_STEP_OUT = 4;
+}
+
+message ResumeDebugRequest {
+  string connection_id = 1;
+  string debug_id = 2;
+  DebugStep step = 3;
+}
+
+message ResumeDebugResponse {}
+
+message SetDebugBreakpointsRequest {
+  string connection_id = 1;
+  string debug_id = 2;
+  // breakpoints are all the run is to have.
+  repeated DebugBreakpoint breakpoints = 3;
+  bool stop_on_exceptions = 4;
+}
+
+message SetDebugBreakpointsResponse {
+  repeated DebugBreakpoint breakpoints = 1;
+}
+
+enum DebugVariableScope {
+  DEBUG_VARIABLE_SCOPE_UNSPECIFIED = 0;
+  DEBUG_VARIABLE_SCOPE_ARGUMENT = 1;
+  DEBUG_VARIABLE_SCOPE_LOCAL = 2;
+  // PACKAGE is a package's own variable, whose value lasts as long as the session.
+  DEBUG_VARIABLE_SCOPE_PACKAGE = 3;
+  // ROW is a trigger's row, before or after.
+  DEBUG_VARIABLE_SCOPE_ROW = 4;
+}
+
+message DebugVariable {
+  // path names the variable within its frame, in the engine's own form: two of one name, an inner block's and an
+  // outer's, have two.
+  string path = 1;
+  string name = 2;
+  DebugVariableScope scope = 3;
+  // declared_line is where it is declared, zero where that is not known.
+  uint32 declared_line = 4;
+  string data_type = 5;
+  TypeCategory category = 6;
+  // value is unset where unshown says why there is none to show. cut is a value of which only the start is here.
+  Cell value = 7;
+  string unshown = 8;
+  bool cut = 9;
+  // expandable is a record, a collection, or an object that ListDebugVariables reads by path. count is a collection's
+  // elements, zero for a record.
+  bool expandable = 10;
+  uint32 count = 11;
+  // unsettable says why SetDebugVariable does not set it.
+  string unsettable = 12;
+}
+
+message ListDebugVariablesRequest {
+  string connection_id = 1;
+  string debug_id = 2;
+  uint32 frame = 3;
+  // path is the variable whose parts are read; empty reads the frame's own variables.
+  string path = 4;
+  // page_size is 100 where zero, and 1,000 at most.
+  uint32 page_size = 5;
+  string page_token = 6;
+}
+
+message ListDebugVariablesResponse {
+  repeated DebugVariable variables = 1;
+  string next_page_token = 2;
+  // incomplete says why there may be variables not listed here.
+  string incomplete = 3;
+}
+
+message GetDebugVariableRequest {
+  string connection_id = 1;
+  string debug_id = 2;
+  uint32 frame = 3;
+  string path = 4;
+}
+
+message GetDebugVariableResponse {
+  DebugVariable variable = 1;
+}
+
+message SetDebugVariableRequest {
+  string connection_id = 1;
+  string debug_id = 2;
+  uint32 frame = 3;
+  string path = 4;
+  // value is one value as a result shows it, or NULL, and never an expression.
+  Cell value = 5;
+}
+
+message SetDebugVariableResponse {
+  // variable is as the server has it after the change.
+  DebugVariable variable = 1;
+}
+
+message GetDebugHoldsRequest {
+  string connection_id = 1;
+  string debug_id = 2;
+}
+
+message GetDebugHoldsResponse {
+  // transaction is a transaction that has changed or locked something.
+  bool transaction = 1;
+  repeated DebugLock locks = 2;
+  // unreadable says why the locks are not known, and statement is the GRANT that lets this login read them.
+  string unreadable = 3;
+  string statement = 4;
+}
+
+// DebugLock is a lock the run's session holds.
+message DebugLock {
+  // schema and name are the object's, empty for a lock on none.
+  string schema = 1;
+  string name = 2;
+  // what says the lock in a person's words: "rows it changed".
+  string what = 3;
+  // mode is the server's own word for it.
+  string mode = 4;
+  // waiting are the sessions that wait for it now.
+  uint32 waiting = 5;
+}
+
+message ExtendDebugRequest {
+  string connection_id = 1;
+  string debug_id = 2;
+}
+
+message ExtendDebugResponse {
+  google.protobuf.Timestamp end_time = 1;
+}
+
+message EndDebugRequest {
+  string connection_id = 1;
+  string debug_id = 2;
+  // keep commits what a routine that returned wrote. Without it, and for any other run, it is rolled back.
+  bool keep = 3;
+}
+
+message EndDebugResponse {
+  DebugEnded ended = 1;
+}

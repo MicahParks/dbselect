@@ -32,12 +32,36 @@ func (r *Runner) RunRoutine(ctx context.Context, c engine.RoutineCall, readOnly 
 	if readOnly && r.kit.ReadOnly == nil {
 		return fmt.Errorf("%w a read-only call", engine.ErrUnsupported)
 	}
-	opened, err := r.dial(ctx, r.kit.OpenConsole)
+	held, err := r.HoldRoutine(ctx)
 	if err != nil {
 		return err
 	}
-	defer opened.Close()
+	defer held.Close()
+	return held.Run(ctx, c, readOnly, send, call)
+}
 
+// HeldRoutine is a connection of its own for one routine's call, which stays open after it with its transaction.
+type HeldRoutine struct {
+	r      *Runner
+	opened *console
+}
+
+// HoldRoutine opens a connection as a console's. Close rolls back what its call left open.
+func (r *Runner) HoldRoutine(ctx context.Context) (*HeldRoutine, error) {
+	opened, err := r.dial(ctx, r.kit.OpenConsole)
+	if err != nil {
+		return nil, err
+	}
+	return &HeldRoutine{r: r, opened: opened}, nil
+}
+
+func (h *HeldRoutine) Conn() *sql.Conn { return h.opened.conn }
+
+func (h *HeldRoutine) Close() { h.opened.Close() }
+
+// Run is RunRoutine on the connection, which it leaves open.
+func (h *HeldRoutine) Run(ctx context.Context, c engine.RoutineCall, readOnly bool, send engine.SendRoutine, call func(ctx context.Context, run *RoutineRun) (tag string, err error)) error {
+	r, opened := h.r, h.opened
 	qctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	running := engine.NewRunning(cancel)

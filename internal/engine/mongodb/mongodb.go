@@ -163,6 +163,7 @@ var support = []engine.Support{
 	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_ALTER_SEQUENCES, "MongoDB has no sequences"),
 	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_ROUTINES, "MongoDB has no stored procedures"),
 	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_RUN_ROUTINES, "MongoDB has no stored procedures"),
+	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_DEBUG_ROUTINES, "MongoDB has no stored procedures"),
 	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_ALTER_ROUTINES, "MongoDB has no stored procedures"),
 	engine.TierTwo(dbselectv1.Capability_CAPABILITY_DEPENDENCIES),
 }

@@ -219,6 +219,8 @@ const (
 	Capability_CAPABILITY_DEPENDENCIES Capability = 43
 	// One statement that reads, run on many databases at once: RunOnMany.
 	Capability_CAPABILITY_RUN_ON_MANY Capability = 46
+	// Running a routine step by step, with breakpoints and its variables: DebugService.
+	Capability_CAPABILITY_DEBUG_ROUTINES Capability = 47
 )
 
 // Enum value maps for Capability.
@@ -270,6 +272,7 @@ var (
 		34: "CAPABILITY_INDEX_REPORT",
 		43: "CAPABILITY_DEPENDENCIES",
 		46: "CAPABILITY_RUN_ON_MANY",
+		47: "CAPABILITY_DEBUG_ROUTINES",
 	}
 	Capability_value = map[string]int32{
 		"CAPABILITY_UNSPECIFIED":        0,
@@ -318,6 +321,7 @@ var (
 		"CAPABILITY_INDEX_REPORT":       34,
 		"CAPABILITY_DEPENDENCIES":       43,
 		"CAPABILITY_RUN_ON_MANY":        46,
+		"CAPABILITY_DEBUG_ROUTINES":     47,
 	}
 )
 
@@ -6461,7 +6465,7 @@ const file_dbselect_v1_connection_proto_rawDesc = "" +
 	"\x0fENGINE_DYNAMODB\x10\x10\x12\x10\n" +
 	"\fENGINE_FILES\x10\x11\x12\x11\n" +
 	"\rENGINE_ACCESS\x10\x12\x12\x11\n" +
-	"\rENGINE_ACROSS\x10\x13*\xc8\n" +
+	"\rENGINE_ACROSS\x10\x13*\xe7\n" +
 	"\n" +
 	"\n" +
 	"Capability\x12\x1a\n" +
@@ -6511,7 +6515,8 @@ const file_dbselect_v1_connection_proto_rawDesc = "" +
 	"\x1bCAPABILITY_QUERY_PARAMETERS\x10#\x12\x1b\n" +
 	"\x17CAPABILITY_INDEX_REPORT\x10\"\x12\x1b\n" +
 	"\x17CAPABILITY_DEPENDENCIES\x10+\x12\x1a\n" +
-	"\x16CAPABILITY_RUN_ON_MANY\x10.*w\n" +
+	"\x16CAPABILITY_RUN_ON_MANY\x10.\x12\x1d\n" +
+	"\x19CAPABILITY_DEBUG_ROUTINES\x10/*w\n" +
 	"\aSupport\x12\x17\n" +
 	"\x13SUPPORT_UNSPECIFIED\x10\x00\x12\x10\n" +
 	"\fSUPPORT_FULL\x10\x01\x12\x13\n" +

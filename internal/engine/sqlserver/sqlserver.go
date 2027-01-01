@@ -156,6 +156,7 @@ var support = []engine.Support{
 	engine.Full(dbselectv1.Capability_CAPABILITY_ALTER_SEQUENCES, ""),
 	engine.Full(dbselectv1.Capability_CAPABILITY_ROUTINES, "an encrypted one, and one written in .NET, shows no source"),
 	engine.Partial(dbselectv1.Capability_CAPABILITY_RUN_ROUTINES, "a table-valued parameter takes no rows, and a cursor handed back is not read"),
+	engine.None(dbselectv1.Capability_CAPABILITY_DEBUG_ROUTINES, "not built for this database"),
 	engine.Full(dbselectv1.Capability_CAPABILITY_ALTER_ROUTINES, "by ALTER, which keeps its permissions"),
 	engine.Full(dbselectv1.Capability_CAPABILITY_DEPENDENCIES, "from SQL Server's own record, columns included; a routine's ALTER TABLE or CREATE INDEX, which it doesn't record, is found in its source"),
 }

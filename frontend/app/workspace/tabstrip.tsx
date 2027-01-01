@@ -41,10 +41,13 @@ import { changesLabel, tableId, useChangedTables } from "~/table/store";
 import { TestDataMark } from "~/test-data/mark";
 import { readRecipe, yours } from "~/test-data/model";
 import { fillingIn, forgetTestData } from "~/test-data/store";
+import { debuggingTab, debugs, stoppedSays, useDebugging } from "~/debug/store";
+import { DebugMark } from "~/debug/tab-mark";
 import { closeConsole, isOpen, useTransactions } from "./consoles";
 import { chartIcons, dashboardIcon } from "./chart-list";
 import { useWorkspace } from "./context";
 import { hrefAfter, type Tab, tabHref, tabShown, tabTitle as titleOf, useTabs } from "./store";
+import { tabPlace } from "./tab-place";
 
 const icons = {
   query: faTerminal,
@@ -79,6 +82,8 @@ export function TabStrip() {
       .join(" "),
   ).split(" ");
   const transactions = useTransactions(connection.id);
+  // The strip is drawn again as a debugger starts or ends, so what a close asks is true of it.
+  useDebugging(connection.id);
   const navigate = useNavigate();
   const location = useLocation();
   const [closing, setClosing] = useState<Tab | null>(null);
@@ -120,6 +125,9 @@ export function TabStrip() {
     if (tab.kind === "test-data") {
       forgetTestData(connection.id, tab.id);
     }
+    if (tab.kind === "routine") {
+      void debugs.close(tabPlace(connection.id, tab.id));
+    }
     return next;
   };
   const visit = (tab: Tab | undefined) =>
@@ -142,7 +150,9 @@ export function TabStrip() {
     isOpen(transactions.get(tab.id)) ||
     syncs(tab) ||
     unsavedSource(tab) ||
+    debuggingTab(connection.id, tab.id) !== undefined ||
     planned(tab) > 0;
+  const stopping = closing ? debuggingTab(connection.id, closing.id) : undefined;
   const close = (tab: Tab) => {
     if (holds(tab)) {
       setClosing(tab);
@@ -234,6 +244,7 @@ export function TabStrip() {
               {isOpen(transactions.get(tab.id)) && (
                 <TransactionMark failed={transactions.get(tab.id) === TransactionState.FAILED} />
               )}
+              {tab.kind === "routine" && <DebugMark connectionId={connection.id} tabId={tab.id} />}
               {tab.kind === "dump" && <NotUnderstoodCount />}
               {tab.kind === "convert" && (
                 <ConvertMark connectionId={connection.id} tabId={tab.id} />
@@ -310,9 +321,11 @@ export function TabStrip() {
               ? "Stop the sync and close"
               : closing?.kind === "convert"
                 ? "Stop and close"
-                : closing?.kind === "routine"
-                  ? "Discard edits"
-                  : "Discard and close"
+                : stopping
+                  ? "Stop and close"
+                  : closing?.kind === "routine"
+                    ? "Discard edits"
+                    : "Discard and close"
         }
         onConfirm={() => {
           if (closing?.kind === "table" || closing?.kind === "sequence") {
@@ -333,9 +346,11 @@ export function TabStrip() {
               ? "This compare is writing rows to its target. Closing the tab stops the sync: it is one transaction, rolled back unless it has ended."
               : closing?.kind === "convert"
                 ? "Closing the tab stops the conversion. Finished tables stay in the target. The table being copied is dropped."
-                : closing?.kind === "routine"
-                  ? "What you typed over its source is not saved, and will be lost. The routine in the database is not changed."
-                  : `${closing ? changesLabel(pendingOf(closing)) : "Pending changes"} of this ${closing?.kind === "sequence" ? "sequence" : "table"} will be lost. The database is not changed.`}
+                : stopping
+                  ? stoppedSays(stopping)
+                  : closing?.kind === "routine"
+                    ? "What you typed over its source is not saved, and will be lost. The routine in the database is not changed."
+                    : `${closing ? changesLabel(pendingOf(closing)) : "Pending changes"} of this ${closing?.kind === "sequence" ? "sequence" : "table"} will be lost. The database is not changed.`}
         </p>
       </ConfirmDialog>
       <CloseTestData

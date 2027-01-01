@@ -205,6 +205,7 @@ var support = []engine.Support{
 	engine.NotApplicable(dbselectv1.Capability_CAPABILITY_ALTER_SEQUENCES, "MySQL has no sequences"),
 	engine.Full(dbselectv1.Capability_CAPABILITY_ROUTINES, "for a login that may read it: its definer, or one with SHOW_ROUTINE"),
 	engine.Full(dbselectv1.Capability_CAPABILITY_RUN_ROUTINES, ""),
+	engine.None(dbselectv1.Capability_CAPABILITY_DEBUG_ROUTINES, "the server has no debugger"),
 	engine.Partial(dbselectv1.Capability_CAPABILITY_ALTER_ROUTINES, "the routine is dropped and made again, once a copy has shown the source is taken; its grants are put back where the login may read and give them"),
 	engine.Full(dbselectv1.Capability_CAPABILITY_DEPENDENCIES, "the server records foreign keys and what each view reads; a view's columns, triggers, routines, and events are read from their source"),
 }

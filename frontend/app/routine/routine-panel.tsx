@@ -34,6 +34,11 @@ import { TabPanel, Tabs } from "~/components/tabs";
 import { notify } from "~/components/toast";
 import { Toolbar, type ToolbarItem } from "~/components/toolbar";
 import { ViewSwitch } from "~/components/view-switch";
+import { DebugBar } from "~/debug/debug-bar";
+import { DebugRun, Preflight } from "~/debug/debug-panel";
+import { DebugSource } from "~/debug/debug-source";
+import { DebugOutcome, DebugOutput } from "~/debug/outcome";
+import { useRoutineDebug } from "~/debug/use-routine-debug";
 import { canFormat } from "~/editor/format";
 import { SqlEditor, type SqlEditorHandle } from "~/editor/sql-editor";
 import { RoutineKind } from "~/gen/dbselect/v1/catalog_pb";
@@ -75,7 +80,7 @@ import {
   signatureOf,
   valuesOf,
 } from "./call";
-import { RunMessages, RunOutput } from "./run-output";
+import { RunMessages } from "./run-output";
 import { useSaveRoutine } from "./use-save-routine";
 
 type Part = "source" | "body";
@@ -317,19 +322,47 @@ function RoutineView({
       });
     });
   };
-  const execute = () => {
-    if (running || runWhy !== "" || !target) {
-      return;
+  /** ready says whether every argument is filled in as a call needs, and shows the first that is not. */
+  const ready = () => {
+    if (!target) {
+      return false;
     }
     const missing = target.arguments.findIndex((a, i) => fills[i] && fillError(a, fills[i]) !== "");
     if (missing >= 0) {
       setFilled({ id: targetId, fills, checked: true });
       setPicked({ run: run?.queryId, name: "arguments" });
       requestAnimationFrame(() => document.getElementById(`${base}f${missing}`)?.focus());
-      return;
+      return false;
     }
-    start(false);
+    return true;
   };
+  const execute = () => {
+    if (!running && runWhy === "" && !debug.justEnded() && ready()) {
+      start(false);
+    }
+  };
+  const place = tabPlace(connection.id, tab.id);
+  const debug = useRoutineDebug({
+    tabId: tab.id,
+    schema: tab.schema,
+    routineId: tab.routineId,
+    name: target?.name ?? routine.name,
+    part,
+    setPart,
+    held,
+    drafted: draft?.text,
+    target: target && { id: target.id, title: signatureOf(target) },
+    values: () => (target ? valuesOf(target, fills) : []),
+    sql,
+    runWhy,
+    unsaved,
+    ready,
+    show: (name) => setPicked({ run: runs.get(place)?.queryId, name }),
+    watching: wanted === "debugger",
+    runId: run?.queryId,
+    editor,
+  });
+  const debugging = debug.going !== undefined;
 
   const [asking, setAsking] = useState<"discard" | "read" | null>(null);
   const discard = () => {
@@ -488,6 +521,7 @@ function RoutineView({
       variant: unsaved ? "brand" : "neutral",
       appearance: unsaved ? "accent" : "plain",
     },
+    debug.supported ? { ...debug.tool, keep: 8 } : { ...debug.tool, place: "more" },
     { ...actions.format, keep: 4 },
     ...(isPackage
       ? [
@@ -523,6 +557,7 @@ function RoutineView({
 
   const tabs = [
     { name: "arguments", label: "Arguments", count: target?.arguments.length },
+    ...(debug.supported ? [{ name: "debugger", label: "Debugger" }] : []),
     { name: "output", label: "Output" },
     ...results.map((r) => ({
       name: `r${r.result}`,
@@ -550,23 +585,41 @@ function RoutineView({
         {unsaved && <span className="chip chip-highlight">unsaved</span>}
         {invalid && <span className="chip chip-danger">invalid</span>}
       </Head>
-      <Toolbar
-        label="Routine"
-        className="query-toolbar"
-        items={items}
-        end={
-          <QueryStatus
-            waiting={waiting}
-            cancelling={cancelling}
-            onCancel={() => {
-              setCancelling(true);
-              void runs.cancel(tab.id, connection.id);
-            }}
-            settled={running ? undefined : run}
-            fresh={run?.queryId !== found}
-          />
-        }
-      />
+      {debug.going ? (
+        <DebugBar
+          live={debug.going}
+          onShowLocks={() => {
+            setPicked({ run: run?.queryId, name: "debugger" });
+            requestAnimationFrame(() =>
+              document.getElementById("debug-holds")?.scrollIntoView({ block: "nearest" }),
+            );
+          }}
+        />
+      ) : (
+        <Toolbar
+          label="Routine"
+          className="query-toolbar"
+          items={items}
+          end={
+            <QueryStatus
+              waiting={waiting}
+              cancelling={cancelling}
+              onCancel={() => {
+                setCancelling(true);
+                void runs.cancel(tab.id, connection.id);
+              }}
+              settled={running || debug.live?.queryId === run?.queryId ? undefined : run}
+              fresh={run?.queryId !== found}
+            />
+          }
+        />
+      )}
+      <span className="wa-visually-hidden" role="status">
+        {debug.says}
+      </span>
+      {debug.live?.phase === "ended" && (
+        <DebugOutcome live={debug.live} onDismiss={debug.dismiss} />
+      )}
       {failure && (
         <div className="pane-alert">
           <ErrorCallout
@@ -609,7 +662,9 @@ function RoutineView({
         onwa-reposition={own((e) => setSplit((e.currentTarget as WaSplitPanel).position))}
       >
         <div slot="start" className="query-editor">
-          {held === "" && !draft ? (
+          {debug.going ? (
+            <DebugSource live={debug.going} home={debug.unit} onSaid={debug.say} />
+          ) : held === "" && !draft ? (
             <div className="pane-state">
               <EmptyState icon={faFileCode} title="No source to show">
                 {unreadable || "The package has no body."}
@@ -631,11 +686,19 @@ function RoutineView({
               errorMark={failedHere?.mark ?? null}
               readOnly={locked !== ""}
               autoFocus={matchMedia("(pointer: fine)").matches}
+              gutter={debug.gutter}
+              onBreakpoint={debug.onBreakpoint}
+              onBreakpointLines={debug.onBreakpointLines}
             />
           )}
         </div>
         <div slot="end" className="query-results">
-          <section className="results" aria-label="Run" data-busy={waiting} aria-busy={running}>
+          <section
+            className="results"
+            aria-label="Run"
+            data-busy={waiting && !debugging}
+            aria-busy={running && !debugging}
+          >
             <div className="results-strip">
               <Tabs
                 label="Run"
@@ -705,13 +768,44 @@ function RoutineView({
                 />
               )}
             </TabPanel>
+            {debug.supported && (
+              <TabPanel
+                base={base}
+                name="debugger"
+                active={shown === "debugger"}
+                className="results-panel routine-panel debug-panel"
+              >
+                {debug.going ? (
+                  <DebugRun live={debug.going} />
+                ) : (
+                  <Preflight
+                    check={debug.check}
+                    name={target?.name ?? routine.name}
+                    why={debug.why}
+                    limit={debug.limit}
+                    busy={debug.starting}
+                    onLimit={debug.setLimit}
+                    onStart={debug.start}
+                    onPrepare={debug.prepare}
+                    onPutBack={debug.putBack}
+                    onOpenSql={debug.openSql}
+                    onOpenUnit={debug.openPoint}
+                  />
+                )}
+              </TabPanel>
+            )}
             <TabPanel
               base={base}
               name="output"
               active={shown === "output"}
               className="results-panel"
             >
-              <RunOutput run={run} name={target?.name ?? routine.name} onRetry={execute} />
+              <DebugOutput
+                live={debug.live}
+                run={run}
+                name={target?.name ?? routine.name}
+                onRetry={execute}
+              />
             </TabPanel>
             {results.map((r) => (
               <TabPanel

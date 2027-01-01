@@ -283,7 +283,8 @@ span.editor-hint-keys:not(.chip) {
 }
 
 /* The strip is the highlight in both schemes, a slab in light and a tint in dark, so what ends the transaction is inked in the strip's own colors. */
-.query-transaction:not(.failed) wa-button {
+.query-transaction:not(.failed) wa-button,
+.debug-bar[data-waits] .debug-state wa-button {
   --wa-color-fill-loud: var(--db-color-on-highlight);
   --wa-color-on-loud: var(--db-color-highlight);
   --wa-color-on-quiet: var(--db-color-on-highlight);

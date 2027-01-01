@@ -131,14 +131,15 @@ func (c *Conn) sweepImport(now time.Time, idle time.Duration) bool {
 	return true
 }
 
-// Close stops the connection's dump or restore, ends its import and closes its consoles, keeping nothing, and
-// closes its database.
+// Close stops the connection's dump or restore and its debugging, ends its import and closes its consoles, keeping
+// nothing, and closes its database.
 func (c *Conn) Close() {
 	c.Undos.Clear()
 	c.stopToolRun()
 	for _, run := range c.Runs.All() {
 		run.Cancel()
 	}
+	c.Debugs.Close()
 	c.closeConsoles()
 	if o := c.openImport(); o != nil {
 		closing := time.AfterFunc(commitClose, o.close)

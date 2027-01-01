@@ -12,6 +12,7 @@ import (
 
 	"github.com/MicahParks/dbselect/internal/config"
 	"github.com/MicahParks/dbselect/internal/datacompare"
+	"github.com/MicahParks/dbselect/internal/debugger"
 	"github.com/MicahParks/dbselect/internal/engine"
 	"github.com/MicahParks/dbselect/internal/testdata"
 	"github.com/MicahParks/dbselect/internal/undo"
@@ -35,6 +36,8 @@ type Conn struct {
 	Undos undo.Held
 	// Runs are its tabs' runs on many databases, by query id, which end with it.
 	Runs engine.Runs[*engine.Running]
+	// Debugs are its routines being debugged, by debug id, which end with it.
+	Debugs debugger.Runs
 
 	mu sync.Mutex
 	// imp is the connection's one open import, which holds a transaction between requests.

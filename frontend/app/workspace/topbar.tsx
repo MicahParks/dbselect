@@ -94,6 +94,7 @@ import { RestoreDialog } from "~/tools/restore-dialog";
 import { AILoginDialog } from "./ai-login-dialog";
 import { AiReadsChip } from "./ai-reads-chip";
 import { forgetTransactions, openCount, useTransactions } from "./consoles";
+import { debugs, disconnectSays, useDebugging } from "~/debug/store";
 import { forgetRuns } from "./forget";
 import { useChangedTableCount, useWorkspace } from "./context";
 import { useOpenCommands } from "./open-commands";
@@ -128,7 +129,10 @@ export function TopBar({
   const session = useSession();
 
   const disconnect = useMutation({
-    mutationFn: () => client.disconnect({ connectionId: connection.id }),
+    mutationFn: async () => {
+      await debugs.stopAll(connection.id);
+      return client.disconnect({ connectionId: connection.id });
+    },
     onSettled: async () => {
       forgetStores(connection.id);
       forgetConnection(connection.id);
@@ -143,6 +147,7 @@ export function TopBar({
   });
   const unsaved = useChangedTableCount(workspace) > 0;
   const transactions = openCount(useTransactions(connection.id));
+  const debugging = useDebugging(connection.id);
   const [confirming, setConfirming] = useState(false);
   // A data sync this connection is a side of, which closing the connection stops.
   const [syncing, setSyncing] = useState(false);
@@ -155,7 +160,7 @@ export function TopBar({
     setConverting(moving);
     const fills = fillingIn(connection.id);
     setFilling(fills);
-    if (unsaved || transactions > 0 || writing || moving || fills) {
+    if (unsaved || transactions > 0 || debugging > 0 || writing || moving || fills) {
       setConfirming(true);
     } else {
       disconnect.mutate();
@@ -860,9 +865,11 @@ export function TopBar({
             ? "Discard and disconnect"
             : transactions > 0
               ? "Roll back and disconnect"
-              : filling
-                ? "Stop the fill and disconnect"
-                : "Stop the sync and disconnect"
+              : debugging > 0
+                ? "Stop and disconnect"
+                : filling
+                  ? "Stop the fill and disconnect"
+                  : "Stop the sync and disconnect"
         }
         busy={disconnect.isPending}
         onConfirm={() => disconnect.mutate()}
@@ -881,6 +888,7 @@ export function TopBar({
               : `${transactions} query tabs' open transactions will be rolled back.`}
           </p>
         )}
+        {debugging > 0 && <p style={{ margin: 0 }}>{disconnectSays(connection.id)}</p>}
         {filling && (
           <p style={{ margin: 0 }}>
             Test data is being filled into this connection. Disconnecting stops the fill, and

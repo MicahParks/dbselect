@@ -162,6 +162,7 @@ func serve(t *testing.T, cfg config.Config, drivers engine.Drivers, secrets secr
 		Reporting:    service.NewReporting(store, reports, usage, sender, updates, licenses.Key, l),
 		Update:       service.NewUpdate(updates),
 		Approval:     service.NewApproval(approvals),
+		Debug:        service.NewDebug(store, l),
 	}, dist, reports.Recover, usage.Intercept)
 	// The app behind LoopbackOnly, as a dev build serves it to a browser; the shell's pipe serves it bare.
 	ts := httptest.NewServer(LoopbackOnly(app))
@@ -208,6 +209,7 @@ type browser struct {
 	reporting  dbselectv1connect.ReportingServiceClient
 	update     dbselectv1connect.UpdateServiceClient
 	approvals  dbselectv1connect.ApprovalServiceClient
+	debug      dbselectv1connect.DebugServiceClient
 	cookies    *cookieRecorder
 }
 
@@ -232,6 +234,7 @@ func (s *testServer) browser(t *testing.T) *browser {
 		reporting:  dbselectv1connect.NewReportingServiceClient(client),
 		update:     dbselectv1connect.NewUpdateServiceClient(client),
 		approvals:  dbselectv1connect.NewApprovalServiceClient(client),
+		debug:      dbselectv1connect.NewDebugServiceClient(client),
 		cookies:    recorder,
 	}
 }
