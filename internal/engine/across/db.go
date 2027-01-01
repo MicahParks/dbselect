@@ -286,6 +286,12 @@ func (s *source) fileTables(ctx context.Context, anew bool) ([]tableName, error)
 		if p, ok := t.(filedb.Placed); ok {
 			schema = p.Schema()
 		}
+		if anew && len(t.Columns()) == 0 {
+			// A file's columns are not known before its first rows are read.
+			if t.Ready(ctx) != nil && ctx.Err() != nil {
+				return nil, ctx.Err()
+			}
+		}
 		if len(t.Columns()) > 0 {
 			out = append(out, tableName{schema: schema, name: t.Name(), file: t})
 		}

@@ -279,7 +279,13 @@ func (p *place) quoted(name string) string {
 // fill makes the table t of rows of hostile values, and returns the statements that make the reference's.
 func (p *place) fill(t *testing.T, r *rand.Rand, rows int) []string {
 	t.Helper()
-	table := p.quoted("t")
+	made, referenced := p.hostile(r, p.quoted("t"), rows)
+	p.run(t, made...)
+	return referenced
+}
+
+// hostile are the statements that make a table of hostile values, and the reference's.
+func (p *place) hostile(r *rand.Rand, table string, rows int) (made, referenced []string) {
 	key := "int"
 	if p.engine == dbselectv1.Engine_ENGINE_ORACLE {
 		key = "NUMBER(10)"
@@ -289,7 +295,7 @@ func (p *place) fill(t *testing.T, r *rand.Rand, rows int) []string {
 		create += ", " + c + " " + p.types[i]
 		reference += ", " + c + " " + referenceTypes[i]
 	}
-	made, referenced := []string{create + ")"}, []string{reference + ")"}
+	made, referenced = []string{create + ")"}, []string{reference + ")"}
 	for id := range rows {
 		values, same := []string{fmt.Sprint(id)}, []string{fmt.Sprint(id)}
 		for i := range columnsOfTest {
@@ -311,9 +317,22 @@ func (p *place) fill(t *testing.T, r *rand.Rand, rows int) []string {
 		}
 		return "CREATE INDEX " + name + " ON " + table + " (" + columns + ")"
 	}
-	made = append(made, index("by_n1", "n1"), index("by_t1", "t1"), index("by_d1_n2", "d1, n2"), index("by_u1", "u1"), index("by_x1", "x1"), index("by_n3_t2", "n3, t2"))
-	p.run(t, made...)
-	return referenced
+	return append(made, index("by_n1", "n1"), index("by_t1", "t1"), index("by_d1_n2", "d1, n2"), index("by_u1", "u1"), index("by_x1", "x1"), index("by_n3_t2", "n3, t2")), referenced
+}
+
+// dumped is a server's table as a dump of it has it.
+func dumped(t *testing.T, r *rand.Rand, of string, rows int) (db engine.DB, referenced []string) {
+	t.Helper()
+	i := slices.IndexFunc(testServers, func(s server) bool { return s.name == of })
+	s := testServers[i]
+	s.name = of + "_dump"
+	p := &place{server: &s, schema: "public"}
+	if of == "postgres" {
+		made, referenced := p.hostile(r, "public.t", rows)
+		return dump(t, strings.Join(made, ";\n")+";\n\n--\n-- PostgreSQL database dump complete\n--\n"), referenced
+	}
+	made, referenced := p.hostile(r, "`t`", rows)
+	return mysqlDump(t, strings.Join(made, ";\n")+";\n\n-- Dump completed on 2026-02-01 10:00:00\n"), referenced
 }
 
 var (
@@ -343,6 +362,14 @@ func TestServers(t *testing.T) {
 			tables[name] = append(slices.Clone(columnsOfTest), "n1.text", "n2.text", "n3.text")
 		}
 		names = append(names, name+" ", "dbselect_across_ref."+p.name+" ")
+	}
+	for _, of := range []string{"postgres", "mysql"} {
+		db, referenced := dumped(t, r, of, 40)
+		made = append(made, referenced...)
+		c.add(t, of+"_dump", db)
+		name := of + "_dump.t"
+		tables[name] = append(slices.Clone(columnsOfTest), "n1.text", "n2.text", "n3.text")
+		names = append(names, name+" ", "dbselect_across_ref."+of+"_dump ")
 	}
 	t.Cleanup(func() { reference.try("DROP SCHEMA IF EXISTS dbselect_across_ref CASCADE") })
 	reference.run(t, made...)

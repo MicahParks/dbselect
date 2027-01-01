@@ -171,7 +171,7 @@ func newBackupSource(backup *bakfile.Database, file *dbselectv1.DataFile) *backu
 			}
 			out.columns = append(out.columns, filedb.Column{
 				Name: name, Type: kind, Declared: cmp.Or(c.Type, "text"), Category: backupCategory(c),
-				AnyCase: strings.Contains(c.Collation, "_CI_"),
+				AnyCase: strings.Contains(c.Collation, "_CI_"), Single: c.Base == "real",
 			})
 		}
 		s.tables = append(s.tables, out)
@@ -398,6 +398,7 @@ var (
 	_ engine.RowExporter      = (*backupDB)(nil)
 	_ engine.ReadOnlyQuerier  = (*backupDB)(nil)
 	_ engine.ReadOnlySessions = (*backupDB)(nil)
+	_ filedb.Holder           = (*backupDB)(nil)
 )
 
 // open is the backup as it is open now, until release.
@@ -405,6 +406,9 @@ func (d *backupDB) open() (*backupSource, func()) {
 	h, release := d.inner.hold()
 	return h.backup, release
 }
+
+// Hold is its tables, for a query that reads them beside another connection's.
+func (d *backupDB) Hold() (filedb.Source, func()) { return d.inner.Hold() }
 
 func (*backupDB) QueriesReadOnly() {}
 func (*backupDB) OpensReadOnly()   {}

@@ -66,16 +66,16 @@ var dataDialect = engine.DataDialect{
 
 func (*DB) DataDialect() engine.DataDialect { return dataDialect }
 
-// dataTableSQL is whether a table's storage engine holds a transaction, and dataColumnsSQL its columns that an
-// update changes by itself.
+// dataTableSQL is whether a table's storage engine holds a transaction, and dataColumnsSQL which of its columns an
+// update changes by itself, and the character set and collation of each.
 const (
 	dataTableSQL = `
 SELECT COALESCE(e.TRANSACTIONS, ''), COALESCE(t.ENGINE, '')
 FROM information_schema.TABLES t LEFT JOIN information_schema.ENGINES e ON e.ENGINE = t.ENGINE
 WHERE t.TABLE_SCHEMA = ? AND t.TABLE_NAME = ?`
 	dataColumnsSQL = `
-SELECT COLUMN_NAME FROM information_schema.COLUMNS
-WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ? AND EXTRA LIKE '%on update%'`
+SELECT COLUMN_NAME, EXTRA LIKE '%on update%', COALESCE(CHARACTER_SET_NAME, ''), COALESCE(COLLATION_NAME, '') FROM information_schema.COLUMNS
+WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ?`
 )
 
 func (d *DB) DataTable(ctx context.Context, schema, name string) (engine.DataTable, error) {
@@ -83,12 +83,19 @@ func (d *DB) DataTable(ctx context.Context, schema, name string) (engine.DataTab
 	if err != nil {
 		return engine.DataTable{}, err
 	}
-	always := map[string]bool{}
+	always, seek := map[string]bool{}, map[string]func(string) string{}
 	err = d.each(ctx, dataColumnsSQL, []any{schema, name}, func(rows *sql.Rows) error {
-		var column string
-		err := rows.Scan(&column)
-		always[column] = true
-		return err
+		var column, charset, collation string
+		var updated bool
+		if err := rows.Scan(&column, &updated, &charset, &collation); err != nil {
+			return err
+		}
+		always[column] = updated
+		if charset != "" && charset != "utf8mb4" {
+			// A parameter is utf8mb4, and one with a character that the column's set lacks is refused beside it.
+			seek[column] = func(param string) string { return "CONVERT(" + param + " USING " + charset + ") COLLATE " + collation }
+		}
+		return nil
 	})
 	if err != nil {
 		return engine.DataTable{}, fmt.Errorf("failed to read the table's columns: %w", err)
@@ -96,6 +103,7 @@ func (d *DB) DataTable(ctx context.Context, schema, name string) (engine.DataTab
 	t := engine.DataTableOf(r, func(c *dbselectv1.ColumnDetails) engine.DataColumn {
 		out := dataColumn(c.GetDataType())
 		out.Identity, out.Always = c.GetIdentity() != "", always[c.GetName()]
+		out.Seek = seek[c.GetName()]
 		return out
 	})
 	var transactions, storage string
@@ -104,7 +112,7 @@ func (d *DB) DataTable(ctx context.Context, schema, name string) (engine.DataTab
 	}
 	if transactions != "YES" {
 		t.NoSync = fmt.Sprintf("its storage engine, %s, holds no transaction, so a sync that stopped would keep part of its changes", storage)
-		t.Moves = fmt.Sprintf("%s has no snapshot: a row written while it was read may be missed or read twice", storage)
+		t.Moves = fmt.Sprintf("%s has no snapshot: a row written while it was read %s", storage, engine.MayMiss)
 	}
 	return t, nil
 }

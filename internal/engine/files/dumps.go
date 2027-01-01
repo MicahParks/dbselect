@@ -107,6 +107,15 @@ func (s *dumpSource) Info() engine.Info {
 
 func (s *dumpSource) Grown(ctx context.Context, n int) (bool, error) { return s.dump.Grown(ctx, n) }
 
+// single reports a declared type that is a float of 32 bits: REAL is one of 64 to MySQL.
+func (s *dumpSource) single(declared string) bool {
+	name, _, _ := strings.Cut(strings.ToLower(declared), "(")
+	if name, _, _ = strings.Cut(name, " "); s.dump.Postgres() {
+		return name == "real" || name == "float4"
+	}
+	return name == "float"
+}
+
 func (s *dumpSource) Tables() []filedb.Table {
 	found := s.dump.Tables()
 	s.mu.Lock()
@@ -119,7 +128,7 @@ func (s *dumpSource) Tables() []filedb.Table {
 		for _, c := range t.Columns {
 			name := unique(cmp.Or(c.Name, "column"), func(name string) bool { return taken[strings.ToLower(name)] })
 			taken[strings.ToLower(name)] = true
-			out.columns = append(out.columns, filedb.Column{Name: name, Type: dumpTypes[c.Kind], Declared: cmp.Or(c.Type, "text"), Category: dumpCategories[c.Kind]})
+			out.columns = append(out.columns, filedb.Column{Name: name, Type: dumpTypes[c.Kind], Declared: cmp.Or(c.Type, "text"), Category: dumpCategories[c.Kind], Single: s.single(c.Type)})
 		}
 		if len(out.columns) > sqliteColumns {
 			out.columns = out.columns[:sqliteColumns]

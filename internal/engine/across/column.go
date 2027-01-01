@@ -3,6 +3,8 @@ package across
 import (
 	"fmt"
 	"math"
+	"math/big"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -41,7 +43,9 @@ type column struct {
 	// declared is its type in SQLite's words, and collation what compares its text, empty for its bytes.
 	declared, collation string
 	hidden              bool
-	class               class
+	// clock is a time of day, with no day.
+	clock bool
+	class class
 	// category is what a result says of it.
 	category dbselectv1.TypeCategory
 	// convert is the value for what the server sent, which may hold scratch until the next.
@@ -213,14 +217,7 @@ func serverColumn(c *column, label string, of dbselectv1.Engine, f engine.DataCo
 		c.convert = func(v []byte, _ *[]byte) value { return blobValue(v) }
 	case engine.KindUUID:
 		c.class, c.collation = classUUID, byUUID
-		c.convert = func(v []byte, scratch *[]byte) value {
-			id, ok := parseUUID(v)
-			if !ok {
-				return textValue(v)
-			}
-			*scratch = appendUUID((*scratch)[:0], id)
-			return textValue(*scratch)
-		}
+		c.convert = uuidText
 	case engine.KindDate, engine.KindTimestamp, engine.KindInstant, engine.KindTime:
 		c.collation = byMoment
 		switch f.Type.Kind {
@@ -228,9 +225,21 @@ func serverColumn(c *column, label string, of dbselectv1.Engine, f engine.DataCo
 			c.class = classDate
 		case engine.KindTimestamp, engine.KindInstant:
 			c.class = classMoment
+		case engine.KindTime:
+			c.clock = true
 		}
 		c.convert = momentConverter(f.Type.Kind)
 	}
+}
+
+// uuidText is a UUID as every source's is written.
+func uuidText(v []byte, scratch *[]byte) value {
+	id, ok := parseUUID(v)
+	if !ok {
+		return textValue(v)
+	}
+	*scratch = appendUUID((*scratch)[:0], id)
+	return textValue(*scratch)
 }
 
 func trimmed(v []byte) []byte {
@@ -267,13 +276,15 @@ func momentConverter(kind engine.DataKind) func(v []byte, scratch *[]byte) value
 	}
 }
 
-// fileColumns are the columns of a file's table.
+// fileColumns are the columns of a file's table. A dump or a backup writes a value in its own way, and the server it is
+// of gives the same one in another, so each is kept as a server's is: two of them are to be equal.
 func fileColumns(label string, of []filedb.Column) []column {
 	out := make([]column, 0, len(of))
 	for i, f := range of {
 		c := column{name: f.Name, of: i, declared: "TEXT", file: asItIs}
 		described := filedb.ResultColumns([]filedb.Column{f})[0]
 		c.category = described.GetCategory()
+		declared, _, _ := strings.Cut(strings.ToLower(f.Declared), "(")
 		switch f.Type {
 		case filedb.Integer:
 			c.class, c.declared = classNumber, "INTEGER"
@@ -281,13 +292,47 @@ func fileColumns(label string, of []filedb.Column) []column {
 			c.declared = "BOOLEAN"
 		case filedb.Real:
 			c.class, c.declared = classFloat, "REAL"
+			c.file = func(v filedb.Value, scratch *[]byte) value {
+				n := asItIs(v, scratch)
+				switch {
+				case n.kind == text:
+					if out, ok := floatOf(n.text, 64); ok {
+						return out
+					}
+					return tooWide(label, f.Name, n.text)
+				case n.kind == float && f.Single:
+					return floatValue(float64(float32(n.float())))
+				}
+				return n
+			}
 		case filedb.Blob:
-			c.declared = "BLOB"
+			c.class, c.declared = classBytes, "BLOB"
+			if declared == "bit" {
+				// MySQL's, a number.
+				c.class, c.declared, c.category = classNumber, "NUMERIC", dbselectv1.TypeCategory_TYPE_CATEGORY_NUMBER
+				c.file = func(v filedb.Value, scratch *[]byte) value {
+					n := digitsOf(v, scratch)
+					if n.kind != text {
+						return n
+					}
+					if out, ok := numberOf(n.text, true); ok {
+						return out
+					}
+					return tooWide(label, f.Name, n.text)
+				}
+			}
 		case filedb.Date, filedb.Timestamp:
-			c.collation = byMoment
+			c.class, c.collation, c.file = classMoment, byMoment, ofText(fileMoment(f.Type == filedb.Date))
 		case filedb.Text:
-			if c.category == dbselectv1.TypeCategory_TYPE_CATEGORY_UUID {
-				c.collation = byUUID
+			c.class = classText
+			switch {
+			case c.category == dbselectv1.TypeCategory_TYPE_CATEGORY_UUID:
+				c.class, c.collation, c.file = classUUID, byUUID, ofText(uuidText)
+			case c.category == dbselectv1.TypeCategory_TYPE_CATEGORY_DATETIME && !spelled(f.Declared):
+				c.class, c.collation, c.file = classOther, byMoment, ofText(fileMoment(false))
+				c.clock = strings.HasPrefix(declared, "time") && !strings.HasPrefix(declared, "timestamp")
+			case slices.Contains(paddedTypes, declared):
+				c.file = ofText(func(v []byte, _ *[]byte) value { return textValue(trimmed(v)) })
 			}
 		case filedb.Decimal:
 			c.class, c.declared = classNumber, "NUMERIC"
@@ -311,6 +356,42 @@ func fileColumns(label string, of []filedb.Column) []column {
 	return out
 }
 
+// spelled reports a type that a server's column of it keeps as the server writes it: PostgreSQL's interval, and a time
+// of day with an offset.
+func spelled(declared string) bool {
+	name := strings.ToLower(declared)
+	return strings.HasPrefix(name, "interval") || strings.HasPrefix(name, "timetz") ||
+		strings.HasPrefix(name, "time") && !strings.HasPrefix(name, "timestamp") && strings.HasSuffix(name, "with time zone")
+}
+
+// paddedTypes are those of a dump or a backup whose values have blanks up to their length.
+var paddedTypes = []string{"char", "character", "bpchar", "nchar"}
+
+// ofText has a file's text converted, and any other value as it is.
+func ofText(convert func(v []byte, scratch *[]byte) value) func(filedb.Value, *[]byte) value {
+	return func(v filedb.Value, scratch *[]byte) value {
+		out := asItIs(v, scratch)
+		if out.kind != text {
+			return out
+		}
+		return convert(out.text, scratch)
+	}
+}
+
+// fileMoment is a file's moment as a server's is written: an instant is one with an offset.
+func fileMoment(date bool) func(v []byte, scratch *[]byte) value {
+	day, timestamp, instant := momentConverter(engine.KindDate), momentConverter(engine.KindTimestamp), momentConverter(engine.KindInstant)
+	return func(v []byte, scratch *[]byte) value {
+		switch {
+		case date:
+			return day(v, scratch)
+		case zoned(v):
+			return instant(v, scratch)
+		}
+		return timestamp(v, scratch)
+	}
+}
+
 // digitsOf is a number of a file as the text its column of digits declares, which SQLite does not make of it.
 func digitsOf(v filedb.Value, scratch *[]byte) value {
 	n := asItIs(v, scratch)
@@ -319,6 +400,9 @@ func digitsOf(v filedb.Value, scratch *[]byte) value {
 		*scratch = strconv.AppendInt((*scratch)[:0], n.n, 10)
 	case float:
 		*scratch = strconv.AppendFloat((*scratch)[:0], math.Float64frombits(uint64(n.n)), 'f', -1, 64)
+	case blob:
+		// Bits, the first of which count the most.
+		*scratch = new(big.Int).SetBytes(n.text).Append((*scratch)[:0], 10)
 	default:
 		return n
 	}

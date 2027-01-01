@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 
 	zombiezen "zombiezen.com/go/sqlite"
 
@@ -30,8 +31,10 @@ const maxConnections = 10
 // statement is one statement and everything it reads, on a connection to SQLite of its own.
 type statement struct {
 	*resolved
-	ctx     context.Context
-	cancel  context.CancelFunc
+	ctx    context.Context
+	cancel context.CancelFunc
+	// swollen is that it was stopped for the memory it took.
+	swollen atomic.Bool
 	sources []*source
 	// release lets the files go that are held open.
 	release []func()
@@ -148,12 +151,28 @@ func (s *statement) host(_ context.Context, raw *zombiezen.Conn) (sqlite.Hosted,
 	}
 	s.raw = raw
 	return s.reading, raw.SetAuthorizer(zombiezen.AuthorizeFunc(func(a zombiezen.Action) zombiezen.AuthResult {
+		refusal := errWrites
 		if allowed(a) {
-			return zombiezen.AuthResultOK
+			if refusal = s.rowNumber(a); refusal == nil {
+				return zombiezen.AuthResultOK
+			}
 		}
-		_ = s.reading.fail(errWrites)
+		_ = s.reading.fail(refusal)
 		return zombiezen.AuthResultDeny
 	}))
+}
+
+// rowNumber refuses rowid, and its other names, where no column has the name: a virtual table's is a number of this
+// statement's own, and never the one that the row has where it is from.
+func (s *statement) rowNumber(a zombiezen.Action) error {
+	if a.Type() != zombiezen.OpRead || a.Column() != "ROWID" {
+		return nil
+	}
+	i := slices.IndexFunc(s.relations, func(r *relation) bool { return r.table == a.Table() })
+	if i < 0 || slices.ContainsFunc(s.relations[i].columns, func(c column) bool { return c.name == a.Column() }) {
+		return nil
+	}
+	return fmt.Errorf("%s has no column rowid, oid, or _rowid_: a query across connections can't read a row's own number", s.relations[i].label)
 }
 
 // pragmas are the ones that only tell.

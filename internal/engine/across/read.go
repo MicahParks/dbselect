@@ -1,11 +1,14 @@
 package across
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"runtime/debug"
+	"strings"
 	"sync"
+	"sync/atomic"
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
 	"github.com/MicahParks/dbselect/internal/engine"
@@ -31,6 +34,8 @@ type source struct {
 	// idle are the connections no read uses.
 	idle   []engine.DataReader
 	closed bool
+	// moves is why a read may miss a row that is written while it runs, empty where none does.
+	moves string
 }
 
 // reader is a connection to read on, and what gives it back. A read that failed or was stopped may have left it in no
@@ -45,6 +50,9 @@ func (s *source) reader(ctx context.Context) (r engine.DataReader, done func(goo
 		if r, err = s.DB.(engine.DataComparer).DataReader(ctx, false); err != nil {
 			return nil, nil, err
 		}
+		s.mu.Lock()
+		s.moves = r.Moves()
+		s.mu.Unlock()
 	}
 	return r, func(good bool) {
 		s.mu.Lock()
@@ -126,7 +134,7 @@ func (r *relation) read(ctx context.Context, q query, emit func(*batch) error) e
 			return nil
 		}
 		full := b
-		b = &batch{data: make([]byte, 0, len(full.data)), ends: make([]int, 0, len(full.ends))}
+		b = &batch{data: make([]byte, 0, min(len(full.data), batchBytes)), ends: make([]int, 0, len(full.ends))}
 		refused = emit(full)
 		return refused
 	}
@@ -212,8 +220,11 @@ func (r *relation) readFile(ctx context.Context, q query, b **batch, ended func(
 	return nil
 }
 
-// ahead is how many batches a read runs ahead of the statement.
-const ahead = 8
+// ahead is how many batches a read runs ahead of the statement, and aheadBytes what they take, but for the last of them.
+const (
+	ahead      = 8
+	aheadBytes = 16 << 20
+)
 
 // stream is a read that runs beside the statement.
 type stream struct {
@@ -222,12 +233,15 @@ type stream struct {
 	stop context.CancelFunc
 	done chan struct{}
 	err  error
+	// waiting are the bytes of the batches in out, and room is told of one that is taken.
+	waiting atomic.Int64
+	room    chan struct{}
 }
 
 // start begins a read, one of running's. tally is told of each batch as it arrives, and may end the read.
 func (r *relation) start(ctx context.Context, running *sync.WaitGroup, q query, tally func(*batch) error) *stream {
 	ctx, stop := context.WithCancel(ctx)
-	s := &stream{ctx: ctx, out: make(chan *batch, ahead), stop: stop, done: make(chan struct{})}
+	s := &stream{ctx: ctx, out: make(chan *batch, ahead), stop: stop, done: make(chan struct{}), room: make(chan struct{}, 1)}
 	running.Go(func() {
 		defer close(s.done)
 		defer close(s.out)
@@ -236,6 +250,14 @@ func (r *relation) start(ctx context.Context, running *sync.WaitGroup, q query, 
 			if err := tally(b); err != nil {
 				return err
 			}
+			for s.waiting.Load() > aheadBytes {
+				select {
+				case <-s.room:
+				case <-ctx.Done():
+					return ctx.Err()
+				}
+			}
+			s.waiting.Add(b.size())
 			select {
 			case s.out <- b:
 				return nil
@@ -252,6 +274,11 @@ func (s *stream) next() (*batch, error) {
 	select {
 	case b, ok := <-s.out:
 		if ok {
+			s.waiting.Add(-b.size())
+			select {
+			case s.room <- struct{}{}:
+			default:
+			}
 			return b, nil
 		}
 	case <-s.ctx.Done():
@@ -268,4 +295,22 @@ func (s *stream) close() {
 		for range s.out {
 		}
 	}()
+}
+
+// briefly is a table read too soon for a row to move under the read.
+const briefly = 10_000
+
+// moved says which tables a read may have missed a row of, or read one twice, since the server showed it no one moment.
+func (d *reading) moved() {
+	for _, r := range d.relations {
+		if r.file != nil || r.rows >= 0 && r.rows < briefly {
+			continue
+		}
+		r.source.mu.Lock()
+		why := cmp.Or(r.moves, r.source.moves)
+		r.source.mu.Unlock()
+		if strings.HasSuffix(why, engine.MayMiss) {
+			d.notice("%s: %s", r.label, why)
+		}
+	}
 }

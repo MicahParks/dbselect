@@ -13,11 +13,15 @@ import (
 
 	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
 	"github.com/MicahParks/dbselect/internal/engine"
+	"github.com/MicahParks/dbselect/internal/engine/sqlite"
 	"github.com/MicahParks/dbselect/internal/engine/sqlsplit"
 )
 
 // progressEvery is how often a statement tells how far its reads have come.
 const progressEvery = 250 * time.Millisecond
+
+// watchEvery is how often the memory of a statement is looked at, whose rows may be few and long, or of no table.
+const watchEvery = 25 * time.Millisecond
 
 // console runs statements. It keeps nothing between them: each has connections of its own, which end with it.
 type console struct {
@@ -100,6 +104,8 @@ func (d *DB) run(ctx context.Context, run *engine.Running, index uint32, sql str
 	}, sends.event)
 	tell()
 	switch {
+	case s.swollen.Load() && (err != nil || sends.failed != nil):
+		return fail(errSQLMemory())
 	case err != nil:
 		return err
 	case sends.failed != nil:
@@ -167,12 +173,17 @@ func (s *sender) every(d time.Duration) (stop func()) {
 	ended, done := make(chan struct{}), make(chan struct{})
 	go func() {
 		defer close(done)
-		ticks := time.NewTicker(d)
+		ticks, watch := time.NewTicker(d), time.NewTicker(watchEvery)
 		defer ticks.Stop()
+		defer watch.Stop()
 		for {
 			select {
 			case <-ended:
 				return
+			case <-watch.C:
+				if sqlite.MemoryUsed() > sqlMemory && !s.swollen.Swap(true) {
+					s.cancel()
+				}
 			case <-ticks.C:
 				s.mu.Lock()
 				_ = s.send(s.statement.event(s.index))

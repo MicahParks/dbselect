@@ -8,6 +8,8 @@ import (
 	"strings"
 
 	zombiezen "zombiezen.com/go/sqlite"
+
+	dbselectv1 "github.com/MicahParks/dbselect/gen/dbselect/v1"
 )
 
 // unknownRows is what a table is taken to have where its server does not say, as of a view.
@@ -86,6 +88,11 @@ func (t *table) BestIndex(in *zombiezen.IndexInputs) (*zombiezen.IndexOutputs, e
 	}
 	var keys, late []int
 	for i, c := range in.Constraints {
+		if unlike := c.Op == zombiezen.IndexConstraintNE || c.Op == zombiezen.IndexConstraintIsNot; unlike && c.Usable && c.RValueKnown && c.Column >= 0 && c.Column < len(r.columns) {
+			if err := r.meaningless(&r.columns[c.Column], equal, argument(c.RValue)); err != nil {
+				return nil, t.reading.fail(err)
+			}
+		}
 		op, known := operators[c.Op]
 		if !c.Usable || !known || c.Column < 0 || c.Column >= len(r.columns) || t.reading.plain {
 			continue
@@ -106,8 +113,13 @@ func (t *table) BestIndex(in *zombiezen.IndexInputs) (*zombiezen.IndexOutputs, e
 			continue
 		}
 		v := argument(c.RValue)
-		if err := r.meaningless(of, op, v); err != nil {
-			return nil, t.reading.fail(err)
+		if op != isNull && op != notNull {
+			if err := r.meaningless(of, op, v); err != nil {
+				return nil, t.reading.fail(err)
+			}
+			if of.textual() && v.numeric() {
+				t.reading.notice("%s.%s is text, and %s is compared with it as the text '%s': a text that writes the same number otherwise is not equal", r.label, of.name, shownValue(v), shownValue(v))
+			}
 		}
 		if v.kind == null && op != isNull && op != notNull {
 			// Nothing is equal to NULL, or less: SQLite says so itself.
@@ -173,25 +185,6 @@ const planPrefix = "plan "
 var sameBy = map[string]string{
 	byMoment: "the moments they name",
 	byUUID:   "the two as UUIDs",
-}
-
-// meaningless refuses a comparison of a column with a constant of another kind: a database would, where SQLite says
-// that every text is more than every number.
-func (r *relation) meaningless(c *column, op comparison, v value) error {
-	if v.kind != text || op == isNull || op == notNull || r.file != nil {
-		return nil
-	}
-	switch {
-	case c.class == classNumber || c.class == classFloat:
-		if _, ok := readNumber(v.text); !ok {
-			return fmt.Errorf("%s.%s is a number, and is compared with the text '%s'", r.label, c.name, shownText(v.text))
-		}
-	case c.collation == byMoment && c.class != classStored:
-		if _, ok := parseMoment(v.text); !ok {
-			return fmt.Errorf("%s.%s is a date or a time, and is compared with '%s': write one as 2026-01-31, 2026-01-31 15:04:05, or 15:04:05", r.label, c.name, shownText(v.text))
-		}
-	}
-	return nil
 }
 
 // used are the columns of SQLite's mask, whose last bit stands for every one from its own on.
@@ -273,7 +266,9 @@ func (r *relation) askable(place int) bool {
 		return false
 	}
 	switch c.class {
-	case classNumber, classDate, classUUID:
+	case classNumber:
+		return baseType(r.fields[c.of]) != moneyType || r.source.Engine != dbselectv1.Engine_ENGINE_POSTGRESQL
+	case classDate, classUUID:
 		return true
 	case classText:
 		return slices.Contains(textColumns[r.source.Engine], baseType(r.fields[c.of]))

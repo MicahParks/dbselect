@@ -30,8 +30,11 @@ type relation struct {
 	// rows is how many there are about, negative where no one knows.
 	rows    float64
 	indexes []index
-	// key is the columns that name one row, none where the table has none.
-	key []int
+	// key is the columns that name one row, none where the table has none, and loose one that may be NULL.
+	key   []int
+	loose bool
+	// moves is why a read of it may miss a row that is written meanwhile, empty where none does.
+	moves string
 
 	fields  []engine.DataColumn
 	dialect engine.DataDialect
@@ -55,6 +58,12 @@ func serverRelation(ctx context.Context, s *source, db engine.DataComparer, sche
 	if err != nil {
 		return nil, err
 	}
+	for i, f := range t.Columns {
+		if s.Engine == dbselectv1.Engine_ENGINE_POSTGRESQL && baseType(f) == moneyType {
+			// Its text has a sign and commas, in the server's own language.
+			t.Columns[i].Type, t.Columns[i].Read = engine.DataType{Kind: engine.KindNumber, Scale: engine.AnyScale}, amount
+		}
+	}
 	r := &relation{
 		source: s, schema: schema, name: name, label: label, rows: t.Rows, fields: t.Columns, dialect: db.DataDialect(),
 		columns: columnsOf(label, s.Engine, t.Columns),
@@ -69,8 +78,13 @@ func serverRelation(ctx context.Context, s *source, db engine.DataComparer, sche
 		}
 		return out
 	}
-	r.key = places(t.Key)
+	if r.moves = t.Moves; !t.Only {
+		// The tables that inherit from one are read with it, and each may have a row of the same key.
+		r.key = places(t.Key)
+	}
 	for _, c := range r.key {
+		// SQLite alone keeps NULL in a primary key, and in as many rows as there are.
+		r.loose = r.loose || s.Engine == dbselectv1.Engine_ENGINE_SQLITE && r.fields[c].Nullable && !r.fields[c].Numbered
 		if r.columns[c].why != "" {
 			r.key = nil
 			break
@@ -83,6 +97,40 @@ func serverRelation(ctx context.Context, s *source, db engine.DataComparer, sche
 		r.rows = r.counted(ctx)
 	}
 	return r, nil
+}
+
+const moneyType = "money"
+
+// amount is PostgreSQL's money as a number.
+func amount(expr string) string { return expr + "::numeric" }
+
+// side is a column as its server compares it.
+func (r *relation) side(f engine.DataColumn) string {
+	name := r.dialect.Quote(f.Name)
+	if r.source.Engine == dbselectv1.Engine_ENGINE_POSTGRESQL && baseType(f) == moneyType {
+		return amount(name)
+	}
+	return name
+}
+
+// unkeyed reports a table with a row whose key is NULL, or which may have one.
+func (r *relation) unkeyed(ctx context.Context) bool {
+	reader, done, err := r.source.reader(ctx)
+	if err != nil {
+		return true
+	}
+	missing := make([]string, len(r.key))
+	for i, c := range r.key {
+		missing[i] = r.dialect.Quote(r.columns[c].name) + " IS NULL"
+	}
+	found := false
+	sql := "SELECT 1 FROM " + r.dialect.Quote(r.schema, r.name) + " WHERE " + strings.Join(missing, " OR ") + " LIMIT 1"
+	err = reader.ReadData(ctx, engine.DataStatement{SQL: sql}, []engine.DataColumn{{Name: "1", Type: engine.DataType{Kind: engine.KindNumber}}}, func([][]byte) error {
+		found = true
+		return nil
+	})
+	done(err == nil)
+	return found || err != nil
 }
 
 // counted is how many rows a table of a SQLite file has, or about that for a large one, and negative for a view: the
@@ -168,7 +216,7 @@ func (r *relation) statement(q query, shown bool) (st engine.DataStatement, fiel
 		return r.dialect.Param(len(st.Args))
 	}
 	if shown {
-		bind = shownArgument
+		bind = r.shownArgument
 	}
 	var where []string
 	for _, c := range q.where {
@@ -201,11 +249,22 @@ func (r *relation) field(of int) engine.DataColumn {
 	return f
 }
 
-func shownArgument(v any) string {
+func (r *relation) shownArgument(v any) string {
+	sqlserver := r.source.Engine == dbselectv1.Engine_ENGINE_SQLSERVER
 	switch v := v.(type) {
 	case string:
+		if sqlserver {
+			// Without the N its characters are those of the database's own code page.
+			return "N" + engine.Literal(v)
+		}
 		return engine.Literal(v)
 	case []byte:
+		switch {
+		case sqlserver:
+			return "0x" + hex.EncodeToString(v)
+		case r.source.Engine == dbselectv1.Engine_ENGINE_POSTGRESQL:
+			return `'\x` + hex.EncodeToString(v) + "'"
+		}
 		return "x'" + hex.EncodeToString(v) + "'"
 	case float64:
 		return strconv.FormatFloat(v, 'g', -1, 64)
@@ -247,6 +306,8 @@ func baseType(f engine.DataColumn) string {
 // matched is a parameter as the column is compared with it.
 func matched(f engine.DataColumn, param string) string {
 	switch {
+	case f.Seek != nil:
+		return f.Seek(param)
 	case f.Match != nil:
 		return f.Match(param)
 	case f.Write != nil:
@@ -334,7 +395,7 @@ func (r *relation) in(column int, keys []string) condition {
 		for i, key := range keys {
 			out[i] = r.keyExpression(c, key, bind)
 		}
-		name := r.dialect.Quote(r.fields[c.of].Name)
+		name := r.side(r.fields[c.of])
 		if len(out) == 1 {
 			return name + " = " + out[0]
 		}
@@ -384,7 +445,7 @@ func (r *relation) filter(column int, op comparison, v value) condition {
 		return nil
 	}
 	f := r.fields[c.of]
-	name := r.dialect.Quote(f.Name)
+	name := r.side(f)
 	switch op {
 	case notNull:
 		return func(func(any) string) string { return name + " IS NOT NULL" }
@@ -411,6 +472,10 @@ func (r *relation) filter(column int, op comparison, v value) condition {
 			if v, ok = readNumber(v.text); !ok {
 				return nil
 			}
+		}
+		if baseType(f) == "year" && (v.kind != integer || v.n < 1901 || v.n > 2155) {
+			// MySQL takes a number of two digits beside a YEAR for a year of this century or the last.
+			return nil
 		}
 		digits, ok := numberLiteral(v)
 		sign, known := signs[op]

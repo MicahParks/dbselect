@@ -84,6 +84,8 @@ type Column struct {
 	// Declared is the type's name where the source has one of its own, and Category what its values are shown as.
 	Declared string
 	Category dbselectv1.TypeCategory
+	// Single is a Real of 32 bits, whose Value is the shortest number that reads back as it.
+	Single bool
 	// AnyCase is a Text that SQL compares, sorts, and groups without regard to the case of its letters or to spaces at
 	// its end, as the server it is from does.
 	AnyCase bool

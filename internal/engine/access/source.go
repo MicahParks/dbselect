@@ -48,7 +48,7 @@ func newSource(file *accessfile.File, path string) *source {
 			name := unique(own.word(i), columns)
 			columns[strings.ToLower(name)] = true
 			kind := kinds[c.Type]
-			own.columns = append(own.columns, filedb.Column{Name: name, Type: kind.stored, Declared: declared(c), Category: kind.category})
+			own.columns = append(own.columns, filedb.Column{Name: name, Type: kind.stored, Declared: declared(c), Category: kind.category, Single: c.Type == accessfile.Single})
 		}
 		s.tables = append(s.tables, own)
 	}

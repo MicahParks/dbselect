@@ -32,6 +32,10 @@ const batchKeys = 500
 // checkEvery is how many rows are handed over between two looks at the memory SQLite takes.
 const checkEvery = 1 << 14
 
+func errSQLMemory() error {
+	return fmt.Errorf("the statement needs more than %d MB of memory to sort or group its rows: read fewer columns, or filter the rows first", sqlMemory>>20)
+}
+
 // LargeRead refuses a statement that would read more of a table than the customer was told of.
 type LargeRead struct {
 	Reads []*Read
@@ -125,6 +129,8 @@ func (*reading) Again(error) bool            { return false }
 // Ended looks at the files once more: a scan that is stopped, or whose rows are in memory, does not come to its end, where
 // it would.
 func (d *reading) Ended() error {
+	d.misfitted()
+	d.moved()
 	for _, r := range d.relations {
 		if of, ok := r.file.(filedb.Changing); ok {
 			if err := of.Changed(); err != nil {
@@ -158,7 +164,11 @@ func (d *reading) number(r *relation, used []int) {
 	if r.file != nil {
 		n.key = []int{r.place()}
 	}
-	for _, c := range r.key {
+	key := r.key
+	if r.loose && r.unkeyed(d.ctx) {
+		key = nil
+	}
+	for _, c := range key {
 		// The digits of a number that SQLite may have no number for.
 		digits := slices.IndexFunc(r.columns, func(o column) bool { return o.hidden && o.of == r.columns[c].of })
 		if digits >= 0 {
@@ -376,7 +386,7 @@ func (c *cursor) Filter(id zombiezen.IndexID, args []zombiezen.Value) error {
 func (c *cursor) Next() error {
 	d := c.reading
 	if d.given++; d.given%checkEvery == 0 && sqlite.MemoryUsed() > sqlMemory {
-		return d.fail(fmt.Errorf("the statement needs more than %d MB of memory to sort or group its rows: read fewer columns, or filter the rows first", sqlMemory>>20))
+		return d.fail(errSQLMemory())
 	}
 	if c.rows == nil {
 		c.eof = true
@@ -447,6 +457,7 @@ func (c *cursor) Column(i int, _ bool) (zombiezen.Value, error) {
 // scan reads a plan's rows: from memory where they are there, and beside the statement else, kept as they come in case
 // it begins the scan again.
 func (d *reading) scan(p *plan, later []value) (rows, error) {
+	d.ranged(p, later)
 	q := d.query(p, later)
 	id := p.relation.identity(d, q)
 	h := d.holdings[id]

@@ -73,10 +73,13 @@ func classifyNumber(v []byte) kinds {
 	}
 	digits := i
 	if i == len(v) {
-		if i <= 18 && (len(all) <= i || v[0] != '0') {
-			return 1<<Integer | 1<<Number
+		switch {
+		case i > 18 || len(all) > i && v[0] == '0':
+			return 0
+		case i > 15:
+			return 1<<Integer | kept(all)
 		}
-		return 0
+		return 1<<Integer | 1<<Number
 	}
 	if v[i] == '.' {
 		from := i + 1

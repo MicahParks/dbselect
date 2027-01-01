@@ -78,7 +78,7 @@ func TestExported(t *testing.T) {
 		},
 		"documents": {
 			file: "b.json", text: "[\n  {\"_id\": {\"$oid\": \"65a1\"}, \"n\": 1.50, \"tags\": [\"a\",\"b\"], \"at\": {\"$date\": \"2024-01-02T03:04:05Z\"}},\n  {\"_id\": {\"$oid\": \"65a2\"}, \"n\": 9007199254740993}\n]\n",
-			columns: []string{"_id json", "n real", "tags json", "at json"},
+			columns: []string{"_id json", "n text", "tags json", "at json"},
 			rows: []string{
 				`1: '{"$oid":"65a1"}' '1.50' '["a","b"]' '{"$date":"2024-01-02T03:04:05Z"}'`,
 				`2: '{"$oid":"65a2"}' '9007199254740993' none none`,

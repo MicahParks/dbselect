@@ -39,9 +39,21 @@ type lookup struct {
 	fetched *holding
 	// whole is the table in memory, in place of asking.
 	whole *holding
+	// misfits are of the plan's columns.
+	misfits []misfit
+	// matched is that a value was found, or may have been.
+	matched bool
 }
 
 func (d *reading) lookup(c *cursor, args []value) (rows, error) {
+	found, err := d.find(c, args)
+	if found != nil {
+		d.lookups[c.plan].matched = true
+	}
+	return found, err
+}
+
+func (d *reading) find(c *cursor, args []value) (rows, error) {
 	l := d.lookups[c.plan]
 	if l == nil {
 		l = &lookup{reading: d, plan: c.plan, columns: c.columns, asked: map[[2]uint64]bool{}}
@@ -50,6 +62,7 @@ func (d *reading) lookup(c *cursor, args []value) (rows, error) {
 		}
 		d.lookups[c.plan] = l
 	}
+	l.fits(args)
 	if slices.ContainsFunc(args, func(v value) bool { return v.kind == null }) {
 		return nil, nil
 	}

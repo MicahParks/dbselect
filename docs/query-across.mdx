@@ -103,15 +103,23 @@ The query is written in SQLite's SQL, so its rules decide what's equal:
 
 A time without a zone is compared as it's written. If one database keeps local time and another keeps UTC, shift one of them in the query.
 
-If you compare a number or a date with text that isn't one, such as `amount > 'abc'`, the query is refused.
+If you compare a column with a value of another kind, the query is refused. Examples are `amount > 'abc'`, `paid_on > 2026`, and `active = 't'`. A join of two such columns is answered, and a note says that no row can match.
+
+A column of a file is text if any of its values isn't a number, such as `1,234.50`. Compare `CAST(amount AS REAL)` with a number, after you take the commas out with `replace(amount, ',', '')`.
+
+`EXCEPT`, `INTERSECT`, and `UNION` compare by the rules of the first query's columns, and `(a, b) IN (SELECT …)` by those of its left side. Put a UUID or a date column there, not its text.
+
+`LIKE` ignores the case of A to Z, and `lower` and `upper` change only those letters.
 
 What a function makes of a date, such as `coalesce(paid_on, '2026-01-31')`, is plain text. Compare it with a date written the same way.
 
 ### Calculate with numbers
 
-- `sum`, `avg`, and `total` add decimals exactly.
+- `sum`, `avg`, and `total` add decimals exactly. They refuse text that isn't a number.
 - Other arithmetic has about 15 digits, and a decimal is shown without its last zeros.
 - `/` between two integers drops the fraction. Write `a * 1.0 / b` to keep it.
+- `%` drops the fractions of both numbers first.
+- A 32-bit float, such as PostgreSQL's `real`, is the number it holds: `0.1` is `0.10000000149011612`. Compare it with a range.
 
 Some decimals have more digits than SQLite has a number for. The error then tells you to read the same column as text, as in `"amount.text"`.
 
@@ -119,13 +127,19 @@ You can select, sort, and group by that text, and add it up with `decimal_sum("a
 
 Anywhere SQLite would round it, such as beside a plain number column or in a subquery, the query is refused.
 
+### Rows have no number of their own
+
+`rowid`, `oid`, and `_rowid_` are refused unless the table has a column of that name. Join by the table's key instead.
+
 ## What to expect of the servers
 
 A query across connections opens separate connections to each server, outside your tabs' transactions.
 
 - **Each table is read at a different moment.** Rows that change during the query may be seen in one table and not in another.
 - **A table fetched by keys is asked several times**, for as long as the query runs.
-- **A long read holds a snapshot open.** PostgreSQL can't clean up old rows until it ends, and Oracle may stop it with ORA-01555.
+- **A long read holds a snapshot open.** PostgreSQL can't clean up old rows until it ends, MySQL and MariaDB keep every old version in their undo log, and Oracle may stop it with ORA-01555.
+- **SQL Server locks what it's reading** if the database allows neither snapshot isolation nor `READ_COMMITTED_SNAPSHOT`. A write to those rows, or a change to the table, waits until the read moves on.
+- **A row that's written during the read may be missed or read twice** on such a SQL Server database, and in MyISAM tables. A note says so if the table has 10,000 rows or more.
 - **If a server goes away, the query stops** with an error that names the connection. Rows that came before it aren't an answer.
 - **Cancel** stops every server's statement.
 

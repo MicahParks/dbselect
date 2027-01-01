@@ -94,6 +94,8 @@ type DataColumn struct {
 	// parameter holding the text as the column's value, and Match as what the column is compared with, Write where
 	// nil. Each is the expression it is given where nil.
 	Read, Order, Write, Match func(expr string) string
+	// Seek is Match for a value that the column may have no characters for, which finds no row with it and is no error.
+	Seek func(expr string) string
 	// Tagged is a column whose Read begins a value with a letter for the class it is stored in. A reader puts a b
 	// before one that the driver hands over as bytes.
 	Tagged bool
@@ -186,6 +188,9 @@ type DataRows struct {
 	// once.
 	Key func(out []byte, values [][]byte) []byte
 }
+
+// MayMiss ends what a Moves says where a read may pass over a row, and not only see it at another moment.
+const MayMiss = "may be missed or read twice"
 
 // DataReader is a connection of its own, whose reads see the database at one moment where the engine can hold one.
 type DataReader interface {

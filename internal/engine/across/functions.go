@@ -2,6 +2,7 @@ package across
 
 import (
 	"errors"
+	"fmt"
 	"math"
 	"math/big"
 	"strconv"
@@ -71,20 +72,28 @@ type tally struct {
 	lastPower int
 	one       big.Int
 	written   [32]byte
+	// failed is the first value that is no number, which SQLite passes over where a step says it.
+	failed error
 }
 
 func (t *tally) Step(_ zombiezen.Context, args []zombiezen.Value) error {
 	t.add(argument(args[0]), 1)
-	return nil
+	return t.failed
 }
 
 func (t *tally) WindowInverse(_ zombiezen.Context, args []zombiezen.Value) error {
 	t.add(argument(args[0]), -1)
-	return nil
+	return t.failed
 }
 
-func (t *tally) WindowValue(zombiezen.Context) (zombiezen.Value, error) { return t.answer(t) }
-func (*tally) Finalize(zombiezen.Context)                               {}
+func (t *tally) WindowValue(zombiezen.Context) (zombiezen.Value, error) {
+	if t.failed != nil {
+		return zombiezen.Value{}, t.failed
+	}
+	return t.answer(t)
+}
+
+func (*tally) Finalize(zombiezen.Context) {}
 
 func (t *tally) add(v value, by int64) {
 	switch v.kind {
@@ -103,8 +112,16 @@ func (t *tally) add(v value, by int64) {
 	t.n, t.texts = t.n+by, t.texts+by
 	s := strings.Trim(string(v.text), " \t\n\v\f\r")
 	if !numeral(s) {
-		// What SQLite's own sum makes of it: the number it begins with, or none.
-		t.float(beginning(s), by)
+		switch strings.ToLower(s) {
+		case "infinity", "-infinity", "inf", "-inf":
+			f, _ := strconv.ParseFloat(s, 64)
+			t.float(f, by)
+			return
+		}
+		// SQLite's own sum would add the 1 that 1,234.50 begins with, and nothing for $20.
+		if t.failed == nil {
+			t.failed = fmt.Errorf("'%s' is no number to add: leave it out with a condition, or make a number of it", shownText(v.text))
+		}
 		return
 	}
 	digits, exponent, has := cutExponent(s)
@@ -121,17 +138,6 @@ func (t *tally) add(v value, by int64) {
 	whole, fraction, _ := strings.Cut(strings.TrimPrefix(digits, "+"), ".")
 	t.one.SetString(whole+fraction, 10)
 	t.put(power-len(fraction), by)
-}
-
-// beginning is the number a text begins with, zero where it begins with none.
-func beginning(s string) float64 {
-	for end := min(len(s), 400); end > 0; end-- {
-		if numeral(s[:end]) {
-			f, _ := strconv.ParseFloat(s[:end], 64)
-			return f
-		}
-	}
-	return 0
 }
 
 func (t *tally) float(f float64, by int64) {

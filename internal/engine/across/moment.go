@@ -211,6 +211,12 @@ func parseMoment(text []byte) (m moment, ok bool) {
 	return m, true
 }
 
+// zoned reports a date and a time with an offset after them, or a Z.
+func zoned(text []byte) bool {
+	b := bytes.TrimSpace(text)
+	return len(b) > 11 && (b[len(b)-1]|0x20 == 'z' || bytes.LastIndexAny(b[11:], "+-") >= 0)
+}
+
 // appendClock writes 15:04:05, and what of a second there is.
 func appendClock(out []byte, nanos int64) []byte {
 	two := func(n int64) { out = append(out, byte('0'+n/10%10), byte('0'+n%10)) }

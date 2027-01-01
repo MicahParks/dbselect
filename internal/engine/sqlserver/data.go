@@ -99,7 +99,7 @@ func (*DB) DataDialect() engine.DataDialect { return dataDialect }
 const dataColumnsSQL = `
 SELECT c.name, CASE WHEN t.is_user_defined = 1 AND t.is_assembly_type = 0 THEN TYPE_NAME(c.system_type_id) ELSE t.name END,
        c.max_length, c.precision, c.scale, CAST(CASE WHEN c.generated_always_type > 0 THEN 1 ELSE 0 END AS BIT),
-       COALESCE(CAST(COLLATIONPROPERTY(c.collation_name, 'CodePage') AS INT), 0),
+       COALESCE(CAST(COLLATIONPROPERTY(c.collation_name, 'CodePage') AS INT), 0), COALESCE(c.collation_name, ''),
        CAST(CASE WHEN t.is_user_defined = 1 AND t.is_assembly_type = 0 THEN 1 ELSE 0 END AS BIT)
 FROM sys.columns c JOIN sys.types t ON t.user_type_id = c.user_type_id
 WHERE c.object_id = OBJECT_ID(@p1)`
@@ -111,10 +111,10 @@ func (d *DB) DataTable(ctx context.Context, schema, name string) (engine.DataTab
 	}
 	columns := map[string]engine.DataColumn{}
 	err = d.each(ctx, dataColumnsSQL, []any{quote(schema, name)}, func(rows *sql.Rows) error {
-		var column, typed string
+		var column, typed, collation string
 		var length, precision, scale, codePage int
 		var generated, alias bool
-		if err := rows.Scan(&column, &typed, &length, &precision, &scale, &generated, &codePage, &alias); err != nil {
+		if err := rows.Scan(&column, &typed, &length, &precision, &scale, &generated, &codePage, &collation, &alias); err != nil {
 			return err
 		}
 		c := d.dataColumn(typed, length, precision, scale)
@@ -126,6 +126,10 @@ func (d *DB) DataTable(ctx context.Context, schema, name string) (engine.DataTab
 		}
 		if typed == "varchar" || typed == "char" || typed == "text" {
 			c.Refuse = within(codePage)
+		}
+		if match := c.Match; match != nil && collation != "" {
+			// Converted without it, a character that the database's own code page lacks is a question mark.
+			c.Match = func(param string) string { return match(param + " COLLATE " + collation) }
 		}
 		columns[column] = c
 		return nil
@@ -264,7 +268,7 @@ func (d *DB) DataReader(ctx context.Context, beside bool) (engine.DataReader, er
 	case versions:
 		level, moves = "READ COMMITTED", "the database does not allow snapshot isolation, so each table was read at a moment of its own"
 	default:
-		level, moves = "READ COMMITTED", "the database does not allow snapshot isolation, so a row written during the compare may be missed or read twice"
+		level, moves = "READ COMMITTED", "the database does not allow snapshot isolation, so a row written while it was read "+engine.MayMiss
 		if beside {
 			level = "READ UNCOMMITTED"
 		}
